@@ -1466,7 +1466,7 @@ const SUPPORT_ITEMS = [
   // ── 🪖 ADMIN UTILITIES (locked behind unlock codes) ──────────────────────
   // ── 🆕 More utilities — batch 4 ──────────────────────────────────────────
   { id:'flashbang_basic',name:'Flashbang',type:'Flash',uses:2,damage:0,cooldown:900,
-    bulletSpeed:22,bulletColor:0xffffff,bulletSize:.10,blindDur:2500,stunRadius:12,fuseMs:1500 },
+    bulletSpeed:22,bulletColor:0xffffff,bulletSize:.10,blindDur:5000,stunRadius:18,fuseMs:1500 },
   { id: 'proximity_mine', archived: true,  name: 'Proximity Mine', type: 'Trap',     uses: 2, damage: 70, cooldown: 1100, bulletSpeed: 30, bulletColor: 0xff5555, bulletSize: 0.06, isTripwire: true },
   { id: 'dynamite', archived: true,        name: 'Dynamite Bundle', type: 'Explosive', uses: 2, damage: 120, cooldown: 1200, bulletSpeed: 48, bulletColor: 0xdd4422, bulletSize: 0.13 },
   { id: 'drone_strike', archived: true,    name: 'Mini Drone Strike', type: 'Doom',  uses: 1, damage: 140, radius: 5, cooldown: 1800, delay: 1500 },
@@ -78003,7 +78003,7 @@ function clearFlashBlind(){
   flashBlindUntil=flashBlindStarted=flashBlindStrength=0;
   if(flashBlindElement)flashBlindElement.style.display='none';
 }
-function flashbangExposure(pos,eye,forward,radius=12){
+function flashbangExposure(pos,eye,forward,radius=18){
   const delta=pos.clone().sub(eye),distance=delta.length();
   if(distance>=radius)return 0;
   const start=pos.clone().add(new THREE.Vector3(0,.04,0)),direction=eye.clone().sub(start),length=direction.length();
@@ -78012,7 +78012,7 @@ function flashbangExposure(pos,eye,forward,radius=12){
     if(wallColliders.some(box=>{const hit=ray.intersectBox(box,new THREE.Vector3());return hit&&hit.distanceTo(start)<length-.02;}))return 0;
   }
   const facing=distance>.01?forward.dot(delta.divideScalar(distance)):1;
-  return Math.max(.15,1-distance/radius)*(facing>.2?1:facing>-.4?.55:.2);
+  return Math.max(.4,1-distance/radius*.7)*(facing>.2?1:facing>-.4?.8:.5);   // stronger: reaches 18 m, a long blind even far away, and looking away still costs you
 }
 function updateFlashBlind(){
   const live=gameStarted&&!isDead&&!inLobby&&!KILLCAM.active&&!spectatorState&&!THEATER.active&&!window.PVP_BATTLE_SIM?.active;
@@ -78025,7 +78025,7 @@ function updateFlashBlind(){
   }
   const duration=flashBlindUntil-flashBlindStarted,remaining=(flashBlindUntil-now)/duration;
   flashBlindElement.style.display='block';
-  flashBlindElement.style.opacity=String(Math.min(1,remaining*1.5)*Math.min(1,.25+flashBlindStrength));
+  flashBlindElement.style.opacity=String(Math.min(1,remaining*1.2)*Math.min(1,.6+flashBlindStrength));
 }
 function detonateFlashbang(pos){
   const item=SUPPORT_ITEMS.find(s=>s.id==='flashbang_basic'),sim=window.PVP_BATTLE_SIM;

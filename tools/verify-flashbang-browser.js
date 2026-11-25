@@ -7,7 +7,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       const page=await browser.newPage({viewport:{width,height:820},hasTouch:width<500});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/');
-      await page.waitForFunction(()=>{try{return SUPPORT_ITEMS.find(s=>s.id==='flashbang_basic')?.blindDur===2500;}catch{return false;}});
+      await page.waitForFunction(()=>{try{return SUPPORT_ITEMS.find(s=>s.id==='flashbang_basic')?.blindDur===5000;}catch{return false;}});
       const rendered=await page.evaluate(()=>{
         const check=(v,m)=>{if(!v)throw Error(m);};requestAnimationFrame=()=>0;socket.disconnect();
         const item=SUPPORT_ITEMS.find(s=>s.id==='flashbang_basic');
