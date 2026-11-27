@@ -2135,20 +2135,19 @@ const TEN_MAP_IDS = ['iron_harbor','siegebreaker','dead_city','fracture_canyon',
 MAP_IDS.push(...TEN_MAP_IDS);
 const V1_MAP_IDS = ['zen_garden', 'shipbreak', 'reactor'];
 MAP_IDS.push(...V1_MAP_IDS);
-const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS);
-const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !CONCEPT_MAP_IDS.includes(m) && !TEN_MAP_IDS.includes(m) && !V1_MAP_IDS.includes(m)));
+// 🆕 The maps are being remade: every older map is archived and every normal mode plays these (mirrors public/game.js).
+const NEW_MAP_IDS = ['fresh_grid'];
+MAP_IDS.push(...NEW_MAP_IDS);
+const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
+const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.has(m) && !GRID_MAP_IDS.includes(m));   // the OLD maps (only 5v5 and 10v10 still deal them)
 // A map for the mode: 1v1 draws from the small duel maps, everything else from the main pool.
 // 2v2 draws from the main pool AND the big duel arenas (144 x 224 m: room for four), so they are on its vote
 // screen and a draw lands on one about three times in ten (DUEL_SHARE_2V2, mirrored in public/game.js).
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolFor(mode) {
-  // Mirrors public/game.js mapPoolForMode.
-  if (mode === '10v10') return TEN_MAP_IDS.slice();
-  if (mode === '5v5') return CONCEPT_LARGE_IDS.concat(V1_MAP_IDS);
-  if (mode === '1v1' || mode === '2v2') return CONCEPT_SMALL_IDS.concat(CONCEPT_MEDIUM_IDS);
-  if (mode === '3v3') return CONCEPT_MEDIUM_IDS.concat(CONCEPT_LARGE_IDS);
-  return TEN_MAP_IDS.slice();                                          // FFA and every other big-lobby mode: the six block maps built for twenty or more
+  // Every normal mode is dealt the new maps (the older ones are archived). Mirrored in server.js / public/game.js.
+  return NEW_MAP_IDS.slice();
 }
 function randomMapFor(mode) {
   const pool = mapPoolFor(mode);
@@ -2268,6 +2267,7 @@ function beginMapPick(L, extra) {
   const sids = L.players.map(p => p.socketId).filter(sid => players[sid]);
   if (!sids.length) return false;
   const options = mapPoolFor(L.mode).slice();
+  if (options.length < 2) return false;   // one map: nothing to vote on
   const ms = options.length > 8 ? MAP_PICK_BIG_MS : MAP_PICK_MS;
   const pick = { id: `pick-${++_mapPickSeq}`, L, extra, options, votes: {}, botVote: null, sids, vsBot: L.mode === '1v1' && sids.length < 2, done: false, closing: false, timer: null };
   // Off the open list: nobody else can walk into a lobby that is already choosing its map.

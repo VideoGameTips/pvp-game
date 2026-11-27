@@ -6704,8 +6704,12 @@ const TEN_MAP_IDS = ['iron_harbor', 'siegebreaker', 'dead_city', 'fracture_canyo
 MAP_IDS.push(...TEN_MAP_IDS);
 const V1_MAP_IDS = ['zen_garden', 'shipbreak', 'reactor'];
 MAP_IDS.push(...V1_MAP_IDS);
-const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS);
-const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !CONCEPT_MAP_IDS.includes(m) && !TEN_MAP_IDS.includes(m) && !V1_MAP_IDS.includes(m)));
+// 🆕 The maps are being remade: every map made before this is ARCHIVED (still built, never dealt), and every normal mode plays the new ones.
+// Until there are more, that is one blank grid arena. Add a new map's id here (and in server.js).
+const NEW_MAP_IDS = ['fresh_grid'];
+MAP_IDS.push(...NEW_MAP_IDS);
+const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
+const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 // A picked map only counts in the mode it was made for: a duel map left over from a 1v1 is 'auto' anywhere else.
 // Which map a pick means in a mode: a duel map is 1v1's (anywhere else the pick counts as random). It is what
 // spawnGameBots resolves the map from, so it has to keep the duel map the VOTE chose (lobbyStart puts it in
@@ -6719,12 +6723,8 @@ function effectivePickedMap(modeId, map) {
 // 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolForMode(modeId) {
-  // Keep normal rotation on the production concept and large-team maps. Mirrors server.js mapPoolFor.
-  if (modeId === '10v10') return TEN_MAP_IDS.slice();                    // the six block maps built for twenty players
-  if (modeId === '5v5') return CONCEPT_LARGE_IDS.concat(V1_MAP_IDS);
-  if (modeId === '1v1' || modeId === '2v2') return CONCEPT_SMALL_IDS.concat(CONCEPT_MEDIUM_IDS);
-  if (modeId === '3v3') return CONCEPT_MEDIUM_IDS.concat(CONCEPT_LARGE_IDS);
-  return TEN_MAP_IDS.slice();                                          // FFA and every other big-lobby mode: the six block maps built for twenty or more
+  // Every normal mode is dealt the new maps (the older ones are archived). Mirrored in server.js / public/game.js.
+  return NEW_MAP_IDS.slice();
 }
 function randomMapForMode(modeId) {
   const pool = mapPoolForMode(modeId);
@@ -19297,6 +19297,10 @@ buildV1Concept('reactor',52,96,6,3,({box,ramp,deck,post,room,poi})=>{
   }
 });
 
+// 🆕 FRESH GRID: the blank arena every normal mode plays while the maps are being remade.
+buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [], macro: [], macroRamps: [] });
+_gridDress('fresh_grid');
+
 for (const id of GRID_MAP_IDS) _ap(id, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });   // a clear blue sky: no clouds, no weather, no sun disc
 function _duelMix(a, b, t) {
   const ch = (h, s) => (h >> s) & 255;
@@ -23707,7 +23711,7 @@ function buildMapGlow(name) {
 weatherAllMaps();
 camera.add(_vmKey); camera.add(_vmFill);
 scene.add(camera);   // lights parented to the camera only render if it is in the scene
-activateMap('blank');
+activateMap('fresh_grid');
 
 // ── Weapon view models ─────────────────────────────────────────────────────
 const bMat  = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
@@ -92657,7 +92661,7 @@ function confirmLoadout() {
     }
     // Non-lobby modes (frontlines, dday, laststand, range, etc.): spawn bots immediately
     const startSolo = () => { gameStarted = true; spawnGameBots(); requestPointerLockSafe(); startLoop(); };
-    if (modeUsesMapChoice(selectedModeConfig)) pickMapSolo(modeId, startSolo);   // nobody to vote with: you pick alone
+    if (modeUsesMapChoice(selectedModeConfig) && mapPoolForMode(modeId).length > 1) pickMapSolo(modeId, startSolo);   // nobody to vote with: you pick alone
     else startSolo();
   } else if (loadoutMode === 'swap' || loadoutMode === 'waiting') {
     // Mid-game swap via trashcan — player is still alive, no respawn needed
@@ -96710,6 +96714,7 @@ const MAP_DESCS = {
   low_grav: 'Low Grav: raised overlook and underpass, with normal gravity.',
   multi_level_yard: 'Multi-Level Yard: a high bridge, side landings and ground flanks.',
   reactor_core: 'Reactor Core: a continuous static catwalk around a central pillar.',
+  fresh_grid: 'Fresh Grid: a blank arena while the maps are being remade.',
   grid_trenches: 'Trenches: winding ground lanes divided by staggered walls.',
   skybridge: 'Skybridge: a high crossing above lower routes.',
   industrial_complex: 'Industrial Complex: big cover blocks and an elevated cross-map route.',
