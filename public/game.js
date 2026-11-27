@@ -55853,6 +55853,7 @@ window.addEventListener('keydown', e => {
 // phone JUMP did nothing at all.
 function doJump(repeat) {
   if(thornRooted())return;
+  if (match && !match.roundActive && countdownActive) return;   // (a jump pressed during the countdown used to wait and go off at GO)
   if (window.PVP_RAGDOLL?.controlling) return;
   if (window.PVP_BACKROOMS?.swimming) return;
   if (adminMapBuilderOpen && selectedModeConfig?.type === 'builder') return;
@@ -84190,6 +84191,14 @@ function syncLiveLoadoutButton() {
 
 let countdownActive = false; // gates firing/abilities during pre-round countdown
 let countdownGeneration = 0;
+// 🧊 Between putting everyone on their spawns and the countdown showing there is a short wait. Nobody moves in it either: the round counts as counting
+// down from now, and anything that was carrying you (a blast, a slide, a jump, a grapple) ends where you spawned.
+function holdForRoundStart() {
+  if (!match || match.over || match.type === 'campaign' || match.type === 'backrooms') return;
+  countdownActive = true;
+  slamState = null; playerYVel = 0; _extVel.x = 0; _extVel.z = 0; _grappleRide = null;
+  window._slideUntil = 0; window._blastCarry = false;
+}
 function runCountdown(seconds, onDone) {
   const generation=++countdownGeneration,owner=match,epoch=matchEpoch;
   const overlay = document.getElementById('countdown-overlay');
@@ -86414,6 +86423,7 @@ function restartElimRound(lastWinner) {
   if (lastWinner !== null) match.round++;
   resetMapStructures(activeMapName);
   resetPlayerForRound();
+  holdForRoundStart();
   grantSpawnShield(3000);
   requestPointerLockSafe();
   // Respawn all bots back to their team edges with full health and fresh weapons
@@ -87259,6 +87269,7 @@ function spawnGameBots() {
   inLobby = false;
   initMatch();
   const spawnedMatch=match;
+  holdForRoundStart();
   setTimeout(() => {if(match===spawnedMatch)startMatchRound();}, 400 + (allies + enemies) * 40);
 }
 
