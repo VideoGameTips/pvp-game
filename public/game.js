@@ -6723,8 +6723,9 @@ function effectivePickedMap(modeId, map) {
 // 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolForMode(modeId) {
-  // Every normal mode is dealt the new maps (the older ones are archived). Mirrored in server.js / public/game.js.
-  return NEW_MAP_IDS.slice();
+  // Only the new maps are dealt (the older ones are archived). 10v10 plays the Trench Network (public/trench-map.js), every other mode the rest. Mirrored in server.js.
+  if (modeId === '10v10' && MAP_GROUPS.trench_network) return ['trench_network'];
+  return NEW_MAP_IDS.filter(m => m !== 'trench_network');
 }
 function randomMapForMode(modeId) {
   const pool = mapPoolForMode(modeId);
@@ -88848,7 +88849,7 @@ function _botNavGrid() {
   // 1.5 m cells wherever that is affordable (up to about 300 x 300 m: 40,000 cells), coarser beyond. Urban is 218 m
   // across and had 2.4 m cells: a 0.8 m wall plus its margin (1.9 m) can sit wholly between two cell centres, and
   // then it is not in the grid at all and the route goes straight through it (that is the urban stall).
-  let cell = 1.5;
+  let cell = MAP_GROUPS[activeMapName]?._navCell || 1.5;   // (a map of narrow winding trenches asks for finer cells)
   while ((b.halfX * 2 / cell) * (b.halfZ * 2 / cell) > 40000 && cell < 6) cell += 0.25;
   const W = Math.ceil(b.halfX * 2 / cell), H = Math.ceil(b.halfZ * 2 / cell);
   if (W < 4 || H < 4 || W * H > 45000) return null;
