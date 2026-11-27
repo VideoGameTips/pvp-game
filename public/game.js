@@ -6363,9 +6363,13 @@ function floorExistsAt(x, z) {
 // A surface above 14 m is not ground -- that is how a wall top, a roof or a stack stops counting as a floor. The
 // outskirts' towers are built to be stood on and say so with box.tall.
 function _standable(box) { return box.max.y > 0.05 && (box.max.y <= 14 || box.tall === true); }
+// A floor has an underside. On a map with a void edge you can fall off and drift back in below it: from down there it is not ground, and you cannot jump
+// up through it -- you keep falling. (It used to ask only whether you were over the floor, not whether you were on top of it, and pulled you back up.)
+const FLOOR_THICK = 0.6;
+function beneathFloor(feetY) { return !!MAP_VOID[activeMapName] && feetY < -FLOOR_THICK; }
 function getGroundEyeY(px = camera.position.x, pz = camera.position.z, eyeY) {
-  let groundY = floorExistsAt(px, pz) ? PLAYER_EYE_HEIGHT : -10000;
   const feetY = eyeY === undefined ? playerFeetY() : eyeY - PLAYER_EYE_HEIGHT;
+  let groundY = floorExistsAt(px, pz) && !beneathFloor(feetY) ? PLAYER_EYE_HEIGHT : -10000;
   for (const box of wallColliders) {
     if (!_standable(box)) continue;
     if (feetY + 0.35 < box.max.y) continue;
@@ -6381,6 +6385,7 @@ function getLandingEyeY(prevEyeY, px = camera.position.x, pz = camera.position.z
   const prevFeetY = prevEyeY - eye;
   const currFeetY = currEyeY - eye;
   let groundY = getGroundEyeY(px, pz, currEyeY);
+  if (floorExistsAt(px, pz) && !beneathFloor(prevFeetY)) groundY = Math.max(groundY, PLAYER_EYE_HEIGHT);   // came down through it this frame, however fast: that is a landing
   for (const box of wallColliders) {
     if (!_standable(box)) continue;
     if (px < box.min.x - PLAYER_RADIUS || px > box.max.x + PLAYER_RADIUS) continue;
@@ -6397,7 +6402,8 @@ const PLAYER_HEAD_CLEARANCE = .18;
 function resolvePlayerCeiling(prevEyeY) {
   const nextEyeY = camera.position.y;
   if (nextEyeY <= prevEyeY) return false;
-  let limit = Infinity;
+  const under = beneathFloor(prevEyeY - (window._crouchEye || PLAYER_EYE_HEIGHT)) && floorExistsAt(camera.position.x, camera.position.z);
+  let limit = under ? prevEyeY : Infinity;          // from underneath, the floor is a ceiling
   for (const box of wallColliders) {
     if (prevEyeY + PLAYER_HEAD_CLEARANCE > box.min.y + .025 || nextEyeY + PLAYER_HEAD_CLEARANCE < box.min.y) continue;
     if (camera.position.x <= box.min.x - PLAYER_RADIUS || camera.position.x >= box.max.x + PLAYER_RADIUS
