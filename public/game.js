@@ -39306,6 +39306,78 @@ function buildAK30() {
 }
 
 // SG-8
+// 🔫 SG-8, the default model: a low-poly pump shotgun in grey and black, six red shells racked down its left side.
+// (The SG-8's skins were drawn on the first shape, buildSG8 below, and stay on it.)
+function buildSG8Default() {
+  const g = new THREE.Group();
+  const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
+  const dark = gpFinish(0x2a2a2a, .50, .18, 'steel'), black = gpFinish(0x131313, .76, .02, 'polymer');
+  const red = gpFinish(0xc0282e, .50, .04, 'polymer'), brass = gpFinish(0xd0a040, .34, .30, 'steel');
+  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0e0e0e], [black, 0x080808], [red, 0x52090d], [brass, 0x3a2a08]].forEach(([m, own]) => m.emissive.setHex(own));
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
+  const rod = (mat, r, z0, z1, y, x = 0) => gpCyl(g, mat, r, r, z1 - z0, 8, x, y, (z0 + z1) / 2);   // an eight-sided length along the gun
+  // ── the receiver, its port, and a flat down the top
+  plate(dark, 0.042, [[-0.056, -0.018], [-0.056, 0.032], [-0.042, 0.040], [0.096, 0.040], [0.116, 0.026], [0.116, -0.020], [0.096, -0.027], [-0.042, -0.027]]);
+  plate(black, 0.022, [[-0.036, 0.040], [0.092, 0.040], [0.092, 0.044], [-0.036, 0.044]]);
+  gpBox(g, mid, 0.002, 0.016, 0.052, 0.0232, 0.014, 0.016);                                    // ejection port
+  gpBox(g, black, 0.002, 0.010, 0.042, 0.0240, 0.014, 0.016);
+  gpBox(g, black, 0.022, 0.002, 0.056, 0, -0.0288, 0.002);                                     // loading port
+  // ── barrel, rib, choke and the tube under it
+  rod(dark, 0.0135, -0.352, -0.054, 0.020);
+  rod(pale, 0.0178, -0.378, -0.346, 0.020);
+  rod(black, 0.0108, -0.3795, -0.3775, 0.020);
+  gpBox(g, mid, 0.010, 0.0030, 0.286, 0, 0.0368, -0.200);                                      // vent rib on its posts
+  for (let i = 0; i < 7; i++) gpBox(g, black, 0.008, 0.005, 0.008, 0, 0.0338, -0.080 - i * 0.043);
+  rod(mid, 0.0100, -0.322, -0.054, -0.009);
+  rod(pale, 0.0126, -0.336, -0.318, -0.009);
+  plate(pale, 0.032, [[-0.308, -0.022], [-0.292, -0.022], [-0.292, 0.032], [-0.308, 0.032]]);  // the clamp that holds the two together
+  // ── the pump: a chunky forend on two bars, which runs back and forward as one piece
+  gpPart(g, 'main', () => {
+    plate(black, 0.046, [[-0.226, -0.016], [-0.212, -0.034], [-0.116, -0.034], [-0.102, -0.020], [-0.102, 0.004], [-0.114, 0.010], [-0.214, 0.010], [-0.226, 0.000]]);
+    for (let i = 0; i < 5; i++) gpBox(g, mid, 0.0516, 0.034, 0.008, 0, -0.012, -0.204 + i * 0.020);
+    for (const x of [-0.015, 0.015]) gpBox(g, pale, 0.004, 0.006, 0.062, x, -0.018, -0.074);
+  });
+  // ── the shells: six in a rack down the left side, brass heads up
+  plate(black, 0.005, [[-0.042, -0.016], [0.090, -0.016], [0.090, 0.016], [-0.042, 0.016]], -0.0262);
+  for (let i = 0; i < 6; i++) {
+    const z = -0.030 + i * 0.0216, x = -0.0362;
+    gpCyl(g, red, 0.0082, 0.0082, 0.040, 8, x, 0.000, z, 0);
+    gpCyl(g, brass, 0.0088, 0.0088, 0.012, 8, x, 0.025, z, 0);
+    gpCyl(g, black, 0.0040, 0.0040, 0.0015, 8, x, 0.0315, z, 0);                               // the primer
+    gpCyl(g, black, 0.0055, 0.0070, 0.004, 8, x, -0.022, z, 0);                                // the crimped mouth
+  }
+  for (const y of [-0.011, 0.009]) gpBox(g, black, 0.0030, 0.0060, 0.136, -0.0445, y, 0.024);  // the loops that hold them
+  // ── grip, guard and trigger
+  plate(black, 0.032, [[0.043, -0.024], [0.074, -0.024], [0.096, -0.094], [0.090, -0.104], [0.062, -0.106], [0.043, -0.054]]);
+  plate(mid, 0.035, [[0.060, -0.102], [0.096, -0.092], [0.100, -0.102], [0.064, -0.113]]);
+  plate(pale, 0.008, [[-0.014, -0.026], [-0.006, -0.026], [-0.002, -0.048], [0.008, -0.052], [0.036, -0.052], [0.044, -0.044], [0.050, -0.048], [0.040, -0.059], [0.004, -0.059], [-0.010, -0.050]]);
+  plate(mid, 0.006, [[0.012, -0.026], [0.020, -0.026], [0.014, -0.046], [0.007, -0.044]]);
+  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
+  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, -0.030, 0.008); g.add(anchor);
+  // ── the stock and its pad
+  plate(black, 0.036, [[0.114, -0.020], [0.114, 0.026], [0.150, 0.016], [0.286, 0.014], [0.292, -0.062], [0.262, -0.068], [0.156, -0.030]]);
+  plate(mid, 0.0395, [[0.170, 0.014], [0.272, 0.014], [0.268, 0.026], [0.178, 0.026]]);       // cheek rest
+  plate(dark, 0.0392, [[0.196, -0.004], [0.264, -0.006], [0.268, -0.046], [0.246, -0.048]]);  // a panel cut into each side
+  plate(pale, 0.040, [[0.112, -0.022], [0.122, -0.022], [0.122, 0.030], [0.112, 0.030]]);
+  plate(mid, 0.043, [[0.286, 0.018], [0.300, 0.018], [0.308, -0.068], [0.292, -0.068]]);
+  // ── sights: a bead on the muzzle, a notch at the back of the receiver
+  gpBox(g, dark, 0.007, 0.012, 0.010, 0, 0.040, -0.358);
+  gpBox(g, pale, 0.0044, 0.0050, 0.006, 0, 0.0485, -0.358);
+  for (const s of [-1, 1]) gpBox(g, black, 0.0060, 0.012, 0.010, s * 0.0085, 0.048, 0.086);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.051, 0.086), front: new THREE.Vector3(0, 0.051, -0.358) };
+  const flash = makeMuzzleFlash(); flash.position.set(0, 0.020, -0.390); g.add(flash);
+  g._flash = flash; g._kickZ = 0.025;
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // low-poly on purpose: no auto plates or receiver hardware,
+  g._hasDefaultAimer = true;                                                            // and its own sights
+  g.position.set(0.12, -0.1, -0.25); return g;
+}
+// The SG-8 skins borrow the stock gun's handling and sight line: the one they were drawn on, not today's default.
+let _classicSG8 = null;
+function classicSG8Model() {
+  if (!_classicSG8) { _classicSG8 = prepViewModel(buildSG8(), 'sg8'); _classicSG8.visible = false; }
+  return _classicSG8;
+}
+
 function buildSG8() {
   // 🔫 Pump shotgun: tube magazine under the barrel, ribbed forend on twin action
   // bars, bead front sight, shell carrier and loading port.
@@ -45106,7 +45178,7 @@ function detailItemText(item) {
 const handcraftedWeapon = id => HandcraftedModels.buildWeapon(id);
 const weaponModels = [
   buildAK20Default(),  // ak20
-  buildSG8(),  // sg8
+  buildSG8Default(),  // sg8
   buildSRX(true),  // srx
   buildRPD(),  // rpd
   buildMP40(),  // mp40
@@ -67865,7 +67937,8 @@ function buildGunSkinViewModel(skin) {
   prepViewModel(m, _skinHasMechanics(skin) ? skin.weapon : null, skin.weapon);
   if (skin.finishOnly || skin.stockHandling) {
     const idx = WEAPONS.findIndex(w => w.id === skin.weapon);
-    const stock = skin.weapon === 'ak20' ? classicAK20Model() : skin.weapon === 'revolver' ? classicRevolverModel() : (_baseWeaponModels[idx] || weaponModels[idx]);
+    const classic = { ak20: classicAK20Model, revolver: classicRevolverModel, sg8: classicSG8Model }[skin.weapon];
+    const stock = classic ? classic() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
     m._homePos.copy(stock._hipPosition);
