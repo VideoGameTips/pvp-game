@@ -1323,7 +1323,7 @@ for (const m of MELEE_ITEMS) if (SKIN_ONLY_MELEE_IDS.has(m.id)) m.skinOnly = tru
 // different OBJECT. This table stays so the equip plumbing keeps working, and so
 // a future skin that genuinely only needs a tint has somewhere to go.
 const BASIC_GUN_STAT_SKINS = [
-  { id: 'stock', weapon: 'ak20', name: 'Stock', rarity: 'stock', sw: ['#222222', '#666666'],
+  { id: 'stock', weapon: 'ak20', name: 'Stock', rarity: 'stock', sw: ['#282b33', '#b08964'],
     blurb: 'However it left the factory.', stats: {} },
 ];
 
@@ -27874,6 +27874,133 @@ function buildVoidHarvester() {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
+// 🔫 AK-20, the default model, built from the model sheet: a boxy tan-and-charcoal rifle. A vented muzzle brake, a flip-up front sight with a notch to look through,
+// a long rail of teeth, a tan handguard with four slanted vents, a tan receiver with a red selector, a hooded optic with an orange front lens, and a tan frame stock.
+// (The AK-20's skins were drawn on the first shape, buildAK20 below, and stay on it.)
+// Outlines are in the sheet's side-view pixels (muzzle on the left); `at` turns them into model units.
+function buildAK20Default() {
+  const g = new THREE.Group();
+  const ink = gpFinish(0x282b33, .62, .12, 'polymer'), slate = gpFinish(0x494957, .46, .18, 'steel');
+  const tan = gpFinish(0xb08964, .58, .06, 'polymer'), pale = gpFinish(0xa8a8b6, .40, .20, 'steel');
+  const red = gpFinish(0xba3942, .45, .05, 'polymer'), hollow = gpFinish(0x0b0c10, .90, 0, 'polymer');
+  [[ink, 0x11131a], [slate, 0x1d1e26], [tan, 0x3a2a18], [pale, 0x22232a], [red, 0x6a161c]].forEach(([m, own]) => m.emissive.setHex(own));   // (lifted a touch for dim maps)
+  const K = 0.00047, at = (px, py) => [0.085 + (px - 1470) * K, 0.018 - (py - 305) * K];
+  const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
+  const block = (mat, width, px0, py0, px1, py1, x = 0) => gpBox(g, mat, width, (py1 - py0) * K, (px1 - px0) * K, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  // An eight-sided length along the barrel: half width `w`, `cut` off each corner, with an optional hole down it.
+  const eight = (path, w, y0, y1, cut) => { [[-w + cut, y1], [w - cut, y1], [w, y1 - cut], [w, y0 + cut], [w - cut, y0], [-w + cut, y0], [-w, y0 + cut], [-w, y1 - cut]].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath(); return path; };
+  const along = (mat, px0, px1, w, py0, py1, cut, hole) => {
+    const shape = eight(new THREE.Shape(), w, Y(py1), Y(py0), cut);
+    if (hole) shape.holes.push(eight(new THREE.Path(), hole[0], Y(hole[2]), Y(hole[1]), hole[3]));
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: (px1 - px0) * K, bevelEnabled: false }), mat);
+    m.position.z = Z(px0); m.castShadow = true; g.add(m); return m;
+  };
+  // ── muzzle brake and barrel
+  along(slate, 28, 214, 0.021, 262, 348, 0.006, [0.0095, 282, 330, 0.002]);
+  along(slate, 28, 56, 0.0222, 258, 352, 0.006, [0.0100, 280, 332, 0.002]);
+  block(hollow, 0.028, 196, 272, 212, 340);
+  for (const s of [-1, 1]) for (const px of [58, 117]) block(hollow, 0.0012, px, 284, px + 36, 326, s * 0.0214);
+  gpCyl(g, ink, 0.0105, 0.0105, 190 * K, 8, 0, Y(306), Z(305));
+  along(slate, 262, 400, 0.0150, 272, 338, 0.005);
+  along(ink, 398, 532, 0.0220, 258, 350, 0.006);
+  // ── the front sight: a block on the barrel and two ears with a notch between them
+  block(ink, 0.040, 436, 196, 532, 262);
+  block(slate, 0.046, 438, 160, 492, 236);
+  block(ink, 0.030, 376, 210, 440, 246);
+  for (const s of [-1, 1]) {
+    gpCyl(g, pale, 0.0045, 0.0045, 0.003, 8, s * 0.0240, Y(192), Z(466), 0, Math.PI / 2);
+    plate(slate, 0.0065, [[468, 166], [470, 56], [524, 56], [526, 166]], s * 0.0098);
+    block(pale, 0.0078, 470, 52, 524, 68, s * 0.0098);
+  }
+  // ── the rail: a charcoal spine the length of the gun, teeth along it
+  plate(ink, 0.034, [[528, 168], [1500, 164], [1500, 196], [528, 198]]);
+  for (const [a, b] of [[540, 580], [618, 660], [688, 726], [755, 790], [812, 852], [876, 912], [942, 976], [1008, 1042], [1074, 1108], [1142, 1178]]) {
+    block(ink, 0.028, a, 148, b, 170); block(slate, 0.028, a, 144, b, 153);
+  }
+  plate(slate, 0.042, [[532, 196], [1500, 192], [1560, 200], [1560, 252], [532, 250]]);
+  for (const s of [-1, 1]) block(hollow, 0.0012, 636, 208, 808, 233, s * 0.0228);
+  // ── the tan handguard, four slanted vents a side, teeth underneath
+  plate(tan, 0.052, [[528, 238], [896, 236], [948, 258], [948, 362], [888, 376], [540, 378], [528, 366]]);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const x = 592 + i * 58;
+    plate(hollow, 0.0014, [[x + 23, 275], [x + 51, 275], [x + 26, 317], [x - 2, 317]], s * 0.0274);
+  }
+  plate(ink, 0.040, [[586, 372], [866, 372], [860, 390], [590, 392]]);
+  for (const [a, b] of [[594, 642], [662, 712], [734, 782], [810, 856]]) block(slate, 0.058, a, 357, b, 406);
+  // ── the receiver
+  plate(tan, 0.047, [[942, 250], [1522, 252], [1524, 358], [1500, 394], [1262, 400], [1246, 478], [1042, 442], [1052, 364], [946, 360]]).name = 'receiver';
+  plate(tan, 0.051, [[1040, 422], [1246, 452], [1244, 480], [1040, 448]]);                              // the magwell lip
+  plate(tan, 0.050, [[1052, 250], [1230, 252], [1200, 286], [1056, 284]]);
+  for (const s of [-1, 1]) {
+    block(hollow, 0.0014, 1020, 299, 1228, 325, s * 0.0252);
+    block(hollow, 0.0014, 1370, 297, 1500, 320, s * 0.0252);
+    block(red, 0.0030, 1412, 330, 1464, 358, s * 0.0258);
+    block(slate, 0.0070, 1296, 350, 1416, 386, s * 0.0275);
+    block(ink, 0.0050, 1306, 380, 1384, 392, s * 0.0265);
+    block(ink, 0.0060, 1206, 356, 1262, 404, s * 0.0268);
+    gpCyl(g, pale, 0.0038, 0.0038, 0.003, 8, s * 0.0300, Y(380), Z(1236), 0, Math.PI / 2);
+    gpCyl(g, ink, 0.0032, 0.0032, 0.002, 8, s * 0.0250, Y(300), Z(1318), 0, Math.PI / 2);
+  }
+  // the charging handle: the stubby knob above the handguard, so it runs back on a reload
+  gpPart(g, 'main', () => { for (const s of [-1, 1]) block(ink, 0.010, 898, 212, 958, 248, s * 0.0262); }).userData.chargingHandle = true;
+  plate(ink, 0.016, [[1250, 482], [1272, 492], [1372, 490], [1402, 468], [1402, 494], [1378, 510], [1266, 510], [1250, 498]]);   // the guard
+  plate(slate, 0.007, [[1322, 396], [1356, 396], [1338, 474], [1318, 466]]);                            // and the trigger
+  // ── the block the stock hinges on, and the small riser ahead of it
+  plate(slate, 0.050, [[1524, 196], [1570, 174], [1638, 178], [1642, 356], [1570, 360], [1568, 262], [1524, 250]]);
+  for (const s of [-1, 1]) gpCyl(g, ink, 0.0050, 0.0050, 0.003, 8, s * 0.0270, Y(300), Z(1608), 0, Math.PI / 2);
+  plate(slate, 0.028, [[1480, 120], [1540, 114], [1560, 140], [1562, 196], [1480, 196]]);
+  // ── the optic: a deck on the rail, a hooded window you look through
+  plate(slate, 0.036, [[1206, 100], [1296, 96], [1296, 116], [1346, 116], [1346, 96], [1444, 102], [1444, 160], [1206, 166]]);
+  plate(ink, 0.040, [[1206, 140], [1444, 138], [1444, 162], [1206, 166]]);
+  for (const s of [-1, 1]) {
+    plate(slate, 0.0048, [[1264, 118], [1278, 20], [1396, 16], [1414, 118]], s * 0.0186);
+    gpCyl(g, ink, 0.0072, 0.0072, 0.004, 8, s * 0.0215, Y(136), Z(1262), 0, Math.PI / 2);
+    block(slate, 0.008, 1344, 98, 1416, 150, s * 0.0222);
+  }
+  plate(slate, 0.042, [[1276, 15], [1398, 13], [1404, 33], [1270, 35]]);                                // the roof
+  const sightY = Y(62);
+  const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.033), new THREE.MeshBasicMaterial({ color: 0xff9a1f, side: THREE.FrontSide }));
+  lens.rotation.y = Math.PI; lens.position.set(0, Y(64), Z(1276)); g.add(lens);                         // orange from the front, clear from behind
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.004), new THREE.MeshBasicMaterial({ color: 0xff6a14 }));
+  glow.rotation.x = -Math.PI / 2; glow.position.set(0, Y(99), Z(1266)); g.add(glow);                    // and its spill on the deck
+  const tint = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.033), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+  tint.position.set(0, Y(64), Z(1282)); g.add(tint);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.00125, 10), new THREE.MeshBasicMaterial({ color: 0xff2a22, transparent: true, depthWrite: false }));
+  dot.position.set(0, sightY, Z(1286)); dot.renderOrder = 6; g.add(dot);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, sightY, 0.100), front: new THREE.Vector3(0, sightY, -0.450) };
+  // ── the magazine, ribbed, with a shoe: its own part, so the reload drops it
+  gpPart(g, 'magazine', () => {
+    plate(slate, 0.028, [[1056, 430], [1232, 466], [1198, 648], [1030, 618]]);
+    for (const [a, b] of [[1098, 1076], [1166, 1146]]) for (const s of [-1, 1]) plate(ink, 0.0014, [[a, 466], [a + 18, 470], [b + 14, 616], [b - 4, 612]], s * 0.0158);
+    plate(slate, 0.036, [[1022, 606], [1210, 640], [1200, 674], [1018, 642]]);
+  }, { x: 0, y: Y(450), z: Z(1140) });
+  // ── the grip and its heel
+  plate(slate, 0.032, [[1392, 402], [1520, 398], [1546, 456], [1626, 604], [1478, 650], [1432, 502], [1396, 470]]);
+  plate(ink, 0.0345, [[1428, 440], [1500, 438], [1572, 590], [1500, 610]]);
+  plate(slate, 0.038, [[1462, 622], [1620, 574], [1634, 626], [1490, 668]]);
+  // ── the stock: a tan bar and frame, a charcoal pad ridged on the back
+  plate(tan, 0.040, [[1640, 190], [1694, 193], [1712, 206], [1988, 224], [2006, 242], [2006, 312], [1802, 314], [1768, 362], [1640, 362]]);
+  plate(pale, 0.030, [[1742, 210], [1982, 225], [1982, 233], [1742, 219]]);
+  plate(ink, 0.044, [[1642, 262], [1712, 262], [1712, 308], [1642, 308]]);
+  for (const s of [-1, 1]) block(hollow, 0.0012, 1948, 264, 1978, 282, s * 0.0218);
+  plate(tan, 0.032, [[1798, 306], [1864, 334], [1986, 470], [1990, 522], [1944, 526], [1798, 366]]);
+  plate(tan, 0.034, [[1944, 306], [1994, 306], [1990, 502], [1944, 468]]);
+  plate(slate, 0.044, [[2000, 212], [2022, 202], [2066, 206], [2076, 232], [2062, 540], [2006, 546], [1996, 520]]);
+  for (let i = 0; i < 7; i++) block(ink, 0.034, 2062, 238 + i * 42, 2080, 262 + i * 42);
+  const flash = makeMuzzleFlash(); flash.position.set(0, Y(306), Z(28) - 0.008); g.add(flash);
+  g._flash = flash; g._kickZ = 0.015;
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // the sheet is the whole design: no auto plates or receiver hardware,
+  g._hasDefaultAimer = true;                                                            // and its own optic instead of bolted-on iron sights
+  g.position.set(0.12, -0.1, -0.25); return g;
+}
+// The AK-20 skins borrow the stock gun's handling and sight line: the one they were drawn on, not today's default.
+let _classicAK20 = null;
+function classicAK20Model() {
+  if (!_classicAK20) { _classicAK20 = prepViewModel(buildAK20(true), 'ak20'); _classicAK20.visible = false; }
+  return _classicAK20;
+}
+
 function buildAK20(stockDetail = false) {
   const g = new THREE.Group();
   // 🔫 AK-20, black furniture. Keep the AK silhouette, but make every attachment
@@ -44782,7 +44909,7 @@ function detailItemText(item) {
 // the old generic gun factory.
 const handcraftedWeapon = id => HandcraftedModels.buildWeapon(id);
 const weaponModels = [
-  buildAK20(true),  // ak20
+  buildAK20Default(),  // ak20
   buildSG8(),  // sg8
   buildSRX(true),  // srx
   buildRPD(),  // rpd
@@ -67542,7 +67669,7 @@ function buildGunSkinViewModel(skin) {
   prepViewModel(m, _skinHasMechanics(skin) ? skin.weapon : null, skin.weapon);
   if (skin.finishOnly || skin.stockHandling) {
     const idx = WEAPONS.findIndex(w => w.id === skin.weapon);
-    const stock = _baseWeaponModels[idx] || weaponModels[idx];
+    const stock = skin.weapon === 'ak20' ? classicAK20Model() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
     m._homePos.copy(stock._hipPosition);
