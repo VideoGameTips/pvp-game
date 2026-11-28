@@ -78014,9 +78014,9 @@ function placeClaymore(item) {
   showAnnouncement('💣 CLAYMORE ARMED', 'Front-facing trap', '#ff4444', 1200);
 }
 let flashBlindUntil=0,flashBlindStarted=0,flashBlindElement=null;
-// Caught by a flash: the whole game goes muffled and a ring sits on top. `peak` is before the volume setting.
+// Caught by a flash: every other sound is cut (no gunfire, no footsteps) and only a ring is left. `peak` is before the volume setting.
 // It hurt at 6300 Hz, so the pitch came down and the loudness stayed. Don't push either one up: this goes into real ears.
-const FLASH_RING = { hz: [1200], peak: 0.07, muffleDb: -30, duck: 0.4 };
+const FLASH_RING = { hz: [1200], peak: 0.07, muffleDb: -30, duck: 0 };     // duck 0 = the rest of the game is silent
 let flashRing = null;
 function stopFlashDeafen(){
   const ring = flashRing; if (!ring) return; flashRing = null;
@@ -78037,9 +78037,10 @@ function flashDeafen(ms){
     gain.gain.setValueAtTime(level, hold); gain.gain.linearRampToValueAtTime(0, end);
     const tones = FLASH_RING.hz.map(hz => { const o = ctx.createOscillator(); o.frequency.value = hz; o.connect(gain); o.start(t); o.stop(end); return o; });
     const params = [[deaf.muffle.gain, 0, FLASH_RING.muffleDb], [deaf.duck.gain, 1, FLASH_RING.duck]];
+    const back = t + ms * 0.0009;                                                  // sounds stay gone until the last tenth, then fade back in
     for (const [param, rest, low] of params) {
       param.cancelScheduledValues(t); param.setValueAtTime(rest, t + 0.12);       // the bang itself is heard in full
-      param.linearRampToValueAtTime(low, t + 0.2); param.setValueAtTime(low, hold); param.linearRampToValueAtTime(rest, end);
+      param.linearRampToValueAtTime(low, t + 0.2); param.setValueAtTime(low, back); param.linearRampToValueAtTime(rest, end);
     }
     flashRing = { ctx, gain, tones, params };
   } catch (e) {}
@@ -93689,7 +93690,7 @@ function installMasterVolume(ctx) {
   try {
     const out = ctx.destination;
     const master = ctx.createGain(); master.gain.value = masterVolume();
-    // 💥 A flashbang turns these two down for whoever it caught (flashDeafen): a high shelf muffles, a gain quietens. At 0 dB and 1 they change nothing.
+    // 💥 A flashbang turns these two down for whoever it caught (flashDeafen): a gain silences, and a high shelf keeps the fade back muffled. At 0 dB and 1 they change nothing.
     const muffle = ctx.createBiquadFilter(); muffle.type = 'highshelf'; muffle.frequency.value = 500; muffle.gain.value = 0;
     const duck = ctx.createGain();
     master.connect(muffle); muffle.connect(duck); duck.connect(out);
