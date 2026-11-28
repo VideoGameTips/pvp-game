@@ -1466,7 +1466,7 @@ const SUPPORT_ITEMS = [
   // ── 🪖 ADMIN UTILITIES (locked behind unlock codes) ──────────────────────
   // ── 🆕 More utilities — batch 4 ──────────────────────────────────────────
   { id:'flashbang_basic',name:'Flashbang',type:'Flash',uses:2,damage:0,cooldown:900,
-    bulletSpeed:22,bulletColor:0xffffff,bulletSize:.10,blindDur:5000,stunRadius:18,fuseMs:1500 },
+    bulletSpeed:22,bulletColor:0xffffff,bulletSize:.10,blindDur:5000,stunRadius:28,fuseMs:1500 },
   { id: 'proximity_mine', archived: true,  name: 'Proximity Mine', type: 'Trap',     uses: 2, damage: 70, cooldown: 1100, bulletSpeed: 30, bulletColor: 0xff5555, bulletSize: 0.06, isTripwire: true },
   { id: 'dynamite', archived: true,        name: 'Dynamite Bundle', type: 'Explosive', uses: 2, damage: 120, cooldown: 1200, bulletSpeed: 48, bulletColor: 0xdd4422, bulletSize: 0.13 },
   { id: 'drone_strike', archived: true,    name: 'Mini Drone Strike', type: 'Doom',  uses: 1, damage: 140, radius: 5, cooldown: 1800, delay: 1500 },
@@ -78016,7 +78016,8 @@ function placeClaymore(item) {
 let flashBlindUntil=0,flashBlindStarted=0,flashBlindElement=null;
 // Caught by a flash: every other sound is cut (no gunfire, no footsteps) and only a ring is left. `peak` is before the volume setting.
 // It hurt at 6300 Hz, so the pitch came down and the loudness stayed. Don't push either one up: this goes into real ears.
-const FLASH_RING = { hz: [1200], peak: 0.07, muffleDb: -30, duck: 0 };     // duck 0 = the rest of the game is silent
+const FLASH_RING = { hz: [1200], peak: 0.07, muffleDb: -30, duck: 0,       // duck 0 = the rest of the game is silent
+  backAt: 0.8, backMs: 3500 };   // sound starts creeping back 80% of the way through the blind, and is only normal again 3.5 s after it ends
 let flashRing = null;
 function stopFlashDeafen(){
   const ring = flashRing; if (!ring) return; flashRing = null;
@@ -78037,34 +78038,46 @@ function flashDeafen(ms){
     gain.gain.setValueAtTime(level, hold); gain.gain.linearRampToValueAtTime(0, end);
     const tones = FLASH_RING.hz.map(hz => { const o = ctx.createOscillator(); o.frequency.value = hz; o.connect(gain); o.start(t); o.stop(end); return o; });
     const params = [[deaf.muffle.gain, 0, FLASH_RING.muffleDb], [deaf.duck.gain, 1, FLASH_RING.duck]];
-    const back = t + ms * 0.0009;                                                  // sounds stay gone until the last tenth, then fade back in
+    const back = t + ms * 0.001 * FLASH_RING.backAt, heard = end + FLASH_RING.backMs * 0.001;
     for (const [param, rest, low] of params) {
       param.cancelScheduledValues(t); param.setValueAtTime(rest, t + 0.12);       // the bang itself is heard in full
-      param.linearRampToValueAtTime(low, t + 0.2); param.setValueAtTime(low, back); param.linearRampToValueAtTime(rest, end);
+      param.linearRampToValueAtTime(low, t + 0.2); param.setValueAtTime(low, back);
+      param.linearRampToValueAtTime(low + (rest - low) * 0.15, (back + heard) / 2);   // very faint for the first half of the way back
+      param.linearRampToValueAtTime(rest, heard);
     }
     flashRing = { ctx, gain, tones, params };
   } catch (e) {}
 }
-function clearFlashBlind(){
-  stopFlashDeafen();
+function hideFlashBlind(){
   flashBlindUntil=flashBlindStarted=0;
   if(flashBlindElement)flashBlindElement.style.display='none';
 }
-function flashbangExposure(pos,eye,forward,radius=18){
+function clearFlashBlind(){      // everything at once: death, lobby, a new round
+  stopFlashDeafen();
+  hideFlashBlind();
+}
+const FLASH_STARE={facing:.8,range:60};   // looking right at it (within about 37°), in plain sight: the full flash, even past its normal reach
+function flashbangExposure(pos,eye,forward,radius=28){
   const delta=pos.clone().sub(eye),distance=delta.length();
-  if(distance>=radius)return 0;
-  const start=pos.clone().add(new THREE.Vector3(0,.04,0)),direction=eye.clone().sub(start),length=direction.length();
-  if(length>.01){
-    const ray=new THREE.Ray(start,direction.divideScalar(length));
-    if(wallColliders.some(box=>{const hit=ray.intersectBox(box,new THREE.Vector3());return hit&&hit.distanceTo(start)<length-.02;}))return 0;
-  }
   const facing=distance>.01?forward.dot(delta.divideScalar(distance)):1;
-  return Math.max(.4,1-distance/radius*.7)*(facing>.2?1:facing>-.4?.8:.5);   // stronger: reaches 18 m, a long blind even far away, and looking away still costs you
+  const staring=facing>FLASH_STARE.facing&&distance<FLASH_STARE.range;
+  if(distance>=radius&&!staring)return 0;
+  // Looked for from just above the can and from a bit higher, so one half sunk in a floor or a ledge still counts
+  const seen=[.04,.35].some(lift=>{
+    const start=pos.clone().add(new THREE.Vector3(0,lift,0)),direction=eye.clone().sub(start),length=direction.length();
+    if(length<=.01)return true;
+    const ray=new THREE.Ray(start,direction.divideScalar(length));
+    return !wallColliders.some(box=>{const hit=ray.intersectBox(box,new THREE.Vector3());return hit&&hit.distanceTo(start)<length-.02;});
+  });
+  if(!seen)return 0;
+  if(staring)return 1;
+  return Math.max(.4,1-distance/radius*.7)*(facing>.2?1:facing>-.4?.8:.5);   // 28 m, a long blind even far away, and looking away still costs you
 }
 function updateFlashBlind(){
   const live=gameStarted&&!isDead&&!inLobby&&!KILLCAM.active&&!spectatorState&&!THEATER.active&&!window.PVP_BATTLE_SIM?.active;
   const now=Date.now();
-  if(!live||now>=flashBlindUntil){clearFlashBlind();return;}
+  if(!live){clearFlashBlind();return;}
+  if(now>=flashBlindUntil){hideFlashBlind();return;}      // the eyes are back; the ears take longer
   if(!flashBlindElement){
     flashBlindElement=document.createElement('div');flashBlindElement.id='flashbang-blind';
     flashBlindElement.style.cssText='position:fixed;inset:0;z-index:8900;pointer-events:none;background:#fff;';   // pure white over the whole HUD, still under the menus
