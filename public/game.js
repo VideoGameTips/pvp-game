@@ -40392,17 +40392,16 @@ function buildSheriffRevolver() {
 }
 
 function buildFinalNoticeRevolver() { return buildRevolver(true); }
-// 🔫 REVOLVER, the default model, built from the revolver model sheet: a long slab barrel with a pale top rib and a lit line stepping down each side, a six-panelled
-// cylinder with lit chamber rings, a pale trigger guard, a hooked hammer and a swept black grip with pale pads.
+// 🔫 REVOLVER, the default model, built from the revolver model sheet in grey and black: a long slab barrel with a pale top rib and a stripe stepping down each side,
+// a six-panelled cylinder with ringed chambers, a pale trigger guard, a hooked hammer and a swept black grip with pale pads.
 // (The Revolver's skins were drawn on the first shape, buildRevolver below, and stay on it.)
 // Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
 function buildRevolverDefault() {
   const g = new THREE.Group();
-  const pale = gpFinish(0xc9d1db, .42, .16, 'steel'), mid = gpFinish(0x6b7485, .46, .18, 'steel');
-  const dark = gpFinish(0x131a28, .50, .18, 'steel'), black = gpFinish(0x0b0f17, .74, .02, 'polymer');
-  [[pale, 0x2a2f38], [mid, 0x161a22], [dark, 0x0b0f18], [black, 0x05070b]].forEach(([m, own]) => m.emissive.setHex(own));   // (lifted a touch for dim maps)
-  const lit = color => new THREE.MeshBasicMaterial({ color });
-  const glow = lit(0x00e6ff), core = lit(0xc8fbff);
+  const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
+  const dark = gpFinish(0x202020, .50, .18, 'steel'), black = gpFinish(0x101010, .76, .02, 'polymer');
+  const stripe = gpFinish(0xdedede, .30, .10, 'polymer');   // every blue light on the sheet, as a bright grey like the Pistol's stripes
+  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0d0d0d], [black, 0x070707], [stripe, 0x6a6a6a]].forEach(([m, own]) => m.emissive.setHex(own));
   const K = 0.00015, KY = 0.00016, at = (px, py) => [0.012 + (px - 1250) * K, 0.012 - (py - 290) * KY];
   const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
@@ -40420,20 +40419,20 @@ function buildRevolverDefault() {
   plate(pale, 0.032, [[822, 130], [986, 130], [986, 194], [822, 192]]);
   plate(mid, 0.024, [[866, 104], [986, 102], [986, 132], [866, 134]]);
   ring(pale, 42, 84, 0.0175, 158, 342, 0.005, [0.0095, 192, 308, 0.003]);
-  ring(glow, 37, 44, 0.0128, 180, 320, 0.004, [0.0085, 200, 300, 0.0025]);
+  ring(stripe, 37, 44, 0.0128, 180, 320, 0.004, [0.0085, 200, 300, 0.0025]);
   block(black, 0.021, 76, 192, 86, 308);
   plate(pale, 0.030, [[80, 320], [244, 320], [222, 372], [96, 372]]);
   plate(black, 0.018, [[458, 362], [792, 362], [786, 394], [470, 394]]);
   plate(pale, 0.029, [[786, 346], [912, 344], [912, 394], [806, 396]]);
   for (const x of [322, 380, 438, 496]) {
-    for (const s of [-1, 1]) block(glow, 0.0012, x, 170, x + 30, 226, s * 0.0163);
+    for (const s of [-1, 1]) block(stripe, 0.0012, x, 170, x + 30, 226, s * 0.0163);
     if (x < 480) block(pale, 0.020, x, 130, x + 34, 154);
   }
   for (const s of [-1, 1]) {                                                                    // the lit line: low, a step up, high
     const x = s * 0.0148;
-    plate(glow, 0.0016, [[244, 310], [680, 308], [680, 340], [248, 342]], x);
-    plate(glow, 0.0017, [[660, 308], [728, 242], [776, 244], [706, 340], [660, 340]], x);
-    plate(glow, 0.0016, [[728, 242], [904, 240], [896, 272], [728, 274]], x);
+    plate(stripe, 0.0016, [[244, 310], [680, 308], [680, 340], [248, 342]], x);
+    plate(stripe, 0.0017, [[660, 308], [728, 242], [776, 244], [706, 340], [660, 340]], x);
+    plate(stripe, 0.0016, [[728, 242], [904, 240], [896, 272], [728, 274]], x);
   }
   // ── the frame round the cylinder window, and the back of the gun
   plate(dark, 0.028, [[972, 110], [1036, 110], [1036, 470], [972, 440]]);
@@ -40453,9 +40452,9 @@ function buildRevolverDefault() {
     for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3 + Math.PI / 2, b = a + Math.PI / 6, turn = a - Math.PI / 2;
       gpBox(g, pale, 0.0125, 0.0044, len(1046, 1250), Math.cos(a) * R, cy + Math.sin(a) * R, Z(1148), 0, 0, turn);
-      gpBox(g, glow, 0.0046, 0.0016, len(1096, 1204), Math.cos(b) * (R + 0.0002), cy + Math.sin(b) * (R + 0.0002), Z(1150), 0, 0, b - Math.PI / 2);
-      gpBox(g, glow, 0.0098, 0.0026, len(1262, 1296), Math.cos(a) * (R + 0.0008), cy + Math.sin(a) * (R + 0.0008), Z(1279), 0, 0, turn);
-      const eye = new THREE.Mesh(new THREE.TorusGeometry(0.0033, 0.0009, 5, 12), glow);
+      gpBox(g, stripe, 0.0046, 0.0016, len(1096, 1204), Math.cos(b) * (R + 0.0002), cy + Math.sin(b) * (R + 0.0002), Z(1150), 0, 0, b - Math.PI / 2);
+      gpBox(g, stripe, 0.0098, 0.0026, len(1262, 1296), Math.cos(a) * (R + 0.0008), cy + Math.sin(a) * (R + 0.0008), Z(1279), 0, 0, turn);
+      const eye = new THREE.Mesh(new THREE.TorusGeometry(0.0033, 0.0009, 5, 12), stripe);
       eye.position.set(Math.cos(a) * 0.0112, cy + Math.sin(a) * 0.0112, Z(1040) - 0.0006); g.add(eye);
     }
     gpCyl(g, mid, 0.0036, 0.0036, len(1022, 1316), 8, 0, cy, Z(1169));                           // the pin it turns on
@@ -40465,13 +40464,13 @@ function buildRevolverDefault() {
   plate(dark, 0.012, [[1446, 206], [1524, 206], [1596, 232], [1552, 296], [1498, 280]]);
   plate(pale, 0.0070, [[1486, 192], [1562, 142], [1640, 134], [1664, 160], [1584, 182], [1530, 216]]);
   plate(pale, 0.0060, [[1628, 140], [1704, 136], [1666, 160]]);
-  for (const s of [-1, 1]) plate(glow, 0.0008, [[1630, 141], [1700, 137], [1665, 158]], s * 0.0050);   // lit from the sides only: nothing bright under your sights
+  for (const s of [-1, 1]) plate(stripe, 0.0008, [[1630, 141], [1700, 137], [1665, 158]], s * 0.0050);   // lit from the sides only: nothing bright under your sights
   // ── the sights: a lit blade up front, a notch at the back of the top strap
   plate(dark, 0.017, [[82, 156], [98, 76], [250, 76], [294, 156]]);
-  block(glow, 0.0044, 112, 46, 226, 78);
+  block(stripe, 0.0044, 112, 46, 226, 78);
   for (const s of [-1, 1]) {
     block(dark, 0.0050, 1244, 54, 1330, 104, s * 0.0080);
-    block(glow, 0.0028, 1252, 46, 1322, 56, s * 0.0092);
+    block(stripe, 0.0028, 1252, 46, 1322, 56, s * 0.0092);
   }
   const sightY = Y(47);
   g._sightLine = { space: g, rear: new THREE.Vector3(0, sightY, 0.090), front: new THREE.Vector3(0, sightY, Z(170)) };   // (the rear point sits back, so the hammer is not in your eye)
@@ -40487,8 +40486,8 @@ function buildRevolverDefault() {
     plate(pale, 0.0020, [[1558, 526], [1654, 488], [1702, 580], [1604, 622]], s * 0.0166);
     plate(pale, 0.0020, [[1638, 690], [1730, 646], [1772, 738], [1678, 780]], s * 0.0166);
   }
-  plate(glow, 0.0316, [[1494, 704], [1516, 712], [1534, 800], [1506, 806]]);
-  plate(glow, 0.0074, [[1690, 448], [1714, 448], [1828, 756], [1806, 766]]);
+  plate(stripe, 0.0316, [[1494, 704], [1516, 712], [1534, 800], [1506, 806]]);
+  plate(stripe, 0.0074, [[1690, 448], [1714, 448], [1828, 756], [1806, 766]]);
   plate(pale, 0.035, [[1486, 826], [1820, 756], [1840, 800], [1812, 822], [1536, 882], [1492, 862]]);
   const flash = makeMuzzleFlash(); flash.position.set(0, Y(250), Z(37) - 0.008); g.add(flash);
   g._flash = flash; g._kickZ = 0.022;
