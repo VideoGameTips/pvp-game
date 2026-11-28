@@ -31,7 +31,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const result = await page.evaluate(({ weapon, id }) => {
           const check = (v, msg) => { if (!v) throw Error(id + ': ' + msg); };
           const idx = WEAPONS.findIndex(w => w.id === weapon), w = WEAPONS[idx];
-          const stock = weapon === 'ak20' ? classicAK20Model() : weapon === 'revolver' ? classicRevolverModel() : _baseWeaponModels[idx], model = weaponModels[idx], skin = _activeModelSkin[weapon];
+          const stock = weapon === 'ak20' ? classicAK20Model() : weapon === 'revolver' ? classicRevolverModel() : weapon === 'srx' ? classicSRXModel() : _baseWeaponModels[idx], model = weaponModels[idx], skin = _activeModelSkin[weapon];
           const phoenix = id === 'ak20_phoenix_reign', relic = weapon === 'revolver';
           check(skin?.id === id && model !== stock, 'Did not equip');
           check(effectiveGunStats(w) === w && skinPitchFor(weapon) === 1 && !reloadMagicForSkin(skin), 'Gameplay or stock audio changed');
