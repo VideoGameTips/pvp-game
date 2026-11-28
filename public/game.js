@@ -44849,49 +44849,95 @@ function buildMMG() {
   return g;
 }
 function buildEnergyRifle() {
-  // ⚡ ENERGY RIFLE: a pale armoured receiver with a violet charge you can see in a glass tube along the top, three focusing rings down a dark barrel, and a lens at the
-  // muzzle. Glowing strips run down both flanks and the power cell glows through its window. The charge breathes; a shot flares the lens.
+  // ⚡ ENERGY RIFLE, default skin, built from the model sheet: blocks only. A square muzzle with a lit lens, a long barrel shroud with a cyan strip down each
+  // side, a pale receiver, a boxy optic, an energy cell with two lit bars that drops out to reload, and an open stock. The outlines below are in the sheet's
+  // side-view pixels (muzzle on the left); `at` turns them into model units.
   const g = new THREE.Group();
-  const steel = GUN_MATS.steel(), bright = GUN_MATS.bright(), inner = GUN_MATS.inner(), grip = GUN_MATS.grip(), poly = GUN_MATS.polymer();
-  const shell = new THREE.MeshPhongMaterial({ color: 0xdfe3ea, shininess: 120, specular: 0xffffff });
-  const dark  = new THREE.MeshPhongMaterial({ color: 0x23262e, shininess: 60, specular: 0x6a7080 });
-  const glow  = new THREE.MeshBasicMaterial({ color: 0x8f6bff });
-  const hot   = new THREE.MeshBasicMaterial({ color: 0xece4ff });
-  const glass = new THREE.MeshPhongMaterial({ color: 0x7a5cff, shininess: 160, specular: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false });
-  gpBox(g, shell, 0.040, 0.050, 0.200, 0, 0.012, 0.030);                         // the receiver
-  gpBox(g, dark, 0.042, 0.010, 0.170, 0, -0.014, 0.030);                         // its lower band
-  gpBox(g, dark, 0.041, 0.006, 0.170, 0, 0.038, 0.030);                          // the top rail
-  [-1, 1].forEach(sd => gpBox(g, glow, 0.0026, 0.005, 0.150, sd * 0.0212, 0.012, 0.010));   // a glowing strip down each flank
-  gpCyl(g, glass, 0.017, 0.017, 0.130, 16, 0, 0.058, -0.040);                    // the charge tube
-  gpCyl(g, glow, 0.0085, 0.0085, 0.118, 12, 0, 0.058, -0.040);                   // ...and the charge in it
-  [-0.1085, 0.0285].forEach(z => gpCyl(g, dark, 0.0195, 0.0195, 0.010, 16, 0, 0.058, z));
-  gpCyl(g, dark, 0.016, 0.016, 0.150, 14, 0, 0.008, -0.190);                     // the barrel
-  for (let i = 0; i < 3; i++) {                                                  // three focusing rings, each with a lit edge
-    gpCyl(g, bright, 0.026 - i * 0.002, 0.026 - i * 0.002, 0.010, 18, 0, 0.008, -0.150 - i * 0.050);
-    gpCyl(g, glow, 0.0275 - i * 0.002, 0.0275 - i * 0.002, 0.003, 18, 0, 0.008, -0.150 - i * 0.050);
+  const flat = color => new THREE.MeshPhongMaterial({ color, shininess: 34, specular: 0x30364a, flatShading: true });
+  const light = flat(0xc8ccda), mid = flat(0x8b90a6), dark = flat(0x2e313d), frame = flat(0x14161d);
+  const glow = new THREE.MeshBasicMaterial({ color: 0x00e5ff }), lens = new THREE.MeshBasicMaterial({ color: 0x39ffff });
+  const K = 0.00043, at = (px, py) => [0.075 + (px - 1245) * K, 0.008 - (py - 278) * K];
+  const poly = (mat, width, pts) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, 0);
+  const box = (mat, width, x0, x1, y0, y1) => gpBox(g, mat, width, (y1 - y0) * K, (x1 - x0) * K, 0, at(0, (y0 + y1) / 2)[1], at((x0 + x1) / 2, 0)[0]);
+  // the muzzle: two jaws round a lit core, and a square lens in the front
+  poly(dark, 0.040, [[298, 214], [440, 214], [452, 228], [452, 262], [316, 262], [298, 246]]);
+  poly(dark, 0.040, [[298, 296], [452, 296], [452, 345], [312, 345], [298, 330]]);
+  box(frame, 0.018, 328, 418, 205, 216);
+  box(frame, 0.030, 306, 446, 262, 296);
+  box(glow, 0.0425, 326, 418, 264, 294);
+  box(frame, 0.036, 294, 312, 234, 326);
+  box(lens, 0.021, 288, 298, 254, 306);
+  box(frame, 0.034, 440, 502, 232, 328);
+  // the barrel shroud
+  poly(light, 0.038, [[447, 234], [458, 202], [820, 202], [820, 234]]);
+  box(light, 0.042, 818, 898, 199, 232);
+  box(dark, 0.032, 500, 898, 232, 320);
+  box(glow, 0.037, 502, 832, 263, 295);
+  box(frame, 0.0345, 452, 898, 297, 321);
+  box(mid, 0.040, 453, 515, 320, 362);
+  box(dark, 0.033, 515, 836, 320, 366);
+  box(light, 0.042, 835, 898, 318, 362);
+  // the receiver
+  box(frame, 0.050, 897, 920, 178, 385);
+  box(dark, 0.047, 918, 1198, 176, 236);
+  box(glow, 0.050, 945, 1032, 191, 215);
+  box(light, 0.040, 933, 1095, 148, 177);
+  poly(light, 0.052, [[918, 234], [1155, 234], [1155, 205], [1316, 205], [1316, 262], [1055, 262], [1055, 292], [918, 292]]);
+  box(dark, 0.049, 919, 979, 292, 438);
+  box(light, 0.054, 977, 1001, 290, 438);
+  box(dark, 0.046, 1055, 1316, 261, 301);
+  poly(mid, 0.040, [[1095, 300], [1135, 300], [1135, 345], [1182, 345], [1182, 372], [1095, 372]]);
+  box(mid, 0.045, 1180, 1240, 299, 323);
+  box(dark, 0.043, 1180, 1262, 322, 346);
+  poly(frame, 0.006, [[1143, 299], [1157, 299], [1150, 338], [1140, 334]]);          // the trigger
+  // the energy cell: its own part, so the reload takes it out
+  gpPart(g, 'magazine', () => {
+    poly(dark, 0.044, [[1000, 290], [1094, 290], [1094, 464], [1072, 468], [1002, 466]]);
+    box(frame, 0.047, 1000, 1095, 449, 467);
+    box(glow, 0.0475, 1010, 1031, 362, 440);
+    box(glow, 0.0475, 1047, 1068, 362, 442);
+  }, { x: 0, y: at(0, 292)[1], z: at(1047, 0)[0] });
+  // the optic: a boxy sight with a lit rim round a window at each end, hollow so you aim through it
+  poly(dark, 0.036, [[1095, 177], [1095, 148], [1245, 150], [1264, 177]]);
+  box(dark, 0.036, 1110, 1176, 140, 149);
+  box(dark, 0.036, 1110, 1176, 96, 104);
+  for (const side of [-1, 1]) {
+    gpBox(g, dark, 0.006, 36 * K, 66 * K, side * 0.015, at(0, 122)[1], at(1143, 0)[0]);
+    gpBox(g, glow, 0.0012, 9 * K, 22 * K, side * 0.0186, at(0, 114)[1], at(1132, 0)[0]);
   }
-  gpCyl(g, dark, 0.030, 0.021, 0.030, 18, 0, 0.008, -0.290);                     // the flared emitter
-  const lens = gpCyl(g, hot, 0.0135, 0.0135, 0.004, 16, 0, 0.008, -0.3065);     // and its lens
-  gpBox(g, dark, 0.030, 0.026, 0.056, 0, 0.0765, 0.040);                         // the sight
-  gpBox(g, glow, 0.012, 0.010, 0.004, 0, 0.0765, 0.070);
-  gpBox(g, poly, 0.030, 0.022, 0.050, 0, -0.024, 0.000);                         // the power cell and its window
-  gpBox(g, dark, 0.026, 0.080, 0.046, 0, -0.076, 0.000);
-  for (let i = 0; i < 4; i++) gpBox(g, glow, 0.028, 0.006, 0.014, 0, -0.048 - i * 0.020, 0.000);
-  gpPlate(g, grip, [[0.070, -0.024], [0.098, -0.038], [0.102, -0.110], [0.072, -0.124], [0.050, -0.064], [0.048, -0.030]], 0.034, 0);
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0036, 6, 12, Math.PI * 1.05), poly);
-  guard.rotation.set(0, Math.PI / 2, -0.4); guard.position.set(0, -0.036, 0.038); g.add(guard);
-  gpBox(g, bright, 0.005, 0.016, 0.005, 0, -0.026, 0.038, 0.2);                  // trigger
-  gpBox(g, shell, 0.036, 0.046, 0.124, 0, 0.010, 0.179);                         // the stock starts inside the body
-  gpBox(g, dark, 0.038, 0.048, 0.012, 0, 0.010, 0.246, 0.08);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 7), new THREE.MeshBasicMaterial({ color: 0xc9b4ff }));
-  flash.visible = false; flash.position.set(0, 0.008, -0.322); g.add(flash);
+  const eyeY = at(0, 122)[1];
+  for (const [px, tint] of [[1110, 0.14], [1176, 0.2]]) {
+    const z = at(px, 0)[0], face = z + (px > 1143 ? -0.0006 : 0.0006);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.024, 36 * K), new THREE.MeshBasicMaterial({ color: 0x39ffff, transparent: true, opacity: tint, depthWrite: false, side: THREE.DoubleSide }));
+    glass.position.set(0, eyeY, z); g.add(glass);
+    for (const y of [106, 138]) gpBox(g, lens, 0.026, 3 * K, 0.0016, 0, at(0, y)[1], face);
+    for (const side of [-1, 1]) gpBox(g, lens, 0.0016, 35 * K, 0.0016, side * 0.0122, eyeY, face);
+    if (px < 1143) { const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0007, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); dot.position.set(0, eyeY, z + 0.001); dot.userData.eqFx = true; g.add(dot); }
+  }
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, eyeY, at(1176, 0)[0]), front: new THREE.Vector3(0, eyeY, at(1110, 0)[0]) };
+  g._hasDefaultAimer = true;                                                          // (it has its own sight: no iron sights bolted on top)
+  // grip
+  poly(dark, 0.034, [[1176, 342], [1246, 338], [1308, 426], [1262, 450], [1236, 458], [1200, 368]]);
+  poly(frame, 0.039, [[1228, 462], [1314, 418], [1336, 436], [1338, 450], [1252, 496], [1236, 488]]);
+  // the tube and the open stock
+  box(dark, 0.030, 1314, 1424, 228, 302);
+  box(frame, 0.036, 1318, 1346, 222, 308);
+  box(frame, 0.026, 1366, 1420, 210, 230);
+  poly(dark, 0.034, [[1420, 232], [1602, 232], [1602, 392], [1528, 348], [1528, 296], [1492, 296], [1492, 260], [1420, 260]]);
+  poly(light, 0.046, [[1446, 184], [1601, 186], [1601, 236], [1466, 236]]);
+  poly(light, 0.042, [[1410, 306], [1444, 300], [1444, 262], [1492, 262], [1492, 326], [1608, 396], [1600, 420], [1412, 328]]);
+  poly(frame, 0.051, [[1599, 182], [1656, 180], [1656, 436], [1612, 441], [1599, 420]]);
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 7), new THREE.MeshBasicMaterial({ color: 0x9ff6ff }));
+  flash.visible = false; flash.position.set(0, 0.008, -0.352); g.add(flash);
   g._flash = flash; g._kickZ = 0.010; g._greebled = true; g._handDetailed = true;
+  const rest = new THREE.Color(0x00e5ff), bright = new THREE.Color(0x7af4ff), lenses = g.children.filter(m => m.material === lens);
   g._tick = (dt, now, assembling) => {
     if (assembling) return;
-    glass.opacity = 0.36 + 0.14 * (0.5 + 0.5 * Math.sin(now * 3.1));              // the charge breathes
-    lens.visible = !(g._reloadStart && g._reloadDur && !g._inspectMode) || Math.sin(now * 40) > 0;   // and flickers while the cell is out
+    glow.color.copy(rest).lerp(bright, 0.5 + 0.5 * Math.sin(now * 3.1));            // the charge breathes
+    const on = !(g._reloadStart && g._reloadDur && !g._inspectMode) || Math.sin(now * 40) > 0;   // and the lenses flicker while the cell is out
+    for (const m of lenses) m.visible = on;
   };
-  g._calm = () => { glass.opacity = 0.45; lens.visible = true; };
+  g._calm = () => { glow.color.copy(rest); for (const m of lenses) m.visible = true; };
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 function buildGravityCannon() {
