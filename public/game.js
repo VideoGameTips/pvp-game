@@ -45261,14 +45261,121 @@ function buildThorncaster() {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 function buildM4Commando() {
-  // 🎖️ M4 Commando: the M4A1's shape in desert-olive furniture with a tan band round the handguard and a stripe down the top rail: the compact, quick carbine.
-  const g = buildM4A1();
-  const olive = new THREE.MeshPhongMaterial({ color: 0x5b6b3a, shininess: 40, specular: 0x3a4430 }), tan = new THREE.MeshPhongMaterial({ color: 0xc2a878, shininess: 60, specular: 0x6a5a3a });
-  gpBox(g, tan, 0.054, 0.054, 0.014, 0, 0.010, -0.200);
-  gpBox(g, tan, 0.054, 0.054, 0.014, 0, 0.010, -0.300);
-  gpBox(g, olive, 0.020, 0.004, 0.200, 0, 0.0525, -0.020);
-  g._flash = g._flash || makeMuzzleFlash();
-  return g;
+  // 🎖️ M4 COMMANDO, the default model, built from the model sheet: a square vented muzzle brake, an A-frame front sight, an eight-sided handguard with three
+  // slots a side and rail teeth above and below, a hooded see-through optic with a blue front lens, a pale side latch, a ribbed magazine and an open triangle stock.
+  // Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
+  const g = new THREE.Group();
+  const light = gpFinish(0xc9ccd3, .46, .14, 'steel'), mid = gpFinish(0x7b8493, .48, .16, 'steel');
+  const dark = gpFinish(0x2e343e, .52, .16, 'steel'), poly = gpFinish(0x1a1d22, .72, .05, 'polymer');
+  [[light, 0x16181d], [mid, 0x171b24], [dark, 0x0f121a], [poly, 0x080a0e]].forEach(([m, own]) => m.emissive.setHex(own));   // (lifted a touch, so it is not a black shape on a dim map)
+  const K = 0.00046, at = (px, py) => [0.085 + (px - 1400) * K, 0.018 - (py - 268) * K];
+  const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
+  const block = (mat, width, px0, py0, px1, py1, x = 0) => gpBox(g, mat, width, (py1 - py0) * K, (px1 - px0) * K, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  // A length of square or eight-sided stock running along the barrel: half width `w`, `cut` off each corner, with an optional hole down it.
+  const eight = (path, w, y0, y1, cut) => { [[-w + cut, y1], [w - cut, y1], [w, y1 - cut], [w, y0 + cut], [w - cut, y0], [-w + cut, y0], [-w, y0 + cut], [-w, y1 - cut]].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath(); return path; };
+  const along = (mat, px0, px1, w, py0, py1, cut, hole) => {
+    const shape = eight(new THREE.Shape(), w, Y(py1), Y(py0), cut);
+    if (hole) shape.holes.push(eight(new THREE.Path(), hole[0], Y(hole[2]), Y(hole[1]), hole[3]));
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: (px1 - px0) * K, bevelEnabled: false }), mat);
+    m.position.z = Z(px0); m.castShadow = true; g.add(m); return m;
+  };
+  // ── the muzzle brake: a hollow square block, two vents a side and one on top
+  along(mid, 62, 288, 0.0215, 216, 318, 0.004, [0.0085, 244, 290, 0.002]);
+  along(light, 62, 100, 0.0222, 214, 320, 0.004, [0.0095, 242, 292, 0.002]);
+  block(poly, 0.030, 270, 232, 286, 304);
+  for (const s of [-1, 1]) for (const px of [112, 172]) block(poly, 0.0012, px, 249, px + 34, 296, s * 0.0218);
+  block(poly, 0.014, 118, 214, 232, 217);
+  // ── barrel and the A-frame front sight on its collar
+  const bore = Y(266);
+  gpCyl(g, dark, 0.0118, 0.0118, 240 * K, 8, 0, Y(262), Z(400));
+  gpCyl(g, mid, 0.0142, 0.0142, 58 * K, 8, 0, Y(262), Z(320));
+  along(light, 378, 422, 0.0205, 207, 300, 0.005);
+  along(dark, 422, 512, 0.0165, 232, 300, 0.005);
+  {
+    const side = (pts, path) => { pts.forEach(([px, py], i) => { const [z, y] = at(px, py); if (i) path.lineTo(z, y); else path.moveTo(z, y); }); path.closePath(); return path; };
+    const frame = side([[388, 212], [388, 98], [440, 98], [508, 186], [508, 212]], new THREE.Shape());
+    frame.holes.push(side([[420, 134], [434, 134], [476, 188], [420, 188]], new THREE.Path()));
+    const geo = new THREE.ExtrudeGeometry(frame, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 1 });
+    geo.rotateY(-Math.PI / 2); geo.translate(0.007, 0, 0);
+    const m = new THREE.Mesh(geo, mid); m.castShadow = true; g.add(m);
+  }
+  // ── the handguard: eight-sided, three slots a side, teeth along the top and the bottom
+  along(mid, 508, 996, 0.0245, 206, 318, 0.0085);
+  along(dark, 508, 522, 0.0252, 204, 320, 0.0085);
+  for (const s of [-1, 1]) {
+    for (const px of [566, 701, 836]) block(poly, 0.0014, px, 242, px + 103, 275, s * 0.0247);
+    block(light, 0.0010, 524, 224, 986, 229, s * 0.0222);
+  }
+  block(dark, 0.022, 522, 186, 986, 208);
+  for (const [a, b] of [[528, 580], [612, 667], [690, 743], [760, 812], [838, 894], [928, 982]]) { block(dark, 0.028, a, 170, b, 196); block(light, 0.028, a, 163, b, 172); }
+  block(poly, 0.020, 520, 314, 986, 336);
+  for (const [a, b] of [[522, 576], [612, 666], [702, 756], [836, 890], [928, 979]]) block(dark, 0.027, a, 322, b, 362);
+  along(dark, 996, 1058, 0.0225, 188, 316, 0.006);
+  block(mid, 0.047, 1010, 190, 1046, 214);
+  // ── the receiver, upper and lower
+  plate(dark, 0.039, [[1055, 195], [1450, 190], [1515, 196], [1515, 300], [1055, 302]]);
+  plate(mid, 0.043, [[1057, 206], [1452, 200], [1456, 246], [1057, 252]]);
+  plate(light, 0.030, [[1170, 190], [1448, 188], [1448, 200], [1170, 202]]);
+  plate(mid, 0.043, [[1456, 196], [1512, 200], [1512, 292], [1470, 292]]);
+  plate(dark, 0.036, [[1055, 298], [1362, 298], [1362, 336], [1230, 338], [1230, 440], [1055, 406]]);
+  plate(dark, 0.034, [[1340, 296], [1512, 296], [1498, 346], [1362, 372], [1340, 340]]);
+  plate(mid, 0.043, [[1052, 372], [1230, 390], [1228, 440], [1052, 408]]);
+  plate(dark, 0.014, [[1225, 416], [1366, 418], [1366, 438], [1225, 440]]);          // the trigger guard
+  plate(light, 0.007, [[1254, 338], [1288, 338], [1284, 410], [1256, 410]]);          // and the trigger
+  // the pale latch on each flank: it is the charging handle, so it runs back on a reload
+  gpPart(g, 'main', () => {
+    for (const s of [-1, 1]) {
+      block(light, 0.0075, 1308, 297, 1360, 336, s * 0.0238);
+      block(light, 0.0065, 1356, 292, 1454, 328, s * 0.0230);
+    }
+  }).userData.chargingHandle = true;
+  // ── the optic: a low deck, a hooded window you look through, and the knobs behind it
+  plate(dark, 0.030, [[1075, 168], [1444, 168], [1444, 192], [1075, 192]]);
+  plate(dark, 0.036, [[1055, 130], [1180, 130], [1180, 174], [1055, 186]]);
+  plate(dark, 0.036, [[1176, 132], [1334, 132], [1336, 186], [1176, 186]]);           // under the window
+  for (const s of [-1, 1]) {
+    plate(dark, 0.0045, [[1178, 134], [1208, 48], [1322, 46], [1332, 134]], s * 0.0185);
+    gpCyl(g, mid, 0.0105, 0.0105, 0.005, 8, s * 0.0232, Y(155), Z(1272), 0, Math.PI / 2);
+    gpCyl(g, poly, 0.0055, 0.0055, 0.0062, 8, s * 0.0236, Y(155), Z(1272), 0, Math.PI / 2);
+  }
+  plate(mid, 0.042, [[1204, 44], [1322, 42], [1326, 60], [1198, 62]]);                // the roof
+  block(dark, 0.030, 1336, 142, 1372, 188);
+  block(dark, 0.032, 1370, 134, 1448, 186);
+  block(poly, 0.0014, 1384, 150, 1404, 170, -0.0178);
+  const sightY = 0.100;
+  const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.030), new THREE.MeshBasicMaterial({ color: 0x40b8ff, side: THREE.FrontSide }));
+  lens.rotation.y = Math.PI; lens.position.set(0, Y(97), Z(1196)); g.add(lens);       // blue from the front, clear from behind
+  const tint = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.030), new THREE.MeshBasicMaterial({ color: 0x8fd4ff, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+  tint.position.set(0, Y(97), Z(1200)); g.add(tint);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.00125, 10), new THREE.MeshBasicMaterial({ color: 0xff2a22, transparent: true, depthWrite: false }));
+  dot.position.set(0, sightY, Z(1204)); dot.renderOrder = 6; g.add(dot);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, sightY, 0.090), front: new THREE.Vector3(0, sightY, -0.450) };
+  // ── the magazine: three pale ribs, its own part so the reload drops it
+  gpPart(g, 'magazine', () => {
+    plate(dark, 0.026, [[1068, 400], [1226, 428], [1188, 642], [1024, 608]]);
+    const rib = (a, b, mat) => plate(mat, 0.030, [[1068 + 160 * a, 420 + 22 * a], [1068 + 160 * b, 420 + 22 * b], [1025 + 163 * b, 606 + 34 * b], [1025 + 163 * a, 606 + 34 * a]]);
+    rib(0.02, 0.27, light); rib(0.36, 0.62, mid); rib(0.71, 0.97, mid);
+  }, { x: 0, y: Y(425), z: Z(1145) });
+  // ── the grip, with its capped heel
+  plate(dark, 0.030, [[1358, 340], [1456, 362], [1570, 556], [1432, 594], [1372, 440]]);
+  plate(poly, 0.0325, [[1372, 372], [1428, 372], [1516, 560], [1450, 578]]);
+  plate(dark, 0.036, [[1427, 584], [1566, 548], [1579, 592], [1442, 632]]);
+  // ── buffer tube and the open triangle stock
+  along(mid, 1514, 1580, 0.0155, 210, 296, 0.006);
+  plate(mid, 0.036, [[1576, 212], [1592, 204], [1884, 202], [1886, 300], [1576, 300]]);
+  plate(light, 0.039, [[1580, 206], [1878, 202], [1878, 226], [1580, 230]]);
+  plate(dark, 0.033, [[1580, 298], [1652, 298], [1652, 352], [1580, 352]]);
+  plate(dark, 0.028, [[1640, 300], [1712, 340], [1888, 462], [1888, 512], [1862, 506], [1640, 354]]);
+  plate(dark, 0.030, [[1852, 298], [1886, 298], [1888, 500], [1852, 480]]);
+  plate(mid, 0.040, [[1878, 194], [1900, 187], [1966, 190], [1976, 214], [1964, 516], [1884, 518], [1878, 320]]);
+  plate(dark, 0.0425, [[1896, 236], [1954, 240], [1948, 492], [1896, 492]]);
+  plate(dark, 0.034, [[1882, 515], [1958, 513], [1954, 554], [1886, 554]]);
+  const flash = makeMuzzleFlash(); flash.position.set(0, bore, Z(62) - 0.008); g.add(flash);
+  g._flash = flash; g._kickZ = 0.013;
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // the sheet is the whole design: no auto plates,
+  g._hasDefaultAimer = true;                                                            // and its own optic instead of bolted-on iron sights
+  g.position.set(0.12, -0.1, -0.25); return g;
 }
 function buildTwinBurst() {
   // 🔫 TWIN BURST: a stubby over-under pistol -- a semi shotgun. Two stacked barrels, each with a flared choke, in a squared-off block; the two shots of a burst leave
