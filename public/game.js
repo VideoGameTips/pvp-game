@@ -42835,166 +42835,87 @@ function buildFreezeGun() {
 }
 
 function buildCyroclasm() {
-  // ❄️ CYROCLASM, the default model, built from the model sheet: a squared muzzle ringed with ice crystals, a dark barrel in pale armour with an energy line
-  // stepping down each side and icicles hanging under it, a lit module on top, a six-point snowflake on each flank, and a hooked stock with a lit chevron.
+  // 🔫 CYROCLASM, the default model, built from the handgun model sheet, with every blue on it turned to grey and black: a blocky pistol with pale plates on a black
+  // slide, a squared muzzle ring, three vent bars on top, a stepped stripe down each side, a pale trigger guard, two grip pads and a capped magazine.
   // Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
   const g = new THREE.Group();
-  const flat = (color, own) => new THREE.MeshPhongMaterial({ color, emissive: own, shininess: 60, specular: 0x9fc7ee, flatShading: true });
-  const armor = flat(0xe6f3ff, 0x55687f), body = flat(0x8fa8c8, 0x263852), dark = flat(0x2a3242, 0x101a2a), frost = flat(0xb7d9ff, 0x3a5c80);
-  const lit = color => new THREE.MeshBasicMaterial({ color });
-  const energy = lit(0x00e6ff), core = lit(0xe8ffff);
-  const faceted = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const K = 0.00032, KY = 0.00036, at = (px, py) => [0.075 + (px - 1400) * K, 0.012 - (py - 200) * KY];
-  const poly = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
-  // Ice is painted one colour per facet, by which way the facet faces, so every crystal keeps its cut edges on any map.
-  const shades = [0x3fa9ee, 0x6fd0fa, 0x8fe8ff, 0xc4f4ff, 0xf2fdff].map(c => new THREE.Color(c));
-  const sun = new THREE.Vector3(0.45, 0.8, -0.4).normalize();
-  const ice = tris => {                                                  // tris: [[a, b, c], …] of THREE.Vector3
-    const pos = [], col = [], n = new THREE.Vector3(), e = new THREE.Vector3();
-    tris.forEach(([a, b, c], i) => {
-      n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
-      const shade = shades[Math.max(0, Math.min(4, Math.round((Math.abs(n.dot(sun)) * 0.75 + (i % 3) * 0.13) * 4)))];
-      for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); col.push(shade.r, shade.g, shade.b); }
-    });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, faceted); g.add(m); return m;
+  const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
+  const dark = gpFinish(0x202020, .50, .18, 'steel'), black = gpFinish(0x101010, .76, .02, 'polymer');
+  const stripe = gpFinish(0xdedede, .30, .10, 'polymer');
+  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0d0d0d], [black, 0x070707], [stripe, 0x6a6a6a]].forEach(([m, own]) => m.emissive.setHex(own));
+  const K = 0.00018, at = (px, py) => [0.030 + (px - 1330) * K, 0.020 - (py - 270) * K];
+  const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
+  const block = (mat, width, px0, py0, px1, py1, x = 0) => gpBox(g, mat, width, (py1 - py0) * K, (px1 - px0) * K, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const eight = (path, w, y0, y1, cut) => { [[-w + cut, y1], [w - cut, y1], [w, y1 - cut], [w, y0 + cut], [w - cut, y0], [-w + cut, y0], [-w, y0 + cut], [-w, y1 - cut]].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath(); return path; };
+  const ring = (mat, px0, px1, w, py0, py1, cut, hole) => {
+    const shape = eight(new THREE.Shape(), w, Y(py1), Y(py0), cut);
+    shape.holes.push(eight(new THREE.Path(), hole[0], Y(hole[2]), Y(hole[1]), hole[3]));
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: (px1 - px0) * K, bevelEnabled: false }), mat);
+    m.position.z = Z(px0); m.castShadow = true; g.add(m); return m;
   };
-  // A spike of ice: five sides, widest a quarter of the way up, from `base` to `tip` (both [x, px, py]).
-  const shard = (base, tip, r) => {
-    const A = new THREE.Vector3(base[0], at(base[1], base[2])[1], at(base[1], base[2])[0]);
-    const B = new THREE.Vector3(tip[0], at(tip[1], tip[2])[1], at(tip[1], tip[2])[0]);
-    const dir = B.clone().sub(A), side = new THREE.Vector3(1, 0, 0).cross(dir);
-    if (side.lengthSq() < 1e-8) side.set(0, 1, 0).cross(dir);
-    side.normalize();
-    const other = dir.clone().normalize().cross(side), waist = A.clone().addScaledVector(dir, 0.28);
-    const ring = [0, 1, 2, 3, 4].map(i => { const a = i * Math.PI * 0.4; return waist.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(other, Math.sin(a) * r); });
-    const tris = [];
-    ring.forEach((p, i) => { const q = ring[(i + 1) % 5]; tris.push([p, q, B], [q, p, A]); });
-    return ice(tris);
-  };
-  // ── the muzzle: a squared block, a lit rim round a dark mouth
-  const square = (path, w, h, cut) => { [[-w + cut, h], [w - cut, h], [w, h - cut], [w, -h + cut], [w - cut, -h], [-w + cut, -h], [-w, -h + cut], [-w, h - cut]].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath(); return path; };
-  const front = at(196, 0)[0], muzzleY = at(0, 196)[1];
-  const ringOf = (mat, w, h, iw, ih, z, deep) => {
-    const shape = square(new THREE.Shape(), w, h, 0.007); shape.holes.push(square(new THREE.Path(), iw, ih, 0.003));
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false }), mat);
-    m.position.set(0, muzzleY, z); m.castShadow = true; g.add(m); return m;
-  };
-  ringOf(frost, 0.027, 0.029, 0.016, 0.017, front, 90 * K);
-  ringOf(armor, 0.021, 0.023, 0.014, 0.015, front - 0.005, 0.006);
-  ringOf(energy, 0.016, 0.017, 0.010, 0.011, front - 0.0058, 0.002);
-  gpBox(g, dark, 0.034, 0.036, 0.004, 0, muzzleY, front + 90 * K - 0.002);
-  gpBox(g, energy, 0.010, 0.011, 0.002, 0, muzzleY, front + 90 * K - 0.0055);
-  poly(armor, 0.060, [[200, 188], [372, 188], [366, 224], [204, 224]]);
-  // ice round the muzzle: the long spike forward, the big three raked back on top, smaller ones under and beside it
-  shard([0, 232, 176], [0, 34, 183], 0.012);
-  shard([0, 292, 152], [-0.004, 212, 72], 0.015);
-  shard([0.006, 345, 142], [0.010, 330, 62], 0.014);
-  shard([-0.006, 405, 140], [-0.012, 492, 72], 0.016);
-  shard([0, 262, 158], [0, 108, 108], 0.011);
-  shard([0, 262, 238], [0, 232, 322], 0.012);
-  shard([0, 232, 222], [0, 112, 262], 0.009);
-  shard([0, 320, 234], [0, 366, 296], 0.008);
-  for (const s of [-1, 1]) {
-    shard([s * 0.020, 236, 170], [s * 0.040, 128, 146], 0.008);
-    shard([s * 0.020, 236, 218], [s * 0.036, 122, 232], 0.007);
-    shard([s * 0.021, 320, 160], [s * 0.034, 424, 108], 0.008);
-  }
-  // ── the barrel: a dark core, pale armour stepped along it
-  poly(dark, 0.034, [[270, 140], [830, 130], [830, 262], [270, 250]]);
-  poly(body, 0.040, [[350, 142], [560, 138], [550, 168], [360, 172]]);
-  poly(armor, 0.043, [[712, 118], [880, 112], [880, 182], [716, 182]]);
-  poly(dark, 0.039, [[560, 232], [880, 226], [880, 268], [575, 268]]);
-  poly(body, 0.040, [[300, 232], [470, 232], [462, 254], [306, 254]]);
-  // the vented block ahead of the module, with three lit slots
-  poly(armor, 0.040, [[836, 80], [1040, 76], [1040, 122], [836, 126]]);
-  for (let i = 0; i < 3; i++) gpBox(g, energy, 0.020, 0.0024, 26 * K, 0, at(0, 76)[1], at(878 + i * 50, 0)[0]);
-  poly(dark, 0.034, [[870, 120], [1110, 108], [1110, 140], [870, 142]]);
-  // ── the receiver
-  poly(dark, 0.048, [[826, 128], [1440, 108], [1456, 296], [1088, 308], [1070, 262], [826, 258]]);
-  poly(body, 0.052, [[880, 178], [1150, 172], [1128, 214], [900, 218]]);
-  poly(armor, 0.054, [[1018, 134], [1190, 128], [1178, 176], [1024, 180]]);
-  poly(armor, 0.052, [[1378, 150], [1446, 146], [1446, 196], [1384, 196]]);
-  poly(body, 0.044, [[790, 258], [1010, 258], [996, 300], [800, 300]]);
-  poly(dark, 0.052, [[940, 244], [1100, 244], [1092, 286], [950, 286]]);
-  // the module on top: dark, with lit bars down each side and a pale cap behind it
-  poly(dark, 0.036, [[1105, 112], [1122, 34], [1318, 36], [1318, 114]]);
-  for (let i = 0; i < 3; i++) {
-    const x = 1150 + i * 52;
-    poly(energy, 0.039, [[x, 96], [x + 4, 46], [x + 30, 46], [x + 26, 96]]);
-    gpBox(g, core, 0.018, 0.0016, 20 * K, 0, at(0, 33)[1], at(x + 18, 0)[0]);
-  }
-  poly(armor, 0.040, [[1318, 32], [1432, 34], [1436, 122], [1318, 122]]);
-  // ── the energy line down each flank: flat, a step up, flat again, then up into the snowflake
-  const line = [[372, 224], [566, 224], [600, 206], [824, 206], [868, 206], [912, 192], [1180, 192]];
-  line.slice(1).forEach(([bx, by], i) => {
-    const [ax, ay] = line[i], x = i < 3 ? 0.0224 : 0.0276;       // it rides out over the receiver once it gets there
+  const sightY = Y(94);
+  // ── the slide: everything that kicks back with a shot
+  gpPart(g, 'slide', () => {
+    plate(dark, 0.034, [[178, 246], [1500, 246], [1520, 300], [1505, 372], [238, 374], [178, 362]]);
+    // the squared muzzle: a pale block, a mid-grey rim and a black mouth
+    ring(pale, 108, 192, 0.0225, 178, 368, 0.006, [0.0125, 214, 332, 0.003]);
+    ring(stripe, 102, 110, 0.0168, 200, 346, 0.005, [0.0112, 222, 324, 0.003]);
+    block(black, 0.027, 184, 214, 194, 332);
+    plate(pale, 0.041, [[165, 176], [505, 170], [508, 250], [165, 254]]);
+    plate(dark, 0.028, [[505, 182], [892, 180], [892, 250], [505, 250]]);                     // the sunk middle, with its three vent bars
+    for (const x of [614, 686, 752]) block(stripe, 0.025, x, 164, x + 40, 196);
+    plate(pale, 0.040, [[890, 164], [1176, 160], [1176, 232], [890, 234]]);
+    plate(mid, 0.030, [[1176, 168], [1252, 166], [1252, 232], [1176, 232]]);
+    plate(pale, 0.043, [[1248, 220], [1606, 204], [1616, 298], [1250, 304]]);
+    plate(mid, 0.039, [[1134, 268], [1250, 268], [1250, 300], [1134, 300]]);
+    // the sights: a post up front, a notched block at the back
+    plate(dark, 0.024, [[182, 172], [204, 132], [346, 132], [384, 172]]);
+    block(dark, 0.0065, 204, 100, 334, 140);
+    block(stripe, 0.0040, 214, 94, 324, 106);
+    plate(dark, 0.034, [[1250, 142], [1572, 138], [1580, 208], [1250, 224]]);
     for (const s of [-1, 1]) {
-      poly(energy, 0.0022, [[ax - 3, ay - 11], [bx + 3, by - 11], [bx + 3, by + 11], [ax - 3, ay + 11]], s * x);
-      poly(core, 0.001, [[ax, ay - 3], [bx, by - 3], [bx, by + 3], [ax, ay + 3]], s * (x + 0.0013));
+      block(dark, 0.0072, 1388, 100, 1552, 152, s * 0.0090);
+      block(stripe, 0.0030, 1400, 94, 1540, 106, s * 0.0106);
+    }
+    // the stripe down each flank: flat, a step up, flat
+    for (const s of [-1, 1]) {
+      const x = s * 0.0190;
+      plate(stripe, 0.0016, [[404, 358], [866, 358], [866, 392], [404, 398]], x);
+      plate(stripe, 0.0017, [[846, 360], [892, 300], [936, 300], [880, 392], [846, 392]], x);
+      plate(stripe, 0.0016, [[892, 298], [1122, 298], [1112, 328], [892, 328]], x);
     }
   });
-  // ── icicles under the barrel, and one under the receiver
-  [[420, 246, 398, 0.0085], [462, 246, 292, 0.006], [505, 250, 310, 0.0065], [545, 254, 332, 0.007], [580, 258, 392, 0.0085], [628, 262, 308, 0.0055], [668, 264, 300, 0.0065], [996, 292, 388, 0.007]]
-    .forEach(([px, top, tip, r], i) => { for (const s of i === 7 ? [-1, 1] : [(i % 2 ? 1 : -1)]) shard([s * 0.015, px, top - 6], [s * 0.016, px + 2, tip], r); });
-  // ── the snowflake on each flank: six cut-crystal arms round a bright heart
-  const hearts = [];
-  const HX = 0.0345, centre = at(1295, 203);
+  // ── the frame, the rail under the barrel, the guard and the trigger
+  plate(dark, 0.031, [[240, 370], [1492, 370], [1522, 422], [1420, 450], [240, 442]]);
+  plate(mid, 0.0345, [[1496, 300], [1520, 304], [1540, 372], [1498, 380]]);
+  for (const [a, b] of [[256, 598], [618, 838]]) block(black, 0.027, a, 442, b, 478);
+  plate(pale, 0.012, [[838, 440], [900, 440], [908, 522], [944, 570], [1104, 570], [1142, 548], [1166, 566], [1128, 612], [912, 612], [878, 586], [846, 498]]);
+  plate(mid, 0.008, [[1040, 440], [1096, 440], [1086, 500], [1056, 556], [1016, 550], [1034, 498]]);
+  plate(stripe, 0.0090, [[1062, 508], [1080, 506], [1052, 550], [1034, 544]]);
+  // a hidden ring where the guard is: it is what the hand is placed by
+  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0036, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));
+  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, Y(520), Z(1010)); g.add(anchor);
+  // ── the grip: black, two pale pads a side, a lit seam down the back (grey now)
+  plate(black, 0.033, [[1134, 440], [1482, 440], [1508, 502], [1652, 786], [1664, 818], [1362, 884], [1318, 842], [1236, 636], [1196, 548], [1176, 470]]);
+  plate(dark, 0.0345, [[1140, 440], [1478, 440], [1500, 492], [1196, 520]]);
   for (const s of [-1, 1]) {
-    poly(dark, 0.006, [[1215, 160], [1295, 118], [1375, 160], [1375, 248], [1295, 290], [1215, 248]], s * 0.027);
-    for (let arm = 0; arm < 12; arm++) {
-      const main = arm % 2 === 0, a = Math.PI / 2 + arm * Math.PI / 6;       // six long arms, a short point between each pair
-      const len = main ? 0.054 : 0.026, wide = main ? 0.0125 : 0.0062;
-      const P = (r, off, out) => new THREE.Vector3(s * (HX + out), centre[1] + Math.sin(a) * r + Math.cos(a) * off, centre[0] + Math.cos(a) * r - Math.sin(a) * off);
-      const root = P(0.006, 0, 0), left = P(len * 0.6, wide, -0.001), tip = P(len, 0, -0.001), right = P(len * 0.6, -wide, -0.001), ridge = P(len * 0.58, 0, main ? 0.0075 : 0.0045);
-      ice([[root, left, ridge], [left, tip, ridge], [tip, right, ridge], [right, root, ridge]]);
-    }
-    const heart = new THREE.Mesh(new THREE.OctahedronGeometry(0.0105, 1), core);
-    heart.position.set(s * (HX + 0.007), centre[1], centre[0]); g.add(heart); hearts.push(heart);
+    plate(pale, 0.0020, [[1298, 566], [1448, 512], [1482, 592], [1332, 650]], s * 0.0186);
+    plate(pale, 0.0020, [[1356, 692], [1506, 634], [1542, 716], [1392, 776]], s * 0.0186);
   }
-  // ── the magazine: raked forward, lit bars on it, a pale shoe. Its own part, so the reload takes it out
+  plate(stripe, 0.0080, [[1500, 480], [1524, 478], [1660, 766], [1634, 776]]);
+  // ── the magazine: inside the grip, with the pale shoe you see. It comes out to reload
   gpPart(g, 'magazine', () => {
-    poly(dark, 0.036, [[1088, 290], [1204, 290], [1150, 424], [1040, 412]]);
-    poly(body, 0.040, [[1090, 292], [1200, 292], [1190, 318], [1080, 318]]);
-    for (const x of [0, 30]) poly(energy, 0.0395, [[1108 + x, 332], [1124 + x, 332], [1096 + x, 398], [1080 + x, 396]]);
-    poly(armor, 0.044, [[1038, 408], [1164, 420], [1148, 458], [1022, 442]]);
-  }, { x: 0, y: at(0, 292)[1], z: at(1145, 0)[0] });
-  // ── grip, trigger and guard
-  poly(dark, 0.034, [[1328, 288], [1446, 284], [1520, 448], [1406, 462]]);
-  poly(body, 0.037, [[1338, 292], [1380, 292], [1442, 446], [1410, 452]]);
-  for (const [x, y] of [[1398, 346], [1424, 394]]) poly(armor, 0.0384, [[x, y], [x + 44, y - 12], [x + 60, y + 22], [x + 16, y + 34]]);
-  poly(armor, 0.042, [[1400, 450], [1522, 436], [1538, 472], [1418, 488]]);
-  poly(body, 0.012, [[1196, 330], [1338, 336], [1344, 352], [1196, 346]]);
-  poly(armor, 0.008, [[1264, 298], [1284, 298], [1272, 332], [1256, 326]]);
-  // ── the stock: a bar back to a hooked end with a lit chevron
-  poly(body, 0.036, [[1446, 160], [1620, 160], [1620, 232], [1456, 240]]);
-  poly(armor, 0.042, [[1470, 146], [1612, 142], [1612, 190], [1470, 194]]);
-  poly(dark, 0.034, [[1556, 214], [1640, 196], [1800, 196], [1800, 372], [1744, 372], [1700, 292], [1590, 262]]);
-  poly(armor, 0.039, [[1606, 128], [1796, 128], [1796, 190], [1606, 190]]);
-  poly(armor, 0.040, [[1792, 112], [1866, 116], [1862, 388], [1790, 386]]);
-  poly(armor, 0.037, [[1748, 348], [1830, 348], [1840, 390], [1754, 388]]);
-  poly(body, 0.043, [[1800, 190], [1840, 190], [1836, 330], [1800, 330]]);
-  for (const [mat, w, t] of [[energy, 0.038, 9], [core, 0.0388, 3]]) {
-    poly(mat, w, [[1644, 232 - t], [1748, 276 - t], [1748, 276 + t], [1644, 232 + t]]);
-    poly(mat, w, [[1748 - t, 272], [1748 + t, 272], [1768 + t, 362], [1768 - t, 362]]);
-  }
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 7), lit(0x87eaff));
-  flash.visible = false; flash.position.set(0, muzzleY, front - 0.03); g.add(flash);
-  g._flash = flash; g._kickZ = 0.012;
-  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // no auto plates over the ice,
-  g._hasDefaultAimer = true;                                                            // and no bolted-on iron sights: aiming brings up the see-through sight
-  // the cold breathes: the line and the hearts slowly brighten and dim
-  const bright = new THREE.Color(0x9ff7ff), base = new THREE.Color(0x00e6ff);
-  g._tick = (dt, now) => {
-    const w = 0.5 + 0.5 * Math.sin(now * 0.0032);
-    energy.color.copy(base).lerp(bright, w * 0.55);
-    hearts.forEach(h => h.scale.setScalar(0.9 + w * 0.28));
-  };
-  g._calm = () => { energy.color.copy(base); hearts.forEach(h => h.scale.setScalar(1)); };
-  g.position.set(0.12, -0.1, -0.25); return g;
+    plate(mid, 0.021, [[1250, 470], [1420, 470], [1580, 826], [1400, 866]]);
+    plate(pale, 0.040, [[1300, 842], [1642, 746], [1680, 816], [1668, 838], [1362, 920], [1318, 896]]);
+  }, { x: 0, y: Y(470), z: Z(1335) });
+  g._sightLine = { space: g._parts.slide, rear: new THREE.Vector3(0, sightY, Z(1470)), front: new THREE.Vector3(0, sightY, Z(269)) };
+  const flash = makeMuzzleFlash(); flash.position.set(0, Y(270), Z(102) - 0.008); g.add(flash);
+  g._flash = flash; g._kickZ = 0.016;
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // the sheet is the whole design: no auto plates or receiver hardware,
+  g._hasDefaultAimer = true;                                                            // and its own sights
+  g._anchorOverride = { mag: { x: 0, y: Y(700), z: Z(1430) }, breech: { x: 0.022, y: Y(290), z: Z(950) } };
+  g.position.set(0.1, -0.1, -0.22); return g;
 }
 
 function createHypercube4D() {
@@ -72876,6 +72797,8 @@ const _MAG_STYLES = {
   // service pistol: textbook press-check
   pistol:         { out: .32, in: .58, rx: .24, rz: .24, cant: .06, fetch: -.18, side: -.06, fin: 'slide', seat: 'press' },
   twin_burst:     { out: .32, in: .58, rx: .24, rz: .24, cant: .06, fetch: -.18, side: -.06, fin: 'slide', seat: 'press' },
+  // cyroclasm, a handgun now: drop the magazine out of the grip, press a fresh one home, run the slide
+  cyroclasm:      { out: .32, in: .58, rx: .26, rz: .24, cant: .06, fetch: -.18, side: -.06, fin: 'slide', seat: 'press' },
   // anti-materiel: shoulder it, huge mag, bolt hauled with the whole arm
   barrett:        { out: .32, in: .60, rx: .18, rz: .22, cant: .04, lift: .06, fetch: -.30, side: -.10, fin: 'bolt', seat: 'slap' },
   // arena rifle: clean competition change, bolt catch and a short check
@@ -72929,8 +72852,6 @@ Object.assign(_STYLE_RK, {
     K(.34,{py:.04,pz:.06,rx:-.56,rz:.14,hx:.05,hy:-.22,hz:-.08,hr:.8}), K(.48,{py:.04,pz:.06,rx:-.56,rz:.14,hx:-.02,hy:-.16,hz:-.20}),
     K(.62,{py:.04,pz:.06,rx:-.56,rz:.14,hy:-.05,hz:-.22}), K(.74,{py:.04,pz:.06,rx:-.52,rz:.28,hy:-.02,hz:-.10,hr:.4}),
     K(.85,{py:.03,pz:.04,rx:-.40,rz:.10,hy:.02,hz:-.04}), K(.95,{py:.01,pz:.02,rx:-.20,rz:.06})],
-  // cyroclasm: slides out the frozen core, slams in a fresh one, shakes the frost off
-  cyroclasm: _variant(RELOAD_KEYS.freeze_gun, { amp: 1.1, tip: .02 }),
   hellfire: _variant(RELOAD_KEYS.flamethrower, { amp: .9, tip: .01 }),
   // continuum: a quick flip of the cell — it's a 0.5 s reload, so one flick
   continuum: [K(.20,{py:.04,rx:.20,rz:.30,hy:-.08,hr:.5}), K(.45,{py:.05,rx:.28,rz:.50,hy:-.16,hz:.02}), K(.70,{py:.04,rx:.20,rz:.30,hy:-.04,hz:.04}), K(.90,{py:.02,rx:.08,rz:.10})],
@@ -72949,7 +72870,6 @@ Object.assign(_STYLE_RP, {
   machine_revolver: [RP(.36,'drum',null,1,'breech'), RP(.56,'drum','arrive',1,'breech')],
   gunslinger: [RP(.40,'case',null,6,'breech'), RP(.62,'round','arrive',6,'breech')],
   javelin_launcher: [RP(.34,'rocket',null,1,'breech'), RP(.50,'rocket','arrive',1,'breech'), RP(.72,'cell',null,1,'breech')],
-  cyroclasm: [RP(.30,'canister'), RP(.54,'canister','arrive')],
   continuum: [RP(.30,'cell'), RP(.52,'cell','arrive')],
   storm_bloom: [RP(.34,'battery'), RP(.54,'battery','arrive')],
 });
@@ -73020,7 +72940,7 @@ function _bakeReloadPostures(T) {
     mk44: { fl: 'jerk', pz: 0, px: -.01 },           pinball_launcher: { fl: 'tap', pz: .01 },
     lever: { fl: 'rack', px: -.02, pz: .02 },        burst: { fl: 'tap', pz: .015 },
     shorty: { fl: 'tap', ry: .15, pz: .08, sc: { hy: 1.1, rz: .8 } },   sg8: { fl: 'jerk', ry: -.30 },
-    cyroclasm: { fl: 'check', ry: -.3, px: -.02 },    m134: { fl: 'heave', ry: -.15, px: -.04, pz: .04 },
+    cyroclasm: { fl: 'rack', px: -.07, pz: .03, py: .02, ry: .26 },    m134: { fl: 'heave', ry: -.15, px: -.04, pz: .04 },
     airburst_projector: { fl: 'jerk', ry: -.2, py: .04 },
     coilgun: { fl: 'check', ry: -.15 },              plasma_carbine: { fl: 'flick', px: -.07 },
     gatecrasher: { fl: 'rack', px: -.03, ry: -.2 },  chain_gun: { fl: 'jerk', px: -.005, ry: .06, pz: .04, py: .01, sc: { hy: .85 } },
