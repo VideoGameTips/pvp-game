@@ -4777,8 +4777,8 @@ const SAMPLE_FILES = {
   smgA3:     'sounds/smg-shot-a3.mp3',      // the shot starts 70 ms in (a lead-in that is not played): the MP-40
   smgA4:     'sounds/smg-shot-a4.mp3',      // the longest tail, 91 % below 250 Hz: the HK-MP7
   ak1:       'sounds/ak-shot-1.mp3',        // the realistic skins' (AK-47, M4A1): starts at once (10 ms in), 88 % of its first 150 ms below 250 Hz; a slapback echo at 0.3 s that is cut off
-  ak2:       'sounds/ak-shot-2.mp3',        // the crack: nearly three quarters of its first 150 ms is between 250 Hz and 2 kHz: the AK20
-  ak4:       'sounds/ak-shot-4.mp3',        // the boom: almost all of its first 150 ms is below 250 Hz: the twin-barrel rifle
+  ak2:       'sounds/ak-shot-2.mp3',        // the crack: nearly three quarters of its first 150 ms is between 250 Hz and 2 kHz: the twin-barrel rifle
+  ak4:       'sounds/ak-shot-4.mp3',        // the boom: almost all of its first 150 ms is below 250 Hz: the AK20
   // "The exact moment of ..." (8 s each: they start at the bang, so there is no lead-in to skip)
   boomRoll:  'sounds/boom-roll.mp3',        // holds full level for 3.4 s, a long rolling blast
   boomTwin:  'sounds/boom-twin.mp3',        // a blast, a lull, and a second blast at 2.7 s (that one is not played)
@@ -4826,8 +4826,8 @@ const WEAPON_SAMPLES = {
   xm7:              { file: 'dry1',      gain: 0.27, from: 0.01, len: 0.70, fade: 0.35, rate: [1.02, 1.02] },
   m4a1_arena:       { file: 'dry4',      gain: 0.25, from: 0.02, len: 0.70, fade: 0.35, rate: [1.0, 1.0] },
   glock18:          { file: 'dry4',      gain: 0.25, from: 0.02, len: 0.50, fade: 0.25, rate: [1.1, 1.1] },
-  ak20:             { file: 'ak2',       gain: 0.50, from: 0.085, len: 0.36, fade: 0.15, rate: [1.0, 1.0] },    // ("A crisp, loud AK-47 ...": cut before its second bang at 0.45 s)
-  twin_ar:          { file: 'ak4',       gain: 1.105, from: 0.05, len: 0.33, fade: 0.12, rate: [1.0, 1.0] },
+  ak20:             { file: 'ak4',       gain: 1.105, from: 0.05, len: 0.33, fade: 0.12, rate: [1.0, 1.0] },    // ("A crisp, loud AK-47 ... #4": cut before its second bang at 0.45 s)
+  twin_ar:          { file: 'ak2',       gain: 0.50, from: 0.085, len: 0.36, fade: 0.15, rate: [1.0, 1.0] },
   swarm_rifle:      { file: 'single',    gain: 0.338, from: 0.00, len: 0.70, fade: 0.35, rate: [1.0, 1.0] },    // (the clip the AK20 had before the AK-47 ones)
   // pistols, then revolvers (the clips start with the shot itself: nothing at the start can be moved without cutting into it, so these differ in pitch only)
   pistol:           { file: 'sharp3',    gain: 0.86, from: 0.00, len: 0.80, fade: 0.40, rate: [1.0, 1.0] },
