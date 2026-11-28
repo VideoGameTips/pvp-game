@@ -39313,9 +39313,16 @@ function buildSG8Default() {
   const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
   const dark = gpFinish(0x2a2a2a, .50, .18, 'steel'), black = gpFinish(0x131313, .76, .02, 'polymer');
   const red = gpFinish(0xc0282e, .50, .04, 'polymer'), brass = gpFinish(0xd0a040, .34, .30, 'steel');
-  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0e0e0e], [black, 0x080808], [red, 0x52090d], [brass, 0x3a2a08]].forEach(([m, own]) => m.emissive.setHex(own));
+  const steel = gpFinish(0x464646, .46, .20, 'steel');                                         // the long tubes: light enough that every face shows
+  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0e0e0e], [black, 0x080808], [red, 0x52090d], [brass, 0x3a2a08], [steel, 0x101010]]
+    .forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });                 // flat faces everywhere, so an octagon reads as one
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
-  const rod = (mat, r, z0, z1, y, x = 0) => gpCyl(g, mat, r, r, z1 - z0, 8, x, y, (z0 + z1) / 2);   // an eight-sided length along the gun
+  // An eight-sided prism, a flat face on top and on each side (never a smooth tube).
+  const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 8, 1, false, Math.PI / 8), mat);
+    m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m;
+  };
+  const rod = (mat, r, z0, z1, y, x = 0) => oct(mat, r, r, z1 - z0, x, y, (z0 + z1) / 2);        // one lying along the gun
   // ── the receiver, its port, and a flat down the top
   plate(dark, 0.042, [[-0.056, -0.018], [-0.056, 0.032], [-0.042, 0.040], [0.096, 0.040], [0.116, 0.026], [0.116, -0.020], [0.096, -0.027], [-0.042, -0.027]]);
   plate(black, 0.022, [[-0.036, 0.040], [0.092, 0.040], [0.092, 0.044], [-0.036, 0.044]]);
@@ -39323,13 +39330,13 @@ function buildSG8Default() {
   gpBox(g, black, 0.002, 0.010, 0.042, 0.0240, 0.014, 0.016);
   gpBox(g, black, 0.022, 0.002, 0.056, 0, -0.0288, 0.002);                                     // loading port
   // ── barrel, rib, choke and the tube under it
-  rod(dark, 0.0135, -0.352, -0.054, 0.020);
-  rod(pale, 0.0178, -0.378, -0.346, 0.020);
+  rod(steel, 0.0145, -0.352, -0.054, 0.020);
+  rod(pale, 0.0188, -0.378, -0.346, 0.020);
   rod(black, 0.0108, -0.3795, -0.3775, 0.020);
   gpBox(g, mid, 0.010, 0.0030, 0.286, 0, 0.0368, -0.200);                                      // vent rib on its posts
   for (let i = 0; i < 7; i++) gpBox(g, black, 0.008, 0.005, 0.008, 0, 0.0338, -0.080 - i * 0.043);
-  rod(mid, 0.0100, -0.322, -0.054, -0.009);
-  rod(pale, 0.0126, -0.336, -0.318, -0.009);
+  rod(steel, 0.0108, -0.322, -0.054, -0.009);
+  rod(pale, 0.0134, -0.336, -0.318, -0.009);
   plate(pale, 0.032, [[-0.308, -0.022], [-0.292, -0.022], [-0.292, 0.032], [-0.308, 0.032]]);  // the clamp that holds the two together
   // ── the pump: a chunky forend on two bars, which runs back and forward as one piece
   gpPart(g, 'main', () => {
@@ -39341,10 +39348,10 @@ function buildSG8Default() {
   plate(black, 0.005, [[-0.042, -0.016], [0.090, -0.016], [0.090, 0.016], [-0.042, 0.016]], -0.0262);
   for (let i = 0; i < 6; i++) {
     const z = -0.030 + i * 0.0216, x = -0.0362;
-    gpCyl(g, red, 0.0082, 0.0082, 0.040, 8, x, 0.000, z, 0);
-    gpCyl(g, brass, 0.0088, 0.0088, 0.012, 8, x, 0.025, z, 0);
-    gpCyl(g, black, 0.0040, 0.0040, 0.0015, 8, x, 0.0315, z, 0);                               // the primer
-    gpCyl(g, black, 0.0055, 0.0070, 0.004, 8, x, -0.022, z, 0);                                // the crimped mouth
+    oct(red, 0.0086, 0.0086, 0.040, x, 0.000, z, 0);
+    oct(brass, 0.0092, 0.0092, 0.012, x, 0.025, z, 0);
+    oct(black, 0.0042, 0.0042, 0.0015, x, 0.0315, z, 0);                                       // the primer
+    oct(black, 0.0058, 0.0074, 0.004, x, -0.022, z, 0);                                        // the crimped mouth
   }
   for (const y of [-0.011, 0.009]) gpBox(g, black, 0.0030, 0.0060, 0.136, -0.0445, y, 0.024);  // the loops that hold them
   // ── grip, guard and trigger
@@ -39365,6 +39372,7 @@ function buildSG8Default() {
   gpBox(g, pale, 0.0044, 0.0050, 0.006, 0, 0.0485, -0.358);
   for (const s of [-1, 1]) gpBox(g, black, 0.0060, 0.012, 0.010, s * 0.0085, 0.048, 0.086);
   g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.051, 0.086), front: new THREE.Vector3(0, 0.051, -0.358) };
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round the octagons off
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.020, -0.390); g.add(flash);
   g._flash = flash; g._kickZ = 0.025;
   g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // low-poly on purpose: no auto plates or receiver hardware,
