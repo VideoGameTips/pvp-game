@@ -27880,10 +27880,10 @@ function buildVoidHarvester() {
 // Outlines are in the sheet's side-view pixels (muzzle on the left); `at` turns them into model units.
 function buildAK20Default() {
   const g = new THREE.Group();
-  const ink = gpFinish(0x282b33, .62, .12, 'polymer'), slate = gpFinish(0x494957, .46, .18, 'steel');
-  const tan = gpFinish(0xb08964, .58, .06, 'polymer'), pale = gpFinish(0xa8a8b6, .40, .20, 'steel');
+  const ink = lpSteel(0x383c46, 0.35, 0.70), slate = lpSteel(0x62637a, 0.31, 0.74);
+  const tan = lpSteel(0xb88f68, 0.35, 0.64), pale = lpSteel(0xbabbc8, 0.25, 0.80);
   const red = gpFinish(0xba3942, .45, .05, 'polymer'), hollow = gpFinish(0x0b0c10, .90, 0, 'polymer');
-  [[ink, 0x11131a], [slate, 0x1d1e26], [tan, 0x3a2a18], [pale, 0x22232a], [red, 0x6a161c]].forEach(([m, own]) => m.emissive.setHex(own));   // (lifted a touch for dim maps)
+  [[red, 0x6a161c]].forEach(([m, own]) => { m.emissive.setHex(own); });
   const K = 0.00047, at = (px, py) => [0.085 + (px - 1470) * K, 0.018 - (py - 305) * K];
   const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
@@ -39310,12 +39310,11 @@ function buildAK30() {
 // (The SG-8's skins were drawn on the first shape, buildSG8 below, and stay on it.)
 function buildSG8Default() {
   const g = new THREE.Group();
-  const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
-  const dark = gpFinish(0x2a2a2a, .50, .18, 'steel'), black = gpFinish(0x131313, .76, .02, 'polymer');
-  const red = gpFinish(0xc0282e, .50, .04, 'polymer'), brass = gpFinish(0xd0a040, .34, .30, 'steel');
-  const steel = gpFinish(0x464646, .46, .20, 'steel');                                         // the long tubes: light enough that every face shows
-  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0e0e0e], [black, 0x080808], [red, 0x52090d], [brass, 0x3a2a08], [steel, 0x101010]]
-    .forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });                 // flat faces everywhere, so an octagon reads as one
+  const pale = lpSteel(0xc9cacc, 0.25, 0.80), mid = lpSteel(0x83868b, 0.29, 0.78);
+  const dark = lpSteel(0x42464c, 0.33, 0.72), black = gpFinish(0x131313, .76, .02, 'polymer');
+  const red = gpFinish(0xc0282e, .50, .04, 'polymer'), brass = lpSteel(0xd0a040, 0.23, 0.82);
+  const steel = lpSteel(0x61656b, 0.29, 0.76);                                         // the long tubes: light enough that every face shows
+  [[black, 0x080808], [red, 0x52090d]].forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
   // An eight-sided prism, a flat face on top and on each side (never a smooth tube).
   const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2) => {
@@ -39610,9 +39609,9 @@ function buildSG100() {
 // (The SR-X's skins were drawn on the first shape, buildSRX below, and stay on it.)
 function buildSRXDefault() {
   const g = new THREE.Group();
-  const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
-  const steel = gpFinish(0x464646, .46, .20, 'steel'), dark = gpFinish(0x2a2a2a, .50, .18, 'steel'), black = gpFinish(0x131313, .76, .02, 'polymer');
-  [[pale, 0x1c1c1c], [mid, 0x151515], [steel, 0x101010], [dark, 0x0e0e0e], [black, 0x080808]].forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });
+  const pale = lpSteel(0xc9cacc, 0.25, 0.80), mid = lpSteel(0x83868b, 0.29, 0.78);
+  const steel = lpSteel(0x61656b, 0.29, 0.76), dark = lpSteel(0x42464c, 0.33, 0.72), black = gpFinish(0x131313, .76, .02, 'polymer');
+  [[black, 0x080808]].forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
   // An eight-sided prism, a flat face on top and on each side: r1 is the end nearer the stock when it lies along the gun.
   const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2, rz = 0) => {
@@ -40159,6 +40158,172 @@ function buildIronCentipede() {
   g.position.set(.12,-.10,-.28);return g;
 }
 
+// ═══ 🧰 THE LOW-POLY GUNS ═════════════════════════════════════════════════════════════════════════════════════════════
+// Flat faces, eight-sided tubes, and gun metal that catches the light: metal, not plastic, and well short of a mirror.
+function lpSteel(color, roughness = .31, metalness = .74) {
+  const m = gpFinish(color, roughness, metalness, 'steel');
+  m.envMapIntensity = 2.1; m.flatShading = true;
+  return m;
+}
+// The bench the newer ones are built on. Outlines are [z, y]; `oct` is an eight-sided prism (a flat face on top and on each side).
+function lpKit() {
+  const g = new THREE.Group();
+  const polymer = (color, rough = .70) => { const m = gpFinish(color, rough, .05, 'polymer'); m.flatShading = true; return m; };
+  const M = { pale: lpSteel(0xc9cacc, 0.25, 0.80), mid: lpSteel(0x83868b, 0.29, 0.78), steel: lpSteel(0x61656b, 0.29, 0.76), dark: lpSteel(0x42464c, 0.33, 0.72),
+    brass: lpSteel(0xd0a040, 0.23, 0.82), black: polymer(0x161719) };
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);
+  const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz);
+  const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 8, 1, false, Math.PI / 8), mat);
+    m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); return m;
+  };
+  const rod = (mat, r, z0, z1, y, x = 0) => oct(mat, r, r, z1 - z0, x, y, (z0 + z1) / 2);
+  // The pistol grip, trigger guard and trigger, placed by where the guard's middle is; the hidden ring there is what the hand is placed by.
+  const grip = (y, z) => {
+    plate(M.black, 0.031, [[z + 0.034, y + 0.008], [z + 0.064, y + 0.008], [z + 0.086, y - 0.064], [z + 0.080, y - 0.074], [z + 0.052, y - 0.076], [z + 0.034, y - 0.022]]);
+    plate(M.mid, 0.034, [[z + 0.050, y - 0.072], [z + 0.086, y - 0.062], [z + 0.090, y - 0.072], [z + 0.054, y - 0.083]]);
+    plate(M.pale, 0.008, [[z - 0.020, y + 0.006], [z - 0.012, y + 0.006], [z - 0.008, y - 0.016], [z + 0.002, y - 0.020], [z + 0.028, y - 0.020], [z + 0.036, y - 0.012], [z + 0.042, y - 0.016], [z + 0.032, y - 0.027], [z - 0.002, y - 0.027], [z - 0.016, y - 0.018]]);
+    plate(M.mid, 0.006, [[z + 0.004, y + 0.006], [z + 0.012, y + 0.006], [z + 0.006, y - 0.014], [z - 0.001, y - 0.012]]);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));
+    ring.rotation.y = Math.PI / 2; ring.position.set(0, y, z); g.add(ring);
+  };
+  // A notch at the back and a post at the front, with the aiming line over them.
+  const irons = (y, rearZ, frontZ, rearBase, frontBase) => {                                     // the bases are the height each sight stands on
+    const post = (w, z, from, to) => { if (to > from) box(M.dark, w, to - from, 0.008, 0, (from + to) / 2, z); };
+    post(0.022, rearZ, rearBase, y - 0.007); post(0.006, frontZ, frontBase, y - 0.013);
+    for (const s of [-1, 1]) box(M.dark, 0.0055, 0.012, 0.010, s * 0.0080, y - 0.003, rearZ);
+    box(M.dark, 0.0070, 0.010, 0.009, 0, y - 0.010, frontZ); box(M.pale, 0.0040, 0.006, 0.006, 0, y - 0.003, frontZ);
+    g._sightLine = { space: g, rear: new THREE.Vector3(0, y, rearZ), front: new THREE.Vector3(0, y, frontZ) };
+  };
+  const finish = (flashY, flashZ, kick) => {
+    g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                              // the finishing pass must not round them off
+    const flash = makeMuzzleFlash(); flash.position.set(0, flashY, flashZ); g.add(flash);
+    g._flash = flash; g._kickZ = kick;
+    g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;          // no auto plates, hardware or bolted-on sights
+    g._hasDefaultAimer = true;
+    g.position.set(0.12, -0.1, -0.25); return g;
+  };
+  return { g, M, plate, box, oct, rod, grip, irons, finish };
+}
+
+// 🔫 MP-40, low-poly: a long eight-sided receiver, a ribbed magazine ahead of the grip, a side cocking knob and a wire-frame stock.
+function buildMP40Default() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit();
+  rod(M.dark, 0.0225, -0.150, 0.118, 0.012);
+  rod(M.pale, 0.0238, -0.152, -0.140, 0.012); rod(M.pale, 0.0238, 0.108, 0.122, 0.012);
+  box(M.mid, 0.002, 0.012, 0.060, 0.0212, 0.016, -0.040);                                       // ejection port
+  plate(M.black, 0.034, [[-0.016, -0.004], [0.112, -0.004], [0.112, -0.026], [0.060, -0.030], [-0.016, -0.026]]);
+  rod(M.steel, 0.0092, -0.304, -0.150, 0.012);
+  rod(M.mid, 0.0142, -0.176, -0.152, 0.012);
+  rod(M.pale, 0.0128, -0.326, -0.302, 0.012); rod(M.black, 0.0066, -0.3275, -0.3255, 0.012);
+  plate(M.mid, 0.012, [[-0.272, 0.006], [-0.192, 0.006], [-0.200, -0.012], [-0.250, -0.012]]);   // the rest under the barrel
+  plate(M.dark, 0.032, [[-0.084, -0.002], [-0.026, -0.002], [-0.030, -0.040], [-0.082, -0.040]]);
+  gpPart(g, 'magazine', () => {
+    plate(M.steel, 0.022, [[-0.076, -0.030], [-0.038, -0.030], [-0.040, -0.156], [-0.080, -0.154]]);
+    for (const s of [-1, 1]) for (const z of [-0.066, -0.050]) box(M.mid, 0.0014, 0.104, 0.006, s * 0.0128, -0.094, z - 0.001);
+    plate(M.pale, 0.026, [[-0.084, -0.152], [-0.036, -0.154], [-0.036, -0.166], [-0.084, -0.164]]);
+  }, { x: 0, y: -0.030, z: -0.056 });
+  gpPart(g, 'main', () => { oct(M.mid, 0.0045, 0.0045, 0.022, -0.031, 0.016, -0.014, 0, Math.PI / 2); oct(M.pale, 0.0085, 0.0085, 0.010, -0.044, 0.016, -0.014, 0, Math.PI / 2); }).userData.chargingHandle = true;
+  grip(-0.030, 0.020);
+  for (const s of [-1, 1]) { box(M.steel, 0.006, 0.007, 0.176, s * 0.015, 0.000, 0.208); box(M.steel, 0.006, 0.007, 0.172, s * 0.015, -0.032, 0.206, 0.20); }
+  plate(M.black, 0.040, [[0.292, 0.014], [0.308, 0.014], [0.312, -0.064], [0.294, -0.064]]);
+  irons(0.046, 0.070, -0.286, 0.030, 0.019);
+  g._anchorOverride = { mag: { x: 0, y: -0.095, z: -0.056 }, breech: { x: -0.026, y: 0.016, z: -0.020 } };
+  return finish(0.012, -0.340, 0.012);
+}
+
+// 🔫 P90, low-poly: the bullpup shell in dark metal with pale side panels, the see-through magazine of brass rounds along the top, a square sight.
+function buildP90Default() {
+  const { g, M, plate, box, oct, rod, finish } = lpKit();
+  plate(M.dark, 0.046, [[-0.190, 0.006], [-0.176, 0.026], [-0.120, 0.030], [-0.096, 0.044], [0.044, 0.044], [0.072, 0.030], [0.130, 0.028], [0.140, -0.012], [0.116, -0.030], [0.040, -0.032], [0.020, -0.056], [-0.014, -0.058], [-0.030, -0.032], [-0.086, -0.030], [-0.104, -0.048], [-0.146, -0.048], [-0.160, -0.020], [-0.186, -0.012]]);
+  plate(M.mid, 0.051, [[-0.078, 0.000], [0.052, 0.000], [0.040, 0.028], [-0.064, 0.028]]);
+  plate(M.steel, 0.051, [[0.062, -0.010], [0.126, -0.010], [0.120, 0.018], [0.070, 0.018]]);
+  plate(M.black, 0.0515, [[-0.130, -0.022], [-0.100, -0.022], [-0.096, 0.002], [-0.134, 0.002]]);   // the thumb hole
+  plate(M.black, 0.049, [[-0.150, -0.036], [-0.106, -0.036], [-0.104, -0.048], [-0.146, -0.048]]);
+  plate(M.black, 0.049, [[-0.014, -0.040], [0.022, -0.038], [0.016, -0.056], [-0.012, -0.058]]);
+  for (const s of [-1, 1]) { box(M.pale, 0.0016, 0.005, 0.150, s * 0.0262, 0.012, -0.034, 0, 0, 0); oct(M.pale, 0.006, 0.006, 0.004, s * 0.027, -0.006, 0.040, 0, Math.PI / 2); }
+  const clear = new THREE.MeshStandardMaterial({ color: 0x9aa4ac, roughness: .18, metalness: .35, transparent: true, opacity: 0.45, flatShading: true });
+  gpPart(g, 'magazine', () => {
+    box(clear, 0.040, 0.020, 0.170, 0, 0.056, -0.010);
+    for (let i = 0; i < 7; i++) oct(M.brass, 0.0056, 0.0056, 0.034, 0, 0.056, -0.078 + i * 0.023, 0, Math.PI / 2);
+    box(M.black, 0.043, 0.022, 0.022, 0, 0.056, 0.084);
+  }, { x: 0, y: 0.056, z: -0.010 });
+  g._parts.magazine.userData.topMagazine = true;
+  gpReflexSight(g, 0, .094, .052, .066);
+  rod(M.steel, 0.0076, -0.250, -0.178, 0.006);
+  rod(M.pale, 0.0112, -0.262, -0.240, 0.006); rod(M.black, 0.0056, -0.2635, -0.2615, 0.006);
+  plate(M.mid, 0.008, [[-0.036, -0.030], [-0.028, -0.030], [-0.032, -0.048], [-0.040, -0.046]]);    // trigger
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));
+  ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.038, -0.028); g.add(ring);
+  plate(M.black, 0.048, [[0.132, 0.028], [0.146, 0.026], [0.150, -0.012], [0.136, -0.016]]);        // shoulder pad
+  return finish(0.006, -0.270, 0.006);
+}
+
+// 🔫 VECTOR, low-poly: the deep wedge ahead of the grip, a long magazine under it, a fat eight-sided muzzle and a short frame stock.
+function buildVectorDefault() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit();
+  plate(M.dark, 0.038, [[-0.152, -0.006], [-0.152, 0.028], [-0.138, 0.040], [0.092, 0.040], [0.112, 0.026], [0.112, -0.006], [0.060, -0.024], [0.008, -0.006]]);
+  plate(M.mid, 0.041, [[-0.150, -0.004], [0.012, -0.004], [0.018, -0.052], [-0.026, -0.062], [-0.064, -0.040], [-0.140, -0.034]]);
+  plate(M.pale, 0.0425, [[-0.100, -0.008], [-0.082, -0.008], [-0.040, -0.040], [-0.056, -0.043]]);  // the slash down each side
+  plate(M.black, 0.0422, [[-0.134, -0.014], [-0.108, -0.014], [-0.100, -0.026], [-0.130, -0.028]]);
+  box(M.black, 0.022, 0.005, 0.220, 0, 0.0425, -0.030);
+  for (let i = 0; i < 9; i++) box(M.steel, 0.024, 0.0035, 0.008, 0, 0.046, -0.128 + i * 0.025);
+  box(M.mid, 0.002, 0.014, 0.044, 0.0202, 0.014, -0.030);                                       // ejection port
+  gpPart(g, 'magazine', () => {
+    plate(M.steel, 0.022, [[-0.024, -0.040], [0.012, -0.040], [0.010, -0.142], [-0.026, -0.142]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(M.black, 0.0014, 0.005, 0.022, s * 0.0128, -0.072 - i * 0.017, -0.007);
+    plate(M.black, 0.027, [[-0.030, -0.140], [0.014, -0.140], [0.014, -0.154], [-0.030, -0.154]]);
+  }, { x: 0, y: -0.032, z: -0.006 });
+  rod(M.steel, 0.0084, -0.220, -0.152, 0.010);
+  rod(M.pale, 0.0146, -0.250, -0.214, 0.010); rod(M.black, 0.0070, -0.2515, -0.2495, 0.010);
+  rod(M.black, 0.0152, -0.234, -0.228, 0.010);
+  gpPart(g, 'main', () => { oct(M.pale, 0.0055, 0.0055, 0.014, 0.027, 0.004, 0.056, 0, Math.PI / 2); }).userData.chargingHandle = true;
+  grip(-0.032, 0.030);
+  box(M.steel, 0.020, 0.012, 0.130, 0, 0.020, 0.172);
+  plate(M.steel, 0.012, [[0.116, -0.004], [0.132, -0.004], [0.232, -0.050], [0.228, -0.062]]);
+  plate(M.black, 0.036, [[0.228, 0.032], [0.246, 0.030], [0.252, -0.062], [0.232, -0.064]]);
+  irons(0.060, 0.074, -0.132, 0.044, 0.044);
+  return finish(0.010, -0.266, 0.008);
+}
+
+// 🔫 RPD, low-poly: a heavy receiver, a drum of belted brass under it, a gas tube over the barrel, a folded-out bipod and a solid stock.
+function buildRPDDefault() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit();
+  plate(M.dark, 0.044, [[-0.104, -0.016], [-0.104, 0.032], [-0.088, 0.042], [0.100, 0.042], [0.120, 0.028], [0.120, -0.016], [0.104, -0.025], [-0.088, -0.025]]);
+  plate(M.mid, 0.036, [[-0.072, 0.040], [0.052, 0.040], [0.044, 0.052], [-0.064, 0.052]]);          // the feed cover
+  box(M.pale, 0.002, 0.006, 0.150, 0.0232, -0.004, 0.006);
+  rod(M.steel, 0.0100, -0.386, -0.104, 0.012);
+  rod(M.mid, 0.0066, -0.300, -0.104, 0.034);
+  rod(M.pale, 0.0082, -0.312, -0.298, 0.034);
+  rod(M.pale, 0.0146, -0.408, -0.382, 0.012); rod(M.black, 0.0072, -0.4095, -0.4075, 0.012);
+  plate(M.black, 0.046, [[-0.232, 0.006], [-0.104, 0.006], [-0.104, -0.020], [-0.216, -0.020], [-0.232, -0.008]]);
+  for (const z of [-0.196, -0.166, -0.136]) box(M.mid, 0.0475, 0.005, 0.014, 0, -0.007, z);
+  box(M.mid, 0.030, 0.034, 0.016, 0, 0.022, -0.300);
+  for (const s of [-1, 1]) { box(M.steel, 0.007, 0.088, 0.007, s * 0.027, -0.044, -0.334, 0, 0, s * 0.36); box(M.pale, 0.016, 0.007, 0.024, s * 0.043, -0.086, -0.334); }
+  gpPart(g, 'magazine', () => {                                                                  // the drum, on its side under the receiver
+    oct(M.steel, 0.050, 0.050, 0.046, 0, -0.080, -0.046, 0, Math.PI / 2);
+    for (const s of [-1, 1]) { oct(M.mid, 0.038, 0.038, 0.004, s * 0.0245, -0.080, -0.046, 0, Math.PI / 2); oct(M.pale, 0.012, 0.012, 0.006, s * 0.027, -0.080, -0.046, 0, Math.PI / 2); }
+  }, { x: 0, y: -0.030, z: -0.046 });
+  for (let i = 0; i < 5; i++) {                                                                  // the belt climbing into the left side
+    const y = -0.040 + i * 0.0125, x = -0.0285 - Math.sin(i / 4 * Math.PI) * 0.007;
+    oct(M.brass, 0.0050, 0.0050, 0.030, x, y, -0.046); oct(M.pale, 0.0008, 0.0046, 0.012, x, y, -0.067);
+    box(M.black, 0.0036, 0.0118, 0.006, x, y, -0.038);
+  }
+  grip(-0.030, 0.022);
+  plate(M.black, 0.036, [[0.118, -0.022], [0.118, 0.026], [0.152, 0.030], [0.290, 0.020], [0.296, -0.064], [0.270, -0.068], [0.170, -0.038]]);
+  plate(M.dark, 0.039, [[0.186, 0.006], [0.262, 0.002], [0.266, -0.042], [0.236, -0.040]]);
+  plate(M.pale, 0.040, [[0.118, -0.024], [0.127, -0.024], [0.127, 0.030], [0.118, 0.030]]);
+  plate(M.mid, 0.043, [[0.288, 0.024], [0.304, 0.022], [0.312, -0.068], [0.294, -0.070]]);
+  irons(0.064, 0.062, -0.300, 0.040, 0.038);
+  return finish(0.012, -0.420, 0.012);
+}
+// The P90 skins borrow the stock gun's handling and sight line: the one they were drawn on, not today's default.
+let _classicP90 = null;
+function classicP90Model() {
+  if (!_classicP90) { _classicP90 = prepViewModel(buildP90(), 'p90'); _classicP90.visible = false; }
+  return _classicP90;
+}
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -40581,10 +40746,10 @@ function buildFinalNoticeRevolver() { return buildRevolver(true); }
 // Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
 function buildRevolverDefault() {
   const g = new THREE.Group();
-  const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
-  const dark = gpFinish(0x202020, .50, .18, 'steel'), black = gpFinish(0x101010, .76, .02, 'polymer');
-  const stripe = gpFinish(0xdedede, .30, .10, 'polymer');   // every blue light on the sheet, as a bright grey like the Pistol's stripes
-  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0d0d0d], [black, 0x070707], [stripe, 0x6a6a6a]].forEach(([m, own]) => m.emissive.setHex(own));
+  const pale = lpSteel(0xc9cacc, 0.25, 0.80), mid = lpSteel(0x808286, 0.29, 0.78);
+  const dark = lpSteel(0x34363a, 0.31, 0.74), black = gpFinish(0x101010, .76, .02, 'polymer');
+  const stripe = lpSteel(0xe6e6e8, 0.22, 0.82);   // every blue light on the sheet, as a bright grey like the Pistol's stripes
+  [[black, 0x070707]].forEach(([m, own]) => { m.emissive.setHex(own); });
   const K = 0.00015, KY = 0.00016, at = (px, py) => [0.012 + (px - 1250) * K, 0.012 - (py - 290) * KY];
   const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
@@ -40914,10 +41079,10 @@ function buildFlare() {
 // Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
 function buildPistolDefault() {
   const g = new THREE.Group();
-  const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
-  const dark = gpFinish(0x202020, .50, .18, 'steel'), black = gpFinish(0x101010, .76, .02, 'polymer');
-  const stripe = gpFinish(0xdedede, .30, .10, 'polymer');
-  [[pale, 0x1c1c1c], [mid, 0x151515], [dark, 0x0d0d0d], [black, 0x070707], [stripe, 0x6a6a6a]].forEach(([m, own]) => m.emissive.setHex(own));
+  const pale = lpSteel(0xc9cacc, 0.25, 0.80), mid = lpSteel(0x808286, 0.29, 0.78);
+  const dark = lpSteel(0x34363a, 0.31, 0.74), black = gpFinish(0x101010, .76, .02, 'polymer');
+  const stripe = lpSteel(0xe6e6e8, 0.22, 0.82);
+  [[black, 0x070707]].forEach(([m, own]) => { m.emissive.setHex(own); });
   const K = 0.00015, KY = 0.00016, W = 0.86, at = (px, py) => [(px - 1010) * K, 0.020 - (py - 270) * KY];
   const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width * W, x * W);
@@ -45291,14 +45456,14 @@ const weaponModels = [
   buildAK20Default(),  // ak20
   buildSG8Default(),  // sg8
   buildSRXDefault(),  // srx
-  buildRPD(),  // rpd
-  buildMP40(),  // mp40
-  buildP90(),  // p90
+  buildRPDDefault(),  // rpd
+  buildMP40Default(),  // mp40
+  buildP90Default(),  // p90
   buildPaintball(true),  // paintball
   buildBurstRifle(),  // burst
   buildM4A1(),  // m4a1_arena
   buildLeverRifle(),  // lever
-  buildVectorSMG(true),  // vector
+  buildVectorDefault(),  // vector
   buildCrossbow(),  // crossbow
   buildFlamethrower(),  // flamethrower
   buildGrenadeLauncher(),  // grenade_launcher
@@ -45771,9 +45936,9 @@ function buildM4Commando() {
   // slots a side and rail teeth above and below, a hooded see-through optic with a blue front lens, a pale side latch, a ribbed magazine and an open triangle stock.
   // Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
   const g = new THREE.Group();
-  const light = gpFinish(0xc9ccd3, .46, .14, 'steel'), mid = gpFinish(0x7b8493, .48, .16, 'steel');
-  const dark = gpFinish(0x2e343e, .52, .16, 'steel'), poly = gpFinish(0x1a1d22, .72, .05, 'polymer');
-  [[light, 0x16181d], [mid, 0x171b24], [dark, 0x0f121a], [poly, 0x080a0e]].forEach(([m, own]) => m.emissive.setHex(own));   // (lifted a touch, so it is not a black shape on a dim map)
+  const light = lpSteel(0xc9ccd3, 0.25, 0.80), mid = lpSteel(0x838c9b, 0.29, 0.78);
+  const dark = lpSteel(0x414a58, 0.33, 0.72), poly = gpFinish(0x1a1d22, .72, .05, 'polymer');
+  [[poly, 0x080a0e]].forEach(([m, own]) => { m.emissive.setHex(own); });
   const K = 0.00046, at = (px, py) => [0.085 + (px - 1400) * K, 0.018 - (py - 268) * K];
   const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
@@ -68048,7 +68213,7 @@ function buildGunSkinViewModel(skin) {
   prepViewModel(m, _skinHasMechanics(skin) ? skin.weapon : null, skin.weapon);
   if (skin.finishOnly || skin.stockHandling) {
     const idx = WEAPONS.findIndex(w => w.id === skin.weapon);
-    const classic = { ak20: classicAK20Model, revolver: classicRevolverModel, sg8: classicSG8Model, srx: classicSRXModel }[skin.weapon];
+    const classic = { ak20: classicAK20Model, revolver: classicRevolverModel, sg8: classicSG8Model, srx: classicSRXModel, p90: classicP90Model }[skin.weapon];
     const stock = classic ? classic() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
