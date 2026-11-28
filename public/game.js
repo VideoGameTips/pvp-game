@@ -6730,10 +6730,12 @@ function effectivePickedMap(modeId, map) {
 }
 // 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
 const DUEL_SHARE_2V2 = 0.3;
+const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard'];   // 10v10's own maps (public/trench-map.js, public/blockout-maps.js)
 function mapPoolForMode(modeId) {
   // Only the new maps are dealt (the older ones are archived). 10v10 plays the Trench Network (public/trench-map.js), every other mode the rest. Mirrored in server.js.
-  if (modeId === '10v10' && MAP_GROUPS.trench_network) return ['trench_network'];
-  return NEW_MAP_IDS.filter(m => m !== 'trench_network');
+  const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m]);
+  if (modeId === '10v10' && big.length) return big;
+  return NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m));
 }
 function randomMapForMode(modeId) {
   const pool = mapPoolForMode(modeId);
