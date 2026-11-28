@@ -40392,6 +40392,118 @@ function buildSheriffRevolver() {
 }
 
 function buildFinalNoticeRevolver() { return buildRevolver(true); }
+// 🔫 REVOLVER, the default model, built from the revolver model sheet: a long slab barrel with a pale top rib and a lit line stepping down each side, a six-panelled
+// cylinder with lit chamber rings, a pale trigger guard, a hooked hammer and a swept black grip with pale pads.
+// (The Revolver's skins were drawn on the first shape, buildRevolver below, and stay on it.)
+// Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
+function buildRevolverDefault() {
+  const g = new THREE.Group();
+  const pale = gpFinish(0xc9d1db, .42, .16, 'steel'), mid = gpFinish(0x6b7485, .46, .18, 'steel');
+  const dark = gpFinish(0x131a28, .50, .18, 'steel'), black = gpFinish(0x0b0f17, .74, .02, 'polymer');
+  [[pale, 0x2a2f38], [mid, 0x161a22], [dark, 0x0b0f18], [black, 0x05070b]].forEach(([m, own]) => m.emissive.setHex(own));   // (lifted a touch for dim maps)
+  const lit = color => new THREE.MeshBasicMaterial({ color });
+  const glow = lit(0x00e6ff), core = lit(0xc8fbff);
+  const K = 0.00015, KY = 0.00016, at = (px, py) => [0.012 + (px - 1250) * K, 0.012 - (py - 290) * KY];
+  const Z = px => at(px, 0)[0], Y = py => at(0, py)[1];
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, x);
+  const block = (mat, width, px0, py0, px1, py1, x = 0) => gpBox(g, mat, width, (py1 - py0) * KY, (px1 - px0) * K, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const eight = (path, w, y0, y1, cut) => { [[-w + cut, y1], [w - cut, y1], [w, y1 - cut], [w, y0 + cut], [w - cut, y0], [-w + cut, y0], [-w, y0 + cut], [-w, y1 - cut]].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath(); return path; };
+  const ring = (mat, px0, px1, w, py0, py1, cut, hole) => {
+    const shape = eight(new THREE.Shape(), w, Y(py1), Y(py0), cut);
+    shape.holes.push(eight(new THREE.Path(), hole[0], Y(hole[2]), Y(hole[1]), hole[3]));
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: (px1 - px0) * K, bevelEnabled: false }), mat);
+    m.position.z = Z(px0); m.castShadow = true; g.add(m); return m;
+  };
+  // ── the barrel: a black slab under a pale rib, a squared muzzle with a lit rim
+  plate(dark, 0.026, [[72, 186], [986, 186], [986, 346], [242, 366], [74, 330]]);
+  plate(pale, 0.029, [[54, 170], [80, 154], [826, 150], [826, 232], [56, 236]]);
+  plate(pale, 0.032, [[822, 130], [986, 130], [986, 194], [822, 192]]);
+  plate(mid, 0.024, [[866, 104], [986, 102], [986, 132], [866, 134]]);
+  ring(pale, 42, 84, 0.0175, 158, 342, 0.005, [0.0095, 192, 308, 0.003]);
+  ring(glow, 37, 44, 0.0128, 180, 320, 0.004, [0.0085, 200, 300, 0.0025]);
+  block(black, 0.021, 76, 192, 86, 308);
+  plate(pale, 0.030, [[80, 320], [244, 320], [222, 372], [96, 372]]);
+  plate(black, 0.018, [[458, 362], [792, 362], [786, 394], [470, 394]]);
+  plate(pale, 0.029, [[786, 346], [912, 344], [912, 394], [806, 396]]);
+  for (const x of [322, 380, 438, 496]) {
+    for (const s of [-1, 1]) block(glow, 0.0012, x, 170, x + 30, 226, s * 0.0163);
+    if (x < 480) block(pale, 0.020, x, 130, x + 34, 154);
+  }
+  for (const s of [-1, 1]) {                                                                    // the lit line: low, a step up, high
+    const x = s * 0.0148;
+    plate(glow, 0.0016, [[244, 310], [680, 308], [680, 340], [248, 342]], x);
+    plate(glow, 0.0017, [[660, 308], [728, 242], [776, 244], [706, 340], [660, 340]], x);
+    plate(glow, 0.0016, [[728, 242], [904, 240], [896, 272], [728, 274]], x);
+  }
+  // ── the frame round the cylinder window, and the back of the gun
+  plate(dark, 0.028, [[972, 110], [1036, 110], [1036, 470], [972, 440]]);
+  plate(dark, 0.027, [[986, 104], [1336, 100], [1340, 160], [986, 164]]);                        // top strap
+  plate(pale, 0.030, [[990, 96], [1110, 94], [1112, 128], [990, 130]]);
+  plate(pale, 0.022, [[1112, 96], [1236, 94], [1238, 112], [1112, 114]]);
+  plate(dark, 0.027, [[986, 418], [1340, 420], [1344, 474], [990, 476]]);                        // bottom strap
+  plate(pale, 0.031, [[900, 406], [992, 406], [992, 456], [916, 452]]);
+  plate(pale, 0.030, [[990, 440], [1326, 440], [1330, 480], [992, 478]]);
+  plate(dark, 0.031, [[1318, 102], [1370, 124], [1428, 200], [1522, 290], [1560, 332], [1372, 506], [1318, 474]]);
+  plate(pale, 0.033, [[1344, 124], [1384, 132], [1432, 202], [1522, 288], [1500, 302], [1402, 222]]);
+  for (const s of [-1, 1]) gpCyl(g, black, 0.0042, 0.0042, 0.003, 8, s * 0.0180, Y(300), Z(1400), 0, Math.PI / 2);
+  // ── the cylinder: six pale panels with light between them and a lit ring round each chamber. It turns a chamber a shot and swings out to reload
+  const cy = 0.012, cz = Z(1162), len = (px0, px1) => (px1 - px0) * K, R = 0.0182;
+  gpPart(g, 'main', () => {
+    gpCyl(g, dark, R, R, len(1040, 1286), 12, 0, cy, cz);
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + Math.PI / 2, b = a + Math.PI / 6, turn = a - Math.PI / 2;
+      gpBox(g, pale, 0.0125, 0.0044, len(1046, 1250), Math.cos(a) * R, cy + Math.sin(a) * R, Z(1148), 0, 0, turn);
+      gpBox(g, glow, 0.0046, 0.0016, len(1096, 1204), Math.cos(b) * (R + 0.0002), cy + Math.sin(b) * (R + 0.0002), Z(1150), 0, 0, b - Math.PI / 2);
+      gpBox(g, glow, 0.0098, 0.0026, len(1262, 1296), Math.cos(a) * (R + 0.0008), cy + Math.sin(a) * (R + 0.0008), Z(1279), 0, 0, turn);
+      const eye = new THREE.Mesh(new THREE.TorusGeometry(0.0033, 0.0009, 5, 12), glow);
+      eye.position.set(Math.cos(a) * 0.0112, cy + Math.sin(a) * 0.0112, Z(1040) - 0.0006); g.add(eye);
+    }
+    gpCyl(g, mid, 0.0036, 0.0036, len(1022, 1316), 8, 0, cy, Z(1169));                           // the pin it turns on
+  }, { x: 0, y: cy, z: cz });
+  g._parts.main._chambers = 6;   // indexes one chamber a shot
+  // ── the hammer: a hooked spur with a lit tip
+  plate(dark, 0.012, [[1446, 206], [1524, 206], [1596, 232], [1552, 296], [1498, 280]]);
+  plate(pale, 0.0070, [[1486, 192], [1562, 142], [1640, 134], [1664, 160], [1584, 182], [1530, 216]]);
+  plate(pale, 0.0060, [[1628, 140], [1704, 136], [1666, 160]]);
+  for (const s of [-1, 1]) plate(glow, 0.0008, [[1630, 141], [1700, 137], [1665, 158]], s * 0.0050);   // lit from the sides only: nothing bright under your sights
+  // ── the sights: a lit blade up front, a notch at the back of the top strap
+  plate(dark, 0.017, [[82, 156], [98, 76], [250, 76], [294, 156]]);
+  block(glow, 0.0044, 112, 46, 226, 78);
+  for (const s of [-1, 1]) {
+    block(dark, 0.0050, 1244, 54, 1330, 104, s * 0.0080);
+    block(glow, 0.0028, 1252, 46, 1322, 56, s * 0.0092);
+  }
+  const sightY = Y(47);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, sightY, 0.090), front: new THREE.Vector3(0, sightY, Z(170)) };   // (the rear point sits back, so the hammer is not in your eye)
+  // ── guard and trigger
+  plate(pale, 0.010, [[1090, 474], [1150, 474], [1162, 568], [1216, 594], [1298, 594], [1344, 558], [1360, 480], [1402, 492], [1386, 572], [1326, 626], [1190, 626], [1128, 588], [1112, 520]]);
+  plate(mid, 0.006, [[1254, 474], [1300, 474], [1292, 538], [1252, 590], [1224, 580], [1262, 528]]);
+  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0036, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
+  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, Y(540), Z(1250)); g.add(anchor);
+  // ── the grip: swept black, a pale shoulder, two pads a side, a capped heel
+  plate(black, 0.029, [[1332, 472], [1522, 300], [1572, 332], [1646, 384], [1692, 444], [1704, 524], [1792, 702], [1826, 782], [1828, 800], [1520, 870], [1490, 828], [1452, 700], [1402, 580], [1360, 522]]);
+  plate(pale, 0.034, [[1350, 456], [1500, 340], [1546, 372], [1402, 502]]);
+  for (const s of [-1, 1]) {
+    plate(pale, 0.0020, [[1558, 526], [1654, 488], [1702, 580], [1604, 622]], s * 0.0166);
+    plate(pale, 0.0020, [[1638, 690], [1730, 646], [1772, 738], [1678, 780]], s * 0.0166);
+  }
+  plate(glow, 0.0316, [[1494, 704], [1516, 712], [1534, 800], [1506, 806]]);
+  plate(glow, 0.0074, [[1690, 448], [1714, 448], [1828, 756], [1806, 766]]);
+  plate(pale, 0.035, [[1486, 826], [1820, 756], [1840, 800], [1812, 822], [1536, 882], [1492, 862]]);
+  const flash = makeMuzzleFlash(); flash.position.set(0, Y(250), Z(37) - 0.008); g.add(flash);
+  g._flash = flash; g._kickZ = 0.022;
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // the sheet is the whole design: no auto plates or receiver hardware,
+  g._hasDefaultAimer = true;                                                            // and its own sights
+  g._anchorOverride = { breech: { x: 0.022, y: 0.068, z: -0.019 } };                    // loose rounds come and go where they did on the old one
+  g.position.set(0.1, -0.1, -0.22); return g;
+}
+// The Revolver skins borrow the stock gun's handling and sight line: the one they were drawn on, not today's default.
+let _classicRevolver = null;
+function classicRevolverModel() {
+  if (!_classicRevolver) { _classicRevolver = prepViewModel(buildRevolver(), 'revolver'); _classicRevolver.visible = false; }
+  return _classicRevolver;
+}
+
 function buildRevolver(finalNotice = false) {
   // 🔫 Magnum-pattern wheelgun: fluted six-shot cylinder, vent-ribbed barrel over
   // a full-length ejector shroud, spurred hammer, walnut grips.
@@ -45012,7 +45124,7 @@ const weaponModels = [
   buildMinigun(),  // minigun
   buildFreezeGun(),  // freeze_gun
   buildBoombow(),  // boombow
-  buildRevolver(),  // revolver
+  buildRevolverDefault(),  // revolver
   buildFlare(),  // flare
   buildPistolDefault(),  // pistol
   buildShorty(),  // shorty
@@ -67754,7 +67866,7 @@ function buildGunSkinViewModel(skin) {
   prepViewModel(m, _skinHasMechanics(skin) ? skin.weapon : null, skin.weapon);
   if (skin.finishOnly || skin.stockHandling) {
     const idx = WEAPONS.findIndex(w => w.id === skin.weapon);
-    const stock = skin.weapon === 'ak20' ? classicAK20Model() : (_baseWeaponModels[idx] || weaponModels[idx]);
+    const stock = skin.weapon === 'ak20' ? classicAK20Model() : skin.weapon === 'revolver' ? classicRevolverModel() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
     m._homePos.copy(stock._hipPosition);
