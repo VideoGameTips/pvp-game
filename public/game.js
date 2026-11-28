@@ -78014,9 +78014,40 @@ function placeClaymore(item) {
   });
   showAnnouncement('💣 CLAYMORE ARMED', 'Front-facing trap', '#ff4444', 1200);
 }
-let flashBlindUntil=0,flashBlindStarted=0,flashBlindStrength=0,flashBlindElement=null;
+let flashBlindUntil=0,flashBlindStarted=0,flashBlindElement=null;
+// Caught by a flash: the whole game goes muffled and a thin, high ring sits on top. `peak` is per tone, before the volume setting.
+// Keep it low and keep it a pitch everyone hears: a high tone is harsh long before it is loud, and loud ones hurt real ears.
+const FLASH_RING = { hz: [6300, 6317], peak: 0.07, muffleDb: -30, duck: 0.4 };
+let flashRing = null;
+function stopFlashDeafen(){
+  const ring = flashRing; if (!ring) return; flashRing = null;
+  try {
+    const t = ring.ctx.currentTime;
+    for (const [param, rest] of ring.params) { param.cancelScheduledValues(t); param.setTargetAtTime(rest, t, 0.03); }
+    ring.gain.gain.cancelScheduledValues(t); ring.gain.gain.setTargetAtTime(0, t, 0.02);
+    ring.tones.forEach(o => o.stop(t + 0.15));
+  } catch (e) {}
+}
+function flashDeafen(ms){
+  const ctx = getAudioCtx(), deaf = ctx && ctx.__deaf; if (!deaf) return;
+  stopFlashDeafen();
+  try {
+    const t = ctx.currentTime, hold = t + ms * 0.0006, end = t + ms * 0.001, level = masterVolume() * FLASH_RING.peak;
+    const gain = ctx.createGain(); gain.connect(deaf.out);                        // past the muffle, so only the ring stays sharp
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(level, t + 0.08);
+    gain.gain.setValueAtTime(level, hold); gain.gain.linearRampToValueAtTime(0, end);
+    const tones = FLASH_RING.hz.map(hz => { const o = ctx.createOscillator(); o.frequency.value = hz; o.connect(gain); o.start(t); o.stop(end); return o; });
+    const params = [[deaf.muffle.gain, 0, FLASH_RING.muffleDb], [deaf.duck.gain, 1, FLASH_RING.duck]];
+    for (const [param, rest, low] of params) {
+      param.cancelScheduledValues(t); param.setValueAtTime(rest, t + 0.12);       // the bang itself is heard in full
+      param.linearRampToValueAtTime(low, t + 0.2); param.setValueAtTime(low, hold); param.linearRampToValueAtTime(rest, end);
+    }
+    flashRing = { ctx, gain, tones, params };
+  } catch (e) {}
+}
 function clearFlashBlind(){
-  flashBlindUntil=flashBlindStarted=flashBlindStrength=0;
+  stopFlashDeafen();
+  flashBlindUntil=flashBlindStarted=0;
   if(flashBlindElement)flashBlindElement.style.display='none';
 }
 function flashbangExposure(pos,eye,forward,radius=18){
@@ -78036,12 +78067,12 @@ function updateFlashBlind(){
   if(!live||now>=flashBlindUntil){clearFlashBlind();return;}
   if(!flashBlindElement){
     flashBlindElement=document.createElement('div');flashBlindElement.id='flashbang-blind';
-    flashBlindElement.style.cssText='position:fixed;inset:0;z-index:22;pointer-events:none;background:#f6f7f4;';
+    flashBlindElement.style.cssText='position:fixed;inset:0;z-index:8900;pointer-events:none;background:#fff;';   // pure white over the whole HUD, still under the menus
     document.body.appendChild(flashBlindElement);
   }
   const duration=flashBlindUntil-flashBlindStarted,remaining=(flashBlindUntil-now)/duration;
   flashBlindElement.style.display='block';
-  flashBlindElement.style.opacity=String(Math.min(1,remaining*1.2)*Math.min(1,.6+flashBlindStrength));
+  flashBlindElement.style.opacity=String(Math.min(1,remaining/.4));   // solid white for the first 60%, then it clears
 }
 function detonateFlashbang(pos){
   const item=SUPPORT_ITEMS.find(s=>s.id==='flashbang_basic'),sim=window.PVP_BATTLE_SIM;
@@ -78051,7 +78082,7 @@ function detonateFlashbang(pos){
     const strength=flashbangExposure(pos,camera.position,camera.getWorldDirection(new THREE.Vector3()),item.stunRadius);
     if(strength>0){
       const now=Date.now(),end=now+item.blindDur*strength;
-      if(end>flashBlindUntil){flashBlindStarted=now;flashBlindUntil=end;flashBlindStrength=strength;}
+      if(end>flashBlindUntil){flashBlindStarted=now;flashBlindUntil=end;flashDeafen(end-now);}
       updateFlashBlind();
     }
   }
@@ -93657,9 +93688,14 @@ function applyMasterVolume() { const c = (typeof audioCtx !== 'undefined') ? aud
 // Everything the game plays is connected to ctx.destination, so that name now leads to one master volume knob in front of the real output.
 function installMasterVolume(ctx) {
   try {
-    const master = ctx.createGain(); master.gain.value = masterVolume(); master.connect(ctx.destination);
+    const out = ctx.destination;
+    const master = ctx.createGain(); master.gain.value = masterVolume();
+    // 💥 A flashbang turns these two down for whoever it caught (flashDeafen): a high shelf muffles, a gain quietens. At 0 dB and 1 they change nothing.
+    const muffle = ctx.createBiquadFilter(); muffle.type = 'highshelf'; muffle.frequency.value = 500; muffle.gain.value = 0;
+    const duck = ctx.createGain();
+    master.connect(muffle); muffle.connect(duck); duck.connect(out);
     Object.defineProperty(ctx, 'destination', { configurable: true, get: () => master });
-    ctx.__master = master;
+    ctx.__master = master; ctx.__deaf = { muffle, duck, out };
   } catch (e) { console.warn('[master volume]', e); }
 }
 function applyDisplaySettings() {
