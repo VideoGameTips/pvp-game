@@ -39606,14 +39606,13 @@ function buildSG100() {
 
 // SR-X sniper
 // 🔭 SR-X, the default model: a low-poly sniper rifle in grey and black. An eight-sided barrel and scope, a vented muzzle brake, a folded-out bipod,
-// an open frame stock with four spare rounds on its left side.
+// an open frame stock.
 // (The SR-X's skins were drawn on the first shape, buildSRX below, and stay on it.)
 function buildSRXDefault() {
   const g = new THREE.Group();
   const pale = gpFinish(0xc8c8c8, .44, .16, 'steel'), mid = gpFinish(0x727272, .46, .18, 'steel');
   const steel = gpFinish(0x464646, .46, .20, 'steel'), dark = gpFinish(0x2a2a2a, .50, .18, 'steel'), black = gpFinish(0x131313, .76, .02, 'polymer');
-  const brass = gpFinish(0xd0a040, .34, .30, 'steel');
-  [[pale, 0x1c1c1c], [mid, 0x151515], [steel, 0x101010], [dark, 0x0e0e0e], [black, 0x080808], [brass, 0x3a2a08]].forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });
+  [[pale, 0x1c1c1c], [mid, 0x151515], [steel, 0x101010], [dark, 0x0e0e0e], [black, 0x080808]].forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
   // An eight-sided prism, a flat face on top and on each side: r1 is the end nearer the stock when it lies along the gun.
   const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2, rz = 0) => {
@@ -39676,14 +39675,6 @@ function buildSRXDefault() {
   plate(mid, 0.038, [[0.176, 0.032], [0.272, 0.032], [0.264, 0.048], [0.186, 0.048]]);        // cheek rest
   plate(mid, 0.042, [[0.300, 0.038], [0.318, 0.036], [0.322, -0.068], [0.302, -0.070]]);      // butt pad
   plate(pale, 0.040, [[0.119, -0.022], [0.128, -0.022], [0.128, 0.031], [0.119, 0.031]]);
-  // four spare rounds in loops on the left side of the stock
-  for (let i = 0; i < 4; i++) {
-    const z = 0.180 + i * 0.019, x = -0.0225;
-    oct(brass, 0.0043, 0.0043, 0.022, x, 0.011, z, 0);
-    oct(pale, 0.0005, 0.0040, 0.010, x, 0.027, z, 0);                                          // the bullet's point
-    oct(brass, 0.0049, 0.0049, 0.003, x, -0.001, z, 0);
-  }
-  box(black, 0.0028, 0.006, 0.076, -0.0274, 0.009, 0.2085);
   // ── the scope: eight-sided, wide at both ends, on two mounts, with two turrets
   const SY = 0.078;
   for (const z of [-0.055, 0.042]) { box(black, 0.022, 0.022, 0.016, 0, 0.056, z); rod(mid, 0.0180, z - 0.007, z + 0.007, SY); }
