@@ -43092,51 +43092,118 @@ function buildRPGWaterBalloonLauncher() {
 }
 
 function buildStormBloom() {
-  // Storm Bloom: a lightning shotgun with a flower-shaped emitter crown and
-  // capacitor pod, matching its pellet spread plus ball-lightning ability.
+  // ⚡ STORM BLOOM, the default model, built from the model sheet: two stacked square muzzles, a heavy armoured barrel with lightning running down each side,
+  // a lit rail on top and a lit pod underneath (the pod comes out to reload), a six-petal crystal flower on each flank of the receiver, and a hooked stock
+  // with a glowing Y on its back. Outlines are in the sheet's left-view pixels (muzzle on the left); `at` turns them into model units.
   const g = new THREE.Group();
-  const steel = GUN_MATS.steel(), bright = GUN_MATS.bright(), inner = GUN_MATS.inner();
-  const grip = GUN_MATS.grip();
-  const shell = new THREE.MeshPhongMaterial({ color: 0x24323f, shininess: 115, specular: 0xa7bed4 });
-  const petal = new THREE.MeshPhongMaterial({ color: 0x2f7f92, shininess: 145, specular: 0xc7faff });
-  const brass = new THREE.MeshPhongMaterial({ color: 0xc29136, shininess: 130, specular: 0xffda85 });
-  const glow = new THREE.MeshBasicMaterial({ color: 0x9ffcff });
-  gpPlate(g, shell, [
-    [0.132,-0.024],[0.140,0.014],[0.090,0.040],[-0.074,0.038],[-0.126,0.020],
-    [-0.142,-0.014],[-0.094,-0.042],[0.090,-0.044],
-  ], 0.054, 0);
-  gpBox(g, inner, 0.055, 0.007, 0.220, 0, 0.044, 0.014);
-  gpBox(g, inner, 0.006, 0.028, 0.064, 0.028, 0.014, -0.006);
-  gpCyl(g, steel, 0.022, 0.022, 0.162, 16, 0, 0.014, -0.126);
-  gpCyl(g, inner, 0.011, 0.011, 0.182, 12, 0, 0.014, -0.136);
-  for (let i = 0; i < 6; i++) gpCyl(g, brass, 0.025, 0.025, 0.006, 16, 0, 0.014, -0.062 - i * 0.024);
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0055, 6, 18), petal);
-  crown.rotation.y = Math.PI / 2; crown.position.set(0, 0.014, -0.246); g.add(crown);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    gpBox(g, petal, 0.008, 0.026, 0.048, Math.cos(a) * 0.034, 0.014 + Math.sin(a) * 0.034, -0.260, 0, 0, a);
-    gpCyl(g, glow, 0.0048, 0.0048, 0.030, 8, Math.cos(a) * 0.024, 0.014 + Math.sin(a) * 0.024, -0.292);
+  // (a little of each colour is its own light, so the armour reads as the sheet's violet-grey instead of black on a dim map)
+  const flat = (color, own) => new THREE.MeshPhongMaterial({ color, emissive: own, shininess: 38, specular: 0x4a4270, flatShading: true });
+  const armor = flat(0x2b2e3a, 0x1b1830), frame = flat(0x5b5f78, 0x211f38), trim = flat(0xa7a9c7, 0x35334f);
+  const lit = color => new THREE.MeshBasicMaterial({ color });
+  const energy = lit(0xb34dff), core = lit(0xf2e6ff);
+  const K = 0.000335, at = (px, py) => [0.078 + (px - 1240) * K, 0.006 - (py - 235) * K];
+  const poly = (mat, width, pts) => gpPlate(g, mat, pts.map(([px, py]) => at(px, py)), width, 0);
+  // ── the two muzzles: an eight-sided ring each, a dark mouth and a bar of light in it
+  const eight = (path, w, h, cut) => { [[-w + cut, h], [w - cut, h], [w, h - cut], [w, -h + cut], [w - cut, -h], [-w + cut, -h], [-w, -h + cut], [-w, h - cut]].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath(); return path; };
+  const front = at(36, 0)[0], deep = 100 * K;
+  for (const py of [163, 322]) {
+    const y = at(0, py)[1], shape = eight(new THREE.Shape(), 0.028, 0.0268, 0.010); shape.holes.push(eight(new THREE.Path(), 0.019, 0.0172, 0.006));
+    const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: false }), trim);
+    ring.position.set(0, y, front); ring.castShadow = true; g.add(ring);
+    gpBox(g, armor, 0.040, 0.036, 0.004, 0, y, front + deep - 0.003);                     // the back of the mouth
+    gpBox(g, energy, 0.024, 0.0125, 0.003, 0, y, front + deep - 0.0065);
+    gpBox(g, core, 0.017, 0.0065, 0.002, 0, y, front + deep - 0.0085);
   }
-  gpCyl(g, brass, 0.030, 0.030, 0.092, 16, 0, -0.054, -0.014);
-  gpCyl(g, glow, 0.020, 0.020, 0.078, 12, 0, -0.054, -0.014);
-  [-0.064, 0.036].forEach(z => gpCyl(g, bright, 0.032, 0.032, 0.010, 16, 0, -0.054, z));
-  gpBox(g, shell, 0.032, 0.022, 0.056, 0, -0.028, -0.014);
-  for (let i = 0; i < 5; i++) {
-    const z = -0.068 - i * 0.034;
-    gpBox(g, glow, 0.006, 0.006, 0.044, -0.026, 0.034, z, 0, 0, 0.28);
-    gpBox(g, glow, 0.006, 0.006, 0.044, 0.026, 0.034, z, 0, 0, -0.28);
+  // ── the barrel
+  poly(armor, 0.048, [[128, 122], [215, 105], [848, 105], [848, 385], [500, 385], [478, 362], [150, 366], [128, 340]]);
+  poly(frame, 0.051, [[135, 124], [330, 113], [545, 113], [525, 148], [160, 156]]);        // armour layers along the top and bottom
+  poly(frame, 0.051, [[190, 322], [466, 320], [492, 358], [215, 364]]);
+  poly(trim, 0.030, [[215, 78], [300, 78], [312, 106], [215, 106]]);
+  poly(armor, 0.036, [[300, 86], [448, 86], [478, 114], [300, 114]]);
+  poly(energy, 0.022, [[152, 106], [158, 84], [208, 84], [214, 106]]);
+  poly(trim, 0.054, [[330, 112], [505, 112], [490, 130], [345, 130]]);
+  poly(energy, 0.053, [[162, 350], [212, 350], [206, 374], [172, 374]]);
+  // the lit rail
+  poly(frame, 0.040, [[542, 114], [575, 68], [790, 62], [820, 100], [820, 114]]);
+  for (let i = 0; i < 4; i++) {
+    const x = 580 + i * 58;
+    poly(energy, 0.043, [[x, 104], [x + 12, 74], [x + 34, 74], [x + 24, 104]]);
+    gpBox(g, core, 0.022, 0.0016, 18 * K, 0, at(0, 62)[1], at(x + 26, 0)[0]);
+    poly(energy, 0.026, [[x + 10, 76], [x + 16, 62], [x + 38, 62], [x + 32, 76]]);
   }
-  gpBox(g, brass, 0.018, 0.014, 0.108, 0, 0.066, -0.034);
-  for (let i = 0; i < 5; i++) gpBox(g, inner, 0.020, 0.005, 0.006, 0, 0.074, -0.080 + i * 0.020);
-  gpPlate(g, grip, [[0.070,-0.026],[0.102,-0.042],[0.108,-0.118],[0.074,-0.136],[0.050,-0.064],[0.048,-0.032]], 0.038, 0);
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0038, 6, 12, Math.PI * 1.05), shell);
-  guard.rotation.set(0, Math.PI/2, -0.4); guard.position.set(0, -0.040, 0.044); g.add(guard);
-  gpBox(g, bright, 0.005, 0.017, 0.005, 0, -0.030, 0.044, 0.2);
-  gpBox(g, shell, 0.040, 0.042, 0.090, 0, 0.006, 0.152);
-  gpBox(g, inner, 0.042, 0.044, 0.012, 0, 0.006, 0.206, 0.08);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 7), glow);
-  flash.visible = false; flash.position.set(0, 0.014, -0.314); g.add(flash);
-  g._flash = flash; g._kickZ = 0.018; g._greebled = true; g._handDetailed = true;
+  // the pod underneath: its own part, so the reload takes it out
+  gpPart(g, 'magazine', () => {
+    poly(frame, 0.052, [[488, 362], [522, 322], [815, 322], [818, 420], [562, 422]]);
+    poly(trim, 0.055, [[538, 398], [805, 398], [818, 424], [560, 424]]);
+    for (let i = 0; i < 4; i++) { const x = 566 + i * 50; poly(energy, 0.057, [[x, 346], [x + 20, 346], [x + 46, 396], [x + 26, 396]]); poly(core, 0.0578, [[x + 8, 354], [x + 15, 354], [x + 37, 388], [x + 30, 388]]); }
+  }, { x: 0, y: at(0, 322)[1], z: at(660, 0)[0] });
+  // ── lightning down both flanks: a violet streak with a white-hot middle
+  const streak = (pts, thick) => {
+    for (const side of [-1, 1]) for (let i = 0; i + 1 < pts.length; i++) {
+      const [z0, y0] = at(...pts[i]), [z1, y1] = at(...pts[i + 1]), len = Math.hypot(z1 - z0, y1 - y0), turn = Math.atan2(-(y1 - y0), z1 - z0);
+      const t = thick * (1 - 0.35 * Math.abs(i / (pts.length - 1) - 0.5)) * K;
+      gpBox(g, energy, 0.0010, t, len + t * 0.5, side * 0.0262, (y0 + y1) / 2, (z0 + z1) / 2, turn);
+      gpBox(g, core, 0.0010, t * 0.42, len + t * 0.2, side * 0.0267, (y0 + y1) / 2, (z0 + z1) / 2, turn);
+    }
+  };
+  streak([[140, 238], [225, 237]], 20);
+  streak([[225, 240], [268, 244], [330, 284], [394, 296], [432, 262], [482, 248], [532, 197], [592, 190], [640, 177]], 18);
+  streak([[432, 262], [518, 270], [562, 236], [690, 232], [722, 254], [826, 252]], 15);
+  streak([[330, 284], [292, 296], [250, 301]], 10);
+  // ── the receiver
+  poly(trim, 0.056, [[845, 70], [908, 62], [908, 116], [845, 122]]);
+  poly(frame, 0.044, [[906, 66], [1000, 56], [1040, 30], [1172, 30], [1206, 62], [1206, 116], [906, 116]]);
+  poly(armor, 0.047, [[1052, 44], [1158, 44], [1180, 70], [1040, 70]]);
+  poly(armor, 0.054, [[845, 110], [1292, 110], [1366, 152], [1370, 290], [1340, 300], [1340, 340], [1290, 344], [1290, 380], [886, 385], [886, 342], [845, 340]]);
+  poly(trim, 0.052, [[1155, 106], [1290, 106], [1304, 150], [1155, 162]]);
+  poly(frame, 0.058, [[1136, 250], [1216, 256], [1214, 292], [1136, 296]]);
+  poly(trim, 0.057, [[1192, 300], [1252, 300], [1240, 348], [1192, 344]]);
+  poly(energy, 0.060, [[1322, 180], [1368, 180], [1368, 212], [1322, 212]]);
+  // ── the bloom: six faceted crystal petals on each flank, round a white heart
+  const facets = [0xcb6dff, 0xe5b8ff, 0x8f62f0, 0xb98cff].map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+  const heart = at(1028, 226), flower = new THREE.Group(); g.add(flower);
+  const tips = [[1042, 48], [848, 130], [846, 292], [988, 386], [1148, 308], [1180, 164]];
+  for (const side of [-1, 1]) tips.forEach((tip, n) => {
+    const [tz, ty] = at(...tip), dz = tz - heart[0], dy = ty - heart[1], len = Math.hypot(dz, dy), wide = len * 0.27;
+    const pt = (along, across, x) => new THREE.Vector3(side * x, heart[1] + dy * along + dz / len * across, heart[0] + dz * along - dy / len * across);
+    const base = 0.0300, C = pt(0.06, 0, base), L = pt(0.62, wide, base + 0.002), T = pt(1, 0, base + 0.001), R = pt(0.62, -wide, base + 0.002), M = pt(0.56, 0, base + 0.0105 + (n % 2) * 0.0012);
+    [[C, L, M], [L, T, M], [T, R, M], [R, C, M]].forEach((tri, f) => {
+      const geo = new THREE.BufferGeometry().setFromPoints(tri); geo.computeVertexNormals();
+      flower.add(new THREE.Mesh(geo, facets[(f + n) % 4]));
+    });
+  });
+  const hearts = [-1, 1].map(side => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.0095), core); m.position.set(side * 0.0405, heart[1], heart[0]); flower.add(m); return m; });
+  // ── grip and trigger
+  poly(armor, 0.036, [[1122, 332], [1292, 330], [1352, 442], [1345, 458], [1228, 502], [1196, 498], [1214, 455], [1150, 372]]);
+  poly(energy, 0.040, [[1154, 388], [1190, 376], [1200, 394], [1164, 408]]);
+  poly(energy, 0.040, [[1184, 438], [1222, 424], [1232, 444], [1194, 458]]);
+  poly(trim, 0.043, [[1196, 490], [1332, 440], [1352, 456], [1345, 472], [1226, 528], [1206, 516]]);
+  poly(frame, 0.012, [[1040, 384], [1056, 384], [1070, 414], [1142, 412], [1150, 366], [1164, 368], [1156, 428], [1060, 430]]);   // the guard
+  poly(trim, 0.006, [[1092, 382], [1106, 382], [1100, 408], [1090, 406]]);                                                      // the trigger
+  // ── the neck and the hooked stock
+  poly(armor, 0.032, [[1352, 168], [1480, 190], [1480, 292], [1352, 292]]);
+  poly(energy, 0.035, [[1362, 186], [1392, 190], [1392, 214], [1362, 212]]);
+  poly(armor, 0.040, [[1470, 192], [1668, 192], [1668, 420], [1604, 436], [1544, 342], [1470, 290]]);
+  poly(trim, 0.048, [[1466, 150], [1504, 124], [1655, 124], [1702, 168], [1694, 214], [1506, 214], [1474, 190]]);
+  poly(frame, 0.045, [[1344, 264], [1466, 258], [1546, 318], [1630, 420], [1668, 408], [1666, 452], [1592, 450], [1516, 348], [1414, 298], [1344, 298]]);
+  poly(trim, 0.052, [[1662, 170], [1702, 182], [1702, 424], [1664, 448], [1650, 424], [1650, 214]]);
+  streak([[1500, 236], [1554, 262], [1578, 300]], 15);
+  poly(energy, 0.047, [[1554, 304], [1576, 298], [1612, 362], [1596, 372]]);
+  const back = at(1702, 0)[0] + 0.0022, yy = py => at(0, py)[1];
+  for (const side of [-1, 1]) gpBox(g, energy, 0.0042, 0.030, 0.0012, side * 0.0088, yy(262), back, 0, 0, side * -0.66);      // the Y on the back
+  gpBox(g, energy, 0.0044, 0.036, 0.0012, 0, yy(346), back); gpBox(g, core, 0.0018, 0.032, 0.0006, 0, yy(346), back + 0.0008);
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 7), new THREE.MeshBasicMaterial({ color: 0xd9a8ff }));
+  flash.visible = false; flash.position.set(0, 0.002, front - 0.020); g.add(flash);
+  g._flash = flash; g._kickZ = 0.018; g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // (no added joint plates or receiver hardware: the blocks and the lightning are the design)
+  const rest = new THREE.Color(0xb34dff), surge = new THREE.Color(0xdc9cff);
+  g._tick = (dt, now, assembling) => {
+    if (assembling) return;
+    const reloading = g._reloadStart && g._reloadDur && !g._inspectMode;
+    const crackle = Math.max(0, Math.sin(now * 23) * Math.sin(now * 7.3));                         // a slow glow with the odd crackle on top
+    energy.color.copy(rest).lerp(surge, Math.min(1, 0.25 + 0.25 * Math.sin(now * 2.4) + (reloading ? 0 : crackle * 0.7)));
+    for (const m of hearts) { m.scale.setScalar(1 + 0.14 * Math.sin(now * 3.4)); m.rotation.x = now * 0.9; }
+  };
+  g._calm = () => { energy.color.copy(rest); for (const m of hearts) { m.scale.setScalar(1); m.rotation.x = 0; } };
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
