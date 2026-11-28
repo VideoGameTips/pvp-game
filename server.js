@@ -2136,7 +2136,7 @@ MAP_IDS.push(...TEN_MAP_IDS);
 const V1_MAP_IDS = ['zen_garden', 'shipbreak', 'reactor'];
 MAP_IDS.push(...V1_MAP_IDS);
 // 🆕 The maps are being remade: every older map is archived and every normal mode plays these (mirrors public/game.js).
-const NEW_MAP_IDS = ['fresh_grid', 'trench_network', 'highland_ridge', 'scrapyard'];
+const NEW_MAP_IDS = ['fresh_grid', 'trench_network', 'highland_ridge', 'scrapyard', 'nexus'];
 MAP_IDS.push(...NEW_MAP_IDS);
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
@@ -2147,7 +2147,7 @@ const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolFor(mode) {
   // Mirrors public/game.js mapPoolForMode.
-  const big = ['trench_network', 'highland_ridge', 'scrapyard'];   // 10v10's own maps
+  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'nexus'];   // 10v10's own maps
   if (mode === '10v10') return big;
   return NEW_MAP_IDS.filter(m => !big.includes(m));
 }

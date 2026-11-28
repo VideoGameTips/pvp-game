@@ -56,6 +56,7 @@ FILES+=(match-mvp.js match-mvp.css)
 FILES+=(voxel-core.js voxel-maps.js map-maker.html map-maker.js)   # the map maker (voxel maps)
 FILES+=(trench-map.js)   # the 10v10 map
 FILES+=(blockout-maps.js)   # Highland Ridge, Scrapyard
+FILES+=(nexus-map.js)   # Nexus
 FILES+=(damage-symbols.js damage-symbols.css)
 FILES+=(flame-rules.js flame-effects.js blackout-collection.js blackout-collection.css chronos-engine.js clockwork-requiem.js arsenal-remodels.js combat-visuals.js nightmare-ai.js collection-wraps.js impossible-skins.js impossible-round4.js impossible-round5.js hungry-garden.js)
 
