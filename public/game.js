@@ -6100,9 +6100,8 @@ function _playSoundEvent(name, opts = {}) {
   }
   // ⚪ Flashbang — bright pop + ringing whine
   else if (name === 'flashbang') {
-    playFilteredNoise(ctx, start, 0.08, out, 0.40 * mult, 'highpass', 3200, 0.5);
-    playTone(ctx, start, 0.05, out, 2200, 1200, 0.20 * mult, 'sine');
-    playTone(ctx, start + 0.05, 0.80, out, 3200, 3200, 0.08 * mult, 'sine'); // tinnitus ring
+    playFilteredNoise(ctx, start, 0.08, out, 0.20 * mult, 'highpass', 2400, 0.5);
+    playTone(ctx, start, 0.05, out, 1400, 700, 0.10 * mult, 'sine');       // no ring here: only whoever is caught hears one (flashDeafen)
   }
   // 🔥 Thermite ignite — fire whoosh
   else if (name === 'thermite_ignite') {
@@ -78015,9 +78014,9 @@ function placeClaymore(item) {
   showAnnouncement('💣 CLAYMORE ARMED', 'Front-facing trap', '#ff4444', 1200);
 }
 let flashBlindUntil=0,flashBlindStarted=0,flashBlindElement=null;
-// Caught by a flash: the whole game goes muffled and a thin, high ring sits on top. `peak` is per tone, before the volume setting.
-// Keep it low and keep it a pitch everyone hears: a high tone is harsh long before it is loud, and loud ones hurt real ears.
-const FLASH_RING = { hz: [6300, 6317], peak: 0.07, muffleDb: -30, duck: 0.4 };
+// Caught by a flash: the whole game goes muffled and a soft ring sits on top. `peak` is before the volume setting.
+// It hurt at 0.14: do NOT turn this up. A high tone is harsh long before it is loud, and loud ones hurt real ears.
+const FLASH_RING = { hz: [5200], peak: 0.018, muffleDb: -30, duck: 0.4 };
 let flashRing = null;
 function stopFlashDeafen(){
   const ring = flashRing; if (!ring) return; flashRing = null;
@@ -78034,8 +78033,8 @@ function flashDeafen(ms){
   try {
     const t = ctx.currentTime, hold = t + ms * 0.0006, end = t + ms * 0.001, level = masterVolume() * FLASH_RING.peak;
     const gain = ctx.createGain(); gain.connect(deaf.out);                        // past the muffle, so only the ring stays sharp
-    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(level, t + 0.08);
-    gain.gain.setValueAtTime(level, hold); gain.gain.linearRampToValueAtTime(0, end);
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(level, t + 0.4);   // eases in, then dies away the whole time
+    gain.gain.linearRampToValueAtTime(0, end);
     const tones = FLASH_RING.hz.map(hz => { const o = ctx.createOscillator(); o.frequency.value = hz; o.connect(gain); o.start(t); o.stop(end); return o; });
     const params = [[deaf.muffle.gain, 0, FLASH_RING.muffleDb], [deaf.duck.gain, 1, FLASH_RING.duck]];
     for (const [param, rest, low] of params) {
