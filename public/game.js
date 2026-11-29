@@ -4757,6 +4757,7 @@ const SAMPLE_FILES = {
   retroEnergy:    'sounds/retro-energy.mp3',    // the Energy Rifle,
   retroContinuum: 'sounds/retro-continuum.mp3', // and the Continuum
   harpoon:    'sounds/harpoon-shot.wav',    // "Exactly one stylized... #2" (ElevenLabs, sent as a WAV: kept here as the first second, mono 32 kHz): the Harpoon Gun
+  mmg:        'sounds/mmg-shot.mp3',        // "Exactly ONE isolated... #1" (ElevenLabs), half a second: the MMG
   cryoFreeze: 'sounds/cryo-freeze.mp3',     // a two-second freezing hiss ("A futuristic cryogen...", ElevenLabs): Cryo Dump
   blast:     'sounds/rocket-blast.mp3',     // a roar that holds full level for the first second and dies away over four: something launched
   lightning: 'sounds/lightning-bolt.mp3',   // a crackle that builds, a crack, then the thunder
@@ -4879,6 +4880,7 @@ const WEAPON_SAMPLES = {
   // It fires faster than the Rad Pulse, so it sits a shade under it at -27.3 dBFS.
   thorncaster:      { file: 'thornCast',      gain: 0.24,  from: 0.00, len: 0.38, fade: 0.18, rate: [1.0, 1.0] },
   harpoon_gun:      { file: 'harpoon',        gain: 0.41,  from: 0.00, len: 0.95, fade: 0.40, rate: [1.0, 1.0] },
+  mmg:              { file: 'mmg',            gain: 0.29,  from: 0.00, len: 0.30, fade: 0.14, rate: [1.0, 1.0] },   // (a rapid-fire gun: a short cut, as loud as the SMGs)
 };
 // The realistic skins (the military set, "AK-47 through M2 Flamethrower") play a recording of their own when YOU hold them, by skin id: the AK-47 and the M4A1 get the AK-47 one ("A crisp, loud AK-47 ... #1"),
 // the M4A1 pitched up. Someone else's shot has no skin (what they hold is not yours to know), so it is the gun's own recording. The other realistic skins (pistol, shotgun, revolver, MG...) are other
