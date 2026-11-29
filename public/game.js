@@ -40558,6 +40558,127 @@ function classicP90Model() {
   return _classicP90;
 }
 
+// The first shapes stay for the skins drawn on them: this hands a skin the gun it was made for.
+const _classicModels = {};
+function classicOf(id, make) { if (!_classicModels[id]) { const m = prepViewModel(make(), id); m.visible = false; _classicModels[id] = m; } return _classicModels[id]; }
+
+// 🔫 BURST RIFLE, low-poly: a deep angular receiver with pale flank plates, a three-slot muzzle, a square sight, a solid cheek stock.
+function buildBurstDefault() {
+  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M), light = lpLight(g, 0xff981c);
+  plate(M.dark, 0.042, [[-0.118, -0.020], [-0.118, 0.028], [-0.100, 0.044], [0.104, 0.044], [0.122, 0.026], [0.122, -0.016], [0.104, -0.026], [-0.100, -0.026]]);
+  for (const s of [-1, 1]) { plate(M.pale, 0.0036, [[-0.090, -0.006], [-0.074, 0.026], [0.060, 0.026], [0.076, 0.010], [0.060, -0.006]], s * 0.0232); light.box(0.0014, 0.0050, 0.062, s * 0.0262, 0.010, -0.014); }
+  bits.screws(0.0236, [[0.032, 0.096], [-0.015, 0.098], [-0.016, -0.100]], 0.0040);
+  plate(M.black, 0.040, [[-0.226, -0.016], [-0.118, -0.018], [-0.118, 0.030], [-0.214, 0.030], [-0.226, 0.018]]);
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(M.mid, 0.0014, 0.018, 0.012, s * 0.0218, 0.006, -0.208 + i * 0.024, 0.45);
+  rod(M.steel, 0.0094, -0.276, -0.224, 0.008); rod(M.pale, 0.0148, -0.306, -0.272, 0.008); rod(M.black, 0.0066, -0.3075, -0.3055, 0.008);
+  for (let i = 0; i < 3; i++) box(M.black, 0.0310, 0.0070, 0.0044, 0, 0.008, -0.299 + i * 0.010);                          // one slot for each round of the burst
+  box(M.black, 0.024, 0.005, 0.200, 0, 0.0465, -0.010); bits.teeth(M.mid, 0.0265, 0.0500, -0.098, 0.082, 0.0160);
+  gpReflexSight(g, 0, 0.088, 0.024, 0.052);
+  gpPart(g, 'magazine', () => {
+    plate(M.steel, 0.024, [[-0.074, -0.022], [-0.030, -0.022], [-0.040, -0.074], [-0.056, -0.122], [-0.098, -0.112], [-0.082, -0.070]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(M.brass, 0.0012, 0.0036, 0.014, s * 0.0138, -0.050 - i * 0.018, -0.060 - i * 0.005, 0.32);
+    plate(M.pale, 0.028, [[-0.060, -0.118], [-0.102, -0.108], [-0.106, -0.120], [-0.062, -0.132]]);
+  }, { x: 0, y: -0.022, z: -0.052 });
+  grip(-0.030, 0.012);
+  plate(M.black, 0.036, [[0.120, -0.014], [0.120, 0.028], [0.250, 0.032], [0.262, -0.066], [0.232, -0.068], [0.168, -0.030]]);
+  plate(M.mid, 0.040, [[0.150, 0.030], [0.236, 0.032], [0.230, 0.046], [0.158, 0.044]]); plate(M.dark, 0.039, [[0.186, 0.008], [0.236, 0.008], [0.240, -0.040], [0.214, -0.038]]);
+  plate(M.pale, 0.042, [[0.250, 0.034], [0.266, 0.032], [0.278, -0.068], [0.262, -0.070]]);
+  bits.grain(-0.030, 0.012, 0.0352); bits.loop(-0.026, -0.150); bits.loop(-0.056, 0.224);
+  return finish(0.008, -0.320, 0.010);
+}
+
+// 🔫 LEVER RIFLE, low-poly: warm wood, a brass-plated receiver, an eight-sided barrel over its tube, the lever loop under your hand.
+function buildLeverDefault() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M);
+  const wood = gpFinish(0x8c5a30, 0.58, 0.05, 'polymer'), woodDark = gpFinish(0x6a421f, 0.62, 0.05, 'polymer'); wood.flatShading = woodDark.flatShading = true;
+  plate(M.steel, 0.036, [[-0.060, -0.022], [-0.060, 0.030], [-0.046, 0.038], [0.092, 0.038], [0.108, 0.024], [0.100, -0.022]]);
+  for (const s of [-1, 1]) plate(M.brass, 0.0034, [[-0.046, -0.014], [-0.046, 0.022], [0.058, 0.022], [0.074, 0.006], [0.058, -0.014]], s * 0.0200);
+  bits.screws(0.0228, [[0.004, -0.030], [0.004, 0.040]], 0.0044);
+  box(M.black, 0.0014, 0.012, 0.040, 0.0236, 0.026, 0.012);
+  plate(wood, 0.036, [[-0.206, -0.024], [-0.060, -0.022], [-0.060, 0.008], [-0.196, 0.008], [-0.210, -0.006]]);
+  for (const z of [-0.200, -0.130]) box(M.brass, 0.0400, 0.036, 0.008, 0, -0.004, z);
+  rod(M.dark, 0.0108, -0.352, -0.058, 0.020); rod(M.dark, 0.0078, -0.330, -0.204, -0.009);
+  rod(M.brass, 0.0126, -0.356, -0.342, 0.020); rod(M.brass, 0.0096, -0.336, -0.326, -0.009); rod(M.black, 0.0056, -0.3575, -0.3555, 0.020);
+  box(M.mid, 0.012, 0.040, 0.010, 0, 0.006, -0.318);
+  gpPart(g, 'main', () => {                                                                       // the lever: a loop below the receiver
+    plate(M.mid, 0.008, [[-0.016, -0.022], [-0.006, -0.022], [-0.002, -0.048], [0.040, -0.062], [0.078, -0.052], [0.086, -0.030], [0.096, -0.030], [0.088, -0.064], [0.042, -0.074], [-0.014, -0.056]]);
+  });
+  plate(M.pale, 0.006, [[0.014, -0.022], [0.022, -0.022], [0.016, -0.040], [0.009, -0.038]]);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.034, 0.026); g.add(ring);
+  plate(wood, 0.034, [[0.094, -0.022], [0.098, 0.026], [0.140, 0.010], [0.284, 0.004], [0.296, -0.078], [0.262, -0.080], [0.142, -0.040]]);
+  plate(woodDark, 0.0374, [[0.176, -0.006], [0.262, -0.012], [0.272, -0.056], [0.246, -0.058]]);
+  plate(M.brass, 0.040, [[0.282, 0.006], [0.296, 0.006], [0.310, -0.080], [0.294, -0.082]]);
+  irons(0.052, 0.060, -0.338, 0.038, 0.030);
+  bits.loop(-0.058, 0.246); bits.loop(-0.018, -0.318);
+  return finish(0.020, -0.370, 0.022);
+}
+
+// 💣 GRENADE LAUNCHER, low-poly: a six-round drum that turns, a fat short barrel, a foregrip and a wire stock.
+function buildGrenadeDefault() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M), light = lpLight(g, 0xff981c);
+  const olive = lpSteel(0x6a744c, 0.46, 0.40);
+  rod(olive, 0.0290, -0.186, -0.066, 0.012); rod(M.pale, 0.0328, -0.196, -0.180, 0.012); rod(M.black, 0.0208, -0.1975, -0.1955, 0.012);
+  rod(M.dark, 0.0316, -0.130, -0.116, 0.012); bits.knurl(0.0316, 0.012, -0.123, 0.0142);
+  plate(M.dark, 0.034, [[-0.072, 0.040], [-0.072, 0.058], [0.096, 0.058], [0.114, 0.038], [0.114, -0.020], [0.070, -0.026], [0.070, 0.040]]);   // the top strap and the back of the frame
+  gpPart(g, 'main', () => {
+    oct(M.steel, 0.0470, 0.0470, 0.100, 0, -0.008, 0.004);
+    for (const z of [-0.046, 0.054]) oct(olive, 0.0492, 0.0492, 0.008, 0, -0.008, z);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; box(M.black, 0.016, 0.0030, 0.066, Math.cos(a) * 0.0434, -0.008 + Math.sin(a) * 0.0434, 0.004, 0, 0, a - Math.PI / 2); }
+  }, { x: 0, y: -0.008, z: 0.004 });
+  g._parts.main._chambers = 6;
+  gpPart(g, 'ammo', () => { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; oct(M.brass, 0.0110, 0.0110, 0.006, Math.cos(a) * 0.028, -0.008 + Math.sin(a) * 0.028, 0.059); oct(M.pale, 0.0040, 0.0040, 0.007, Math.cos(a) * 0.028, -0.008 + Math.sin(a) * 0.028, 0.0592); } }, { x: 0, y: -0.008, z: 0.004 });
+  plate(M.black, 0.028, [[-0.158, -0.016], [-0.108, -0.016], [-0.112, -0.032], [-0.122, -0.082], [-0.150, -0.082], [-0.150, -0.032]]);
+  for (let i = 0; i < 3; i++) box(M.mid, 0.0312, 0.0030, 0.022, 0, -0.046 - i * 0.012, -0.134);
+  grip(-0.040, 0.066);
+  box(M.steel, 0.018, 0.012, 0.150, 0, 0.024, 0.188); plate(M.steel, 0.012, [[0.114, -0.016], [0.130, -0.016], [0.252, -0.044], [0.250, -0.056]]);
+  plate(M.black, 0.038, [[0.250, 0.040], [0.268, 0.038], [0.274, -0.058], [0.254, -0.060]]);
+  light.box(0.036, 0.0030, 0.030, 0, 0.0602, 0.012);
+  irons(0.082, 0.082, -0.172, 0.058, 0.043);
+  bits.screws(0.0188, [[0.050, 0.100], [-0.008, 0.100]], 0.0038);
+  return finish(0.012, -0.210, 0.030);
+}
+
+// 🚀 RPG, low-poly: a long tube with a wooden heat guard, a pointed warhead, a flared tail, two grips.
+function buildRPGDefault() {
+  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
+  const olive = lpSteel(0x65704a, 0.46, 0.38), wood = gpFinish(0x8c5a30, 0.58, 0.05, 'polymer'), red = gpFinish(0xc0282e, 0.5, 0.05, 'polymer'); wood.flatShading = red.flatShading = true;
+  rod(M.dark, 0.0230, -0.320, 0.180, 0.010);
+  rod(wood, 0.0290, -0.060, 0.090, 0.010); for (const z of [-0.062, 0.015, 0.092]) rod(M.mid, 0.0302, z - 0.005, z + 0.005, 0.010);
+  rod(M.steel, 0.0270, -0.322, -0.300, 0.010);
+  oct(M.dark, 0.0230, 0.0460, 0.060, 0, 0.010, 0.210); rod(M.mid, 0.0480, 0.238, 0.250, 0.010); rod(M.black, 0.0340, 0.2505, 0.2520, 0.010);
+  // the warhead: a collar, a fat body, a long point with a red cap
+  rod(olive, 0.0180, -0.360, -0.322, 0.010);
+  oct(olive, 0.0180, 0.0400, 0.040, 0, 0.010, -0.380, -Math.PI / 2); rod(olive, 0.0400, -0.440, -0.400, 0.010); rod(M.pale, 0.0412, -0.424, -0.416, 0.010);
+  oct(olive, 0.0400, 0.0100, 0.070, 0, 0.010, -0.475, -Math.PI / 2); oct(red, 0.0100, 0.0010, 0.026, 0, 0.010, -0.523, -Math.PI / 2);
+  grip(-0.040, -0.040);
+  plate(wood, 0.028, [[0.060, -0.016], [0.092, -0.016], [0.108, -0.084], [0.078, -0.090]]);
+  plate(M.dark, 0.014, [[-0.058, -0.010], [0.092, -0.010], [0.092, -0.026], [-0.058, -0.026]]);
+  box(M.dark, 0.020, 0.008, 0.050, -0.032, 0.040, -0.080, 0, 0, 0.6);
+  for (const z of [-0.104, -0.056]) box(M.mid, 0.004, 0.026, 0.006, -0.043, 0.058, z);
+  box(M.mid, 0.016, 0.004, 0.006, -0.043, 0.072, -0.104);
+  g._sightLine = { space: g, rear: new THREE.Vector3(-0.043, 0.068, -0.056), front: new THREE.Vector3(-0.043, 0.068, -0.104) };
+  bits.loop(-0.014, -0.200); bits.loop(-0.014, 0.150); bits.screws(0.0072, [[-0.018, -0.040], [-0.018, 0.074]], 0.0036);
+  return finish(0.010, -0.540, 0.040);
+}
+
+// 🔫 HAND CANNON, low-poly: an oversized eight-sided barrel under a brass rib, a slab frame and a heavy grip.
+function buildHandCannonDefault() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M);
+  plate(M.dark, 0.036, [[-0.052, -0.016], [-0.052, 0.040], [-0.038, 0.048], [0.086, 0.048], [0.104, 0.030], [0.096, -0.016]]);
+  rod(M.steel, 0.0250, -0.250, -0.050, 0.024); rod(M.pale, 0.0272, -0.262, -0.244, 0.024); rod(M.black, 0.0120, -0.2635, -0.2615, 0.024);
+  rod(M.mid, 0.0264, -0.068, -0.052, 0.024);
+  box(M.brass, 0.016, 0.008, 0.196, 0, 0.0520, -0.146); for (let i = 0; i < 6; i++) box(M.black, 0.017, 0.003, 0.012, 0, 0.0562, -0.222 + i * 0.032);
+  plate(M.mid, 0.026, [[-0.200, -0.006], [-0.052, -0.006], [-0.052, -0.022], [-0.176, -0.022]]);
+  for (const s of [-1, 1]) { plate(M.brass, 0.0032, [[-0.036, -0.006], [-0.036, 0.030], [0.040, 0.030], [0.058, 0.012], [0.040, -0.006]], s * 0.0198); for (let i = 0; i < 3; i++) box(M.black, 0.0012, 0.022, 0.0050, s * 0.0256, 0.024, -0.200 + i * 0.018, 0.4); }
+  bits.screws(0.0222, [[0.012, 0.020], [0.034, 0.078]], 0.0042);
+  gpPart(g, 'magazine', () => { plate(M.pale, 0.030, [[0.066, -0.100], [0.108, -0.086], [0.112, -0.098], [0.070, -0.113]]); plate(M.steel, 0.022, [[0.052, -0.040], [0.078, -0.040], [0.096, -0.092], [0.070, -0.100]]); }, { x: 0, y: -0.040, z: 0.070 });
+  plate(M.mid, 0.012, [[0.096, 0.040], [0.118, 0.052], [0.116, 0.032], [0.100, 0.024]]);
+  grip(-0.030, 0.020);
+  irons(0.072, 0.078, -0.232, 0.048, 0.056);
+  bits.grain(-0.030, 0.020, 0.0352);
+  finish(0.024, -0.276, 0.035); g.position.set(0.10, -0.10, -0.22); return g;
+}
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -45854,13 +45975,13 @@ const weaponModels = [
   buildMP40Default(),  // mp40
   buildP90Default(),  // p90
   buildPaintballDefault(),  // paintball
-  buildBurstRifle(),  // burst
+  buildBurstDefault(),  // burst
   buildM4A1(),  // m4a1_arena
-  buildLeverRifle(),  // lever
+  buildLeverDefault(),  // lever
   buildVectorDefault(),  // vector
   buildCrossbow(),  // crossbow
   buildFlamethrower(),  // flamethrower
-  buildGrenadeLauncher(),  // grenade_launcher
+  buildGrenadeDefault(),  // grenade_launcher
   buildRailgun(),  // railgun
   buildMinigun(),  // minigun
   buildFreezeGun(),  // freeze_gun
@@ -45870,7 +45991,7 @@ const weaponModels = [
   buildPistolDefault(),  // pistol
   buildShorty(),  // shorty
   buildCycler(),  // cycler
-  buildHandCannon(),  // hand_cannon
+  buildHandCannonDefault(),  // hand_cannon
   buildThrowingKnives(),  // throwing_knives
   buildTaser(),  // taser
   buildM1Garand(),  // m1_garand
@@ -45955,7 +46076,7 @@ const weaponModels = [
   buildFiveSeven(),  // five_seven
   buildMG42(),  // mg42
   // 🚀 Rocket launchers (must align with the 'rpg'/'bazooka' WEAPONS slots)
-  buildRPG(),  // rpg
+  buildRPGDefault(),  // rpg
   buildBazooka(),  // bazooka
   // ⚔️ Lancer (must align with the 'lancer' WEAPONS slot — right before the cone/pie)
   buildLancer(),  // lancer
@@ -67200,6 +67321,11 @@ const HAND_PLACES = {
   p90:          { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
   vector:       { front: [-0.004, -0.056, -0.108] },     // the angled foregrip
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
+  burst:        { front: [-0.004, -0.032, -0.165] },
+  hand_cannon:  { front: [-0.004, -0.040, -0.128] },     // under the barrel lug
+  lever:        { front: [-0.004, -0.028, -0.150] },     // the wooden forend
+  grenade_launcher: { front: [-0.004, -0.056, -0.134] }, // the foregrip
+  rpg:          { rear: [0.004, -0.064, 0.018], front: [-0.004, -0.056, 0.084] },   // both hands on its two grips
 };
 WEAPONS.forEach((w, i) => { if (HAND_PLACES[w.id] && weaponModels[i]) weaponModels[i].userData.hands = HAND_PLACES[w.id]; });
 weaponModels.forEach((m, i) => {
@@ -69059,7 +69185,9 @@ function buildGunSkinViewModel(skin) {
   prepViewModel(m, _skinHasMechanics(skin) ? skin.weapon : null, skin.weapon);
   if (skin.finishOnly || skin.stockHandling) {
     const idx = WEAPONS.findIndex(w => w.id === skin.weapon);
-    const classic = { ak20: classicAK20Model, revolver: classicRevolverModel, sg8: classicSG8Model, srx: classicSRXModel, p90: classicP90Model }[skin.weapon];
+    const classic = { ak20: classicAK20Model, revolver: classicRevolverModel, sg8: classicSG8Model, srx: classicSRXModel, p90: classicP90Model,
+      burst: () => classicOf('burst', buildBurstRifle), lever: () => classicOf('lever', buildLeverRifle), grenade_launcher: () => classicOf('grenade_launcher', buildGrenadeLauncher),
+      rpg: () => classicOf('rpg', buildRPG), hand_cannon: () => classicOf('hand_cannon', buildHandCannon) }[skin.weapon];
     const stock = classic ? classic() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
