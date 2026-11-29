@@ -58878,8 +58878,8 @@ function poseTakeL(mesh, root, seconds) {
   // the L itself: a finger and thumb at the end of each forearm (the sharp-edged skins hide their hands), upright and the right way
   // round to whoever is watching
   if (!mesh._emoteLs) {
-    mesh._emoteLs = [r.elbowL, r.elbowR].map(elbow => {
-      const prop = new THREE.Group(), material = new THREE.MeshLambertMaterial({ color: 0xffd21e, emissive: 0x6a5200 });   // yellow, as in the guide: it reads on any skin
+    mesh._emoteLs = [[r.elbowL, r.handL], [r.elbowR, r.handR]].map(([elbow, hand]) => {
+      const prop = new THREE.Group(), material = new THREE.MeshLambertMaterial({ color: hand.material.color });          // the character's own hand colour
       for (const [w, h, x, y] of [[0.075, 0.28, -0.045, 0.13], [0.18, 0.075, 0.008, 0.012]]) {
         const finger = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.075), material); finger.position.set(x, y, 0); finger.userData.noSmooth = true; prop.add(finger);
       }
