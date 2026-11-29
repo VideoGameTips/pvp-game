@@ -4749,6 +4749,8 @@ const SAMPLE_FILES = {
   thump:     'sounds/thump-shot.mp3',       // a big dull thud, nearly all low end: a large-bore pistol
   ring:      'sounds/ring-shot.mp3',        // a heavy mid-range shot that rings out for a second and a half: a rifle in open ground
   cryo:      'sounds/cryo-shot.mp3',        // a short, bright futuristic shot ("A single futuristic ...", ElevenLabs): Cyroclasm, and the Freeze Ray lower
+  radPulse:  'sounds/rad-pulse.mp3',        // another take of the same prompt ("A single futuristic... #1"), half a second, loud from the first frame: the Rad Pulse
+  thornCast: 'sounds/thorncaster.mp3',      // two seconds of something organic firing ("A single fantasy bio... #1", ElevenLabs): the Thorncaster, which only plays the first third
   retroRail:      'sounds/retro-rail.mp3',      // three takes of "A single retro-futur..." (ElevenLabs): the Railgun,
   retroEnergy:    'sounds/retro-energy.mp3',    // the Energy Rifle,
   retroContinuum: 'sounds/retro-continuum.mp3', // and the Continuum
@@ -4861,6 +4863,14 @@ const WEAPON_SAMPLES = {
   railgun:          { file: 'retroRail',      gain: 0.33,  from: 0.00, len: 1.20, fade: 0.60, rate: [1.0, 1.0] },
   energy_rifle:     { file: 'retroEnergy',    gain: 0.22,  from: 0.00, len: 0.60, fade: 0.30, rate: [1.0, 1.0] },
   continuum:        { file: 'retroContinuum', gain: 0.45,  from: 0.04, len: 0.45, fade: 0.22, rate: [1.0, 1.0] },
+  // the Rad Pulse. Its own take, so it plays at its own pitch. The clip is loud from the first frame (no lead-in to skip) and
+  // is down 20 dB by 0.32 s, so 0.40 s takes all of it. It fires six a second, faster than the three above, so the tails
+  // overlap: gain 0.26 puts its played level at -27 dBFS, the quiet end of the band the other energy guns sit in.
+  rad_pulse:        { file: 'radPulse',       gain: 0.26,  from: 0.00, len: 0.40, fade: 0.18, rate: [1.0, 1.0] },
+  // the Thorncaster. The clip runs two seconds but the gun fires nine a second, so only the launch is any use: the body is
+  // loud to 0.30 s and the rest would be eight copies of a tail piling up on each other. 0.38 s, faded over the last 0.18.
+  // It fires faster than the Rad Pulse, so it sits a shade under it at -27.3 dBFS.
+  thorncaster:      { file: 'thornCast',      gain: 0.24,  from: 0.00, len: 0.38, fade: 0.18, rate: [1.0, 1.0] },
 };
 // The realistic skins (the military set, "AK-47 through M2 Flamethrower") play a recording of their own when YOU hold them, by skin id: the AK-47 and the M4A1 get the AK-47 one ("A crisp, loud AK-47 ... #1"),
 // the M4A1 pitched up. Someone else's shot has no skin (what they hold is not yours to know), so it is the gun's own recording. The other realistic skins (pistol, shotgun, revolver, MG...) are other
