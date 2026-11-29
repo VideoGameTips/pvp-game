@@ -81109,8 +81109,9 @@ function placeClaymore(item) {
 }
 let flashBlindUntil=0,flashBlindStarted=0,flashBlindElement=null;
 // Caught by a flash: every other sound is cut (no gunfire, no footsteps) and only a ring is left. `peak` is before the volume setting.
-// It hurt at 6300 Hz, so the pitch came down and the loudness stayed. Don't push either one up: this goes into real ears.
-const FLASH_RING = { hz: [1200], peak: 0.07, muffleDb: -30, duck: 0,       // duck 0 = the rest of the game is silent
+// It hurt at 6300 Hz, so the pitch came down; 2000 Hz is Andy's pick, with the peak trimmed because the ear hears it louder than the old 1200.
+// Don't push either one further up: this goes into real ears.
+const FLASH_RING = { hz: [2000], peak: 0.055, muffleDb: -30, duck: 0,       // duck 0 = the rest of the game is silent
   backAt: 0.8, backMs: 3500 };   // sound starts creeping back 80% of the way through the blind, and is only normal again 3.5 s after it ends
 let flashRing = null;
 function stopFlashDeafen(){
