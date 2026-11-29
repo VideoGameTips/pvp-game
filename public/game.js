@@ -4748,6 +4748,8 @@ const SAMPLE_FILES = {
   vector:    'sounds/vector-shot.mp3',      // a sharp crack, over in a third of a second
   thump:     'sounds/thump-shot.mp3',       // a big dull thud, nearly all low end: a large-bore pistol
   ring:      'sounds/ring-shot.mp3',        // a heavy mid-range shot that rings out for a second and a half: a rifle in open ground
+  cryo:      'sounds/cryo-shot.mp3',        // a short, bright futuristic shot ("A single futuristic ...", ElevenLabs): Cyroclasm, and the Freeze Ray lower
+  cryoFreeze: 'sounds/cryo-freeze.mp3',     // a two-second freezing hiss ("A futuristic cryogen...", ElevenLabs): Cryo Dump
   blast:     'sounds/rocket-blast.mp3',     // a roar that holds full level for the first second and dies away over four: something launched
   lightning: 'sounds/lightning-bolt.mp3',   // a crackle that builds, a crack, then the thunder
   isolated:  'sounds/isolated-shot.mp3',    // one thick low boom, loud for 0.4 s and then gone (a faint click at 1 s that is not played). Its file name is cut off ("A single, isolated s..."): judged from the sound to be a shotgun, so it is on the shotguns
@@ -4846,7 +4848,10 @@ const WEAPON_SAMPLES = {
   // the other shotgun-like gun: a tighter take of the isolated boom
   gunslinger:       { file: 'isolatedB', gain: 0.26, from: 0.00, len: 0.80, fade: 0.35, rate: [1.0, 1.0] },
   // the blast ("A single blast from ..." #4) is Storm Bloom's sound, and nobody's else but the hyper-elemental guns (Andy): the Storm Cannon, a slow lightning gun that is out of the shop, plays it lower. The fast elemental
-  // guns (Cyroclasm, Freeze Gun, Frost Blaster, Flamethrower, Hellfire) fire every 35-110 ms: a 2 s blast on each shot would pile up, so they keep their own sound until a short cut of it is wanted.
+  // guns (Freeze Gun, Frost Blaster, Flamethrower, Hellfire) fire every 35-110 ms: a 2 s blast on each shot would pile up, so they keep their own sound until a short cut of it is wanted.
+  cyroclasm:        { file: 'cryo',      gain: 0.178, from: 0.00, len: 0.30, fade: 0.15, rate: [1.0, 1.0] },   // (a shot every 60 ms, so a short cut: as loud as the SMGs)
+  cyroclasm_laser:  { file: 'cryoFreeze', gain: 1.4, from: 0.02, len: 1.40, fade: 0.80, rate: [1.0, 1.0] },   // Cryo Dump, the freeze blast: Andy gave it a recording of its own
+  frost_blaster:    { file: 'cryo',      gain: 0.33, from: 0.00, len: 0.45, fade: 0.18, rate: [0.87, 0.87] },  // the Freeze Ray (it hits as 'frost_blaster'): the Cyroclasm's shot, lower
   storm_bloom:      { file: 'blast',     gain: 0.221, from: 0.00, len: 1.80, fade: 0.80, rate: [1.0, 1.0] },
   storm_cannon:     { file: 'blast',     gain: 0.192, from: 0.00, len: 2.00, fade: 0.90, rate: [0.88, 0.88] },
   // the Railgun: the low laser (the laser skins have the three lasers, see SKIN_SAMPLES)
@@ -65224,7 +65229,7 @@ function fireFreezeRay(item) {
   const origin = camera.position.clone();
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
   socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'frost_blaster', projectileId: `local_${myId}_${Date.now()}_0` });
-  playSoundEvent('air_launch', { volume: 0.8, pitch: 1.5, minGap: 80 });
+  playWeaponSound('frost_blaster', { baseWeapon: w });
   fireHitscanShot(origin, dir, 'frost_blaster', w);
 }
 function doGrappleHook(item) {

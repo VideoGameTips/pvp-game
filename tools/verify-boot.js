@@ -4332,7 +4332,7 @@ if (ok && process.argv.includes('--sample')) {
   const itch = fs.readFileSync(path.join(__dirname, 'build-itch.sh'), 'utf8'), filesLine = (itch.match(/^FILES=\(([^)]*)\)/m) || [])[1] || '';
   const LENGTH = { stealth: 3.0, vector: 3.0, thump: 3.0, ring: 3.0, blast: 4.0, lightning: 3.0, isolated: 3.0, heavy: 4.0, rocket: 8.0, quick1: 0.5, quick2: 0.5, dry1: 3.0, dry4: 3.0, sharp1: 3.0, sharp3: 3.0, single: 3.0, heavy3: 3.0, isolatedB: 3.0, ak1: 3.0, ak2: 3.0, ak4: 3.0, laser1: 1.0, laser2: 1.0, laser4: 1.0, smgV3: 1.0, snappy2: 2.0, smgA1: 3.0, smgA3: 3.0, smgA4: 3.0, boomRoll: 8.0, boomTwin: 8.0, boomCrack: 8.0 };       // seconds in each file as it was made
   const more = [], cuts = [...Object.entries(tbl.samples), ...Object.entries(tbl.skins).map(([k, c]) => ['skin ' + k, c]), ...Object.entries(tbl.events).flatMap(([n, E]) => E.clips.map((c, i) => ['event ' + n + ' #' + (i + 1), c]))];
-  Object.assign(LENGTH, { bodyshot: 0.24, headshot: 3.0, elimination: 1.104 });
+  Object.assign(LENGTH, { bodyshot: 0.24, headshot: 3.0, elimination: 1.104, cryo: 0.5, cryoFreeze: 2.0 });
   for (const [k, u] of Object.entries(tbl.files)) {
     const f = path.join(__dirname, '..', 'public', u);
     if (!fs.existsSync(f) || fs.statSync(f).size < 5000) more.push('public/' + u + ' should be there');
@@ -4399,7 +4399,7 @@ if (ok && process.argv.includes('--sample')) {
     try {
       if (!WEAPON_SAMPLES.vector) issues.push('the Vector should have a sample');
       { const D = WEAPON_SAMPLES.vector; if (D.rate[0] !== 1 || D.rate[1] !== 1) issues.push('the Vector recording should play at its own pitch (rate 1): it is the sound that was sent'); if (D.from !== 0 || D.len < 1) issues.push('the Vector recording should play from its start, and all of its audible length'); }
-      for (const id of ids) if (!WEAPONS.some(w => w.id === id)) issues.push(id + ' has a recording but is not a weapon');
+      for (const id of ids) if (id !== 'cyroclasm_laser' && !WEAPONS.some(w => w.id === id)) issues.push(id + ' has a recording but is not a weapon');   // (the Cyroclasm's freeze blast was given one)
       // a big shot's own ability keeps its own sound
       for (const ab of ['hand_cannon_ab', 'barrett_ab', 'desert_eagle_ab']) { if (WEAPON_SAMPLES[ab]) issues.push(ab + ' is a powershot: it keeps its own sound'); }
       // not loaded yet: the made-up shot, for each of them
