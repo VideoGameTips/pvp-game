@@ -232,7 +232,9 @@
   // ── cover on the ground ──
   for (const su of [-1, 1]) for (const sv of [-1, 1]) {
     const B = (u, v, du, dv, h) => box((u - du / 2) * su, (u + du / 2) * su, (v - dv / 2) * sv, (v + dv / 2) * sv, 0, h);
-    B(15.5, 15.5, 5, 2.4, 1.3); B(46, 17, 3, 7, 1.5); B(28, 54, 6, 4, 1.8); B(62, 18, 4, 4, 1.3); B(93, 9, 2.4, 8, 2);
+    B(15.5, 15.5, 5, 2.4, 1.3); B(46, 17, 3, 7, 1.5); B(28, 54, 6, 4, 1.8); B(62, 18, 4, 4, 1.3);
+    // the screen in front of each spawn: out to 16 studs (12 m), past the spawn's own 10.5 m, or its two outer edges see the other spawn
+    B(93, 10.5, 2.4, 11, 2);
   }
 
   // ── spawns ──
