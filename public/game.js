@@ -41500,6 +41500,48 @@ function buildBaguetteDefault() { const { g, M, rod, box, done } = lpMelee(); co
   rod(crust, 0.012, -0.286, -0.240, 0.030, 1.15); rod(crust, 0.030, -0.240, -0.170, 0.040, 1.15); rod(crust, 0.040, -0.170, 0.070, 0.040, 1.15); rod(crust, 0.040, 0.070, 0.170, 0.031, 1.15); rod(crust, 0.031, 0.170, 0.250, 0.022, 1.15); rod(crust, 0.022, 0.250, 0.284, 0.009, 1.15);
   for (let i = 0; i < 5; i++) box(crumb, 0.052, 0.006, 0.018, 0.002, 0.0376, -0.150 + i * 0.062, 0, 0.62, 0); return done(); }
 
+// ── low-poly: the paired and the unusual
+function buildTwinBurstDefault() {
+  const { g, M, plate, box, rod } = lpPistol({ len: 0.200, slide: 0xc9cacc, frame: 0x2e3036, accent: 0xff5a3a });
+  plate(M.dark, 0.026, [[-0.148, -0.012], [-0.040, -0.012], [-0.040, -0.034], [-0.132, -0.032]]); rod(M.steel, 0.0070, -0.162, -0.146, -0.022); rod(M.black, 0.0040, -0.1632, -0.1612, -0.022);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(M.brass, 0.0016, 0.010, 0.006, s * 0.0142, -0.023, -0.116 + i * 0.020);
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); g._shotPose = () => g._flash; return g;
+}
+function buildGunslingerDefault() {
+  const g = new THREE.Group();
+  const guns = [-1, 1].map(s => { const one = lpRevolver({ barrel: 0.140, frame: s < 0 ? 0x55585f : 0x42464c, tube: 0xc9cacc, wood: 0x8c5a30 }).g; if (one._flash) one._flash.removeFromParent(); one.position.set(s * 0.066, -0.040, 0); g.add(one); return one; });
+  g._parts = { main: guns[0]._parts.main }; g._parts.main._chambers = 6;
+  const flash = makeMuzzleFlash(); flash.position.set(0, -0.012, -0.240); g.add(flash); g._flash = flash; g._kickZ = 0.016;
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true; g._hasDefaultAimer = true;
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.040, 0.046), front: new THREE.Vector3(0, 0.040, -0.172) };
+  g.position.set(0.10, -0.095, -0.215); return g;
+}
+function buildGravityCannonDefault() {
+  const g = buildGravityDefault(), spin = [];
+  for (const [r, z] of [[0.062, -0.104], [0.052, -0.176]]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0050, 4, 6), new THREE.MeshBasicMaterial({ color: 0xc9a0ff })); ring.position.set(0, 0.012, z); ring.userData.noSmooth = true; g.add(ring); spin.push(ring); }
+  const inner = g._tick;
+  g._tick = (dt, now) => { if (inner) inner(dt, now); spin.forEach((m, i) => { m.rotation.z = now * (i ? -3.0 : 2.2); }); };
+  return g;
+}
+function buildJavelinDefault() {
+  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M), olive = lpSteel(0x65704a, 0.46, 0.38), light = lpLight(g, 0xff981c), red = gpFinish(0xc0282e, 0.5, 0.05, 'polymer');
+  plate(olive, 0.092, [[-0.150, -0.050], [-0.150, 0.006], [-0.128, 0.022], [0.110, 0.022], [0.132, 0.000], [0.124, -0.052]]);
+  for (let i = 0; i < 3; i++) for (const x of [-0.023, 0.023]) { const z = -0.092 + i * 0.066; oct(M.dark, 0.0215, 0.0215, 0.052, x, 0.046, z, 0); oct(M.mid, 0.0232, 0.0232, 0.008, x, 0.070, z, 0); oct(M.black, 0.0150, 0.0150, 0.002, x, 0.0746, z, 0); oct(red, 0.0001, 0.0110, 0.018, x, 0.080, z, 0); }
+  for (const s of [-1, 1]) { light.box(0.0016, 0.0060, 0.110, s * 0.0478, -0.010, -0.040); for (let i = 0; i < 3; i++) box(M.black, 0.0016, 0.028, 0.010, s * 0.0476, -0.024, 0.040 + i * 0.026, 0.4); }
+  grip(-0.074, 0.030);
+  plate(M.black, 0.030, [[-0.112, -0.050], [-0.074, -0.050], [-0.078, -0.112], [-0.104, -0.112]]);
+  plate(M.black, 0.060, [[0.122, 0.000], [0.180, -0.006], [0.192, -0.070], [0.168, -0.072], [0.122, -0.040]]);
+  bits.screws(0.0482, [[0.004, -0.120], [0.004, 0.100], [-0.038, -0.126]], 0.0050);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0.062, 0.050, 0.100), front: new THREE.Vector3(0.062, 0.050, -0.140) };
+  finish(0.080, -0.092, 0.020); g.userData.verticalLaunchCells = 6; return g;
+}
+function buildNunchucksDefault() { const { g, M, done } = lpMelee();
+  const can = (mat, r0, r1, h, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 8), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  for (const x of [-0.055, 0.055]) { can(M.woodDark, 0.0136, 0.0116, 0.190, x, 0, 0.000); for (const z of [-0.090, -0.068, 0.088]) can(M.brass, 0.0142, 0.0142, 0.007, x, 0, z); can(M.wrap, 0.0148, 0.0142, 0.074, x, 0, 0.036); can(M.grey, 0.0100, 0.0070, 0.012, x, 0, -0.101); }
+  for (let i = 0; i < 9; i++) { const t = i / 8, x = -0.055 + 0.110 * t, z = -0.108 - Math.sin(t * Math.PI) * 0.040; const link = new THREE.Mesh(new THREE.TorusGeometry(0.0082, 0.0026, 4, 6), M.steel); link.position.set(x, 0, z); link.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, i % 2 ? 0 : Math.PI / 2 - Math.cos(t * Math.PI) * 0.9); g.add(link); }
+  return done(); }
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -46908,17 +46950,17 @@ const weaponModels = [
   buildContinuumDefault(),  // continuum
   buildStormBloom(),  // storm_bloom
   buildChainGunDefault(),  // chain_gun
-  buildGunslinger(),  // gunslinger
-  buildJavelinLauncher(),  // javelin_launcher
+  buildGunslingerDefault(),  // gunslinger
+  buildJavelinDefault(),  // javelin_launcher
   buildAkimbo(),  // akimbo
   buildHellfireDefault(),  // hellfire
   buildOmegaDefault(),  // omega_pistol
   buildSwapGun(),
   buildPhaseRifleDefault(),  // phase_rifle
   buildChronoDefault(),  // chrono_pistol
-  buildTwinBurst(),  // twin_burst
+  buildTwinBurstDefault(),  // twin_burst
   buildEnergyRifle(),  // energy_rifle
-  buildGravityCannon(),  // gravity_cannon
+  buildGravityCannonDefault(),  // gravity_cannon
   buildThorncaster(),  // thorncaster
   buildM4Commando(),  // m4_commando
   buildM12Default(),  // m12
@@ -50499,7 +50541,7 @@ const meleeModels = [
   buildKatanaDefault(), buildBaguetteDefault(), buildKnifeDefault(), buildChainsawDefault(), buildLightsabreDefault(),
   buildRiotShield(), buildScrewdriverDefault(),
   // New melees (must match MELEE_ITEMS order)
-  buildCrowbarDefault(), buildFireAxeDefault(), handcraftedMelee('nunchucks'),
+  buildCrowbarDefault(), buildFireAxeDefault(), buildNunchucksDefault(),
   buildUmbrella(), buildYoyo(),
   // 3rd-batch melees
   buildCombatAxeDefault(), buildShockBatonDefault(),
@@ -67741,13 +67783,13 @@ function attachViewHands(root) {
 
   // A pistol is fired one-handed: the support hand is hidden until a reload
   // needs it, and hidden again the moment the reload is over.
-  if (pistolish) front.visible = false;
+  if (pistolish && !root.userData.hands?.both) front.visible = false;
 
   // A model that says where it is held (HAND_PLACES): the spots worked out above are guesses, and on these they landed on magazines, bipods or thin air.
   const held = root.userData.hands;
   if (held) { if (held.rear) rear.position.fromArray(held.rear); if (held.front) front.position.fromArray(held.front); }
   root._hands = {
-    hideFront: pistolish,
+    hideFront: pistolish && !held?.both,
     rear, front,
     rearHome: rear.position.clone(), frontHome: front.position.clone(),
     rearRot: rear.rotation.clone(), frontRot: front.rotation.clone(),
@@ -68143,6 +68185,9 @@ const HAND_PLACES = {
   vector:       { front: [-0.004, -0.056, -0.108] },     // the angled foregrip
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
   burst:        { front: [-0.004, -0.032, -0.165] },
+  twin_burst:   { front: [-0.034, -0.062, 0.048] },
+  gunslinger:   { rear: [0.068, -0.100, 0.052], front: [-0.068, -0.100, 0.052], both: true },   // a gun in each hand
+  gravity_cannon: { front: [-0.004, -0.058, -0.096] },
   boombow:      { rear: [0.004, -0.004, 0.062], front: [-0.004, -0.008, -0.042] },   // one on the string, one on the bow
   p90_spec: { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
   phase_rifle: { front: [-0.004, -0.028, -0.160] },
@@ -70068,7 +70113,8 @@ function buildGunSkinViewModel(skin) {
       minigun: () => classicOf('minigun', () => buildMinigun()), gau19: () => classicOf('gau19', () => buildGAU19()), amr: () => classicOf('amr', () => buildAMR()), railgun: () => classicOf('railgun', () => buildRailgun()), flamethrower: () => classicOf('flamethrower', () => buildFlamethrower()), freeze_gun: () => classicOf('freeze_gun', () => buildFreezeGun()), mortar_rifle: () => classicOf('mortar_rifle', () => buildMortarRifle()), gravity_launcher: () => classicOf('gravity_launcher', () => buildGravityLauncher()), potato_cannon: () => classicOf('potato_cannon', () => buildPotatoCannon()), foam_cannon: () => classicOf('foam_cannon', () => buildFoamCannon()), bazooka: () => classicOf('bazooka', () => buildBazooka()), mk44: () => classicOf('mk44', () => buildMK44()),
       air_rifle: () => classicOf('air_rifle', () => buildAirRifle()), twin_ar: () => classicOf('twin_ar', () => buildTwinAR()), swarm_rifle: () => classicOf('swarm_rifle', () => buildSwarmRifle()), m12: () => classicOf('m12', () => buildM12()), asmg9: () => classicOf('asmg9', () => buildASMG9()), cycler: () => classicOf('cycler', () => buildCycler()), gatecrasher: () => classicOf('gatecrasher', () => buildGatecrasher()), m134: () => classicOf('m134', () => buildM134()), chain_gun: () => classicOf('chain_gun', () => buildChainGun()), machine_revolver: () => classicOf('machine_revolver', () => buildMachineRevolver()), crossbow: () => classicOf('crossbow', () => buildCrossbow()), flare: () => classicOf('flare', () => buildFlare()), dart_gun: () => classicOf('dart_gun', () => buildDartGun()), taser: () => classicOf('taser', () => buildTaser()), laser_pointer: () => classicOf('laser_pointer', () => buildLaserPointer()), nail_gun: () => classicOf('nail_gun', () => buildNailGun()), harpoon_gun: () => classicOf('harpoon_gun', () => buildHarpoonGun()),
       p90_spec: () => classicOf('p90_spec', () => buildP90Spec()), phase_rifle: () => classicOf('phase_rifle', () => buildPhaseRifle()), hellfire: () => classicOf('hellfire', () => buildHellfire()), omega_pistol: () => classicOf('omega_pistol', () => buildOmegaPistol()), chrono_pistol: () => classicOf('chrono_pistol', () => buildChronoPistol()),
-      slingshot: () => classicOf('slingshot', () => buildSlingshot()), traffic_cone: () => classicOf('traffic_cone', () => buildTrafficCone()), cream_pie: () => classicOf('cream_pie', () => buildCreamPie()), boombow: () => classicOf('boombow', () => buildBoombow()) }[skin.weapon];
+      slingshot: () => classicOf('slingshot', () => buildSlingshot()), traffic_cone: () => classicOf('traffic_cone', () => buildTrafficCone()), cream_pie: () => classicOf('cream_pie', () => buildCreamPie()), boombow: () => classicOf('boombow', () => buildBoombow()),
+      twin_burst: () => classicOf('twin_burst', () => buildTwinBurst()), gunslinger: () => classicOf('gunslinger', () => buildGunslinger()), gravity_cannon: () => classicOf('gravity_cannon', () => buildGravityCannon()), javelin_launcher: () => classicOf('javelin_launcher', () => buildJavelinLauncher()) }[skin.weapon];
     const stock = classic ? classic() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
