@@ -41325,6 +41325,78 @@ function buildBayonetDefault() { const { g, M, rod, plate, box, grip, done } = l
   plate(M.dark, 0.020, [[0.028, -0.024], [0.046, -0.024], [0.046, 0.040], [0.028, 0.040]]); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0050, 4, 8), M.dark); ring.position.set(0, 0.048, 0.037); g.add(ring); grip(0.062, 0.168, 0.0150); rod(M.grey, 0.017, 0.180, 0.196, 0.012); return done(); }
 function buildTomahawkDefault() { const g = lpAxe({ haft: 0.290, size: 0.70, head: 0x34363c }); return g; }
 
+// ── the low-poly utilities. Eight-sided, standing up unless said otherwise; the moving pieces keep the names the use animations look for.
+function lpProp() {
+  const kit = lpMelee(), { g, M } = kit;
+  const can = (mat, r0, r1, h, x, y, z, rx = 0, rz = 0, sides = 8, parent = g) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, sides, 1, false, Math.PI / sides), mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; parent.add(m); return m; };
+  const gem = (mat, r, x, y, z, parent = g) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const paint = (color, rough = 0.42, metal = 0.42) => lpSteel(color, rough, metal), glow = c => new THREE.MeshBasicMaterial({ color: c });
+  const end = (y = -0.12, z = -0.20, x = 0.10) => { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); g._handDetailed = true; g._greebled = true; g.position.set(x, y, z); return g; };
+  return { ...kit, can, gem, paint, glow, end };
+}
+// a hand grenade's fuse head, lever and pin ring (the ring is `_pin`)
+function lpFuse(k, y) { const { g, M, can, box } = k; can(M.grey, 0.014, 0.017, 0.018, 0, y + 0.009, 0); can(M.dark, 0.008, 0.008, 0.012, 0, y + 0.022, 0); box(M.steel, 0.010, 0.006, 0.040, 0.016, y + 0.016, 0, 0, Math.PI / 2, 0); box(M.steel, 0.006, 0.070, 0.012, 0.037, y - 0.016, 0, 0, 0, 0.16);
+  const pin = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0026, 4, 8), M.brass); pin.position.set(-0.022, y + 0.020, 0); g.add(pin); g._pin = pin; }
+function buildSmokeDefault() { const k = lpProp(), { M, can, box, paint, end } = k, body = paint(0x7d8670, 0.55, 0.30);
+  can(body, 0.032, 0.032, 0.100, 0, 0, 0); for (const y of [-0.052, 0.052]) can(M.dark, 0.0345, 0.0345, 0.012, 0, y, 0); can(M.light, 0.0328, 0.0328, 0.008, 0, 0.026, 0); can(M.grey, 0.0328, 0.0328, 0.008, 0, -0.026, 0);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; box(M.cord, 0.008, 0.014, 0.002, Math.sin(a) * 0.031, 0.000, Math.cos(a) * 0.031, 0, a, 0); } lpFuse(k, 0.056); return end(); }
+function buildFlashbangDefault() { const k = lpProp(), { M, can, box, end } = k; can(M.dark, 0.026, 0.026, 0.092, 0, 0, 0); for (const y of [-0.048, 0.048]) can(M.grey, 0.033, 0.033, 0.016, 0, y, 0, 0, 0, 6);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; for (const y of [-0.022, 0.002, 0.026]) box(M.cord, 0.009, 0.009, 0.002, Math.sin(a) * 0.0252, y, Math.cos(a) * 0.0252, 0, a, 0); } can(M.steel, 0.0266, 0.0266, 0.006, 0, 0.038, 0); lpFuse(k, 0.056); return end(); }
+function buildStunDefault() { const k = lpProp(), { M, can, paint, end } = k, body = paint(0x34363c), light = lpLight(k.g, 0x4fd0ff); can(body, 0.028, 0.028, 0.088, 0, 0, 0); for (const y of [-0.030, 0, 0.030]) { can(light.core, 0.0292, 0.0292, 0.006, 0, y, 0); } for (const y of [-0.048, 0.048]) can(M.grey, 0.031, 0.031, 0.012, 0, y, 0); lpFuse(k, 0.054); return end(); }
+function buildThermiteDefault() { const k = lpProp(), { M, can, box, paint, glow, end } = k, body = paint(0xa8421e, 0.50, 0.30); can(body, 0.030, 0.030, 0.096, 0, 0, 0); can(M.dark, 0.032, 0.032, 0.012, 0, -0.052, 0); can(M.dark, 0.032, 0.032, 0.012, 0, 0.052, 0);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; box(glow(0xffa31c), 0.008, 0.050, 0.002, Math.sin(a) * 0.0296, -0.004, Math.cos(a) * 0.0296, 0, a, 0); } lpFuse(k, 0.056); return end(); }
+function buildAcidDefault() { const k = lpProp(), { M, can, gem, glow, end } = k, glass = new THREE.MeshStandardMaterial({ color: 0xbfffd0, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.42, flatShading: true });
+  can(glass, 0.020, 0.040, 0.060, 0, -0.004, 0); can(glass, 0.040, 0.030, 0.020, 0, -0.044, 0); can(glow(0x5dff4a), 0.018, 0.034, 0.040, 0, -0.014, 0); can(glow(0x5dff4a), 0.034, 0.027, 0.016, 0, -0.042, 0); for (const [x, y] of [[-0.006, 0.014], [0.008, 0.004]]) gem(glow(0xc9ffb0), 0.005, x, y, 0.008);
+  can(glass, 0.013, 0.016, 0.030, 0, 0.040, 0); can(M.dark, 0.017, 0.017, 0.012, 0, 0.060, 0); lpFuse(k, 0.064); return end(); }
+function buildMolotovDefault() { const k = lpProp(), { M, can, box, glow, end } = k, glass = new THREE.MeshStandardMaterial({ color: 0x3f7a44, roughness: 0.10, metalness: 0.3, transparent: true, opacity: 0.66, flatShading: true });
+  can(glass, 0.035, 0.035, 0.108, 0, 0, 0); can(glow(0xff9a2a), 0.030, 0.030, 0.066, 0, -0.018, 0); can(glass, 0.014, 0.030, 0.040, 0, 0.074, 0); can(glass, 0.013, 0.013, 0.026, 0, 0.106, 0); can(M.cord, 0.0358, 0.0358, 0.034, 0, -0.006, 0); can(M.brass, 0.0362, 0.0362, 0.012, 0, -0.006, 0);
+  box(gpFinish(0xd8c79a, 0.9, 0, 'polymer'), 0.020, 0.040, 0.016, 0.004, 0.128, 0, 0, 0, 0.3); const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), glow(0xff7a1c)); f.position.set(0.012, 0.162, 0); f.scale.y = 1.8; k.g.add(f); const f2 = f.clone(); f2.material = glow(0xffd24a); f2.scale.set(0.55, 1.0, 0.55); f2.position.z = 0.006; k.g.add(f2); return end(-0.12, -0.18); }
+function buildStimDefault() { const k = lpProp(), { g, M, can, box, glow, end } = k, glass = new THREE.MeshStandardMaterial({ color: 0xcdeeff, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.40, flatShading: true });
+  const lie = Math.PI / 2; can(glass, 0.012, 0.012, 0.150, 0, 0, 0, lie);
+  g._liquid = can(glow(0x2fa8ff), 0.008, 0.008, 0.100, 0, 0, 0.020, lie); g._liquid._z0 = 0.020;
+  g._plunger = can(M.dark, 0.0108, 0.0108, 0.014, 0, 0, 0.086, lie); g._plunger._z0 = 0.086;
+  g._rod = can(M.steel, 0.004, 0.004, 0.042, 0, 0, 0.108, lie); g._rod._z0 = 0.108; can(M.grey, 0.012, 0.012, 0.006, 0, 0, 0.130, lie);
+  for (const z of [-0.074, 0.070]) can(M.grey, 0.0150, 0.0150, 0.012, 0, 0, z, lie); box(M.grey, 0.050, 0.006, 0.008, 0, 0, 0.074); can(M.grey, 0.006, 0.006, 0.016, 0, 0, -0.088, lie); can(M.steel, 0.0001, 0.0028, 0.036, 0, 0, -0.114, -lie); for (let i = 0; i < 5; i++) box(M.dark, 0.0030, 0.0014, 0.0016, 0, 0.0124, -0.046 + i * 0.022); return end(); }
+function buildAdrenalineDefault() { const k = lpProp(), { M, plate, can, box, paint, glow, end } = k, red = paint(0xc22830, 0.40, 0.35);
+  plate(red, 0.034, [[-0.054, -0.022], [-0.054, 0.016], [-0.040, 0.028], [0.044, 0.028], [0.056, 0.014], [0.056, -0.022], [0.044, -0.030], [-0.042, -0.030]]); for (const s of [-1, 1]) { box(M.steel, 0.002, 0.008, 0.044, s * 0.0194, 0.000, 0.000); box(M.steel, 0.002, 0.030, 0.011, s * 0.0194, 0.000, 0.000); }
+  can(glow(0xffd24a), 0.009, 0.009, 0.044, 0, 0.040, 0.004, Math.PI / 2); can(M.grey, 0.012, 0.012, 0.010, 0, 0.040, 0.030, Math.PI / 2); can(M.grey, 0.012, 0.012, 0.010, 0, 0.040, -0.022, Math.PI / 2); can(M.steel, 0.0001, 0.0032, 0.038, 0, -0.002, -0.076, -Math.PI / 2); can(M.dark, 0.009, 0.009, 0.012, 0, -0.002, -0.058, Math.PI / 2); return end(); }
+function buildBlinkDefault() { const k = lpProp(), { g, M, gem, glow, end } = k, shell = new THREE.MeshStandardMaterial({ color: 0x9a63ff, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.58, flatShading: true, emissive: 0x3a1a80, emissiveIntensity: 0.6 });
+  gem(shell, 0.044, 0, 0, 0); gem(glow(0xe4d2ff), 0.017, 0, 0, 0); for (const [rx, ry] of [[0.5, 0], [-0.6, 0.9]]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.0036, 4, 8), M.steel); r.rotation.set(Math.PI / 2 + rx, ry, 0); g.add(r); } return end(); }
+function buildBlackHoleDefault() { const k = lpProp(), { g, M, gem, glow, end } = k; gem(new THREE.MeshBasicMaterial({ color: 0x05010a }), 0.034, 0, 0, 0); const halo = new THREE.MeshBasicMaterial({ color: 0xb36bff, transparent: true, opacity: 0.30, blending: THREE.AdditiveBlending, depthWrite: false }); gem(halo, 0.046, 0, 0, 0);
+  const r = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.0070, 4, 10), glow(0xff9a2a)); r.rotation.x = Math.PI / 2 - 0.35; g.add(r); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; gem(M.grey, 0.010, Math.cos(a) * 0.062, -Math.sin(a) * 0.022, Math.sin(a) * 0.056); } return end(); }
+function buildMoonMineDefault() { const k = lpProp(), { M, can, box, gem, glow, end } = k; gem(M.grey, 0.048, 0, 0, 0); for (const [x, y, z] of [[0.034, 0.022, 0.022], [-0.030, -0.006, 0.034], [0.004, 0.040, -0.020], [-0.024, 0.026, 0.026]]) gem(M.dark, 0.012, x, y, z);
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.5; box(M.steel, 0.008, 0.044, 0.008, Math.cos(a) * 0.038, -0.048, Math.sin(a) * 0.038, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); can(M.dark, 0.009, 0.009, 0.006, Math.cos(a) * 0.050, -0.070, Math.sin(a) * 0.050); } can(M.dark, 0.016, 0.018, 0.012, 0, 0.048, 0); gem(glow(0xff3a2a), 0.008, 0, 0.060, 0); return end(); }
+function buildLandMineDefault() { const k = lpProp(), { M, can, box, paint, glow, end } = k, olive = paint(0x5f6a44, 0.52, 0.32); can(olive, 0.056, 0.064, 0.026, 0, 0, 0, 0, 0, 10); can(M.dark, 0.040, 0.046, 0.012, 0, 0.018, 0, 0, 0, 10); can(M.grey, 0.020, 0.022, 0.010, 0, 0.029, 0); can(glow(0xff3a2a), 0.007, 0.007, 0.006, 0, 0.036, 0);
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; box(M.brass, 0.008, 0.012, 0.008, Math.cos(a) * 0.050, 0.016, Math.sin(a) * 0.050, 0, -a, 0); } const out = end(); out.rotation.x = 0.55; return out; }
+function buildC4Default() { const k = lpProp(), { M, can, box, plate, glow, end } = k, clay = gpFinish(0xd8c89a, 0.85, 0, 'polymer'); clay.flatShading = true;
+  for (const x of [-0.034, 0, 0.034]) box(clay, 0.030, 0.034, 0.110, x, 0, 0); for (const z of [-0.036, 0.036]) box(M.cord, 0.106, 0.038, 0.012, 0, 0, z); box(M.dark, 0.060, 0.012, 0.050, 0, 0.024, 0); box(glow(0x35ff6a), 0.030, 0.002, 0.014, 0, 0.031, -0.008); for (let i = 0; i < 3; i++) can(M.grey, 0.005, 0.005, 0.006, -0.014 + i * 0.014, 0.032, 0.014); can(glow(0xff3a2a), 0.004, 0.004, 0.006, 0.022, 0.032, -0.008);
+  box(M.red, 0.004, 0.004, 0.040, -0.040, 0.024, 0.030, 0.3, 0.4, 0); box(M.dark, 0.004, 0.040, 0.004, 0.040, 0.050, -0.030); const out = end(); out.rotation.x = 0.5; return out; }
+function buildClaymoreDefault() { const k = lpProp(), { M, box, plate, paint, glow, can, end } = k, olive = paint(0x5f6a44, 0.52, 0.32); for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.028; box(olive, 0.030, 0.066, 0.022, x, 0, -Math.abs(i - 2) * 0.0 + (i - 2) * (i - 2) * 0.003, 0, (i - 2) * -0.12, 0); }
+  box(M.dark, 0.100, 0.008, 0.004, 0, 0.012, 0.016); box(M.brass, 0.052, 0.014, 0.003, 0, -0.008, 0.0155); for (const x of [-0.046, 0.046]) { box(M.steel, 0.006, 0.040, 0.006, x - 0.010, -0.048, 0.008, 0, 0, -0.35); box(M.steel, 0.006, 0.040, 0.006, x + 0.010, -0.048, 0.008, 0, 0, 0.35); } for (const x of [-0.030, 0.030]) can(M.dark, 0.008, 0.008, 0.016, x, 0.040, 0.004); can(glow(0xff3a2a), 0.004, 0.004, 0.004, 0, 0.036, 0.012); return end(); }
+function buildBeeJarDefault() { const k = lpProp(), { M, can, box, gem, glow, end } = k, glass = new THREE.MeshStandardMaterial({ color: 0xdaf4ff, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.30, flatShading: true });
+  can(glass, 0.044, 0.044, 0.088, 0, 0, 0); can(glow(0xffb31c), 0.040, 0.040, 0.018, 0, -0.034, 0); can(M.brass, 0.040, 0.040, 0.018, 0, 0.056, 0); can(M.dark, 0.030, 0.030, 0.006, 0, 0.068, 0);
+  for (const [x, y, z] of [[-0.018, 0.012, 0.012], [0.020, -0.008, 0.004], [0.002, 0.026, -0.016], [0.010, 0.008, 0.022]]) { gem(glow(0xffd21c), 0.008, x, y, z); box(M.cord, 0.004, 0.012, 0.012, x, y, z); for (const s of [-1, 1]) box(glass, 0.010, 0.002, 0.008, x + s * 0.008, y + 0.007, z, 0, 0, s * 0.5); } return end(); }
+function buildAmmoFountainDefault() { const k = lpProp(), { M, can, box, plate, paint, glow, end } = k, olive = paint(0x5f6a44, 0.50, 0.32);
+  box(olive, 0.092, 0.052, 0.068, 0, -0.012, 0); for (const x of [-0.034, 0.034]) box(M.dark, 0.012, 0.056, 0.072, x, -0.012, 0); box(M.light, 0.030, 0.014, 0.002, 0, -0.012, 0.035);
+  for (let i = 0; i < 7; i++) { const x = (i % 4 - 1.5) * 0.019 + (i > 3 ? 0.009 : 0), z = i > 3 ? -0.014 : 0.012, y = 0.030 + (i % 3) * 0.006; can(M.brass, 0.007, 0.007, 0.036, x, y, z); can(M.grey, 0.0001, 0.007, 0.016, x, y + 0.026, z); } can(M.grey, 0.006, 0.006, 0.076, 0, 0.018, 0.038, 0, Math.PI / 2); return end(); }
+function buildAirBlasterDefault() { const k = lpProp(), { M, rod, plate, box, grip, paint, g, end } = k, blue = paint(0x2f7fb8, 0.42, 0.40), light = lpLight(g, 0x9fe8ff);
+  rod(blue, 0.026, -0.060, 0.050); rod(M.pale || M.steel, 0.046, -0.130, -0.062, 0.030); rod(M.steel, 0.048, -0.144, -0.126); light.rod(0.030, -0.1455, -0.1440); rod(M.dark, 0.030, 0.050, 0.066); for (const z of [-0.040, 0.000, 0.030]) rod(M.grey, 0.0276, z - 0.005, z + 0.005);
+  plate(M.dark, 0.026, [[0.004, -0.022], [0.034, -0.022], [0.056, -0.088], [0.028, -0.096]]); box(M.brass, 0.008, 0.020, 0.008, 0, -0.036, -0.004, 0.3); return end(-0.12, -0.20); }
+function buildGrappleDefault() { const k = lpProp(), { M, rod, plate, box, can, paint, end } = k, tan = paint(0x9a815e, 0.48, 0.32);
+  rod(tan, 0.022, -0.060, 0.050); rod(M.dark, 0.026, -0.080, -0.056); rod(M.grey, 0.010, -0.140, -0.078); can(M.steel, 0.0001, 0.012, 0.034, 0, 0, -0.164, -Math.PI / 2); for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; box(M.steel, 0.006, 0.006, 0.044, Math.cos(a) * 0.022, Math.sin(a) * 0.022, -0.130, -Math.sin(a) * 0.7, Math.cos(a) * 0.7, 0); }
+  can(M.dark, 0.026, 0.026, 0.040, 0, -0.034, -0.026, 0, Math.PI / 2); can(M.brass, 0.018, 0.018, 0.044, 0, -0.034, -0.026, 0, Math.PI / 2); plate(M.dark, 0.024, [[0.014, -0.018], [0.044, -0.018], [0.064, -0.082], [0.036, -0.090]]); rod(M.cord, 0.0140, 0.050, 0.066); return end(); }
+function buildUAVDefault() { const k = lpProp(), { M, plate, box, can, paint, glow, end } = k, body = paint(0x55585f, 0.42, 0.50);
+  plate(body, 0.090, [[-0.064, -0.030], [-0.064, 0.030], [-0.050, 0.044], [0.050, 0.044], [0.064, 0.030], [0.064, -0.030]]); box(M.cord, 0.002, 0.056, 0.092, 0, 0, 0); const face = glow(0x1cff8a);
+  box(M.cord, 0.070, 0.052, 0.002, 0, 0.004, 0.0668); for (const r of [0.010, 0.020]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0012, 3, 16), face); t.position.set(0, 0.004, 0.069); k.g.add(t); } box(face, 0.024, 0.0016, 0.001, 0.012, 0.012, 0.069, 0, 0, 0.6); box(glow(0xff3a2a), 0.005, 0.005, 0.001, -0.014, -0.008, 0.069);
+  can(M.dark, 0.004, 0.004, 0.060, 0.030, 0.072, -0.020); can(M.brass, 0.006, 0.006, 0.008, 0.030, 0.104, -0.020); return end(); }
+function buildCarePackageDefault() { const k = lpProp(), { M, box, can, glow, end } = k, wood = M.wood;
+  box(wood, 0.100, 0.080, 0.080, 0, 0, 0); for (const x of [-0.046, 0.046]) for (const z of [-0.036, 0.036]) box(M.dark, 0.014, 0.086, 0.014, x, 0, z); for (const y of [-0.038, 0.038]) { box(M.woodDark, 0.104, 0.010, 0.084, 0, y, 0); } box(M.woodDark, 0.008, 0.094, 0.002, 0, 0, 0.041, 0, 0, 0.9); box(M.light, 0.034, 0.012, 0.003, 0, 0.002, 0.043); box(M.light, 0.012, 0.034, 0.003, 0, 0.002, 0.0432);
+  const chute = new THREE.MeshStandardMaterial({ color: 0xd9a23a, roughness: 0.9, flatShading: true }); const top = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2.2), chute); top.position.y = 0.074; top.scale.y = 0.6; k.g.add(top); for (const x of [-0.040, 0.040]) for (const z of [-0.026, 0.026]) box(M.cord, 0.0016, 0.052, 0.0016, x * 0.9, 0.064, z * 0.9, z * 4, 0, -x * 4); return end(); }
+function buildTacNukeDefault() { const k = lpProp(), { M, plate, box, can, paint, glow, end } = k, yellow = paint(0xe0b12c, 0.46, 0.35);
+  plate(yellow, 0.086, [[-0.050, -0.036], [-0.050, 0.024], [-0.038, 0.036], [0.038, 0.036], [0.050, 0.024], [0.050, -0.036]]); for (let i = 0; i < 5; i++) box(M.cord, 0.007, 0.002, 0.102, -0.034 + i * 0.017, -0.0376, 0);
+  const hub = glow(0x151515); can(hub, 0.007, 0.007, 0.002, 0, 0.0016, 0.0525, Math.PI / 2); for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; box(hub, 0.016, 0.016, 0.0018, Math.cos(a) * 0.020, 0.0016 + Math.sin(a) * 0.020, 0.0524, 0, 0, a + Math.PI / 4); }
+  box(M.dark, 0.060, 0.012, 0.040, 0, 0.044, 0); can(glow(0xff2a2a), 0.012, 0.012, 0.012, 0, 0.056, 0); can(M.dark, 0.004, 0.004, 0.050, -0.030, 0.062, -0.026); return end(); }
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -51142,19 +51214,19 @@ function buildLandMine() {
 
 // Generic placeholder support model — used for the batch-4 utilities.
 const handcraftedSupport = id => HandcraftedModels.buildSupport(id);
-const supportModels = [buildDonutFragGrenade(), buildMedkit(), buildStimShot(), buildSmokeBomb(),
-  buildBlinkPearl(), buildAmmoFountain(), buildConfettiCannon(), buildMoonMine(),
-  buildRubberDuck(), buildBlackHoleSeed(), buildGlitchCube(), buildVampireSyringe(),
+const supportModels = [buildDonutFragGrenade(), buildMedkit(), buildStimDefault(), buildSmokeDefault(),
+  buildBlinkDefault(), buildAmmoFountainDefault(), buildConfettiCannon(), buildMoonMineDefault(),
+  buildRubberDuck(), buildBlackHoleDefault(), buildGlitchCube(), buildVampireSyringe(),
   // New supports
-  buildAdrenaline(), buildTripwire(), buildHologram(), buildMagnetMine(), buildBouncePad(),
+  buildAdrenalineDefault(), buildTripwire(), buildHologram(), buildMagnetMine(), buildBouncePad(),
   // 3rd-batch supports
   buildHunterDrone(), buildEMPGrenade(), buildStickyCharge(),
   // 😈 P2W supports
   buildOrbitalStrike(), buildGuardianDrone(), buildNanoShield(),
   // Lazy weapons supports
-  buildAirGrenade(), buildLandMine(), buildAirBlaster(), buildGrappleHook(),
+  buildAirGrenade(), buildLandMineDefault(), buildAirBlasterDefault(), buildGrappleDefault(),
   // Batch-4 and sci-fi utilities: individually composed props.
-  handcraftedSupport('flashbang_basic'), handcraftedSupport('proximity_mine'),
+  buildFlashbangDefault(), handcraftedSupport('proximity_mine'),
   handcraftedSupport('dynamite'), handcraftedSupport('drone_strike'),
   handcraftedSupport('healing_pulse'), handcraftedSupport('teleport_beacon'),
   handcraftedSupport('cloak'), handcraftedSupport('berserker_serum'),
@@ -51166,15 +51238,15 @@ const supportModels = [buildDonutFragGrenade(), buildMedkit(), buildStimShot(), 
   // 🍔 Tasty heal
   buildHamburger(),                          // hamburger
   // 🔥 Molotov (must align with the SUPPORT_ITEMS 'molotov' slot)
-  buildMolotov(),                            // molotov
+  buildMolotovDefault(),                            // molotov
   buildHealGun(),                            // heal_gun
   buildTeslaCoil(),                          // tesla_coil
-  buildAcidGrenade(),                        // acid_grenade
-  buildBeeJar(),                             // bee_jar
+  buildAcidDefault(),                        // acid_grenade
+  buildBeeJarDefault(),                             // bee_jar
   buildMiniTurret(),                         // mini_turret
   // 🪖 ADMIN supports
-  buildC4(), buildClaymore(), buildStunGrenade(), buildThermite(),
-  buildPredatorUAV(), buildCarePackage(), buildTacNuke(), buildSatchel(),
+  buildC4Default(), buildClaymoreDefault(), buildStunDefault(), buildThermiteDefault(),
+  buildUAVDefault(), buildCarePackageDefault(), buildTacNukeDefault(), buildSatchel(),
   buildFrostBlaster(),buildBearTrap()];   // freeze_ray, bear_trap
 supportModels.forEach(m => { m.visible = false; camera.add(m); });
 
