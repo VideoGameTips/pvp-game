@@ -26950,48 +26950,104 @@ function buildPainterBeam() {
 }
 
 function buildPortalLauncher() {
-  // 🌀 Portal launcher: two aperture rings at the muzzle, one orange and one
-  // blue, each with its own charge cell and indicator, a shared focusing
-  // barrel between them, and a selector wheel showing which end you are firing.
+  // 🌀 A low-poly portal gun: a wide faceted muzzle with a lit ring, a glowing core between two collars, a white shell with the iris mark and an orange
+  // light slit on each side, a vented white cowl under the core, a carrying handle with orange lamps, a dark grip and an orange trigger.
   const g = new THREE.Group();
-  const steel = GUN_MATS.steel(), bright = GUN_MATS.bright(), inner = GUN_MATS.inner();
-  const grip = GUN_MATS.grip();
-  const shell  = new THREE.MeshPhongMaterial({ color: 0x424852, shininess: 116, specular: 0xc0cad6 });
-  const orange = new THREE.MeshBasicMaterial({ color: 0xff9a2a });
-  const blue   = new THREE.MeshBasicMaterial({ color: 0x3aa8ff });
-  gpBox(g, shell, 0.044, 0.054, 0.170, 0, 0.010, 0.070);
-  gpBox(g, inner, 0.045, 0.006, 0.150, 0, 0.036, 0.070);
-  gpCyl(g, shell, 0.024, 0.024, 0.190, 16, 0, 0.010, -0.100);       // focusing barrel
-  for (let i = 0; i < 5; i++) gpCyl(g, inner, 0.0245, 0.0245, 0.006, 16, 0, 0.010, -0.040 - i * 0.034);
-  // Two aperture rings, splayed apart at the muzzle.
-  [[-1, orange], [1, blue]].forEach(([sd, col]) => {
-    const rx = sd * 0.028;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0060, 6, 20), bright);
-    ring.rotation.set(0, sd * 0.30, 0); ring.position.set(rx, 0.010, -0.220); g.add(ring);
-    const inn = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0040, 5, 18), col);
-    inn.rotation.set(0, sd * 0.30, 0); inn.position.set(rx, 0.010, -0.220); g.add(inn);
-    gpBox(g, shell, 0.016, 0.016, 0.070, rx * 0.6, 0.010, -0.190, 0, sd * 0.30);
-    // Charge cell and indicator for this aperture.
-    gpCyl(g, steel, 0.014, 0.014, 0.056, 12, sd * 0.030, -0.016, -0.060, 0.10, 0);
-    gpCyl(g, col, 0.0090, 0.0090, 0.006, 12, sd * 0.030, -0.016, -0.090);
-    for (let i = 0; i < 3; i++) gpBox(g, col, 0.006, 0.006, 0.010, sd * 0.024, 0.032, 0.020 + i * 0.016);
-  });
-  // Selector wheel showing which end is live.
-  gpCyl(g, steel, 0.020, 0.020, 0.012, 16, 0, 0.044, 0.012, 0, Math.PI/2);
-  for (let i = 0; i < 8; i++) gpBox(g, inner, 0.014, 0.006, 0.006, 0, 0.044, 0.012, 0, 0, i * 0.4);
-  gpBox(g, orange, 0.008, 0.008, 0.005, -0.012, 0.056, 0.012);
-  gpBox(g, blue, 0.008, 0.008, 0.005, 0.012, 0.056, 0.012);
-  // Grip, trigger, stock.
-  gpPlate(g, grip, [[0.086,-0.022],[0.114,-0.036],[0.118,-0.108],[0.088,-0.122],[0.066,-0.062],[0.064,-0.028]], 0.034, 0);
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0036, 6, 12, Math.PI * 1.05), shell);
-  guard.rotation.set(0, Math.PI/2, -0.4); guard.position.set(0, -0.034, 0.054); g.add(guard);
-  gpBox(g, bright, 0.005, 0.016, 0.005, 0, -0.024, 0.054, 0.2);
-  gpBox(g, shell, 0.038, 0.046, 0.086, 0, 0.008, 0.186);
-  gpBox(g, inner, 0.040, 0.048, 0.012, 0, 0.008, 0.234, 0.08);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7),
-    new THREE.MeshBasicMaterial({ color: 0xffc07a }));
-  flash.visible = false; flash.position.set(-0.028, 0.010, -0.238); g.add(flash);
-  g._flash = flash; g._kickZ = 0.010; g._greebled = true; g._handDetailed = true;
+  const white = lpSteel(0xd4d2d8, 0.42, 0.16), pale = lpSteel(0xbab8c0, 0.40, 0.26);
+  const dark = lpSteel(0x35333e, 0.38, 0.62), grey = lpSteel(0x57545f, 0.34, 0.68);
+  const black = gpFinish(0x15141a, 0.70, 0.04, 'polymer'), orange = gpFinish(0xff951c, 0.38, 0.12, 'polymer');
+  [black, orange].forEach(m => { m.flatShading = true; });
+  const BLUE = new THREE.Color(0x148cff), WHITE = new THREE.Color(0xffffff);
+  const core = new THREE.MeshBasicMaterial({ color: BLUE.clone(), side: THREE.DoubleSide });
+  const hot = new THREE.MeshBasicMaterial({ color: 0xc9eeff }), deep = new THREE.MeshBasicMaterial({ color: 0x0a2450 });
+  const halo = new THREE.MeshBasicMaterial({ color: 0x1f8cff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xffab22 });
+  const bits = lpBits(g, { pale, mid: grey, steel: grey, dark, black, brass: orange });
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
+  const box = (mat, w, h, d, x, y, z, rx = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, 0, rz);
+  const Y = 0.012;                                                                              // the line down the middle of the barrel end
+  const round = (mat, r, z0, z1) => {                                                           // a twelve-sided drum on that line
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 12, 1, false, Math.PI / 12), mat);
+    m.rotation.x = Math.PI / 2; m.position.set(0, Y, (z0 + z1) / 2); m.castShadow = true; g.add(m); return m;
+  };
+  const turned = (mat, profile) => {                                                            // [radius, z] pairs spun round it
+    const m = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 12, Math.PI / 12), mat);
+    m.rotation.x = Math.PI / 2; m.position.y = Y; g.add(m); return m;
+  };
+  // ── the muzzle: a hollow twelve-sided mouth, lit inside
+  const mouth = dark.clone(); mouth.side = THREE.DoubleSide; mouth.flatShading = true;
+  turned(mouth, [[0.0300, -0.2380], [0.0375, -0.2720], [0.0455, -0.2720], [0.0520, -0.2630], [0.0520, -0.2260], [0.0450, -0.2170], [0.0300, -0.2170]]);
+  turned(core, [[0.0372, -0.2716], [0.0300, -0.2530], [0.0262, -0.2420]]);
+  turned(halo, [[0.0420, -0.2735], [0.0290, -0.2560]]);
+  round(deep, 0.0290, -0.2420, -0.2390); round(core, 0.0185, -0.2434, -0.2420); round(hot, 0.0085, -0.2444, -0.2434);
+  for (const a of [1, 5, 7, 11].map(n => n * Math.PI / 6)) box(grey, 0.0130, 0.0040, 0.0260, Math.cos(a) * 0.0510, Y + Math.sin(a) * 0.0510, -0.2445, 0, a - Math.PI / 2);
+  round(grey, 0.0425, -0.2180, -0.2080);
+  // ── the core: a lit glass tube between collars, a bar over it and one under it
+  round(dark, 0.0335, -0.2080, -0.1940);
+  round(core, 0.0195, -0.1940, -0.1260);
+  round(halo, 0.0252, -0.1930, -0.1270);
+  for (const s of [-1, 1]) box(hot, 0.0016, 0.0070, 0.058, s * 0.0194, Y + 0.0030, -0.160);
+  round(grey, 0.0262, -0.1955, -0.1895); round(grey, 0.0262, -0.1305, -0.1245);
+  box(dark, 0.021, 0.0085, 0.088, 0, Y + 0.0295, -0.160); box(grey, 0.012, 0.0040, 0.068, 0, Y + 0.0352, -0.160);
+  box(dark, 0.025, 0.0085, 0.088, 0, Y - 0.0290, -0.160);
+  round(dark, 0.0415, -0.1245, -0.1085); round(grey, 0.0355, -0.1085, -0.0950);
+  // ── the white shell
+  lpLoft(g, white, [[-0.100, 0.028, -0.020, 0.056, 0.012], [-0.068, 0.036, -0.030, 0.070, 0.014], [-0.014, 0.038, -0.020, 0.077, 0.016], [0.030, 0.038, -0.004, 0.078, 0.016],
+    [0.075, 0.038, 0.000, 0.076, 0.016], [0.112, 0.038, 0.006, 0.068, 0.015], [0.142, 0.027, 0.021, 0.053, 0.010]]);
+  lpLoft(g, pale, [[-0.106, 0.017, 0.048, 0.063, 0.005], [-0.092, 0.022, 0.052, 0.074, 0.007], [-0.064, 0.022, 0.062, 0.078, 0.007]]);
+  for (const s of [-1, 1]) {
+    // the iris: a dark disc round a six-sided hole, cut into six blades
+    const mark = new THREE.Group(); mark.position.set(s * 0.0386, 0.036, 0.006); mark.rotation.y = s * Math.PI / 2; g.add(mark);
+    const R = 0.0205, r = 0.0088, hex = [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + 0.35; return [Math.cos(a) * r, Math.sin(a) * r]; });
+    const shape = new THREE.Shape(); shape.absarc(0, 0, R, 0, Math.PI * 2, false);
+    const hole = new THREE.Path(); hex.forEach(([x, y], i) => (i ? hole.lineTo(x, y) : hole.moveTo(x, y))); hole.closePath(); shape.holes = [hole];
+    mark.add(new THREE.Mesh(new THREE.ShapeGeometry(shape, 28), black));
+    for (let i = 0; i < 6; i++) {
+      const [x0, y0] = hex[i], [x1, y1] = hex[(i + 1) % 6], len0 = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / len0, dy = (y1 - y0) / len0;
+      const along = x1 * dx + y1 * dy, reach = -along + Math.sqrt(along * along - (x1 * x1 + y1 * y1) + (R + 0.0006) * (R + 0.0006));
+      const cut = new THREE.Mesh(new THREE.PlaneGeometry(reach, 0.0024), white);
+      cut.position.set(x1 + dx * reach / 2, y1 + dy * reach / 2, 0.0004); cut.rotation.z = Math.atan2(dy, dx); mark.add(cut);
+    }
+    // the light slit toward the back, and a panel line over it
+    plate(black, 0.0008, [[0.046, 0.0205], [0.060, 0.0345], [0.117, 0.0385], [0.111, 0.0265], [0.066, 0.0225]], s * 0.0381);
+    plate(lamp, 0.0016, [[0.051, 0.0232], [0.062, 0.0320], [0.111, 0.0352], [0.108, 0.0292], [0.067, 0.0254]], s * 0.0386);
+    box(pale, 0.0010, 0.0022, 0.074, s * 0.0382, 0.0575, 0.040);
+    bits.screw(s * 0.0382, 0.0120, -0.0080, 0.0036); bits.screw(s * 0.0380, 0.0480, 0.1010, 0.0036);
+  }
+  // ── the dark cap at the back, with its lamp
+  lpLoft(g, dark, [[0.139, 0.0245, 0.018, 0.056, 0.010], [0.153, 0.0245, 0.018, 0.056, 0.010], [0.167, 0.0170, 0.026, 0.048, 0.007]]);
+  box(lamp, 0.015, 0.012, 0.0016, 0, 0.037, 0.1678);
+  // ── the cowl under the core, three slanted vents a side
+  lpLoft(g, white, [[-0.222, 0.022, -0.040, -0.020, 0.006], [-0.202, 0.032, -0.053, -0.019, 0.008], [-0.110, 0.032, -0.053, -0.016, 0.008], [-0.082, 0.028, -0.038, -0.012, 0.008]]);
+  box(grey, 0.040, 0.0040, 0.082, 0, -0.0540, -0.156);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const z = -0.178 + i * 0.020; plate(black, 0.0012, [[z, -0.0445], [z + 0.0085, -0.0445], [z + 0.0175, -0.0272], [z + 0.0090, -0.0272]], s * 0.0325); }
+  // ── the carrying handle
+  plate(dark, 0.022, [[-0.066, 0.066], [-0.026, 0.114], [-0.008, 0.124], [0.078, 0.124], [0.100, 0.110], [0.114, 0.066], [0.094, 0.066], [0.084, 0.100], [0.072, 0.108], [0.000, 0.108], [-0.012, 0.102], [-0.040, 0.066]]);
+  box(grey, 0.0195, 0.0026, 0.046, 0, 0.0912, -0.0475, -0.876); box(lamp, 0.0145, 0.0032, 0.040, 0, 0.0920, -0.0482, -0.876);
+  box(grey, 0.014, 0.0020, 0.027, 0, 0.1258, 0.030); box(lamp, 0.0095, 0.0022, 0.022, 0, 0.1266, 0.030);
+  box(grey, 0.030, 0.0080, 0.020, 0, 0.0715, -0.050); box(grey, 0.030, 0.0080, 0.020, 0, 0.0712, 0.104);
+  // ── grip, guard and trigger
+  plate(dark, 0.032, [[0.036, 0.004], [0.078, 0.010], [0.108, -0.070], [0.104, -0.082], [0.070, -0.087], [0.050, -0.032], [0.036, -0.016]]);
+  plate(grey, 0.036, [[0.068, -0.083], [0.106, -0.073], [0.109, -0.084], [0.071, -0.095]]);
+  bits.grain(-0.030, 0.012, 0.0362);
+  plate(grey, 0.009, [[-0.012, -0.014], [-0.004, -0.014], [0.000, -0.040], [0.012, -0.046], [0.040, -0.044], [0.052, -0.030], [0.058, -0.035], [0.045, -0.054], [0.008, -0.054], [-0.010, -0.044]]);
+  plate(orange, 0.0090, [[0.011, -0.006], [0.031, -0.002], [0.029, -0.014], [0.022, -0.024], [0.025, -0.039], [0.016, -0.039], [0.009, -0.022]]);
+  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
+  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, -0.030, 0.016); g.add(anchor);
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round it off
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), new THREE.MeshBasicMaterial({ color: 0x8fd4ff }));
+  flash.visible = false; flash.position.set(0, Y, -0.292); g.add(flash);
+  g._flash = flash; g._kickZ = 0.010;
+  // The core breathes, and flares with each shot.
+  let flare = 0;
+  g._tick = (dt, now) => {
+    flare = g._flash.visible ? 1 : Math.max(0, flare - dt * 4);
+    const breath = 0.5 + 0.5 * Math.sin(now * 3.4);
+    core.color.copy(BLUE).lerp(WHITE, 0.10 * breath + 0.55 * flare);
+    halo.opacity = 0.16 + 0.12 * breath + 0.45 * flare;
+  };
+  g._calm = () => { flare = 0; core.color.copy(BLUE); halo.opacity = 0.22; };
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
@@ -49308,25 +49364,107 @@ function buildFragGrenade() {
 }
 
 function buildMedkit() {
-  // 12 x 7.5 x 5 cm, a tray open at the top and a lid hinged along its far top edge (g._lid): using it opens the lid (see USE ANIMATIONS), and
-  // there is a roll of bandage and a tube of gel inside (g._bandage lifts out while it heals).
+  // 🩹 A low-poly first aid case: white with grey corner guards, a red band with a raised white cross, a red-gripped handle. 12 x 7.5 x 5 cm.
+  // It is a tray and a lid hinged along the far edge of the seam (g._lid): using it opens the lid (see USE ANIMATIONS), the bandage roll (g._bandage)
+  // lifts out, and the case glows red with little crosses rising off it (g._healFx).
   const g = new THREE.Group();
-  const white = new THREE.MeshLambertMaterial({ color: 0xf1f1f1 }), inner = new THREE.MeshBasicMaterial({ color: 0xc9d3d7 }), red = new THREE.MeshBasicMaterial({ color: 0xcc1111 });   // (the inside is self-lit: the walls and the lid would shade it black)
-  const W = 0.12, H = 0.075, D = 0.05, t = 0.005;
-  const part = (w, h, d, x, y, z, mat, parent) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.userData.noSmooth = true; (parent || g).add(m); return m; };
-  part(W, t, D, 0, -H / 2 + t / 2, 0, white);
-  part(W, H - t, t, 0, t / 2, -D / 2 + t / 2, white); part(W, H - t, t, 0, t / 2, D / 2 - t / 2, white);
-  part(t, H - t, D - 2 * t, -W / 2 + t / 2, t / 2, 0, white); part(t, H - t, D - 2 * t, W / 2 - t / 2, t / 2, 0, white);
-  part(W - 0.02, 0.012, D - 0.014, 0, -H / 2 + t + 0.006, 0, inner);                           // gauze packed in the bottom
-  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.035, 12), new THREE.MeshLambertMaterial({ color: 0xf6f0e0 }));
-  roll.rotation.z = Math.PI / 2; roll.position.set(-0.025, -0.012, 0); roll.userData.noSmooth = true; g.add(roll); g._bandage = roll; roll._y0 = roll.position.y;
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.04, 8), new THREE.MeshBasicMaterial({ color: 0x2fcf6a }));
-  tube.rotation.z = Math.PI / 2; tube.position.set(0.03, -0.018, 0.008); tube.userData.noSmooth = true; g.add(tube);
-  for (const sz of [1, -1]) { part(0.014, 0.05, 0.002, 0, 0, sz * (D / 2 + 0.0008), red); part(0.05, 0.014, 0.002, 0, 0, sz * (D / 2 + 0.0008), red); }   // the cross on both faces
-  const lid = new THREE.Group(); lid.position.set(0, H / 2, -D / 2); g.add(lid); g._lid = lid; lid._axis = 'x'; lid._open = -2.3;
-  part(W + 0.002, t, D + 0.002, 0, t / 2, D / 2, white, lid);
-  part(0.05, 0.0012, 0.014, 0, t + 0.0006, D / 2, red, lid); part(0.014, 0.0012, 0.05, 0, t + 0.0006, D / 2, red, lid);     // the cross on the lid
-  part(0.040, 0.012, 0.014, 0, t + 0.006, D / 2 + 0.017, new THREE.MeshLambertMaterial({ color: 0xcccccc }), lid);          // the handle
+  const flat = (color, rough = 0.55, metal = 0.05, own = 0.08) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: color, emissiveIntensity: own, flatShading: true });
+  const white = flat(0xdcdae0, 0.48), pale = flat(0xb9b7c0), grey = flat(0x5d5a66, 0.42, 0.35), dark = flat(0x35333c, 0.55, 0.20);
+  const red = flat(0xc5222b, 0.40, 0.10, 0.16), cross = flat(0xffffff, 0.35, 0, 0.28);
+  const lining = flat(0x3b3942, 0.70, 0, 0.45), cloth = flat(0xf2ead9, 0.80, 0, 0.30), amber = flat(0xe8891c, 0.35, 0, 0.35), brown = flat(0x9a4326, 0.35, 0, 0.30), blue = flat(0x4d9be8, 0.40, 0, 0.35), tan = flat(0xd89a68, 0.70, 0, 0.28), bright = flat(0xffffff, 0.60, 0, 0.34);
+  const W = 0.120, H = 0.076, D = 0.048, t = 0.005, SEAM = 0.016;
+  const box = (mat, w, h, d, x, y, z, parent = g, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.z = rz; parent.add(m); return m; };
+  const slab = (mat, pts, z0, z1, parent = g) => {                                              // an [x, y] outline pushed from z0 to z1, its edges cut flat
+    const shape = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y))); shape.closePath();
+    const bevel = Math.min(0.0012, (z1 - z0) * 0.3);
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 }), mat);
+    m.position.z = z0 + bevel; parent.add(m); return m;
+  };
+  const can = (mat, r, h, x, y, z, parent = g, rz = 0, sides = 10) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, sides), mat); m.position.set(x, y, z); m.rotation.z = rz; parent.add(m); return m; };
+  // The lid's parts are written where they sit when it is shut; `top` carries them on the hinge.
+  const lid = new THREE.Group(); lid.position.set(0, SEAM, -D / 2); g.add(lid); g._lid = lid; lid._axis = 'x'; lid._open = -2.15;
+  const top = new THREE.Group(); top.position.set(0, -SEAM, D / 2); lid.add(top);
+  // ── the two halves: front and back walls, ends, and cut corners
+  const lower = [[-W / 2, SEAM], [-W / 2, -H / 2 + 0.014], [-W / 2 + 0.014, -H / 2], [W / 2 - 0.014, -H / 2], [W / 2, -H / 2 + 0.014], [W / 2, SEAM]];
+  const upper = [[-W / 2, SEAM + 0.0006], [W / 2, SEAM + 0.0006], [W / 2, H / 2 - 0.012], [W / 2 - 0.012, H / 2], [-W / 2 + 0.012, H / 2], [-W / 2, H / 2 - 0.012]];
+  for (const [outline, parent] of [[lower, g], [upper, top]]) { slab(white, outline, D / 2 - t, D / 2, parent); slab(white, outline, -D / 2, -D / 2 + t, parent); }
+  const inner = D - 2 * t;
+  box(white, W - 0.028, t, inner, 0, -H / 2 + t / 2, 0);
+  box(white, W - 0.024, t, inner, 0, H / 2 - t / 2, 0, top);
+  for (const s of [-1, 1]) {
+    box(white, t, SEAM + H / 2 - 0.014, inner, s * (W / 2 - t / 2), (SEAM - H / 2 + 0.014) / 2, 0);
+    box(white, 0.0198, t, inner, s * (W / 2 - 0.0088), -H / 2 + 0.0088, 0, g, s * Math.PI / 4);
+    box(white, t, H / 2 - 0.012 - SEAM, inner, s * (W / 2 - t / 2), (SEAM + H / 2 - 0.012) / 2, 0, top);
+    box(white, 0.0172, t, inner, s * (W / 2 - 0.0078), H / 2 - 0.0078, 0, top, -s * Math.PI / 4);
+  }
+  // the dark rim where they meet
+  for (const [y, parent] of [[SEAM - 0.0006, g], [SEAM + 0.0012, top]]) {
+    for (const s of [-1, 1]) { box(grey, W - 0.004, 0.0016, 0.0036, 0, y, s * (D / 2 - 0.0034), parent); box(grey, 0.0036, 0.0016, D - 0.006, s * (W / 2 - 0.0034), y, 0, parent); }
+  }
+  // ── inside: a dark lining, a grey cross in the lid, and the supplies
+  box(lining, W - 0.014, 0.0180, inner - 0.001, 0, -0.0170, 0);
+  for (const s of [-1, 1]) box(lining, W - 0.016, SEAM + 0.019, 0.0010, 0, (SEAM - 0.019) / 2, s * (D / 2 - t - 0.0006));
+  box(lining, W - 0.020, 0.0012, inner - 0.001, 0, H / 2 - t - 0.0007, 0, top);
+  box(pale, 0.032, 0.0012, 0.0105, 0, H / 2 - t - 0.0018, 0, top); box(pale, 0.0105, 0.0012, 0.032, 0, H / 2 - t - 0.0019, 0, top);
+  const kit = new THREE.Group(); kit.position.y = 0.0112; g.add(kit);
+  const roll = new THREE.Group(); roll.position.set(-0.034, -0.0075, -0.001); kit.add(roll); g._bandage = roll; roll._y0 = roll.position.y;
+  can(cloth, 0.0112, 0.020, 0, 0, 0, roll, Math.PI / 2); for (const s of [-1, 1]) can(tan, 0.0042, 0.0010, s * 0.0104, 0, 0, roll, Math.PI / 2);
+  box(tan, 0.016, 0.017, 0.015, -0.0145, -0.0105, -0.010, kit); box(bright, 0.0164, 0.0040, 0.0154, -0.0145, -0.0038, -0.010, kit);
+  for (const z of [0.0050, 0.0142]) { can(bright, 0.0042, 0.040, -0.026, -0.0148, z, kit, Math.PI / 2, 8); can(blue, 0.0045, 0.0065, -0.022, -0.0148, z, kit, Math.PI / 2, 8); can(grey, 0.0024, 0.0050, -0.0035, -0.0148, z, kit, Math.PI / 2, 8); }
+  can(amber, 0.0094, 0.024, 0.0065, -0.0070, -0.004, kit); can(bright, 0.0072, 0.0070, 0.0065, 0.0085, -0.004, kit);
+  box(bright, 0.0084, 0.0030, 0.0008, 0.0065, -0.0070, 0.0057, kit); box(bright, 0.0030, 0.0084, 0.0008, 0.0065, -0.0070, 0.0058, kit);
+  can(brown, 0.0058, 0.017, 0.0205, -0.0105, -0.0115, kit); can(dark, 0.0042, 0.0045, 0.0205, 0.0000, -0.0115, kit);
+  box(red, 0.030, 0.015, 0.022, 0.0360, -0.0115, 0.0035, kit); box(bright, 0.016, 0.0010, 0.0052, 0.0360, -0.0036, 0.0035, kit); box(bright, 0.0052, 0.0010, 0.016, 0.0360, -0.0035, 0.0035, kit);
+  // ── the red band round it, and the cross
+  slab(red, [[-0.022, -H / 2 - 0.0004], [0.022, -H / 2 - 0.0004], [0.022, -0.028], [0.031, -0.021], [0.031, 0.011], [0.026, SEAM], [-0.026, SEAM], [-0.031, 0.011], [-0.031, -0.021], [-0.022, -0.028]], D / 2 - 0.001, D / 2 + 0.0030);
+  slab(red, [[-0.026, SEAM + 0.0006], [0.026, SEAM + 0.0006], [0.022, SEAM + 0.0065], [0.022, H / 2 + 0.0008], [-0.022, H / 2 + 0.0008], [-0.022, SEAM + 0.0065]], D / 2 - 0.001, D / 2 + 0.0030, top);
+  box(red, 0.044, 0.0028, D + 0.003, 0, H / 2 + 0.0004, 0, top);
+  box(red, 0.044, 0.0028, D + 0.003, 0, -H / 2 - 0.0004, 0);
+  slab(cross, [[-0.0062, 0.0132], [0.0062, 0.0132], [0.0062, 0.0017], [0.0178, 0.0017], [0.0178, -0.0107], [0.0062, -0.0107], [0.0062, -0.0222], [-0.0062, -0.0222], [-0.0062, -0.0107], [-0.0178, -0.0107], [-0.0178, 0.0017], [-0.0062, 0.0017]], D / 2 + 0.0028, D / 2 + 0.0062);
+  // ── a red stripe down each end, and the catches on it
+  for (const s of [-1, 1]) {
+    box(red, 0.0026, SEAM + H / 2 - 0.014, 0.021, s * (W / 2 + 0.0005), (SEAM - H / 2 + 0.014) / 2, 0);
+    box(red, 0.0026, H / 2 - 0.012 - SEAM, 0.021, s * (W / 2 + 0.0005), (SEAM + H / 2 - 0.012) / 2, 0, top);
+    box(dark, 0.0052, 0.0185, 0.0135, s * (W / 2 + 0.0032), SEAM - 0.0100, 0);
+    for (const y of [SEAM - 0.0055, SEAM - 0.0100, SEAM - 0.0145]) box(grey, 0.0014, 0.0022, 0.0090, s * (W / 2 + 0.0062), y, 0);
+  }
+  // ── the pressed panel on the back
+  for (const y of [0.006, -0.023]) box(pale, 0.076, 0.0016, 0.0012, 0, y, -D / 2 - 0.0005);
+  for (const s of [-1, 1]) box(pale, 0.0016, 0.030, 0.0012, s * 0.038, -0.0085, -D / 2 - 0.0005);
+  // ── grey guards on every corner, a bolt in each
+  const guardTop = [[W / 2 - 0.027, H / 2 + 0.0024], [W / 2 - 0.0105, H / 2 + 0.0024], [W / 2 + 0.0024, H / 2 - 0.0105], [W / 2 + 0.0024, SEAM + 0.0012], [W / 2 - 0.0080, SEAM + 0.0012], [W / 2 - 0.0095, H / 2 - 0.0150], [W / 2 - 0.0160, H / 2 - 0.0085], [W / 2 - 0.027, H / 2 - 0.0085]];
+  const guardLow = [[W / 2 - 0.029, -H / 2 - 0.0024], [W / 2 - 0.0105, -H / 2 - 0.0024], [W / 2 + 0.0024, -H / 2 + 0.0105], [W / 2 + 0.0024, -H / 2 + 0.0260], [W / 2 - 0.0080, -H / 2 + 0.0260], [W / 2 - 0.0100, -H / 2 + 0.0160], [W / 2 - 0.0170, -H / 2 + 0.0090], [W / 2 - 0.029, -H / 2 + 0.0090]];
+  for (const s of [-1, 1]) for (const [outline, parent, by] of [[guardTop, top, H / 2 - 0.0058], [guardLow, g, -H / 2 + 0.0058]]) {
+    const pts = outline.map(([x, y]) => [s * x, y]);
+    slab(grey, pts, D / 2 - 0.0125, D / 2 + 0.0034, parent); slab(grey, pts, -D / 2 - 0.0034, -D / 2 + 0.0125, parent);
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, 0.0012, 8), dark); bolt.rotation.x = Math.PI / 2; bolt.position.set(s * (W / 2 - 0.0066), by, D / 2 + 0.0038); parent.add(bolt);
+  }
+  // ── the handle
+  for (const s of [-1, 1]) {
+    box(dark, 0.018, 0.0052, 0.019, s * 0.033, H / 2 + 0.0036, 0, top);
+    slab(grey, [[s * 0.041, H / 2 + 0.0045], [s * 0.028, H / 2 + 0.0045], [s * 0.0165, H / 2 + 0.0160], [s * 0.0165, H / 2 + 0.0255], [s * 0.0265, H / 2 + 0.0255]], -0.0068, 0.0068, top);
+  }
+  slab(red, [[-0.0168, H / 2 + 0.0152], [0.0168, H / 2 + 0.0152], [0.0168, H / 2 + 0.0262], [-0.0168, H / 2 + 0.0262]], -0.0078, 0.0078, top);
+  // ── healing: the red and the cross light up, a broken ring turns round the foot and small crosses climb. (Made on first use, after the hands are fitted.)
+  let fx = null;
+  g._healFx = (k, t01 = 0) => {
+    red.emissiveIntensity = 0.16 + 0.60 * k; cross.emissiveIntensity = 0.28 + 0.90 * k;
+    if (!fx) {
+      if (k <= 0.01) return;
+      const light = new THREE.MeshBasicMaterial({ color: 0xff6a4a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+      fx = new THREE.Group(); fx.userData.eqFx = true; g.add(fx);
+      fx.ring = new THREE.Group(); fx.ring.position.y = -H / 2 - 0.004; fx.add(fx.ring);
+      for (const turn of [0, Math.PI]) { const arc = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.0017, 4, 24, Math.PI * 0.78), light); arc.rotation.set(Math.PI / 2, 0, turn); fx.ring.add(arc); }
+      fx.pluses = [[-0.074, 0.030, 0.012, 1.25], [0.072, 0.044, 0.006, 0.80], [-0.052, 0.062, -0.012, 0.75], [0.046, 0.012, 0.034, 1.0]].map(([x, y, z, size]) => {
+        const p = new THREE.Group(); p.userData.at = [x, y, z, size];
+        p.add(new THREE.Mesh(new THREE.BoxGeometry(0.0046, 0.0140, 0.0020), light), new THREE.Mesh(new THREE.BoxGeometry(0.0140, 0.0046, 0.0020), light)); fx.add(p); return p;
+      });
+    }
+    fx.visible = k > 0.01;
+    fx.ring.rotation.y = t01 * 11; fx.ring.scale.setScalar(0.86 + 0.14 * k);
+    fx.pluses.forEach((p, i) => { const [x, y, z, size] = p.userData.at, rise = (t01 * 3.2 + i / 4) % 1; p.position.set(x, y + 0.030 * rise, z); p.scale.setScalar(Math.max(0.001, k * size * (1 - 0.55 * rise))); });
+  };
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
   g._handDetailed = true; g._greebled = true;
   g.position.set(0.10, -0.12, -0.20); return g;
 }
@@ -84445,6 +84583,7 @@ const USE_TRACKS = {
       if (lid) lid.rotation[lid._axis || 'x'] = lid._open * _uWin(t, .05, .16) * (1 - _uWin(t, .86, .96));
       const b = m._bandage;
       if (b) { const k = _uWin(t, .20, .35) * (1 - _uWin(t, .80, .86)); b.position.y = b._y0 + 0.05 * k; b.rotation.x = t * 14 * k; b.visible = k > 0.01; }
+      if (m._healFx) m._healFx(_uWin(t, .22, .40) * (1 - _uWin(t, .82, .93)), t);
     } },
   // a syringe, held across the view: the cap off, tipped needle-down at the arm, jabbed, the plunger pressed home, drawn back
   inject: { ms: 1000, lift: [.16, .86], keys: [_U(.30, [0, .03, 0], [0, 0, .7]), _U(.46, [-.06, -.10, .02], [0, 0, 1.15]), _U(.74, [-.06, -.10, .02], [0, 0, 1.15]), _U(.86, [0, .02, 0], [0, 0, .3])],
@@ -84532,6 +84671,7 @@ function cancelUseAnim() {
   m.position.copy(S.base); m.rotation.copy(S.baseRot); m.rotation.order = S.order; m.scale.copy(S.baseScale);
   for (const e of S.snap) { e.p.position.copy(e.pos); e.p.rotation.copy(e.rot); e.p.scale.copy(e.sc); e.p.visible = e.vis; }
   if (S.hidden) _useHide(m, false);
+  if (m._healFx) m._healFx(0);
 }
 function updateUseAnim(dt) {
   const S = useAnim; if (!S) return;
