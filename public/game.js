@@ -41183,6 +41183,97 @@ function buildCricketBatDefault() { const { g, M, rod, plate, box, grip, done } 
   plate(M.woodDark, 0.036, [[-0.290, -0.014], [-0.070, -0.010], [-0.030, 0.000], [-0.070, 0.010], [-0.290, 0.014]]); for (const y of [-0.034, 0.034]) box(M.red, 0.0292, 0.010, 0.060, 0, y, -0.140);
   rod(M.woodDark, 0.0125, -0.004, 0.056); grip(0.064, 0.190, 0.0152); rod(M.wrap, 0.017, 0.202, 0.214, 0.012); return done(); }
 
+// A long gun on the low-poly bench, put together from what makes it itself: its colours, barrels, magazine, stock and furniture.
+function lpRifle({ nose = -0.200, muzzle = -0.300, body = 0x42464c, panel = 0xc9cacc, accent = 0xff981c, barrels = 1, mag = 'curve', stock = 'solid', shroud = 'slots', scope = false, fat = 0 }) {
+  const kit = lpKit(), { g, M, plate, box, oct, rod, grip, irons, finish } = kit, bits = lpBits(g, M), light = lpLight(g, accent);
+  const shell = lpSteel(body, 0.42, 0.55), face = lpSteel(panel, 0.34, 0.60), w = 0.040 + fat;
+  plate(shell, w, [[-0.090, -0.020], [-0.090, 0.030], [-0.074, 0.044], [0.094, 0.044], [0.112, 0.026], [0.104, -0.018], [0.066, -0.028], [-0.072, -0.028]]);
+  plate(shell, w + 0.003, [[nose, -0.012], [nose, 0.024], [nose + 0.016, 0.036], [-0.090, 0.036], [-0.090, -0.020], [nose + 0.014, -0.020]]);
+  const side = w / 2 + 0.0034;
+  for (const s of [-1, 1]) {
+    plate(face, 0.0030, [[-0.074, -0.008], [-0.056, 0.026], [0.070, 0.026], [0.086, 0.008], [0.070, -0.008]], s * side);
+    light.box(0.0014, 0.0050, 0.060, s * (side + 0.0030), 0.009, 0.004);
+    const n = Math.max(2, Math.round((-0.100 - nose) / 0.030));
+    for (let i = 0; i < n; i++) { if (shroud === 'slots') box(M.black, 0.0016, 0.016, 0.009, s * (w / 2 + 0.0024), 0.007, nose + 0.024 + i * 0.030, 0.45); else if (shroud === 'rings') box(face, 0.0022, 0.040, 0.007, s * (w / 2 + 0.0024), 0.006, nose + 0.022 + i * 0.030); else box(face, 0.0018, 0.006, 0.022, s * (w / 2 + 0.0024), 0.006, nose + 0.024 + i * 0.030); }
+  }
+  const xs = barrels === 2 ? [-0.012, 0.012] : [0];
+  for (const x of xs) { rod(M.steel, barrels === 2 ? 0.0076 : 0.0092, muzzle + 0.020, nose, 0.008, x); rod(M.pale, barrels === 2 ? 0.0108 : 0.0142, muzzle - 0.006, muzzle + 0.026, 0.008, x); rod(M.black, 0.0055, muzzle - 0.0074, muzzle - 0.0054, 0.008, x); }
+  bits.teeth(M.mid, 0.024, 0.0470, nose + 0.024, 0.078, 0.0160);
+  gpPart(g, 'magazine', () => {
+    if (mag === 'drum') { oct(M.steel, 0.040, 0.040, 0.050, 0, -0.064, -0.046, 0, Math.PI / 2); for (const s of [-1, 1]) { oct(face, 0.027, 0.027, 0.004, s * 0.027, -0.064, -0.046, 0, Math.PI / 2); light.box(0.0016, 0.006, 0.030, s * 0.0296, -0.064, -0.046); } }
+    else if (mag === 'box') { plate(M.steel, 0.032, [[-0.078, -0.026], [-0.016, -0.026], [-0.020, -0.100], [-0.074, -0.100]]); plate(face, 0.036, [[-0.078, -0.096], [-0.016, -0.096], [-0.016, -0.110], [-0.078, -0.110]]); for (const s of [-1, 1]) light.box(0.0014, 0.040, 0.006, s * 0.0186, -0.062, -0.048); }
+    else if (mag === 'stick') { plate(M.steel, 0.022, [[-0.064, -0.026], [-0.030, -0.026], [-0.032, -0.138], [-0.068, -0.136]]); plate(face, 0.026, [[-0.072, -0.134], [-0.028, -0.136], [-0.028, -0.150], [-0.072, -0.148]]); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(M.brass, 0.0012, 0.0034, 0.016, s * 0.0128, -0.052 - i * 0.021, -0.049); }
+    else { plate(M.steel, 0.023, [[-0.068, -0.026], [-0.022, -0.026], [-0.032, -0.080], [-0.050, -0.126], [-0.092, -0.114], [-0.074, -0.076]]); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(M.black, 0.0014, 0.0036, 0.030, s * 0.0132, -0.052 - i * 0.020, -0.054 - i * 0.006, 0.30); plate(face, 0.027, [[-0.050, -0.122], [-0.096, -0.110], [-0.100, -0.124], [-0.054, -0.136]]); }
+  }, { x: 0, y: -0.026, z: -0.046 });
+  grip(-0.034, 0.018);
+  if (stock === 'wire') { for (const y of [0.026, -0.012]) box(M.steel, 0.008, 0.008, 0.150, 0, y, 0.184, y > 0 ? 0 : -0.10); plate(M.black, 0.038, [[0.252, 0.040], [0.268, 0.038], [0.276, -0.046], [0.256, -0.048]]); }
+  else if (stock === 'frame') { plate(shell, 0.032, [[0.110, 0.002], [0.110, 0.032], [0.266, 0.036], [0.266, 0.010], [0.150, 0.002]]); plate(shell, 0.026, [[0.112, -0.008], [0.134, -0.008], [0.262, -0.048], [0.260, -0.066], [0.124, -0.026]]); plate(M.black, 0.040, [[0.260, 0.040], [0.278, 0.038], [0.286, -0.064], [0.266, -0.066]]); }
+  else { plate(shell, 0.036, [[0.110, -0.016], [0.110, 0.030], [0.250, 0.032], [0.262, -0.064], [0.232, -0.066], [0.162, -0.028]]); plate(face, 0.039, [[0.176, 0.008], [0.236, 0.006], [0.240, -0.040], [0.214, -0.038]]); plate(M.black, 0.042, [[0.248, 0.036], [0.266, 0.034], [0.278, -0.066], [0.258, -0.068]]); }
+  bits.screws(w / 2 + 0.002, [[-0.014, 0.096], [-0.014, -0.078], [0.032, 0.096]], 0.0040); bits.grain(-0.034, 0.018, 0.0352); bits.loop(-0.020, nose + 0.030);
+  if (scope) { for (const z of [-0.040, 0.050]) box(M.black, 0.022, 0.022, 0.016, 0, 0.060, z); rod(M.black, 0.0145, -0.070, 0.082, 0.084); rod(M.dark, 0.0215, -0.104, -0.068, 0.084); rod(M.dark, 0.0185, 0.080, 0.102, 0.084);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.019, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color: accent })); lens.position.set(0, 0.084, -0.1048); lens.rotation.y = Math.PI; g.add(lens);
+    g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.084, 0.106), front: new THREE.Vector3(0, 0.084, -0.104) }; }
+  else irons(0.072, 0.076, nose + 0.014, 0.049, 0.036);
+  finish(0.008, muzzle - 0.022, 0.010);
+  return { ...kit, g, bits, light };
+}
+function buildAirRifleDefault() { const r = lpRifle({ nose: -0.220, muzzle: -0.360, body: 0x8c5a30, panel: 0xd0a040, accent: 0x39bdff, mag: 'box', scope: true, shroud: 'bars' }); r.oct(r.M.mid, 0.018, 0.018, 0.150, 0, -0.030, -0.150); r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
+function buildTwinARDefault() { return lpRifle({ nose: -0.215, muzzle: -0.320, body: 0x34363c, panel: 0xc9cacc, accent: 0xff5a3a, barrels: 2, mag: 'drum', fat: 0.008, stock: 'frame' }).g; }
+function buildSwarmDefault() { const r = lpRifle({ nose: -0.180, muzzle: -0.250, body: 0x3d4a3a, panel: 0x9ad04a, accent: 0xb6ff4a, mag: 'drum', shroud: 'rings' }); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; r.light.rod(0.0034, -0.262, -0.250, 0.008 + Math.sin(a) * 0.022); r.g.children.slice(-2).forEach(m => { m.position.x = Math.cos(a) * 0.022; }); } r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
+function buildM12Default() { return lpRifle({ nose: -0.160, muzzle: -0.240, body: 0x55585f, panel: 0x9a815e, mag: 'stick', stock: 'wire', shroud: 'rings' }).g; }
+function buildASMG9Default() { return lpRifle({ nose: -0.150, muzzle: -0.226, body: 0x23242a, panel: 0x6c6f76, accent: 0x39bdff, mag: 'stick', stock: 'wire' }).g; }
+function buildCyclerDefault() { const r = lpRifle({ nose: -0.190, muzzle: -0.280, body: 0xc9cacc, panel: 0x42464c, accent: 0x39ffd0, mag: 'box', shroud: 'rings' }); for (const z of [-0.236, -0.206]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0050, 4, 8), r.M.mid); ring.geometry.rotateZ(Math.PI / 8); ring.position.set(0, 0.008, z); r.g.add(ring); } r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
+function buildGatecrasherDefault() { const r = lpRifle({ nose: -0.200, muzzle: -0.280, body: 0x2f2a44, panel: 0xc9cacc, accent: 0xb36bff, mag: 'box', fat: 0.014, shroud: 'rings', stock: 'frame' }); for (const s of [-1, 1]) r.plate(r.M.dark, 0.008, [[-0.312, 0.026], [-0.286, 0.050], [-0.210, 0.040], [-0.210, 0.026]], s * 0.022); r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
+
+function buildM134Default() { return lpRotary({ barrels: 6, spread: 0.034, thick: 0.0108, length: 0.290, body: 0x2f3138, accent: 0xff3a2a, rate: 12 }); }
+function buildChainGunDefault() { return lpRotary({ barrels: 4, spread: 0.028, thick: 0.0130, length: 0.255, body: 0x8a7454, accent: 0xffc021, rate: 10 }); }
+function buildMachineRevolverDefault() { const { g, M, box, plate } = lpRevolver({ barrel: 0.165, rounds: 6, drum: 0.032, frame: 0x34363c, tube: 0x6c6f76, trim: 'pale' });
+  box(M.dark, 0.026, 0.016, 0.080, 0, 0.066, -0.008); plate(M.mid, 0.026, [[-0.180, 0.002], [-0.064, 0.002], [-0.064, -0.018], [-0.152, -0.016]]); return g; }
+
+function buildCrossbowDefault() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M);
+  const wood = gpFinish(0x8c5a30, 0.58, 0.05, 'polymer'), red = gpFinish(0xc0282e, 0.5, 0.05, 'polymer'), string = gpFinish(0xd8d4c4, 0.9, 0.0, 'polymer'); wood.flatShading = red.flatShading = true;
+  plate(wood, 0.036, [[-0.190, -0.006], [-0.190, 0.018], [0.070, 0.022], [0.090, 0.004], [0.070, -0.020], [-0.110, -0.022]]);
+  plate(M.dark, 0.040, [[-0.206, -0.012], [-0.206, 0.032], [-0.168, 0.032], [-0.160, -0.012]]);
+  for (const s of [-1, 1]) {
+    box(M.steel, 0.110, 0.016, 0.020, s * 0.060, 0.012, -0.184, 0, s * 0.34, 0); box(M.pale, 0.052, 0.013, 0.015, s * 0.132, 0.012, -0.148, 0, s * 0.66, 0);
+    oct(M.brass, 0.012, 0.012, 0.012, s * 0.154, 0.012, -0.130, 0);
+    box(string, 0.170, 0.0030, 0.0030, s * 0.077, 0.026, -0.080, 0, s * -0.57, 0);
+  }
+  box(M.mid, 0.008, 0.006, 0.240, 0, 0.0230, -0.070);
+  rod(M.pale, 0.0040, -0.236, 0.014, 0.031); oct(M.steel, 0.0001, 0.0095, 0.030, 0, 0.031, -0.250, -Math.PI / 2); for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; box(red, 0.0140, 0.0016, 0.034, Math.cos(a) * 0.0070, 0.031 + Math.sin(a) * 0.0070, -0.002, 0, 0, a); }
+  const stirrup = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0050, 4, 6), M.mid); stirrup.position.set(0, 0.002, -0.226); g.add(stirrup);
+  grip(-0.032, 0.026); plate(wood, 0.034, [[0.086, 0.006], [0.130, 0.020], [0.250, 0.016], [0.262, -0.062], [0.232, -0.064], [0.150, -0.028], [0.100, -0.020]]); plate(M.mid, 0.040, [[0.250, 0.020], [0.266, 0.018], [0.276, -0.064], [0.260, -0.066]]);
+  bits.screws(0.0204, [[0.006, -0.120], [0.002, 0.040]], 0.0040); bits.grain(-0.032, 0.026, 0.0352);
+  irons(0.062, 0.056, -0.170, 0.024, 0.030);
+  return finish(0.034, -0.270, 0.016);
+}
+function buildFlareDefault() { const { g, M, rod, plate, box } = lpPistol({ len: 0.150, slide: 0xd8662a, frame: 0x8a3a1c, accent: 0xffe14a, brass: true });
+  rod(M.brass, 0.0170, -0.124, -0.098, 0.022); rod(M.black, 0.0130, -0.1255, -0.1235, 0.022); g._flash.position.set(0, 0.022, -0.140); return g; }
+function buildDartGunDefault() { const { g, M, rod, oct } = lpPistol({ len: 0.180, slide: 0x2f9e8f, frame: 0x2e3036, accent: 0xff981c });
+  oct(M.pale, 0.016, 0.016, 0.060, 0, 0.062, -0.020); rod(M.brass, 0.0044, -0.168, -0.130, 0.022); const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.0064, 0), M.brass); tip.position.set(0, 0.022, -0.172); tip.userData.noSmooth = true; g.add(tip); g._flash.position.set(0, 0.022, -0.190); return g; }
+function buildTaserDefault() { const { g, M, box } = lpPistol({ len: 0.140, slide: 0xe0b12c, frame: 0x1d1e22, accent: 0x39bdff });
+  const blue = new THREE.MeshBasicMaterial({ color: 0x6fd4ff }); for (const x of [-0.009, 0.009]) { box(M.black, 0.010, 0.012, 0.020, x, 0.022, -0.096); box(blue, 0.0030, 0.0030, 0.014, x, 0.022, -0.112); } return g; }
+function buildLaserPointerDefault() { const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), light = lpLight(g, 0xff2a2a);
+  rod(M.pale, 0.0150, -0.150, 0.070, 0.012); rod(M.dark, 0.0180, -0.166, -0.142, 0.012); light.rod(0.0070, -0.172, -0.164, 0.012); rod(M.dark, 0.0172, 0.066, 0.084, 0.012);
+  for (let i = 0; i < 4; i++) rod(M.mid, 0.0162, -0.080 + i * 0.020, -0.072 + i * 0.020, 0.012); box(M.brass, 0.010, 0.008, 0.022, 0, 0.030, 0.030); grip(-0.024, 0.006);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.046, 0.066), front: new THREE.Vector3(0, 0.046, -0.150) };
+  finish(0.012, -0.180, 0.004); g.position.set(0.10, -0.10, -0.22); return g; }
+function buildNailGunDefault() { const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M), yellow = lpSteel(0xe0b12c, 0.46, 0.30);
+  plate(yellow, 0.046, [[-0.100, -0.012], [-0.100, 0.034], [-0.080, 0.050], [0.060, 0.048], [0.082, 0.024], [0.070, -0.010]]); plate(M.dark, 0.050, [[-0.080, 0.000], [0.050, 0.000], [0.040, 0.026], [-0.068, 0.026]]);
+  rod(M.steel, 0.0140, -0.132, -0.098, 0.008); rod(M.pale, 0.0170, -0.144, -0.128, 0.008); rod(M.black, 0.0050, -0.1455, -0.1435, 0.008);
+  gpPart(g, 'magazine', () => { plate(M.mid, 0.020, [[-0.110, -0.010], [-0.088, -0.010], [-0.030, -0.092], [-0.056, -0.100]]); for (let i = 0; i < 6; i++) box(M.brass, 0.022, 0.0030, 0.014, 0, -0.024 - i * 0.011, -0.093 + i * 0.0092); }, { x: 0, y: -0.020, z: -0.080 });
+  grip(-0.030, 0.010); bits.screws(0.0262, [[0.012, -0.076], [0.012, 0.052]], 0.0044); bits.grain(-0.030, 0.010, 0.0352);
+  irons(0.072, 0.040, -0.086, 0.050, 0.046); finish(0.008, -0.158, 0.012); g.position.set(0.10, -0.10, -0.22); return g; }
+function buildHarpoonDefault() { const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M), teal = lpSteel(0x2f6f78, 0.44, 0.45);
+  plate(teal, 0.040, [[-0.130, -0.020], [-0.130, 0.022], [-0.112, 0.034], [0.090, 0.034], [0.108, 0.018], [0.098, -0.022]]); rod(M.dark, 0.0160, -0.290, -0.128, 0.004); rod(M.pale, 0.0190, -0.300, -0.282, 0.004);
+  for (const z of [-0.250, -0.180]) rod(M.brass, 0.0180, z - 0.006, z + 0.006, 0.004);
+  gpPart(g, 'ammo', () => { rod(M.steel, 0.0056, -0.400, 0.030, 0.044); oct(M.pale, 0.0001, 0.0130, 0.046, 0, 0.044, -0.420, -Math.PI / 2); for (const s of [-1, 1]) plate(M.pale, 0.0034, [[-0.398, 0.044], [-0.366, 0.044 + s * 0.022], [-0.382, 0.044]], 0); });
+  gpPart(g, 'magazine', () => { oct(M.mid, 0.030, 0.030, 0.034, 0, -0.056, -0.050, 0, Math.PI / 2); for (const s of [-1, 1]) oct(M.brass, 0.012, 0.012, 0.004, s * 0.019, -0.056, -0.050, 0, Math.PI / 2); }, { x: 0, y: -0.028, z: -0.050 });
+  grip(-0.034, 0.024); plate(M.black, 0.036, [[0.102, 0.016], [0.186, 0.012], [0.196, -0.050], [0.170, -0.052], [0.132, -0.016], [0.098, -0.018]]);
+  bits.screws(0.0222, [[0.006, -0.108], [0.006, 0.074]], 0.0042); bits.grain(-0.034, 0.024, 0.0352); irons(0.076, 0.070, -0.100, 0.034, 0.034);
+  return finish(0.044, -0.450, 0.024); }
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -46483,7 +46574,7 @@ const weaponModels = [
   buildM4A1Default(),  // m4a1_arena
   buildLeverDefault(),  // lever
   buildVectorDefault(),  // vector
-  buildCrossbow(),  // crossbow
+  buildCrossbowDefault(),  // crossbow
   buildFlamethrowerDefault(),  // flamethrower
   buildGrenadeDefault(),  // grenade_launcher
   buildRailgunDefault(),  // railgun
@@ -46491,20 +46582,20 @@ const weaponModels = [
   buildFreezeGunDefault(),  // freeze_gun
   buildBoombow(),  // boombow
   buildRevolverDefault(),  // revolver
-  buildFlare(),  // flare
+  buildFlareDefault(),  // flare
   buildPistolDefault(),  // pistol
   buildShorty(),  // shorty
-  buildCycler(),  // cycler
+  buildCyclerDefault(),  // cycler
   buildHandCannonDefault(),  // hand_cannon
   buildThrowingKnives(),  // throwing_knives
-  buildTaser(),  // taser
+  buildTaserDefault(),  // taser
   buildM1Garand(),  // m1_garand
   buildPlasmaCarbine(),  // plasma_carbine
   buildArcRifle(),  // arc_rifle
   buildGravityDefault(),  // gravity_launcher
   buildPotatoDefault(),  // potato_cannon
   buildStickerBlaster(),  // sticker_blaster
-  buildHarpoonGun(),  // harpoon_gun
+  buildHarpoonDefault(),  // harpoon_gun
   buildMortarDefault(),  // mortar_rifle
   buildArcTorrent(),  // arc_torrent
   buildFireworkLauncher(),  // firework_launcher
@@ -46515,11 +46606,11 @@ const weaponModels = [
   buildCoilgun(),  // coilgun
   buildSmartSMG(),  // smart_smg
   buildAMRDefault(),  // amr
-  buildAirRifle(),  // air_rifle
+  buildAirRifleDefault(),  // air_rifle
   buildShockwaveLauncher(),  // shockwave_launcher
-  buildTwinAR(),  // twin_ar
+  buildTwinARDefault(),  // twin_ar
   // ── 😈 P2W primaries ─────────────────────────────────────────────────────
-  buildSwarmRifle(),  // swarm_rifle
+  buildSwarmDefault(),  // swarm_rifle
   buildStormCannon(),  // storm_cannon
   // ── 🔬 Tech / Physics primaries ──────────────────────────────────────────
   buildPrismLauncher(),  // prism_launcher
@@ -46534,19 +46625,19 @@ const weaponModels = [
   buildPinballLauncher(),  // pinball_launcher
   // ── New secondaries ────────────────────────────────────────────────────
   buildMachinePistolDefault(),  // machine_pistol
-  buildGatecrasher(),  // gatecrasher
+  buildGatecrasherDefault(),  // gatecrasher
   buildSawedOffDefault(),  // sawed_off
-  buildDartGun(),  // dart_gun
-  buildLaserPointer(),  // laser_pointer
+  buildDartGunDefault(),  // dart_gun
+  buildLaserPointerDefault(),  // laser_pointer
   // ── 3rd-batch secondaries ─────────────────────────────────────────────────
-  buildMachineRevolver(),  // machine_revolver
+  buildMachineRevolverDefault(),  // machine_revolver
   buildAutoRevolverDefault(),  // auto_revolver
   buildFrostBlaster(),  // frost_blaster
   // ── 🆕 Batch-4 secondaries (must match WEAPONS order) ──────────────────
   buildSnubRevolverDefault(),  // snub_revolver
   buildDuelistDefault(),  // duelist_pistol
   buildMauserDefault(),  // mauser
-  buildNailGun(),  // nail_gun
+  buildNailGunDefault(),  // nail_gun
   buildBoomstick(),  // boomstick
   buildSignalPistol(),  // signal_pistol
   buildThrowingAxes(),  // throwing_axes
@@ -46570,7 +46661,7 @@ const weaponModels = [
   buildMK44Default(),  // mk44
   buildXM7Default(),  // xm7
   buildBarrettDefault(),  // barrett
-  buildM134(),  // m134
+  buildM134Default(),  // m134
   buildMP7Default(),  // hkmp7
   buildP90Spec(),  // p90_spec
   // ── 🪖 ADMIN secondaries ─────────────────────────────────────────────────
@@ -46590,7 +46681,7 @@ const weaponModels = [
   buildCyroclasm(),  // cyroclasm
   buildContinuumDefault(),  // continuum
   buildStormBloom(),  // storm_bloom
-  buildChainGun(),  // chain_gun
+  buildChainGunDefault(),  // chain_gun
   buildGunslinger(),  // gunslinger
   buildJavelinLauncher(),  // javelin_launcher
   buildAkimbo(),  // akimbo
@@ -46604,10 +46695,10 @@ const weaponModels = [
   buildGravityCannon(),  // gravity_cannon
   buildThorncaster(),  // thorncaster
   buildM4Commando(),  // m4_commando
-  buildM12(),  // m12
+  buildM12Default(),  // m12
   buildMMGDefault(),  // mmg
   buildRadPulse(),
-  buildASMG9(),  // asmg9
+  buildASMG9Default(),  // asmg9
 ];
 function buildASMG9() {
   const g=new THREE.Group();
@@ -67826,6 +67917,23 @@ const HAND_PLACES = {
   vector:       { front: [-0.004, -0.056, -0.108] },     // the angled foregrip
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
   burst:        { front: [-0.004, -0.032, -0.165] },
+  air_rifle: { front: [-0.004, -0.050, -0.150] },
+  twin_ar: { front: [-0.004, -0.028, -0.160] },
+  swarm_rifle: { front: [-0.004, -0.028, -0.140] },
+  m12: { front: [-0.004, -0.028, -0.125] },
+  asmg9: { front: [-0.004, -0.028, -0.118] },
+  cycler: { front: [-0.004, -0.028, -0.145] },
+  gatecrasher: { front: [-0.004, -0.028, -0.150] },
+  crossbow: { front: [-0.004, -0.038, -0.110] },
+  harpoon_gun: { front: [-0.004, -0.030, -0.200] },
+  flare: { front: [-0.034, -0.062, 0.048] },
+  dart_gun: { front: [-0.034, -0.062, 0.048] },
+  taser: { front: [-0.034, -0.062, 0.048] },
+  laser_pointer: { front: [-0.034, -0.056, 0.036] },
+  nail_gun: { front: [-0.034, -0.060, 0.040] },
+  machine_revolver: { front: [-0.034, -0.062, 0.048] },
+  m134:         { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
+  chain_gun:    { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
   minigun:      { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },    // the spade grip and the carry handle
   gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
   amr:          { front: [-0.004, -0.036, -0.160] },
@@ -69724,7 +69832,8 @@ function buildGunSkinViewModel(skin) {
       rpg: () => classicOf('rpg', buildRPG), hand_cannon: () => classicOf('hand_cannon', buildHandCannon), m4a1_arena: () => classicOf('m4a1_arena', buildM4A1), mmg: () => classicOf('mmg', buildMMG),
       five_seven: () => classicOf('five_seven', buildFiveSeven), mauser: () => classicOf('mauser', buildMauser), sawed_off: () => classicOf('sawed_off', buildSawedOff), machine_pistol: () => classicOf('machine_pistol', buildMachinePistol),
       auto_revolver: () => classicOf('auto_revolver', buildAutoRevolver), snub_revolver: () => classicOf('snub_revolver', buildSnubRevolver), duelist_pistol: () => classicOf('duelist_pistol', buildDuelistPistol), desert_eagle: () => classicOf('desert_eagle', buildDesertEagle), m1911: () => classicOf('m1911', buildM1911), glock18: () => classicOf('glock18', buildGlock18), hkmp7: () => classicOf('hkmp7', buildHKMP7), xm7: () => classicOf('xm7', buildXM7), barrett: () => classicOf('barrett', buildBarrett), mg42: () => classicOf('mg42', buildMG42), continuum: () => classicOf('continuum', buildContinuum),
-      minigun: () => classicOf('minigun', () => buildMinigun()), gau19: () => classicOf('gau19', () => buildGAU19()), amr: () => classicOf('amr', () => buildAMR()), railgun: () => classicOf('railgun', () => buildRailgun()), flamethrower: () => classicOf('flamethrower', () => buildFlamethrower()), freeze_gun: () => classicOf('freeze_gun', () => buildFreezeGun()), mortar_rifle: () => classicOf('mortar_rifle', () => buildMortarRifle()), gravity_launcher: () => classicOf('gravity_launcher', () => buildGravityLauncher()), potato_cannon: () => classicOf('potato_cannon', () => buildPotatoCannon()), foam_cannon: () => classicOf('foam_cannon', () => buildFoamCannon()), bazooka: () => classicOf('bazooka', () => buildBazooka()), mk44: () => classicOf('mk44', () => buildMK44()) }[skin.weapon];
+      minigun: () => classicOf('minigun', () => buildMinigun()), gau19: () => classicOf('gau19', () => buildGAU19()), amr: () => classicOf('amr', () => buildAMR()), railgun: () => classicOf('railgun', () => buildRailgun()), flamethrower: () => classicOf('flamethrower', () => buildFlamethrower()), freeze_gun: () => classicOf('freeze_gun', () => buildFreezeGun()), mortar_rifle: () => classicOf('mortar_rifle', () => buildMortarRifle()), gravity_launcher: () => classicOf('gravity_launcher', () => buildGravityLauncher()), potato_cannon: () => classicOf('potato_cannon', () => buildPotatoCannon()), foam_cannon: () => classicOf('foam_cannon', () => buildFoamCannon()), bazooka: () => classicOf('bazooka', () => buildBazooka()), mk44: () => classicOf('mk44', () => buildMK44()),
+      air_rifle: () => classicOf('air_rifle', () => buildAirRifle()), twin_ar: () => classicOf('twin_ar', () => buildTwinAR()), swarm_rifle: () => classicOf('swarm_rifle', () => buildSwarmRifle()), m12: () => classicOf('m12', () => buildM12()), asmg9: () => classicOf('asmg9', () => buildASMG9()), cycler: () => classicOf('cycler', () => buildCycler()), gatecrasher: () => classicOf('gatecrasher', () => buildGatecrasher()), m134: () => classicOf('m134', () => buildM134()), chain_gun: () => classicOf('chain_gun', () => buildChainGun()), machine_revolver: () => classicOf('machine_revolver', () => buildMachineRevolver()), crossbow: () => classicOf('crossbow', () => buildCrossbow()), flare: () => classicOf('flare', () => buildFlare()), dart_gun: () => classicOf('dart_gun', () => buildDartGun()), taser: () => classicOf('taser', () => buildTaser()), laser_pointer: () => classicOf('laser_pointer', () => buildLaserPointer()), nail_gun: () => classicOf('nail_gun', () => buildNailGun()), harpoon_gun: () => classicOf('harpoon_gun', () => buildHarpoonGun()) }[skin.weapon];
     const stock = classic ? classic() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
