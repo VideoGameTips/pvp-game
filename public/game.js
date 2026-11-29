@@ -6742,8 +6742,8 @@ MAP_IDS.push(...TEN_MAP_IDS);
 const V1_MAP_IDS = ['zen_garden', 'shipbreak', 'reactor'];
 MAP_IDS.push(...V1_MAP_IDS);
 // 🆕 The maps are being remade: every map made before this is ARCHIVED (still built, never dealt), and every normal mode plays the new ones.
-// Until there are more, that is one blank grid arena. Add a new map's id here (and in server.js).
-const NEW_MAP_IDS = ['fresh_grid'];
+// Add each rebuilt map here (and in server.js); archived layouts stay out of rotation.
+const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard'];
 MAP_IDS.push(...NEW_MAP_IDS);
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
@@ -6754,14 +6754,14 @@ const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 function effectivePickedMap(modeId, map) {
   if (DUEL_ONLY_MAPS.has(map) && modeId !== '1v1' && modeId !== '2v2') return 'auto';
   if (ARCHIVED_MAP_IDS.has(map)) return 'auto';
-  if ((CONCEPT_MAP_IDS.includes(map) || TEN_MAP_IDS.includes(map) || V1_MAP_IDS.includes(map)) && !mapPoolForMode(modeId).includes(map)) return 'auto';
+  if ((CONCEPT_MAP_IDS.includes(map) || TEN_MAP_IDS.includes(map) || V1_MAP_IDS.includes(map) || NEW_MAP_IDS.includes(map)) && !mapPoolForMode(modeId).includes(map)) return 'auto';
   return map;
 }
 // 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
 const DUEL_SHARE_2V2 = 0.3;
-const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'nexus'];   // 10v10's own maps (public/trench-map.js, public/blockout-maps.js, public/nexus-map.js)
+const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];   // 10v10's own maps
 function mapPoolForMode(modeId) {
-  // Only the new maps are dealt (the older ones are archived). 10v10 plays the Trench Network (public/trench-map.js), every other mode the rest. Mirrored in server.js.
+  // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
   const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m]);
   if (modeId === '10v10' && big.length) return big;
   return NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m));
@@ -19340,6 +19340,191 @@ buildV1Concept('reactor',52,96,6,3,({box,ramp,deck,post,room,poi})=>{
 // 🆕 FRESH GRID: the blank arena every normal mode plays while the maps are being remade.
 buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [], macro: [], macroRamps: [] });
 _gridDress('fresh_grid');
+
+// Forge: the sheet specifies a 32 x 32 grid and a stepped, four-lobed footprint,
+// not per-block coordinates. Contiguous blocks are combined into static meshes.
+function buildForgeMap() {
+  const outline=[[-3,-16],[3,-16],[3,-13],[7,-13],[7,-12],[10,-12],
+    [10,-10],[12,-10],[12,-7],[13,-7],[13,-3],[16,-3],[16,3],
+    [13,3],[13,7],[12,7],[12,10],[10,10],[10,12],[7,12],[7,13],
+    [3,13],[3,16],[-3,16],[-3,13],[-7,13],[-7,12],[-10,12],
+    [-10,10],[-12,10],[-12,7],[-13,7],[-13,3],[-16,3],[-16,-3],
+    [-13,-3],[-13,-7],[-12,-7],[-12,-10],[-10,-10],[-10,-12],
+    [-7,-12],[-7,-13],[-3,-13]];
+  buildBlueprintMap('forge',32,32,{
+    rects:[[13,18,0,2],[9,22,3,3],[6,25,4,5],[4,27,6,8],[3,28,9,12],
+      [0,31,13,18],[3,28,19,22],[4,27,23,25],[6,25,26,27],[9,22,28,28],[13,18,29,31]],
+    spawnA:[16,2,2,.6],spawnB:[16,30,2,.6],
+  },({ramp})=>{
+    const block=(x,z,w,d,top,base=0)=>addMapBox('forge',x,(top+base)/2,z,w,top-base,d,0xffffff);
+    const deck=(x,z,w,d)=>block(x,z,w,d,4,3.5);
+    for(let i=0;i<outline.length;i++) {
+      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
+      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,6);
+    }
+    deck(0,0,8,8);
+    block(0,0,3,3,3.5);
+    // A hollow, rectangular tower above a walkable central platform.
+    for(const x of [-1.5,1.5])block(x,0,1,4,12,4);
+    block(0,0,2,4,6,4);block(0,0,2,4,12,10);
+    for(const side of [-1,1]) {
+      deck(0,side*9.5,16,3);deck(side*9.5,0,3,16);
+      deck(0,side*6,3,4);deck(side*6,0,4,3);
+      block(side*2,-side*7,2,1,2);
+      for(const end of [-1,1]) {
+        deck(side*9,end*9,2,2);
+        block(side*9,end*9,1,1,3.5);
+        block(side*4.5,end*10,2,2,1.5);
+        ramp(16+side*6,16+end,end>0?'S':'N',7,4,3);
+      }
+    }
+  });
+  MAP_POIS.forge=[['Central platform',0,3,4],['West ring',-9.5,0,4],
+    ['East ring',9.5,0,4],['North approach',0,-10,0],['South approach',0,10,0]];
+  MAP_GROUPS.forge.userData.forge={grid:1,outline,upperY:4,underpass:3.5};
+}
+buildForgeMap();
+
+// Alleys: 40 x 28 sheet, rotated so the long axis uses the existing team spawns.
+function buildAlleysMap() {
+  const outline=[[-4,-20],[4,-20],[4,-17],[14,-17],[14,17],[4,17],
+    [4,20],[-4,20],[-4,17],[-14,17],[-14,-17],[-4,-17]];
+  const doors=[];
+  buildBlueprintMap('alleys',28,40,{
+    rects:[[10,17,0,2],[0,27,3,36],[10,17,37,39]],
+    spawnA:[14,2,2,.6],spawnB:[14,38,2,.6],
+  },({ramp})=>{
+    const block=(x,z,w,d,top,base=0)=>addMapBox('alleys',x,(top+base)/2,z,w,top-base,d,0xffffff);
+    const deck=(x,z,w,d)=>block(x,z,w,d,4,3.5);
+    const wall=(x,z,span,axis)=>{
+      const gap=3,wing=(span-gap)/2;
+      for(const side of [-1,1]) {
+        const offset=side*(gap+wing)/2;
+        block(x+(axis==='x'?offset:0),z+(axis==='z'?offset:0),axis==='x'?wing:1,axis==='z'?wing:1,3.5);
+      }
+      block(x,z,axis==='x'?gap:1,axis==='z'?gap:1,3.5,3);
+      doors.push({x,z,axis,width:gap,height:3});
+    };
+    for(let i=0;i<outline.length;i++) {
+      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
+      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,6);
+    }
+    for(const side of [-1,1])for(const end of [-1,1]) {
+      const x=side*6.5,z=end*8;
+      for(const edge of [-1,1]) {
+        wall(x,z+edge*5,7,'x');wall(x+edge*3.5,z,10,'z');
+      }
+      deck(x,z,7.5,10.5);
+      block(side*10,-end*15,1.5,1,1.5);
+      // Offset the climbs: opposing ramps must not intersect in the main alley.
+      const rampZ=end*(side===end?11:5);
+      ramp(14-side*1.25,20+rampZ,side>0?'E':'W',4,4,2);
+    }
+    for(const side of [-1,1]) {
+      deck(0,side*8,6.5,3.5);
+      deck(side*6.5,0,3.5,6.5);
+    }
+    block(0,0,4,3,2.5);
+  });
+  MAP_POIS.alleys=[['West outer lane',-12,0,0],['East outer lane',12,0,0],
+    ['West roof crossing',-6.5,0,4],['East roof crossing',6.5,0,4],
+    ['North bridge',0,-8,4],['South bridge',0,8,4]];
+  MAP_GROUPS.alleys.userData.alleys={grid:1,outline,doors,upperY:4,underpass:3.5};
+}
+buildAlleysMap();
+
+// Citadel: the 48 x 40 sheet, with the long axis aligned to the team spawns.
+function buildCitadelMap() {
+  const outline=[[-4,-24],[4,-24],[4,-21],[8,-21],[8,-19],[12,-19],
+    [12,-17],[17,-17],[17,-4],[20,-4],[20,4],[17,4],[17,17],
+    [12,17],[12,19],[8,19],[8,21],[4,21],[4,24],[-4,24],
+    [-4,21],[-8,21],[-8,19],[-12,19],[-12,17],[-17,17],
+    [-17,4],[-20,4],[-20,-4],[-17,-4],[-17,-17],[-12,-17],
+    [-12,-19],[-8,-19],[-8,-21],[-4,-21]];
+  const doors=[];
+  buildBlueprintMap('citadel',40,48,{
+    rects:[[16,23,0,2],[12,27,3,4],[8,31,5,6],[3,36,7,19],
+      [0,39,20,27],[3,36,28,40],[8,31,41,42],[12,27,43,44],[16,23,45,47]],
+    spawnA:[20,2,2,.6],spawnB:[20,46,2,.6],
+  },({ramp})=>{
+    const block=(x,z,w,d,top,base=0)=>addMapBox('citadel',x,(top+base)/2,z,w,top-base,d,0xffffff);
+    const deck=(x,z,w,d)=>block(x,z,w,d,5,4.5);
+    const wall=(x,z,span,axis,gap=4)=>{
+      const wing=(span-gap)/2;
+      for(const side of [-1,1]) {
+        const offset=side*(gap+wing)/2;
+        block(x+(axis==='x'?offset:0),z+(axis==='z'?offset:0),axis==='x'?wing:1,axis==='z'?wing:1,4.5);
+      }
+      block(x,z,axis==='x'?gap:1,axis==='z'?gap:1,4.5,3.5);
+      doors.push({x,z,axis,width:gap,height:3.5});
+    };
+    for(let i=0;i<outline.length;i++) {
+      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
+      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,7);
+    }
+    for(const side of [-1,1]) {
+      wall(0,side*5,12,'x');wall(side*6,0,10,'z');
+      // The keep's climb passes below the side catwalk before reaching its roof.
+      ramp(20+side*11.25,24+side*3.5,side>0?'W':'E',5,5,2);
+      deck(side*11,0,3,18.5);
+      for(const end of [-1,1]) {
+        const x=side*11,z=end*12;
+        wall(x,z-3,6,'x',3);wall(x,z+3,6,'x',3);
+        wall(x+side*3,z,6,'z',3);
+        // This face carries the tower ramp; ground entry is through the other three faces.
+        block(x-side*3,z,1,6,4.5);
+        deck(x,z,6.5,6.5);
+        ramp(20+side*.75,24+z,side>0?'E':'W',7,5,2.5);
+        for(const dx of [-2,2])for(const dz of [-2,2])block(x+dx,z+dz,1,1,6.5,5);
+        block(side*6,end*17,2,2,1.5);
+      }
+    }
+    deck(0,0,12.5,10.5);
+    block(0,0,4,2,2.5);
+    for(const x of [-4,4])for(const z of [-3,3])block(x,z,1,1,7,5);
+  });
+  MAP_POIS.citadel=[['Keep roof',0,3,5],['West battlement',-11,0,5],
+    ['East battlement',11,0,5],['North approach',0,-17,0],['South approach',0,17,0]];
+  MAP_GROUPS.citadel.userData.citadel={grid:1,outline,doors,upperY:5,underpass:4.5};
+}
+buildCitadelMap();
+
+// Rail Yard: a 56 x 32 grid with three track lanes and raised loading routes.
+function buildRailYardMap() {
+  const outline=[[-6,-28],[6,-28],[6,-25],[13,-25],[13,-7],[16,-7],
+    [16,7],[13,7],[13,25],[6,25],[6,28],[-6,28],[-6,25],
+    [-13,25],[-13,7],[-16,7],[-16,-7],[-13,-7],[-13,-25],[-6,-25]];
+  buildBlueprintMap('rail_yard',32,56,{
+    rects:[[10,21,0,2],[3,28,3,20],[0,31,21,34],[3,28,35,52],[10,21,53,55]],
+    spawnA:[16,2,2.5,.6],spawnB:[16,54,2.5,.6],
+  },({ramp})=>{
+    const block=(x,z,w,d,top,base=0)=>addMapBox('rail_yard',x,(top+base)/2,z,w,top-base,d,0xffffff);
+    const deck=(x,z,w,d)=>block(x,z,w,d,4.5,4);
+    for(let i=0;i<outline.length;i++) {
+      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
+      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,7);
+    }
+    for(const x of [-8,0,8])for(const edge of [-1,1])block(x+edge*.75,0,.25,44,.25);
+    for(const side of [-1,1]) {
+      deck(side*9.5,0,4,32);
+      for(const end of [-1,1]) {
+        block(side*4.5,end*9.5,3,7,2);
+        block(side*11,end*12,.75,.75,4);
+        ramp(16+side*9.5,28+end*23,end>0?'N':'S',7,4.5,3);
+      }
+      block(side*11,-side*6,1.5,2,1);
+      block(side*12,0,1,1,8);
+    }
+    // Cargo tops retain standing headroom below each crossing.
+    block(0,0,5,3,2);
+    for(const z of [-10,0,10])deck(0,z,23,3);
+    block(0,0,25,1.5,8.5,8);
+  });
+  MAP_POIS.rail_yard=[['Gantry crossing',0,0,4.5],['West loading platform',-9.5,0,4.5],
+    ['East loading platform',9.5,0,4.5],['West track lane',-6.75,0,0],['East track lane',6.75,0,0]];
+  MAP_GROUPS.rail_yard.userData.railYard={grid:1,outline,upperY:4.5,underpass:4,crossings:[-10,0,10]};
+}
+buildRailYardMap();
 
 for (const id of GRID_MAP_IDS) _ap(id, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });   // a clear blue sky: no clouds, no weather, no sun disc
 function _duelMix(a, b, t) {
@@ -99670,6 +99855,10 @@ document.querySelectorAll('.diff-card').forEach(card => {
 
 // Map selector
 const MAP_DESCS = {
+  rail_yard: 'Rail Yard: medium-range white-grid track lanes, cargo cover, loading platforms and a raised gantry crossing.',
+  citadel: 'Citadel: medium-range white-grid courtyard, four towers and a central keep with open gates and rooftop routes.',
+  alleys: 'Alleys: close-range white-grid lanes, walk-through buildings and four connected rooftop bridges.',
+  forge: 'Forge: close-range white-grid arena with a hollow central tower, four ramps and a connected upper ring.',
   zen_garden: 'Zen Garden: white-grid courtyard, walk-through rooms and two connected balconies.',
   shipbreak: 'Shipbreak: white-grid ship layout with three deck lanes, cargo platforms and a high bridge.',
   reactor: 'Reactor: white-grid facility with a lower bypass and connected middle and upper catwalks.',

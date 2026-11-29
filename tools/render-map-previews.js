@@ -17,6 +17,16 @@ const W = 960, H = 600, OUT_W = 400, OUT_H = 250;
 // Hand-placed views for the maps whose corner is indoors, walled in, or has nothing to look at. { from: [x, y, z],
 // to: [x, y, z], fov } in metres. Everything else gets the computed corner.
 const VIEWS = {
+  legion: { from: [112, 136, 134], to: [0, 4, 0], fov: 58, far: 650 },
+  fortress: { from: [124, 150, 152], to: [0, 5, 0], fov: 58, far: 650 },
+  warfield: { from: [108, 136, 142], to: [0, 3, 0], fov: 58, far: 600 },
+  downtown: { from: [104, 140, 138], to: [0, 4, 0], fov: 58, far: 600 },
+  nexus: { from: [112, 132, 126], to: [0, 4, 0], fov: 58, far: 600 },
+  colosseum: { from: [102, 120, 112], to: [0, 3, 0], fov: 58, far: 600 },
+  rail_yard: { from: [38, 46, 43], to: [0, 2, 0], fov: 58 },
+  citadel: { from: [35, 43, 39], to: [0, 2.5, 0], fov: 58 },
+  alleys: { from: [30, 36, 33], to: [0, 2, 0], fov: 58 },
+  forge: { from: [25, 33, 28], to: [0, 2, 0], fov: 58 },
   zen_garden: { from: [40, 70, 50], to: [0, 2, 0], fov: 65 },
   shipbreak: { from: [42, 78, 54], to: [0, 2, 0], fov: 65 },
   reactor: { from: [37, 65, 45], to: [0, 2, 0], fov: 65 },
@@ -59,7 +69,7 @@ const VIEWS = {
         const b = MAP_BOUNDS[id], cols = MAP_COLLIDERS[id] || [];
         const R = Math.max(b.halfX, b.halfZ);
         const place = v => {
-          camera.fov = v.fov || 78; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+          camera.fov = v.fov || 78; camera.far = v.far || 200; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
           camera.position.set(...v.from); camera.lookAt(...v.to);
           scene.updateMatrixWorld(true);
         };

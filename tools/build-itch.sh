@@ -49,14 +49,16 @@ FILES=(index.html game.js fission-disc.js radiation.js chat.js i18n.js three.min
 
 FILES+=(lobby-case.js boss-arsenal.js battle-simulator.js battle-simulator.css tether-weapons.js swap-portals.js vesper-textures.js nova-textures.js ember-textures.js)
 FILES+=(field-utility-rules.js field-utilities.js)
+FILES+=(voxel-core.js voxel-maps.js map-maker.html map-maker.js)   # the map maker (voxel maps)
+FILES+=(trench-map.js)   # the 10v10 map
+FILES+=(blockout-maps.js)   # Highland Ridge, Scrapyard
+FILES+=(v5-maps.js)   # V5 large-team blockouts
+FILES+=(nexus-map.js)   # Nexus
+FILES+=(legion-map.js)   # Legion
 FILES+=(rank-core.js ranked.js)   # Ranked 1v1 / 2v2 (index.html loads both)
 FILES+=(rank-core.js ranked.js)
 FILES+=(raven-textures.js pixel-textures.js arena-character-textures.js)
 FILES+=(match-mvp.js match-mvp.css)
-FILES+=(voxel-core.js voxel-maps.js map-maker.html map-maker.js)   # the map maker (voxel maps)
-FILES+=(trench-map.js)   # the 10v10 map
-FILES+=(blockout-maps.js)   # Highland Ridge, Scrapyard
-FILES+=(nexus-map.js)   # Nexus
 FILES+=(damage-symbols.js damage-symbols.css)
 FILES+=(flame-rules.js flame-effects.js blackout-collection.js blackout-collection.css chronos-engine.js clockwork-requiem.js arsenal-remodels.js combat-visuals.js nightmare-ai.js collection-wraps.js impossible-skins.js impossible-round4.js impossible-round5.js hungry-garden.js)
 
