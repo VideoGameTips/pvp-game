@@ -4752,6 +4752,7 @@ const SAMPLE_FILES = {
   radPulse:  'sounds/rad-pulse.mp3',        // another take of the same prompt ("A single futuristic... #1"), half a second, loud from the first frame: the Rad Pulse
   thornCast: 'sounds/thorncaster.mp3',      // two seconds of something organic firing ("A single fantasy bio... #1", ElevenLabs): the Thorncaster, which only plays the first third
   gunslinger: 'sounds/gunslinger.mp3',     // "Exactly one stylized... #2" (ElevenLabs), three seconds with a long ring: the Gunslinger
+  twinBurst:  'sounds/twin-burst.mp3',     // "Exactly ONE futuristic..." (ElevenLabs), one shot: the Twin Burst plays it once for each of its two bullets
   retroRail:      'sounds/retro-rail.mp3',      // three takes of "A single retro-futur..." (ElevenLabs): the Railgun,
   retroEnergy:    'sounds/retro-energy.mp3',    // the Energy Rifle,
   retroContinuum: 'sounds/retro-continuum.mp3', // and the Continuum
@@ -4854,6 +4855,9 @@ const WEAPON_SAMPLES = {
   // the Gunslinger: a recording of its own, played once a pull (every 700 ms), so the long ring is cut at 0.80 s. Gain 0.184 plays it
   // as loud as the take it replaced (-28 dBFS over the cut).
   gunslinger:       { file: 'gunslinger', gain: 0.184, from: 0.00, len: 0.80, fade: 0.35, rate: [1.0, 1.0] },
+  // the Twin Burst: one shot in the clip, so each bullet of the pair plays it (80 ms apart). Half as loud as usual (-29 dBFS)
+  // because the two copies stack.
+  twin_burst:       { file: 'twinBurst', gain: 0.178, from: 0.00, len: 0.55, fade: 0.25, rate: [1.0, 1.0] },
   // the blast ("A single blast from ..." #4) is Storm Bloom's sound, and nobody's else but the hyper-elemental guns (Andy): the Storm Cannon, a slow lightning gun that is out of the shop, plays it lower. The fast elemental
   // guns (Freeze Gun, Frost Blaster, Flamethrower, Hellfire) fire every 35-110 ms: a 2 s blast on each shot would pile up, so they keep their own sound until a short cut of it is wanted.
   cyroclasm:        { file: 'cryo',      gain: 0.178, from: 0.00, len: 0.30, fade: 0.15, rate: [1.0, 1.0] },   // (a shot every 60 ms, so a short cut: as loud as the SMGs)
