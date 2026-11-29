@@ -66801,6 +66801,9 @@ function attachViewHands(root) {
   // needs it, and hidden again the moment the reload is over.
   if (pistolish) front.visible = false;
 
+  // A model that says where it is held (HAND_PLACES): the spots worked out above are guesses, and on these they landed on magazines, bipods or thin air.
+  const held = root.userData.hands;
+  if (held) { if (held.rear) rear.position.fromArray(held.rear); if (held.front) front.position.fromArray(held.front); }
   root._hands = {
     hideFront: pistolish,
     rear, front,
@@ -67182,6 +67185,23 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
   ensureWeaponAimingSight(m,sightWeaponId);
   return m;
 }
+// Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
+const HAND_PLACES = {
+  ak20:         { rear: [0.004, -0.092, 0.112], front: [-0.004, -0.036, -0.190] },
+  m4_commando:  { rear: [0.004, -0.090, 0.112], front: [-0.004, -0.040, -0.200] },
+  cyroclasm:    { rear: [0.004, -0.058, 0.082], front: [-0.004, -0.030, -0.170] },
+  storm_bloom:  { rear: [0.004, -0.064, 0.082], front: [-0.004, -0.058, -0.140] },
+  energy_rifle: { rear: [0.004, -0.058, 0.082], front: [-0.004, -0.044, -0.170] },
+  swap_gun:     { rear: [0.004, -0.048, 0.070], front: [-0.004, -0.062, -0.150] },
+  sg8:          { front: [-0.004, -0.040, -0.165] },     // round the pump
+  srx:          { front: [-0.004, -0.028, -0.200] },     // the handguard, behind the bipod
+  rpd:          { front: [-0.004, -0.032, -0.168] },     // the handguard, ahead of the drum
+  mp40:         { front: [-0.004, -0.034, -0.118] },     // the ribbed forend, ahead of the magazine
+  p90:          { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
+  vector:       { front: [-0.004, -0.056, -0.108] },     // the angled foregrip
+  paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
+};
+WEAPONS.forEach((w, i) => { if (HAND_PLACES[w.id] && weaponModels[i]) weaponModels[i].userData.hands = HAND_PLACES[w.id]; });
 weaponModels.forEach((m, i) => {
   prepViewModel(m, WEAPONS[i] && WEAPONS[i].id);
   window.PVE_WEAPON_FINISH?.detail(m, WEAPONS[i]?.id);
