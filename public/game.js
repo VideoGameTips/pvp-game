@@ -49118,34 +49118,74 @@ function buildLightsabre() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildRiotShield() {
+function buildRiotShield(glow = 0xff981c) {
+  // 🛡️ A low-poly riot shield: a tall eight-cornered slab of dark armour with a window near the top, a faceted boss down the front, a steel rim
+  // with lit strips on all four sides, and on the back (the side you see) two bound hand grips and a buckled strap.
   const g = new THREE.Group();
-  const shellMat   = new THREE.MeshLambertMaterial({ color: 0x2255aa, transparent: true, opacity: 0.75 });
-  const frameMat   = new THREE.MeshLambertMaterial({ color: 0x333a44 });
-  const viewportMat= new THREE.MeshBasicMaterial({ color: 0x88ccff, transparent: true, opacity: 0.50 });
-  const gripMat    = new THREE.MeshLambertMaterial({ color: 0x222222 });
-  // Main shield face (wide and tall)
-  const face = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.30, 0.016), shellMat);
-  g._satchelSurface = face;
-  face.position.set(-0.04, 0, -0.10); g.add(face);
-  // Outer frame border
-  const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.30, 0.022), frameMat);
-  frameL.position.set(-0.223, 0, -0.10); g.add(frameL);
-  const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.30, 0.022), frameMat);
-  frameR.position.set(0.143, 0, -0.10); g.add(frameR);
-  const frameT = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.014, 0.022), frameMat);
-  frameT.position.set(-0.04, 0.157, -0.10); g.add(frameT);
-  const frameB = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.014, 0.022), frameMat);
-  frameB.position.set(-0.04, -0.157, -0.10); g.add(frameB);
-  // Transparent viewport window
-  const viewport = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.095, 0.012), viewportMat);
-  viewport.position.set(-0.04, 0.055, -0.097); g.add(viewport);
-  // Center grip handle
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.140, 0.018), gripMat);
-  grip.position.set(0.055, 0, 0.025); g.add(grip);
-  // Forearm strap
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.080, 0.018, 0.014), gripMat);
-  strap.position.set(0.010, -0.055, 0.022); g.add(strap);
+  const body = new THREE.Group(); body.position.x = -0.04; g.add(body);                          // it hangs a little left of the hand
+  const plate = lpSteel(0x37353f, 0.50, 0.55), face = lpSteel(0x413f49, 0.46, 0.58), rim = lpSteel(0x55525d, 0.40, 0.68), trim = lpSteel(0x7d7a86, 0.34, 0.72);
+  const back = lpSteel(0x24232a, 0.70, 0.20), wrap = gpFinish(0x2b2933, 0.74, 0.08, 'polymer'), strap = gpFinish(0x17161c, 0.86, 0.02, 'polymer'); wrap.flatShading = true;
+  const light = lpLight(body, glow);
+  const W = 0.150, T = 0.160, B = -0.345;
+  const octagon = (inset = 0, cut = 0.040) => { const w = W - inset, t = T - inset, b = B + inset, c = Math.max(0.008, cut - inset * 0.4); return [[-w + c, t], [w - c, t], [w, t - c], [w, b + c], [w - c, b], [-w + c, b], [-w, b + c], [-w, t - c]]; };
+  const window_ = (grow = 0) => { const x = 0.095 + grow, hi = 0.128 + grow, lo = 0.050 - grow; return [[-x + 0.016, hi], [x - 0.016, hi], [x, hi - 0.016], [x, lo + 0.012], [x - 0.016, lo], [-x + 0.016, lo], [-x, lo + 0.012], [-x, hi - 0.016]]; };
+  const path = (T_, pts) => { const p = new T_(); pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath(); return p; };
+  const slab = (mat, outline, hole, z0, z1, bevel = 0.0022) => {                                  // an [x, y] outline, maybe holed, from z0 to z1
+    const shape = path(THREE.Shape, outline); if (hole) shape.holes = [path(THREE.Path, hole)];
+    const b = Math.min(bevel, (z1 - z0) * 0.3);
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1 }), mat);
+    m.position.z = z0 + b; m.castShadow = true; body.add(m); return m;
+  };
+  const box = (mat, w, h, d, x, y, z, rz = 0) => gpBox(body, mat, w, h, d, x, y, z, 0, 0, rz);
+  const stud = (x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0048, 0.003, 8), trim); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); body.add(m); };
+  // ── the slab and its rim (front is -z)
+  slab(plate, octagon(), window_(), -0.108, -0.094);
+  slab(rim, octagon(), octagon(0.024), -0.118, -0.106, 0.004);
+  // the boss: a ridged, tapering plate under the window
+  {
+    const at = [[0.030, 0.070, -0.114, 0.088], [-0.095, 0.092, -0.130, 0.112], [-0.268, 0.072, -0.117, 0.090]], pos = [];
+    const ring = ([y, wf, zf, wb]) => [[-wb, y, -0.107], [-wf, y, zf], [wf, y, zf], [wb, y, -0.107]];
+    const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d), r = at.map(ring);
+    for (let i = 0; i + 1 < r.length; i++) for (let k = 0; k < 3; k++) quad(r[i][k], r[i + 1][k], r[i + 1][k + 1], r[i][k + 1]);
+    quad(r[0][0], r[0][1], r[0][2], r[0][3]); quad(r[2][3], r[2][2], r[2][1], r[2][0]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); geo.computeVertexNormals();
+    const mat = face.clone(); mat.side = THREE.DoubleSide; mat.flatShading = true;
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; body.add(m);
+  }
+  box(back, 0.184, 0.0028, 0.0016, 0, -0.095, -0.1305);
+  for (const s of [-1, 1]) { stud(s * 0.060, 0.018, -0.1165); stud(s * 0.062, -0.252, -0.1195); stud(s * 0.112, T - 0.012, -0.119); stud(s * 0.112, B + 0.012, -0.119); }
+  // ── the window: a raised frame, dark glass you can see through, two glints
+  slab(rim, window_(0.016), window_(), -0.123, -0.106, 0.004);
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(path(THREE.Shape, window_(0.002))), new THREE.MeshStandardMaterial({ color: 0x6f8ea8, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
+  glass.position.z = -0.104; body.add(glass);
+  const glint = new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  for (const [x, w] of [[-0.040, 0.016], [-0.014, 0.006]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.086), glint); m.position.set(x, 0.089, -0.1055); m.rotation.z = -0.62; body.add(m); }
+  // ── the lights: top, bottom, and a housing on each side
+  box(back, 0.096, 0.017, 0.008, 0, T - 0.012, -0.119); light.box(0.074, 0.0074, 0.003, 0, T - 0.012, -0.1238);
+  slab(trim, [[-0.066, B + 0.003], [0.066, B + 0.003], [0.050, B + 0.034], [-0.050, B + 0.034]], null, -0.124, -0.114, 0.003); light.box(0.072, 0.0115, 0.003, 0, B + 0.017, -0.1252);
+  for (const s of [-1, 1]) {
+    const side = pts => pts.map(([x, y]) => [s * x, y]);
+    slab(trim, side([[W - 0.032, -0.002], [W - 0.012, 0.018], [W + 0.011, 0.007], [W + 0.011, -0.150], [W - 0.012, -0.163], [W - 0.032, -0.150]]), null, -0.126, -0.104, 0.004);
+    slab(light.core, side([[W - 0.017, -0.006], [W - 0.003, 0.002], [W - 0.003, -0.136], [W - 0.017, -0.145]]), null, -0.1285, -0.125, 0.001);
+    slab(light.bloom, side([[W - 0.020, -0.003], [W, 0.006], [W, -0.139], [W - 0.020, -0.149]]), null, -0.130, -0.1245, 0.001);
+    light.box(0.0024, 0.108, 0.0070, s * (W + 0.0118), -0.072, -0.115);
+    stud(s * (W - 0.022), -0.150, -0.1275);
+  }
+  // ── the back: rim, a sunk panel, the window's frame, two grips and the strap
+  slab(rim, octagon(), octagon(0.018), -0.095, -0.083, 0.0035);
+  const panel = slab(back, [[-0.106, 0.030], [0.106, 0.030], [0.118, 0.016], [0.118, -0.282], [0.096, -0.306], [-0.096, -0.306], [-0.118, -0.282], [-0.118, 0.016]], null, -0.095, -0.086);
+  g._satchelSurface = panel;                                                                     // where a satchel charge sticks
+  slab(plate, window_(0.014), window_(), -0.095, -0.087, 0.003);
+  for (const y of [-0.005, -0.170]) {
+    for (const x of [-0.020, 0.134]) { box(rim, 0.019, 0.048, 0.040, x - 0.002, y, -0.067); box(trim, 0.021, 0.052, 0.007, x - 0.002, y, -0.0455); stud(x - 0.002, y + 0.016, -0.0415); stud(x - 0.002, y - 0.016, -0.0415); }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.0108, 0.0108, 0.142, 8), wrap); bar.rotation.z = Math.PI / 2; bar.position.set(0.056, y, -0.056); bar.castShadow = true; body.add(bar);
+    for (let i = 0; i < 9; i++) for (const t of [-1, 1]) box(strap, 0.0022, 0.0232, 0.0232, 0.000 + i * 0.014 + t * 0.002, y, -0.056, t * 0.45);
+  }
+  box(strap, 0.252, 0.024, 0.004, 0, -0.252, -0.0835);
+  box(trim, 0.042, 0.031, 0.007, 0.040, -0.252, -0.0795); box(strap, 0.024, 0.017, 0.002, 0.040, -0.252, -0.0755); box(rim, 0.006, 0.033, 0.009, 0.014, -0.252, -0.0795);
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  g.userData.handAt = [0.052, -0.005, -0.056];                                                   // the upper grip
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
@@ -54374,7 +54414,9 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
 const WORLD_GUN_SCALE = 1.9;   // see the end of makeBotWeaponProp
 function makeBotWeaponProp(weaponId) {
   if (weaponId === 'riot_shield') {
-    const g = buildRiotShield(); g.position.set(0,0,0); g.scale.set(3.2,4.4,3.2); return g;
+    const g = buildRiotShield(); g.position.set(0,0,0); g.scale.set(3.6,2.7,3.2);
+    g.children.forEach(c => { c.position.y += 0.092; });                          // it is tall: carried by its middle
+    return g;
   }
   if (weaponId === 'satchel') {
     const g = buildSatchel(); g.position.set(0,0,0); g.scale.setScalar(WORLD_GUN_SCALE); return g;
@@ -67138,6 +67180,7 @@ function attachEquipmentHands(model, item, support = false) {
       });
       if (handle) { handle.box.getCenter(grip); grip.z += 0.012; }
     }
+    if (model.userData.handAt) grip.fromArray(model.userData.handAt);             // a model that says where it is held
     const supports = {
       sledge: [0,0,0.06], spear: [0,0,-0.04],
       chainsaw: [-0.025,0.055,0.055], scythe: [0,0,-0.06],
@@ -92808,6 +92851,7 @@ function loop() {
   if (!THEATER.active) {
     const hidden = viewCamera !== camera ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
     hidden.forEach(o => { o.visible = false; });
+    try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
     try { renderer.render(scene, viewCamera); }
     finally { hidden.forEach(o => { o.visible = true; }); }
   }

@@ -14,7 +14,7 @@
   const GROUND_END = 900;
   let boost = 1, boostUntil = 0, lastHop = 0;
   const EYE = 1.65;                                            // the eye is this far above the feet
-  const COLORS = [0xff8a22, 0x2a8cff];
+  const COLORS = [0xff8f1c, 0x179bff];
   const owners = new Map();                                    // ownerId -> [portal, portal], oldest first
   let exitLock = null, lockUntil = 0;                          // the portal I just came out of: it cannot send me straight back
   const live = () => gameStarted && !isDead && !countdownActive && !match?.over;
@@ -23,34 +23,114 @@
 
   // Drawn over whatever it lies on: pulled forward in depth, so the painted floors, rugs and road strips some maps lay a few
   // centimetres above the ground cannot swallow a portal; and drawn late, after the other see-through things.
-  const glow = (color, opacity) => new THREE.MeshBasicMaterial({
+  const glow = (color, opacity, extra) => new THREE.MeshBasicMaterial(Object.assign({
     color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, extra));
+  // The throat: dark streaks winding inward, and in the middle the view out of the other portal.
+  const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+  const throat = () => new THREE.ShaderMaterial({
+    transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    uniforms: { tint: { value: new THREE.Color() }, time: { value: 0 }, fade: { value: 1 }, paired: { value: 0 }, through: { value: 0 }, view: { value: blank }, screen: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform vec3 tint; uniform float time, fade, paired, through; uniform sampler2D view; uniform vec2 screen; varying vec2 vAt;
+      void main() {
+        float r = length(vAt), a = atan(vAt.y, vAt.x);
+        float swirl = 0.5 + 0.5 * sin(a * 3.0 + r * 7.0 - time * 2.2) * sin(a * 5.0 - r * 11.0 + time * 1.3);
+        float streak = pow(0.5 + 0.5 * sin(a * 6.0 + r * 13.0 - time * 3.1), 5.0);
+        float rim = smoothstep(0.34, 0.90, r);
+        vec3 wall = tint * (0.025 + 0.34 * swirl * rim + 0.85 * streak * rim * rim);
+        vec3 beyond = through > 0.5 ? texture2D(view, gl_FragCoord.xy / screen).rgb : tint * (0.03 + 0.12 * swirl);
+        float hole = 1.0 - smoothstep(0.40, 0.74, r + 0.08 * sin(a * 4.0 - time * 1.7 + r * 9.0));
+        vec3 col = mix(wall, beyond + tint * 0.55 * streak * smoothstep(0.24, 0.62, r), hole);
+        gl_FragColor = vec4(col, fade * mix(0.72, 1.0, paired));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  // A ragged ring of facets, each its own brightness.
+  function facets(n, inner, outer, jitter, low, high, seed) {
+    let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const A = [], B = [], pos = [], col = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i + rnd() * 0.5) / n * Math.PI * 2, b = a + (rnd() - 0.5) * 0.22, ri = inner + (rnd() - 0.5) * jitter, ro = outer + (rnd() - 0.5) * jitter;
+      A.push([Math.cos(a) * ri, Math.sin(a) * ri]); B.push([Math.cos(b) * ro, Math.sin(b) * ro]);
+    }
+    const tri = (...points) => { const k = low + rnd() * (high - low); for (const p of points) { pos.push(p[0], p[1], 0); col.push(k, k, k); } };
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(A[i], B[i], B[j]); tri(A[i], B[j], A[j]); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return geo;
+  }
+  // light that fades from the middle band to nothing
+  function haze(r0, r1, strength, inside) {
+    const geo = new THREE.RingGeometry(r0, r1, 36, 1), at = geo.attributes.position, col = [];
+    for (let i = 0; i < at.count; i++) { const r = Math.hypot(at.getX(i), at.getY(i)), k = (Math.abs(r - (inside ? r1 : r0)) < 0.01 ? strength : 0); col.push(k, k, k); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return geo;
+  }
   function build(color, flat) {
     const g = new THREE.Group();
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), glow(color, 0.5));
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), glow(color, 0.95));
-    ring.position.z = 0.01;
-    disc.renderOrder = ring.renderOrder = 998;
-    g.add(disc, ring);
+    const seed = 1 + Math.floor(Math.random() * 100000);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.93, 40), throat()); disc.renderOrder = 996; g.add(disc);
+    const parts = [];
+    const layer = (geo, z, opacity, white = 0) => { const m = new THREE.Mesh(geo, glow(color, opacity, { vertexColors: true })); m.position.z = z; m.renderOrder = 998; m.userData.white = white; m.userData.base = opacity; g.add(m); parts.push(m); return m; };
+    g._outer = layer(facets(18, 0.86, 1.01, 0.10, 0.55, 1.15, seed), 0.012, 0.95);
+    g._under = layer(facets(15, 0.74, 0.95, 0.19, 0.08, 0.42, seed + 7), 0.008, 0.75);
+    g._hot = layer(facets(20, 0.905, 0.955, 0.075, 0.40, 0.95, seed + 19), 0.016, 0.75, 0.34);
+    layer(haze(0.97, 1.24, 0.30), 0.004, 0.70); layer(haze(0.62, 0.92, 0.28, true), 0.006, 0.75);
+    // diamonds thrown off the edge
+    const diamond = new THREE.BufferGeometry(); diamond.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 0, -0.7, 0, 0, 0, -1, 0, 0, 1, 0, 0, -1, 0, 0.7, 0, 0], 3));
+    const bits = new THREE.Group(); g.add(bits);
+    g._bits = [...Array(14)].map((_, i) => {
+      const m = new THREE.Mesh(diamond, glow(color, 1)); m.renderOrder = 998; m.userData.white = 0.06; m.userData.base = 1;
+      m.userData.at = [i / 14 * Math.PI * 2 + Math.random() * 0.35, 1.14 + Math.random() * 0.24, 0.040 + Math.random() * 0.060, Math.random() * 6.3];
+      bits.add(m); parts.push(m); return m;
+    });
     if (flat) {                                               // a hole in the floor is hard to see edge-on and from far away: it gets a beam of light
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.8, 28, 1, true), glow(color, 0.16));
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.8, 28, 1, true), glow(color, 0.12));
       beam.rotation.x = Math.PI / 2; beam.position.z = 0.9; beam.renderOrder = 997;
       g.add(beam); g._beam = beam;
       g.scale.set(FLAT_R, FLAT_R, 1);
     } else g.scale.set(HALF_W, HALF_H, 1);
-    g._disc = disc; g._ring = ring;
+    g._disc = disc; g._parts = parts;
     return g;
   }
+  // The light a wall portal spills onto the floor in front of it.
+  function spill(p) {
+    let ground = NaN;
+    try { ground = getGroundEyeY(p.pos.x + p.n.x * 0.6, p.pos.z + p.n.z * 0.6, p.pos.y + 0.4) - PLAYER_EYE_HEIGHT; } catch (e) {}
+    if (!(ground > -1000) || p.pos.y - HALF_H - ground > 0.9) return null;
+    const geo = new THREE.CircleGeometry(1, 28), col = [];
+    for (let i = 0; i < geo.attributes.position.count; i++) { const k = i ? 0 : 1; col.push(k, k, k); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const m = new THREE.Mesh(geo, glow(0xffffff, 0.5, { vertexColors: true }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(p.n.x, p.n.z); m.scale.set(HALF_W * 1.7, 1.15, 1);
+    m.position.set(p.pos.x + p.n.x * 0.55, ground + 0.025, p.pos.z + p.n.z * 0.55); m.renderOrder = 997; scene.add(m); return m;
+  }
+  const WHITE = new THREE.Color(0xffffff);
   function paint(p, i) {
-    p.group._disc.material.color.setHex(COLORS[i]);
-    p.group._ring.material.color.setHex(COLORS[i]);
-    if (p.group._beam) p.group._beam.material.color.setHex(COLORS[i]);
+    const tint = new THREE.Color(COLORS[i]);
+    p.group._disc.material.uniforms.tint.value.copy(tint);
+    for (const m of p.group._parts) m.material.color.copy(tint).lerp(WHITE, m.userData.white || 0);
+    if (p.group._beam) p.group._beam.material.color.copy(tint);
+    if (p.spill) p.spill.material.color.copy(tint);
+  }
+  function animate(p, now, fade, paired) {
+    const g = p.group, t = now / 1000 + (p.born % 1000) / 160, live = paired ? 1 : 0.55, u = g._disc.material.uniforms;
+    u.time.value = t; u.fade.value = fade; u.paired.value = paired ? 1 : 0;
+    g._outer.rotation.z = t * 0.35; g._under.rotation.z = -t * 0.62; g._hot.rotation.z = t * 0.55;
+    const pulse = 0.88 + 0.12 * Math.sin(t * 5.5);
+    for (const m of g._parts) m.material.opacity = m.userData.base * fade * live * pulse;
+    for (const m of g._bits) {
+      const [a, r, size, phase] = m.userData.at, turn = a + t * 0.22, out = r + 0.07 * Math.sin(t * 1.7 + phase);
+      m.position.set(Math.cos(turn) * out, Math.sin(turn) * out, 0.02 + 0.03 * Math.sin(t * 2 + phase));
+      m.rotation.z = turn - Math.PI / 2 + 0.5; m.scale.setScalar(size * (0.65 + 0.35 * Math.sin(t * 3.2 + phase)));
+    }
+    if (g._beam) g._beam.material.opacity = (paired ? 0.13 : 0.06) * fade;
+    if (p.spill) p.spill.material.opacity = 0.30 * fade * live * pulse;
   }
   function dispose(p) {
     if (exitLock === p) exitLock = null;
     p.group.removeFromParent();
     p.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    if (p.spill) { p.spill.removeFromParent(); p.spill.geometry.dispose(); p.spill.material.dispose(); p.spill = null; }
   }
   function drop(ownerId) {
     for (const p of owners.get(ownerId) || []) dispose(p);
@@ -76,6 +156,7 @@
     scene.add(group);
     const p = { owner: ownerId, kind, pos: new THREE.Vector3(x, y, z), n, t: flat ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-n.z, 0, n.x),
       born: performance.now(), epoch: matchEpoch, group };
+    if (!flat) p.spill = spill(p);
     list.push(p);
     list.forEach(paint);
     owners.set(ownerId, list);
@@ -238,10 +319,7 @@
       for (const p of list.slice()) {
         if (p.epoch !== matchEpoch || now - p.born > LIFE) { dispose(p); list.splice(list.indexOf(p), 1); continue; }
         const left = LIFE - (now - p.born), fade = left < 3000 ? left / 3000 : 1;
-        const pulse = 0.5 + 0.12 * Math.sin(now / 160 + p.born);
-        p.group._disc.material.opacity = (partner(p) ? pulse : pulse * 0.45) * fade;   // a portal with no partner yet is dim
-        p.group._ring.material.opacity = 0.95 * fade;
-        if (p.group._beam) p.group._beam.material.opacity = (partner(p) ? 0.16 : 0.07) * fade;
+        animate(p, now, fade, !!partner(p));                                  // a portal with no partner yet is dim
       }
       if (!list.length) owners.delete(id); else list.forEach(paint);
     }
@@ -254,11 +332,68 @@
     hopBots(now);
   }
 
+  // ── Seeing through ────────────────────────────────────────────────────────
+  // Before the frame is drawn, the world is drawn again from behind the other portal, into a half-size picture that the throat shows. Only the two
+  // nearest linked portals you can actually see get one, and when both do they take turns, so it costs one extra, smaller view a frame.
+  const views = [], eyeCam = new THREE.PerspectiveCamera(), flip = new THREE.Matrix4().makeRotationY(Math.PI), UNIT = new THREE.Vector3(1, 1, 1);
+  eyeCam.matrixAutoUpdate = false;
+  const frustum = new THREE.Frustum(), clipTo = new THREE.Plane(), screen = new THREE.Vector2();
+  let frames = 0, lastCall = 0, pace = 16;                    // pace: how long frames have been taking, in ms
+  function drawView(cam, from, to, target) {
+    const A = new THREE.Matrix4().compose(from.pos, from.group.quaternion, UNIT), B = new THREE.Matrix4().compose(to.pos, to.group.quaternion, UNIT);
+    eyeCam.matrix.copy(B).multiply(flip).multiply(A.invert()).multiply(cam.matrixWorld);          // where I would be, if the other portal were this one
+    eyeCam.matrixWorld.copy(eyeCam.matrix); eyeCam.matrixWorldInverse.copy(eyeCam.matrix).invert();
+    eyeCam.projectionMatrix.copy(cam.projectionMatrix);
+    // cut away everything behind the far portal (the wall it is on, and what is behind that): the near plane is tilted to lie on it
+    clipTo.setFromNormalAndCoplanarPoint(to.n, to.pos.clone().addScaledVector(to.n, 0.05)).applyMatrix4(eyeCam.matrixWorldInverse);
+    if (clipTo.constant < 0) {
+      const P = eyeCam.projectionMatrix.elements, c = new THREE.Vector4(clipTo.normal.x, clipTo.normal.y, clipTo.normal.z, clipTo.constant);
+      const q = new THREE.Vector4((Math.sign(c.x) + P[8]) / P[0], (Math.sign(c.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]);
+      c.multiplyScalar(2 / c.dot(q)); P[2] = c.x; P[6] = c.y; P[10] = c.z + 1; P[14] = c.w;
+    }
+    eyeCam.projectionMatrixInverse.copy(eyeCam.projectionMatrix).invert();
+    const hidden = [];
+    for (const list of owners.values()) for (const p of list) for (const o of [p.group, p.spill]) if (o && o.visible) { o.visible = false; hidden.push(o); }   // (a portal cannot be drawn into its own picture)
+    const held = camera.visible, shadows = renderer.shadowMap.autoUpdate, was = renderer.getRenderTarget();
+    camera.visible = false; renderer.shadowMap.autoUpdate = false;                                // not my gun, and the shadows are already made
+    try { renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eyeCam); }
+    finally { renderer.setRenderTarget(was); camera.visible = held; renderer.shadowMap.autoUpdate = shadows; for (const o of hidden) o.visible = true; }
+  }
+  function renderViews(cam) {
+    if (!owners.size || !gameStarted || (typeof KILLCAM !== 'undefined' && KILLCAM.active)) return;
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const eye = cam.getWorldPosition(new THREE.Vector3()), wanted = [];
+    renderer.getDrawingBufferSize(screen);
+    for (const list of owners.values()) for (const p of list) {
+      const u = p.group._disc.material.uniforms, to = partner(p);
+      u.through.value = 0; u.view.value = blank; u.screen.value.copy(screen);
+      const far = eye.distanceTo(p.pos);
+      if (to && far < 40 && eye.clone().sub(p.pos).dot(p.n) > 0.02 && frustum.intersectsSphere(new THREE.Sphere(p.pos, 1.3))) wanted.push({ far, p, to });
+    }
+    wanted.sort((a, b) => a.far - b.far); wanted.length = Math.min(wanted.length, 2);
+    frames++;
+    const now = performance.now();
+    if (lastCall && now - lastCall < 200) pace += (now - lastCall - pace) * 0.05;
+    lastCall = now;
+    const every = pace > 30 ? 3 : pace > 22 ? 2 : 1;                                             // a machine that is struggling redraws the view less often
+    const scale = Math.min('ontouchstart' in window ? 0.35 : 0.5, 960 / Math.max(1, screen.x));
+    const w = Math.max(2, Math.round(screen.x * scale)), h = Math.max(2, Math.round(screen.y * scale));
+    wanted.forEach(({ p, to }, i) => {
+      let target = views[i];
+      if (!target) { target = views[i] = new THREE.WebGLRenderTarget(w, h); target.texture.colorSpace = THREE.SRGBColorSpace; }
+      if (target.width !== w || target.height !== h) { target.setSize(w, h); target.shows = null; }
+      const due = frames % every === 0 && (wanted.length === 1 || Math.floor(frames / every) % 2 === i);
+      if (target.shows !== p || due) { drawView(cam, p, to, target); target.shows = p; }
+      const u = p.group._disc.material.uniforms; u.view.value = target.texture; u.through.value = 1;
+    });
+  }
+
   socket.on('swapPortal', d => {
     if (!d || d.ownerId === myId || !gameStarted) return;
     if (![d.x, d.y, d.z, d.nx, d.nz].every(Number.isFinite)) return;
     open(d.ownerId, d.x, d.y, d.z, d.nx, Number.isFinite(d.ny) ? d.ny : 0, d.nz);
   });
   socket.on('playerLeft', id => drop(id));
-  window.PVP_SWAP_PORTALS = { place, step, clear, speedMult };
+  window.PVP_SWAP_PORTALS = { place, step, clear, speedMult, renderViews };
 })();
