@@ -1596,8 +1596,8 @@ const GAME_MODE_CONFIGS = {
   '2v2':   { type: 'elim', allies: 1, enemies: 2,  winsNeeded: 4, roundTimeLimit: 60 },
   '3v3':   { type: 'elim', allies: 2, enemies: 3,  winsNeeded: 4, roundTimeLimit: 60 },
   // Race: respawn, first to killGoal wins or most kills when timer ends
-  '5v5':   { type: 'race', allies: 4, enemies: 5,  killGoal: 100, timeLimit: 120 },
-  '10v10': { type: 'race', allies: 9, enemies: 10, killGoal: 100, timeLimit: 180 },
+  '5v5':   { type: 'race', allies: 4, enemies: 5,  killGoal: 150, timeLimit: 300 },
+  '10v10': { type: 'race', allies: 9, enemies: 10, killGoal: 150, timeLimit: 300 },
   'm4_tower': { type: 'race', allies: 4, enemies: 5, killGoal: 99, timeLimit: 300,
     fixedKit: 'm4_tower', forcedMap: 'm4_tower', playerHp: 100, botHp: 100, autoRespawn: true },
   // Same kit and rules as m4_tower (fixedKit stays 'm4_tower' on purpose --
@@ -16433,12 +16433,87 @@ function _musicBar(ctx, id, bar, t0) {
     f(ctx, t0 + e.s * step, o, e.n, Math.max(0.05, e.d * step), e.v == null ? 0.6 : e.v, e);
   }
 }
+// 🎺 DEATHMATCH MUSIC (team and free-for-all, against the clock). Two clips of Andy's from ElevenLabs, both 120 bpm and on the same beat:
+//   bed     "An original instrumental #1": loops through the match, then fades away from 40 s left
+//   finale  "An intense instrumental #4": comes in under the fading bed with about 31 s left and peaks as time runs out. The clip only builds for
+//           18 s, so one 12 s stretch of it (24 beats, 3.06 to 15.06 s) is played twice to fill the half minute.
+// Both follow the match clock (join late and you hear the right place) through the game's own sound output, so the master volume and a flashbang
+// apply. A page opened as a file cannot fetch(), so there each clip is an <audio> element with the volume worked out by hand.
+const DM_MUSIC = {
+  bed:    { file: 'music/deathmatch-bed.mp3', gain: 0.28, loop: 30, ring: false,
+            at: left => (left > 29.5 ? { pos: (30 - left % 30) % 30, level: Math.min(1, Math.sqrt((left - 29.5) / 10.5)) } : null) },
+  finale: { file: 'music/deathmatch-finale.mp3', gain: 0.4, loop: 0, ring: true,
+            at: left => { if (left > 31 || left <= 0.05) return null; const u = 31.5 - left; return { pos: u < 15.06 ? u : u - 12, level: 1 }; } },
+};
+let _dmClockLast = null, _dmStill = 0;
+function deathmatchMusicOn() {
+  return !!(match && match.active && !match.over && !match.tiebreaker && !inLobby && gameStarted && !matchTimeUnlimited() &&
+    (match.type === 'ffa' || (match.type === 'race' && match.cfg.forcedMap !== 'base_raid')));
+}
+function dmLoad(ctx, C) {
+  if (C.buffer || C.tag || C.loading) return;
+  C.loading = true;
+  fetch(C.file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(b => ctx.decodeAudioData(b)).then(b => { C.buffer = b; })
+    .catch(() => { C.tag = new Audio(C.file); C.tag.preload = 'auto'; })
+    .finally(() => { C.loading = false; });
+}
+function dmStart(ctx, C, pos) {
+  const V = { owner: match, from: pos, began: ctx.currentTime, fade: 0, level: 1, over: false };
+  if (C.buffer) {
+    V.src = ctx.createBufferSource(); V.src.buffer = C.buffer; if (C.loop) { V.src.loop = true; V.src.loopStart = 0; V.src.loopEnd = C.loop; }
+    V.gain = ctx.createGain(); V.gain.gain.value = 0; V.src.connect(V.gain); V.gain.connect(ctx.destination); V.src.onended = () => { V.over = true; }; V.src.start(0, pos);
+  } else if (C.tag) {
+    V.tag = C.tag; V.tag.loop = !!C.loop; V.tag.volume = 0; V.tag.currentTime = pos; V.tag.onended = () => { V.over = true; };
+    V.tag.play()?.catch(() => { V.over = true; });
+  } else return null;                                                                  // still loading
+  return V;
+}
+function dmWhere(ctx, C, V) { if (V.tag) return V.tag.currentTime; const p = V.from + (ctx.currentTime - V.began); return C.loop ? p % C.loop : p; }
+function dmDrop(V) { try { if (V.src) { V.src.stop(); V.gain.disconnect(); } else V.tag.pause(); } catch (e) {} }
+// Called every frame from updateMusic. True while the deathmatch music has the floor (a map's own track steps aside).
+function updateDeathmatchMusic(ctx, vol, dt) {
+  const on = deathmatchMusicOn(), left = on ? match.timeLeft : 0;
+  _dmStill = on && left === _dmClockLast ? _dmStill + dt : 0; _dmClockLast = on ? left : null;      // a clock that has stopped: the game is paused
+  const running = on && vol > 0.01 && _dmStill < 0.3;
+  let busy = false;
+  for (const C of [DM_MUSIC.bed, DM_MUSIC.finale]) {
+    if (on && vol > 0.01) dmLoad(ctx, C);
+    const want = running ? C.at(left) : null;
+    let V = C.voice || null;
+    if (V && want && V.owner !== match) { dmDrop(V); V = null; }                      // left over from the match before
+    if (want) {
+      if (V && !V.over) {
+        let off = dmWhere(ctx, C, V) - want.pos; if (C.loop) off -= Math.round(off / C.loop) * C.loop;
+        if (Math.abs(off) > 0.4) {                                                    // the finale's repeat, or the clock and the sound have parted
+          if (V.tag) V.tag.currentTime = want.pos;
+          else { const old = V; old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.04); setTimeout(() => dmDrop(old), 250); V = dmStart(ctx, C, want.pos); if (V) V.fade = old.fade; }
+        }
+      }
+      if (!V) V = dmStart(ctx, C, want.pos);
+      if (V) { V.fade = Math.min(1, V.fade + dt / (C.loop ? 2 : 0.15)); V.level = want.level; }
+    } else if (V) {
+      // The finale rings on over the result when time ran out. Anything else (a kill goal, a pause, leaving) fades quickly.
+      const rang = C.ring && !inLobby && (!match || V.owner !== match || match.over || match.timeLeft <= 0.05) && dmWhere(ctx, C, V) > 17;
+      V.fade -= dt / (rang ? 7 : 0.4);
+      if (V.fade <= 0 || V.over) { dmDrop(V); V = null; }
+    }
+    C.voice = V;
+    if (!V || V.over) continue;
+    busy = true;
+    const level = C.gain * Math.min(1.5, vol) * Math.max(0, V.fade) * V.level;
+    if (V.gain) V.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.05);
+    else V.tag.volume = Math.max(0, Math.min(1, level * masterVolume() * (Date.now() < flashBlindUntil ? 0 : 1)));
+  }
+  return on || busy;
+}
 function updateMusic(dt) {
   const ctx = (typeof audioCtx !== 'undefined') ? audioCtx : null, M = MUSIC;
   if (!ctx || ctx.state !== 'running') return;
   weaponSamplesPreload(ctx);                                          // (the recorded shots: fetched once, here, as soon as sound is running)
   const vol = (typeof GAMEPLAY_SETTINGS !== 'undefined' && GAMEPLAY_SETTINGS.music != null) ? GAMEPLAY_SETTINGS.music : 0.5;
-  const want = vol > 0.01 ? musicWanted() : null;
+  const deathmatch = updateDeathmatchMusic(ctx, vol, dt);
+  const want = vol > 0.01 && !deathmatch ? musicWanted() : null;
   if (M.ctx !== ctx) { M.ctx = ctx; M.bus = null; M.out = null; M.track = undefined; }
   if (want !== M.track) _musicSwitch(ctx, want);
   if (M.master) M.master.gain.setTargetAtTime(0.1 * Math.max(0, Math.min(1.5, vol)), ctx.currentTime, 0.2);   // was 0.5: music sat on top of the guns
