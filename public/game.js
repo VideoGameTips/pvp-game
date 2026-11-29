@@ -41274,6 +41274,57 @@ function buildHarpoonDefault() { const { g, M, plate, box, oct, rod, grip, irons
   bits.screws(0.0222, [[0.006, -0.108], [0.006, 0.074]], 0.0042); bits.grain(-0.034, 0.024, 0.0352); irons(0.076, 0.070, -0.100, 0.034, 0.034);
   return finish(0.044, -0.450, 0.024); }
 
+// ── more of the low-poly hand weapons
+function buildChainsawDefault() { const { g, M, rod, plate, box, done } = lpMelee(); const orange = lpSteel(0xe0661c, 0.42, 0.35);
+  plate(M.grey, 0.014, [[-0.340, -0.018], [-0.320, -0.036], [-0.060, -0.040], [-0.060, 0.040], [-0.320, 0.036], [-0.340, 0.018]]); plate(M.dark, 0.0156, [[-0.310, -0.012], [-0.080, -0.014], [-0.080, 0.014], [-0.310, 0.012]]);
+  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) box(M.steel, 0.010, 0.012, 0.010, 0, s * 0.043, -0.312 + i * 0.022, s * 0.5);
+  for (const y of [-0.022, 0, 0.022]) box(M.steel, 0.010, 0.010, 0.012, 0, y, -0.346, 0.6);
+  plate(orange, 0.080, [[-0.062, -0.040], [-0.062, 0.030], [-0.036, 0.052], [0.080, 0.052], [0.104, 0.030], [0.104, -0.044], [0.070, -0.056], [-0.036, -0.056]]);
+  for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) box(M.cord, 0.0016, 0.040, 0.008, s * 0.0414, -0.014, -0.020 + i * 0.022, 0.35); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.006, 8), M.dark); cap.rotation.z = Math.PI / 2; cap.position.set(s * 0.0430, 0.022, 0.050); g.add(cap); }
+  plate(M.dark, 0.014, [[-0.040, 0.050], [-0.026, 0.100], [0.010, 0.106], [0.030, 0.050], [0.012, 0.050], [0.000, 0.086], [-0.018, 0.084], [-0.024, 0.050]]);
+  rod(M.wrap, 0.0170, 0.104, 0.236); lpBinding(g, M.cord, 0.0171, 0.110, 0.230, 0.014); plate(M.dark, 0.020, [[0.104, -0.044], [0.236, -0.020], [0.244, 0.012], [0.230, 0.014], [0.222, -0.006], [0.104, -0.026]]); return done(); }
+function buildLightsabreDefault() { const { g, M, rod, box, done } = lpMelee(); const light = lpLight(g, 0x35c8ff), white = new THREE.MeshBasicMaterial({ color: 0xe8faff });
+  light.rod(0.0120, -0.360, 0.040); rod(white, 0.0074, -0.372, 0.040); rod(M.steel, 0.0220, 0.038, 0.060); rod(M.dark, 0.0180, 0.060, 0.082); rod(M.wrap, 0.0170, 0.082, 0.168); for (let i = 0; i < 5; i++) rod(M.grey, 0.0186, 0.090 + i * 0.017, 0.096 + i * 0.017); rod(M.steel, 0.0200, 0.168, 0.190, 0.014); box(M.light, 0.008, 0.006, 0.016, 0, 0.020, 0.072);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; box(M.steel, 0.006, 0.006, 0.026, Math.cos(a) * 0.022, Math.sin(a) * 0.022, 0.030); } return done(); }
+function buildShockBatonDefault() { const { g, M, rod, box, grip, done } = lpMelee(); const light = lpLight(g, 0x4fd0ff);
+  rod(M.dark, 0.0140, -0.200, 0.040); for (let i = 0; i < 4; i++) light.rod(0.0156, -0.190 + i * 0.040, -0.180 + i * 0.040); rod(M.grey, 0.020, -0.226, -0.200); for (const s of [-1, 1]) box(M.steel, 0.006, 0.006, 0.034, s * 0.012, 0, -0.242); light.box(0.026, 0.0024, 0.0030, 0, 0, -0.252);
+  grip(0.056, 0.172, 0.0156); box(M.red, 0.008, 0.006, 0.014, 0, 0.020, 0.044); return done(); }
+function buildTitanHammerDefault() { const g = buildSledge(0x7a5cff); g.traverse(o => { if (o.isMesh && o.material.metalness > 0.5) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(0xffe0a8)); } }); g.scale.setScalar(1.12); return g; }
+function buildVampireBladeDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee(); const black = lpSteel(0x2a232c, 0.30, 0.72), blood = lpSteel(0xb01c2a, 0.26, 0.62), light = lpLight(g, 0xff2a3a);
+  lpBlade(g, black, blood, [[-0.380, 0.006, 0.004, 0.002, 0.0002], [-0.330, 0.028, 0.004, -0.022, 0.0032], [-0.260, 0.016, 0.000, -0.016, 0.0040], [-0.190, 0.032, 0.000, -0.030, 0.0040], [-0.120, 0.017, 0.000, -0.018, 0.0042], [0.040, 0.016, 0.000, -0.016, 0.0042]]);
+  light.box(0.0096, 0.0034, 0.200, 0, 0.001, -0.070); for (const s of [-1, 1]) plate(black, 0.012, [[0.036, s * 0.012], [0.010, s * 0.052], [0.044, s * 0.040], [0.062, s * 0.012]]); plate(M.dark, 0.022, [[0.036, -0.018], [0.060, -0.018], [0.060, 0.018], [0.036, 0.018]]);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 0), light.core); gem.position.set(0, 0, 0.048); gem.scale.x = 0.9; g.add(gem); grip(0.068, 0.160, 0.0150); rod(black, 0.020, 0.172, 0.196, 0.002); return done(); }
+function buildCombatAxeDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  rod(M.dark, 0.0120, -0.220, 0.170); plate(M.grey, 0.022, [[-0.226, -0.014], [-0.170, -0.014], [-0.158, 0.040], [-0.138, 0.084], [-0.200, 0.096], [-0.256, 0.076], [-0.232, 0.040]]);
+  plate(M.steel, 0.0120, [[-0.256, 0.076], [-0.200, 0.096], [-0.138, 0.084], [-0.146, 0.102], [-0.200, 0.116], [-0.262, 0.094]]); plate(M.grey, 0.018, [[-0.214, -0.014], [-0.180, -0.014], [-0.196, -0.064]]);
+  box(M.light, 0.0240, 0.006, 0.030, 0, 0.030, -0.196); grip(0.026, 0.150, 0.0148); return done(); }
+function buildBrassKnucklesDefault() { const { g, M, plate, done } = lpMelee();
+  plate(M.brass, 0.078, [[-0.004, -0.044], [0.026, -0.052], [0.046, -0.040], [0.046, 0.018], [0.030, 0.026], [0.006, 0.014]]);
+  for (let i = 0; i < 4; i++) { const x = -0.030 + i * 0.020; const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0120, 0.0052, 4, 8), M.brass); ring.rotation.x = Math.PI / 2; ring.position.set(x, 0.020, 0.006); g.add(ring); gpBox(g, M.brass, 0.010, 0.012, 0.018, x, -0.044, -0.008, 0.5); }
+  return done(); }
+function buildTennisRacketDefault() { const { g, M, rod, box, grip, done } = lpMelee(); const frame = lpSteel(0x2c6cc0, 0.36, 0.45);
+  const head = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.0090, 4, 12), frame); head.rotation.y = Math.PI / 2; head.scale.set(1.25, 1, 1); head.position.z = -0.190; g.add(head);
+  for (let i = -3; i <= 3; i++) { const o = i * 0.022, len = 2 * Math.sqrt(Math.max(0, 1 - (o / 0.082) ** 2)); box(M.steel, 0.0016, 0.0016, len * 0.100, 0, o * 0.98, -0.190); box(M.steel, 0.0016, len * 0.078, 0.0016, 0, 0, -0.190 + o * 1.2); }
+  for (const s of [-1, 1]) box(frame, 0.012, 0.012, 0.104, 0, s * 0.022, -0.050, s * 0.32); rod(frame, 0.0120, -0.012, 0.062); grip(0.068, 0.200, 0.0150); rod(M.red, 0.018, 0.212, 0.226, 0.014); return done(); }
+function buildFirePokerDefault() { const { g, M, rod, plate, grip, done } = lpMelee(); rod(M.dark, 0.0082, -0.280, 0.060); plate(M.dark, 0.010, [[-0.276, -0.008], [-0.330, -0.002], [-0.276, 0.008]]); plate(M.dark, 0.010, [[-0.266, 0.006], [-0.248, 0.042], [-0.276, 0.052], [-0.272, 0.040], [-0.262, 0.036], [-0.276, 0.008]]);
+  for (let i = 0; i < 5; i++) rod(M.grey, 0.0102, -0.150 + i * 0.016, -0.142 + i * 0.016); grip(0.066, 0.168, 0.0132); const loop = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0050, 4, 8), M.brass); loop.rotation.y = Math.PI / 2; loop.position.z = 0.200; g.add(loop); return done(); }
+function buildCleaverDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee(); plate(M.grey, 0.0100, [[-0.210, -0.046], [-0.020, -0.046], [-0.006, -0.012], [0.030, -0.012], [0.030, 0.016], [-0.200, 0.042], [-0.218, 0.020]]); plate(M.steel, 0.0112, [[-0.208, -0.046], [-0.022, -0.046], [-0.020, -0.030], [-0.212, -0.028]]);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.0116, 8), M.cord); hole.rotation.z = Math.PI / 2; hole.position.set(0, 0.018, -0.180); g.add(hole);
+  rod(M.dark, 0.014, 0.030, 0.056); grip(0.064, 0.160, 0.0152); for (const z of [0.088, 0.136]) box(M.brass, 0.034, 0.007, 0.007, 0, 0, z, Math.PI / 4); return done(); }
+function buildPhaseBladeDefault() { const { g, M, rod, plate, grip, done } = lpMelee(); const light = lpLight(g, 0x66f0ff), glass = new THREE.MeshStandardMaterial({ color: 0x9ff6ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.55, flatShading: true });
+  lpBlade(g, glass, glass, [[-0.380, 0.000, 0.000, 0.000, 0.0002], [-0.320, 0.020, 0.000, -0.022, 0.0036], [-0.180, 0.016, 0.000, -0.018, 0.0042], [0.036, 0.020, 0.000, -0.020, 0.0046]]); light.box(0.0040, 0.0040, 0.340, 0, 0, -0.140);
+  for (const s of [-1, 1]) { plate(M.dark, 0.016, [[0.032, s * 0.014], [-0.030, s * 0.034], [-0.012, s * 0.044], [0.056, s * 0.024]]); light.box(0.0170, 0.0030, 0.040, 0, s * 0.032, 0.010, s * 0.26); } rod(M.grey, 0.022, 0.040, 0.062); grip(0.070, 0.166, 0.0146); rod(M.grey, 0.018, 0.178, 0.196, 0.008); return done(); }
+function buildGravityHammerDefault() { const g = buildSledge(0xa66bff); return g; }
+function buildVoltWhipDefault() { const { g, M, rod, box, grip, done } = lpMelee(); const light = lpLight(g, 0xffe14a);
+  rod(M.grey, 0.020, 0.040, 0.066); grip(0.074, 0.186, 0.0160); rod(M.dark, 0.019, 0.198, 0.214, 0.012);
+  let z = 0.040, x = 0, y = 0; for (let i = 0; i < 14; i++) { const nx = Math.sin(i * 0.9) * 0.040 * (i / 14), ny = -0.052 * Math.sin(i / 13 * Math.PI), nz = z - 0.028; const len = Math.hypot(nx - x, ny - y, nz - z); const seg = gpBox(g, i % 2 ? M.dark : M.grey, 0.0090, 0.0090, len + 0.004, (x + nx) / 2, (y + ny) / 2, (z + nz) / 2); seg.lookAt(nx, ny, nz); if (i % 3 === 2) { const s = gpBox(g, light.core, 0.012, 0.012, 0.008, nx, ny, nz); s.rotation.z = 0.7; } x = nx; y = ny; z = nz; }
+  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 0), light.core); tip.position.set(x, y, z); g.add(tip); return done(); }
+function buildKarambitDefault() { const { g, M, rod, plate, grip, done } = lpMelee(); plate(M.steel, 0.0080, [[0.040, 0.016], [-0.040, 0.030], [-0.110, 0.012], [-0.150, -0.044], [-0.104, -0.018], [-0.052, -0.004], [0.040, -0.014]]); plate(M.dark, 0.0090, [[0.020, 0.012], [-0.040, 0.020], [-0.090, 0.008], [-0.046, 0.008], [0.020, 0.002]]);
+  rod(M.grey, 0.018, 0.038, 0.054); grip(0.062, 0.146, 0.0140); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0065, 4, 8), M.grey); ring.rotation.y = Math.PI / 2; ring.position.z = 0.182; g.add(ring); return done(); }
+function buildBayonetDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee(); lpBlade(g, M.grey, M.steel, [[-0.330, 0.000, 0.000, 0.000, 0.0002], [-0.290, 0.012, 0.000, -0.014, 0.0032], [-0.040, 0.014, 0.000, -0.016, 0.0040], [0.032, 0.012, 0.000, -0.012, 0.0040]]); box(M.dark, 0.0092, 0.0050, 0.230, 0, 0.002, -0.130);
+  plate(M.dark, 0.020, [[0.028, -0.024], [0.046, -0.024], [0.046, 0.040], [0.028, 0.040]]); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0050, 4, 8), M.dark); ring.position.set(0, 0.048, 0.037); g.add(ring); grip(0.062, 0.168, 0.0150); rod(M.grey, 0.017, 0.180, 0.196, 0.012); return done(); }
+function buildTomahawkDefault() { const g = lpAxe({ haft: 0.290, size: 0.70, head: 0x34363c }); return g; }
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -50270,26 +50321,26 @@ function buildFists() {
 const handcraftedMelee = id => HandcraftedModels.buildMelee(id);
 const meleeModels = [
   buildBatDefault(), buildSabreDefault(), buildFryingPanDefault(), buildSledge(), buildSpearDefault(),
-  buildKatanaDefault(), buildBaguette(), buildKnifeDefault(), buildChainsaw(), buildLightsabre(),
+  buildKatanaDefault(), buildBaguette(), buildKnifeDefault(), buildChainsawDefault(), buildLightsabreDefault(),
   buildRiotShield(), buildScrewdriverDefault(),
   // New melees (must match MELEE_ITEMS order)
   buildCrowbarDefault(), buildFireAxeDefault(), handcraftedMelee('nunchucks'),
   buildUmbrella(), buildYoyo(),
   // 3rd-batch melees
-  handcraftedMelee('combat_axe'), buildShockBaton(),
+  buildCombatAxeDefault(), buildShockBatonDefault(),
   // 😈 P2W melees
-  buildTitanHammer(), buildVampireBlade(),
+  buildTitanHammerDefault(), buildVampireBladeDefault(),
   // The classic
   buildFists(),
   // Batch-4 and sci-fi melees: individually composed silhouettes.
-  handcraftedMelee('brass_knuckles'), buildHatchetDefault(), buildMacheteDefault(),
+  buildBrassKnucklesDefault(), buildHatchetDefault(), buildMacheteDefault(),
   buildCaneDefault(), buildCricketBatDefault(), buildPipeDefault(),
   buildWrenchDefault(), buildShovelDefault(), buildGolfClubDefault(),
-  handcraftedMelee('tennis_racket'), handcraftedMelee('fire_poker'), handcraftedMelee('meat_cleaver'),
-  handcraftedMelee('phase_blade'), handcraftedMelee('gravity_hammer'), handcraftedMelee('volt_whip'),
+  buildTennisRacketDefault(), buildFirePokerDefault(), buildCleaverDefault(),
+  buildPhaseBladeDefault(), buildGravityHammerDefault(), buildVoltWhipDefault(),
   // 🪖 ADMIN melees
-  handcraftedMelee('karambit'), handcraftedMelee('bayonet'),
-  handcraftedMelee('tomahawk'), handcraftedMelee('ots04'), buildGarrote(),
+  buildKarambitDefault(), buildBayonetDefault(),
+  buildTomahawkDefault(), handcraftedMelee('ots04'), buildGarrote(),
   buildScythe(), // scythe
   buildChainHammer(), // chain_hammer
 ];
@@ -68010,6 +68061,7 @@ function attachEquipmentHands(model, item, support = false) {
       baguette: [0,-0.012,0.18], knife: [0,0,0.108],
       chainsaw: [0,0,0.195], lightsabre: [0,0,0.125], riot_shield: [0.055,0,0.025],
       screwdriver: [0,0,0.128], crowbar: [0,0,0.025], fire_axe: [0,0,0.08],
+      shock_baton: [0,0,0.115], tennis_racket: [0,0,0.134], fire_poker: [0,0,0.117], meat_cleaver: [0,0,0.112], phase_blade: [0,0,0.118], vampire_blade: [0,0,0.114], karambit: [0,0,0.104], bayonet: [0,0,0.115], tomahawk: [0,0,0.083], titan_hammer: [0,0,0.23],
       shovel: [0,0,0.113], wrench: [0,0,0.117], pipe: [0,0,0.125], golf_club: [0,0,0.130], cane: [0,0,0.110], cricket_bat: [0,0,0.127],
       nunchucks: [0.055,0,0.025], umbrella: [0,0,0.12], yoyo: [0,0.08,-0.13],
       combat_axe: [0,0,0.07], brass_knuckles: [0,-0.01,0.025],
