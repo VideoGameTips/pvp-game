@@ -41445,6 +41445,61 @@ function buildTurretDefault() { const k = lpProp(), { g, M, plate, box, can, pai
   for (const x of [-0.016, 0.016]) { can(M.dark, 0.008, 0.008, 0.060, x, 0.028, -0.066, Math.PI / 2); can(M.steel, 0.010, 0.010, 0.010, x, 0.028, -0.096, Math.PI / 2); }
   box(M.light, 0.056, 0.006, 0.014, 0, 0.018, 0.026); const lens = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), glow(0xff3a2a)); lens.position.set(0, 0.046, -0.042); g.add(lens); g._lens = lens; return end(); }
 
+// ── the low-poly toys
+function lpThrown(make) {                                                                    // something held in the hand and thrown
+  return _throwableHolder(root => { const k = lpMelee(); make({ ...k, g: root }); root.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); });
+}
+function lpFinishThrown(g) { g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true; return g; }
+function buildSlingshotDefault() {
+  return lpFinishThrown(lpThrown(({ g, M }) => {
+    const add = (mat, geo, x, y, z, rz = 0, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); return m; };
+    const oct = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 8);
+    add(M.wood, oct(0.012, 0.014, 0.078), 0, -0.050, 0); add(M.wrap, oct(0.0148, 0.0158, 0.044), 0, -0.058, 0); add(M.brass, oct(0.0162, 0.0150, 0.008), 0, -0.092, 0);
+    for (const s of [-1, 1]) { add(M.wood, oct(0.0086, 0.0112, 0.062), s * 0.022, 0.010, 0, -s * 0.68); add(M.wood, oct(0.0076, 0.0086, 0.044), s * 0.044, 0.050, 0, -s * 0.10); add(M.brass, oct(0.0098, 0.0098, 0.008), s * 0.047, 0.070, 0, -s * 0.10);
+      add(M.red, new THREE.BoxGeometry(0.0040, 0.0040, 0.078), s * 0.026, 0.048, 0.032, 0, 0).rotation.set(0.42, -s * 0.62, 0); }
+    add(M.woodDark, new THREE.BoxGeometry(0.022, 0.016, 0.006), 0, 0.033, 0.064); add(M.steel, new THREE.IcosahedronGeometry(0.0105, 0), 0, 0.034, 0.055);
+  }));
+}
+function buildTrafficConeDefault() {
+  return lpFinishThrown(lpThrown(({ g, M }) => {
+    const orange = lpSteel(0xf26a14, 0.55, 0.15), white = gpFinish(0xf0f0ea, 0.7, 0, 'polymer'); white.flatShading = true;
+    const cone = new THREE.Group(); cone.rotation.set(-0.45, 0, 0.25); g.add(cone);
+    const add = (mat, geo, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; cone.add(m); return m; };
+    add(M.dark, new THREE.BoxGeometry(0.104, 0.012, 0.104), -0.068); add(orange, new THREE.CylinderGeometry(0.036, 0.044, 0.014, 8), -0.055);
+    const slice = (mat, r0, r1, h, y) => add(mat, new THREE.CylinderGeometry(r1, r0, h, 8), y);
+    slice(orange, 0.040, 0.031, 0.032, -0.032); slice(white, 0.0312, 0.0244, 0.025, -0.0035); slice(orange, 0.0240, 0.0176, 0.024, 0.021); slice(white, 0.0178, 0.0128, 0.019, 0.0425); slice(orange, 0.0124, 0.0070, 0.024, 0.064); add(M.dark, new THREE.CylinderGeometry(0.0072, 0.0072, 0.005, 8), 0.0785);
+  }));
+}
+function buildCreamPieDefault() {
+  return lpFinishThrown(lpThrown(({ g, M }) => {
+    const tin = lpSteel(0xc3c6d0, 0.28, 0.72), crust = gpFinish(0xd49a4a, 0.85, 0, 'polymer'), cream = gpFinish(0xfff6e6, 0.6, 0, 'polymer'); crust.flatShading = cream.flatShading = true;
+    const pie = new THREE.Group(); pie.rotation.set(0.42, 0, 0); g.add(pie);
+    const add = (mat, geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; pie.add(m); return m; };
+    add(tin, new THREE.CylinderGeometry(0.076, 0.056, 0.026, 10), 0, -0.012, 0); add(crust, new THREE.TorusGeometry(0.068, 0.012, 4, 10), 0, 0.004, 0).rotation.x = Math.PI / 2;
+    add(cream, new THREE.CylinderGeometry(0.046, 0.064, 0.022, 10), 0, 0.012, 0);
+    for (let i = 0; i < 7; i++) { const a = i * Math.PI * 2 / 7; add(cream, new THREE.IcosahedronGeometry(0.017, 0), Math.cos(a) * 0.038, 0.024, Math.sin(a) * 0.038); }
+    add(cream, new THREE.IcosahedronGeometry(0.024, 0), 0, 0.032, 0); add(M.red, new THREE.IcosahedronGeometry(0.012, 0), 0, 0.058, 0); add(M.dark, new THREE.CylinderGeometry(0.0010, 0.0010, 0.018, 5), 0.004, 0.072, 0).rotation.z = -0.5;
+  }));
+}
+function buildBoombowDefault() {
+  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
+  const olive = lpSteel(0x5f6a44, 0.48, 0.34), red = gpFinish(0xc0282e, 0.5, 0.05, 'polymer'), string = gpFinish(0xd8d4c4, 0.9, 0.0, 'polymer'); red.flatShading = true;
+  plate(M.dark, 0.024, [[-0.052, -0.046], [-0.030, -0.046], [-0.030, 0.050], [-0.052, 0.050]]);
+  for (const s of [-1, 1]) {
+    box(olive, 0.020, 0.070, 0.018, 0, s * 0.078, -0.052, s * -0.24); box(olive, 0.016, 0.062, 0.014, 0, s * 0.138, -0.028, s * -0.58); oct(M.brass, 0.010, 0.010, 0.020, 0, s * 0.166, -0.006, 0, Math.PI / 2);
+    box(string, 0.0026, 0.172, 0.0026, 0, s * 0.083, 0.031, s * -0.447);
+    for (const z of [-0.050]) box(M.brass, 0.026, 0.008, 0.022, 0, s * 0.044, z);
+  }
+  rod(M.pale, 0.0040, -0.200, 0.066, 0.000); oct(olive, 0.018, 0.018, 0.030, 0, 0, -0.214); oct(M.light || red, 0.0001, 0.018, 0.034, 0, 0, -0.246, -Math.PI / 2); rod(M.black, 0.0188, -0.206, -0.200, 0.000);
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; box(red, 0.0150, 0.0016, 0.034, Math.cos(a) * 0.0074, Math.sin(a) * 0.0074, 0.050, 0, 0, a); }
+  grip(-0.020, -0.062);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0.030, 0.034, 0.050), front: new THREE.Vector3(0.030, 0.034, -0.180) };
+  return finish(0.000, -0.262, 0.012);
+}
+function buildBaguetteDefault() { const { g, M, rod, box, done } = lpMelee(); const crust = gpFinish(0xc9822c, 0.75, 0, 'polymer'), crumb = gpFinish(0xf0cc88, 0.85, 0, 'polymer'); crust.flatShading = crumb.flatShading = true;
+  rod(crust, 0.012, -0.286, -0.240, 0.030, 1.15); rod(crust, 0.030, -0.240, -0.170, 0.040, 1.15); rod(crust, 0.040, -0.170, 0.070, 0.040, 1.15); rod(crust, 0.040, 0.070, 0.170, 0.031, 1.15); rod(crust, 0.031, 0.170, 0.250, 0.022, 1.15); rod(crust, 0.022, 0.250, 0.284, 0.009, 1.15);
+  for (let i = 0; i < 5; i++) box(crumb, 0.052, 0.006, 0.018, 0.002, 0.0376, -0.150 + i * 0.062, 0, 0.62, 0); return done(); }
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -46751,7 +46806,7 @@ const weaponModels = [
   buildRailgunDefault(),  // railgun
   buildMinigunDefault(),  // minigun
   buildFreezeGunDefault(),  // freeze_gun
-  buildBoombow(),  // boombow
+  buildBoombowDefault(),  // boombow
   buildRevolverDefault(),  // revolver
   buildFlareDefault(),  // flare
   buildPistolDefault(),  // pistol
@@ -46814,7 +46869,7 @@ const weaponModels = [
   buildThrowingAxes(),  // throwing_axes
   buildFissionDisc(),
   buildBoomerang(),  // boomerang
-  buildSlingshot(),  // slingshot
+  buildSlingshotDefault(),  // slingshot
   // ── 🌌 SCI-FI P2W primaries ─────────────────────────────────────────────
   buildEventHorizon(),  // event_horizon
   buildStormCore(),  // storm_core
@@ -46847,8 +46902,8 @@ const weaponModels = [
   // ⚔️ Lancer (must align with the 'lancer' WEAPONS slot — right before the cone/pie)
   buildLancer(),  // lancer
   // ── 🚧 / 🥧 must mirror the two trailing WEAPONS entries ──
-  buildTrafficCone(),  // traffic_cone
-  buildCreamPie(),  // cream_pie
+  buildTrafficConeDefault(),  // traffic_cone
+  buildCreamPieDefault(),  // cream_pie
   buildCyroclasm(),  // cyroclasm
   buildContinuumDefault(),  // continuum
   buildStormBloom(),  // storm_bloom
@@ -50441,7 +50496,7 @@ function buildFists() {
 const handcraftedMelee = id => HandcraftedModels.buildMelee(id);
 const meleeModels = [
   buildBatDefault(), buildSabreDefault(), buildFryingPanDefault(), buildSledge(), buildSpearDefault(),
-  buildKatanaDefault(), buildBaguette(), buildKnifeDefault(), buildChainsawDefault(), buildLightsabreDefault(),
+  buildKatanaDefault(), buildBaguetteDefault(), buildKnifeDefault(), buildChainsawDefault(), buildLightsabreDefault(),
   buildRiotShield(), buildScrewdriverDefault(),
   // New melees (must match MELEE_ITEMS order)
   buildCrowbarDefault(), buildFireAxeDefault(), handcraftedMelee('nunchucks'),
@@ -68088,6 +68143,7 @@ const HAND_PLACES = {
   vector:       { front: [-0.004, -0.056, -0.108] },     // the angled foregrip
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
   burst:        { front: [-0.004, -0.032, -0.165] },
+  boombow:      { rear: [0.004, -0.004, 0.062], front: [-0.004, -0.008, -0.042] },   // one on the string, one on the bow
   p90_spec: { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
   phase_rifle: { front: [-0.004, -0.028, -0.160] },
   hellfire: { front: [-0.004, -0.030, -0.150] },
@@ -70011,7 +70067,8 @@ function buildGunSkinViewModel(skin) {
       auto_revolver: () => classicOf('auto_revolver', buildAutoRevolver), snub_revolver: () => classicOf('snub_revolver', buildSnubRevolver), duelist_pistol: () => classicOf('duelist_pistol', buildDuelistPistol), desert_eagle: () => classicOf('desert_eagle', buildDesertEagle), m1911: () => classicOf('m1911', buildM1911), glock18: () => classicOf('glock18', buildGlock18), hkmp7: () => classicOf('hkmp7', buildHKMP7), xm7: () => classicOf('xm7', buildXM7), barrett: () => classicOf('barrett', buildBarrett), mg42: () => classicOf('mg42', buildMG42), continuum: () => classicOf('continuum', buildContinuum),
       minigun: () => classicOf('minigun', () => buildMinigun()), gau19: () => classicOf('gau19', () => buildGAU19()), amr: () => classicOf('amr', () => buildAMR()), railgun: () => classicOf('railgun', () => buildRailgun()), flamethrower: () => classicOf('flamethrower', () => buildFlamethrower()), freeze_gun: () => classicOf('freeze_gun', () => buildFreezeGun()), mortar_rifle: () => classicOf('mortar_rifle', () => buildMortarRifle()), gravity_launcher: () => classicOf('gravity_launcher', () => buildGravityLauncher()), potato_cannon: () => classicOf('potato_cannon', () => buildPotatoCannon()), foam_cannon: () => classicOf('foam_cannon', () => buildFoamCannon()), bazooka: () => classicOf('bazooka', () => buildBazooka()), mk44: () => classicOf('mk44', () => buildMK44()),
       air_rifle: () => classicOf('air_rifle', () => buildAirRifle()), twin_ar: () => classicOf('twin_ar', () => buildTwinAR()), swarm_rifle: () => classicOf('swarm_rifle', () => buildSwarmRifle()), m12: () => classicOf('m12', () => buildM12()), asmg9: () => classicOf('asmg9', () => buildASMG9()), cycler: () => classicOf('cycler', () => buildCycler()), gatecrasher: () => classicOf('gatecrasher', () => buildGatecrasher()), m134: () => classicOf('m134', () => buildM134()), chain_gun: () => classicOf('chain_gun', () => buildChainGun()), machine_revolver: () => classicOf('machine_revolver', () => buildMachineRevolver()), crossbow: () => classicOf('crossbow', () => buildCrossbow()), flare: () => classicOf('flare', () => buildFlare()), dart_gun: () => classicOf('dart_gun', () => buildDartGun()), taser: () => classicOf('taser', () => buildTaser()), laser_pointer: () => classicOf('laser_pointer', () => buildLaserPointer()), nail_gun: () => classicOf('nail_gun', () => buildNailGun()), harpoon_gun: () => classicOf('harpoon_gun', () => buildHarpoonGun()),
-      p90_spec: () => classicOf('p90_spec', () => buildP90Spec()), phase_rifle: () => classicOf('phase_rifle', () => buildPhaseRifle()), hellfire: () => classicOf('hellfire', () => buildHellfire()), omega_pistol: () => classicOf('omega_pistol', () => buildOmegaPistol()), chrono_pistol: () => classicOf('chrono_pistol', () => buildChronoPistol()) }[skin.weapon];
+      p90_spec: () => classicOf('p90_spec', () => buildP90Spec()), phase_rifle: () => classicOf('phase_rifle', () => buildPhaseRifle()), hellfire: () => classicOf('hellfire', () => buildHellfire()), omega_pistol: () => classicOf('omega_pistol', () => buildOmegaPistol()), chrono_pistol: () => classicOf('chrono_pistol', () => buildChronoPistol()),
+      slingshot: () => classicOf('slingshot', () => buildSlingshot()), traffic_cone: () => classicOf('traffic_cone', () => buildTrafficCone()), cream_pie: () => classicOf('cream_pie', () => buildCreamPie()), boombow: () => classicOf('boombow', () => buildBoombow()) }[skin.weapon];
     const stock = classic ? classic() : (_baseWeaponModels[idx] || weaponModels[idx]);
     m.position.copy(stock._hipPosition);
     m._hipPosition.copy(stock._hipPosition);
