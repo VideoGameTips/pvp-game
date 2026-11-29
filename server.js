@@ -2261,7 +2261,7 @@ function startLobbyMatch(L, extra = {}) {
 // the four duel maps; everything else among the whole pool. A bot opponent in a 1v1 votes too: its client looks at
 // a picture of each map and sends the bot's choice along with yours. In every other mode bots do not vote.
 const MAP_PICK_MS = 15000, MAP_PICK_BIG_MS = 25000, MAP_PICK_REVEAL_MS = 2600;
-const EMOTES_ARCHIVED = true;      // the emote wheel is archived: the server drops every emote (see public/game.js EMOTES_ARCHIVED)
+const EMOTES_ARCHIVED = false;     // emotes are on; only the ones listed in the move handler get through (see public/game.js EMOTES)
 const MAP_VOTE_SKIP = new Set(['koth']);   // plays its own arena (the M4 tower modes too, see M4_TOWER_MODES)
 const mapPicks = {};   // id → { id, L, extra, options, votes, botVote, sids, vsBot, done, closing, timer }
 let _mapPickSeq = 0;
@@ -3197,7 +3197,7 @@ io.on('connection', (socket) => {
     p.x = data.x; p.y = data.y; p.z = data.z;
     p.rotY = data.rotY; p.rotX = data.rotX;
     p.at = Date.now();   // when this position was true — clients interpolate on this, not on when the broadcast happened to fire
-    const emoteDurations = { take_l: 6000, wave: 3500, victory: 4500, shuffle: 6000 };
+    const emoteDurations = { take_l: 6000 };   // (wave, victory and shuffle are still archived)
     const emote = !EMOTES_ARCHIVED && Object.prototype.hasOwnProperty.call(emoteDurations, data.emote) ? data.emote : null;   // (archived: nobody emotes)
     if (emote !== p.emote) p.emoteUntil = emote ? Date.now() + emoteDurations[emote] : 0;
     p.emote = emote;

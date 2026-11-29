@@ -1801,13 +1801,13 @@ if (ok && process.argv.includes('--emotes')) {
     const issues = [], mesh = makePlayerMesh('Emote test', false, 'ally', 'default');
     try {
       if (keyBoundTo('freecam') !== 'Digit0') issues.push('default controls wrong');
-      if (!EMOTES_ARCHIVED || keyBoundTo('emotes') !== null) issues.push('emotes are archived: no key should be bound to them');
-      openEmotes(); startEmote('wave'); if (SOCIAL_VIEW.mode) { issues.push('an archived emote started'); stopSocialView(); }
+      if (EMOTES_ARCHIVED || keyBoundTo('emotes') !== 'KeyJ') issues.push('the emote key should be J');
+      startEmote('wave'); if (SOCIAL_VIEW.mode) { issues.push('an archived emote started'); stopSocialView(); }
       for (const e of EMOTES) {
         animateCharacterMesh(mesh, .016, 0);
-        const before = mesh._rig.armL.rotation.clone();
+        const before = mesh._rig.armL.rotation.clone(), beforeR = mesh._rig.armR.rotation.clone();
         poseEmote(mesh, e.id, .37);
-        if (!mesh._emotePose || mesh._rig.armL.rotation.equals(before)) issues.push(e.id + ': no distinct pose');
+        if (!mesh._emotePose || (mesh._rig.armL.rotation.equals(before) && mesh._rig.armR.rotation.equals(beforeR))) issues.push(e.id + ': no distinct pose');
         const root = mesh._emoteRoot, r = mesh._rig;
         for (const joint of [r.head, r.torso, r.pelvis, r.armL, r.armR, r.legL, r.legR]) {
           if (joint.parent !== root) issues.push(e.id + ': detached body turn');
@@ -1820,7 +1820,7 @@ if (ok && process.argv.includes('--emotes')) {
         if (root.rotation.x || root.rotation.y || root.rotation.z || root.position.lengthSq()) issues.push(e.id + ': whole-body turn not restored');
       }
     } finally { disposeBody(mesh); }
-    console.log('emote checks: ARCHIVED (no Q binding, nothing starts); the four poses still build and restore');
+    console.log('emote checks: J does Take the L; the archived three cannot start; all four poses build and restore');
     return issues;
   })()`);
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
@@ -1838,14 +1838,15 @@ if (ok && process.argv.includes('--emotes')) {
   if (player.emote !== 'take_l' || until !== player.emoteUntil) throw new Error('emote duration resets every position packet');
   move({ emote: '__proto__' });
   if (player.emote !== null || player.emoteUntil !== 0) throw new Error('invalid emote accepted');
-  move({ emote: 'wave' }); player.dead = true; move({ emote: 'shuffle' });
-  if (player.emote !== 'wave') throw new Error('dead player can start emotes');
+  move({ emote: 'wave' }); if (player.emote !== null) throw new Error('an archived emote got through');
+  player.dead = true; move({ emote: 'take_l' });
+  if (player.emote !== null) throw new Error('dead player can start emotes');
   box.EMOTES_ARCHIVED = true;
   const player2 = { dead: false }; box.players.tester = player2;
   move({ x: 1, y: 1.65, z: 2, rotY: 0, rotX: 0, emote: 'wave' });
   if (player2.emote !== null) throw new Error('an emote got through while emotes are archived');
-  if (!/const EMOTES_ARCHIVED = true;/.test(src)) throw new Error('the server should have emotes archived');
-  console.log('emote relay checks: valid IDs, fixed duration, cancellation and dead-player guard (when un-archived); archived: every emote dropped');
+  if (!/const EMOTES_ARCHIVED = false;/.test(src)) throw new Error('the server should have emotes on');
+  console.log('emote relay checks: valid IDs, fixed duration, cancellation and dead-player guard ; archived ones dropped');
 }
 
 if (ok && process.argv.includes('--perspectives')) {

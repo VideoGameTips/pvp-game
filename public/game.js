@@ -58372,14 +58372,14 @@ function updateAimAssist(dt) {
 // Typing in a text box is never touched.
 // ═════════════════════════════════════════════════════════════════════════════
 // 🗄️ ARCHIVED (the owner's call, kept in the code so it can come back): the emote wheel. King of the Hill is back (2026-11-02).
-const EMOTES_ARCHIVED = true;                 // no emote wheel (Q), nobody's emote is played, the server drops them
+const EMOTES_ARCHIVED = false;                // emotes are on (J): Take the L. The others stay archived one by one, see EMOTES
 const ARCHIVED_MODES = new Set(['boss_hydra']); // Preserved in code, retired from the mode picker.
 const KEY_ACTIONS = [
   ['forward', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'],
   ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
   ['jump', 'Jump', 'Space'], ['slide', 'Slide', 'ShiftLeft'], ['crouch', 'Crouch', 'ControlLeft'],
   ['reload', 'Reload', 'KeyR'], ['ability', 'Ability / aim', 'KeyE'], ['interact', 'Interact / swap gear', 'KeyF'], ['missilecam', 'Missile camera (Javelin)', 'KeyQ'],
-  ...(EMOTES_ARCHIVED ? [] : [['emotes', 'Emotes', 'KeyQ']]), ['freecam', 'Free camera', 'Digit0'], ['slot1', 'Primary weapon', 'Digit1'], ['slot2', 'Secondary weapon', 'Digit2'],
+  ...(EMOTES_ARCHIVED ? [] : [['emotes', 'Emotes', 'KeyJ']]), ['freecam', 'Free camera', 'Digit0'], ['slot1', 'Primary weapon', 'Digit1'], ['slot2', 'Secondary weapon', 'Digit2'],
   ['perspective', 'Camera perspective', 'Digit9'],
   ['slot3', 'Melee', 'Digit3'], ['slot4', 'Support item', 'Digit4'],
   ['inspect', 'Inspect weapon or item', 'KeyT'], ['comboMode', 'Melee: combo / default mode', 'KeyH'], ['melee', 'Quick melee', 'KeyB'], ['chat', 'Quick chat', 'KeyV'],
@@ -58675,10 +58675,11 @@ function openHitmarkerPanel() {
 const keys = {};
 const EMOTES = [
   { id: 'take_l', name: 'Take the L', duration: 6000 },
-  { id: 'wave', name: 'Wave', duration: 3500 },
-  { id: 'victory', name: 'Victory', duration: 4500 },
-  { id: 'shuffle', name: 'Shuffle', duration: 6000 },
+  { id: 'wave', name: 'Wave', duration: 3500, archived: true },
+  { id: 'victory', name: 'Victory', duration: 4500, archived: true },
+  { id: 'shuffle', name: 'Shuffle', duration: 6000, archived: true },
 ];
+const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
 // continue to use the player's real position while their view is detached.
 const SOCIAL_VIEW = { mode: null, camera: null, look: new THREE.Euler(0, 0, 0, 'YXZ'), actor: null, menu: null, emote: null, started: 0 };
@@ -58789,7 +58790,7 @@ function openEmotes() {
     const menu = document.createElement('div');
     menu.id = 'emote-picker';
     menu.style.cssText = 'position:fixed;left:50%;bottom:16%;transform:translateX(-50%);width:min(420px,90vw);z-index:9950;background:rgba(12,15,20,.94);border:1px solid #657780;border-radius:8px;padding:14px;color:white;font-family:inherit;';
-    menu.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:12px"><strong>EMOTES</strong><button type="button" data-close aria-label="Close emotes">&#215;</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + EMOTES.map((e, i) => `<button type="button" data-emote="${e.id}" style="min-height:48px;background:#263039;color:white;border:1px solid #596b73;border-radius:4px;font:inherit">${i + 1}. ${e.name}</button>`).join('') + '</div>';
+    menu.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:12px"><strong>EMOTES</strong><button type="button" data-close aria-label="Close emotes">&#215;</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + EMOTE_WHEEL.map((e, i) => `<button type="button" data-emote="${e.id}" style="min-height:48px;background:#263039;color:white;border:1px solid #596b73;border-radius:4px;font:inherit">${i + 1}. ${e.name}</button>`).join('') + '</div>';
     menu.querySelector('[data-close]').addEventListener('click', () => { stopSocialView(); requestPointerLockSafe(); });
     menu.querySelectorAll('[data-emote]').forEach(b => b.addEventListener('click', () => startEmote(b.dataset.emote)));
     document.body.appendChild(menu);
@@ -58800,18 +58801,106 @@ function openEmotes() {
 }
 function startEmote(id) {
   if (EMOTES_ARCHIVED) return;
-  const def = EMOTES.find(e => e.id === id);
+  const def = EMOTE_WHEEL.find(e => e.id === id);
   if (!def || !beginSocialView('emote')) return;
   SOCIAL_VIEW.emote = id;
   SOCIAL_VIEW.started = Date.now();
   requestPointerLockSafe();
+}
+// The emote key: with one emote on the wheel it just does it (and pressed again, stops); with more it opens the picker.
+function playEmoteKey() {
+  if (SOCIAL_VIEW.mode === 'emote') { stopSocialView(); requestPointerLockSafe(); }
+  else if (EMOTE_WHEEL.length === 1) { startEmote(EMOTE_WHEEL[0].id); }
+  else openEmotes();
+}
+// 🕺 TAKE THE L, from Andy's emote guide (a looping set of key frames): one hand makes an L at the forehead, the knee on that side comes up
+// and out, the other hand goes to the hip, the body leans away and bounces; the arm drops, and the same again on the other side.
+// Joint angles of the guide's key pose with the L on the LEFT of the screen (armL, legL). The other side is the mirror image.
+const TAKE_L = {
+  up:   [-1.93,  1.38, -0.44, -0.93],    // left shoulder x y z, elbow: the hand at the forehead
+  hip:  [ 1.15, -0.78,  1.16, -1.65],    // RIGHT shoulder x y z, elbow: the hand on the hip
+  knee: [-1.97, -0.08, -1.10,  1.75],    // left hip x y z, knee: the knee up and out, about 90 degrees
+};
+// [seconds to get here, side (-1 left of the screen, 1 right), L arm, other hand on hip, knee, lean (rad), bounce (m)]
+const TAKE_L_FRAMES = [
+  [0,    -1, 0,    0,   0,    0,    0],      // idle
+  [0.14, -1, 0,    0,   0,    0.05, -0.04],  // shift weight   (the loop starts after this one)
+  [0.16, -1, 0.7,  0.5, 0.15, 0.08, -0.02],  // raise hand
+  [0.15, -1, 1,    1,   0.7,  0.16, 0],      // the hand makes the L, the knee lifts
+  [0.15, -1, 1,    1,   1,    0.22, 0],      // hit pose
+  [0.16, -1, 1,    1,   1.06, 0.22, 0.11],   // bounce up
+  [0.16, -1, 1,    1,   0.9,  0.2,  -0.05],  // bounce down
+  [0.16, -1, 1,    1,   1.06, 0.22, 0.1],
+  [0.16, -1, 1,    1,   0.92, 0.2,  -0.04],
+  [0.16, -1, 0.35, 0.3, 0.12, 0.06, 0],      // lower leg
+  [0.13, -1, 0,    0,   0,    0,    -0.04],  // reset arm, switch side
+  [0.16,  1, 0.7,  0.5, 0.5,  0.1,  -0.01],  // the other hand and the other knee
+  [0.15,  1, 1,    1,   1,    0.22, 0],      // hit pose
+  [0.16,  1, 1,    1,   1.06, 0.22, 0.11],   // hold, bouncing
+  [0.16,  1, 1,    1,   0.9,  0.2,  -0.05],
+  [0.16,  1, 1,    1,   1.06, 0.22, 0.1],
+  [0.16,  1, 1,    1,   0.92, 0.2,  -0.04],
+  [0.16,  1, 0.35, 0.3, 0.12, 0.06, 0],
+  [0.13,  1, 0,    0,   0,    0,    -0.04],
+];
+function takeLAt(seconds) {                                  // the pose `seconds` into the emote, eased between the two frames around it
+  const F = TAKE_L_FRAMES, lead = F[1][0], loop = F.slice(2).reduce((sum, f) => sum + f[0], 0);
+  let a = F[0], b = F[1], u = Math.max(0, seconds);
+  if (u >= lead) {
+    const first = u - lead < loop; u = (u - lead) % loop;
+    let i = 2; while (i < F.length - 1 && u >= F[i][0]) u -= F[i++][0];
+    a = i === 2 ? (first ? F[1] : F[F.length - 1]) : F[i - 1]; b = F[i];
+  }
+  const k = THREE.MathUtils.smoothstep(u / b[0], 0, 1), mix = (x, y) => x + (y - x) * k, of = (f, s, n) => (f[1] === s ? f[n] : 0);
+  const side = s => ({ arm: mix(of(a, s, 2), of(b, s, 2)), hip: mix(of(a, s, 3), of(b, s, 3)), knee: mix(of(a, s, 4), of(b, s, 4)) });
+  return { left: side(-1), right: side(1), lean: mix(a[5] * a[1], b[5] * b[1]), bounce: mix(a[6], b[6]) };
+}
+function poseTakeL(mesh, root, seconds) {
+  const r = mesh._rig, P = takeLAt(seconds), mirror = ([x, y, z, bend]) => [x, -y, -z, bend], lerp = THREE.MathUtils.lerp;
+  const E = new THREE.Euler(), Q = new THREE.Quaternion();
+  const turn = (joint, rest, steps) => { joint.quaternion.setFromEuler(E.set(rest[0], rest[1], rest[2])); for (const [to, w] of steps) joint.quaternion.slerp(Q.setFromEuler(E.set(to[0], to[1], to[2])), w); };
+  const lifted = Math.min(1, Math.max(P.left.knee, P.right.knee)), dip = Math.max(0, -P.bounce) + 0.01 * lifted;
+  for (const [s, arm, elbow, leg, knee, foot] of [[-1, r.armL, r.elbowL, r.legL, r.kneeL, r.footL], [1, r.armR, r.elbowR, r.legR, r.kneeR, r.footR]]) {
+    const mine = s < 0 ? P.left : P.right, theirs = s < 0 ? P.right : P.left;
+    const up = s < 0 ? TAKE_L.up : mirror(TAKE_L.up), hip = s > 0 ? TAKE_L.hip : mirror(TAKE_L.hip), high = s < 0 ? TAKE_L.knee : mirror(TAKE_L.knee);
+    turn(arm, [0, 0, s * 0.08], [[hip, theirs.hip], [up, mine.arm]]);
+    elbow.rotation.set(lerp(lerp(-0.18, hip[3], theirs.hip), up[3], mine.arm), 0, 0);
+    // the leg that stays down bends a little to give the bounce (foot flat, under the hip), and stands upright under a leaning body
+    const stands = 1 - Math.min(1, mine.knee), bend = Math.acos(1 - dip / 0.53) * stands;
+    turn(leg, [-bend, 0, s * 0.05 - P.lean * stands], [[high, mine.knee]]);
+    knee.rotation.set(lerp(2 * bend, high[3], Math.min(1, mine.knee)), 0, 0);
+    foot.rotation.set(lerp(-bend, 0.25, Math.min(1, mine.knee)), 0, 0);
+  }
+  r.wristL.rotation.set(0, 0, 0); r.wristR.rotation.set(0, 0, 0);
+  r.head.rotation.x = Math.max(0, -P.bounce) * 2;                                   // a nod on the way down
+  root.rotation.z = P.lean;
+  root.position.y = Math.max(0, P.bounce) - dip + Math.sin(Math.abs(P.lean)) * 0.147;   // (the lean would sink the standing foot)
+  // the L itself: a finger and thumb at the end of each forearm (the sharp-edged skins hide their hands), upright and the right way
+  // round to whoever is watching
+  if (!mesh._emoteLs) {
+    mesh._emoteLs = [r.elbowL, r.elbowR].map(elbow => {
+      const prop = new THREE.Group(), material = new THREE.MeshLambertMaterial({ color: 0xffd21e, emissive: 0x6a5200 });   // yellow, as in the guide: it reads on any skin
+      for (const [w, h, x, y] of [[0.075, 0.28, -0.045, 0.13], [0.18, 0.075, 0.008, 0.012]]) {
+        const finger = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.075), material); finger.position.set(x, y, 0); finger.userData.noSmooth = true; prop.add(finger);
+      }
+      elbow.add(prop); return prop;
+    });
+    mesh._emoteL = mesh._emoteLs[0];
+  }
+  const facing = mesh.getWorldQuaternion(new THREE.Quaternion()).invert();
+  [[r.elbowL, P.left.arm, -1], [r.elbowR, P.right.arm, 1]].forEach(([elbow, w, s], i) => {
+    const prop = mesh._emoteLs[i]; prop.visible = w > 0.45; if (!prop.visible) return;
+    const undo = elbow.getWorldQuaternion(new THREE.Quaternion()).premultiply(facing).invert();
+    prop.quaternion.copy(undo); prop.position.set(0, 0.09, 0.06).applyQuaternion(undo).add(new THREE.Vector3(-s * 0.03, -0.26, 0));
+    prop.scale.setScalar(Math.min(1, (w - 0.45) / 0.4 + 0.2));
+  });
 }
 function restoreEmotePose(mesh) {
   if (!mesh?._emotePose) return;
   for (const [joint, pos, rot] of mesh._emotePose) { joint.position.copy(pos); joint.rotation.copy(rot); }
   mesh._emotePose = null;
   if (mesh._gun) mesh._gun.visible = true;
-  if (mesh._emoteL) mesh._emoteL.visible = false;
+  for (const prop of mesh._emoteLs || []) prop.visible = false;
 }
 function poseEmote(mesh, id, seconds) {
   const r = mesh?._rig;
@@ -58833,27 +58922,7 @@ function poseEmote(mesh, id, seconds) {
   r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
   r.elbowL.rotation.x = r.elbowR.rotation.x = -0.2;
   if (id === 'take_l') {
-    r.armL.rotation.set(-2.1, 0, 0.65); r.elbowL.rotation.x = -0.8;
-    r.wristL.rotation.set(2.9, 0, -0.65);
-    r.armR.rotation.z = -0.45; r.elbowR.rotation.x = -1;
-    r.legL.rotation.x = Math.max(0, beat) * -0.95;
-    r.legR.rotation.x = Math.max(0, lift) * -0.95;
-    r.legL.rotation.z = -0.18 - Math.max(0, beat) * 0.55;
-    r.legR.rotation.z = 0.18 + Math.max(0, lift) * 0.55;
-    r.kneeL.rotation.x = Math.max(0, beat) * 1.1; r.kneeR.rotation.x = Math.max(0, lift) * 1.1;
-    r.footL.rotation.x = -r.legL.rotation.x - r.kneeL.rotation.x;
-    r.footR.rotation.x = -r.legR.rotation.x - r.kneeR.rotation.x;
-    root.rotation.z = -beat * 0.08;
-    if (!mesh._emoteL) {
-      const prop = new THREE.Group();
-      const material = new THREE.MeshLambertMaterial({ color: r.handL.material.color });
-      for (const [w, h, x, y] of [[0.045, 0.2, 0, 0.08], [0.14, 0.045, 0.06, 0]]) {
-        const finger = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045), material);
-        finger.position.set(x, y, 0.07); prop.add(finger);
-      }
-      r.handL.add(prop); mesh._emoteL = prop;
-    }
-    mesh._emoteL.visible = true;
+    poseTakeL(mesh, root, seconds);
   } else if (id === 'wave') {
     r.armR.rotation.z = 2.4; r.elbowR.rotation.x = -0.7;
     r.wristR.rotation.z = beat * 0.6;
@@ -58910,17 +58979,17 @@ window.addEventListener('keydown', e => {
     if (!e.repeat) cyclePlayerView();
     return;
   }
-  if (e.code === 'Digit0' || (e.code === 'KeyQ' && !EMOTES_ARCHIVED)) {
+  if (e.code === 'Digit0' || (e.code === 'KeyJ' && !EMOTES_ARCHIVED)) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (e.code === 'KeyQ') openEmotes();
+    if (e.code === 'KeyJ') playEmoteKey();
     else if (SOCIAL_VIEW.mode) stopSocialView();
     else if (beginSocialView('free')) requestPointerLockSafe();
     return;
   }
   if (!SOCIAL_VIEW.mode) return;
   if (e.code === 'Escape') { stopSocialView(); return; }
-  if (SOCIAL_VIEW.mode === 'picker' && /^Digit[1-4]$/.test(e.code)) startEmote(EMOTES[+e.code.slice(5) - 1].id);
+  if (SOCIAL_VIEW.mode === 'picker' && /^Digit[1-4]$/.test(e.code)) startEmote(EMOTE_WHEEL[+e.code.slice(5) - 1]?.id);
   else if (SOCIAL_VIEW.mode === 'emote' && ['KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyB','KeyR','Digit1','Digit2','Digit3','Digit4'].includes(e.code)) { stopSocialView(); return; }
   keys[e.code] = true;
   e.preventDefault(); e.stopImmediatePropagation();
