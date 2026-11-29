@@ -1448,8 +1448,8 @@ const SUPPORT_ITEMS = [
   { id: 'tripwire', archived: true, name: 'Tripwire', type: 'Trap', uses: 2, damage: 60, cooldown: 1100, bulletSpeed: 30, bulletColor: 0xff3344, bulletSize: 0.05, isTripwire: true },
   { id: 'hologram', archived: true, name: 'Hologram Decoy', type: 'Decoy', uses: 1, cooldown: 2000, decoyDur: 8000 },
   { id: 'magnet_mine', archived: true, name: 'Magnet Mine', type: 'Magnet', uses: 2, damage: 40, cooldown: 900, bulletSpeed: 36, bulletColor: 0xff8844, bulletSize: 0.12, magnetRadius: 5 },
-  { id:'bounce_pad',name:'Jump Pad',type:'Mobility',uses:2,cooldown:900,damage:0,
-    launchHeight:18,launchForward:12,lifetime:15000,maxLaunches:3 },
+  { id:'bounce_pad',name:'Jump Pad',type:'Mobility',uses:2,infinite:true,cooldown:900,damage:0,      // never runs out: stuck to whatever you aim at (field-utilities.js)
+    launchHeight:18,launchForward:12 },
   // ── 3rd-batch supports ───────────────────────────────────────────────────
   { id: 'hunter_drone', archived: true, name: 'Hunter Drone', type: 'Drone', uses: 1, damage: 100, cooldown: 1200, droneDur: 10000, droneRange: 25 },
   { id: 'emp_grenade', archived: true, name: 'EMP Grenade', type: 'Disable', uses: 2, damage: 25, cooldown: 950, bulletSpeed: 50, bulletColor: 0x66ccff, bulletSize: 0.12, empRadius: 6, empDur: 4000 },
@@ -65630,11 +65630,12 @@ function trySupport() {
 
   lastSupport = now;
   if (item.recharge) supportRechargeUntil[item.id] = now + item.cooldown;
-  else if (!unlimited) supportUses[selectedSupportIdx]--;
+  else if (!unlimited && !item.infinite) supportUses[selectedSupportIdx]--;
   updateAmmoHUD();
   // 🎵 Per-utility sound (mapped above). Some items override this with their own.
   if (SUPPORT_SOUND[item.id]) playSoundEvent(SUPPORT_SOUND[item.id], { volume: 1.0 });
   if (item.id === 'satchel') { startUseAnim('support', item, 'toss'); throwSatchel(item); return; }
+  if (item.id === 'bounce_pad') { startUseAnim('support', item, 'plant'); _trySupportEffect(item, now); return; }   // it goes where you are looking the moment you press
 
   // 🎬 The item has its own way of being used (see USE ANIMATIONS). A throw lets go at the animation's release, so it happens that much later;
   // a medkit runs its own channel; everything else happens the moment you press.
@@ -65645,7 +65646,7 @@ function trySupport() {
 function _trySupportEffect(item, now) {
   if(item.id==='flashbang_basic'){throwFlashbang(item);return;}
   if(item.id==='bounce_pad'||item.id==='bear_trap'){
-    window.PVP_FIELD_UTILITIES?.deploy(item.id);
+    if (window.PVP_FIELD_UTILITIES?.deploy(item.id) === false) lastSupport = 0;              // nothing to stick it to: no cooldown spent
     return;
   }
   const unlimited = adminInfiniteAmmoActive();
@@ -81224,7 +81225,7 @@ function updateWeaponHUD() {
       document.getElementById('ammo-reserve').textContent=left?'RECHARGING':'REUSABLE';
       return;
     }
-    document.getElementById('ammo-count').textContent = adminInfiniteAmmoActive() ? 'UNLIMITED' : supportUses[selectedSupportIdx];
+    document.getElementById('ammo-count').textContent = adminInfiniteAmmoActive() ? 'UNLIMITED' : item.infinite && supportUses[selectedSupportIdx] > 0 ? '∞' : supportUses[selectedSupportIdx];
     document.getElementById('ammo-reserve').textContent = item.id === 'satchel'
       ? `${activeSatchels.filter(s => s.ownerId === myId).length} deployed` : 'USES';
     return;
@@ -84895,7 +84896,7 @@ const USE_TRACKS = {
 const SUPPORT_USE_KIND = {
   medkit: 'open', stim: 'inject', vampire_syringe: 'inject', adrenaline: 'injectX', berserker_serum: 'injectX',
   smoke: 'pin', molotov: 'pin', acid_grenade: 'pin', emp_grenade: 'pin', flashbang_basic: 'pin', stun_grenade: 'pin', taser_grenade: 'pin', ink_bomb: 'pin', thermite: 'pin', dynamite: 'pin', sticky_charge: 'pin', air_grenade: 'pin',
-  blink_pearl: 'toss', moon_mine: 'toss', black_hole_seed: 'toss', rubber_duck: 'toss', glitch_cube: 'toss', bee_jar: 'toss', satchel: 'toss', teleport_beacon: 'toss', warp_beacon: 'toss', bounce_pad:'toss',
+  blink_pearl: 'toss', moon_mine: 'toss', black_hole_seed: 'toss', rubber_duck: 'toss', glitch_cube: 'toss', bee_jar: 'toss', satchel: 'toss', teleport_beacon: 'toss', warp_beacon: 'toss', bounce_pad:'plant',
   confetti_cannon: 'pop', air_blaster: 'pop', grapple_hook: 'pop',
   ammo_fountain: 'plant', land_mine: 'plant', mini_turret: 'plant', tripwire: 'plant', magnet_mine: 'plant', bear_trap: 'plant', proximity_mine: 'plant', stasis_mine: 'plant', caltrops: 'plant', c4: 'plant', claymore: 'plant', tesla_coil: 'plant',
   hamburger: 'eat',

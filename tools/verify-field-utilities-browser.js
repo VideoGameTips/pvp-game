@@ -44,12 +44,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         receive({action:'trigger',id:'root_test',kind:'bear_trap',targetId:myId});
         check(playerRootedUntil>=now+790&&thornRootedUntil>=playerRootedUntil,'Root duration / jump lock');
         PVP_FIELD_UTILITIES.clear();
-        // Exercise the physical deployment arc through to ground placement.
+        // The pad goes straight onto what you aim at: here the floor, three metres ahead.
         wallColliders.length=0;
-        camera.position.set(0,PLAYER_EYE_HEIGHT,0);camera.rotation.set(0,0,0);
+        camera.position.set(0,PLAYER_EYE_HEIGHT,0);camera.rotation.set(-Math.atan(PLAYER_EYE_HEIGHT/3),0,0);
         PVP_FIELD_UTILITIES.deploy('bounce_pad');PVP_FIELD_UTILITIES.step(.5);
         const deployed=scene.getObjectByName('field-bounce_pad');
-        check(deployed&&Math.abs(deployed.position.z+3)<.01&&Math.abs(deployed.position.y)<.01,'Throw did not land on the ground');
+        check(deployed&&Math.abs(deployed.position.z+3)<.01&&Math.abs(deployed.position.y)<.01,'Pad did not stick to the ground');
         PVP_FIELD_UTILITIES.clear();
         playerRootedUntil=thornRootedUntil=0;countdownActive=false;
         window._crouchEye=PLAYER_EYE_HEIGHT;

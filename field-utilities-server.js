@@ -11,13 +11,19 @@ module.exports=function({io,players,emit,blocked,canUse,weaponDamage,damage,hub,
   function place(p,d){
     const spec=specs[d?.kind];
     if(!p||p.dead||!spec||!p.matchId||p.matchId===hub||p.matchId==='lobby'||!canUse(p,d.kind))return false;
-    if(![d.x,d.y,d.z].every(Number.isFinite)||Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z)>9)return false;
+    if(![d.x,d.y,d.z].every(Number.isFinite)||Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z)>(spec.reach?spec.reach+3:9))return false;
     let c=charges.get(p);
     if(!c||c.match!==p.matchId){c={match:p.matchId,counts:{},at:-Infinity};charges.set(p,c);}
-    if(now()-c.at<800||(c.counts[d.kind]||0)>=spec.uses)return false;
+    if(now()-c.at<800||spec.uses&&(c.counts[d.kind]||0)>=spec.uses)return false;
     c.at=now();c.counts[d.kind]=(c.counts[d.kind]||0)+1;
+    const facing={};
+    if(spec.reach){                                   // one that sticks to a surface says which way the surface faces
+      const v=[d.nx,d.ny,d.nz],length=v.every(Number.isFinite)?Math.hypot(...v):0;
+      Object.assign(facing,length>.5?{nx:d.nx/length,ny:d.ny/length,nz:d.nz/length}:{nx:0,ny:1,nz:0},{yaw:Number.isFinite(d.yaw)?d.yaw:0});
+    }
+    if(spec.active){const mine=[...fields.values()].filter(f=>f.ownerId===p.id&&f.kind===d.kind);while(mine.length>=spec.active)remove(mine.shift());}
     const f={id:p.id+'_'+now()+'_'+c.counts[d.kind],kind:d.kind,ownerId:p.id,match:p.matchId,
-      x:d.x,y:d.y,z:d.z,hp:spec.hp||0,remaining:spec.launches||1,until:spec.lifetime?now()+spec.lifetime:0,
+      x:d.x,y:d.y,z:d.z,...facing,hp:spec.hp||0,remaining:spec.launches||1,until:spec.lifetime?now()+spec.lifetime:0,
       ready:now()+250,cooldown:0,hits:new Set()};
     fields.set(f.id,f);emit(f.match,'fieldUtility',{action:'place',field:{...f,hits:undefined}});return f;
   }
@@ -27,15 +33,16 @@ module.exports=function({io,players,emit,blocked,canUse,weaponDamage,damage,hub,
       (target.id!==p.id&&!(target.isBot&&target.ownerId===p.id))||now()<f.ready||now()<f.cooldown||
       f.until&&now()>=f.until)return false;
     const spec=specs[f.kind];
-    if(Math.hypot(target.x-f.x,target.z-f.z)>spec.radius+.2||Math.abs(target.y-f.y)>2.6)return false;
+    const wall=spec.reach&&Math.abs(f.ny)<.5;       // (a body touching a pad on a wall is out in front of it and off to a side)
+    if(Math.hypot(target.x-f.x,target.z-f.z)>spec.radius+(wall?.8:.2)||Math.abs(target.y-f.y)>(spec.reach?3.4:2.6))return false;
     const owner=players[f.ownerId];
     if(f.kind==='bear_trap'&&(!owner||target.id===owner.id||blocked(owner,target)))return false;
     if(f.kind==='bear_trap'){
       remove(f,true);target._fieldRootUntil=now()+800;
       damage(target,owner,35,'bear_trap');
     }else{
-      f.remaining--;f.cooldown=now()+800;
-      if(f.remaining<=0)remove(f);
+      f.cooldown=now()+800;
+      if(spec.launches&&--f.remaining<=0)remove(f);
     }
     const dx=Number.isFinite(d.dx)?d.dx:0,dz=Number.isFinite(d.dz)?d.dz:0;
     const len=Math.hypot(dx,dz)||1;

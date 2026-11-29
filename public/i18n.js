@@ -255,6 +255,7 @@
     '🇻🇳 Vietnam — huge dense jungle, thick canopy, tight sightlines': '🇻🇳 越南——茂密的大丛林，树冠厚，视野很近',
     '🔥 Volcano — high-damage lava fields with black obsidian routes': '🔥 火山——高伤害岩浆区和黑曜石路线',
     '⚡ Cyber Alley — neon city, JUMP PADS launch you up': '⚡ 赛博小巷——霓虹城市，跳板能把你弹上天',
+    'Aim at a surface': '对准一个表面',
     'Desert Ruins — broken pillars + sand dunes, open sightlines': '沙漠遗迹——断柱和沙丘，视野开阔',
     '❄️ Tundra — ice patches make you slip and slide': '❄️ 冻原——冰面会让你打滑',
     '🌌 Space Station — LOW GRAVITY zones · jump higher': '🌌 空间站——低重力区 · 跳得更高',

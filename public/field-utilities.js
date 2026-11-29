@@ -15,23 +15,88 @@
     remove(field.id);const mesh=buildFieldUtilityWorld(field.kind);
     window.PVP_BLACKOUT?.deployed(mesh,field.kind,field.ownerId);
     mesh.name='field-'+field.kind;mesh.userData.fieldId=field.id;
-    mesh.position.set(field.x,field.y,field.z);scene.add(mesh);
-    entries.set(field.id,{field,mesh,pending:0,cooldown:0});
+    mesh.position.set(field.x,field.y,field.z);if(field.kind==='bounce_pad')sit(mesh,field);scene.add(mesh);
+    entries.set(field.id,{field,mesh,pending:0,cooldown:0,grow:field.kind==='bounce_pad'?0:1});
   }
-  function launch(target,dx,dz){
-    const force=PVP_FIELD_RULES.launch(GRAVITY);
+  const UP=new THREE.Vector3(0,1,0);
+  const facing=f=>f.kind==='bounce_pad'?new THREE.Vector3(f.nx??0,f.ny??1,f.nz??0):UP;                 // the way its surface faces
+  // A pad's top faces out of its surface. On a wall the arrows point up; on a floor or a ceiling, the way its owner was facing.
+  function sit(mesh,f){
+    const y=facing(f).clone().normalize();
+    const to=Math.abs(y.y)>.5?new THREE.Vector3(-Math.sin(f.yaw||0),0,-Math.cos(f.yaw||0)):new THREE.Vector3(0,1,0);
+    const z=to.addScaledVector(y,-to.dot(y)).normalize().negate(),x=new THREE.Vector3().crossVectors(y,z);
+    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+  }
+  // The nearest wall, floor or ceiling along `dir`, and the way it faces.
+  function surface(origin,dir,range){
+    let best=null,near=range;
+    const ray=new THREE.Ray(origin,dir),hit=new THREE.Vector3();
+    for(const box of wallColliders){
+      if(box.containsPoint(origin)||!ray.intersectBox(box,hit))continue;
+      const d=hit.distanceTo(origin);
+      if(d<near){near=d;best={point:hit.clone(),n:boxFaceNormal(box,hit)};}
+    }
+    if(dir.y<-.02){                                                  // ground that is not a box: the floor, ramps, raised terrain
+      const floorAt=d=>{
+        const p=origin.clone().addScaledVector(dir,d),g=getGroundEyeY(p.x,p.z,p.y+PLAYER_EYE_HEIGHT+.25)-PLAYER_EYE_HEIGHT;
+        return g>-1000&&p.y<=g+.01&&floorExistsAt(p.x,p.z)?new THREE.Vector3(p.x,g,p.z):null;
+      };
+      for(let d=.2;d<near+.2;d+=.2){
+        if(!floorAt(d))continue;
+        let lo=d-.2,hi=d;for(let i=0;i<7;i++){const mid=(lo+hi)/2;if(floorAt(mid))hi=mid;else lo=mid;}
+        if(hi<near){near=hi;best={point:floorAt(hi),n:UP.clone()};}
+        break;
+      }
+    }
+    if(best&&best.n.dot(dir)>0)best.n.negate();
+    return best;
+  }
+  // The jump pad is not thrown: it goes straight onto what you are looking at. (A bot puts one on the floor just ahead of it.)
+  function stick(kind,bot){
+    const origin=bot?new THREE.Vector3(bot.x,(bot.y||0)+1.4,bot.z):camera.position.clone();
+    const dir=bot?new THREE.Vector3(-Math.sin(bot.rotY||0)*3,-1.4,-Math.cos(bot.rotY||0)*3).normalize():new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
+    const at=surface(origin,dir,specs[kind].reach);
+    if(!at){if(!bot)showAnnouncement('JUMP PAD','Aim at a surface','#39bdff',700);return false;}
+    const p=at.point,n=at.n;
+    if(Math.abs(n.y)<.5){                                            // on a wall: not half sunk into the floor
+      const g=getGroundEyeY(p.x+n.x*.45,p.z+n.z*.45,p.y+PLAYER_EYE_HEIGHT)-PLAYER_EYE_HEIGHT;
+      if(g>-1000&&p.y<g+.8)p.y=g+.8;
+    }
+    const d={kind,x:p.x,y:p.y,z:p.z,nx:n.x,ny:n.y,nz:n.z,yaw:bot?bot.rotY||0:camera.rotation.y};
+    if(online())socket.emit('placeFieldUtility',{...d,botId:bot?.id});
+    else{
+      const ownerId=bot?.id||myId,mine=[...entries.values()].filter(e=>e.field.kind===kind&&e.field.ownerId===ownerId);
+      while(mine.length>=specs[kind].active)remove(mine.shift().field.id);
+      place({...d,id:'field_'+(++serial),ownerId,remaining:1,hp:0,until:0,ready:clock()+250});
+    }
+    return true;
+  }
+  // Is this body on it? (a.y is the feet.)
+  function touching(f,s,a){
+    const n=facing(f);
+    if(n.y>.5)return Math.abs(a.y-f.y)<=.4&&Math.hypot(a.x-f.x,a.z-f.z)<=s.radius;
+    if(n.y<-.5){const gap=f.y-(a.y+1.75);return gap>-.35&&gap<.5&&Math.hypot(a.x-f.x,a.z-f.z)<=s.radius;}
+    const rx=a.x-f.x,rz=a.z-f.z,out=rx*n.x+rz*n.z,along=Math.abs(rx*n.z-rz*n.x);
+    return out>-.15&&out<.8&&along<=s.radius&&Math.abs(a.y+.9-f.y)<=1.35;
+  }
+  function launch(target,dx,dz,f){
+    const n=f?facing(f):UP;
+    let up,vx,vz;
+    if(n.y>.5){const force=PVP_FIELD_RULES.launch(GRAVITY);up=force.up;vx=dx*force.forward;vz=dz*force.forward;}             // floor: up and onward
+    else if(n.y<-.5){up=-PVP_FIELD_RULES.launchDown(GRAVITY);vx=dx*4;vz=dz*4;}                                                // ceiling: down
+    else{const force=PVP_FIELD_RULES.launchWall(GRAVITY);up=force.up;vx=n.x*force.out;vz=n.z*force.out;}                      // wall: off it
     if(target.id===myId){
-      slamState={vel:force.up,type:'pad'};playerYVel=0;airTime=0;
-      _extVel.x=dx*force.forward;_extVel.z=dz*force.forward;
+      slamState={vel:up,type:'pad'};playerYVel=0;airTime=0;
+      _extVel.x=vx;_extVel.z=vz;
       window._blastCarry=true;window._blastCarryGround=0;
     }else{
-      target.yVel=force.up;target.kbVX=dx*force.forward;target.kbVZ=dz*force.forward;target._padFlight=true;
+      target.yVel=up;target.kbVX=vx;target.kbVZ=vz;target._padFlight=true;
     }
   }
   function effect(d){
     const target=d.targetId===myId?{id:myId}:gameBots.find(b=>b.id===d.targetId);
     if(!target)return;
-    if(d.kind==='bounce_pad'){entries.get(d.id)?.mesh.userData.padBurst?.();launch(target,d.dx,d.dz);}
+    if(d.kind==='bounce_pad'){const e=entries.get(d.id);e?.mesh.userData.padBurst?.();launch(target,d.dx,d.dz,e?.field);}
     else if(target.id===myId){
       playerRootedUntil=Math.max(playerRootedUntil,Date.now()+specs.bear_trap.rootMs);
       thornRootedUntil=Math.max(thornRootedUntil,playerRootedUntil);
@@ -43,6 +108,7 @@
   }
   function deploy(kind,bot){
     if(!specs[kind])return;
+    if(kind==='bounce_pad')return stick(kind,bot);
     const yaw=bot?.rotY??camera.rotation.y,dist=kind==='bounce_pad'?3:1.1;
     const start=new THREE.Vector3(bot?.x??camera.position.x,bot?bot.y+.7:camera.position.y-.35,bot?.z??camera.position.z);
     const end=start.clone().add(new THREE.Vector3(-Math.sin(yaw)*dist,0,-Math.cos(yaw)*dist));
@@ -64,7 +130,7 @@
     return !a.team||!b.team||a.team!==b.team;
   }
   function unobstructed(f,a){
-    const start=new THREE.Vector3(f.x,f.y+.35,f.z),end=new THREE.Vector3(a.x,a.y+.35,a.z);
+    const n=facing(f),start=new THREE.Vector3(f.x,f.y,f.z).addScaledVector(n,.35),end=new THREE.Vector3(a.x,a.y+(n.y>.5?.35:.9),a.z);
     const length=start.distanceTo(end);if(length<.01)return true;
     const ray=new THREE.Ray(start,end.sub(start).normalize());
     return !wallColliders.some(box=>{const hit=ray.intersectBox(box,new THREE.Vector3());return hit&&hit.distanceTo(start)<length;});
@@ -105,10 +171,11 @@
     for(const [id,e] of entries){
       const f=e.field,s=specs[f.kind];
       if(f.until&&now>=f.until){remove(id);continue;}
-      e.mesh.userData.padTick?.(dt,actors.some(a=>Math.abs(a.y-f.y)<1.5&&Math.hypot(a.x-f.x,a.z-f.z)<2.6));   // it lights up as somebody comes close
+      if(e.grow<1){e.grow=Math.min(1,e.grow+dt*6);e.mesh.scale.setScalar(.35+.65*e.grow);}                  // it snaps open where it lands
+      e.mesh.userData.padTick?.(dt,actors.some(a=>Math.abs(a.y+.9-f.y)<2.3&&Math.hypot(a.x-f.x,a.z-f.z)<2.6));   // it lights up as somebody comes close
       if(now<f.ready||now<e.cooldown||now<e.pending)continue;
       for(const a of actors){
-        if(Math.abs(a.y-f.y)>.4||Math.hypot(a.x-f.x,a.z-f.z)>s.radius)continue;
+        if(!touching(f,s,a))continue;
         if(!unobstructed(f,a))continue;
         if(f.kind==='bear_trap'&&!enemy(f.ownerId,a))continue;
         const movement=motion.get(a.id),moving=Math.hypot(movement.x,movement.z)>.001;
@@ -118,7 +185,7 @@
         e.pending=now+400;
         if(online())socket.emit('triggerFieldUtility',d);
         else{
-          e.cooldown=now+800;f.remaining--;effect(d);
+          e.cooldown=now+800;if(f.kind!=='bounce_pad'||s.launches)f.remaining--;effect(d);
           if(f.kind==='bear_trap'){
             const owner=gameBots.find(b=>b.id===f.ownerId)||{id:f.ownerId};
             if(a.id===myId)damagePlayerDOT(s.damage,'bear_trap');
