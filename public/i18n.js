@@ -253,7 +253,7 @@
     'Rail Yard: medium-range white-grid track lanes, cargo cover, loading platforms and a raised gantry crossing.': 'Rail Yard：中距离白色网格轨道路线、货物掩体、装卸平台和高架龙门通道。',
     'Citadel: medium-range white-grid courtyard, four towers and a central keep with open gates and rooftop routes.': 'Citadel：中距离白色网格庭院，设有四座塔楼、带开放门洞的中央堡垒和屋顶路线。',
     'Alleys: close-range white-grid lanes, walk-through buildings and four connected rooftop bridges.': 'Alleys：近距离白色网格巷道、可穿行的建筑和四条相连的屋顶桥道。',
-    'Forge: close-range white-grid arena with a hollow central tower, four ramps and a connected upper ring.': 'Forge：近距离白色网格竞技场，设有镂空中央塔、四条坡道和相连的上层环道。',
+    'Forge: close-range foundry with a furnace tower, molten channels, four ramps and a connected upper ring.': 'Forge：近距离铸造厂，设有熔炉高塔、熔岩沟槽、四条坡道和相连的上层环道。',
     'Zen Garden: white-grid courtyard, walk-through rooms and two connected balconies.': 'Zen Garden：白色网格庭院、可穿行的房间和两条相连的阳台路线。',
     'Shipbreak: white-grid ship layout with three deck lanes, cargo platforms and a high bridge.': 'Shipbreak：白色网格船体布局，设有三条甲板路线、货物平台和高架桥。',
     'Reactor: white-grid facility with a lower bypass and connected middle and upper catwalks.': 'Reactor：白色网格设施，设有底层绕行路线及相连的中层和上层走道。',

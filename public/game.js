@@ -6273,6 +6273,7 @@ function applyMapLighting(name) {
     mapAmbient.intensity=.38; mapSkyFill.intensity=.40;
     mapSkyFill.color.setHex(0xffffff); mapSkyFill.groundColor.setHex(0xe3e3e3); sun.intensity=1.08;
   }
+  MAP_GROUPS[name]?.userData.relight?.();      // a dressed map lights itself (public/map-decor.js)
   const b = MAP_BOUNDS[name], reach = concept ? 60 : Math.min(180, Math.max(b?.halfX || 60, b?.halfZ || 60) + 12);
   if (concept) sun.position.set(30, 50, 20);
   else sun.position.set(reach * .65, reach * 1.35, reach * .4);
