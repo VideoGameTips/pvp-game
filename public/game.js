@@ -48775,32 +48775,105 @@ function buildFryingPan() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildSledge() {
-  const g = new THREE.Group();
-  const headMat   = new THREE.MeshLambertMaterial({ color: 0x333333 });
-  const faceMat   = new THREE.MeshLambertMaterial({ color: 0x5c5c60 });
-  const bandMat   = new THREE.MeshLambertMaterial({ color: 0x24242a });
-  const handleMat = new THREE.MeshLambertMaterial({ color: 0x6b3a20 });
-  // A sledgehammer is mostly head. This one was 7.5 x 6 cm on a 30 cm handle -- a mallet. Twice the head, a third
-  // more handle, and a face plate and a band so the weight reads from the side as well as from the front.
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.150, 0.118, 0.112), headMat);
-  head.position.set(0, 0, -0.165); g.add(head);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.162, 0.130, 0.026), bandMat);
-  band.position.set(0, 0, -0.165); g.add(band);
-  for (const z of [-0.226, -0.104]) {                       // the two striking faces
-    const face = new THREE.Mesh(new THREE.BoxGeometry(0.146, 0.114, 0.012), faceMat);
-    face.position.set(0, 0, z); g.add(face);
+// ═══ ⚔️ THE LOW-POLY MELEE KIT ═════════════════════════════════════════════════════════════════════════════════════════
+// A strip of light: the bright core, and a soft bloom a little bigger than it.
+function lpLight(g, color) {
+  const core = new THREE.MeshBasicMaterial({ color });
+  const bloom = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
+  const box = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => { gpBox(g, core, w, h, d, x, y, z, rx, ry, rz); gpBox(g, bloom, w + 0.003, h + 0.003, d + 0.003, x, y, z, rx, ry, rz).castShadow = false; };
+  const plate = (pts, width) => { gpPlate(g, core, pts, width); gpPlate(g, bloom, pts, width + 0.0024).castShadow = false; };
+  const rod = (r, z0, z1) => { lpRod(g, core, r, z0, z1); lpRod(g, bloom, r + 0.0016, z0 - 0.0008, z1 + 0.0008).castShadow = false; };
+  return { core, bloom, box, plate, rod };
+}
+// An eight-sided length along z; r1 may differ from r0 for a taper (r0 at z0).
+function lpRod(g, mat, r0, z0, z1, r1 = r0, sx = 1) {
+  const geo = new THREE.CylinderGeometry(r1, r0, z1 - z0, 8, 1, false, Math.PI / 8);
+  geo.rotateX(Math.PI / 2); geo.scale(sx, 1, 1);
+  const m = new THREE.Mesh(geo, mat); m.position.z = (z0 + z1) / 2; m.castShadow = true; g.add(m); return m;
+}
+// A blade as a row of cross-sections [z, spine, ridge, edge, half thickness]: flat sides above the ridge, a bright bevel below it.
+function lpBlade(g, body, bevel, sections) {
+  const rings = sections.map(([z, top, ridge, edge, t]) => [[-0.7 * t, top, z], [0.7 * t, top, z], [t, ridge, z], [0, edge, z], [-t, ridge, z]]);
+  const faces = [[], []], last = rings[rings.length - 1];
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < 5; k++) {
+    const a = rings[i][k], b = rings[i][(k + 1) % 5], c = rings[i + 1][(k + 1) % 5], d = rings[i + 1][k];
+    faces[k === 2 || k === 3 ? 1 : 0].push(...a, ...c, ...b, ...a, ...d, ...c);
   }
-  // Long wooden handle, running up into the head
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.46), handleMat);
-  handle.position.set(0, 0, 0.065); g.add(handle);
-  [0.030, 0.130, 0.230].forEach(z => {                      // grip wraps
-    const ring = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.034, 0.010), headMat);
-    ring.position.set(0, 0, z); g.add(ring);
+  for (let k = 1; k < 4; k++) faces[0].push(...rings[0][0], ...rings[0][k], ...rings[0][k + 1], ...last[0], ...last[k + 1], ...last[k]);
+  faces.forEach((pos, i) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, i ? bevel : body); m.castShadow = true; g.add(m);
   });
-  const butt = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, 0.026), headMat);
-  butt.position.set(0, 0, 0.300); g.add(butt);
-  g.position.set(0.10, -0.12, -0.20); return g;
+}
+// Criss-cross binding round an eight-sided grip lying along z (one mesh, however many strands).
+function lpBinding(g, mat, r, z0, z1, step = 0.0125) {
+  const length = Math.min(r * 0.765 / Math.sin(0.72), 0.034), strand = new THREE.BoxGeometry(0.0008, 0.0013, length).toNonIndexed(), pos = [];
+  for (let i = 0; i < 8; i++) for (let z = z0 + step / 2; z < z1 - step / 3; z += step) for (const s of [-1, 1]) {
+    const m = new THREE.Matrix4().makeRotationZ(i * Math.PI / 4).multiply(new THREE.Matrix4().makeTranslation(r * 0.924 + 0.0002, 0, z)).multiply(new THREE.Matrix4().makeRotationX(s * 0.72));
+    const part = strand.clone().applyMatrix4(m).attributes.position.array;
+    for (let k = 0; k < part.length; k++) pos.push(part[k]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat); g.add(m); return m;
+}
+// What every one of them ends with: no finishing pass may round it off or bolt things to it.
+function lpFinishMelee(g, x = 0.10, y = -0.12, z = -0.20) {
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;
+  g.position.set(x, y, z); return g;
+}
+
+function buildSledge(glow = 0xff981c) {
+  // 🔨 A low-poly war hammer: a dark block between two chunky steel ends with light strips and rivets, a collared haft with a bound grip,
+  // and an eight-sided ring at the foot. The head stands upright on the haft, so a striking end leads when it comes down.
+  const g = new THREE.Group();
+  const steel = lpSteel(0xaeacb6, 0.30, 0.74), grey = lpSteel(0x807d88, 0.32, 0.70), dark = lpSteel(0x34323b, 0.42, 0.56), black = lpSteel(0x24232a, 0.50, 0.45);
+  const wrap = gpFinish(0x2b2933, 0.74, 0.08, 'polymer'), cord = gpFinish(0x0d0c11, 0.82, 0.04, 'polymer'); wrap.flatShading = true;
+  const light = lpLight(g, glow);
+  const Z = -0.170, FLAT = 0.84;                                                                // the head's middle, and how much shallower than wide it is
+  const drum = (mat, top, bottom, h, y) => {                                                    // an eight-sided slice of the head, stacked up the y axis
+    const geo = new THREE.CylinderGeometry(top, bottom, h, 8, 1, false, Math.PI / 8); geo.scale(1, 1, FLAT);
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, y, Z); m.castShadow = true; g.add(m); return m;
+  };
+  const box = (mat, w, h, d, x, y, z) => gpBox(g, mat, w, h, d, x, y, z);
+  // ── the middle
+  drum(dark, 0.0540, 0.0540, 0.094, 0);
+  for (const s of [-1, 1]) {
+    box(black, 0.0044, 0.066, 0.062, s * 0.0502, 0, Z);
+    for (const y of [-0.0125, 0.0125]) light.box(0.0024, 0.0082, 0.054, s * 0.0530, y, Z);       // the two bars on each side
+    box(black, 0.030, 0.062, 0.0040, 0, 0, Z - 0.0462); light.box(0.0072, 0.046, 0.0024, s * 0.0072, 0, Z - 0.0486);
+  }
+  // ── the two ends
+  for (const s of [-1, 1]) {
+    drum(black, 0.0605, 0.0605, 0.007, s * 0.0485);
+    drum(steel, s > 0 ? 0.0690 : 0.0575, s > 0 ? 0.0575 : 0.0690, 0.010, s * 0.0565);
+    drum(steel, 0.0690, 0.0690, 0.027, s * 0.0750);
+    drum(steel, s > 0 ? 0.0520 : 0.0690, s > 0 ? 0.0690 : 0.0520, 0.013, s * 0.0950);
+    drum(grey, 0.0430, 0.0430, 0.0034, s * 0.1024); drum(black, 0.0300, 0.0300, 0.0044, s * 0.1026);
+    for (const x of [-1, 1]) {
+      light.box(0.0046, 0.0024, 0.030, x * 0.0362, s * 0.1042, Z);
+      light.box(0.0024, 0.0070, 0.040, x * 0.0642, s * 0.0750, Z);
+      for (const dz of [-0.0245, 0.0245]) for (const y of [0.0640, 0.0855]) box(dark, 0.0016, 0.0052, 0.0052, x * 0.0640, s * y, Z + dz);
+    }
+    light.box(0.040, 0.0070, 0.0024, 0, s * 0.0750, Z + 0.0538);
+    box(dark, 0.0052, 0.0052, 0.0016, 0.022, s * 0.0870, Z + 0.0536); box(dark, 0.0052, 0.0052, 0.0016, -0.022, s * 0.0870, Z + 0.0536);
+  }
+  // ── the haft
+  lpRod(g, steel, 0.0300, -0.128, -0.103); lpRod(g, black, 0.0242, -0.103, -0.096);
+  lpRod(g, dark, 0.0204, -0.096, -0.062);
+  for (const s of [-1, 1]) { light.box(0.0012, 0.0072, 0.030, s * 0.0192, 0, -0.079); light.box(0.0072, 0.0012, 0.030, 0, s * 0.0192, -0.079); }
+  lpRod(g, steel, 0.0262, -0.062, -0.042);
+  lpRod(g, wrap, 0.0182, -0.042, 0.244); lpBinding(g, cord, 0.0183, -0.040, 0.242, 0.016);
+  lpRod(g, steel, 0.0252, 0.244, 0.263); lpRod(g, dark, 0.0192, 0.263, 0.266); light.rod(0.0214, 0.266, 0.2745); lpRod(g, dark, 0.0202, 0.2745, 0.284); lpRod(g, grey, 0.0232, 0.284, 0.294, 0.0200);
+  const ring = new THREE.TorusGeometry(0.0225, 0.0074, 4, 8); ring.rotateZ(Math.PI / 8); ring.rotateY(Math.PI / 2);
+  const loop = new THREE.Mesh(ring, steel); loop.position.set(0, 0, 0.3195); loop.castShadow = true; g.add(loop);
+  return lpFinishMelee(g);
 }
 
 function buildSpear() {
@@ -48820,6 +48893,65 @@ function buildSpear() {
   const butt = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.008, 0.018, 6), tipMat);
   butt.rotation.x = Math.PI / 2; butt.position.set(0, 0, 0.314); g.add(butt);
   g.position.set(0.10, -0.12, -0.20); return g;
+}
+
+// 🗡️ KATANA, the default model: a long curved low-poly blade with a dark inlay, an open eight-sided guard with lit edges, a diamond-bound grip
+// and a red tassel that sways. While you Deflect, the edge burns orange. (The first shape, buildKatana below, is the FFA Legend Katana's.)
+function buildKatanaDefault(glow = 0xff981c) {
+  const g = new THREE.Group();
+  const steel = lpSteel(0xcbced8, 0.20, 0.82), bright = lpSteel(0xf4f6fc, 0.15, 0.76), dark = lpSteel(0x403e4a, 0.34, 0.68), grey = lpSteel(0x807d89, 0.30, 0.74);
+  const wrap = gpFinish(0x26242d, 0.76, 0.08, 'polymer'), cord = gpFinish(0x3d3a47, 0.74, 0.06, 'polymer'), red = gpFinish(0xc3252b, 0.62, 0.04, 'polymer');
+  [wrap, cord, red].forEach(m => { m.flatShading = true; });
+  const light = lpLight(g, glow);
+  const lift = z => 0.044 * Math.pow(Math.max(0, 0.04 - z) / 0.48, 2);                          // the curve: the point rides high
+  const along = [-0.40, -0.36, -0.31, -0.26, -0.21, -0.16, -0.11, -0.06, -0.01, 0.036];
+  lpBlade(g, steel, bright, [[-0.449, lift(-0.449) + 0.0125, lift(-0.449) + 0.0120, lift(-0.449) + 0.0115, 0.0002], [-0.425, lift(-0.425) + 0.0136, lift(-0.425) + 0.0058, lift(-0.425) - 0.0052, 0.0024],
+    ...along.map(z => [z, lift(z) + 0.0140, lift(z) + 0.0016, lift(z) - 0.0162, 0.0036])]);
+  const band = (points, hi, lo) => [...points.map(z => [z, lift(z) + hi]), ...points.slice().reverse().map(z => [z, lift(z) + lo])];
+  gpPlate(g, dark, [[-0.388, lift(-0.388) + 0.0055], ...[-0.36, -0.31, -0.27].map(z => [z, lift(z) + 0.0108]), [-0.252, lift(-0.252) + 0.0108], [-0.236, lift(-0.236) + 0.0140], [-0.200, lift(-0.20) + 0.0140], [-0.186, lift(-0.186) + 0.0108],
+    ...[-0.14, -0.09, -0.04, 0.022].map(z => [z, lift(z) + 0.0108]), ...[0.022, -0.04, -0.09, -0.14].map(z => [z, lift(z) + 0.0022]), [-0.222, lift(-0.222) + 0.0022], [-0.244, lift(-0.244) - 0.0012], ...[-0.28, -0.32, -0.36].map(z => [z, lift(z) + 0.0010])], 0.0062);
+  gpPlate(g, grey, [[-0.246, lift(-0.246) + 0.0060], [-0.226, lift(-0.226) + 0.0138], [-0.214, lift(-0.214) + 0.0138], [-0.234, lift(-0.234) + 0.0060]], 0.0070);
+  light.plate(band([-0.200, -0.150, -0.100, -0.050, 0.000, 0.030], -0.0128, -0.0156), 0.0036);  // the warm line down the edge by the guard
+  // ── the heat of a Deflect: a bloom the whole length of the edge, dark until then
+  const heat = new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const burn = [gpPlate(g, heat, band([-0.425, -0.36, -0.28, -0.20, -0.12, -0.04, 0.03], -0.0060, -0.0215), 0.0090), gpPlate(g, heat, band([-0.425, -0.36, -0.28, -0.20, -0.12, -0.04, 0.03], -0.0105, -0.0182), 0.0120)];
+  burn.forEach(m => { m.visible = false; m.castShadow = false; });
+  // ── collar with its lights, and the guard: an open eight-sided wheel
+  gpPlate(g, grey, [[0.024, -0.0180], [0.052, -0.0195], [0.052, 0.0195], [0.024, 0.0170]], 0.0108);
+  light.box(0.0112, 0.0042, 0.038, 0, 0.0198, 0.012); light.box(0.0112, 0.0042, 0.038, 0, -0.0202, 0.012);
+  const wheel = new THREE.TorusGeometry(0.040, 0.0064, 4, 8); wheel.rotateZ(Math.PI / 8);
+  const rim = new THREE.Mesh(wheel, grey); rim.position.z = 0.057; rim.castShadow = true; g.add(rim);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; gpBox(g, dark, 0.0050, 0.026, 0.0062, Math.cos(a) * 0.0255, Math.sin(a) * 0.0255, 0.057, 0, 0, a - Math.PI / 2); }
+  lpRod(g, dark, 0.0188, 0.049, 0.065, 0.0188, 0.80);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; light.box(0.019, 0.0044, 0.0100, Math.cos(a) * 0.0446, Math.sin(a) * 0.0446, 0.057, 0, 0, a - Math.PI / 2); }
+  // ── the grip: bound, with a row of pale diamonds down each side
+  lpRod(g, grey, 0.0172, 0.065, 0.075, 0.0166, 0.78);
+  lpRod(g, wrap, 0.0160, 0.075, 0.222, 0.0160, 0.76);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) gpBox(g, bright, 0.0012, 0.0096, 0.0096, s * 0.0115, 0, 0.0885 + i * 0.0290, Math.PI / 4);
+    for (let i = 0; i < 6; i++) for (const t of [-1, 1]) gpBox(g, cord, 0.0012, 0.0032, 0.0360, s * 0.0118, 0, 0.0740 + i * 0.0290, t * 0.80);
+    for (let i = 0; i < 9; i++) for (const t of [-1, 1]) gpBox(g, cord, 0.0170, 0.0012, 0.0030, 0, s * 0.0150, 0.0820 + i * 0.0160, 0, t * 0.70);
+  }
+  lpRod(g, grey, 0.0182, 0.221, 0.245, 0.0176, 0.80); lpRod(g, steel, 0.0150, 0.245, 0.251, 0.0120, 0.80);
+  for (const s of [-1, 1]) gpBox(g, light.core, 0.0014, 0.0112, 0.0112, s * 0.0138, 0, 0.233, Math.PI / 4);
+  light.box(0.010, 0.0024, 0.012, 0, 0.0172, 0.233);
+  // ── the tassel
+  const tassel = new THREE.Group(); tassel.position.set(0, -0.015, 0.238); g.add(tassel);
+  gpBox(tassel, red, 0.0036, 0.016, 0.0036, 0, -0.008, 0);
+  const knot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0066, 0), red); knot.position.y = -0.019; tassel.add(knot);
+  gpBox(tassel, light.core, 0.0080, 0.0034, 0.0080, 0, -0.0265, 0);
+  const fall = new THREE.Mesh(new THREE.CylinderGeometry(0.0044, 0.0108, 0.046, 6), red); fall.position.y = -0.050; tassel.add(fall);
+  for (let i = 0; i < 4; i++) gpBox(tassel, red, 0.0030, 0.060, 0.0052, (i - 1.5) * 0.0046, -0.060 - (i % 2) * 0.004, (i % 2 ? 0.003 : -0.003), 0, 0, (i - 1.5) * 0.085);
+  let hot = 0;
+  g._tick = (dt, now) => {
+    tassel.rotation.x = 0.10 * Math.sin(now * 2.3); tassel.rotation.z = 0.08 * Math.sin(now * 1.7);
+    const guarding = typeof meleeAbilityBuff !== 'undefined' && meleeAbilityBuff?.type === 'deflect';
+    hot = guarding ? Math.min(1, hot + dt * 7) : Math.max(0, hot - dt * 4);
+    heat.opacity = hot * (0.46 + 0.16 * Math.sin(now * 13));
+    burn.forEach(m => { m.visible = hot > 0.02; });
+  };
+  g._calm = () => { hot = 0; heat.opacity = 0; burn.forEach(m => { m.visible = false; }); tassel.rotation.set(0, 0, 0); };
+  return lpFinishMelee(g);
 }
 
 function buildKatana() {
@@ -48865,6 +48997,35 @@ function buildBaguette() {
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.030, 0.055, 6), crustMat);
   tip.rotation.x = Math.PI / 2; tip.position.set(0, 0, -0.252); g.add(tip);
   g.position.set(0.10, -0.12, -0.20); return g;
+}
+
+// 🔪 KNIFE, the default model: a faceted tanto blade with a dark spine panel and light slots, an octagonal guard and pommel, a bound grip.
+// (The first shape, buildKnife below, is what the FFA Legend Knife is built on.)
+function buildKnifeDefault(glow = 0xff981c) {
+  const g = new THREE.Group();
+  const steel = lpSteel(0xc6c9d3, 0.23, 0.80), bright = lpSteel(0xf4f6fc, 0.18, 0.74), dark = lpSteel(0x45434f, 0.36, 0.66), grey = lpSteel(0x77747f, 0.32, 0.70);
+  const wrap = gpFinish(0x302e38, 0.74, 0.08, 'polymer'), cord = gpFinish(0x0e0d12, 0.82, 0.04, 'polymer'); wrap.flatShading = true;
+  const light = lpLight(g, glow);
+  lpBlade(g, steel, bright, [[-0.172, 0.0018, 0.0016, 0.0014, 0.0001], [-0.136, 0.0118, 0.0014, -0.0148, 0.0030], [-0.110, 0.0152, 0.0002, -0.0218, 0.0042],
+    [0.000, 0.0152, 0.0000, -0.0228, 0.0044], [0.016, 0.0152, 0.0000, -0.0214, 0.0044], [0.026, 0.0128, 0.0000, -0.0122, 0.0044], [0.040, 0.0128, 0.0000, -0.0122, 0.0044]]);
+  gpPlate(g, dark, [[-0.098, 0.0150], [-0.074, 0.0008], [-0.032, 0.0008], [-0.015, 0.0076], [0.040, 0.0076], [0.040, 0.0128], [0.008, 0.0128], [-0.005, 0.0160], [-0.064, 0.0160]], 0.0074);
+  gpPlate(g, grey, [[-0.066, 0.0128], [-0.040, 0.0128], [-0.028, 0.0058], [-0.052, 0.0058]], 0.0080);
+  light.box(0.0074, 0.0022, 0.042, 0, 0.0166, -0.031);                                          // along the spine
+  light.plate([[-0.082, -0.0158], [-0.070, -0.0096], [0.008, -0.0096], [-0.003, -0.0158]], 0.0058);   // the slot in each flat
+  for (const s of [-1, 1]) for (const z of [-0.116, -0.104]) gpBox(g, dark, 0.0006, 0.0026, 0.0026, s * 0.0040, 0.0078, z);
+  // ── the guard
+  gpPlate(g, grey, [[0.034, -0.023], [0.040, -0.035], [0.053, -0.035], [0.059, -0.025], [0.059, 0.021], [0.053, 0.032], [0.040, 0.032], [0.034, 0.024]], 0.021);
+  gpPlate(g, dark, [[0.039, -0.025], [0.054, -0.025], [0.054, 0.022], [0.039, 0.022]], 0.0236);
+  light.box(0.0284, 0.031, 0.0064, 0, -0.0015, 0.0465);
+  light.box(0.012, 0.0024, 0.0076, 0, 0.0342, 0.0465);
+  gpBox(g, bright, 0.018, 0.0032, 0.011, 0, -0.0368, 0.0465);
+  // ── collar, bound grip, pommel with its band of light
+  lpRod(g, grey, 0.0172, 0.058, 0.067);
+  lpRod(g, wrap, 0.0153, 0.067, 0.150); lpBinding(g, cord, 0.0154, 0.068, 0.149);
+  lpRod(g, grey, 0.0170, 0.148, 0.160, 0.0182);
+  light.rod(0.0184, 0.160, 0.1645);
+  lpRod(g, grey, 0.0180, 0.1645, 0.173, 0.0150); lpRod(g, dark, 0.0105, 0.173, 0.1755);
+  return lpFinishMelee(g);
 }
 
 function buildKnife() {
@@ -49222,38 +49383,47 @@ function buildSoulHarvester() {
   };
   g.position.set(.14,-.12,-.30);return g;
 }
-function buildScythe() {
+function buildScythe(glow = 0xff981c) {
+  // 💀 A low-poly war scythe: a mechanical hub with a lit core, a long hooked blade with a burning inner edge, a second blade behind it,
+  // a banded shaft with a bound grip and a pointed pommel.
   const g = new THREE.Group();
-  const shaftMat = new THREE.MeshLambertMaterial({ color: 0x243038 });
-  const bladeMat = new THREE.MeshLambertMaterial({ color: 0xaeefff });
-  const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const gripMat = new THREE.MeshLambertMaterial({ color: 0x11171c });
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.46, 8), shaftMat);
-  shaft.rotation.x = Math.PI / 2;
-  shaft.position.set(0, 0, -0.040);
-  g.add(shaft);
-  const rearGrip = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.030, 0.090), gripMat);
-  rearGrip.position.set(0, -0.004, 0.175);
-  g.add(rearGrip);
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.118, 0.030), bladeMat);
-  blade.position.set(0.052, 0.040, -0.275);
-  blade.rotation.z = -0.45;
-  blade.rotation.y = 0.25;
-  g.add(blade);
-  const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.075, 4), bladeMat);
-  bladeTip.rotation.set(Math.PI / 2, 0.35, -0.15);
-  bladeTip.position.set(0.060, 0.102, -0.300);
-  g.add(bladeTip);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.128, 0.006), edgeMat);
-  edge.position.set(0.063, 0.048, -0.294);
-  edge.rotation.z = -0.45;
-  g.add(edge);
-  const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.038, 8), shaftMat);
-  socket.rotation.x = Math.PI / 2;
-  socket.position.set(0, 0.010, -0.270);
-  g.add(socket);
-  g.position.set(0.14, -0.12, -0.30);
-  return g;
+  const steel = lpSteel(0xb6b8c2, 0.24, 0.80), bright = lpSteel(0xdfe2ea, 0.20, 0.80), grey = lpSteel(0x85828d, 0.30, 0.72), dark = lpSteel(0x34323c, 0.38, 0.62);
+  const wrap = gpFinish(0x2b2933, 0.74, 0.08, 'polymer'), cord = gpFinish(0x0d0c11, 0.82, 0.04, 'polymer'); wrap.flatShading = true;
+  const light = lpLight(g, glow);
+  // The head is drawn flat, then leaned over to the right round the shaft.
+  const head = new THREE.Group(); head.rotation.z = -0.45; g.add(head);
+  const lit = lpLight(head, glow);
+  const P = (mat, width, pts) => gpPlate(head, mat, pts, width);                                // outlines are [z, y]
+  P(steel, 0.0080, [[-0.296, 0.022], [-0.322, 0.058], [-0.306, 0.070], [-0.327, 0.086], [-0.318, 0.124], [-0.288, 0.162], [-0.232, 0.190], [-0.148, 0.200],
+    [-0.202, 0.167], [-0.243, 0.133], [-0.263, 0.095], [-0.263, 0.054], [-0.249, 0.022]]);
+  lit.plate([[-0.150, 0.1990], [-0.202, 0.167], [-0.243, 0.133], [-0.263, 0.095], [-0.263, 0.054], [-0.249, 0.022], [-0.262, 0.026], [-0.2765, 0.056], [-0.2765, 0.094], [-0.255, 0.130], [-0.215, 0.163], [-0.168, 0.1925]], 0.0088);
+  P(dark, 0.0092, [[-0.299, 0.040], [-0.287, 0.060], [-0.291, 0.086], [-0.285, 0.114], [-0.262, 0.148], [-0.236, 0.172], [-0.276, 0.152], [-0.300, 0.120], [-0.308, 0.092], [-0.298, 0.074], [-0.312, 0.062]]);
+  P(bright, 0.0066, [[-0.318, 0.124], [-0.288, 0.162], [-0.232, 0.190], [-0.148, 0.200], [-0.236, 0.1975], [-0.294, 0.170], [-0.328, 0.128]]);   // the ground back of it
+  // the blade behind
+  P(steel, 0.0080, [[-0.300, -0.012], [-0.295, -0.052], [-0.264, -0.081], [-0.214, -0.096], [-0.246, -0.062], [-0.255, -0.032], [-0.248, -0.012]]);
+  P(dark, 0.0092, [[-0.288, -0.030], [-0.282, -0.052], [-0.254, -0.074], [-0.264, -0.050], [-0.270, -0.030]]);
+  // the hub and its armour
+  P(dark, 0.028, [[-0.312, -0.016], [-0.306, 0.018], [-0.292, 0.038], [-0.244, 0.038], [-0.230, 0.018], [-0.230, -0.018], [-0.246, -0.034], [-0.296, -0.034]]);
+  P(grey, 0.022, [[-0.324, 0.008], [-0.306, 0.047], [-0.266, 0.056], [-0.273, 0.035], [-0.296, 0.027]]);
+  P(grey, 0.022, [[-0.316, -0.016], [-0.299, -0.042], [-0.258, -0.044], [-0.266, -0.028], [-0.293, -0.027]]);
+  P(grey, 0.034, [[-0.241, 0.026], [-0.224, 0.019], [-0.221, -0.019], [-0.241, -0.028]]);
+  const hex = (mat, r, thick, y, z, x = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, thick, 6), mat); m.rotation.z = Math.PI / 2; m.position.set(x, y, z); head.add(m); return m; };
+  for (const s of [-1, 1]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0192, 0.0044, 4, 6), grey); rim.rotation.y = Math.PI / 2; rim.position.set(s * 0.0170, 0.002, -0.262); head.add(rim); }
+  hex(lit.core, 0.0158, 0.0366, 0.002, -0.262); hex(lit.bloom, 0.0190, 0.0390, 0.002, -0.262);
+  hex(grey, 0.0112, 0.0392, 0.016, -0.2985); hex(lit.core, 0.0048, 0.0406, 0.016, -0.2985);
+  lit.box(0.0300, 0.0030, 0.020, 0, 0.0396, -0.268);
+  // ── the shaft: socket, inlaid neck, collars, bound grip, foot
+  lpRod(g, grey, 0.0176, -0.238, -0.214, 0.0150);
+  lpRod(g, dark, 0.0108, -0.214, -0.062);
+  for (const s of [-1, 1]) { light.box(0.0012, 0.0042, 0.118, s * 0.0102, 0, -0.140); light.box(0.0042, 0.0012, 0.060, 0, s * 0.0102, -0.172); }
+  lpRod(g, steel, 0.0156, -0.064, -0.046); lpRod(g, dark, 0.0120, -0.046, -0.037); light.rod(0.0129, -0.037, -0.029); lpRod(g, dark, 0.0128, -0.029, -0.022);
+  lpRod(g, wrap, 0.0120, -0.022, 0.192); lpBinding(g, cord, 0.0121, -0.020, 0.190, 0.0105);
+  lpRod(g, steel, 0.0140, 0.192, 0.228); lpRod(g, dark, 0.0146, 0.206, 0.210);
+  light.rod(0.0132, 0.229, 0.237); lpRod(g, dark, 0.0128, 0.237, 0.250);
+  lpRod(g, dark, 0.0140, 0.248, 0.257, 0.0190); lpRod(g, grey, 0.0190, 0.257, 0.277, 0.0170);
+  for (const s of [-1, 1]) { light.box(0.0012, 0.0042, 0.015, s * 0.0180, 0, 0.267); light.box(0.0042, 0.0012, 0.015, 0, s * 0.0180, 0.267); }
+  lpRod(g, light.core, 0.0148, 0.277, 0.300, 0.0004); lpRod(g, light.bloom, 0.0170, 0.277, 0.304, 0.0006);
+  return lpFinishMelee(g, 0.14, -0.12, -0.30);
 }
 // 🪖 ADMIN melee models
 function buildKarambit()   { return _genericMelee({ handleColor: 0x111111, headColor: 0xaaaaaa, length: 0.18, headShape: 'sphere', headSize: 0.025 }); }
@@ -49288,7 +49458,7 @@ function buildFists() {
 const handcraftedMelee = id => HandcraftedModels.buildMelee(id);
 const meleeModels = [
   buildBat(), buildSabre(), buildFryingPan(), buildSledge(), buildSpear(),
-  buildKatana(), buildBaguette(), buildKnife(), buildChainsaw(), buildLightsabre(),
+  buildKatanaDefault(), buildBaguette(), buildKnifeDefault(), buildChainsaw(), buildLightsabre(),
   buildRiotShield(), buildScrewdriver(),
   // New melees (must match MELEE_ITEMS order)
   handcraftedMelee('crowbar'), handcraftedMelee('fire_axe'), handcraftedMelee('nunchucks'),
@@ -49856,28 +50026,77 @@ function buildMagnetMine() {
   const tip2 = tip1.clone(); tip2.position.set(0.04, -0.025, 0); g.add(tip2);
   g.position.set(0.10, -0.12, -0.18); return g;
 }
+// ⏫ THE JUMP PAD: a low eight-cornered deck with steel armour on its corners, orange bars on top, blue slots in its sides and two lit chevrons.
+// userData.padTick(dt, someoneNear) and userData.padBurst() give it its states: idle, a column of light rising when somebody comes close, and the
+// launch. (The light is made on first use, so the pad in your hand is only the pad.)
+function buildJumpPadWorld(g) {
+  const flat = (color, rough, metal, own = 0.06) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: color, emissiveIntensity: own, flatShading: true });
+  const base = flat(0x2c2b35, 0.52, 0.45), deck = flat(0x413f4b, 0.48, 0.50), black = flat(0x1b1a21, 0.62, 0.30), armour = flat(0xbab8c1, 0.40, 0.45, 0.08), line = flat(0x55525e, 0.45, 0.55);
+  const orange = flat(0xff8a1c, 0.38, 0.15, 0.55), blue = new THREE.MeshBasicMaterial({ color: 0x39bdff }), pale = new THREE.MeshBasicMaterial({ color: 0xbfeaff });
+  const add = m => { m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  const box = (mat, w, h, d, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; return add(m); };
+  const prism = (mat, pts, y0, y1, bevel = 0.012) => {                                          // an [x, z] outline stood up from y0 to y1
+    const shape = new THREE.Shape(); pts.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z))); shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0 - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 });
+    geo.rotateX(-Math.PI / 2); geo.translate(0, y0 + bevel, 0); return add(new THREE.Mesh(geo, mat));
+  };
+  const cut = (h, c) => [[-h + c, -h], [h - c, -h], [h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c]];
+  prism(base, cut(0.72, 0.22), 0, 0.140, 0.020);
+  prism(deck, cut(0.66, 0.21), 0.135, 0.190, 0.014);
+  prism(line, cut(0.52, 0.17), 0.186, 0.202, 0.005); prism(black, cut(0.47, 0.15), 0.196, 0.210, 0.004);
+  for (const side of [0, 1, 2, 3]) {
+    const a = side * Math.PI / 2, s = Math.sin(a), c = Math.cos(a), at = (r, y) => [s * r, y, c * r];
+    box(black, 0.50, 0.092, 0.030, ...at(0.712, 0.074), a); box(blue, 0.42, 0.050, 0.016, ...at(0.727, 0.074), a); box(pale, 0.36, 0.016, 0.004, ...at(0.7365, 0.074), a);
+    box(black, 0.40, 0.014, 0.100, ...at(0.585, 0.193), a); box(orange, 0.35, 0.022, 0.066, ...at(0.585, 0.203), a);
+    for (const off of [-0.27, 0.27]) box(line, 0.030, 0.012, 0.130, s * 0.575 + c * off, 0.193, c * 0.575 - s * off, a);
+  }
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const turn = pts => pts.map(([x, z]) => [sx * x, sz * z]);
+    prism(black, turn([[0.38, 0.755], [0.625, 0.755], [0.755, 0.625], [0.755, 0.38], [0.62, 0.38], [0.58, 0.50], [0.50, 0.58], [0.38, 0.62]]), 0, 0.108, 0.016);
+    prism(armour, turn([[0.40, 0.765], [0.615, 0.765], [0.765, 0.615], [0.765, 0.40], [0.655, 0.40], [0.615, 0.52], [0.52, 0.615], [0.40, 0.655]]), 0.100, 0.268, 0.036);
+    box(orange, 0.16, 0.030, 0.014, sx * 0.690, 0.060, sz * 0.690, Math.atan2(sx, sz));
+    for (const [x, z] of [[0.46, 0.69], [0.69, 0.46]]) { const bolt = add(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.010, 8), black)); bolt.position.set(sx * x, 0.269, sz * z); }
+  }
+  const chevrons = [-0.20, 0.07].map(z => prism(blue, [[-0.30, z + 0.15], [0, z - 0.11], [0.30, z + 0.15], [0.30, z + 0.27], [0, z + 0.015], [-0.30, z + 0.27]], 0.206, 0.226, 0.004));
+  // ── the states
+  let near = 0, flare = 0, clock = 0, fx = null;
+  const lightUp = () => {
+    fx = new THREE.Group(); g.add(fx);
+    const glow = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const column = (r, h) => {                                                                  // a tube of light, brightest at the foot
+      const geo = new THREE.CylinderGeometry(r * 0.94, r, h, 8, 1, true, Math.PI / 8); geo.translate(0, h / 2, 0);
+      const pos = geo.attributes.position, colors = [], tint = new THREE.Color(0x2aa8ff);
+      for (let i = 0; i < pos.count; i++) { const k = Math.max(0, 1 - pos.getY(i) / h); colors.push(tint.r * k, tint.g * k, tint.b * k); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      const m = new THREE.Mesh(geo, glow); m.position.y = 0.22; fx.add(m); return m;
+    };
+    fx.columns = [column(0.50, 1.5), column(0.30, 1.9), column(0.62, 0.8)]; fx.glow = glow;
+    fx.streak = new THREE.MeshBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    fx.streaks = [...Array(16)].map((_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.22, 0.012), fx.streak); const a = i * 2.4, r = 0.14 + ((i * 7) % 10) * 0.045; m.userData.at = [Math.cos(a) * r, Math.sin(a) * r, (i * 0.618) % 1]; fx.add(m); return m; });
+  };
+  g.userData.padTick = (dt, someoneNear) => {
+    clock += dt; near = someoneNear ? Math.min(1, near + dt * 4) : Math.max(0, near - dt * 3); flare = Math.max(0, flare - dt * 1.3);
+    blue.color.setHex(0x39bdff).lerp(pale.color, Math.min(1, near * (0.35 + 0.25 * Math.sin(clock * 9)) + flare));
+    chevrons.forEach((m, i) => { m.position.y = (near * 0.012 + flare * 0.05) * (1 + Math.sin(clock * 10 + i * 2)) * 0.5; });
+    const k = Math.max(near * 0.42, flare);
+    if (!fx && k > 0.01) lightUp();
+    if (!fx) return;
+    fx.visible = k > 0.01;
+    fx.glow.opacity = Math.min(1, k * 0.9); fx.streak.opacity = Math.min(1, k * 1.2);
+    fx.columns.forEach((m, i) => { m.scale.y = 0.45 + 0.55 * near + flare * (1.6 - i * 0.3); });
+    fx.streaks.forEach((m, i) => { const [x, z, phase] = m.userData.at, rise = (clock * (0.9 + flare * 2.2) + phase) % 1; m.position.set(x, 0.3 + rise * (1.2 + flare * 1.8), z); m.scale.y = (0.5 + flare * 1.5) * (1 - rise * 0.6); });
+  };
+  g.userData.padBurst = () => { flare = 1; };
+  g.userData.padBusy = () => flare > 0.05;
+}
+
 function buildFieldUtilityWorld(kind) {
   const g=new THREE.Group();
   const iron=new THREE.MeshStandardMaterial({color:0x47535b,roughness:.44,metalness:.63});
   const dark=new THREE.MeshStandardMaterial({color:0x1f282d,roughness:.75,metalness:.15});
   const accent=new THREE.MeshStandardMaterial({color:kind==='bear_trap'?0xa78b56:0x35d2b6,roughness:.35,metalness:.4});
   if(kind==='bounce_pad'){
-    const base=new THREE.Mesh(new THREE.CylinderGeometry(.72,.82,.15,8),iron);base.position.y=.075;g.add(base);
-    const top=new THREE.Mesh(new THREE.CylinderGeometry(.59,.65,.04,8),dark);top.position.y=.17;g.add(top);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.64,.027,4,32),accent);
-    rim.rotation.x=Math.PI/2;rim.position.y=.20;g.add(rim);
-    for(let i=0;i<3;i++){
-      const chevron=new THREE.Group();chevron.position.set(0,.205,-.26+i*.25);
-      for(const side of [-1,1]){
-        const m=new THREE.Mesh(new THREE.BoxGeometry(.23,.014,.05),accent);
-        m.position.x=side*.08;m.rotation.y=side*-.65;chevron.add(m);
-      }
-      g.add(chevron);
-    }
-    for(let i=0;i<3;i++){
-      const diode=new THREE.Mesh(new THREE.BoxGeometry(.07,.02,.07),new THREE.MeshBasicMaterial({color:0x7cefc8}));
-      diode.position.set(-.15+i*.15,.16,.67);g.add(diode);
-    }
+    buildJumpPadWorld(g);
   }else{
     const frame=new THREE.Mesh(new THREE.TorusGeometry(.43,.045,5,24),iron);frame.rotation.x=Math.PI/2;frame.position.y=.08;g.add(frame);
     const plate=new THREE.Mesh(new THREE.CylinderGeometry(.18,.20,.035,10),accent);plate.position.y=.07;g.add(plate);

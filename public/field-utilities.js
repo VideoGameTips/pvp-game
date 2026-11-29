@@ -10,7 +10,7 @@
     const materials=new Set();mesh.traverse(o=>{o.geometry?.dispose();if(o.material)materials.add(o.material);});
     materials.forEach(m=>m.dispose());
   }
-  function remove(id,snap=false){const e=entries.get(id);if(e){entries.delete(id);if(snap)closing.push({mesh:e.mesh,t:0});else dispose(e.mesh);}}
+  function remove(id,snap=false){const e=entries.get(id);if(e){entries.delete(id);if(snap||e.mesh.userData.padBusy?.())closing.push({mesh:e.mesh,t:0});else dispose(e.mesh);}}
   function place(field){
     remove(field.id);const mesh=buildFieldUtilityWorld(field.kind);
     window.PVP_BLACKOUT?.deployed(mesh,field.kind,field.ownerId);
@@ -31,7 +31,7 @@
   function effect(d){
     const target=d.targetId===myId?{id:myId}:gameBots.find(b=>b.id===d.targetId);
     if(!target)return;
-    if(d.kind==='bounce_pad')launch(target,d.dx,d.dz);
+    if(d.kind==='bounce_pad'){entries.get(d.id)?.mesh.userData.padBurst?.();launch(target,d.dx,d.dz);}
     else if(target.id===myId){
       playerRootedUntil=Math.max(playerRootedUntil,Date.now()+specs.bear_trap.rootMs);
       thornRootedUntil=Math.max(thornRootedUntil,playerRootedUntil);
@@ -75,7 +75,8 @@
     for(let i=closing.length-1;i>=0;i--){
       const c=closing[i];c.t+=dt;
       for(const jaw of c.mesh.children)if(jaw.userData.trapSide)jaw.rotation.z=-jaw.userData.trapSide*Math.min(1,c.t/.12)*1.15;
-      if(c.t>.35){dispose(c.mesh);closing.splice(i,1);}
+      c.mesh.userData.padTick?.(dt,false);
+      if(c.t>(c.mesh.userData.padTick?.8:.35)){dispose(c.mesh);closing.splice(i,1);}
     }
     for(let i=flights.length-1;i>=0;i--){
       const f=flights[i];f.t+=dt;
@@ -104,6 +105,7 @@
     for(const [id,e] of entries){
       const f=e.field,s=specs[f.kind];
       if(f.until&&now>=f.until){remove(id);continue;}
+      e.mesh.userData.padTick?.(dt,actors.some(a=>Math.abs(a.y-f.y)<1.5&&Math.hypot(a.x-f.x,a.z-f.z)<2.6));   // it lights up as somebody comes close
       if(now<f.ready||now<e.cooldown||now<e.pending)continue;
       for(const a of actors){
         if(Math.abs(a.y-f.y)>.4||Math.hypot(a.x-f.x,a.z-f.z)>s.radius)continue;
