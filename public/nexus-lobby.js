@@ -94,6 +94,8 @@
     const strip = (y, h, color, lit, off = .45) => trim(mx + nx * off, y, mz + nz * off, alongX ? len - .2 : .12, h, alongX ? .12 : len - .2, color, lit);
     FLOORS.forEach((y, f) => { strip(y + .25, .5, 0x2a3350); strip(y + 3.6, .14, parseInt(ACCENT[f].slice(1), 16), true); });
     strip(2 * H + 1.72, .24, 0x232b45, false, 0);
+    // unseen, the wall goes on up: a jump here reaches about 3 m (more from the parkour pads or with a double jump), enough to hop outside
+    wallOnly(alongX ? mx - len / 2 - T : mx - T, 2 * H + 1.6, alongX ? mz - T : mz - len / 2 - T, alongX ? mx + len / 2 + T : mx + T, 40, alongX ? mz + T : mz + len / 2 + T);
   });
   for (const y of [H - .47, 2 * H - .47]) for (const x of [-19, -12, 12, 19]) for (const z of [-11, 0, 11]) trim(x, y, z, .4, .08, 5, y < H ? 0xbfffe0 : 0xcfe6ff, true);
 
