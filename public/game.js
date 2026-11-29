@@ -40834,6 +40834,166 @@ function buildPaintball(stockDetail = false) {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
+// A faceted body through a row of cross-sections along a gun. Each section is [z, half width, bottom, top, corner cut].
+function lpLoft(g, mat, sections) {
+  const rings = sections.map(([z, w, y0, y1, c]) => [[-w + c, y1], [w - c, y1], [w, y1 - c], [w, y0 + c], [w - c, y0], [-w + c, y0], [-w, y0 + c], [-w, y1 - c]].map(([x, y]) => [x, y, z]));
+  const pos = [], tri = (a, b, c) => pos.push(...a, ...b, ...c), last = rings[rings.length - 1];
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < 8; k++) {
+    const a = rings[i][k], b = rings[i][(k + 1) % 8], c = rings[i + 1][(k + 1) % 8], d = rings[i + 1][k];
+    tri(a, c, b); tri(a, d, c);
+  }
+  for (let k = 1; k < 7; k++) { tri(rings[0][0], rings[0][k], rings[0][k + 1]); tri(last[0], last[k + 1], last[k]); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+}
+// The marker's purple block camo with the orange splash toward the back, painted once. Across is nose to tail.
+let _paintCamo = null;
+function paintCamoTexture() {
+  if (_paintCamo) return _paintCamo;
+  const c = document.createElement('canvas'); c.width = 384; c.height = 64;
+  const x = c.getContext('2d');
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#6f3b97'; x.fillRect(0, 0, 384, 64);
+  for (const [color, count] of [['#4a2a6d', 15], ['#8b4cb9', 14], ['#a566ce', 5], ['#392358', 7]]) {
+    x.fillStyle = color;
+    for (let i = 0; i < count; i++) {
+      const px = Math.floor(rnd() * 32) * 12, py = Math.floor(rnd() * 6) * 11;
+      for (let k = 0; k < 4; k++) x.fillRect(px + Math.floor(rnd() * 4 - 1) * 12, py + Math.floor(rnd() * 3 - 1) * 11, 12 + Math.floor(rnd() * 3) * 12, 11);
+    }
+  }
+  const blot = (color, cx, cy, r) => {                                                           // a splash: a ragged middle and the drops thrown off it
+    x.fillStyle = color; x.beginPath();
+    for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, d = r * (i % 2 ? 0.74 + rnd() * 0.20 : 0.96 + rnd() * 0.50); if (i) x.lineTo(cx + Math.cos(a) * d * 1.25, cy + Math.sin(a) * d * 0.85); else x.moveTo(cx + Math.cos(a) * d * 1.25, cy + Math.sin(a) * d * 0.85); }
+    x.closePath(); x.fill();
+    for (let i = 0; i < 9; i++) { const a = rnd() * Math.PI * 2, d = r * (1.5 + rnd() * 0.9); x.beginPath(); x.arc(cx + Math.cos(a) * d * 1.3, cy + Math.sin(a) * d * 0.8, 2.0 + rnd() * 3.6, 0, Math.PI * 2); x.fill(); }
+  };
+  blot('#ff8c1e', 302, 31, 25); blot('#ffd23a', 295, 35, 17);
+  _paintCamo = new THREE.CanvasTexture(c); _paintCamo.colorSpace = THREE.SRGBColorSpace; _paintCamo.anisotropy = 4;
+  return _paintCamo;
+}
+// 🎨 PAINTBALL, the default model: a long low-poly marker in purple block camo. A faceted hopper full of paintballs on top,
+// a ported muzzle on a long barrel, an air tank lying back from the foot of the grip, an open stock. No magazine: the hopper feeds it.
+// (The old blue marker, buildPaintball, is no longer anybody's default.)
+function buildPaintballDefault() {
+  const g = new THREE.Group();
+  const dark = lpSteel(0x302f39, 0.37, 0.64), grey = lpSteel(0x4a4855, 0.33, 0.70), mid = lpSteel(0x6d6a78, 0.28, 0.76);
+  const pale = lpSteel(0xb9b8c0, 0.24, 0.80), silver = lpSteel(0xa8a6ac, 0.30, 0.78);
+  const purple = lpSteel(0x75419f, 0.38, 0.40), lilac = lpSteel(0x9b6abd, 0.36, 0.40);
+  const orange = gpFinish(0xf5821f, 0.40, 0.22, 'polymer'), black = gpFinish(0x0f0f13, 0.80, 0.02, 'polymer');
+  [orange, black].forEach(m => { m.flatShading = true; });
+  const bits = lpBits(g, { pale, mid, steel: grey, dark, black, brass: orange });
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
+  const box = (mat, w, h, d, x, y, z, rx = 0) => gpBox(g, mat, w, h, d, x, y, z, rx);
+  const rod = (mat, r, z0, z1, y) => bits.oct(mat, r, r, z1 - z0, 0, y, (z0 + z1) / 2);
+  const loft = (mat, sections) => lpLoft(g, mat, sections);
+  const BORE = 0.012;
+  // ── muzzle: a long eight-sided brake with three ports a side, an orange ring behind it
+  loft(dark, [[-0.430, 0.0150, -0.0030, 0.0270, 0.0050], [-0.424, 0.0172, -0.0052, 0.0292, 0.0058], [-0.345, 0.0172, -0.0052, 0.0292, 0.0058]]);
+  box(black, 0.0150, 0.0150, 0.0016, 0, BORE, -0.4306);
+  for (const s of [-1, 1]) for (const z of [-0.411, -0.389, -0.367]) box(black, 0.0014, 0.0128, 0.0124, s * 0.0173, BORE, z);
+  for (const z of [-0.400, -0.372]) box(black, 0.0110, 0.0014, 0.0140, 0, 0.0292, z);
+  loft(orange, [[-0.345, 0.0180, -0.0060, 0.0300, 0.0064], [-0.332, 0.0180, -0.0060, 0.0300, 0.0064]]);
+  rod(mid, 0.0142, -0.332, -0.326, BORE);
+  // ── barrel, and the stepped collar where it leaves the body
+  rod(grey, 0.0100, -0.327, -0.204, BORE);
+  loft(dark, [[-0.208, 0.0150, -0.0030, 0.0290, 0.0058], [-0.192, 0.0150, -0.0030, 0.0290, 0.0058]]);
+  loft(grey, [[-0.193, 0.0212, -0.0095, 0.0355, 0.0080], [-0.177, 0.0212, -0.0095, 0.0355, 0.0080]]);
+  // ── the body: purple, with the camo and the splash laid on both sides
+  const BODY = [[-0.178, -0.004], [-0.178, 0.028], [-0.166, 0.040], [0.100, 0.040], [0.118, 0.028], [0.118, 0.002], [0.104, -0.004]];
+  plate(purple, 0.040, BODY);
+  const camo = new THREE.MeshStandardMaterial({ map: paintCamoTexture(), emissiveMap: paintCamoTexture(), emissive: 0xffffff, emissiveIntensity: 0.20, roughness: 0.40, metalness: 0.25, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const shape = new THREE.Shape(); BODY.forEach(([z, y], i) => (i ? shape.lineTo(z, y) : shape.moveTo(z, y)));
+    const geo = new THREE.ShapeGeometry(shape), p = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const z = p.getX(i), y = p.getY(i); uv.setXY(i, (z + 0.178) / 0.296, (y + 0.004) / 0.044); p.setXYZ(i, s * 0.02185, y, z); }
+    geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, camo));
+    // three slanted vents at the front
+    for (let i = 0; i < 3; i++) { const z = -0.162 + i * 0.019; plate(black, 0.0012, [[z, 0.007], [z + 0.0085, 0.007], [z + 0.0185, 0.027], [z + 0.010, 0.027]], s * 0.0226); }
+    // the dark bar along the middle, a pale strip on it
+    plate(dark, 0.0040, [[-0.094, 0.004], [-0.080, 0.019], [0.004, 0.019], [0.014, 0.010], [0.005, 0.001], [-0.090, 0.001]], s * 0.0238);
+    box(grey, 0.0016, 0.0065, 0.050, s * 0.0268, 0.0105, -0.040);
+    bits.screw(s * 0.0266, 0.010, -0.078, 0.0034); bits.screw(s * 0.0266, 0.010, -0.002, 0.0034);
+    bits.screw(s * 0.0220, -0.0005, 0.100, 0.0034);
+  }
+  // ── the lower frame, its blocks, and a short rail under the nose
+  plate(dark, 0.036, [[-0.126, -0.003], [0.114, -0.003], [0.114, -0.016], [0.092, -0.029], [0.046, -0.029], [0.030, -0.017], [-0.088, -0.017], [-0.126, -0.011]]);
+  for (const s of [-1, 1]) { box(grey, 0.0016, 0.0072, 0.024, s * 0.0198, -0.0095, -0.072); box(grey, 0.0016, 0.0072, 0.014, s * 0.0198, -0.0095, -0.044); box(mid, 0.0018, 0.0050, 0.018, s * 0.0198, -0.012, 0.074); }
+  box(dark, 0.022, 0.0060, 0.052, 0, -0.0072, -0.150);
+  for (const z of [-0.168, -0.152, -0.136]) box(grey, 0.0250, 0.0050, 0.0082, 0, -0.0118, z);
+  for (const z of [-0.110, -0.094, -0.078]) box(grey, 0.0230, 0.0044, 0.0082, 0, -0.0195, z);
+  // ── toothed rails ahead of the hopper and behind it
+  box(dark, 0.024, 0.0054, 0.108, 0, 0.0424, -0.121); bits.teeth(grey, 0.0278, 0.0470, -0.169, -0.073, 0.0158);
+  box(dark, 0.024, 0.0054, 0.094, 0, 0.0424, 0.052); bits.teeth(grey, 0.0278, 0.0470, 0.013, 0.092, 0.0157);
+  // ── the feed neck: a wide clamp, a narrower throat
+  loft(dark, [[-0.062, 0.0200, 0.0400, 0.0600, 0.0050], [0.004, 0.0200, 0.0400, 0.0600, 0.0050]]);
+  loft(grey, [[-0.050, 0.0155, 0.0580, 0.0860, 0.0045], [-0.010, 0.0155, 0.0580, 0.0860, 0.0045]]);
+  box(dark, 0.0345, 0.0070, 0.046, 0, 0.0700, -0.030);
+  for (const s of [-1, 1]) { bits.screw(s * 0.020, 0.050, -0.048, 0.0034); bits.screw(s * 0.020, 0.050, -0.010, 0.0034); }
+  // ── the hopper: faceted, pointed fore and aft, a window of paintballs in each side, a lid on top
+  loft(dark, [[-0.108, 0.0170, 0.0990, 0.1290, 0.0080], [-0.076, 0.0360, 0.0820, 0.1460, 0.0120], [0.034, 0.0360, 0.0820, 0.1460, 0.0120], [0.064, 0.0190, 0.0970, 0.1330, 0.0080]]);
+  box(grey, 0.040, 0.0060, 0.056, 0, 0.1485, -0.020); box(black, 0.020, 0.0016, 0.034, 0, 0.1522, -0.020); box(mid, 0.026, 0.0050, 0.008, 0, 0.1490, 0.016);
+  const WINDOW = [[-0.074, 0.114], [-0.056, 0.134], [0.018, 0.134], [0.034, 0.114], [0.018, 0.094], [-0.056, 0.094]];
+  const ballMats = [0xff5ba5, 0x46a6ff, 0xffc530, 0xff8a26].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.34, metalness: 0.05, emissive: c, emissiveIntensity: 0.22 }));
+  const ballGeo = new THREE.IcosahedronGeometry(0.0066, 1);
+  for (const s of [-1, 1]) {
+    plate(black, 0.0010, WINDOW, s * 0.0362);
+    let n = s > 0 ? 2 : 0;
+    for (const [y, z0, count] of [[0.1012, -0.0520, 6], [0.1132, -0.0605, 8], [0.1255, -0.0520, 6], [0.1072, -0.0455, 5], [0.1195, -0.0455, 5]]) {
+      const deep = count === 5 ? -0.0022 : 0;                                                     // the second layer, peeping through the gaps
+      for (let i = 0; i < count; i++, n++) {
+        const ball = new THREE.Mesh(ballGeo, ballMats[(n * 3 + (n >> 2)) % 4]);
+        ball.position.set(s * (0.0378 + deep + ((n * 7) % 3) * 0.0005), y + ((n * 5) % 3 - 1) * 0.0008, z0 + i * 0.0124 + ((n * 11) % 3 - 1) * 0.0007); g.add(ball);
+      }
+    }
+    for (let i = 0; i < WINDOW.length; i++) {                                                     // the frame round the window
+      const [z0, y0] = WINDOW[i], [z1, y1] = WINDOW[(i + 1) % WINDOW.length];
+      box(grey, 0.0066, 0.0056, Math.hypot(z1 - z0, y1 - y0) + 0.004, s * 0.0392, (y0 + y1) / 2, (z0 + z1) / 2, Math.atan2(y0 - y1, z1 - z0));
+    }
+  }
+  // ── grip, an angular guard, an orange trigger
+  plate(dark, 0.032, [[0.044, -0.022], [0.078, -0.022], [0.092, -0.048], [0.114, -0.100], [0.108, -0.112], [0.076, -0.116], [0.058, -0.070], [0.044, -0.040]]);
+  plate(grey, 0.0348, [[0.054, -0.030], [0.072, -0.030], [0.080, -0.042], [0.066, -0.044]]);
+  bits.grain(-0.032, 0.012, 0.0366);
+  plate(grey, 0.010, [[-0.022, -0.016], [-0.013, -0.016], [-0.009, -0.048], [0.001, -0.055], [0.033, -0.055], [0.045, -0.040], [0.052, -0.044], [0.038, -0.064], [-0.005, -0.064], [-0.019, -0.052]]);
+  plate(orange, 0.0090, [[0.005, -0.016], [0.019, -0.016], [0.019, -0.024], [0.012, -0.034], [0.014, -0.048], [0.005, -0.048], [0.001, -0.033]]);
+  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
+  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, -0.032, 0.012); g.add(anchor);
+  // ── the air tank, lying back from the foot of the grip
+  const TY = -0.103;
+  plate(dark, 0.030, [[0.088, -0.086], [0.112, -0.080], [0.134, -0.086], [0.134, -0.122], [0.110, -0.126], [0.096, -0.114]]);
+  rod(dark, 0.0262, 0.122, 0.141, TY);
+  rod(orange, 0.0322, 0.141, 0.152, TY);
+  rod(silver, 0.0298, 0.152, 0.230, TY);
+  rod(orange, 0.0322, 0.230, 0.241, TY);
+  rod(dark, 0.0262, 0.241, 0.253, TY); rod(grey, 0.0105, 0.253, 0.260, TY);
+  for (const s of [-1, 1]) bits.screw(s * 0.0166, -0.098, 0.114, 0.0038);
+  // ── the stock: a tube, a cheek block with a lilac top, a slanting strut and a ridged butt pad
+  rod(dark, 0.0146, 0.116, 0.172, 0.019); rod(grey, 0.0176, 0.121, 0.132, 0.019);
+  plate(grey, 0.038, [[0.162, 0.010], [0.162, 0.040], [0.176, 0.050], [0.268, 0.050], [0.268, 0.010]]);
+  plate(lilac, 0.0350, [[0.176, 0.0505], [0.264, 0.0505], [0.262, 0.0570], [0.184, 0.0570]]);
+  plate(dark, 0.0400, [[0.176, 0.016], [0.240, 0.016], [0.240, 0.032], [0.186, 0.032]]);
+  plate(dark, 0.024, [[0.172, 0.012], [0.192, 0.012], [0.264, -0.040], [0.264, -0.060], [0.248, -0.056]]);
+  plate(dark, 0.040, [[0.254, 0.054], [0.276, 0.054], [0.284, -0.062], [0.262, -0.062]]);
+  for (const y of [0.034, 0.016, -0.002, -0.020, -0.038]) box(grey, 0.0446, 0.0044, 0.0070, 0, y, 0.2790 + (0.054 - y) * 0.069);
+  bits.screws(0.0206, [[0.040, 0.250], [0.022, 0.170]], 0.0036);
+  // ── offset sights on the right, clear of the hopper
+  for (const z of [0.070, -0.158]) box(dark, 0.028, 0.0062, 0.012, 0.0335, 0.034, z);
+  for (const x of [0.0405, 0.0495]) box(dark, 0.0032, 0.022, 0.008, x, 0.046, 0.070);
+  box(dark, 0.0070, 0.018, 0.008, 0.045, 0.044, -0.158); box(pale, 0.0028, 0.008, 0.0052, 0.045, 0.055, -0.158);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0.045, 0.058, 0.070), front: new THREE.Vector3(0.045, 0.058, -0.158) };
+  g._anchorOverride = { breech: { x: 0, y: 0.154, z: -0.020 } };                                // fresh paint is poured in through the lid
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round it off
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 7), new THREE.MeshBasicMaterial({ color: 0xff66cc }));
+  flash.visible = false; flash.position.set(0, BORE, -0.446); g.add(flash);
+  g._flash = flash; g._kickZ = 0.006;
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;
+  g._hasDefaultAimer = true;
+  g.position.set(0.12, -0.1, -0.25); return g;
+}
+
 function buildBlackoutPaintball() {
   const g=new THREE.Group();
   const shell=gpFinish(0x35383c,.24,.86,'steel'), armor=gpFinish(0x42464a,.18,.91,'steel');
@@ -45663,7 +45823,7 @@ const weaponModels = [
   buildRPDDefault(),  // rpd
   buildMP40Default(),  // mp40
   buildP90Default(),  // p90
-  buildPaintball(true),  // paintball
+  buildPaintballDefault(),  // paintball
   buildBurstRifle(),  // burst
   buildM4A1(),  // m4a1_arena
   buildLeverRifle(),  // lever
