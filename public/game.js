@@ -26976,104 +26976,48 @@ function buildPainterBeam() {
 }
 
 function buildPortalLauncher() {
-  // 🌀 A low-poly portal gun: a wide faceted muzzle with a lit ring, a glowing core between two collars, a white shell with the iris mark and an orange
-  // light slit on each side, a vented white cowl under the core, a carrying handle with orange lamps, a dark grip and an orange trigger.
+  // 🌀 Portal launcher: two aperture rings at the muzzle, one orange and one
+  // blue, each with its own charge cell and indicator, a shared focusing
+  // barrel between them, and a selector wheel showing which end you are firing.
   const g = new THREE.Group();
-  const white = lpSteel(0xd4d2d8, 0.42, 0.16), pale = lpSteel(0xbab8c0, 0.40, 0.26);
-  const dark = lpSteel(0x35333e, 0.38, 0.62), grey = lpSteel(0x57545f, 0.34, 0.68);
-  const black = gpFinish(0x15141a, 0.70, 0.04, 'polymer'), orange = gpFinish(0xff951c, 0.38, 0.12, 'polymer');
-  [black, orange].forEach(m => { m.flatShading = true; });
-  const BLUE = new THREE.Color(0x148cff), WHITE = new THREE.Color(0xffffff);
-  const core = new THREE.MeshBasicMaterial({ color: BLUE.clone(), side: THREE.DoubleSide });
-  const hot = new THREE.MeshBasicMaterial({ color: 0xc9eeff }), deep = new THREE.MeshBasicMaterial({ color: 0x0a2450 });
-  const halo = new THREE.MeshBasicMaterial({ color: 0x1f8cff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xffab22 });
-  const bits = lpBits(g, { pale, mid: grey, steel: grey, dark, black, brass: orange });
-  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
-  const box = (mat, w, h, d, x, y, z, rx = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, 0, rz);
-  const Y = 0.012;                                                                              // the line down the middle of the barrel end
-  const round = (mat, r, z0, z1) => {                                                           // a twelve-sided drum on that line
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 12, 1, false, Math.PI / 12), mat);
-    m.rotation.x = Math.PI / 2; m.position.set(0, Y, (z0 + z1) / 2); m.castShadow = true; g.add(m); return m;
-  };
-  const turned = (mat, profile) => {                                                            // [radius, z] pairs spun round it
-    const m = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 12, Math.PI / 12), mat);
-    m.rotation.x = Math.PI / 2; m.position.y = Y; g.add(m); return m;
-  };
-  // ── the muzzle: a hollow twelve-sided mouth, lit inside
-  const mouth = dark.clone(); mouth.side = THREE.DoubleSide; mouth.flatShading = true;
-  turned(mouth, [[0.0300, -0.2380], [0.0375, -0.2720], [0.0455, -0.2720], [0.0520, -0.2630], [0.0520, -0.2260], [0.0450, -0.2170], [0.0300, -0.2170]]);
-  turned(core, [[0.0372, -0.2716], [0.0300, -0.2530], [0.0262, -0.2420]]);
-  turned(halo, [[0.0420, -0.2735], [0.0290, -0.2560]]);
-  round(deep, 0.0290, -0.2420, -0.2390); round(core, 0.0185, -0.2434, -0.2420); round(hot, 0.0085, -0.2444, -0.2434);
-  for (const a of [1, 5, 7, 11].map(n => n * Math.PI / 6)) box(grey, 0.0130, 0.0040, 0.0260, Math.cos(a) * 0.0510, Y + Math.sin(a) * 0.0510, -0.2445, 0, a - Math.PI / 2);
-  round(grey, 0.0425, -0.2180, -0.2080);
-  // ── the core: a lit glass tube between collars, a bar over it and one under it
-  round(dark, 0.0335, -0.2080, -0.1940);
-  round(core, 0.0195, -0.1940, -0.1260);
-  round(halo, 0.0252, -0.1930, -0.1270);
-  for (const s of [-1, 1]) box(hot, 0.0016, 0.0070, 0.058, s * 0.0194, Y + 0.0030, -0.160);
-  round(grey, 0.0262, -0.1955, -0.1895); round(grey, 0.0262, -0.1305, -0.1245);
-  box(dark, 0.021, 0.0085, 0.088, 0, Y + 0.0295, -0.160); box(grey, 0.012, 0.0040, 0.068, 0, Y + 0.0352, -0.160);
-  box(dark, 0.025, 0.0085, 0.088, 0, Y - 0.0290, -0.160);
-  round(dark, 0.0415, -0.1245, -0.1085); round(grey, 0.0355, -0.1085, -0.0950);
-  // ── the white shell
-  lpLoft(g, white, [[-0.100, 0.028, -0.020, 0.056, 0.012], [-0.068, 0.036, -0.030, 0.070, 0.014], [-0.014, 0.038, -0.020, 0.077, 0.016], [0.030, 0.038, -0.004, 0.078, 0.016],
-    [0.075, 0.038, 0.000, 0.076, 0.016], [0.112, 0.038, 0.006, 0.068, 0.015], [0.142, 0.027, 0.021, 0.053, 0.010]]);
-  lpLoft(g, pale, [[-0.106, 0.017, 0.048, 0.063, 0.005], [-0.092, 0.022, 0.052, 0.074, 0.007], [-0.064, 0.022, 0.062, 0.078, 0.007]]);
-  for (const s of [-1, 1]) {
-    // the iris: a dark disc round a six-sided hole, cut into six blades
-    const mark = new THREE.Group(); mark.position.set(s * 0.0386, 0.036, 0.006); mark.rotation.y = s * Math.PI / 2; g.add(mark);
-    const R = 0.0205, r = 0.0088, hex = [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + 0.35; return [Math.cos(a) * r, Math.sin(a) * r]; });
-    const shape = new THREE.Shape(); shape.absarc(0, 0, R, 0, Math.PI * 2, false);
-    const hole = new THREE.Path(); hex.forEach(([x, y], i) => (i ? hole.lineTo(x, y) : hole.moveTo(x, y))); hole.closePath(); shape.holes = [hole];
-    mark.add(new THREE.Mesh(new THREE.ShapeGeometry(shape, 28), black));
-    for (let i = 0; i < 6; i++) {
-      const [x0, y0] = hex[i], [x1, y1] = hex[(i + 1) % 6], len0 = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / len0, dy = (y1 - y0) / len0;
-      const along = x1 * dx + y1 * dy, reach = -along + Math.sqrt(along * along - (x1 * x1 + y1 * y1) + (R + 0.0006) * (R + 0.0006));
-      const cut = new THREE.Mesh(new THREE.PlaneGeometry(reach, 0.0024), white);
-      cut.position.set(x1 + dx * reach / 2, y1 + dy * reach / 2, 0.0004); cut.rotation.z = Math.atan2(dy, dx); mark.add(cut);
-    }
-    // the light slit toward the back, and a panel line over it
-    plate(black, 0.0008, [[0.046, 0.0205], [0.060, 0.0345], [0.117, 0.0385], [0.111, 0.0265], [0.066, 0.0225]], s * 0.0381);
-    plate(lamp, 0.0016, [[0.051, 0.0232], [0.062, 0.0320], [0.111, 0.0352], [0.108, 0.0292], [0.067, 0.0254]], s * 0.0386);
-    box(pale, 0.0010, 0.0022, 0.074, s * 0.0382, 0.0575, 0.040);
-    bits.screw(s * 0.0382, 0.0120, -0.0080, 0.0036); bits.screw(s * 0.0380, 0.0480, 0.1010, 0.0036);
-  }
-  // ── the dark cap at the back, with its lamp
-  lpLoft(g, dark, [[0.139, 0.0245, 0.018, 0.056, 0.010], [0.153, 0.0245, 0.018, 0.056, 0.010], [0.167, 0.0170, 0.026, 0.048, 0.007]]);
-  box(lamp, 0.015, 0.012, 0.0016, 0, 0.037, 0.1678);
-  // ── the cowl under the core, three slanted vents a side
-  lpLoft(g, white, [[-0.222, 0.022, -0.040, -0.020, 0.006], [-0.202, 0.032, -0.053, -0.019, 0.008], [-0.110, 0.032, -0.053, -0.016, 0.008], [-0.082, 0.028, -0.038, -0.012, 0.008]]);
-  box(grey, 0.040, 0.0040, 0.082, 0, -0.0540, -0.156);
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const z = -0.178 + i * 0.020; plate(black, 0.0012, [[z, -0.0445], [z + 0.0085, -0.0445], [z + 0.0175, -0.0272], [z + 0.0090, -0.0272]], s * 0.0325); }
-  // ── the carrying handle
-  plate(dark, 0.022, [[-0.066, 0.066], [-0.026, 0.114], [-0.008, 0.124], [0.078, 0.124], [0.100, 0.110], [0.114, 0.066], [0.094, 0.066], [0.084, 0.100], [0.072, 0.108], [0.000, 0.108], [-0.012, 0.102], [-0.040, 0.066]]);
-  box(grey, 0.0195, 0.0026, 0.046, 0, 0.0912, -0.0475, -0.876); box(lamp, 0.0145, 0.0032, 0.040, 0, 0.0920, -0.0482, -0.876);
-  box(grey, 0.014, 0.0020, 0.027, 0, 0.1258, 0.030); box(lamp, 0.0095, 0.0022, 0.022, 0, 0.1266, 0.030);
-  box(grey, 0.030, 0.0080, 0.020, 0, 0.0715, -0.050); box(grey, 0.030, 0.0080, 0.020, 0, 0.0712, 0.104);
-  // ── grip, guard and trigger
-  plate(dark, 0.032, [[0.036, 0.004], [0.078, 0.010], [0.108, -0.070], [0.104, -0.082], [0.070, -0.087], [0.050, -0.032], [0.036, -0.016]]);
-  plate(grey, 0.036, [[0.068, -0.083], [0.106, -0.073], [0.109, -0.084], [0.071, -0.095]]);
-  bits.grain(-0.030, 0.012, 0.0362);
-  plate(grey, 0.009, [[-0.012, -0.014], [-0.004, -0.014], [0.000, -0.040], [0.012, -0.046], [0.040, -0.044], [0.052, -0.030], [0.058, -0.035], [0.045, -0.054], [0.008, -0.054], [-0.010, -0.044]]);
-  plate(orange, 0.0090, [[0.011, -0.006], [0.031, -0.002], [0.029, -0.014], [0.022, -0.024], [0.025, -0.039], [0.016, -0.039], [0.009, -0.022]]);
-  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
-  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, -0.030, 0.016); g.add(anchor);
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round it off
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), new THREE.MeshBasicMaterial({ color: 0x8fd4ff }));
-  flash.visible = false; flash.position.set(0, Y, -0.292); g.add(flash);
-  g._flash = flash; g._kickZ = 0.010;
-  // The core breathes, and flares with each shot.
-  let flare = 0;
-  g._tick = (dt, now) => {
-    flare = g._flash.visible ? 1 : Math.max(0, flare - dt * 4);
-    const breath = 0.5 + 0.5 * Math.sin(now * 3.4);
-    core.color.copy(BLUE).lerp(WHITE, 0.10 * breath + 0.55 * flare);
-    halo.opacity = 0.16 + 0.12 * breath + 0.45 * flare;
-  };
-  g._calm = () => { flare = 0; core.color.copy(BLUE); halo.opacity = 0.22; };
-  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;
+  const steel = GUN_MATS.steel(), bright = GUN_MATS.bright(), inner = GUN_MATS.inner();
+  const grip = GUN_MATS.grip();
+  const shell  = new THREE.MeshPhongMaterial({ color: 0x424852, shininess: 116, specular: 0xc0cad6 });
+  const orange = new THREE.MeshBasicMaterial({ color: 0xff9a2a });
+  const blue   = new THREE.MeshBasicMaterial({ color: 0x3aa8ff });
+  gpBox(g, shell, 0.044, 0.054, 0.170, 0, 0.010, 0.070);
+  gpBox(g, inner, 0.045, 0.006, 0.150, 0, 0.036, 0.070);
+  gpCyl(g, shell, 0.024, 0.024, 0.190, 16, 0, 0.010, -0.100);       // focusing barrel
+  for (let i = 0; i < 5; i++) gpCyl(g, inner, 0.0245, 0.0245, 0.006, 16, 0, 0.010, -0.040 - i * 0.034);
+  // Two aperture rings, splayed apart at the muzzle.
+  [[-1, orange], [1, blue]].forEach(([sd, col]) => {
+    const rx = sd * 0.028;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0060, 6, 20), bright);
+    ring.rotation.set(0, sd * 0.30, 0); ring.position.set(rx, 0.010, -0.220); g.add(ring);
+    const inn = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0040, 5, 18), col);
+    inn.rotation.set(0, sd * 0.30, 0); inn.position.set(rx, 0.010, -0.220); g.add(inn);
+    gpBox(g, shell, 0.016, 0.016, 0.070, rx * 0.6, 0.010, -0.190, 0, sd * 0.30);
+    // Charge cell and indicator for this aperture.
+    gpCyl(g, steel, 0.014, 0.014, 0.056, 12, sd * 0.030, -0.016, -0.060, 0.10, 0);
+    gpCyl(g, col, 0.0090, 0.0090, 0.006, 12, sd * 0.030, -0.016, -0.090);
+    for (let i = 0; i < 3; i++) gpBox(g, col, 0.006, 0.006, 0.010, sd * 0.024, 0.032, 0.020 + i * 0.016);
+  });
+  // Selector wheel showing which end is live.
+  gpCyl(g, steel, 0.020, 0.020, 0.012, 16, 0, 0.044, 0.012, 0, Math.PI/2);
+  for (let i = 0; i < 8; i++) gpBox(g, inner, 0.014, 0.006, 0.006, 0, 0.044, 0.012, 0, 0, i * 0.4);
+  gpBox(g, orange, 0.008, 0.008, 0.005, -0.012, 0.056, 0.012);
+  gpBox(g, blue, 0.008, 0.008, 0.005, 0.012, 0.056, 0.012);
+  // Grip, trigger, stock.
+  gpPlate(g, grip, [[0.086,-0.022],[0.114,-0.036],[0.118,-0.108],[0.088,-0.122],[0.066,-0.062],[0.064,-0.028]], 0.034, 0);
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0036, 6, 12, Math.PI * 1.05), shell);
+  guard.rotation.set(0, Math.PI/2, -0.4); guard.position.set(0, -0.034, 0.054); g.add(guard);
+  gpBox(g, bright, 0.005, 0.016, 0.005, 0, -0.024, 0.054, 0.2);
+  gpBox(g, shell, 0.038, 0.046, 0.086, 0, 0.008, 0.186);
+  gpBox(g, inner, 0.040, 0.048, 0.012, 0, 0.008, 0.234, 0.08);
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7),
+    new THREE.MeshBasicMaterial({ color: 0xffc07a }));
+  flash.visible = false; flash.position.set(-0.028, 0.010, -0.238); g.add(flash);
+  g._flash = flash; g._kickZ = 0.010; g._greebled = true; g._handDetailed = true;
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
@@ -46712,19 +46656,106 @@ function paradoxEngineEvent(event,skinId) {
   weaponModels[currentWeaponIdx]?._paradoxEvent?.(event);
 }
 function buildSwapGun() {
-  const g=new THREE.Group(),body=gpFinish(0x343e49,.32,.68,'steel'),grip=GUN_MATS.grip(),dark=GUN_MATS.inner();
-  const light=new THREE.MeshBasicMaterial({color:0x70e9db});
-  gpContouredPart(g,body,[[-.164,.009],[-.137,.043],[.037,.043],[.060,.022],[.045,-.013],[-.141,-.013]],.047);
-  gpContouredPart(g,grip,[[.001,-.004],[.038,-.006],[.057,-.092],[.040,-.108],[.014,-.103],[-.006,-.022]],.029);
-  gpOpenMuzzle(g,.021,.012,.043,0,.016,-.164,body,dark);
-  for(const side of [-1,1]){
-    gpBox(g,dark,.007,.022,.094,side*.023,.014,-.057);
-    for(let i=0;i<3;i++)gpBox(g,light,.002,.007,.017,side*.027,.014,-.082+i*.023,0,0,side*.4);
+  // From Andy's portal gun sheet, which is the Swap Gun.
+  // 🌀 A low-poly portal gun: a wide faceted muzzle with a lit ring, a glowing core between two collars, a white shell with the iris mark and an orange
+  // light slit on each side, a vented white cowl under the core, a carrying handle with orange lamps, a dark grip and an orange trigger.
+  const g = new THREE.Group();
+  const white = lpSteel(0xd4d2d8, 0.42, 0.16), pale = lpSteel(0xbab8c0, 0.40, 0.26);
+  const dark = lpSteel(0x35333e, 0.38, 0.62), grey = lpSteel(0x57545f, 0.34, 0.68);
+  const black = gpFinish(0x15141a, 0.70, 0.04, 'polymer'), orange = gpFinish(0xff951c, 0.38, 0.12, 'polymer');
+  [black, orange].forEach(m => { m.flatShading = true; });
+  const BLUE = new THREE.Color(0x148cff), WHITE = new THREE.Color(0xffffff);
+  const core = new THREE.MeshBasicMaterial({ color: BLUE.clone(), side: THREE.DoubleSide });
+  const hot = new THREE.MeshBasicMaterial({ color: 0xc9eeff }), deep = new THREE.MeshBasicMaterial({ color: 0x0a2450 });
+  const halo = new THREE.MeshBasicMaterial({ color: 0x1f8cff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xffab22 });
+  const bits = lpBits(g, { pale, mid: grey, steel: grey, dark, black, brass: orange });
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
+  const box = (mat, w, h, d, x, y, z, rx = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, 0, rz);
+  const Y = 0.012;                                                                              // the line down the middle of the barrel end
+  const round = (mat, r, z0, z1) => {                                                           // a twelve-sided drum on that line
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 12, 1, false, Math.PI / 12), mat);
+    m.rotation.x = Math.PI / 2; m.position.set(0, Y, (z0 + z1) / 2); m.castShadow = true; g.add(m); return m;
+  };
+  const turned = (mat, profile) => {                                                            // [radius, z] pairs spun round it
+    const m = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 12, Math.PI / 12), mat);
+    m.rotation.x = Math.PI / 2; m.position.y = Y; g.add(m); return m;
+  };
+  // ── the muzzle: a hollow twelve-sided mouth, lit inside
+  const mouth = dark.clone(); mouth.side = THREE.DoubleSide; mouth.flatShading = true;
+  turned(mouth, [[0.0300, -0.2380], [0.0375, -0.2720], [0.0455, -0.2720], [0.0520, -0.2630], [0.0520, -0.2260], [0.0450, -0.2170], [0.0300, -0.2170]]);
+  turned(core, [[0.0372, -0.2716], [0.0300, -0.2530], [0.0262, -0.2420]]);
+  turned(halo, [[0.0420, -0.2735], [0.0290, -0.2560]]);
+  round(deep, 0.0290, -0.2420, -0.2390); round(core, 0.0185, -0.2434, -0.2420); round(hot, 0.0085, -0.2444, -0.2434);
+  for (const a of [1, 5, 7, 11].map(n => n * Math.PI / 6)) box(grey, 0.0130, 0.0040, 0.0260, Math.cos(a) * 0.0510, Y + Math.sin(a) * 0.0510, -0.2445, 0, a - Math.PI / 2);
+  round(grey, 0.0425, -0.2180, -0.2080);
+  // ── the core: a lit glass tube between collars, a bar over it and one under it
+  round(dark, 0.0335, -0.2080, -0.1940);
+  round(core, 0.0195, -0.1940, -0.1260);
+  round(halo, 0.0252, -0.1930, -0.1270);
+  for (const s of [-1, 1]) box(hot, 0.0016, 0.0070, 0.058, s * 0.0194, Y + 0.0030, -0.160);
+  round(grey, 0.0262, -0.1955, -0.1895); round(grey, 0.0262, -0.1305, -0.1245);
+  box(dark, 0.021, 0.0085, 0.088, 0, Y + 0.0295, -0.160); box(grey, 0.012, 0.0040, 0.068, 0, Y + 0.0352, -0.160);
+  box(dark, 0.025, 0.0085, 0.088, 0, Y - 0.0290, -0.160);
+  round(dark, 0.0415, -0.1245, -0.1085); round(grey, 0.0355, -0.1085, -0.0950);
+  // ── the white shell
+  lpLoft(g, white, [[-0.100, 0.028, -0.020, 0.056, 0.012], [-0.068, 0.036, -0.030, 0.070, 0.014], [-0.014, 0.038, -0.020, 0.077, 0.016], [0.030, 0.038, -0.004, 0.078, 0.016],
+    [0.075, 0.038, 0.000, 0.076, 0.016], [0.112, 0.038, 0.006, 0.068, 0.015], [0.142, 0.027, 0.021, 0.053, 0.010]]);
+  lpLoft(g, pale, [[-0.106, 0.017, 0.048, 0.063, 0.005], [-0.092, 0.022, 0.052, 0.074, 0.007], [-0.064, 0.022, 0.062, 0.078, 0.007]]);
+  for (const s of [-1, 1]) {
+    // the iris: a dark disc round a six-sided hole, cut into six blades
+    const mark = new THREE.Group(); mark.position.set(s * 0.0386, 0.036, 0.006); mark.rotation.y = s * Math.PI / 2; g.add(mark);
+    const R = 0.0205, r = 0.0088, hex = [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3 + 0.35; return [Math.cos(a) * r, Math.sin(a) * r]; });
+    const shape = new THREE.Shape(); shape.absarc(0, 0, R, 0, Math.PI * 2, false);
+    const hole = new THREE.Path(); hex.forEach(([x, y], i) => (i ? hole.lineTo(x, y) : hole.moveTo(x, y))); hole.closePath(); shape.holes = [hole];
+    mark.add(new THREE.Mesh(new THREE.ShapeGeometry(shape, 28), black));
+    for (let i = 0; i < 6; i++) {
+      const [x0, y0] = hex[i], [x1, y1] = hex[(i + 1) % 6], len0 = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / len0, dy = (y1 - y0) / len0;
+      const along = x1 * dx + y1 * dy, reach = -along + Math.sqrt(along * along - (x1 * x1 + y1 * y1) + (R + 0.0006) * (R + 0.0006));
+      const cut = new THREE.Mesh(new THREE.PlaneGeometry(reach, 0.0024), white);
+      cut.position.set(x1 + dx * reach / 2, y1 + dy * reach / 2, 0.0004); cut.rotation.z = Math.atan2(dy, dx); mark.add(cut);
+    }
+    // the light slit toward the back, and a panel line over it
+    plate(black, 0.0008, [[0.046, 0.0205], [0.060, 0.0345], [0.117, 0.0385], [0.111, 0.0265], [0.066, 0.0225]], s * 0.0381);
+    plate(lamp, 0.0016, [[0.051, 0.0232], [0.062, 0.0320], [0.111, 0.0352], [0.108, 0.0292], [0.067, 0.0254]], s * 0.0386);
+    box(pale, 0.0010, 0.0022, 0.074, s * 0.0382, 0.0575, 0.040);
+    bits.screw(s * 0.0382, 0.0120, -0.0080, 0.0036); bits.screw(s * 0.0380, 0.0480, 0.1010, 0.0036);
   }
-  gpPart(g,'magazine',()=>gpBox(g,body,.030,.015,.034,0,-.104,.032));
-  gpReflexSight(g,0,.069,-.035,.043);
-  const flash=makeMuzzleFlash();flash.position.set(0,.016,-.190);g.add(flash);
-  g._flash=flash;g._greebled=true;g._handDetailed=true;g.position.set(.11,-.10,-.24);return g;
+  // ── the dark cap at the back, with its lamp
+  lpLoft(g, dark, [[0.139, 0.0245, 0.018, 0.056, 0.010], [0.153, 0.0245, 0.018, 0.056, 0.010], [0.167, 0.0170, 0.026, 0.048, 0.007]]);
+  box(lamp, 0.015, 0.012, 0.0016, 0, 0.037, 0.1678);
+  // ── the cowl under the core, three slanted vents a side
+  lpLoft(g, white, [[-0.222, 0.022, -0.040, -0.020, 0.006], [-0.202, 0.032, -0.053, -0.019, 0.008], [-0.110, 0.032, -0.053, -0.016, 0.008], [-0.082, 0.028, -0.038, -0.012, 0.008]]);
+  box(grey, 0.040, 0.0040, 0.082, 0, -0.0540, -0.156);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const z = -0.178 + i * 0.020; plate(black, 0.0012, [[z, -0.0445], [z + 0.0085, -0.0445], [z + 0.0175, -0.0272], [z + 0.0090, -0.0272]], s * 0.0325); }
+  // ── the carrying handle
+  plate(dark, 0.022, [[-0.066, 0.066], [-0.026, 0.114], [-0.008, 0.124], [0.078, 0.124], [0.100, 0.110], [0.114, 0.066], [0.094, 0.066], [0.084, 0.100], [0.072, 0.108], [0.000, 0.108], [-0.012, 0.102], [-0.040, 0.066]]);
+  box(grey, 0.0195, 0.0026, 0.046, 0, 0.0912, -0.0475, -0.876); box(lamp, 0.0145, 0.0032, 0.040, 0, 0.0920, -0.0482, -0.876);
+  box(grey, 0.014, 0.0020, 0.027, 0, 0.1258, 0.030); box(lamp, 0.0095, 0.0022, 0.022, 0, 0.1266, 0.030);
+  box(grey, 0.030, 0.0080, 0.020, 0, 0.0715, -0.050); box(grey, 0.030, 0.0080, 0.020, 0, 0.0712, 0.104);
+  // ── grip, guard and trigger
+  plate(dark, 0.032, [[0.036, 0.004], [0.078, 0.010], [0.108, -0.070], [0.104, -0.082], [0.070, -0.087], [0.050, -0.032], [0.036, -0.016]]);
+  gpPart(g, 'magazine', () => plate(grey, 0.036, [[0.068, -0.083], [0.106, -0.073], [0.109, -0.084], [0.071, -0.095]]));
+  bits.grain(-0.030, 0.012, 0.0362);
+  plate(grey, 0.009, [[-0.012, -0.014], [-0.004, -0.014], [0.000, -0.040], [0.012, -0.046], [0.040, -0.044], [0.052, -0.030], [0.058, -0.035], [0.045, -0.054], [0.008, -0.054], [-0.010, -0.044]]);
+  plate(orange, 0.0090, [[0.011, -0.006], [0.031, -0.002], [0.029, -0.014], [0.022, -0.024], [0.025, -0.039], [0.016, -0.039], [0.009, -0.022]]);
+  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
+  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, -0.030, 0.016); g.add(anchor);
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round it off
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), new THREE.MeshBasicMaterial({ color: 0x8fd4ff }));
+  flash.visible = false; flash.position.set(0, Y, -0.292); g.add(flash);
+  g._flash = flash; g._kickZ = 0.010;
+  // The core breathes, and flares with each shot.
+  let flare = 0;
+  g._tick = (dt, now) => {
+    flare = g._flash.visible ? 1 : Math.max(0, flare - dt * 4);
+    const breath = 0.5 + 0.5 * Math.sin(now * 3.4);
+    core.color.copy(BLUE).lerp(WHITE, 0.10 * breath + 0.55 * flare);
+    halo.opacity = 0.16 + 0.12 * breath + 0.45 * flare;
+  };
+  g._calm = () => { flare = 0; core.color.copy(BLUE); halo.opacity = 0.22; };
+  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;
+  g.position.set(0.12, -0.1, -0.25); return g;
 }
 function buildOmegaPistol() {
   const g=new THREE.Group(),dark=GUN_MATS.inner(),chrome=GUN_MATS.bright();
