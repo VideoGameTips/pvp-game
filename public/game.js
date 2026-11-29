@@ -41100,6 +41100,89 @@ function buildMK44Default() {
   return finish(0.008, -0.490, 0.026);
 }
 
+// The low-poly hand weapons' bench: steels, wood, a bound grip, plates drawn as [z, y] outlines.
+function lpMelee() {
+  const g = new THREE.Group();
+  const flat = (color, rough = 0.6) => { const m = gpFinish(color, rough, 0.05, 'polymer'); m.flatShading = true; return m; };
+  const M = { steel: lpSteel(0xc3c6d0, 0.24, 0.80), grey: lpSteel(0x7b7884, 0.32, 0.72), dark: lpSteel(0x3d3b45, 0.42, 0.58), brass: lpSteel(0xd0a040, 0.24, 0.80),
+    wood: flat(0x9a6436), woodDark: flat(0x6a421f), wrap: flat(0x2c2a33, 0.76), cord: flat(0x0e0d12, 0.82), red: flat(0xc0282e, 0.5), light: new THREE.MeshBasicMaterial({ color: 0xff981c }) };
+  const rod = (mat, r, z0, z1, r1 = r, sx = 1) => lpRod(g, mat, r, z0, z1, r1, sx);
+  const plate = (mat, width, pts) => gpPlate(g, mat, pts, width);
+  const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz);
+  const grip = (z0, z1, r) => { rod(M.wrap, r, z0, z1); lpBinding(g, M.cord, r + 0.0001, z0 + 0.002, z1 - 0.002, 0.013); rod(M.grey, r * 1.18, z0 - 0.008, z0); rod(M.grey, r * 1.22, z1, z1 + 0.012); };
+  return { g, M, rod, plate, box, grip, done: () => lpFinishMelee(g) };
+}
+function buildBatDefault() { const { g, M, rod, box, grip, done } = lpMelee();
+  rod(M.wood, 0.034, -0.270, -0.110); rod(M.wood, 0.017, -0.110, 0.100, 0.034); rod(M.wood, 0.024, -0.292, -0.270, 0.034);
+  rod(M.grey, 0.0356, -0.250, -0.236); rod(M.grey, 0.0356, -0.150, -0.136); rod(M.red, 0.0346, -0.196, -0.180);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; for (const z of [-0.243, -0.143]) box(M.dark, 0.006, 0.003, 0.006, Math.cos(a) * 0.0332, Math.sin(a) * 0.0332, z, 0, 0, a - Math.PI / 2); }
+  grip(0.110, 0.232, 0.0162); rod(M.wood, 0.026, 0.244, 0.262, 0.020); return done(); }
+function buildSabreDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  lpBlade(g, M.steel, M.steel, [[-0.372, 0.052, 0.050, 0.048, 0.0002], [-0.340, 0.052, 0.036, 0.022, 0.0028], [-0.270, 0.040, 0.022, 0.006, 0.0036], [-0.170, 0.026, 0.008, -0.010, 0.0040], [-0.060, 0.016, 0.000, -0.015, 0.0042], [0.050, 0.014, 0.000, -0.013, 0.0042]]);
+  plate(M.dark, 0.0094, [[-0.250, 0.0286], [-0.150, 0.0168], [-0.040, 0.0094], [0.030, 0.0090], [0.030, 0.0050], [-0.060, 0.0046], [-0.170, 0.0126]]);
+  plate(M.brass, 0.020, [[0.048, -0.030], [0.060, -0.030], [0.060, 0.028], [0.048, 0.028]]); plate(M.brass, 0.008, [[0.056, -0.028], [0.070, -0.050], [0.150, -0.046], [0.164, -0.018], [0.152, -0.016], [0.142, -0.036], [0.074, -0.040]]);
+  grip(0.068, 0.150, 0.0150); rod(M.brass, 0.0176, 0.160, 0.182, 0.010); box(M.light, 0.0220, 0.0040, 0.0060, 0, 0, 0.054); return done(); }
+function buildFryingPanDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  const pan = new THREE.Group(); pan.position.set(0, 0, -0.170); pan.rotation.z = Math.PI / 2; g.add(pan);       // the pan's face looks sideways, as it is swung
+  const disc = (mat, r0, r1, h, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 12), mat); m.position.y = y; m.castShadow = true; pan.add(m); return m; };
+  disc(M.dark, 0.090, 0.090, 0.012, 0); disc(M.grey, 0.100, 0.090, 0.020, 0.012); disc(M.dark, 0.088, 0.088, 0.004, 0.0222); disc(M.wrap, 0.052, 0.052, 0.002, 0.0246); disc(M.grey, 0.030, 0.034, 0.006, -0.008);
+  plate(M.grey, 0.014, [[-0.086, -0.016], [-0.044, -0.010], [-0.044, 0.010], [-0.086, 0.016]]); rod(M.dark, 0.0100, -0.050, 0.090); grip(0.096, 0.222, 0.0158);
+  rod(M.dark, 0.0120, 0.234, 0.246); const loop = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0050, 4, 8), M.grey); loop.rotation.y = Math.PI / 2; loop.position.z = 0.260; g.add(loop); return done(); }
+function buildSpearDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  lpBlade(g, M.steel, M.steel, [[-0.420, 0.001, 0.000, -0.001, 0.0002], [-0.370, 0.020, 0.000, -0.020, 0.0046], [-0.320, 0.028, 0.000, -0.028, 0.0058], [-0.290, 0.010, 0.000, -0.010, 0.0054]]);
+  box(M.light, 0.0126, 0.0040, 0.052, 0, 0, -0.340); rod(M.grey, 0.016, -0.292, -0.262, 0.013); for (const s of [-1, 1]) plate(M.dark, 0.006, [[-0.292, s * 0.012], [-0.268, s * 0.032], [-0.250, s * 0.012]]);
+  rod(M.wood, 0.0105, -0.262, 0.130); rod(M.red, 0.0124, -0.240, -0.222); grip(0.140, 0.246, 0.0128); rod(M.wood, 0.0105, 0.258, 0.330); rod(M.grey, 0.014, 0.330, 0.348, 0.008); return done(); }
+function buildScrewdriverDefault() { const { g, M, rod, box, done } = lpMelee();
+  const yellow = gpFinish(0xe0a81c, 0.45, 0.08, 'polymer'); yellow.flatShading = true;
+  box(M.steel, 0.014, 0.0032, 0.030, 0, 0, -0.150); rod(M.steel, 0.0064, -0.136, 0.044); rod(M.grey, 0.014, 0.040, 0.060); rod(yellow, 0.022, 0.060, 0.178, 0.024); rod(M.wrap, 0.0245, 0.100, 0.150);
+  for (let i = 0; i < 4; i++) rod(M.cord, 0.0250, 0.106 + i * 0.012, 0.110 + i * 0.012); rod(yellow, 0.024, 0.178, 0.196, 0.014); return done(); }
+function buildCrowbarDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  const red = lpSteel(0xb83228, 0.44, 0.40);
+  rod(red, 0.0108, -0.190, 0.190); plate(red, 0.018, [[-0.186, -0.011], [-0.224, 0.000], [-0.246, 0.030], [-0.236, 0.062], [-0.204, 0.074], [-0.210, 0.058], [-0.224, 0.048], [-0.226, 0.028], [-0.212, 0.012], [-0.184, 0.011]]);
+  plate(M.steel, 0.019, [[-0.208, 0.058], [-0.176, 0.062], [-0.206, 0.077]]); plate(M.steel, 0.022, [[0.186, -0.011], [0.236, -0.026], [0.246, -0.020], [0.192, 0.011]]);
+  grip(-0.022, 0.072, 0.0132); for (const z of [-0.130, 0.140]) rod(M.dark, 0.0124, z - 0.005, z + 0.005); return done(); }
+// an axe head on a haft: `size` scales the whole thing
+function lpAxe({ haft = 0.360, size = 1, head = 0xb83228 }) { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  const paint = lpSteel(head, 0.42, 0.45), z = 0.080 - haft * 0.62, S = v => v * size;
+  rod(M.wood, 0.0126, z, z + haft); grip(0.036, 0.130, 0.0152); rod(M.grey, 0.017, z + haft - 0.014, z + haft, 0.012);
+  plate(paint, 0.028, [[z - S(0.036), -S(0.016)], [z + S(0.036), -S(0.016)], [z + S(0.026), S(0.052)], [z + S(0.050), S(0.092)], [z - S(0.050), S(0.092)], [z - S(0.026), S(0.052)]]);
+  plate(M.steel, 0.0150, [[z - S(0.060), S(0.092)], [z + S(0.060), S(0.092)], [z + S(0.040), S(0.120)], [z - S(0.040), S(0.120)]]);
+  plate(M.dark, 0.022, [[z - S(0.018), -S(0.016)], [z + S(0.018), -S(0.016)], [z + S(0.004), -S(0.060)], [z - S(0.004), -S(0.060)]]);
+  for (const s of [-1, 1]) box(M.light, 0.0016, S(0.006), S(0.034), s * 0.0158, S(0.020), z); rod(M.grey, 0.019, z - 0.024, z + 0.024); return done(); }
+function buildFireAxeDefault() { return lpAxe({}); }
+function buildHatchetDefault() { return lpAxe({ haft: 0.250, size: 0.76, head: 0x55525d }); }
+function buildMacheteDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  lpBlade(g, M.grey, M.steel, [[-0.300, 0.030, 0.028, 0.024, 0.0002], [-0.268, 0.034, 0.006, -0.024, 0.0030], [-0.200, 0.026, 0.002, -0.032, 0.0034], [-0.080, 0.017, 0.000, -0.020, 0.0036], [0.040, 0.014, 0.000, -0.013, 0.0036]]);
+  for (let i = 0; i < 6; i++) box(M.dark, 0.0080, 0.006, 0.008, 0, 0.0200 - i * 0.0006, -0.060 - i * 0.014);
+  plate(M.dark, 0.016, [[0.036, -0.022], [0.052, -0.022], [0.052, 0.020], [0.036, 0.020]]); grip(0.062, 0.160, 0.0150); rod(M.grey, 0.016, 0.172, 0.188, 0.010); return done(); }
+function buildShovelDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  const olive = lpSteel(0x5f6a44, 0.46, 0.40);
+  plate(olive, 0.014, [[-0.320, -0.030], [-0.300, -0.052], [-0.212, -0.056], [-0.188, -0.018], [-0.188, 0.018], [-0.212, 0.056], [-0.300, 0.052], [-0.320, 0.030], [-0.336, 0.000]]);
+  plate(M.steel, 0.0150, [[-0.320, -0.030], [-0.336, 0.000], [-0.320, 0.030], [-0.308, 0.026], [-0.320, 0.000], [-0.308, -0.026]]); plate(M.dark, 0.018, [[-0.280, -0.008], [-0.200, -0.012], [-0.200, 0.012], [-0.280, 0.008]]);
+  rod(M.grey, 0.016, -0.200, -0.158, 0.012); rod(M.wood, 0.0118, -0.158, 0.190); grip(0.066, 0.160, 0.0146);
+  plate(M.dark, 0.012, [[0.186, -0.008], [0.206, -0.040], [0.236, -0.040], [0.236, 0.040], [0.206, 0.040], [0.186, 0.008], [0.200, 0.008], [0.214, 0.026], [0.222, 0.026], [0.222, -0.026], [0.214, -0.026], [0.200, -0.008]]); return done(); }
+function buildWrenchDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  const red = lpSteel(0xb83228, 0.44, 0.40);
+  plate(M.steel, 0.022, [[-0.210, -0.014], [-0.232, -0.044], [-0.282, -0.050], [-0.300, -0.028], [-0.262, -0.024], [-0.250, -0.008], [-0.250, 0.014], [-0.268, 0.026], [-0.300, 0.030], [-0.286, 0.054], [-0.234, 0.058], [-0.200, 0.030], [-0.188, 0.012], [-0.188, -0.012]]);
+  rod(M.brass, 0.0150, -0.206, -0.182); plate(red, 0.020, [[-0.186, -0.014], [0.060, -0.011], [0.060, 0.011], [-0.186, 0.014]]); plate(M.dark, 0.022, [[-0.150, -0.005], [0.030, -0.004], [0.030, 0.004], [-0.150, 0.005]]);
+  grip(0.066, 0.168, 0.0150); rod(M.dark, 0.014, 0.180, 0.196, 0.008); for (const s of [-1, 1]) box(M.grey, 0.0016, 0.008, 0.008, s * 0.0120, 0.008, -0.236, Math.PI / 4); return done(); }
+function buildPipeDefault() { const { g, M, rod, box, grip, done } = lpMelee();
+  rod(M.grey, 0.0160, -0.270, 0.060); rod(M.dark, 0.0240, -0.300, -0.266); rod(M.brass, 0.0215, -0.266, -0.246); rod(M.dark, 0.0200, -0.092, -0.072); rod(M.grey, 0.0230, -0.320, -0.298, 0.0240);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; box(M.steel, 0.008, 0.008, 0.012, Math.cos(a) * 0.0236, Math.sin(a) * 0.0236, -0.283, 0, 0, a - Math.PI / 2); }
+  grip(0.064, 0.186, 0.0176); rod(M.dark, 0.021, 0.198, 0.214, 0.016); return done(); }
+function buildGolfClubDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  plate(M.steel, 0.028, [[-0.330, -0.052], [-0.292, -0.056], [-0.282, -0.012], [-0.296, 0.010], [-0.320, 0.006], [-0.342, -0.030]]); plate(M.dark, 0.0292, [[-0.330, -0.046], [-0.298, -0.048], [-0.292, -0.020], [-0.326, -0.022]]);
+  for (let i = 0; i < 3; i++) box(M.grey, 0.0300, 0.0022, 0.028, 0, -0.028 - i * 0.008, -0.312); rod(M.grey, 0.0090, -0.296, -0.270); rod(M.steel, 0.0058, -0.270, 0.060, 0.0070); rod(M.red, 0.0090, -0.250, -0.236);
+  grip(0.066, 0.196, 0.0128); rod(M.dark, 0.012, 0.208, 0.218, 0.008); return done(); }
+function buildCaneDefault() { const { g, M, rod, plate, grip, done } = lpMelee();
+  rod(M.woodDark, 0.0100, -0.260, 0.060); rod(M.brass, 0.0128, -0.286, -0.258, 0.0108); rod(M.cord, 0.0092, -0.300, -0.286); for (const z of [-0.190, 0.044]) rod(M.brass, 0.0124, z - 0.006, z + 0.006);
+  grip(0.070, 0.150, 0.0132); plate(M.brass, 0.022, [[0.160, -0.014], [0.188, -0.012], [0.206, 0.006], [0.206, 0.040], [0.188, 0.060], [0.164, 0.062], [0.164, 0.044], [0.182, 0.040], [0.186, 0.022], [0.176, 0.012], [0.160, 0.014]]); return done(); }
+function buildCricketBatDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  const willow = gpFinish(0xd8b07a, 0.62, 0.02, 'polymer'); willow.flatShading = true;
+  plate(willow, 0.028, [[-0.322, -0.040], [-0.308, -0.052], [-0.060, -0.052], [-0.020, -0.018], [0.000, -0.014], [0.000, 0.014], [-0.020, 0.018], [-0.060, 0.052], [-0.308, 0.052], [-0.322, 0.040]]);
+  plate(M.woodDark, 0.036, [[-0.290, -0.014], [-0.070, -0.010], [-0.030, 0.000], [-0.070, 0.010], [-0.290, 0.014]]); for (const y of [-0.034, 0.034]) box(M.red, 0.0292, 0.010, 0.060, 0, y, -0.140);
+  rod(M.woodDark, 0.0125, -0.004, 0.056); grip(0.064, 0.190, 0.0152); rod(M.wrap, 0.017, 0.202, 0.214, 0.012); return done(); }
+
 function buildRPD() {
   // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
   // long finned barrel, carry handle, wooden butt and forestock, bipod folded
@@ -50095,11 +50178,11 @@ function buildFists() {
 // need 12 hand-modeled meshes. Each variant just adjusts shape + color.
 const handcraftedMelee = id => HandcraftedModels.buildMelee(id);
 const meleeModels = [
-  buildBat(), buildSabre(), buildFryingPan(), buildSledge(), buildSpear(),
+  buildBatDefault(), buildSabreDefault(), buildFryingPanDefault(), buildSledge(), buildSpearDefault(),
   buildKatanaDefault(), buildBaguette(), buildKnifeDefault(), buildChainsaw(), buildLightsabre(),
-  buildRiotShield(), buildScrewdriver(),
+  buildRiotShield(), buildScrewdriverDefault(),
   // New melees (must match MELEE_ITEMS order)
-  handcraftedMelee('crowbar'), handcraftedMelee('fire_axe'), handcraftedMelee('nunchucks'),
+  buildCrowbarDefault(), buildFireAxeDefault(), handcraftedMelee('nunchucks'),
   buildUmbrella(), buildYoyo(),
   // 3rd-batch melees
   handcraftedMelee('combat_axe'), buildShockBaton(),
@@ -50108,9 +50191,9 @@ const meleeModels = [
   // The classic
   buildFists(),
   // Batch-4 and sci-fi melees: individually composed silhouettes.
-  handcraftedMelee('brass_knuckles'), handcraftedMelee('hatchet'), handcraftedMelee('machete'),
-  handcraftedMelee('cane'), handcraftedMelee('cricket_bat'), handcraftedMelee('pipe'),
-  handcraftedMelee('wrench'), handcraftedMelee('shovel'), handcraftedMelee('golf_club'),
+  handcraftedMelee('brass_knuckles'), buildHatchetDefault(), buildMacheteDefault(),
+  buildCaneDefault(), buildCricketBatDefault(), buildPipeDefault(),
+  buildWrenchDefault(), buildShovelDefault(), buildGolfClubDefault(),
   handcraftedMelee('tennis_racket'), handcraftedMelee('fire_poker'), handcraftedMelee('meat_cleaver'),
   handcraftedMelee('phase_blade'), handcraftedMelee('gravity_hammer'), handcraftedMelee('volt_whip'),
   // 🪖 ADMIN melees
@@ -67819,6 +67902,7 @@ function attachEquipmentHands(model, item, support = false) {
       baguette: [0,-0.012,0.18], knife: [0,0,0.108],
       chainsaw: [0,0,0.195], lightsabre: [0,0,0.125], riot_shield: [0.055,0,0.025],
       screwdriver: [0,0,0.128], crowbar: [0,0,0.025], fire_axe: [0,0,0.08],
+      shovel: [0,0,0.113], wrench: [0,0,0.117], pipe: [0,0,0.125], golf_club: [0,0,0.130], cane: [0,0,0.110], cricket_bat: [0,0,0.127],
       nunchucks: [0.055,0,0.025], umbrella: [0,0,0.12], yoyo: [0,0.08,-0.13],
       combat_axe: [0,0,0.07], brass_knuckles: [0,-0.01,0.025],
       hatchet: [0,0,0.08], machete: [0,0,0.11], gravity_hammer: [0,0,0.15],
