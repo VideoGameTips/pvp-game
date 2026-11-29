@@ -4749,6 +4749,9 @@ const SAMPLE_FILES = {
   thump:     'sounds/thump-shot.mp3',       // a big dull thud, nearly all low end: a large-bore pistol
   ring:      'sounds/ring-shot.mp3',        // a heavy mid-range shot that rings out for a second and a half: a rifle in open ground
   cryo:      'sounds/cryo-shot.mp3',        // a short, bright futuristic shot ("A single futuristic ...", ElevenLabs): Cyroclasm, and the Freeze Ray lower
+  retroRail:      'sounds/retro-rail.mp3',      // three takes of "A single retro-futur..." (ElevenLabs): the Railgun,
+  retroEnergy:    'sounds/retro-energy.mp3',    // the Energy Rifle,
+  retroContinuum: 'sounds/retro-continuum.mp3', // and the Continuum
   cryoFreeze: 'sounds/cryo-freeze.mp3',     // a two-second freezing hiss ("A futuristic cryogen...", ElevenLabs): Cryo Dump
   blast:     'sounds/rocket-blast.mp3',     // a roar that holds full level for the first second and dies away over four: something launched
   lightning: 'sounds/lightning-bolt.mp3',   // a crackle that builds, a crack, then the thunder
@@ -4770,7 +4773,7 @@ const SAMPLE_FILES = {
   // "A crisp, loud AK-47 ..." (3 s each; the shot starts 95 ms and 60 ms in, a lead-in that is not played: it would be a lag on every shot; each has a second, quieter bang near 0.45 s that is cut off too)
   // "A single stylized vi..." (1 s each): three lasers (the Railgun and the laser skins) and one more of the same prompt that Andy wanted for an SMG
   laser1:    'sounds/laser-shot-1.mp3',     // the brightest laser: half of its first 150 ms is above 250 Hz, a third of it from 250 Hz to 2 kHz: pistols
-  laser2:    'sounds/laser-shot-2.mp3',     // the low, slow one (94 % of its first 150 ms below 250 Hz, takes 0.42 s to fall 20 dB): the Railgun, the sniper and the shotgun skins
+  laser2:    'sounds/laser-shot-2.mp3',     // the low, slow one (94 % of its first 150 ms below 250 Hz, takes 0.42 s to fall 20 dB): the sniper and the shotgun skins
   laser4:    'sounds/laser-shot-4.mp3',     // the short one (down 20 dB after 0.24 s): the rapid-fire skins
   smgV3:     'sounds/smg-shot-v3.mp3',      // "A single stylized vi... #3": a low zap, nearly nothing above 250 Hz
   // "A snappy single gun..." (2 s) and "A single stylized ac..." (3 s each): the SMGs. The ac ones have a long room tail: only the first 0.3 s is played
@@ -4854,8 +4857,10 @@ const WEAPON_SAMPLES = {
   frost_blaster:    { file: 'cryo',      gain: 0.33, from: 0.00, len: 0.45, fade: 0.18, rate: [0.87, 0.87] },  // the Freeze Ray (it hits as 'frost_blaster'): the Cyroclasm's shot, lower
   storm_bloom:      { file: 'blast',     gain: 0.221, from: 0.00, len: 1.80, fade: 0.80, rate: [1.0, 1.0] },
   storm_cannon:     { file: 'blast',     gain: 0.192, from: 0.00, len: 2.00, fade: 0.90, rate: [0.88, 0.88] },
-  // the Railgun: the low laser (the laser skins have the three lasers, see SKIN_SAMPLES)
-  railgun:          { file: 'laser2',    gain: 0.248, from: 0.00, len: 0.90, fade: 0.40, rate: [1.0, 1.0] },
+  // the three retro-futuristic shots, one each (the laser skins have the three lasers, see SKIN_SAMPLES)
+  railgun:          { file: 'retroRail',      gain: 0.33,  from: 0.00, len: 1.20, fade: 0.60, rate: [1.0, 1.0] },
+  energy_rifle:     { file: 'retroEnergy',    gain: 0.22,  from: 0.00, len: 0.60, fade: 0.30, rate: [1.0, 1.0] },
+  continuum:        { file: 'retroContinuum', gain: 0.45,  from: 0.04, len: 0.45, fade: 0.22, rate: [1.0, 1.0] },
 };
 // The realistic skins (the military set, "AK-47 through M2 Flamethrower") play a recording of their own when YOU hold them, by skin id: the AK-47 and the M4A1 get the AK-47 one ("A crisp, loud AK-47 ... #1"),
 // the M4A1 pitched up. Someone else's shot has no skin (what they hold is not yours to know), so it is the gun's own recording. The other realistic skins (pistol, shotgun, revolver, MG...) are other
