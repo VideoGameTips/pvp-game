@@ -39322,6 +39322,7 @@ function buildSG8Default() {
     m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m;
   };
   const rod = (mat, r, z0, z1, y, x = 0) => oct(mat, r, r, z1 - z0, x, y, (z0 + z1) / 2);        // one lying along the gun
+  const bits = lpBits(g, { pale, mid, steel, dark, black, brass });
   // ── the receiver, its port, and a flat down the top
   plate(dark, 0.042, [[-0.056, -0.018], [-0.056, 0.032], [-0.042, 0.040], [0.096, 0.040], [0.116, 0.026], [0.116, -0.020], [0.096, -0.027], [-0.042, -0.027]]);
   plate(black, 0.022, [[-0.036, 0.040], [0.092, 0.040], [0.092, 0.044], [-0.036, 0.044]]);
@@ -39342,6 +39343,9 @@ function buildSG8Default() {
     plate(black, 0.046, [[-0.226, -0.016], [-0.212, -0.034], [-0.116, -0.034], [-0.102, -0.020], [-0.102, 0.004], [-0.114, 0.010], [-0.214, 0.010], [-0.226, 0.000]]);
     for (let i = 0; i < 5; i++) gpBox(g, mid, 0.0516, 0.034, 0.008, 0, -0.012, -0.204 + i * 0.020);
     for (const x of [-0.015, 0.015]) gpBox(g, pale, 0.004, 0.006, 0.062, x, -0.018, -0.074);
+    plate(mid, 0.040, [[-0.234, -0.018], [-0.222, -0.018], [-0.214, -0.042], [-0.228, -0.044]]);   // finger stop
+    for (let i = 0; i < 4; i++) gpBox(g, dark, 0.030, 0.0032, 0.012, 0, -0.0366, -0.198 + i * 0.025);
+    bits.screws(0.0246, [[-0.004, -0.217], [-0.004, -0.111]], 0.0038);
   });
   // ── the shells: six in a rack down the left side, brass heads up
   plate(black, 0.005, [[-0.042, -0.016], [0.090, -0.016], [0.090, 0.016], [-0.042, 0.016]], -0.0262);
@@ -39370,9 +39374,33 @@ function buildSG8Default() {
   gpBox(g, dark, 0.007, 0.012, 0.010, 0, 0.040, -0.358);
   gpBox(g, pale, 0.0044, 0.0050, 0.006, 0, 0.0485, -0.358);
   for (const s of [-1, 1]) gpBox(g, black, 0.0060, 0.012, 0.010, s * 0.0085, 0.048, 0.086);
+  // ── a slotted heat shield over the back of the barrel, one panel each side of the rib
+  for (const s of [-1, 1]) {
+    const tilt = -s * 0.92;
+    bits.box(mid, 0.0135, 0.0026, 0.150, s * 0.0142, 0.0318, -0.135, 0, 0, tilt);
+    for (let i = 0; i < 4; i++) bits.box(black, 0.0074, 0.0010, 0.022, s * 0.0158, 0.0330, -0.189 + i * 0.036, 0, 0, tilt);
+    for (const z of [-0.208, -0.062]) bits.box(pale, 0.0152, 0.0036, 0.006, s * 0.0142, 0.0318, z, 0, 0, tilt);
+  }
+  // ── a breacher's crown on the muzzle
+  rod(mid, 0.0200, -0.371, -0.364, 0.020); bits.knurl(0.0200, 0.020, -0.3675, 0.0072);
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 2 + i * Math.PI / 3; bits.box(pale, 0.0064, 0.0052, 0.022, Math.cos(a) * 0.0146, 0.020 + Math.sin(a) * 0.0146, -0.388, 0, 0, a - Math.PI / 2); }
+  rod(black, 0.0140, -0.3315, -0.3245, -0.009);                                                // a grip ring on the tube cap
+  // ── a torch clamped beside the tube, and a sling loop at each end
+  gpBox(g, mid, 0.016, 0.011, 0.016, -0.019, -0.009, -0.294);
+  bits.lamp(-0.032, -0.009, -0.318, -0.266);
+  bits.loop(-0.021, -0.327); bits.loop(-0.058, 0.236);
+  // ── a shell caught in the port, the safety, rail teeth, screws, and grain on the grip
+  oct(red, 0.0042, 0.0042, 0.024, 0.0248, 0.014, 0.020); oct(brass, 0.0048, 0.0048, 0.008, 0.0248, 0.014, 0.036);
+  bits.dot(0.0226, -0.013, 0.050);
+  bits.teeth(mid, 0.0225, 0.0455, -0.030, 0.064, 0.0156);
+  for (const x of [-0.0226, 0.0226]) { bits.screw(x, 0.026, 0.104); bits.screw(x, -0.010, 0.104); }
+  bits.screw(0.0226, 0.029, 0.066); bits.screw(0.0226, -0.015, -0.036);
+  bits.screws(0.0212, [[-0.016, 0.212], [-0.034, 0.250]], 0.0040);
+  for (const y of [0.004, -0.014, -0.032, -0.050]) gpBox(g, black, 0.0468, 0.0036, 0.005, 0, y, 0.3018 + (0.018 - y) * 0.093);   // ridges on the pad
+  bits.grain(-0.032, 0.009, 0.0362);
   g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.051, 0.086), front: new THREE.Vector3(0, 0.051, -0.358) };
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round the octagons off
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.020, -0.390); g.add(flash);
+  const flash = makeMuzzleFlash(); flash.position.set(0, 0.020, -0.406); g.add(flash);
   g._flash = flash; g._kickZ = 0.025;
   g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // low-poly on purpose: no auto plates or receiver hardware,
   g._hasDefaultAimer = true;                                                            // and its own sights
@@ -39620,6 +39648,7 @@ function buildSRXDefault() {
   };
   const rod = (mat, r, z0, z1, y, x = 0) => oct(mat, r, r, z1 - z0, x, y, (z0 + z1) / 2);
   const box = (mat, w, h, d, x, y, z, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, 0, 0, rz);
+  const brass = lpSteel(0xd0a040, 0.23, 0.82), bits = lpBits(g, { pale, mid, steel, dark, black, brass });
   // ── the receiver and its rail
   plate(dark, 0.040, [[-0.112, -0.016], [-0.112, 0.030], [-0.098, 0.040], [0.100, 0.040], [0.122, 0.026], [0.122, -0.016], [0.108, -0.025], [-0.098, -0.025]]);
   plate(black, 0.022, [[-0.100, 0.040], [0.096, 0.040], [0.096, 0.045], [-0.100, 0.045]]);
@@ -39657,6 +39686,7 @@ function buildSRXDefault() {
   gpPart(g, 'magazine', () => {
     plate(steel, 0.028, [[-0.070, -0.020], [-0.020, -0.020], [-0.022, -0.078], [-0.072, -0.082]]);
     for (const s of [-1, 1]) box(black, 0.0012, 0.044, 0.008, s * 0.0158, -0.050, -0.046);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(brass, 0.0008, 0.0055, 0.0062, s * 0.0166, -0.035 - i * 0.0105, -0.046);   // rounds showing
     plate(mid, 0.033, [[-0.076, -0.078], [-0.018, -0.074], [-0.018, -0.088], [-0.076, -0.092]]);
   }, { x: 0, y: -0.018, z: -0.045 });
   g._anchorOverride = { mag: { x: 0, y: -0.049, z: -0.045 }, breech: { x: 0.024, y: 0.028, z: -0.006 } };
@@ -39692,6 +39722,48 @@ function buildSRXDefault() {
   oct(pale, 0.0102, 0.0102, 0.004, 0, SY + 0.029, -0.006, 0);
   oct(mid, 0.0090, 0.0090, 0.016, -0.020, SY, -0.006, 0, Math.PI / 2);                         // windage turret on the side
   oct(pale, 0.0096, 0.0096, 0.004, -0.029, SY, -0.006, 0, Math.PI / 2);
+  // ── flutes down the barrel, and a knurled collar behind the brake
+  for (const [z0, z1] of [[-0.496, -0.398], [-0.372, -0.320]]) for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI / 4;
+    bits.box(black, 0.0032, 0.0010, z1 - z0, Math.cos(a) * 0.0093, 0.016 + Math.sin(a) * 0.0093, (z0 + z1) / 2, 0, 0, a - Math.PI / 2);
+  }
+  rod(mid, 0.0126, -0.508, -0.498, 0.016); bits.knurl(0.0126, 0.016, -0.503, 0.0102);
+  // ── on the handguard: a toothed rail, a rangefinder out front, screws and a sling loop
+  box(dark, 0.024, 0.004, 0.182, 0, 0.0355, -0.213);
+  bits.teeth(mid, 0.0248, 0.0388, -0.298, -0.126, 0.0156);
+  box(dark, 0.028, 0.020, 0.040, 0, 0.0505, -0.268); box(pale, 0.029, 0.0035, 0.006, 0, 0.0620, -0.280);
+  box(black, 0.016, 0.0035, 0.016, 0, 0.0620, -0.260);
+  { const eye = new THREE.Mesh(new THREE.CircleGeometry(0.0072, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0xff3a2e })); eye.position.set(0, 0.0505, -0.2885); eye.rotation.y = Math.PI; g.add(eye); }
+  bits.dot(-0.014, 0.0505, -0.258);
+  bits.screws(0.024, [[-0.008, -0.298], [-0.008, -0.121], [0.022, -0.298]], 0.0038);
+  bits.loop(-0.018, -0.136);
+  // ── bipod: pivot bolts and the collars where the legs extend
+  for (const s of [-1, 1]) {
+    box(mid, 0.0098, 0.006, 0.0098, s * 0.0188, -0.047, -0.282, s * 0.34);
+    box(pale, 0.0110, 0.008, 0.0110, s * 0.0307, -0.081, -0.282, s * 0.34);
+    bits.screw(s * 0.017, -0.025, -0.282);
+  }
+  // ── receiver: screws, a selector, a serial plate
+  bits.screws(0.0216, [[0.028, -0.092], [0.028, 0.098], [-0.012, 0.100]]);
+  bits.disc(mid, 0.0060, 0.002, -0.0216, -0.010, 0.064); box(pale, 0.0022, 0.0044, 0.022, -0.0246, -0.0128, 0.074);
+  bits.dot(-0.0216, 0.006, 0.074);
+  box(pale, 0.0012, 0.011, 0.028, -0.0222, 0.023, 0.044);
+  for (let i = 0; i < 3; i++) box(black, 0.0008, 0.007, 0.0022, -0.0230, 0.023, 0.036 + i * 0.008);
+  // ── stock: an adjusting wheel, spacers in the pad, a rear monopod, a sling loop
+  bits.disc(pale, 0.0080, 0.004, -0.0206, 0.040, 0.224); bits.disc(black, 0.0030, 0.001, -0.0246, 0.040, 0.224);
+  for (const z of [0.3065, 0.3135]) box(black, 0.0462, 0.094, 0.0022, 0, -0.016, z);
+  box(mid, 0.013, 0.007, 0.013, 0, -0.065, 0.268); box(steel, 0.008, 0.028, 0.008, 0, -0.076, 0.268); box(pale, 0.019, 0.006, 0.021, 0, -0.092, 0.268);
+  bits.loop(-0.046, 0.208);
+  bits.screws(0.0186, [[0.014, 0.292], [0.014, 0.144]], 0.0036);
+  bits.grain(-0.030, 0.009, 0.0362);
+  // ── scope: mount screws, a knurled power ring and its lever, a third turret, the front cap flipped open
+  bits.screws(0.011, [[0.055, -0.055], [0.055, 0.042]], 0.0034);
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; bits.box(mid, 0.0036, 0.0024, 0.012, Math.cos(a) * 0.0196, SY + Math.sin(a) * 0.0196, 0.0985, 0, 0, a - Math.PI / 2); }
+  box(pale, 0.006, 0.013, 0.007, -0.012, SY + 0.0215, 0.0985, 0.50);
+  oct(mid, 0.0100, 0.0100, 0.014, 0.020, SY, 0.018, 0, Math.PI / 2); oct(pale, 0.0107, 0.0107, 0.004, 0.0285, SY, 0.018, 0, Math.PI / 2);
+  oct(black, 0.0108, 0.0108, 0.0020, 0, SY + 0.0245, -0.006, 0);
+  box(mid, 0.013, 0.007, 0.007, 0, SY + 0.027, -0.159);
+  oct(black, 0.0252, 0.0252, 0.0042, 0, SY + 0.0515, -0.1655, Math.PI / 2 - 0.32); oct(mid, 0.0180, 0.0180, 0.0012, 0, SY + 0.0524, -0.1628, Math.PI / 2 - 0.32);
   g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, 0.120), front: new THREE.Vector3(0, SY, -0.160) };
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round the octagons off
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.016, -0.578); g.add(flash);
@@ -40165,6 +40237,38 @@ function lpSteel(color, roughness = .31, metalness = .74) {
   m.envMapIntensity = 2.1; m.flatShading = true;
   return m;
 }
+// 🔩 The small parts that turn a shape into a gun: screw heads, rail teeth, sling loops, knurled collars, grip grain, a lamp.
+// For anything on a flank, `x` is the face it sits on: negative for the left side, positive for the right.
+function lpBits(g, M) {
+  const red = gpFinish(0xc0282e, .50, .04, 'polymer'); red.flatShading = true;
+  const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz);
+  const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 8, 1, false, Math.PI / 8), mat);
+    m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); return m;
+  };
+  const disc = (mat, r, thick, x, y, z) => oct(mat, r, r, thick, x + Math.sign(x) * thick / 2, y, z, 0, Math.PI / 2);
+  const dot = (x, y, z) => disc(red, 0.0027, 0.0014, x, y, z);
+  const screw = (x, y, z, r = 0.0042) => { disc(M.pale, r, 0.0016, x, y, z); box(M.black, 0.0008, r * 1.5, r * 0.34, x + Math.sign(x) * 0.0018, y, z, 0.7); };
+  const screws = (face, spots, r) => { for (const [y, z] of spots) for (const x of [-face, face]) screw(x, y, z, r); };
+  const teeth = (mat, width, y, z0, z1, step = 0.015) => { for (let z = z0; z <= z1 + 1e-6; z += step) box(mat, width, 0.0034, 0.0075, 0, y, z); };
+  const loop = (y, z) => {                                                                       // hangs under the point it is bolted to
+    box(M.dark, 0.012, 0.005, 0.014, 0, y - 0.002, z);
+    for (const dz of [-0.008, 0.008]) box(M.steel, 0.004, 0.016, 0.003, 0, y - 0.011, z + dz);
+    box(M.steel, 0.004, 0.003, 0.019, 0, y - 0.019, z);
+  };
+  const knurl = (r, y, z, length) => {                                                           // notches round an eight-sided collar
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, at = r * 0.924 + 0.0003; box(M.black, r * 0.40, 0.0012, length, Math.cos(a) * at, y + Math.sin(a) * at, z, 0, 0, a - Math.PI / 2); }
+  };
+  const grain = (y, z, width) => { for (let i = 0; i < 5; i++) box(M.dark, width, 0.0028, 0.020, 0, y - 0.014 - i * 0.011, z + 0.0525 + i * 0.0033, -0.29); };   // y, z: the trigger guard's middle
+  const lamp = (x, y, front, back, r = 0.0092) => {                                              // a torch looking forward
+    oct(M.black, r, r, back - front, x, y, (front + back) / 2);
+    oct(M.mid, r * 1.28, r * 1.28, 0.012, x, y, front - 0.006);
+    oct(M.pale, r * 0.9, r * 0.9, 0.005, x, y, back + 0.0025);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+    lens.position.set(x, y, front - 0.0125); lens.rotation.y = Math.PI; g.add(lens);
+  };
+  return { red, box, oct, disc, dot, screw, screws, teeth, loop, knurl, grain, lamp };
+}
 // The bench the newer ones are built on. Outlines are [z, y]; `oct` is an eight-sided prism (a flat face on top and on each side).
 function lpKit() {
   const g = new THREE.Group();
@@ -40209,6 +40313,7 @@ function lpKit() {
 // 🔫 MP-40, low-poly: a long eight-sided receiver, a ribbed magazine ahead of the grip, a side cocking knob and a wire-frame stock.
 function buildMP40Default() {
   const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit();
+  const bits = lpBits(g, M);
   rod(M.dark, 0.0225, -0.150, 0.118, 0.012);
   rod(M.pale, 0.0238, -0.152, -0.140, 0.012); rod(M.pale, 0.0238, 0.108, 0.122, 0.012);
   box(M.mid, 0.002, 0.012, 0.060, 0.0212, 0.016, -0.040);                                       // ejection port
@@ -40222,11 +40327,34 @@ function buildMP40Default() {
     plate(M.steel, 0.022, [[-0.076, -0.030], [-0.038, -0.030], [-0.040, -0.156], [-0.080, -0.154]]);
     for (const s of [-1, 1]) for (const z of [-0.066, -0.050]) box(M.mid, 0.0014, 0.104, 0.006, s * 0.0128, -0.094, z - 0.001);
     plate(M.pale, 0.026, [[-0.084, -0.152], [-0.036, -0.154], [-0.036, -0.166], [-0.084, -0.164]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const y = -0.066 - i * 0.025, z = -0.0575 - i * 0.0007; bits.disc(M.black, 0.0042, 0.0008, s * 0.0126, y, z); bits.disc(M.brass, 0.0027, 0.0008, s * 0.0133, y, z); }   // witness holes
   }, { x: 0, y: -0.030, z: -0.056 });
   gpPart(g, 'main', () => { oct(M.mid, 0.0045, 0.0045, 0.022, -0.031, 0.016, -0.014, 0, Math.PI / 2); oct(M.pale, 0.0085, 0.0085, 0.010, -0.044, 0.016, -0.014, 0, Math.PI / 2); }).userData.chargingHandle = true;
   grip(-0.030, 0.020);
   for (const s of [-1, 1]) { box(M.steel, 0.006, 0.007, 0.176, s * 0.015, 0.000, 0.208); box(M.steel, 0.006, 0.007, 0.172, s * 0.015, -0.032, 0.206, 0.20); }
   plate(M.black, 0.040, [[0.292, 0.014], [0.308, 0.014], [0.312, -0.064], [0.294, -0.064]]);
+  // ── the long cocking slot, bands round the receiver, a knurled end cap and barrel nut
+  box(M.black, 0.0012, 0.0064, 0.110, -0.0212, 0.016, -0.004);
+  rod(M.mid, 0.0236, -0.098, -0.090, 0.012); rod(M.mid, 0.0236, 0.066, 0.074, 0.012);
+  rod(M.mid, 0.0200, 0.122, 0.134, 0.012); bits.knurl(0.0200, 0.012, 0.128, 0.0122);
+  bits.knurl(0.0142, 0.012, -0.164, 0.018);
+  // ── the hooded front sight and the ears round the rear one
+  rod(M.mid, 0.0116, -0.296, -0.276, 0.012);
+  box(M.dark, 0.0224, 0.0044, 0.012, 0, 0.0305, -0.286); box(M.dark, 0.0224, 0.0030, 0.010, 0, 0.0553, -0.286);
+  for (const s of [-1, 1]) { box(M.dark, 0.0030, 0.025, 0.010, s * 0.0098, 0.0425, -0.286); box(M.mid, 0.0030, 0.018, 0.012, s * 0.0138, 0.041, 0.070); box(M.pale, 0.0016, 0.0018, 0.0122, s * 0.0138, 0.0492, 0.070); }
+  // ── grip panels, magazine well and its catch
+  bits.screws(0.0186, [[-0.015, 0.002], [-0.015, 0.098]], 0.0038);
+  for (const s of [-1, 1]) { for (const y of [-0.012, -0.019]) box(M.mid, 0.0012, 0.0028, 0.052, s * 0.0188, y, 0.056); for (const z of [-0.079, -0.031]) box(M.pale, 0.0016, 0.034, 0.005, s * 0.0180, -0.021, z); }
+  bits.disc(M.pale, 0.0060, 0.002, -0.0176, -0.024, -0.055); bits.disc(M.black, 0.0027, 0.001, -0.0196, -0.024, -0.055);
+  bits.dot(-0.0186, -0.016, 0.022);
+  // ── the stock's hinge, ridges on the butt plate, sling loops, grain
+  box(M.mid, 0.040, 0.048, 0.014, 0, -0.016, 0.120); bits.screws(0.020, [[-0.004, 0.120], [-0.030, 0.120]], 0.0042);
+  for (const y of [-0.006, -0.022, -0.038]) box(M.mid, 0.0446, 0.0032, 0.005, 0, y, 0.3122);
+  bits.loop(-0.012, -0.238); bits.loop(-0.040, 0.120);
+  bits.grain(-0.030, 0.020, 0.0352);
+  // ── a ribbed forend under the receiver, ahead of the magazine
+  plate(M.black, 0.034, [[-0.148, -0.004], [-0.086, -0.004], [-0.086, -0.030], [-0.136, -0.030], [-0.148, -0.018]]);
+  for (let i = 0; i < 4; i++) box(M.mid, 0.0378, 0.017, 0.0036, 0, -0.017, -0.136 + i * 0.013);
   irons(0.046, 0.070, -0.286, 0.030, 0.019);
   g._anchorOverride = { mag: { x: 0, y: -0.095, z: -0.056 }, breech: { x: -0.026, y: 0.016, z: -0.020 } };
   return finish(0.012, -0.340, 0.012);
@@ -40235,18 +40363,20 @@ function buildMP40Default() {
 // 🔫 P90, low-poly: the bullpup shell in dark metal with pale side panels, the see-through magazine of brass rounds along the top, a square sight.
 function buildP90Default() {
   const { g, M, plate, box, oct, rod, finish } = lpKit();
+  const bits = lpBits(g, M);
   plate(M.dark, 0.046, [[-0.190, 0.006], [-0.176, 0.026], [-0.120, 0.030], [-0.096, 0.044], [0.044, 0.044], [0.072, 0.030], [0.130, 0.028], [0.140, -0.012], [0.116, -0.030], [0.040, -0.032], [0.020, -0.056], [-0.014, -0.058], [-0.030, -0.032], [-0.086, -0.030], [-0.104, -0.048], [-0.146, -0.048], [-0.160, -0.020], [-0.186, -0.012]]);
   plate(M.mid, 0.051, [[-0.078, 0.000], [0.052, 0.000], [0.040, 0.028], [-0.064, 0.028]]);
   plate(M.steel, 0.051, [[0.062, -0.010], [0.126, -0.010], [0.120, 0.018], [0.070, 0.018]]);
   plate(M.black, 0.0515, [[-0.130, -0.022], [-0.100, -0.022], [-0.096, 0.002], [-0.134, 0.002]]);   // the thumb hole
   plate(M.black, 0.049, [[-0.150, -0.036], [-0.106, -0.036], [-0.104, -0.048], [-0.146, -0.048]]);
   plate(M.black, 0.049, [[-0.014, -0.040], [0.022, -0.038], [0.016, -0.056], [-0.012, -0.058]]);
-  for (const s of [-1, 1]) { box(M.pale, 0.0016, 0.005, 0.150, s * 0.0262, 0.012, -0.034, 0, 0, 0); oct(M.pale, 0.006, 0.006, 0.004, s * 0.027, -0.006, 0.040, 0, Math.PI / 2); }
+  for (const s of [-1, 1]) { box(M.pale, 0.0016, 0.005, 0.108, s * 0.0274, 0.012, -0.012); oct(M.pale, 0.006, 0.006, 0.004, s * 0.027, -0.006, 0.040, 0, Math.PI / 2); }
   const clear = new THREE.MeshStandardMaterial({ color: 0x9aa4ac, roughness: .18, metalness: .35, transparent: true, opacity: 0.45, flatShading: true });
   gpPart(g, 'magazine', () => {
     box(clear, 0.040, 0.020, 0.170, 0, 0.056, -0.010);
     for (let i = 0; i < 7; i++) oct(M.brass, 0.0056, 0.0056, 0.034, 0, 0.056, -0.078 + i * 0.023, 0, Math.PI / 2);
     box(M.black, 0.043, 0.022, 0.022, 0, 0.056, 0.084);
+    for (let i = 0; i < 5; i++) box(M.black, 0.014, 0.0009, 0.0024, 0, 0.0664, -0.066 + i * 0.023);   // round counter
   }, { x: 0, y: 0.056, z: -0.010 });
   g._parts.magazine.userData.topMagazine = true;
   gpReflexSight(g, 0, .094, .052, .066);
@@ -40256,12 +40386,33 @@ function buildP90Default() {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));
   ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.038, -0.028); g.add(ring);
   plate(M.black, 0.048, [[0.132, 0.028], [0.146, 0.026], [0.150, -0.012], [0.136, -0.016]]);        // shoulder pad
-  return finish(0.006, -0.270, 0.006);
+  // ── a cocking tab and vent slots each side, seams between the shell's panels
+  for (const s of [-1, 1]) {
+    box(M.mid, 0.009, 0.004, 0.007, s * 0.0285, 0.016, -0.098); box(M.pale, 0.007, 0.010, 0.018, s * 0.0345, 0.016, -0.096);
+    for (let i = 0; i < 3; i++) box(M.black, 0.0012, 0.017, 0.0046, s * 0.0249, 0.012, -0.171 + i * 0.012, 0.45);
+  }
+  box(M.black, 0.0502, 0.046, 0.0018, 0, 0.002, 0.058); box(M.black, 0.0502, 0.040, 0.0018, 0, 0.002, -0.086);
+  // ── the round selector under the trigger, screws
+  for (const s of [-1, 1]) { bits.disc(M.steel, 0.0084, 0.002, s * 0.0261, -0.048, 0.004); box(M.pale, 0.0008, 0.0028, 0.013, s * 0.0285, -0.048, 0.004, 0.6); bits.dot(s * 0.0261, -0.040, 0.018); }
+  bits.screws(0.0271, [[0.007, 0.078], [-0.002, 0.116], [0.006, -0.062]]);
+  bits.screws(0.0246, [[-0.005, -0.172], [0.024, 0.098]], 0.0038);
+  // ── the magazine's seat and catch
+  for (const s of [-1, 1]) box(M.dark, 0.0034, 0.0070, 0.150, s * 0.0222, 0.0465, -0.012);
+  box(M.mid, 0.034, 0.012, 0.012, 0, 0.046, -0.103); box(M.pale, 0.012, 0.004, 0.007, 0, 0.053, -0.103);
+  // ── ridges on the front hand stop and the shoulder pad, a laser under the barrel, a crown on the muzzle, a sling loop
+  for (const z of [-0.136, -0.126, -0.116]) box(M.mid, 0.0532, 0.009, 0.0028, 0, -0.042, z);
+  for (const y of [0.018, 0.006, -0.006]) box(M.mid, 0.0524, 0.0028, 0.008, 0, y, 0.143);
+  box(M.black, 0.019, 0.016, 0.034, 0, -0.012, -0.202); box(M.pale, 0.0195, 0.003, 0.006, 0, -0.0045, -0.196);
+  { const eye = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0xff3a2e })); eye.position.set(0, -0.013, -0.2195); eye.rotation.y = Math.PI; g.add(eye); }
+  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; box(M.pale, 0.0044, 0.0040, 0.018, Math.cos(a) * 0.0092, 0.006 + Math.sin(a) * 0.0092, -0.270, 0, 0, a - Math.PI / 2); }
+  bits.loop(-0.030, 0.106);
+  return finish(0.006, -0.284, 0.006);
 }
 
 // 🔫 VECTOR, low-poly: the deep wedge ahead of the grip, a long magazine under it, a fat eight-sided muzzle and a short frame stock.
 function buildVectorDefault() {
   const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit();
+  const bits = lpBits(g, M);
   plate(M.dark, 0.038, [[-0.152, -0.006], [-0.152, 0.028], [-0.138, 0.040], [0.092, 0.040], [0.112, 0.026], [0.112, -0.006], [0.060, -0.024], [0.008, -0.006]]);
   plate(M.mid, 0.041, [[-0.150, -0.004], [0.012, -0.004], [0.018, -0.052], [-0.026, -0.062], [-0.064, -0.040], [-0.140, -0.034]]);
   plate(M.pale, 0.0425, [[-0.100, -0.008], [-0.082, -0.008], [-0.040, -0.040], [-0.056, -0.043]]);  // the slash down each side
@@ -40273,6 +40424,7 @@ function buildVectorDefault() {
     plate(M.steel, 0.022, [[-0.024, -0.040], [0.012, -0.040], [0.010, -0.142], [-0.026, -0.142]]);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(M.black, 0.0014, 0.005, 0.022, s * 0.0128, -0.072 - i * 0.017, -0.007);
     plate(M.black, 0.027, [[-0.030, -0.140], [0.014, -0.140], [0.014, -0.154], [-0.030, -0.154]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(M.brass, 0.0008, 0.0030, 0.009, s * 0.0137, -0.072 - i * 0.017, -0.007);   // rounds showing
   }, { x: 0, y: -0.032, z: -0.006 });
   rod(M.steel, 0.0084, -0.220, -0.152, 0.010);
   rod(M.pale, 0.0146, -0.250, -0.214, 0.010); rod(M.black, 0.0070, -0.2515, -0.2495, 0.010);
@@ -40282,6 +40434,27 @@ function buildVectorDefault() {
   box(M.steel, 0.020, 0.012, 0.130, 0, 0.020, 0.172);
   plate(M.steel, 0.012, [[0.116, -0.004], [0.132, -0.004], [0.232, -0.050], [0.228, -0.062]]);
   plate(M.black, 0.036, [[0.228, 0.032], [0.246, 0.030], [0.252, -0.062], [0.232, -0.064]]);
+  // ── cooling slots, screws, a selector and the magazine catch
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(M.black, 0.0012, 0.017, 0.0044, s * 0.0209, 0.017, -0.134 + i * 0.013, 0.5);
+  bits.screws(0.0206, [[0.030, -0.062], [0.030, 0.092], [0.004, 0.098]], 0.0040);
+  bits.screws(0.0221, [[-0.009, -0.140], [-0.047, -0.034]], 0.0040);
+  bits.disc(M.mid, 0.0064, 0.002, -0.0206, 0.006, 0.034); box(M.pale, 0.0022, 0.0044, 0.022, -0.0238, 0.003, 0.044, 0.3);
+  bits.dot(-0.0206, 0.022, 0.046);
+  bits.disc(M.pale, 0.0058, 0.002, -0.0221, -0.030, 0.001); bits.disc(M.black, 0.0026, 0.001, -0.0241, -0.030, 0.001);
+  // ── an angled foregrip, and a torch on the left
+  plate(M.black, 0.028, [[-0.142, -0.032], [-0.088, -0.038], [-0.098, -0.046], [-0.110, -0.064], [-0.126, -0.064]]);
+  for (let i = 0; i < 3; i++) box(M.mid, 0.0318, 0.0028, 0.012, 0, -0.047 - i * 0.0062, -0.116 + i * 0.0012);
+  box(M.mid, 0.010, 0.012, 0.018, -0.025, -0.019, -0.122);
+  bits.lamp(-0.035, -0.019, -0.150, -0.104, 0.0088);
+  // ── ports in the muzzle
+  for (const z of [-0.2215, -0.2425]) { box(M.black, 0.0090, 0.0016, 0.008, 0, 0.0237, z); for (const s of [-1, 1]) box(M.black, 0.0016, 0.0090, 0.008, s * 0.0137, 0.010, z); }
+  // ── the stock's hinge, holes along its arm, ridges on the pad, a sling loop, grain
+  box(M.mid, 0.032, 0.040, 0.014, 0, 0.006, 0.116); bits.screws(0.016, [[0.016, 0.116], [-0.006, 0.116]], 0.0038);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) bits.disc(M.black, 0.0032, 0.0008, s * 0.0100, 0.020, 0.150 + i * 0.024);
+  for (const y of [0.012, -0.006, -0.024, -0.042]) box(M.mid, 0.0398, 0.0030, 0.006, 0, y, 0.2478 + (0.030 - y) * 0.065);
+  bits.loop(-0.014, 0.120);
+  bits.screws(0.011, [[0.049, 0.074]], 0.0030);
+  bits.grain(-0.032, 0.030, 0.0352);
   irons(0.060, 0.074, -0.132, 0.044, 0.044);
   return finish(0.010, -0.266, 0.008);
 }
@@ -40289,6 +40462,7 @@ function buildVectorDefault() {
 // 🔫 RPD, low-poly: a heavy receiver, a drum of belted brass under it, a gas tube over the barrel, a folded-out bipod and a solid stock.
 function buildRPDDefault() {
   const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit();
+  const bits = lpBits(g, M);
   plate(M.dark, 0.044, [[-0.104, -0.016], [-0.104, 0.032], [-0.088, 0.042], [0.100, 0.042], [0.120, 0.028], [0.120, -0.016], [0.104, -0.025], [-0.088, -0.025]]);
   plate(M.mid, 0.036, [[-0.072, 0.040], [0.052, 0.040], [0.044, 0.052], [-0.064, 0.052]]);          // the feed cover
   box(M.pale, 0.002, 0.006, 0.150, 0.0232, -0.004, 0.006);
@@ -40297,12 +40471,15 @@ function buildRPDDefault() {
   rod(M.pale, 0.0082, -0.312, -0.298, 0.034);
   rod(M.pale, 0.0146, -0.408, -0.382, 0.012); rod(M.black, 0.0072, -0.4095, -0.4075, 0.012);
   plate(M.black, 0.046, [[-0.232, 0.006], [-0.104, 0.006], [-0.104, -0.020], [-0.216, -0.020], [-0.232, -0.008]]);
-  for (const z of [-0.196, -0.166, -0.136]) box(M.mid, 0.0475, 0.005, 0.014, 0, -0.007, z);
+  for (const z of [-0.196, -0.166, -0.136]) box(M.mid, 0.0504, 0.005, 0.014, 0, -0.007, z);
   box(M.mid, 0.030, 0.034, 0.016, 0, 0.022, -0.300);
   for (const s of [-1, 1]) { box(M.steel, 0.007, 0.088, 0.007, s * 0.027, -0.044, -0.334, 0, 0, s * 0.36); box(M.pale, 0.016, 0.007, 0.024, s * 0.043, -0.086, -0.334); }
   gpPart(g, 'magazine', () => {                                                                  // the drum, on its side under the receiver
     oct(M.steel, 0.050, 0.050, 0.046, 0, -0.080, -0.046, 0, Math.PI / 2);
     for (const s of [-1, 1]) { oct(M.mid, 0.038, 0.038, 0.004, s * 0.0245, -0.080, -0.046, 0, Math.PI / 2); oct(M.pale, 0.012, 0.012, 0.006, s * 0.027, -0.080, -0.046, 0, Math.PI / 2); }
+    oct(M.mid, 0.0524, 0.0524, 0.007, 0, -0.080, -0.046, 0, Math.PI / 2);                       // the seam round the drum
+    for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; bits.disc(M.pale, 0.0036, 0.0014, s * 0.0265, -0.080 + Math.sin(a) * 0.029, -0.046 + Math.cos(a) * 0.029); }
+    box(M.dark, 0.016, 0.008, 0.026, 0, -0.131, -0.046); box(M.pale, 0.050, 0.008, 0.012, 0, -0.031, -0.046);   // the lug under it, the strap that hangs it
   }, { x: 0, y: -0.030, z: -0.046 });
   for (let i = 0; i < 5; i++) {                                                                  // the belt climbing into the left side
     const y = -0.040 + i * 0.0125, x = -0.0285 - Math.sin(i / 4 * Math.PI) * 0.007;
@@ -40314,6 +40491,33 @@ function buildRPDDefault() {
   plate(M.dark, 0.039, [[0.186, 0.006], [0.262, 0.002], [0.266, -0.042], [0.236, -0.040]]);
   plate(M.pale, 0.040, [[0.118, -0.024], [0.127, -0.024], [0.127, 0.030], [0.118, 0.030]]);
   plate(M.mid, 0.043, [[0.288, 0.024], [0.304, 0.022], [0.312, -0.068], [0.294, -0.070]]);
+  // ── cooling rings on the barrel, a cleaning rod under it, a regulator on the gas tube, slots in the muzzle
+  for (const z of [-0.246, -0.260, -0.274, -0.354, -0.368]) rod(M.mid, 0.0134, z - 0.0022, z + 0.0022, 0.012);
+  rod(M.pale, 0.0027, -0.374, -0.230, -0.006);
+  rod(M.pale, 0.0092, -0.318, -0.311, 0.034); bits.knurl(0.0092, 0.034, -0.3145, 0.0072);
+  box(M.black, 0.0090, 0.0016, 0.008, 0, 0.0257, -0.395); for (const s of [-1, 1]) box(M.black, 0.0016, 0.0090, 0.008, s * 0.0137, 0.012, -0.395);
+  // ── the carry handle, folded out to the left
+  for (const z of [-0.176, -0.126]) box(M.mid, 0.030, 0.007, 0.008, -0.019, 0.030, z);
+  rod(M.black, 0.0080, -0.188, -0.114, 0.030, -0.037);
+  rod(M.pale, 0.0088, -0.193, -0.187, 0.030, -0.037); rod(M.pale, 0.0088, -0.115, -0.109, 0.030, -0.037);
+  // ── the feed cover's hinge, ribs and latch; the lips the belt runs through
+  oct(M.pale, 0.0052, 0.0052, 0.044, 0, 0.045, -0.072, 0, Math.PI / 2);
+  for (const s of [-1, 1]) box(M.dark, 0.0042, 0.0032, 0.094, s * 0.0095, 0.0545, -0.014);
+  box(M.pale, 0.022, 0.0075, 0.010, 0, 0.0548, 0.044);
+  box(M.mid, 0.014, 0.0042, 0.036, -0.029, 0.0175, -0.046);
+  box(M.mid, 0.008, 0.015, 0.032, 0.027, 0.006, -0.046); box(M.black, 0.0012, 0.008, 0.022, 0.0316, 0.006, -0.046);
+  // ── rivets, the cocking handle's slot, screws, sling loops
+  bits.screws(0.0236, [[0.030, -0.090], [0.030, 0.022], [0.030, 0.100], [-0.014, -0.090], [-0.014, 0.068], [-0.014, 0.102]], 0.0038);
+  box(M.black, 0.0012, 0.0058, 0.062, 0.0241, 0.010, 0.056);
+  gpPart(g, 'main', () => { oct(M.mid, 0.0046, 0.0046, 0.016, 0.031, 0.010, 0.038, 0, Math.PI / 2); oct(M.pale, 0.0084, 0.0084, 0.010, 0.043, 0.010, 0.038, 0, Math.PI / 2); }).userData.chargingHandle = true;
+  g._anchorOverride = { breech: { x: 0.030, y: 0.010, z: 0.038 } };
+  bits.screws(0.0246, [[-0.015, -0.218], [-0.006, -0.113]], 0.0034);
+  bits.screws(0.0211, [[-0.004, 0.196], [-0.032, 0.250]], 0.0040);
+  bits.loop(-0.022, -0.214); bits.loop(-0.056, 0.232);
+  // ── ridges and a trap door on the butt plate, grain on the grip
+  for (const y of [0.004, -0.016, -0.036]) box(M.black, 0.0468, 0.0034, 0.005, 0, y, 0.3058 + (0.022 - y) * 0.089);
+  oct(M.pale, 0.0092, 0.0092, 0.003, 0, -0.053, 0.3135);
+  bits.grain(-0.030, 0.022, 0.0352);
   irons(0.064, 0.062, -0.300, 0.040, 0.038);
   return finish(0.012, -0.420, 0.012);
 }
