@@ -56,6 +56,7 @@ FILES+=(v5-maps.js)   # V5 large-team blockouts
 FILES+=(nexus-map.js)   # Nexus
 FILES+=(legion-map.js)   # Legion
 FILES+=(map-decor.js)   # map textures and props
+FILES+=(nexus-lobby.js)   # The Nexus lobby
 FILES+=(music/deathmatch-bed.mp3 music/deathmatch-finale.mp3)   # deathmatch music
 FILES+=(rank-core.js ranked.js)   # Ranked 1v1 / 2v2 (index.html loads both)
 FILES+=(rank-core.js ranked.js)

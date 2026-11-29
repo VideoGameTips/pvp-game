@@ -7797,7 +7797,7 @@ function buildZombieTunnel() {
 // ── 🧵 One draw call per colour, per map (#66) ──────────────────────────────
 // A map is cheap in triangles and ruinous in draw calls: super_arena is 3,080
 // meshes for 37,850 triangles, urban 889, studio 672. Three.js issues one draw
-// per mesh, and renderer.render was already 96% of the frame's CPU in Lobby 13
+// per mesh, and renderer.render was already 96% of the frame's CPU in The Nexus
 // (#53). Twelve triangles do not cost anything; asking the GPU for them three
 // thousand times does.
 //
@@ -12687,7 +12687,7 @@ buildBlankMap();
 buildBattlefieldMap();
 buildRangeMap();
 buildObbyMap();
-buildLobby13Map();
+// buildLobby13Map();   (the old Lobby 13, kept: the home lobby is now The Nexus, built by public/nexus-lobby.js)
 loadAdminCustomMaps();
 
 // ── Generated layouts (white grid concepts) ───────────────────────────────
@@ -54851,7 +54851,7 @@ function makePlayerMesh(name, isBot = false, team = 'enemy', skinId = 'default',
   const neck = new THREE.Mesh(mcBoxGeo(B.neckW, B.neckH, B.neckW), neckMat);
   // No shadow: it is 0.15 m across and sits between a head and a chest that
   // both cast. The shadow pass is a second draw of everything that casts it,
-  // and in Lobby 13 renderer.render is 96% of the frame's CPU — so only parts
+  // and in The Nexus renderer.render is 96% of the frame's CPU — so only parts
   // that change the silhouette earn a place in it (#53).
   neck.position.set(0, B.neckY, 0); group.add(neck); if (sharp) neck.visible = false;   // (the sharp head sits straight on the torso)
 
@@ -83719,7 +83719,7 @@ socket.on('lobbyStart', data => {
   // Force every paired client to use the same map
   if (data.mapId) selectedMap = data.mapId;
   endDuelUi();
-  // A challenge accepted in Lobby 13 (#46): the hub world is still running, so this goes
+  // A challenge accepted in The Nexus (#46): the hub world is still running, so this goes
   // through the duel start rather than the first-match start below.
   if (data.duel) {
     startDuel('1v1', null, { map: data.mapId, vs: (data.opponents || []).map(o => o.name).filter(Boolean) });
@@ -84378,7 +84378,8 @@ socket.on('playerRespawned', p => {
     } else {
       // Always teleport to the player's team side — never trust server's center-ish spawn.
       if (p.forcedReset || p.clientSpawn) {
-        camera.position.set(p.x, PLAYER_EYE_HEIGHT, p.z);
+        if (inLobby && window.PVP_NEXUS) { const home = window.PVP_NEXUS.spawn; camera.position.set(home.x, home.y, home.z); }   // (the lobby's way in is upstairs; the server only knows the ground)
+        else camera.position.set(p.x, PLAYER_EYE_HEIGHT, p.z);
         faceToward(0, 0);
       } else {
         placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
@@ -84407,7 +84408,7 @@ socket.on('playerRespawned', p => {
   }
 });
 
-// Where a real player stands, for their name tag (#47): in Lobby 13, or with / against you.
+// Where a real player stands, for their name tag (#47): in The Nexus, or with / against you.
 function humanTagKind(p) {
   if (!p || p.isBot) return null;
   if (inLobby) return 'hub';
@@ -84664,7 +84665,7 @@ function updateTrashcanProximity() {
   }
   const px = camera.position.x, pz = camera.position.z;
   let wasNear = nearTrashcan;
-  nearTrashcan = TRASHCAN_POSITIONS.some(pos => {
+  nearTrashcan = (window.PVP_NEXUS?.onBinFloor() ?? true) && TRASHCAN_POSITIONS.some(pos => {
     const dx = px - pos.x, dz = pz - pos.z;
     return Math.sqrt(dx*dx + dz*dz) < 2.4;
   });
@@ -84676,7 +84677,7 @@ function setInteractVisible(v) {
   if (hint) hint.style.display = v ? 'block' : 'none';
 }
 // The on-screen stand-in for F (runs every frame; writes only on change): SWAP at a
-// trashcan, DUEL in Lobby 13 wherever F would start a duel. Phones had no way to duel.
+// trashcan, DUEL in The Nexus wherever F would start a duel. Phones had no way to duel.
 // A jeep, helicopter or mortar the interact button would board — or 'exit' while piloting one (#23).
 // Same ranges and maps as the F key.
 function pilotableHere() {
@@ -90340,7 +90341,7 @@ function spawnGameBots() {
   } else if (selectedModeConfig && selectedModeConfig.type === 'obby') {
     resetObbyPlayer(false);
   } else if (selectedModeConfig && selectedModeConfig.type === 'lobby') {
-    camera.position.set(0, 1.65, 18); faceToward(0, -31); // Lobby 13: drop in the central lounge facing the sign
+    { const home = window.PVP_NEXUS?.spawn || { x: 0, y: 1.65, z: 18 }; camera.position.set(home.x, home.y, home.z); faceToward(0, -31); }   // arrive at the main entrance
   } else if (selectedModeConfig && selectedModeConfig.type === 'br') {
     // BR: spawn at random spot in the big map
     const ang = Math.random() * Math.PI * 2;
@@ -90455,14 +90456,14 @@ function spawnGameBots() {
                     hp: startHp, maxHp: startHp, dead: false, kills: 0, deaths: 0 };
     players[id] = pData;
     spawnRemotePlayer(pData);                    // adds mesh to scene immediately
-    remoteMeshes[id].position.set(sx, 0, sz);   // make sure position is exact
+    remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
     if (_teammateChar) {
       const _tc = _teammateChar;
       const _ps = _playstyle || DEFAULT_TEAMMATE_PLAYSTYLE;
       const _sub = isAlly ? (_ps.style || 'Your teammate') : `Enemy · ${_ps.style || ''}`.trim();
       const _col = isAlly ? (_tc.color || '#88ddaa') : '#ff6677';
       const _tag = isAlly ? 'JOINED' : 'INCOMING';
-      // Skip the staggered per-bot announcement in Lobby 13 — 37 of them would spam the screen.
+      // Skip the staggered per-bot announcement in The Nexus — 37 of them would spam the screen.
       if (selectedModeConfig.type !== 'lobby') {
         setTimeout(() => { try { showAnnouncement(`${_tc.emoji} ${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
       }
@@ -90518,7 +90519,7 @@ function spawnGameBots() {
                     nextRunCheck: 0,          // throttle hit-and-run decisions
                     currentTargetId: null,
                     // Lazy-weapon fields
-                    y: 0, yVel: 0,            // vertical position + velocity (for air grenades)
+                    y: selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : 0, yVel: 0,   // vertical position + velocity (for air grenades)
                     frostSlow: 100,           // 100 = full speed, 0 = frozen → instakill
                     onLandMine: null });      // tracks which mine was triggering (prevents double-hit)
 
@@ -90549,7 +90550,7 @@ function spawnGameBots() {
       const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:true}));
       tag.scale.set(3,.56,1);tag.position.y=2.4;body.add(tag);
     }
-    setTimeout(() => { try { showAnnouncement('LOBBY 13', 'Shop / The Admin / Arcade / Team pads: 1V1 to 10V10', '#aaffaa', 3200); } catch (e) {} }, 600);
+    setTimeout(() => { try { showAnnouncement('THE NEXUS', 'Elevators on both sides · Training downstairs · Sky Deck upstairs', '#55c8ff', 3200); } catch (e) {} }, 600);
     grantSpawnShield(0);
     return;
   }
@@ -96641,7 +96642,7 @@ function rematchSameMode() {
   // They already asked to play again — don't make them press READY UP a second time.
   if (stagingLobbyMode) socket.emit('setLobbyReady', { ready: true, fillBots: true });
 }
-// Floating "MODES" button — only visible while you're chilling in Lobby 13.
+// Floating "MODES" button — only visible while you're chilling in The Nexus.
 function showLobbyModesButton(show) {
   window.PVP_PLAYER_RECORD?.showLobbyButton(show);
   let btn = document.getElementById('lobby-modes-btn');
@@ -96785,7 +96786,7 @@ function openDuelPicker() {
   const head = t => `<div style="font-size:11px;letter-spacing:2px;color:#ffcc55;margin:14px 0 6px;">${t}</div>`;
   const chip = id => `<button data-duel="${escHtml(id)}" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);color:#fff;border-radius:8px;min-height:34px;padding:5px 10px;font-family:inherit;font-size:12.5px;cursor:pointer;">${escHtml(castName(id))}</button>`;
   const all = Object.keys(window.CHAT_CAST || {});
-  // The real people in Lobby 13 with you (#46) — the hub is one room now, so they're in `players`.
+  // The real people in The Nexus with you (#46) — the hub is one room now, so they're in `players`.
   const humans = inLobby ? Object.values(players).filter(p => p && !p.isBot && p.id !== myId && remoteMeshes[p.id]) : [];
   panel.style.display = 'block';
   panel.innerHTML = `
@@ -96795,7 +96796,7 @@ function openDuelPicker() {
     </div>
     ${head(`REAL PLAYERS HERE (${humans.length})`)}
     ${humans.length ? humans.map(humanDuelRow).join('')
-      : '<div style="font-size:12.5px;color:#8a8d9c;">Nobody else is in Lobby 13 right now — send a friend the link.</div>'}
+      : '<div style="font-size:12.5px;color:#8a8d9c;">Nobody else is in The Nexus right now — send a friend the link.</div>'}
     ${recent.length ? head('RECENTLY FOUGHT') + recent.map(r => duelRow(r.id, duelRecordLine(r.e), r.e.wonLastMatch ? 'beat you last time' : '')).join('') : ''}
     ${best.length ? head('BEST RECORD') + best.map(r => duelRow(r.id, duelRecordLine(r.e), '')).join('') : ''}
     ${keen.length ? head('UP FOR A FIGHT') + `<div style="display:flex;flex-wrap:wrap;gap:6px;">${keen.map(b => chip(b.charId)).join('')}</div>` : ''}
@@ -96877,7 +96878,7 @@ socket.on('duelClosed', ({ inviteId, reason }) => {
     duelOut = null;
     hideDuelWait();
     const why = { declined: `${name} said no`, timeout: `${name} didn't answer`,
-                  gone: `${name} left Lobby 13`, busy: `${name} is already in a challenge` }[reason];
+                  gone: `${name} left The Nexus`, busy: `${name} is already in a challenge` }[reason];
     if (why) showAnnouncement('⚔️ NO DUEL', why, '#ffaa66', 2400);
     return;
   }
@@ -97616,7 +97617,7 @@ function lobbyPanel(title){
   if(!panel){panel=document.createElement('section');panel.id='lobby-service-panel';document.body.appendChild(panel);}
   panel.classList.remove('admin-conversation');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',title);
-  panel.style.display='block';panel.innerHTML='<button class="lobby-panel-close" aria-label="Close">&#215;</button><small>LOBBY 13</small><h2></h2><div class="lobby-panel-content"></div>';
+  panel.style.display='block';panel.innerHTML='<button class="lobby-panel-close" aria-label="Close">&#215;</button><small>THE NEXUS</small><h2></h2><div class="lobby-panel-content"></div>';
   panel.querySelector('h2').textContent=title;
   panel.querySelector('button').onclick=()=>{panel.style.display='none';if(inLobby)requestPointerLockSafe();};
   panel.onkeydown=e=>{if(e.code==='Escape'){e.stopPropagation();panel.querySelector('button').click();}};
@@ -97659,7 +97660,7 @@ const ADMIN_CONVERSATION = {
     ['Still building anything new?','shift'],['Who are the regulars?','visitors'],['Something else.','hello']]},
   visitors:{line:'The wandering regulars are NPC sparring partners. Real players can join too. The regulars just make sure you never have to warm up alone.',replies:[
     ['How do I start a match?','rules'],['Heard any interesting rumors?','shift'],['Something else.','hello']]},
-  rules:{line:'No fighting in here. Blue and red pads organize teams. The shop handles supplies, the studio handles your look, and the range is open if you want to warm up.',replies:[
+  rules:{line:'No fighting in here. The blue and red pads on this floor organize teams. The shop and armory are here too, and the training complex is downstairs if you want to warm up.',replies:[
     ['Anything you are not telling me?','shift'],['Who built all this?','origin'],['Something else.','hello']]},
 };
 function openLobbyAdmin(){
@@ -97721,7 +97722,7 @@ function updateLobbyInteractions() {
   const px = camera.position.x, pz = camera.position.z;
   // Which pad (blue OR red) of which area is the player standing on?
   let area = null, side = null;
-  for (const a of LOBBY_DUEL_PADS) {
+  for (const a of (window.PVP_NEXUS && !window.PVP_NEXUS.onBinFloor() ? [] : LOBBY_DUEL_PADS)) {   // (the pads are on one floor)
     if (Math.hypot(px - a.blue.x, pz - a.blue.z) <= a.radius) { area = a; side = 'blue'; break; }
     if (Math.hypot(px - a.red.x,  pz - a.red.z)  <= a.radius) { area = a; side = 'red';  break; }
   }
@@ -97916,7 +97917,7 @@ async function buySkinCase(caseId = 'gen1_basic') {
     alert(`Not enough donuts.\nNeed ${money(c.cost)} · You have ${currentUser.credits ?? 0}`);
     return false;
   }
-  if (!await uiConfirm(`Buy one ${c.name} for ${money(c.cost)}?\n\nOpen it in Lobby 13 to reveal one cosmetic skin.`)) return false;
+  if (!await uiConfirm(`Buy one ${c.name} for ${money(c.cost)}?\n\nOpen it in The Nexus to reveal one cosmetic skin.`)) return false;
   const r = await authRequest('/shop/buy-skin-case', { username: currentUser.username, password: currentUser.password, caseId });
   if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
   currentUser.credits = r.credits ?? currentUser.credits;
@@ -97931,7 +97932,7 @@ let skinCaseRequestPending = false;
 async function openSkinCase(caseId = 'gen1_basic') {
   if (skinCaseRequestPending || window.PVP_LOBBY_CASE?.active) return false;
   if (!currentUser) { alert('Log in first.'); return false; }
-  if (!inLobby) { alert('Open skin cases in Lobby 13. It is more dramatic there.'); return false; }
+  if (!inLobby) { alert('Open skin cases in The Nexus. It is more dramatic there.'); return false; }
   const c = skinCaseDef(caseId);
   const defs = c.defs();
   const count = currentUser.isAdmin ? 99 : (currentUser.skinCasePacks?.[caseId] || 0);
@@ -98499,7 +98500,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
       const stat = GUN_STAT_SKINS_BY_WEAPON[id] || [], onStat = equippedGunStatSkins[id] || 'stock';
       if (stat.length) {
         const cells = stat.filter(s => s.id !== 'stock').map(s => ({ name: s.name, sub: s.blurb, bg: bg(s.sw), on: onStat === s.id, locked: !ownsSkin(s.id),
-          note: ownsSkin(s.id) ? '' : 'Open Gen 1 cases in Lobby 13.',
+          note: ownsSkin(s.id) ? '' : 'Open Gen 1 cases in The Nexus.',
           run: () => { setGunStatSkin(id, s.id); } }));
         sections.push(section('SKINS', 'Pulled from Gen 1 cases. Same damage and handling, a different look.', [cell(stockCell(onStat === 'stock', () => setGunStatSkin(id, null))), ...cells.map(cell)]));
       }
@@ -98510,7 +98511,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
           const note = legend ? ffaLegendProgressText() : GEN3_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Pull from Gen 3 cases.'
             : GEN2_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Pull from Gen 2 cases.'
             : TOWER_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Escape the Zombie Tower to get this one.'
-            : SEASON_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Finish a ranked season at Legend rank to get this one.' : locked ? 'Open Gen 1 cases in Lobby 13.' : '';
+            : SEASON_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Finish a ranked season at Legend rank to get this one.' : locked ? 'Open Gen 1 cases in The Nexus.' : '';
           return { skinId: ms.id, name: ms.name, sub: ms.blurb, bg: bg(ms.sw), on: onModel === ms.id, locked, note,
             run: () => { if (locked) { alert(note || 'Locked.'); return false; } setModelSkin(id, ms.id); } };
         });
@@ -98522,7 +98523,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
       const stat = MELEE_SKINS_BY_BASE[id] || [], onStat = equippedMeleeSkins[id] || '';
       if (stat.length) {
         const cells = stat.map(s => ({ name: s.name, sub: s.blurb, bg: s.sw ? bg(s.sw) : '#333', on: onStat === s.id, locked: !ownsSkin(s.id),
-          note: ownsSkin(s.id) ? '' : 'Open Gen 1 cases in Lobby 13.', run: () => { setMeleeSkin(id, s.id); } }));
+          note: ownsSkin(s.id) ? '' : 'Open Gen 1 cases in The Nexus.', run: () => { setMeleeSkin(id, s.id); } }));
         sections.push(section('SKINS', 'Pulled from Gen 1 cases. Same damage and reach, a different look.', [cell(stockCell(!onStat, () => setMeleeSkin(id, null))), ...cells.map(cell)]));
       }
       const models = MELEE_MODEL_SKINS_BY_BASE[id] || [], onModel = equippedMeleeModelSkins[id];
@@ -98788,7 +98789,7 @@ function openWeaponSkinsPanel() {
           <button id="buy-skin-case-gen1" style="padding:6px 10px;background:#182438;color:#88ccff;border:1px solid #66aaff;border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:pointer;">BUY · ${money(SKIN_CASE_GEN1_COST)}</button>
         </div>
       </div>
-      <div style="font-size:10px;color:#8a9aaa;margin:5px 0 2px;line-height:1.4;">Buy cases anywhere, but open them in Lobby 13. Each case reveals one basic stat-changing skin.</div>
+      <div style="font-size:10px;color:#8a9aaa;margin:5px 0 2px;line-height:1.4;">Buy cases anywhere, but open them in The Nexus. Each case reveals one basic stat-changing skin.</div>
       ${gunRows}
       ${meleeRows.trim() ? `<div style="margin-top:14px;font-size:12px;letter-spacing:2px;color:#ffcc99;">MELEE SKINS</div>
       ${meleeRows}` : ''}
@@ -98806,7 +98807,7 @@ function openWeaponSkinsPanel() {
           <button id="buy-skin-case-gen3" style="padding:6px 10px;background:#2a1c0c;color:#ffb347;border:1px solid #ff9a2e;border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:pointer;">BUY · ${money(SKIN_CASE_GEN3_COST)}</button>
         </div>
       </div>
-      <div style="font-size:10px;color:#bb9a70;margin:5px 0 2px;line-height:1.4;">The newest skins, in a case of their own: a clockwork dragon with a breath of fire, a breaching rifle, a poppy for Remembrance Day. Buy cases anywhere, open them in Lobby 13.</div>
+      <div style="font-size:10px;color:#bb9a70;margin:5px 0 2px;line-height:1.4;">The newest skins, in a case of their own: a clockwork dragon with a breath of fire, a breaching rifle, a poppy for Remembrance Day. Buy cases anywhere, open them in The Nexus.</div>
     </div>`;
   };
   const gen2CaseSection = () => {
@@ -98925,21 +98926,21 @@ function openWeaponSkinsPanel() {
   });
   panel.querySelectorAll('.gs-cell').forEach(cell => {
     cell.addEventListener('click', () => {
-      if (!ownsSkin(cell.dataset.gskin)) { alert('You have not pulled that skin yet. Open Gen 1 cases in Lobby 13.'); return; }
+      if (!ownsSkin(cell.dataset.gskin)) { alert('You have not pulled that skin yet. Open Gen 1 cases in The Nexus.'); return; }
       setGunStatSkin(cell.dataset.gweapon, cell.dataset.gskin || null);
       openWeaponSkinsPanel();
     });
   });
   panel.querySelectorAll('.melee-skin-cell').forEach(cell => {
     cell.addEventListener('click', () => {
-      if (!ownsSkin(cell.dataset.mskin2)) { alert('You have not pulled that skin yet. Open Gen 1 cases in Lobby 13.'); return; }
+      if (!ownsSkin(cell.dataset.mskin2)) { alert('You have not pulled that skin yet. Open Gen 1 cases in The Nexus.'); return; }
       setMeleeSkin(cell.dataset.mbase, cell.dataset.mskin2 || null);
       openWeaponSkinsPanel();
     });
   });
   panel.querySelectorAll('.sms-cell').forEach(cell => {
     cell.addEventListener('click', () => {
-      if (cell.dataset.smskin&&isCaseSkinLocked({id:cell.dataset.smskin})) { alert(`Open Gen ${gen3ItemSkin(cell.dataset.smskin)?3:2} cases in Lobby 13 to unlock this skin.`); return; }
+      if (cell.dataset.smskin&&isCaseSkinLocked({id:cell.dataset.smskin})) { alert(`Open Gen ${gen3ItemSkin(cell.dataset.smskin)?3:2} cases in The Nexus to unlock this skin.`); return; }
       setSupportModelSkin(cell.dataset.smbase, cell.dataset.smskin || null);
       openWeaponSkinsPanel();
     });
@@ -98948,7 +98949,7 @@ function openWeaponSkinsPanel() {
     cell.addEventListener('click', () => {
       const ms = MELEE_MODEL_SKINS.find(m => m.id === cell.dataset.mmskin);
       if (isLegendLocked(ms)) { alert('FFA Legend skins are earned in FFA: deal 1,000,000 damage or win 5,000 FFA matches.'); return; }
-      if (ms&&isCaseSkinLocked(ms)) { alert(`Open Gen ${gen3ItemSkin(ms.id)?3:2} cases in Lobby 13 to unlock this skin.`); return; }
+      if (ms&&isCaseSkinLocked(ms)) { alert(`Open Gen ${gen3ItemSkin(ms.id)?3:2} cases in The Nexus to unlock this skin.`); return; }
       setMeleeModelSkin(cell.dataset.mmbase, cell.dataset.mmskin || null);
       openWeaponSkinsPanel();
     });
@@ -98956,9 +98957,9 @@ function openWeaponSkinsPanel() {
   panel.querySelectorAll('.ms-cell').forEach(cell => {
     cell.addEventListener('click', () => {
       const id = cell.dataset.mskin;
-      if (id && GEN1_GATED_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 1 cases in Lobby 13.'); return; }
-      if (id && GEN3_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 3 cases in Lobby 13.'); return; }
-      if (id && GEN2_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 2 cases in Lobby 13.'); return; }
+      if (id && GEN1_GATED_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 1 cases in The Nexus.'); return; }
+      if (id && GEN3_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 3 cases in The Nexus.'); return; }
+      if (id && GEN2_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 2 cases in The Nexus.'); return; }
       if (id && TOWER_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not earned that skin yet. Escape the Zombie Tower to get it.'); return; }
       if (id && SEASON_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not earned that skin yet. Finish a ranked season at Legend rank to get it.'); return; }
       if (isLegendLocked(MODEL_SKINS.find(m => m.id === id))) { alert('FFA Legend skins are earned in FFA: deal 1,000,000 damage or win 5,000 FFA matches.'); return; }
@@ -99105,7 +99106,7 @@ function openSkinsPanel() {
     sel.addEventListener('change', () => { setMyFinisher(sel.value); describe(); });
     panel.querySelector('#finisher-preview').addEventListener('click', () => {
       if (sel.value === 'auto') { desc.textContent = 'Automatic depends on the weapon you kill with: pick one finisher to preview it.'; return; }
-      if (!gameStarted) { desc.textContent = 'Previews play on a dummy in front of you once you are in the game (Lobby 13 is fine).'; return; }
+      if (!gameStarted) { desc.textContent = 'Previews play on a dummy in front of you once you are in the game (The Nexus is fine).'; return; }
       panel.style.display = 'none';
       previewFinisher(sel.value);
     });

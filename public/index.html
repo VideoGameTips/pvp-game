@@ -123,7 +123,7 @@
     #ammo.empty #ammo-count, #ammo.out #ammo-count { color: #ff5b5b; }
     body.touch-ui #btn-reload-mobile.pulse { animation: reloadPulse 0.8s ease-in-out infinite; }
 
-    /* 🛋️ Lobby 13's own tag, where the score strip sits in a match (#35) */
+    /* 🛋️ The Nexus's own tag, where the score strip sits in a match (#35) */
     #lobby-tag {
       display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
       padding: 5px 14px; border-radius: 8px; background: rgba(0,0,0,0.55); border: 1px solid rgba(170,255,170,0.45);
@@ -1174,7 +1174,7 @@
   <div id="mode-screen" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#08080c; z-index:101; color:#fff; font-family:'Courier New',monospace; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; padding:0 0 40px;">
     <div id="user-info-bar">
       <div id="uib-me">
-        <button id="mode-back-btn" title="Back to Lobby 13 (Esc)">← LOBBY</button>
+        <button id="mode-back-btn" title="Back to The Nexus (Esc)">← LOBBY</button>
         <span id="user-info-name"></span>
         <span id="user-info-unlocks"></span>
       </div>
@@ -1248,7 +1248,7 @@
       <div class="mode-card" data-mode="aim_trainer" style="border-color:#66ddff;color:#66ddff;">🎯 AIM TRAINER<span>Moving targets · infinite ammo</span></div>
       <div class="mode-card" data-mode="obby" style="border-color:#88ff99;color:#88ff99;">🧗 OBBY<span>Generated course · loops forever</span></div>
       <div class="mode-card" data-mode="wave_dash" style="border-color:#66f7ff;color:#66f7ff;">〽️ WAVE DASH<span>Endless wave · spikes ramp up</span></div>
-      <div class="mode-card" data-mode="lobby13" style="border-color:#aaffaa;color:#aaffaa;">🛋️ LOBBY 13<span>Chill hub · organize 1v1s · no scoring</span></div>
+      <div class="mode-card" data-mode="lobby13" style="border-color:#aaffaa;color:#aaffaa;">🔷 THE NEXUS<span>Home lobby · three floors · no damage</span></div>
       <div class="mode-card" data-mode="koth" style="border-color:#ffaa44;color:#ffaa44;">👑 KING OF THE HILL<span>10 players · 3 lives · vehicles · last alive wins</span></div>
       </div>
       <div class="mode-group" data-group="arcade" hidden>
@@ -1356,8 +1356,8 @@
     <div id="hm-dmg" class="hm-dmg"></div>
     <div id="kill-confirm"></div>
     <div id="ammo-hint"></div>
-    <!-- Lobby 13 says what it is: shooting works, nothing takes damage (#35) -->
-    <div id="lobby-tag">LOBBY 13 · CHILL ZONE · NO DAMAGE</div>
+    <!-- The Nexus says what it is: shooting works, nothing takes damage (#35) -->
+    <div id="lobby-tag">THE NEXUS · CHILL ZONE · NO DAMAGE</div>
     <!-- Your level and your win streak, from the server's account record -->
     <div id="lobby-stats">
       <div class="ls-row"><span id="ls-lv">LV 1</span><span id="ls-bar"><span id="ls-fill"></span></span></div>
@@ -1540,7 +1540,7 @@
     <div id="match-over-actions">
       <button id="play-again-btn">PLAY AGAIN<span id="play-again-sub"></span></button>
       <button id="change-mode-btn" class="mo-secondary">CHANGE MODE</button>
-      <button id="back-lobby-btn" class="mo-secondary">BACK TO LOBBY 13</button>
+      <button id="back-lobby-btn" class="mo-secondary">BACK TO THE NEXUS</button>
     </div>
   </div>
 
@@ -1687,6 +1687,7 @@
   <script src="nexus-map.js"></script>   <!-- Nexus (10v10) -->
   <script src="legion-map.js"></script>   <!-- Legion (10v10) -->
   <script src="map-decor.js"></script>   <!-- textures and props for the maps (looks only) -->
+  <script src="nexus-lobby.js"></script>   <!-- The Nexus: the three-floor home lobby -->
   <script src="field-utility-rules.js"></script>
   <script src="field-utilities.js"></script>
   <script src="tether-weapons.js"></script>
