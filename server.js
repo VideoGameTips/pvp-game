@@ -710,6 +710,7 @@ const FREE_WEAPONS = new Set([
 // ── 💼 Bundles — ~60% off the sum of individual prices ─────────────
 // Keep in sync with public/game.js BUNDLES table.
 const SHOP_CATALOG = require('./public/shop-catalog.js');
+const FINISHER_PACKS = require('./public/finisher-catalog.js');   // the two finisher packs: what is in them and the price
 SHOP_CATALOG.rebalance(WEAPON_COSTS, FREE_WEAPONS);
 const BUNDLES = Object.fromEntries(SHOP_CATALOG.bundles.map(b=>[b.id,{...b,price:SHOP_CATALOG.price(b,WEAPON_COSTS,FREE_WEAPONS)}]));
 for(const b of Object.values(BUNDLES)){
@@ -858,6 +859,20 @@ app.post('/shop/blackout', (req,res) => {
 
 // 🛒 Shop wraps: bought once with donuts, then the account's for every weapon (stored in skinInventory like the other wraps). Mirrored in public/game.js (WEAPON_SKINS: shopWrap).
 const SHOP_WRAPS = { crimson_fracture: 7500 };
+// 🎬 A finisher pack: bought once with donuts, kept in skinInventory under the pack's id.
+app.post('/shop/finisher-pack', (req, res) => {
+  const u = authedUser(req);
+  if (!u) return res.status(401).json({ error: 'auth failed' });
+  const pack = FINISHER_PACKS.PACKS.find(p => p.id === String(req.body?.packId || ''));
+  if (!pack) return res.status(400).json({ error: 'unknown finisher pack' });
+  if (!Array.isArray(u.skinInventory)) u.skinInventory = [];
+  if (u.skinInventory.includes(pack.id)) return res.json({ ok: true, cost: 0, skinInventory: u.skinInventory, credits: u.credits });
+  const cost = u.isAdmin ? 0 : pack.price;
+  if ((u.credits || 0) < cost) return res.status(402).json({ error: 'not enough donuts', cost, credits: u.credits });
+  u.credits = (u.credits || 0) - cost; u.skinInventory.push(pack.id); saveUsers();
+  res.json({ ok: true, cost, skinInventory: u.skinInventory, credits: u.credits });
+});
+
 app.post('/shop/wrap', (req, res) => {
   const u = authedUser(req);
   if (!u) return res.status(401).json({ error: 'auth failed' });
@@ -2743,6 +2758,12 @@ function maxHpFor(p) {
 // else, null otherwise -- it goes to every client in the match, so it is held to a strict shape and a small size.
 // The finishers a player may pick (mirrors FINISHERS in public/game.js; tools/verify-boot.js --finisher checks they match).
 const FINISHER_IDS = new Set(['launch', 'spin', 'shatter', 'confetti', 'lightning', 'collapse', 'raincloud', 'moonwalk', 'backflip', 'helicopter', 'balloon', 'freeze', 'tumbleweed', 'rocket', 'ghost', 'sink', 'disco']);
+for (const id of FINISHER_PACKS.ids) FINISHER_IDS.add(id);
+// A pack's finisher shows only on an account that owns the pack (or an admin's).
+function mayUseFinisher(p, id) {
+  const pack = FINISHER_PACKS.packOf(id), u = p && p.account && users[p.account];
+  return !pack || !!(u && (u.isAdmin || (u.skinInventory || []).includes(pack.id)));
+}
 function mayWearPaintedSkin(p) { return !!(p && !p.isBot && p.account && users[p.account] && users[p.account].isAdmin); }
 function cleanSkinData(v) {
   try {
@@ -2968,7 +2989,7 @@ io.on('connection', (socket) => {
     // SERVER knows it, may wear one; for anybody else it is the default skin, whatever the client says it is.
     p.skinData = /^px_/.test(p.skin) && mayWearPaintedSkin(p) ? cleanSkinData(data && data.skinData) : null;
     p.hair=cleanHairChoice(data?.hair);
-    p.finisher = FINISHER_IDS.has(data && data.finisher) ? data.finisher : 'auto';   // how this player finishes people (a name the clients know, or automatic)
+    p.finisher = FINISHER_IDS.has(data && data.finisher) && mayUseFinisher(p, data.finisher) ? data.finisher : 'auto';   // how this player finishes people (a name the clients know, or automatic)
     if (/^px_/.test(p.skin) && !p.skinData) p.skin = 'default';
     // Tell everyone in the same match so they can re-skin this player's mesh
     emitToMatch(p.matchId, 'skinChanged', { id: socket.id, skin: p.skin, isAdmin: p.isAdmin, skinData: p.skinData, hair:p.hair, finisher: p.finisher });

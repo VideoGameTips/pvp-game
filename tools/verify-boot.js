@@ -4917,6 +4917,8 @@ if (ok && process.argv.includes('--oblivion')) {
 }
 
 if (ok && process.argv.includes('--finisher')) {
+  for (const f of ['finisher-catalog.js', 'finisher-packs.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
+  vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
   // a way of its own, ends with the body put back and gone, and aborts cleanly if the body comes back to life. "Automatic" is the old
   // behaviour (the ragdoll). Another player's choice plays for their kills, and with none chosen nothing of ours plays.
@@ -4984,9 +4986,11 @@ if (ok && process.argv.includes('--finisher')) {
     }
     return { issues, ids: FINISHER_IDS };
   })()`);
+  const locked = vm.runInThisContext(`(() => { const keep = myFinisher; currentUser = null; myFinisher = 'fp1_nuke'; const mine = finisherChoiceOf(myId); setMyFinisher('fp2_gold'); const set = myFinisher; currentUser = __keepUser; myFinisher = keep; return [mine, set]; })()`);
+  if (locked[0] !== null || locked[1] === 'fp2_gold') out.issues.push('a finisher from a pack you do not own must not be equipped or play: ' + locked.join(' '));
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const m = serverSrc.match(/const FINISHER_IDS = new Set\(\[([^\]]*)\]\)/);
-  const serverIds = m ? m[1].split(',').map(x => x.trim().replace(/^'|'$/g, '')).filter(Boolean) : [];
+  const serverIds = (m ? m[1].split(',').map(x => x.trim().replace(/^'|'$/g, '')).filter(Boolean) : []).concat(require(path.join(__dirname, '..', 'public', 'finisher-catalog.js')).ids);   // (the packs come from the shared list)
   if (!m || serverIds.slice().sort().join() !== out.ids.slice().sort().join()) out.issues.push('the server\'s FINISHER_IDS must match the client\'s FINISHERS: ' + serverIds.join(' '));
   console.log('finisher checks: ' + out.ids.length + ' finishers take the body from the ragdoll, move it their own way and put it back; Automatic is the ragdoll; other players\' choices play for their kills; server list matches');
   if (out.issues.length) { ok = false; console.log(out.issues.slice(0, 24).join('\n')); }
