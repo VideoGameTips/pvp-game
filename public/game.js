@@ -58393,14 +58393,14 @@ function updateAimAssist(dt) {
 // Typing in a text box is never touched.
 // ═════════════════════════════════════════════════════════════════════════════
 // 🗄️ ARCHIVED (the owner's call, kept in the code so it can come back): the emote wheel. King of the Hill is back (2026-11-02).
-const EMOTES_ARCHIVED = false;                // emotes are on (J): Take the L. The others stay archived one by one, see EMOTES
+const EMOTES_ARCHIVED = false;                // the emote wheel is on Q; what is on it: see EMOTES
 const ARCHIVED_MODES = new Set(['boss_hydra']); // Preserved in code, retired from the mode picker.
 const KEY_ACTIONS = [
   ['forward', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'],
   ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
   ['jump', 'Jump', 'Space'], ['slide', 'Slide', 'ShiftLeft'], ['crouch', 'Crouch', 'ControlLeft'],
-  ['reload', 'Reload', 'KeyR'], ['ability', 'Ability / aim', 'KeyE'], ['interact', 'Interact / swap gear', 'KeyF'], ['missilecam', 'Missile camera (Javelin)', 'KeyQ'],
-  ...(EMOTES_ARCHIVED ? [] : [['emotes', 'Emotes', 'KeyJ']]), ['freecam', 'Free camera', 'Digit0'], ['slot1', 'Primary weapon', 'Digit1'], ['slot2', 'Secondary weapon', 'Digit2'],
+  ['reload', 'Reload', 'KeyR'], ['ability', 'Ability / aim', 'KeyE'], ['interact', 'Interact / swap gear', 'KeyF'], ['missilecam', 'Missile camera (Javelin)', 'KeyJ'],
+  ...(EMOTES_ARCHIVED ? [] : [['emotes', 'Emotes', 'KeyQ']]), ['freecam', 'Free camera', 'Digit0'], ['slot1', 'Primary weapon', 'Digit1'], ['slot2', 'Secondary weapon', 'Digit2'],
   ['perspective', 'Camera perspective', 'Digit9'],
   ['slot3', 'Melee', 'Digit3'], ['slot4', 'Support item', 'Digit4'],
   ['inspect', 'Inspect weapon or item', 'KeyT'], ['comboMode', 'Melee: combo / default mode', 'KeyH'], ['melee', 'Quick melee', 'KeyB'], ['chat', 'Quick chat', 'KeyV'],
@@ -58710,8 +58710,14 @@ const EMOTES = [
   { id: 'laugh',     name: 'Laugh',      duration: 4000,  rarity: 'Rare',   key: 'Minus' },
   { id: 'thumbs_up', name: 'Thumbs Up',  duration: 3000,  rarity: 'Rare',   key: 'Equal' },
   { id: 'take_l',    name: 'Take the L', duration: 6000,  key: 'KeyL' },
-  { id: 'victory', name: 'Victory', duration: 4500, archived: true },
-  { id: 'shuffle', name: 'Shuffle', duration: 6000, archived: true },
+  { id: 'victory', name: 'Victory', duration: 4500, key: 'KeyV' },
+  { id: 'shuffle', name: 'Shuffle', duration: 6000, key: 'KeyU' },
+  { id: 'backflip',  name: 'Backflip',      duration: 1600, rarity: 'Rare',   key: 'KeyB', ease: 0.12, view: { turn: 1.3, drop: 0 } },
+  { id: 'dab',       name: 'Dab',           duration: 2500, rarity: 'Common', key: 'KeyG', ease: 0.16 },
+  { id: 'facepalm',  name: 'Facepalm',      duration: 3500, rarity: 'Common', key: 'KeyF' },
+  { id: 'bow',       name: 'Bow',           duration: 3000, rarity: 'Common', key: 'KeyO', view: { turn: 0.9, drop: 0.1 } },
+  { id: 'heart',     name: 'Heart Hands',   duration: 3500, rarity: 'Rare',   key: 'KeyH' },
+  { id: 'jumping_jacks', name: 'Jumping Jacks', duration: 5000, rarity: 'Common', key: 'KeyK' },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -58923,6 +58929,7 @@ function restoreEmotePose(mesh) {
   if (mesh._gun) mesh._gun.visible = true;
   for (const prop of mesh._emoteLs || []) prop.visible = false;
   if (mesh._emoteThumb) mesh._emoteThumb.visible = false;
+  if (mesh._emoteHeart) mesh._emoteHeart.visible = false;
 }
 // 🕺 EMOTE PACK 1, from Andy's guide: a pose for the signature moment, eased in from standing, looped, and eased back out. Arms are
 // placed by where the hand has to be (two-bone reach), so every skin's arm gets there whatever its length. Body space: feet at 0,
@@ -59023,6 +59030,62 @@ function poseEmotePack(mesh, root, def, t) {
     root.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2 * k, 0, 0));
     root.position.set(0, half * k + 0.006 * sin(t * 2.2) * k, 0.9 * k);
     r.hitHeadOff = L(r.hitHeadOff, 0.2, k); r.hitBodyOff = L(r.hitBodyOff, 0.15, k); r.hitHeadZ = L(r.hitHeadZ || 0, -0.66, k); r.hitBodyZ = L(r.hitBodyZ || 0, -0.12, k);
+  } else if (def.id === 'backflip') {
+    // Andy's guide: crouch, spring, one even turn backward (about the middle of the body), land in a crouch, stand up.
+    const air = THREE.MathUtils.clamp((t - 0.34) / 0.68, 0, 1), lift = 4.4 * air * (1 - air), spin = TAU * L(air, S(air, 0, 1), 0.2);
+    const tuck = S(air, 0.08, 0.34) * (1 - S(air, 0.66, 0.92)), crouch = S(t, 0.04, 0.26) * (1 - S(t, 0.30, 0.42)), land = S(t, 0.94, 1.03) * (1 - S(t, 1.12, 1.45));
+    // the arms: back in the crouch, thrown up for the jump, in to the knees, then out in front to catch the landing  [time, shoulder, elbow]
+    const KEYS = [[0, 0, -0.1], [0.26, 0.95, -0.5], [0.42, -2.85, -0.15], [0.60, -1.15, -1.15], [0.78, -1.05, -1.15], [0.96, -1.7, -0.35], [1.10, -1.2, -0.3], [1.45, 0, -0.1], [9, 0, -0.1]];
+    let i = 0; while (t > KEYS[i + 1][0]) i++;
+    const u = S(t, KEYS[i][0], KEYS[i + 1][0]), shoulder = L(KEYS[i][1], KEYS[i + 1][1], u), bent = L(KEYS[i][2], KEYS[i + 1][2], u);
+    for (const [s, a, e] of [[-1, r.armL, r.elbowL], [1, r.armR, r.elbowR]]) { a.rotation.set(shoulder, 0, s * 0.1); e.rotation.set(bent, 0, 0); }
+    dipLegs(0.19 * crouch + 0.16 * land);
+    for (const [leg, knee, foot] of [[r.legL, r.kneeL, r.footL], [r.legR, r.kneeR, r.footR]]) { leg.rotation.x -= 1.7 * tuck; knee.rotation.x += 2.05 * tuck; foot.rotation.x -= 0.25 * tuck; }
+    head((-0.3 * S(air, 0, 0.15) * (1 - tuck) * (1 - S(air, 0.5, 0.7)) + 0.25 * tuck) * k);
+    emoteUpperBody(mesh, root, 0.45 * crouch + 0.35 * land + 0.3 * tuck, 0, BODY.waist);
+    const mid = BODY.hip + 0.1;
+    root.quaternion.setFromEuler(new THREE.Euler(-spin, 0, 0));
+    root.position.set(0, root.position.y + mid * (1 - Math.cos(spin)) + lift, mid * Math.sin(spin));
+    if (air > 0 && air < 1) for (const [off, z] of [['hitHeadOff', 'hitHeadZ'], ['hitBodyOff', 'hitBodyZ']]) {   // shots meet the body where it is drawn
+      const above = r[off] - mid; r[off] = mid + above * Math.cos(spin) + lift; r[z] = -above * Math.sin(spin);
+    }
+  } else if (def.id === 'dab') {
+    const bounce = Math.max(0, sin(t * TAU * 2));
+    arm(1, [0.88, 1.74 + 0.03 * bounce, 0.02], [0.2, -1, 0]);            // one arm straight out and up
+    arm(-1, [0.16, 1.50, 0.36], [-1, 0.35, 0.1]);                       // the other folded across the face, pointing the same way
+    head(0.42 * k, -0.35 * k, 0.12 * k);
+    emoteUpperBody(mesh, root, 0.12 * k, -0.1 * k, BODY.waist);
+    dipLegs((0.05 + 0.015 * bounce) * k);
+  } else if (def.id === 'facepalm') {
+    const sway = sin(t * TAU * 0.55);
+    arm(1, [-0.05 + 0.03 * sway, 1.50, 0.37], [0.7, -1, 0.25]);
+    head(0.34 * k, 0.13 * sway * k);
+    emoteUpperBody(mesh, root, 0.12 * k, 0, BODY.waist);
+  } else if (def.id === 'bow') {
+    const down = S(t, 0.2, 0.95) * (1 - S(t, 1.9, 2.65)), pitch = 0.9 * down;
+    arm(1, [0.02, 0.98, 0.30], [1, 0, 0]);                               // a hand across the middle, the other behind the back
+    arm(-1, [-0.12, 0.92, -0.27], [-1, 0, -0.4]);
+    head(0.18 * down);
+    emoteUpperBody(mesh, root, pitch, 0, BODY.waist);
+    for (const [off, z] of [['hitHeadOff', 'hitHeadZ'], ['hitBodyOff', 'hitBodyZ']]) {
+      const above = r[off] - BODY.waist; if (above <= 0) continue; r[off] = BODY.waist + above * Math.cos(pitch); r[z] = (r[z] || 0) + above * Math.sin(pitch);
+    }
+  } else if (def.id === 'heart') {
+    const beat = Math.pow(Math.max(0, sin(t * TAU * 1.4)), 3);
+    for (const s of [-1, 1]) arm(s, [s * 0.11, 1.02, 0.42], [s, -0.45, 0]);
+    head(0, 0, 0.16 * k * sin(t * TAU * 0.5));
+    if (!mesh._emoteHeart) {
+      const line = new THREE.Shape(); line.moveTo(0, -0.17); line.bezierCurveTo(-0.28, 0.0, -0.2, 0.2, 0, 0.08); line.bezierCurveTo(0.2, 0.2, 0.28, 0.0, 0, -0.17);
+      const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(line, { depth: 0.06, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0xff2f6a }));
+      heart.userData.noSmooth = true; heart.raycast = () => {}; mesh.add(heart); mesh._emoteHeart = heart;
+    }
+    const heart = mesh._emoteHeart; heart.visible = k > 0.4; heart.position.set(0, 1.12 + 0.02 * sin(t * 4), 0.52); heart.scale.setScalar((0.85 + 0.28 * beat) * k);
+  } else if (def.id === 'jumping_jacks') {
+    const open = (0.5 - 0.5 * Math.cos(t * TAU * 1.5)) * k;
+    for (const [s, a, e, leg, foot] of [[-1, r.armL, r.elbowL, r.legL, r.footL], [1, r.armR, r.elbowR, r.legR, r.footR]]) {
+      a.rotation.set(0, 0, s * (0.06 + 2.7 * open)); e.rotation.set(-0.1, 0, 0); leg.rotation.z = s * 0.34 * open; foot.rotation.z = -s * 0.34 * open;
+    }
+    root.position.y += k * (0.17 * Math.abs(sin(t * TAU * 1.5)) - 0.04 * open);
   }
   // The hand: a closed fist with the fingers' creases to the front, and a short thumb on the INNER edge of its top. (A lone upright
   // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
@@ -59122,10 +59185,10 @@ window.addEventListener('keydown', e => {
     if (!e.repeat) cyclePlayerView();
     return;
   }
-  if (e.code === 'Digit0' || (e.code === 'KeyJ' && !EMOTES_ARCHIVED)) {
+  if (e.code === 'Digit0' || (e.code === 'KeyQ' && !EMOTES_ARCHIVED && !MISSILE_CAM.active)) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (e.code === 'KeyJ') playEmoteKey();
+    if (e.code === 'KeyQ') playEmoteKey();
     else if (SOCIAL_VIEW.mode) stopSocialView();
     else if (beginSocialView('free')) requestPointerLockSafe();
     return;
@@ -65309,7 +65372,7 @@ function _javelinTrailTick(now) {
     p.m.material.color.setHex(a < 0.25 ? 0xffd070 : a < 0.55 ? 0xff7a20 : 0x7a5a44);
   }
 }
-// 🎥 Missile cam: Q rides a Javelin you have in the air. The mouse points it, W flies it faster and S slower; Q again (or the missile hitting something) brings you back.
+// 🎥 Missile cam: J rides a Javelin you have in the air. The mouse points it, W flies it faster and S slower; J again (or the missile hitting something) brings you back.
 // It uses its own camera (the loop already renders whichever camera the view asks for), so your body, your aim and your position are untouched underneath.
 const MISSILE_CAM = { active: false, id: null, speed: 1, pos: new THREE.Vector3(), yaw: 0, pitch: 0, endAt: 0, saved: null, xhair: null, hudEl: null, camera: new THREE.PerspectiveCamera(82, 16 / 9, 0.05, 1500) };
 const MISSILE_CAM_SPEC = { turnRate: 3.4, turnAccel: 16 };
@@ -65373,14 +65436,14 @@ function _missileCamHud(j) {
     el.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:8990;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,0,0,0.62) 100%);font:700 13px "Courier New",monospace;letter-spacing:2px;color:#ffaa33;text-shadow:0 0 6px #000;';
     el.innerHTML = '<div class="mc-top" style="position:absolute;top:18px;left:0;right:0;text-align:center"></div>'
       + '<div style="position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #ffaa33;border-radius:50%;box-shadow:0 0 8px #ffaa33"></div>'
-      + '<div style="position:absolute;bottom:26px;left:0;right:0;text-align:center;color:#ffd9a0">MOUSE steer · W faster · S slower · Q back</div>';
+      + '<div style="position:absolute;bottom:26px;left:0;right:0;text-align:center;color:#ffd9a0">MOUSE steer · W faster · S slower · J back</div>';
     document.body.appendChild(el);
   }
   el.style.display = 'block';
   el.querySelector('.mc-top').textContent = j ? `MISSILE CAM · ${j.targetId ? 'TARGET LOCKED' : j.homing ? 'SEEKING' : 'CLIMBING'} · ${Math.round(j.speed)} m/s` : 'SIGNAL LOST';
 }
 document.addEventListener('keydown', e => {
-  if (e.code !== 'KeyQ' || e.repeat) return;
+  if (e.code !== 'KeyJ' || e.repeat) return;
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (MISSILE_CAM.active) { missileCamEnd(); return; }

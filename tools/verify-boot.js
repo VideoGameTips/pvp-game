@@ -1801,9 +1801,9 @@ if (ok && process.argv.includes('--emotes')) {
     const issues = [], mesh = makePlayerMesh('Emote test', false, 'ally', 'default');
     try {
       if (keyBoundTo('freecam') !== 'Digit0') issues.push('default controls wrong');
-      if (EMOTES_ARCHIVED || keyBoundTo('emotes') !== 'KeyJ') issues.push('the emote key should be J');
-      startEmote('shuffle'); if (SOCIAL_VIEW.mode) { issues.push('an archived emote started'); stopSocialView(); }
-      if (EMOTE_WHEEL.length !== 13 || new Set(EMOTE_WHEEL.map(e => e.key)).size !== 13) issues.push('the wheel should have the 12 of pack 1 and Take the L, each with its own key');
+      if (EMOTES_ARCHIVED || keyBoundTo('emotes') !== 'KeyQ' || keyBoundTo('missilecam') !== 'KeyJ') issues.push('Q should be the emote wheel and J the missile camera');
+      startEmote('moonwalk'); if (SOCIAL_VIEW.mode) { issues.push('an unknown emote started'); stopSocialView(); }
+      if (EMOTE_WHEEL.length !== 21 || new Set(EMOTE_WHEEL.map(e => e.key)).size !== 21 || EMOTE_WHEEL.some(e => !e.key || e.key === 'KeyQ')) issues.push('the wheel should have 21 emotes, each with its own key');
       for (const e of EMOTES) {
         animateCharacterMesh(mesh, .016, 0);
         const before = mesh._rig.armL.rotation.clone(), beforeR = mesh._rig.armR.rotation.clone(), beforeHead = mesh._rig.head.rotation.clone();
@@ -1821,7 +1821,7 @@ if (ok && process.argv.includes('--emotes')) {
         if (root.rotation.x || root.rotation.y || root.rotation.z || root.position.lengthSq()) issues.push(e.id + ': whole-body turn not restored');
       }
     } finally { disposeBody(mesh); }
-    console.log('emote checks: J opens the wheel; archived emotes cannot start; every pose builds and restores');
+    console.log('emote checks: Q opens the wheel; unknown emotes cannot start; every pose builds and restores');
     return issues;
   })()`);
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
@@ -1839,10 +1839,10 @@ if (ok && process.argv.includes('--emotes')) {
   if (player.emote !== 'take_l' || until !== player.emoteUntil) throw new Error('emote duration resets every position packet');
   move({ emote: '__proto__' });
   if (player.emote !== null || player.emoteUntil !== 0) throw new Error('invalid emote accepted');
-  move({ emote: 'shuffle' }); if (player.emote !== null) throw new Error('an archived emote got through');
+  move({ emote: 'moonwalk' }); if (player.emote !== null) throw new Error('an unknown emote got through');
   player.dead = true; move({ emote: 'take_l' });
   if (player.emote !== null) throw new Error('dead player can start emotes');
-  for (const id of ['wave', 'nod', 'shake', 'salute', 'point', 'shrug', 'clap', 'sit', 'lie_down', 'cheer', 'laugh', 'thumbs_up']) {
+  for (const id of ['wave', 'nod', 'shake', 'salute', 'point', 'shrug', 'clap', 'sit', 'lie_down', 'cheer', 'laugh', 'thumbs_up', 'victory', 'shuffle', 'backflip', 'dab', 'facepalm', 'bow', 'heart', 'jumping_jacks']) {
     player.dead = false; move({ emote: id }); if (player.emote !== id) throw new Error('the server drops ' + id);
   }
   player.dead = true;
@@ -1851,7 +1851,7 @@ if (ok && process.argv.includes('--emotes')) {
   move({ x: 1, y: 1.65, z: 2, rotY: 0, rotX: 0, emote: 'wave' });
   if (player2.emote !== null) throw new Error('an emote got through while emotes are archived');
   if (!/const EMOTES_ARCHIVED = false;/.test(src)) throw new Error('the server should have emotes on');
-  console.log('emote relay checks: valid IDs, fixed duration, cancellation and dead-player guard ; archived ones dropped');
+  console.log('emote relay checks: valid IDs, fixed duration, cancellation and dead-player guard');
 }
 
 if (ok && process.argv.includes('--perspectives')) {
