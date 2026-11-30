@@ -58831,81 +58831,73 @@ function playEmoteKey() {
   if (SOCIAL_VIEW.mode === 'emote') { stopSocialView(); requestPointerLockSafe(); }
   else openEmotes();
 }
-// 🕺 TAKE THE L, from Andy's emote guide (a looping set of key frames): one hand makes an L at the forehead, the knee on that side comes up
-// and out, the other hand goes to the hip and the body bounces, the knees taking turns.
-// Joint angles of the guide's key pose with the L on the LEFT of the screen (armL, legL). The other side is the mirror image.
+// 🕺 TAKE THE L, from Andy's "Emote Analysis" sheet: one hand makes the L at the forehead the whole time, the other arm stays bent across
+// the chest, and the legs take turns kicking forward on a one-second beat (hop up, kick, return, land, dip), the body bouncing and
+// leaning toward the kicking leg. "Right kick" is the character's right leg: the one on the LEFT of the screen (armL / legL here).
 const TAKE_L = {
-  up:   [-1.93,  1.38, -0.44, -0.93],    // left shoulder x y z, elbow: the hand at the forehead
-  hip:  [ 1.15, -0.78,  1.16, -1.65],    // RIGHT shoulder x y z, elbow: the hand on the hip
-  knee: [-1.97, -0.08, -1.10,  1.75],    // left hip x y z, knee: the knee up and out, about 90 degrees
+  up:     [-1.92,  1.13, -0.30, -1.15],     // left shoulder x y z, elbow: the L hand at the forehead
+  across: [-0.88, -1.00, -0.32, -1.40],     // right shoulder x y z, elbow: the free arm across the chest
+  kick:   [-1.28,  0,    -0.80,  0.35],     // left hip x y z, knee: about 73 degrees forward and out far enough to read from the front, knee bent 20
+  lean:   0.23,                             // about 13 degrees, toward the kicking leg
+  raise:  0.25,                             // seconds to get the hands up; the beat starts after that
 };
-// Once the L is up the hands never move: only the legs take turns, left knee, right knee (Andy).
-// [seconds to get here, hands (0 down .. 1 L up and other hand on hip), left knee, right knee, bounce (m)]
+// the sheet's 12 key frames: [time in the 1.0 s cycle, right kick, left kick, lean (+1 toward the right leg), height (m)]
 const TAKE_L_FRAMES = [
-  [0,    0,   0,    0,    0],       // idle
-  [0.14, 0,   0,    0,    -0.04],   // shift weight
-  [0.18, 0.7, 0.2,  0,    -0.02],   // raise the hand
-  [0.15, 1,   0.75, 0,    0],       // the L is up, the first knee lifts
-  [0.15, 1,   1,    0,    0],       // LEFT knee, hit pose   (the loop starts here)
-  [0.14, 1,   1.06, 0,    0.11],    // bounce up
-  [0.14, 1,   0.9,  0,    -0.05],   // bounce down
-  [0.13, 1,   0,    0,    -0.03],   // leg down
-  [0.15, 1,   0,    1,    0],       // RIGHT knee
-  [0.14, 1,   0,    1.06, 0.11],
-  [0.14, 1,   0,    0.9,  -0.05],
-  [0.13, 1,   0,    0,    -0.03],
+  [0.00, 0,    0,    0,     0],       //  1  prep (neutral)
+  [0.08, 0.45, 0,    0.5,   0.09],    //  2  hop up, the right kick begins
+  [0.16, 1,    0,    1,     0.13],    //  3  right kick, peak
+  [0.24, 0.5,  0,    0.6,   0.06],    //  4  right kick, return
+  [0.32, 0,    0,    0.1,   0],       //  5  land
+  [0.40, 0,    0,    0,    -0.08],    //  6  dip
+  [0.50, 0,    0.45, -0.5,  0.09],    //  7  hop up, the left kick begins
+  [0.58, 0,    1,    -1,    0.13],    //  8  left kick, peak
+  [0.66, 0,    0.5,  -0.6,  0.06],    //  9  left kick, return
+  [0.74, 0,    0,    -0.1,  0],       // 10  land
+  [0.82, 0,    0,    0,    -0.08],    // 11  dip
+  [0.90, 0,    0,    0,    -0.02],    // 12  return, and round again
 ];
-const TAKE_L_LOOP = 4;                                       // the first frame of the part that repeats
-function takeLAt(seconds) {                                  // the pose `seconds` into the emote, eased between the two frames around it
-  const F = TAKE_L_FRAMES, long = list => list.reduce((sum, f) => sum + f[0], 0), lead = long(F.slice(1, TAKE_L_LOOP)), loop = long(F.slice(TAKE_L_LOOP));
-  let u = Math.max(0, seconds), i = 1, a;
-  if (u < lead) { while (u >= F[i][0]) u -= F[i++][0]; a = F[i - 1]; }
-  else {
-    const first = u - lead < loop; u = (u - lead) % loop; i = TAKE_L_LOOP;
-    while (i < F.length - 1 && u >= F[i][0]) u -= F[i++][0];
-    a = i === TAKE_L_LOOP ? (first ? F[TAKE_L_LOOP - 1] : F[F.length - 1]) : F[i - 1];
-  }
-  const b = F[i], k = THREE.MathUtils.smoothstep(u / b[0], 0, 1), mix = n => a[n] + (b[n] - a[n]) * k;
-  return { hands: mix(1), left: mix(2), right: mix(3), bounce: mix(4) };
+function takeLAt(seconds) {                                  // the pose `seconds` into the emote: a smooth curve through the key frames
+  const F = TAKE_L_FRAMES, n = F.length, hands = THREE.MathUtils.smoothstep(seconds / TAKE_L.raise, 0, 1);
+  if (seconds < TAKE_L.raise) return { hands, right: 0, left: 0, lean: 0, height: 0 };
+  const u = (seconds - TAKE_L.raise) % 1;
+  let i = n - 1; while (i > 0 && F[i][0] > u) i--;
+  const t0 = F[i][0], t1 = i + 1 < n ? F[i + 1][0] : 1, k = (u - t0) / (t1 - t0);
+  const at = (j, c) => F[(j + n) % n][c];
+  const curve = c => { const a = at(i - 1, c), b = at(i, c), d = at(i + 1, c), e = at(i + 2, c);       // (Catmull-Rom: it does not stop at each key)
+    return 0.5 * (2 * b + (d - a) * k + (2 * a - 5 * b + 4 * d - e) * k * k + (3 * b - a - 3 * d + e) * k * k * k); };
+  return { hands, right: Math.max(0, curve(1)), left: Math.max(0, curve(2)), lean: curve(3), height: curve(4) };
 }
 function poseTakeL(mesh, root, seconds) {
   const r = mesh._rig, P = takeLAt(seconds), mirror = ([x, y, z, bend]) => [x, -y, -z, bend], lerp = THREE.MathUtils.lerp;
   const E = new THREE.Euler(), Q = new THREE.Quaternion();
   const turn = (joint, rest, steps) => { joint.quaternion.setFromEuler(E.set(rest[0], rest[1], rest[2])); for (const [to, w] of steps) joint.quaternion.slerp(Q.setFromEuler(E.set(to[0], to[1], to[2])), w); };
-  const lifted = Math.min(1, Math.max(P.left, P.right)), dip = Math.max(0, -P.bounce) + 0.01 * lifted;
+  const dip = Math.max(0, -P.height), lean = P.lean * TAKE_L.lean;               // (positive leans toward the screen's left)
   for (const [s, arm, elbow, leg, knee, foot] of [[-1, r.armL, r.elbowL, r.legL, r.kneeL, r.footL], [1, r.armR, r.elbowR, r.legR, r.kneeR, r.footR]]) {
-    // the left of the screen makes the L, the right hand goes to the hip, and there they stay
-    const held = s < 0 ? TAKE_L.up : TAKE_L.hip, high = s < 0 ? TAKE_L.knee : mirror(TAKE_L.knee), lift = s < 0 ? P.left : P.right;
-    turn(arm, [0, 0, s * 0.08], [[held, P.hands]]);
+    const held = s < 0 ? TAKE_L.up : TAKE_L.across, high = s < 0 ? TAKE_L.kick : mirror(TAKE_L.kick), kick = s < 0 ? P.right : P.left;
+    turn(arm, [0, 0, s * 0.08], [[held, P.hands]]);                              // up they go, and there they stay
     elbow.rotation.set(lerp(-0.18, held[3], P.hands), 0, 0);
-    // the leg that stays down bends a little to give the bounce (foot flat, under the hip)
-    const stands = 1 - Math.min(1, lift), bend = Math.acos(1 - dip / 0.53) * stands;
-    turn(leg, [-bend, 0, s * 0.05], [[high, lift]]);
-    knee.rotation.set(lerp(2 * bend, high[3], Math.min(1, lift)), 0, 0);
-    foot.rotation.set(lerp(-bend, 0.25, Math.min(1, lift)), 0, 0);
+    // the leg not kicking bends to dip (foot flat, under the hip) and stands upright under the leaning body
+    const stands = 1 - Math.min(1, kick), bend = Math.acos(1 - dip / 0.53) * stands;
+    turn(leg, [-bend, 0, s * 0.05 - lean * stands], [[high, kick]]);
+    knee.rotation.set(lerp(2 * bend, high[3], Math.min(1, kick)), 0, 0);
+    foot.rotation.set(lerp(-bend, -0.25, Math.min(1, kick)), 0, 0);
   }
-  r.wristL.rotation.set(0, 0, 0); r.wristR.rotation.set(0, 0, 0);
-  r.head.rotation.x = Math.max(0, -P.bounce) * 2;                                   // a nod on the way down
-  root.position.y = Math.max(0, P.bounce) - dip;
-  // the L itself: a finger and thumb at the end of each forearm (the sharp-edged skins hide their hands), upright and the right way
+  r.wristL.rotation.set(0, 0, 0); r.wristR.rotation.set(0, 0, 0); r.head.rotation.x = 0;
+  root.rotation.z = lean;
+  root.position.y = Math.max(0, P.height) - dip + Math.sin(Math.abs(lean)) * 0.147;   // (a lean would sink the standing foot)
+  // the L itself: a finger and thumb at the end of the left forearm (the sharp-edged skins hide their hands), upright and the right way
   // round to whoever is watching
   if (!mesh._emoteLs) {
-    mesh._emoteLs = [[r.elbowL, r.handL], [r.elbowR, r.handR]].map(([elbow, hand]) => {
-      const prop = new THREE.Group(), material = new THREE.MeshLambertMaterial({ color: hand.material.color });          // the character's own hand colour
-      for (const [w, h, x, y] of [[0.075, 0.28, -0.045, 0.13], [0.18, 0.075, 0.008, 0.012]]) {
-        const finger = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.075), material); finger.position.set(x, y, 0); finger.userData.noSmooth = true; prop.add(finger);
-      }
-      elbow.add(prop); return prop;
-    });
-    mesh._emoteL = mesh._emoteLs[0];
+    const prop = new THREE.Group(), material = new THREE.MeshLambertMaterial({ color: r.handL.material.color });          // the character's own hand colour
+    for (const [w, h, x, y] of [[0.075, 0.28, -0.045, 0.13], [0.18, 0.075, 0.008, 0.012]]) {
+      const finger = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.075), material); finger.position.set(x, y, 0); finger.userData.noSmooth = true; prop.add(finger);
+    }
+    r.elbowL.add(prop); mesh._emoteLs = [prop]; mesh._emoteL = prop;
   }
-  const facing = mesh.getWorldQuaternion(new THREE.Quaternion()).invert();
-  [[r.elbowL, P.hands, -1], [r.elbowR, 0, 1]].forEach(([elbow, w, s], i) => {
-    const prop = mesh._emoteLs[i]; prop.visible = w > 0.45; if (!prop.visible) return;
-    const undo = elbow.getWorldQuaternion(new THREE.Quaternion()).premultiply(facing).invert();
-    prop.quaternion.copy(undo); prop.position.set(0, 0.09, 0.06).applyQuaternion(undo).add(new THREE.Vector3(-s * 0.03, -0.26, 0));
-    prop.scale.setScalar(Math.min(1, (w - 0.45) / 0.4 + 0.2));
-  });
+  const prop = mesh._emoteLs[0]; prop.visible = P.hands > 0.45; if (!prop.visible) return;
+  const undo = r.elbowL.getWorldQuaternion(new THREE.Quaternion()).premultiply(mesh.getWorldQuaternion(new THREE.Quaternion()).invert()).invert();
+  prop.quaternion.copy(undo); prop.position.set(0, 0.09, 0.06).applyQuaternion(undo).add(new THREE.Vector3(0.03, -0.26, 0));
+  prop.scale.setScalar(Math.min(1, (P.hands - 0.45) / 0.4 + 0.2));
 }
 function restoreEmotePose(mesh) {
   if (!mesh?._emotePose) return;

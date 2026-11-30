@@ -1813,7 +1813,7 @@ if (ok && process.argv.includes('--emotes')) {
         for (const joint of [r.head, r.torso, r.pelvis, r.armL, r.armR, r.legL, r.legR]) {
           if (joint.parent !== root) issues.push(e.id + ': detached body turn');
         }
-        if (e.id === 'take_l' && (r.legL.rotation.z >= 0 || r.legR.rotation.z <= 0)) issues.push('Take the L kicks inward');
+        if (e.id === 'take_l' && (r.legR.rotation.x > -0.3 || r.legR.rotation.z <= 0)) issues.push('Take the L should be kicking forward and out here');
         if (e.id === 'victory' && (r.armL.rotation.z >= 0 || r.armR.rotation.z <= 0)) issues.push('Victory arms raised inward');
         if (e.id === 'shuffle' && (Math.abs(root.rotation.y) < .01 || r.torso.rotation.y !== 0)) issues.push('Shuffle turns torso alone');
         restoreEmotePose(mesh);
