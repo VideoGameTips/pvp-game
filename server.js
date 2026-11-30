@@ -2153,6 +2153,14 @@ MAP_IDS.push(...V1_MAP_IDS);
 // 🆕 The maps are being remade: every older map is archived and every normal mode plays these (mirrors public/game.js).
 const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard', 'trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];
 MAP_IDS.push(...NEW_MAP_IDS);
+// 🧱 The grid pack (public/grid-pack.js): 3v3's own twenty-four, the six concept maps, and what only 5v5 is dealt (the three small
+// maps built earlier join it). Same ids in the same order as the client.
+const THREE_NEW_MAP_IDS = ['v3_skydock', 'v3_observatory', 'v3_cliffside', 'v3_orbital', 'v3_canal', 'v3_tundra', 'v3_harbor', 'v3_citadel', 'v3_skybridge', 'v3_vertex', 'v3_trainyard', 'v3_ruins', 'v3_factory', 'v3_depot', 'v3_datacenter', 'v3_overgrowth', 'v3_market', 'v3_garden', 'v3_biolab', 'v3_temple', 'v3_icecavern', 'v3_warehouse', 'v3_sublevel', 'v3_metro'];
+const CONCEPT_PACK_IDS = ['dockyard', 'summit', 'neon_core', 'ruins', 'orbital', 'wasteland'];
+const FIVE_NEW_MAP_IDS = [...V1_MAP_IDS, 'neon_core', 'orbital'];
+NEW_MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
+MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
+NEW_MAP_IDS.push(...V1_MAP_IDS);
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.has(m) && !GRID_MAP_IDS.includes(m));   // the OLD maps (only 5v5 and 10v10 still deal them)
@@ -2162,9 +2170,11 @@ const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolFor(mode) {
   // Mirrors public/game.js mapPoolForMode.
-  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];   // 10v10's own maps
+  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'neon_core', 'ruins', 'wasteland'];   // 10v10's own maps
   if (mode === '10v10') return big;
-  return NEW_MAP_IDS.filter(m => !big.includes(m));
+  if (mode === '3v3') return THREE_NEW_MAP_IDS.slice();
+  const rest = NEW_MAP_IDS.filter(m => !big.includes(m) && !THREE_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
+  return mode === '5v5' ? rest.concat(FIVE_NEW_MAP_IDS) : rest;
 }
 function randomMapFor(mode) {
   const pool = mapPoolFor(mode);

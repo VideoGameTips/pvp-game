@@ -6761,11 +6761,14 @@ function effectivePickedMap(modeId, map) {
 // 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
 const DUEL_SHARE_2V2 = 0.3;
 const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];   // 10v10's own maps
+const THREE_NEW_MAP_IDS = [], FIVE_NEW_MAP_IDS = [];   // 3v3's own maps, and what only 5v5 is dealt: both filled by public/grid-pack.js
 function mapPoolForMode(modeId) {
   // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
   const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m]);
   if (modeId === '10v10' && big.length) return big;
-  return NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m));
+  if (modeId === '3v3' && THREE_NEW_MAP_IDS.length) return THREE_NEW_MAP_IDS.slice();
+  const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !THREE_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
+  return modeId === '5v5' ? rest.concat(FIVE_NEW_MAP_IDS) : rest;
 }
 function randomMapForMode(modeId) {
   const pool = mapPoolForMode(modeId);
@@ -19365,7 +19368,13 @@ buildV1Concept('zen_garden',56,104,6,2,({box,ramp,deck,post,room,poi})=>{
   poi('Center crossing',0,8,.06);
 });
 
-buildV1Concept('shipbreak',48,120,10,3,({box,ramp,deck,post,room,poi})=>{
+buildV1Concept('shipbreak',68,120,10,3,({box,ramp,deck,post,room,poi})=>{
+  // The newer plan is 68 across: a warehouse lane outside one cargo platform and the wrecked hull outside the other.
+  for(const side of [-1,1]) {
+    room(side*27.5,side*14,8,16);
+    box(side*27,-side*10,6,5,3);box(side*29,-side*27,5,9,5);box(side*24,side*38,6,3,1.5);
+    poi(side>0?'Wreck lane':'Warehouse lane',side*29,side*1);
+  }
   for(const side of [-1,1]) {
     for(const end of [-1,1]) {
       room(side*15,end*22,10,16);
