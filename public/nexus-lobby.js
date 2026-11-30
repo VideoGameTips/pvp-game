@@ -161,6 +161,15 @@
   trim(0, H + .04, 13, 6.2, .05, 1.1, 0x2a86d8, true);
   service(1, 0, 13, 'PLAY: choose a mode', openModeMenu, 2.8);
   panel(8, 1.2, 0, H + 5.2, 19.52, Math.PI, board('MAIN ENTRANCE', '', '', '#55c8ff'), 96);
+  // SHOOTING RANGE: its own green gate beside PLAY, so it is in sight as you arrive
+  { const x = -5.6, z = 11.8, tint = 0x2ee08a;
+    for (const s of [-1, 1]) { solid(x + s * 1.15 - .18, H, z - .25, x + s * 1.15 + .18, H + 3.4, z + .25, 0x14503a); trim(x + s * 1.15, H + 3.5, z, .5, .2, .66, tint, true); trim(x + s * .95, H + 1.7, z, .06, 3, .2, tint, true); }
+    solid(x - 1.33, H + 3.4, z - .25, x + 1.33, H + 3.9, z + .25, 0x14503a);
+    for (const [yaw, off] of [[0, .29], [Math.PI, -.29]]) panel(2.7, 1.35, x - .45, H + 4.65, z + off, yaw, board('SHOOTING RANGE', 'practise any gun', '🎯', '#2ee08a'));
+    const veil = deco(new THREE.PlaneGeometry(1.94, 3.2), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: .14, side: THREE.DoubleSide, depthWrite: false }), x, H + 1.75, z); veil.userData.mapGlow = true;
+    trim(x, H + .04, z, 2.1, .05, 1, 0x1f9a62, true);
+    service(1, x, z, 'Enter the shooting range', () => go('range'), 1.7);
+  }
   // the fountain and the golden donut
   const round = (r0, r1, h, color, y, lit, seg = 40) => deco(new THREE.CylinderGeometry(r0, r1, h, seg), lit ? bright(color) : flat(color), 0, y, 0);
   round(5.9, 6.1, .6, 0x39435f, H + .3); round(5.5, 5.5, .08, 0x2fb8e8, H + .63, true); round(3.5, 3.7, .7, 0xc8d2e4, H + .98); round(3.15, 3.15, .08, 0x62dcff, H + 1.36, true); round(1.5, 1.8, 1, 0xc8d2e4, H + 1.9); round(1.2, 1.2, .08, 0xa8f0ff, H + 2.44, true); round(.45, .6, 1.7, 0x39435f, H + 3.3, false, 12);
