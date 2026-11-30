@@ -527,6 +527,140 @@
     MAP_DESCS.alleys = 'Alleys: close-range rainy night market with graffiti, neon signs, walk-through shops and four connected rooftop bridges.';
   }
 
+  // ───────────────────────────────────────── EVERY OTHER MAP ─────────────────────────────────────────
+  // The remaining blockouts share one dresser: each part is told apart by its shape (floor, outer wall, wall, deck, ramp,
+  // cover, pillar), given the theme's surface, and the place gets its trim, its skyline, sky, light and air. Looks only.
+  const speckled = (base, dots, n, seams) => (g, r, s) => {          // ground: sand, mud, grass, snow, asphalt, concrete
+    fill(g, base, 0, 0, s, s);
+    for (let i = 0; i < n; i++) { const w = 1 + r() * 4; fill(g, pick(r, dots), r() * s, r() * s, w, w * (.5 + r())); }
+    if (seams) for (let i = 0; i < s; i += seams) { fill(g, 'rgba(0,0,0,.25)', i, 0, 3, s); fill(g, 'rgba(0,0,0,.25)', 0, i, s, 3); }
+  };
+  const blocks = (w, h, mortar, colors, gap = 2) => (g, r, s) => { courses(g, r, s, w, h, mortar, colors, gap, 'rgba(255,255,255,.14)'); speckle(g, r, s, 600); };
+  const planks = colors => (g, r, s) => { for (let y = 0; y < s; y += 32) { fill(g, pick(r, colors), 0, y, s, 31); fill(g, 'rgba(0,0,0,.5)', 0, y + 30, s, 2); const cut = r() * s; fill(g, 'rgba(0,0,0,.45)', cut, y, 3, 31); for (const x of [cut + 8, cut - 8]) rivet(g, x, y + 15); } speckle(g, r, s, 900); };
+  const ribs = base => (g, r, s) => { fill(g, base, 0, 0, s, s); for (let x = 0; x < s; x += 16) { fill(g, 'rgba(255,255,255,.17)', x, 0, 4, s); fill(g, 'rgba(0,0,0,.30)', x + 9, 0, 4, s); } speckle(g, r, s, 500); for (let y = 0; y < s; y += 128) fill(g, 'rgba(0,0,0,.35)', 0, y, s, 6); for (let i = 0; i < 24; i++) fill(g, 'rgba(150,70,30,.28)', r() * s, r() * s, 3, 8 + r() * 30); };
+  const plates = (base, line, glint, step = 128) => (g, r, s) => { fill(g, base, 0, 0, s, s); speckle(g, r, s, 300); for (let x = 0; x < s; x += step) for (let y = 0; y < s; y += step) { fill(g, line, x, y, step, 3); fill(g, line, x, y, 3, step); fill(g, glint, x + 3, y + 3, step - 3, 2); for (const [a, b] of [[10, 10], [step - 10, 10], [10, step - 10], [step - 10, step - 10]]) rivet(g, x + a, y + b); } };
+  const bags = colors => (g, r, s) => { courses(g, r, s, 64, 24, '#2c261a', colors, 2, 'rgba(255,240,200,.28)'); speckle(g, r, s, 900); };
+
+  const day = (a, b, c, d, e, f) => ({ amb: a, sky: b, skyCol: c, ground: d, sun: e, sunCol: f });
+  const THEMES = {
+    fresh_grid: { floor: plates('#566c80', '#34475a', 'rgba(210,235,255,.25)', 64), wall: plates('#2f8f94', '#1d5f66', 'rgba(220,255,250,.3)'), cover: [ribs('#e0832a'), ribs('#2a6fc8')], deck: paint.tread, trim: 0x233444, glow: 0x6af0e0, skyline: 'city', shades: [0x4a6a88, 0x3a5874, 0x5c7c96],
+      sky: 0x9fd0ee, zen: 0x3a80c8, light: day(.7, .7, 0xe8f4ff, 0x8aa0b0, 1.1, 0xfff4e0), music: 'groove', desc: 'Fresh Grid: an open proving ground in teal and orange.', zh: 'Fresh Grid：青橙配色的开阔试验场。' },
+    citadel: { floor: blocks(64, 64, '#5a5a62', ['#a9a6a0', '#9c9993', '#b4b1aa', '#928f8a']), wall: blocks(64, 32, '#4c4a50', ['#b9b2a4', '#a8a194', '#c6c0b2', '#9a9488']), perimeter: blocks(64, 32, '#38363e', ['#8a857c', '#7a756e', '#99938a']), deck: planks(['#7a5632', '#6a4a2a', '#855f38']), cover: [blocks(48, 32, '#413f46', ['#8f8a80', '#a19b90'])],
+      trim: 0x6a665e, glow: 0xffc46a, banner: ['#1f4ab8', '#ffffff'], crown: 'merlons', skyline: 'peaks', shades: [0x7d8aa6, 0x6b7894, 0x8f9cb6], cap: 0xf4f8ff, sky: 0xaed4f2, zen: 0x2c6cc0, light: day(.65, .75, 0xdcecff, 0xa8b4c8, 1.2, 0xfff2dc), fx: ['snowsoft'], music: 'march', snd: { wind: .16 }, desc: 'Citadel: a castle in the snow peaks, with four towers, a central keep and blue banners.', zh: 'Citadel：雪山城堡，四座塔楼、中央主堡与蓝色旗帜。' },
+    rail_yard: { floor: speckled('#5f554c', ['#7a6e62', '#4a423a', '#8a7c6c', '#3c3630'], 2600), wall: blocks(32, 16, '#2e201c', ['#8a463a', '#7a3e34', '#964f40'], 1), deck: paint.tread, cover: [ribs('#b0402e'), ribs('#2c5f9a'), ribs('#c8862a'), ribs('#3c7a52')], rail: plates('#2c2a2e', '#141318', 'rgba(255,220,180,.25)', 64), pillar: plates('#8a2f28', '#5a1c18', 'rgba(255,200,170,.3)', 64), beam: plates('#9a342a', '#5a1c18', 'rgba(255,200,170,.3)', 64),
+      trim: 0x2c2224, glow: 0xffb050, skyline: 'city', shades: [0x4a2c4a, 0x3a2440, 0x5c3650], sky: 0xf08a5a, zen: 0x4a3278, light: day(.6, .65, 0xffd0b0, 0x8a6070, 1.15, 0xffb070), fx: ['dust'], music: 'industry', snd: { wind: .1, hum: [58, .03] }, desc: 'Rail Yard: a freight yard at sunset, with tracks, containers, loading platforms and a steel gantry.', zh: 'Rail Yard：夕阳下的货运场，铁轨、集装箱、装卸平台与钢制龙门架。' },
+    trench_network: { floor: speckled('#6a5236', ['#7c6242', '#54402a', '#8a7050', '#43321f'], 2800), wall: planks(['#7a5a36', '#664a2c', '#85633c', '#58401f']), ceiling: planks(['#4a3620', '#3e2d1a', '#553f26']), deck: planks(['#8a6840', '#765736']), cover: [bags(['#b8a574', '#a8946a', '#c6b484'])], ramp: planks(['#8a6840', '#765736']), perimeter: speckled('#5a452e', ['#6c5438', '#483722', '#2e2416'], 2200),
+      trim: 0x3a2c1c, glow: 0xffc070, skyline: 'trees', shades: [0x33402a, 0x2a3522, 0x3f4a30], sky: 0x8a8f90, zen: 0x4c5660, light: day(.95, .8, 0xffe8c8, 0x8a7050, .8, 0xffe0b0), music: 'march', snd: { rumble: .12 }, desc: 'Trench Network: roofed timber trenches, sandbags and lamplight.', zh: 'Trench Network：带顶木制战壕、沙袋与灯光。' },
+    highland_ridge: { floor: speckled('#5f8a3c', ['#71a048', '#4c7330', '#86b455', '#6a5a38'], 2600), wall: blocks(96, 48, '#4a4a42', ['#8a8a7e', '#76766c', '#9a988a', '#6a6e5c'], 3), deck: planks(['#8a6338', '#74522e', '#9a7040']), cover: [blocks(48, 48, '#3c4034', ['#7c8070', '#8c8e7c', '#5c7040'], 3), planks(['#8a6338', '#74522e'])], ramp: speckled('#7a6844', ['#8c7a52', '#645436', '#5f8a3c'], 2000),
+      trim: 0x4a4638, glow: 0xffd27a, skyline: 'peaks', shades: [0x5c7a5a, 0x4c6a4e, 0x6f8a70], cap: 0xe8f0e8, trees: true, sky: 0xbfe0f0, zen: 0x3a82c4, light: day(.65, .75, 0xe0f0ff, 0x7a9060, 1.2, 0xfff0d0), fx: ['pollen'], music: 'frontier', snd: { wind: .18 }, desc: 'Highland Ridge: green hills, grey crags and timber platforms under an open sky.', zh: 'Highland Ridge：青翠山丘、灰色岩壁与开阔天空下的木制平台。' },
+    scrapyard: { floor: speckled('#7a6248', ['#8e7456', '#5e4a36', '#4a4a4c', '#9a6a3a'], 3000), wall: ribs('#8a5a3a'), perimeter: ribs('#6a5448'), deck: paint.tread, cover: [ribs('#b0402e'), ribs('#2c6a8a'), ribs('#c8982a'), ribs('#4a7a4a'), ribs('#77737a'), ribs('#9a5a2c')], ramp: plates('#7a6a5a', '#4a3e34', 'rgba(255,230,200,.2)', 64),
+      trim: 0x4a342a, glow: 0xffa040, skyline: 'junk', shades: [0x7a4a30, 0x4a5a66, 0x8a7a3a, 0x5a5258], sky: 0xe6b478, zen: 0x7a6a8a, light: day(.65, .65, 0xffe4c0, 0x8a6a50, 1.15, 0xffd098), fx: ['dust'], music: 'industry', snd: { wind: .14, hum: [55, .02] }, desc: 'Scrapyard: stacked rusty containers and scrap heaps under a dusty sky.', zh: 'Scrapyard：尘土天空下层层叠起的锈蚀集装箱与废料堆。' },
+    colosseum: { floor: speckled('#d8b878', ['#e6c98c', '#c4a262', '#b89456', '#efd8a4'], 2600), wall: blocks(64, 32, '#8a6a44', ['#e0c492', '#d2b27e', '#ecd4a6', '#c8a870']), deck: blocks(64, 64, '#9a8a6a', ['#f0e4c8', '#e4d6b4', '#f8eeda']), cover: [blocks(48, 32, '#6a4a30', ['#c89058', '#b87e48'])], pillar: ribs('#ded4c0'),
+      trim: 0xa8844c, glow: 0xffb050, banner: ['#a8202a', '#ffd23a'], crown: 'merlons', skyline: 'columns', shades: [0xd8c098, 0xc4aa80, 0xe6d2ac], sky: 0xa8d8f8, zen: 0x2a74d0, light: day(.62, .7, 0xfff0d8, 0xb89868, 1.25, 0xffe8bc), fx: ['dustgold'], music: 'arena', snd: { wind: .1 }, desc: 'Colosseum: a sandstone arena with raised terraces, red banners and open routes beneath the stands.', zh: 'Colosseum：砂岩竞技场，高台看台、红色旗帜，看台下通道开阔。' },
+    nexus: { floor: plates('#34405c', '#1a2238', 'rgba(120,220,255,.35)', 64), wall: plates('#c4d0e4', '#7e8cac', 'rgba(255,255,255,.6)'), perimeter: plates('#2a3454', '#141a30', 'rgba(110,200,255,.3)'), deck: plates('#8a9cc0', '#4c5a80', 'rgba(210,245,255,.5)', 64), cover: [plates('#5a4a9a', '#322860', 'rgba(220,200,255,.4)', 64), plates('#2a7a9a', '#164a60', 'rgba(190,255,255,.4)', 64)], ramp: plates('#7c90b8', '#44547a', 'rgba(210,245,255,.4)', 64),
+      trim: 0x141c34, glow: 0x55e8ff, strip: true, skyline: 'spires', shades: [0x1c2648, 0x262050, 0x14305a], sky: 0x1a2250, zen: 0x05071a, light: day(.85, .85, 0xd0e4ff, 0x6a6ab0, .95, 0xdce8ff), fx: ['stardust'], music: 'neon', snd: { hum: [72, .035] }, desc: 'Nexus: a night-time reactor facility with an elevated ring, skybridges and glowing blue lines.', zh: 'Nexus：夜间反应堆设施，高架环道、空中桥梁与蓝色光带。' },
+    downtown: { floor: speckled('#3e424c', ['#4c515c', '#30333c', '#5a5e68'], 2200, 128), wall: [blocks(32, 16, '#33211e', ['#a8523e', '#94473a'], 1), blocks(64, 64, '#22303c', ['#5a8aa8', '#6c9cb8', '#4a7894'], 5), blocks(96, 48, '#6a6258', ['#d8ccb4', '#c8bca4']), blocks(64, 64, '#25342c', ['#4a8a6c', '#589a7a'], 5)], deck: speckled('#8c9098', ['#9ca0a8', '#767a84'], 1400, 128), cover: [ribs('#c8382e'), ribs('#e0b02a'), ribs('#2a64b0')], ramp: speckled('#80848e', ['#90949e', '#6a6e78'], 1200),
+      trim: 0x2c2e38, glow: 0xffd27a, strip: true, skyline: 'city', shades: [0x2a3150, 0x3a2c4c, 0x24324a], sky: 0xe89a7a, zen: 0x2c3a78, light: day(.7, .72, 0xffdcc8, 0x6a6a90, 1.05, 0xffc89a), music: 'groove', snd: { city: .14 }, desc: 'Downtown: evening city blocks with open streets, walk-through buildings, rooftop routes and bridges.', zh: 'Downtown：傍晚城区，开阔街道、可穿行的楼房、屋顶路线与桥梁。' },
+    warfield: { floor: speckled('#6e6040', ['#827250', '#544830', '#5a6a38', '#3e3422'], 3000), wall: speckled('#6a5c40', ['#7c6c4c', '#524630', '#8a7a58'], 2400), perimeter: speckled('#55482f', ['#665738', '#403620'], 2000), deck: planks(['#7a5c38', '#684d2e', '#886842']), cover: [bags(['#aa9a6c', '#9a8a60', '#b8a878']), blocks(64, 48, '#33362e', ['#6c705e', '#7a7e6a'])], ramp: planks(['#7a5c38', '#684d2e']),
+      trim: 0x3c3422, glow: 0xffb060, banner: ['#4a5a2c', '#e8dca0'], skyline: 'trees', shades: [0x3c4228, 0x32381f, 0x4a4a2e], sky: 0xa8a898, zen: 0x5a6068, light: day(.75, .75, 0xe8e4d0, 0x7a6a48, .95, 0xf4e4c0), fx: ['ash'], music: 'march', snd: { wind: .14, rumble: .1 }, desc: 'Warfield: muddy trenches, sandbagged bunkers, raised ridges, watchtowers and cross-routes.', zh: 'Warfield：泥泞战壕、沙袋掩体、高地、瞭望塔与交叉路线。' },
+    fortress: { floor: blocks(64, 64, '#262830', ['#6a6c76', '#5c5e68', '#767884'], 3), wall: blocks(64, 32, '#1e1e26', ['#6e6a72', '#5e5a64', '#7c7882']), perimeter: blocks(96, 48, '#141419', ['#4a4852', '#3e3c46', '#54525c']), deck: plates('#58545c', '#2c2a32', 'rgba(255,220,200,.2)', 64), cover: [planks(['#6a482c', '#58391f']), plates('#6a5c54', '#362e2a', 'rgba(255,210,180,.25)', 64)], ramp: blocks(32, 32, '#222228', ['#68646c', '#76727a']),
+      trim: 0x2a2830, glow: 0xff8a3a, banner: ['#8a1620', '#f0c040'], crown: 'merlons', skyline: 'peaks', shades: [0x41435a, 0x34364a, 0x50526a], sky: 0x8a86a8, zen: 0x2a2848, light: day(.8, .8, 0xd8d4f0, 0x6a5a70, 1.0, 0xffd8c0), fx: ['ash'], music: 'march', snd: { wind: .2 }, desc: 'Fortress: a dark stone stronghold with a high keep, open ravines, lower bridges and bastion routes.', zh: 'Fortress：暗色石堡，高耸主楼、开阔深谷、低层桥梁与棱堡路线。' },
+    legion: { floor: blocks(64, 64, '#a89a84', ['#e6dccb', '#d8ccb8', '#f0e8da', '#cfc2ac']), wall: blocks(96, 48, '#9a7e5c', ['#eadcc0', '#dccaa8', '#f4e8d0']), perimeter: blocks(96, 48, '#7a5c3c', ['#c8a878', '#b89668', '#d6b888']), deck: blocks(64, 64, '#8a6a48', ['#c87850', '#b86a44', '#d4885c']), cover: [blocks(48, 32, '#8a7a68', ['#f6f0e4', '#e6dccc'])], pillar: ribs('#e8e0d0'), ramp: blocks(32, 32, '#9a8468', ['#e0d0b4', '#d0bea0']),
+      trim: 0xc89a3a, glow: 0xffc050, banner: ['#9a1a24', '#ffd23a'], skyline: 'columns', shades: [0xe8d4b0, 0xd4bc94, 0xf2e2c4], trees: true, sky: 0xf6c890, zen: 0x4a6ab8, light: day(.65, .7, 0xfff0e0, 0xb89870, 1.2, 0xffd8a0), fx: ['dustgold'], music: 'march', snd: { wind: .1 }, desc: 'Legion: sunlit Roman ruins with a central rotunda, colonnades, rooftop flanks and open ground routes.', zh: 'Legion：阳光下的罗马遗迹，中央圆厅、柱廊、屋顶侧翼与开阔地面路线。' },
+  };
+  const slopes = mesh => { const n = mesh.geometry.attributes.normal; if (!n) return false; const v = new THREE.Vector3(), m = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld); for (let i = 0; i < n.count; i += 3) { const y = Math.abs(v.fromBufferAttribute(n, i).applyMatrix3(m).normalize().y); if (y > .2 && y < .96) return true; } return false; };
+  const worldWrap = mesh => {                                       // 4 m of texture per 4 m of world, on every face, however the part was made
+    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(); const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector3();
+    for (let i = 0; i + 2 < p.count; i += 3) {
+      a.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); b.fromBufferAttribute(p, i + 1).applyMatrix4(mesh.matrixWorld); c.fromBufferAttribute(p, i + 2).applyMatrix4(mesh.matrixWorld);
+      n.subVectors(b, a).cross(u.subVectors(c, a)); const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
+      [a, b, c].forEach((v, k) => { uv[(i + k) * 2] = (y >= x && y >= z ? v.x : x >= z ? v.z : v.x) / 4; uv[(i + k) * 2 + 1] = (y >= x && y >= z ? v.z : v.y) / 4; });
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.clearGroups(); mesh.geometry = g;
+  };
+
+  function dressMap(id) {
+    const T = THEMES[id], G = MAP_GROUPS[id], bound = MAP_BOUNDS[id];
+    if (!T || !G || !bound || G.userData.decorated) return;
+    G.userData.decorated = true;
+    const made = new Map(), skin = p => { if (!made.has(p)) made.set(p, lit(p, 211 + made.size * 13)); return made.get(p); };
+    const hx = bound.halfX, hz = bound.halfZ, box3 = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3(), edges = [], parts = [];
+    G.updateMatrixWorld(true);
+    G.traverse(m => { if (m.isMesh && !m.userData.themeDecor) parts.push(m); });
+    for (const m of parts) {
+      const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+      if (mat && m.userData.mapMerged && !mat.isMeshBasicMaterial && !(mat.transparent && mat.opacity < .95)) {   // already baked into one piece (the map loaded at start-up): take it apart again, floor from walls
+        const from = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, at = from.attributes.position, bins = { floor: [], wall: [] }, v = new THREE.Vector3();
+        for (let i = 0; i + 2 < at.count; i += 3) { const tri = [0, 1, 2].map(k => v.fromBufferAttribute(at, i + k).applyMatrix4(m.matrixWorld).toArray()); (tri.every(q => q[1] <= .16) ? bins.floor : bins.wall).push(...tri.flat()); }
+        for (const kind in bins) { if (!bins[kind].length) continue; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(bins[kind], 3)); geo.computeVertexNormals();
+          const piece = new THREE.Mesh(geo); piece.receiveShadow = true; G.add(piece); piece.updateMatrixWorld(true); worldWrap(piece); piece.material = skin(T[kind]); }
+        m.parent.remove(m); continue;
+      }
+      if (!mat || mat.isMeshBasicMaterial || (mat.transparent && mat.opacity < .95)) continue;                         // lamps, team pads, glass stay
+      box3.setFromObject(m); box3.getSize(size); box3.getCenter(mid);
+      const flat = Math.min(size.x, size.z), wide = Math.max(size.x, size.z), top = box3.max.y, low = box3.min.y;
+      let kind = 'wall';
+      if (top <= .16 && size.y <= .8) kind = 'floor';
+      else if (size.y < .12 && low > 1.5) kind = 'ceiling';
+      else if (slopes(m)) kind = 'ramp';
+      else if (size.y <= .35 && top <= .4 && flat <= 1) kind = 'rail';
+      else if (size.y >= 3.4 && (Math.abs(mid.x) > hx * .86 || Math.abs(mid.z) > hz * .86)) kind = 'perimeter';
+      else if (size.y <= .9 && low > 1.2) kind = flat <= 1.8 && wide >= 16 ? 'beam' : 'deck';
+      else if (top <= 2.7 && size.x * size.z < 45) kind = 'cover';
+      else if (wide <= 2.4 && size.y >= 2.4) kind = 'pillar';
+      let look = T[kind] || { floor: T.floor, ceiling: T.deck, ramp: T.deck, rail: T.deck, perimeter: T.wall, beam: T.deck, deck: T.deck, cover: T.cover, pillar: T.wall, wall: T.wall }[kind];
+      if (Array.isArray(look)) look = look[Math.abs(Math.round(mid.x * .37) * 7 + Math.round(mid.z * .29) * 3) % look.length];
+      worldWrap(m); m.material = skin(look);
+      if (kind === 'perimeter' || (kind === 'wall' && size.y >= 3)) edges.push({ kind, x: mid.x, z: mid.z, top, low, sx: size.x, sz: size.z, boxy: m.geometry.attributes.position.count <= 36 });
+    }
+
+    const { box, lamp, sheet, done } = kit(G), r = seeded(307 + id.length * 31);
+    const banner = T.banner && new THREE.MeshLambertMaterial({ transparent: true, map: cut(128, 320, g => { const [cloth, mark] = T.banner; g.fillStyle = cloth; g.beginPath(); g.moveTo(0, 0); g.lineTo(128, 0); g.lineTo(128, 270); g.lineTo(64, 318); g.lineTo(0, 270); g.fill(); g.strokeStyle = mark; g.lineWidth = 7; g.stroke(); g.fillStyle = mark; g.beginPath(); g.moveTo(64, 70); g.lineTo(100, 120); g.lineTo(80, 118); g.lineTo(64, 190); g.lineTo(48, 118); g.lineTo(28, 120); g.closePath(); g.fill(); g.fillRect(34, 200, 60, 10); }) });
+    let flags = 0, lamps = 0, caps = 0;
+    for (const e of edges) {
+      if (!e.boxy) continue;
+      const alongX = e.sx >= e.sz, long = alongX ? e.sx : e.sz, thick = alongX ? e.sz : e.sx;
+      if (thick > 3.2 || long < 2) continue;
+      const nx = alongX ? 0 : -Math.sign(e.x) || 1, nz = alongX ? -Math.sign(e.z) || 1 : 0, face = thick / 2;
+      if (caps++ < 500) box(e.x, e.top + .07, e.z, e.sx + .16, .16, e.sz + .16, T.trim);
+      if (e.kind !== 'perimeter') continue;
+      if (T.crown === 'merlons') for (let s = -long / 2 + .5; s <= long / 2 - .5; s += 1.8) box(e.x + (alongX ? s : 0), e.top + .5, e.z + (alongX ? 0 : s), alongX ? .9 : thick + .1, .7, alongX ? thick + .1 : .9, T.trim);
+      if (T.strip) lamp(e.x + nx * (face + .04), 2.9, e.z + nz * (face + .04), alongX ? Math.max(.5, long - .4) : .05, .12, alongX ? .05 : Math.max(.5, long - .4), T.glow);
+      if (banner && long >= 3 && flags++ % 3 === 0 && flags < 90) sheet(banner, 1.7, Math.min(4.2, e.top - 1), e.x + nx * (face + .05), Math.min(e.top - 2.4, 4.2), e.z + nz * (face + .05), 0, Math.atan2(nx, nz));
+      else if (long >= 2.5 && lamps++ % 4 === 1 && lamps < 140) { box(e.x + nx * (face + .12), 3.3, e.z + nz * (face + .12), .3, .5, .3, T.trim); lamp(e.x + nx * (face + .22), 3.2, e.z + nz * (face + .22), .24, .32, .24, T.glow); }
+    }
+
+    // the skyline, all of it well outside the walls
+    const ring = (n, gap, spread, fn) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + r() * (Math.PI / n), far = gap + r() * spread; fn(Math.cos(a) * (hx + far) * 1.08, Math.sin(a) * (hz + far) * 1.08, i); } };
+    const big = Math.max(hx, hz) > 40, shade = () => pick(r, T.shades);
+    if (T.skyline === 'city') ring(big ? 46 : 30, 14, 26, (x, z) => {
+      const w = 5 + r() * 8, h = 9 + r() * (big ? 30 : 16); box(x, h / 2 - 5, z, w, h + 10, w, shade()); box(x, h + .25, z, w + .4, .5, w + .4, T.trim);
+      const k = Math.abs(x) / hx > Math.abs(z) / hz, fx = k ? -Math.sign(x) * (w / 2 + .05) : 0, fz = k ? 0 : -Math.sign(z) * (w / 2 + .05);
+      for (let y = 5; y < h - 1; y += 2.6) for (let u = -w / 2 + 1; u < w / 2 - .7; u += 2) if (r() < .42) lamp(x + fx + (k ? 0 : u), y, z + fz + (k ? u : 0), k ? .05 : .9, 1.1, k ? .9 : .05, pick(r, [0xc8a85a, 0x6a90b8, 0xd8c080]));
+    });
+    const cone = (x, z, rad, h, color, y = -6) => { const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6 + (r() * 3 | 0)), new THREE.MeshPhongMaterial({ color, flatShading: true, shininess: 4 })); m.position.set(x, y + h / 2, z); m.rotation.y = r() * 3; m.userData.mapGlow = true; G.add(m); return m; };
+    if (T.skyline === 'peaks') ring(big ? 26 : 20, 36, 34, (x, z) => { const h = 22 + r() * (big ? 40 : 24), rad = h * (.65 + r() * .35); cone(x, z, rad, h, shade()); if (T.cap) cone(x, z, rad * .36, h * .36, T.cap, -6 + h * .65); });
+    const tree = (x, z, s) => { box(x, s * .8 - 3, z, s * .35, s * 1.6 + 6, s * .35, 0x4a3420); for (let k = 0; k < 3; k++) cone(x, z, s * (1.5 - k * .35), s * 1.7, shade(), s * (1.1 + k * .9)); };
+    if (T.skyline === 'trees') ring(big ? 80 : 50, 7, 26, (x, z) => tree(x, z, 2 + r() * 2.4));
+    if (T.trees) ring(big ? 34 : 20, 6, 10, (x, z) => tree(x, z, 1.8 + r() * 1.8));
+    if (T.skyline === 'junk') { ring(big ? 44 : 28, 9, 20, (x, z) => { let y = -3; for (let k = 0, n = 2 + (r() * 5 | 0); k < n; k++) { const w = 4 + r() * 5, h = 2 + r() * 1.4, turned = r() < .5; box(x + (r() - .5) * 2, y + h / 2, z + (r() - .5) * 2, turned ? w : 2.6, h, turned ? 2.6 : w, shade()); y += h; } });
+      ring(5, 30, 8, (x, z) => { const h = 24 + r() * 12; box(x, h / 2 - 4, z, 1.4, h + 8, 1.4, 0xd89a22); box(x + (x > 0 ? -7 : 7), h, z, 18, 1, 1, 0xd89a22); box(x + (x > 0 ? -14 : 14), h - 4, z, .2, 8, .2, 0x2a2a2a); }); }
+    if (T.skyline === 'columns') { ring(big ? 52 : 34, 9, 4, (x, z, i) => { const h = i % 7 === 3 ? 7 + r() * 5 : 17 + r() * 3; box(x, h / 2 - 4, z, 2.2, h + 8, 2.2, shade()); box(x, h + .4, z, 3.2, .8, 3.2, T.trim); box(x, .6, z, 3, 1.2, 3, T.trim); if (i % 3 === 0 && h > 12) box(x, h + 1.8, z, 7, 1.8, 2.6, shade()); }); ring(16, 42, 22, (x, z) => cone(x, z, 22 + r() * 14, 16 + r() * 16, shade())); }
+    if (T.skyline === 'spires') ring(big ? 40 : 24, 14, 30, (x, z) => { const h = 14 + r() * 34, w = 2.5 + r() * 4; box(x, h / 2 - 6, z, w, h + 12, w, shade()); box(x, h + 3, z, w * .35, 6, w * .35, shade()); lamp(x, h + 6.2, z, w * .4, .5, w * .4, T.glow); for (let y = 6; y < h; y += 7) lamp(x, y, z, w + .12, .18, w + .12, pick(r, [0x2a8ab8, 0x6a4ab8, 0x2a6a8a])); });
+    done();
+
+    G._skyColor = T.sky; G.userData.relight = () => { const L = T.light; mapAmbient.intensity = L.amb; mapSkyFill.intensity = L.sky; mapSkyFill.color.setHex(L.skyCol); mapSkyFill.groundColor.setHex(L.ground); sun.intensity = L.sun; sun.color.setHex(L.sunCol); };
+    const span = Math.max(hx, hz);
+    _ap(id, { fog: [Math.max(45, span * 1.3), Math.max(170, span * 4)], zen: T.zen, gusty: .1, fx: T.fx || [], snd: T.snd || {} });
+  }
+
+  // dressed the first time each is played (a big map has thousands of parts), described from the start
+  for (const id in THEMES) { if (MAP_DESCS[id] !== undefined || MAP_GROUPS[id]) MAP_DESCS[id] = THEMES[id].desc; if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP[id] = THEMES[id].music; }
+  const baseActivate = activateMap;
+  activateMap = function (name) { if (THEMES[name]) { try { dressMap(name); } catch (e) { console.warn('[decor]', name, e); } } return baseActivate.apply(this, arguments); };
+  window.PVP_MAP_THEMES = THEMES;
+
   try { dressForge(); } catch (e) { console.warn('[decor] forge', e); }
   try { dressAlleys(); } catch (e) { console.warn('[decor] alleys', e); }
 })();
