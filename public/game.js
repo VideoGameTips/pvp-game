@@ -59007,14 +59007,22 @@ function poseEmotePack(mesh, root, def, t) {
     root.position.set(0, half * k + 0.006 * sin(t * 2.2) * k, 0.9 * k);
     r.hitHeadOff = L(r.hitHeadOff, 0.2, k); r.hitBodyOff = L(r.hitBodyOff, 0.15, k); r.hitHeadZ = L(r.hitHeadZ || 0, -0.66, k); r.hitBodyZ = L(r.hitBodyZ || 0, -0.12, k);
   }
-  if (def.id === 'thumbs_up') {                               // the thumb: a block on top of the fist, upright whatever the arm does
+  // The hand: a closed fist with the fingers' creases to the front, and a short thumb on the INNER edge of its top. (A lone upright
+  // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
+  if (def.id === 'thumbs_up') {
     if (!mesh._emoteThumb) {
-      mesh._emoteThumb = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.18, 0.095), new THREE.MeshLambertMaterial({ color: r.handColor ?? r.handR.material.color }));
-      mesh._emoteThumb.userData.noSmooth = true; r.elbowR.add(mesh._emoteThumb);
+      const tone = new THREE.Color(r.handColor ?? r.handR.material.color);
+      const skin = new THREE.MeshLambertMaterial({ color: tone }), crease = new THREE.MeshLambertMaterial({ color: tone.clone().multiplyScalar(0.35) });
+      const fist = new THREE.Group();
+      const block = (material, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); m.position.set(x, y, z); m.userData.noSmooth = true; fist.add(m); return m; };
+      block(skin, 0.26, 0.22, 0.26, 0, 0, 0);
+      for (const y of [-0.055, 0, 0.055]) block(crease, 0.18, 0.013, 0.008, 0.03, y, 0.132);   // four curled fingers
+      block(skin, 0.095, 0.13, 0.11, -0.08, 0.165, 0.02).rotation.z = 0.12;                     // the thumb
+      mesh._emoteThumb = fist; r.elbowR.add(fist);
     }
-    const thumb = mesh._emoteThumb; thumb.visible = k > 0.5;
+    const fist = mesh._emoteThumb; fist.visible = k > 0.5;
     const undo = r.elbowR.getWorldQuaternion(new THREE.Quaternion()).premultiply(mesh.getWorldQuaternion(new THREE.Quaternion()).invert()).invert();
-    thumb.quaternion.copy(undo); thumb.position.set(0, -(r.foreReach || 0.3) + 0.06, 0).add(new THREE.Vector3(0, 0.18, 0).applyQuaternion(undo));
+    fist.quaternion.copy(undo); fist.position.set(0, -(r.foreReach || 0.3) + 0.04, 0).add(new THREE.Vector3(0, 0, 0.03).applyQuaternion(undo));
   }
 }
 function poseEmote(mesh, id, seconds) {
