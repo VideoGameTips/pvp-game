@@ -568,6 +568,104 @@
     legion: { floor: blocks(64, 64, '#a89a84', ['#e6dccb', '#d8ccb8', '#f0e8da', '#cfc2ac']), wall: blocks(96, 48, '#9a7e5c', ['#eadcc0', '#dccaa8', '#f4e8d0']), perimeter: blocks(96, 48, '#7a5c3c', ['#c8a878', '#b89668', '#d6b888']), deck: blocks(64, 64, '#8a6a48', ['#c87850', '#b86a44', '#d4885c']), cover: [blocks(48, 32, '#8a7a68', ['#f6f0e4', '#e6dccc'])], pillar: ribs('#e8e0d0'), ramp: blocks(32, 32, '#9a8468', ['#e0d0b4', '#d0bea0']),
       trim: 0xc89a3a, glow: 0xffc050, banner: ['#9a1a24', '#ffd23a'], skyline: 'columns', shades: [0xe8d4b0, 0xd4bc94, 0xf2e2c4], trees: true, sky: 0xf6c890, zen: 0x4a6ab8, light: day(.65, .7, 0xfff0e0, 0xb89870, 1.2, 0xffd8a0), fx: ['dustgold'], music: 'march', snd: { wind: .1 }, desc: 'Legion: sunlit Roman ruins with a central rotunda, colonnades, rooftop flanks and open ground routes.', zh: 'Legion：阳光下的罗马遗迹，中央圆厅、柱廊、屋顶侧翼与开阔地面路线。' },
   };
+  // the 3v3 pack, the six map concepts and the small map pack (grid-pack.js and the V1 grids): each borrows a look and changes what
+  // makes the place. No `desc` of their own: they keep the descriptions they were built with.
+  const like = (base, o) => Object.assign({}, THEMES[base], { desc: null, banner: null, crown: null, strip: false, trees: false, cap: null, fx: [] }, o);
+  const white = plates('#dfe6ee', '#9aa8bc', 'rgba(255,255,255,.7)'), dark = plates('#404a56', '#1c222a', 'rgba(130,255,190,.4)', 64), ice = speckled('#bfe2f4', ['#d8f0fc', '#9ccbe6', '#eefaff'], 1600, 128),
+    iceWall = blocks(96, 48, '#86b4d0', ['#a8d6ee', '#98cae6', '#bce2f6'], 2), sand = speckled('#d2a868', ['#e0bc7e', '#bc9254', '#ecd096'], 2600), adobe = blocks(64, 32, '#7a5030', ['#c8905c', '#b87e4c', '#d6a06c']),
+    moss = blocks(64, 48, '#33402c', ['#7e8470', '#5c7444', '#8e917e', '#6a7a58'], 3), concrete = speckled('#8b8f94', ['#9a9ea4', '#787c82'], 1600, 128), water = speckled('#3f6f86', ['#52869e', '#335c72', '#78a8bc'], 1400),
+    lawn = speckled('#6c9444', ['#80aa54', '#587c36', '#96bc66'], 2400), redWood = planks(['#9a3a2c', '#86322a', '#a84634']), tileW = blocks(32, 16, '#8a9096', ['#e8ecee', '#dde2e6'], 1);
+  const noon = day(.7, .75, 0xe8f4ff, 0x8aa0b0, 1.15, 0xfff4e0), dusk = day(.65, .68, 0xffd8c0, 0x806078, 1.1, 0xffc090), night = day(.85, .85, 0xd0e0ff, 0x6a6aa8, .95, 0xdce6ff), indoors = day(.9, .8, 0xf4f0ea, 0x807870, .75, 0xfff0e0), cold = day(.7, .8, 0xdcf0ff, 0x9ab4cc, 1.1, 0xeef8ff);
+  const snowy = { sky: 0xbcdcf4, zen: 0x3a76bc, light: cold, skyline: 'peaks', shades: [0x8098b4, 0x6a82a0, 0x98aec8], cap: 0xf6fbff, fx: ['snowsoft'], music: 'frost' };
+  const spacey = { sky: 0x0e1234, zen: 0x02030c, light: night, skyline: 'spires', fx: ['stardust'], music: 'drift', strip: true };
+  Object.assign(THEMES, {
+    v3_skydock: like('fresh_grid', { floor: white, wall: plates('#6a8ab4', '#3c5880', 'rgba(255,255,255,.4)'), skyline: 'spires', shades: [0xa8bcd8, 0x8aa4c8, 0xc4d4ea], sky: 0xaed8f8, zen: 0x2a6cc4, music: 'drift' }),
+    v3_observatory: like('nexus', Object.assign({}, spacey, { floor: blocks(64, 64, '#1c1e30', ['#4a4c6a', '#40425c']), wall: blocks(64, 32, '#2a2438', ['#8a80a4', '#7a7094']), trim: 0xc8a030, glow: 0xffd870, shades: [0x1c1c40, 0x2a2050, 0x181830] })),
+    v3_cliffside: like('highland_ridge', { floor: speckled('#9a8468', ['#ae987a', '#82705a'], 2400), wall: blocks(96, 48, '#4a3c2c', ['#a08868', '#8c765a', '#b29a78'], 3), skyline: 'peaks', shades: [0x8a6a4e, 0x74583f, 0x9c7c5c], sky: 0xc4e2f4 }),
+    v3_orbital: like('nexus', spacey),
+    v3_canal: like('downtown', { floor: blocks(64, 64, '#4a4440', ['#9a928a', '#8a827a']), wall: blocks(32, 16, '#3a221c', ['#a85a44', '#944c3a', '#b4664e'], 1), deck: planks(['#8a6840', '#765736']), cover: [water, planks(['#8a6840', '#6a4a2a'])], sky: 0xbcd8e8, zen: 0x4a7cb0, light: noon, strip: false }),
+    v3_tundra: like('citadel', Object.assign({}, snowy, { floor: speckled('#e4eef6', ['#ffffff', '#ccdce8'], 1800), wall: planks(['#6a4a34', '#58402c']), cover: [ribs('#b4402e'), ribs('#3a6a9a')], trim: 0xf4f8ff, trees: true })),
+    v3_harbor: like('rail_yard', { floor: planks(['#7a6048', '#6a523c', '#866a50']), wall: ribs('#4a6a82'), skyline: 'junk', shades: [0x3a6078, 0x8a4a34, 0x56707e], sky: 0xa8d0e4, zen: 0x3a6ca0, light: noon, music: 'tropic' }),
+    v3_citadel: like('citadel', { crown: 'merlons', banner: ['#8a1a22', '#ffd23a'], skyline: 'peaks', shades: THEMES.citadel.shades, sky: 0xf0b888, zen: 0x4a4a94, light: dusk }),
+    v3_skybridge: like('fresh_grid', { floor: concrete, wall: white, deck: plates('#c46a2a', '#7a3e18', 'rgba(255,220,180,.4)', 64), cover: [ribs('#2a8a9a'), ribs('#e0a02a')], skyline: 'city', sky: 0xf4b890, zen: 0x5a6ab8, light: dusk }),
+    v3_vertex: like('downtown', { floor: plates('#4a4262', '#2a2440', 'rgba(220,200,255,.3)', 64), wall: [plates('#e05a7a', '#983650', 'rgba(255,220,230,.4)'), plates('#38b4c8', '#1c7484', 'rgba(220,255,255,.4)'), plates('#f0b030', '#a87414', 'rgba(255,240,200,.4)'), white], glow: 0xff7ad0, strip: true, skyline: 'spires', shades: [0x5a2a6a, 0x2a4a7a, 0x7a2a5a], sky: 0x6a3a8a, zen: 0x180c38, light: night, music: 'neon' }),
+    v3_trainyard: like('rail_yard', { sky: 0x9ab8cc, zen: 0x4a6488, light: noon, shades: [0x4a4652, 0x5c4a44, 0x3a4452] }),
+    v3_ruins: like('highland_ridge', { floor: lawn, wall: moss, deck: moss, cover: [moss, blocks(48, 48, '#4a4434', ['#b0a484', '#9c9072'])], ramp: moss, trees: true, music: 'jungle' }),
+    v3_factory: like('rail_yard', { floor: plates('#55504c', '#2c2826', 'rgba(255,210,160,.22)', 64), wall: ribs('#7a6a5c'), cover: [paint.crate, ribs('#c8862a')], deck: paint.tread, glow: 0xff8a2a, strip: true, sky: 0xb4785a, zen: 0x3a2c40, light: dusk, music: 'forge' }),
+    v3_depot: like('colosseum', { floor: sand, wall: adobe, deck: planks(['#9a7444', '#86623a']), cover: [ribs('#8a7a42'), planks(['#9a7444', '#86623a']), ribs('#a8522e')], skyline: 'peaks', shades: [0xc4784a, 0xa8603a, 0xd89060], sky: 0xbadcf4, zen: 0x3a7ac8, music: 'frontier' }),
+    v3_datacenter: like('nexus', { floor: dark, wall: plates('#67737f', '#303a46', 'rgba(150,255,210,.4)', 64), cover: [dark, plates('#1c4a3a', '#0c241c', 'rgba(120,255,180,.4)', 32)], glow: 0x3aff9a, strip: true, shades: [0x0e2a22, 0x14202c, 0x0a1c18], sky: 0x12302a, zen: 0x040e0c, light: day(1.25, .95, 0xd4ffe8, 0x5a8070, .9, 0xe4fff2), music: 'neon' }),
+    v3_overgrowth: like('highland_ridge', { floor: lawn, wall: moss, cover: [moss, speckled('#4c7a34', ['#5c9440', '#38602a', '#78ac50'], 2600)], skyline: 'trees', shades: [0x3a6a2c, 0x2c5422, 0x4c8038], trees: true, sky: 0xbce4c8, zen: 0x3a8098, fx: ['pollen'], music: 'jungle' }),
+    v3_market: like('downtown', { floor: blocks(32, 32, '#2c2622', ['#8a7a6a', '#7a6c5e'], 2), cover: [planks(['#8a5c34', '#765030']), ribs('#c8382e'), ribs('#2a9a6a'), ribs('#e0a02a')], banner: ['#c8382e', '#ffe08a'], music: 'groove' }),
+    v3_garden: like('highland_ridge', { floor: lawn, wall: white, perimeter: blocks(64, 32, '#7a766c', ['#d8d4c8', '#c8c4b8']), deck: redWood, ramp: redWood, cover: [blocks(48, 48, '#4a4a44', ['#a4a49a', '#92928a']), redWood], skyline: 'trees', shades: [0xe890b0, 0xd87a9c, 0xf4a8c4], trees: true, sky: 0xd4ecf8, zen: 0x5a98d0, music: 'tropic' }),
+    v3_biolab: like('nexus', { floor: tileW, wall: white, perimeter: plates('#8ab4b8', '#4a787c', 'rgba(255,255,255,.4)'), cover: [plates('#4ac88a', '#247a52', 'rgba(220,255,230,.5)', 64), white], deck: paint.tread, glow: 0x6aff9a, strip: true, sky: 0xb8e4dc, zen: 0x2c7a80, light: day(.7, .7, 0xe4fff8, 0x80a8a0, 1.0, 0xffffff), music: 'drift' }),
+    v3_temple: like('colosseum', { floor: blocks(64, 64, '#6a5a3a', ['#c4ac78', '#b49c68']), wall: moss, perimeter: blocks(96, 48, '#4a3c24', ['#b8985c', '#a8884e']), cover: [moss, blocks(48, 48, '#6a4a24', ['#d8a850', '#c49440'])], trim: 0xd8a030, banner: ['#1c6a4a', '#ffd23a'], skyline: 'trees', shades: [0x3a6a2c, 0x2c5422, 0x4c8038], sky: 0xf0d4a0, zen: 0x4a88b8, music: 'jungle' }),
+    v3_icecavern: like('citadel', Object.assign({}, snowy, { floor: ice, wall: iceWall, deck: iceWall, cover: [iceWall, blocks(48, 48, '#3a4a5c', ['#7a92a8', '#6a8298'])], ramp: ice, trim: 0xd8f4ff, glow: 0x8ae8ff, strip: true, sky: 0x6a9ac4, zen: 0x142c4c })),
+    v3_warehouse: like('scrapyard', { floor: concrete, wall: blocks(32, 16, '#33211e', ['#9a5442', '#884a3a'], 1), cover: [planks(['#a87c48', '#946c3e']), planks(['#8a6438', '#785630']), ribs('#2a64b0')], skyline: 'city', shades: [0x4a4a5c, 0x5c4a4a, 0x3a4658], sky: 0xaec4d8, zen: 0x44649c, light: noon }),
+    v3_sublevel: like('nexus', { floor: speckled('#55585c', ['#64676c', '#44474c'], 1600, 128), wall: concrete, perimeter: speckled('#3c3e44', ['#4a4c54', '#2e3036'], 1400, 128), cover: [paint.crate, concrete], glow: 0xffb040, strip: true, shades: [0x1c1c22, 0x26221c, 0x16181e], sky: 0x1c1c24, zen: 0x08080c, light: indoors, fx: ['dust'], music: 'dread' }),
+    v3_metro: like('downtown', { floor: blocks(64, 64, '#2a2c32', ['#767a84', '#6a6e78']), wall: tileW, perimeter: blocks(32, 16, '#123028', ['#2c7a66', '#26685a'], 1), cover: [ribs('#c8382e'), ribs('#9aa0ac')], deck: paint.tread, glow: 0xfff0c0, sky: 0x2a2c3a, zen: 0x0a0c14, light: indoors }),
+    dockyard: like('rail_yard', { floor: concrete, wall: ribs('#7a3a34'), perimeter: ribs('#4a5a6c'), cover: [ribs('#b0402e'), ribs('#2c5f9a'), ribs('#c8862a'), ribs('#3c7a52')], skyline: 'junk', shades: [0x8a3a2c, 0x2c4a6a, 0x6a5a4a], sky: 0xf09a70, zen: 0x4a3c80, light: dusk, special: (mid, size, top) => top > 10 && Math.abs(mid.x) < 10 && Math.abs(mid.z) < 15 ? ribs('#d0342a') : null }),
+    summit: like('citadel', Object.assign({}, snowy, { floor: speckled('#e4eef6', ['#ffffff', '#ccdce8'], 1800), wall: plates('#6a7484', '#404a58', 'rgba(255,255,255,.3)'), deck: paint.tread, cover: [ribs('#c8642a'), blocks(64, 48, '#3a3e48', ['#8a909c', '#7a808c'])], trim: 0xf4f8ff, glow: 0xffc870, strip: true })),
+    neon_core: like('nexus', { floor: plates('#2a2440', '#120e22', 'rgba(255,100,220,.35)', 64), wall: plates('#4a3a6a', '#241a3c', 'rgba(120,230,255,.35)'), cover: [plates('#b0287a', '#601440', 'rgba(255,200,230,.5)', 64), plates('#1c8ab0', '#0c4860', 'rgba(200,250,255,.5)', 64)], glow: 0xff3ac0, strip: true, skyline: 'city', shades: [0x1c1438, 0x2a1440, 0x141c38], sky: 0x4a1c5c, zen: 0x0c0620, light: night, fx: ['neon'], music: 'neon' }),
+    ruins: like('highland_ridge', { floor: blocks(64, 64, '#4a5038', ['#a4a088', '#8c906c', '#b0aa90'], 3), wall: moss, perimeter: moss, deck: moss, ramp: moss, cover: [moss, blocks(48, 48, '#4a4434', ['#b0a484', '#9c9072'])], banner: ['#9a2028', '#ffd23a'], skyline: 'trees', shades: [0x3a6a2c, 0x2c5422, 0x4c8038], trees: true, sky: 0xc4e4f4, zen: 0x3a7cc0, fx: ['pollen'], music: 'jungle' }),
+    orbital: like('nexus', Object.assign({}, spacey, { floor: white, wall: plates('#c4ccd8', '#7c8698', 'rgba(255,255,255,.6)'), cover: [plates('#c8382e', '#701c18', 'rgba(255,220,210,.4)', 64), dark], glow: 0xff5a4a })),
+    wasteland: like('colosseum', { floor: sand, wall: adobe, perimeter: blocks(96, 64, '#5a3420', ['#b46c40', '#9c5a34', '#c47c4c'], 3), cover: [ribs('#8a6a4a'), planks(['#9a7444', '#86623a']), blocks(64, 48, '#5a3420', ['#b46c40', '#9c5a34'], 3)], deck: planks(['#9a7444', '#86623a']), banner: ['#b0302a', '#f4e4c0'], skyline: 'peaks', shades: [0xc4704a, 0xa4583a, 0xd88c60], sky: 0xc4e0f4, zen: 0x3a74c0, fx: ['dust'], music: 'frontier', special: (mid, size, top) => top > 10.5 && size.x * size.z > 20 ? speckled('#b4643c', ['#c87a4c', '#9a5030', '#d8946a'], 2200) : null }),
+    zen_garden: like('highland_ridge', { floor: speckled('#c8c0a8', ['#d8d2bc', '#b4ac94', '#6c9444'], 2200), wall: white, perimeter: planks(['#5a3c28', '#4c3220']), deck: redWood, ramp: redWood, cover: [blocks(48, 48, '#4a4a44', ['#a4a49a', '#92928a']), redWood], banner: ['#c85a7a', '#ffffff'], skyline: 'trees', shades: [0xe890b0, 0xd87a9c, 0xf4a8c4], trees: true, sky: 0xf4d4d8, zen: 0x6a90c8, light: noon, music: 'tropic' }),
+    shipbreak: like('rail_yard', { floor: plates('#5c5450', '#322c2a', 'rgba(255,210,180,.2)', 64), wall: ribs('#8a4a30'), cover: [ribs('#b0402e'), ribs('#2c5f9a'), ribs('#c8862a')], skyline: 'junk', shades: [0x7a3c28, 0x3a4a5a, 0x5c4c44], sky: 0xe88a6a, zen: 0x3c3878, light: dusk }),
+    reactor: like('nexus', { floor: plates('#2c3644', '#141a24', 'rgba(110,220,255,.3)', 64), wall: plates('#8a96a8', '#4a5668', 'rgba(220,240,255,.4)'), cover: [paint.crate, plates('#2a6a9a', '#14344c', 'rgba(190,240,255,.5)', 64)], glow: 0x40c8ff, strip: true, shades: [0x14243c, 0x1c2c44, 0x0e1c30], sky: 0x101c30, zen: 0x040810, light: night, music: 'neon' }),
+  });
+  // The thing each sheet's picture is remembered by. All of it is paint on what is already there, hung well overhead, flat on
+  // the ground, or outside the walls: nothing a player could walk into or hide behind.
+  const extraMesh = (G, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.mapGlow = m.userData.themeDecor = true; G.add(m); return m; };
+  const flatGlow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, side: THREE.DoubleSide });
+  const planet = (d, x, y, z, rad) => {
+    const map = cut(512, 256, g => { const r = seeded(97); g.fillStyle = '#1c5fb4'; g.fillRect(0, 0, 512, 256);
+      for (const [n, color, w, h] of [[46, '#3f8a46', 46, 30], [30, '#b49a62', 24, 16], [70, 'rgba(255,255,255,.55)', 60, 9]]) { g.fillStyle = color; for (let i = 0; i < n; i++) { g.beginPath(); g.ellipse(r() * 512, 28 + r() * 200, 6 + r() * w, 3 + r() * h, r() - .5, 0, 7); g.fill(); } }
+      g.fillStyle = '#eef6ff'; g.fillRect(0, 0, 512, 16); g.fillRect(0, 240, 512, 16); });
+    extraMesh(d.G, new THREE.SphereGeometry(rad, 28, 18), new THREE.MeshBasicMaterial({ map, fog: false }), x, y, z).rotation.set(.35, 2.2, .2);
+    extraMesh(d.G, new THREE.SphereGeometry(rad * 1.07, 28, 18), new THREE.MeshBasicMaterial({ color: 0x6ab4ff, transparent: true, opacity: .2, side: THREE.BackSide, fog: false, depthWrite: false }), x, y, z);
+  };
+  // glowing hoops hugging a round column or a square block
+  const hoops = (d, rad, heights, color) => { for (const y of heights) extraMesh(d.G, new THREE.TorusGeometry(rad, .14, 8, 40), flatGlow(color), 0, y, 0).rotation.x = Math.PI / 2; };
+  const belts = (d, half, heights, color) => { for (const y of heights) for (const s of [-1, 1]) { d.lamp(0, y, s * (half + .04), half * 2, .22, .06, color); d.lamp(s * (half + .04), y, 0, .06, .22, half * 2, color); } };
+  const pool = (d, x, y, z, w, h, color, opacity = .85) => flat(extraMesh(d.G, new THREE.CircleGeometry(1, 28), flatGlow(color, opacity), x, y, z)).scale.set(w / 2, h / 2, 1);
+  const sea = (d, y, color) => extraMesh(d.G, new THREE.PlaneGeometry(1600, 1600), new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x88bbcc }), 0, y, 0).rotation.x = -Math.PI / 2;
+  const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
+  const LANDMARKS = {
+    orbital: d => { planet(d, d.hx + 62, 44, -d.hz * .5, 30); hoops(d, 4.25, [3.2, 5.4, 7.6, 9.8, 11.8], 0xff4a3a);
+      for (const rad of [7, 11]) flat(extraMesh(d.G, new THREE.RingGeometry(rad, rad + .35, 48), flatGlow(0xff5a4a, .8), 0, .025, 0)); },
+    v3_orbital: d => { planet(d, -d.hx - 60, 40, d.hz * .4, 28); },
+    v3_observatory: d => { planet(d, d.hx * .4, 70, -d.hz - 62, 17); },
+    reactor: d => { belts(d, 6, [1.2, 3.4, 5.6, 7.8, 10, 12.2], 0x40d4ff); d.lamp(0, 13.4, 0, 7, .6, 7, 0x8ae8ff); d.lamp(0, 19, 0, 2.2, 11, 2.2, 0x40c8ff);
+      for (const y of [16, 20, 24]) extraMesh(d.G, new THREE.TorusGeometry(4.6, .22, 8, 40), flatGlow(0x6ae0ff), 0, y, 0).rotation.x = Math.PI / 2;
+      for (const s of [-1, 1]) for (const rad of [9.5]) { d.lamp(s * rad, .03, 0, .3, .04, rad * 2, 0xf0c020); d.lamp(0, .03, s * rad, rad * 2, .04, .3, 0xf0c020); } },
+    dockyard: d => { d.box(0, 14.6, 7, 4, 2.4, 3, 0xc8382e); d.box(0, 20, 7, .7, 8, .7, 0xc8382e); d.box(-7, 23.6, 7, 28, .8, .8, 0xc8382e); d.box(-19, 19.6, 7, .16, 7.4, .16, 0x222222); d.lamp(0, 24.4, 7, .6, .6, .6, 0xff3a2a);
+      sea(d, -1.6, 0x2c6a82); },
+    summit: d => { for (const s of [-1, 1]) { d.lamp(-37 * s, 12.5, 66 * s, .8, .8, .8, 0xff3a2a); for (const y of [6, 8.5, 11]) d.box(-37 * s, y, 66 * s, 5, .18, .18, 0xc8382e); }
+      const dome = extraMesh(d.G, new THREE.SphereGeometry(13, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhongMaterial({ color: 0xdfe8f2, flatShading: true }), d.hx + 22, -1, 0); d.box(d.hx + 22, -8, 0, 24, 14, 24, 0x6a7484); d.box(d.hx + 12, 9, 0, 10, 1.2, 1.2, 0x39414e); },
+    ruins: d => { // a waterfall down a cliff behind each end of the temple
+      for (const s of [-1, 1]) { const z = s * (d.hz + 17); d.box(0, 9, z + s * 4, 38, 30, 7, 0x6c705a); for (const x of [-15, -8, 9, 16]) d.box(x, 25, z + s * 3, 6, 5 + Math.abs(x) % 4, 6, 0x4c6a34);
+        const fall = extraMesh(d.G, new THREE.PlaneGeometry(9, 30), flatGlow(0x8ad4f4, .85), 0, 9, z + s * .35); for (const x of [-3, -.6, 2.2]) d.lamp(x, 9, z + s * .2, .5, 29, .05, 0xe8f8ff); d.lamp(0, -2, z - s * 2, 14, 1.2, 4, 0xd8f0fc); } },
+    neon_core: d => { const signs = [['NEON', '#ff3ac0'], ['CORE', '#3ae0ff'], ['24H', '#ffd23a'], ['ARENA', '#8a6aff']];
+      signs.forEach(([word, color], i) => { const mat = new THREE.MeshBasicMaterial({ transparent: true, map: cut(256, 112, g => { g.fillStyle = 'rgba(8,4,20,.9)'; g.fillRect(0, 0, 256, 112); g.strokeStyle = color; g.lineWidth = 7; g.strokeRect(6, 6, 244, 100); g.fillStyle = color; g.font = 'bold 62px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, 128, 60); }) });
+        const side = i % 2 ? 1 : -1, end = i < 2 ? 1 : -1; d.sheet(mat, 16, 7, side * (d.hx + 7), 15, end * d.hz * .45, 0, -side * Math.PI / 2); });
+      for (const s of [-1, 1]) for (const x of [-22, 22]) d.lamp(x, 19, s * (d.hz + 9), .5, 18, .5, x * s > 0 ? 0xff3ac0 : 0x3ae0ff); },
+    wasteland: d => { for (const s of [-1, 1]) { const x = 26 * s, z = -6 * s; for (const y of [12, 17, 22]) d.box(x, y, z, 5.4 - y / 6, .22, .22, 0xb0302a); d.box(x, 28, z, .35, 5, .35, 0xd8d8d8); d.lamp(x, 30.8, z, .7, .7, .7, 0xff3a2a); }
+      // the great rock arch, far off beyond one side
+      for (const s of [-1, 1]) { d.box(d.hx + 26, 10, s * 17, 11, 30, 9, 0xb4643c); d.box(d.hx + 26, 24, s * 12.5, 10, 8, 10, 0xc4744a); } d.box(d.hx + 26, 30, 0, 9, 7, 24, 0xb4643c); d.box(d.hx + 26, 34.5, 3, 7, 3, 12, 0xd0845a); },
+    shipbreak: d => { // the wreck she is named for, beached off one side
+      const x = d.hx + 17; d.box(x, 2, 0, 15, 14, 58, 0x7a3426); d.box(x, 9.6, 0, 16, 1.2, 60, 0x3c3438); d.box(x, 2, 35, 10, 14, 12, 0x6a2c20); d.box(x, 2, 44, 5, 14, 7, 0x5c261c);
+      d.box(x + 1, 14.5, -18, 11, 9, 14, 0xd8d0c4); d.box(x + 1, 20.4, -18, 13, 1.2, 16, 0x3c3438); for (const z of [-22, -18, -14]) d.lamp(x - 4.56, 15.6, z, .1, 1.6, 2.4, 0x8ac8e0);
+      d.box(x + 1, 25, -21, 3.4, 8, 3.4, 0xb0302a); d.box(x + 1, 29.4, -21, 3.7, 1.2, 3.7, 0x222222); d.box(x, 18, 14, .8, 17, .8, 0x4a4440); d.box(x - 5, 25.6, 14, 11, .6, .6, 0x4a4440);
+      for (const z of [-20, -6, 9, 23]) d.box(x - 7.6, 4, z, .2, 5.5, 3, 0x2a1c1a);
+      sea(d, -1.6, 0x35586c); },
+    zen_garden: d => { pool(d, 0, .068, 0, 21, 31, 0x2c7a8c, .9); const r = seeded(41);
+      for (let i = 0; i < 16; i++) { const a = r() * 7, f = .45 + r() * .5; flat(extraMesh(d.G, new THREE.CircleGeometry(.5 + r() * .45, 10, 0, 5.6), flatGlow(i % 4 ? 0x4c9440 : 0xf4a0c0), Math.cos(a) * 10 * f, .075 + i * .0005, Math.sin(a) * 15 * f)); }
+      for (const s of [-1, 1]) for (const z of [-30, -10, 10, 30]) { d.box(s * (d.hx - .2), 7.4, z, .1, 1.6, .1, 0x3a2418); d.lamp(s * (d.hx - .2), 6.2, z, 1, 1.2, 1, 0xff8a4a); }
+      for (const s of [-1, 1]) { const z = s * (d.hz + 14); for (const x of [-7, 7]) d.box(x, 5, z, 1.5, 18, 1.5, 0xc0382a); d.box(0, 13.2, z, 20, 1.2, 2, 0xc0382a); d.box(0, 14.4, z, 23, .8, 2.4, 0x2a1c18); d.box(0, 10.6, z, 16, .8, 1, 0xc0382a); } },
+    v3_canal: d => sea(d, -2.4, 0x3a7288),
+    v3_harbor: d => sea(d, -1.6, 0x2c6a82),
+  };
+
   const slopes = mesh => { const n = mesh.geometry.attributes.normal; if (!n) return false; const v = new THREE.Vector3(), m = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld); for (let i = 0; i < n.count; i += 3) { const y = Math.abs(v.fromBufferAttribute(n, i).applyMatrix3(m).normalize().y); if (y > .2 && y < .96) return true; } return false; };
   const worldWrap = mesh => {                                       // 4 m of texture per 4 m of world, on every face, however the part was made
     const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(); const p = g.attributes.position, uv = new Float32Array(p.count * 2);
@@ -601,7 +699,7 @@
       box3.setFromObject(m); box3.getSize(size); box3.getCenter(mid);
       const flat = Math.min(size.x, size.z), wide = Math.max(size.x, size.z), top = box3.max.y, low = box3.min.y;
       let kind = 'wall';
-      if (top <= .16 && size.y <= .8) kind = 'floor';
+      if (top <= .16) kind = 'floor';
       else if (size.y < .12 && low > 1.5) kind = 'ceiling';
       else if (slopes(m)) kind = 'ramp';
       else if (size.y <= .35 && top <= .4 && flat <= 1) kind = 'rail';
@@ -611,6 +709,7 @@
       else if (wide <= 2.4 && size.y >= 2.4) kind = 'pillar';
       let look = T[kind] || { floor: T.floor, ceiling: T.deck, ramp: T.deck, rail: T.deck, perimeter: T.wall, beam: T.deck, deck: T.deck, cover: T.cover, pillar: T.wall, wall: T.wall }[kind];
       if (Array.isArray(look)) look = look[Math.abs(Math.round(mid.x * .37) * 7 + Math.round(mid.z * .29) * 3) % look.length];
+      if (T.special) look = T.special(mid, size, top, low) || look;
       worldWrap(m); m.material = skin(look);
       if (kind === 'perimeter' || (kind === 'wall' && size.y >= 3)) edges.push({ kind, x: mid.x, z: mid.z, top, low, sx: size.x, sz: size.z, boxy: m.geometry.attributes.position.count <= 36 });
     }
@@ -648,6 +747,7 @@
       ring(5, 30, 8, (x, z) => { const h = 24 + r() * 12; box(x, h / 2 - 4, z, 1.4, h + 8, 1.4, 0xd89a22); box(x + (x > 0 ? -7 : 7), h, z, 18, 1, 1, 0xd89a22); box(x + (x > 0 ? -14 : 14), h - 4, z, .2, 8, .2, 0x2a2a2a); }); }
     if (T.skyline === 'columns') { ring(big ? 52 : 34, 9, 4, (x, z, i) => { const h = i % 7 === 3 ? 7 + r() * 5 : 17 + r() * 3; box(x, h / 2 - 4, z, 2.2, h + 8, 2.2, shade()); box(x, h + .4, z, 3.2, .8, 3.2, T.trim); box(x, .6, z, 3, 1.2, 3, T.trim); if (i % 3 === 0 && h > 12) box(x, h + 1.8, z, 7, 1.8, 2.6, shade()); }); ring(16, 42, 22, (x, z) => cone(x, z, 22 + r() * 14, 16 + r() * 16, shade())); }
     if (T.skyline === 'spires') ring(big ? 40 : 24, 14, 30, (x, z) => { const h = 14 + r() * 34, w = 2.5 + r() * 4; box(x, h / 2 - 6, z, w, h + 12, w, shade()); box(x, h + 3, z, w * .35, 6, w * .35, shade()); lamp(x, h + 6.2, z, w * .4, .5, w * .4, T.glow); for (let y = 6; y < h; y += 7) lamp(x, y, z, w + .12, .18, w + .12, pick(r, [0x2a8ab8, 0x6a4ab8, 0x2a6a8a])); });
+    if (LANDMARKS[id]) LANDMARKS[id]({ G, box, lamp, sheet, hx, hz });
     done();
 
     G._skyColor = T.sky; G.userData.relight = () => { const L = T.light; mapAmbient.intensity = L.amb; mapSkyFill.intensity = L.sky; mapSkyFill.color.setHex(L.skyCol); mapSkyFill.groundColor.setHex(L.ground); sun.intensity = L.sun; sun.color.setHex(L.sunCol); };
@@ -656,7 +756,7 @@
   }
 
   // dressed the first time each is played (a big map has thousands of parts), described from the start
-  for (const id in THEMES) { if (MAP_DESCS[id] !== undefined || MAP_GROUPS[id]) MAP_DESCS[id] = THEMES[id].desc; if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP[id] = THEMES[id].music; }
+  for (const id in THEMES) { if (THEMES[id].desc) MAP_DESCS[id] = THEMES[id].desc; if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP[id] = THEMES[id].music; }
   const baseActivate = activateMap;
   activateMap = function (name) { if (THEMES[name]) { try { dressMap(name); } catch (e) { console.warn('[decor]', name, e); } } return baseActivate.apply(this, arguments); };
   window.PVP_MAP_THEMES = THEMES;
