@@ -3218,7 +3218,8 @@ io.on('connection', (socket) => {
     p.x = data.x; p.y = data.y; p.z = data.z;
     p.rotY = data.rotY; p.rotX = data.rotX;
     p.at = Date.now();   // when this position was true — clients interpolate on this, not on when the broadcast happened to fire
-    const emoteDurations = { take_l: 6000 };   // (wave, victory and shuffle are still archived)
+    const emoteDurations = { wave: 3500, nod: 3000, shake: 3000, salute: 2500, point: 3500, shrug: 3500, clap: 3500, sit: 20000, lie_down: 20000,
+      cheer: 4000, laugh: 4000, thumbs_up: 3000, take_l: 6000 };   // (public/game.js EMOTES; victory and shuffle are still archived)
     const emote = !EMOTES_ARCHIVED && Object.prototype.hasOwnProperty.call(emoteDurations, data.emote) ? data.emote : null;   // (archived: nobody emotes)
     if (emote !== p.emote) p.emoteUntil = emote ? Date.now() + emoteDurations[emote] : 0;
     p.emote = emote;

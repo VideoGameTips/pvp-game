@@ -54991,6 +54991,10 @@ function makePlayerMesh(name, isBot = false, team = 'enemy', skinId = 'default',
     wristL: armWrists[0], wristR: armWrists[1],
     handL: hands[0], handR: hands[1],
     head, torso, neck, pelvis, gripR, gearBody,
+    // (for emotes: elbow to the end of the arm, half the chest's and head's depth, and where the head turns from)
+    foreReach: sharp ? B.elbow - (Q.torsoTop - Q.ah) : B.foreArm + B.handH * 0.6,
+    halfDepth: sharp ? Q.td / 2 : B.chestD / 2, headHalf: sharp ? Q.head / 2 : B.headHalfD, headPivot: sharp ? Q.torsoTop : B.torsoTop,
+    handColor: PIXEL_SKINS[drawn]?.hand,                       // (a drawn skin says what its hands are)
     // Everything that wears the shirt colour, for callers that tint a whole
     // body at once (the killcam paints the killer blue and the victim red).
     // Read AFTER the skin has been applied, and flattened: a drawn skin
@@ -58673,9 +58677,22 @@ function openHitmarkerPanel() {
 }
 
 const keys = {};
+// Emote Pack 1 (Andy's guide), in the guide's order and with its rarities; `key` picks it in the wheel. `ease` is the time in and out,
+// `view` how the camera stands for it (turned round the body, and lowered).
 const EMOTES = [
-  { id: 'take_l', name: 'Take the L', duration: 6000 },
-  { id: 'wave', name: 'Wave', duration: 3500, archived: true },
+  { id: 'wave',      name: 'Wave',       duration: 3500,  rarity: 'Common', key: 'Digit1' },
+  { id: 'nod',       name: 'Nod',        duration: 3000,  rarity: 'Common', key: 'Digit2' },
+  { id: 'shake',     name: 'Shake Head', duration: 3000,  rarity: 'Common', key: 'Digit3' },
+  { id: 'salute',    name: 'Salute',     duration: 2500,  rarity: 'Common', key: 'Digit4', ease: 0.18 },
+  { id: 'point',     name: 'Point',      duration: 3500,  rarity: 'Common', key: 'Digit5' },
+  { id: 'shrug',     name: 'Shrug',      duration: 3500,  rarity: 'Common', key: 'Digit6' },
+  { id: 'clap',      name: 'Clap',       duration: 3500,  rarity: 'Common', key: 'Digit7' },
+  { id: 'sit',       name: 'Sit',        duration: 20000, rarity: 'Rare',   key: 'Digit8', ease: 0.5,  view: { turn: 0.6, drop: 0.45 } },
+  { id: 'lie_down',  name: 'Lie Down',   duration: 20000, rarity: 'Rare',   key: 'Digit9', ease: 0.65, view: { turn: 1.25, drop: 0.7 } },
+  { id: 'cheer',     name: 'Cheer',      duration: 4000,  rarity: 'Rare',   key: 'Digit0' },
+  { id: 'laugh',     name: 'Laugh',      duration: 4000,  rarity: 'Rare',   key: 'Minus' },
+  { id: 'thumbs_up', name: 'Thumbs Up',  duration: 3000,  rarity: 'Rare',   key: 'Equal' },
+  { id: 'take_l',    name: 'Take the L', duration: 6000,  key: 'KeyL' },
   { id: 'victory', name: 'Victory', duration: 4500, archived: true },
   { id: 'shuffle', name: 'Shuffle', duration: 6000, archived: true },
 ];
@@ -58789,8 +58806,10 @@ function openEmotes() {
   if (!SOCIAL_VIEW.menu) {
     const menu = document.createElement('div');
     menu.id = 'emote-picker';
-    menu.style.cssText = 'position:fixed;left:50%;bottom:16%;transform:translateX(-50%);width:min(420px,90vw);z-index:9950;background:rgba(12,15,20,.94);border:1px solid #657780;border-radius:8px;padding:14px;color:white;font-family:inherit;';
-    menu.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:12px"><strong>EMOTES</strong><button type="button" data-close aria-label="Close emotes">&#215;</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + EMOTE_WHEEL.map((e, i) => `<button type="button" data-emote="${e.id}" style="min-height:48px;background:#263039;color:white;border:1px solid #596b73;border-radius:4px;font:inherit">${i + 1}. ${e.name}</button>`).join('') + '</div>';
+    menu.style.cssText = 'position:fixed;left:50%;bottom:10%;transform:translateX(-50%);width:min(600px,94vw);max-height:70vh;overflow:auto;z-index:9950;background:rgba(12,15,20,.94);border:1px solid #657780;border-radius:8px;padding:14px;color:white;font-family:inherit;';
+    const keyName = code => ({ Minus: '-', Equal: '=' }[code] || code.replace(/^(Digit|Key)/, ''));
+    menu.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:12px"><strong>EMOTES</strong><button type="button" data-close aria-label="Close emotes">&#215;</button></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px">'
+      + EMOTE_WHEEL.map(e => { const tint = e.rarity === 'Rare' ? '#46a6ff' : '#8d99a6'; return `<button type="button" data-emote="${e.id}" style="min-height:52px;background:#263039;color:white;border:1px solid ${tint};border-radius:6px;cursor:pointer;font-family:inherit;text-align:left;padding:6px 8px"><span style="float:right;opacity:.6">${keyName(e.key)}</span><span style="display:block">${e.name}</span><small style="color:${tint}">${e.rarity || '&nbsp;'}</small></button>`; }).join('') + '</div>';
     menu.querySelector('[data-close]').addEventListener('click', () => { stopSocialView(); requestPointerLockSafe(); });
     menu.querySelectorAll('[data-emote]').forEach(b => b.addEventListener('click', () => startEmote(b.dataset.emote)));
     document.body.appendChild(menu);
@@ -58807,10 +58826,9 @@ function startEmote(id) {
   SOCIAL_VIEW.started = Date.now();
   requestPointerLockSafe();
 }
-// The emote key: with one emote on the wheel it just does it (and pressed again, stops); with more it opens the picker.
+// The emote key: opens the wheel; during an emote it stops it.
 function playEmoteKey() {
   if (SOCIAL_VIEW.mode === 'emote') { stopSocialView(); requestPointerLockSafe(); }
-  else if (EMOTE_WHEEL.length === 1) { startEmote(EMOTE_WHEEL[0].id); }
   else openEmotes();
 }
 // 🕺 TAKE THE L, from Andy's emote guide (a looping set of key frames): one hand makes an L at the forehead, the knee on that side comes up
@@ -58895,6 +58913,117 @@ function restoreEmotePose(mesh) {
   mesh._emotePose = null;
   if (mesh._gun) mesh._gun.visible = true;
   for (const prop of mesh._emoteLs || []) prop.visible = false;
+  if (mesh._emoteThumb) mesh._emoteThumb.visible = false;
+}
+// 🕺 EMOTE PACK 1, from Andy's guide: a pose for the signature moment, eased in from standing, looped, and eased back out. Arms are
+// placed by where the hand has to be (two-bone reach), so every skin's arm gets there whatever its length. Body space: feet at 0,
+// facing +Z, side -1 is the arm on the viewer's left.
+function emoteArm(r, side, hand, pole, k) {
+  const arm = side < 0 ? r.armL : r.armR, elbow = side < 0 ? r.elbowL : r.elbowR, upperLen = BODY.upperArm, foreLen = r.foreReach || 0.3;
+  const to = new THREE.Vector3(hand[0] - side * BODY.shoulderHalf, hand[1] - BODY.shoulder, hand[2]);
+  const d = THREE.MathUtils.clamp(to.length(), Math.abs(upperLen - foreLen) + 0.001, upperLen + foreLen - 0.001), dir = to.normalize();
+  const out = new THREE.Vector3(...pole).addScaledVector(dir, -new THREE.Vector3(...pole).dot(dir)).normalize();   // where the elbow goes
+  const a = Math.acos(THREE.MathUtils.clamp((upperLen * upperLen + d * d - foreLen * foreLen) / (2 * upperLen * d), -1, 1));
+  const upper = dir.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a));
+  const fore = dir.clone().multiplyScalar(d).addScaledVector(upper, -upperLen).normalize();
+  const z = fore.clone().addScaledVector(upper, -fore.dot(upper));
+  if (z.lengthSq() < 1e-6) z.copy(out).negate();
+  z.normalize();
+  const y = upper.clone().negate(), x = new THREE.Vector3().crossVectors(y, z);
+  const reach = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  arm.quaternion.setFromEuler(new THREE.Euler(0, 0, side * 0.06)).slerp(reach, k);
+  elbow.rotation.set(-THREE.MathUtils.lerp(0.1, upper.angleTo(fore), k), 0, 0);
+}
+function emoteTurnAbout(part, q, y) {                         // turn a part (and what hangs on it) about a point on the body's middle line
+  const c = new THREE.Vector3(0, y, 0); part.position.sub(c).applyQuaternion(q).add(c); part.quaternion.premultiply(q);
+}
+function emoteUpperBody(mesh, root, pitch, roll, y) {         // chest, head and arms together: a bend or a lean that cannot come apart
+  const r = mesh._rig, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, roll));
+  const named = [r.torso, r.neck, r.head, r.armL, r.armR, r.gearBody], legs = [r.legL, r.legR, r.pelvis];
+  const worn = root.children.filter(c => !named.includes(c) && !legs.includes(c) && !c.isSprite && !c.isSkinnedMesh && c.position.y > BODY.waist + 0.05);
+  for (const part of [...named, ...worn]) if (part) emoteTurnAbout(part, q, y);
+}
+function poseEmotePack(mesh, root, def, t) {
+  const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, TAU = Math.PI * 2, sin = Math.sin;
+  const ease = def.ease || 0.28, k = S(t, 0, ease) * S(def.duration / 1000 - t, 0, ease);     // in from standing, and back to it
+  // start from a body standing straight, whatever the walk or the weapon stance left
+  for (const part of root.children) { if (part._baseY !== undefined) part.position.y = part._baseY; if (part._stanceBaseZ !== undefined) part.position.z = part._stanceBaseZ; }
+  for (const j of [r.torso, r.neck, r.head, r.pelvis, r.legL, r.legR, r.kneeL, r.kneeR, r.footL, r.footR, r.wristL, r.wristR]) j?.rotation.set(0, 0, 0);
+  if (r.gearBody) r.gearBody.rotation.x = 0;
+  for (const [s, arm, elbow] of [[-1, r.armL, r.elbowL], [1, r.armR, r.elbowR]]) { arm.rotation.set(0, 0, s * 0.06); elbow.rotation.set(-0.1, 0, 0); }
+  const head = (pitch, yaw = 0, roll = 0) => emoteTurnAbout(r.head, new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), r.headPivot || BODY.torsoTop);
+  const arm = (s, hand, pole, w = k) => emoteArm(r, s, hand, pole, w);
+  const dipLegs = dip => {                                    // knees give, feet stay flat and under the hips
+    const bend = Math.acos(1 - Math.min(0.2, Math.max(0, dip)) / 0.53);
+    for (const [leg, knee, foot] of [[r.legL, r.kneeL, r.footL], [r.legR, r.kneeR, r.footR]]) { leg.rotation.x = -bend; knee.rotation.x = 2 * bend; foot.rotation.x = -bend; }
+    root.position.y -= Math.max(0, dip);
+  };
+  if (def.id === 'wave') {
+    arm(1, [0.60 + 0.15 * sin(t * TAU * 1.8), 1.72, 0.08], [0.6, -1, 0]);
+    head(0, 0, -0.1 * k); emoteUpperBody(mesh, root, 0, -0.04 * k, BODY.waist);
+  } else if (def.id === 'nod') {
+    head(0.46 * k * (0.5 - 0.5 * Math.cos(t * TAU * 1.5)));
+  } else if (def.id === 'shake') {
+    head(0, 0.7 * k * sin(t * TAU * 1.3));
+  } else if (def.id === 'salute') {
+    arm(-1, [-0.25, 1.66, 0.22], [-1, 0, 0.1]);
+    emoteUpperBody(mesh, root, -0.05 * k, 0, BODY.waist);
+  } else if (def.id === 'point') {
+    const jab = 0.06 * Math.max(0, sin(t * TAU * 1.4));
+    arm(1, [0.82 + jab, 1.23 + 0.3 * jab, 0.26], [0, -1, 0]);
+    head(0, 0.5 * k);
+  } else if (def.id === 'shrug') {
+    const lift = 0.5 - 0.5 * Math.cos(t * TAU * 0.9);
+    for (const s of [-1, 1]) arm(s, [s * 0.68, 1.28 + 0.12 * lift, 0.18], [s * 0.2, -1, -0.1]);
+    r.armL.position.y += 0.05 * lift * k; r.armR.position.y += 0.05 * lift * k;
+    head(0, 0, 0.17 * k);
+  } else if (def.id === 'clap') {
+    const open = Math.pow(Math.abs(sin(t * Math.PI * 2.8)), 0.6);
+    for (const s of [-1, 1]) arm(s, [s * (0.10 + 0.2 * open), 1.12, 0.40], [s, -0.7, 0]);
+    head(0.09 * k * (1 - open));
+  } else if (def.id === 'cheer') {
+    const hop = Math.abs(sin(t * Math.PI * 2.2));
+    for (const s of [-1, 1]) arm(s, [s * (0.68 - 0.07 * hop), 1.66 + 0.08 * hop, 0.06], [s, -0.3, 0]);
+    head(-0.16 * k);
+    dipLegs(0.09 * k * Math.pow(1 - hop, 2));
+    root.position.y += 0.2 * k * Math.max(0, hop - 0.4);
+  } else if (def.id === 'laugh') {
+    const shake = sin(t * TAU * 3.2);
+    for (const s of [-1, 1]) arm(s, [s * 0.13, 0.94, 0.31], [s, 0, -0.2]);
+    head((0.08 - 0.14 * shake) * k);
+    emoteUpperBody(mesh, root, (0.46 + 0.09 * shake) * k, 0.03 * sin(t * TAU * 0.8) * k, BODY.waist);
+    dipLegs((0.025 + 0.012 * shake) * k);
+  } else if (def.id === 'thumbs_up') {
+    const pump = Math.max(0, sin(t * TAU * 1.5));
+    arm(1, [0.70, 1.20 + 0.06 * pump, 0.30], [0.2, -1, 0]);
+    head(0.14 * pump * k); emoteUpperBody(mesh, root, 0, -0.03 * k, BODY.waist);
+  } else if (def.id === 'sit') {
+    const seat = 0.12, drop = (BODY.hip - seat) * k;           // the hip's height with a thigh lying on the floor
+    for (const [leg, knee, foot, hip, bend] of [[r.legL, r.kneeL, r.footL, -1.92, 0.80], [r.legR, r.kneeR, r.footR, -1.82, 0.62]]) {
+      leg.rotation.set(hip * k, 0, 0); knee.rotation.x = bend * k; foot.rotation.x = -0.6 * (hip + bend) * k;
+    }
+    for (const s of [-1, 1]) arm(s, [s * 0.47, 0.70, -0.08], [s, 0, -0.5]);
+    head(0, 0.28 * sin(t * 0.9) * k);
+    emoteUpperBody(mesh, root, (-0.14 + 0.015 * sin(t * 2)) * k, 0, BODY.hip);
+    root.position.y -= drop;
+    r.hitHeadOff -= drop; r.hitBodyOff -= drop; r.hitHeadZ = L(r.hitHeadZ || 0, -0.13, k); r.hitBodyZ = L(r.hitBodyZ || 0, -0.06, k);   // shots meet the body where it is drawn
+  } else if (def.id === 'lie_down') {
+    const half = r.halfDepth || 0.12;                         // on its back, head behind, centred where it stood
+    for (const [s, a] of [[-1, r.armL], [1, r.armR]]) a.rotation.set(0, 0, s * L(0.06, 0.13, k));
+    r.head.position.z += Math.max(0, (r.headHalf || 0.23) - half) * k;       // the head is deeper than the chest: it rests on the floor, not in it
+    root.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2 * k, 0, 0));
+    root.position.set(0, half * k + 0.006 * sin(t * 2.2) * k, 0.9 * k);
+    r.hitHeadOff = L(r.hitHeadOff, 0.2, k); r.hitBodyOff = L(r.hitBodyOff, 0.15, k); r.hitHeadZ = L(r.hitHeadZ || 0, -0.66, k); r.hitBodyZ = L(r.hitBodyZ || 0, -0.12, k);
+  }
+  if (def.id === 'thumbs_up') {                               // the thumb: a block on top of the fist, upright whatever the arm does
+    if (!mesh._emoteThumb) {
+      mesh._emoteThumb = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.18, 0.095), new THREE.MeshLambertMaterial({ color: r.handColor ?? r.handR.material.color }));
+      mesh._emoteThumb.userData.noSmooth = true; r.elbowR.add(mesh._emoteThumb);
+    }
+    const thumb = mesh._emoteThumb; thumb.visible = k > 0.5;
+    const undo = r.elbowR.getWorldQuaternion(new THREE.Quaternion()).premultiply(mesh.getWorldQuaternion(new THREE.Quaternion()).invert()).invert();
+    thumb.quaternion.copy(undo); thumb.position.set(0, -(r.foreReach || 0.3) + 0.06, 0).add(new THREE.Vector3(0, 0.18, 0).applyQuaternion(undo));
+  }
 }
 function poseEmote(mesh, id, seconds) {
   const r = mesh?._rig;
@@ -58907,19 +59036,17 @@ function poseEmote(mesh, id, seconds) {
     mesh.add(root); mesh._emoteRoot = root;
   }
   const root = mesh._emoteRoot;
-  const joints = ['torso', 'head', 'pelvis', 'armL', 'armR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR'];
-  mesh._emotePose = joints.map(k => [r[k], r[k].position.clone(), r[k].rotation.clone()]);
-  mesh._emotePose.push([root, root.position.clone(), root.rotation.clone()]);
+  const moved = new Set([root, ...root.children, r.elbowL, r.elbowR, r.wristL, r.wristR, r.kneeL, r.kneeR, r.footL, r.footR].filter(Boolean));
+  mesh._emotePose = [...moved].map(part => [part, part.position.clone(), part.rotation.clone()]);
   if (mesh._gun) mesh._gun.visible = false;
-  const beat = Math.sin(seconds * 9), lift = Math.sin(seconds * 9 + Math.PI);
+  const def = EMOTES.find(e => e.id === id);
+  if (def.rarity) { poseEmotePack(mesh, root, def, seconds); return; }
+  const beat = Math.sin(seconds * 9);
   r.torso.rotation.set(0, 0, 0);
   r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
   r.elbowL.rotation.x = r.elbowR.rotation.x = -0.2;
   if (id === 'take_l') {
     poseTakeL(mesh, root, seconds);
-  } else if (id === 'wave') {
-    r.armR.rotation.z = 2.4; r.elbowR.rotation.x = -0.7;
-    r.wristR.rotation.z = beat * 0.6;
   } else if (id === 'victory') {
     r.armL.rotation.z = -2.55; r.armR.rotation.z = 2.55;
     r.elbowL.rotation.x = r.elbowR.rotation.x = -0.4;
@@ -58953,8 +59080,9 @@ function updateSocialView(dt) {
     const elapsed = Date.now() - SOCIAL_VIEW.started;
     if (SOCIAL_VIEW.emote && elapsed >= EMOTES.find(e => e.id === SOCIAL_VIEW.emote).duration) { stopSocialView(); return; }
     if (SOCIAL_VIEW.emote) poseEmote(actor, SOCIAL_VIEW.emote, elapsed / 1000);
-    const yaw = euler.y;
-    const target = camera.position.clone().add(new THREE.Vector3(0, -0.55, 0));
+    const view = EMOTES.find(e => e.id === SOCIAL_VIEW.emote)?.view;
+    const yaw = euler.y + (view?.turn || 0);
+    const target = camera.position.clone().add(new THREE.Vector3(0, -0.55 - (view?.drop || 0), 0));
     const offset = new THREE.Vector3(-Math.sin(yaw) * 4, 1, -Math.cos(yaw) * 4);
     const ray = new THREE.Ray(target, offset.clone().normalize());
     let distance = offset.length();
@@ -58968,6 +59096,10 @@ function updateSocialView(dt) {
 }
 window.addEventListener('keydown', e => {
   if (e.target.closest?.('#loadout-screen, #best-loadouts-panel') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || !gameStarted) return;
+  if (SOCIAL_VIEW.mode === 'picker') {
+    const pick = EMOTE_WHEEL.find(m => m.key === e.code);
+    if (pick) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) startEmote(pick.id); return; }
+  }
   if (e.code === 'Digit9' && !commsMenuOpen) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.repeat) cyclePlayerView();
@@ -58983,8 +59115,7 @@ window.addEventListener('keydown', e => {
   }
   if (!SOCIAL_VIEW.mode) return;
   if (e.code === 'Escape') { stopSocialView(); return; }
-  if (SOCIAL_VIEW.mode === 'picker' && /^Digit[1-4]$/.test(e.code)) startEmote(EMOTE_WHEEL[+e.code.slice(5) - 1]?.id);
-  else if (SOCIAL_VIEW.mode === 'emote' && ['KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyB','KeyR','Digit1','Digit2','Digit3','Digit4'].includes(e.code)) { stopSocialView(); return; }
+  if (SOCIAL_VIEW.mode === 'emote' && ['KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyB','KeyR','Digit1','Digit2','Digit3','Digit4'].includes(e.code)) { stopSocialView(); return; }
   keys[e.code] = true;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
