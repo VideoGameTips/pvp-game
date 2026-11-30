@@ -4741,6 +4741,7 @@ function gunBus(ctx) {
 // sharing a file with a lighter one plays it a little lower), `gain` is the level against the others (solved by rendering each through the game's own sound code and matching the loudness of the first 0.3 s to a target for that kind of gun: snipers loudest, then rockets and big pistols, then the launcher; the arc rifle fires too fast to be loud).
 // A name in an ability's own id (hand_cannon_ab, barrett_ab ...) is not listed on purpose: the big shots keep their own sound, so you can hear them coming.
 const SAMPLE_FILES = {
+  itemThrow: 'sounds/item-throw.mp3',            // "A single short, punchy..." #3 (ElevenLabs): anything you throw
   elimination: 'sounds/elimination-first.mp3',
   bodyshot:  'sounds/bodyshot-first.mp3',
   headshot:  'sounds/headshot-ding.mp3',    // a short bright ding (ElevenLabs), played as it was recorded, as the headshot sound; the 2.6 s of silence after it is cut off
@@ -4982,6 +4983,10 @@ function weaponSamplesPreload(ctx) {                                // (one fetc
 // pops of a map gimmick (volume 0.4 to 0.8) keep the made-up boom, a 3 s roll under every one of them would be a lot. One of the clips, never the same one twice running.
 // `dedupe`: spawnExplosion and rocketExplode both announce the same rocket, one roar is enough.
 const EVENT_SAMPLES = {
+  // 🤾 Throwing something: grenades and utilities, thrown weapons, hurled axes and spears (Andy's recording)
+  grenade_throw: { min: 0, dedupe: 0, clips: [
+    { file: 'itemThrow', gain: 0.3, from: 0.04, len: 0.36, fade: 0.1, rate: [0.96, 1.04] },
+  ] },
   hm_kill: { min: 0, dedupe: 0, clips: [
     { file: 'elimination', gain: 2.4, from: 0, len: 1.05, fade: 0.15, rate: [1, 1] },
   ] },
@@ -5060,9 +5065,12 @@ function burstClipStillSounding(id, opts) {
 // The synthesised kinds that are a real gun's report (the realistic skins: AUG, M4A1, AKS-74U, M9, Python...). A skin voiced with one of these is only another
 // real gun and plays the recording; any other kind is the skin's own sound and plays instead of it.
 const REAL_GUN_VOICES = new Set(['auto_blast', 'auto_blast_heavy', 'rifle', 'crack', 'heavy', 'boom', 'thump', 'pistol']);
+// Weapons that are thrown rather than fired: their "shot" is the throw.
+const THROWN_SOUND_IDS = new Set(['throwing_knives', 'throwing_axes', 'boomerang', 'cream_pie']);
 function playWeaponSound(idOrWeapon, opts = {}) {
   if(window.PVP_BATTLE_SIM?.lowEffects&&!window.PVP_BATTLE_SIM.allowSound())return;
   const wid = typeof idOrWeapon === 'object' ? idOrWeapon && idOrWeapon.id : idOrWeapon;
+  if (THROWN_SOUND_IDS.has(wid)) return playSoundEvent('grenade_throw', { volume: opts.volume ?? 0.85, remote: opts.remote, position: opts.position, minGap: 40 });
   _wpnPitch = opts.remote ? (opts.skinId ? skinPitchOf(opts.skinId) : 1) : (wid ? skinPitchFor(wid) : 1);
   _wpnDry = DRY_WEAPONS.has(wid);                                         // (the gun, whatever it wears, and for everybody who hears it)
   try {
@@ -64629,6 +64637,7 @@ function activateMeleeAbility() {
       if (isSpear) { abilityCDs[item.id] = 0; flashAbilityName('NO SPEARS LEFT'); }
       return;
     }
+    playSoundEvent('grenade_throw', { volume: 0.9 });
     const origin = new THREE.Vector3();
     camera.getWorldPosition(origin);
     origin.add(new THREE.Vector3(0.10, -0.10, -0.35).applyQuaternion(camera.quaternion));
@@ -65788,7 +65797,7 @@ function doThrowBomb(w, ab) {
   const dir = new THREE.Vector3(0, 0.08, -1).applyQuaternion(camera.quaternion).normalize();
   const id  = `paintbomb_${myId}_${Date.now()}`;
   const color = ab.color || 0xff44ff;
-  playWeaponSound(w.id, { baseWeapon: w, volume: 0.95 });
+  playSoundEvent('grenade_throw', { volume: 0.9 });
   spawnLocalBullet(origin, dir, id, true, 22, color, 0.13, w.id,
     { isPaintBomb: true, paintRadius: ab.radius || 4, paintColor: color });
 }
@@ -67571,7 +67580,7 @@ function throwBlinkPearl(item) {
   mesh.position.copy(origin);
   scene.add(mesh);
   activePearls.push({ mesh, born: Date.now(), vx: aim.x * speed, vy: aim.y * speed, vz: aim.z * speed, trailAt: 0, item });
-  playEquipSound('whoosh');
+  playSoundEvent('grenade_throw', { volume: 0.85 });
 }
 function _blinkPearlLand(pl, x, y, z) {
   const eye = getGroundEyeY(x, z, y + PLAYER_EYE_HEIGHT);
@@ -67650,6 +67659,7 @@ function throwSupportItem(item) {
   const origin = new THREE.Vector3();
   camera.getWorldPosition(origin);
   origin.add(new THREE.Vector3(0.12, -0.18, -0.30).applyQuaternion(camera.quaternion));
+  playSoundEvent('grenade_throw', { volume: 0.85, minGap: 0 });
   if (item.id === 'black_hole_seed') playSoundEvent('blackhole_activate', { volume: 1.05 });
 
   // Arc: slightly upward from aim direction
@@ -80920,6 +80930,7 @@ function throwAirGrenade(item) {
   const origin = new THREE.Vector3();
   camera.getWorldPosition(origin);
   origin.add(new THREE.Vector3(0.12, -0.18, -0.30).applyQuaternion(camera.quaternion));
+  playSoundEvent('grenade_throw', { volume: 0.85 });
   playSoundEvent('air_burst', { volume: 0.65 });
   const aimDir = new THREE.Vector3(0, 0.20, -1).applyQuaternion(camera.quaternion).normalize();
   const speed = item.bulletSpeed || 50;
