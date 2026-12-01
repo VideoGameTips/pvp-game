@@ -58855,59 +58855,76 @@ function playEmoteKey() {
   else openEmotes();
 }
 // 🕺 TAKE THE L, from Andy's "Emote Analysis" sheet: one hand makes the L at the forehead the whole time, the other arm stays bent across
-// the chest, and the legs take turns kicking forward on a one-second beat (hop up, kick, return, land, dip), the body bouncing and
-// leaning toward the kicking leg. "Right kick" is the character's right leg: the one on the LEFT of the screen (armL / legL here).
+// the chest, and the legs take turns kicking out on a one-second beat. Each of the sheet's 12 frames is a key pose here, drawn as the
+// directions the thigh and shin point. One foot is ALWAYS on the floor (the body sits as high as the standing leg holds it, so it never
+// hops), and only the upper body tips, away from the kicking leg. Frames 1-6 kick the leg on the screen's left (armL / legL), frames 7-12
+// are the same moves with the other leg, as the sheet's "Lean Left" drawing shows.
 const TAKE_L = {
   up:     [-1.92,  1.13, -0.30, -1.15],     // left shoulder x y z, elbow: the L hand at the forehead
   across: [-0.88, -1.00, -0.32, -1.40],     // right shoulder x y z, elbow: the free arm across the chest
-  kick:   [-1.28,  0,    -0.80,  0.35],     // left hip x y z, knee: about 73 degrees forward and out far enough to read from the front, knee bent 20
-  lean:   0.23,                             // about 13 degrees, toward the kicking leg
+  lean:   0.17,                             // about 10 degrees
   raise:  0.25,                             // seconds to get the hands up; the beat starts after that
 };
-// the sheet's 12 key frames: [time in the 1.0 s cycle, right kick, left kick, lean (+1 toward the right leg), height (m)]
+// a leg: [thigh out, up, forward,  shin out, up, forward,  foot off the floor 0..1]
+const TAKE_L_LEGS = {
+  stand: [0.25, -0.97, 0.03,  0.17, -0.985, -0.03,  0],    // the wide neutral stance
+  plant: [0.07, -1.00, 0.00,  0.05, -1.00,   0.00,  0],    // carrying the weight
+  up:    [0.46, -0.18, 0.87,  0.30, -0.95,   0.05,  1],    // knee up in front
+  kick:  [0.72,  0.00, 0.69,  0.98,  0.08,   0.18,  1],    // the peak: out to the side, shin level
+  kick2: [0.72, -0.12, 0.69,  0.98, -0.10,   0.16,  1],    // the second peak sits a touch lower
+  back:  [0.42, -0.44, 0.79,  0.24, -0.97,   0.00,  1],    // on the way down
+  dipA:  [0.28, -0.62, 0.73,  0.10, -0.93,  -0.36,  0],    // the dips: both knees give, both feet down
+  dipB:  [0.36, -0.80, 0.48,  0.16, -0.70,  -0.70,  0],
+  small: [0.30, -0.78, 0.55,  0.16, -0.98,  -0.10,  0.5],  // the little knee lift before the loop
+};
+// the sheet's 12 frames: [time in the 1.0 s cycle, screen-left leg, screen-right leg, lean (+1 = the left leg is kicking)]
 const TAKE_L_FRAMES = [
-  [0.00, 0,    0,    0,     0],       //  1  prep (neutral)
-  [0.08, 0.45, 0,    0.5,   0.09],    //  2  hop up, the right kick begins
-  [0.16, 1,    0,    1,     0.13],    //  3  right kick, peak
-  [0.24, 0.5,  0,    0.6,   0.06],    //  4  right kick, return
-  [0.32, 0,    0,    0.1,   0],       //  5  land
-  [0.40, 0,    0,    0,    -0.08],    //  6  dip
-  [0.50, 0,    0.45, -0.5,  0.09],    //  7  hop up, the left kick begins
-  [0.58, 0,    1,    -1,    0.13],    //  8  left kick, peak
-  [0.66, 0,    0.5,  -0.6,  0.06],    //  9  left kick, return
-  [0.74, 0,    0,    -0.1,  0],       // 10  land
-  [0.82, 0,    0,    0,    -0.08],    // 11  dip
-  [0.90, 0,    0,    0,    -0.02],    // 12  return, and round again
+  [0.00, 'stand', 'stand',  0],      //  1  prep (neutral)
+  [0.08, 'up',    'plant',  0.5],    //  2  hop up, the first kick begins
+  [0.16, 'kick',  'plant',  1],      //  3  kick, peak
+  [0.24, 'back',  'plant',  0.5],    //  4  kick, return
+  [0.32, 'stand', 'stand',  0],      //  5  land
+  [0.40, 'dipA',  'dipB',   0],      //  6  dip
+  [0.50, 'plant', 'up',    -0.5],    //  7  hop up, the other kick begins
+  [0.58, 'plant', 'kick2', -1],      //  8  kick, peak
+  [0.66, 'dipB',  'dipA',  -0.4],    //  9  kick, return
+  [0.74, 'stand', 'stand',  0],      // 10  land
+  [0.82, 'plant', 'small', -0.2],    // 11  dip
+  [0.90, 'stand', 'stand',  0],      // 12  return, and round again
 ];
-function takeLAt(seconds) {                                  // the pose `seconds` into the emote: a smooth curve through the key frames
+function takeLAt(seconds) {                                  // the pose `seconds` into the emote: between two of the key frames
   const F = TAKE_L_FRAMES, n = F.length, hands = THREE.MathUtils.smoothstep(seconds / TAKE_L.raise, 0, 1);
-  if (seconds < TAKE_L.raise) return { hands, right: 0, left: 0, lean: 0, height: 0 };
+  if (seconds < TAKE_L.raise) return { hands, left: TAKE_L_LEGS.stand, right: TAKE_L_LEGS.stand, lean: 0 };
   const u = (seconds - TAKE_L.raise) % 1;
   let i = n - 1; while (i > 0 && F[i][0] > u) i--;
-  const t0 = F[i][0], t1 = i + 1 < n ? F[i + 1][0] : 1, k = (u - t0) / (t1 - t0);
-  const at = (j, c) => F[(j + n) % n][c];
-  const curve = c => { const a = at(i - 1, c), b = at(i, c), d = at(i + 1, c), e = at(i + 2, c);       // (Catmull-Rom: it does not stop at each key)
-    return 0.5 * (2 * b + (d - a) * k + (2 * a - 5 * b + 4 * d - e) * k * k + (3 * b - a - 3 * d + e) * k * k * k); };
-  return { hands, right: Math.max(0, curve(1)), left: Math.max(0, curve(2)), lean: curve(3), height: curve(4) };
+  const a = F[i], b = F[(i + 1) % n], t1 = i + 1 < n ? b[0] : 1, raw = (u - a[0]) / (t1 - a[0]);
+  const k = THREE.MathUtils.lerp(raw, raw * raw * (3 - 2 * raw), 0.5);       // (it reaches every frame exactly, easing a little)
+  const mix = c => TAKE_L_LEGS[a[c]].map((v, j) => v + (TAKE_L_LEGS[b[c]][j] - v) * k);
+  return { hands, left: mix(1), right: mix(2), lean: a[3] + (b[3] - a[3]) * k };
 }
 function poseTakeL(mesh, root, seconds) {
-  const r = mesh._rig, P = takeLAt(seconds), mirror = ([x, y, z, bend]) => [x, -y, -z, bend], lerp = THREE.MathUtils.lerp;
-  const E = new THREE.Euler(), Q = new THREE.Quaternion();
-  const turn = (joint, rest, steps) => { joint.quaternion.setFromEuler(E.set(rest[0], rest[1], rest[2])); for (const [to, w] of steps) joint.quaternion.slerp(Q.setFromEuler(E.set(to[0], to[1], to[2])), w); };
-  const dip = Math.max(0, -P.height), lean = P.lean * TAKE_L.lean;               // (positive leans toward the screen's left)
-  for (const [s, arm, elbow, leg, knee, foot] of [[-1, r.armL, r.elbowL, r.legL, r.kneeL, r.footL], [1, r.armR, r.elbowR, r.legR, r.kneeR, r.footR]]) {
-    const held = s < 0 ? TAKE_L.up : TAKE_L.across, high = s < 0 ? TAKE_L.kick : mirror(TAKE_L.kick), kick = s < 0 ? P.right : P.left;
-    turn(arm, [0, 0, s * 0.08], [[held, P.hands]]);                              // up they go, and there they stay
+  const r = mesh._rig, P = takeLAt(seconds), lerp = THREE.MathUtils.lerp;
+  const E = new THREE.Euler(), Q = new THREE.Quaternion(), down = new THREE.Vector3(0, -1, 0);
+  // start from a body standing straight, whatever the walk or the weapon stance left
+  for (const part of root.children) { if (part._baseY !== undefined) part.position.y = part._baseY; if (part._stanceBaseZ !== undefined) part.position.z = part._stanceBaseZ; }
+  for (const j of [r.torso, r.neck, r.head, r.pelvis, r.wristL, r.wristR]) j?.rotation.set(0, 0, 0);
+  if (r.gearBody) r.gearBody.rotation.x = 0;
+  let reach = 0;                                             // how far below the hips the lower foot hangs
+  for (const [s, arm, elbow, leg, knee, foot, pose] of [[-1, r.armL, r.elbowL, r.legL, r.kneeL, r.footL, P.left], [1, r.armR, r.elbowR, r.legR, r.kneeR, r.footR, P.right]]) {
+    const held = s < 0 ? TAKE_L.up : TAKE_L.across;
+    arm.quaternion.setFromEuler(E.set(0, 0, s * 0.08)).slerp(Q.setFromEuler(E.set(held[0], held[1], held[2])), P.hands);   // up they go, and there they stay
     elbow.rotation.set(lerp(-0.18, held[3], P.hands), 0, 0);
-    // the leg not kicking bends to dip (foot flat, under the hip) and stands upright under the leaning body
-    const stands = 1 - Math.min(1, kick), bend = Math.acos(1 - dip / 0.53) * stands;
-    turn(leg, [-bend, 0, s * 0.05 - lean * stands], [[high, kick]]);
-    knee.rotation.set(lerp(2 * bend, high[3], Math.min(1, kick)), 0, 0);
-    foot.rotation.set(lerp(-bend, -0.25, Math.min(1, kick)), 0, 0);
+    const thigh = new THREE.Vector3(s * pose[0], pose[1], pose[2]).normalize(), shin = new THREE.Vector3(s * pose[3], pose[4], pose[5]).normalize();
+    thigh.lerp(down, 1 - P.hands).normalize(); shin.lerp(down, 1 - P.hands).normalize();      // into the stance as the hands go up
+    const hipTurn = new THREE.Quaternion().setFromUnitVectors(down, thigh);
+    const shinTurn = new THREE.Quaternion().setFromUnitVectors(thigh, shin).multiply(hipTurn);
+    leg.quaternion.copy(hipTurn);
+    knee.quaternion.copy(hipTurn).invert().multiply(shinTurn);
+    foot.quaternion.copy(shinTurn).invert().slerp(Q.identity(), pose[6]);                     // flat on the floor; in the air it goes with the shin
+    reach = Math.max(reach, -thigh.y * BODY.thigh - shin.y * BODY.shin);
   }
-  r.wristL.rotation.set(0, 0, 0); r.wristR.rotation.set(0, 0, 0); r.head.rotation.x = 0;
-  root.rotation.z = lean;
-  root.position.y = Math.max(0, P.height) - dip + Math.sin(Math.abs(lean)) * 0.147;   // (a lean would sink the standing foot)
+  root.position.y = reach - (BODY.thigh + BODY.shin);        // the standing foot stays on the floor, always
+  emoteUpperBody(mesh, root, 0, -TAKE_L.lean * P.lean * P.hands, BODY.waist);
   // the L itself: a finger and thumb at the end of the left forearm (the sharp-edged skins hide their hands), upright and the right way
   // round to whoever is watching
   if (!mesh._emoteLs) {
