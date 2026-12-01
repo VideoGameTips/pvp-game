@@ -58718,7 +58718,7 @@ const EMOTES = [
   { id: 'bow',       name: 'Bow',           duration: 3000, rarity: 'Common', key: 'KeyO', view: { turn: 0.9, drop: 0.1 } },
   { id: 'heart',     name: 'Heart Hands',   duration: 3500, rarity: 'Rare',   key: 'KeyH' },
   { id: 'jumping_jacks', name: 'Jumping Jacks', duration: 5000, rarity: 'Common', key: 'KeyK' },
-  { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 } },
+  { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 }, archived: true },   // (Andy: still not right)
   { id: 'katana_combo', name: 'Katana Combo', duration: 5200, rarity: 'Rare', key: 'KeyC', view: { turn: 0.25, drop: -0.25 } },
   { id: 'emo_laugh', name: 'Emo Mode', duration: 8100, rarity: 'Rare', key: 'KeyE', view: { turn: 0, drop: 0.25 } },
 ];

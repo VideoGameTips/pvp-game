@@ -1803,7 +1803,8 @@ if (ok && process.argv.includes('--emotes')) {
       if (keyBoundTo('freecam') !== 'Digit0') issues.push('default controls wrong');
       if (EMOTES_ARCHIVED || keyBoundTo('emotes') !== 'KeyQ' || keyBoundTo('missilecam') !== 'KeyJ') issues.push('Q should be the emote wheel and J the missile camera');
       startEmote('moonwalk'); if (SOCIAL_VIEW.mode) { issues.push('an unknown emote started'); stopSocialView(); }
-      if (EMOTE_WHEEL.length !== 24 || new Set(EMOTE_WHEEL.map(e => e.key)).size !== 24 || EMOTE_WHEEL.some(e => !e.key || e.key === 'KeyQ')) issues.push('the wheel should have 24 emotes, each with its own key');
+      startEmote('windmill'); if (SOCIAL_VIEW.mode) { issues.push('the archived breakdance started'); stopSocialView(); }
+      if (EMOTE_WHEEL.length !== 23 || new Set(EMOTE_WHEEL.map(e => e.key)).size !== 23 || EMOTE_WHEEL.some(e => !e.key || e.key === 'KeyQ')) issues.push('the wheel should have 23 emotes, each with its own key');
       for (const e of EMOTES) {
         animateCharacterMesh(mesh, .016, 0);
         const before = mesh._rig.armL.rotation.clone(), beforeR = mesh._rig.armR.rotation.clone(), beforeHead = mesh._rig.head.rotation.clone();
@@ -1840,9 +1841,10 @@ if (ok && process.argv.includes('--emotes')) {
   move({ emote: '__proto__' });
   if (player.emote !== null || player.emoteUntil !== 0) throw new Error('invalid emote accepted');
   move({ emote: 'moonwalk' }); if (player.emote !== null) throw new Error('an unknown emote got through');
+  move({ emote: 'windmill' }); if (player.emote !== null) throw new Error('the archived breakdance got through');
   player.dead = true; move({ emote: 'take_l' });
   if (player.emote !== null) throw new Error('dead player can start emotes');
-  for (const id of ['wave', 'nod', 'shake', 'salute', 'point', 'shrug', 'clap', 'sit', 'lie_down', 'cheer', 'laugh', 'thumbs_up', 'victory', 'shuffle', 'backflip', 'dab', 'facepalm', 'bow', 'heart', 'jumping_jacks', 'windmill', 'katana_combo', 'emo_laugh']) {
+  for (const id of ['wave', 'nod', 'shake', 'salute', 'point', 'shrug', 'clap', 'sit', 'lie_down', 'cheer', 'laugh', 'thumbs_up', 'victory', 'shuffle', 'backflip', 'dab', 'facepalm', 'bow', 'heart', 'jumping_jacks', 'katana_combo', 'emo_laugh']) {
     player.dead = false; move({ emote: id }); if (player.emote !== id) throw new Error('the server drops ' + id);
   }
   player.dead = true;
