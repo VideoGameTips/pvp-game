@@ -58721,7 +58721,7 @@ const EMOTES = [
   { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 }, archived: true },   // (Andy: still not right)
   { id: 'katana_combo', name: 'Katana Combo', duration: 5200, rarity: 'Rare', key: 'KeyC', view: { turn: 0.25, drop: -0.25 } },
   { id: 'emo_laugh', name: 'Emo Mode', duration: 8100, rarity: 'Rare', key: 'KeyE', view: { turn: 0, drop: 0.25 } },
-  { id: 'storm', name: 'Depression Storm', duration: 8800, rarity: 'Rare', key: 'KeyT', view: { turn: 0, drop: -0.35 } },
+  { id: 'storm', name: 'Depression Storm', duration: 10700, rarity: 'Rare', key: 'KeyT', view: { turn: 0, drop: -0.35 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -59316,7 +59316,8 @@ function poseLaugh(mesh, root, seconds) {
 // seconds; the emote plays 2.8 times slower.
 // sink and lean: how folded the body is; legs swing, knee, spread; plant: hands to the floor, reach: how far out; red/blue: where the hands
 // go otherwise; lift: metres up; cloud/fade: the cloud's size and how solid; raft: the puff under them; rain, dark, strike: the weather
-const STORM = { slow: 2.8, bones: [1.535, 1.605], strikes: [1.49, 1.63] };
+const STORM = { slow: 2.8, middle: [0.88, 1.94, 4.6], bones: [1.553, 1.582], strikes: [1.49, 1.63] };   // (the cloud and the lightning, sheet 0.88-1.94, play 4.6 times slower than the sheet, the rest 2.8)
+const stormSheetTime = t => { const [from, to, pace] = STORM.middle, a = from * STORM.slow, b = a + (to - from) * pace; return t < a ? t / STORM.slow : t < b ? from + (t - a) / pace : to + (t - b) / STORM.slow; };
 const STORM_DOWN = { Lh: -1.85, Lk: 1.35, Lz: 0.32, Rh: -1.75, Rk: 1.25, Rz: 0.32 };       // sitting, feet out in front
 const STORM_UP = { Lh: 0, Lk: 0, Lz: 0.06, Rh: 0, Rk: 0, Rz: 0.06 };
 const STORM_KEYS = [
@@ -59384,7 +59385,7 @@ function buildStorm(mesh) {
   return S;
 }
 function poseStorm(mesh, root, seconds) {
-  const r = mesh._rig, s = seconds / STORM.slow, P = emoteKeys(STORM_KEYS, s), W = emoteKeys(STORM_SKY, s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
+  const r = mesh._rig, s = stormSheetTime(seconds), P = emoteKeys(STORM_KEYS, s), W = emoteKeys(STORM_SKY, s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
   const S = mesh._emoteStorm || (mesh._emoteStorm = buildStorm(mesh));
   const jolt = n => (stormNoise(Math.floor(seconds * 24) + n) - 0.5) * P.shake;
   for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh, P.Lk, P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh, P.Rk, P.Rz]]) {
