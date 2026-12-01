@@ -58862,7 +58862,7 @@ const TAKE_L = {
   up:     [-1.92,  1.13, -0.30, -1.15],     // left shoulder x y z, elbow: the L hand at the forehead
   across: [-0.88, -1.00, -0.32, -1.40],     // right shoulder x y z, elbow: the free arm across the chest
   lean:   0.17,                             // about 10 degrees
-  rise:   0.09,                             // metres the body lifts at the top of each kick
+  rise:   0.23,                             // metres the body lifts at the top of each kick
   raise:  0.25,                             // seconds to get the hands up; the beat starts after that
 };
 // a leg: [thigh out, up, forward,  shin out, up, forward]
