@@ -58718,7 +58718,7 @@ const EMOTES = [
   { id: 'bow',       name: 'Bow',           duration: 3000, rarity: 'Common', key: 'KeyO', view: { turn: 0.9, drop: 0.1 } },
   { id: 'heart',     name: 'Heart Hands',   duration: 3500, rarity: 'Rare',   key: 'KeyH' },
   { id: 'jumping_jacks', name: 'Jumping Jacks', duration: 5000, rarity: 'Common', key: 'KeyK' },
-  { id: 'windmill',  name: 'Breakdance',    duration: 3900, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 } },
+  { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -58973,7 +58973,7 @@ function emoteUpperBody(mesh, root, pitch, roll, y) {         // chest, head and
 // 🌀 BREAKDANCE (WINDMILL), from Andy's colour-coded "Emote Analysis" sheet, copied frame by frame: for each of the 36 frames, where the
 // body, the head, both feet and both hands are as you look at it (metres: x to the right, y up). The emote glides from frame to frame and
 // works out the 3D pose that puts every part on its spot: crouch, hand plant, round on the hands with the legs wide, back to standing.
-const WINDMILL = { step: 0.1, end: 3.75, headClear: 0.16, legs: 1.28 };  // seconds per sheet frame, when it is standing again, the gap under the chin (m), how big the legs grow in the spin
+const WINDMILL = { step: 0.18, end: 6.45, headClear: 0.16, legs: 1.28 };  // seconds per sheet frame, when it is standing again, the gap under the chin (m), how big the legs grow in the spin
 // [body x y, head x y, left leg x y, right leg x y, left hand x y, right hand x y, head toward you (1) or behind (-1), straight spinning legs]
 const WM_STAND = [0, 1.01, 0, 1.54, -0.15, -0.02, 0.15, -0.02, -0.43, 0.68, 0.43, 0.68, 0, 0];
 const WM_FRAMES = [
