@@ -58970,50 +58970,54 @@ function emoteUpperBody(mesh, root, pitch, roll, y) {         // chest, head and
   const worn = root.children.filter(c => !named.includes(c) && !legs.includes(c) && !c.isSprite && !c.isSkinnedMesh && c.position.y > BODY.waist + 0.05);
   for (const part of [...named, ...worn]) if (part) emoteTurnAbout(part, q, y);
 }
-// 🌀 BREAKDANCE (WINDMILL), from Andy's "Emote Analysis" sheet, copied frame by frame: crouch, hand plant, then the body held up on the
-// hands with the legs wide, swinging round, and a push back up. Every one of the 36 frames is a key pose in the viewer's own terms (x to
-// the right, y up, z toward the watcher); the emote glides from each to the next. The head never touches the floor.
+// 🌀 BREAKDANCE (WINDMILL), from Andy's colour-coded "Emote Analysis" sheet, copied frame by frame: for each of the 36 frames, where the
+// body, the head, both feet and both hands are as you look at it (metres: x to the right, y up). The emote glides from frame to frame and
+// works out the 3D pose that puts every part on its spot: crouch, hand plant, round on the hands with the legs wide, back to standing.
 const WINDMILL = { step: 0.1, end: 3.75, headClear: 0.16, legs: 1.28 };  // seconds per sheet frame, when it is standing again, the gap under the chin (m), how big the legs grow in the spin
-// a floor pose: hips, the way the spine runs from them, each leg (thigh, shin), where each hand is, and the head from the shoulders
-const wmPose = (H, spine, thighL, shinL, thighR, shinR, handL, handR, head) => ({ H, spine, thighL, shinL, thighR, shinR, handL, handR, head });
-function wmSpin(left, right, under, high = 0.8) {            // a windmill frame: the two legs' angles on screen (0 right, 90 up), and which way the hands are under the body
-  const rad = Math.PI / 180, c = Math.cos(under * rad), leg = a => [Math.cos(a * rad), Math.sin(a * rad), 0.1];
-  const x = -c * 0.05, hx = x + c * 0.4;                   // (hips toward the watcher, shoulders and head behind them: the legs are what you see)
-  return wmPose([x, high, 0.22], [c * 0.45, -0.34, -0.82], leg(left), leg(left), leg(right), leg(right), [hx - 0.06, 0.04, 0.24], [hx + 0.06, 0.04, 0.24], [c * 0.15, 0.17, -0.14]);
-}
-const wmCrouch = (high, spine, tz, hand, handY, head = [0, 0.31, 0.12]) =>
-  wmPose([0, high, -0.18], spine, [-0.45, -0.45, tz], [-0.12, -0.75, -0.65], [0.45, -0.45, tz], [0.12, -0.75, -0.65], [-hand, handY, 0.42], [hand, handY, 0.42], head);
-const WM_STAND = wmPose([0, 0.617, 0], [0, 1, 0], [0, -1, 0], [0, -1, 0], [0, -1, 0], [0, -1, 0], [-0.43, 0.68, 0.02], [0.43, 0.68, 0.02], [0, 0.33, 0]);
+// [body x y, head x y, left leg x y, right leg x y, left hand x y, right hand x y, head toward you (1) or behind (-1), straight spinning legs]
+const WM_STAND = [0, 1.01, 0, 1.54, -0.15, -0.02, 0.15, -0.02, -0.43, 0.68, 0.43, 0.68, 0, 0];
 const WM_FRAMES = [
-  WM_STAND,                                                                                                                        //  1 start
-  wmPose([0, 0.42, -0.15], [0.1, 0.65, 0.75], [-0.35, -0.3, 0.85], [-0.1, -0.95, -0.3], [0.25, -0.8, 0.5], [0.1, -0.45, -0.9], [-0.15, 0.45, 0.55], [0.46, 0.05, 0.35], [0, 0.31, 0.12]),  //  2 crouch
-  wmCrouch(0.32, [0, 0.45, 0.9], 0.8, 0.52, 0.05),                                                                                  //  3 lower
-  wmPose([0, 0.46, -0.3], [0, 0.5, 0.87], [-0.3, -0.75, -0.55], [-0.15, -0.8, -0.55], [0.3, -0.75, -0.55], [0.15, -0.8, -0.55], [-0.54, 0.04, 0.4], [0.54, 0.04, 0.4], [0, 0.33, 0.12]),  //  4 hand plant
-  wmPose([0.05, 0.56, -0.1], [0.55, -0.1, 0.83], [-0.75, 0.65, 0], [-0.75, 0.65, 0], [0.95, 0, 0.1], [0.95, 0, 0.1], [0.15, 0.05, 0.35], [0.6, 0.05, 0.25], [0.15, 0.28, 0.2]),            //  5 kick out
-  wmPose([0, 0.46, -0.1], [-0.5, 0, 0.87], [-0.25, -0.7, 0.55], [-0.1, -0.95, 0.1], [1, 0.15, 0], [1, 0.15, 0], [-0.65, 0.05, 0.3], [-0.05, 0.05, 0.4], [-0.1, 0.3, 0.2]),                 //  6 both hands
-  wmPose([0.15, 0.38, -0.1], [-0.4, -0.02, 0.9], [0.7, -0.35, 0.35], [0.9, -0.2, 0], [0.95, -0.15, 0], [0.95, -0.15, 0], [-0.7, 0.05, 0.25], [-0.2, 0.05, 0.45], [-0.05, 0.34, 0.15]),  //  7 shoulder
-  wmPose([-0.1, 0.4, 0], [0.9, 0.02, 0.35], [-0.95, -0.25, 0], [-0.95, -0.25, 0], [-0.45, -0.7, 0.4], [-0.8, -0.5, 0], [0.2, 0.05, 0.35], [0.7, 0.05, 0.15], [0.15, 0.32, 0.1]),      //  8 roll
-  wmSpin(190, 50, 295, 0.62), wmSpin(178, 42, 270), wmSpin(115, 3, 215), wmSpin(125, 3, 270), wmSpin(112, -8, 265),                 //  9-13
-  wmSpin(80, -40, 200), wmSpin(170, 45, 275), wmSpin(145, 22, 265), wmSpin(142, 25, 278), wmSpin(185, 100, 340),                    // 14-18
-  wmSpin(175, 62, 285), wmSpin(160, 28, 275), wmSpin(138, 10, 215), wmSpin(163, 36, 280), wmSpin(122, 8, 230),                      // 19-23
-  wmSpin(192, 70, 300), wmSpin(152, 28, 270), wmSpin(158, 25, 270), wmSpin(118, -3, 250), wmSpin(142, 18, 265),                     // 24-28
-  wmSpin(28, 12, 240, 0.66), wmSpin(105, 215, 345), wmSpin(65, 175, 290), wmSpin(-35, 125, 215), wmSpin(225, 62, 330),               // 29-33
-  wmPose([0, 0.42, 0], [-0.85, 0.35, -0.15], [-0.5, -0.45, 0.75], [-0.15, -0.75, -0.65], [0.5, -0.45, 0.75], [0.15, -0.75, -0.65], [-0.48, 0.05, 0.4], [0.5, 0.38, 0.4], [0.05, 0.31, 0.15]), // 34 exit
-  wmCrouch(0.5, [0, 0.75, 0.66], 0.7, 0.46, 0.4),                                                                                   // 35 push up
-  wmCrouch(0.38, [0, 0.6, 0.8], 0.77, 0.5, 0.06),                                                                                   // 36 ready
+  WM_STAND,                                                                // 1
+  [-0.128, 0.57, -0.1, 0.969, -0.413, 0.057, 0.014, 0.057, -0.698, 0.086, 0.385, 0.057, 0.6, 0],   // 2
+  [-0.171, 0.541, -0.028, 0.827, -0.656, 0.228, -0.086, 0.228, -0.599, 0.057, 0.57, 0.143, 0.6, 0],   // 3
+  [-0.057, 0.593, 0.086, 0.992, -0.684, 0.148, 0.029, 0.051, -0.656, 0.165, 0.53, 0.108, 0.6, 0],   // 4
+  [0, 0.678, 0.314, 0.764, -0.941, 0.935, -0.171, 0.336, 0.2, 0.034, 0.541, 0.479, 1, 1],   // 5
+  [-0.128, 0.707, -0.328, 0.45, -1.04, 1.163, 0.784, 0.707, -0.043, 0.023, 0.214, 0.764, 1, 1],   // 6
+  [0, 0.673, 0.427, 0.872, -1.083, 1.1, -0.998, 0.958, 0.228, 0.029, 0.57, 0.502, 1, 1],   // 7
+  [0.014, 0.73, -0.356, 0.473, 0.299, 1.585, -0.841, 0.616, 0.47, 0.017, 0.299, 0.445, 1, 1],   // 8
+  [0.029, 0.73, 0.257, 0.473, 0.798, 1.442, -1.083, 1.072, -0.086, 0.046, 0, 0.131, 1, 1],   // 9
+  [0.014, 0.684, 0.47, 0.416, 0.271, 1.539, -0.983, 0.684, 0.185, 0.074, -0.356, 0.485, 1, 1],   // 10
+  [-0.057, 0.684, -0.2, 0.741, 0.912, 0.644, -0.484, 1.51, 0, 0.074, -0.542, 0.285, -1, 1],   // 11
+  [0.029, 0.684, 0.285, 0.416, 0.741, 1.311, -0.969, 0.713, 0.114, 0.074, 0, 0.2, 1, 1],   // 12
+  [0, 0.678, -0.314, 0.507, 0.77, 1.305, -0.77, 0.849, 0.114, 0.023, 0.057, 0.393, 1, 1],   // 13
+  [0.014, 0.678, -0.014, 0.849, 0.071, 1.505, -0.784, 0.832, 0.071, 0.023, 0.841, 0.479, -1, 1],   // 14
+  [0, 0.678, -0.399, 0.65, 0.798, 1.191, -0.599, 1.22, 0.057, 0.023, -0.029, 0.707, 1, 1],   // 15
+  [0.014, 0.644, 0.47, 0.713, -0.185, 1.556, -0.784, 0.302, 0.128, 0.046, 0.299, 0.388, 1, 1],   // 16
+  [0, 0.73, 0.2, 0.502, 0.855, 1.214, -0.969, 1.214, 0.171, 0.017, 0.057, 0.673, 1, 1],   // 17
+  [0, 0.673, 0.399, 0.73, -0.029, 1.385, -0.941, 0.388, -0.086, 0.046, -0.029, 0.131, 1, 1],   // 18
+  [-0.228, 0.798, -0.171, 1.214, 0.798, 0.827, -1.054, 0.285, 0.057, 0.941, -0.171, 0.416, 1, 1],   // 19
+  [-0.057, 0.827, -0.114, 0.541, 0.598, 1.425, -1.111, 1.054, 0, 0.171, -0.171, 0.627, 1, 1],   // 20
+  [0.014, 0.798, 0.499, 0.998, -0.698, 0.884, -0.983, 1.14, 0.299, 0.171, 0.385, 0.684, 1, 1],   // 21
+  [0.014, 0.707, 0.47, 0.536, 0.271, 1.562, -0.983, 0.707, 0.1, 0.125, -0.271, 0.564, 1, 1],   // 22
+  [0.029, 0.678, 0, 0.564, 0.57, 1.419, -0.827, 0.764, 0.228, 0.194, 0.143, 0.137, 1, 1],   // 23
+  [0.071, 0.707, 0.413, 0.507, 0.499, 1.562, -0.841, 0.878, 0.1, 0.148, -0.328, 0.593, 1, 1],   // 24
+  [-0.057, 0.758, -0.285, 0.473, 0.912, 0.587, -0.171, 1.585, -0.057, 0.16, -0.427, 0.234, 1, 1],   // 25
+  [0.014, 0.844, -0.128, 0.502, 0.755, 1.385, -0.955, 1.1, 0.043, 0.257, 0.1, 0.143, 1, 1],   // 26
+  [-0.086, 0.844, -0.485, 0.958, 0.941, 1.129, -0.029, 0.131, -0.029, 0.302, 0.057, 0.73, 1, 1],   // 27
+  [0.043, 0.827, 0.47, 0.884, -0.185, 1.596, -0.698, 0.257, 0.271, 0.644, -0.043, 0.285, 1, 1],   // 28
+  [-0.043, 0.827, -0.1, 1.197, 0.898, 0.884, -0.755, 0.228, 0.242, 0.986, -0.128, 0.416, 1, 1],   // 29
+  [0.1, 0.77, 0.527, 0.627, 0.738, 0.684, -0.926, 0.912, 0.282, 0.171, 0.299, 0.969, 1, 1],   // 30
+  [0.043, 0.593, 0.071, 0.992, -0.214, 0.205, 0.242, 0.205, -0.385, 0.194, 0.738, 0.251, 0.6, 0],   // 31
+  [0.057, 0.593, 0.057, 0.992, -0.2, 0.165, 0.257, 0.194, -0.456, 0.222, 0.667, 0.222, 0.6, 0],   // 32
+  [0.071, 0.593, 0.185, 0.935, -0.128, 0.194, 0.271, 0.194, -0.356, 0.222, 0.641, 0.194, 0.6, 0],   // 33
+  [0.128, 0.673, 0.185, 0.872, -0.1, 0.131, 0.311, 0.16, -0.47, 0.302, 0.71, 0.188, 0.6, 0],   // 34
+  [0.143, 0.73, 0.143, 1.243, -0.085, 0.103, 0.371, 0.103, -0.484, 0.616, 0.638, 0.445, 0.3, 0],   // 35
+  WM_STAND,                                                                // 36
 ];
-function wmAt(t) {                                           // the pose at time t: a smooth curve through the frames, then up to standing
-  const n = WM_FRAMES.length, last = (n - 1) * WINDMILL.step, at = i => i >= n ? WM_STAND : WM_FRAMES[Math.max(0, i)];
-  let i, k;
-  if (t < last) { i = Math.floor(t / WINDMILL.step); k = t / WINDMILL.step - i; }
-  else { i = n - 1; k = THREE.MathUtils.smoothstep((t - last) / (WINDMILL.end - last), 0, 1); }
-  const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2), out = {}, turning = ['spine', 'thighL', 'shinL', 'thighR', 'shinR'];
-  for (const key in b) {
-    if (!turning.includes(key)) { out[key] = b[key].map((v, j) => 0.5 * (2 * v + (c[key][j] - a[key][j]) * k + (2 * a[key][j] - 5 * v + 4 * c[key][j] - d[key][j]) * k * k + (3 * v - a[key][j] - 3 * c[key][j] + d[key][j]) * k * k * k)); continue; }
-    const from = new THREE.Vector3(...b[key]).normalize(), to = new THREE.Vector3(...c[key]).normalize();
-    out[key] = from.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(from.clone(), to), k)).toArray();
-  }
-  return out;
+function wmAt(t) {                                           // the numbers at time t: a smooth curve through the frames
+  const n = WM_FRAMES.length, last = (n - 1) * WINDMILL.step, at = i => WM_FRAMES[THREE.MathUtils.clamp(i, 0, n - 1)];
+  const i = Math.floor(Math.min(t, last) / WINDMILL.step), k = Math.min(t, last) / WINDMILL.step - i, a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+  return b.map((v, j) => 0.5 * (2 * v + (c[j] - a[j]) * k + (2 * a[j] - 5 * v + 4 * c[j] - d[j]) * k * k + (3 * v - a[j] - 3 * c[j] + d[j]) * k * k * k));
 }
 function emoteLowest(mesh, objects) {                        // the lowest point of everything that shows in `objects`, from the actor's feet
   mesh.updateWorldMatrix(true, true);
@@ -59022,40 +59026,56 @@ function emoteLowest(mesh, objects) {                        // the lowest point
     low = Math.min(low, box.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)).min.y); });
   return Number.isFinite(low) ? low : 0;
 }
+function emoteReach(from, to, first, second, pole) {          // a two-part limb from `from` to `to`, its middle joint pushed toward `pole`: [first part's direction, second's]
+  const way = to.clone().sub(from), d = THREE.MathUtils.clamp(way.length(), Math.abs(first - second) + 0.001, first + second - 0.001), dir = way.normalize();
+  const out = pole.addScaledVector(dir, -pole.dot(dir)).normalize(), bend = Math.acos(THREE.MathUtils.clamp((first * first + d * d - second * second) / (2 * first * d), -1, 1));
+  const u = dir.clone().multiplyScalar(Math.cos(bend)).addScaledVector(out, Math.sin(bend));
+  return [u, dir.clone().multiplyScalar(d).addScaledVector(u, -first).normalize()];
+}
 function poseWindmill(mesh, root, t) {
-  const r = mesh._rig, P = wmAt(t), V = a => new THREE.Vector3(...a), up = V([0, 1, 0]), down = V([0, -1, 0]);
-  const H = V(P.H), turn = new THREE.Quaternion().setFromUnitVectors(up, V(P.spine).normalize()), onTorso = p => p.clone().sub(V([0, BODY.hip, 0])).applyQuaternion(turn).add(H);
-  // the trunk and everything worn on it move as one piece
+  const r = mesh._rig, P = wmAt(t), clamp = THREE.MathUtils.clamp, V = (x, y, z) => new THREE.Vector3(x, y, z), down = V(0, -1, 0);
+  const [cx, cy, hx, hy, , , , , , , , , side, spinning] = P, wide = clamp(spinning, 0, 1);
+  // the body points from its middle to the head; whatever of that distance the picture does not show goes toward you (or away)
+  const head = V(hx - cx, hy - cy, 0), seen = Math.hypot(head.x, head.y);
+  if (seen > 0.68) head.multiplyScalar(0.68 / seen); else head.z = clamp(side, -1, 1) * Math.sqrt(Math.max(0, 0.53 * 0.53 - seen * seen));
+  const spine = head.clone().normalize(), turn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), spine), middle = V(cx, cy, 0);
+  const hips = middle.clone().addScaledVector(spine, -0.39), onTorso = p => p.clone().sub(V(0, BODY.hip, 0)).applyQuaternion(turn).add(hips);
   const limbs = [r.head, r.armL, r.armR, r.legL, r.legR];
   for (const part of root.children) if (!limbs.includes(part)) { part.position.copy(onTorso(part.position)); part.quaternion.premultiply(turn); }
-  for (const [s, leg, knee, foot, thighTo, shinTo] of [[-1, r.legL, r.kneeL, r.footL, P.thighL, P.shinL], [1, r.legR, r.kneeR, r.footR, P.thighR, P.shinR]]) {
-    const thigh = V(thighTo).normalize(), shin = V(shinTo).normalize();
-    const hip = new THREE.Quaternion().setFromUnitVectors(down, thigh), low = new THREE.Quaternion().setFromUnitVectors(thigh, shin).multiply(hip);
-    leg.position.copy(onTorso(leg.position)); leg.quaternion.copy(hip); knee.quaternion.copy(hip).invert().multiply(low); foot.rotation.set(0, 0, 0);
-  }
-  const grow = 1 + (WINDMILL.legs - 1) * THREE.MathUtils.smoothstep(t, 0.3, 0.8) * (1 - THREE.MathUtils.smoothstep(t, 3.2, 3.5));   // (the sheet's legs are long: they are the show)
-  for (const leg of [r.legL, r.legR]) leg.scale.setScalar(grow);
+  const grow = 1 + (WINDMILL.legs - 1) * wide;                // (the sheet's legs are long: they are the show)
   mesh._emoteScaled = [r.legL, r.legR];
-  for (const [s, arm, elbow, handTo] of [[-1, r.armL, r.elbowL, P.handL], [1, r.armR, r.elbowR, P.handR]]) {   // two-bone reach from wherever the shoulder is now
-    arm.position.copy(onTorso(arm.position));
-    const upper = BODY.upperArm, fore = r.foreReach || 0.3, to = V(handTo).sub(arm.position);
-    const d = THREE.MathUtils.clamp(to.length(), Math.abs(upper - fore) + 0.001, upper + fore - 0.001), dir = to.normalize(), pole = V([s, 0, -0.25]).applyQuaternion(turn);
-    const out = pole.addScaledVector(dir, -pole.dot(dir)).normalize(), bend = Math.acos(THREE.MathUtils.clamp((upper * upper + d * d - fore * fore) / (2 * upper * d), -1, 1));
-    const u = dir.clone().multiplyScalar(Math.cos(bend)).addScaledVector(out, Math.sin(bend)), f = dir.clone().multiplyScalar(d).addScaledVector(u, -upper).normalize();
-    const z = f.clone().addScaledVector(u, -f.dot(u)); if (z.lengthSq() < 1e-6) z.copy(out).negate(); z.normalize();
+  for (const [s, leg, knee, foot, j] of [[-1, r.legL, r.kneeL, r.footL, 4], [1, r.legR, r.kneeR, r.footR, 6]]) {
+    // spinning, each leg sprouts from the middle of the body, straight toward where the picture has its foot
+    const away = V(P[j] - cx, P[j + 1] - cy, 0), far = away.length(); away.normalize();
+    leg.position.copy(onTorso(leg.position)).lerp(middle.clone().addScaledVector(away, 0.12), wide); leg.scale.setScalar(grow);
+    const to = V(P[j], P[j + 1] + 0.05, clamp(leg.position.z, -0.15, 0.15));
+    const [bentThigh, bentShin] = emoteReach(leg.position, to, BODY.thigh, BODY.shin + BODY.bootH, V(s * 0.35, 0, 1));
+    // what the picture does not show of the straight leg's length comes toward you
+    const long = 0.76, shown = Math.max(0, far - 0.12), out = away.clone().multiplyScalar(shown);
+    out.z = Math.min(0.45, Math.sqrt(Math.max(0, long * long - shown * shown))); out.normalize();
+    const turnTo = (a, b) => a.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(a.clone(), b), wide));
+    const thigh = turnTo(bentThigh, out), shin = turnTo(bentShin, out);
+    const hip = new THREE.Quaternion().setFromUnitVectors(down, thigh), low = new THREE.Quaternion().setFromUnitVectors(thigh, shin).multiply(hip);
+    leg.quaternion.copy(hip); knee.quaternion.copy(hip).invert().multiply(low); foot.rotation.set(0, 0, 0);
+  }
+  for (const [s, arm, elbow, j] of [[-1, r.armL, r.elbowL, 8], [1, r.armR, r.elbowR, 10]]) {
+    const toward = V(P[j] - cx, P[j + 1] - cy, 0);           // (never a full step out from a hand that is right by the middle: it would jump across)
+    arm.position.copy(onTorso(arm.position)).lerp(middle.clone().addScaledVector(toward, Math.min(0.25, 0.17 / (toward.length() + 1e-6))), wide);
+    const [u, f] = emoteReach(arm.position, V(P[j], P[j + 1] + 0.03, THREE.MathUtils.lerp(0.2 * Math.min(1, t * 8, (WINDMILL.end - t) * 4), -0.24, wide)), BODY.upperArm, r.foreReach || 0.3, V(s, 0, -0.3).lerp(V(0, 0, -1), wide));   // (spinning, elbows bend away from you: that never flips)
+    const z = f.clone().addScaledVector(u, -f.dot(u)); if (z.lengthSq() < 1e-6) z.set(0, 0, 1); z.normalize();
     const y = u.clone().negate();
     arm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
     elbow.rotation.set(-u.angleTo(f), 0, 0);
   }
-  const neck = onTorso(V([0, BODY.shoulder, 0]));
-  r.head.position.copy(neck).add(V(P.head)); r.head.quaternion.slerp(turn, 0.15);                          // it stays looking out at you
+  r.head.position.copy(middle).add(head);
+  r.head.quaternion.setFromAxisAngle(V(0, 0, 1), clamp(Math.atan2(-head.x, Math.abs(head.y) + 0.25) * 0.5, -0.6, 0.6));   // it looks out at you, tipped the way it hangs
   // whatever holds the body up touches the floor, and the head is kept clear of it
   root.position.set(0, 0, 0);
   root.position.y = -emoteLowest(mesh, root.children.filter(c => c !== r.head));
-  const gap = emoteLowest(mesh, [r.head]);
-  if (gap < WINDMILL.headClear) r.head.position.y += (WINDMILL.headClear - gap) * THREE.MathUtils.smoothstep(t, 0, 0.1) * (1 - THREE.MathUtils.smoothstep(t, WINDMILL.end - 0.1, WINDMILL.end));
+  const gap = emoteLowest(mesh, [r.head]), held = THREE.MathUtils.smoothstep(t, 0, 0.1) * (1 - THREE.MathUtils.smoothstep(t, WINDMILL.end - 0.35, WINDMILL.end - 0.1));
+  if (gap < WINDMILL.headClear) r.head.position.y += (WINDMILL.headClear - gap) * held;
   r.hitHeadOff = r.head.position.y + root.position.y; r.hitHeadZ = r.head.position.z;                      // shots meet the body where it is drawn
-  const chest = onTorso(V([0, BODY.waist + 0.2, 0])); r.hitBodyOff = chest.y + root.position.y; r.hitBodyZ = chest.z;
+  r.hitBodyOff = middle.y + root.position.y; r.hitBodyZ = middle.z;
 }
 function poseEmotePack(mesh, root, def, t) {
   const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, TAU = Math.PI * 2, sin = Math.sin;
