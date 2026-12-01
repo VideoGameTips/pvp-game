@@ -58721,6 +58721,7 @@ const EMOTES = [
   { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 }, archived: true },   // (Andy: still not right)
   { id: 'katana_combo', name: 'Katana Combo', duration: 5200, rarity: 'Rare', key: 'KeyC', view: { turn: 0.25, drop: -0.25 } },
   { id: 'emo_laugh', name: 'Emo Mode', duration: 8100, rarity: 'Rare', key: 'KeyE', view: { turn: 0, drop: 0.25 } },
+  { id: 'storm', name: 'Depression Storm', duration: 8800, rarity: 'Rare', key: 'KeyT', view: { turn: 0, drop: -0.35 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -58943,7 +58944,8 @@ function restoreEmotePose(mesh) {
   if (mesh._emoteThumb) mesh._emoteThumb.visible = false;
   if (mesh._emoteHeart) mesh._emoteHeart.visible = false;
   for (const part of mesh._emoteScaled || []) part.scale.setScalar(1);
-  for (const prop of [mesh._emoteKatana, ...(mesh._emoteArcs || []), mesh._emoteFinger, ...(mesh._emoteHaHa || [])]) if (prop) prop.visible = false;
+  for (const prop of [mesh._emoteKatana, ...(mesh._emoteArcs || []), mesh._emoteFinger, ...(mesh._emoteHaHa || []), ...(mesh._emoteStorm?.all || [])]) if (prop) prop.visible = false;
+  if (mesh._emoteRoot) mesh._emoteRoot.visible = true;                // (the skeleton blink hides the body)
 }
 // 🕺 EMOTE PACK 1, from Andy's guide: a pose for the signature moment, eased in from standing, looped, and eased back out. Arms are
 // placed by where the hand has to be (two-bone reach), so every skin's arm gets there whatever its length. Body space: feet at 0,
@@ -59309,6 +59311,135 @@ function poseLaugh(mesh, root, seconds) {
   });
   r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
 }
+// ⛈️ DEPRESSION STORM, from Andy's "Extreme Depression" sheet: sags into a hunched heap, a rain cloud gathers over them and lifts them up,
+// lightning strikes (a blink of skeleton), the cloud fades and they sink back, shake their head and stay slumped. Times are the SHEET's
+// seconds; the emote plays 2.8 times slower.
+// sink and lean: how folded the body is; legs swing, knee, spread; plant: hands to the floor, reach: how far out; red/blue: where the hands
+// go otherwise; lift: metres up; cloud/fade: the cloud's size and how solid; raft: the puff under them; rain, dark, strike: the weather
+const STORM = { slow: 2.8, bones: [1.535, 1.605], strikes: [1.49, 1.63] };
+const STORM_DOWN = { Lh: -1.85, Lk: 1.35, Lz: 0.32, Rh: -1.75, Rk: 1.25, Rz: 0.32 };       // sitting, feet out in front
+const STORM_UP = { Lh: 0, Lk: 0, Lz: 0.06, Rh: 0, Rk: 0, Rz: 0.06 };
+const STORM_KEYS = [
+  [0.00, Object.assign({ yaw: 0, lean: 0, head: 0, turn: 0, plant: 0, reach: 0, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], lift: 0, shake: 0 }, STORM_UP)],
+  [0.06, { yaw: -5, lean: 0.12, head: 0.2 }],
+  [0.13, { lean: 0.3, head: 0.35, Lh: -0.55, Lk: 0.85, Rh: -0.45, Rk: 0.75, plant: 0.25 }],
+  [0.19, { yaw: -28, head: 0.5, Lh: -1.3, Lk: 1.35, Rh: -1.2, Rk: 1.25, plant: 0.65 }],
+  [0.28, Object.assign({ lean: 0.5, plant: 1, reach: 0.18 }, STORM_DOWN)],
+  [0.44, { yaw: -42, lean: 0.8, head: 0.55, reach: 0.35 }],
+  [0.52, { lean: 0.42, head: 0.5, reach: 0.12 }],                                                                  // gathers up for a moment...
+  [0.63, { lean: 0.85, head: 0.6, reach: 0.3 }],
+  [0.73, { lean: 1.28, head: 0.45, reach: 0.5, Lz: 0.42, Rz: 0.42 }],                                              // ...and goes all the way down
+  [0.90, { lean: 1.24, head: 0.45 }],
+  [1.06, { yaw: -26, lean: 0.9, head: 0.55, reach: 0.3, lift: 0 }],
+  [1.28, { yaw: 0, lean: 0.55, head: 0.5, lift: 0.72, plant: 0.9 }],                                               // up on the cloud
+  [1.40, { lean: 0.35, head: 0.2, lift: 0.6, plant: 0.4, red: [-0.68, 0.74, 0.22], blue: [0.68, 0.74, 0.22], Lh: -1.1, Lk: 1.4, Rh: -1.0, Rk: 1.3, shake: 0 }],
+  [1.50, { lean: -0.16, head: -0.35, lift: 0.5, plant: 0, red: [-0.9, 0.95, 0.12], blue: [0.9, 0.95, 0.12], Lh: -0.2, Lk: 0.35, Lz: 0.25, Rh: 0.1, Rk: 0.2, Rz: 0.25, shake: 1 }],
+  [1.57, { lean: 0, head: 0, red: [-0.78, 0.8, 0.08], blue: [0.78, 0.8, 0.08], Lh: 0, Lk: 0, Lz: 0.12, Rh: 0, Rk: 0, Rz: 0.12 }],
+  [1.63, { lean: -0.38, head: -0.3, red: [-0.85, 1.2, 0.0], blue: [0.75, 0.7, 0.3], Lh: -0.9, Lk: 1.0, Rh: -0.3, Rk: 0.9, shake: 1 }],
+  [1.75, { lean: 0.35, head: 0.35, lift: 0.4, plant: 0.4, shake: 0.35 }],
+  [1.94, Object.assign({ yaw: -28, lean: 0.6, head: 0.55, lift: 0, plant: 1, reach: 0.2, shake: 0 }, STORM_DOWN)],
+  [2.06, { yaw: -46, lean: 1.2, head: 0.5, reach: 0.48, Lz: 0.42, Rz: 0.42 }],
+  [2.19, { lean: 1.22, head: 0.5 }],
+  [2.31, { lean: 0.48, head: 0.5, reach: 0.15, Lz: 0.32, Rz: 0.32 }],                                              // a slow push up
+  [2.38, { turn: -0.5 }],
+  [2.44, { turn: 0.5 }],
+  [2.50, { turn: -0.32, head: 0.65, lean: 0.55 }],
+  [2.62, { yaw: -48, turn: 0, lean: 1.02, head: 0.55, reach: 0.42 }],
+  [2.78, { lean: 0.98 }],
+  [2.86, { yaw: -48, lean: 1.12, head: 0.5 }],                                                                              // a long sigh
+  [3.00, { yaw: -36, lean: 0.75, head: 0.65, reach: 0.22, lift: 0 }],
+  [3.14, Object.assign({ yaw: 0, lean: 0, head: 0, turn: 0, plant: 0, reach: 0, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], lift: 0, shake: 0 }, STORM_UP)],
+];
+const STORM_SKY = [                                          // the weather, on its own track
+  [0.00, { cloud: 0, fade: 1, raft: 0, rain: 0, dark: 0, strike: 0 }],
+  [0.78, { cloud: 0 }], [0.86, { rain: 0 }], [0.96, { cloud: 1 }], [1.04, { rain: 0.6 }], [1.10, { raft: 0 }], [1.18, { dark: 0 }], [1.26, { raft: 1, rain: 1 }],
+  [1.38, { dark: 1, strike: 0 }], [1.45, { strike: 0.45 }], [1.50, { strike: 1 }], [1.55, { strike: 0.15 }], [1.63, { strike: 1 }], [1.70, { strike: 0.2, raft: 1 }], [1.76, { strike: 0, rain: 0.9 }],
+  [1.84, { fade: 1, dark: 0.55 }], [1.92, { raft: 0 }], [2.04, { fade: 0, rain: 0.35 }], [2.24, { rain: 0 }],
+  [3.14, { cloud: 1, fade: 0, raft: 0, rain: 0, dark: 0.5, strike: 0 }],
+];
+const stormNoise = n => { const x = Math.sin(n * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };    // the same weather on every screen
+function buildStorm(mesh) {
+  const S = { cloudMat: new THREE.MeshLambertMaterial({ color: 0x9a90c8, transparent: true, flatShading: true }), glow: [] };
+  const puff = (group, mat, x, y, z, r, flat = 0.72) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat); m.position.set(x, y, z); m.scale.y = flat; m.raycast = () => {}; group.add(m); };
+  S.cloud = new THREE.Group(); S.raft = new THREE.Group();
+  for (const [x, y, z, r] of [[0, 0.12, 0, 0.55], [-0.6, 0, 0.08, 0.42], [0.62, 0.02, -0.05, 0.44], [-1.02, -0.08, -0.05, 0.28], [1.04, -0.08, 0.06, 0.28], [-0.28, 0.3, -0.1, 0.36], [0.34, 0.28, 0.12, 0.34], [0, -0.05, 0.36, 0.34], [0.1, 0, -0.38, 0.34]]) puff(S.cloud, S.cloudMat, x, y, z, r);
+  for (const [x, z, r] of [[0, 0, 0.5], [-0.52, 0.05, 0.34], [0.54, -0.03, 0.34], [-0.2, 0.34, 0.28], [0.24, -0.34, 0.28]]) puff(S.raft, S.cloudMat, x, 0, z, r, 0.5);
+  S.rain = new THREE.InstancedMesh(new THREE.BoxGeometry(0.014, 0.26, 0.014), new THREE.MeshBasicMaterial({ color: 0xb8c4ff, transparent: true, opacity: 0.6, depthWrite: false }), 130);
+  S.rain.frustumCulled = false; S.rain.raycast = () => {};
+  const lit = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const rod = new THREE.BoxGeometry(1, 1, 1), violet = lit(0xa44cff, 0.95), white = lit(0xf4e4ff, 1);
+  S.bolts = [0, 1, 2].map(() => Array.from({ length: 7 }, () => { const a = new THREE.Mesh(rod, violet), b = new THREE.Mesh(rod, white); a.raycast = b.raycast = () => {}; a.add(b); b.scale.set(0.36, 1, 0.36); return a; }));
+  S.halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 2), lit(0x8a2cff, 0.4)); S.pool = new THREE.Mesh(new THREE.CircleGeometry(1.35, 32), lit(0x7a24e8, 0.5)); S.pool.rotation.x = -Math.PI / 2;
+  S.halo.raycast = S.pool.raycast = () => {};
+  // the skeleton: a ghost of each body part with its bones in it, laid over the body for the blink the lightning lets you see through them
+  const r = mesh._rig, ghost = lit(0x2a8cff, 0.35), bone = new THREE.MeshBasicMaterial({ color: 0xeafaff }), socket = new THREE.MeshBasicMaterial({ color: 0x06263c });
+  const box = (group, mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.raycast = () => {}; m.userData.noSmooth = true; group.add(m); };
+  const upper = BODY.upperArm, fore = r.foreReach || 0.3, thigh = BODY.thigh, shin = BODY.shin + BODY.bootH;
+  const limb = (part, long, wide) => { const g = new THREE.Group(); box(g, ghost, wide, long, wide, 0, -long / 2, 0); box(g, bone, 0.045, long * 0.86, 0.045, 0, -long / 2, 0.01); for (const y of [-0.03, -long + 0.03]) box(g, bone, 0.1, 0.065, 0.075, 0, y, 0.01); return [part, g]; };
+  const skull = new THREE.Group(); box(skull, ghost, 0.47, 0.47, 0.47, 0, 0, 0); box(skull, bone, 0.3, 0.26, 0.28, 0, 0.04, 0); box(skull, bone, 0.2, 0.09, 0.22, 0, -0.14, 0.02); for (const x of [-0.07, 0.07]) box(skull, socket, 0.08, 0.075, 0.02, x, 0.04, 0.15);
+  const cage = new THREE.Group(); box(cage, ghost, 0.55, 0.66, 0.3, 0, 0, 0); box(cage, bone, 0.05, 0.64, 0.05, 0, 0, 0.02); for (let i = 0; i < 4; i++) box(cage, bone, 0.42 - i * 0.045, 0.036, 0.2, 0, 0.23 - i * 0.12, 0.03); box(cage, bone, 0.32, 0.08, 0.14, 0, -0.29, 0.02);
+  S.skeleton = [[r.head, skull], [r.torso, cage], limb(r.armL, upper, 0.2), limb(r.elbowL, fore, 0.18), limb(r.armR, upper, 0.2), limb(r.elbowR, fore, 0.18), limb(r.legL, thigh, 0.22), limb(r.kneeL, shin, 0.21), limb(r.legR, thigh, 0.22), limb(r.kneeR, shin, 0.21)];
+  S.all = [S.cloud, S.raft, S.rain, S.halo, S.pool, ...S.bolts.flat(), ...S.skeleton.map(p => p[1])];
+  for (const o of S.all) { o.visible = false; mesh.add(o); }
+  return S;
+}
+function poseStorm(mesh, root, seconds) {
+  const r = mesh._rig, s = seconds / STORM.slow, P = emoteKeys(STORM_KEYS, s), W = emoteKeys(STORM_SKY, s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
+  const S = mesh._emoteStorm || (mesh._emoteStorm = buildStorm(mesh));
+  const jolt = n => (stormNoise(Math.floor(seconds * 24) + n) - 0.5) * P.shake;
+  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh, P.Lk, P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh, P.Rk, P.Rz]]) {
+    leg.rotation.set(hip + 0.12 * jolt(side + 3), 0, side * out); knee.rotation.set(Math.max(0, bend), 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.7), 0, -side * out * 0.7);
+  }
+  const breath = 0.018 * Math.sin(seconds * 2.4);
+  emoteUpperBody(mesh, root, P.lean + breath + 0.1 * jolt(1), 0.1 * jolt(2), BODY.waist);
+  emoteTurnAbout(r.head, new THREE.Quaternion().setFromEuler(new THREE.Euler(P.head, P.turn, 0, 'YXZ')), r.headPivot || BODY.torsoTop);
+  for (const [side, arm, spot] of [[-1, r.armL, V(P.red0, P.red1, P.red2)], [1, r.armR, V(P.blue0, P.blue1, P.blue2)]]) {
+    const floor = V(arm.position.x * 0.85, arm.position.y - 0.56 + P.reach * 0.35, arm.position.z + 0.14 + P.reach * 0.7);
+    emoteArmTo(r, side, spot.lerp(floor, clamp(P.plant, 0, 1)).add(V(0.08 * jolt(side + 7), 0.08 * jolt(side + 9), 0)), V(side * 0.45, -0.25, -1));
+  }
+  root.rotation.y = THREE.MathUtils.degToRad(P.yaw); root.position.set(0.05 * jolt(11), 0, 0.05 * jolt(12));
+  const feetDown = -emoteLowest(mesh, [root]), up = P.lift + (P.lift > 0.2 ? 0.04 * Math.sin(seconds * 3.1) : 0);
+  root.position.y = feetDown + up;
+  // the weather
+  const high = 2.55 + up * 0.7, size = clamp(W.cloud, 0, 1), solid = clamp(W.fade, 0, 1), strike = clamp(W.strike, 0, 1), flick = strike > 0.35 && stormNoise(Math.floor(seconds * 18)) > 0.25;
+  const tint = new THREE.Color(0xa49ad4).lerp(new THREE.Color(0x3e3a5c), clamp(W.dark, 0, 1));
+  S.cloudMat.color.copy(tint); S.cloudMat.emissive.setHex(0x6a1ec8).multiplyScalar(flick ? strike * 0.8 : 0.08 * W.dark); S.cloudMat.opacity = solid * clamp(size * 3, 0, 1);
+  S.cloud.visible = size > 0.02 && solid > 0.02; S.cloud.position.set(0, high, 0); S.cloud.scale.setScalar((0.2 + 0.8 * size) * (1 + 0.025 * Math.sin(seconds * 2)));
+  const raft = clamp(W.raft, 0, 1) * solid; S.raft.visible = raft > 0.02; S.raft.position.set(0, Math.max(0.16, up - 0.14), 0); S.raft.scale.setScalar(0.3 + 0.7 * raft);
+  S.rain.visible = W.rain > 0.02;
+  if (S.rain.visible) {
+    const drop = new THREE.Object3D(), many = Math.round(S.rain.instanceMatrix.count * clamp(W.rain, 0, 1));
+    for (let i = 0; i < S.rain.instanceMatrix.count; i++) {
+      const a = stormNoise(i) * Math.PI * 2, far = 0.25 + Math.sqrt(stormNoise(i + 200)) * 1.0, fall = (seconds * (1.5 + stormNoise(i + 400) * 0.6) + stormNoise(i + 600)) % 1;
+      drop.position.set(Math.cos(a) * far, 0.13 + (high - 0.45) * (1 - fall), Math.sin(a) * far * 0.6); drop.scale.setScalar(i < many ? 1 : 0); drop.updateMatrix(); S.rain.setMatrixAt(i, drop.matrix);
+    }
+    S.rain.instanceMatrix.needsUpdate = true;
+  }
+  // bolts: two flickering at the cloud's edges once it is dark, and the big one onto them at each strike
+  const beat = Math.floor(seconds * 14);
+  S.bolts.forEach((pieces, b) => {
+    const onThem = b === 2, shown = onThem ? flick : S.cloud.visible && W.rain > 0.5 && (flick || stormNoise(beat * 3 + b) > 0.84);
+    const top = V(onThem ? 0 : (b ? 0.8 : -0.8), high - 0.3, onThem ? 0.1 : 0.15), end = onThem ? V(0, up + 0.75, 0.15) : V((b ? 1.05 : -1.05), 0.5 + stormNoise(beat + b) * 0.5, 0.2);
+    let last = top.clone();
+    pieces.forEach((piece, i) => {
+      const k = (i + 1) / pieces.length, next = top.clone().lerp(end, k);
+      if (i < pieces.length - 1) next.add(V((stormNoise(beat * 11 + b * 7 + i) - 0.5) * 0.46, (stormNoise(beat * 13 + i) - 0.5) * 0.1, (stormNoise(beat * 17 + i) - 0.5) * 0.2));
+      const along = next.clone().sub(last), wide = (onThem ? 0.085 : 0.045) * (1 - 0.55 * k);
+      piece.visible = shown; piece.position.copy(last).addScaledVector(along, 0.5); piece.scale.set(wide, along.length() * 1.06, wide); piece.quaternion.setFromUnitVectors(V(0, 1, 0), along.normalize()); last = next;
+    });
+  });
+  S.halo.visible = strike > 0.3; S.halo.position.set(0, up + 0.65, 0); S.halo.material.opacity = 0.34 * strike * (flick ? 1 : 0.55); S.halo.scale.set(1, 1.15, 0.9);
+  S.pool.visible = strike > 0.1; S.pool.position.set(0, 0.025, 0); S.pool.material.opacity = 0.4 * strike;
+  const bones = s >= STORM.bones[0] && s < STORM.bones[1];
+  if (bones) { mesh.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(mesh.matrixWorld).invert(); for (const [part, group] of S.skeleton) { new THREE.Matrix4().multiplyMatrices(inv, part.matrixWorld).decompose(group.position, group.quaternion, group.scale); group.visible = true; } }
+  else for (const [, group] of S.skeleton) group.visible = false;
+  root.visible = !bones;
+  // the thunder, once for each strike, for the one doing it
+  const before = mesh._stormAt ?? s; mesh._stormAt = s;
+  if (mesh === SOCIAL_VIEW.actor && STORM.strikes.some(at => before < at && s >= at)) playEquipSound('thunder');
+  const head = r.head.position.clone().applyQuaternion(root.quaternion).add(root.position), chest = r.torso.position.clone().applyQuaternion(root.quaternion).add(root.position);
+  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
+}
 function poseEmotePack(mesh, root, def, t) {
   const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, TAU = Math.PI * 2, sin = Math.sin;
   const ease = def.ease || 0.28, k = S(t, 0, ease) * S(def.duration / 1000 - t, 0, ease);     // in from standing, and back to it
@@ -59442,6 +59573,8 @@ function poseEmotePack(mesh, root, def, t) {
     poseKatanaCombo(mesh, root, t);
   } else if (def.id === 'emo_laugh') {
     poseLaugh(mesh, root, t);
+  } else if (def.id === 'storm') {
+    poseStorm(mesh, root, t);
   }
   // The hand: a closed fist with the fingers' creases to the front, and a short thumb on the INNER edge of its top. (A lone upright
   // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
@@ -59551,7 +59684,7 @@ window.addEventListener('keydown', e => {
   }
   if (!SOCIAL_VIEW.mode) return;
   if (e.code === 'Escape') { stopSocialView(); return; }
-  if (SOCIAL_VIEW.mode === 'emote' && ['KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyB','KeyR','Digit1','Digit2','Digit3','Digit4'].includes(e.code)) { stopSocialView(); return; }
+  if (SOCIAL_VIEW.mode === 'emote' && !e.repeat && ['KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyB','KeyR','Digit1','Digit2','Digit3','Digit4'].includes(e.code)) { stopSocialView(); return; }
   keys[e.code] = true;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
