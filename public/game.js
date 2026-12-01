@@ -58855,52 +58855,44 @@ function playEmoteKey() {
   else openEmotes();
 }
 // 🕺 TAKE THE L, from Andy's "Emote Analysis" sheet: one hand makes the L at the forehead the whole time, the other arm stays bent across
-// the chest, and the legs take turns kicking out on a one-second beat. Each of the sheet's 12 frames is a key pose here, drawn as the
-// directions the thigh and shin point. One foot is ALWAYS on the floor (the body sits as high as the standing leg holds it, so it never
-// hops), and only the upper body tips, away from the kicking leg. Frames 1-6 kick the leg on the screen's left (armL / legL), frames 7-12
-// are the same moves with the other leg, as the sheet's "Lean Left" drawing shows.
+// the chest, and the legs take turns kicking out, one second for both. It is ONE continuous swing, never holding a pose: as one leg comes
+// down the other is already on its way up. The body rises with each kick and gives at the knees between them, and the upper body tips away
+// from the kicking leg. The first half kicks the leg on the screen's left (armL / legL), the second half the other.
 const TAKE_L = {
   up:     [-1.92,  1.13, -0.30, -1.15],     // left shoulder x y z, elbow: the L hand at the forehead
   across: [-0.88, -1.00, -0.32, -1.40],     // right shoulder x y z, elbow: the free arm across the chest
   lean:   0.17,                             // about 10 degrees
+  rise:   0.09,                             // metres the body lifts at the top of each kick
   raise:  0.25,                             // seconds to get the hands up; the beat starts after that
 };
-// a leg: [thigh out, up, forward,  shin out, up, forward,  foot off the floor 0..1]
+// a leg: [thigh out, up, forward,  shin out, up, forward]
 const TAKE_L_LEGS = {
-  stand: [0.25, -0.97, 0.03,  0.17, -0.985, -0.03,  0],    // the wide neutral stance
-  plant: [0.07, -1.00, 0.00,  0.05, -1.00,   0.00,  0],    // carrying the weight
-  up:    [0.46, -0.18, 0.87,  0.30, -0.95,   0.05,  1],    // knee up in front
-  kick:  [0.72,  0.00, 0.69,  0.98,  0.08,   0.18,  1],    // the peak: out to the side, shin level
-  kick2: [0.72, -0.12, 0.69,  0.98, -0.10,   0.16,  1],    // the second peak sits a touch lower
-  back:  [0.42, -0.44, 0.79,  0.24, -0.97,   0.00,  1],    // on the way down
-  dipA:  [0.28, -0.62, 0.73,  0.10, -0.93,  -0.36,  0],    // the dips: both knees give, both feet down
-  dipB:  [0.36, -0.80, 0.48,  0.16, -0.70,  -0.70,  0],
-  small: [0.30, -0.78, 0.55,  0.16, -0.98,  -0.10,  0.5],  // the little knee lift before the loop
+  stand: [0.25, -0.97, 0.03,  0.17, -0.985, -0.03],    // the wide stance
+  plant: [0.07, -1.00, 0.00,  0.05, -1.00,   0.00],    // carrying the weight
+  up:    [0.46, -0.20, 0.86,  0.30, -0.95,   0.05],    // knee up in front, half way
+  kick:  [0.72, -0.04, 0.69,  0.98,  0.02,   0.18],    // the peak: out to the side, shin level
+  dip:   [0.32, -0.80, 0.50,  0.14, -0.90,  -0.40],    // knees giving between kicks
 };
-// the sheet's 12 frames: [time in the 1.0 s cycle, screen-left leg, screen-right leg, lean (+1 = the left leg is kicking)]
-const TAKE_L_FRAMES = [
-  [0.00, 'stand', 'stand',  0],      //  1  prep (neutral)
-  [0.08, 'up',    'plant',  0.5],    //  2  hop up, the first kick begins
-  [0.16, 'kick',  'plant',  1],      //  3  kick, peak
-  [0.24, 'back',  'plant',  0.5],    //  4  kick, return
-  [0.32, 'stand', 'stand',  0],      //  5  land
-  [0.40, 'dipA',  'dipB',   0],      //  6  dip
-  [0.50, 'plant', 'up',    -0.5],    //  7  hop up, the other kick begins
-  [0.58, 'plant', 'kick2', -1],      //  8  kick, peak
-  [0.66, 'dipB',  'dipA',  -0.4],    //  9  kick, return
-  [0.74, 'stand', 'stand',  0],      // 10  land
-  [0.82, 'plant', 'small', -0.2],    // 11  dip
-  [0.90, 'stand', 'stand',  0],      // 12  return, and round again
-];
-function takeLAt(seconds) {                                  // the pose `seconds` into the emote: between two of the key frames
-  const F = TAKE_L_FRAMES, n = F.length, hands = THREE.MathUtils.smoothstep(seconds / TAKE_L.raise, 0, 1);
-  if (seconds < TAKE_L.raise) return { hands, left: TAKE_L_LEGS.stand, right: TAKE_L_LEGS.stand, lean: 0 };
-  const u = (seconds - TAKE_L.raise) % 1;
-  let i = n - 1; while (i > 0 && F[i][0] > u) i--;
-  const a = F[i], b = F[(i + 1) % n], t1 = i + 1 < n ? b[0] : 1, raw = (u - a[0]) / (t1 - a[0]);
-  const k = THREE.MathUtils.lerp(raw, raw * raw * (3 - 2 * raw), 0.5);       // (it reaches every frame exactly, easing a little)
-  const mix = c => TAKE_L_LEGS[a[c]].map((v, j) => v + (TAKE_L_LEGS[b[c]][j] - v) * k);
-  return { hands, left: mix(1), right: mix(2), lean: a[3] + (b[3] - a[3]) * k };
+// the kicking leg: stance -> knee up -> kick (and back the same way), one smooth curve through all three
+const takeLPath = w => TAKE_L_LEGS.stand.map((rest, j) => rest * 2 * (w - 0.5) * (w - 1) - TAKE_L_LEGS.up[j] * 4 * w * (w - 1) + TAKE_L_LEGS.kick[j] * 2 * w * (w - 0.5));
+let takeLLengths = null;                                    // how far the foot has travelled at 40 points along that curve
+function takeLAlong(s) {                                    // the point on the curve that is `s` (0..1) of the foot's way: even speed
+  if (!takeLLengths) {
+    const foot = w => { const a = takeLPath(w); return new THREE.Vector3(a[0], a[1], a[2]).normalize().multiplyScalar(BODY.thigh).add(new THREE.Vector3(a[3], a[4], a[5]).normalize().multiplyScalar(BODY.shin)); };
+    takeLLengths = [0]; for (let i = 1, last = foot(0); i <= 40; i++) { const now = foot(i / 40); takeLLengths.push(takeLLengths[i - 1] + now.distanceTo(last)); last = now; }
+  }
+  const D = takeLLengths, want = s * D[40]; let i = 1; while (i < 40 && D[i] < want) i++;
+  return (i - 1 + (want - D[i - 1]) / (D[i] - D[i - 1])) / 40;
+}
+function takeLAt(seconds) {                                  // the pose `seconds` into the emote
+  const L = TAKE_L_LEGS, lerp = THREE.MathUtils.lerp, hands = THREE.MathUtils.smoothstep(seconds / TAKE_L.raise, 0, 1);
+  const beat = Math.max(0, seconds - TAKE_L.raise), swing = Math.sin(beat * Math.PI * 2);   // + first leg, - second
+  const p = (beat % 0.5) / 0.5, size = takeLAlong(0.9 * (1 - Math.abs(2 * p - 1)) + 0.1 * Math.sin(Math.PI * p));   // out and back, barely slowing at the top
+  const first = beat % 1 < 0.5, kl = first ? size : 0, kr = first ? 0 : size, give = 0.3 * (1 - Math.abs(swing));
+  const leg = (own, other) => L.stand.map((rest, j) => {   // kicking: along the curve; standing: in under the body
+    return lerp(own > 0 ? takeLPath(own)[j] : lerp(rest, L.plant[j], other), L.dip[j], give * (1 - own));
+  }).concat(Math.min(1, own * 3));                           // (last: how far the foot is off the floor)
+  return { hands, left: leg(kl, kr), right: leg(kr, kl), lean: swing, rise: TAKE_L.rise * Math.abs(swing) };
 }
 function poseTakeL(mesh, root, seconds) {
   const r = mesh._rig, P = takeLAt(seconds), lerp = THREE.MathUtils.lerp;
@@ -58923,7 +58915,7 @@ function poseTakeL(mesh, root, seconds) {
     foot.quaternion.copy(shinTurn).invert().slerp(Q.identity(), pose[6]);                     // flat on the floor; in the air it goes with the shin
     reach = Math.max(reach, -thigh.y * BODY.thigh - shin.y * BODY.shin);
   }
-  root.position.y = reach - (BODY.thigh + BODY.shin);        // the standing foot stays on the floor, always
+  root.position.y = reach - (BODY.thigh + BODY.shin) + P.rise * P.hands;   // the legs set the height, plus the lift of the kick
   emoteUpperBody(mesh, root, 0, -TAKE_L.lean * P.lean * P.hands, BODY.waist);
   // the L itself: a finger and thumb at the end of the left forearm (the sharp-edged skins hide their hands), upright and the right way
   // round to whoever is watching
