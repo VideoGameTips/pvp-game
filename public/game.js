@@ -58718,6 +58718,7 @@ const EMOTES = [
   { id: 'bow',       name: 'Bow',           duration: 3000, rarity: 'Common', key: 'KeyO', view: { turn: 0.9, drop: 0.1 } },
   { id: 'heart',     name: 'Heart Hands',   duration: 3500, rarity: 'Rare',   key: 'KeyH' },
   { id: 'jumping_jacks', name: 'Jumping Jacks', duration: 5000, rarity: 'Common', key: 'KeyK' },
+  { id: 'windmill',  name: 'Breakdance',    duration: 4200, rarity: 'Rare',   key: 'KeyM', view: { turn: 0.5, drop: 0.5 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -58968,6 +58969,57 @@ function emoteUpperBody(mesh, root, pitch, roll, y) {         // chest, head and
   const worn = root.children.filter(c => !named.includes(c) && !legs.includes(c) && !c.isSprite && !c.isSkinnedMesh && c.position.y > BODY.waist + 0.05);
   for (const part of [...named, ...worn]) if (part) emoteTurnAbout(part, q, y);
 }
+// 🌀 BREAKDANCE (WINDMILL), from Andy's "Emote Analysis" sheet: crouch, plant the hands, drop onto the shoulders and spin with the legs
+// held straight and wide, then push back up. The spin is the body tipped head-down, turning about the upright axis while it rolls about
+// its own spine (so the chest faces up, then down), round the same spot: four turns at one steady speed, easing in and out. The body is
+// always set so its lowest point just touches the floor, so nothing sinks into it or hangs above it.
+const WINDMILL = { turns: 4, tip: 2.36, spread: 0.80, spinIn: [0.30, 0.75], spinOut: [3.15, 3.80] };
+function emoteLowest(mesh, root) {                           // the lowest point of everything that shows, measured from the actor's feet
+  mesh.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(mesh.matrixWorld).invert(), m = new THREE.Matrix4(), box = new THREE.Box3(); let low = Infinity;
+  root.traverseVisible(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    low = Math.min(low, box.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)).min.y); });
+  return Number.isFinite(low) ? low : 0;
+}
+function windmillSpin(t) {                                    // how far round: the speed ramps up, holds, ramps down, and lands facing front
+  const ramp = (a, b) => t <= a ? 0 : t < b ? (t - a) * (t - a) / (2 * (b - a)) : t - (a + b) / 2;
+  const [a, b] = WINDMILL.spinIn, [c, d] = WINDMILL.spinOut;
+  return Math.PI * 2 * WINDMILL.turns / ((c + d - a - b) / 2) * (ramp(a, b) - ramp(c, d));
+}
+function poseWindmill(mesh, root, t) {
+  const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  const parts = [...new Set([...root.children, r.elbowL, r.elbowR, r.kneeL, r.kneeR, r.footL, r.footR].filter(Boolean))];
+  const take = () => parts.map(p => [p.position.clone(), p.quaternion.clone()]);
+  const put = (a, b, w) => parts.forEach((p, i) => { p.position.lerpVectors(a[i][0], b[i][0], w); p.quaternion.slerpQuaternions(a[i][1], b[i][1], w); });
+  const stand = take(), spin = windmillSpin(t);
+  const low = S(t, 0.02, 0.24) * (1 - S(t, 3.88, 4.18)), down = S(t, 0.18, 0.72) * (1 - S(t, 3.34, 4.02));      // into the crouch, then into the spin
+  const body = new THREE.Quaternion().setFromAxisAngle(Y, spin).multiply(new THREE.Quaternion().setFromAxisAngle(Z, WINDMILL.tip)).multiply(new THREE.Quaternion().setFromAxisAngle(Y, spin));
+  // the crouch with both hands on the floor
+  for (const [leg, knee, foot] of [[r.legL, r.kneeL, r.footL], [r.legR, r.kneeR, r.footR]]) { leg.rotation.set(-1.75, 0, 0); knee.rotation.set(2.25, 0, 0); foot.rotation.set(-0.5, 0, 0); }
+  for (const [s, a, e] of [[-1, r.armL, r.elbowL], [1, r.armR, r.elbowR]]) { a.rotation.set(-1.45, 0, s * 0.22); e.rotation.set(-0.1, 0, 0); }
+  emoteUpperBody(mesh, root, 0.95, 0, BODY.waist);
+  const crouch = take();
+  // the windmill: straight legs in a wide V that scissors a little; the arms folded in, reaching for the floor while the chest faces it
+  put(stand, stand, 0);
+  const floorward = Math.max(0, -Z.clone().applyQuaternion(body).y), open = WINDMILL.spread + 0.1 * Math.sin(spin * 2);
+  for (const [s, leg, knee, foot, a, e] of [[-1, r.legL, r.kneeL, r.footL, r.armL, r.elbowL], [1, r.legR, r.kneeR, r.footR, r.armR, r.elbowR]]) {
+    leg.rotation.set(s * 0.22 * Math.sin(spin), 0, s * open); knee.rotation.set(0.08, 0, 0); foot.rotation.set(0, 0, 0);
+    a.rotation.set(L(-0.55, -1.5, floorward), 0, s * L(0.05, 0.45, floorward)); e.rotation.set(L(-1.75, -0.35, floorward), 0, 0);
+  }
+  emoteTurnAbout(r.head, new THREE.Quaternion().setFromAxisAngle(X, 0.45), r.headPivot || BODY.torsoTop);      // chin tucked
+  const mill = take();
+  put(stand, crouch, low);
+  parts.forEach((p, i) => { p.position.lerp(mill[i][0], down); p.quaternion.slerp(mill[i][1], down); });
+  root.quaternion.identity().slerp(body, down);
+  // the shoulders stay over the same spot, and whatever is lowest touches the floor
+  const pivot = new THREE.Vector3(0, BODY.shoulder, 0).applyQuaternion(root.quaternion);
+  root.position.set(-pivot.x * down, 0, -pivot.z * down);
+  root.position.y = -emoteLowest(mesh, root);
+  if (down > 0) for (const [off, z, y] of [['hitHeadOff', 'hitHeadZ', BODY.headY], ['hitBodyOff', 'hitBodyZ', BODY.waist + 0.2]]) {   // shots meet the body where it is drawn
+    const at = new THREE.Vector3(0, y, 0).applyQuaternion(root.quaternion).add(root.position);
+    r[off] = L(r[off], at.y, down); r[z] = L(r[z] || 0, at.z, down);
+  }
+}
 function poseEmotePack(mesh, root, def, t) {
   const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, TAU = Math.PI * 2, sin = Math.sin;
   const ease = def.ease || 0.28, k = S(t, 0, ease) * S(def.duration / 1000 - t, 0, ease);     // in from standing, and back to it
@@ -59095,6 +59147,8 @@ function poseEmotePack(mesh, root, def, t) {
       a.rotation.set(0, 0, s * (0.06 + 2.7 * open)); e.rotation.set(-0.1, 0, 0); leg.rotation.z = s * 0.34 * open; foot.rotation.z = -s * 0.34 * open;
     }
     root.position.y += k * (0.17 * Math.abs(sin(t * TAU * 1.5)) - 0.04 * open);
+  } else if (def.id === 'windmill') {
+    poseWindmill(mesh, root, t);
   }
   // The hand: a closed fist with the fingers' creases to the front, and a short thumb on the INNER edge of its top. (A lone upright
   // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
