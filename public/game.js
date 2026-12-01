@@ -58720,7 +58720,7 @@ const EMOTES = [
   { id: 'jumping_jacks', name: 'Jumping Jacks', duration: 5000, rarity: 'Common', key: 'KeyK' },
   { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 } },
   { id: 'katana_combo', name: 'Katana Combo', duration: 5200, rarity: 'Rare', key: 'KeyC', view: { turn: 0.25, drop: -0.25 } },
-  { id: 'emo_laugh', name: 'Emo Mode', duration: 5400, rarity: 'Rare', key: 'KeyE', view: { turn: 0, drop: 0.25 } },
+  { id: 'emo_laugh', name: 'Emo Mode', duration: 8100, rarity: 'Rare', key: 'KeyE', view: { turn: 0, drop: 0.25 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -59275,7 +59275,8 @@ function laughWord() {                                       // a little purple 
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const word = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); word.userData.sharedGeo = true; word.raycast = () => {}; return word;
 }
-function poseLaugh(mesh, root, t) {
+function poseLaugh(mesh, root, seconds) {
+  const t = seconds / 1.5;                                    // (all of it, the shaking and kicking too, one and a half times slower than first built)
   const r = mesh._rig, P = emoteKeys(LAUGH_KEYS, laughSheetTime(t)), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2;
   const ha = Math.sin(t * TAU * 4.6), kick = P.kick * Math.sin(t * TAU * 2.6);
   for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh + 0.45 * kick, P.Lk + 0.35 * P.kick * Math.sin(t * TAU * 2.6 + 1.3), P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh - 0.45 * kick, P.Rk - 0.35 * P.kick * Math.sin(t * TAU * 2.6 + 1.3), P.Rz]]) {
