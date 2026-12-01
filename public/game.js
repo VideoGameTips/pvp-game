@@ -58719,6 +58719,7 @@ const EMOTES = [
   { id: 'heart',     name: 'Heart Hands',   duration: 3500, rarity: 'Rare',   key: 'KeyH' },
   { id: 'jumping_jacks', name: 'Jumping Jacks', duration: 5000, rarity: 'Common', key: 'KeyK' },
   { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 } },
+  { id: 'katana_combo', name: 'Katana Combo', duration: 5200, rarity: 'Rare', key: 'KeyC', view: { turn: 0.25, drop: -0.25 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -58941,6 +58942,7 @@ function restoreEmotePose(mesh) {
   if (mesh._emoteThumb) mesh._emoteThumb.visible = false;
   if (mesh._emoteHeart) mesh._emoteHeart.visible = false;
   for (const part of mesh._emoteScaled || []) part.scale.setScalar(1);
+  for (const prop of [mesh._emoteKatana, ...(mesh._emoteArcs || [])]) if (prop) prop.visible = false;
 }
 // 🕺 EMOTE PACK 1, from Andy's guide: a pose for the signature moment, eased in from standing, looped, and eased back out. Arms are
 // placed by where the hand has to be (two-bone reach), so every skin's arm gets there whatever its length. Body space: feet at 0,
@@ -59077,6 +59079,139 @@ function poseWindmill(mesh, root, t) {
   r.hitHeadOff = r.head.position.y + root.position.y; r.hitHeadZ = r.head.position.z;                      // shots meet the body where it is drawn
   r.hitBodyOff = middle.y + root.position.y; r.hitBodyZ = middle.z;
 }
+// ⚔️ KATANA COMBO, from Andy's "Aerial Katana Combo" analysis sheet: draw, crouch and load, leap, a turn with three slashes in the air,
+// a spinning finisher, and a one-knee landing. Times below are the SHEET's seconds; the emote plays them slower so each move can be seen.
+// Every number glides from one key to the next (no snapping, no stop at a key); a key only lists what changes there.
+const KATANA = { slow: 1.8, pivot: 0.9 };
+// lift: metres off the floor; yaw: degrees turned; pitch/roll: the whole body's tip; lean/twist: the trunk; Lh Lk Lz / Rh Rk Rz: each leg's
+// swing (negative = forward), knee, spread; hand: the sword hand (x to the actor's left is negative, y up, z forward); blade: which way it
+// points; other: the free hand; two: 0..1 both hands on the grip; head: nod
+const KATANA_KEYS = [
+  [0.00, { lift: 0, yaw: 0, pitch: 0, roll: 0, lean: 0, twist: 0, Lh: 0, Lk: 0, Lz: 0.05, Rh: 0, Rk: 0, Rz: 0.05, hand: [-0.50, 0.74, 0.10], blade: [-0.2, -0.75, 0.62], other: [0.45, 0.68, 0.02], two: 0, head: 0 }],
+  [0.06, { Lh: -0.1, Lk: 1.7, Lz: 0.3, Rh: -1.35, Rk: 1.65, Rz: 0.35, lean: 0.45, hand: [-0.58, 0.85, 0.22], blade: [-0.92, -0.1, 0.38], other: [0.32, 0.82, 0.32] }],
+  [0.13, { Lh: -1.05, Lk: 1.8, Rh: -1.0, Rk: 1.75, lean: 0.4, twist: -0.5, hand: [-0.52, 0.82, -0.1], blade: [-0.5, 0.0, -0.86], two: 0.6 }],
+  [0.16, { hand: [-0.8, 1.3, 0.38], blade: [-0.55, 0.65, 0.5] }],
+  [0.19, { Lh: -0.3, Lk: 0.5, Rh: -0.2, Rk: 0.4, lean: -0.05, twist: 0, hand: [-0.22, 1.78, 0.18], blade: [-0.15, 0.95, -0.28], two: 1, head: -0.15 }],
+  [0.25, { Lh: -1.5, Lk: 2.35, Lz: 0.45, Rh: -1.45, Rk: 2.25, Rz: 0.45, lean: 0.55, hand: [-0.36, 0.86, 0.38], blade: [0.9, 0.05, 0.42], two: 0.4, head: 0 }],
+  [0.31, { Lh: -1.6, Lk: 2.1, Rh: 0.1, Rk: 1.8, lean: 0.7, twist: -0.6, hand: [-0.58, 0.8, -0.15], blade: [-0.35, 0.08, -0.93], other: [0.35, 0.75, 0.45], two: 0 }],
+  [0.38, { lift: 0.04, Lh: -1.0, Lk: 1.2, Rh: 0.35, Rk: 0.3, lean: 0.25, twist: -0.35, hand: [-0.6, 0.95, -0.15], blade: [-0.4, 0.2, -0.9], other: [0.42, 1.35, 0.35] }],
+  [0.44, { lift: 0.36, pitch: 0.2, Lh: -1.3, Lk: 1.7, Rh: 0.2, Rk: 1.1 }],
+  [0.50, { lift: 0.66, yaw: 0, Lh: -1.4, Lk: 1.8, Rh: -0.4, Rk: 1.4, hand: [-0.6, 1.2, -0.1] }],
+  [0.56, { lift: 0.86, yaw: 20, twist: 0, hand: [-0.82, 1.3, 0.18], blade: [-1, 0.05, 0.12], other: [0.68, 1.15, 0.1] }],
+  [0.63, { yaw: 80, hand: [-0.52, 1.55, 0.22], blade: [-0.5, 0.82, 0.15], two: 0.5 }],
+  [0.69, { lift: 1.1, yaw: 130, lean: 0.32, pitch: 0.18, hand: [-0.12, 1.08, 0.5], blade: [0.42, -0.62, 0.66], two: 1 }],            // slash 1, downward
+  [0.75, { hand: [-0.26, 1.72, 0.15], blade: [0, 1, -0.1], two: 0.3, lean: 0.1 }],
+  [0.81, { lift: 1.15, yaw: 190, twist: -0.45, Lh: -0.9, Lk: 0.7, Rh: 0.4, Rk: 1.4, hand: [-0.78, 1.15, 0.25], blade: [-0.96, 0, 0.28], lean: 0.05, two: 0 }],
+  [0.88, { twist: 0.6, hand: [0.05, 1.16, 0.52], blade: [0.95, 0.05, 0.3], two: 0.6 }],                                             // slash 2, across
+  [0.94, { yaw: 250, twist: 0.2, hand: [-0.22, 0.85, 0.36], blade: [0.62, -0.6, 0.5] }],
+  [1.00, { lift: 1.3, twist: -0.15, lean: -0.18, hand: [-0.46, 1.74, 0.3], blade: [-0.5, 0.85, 0.2], two: 1, head: -0.15 }],       // slash 3, upward
+  [1.06, { hand: [-0.72, 1.48, 0], blade: [-0.8, 0.5, -0.32], two: 0.2, lean: 0 }],
+  [1.13, { yaw: 335, pitch: 0.1, Lh: -1.2, Lk: 1.9, Rh: -1.0, Rk: 1.8, hand: [-0.82, 1.2, 0.12], blade: [-1, 0, 0.02], two: 0, head: 0 }],
+  [1.19, { lift: 1.4, yaw: 350, hand: [-0.66, 1.42, -0.15], blade: [-0.7, 0.35, -0.62] }],
+  [1.25, { Lh: -0.8, Lk: 1.0, Rh: -0.2, Rk: 1.4 }],
+  [1.31, { yaw: 360, Lh: -0.9, Lk: 1.2, Lz: 0.6, Rh: -0.9, Rk: 1.2, Rz: 0.6, hand: [-0.72, 0.95, 0.22], blade: [-0.8, -0.36, 0.5] }],
+  [1.38, { lift: 1.26, two: 0.3 }],
+  [1.44, { twist: -0.7, hand: [-0.56, 1.1, -0.2], blade: [-0.5, 0.2, -0.85], two: 0.6 }],
+  [1.50, { lift: 1.15, yaw: 375, roll: -0.12, twist: -0.8, hand: [-0.76, 1.25, -0.15], blade: [-0.76, 0.15, -0.64] }],
+  [1.56, { yaw: 435, twist: 0, pitch: 0.25, roll: -0.28, hand: [-0.82, 1.1, 0.2], blade: [-1, -0.05, 0.15], other: [0.7, 1.3, -0.1], two: 0 }],   // the spinning finisher
+  [1.63, { yaw: 525, roll: -0.4, lean: 0.2, Lh: -1.1, Lk: 0.9, Rh: -0.2, Rk: 1.3 }],
+  [1.69, { lift: 0.95, yaw: 615, roll: -0.36 }],
+  [1.75, { yaw: 678, roll: -0.12, hand: [-0.86, 1.2, 0.25], blade: [-0.9, 0.3, 0.36], lean: 0.1 }],
+  [1.81, { lift: 0.66, roll: 0, pitch: 0.1 }],
+  [1.88, { yaw: 718, lean: 0.3, hand: [-0.56, 0.96, 0.3], blade: [-0.52, -0.3, 0.8] }],
+  [1.94, { lift: 0.36, yaw: 720, pitch: 0, Lz: 0.35, Rz: 0.35 }],
+  [2.06, { lift: 0.16, hand: [-0.36, 1.62, 0.26], blade: [-0.2, 0.8, -0.56], two: 0.8 }],
+  [2.13, { Lh: -0.8, Lk: 1.4, Rh: -0.9, Rk: 1.2, hand: [-0.56, 1.0, 0.36], blade: [-0.72, -0.2, 0.66], two: 0 }],
+  [2.19, { lift: 0, Lh: 0.12, Lk: 1.75, Lz: 0.38, Rh: -1.62, Rk: 1.75, Rz: 0.55, lean: 0.6, hand: [-0.7, 0.6, 0.38], blade: [-0.96, -0.1, 0.27], other: [0.26, 0.55, 0.46], head: 0.2 }],   // touch down on one knee
+  [2.25, { lean: 0.75, head: 0.35 }],
+  [2.31, { lean: 0.74, head: 0.35 }],
+  [2.38, { lean: 0.5, head: -0.15 }],
+  [2.50, { lean: 0.36, head: -0.25, hand: [-0.84, 0.66, 0.3], blade: [-1, -0.03, 0.1] }],                                          // the finishing pose
+  [2.68, { yaw: 720, lift: 0, lean: 0.36, twist: 0, Lh: 0.12, Lk: 1.75, Lz: 0.38, Rh: -1.62, Rk: 1.75, Rz: 0.55, hand: [-0.84, 0.66, 0.3], blade: [-1, -0.03, 0.1], other: [0.26, 0.55, 0.46], head: -0.25, pitch: 0, roll: 0, two: 0 }],
+  [2.89, { yaw: 720, lift: 0, lean: 0, twist: 0, Lh: 0, Lk: 0, Lz: 0.05, Rh: 0, Rk: 0, Rz: 0.05, hand: [-0.50, 0.74, 0.10], blade: [-0.2, -0.75, 0.62], other: [0.45, 0.68, 0.02], head: 0, pitch: 0, roll: 0, two: 0 }],
+];
+// the purple arcs: [from, to (sheet s), how the ring lies (x, z tilt), where its head starts and how far it sweeps (radians), size]
+const KATANA_TRAILS = [
+  [0.64, 0.79, 0.15, 0, 2.7, -3.4, 1.0],                  // down across the front
+  [0.79, 0.94, -1.42, 0, 2.2, 3.8, 1.05],                 // flat, around
+  [0.95, 1.10, 0.1, 0, -2.3, 3.4, 1.0],                   // up
+  [1.09, 1.22, -1.5, 0.1, 0.4, 4.2, 0.95],                // the ring at the top
+  [1.54, 1.80, -1.38, -0.22, 2.6, 10.5, 1.3],             // the finisher: nearly two turns
+];
+let katanaTracks = null;
+function katanaAt(s) {                                       // every number at sheet time s, on a smooth curve that never overshoots its keys
+  if (!katanaTracks) {
+    katanaTracks = {};
+    for (const [at, values] of KATANA_KEYS) for (const [name, value] of Object.entries(values)) [].concat(value).forEach((v, i) => { const key = Array.isArray(value) ? name + i : name; (katanaTracks[key] ||= []).push([at, v]); });
+    for (const track of Object.values(katanaTracks)) {       // slopes (Fritsch-Carlson): level at a peak, even through a run
+      const slope = i => (track[i + 1][1] - track[i][1]) / (track[i + 1][0] - track[i][0]);
+      track.forEach((p, i) => { if (!i || i === track.length - 1) { p[2] = 0; return; } const a = slope(i - 1), b = slope(i); if (a * b <= 0) { p[2] = 0; return; }
+        const h0 = p[0] - track[i - 1][0], h1 = track[i + 1][0] - p[0], w0 = 2 * h1 + h0, w1 = h1 + 2 * h0; p[2] = (w0 + w1) / (w0 / a + w1 / b); });
+    }
+  }
+  const out = {};
+  for (const [key, track] of Object.entries(katanaTracks)) {
+    let i = 0; while (i < track.length - 2 && s >= track[i + 1][0]) i++;
+    const [t0, v0, m0] = track[i], [t1, v1, m1] = track[Math.min(i + 1, track.length - 1)], h = t1 - t0 || 1, k = THREE.MathUtils.clamp((s - t0) / h, 0, 1), k2 = k * k, k3 = k2 * k;
+    out[key] = v0 * (2 * k3 - 3 * k2 + 1) + m0 * h * (k3 - 2 * k2 + k) + v1 * (-2 * k3 + 3 * k2) + m1 * h * (k3 - k2);
+  }
+  return out;
+}
+function katanaTrail(span = 2.6) {                                     // a crescent that fades to nothing along its tail (additive, so dark is invisible)
+  const steps = 60, position = [], color = [], index = [], purple = new THREE.Color(0xb455ff);
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, a = -span * (1 - u), wide = 0.04 + 0.4 * u * (1 - 0.65 * Math.max(0, u - 0.85) / 0.15), light = Math.pow(u, 1.6);
+    for (const [rad, dim] of [[1.3 - wide, 0.25], [1.3, 1]]) { position.push(Math.cos(a) * rad, Math.sin(a) * rad, 0); color.push(purple.r * light * dim, purple.g * light * dim, purple.b * light * dim); }
+    if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); geo.setIndex(index);
+  const arc = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  arc.raycast = () => {}; arc.userData.noSmooth = true; return arc;
+}
+function poseKatanaCombo(mesh, root, t) {
+  const r = mesh._rig, s = t / KATANA.slow, P = katanaAt(s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
+  // the sword: the real katana, in the right hand; the arcs: made once
+  if (!mesh._emoteKatana) {
+    const sword = makeRealWorldGun('katana') || new THREE.Group(); mesh._emoteKatana = sword; r.elbowL.add(sword);
+    mesh._emoteArcs = KATANA_TRAILS.map((cut, i) => { const arc = katanaTrail(i === KATANA_TRAILS.length - 1 ? 5.2 : 2.6); mesh.add(arc); return arc; });
+  }
+  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh, P.Lk, P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh, P.Rk, P.Rz]]) {
+    leg.rotation.set(hip, 0, side * out); knee.rotation.set(bend, 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.6), 0, -side * out);
+  }
+  emoteUpperBody(mesh, root, P.lean, 0, BODY.waist);
+  const twist = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), P.twist * 0.6);
+  for (const part of [r.torso, r.neck, r.gearBody, r.armL, r.armR]) if (part) emoteTurnAbout(part, twist, BODY.waist);
+  emoteTurnAbout(r.head, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), P.head), r.headPivot || BODY.torsoTop);
+  const blade = V(P.blade0, P.blade1, P.blade2).normalize(), grip = V(P.hand0, P.hand1, P.hand2);
+  const free = V(P.other0, P.other1, P.other2).lerp(grip.clone().addScaledVector(blade, -0.13), clamp(P.two, 0, 1));
+  for (const [arm, elbow, side, to] of [[r.armL, r.elbowL, -1, grip], [r.armR, r.elbowR, 1, free]]) {
+    const [u, f] = emoteReach(arm.position, to.clone(), BODY.upperArm, r.foreReach || 0.3, V(side, -0.5, -0.5));
+    const z = f.clone().addScaledVector(u, -f.dot(u)); if (z.lengthSq() < 1e-6) z.set(0, 0, 1); z.normalize();
+    const y = u.clone().negate();
+    arm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+    elbow.rotation.set(-u.angleTo(f), 0, 0);
+  }
+  // the whole body turns and tips about its middle, and stands on the floor unless it is in the air
+  const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(P.pitch, THREE.MathUtils.degToRad(P.yaw), P.roll, 'YXZ')), middle = V(0, KATANA.pivot, 0);
+  root.quaternion.copy(turn); root.position.copy(middle).sub(middle.clone().applyQuaternion(turn));
+  const grounded = 1 - THREE.MathUtils.smoothstep(P.lift, 0, 0.3);
+  const low = grounded > 0 ? emoteLowest(mesh, [r.legL, r.legR, r.torso]) : 0;
+  root.position.y += P.lift - low * grounded;
+  // the sword lies along `blade` whatever the arm is doing
+  const sword = mesh._emoteKatana; sword.visible = true;
+  const undo = r.armL.quaternion.clone().multiply(r.elbowL.quaternion).invert();
+  sword.quaternion.copy(undo).multiply(new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), blade));
+  sword.position.set(0, -(r.foreReach || 0.3) + 0.02, 0);
+  KATANA_TRAILS.forEach(([from, to, tiltX, tiltZ, start, sweep, size], i) => {
+    const arc = mesh._emoteArcs[i], k = (s - from) / (to - from);
+    arc.visible = k > 0 && k < 1; if (!arc.visible) return;
+    arc.material.opacity = Math.sin(Math.PI * clamp(k, 0, 1)) ** 0.5;
+    arc.position.set(0, root.position.y + (Math.abs(tiltX) > 1 ? 1.1 : 1.15), Math.abs(tiltX) > 1 ? 0 : 0.35); arc.scale.set(size, size, size);
+    arc.rotation.set(tiltX, tiltZ, 0, 'XYZ'); arc.rotateZ(start + sweep * THREE.MathUtils.smoothstep(k, 0, 1)); if (sweep < 0) arc.scale.y = -size;   // (a clockwise cut: the tail on the other side)
+  });
+  const head = r.head.position.clone().applyQuaternion(turn).add(root.position), chest = r.torso.position.clone().applyQuaternion(turn).add(root.position);
+  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
+}
 function poseEmotePack(mesh, root, def, t) {
   const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, TAU = Math.PI * 2, sin = Math.sin;
   const ease = def.ease || 0.28, k = S(t, 0, ease) * S(def.duration / 1000 - t, 0, ease);     // in from standing, and back to it
@@ -59206,6 +59341,8 @@ function poseEmotePack(mesh, root, def, t) {
     root.position.y += k * (0.17 * Math.abs(sin(t * TAU * 1.5)) - 0.04 * open);
   } else if (def.id === 'windmill') {
     poseWindmill(mesh, root, t);
+  } else if (def.id === 'katana_combo') {
+    poseKatanaCombo(mesh, root, t);
   }
   // The hand: a closed fist with the fingers' creases to the front, and a short thumb on the INNER edge of its top. (A lone upright
   // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
