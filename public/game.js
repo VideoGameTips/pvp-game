@@ -58722,6 +58722,7 @@ const EMOTES = [
   { id: 'katana_combo', name: 'Katana Combo', duration: 5200, rarity: 'Rare', key: 'KeyC', view: { turn: 0.25, drop: -0.25 } },
   { id: 'emo_laugh', name: 'Emo Mode', duration: 8100, rarity: 'Rare', key: 'KeyE', view: { turn: 0, drop: 0.25 } },
   { id: 'storm', name: 'Depression Storm', duration: 10700, rarity: 'Rare', key: 'KeyT', view: { turn: 0, drop: -0.35 } },
+  { id: 'void_portal', name: 'Void Portal', duration: 10900, rarity: 'Rare', key: 'KeyP', view: { turn: 0, drop: -0.1 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -58944,7 +58945,7 @@ function restoreEmotePose(mesh) {
   if (mesh._emoteThumb) mesh._emoteThumb.visible = false;
   if (mesh._emoteHeart) mesh._emoteHeart.visible = false;
   for (const part of mesh._emoteScaled || []) part.scale.setScalar(1);
-  for (const prop of [mesh._emoteKatana, ...(mesh._emoteArcs || []), mesh._emoteFinger, ...(mesh._emoteHaHa || []), ...(mesh._emoteStorm?.all || [])]) if (prop) prop.visible = false;
+  for (const prop of [mesh._emoteKatana, ...(mesh._emoteArcs || []), mesh._emoteFinger, ...(mesh._emoteHaHa || []), ...(mesh._emoteStorm?.all || []), ...(mesh._emoteVoid?.all || [])]) if (prop) prop.visible = false;
   if (mesh._emoteRoot) mesh._emoteRoot.visible = true;                // (the skeleton blink hides the body)
 }
 // 🕺 EMOTE PACK 1, from Andy's guide: a pose for the signature moment, eased in from standing, looped, and eased back out. Arms are
@@ -59441,6 +59442,137 @@ function poseStorm(mesh, root, seconds) {
   const head = r.head.position.clone().applyQuaternion(root.quaternion).add(root.position), chest = r.torso.position.clone().applyQuaternion(root.quaternion).add(root.position);
   r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
 }
+// 🌀 VOID PORTAL ESCAPE, from Andy's analysis sheet: raise a hand, summon, a purple ring opens behind them and pulls the loose rocks in,
+// they turn and walk into it, it collapses into sparks, and they land back where they started in a crouch, stand, turn and fold their
+// arms. Built the way Andy asked: the sheet's 13 key poses (every 0.5 s) first, then the poses half way between them, and again half way
+// between those wherever the motion is busy. Times are the SHEET's seconds; it plays 1.6 times slower.
+const VOID = { slow: 1.6, center: [0, 1.46, -0.85], hidden: [3.03, 4.49] };
+const VOID_KEYS = [
+  [0.00, { yaw: 0, z: 0, lean: 0, head: 0, walk: 0, plant: 0, Lh: 0, Lk: 0, Lz: 0.06, Rh: 0, Rk: 0, Rz: 0.06, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02] }],      // 1 idle
+  [0.25, { red: [-0.5, 1.02, 0.12], head: -0.04 }],
+  [0.50, { yaw: -6, lean: -0.03, head: -0.08, red: [-0.5, 1.42, 0.22] }],                                                                                               // 2 raise a hand
+  [0.75, { red: [-0.48, 1.34, 0.2], blue: [0.5, 0.86, 0.1] }],
+  [1.00, { yaw: 8, lean: -0.05, head: -0.05, red: [-0.45, 0.72, 0.05], blue: [0.78, 1.28, 0.55] }],                                                                      // 3 summon
+  [1.25, { blue: [0.82, 1.26, 0.5], yaw: 11 }],
+  [1.50, { yaw: 14, lean: 0.02, Lz: 0.2, Rz: 0.2, red: [-0.5, 0.75, 0.12], blue: [0.86, 1.22, 0.45] }],                                                                 // 4 the portal forms
+  [1.75, { yaw: 8 }],
+  [2.00, { yaw: 0, head: -0.1, Lz: 0.12, Rz: 0.12, red: [-0.5, 1.4, 0.18], blue: [0.45, 0.7, 0.04] }],                                                                  // 5 open
+  [2.25, { yaw: -5, red: [-0.32, 0.78, 0.04], blue: [0.8, 1.18, 0.5] }],                                                                                                // 5' pulling the rocks in
+  [2.50, { yaw: 40, head: 0, red: [-0.5, 0.72, 0.06], blue: [0.55, 1.0, 0.35] }],                                                                                       // 6 turns to the ring
+  [2.62, { yaw: 112 }],
+  [2.72, { yaw: 180, z: 0, walk: 0, blue: [0.5, 0.74, 0.05] }],
+  [2.82, { walk: 1 }],
+  [3.05, { z: -1.75, walk: 1 }],                                                                                                                                        // 7 gone through
+  [4.40, { z: -1.75, yaw: 180, walk: 1 }],
+  [4.42, { z: 0, yaw: 20, walk: 0, lean: 0, plant: 0 }],
+  [4.50, { yaw: 20, lean: 0.55, head: 0.3, plant: 0.7, Lh: -1.3, Lk: 2.0, Lz: 0.3, Rh: -1.25, Rk: 1.95, Rz: 0.3 }],                                                     // 10 lands crouched
+  [4.75, { yaw: -10, lean: 0.4, head: 0.15, plant: 0.4, Lh: -0.9, Lk: 1.4, Rh: -0.85, Rk: 1.3 }],
+  [5.00, { yaw: -35, lean: 0, head: 0, plant: 0, Lh: -0.12, Lk: 0.22, Lz: 0.12, Rh: 0.05, Rk: 0.1, Rz: 0.12, red: [-0.6, 0.95, 0.3], blue: [0.45, 0.7, 0.04] }],         // 11 stands and turns
+  [5.25, { yaw: -46, red: [-0.72, 1.05, 0.42] }],
+  [5.50, { yaw: -20, head: -0.05, red: [-0.55, 0.85, 0.2] }],
+  [5.75, { yaw: -6, red: [0.15, 1.05, 0.3], blue: [-0.15, 1.1, 0.34] }],
+  [6.00, { yaw: 0, head: 0, red: [0.2, 1.05, 0.3], blue: [-0.2, 1.1, 0.34], Lz: 0.12, Rz: 0.12 }],                                                                       // 12 arms folded
+  [6.30, { red: [0.2, 1.05, 0.3], blue: [-0.2, 1.1, 0.34] }],
+  [6.70, { yaw: 0, head: 0, lean: 0, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], Lh: 0, Lk: 0, Lz: 0.06, Rh: 0, Rk: 0, Rz: 0.06 }],
+];
+const VOID_FX = [                                            // the effects, on their own track
+  [0.00, { portal: 0, floor: 0, rocks: 0, pull: 0, sparks: 0, burst: 0, blue: 0, red: 0 }],
+  [0.85, { blue: 0 }], [1.00, { blue: 1 }], [1.70, { blue: 0.8 }], [2.00, { blue: 0 }],
+  [1.40, { portal: 0 }], [1.55, { portal: 0.25 }], [1.80, { portal: 0.7 }], [2.00, { portal: 1 }], [3.00, { portal: 1.05 }], [3.30, { portal: 1 }], [3.50, { portal: 0.6 }], [3.90, { portal: 0.14 }], [4.20, { portal: 0 }],
+  [1.70, { floor: 0 }], [2.00, { floor: 0.7 }], [3.20, { floor: 0.7 }], [3.80, { floor: 0 }],
+  [1.85, { rocks: 0 }], [2.20, { rocks: 1 }], [3.20, { rocks: 1 }], [3.40, { rocks: 0 }],
+  [2.20, { pull: 0 }], [3.15, { pull: 1 }],
+  [3.30, { sparks: 0 }], [3.55, { sparks: 1 }], [4.40, { sparks: 0.6 }], [4.80, { sparks: 0 }],
+  [4.44, { burst: 0 }], [4.52, { burst: 1 }], [5.0, { burst: 0 }],
+  [4.85, { red: 0 }], [5.00, { red: 1 }], [5.60, { red: 0.7 }], [5.85, { red: 0 }],
+  [6.70, { portal: 0, floor: 0, rocks: 0, pull: 0, sparks: 0, burst: 0, blue: 0, red: 0 }],
+];
+function voidTexture() {                                     // streaks of light swirling round a ring, drawn once
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.translate(256, 256);
+  const rnd = n => { const x = Math.sin(n * 91.7 + 13.3) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < 120; i++) {
+    const rad = 150 + rnd(i) * 100, start = rnd(i + 300) * 6.283, span = 0.25 + rnd(i + 600) * 0.9, hot = rnd(i + 900) > 0.6;
+    g.beginPath(); g.arc(0, 0, rad, start, start + span); g.lineWidth = 2 + rnd(i + 1200) * (hot ? 9 : 5); g.lineCap = 'round';
+    g.strokeStyle = hot ? 'rgba(235,205,255,' + (0.45 + rnd(i) * 0.5) + ')' : 'rgba(170,80,255,' + (0.3 + rnd(i) * 0.5) + ')'; g.stroke();
+  }
+  const fade = g.createRadialGradient(0, 0, 120, 0, 0, 256); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.15, 'rgba(0,0,0,0)'); fade.addColorStop(0.85, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = fade; g.fillRect(-256, -256, 512, 512);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return map;
+}
+function voidGlow() {                                        // a soft purple-white spot, for the hand
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,245,255,1)'); grad.addColorStop(0.25, 'rgba(210,130,255,0.85)'); grad.addColorStop(1, 'rgba(120,30,220,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  const spot = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); spot.userData.sharedGeo = true; spot.raycast = () => {}; return spot;
+}
+function buildVoid(mesh) {
+  const lit = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const F = { portal: new THREE.Group(), debris: [], hands: [voidGlow(), voidGlow()] };
+  F.hole = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshBasicMaterial({ color: 0x0a0418, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  F.swirl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: voidTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  F.rim = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.055, 8, 72), lit(0xcf8bff, 0.95)); F.rim2 = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.022, 6, 72), lit(0x9a46ff, 0.8));
+  F.portal.add(F.hole, F.swirl, F.rim, F.rim2);
+  F.pool = new THREE.Group(); for (const [a, b, o] of [[0.55, 0.6, 0.9], [0.95, 1.0, 0.7], [1.3, 1.34, 0.45]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(a, b, 48), lit(0xa44cff, o)); ring.rotation.x = -Math.PI / 2; F.pool.add(ring); }
+  const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(1.3, 48), lit(0x6a20d8, 0.22)); glowDisc.rotation.x = -Math.PI / 2; F.pool.add(glowDisc);
+  F.burst = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 56), lit(0xd9a0ff, 0.9)); F.burst.rotation.x = -Math.PI / 2;
+  const shard = new THREE.MeshLambertMaterial({ color: 0x6a52a8, emissive: 0x2a1060, flatShading: true });
+  for (let i = 0; i < 10; i++) { const r = 0.12 + (Math.sin(i * 12.9) * 0.5 + 0.5) * 0.12, rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), shard); rock.scale.set(1, 1.4, 0.8); rock.raycast = () => {}; F.debris.push(rock); }
+  F.sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.032, 0.032, 0.12), lit(0x9b4dff, 0.7), 80); F.sparks.frustumCulled = false; F.sparks.raycast = () => {};
+  F.all = [F.portal, F.pool, F.burst, ...F.debris, F.sparks, ...F.hands];
+  for (const o of F.all) { o.visible = false; mesh.add(o); }
+  return F;
+}
+function poseVoidEscape(mesh, root, seconds) {
+  const r = mesh._rig, s = seconds / VOID.slow, P = emoteKeys(VOID_KEYS, s), W = emoteKeys(VOID_FX, s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2;
+  const F = mesh._emoteVoid || (mesh._emoteVoid = buildVoid(mesh)), here = V(...VOID.center);
+  const walkPhase = clamp(-P.z, 0, 3) / 0.5 * Math.PI, step = Math.sin(walkPhase) * P.walk;
+  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh + 0.55 * step, P.Lk + 0.7 * Math.max(0, -step) * P.walk, P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh - 0.55 * step, P.Rk + 0.7 * Math.max(0, step) * P.walk, P.Rz]]) {
+    leg.rotation.set(hip, 0, side * out); knee.rotation.set(Math.max(0, bend), 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.7), 0, -side * out * 0.7);
+  }
+  emoteUpperBody(mesh, root, P.lean, 0, BODY.waist);
+  emoteTurnAbout(r.head, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), P.head), r.headPivot || BODY.torsoTop);
+  const reach = (side, arm, spot) => { const floor = V(arm.position.x * 1.15, arm.position.y - 0.56, arm.position.z + 0.2); return spot.lerp(floor, clamp(P.plant, 0, 1)); };
+  const swing = P.walk * 0.24 * Math.sin(walkPhase);
+  emoteArmTo(r, -1, reach(-1, r.armL, V(P.red0, P.red1, P.red2 - swing * (P.red1 < 0.8 ? 1 : 0))), V(-1, -0.2, -0.5));
+  emoteArmTo(r, 1, reach(1, r.armR, V(P.blue0, P.blue1, P.blue2 + swing * (P.blue1 < 0.8 ? 1 : 0))), V(1, -0.2, -0.5));
+  root.rotation.y = THREE.MathUtils.degToRad(P.yaw); root.position.set(0, 0, P.z);
+  root.position.y = -emoteLowest(mesh, [root]);
+  const shown = !(s >= VOID.hidden[0] && s < VOID.hidden[1]); root.visible = shown;
+  // the effects: the ring behind them, the circle on the floor, the rocks and sparks, and a spot of light on the hand that is working
+  const size = clamp(W.portal, 0, 1.15), spin = s * 2.2;
+  F.portal.visible = size > 0.02; F.portal.position.copy(here); F.portal.scale.setScalar(Math.max(0.01, size));
+  F.swirl.rotation.z = -spin * 1.4; F.rim.rotation.z = spin; F.rim2.rotation.z = -spin * 0.6; F.rim.material.opacity = 0.7 + 0.25 * Math.sin(s * 14); F.hole.material.opacity = 0.9 * clamp(size * 1.4, 0, 1);
+  F.pool.visible = W.floor > 0.02; F.pool.position.set(0, 0.025, P.z * 0 - 0.05); F.pool.scale.setScalar(0.85 + 0.15 * Math.sin(s * 6)); F.pool.children.forEach((c, i) => { c.material.opacity = clamp(W.floor, 0, 1) * [0.9, 0.7, 0.45, 0.22][i]; });
+  const out = (s - 4.45) / 0.55; F.burst.visible = W.burst > 0.02; F.burst.position.set(0, 0.03, 0); F.burst.scale.setScalar(0.6 + 2.6 * clamp(out, 0, 1)); F.burst.material.opacity = clamp(W.burst, 0, 1) * (1 - clamp(out, 0, 1) * 0.6);
+  const pull = clamp(W.pull, 0, 1), many = F.debris.length;
+  F.debris.forEach((rock, i) => {
+    const a = i / many * TAU + 0.6 * Math.sin(i), far = 1.5 + 0.9 * ((i * 37) % 10) / 10, high = 0.45 + 1.7 * ((i * 53) % 10) / 10, drift = Math.sin(s * 1.3 + i) * 0.06;
+    const turn = a + s * (0.35 + 0.1 * (i % 3)) + pull * 3.2, reachIn = far * (1 - pull) + 0.1;
+    rock.visible = W.rocks > 0.02 && pull < 0.99;
+    rock.position.set(here.x + Math.cos(turn) * reachIn, here.y + (high - here.y) * (1 - pull) + drift, here.z + Math.sin(turn) * reachIn * 0.7 - 0.2 * (1 - pull));
+    rock.rotation.set(s * (1.2 + i * 0.1), s * (0.9 + i * 0.13), i); rock.scale.setScalar(clamp(W.rocks, 0, 1) * (1 - 0.75 * pull));
+  });
+  F.sparks.visible = W.sparks > 0.02 || W.burst > 0.02;
+  if (F.sparks.visible) {
+    const one = new THREE.Object3D(), floorMode = s >= 4.44;
+    for (let i = 0; i < 80; i++) {
+      const a = stormNoise(i) * TAU, v = 0.5 + stormNoise(i + 100) * 1.2, up = (stormNoise(i + 200) - 0.5);
+      const grow = floorMode ? (s - 4.44) : (s - 3.3);
+      if (floorMode) one.position.set(Math.cos(a) * v * grow * 2.0, 0.06 + Math.abs(up) * 0.9 * grow * 1.6, Math.sin(a) * v * grow * 2.0);
+      else one.position.set(here.x + Math.cos(a) * (0.3 + v * grow * 0.9), here.y + Math.sin(a) * (0.3 + v * grow * 0.9) + 0.2 * grow, here.z + up * 0.5);
+      one.lookAt(one.position.x + Math.cos(a), one.position.y + up, one.position.z + Math.sin(a)); one.scale.setScalar(clamp(floorMode ? W.burst * 1.4 : W.sparks, 0, 1) * (0.6 + stormNoise(i + 300) * 0.8)); one.updateMatrix(); F.sparks.setMatrixAt(i, one.matrix);
+    }
+    F.sparks.instanceMatrix.needsUpdate = true;
+  }
+  mesh.updateWorldMatrix(true, true);
+  [[r.elbowR, W.blue, F.hands[0]], [r.elbowL, W.red, F.hands[1]]].forEach(([elbow, power, spot]) => {
+    spot.visible = power > 0.03 && shown;
+    if (spot.visible) { spot.position.copy(mesh.worldToLocal(elbow.localToWorld(V(0, -(r.foreReach || 0.3) - 0.06, 0)))); spot.scale.setScalar(clamp(power, 0, 1) * (0.34 + 0.08 * Math.sin(s * 30))); }
+  });
+  const sound = (mesh._voidAt ?? s); mesh._voidAt = s;
+  if (mesh === SOCIAL_VIEW.actor && [1.55, 3.05].some(at => sound < at && s >= at)) playEquipSound('warp');
+  const head = r.head.position.clone().applyQuaternion(root.quaternion).add(root.position), chest = r.torso.position.clone().applyQuaternion(root.quaternion).add(root.position);
+  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
+}
 function poseEmotePack(mesh, root, def, t) {
   const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, TAU = Math.PI * 2, sin = Math.sin;
   const ease = def.ease || 0.28, k = S(t, 0, ease) * S(def.duration / 1000 - t, 0, ease);     // in from standing, and back to it
@@ -59576,6 +59708,8 @@ function poseEmotePack(mesh, root, def, t) {
     poseLaugh(mesh, root, t);
   } else if (def.id === 'storm') {
     poseStorm(mesh, root, t);
+  } else if (def.id === 'void_portal') {
+    poseVoidEscape(mesh, root, t);
   }
   // The hand: a closed fist with the fingers' creases to the front, and a short thumb on the INNER edge of its top. (A lone upright
   // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
