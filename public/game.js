@@ -58720,6 +58720,7 @@ const EMOTES = [
   { id: 'jumping_jacks', name: 'Jumping Jacks', duration: 5000, rarity: 'Common', key: 'KeyK' },
   { id: 'windmill',  name: 'Breakdance',    duration: 6600, rarity: 'Rare',   key: 'KeyM', view: { turn: 0, drop: 0.35 } },
   { id: 'katana_combo', name: 'Katana Combo', duration: 5200, rarity: 'Rare', key: 'KeyC', view: { turn: 0.25, drop: -0.25 } },
+  { id: 'emo_laugh', name: 'Emo Mode', duration: 5400, rarity: 'Rare', key: 'KeyE', view: { turn: 0, drop: 0.25 } },
 ];
 const EMOTE_WHEEL = EMOTES.filter(e => !e.archived);     // what a player can pick (server.js lists the same ones)
 // This camera never becomes the gameplay camera: physics, hits and network sync
@@ -58942,7 +58943,7 @@ function restoreEmotePose(mesh) {
   if (mesh._emoteThumb) mesh._emoteThumb.visible = false;
   if (mesh._emoteHeart) mesh._emoteHeart.visible = false;
   for (const part of mesh._emoteScaled || []) part.scale.setScalar(1);
-  for (const prop of [mesh._emoteKatana, ...(mesh._emoteArcs || [])]) if (prop) prop.visible = false;
+  for (const prop of [mesh._emoteKatana, ...(mesh._emoteArcs || []), mesh._emoteFinger, ...(mesh._emoteHaHa || [])]) if (prop) prop.visible = false;
 }
 // 🕺 EMOTE PACK 1, from Andy's guide: a pose for the signature moment, eased in from standing, looped, and eased back out. Arms are
 // placed by where the hand has to be (two-bone reach), so every skin's arm gets there whatever its length. Body space: feet at 0,
@@ -59138,25 +59139,7 @@ const KATANA_TRAILS = [
   [1.09, 1.22, -1.5, 0.1, 0.4, 4.2, 0.95],                // the ring at the top
   [1.54, 1.80, -1.38, -0.22, 2.6, 10.5, 1.3],             // the finisher: nearly two turns
 ];
-let katanaTracks = null;
-function katanaAt(s) {                                       // every number at sheet time s, on a smooth curve that never overshoots its keys
-  if (!katanaTracks) {
-    katanaTracks = {};
-    for (const [at, values] of KATANA_KEYS) for (const [name, value] of Object.entries(values)) [].concat(value).forEach((v, i) => { const key = Array.isArray(value) ? name + i : name; (katanaTracks[key] ||= []).push([at, v]); });
-    for (const track of Object.values(katanaTracks)) {       // slopes (Fritsch-Carlson): level at a peak, even through a run
-      const slope = i => (track[i + 1][1] - track[i][1]) / (track[i + 1][0] - track[i][0]);
-      track.forEach((p, i) => { if (!i || i === track.length - 1) { p[2] = 0; return; } const a = slope(i - 1), b = slope(i); if (a * b <= 0) { p[2] = 0; return; }
-        const h0 = p[0] - track[i - 1][0], h1 = track[i + 1][0] - p[0], w0 = 2 * h1 + h0, w1 = h1 + 2 * h0; p[2] = (w0 + w1) / (w0 / a + w1 / b); });
-    }
-  }
-  const out = {};
-  for (const [key, track] of Object.entries(katanaTracks)) {
-    let i = 0; while (i < track.length - 2 && s >= track[i + 1][0]) i++;
-    const [t0, v0, m0] = track[i], [t1, v1, m1] = track[Math.min(i + 1, track.length - 1)], h = t1 - t0 || 1, k = THREE.MathUtils.clamp((s - t0) / h, 0, 1), k2 = k * k, k3 = k2 * k;
-    out[key] = v0 * (2 * k3 - 3 * k2 + 1) + m0 * h * (k3 - 2 * k2 + k) + v1 * (-2 * k3 + 3 * k2) + m1 * h * (k3 - k2);
-  }
-  return out;
-}
+const katanaAt = s => emoteKeys(KATANA_KEYS, s);          // every number at sheet time s
 function katanaTrail(span = 2.6) {                                     // a crescent that fades to nothing along its tail (additive, so dark is invisible)
   const steps = 60, position = [], color = [], index = [], purple = new THREE.Color(0xb455ff);
   for (let i = 0; i <= steps; i++) {
@@ -59210,6 +59193,119 @@ function poseKatanaCombo(mesh, root, t) {
     arc.rotation.set(tiltX, tiltZ, 0, 'XYZ'); arc.rotateZ(start + sweep * THREE.MathUtils.smoothstep(k, 0, 1)); if (sweep < 0) arc.scale.y = -size;   // (a clockwise cut: the tail on the other side)
   });
   const head = r.head.position.clone().applyQuaternion(turn).add(root.position), chest = r.torso.position.clone().applyQuaternion(turn).add(root.position);
+  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
+}
+// the numbers of a keyed emote at time `s`: each channel glides through the keys that name it, on a curve that never overshoots them
+const emoteTrackCache = new WeakMap();
+function emoteKeys(keys, s) {
+  let tracks = emoteTrackCache.get(keys);
+  if (!tracks) {
+    tracks = {}; emoteTrackCache.set(keys, tracks);
+    for (const [at, values] of keys) for (const [name, value] of Object.entries(values)) [].concat(value).forEach((v, i) => { const key = Array.isArray(value) ? name + i : name; (tracks[key] ||= []).push([at, v]); });
+    for (const track of Object.values(tracks)) {             // slopes (Fritsch-Carlson): level at a peak, even through a run
+      const slope = i => (track[i + 1][1] - track[i][1]) / (track[i + 1][0] - track[i][0]);
+      track.forEach((p, i) => { if (!i || i === track.length - 1) { p[2] = 0; return; } const a = slope(i - 1), b = slope(i); if (a * b <= 0) { p[2] = 0; return; }
+        const h0 = p[0] - track[i - 1][0], h1 = track[i + 1][0] - p[0], w0 = 2 * h1 + h0, w1 = h1 + 2 * h0; p[2] = (w0 + w1) / (w0 / a + w1 / b); });
+    }
+  }
+  const out = {};
+  for (const [key, track] of Object.entries(tracks)) {
+    let i = 0; while (i < track.length - 2 && s >= track[i + 1][0]) i++;
+    const [t0, v0, m0] = track[i], [t1, v1, m1] = track[Math.min(i + 1, track.length - 1)], h = t1 - t0 || 1, k = THREE.MathUtils.clamp((s - t0) / h, 0, 1), k2 = k * k, k3 = k2 * k;
+    out[key] = v0 * (2 * k3 - 3 * k2 + 1) + m0 * h * (k3 - 2 * k2 + k) + v1 * (-2 * k3 + 3 * k2) + m1 * h * (k3 - k2);
+  }
+  return out;
+}
+// 😂 EMO MODE (LAUGHTER), from Andy's colour-coded sheet: covers their face and points, folds up laughing, drops to the floor, rolls onto
+// their back kicking, crawls up, shakes their head, and stands there still amused. Times are the SHEET's seconds; it plays slower, and the
+// floor part slowest of all.
+// yaw: degrees turned (negative = facing your left); tip: the whole body pitched forward; roll: degrees rolled about its own spine;
+// lean/bend: the trunk forward / sideways; head nod, turn: head side to side; laugh, kick: how hard it shakes / kicks; legs: swing, knee,
+// spread; red, blue: where the right and left hands go; face / point / hip / plant: the right hand over the face / pointing, the left on the
+// hip, both reaching for the floor
+const LAUGH_KEYS = [
+  [0.00, { yaw: 0, tip: 0, roll: 0, lean: 0, bend: 0, head: 0, turn: 0, laugh: 0, kick: 0, Lh: 0, Lk: 0, Lz: 0.06, Rh: 0, Rk: 0, Rz: 0.06, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], face: 0, point: 0, hip: 0, plant: 0, splay: 0 }],
+  [0.06, { yaw: -22, face: 0.85, hip: 1, lean: 0.05 }],
+  [0.13, { yaw: -38, face: 1, lean: 0.16, Lh: -0.2, Lk: 0.3 }],
+  [0.19, { yaw: -50, lean: 0.28, Lh: -0.35, Lk: 0.55, Rh: 0.15, Rk: 0.35, laugh: 0.6, point: 0 }],
+  [0.25, { yaw: -66, face: 0, point: 1, lean: 0.42, head: -0.28, Lh: -0.75, Lk: 1.0, Lz: 0.1, Rh: 0.2, Rk: 0.9, Rz: 0.1, laugh: 0.3 }],
+  [0.31, { yaw: -62, face: 1, point: 0, lean: 0.52, head: 0, laugh: 1 }],
+  [0.38, { face: 0.8, lean: 0.66, red: [-0.34, 0.9, 0.5] }],
+  [0.44, { splay: 0, face: 0, plant: 0.35, lean: 0.8, red: [-0.3, 0.7, 0.55], Lh: -0.9, Lk: 1.2, Rh: 0.45, Rk: 0.9 }],
+  [0.50, { yaw: -58, lean: 0.92, plant: 0.7, laugh: 0.45 }],
+  [0.56, { yaw: -8, lean: 0.32, plant: 0, hip: 0.7, head: 0.05, splay: 1.25, Lh: -1.5, Lk: 0.3, Lz: 0.15, Rh: -1.45, Rk: 0.55, Rz: 0.15, red: [-0.6, 0.34, 0.4] }],
+  [0.63, { yaw: -8, lean: 0.4, Lh: -1.5, Lk: 0.35, Rh: -1.45, Rk: 0.6, red: [-0.62, 0.5, 0.35], laugh: 0.7 }],
+  [0.69, { yaw: -26, lean: 0.62, splay: 0.9, red: [-0.55, 0.3, 0.5] }],
+  [0.75, { splay: 0, yaw: -66, tip: 0.95, lean: 0.12, hip: 0, plant: 1, head: -0.75, Lh: -1.5, Lk: 1.8, Lz: 0.2, Rh: -1.2, Rk: 1.9, Rz: 0.2 }],
+  [0.81, { yaw: -76, tip: 1.5, plant: 0.5, head: -0.5, Lh: -0.15, Lk: 0.6, Rh: -0.35, Rk: 0.9, red: [-0.5, 1.5, 0.4], blue: [0.5, 1.45, 0.35], laugh: 1 }],
+  [0.88, { yaw: -82, tip: 1.57, roll: 90, plant: 0, head: 0.1, kick: 0.4 }],
+  [0.94, { roll: 178, head: 0.5, kick: 1, splay: 0.35, Lh: -1.7, Lk: 0.35, Rh: -0.8, Rk: 0.6, Lz: 0.4, Rz: 0.4, red: [-0.62, 1.55, 0.55], blue: [0.62, 1.5, 0.5] }],
+  [1.06, { roll: 186, face: 0.7, Lh: -0.85, Rh: -1.7, kick: 1 }],
+  [1.13, { roll: 128, face: 0, kick: 0.4, red: [-0.5, 1.2, 0.55] }],
+  [1.19, { roll: 172, kick: 0.25, laugh: 1, head: 0.45 }],
+  [1.25, { splay: 0, yaw: -72, roll: 8, tip: 1.36, kick: 0, plant: 1, head: -0.75, laugh: 0.25, Lh: -1.35, Lk: 1.8, Lz: 0.15, Rh: -1.1, Rk: 1.8, Rz: 0.15 }],
+  [1.31, { roll: 0, tip: 1.1, plant: 1 }],
+  [1.38, { yaw: -14, tip: 0, lean: 0.45, plant: 0, head: 0.05, Lh: -1.35, Lk: 1.9, Lz: 0.65, Rh: -0.4, Rk: 1.9, Rz: 0.45, red: [-0.5, 0.55, 0.36], blue: [0.45, 0.7, 0.2] }],
+  [1.44, { yaw: 0, lean: 0.04, turn: 0, Lh: -0.1, Lk: 0.2, Lz: 0.15, Rh: 0, Rk: 0.1, Rz: 0.15, red: [-0.45, 0.74, 0.14], blue: [0.46, 0.72, 0.08], face: 0 }],
+  [1.50, { turn: -0.62 }],
+  [1.56, { face: 0.9, turn: 0.62 }],
+  [1.63, { turn: -0.8, face: 0.9 }],
+  [1.63, { yaw: -32, hip: 0.6, lean: 0.35, laugh: 0.7, Lh: -0.5, Lk: 0.8, Rh: -0.1, Rk: 0.7 }],
+  [1.69, { yaw: -40, turn: 0.4, lean: 0.55, face: 0.9, Lh: -1.25, Lk: 1.75, Lz: 0.45, Rh: 0.2, Rk: 1.75, Rz: 0.3 }],
+  [1.81, { yaw: -4, turn: 0, face: 0, hip: 0, lean: 0.08, laugh: 0.2, Lh: -0.15, Lk: 0.3, Lz: 0.2, Rh: 0.05, Rk: 0.15, Rz: 0.2, red: [-0.52, 0.8, 0.2], blue: [0.55, 0.8, 0.15] }],
+  [1.88, { red: [-0.8, 1.0, 0.25], blue: [0.8, 1.0, 0.2] }],
+  [1.94, { red: [-0.55, 0.76, 0.15], blue: [0.55, 0.76, 0.1] }],
+  [1.99, { yaw: 0, lean: 0, laugh: 0, bend: 0, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], Lh: 0, Lk: 0, Rh: 0, Rk: 0, Rz: 0.12, Lz: 0.12 }],
+  [2.10, { yaw: -10, bend: 0.36, lean: 0.2, laugh: 0.6, red: [-0.7, 0.78, 0.22], blue: [0.98, 1.36, 0.05], Lh: -0.35, Lk: 0.6, Rz: 0.45 }],
+  [2.25, { yaw: 0, bend: 0, lean: 0, laugh: 0.15, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], Lh: 0, Lk: 0, Rz: 0.06, Lz: 0.06 }],
+  [2.50, { yaw: 0, tip: 0, roll: 0, lean: 0, bend: 0, head: 0, turn: 0, laugh: 0, kick: 0, Lh: 0, Lk: 0, Lz: 0.06, Rh: 0, Rk: 0, Rz: 0.06, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], face: 0, point: 0, hip: 0, plant: 0, splay: 0 }],
+];
+const laughSheetTime = t => t < 1.62 ? t / 2 : t < 3.116 ? 0.81 + (t - 1.62) / 3.4 : Math.min(2.5, 1.25 + (t - 3.116) / 1.8);
+function emoteArmTo(r, side, target, pole) {                  // put that hand on a spot (body space), the elbow toward `pole`
+  const arm = side < 0 ? r.armL : r.armR, elbow = side < 0 ? r.elbowL : r.elbowR;
+  const [u, f] = emoteReach(arm.position, target.clone(), BODY.upperArm, r.foreReach || 0.3, pole);
+  const z = f.clone().addScaledVector(u, -f.dot(u)); if (z.lengthSq() < 1e-6) z.set(0, 0, 1); z.normalize();
+  const y = u.clone().negate();
+  arm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+  elbow.rotation.set(-u.angleTo(f), 0, 0);
+}
+function laughWord() {                                       // a little purple "HA" that floats by the head
+  const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d');
+  g.font = '900 64px "Arial Black", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#2a0a44'; g.strokeText('HA', 64, 50); g.fillStyle = '#d27bff'; g.fillText('HA', 64, 50);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  const word = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); word.userData.sharedGeo = true; word.raycast = () => {}; return word;
+}
+function poseLaugh(mesh, root, t) {
+  const r = mesh._rig, P = emoteKeys(LAUGH_KEYS, laughSheetTime(t)), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2;
+  const ha = Math.sin(t * TAU * 4.6), kick = P.kick * Math.sin(t * TAU * 2.6);
+  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh + 0.45 * kick, P.Lk + 0.35 * P.kick * Math.sin(t * TAU * 2.6 + 1.3), P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh - 0.45 * kick, P.Rk - 0.35 * P.kick * Math.sin(t * TAU * 2.6 + 1.3), P.Rz]]) {
+    leg.quaternion.setFromAxisAngle(V(0, 1, 0), side * P.splay).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(hip, 0, side * out))); knee.rotation.set(Math.max(0, bend), 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.6) * (1 - clamp(P.tip, 0, 1)), 0, -side * out * 0.7);
+  }
+  emoteUpperBody(mesh, root, P.lean + 0.075 * P.laugh * ha, P.bend + 0.03 * P.laugh * Math.sin(t * TAU * 1.7), BODY.waist);
+  emoteTurnAbout(r.head, new THREE.Quaternion().setFromEuler(new THREE.Euler(P.head - 0.13 * P.laugh * Math.sin(t * TAU * 4.6 + 1), P.turn, 0, 'YXZ')), r.headPivot || BODY.torsoTop);
+  const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), THREE.MathUtils.degToRad(P.yaw))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), P.tip)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), THREE.MathUtils.degToRad(P.roll)));
+  // the hands: where the keys say, unless they are over the face, pointing, on the hip or feeling for the floor
+  const down = V(0, -1, 0).applyQuaternion(turn.clone().invert()), faceAt = V(-0.05, -0.1, 0.34).applyQuaternion(r.head.quaternion).add(r.head.position);
+  const right = V(P.red0, P.red1, P.red2).lerp(r.armL.position.clone().addScaledVector(down, 0.55).add(V(0, 0.12, 0.12)), clamp(P.plant, 0, 1)).lerp(faceAt, clamp(P.face, 0, 1))
+    .lerp(r.armL.position.clone().add(V(0.02, 0.06, 0.9)), clamp(P.point, 0, 1));
+  const left = V(P.blue0, P.blue1, P.blue2).lerp(r.armR.position.clone().addScaledVector(down, 0.55).add(V(0, 0.12, 0.12)), clamp(P.plant, 0, 1)).lerp(V(0.3, 0.76, 0.03), clamp(P.hip, 0, 1) * (1 - clamp(P.plant, 0, 1)));
+  emoteArmTo(r, -1, right, V(-1, -0.55, -0.15)); emoteArmTo(r, 1, left, V(1, -0.2, -0.45));
+  if (!mesh._emoteFinger) {
+    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.17, 0.065), new THREE.MeshLambertMaterial({ color: r.handL.material.color })); finger.userData.noSmooth = true; r.elbowL.add(finger); mesh._emoteFinger = finger;
+    mesh._emoteHaHa = [0, 1, 2].map(() => { const word = laughWord(); mesh.add(word); return word; });
+  }
+  mesh._emoteFinger.visible = P.point > 0.55; mesh._emoteFinger.position.set(0, -(r.foreReach || 0.3) - 0.1, 0);
+  // the whole body turns, tips and rolls about its middle, and whatever is lowest rests on the floor
+  const middle = V(0, 0.9, 0);
+  root.quaternion.copy(turn); root.position.copy(middle).sub(middle.clone().applyQuaternion(turn)); root.position.y = 0;
+  root.position.y = -emoteLowest(mesh, [root]) + 0.012 * P.laugh * Math.abs(ha);
+  const head = r.head.position.clone().applyQuaternion(turn).add(root.position), chest = r.torso.position.clone().applyQuaternion(turn).add(root.position);
+  mesh._emoteHaHa.forEach((word, i) => {
+    const beat = (t * 1.5 + i / 3) % 1; word.visible = P.laugh > 0.45;
+    word.position.set(head.x + [-0.62, 0.66, -0.2][i], head.y + 0.2 + 0.32 * beat, head.z + 0.1); word.scale.setScalar(0.2 + 0.14 * beat); word.scale.y *= 0.75;
+    word.material.opacity = clamp((P.laugh - 0.45) * 3, 0, 1) * Math.sin(Math.PI * beat);
+  });
   r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
 }
 function poseEmotePack(mesh, root, def, t) {
@@ -59343,6 +59439,8 @@ function poseEmotePack(mesh, root, def, t) {
     poseWindmill(mesh, root, t);
   } else if (def.id === 'katana_combo') {
     poseKatanaCombo(mesh, root, t);
+  } else if (def.id === 'emo_laugh') {
+    poseLaugh(mesh, root, t);
   }
   // The hand: a closed fist with the fingers' creases to the front, and a short thumb on the INNER edge of its top. (A lone upright
   // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
