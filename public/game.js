@@ -3344,10 +3344,28 @@ function pickThought(key) {
   return lines[Math.floor(Math.random() * lines.length)];
 }
 
+// A real player's chat, as a bubble over their head (both teams, and the lobby). Unlike a bot's line it is not drawn through
+// walls: saying something must not show the other team where you are hiding.
+const PLAYER_SPEECH = new Map();                             // id -> { id, _bubble, _bubbleHideAt }
+function showPlayerSpeech(id, text, color) {
+  if (!id || id === myId || !remoteMeshes[id]) return;
+  let who = PLAYER_SPEECH.get(id);
+  if (!who) { who = { id, person: true }; PLAYER_SPEECH.set(id, who); }
+  showBotSpeech(who, text, 6000, color, true);
+  if (who._bubble) who._bubble.setAttribute('data-no-i18n', '');          // their own words, never translated
+}
+function speechHidden(head) {                                // is there a wall between the camera and that head?
+  const way = head.clone().sub(camera.position), far = way.length(), ray = new THREE.Ray(camera.position, way.normalize()), hit = new THREE.Vector3();
+  return wallColliders.some(box => ray.intersectBox(box, hit) && hit.distanceTo(camera.position) < far - 0.4);
+}
 // Update bubble positions + hide expired ones
 function updateBotSpeech(dt) {
   const now = Date.now();
-  for (const bot of gameBots) {
+  for (const [id, who] of PLAYER_SPEECH) {
+    if (remoteMeshes[id] && (who._bubbleHideAt || who._bubble?.style.opacity !== '0')) continue;
+    who._bubble?.remove(); PLAYER_SPEECH.delete(id);                       // gone, or done talking
+  }
+  for (const bot of [...gameBots, ...PLAYER_SPEECH.values()]) {
     if (!bot._bubble) continue;
     if (bot.dead || (bot._bubbleHideAt && now >= bot._bubbleHideAt)) {
       bot._bubble.style.opacity = '0';
@@ -3361,7 +3379,7 @@ function updateBotSpeech(dt) {
     if (!mesh) { bot._bubble.style.display = 'none'; continue; }
     const headPos = mesh.position.clone(); headPos.y += 2.05;   // crown is 1.78 (#53)
     const sc = worldToScreen(headPos);
-    if (!sc) { bot._bubble.style.display = 'none'; continue; }
+    if (!sc || (bot.person && (!mesh.visible || speechHidden(headPos)))) { bot._bubble.style.display = 'none'; continue; }
     bot._bubble.style.display = 'block';
     bot._bubble.style.left = sc.x + 'px';
     bot._bubble.style.top  = sc.y + 'px';
@@ -62818,7 +62836,7 @@ function updateKillcam(now) {
 // vignette that closes in, a heartbeat and a REC badge make it feel like a replay; SPACE, ENTER or a click skips it.
 // Everybody else is hidden while it plays: they are somewhere else now, and the clip is about the two of you.
 // Settings: Settings -> Hitmarker -> KILLCAM (replay / live view / off). The numbers are in KILLREPLAY_LOOK.
-const KILLREPLAY_DEFAULT = { mode: 'replay' };                       // 'replay' | 'live' (the old look through their eyes after you die) | 'off'
+const KILLREPLAY_DEFAULT = { mode: 'live' };                         // 'live' (you watch your killer through their eyes, their gun in view: the default) | 'replay' | 'off'
 let KILLREPLAY_SETTINGS = { ...KILLREPLAY_DEFAULT };
 try { const m = (JSON.parse(localStorage.getItem('pvp_killreplay') || '{}') || {}).mode; if (['replay', 'live', 'off'].includes(m)) KILLREPLAY_SETTINGS.mode = m; } catch (e) {}
 function saveKillReplaySettings() { try { localStorage.setItem('pvp_killreplay', JSON.stringify(KILLREPLAY_SETTINGS)); } catch (e) {} }
@@ -84574,6 +84592,7 @@ socket.on('chatLine', data => {
   if (data.id === myId) return;
   const name = players[data.id]?.name || 'Player';
   pushChatLine(`${name}: ${data.emoji || '💬'} ${I18N.exact(data.text)}`, data.color || '#fff'); // exact phrases only: canned comms lines translate, typed chat doesn't
+  showPlayerSpeech(data.id, `${data.emoji || '💬'} ${I18N.exact(data.text)}`, data.color || '#fff');
 });
 socket.on('playerJoined', p => {
   p = fromWire(p);

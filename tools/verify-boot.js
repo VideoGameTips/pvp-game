@@ -604,7 +604,7 @@ if (ok && process.argv.includes('--killreplay')) {
       KILLREPLAY_SETTINGS.mode = 'live'; startKillcam('rp_k', 'ak20'); if (R.active) issues.push('in live-view mode the replay must not play'); if (KILLER_VIEW.active) stopKillerView();
       // ── settings are saved
       KILLREPLAY_SETTINGS.mode = 'live'; saveKillReplaySettings(); if (JSON.parse(localStorage.getItem('pvp_killreplay')).mode !== 'live') issues.push('the killcam mode is not saved');
-      if (KILLREPLAY_DEFAULT.mode !== 'replay') issues.push('the replay should be the default');
+      if (KILLREPLAY_DEFAULT.mode !== 'live') issues.push('the live killer view should be the default');
     } catch (e) {
       issues.push('threw: ' + (e && e.stack ? e.stack.split('\\n').slice(0, 4).join(' | ') : e));
     } finally {
