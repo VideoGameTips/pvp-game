@@ -953,6 +953,14 @@ const WEAPONS = [
     bulletColor: 0xa77bff, bulletSize: 0.22, maxRange: 55, pierce: { extra: 99, keep: 1 },
     gravSphere: { pullR: 5, boomR: 4, boom: 20, topup: 7 },
     recoil: { up: 0.016, side: 0.008, climb: 0.22, max: 2.0, recover: 7, adsMult: 0.55 } },
+  // 🌀 THE CORKSCREW: one stupid mechanic. Its round does not fly straight: it corkscrews round the line through your crosshair, 2.5 out from it, one full turn every 18 m, the
+  // same way every single shot (it leaves to the right and goes round anticlockwise; the circle opens over the first 5 m). Dead centre aim misses: you aim off to put a turn on them.
+  // No spread, no recoil, no bloom: nothing random. 50 a hit, nine a second, 27 in the magazine, 2.8 s reload, flying at 60.
+  { id: 'corkscrew', name: 'The Corkscrew', type: 'Experimental', slot: 'primary',
+    mag: 27, reserve: 81, damage: 50, fireRate: 111, reloadTime: 2800, headshotMult: 1,
+    auto: true, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 60, bulletSpeedMult: 0.4348, noReload: false,   // (every round flies 2.3x its listed speed, so this one is slowed to fly its own 60)
+    bulletColor: 0xffa21f, bulletSize: 0.12, corkscrew: { radius: 2.5, pitch: 18, ramp: 5 }, afterTrailMs: 420, trailScale: 0.42, flightMs: 2200,
+    recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
   // 🌵 Thorncaster: an automatic thorn launcher. 32 a thorn, nine a second, 24 in the magazine. THORNBURST: every thorn that lands on someone stays in them for 3 s; the fourth
   // to land on the same person (all four still in) goes off for 40 more, and the count starts again. Direct hits only. 8 thorns drop 300: 7 x 32 = 224, + 40 for the burst at 4, + 40 more at 8.
   { id: 'thorncaster', name: 'Thorncaster', type: 'Thorn Launcher', slot: 'primary',
@@ -1044,7 +1052,7 @@ Object.assign(WEAPON_FALLOFF, {
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
   ak20: FALLOFF_AR, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR,
   freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR,
-  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
+  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
   xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
@@ -1656,7 +1664,7 @@ const WEAPON_COSTS = {
   asmg9:320,
   rad_pulse:600,
   // Primaries — ARs / SMGs
-  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
+  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
   // Primaries — Shotguns
   sg8: 220,
   // Primaries — Snipers / Marksman
@@ -4231,6 +4239,7 @@ function weaponAudioProfile(id, baseWeapon) {
   if (lowerId === 'flamethrower') return { kind:'flamethrower', vol:0.24, dur:0.18, f1:95, f2:58 };
   if (lowerId === 'plasma_carbine') return { kind:'energy', vol:0.30, dur:0.14, f1:880, f2:540 };
   if (lowerId === 'energy_rifle')   return { kind:'energy', vol:0.34, dur:0.22, f1:760, f2:260 };
+  if (lowerId === 'corkscrew')      return { kind:'energy', vol:0.30, dur:0.13, f1:420, f2:1040 };
   if (lowerId === 'thorncaster')    return { kind:'pop', vol:0.30, dur:0.08, f1:960, f2:300 };
   if (lowerId === 'gravity_cannon') return { kind:'energy', vol:0.40, dur:0.30, f1:420, f2:130 };
   if (lowerId === 'railgun')        return { kind:'energy', vol:0.42, dur:0.32, f1:1620, f2:120 };
@@ -47263,6 +47272,7 @@ const weaponModels = [
   buildTwinBurstDefault(),  // twin_burst
   buildEnergyRifle(),  // energy_rifle
   buildGravityCannonDefault(),  // gravity_cannon
+  buildCorkscrew(),  // corkscrew
   buildThorncaster(),  // thorncaster
   buildM4Commando(),  // m4_commando
   buildM12Default(),  // m12
@@ -47554,6 +47564,48 @@ function buildM12() {
   gpReflexSight(g, 0, 0.062, -0.040, 0.046);
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.018, -0.410); g.add(flash);
   g._flash = flash; g._kickZ = 0.030; g._greebled = true; g._handDetailed = true;
+  g.position.set(0.12, -0.1, -0.25); return g;
+}
+function buildCorkscrew() {
+  // 🌀 THE CORKSCREW: a fat orange-and-gunmetal launcher with a spiral spring wound all the way down its barrel and a great drill bit spinning in the muzzle. The bit spins slowly at
+  // rest, screams when firing, and stops while the drum is changed.
+  const g = new THREE.Group(); g.userData.builtFor = 'corkscrew';
+  const steel = GUN_MATS.steel(), bright = GUN_MATS.bright(), inner = GUN_MATS.inner(), grip = GUN_MATS.grip(), poly = GUN_MATS.polymer();
+  const orange = new THREE.MeshPhongMaterial({ color: 0xe8861c, shininess: 80, specular: 0xffd9a0 });
+  const dark = new THREE.MeshPhongMaterial({ color: 0x2a2d33, shininess: 70, specular: 0x8a909c });
+  const hot = new THREE.MeshBasicMaterial({ color: 0xffc247 });
+  gpBox(g, orange, 0.044, 0.054, 0.180, 0, 0.012, 0.036);                        // the receiver
+  gpBox(g, dark, 0.046, 0.010, 0.160, 0, -0.018, 0.036);
+  for (let i = 0; i < 4; i++) gpBox(g, dark, 0.046, 0.030, 0.007, 0, 0.014, 0.100 - i * 0.022);   // hazard ribs
+  gpCyl(g, dark, 0.017, 0.017, 0.150, 14, 0, 0.012, -0.128);                     // the barrel
+  for (let i = 0; i < 34; i++) { const a = i * 0.74, z = -0.058 - i * 0.0042; gpBox(g, i % 2 ? orange : bright, 0.0085, 0.0085, 0.0075, Math.cos(a) * 0.026, 0.012 + Math.sin(a) * 0.026, z); }   // the spring wound round it
+  gpCyl(g, bright, 0.032, 0.032, 0.012, 18, 0, 0.012, -0.206);                   // the collar
+  const bit = new THREE.Group(); bit.position.set(0, 0.012, -0.214); g.add(bit);   // the drill bit, which turns
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.023, 0.082, 12), bright); cone.rotation.x = -Math.PI / 2; cone.position.z = -0.040; bit.add(cone);
+  for (let i = 0; i < 22; i++) { const t = i / 22, a = i * 0.86, r = 0.0235 * (1 - t * 0.86), s = new THREE.Mesh(new THREE.BoxGeometry(0.0062, 0.0062, 0.0062), hot); s.position.set(Math.cos(a) * r, Math.sin(a) * r, -0.004 - t * 0.074); bit.add(s); }
+  const drum = gpCyl(g, dark, 0.030, 0.030, 0.046, 16, 0, -0.050, -0.008, 0, 0);  // the drum underneath
+  gpCyl(g, orange, 0.032, 0.032, 0.010, 16, 0, -0.050, -0.008);
+  gpBox(g, hot, 0.012, 0.012, 0.004, 0, -0.050, -0.034);
+  gpBox(g, poly, 0.028, 0.022, 0.044, 0, -0.026, -0.008);
+  gpPlate(g, grip, [[0.070, -0.024], [0.098, -0.038], [0.102, -0.110], [0.072, -0.124], [0.050, -0.064], [0.048, -0.030]], 0.034, 0);
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0036, 6, 12, Math.PI * 1.05), poly);
+  guard.rotation.set(0, Math.PI / 2, -0.4); guard.position.set(0, -0.036, 0.038); g.add(guard);
+  gpBox(g, bright, 0.005, 0.016, 0.005, 0, -0.026, 0.038, 0.2);
+  gpBox(g, dark, 0.038, 0.048, 0.120, 0, 0.010, 0.176);                          // the stock starts inside the body
+  gpBox(g, orange, 0.040, 0.050, 0.012, 0, 0.010, 0.240, 0.08);
+  gpBox(g, dark, 0.012, 0.016, 0.030, 0, 0.048, 0.050); gpBox(g, hot, 0.006, 0.006, 0.004, 0, 0.058, 0.066);   // a sight that means less than usual
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+  flash.visible = false; flash.position.set(0, 0.012, -0.300); g.add(flash);
+  g._flash = flash; g._kickZ = 0.012; g._greebled = true; g._handDetailed = true;
+  let spin = 0, rate = 3;
+  g._tick = (dt, now, assembling) => {
+    if (assembling) return;
+    const reloading = g._reloadStart && g._reloadDur && !g._inspectMode;
+    const want = reloading ? 0 : (g._flash && g._flash.visible ? 42 : 3);
+    rate += (want - rate) * Math.min(1, dt * (want > rate ? 30 : 3));
+    spin += rate * dt; bit.rotation.z = spin;
+  };
+  g._calm = () => { bit.rotation.z = 0; rate = 3; };
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 function buildThorncaster() {
@@ -55976,7 +56028,7 @@ const PROJECTILE_KIND_BY_ID = {
   grenade_launcher:'grenade', firework_launcher:'grenade', mortar_rifle:'grenade',
   nebula_mortar:'grenade', pinball_launcher:'grenade', shockwave_launcher:'grenade',
   storm_cannon:'grenade', gravity_launcher:'grenade', potato_cannon:'grenade',
-  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn',
+  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn', corkscrew:'corkscrew',
   crossbow:'bolt', boombow:'bolt', boombow_ab:'bolt', boombow_c1:'bolt', dart_gun:'bolt', harpoon_gun:'bolt',
   slingshot:'stone', air_rifle:'bullet',
   // These five used to share the generic 'solid' ball, so a thrown knife flew
@@ -56162,6 +56214,37 @@ function _buildEnergy(tint, r) {
   const tail = new THREE.Mesh(P.tail, P.tailM); tail.rotation.x = Math.PI; tail.position.y = -r*3.2; g.add(tail);
   g._alignToDir = true;
   return g;
+}
+function _buildCorkscrewShot(tint, r) {
+  // The Corkscrew's round: a fat orange drill bit with a thread round it, pointing the way it is going.
+  const c = tint || 0xffa21f;
+  const P = _projCache('cork|' + c + '|' + r, () => ({
+    tip: new THREE.ConeGeometry(r * 0.95, r * 3.4, 8), thread: new THREE.TorusGeometry(r * 0.78, r * 0.16, 5, 14), halo: new THREE.SphereGeometry(r * 1.9, 10, 8),
+    tipM: new THREE.MeshBasicMaterial({ color: 0xfff1cf }), threadM: new THREE.MeshBasicMaterial({ color: c }), haloM: _glow(c),
+  }));
+  const g = new THREE.Group();
+  const tip = new THREE.Mesh(P.tip, P.tipM); tip.position.y = r * 0.7; g.add(tip);
+  for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(P.thread, P.threadM); t.position.y = -r * 0.5 - i * r * 0.75; t.rotation.set(Math.PI / 2 + 0.45, 0, i * 2.1); t.scale.setScalar(1 - i * 0.14); g.add(t); }
+  g.add(new THREE.Mesh(P.halo, P.haloM));
+  g._alignToDir = true;
+  return g;
+}
+// 🌀 The Corkscrew's flight. The round's `dir` stays the line through the crosshair; where it IS is that line plus a circle round it, which turns once every `pitch` metres and opens
+// over the first `ramp`. It depends only on how far it has gone, so every shot flies the same path whatever the frame rate.
+const _CORK_UP = new THREE.Vector3(0, 1, 0), _CORK_OLD = new THREE.Vector3(), _CORK_T = new THREE.Vector3();
+function _corkOffset(C, s) { const r = C.radius * Math.min(1, s / C.ramp), a = s / C.pitch * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; }   // [right of the line, above it]
+function _corkStep(b, dt) {
+  if (!b._o) {
+    b._o = b.mesh.position.clone(); b._s = 0; b._axis = b.dir.clone().normalize();
+    b._u = new THREE.Vector3().crossVectors(b._axis, _CORK_UP); if (b._u.lengthSq() < 1e-6) b._u.set(1, 0, 0); b._u.normalize();
+    b._v = new THREE.Vector3().crossVectors(b._u, b._axis).normalize();
+  }
+  _CORK_OLD.copy(b.mesh.position);
+  b._s += b.speed * dt;
+  const [x, y] = _corkOffset(b._cork, b._s);
+  b.mesh.position.copy(b._o).addScaledVector(b._axis, b._s).addScaledVector(b._u, x).addScaledVector(b._v, y);
+  _CORK_T.copy(b.mesh.position).sub(_CORK_OLD);
+  if (b.mesh._alignToDir && _CORK_T.lengthSq() > 1e-8) b.mesh.quaternion.setFromUnitVectors(_CORK_UP, _CORK_T.normalize());
 }
 function _buildThorn(tint, r) {
   // The Thorncaster's round: a long pale thorn with a green glow behind it.
@@ -57618,6 +57701,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
     case 'energy_beam': return _buildEnergyBeam(color, r);
     case 'gravity_sphere': return _buildGravitySphere(color, r);
     case 'thorn': return _buildThorn(color, r);
+    case 'corkscrew': return _buildCorkscrewShot(color, r);
     case 'beam':    return _buildBeamShot(color, r);
     case 'icebeam': return _buildBeamShot(color || 0xbdf3ff, Math.max(r, 0.075));
     case 'ball_lightning': return _buildBallLightning(color, r);
@@ -75035,6 +75119,11 @@ energy_rifle:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.
                 K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
                 K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
                 K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
+corkscrew:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
+                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
+                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
+                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
+                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
 thorncaster:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
                 K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
                 K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
@@ -75368,6 +75457,7 @@ const INSPECT_EXACT = {
   energy_rifle: INSPECT_LIBRARY.energy_tune,
   gravity_cannon: INSPECT_LIBRARY.energy_tune,
   thorncaster: INSPECT_LIBRARY.energy_tune,
+  corkscrew: INSPECT_LIBRARY.energy_tune,
   arc_rifle: INSPECT_LIBRARY.energy_tune,
   arc_torrent: INSPECT_LIBRARY.energy_tune,
 };
@@ -76281,6 +76371,7 @@ const RELOAD_PROPS = {
   energy_rifle:[RP(.32,'cell'),RP(.57,'cell','arrive')],
   gravity_cannon:[RP(.34,'cell'),RP(.58,'cell','arrive')],
   thorncaster:[RP(.32,'mag'),RP(.57,'mag','arrive')],
+  corkscrew:[RP(.32,'mag'),RP(.57,'mag','arrive')],
   airburst_projector:[RP(.31,'mag'),RP(.56,'mag','arrive'),RP(.85,'grenade','arrive',1,'breech')],
   pulse_needle:[RP(.37,'mag'),RP(.62,'mag','arrive')],
   nail_gun:[RP(.37,'mag'),RP(.62,'mag','arrive'),RP(.83,'nail',null,2,'breech')],
@@ -76620,7 +76711,7 @@ function _bakeReloadPostures(T) {
   const GROUPS = {
     pistol: 'pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
     smg: 'vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
-    rifle: 'ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster pulse_needle',
+    rifle: 'ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew pulse_needle',
     lmg: 'rpd mg42 minigun chain_gun gau19 m134 mk44',
     sniper: 'srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
     shotgun: 'sg8 shorty sawed_off boomstick dart_gun',
@@ -80826,34 +80917,35 @@ function _gravBoom(b, pos) {                                                    
 // short capsules, one per frame, from where the bolt was to where it is; a rebound ends one run and starts another at the wall.
 const _TRAIL = { segs: [], levels: null, glowGeo: null, coreGeo: null };
 const _TRAIL_MAX = 220;
-function _trailInit(color) {
-  if (_TRAIL.levels) return;
-  _TRAIL.glowGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
-  _TRAIL.coreGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
-  _TRAIL.levels = [];
+function _trailInit(color) {                                    // the ten fade steps for a colour (made once for each)
+  if (!_TRAIL.glowGeo) { _TRAIL.glowGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true); _TRAIL.coreGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); _TRAIL.sets = new Map(); }
+  let L = _TRAIL.sets.get(color); if (L) return L;
+  L = [];
   for (let i = 0; i < 10; i++) {
     const k = 1 - i / 10, f = Math.pow(k, 1.4);
-    _TRAIL.levels.push({
+    L.push({
       glow: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62 * f, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
       core: new THREE.MeshBasicMaterial({ color: 0xf1eaff, transparent: true, opacity: 0.95 * f, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
     });
   }
+  _TRAIL.sets.set(color, L); if (!_TRAIL.levels) _TRAIL.levels = L;
+  return L;
 }
 const _TRAIL_Y = new THREE.Vector3(0, 1, 0), _TRAIL_D = new THREE.Vector3();
 function _trailSeg(b, a, c) {
   const spec = projectileWeaponSpec(b.weaponId); if (!spec || !spec.afterTrailMs) return;
   const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (len < 0.02) return;
-  _trailInit(spec.bulletColor || 0x8f6bff);
+  const L = _trailInit(spec.bulletColor || 0x8f6bff), k = spec.trailScale || 1;
   const group = new THREE.Group();
-  const glow = new THREE.Mesh(_TRAIL.glowGeo, _TRAIL.levels[0].glow), core = new THREE.Mesh(_TRAIL.coreGeo, _TRAIL.levels[0].core);
+  const glow = new THREE.Mesh(_TRAIL.glowGeo, L[0].glow), core = new THREE.Mesh(_TRAIL.coreGeo, L[0].core);
   group.add(glow); group.add(core);
   group.position.set((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
   group.quaternion.setFromUnitVectors(_TRAIL_Y, _TRAIL_D.set(dx / len, dy / len, dz / len));
   group.scale.set(1, len * 1.15, 1);                                               // (a little overlap, so a turn does not leave a gap)
-  glow.scale.set(0.34, 1, 0.34); core.scale.set(0.10, 1, 0.10);
+  glow.scale.set(0.34 * k, 1, 0.34 * k); core.scale.set(0.10 * k, 1, 0.10 * k);
   scene.add(group);
-  _TRAIL.segs.push({ group, glow, core, born: Date.now(), ms: spec.afterTrailMs });
+  _TRAIL.segs.push({ group, glow, core, born: Date.now(), ms: spec.afterTrailMs, L, k });
   if (_TRAIL.segs.length > _TRAIL_MAX) { const old = _TRAIL.segs.shift(); scene.remove(old.group); }
 }
 function _updateTrails(now) {
@@ -80861,9 +80953,9 @@ function _updateTrails(now) {
   for (let i = segs.length - 1; i >= 0; i--) {
     const s = segs[i], u = (now - s.born) / s.ms;
     if (u >= 1) { scene.remove(s.group); segs.splice(i, 1); continue; }
-    const lv = _TRAIL.levels[Math.max(0, Math.min(9, Math.floor(u * 10)))];
+    const lv = s.L[Math.max(0, Math.min(9, Math.floor(u * 10)))];
     s.glow.material = lv.glow; s.core.material = lv.core;
-    const r = 1 - 0.7 * u;                                                         // it thins as it fades
+    const r = (1 - 0.7 * u) * s.k;                                                 // it thins as it fades
     s.glow.scale.set(0.34 * r, 1, 0.34 * r); s.core.scale.set(0.10 * r, 1, 0.10 * r);
   }
 }
@@ -80939,7 +81031,8 @@ function updateBullets(dt) {
         b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.dir.clone().normalize());
       }
     }
-    b.mesh.position.addScaledVector(b.dir, b.speed * dt);
+    if (b._cork === undefined) b._cork = projectileWeaponSpec(b.weaponId)?.corkscrew || null;
+    if (b._cork) _corkStep(b, dt); else b.mesh.position.addScaledVector(b.dir, b.speed * dt);   // (the Corkscrew goes round its line instead of along it)
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);
     if (b.mesh._donutTrail) _emitDonutTrail(b.mesh._donutTrail.tint, b.mesh._donutTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     if (b.mesh._bloodTrail) _emitBloodTrail(b.mesh._bloodTrail.tint, b.mesh._bloodTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
@@ -87829,7 +87922,7 @@ const DICE_POOL = {
   SS: ['gunslinger', 'ak20', 'event_horizon', 'omega_pistol', 'm:lightsabre', 'u:orbital_strike'],
   S:  ['air_rifle', 'vector', 'minigun', 'revolver', 'lever', 'p90', 'storm_core', 'quantum_repeater', 'abs_zero', 'prism_engine',
        'solar_lance', 'm:titan_hammer', 'u:specter_drone', 'u:hunter_drone'],
-  A:  ['burst', 'energy_rifle', 'gravity_cannon', 'thorncaster', 'rpd', 'slingshot', 'mauser', 'chain_gun', 'hand_cannon', 'nail_gun', 'grenade_launcher', 'mp40', 'akimbo',
+  A:  ['burst', 'energy_rifle', 'gravity_cannon', 'thorncaster', 'corkscrew', 'rpd', 'slingshot', 'mauser', 'chain_gun', 'hand_cannon', 'nail_gun', 'grenade_launcher', 'mp40', 'akimbo',
        'flechette', 'magnetar', 'void_harvester', 'boomstick', 'pinball_launcher', 'seismic_hammer',
        'm:chainsaw', 'm:katana', 'm:gravity_hammer',
        'u:black_hole_seed', 'u:satchel', 'u:mini_turret', 'u:drone_strike', 'u:guardian_drone', 'u:tesla_coil'],

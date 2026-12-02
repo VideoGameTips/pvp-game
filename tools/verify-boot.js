@@ -6718,7 +6718,7 @@ if (ok && process.argv.includes('--thorncaster')) {
     return issues;
   })()`);
   const outside = [];
-  if (!/thorncaster: 460/.test(serverSrc) || !/thorncaster: 32, thorncaster_ab: 40/.test(serverSrc) || !/thorncaster: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ thorncaster: 1/.test(serverSrc)) outside.push('server.js is missing the Thorncaster cost, damage, falloff or headshot multiplier');
+  if (!/thorncaster: 460/.test(serverSrc) || !/thorncaster: 32, thorncaster_ab: 40/.test(serverSrc) || !/thorncaster: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*thorncaster: 1/.test(serverSrc)) outside.push('server.js is missing the Thorncaster cost, damage, falloff or headshot multiplier');
   if (!/thorncaster:5800/.test(shopSrc) || !/tierById\.thorncaster='prime'/.test(shopSrc)) outside.push('the shop price (5,800) or its Prime tier is missing');
   const all = issues.concat(more, outside);
   console.log('THORNCASTER checks: stats and the design maths, model in step, the thorn round, THORNBURST (4th goes off for 40, resets, 3 s expiry, per person, own screen only), eight thorns into one man');
@@ -6835,6 +6835,69 @@ if (ok && process.argv.includes('--coremaps')) {
   if (!/core-maps\.js/.test(html) || !/story-maps\.js/.test(html)) issues.push('index.html does not load the map files');
   if (!/'aftermath', 'infinity'\); MAP_IDS/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('aftermath', 'infinity'\)/.test(serverSrc) || !/'big_alpha', 'aftermath', 'infinity'\]/.test(serverSrc)) issues.push('server.js does not list Aftermath and Infinity in their pools');
   console.log('CORE MAPS checks: pools, clear pads, no pad-to-pad sight, half-turn symmetry, every named spot reachable on foot, real drops');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
+// THE CORKSCREW: the round goes round the crosshair line, 2.5 out, a turn every 18 m, the same every shot; dead-centre aim misses; aim off by the turn and it lands. 50 a hit.
+if (ok && process.argv.includes('--corkscrew')) {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const shopSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'shop-catalog.js'), 'utf8');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    const w = WEAPONS.find(x => x.id === 'corkscrew'), idx = WEAPONS.findIndex(x => x.id === 'corkscrew');
+    if (!w) return ['The Corkscrew is missing'];
+    if (w.slot !== 'primary' || w.damage !== 50 || w.mag !== 27 || Math.round(1000 / w.fireRate) !== 9 || w.reloadTime !== 2800 || w.bulletSpeed !== 60 || w.corkscrew.radius !== 2.5 || w.spread !== 0 || w.headshotMult !== 1 || w.recoil.up !== 0 || w.recoil.side !== 0)
+      issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime, v: w.bulletSpeed, c: w.corkscrew, sp: w.spread }));
+    if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'corkscrew') issues.push('weaponModels is out of step: ' + weaponModels[idx].userData.builtFor);
+    for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
+    const m = weaponModels[idx]; m._tick(0.016, 1, false); m._calm();
+    if (projectileKind('corkscrew') !== 'corkscrew') issues.push('kind');
+    if (!(RELOAD_KEYS.corkscrew && RELOAD_PROPS.corkscrew)) issues.push('reload missing');
+    const keep = { rm: Object.assign({}, remoteMeshes), pl: Object.assign({}, players), hit: emitHit, lb: localBullets.slice(), wc: wallColliders.slice(), los: hasLineOfSight, cam: camera.position.clone(), now: Date.now, snd: playSoundEvent, ff: friendlyFireBlocked, lobby: inLobby, dead: isDead };
+    const hits = []; let clock = 9e9;
+    try {
+      Date.now = () => clock; emitHit = (pid, bid, wid) => hits.push({ pid, wid }); hasLineOfSight = () => true; playSoundEvent = () => {}; friendlyFireBlocked = () => false; inLobby = false; isDead = false;
+      for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; localBullets.length = 0; wallColliders.length = 0; camera.position.set(200, 50, 200);
+      const O = new THREE.Vector3(0, 8, 0), D = new THREE.Vector3(0, 0, -1);
+      const fly = (id, dt, until) => { spawnLocalBullet(O.clone(), D.clone(), id, true, w.bulletSpeed, w.bulletColor, w.bulletSize, 'corkscrew'); const b = localBullets.find(x => x.id === id); const path = [];
+        for (let i = 0; i < 400 && localBullets.includes(b) && (b._s || 0) < until; i++) { clock += dt * 1000; updateBullets(dt); path.push({ s: b._s, p: b.mesh.position.clone() }); } return { b, path }; };
+      const A = fly('a', 0.016, 45);
+      if (Math.abs(A.b.speed - 60) > 0.5) issues.push('it flies at 60: ' + A.b.speed);
+      const far = A.path.filter(q => q.s > 5);
+      if (!far.length || !far.every(q => Math.abs(Math.hypot(q.p.x - O.x, q.p.y - O.y) - 2.5) < 1e-6 && Math.abs(-(q.p.z - O.z) - q.s) < 1e-6)) issues.push('past the first 5 m it is always 2.5 from the crosshair line and as far along it as it has flown');
+      // the turn: 4.5 m above, 9 m left, 13.5 m below, 18 m right
+      const at = s => { const [x, y] = _corkOffset(w.corkscrew, s); return [Math.round(x * 100) / 100 + 0, Math.round(y * 100) / 100 + 0].join(); };
+      if (at(4.5) !== '0,2.25' || at(9) !== '-2.5,0' || at(13.5) !== '0,-2.5' || at(18) !== '2.5,0') issues.push('the turn: ' + [at(4.5), at(9), at(13.5), at(18)].join(' | '));
+      // every shot, and every frame rate, flies the same path
+      localBullets.length = 0; const B = fly('b', 0.016, 45); localBullets.length = 0; const C = fly('c', 0.045, 45);
+      if (B.path.some((q, i) => q.p.distanceTo(A.path[i].p) > 1e-9)) issues.push('two shots should fly the same path');
+      for (const q of C.path) { const [x, y] = _corkOffset(w.corkscrew, q.s); if (Math.abs(q.p.x - x) > 1e-6 || Math.abs(q.p.y - 8 - y) > 1e-6) { issues.push('a slow frame rate flies the same path'); break; } }
+      // the joke: aim dead centre at someone 20 m off and miss; stand them where the turn is and hit; point blank it hits
+      const shootAt = (x, y, z, dt = 0.016) => { for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; hits.length = 0; localBullets.length = 0; remoteMeshes.t = { visible: true, position: new THREE.Vector3(x, y - 1.0, z), rotation: { y: 0 } }; players.t = { dead: false }; fly('s' + clock, dt, 40); return hits.filter(h => h.wid === 'corkscrew').length; };
+      if (shootAt(0, 8, -20) !== 0) issues.push('dead centre at 20 m should MISS');
+      const [ox, oy] = _corkOffset(w.corkscrew, 20);
+      if (shootAt(ox, 8 + oy, -20) !== 1) issues.push('where the turn is, it should hit once: ' + [ox.toFixed(2), oy.toFixed(2)].join());
+      if (shootAt(ox, 8 + oy, -20, 0.045) !== 1) issues.push('and on a slow frame too');
+      if (shootAt(0, 8, -1.2) !== 1) issues.push('point blank it is nearly straight');
+      // another gun is unchanged
+      localBullets.length = 0; spawnLocalBullet(O.clone(), D.clone(), 'ak', true, 100, 0xffffff, 0.04, 'ak20'); const k = localBullets.find(x => x.id === 'ak'); updateBullets(0.016);
+      if (!k || Math.abs(k.mesh.position.x) > 1e-9 || Math.abs(k.mesh.position.y - 8) > 1e-9) issues.push('an ordinary round still flies straight');
+      // its afterglow is its own colour and thinner, and the Energy Rifle's is as it was
+      for (const s of _TRAIL.segs.slice()) scene.remove(s.group); _TRAIL.segs.length = 0;
+      _trailSeg({ weaponId: 'corkscrew' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)); _trailSeg({ weaponId: 'energy_rifle' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1));
+      const [t1, t2] = _TRAIL.segs;
+      if (!(t1 && t2 && t1.L !== t2.L && Math.abs(t1.glow.scale.x - 0.34 * 0.42) < 1e-9 && Math.abs(t2.glow.scale.x - 0.34) < 1e-9 && t1.L[0].glow.color.getHex() !== t2.L[0].glow.color.getHex())) issues.push('trails: its own colour and width');
+    } catch (e) { issues.push('threw: ' + (e && e.stack || e)); }
+    finally {
+      for (const s of _TRAIL.segs.slice()) scene.remove(s.group); _TRAIL.segs.length = 0;
+      for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; Object.assign(remoteMeshes, keep.rm); for (const k of Object.keys(players)) delete players[k]; Object.assign(players, keep.pl);
+      emitHit = keep.hit; localBullets.length = 0; keep.lb.forEach(x => localBullets.push(x)); wallColliders.length = 0; keep.wc.forEach(x => wallColliders.push(x)); hasLineOfSight = keep.los; camera.position.copy(keep.cam); Date.now = keep.now; playSoundEvent = keep.snd; friendlyFireBlocked = keep.ff; inLobby = keep.lobby; isDead = keep.dead;
+    }
+    return issues;
+  })()`);
+  if (!/corkscrew: 560/.test(serverSrc) || !/corkscrew: 50/.test(serverSrc) || !/corkscrew: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ corkscrew: 1/.test(serverSrc)) issues.push('server.js is missing The Corkscrew');
+  if (!/corkscrew:6500/.test(shopSrc)) issues.push('shop price missing');
+  console.log('CORKSCREW checks: stats, the turn (above / left / below / right), same path every shot and frame rate, dead centre misses, aimed off hits, ordinary rounds straight');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 

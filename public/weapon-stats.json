@@ -6620,6 +6620,71 @@
    ]
   },
   {
+   "id": "corkscrew",
+   "name": "The Corkscrew",
+   "type": "Experimental",
+   "slot": "primary",
+   "archived": false,
+   "damage": 50,
+   "pellets": 1,
+   "headshotMult": 1,
+   "headDamage": 50,
+   "damagePerShot": 50,
+   "fireRateMs": 111,
+   "shotsPerSec": 9.009,
+   "auto": true,
+   "dps": 450.45,
+   "magazine": 27,
+   "reserve": 81,
+   "reloadSec": 2.8,
+   "reloadStyle": "magazine",
+   "noReload": false,
+   "timeToEmptySec": 2.886,
+   "bulletSpeed": 60,
+   "adsZoom": 50,
+   "projectileSpeed": 60.002,
+   "falloff": {
+    "nearM": 9999,
+    "farM": 9999,
+    "minPct": 100
+   },
+   "damageByRange": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "shotsToKill": {
+    "body": 6,
+    "head": 6
+   },
+   "ttkBodySec": 0.555,
+   "scatterDeg": 0,
+   "bloom": null,
+   "recoil": {
+    "kickPerShotDeg": 0,
+    "sideKickDeg": 0,
+    "climbPerShotPct": 4,
+    "climbMaxX": 1.7,
+    "steadyKickDeg": 0,
+    "shotsToMaxClimb": 18,
+    "recoverPerSec": 10,
+    "adsKickPct": 0
+   },
+   "screenKick": 0.761,
+   "ability": null,
+   "traits": [
+    "Spirals round the crosshair line: radius 2.5, one turn every 18 m, the same every shot"
+   ]
+  },
+  {
    "id": "thorncaster",
    "name": "Thorncaster",
    "type": "Thorn Launcher",
