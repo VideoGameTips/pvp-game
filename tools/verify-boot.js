@@ -6762,4 +6762,76 @@ if (ok && process.argv.includes('--supportprune')) {
   if (all.length) { ok = false; console.log(all.join('\n')); }
 }
 
+// FOUNDRY + SKYDOCK (public/core-maps.js): registered for 1v1-5v5 on client and server, pads clear and out of each other's sight, point-symmetric, every named place reachable on foot from a spawn.
+if (ok && process.argv.includes('--coremaps')) {
+  const dir = path.join(__dirname, '..', 'public');
+  if (!vm.runInThisContext("!!MAP_GROUPS.foundry_core")) vm.runInThisContext(fs.readFileSync(path.join(dir, 'core-maps.js'), 'utf8'), { filename: 'core-maps.js' });
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    for (const id of ['foundry_core', 'sky_dockyard']) {
+      const say = m => issues.push(id + ': ' + m);
+      if (!MAP_GROUPS[id]) { say('not built'); continue; }
+      for (const mode of ['1v1', '3v3', '5v5']) if (!mapPoolForMode(mode).includes(id)) say('should be in the ' + mode + ' pool');
+      if (BIG_NEW_MAP_IDS.includes(id)) say('not a 10v10 map');
+      if (ARCHIVED_MAP_IDS.has(id)) say('archived');
+      const cols = MAP_COLLIDERS[id], sp = MAP_SPAWNS[id], V = MAP_VOID[id], R = 0.4;
+      const over = (x, z) => cols.filter(c => x + R > c.min.x && x - R < c.max.x && z + R > c.min.z && z - R < c.max.z);
+      // pads: floor under them, nothing in them
+      for (const t of ['ally', 'enemy']) for (let i = 0; i <= 6; i++) for (let j = 0; j <= 2; j++) {
+        const x = sp[t].x0 + (sp[t].x1 - sp[t].x0) * i / 6, z = sp[t].z0 + (sp[t].z1 - sp[t].z0) * j / 2;
+        if (!V.inside(x, z)) say(t + ' pad over the drop at ' + x.toFixed(1) + ',' + z.toFixed(1));
+        if (over(x, z).some(c => c.max.y > 0.05 && c.min.y < 1.8)) say(t + ' pad blocked at ' + x.toFixed(1) + ',' + z.toFixed(1));
+      }
+      // no pad sees the other
+      const ray = new THREE.Ray(), hit = new THREE.Vector3(); let seen = 0;
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+        const a = new THREE.Vector3(sp.ally.x0 + (sp.ally.x1 - sp.ally.x0) * i / 8, 1.65, sp.ally.z0), b = new THREE.Vector3(sp.enemy.x0 + (sp.enemy.x1 - sp.enemy.x0) * j / 8, 1.65, sp.enemy.z1);
+        const d = a.distanceTo(b); ray.set(a, b.clone().sub(a).normalize());
+        if (!cols.some(c => ray.intersectBox(c, hit) && hit.distanceTo(a) < d)) seen++;
+      }
+      if (seen) say(seen + ' sight lines from pad to pad');
+      // half a turn gives the same map
+      const key = (x0, x1, y0, y1, z0, z1) => [x0, x1, y0, y1, z0, z1].map(v => Math.round(v * 2) / 2 + 0).join();
+      let odd = 0;
+      for (const c of cols) { const found = cols.some(d => Math.abs(d.min.x + c.max.x) < 0.45 && Math.abs(d.max.x + c.min.x) < 0.45 && Math.abs(d.min.z + c.max.z) < 0.45 && Math.abs(d.max.z + c.min.z) < 0.45 && Math.abs(d.min.y - c.min.y) < 0.05 && Math.abs(d.max.y - c.max.y) < 0.05); if (!found) odd++; }
+      if (odd > cols.length * 0.01) say(odd + ' of ' + cols.length + ' colliders have no twin across the middle');
+      // walk it: from the ally pad, stepping and jumping (up 1.35 at most), never over the drop
+      const stand = (x, z, y) => {
+        const o = over(x, z); let s = V.inside(x, z) ? 0 : -999;
+        for (const c of o) if (c.max.y <= y + 1.35 && c.max.y > s) s = c.max.y;
+        if (s < -900 || s < y - 7) return null;
+        if (o.some(c => c.max.y > s + 0.3 && c.min.y < s + 1.6)) return null;
+        return s;
+      };
+      const G = 0.4, start = [(sp.ally.x0 + sp.ally.x1) / 2, (sp.ally.z0 + sp.ally.z1) / 2], seenAt = new Map(), q = [[Math.round(start[0] / G), Math.round(start[1] / G), 0]];
+      const mark = (i, j, s) => { const k = i + ':' + j + ':' + Math.round(s * 2); if (seenAt.has(k)) return false; seenAt.set(k, [i * G, j * G, s]); return true; };
+      mark(q[0][0], q[0][1], 0);
+      while (q.length) {
+        const [i, j, y] = q.pop();
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const s = stand((i + di) * G, (j + dj) * G, y); if (s === null) continue;
+          if (mark(i + di, j + dj, s)) q.push([i + di, j + dj, s]);
+        }
+      }
+      const nodes = [...seenAt.values()];
+      const near = (x, z, y) => nodes.some(n => Math.hypot(n[0] - x, n[1] - z) < 0.9 && Math.abs(n[2] - y) < 0.6);
+      const lost = MAP_POIS[id].filter(p => !near(p[1], p[2], p[3])).map(p => p[0] + ' (' + p[1].toFixed(1) + ', ' + p[2].toFixed(1) + ', ' + p[3] + ')');
+      if (lost.length) say('cannot be reached on foot: ' + lost.join(' | '));
+      if (!near((sp.enemy.x0 + sp.enemy.x1) / 2, (sp.enemy.z0 + sp.enemy.z1) / 2, 0)) say('the two spawns are not joined');
+      // the drop is real: out over a gap there is no floor
+      const gaps = id === 'foundry_core' ? [[0, 10.5, false], [10, 10, true], [8.5, 8.5, false], [24, 14, false]] : [[0, 0, false], [14, 20, false], [0, 20, true]];
+      for (const [x, z] of gaps) if (id === 'foundry_core' ? false : V.inside(x, z) !== (x === 0 && z === 20)) say('floor wrong at ' + x + ',' + z + ': ' + V.inside(x, z));
+      if (id === 'foundry_core' && (V.inside(9.8, 4) || V.inside(24, 14) || !V.inside(0, 14.5) || !V.inside(0, 25))) say('the voids are wrong: ' + [V.inside(9.8, 4), V.inside(24, 14), V.inside(0, 14.5), V.inside(0, 25)]);
+      console.log(id + ': ' + cols.length + ' colliders, ' + nodes.length + ' places to stand, ' + MAP_POIS[id].length + ' named spots, bounds ' + (V.halfX * 2).toFixed(0) + ' x ' + (V.halfZ * 2).toFixed(0));
+    }
+    return issues;
+  })()`);
+  if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc)) issues.push('server.js does not list the two maps');
+  if (!/core-maps\.js/.test(html)) issues.push('index.html does not load core-maps.js');
+  console.log('CORE MAPS checks: pools, clear pads, no pad-to-pad sight, half-turn symmetry, every named spot reachable on foot, real drops');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
 process.exit(ok ? 0 : 1);

@@ -265,6 +265,8 @@
     'Warfield: muddy trenches, sandbagged bunkers, raised ridges, watchtowers and cross-routes.': 'Warfield：泥泞战壕、沙袋掩体、高地、瞭望塔与交叉路线。',
     'Fortress: a dark stone stronghold with a high keep, open ravines, lower bridges and bastion routes.': 'Fortress：暗色石堡，高耸主楼、开阔深谷、低层桥梁与棱堡路线。',
     'Legion: sunlit Roman ruins with a central rotunda, colonnades, rooftop flanks and open ground routes.': 'Legion：阳光下的罗马遗迹，中央圆厅、柱廊、屋顶侧翼与开阔地面路线。',
+    'Foundry: an industrial core over the drop. A reactor ringed on two levels, four main approaches, overpasses with underpasses beneath, catwalks round the outside. A fall is instant death.': 'Foundry：悬于深渊之上的工业核心。双层环绕的反应堆、四条主要进攻通道、上下分层的天桥与桥下通路，外圈还有走道。掉下去立即死亡。',
+    'Skydock: an aerial dockyard. A central hub, four outer docks, elevated catwalks and side routes, and cranes holding cargo you can fight from. Open edges: a fall is instant death.': 'Skydock：空中船坞。中央枢纽、四个外围码头、高架走道与侧路，起重机吊着的货箱也能当作战位。边缘没有护栏：掉下去立即死亡。',
     'Forge: close-range foundry with a furnace tower, molten channels, four ramps and a connected upper ring.': 'Forge：近距离铸造厂，设有熔炉高塔、熔岩沟槽、四条坡道和相连的上层环道。',
     'Zen Garden: white-grid courtyard, walk-through rooms and two connected balconies.': 'Zen Garden：白色网格庭院、可穿行的房间和两条相连的阳台路线。',
     'Skydock: long range. A wide open deck with clear lanes, two raised platforms and very little cover.': 'Skydock：远距离。开阔的大甲板，视线通畅，两座高台，掩体很少。',

@@ -2162,6 +2162,7 @@ NEW_MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
 MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
 NEW_MAP_IDS.push(...V1_MAP_IDS);
 NEW_MAP_IDS.push('gridlocked'); MAP_IDS.push('gridlocked');   // the hex pillar map (public/hex-pillars.js), dealt like the other regular maps
+NEW_MAP_IDS.push('foundry_core', 'sky_dockyard'); MAP_IDS.push('foundry_core', 'sky_dockyard');   // Foundry and Skydock (public/core-maps.js), regular maps too
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.has(m) && !GRID_MAP_IDS.includes(m));   // the OLD maps (only 5v5 and 10v10 still deal them)
