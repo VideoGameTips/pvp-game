@@ -2163,6 +2163,8 @@ MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
 NEW_MAP_IDS.push(...V1_MAP_IDS);
 NEW_MAP_IDS.push('gridlocked'); MAP_IDS.push('gridlocked');   // the hex pillar map (public/hex-pillars.js), dealt like the other regular maps
 NEW_MAP_IDS.push('foundry_core', 'sky_dockyard'); MAP_IDS.push('foundry_core', 'sky_dockyard');   // Foundry and Skydock (public/core-maps.js), regular maps too
+NEW_MAP_IDS.push('alpha', 'big_alpha', 'ascend', 'siege'); MAP_IDS.push('alpha', 'big_alpha', 'ascend', 'siege');   // more of public/core-maps.js
+FIVE_NEW_MAP_IDS.push('big_alpha');   // the large one is dealt to 5v5 and 10v10 only (and see the 10v10 list in mapPoolFor)
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.has(m) && !GRID_MAP_IDS.includes(m));   // the OLD maps (only 5v5 and 10v10 still deal them)
@@ -2172,7 +2174,7 @@ const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolFor(mode) {
   // Mirrors public/game.js mapPoolForMode.
-  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'neon_core', 'ruins', 'wasteland'];   // 10v10's own maps
+  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'neon_core', 'ruins', 'wasteland', 'big_alpha'];   // 10v10's own maps
   if (mode === '10v10') return big;
   const rest = NEW_MAP_IDS.filter(m => !big.includes(m) && !THREE_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
   if (mode === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);

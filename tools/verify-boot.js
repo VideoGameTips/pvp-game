@@ -6770,11 +6770,13 @@ if (ok && process.argv.includes('--coremaps')) {
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    for (const id of ['foundry_core', 'sky_dockyard']) {
+    for (const id of ['foundry_core', 'sky_dockyard', 'alpha', 'big_alpha', 'ascend', 'siege']) {
       const say = m => issues.push(id + ': ' + m);
       if (!MAP_GROUPS[id]) { say('not built'); continue; }
-      for (const mode of ['1v1', '3v3', '5v5']) if (!mapPoolForMode(mode).includes(id)) say('should be in the ' + mode + ' pool');
-      if (BIG_NEW_MAP_IDS.includes(id)) say('not a 10v10 map');
+      const large = id === 'big_alpha';
+      for (const mode of large ? ['5v5', '10v10'] : ['1v1', '3v3', '5v5']) if (!mapPoolForMode(mode).includes(id)) say('should be in the ' + mode + ' pool');
+      if (large) { for (const mode of ['1v1', '3v3']) if (mapPoolForMode(mode).includes(id)) say('a large map should not be dealt to ' + mode); }
+      else if (BIG_NEW_MAP_IDS.includes(id)) say('not a 10v10 map');
       if (ARCHIVED_MAP_IDS.has(id)) say('archived');
       const cols = MAP_COLLIDERS[id], sp = MAP_SPAWNS[id], V = MAP_VOID[id], R = 0.4;
       const over = (x, z) => cols.filter(c => x + R > c.min.x && x - R < c.max.x && z + R > c.min.z && z - R < c.max.z);
@@ -6822,13 +6824,13 @@ if (ok && process.argv.includes('--coremaps')) {
       if (!near((sp.enemy.x0 + sp.enemy.x1) / 2, (sp.enemy.z0 + sp.enemy.z1) / 2, 0)) say('the two spawns are not joined');
       // the drop is real: out over a gap there is no floor
       const gaps = id === 'foundry_core' ? [[0, 10.5, false], [10, 10, true], [8.5, 8.5, false], [24, 14, false]] : [[0, 0, false], [14, 20, false], [0, 20, true]];
-      for (const [x, z] of gaps) if (id === 'foundry_core' ? false : V.inside(x, z) !== (x === 0 && z === 20)) say('floor wrong at ' + x + ',' + z + ': ' + V.inside(x, z));
+      for (const [x, z] of gaps) if (id !== 'sky_dockyard' ? false : V.inside(x, z) !== (x === 0 && z === 20)) say('floor wrong at ' + x + ',' + z + ': ' + V.inside(x, z));
       if (id === 'foundry_core' && (V.inside(9.8, 4) || V.inside(24, 14) || !V.inside(0, 14.5) || !V.inside(0, 25))) say('the voids are wrong: ' + [V.inside(9.8, 4), V.inside(24, 14), V.inside(0, 14.5), V.inside(0, 25)]);
       console.log(id + ': ' + cols.length + ' colliders, ' + nodes.length + ' places to stand, ' + MAP_POIS[id].length + ' named spots, bounds ' + (V.halfX * 2).toFixed(0) + ' x ' + (V.halfZ * 2).toFixed(0));
     }
     return issues;
   })()`);
-  if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc)) issues.push('server.js does not list the two maps');
+  if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc) || !/'alpha', 'big_alpha', 'ascend', 'siege'/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('big_alpha'\)/.test(serverSrc) || !/'wasteland', 'big_alpha'\]/.test(serverSrc)) issues.push('server.js does not list the maps and their pools');
   if (!/core-maps\.js/.test(html)) issues.push('index.html does not load core-maps.js');
   console.log('CORE MAPS checks: pools, clear pads, no pad-to-pad sight, half-turn symmetry, every named spot reachable on foot, real drops');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
