@@ -6766,14 +6766,15 @@ if (ok && process.argv.includes('--supportprune')) {
 if (ok && process.argv.includes('--coremaps')) {
   const dir = path.join(__dirname, '..', 'public');
   if (!vm.runInThisContext("!!MAP_GROUPS.foundry_core")) vm.runInThisContext(fs.readFileSync(path.join(dir, 'core-maps.js'), 'utf8'), { filename: 'core-maps.js' });
+  if (!vm.runInThisContext("!!MAP_GROUPS.aftermath")) vm.runInThisContext(fs.readFileSync(path.join(dir, 'story-maps.js'), 'utf8'), { filename: 'story-maps.js' });
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    for (const id of ['foundry_core', 'sky_dockyard', 'alpha', 'big_alpha', 'ascend', 'siege']) {
+    for (const id of ['foundry_core', 'sky_dockyard', 'alpha', 'big_alpha', 'ascend', 'siege', 'aftermath', 'infinity']) {
       const say = m => issues.push(id + ': ' + m);
       if (!MAP_GROUPS[id]) { say('not built'); continue; }
-      const large = id === 'big_alpha';
+      const large = id === 'big_alpha' || id === 'aftermath' || id === 'infinity';
       for (const mode of large ? ['5v5', '10v10'] : ['1v1', '3v3', '5v5']) if (!mapPoolForMode(mode).includes(id)) say('should be in the ' + mode + ' pool');
       if (large) { for (const mode of ['1v1', '3v3']) if (mapPoolForMode(mode).includes(id)) say('a large map should not be dealt to ' + mode); }
       else if (BIG_NEW_MAP_IDS.includes(id)) say('not a 10v10 map');
@@ -6798,7 +6799,7 @@ if (ok && process.argv.includes('--coremaps')) {
       const key = (x0, x1, y0, y1, z0, z1) => [x0, x1, y0, y1, z0, z1].map(v => Math.round(v * 2) / 2 + 0).join();
       let odd = 0;
       for (const c of cols) { const found = cols.some(d => Math.abs(d.min.x + c.max.x) < 0.45 && Math.abs(d.max.x + c.min.x) < 0.45 && Math.abs(d.min.z + c.max.z) < 0.45 && Math.abs(d.max.z + c.min.z) < 0.45 && Math.abs(d.min.y - c.min.y) < 0.05 && Math.abs(d.max.y - c.max.y) < 0.05); if (!found) odd++; }
-      if (odd > cols.length * 0.01) say(odd + ' of ' + cols.length + ' colliders have no twin across the middle');
+      if (id !== 'aftermath' && odd > cols.length * 0.01) say(odd + ' of ' + cols.length + ' colliders have no twin across the middle');
       // walk it: from the ally pad, stepping and jumping (up 1.35 at most), never over the drop
       const stand = (x, z, y) => {
         const o = over(x, z); let s = V.inside(x, z) ? 0 : -999;
@@ -6830,8 +6831,9 @@ if (ok && process.argv.includes('--coremaps')) {
     }
     return issues;
   })()`);
-  if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc) || !/'alpha', 'big_alpha', 'ascend', 'siege'/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('big_alpha'\)/.test(serverSrc) || !/'wasteland', 'big_alpha'\]/.test(serverSrc)) issues.push('server.js does not list the maps and their pools');
-  if (!/core-maps\.js/.test(html)) issues.push('index.html does not load core-maps.js');
+  if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc) || !/'alpha', 'big_alpha', 'ascend', 'siege'/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('big_alpha'\)/.test(serverSrc) || !/'wasteland', 'big_alpha'/.test(serverSrc)) issues.push('server.js does not list the maps and their pools');
+  if (!/core-maps\.js/.test(html) || !/story-maps\.js/.test(html)) issues.push('index.html does not load the map files');
+  if (!/'aftermath', 'infinity'\); MAP_IDS/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('aftermath', 'infinity'\)/.test(serverSrc) || !/'big_alpha', 'aftermath', 'infinity'\]/.test(serverSrc)) issues.push('server.js does not list Aftermath and Infinity in their pools');
   console.log('CORE MAPS checks: pools, clear pads, no pad-to-pad sight, half-turn symmetry, every named spot reachable on foot, real drops');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }

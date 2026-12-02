@@ -29,7 +29,7 @@
       geo.rotateX(-Math.PI / 2); geo.translate(0, -1.2 - i * 0.0006, 0);                       // (a hair apart, so pieces that overlap do not shimmer)
       const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;     // the grid laid in world metres
       for (let k = 0; k < p.count; k++) { if (Math.abs(n.getY(k)) > 0.5) uv.setXY(k, p.getX(k) / 4, p.getZ(k) / 4); else uv.setXY(k, (p.getX(k) + p.getZ(k)) / 4, p.getY(k) / 4); }
-      const m = new THREE.Mesh(geo, CONCEPT_WHITE); m.userData.mapStatic = true; m.receiveShadow = true; group.add(m);
+      const m = new THREE.Mesh(geo, CONCEPT_WHITE); m.userData.mapStatic = true; m.userData.floor = true; m.receiveShadow = true; group.add(m);
     });
     const standing = (x, z) => floors.some(s => inPoly(s.out, x, z) && !s.holes.some(h => inPoly(h, x, z)));
     MAP_VOID[id] = { halfX: hx, halfZ: hz, killY: -9, far: 14, inside: standing };
@@ -41,25 +41,30 @@
       m.position.set(x, (top + base) / 2, z); m.rotation.set(0, angle, tilt); m.userData.mapStatic = true; group.add(m); return m;
     };
     const pair = (x, z, fn) => { fn(x, z, 1); if (Math.abs(x) > 1e-6 || Math.abs(z) > 1e-6) fn(-x, -z, -1); };
+    const slope = (px, pz, ux, uz, rise, run, width) => {
+      const next = group.children.length;
+      addRamp(id, px, pz, ux, uz, { run, rise, width, landing: 0, color: 0xffffff });
+      const mesh = group.children[next], { position, normal, uv } = mesh.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const a = position.getX(i), y = position.getY(i), c = position.getZ(i);
+        if (Math.abs(normal.getZ(i)) > 0.5) uv.setXY(i, a / 4, y / 4);
+        else if (Math.abs(normal.getX(i)) > 0.95) uv.setXY(i, c / 4, y / 4);
+        else uv.setXY(i, a * Math.hypot(1, normal.getY(i) > 0 ? rise / run : 0) / 4, c / 4);
+      }
+      mesh.material.dispose(); mesh.material = CONCEPT_WHITE;
+    };
+    const flight = (px, pz, dx, dz, y0, y1, run, width) => { const n = Math.round((y1 - y0) / 0.25);
+      for (let i = 0; i < n; i++) { const at = (i + 0.5) * run / n; raw(px + dx * at, pz + dz * at, dx ? run / n : width, dz ? run / n : width, y0 + (i + 1) * 0.25, y0); } };
     const K = {
       b: (x, z, w, d, top, base = 0, angle = 0) => pair(x, z, (px, pz) => raw(px, pz, w, d, top, base, angle)),
       one: raw,
       deck: (x, z, w, d, y) => K.b(x, z, w, d, y, y - 0.5),
       look: (x, z, w, d, top, base = 0, angle = 0, tilt = 0) => pair(x, z, (px, pz, s) => look(px, pz, w, d, top, base, angle, tilt * s)),
       lookOne: look,
-      // a ramp whose foot is at x z, climbing toward N / S / E / W
-      ramp: (x, z, dir, rise, run, width) => pair(x, z, (px, pz, s) => {
-        const next = group.children.length;
-        addRamp(id, px, pz, DIRS[dir][0] * s, DIRS[dir][1] * s, { run, rise, width, landing: 0, color: 0xffffff });
-        const mesh = group.children[next], { position, normal, uv } = mesh.geometry.attributes;
-        for (let i = 0; i < position.count; i++) {
-          const a = position.getX(i), y = position.getY(i), c = position.getZ(i);
-          if (Math.abs(normal.getZ(i)) > 0.5) uv.setXY(i, a / 4, y / 4);
-          else if (Math.abs(normal.getX(i)) > 0.95) uv.setXY(i, c / 4, y / 4);
-          else uv.setXY(i, a * Math.hypot(1, normal.getY(i) > 0 ? rise / run : 0) / 4, c / 4);
-        }
-        mesh.material.dispose(); mesh.material = CONCEPT_WHITE;
-      }),
+      // a ramp whose foot is at x z, climbing toward N / S / E / W -- and its twin
+      ramp: (x, z, dir, rise, run, width) => pair(x, z, (px, pz, s) => slope(px, pz, DIRS[dir][0] * s, DIRS[dir][1] * s, rise, run, width)),
+      // one ramp on its own (a map that is not the same from both ends)
+      slope: (x, z, dir, rise, run, width) => slope(x, z, DIRS[dir][0], DIRS[dir][1], rise, run, width),
       // a block building you walk through: doors on the sides named, a flat roof at h
       room: (x, z, w, d, { h = 4.5, doors = 'NSEW' } = {}) => pair(x, z, (px, pz, s) => {
         const t = 0.8, top = h - 0.5, door = 3.0;
@@ -80,11 +85,9 @@
         for (const s of [-1, 1]) K.look((ax + bx) / 2 + ox * s, (az + bz) / 2 + oz * s, l, 0.24, 0.2, 0, ang); },
       // the legs a platform stands on, down into the dark
       leg: (x, z, w, d = w) => K.look(x, z, w, d, -1.2, -34),
-      // stairs that start up on something: from height y0 to y1 over `run` metres, climbing toward dir
-      steps: (x, z, dir, y0, y1, run, width) => pair(x, z, (px, pz, s) => {
-        const [dx, dz] = DIRS[dir], n = Math.round((y1 - y0) / 0.25);
-        for (let i = 0; i < n; i++) { const at = (i + 0.5) * run / n; raw(px + dx * s * at, pz + dz * s * at, dx ? run / n : width, dz ? run / n : width, y0 + (i + 1) * 0.25, y0); }
-      }),
+      // stairs that start up on something: from height y0 to y1 over `run` metres, climbing toward dir -- and their twin
+      steps: (x, z, dir, y0, y1, run, width) => pair(x, z, (px, pz, s) => flight(px, pz, DIRS[dir][0] * s, DIRS[dir][1] * s, y0, y1, run, width)),
+      flight: (x, z, dir, y0, y1, run, width) => flight(x, z, DIRS[dir][0], DIRS[dir][1], y0, y1, run, width),
       // battlements along a straight run at height y (looks only: they sit on a wall)
       merlons: (x0, z0, x1, z1, y, deep = 1.2) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 2.6)), ang = -Math.atan2(z1 - z0, x1 - x0);
         for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; look(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 1.3, deep, y + 1, y, ang); } },
@@ -92,6 +95,7 @@
       paint: (x, y, z, w, h, d, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); m.userData.themeDecor = true; group.add(m); return m; },
       flag: (x, z, y, color) => { K.paint(x, y + 2.2, z, 0.18, 4.4, 0.18, 0xd8dde6); K.paint(x + 1.1, y + 3.7, z, 2.1, 1.3, 0.08, color); },
       poi: (label, x, z, y = 0) => pair(x, z, (px, pz, s) => pois.push([label + (s < 0 ? ' (far side)' : ''), px, pz, y])),
+      mark: (label, x, z, y = 0) => pois.push([label, x, z, y]),
     };
     spec.draw(K);
     if (spec.outline) spec.outline.forEach(([x, z], i) => {                                      // the wall round a walled ground
@@ -104,7 +108,7 @@
     MAP_SPAWNS[id] = { ally: { x0: -sw, x1: sw, z0: padZ - 0.7, z1: padZ + 0.7 }, enemy: { x0: -sw, x1: sw, z0: -padZ - 0.7, z1: -padZ + 0.7 } };
     if (spec.screenW) K.b(0, spec.screenZ, spec.screenW, 1.2, 5.8);                              // (a layout with something solid in front of its pads needs no extra screen)
 
-    _gridDress(id, CONCEPT_WHITE);
+    if (spec.skin) spec.skin(group); else _gridDress(id, CONCEPT_WHITE);                        // (a map with a look of its own dresses itself: public/story-maps.js)
     for (const m of group.children) if (m.isMesh && m.visible) m.castShadow = m.receiveShadow = true;
     group._gridConcept = true;
     group._skyColor = spec.sky;
@@ -113,7 +117,8 @@
     MAP_DESCS[id] = spec.desc;
     NEW_MAP_IDS.push(id); MAP_IDS.push(id); GRID_MAP_IDS.push(id);                              // the regular rotation: 1v1 to 5v5 (server.js lists the same ids)
     if (spec.big) { BIG_NEW_MAP_IDS.push(id); FIVE_NEW_MAP_IDS.push(id); }                       // a large map is 10v10's and 5v5's only
-    _ap(id, { fog: [260, 1400], zen: spec.zen, gusty: 0.02, snd: {} });
+    if (spec.light) group.userData.relight = spec.light;
+    _ap(id, Object.assign({ fog: spec.fog || [260, 1400], zen: spec.zen, gusty: 0.02, snd: spec.snd || {} }, spec.fx ? { fx: spec.fx } : {}));
     if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP[id] = spec.music;
     const label = mapCardLabel; mapCardLabel = m => m === id ? spec.name.toUpperCase() : label(m);
   }
@@ -360,6 +365,7 @@
       K.poi('Gate passage', 25, 0); K.poi('Base', 0, 44); K.poi('Block house', 13.4, 44.4);
     },
   });
+  window.PVP_CORE_KIT = { map, poly, rect, circle, DIRS };                                         // (public/story-maps.js builds on the same kit)
   // (the 3v3 pack has a small Skydock of its own: say which is which on the cards)
   const label = mapCardLabel; mapCardLabel = m => m === 'v3_skydock' ? 'SKYDOCK 3V3' : label(m);
 })();

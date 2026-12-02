@@ -58,6 +58,7 @@ FILES+=(legion-map.js)   # Legion
 FILES+=(grid-pack.js)   # 3v3 map pack + map concepts
 FILES+=(hex-pillars.js)   # Gridlocked
 FILES+=(core-maps.js)   # Foundry + Skydock
+FILES+=(story-maps.js)   # Aftermath + Infinity
 FILES+=(map-decor.js)   # map textures and props
 FILES+=(nexus-lobby.js)   # The Nexus lobby
 FILES+=(finisher-catalog.js finisher-packs.js)   # the finisher packs
