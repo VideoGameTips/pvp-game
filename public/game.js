@@ -5922,6 +5922,11 @@ function _playSoundEvent(name, opts = {}) {
     playTone(ctx, start, 0.13, out, 82, 68, 0.16 * mult, 'sine');
     playTone(ctx, start + 0.18, 0.10, out, 92, 74, 0.12 * mult, 'sine');
     playTone(ctx, start + 0.03, 0.42, out, 1850, 1580, 0.035 * mult, 'triangle');
+  } else if (name === 'glass_shatter') {
+    playFilteredNoise(ctx, start, 0.16, out, 0.34 * mult, 'highpass', 3200, 0.7);
+    playTone(ctx, start, 0.07, out, 3600, 2900, 0.10 * mult, 'triangle');
+    playTone(ctx, start + 0.035, 0.09, out, 4700, 3800, 0.07 * mult, 'triangle');
+    playTone(ctx, start + 0.08, 0.12, out, 2500, 2100, 0.06 * mult, 'triangle');
   } else if (name === 'freeze_shatter') {
     playNoise(ctx, start, 0.35, out, 0.32 * mult, 1.0);
     playTone(ctx, start, 0.22, out, 240, 72, 0.24 * mult, 'sawtooth');
@@ -82675,6 +82680,10 @@ function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
   if(!opts.acid){ringGeo.dispose();ringMat.dispose();}
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(pos.x, 0.04, pos.z);
+  if (opts.molotov) {                     // the fire lies on the floor the bottle broke on, upstairs too
+    const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT;
+    if (floor > -1000) ring.position.y = floor + 0.04;
+  }
   scene.add(ring);
   if (!opts.silent) playSoundEvent('fire_sizzle', { position: pos, volume: 0.85, minGap: 180 });
   burnZones.push({ x: pos.x, z: pos.z, radius, dps, until: Date.now() + durationMs, mesh: ring, lastTick: 0,
@@ -83156,7 +83165,7 @@ function updateBurnZones(dt) {
   // doesn't double-dip with the heavy inside tick).
   if (now - _lastFireTick >= 1000) {
     _lastFireTick = now;
-    if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'firework_launcher');
+    if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'molotov_fire');
     for (const bot of gameBots) {
       if (bot.dead || !bot._fireUntil || bot._fireUntil <= now) continue;
       let inZone = false;
@@ -85845,6 +85854,31 @@ function explodeGrenade(g) {
   }
 }
 
+function spawnBottleBreak(pos) {            // green glass flung outward, falling and gone in under a second
+  if (window.PVP_BATTLE_SIM?.lowEffects) return;
+  const mat = new THREE.MeshBasicMaterial({ color: 0x7fd09a, transparent: true, opacity: 0.9 });
+  const geo = new THREE.TetrahedronGeometry(0.06), group = new THREE.Group(), bits = [];
+  for (let i = 0; i < 14; i++) {
+    const bit = new THREE.Mesh(geo, mat), a = i * 2.39996, out = 1.2 + Math.random() * 2.2;
+    bit.position.copy(pos); bit.scale.setScalar(0.5 + Math.random() * 0.8); group.add(bit);
+    bits.push({ bit, vx: Math.cos(a) * out, vy: 1.2 + Math.random() * 2.4, vz: Math.sin(a) * out });
+  }
+  scene.add(group);
+  const from = performance.now(); let last = from;
+  const tick = now => {
+    const age = (now - from) / 800, step = Math.min(0.05, (now - last) / 1000); last = now;
+    if (age >= 1) { scene.remove(group); geo.dispose(); mat.dispose(); return; }
+    for (const b of bits) {
+      b.vy -= 12 * step;
+      b.bit.position.x += b.vx * step; b.bit.position.z += b.vz * step;
+      b.bit.position.y = Math.max(pos.y - 0.05, b.bit.position.y + b.vy * step);
+      b.bit.rotation.x += step * 9; b.bit.rotation.y += step * 7;
+    }
+    mat.opacity = 0.9 * (1 - age * age);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 function explodeSupport(g) {
   if (!g.isSupport) { explodeGrenade(g); return; }
   const item = g.itemRef;
@@ -85880,12 +85914,15 @@ function explodeSupport(g) {
   }
   // 🔥 Thermite / Molotov — burning zone DOT (reuses firework burn-zone system)
   if (item.id === 'thermite' || item.id === 'molotov') {
-    spawnAbilityAOEFX(pos, item.burnRadius || 3.5, 0xff6622);
     if (item.id === 'molotov') {
-      spawnExplosion(pos); playSoundEvent('fire_sizzle', { position: pos, volume: 1.0 });
+      // A bottle, not a bomb: the glass breaks and the fire spreads. No blast, no blast ball.
+      spawnBottleBreak(pos);
+      playSoundEvent('glass_shatter', { position: pos, volume: 0.9, minGap: 80 });
+      playSoundEvent('fire_sizzle', { position: pos, volume: 1.0 });
       // Inside the flames: 10 dmg every 0.2s. Touch them → "on fire" 5/sec for 10s after leaving.
       spawnBurnZone(pos, item.burnRadius || 3.2, 10, item.burnDur || 5000, { tickMs: 200, molotov: true, igniteDur: 10000, ownerId: g.ownerId });
     } else {
+      spawnAbilityAOEFX(pos, item.burnRadius || 3.5, 0xff6622);
       spawnBurnZone(pos, item.burnRadius || 3.5, item.burnDps || 8, item.burnDur || 12000);
     }
     return;
