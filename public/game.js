@@ -6888,6 +6888,22 @@ function botGroundYAt(x, z, fromY = 0, stepUp = 0.95, dropReach = 1.25) {
   }
   return ground;
 }
+// What holds a bot up. botGroundYAt always has the ground at height 0 under everything; on a map with a void there is
+// nothing there where the floor stops, and a bot over such a gap has nothing under it (it used to stroll across on air).
+const BOT_NOTHING = -1000;
+function botSupportY(x, z, fromY = 0, stepUp = 0.95, dropReach = 1.25) {
+  const g = botGroundYAt(x, z, fromY, stepUp, dropReach);
+  return g > 0.05 || !MAP_VOID[activeMapName] || floorExistsAt(x, z) ? g : BOT_NOTHING;
+}
+// A bot watches its footing: a step of its own that ends over a gap is not taken (it slides along the edge instead).
+// Only its own steps: whatever throws it out there still drops it.
+function botFooting(bot, x, z, fromX, fromZ) {
+  if (!MAP_VOID[activeMapName] || bot._padFlight || bot._lobbyVisitor) return [x, z];
+  const safe = (a, b) => botSupportY(a, b, bot.y || 0, 1.05, 8) > BOT_NOTHING;
+  if (safe(x, z) || !safe(fromX, fromZ)) return [x, z];
+  bot._airCarryX = 0; bot._airCarryZ = 0;
+  return safe(x, fromZ) ? [x, fromZ] : safe(fromX, z) ? [fromX, z] : [fromX, fromZ];
+}
 // The ramp the player is standing on (feet on its surface), or null.
 function rampUnderPlayer() {
   const list = MAP_RAMPS[activeMapName];
@@ -93640,15 +93656,20 @@ function updateBotAI(dt,simulation=null) {
     // ── Vertical physics: bots can be launched, slide-jump, and climb ramp/landing heights.
     {
       const curY = bot.y || 0;
-      const groundY = botGroundYAt(bot.x, bot.z, curY, 1.05, 2.2);
+      const holds = bot._lobbyVisitor ? botGroundYAt : botSupportY;
+      const groundY = holds(bot.x, bot.z, curY, 1.05, 2.2);
       const airborne = (bot.yVel || 0) !== 0 || curY > groundY + 0.05;
       if (airborne) {
         bot.yVel = (bot.yVel || 0) - GRAVITY * dt;
         bot.y = curY + bot.yVel * dt;
-        const landY = botGroundYAt(bot.x, bot.z, bot.y || 0, 1.2, 6.0);
+        const landY = holds(bot.x, bot.z, bot.y || 0, (bot.y || 0) < -0.05 ? 0.35 : 1.2, 6.0);   // (once below the floor there is no clambering back up)
         if ((bot.y || 0) <= landY && bot.yVel <= 0) { bot.y = landY; bot.yVel = 0; bot._airCarryX = 0; bot._airCarryZ = 0; bot._padFlight=false; }
       } else {
         bot.y = groundY; bot.yVel = 0;
+      }
+      if (MAP_VOID[activeMapName] && (bot.y || 0) < MAP_VOID[activeMapName].killY) {                // fell through a gap
+        killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
+        continue;
       }
     }
 
@@ -94699,13 +94720,13 @@ function updateBotAI(dt,simulation=null) {
       killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
       continue;
     }
-    { const v = MAP_VOID[activeMapName];   // a harbour: the sea between the piers is not floor, and a bot does not walk on it
-      if (v && v.rects && !floorExistsAt(nx, nz) && botGroundYAt(nx, nz, bot.y || 0, 1.05, 2.2) < 0.4) { nx = prevBotX; nz = prevBotZ; } }
-    const nextGroundY = botGroundYAt(nx, nz, bot.y || 0, 1.05, 2.2);
+    [nx, nz] = botFooting(bot, nx, nz, prevBotX, prevBotZ);
+    const nextGroundY = botSupportY(nx, nz, bot.y || 0, 1.05, 2.2);
     if ((bot.yVel || 0) === 0 && nextGroundY >= (bot.y || 0) - 0.35) bot.y = nextGroundY;
     [nx, nz] = resolvePosCollisions(nx, nz, bot.y || 0);
+    [nx, nz] = botFooting(bot, nx, nz, prevBotX, prevBotZ);
     bot.x = nx; bot.z = nz;
-    if ((bot.yVel || 0) === 0) bot.y = botGroundYAt(bot.x, bot.z, bot.y || 0, 1.05, 2.2);
+    if ((bot.yVel || 0) === 0) { const under = botSupportY(bot.x, bot.z, bot.y || 0, 1.05, 2.2); if (under > BOT_NOTHING) bot.y = under; }   // (over nothing: left where it is, and it falls)
 
     // ── Stuck detection: if chasing but collision ate all movement, trigger detour ─
     // A routed bot's detour is aimed at its WAYPOINT with a little jitter (a quarter turn off the straight line to the
@@ -94774,6 +94795,7 @@ function updateBotAI(dt,simulation=null) {
         const a = (i / 8) * Math.PI * 2;
         const clear = hasLineOfSight(bot.x, bot.z, bot.x + Math.sin(a) * 5, bot.z + Math.cos(a) * 5);
         let score = (clear ? 10 : -5) + Math.random();
+        if (MAP_VOID[activeMapName] && botSupportY(bot.x + Math.sin(a) * 1.5, bot.z + Math.cos(a) * 1.5, bot.y || 0, 1.05, 8) <= BOT_NOTHING) score -= 20;   // not toward a gap
         if (towardA != null) score += Math.cos(a - towardA) * 2; // prefer heading at the target
         if (score > bestScore) { bestScore = score; bestA = a; }
       }
@@ -94807,6 +94829,11 @@ function updateBotAI(dt,simulation=null) {
     if (moveScale !== 1) {
       bot.x = prevBotX + (bot.x - prevBotX) * moveScale;
       bot.z = prevBotZ + (bot.z - prevBotZ) * moveScale;
+    }
+    {                                                                 // the footing again, on where all of that really ended up (sidesteps, unsticking, the speed scale)
+      const [fx, fz] = botFooting(bot, bot.x, bot.z, prevBotX, prevBotZ);
+      if (fx !== bot.x || fz !== bot.z) { bot.x = fx; bot.z = fz; }
+      if (MAP_VOID[activeMapName] && !bot._lobbyVisitor && (bot.yVel || 0) === 0) { const under = botSupportY(bot.x, bot.z, bot.y || 0, 1.05, 2.2); if (under > BOT_NOTHING) bot.y = under; }
     }
 
     // Sync remote mesh position (with vertical lift from air grenade)
