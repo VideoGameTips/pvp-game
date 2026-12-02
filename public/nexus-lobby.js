@@ -301,7 +301,7 @@
   function mapGallery() {
     const host = lobbyPanel('Map Gallery');
     host.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:62vh;overflow:auto';
-    const ids = [...new Set([...mapPoolForMode('5v5'), ...mapPoolForMode('10v10')])];
+    const ids = [...new Set([...mapPoolForMode('3v3'), ...mapPoolForMode('5v5'), ...mapPoolForMode('10v10')])];
     for (const id of ids) {
       const card = document.createElement('figure'); card.style.cssText = 'margin:0';
       const img = document.createElement('img'); img.src = 'map-previews/' + id + '.jpg'; img.alt = ''; img.style.cssText = 'width:100%;border-radius:6px;display:block'; img.onerror = () => { img.style.visibility = 'hidden'; };

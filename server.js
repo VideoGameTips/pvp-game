@@ -2161,6 +2161,7 @@ const FIVE_NEW_MAP_IDS = [...V1_MAP_IDS, 'neon_core', 'orbital'];
 NEW_MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
 MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
 NEW_MAP_IDS.push(...V1_MAP_IDS);
+NEW_MAP_IDS.push('gridlocked'); MAP_IDS.push('gridlocked');   // the hex pillar map (public/hex-pillars.js), dealt like the other regular maps
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.has(m) && !GRID_MAP_IDS.includes(m));   // the OLD maps (only 5v5 and 10v10 still deal them)
@@ -2172,9 +2173,10 @@ function mapPoolFor(mode) {
   // Mirrors public/game.js mapPoolForMode.
   const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'neon_core', 'ruins', 'wasteland'];   // 10v10's own maps
   if (mode === '10v10') return big;
-  if (mode === '3v3') return THREE_NEW_MAP_IDS.slice();
   const rest = NEW_MAP_IDS.filter(m => !big.includes(m) && !THREE_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
-  return mode === '5v5' ? rest.concat(FIVE_NEW_MAP_IDS) : rest;
+  if (mode === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);
+  // 1v1, 2v2 and 3v3 share one pool: the main maps and the 3v3 pack together (Andy). Mirrors public/game.js.
+  return (mode === '1v1' || mode === '2v2' || mode === '3v3') ? rest.concat(NEW_MAP_IDS.filter(m => /^v3_/.test(m))) : rest;
 }
 function randomMapFor(mode) {
   const pool = mapPoolFor(mode);

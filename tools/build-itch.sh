@@ -56,6 +56,7 @@ FILES+=(v5-maps.js)   # V5 large-team blockouts
 FILES+=(nexus-map.js)   # Nexus
 FILES+=(legion-map.js)   # Legion
 FILES+=(grid-pack.js)   # 3v3 map pack + map concepts
+FILES+=(hex-pillars.js)   # Gridlocked
 FILES+=(map-decor.js)   # map textures and props
 FILES+=(nexus-lobby.js)   # The Nexus lobby
 FILES+=(finisher-catalog.js finisher-packs.js)   # the finisher packs

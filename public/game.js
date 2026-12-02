@@ -6774,9 +6774,10 @@ function mapPoolForMode(modeId) {
   // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
   const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m]);
   if (modeId === '10v10' && big.length) return big;
-  if (modeId === '3v3' && THREE_NEW_MAP_IDS.length) return THREE_NEW_MAP_IDS.slice();
   const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !THREE_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
-  return modeId === '5v5' ? rest.concat(FIVE_NEW_MAP_IDS) : rest;
+  if (modeId === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);
+  // 1v1, 2v2 and 3v3 share one pool: the main maps and the 3v3 pack together (Andy). Mirrors server.js.
+  return (modeId === '1v1' || modeId === '2v2' || modeId === '3v3') ? rest.concat(NEW_MAP_IDS.filter(m => /^v3_/.test(m))) : rest;
 }
 function randomMapForMode(modeId) {
   const pool = mapPoolForMode(modeId);
