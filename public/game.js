@@ -1143,7 +1143,7 @@ const MELEE_ITEMS = [
   { id: 'knife',      name: 'Knife',      type: 'Melee',       damage: 80, range: 1.6, cooldown: 380, speedMult: 2.0,
     ability: { name: 'Backstab',  cd: 7500, desc: 'A normal stab · 999 damage from behind, 80 from the front · no automatic movement', type: 'melee_instakill' } },
   { id: 'chainsaw',   name: 'Chainsaw',   type: 'Heavy Melee', damage: 45, range: 1.9, cooldown: 150,
-    ability: { name: 'Rev Up',       cd: 0, desc: 'HOLD E · +200% movement speed · 2.5× auto-swings · burns fuel', type: 'melee_revup', hold: true, autoMs: 60, fuelDrain: 12, moveBoost: 3 } },
+    ability: { name: 'Rev Up',       cd: 0, desc: 'HOLD E · +50% movement speed · 2.5× auto-swings · burns fuel', type: 'melee_revup', hold: true, autoMs: 60, fuelDrain: 12, moveBoost: 1.5 } },
   { id: 'lightsabre', archived: true, name: 'Lightsabre', type: 'Melee · Jedi',  damage: 72, range: 2.5, cooldown: 420, doubleJump: true,
     ability: { name: 'Parry',        cd: 10000, desc: '1.5s · absorb all incoming bullets · DOUBLE JUMP', type: 'melee_parry', duration: 1500 } },
   { id: 'riot_shield',name: 'Riot Shield',type: 'Shield',      damage: 18, range: 1.7, cooldown: 700, shield: true,

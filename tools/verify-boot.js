@@ -5949,7 +5949,7 @@ if (ok && process.argv.includes('--saw')) {
       else if (meleeAbilityBuff.endTime) issues.push('the rev should have no timer, it lasts as long as the key');
       if (meleeDash) issues.push('the rev should not dash');
       if (chainsawFuel !== CHAINSAW_FUEL_MAX) issues.push('the press itself should cost no fuel (the burn is per second): ' + chainsawFuel);
-      if (equippedMeleeMoveMult(it) !== normalMove * 3) issues.push('a fueled rev should increase Chainsaw movement by 200%');
+      if (Math.abs(equippedMeleeMoveMult(it) - normalMove * 1.5) > 1e-9) issues.push('a fueled rev should increase Chainsaw movement by half (1.5 times)');
       chainsawFuel = 0;
       if (equippedMeleeMoveMult(it) !== normalMove) issues.push('the movement boost should stop when fuel runs out');
       chainsawFuel = CHAINSAW_FUEL_MAX;

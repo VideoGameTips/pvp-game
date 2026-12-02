@@ -7172,7 +7172,7 @@
    "speedMult": 1,
    "ability": {
     "name": "Rev Up",
-    "desc": "HOLD E · +200% movement speed · 2.5× auto-swings · burns fuel",
+    "desc": "HOLD E · +50% movement speed · 2.5× auto-swings · burns fuel",
     "cooldownSec": 0,
     "steps": null
    },
