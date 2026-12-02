@@ -1,94 +1,129 @@
-// ⬡ GRIDLOCKED (HEX PILLARS), from Andy's map sheet: a field of hexagon pillars standing in a void, in five heights (H0 is the void, H1 to H4 are
-// 1.2 to 4.8 m), with a high central objective, six arms of stepped pillars running out to six clusters, and loose pillars between them.
-// A fall is instant death. Blank grid, no decoration. The whole field is point-symmetric (turn it half a circle and it is the same), the two teams
-// start on flat clusters at the north and south ends, and every pillar can be reached from there by walking up in steps of 0.6 m or jumping up
-// 1.2 m. Pillars are drawn as hexagons and collide as four boxes, stepped, that fit inside them (the floor is only where those boxes are, so there is no ledge to stand on beside a pillar).
+// ⬡ GRIDLOCKED (HEX PILLARS), traced from Andy's map sheet: smooth lavender hexagon pillars standing in a black void, no grid and no decoration.
+// The top-down layout on the sheet is copied pillar by pillar: a big round centre platform with a raised cap on it, an arm running east and west that
+// forks to two pillar heads each, a seven-hex cluster in each corner, sloped bridges between them, and a long four-hex platform at the north and south
+// ends where the teams start. The sheet is mirrored left to right and top to bottom, so one quarter is written down and mirrored. A fall is instant death.
+// The lowest walkways are at floor level (the floor exists only under them, MAP_VOID.inside); everything higher is a collider: a pillar is four boxes
+// stepped to fit inside its hexagon, a slope or raised bridge is a bed of small boxes under a smooth slab.
 (() => {
   'use strict';
-  if (typeof registerMap !== 'function' || typeof CONCEPT_WHITE === 'undefined' || typeof MAP_VOID === 'undefined') return;
-  const ID = 'gridlocked', R = 2.6, STEP = 0.6, SQ3 = Math.sqrt(3);
-  const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];          // flat-top hexagons: (0, 1) runs north, the others every 60 degrees
-  const key = (q, r) => q + ',' + r, centre = (q, r) => [1.5 * R * q, SQ3 * R * (r + q / 2)], dist = (q, r) => (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2;
-  const snap = h => Math.max(0, Math.round(h / STEP) * STEP);
-  let seed = 90177; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  if (typeof registerMap !== 'function' || typeof MAP_VOID === 'undefined') return;
+  const ID = 'gridlocked';
 
-  // ── the field: heights by cell, laid for one half and turned for the other ──
-  const H = new Map(), put = (q, r, h) => { H.set(key(q, r), snap(h)); H.set(key(-q, -r), snap(h)); };
-  const has = (q, r) => H.has(key(q, r)), get = (q, r) => H.get(key(q, r));
-  put(0, 0, 4.8);                                                              // the high ground
-  [4.2, 3.6, 4.2].forEach((h, i) => put(DIRS[i][0], DIRS[i][1], h));           // ring one: two steps up and one jump
-  DIRS.slice(0, 3).forEach(([q, r], i) => {                                    // ring two: the twelve round the base
-    put(2 * q, 2 * r, 3.0);
-    const [a, b] = DIRS[(i + 1) % 6]; put(q + a, r + b, 3.6);
-  });
-  const SPAWN = [[0, 6], [0, -6]];                                            // north and south: flat ground, the same height as the floor
-  DIRS.slice(0, 3).forEach(([q, r], arm) => {
-    const spawnArm = arm === 1, cq = 6 * q, cr = 6 * r;                       // the cluster at the end of the arm; the arm up the north-south line starts the allies
-    put(cq, cr, spawnArm ? 0 : 0.6);
-    DIRS.forEach(([a, b], i) => put(cq + a, cr + b, spawnArm ? 0 : [1.2, 1.8, 1.2, 0.6, 1.2, 1.8][i]));
-    (spawnArm ? [1.8, 1.2, 0.6] : [2.4, 1.8, 1.2]).forEach((h, k) => put(q * (k + 3), r * (k + 3), h));   // out along the arm, a step at a time
-  });
-  // flanking pillars on the arms, and loose ones in the gaps between them; each grows out of what is already there
-  for (let pass = 0; pass < 3; pass++) {
-    for (let q = -7; q <= 7; q++) for (let r = -7; r <= 7; r++) {
-      if (q < 0 || (q === 0 && r <= 0) || dist(q, r) > 7 || dist(q, r) < 3 || has(q, r)) continue;     // (half of the map: the other half is its turn)
-      const near = DIRS.map(([a, b]) => [q + a, r + b]).filter(([x, y]) => has(x, y));
-      const near2 = DIRS.some(([a, b]) => DIRS.some(([c, d]) => has(q + a + c, r + b + d)));
-      if (!near.length && !(pass === 2 && near2)) continue;
-      if (rnd() > (pass === 0 ? 0.36 : pass === 1 ? 0.2 : 0.1)) continue;
-      const base = near.length ? near.reduce((n, [x, y]) => n + get(x, y), 0) / near.length : 1.8, drift = (rnd() - 0.5) * 2.4;
-      const cluster = SPAWN.some(([x, y]) => dist(q - x, r - y) <= 2) || SPAWN.some(([x, y]) => dist(q + x, r + y) <= 2);
-      if (cluster) continue;                                                   // (the spawn clusters stay clear)
-      put(q, r, Math.min(3.6, Math.max(0.6, base + drift)));
+  // ── the sheet, measured on an enlarged crop of its top-down layout: [px, py, radius, height in metres] for the top-left quarter ──
+  const CX = 1337, CY = 1230, S = 0.0227, SWELL = 1.06;                       // the middle of the layout; metres per pixel; pillars swell a little so neighbours meet
+  const PILLARS = [
+    // the centre platform, and the cap on it (the high ground)
+    [1337, 1230, 175, 1.2], [1337, 1230, 150, 2.4], [1337, 880, 118, 1.2], [1150, 950, 108, 1.2], [975, 1085, 128, 1.2], [965, 1230, 122, 1.2], [1170, 1105, 125, 1.2],
+    // the arm out from it, its fork, and the pillar head on each prong
+    [1337, 720, 92, 1.2], [1337, 575, 95, 1.2], [1140, 545, 112, 0.6], [970, 415, 118, 0], [915, 175, 150, 1.8], [815, 495, 88, 0], [670, 300, 72, 0.6],
+    // the corner cluster: one tall pillar to hide behind
+    [515, 300, 108, 3.6], [410, 430, 92, 1.2], [525, 430, 82, 0.6], [640, 440, 92, 2.4], [515, 580, 112, 1.2], [325, 590, 96, 0.6], [650, 560, 64, 0],
+    // the stepping platform between the corner and the end, and half of the end platform (the start)
+    [680, 750, 122, 0], [550, 860, 72, 0], [180, 960, 165, 0], [450, 1060, 150, 0],
+  ];
+  // bridges: from one pillar to another, [ax, ay, ah, bx, by, bh]; where the heights differ the slab is a slope
+  const BRIDGES = [
+    [975, 1085, 1.2, 680, 750, 0], [515, 580, 1.2, 680, 750, 0], [325, 590, 0.6, 180, 960, 0],
+    [680, 750, 0, 450, 1060, 0], [450, 1060, 0, 450, 1400, 0], [670, 300, 0.6, 915, 175, 1.8],
+  ];
+  const SUNK = [[820, 790, 95, -3.2], [1130, 700, 80, -4.8], [370, 760, 72, -4], [790, 990, 78, -9], [760, 230, 62, -3.6], [1180, 260, 90, -5],
+    [190, 760, 76, -2.6], [215, 1200, 80, -2.2], [1180, 90, 66, -3.4], [760, 1150, 70, -10]];          // dim pillars down in the gaps: scenery only
+
+  const wx = py => (py - CY) * S, wz = px => (CX - px) * S;                     // (the sheet's left-to-right is the map's north-to-south, so the teams start at the long platforms)
+  const SIGNS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+  const mirrored = (list, make, keyOf) => { const seen = new Map(); for (const item of list) for (const [sx, sz] of SIGNS) { const m = make(item, sx, sz), k = keyOf(m); if (!seen.has(k)) seen.set(k, m); } return [...seen.values()]; };
+  const hexes = list => mirrored(list, ([px, py, r, h], sx, sz) => ({ x: wx(py) * sx, z: wz(px) * sz, r: r * S * SWELL, h }), c => [c.x.toFixed(1), c.z.toFixed(1), c.r.toFixed(2), c.h].join());
+  const cells = hexes(PILLARS), sunk = hexes(SUNK);
+  const bridges = mirrored(BRIDGES, ([ax, ay, ah, bx, by, bh], sx, sz) => ({ ax: wx(ay) * sx, az: wz(ax) * sz, ah, bx: wx(by) * sx, bz: wz(bx) * sz, bh }),
+    b => [(b.ax + b.bx).toFixed(1), (b.az + b.bz).toFixed(1), Math.abs(b.ax - b.bx).toFixed(1), Math.abs(b.az - b.bz).toFixed(1)].join());
+  // a bridge runs from well inside one pillar to well inside the other
+  for (const b of bridges) {
+    const dx = b.bx - b.ax, dz = b.bz - b.az, d = Math.hypot(dx, dz); b.ux = dx / d; b.uz = dz / d;
+    const radius = (x, z) => cells.reduce((n, c) => Math.hypot(c.x - x, c.z - z) < 0.2 ? Math.max(n, c.r) : n, 2);
+    const from = radius(b.ax, b.az) * 0.7, to = d - radius(b.bx, b.bz) * 0.7;
+    b.x0 = b.ax + b.ux * from; b.z0 = b.az + b.uz * from; b.len = Math.max(0.6, to - from); b.w = 2.8;
+    b.at = t => b.ah + (b.bh - b.ah) * Math.max(0, Math.min(1, t / b.len));
+  }
+
+  // ── looks: flat colours baked into the corners, fading into the dark below ──
+  const col = hex => new THREE.Color(hex), TOP = col(0xafacca), LIT = col(0x605e86), SHADE = col(0x2f2f4c), DEEP = col(0x090b17);
+  const fade = (c, y) => c.clone().lerp(DEEP, y >= 0 ? 0 : y >= -3 ? -y / 3 * 0.45 : Math.min(1, 0.45 + (-3 - y) / 9 * 0.55));
+  const pos = [], rgb = [], lines = [];
+  const tri = (a, b, c, ca, cb, cc) => { pos.push(...a, ...b, ...c); rgb.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b); };
+  const quad = (a, b, c, d, ca, cb, cc, cd) => { tri(a, b, c, ca, cb, cc); tri(a, c, d, ca, cc, cd); };
+  const sideColour = (nx, nz) => SHADE.clone().lerp(LIT, Math.max(0, Math.min(1, 0.5 + 0.62 * (nx * 0.8 + nz * 0.6))));
+  let order = 0;
+  const pillar = (c, outline) => {
+    const lift = (order++ % 7) * 0.0025, top = c.h + lift, ring = [], tone = fade(TOP.clone().multiplyScalar(0.965 + (order * 37 % 9) * 0.008), c.h).lerp(DEEP, outline ? 0 : 0.4);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ring.push([c.x + Math.sin(a) * c.r, c.z + Math.cos(a) * c.r]); }
+    for (let i = 0; i < 6; i++) {
+      const [x1, z1] = ring[i], [x2, z2] = ring[(i + 1) % 6], mid = (i + 0.5) * Math.PI / 3, side = sideColour(Math.sin(mid), Math.cos(mid));
+      tri([c.x, top, c.z], [x1, top, z1], [x2, top, z2], tone, tone, tone);
+      const rows = [top, ...[0, -3, -6, -9, -14].filter(y => y < top - 0.05)];
+      for (let k = 0; k + 1 < rows.length; k++) { const hi = fade(side, rows[k]).lerp(DEEP, outline ? 0 : 0.4), lo = fade(side, rows[k + 1]).lerp(DEEP, outline ? 0 : 0.4); quad([x1, rows[k], z1], [x1, rows[k + 1], z1], [x2, rows[k + 1], z2], [x2, rows[k], z2], hi, lo, lo, hi); }
+      if (outline) lines.push(x1, top + 0.006, z1, x2, top + 0.006, z2);
     }
-  }
-  // what cannot be reached on foot (up at most 1.2 m, down at most 3.6 m) from the spawns is dropped, together with its twin
-  const reach = new Set(), queue = [key(...SPAWN[0])];
-  while (queue.length) {
-    const k = queue.pop(); if (reach.has(k)) continue; reach.add(k);
-    const [q, r] = k.split(',').map(Number);
-    for (const [a, b] of DIRS) { const n = key(q + a, r + b); if (has(q + a, r + b) && !reach.has(n) && get(q + a, r + b) - H.get(k) <= 1.2 + 1e-6 && H.get(k) - get(q + a, r + b) <= 3.6) queue.push(n); }
-  }
-  for (const k of [...H.keys()]) if (!reach.has(k)) H.delete(k);
-  for (const k of [...H.keys()]) { const [q, r] = k.split(',').map(Number); if (!H.has(key(-q, -r))) H.delete(k); }
-  const cells = [...H.entries()].map(([k, h]) => { const [q, r] = k.split(',').map(Number), [x, z] = centre(q, r); return { q, r, x, z, h }; });
+  };
+  const slab = b => {
+    const sx = -b.uz * b.w / 2, sz = b.ux * b.w / 2, ex = b.x0 + b.ux * b.len, ez = b.z0 + b.uz * b.len, y0 = b.ah + 0.022, y1 = b.bh + 0.022, T = 0.45;
+    const A = [b.x0 + sx, y0, b.z0 + sz], B = [b.x0 - sx, y0, b.z0 - sz], C = [ex - sx, y1, ez - sz], D = [ex + sx, y1, ez + sz];
+    const low = p => [p[0], p[1] - T, p[2]], face = TOP.clone().multiplyScalar(b.ah === b.bh ? 0.98 : 0.93);
+    quad(A, D, C, B, face, face, face, face);
+    const left = sideColour(sx / (b.w / 2), sz / (b.w / 2)), right = sideColour(-sx / (b.w / 2), -sz / (b.w / 2));
+    quad(A, low(A), low(D), D, left, left, left, left); quad(C, low(C), low(B), B, right, right, right, right);
+    quad(low(A), low(B), low(C), low(D), SHADE, SHADE, SHADE, SHADE);
+    for (const [p, q] of [[A, D], [B, C], [A, B], [D, C]]) lines.push(p[0], p[1] + 0.006, p[2], q[0], q[1] + 0.006, q[2]);
+  };
 
   // ── the map ──
   registerMap(ID);
-  const group = MAP_GROUPS[ID], hx = Math.max(...cells.map(c => Math.abs(c.x))) + R, hz = Math.max(...cells.map(c => Math.abs(c.z))) + R;
+  const group = MAP_GROUPS[ID], cols = MAP_COLLIDERS[ID];
+  const hx = Math.max(...cells.map(c => Math.abs(c.x) + c.r)), hz = Math.max(...cells.map(c => Math.abs(c.z) + c.r));
   setMapBounds(ID, hx * 2, hz * 2);
-  const mat = new THREE.MeshLambertMaterial({ map: CONCEPT_WHITE.map, color: 0xd6d4ee });     // the blank grid, a little violet
-  const ink = R * 0.985, cols = MAP_COLLIDERS[ID], BOXES = [[R * 0.5, R * 0.866], [R * 0.625, R * 0.6495], [R * 0.75, R * 0.433], [R * 0.875, R * 0.2165]];   // half widths (x, z) of the three boxes in a pillar
-  for (const c of cells) {
-    const top = c.h, geo = new THREE.CylinderGeometry(ink, ink, top + 6, 6); geo.rotateY(Math.PI / 2); geo.translate(c.x, (top - 6) / 2, c.z);
-    const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;           // the grid laid in world metres
-    for (let i = 0; i < p.count; i++) { if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, p.getX(i) / 4, p.getZ(i) / 4); else uv.setXY(i, (p.getX(i) * n.getZ(i) - p.getZ(i) * n.getX(i)) / 4, p.getY(i) / 4); }
-    const mesh = new THREE.Mesh(geo, mat); mesh.userData.mapStatic = true; mesh.receiveShadow = mesh.castShadow = true; group.add(mesh);
-    if (top <= 0) continue;                                                    // (the flat ground needs no box: the floor is there)
-    for (const [w, d] of BOXES) cols.push(new THREE.Box3(new THREE.Vector3(c.x - w * 0.985, -6, c.z - d * 0.985), new THREE.Vector3(c.x + w * 0.985, top, c.z + d * 0.985)));
+  for (const c of cells) pillar(c, true);
+  for (const c of sunk) pillar(c, false);
+  for (const b of bridges) slab(b);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  geo.computeVertexNormals(); geo.computeBoundingSphere();
+  const body = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false })); body.name = 'gridlocked-pillars'; group.add(body);
+  const seams = new THREE.BufferGeometry(); seams.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+  group.add(new THREE.LineSegments(seams, new THREE.LineBasicMaterial({ color: 0x7c79a0, transparent: true, opacity: 0.55, toneMapped: false })));
+
+  // ── what you stand on ──
+  const BOXES = [[0.866, 0.5], [0.6495, 0.625], [0.433, 0.75], [0.2165, 0.875]];     // half widths (x, z), in radii, of the boxes inside a hexagon that points north and south
+  const box = (x0, y0, z0, x1, y1, z1) => cols.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
+  for (const c of cells) if (c.h > 0) for (const [w, d] of BOXES) box(c.x - w * c.r, -14, c.z - d * c.r, c.x + w * c.r, c.h, c.z + d * c.r);
+  const CELL = 0.5;
+  for (const b of bridges) {
+    if (b.ah === 0 && b.bh === 0) continue;                                        // (a floor-level bridge is floor)
+    const nt = Math.ceil(b.len / CELL), ns = Math.ceil((b.w - 0.5) / CELL);
+    for (let i = 0; i < nt; i++) for (let j = 0; j < ns; j++) {
+      const t = (i + 0.5) * b.len / nt, s = -(b.w - 0.5) / 2 + (j + 0.5) * (b.w - 0.5) / ns, x = b.x0 + b.ux * t - b.uz * s, z = b.z0 + b.uz * t + b.ux * s, h = b.at(t);
+      if (h > 0.06) box(x - 0.27, h - 0.45, z - 0.27, x + 0.27, h, z + 0.27);
+    }
   }
-  const at = new Map(cells.map(c => [key(c.q, c.r), c]));
-  MAP_VOID[ID] = { halfX: hx, halfZ: hz, killY: -7, far: 14, inside: (x, z) => {           // the footprint of any pillar
-    const fq = 2 / 3 * x / R, fr = (-1 / 3 * x + SQ3 / 3 * z) / R; let q = Math.round(fq), r = Math.round(fr), s = Math.round(-fq - fr);
-    const dq = Math.abs(q - fq), dr = Math.abs(r - fr), ds = Math.abs(s + fq + fr); if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
-    const c = at.get(key(q, r)); if (!c) return false;
-    const dx = Math.abs(x - c.x), dz = Math.abs(z - c.z);
-    if (c.h <= 0) return dz <= SQ3 / 2 * R && SQ3 * dx + dz <= SQ3 * R;           // the flat ground: all of the hexagon
-    return BOXES.some(([w, d]) => dx <= w * 0.985 && dz <= d * 0.985);              // a pillar: where its boxes are
+  const floors = cells.filter(c => c.h === 0);
+  MAP_VOID[ID] = { halfX: hx, halfZ: hz, killY: -7, far: 14, inside: (x, z) => {                     // floor: the level-0 pillars and bridges, and the foot of a slope
+    for (const c of floors) { const dx = Math.abs(x - c.x), dz = Math.abs(z - c.z); if (dx <= 0.866 * c.r && dx / Math.sqrt(3) + dz <= c.r) return true; }
+    for (const b of bridges) {
+      const t = (x - b.x0) * b.ux + (z - b.z0) * b.uz; if (t < 0 || t > b.len || Math.abs((x - b.x0) * -b.uz + (z - b.z0) * b.ux) > b.w / 2) continue;
+      if (b.at(t) < 0.3) return true;
+    }
+    return false;
   } };
-  // the two ends: a pad in the middle of each flat cluster (north is the allies'), and the tall middle between them keeps them out of each other's sight
-  const [, northZ] = centre(...SPAWN[0]);
-  MAP_SPAWNS[ID] = { ally: { x0: -3.4, x1: 3.4, z0: northZ - 0.7, z1: northZ + 0.7 }, enemy: { x0: -3.4, x1: 3.4, z0: -northZ - 0.7, z1: -northZ + 0.7 } };
-  const pois = (MAP_POIS[ID] = []), top = (q, r) => get(q, r) || 0;
-  pois.push(['High ground', 0, 0, top(0, 0)]);
-  for (const [q, r] of [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]) { const [x, z] = centre(6 * q, 6 * r); pois.push([(q === 0 ? (r > 0 ? 'North' : 'South') : (q > 0 ? 'East' : 'West')) + ' cluster', x, z, top(6 * q, 6 * r)]); }
-  for (const [q, r] of [[2, 0], [0, 2], [-2, 2], [-2, 0], [0, -2], [2, -2]]) { const [x, z] = centre(q, r); pois.push(['Base ring', x, z, top(q, r)]); }
-  group._gridConcept = true; group._skyColor = 0x0e1430;
-  group._duelLook = { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' };
+  // the ends: the middle of each long platform (north is the allies'). The cap in the middle of the map keeps the two out of each other's sight.
+  const end = wz(450);
+  MAP_SPAWNS[ID] = { ally: { x0: -2.2, x1: 2.2, z0: end - 0.8, z1: end + 0.5 }, enemy: { x0: -2.2, x1: 2.2, z0: -end - 0.5, z1: -end + 0.8 } };
+  const pois = (MAP_POIS[ID] = []), poi = (name, px, py, h) => pois.push([name, wx(py), wz(px), h]);
+  poi('High ground', CX, CY, 2.4); poi('East head', 915, 2 * CY - 175, 1.8); poi('West head', 915, 175, 1.8); poi('North platform', 450, CY, 0); poi('South platform', 2 * CX - 450, CY, 0);
+  poi('North-west cluster', 515, 580, 1.2); poi('North-east cluster', 515, 2 * CY - 580, 1.2); poi('South-west cluster', 2 * CX - 515, 580, 1.2); poi('South-east cluster', 2 * CX - 515, 2 * CY - 580, 1.2);
+  group._gridConcept = true; group._skyColor = 0x090b17;
+  group._duelLook = { floor: '#090b17', fine: '#15172a', bold: '#262842', low: '#aeabc8', tall: '#706e96', accent: '#8d8aad', wall: '#41415f' };
   group.userData.gridPack = { name: 'Gridlocked', pool: '1v1 2v2 3v3 5v5', levels: 4 };
-  MAP_DESCS[ID] = 'Gridlocked: a hexagon pillar field over a void. Stepped arms run out from a high central objective to six clusters; between them, loose pillars to jump across. A fall is instant death.';
+  MAP_DESCS[ID] = 'Gridlocked: smooth hexagon pillars over a black void. A round centre platform with a raised cap, sloped bridges out to the corner clusters, and a long platform at each end. A fall is instant death.';
   NEW_MAP_IDS.push(ID); MAP_IDS.push(ID); GRID_MAP_IDS.push(ID);
-  _ap(ID, { fog: [260, 1400], zen: 0x0b1030, gusty: 0.02, snd: {} });
+  _ap(ID, { fog: [90, 420], zen: 0x05060f, gusty: 0.02, snd: {} });
   const label = mapCardLabel; mapCardLabel = id => id === ID ? 'GRIDLOCKED' : label(id);
-  window.PVP_GRIDLOCKED = { cells: cells.length, height: Math.max(...cells.map(c => c.h)) };
+  window.PVP_GRIDLOCKED = { cells, bridges, hx, hz };
 })();
