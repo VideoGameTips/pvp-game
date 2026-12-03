@@ -7196,6 +7196,198 @@
    "traits": [
     "Movement-dependent accuracy; sprint spread applies to slides and speed boosts"
    ]
+  },
+  {
+   "id": "raptor",
+   "name": "Raptor",
+   "type": "Compact SMG",
+   "slot": "primary",
+   "archived": false,
+   "damage": 16,
+   "pellets": 1,
+   "headshotMult": 2,
+   "headDamage": 32,
+   "damagePerShot": 16,
+   "fireRateMs": 38.46153846153846,
+   "shotsPerSec": 26,
+   "auto": true,
+   "dps": 416,
+   "magazine": 36,
+   "reserve": 144,
+   "reloadSec": 1.6,
+   "reloadStyle": "magazine",
+   "noReload": false,
+   "timeToEmptySec": 1.346,
+   "bulletSpeed": 126,
+   "adsZoom": 52,
+   "falloff": {
+    "nearM": 10,
+    "farM": 34,
+    "minPct": 22
+   },
+   "damageByRange": [
+    16,
+    16,
+    11,
+    6,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "shotsToKill": {
+    "body": 19,
+    "head": 10
+   },
+   "ttkBodySec": 0.692,
+   "scatterDeg": 0.688,
+   "bloom": null,
+   "recoil": {
+    "kickPerShotDeg": 0.158,
+    "sideKickDeg": 0.102,
+    "climbPerShotPct": 4,
+    "climbMaxX": 1.85,
+    "steadyKickDeg": 0.293,
+    "shotsToMaxClimb": 21,
+    "recoverPerSec": 8,
+    "adsKickPct": 12
+   },
+   "screenKick": 0.45,
+   "ability": null,
+   "traits": [
+    "Base movement while equipped: 103%"
+   ]
+  },
+  {
+   "id": "bulldog",
+   "name": "Bulldog",
+   "type": "Bullpup Rifle",
+   "slot": "primary",
+   "archived": false,
+   "damage": 34,
+   "pellets": 1,
+   "headshotMult": 2,
+   "headDamage": 68,
+   "damagePerShot": 34,
+   "fireRateMs": 111.11111111111111,
+   "shotsPerSec": 9,
+   "auto": true,
+   "dps": 306,
+   "magazine": 25,
+   "reserve": 100,
+   "reloadSec": 2.2,
+   "reloadStyle": "magazine",
+   "noReload": false,
+   "timeToEmptySec": 2.667,
+   "bulletSpeed": 152,
+   "adsZoom": 40,
+   "falloff": {
+    "nearM": 34,
+    "farM": 80,
+    "minPct": 72
+   },
+   "damageByRange": [
+    34,
+    34,
+    34,
+    34,
+    33,
+    31,
+    29,
+    24,
+    24,
+    24,
+    24
+   ],
+   "shotsToKill": {
+    "body": 9,
+    "head": 5
+   },
+   "ttkBodySec": 0.889,
+   "scatterDeg": 0.057,
+   "bloom": null,
+   "recoil": {
+    "kickPerShotDeg": 0.19,
+    "sideKickDeg": 0.06,
+    "climbPerShotPct": 3,
+    "climbMaxX": 1.3,
+    "steadyKickDeg": 0.247,
+    "shotsToMaxClimb": 11,
+    "recoverPerSec": 10,
+    "adsKickPct": 11
+   },
+   "screenKick": 0.897,
+   "ability": null,
+   "traits": [
+    "Base movement while equipped: 85%"
+   ]
+  },
+  {
+   "id": "tempest",
+   "name": "Tempest",
+   "type": "Secondary · Machine Pistol",
+   "slot": "secondary",
+   "archived": false,
+   "damage": 17,
+   "pellets": 1,
+   "headshotMult": 2,
+   "headDamage": 34,
+   "damagePerShot": 17,
+   "fireRateMs": 55.55555555555556,
+   "shotsPerSec": 18,
+   "auto": true,
+   "dps": 306,
+   "magazine": 24,
+   "reserve": 120,
+   "reloadSec": 1.4,
+   "reloadStyle": "magazine",
+   "noReload": false,
+   "timeToEmptySec": 1.278,
+   "bulletSpeed": 122,
+   "adsZoom": 52,
+   "falloff": {
+    "nearM": 8,
+    "farM": 28,
+    "minPct": 18
+   },
+   "damageByRange": [
+    17,
+    16,
+    9,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "shotsToKill": {
+    "body": 18,
+    "head": 9
+   },
+   "ttkBodySec": 0.944,
+   "scatterDeg": 1.375,
+   "bloom": null,
+   "recoil": {
+    "kickPerShotDeg": 0.411,
+    "sideKickDeg": 0.301,
+    "climbPerShotPct": 6,
+    "climbMaxX": 1.85,
+    "steadyKickDeg": 0.761,
+    "shotsToMaxClimb": 15,
+    "recoverPerSec": 7,
+    "adsKickPct": 12
+   },
+   "screenKick": 0.45,
+   "ability": null,
+   "traits": [
+    "Base movement while equipped: 97%"
+   ]
   }
  ],
  "melees": [

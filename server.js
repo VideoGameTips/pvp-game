@@ -311,6 +311,7 @@ function isWeakPassword(pw, username) { return passwordProblem(pw, username) !==
 // Admin items are NOT in this table (they're not purchasable; promo-only).
 const WEAPON_COSTS = {
   bear_trap:320,
+  raptor:380, bulldog:300, tempest:220,
   asmg9:320,
   rad_pulse:600,
   // Primaries — ARs / SMGs
@@ -2499,6 +2500,7 @@ event_horizon: 75,
   ak20: 25, m4_commando: 28, m12: 15, energy_rifle: 45, mosquito: 12, volt_arc: 18, corkscrew: 50, thorncaster: 32, thorncaster_ab: 40, gravity_cannon: 13, gravity_cannon_splash: 20, gravity_cannon_c1: 7,  sg8: 24,
   srx: 120, rpd: 10, mp40: 20, p90: 10,
   paintball: 60, burst: 47, lever: 105,
+  raptor: 16, bulldog: 34, tempest: 17,
   vector: 18, mmg: 19, asmg9: 16, crossbow: 100, flamethrower: 10,
   grenade_launcher: 90, railgun: 200, minigun: 27, chain_gun: 22, javelin_launcher: 90,
   freeze_gun: 13, boombow: 50,
@@ -2697,6 +2699,7 @@ const WEAPON_FALLOFF = {
   sg8: FALLOFF_POINTBLANK, shorty: FALLOFF_POINTBLANK, sawed_off: FALLOFF_POINTBLANK, boomstick: FALLOFF_POINTBLANK, storm_bloom: FALLOFF_POINTBLANK,
   flamethrower: FALLOFF_NONE,
   mp40: FALLOFF_SMG, p90: { ...FALLOFF_SMG, min: 0.50 }, mmg: FALLOFF_SMG, vector: { near: 14, far: 44, min: 0.32 }, smart_smg: FALLOFF_SMG, swarm_rifle: FALLOFF_SMG, painter_beam: FALLOFF_SMG, prism_engine: FALLOFF_SMG, p90_spec: FALLOFF_SMG,
+  raptor: { near: 10, far: 34, min: 0.22 }, bulldog: { near: 34, far: 80, min: 0.72 }, tempest: FALLOFF_MACHINEPISTOL,
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG, cycler: FALLOFF_LMG,
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,

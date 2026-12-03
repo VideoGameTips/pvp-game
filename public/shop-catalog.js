@@ -47,7 +47,7 @@
   const price=(b,costs,free)=>Math.ceil(b.items.reduce((sum,id)=>sum+(free?.has(id)?0:(costs[id]||0)),0)*.82)+b.skins.length*300;
   const tiers={
     normal:{name:'Normal',color:'#9faebc',min:100,max:1800},
-    prime:{name:'Prime',color:'#55c9ef',min:2500,max:12000},
+    prime:{name:'Prime',color:'#55c9ef',min:2200,max:12000},
     exclusive:{name:'Exclusive',color:'#e4b65d',min:15000,max:60000},
     p2w:{name:'Straight Pay to Win',color:'#f46f82',min:75000,max:300000},
   };
@@ -63,6 +63,7 @@
   tierById.volt_arc='exclusive';
   tierById.mosquito='prime';
   tierById.asmg9='prime';
+  tierById.raptor=tierById.bulldog=tierById.tempest='prime';
   function category(id,item={}) {
     if(restricted.has(id)||item.adminItem||item.prototype||item.ddayOnly||item.modeOnly)return 'exclusive';
     return tierById[id] || 'normal';
@@ -75,6 +76,9 @@
     volt_arc:36000,
     mosquito:12000,
     asmg9:3200,
+    raptor:4800,bulldog:3600,tempest:2200,
+    // (pinned at what they already cost, so lowering the Prime floor to fit the Tempest moves nothing else)
+    healing_pulse:2500,teleport_beacon:2500,cloak:2500,berserker_serum:2500,drone_strike:2700,hunter_drone:3700,vampire_syringe:2500,
     mp40:700,paintball:450,revolver:350,shorty:500,cycler:650,throwing_knives:700,taser:1000,
     machine_pistol:1100,traffic_cone:300,cream_pie:250,dart_gun:600,laser_pointer:200,
     snub_revolver:400,twin_burst:950,duelist_pistol:1200,mauser:750,nail_gun:600,slingshot:300,

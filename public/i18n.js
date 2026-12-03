@@ -629,6 +629,7 @@
     'FREE': '免费', 'STOCK': '默认', '✓ OWNED': '✓ 已拥有', '🧪 TRIAL': '🧪 试用', '🪖 ADMIN': '🪖 管理员',
     '· SKIN': '· 皮肤', 'SEMI': '半自动', 'REFILL AMMO': '补充弹药', 'REGEN': '回血',
     // weapon type labels on cards (the common ones; exotic combos keep their flavour name)
+    'Compact SMG': '紧凑型冲锋枪', 'Bullpup Rifle': '无托步枪', 'Secondary · Machine Pistol': '副武器 · 冲锋手枪',
     'AR': '步枪', 'Burst AR': '点射步枪', 'Precision AR': '精准步枪', 'Battle Rifle': '战斗步枪', 'Marksman': '精确射手步枪',
     'SMG': '冲锋枪', 'SMG+': '冲锋枪+', 'LMG': '轻机枪', 'MG': '机枪', 'Shotgun': '霰弹枪', 'Sniper': '狙击枪', 'Heavy Sniper': '重型狙击枪',
     'Secondary': '副武器', 'Secondary+': '副武器+', 'Heavy': '重武器', 'Rocket': '火箭筒', 'Explosive': '爆炸物', 'Thrown': '投掷物',

@@ -1012,6 +1012,21 @@ const WEAPONS = [
     auto:true, pellets:1, spread:Math.tan(Math.PI/180), adsZoom:52, bulletSpeed:130,
     movementSpread:{standing:1,walking:5,sprinting:9,jumping:12}, preciseCadence:true,
     recoil:{up:.006,side:.003,climb:.06,max:1.5,recover:10,adsMult:.55} },
+  // 🦖 RAPTOR: a compact SMG between the Vector and the P90. Very quick to carry and a lot of damage up close; it fades hard with range.
+  { id: 'raptor', name: 'Raptor', type: 'Compact SMG', slot: 'primary',
+    mag: 36, reserve: 144, damage: 16, fireRate: 1000 / 26, preciseCadence: true, reloadTime: 1600,
+    auto: true, pellets: 1, spread: 0.012, adsZoom: 52, bulletSpeed: 126, noReload: false, weight: 0.02, moveMult: 1.05,
+    recoil: { up: 0.0030, side: 0.0017, climb: 0.050, max: 2.1, recover: 8, adsMult: 0.55 } },
+  // 🐂 BULLDOG: a bullpup rifle for people who aim. Slower than the AK20 and harder hitting, nearly straight, and it keeps its damage a long way out. 25 rounds and a slow reload are the price.
+  { id: 'bulldog', name: 'Bulldog', type: 'Bullpup Rifle', slot: 'primary',
+    mag: 25, reserve: 100, damage: 34, fireRate: 1000 / 9, preciseCadence: true, reloadTime: 2200,
+    auto: true, pellets: 1, spread: 0.001, adsZoom: 40, bulletSpeed: 152, noReload: false, weight: 0.15,
+    recoil: { up: 0.0036, side: 0.0010, climb: 0.034, max: 1.3, recover: 10, adsMult: 0.45 } },
+  // 🌩️ TEMPEST: a machine pistol that sprays. Quicker than the Machine Pistol and quick to reload; it kicks, it scatters and it holds 24.
+  { id: 'tempest', name: 'Tempest', type: 'Secondary · Machine Pistol', slot: 'secondary',
+    mag: 24, reserve: 120, damage: 17, fireRate: 1000 / 18, preciseCadence: true, reloadTime: 1400,
+    auto: true, pellets: 1, spread: 0.024, adsZoom: 52, bulletSpeed: 122, noReload: false, weight: 0.03,
+    recoil: { up: 0.0078, side: 0.0050, climb: 0.115, max: 2.8, recover: 7, adsMult: 0.65 } },
 ];
 
 // ── Damage drop-off by range ────────────────────────────────────────────────
@@ -1065,6 +1080,7 @@ Object.assign(WEAPON_FALLOFF, {
   flamethrower: FALLOFF_NONE,
   mp40: FALLOFF_SMG, p90: { ...FALLOFF_SMG, min: 0.50 }, vector: { near: 14, far: 44, min: 0.32 }, smart_smg: FALLOFF_SMG,
   swarm_rifle: FALLOFF_SMG, painter_beam: FALLOFF_SMG, prism_engine: FALLOFF_SMG, p90_spec: FALLOFF_SMG,
+  raptor: { near: 10, far: 34, min: 0.22 }, bulldog: { near: 34, far: 80, min: 0.72 }, tempest: FALLOFF_MACHINEPISTOL,
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG,
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
@@ -1679,6 +1695,7 @@ const BOT_MOVE_INTERVAL = 0.033; // send position updates every 33ms (30 Hz, lik
 // Admin items are NOT priced — they're claimed via promo codes only.
 const WEAPON_COSTS = {
   bear_trap:320,
+  raptor:380, bulldog:300, tempest:220,
   asmg9:320,
   rad_pulse:600,
   // Primaries — ARs / SMGs
@@ -4300,7 +4317,7 @@ function weaponAudioProfile(id, baseWeapon) {
   if (lowerId.includes('knife') || lowerId.includes('throwing')) return { kind:'throw', vol:0.23, dur:0.12, f1:780, f2:260 };
   if (type.includes('shotgun') || lowerId.includes('shotgun') || lowerId.includes('sg8') || lowerId.includes('sg8') || lowerId.includes('shorty') || lowerId.includes('sawed') || lowerId === 'boomstick' || lowerId.includes('spas')) return { kind:'boom', vol:0.56, dur:0.22, f1:150, f2:55, action:'shotgun', tail:0.55 };
   if (type.includes('sniper') || type.includes('marksman') || lowerId.includes('srx') || lowerId.includes('lever') || lowerId === 'amr' || lowerId === 'm1_garand' || lowerId === 'air_rifle' || lowerId === 'duelist_pistol') return { kind:'crack', vol:0.66, dur:0.18, f1:680, f2:95, action:'bolt', tail: lowerId === 'amr' ? 1.35 : lowerId === 'air_rifle' ? 0 : 1.0 };
-  if (type.includes('smg') || lowerId.includes('vector') || lowerId.includes('mp40') || lowerId === 'machine_pistol' || lowerId === 'hkmp7' || lowerId === 'smart_smg') return { kind:'smg_metal', vol:0.20, dur:0.06, f1:430, f2:160, action:'smg_metal' };
+  if (type.includes('smg') || lowerId.includes('vector') || lowerId.includes('mp40') || lowerId === 'machine_pistol' || lowerId === 'tempest' || lowerId === 'hkmp7' || lowerId === 'smart_smg') return { kind:'smg_metal', vol:0.20, dur:0.06, f1:430, f2:160, action:'smg_metal' };
   if (type.includes('lmg') || type.includes('heavy') || lowerId.includes('minigun') || lowerId.includes('rpd') || lowerId === 'gau19' || lowerId === 'm134') return { kind:'auto_blast_heavy', vol:0.30, dur:0.11, f1:230, f2:80, action:'water_belt', tail:0.30 };
   if (type.includes('secondary') || lowerId.includes('pistol') || lowerId.includes('revolver') || lowerId.includes('hand_cannon') || lowerId === 'mauser' || lowerId === 'nail_gun') return { kind:'pistol', vol:0.34, dur:0.12, f1:540, f2:120, action: lowerId.includes('revolver') ? 'revolver' : 'slide' };
   return w.auto ? { kind:'auto_blast', vol:0.23, dur:0.080, f1:145, f2:52, action:'water_rifle' }
@@ -24238,6 +24255,7 @@ function _getSmokePuff() {
 // Revolvers are deliberately absent: their brass stays in the cylinder until it
 // is swung out, which is what their reload already shows.
 const EJECT_ON_FIRE = {
+  raptor:'case', bulldog:'case', tempest:'case',
   sg8:'shell', shorty:'shell',
   ak20:'case', xm7:'case', burst:'case', vector:'case', mp40:'case', p90:'case',
   p90_spec:'case', hkmp7:'case', machine_pistol:'case', smart_smg:'case', twin_ar:'case',
@@ -47331,7 +47349,144 @@ const weaponModels = [
   buildMMGDefault(),  // mmg
   buildRadPulse(),
   buildASMG9Default(),  // asmg9
+  buildRaptor(),  // raptor
+  buildBulldog(),  // bulldog
+  buildTempest(),  // tempest
 ];
+// 🦖 RAPTOR: short, square and angular in black and dark grey. A stubby barrel in a square brake, a straight magazine ahead of the grip, a little angled foregrip, and a strut stock on a hinge.
+function buildRaptor() {
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M);
+  const shell = lpSteel(0x1d1f23, 0.46, 0.56), grey = lpSteel(0x3b3f45, 0.36, 0.68), edge = lpSteel(0x6a6f77, 0.30, 0.76);
+  plate(shell, 0.040, [[-0.128, -0.012], [-0.128, 0.022], [-0.108, 0.042], [0.080, 0.042], [0.096, 0.028], [0.096, -0.014], [0.070, -0.028], [-0.098, -0.028]]);   // the short square body
+  plate(grey, 0.0432, [[-0.118, -0.002], [-0.098, 0.030], [0.024, 0.030], [0.052, -0.002]]);                       // the angular side panels
+  plate(M.black, 0.0436, [[-0.060, -0.022], [-0.028, 0.002], [-0.018, 0.002], [-0.050, -0.022]]);                  // a slash across them
+  box(M.black, 0.022, 0.005, 0.176, 0, 0.0445, -0.014); bits.teeth(grey, 0.025, 0.0482, -0.090, 0.040, 0.016);      // the top rail
+  box(M.black, 0.002, 0.014, 0.040, 0.0222, 0.014, -0.014); box(edge, 0.0024, 0.005, 0.026, 0.0226, 0.015, -0.010);   // the ejection port
+  plate(shell, 0.034, [[-0.146, -0.010], [-0.146, 0.030], [-0.128, 0.030], [-0.128, -0.010]]);                      // the square nose
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(edge, 0.0012, 0.020, 0.0030, s * 0.0173, 0.010, -0.1425 + i * 0.006, 0.45);
+  rod(M.steel, 0.0076, -0.176, -0.146, 0.010);
+  box(grey, 0.024, 0.024, 0.024, 0, 0.010, -0.186); rod(M.black, 0.0056, -0.1995, -0.1975, 0.010);                  // the square brake
+  for (const s of [-1, 1]) box(M.black, 0.0014, 0.012, 0.0070, s * 0.0121, 0.010, -0.187);
+  box(M.black, 0.012, 0.0014, 0.0070, 0, 0.0221, -0.187);
+  plate(M.black, 0.028, [[-0.120, -0.024], [-0.080, -0.028], [-0.084, -0.060], [-0.100, -0.062]]);                  // the angled foregrip
+  for (let i = 0; i < 3; i++) box(edge, 0.0292, 0.0026, 0.012, 0, -0.036 - i * 0.0080, -0.0955 - i * 0.0030);
+  plate(grey, 0.030, [[-0.068, -0.026], [-0.020, -0.026], [-0.022, -0.042], [-0.068, -0.042]]);                    // the magazine well
+  gpPart(g, 'magazine', () => {
+    plate(M.steel, 0.021, [[-0.062, -0.036], [-0.028, -0.036], [-0.036, -0.146], [-0.072, -0.144]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) box(M.black, 0.0014, 0.0040, 0.024, s * 0.0107, -0.058 - i * 0.017, -0.047 - i * 0.0012);
+    plate(shell, 0.027, [[-0.077, -0.142], [-0.032, -0.144], [-0.032, -0.158], [-0.077, -0.156]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(M.brass, 0.0008, 0.0030, 0.008, s * 0.0114, -0.066 - i * 0.017, -0.050 - i * 0.0012);   // rounds showing
+  }, { x: 0, y: -0.028, z: -0.045 });
+  gpPart(g, 'main', () => { box(grey, 0.012, 0.006, 0.008, -0.026, 0.022, -0.052); box(edge, 0.007, 0.011, 0.016, -0.034, 0.022, -0.050); }).userData.chargingHandle = true;
+  grip(-0.030, 0.012);
+  // the folding stock: a hinge block, a strut along the top, one sloping up from below, a flat butt
+  box(grey, 0.036, 0.046, 0.016, 0, 0.007, 0.103); oct(edge, 0.0055, 0.0055, 0.050, -0.0205, 0.007, 0.108, 0);
+  for (const s of [-1, 1]) {
+    box(M.steel, 0.0056, 0.0070, 0.102, s * 0.0118, 0.024, 0.161);
+    plate(M.steel, 0.0050, [[0.108, -0.006], [0.121, -0.006], [0.212, -0.042], [0.206, -0.052]], s * 0.0118);
+  }
+  box(grey, 0.030, 0.008, 0.010, 0, 0.024, 0.160);
+  plate(M.black, 0.036, [[0.206, 0.034], [0.222, 0.032], [0.228, -0.052], [0.210, -0.056]]);
+  for (const y of [0.020, 0.004, -0.012, -0.028, -0.044]) box(grey, 0.0372, 0.0030, 0.006, 0, y, 0.2245 + (0.030 - y) * 0.060);
+  bits.screws(0.0218, [[0.020, 0.062], [-0.014, 0.080], [0.004, -0.108]], 0.0038);
+  bits.disc(grey, 0.0062, 0.002, -0.0216, -0.012, 0.030); box(M.pale, 0.0022, 0.0042, 0.020, -0.0246, -0.014, 0.039, 0.3);
+  bits.dot(-0.0216, 0.002, 0.044); bits.dot(-0.0216, 0.002, 0.056);
+  bits.loop(-0.026, 0.086);
+  bits.grain(-0.030, 0.012, 0.0352);
+  irons(0.064, 0.068, -0.110, 0.047, 0.047);
+  g._anchorOverride = { mag: { x: 0, y: -0.095, z: -0.052 }, breech: { x: -0.028, y: 0.022, z: -0.050 } };
+  finish(0.010, -0.212, 0.007);
+  g.userData.builtFor = 'raptor';
+  return g;
+}
+// 🐂 BULLDOG: a chunky olive and black bullpup. The grip and trigger sit well forward, the magazine is behind them under the shoulder, and a rectangular optic is built into the top.
+function buildBulldog() {
+  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
+  const olive = gpFinish(0x59633a, 0.62, 0.14, 'polymer'), deep = gpFinish(0x424b2b, 0.66, 0.12, 'polymer');
+  olive.flatShading = deep.flatShading = true;
+  const shell = lpSteel(0x24262a, 0.42, 0.60);
+  plate(olive, 0.050, [[-0.152, -0.016], [-0.152, 0.028], [-0.136, 0.042], [0.196, 0.042], [0.228, 0.030], [0.234, -0.062], [0.212, -0.070], [0.146, -0.034], [-0.130, -0.032]]);   // the one-piece body, butt and all
+  plate(deep, 0.053, [[0.040, -0.004], [0.190, -0.004], [0.208, 0.026], [0.056, 0.026]]);                           // the cheek panels
+  plate(shell, 0.0515, [[-0.130, 0.000], [-0.040, 0.000], [-0.028, 0.026], [-0.118, 0.026]]);                       // the forward receiver plate
+  plate(M.black, 0.054, [[0.228, 0.034], [0.246, 0.032], [0.253, -0.066], [0.232, -0.072]]);                        // the butt pad
+  for (const y of [0.020, 0.002, -0.016, -0.034, -0.052]) box(M.dark, 0.0552, 0.0034, 0.007, 0, y, 0.2480 + (0.030 - y) * 0.060);
+  box(M.black, 0.002, 0.018, 0.048, 0.0272, 0.012, 0.106); box(M.mid, 0.0024, 0.007, 0.032, 0.0276, 0.013, 0.110);   // the ejection port, back by the shoulder
+  // the forend and the barrel
+  plate(M.black, 0.048, [[-0.186, -0.006], [-0.100, -0.006], [-0.102, -0.040], [-0.170, -0.040], [-0.186, -0.026]]);
+  for (let i = 0; i < 5; i++) box(M.dark, 0.0502, 0.020, 0.0042, 0, -0.024, -0.170 + i * 0.015);
+  rod(M.dark, 0.0150, -0.188, -0.150, 0.012);
+  rod(M.steel, 0.0090, -0.296, -0.186, 0.012);
+  box(shell, 0.024, 0.030, 0.018, 0, 0.018, -0.214); rod(M.mid, 0.0054, -0.212, -0.150, 0.030);                      // the gas block and its tube
+  rod(M.mid, 0.0136, -0.330, -0.294, 0.012); rod(M.black, 0.0072, -0.3315, -0.3295, 0.012); bits.knurl(0.0136, 0.012, -0.300, 0.008);
+  for (const z of [-0.322, -0.311]) { box(M.black, 0.0080, 0.0016, 0.006, 0, 0.0250, z); for (const s of [-1, 1]) box(M.black, 0.0016, 0.0080, 0.006, s * 0.0130, 0.012, z); }
+  gpPart(g, 'main', () => { oct(M.mid, 0.0045, 0.0045, 0.020, -0.034, 0.018, -0.096, 0, Math.PI / 2); oct(M.pale, 0.0082, 0.0082, 0.010, -0.047, 0.018, -0.096, 0, Math.PI / 2); }).userData.chargingHandle = true;
+  box(M.black, 0.0012, 0.0060, 0.070, -0.0262, 0.018, -0.076);                                                      // its slot
+  grip(-0.034, -0.062);
+  plate(olive, 0.036, [[-0.094, -0.030], [-0.086, -0.030], [-0.082, -0.060], [-0.046, -0.076], [-0.034, -0.080], [-0.034, -0.090], [-0.050, -0.086], [-0.090, -0.066]]);   // the big guard the hand goes in
+  plate(shell, 0.034, [[0.052, -0.030], [0.118, -0.034], [0.114, -0.048], [0.054, -0.044]]);                        // the magazine well, behind the grip
+  gpPart(g, 'magazine', () => {
+    plate(M.black, 0.025, [[0.062, -0.040], [0.110, -0.042], [0.104, -0.092], [0.092, -0.134], [0.044, -0.124], [0.056, -0.086]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(M.mid, 0.0014, 0.0036, 0.036, s * 0.0128, -0.060 - i * 0.017, 0.083 - i * 0.0042, -0.12 - i * 0.05);
+    plate(deep, 0.030, [[0.042, -0.121], [0.095, -0.133], [0.092, -0.146], [0.038, -0.134]]);
+    box(M.brass, 0.016, 0.004, 0.024, 0, -0.038, 0.086);
+  }, { x: 0, y: -0.034, z: 0.086 });
+  // the rectangular optic, part of the top of the gun: a deck, a box you look through, glass and a red dot
+  box(shell, 0.034, 0.008, 0.150, 0, 0.046, -0.012);
+  box(shell, 0.030, 0.008, 0.062, 0, 0.0535, -0.004);
+  const optic = new THREE.Group(); optic.position.set(0, 0.077, -0.004); optic.userData.weaponOptic = true; g.add(optic);
+  for (const s of [-1, 1]) { gpBox(optic, shell, 0.0050, 0.040, 0.060, s * 0.0235, 0, 0); gpBox(optic, olive, 0.0016, 0.020, 0.044, s * 0.0268, 0.002, 0); }
+  gpBox(optic, shell, 0.052, 0.0050, 0.060, 0, 0.0190, 0); gpBox(optic, shell, 0.052, 0.0050, 0.060, 0, -0.0190, 0);
+  gpBox(optic, olive, 0.034, 0.0030, 0.048, 0, 0.0226, 0);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.033), new THREE.MeshBasicMaterial({ color: 0x9fe6c8, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide }));
+  glass.position.z = -0.024; optic.add(glass);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.00085, 16), new THREE.MeshBasicMaterial({ color: 0xff3434, side: THREE.DoubleSide }));
+  dot.position.z = -0.023; optic.add(dot);
+  g._sightLine = { space: optic, rear: new THREE.Vector3(0, 0, 0.030), front: new THREE.Vector3(0, 0, -0.030) };
+  // pins, a catch, sling loops, grain
+  bits.screws(0.0258, [[0.030, -0.140], [-0.018, -0.116], [0.034, 0.040], [-0.016, 0.150], [-0.040, 0.206]], 0.0042);
+  bits.disc(M.mid, 0.0068, 0.002, -0.0251, -0.014, 0.034); box(M.pale, 0.0022, 0.0044, 0.022, -0.0284, -0.016, 0.044, 0.3);
+  bits.dot(-0.0267, -0.002, 0.050);
+  bits.loop(-0.040, -0.158); bits.loop(-0.048, 0.172);
+  bits.grain(-0.034, -0.062, 0.0352);
+  g._anchorOverride = { mag: { x: 0, y: -0.092, z: 0.080 }, breech: { x: -0.034, y: 0.018, z: -0.094 } };
+  finish(0.012, -0.344, 0.011);
+  g.userData.builtFor = 'bulldog';
+  return g;
+}
+// 🌩️ TEMPEST: a boxy metal-grey machine pistol. A square, angular upper that cycles, a block of a frame under the barrel, and a magazine that runs well out below the grip.
+function buildTempest() {
+  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
+  const upper = lpSteel(0x8b9098, 0.30, 0.80), frame = lpSteel(0x5b6068, 0.36, 0.72), shade = lpSteel(0x3d4147, 0.40, 0.66);
+  gpPart(g, 'slide', () => {
+    plate(upper, 0.034, [[-0.128, 0.006], [-0.128, 0.030], [-0.114, 0.044], [0.046, 0.044], [0.070, 0.032], [0.070, 0.006]]);
+    plate(shade, 0.0356, [[-0.112, 0.014], [-0.098, 0.034], [-0.030, 0.034], [-0.044, 0.014]]);                      // the angled flat down each side
+    box(upper, 0.024, 0.0046, 0.120, 0, 0.0458, -0.050);
+    for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) box(M.black, 0.0012, 0.030, 0.0036, s * 0.0180, 0.024, 0.022 + i * 0.0088, 0.32); for (let i = 0; i < 3; i++) box(M.black, 0.0012, 0.0050, 0.014, s * 0.0180, 0.0095, -0.104 + i * 0.022); }
+    box(M.black, 0.0016, 0.012, 0.028, 0.0183, 0.030, -0.012);
+    box(M.dark, 0.022, 0.005, 0.010, 0, 0.0470, 0.036); for (const s of [-1, 1]) box(M.dark, 0.0060, 0.010, 0.010, s * 0.0078, 0.0528, 0.036);   // the rear notch
+    box(M.dark, 0.010, 0.005, 0.009, 0, 0.0500, -0.114); box(M.pale, 0.0040, 0.0062, 0.006, 0, 0.0529, -0.114);      // the front post
+  });
+  rod(M.steel, 0.0074, -0.142, -0.126, 0.022);
+  box(shade, 0.030, 0.030, 0.020, 0, 0.022, -0.150); rod(M.black, 0.0046, -0.1612, -0.1594, 0.022);                  // the square compensator
+  box(M.black, 0.012, 0.0014, 0.008, 0, 0.0372, -0.150); for (const s of [-1, 1]) box(M.black, 0.0014, 0.012, 0.008, s * 0.0151, 0.022, -0.150);
+  plate(frame, 0.030, [[-0.112, 0.006], [0.064, 0.006], [0.064, -0.012], [0.040, -0.018], [-0.050, -0.018], [-0.062, -0.038], [-0.100, -0.038], [-0.112, -0.024]]);   // the frame and the block under the barrel
+  for (const s of [-1, 1]) { box(M.pale, 0.0012, 0.0030, 0.070, s * 0.0153, -0.004, -0.044); for (let i = 0; i < 3; i++) box(M.black, 0.0012, 0.012, 0.0040, s * 0.0153, -0.026, -0.094 + i * 0.011, 0.45); }
+  grip(-0.026, 0.018);
+  gpPart(g, 'magazine', () => {                                                                                       // the long magazine, out through the bottom of the grip
+    plate(M.steel, 0.019, [[0.074, -0.096], [0.099, -0.090], [0.124, -0.168], [0.098, -0.176]]);
+    plate(shade, 0.026, [[0.094, -0.172], [0.128, -0.162], [0.133, -0.178], [0.099, -0.188]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) bits.disc(M.brass, 0.0026, 0.0008, s * 0.0097, -0.112 - i * 0.015, 0.0910 + i * 0.0047);
+  }, { x: 0, y: -0.030, z: 0.070 });
+  bits.screws(0.0155, [[-0.005, 0.046], [-0.030, -0.074]], 0.0036);
+  bits.dot(-0.0153, -0.008, 0.022);
+  bits.grain(-0.026, 0.018, 0.0352);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.0560, 0.036), front: new THREE.Vector3(0, 0.0560, -0.114) };
+  g._anchorOverride = { mag: { x: 0, y: -0.130, z: 0.100 } };
+  finish(0.022, -0.178, 0.020);
+  g.position.set(0.10, -0.10, -0.22);
+  g.userData.builtFor = 'tempest';
+  return g;
+}
 function buildASMG9() {
   const g=new THREE.Group();
   const steel=GUN_MATS.steel(), dark=GUN_MATS.inner(), grip=GUN_MATS.grip();
@@ -61257,6 +61412,7 @@ function drawMsFor(item) {
 // default for each slot for anything new.
 const EQUIP_MS_MAX = 1500;
 const EQUIP_MS = {
+  tempest: 340, raptor: 520, bulldog: 700,
   // sidearms: 0.3-0.5 s, the plain pistol the quickest gun there is
   pistol: 300, laser_pointer: 310, duelist_pistol: 310, snub_revolver: 320, machine_pistol: 330, taser: 330,
   throwing_knives: 330, revolver: 340, cycler: 340, dart_gun: 340, auto_revolver: 350, slingshot: 360,
@@ -70165,6 +70321,8 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
 const HAND_PLACES = {
+  raptor:  { front: [-0.004, -0.044, -0.098] },     // the stubby angled foregrip
+  bulldog: { front: [-0.004, -0.044, -0.140] },     // round the forend, well ahead of the grip
   mosquito: { front: [-0.004, -0.044, -0.104] },     // under the ribbed forend
   ak20:         { rear: [0.004, -0.092, 0.112], front: [-0.004, -0.036, -0.190] },
   m4_commando:  { rear: [0.004, -0.090, 0.112], front: [-0.004, -0.040, -0.200] },
@@ -77312,6 +77470,12 @@ function _variant(track, o) {
     hy: k.hy * a, hz: k.hz * a, py: k.py + (o.lift || 0), rx: k.rx + (o.tip || 0) })));
 }
 const _MAG_STYLES = {
+  // Raptor: a hard cant and a palm slap, over in a moment
+  raptor:  { out: .22, in: .45, rx: .16, rz: .18, cant: .55, lift: .01, fetch: -.17, side: -.08, fin: 'slap', seat: 'slap', t0: .06, hr: .5 },
+  // Bulldog: the magazine is back by the shoulder, so the muzzle stays up and the long reach ends on the charging handle
+  bulldog: { out: .31, in: .60, rx: .34, rz: -.18, cant: -.28, lift: .045, fetch: -.25, side: .08, fin: 'rack', seat: 'rock', t0: .11 },
+  // Tempest: flicked out, jammed home, slide dropped
+  tempest: { out: .24, in: .48, rx: .30, rz: .34, cant: .30, lift: .00, fetch: -.27, side: -.06, fin: 'release', seat: 'slap', t0: .07, hr: -.5 },
   srx: {out:.29,in:.59,rx:.22,rz:.24,fetch:-.22,side:-.08,fin:'rack',seat:'rock'},
   amr: {out:.30,in:.62,rx:.20,rz:.30,fetch:-.24,side:-.10,fin:'bolt',seat:'press'},
   // tactical roll: canted hard, dumps and fetches in one quick sweep, release on the way up
@@ -77452,9 +77616,9 @@ function _bakeReloadPostures(T) {
   };
   const OF = {};
   const GROUPS = {
-    pistol: 'pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
-    smg: 'vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
-    rifle: 'ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle',
+    pistol: 'tempest pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
+    smg: 'raptor vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
+    rifle: 'bulldog ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle',
     lmg: 'rpd mg42 minigun chain_gun gau19 m134 mk44',
     sniper: 'srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
     shotgun: 'sg8 shorty sawed_off boomstick dart_gun',
@@ -77467,6 +77631,7 @@ function _bakeReloadPostures(T) {
   for (const a in GROUPS) GROUPS[a].split(' ').forEach(id => { OF[id] = a; });
   // Guns whose tracks were near twins of another's: told apart on purpose.
   const OV = {
+    raptor: { fl: 'jerk', px: -.07, ry: -.12 },      bulldog: { fl: 'heave', ry: -.20, pz: .05 },      tempest: { fl: 'snap', px: -.05 },
     minigun:  { fl: 'heave', px: -.03 },
     srx:      { fl: 'check' },                       amr: { fl: 'rack', px: -.045 },
     rpd:      { fl: 'jerk', px: -.01 },
@@ -88887,13 +89052,13 @@ function forcePlayerWeapon(weaponId, slot = 'primary') {
 // a Frying Pan is a bad day, which is the point.
 const DICE_POOL = {
   SS: ['gunslinger', 'ak20', 'event_horizon', 'omega_pistol', 'm:lightsabre', 'u:orbital_strike'],
-  S:  ['air_rifle', 'vector', 'minigun', 'revolver', 'lever', 'p90', 'storm_core', 'quantum_repeater', 'abs_zero', 'prism_engine',
+  S:  ['raptor', 'air_rifle', 'vector', 'minigun', 'revolver', 'lever', 'p90', 'storm_core', 'quantum_repeater', 'abs_zero', 'prism_engine',
        'solar_lance', 'm:titan_hammer', 'u:specter_drone', 'u:hunter_drone'],
-  A:  ['burst', 'energy_rifle', 'gravity_cannon', 'thorncaster', 'corkscrew', 'rpd', 'slingshot', 'mauser', 'chain_gun', 'hand_cannon', 'nail_gun', 'grenade_launcher', 'mp40', 'akimbo',
+  A:  ['bulldog', 'burst', 'energy_rifle', 'gravity_cannon', 'thorncaster', 'corkscrew', 'rpd', 'slingshot', 'mauser', 'chain_gun', 'hand_cannon', 'nail_gun', 'grenade_launcher', 'mp40', 'akimbo',
        'flechette', 'magnetar', 'void_harvester', 'boomstick', 'pinball_launcher', 'seismic_hammer',
        'm:chainsaw', 'm:katana', 'm:gravity_hammer',
        'u:black_hole_seed', 'u:satchel', 'u:mini_turret', 'u:drone_strike', 'u:guardian_drone', 'u:tesla_coil'],
-  B:  ['amr', 'auto_revolver', 'continuum', 'freeze_gun', 'snub_revolver', 'paintball', 'throwing_knives', 'srx',
+  B:  ['tempest', 'amr', 'auto_revolver', 'continuum', 'freeze_gun', 'snub_revolver', 'paintball', 'throwing_knives', 'srx',
        'machine_pistol', 'pistol', 'dart_gun', 'cream_pie', 'crossbow',
        'rad_pulse', 'plasma_carbine', 'arc_rifle', 'switchblade_gun', 'burst_cannon', 'coilgun', 'smart_smg', 'storm_cannon', 'glassmaker', 'nebula_mortar',
        'm:scythe', 'm:sledge', 'm:combat_axe', 'm:vampire_blade', 'm:phase_blade', 'm:fire_axe', 'm:sabre', 'm:chain_hammer',
@@ -92745,9 +92910,9 @@ function zombieDarken(on) {
 // What the dead may drop, by type. Not the whole armoury: no gimmick guns, no energy toys, nothing from the archive. Sidearms,
 // shotguns, SMGs, rifles, a few heavies and explosives, some melee and a handful of throwables, in four steps of rarity.
 const ZOMBIE_DROP_POOL = {
-  C: ['pistol', 'machine_pistol', 'snub_revolver', 'twin_burst', 'sawed_off', 'mp40', 'm:bat', 'm:knife', 'm:sabre', 'u:frag', 'u:medkit', 'u:molotov'],
-  B: ['revolver', 'mauser', 'duelist_pistol', 'auto_revolver', 'sg8', 'vector', 'burst', 'ak20', 'lever', 'm:katana', 'm:combat_axe', 'u:stim', 'u:land_mine'],
-  A: ['hand_cannon', 'akimbo', 'p90', 'srx', 'rpd', 'grenade_launcher', 'm:chainsaw', 'm:sledge', 'u:mini_turret', 'u:smoke'],
+  C: ['pistol', 'machine_pistol', 'tempest', 'snub_revolver', 'twin_burst', 'sawed_off', 'mp40', 'm:bat', 'm:knife', 'm:sabre', 'u:frag', 'u:medkit', 'u:molotov'],
+  B: ['revolver', 'mauser', 'duelist_pistol', 'auto_revolver', 'sg8', 'vector', 'bulldog', 'burst', 'ak20', 'lever', 'm:katana', 'm:combat_axe', 'u:stim', 'u:land_mine'],
+  A: ['hand_cannon', 'akimbo', 'p90', 'raptor', 'srx', 'rpd', 'grenade_launcher', 'm:chainsaw', 'm:sledge', 'u:mini_turret', 'u:smoke'],
   S: ['minigun', 'chain_gun', 'rpg', 'railgun', 'm:chain_hammer', 'u:satchel'],
 };
 const ZOMBIE_DROP_TIER_WEIGHT = { C: 52, B: 31, A: 13, S: 4 };

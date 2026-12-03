@@ -7167,4 +7167,31 @@ if (ok && process.argv.includes('--mobile')) {
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
+if (ok && process.argv.includes('--newguns')) {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const catalog = require('../public/shop-catalog.js');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    const want = { raptor: ['primary', 16, 36, 26, 1600], bulldog: ['primary', 34, 25, 9, 2200], tempest: ['secondary', 17, 24, 18, 1400] };
+    for (const [id, [slot, dmg, mag, rate, reload]] of Object.entries(want)) {
+      const i = WEAPONS.findIndex(x => x.id === id), w = WEAPONS[i], m = weaponModels[i];
+      if (!w) { issues.push(id + ' is missing'); continue; }
+      if (w.slot !== slot || w.damage !== dmg || w.mag !== mag || Math.round(1000 / w.fireRate) !== rate || w.reloadTime !== reload || !w.auto || !w.preciseCadence) issues.push(id + ': stats differ from the sheet');
+      if (!m || m.userData.builtFor !== id) { issues.push(id + ': its model is in the wrong slot'); continue; }
+      if (!m._flash || !m._sightLine || !(m._parts && m._parts.magazine)) issues.push(id + ': needs a flash, a sight line and a magazine');
+      if (!(RELOAD_KEYS[id] && RELOAD_PROPS[id])) issues.push(id + ': no reload');
+    }
+    if (weaponModels.length !== WEAPONS.length) issues.push('weaponModels is out of step');
+    if (!HAND_PLACES.raptor || !HAND_PLACES.bulldog) issues.push('the long guns need a hand on the front');
+    return issues;
+  })()`);
+  for (const [id, price, dmg] of [['raptor', 4800, 16], ['bulldog', 3600, 34], ['tempest', 2200, 17]]) {
+    const costs = { [id]: 1 }; catalog.rebalance(costs, new Set());
+    if (costs[id] !== price || catalog.category(id) !== 'prime' || costs[id] < catalog.tiers.prime.min) issues.push(id + ': shop price or tier');
+    if (!new RegExp('\\b' + id + ': ' + dmg + ',').test(serverSrc) || !new RegExp('\\b' + id + ':\\d+,').test(serverSrc)) issues.push(id + ': server.js is missing its damage or price');
+  }
+  console.log('NEWGUNS checks: Raptor, Bulldog and Tempest match the sheet, have models, reloads and shop prices');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
 process.exit(ok ? 0 : 1);
