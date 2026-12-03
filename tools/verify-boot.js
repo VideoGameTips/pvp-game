@@ -6972,7 +6972,7 @@ if (ok && process.argv.includes('--voltarc')) {
     const issues = [];
     const w = WEAPONS.find(x => x.id === 'volt_arc'), idx = WEAPONS.findIndex(x => x.id === 'volt_arc');
     if (!w) return ['the Volt Arc is missing'];
-    if (w.slot !== 'primary' || w.damage !== 450 || w.mag !== 2 || w.fireRate !== 1000 || w.reloadTime !== 3200 || !w.hitscan || w.spread !== 0 || !w.playerOnly) issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime }));
+    if (w.slot !== 'primary' || w.damage !== 18 || w.fireRate !== 100 || !w.auto || !w.endless || !w.noReload || !w.hitscan || w.spread !== 0 || !w.playerOnly || w.damage * 1000 / w.fireRate !== 180) issues.push('stats: ' + JSON.stringify({ d: w.damage, f: w.fireRate, e: w.endless }));
     if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'volt_arc') issues.push('weaponModels is out of step');
     for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
     weaponModels[idx]._tick(0.016, 1, false); weaponModels[idx]._calm();
@@ -7008,13 +7008,18 @@ if (ok && process.argv.includes('--voltarc')) {
       clear(); man('bent', at.x, at.z); wallColliders.length = 0; wallColliders.push(new THREE.Box3(new THREE.Vector3(-3, 0, -10.3), new THREE.Vector3(6, 5, -9.9)));
       const T = shoot(); if (hits.length || !(T.end.z > -11)) issues.push('a wall stops it: ' + T.end.z.toFixed(1));
       wallColliders.length = 0;
-      // ── a miss: sparks; with nobody in view an even chance of your own back
-      clear(); Math.random = () => 0.4; shoot(); if (!(sparks === 1 && selfs.length === 1 && selfs[0][0] === 75)) issues.push('a blind miss, unlucky half: sparks and a 75 shock: ' + sparks + ' ' + JSON.stringify(selfs));
-      clear(); Math.random = () => 0.6; shoot(); if (!(sparks === 1 && selfs.length === 0)) issues.push('a blind miss, lucky half: sparks only');
-      clear(); man('seen', -3, -15); Math.random = () => 0.1; shoot(); if (selfs.length) issues.push('with an enemy in view a miss never shocks you');
-      clear(); man('behind', 0, 15); Math.random = () => 0.1; shoot(); if (selfs.length !== 1) issues.push('an enemy behind you is not in view');
-      clear(); man('hidden', -3, -15); hasLineOfSight = () => false; Math.random = () => 0.1; shoot(); hasLineOfSight = () => true; if (selfs.length !== 1) issues.push('an enemy behind a wall is not in view');
-      clear(); inLobby = true; Math.random = () => 0.1; shoot(); inLobby = false; if (selfs.length) issues.push('no backfire in the lobby');
+      // ── firing at nothing: sparks; every full second blind is an even chance of your own back
+      const run = n => { for (let i = 0; i < n; i++) shoot(); };
+      const fresh = r => { clear(); _VOLT.blind = 0; _VOLT.ticks = 0; Math.random = () => r; };
+      fresh(0.4); run(9); if (selfs.length || !sparks) issues.push('nine blind ticks: sparks, no backfire yet: ' + selfs.length + ' ' + sparks); run(1); if (!(selfs.length === 1 && selfs[0][0] === 75)) issues.push('a full second blind, unlucky half: a 75 shock: ' + JSON.stringify(selfs));
+      run(10); if (selfs.length !== 2) issues.push('and again each second: ' + selfs.length);
+      fresh(0.6); run(30); if (selfs.length) issues.push('the lucky half: sparks only');
+      fresh(0.1); man('seen', -3, -15); run(30); if (selfs.length) issues.push('with an enemy in view it never shocks you');
+      fresh(0.1); man('behind', 0, 15); run(10); if (selfs.length !== 1) issues.push('an enemy behind you is not in view');
+      fresh(0.1); man('hidden', -3, -15); hasLineOfSight = () => false; run(10); hasLineOfSight = () => true; if (selfs.length !== 1) issues.push('an enemy behind a wall is not in view');
+      fresh(0.1); inLobby = true; run(20); inLobby = false; if (selfs.length) issues.push('no backfire in the lobby');
+      // a beam on a man: a hit every tick
+      clear(); man('bent', at.x, at.z); run(10); if (!(hits.length === 10 && new Set(hits.map(h => h.pid)).size === 1)) issues.push('a second of beam on him is ten ticks: ' + hits.length);
       Math.random = keep.rnd;
       // ── shocked: a strike past you leaves the crosshair jittering and the shots with it
       const strike = x => voltTrace(new THREE.Vector3(x, 1.65, 20), new THREE.Vector3(0, 0, -1), Math.PI / 2, spec, []).points;
@@ -7030,6 +7035,9 @@ if (ok && process.argv.includes('--voltarc')) {
       clock = _SHOCK.until + 20; updateShock(); if (_SHOCK.x || _SHOCK.y || shockDeflect(d0.clone()).angleTo(d0) !== 0) issues.push('it wears off completely');
       voltShocked(); if (_SHOCK.level !== 1) issues.push('after it has worn off the next one starts afresh');
       isDead = true; updateShock(); isDead = false; if (_SHOCK.x || _SHOCK.until) issues.push('dying clears it');
+      _SHOCK.until = 0; _SHOCK.hitAt = 0; voltShockTick(); if (_SHOCK.level !== 1) issues.push('a touch of the beam is one shock');
+      for (let i = 0; i < 15; i++) { clock += 100; voltShockTick(); } if (_SHOCK.level !== 3) issues.push('held on him it builds to the worst: ' + _SHOCK.level);
+      _SHOCK.until = 0; _SHOCK.hitAt = 0;
       Date.now = keep.now;
     } catch (e) { issues.push('threw: ' + (e && e.stack || e)); }
     finally {
@@ -7039,23 +7047,26 @@ if (ok && process.argv.includes('--voltarc')) {
       for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group);
     }
     // ── pulling the trigger for real: one round, the bend goes out with the shot, and the right button does not zoom
-    const sv = { as: activeSlot, gs: gameStarted, ra: equipReadyAt, em: socket.emit, rl: reloading, ls: lastShot, i: currentWeaponIdx, w: currentWeapon, gac: getAudioCtx, pws: playWeaponSound, ads: isADS, dead2: isDead, p: selectedPrimaryIdx }, sent = [];
+    const sv = { as: activeSlot, gs: gameStarted, ra: equipReadyAt, em: socket.emit, rl: reloading, ls: lastShot, i: currentWeaponIdx, w: currentWeapon, gac: getAudioCtx, pws: playWeaponSound, ads: isADS, dead2: isDead, p: selectedPrimaryIdx, sh: shooting, vs: voltScreenSparks }, sent = [];
     try {
-      getAudioCtx = () => null; playWeaponSound = () => {}; activeSlot = 'primary'; gameStarted = true; isDead = false; reloading = false; equipReadyAt = 0; lastShot = 0; currentWeaponIdx = idx; currentWeapon = w; selectedPrimaryIdx = idx; countdownActive = false;
+      getAudioCtx = () => null; playWeaponSound = () => {}; voltScreenSparks = () => {}; activeSlot = 'primary'; gameStarted = true; isDead = false; reloading = false; equipReadyAt = 0; lastShot = 0; currentWeaponIdx = idx; currentWeapon = w; selectedPrimaryIdx = idx; countdownActive = false;
       socket.emit = (ev, d) => sent.push([ev, d]); const pool = weaponAmmo[idx]; pool.ammo = 2; ammo = 2; voltReset(); voltSteer(-400, 0);
       setADS(true); if (isADS) issues.push('the right button must not zoom this gun');
       tryShoot();
       const s = sent.find(x => x[0] === 'shoot');
       if (!s || Math.abs(Math.abs(s[1].bend) - Math.PI) > 0.02) issues.push('the shot carries its bend: ' + (s && s[1].bend));
-      if (pool.ammo !== 1) issues.push('one round a strike: ' + pool.ammo);
-      pool.ammo = 2;
+      for (let i = 0; i < 40; i++) { lastShot = 0; tryShoot(); }
+      if (pool.ammo !== 2 || reloading) issues.push('endless: forty ticks later nothing is spent and nothing reloads: ' + pool.ammo + ' ' + reloading);
+      if (sent.filter(x => x[0] === 'shoot').length < 40) issues.push('it keeps firing: ' + sent.length);
+      shooting = true; equipReadyAt = 0; updateVolt(); if (!_VOLT.beam || !_VOLT.beam.group.visible) issues.push('held: the beam is drawn');
+      shooting = false; updateVolt(); if (_VOLT.beam && _VOLT.beam.group.visible) issues.push('released: it is gone');
     } catch (e) { issues.push('shooting threw: ' + (e && e.stack || e)); }
-    finally { socket.emit = sv.em; getAudioCtx = sv.gac; playWeaponSound = sv.pws; activeSlot = sv.as; gameStarted = sv.gs; equipReadyAt = sv.ra; reloading = sv.rl; lastShot = sv.ls; currentWeaponIdx = sv.i; currentWeapon = sv.w; isADS = sv.ads; isDead = sv.dead2; selectedPrimaryIdx = sv.p; voltReset(); for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group); }
+    finally { shooting = sv.sh; voltScreenSparks = sv.vs; socket.emit = sv.em; getAudioCtx = sv.gac; playWeaponSound = sv.pws; activeSlot = sv.as; gameStarted = sv.gs; equipReadyAt = sv.ra; reloading = sv.rl; lastShot = sv.ls; currentWeaponIdx = sv.i; currentWeapon = sv.w; isADS = sv.ads; isDead = sv.dead2; selectedPrimaryIdx = sv.p; voltReset(); for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group); }
     return issues;
   })()`);
-  if (!/volt_arc: 600/.test(serverSrc) || !/volt_arc: 450/.test(serverSrc) || !/volt_arc: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*volt_arc: 1/.test(serverSrc) || !/bend: w === 'volt_arc'/.test(serverSrc)) issues.push('server.js is missing the Volt Arc tables or does not pass the bend on');
+  if (!/volt_arc: 600/.test(serverSrc) || !/volt_arc: 18,/.test(serverSrc) || !/volt_arc: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*volt_arc: 1/.test(serverSrc) || !/bend: w === 'volt_arc'/.test(serverSrc)) issues.push('server.js is missing the Volt Arc tables or does not pass the bend on');
   if (!/volt_arc:36000/.test(shopSrc) || !/tierById\.volt_arc='exclusive'/.test(shopSrc)) issues.push('shop: Exclusive at 36,000');
-  if (!/voltNearMe\(strike\.points\)\) voltShocked\(\)/.test(src)) issues.push('somebody else\'s strike should be able to shock you');
+  if (!/voltNearMe\(strike\.points\)\) voltShockTick\(\)/.test(src)) issues.push('somebody else\'s strike should be able to shock you');
   console.log('VOLT ARC checks: the bend (right, steered, held), bending round cover, walls, miss sparks and the even-chance backfire, the shocked jitter, a real shot');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
@@ -7072,7 +7083,7 @@ if (ok && process.argv.includes('--mosquito')) {
       issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime }));
     if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'mosquito') issues.push('weaponModels is out of step');
     for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
-    weaponModels[idx]._tick(0.016, 1, false); weaponModels[idx]._calm();
+    if (!weaponModels[idx]._flash || !weaponModels[idx]._sightLine || !HAND_PLACES.mosquito) issues.push('the carbine needs its flash, sights and a hand on the foregrip');
     if (projectileKind('mosquito') !== 'mosquito' || !(RELOAD_KEYS.mosquito && RELOAD_PROPS.mosquito)) issues.push('round or reload missing');
     const keep = { rm: Object.assign({}, remoteMeshes), pl: Object.assign({}, players), hit: emitHit, lb: localBullets.slice(), wc: wallColliders.slice(), cam: camera.position.clone(), q: camera.quaternion.clone(), ey: euler.y, ex: euler.x,
       los: hasLineOfSight, ff: friendlyFireBlocked, lobby: inLobby, dead: isDead, gs: gameStarted, sh: shooting, rl: reloading, as: activeSlot, i: currentWeaponIdx, w: currentWeapon, now: Date.now, snd: playSoundEvent };

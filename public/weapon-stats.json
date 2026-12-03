@@ -6682,9 +6682,7 @@
    },
    "screenKick": 0.45,
    "ability": null,
-   "traits": [
-    "Magnetic Energy: its rounds drift toward the opponent nearest the crosshair"
-   ]
+   "traits": []
   },
   {
    "id": "volt_arc",
@@ -6692,21 +6690,21 @@
    "type": "Experimental",
    "slot": "primary",
    "archived": false,
-   "damage": 450,
+   "damage": 18,
    "pellets": 1,
    "headshotMult": 1,
-   "headDamage": 450,
-   "damagePerShot": 450,
-   "fireRateMs": 1000,
-   "shotsPerSec": 1,
-   "auto": false,
-   "dps": 450,
-   "magazine": 2,
-   "reserve": 12,
-   "reloadSec": 3.2,
+   "headDamage": 18,
+   "damagePerShot": 18,
+   "fireRateMs": 100,
+   "shotsPerSec": 10,
+   "auto": true,
+   "dps": 180,
+   "magazine": 100,
+   "reserve": 0,
+   "reloadSec": 1,
    "reloadStyle": "magazine",
-   "noReload": false,
-   "timeToEmptySec": 1,
+   "noReload": true,
+   "timeToEmptySec": 9.9,
    "bulletSpeed": 200,
    "adsZoom": 50,
    "falloff": {
@@ -6715,42 +6713,39 @@
     "minPct": 100
    },
    "damageByRange": [
-    450,
-    450,
-    450,
-    450,
-    450,
-    450,
-    450,
-    450,
-    450,
-    450,
-    450
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18
    ],
    "shotsToKill": {
-    "body": 1,
-    "head": 1
+    "body": 17,
+    "head": 17
    },
-   "ttkBodySec": 0,
+   "ttkBodySec": 1.6,
    "scatterDeg": 0,
    "bloom": null,
    "recoil": {
-    "kickPerShotDeg": 0.802,
+    "kickPerShotDeg": 0,
     "sideKickDeg": 0,
-    "climbPerShotPct": 8,
-    "climbMaxX": 1.4,
-    "steadyKickDeg": 1.123,
-    "shotsToMaxClimb": 5,
-    "recoverPerSec": 6.8,
-    "adsKickPct": 13
+    "climbPerShotPct": 4,
+    "climbMaxX": 1.7,
+    "steadyKickDeg": 0,
+    "shotsToMaxClimb": 18,
+    "recoverPerSec": 10,
+    "adsKickPct": 0
    },
-   "screenKick": 2.4,
+   "screenKick": 0.611,
    "ability": null,
    "traits": [
-    "Hitscan: hits the instant you fire",
-    "Instant strike along an arc: curves right unless steered (hold the aim button)",
-    "A miss with no enemy in view: even chance of 75 to yourself",
-    "Shocks (jitters the crosshair of) an opponent it strikes or passes within 1.8 m"
+    "Hitscan: hits the instant you fire"
    ]
   },
   {
@@ -6814,9 +6809,7 @@
    },
    "screenKick": 0.761,
    "ability": null,
-   "traits": [
-    "Spirals round the crosshair line: radius 0.9, one turn every 18 m, the same every shot"
-   ]
+   "traits": []
   },
   {
    "id": "thorncaster",

@@ -953,24 +953,24 @@ const WEAPONS = [
     bulletColor: 0xa77bff, bulletSize: 0.22, maxRange: 55, pierce: { extra: 99, keep: 1 },
     gravSphere: { pullR: 5, boomR: 4, boom: 20, topup: 7 },
     recoil: { up: 0.016, side: 0.008, climb: 0.22, max: 2.0, recover: 7, adsMult: 0.55 } },
-  // 🦟 THE MOSQUITO: looks like rubbish, 8 a hit, eight a second (64 DPS, the worst there is) -- and hardly ever misses. MAGNETIC ENERGY: its little rounds drift toward whoever is
+  // 🦟 THE MOSQUITO (a nickname: it is an ordinary-looking Uzi-style submachine gun): 8 a hit, eight a second (64 DPS, the worst there is) -- and hardly ever misses. MAGNETIC ENERGY: its little rounds drift toward whoever is
   // nearest your crosshair (within `cone`) and keep after them as they jump and slide; never through a wall. No headshots, recoil or spread.
   // MAGNETIC DRIFT (the secret): while it is firing, and only then, your crosshair is drawn gently toward them too. Let go and nothing moves.
   { id: 'mosquito', name: 'The Mosquito', type: 'Experimental', slot: 'primary', playerOnly: true,
     mag: 32, reserve: 128, damage: 8, fireRate: 125, reloadTime: 1800, headshotMult: 1,
     auto: true, pellets: 1, spread: 0, adsZoom: 52, bulletSpeed: 90, bulletSpeedMult: 0.4348, noReload: false,
-    bulletColor: 0xd8ff5a, bulletSize: 0.07, flightMs: 1600,
+    bulletColor: 0xffd27a, bulletSize: 0.07, flightMs: 1600,
     magnet: { cone: 0.24, range: 60, turn: 5, pull: 3.4, pullMax: 0.75 },
     recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
-  // ⚡ VOLT ARC: lightning that goes round a bend. It strikes at once along an arc that leaves your crosshair and curves away -- to the right unless you say otherwise: hold the right
-  // button (the aim button on a phone) and move, and the bend swings round to wherever you push it, and stays there. No sight, no zoom, nothing random about the path, and no steering
-  // once it is gone. 450 (anybody, outright), two in the magazine, one a second, 3.2 s to reload. A strike that hits nobody spits sparks; if there was no enemy in your view when you
-  // fired it, it is an even chance that it comes back and shocks you for 75.
-  { id: 'volt_arc', name: 'Volt Arc', type: 'Experimental', slot: 'primary', playerOnly: true,
-    mag: 2, reserve: 12, damage: 450, fireRate: 1000, reloadTime: 3200, headshotMult: 1,
-    auto: false, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 200, noReload: false, hitscan: true,
-    bulletColor: 0x6fe9ff, bulletSize: 0.08, voltArc: { radius: 60, range: 45, self: 75, chance: 0.5 },
-    recoil: { up: 0.030, side: 0, climb: 0.10, max: 1.4, recover: 6, adsMult: 1 } },
+  // ⚡ VOLT ARC: a continuous beam of lightning that goes round a bend, for as long as you hold the trigger -- and it never runs out. It leaves your crosshair and curves away, to the
+  // right unless you say otherwise: hold the right button (the aim button on a phone) and move, and the bend swings round to wherever you push it, even mid-beam. No sight, no zoom,
+  // nothing random about the path. 18 every tenth of a second (180 a second). It spits sparks while it touches nobody; every full second spent firing with no enemy in your view is an
+  // even chance it comes back and shocks you for 75. (It was a 450 strike, two to a magazine.)
+  { id: 'volt_arc', name: 'Volt Arc', type: 'Experimental', slot: 'primary', playerOnly: true, endless: true,
+    mag: 100, reserve: 0, damage: 18, fireRate: 100, reloadTime: 1000, headshotMult: 1,
+    auto: true, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 200, noReload: true, hitscan: true,
+    bulletColor: 0x6fe9ff, bulletSize: 0.08, voltArc: { radius: 60, range: 45, self: 75, chance: 0.5, blindMs: 1000 },
+    recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
   // 🌀 THE CORKSCREW: one stupid mechanic. Its round does not fly straight: it corkscrews round the line through your crosshair, 0.9 out from it (it was 2.5: half of every turn went into the floor), one full turn every 18 m, the
   // same way every single shot (it leaves to the right and goes round anticlockwise; the circle opens over the first 5 m). Dead centre aim misses: you aim off to put a turn on them.
   // No spread, no recoil, no bloom: nothing random. 50 a hit, nine a second, 27 in the magazine, 2.8 s reload, flying at 60.
@@ -4257,8 +4257,8 @@ function weaponAudioProfile(id, baseWeapon) {
   if (lowerId === 'flamethrower') return { kind:'flamethrower', vol:0.24, dur:0.18, f1:95, f2:58 };
   if (lowerId === 'plasma_carbine') return { kind:'energy', vol:0.30, dur:0.14, f1:880, f2:540 };
   if (lowerId === 'energy_rifle')   return { kind:'energy', vol:0.34, dur:0.22, f1:760, f2:260 };
-  if (lowerId === 'mosquito')       return { kind:'energy', vol:0.16, dur:0.07, f1:2100, f2:1750 };   // a thin little whine
-  if (lowerId === 'volt_arc')       return { kind:'arc', vol:0.50, dur:0.26, f1:1500, f2:230 };
+  if (lowerId === 'mosquito')       return { kind:'p90_metal', vol:0.13, dur:0.05, f1:700, f2:230 };   // a quiet, suppressed tick
+  if (lowerId === 'volt_arc')       return { kind:'arc', vol:0.20, dur:0.12, f1:1500, f2:720 };   // (ten a second while it is held)
   if (lowerId === 'corkscrew')      return { kind:'energy', vol:0.30, dur:0.13, f1:420, f2:1040 };
   if (lowerId === 'thorncaster')    return { kind:'pop', vol:0.30, dur:0.08, f1:960, f2:300 };
   if (lowerId === 'gravity_cannon') return { kind:'energy', vol:0.40, dur:0.30, f1:420, f2:130 };
@@ -47606,49 +47606,39 @@ function buildM12() {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 function buildMosquito() {
-  // 🦟 THE MOSQUITO: it looks like something out of a bin. A drab plastic shell that does not quite close, grey tape wound round the cracks, a loose wire, a bent aerial, a jam jar
-  // of something faintly glowing for a power cell, and a nozzle like a drinking straw. A tiny pair of wings on the side that somebody glued on.
-  const g = new THREE.Group(); g.userData.builtFor = 'mosquito';
-  const grip = GUN_MATS.grip(), poly = GUN_MATS.polymer();
-  const drab = new THREE.MeshPhongMaterial({ color: 0x77794f, shininess: 8, specular: 0x222218 });
-  const drab2 = new THREE.MeshPhongMaterial({ color: 0x8a835c, shininess: 6, specular: 0x222218 });
-  const tape = new THREE.MeshPhongMaterial({ color: 0x9a9da0, shininess: 45, specular: 0x777777 });
-  const rust = new THREE.MeshPhongMaterial({ color: 0x7a4a2c, shininess: 12, specular: 0x301c10 });
-  const red = new THREE.MeshPhongMaterial({ color: 0xb8423a, shininess: 40, specular: 0x662222 });
-  const sick = new THREE.MeshBasicMaterial({ color: 0xd8ff5a });
-  const jar = new THREE.MeshPhongMaterial({ color: 0xcfe8d0, shininess: 150, specular: 0xffffff, transparent: true, opacity: 0.34, depthWrite: false });
-  const wing = new THREE.MeshPhongMaterial({ color: 0xdfe8f0, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
-  gpBox(g, drab, 0.038, 0.046, 0.150, 0, 0.012, 0.030);                          // the shell
-  gpBox(g, drab2, 0.040, 0.014, 0.090, 0, 0.040, 0.052, 0.05);                   // a lid that does not sit flat
-  for (const [z, tilt] of [[0.070, 0.12], [0.006, -0.18], [-0.036, 0.05]]) { const t = gpBox(g, tape, 0.0415, 0.049, 0.012, 0, 0.012, z); t.rotation.y = tilt; }   // tape
-  gpCyl(g, drab2, 0.010, 0.012, 0.070, 10, 0, 0.016, -0.080);
-  gpCyl(g, red, 0.0045, 0.0045, 0.070, 8, 0, 0.016, -0.148);                     // the straw
-  gpCyl(g, tape, 0.0068, 0.0068, 0.010, 8, 0, 0.016, -0.114);
-  gpBox(g, rust, 0.006, 0.006, 0.020, 0.021, 0.026, -0.022); gpBox(g, rust, 0.006, 0.006, 0.020, -0.021, 0.000, 0.050);
-  const a1 = gpBox(g, tape, 0.0022, 0.050, 0.0022, -0.012, 0.070, 0.072); a1.rotation.z = 0.2;
-  const a2 = gpBox(g, tape, 0.0022, 0.028, 0.0022, -0.024, 0.100, 0.072); a2.rotation.z = 0.95;   // the aerial, bent
-  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 8, 6), red); bead.position.set(-0.036, 0.108, 0.072); g.add(bead);
-  const wire = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0019, 5, 14, Math.PI * 1.15), red); wire.position.set(0.022, -0.006, -0.012); wire.rotation.set(0, Math.PI / 2, 3.5); g.add(wire);
-  const glass = gpCyl(g, jar, 0.019, 0.019, 0.056, 12, 0, -0.052, -0.004, Math.PI / 2, 0);   // the jam jar underneath
-  const goo = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), sick); goo.position.set(0, -0.056, -0.004); g.add(goo);
-  gpBox(g, rust, 0.040, 0.008, 0.040, 0, -0.022, -0.004);
-  const wings = [-1, 1].map(s => { const w = new THREE.Mesh(new THREE.CircleGeometry(0.017, 10), wing); w.scale.set(1.5, 0.62, 1); w.position.set(s * 0.036, 0.044, 0.004); w.rotation.set(-1.25, s * 0.35, 0); g.add(w); return w; });
-  gpPlate(g, grip, [[0.066, -0.014], [0.092, -0.028], [0.096, -0.098], [0.068, -0.110], [0.048, -0.056], [0.046, -0.022]], 0.030, 0);
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0030, 6, 12, Math.PI * 1.05), poly);
-  guard.rotation.set(0, Math.PI / 2, -0.4); guard.position.set(0, -0.026, 0.040); g.add(guard);
-  gpBox(g, tape, 0.004, 0.014, 0.004, 0, -0.018, 0.040, 0.2);
-  gpBox(g, drab, 0.028, 0.030, 0.070, 0, 0.006, 0.136);                          // a stub of a stock
-  gpBox(g, tape, 0.031, 0.034, 0.012, 0, 0.006, 0.166);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 7), sick); flash.visible = false; flash.position.set(0, 0.016, -0.188); g.add(flash);
-  g._flash = flash; g._kickZ = 0.002; g._greebled = true; g._handDetailed = true;
-  g._tick = (dt, now, assembling) => {
-    if (assembling) return;
-    const busy = g._flash && g._flash.visible, k = Math.sin(now * (busy ? 95 : 7)) * (busy ? 0.7 : 0.12);   // the wings buzz when it fires
-    wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + k); });
-    goo.position.y = -0.056 + Math.sin(now * 2.3) * 0.004;
-  };
-  g._calm = () => { wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * 0.35; }); goo.position.y = -0.056; };
-  g.position.set(0.12, -0.1, -0.25); return g;
+  // THE MOSQUITO -- only its nickname. An Uzi-style submachine gun in plain blued steel: a long square receiver, the magazine running down through the pistol grip, a stubby barrel
+  // in its big nut, sights between protective ears, the cocking knob on top, a ribbed forend and a folding wire stock. Nothing about it says what it does.
+  const kit = lpKit(), { g, M, plate, box, oct, rod, grip, irons, finish } = kit;
+  const steel = lpSteel(0x2b2e32, 0.40, 0.66), worn = lpSteel(0x3a3e43, 0.34, 0.70);
+  plate(steel, 0.040, [[-0.146, -0.012], [-0.146, 0.034], [-0.136, 0.044], [0.106, 0.044], [0.116, 0.034], [0.116, -0.012]]);   // the square receiver
+  box(worn, 0.034, 0.006, 0.224, 0, 0.0465, -0.012);                                                                           // the top cover
+  for (const s of [-1, 1]) { box(worn, 0.0018, 0.008, 0.200, s * 0.0206, 0.027, -0.014); box(M.black, 0.0018, 0.004, 0.200, s * 0.0206, -0.001, -0.014); }   // its pressed ribs
+  box(M.black, 0.0022, 0.017, 0.046, 0.0207, 0.014, -0.040); box(M.mid, 0.0026, 0.006, 0.030, 0.0212, 0.016, -0.036);            // the ejection port and the bolt in it
+  oct(M.black, 0.0095, 0.0095, 0.016, 0, 0.056, -0.030, 0); box(M.dark, 0.016, 0.0045, 0.012, 0, 0.0655, -0.030);               // the cocking knob
+  oct(worn, 0.0172, 0.0172, 0.020, 0, 0.015, -0.156); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4; box(M.black, 0.0042, 0.0042, 0.012, Math.cos(q) * 0.0166, 0.015 + Math.sin(q) * 0.0166, -0.156); }   // the barrel nut
+  rod(M.steel, 0.0086, -0.214, -0.164, 0.015); rod(M.dark, 0.0102, -0.216, -0.206, 0.015); rod(M.black, 0.0052, -0.2175, -0.215, 0.015);   // the stubby barrel
+  plate(M.black, 0.044, [[-0.142, -0.010], [-0.062, -0.010], [-0.064, -0.034], [-0.074, -0.041], [-0.132, -0.041], [-0.142, -0.030]]);   // the forend
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(M.dark, 0.0020, 0.024, 0.006, s * 0.0224, -0.025, -0.128 + i * 0.017);
+  plate(steel, 0.032, [[-0.058, -0.012], [0.060, -0.012], [0.058, -0.022], [-0.050, -0.022]]);                                   // the grip frame
+  grip(-0.034, -0.040);
+  plate(M.dark, 0.012, [[0.030, -0.034], [0.037, -0.034], [0.052, -0.082], [0.046, -0.086]]);                                    // the grip safety down its back
+  gpPart(g, 'magazine', () => {                                                                                                 // thirty-two rounds up through the grip
+    plate(M.steel, 0.020, [[0.015, -0.104], [0.047, -0.106], [0.078, -0.188], [0.045, -0.188]]);
+    plate(worn, 0.025, [[0.042, -0.186], [0.080, -0.186], [0.085, -0.200], [0.047, -0.200]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(M.black, 0.0016, 0.0032, 0.020, s * 0.0106, -0.128 - i * 0.019, 0.039 + i * 0.0074, 0.36);
+  }, { x: 0, y: -0.108, z: 0.031 });
+  // the wire stock, folded out: two struts and a butt plate on a hinge
+  box(M.dark, 0.030, 0.050, 0.014, 0, 0.014, 0.122);
+  for (const s of [-1, 1]) { box(M.steel, 0.0052, 0.0052, 0.118, s * 0.0140, 0.030, 0.186); box(M.steel, 0.0052, 0.0052, 0.126, s * 0.0140, -0.016, 0.184, 0.30); }
+  plate(M.black, 0.038, [[0.242, 0.038], [0.256, 0.037], [0.262, -0.052], [0.246, -0.054]]);
+  box(M.steel, 0.034, 0.005, 0.005, 0, 0.030, 0.150);
+  // sights between their ears
+  irons(0.072, 0.092, -0.126, 0.049, 0.049);
+  for (const z of [0.092, -0.126]) for (const s of [-1, 1]) plate(steel, 0.0040, [[z - 0.012, 0.047], [z + 0.012, 0.047], [z + 0.006, 0.079], [z - 0.006, 0.079]], s * 0.0148);
+  for (const z of [-0.108, 0.064]) for (const s of [-1, 1]) box(M.pale, 0.0020, 0.0048, 0.0048, s * 0.0212, 0.006, z);          // pins
+  finish(0.015, -0.230, 0.005);
+  g.userData.builtFor = 'mosquito';
+  return g;
 }
 function buildVoltArc() {
   // ⚡ VOLT ARC: white armour over a dark blue frame, two curved electrical prongs out past the muzzle with a live arc jumping between them, and a bright cyan core in a cage on top.
@@ -56436,15 +56426,15 @@ function _corkStep(b, dt) {
   if (b.mesh._alignToDir && _CORK_T.lengthSq() > 1e-8) b.mesh.quaternion.setFromUnitVectors(_CORK_UP, _CORK_T.normalize());
 }
 function _buildMosquitoShot(tint, r) {
-  // The Mosquito's round: a tiny sickly spark with two little wings.
-  const c = tint || 0xd8ff5a;
+  // The Mosquito's round: a small bead of energy with a short tail.
+  const c = tint || 0xffd27a;
   const P = _projCache('mosq|' + c + '|' + r, () => ({
-    body: new THREE.SphereGeometry(r * 0.62, 8, 6), halo: new THREE.SphereGeometry(r * 1.35, 8, 6), wing: new THREE.BoxGeometry(r * 1.7, r * 0.5, r * 0.08),
-    bodyM: new THREE.MeshBasicMaterial({ color: 0xf6ffd8 }), haloM: _glow(c), wingM: new THREE.MeshBasicMaterial({ color: 0xcfd8e0, transparent: true, opacity: 0.55, depthWrite: false }),
+    core: new THREE.SphereGeometry(r * 0.55, 8, 6), halo: new THREE.SphereGeometry(r * 1.1, 8, 6), tail: new THREE.CylinderGeometry(r * 0.4, r * 0.05, r * 7, 6, 1, true),
+    coreM: new THREE.MeshBasicMaterial({ color: 0xfff6e0 }), haloM: _glow(c),
   }));
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.body, P.bodyM)); g.add(new THREE.Mesh(P.halo, P.haloM));
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(P.wing, P.wingM); w.position.x = s * r * 1.15; w.rotation.z = s * 0.5; g.add(w); }
+  g.add(new THREE.Mesh(P.core, P.coreM)); g.add(new THREE.Mesh(P.halo, P.haloM));
+  const tail = new THREE.Mesh(P.tail, P.haloM); tail.position.y = -r * 3.6; g.add(tail);
   g._alignToDir = true;
   return g;
 }
@@ -66607,7 +66597,7 @@ socket.on('hellfireCore',data=>{
   spawnHellfireCore(new THREE.Vector3(data.x,data.y,data.z),new THREE.Vector3(data.dx,data.dy,data.dz),data.ownerId);
 });
 // ⚡ VOLT ARC. The path: from the eye along the aim, bending steadily (a circle of `radius`) toward `bend` (radians round the crosshair: 0 right, a quarter turn up).
-const _VOLT = { px: 90, py: 0, bend: 0, held: false, touch: false, hud: null, bolts: [] };
+const _VOLT = { px: 90, py: 0, bend: 0, held: false, touch: false, hud: null, bolts: [], beam: null, ticks: 0, blind: 0 };
 function voltBend() { return _VOLT.bend; }
 function voltReset() { _VOLT.px = 90; _VOLT.py = 0; _VOLT.bend = 0; _VOLT.touch = false; }
 function voltHeld() { return (activeSlot === 'primary' || activeSlot === 'secondary') && !!currentWeapon?.voltArc; }
@@ -66655,7 +66645,7 @@ function voltTrace(eye, dir, bend, spec, targets) {           // follow the arc 
 }
 // The strike as it looks: a jagged white core inside a cyan glow along the arc, gone in a quarter of a second. The jitter is only the picture.
 const _voltSegGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), _VOLT_Y = new THREE.Vector3(0, 1, 0);
-function voltBolt(points) {
+function voltBolt(points, ms = 260) {
   const group = new THREE.Group();
   const core = new THREE.MeshBasicMaterial({ color: 0xf2feff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
   const glow = new THREE.MeshBasicMaterial({ color: 0x36c8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -66666,7 +66656,7 @@ function voltBolt(points) {
     if (i % 7 === 3) { const f = jag[i].clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.4)); seg(jag[i], f, 0.010, core); }   // a fork
   }
   scene.add(group);
-  _VOLT.bolts.push({ group, core, glow, born: Date.now(), ms: 260 });
+  _VOLT.bolts.push({ group, core, glow, born: Date.now(), ms });
 }
 function voltSparks(at, n = 18) {
   for (let i = 0; i < n; i++) _spawnFinisherSpark(at.clone(), i % 3 ? 0x6fe9ff : 0xf2feff, { size: 0.035, life: 360, vel: new THREE.Vector3((Math.random() - 0.5) * 7, Math.random() * 4, (Math.random() - 0.5) * 7) });
@@ -66700,25 +66690,65 @@ function voltBackfire(spec) {
   voltSparks(camera.position.clone().add(new THREE.Vector3(0, -0.35, -0.6).applyQuaternion(camera.quaternion)), 14);
   damagePlayerDOT(spec.self, 'volt_arc_self');
 }
-function fireVoltArc(muzzle, dir, bend, mine) {
-  const spec = WEAPONS.find(w => w.id === 'volt_arc').voltArc;
+function fireVoltArc(muzzle, dir, bend, mine) {                // one tick of the beam (ten a second while it is held)
+  const spec = WEAPONS.find(w => w.id === 'volt_arc');
+  const V = spec.voltArc;
   const eye = mine ? camera.position.clone() : muzzle.clone();
   const targets = mine ? Object.entries(remoteMeshes).filter(([pid, m]) => m.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId)) : [];
-  const T = voltTrace(eye, dir, bend, spec, targets);
-  const off = muzzle.clone().sub(eye);                        // drawn from the muzzle, and onto the true path within three metres
-  voltBolt(T.points.map((p, i) => p.clone().addScaledVector(off, Math.max(0, 1 - i * 0.5 / 3))));
-  if (!mine) { voltSparks(T.end, 10); return T; }
-  if (T.hit) {
-    const dummy = TRAINING_DUMMIES.find(d => d.id === T.hit.pid);
-    if (dummy) handleDummyHit(dummy, T.hit.mesh, { weaponId: 'volt_arc', headshot: false }, T.end.clone());
-    else emitHit(T.hit.pid, `volt_${myId}_${Date.now()}`, 'volt_arc', T.end.clone(), false);
-    voltSparks(T.end, 26);
+  const T = voltTrace(eye, dir, bend, V, targets);
+  if (!mine) {                                                   // somebody else's: a short-lived stroke each tick runs together into their beam
+    const off = muzzle.clone().sub(eye);
+    voltBolt(T.points.map((p, i) => p.clone().addScaledVector(off, Math.max(0, 1 - i * 0.5 / 3))), 130);
+    if (Math.random() < 0.3) voltSparks(T.end, 5);
     return T;
   }
-  const seen = voltEnemyInView();
-  voltSparks(T.end); voltScreenSparks();
-  if (!seen && Math.random() < spec.chance) voltBackfire(spec);
+  const n = _VOLT.ticks++;
+  if (T.hit) {
+    _VOLT.blind = 0;
+    const dummy = TRAINING_DUMMIES.find(d => d.id === T.hit.pid);
+    if (dummy) handleDummyHit(dummy, T.hit.mesh, { weaponId: 'volt_arc', headshot: false }, T.end.clone());
+    else emitHit(T.hit.pid, `volt_${myId}_${Date.now()}_${n}`, 'volt_arc', T.end.clone(), false);
+    if (n % 2 === 0) voltSparks(T.end, 8);
+    return T;
+  }
+  if (n % 3 === 0) voltSparks(T.end, 8);
+  if (n % 5 === 0) voltScreenSparks();
+  if (voltEnemyInView()) _VOLT.blind = 0;
+  else if ((_VOLT.blind += spec.fireRate) >= V.blindMs) { _VOLT.blind = 0; if (Math.random() < V.chance) voltBackfire(V); }
   return T;
+}
+// Your own beam as you see it: redrawn every frame while the trigger is held, so it follows the crosshair and the bend as you swing them.
+function voltFiring() { return shooting && voltHeld() && gameStarted && !isDead && !countdownActive && equipReady(); }
+function _voltBeamBuild() {
+  const group = new THREE.Group(); group.visible = false;
+  const core = new THREE.MeshBasicMaterial({ color: 0xf2feff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x36c8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  const segs = [];
+  for (let i = 0; i < 96; i++) { const c = new THREE.Mesh(_voltSegGeo, core), g = new THREE.Mesh(_voltSegGeo, glow); group.add(c); group.add(g); segs.push([c, g]); }
+  scene.add(group);
+  return { group, segs, core, glow };
+}
+function updateVoltBeam() {
+  if (!voltFiring()) { if (_VOLT.beam) _VOLT.beam.group.visible = false; return; }
+  if (!_VOLT.beam) _VOLT.beam = _voltBeamBuild();
+  const V = currentWeapon.voltArc, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  shockDeflect(dir);
+  const targets = Object.entries(remoteMeshes).filter(([pid, m]) => m.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId));
+  const T = voltTrace(camera.position.clone(), dir, _VOLT.bend, V, targets);
+  const muzzle = new THREE.Vector3(), flash = weaponModels[currentWeaponIdx]?._flash;
+  if (flash) flash.getWorldPosition(muzzle); else muzzle.copy(camera.position);
+  const off = muzzle.sub(camera.position), last = T.points.length - 1;
+  const pts = T.points.map((p, i) => { const q = p.clone().addScaledVector(off, Math.max(0, 1 - i * 0.5 / 3)); if (i > 1 && i < last) { const k = Math.min(0.12, i * 0.016); q.x += (Math.random() - 0.5) * k * 2; q.y += (Math.random() - 0.5) * k * 2; q.z += (Math.random() - 0.5) * k * 2; } return q; });
+  const B = _VOLT.beam; B.group.visible = true;
+  for (let i = 0; i < B.segs.length; i++) {
+    const [c, g] = B.segs[i], on = i < last;
+    c.visible = g.visible = on; if (!on) continue;
+    const d = pts[i + 1].clone().sub(pts[i]), len = d.length() || 0.001;
+    c.position.copy(pts[i]).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(_VOLT_Y, d.multiplyScalar(1 / len));
+    g.position.copy(c.position); g.quaternion.copy(c.quaternion);
+    c.scale.set(0.020, len * 1.06, 0.020); g.scale.set(0.075, len * 1.06, 0.075);
+  }
+  B.glow.opacity = 0.38 + Math.random() * 0.24;
 }
 // every frame: the bolts fade, and while the Volt Arc is in your hands a ring round the crosshair shows which way it will bend
 function updateVolt() {
@@ -66729,7 +66759,8 @@ function updateVolt() {
     const k = (1 - u) * (u > 0.35 && Math.random() < 0.3 ? 0.35 : 1);
     b.core.opacity = k; b.glow.opacity = 0.55 * k;
   }
-  if (isDead) voltReset();
+  updateVoltBeam();
+  if (isDead) { voltReset(); _VOLT.blind = 0; }
   const show = voltHeld() && !isDead && gameStarted;
   if (!show) { if (_VOLT.hud) _VOLT.hud.style.display = 'none'; return; }
   if (!_VOLT.hud) {
@@ -66752,6 +66783,11 @@ function voltShocked() {
   flashScreen('rgba(120,225,255,0.28)', 220);
   flashAbilityName(_SHOCK.level > 1 ? 'SHOCKED ×' + _SHOCK.level : 'SHOCKED');
   playSoundEvent('emp_zap', { volume: 0.55, minGap: 150 });
+}
+function voltShockTick() {                                     // the beam is on you: each half second more of it shocks you again (so it builds up to the worst)
+  const now = Date.now();
+  if (now - (_SHOCK.hitAt || 0) < 500 && now < _SHOCK.until) { _SHOCK.until = Math.max(_SHOCK.until, now + 900); return; }
+  _SHOCK.hitAt = now; voltShocked();
 }
 function voltNearMe(points) {                                 // did the strike pass close to my body?
   const me = _voltC.set(camera.position.x, camera.position.y - 0.55, camera.position.z).clone();
@@ -67565,7 +67601,7 @@ function tryShoot() {
     }
   }
   const pool = weaponAmmo[currentWeaponIdx];
-  const adminInfAmmo = adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol';
+  const adminInfAmmo = (adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol') || !!currentWeapon.endless;   // (an endless gun spends nothing)
   if (pool.ammo <= 0 && !adminInfAmmo) { if (pool.reserve > 0 && !wStats.noReload) startReload(); else dryFire(); return; }
   const preShotAmmo = pool.ammo;
 
@@ -69894,6 +69930,7 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
 const HAND_PLACES = {
+  mosquito: { front: [-0.004, -0.044, -0.104] },     // under the ribbed forend
   ak20:         { rear: [0.004, -0.092, 0.112], front: [-0.004, -0.036, -0.190] },
   m4_commando:  { rear: [0.004, -0.090, 0.112], front: [-0.004, -0.040, -0.200] },
   cyroclasm:    { rear: [0.004, -0.058, 0.082], front: [-0.004, -0.030, -0.170] },
@@ -84299,6 +84336,7 @@ function updateAmmoHUD() {
   document.getElementById('ammo-count').textContent = pool.ammo;
   document.getElementById('ammo-reserve').textContent =
     currentWeapon.id==='fission_disc' ? (window.PVP_FISSION_DISC?.deployed?'IN FLIGHT':pool.ammo?'REUSABLE':'CATCHING') : currentWeapon.ammoRegen ? '↑ AUTO' : `/ ${pool.reserve}`;
+  if (currentWeapon.endless) { document.getElementById('ammo-count').textContent = '∞'; document.getElementById('ammo-reserve').textContent = 'ENDLESS'; }
   updateAmmoHint();
 }
 function updateWeaponHUD() {
@@ -85600,7 +85638,7 @@ socket.on('bulletFired', b => {
   kickCharacter(remoteMeshes[b.ownerId]);
   if (b.weapon === 'volt_arc') {                                                    // their lightning, drawn round the same bend (it is their own client that decides hits)
     const strike = fireVoltArc(origin, new THREE.Vector3(b.dx, b.dy, b.dz), Number.isFinite(b.bend) ? b.bend : 0, false);
-    if (!isDead && !inLobby && !(b.ownerId && friendlyFireBlocked(myId, b.ownerId)) && voltNearMe(strike.points)) voltShocked();
+    if (!isDead && !inLobby && !(b.ownerId && friendlyFireBlocked(myId, b.ownerId)) && voltNearMe(strike.points)) voltShockTick();
     return;
   }
   if (b.weapon === 'javelin_launcher' && b.id.startsWith(`local_${b.ownerId}_javelin_`)) {
