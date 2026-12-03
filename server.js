@@ -2496,7 +2496,7 @@ event_horizon: 75,
   cream_pie: 34,
   slingshot: 9,   // mirrors WEAPONS[] in public/game.js — see CLAUDE.md gotcha #4
   // Primaries
-  ak20: 25, m4_commando: 28, m12: 15, energy_rifle: 45, mosquito: 8, volt_arc: 18, corkscrew: 50, thorncaster: 32, thorncaster_ab: 40, gravity_cannon: 13, gravity_cannon_splash: 20, gravity_cannon_c1: 7,  sg8: 24,
+  ak20: 25, m4_commando: 28, m12: 15, energy_rifle: 45, mosquito: 16, volt_arc: 18, corkscrew: 50, thorncaster: 32, thorncaster_ab: 40, gravity_cannon: 13, gravity_cannon_splash: 20, gravity_cannon_c1: 7,  sg8: 24,
   srx: 120, rpd: 10, mp40: 20, p90: 10,
   paintball: 60, burst: 47, lever: 105,
   vector: 18, mmg: 19, asmg9: 16, crossbow: 100, flamethrower: 10,

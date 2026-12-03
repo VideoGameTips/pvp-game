@@ -953,11 +953,11 @@ const WEAPONS = [
     bulletColor: 0xa77bff, bulletSize: 0.22, maxRange: 55, pierce: { extra: 99, keep: 1 },
     gravSphere: { pullR: 5, boomR: 4, boom: 20, topup: 7 },
     recoil: { up: 0.016, side: 0.008, climb: 0.22, max: 2.0, recover: 7, adsMult: 0.55 } },
-  // 🦟 THE MOSQUITO (a nickname: it is an ordinary-looking Uzi-style submachine gun): 8 a hit, eight a second (64 DPS, the worst there is) -- and hardly ever misses. MAGNETIC ENERGY: its little rounds drift toward whoever is
+  // 🦟 THE MOSQUITO (a nickname: it is an ordinary-looking Uzi-style submachine gun): 16 a hit (it was 8), eight a second (128 DPS, still low) -- and hardly ever misses. MAGNETIC ENERGY: its little rounds drift toward whoever is
   // nearest your crosshair (within `cone`) and keep after them as they jump and slide; never through a wall. No headshots, recoil or spread.
   // MAGNETIC DRIFT (the secret): while it is firing, and only then, your crosshair is drawn gently toward them too. Let go and nothing moves.
   { id: 'mosquito', name: 'The Mosquito', type: 'Experimental', slot: 'primary', playerOnly: true,
-    mag: 32, reserve: 128, damage: 8, fireRate: 125, reloadTime: 1800, headshotMult: 1,
+    mag: 32, reserve: 128, damage: 16, fireRate: 125, reloadTime: 1800, headshotMult: 1,
     auto: true, pellets: 1, spread: 0, adsZoom: 52, bulletSpeed: 90, bulletSpeedMult: 0.4348, noReload: false,
     bulletColor: 0xffd27a, bulletSize: 0.07, flightMs: 1600,
     magnet: { cone: 0.24, range: 60, turn: 5, pull: 3.4, pullMax: 0.75 },
