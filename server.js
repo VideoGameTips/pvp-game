@@ -3315,7 +3315,7 @@ io.on('connection', (socket) => {
       fragFuseMs: w === 'frag' && Number.isFinite(data.fragFuseMs) ? Math.max(0, Math.min(3000, data.fragFuseMs)) : undefined,
       // The skin on the gun, so everyone sees its round and its burst. Cosmetic only (nothing here reads it), and only a plain id is passed on.
       skin: typeof data.skin === 'string' && /^[a-z0-9_]{1,48}$/.test(data.skin) ? data.skin : undefined,
-      bend: w === 'volt_arc' && Number.isFinite(data.bend) ? Math.max(-3.2, Math.min(3.2, data.bend)) : undefined,   // which way their lightning curves (drawing only)
+      to: w === 'volt_arc' && Array.isArray(data.to) && data.to.length === 3 && data.to.every(Number.isFinite) ? data.to : undefined,   // where their lightning is bending (drawing only)
     });
   });
 

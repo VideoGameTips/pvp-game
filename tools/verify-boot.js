@@ -6983,16 +6983,9 @@ if (ok && process.argv.includes('--voltarc')) {
     if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'volt_arc') issues.push('weaponModels is out of step');
     for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
     weaponModels[idx]._tick(0.016, 1, false); weaponModels[idx]._calm();
-    if (!(RELOAD_KEYS.volt_arc && RELOAD_PROPS.volt_arc) || getClientWeaponDamage('volt_arc_self') !== 75) issues.push('reload or self damage id missing');
+    if (!(RELOAD_KEYS.volt_arc && RELOAD_PROPS.volt_arc) || getClientWeaponDamage('volt_arc_self') !== 18) issues.push('reload or self damage id missing');
     const spec = w.voltArc, eye = new THREE.Vector3(0, 1.65, 0), D = new THREE.Vector3(0, 0, -1);
-    // ── the bend: right unless steered, where you push it, and it stays
-    voltReset();
-    const p20 = voltPath(eye, D, voltBend(), spec)(20);
-    if (!(Math.abs(p20.x - 3.30) < 0.05 && Math.abs(p20.y - 1.65) < 1e-6 && p20.z < -19)) issues.push('by default it curves right, 3.3 off at 20 m: ' + p20.toArray().map(v => v.toFixed(2)));
-    voltSteer(-400, 0); const left = voltPath(eye, D, voltBend(), spec)(20); if (!(left.x < -3.2 && Math.abs(left.y - 1.65) < 0.05)) issues.push('pushed left, it curves left: ' + left.x.toFixed(2));
-    voltSteer(90, -90); if (Math.abs(voltBend() - Math.PI / 2) > 0.02) issues.push('pushed up, it curves up: ' + voltBend().toFixed(2));
-    const held = voltBend(); voltSteer(2, 1); if (Math.abs(voltBend() - held) > 0.1) issues.push('a twitch does not throw it about');
-    voltReset(); if (voltBend() !== 0) issues.push('reset is back to the right');
+    if (spec.seek !== 30) issues.push('it should reach out 30 m');
     const keep = { rm: Object.assign({}, remoteMeshes), pl: Object.assign({}, players), hit: emitHit, wc: wallColliders.slice(), cam: camera.position.clone(), q: camera.quaternion.clone(), los: hasLineOfSight, ff: friendlyFireBlocked, lobby: inLobby, dead: isDead, rnd: Math.random, dot: damagePlayerDOT, snd: playSoundEvent, fl: flashScreen, fan: flashAbilityName, ss: voltScreenSparks, now: Date.now };
     const hits = [], selfs = []; let sparks = 0;
     try {
@@ -7001,35 +6994,31 @@ if (ok && process.argv.includes('--voltarc')) {
       camera.position.copy(eye); camera.quaternion.set(0, 0, 0, 1); wallColliders.length = 0;
       const clear = () => { for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; for (const k of Object.keys(players)) delete players[k]; hits.length = 0; selfs.length = 0; sparks = 0; };
       const man = (id, x, z) => { remoteMeshes[id] = { visible: true, position: new THREE.Vector3(x, 0.65, z), rotation: { y: 0 } }; players[id] = { dead: false }; };
-      const shoot = (bend = 0) => fireVoltArc(eye.clone(), D.clone(), bend, true);
-      const at = voltPath(eye, D, 0, spec)(20);
-      clear(); man('straight', 0, -20); shoot(); if (hits.length) issues.push('aimed dead at a man 20 m off, it goes past him');
-      clear(); man('bent', at.x, at.z); shoot(); if (!(hits.length === 1 && hits[0].wid === 'volt_arc')) issues.push('where the bend is, it strikes once: ' + hits.length);
-      if (sparks || selfs.length) issues.push('a strike that connects has no miss sparks and no backfire');
-      // round cover: a pillar on the straight line to him, clear of the arc
-      clear(); man('bent', at.x, at.z); wallColliders.push(new THREE.Box3(new THREE.Vector3(1.35, 0, -10.3), new THREE.Vector3(2.2, 4, -9.7)));
-      const ray = new THREE.Ray(eye, new THREE.Vector3(at.x, 1.65, at.z).sub(eye).normalize()), q = new THREE.Vector3();
-      if (!ray.intersectBox(wallColliders[0], q)) issues.push('test setup: the pillar should block the straight line');
-      shoot(); if (hits.length !== 1) issues.push('it should bend round the pillar to him');
-      // a wall in the way of the arc stops it
-      clear(); man('bent', at.x, at.z); wallColliders.length = 0; wallColliders.push(new THREE.Box3(new THREE.Vector3(-3, 0, -10.3), new THREE.Vector3(6, 5, -9.9)));
-      const T = shoot(); if (hits.length || !(T.end.z > -11)) issues.push('a wall stops it: ' + T.end.z.toFixed(1));
-      wallColliders.length = 0;
-      // ── firing at nothing: sparks; every full second blind is an even chance of your own back
-      const run = n => { for (let i = 0; i < n; i++) shoot(); };
-      const fresh = r => { clear(); _VOLT.blind = 0; _VOLT.ticks = 0; Math.random = () => r; };
-      fresh(0.4); run(9); if (selfs.length || !sparks) issues.push('nine blind ticks: sparks, no backfire yet: ' + selfs.length + ' ' + sparks); run(1); if (!(selfs.length === 1 && selfs[0][0] === 75)) issues.push('a full second blind, unlucky half: a 75 shock: ' + JSON.stringify(selfs));
-      run(10); if (selfs.length !== 2) issues.push('and again each second: ' + selfs.length);
-      fresh(0.6); run(30); if (selfs.length) issues.push('the lucky half: sparks only');
-      fresh(0.1); man('seen', -3, -15); run(30); if (selfs.length) issues.push('with an enemy in view it never shocks you');
-      fresh(0.1); man('behind', 0, 15); run(10); if (selfs.length !== 1) issues.push('an enemy behind you is not in view');
-      fresh(0.1); man('hidden', -3, -15); hasLineOfSight = () => false; run(10); hasLineOfSight = () => true; if (selfs.length !== 1) issues.push('an enemy behind a wall is not in view');
-      fresh(0.1); inLobby = true; run(20); inLobby = false; if (selfs.length) issues.push('no backfire in the lobby');
+      const shoot = () => fireVoltArc(eye.clone(), D.clone(), null, true);
+      const struck = id => hits.length === 1 && hits[0].pid === id && hits[0].wid === 'volt_arc' && !selfs.length;
+      // ── it bends onto people the crosshair is nowhere near
+      clear(); man('side', 9, -15); shoot(); if (!struck('side')) issues.push('a man 30 degrees off the crosshair is struck: ' + JSON.stringify([hits, selfs]));
+      clear(); man('behind', 4, 12); shoot(); if (!struck('behind')) issues.push('even one behind you: ' + JSON.stringify([hits, selfs]));
+      clear(); man('near', 12, -8); man('aimed', 1, -22); shoot(); if (!struck('aimed')) issues.push('of two, the one nearest the aim: ' + JSON.stringify(hits));
+      // a corner in the way of the bend, but he is in plain sight: straight to him
+      clear(); man('side', 9, -15); wallColliders.push(new THREE.Box3(new THREE.Vector3(-0.6, 0, -8.4), new THREE.Vector3(1.4, 4, -7.2))); shoot(); wallColliders.length = 0;
+      if (!struck('side')) issues.push('with the bend blocked it goes straight: ' + JSON.stringify([hits, selfs]));
+      // ── with nobody to take it, it comes home for the same damage, every tick
+      const alone = why => { if (!(!hits.length && selfs.length === 1 && selfs[0][0] === 18 && selfs[0][1] === 'volt_arc_self')) issues.push(why + ': ' + JSON.stringify([hits, selfs])); };
+      clear(); const T = shoot(); alone('nobody at all: 18 to you'); if (!(T.self && T.end.distanceTo(eye) < 1)) issues.push('the loop should end in your chest: ' + T.end.toArray());
+      clear(); for (let i = 0; i < 10; i++) shoot(); if (selfs.length !== 10) issues.push('every tick, 180 a second: ' + selfs.length); if (!sparks) issues.push('sparks across your screen');
+      clear(); man('far', 0, -34); shoot(); alone('one out of reach does not count');
+      clear(); man('hidden', 0, -12); hasLineOfSight = () => false; shoot(); hasLineOfSight = () => true; alone('one behind a wall does not count');
+      clear(); man('friend', 0, -12); friendlyFireBlocked = () => true; shoot(); friendlyFireBlocked = () => false; alone('a team mate does not count');
+      clear(); man('gone', 0, -12); players.gone.dead = true; shoot(); alone('a dead man does not count');
+      clear(); inLobby = true; shoot(); inLobby = false; if (selfs.length) issues.push('no backfire in the lobby');
       // a beam on a man: a hit every tick
-      clear(); man('bent', at.x, at.z); run(10); if (!(hits.length === 10 && new Set(hits.map(h => h.pid)).size === 1)) issues.push('a second of beam on him is ten ticks: ' + hits.length);
-      Math.random = keep.rnd;
+      clear(); man('side', 9, -15); for (let i = 0; i < 10; i++) shoot(); if (!(hits.length === 10 && !selfs.length)) issues.push('a second of beam on him is ten ticks: ' + hits.length);
+      // what everybody else is told
+      clear(); if (voltAimPoint(D.clone()) !== null) issues.push('nobody: nothing to point at');
+      man('side', 9, -15); const to = voltAimPoint(D.clone()); if (!(to && to.length === 3 && to[0] === 9 && to[2] === -15)) issues.push('the point it bends to: ' + JSON.stringify(to));
+      const theirs = fireVoltArc(eye.clone(), D.clone(), to, false); if (!(theirs.end.distanceTo(new THREE.Vector3(...to)) < 0.5)) issues.push('their bolt ends where theirs went');
       // ── shocked: a strike past you leaves the crosshair jittering and the shots with it
-      const strike = x => voltTrace(new THREE.Vector3(x, 1.65, 20), new THREE.Vector3(0, 0, -1), Math.PI / 2, spec, []).points;
       camera.position.copy(eye);
       if (!voltNearMe([new THREE.Vector3(1.2, 1.2, 10), new THREE.Vector3(1.2, 1.2, -10)])) issues.push('a strike 1.2 m past you reaches you');
       if (voltNearMe([new THREE.Vector3(3, 1.2, 10), new THREE.Vector3(3, 1.2, -10)])) issues.push('3 m away it does not');
@@ -7057,24 +7046,24 @@ if (ok && process.argv.includes('--voltarc')) {
     const sv = { as: activeSlot, gs: gameStarted, ra: equipReadyAt, em: socket.emit, rl: reloading, ls: lastShot, i: currentWeaponIdx, w: currentWeapon, gac: getAudioCtx, pws: playWeaponSound, ads: isADS, dead2: isDead, p: selectedPrimaryIdx, sh: shooting, vs: voltScreenSparks }, sent = [];
     try {
       getAudioCtx = () => null; playWeaponSound = () => {}; voltScreenSparks = () => {}; activeSlot = 'primary'; gameStarted = true; isDead = false; reloading = false; equipReadyAt = 0; lastShot = 0; currentWeaponIdx = idx; currentWeapon = w; selectedPrimaryIdx = idx; countdownActive = false;
-      socket.emit = (ev, d) => sent.push([ev, d]); const pool = weaponAmmo[idx]; pool.ammo = 2; ammo = 2; voltReset(); voltSteer(-400, 0);
+      socket.emit = (ev, d) => sent.push([ev, d]); const pool = weaponAmmo[idx]; pool.ammo = 2; ammo = 2;
       setADS(true); if (isADS) issues.push('the right button must not zoom this gun');
       tryShoot();
       const s = sent.find(x => x[0] === 'shoot');
-      if (!s || Math.abs(Math.abs(s[1].bend) - Math.PI) > 0.02) issues.push('the shot carries its bend: ' + (s && s[1].bend));
+      if (!s || !('to' in s[1])) issues.push('the shot says where it is bending: ' + JSON.stringify(s && s[1]));
       for (let i = 0; i < 40; i++) { lastShot = 0; tryShoot(); }
       if (pool.ammo !== 2 || reloading) issues.push('endless: forty ticks later nothing is spent and nothing reloads: ' + pool.ammo + ' ' + reloading);
       if (sent.filter(x => x[0] === 'shoot').length < 40) issues.push('it keeps firing: ' + sent.length);
       shooting = true; equipReadyAt = 0; updateVolt(); if (!_VOLT.beam || !_VOLT.beam.group.visible) issues.push('held: the beam is drawn');
       shooting = false; updateVolt(); if (_VOLT.beam && _VOLT.beam.group.visible) issues.push('released: it is gone');
     } catch (e) { issues.push('shooting threw: ' + (e && e.stack || e)); }
-    finally { shooting = sv.sh; voltScreenSparks = sv.vs; socket.emit = sv.em; getAudioCtx = sv.gac; playWeaponSound = sv.pws; activeSlot = sv.as; gameStarted = sv.gs; equipReadyAt = sv.ra; reloading = sv.rl; lastShot = sv.ls; currentWeaponIdx = sv.i; currentWeapon = sv.w; isADS = sv.ads; isDead = sv.dead2; selectedPrimaryIdx = sv.p; voltReset(); for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group); }
+    finally { shooting = sv.sh; voltScreenSparks = sv.vs; socket.emit = sv.em; getAudioCtx = sv.gac; playWeaponSound = sv.pws; activeSlot = sv.as; gameStarted = sv.gs; equipReadyAt = sv.ra; reloading = sv.rl; lastShot = sv.ls; currentWeaponIdx = sv.i; currentWeapon = sv.w; isADS = sv.ads; isDead = sv.dead2; selectedPrimaryIdx = sv.p; for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group); }
     return issues;
   })()`);
-  if (!/volt_arc: 600/.test(serverSrc) || !/volt_arc: 18,/.test(serverSrc) || !/volt_arc: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*volt_arc: 1/.test(serverSrc) || !/bend: w === 'volt_arc'/.test(serverSrc)) issues.push('server.js is missing the Volt Arc tables or does not pass the bend on');
+  if (!/volt_arc: 600/.test(serverSrc) || !/volt_arc: 18,/.test(serverSrc) || !/volt_arc: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*volt_arc: 1/.test(serverSrc) || !/to: w === 'volt_arc'/.test(serverSrc)) issues.push('server.js is missing the Volt Arc tables or does not pass the bend on');
   if (!/volt_arc:36000/.test(shopSrc) || !/tierById\.volt_arc='exclusive'/.test(shopSrc)) issues.push('shop: Exclusive at 36,000');
   if (!/voltNearMe\(strike\.points\)\) voltShockTick\(\)/.test(src)) issues.push('somebody else\'s strike should be able to shock you');
-  console.log('VOLT ARC checks: the bend (right, steered, held), bending round cover, walls, miss sparks and the even-chance backfire, the shocked jitter, a real shot');
+  console.log('VOLT ARC checks: bending onto whoever is near (side, behind, past a corner), coming home for the same damage with nobody, the shocked jitter, a real shot');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
