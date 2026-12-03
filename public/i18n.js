@@ -17,6 +17,8 @@
   'use strict';
 
   const ZH = {
+    'Moving targets · reload practice': '移动靶 · 换弹练习',
+    'RESTOCK AMMO': '补充弹药',
     '\u2622 RADIATION {stacks}/3 · {dps} HP/s':'\u2622 辐射 {stacks}/3 · 每秒 {dps} 伤害',
     'BATTLE SIMULATOR': '战斗模拟器',
     'Battle Simulator': '战斗模拟器',

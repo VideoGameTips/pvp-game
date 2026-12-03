@@ -869,11 +869,13 @@
    "screenKick": 0.45,
    "ability": {
     "name": "Air Blast",
-    "desc": "Momentum boost with lift; works in midair without a surface"
+    "desc": "Push a forward area and recoil opposite your aim; no surface needed"
    },
    "traits": [
     "Short range: stops at 24 m",
-    "Sets the target on fire"
+    "Sets the target on fire",
+    "Contact: at most 20 hits/sec, 10 damage each. After contact: 5 ticks/sec, 3 damage each, for 8 seconds.",
+    "Movement while equipped: +35%"
    ]
   },
   {

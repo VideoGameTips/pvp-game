@@ -1121,6 +1121,35 @@ if (ok && process.argv.includes('--equipment-sway')) {
   else console.log('equipment sway: idle, running, no accumulated drift and attack/use ownership');
 }
 
+if (ok && process.argv.includes('--map-prune')) {
+  for (const file of ['trench-map.js', 'blockout-maps.js', 'v5-maps.js', 'nexus-map.js', 'legion-map.js', 'grid-pack.js', 'hex-pillars.js']) {
+    vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
+  }
+  const deleted = ['skydock', 'observatory', 'cliffside', 'orbital', 'canal', 'tundra', 'harbor', 'citadel', 'skybridge', 'vertex', 'trainyard', 'ruins', 'factory', 'depot', 'datacenter', 'overgrowth', 'market', 'garden', 'biolab', 'temple', 'icecavern', 'warehouse', 'sublevel', 'metro'].map(id => 'v3_' + id);
+  const result = vm.runInThisContext(`(() => {
+    const deleted = ${JSON.stringify(deleted)}, modes = ['1v1', '2v2', '3v3', '5v5', '10v10', 'ffa5', 'ffa15'];
+    const pools = Object.fromEntries(modes.map(mode => [mode, mapPoolForMode(mode)]));
+    const issues = [];
+    for (const id of deleted) {
+      if (MAP_IDS.includes(id) || NEW_MAP_IDS.includes(id) || GRID_MAP_IDS.includes(id) || MAP_GROUPS[id] || MAP_BOUNDS[id] || MAP_COLLIDERS[id]) issues.push(id + ' remains registered');
+      if (modes.some(mode => pools[mode].includes(id) || effectivePickedMap(mode, id) !== 'auto')) issues.push(id + ' remains selectable');
+    }
+    for (const mode of modes) {
+      if (!pools[mode].length || pools[mode].some(id => !MAP_GROUPS[id] || !MAP_BOUNDS[id])) issues.push(mode + ' has an empty or invalid pool');
+    }
+    if (JSON.stringify(pools['3v3']) !== JSON.stringify(pools['2v2'])) issues.push('3v3 should use the remaining standard arenas');
+    for (const id of ['citadel', 'rail_yard', 'dockyard', 'ruins', 'orbital', 'zen_garden', 'legion']) if (!MAP_GROUPS[id]) issues.push('unrelated map removed: ' + id);
+    return { pools, issues };
+  })()`);
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const registry = server.slice(server.indexOf('const MAP_IDS ='), server.indexOf('function randomMapFor(mode)'));
+  const remote = vm.runInNewContext(registry + '\n({ ids: MAP_IDS, pools: Object.fromEntries(modes.map(mode => [mode, mapPoolFor(mode)])) })', { modes: Object.keys(result.pools) });
+  if (deleted.some(id => remote.ids.includes(id) || fs.existsSync(path.join(__dirname, '..', 'public', 'map-previews', id + '.jpg')))) result.issues.push('deleted server map or thumbnail remains');
+  if (JSON.stringify(result.pools) !== JSON.stringify(remote.pools)) result.issues.push('client/server pool mismatch');
+  if (result.issues.length) { ok = false; console.log('Map removal failures:', result.issues); }
+  else console.log('Map removal: 24 deleted maps and thumbnails absent; stale picks rejected; all client/server pools match; 3v3 retains ' + result.pools['3v3'].length + ' arenas');
+}
+
 if (ok && process.argv.includes('--gbarchive')) {
   const result = vm.runInThisContext(`(() => {
     const modes=['1v1','2v2','3v3','5v5','10v10','ffa5'];
@@ -1609,7 +1638,27 @@ if (ok && process.argv.includes('--wraps')) {
     if (late.material.map !== uvMap || !late.geometry.attributes.uv || multi.material[0] !== stableMat) issues.push('late fittings missed wrap or existing materials recloned');
     applyWeaponSkin(allSides, WEAPON_SKINS_BY_ID.default);
     if (late.geometry.attributes.uv) issues.push('late fitting UV restoration failed');
-    console.log('wrap checks: six finishes, every material slot, accent/trim coverage, projected faces, protected hands/lenses and stock restoration');
+    const stockMat = main.material;
+    applyWeaponSkin(model, WEAPON_SKINS_BY_ID.glass);
+    const clearMat = main.material;
+    if (!clearMat.isMeshPhysicalMaterial || clearMat.transmission < .95 || clearMat.ior < 1.4 || clearMat.thickness <= 0 || clearMat.opacity !== 1 || clearMat.transparent) issues.push('clear glass should refract rather than alpha-fade');
+    applyWeaponSkin(model, WEAPON_SKINS_BY_ID.obsidian_glass);
+    if (main.material !== clearMat || main.material.transmission !== 0 || main.material.opacity !== 1 || main.material.transparent || main.material.metalness !== 1 || main.material.roughness !== 0 || main.material.clearcoatRoughness !== 0 || main.material.color.getHex() !== 0x08090b || main.material.clearcoat !== 1) issues.push('obsidian glass should be fully metallic mirror-polished black');
+    for (let i = 0; i < 4; i++) {
+      applyWeaponSkin(model, WEAPON_SKINS_BY_ID.glass);
+      if (main.material.metalness !== 0 || main.material.roughness !== .065 || main.material.clearcoatRoughness !== .035) issues.push('clear glass retained the obsidian metal finish');
+      applyWeaponSkin(model, WEAPON_SKINS_BY_ID.carbon);
+      if (main.material !== stockMat || main.material.map !== getWeaponWrapSurface('carbon').map) issues.push('ordinary wrap did not restore after glass');
+    }
+    applyWeaponSkin(model, WEAPON_SKINS_BY_ID.default);
+    if (main.material !== stockMat || main.material.map !== originalMap || main.material.bumpMap !== originalBump || main.material.roughness !== .67 || main.material.metalness !== .8 || main.geometry !== geometry) issues.push('stock did not restore after glass');
+    if (model._glassWrapMaterials.size !== 2) issues.push('glass material cache grew during switching');
+    applyWeaponSkin(allSides, WEAPON_SKINS_BY_ID.glass);
+    if (multi.material.some(m => !m.isMeshPhysicalMaterial || m.transmission < .95)) issues.push('glass missed a material slot');
+    if (handMesh.material !== body || glass.material !== glassMat || locked.material !== lockedMat || lens.material.color.getHex() !== 0x55aaff) issues.push('glass changed a protected hand, lens or label');
+    applyWeaponSkin(allSides, WEAPON_SKINS_BY_ID.default);
+    if (multi.material[2].map !== originalMap || noUV.geometry.attributes.uv || extruded.geometry.attributes.uv.array.some((v,i) => v !== originalUV[i])) issues.push('glass did not restore authored maps and UVs');
+    console.log('wrap checks: six textured finishes, clear/obsidian glass, cached materials, every material slot, protected hands/lenses and stock restoration');
     return issues;
   })()`);
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
@@ -5249,6 +5298,8 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
       if (w.arcShot || w.arcGravity) t.push('Lobbed: the shot arcs and drops');
       if (w.splashRadius) t.push('Explodes: ' + w.splashRadius + ' m blast' + (w.splashDamage ? ', ' + w.splashDamage + ' damage' : ''));
       if (w.burnOnHit) t.push('Sets the target on fire');
+      if(w.flameStream)t.push('Contact: at most 20 hits/sec, 10 damage each. After contact: 5 ticks/sec, 3 damage each, for 8 seconds.');
+      if(w.heldMoveBoost)t.push('Movement while equipped: +'+Math.round((w.heldMoveBoost-1)*100)+'%');
       if (w.poisonOnHit) t.push('Poisons the target');
       if (w.radiationOnHit) t.push('Radiation: '+w.radiationOnHit.dps+' HP/s per stack, up to 3 stacks, lasts until death or match reset');
       if (w.slowOnHit || w.frostSlow) t.push('Slows the target');
@@ -6725,27 +6776,33 @@ if (ok && process.argv.includes('--thorncaster')) {
   if (all.length) { ok = false; console.log(all.join('\n')); }
 }
 
-// UTILITY PRUNE: the Confetti Cannon and the Rubber Duck are retired (archived: off the shop, the loadout, the dice, the presets); the Satchel Charge is three charges.
+// The Confetti Cannon stays retired; the Rubber Duck is available again with seven throws.
 if (ok && process.argv.includes('--supportprune')) {
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const shopSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'shop-catalog.js'), 'utf8');
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    for (const id of ['confetti_cannon', 'rubber_duck']) {
+    for (const id of ['confetti_cannon']) {
       const it = SUPPORT_ITEMS.find(x => x.id === id);
       if (!it || !it.archived) issues.push(id + ' should be archived');
       if (!ARCHIVED_ITEM_IDS.has(id)) issues.push(id + ' should be in the archived set');
     }
+    const duck = SUPPORT_ITEMS.find(x => x.id === 'rubber_duck');
+    const duckIdx = SUPPORT_ITEMS.indexOf(duck);
+    if (!duck || duck.archived || ARCHIVED_ITEM_IDS.has('rubber_duck')) issues.push('the rubber duck should be available');
+    if (duck?.uses !== 7 || supportUses[duckIdx] !== 7) issues.push('the rubber duck should start with seven throws');
     const sat = SUPPORT_ITEMS.find(x => x.id === 'satchel');
     if (!sat || sat.uses !== 3) issues.push('the satchel is three charges: ' + (sat && sat.uses));
     // a loadout that still holds a retired utility is moved to one you own
     const keep = selectedSupportIdx;
-    for (const id of ['rubber_duck', 'confetti_cannon']) {
+    for (const id of ['confetti_cannon']) {
       selectedSupportIdx = SUPPORT_ITEMS.findIndex(x => x.id === id);
       sanitizeLoadoutSlots();
       const now = SUPPORT_ITEMS[selectedSupportIdx];
       if (!now || now.archived) issues.push('a saved ' + id + ' should be swapped out: now ' + (now && now.id));
     }
+    selectedSupportIdx = duckIdx; sanitizeLoadoutSlots();
+    if (SUPPORT_ITEMS[selectedSupportIdx]?.id !== 'rubber_duck') issues.push('the rubber duck should remain selectable');
     selectedSupportIdx = SUPPORT_ITEMS.findIndex(x => x.id === 'satchel'); sanitizeLoadoutSlots();
     if (SUPPORT_ITEMS[selectedSupportIdx]?.id !== 'satchel') issues.push('a live utility is left alone');
     selectedSupportIdx = keep;
@@ -6753,12 +6810,13 @@ if (ok && process.argv.includes('--supportprune')) {
     return issues;
   })()`);
   const outside = [];
-  if (!/'confetti_cannon', 'rubber_duck',/.test(serverSrc)) outside.push('server.js ARCHIVED_ITEM_IDS is missing the two');
+  const serverArchives = vm.runInNewContext('new Set(' + serverSrc.match(/const ARCHIVED_ITEM_IDS = new Set\((\[[\s\S]*?\])\);/)[1] + ')');
+  if (!serverArchives.has('confetti_cannon') || serverArchives.has('rubber_duck')) outside.push('server archives should retire only the confetti cannon of these two utilities');
   if (!/p\._satchelIds\.size >= 3/.test(serverSrc)) outside.push('server.js should let three satchels out at a time');
-  if (/confetti_cannon:\d|rubber_duck:\d/.test(shopSrc)) outside.push('the shop still prices a retired utility');
-  if (/u:'rubber_duck'|u:'confetti_cannon'|'u:rubber_duck'|'u:confetti_cannon'/.test(src)) outside.push('a preset or the dice still lists a retired utility');
+  if (/confetti_cannon:\d/.test(shopSrc)) outside.push('the shop still prices a retired utility');
+  if (/u:'confetti_cannon'|'u:confetti_cannon'/.test(src)) outside.push('a preset or the dice still lists a retired utility');
   const all = issues.concat(outside);
-  console.log('UTILITY PRUNE checks: confetti cannon and rubber duck retired everywhere, a saved loadout swapped off them, satchel x3 on the client and the server');
+  console.log('UTILITY PRUNE checks: confetti cannon retired, rubber duck selectable with seven throws, satchel x3 on the client and the server');
   if (all.length) { ok = false; console.log(all.join('\n')); }
 }
 

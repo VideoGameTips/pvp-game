@@ -164,7 +164,7 @@ const WEAPONS = [
     // Contact: at most 20 x 10/sec. After contact: 5 x 3/sec for eight seconds.
     flameStream:true,burnOnHit: { dps:15, dur:8000, tickMs:200,damage:3 },
     maxRange: 24,heldMoveBoost:1.35,
-    ability: { name: 'Air Blast', cd: 4000, desc: 'Momentum boost with lift; works in midair without a surface', type:'flame_airblast', impulse:24, lift:6, maxSpeed:42, noADS:true },
+    ability: { name: 'Air Blast', cd: 4000, desc: 'Push a forward area and recoil opposite your aim; no surface needed', type:'flame_airblast', impulse:24, push:28, range:9, cone:.65, maxSpeed:42, noADS:true },
   },
   {
     id: 'grenade_launcher', name: 'Grenade Launcher', type: 'Explosive', slot: 'primary',
@@ -942,7 +942,7 @@ const WEAPONS = [
   { id: 'energy_rifle', name: 'Energy Rifle', type: 'Energy Rifle', slot: 'primary',
     mag: 12, reserve: 36, damage: 45, fireRate: 333, reloadTime: 2000,
     headshotMult: 1, auto: true, pellets: 1, spread: 0.004, adsZoom: 46, bulletSpeed: 100, bulletSpeedMult: 0.4348, noReload: false,   // (every round flies 2.3x its listed speed, so this one is slowed to fly its own 100)
-    bulletColor: 0x8f6bff, bulletSize: 0.30, beamRadius: 1.4, afterTrailMs: 800, bounce: { maxBounces: 4, speedMult: 1.0 }, flightMs: 3400,
+    bulletColor: 0x00e5ff, bulletSize: 0.30, beamRadius: 1.4, afterTrailMs: 800, bounce: { maxBounces: 4, speedMult: 1.0 }, flightMs: 3400,
     recoil: { up: 0.012, side: 0.006, climb: 0.20, max: 2.0, recover: 8, adsMult: 0.55 } },
   // 🌀 Gravity Cannon: one pull sends five slow spheres out together (and costs five rounds: 7 volleys a magazine). Each pulls everyone within 5 toward it as it flies -- a pull, never
   // a hold: you can still move, aim and shoot -- and goes through whoever it touches for 13. It goes off on a solid surface or at the end of its range, 20 to everyone within 4;
@@ -1439,7 +1439,7 @@ const SUPPORT_ITEMS = [
   { id: 'ammo_fountain', name: 'Ammo Fountain', type: 'Resupply', uses: 1, refill: 0.65, cooldown: 1000 },
   { id: 'confetti_cannon', archived: true, name: 'Confetti Cannon', type: 'Chaos', uses: 3, damage: 8, burst: 14, spread: 0.85, cooldown: 520, bulletSpeed: 76, randomBulletColor: true, bulletSize: 0.055 },
   { id: 'moon_mine', name: 'Moon Mine', type: 'Floaty Bomb', uses: 2, damage: 65, cooldown: 800, bulletSpeed: 32, bulletColor: 0xbca7ff, bulletSize: 0.16, proximityRadius: 4 },
-  { id: 'rubber_duck', archived: true, name: 'Rubber Duck', type: 'Bouncer', uses: 4, damage: 18, cooldown: 360, bulletSpeed: 68, bulletColor: 0xffe55c, bulletSize: 0.12 },
+  { id: 'rubber_duck', name: 'Rubber Duck', type: 'Bouncer', uses: 7, damage: 18, cooldown: 360, bulletSpeed: 68, bulletColor: 0xffe55c, bulletSize: 0.12 },
   { id: 'black_hole_seed', name: 'Black Hole Seed', type: 'Void', uses: 1, damage: 52, blackHole: true, cooldown: 1300, bulletSpeed: 36, bulletColor: 0x4b0082, bulletSize: 0.20 },
   { id: 'glitch_cube', archived: true, name: 'Glitch Cube', type: 'Wild Card', uses: 2, damage: 42, burst: 5, spread: 0.55, cooldown: 780, bulletSpeed: 92, randomBulletColor: true, bulletSize: 0.10 },
   { id: 'vampire_syringe', archived: true, name: 'Vampire Syringe', type: 'Risk Heal', uses: 2, heal: 35, selfDamage: 10, cooldown: 700 },
@@ -1621,7 +1621,7 @@ const GAME_MODE_CONFIGS = {
   'base_raid':  { type: 'race',       allies: 4, enemies: 16, killGoal: 16, timeLimit: 420,
     forcedMap: 'base_raid', botHp: 220, playerHp: 300 },
   'range':      { type: 'range',      allies: 0, enemies: 0 },
-  'aim_trainer':{ type: 'range',      allies: 0, enemies: 0, rangeTitle: 'AIM TRAINER', rangeSub: 'Moving targets · infinite ammo' },
+  'aim_trainer':{ type: 'range',      allies: 0, enemies: 0, rangeTitle: 'AIM TRAINER', rangeSub: 'Moving targets · reload practice' },
   'obby':       { type: 'obby',       allies: 0, enemies: 0, forcedMap: 'obby', fixedKit: 'obby_doublejump', playerHp: 300 },
   'wave_dash':  { type: 'wave_dash',  allies: 0, enemies: 0 },
   // 🛋️ Lobby 13: a chill social hub (no enemies, no scoring) where players hang
@@ -6784,6 +6784,7 @@ const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 // spawnGameBots resolves the map from, so it has to keep the duel map the VOTE chose (lobbyStart puts it in
 // selectedMap); returning 'auto' for it here re-rolled a random duel map and ignored the vote.
 function effectivePickedMap(modeId, map) {
+  if (map !== 'auto' && !MAP_IDS.includes(map) && !MAP_GROUPS[map]) return 'auto';
   if (DUEL_ONLY_MAPS.has(map) && modeId !== '1v1' && modeId !== '2v2') return 'auto';
   if (ARCHIVED_MAP_IDS.has(map)) return 'auto';
   if ((CONCEPT_MAP_IDS.includes(map) || TEN_MAP_IDS.includes(map) || V1_MAP_IDS.includes(map) || NEW_MAP_IDS.includes(map)) && !mapPoolForMode(modeId).includes(map)) return 'auto';
@@ -6792,12 +6793,12 @@ function effectivePickedMap(modeId, map) {
 // 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
 const DUEL_SHARE_2V2 = 0.3;
 const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];   // 10v10's own maps
-const THREE_NEW_MAP_IDS = [], FIVE_NEW_MAP_IDS = [];   // 3v3's own maps, and what only 5v5 is dealt: both filled by public/grid-pack.js
+const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps, filled by public/grid-pack.js
 function mapPoolForMode(modeId) {
   // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
   const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m]);
   if (modeId === '10v10' && big.length) return big;
-  const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !THREE_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
+  const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
   if (modeId === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);
   // 1v1, 2v2 and 3v3 share one pool: the main maps and the 3v3 pack together (Andy). Mirrors server.js.
   return (modeId === '1v1' || modeId === '2v2' || modeId === '3v3') ? rest.concat(NEW_MAP_IDS.filter(m => /^v3_/.test(m))) : rest;
@@ -48262,6 +48263,8 @@ const WEAPON_SKINS = [
   { id: 'urban',     name: 'Urban Camo',   body: 0x6a6f76, accent: 0x3a3d42, flag: null,         sw: ['#6a6f76', '#3a3d42'] },
   { id: 'outlaw',    name: 'Outlaw Tan',   body: 0x8a7038, accent: 0x4a3a1c, flag: null,         sw: ['#8a7038', '#4a3a1c'] },
   { id: 'obsidian',  name: 'Obsidian',     body: 0x08090c, accent: 0x8a2cff, flag: null, wrap: 'obsidian', sw: ['#08090c', '#8a2cff'] },
+  { id: 'glass', name: 'Clear Glass', body: 0xf3fffb, accent: 0xf3fffb, glassFinish: 'clear', sw: ['#d9efea', '#ffffff'] },
+  { id: 'obsidian_glass', name: 'Obsidian Glass', body: 0x08090b, accent: 0x08090b, glassFinish: 'obsidian', sw: ['#08090b', '#555b63'] },
   { id: 'toxic',     name: 'Toxic Slime',  body: 0x203a12, accent: 0x8cff2a, flag: null,         sw: ['#203a12', '#8cff2a'] },
   { id: 'bubblegum', name: 'Bubblegum',    body: 0xff7ab8, accent: 0x74d7ff, flag: null,         sw: ['#ff7ab8', '#74d7ff'] },
   { id: 'carbon',    name: 'Carbon Fiber', body: 0x1a1d22, accent: 0x9aa3ad, flag: null, wrap: 'carbon', sw: ['#1a1d22', '#9aa3ad'] },
@@ -49941,8 +49944,64 @@ function _wsApplyLook(skin, mats, wrapMats = mats) {
     if (look || skin?.wrap || had) m.needsUpdate = true;
   });
 }
+function _restoreGlassWrap(model) {
+  const originals = model._glassWrapOriginals;
+  if (!originals?.size) return;
+  model.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const restore = m => originals.get(m) || m;
+    o.material = Array.isArray(o.material) ? o.material.map(restore) : restore(o.material);
+  });
+}
+function _applyGlassWrap(model, finish, entries) {
+  const opaque = finish === 'obsidian';
+  const materials = model._glassWrapMaterials || (model._glassWrapMaterials = new Map());
+  const originals = model._glassWrapOriginals || (model._glassWrapOriginals = new Map());
+  const active = new Set(entries.map(e => e.mat));
+  for (const base of active) {
+    let glass = materials.get(base);
+    if (!glass) {
+      glass = new THREE.MeshPhysicalMaterial({
+        name: 'Weapon glass', metalness: 0, roughness: .065, ior: 1.52,
+        clearcoat: 1, clearcoatRoughness: .035, specularIntensity: 1,
+        side: base.side, flatShading: !!base.flatShading,
+        depthTest: base.depthTest, depthWrite: base.depthWrite,
+        polygonOffset: base.polygonOffset, polygonOffsetFactor: base.polygonOffsetFactor,
+        polygonOffsetUnits: base.polygonOffsetUnits,
+      });
+      materials.set(base, glass); originals.set(glass, base);
+      // Either material can be attached when a temporary weapon is discarded.
+      let disposed = false;
+      const disposeOther = other => {
+        if (disposed) return;
+        disposed = true; other.dispose();
+      };
+      base.addEventListener('dispose', () => disposeOther(glass));
+      glass.addEventListener('dispose', () => disposeOther(base));
+    }
+    glass.color.setHex(opaque ? 0x08090b : 0xf3fffb);
+    glass.metalness = opaque ? 1 : 0;
+    glass.roughness = opaque ? 0 : .065;
+    glass.clearcoatRoughness = opaque ? 0 : .035;
+    // Transmission keeps opacity at one: the renderer refracts the scene,
+    // rather than alpha-fading the weapon into a ghost.
+    glass.transmission = opaque ? 0 : .98;
+    glass.thickness = opaque ? 0 : .018;
+    glass.attenuationColor.setHex(0x9edcc9); glass.attenuationDistance = .45;
+    glass.envMap = base.envMap || null;
+    glass.envMapIntensity = opaque ? 1.2 : 1.05;
+    glass.transparent = false; glass.opacity = 1;
+    glass.needsUpdate = true;
+  }
+  model.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const dress = m => active.has(m) ? materials.get(m) : m;
+    o.material = Array.isArray(o.material) ? o.material.map(dress) : dress(o.material);
+  });
+}
 function applyWeaponSkin(model, skin) {
   if (!model) return;
+  _restoreGlassWrap(model);
   if (!model._skinMats) {
     model._skinMats = [];
     model._skinMeshes = new Set();
@@ -49977,7 +50036,7 @@ function applyWeaponSkin(model, skin) {
     if(e.mesh.userData?.vmFist&&!skin?.blackout){
       e.mat.color.copy(_vmArmM.hand.color);_wsApplyLook(null,[e.mat]);continue;
     }
-    const eligible = skin?.blackout || skin?.wrap || e.paintable || e.tone;
+    const eligible = skin?.blackout || skin?.wrap || skin?.glassFinish || e.paintable || e.tone;
     const tint = e.tone === 'accent' ? skin?.accent : skin?.body;
     e.mat.color.setHex(eligible && tint != null ? tint : e.orig);
     if (eligible) activeEntries.push(e);
@@ -49990,6 +50049,7 @@ function applyWeaponSkin(model, skin) {
   bodyMats.forEach(m => { m.transparent = false; m.opacity = 1; });
   _wsUVMode(model, !!(skin && (skin.wrap || WS_LOOKS[skin.id])), model._skinMeshes);
   _wsApplyLook(skin, bodyMats);
+  if (skin?.glassFinish) _applyGlassWrap(model, skin.glassFinish, activeEntries);
   model._fx = (skin && skin.fx) || null;
   if (model._fx === 'crystal') { bodyMats.forEach(m => { m.transparent = true; m.opacity = 0.72; }); _buildSkinExtra(model, 'crystal'); }
   else if (model._fx === 'rock') { _buildSkinExtra(model, 'rock'); }
@@ -50011,7 +50071,7 @@ function applyWeaponSkin(model, skin) {
 // anything you could see were the handful that swapped the whole model.
 function gunSkinLookFor(weaponId) {
   const own=WEAPON_SKINS_BY_ID[wrapIdFor(weaponId)];
-  if(own?.blackout)return own;
+  if(own?.blackout||own?.glassFinish)return own;
   // This runs during module evaluation (applySelectedWeaponSkinToAll is called
   // at load), and gunStatSkinFor -> ownsSkin reads `currentUser`, which is a
   // `let` declared FIFTEEN THOUSAND LINES further down. Touching it that early
@@ -53539,7 +53599,7 @@ function makeRealWorldGun(weaponId, skinId) {
   // player's gun, so go back to the original material and let dressRemoteGun paint the owner's own wrap on top.
   const undressed = new Map();
   if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
-  const baseMat = m => undressed.get(m) || m;
+  const baseMat = m => { const painted = src._glassWrapOriginals?.get(m) || m; return undressed.get(painted) || painted; };
   src.traverse(o => {
     if (!o.isMesh || !o.geometry || !o.material) return;
     for (let p = o; p; p = p.parent) if (p.userData && (p.userData.vmHand || p.userData.noWorld)) return;
@@ -55889,6 +55949,7 @@ function makeBotWeaponProp(weaponId) {
     const muz = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.030, 8), metalMat);
     muz.rotation.x = Math.PI / 2;
     muz.position.set(0, 0.012, -(bd / 2 + barrelLen - 0.012)); g.add(muz);
+    g._sightMuzzle = muz;
 
     // Optic: a real scope for snipers, a low sight block for everyone else.
     if (isSniper) {
@@ -56207,21 +56268,41 @@ function _buildGravitySphere(tint, r) {
   g._alignToDir = false; g._spin = { x: 2.6, y: 3.4, z: 1.1 };
   return g;
 }
+function _energyGlow(color, opacity) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending,
+    depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  // Fade the silhouette into a soft corona without a full-screen bloom pass.
+  m.onBeforeCompile = shader => {
+    const varyings = 'varying vec3 vEnergyNormal; varying vec3 vEnergyView;\n';
+    shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvEnergyNormal = normalMatrix * normal; vEnergyView = -(modelViewMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = varyings + shader.fragmentShader.replace('#include <alphamap_fragment>',
+      '#include <alphamap_fragment>\ndiffuseColor.a *= pow(abs(dot(normalize(vEnergyNormal), normalize(vEnergyView))), 2.0);');
+  };
+  m.customProgramCacheKey = () => 'energy-soft-corona';
+  return m;
+}
 function _buildEnergyBeam(tint, r) {
-  // The Energy Rifle's round: a bright core in a halo, a tail of light behind it, and a faint bubble round the lot (the reach of its blast).
-  const c = tint || 0x8f6bff, len = Math.max(1.6, r * 7);
+  // Unlit, untonemapped layers keep the white-hot core bright even in a dark room.
+  const c = tint || 0x00e5ff, len = Math.max(2.2, r * 9);
+  const light = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   const P = _projCache('ebeam|' + c + '|' + r, () => ({
     core: new THREE.SphereGeometry(r * 0.55, 12, 9), halo: new THREE.SphereGeometry(r * 1.5, 12, 9),
-    tail: new THREE.CylinderGeometry(r * 0.9, r * 0.12, len, 12, 1, true), zone: new THREE.SphereGeometry(r * 4.67, 16, 12),
-    coreM: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
-    haloM: _glow(c), tailM: _glow(c),
-    zoneM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide }),
+    tail: new THREE.CylinderGeometry(r * 0.95, r * 0.08, len, 12, 1, true),
+    hotTail: new THREE.CylinderGeometry(r * 0.34, r * 0.035, len, 10, 1, true),
+    corona: new THREE.CylinderGeometry(r * 1.85, r * 0.16, len, 12, 1, true),
+    coreM: light(0xffffff, 1), haloM: _energyGlow(c, 0.72), tailM: light(c, 0.9), coronaM: _energyGlow(c, 0.24),
+    bloomM: new THREE.SpriteMaterial({ map: _glowSpriteTex(), color: c, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
   }));
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.core, P.coreM));
-  g.add(new THREE.Mesh(P.halo, P.haloM));
+  const core = new THREE.Mesh(P.core, P.coreM); core.scale.y = 2.2; g.add(core);
+  const halo = new THREE.Mesh(P.halo, P.haloM); halo.scale.y = 1.65; g.add(halo);
+  const corona = new THREE.Mesh(P.corona, P.coronaM); corona.position.y = -len * 0.5; g.add(corona);
   const tail = new THREE.Mesh(P.tail, P.tailM); tail.position.y = -len * 0.5; g.add(tail);
-  g.add(new THREE.Mesh(P.zone, P.zoneM));
+  const hotTail = new THREE.Mesh(P.hotTail, P.coreM); hotTail.position.y = -len * 0.5; g.add(hotTail);
+  const bloom = new THREE.Sprite(P.bloomM); bloom.scale.setScalar(r * 9); g.add(bloom);
   g._alignToDir = true;
   return g;
 }
@@ -58220,7 +58301,7 @@ function _assistEnemies() {
   const out = [];
   for (const bot of gameBots) {
     if (bot.dead || bot.team === 'ally') continue;
-    out.push({ id: bot.id, x: bot.x, z: bot.z, pos: new THREE.Vector3(bot.x, (bot.y || 0) + 1.0, bot.z) });
+    out.push({ id: bot.id, x: bot.x, z: bot.z, botRef: bot, pos: new THREE.Vector3(bot.x, (bot.y || 0) + 1.0, bot.z) });
   }
   const myTeam = players[myId] && players[myId].team;
   for (const id in players) {
@@ -58300,9 +58381,8 @@ function _pickAutoShootTarget(enemies) {
     const dist = to.length();
     if (dist < 0.5 || dist > 95) continue;
     if (_autoShootFwd.dot(to.divideScalar(dist)) < 0.90) continue;
-    if (typeof hasLineOfSight === 'function'
-        && !hasLineOfSight(camera.position.x, camera.position.z, e.x, e.z)) continue;
-    if (_autoShootCapsuleHit(e, dist) && dist < bestCapsuleDist) {
+    if (!assistTargetSight(e).visible) continue;
+    if (_autoShootCapsuleHit(e, dist) && autoShootClear(e) && dist < bestCapsuleDist) {
       bestCapsuleDist = dist; bestCapsule = e;
     }
     const mesh = remoteMeshes[e.id];
@@ -58315,15 +58395,16 @@ function _pickAutoShootTarget(enemies) {
     if (!parts.length) continue;
     const hits = _autoShootRay.intersectObjects(parts, true);
     const hit = hits.find(h => h.object && !h.object.isSprite && h.object.visible);
-    if (!hit || hit.distance >= bestDist) continue;
-    bestDist = hit.distance; best = e;
+    if (!hit || hit.distance >= bestDist || !autoShootClear(e, hit.point)) continue;
+    bestDist = hit.distance; best = { ...e, pos: hit.point.clone() };
   }
   // Union, not replacement. The raycast adds the head, shoulders and arms, which
   // the old centre-point cone missed entirely — but the cone still catches cases
   // the ray does not (it was hitting thighs that the ray currently misses), and
   // dropping it would trade one blind spot for another. Whichever says "on
   // target" wins, so this can only ever widen coverage, never narrow it.
-  return best || bestCapsule || _pickAssistTarget(enemies, 3.0);
+  const fallback = !best && !bestCapsule ? _pickAssistTarget(enemies, 3.0) : null;
+  return best || bestCapsule || (fallback && autoShootClear(fallback) ? fallback : null);
 }
 // Nearest-to-crosshair opponent within `coneDeg` of where you're looking + has LOS.
 function _pickAssistTarget(enemies, coneDeg) {
@@ -58337,7 +58418,7 @@ function _pickAssistTarget(enemies, coneDeg) {
     dir.divideScalar(dist);
     const d = fwd.dot(dir);
     if (d <= bestDot) continue;
-    if (typeof hasLineOfSight === 'function' && !hasLineOfSight(camera.position.x, camera.position.z, e.x, e.z)) continue;
+    if (!assistTargetSight(e).visible) continue;
     bestDot = d; best = e;
   }
   return best;
@@ -58409,7 +58490,7 @@ function updateAimAssist(dt) {
       // "late" on strafing targets, especially with slower projectiles. It is
       // only applied while the auto-shoot detector is already on the body.
       if (!manualAiming) _aimToward(_autoShootLeadPoint(tight), 220, dt);
-      tryShoot();
+      if (autoShootClear(tight)) tryShoot();
     }
   }
   else _autoShootTimer = 0;
@@ -61746,6 +61827,12 @@ function holdRespawn() {
   return { x: DDAY_BUNKER_XS[0], z: DDAY_BUNKER_Z, fx: DDAY_BUNKER_XS[0], fz: 0, ms: 3000 };
 }
 function holdMode() { return match?.type === 'dday' || match?.type === 'laststand'; }
+function resetRangeAmmo() {
+  WEAPONS.forEach((weapon, idx) => {
+    const w = applyUpgrades(weapon);
+    weaponAmmo[idx] = { ammo: w.mag, reserve: w.reserve };
+  });
+}
 function resetCombatResources() {
   wallKickUsed = false;
   resetFragWindup();
@@ -61777,7 +61864,7 @@ function resetCombatResources() {
   const isM4Tower = match?.cfg?.fixedKit === 'm4_tower';
   const isObby = match?.cfg?.fixedKit === 'obby_doublejump';
   if (isRange) {
-    weaponAmmo.forEach((_, idx) => { weaponAmmo[idx] = { ammo: 999999, reserve: 999999 }; });
+    resetRangeAmmo();
   } else if (isDDay) {
     weaponAmmo[selectedPrimaryIdx] = { ammo: 5000, reserve: 0 };
     weaponAmmo[selectedSecondaryIdx] = { ammo: 30, reserve: 999999 };
@@ -62501,7 +62588,7 @@ function makeKillerViewGun(weaponId, skinId, wrapId) {
   const inv = new THREE.Matrix4().copy((src._heldItem || src).matrixWorld).invert();
   const undressed = new Map();                                   // (my own wrap must not ride along: go back to each part's original material)
   if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
-  const baseMat = m => undressed.get(m) || m;
+  const baseMat = m => { const painted = src._glassWrapOriginals?.get(m) || m; return undressed.get(painted) || painted; };
   const root = new THREE.Group();
   let parts = 0;
   src.traverse(o => {
@@ -67045,7 +67132,7 @@ function tryShoot() {
     }
   }
   const pool = weaponAmmo[currentWeaponIdx];
-  const adminInfAmmo = adminCheats.infiniteAmmo && currentUser?.isAdmin && currentWeapon.id!=='omega_pistol';
+  const adminInfAmmo = adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol';
   if (pool.ammo <= 0 && !adminInfAmmo) { if (pool.reserve > 0 && !wStats.noReload) startReload(); else dryFire(); return; }
   const preShotAmmo = pool.ammo;
 
@@ -78544,6 +78631,7 @@ function resetDeathPose(mesh) {
 function syncBotMesh(bot, opts = {}) {
   if (!bot) return null;
   if (opts.resetPose) {
+    bot._vision = null;
     bot.yVel = 0;
     bot._airCarryX = 0; bot._airCarryZ = 0; bot._airCarryUntil = 0;
     bot._slideUntil = 0; bot._rootUntil = 0;
@@ -80565,6 +80653,196 @@ function hasLineOfSight(x1, z1, x2, z2, y1 = 1.0, y2 = y1) {
   return true;
 }
 
+// Perception uses full 3D collision rays, not the navigation helper above.
+// Only the physics collider list participates: props, tags and FX cannot hide a player.
+const SIGHT_INTERVAL = 1000 / 15;
+const _sightRay = new THREE.Ray(), _sightDelta = new THREE.Vector3(), _sightHit = new THREE.Vector3();
+const _sightAssist = new Map(), _sightDebug = new Map();
+let _sightDebugLines = null, _sightDebugOn = false, _sightEpoch = 0, _sightMap = '', _sightColliderCount = -1;
+function sightEpoch() {
+  if (_sightMap !== activeMapName || _sightColliderCount !== wallColliders.length) {
+    _sightMap = activeMapName; _sightColliderCount = wallColliders.length; _sightEpoch++;
+    _sightAssist.clear(); _sightDebug.clear();
+  }
+  return _sightEpoch;
+}
+function sightPhase(id) {
+  let h = 0;
+  for (const c of String(id)) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  h ^= h >>> 16;
+  return ((h >>> 0) % 1009) / 1009 * SIGHT_INTERVAL;
+}
+function sightNext(now, id) {
+  return now + SIGHT_INTERVAL - ((now + sightPhase(id)) % SIGHT_INTERVAL);
+}
+function sightRayClear(from, to) {
+  const distance = _sightDelta.copy(to).sub(from).length();
+  if (distance < .00001) return !wallColliders.some(b => b.containsPoint(from));
+  _sightRay.set(from, _sightDelta.divideScalar(distance));
+  for (const box of wallColliders) {
+    if (box.max.x < Math.min(from.x, to.x) || box.min.x > Math.max(from.x, to.x)
+        || box.max.z < Math.min(from.z, to.z) || box.min.z > Math.max(from.z, to.z)
+        || box.max.y < Math.min(from.y, to.y) || box.min.y > Math.max(from.y, to.y)) continue;
+    if (box.containsPoint(from)) return false;
+    const hit = _sightRay.intersectBox(box, _sightHit);
+    // A fixed millimetre tolerance, never a percentage of the ray length.
+    if (hit && from.distanceToSquared(hit) < (distance - .001) ** 2) return false;
+  }
+  return true;
+}
+function sightTargetId(target) {
+  return target?.isPlayer ? myId : target?.botRef?.id ?? target?.humanRef?.id ?? target?.id;
+}
+function sightTargetPoints(target) {
+  const id = sightTargetId(target), local = target.isPlayer;
+  const mesh = local ? null : remoteMeshes[id], rig = mesh?._rig;
+  if (rig?.head && rig.torso && rig.armL && rig.armR && rig.pelvis) {
+    mesh.updateWorldMatrix(true, true);
+    return [rig.head, rig.torso, rig.armL, rig.armR, rig.pelvis].map(part => part.getWorldPosition(new THREE.Vector3()));
+  }
+  // The local first-person body is hidden; derive its pose from the same eye
+  // height used by its hitboxes. Arm pivots above are the actual shoulders.
+  const body = target.botRef || target.humanRef || players[id];
+  const x = local ? camera.position.x : target.x, z = local ? camera.position.z : target.z;
+  const eyeHeight = local ? (window._crouchEye || 1.65) : 1.65;
+  const feet = local ? camera.position.y - eyeHeight : target.botRef ? (body.y || 0) : (target.y ?? body?.y ?? 1.65) - 1.65;
+  const crouch = local ? THREE.MathUtils.clamp((1.65 - eyeHeight) / .95, 0, 1) : 0;
+  const yaw = local ? euler.y : (body?.rotY || 0), rx = Math.cos(yaw) * .29, rz = -Math.sin(yaw) * .29;
+  const point = (y, dx = 0, dz = 0) => new THREE.Vector3(x + dx, feet + y, z + dz);
+  return [point(1.62 - crouch * .74), point(1.16 - crouch * .52),
+    point(1.4 - crouch * .6, -rx, -rz), point(1.4 - crouch * .6, rx, rz), point(.62 - crouch * .28)];
+}
+function botSightEye(bot) {
+  const mesh = remoteMeshes[bot.id];
+  if (mesh?._rig?.head) { mesh.updateWorldMatrix(true, true); return mesh._rig.head.getWorldPosition(new THREE.Vector3()); }
+  return new THREE.Vector3(bot.x, (bot.y || 0) + 1.65, bot.z);
+}
+function botWeaponOrigin(bot) {
+  const mesh = remoteMeshes[bot.id], gun = mesh?._gun;
+  if (gun?._flash || gun?._sightMuzzle) {
+    mesh.updateWorldMatrix(true, true);
+    return gun._stockShotOrigin ? gun.localToWorld(gun._stockShotOrigin.clone()) : (gun._flash || gun._sightMuzzle).getWorldPosition(new THREE.Vector3());
+  }
+  return new THREE.Vector3(bot.x - Math.sin(bot.rotY || 0) * .4, (bot.y || 0) + 1.35, bot.z - Math.cos(bot.rotY || 0) * .4);
+}
+function sampleTargetSight(eye, target, debugId, now) {
+  const points = sightTargetPoints(target), clear = points.map(p => sightRayClear(eye, p));
+  // Prefer the torso, then head, then exposed shoulders/lower body.
+  const index = [1, 0, 2, 3, 4].find(i => clear[i]);
+  const result = { visible: index !== undefined, point: index !== undefined ? points[index] : null, points, clear, eye, at: now };
+  if (_sightDebugOn) { _sightDebug.set(debugId, result); drawSightDebug(now); }
+  return result;
+}
+function botCandidateSight(bot, target) {
+  const state = bot._vision, id = sightTargetId(target);
+  if (!state || id == null || target._phantom) return null;
+  if (!state.samples.has(id)) state.samples.set(id, sampleTargetSight(botSightEye(bot), target, 'bot:' + bot.id + ':' + id, state.at));
+  return state.samples.get(id);
+}
+function botTargetDistance(bot, target, limit = Infinity) {
+  const distance = Math.hypot(target.x - bot.x, target.z - bot.z);
+  if (distance >= limit) return Infinity;
+  return botCandidateSight(bot, target)?.visible ? distance : Infinity;
+}
+function botPerceivedTarget(bot) {
+  const now = window.PVP_BATTLE_SIM?.active ? window.PVP_BATTLE_SIM.now : Date.now(), epoch = sightEpoch();
+  let s = bot._vision;
+  if (!s || s.map !== activeMapName) {
+    s = bot._vision = { epoch, map: activeMapName, at: now, next: sightNext(now, bot.id), samples: new Map(), target: null, memory: null };
+    bot.firstSeenAt = 0; bot.lastSeenPos = null; bot.lastSeenAt = 0;
+  }
+  // Destructible cover must not synchronize every bot or erase its memory.
+  // The next scheduled sweep reads the live colliders; muzzle checks do so on every shot.
+  if (s.target?.botRef?.dead || s.target?.isPlayer && isDead || s.target?.humanRef && players[s.target.humanRef.id]?.dead) {
+    s.target = null; s.memory = null; s.next = 0;
+  }
+  if (now < s.next) return s.target;
+  s.at = now; s.next = sightNext(now, bot.id); s.samples.clear();
+  const target = _getBotTargetBase(bot), sight = target && botCandidateSight(bot, target);
+  if (target && sight?.visible) {
+    // Snapshot positions: navigation and aiming never receive a hidden entity's live coordinates.
+    s.target = { ...target, x: target.x, z: target.z, _sight: sight };
+    s.memory = { x: target.x, y: sight.point.y, z: target.z, at: now };
+    bot.lastSeenPos = { x: target.x, z: target.z }; bot.lastSeenAt = now;
+  } else {
+    bot.currentTargetId = null; bot.firstSeenAt = 0;
+    const m = s.memory;
+    s.target = m && now - m.at < 8000 ? { x: m.x, y: m.y, z: m.z, isPlayer: false, _phantom: true } : null;
+    // Scripted destinations (e.g. D-Day's bunker) are not sensed enemies.
+    if (!s.target && target && sightTargetId(target) == null) s.target = { ...target, _phantom: true };
+  }
+  return s.target;
+}
+function sightWeaponClear(eye, origin, point, weaponId) {
+  if (!point || wallColliders.some(box => box.containsPoint(origin))) return false;
+  // Penetrating rounds retain their existing collision/damage rules, but still
+  // require visual acquisition. This is not permission to see through a wall.
+  return gatecrasherPiercesWalls(weaponId) || (sightRayClear(eye, origin) && sightRayClear(origin, point));
+}
+function botShotClear(bot, target, weaponId) {
+  const sight = target?._sight;
+  if (!target || target._phantom || !sight?.visible) return false;
+  const eye = botSightEye(bot), origin = botWeaponOrigin(bot);
+  target._shotPoint = null;
+  for (const i of [1, 0, 2, 3, 4]) {
+    if (sight.clear[i] && sightWeaponClear(eye, origin, sight.points[i], weaponId)) {
+      target._shotPoint = sight.points[i]; return true;
+    }
+  }
+  return false;
+}
+function assistTargetSight(target) {
+  const now = Date.now(), epoch = sightEpoch(), id = target.id;
+  let s = _sightAssist.get(id);
+  if (!s || now >= s.next || s.epoch !== epoch) {
+    s = sampleTargetSight(camera.position.clone(), target, 'auto:' + id, now);
+    s.next = sightNext(now, 'auto:' + id); s.epoch = epoch; _sightAssist.set(id, s);
+    for (const [key, value] of _sightAssist) if (now - value.at > 1000) _sightAssist.delete(key);
+  }
+  return s;
+}
+function autoShootClear(target, point = target.pos) {
+  if (!assistTargetSight(target).visible) return false;
+  const model = weaponModels[currentWeaponIdx], origin = new THREE.Vector3();
+  if (!model?._flash) return false;
+  model.updateWorldMatrix(true, true);
+  if (model._stockShotOrigin) model.localToWorld(origin.copy(model._stockShotOrigin));
+  else (model._akimbo ? model._akimbo.flashes[1 - model._akimbo.hand] : model._flash).getWorldPosition(origin);
+  if (currentWeapon.id === 'javelin_launcher') origin.add(new THREE.Vector3(0, -.10, -.30).applyQuaternion(camera.quaternion));
+  const weaponId = forcedCycleShot?.weaponId ?? (abilityBuff?.weaponId === currentWeapon.id ? abilityBuff.weaponAbId : null) ?? effectiveGunStats(currentWeapon).damageId ?? currentWeapon.id;
+  return sightWeaponClear(camera.position, origin, point, weaponId)
+    && (gatecrasherPiercesWalls(weaponId) || sightRayClear(camera.position, point));
+}
+function drawSightDebug(now = Date.now()) {
+  if (!_sightDebugOn) return;
+  if (!_sightDebugLines) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(256 * 5 * 6), 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(256 * 5 * 6), 3));
+    _sightDebugLines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, toneMapped: false }));
+    _sightDebugLines.frustumCulled = false; _sightDebugLines.renderOrder = 1001; scene.add(_sightDebugLines);
+  }
+  const geometry = _sightDebugLines.geometry, positions = geometry.attributes.position, colors = geometry.attributes.color;
+  let n = 0;
+  for (const [id, sight] of _sightDebug) {
+    if (now - sight.at > 180) { _sightDebug.delete(id); continue; }
+    for (let i = 0; i < 5 && n < positions.count; i++) {
+      for (const p of [sight.eye, sight.points[i]]) {
+        positions.setXYZ(n, p.x, p.y, p.z); colors.setXYZ(n++, sight.clear[i] ? 0 : 1, sight.clear[i] ? 1 : 0, 0);
+      }
+    }
+  }
+  geometry.setDrawRange(0, n); positions.needsUpdate = true; colors.needsUpdate = true;
+}
+window.PVP_SIGHT = { setDebug(enabled) {
+  _sightDebugOn = !!enabled; _sightDebug.clear();
+  if (!enabled && _sightDebugLines) {
+    scene.remove(_sightDebugLines); _sightDebugLines.geometry.dispose(); _sightDebugLines.material.dispose(); _sightDebugLines = null;
+  }
+} };
+
 // 💢 Impact marks — a round that hits something leaves evidence it hit it.
 // Capped and aged out, because a long firefight would otherwise carpet the
 // level in quads and every one of them is a draw call.
@@ -80850,8 +81128,8 @@ function _trailInit(color) {
   for (let i = 0; i < 10; i++) {
     const k = 1 - i / 10, f = Math.pow(k, 1.4);
     _TRAIL.levels.push({
-      glow: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62 * f, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-      core: new THREE.MeshBasicMaterial({ color: 0xf1eaff, transparent: true, opacity: 0.95 * f, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      glow: _energyGlow(color, 0.85 * f),
+      core: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: f, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     });
   }
 }
@@ -80860,14 +81138,14 @@ function _trailSeg(b, a, c) {
   const spec = projectileWeaponSpec(b.weaponId); if (!spec || !spec.afterTrailMs) return;
   const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (len < 0.02) return;
-  _trailInit(spec.bulletColor || 0x8f6bff);
+  _trailInit(spec.bulletColor || 0x00e5ff);
   const group = new THREE.Group();
   const glow = new THREE.Mesh(_TRAIL.glowGeo, _TRAIL.levels[0].glow), core = new THREE.Mesh(_TRAIL.coreGeo, _TRAIL.levels[0].core);
   group.add(glow); group.add(core);
   group.position.set((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
   group.quaternion.setFromUnitVectors(_TRAIL_Y, _TRAIL_D.set(dx / len, dy / len, dz / len));
   group.scale.set(1, len * 1.15, 1);                                               // (a little overlap, so a turn does not leave a gap)
-  glow.scale.set(0.34, 1, 0.34); core.scale.set(0.10, 1, 0.10);
+  glow.scale.set(0.62, 1, 0.62); core.scale.set(0.14, 1, 0.14);
   scene.add(group);
   _TRAIL.segs.push({ group, glow, core, born: Date.now(), ms: spec.afterTrailMs });
   if (_TRAIL.segs.length > _TRAIL_MAX) { const old = _TRAIL.segs.shift(); scene.remove(old.group); }
@@ -80880,7 +81158,7 @@ function _updateTrails(now) {
     const lv = _TRAIL.levels[Math.max(0, Math.min(9, Math.floor(u * 10)))];
     s.glow.material = lv.glow; s.core.material = lv.core;
     const r = 1 - 0.7 * u;                                                         // it thins as it fades
-    s.glow.scale.set(0.34 * r, 1, 0.34 * r); s.core.scale.set(0.10 * r, 1, 0.10 * r);
+    s.glow.scale.set(0.62 * r, 1, 0.62 * r); s.core.scale.set(0.14 * r, 1, 0.14 * r);
   }
 }
 // ⚡ The Energy Rifle's bolt is wide: whoever is within its radius of the path it swept this frame takes the hit, once per pass (a rebound starts a new pass),
@@ -82890,13 +83168,13 @@ function onSoundBaitMsg(d) {
 }
 // A bot with nobody in sight goes and looks at a sound it heard (and shoots at what is there): it never overrides a target it can see.
 function getBotTarget(bot) {
-  const t = _getBotTargetBase(bot), b = bot._bait;
+  const t = botPerceivedTarget(bot), b = bot._bait;
   if (!b || bot.dead) return t;
   if (Date.now() >= b.until) { bot._bait = null; return t; }
-  if (t && hasLineOfSight(bot.x, bot.z, t.x, t.z)) return t;
+  if (t && !t._phantom && t._sight?.visible) return t;
   const dt = t ? Math.hypot(t.x - bot.x, t.z - bot.z) : Infinity, db = Math.hypot(b.x - bot.x, b.z - bot.z);
   if (db < 3) { bot._bait = null; return t; }                                    // got there: nothing, and back to what it was doing
-  return db < dt * 0.9 ? { x: b.x, z: b.z, isPlayer: false, bait: true } : t;
+  return db < dt * 0.9 ? { x: b.x, z: b.z, isPlayer: false, bait: true, _phantom: true } : t;
 }
 
 // ── 🔥💧 Fire against water, and the flame jet ─────────────────────────────────────────────────────────────────
@@ -82909,23 +83187,41 @@ function getBotTarget(bot) {
 // little, up to a cap, for as long as the fuel lasts (about two seconds of fire in the air; the ground refills it).
 // It has to be the flames reaching the floor, so the steeper you aim the higher you can hover.
 let playerWetUntil = 0;
+function applyFlameAirImpulse(velocity,bot=null,sourceId=null) {
+  if(bot){
+    bot.kbVX=(bot.kbVX||0)+velocity.x;bot.kbVZ=(bot.kbVZ||0)+velocity.z;
+    bot.yVel=THREE.MathUtils.clamp((bot.yVel||0)+velocity.y,-30,24);
+    const speed=Math.hypot(bot.kbVX,bot.kbVZ);
+    if(speed>42){bot.kbVX*=42/speed;bot.kbVZ*=42/speed;}
+    if(sourceId){bot._ringoutKiller=sourceId;bot._ringoutKillerUntil=Date.now()+4500;}
+    return;
+  }
+  _extVel.x+=velocity.x;_extVel.z+=velocity.z;
+  const speed=Math.hypot(_extVel.x,_extVel.z);
+  if(speed>42){_extVel.x*=42/speed;_extVel.z*=42/speed;}
+  const rise=THREE.MathUtils.clamp((slamState?.vel??playerYVel??0)+velocity.y,-30,24);
+  slamState={vel:rise,type:rise>0?'jump':'fall'};playerYVel=0;
+  window._slideUntil=0;window._blastCarry=true;window._blastCarryGround=0;
+  if(sourceId){window._lastAirBlastBy=sourceId;clearTimeout(window._lastAirBlastTimer);
+    window._lastAirBlastTimer=setTimeout(()=>{window._lastAirBlastBy=null;},4500);}
+}
 function flameAirBlast(ab=WEAPONS.find(w=>w.id==='flamethrower').ability) {
   if(isDead||pilotedVehicle||pilotedMortar)return false;
-  const forward=new THREE.Vector3(-Math.sin(euler.y),0,-Math.cos(euler.y));
-  const right=new THREE.Vector3(Math.cos(euler.y),0,-Math.sin(euler.y));
-  const boost=new THREE.Vector3();
-  if(keys.KeyW||joyDir.y<-.15)boost.add(forward);
-  if(keys.KeyS||joyDir.y>.15)boost.sub(forward);
-  if(keys.KeyD||joyDir.x>.15)boost.add(right);
-  if(keys.KeyA||joyDir.x<-.15)boost.sub(right);
-  if(boost.lengthSq()<.01)boost.copy(forward);
-  boost.normalize();
-  _extVel.x+=boost.x*ab.impulse;_extVel.z+=boost.z*ab.impulse;
-  const horizontal=Math.hypot(_extVel.x,_extVel.z);
-  if(horizontal>ab.maxSpeed){_extVel.x*=ab.maxSpeed/horizontal;_extVel.z*=ab.maxSpeed/horizontal;}
-  const rise=Math.max(0,slamState?.vel??playerYVel??0);
-  slamState={vel:Math.min(16,rise+ab.lift),type:'jump'};playerYVel=0;airTime=0;
-  window._slideUntil=0;window._blastCarry=true;window._blastCarryGround=0;
+  const forward=camera.getWorldDirection(new THREE.Vector3()).normalize(),origin=camera.position.clone();
+  applyFlameAirImpulse(forward.clone().multiplyScalar(-ab.impulse));
+  const targets=[];
+  for(const [id,mesh] of Object.entries(remoteMeshes)){
+    const p=players[id];
+    if(id===myId||!p||p.dead||p.isDummy||!mesh.visible||friendlyFireBlocked(id,myId))continue;
+    const center=mesh.position.clone().add(new THREE.Vector3(0,1,0)),to=center.clone().sub(origin),dist=to.length();
+    if(dist<.05||dist>ab.range||to.divideScalar(dist).dot(forward)<ab.cone)continue;
+    if(!hasLineOfSight(origin.x,origin.z,center.x,center.z,origin.y,center.y))continue;
+    targets.push(id);
+    if(!socket.connected||window.PVP_BATTLE_SIM?.active){const bot=resolveBot(id);
+      if(bot)applyFlameAirImpulse(forward.clone().multiplyScalar(ab.push*(.4+.6*(1-dist/ab.range))),bot,myId);}
+  }
+  if(socket.connected&&!window.PVP_BATTLE_SIM?.active)socket.emit('flameAirBlast',{dx:forward.x,dy:forward.y,dz:forward.z,targets});
+  window.PVP_FLAMES?.airBlast?.(origin,forward);
   _fovPunch=Math.max(_fovPunch,4);
   return true;
 }
@@ -85090,6 +85386,13 @@ socket.on('playerHit', data => {
   }
 });
 socket.on('airBlasted', data => {
+  if(data?.flameImpulse){
+    const v=data.flameImpulse;if(![v.x,v.y,v.z].every(Number.isFinite))return;
+    const force=new THREE.Vector3(v.x,v.y,v.z).clampLength(0,34);
+    if(data.botId){const bot=resolveBot(data.botId);if(bot&&!bot.dead)applyFlameAirImpulse(force,bot,data.shooterId);}
+    else if(!isDead&&match?.type!=='range')applyFlameAirImpulse(force,null,data.shooterId);
+    return;
+  }
   if (data?.botId) {
     const bot = resolveBot(data.botId);
     if (!bot || bot.dead) return;
@@ -92666,17 +92969,17 @@ function openMatchAnalysis() {
 
 // ── 🎯 PRACTICE RANGE 2.0 ────────────────────────────────────────────────────────────────────────────────────────────
 // The range was thirteen boards, two of them sliding, and a counter that scored KILLS as hits. Now: P opens the range
-// controls. Targets can be still, a mix, or all moving, at a speed you set; ammo is unlimited and weapon switching instant
-// (both switchable off); a DPS TEST aims everything at a dummy that cannot die for 10 or 30 seconds and tells you damage, DPS,
+// controls. Targets can be still, a mix, or all moving, at a speed you set; ammo uses normal magazines and reserves, with manual
+// restocking, and weapon switching can be instant; a DPS TEST aims everything at a dummy that cannot die for 10 or 30 seconds and tells you damage, DPS,
 // accuracy, headshots and how long that weapon takes to kill 300 health, keeping your best per weapon; and an accuracy tracker
 // counts every real hit (every pellet), headshot and point of damage, in total and per weapon. Nothing here is ranked or
 // touches your account. (Mouse sensitivity: the AIM LAB button opens the calibration room.)
-const RANGE2_DEFAULT = { layout: 'mixed', speed: 4, unlimited: true, instant: true };
+const RANGE2_DEFAULT = { layout: 'mixed', speed: 4, instant: true };
 function sanitizeRange2(o) {
   o = o || {};
   const sp = Number(o.speed);
   return { layout: ['static', 'mixed', 'moving'].includes(o.layout) ? o.layout : RANGE2_DEFAULT.layout, speed: Number.isFinite(sp) ? Math.min(14, Math.max(1, sp)) : RANGE2_DEFAULT.speed,
-    unlimited: o.unlimited === undefined ? RANGE2_DEFAULT.unlimited : !!o.unlimited, instant: o.instant === undefined ? RANGE2_DEFAULT.instant : !!o.instant };
+    instant: o.instant === undefined ? RANGE2_DEFAULT.instant : !!o.instant };
 }
 let RANGE2 = { ...RANGE2_DEFAULT };
 try { RANGE2 = sanitizeRange2(JSON.parse(localStorage.getItem('pvp_range2') || '{}')); } catch (e) {}
@@ -92733,15 +93036,11 @@ function rangeFinishDps(now) {
   try { playSoundEvent('hm_kill', { volume: 0.8, minGap: 0 }); } catch (e) {}
   rangeOpenPanel();
 }
-// Every frame in the range: the DPS test's clock, unlimited ammo (the gun in hand is topped up the moment it drops), the HUD line.
+// Range drills and DPS tests share the same finite ammo pools and reload rules.
 function updateRange2(dt) {
   const D = RANGE_DPS, now = performance.now();
   if (D.state === 'countdown' && now - D.t0 >= D.countdownMs) { D.state = 'running'; D.t0 = now; D.damage = D.hits = D.shots = D.heads = 0; showAnnouncement('GO', '', '#44ff88', 700); }
   else if (D.state === 'running' && now - D.t0 >= D.ms) rangeFinishDps(now);
-  if ((RANGE2.unlimited || D.state === 'running' || D.state === 'countdown') && (activeSlot === 'primary' || activeSlot === 'secondary')) {
-    const w = WEAPONS[currentWeaponIdx], pool = weaponAmmo[currentWeaponIdx];
-    if (w && pool && !w.noReload && !reloading && pool.ammo < w.mag) { pool.ammo = w.mag; pool.reserve = w.reserve; ammo = pool.ammo; reserve = pool.reserve; updateAmmoHUD(); }
-  }
   const el = document.getElementById('range-stats');
   if (el) {
     let t = rangeAccuracyText();
@@ -92770,6 +93069,7 @@ function rangeOpenPanel() {
   const rows = Object.entries(S.byWeapon).sort((a, b) => b[1].shots - a[1].shots).map(([id, w]) => `<tr><td>${weaponDisplayName(id)}</td><td>${w.shots}</td><td>${w.hits}</td><td>${w.shots ? Math.round(Math.min(1, w.hits / w.shots) * 100) : 0}%</td><td>${w.hits ? Math.round(w.heads / w.hits * 100) : 0}%</td><td>${Math.round(w.damage)}</td></tr>`).join('');
   const best = rangeBest(), bestRows = Object.entries(best).sort((a, b) => b[1].dps - a[1].dps).slice(0, 6).map(([k, v]) => { const [id, secs] = k.split('|'); return `<tr><td>${weaponDisplayName(id)}</td><td>${secs} s</td><td>${Math.round(v.dps)}</td><td>${v.damage}</td></tr>`; }).join('');
   const R = RANGE_DPS.state === 'done' && RANGE_DPS.result;
+  const restockLocked = RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown';
   const result = R ? `<div style="margin:12px 0;padding:10px;border:1px solid #44ddff;border-radius:6px;background:#0f2630;"><div style="font-size:11px;letter-spacing:2px;color:#7fd8ea;">DPS TEST · ${weaponDisplayName(R.weaponId)} · ${R.secs} s${R.best ? ' · NEW BEST' : ''}</div><div style="font-size:26px;font-weight:bold;color:#aaf0ff;">${Math.round(R.dps)} DPS</div><div style="font-size:12px;color:#bfe9f2;">${R.damage} damage · ${R.hits} hits of ${R.shots} shots (${Math.round(R.acc * 100)}%) · ${R.heads} headshots${R.ttk ? ' · 300 HP in ' + R.ttk.toFixed(2) + ' s' : ''}</div></div>` : '';
   panel.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #2a5666;padding-bottom:8px;">
@@ -92780,8 +93080,8 @@ function rangeOpenPanel() {
     <div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;margin:6px 0;">TARGETS</div>
     <div style="display:flex;gap:6px;">${btn('data-lay="static"', 'STILL', RANGE2.layout === 'static')}${btn('data-lay="mixed"', 'MIXED', RANGE2.layout === 'mixed')}${btn('data-lay="moving"', 'ALL MOVING', RANGE2.layout === 'moving')}</div>
     <div style="margin:10px 0 4px;"><div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#bfe9f2;"><span>TARGET SPEED</span><span id="rg-speed-val" style="color:#aaf0ff;">${RANGE2.speed.toFixed(1)} m/s</span></div><input id="rg-speed" type="range" min="1" max="14" step="0.5" value="${RANGE2.speed}" style="width:100%;"></div>
-    ${toggle('rg-unl', 'UNLIMITED AMMO', RANGE2.unlimited)}
     ${toggle('rg-ins', 'INSTANT WEAPON SWITCHING', RANGE2.instant)}
+    <div style="margin:10px 0;">${btn('id="rg-restock"' + (restockLocked ? ' disabled' : ''), 'RESTOCK AMMO', false)}</div>
     <div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;margin:12px 0 6px;">DPS TEST (THE BLUE-GREY DUMMY CANNOT DIE)</div>
     <div style="display:flex;gap:6px;">${btn('id="rg-dps10"', '10 SECONDS', false)}${btn('id="rg-dps30"', '30 SECONDS', false)}${btn('id="rg-aim"', '🎯 AIM LAB (SENSITIVITY)', false)}</div>
     <div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;margin:14px 0 4px;">ACCURACY TRACKER · ${S.shots} shots · ${S.hits} hits · ${acc}% · ${hs}% headshots · ${Math.round(S.damage)} damage</div>
@@ -92793,7 +93093,16 @@ function rangeOpenPanel() {
   panel.querySelector('#rg-close').addEventListener('click', rangeClosePanel);
   panel.querySelectorAll('[data-lay]').forEach(b => b.addEventListener('click', () => { RANGE2.layout = b.dataset.lay; saveRange2(); applyRangeLayout(); redo(); }));
   panel.querySelector('#rg-speed').addEventListener('input', e => { RANGE2.speed = parseFloat(e.target.value); saveRange2(); applyRangeLayout(); const v = panel.querySelector('#rg-speed-val'); if (v) v.textContent = RANGE2.speed.toFixed(1) + ' m/s'; });
-  panel.querySelector('#rg-unl').addEventListener('click', () => { RANGE2.unlimited = !RANGE2.unlimited; saveRange2(); redo(); });
+  const restock = panel.querySelector('#rg-restock');
+  if (restockLocked) { restock.style.opacity = '0.45'; restock.style.cursor = 'default'; }
+  restock.addEventListener('click', () => {
+    if (RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown') return;
+    cancelReload();
+    resetRangeAmmo();
+    const pool = weaponAmmo[currentWeaponIdx];
+    if (pool) { ammo = pool.ammo; reserve = pool.reserve; syncHeldAmmoModelForIndex(currentWeaponIdx); }
+    updateAmmoHUD();
+  });
   panel.querySelector('#rg-ins').addEventListener('click', () => { RANGE2.instant = !RANGE2.instant; saveRange2(); redo(); });
   panel.querySelector('#rg-dps10').addEventListener('click', () => { if (rangeStartDps(10000)) rangeClosePanel(); });
   panel.querySelector('#rg-dps30').addEventListener('click', () => { if (rangeStartDps(30000)) rangeClosePanel(); });
@@ -92851,7 +93160,7 @@ function _getBotTargetBase(bot) {
     let best = null, bestDist = Infinity;
     for (const ob of gameBots) {
       if (ob.dead || ob.state !== 'dday_attacker') continue;
-      const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
+      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
       if (d < bestDist) { bestDist = d; best = ob; }
     }
     return best ? { x: best.x, z: best.z, isPlayer: false, botRef: best } : null;
@@ -92862,13 +93171,13 @@ function _getBotTargetBase(bot) {
     let best = null, bestDist = 55; // only attack if within 55 units (the field is bigger now)
     // Player
     if (!isDead) {
-      const d = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z);
+      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
       if (d < bestDist) { bestDist = d; best = { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
     }
     // Ally turret bots
     for (const ob of gameBots) {
       if (ob.dead || ob.team !== 'ally') continue;
-      const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
+      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
       if (d < bestDist) { bestDist = d; best = { x: ob.x, z: ob.z, isPlayer: false, botRef: ob }; }
     }
     // If no target in range, just advance up the map toward the defenders' line
@@ -92883,10 +93192,10 @@ function _getBotTargetBase(bot) {
     const J = match.jugg;
     if (bot.id === J.id) {                                   // the juggernaut: the nearest hunter, you among them
       let best = null, bestDist = Infinity, bestIsPlayer = false;
-      if (!isDead) { bestDist = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z); bestIsPlayer = true; }
+      if (!isDead) { bestDist = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }); bestIsPlayer = Number.isFinite(bestDist); }
       for (const ob of gameBots) {
         if (ob.dead || ob.id === bot.id) continue;
-        const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
+        const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
         if (d < bestDist) { bestDist = d; bestIsPlayer = false; best = ob; }
       }
       if (bestIsPlayer) { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
@@ -92894,11 +93203,11 @@ function _getBotTargetBase(bot) {
       bot.currentTargetId = null; return null;
     }
     if (J.id === myId) {                                     // a hunter: him, and nobody else
-      if (isDead) { bot.currentTargetId = null; return null; }
+      if (isDead || !Number.isFinite(botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }))) { bot.currentTargetId = null; return null; }
       bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true };
     }
     const jb = gameBots.find(b => b.id === J.id);
-    if (jb && !jb.dead) { bot.currentTargetId = jb.id; return { x: jb.x, z: jb.z, isPlayer: false, botRef: jb }; }
+    if (jb && !jb.dead && Number.isFinite(botTargetDistance(bot, { x: jb.x, z: jb.z, botRef: jb }))) { bot.currentTargetId = jb.id; return { x: jb.x, z: jb.z, isPlayer: false, botRef: jb }; }
     bot.currentTargetId = null; return null;
   }
   const isFFAMode = match && (match.type === 'ffa' || match.type === 'arcade' || match.type === 'br');
@@ -92906,7 +93215,7 @@ function _getBotTargetBase(bot) {
     let best = null, bestDist = Infinity, bestIsPlayer = false;
     // Consider the player as a candidate (just like a bot)
     if (!isDead) {
-      const d = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z);
+      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
       if (d < bestDist) { bestDist = d; bestIsPlayer = true; best = null; }
     }
     // Consider other bots
@@ -92919,7 +93228,7 @@ function _getBotTargetBase(bot) {
         if (meIsZombie && targetIsZombie) continue; // zombies don't fight each other
         if (!meIsZombie && targetIsZombie) continue; // humans don't preemptively attack zombies (treat them like obstacles)
       }
-      const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
+      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
       if (d < bestDist) { bestDist = d; bestIsPlayer = false; best = ob; }
     }
     if (bestIsPlayer) {
@@ -92943,16 +93252,16 @@ function _getBotTargetBase(bot) {
   if (fairTeamTargeting) {
     let best = null, bestDist = Infinity, bestKind = null;
     if (bot.team === 'enemy' && !isDead) {
-      const d = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z);
+      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
       if (d < bestDist) { bestDist = d; best = null; bestKind = 'player'; }
     }
     for (const h of remoteHumanTargets().filter(h => h.team === oppositeTeam)) {
-      const d = Math.hypot(h.x - bot.x, h.z - bot.z);
+      const d = botTargetDistance(bot, { x: h.x, z: h.z, humanRef: h }, bestDist);
       if (d < bestDist) { bestDist = d; best = h; bestKind = 'human'; }
     }
     for (const ob of gameBots) {
       if (ob.dead || ob.id === bot.id || ob.team !== oppositeTeam) continue;
-      const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
+      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
       if (d < bestDist) { bestDist = d; best = ob; bestKind = 'bot'; }
     }
     if (bestKind === 'player') { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
@@ -92967,21 +93276,14 @@ function _getBotTargetBase(bot) {
   const foes = remoteHumanTargets().filter(h => h.team === oppositeTeam);
   if (foes.length) {
     let pick = null, pickD = Infinity;
-    if (bot.team === 'enemy' && !isDead) { pick = 'me'; pickD = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z); }
-    for (const h of foes) { const d = Math.hypot(h.x - bot.x, h.z - bot.z); if (d < pickD) { pickD = d; pick = h; } }
+    if (bot.team === 'enemy' && !isDead) { pickD = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }); if (Number.isFinite(pickD)) pick = 'me'; }
+    for (const h of foes) { const d = botTargetDistance(bot, { x: h.x, z: h.z, humanRef: h }, pickD); if (d < pickD) { pickD = d; pick = h; } }
     if (pick === 'me') { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
     if (pick) { bot.currentTargetId = pick.id; return { x: pick.x, z: pick.z, isPlayer: false, humanRef: pick }; }
   }
   // Enemy bots always prioritise the player when alive (team-based modes only)
-  if (bot.team === 'enemy' && !isDead) {
+  if (bot.team === 'enemy' && !isDead && Number.isFinite(botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }))) {
     bot.currentTargetId = myId;
-    // EXPERT: if no LOS but a recent team sighting exists, push toward last known spot
-    if (bot.difficulty === 'expert' && !hasLineOfSight(bot.x, bot.z, camera.position.x, camera.position.z)) {
-      const sight = teamSightings[bot.team];
-      if (sight && Date.now() - sight.t < 5000) {
-        return { x: sight.x, z: sight.z, isPlayer: true };
-      }
-    }
     return { x: camera.position.x, z: camera.position.z, isPlayer: true };
   }
   // HARD: focus fire — prefer the target most allies are already shooting at
@@ -93000,7 +93302,7 @@ function _getBotTargetBase(bot) {
       }
       if (bestId && bestVotes >= 2) {
         const focusBot = gameBots.find(b => b.id === bestId && !b.dead && b.team === oppositeTeam);
-        if (focusBot) { bot.currentTargetId = focusBot.id; return { x: focusBot.x, z: focusBot.z, isPlayer: false, botRef: focusBot }; }
+        if (focusBot && Number.isFinite(botTargetDistance(bot, { x: focusBot.x, z: focusBot.z, botRef: focusBot }))) { bot.currentTargetId = focusBot.id; return { x: focusBot.x, z: focusBot.z, isPlayer: false, botRef: focusBot }; }
       }
     }
   }
@@ -93008,13 +93310,7 @@ function _getBotTargetBase(bot) {
   let best = null, bestDist = Infinity;
   for (const ob of gameBots) {
     if (ob.dead || ob.id === bot.id || ob.team !== oppositeTeam) continue;
-    const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
-    if (d < bestDist) { bestDist = d; best = ob; }
-  }
-  if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-  for (const ob of gameBots) {
-    if (ob.dead || ob.id === bot.id) continue;
-    const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
+    const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
     if (d < bestDist) { bestDist = d; best = ob; }
   }
   if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
@@ -93516,7 +93812,7 @@ function botAbilityDecision(bot,w,target,dist,now,ready) {
   if(!ready||!ab||bot.dead||bot.difficulty==='easy'||now<(bot.nextAbilityAt||0)||bot.reloadUntil>now||bot._regularMelee)return null;
   if(target.isPlayer&&(isShielded()||['parry','deflect'].includes(meleeAbilityBuff?.type)))return null;
   if(dist>Math.min(36,w.auto?34:42))return null;
-  if(ab.type==='flame_airblast'&&dist>24)return {kind:'airblast',ab};
+  if(ab.type==='flame_airblast'&&dist<ab.range)return {kind:'airblast',ab};
   if(ab.type==='buff')return {kind:'buff',ab};
   if(ab.type==='powershot')return {kind:'power',ab};
   if(/^(fanfire|fanfire_all|multishot|bulletwave)$/.test(ab.type)&&bot.botAmmo>0)return {kind:'volley',ab};
@@ -93533,7 +93829,7 @@ function tickBotMeleeAbility(bot,target,dt,now,live) {
     const item=MELEE_ITEMS.find(m=>m.id===bot.meleeId&&!m.archived),ab=item?.ability;
     const dist=Math.hypot(target.x-bot.x,target.z-bot.z);
     const guarded=target.isPlayer&&(isShielded()||['parry','deflect'].includes(meleeAbilityBuff?.type));
-    if(item&&ab&&!guarded&&hasLineOfSight(bot.x,bot.z,target.x,target.z)){
+    if(item&&ab&&!guarded&&!target._phantom&&target._sight?.visible){
       const maxHp=bot.maxHp||300;
       if(ab.type==='melee_deflect'&&now-(bot._lastHitAt||0)<1500){
         bot._deflectUntil=now+(ab.duration||1000);bot._meleeAbilityAt=now+(ab.cd||4000);
@@ -93576,6 +93872,7 @@ function tickBotMeleeAbility(bot,target,dt,now,live) {
 }
 function updateBotAI(dt,simulation=null) {
   resolveBotHitsInFlight();   // land any bot bullets whose tracer has arrived
+  if (_sightDebugOn) drawSightDebug(simulation?.now ?? Date.now());
   if (!gameBots.length) return;
   if (M4_TOWER_MAP_NAMES.has(activeMapName)) {   // the Towers are closed rooms: a bot is never outside the wall, whatever the frame rate
     const tb = getMapBoundsRect();
@@ -93605,14 +93902,14 @@ function updateBotAI(dt,simulation=null) {
     if (remoteMeshes[bot.id]?._ragdoll) continue;
     if (bot.state === 'target') continue; // range targets don't move or shoot
     if (bot._campaignCompanion) continue;
+    const sensedTarget = roundLive ? getBotTarget(bot) : null;
 
     // 🎒 Auto loadout-swap based on engagement distance (NEW)
     // < 4 m → secondary if it's a pistol/shotgun
     // 4-30 m → primary (default)
     // No melee swap yet (different fire path)
     if (bot.primaryId) {
-      const myMe = players[myId];
-      const tgtDist = myMe ? Math.hypot(bot.x - myMe.x, bot.z - myMe.z) : 999;
+      const tgtDist = sensedTarget ? Math.hypot(bot.x - sensedTarget.x, bot.z - sensedTarget.z) : 999;
       const desired = (bot.nightmare && window.NM && bot.secondaryId) ? NM.chooseSlot(bot, tgtDist, Date.now())   // 😈 whichever gun is worth more damage here, right now
                     : (tgtDist < 4 && bot.secondaryId) ? 'secondary' : 'primary';
       if (desired !== bot.activeSlot) {
@@ -93629,8 +93926,8 @@ function updateBotAI(dt,simulation=null) {
 
     // 💣 Utility usage — throw a grenade-style utility occasionally if hostile + in range
     if (bot.utilityId && bot.utilityUsesLeft > 0 && now >= (bot.nextUtilityAt || 0) && !(bot.nightmare && window.NM)) {   // (a Nightmare bot's Frag is NM.utility's: tactical, not random)
-      const myMe2 = players[myId];
-      if (myMe2 && !isDead && bot.team === 'enemy') {
+      const myMe2 = sensedTarget?.isPlayer && !sensedTarget._phantom ? sensedTarget : null;
+      if (myMe2 && !isDead && bot.team === 'enemy' && botShotClear(bot, myMe2, bot.utilityId)) {
         const d2 = Math.hypot(bot.x - myMe2.x, bot.z - myMe2.z);
         if (d2 < 14 && d2 > 4) {
           // Use frag-like (explosive) utilities — others are silently consumed
@@ -93730,13 +94027,13 @@ function updateBotAI(dt,simulation=null) {
 
     // ── Turret mode: stationary, rotates and fires only ──────────────────────
     if (bot.state === 'turret') {
-      const target = getBotTarget(bot);
+      const target = sensedTarget;
       if (target) {
         bot.rotY = Math.atan2(-(target.x - bot.x), -(target.z - bot.z));
         const dist = Math.hypot(target.x - bot.x, target.z - bot.z);
-        const targetZ = target.isPlayer ? camera.position.z : target.z;
+        const targetZ = target.z;
         // Turret fires through its slit — only needs target to be in front (not through back wall)
-        if (dist < 50 && targetZ < bot.z - 1.5 && now - bot.lastShot > 55) {
+        if (dist < 50 && targetZ < bot.z - 1.5 && now - bot.lastShot > 55 && botShotClear(bot, target, 'mg42')) {
           const tx = target.x, tz = target.z;
           {
             bot.lastShot = now;
@@ -93763,8 +94060,8 @@ function updateBotAI(dt,simulation=null) {
               }
             }
             // Visual tracer
-            const origin = new THREE.Vector3(bot.x, 1.5, bot.z);
-            const dir = new THREE.Vector3(tx - bot.x, 0, tz - bot.z).normalize();
+            const origin = botWeaponOrigin(bot);
+            const dir = target._shotPoint.clone().sub(origin).normalize();
             spawnLocalBullet(origin, dir, `trt_${bot.id}_${now}`, false, 145, 0xffcc55, 0.055, 'mg42');
           }
         }
@@ -93775,7 +94072,7 @@ function updateBotAI(dt,simulation=null) {
       continue; // skip movement block
     }
 
-    const _realTarget = getBotTarget(bot);
+    const _realTarget = sensedTarget;
     const target = (bot.nightmare && window.NM) ? NM.perceive(bot, _realTarget, now) : _realTarget;   // 😈 what it knows: the real target in line of sight, otherwise a remembered / searched point
     let moveX = 0, moveZ = 0;
     tickBotMeleeAbility(bot,target,dt,now,roundLive);
@@ -93984,6 +94281,7 @@ function updateBotAI(dt,simulation=null) {
             let nearestEnemy = null, nDist = Infinity;
             for (const ob of gameBots) {
               if (ob.dead || ob.team === bot.team || ob.id === bot.id) continue;
+              if (!bot._vision?.samples.get(ob.id)?.visible) continue;
               const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
               if (d < nDist) { nDist = d; nearestEnemy = ob; }
             }
@@ -94194,7 +94492,7 @@ function updateBotAI(dt,simulation=null) {
         if (dist > 1.8) {
           moveX = (dx / dist) * spd;
           moveZ = (dz / dist) * spd;
-        } else if (now - bot.lastShot > 750) {
+        } else if (target.isPlayer && !target._phantom && botShotClear(bot, target, 'bat') && now - bot.lastShot > 750) {
           bot.lastShot = now;
           if (bot.team === 'enemy' && !isShielded() && !isRiotShieldBlocking()) {
             const _mp = meleeAbilityBuff?.type;
@@ -94349,9 +94647,9 @@ function updateBotAI(dt,simulation=null) {
         } else {
           fireInterval = Math.max(w.fireRate, tune.fireMin) + Math.random() * tune.fireRand;
         }
-        const tx = target.isPlayer ? camera.position.x : target.x;
-        const tz = target.isPlayer ? camera.position.z : target.z;
-        const hasLOS = hasLineOfSight(bot.x, bot.z, tx, tz);
+        const tx = target.x;
+        const tz = target.z;
+        const hasLOS = !target._phantom && !!target._sight?.visible;
 
         // MEDIUM/HARD: reaction time — only "see" the target after a delay
         if (hasLOS) {
@@ -94390,8 +94688,11 @@ function updateBotAI(dt,simulation=null) {
             if(decision.kind==='volley')bot._gunAbilityVolley={weapon:w.id,left:Math.min(bot.botAmmo,ab.count||w.mag||6),delay:Math.max(30,ab.delay||w.fireRate||80),id:ab.weaponAbId||w.id};
             if(decision.kind==='airblast'){
               const dx=target.x-bot.x,dz=target.z-bot.z,length=Math.hypot(dx,dz)||1;
-              bot.kbVX=(bot.kbVX||0)+dx/length*ab.impulse;bot.kbVZ=(bot.kbVZ||0)+dz/length*ab.impulse;
-              bot.yVel=Math.max(bot.yVel||0,ab.lift);
+              const forward=new THREE.Vector3(dx/length,0,dz/length);
+              applyFlameAirImpulse(forward.clone().multiplyScalar(-ab.impulse),bot);
+              const force=forward.clone().multiplyScalar(ab.push*(.4+.6*(1-dist/ab.range)));
+              if(target.isPlayer)applyFlameAirImpulse(force,null,bot.id);
+              else if(target.botRef)applyFlameAirImpulse(force,target.botRef,bot.id);
             }
           }
         }
@@ -94405,7 +94706,7 @@ function updateBotAI(dt,simulation=null) {
         const shootRange = bot.difficulty === 'expert' ? 46 : bot.difficulty === 'hard' ? 40 : 35;
         const abilityInterval=abilityVolley?abilityVolley.delay:kiteFireInterval*(abilityBuff?.rate||1);
         if (canShoot && reactionDone && aimReady && roundLive && dist < shootRange && now - bot.lastShot > abilityInterval) {
-          if (hasLOS) {
+          if (hasLOS && botShotClear(bot, target, shotWeaponId)) {
             bot.lastShot = now;
             if(abilityPower)bot._gunAbilityPower=null;
             if(abilityVolley&&--abilityVolley.left<=0)bot._gunAbilityVolley=null;
@@ -94447,7 +94748,7 @@ function updateBotAI(dt,simulation=null) {
                                         bulletId: `bb_${now}`, killerId: bot.id, headshot: true, instakill: true });
               }
             }
-            const origin = new THREE.Vector3(bot.x, 1.5, bot.z);
+            const origin = botWeaponOrigin(bot);
             // MEDIUM/HARD: skill-based spread reduction (higher aimSkill = tighter shots)
             // This is the bot's real accuracy now, not decoration on a tracer
             // nobody measured. It was 0.06 + (dist-8)/100, which comes to 0.18
@@ -94464,14 +94765,14 @@ function updateBotAI(dt,simulation=null) {
             const slideSpread = now < (bot._slideUntil || 0) ? 0.035 : 0;
             const spread = w.movementSpread ? 0 : (spreadBase + movementSpread + jumpSpread + slideSpread + Math.max(0, dist - 28) / 1200) / Math.max(0.55, skill)*Math.max(.15,abilityPower?.spread??abilityBuff?.spread??1);
             // MEDIUM/HARD: bullet leading for player targets
-            let aimX = target.isPlayer && aimCross ? aimCross.x : tx;
-            let aimZ = target.isPlayer && aimCross ? aimCross.z : tz;
+            let aimX = (target.isPlayer && aimCross ? aimCross.x : tx) + target._shotPoint.x - tx;
+            let aimZ = (target.isPlayer && aimCross ? aimCross.z : tz) + target._shotPoint.z - tz;
             if (target.isPlayer) {
               const drift = botAimProfile(bot.nightmare ? 'nightmare' : bot.difficulty).drift * (0.55 + Math.min(1.25, dist / 34));
               aimX += (Math.random() - 0.5) * drift;
               aimZ += (Math.random() - 0.5) * drift;
             }
-            const aimDx = aimX - bot.x, aimDz = aimZ - bot.z;
+            const aimDx = aimX - origin.x, aimDz = aimZ - origin.z;
             const aimLen = Math.max(Math.hypot(aimDx, aimDz), 0.01);
             // Aim at a real height instead of firing flat. The shot used to
             // leave at y 1.5 with a token +/-0.015 of vertical wobble and no
@@ -94479,8 +94780,8 @@ function updateBotAI(dt,simulation=null) {
             // decided whether it hit. Now the bullet IS the hit, so it has to
             // be aimed: at STANDING chest height above your feet, which is why
             // ducking still works -- crouch and the shot passes over you.
-            let aimUpY = 1.25;
-            if (target.isPlayer) {
+            let aimUpY = target._shotPoint.y - origin.y;
+            if (target.isPlayer && target._shotPoint === target._sight.points[1]) {
               const pEye = window._crouchEye || 1.65;
               const pFeet = camera.position.y - pEye;
               // It follows your duck, but only partly, and better bots follow it
@@ -94491,11 +94792,6 @@ function updateBotAI(dt,simulation=null) {
               const pCrouch = Math.max(0, Math.min(1, (1.65 - pEye) / 0.95));
               const track = Math.min(0.62, 0.20 + skill * 0.26);
               aimUpY = (pFeet + 1.25 - pCrouch * 0.55 * track) - origin.y;
-            } else if (target.botRef) {
-              aimUpY = 1.1 - origin.y;
-            } else if (target.humanRef) {
-              // another real player (#48): their reported eye height, less a little — the chest
-              aimUpY = ((target.humanRef.y ?? 1.65) - 0.45) - origin.y;
             }
             const vErr = (Math.random() - 0.5) * spread * 0.9;
             const dir = new THREE.Vector3(
@@ -96999,7 +97295,7 @@ const ADMIN_CHEAT_LABELS = {
 };
 const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;nuke ;heal ;refill ;win ;builder ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
 let serverUnlimitedMatchTime = false;
-function adminInfiniteAmmoActive() { return !!(currentUser?.isAdmin && adminCheats.infiniteAmmo); }
+function adminInfiniteAmmoActive() { return !!(currentUser?.isAdmin && adminCheats.infiniteAmmo && match?.type !== 'range'); }
 function matchTimeUnlimited() { return serverUnlimitedMatchTime || !!(currentUser?.isAdmin && adminCheats.unlimitedTime); }
 function syncAdminTestSettings() {
   if (currentUser?.isAdmin) socket.emit('adminTestSettings', { infiniteAmmo:!!adminCheats.infiniteAmmo, unlimitedTime:!!adminCheats.unlimitedTime });
@@ -99134,13 +99430,12 @@ function selectMode(modeId) {
     startLoop();
     showFloatingSettingsButton(true);
   } else if (modeId === 'range' || modeId === 'aim_trainer') {
-    // Shooting range / aim trainer: skip loadout, give infinite ammo on all weapons
+    // Shooting range / aim trainer: keep the kit and use each weapon's normal ammo limits.
     if (!loadoutReady()) {          // keep a kit that was picked; never invent one with two primaries (indices 0 and 1)
       const d = defaultLoadoutIdx();
       selectedPrimaryIdx = d.p; selectedSecondaryIdx = d.s; selectedMeleeIdx = d.m; selectedSupportIdx = d.u;
     }
-    // Infinite ammo for all weapons
-    weaponAmmo.forEach((_, idx) => { weaponAmmo[idx] = { ammo: 999999, reserve: 999999 }; });
+    resetRangeAmmo();
     activeSlot = 'primary';
     weaponModels.forEach(m => m.visible = false);
     meleeModels.forEach(m  => m.visible = false);
@@ -99482,7 +99777,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
     }
     const blackout=window.PVP_BLACKOUT?.definitions.find(s=>s.targetItem===id);
     if(blackout)sections.push(section('BLACKOUT', '', [cell({name:blackout.name,rarity:'legendary',bg:swatchBg(blackout),on:own===blackout.id,note:wrapUnlocked(blackout.id)?'OWNED':'2,500 donuts',run:()=>{window.PVP_BLACKOUT.open(id);return false;}})]));
-    const ownPaint = kind === 'gun' && (() => { const sk = gunStatSkinFor(id); return sk && sk.body != null; })();
+    const ownPaint = kind === 'gun' && !WEAPON_SKINS_BY_ID[wrapIdFor(id)]?.glassFinish && (() => { const sk = gunStatSkinFor(id); return sk && sk.body != null; })();
     sections.push(section('WRAP', 'This weapon\'s own wrap: every weapon can wear a different one at the same time.'
       + (ownPaint ? ' <span style="color:#ffb347;">This gun\'s skin has its own paint, so the wrap will not show until you pick STOCK above.</span>' : ''), wraps));
     sections.push(section('SHOP WRAPS', 'Bought with donuts once; every weapon can wear them.', WEAPON_SKINS.filter(s => s.shopWrap).map(s => {
@@ -99759,7 +100054,7 @@ function openWeaponSkinsPanel() {
     <div style="font-size:12px;letter-spacing:2px;color:#ffdd88;margin:20px 0 6px;border-top:1px solid #6a5520;padding-top:14px;">🎨 WEAPON WRAPS <button id="ws-pixelizer" style="margin-left:10px;padding:4px 8px;background:#2a1030;color:#ff99dd;border:1px solid #ff66cc;border-radius:4px;cursor:pointer;font-family:inherit;font-size:10px;letter-spacing:1px;">🎨 PAINT YOUR OWN</button></div>
     <div style="font-size:10px;color:#aa9966;margin-bottom:12px;line-height:1.4;">One pick here applies to every gun, melee and utility (to give ONE weapon its own, pick it in the loadout and press SKINS). Country themes use real national flags; the German theme is the Iron Cross military mark (no Nazi imagery).</div>
     <button id="blackout-open" type="button" style="min-height:44px;padding:10px 16px;background:#171a1e;border:1px solid #d21d38;color:#eee;border-radius:4px;cursor:pointer;">BLACKOUT COLLECTION</button>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">${WEAPON_SKINS.filter(s => !s.blackout && !s.shopWrap && !s.contract && !s.prestige && (!s.approvedBy || wrapUnlocked(s.id))).map(swatch).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;">${WEAPON_SKINS.filter(s => !s.blackout && !s.shopWrap && !s.contract && !s.prestige && (!s.approvedBy || wrapUnlocked(s.id))).map(swatch).join('')}</div>
     <div style="font-size:12px;color:#ffdd88;margin:20px 0 6px;">PRESTIGE WRAPS</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;">${WEAPON_SKINS.filter(s => s.prestige).map(swatch).join('')}</div>
     <div style="font-size:10px;color:#9a8aa8;margin:8px 0 2px;line-height:1.45;">🔒 A wrap you paint yourself is a draft: send it for approval in the pixelizer, and once an admin has said yes it is yours to use and everyone sees it on your gun.

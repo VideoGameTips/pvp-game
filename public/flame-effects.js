@@ -1,6 +1,7 @@
 (() => {
   'use strict';
-  const jets=new Map(),burns=new Map(),contacts=new Map();
+  const jets=new Map(),burns=new Map(),contacts=new Map(),gusts=[];
+  let gustGeometry=null;
   let geometry=null;
   function material(){
     return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
@@ -37,6 +38,7 @@
     if(!state)return false;contacts.set(id,state);show(id);return true;
   }
   function clear(){for(const f of jets.values()){f.mesh.removeFromParent();f.mesh.material.dispose();}jets.clear();
+    for(const g of gusts){g.mesh.removeFromParent();g.mat.dispose();}gusts.length=0;
     for(const id of burns.keys())removeBurn(id);contacts.clear();}
   function scorch(mesh){
     const fx=new THREE.Group();fx.name='burning-scorch';
@@ -53,6 +55,10 @@
   }
   function step(){
     const now=Date.now(),clock=performance.now();
+    for(let i=gusts.length-1;i>=0;i--){const g=gusts[i],t=(clock-g.born)/260;
+      if(t>=1||g.epoch!==matchEpoch){g.mesh.removeFromParent();g.mat.dispose();gusts.splice(i,1);continue;}
+      g.mesh.position.copy(g.origin).addScaledVector(g.dir,.5+t*8.5);g.mesh.scale.set(1+t*4,1,1+t*4);g.mat.opacity=.55*(1-t)*(1-t);
+    }
     for(const bot of gameBots)if(!bot.dead&&bot._fireUntil>now)show(bot.id,bot._fireUntil-now);
     for(const [id,d] of Object.entries(_dotTargets))if(d.weaponId==='flame_burn'&&d.until>now)show(id,d.until-now);
     for(const [key,f] of jets){
@@ -91,7 +97,16 @@
     }
   }
   let connected=false;
-  function update(){if(!connected){socket.on('flameExposure',d=>show(d.targetId,d.duration));connected=true;}step();}
+  function update(){if(!connected){socket.on('flameExposure',d=>show(d.targetId,d.duration));
+    socket.on('flameAirPuff',d=>{if([d.x,d.y,d.z,d.dx,d.dy,d.dz].every(Number.isFinite))airBlast(new THREE.Vector3(d.x,d.y,d.z),new THREE.Vector3(d.dx,d.dy,d.dz));});connected=true;}step();}
+  function airBlast(origin,dir){
+    if(window.PVP_BATTLE_SIM?.lowEffects)return;
+    gustGeometry ||= new THREE.PlaneGeometry(.055,.9);
+    const mesh=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:0xd0ecff,transparent:true,opacity:.55,depthWrite:false,side:THREE.DoubleSide});
+    for(let i=0;i<8;i++){const m=new THREE.Mesh(gustGeometry,mat),a=i*Math.PI/4;m.position.set(Math.cos(a)*.12,0,Math.sin(a)*.12);m.rotation.y=a;mesh.add(m);}
+    mesh.name='air-blast-pressure';mesh.position.copy(origin);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());scene.add(mesh);
+    gusts.push({mesh,mat,origin:origin.clone(),dir:dir.clone().normalize(),born:performance.now(),epoch:matchEpoch});
+  }
   function tongue(width,height,phase){
     const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
       uniforms:{time:{value:phase},fade:{value:.8},phase:{value:phase}},
@@ -118,5 +133,5 @@
     f.scale.y=.65+.45*(1+Math.sin(now*.011+n*2.3));f.rotation.z=.16*Math.sin(now*.007+n);
     f.material.uniforms.time.value=now*.001;f.material.uniforms.fade.value=fade;}}
   function douse(id){const had=contacts.has(id)||burns.has(id);contacts.delete(id);removeBurn(id);return had;}
-  window.PVP_FLAMES={spray,show,contact,clear,update,ground,groundStep,douse};
+  window.PVP_FLAMES={spray,show,contact,clear,update,ground,groundStep,douse,airBlast};
 })();

@@ -278,10 +278,10 @@
   function target(bot){
     if(state.phase!=='running')return null;
     const cached=unitBots.get(bot.currentTargetId);
-    if(cached&&!cached.dead&&cached.team!==bot.team&&clock<(bot._simTargetUntil||0))return {x:cached.x,z:cached.z,isPlayer:false,botRef:cached};
+    if(cached&&!cached.dead&&cached.team!==bot.team&&clock<(bot._simTargetUntil||0)&&botCandidateSight(bot,{x:cached.x,z:cached.z,botRef:cached})?.visible)return {x:cached.x,z:cached.z,isPlayer:false,botRef:cached};
     let best=null,distance=Infinity;for(const other of gameBots){if(other.dead||other.team===bot.team)continue;const d=Math.hypot(other.x-bot.x,other.z-bot.z);
       const obscured=d>4&&effects.some(fx=>{if(fx.u.id!=='smoke')return false;const dx=other.x-bot.x,dz=other.z-bot.z,t=THREE.MathUtils.clamp(((fx.point.x-bot.x)*dx+(fx.point.z-bot.z)*dz)/Math.max(.01,d*d),0,1);return Math.hypot(bot.x+dx*t-fx.point.x,bot.z+dz*t-fx.point.z)<fx.radius;});
-      if(!obscured&&d<distance){distance=d;best=other;}}
+      if(!obscured&&d<distance&&botCandidateSight(bot,{x:other.x,z:other.z,botRef:other})?.visible){distance=d;best=other;}}
     bot.currentTargetId=best?.id||null;bot._simTargetUntil=clock+180+(bot._simUnit%7)*15;return best?{x:best.x,z:best.z,isPlayer:false,botRef:best}:null;
   }
   function damage(victim,attacker,amount,id){
@@ -310,7 +310,8 @@
     return amount;
   }
   function gunShot(bot,enemy,item,id,amount){
-    const origin=new THREE.Vector3(bot.x,(bot.y||0)+1.4,bot.z),end=new THREE.Vector3(enemy.x,(enemy.y||0)+1.2,enemy.z);
+    const target=getBotTarget(bot);if(target?.botRef!==enemy||!botShotClear(bot,target,id))return;
+    const origin=botWeaponOrigin(bot),end=target._shotPoint.clone();
     spawnLocalBullet(origin,end.sub(origin).normalize(),'sim_'+bot.id+'_'+clock,false,item.bulletSpeed||120,item.bulletColor||0xffbb66,item.bulletSize||.05,id,id==='flamethrower'?{botId:bot.id,visualOnly:true}:{});
     playWeaponSound(item.id,{baseWeapon:item,remote:true,position:origin});damage(enemy,bot,amount,id);
   }
@@ -444,14 +445,14 @@
       if(clock<(bot._simRapidUntil||0))bot.lastShot-=dt*1000;
       if(clock<(bot._simBuff?.until||0))bot.lastShot-=dt*1000*(1/(bot._simBuff.rate||1)-1);
       if(bot._simHeal&&clock>=bot._simHeal.end){bot.hp=Math.min(bot.maxHp,bot.hp+bot._simHeal.amount);bot._simHeal=null;}
-      const enemy=target(bot)?.botRef,item=weapon(bot.weaponId);if(!enemy||!item)continue;
+      const sensed=getBotTarget(bot),enemy=sensed?.botRef,item=weapon(bot.weaponId);if(!enemy||!item)continue;
       if(bot._stunUntil>now()||bot._flashBlindUntil>now())continue;
       const d=Math.hypot(enemy.x-bot.x,enemy.z-bot.z),isMelee=!!melee(item.id);
       useUtility(bot,enemy);
       if(bot._simHeal)continue;
       if(bot._simVolley&&clock>=bot._simVolley.next){
         const v=bot._simVolley;
-        if(bot.botAmmo>0&&hasLineOfSight(bot.x,bot.z,enemy.x,enemy.z)){
+        if(bot.botAmmo>0&&botShotClear(bot,sensed,v.id)){
           gunShot(bot,enemy,item,v.id,v.damage);bot.botAmmo--;v.left--;v.next=clock+v.delay;
         }else v.left=0;
         if(v.left<=0)bot._simVolley=null;

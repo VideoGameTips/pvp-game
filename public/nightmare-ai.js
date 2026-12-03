@@ -16,8 +16,8 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const T = () => (typeof BOT_DIFFICULTY_TUNING !== 'undefined' && BOT_DIFFICULTY_TUNING.nightmare) || { fireMin: 330, fireRand: 170, reloadMin: 650, reloadRand: 200 };
   const A = bot => bot._nm2 || (bot._nm2 = { mem: null, search: null, plan: null, hist: [], spots: [], flips: 0, flipAt: 0, last: { x: bot.x, z: bot.z, t: Date.now() }, style: {}, slotAt: 0, utilAt: 0, seen: {} });
-  const realOf = t => (t && t._phantom) ? t._real : t;
-  const posOf = t => t.isPlayer ? { x: camera.position.x, z: camera.position.z } : { x: t.x, z: t.z };
+  const realOf = t => t?._real || t;
+  const posOf = t => ({ x: t.x, z: t.z });
 
   // ── 1. weapons: what is this gun worth, here, against someone who moves? ──
   // Expected damage per second at `dist`: damage x pellets x range falloff x the chance the round meets a body (spread, and the lead a moving target costs) x the gun's real
@@ -89,14 +89,14 @@
   NM.perceive = function (bot, real, now) {
     if (!real || (!real.isPlayer && !real.botRef)) return real;
     const S = A(bot), p = posOf(real), d = Math.hypot(p.x - bot.x, p.z - bot.z);
-    if (!(d < 95) || hasLineOfSight(bot.x, bot.z, p.x, p.z)) {                       // seen (or too far to care: the old logic handles that)
+    if (real._sight?.visible && !real._phantom) {
       const m = S.mem;
       if (m && now - m.t < 900 && now > m.t) { const dt = (now - m.t) / 1000; m.vx = (p.x - m.x) / dt * 0.6 + m.vx * 0.4; m.vz = (p.z - m.z) / dt * 0.6 + m.vz * 0.4; }
       S.mem = Object.assign(S.mem || { vx: 0, vz: 0 }, { x: p.x, z: p.z, t: now }); S.search = null;
       sample(bot, real, now); observe(bot, real, now);
       return real;
     }
-    if (!S.mem) S.mem = { x: p.x, z: p.z, vx: 0, vz: 0, t: now - 2500 };           // round start: it knows roughly where the other side spawns
+    if (!S.mem) return null;
     const m = S.mem;
     if (typeof lastShot === 'number' && now - lastShot < 350 && d < 42 && real.isPlayer && now - (S.heardAt || 0) > 700) {   // a shot within earshot: roughly where
       S.heardAt = now; m.x = p.x + (Math.random() - 0.5) * 9; m.z = p.z + (Math.random() - 0.5) * 9; m.t = now - 400; m.vx *= 0.3; m.vz *= 0.3; S.search = null;
@@ -188,7 +188,7 @@
     const S = A(bot), now = ctx.now, dt = ctx.dt, real = realOf(target); if (!real) return mv;
     let { x: mx, z: mz } = mv;
     const rp = posOf(real), dxr = rp.x - bot.x, dzr = rp.z - bot.z, dist = Math.hypot(dxr, dzr) || 1, ux = dxr / dist, uz = dzr / dist;
-    const hasLOS = !target._phantom && hasLineOfSight(bot.x, bot.z, rp.x, rp.z);
+    const hasLOS = !target._phantom && !!target._sight?.visible;
     // never stuck: under half a metre in 1.3 s while it wants to move
     if (now - S.last.t > 1300) {
       const moved = Math.hypot(bot.x - S.last.x, bot.z - S.last.z);
@@ -349,7 +349,7 @@
     if (!bot.utilityId || isDead || bot.dead) return;
     const util = SUPPORT_ITEMS.find(u => u.id === bot.utilityId); if (!util || uses(bot, util) <= 0 || now < (S.utilAt || 0)) return;
     const maxHp = bot.maxHp || 300, rp = real ? posOf(real) : null, dist = rp ? Math.hypot(bot.x - rp.x, bot.z - rp.z) : 999;
-    const hasLOS = !!rp && !blind && hasLineOfSight(bot.x, bot.z, rp.x, rp.z);
+    const hasLOS = !!rp && !blind && !!target._sight?.visible;
     const use = (cd) => { S.uses[util.id]--; S.utilAt = now + cd; bot.utilityUsesLeft = Math.max(0, S.uses[util.id]); };
     // 💣 explosives
     if (EXPLOSIVE.has(util.id)) {

@@ -577,7 +577,7 @@ for (const id of Object.keys(WEAPON_COSTS)) {
 // (gotcha #4) -- pulled from the shop, and from chest/wheel reward pools
 // below, but still a valid purchase for anyone who already owns one.
 const ARCHIVED_ITEM_IDS = new Set([
-  'confetti_cannon', 'rubber_duck',   // retired: nobody used them
+  'confetti_cannon',   // retired: nobody used it
   'm1_garand',   // merged into the Lever Rifle
   'machine_revolver',
   'bazooka',
@@ -2153,13 +2153,11 @@ MAP_IDS.push(...V1_MAP_IDS);
 // 🆕 The maps are being remade: every older map is archived and every normal mode plays these (mirrors public/game.js).
 const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard', 'trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];
 MAP_IDS.push(...NEW_MAP_IDS);
-// 🧱 The grid pack (public/grid-pack.js): 3v3's own twenty-four, the six concept maps, and what only 5v5 is dealt (the three small
-// maps built earlier join it). Same ids in the same order as the client.
-const THREE_NEW_MAP_IDS = ['v3_skydock', 'v3_observatory', 'v3_cliffside', 'v3_orbital', 'v3_canal', 'v3_tundra', 'v3_harbor', 'v3_citadel', 'v3_skybridge', 'v3_vertex', 'v3_trainyard', 'v3_ruins', 'v3_factory', 'v3_depot', 'v3_datacenter', 'v3_overgrowth', 'v3_market', 'v3_garden', 'v3_biolab', 'v3_temple', 'v3_icecavern', 'v3_warehouse', 'v3_sublevel', 'v3_metro'];
+// The grid pack keeps the six concept maps and the 5v5-specific maps.
 const CONCEPT_PACK_IDS = ['dockyard', 'summit', 'neon_core', 'ruins', 'orbital', 'wasteland'];
 const FIVE_NEW_MAP_IDS = [...V1_MAP_IDS, 'neon_core', 'orbital'];
-NEW_MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
-MAP_IDS.push(...THREE_NEW_MAP_IDS, ...CONCEPT_PACK_IDS);
+NEW_MAP_IDS.push(...CONCEPT_PACK_IDS);
+MAP_IDS.push(...CONCEPT_PACK_IDS);
 NEW_MAP_IDS.push(...V1_MAP_IDS);
 NEW_MAP_IDS.push('gridlocked'); MAP_IDS.push('gridlocked');   // the hex pillar map (public/hex-pillars.js), dealt like the other regular maps
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
@@ -2173,7 +2171,7 @@ function mapPoolFor(mode) {
   // Mirrors public/game.js mapPoolForMode.
   const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'neon_core', 'ruins', 'wasteland'];   // 10v10's own maps
   if (mode === '10v10') return big;
-  const rest = NEW_MAP_IDS.filter(m => !big.includes(m) && !THREE_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
+  const rest = NEW_MAP_IDS.filter(m => !big.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
   if (mode === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);
   // 1v1, 2v2 and 3v3 share one pool: the main maps and the 3v3 pack together (Andy). Mirrors public/game.js.
   return (mode === '1v1' || mode === '2v2' || mode === '3v3') ? rest.concat(NEW_MAP_IDS.filter(m => /^v3_/.test(m))) : rest;
@@ -2867,6 +2865,7 @@ function movePlayerToMatch(socketId, newMatchId) {
   p._harpoons?.clear();
   delete p._javelinFlight;
   delete p._fissionFlight;
+  delete p._flameBlastAt;
   // 1. Their bots stay behind — deleted, not carried. Bots belong to the match they
   //    were spawned for and the client sends spawnBots again for every match it
   //    starts, so carrying them only ever brought frozen bodies along: Lobby 13's
@@ -3512,6 +3511,25 @@ io.on('connection', (socket) => {
     emitToMatch(p.matchId,'mapStructureState',{mapName:state.mapName,round:state.round,hp:{[id]:state.hp[id]}});
   });
 
+  socket.on('flameAirBlast', data=>{
+    const p=players[socket.id],now=Date.now();
+    if(!p||p.dead||p.weaponId!=='flamethrower'||p.matchId==='lobby'||p.matchId===HUB_MATCH||!data||
+      ![data.dx,data.dy,data.dz].every(Number.isFinite)||!Array.isArray(data.targets)||data.targets.length>64||now-(p._flameBlastAt||0)<4000)return;
+    const length=Math.hypot(data.dx,data.dy,data.dz);if(length<.9||length>1.1)return;
+    p._flameBlastAt=now;
+    const dx=data.dx/length,dy=data.dy/length,dz=data.dz/length;
+    for(const id of new Set(data.targets)){
+      const target=players[id];
+      if(!target||target===p||target.dead||target.matchId!==p.matchId||blocksFriendlyFire(p,target))continue;
+      const x=target.x-p.x,y=(target.y||0)-(p.y||0),z=target.z-p.z,dist=Math.hypot(x,y,z);
+      if(dist<.05||dist>9.75||(x*dx+y*dy+z*dz)/dist<.55)continue;
+      const force=28*(.4+.6*Math.max(0,1-dist/9));
+      io.to(target.isBot?target.ownerId:target.id).emit('airBlasted',{
+        ...(target.isBot?{botId:target.id}:{}),shooterId:p.id,flameImpulse:{x:dx*force,y:dy*force,z:dz*force}});
+    }
+    emitToMatchExcept(p.matchId,p.id,'flameAirPuff',{x:p.x,y:p.y,z:p.z,dx,dy,dz});
+  });
+
   socket.on('airBlast', (data) => {
     const shooter = players[socket.id];
     const target = players[String(data?.targetId || '')];
@@ -3820,6 +3838,7 @@ io.on('connection', (socket) => {
     p._harpoons?.clear();
     delete p._javelinFlight;
     delete p._fissionFlight;
+    delete p._flameBlastAt;
     p._omegaSpent=false;p._omegaPermit=0;
     const s = nextSpawn();
     const x = data.x != null ? Number(data.x) : s.x;
@@ -3838,6 +3857,7 @@ io.on('connection', (socket) => {
     p._harpoons?.clear();
     delete p._javelinFlight;
     delete p._fissionFlight;
+    delete p._flameBlastAt;
     p._omegaSpent=false;p._omegaPermit=0;
     const x = data.x != null ? Number(data.x) : p.x;
     const z = data.z != null ? Number(data.z) : p.z;
