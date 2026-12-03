@@ -55275,6 +55275,7 @@ function makePlayerMesh(name, isBot = false, team = 'enemy', skinId = 'default',
     wristL: armWrists[0], wristR: armWrists[1],
     handL: hands[0], handR: hands[1],
     head, torso, neck, pelvis, gripR, gearBody,
+    legHalf: sharp ? Q.ld / 2 : 0,                             // (half the depth of a box leg: its corner reaches the floor before a boot would)
     // (for emotes: elbow to the end of the arm, half the chest's and head's depth, and where the head turns from)
     foreReach: sharp ? B.elbow - (Q.torsoTop - Q.ah) : B.foreArm + B.handH * 0.6,
     halfDepth: sharp ? Q.td / 2 : B.chestD / 2, headHalf: sharp ? Q.head / 2 : B.headHalfD, headPivot: sharp ? Q.torsoTop : B.torsoTop,
@@ -55550,7 +55551,106 @@ function clearSlideHead(rig, weight) {
                 + axis.z * (axis.z >= 0 ? box.min.z : box.max.z) * head.scale.z;
   const gap = _slideChestUp.dot(head.position) - _slideChestUp.dot(torso.position)
             + closest - torso.geometry.boundingBox.max.y * torso.scale.y;
-  if (gap < 0) head.position.addScaledVector(_slideChestUp, -gap * Math.min(1, weight * 2));
+  const TUCK = 0.075;                                                   // (the chin may settle that far into the collar: an upright head on a laid-back chest otherwise hangs off one corner)
+  if (gap < -TUCK) {
+    const by = (-gap - TUCK) * Math.min(1, weight * 2);
+    head.position.addScaledVector(_slideChestUp, by); if (rig.neck) rig.neck.position.addScaledVector(_slideChestUp, by);
+    rig.hitHeadOff = head.position.y; rig.hitHeadZ = head.position.z;     // the bullet sphere goes where the skull is drawn
+  }
+}
+
+// ── 🏃 Walk, run and slide, off Andy's V2 sheets ────────────────────────────
+// A gait is one full stride (two steps) in eight keys, for one leg and the arm on the same side; the other side is half a stride behind.
+//   hip    - forward, + back          knee   how far the shin folds back        sole  the boot's pitch against the floor (+ toe down)
+//   arm    - forward, + back          elbow  - folds the forearm forward        air   (run) how high the hips ride when the feet are off the floor
+// WALK, the sheet's trot: contact, down, passing, up, then the same on the other leg. Shorter stride, upright, easy arm swing.
+const GAIT_WALK = {
+  hip:   [-0.52, -0.38,  0.00,  0.22,  0.52,  0.32,  0.02, -0.28],
+  knee:  [ 0.05,  0.52,  0.05,  0.03,  0.22,  0.72,  0.95,  0.95],
+  sole:  [-0.26,  0.00,  0.00,  0.00,  0.30,  0.48,  0.22,  0.00],
+  arm:   [ 0.52,  0.40,  0.02, -0.34, -0.52, -0.40,  0.00,  0.36],
+  elbow: [-0.26, -0.30, -0.34, -0.52, -0.68, -0.56, -0.38, -0.30],
+  stride: 2.6, lean: 0.09, head: 0.02,
+};
+// RUN, the sheet's sprint: land, pass, push off, fly (the long split), then the heel kicks up behind and the knee drives through. Thrown forward, elbows bent and pumping.
+const GAIT_RUN = {
+  hip:   [-0.60, -0.08,  0.50,  0.98,  0.60, -0.20, -0.95, -1.15],
+  knee:  [ 0.42,  0.52,  0.28,  0.70,  1.80,  1.90,  1.35,  0.32],
+  sole:  [-0.08,  0.00,  0.42,  0.62,  0.55,  0.30,  0.00, -0.24],
+  arm:   [ 0.80,  0.28, -0.40, -0.78, -0.60,  0.00,  0.72,  1.08],
+  elbow: [-1.40, -1.28, -1.42, -1.62, -1.60, -1.42, -1.28, -1.20],
+  air:   [-0.085, -0.100, -0.040,  0.050, -0.085, -0.100, -0.040,  0.050],
+  stride: 4.3, lean: 0.38, head: 0.09,
+};
+// A smooth loop through the keys (t: 0..1 round the stride).
+function gaitKey(row, t) {
+  const n = row.length, x = (t - Math.floor(t)) * n, i = Math.floor(x) % n, f = x - Math.floor(x);
+  const a = row[(i + n - 1) % n], b = row[i], c = row[(i + 1) % n], d = row[(i + 2) % n];
+  return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+}
+function gaitPose(t, run) {
+  const out = {};
+  for (const k of ['hip', 'knee', 'sole', 'arm', 'elbow']) { const w = gaitKey(GAIT_WALK[k], t); out[k] = w + (gaitKey(GAIT_RUN[k], t) - w) * run; }
+  return out;
+}
+// SLIDE, the sheet's ten frames: run -> lower -> lean back -> down on the floor (held for as long as the slide lasts) -> sit up -> recover -> stand.
+// Poses at a third, two thirds and all the way in, one set going down and one coming back up.
+const SLIDE_IN_S = 0.19, SLIDE_OUT_S = 0.24;
+const SLIDE_POSES = {
+  down: [
+    { hipL: -0.85, hipR:  0.15, kneeL: 0.55, kneeR: 1.20, soleL:  0.00, soleR:  0.20, torso:  0.14, head:  0.05 },   // lower
+    { hipL: -1.35, hipR: -1.20, kneeL: 0.22, kneeR: 0.92, soleL: -0.75, soleR: -0.25, torso: -0.55, head: -0.24 },   // lean back
+    { hipL: -1.47, hipR: -1.80, kneeL: 0.04, kneeR: 0.52, soleL: -1.30, soleR: -1.16, torso: -1.02, head: -0.36 },   // the slide
+  ],
+  up: [
+    { hipL: -0.88, hipR:  0.30, kneeL: 1.30, kneeR: 1.35, soleL:  0.00, soleR:  0.30, torso:  0.46, head:  0.12 },   // recover
+    { hipL: -1.30, hipR: -1.55, kneeL: 0.38, kneeR: 1.10, soleL: -0.80, soleR: -0.45, torso: -0.55, head: -0.18 },   // the end of the slide
+    { hipL: -1.47, hipR: -1.80, kneeL: 0.04, kneeR: 0.52, soleL: -1.30, soleR: -1.16, torso: -1.02, head: -0.36 },
+  ],
+};
+function slidePose(amount, rising) {
+  const keys = SLIDE_POSES[rising ? 'down' : 'up'], x = Math.max(1, Math.min(3, amount * 3)), i = Math.min(1, Math.floor(x) - 1), f = x - 1 - i;
+  const a = keys[i], b = keys[i + 1], out = {};
+  for (const k in a) out[k] = a[k] + (b[k] - a[k]) * f;
+  return out;
+}
+// 💨 What a slide throws up: dust off the heels and sparks off the hand on the floor. A small pool of bits, shared by everyone, made on first use.
+const SLIDE_FX = { list: [], next: 0, max: 48 };
+function slideFxBit(spark) {
+  let b = SLIDE_FX.list[SLIDE_FX.next];
+  if (!b) {
+    b = SLIDE_FX.list[SLIDE_FX.next] = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    b.userData.noSmooth = true; b.raycast = () => {};
+  }
+  SLIDE_FX.next = (SLIDE_FX.next + 1) % SLIDE_FX.max;
+  b.material.color.setHex(spark ? (Math.random() < 0.5 ? 0xffd27a : 0xff9a3c) : 0xc9cede);
+  b.material.blending = spark ? THREE.AdditiveBlending : THREE.NormalBlending;
+  if (!b.parent) scene.add(b);
+  return b;
+}
+function emitSlideFx(at, spark, vx, vz) {
+  if (typeof scene === 'undefined' || !scene || window.PVP_BATTLE_SIM?.lowEffects) return;
+  const b = slideFxBit(spark), life = spark ? 0.18 + Math.random() * 0.14 : 0.42 + Math.random() * 0.2, size = spark ? 0.018 : 0.038 + Math.random() * 0.032;
+  b.position.set(at.x + (Math.random() - 0.5) * 0.14, at.y + 0.04, at.z + (Math.random() - 0.5) * 0.14);
+  b.scale.setScalar(size); b.visible = true;
+  Object.assign(b.userData, { born: performance.now(), life: life * 1000, size, spark,
+    vx: vx * (spark ? -0.35 : -0.12) + (Math.random() - 0.5) * (spark ? 2.2 : 0.5), vy: spark ? 0.8 + Math.random() * 1.8 : 0.25 + Math.random() * 0.35, vz: vz * (spark ? -0.35 : -0.12) + (Math.random() - 0.5) * (spark ? 2.2 : 0.5), at: performance.now() });
+  if (!SLIDE_FX.running) { SLIDE_FX.running = true; requestAnimationFrame(updateSlideFx); }
+}
+function updateSlideFx() {
+  const now = performance.now(); let live = 0;
+  for (const b of SLIDE_FX.list) {
+    if (!b || !b.visible) continue;
+    const u = b.userData, age = (now - u.born) / u.life, dt = Math.min(0.05, (now - u.at) / 1000); u.at = now;
+    if (!(age < 1)) { b.visible = false; continue; }
+    live++;
+    if (u.spark) u.vy -= 9 * dt;
+    b.position.x += u.vx * dt; b.position.y += u.vy * dt; b.position.z += u.vz * dt;
+    b.scale.setScalar(u.size * (u.spark ? 1 - age * 0.6 : 1 + age * 1.5));
+    b.material.opacity = (u.spark ? 1 : 0.40) * (1 - age);
+  }
+  SLIDE_FX.running = live > 0;
+  if (live) requestAnimationFrame(updateSlideFx);
 }
 
 function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarget = 0, aimPitch = 0, reloadT = -1) {
@@ -55569,6 +55669,10 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   rig.speedSmooth += (speed - rig.speedSmooth) * Math.min(1, dt * 12);
   const moving = rig.speedSmooth > 0.6;
   const run = clamp01((rig.speedSmooth - 3.5) / 7.5);
+  // Walk or run: a trot up to about 4 m/s, a sprint from 6.5 (the ordinary pace in a match is 7.3).
+  if (rig.rw === undefined) rig.rw = 0;
+  rig.rw += (clamp01((rig.speedSmooth - 4.2) / 2.2) - rig.rw) * Math.min(1, dt * 8);
+  const rw = rig.rw;
 
   // Advance phase by distance travelled so stride length stays natural.
   // ×1.6 (it was ×2.75, and ×5.5 before that) so the LEG GRAPHIC swings slower than the
@@ -55584,7 +55688,10 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   // neither — holds the last direction instead of chattering between the two.
   const along = dist > 0 ? (dx * Math.sin(mesh.rotation.y) + dz * Math.cos(mesh.rotation.y)) / dist : 0;
   if (Math.abs(along) > 0.35) rig.gaitDir = along > 0 ? 1 : -1;
-  rig.phase += dist * 1.6 * (rig.gaitStride ?? 1) * (rig.gaitDir ?? 1);
+  const strideM = GAIT_WALK.stride + (GAIT_RUN.stride - GAIT_WALK.stride) * rw;     // metres a full stride covers: the legs turn over by distance, so the feet do not skate
+  rig.phase += dist * (Math.PI * 2 / strideM) * (rig.gaitStride ?? 1) * (rig.gaitDir ?? 1);
+  if (rig.fwd === undefined) rig.fwd = 1;
+  rig.fwd += (((rig.gaitDir ?? 1) > 0 ? 1 : 0) - rig.fwd) * Math.min(1, dt * 6);       // (backing away, nobody throws their chest forward)
   if (!moving) {
     // Standing still clears the direction latch. Without this, "back-pedal out
     // of a fight, then circle-strafe" left the legs cycling in reverse for every
@@ -55612,8 +55719,10 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   const effCrouch  = Math.max(baseCrouch, moveCrouch);
   rig.crouch += (effCrouch - rig.crouch) * Math.min(1, dt * 8);
   const crouch = rig.crouch;
+  // The slide runs on a clock, not an ease: down in 0.19 s and back up in 0.24, through the sheet's poses.
   if (rig.slide === undefined) rig.slide = 0;
-  rig.slide += (slideTarget - rig.slide) * Math.min(1, dt * 14);
+  if (slideTarget > rig.slide) { rig.slide = Math.min(slideTarget, rig.slide + dt / SLIDE_IN_S); rig.slideRising = true; }
+  else if (slideTarget < rig.slide) { rig.slide = Math.max(slideTarget, rig.slide - dt / SLIDE_OUT_S); rig.slideRising = false; }
   const slide = rig.slide;
   if (rig.jump === undefined) rig.jump = 0;
   rig.jump += (clamp01(jumpTarget || 0) - rig.jump) * Math.min(1, dt * 12);
@@ -55802,14 +55911,11 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     // The arms hang off the chest, so a chest laid back by SLIDE_BACK carries them with it: an armed body adds the
     // difference back so the gun still points where it did (the old slide had the chest at -0.40), and a body with
     // empty hands props itself on them behind its hips.
-    const SLIDE_BACK = -1.30, SLIDE_GUN_FIX = -0.40 - SLIDE_BACK;     // (lying back further now: the arms of an armed body make up the difference)
-    const armLT = rig.holdsGun ? SUP.x - 0.16 * sl + SLIDE_GUN_FIX * sl + aim * 0.55 * (1 - rk)
-                               : pose(-1.05, -0.8, 1.05);
-    const armRT = rig.holdsGun ? (rig.firePose ? rig.firePose.x : GUN_HOLD.shoulderX) + 0.12 * sl + SLIDE_GUN_FIX * sl + aim * 0.55
-                               : pose(-1.38, -0.8, 0.95);
+    const armLT = rig.holdsGun ? SUP.x + aim * 0.55 * (1 - rk) : pose(-1.05, -0.8, 1.05);
+    const armRT = rig.holdsGun ? (rig.firePose ? rig.firePose.x : GUN_HOLD.shoulderX) + aim * 0.55 : pose(-1.38, -0.8, 0.95);     // (the gun stays level through a slide)
     rig.armL.rotation.x = L(rig.armL.rotation.x, armLT, w);
     rig.armR.rotation.x = L(rig.armR.rotation.x, armRT, w);
-    rig.torso.rotation.x = L(rig.torso.rotation.x, pose(advanceLean, 0, SLIDE_BACK), w);
+    rig.torso.rotation.x = L(rig.torso.rotation.x, L(advanceLean, 0, ck), w);
     rig.head.rotation.x  = L(rig.head.rotation.x, pose(-0.12, -0.10, 0.02), w);
     const elbLT = rig.holdsGun ? SUP.ex : pose(-0.85, -0.7, -1.05);
     const elbRT = rig.holdsGun ? (rig.firePose ? rig.firePose.ex : GUN_HOLD.elbowX) : pose(-0.9, -0.7, -1.15);
@@ -55832,15 +55938,20 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   // The chest takes a share of the aim and the head takes the rest, which is
   // how a person actually points a weapon up a staircase. The head is clamped
   // so nobody ends up looking out of the back of their own neck.
+  // How much of the body is walking or running (not crouched, sliding or in the air), and how far into the slide's poses it is.
+  const gw = blend * (1 - ck) * (1 - sl) * (1 - jump);
+  const SL = sl > 0.001 ? slidePose(sl, rig.slideRising !== false) : null, sw = SL ? clamp01(sl * 3) * (1 - jump) : 0;
+  const gaitLean = (GAIT_WALK.lean + (GAIT_RUN.lean - GAIT_WALK.lean) * rw) * (0.15 + 0.85 * rig.fwd) * (rig.gaitLean ?? 1);
+  rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, gaitLean, gw);     // a trot is nearly upright, a sprint is thrown forward
+  rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, GAIT_WALK.head + (GAIT_RUN.head - GAIT_WALK.head) * rw, gw);
+  if (SL) {                                                                              // a slide lays the chest back; the eyes stay on the way ahead
+    rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, SL.torso, sw);
+    rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, SL.head, sw);
+  }
   rig.torso.rotation.x += aim * 0.26 + rk * 0.10;      // a reload bows the chest over the weapon
-  // Intent. Nobody in a firefight walks upright: the chest is thrown forward into the move (more the faster it is), the
-  // chin comes down behind the shoulders, and a body holding a gun stands braced rather than at ease.
-  rig.torso.rotation.x += (lean * (0.07 + run * 0.20) + (rig.holdsGun ? idle * 0.06 : 0)) * (1-slide) * (1-ck) * (1-jump);   // (no run-lean in the air: a jump stays upright)
-  rig.head.rotation.x  -= lean * (0.03 + run * 0.09) * (1-slide) * (1-jump);
-  rig.head.rotation.x = Math.max(-1.0, Math.min(1.0, rig.head.rotation.x + aim * 0.62));
+  rig.torso.rotation.x += (rig.holdsGun ? idle * 0.06 : 0) * (1-slide) * (1-ck) * (1-jump);     // a body holding a gun stands braced rather than at ease
+  rig.head.rotation.x = Math.max(-1.0, Math.min(1.0, rig.head.rotation.x + aim * 0.62 * (1 - sw * 0.35)));
   const slideHeadWeight = sl * (1 - jump);
-  rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x,
-    THREE.MathUtils.clamp(rig.torso.rotation.x * 0.52 + aim * 0.4, -1.12, 0.8), slideHeadWeight);
   if (rig.pelvis) {
     // Keep the trunk facing the same direction through strides and jumps.
     rig.pelvis.rotation.z = 0;
@@ -55885,33 +55996,39 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     rig.hitK *= Math.exp(-dt * 7);
   } else if (rig.hitK) { rig.hitK = 0; rig.hitT = 0; }
 
-  // ── Simple limbs ──────────────────────────────────────────────────────────
-  // No elbows and no knees: a leg is one straight piece that swings from the hip, an arm one straight piece that swings from the shoulder.
-  //   walking -- an arm goes forward as the opposite leg goes forward, and back again
-  //   crouch  -- a low staggered stance: one leg forward, one back, the hips dropped between them (the feet planting below finds the height)
-  //   slide   -- lying back, legs straight out in front, arms held clear of the floor
-  //   jump    -- the legs hang and do not move; the arms rise over the head
-  // An armed body keeps its arms exactly as the weapon pose wants them, in the air too (the weapon is held by them), and only its legs change.
+  // ── Limbs ─────────────────────────────────────────────────────────────────
+  //   walking, running -- the V2 gaits (GAIT_WALK, GAIT_RUN): knees and elbows bend, arms swing against their own leg
+  //   crouch  -- a low staggered stance: one straight leg forward, one back, the hips dropped between them (the feet planting below finds the height)
+  //   slide   -- the V2 slide (SLIDE_POSES): legs out in front, lying back, a hand on the floor behind
+  //   jump    -- straight legs that hang and do not move; the arms rise over the head
+  // An armed body keeps its arms exactly as the weapon pose wants them, walking, running and in the air (the weapon is held by them); in a slide only
+  // the free hand goes down to the floor.
+  const gP = (rig.phase + (rig.gaitOffset ?? 0)) / (Math.PI * 2);
+  const gaitSide = [gaitPose(gP, rw), gaitPose(gP + 0.5, rw)];
   {
     const L = THREE.MathUtils.lerp;
-    const jj = jump * (1 - slide * 0.35), crc = ck * (1 - sl), stp = crc * 0.4;
-    let lL = swing, lR = swingR;
-    lL = L(lL, -1.05 + swing * stp, crc);  lR = L(lR, 0.95 + swingR * stp, crc);
-    lL = L(lL, -1.42, sl);                 lR = L(lR, -1.48, sl);
-    lL = L(lL, 0, jj);                     lR = L(lR, 0, jj);
-    rig.legL.rotation.x = lL; rig.legR.rotation.x = lR;
-    if (rig.kneeL) rig.kneeL.rotation.x = 0;
-    if (rig.kneeR) rig.kneeR.rotation.x = 0;
-    if (rig.footL) rig.footL.rotation.x = L(-lL, 0.2, sl);                // soles flat on the floor; on its back the toes point up a little
-    if (rig.footR) rig.footR.rotation.x = L(-lR, 0.2, sl);
+    const jj = jump * (1 - slide * 0.35), crc = ck * (1 - clamp01(sl * 3)), stp = crc * 0.4;
+    const legs = [[rig.legL, rig.kneeL, rig.footL, 'L', -1.05, swing, 1], [rig.legR, rig.kneeR, rig.footR, 'R', 0.95, swingR, rig.gaitAsym ?? 1]];
+    legs.forEach(([leg, kn, foot, side, crouchHip, step, asym], i) => {
+      const G = gaitSide[i], amp = blend * (0.5 + 0.5 * gAmp * asym);
+      let hip = G.hip * amp, knee = G.knee * blend, sole = G.sole * blend;
+      hip = L(hip, crouchHip + step * stp, crc); knee = L(knee, 0, crc); sole = L(sole, 0, crc);
+      if (SL) { hip = L(hip, SL['hip' + side], sw); knee = L(knee, SL['knee' + side], sw); sole = L(sole, SL['sole' + side], sw); }
+      hip = L(hip, 0, jj); knee = L(knee, 0, jj); sole = L(sole, 0, jj);
+      leg.rotation.x = hip;
+      if (kn) kn.rotation.x = knee;
+      if (foot) foot.rotation.x = sole - hip - (kn ? knee : 0);                        // (the ankle is local: the boot's pitch on the floor is the whole chain)
+    });
     if (!rig.holdsGun) {
-      let aL = gait(p + Math.PI) * armAmp, aR = gait(p) * armAmp;
-      aL = L(aL, -0.25, crc);  aR = L(aR, -0.25, crc);
-      aL = L(aL, -0.55, sl);   aR = L(aR, -0.55, sl);
-      aL = L(aL, -2.9, jj);    aR = L(aR, -2.9, jj);
-      rig.armL.rotation.x = aL; rig.armR.rotation.x = aR;
-      if (rig.elbowL) rig.elbowL.rotation.x = 0;
-      if (rig.elbowR) rig.elbowR.rotation.x = 0;
+      [[rig.armL, rig.elbowL, -1], [rig.armR, rig.elbowR, 1]].forEach(([arm, elbow, out], i) => {
+        const G = gaitSide[i];
+        let a = G.arm * blend * (0.5 + 0.5 * gAmp), e = G.elbow * blend, z = out * (0.04 + 0.08 * rw) * blend;
+        a = L(a, -0.25, crc); e = L(e, 0, crc);
+        if (SL && i === 1) { a = L(a, -0.62, sw); e = L(e, -0.95, sw); z = L(z, 1.12, sw); }     // the free arm comes up and out for balance
+        a = L(a, -2.9, jj); e = L(e, 0, jj); z = L(z, 0, jj);
+        arm.rotation.x = a; arm.rotation.z = z;
+        if (elbow) elbow.rotation.x = e;
+      });
     }
   }
 
@@ -55945,7 +56062,11 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     // walker's boot went.
     const w = hip + kn + f;
     const c = Math.cos(w), sn = Math.sin(w);
-    return a + Math.min(SOLE * c - TOE * sn, SOLE * c - HEEL * sn);
+    const boot = a + Math.min(SOLE * c - TOE * sn, SOLE * c - HEEL * sn);
+    if (!rig.legHalf) return boot;
+    // A box leg is one block from the knee to the floor, whatever the ankle does: its lowest corner.
+    const t = hip + kn;
+    return Math.min(boot, BODY.hip - BODY.thigh * Math.cos(hip) + Math.min(0, -BODY.knee * Math.cos(t)) - rig.legHalf * Math.abs(Math.sin(t)));
   };
   const plant = -Math.min(
     footLow(rig.legL.rotation.x, rig.kneeL ? rig.kneeL.rotation.x : 0, rig.footL ? rig.footL.rotation.x : 0),
@@ -55959,7 +56080,9 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   const SIT = BODY.thighD / 2 + 0.002;
   const sitBob = SIT - BODY.hip;
   const grounded = plant + (Math.max(plant, sitBob) - plant) * clamp01(slide);
-  const bobAmt = grounded * (1 - jump * 0.9)
+  // A sprint leaves the floor between steps: the hips ride the run's own heights there, never below where a planted boot would go through the floor.
+  const flight = Math.max(grounded, gaitKey(GAIT_RUN.air, gP));
+  const bobAmt = (grounded + (flight - grounded) * gw * rw) * (1 - jump * 0.9)
                  - 0.035 * jump
                  + br * 0.005;
   // Where the bullet spheres belong. The shot code scaled a fixed 1.65 / 1.0 by
@@ -55970,7 +56093,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   // a chasing bot, shots at its head passed straight through and shots at its
   // chest came back as headshots. These follow the art instead, bob and all, so
   // a target that really is lower really does have a lower hitbox.
-  const stancePitch = rig.torso.rotation.x * Math.max(ck,sl) * (1-jump);
+  const stancePitch = rig.torso.rotation.x * Math.max(ck, sl, blend * (1 - ck) * (1 - sl)) * (1-jump);     // (a running lean carries the head and arms with the chest too)
   if (rig.neck) rig.neck.rotation.x += stancePitch;
   const upperY = y => BODY.waist + (y-BODY.waist)*Math.cos(stancePitch);
   rig.hitHeadOff = upperY(BODY.headY) + bobAmt;
@@ -55997,6 +56120,30 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     }
   }
   if (slideHeadWeight > 0.001) clearSlideHead(rig, slideHeadWeight);
+  if (SL) slideHand(mesh, rig, clamp01((sl - 0.4) / 0.6) * (1 - jump), rig.holdsGun ? 1 - rk : 1, SUP);
+  // Dust off the heels and sparks off the hand while a body is really sliding along (not for one standing still in the pose).
+  if (sl > 0.75 && moving && mesh.visible && dt > 0) {
+    rig.fxT = (rig.fxT || 0) + dt;
+    if (rig.fxT > 0.045) {
+      rig.fxT = 0;
+      mesh.updateMatrixWorld(true);
+      const vx = dx / dt, vz = dz / dt, at = new THREE.Vector3();
+      rig.footL.getWorldPosition(at); at.y = mesh.position.y; emitSlideFx(at, false, vx, vz);
+      if (rig.handL) { rig.handL.getWorldPosition(at); at.y = mesh.position.y; emitSlideFx(at, false, vx, vz); emitSlideFx(at, true, vx, vz); emitSlideFx(at, true, vx, vz); }
+    }
+  }
+}
+// The hand on the floor behind a slide: the arm is swung back just far enough for its end to touch the ground from wherever the shoulder has got to.
+// An armed body keeps the gun in its firing hand and puts the other one down (and takes it back to change a magazine).
+function slideHand(mesh, rig, weight, free, SUP) {
+  const k = weight * free;
+  if (!(k > 0.001) || !rig.armL) return;
+  const L = THREE.MathUtils.lerp, reach = BODY.upperArm + (rig.foreReach ?? BODY.foreArm), out = 0.34;
+  const floor = (rig.armL.position.y - 0.035) / (reach * Math.cos(out));
+  const back = floor < 1 ? Math.acos(Math.max(0, floor)) : 0.3;
+  rig.armL.rotation.x = L(rig.armL.rotation.x, back, k);
+  rig.armL.rotation.z = L(rig.armL.rotation.z, -out, k);
+  if (rig.elbowL) rig.elbowL.rotation.x = L(rig.elbowL.rotation.x, 0, k);
 }
 
 // ── Bot world-space weapon prop ────────────────────────────────────────────
