@@ -60,6 +60,7 @@
   const tierById=Object.fromEntries(Object.entries(tierGroups).flatMap(([tier,ids])=>ids.map(id=>[id,tier])));
   tierById.rad_pulse='prime';
   tierById.thorncaster='prime';
+  tierById.volt_arc='exclusive';
   tierById.asmg9='prime';
   function category(id,item={}) {
     if(restricted.has(id)||item.adminItem||item.prototype||item.ddayOnly||item.modeOnly)return 'exclusive';
@@ -70,6 +71,7 @@
     rad_pulse:7200,
     thorncaster:5800,
     corkscrew:6500,
+    volt_arc:36000,
     asmg9:3200,
     mp40:700,paintball:450,revolver:350,shorty:500,cycler:650,throwing_knives:700,taser:1000,
     machine_pistol:1100,traffic_cone:300,cream_pie:250,dart_gun:600,laser_pointer:200,

@@ -6620,6 +6620,73 @@
    ]
   },
   {
+   "id": "volt_arc",
+   "name": "Volt Arc",
+   "type": "Experimental",
+   "slot": "primary",
+   "archived": false,
+   "damage": 450,
+   "pellets": 1,
+   "headshotMult": 1,
+   "headDamage": 450,
+   "damagePerShot": 450,
+   "fireRateMs": 1000,
+   "shotsPerSec": 1,
+   "auto": false,
+   "dps": 450,
+   "magazine": 2,
+   "reserve": 12,
+   "reloadSec": 3.2,
+   "reloadStyle": "magazine",
+   "noReload": false,
+   "timeToEmptySec": 1,
+   "bulletSpeed": 200,
+   "adsZoom": 50,
+   "falloff": {
+    "nearM": 9999,
+    "farM": 9999,
+    "minPct": 100
+   },
+   "damageByRange": [
+    450,
+    450,
+    450,
+    450,
+    450,
+    450,
+    450,
+    450,
+    450,
+    450,
+    450
+   ],
+   "shotsToKill": {
+    "body": 1,
+    "head": 1
+   },
+   "ttkBodySec": 0,
+   "scatterDeg": 0,
+   "bloom": null,
+   "recoil": {
+    "kickPerShotDeg": 0.802,
+    "sideKickDeg": 0,
+    "climbPerShotPct": 8,
+    "climbMaxX": 1.4,
+    "steadyKickDeg": 1.123,
+    "shotsToMaxClimb": 5,
+    "recoverPerSec": 6.8,
+    "adsKickPct": 13
+   },
+   "screenKick": 2.4,
+   "ability": null,
+   "traits": [
+    "Hitscan: hits the instant you fire",
+    "Instant strike along an arc: curves right unless steered (hold the aim button)",
+    "A miss with no enemy in view: even chance of 75 to yourself",
+    "Shocks (jitters the crosshair of) an opponent it strikes or passes within 1.8 m"
+   ]
+  },
+  {
    "id": "corkscrew",
    "name": "The Corkscrew",
    "type": "Experimental",
