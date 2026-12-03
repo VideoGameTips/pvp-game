@@ -3545,6 +3545,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.classList.add('game-view');
 document.body.appendChild(renderer.domElement);
 renderer.domElement.style.touchAction = 'none'; // prevent iOS scroll/zoom on canvas
 
@@ -90074,6 +90075,12 @@ function ensureKillfeedStyles() {
     @media(prefers-reduced-motion:reduce){.kf-row,.kf-logo{animation:none}}
     @media(max-width:700px){.kf-row{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 16px)}.kf-logo{width:34px;height:34px;flex-basis:34px}.kf-mark{flex-basis:18px;height:18px}}
     @media (max-width:700px){#killfeed{right:8px;top:76px}.kf-row{gap:5px;padding:5px 7px}.kf-name{max-width:86px}.kf-icon{width:48px;height:22px}.kf-tag{font-size:9px;padding:2px 4px}}
+    /* On a phone the weapon icons and ammo live down the top-right, so the feed goes on the left, under the Loadout button. */
+    body.touch-ui #killfeed{left:max(8px,env(safe-area-inset-left));right:auto;top:96px;align-items:flex-start;gap:4px;transform:scale(.88);transform-origin:0 0}
+    body.touch-ui .kf-row{justify-content:flex-start;gap:5px;padding:4px 7px;min-height:28px;max-width:min(330px,calc(100vw - 60px))}
+    body.touch-ui .kf-name{max-width:84px}
+    body.touch-ui .kf-icon{width:46px;height:20px}
+    @media (orientation:landscape){body.touch-ui #killfeed{top:54px}}
   `;
   document.head.appendChild(st);
 }
@@ -97598,7 +97605,7 @@ function renderStagingLobby() {
       <input type="checkbox" id="lobby-fillbots" ${me?.fillBots !== false ? 'checked' : ''}>
       Fill missing slots with bots
     </label>`}
-    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px;">
+    <div class="lobby-actions" style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px;">
       ${solo ? '' : `<button id="lobby-team-switch" style="padding:10px 18px;background:#222;color:#aaa;border:1px solid #555;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;border-radius:4px;">SWITCH TEAM</button>`}
       ${solo && me?.ready ? `<button id="lobby-bot-now" style="padding:10px 24px;background:#553311;color:#fff;border:2px solid #ffaa44;cursor:pointer;font-family:inherit;font-size:15px;font-weight:bold;letter-spacing:2px;border-radius:4px;">🤖 PLAY A BOT NOW</button>` : `
       <button id="lobby-ready" style="padding:10px 30px;background:${me?.ready ? '#226622' : '#553311'};color:#fff;border:2px solid ${me?.ready ? '#44ff44' : '#ffaa44'};cursor:pointer;font-family:inherit;font-size:15px;font-weight:bold;letter-spacing:3px;border-radius:4px;">
@@ -97608,7 +97615,7 @@ function renderStagingLobby() {
       <button id="lobby-leave" style="padding:10px 18px;background:#222;color:#aaa;border:1px solid #555;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;border-radius:4px;">LEAVE LOBBY</button>
     </div>
     <div style="font-size:11px;color:#666;margin-top:18px;letter-spacing:1px;">${solo ? 'The first real player to pick 1v1 plays you — or a bot does' : `Match starts when all players ready · ${me?.fillBots !== false ? 'Bots will fill empty slots' : 'No bots — playing as-is'}`}</div>
-    <div style="margin-top:28px;padding:10px 18px;background:rgba(255,200,80,0.10);border:1px solid #aa8844;border-radius:6px;max-width:580px;text-align:center;font-size:12px;color:#ffcc66;letter-spacing:1px;font-style:italic;">
+    <div class="lobby-fact" style="margin-top:28px;padding:10px 18px;background:rgba(255,200,80,0.10);border:1px solid #aa8844;border-radius:6px;max-width:580px;text-align:center;font-size:12px;color:#ffcc66;letter-spacing:1px;font-style:italic;">
       ${pickFunFact()}
     </div>
   `;
@@ -101892,11 +101899,14 @@ if (_changeBtn) {
 renderer.domElement.addEventListener('click', ()=>{
   if (gameStarted && !(adminMapBuilderOpen && selectedModeConfig?.type === 'builder')) requestPointerLockSafe();
 });
-window.addEventListener('resize', ()=>{
+function fitGameView() {
   camera.aspect=window.innerWidth/window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-});
+}
+window.addEventListener('resize', fitGameView);
+// Turning a phone: some report the old size in the resize event, so fit again once the turn has settled.
+window.addEventListener('orientationchange', () => { setTimeout(fitGameView, 150); setTimeout(fitGameView, 600); });
 
 // ── Mobile controls ────────────────────────────────────────────────────────
 const joystickBase  = document.getElementById('joystick-base');

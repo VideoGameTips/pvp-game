@@ -7140,4 +7140,24 @@ if (ok && process.argv.includes('--mosquito')) {
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
+if (ok && process.argv.includes('--mobile')) {
+  const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
+  const html = read('index.html'), js = read('game.js'), hub = read('loadout-hub.css'), issues = [];
+  const need = (cond, what) => { if (!cond) issues.push(what); };
+  // turning the phone: the page may not zoom out around a canvas that is still the old width
+  need(/name="viewport" content="[^"]*minimum-scale=1\.0/.test(html), 'the viewport must pin minimum-scale=1.0');
+  need(/canvas\.game-view \{[^}]*max-width: 100%/.test(html) && js.includes("renderer.domElement.classList.add('game-view')"), 'the 3D canvas is never wider than the screen');
+  need(/addEventListener\('orientationchange', \(\) => \{ setTimeout\(fitGameView/.test(js), 'fit again after the turn has settled');
+  // the middle of the screen is for aiming, the top-right for weapons
+  need(/body\.touch-ui #match-loadout-btn \{[^}]*top: 8px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
+  need(/body\.touch-ui #killfeed\{[^}]*right:auto/.test(js), 'the kill feed is on the left on a phone');
+  need(js.includes('class="lobby-actions"') && /#staging-lobby \.lobby-actions \{ position: sticky/.test(html), 'READY stays on screen in the match lobby');
+  need(/body\.touch-ui #lobby-record-btn \{ top: 54px; left: 8px/.test(hub), 'STATS has a row of its own');
+  need(/max-height: 500px\)[\s\S]*grid-auto-rows: 152px/.test(hub), 'short loadout cards on a sideways phone');
+  // a button the code binds at load must exist, or every control bound after it dies
+  for (const m of js.matchAll(/^document\.getElementById\('([\w-]+)'\)\.addEventListener/gm)) need(html.includes('id="' + m[1] + '"'), 'index.html is missing #' + m[1]);
+  console.log('MOBILE checks: no zoom-out after turning the phone, nothing in the middle of the view, READY and the loadout on screen');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
 process.exit(ok ? 0 : 1);

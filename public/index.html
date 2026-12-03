@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- minimum-scale: a phone must never zoom out to fit something too wide (after turning it, the old wide canvas shrank the whole game to half size). -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PVP Arena — free 3D multiplayer shooter in your browser</title>
   <meta name="description" content="A free 3D multiplayer first-person shooter that runs in the browser. Guns, melee weapons, a shop and in-room chat — no download, no install." />
   <!-- Absolute on purpose: this file gets served from more than one host, and
@@ -23,6 +24,7 @@
     html, body { touch-action: none; overscroll-behavior: none; }
     body { background: #000; overflow: hidden; font-family: 'Courier New', monospace; }
     canvas { display: block; touch-action: none; }
+    canvas.game-view { max-width: 100%; }   /* the 3D view must never be wider than the phone, even for the instant after it is turned */
 
     #hud {
       position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -149,8 +151,8 @@
     #ls-streak.cold { color: #9aa3ad; }
     #ls-streak.hot #ls-n { color: #ff8a1f; }
     #ls-sub { margin-top: 1px; font-weight: 600; font-size: 10px; color: #cbb98a; gap: 5px; }
-    body.touch-ui #lobby-stats { top: 100px; width: 150px; font-size: 11px; padding: 5px 8px; }
-    @media (orientation: landscape) { body.touch-ui #lobby-stats { top: 52px; } }
+    body.touch-ui #lobby-stats { top: 100px; right: 52px; width: 150px; font-size: 11px; padding: 5px 8px; }   /* beside the column of weapon icons, not under it */
+    @media (orientation: landscape) { body.touch-ui #lobby-stats { top: 52px; right: 176px; } }   /* sideways the icons are a row in that corner */
 
     /* 🧭 Incoming damage (#36): an arc on the ring around the crosshair, turned toward the shooter;
        a red edge that stays while HP is low; a short edge pulse for damage with no direction. */
@@ -454,7 +456,14 @@
       z-index: 94; min-height: 44px; padding: 0 14px; border: 1px solid #8b9ca6; border-radius: 6px;
       background: #1b252c; color: #f2f6f8; font: 600 13px system-ui, sans-serif; cursor: pointer;
     }
-    body.touch-ui #match-loadout-btn { bottom: max(88px, env(safe-area-inset-bottom)); }
+    /* On a phone it is out of the way in the top-left corner: in the middle of the screen it covered the view and caught thumbs that were aiming. */
+    body.touch-ui #match-loadout-btn { left: max(8px, env(safe-area-inset-left)); top: 8px; bottom: auto; transform: none;
+      min-height: 36px; padding: 0 12px; font-size: 12px; background: rgba(20,24,32,0.55); border-color: rgba(255,255,255,0.4); }
+    /* A phone held sideways is ~360 px tall: the match lobby keeps READY / LEAVE on screen. */
+    @media (max-height: 500px) {
+      body.touch-ui #staging-lobby .lobby-actions { position: sticky; bottom: -1px; z-index: 2; padding: 8px 0; background: rgba(5,9,16,0.94); width: 100%; flex-shrink: 0; }
+      body.touch-ui #staging-lobby .lobby-fact { display: none; }
+    }
     body.touch-ui #match-loadout-btn kbd { display: none; }
     #live-loadout-status { grid-column: 1 / -1; text-align: center; font: 600 12px system-ui, sans-serif; color: #ffbe77; }
     @keyframes cdPop { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -785,6 +794,7 @@
     body.touch-ui #ability-hud       { display: none !important; }  /* [E] is a keyboard hint; touch has the button (#30) */
     body.touch-ui #fps-counter       { display: none; }             /* ⚙ → 显示 FPS brings it back */
     body.show-fps #fps-counter       { display: block; }
+    body.touch-ui #fps-counter       { top: auto !important; bottom: 4px !important; left: 6px !important; font-size: 11px !important; }   /* the empty bottom-left corner: at the top it sat on MODES */
     /* The cooldown ring around the ability button. */
     #ability-ring {
       position: absolute; inset: -5px; border-radius: 50%; pointer-events: none;
@@ -1143,7 +1153,7 @@
       100% { color: #ff2222; text-shadow: 0 0 18px #ff2222; }
     }
   </style>
-  <link rel="stylesheet" href="loadout-hub.css?v=saved-kits-1" />
+  <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
   <link rel="stylesheet" href="battle-simulator.css">
 </head>
 <body class="login-open">
@@ -1679,7 +1689,7 @@
   <script src="fission-disc.js?v=1"></script>
   <script src="flame-rules.js?v=1"></script>
   <script src="flame-effects.js?v=1"></script>
-  <script src="game.js?v=5d904da718ae"></script>
+  <script src="game.js?v=a85cc2caae64"></script>
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->
   <script src="trench-map.js"></script>   <!-- Trench Network, the 10v10 map -->
   <script src="blockout-maps.js"></script>   <!-- Highland Ridge and Scrapyard (10v10) -->

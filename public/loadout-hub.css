@@ -97,7 +97,7 @@
 #best-loadouts-panel summary { padding: 13px 0; cursor: pointer; }
 #best-loadouts-panel .bl-card { width: 100%; text-align: left; margin-bottom: 6px; }
 #lobby-record-btn { position: fixed; top: 14px; left: 290px; z-index: 60; min-height: 42px; padding: 8px 18px; color: #d1e4f8; background: #192d3ee8; border: 2px solid #8cb8df; border-radius: 6px; font: 700 13px system-ui,sans-serif; cursor: pointer; }
-body.touch-ui #lobby-record-btn { top: 6px; left: 222px; min-height: 36px; padding: 6px 12px; }
+body.touch-ui #lobby-record-btn { top: 54px; left: 8px; min-height: 34px; padding: 5px 10px; font-size: 12px; }   /* a second row: on the first it sat on the kill count and the lobby sign */
 #player-record-panel { position: fixed; inset: 0; z-index: 102; padding: 16px; display: none; align-items: center; justify-content: center; background: #000b; color: #e6edf3; font: 14px/1.45 system-ui,sans-serif; }
 #player-record-panel .pr-window { width: min(1180px,100%); height: min(850px,calc(100dvh - 32px)); display: flex; flex-direction: column; min-height: 0; background: #141c24; border: 1px solid #5e707f; border-radius: 6px; overflow: hidden; }
 #player-record-panel button { min-height: 44px; padding: 8px 12px; border: 1px solid #52616f; background: #26323e; color: #e2ebf3; border-radius: 4px; font: 600 13px system-ui,sans-serif; cursor: pointer; touch-action: manipulation; }
@@ -177,4 +177,15 @@ body.touch-ui #lobby-record-btn { top: 6px; left: 222px; min-height: 36px; paddi
   #loadout-steps button { min-height: 44px; padding: 5px 10px; }
   #loadout-steps .lh-slot-name { display: none; }
   #loadout-screen .lh-header button, #loadout-search { min-height: 36px; }
+  /* A phone held sideways: shorter cards, so a whole weapon (picture, name, price) is on screen. */
+  #loadout-screen #loadout-tier, #loadout-screen #loadout-favorites { min-height: 36px; height: 36px; }
+  #loadout-screen .lh-footer button { min-height: 40px; padding: 7px 14px; }
+  #loadout-screen #loadout-primary-list, #loadout-screen #loadout-secondary-list, #loadout-screen #loadout-melee-list, #loadout-screen #loadout-support-list { grid-auto-rows: 152px; gap: 8px; }
+  #loadout-screen .loadout-card { grid-template-rows: 72px minmax(0,1fr); gap: 5px; padding: 6px; overflow: hidden; }
+  #loadout-screen .loadout-card.selected, #loadout-screen .loadout-card[data-weapon-tier] { padding: 5px; }
+  #loadout-screen .lc-preview { height: 72px; }
+  #loadout-screen .lc-type { margin: 1px 0; }
+  #loadout-screen .lc-stats { display: none; }
+  #loadout-screen .weapon-tier-price { margin-top: 1px; }
+  #loadout-screen .lh-favorite { width: 36px; height: 36px; flex-basis: 36px; }
 }

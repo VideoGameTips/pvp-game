@@ -710,6 +710,10 @@
     '{icon} +{n} donuts earned · 📦 +1 Common · 🟣 +1 Rare': '{icon} 获得 {n} 个甜甜圈 · 📦 +1 普通宝箱 · 🟣 +1 稀有宝箱',
 
     // ── Announcements ────────────────────────────────────────────────────────
+    'ROUND LIVE': '回合进行中',
+    'ROUND STARTS IN {n}': '{n} 秒后开始下一回合',
+    'BETWEEN ROUNDS': '回合间隙',
+    'APPLY LOADOUT': '应用装备',
     'ROUND {n}': '第 {n} 回合',
     'MATCH START': '比赛开始',
     'First to {g} kills · {t}': '先拿 {g} 杀 · {t}',
