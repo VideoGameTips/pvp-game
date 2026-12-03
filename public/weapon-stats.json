@@ -6815,7 +6815,7 @@
    "screenKick": 0.761,
    "ability": null,
    "traits": [
-    "Spirals round the crosshair line: radius 2.5, one turn every 18 m, the same every shot"
+    "Spirals round the crosshair line: radius 0.9, one turn every 18 m, the same every shot"
    ]
   },
   {

@@ -6896,7 +6896,7 @@ if (ok && process.argv.includes('--coremaps')) {
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
-// THE CORKSCREW: the round goes round the crosshair line, 2.5 out, a turn every 18 m, the same every shot; dead-centre aim misses; aim off by the turn and it lands. 50 a hit.
+// THE CORKSCREW: the round goes round the crosshair line, 0.9 out, a turn every 18 m, the same every shot; dead-centre aim misses; aim off by the turn and it lands. 50 a hit.
 if (ok && process.argv.includes('--corkscrew')) {
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const shopSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'shop-catalog.js'), 'utf8');
@@ -6904,7 +6904,7 @@ if (ok && process.argv.includes('--corkscrew')) {
     const issues = [];
     const w = WEAPONS.find(x => x.id === 'corkscrew'), idx = WEAPONS.findIndex(x => x.id === 'corkscrew');
     if (!w) return ['The Corkscrew is missing'];
-    if (w.slot !== 'primary' || w.damage !== 50 || w.mag !== 27 || Math.round(1000 / w.fireRate) !== 9 || w.reloadTime !== 2800 || w.bulletSpeed !== 60 || w.corkscrew.radius !== 2.5 || w.spread !== 0 || w.headshotMult !== 1 || w.recoil.up !== 0 || w.recoil.side !== 0)
+    if (w.slot !== 'primary' || w.damage !== 50 || w.mag !== 27 || Math.round(1000 / w.fireRate) !== 9 || w.reloadTime !== 2800 || w.bulletSpeed !== 60 || w.corkscrew.radius !== 0.9 || w.spread !== 0 || w.headshotMult !== 1 || w.recoil.up !== 0 || w.recoil.side !== 0)
       issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime, v: w.bulletSpeed, c: w.corkscrew, sp: w.spread }));
     if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'corkscrew') issues.push('weaponModels is out of step: ' + weaponModels[idx].userData.builtFor);
     for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
@@ -6922,10 +6922,10 @@ if (ok && process.argv.includes('--corkscrew')) {
       const A = fly('a', 0.016, 45);
       if (Math.abs(A.b.speed - 60) > 0.5) issues.push('it flies at 60: ' + A.b.speed);
       const far = A.path.filter(q => q.s > 5);
-      if (!far.length || !far.every(q => Math.abs(Math.hypot(q.p.x - O.x, q.p.y - O.y) - 2.5) < 1e-6 && Math.abs(-(q.p.z - O.z) - q.s) < 1e-6)) issues.push('past the first 5 m it is always 2.5 from the crosshair line and as far along it as it has flown');
+      if (!far.length || !far.every(q => Math.abs(Math.hypot(q.p.x - O.x, q.p.y - O.y) - 0.9) < 1e-6 && Math.abs(-(q.p.z - O.z) - q.s) < 1e-6)) issues.push('past the first 5 m it is always 0.9 from the crosshair line and as far along it as it has flown');
       // the turn: 4.5 m above, 9 m left, 13.5 m below, 18 m right
       const at = s => { const [x, y] = _corkOffset(w.corkscrew, s); return [Math.round(x * 100) / 100 + 0, Math.round(y * 100) / 100 + 0].join(); };
-      if (at(4.5) !== '0,2.25' || at(9) !== '-2.5,0' || at(13.5) !== '0,-2.5' || at(18) !== '2.5,0') issues.push('the turn: ' + [at(4.5), at(9), at(13.5), at(18)].join(' | '));
+      if (at(4.5) !== '0,0.81' || at(9) !== '-0.9,0' || at(13.5) !== '0,-0.9' || at(18) !== '0.9,0') issues.push('the turn: ' + [at(4.5), at(9), at(13.5), at(18)].join(' | '));
       // every shot, and every frame rate, flies the same path
       localBullets.length = 0; const B = fly('b', 0.016, 45); localBullets.length = 0; const C = fly('c', 0.045, 45);
       if (B.path.some((q, i) => q.p.distanceTo(A.path[i].p) > 1e-9)) issues.push('two shots should fly the same path');
@@ -6937,6 +6937,11 @@ if (ok && process.argv.includes('--corkscrew')) {
       if (shootAt(ox, 8 + oy, -20) !== 1) issues.push('where the turn is, it should hit once: ' + [ox.toFixed(2), oy.toFixed(2)].join());
       if (shootAt(ox, 8 + oy, -20, 0.045) !== 1) issues.push('and on a slow frame too');
       if (shootAt(0, 8, -1.2) !== 1) issues.push('point blank it is nearly straight');
+      // aimed from eye height at somebody's chest, no part of the turn reaches the floor before it gets to them
+      for (const d of [6, 10, 13.5, 20, 30]) { localBullets.length = 0; const eye = new THREE.Vector3(0, 1.65, 0), dir = new THREE.Vector3(0, 1.0 - 1.65, -d).normalize();
+        spawnLocalBullet(eye.clone(), dir, 'g' + d + '_' + clock, true, w.bulletSpeed, w.bulletColor, w.bulletSize, 'corkscrew'); const gb = localBullets[localBullets.length - 1]; let low = 9;
+        for (let i = 0; i < 200 && localBullets.includes(gb) && (gb._s || 0) < d; i++) { clock += 16; updateBullets(0.016); low = Math.min(low, gb.mesh.position.y); }
+        if (!(low > 0.05 && (gb._s || 0) >= d - 1)) issues.push('aimed at a chest ' + d + ' m off it should get there without touching the ground: lowest ' + low.toFixed(2) + ', flew ' + (gb._s || 0).toFixed(1)); }
       // another gun is unchanged
       localBullets.length = 0; spawnLocalBullet(O.clone(), D.clone(), 'ak', true, 100, 0xffffff, 0.04, 'ak20'); const k = localBullets.find(x => x.id === 'ak'); updateBullets(0.016);
       if (!k || Math.abs(k.mesh.position.x) > 1e-9 || Math.abs(k.mesh.position.y - 8) > 1e-9) issues.push('an ordinary round still flies straight');

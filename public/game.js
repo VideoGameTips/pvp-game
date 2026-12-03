@@ -971,13 +971,13 @@ const WEAPONS = [
     auto: false, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 200, noReload: false, hitscan: true,
     bulletColor: 0x6fe9ff, bulletSize: 0.08, voltArc: { radius: 60, range: 45, self: 75, chance: 0.5 },
     recoil: { up: 0.030, side: 0, climb: 0.10, max: 1.4, recover: 6, adsMult: 1 } },
-  // 🌀 THE CORKSCREW: one stupid mechanic. Its round does not fly straight: it corkscrews round the line through your crosshair, 2.5 out from it, one full turn every 18 m, the
+  // 🌀 THE CORKSCREW: one stupid mechanic. Its round does not fly straight: it corkscrews round the line through your crosshair, 0.9 out from it (it was 2.5: half of every turn went into the floor), one full turn every 18 m, the
   // same way every single shot (it leaves to the right and goes round anticlockwise; the circle opens over the first 5 m). Dead centre aim misses: you aim off to put a turn on them.
   // No spread, no recoil, no bloom: nothing random. 50 a hit, nine a second, 27 in the magazine, 2.8 s reload, flying at 60.
   { id: 'corkscrew', name: 'The Corkscrew', type: 'Experimental', slot: 'primary',
     mag: 27, reserve: 81, damage: 50, fireRate: 111, reloadTime: 2800, headshotMult: 1,
     auto: true, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 60, bulletSpeedMult: 0.4348, noReload: false,   // (every round flies 2.3x its listed speed, so this one is slowed to fly its own 60)
-    bulletColor: 0xffa21f, bulletSize: 0.12, corkscrew: { radius: 2.5, pitch: 18, ramp: 5 }, afterTrailMs: 420, trailScale: 0.42, flightMs: 2200,
+    bulletColor: 0xffa21f, bulletSize: 0.12, corkscrew: { radius: 0.9, pitch: 18, ramp: 5 }, afterTrailMs: 420, trailScale: 0.42, flightMs: 2200,
     recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
   // 🌵 Thorncaster: an automatic thorn launcher. 32 a thorn, nine a second, 24 in the magazine. THORNBURST: every thorn that lands on someone stays in them for 3 s; the fourth
   // to land on the same person (all four still in) goes off for 40 more, and the count starts again. Direct hits only. 8 thorns drop 300: 7 x 32 = 224, + 40 for the burst at 4, + 40 more at 8.
