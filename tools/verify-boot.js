@@ -7086,7 +7086,7 @@ if (ok && process.argv.includes('--mosquito')) {
     const issues = [];
     const w = WEAPONS.find(x => x.id === 'mosquito'), idx = WEAPONS.findIndex(x => x.id === 'mosquito');
     if (!w) return ['The Mosquito is missing'];
-    if (w.slot !== 'primary' || w.damage !== 8 || w.mag !== 64 || w.fireRate !== 62.5 || w.reloadTime !== 1800 || w.headshotMult !== 1 || w.spread !== 0 || w.recoil.up !== 0 || w.recoil.side !== 0 || w.damage * 1000 / w.fireRate !== 128)
+    if (w.slot !== 'primary' || w.damage !== 16 || w.mag !== 64 || w.fireRate !== 62.5 || w.reloadTime !== 1800 || w.headshotMult !== 1 || w.spread !== 0 || w.recoil.up !== 0 || w.recoil.side !== 0 || w.damage * 1000 / w.fireRate !== 256)
       issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime }));
     if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'mosquito') issues.push('weaponModels is out of step');
     for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
@@ -7141,7 +7141,7 @@ if (ok && process.argv.includes('--mosquito')) {
     }
     return issues;
   })()`);
-  if (!/mosquito: 300/.test(serverSrc) || !/mosquito: 8,/.test(serverSrc) || !/mosquito: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ mosquito: 1/.test(serverSrc)) issues.push('server.js is missing The Mosquito');
+  if (!/mosquito: 300/.test(serverSrc) || !/mosquito: 16,/.test(serverSrc) || !/mosquito: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ mosquito: 1/.test(serverSrc)) issues.push('server.js is missing The Mosquito');
   if (!/mosquito:12000/.test(shopSrc)) issues.push('shop price missing');
   console.log('MOSQUITO checks: stats, rounds that drift into runners and jumpers but not through walls, and a crosshair that is drawn in only while firing');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
