@@ -5949,7 +5949,7 @@ if (ok && process.argv.includes('--saw')) {
       else if (meleeAbilityBuff.endTime) issues.push('the rev should have no timer, it lasts as long as the key');
       if (meleeDash) issues.push('the rev should not dash');
       if (chainsawFuel !== CHAINSAW_FUEL_MAX) issues.push('the press itself should cost no fuel (the burn is per second): ' + chainsawFuel);
-      if (equippedMeleeMoveMult(it) !== normalMove * 3) issues.push('a fueled rev should increase Chainsaw movement by 200%');
+      if (Math.abs(equippedMeleeMoveMult(it) - normalMove * 1.5) > 1e-9) issues.push('a fueled rev should increase Chainsaw movement by half (1.5 times)');
       chainsawFuel = 0;
       if (equippedMeleeMoveMult(it) !== normalMove) issues.push('the movement boost should stop when fuel runs out');
       chainsawFuel = CHAINSAW_FUEL_MAX;
@@ -6718,7 +6718,7 @@ if (ok && process.argv.includes('--thorncaster')) {
     return issues;
   })()`);
   const outside = [];
-  if (!/thorncaster: 460/.test(serverSrc) || !/thorncaster: 32, thorncaster_ab: 40/.test(serverSrc) || !/thorncaster: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ thorncaster: 1/.test(serverSrc)) outside.push('server.js is missing the Thorncaster cost, damage, falloff or headshot multiplier');
+  if (!/thorncaster: 460/.test(serverSrc) || !/thorncaster: 32, thorncaster_ab: 40/.test(serverSrc) || !/thorncaster: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*thorncaster: 1/.test(serverSrc)) outside.push('server.js is missing the Thorncaster cost, damage, falloff or headshot multiplier');
   if (!/thorncaster:5800/.test(shopSrc) || !/tierById\.thorncaster='prime'/.test(shopSrc)) outside.push('the shop price (5,800) or its Prime tier is missing');
   const all = issues.concat(more, outside);
   console.log('THORNCASTER checks: stats and the design maths, model in step, the thorn round, THORNBURST (4th goes off for 40, resets, 3 s expiry, per person, own screen only), eight thorns into one man');
@@ -6760,6 +6760,241 @@ if (ok && process.argv.includes('--supportprune')) {
   const all = issues.concat(outside);
   console.log('UTILITY PRUNE checks: confetti cannon and rubber duck retired everywhere, a saved loadout swapped off them, satchel x3 on the client and the server');
   if (all.length) { ok = false; console.log(all.join('\n')); }
+}
+
+// FOUNDRY + SKYDOCK (public/core-maps.js): registered for 1v1-5v5 on client and server, pads clear and out of each other's sight, point-symmetric, every named place reachable on foot from a spawn.
+if (ok && process.argv.includes('--coremaps')) {
+  const dir = path.join(__dirname, '..', 'public');
+  if (!vm.runInThisContext("!!MAP_GROUPS.foundry_core")) vm.runInThisContext(fs.readFileSync(path.join(dir, 'core-maps.js'), 'utf8'), { filename: 'core-maps.js' });
+  if (!vm.runInThisContext("!!MAP_GROUPS.aftermath")) vm.runInThisContext(fs.readFileSync(path.join(dir, 'story-maps.js'), 'utf8'), { filename: 'story-maps.js' });
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    for (const id of ['foundry_core', 'sky_dockyard', 'alpha', 'big_alpha', 'ascend', 'siege', 'aftermath', 'infinity']) {
+      const say = m => issues.push(id + ': ' + m);
+      if (!MAP_GROUPS[id]) { say('not built'); continue; }
+      const large = id === 'big_alpha' || id === 'aftermath' || id === 'infinity';
+      for (const mode of large ? ['5v5', '10v10'] : ['1v1', '3v3', '5v5']) if (!mapPoolForMode(mode).includes(id)) say('should be in the ' + mode + ' pool');
+      if (large) { for (const mode of ['1v1', '3v3']) if (mapPoolForMode(mode).includes(id)) say('a large map should not be dealt to ' + mode); }
+      else if (BIG_NEW_MAP_IDS.includes(id)) say('not a 10v10 map');
+      if (ARCHIVED_MAP_IDS.has(id)) say('archived');
+      const cols = MAP_COLLIDERS[id], sp = MAP_SPAWNS[id], V = MAP_VOID[id], R = 0.4;
+      const over = (x, z) => cols.filter(c => x + R > c.min.x && x - R < c.max.x && z + R > c.min.z && z - R < c.max.z);
+      // pads: floor under them, nothing in them
+      for (const t of ['ally', 'enemy']) for (let i = 0; i <= 6; i++) for (let j = 0; j <= 2; j++) {
+        const x = sp[t].x0 + (sp[t].x1 - sp[t].x0) * i / 6, z = sp[t].z0 + (sp[t].z1 - sp[t].z0) * j / 2;
+        if (!V.inside(x, z)) say(t + ' pad over the drop at ' + x.toFixed(1) + ',' + z.toFixed(1));
+        if (over(x, z).some(c => c.max.y > 0.05 && c.min.y < 1.8)) say(t + ' pad blocked at ' + x.toFixed(1) + ',' + z.toFixed(1));
+      }
+      // no pad sees the other
+      const ray = new THREE.Ray(), hit = new THREE.Vector3(); let seen = 0;
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+        const a = new THREE.Vector3(sp.ally.x0 + (sp.ally.x1 - sp.ally.x0) * i / 8, 1.65, sp.ally.z0), b = new THREE.Vector3(sp.enemy.x0 + (sp.enemy.x1 - sp.enemy.x0) * j / 8, 1.65, sp.enemy.z1);
+        const d = a.distanceTo(b); ray.set(a, b.clone().sub(a).normalize());
+        if (!cols.some(c => ray.intersectBox(c, hit) && hit.distanceTo(a) < d)) seen++;
+      }
+      if (seen) say(seen + ' sight lines from pad to pad');
+      // half a turn gives the same map
+      const key = (x0, x1, y0, y1, z0, z1) => [x0, x1, y0, y1, z0, z1].map(v => Math.round(v * 2) / 2 + 0).join();
+      let odd = 0;
+      for (const c of cols) { const found = cols.some(d => Math.abs(d.min.x + c.max.x) < 0.45 && Math.abs(d.max.x + c.min.x) < 0.45 && Math.abs(d.min.z + c.max.z) < 0.45 && Math.abs(d.max.z + c.min.z) < 0.45 && Math.abs(d.min.y - c.min.y) < 0.05 && Math.abs(d.max.y - c.max.y) < 0.05); if (!found) odd++; }
+      if (id !== 'aftermath' && odd > cols.length * 0.01) say(odd + ' of ' + cols.length + ' colliders have no twin across the middle');
+      // walk it: from the ally pad, stepping and jumping (up 1.35 at most), never over the drop
+      const stand = (x, z, y) => {
+        const o = over(x, z); let s = V.inside(x, z) ? 0 : -999;
+        for (const c of o) if (c.max.y <= y + 1.35 && c.max.y > s) s = c.max.y;
+        if (s < -900 || s < y - 7) return null;
+        if (o.some(c => c.max.y > s + 0.3 && c.min.y < s + 1.6)) return null;
+        return s;
+      };
+      const G = 0.4, start = [(sp.ally.x0 + sp.ally.x1) / 2, (sp.ally.z0 + sp.ally.z1) / 2], seenAt = new Map(), q = [[Math.round(start[0] / G), Math.round(start[1] / G), 0]];
+      const mark = (i, j, s) => { const k = i + ':' + j + ':' + Math.round(s * 2); if (seenAt.has(k)) return false; seenAt.set(k, [i * G, j * G, s]); return true; };
+      mark(q[0][0], q[0][1], 0);
+      while (q.length) {
+        const [i, j, y] = q.pop();
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const s = stand((i + di) * G, (j + dj) * G, y); if (s === null) continue;
+          if (mark(i + di, j + dj, s)) q.push([i + di, j + dj, s]);
+        }
+      }
+      const nodes = [...seenAt.values()];
+      const near = (x, z, y) => nodes.some(n => Math.hypot(n[0] - x, n[1] - z) < 0.9 && Math.abs(n[2] - y) < 0.6);
+      const lost = MAP_POIS[id].filter(p => !near(p[1], p[2], p[3])).map(p => p[0] + ' (' + p[1].toFixed(1) + ', ' + p[2].toFixed(1) + ', ' + p[3] + ')');
+      if (lost.length) say('cannot be reached on foot: ' + lost.join(' | '));
+      if (!near((sp.enemy.x0 + sp.enemy.x1) / 2, (sp.enemy.z0 + sp.enemy.z1) / 2, 0)) say('the two spawns are not joined');
+      // the drop is real: out over a gap there is no floor
+      const gaps = id === 'foundry_core' ? [[0, 10.5, false], [10, 10, true], [8.5, 8.5, false], [24, 14, false]] : [[0, 0, false], [14, 20, false], [0, 20, true]];
+      for (const [x, z] of gaps) if (id !== 'sky_dockyard' ? false : V.inside(x, z) !== (x === 0 && z === 20)) say('floor wrong at ' + x + ',' + z + ': ' + V.inside(x, z));
+      if (id === 'foundry_core' && (V.inside(9.8, 4) || V.inside(24, 14) || !V.inside(0, 14.5) || !V.inside(0, 25))) say('the voids are wrong: ' + [V.inside(9.8, 4), V.inside(24, 14), V.inside(0, 14.5), V.inside(0, 25)]);
+      console.log(id + ': ' + cols.length + ' colliders, ' + nodes.length + ' places to stand, ' + MAP_POIS[id].length + ' named spots, bounds ' + (V.halfX * 2).toFixed(0) + ' x ' + (V.halfZ * 2).toFixed(0));
+    }
+    return issues;
+  })()`);
+  if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc) || !/'alpha', 'big_alpha', 'ascend', 'siege'/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('big_alpha'\)/.test(serverSrc) || !/'wasteland', 'big_alpha'/.test(serverSrc)) issues.push('server.js does not list the maps and their pools');
+  if (!/core-maps\.js/.test(html) || !/story-maps\.js/.test(html)) issues.push('index.html does not load the map files');
+  if (!/'aftermath', 'infinity'\); MAP_IDS/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('aftermath', 'infinity'\)/.test(serverSrc) || !/'big_alpha', 'aftermath', 'infinity'\]/.test(serverSrc)) issues.push('server.js does not list Aftermath and Infinity in their pools');
+  console.log('CORE MAPS checks: pools, clear pads, no pad-to-pad sight, half-turn symmetry, every named spot reachable on foot, real drops');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
+// THE CORKSCREW: the round goes round the crosshair line, 2.5 out, a turn every 18 m, the same every shot; dead-centre aim misses; aim off by the turn and it lands. 50 a hit.
+if (ok && process.argv.includes('--corkscrew')) {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const shopSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'shop-catalog.js'), 'utf8');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    const w = WEAPONS.find(x => x.id === 'corkscrew'), idx = WEAPONS.findIndex(x => x.id === 'corkscrew');
+    if (!w) return ['The Corkscrew is missing'];
+    if (w.slot !== 'primary' || w.damage !== 50 || w.mag !== 27 || Math.round(1000 / w.fireRate) !== 9 || w.reloadTime !== 2800 || w.bulletSpeed !== 60 || w.corkscrew.radius !== 2.5 || w.spread !== 0 || w.headshotMult !== 1 || w.recoil.up !== 0 || w.recoil.side !== 0)
+      issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime, v: w.bulletSpeed, c: w.corkscrew, sp: w.spread }));
+    if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'corkscrew') issues.push('weaponModels is out of step: ' + weaponModels[idx].userData.builtFor);
+    for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
+    const m = weaponModels[idx]; m._tick(0.016, 1, false); m._calm();
+    if (projectileKind('corkscrew') !== 'corkscrew') issues.push('kind');
+    if (!(RELOAD_KEYS.corkscrew && RELOAD_PROPS.corkscrew)) issues.push('reload missing');
+    const keep = { rm: Object.assign({}, remoteMeshes), pl: Object.assign({}, players), hit: emitHit, lb: localBullets.slice(), wc: wallColliders.slice(), los: hasLineOfSight, cam: camera.position.clone(), now: Date.now, snd: playSoundEvent, ff: friendlyFireBlocked, lobby: inLobby, dead: isDead };
+    const hits = []; let clock = 9e9;
+    try {
+      Date.now = () => clock; emitHit = (pid, bid, wid) => hits.push({ pid, wid }); hasLineOfSight = () => true; playSoundEvent = () => {}; friendlyFireBlocked = () => false; inLobby = false; isDead = false;
+      for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; localBullets.length = 0; wallColliders.length = 0; camera.position.set(200, 50, 200);
+      const O = new THREE.Vector3(0, 8, 0), D = new THREE.Vector3(0, 0, -1);
+      const fly = (id, dt, until) => { spawnLocalBullet(O.clone(), D.clone(), id, true, w.bulletSpeed, w.bulletColor, w.bulletSize, 'corkscrew'); const b = localBullets.find(x => x.id === id); const path = [];
+        for (let i = 0; i < 400 && localBullets.includes(b) && (b._s || 0) < until; i++) { clock += dt * 1000; updateBullets(dt); path.push({ s: b._s, p: b.mesh.position.clone() }); } return { b, path }; };
+      const A = fly('a', 0.016, 45);
+      if (Math.abs(A.b.speed - 60) > 0.5) issues.push('it flies at 60: ' + A.b.speed);
+      const far = A.path.filter(q => q.s > 5);
+      if (!far.length || !far.every(q => Math.abs(Math.hypot(q.p.x - O.x, q.p.y - O.y) - 2.5) < 1e-6 && Math.abs(-(q.p.z - O.z) - q.s) < 1e-6)) issues.push('past the first 5 m it is always 2.5 from the crosshair line and as far along it as it has flown');
+      // the turn: 4.5 m above, 9 m left, 13.5 m below, 18 m right
+      const at = s => { const [x, y] = _corkOffset(w.corkscrew, s); return [Math.round(x * 100) / 100 + 0, Math.round(y * 100) / 100 + 0].join(); };
+      if (at(4.5) !== '0,2.25' || at(9) !== '-2.5,0' || at(13.5) !== '0,-2.5' || at(18) !== '2.5,0') issues.push('the turn: ' + [at(4.5), at(9), at(13.5), at(18)].join(' | '));
+      // every shot, and every frame rate, flies the same path
+      localBullets.length = 0; const B = fly('b', 0.016, 45); localBullets.length = 0; const C = fly('c', 0.045, 45);
+      if (B.path.some((q, i) => q.p.distanceTo(A.path[i].p) > 1e-9)) issues.push('two shots should fly the same path');
+      for (const q of C.path) { const [x, y] = _corkOffset(w.corkscrew, q.s); if (Math.abs(q.p.x - x) > 1e-6 || Math.abs(q.p.y - 8 - y) > 1e-6) { issues.push('a slow frame rate flies the same path'); break; } }
+      // the joke: aim dead centre at someone 20 m off and miss; stand them where the turn is and hit; point blank it hits
+      const shootAt = (x, y, z, dt = 0.016) => { for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; hits.length = 0; localBullets.length = 0; remoteMeshes.t = { visible: true, position: new THREE.Vector3(x, y - 1.0, z), rotation: { y: 0 } }; players.t = { dead: false }; fly('s' + clock, dt, 40); return hits.filter(h => h.wid === 'corkscrew').length; };
+      if (shootAt(0, 8, -20) !== 0) issues.push('dead centre at 20 m should MISS');
+      const [ox, oy] = _corkOffset(w.corkscrew, 20);
+      if (shootAt(ox, 8 + oy, -20) !== 1) issues.push('where the turn is, it should hit once: ' + [ox.toFixed(2), oy.toFixed(2)].join());
+      if (shootAt(ox, 8 + oy, -20, 0.045) !== 1) issues.push('and on a slow frame too');
+      if (shootAt(0, 8, -1.2) !== 1) issues.push('point blank it is nearly straight');
+      // another gun is unchanged
+      localBullets.length = 0; spawnLocalBullet(O.clone(), D.clone(), 'ak', true, 100, 0xffffff, 0.04, 'ak20'); const k = localBullets.find(x => x.id === 'ak'); updateBullets(0.016);
+      if (!k || Math.abs(k.mesh.position.x) > 1e-9 || Math.abs(k.mesh.position.y - 8) > 1e-9) issues.push('an ordinary round still flies straight');
+      // its afterglow is its own colour and thinner, and the Energy Rifle's is as it was
+      for (const s of _TRAIL.segs.slice()) scene.remove(s.group); _TRAIL.segs.length = 0;
+      _trailSeg({ weaponId: 'corkscrew' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)); _trailSeg({ weaponId: 'energy_rifle' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1));
+      const [t1, t2] = _TRAIL.segs;
+      if (!(t1 && t2 && t1.L !== t2.L && Math.abs(t1.glow.scale.x - 0.34 * 0.42) < 1e-9 && Math.abs(t2.glow.scale.x - 0.34) < 1e-9 && t1.L[0].glow.color.getHex() !== t2.L[0].glow.color.getHex())) issues.push('trails: its own colour and width');
+    } catch (e) { issues.push('threw: ' + (e && e.stack || e)); }
+    finally {
+      for (const s of _TRAIL.segs.slice()) scene.remove(s.group); _TRAIL.segs.length = 0;
+      for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; Object.assign(remoteMeshes, keep.rm); for (const k of Object.keys(players)) delete players[k]; Object.assign(players, keep.pl);
+      emitHit = keep.hit; localBullets.length = 0; keep.lb.forEach(x => localBullets.push(x)); wallColliders.length = 0; keep.wc.forEach(x => wallColliders.push(x)); hasLineOfSight = keep.los; camera.position.copy(keep.cam); Date.now = keep.now; playSoundEvent = keep.snd; friendlyFireBlocked = keep.ff; inLobby = keep.lobby; isDead = keep.dead;
+    }
+    return issues;
+  })()`);
+  if (!/corkscrew: 560/.test(serverSrc) || !/corkscrew: 50/.test(serverSrc) || !/corkscrew: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*corkscrew: 1/.test(serverSrc)) issues.push('server.js is missing The Corkscrew');
+  if (!/corkscrew:6500/.test(shopSrc)) issues.push('shop price missing');
+  console.log('CORKSCREW checks: stats, the turn (above / left / below / right), same path every shot and frame rate, dead centre misses, aimed off hits, ordinary rounds straight');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
+// VOLT ARC: lightning round a bend (right unless you steer it), 450, bends round cover; a miss with nobody in view is an even chance of shocking yourself; an opponent it touches or passes close has a jittering crosshair.
+if (ok && process.argv.includes('--voltarc')) {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const shopSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'shop-catalog.js'), 'utf8');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    const w = WEAPONS.find(x => x.id === 'volt_arc'), idx = WEAPONS.findIndex(x => x.id === 'volt_arc');
+    if (!w) return ['the Volt Arc is missing'];
+    if (w.slot !== 'primary' || w.damage !== 450 || w.mag !== 2 || w.fireRate !== 1000 || w.reloadTime !== 3200 || !w.hitscan || w.spread !== 0 || !w.playerOnly) issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime }));
+    if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'volt_arc') issues.push('weaponModels is out of step');
+    for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
+    weaponModels[idx]._tick(0.016, 1, false); weaponModels[idx]._calm();
+    if (!(RELOAD_KEYS.volt_arc && RELOAD_PROPS.volt_arc) || getClientWeaponDamage('volt_arc_self') !== 75) issues.push('reload or self damage id missing');
+    const spec = w.voltArc, eye = new THREE.Vector3(0, 1.65, 0), D = new THREE.Vector3(0, 0, -1);
+    // ── the bend: right unless steered, where you push it, and it stays
+    voltReset();
+    const p20 = voltPath(eye, D, voltBend(), spec)(20);
+    if (!(Math.abs(p20.x - 3.30) < 0.05 && Math.abs(p20.y - 1.65) < 1e-6 && p20.z < -19)) issues.push('by default it curves right, 3.3 off at 20 m: ' + p20.toArray().map(v => v.toFixed(2)));
+    voltSteer(-400, 0); const left = voltPath(eye, D, voltBend(), spec)(20); if (!(left.x < -3.2 && Math.abs(left.y - 1.65) < 0.05)) issues.push('pushed left, it curves left: ' + left.x.toFixed(2));
+    voltSteer(90, -90); if (Math.abs(voltBend() - Math.PI / 2) > 0.02) issues.push('pushed up, it curves up: ' + voltBend().toFixed(2));
+    const held = voltBend(); voltSteer(2, 1); if (Math.abs(voltBend() - held) > 0.1) issues.push('a twitch does not throw it about');
+    voltReset(); if (voltBend() !== 0) issues.push('reset is back to the right');
+    const keep = { rm: Object.assign({}, remoteMeshes), pl: Object.assign({}, players), hit: emitHit, wc: wallColliders.slice(), cam: camera.position.clone(), q: camera.quaternion.clone(), los: hasLineOfSight, ff: friendlyFireBlocked, lobby: inLobby, dead: isDead, rnd: Math.random, dot: damagePlayerDOT, snd: playSoundEvent, fl: flashScreen, fan: flashAbilityName, ss: voltScreenSparks, now: Date.now };
+    const hits = [], selfs = []; let sparks = 0;
+    try {
+      emitHit = (pid, bid, wid) => hits.push({ pid, wid }); damagePlayerDOT = (n, why) => selfs.push([n, why]); playSoundEvent = () => {}; flashScreen = () => {}; flashAbilityName = () => {}; voltScreenSparks = () => { sparks++; };
+      hasLineOfSight = () => true; friendlyFireBlocked = () => false; inLobby = false; isDead = false;
+      camera.position.copy(eye); camera.quaternion.set(0, 0, 0, 1); wallColliders.length = 0;
+      const clear = () => { for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; for (const k of Object.keys(players)) delete players[k]; hits.length = 0; selfs.length = 0; sparks = 0; };
+      const man = (id, x, z) => { remoteMeshes[id] = { visible: true, position: new THREE.Vector3(x, 0.65, z), rotation: { y: 0 } }; players[id] = { dead: false }; };
+      const shoot = (bend = 0) => fireVoltArc(eye.clone(), D.clone(), bend, true);
+      const at = voltPath(eye, D, 0, spec)(20);
+      clear(); man('straight', 0, -20); shoot(); if (hits.length) issues.push('aimed dead at a man 20 m off, it goes past him');
+      clear(); man('bent', at.x, at.z); shoot(); if (!(hits.length === 1 && hits[0].wid === 'volt_arc')) issues.push('where the bend is, it strikes once: ' + hits.length);
+      if (sparks || selfs.length) issues.push('a strike that connects has no miss sparks and no backfire');
+      // round cover: a pillar on the straight line to him, clear of the arc
+      clear(); man('bent', at.x, at.z); wallColliders.push(new THREE.Box3(new THREE.Vector3(1.35, 0, -10.3), new THREE.Vector3(2.2, 4, -9.7)));
+      const ray = new THREE.Ray(eye, new THREE.Vector3(at.x, 1.65, at.z).sub(eye).normalize()), q = new THREE.Vector3();
+      if (!ray.intersectBox(wallColliders[0], q)) issues.push('test setup: the pillar should block the straight line');
+      shoot(); if (hits.length !== 1) issues.push('it should bend round the pillar to him');
+      // a wall in the way of the arc stops it
+      clear(); man('bent', at.x, at.z); wallColliders.length = 0; wallColliders.push(new THREE.Box3(new THREE.Vector3(-3, 0, -10.3), new THREE.Vector3(6, 5, -9.9)));
+      const T = shoot(); if (hits.length || !(T.end.z > -11)) issues.push('a wall stops it: ' + T.end.z.toFixed(1));
+      wallColliders.length = 0;
+      // ── a miss: sparks; with nobody in view an even chance of your own back
+      clear(); Math.random = () => 0.4; shoot(); if (!(sparks === 1 && selfs.length === 1 && selfs[0][0] === 75)) issues.push('a blind miss, unlucky half: sparks and a 75 shock: ' + sparks + ' ' + JSON.stringify(selfs));
+      clear(); Math.random = () => 0.6; shoot(); if (!(sparks === 1 && selfs.length === 0)) issues.push('a blind miss, lucky half: sparks only');
+      clear(); man('seen', -3, -15); Math.random = () => 0.1; shoot(); if (selfs.length) issues.push('with an enemy in view a miss never shocks you');
+      clear(); man('behind', 0, 15); Math.random = () => 0.1; shoot(); if (selfs.length !== 1) issues.push('an enemy behind you is not in view');
+      clear(); man('hidden', -3, -15); hasLineOfSight = () => false; Math.random = () => 0.1; shoot(); hasLineOfSight = () => true; if (selfs.length !== 1) issues.push('an enemy behind a wall is not in view');
+      clear(); inLobby = true; Math.random = () => 0.1; shoot(); inLobby = false; if (selfs.length) issues.push('no backfire in the lobby');
+      Math.random = keep.rnd;
+      // ── shocked: a strike past you leaves the crosshair jittering and the shots with it
+      const strike = x => voltTrace(new THREE.Vector3(x, 1.65, 20), new THREE.Vector3(0, 0, -1), Math.PI / 2, spec, []).points;
+      camera.position.copy(eye);
+      if (!voltNearMe([new THREE.Vector3(1.2, 1.2, 10), new THREE.Vector3(1.2, 1.2, -10)])) issues.push('a strike 1.2 m past you reaches you');
+      if (voltNearMe([new THREE.Vector3(3, 1.2, 10), new THREE.Vector3(3, 1.2, -10)])) issues.push('3 m away it does not');
+      let clock = 3e9; Date.now = () => clock; _SHOCK.until = 0;
+      voltShocked(); if (_SHOCK.level !== 1) issues.push('first shock'); updateShock();
+      let moved = 0, d0 = new THREE.Vector3(0, 0, -1), bent = 0;
+      for (let i = 0; i < 60; i++) { clock += 16; updateShock(); moved = Math.max(moved, Math.hypot(_SHOCK.x, _SHOCK.y)); bent = Math.max(bent, shockDeflect(d0.clone()).angleTo(d0)); }
+      if (!(moved > 4 && bent > 0.003)) issues.push('the crosshair jitters and the shot goes with it: ' + moved.toFixed(1) + ' px, ' + bent.toFixed(4));
+      voltShocked(); voltShocked(); voltShocked(); voltShocked(); if (_SHOCK.level !== 3 || !(_SHOCK.until - clock > 3000)) issues.push('shocked again and again: worse and longer, three deep: ' + _SHOCK.level + ' ' + (_SHOCK.until - clock));
+      clock = _SHOCK.until + 20; updateShock(); if (_SHOCK.x || _SHOCK.y || shockDeflect(d0.clone()).angleTo(d0) !== 0) issues.push('it wears off completely');
+      voltShocked(); if (_SHOCK.level !== 1) issues.push('after it has worn off the next one starts afresh');
+      isDead = true; updateShock(); isDead = false; if (_SHOCK.x || _SHOCK.until) issues.push('dying clears it');
+      Date.now = keep.now;
+    } catch (e) { issues.push('threw: ' + (e && e.stack || e)); }
+    finally {
+      Math.random = keep.rnd; Date.now = keep.now;
+      for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; Object.assign(remoteMeshes, keep.rm); for (const k of Object.keys(players)) delete players[k]; Object.assign(players, keep.pl);
+      emitHit = keep.hit; wallColliders.length = 0; keep.wc.forEach(x => wallColliders.push(x)); camera.position.copy(keep.cam); camera.quaternion.copy(keep.q); hasLineOfSight = keep.los; friendlyFireBlocked = keep.ff; inLobby = keep.lobby; isDead = keep.dead; damagePlayerDOT = keep.dot; playSoundEvent = keep.snd; flashScreen = keep.fl; flashAbilityName = keep.fan; voltScreenSparks = keep.ss; _SHOCK.until = 0; _SHOCK.x = _SHOCK.y = 0;
+      for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group);
+    }
+    // ── pulling the trigger for real: one round, the bend goes out with the shot, and the right button does not zoom
+    const sv = { as: activeSlot, gs: gameStarted, ra: equipReadyAt, em: socket.emit, rl: reloading, ls: lastShot, i: currentWeaponIdx, w: currentWeapon, gac: getAudioCtx, pws: playWeaponSound, ads: isADS, dead2: isDead, p: selectedPrimaryIdx }, sent = [];
+    try {
+      getAudioCtx = () => null; playWeaponSound = () => {}; activeSlot = 'primary'; gameStarted = true; isDead = false; reloading = false; equipReadyAt = 0; lastShot = 0; currentWeaponIdx = idx; currentWeapon = w; selectedPrimaryIdx = idx; countdownActive = false;
+      socket.emit = (ev, d) => sent.push([ev, d]); const pool = weaponAmmo[idx]; pool.ammo = 2; ammo = 2; voltReset(); voltSteer(-400, 0);
+      setADS(true); if (isADS) issues.push('the right button must not zoom this gun');
+      tryShoot();
+      const s = sent.find(x => x[0] === 'shoot');
+      if (!s || Math.abs(Math.abs(s[1].bend) - Math.PI) > 0.02) issues.push('the shot carries its bend: ' + (s && s[1].bend));
+      if (pool.ammo !== 1) issues.push('one round a strike: ' + pool.ammo);
+      pool.ammo = 2;
+    } catch (e) { issues.push('shooting threw: ' + (e && e.stack || e)); }
+    finally { socket.emit = sv.em; getAudioCtx = sv.gac; playWeaponSound = sv.pws; activeSlot = sv.as; gameStarted = sv.gs; equipReadyAt = sv.ra; reloading = sv.rl; lastShot = sv.ls; currentWeaponIdx = sv.i; currentWeapon = sv.w; isADS = sv.ads; isDead = sv.dead2; selectedPrimaryIdx = sv.p; voltReset(); for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group); }
+    return issues;
+  })()`);
+  if (!/volt_arc: 600/.test(serverSrc) || !/volt_arc: 450/.test(serverSrc) || !/volt_arc: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ volt_arc: 1/.test(serverSrc) || !/bend: w === 'volt_arc'/.test(serverSrc)) issues.push('server.js is missing the Volt Arc tables or does not pass the bend on');
+  if (!/volt_arc:36000/.test(shopSrc) || !/tierById\.volt_arc='exclusive'/.test(shopSrc)) issues.push('shop: Exclusive at 36,000');
+  if (!/voltNearMe\(strike\.points\)\) voltShocked\(\)/.test(src)) issues.push('somebody else\'s strike should be able to shock you');
+  console.log('VOLT ARC checks: the bend (right, steered, held), bending round cover, walls, miss sparks and the even-chance backfire, the shocked jitter, a real shot');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
 process.exit(ok ? 0 : 1);
