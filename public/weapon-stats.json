@@ -6620,6 +6620,71 @@
    ]
   },
   {
+   "id": "mosquito",
+   "name": "The Mosquito",
+   "type": "Experimental",
+   "slot": "primary",
+   "archived": false,
+   "damage": 8,
+   "pellets": 1,
+   "headshotMult": 1,
+   "headDamage": 8,
+   "damagePerShot": 8,
+   "fireRateMs": 125,
+   "shotsPerSec": 8,
+   "auto": true,
+   "dps": 64,
+   "magazine": 32,
+   "reserve": 128,
+   "reloadSec": 1.8,
+   "reloadStyle": "magazine",
+   "noReload": false,
+   "timeToEmptySec": 3.875,
+   "bulletSpeed": 90,
+   "adsZoom": 52,
+   "projectileSpeed": 90.004,
+   "falloff": {
+    "nearM": 9999,
+    "farM": 9999,
+    "minPct": 100
+   },
+   "damageByRange": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ],
+   "shotsToKill": {
+    "body": 38,
+    "head": 38
+   },
+   "ttkBodySec": 4.625,
+   "scatterDeg": 0,
+   "bloom": null,
+   "recoil": {
+    "kickPerShotDeg": 0,
+    "sideKickDeg": 0,
+    "climbPerShotPct": 4,
+    "climbMaxX": 1.7,
+    "steadyKickDeg": 0,
+    "shotsToMaxClimb": 18,
+    "recoverPerSec": 10,
+    "adsKickPct": 0
+   },
+   "screenKick": 0.45,
+   "ability": null,
+   "traits": [
+    "Magnetic Energy: its rounds drift toward the opponent nearest the crosshair"
+   ]
+  },
+  {
    "id": "volt_arc",
    "name": "Volt Arc",
    "type": "Experimental",

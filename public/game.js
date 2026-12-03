@@ -953,6 +953,15 @@ const WEAPONS = [
     bulletColor: 0xa77bff, bulletSize: 0.22, maxRange: 55, pierce: { extra: 99, keep: 1 },
     gravSphere: { pullR: 5, boomR: 4, boom: 20, topup: 7 },
     recoil: { up: 0.016, side: 0.008, climb: 0.22, max: 2.0, recover: 7, adsMult: 0.55 } },
+  // 🦟 THE MOSQUITO: looks like rubbish, 8 a hit, eight a second (64 DPS, the worst there is) -- and hardly ever misses. MAGNETIC ENERGY: its little rounds drift toward whoever is
+  // nearest your crosshair (within `cone`) and keep after them as they jump and slide; never through a wall. No headshots, recoil or spread.
+  // MAGNETIC DRIFT (the secret): while it is firing, and only then, your crosshair is drawn gently toward them too. Let go and nothing moves.
+  { id: 'mosquito', name: 'The Mosquito', type: 'Experimental', slot: 'primary', playerOnly: true,
+    mag: 32, reserve: 128, damage: 8, fireRate: 125, reloadTime: 1800, headshotMult: 1,
+    auto: true, pellets: 1, spread: 0, adsZoom: 52, bulletSpeed: 90, bulletSpeedMult: 0.4348, noReload: false,
+    bulletColor: 0xd8ff5a, bulletSize: 0.07, flightMs: 1600,
+    magnet: { cone: 0.24, range: 60, turn: 5, pull: 3.4, pullMax: 0.75 },
+    recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
   // ⚡ VOLT ARC: lightning that goes round a bend. It strikes at once along an arc that leaves your crosshair and curves away -- to the right unless you say otherwise: hold the right
   // button (the aim button on a phone) and move, and the bend swings round to wherever you push it, and stays there. No sight, no zoom, nothing random about the path, and no steering
   // once it is gone. 450 (anybody, outright), two in the magazine, one a second, 3.2 s to reload. A strike that hits nobody spits sparks; if there was no enemy in your view when you
@@ -1061,7 +1070,7 @@ Object.assign(WEAPON_FALLOFF, {
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
   ak20: FALLOFF_AR, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR,
   freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR,
-  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
+  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
   xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
@@ -1673,7 +1682,7 @@ const WEAPON_COSTS = {
   asmg9:320,
   rad_pulse:600,
   // Primaries — ARs / SMGs
-  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
+  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, mosquito: 300, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
   // Primaries — Shotguns
   sg8: 220,
   // Primaries — Snipers / Marksman
@@ -4248,6 +4257,7 @@ function weaponAudioProfile(id, baseWeapon) {
   if (lowerId === 'flamethrower') return { kind:'flamethrower', vol:0.24, dur:0.18, f1:95, f2:58 };
   if (lowerId === 'plasma_carbine') return { kind:'energy', vol:0.30, dur:0.14, f1:880, f2:540 };
   if (lowerId === 'energy_rifle')   return { kind:'energy', vol:0.34, dur:0.22, f1:760, f2:260 };
+  if (lowerId === 'mosquito')       return { kind:'energy', vol:0.16, dur:0.07, f1:2100, f2:1750 };   // a thin little whine
   if (lowerId === 'volt_arc')       return { kind:'arc', vol:0.50, dur:0.26, f1:1500, f2:230 };
   if (lowerId === 'corkscrew')      return { kind:'energy', vol:0.30, dur:0.13, f1:420, f2:1040 };
   if (lowerId === 'thorncaster')    return { kind:'pop', vol:0.30, dur:0.08, f1:960, f2:300 };
@@ -47298,6 +47308,7 @@ const weaponModels = [
   buildTwinBurstDefault(),  // twin_burst
   buildEnergyRifle(),  // energy_rifle
   buildGravityCannonDefault(),  // gravity_cannon
+  buildMosquito(),  // mosquito
   buildVoltArc(),  // volt_arc
   buildCorkscrew(),  // corkscrew
   buildThorncaster(),  // thorncaster
@@ -47591,6 +47602,51 @@ function buildM12() {
   gpReflexSight(g, 0, 0.062, -0.040, 0.046);
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.018, -0.410); g.add(flash);
   g._flash = flash; g._kickZ = 0.030; g._greebled = true; g._handDetailed = true;
+  g.position.set(0.12, -0.1, -0.25); return g;
+}
+function buildMosquito() {
+  // 🦟 THE MOSQUITO: it looks like something out of a bin. A drab plastic shell that does not quite close, grey tape wound round the cracks, a loose wire, a bent aerial, a jam jar
+  // of something faintly glowing for a power cell, and a nozzle like a drinking straw. A tiny pair of wings on the side that somebody glued on.
+  const g = new THREE.Group(); g.userData.builtFor = 'mosquito';
+  const grip = GUN_MATS.grip(), poly = GUN_MATS.polymer();
+  const drab = new THREE.MeshPhongMaterial({ color: 0x77794f, shininess: 8, specular: 0x222218 });
+  const drab2 = new THREE.MeshPhongMaterial({ color: 0x8a835c, shininess: 6, specular: 0x222218 });
+  const tape = new THREE.MeshPhongMaterial({ color: 0x9a9da0, shininess: 45, specular: 0x777777 });
+  const rust = new THREE.MeshPhongMaterial({ color: 0x7a4a2c, shininess: 12, specular: 0x301c10 });
+  const red = new THREE.MeshPhongMaterial({ color: 0xb8423a, shininess: 40, specular: 0x662222 });
+  const sick = new THREE.MeshBasicMaterial({ color: 0xd8ff5a });
+  const jar = new THREE.MeshPhongMaterial({ color: 0xcfe8d0, shininess: 150, specular: 0xffffff, transparent: true, opacity: 0.34, depthWrite: false });
+  const wing = new THREE.MeshPhongMaterial({ color: 0xdfe8f0, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  gpBox(g, drab, 0.038, 0.046, 0.150, 0, 0.012, 0.030);                          // the shell
+  gpBox(g, drab2, 0.040, 0.014, 0.090, 0, 0.040, 0.052, 0.05);                   // a lid that does not sit flat
+  for (const [z, tilt] of [[0.070, 0.12], [0.006, -0.18], [-0.036, 0.05]]) { const t = gpBox(g, tape, 0.0415, 0.049, 0.012, 0, 0.012, z); t.rotation.y = tilt; }   // tape
+  gpCyl(g, drab2, 0.010, 0.012, 0.070, 10, 0, 0.016, -0.080);
+  gpCyl(g, red, 0.0045, 0.0045, 0.070, 8, 0, 0.016, -0.148);                     // the straw
+  gpCyl(g, tape, 0.0068, 0.0068, 0.010, 8, 0, 0.016, -0.114);
+  gpBox(g, rust, 0.006, 0.006, 0.020, 0.021, 0.026, -0.022); gpBox(g, rust, 0.006, 0.006, 0.020, -0.021, 0.000, 0.050);
+  const a1 = gpBox(g, tape, 0.0022, 0.050, 0.0022, -0.012, 0.070, 0.072); a1.rotation.z = 0.2;
+  const a2 = gpBox(g, tape, 0.0022, 0.028, 0.0022, -0.024, 0.100, 0.072); a2.rotation.z = 0.95;   // the aerial, bent
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 8, 6), red); bead.position.set(-0.036, 0.108, 0.072); g.add(bead);
+  const wire = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0019, 5, 14, Math.PI * 1.15), red); wire.position.set(0.022, -0.006, -0.012); wire.rotation.set(0, Math.PI / 2, 3.5); g.add(wire);
+  const glass = gpCyl(g, jar, 0.019, 0.019, 0.056, 12, 0, -0.052, -0.004, Math.PI / 2, 0);   // the jam jar underneath
+  const goo = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), sick); goo.position.set(0, -0.056, -0.004); g.add(goo);
+  gpBox(g, rust, 0.040, 0.008, 0.040, 0, -0.022, -0.004);
+  const wings = [-1, 1].map(s => { const w = new THREE.Mesh(new THREE.CircleGeometry(0.017, 10), wing); w.scale.set(1.5, 0.62, 1); w.position.set(s * 0.036, 0.044, 0.004); w.rotation.set(-1.25, s * 0.35, 0); g.add(w); return w; });
+  gpPlate(g, grip, [[0.066, -0.014], [0.092, -0.028], [0.096, -0.098], [0.068, -0.110], [0.048, -0.056], [0.046, -0.022]], 0.030, 0);
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0030, 6, 12, Math.PI * 1.05), poly);
+  guard.rotation.set(0, Math.PI / 2, -0.4); guard.position.set(0, -0.026, 0.040); g.add(guard);
+  gpBox(g, tape, 0.004, 0.014, 0.004, 0, -0.018, 0.040, 0.2);
+  gpBox(g, drab, 0.028, 0.030, 0.070, 0, 0.006, 0.136);                          // a stub of a stock
+  gpBox(g, tape, 0.031, 0.034, 0.012, 0, 0.006, 0.166);
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 7), sick); flash.visible = false; flash.position.set(0, 0.016, -0.188); g.add(flash);
+  g._flash = flash; g._kickZ = 0.002; g._greebled = true; g._handDetailed = true;
+  g._tick = (dt, now, assembling) => {
+    if (assembling) return;
+    const busy = g._flash && g._flash.visible, k = Math.sin(now * (busy ? 95 : 7)) * (busy ? 0.7 : 0.12);   // the wings buzz when it fires
+    wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + k); });
+    goo.position.y = -0.056 + Math.sin(now * 2.3) * 0.004;
+  };
+  g._calm = () => { wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * 0.35; }); goo.position.y = -0.056; };
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 function buildVoltArc() {
@@ -56100,7 +56156,7 @@ const PROJECTILE_KIND_BY_ID = {
   grenade_launcher:'grenade', firework_launcher:'grenade', mortar_rifle:'grenade',
   nebula_mortar:'grenade', pinball_launcher:'grenade', shockwave_launcher:'grenade',
   storm_cannon:'grenade', gravity_launcher:'grenade', potato_cannon:'grenade',
-  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn', corkscrew:'corkscrew',
+  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn', corkscrew:'corkscrew', mosquito:'mosquito',
   crossbow:'bolt', boombow:'bolt', boombow_ab:'bolt', boombow_c1:'bolt', dart_gun:'bolt', harpoon_gun:'bolt',
   slingshot:'stone', air_rifle:'bullet',
   // These five used to share the generic 'solid' ball, so a thrown knife flew
@@ -56317,6 +56373,19 @@ function _corkStep(b, dt) {
   b.mesh.position.copy(b._o).addScaledVector(b._axis, b._s).addScaledVector(b._u, x).addScaledVector(b._v, y);
   _CORK_T.copy(b.mesh.position).sub(_CORK_OLD);
   if (b.mesh._alignToDir && _CORK_T.lengthSq() > 1e-8) b.mesh.quaternion.setFromUnitVectors(_CORK_UP, _CORK_T.normalize());
+}
+function _buildMosquitoShot(tint, r) {
+  // The Mosquito's round: a tiny sickly spark with two little wings.
+  const c = tint || 0xd8ff5a;
+  const P = _projCache('mosq|' + c + '|' + r, () => ({
+    body: new THREE.SphereGeometry(r * 0.62, 8, 6), halo: new THREE.SphereGeometry(r * 1.35, 8, 6), wing: new THREE.BoxGeometry(r * 1.7, r * 0.5, r * 0.08),
+    bodyM: new THREE.MeshBasicMaterial({ color: 0xf6ffd8 }), haloM: _glow(c), wingM: new THREE.MeshBasicMaterial({ color: 0xcfd8e0, transparent: true, opacity: 0.55, depthWrite: false }),
+  }));
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(P.body, P.bodyM)); g.add(new THREE.Mesh(P.halo, P.haloM));
+  for (const s of [-1, 1]) { const w = new THREE.Mesh(P.wing, P.wingM); w.position.x = s * r * 1.15; w.rotation.z = s * 0.5; g.add(w); }
+  g._alignToDir = true;
+  return g;
 }
 function _buildThorn(tint, r) {
   // The Thorncaster's round: a long pale thorn with a green glow behind it.
@@ -57774,6 +57843,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
     case 'gravity_sphere': return _buildGravitySphere(color, r);
     case 'thorn': return _buildThorn(color, r);
     case 'corkscrew': return _buildCorkscrewShot(color, r);
+    case 'mosquito': return _buildMosquitoShot(color, r);
     case 'beam':    return _buildBeamShot(color, r);
     case 'icebeam': return _buildBeamShot(color || 0xbdf3ff, Math.max(r, 0.075));
     case 'ball_lightning': return _buildBallLightning(color, r);
@@ -66618,6 +66688,54 @@ function shockDeflect(dir) {                                  // a shot leaves f
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
   return dir.addScaledVector(right, _SHOCK.x * per).addScaledVector(up, -_SHOCK.y * per).normalize();
 }
+// 🦟 THE MOSQUITO. Who is nearest the line `dir` from `from`, within `cone` (radians) and `range`, in plain sight of it? `shooter` picks the sides: never the shooter or a friend.
+function _magnetPoint(pid) {                                   // the middle of that body, wherever it has jumped or slid to (null if it is gone)
+  if (pid === myId) return isDead ? null : camera.position.clone().setY(camera.position.y - 0.6);
+  const mesh = remoteMeshes[pid]; if (!mesh || !mesh.visible || players[pid]?.dead) return null;
+  const off = (mesh._rig && mesh._rig.hitBodyOff !== undefined ? mesh._rig.hitBodyOff : 1.0) * (mesh._bodyScale || 1);
+  return new THREE.Vector3(mesh.position.x, mesh.position.y + off, mesh.position.z);
+}
+function _magnetTarget(from, dir, cone, range, shooter) {
+  let best = null, bd = cone;
+  const ids = Object.keys(remoteMeshes); if (shooter && shooter !== myId) ids.push(myId);
+  for (const pid of ids) {
+    if (pid === shooter || friendlyFireBlocked(pid, shooter || myId)) continue;
+    const p = _magnetPoint(pid); if (!p) continue;
+    const v = p.clone().sub(from), d = v.length(); if (d < 0.6 || d > range) continue;
+    const ang = dir.angleTo(v); if (ang >= bd || !hasLineOfSight(from.x, from.z, p.x, p.z, from.y, p.y)) continue;
+    bd = ang; best = { pid, point: p, angle: ang };
+  }
+  return best;
+}
+const _MAGNET_Y = new THREE.Vector3(0, 1, 0);
+function _magnetSteer(b, dt) {                                 // MAGNETIC ENERGY: the round picks whoever was nearest the line when it left, and bends after them
+  const M = b._magnet;
+  if (b._mt === undefined) { const t = _magnetTarget(b.isOwn ? camera.position : b.mesh.position, b.dir, M.cone, M.range, b.isOwn ? myId : b.ownerId); b._mt = t ? t.pid : null; }
+  if (!b._mt) return;
+  const p = _magnetPoint(b._mt); if (!p) { b._mt = null; return; }
+  const v = p.sub(b.mesh.position), d = v.length(); if (d < 0.05) return;
+  v.multiplyScalar(1 / d);
+  if (b.dir.dot(v) < 0.2) { b._mt = null; return; }              // gone past: it does not turn round and orbit
+  if (!hasLineOfSight(b.mesh.position.x, b.mesh.position.z, b.mesh.position.x + v.x * d, b.mesh.position.z + v.z * d, b.mesh.position.y, b.mesh.position.y + v.y * d)) return;
+  const ang = b.dir.angleTo(v); if (ang < 1e-5) return;
+  // turns harder the closer it gets, so it does not slide past somebody darting across it
+  b.dir.lerp(v, Math.min(1, M.turn * dt * (1 + 6 / Math.max(2, d)) / ang)).normalize();
+  if (b.mesh._alignToDir) b.mesh.quaternion.setFromUnitVectors(_MAGNET_Y, b.dir);
+}
+// MAGNETIC DRIFT. Only while the Mosquito is actually firing: the aim is drawn toward them, gently (never faster than pullMax), and not a hair once the trigger is up.
+function updateMosquito(dt) {
+  if (!shooting || !gameStarted || isDead || reloading || inLobby || countdownActive || activeSlot !== 'primary' || currentWeapon?.id !== 'mosquito') return;
+  const pool = weaponAmmo[currentWeaponIdx]; if (!pool || pool.ammo <= 0) return;
+  const M = currentWeapon.magnet, fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  const t = _magnetTarget(camera.position, fwd, M.cone, M.range, myId); if (!t || t.angle < 0.006) return;
+  const v = t.point.sub(camera.position);
+  let yaw = Math.atan2(-v.x, -v.z) - euler.y; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  const pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)) - euler.x;
+  const len = Math.hypot(yaw, pitch); if (len < 1e-5) return;
+  const step = Math.min(len * Math.min(1, M.pull * dt), M.pullMax * dt) / len;
+  euler.y += yaw * step; euler.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, euler.x + pitch * step));
+  camera.quaternion.setFromEuler(euler);
+}
 function fireHitscanShot(origin, dir, weaponId, wStats) {
   if(weaponId==='hellfire'){fireHellfireBeam(origin,dir,true);return;}
   if (weaponId === 'volt_arc') { fireVoltArc(origin, dir, voltBend(), true); return; }
@@ -75368,6 +75486,11 @@ energy_rifle:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.
                 K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
                 K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
                 K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
+mosquito:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
+                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
+                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
+                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
+                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
 volt_arc:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
                 K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
                 K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
@@ -75713,6 +75836,7 @@ const INSPECT_EXACT = {
   thorncaster: INSPECT_LIBRARY.energy_tune,
   corkscrew: INSPECT_LIBRARY.energy_tune,
   volt_arc: INSPECT_LIBRARY.energy_tune,
+  mosquito: INSPECT_LIBRARY.energy_tune,
   arc_rifle: INSPECT_LIBRARY.energy_tune,
   arc_torrent: INSPECT_LIBRARY.energy_tune,
 };
@@ -76628,6 +76752,7 @@ const RELOAD_PROPS = {
   thorncaster:[RP(.32,'mag'),RP(.57,'mag','arrive')],
   corkscrew:[RP(.32,'mag'),RP(.57,'mag','arrive')],
   volt_arc:[RP(.34,'cell'),RP(.58,'cell','arrive')],
+  mosquito:[RP(.32,'cell'),RP(.57,'cell','arrive')],
   airburst_projector:[RP(.31,'mag'),RP(.56,'mag','arrive'),RP(.85,'grenade','arrive',1,'breech')],
   pulse_needle:[RP(.37,'mag'),RP(.62,'mag','arrive')],
   nail_gun:[RP(.37,'mag'),RP(.62,'mag','arrive'),RP(.83,'nail',null,2,'breech')],
@@ -76967,7 +77092,7 @@ function _bakeReloadPostures(T) {
   const GROUPS = {
     pistol: 'pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
     smg: 'vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
-    rifle: 'ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc pulse_needle',
+    rifle: 'ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle',
     lmg: 'rpd mg42 minigun chain_gun gau19 m134 mk44',
     sniper: 'srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
     shotgun: 'sg8 shorty sawed_off boomstick dart_gun',
@@ -81287,6 +81412,8 @@ function updateBullets(dt) {
         b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.dir.clone().normalize());
       }
     }
+    if (b._magnet === undefined) b._magnet = projectileWeaponSpec(b.weaponId)?.magnet || null;
+    if (b._magnet && !b.botId) _magnetSteer(b, dt);                                  // (the Mosquito: its rounds drift after whoever was nearest the crosshair)
     if (b._cork === undefined) b._cork = projectileWeaponSpec(b.weaponId)?.corkscrew || null;
     if (b._cork) _corkStep(b, dt); else b.mesh.position.addScaledVector(b.dir, b.speed * dt);   // (the Corkscrew goes round its line instead of along it)
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);
@@ -88204,7 +88331,7 @@ const DICE_POOL = {
        'm:frying_pan', 'm:baguette', 'm:screwdriver', 'm:yoyo', 'm:crowbar',
        'u:caltrops', 'u:air_grenade', 'u:air_blaster', 'u:flashbang_basic', 'u:ink_bomb',
        'u:bounce_pad', 'u:medkit'],
-  F:  ['laser_pointer', 'taser', 'painter_beam', 'gravity_paint', 'traffic_controller',
+  F:  ['mosquito', 'laser_pointer', 'taser', 'painter_beam', 'gravity_paint', 'traffic_controller',
        'm:fists', 'm:umbrella',
        'u:smoke', 'u:stim', 'u:ammo_fountain', 'u:adrenaline', 'u:cloak', 'u:berserker_serum', 'u:hologram', 'u:siren', 'u:hamburger',
        'u:freeze_ray', 'u:healing_pulse', 'u:nano_swarm', 'u:vampire_syringe', 'u:nano_shield', 'u:quantum_barrier', 'u:teleport_beacon', 'u:warp_beacon', 'u:heal_gun'],
@@ -95432,6 +95559,7 @@ function loop() {
   safeLoopStep('vehicle-prompt', () => updateVehiclePrompt());// vehicle pickup prompt (BR arena)
   safeLoopStep('vehicle-piloting', () => updateVehiclePiloting(dt)); // move + sync vehicle while piloted
   safeLoopStep('shock', () => updateShock());                     // a shocked crosshair jitters
+  safeLoopStep('mosquito', () => updateMosquito(dt));
   safeLoopStep('volt', () => updateVolt());                       // the Volt Arc's bolts and its bend ring
   safeLoopStep('reload-anim', () => updateReloadAnim());       // the gun and the hands work the action
   safeLoopStep('reload-props', () => updateReloadProps(dt));    // and the parts they moved go on moving

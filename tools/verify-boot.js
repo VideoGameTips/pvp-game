@@ -6990,10 +6990,79 @@ if (ok && process.argv.includes('--voltarc')) {
     finally { socket.emit = sv.em; getAudioCtx = sv.gac; playWeaponSound = sv.pws; activeSlot = sv.as; gameStarted = sv.gs; equipReadyAt = sv.ra; reloading = sv.rl; lastShot = sv.ls; currentWeaponIdx = sv.i; currentWeapon = sv.w; isADS = sv.ads; isDead = sv.dead2; selectedPrimaryIdx = sv.p; voltReset(); for (const b of _VOLT.bolts.splice(0)) scene.remove(b.group); }
     return issues;
   })()`);
-  if (!/volt_arc: 600/.test(serverSrc) || !/volt_arc: 450/.test(serverSrc) || !/volt_arc: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ volt_arc: 1/.test(serverSrc) || !/bend: w === 'volt_arc'/.test(serverSrc)) issues.push('server.js is missing the Volt Arc tables or does not pass the bend on');
+  if (!/volt_arc: 600/.test(serverSrc) || !/volt_arc: 450/.test(serverSrc) || !/volt_arc: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*volt_arc: 1/.test(serverSrc) || !/bend: w === 'volt_arc'/.test(serverSrc)) issues.push('server.js is missing the Volt Arc tables or does not pass the bend on');
   if (!/volt_arc:36000/.test(shopSrc) || !/tierById\.volt_arc='exclusive'/.test(shopSrc)) issues.push('shop: Exclusive at 36,000');
   if (!/voltNearMe\(strike\.points\)\) voltShocked\(\)/.test(src)) issues.push('somebody else\'s strike should be able to shock you');
   console.log('VOLT ARC checks: the bend (right, steered, held), bending round cover, walls, miss sparks and the even-chance backfire, the shocked jitter, a real shot');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
+// THE MOSQUITO: 8 a hit, 64 a second; its rounds drift after whoever is nearest the crosshair (never through a wall); and -- only while firing -- the aim is drawn gently to them too.
+if (ok && process.argv.includes('--mosquito')) {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const shopSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'shop-catalog.js'), 'utf8');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    const w = WEAPONS.find(x => x.id === 'mosquito'), idx = WEAPONS.findIndex(x => x.id === 'mosquito');
+    if (!w) return ['The Mosquito is missing'];
+    if (w.slot !== 'primary' || w.damage !== 8 || w.mag !== 32 || w.fireRate !== 125 || w.reloadTime !== 1800 || w.headshotMult !== 1 || w.spread !== 0 || w.recoil.up !== 0 || w.recoil.side !== 0 || w.damage * 1000 / w.fireRate !== 64)
+      issues.push('stats: ' + JSON.stringify({ d: w.damage, m: w.mag, f: w.fireRate, r: w.reloadTime }));
+    if (weaponModels.length !== WEAPONS.length || weaponModels[idx].userData.builtFor !== 'mosquito') issues.push('weaponModels is out of step');
+    for (let i = 0; i < WEAPONS.length; i++) if (weaponModels[i].userData.builtFor && weaponModels[i].userData.builtFor !== WEAPONS[i].id) issues.push('a model is in the wrong slot: ' + WEAPONS[i].id);
+    weaponModels[idx]._tick(0.016, 1, false); weaponModels[idx]._calm();
+    if (projectileKind('mosquito') !== 'mosquito' || !(RELOAD_KEYS.mosquito && RELOAD_PROPS.mosquito)) issues.push('round or reload missing');
+    const keep = { rm: Object.assign({}, remoteMeshes), pl: Object.assign({}, players), hit: emitHit, lb: localBullets.slice(), wc: wallColliders.slice(), cam: camera.position.clone(), q: camera.quaternion.clone(), ey: euler.y, ex: euler.x,
+      los: hasLineOfSight, ff: friendlyFireBlocked, lobby: inLobby, dead: isDead, gs: gameStarted, sh: shooting, rl: reloading, as: activeSlot, i: currentWeaponIdx, w: currentWeapon, now: Date.now, snd: playSoundEvent };
+    const hits = []; let clock = 4e9;
+    try {
+      Date.now = () => clock; emitHit = (pid, bid, wid) => hits.push({ pid, wid }); playSoundEvent = () => {}; friendlyFireBlocked = () => false; inLobby = false; isDead = false;
+      camera.position.set(0, 1.65, 0); euler.set(0, 0, 0, 'YXZ'); camera.quaternion.setFromEuler(euler); wallColliders.length = 0;
+      const clear = () => { for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; for (const k of Object.keys(players)) delete players[k]; hits.length = 0; localBullets.length = 0; };
+      const man = (id, x, z, y = 0) => { remoteMeshes[id] = { visible: true, position: new THREE.Vector3(x, y, z), rotation: { y: 0 } }; players[id] = { dead: false }; return remoteMeshes[id]; };
+      // does a wall block, with real geometry (the game's own check reads the map)
+      const blocked = (x0, z0, x1, z1, y0, y1) => { const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), r = new THREE.Ray(a, b.clone().sub(a).normalize()), q = new THREE.Vector3(); return wallColliders.some(c => r.intersectBox(c, q) && q.distanceTo(a) < a.distanceTo(b)); };
+      hasLineOfSight = (x0, z0, x1, z1, y0, y1) => !blocked(x0, z0, x1, z1, y0 ?? 1.65, y1 ?? 1.65);
+      const fire = (id, weapon = 'mosquito') => { spawnLocalBullet(new THREE.Vector3(0, 1.65, 0), new THREE.Vector3(0, 0, -1), id, true, WEAPONS.find(x => x.id === weapon).bulletSpeed, 0xffffff, 0.07, weapon); return localBullets.find(x => x.id === id); };
+      const run = (b, move) => { for (let i = 0; i < 200 && localBullets.includes(b); i++) { clock += 16; if (move) move(i); updateBullets(0.016); } };
+      // 10 degrees off the crosshair at 20 m: a straight round misses, a mosquito finds him
+      const ox = Math.tan(10 * Math.PI / 180) * 20;
+      clear(); man('a', ox, -20); run(fire('s', 'ak20')); if (hits.length) issues.push('control: a straight round should miss him');
+      clear(); man('a', ox, -20); const b = fire('m'); if (Math.abs(b.speed - 90) > 0.7) issues.push('it flies at 90: ' + b.speed); run(b); if (!(hits.length === 1 && hits[0].pid === 'a')) issues.push('the round should drift into him: ' + hits.length);
+      // running across and jumping while it flies
+      clear(); const m = man('a', 2.5, -22); run(fire('mv'), i => { m.position.x += 8 * 0.016; m.position.y = Math.max(0, Math.sin(i * 0.2) * 2.2); }); if (hits.length !== 1) issues.push('it should keep after somebody running and jumping: ' + hits.length);
+      // the nearer to the crosshair wins
+      clear(); man('wide', 4.2, -20); man('near', -1.2, -20); run(fire('p')); if (!(hits.length === 1 && hits[0].pid === 'near')) issues.push('it goes for whoever is nearest the crosshair: ' + JSON.stringify(hits));
+      // outside the radius, and behind a wall: nothing
+      clear(); man('a', Math.tan(22 * Math.PI / 180) * 20, -20); run(fire('o')); if (hits.length) issues.push('well outside the radius it does not reach');
+      clear(); man('a', ox, -20); wallColliders.push(new THREE.Box3(new THREE.Vector3(1, 0, -12.4), new THREE.Vector3(6, 4, -12))); run(fire('w')); wallColliders.length = 0; if (hits.length) issues.push('never through a wall');
+      // ── MAGNETIC DRIFT: only while firing
+      activeSlot = 'primary'; currentWeaponIdx = idx; currentWeapon = w; gameStarted = true; reloading = false; countdownActive = false; weaponAmmo[idx].ammo = 32;
+      const aim = () => { euler.set(0, 0, 0, 'YXZ'); camera.quaternion.setFromEuler(euler); };
+      const tick = n => { for (let i = 0; i < n; i++) updateMosquito(0.016); };
+      clear(); man('a', 2.4, -20); aim(); shooting = false; tick(60); if (euler.y !== 0 || euler.x !== 0) issues.push('not firing: the crosshair must not move at all');
+      shooting = true; tick(1); const first = Math.abs(euler.y); if (!(euler.y < 0 && first > 0 && first <= 0.75 * 0.016 + 1e-9)) issues.push('firing: it starts toward him, gently: ' + euler.y);
+      tick(90); const want = -Math.atan2(2.4, 20); if (!(Math.abs(euler.y - want) < 0.012)) issues.push('and settles on him: ' + euler.y.toFixed(3) + ' vs ' + want.toFixed(3));
+      const at = euler.y; man('a', -2.4, -20); shooting = false; tick(60); if (euler.y !== at) issues.push('released: it stops dead, even though he moved');
+      // never faster than the cap, even far off in the radius
+      clear(); man('a', 4.6, -20); aim(); shooting = true; let top = 0, prev = 0; for (let i = 0; i < 30; i++) { updateMosquito(0.016); top = Math.max(top, Math.abs(euler.y - prev)); prev = euler.y; } if (top > 0.75 * 0.016 + 1e-9) issues.push('subtle: capped: ' + top);
+      const still = (why, set, undo) => { clear(); man('a', 2.4, -20); aim(); shooting = true; set(); tick(30); undo(); if (euler.y !== 0) issues.push('no drift ' + why); };
+      still('while reloading', () => { reloading = true; }, () => { reloading = false; });
+      still('on an empty magazine', () => { weaponAmmo[idx].ammo = 0; }, () => { weaponAmmo[idx].ammo = 32; });
+      still('with another gun', () => { currentWeapon = WEAPONS.find(x => x.id === 'ak20'); }, () => { currentWeapon = w; });
+      still('toward a friend', () => { friendlyFireBlocked = () => true; }, () => { friendlyFireBlocked = () => false; });
+      still('through a wall', () => { wallColliders.push(new THREE.Box3(new THREE.Vector3(0.2, 0, -10.4), new THREE.Vector3(5, 4, -10))); }, () => { wallColliders.length = 0; });
+      clear(); man('a', 9, -20); aim(); shooting = true; tick(30); if (euler.y !== 0) issues.push('no drift toward someone well off the crosshair');
+    } catch (e) { issues.push('threw: ' + (e && e.stack || e)); }
+    finally {
+      for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; Object.assign(remoteMeshes, keep.rm); for (const k of Object.keys(players)) delete players[k]; Object.assign(players, keep.pl);
+      emitHit = keep.hit; localBullets.length = 0; keep.lb.forEach(x => localBullets.push(x)); wallColliders.length = 0; keep.wc.forEach(x => wallColliders.push(x)); camera.position.copy(keep.cam); euler.y = keep.ey; euler.x = keep.ex; camera.quaternion.copy(keep.q);
+      hasLineOfSight = keep.los; friendlyFireBlocked = keep.ff; inLobby = keep.lobby; isDead = keep.dead; gameStarted = keep.gs; shooting = keep.sh; reloading = keep.rl; activeSlot = keep.as; currentWeaponIdx = keep.i; currentWeapon = keep.w; Date.now = keep.now; playSoundEvent = keep.snd;
+    }
+    return issues;
+  })()`);
+  if (!/mosquito: 300/.test(serverSrc) || !/mosquito: 8,/.test(serverSrc) || !/mosquito: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ mosquito: 1/.test(serverSrc)) issues.push('server.js is missing The Mosquito');
+  if (!/mosquito:12000/.test(shopSrc)) issues.push('shop price missing');
+  console.log('MOSQUITO checks: stats, rounds that drift into runners and jumpers but not through walls, and a crosshair that is drawn in only while firing');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
