@@ -5076,7 +5076,13 @@ function sampleBus(ctx, elimination = false) {
   input.connect(lim).connect(ctx.destination);
   return (ctx[key] = input);
 }
-function playWeaponSample(ctx, start, S, level, distGain, remote, pitch = 1) {
+// One shot at a time: these guns' recordings do not pile up. Each new shot cuts off the one before it (a few milliseconds of fade, so the cut does not click) and only the
+// last one of a burst rings out. Per shooter: someone else's MMG does not cut yours. No whisper of the room either: its tail would pile up just the same.
+const ONE_SHOT_AT_A_TIME = new Set(['mmg']);
+const SHOT_CUT_S = 0.008;
+const _lastShotVoice = {};
+function oneShotKey(id, opts) { return ONE_SHOT_AT_A_TIME.has(id) ? id + ':' + (opts.remote ? (opts.source || 'r') : 'me') : null; }
+function playWeaponSample(ctx, start, S, level, distGain, remote, pitch = 1, solo = null) {
   const elimination = S.def.file === 'elimination', ding = S.def.file === 'headshot';
   if (_sampleVoices > 48 && S.def.file !== 'bodyshot' && !elimination && !ding) {          // (the cues you are playing for are never dropped: a headshot ding is as important as a body click)
     const t = performance.now();
@@ -5087,13 +5093,19 @@ function playWeaponSample(ctx, start, S, level, distGain, remote, pitch = 1) {
   const d = S.def, src = ctx.createBufferSource(), g = ctx.createGain(), r = (d.rate[0] + Math.random() * (d.rate[1] - d.rate[0])) * (elimination || ding ? 1 : _wpnPitch), t1 = start + d.len / pitch;
   src.buffer = S.buf; src.playbackRate.value = r * pitch;
   g.gain.setValueAtTime(level * d.gain, start); g.gain.setValueAtTime(level * d.gain, Math.max(start, t1 - d.fade / pitch)); g.gain.linearRampToValueAtTime(0.0001, t1);
-  src.connect(g); g.connect(sampleBus(ctx, elimination ? true : ding ? 'ding' : false));
-  if (!_wpnDry && !elimination) try {                               // and a whisper of the room, as the made-up shots get (someone else's, across the map, gets more of it)
+  const cut = solo ? ctx.createGain() : null;                              // (a gain of its own for the cut, so it never fights the clip's own fade)
+  src.connect(g); if (cut) g.connect(cut); (cut || g).connect(sampleBus(ctx, elimination ? true : ding ? 'ding' : false));
+  if (!_wpnDry && !elimination && !solo) try {                               // and a whisper of the room, as the made-up shots get (someone else's, across the map, gets more of it)
     const indoor = INDOOR_MAPS.has(typeof activeMapName !== 'undefined' ? activeMapName : ''), send = ctx.createGain();
     send.gain.value = (remote ? 0.070 : 0.037) * distGain * (indoor ? 1 : 1.15); g.connect(send).connect(getReverbBus(ctx, indoor));
   } catch (e) {}
   _sampleVoices++; src.onended = () => { _sampleVoices = Math.max(0, _sampleVoices - 1); };
   src.start(start, d.from, d.len * r + 0.02); src.stop(t1 + 0.03);
+  if (solo) {
+    const was = _lastShotVoice[solo];
+    if (was) try { was.cut.gain.setValueAtTime(1, start); was.cut.gain.linearRampToValueAtTime(0, start + SHOT_CUT_S); was.src.stop(start + SHOT_CUT_S); } catch (e) {}
+    _lastShotVoice[solo] = { src, cut };
+  }
 }
 
 // A recording that already IS a whole burst. The Burst Rifle's clip has its three shots in it, and the gun asks for a sound
@@ -5204,7 +5216,7 @@ function _playWeaponSound(idOrWeapon, opts = {}) {
     const stealth = !opts.remote && _activeModelSkin[id]?.series === 'stealth';
     const ownVoice = !!(fx && fx.sound && !REAL_GUN_VOICES.has(fx.sound.kind));
     const smp = stealth ? sampleFor(ctx, { file: 'stealth', gain: .6, from: .085, len: 1.75, fade: .04, rate: [1, 1] }) : ((!opts.remote && skinSampleFor(ctx, id)) || (ownVoice ? null : weaponSampleFor(ctx, id)));
-    if (smp) { if (burstClipStillSounding(id, opts)) return; playWeaponSample(ctx, start, smp, mult, distGain, !!opts.remote); return; }
+    if (smp) { if (burstClipStillSounding(id, opts)) return; playWeaponSample(ctx, start, smp, mult, distGain, !!opts.remote, 1, oneShotKey(id, opts)); return; }
   }
   const mainGain = ctx.createGain();
   // Real guns go through the shared gun bus (see gunBus): mastered to the level of

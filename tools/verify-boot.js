@@ -6068,6 +6068,13 @@ if (ok && process.argv.includes('--skinpitch')) {
     _wpnPitch = 0.8; playWeaponSample(ctx, 1, S, 1, 1, false); _wpnPitch = 1;
     const rate = log.find(e => e[0] === 'rate.value');
     if (!rate || Math.abs(rate[1] - 0.8) > 1e-9) issues.push('a recorded clip should play at the skin pitch (rate 0.8), got ' + JSON.stringify(rate));
+    // the MMG's shots do not stack: a new one stops the one before it, per shooter
+    { const stops = [], voice = () => { const v = { n: stops.length }; stops.push([]); const src = node(); return new Proxy(src, { get: (o, k) => k === 'stop' ? (t) => stops[v.n].push(t) : o[k] }); };
+      const c2 = new Proxy(ctx, { get: (o, k) => k === 'createBufferSource' ? voice : o[k] }), mine = oneShotKey('mmg', {}), theirs = oneShotKey('mmg', { remote: true, source: 'p2' });
+      playWeaponSample(c2, 1, S, 1, 1, false, 1, mine); playWeaponSample(c2, 1.02, S, 1, 1, true, 1, theirs); playWeaponSample(c2, 1.05, S, 1, 1, false, 1, mine);
+      if (!mine || mine === theirs || oneShotKey('ak20', {}) !== null) issues.push('the MMG should have one voice per shooter, and other guns none: ' + mine + ' / ' + theirs);
+      if (stops[0].length !== 2 || Math.abs(stops[0][1] - 1.058) > 1e-9) issues.push('a new MMG shot should stop the one before it: ' + JSON.stringify(stops[0]));
+      if (stops[1].length !== 1 || stops[2].length !== 1) issues.push('the other shooter MMG and the newest shot should be left to play: ' + JSON.stringify(stops)); }
     return issues;
   })()`);
   console.log('skin pitch checks: every gun skin has a pitch of its own (' + vm.runInThisContext('MODEL_SKINS.length') + ' skins, 4 % to 15 % off the gun), the AUG is low, only your own shot wears it and puts it back, the primitives and the clip player apply it');
