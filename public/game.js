@@ -55548,7 +55548,7 @@ function fitWeaponPose(mesh, gun, key) {
 // is 0..1 (1 = crouched); `slideTarget` adds the low sliding silhouette;
 // `aimPitch` is where the character is looking, in radians, positive = down.
 // A shot leaves a character's gun (bots, remote players): see 'Firing' in animateCharacterMesh.
-function kickCharacter(mesh, power = 1) { const rig = mesh && mesh._rig; if (rig) rig.kick = Math.min(1, (rig.kick || 0) * 0.5 + 0.8 * power); }
+function kickCharacter(mesh, power = 1) { const rig = mesh && mesh._rig; if (rig) { rig.kick = Math.min(1, (rig.kick || 0) * 0.5 + 0.8 * power); rig.aimHold = 0.9; } }     // (and the weapon stays up for a moment)
 // A hit lands on a character: (dx, dz) is the way the round was travelling in world space, `damage` sets how hard it jolts.
 function flinchCharacter(mesh, damage, dx, dz) {
   const rig = mesh && mesh._rig; if (!rig) return;
@@ -55678,6 +55678,39 @@ function updateSlideFx() {
   if (live) requestAnimationFrame(updateSlideFx);
 }
 
+// JUMP, the Roblox jump off the sheet: bend, push, arms thrown up in a V that stays up in the air (legs tucking at the top and
+// reaching down on the way down), then a crouch on contact and back up. `arm` is how far out from hanging the upper arm swings, `fore` the
+// further turn of the forearm, `tip` forward (-) or back, `bend` the elbow forward.
+const JUMP_POSES = {
+  bend: { hip: -0.55, knee: 1.05, sole: 0.00, arm: 0.95, fore: 0.15, tip: -0.15, bend: -0.55 },
+  push: { hip: -0.08, knee: 0.18, sole: 0.20, arm: 1.55, fore: 0.50, tip: -0.18, bend: -0.45 },
+  rise: { hip: -0.18, knee: 0.42, sole: 0.25, arm: 2.25, fore: 0.55, tip: -0.12, bend: -0.12 },
+  apex: { hip: -0.42, knee: 0.95, sole: 0.45, arm: 2.38, fore: 0.55, tip: -0.10, bend: -0.10 },
+  fall: { hip: -0.16, knee: 0.30, sole: 0.12, arm: 1.72, fore: 0.50, tip: -0.15, bend: -0.28 },
+  land: { hip: -0.68, knee: 1.30, sole: 0.00, arm: 1.12, fore: 0.10, tip: -0.22, bend: -0.50 },
+};
+const mixPose = (a, b, k) => { const out = {}; for (const key in a) out[key] = a[key] + (b[key] - a[key]) * k; return out; };
+// The pose in the air: `age` seconds since the feet left the floor, `vy` how fast the body is going up.
+function airPose(age, vy) {
+  if (age < 0.07) return mixPose(JUMP_POSES.bend, JUMP_POSES.push, age / 0.07);
+  const top = 1 - Math.min(1, Math.abs(vy) / 4.5);
+  let pose = vy >= 0 ? mixPose(JUMP_POSES.rise, JUMP_POSES.apex, top) : mixPose(JUMP_POSES.apex, JUMP_POSES.fall, Math.min(1, -vy / 6));
+  if (age < 0.19) pose = mixPose(JUMP_POSES.push, pose, (age - 0.07) / 0.12);
+  return pose;
+}
+// Which hands a carried thing needs. 'two': both stay on it. 'one': the other hand is free to swing (pistols, one-handed melee, most utilities).
+// 'fists': nothing in either, so both swing.
+const BOTH_HANDS_SECONDARIES = new Set(['shorty', 'sawed_off', 'boomstick', 'cycler', 'gatecrasher', 'asmg9', 'swap_gun', 'continuum', 'hand_cannon', 'slingshot', 'gunslinger', 'akimbo']);
+function handsNeeded(id) {
+  if (id === 'fists' || id === 'brass_knuckles') return 'fists';
+  const w = WEAPONS.find(x => x.id === id);
+  if (w) return w.slot === 'primary' || BOTH_HANDS_SECONDARIES.has(id) || /akimbo|dual/i.test(id + ' ' + (w.type || '')) ? 'two' : 'one';
+  const mi = MELEE_ITEMS.findIndex(x => x.id === id), si = SUPPORT_ITEMS.findIndex(x => x.id === id);
+  const model = mi >= 0 ? meleeModels[mi] : si >= 0 ? supportModels[si] : null;
+  if (mi < 0 && si < 0) return 'two';
+  return model && model._hands && !model._hands.single ? 'two' : 'one';
+}
+
 function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarget = 0, aimPitch = 0, reloadT = -1) {
   const rig = mesh && mesh._rig;
   if (!rig) return;
@@ -55758,6 +55791,11 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   // the one moment a body is unmistakably taking a load. The knees give and
   // recover over about a third of a second.
   const rawJump = clamp01(jumpTarget || 0);
+  const climb = dt > 0 && rig.prevY !== undefined ? Math.max(-14, Math.min(14, (mesh.position.y - rig.prevY) / dt)) : 0;
+  rig.prevY = mesh.position.y;
+  rig.vy = (rig.vy || 0) + (climb - (rig.vy || 0)) * Math.min(1, dt * 14);
+  rig.airAge = rawJump > 0.5 ? (rig.airAge || 0) + dt : rig.jump > 0.05 ? (rig.airAge || 0) : 0;
+  rig.aimHold = Math.max(0, (rig.aimHold || 0) - dt);
   if (rig.land === undefined) rig.land = 0;
   if (rig.jumpPeak === undefined) rig.jumpPeak = 0;
   if (rawJump > rig.jumpPeak) rig.jumpPeak = rawJump;
@@ -55836,6 +55874,8 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   rig.torso.rotation.set(0, 0, 0);
   rig.head.rotation.set(0, 0, 0);
   rig.legL.rotation.y = rig.legR.rotation.y = 0;
+  if (rig.elbowL) rig.elbowL.rotation.z = 0;
+  if (rig.elbowR) rig.elbowR.rotation.z = 0;
   if (rig.holdsGun) {
     rig.armR.rotation.z = ARM_TUCK;              // firing elbow tucked in
     rig.armL.rotation.z = SUP.z;
@@ -56025,35 +56065,48 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   //   walking, running -- the V2 gaits (GAIT_WALK, GAIT_RUN): knees and elbows bend, arms swing against their own leg
   //   crouch  -- a low staggered stance: one straight leg forward, one back, the hips dropped between them (the feet planting below finds the height)
   //   slide   -- the V2 slide (SLIDE_POSES): legs out in front, lying back, a hand on the floor behind
-  //   jump    -- straight legs that hang and do not move; the arms rise over the head
-  // An armed body keeps its arms exactly as the weapon pose wants them, walking, running and in the air (the weapon is held by them); in a slide only
-  // the free hand goes down to the floor.
+  //   jump    -- the Roblox jump (JUMP_POSES): arms up in a V while in the air, a crouch on landing
+  // Something that needs two hands keeps them both on it through all of that (in a slide the free hand goes down to the floor). Something held in one
+  // hand leaves the other free to swing, go up in a jump and balance a slide, and the hand holding it swings a little too until it is being used.
   const gP = (rig.phase + (rig.gaitOffset ?? 0)) / (Math.PI * 2);
   const gaitSide = [gaitPose(gP, rw), gaitPose(gP + 0.5, rw)];
+  const air = airPose(rig.airAge || 0, rig.vy || 0), landing = clamp01((rig.land || 0) * 1.5) * (1 - jump) * (1 - sl);
+  const jj = jump * (1 - slide * 0.35);
   {
     const L = THREE.MathUtils.lerp;
-    const jj = jump * (1 - slide * 0.35), crc = ck * (1 - clamp01(sl * 3)), stp = crc * 0.4;
+    const crc = ck * (1 - clamp01(sl * 3)), stp = crc * 0.4;
     const legs = [[rig.legL, rig.kneeL, rig.footL, 'L', -1.05, swing, 1], [rig.legR, rig.kneeR, rig.footR, 'R', 0.95, swingR, rig.gaitAsym ?? 1]];
     legs.forEach(([leg, kn, foot, side, crouchHip, step, asym], i) => {
       const G = gaitSide[i], amp = blend * (0.5 + 0.5 * gAmp * asym);
       let hip = G.hip * amp, knee = G.knee * blend, sole = G.sole * blend;
       hip = L(hip, crouchHip + step * stp, crc); knee = L(knee, 0, crc); sole = L(sole, 0, crc);
       if (SL) { hip = L(hip, SL['hip' + side], sw); knee = L(knee, SL['knee' + side], sw); sole = L(sole, SL['sole' + side], sw); }
-      hip = L(hip, 0, jj); knee = L(knee, 0, jj); sole = L(sole, 0, jj);
+      hip = L(hip, JUMP_POSES.land.hip, landing); knee = L(knee, JUMP_POSES.land.knee, landing); sole = L(sole, 0, landing);
+      const skew = i ? 0.08 : -0.08;                                             // (the two legs a hair apart in the air, so they read as two)
+      hip = L(hip, air.hip + skew, jj); knee = L(knee, air.knee, jj); sole = L(sole, air.sole, jj);
       leg.rotation.x = hip;
       if (kn) kn.rotation.x = knee;
       if (foot) foot.rotation.x = sole - hip - (kn ? knee : 0);                        // (the ankle is local: the boot's pitch on the floor is the whole chain)
     });
-    if (!rig.holdsGun) {
-      [[rig.armL, rig.elbowL, -1], [rig.armR, rig.elbowR, 1]].forEach(([arm, elbow, out], i) => {
-        const G = gaitSide[i];
-        let a = G.arm * blend * (0.5 + 0.5 * gAmp), e = G.elbow * blend, z = out * (0.04 + 0.08 * rw) * blend;
-        a = L(a, -0.25, crc); e = L(e, 0, crc);
-        if (SL && i === 1) { a = L(a, -0.62, sw); e = L(e, -0.95, sw); z = L(z, 1.12, sw); }     // the free arm comes up and out for balance
-        a = L(a, -2.9, jj); e = L(e, 0, jj); z = L(z, 0, jj);
-        arm.rotation.x = a; arm.rotation.z = z;
-        if (elbow) elbow.rotation.x = e;
-      });
+    const carry = rig.holdsGun ? rig.carry || 'two' : 'none';
+    const using = Math.max(rk, clamp01((rig.aimHold || 0) * 2.5));                       // shooting, striking or reloading with it
+    // A free arm: 0 is the support side (armL), 1 the weapon side. `mix` is how much of it the movement takes over from whatever the arm was doing.
+    const freeArm = (i, mix) => {
+      const arm = i ? rig.armR : rig.armL, elbow = i ? rig.elbowR : rig.elbowL, out = i ? 1 : -1, G = gaitSide[i];
+      let a = G.arm * blend * (0.5 + 0.5 * gAmp), e = G.elbow * blend, z = out * (0.04 + 0.08 * rw) * blend, fore = 0;
+      a = L(a, -0.25, crc); e = L(e, 0, crc);
+      if (SL && i === 1) { a = L(a, -0.62, sw); e = L(e, -0.95, sw); z = L(z, 1.12, sw); }     // the free arm comes up and out for balance
+      const P = JUMP_POSES.land;
+      a = L(a, P.tip, landing); e = L(e, P.bend, landing); z = L(z, out * P.arm, landing); fore = L(fore, out * P.fore, landing);
+      a = L(a, air.tip, jj); e = L(e, air.bend, jj); z = L(z, out * air.arm, jj); fore = L(fore, out * air.fore, jj);
+      arm.rotation.x = L(arm.rotation.x, a, mix); arm.rotation.z = L(arm.rotation.z, z, mix);
+      if (elbow) { elbow.rotation.x = L(elbow.rotation.x, e, mix); elbow.rotation.z = L(elbow.rotation.z, fore, mix); }
+    };
+    if (carry === 'none' || carry === 'fists') { freeArm(0, 1); freeArm(1, 1); }
+    else if (carry === 'one') {
+      const moving01 = Math.max(blend * (1 - ck), jj, landing);
+      freeArm(0, moving01 * (1 - rk));                                                    // (reloading, it is busy at the weapon)
+      rig.armR.rotation.x += gaitSide[1].arm * 0.45 * blend * (1 - ck) * (1 - sl) * (1 - jj) * (1 - using);
     }
   }
 
@@ -56145,7 +56198,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     }
   }
   if (slideHeadWeight > 0.001) clearSlideHead(rig, slideHeadWeight);
-  if (SL) slideHand(mesh, rig, clamp01((sl - 0.4) / 0.6) * (1 - jump), rig.holdsGun ? 1 - rk : 1, SUP);
+  if (SL) slideHand(mesh, rig, clamp01((sl - 0.4) / 0.6) * (1 - jump), rig.holdsGun && rig.carry !== 'fists' ? 1 - rk : 1, SUP);
   // Dust off the heels and sparks off the hand while a body is really sliding along (not for one standing still in the pose).
   if (sl > 0.75 && moving && mesh.visible && dt > 0) {
     rig.fxT = (rig.fxT || 0) + dt;
@@ -86352,7 +86405,7 @@ function armRemoteMesh(mesh, weaponId, skinId) {
   try { dressRemoteGun(mesh); } catch (e) {}                 // and whatever wrap its owner has on
   // The arms are solved from the weapon's own measured length, so a swap has to
   // re-solve: a pistol pose on a sniper rifle leaves the support hand in the air.
-  if (mesh._rig) { mesh._rig.holdsGun = true; fitWeaponPose(mesh, gun, weaponId); }
+  if (mesh._rig) { mesh._rig.holdsGun = true; try { mesh._rig.carry = handsNeeded(weaponId); } catch (e) { mesh._rig.carry = 'two'; } fitWeaponPose(mesh, gun, weaponId); }
 }
 function spawnRemotePlayer(p) {
   const skinId = renderedSkinForPlayer(p);
