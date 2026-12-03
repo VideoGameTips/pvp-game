@@ -66343,6 +66343,7 @@ function _javelinTrailTick(now) {
 }
 // 🎥 Missile cam: J rides a Javelin you have in the air. The mouse points it, W flies it faster and S slower; J again (or the missile hitting something) brings you back.
 // It uses its own camera (the loop already renders whichever camera the view asks for), so your body, your aim and your position are untouched underneath.
+const JAVELIN_AIM_RANGE = 70;     // m: how far along the sights the Javelin Launcher's head looks for somebody to open its beak at (its lock-on range)
 const MISSILE_CAM = { active: false, id: null, speed: 1, pos: new THREE.Vector3(), yaw: 0, pitch: 0, endAt: 0, saved: null, xhair: null, hudEl: null, camera: new THREE.PerspectiveCamera(82, 16 / 9, 0.05, 1500) };
 const MISSILE_CAM_SPEC = { turnRate: 3.4, turnAccel: 16 };
 const _mcE = new THREE.Euler(0, 0, 0, 'YXZ');
