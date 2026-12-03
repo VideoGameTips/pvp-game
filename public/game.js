@@ -53740,6 +53740,40 @@ function remoteSkinModel(weaponId, skinId) {
   }
   return skin._model;
 }
+// Where every part of a first-person model sits AT REST. A body's gun (and the killer's view) is a copy of that model, and the model is
+// often in the middle of something when the copy is made: switching weapons in third person copied the gun halfway through its draw, a metre and a
+// half from the hand, and it stayed there. So the rest pose is written down when the model is built (and, failing that, before its first draw moves it),
+// and copies are made from that.
+const VM_REST = new WeakMap();                       // part -> { m: its matrix in the held-equipment space, shown }
+function rememberRest(model) {
+  if (!model || !model.traverse || model._restKept) return;
+  model._restKept = true;
+  model.updateMatrixWorld(true);
+  const base = new THREE.Matrix4().copy((model._heldItem || model).matrixWorld).invert();
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    let shown = o.visible;
+    for (let p = o.parent; p && p !== model; p = p.parent) if (!p.visible) shown = false;
+    VM_REST.set(o, { m: new THREE.Matrix4().multiplyMatrices(base, o.matrixWorld), shown });
+  });
+}
+// The parts of a first-person model that belong in somebody's hand, each with its resting matrix: yields (mesh, matrix).
+function restingParts(src, each) {
+  src.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy((src._heldItem || src).matrixWorld).invert();
+  const extras = typeof _equip !== 'undefined' && _equip && _equip.model === src ? new Set(_equip.temp || []) : null;     // (a draw's own props: rings, scabbards)
+  src.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.material) return;
+    for (let p = o; p; p = p.parent) if (p.userData && (p.userData.vmHand || p.userData.noWorld)) return;
+    const rest = VM_REST.get(o);
+    if (rest) { if (rest.shown) each(o, rest.m); return; }
+    if (o.visible === false) return;
+    // a part that is hidden by an ancestor (a spare magazine, a muzzle flash) stays out too
+    for (let p = o.parent; p && p !== src; p = p.parent) if (p.visible === false) return;
+    if (extras) for (let p = o; p && p !== src; p = p.parent) if (extras.has(p)) return;
+    each(o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+  });
+}
 function makeRealWorldGun(weaponId, skinId) {
   let src = null;
   try { src = remoteSkinModel(weaponId, skinId); } catch (e) { src = null; console.warn('[remote skin]', e); }
@@ -53751,15 +53785,11 @@ function makeRealWorldGun(weaponId, skinId) {
     else { const si = SUPPORT_ITEMS.findIndex(s => s.id === weaponId); if (si >= 0) src = (typeof _baseSupportModels !== 'undefined' && _baseSupportModels[si]) || supportModels[si]; }
   }
   if (!src || !src.traverse) return null;
-  src.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy((src._heldItem || src).matrixWorld).invert();
   const WORLD = new THREE.Matrix4().makeScale(WORLD_GUN_SCALE, WORLD_GUN_SCALE, WORLD_GUN_SCALE);
   const root = new THREE.Group();
   // The viewmodel origin is usually in the receiver, not in the firing palm.
-  // Use the authored hand's rest anchor, never its animated reload position.
-  const gripPoint = src._hands?.rearHome
-    ? src._hands.rearHome.clone().applyMatrix4(src.matrixWorld).applyMatrix4(inv).multiplyScalar(WORLD_GUN_SCALE)
-    : null;
+  // Use the authored hand's rest anchor, never its animated reload position. (It is in the model's own space, which at rest is the held equipment's.)
+  const gripPoint = src._hands?.rearHome ? src._hands.rearHome.clone().multiplyScalar(WORLD_GUN_SCALE) : null;
   let parts = 0;
   // The viewmodel wears MY wrap: applyWeaponSkin swaps each part's material for a painted clone and keeps
   // original -> clone in _skinClones. Copying the dressed material put my wrap on every bot and every other
@@ -53767,15 +53797,10 @@ function makeRealWorldGun(weaponId, skinId) {
   const undressed = new Map();
   if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
   const baseMat = m => { const painted = src._glassWrapOriginals?.get(m) || m; return undressed.get(painted) || painted; };
-  src.traverse(o => {
-    if (!o.isMesh || !o.geometry || !o.material) return;
-    for (let p = o; p; p = p.parent) if (p.userData && (p.userData.vmHand || p.userData.noWorld)) return;
-    if (o.visible === false) return;
-    // a part that is hidden by an ancestor (a spare magazine, a muzzle flash) stays out too
-    for (let p = o.parent; p && p !== src; p = p.parent) if (p.visible === false) return;
+  restingParts(src, (o, at) => {
     const mat = Array.isArray(o.material) ? o.material.map(m => baseMat(m).clone()) : baseMat(o.material).clone();
     const m = new THREE.Mesh(o.geometry, mat);          // the geometry is shared with the viewmodel, so it is never disposed here
-    m.matrix.copy(WORLD).multiply(inv).multiply(o.matrixWorld);   // world size is baked into each part, not left on the root:
+    m.matrix.copy(WORLD).multiply(at);   // world size is baked into each part, not left on the root:
     m.matrix.decompose(m.position, m.quaternion, m.scale);          // fitWeaponPose measures the parts, and must see the real length
     if (gripPoint) m.position.sub(gripPoint);
     m.userData.sharedGeo = true;
@@ -61304,6 +61329,7 @@ function startSupportEquipAnim(idx, ms) {
 function _beginEquip(model, spec, melee, support = false) {
   if (spec.defaultEquip && performance.now() >= spec.deadline) return;
   if (model._calm) model._calm();     // put back anything an ambient effect has moved first
+  rememberRest(model);                 // (a model built some other way: written down before the draw moves it)
   const type = spec.equip === 'donutbuild' ? 'donutfold' : spec.equip;
   const mech = type === 'ready' && !melee && !support ? ensureMech(model, spec.itemId) : null;
   const action = spec.profile === 'slide' ? mech && mech.slide : spec.profile === 'rack' || spec.profile === 'bolt' ? mech && mech.knob : null;
@@ -62949,21 +62975,15 @@ function _viewGunSource(weaponId, skinId) {
 function makeKillerViewGun(weaponId, skinId, wrapId) {
   const src = _viewGunSource(weaponId, skinId);
   if (!src || !src.traverse) return null;
-  src.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy((src._heldItem || src).matrixWorld).invert();
   const undressed = new Map();                                   // (my own wrap must not ride along: go back to each part's original material)
   if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
   const baseMat = m => { const painted = src._glassWrapOriginals?.get(m) || m; return undressed.get(painted) || painted; };
   const root = new THREE.Group();
   let parts = 0;
-  src.traverse(o => {
-    if (!o.isMesh || !o.geometry || !o.material) return;
-    for (let p = o; p; p = p.parent) if (p.userData && (p.userData.vmHand || p.userData.noWorld)) return;
-    if (o.visible === false) return;
-    for (let p = o.parent; p && p !== src; p = p.parent) if (p.visible === false) return;
+  restingParts(src, (o, at) => {
     const mat = Array.isArray(o.material) ? o.material.map(m => baseMat(m).clone()) : baseMat(o.material).clone();
     const m = new THREE.Mesh(o.geometry, mat);
-    m.matrix.copy(inv).multiply(o.matrixWorld); m.matrix.decompose(m.position, m.quaternion, m.scale);
+    m.matrix.copy(at); m.matrix.decompose(m.position, m.quaternion, m.scale);
     m.castShadow = false; root.add(m); parts++;
   });
   if (!parts || parts > 220) return null;
@@ -70087,6 +70107,7 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
   try { metalizeModel(m); } catch (e) {}       // parts added by the passes above
   if (weaponId) ensureMech(m, weaponId);       // working parts, once the finished model is final
   ensureWeaponAimingSight(m,sightWeaponId);
+  rememberRest(m);                             // before anything has animated it: what copies of it are made from
   return m;
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
@@ -70264,6 +70285,7 @@ function attachEquipmentHands(model, item, support = false) {
     rear.children[0].userData.vmFist = true;
   }
   addViewArms(model);
+  rememberRest(model);
 }
 meleeModels.forEach((m, i) => {
   attachEquipmentHands(m, MELEE_ITEMS[i]);
@@ -74948,6 +74970,7 @@ function applyMeleeModelSkin(baseId) {
           try { shinifyModel(m); } catch (e) {}
         }
         if (skin.hands) attachEquipmentHands(m, MELEE_ITEMS[idx]);
+        rememberRest(m);
         m.visible = false;
         camera.add(m);
         if (m._offHand) camera.add(m._offHand);                      // a pair (Limitless): the other hand is its own object
@@ -75344,6 +75367,7 @@ function applySupportModelSkin(baseId) {
           try { shinifyModel(m); } catch (e) {}
         }
         if(skin.hands)attachEquipmentHands(m,SUPPORT_ITEMS[idx],true);
+        rememberRest(m);
         m.visible = false;
         camera.add(m);
         skin._model = m;
