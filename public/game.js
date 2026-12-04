@@ -56020,6 +56020,35 @@ function slidePose(amount, rising) {
   for (const k in a) out[k] = a[k] + (b[k] - a[k]) * f;
   return out;
 }
+// 🧎 CROUCH, off Andy's sheet: one knee forward (shin upright, thigh level), the other knee down by the floor with its shin laid back, and the
+// chest a little forward. Going down takes 0.2 s through the sheet's "lower" frame, and coming up takes 0.2 s back through it. Left leg leads.
+const CROUCH_IN_S = 0.2, CROUCH_OUT_S = 0.2;
+const CROUCH_POSES = {
+  lower: { hipL: -1.00, hipR: 0.41, kneeL: 1.10, kneeR: 0.82, soleL: 0, soleR: 0.15, armL: -0.35, armR: -0.15, elbowL: -0.35, elbowR: -0.35, torso: 0.20, head: 0.06 },
+  hold:  { hipL: -1.45, hipR: 0.65, kneeL: 1.50, kneeR: 0.92, soleL: 0, soleR: 0.10, armL: -0.60, armR: -0.28, elbowL: -0.45, elbowR: -0.45, torso: 0.27, head: 0.10 },
+};
+// CROUCH WALK, the second sheet: a 0.6 s loop for one leg and the arm on its side (the other side half a loop behind), in six keys:
+// contact (this foot planted in front), push, passing, contact (the other foot; this leg trails), push (this leg lifts), passing (it swings through).
+const CROUCH_WALK = {
+  hip:   [-1.20, -1.10, -0.80,  0.42, -0.20, -0.95],
+  knee:  [ 1.15,  1.60,  1.75,  1.05,  1.75,  2.00],
+  sole:  [ 0.00,  0.00,  0.00,  0.22,  0.35,  0.00],
+  arm:   [-0.28, -0.36, -0.58, -0.80, -0.70, -0.46],
+  elbow: [-0.50, -0.44, -0.44, -0.52, -0.64, -0.60],
+  stride: 2.4, torso: 0.46, head: 0.12,                 // 2.4 m a loop: 0.6 s at the crouched pace of about 4 m/s
+};
+// `amount` is how far down the body is (0..1), `t` where it is round the walk loop, `moving` how much it is walking.
+// `w` is how much of the movement the crouch takes over; `side[0]` is the left leg and arm, `side[1]` the right.
+function crouchPose(amount, t, moving) {
+  const w = Math.max(0, Math.min(1, amount * 2)), k = Math.max(0, Math.min(1, amount * 2 - 1)), m = Math.max(0, Math.min(1, moving));
+  const held = key => CROUCH_POSES.lower[key] + (CROUCH_POSES.hold[key] - CROUCH_POSES.lower[key]) * k;
+  const side = ['L', 'R'].map((S, i) => {
+    const out = {};
+    for (const key of ['hip', 'knee', 'sole', 'arm', 'elbow']) { const h = held(key + S); out[key] = m > 0.001 ? h + (gaitKey(CROUCH_WALK[key], t + i * 0.5) - h) * m : h; }
+    return out;
+  });
+  return { w, side, torso: held('torso') + (CROUCH_WALK.torso - held('torso')) * m, head: held('head') + (CROUCH_WALK.head - held('head')) * m };
+}
 // 💨 What a slide throws up: dust off the heels and sparks off the hand on the floor. A small pool of bits, shared by everyone, made on first use.
 const SLIDE_FX = { list: [], next: 0, max: 48 };
 function slideFxBit(spark) {
@@ -56128,7 +56157,8 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   // neither — holds the last direction instead of chattering between the two.
   const along = dist > 0 ? (dx * Math.sin(mesh.rotation.y) + dz * Math.cos(mesh.rotation.y)) / dist : 0;
   if (Math.abs(along) > 0.35) rig.gaitDir = along > 0 ? 1 : -1;
-  const strideM = GAIT_WALK.stride + (GAIT_RUN.stride - GAIT_WALK.stride) * rw;     // metres a full stride covers: the legs turn over by distance, so the feet do not skate
+  const uprightStride = GAIT_WALK.stride + (GAIT_RUN.stride - GAIT_WALK.stride) * rw;
+  const strideM = uprightStride + (CROUCH_WALK.stride - uprightStride) * (rig.ck || 0);     // metres a full stride covers: the legs turn over by distance, so the feet do not skate
   rig.phase += dist * (Math.PI * 2 / strideM) * (rig.gaitStride ?? 1) * (rig.gaitDir ?? 1);
   if (rig.fwd === undefined) rig.fwd = 1;
   rig.fwd += (((rig.gaitDir ?? 1) > 0 ? 1 : 0) - rig.fwd) * Math.min(1, dt * 6);       // (backing away, nobody throws their chest forward)
@@ -56329,7 +56359,8 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   // They are weights, not a switch: the crouch amount follows the eye height (1.10 m = 0.58 = a full crouch) and
   // the slide amount is the eased `slide`, so going in and out of either is one continuous movement.
   if (rig.ck === undefined) rig.ck = 0;
-  rig.ck += (clamp01(baseCrouch / 0.58) - rig.ck) * Math.min(1, dt * 12);
+  const ckTarget = clamp01(baseCrouch / 0.58);                   // (down and up on the sheet's clock, not an ease)
+  rig.ck = ckTarget > rig.ck ? Math.min(ckTarget, rig.ck + dt / CROUCH_IN_S) : Math.max(ckTarget, rig.ck - dt / CROUCH_OUT_S);
   const ck = rig.ck, sl = clamp01(slide);
   const w = Math.max(crouch, ck, sl);
   if (w > 0.01) {
@@ -56391,6 +56422,12 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   const gaitLean = (GAIT_WALK.lean + (GAIT_RUN.lean - GAIT_WALK.lean) * rw) * (0.15 + 0.85 * rig.fwd) * (rig.gaitLean ?? 1);
   rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, gaitLean, gw);     // a trot is nearly upright, a sprint is thrown forward
   rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, GAIT_WALK.head + (GAIT_RUN.head - GAIT_WALK.head) * rw, gw);
+  const CR = ck > 0.001 ? crouchPose(ck, (rig.phase + (rig.gaitOffset ?? 0)) / (Math.PI * 2), blend) : null;
+  const crw = CR ? CR.w * (1 - clamp01(sl * 3)) * (1 - jump) : 0;
+  if (CR) {                                                                              // crouched: the chest a little forward, further when creeping along
+    rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, CR.torso, crw);
+    rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, CR.head, crw);
+  }
   if (SL) {                                                                              // a slide lays the chest back; the eyes stay on the way ahead
     rig.torso.rotation.x = THREE.MathUtils.lerp(rig.torso.rotation.x, SL.torso, sw);
     rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, SL.head, sw);
@@ -56445,7 +56482,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
 
   // ── Limbs ─────────────────────────────────────────────────────────────────
   //   walking, running -- the V2 gaits (GAIT_WALK, GAIT_RUN): knees and elbows bend, arms swing against their own leg
-  //   crouch  -- a low staggered stance: one straight leg forward, one back, the hips dropped between them (the feet planting below finds the height)
+  //   crouch  -- CROUCH_POSES and CROUCH_WALK: one knee forward, the other down (the feet planting below finds the height)
   //   slide   -- the V2 slide (SLIDE_POSES): legs out in front, lying back, a hand on the floor behind
   //   jump    -- JUMP_POSES: arms straight up while in the air, a crouch on landing
   // Something that needs two hands keeps them both on it through all of that (in a slide the free hand goes down to the floor). Something held in one
@@ -56456,12 +56493,12 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   const jj = jump * (1 - slide * 0.35);
   {
     const L = THREE.MathUtils.lerp;
-    const crc = ck * (1 - clamp01(sl * 3)), stp = crc * 0.4;
-    const legs = [[rig.legL, rig.kneeL, rig.footL, 'L', -1.05, swing, 1], [rig.legR, rig.kneeR, rig.footR, 'R', 0.95, swingR, rig.gaitAsym ?? 1]];
-    legs.forEach(([leg, kn, foot, side, crouchHip, step, asym], i) => {
+    const crc = CR ? CR.w * (1 - clamp01(sl * 3)) : 0;
+    const legs = [[rig.legL, rig.kneeL, rig.footL, 'L', 1], [rig.legR, rig.kneeR, rig.footR, 'R', rig.gaitAsym ?? 1]];
+    legs.forEach(([leg, kn, foot, side, asym], i) => {
       const G = gaitSide[i], amp = blend * (0.5 + 0.5 * gAmp * asym);
       let hip = G.hip * amp, knee = G.knee * blend, sole = G.sole * blend;
-      hip = L(hip, crouchHip + step * stp, crc); knee = L(knee, 0, crc); sole = L(sole, 0, crc);
+      if (CR) { const C = CR.side[i]; hip = L(hip, C.hip, crc); knee = L(knee, C.knee, crc); sole = L(sole, C.sole, crc); }
       if (SL) { hip = L(hip, SL['hip' + side], sw); knee = L(knee, SL['knee' + side], sw); sole = L(sole, SL['sole' + side], sw); }
       hip = L(hip, JUMP_POSES.land.hip, landing); knee = L(knee, JUMP_POSES.land.knee, landing); sole = L(sole, 0, landing);
       const skew = i ? 0.015 : -0.015;                                           // (the legs go up together, a hair apart so they read as two)
@@ -56478,7 +56515,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
       rig.jumpLift[i] = air.lift * jj * mix;
       const arm = i ? rig.armR : rig.armL, elbow = i ? rig.elbowR : rig.elbowL, out = i ? 1 : -1, G = gaitSide[i];
       let a = G.arm * blend * (0.5 + 0.5 * gAmp), e = G.elbow * blend, z = out * (0.04 + 0.08 * rw) * blend, fore = 0;
-      a = L(a, -0.25, crc); e = L(e, 0, crc);
+      if (CR) { a = L(a, CR.side[i].arm, crc); e = L(e, CR.side[i].elbow, crc); z = L(z, out * 0.14, crc); }     // hands hang in front, by the leading knee
       if (SL && i === 1) { a = L(a, -0.62, sw); e = L(e, -0.95, sw); z = L(z, 1.12, sw); }     // the free arm comes up and out for balance
       const P = JUMP_POSES.land;
       a = L(a, P.tip, landing); e = L(e, P.bend, landing); z = L(z, out * P.arm, landing); fore = L(fore, out * P.fore, landing);
@@ -56488,7 +56525,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     };
     if (carry === 'none' || carry === 'fists') { freeArm(0, 1); freeArm(1, 1); }
     else if (carry === 'one') {
-      const moving01 = Math.max(blend * (1 - ck), jj, landing);
+      const moving01 = Math.max(blend * (1 - ck), jj, landing, crc);
       freeArm(0, moving01 * (1 - rk));                                                    // (reloading, it is busy at the weapon)
       rig.armR.rotation.x += gaitSide[1].arm * 0.45 * blend * (1 - ck) * (1 - sl) * (1 - jj) * (1 - using);
     }
