@@ -47542,7 +47542,7 @@ const weaponModels = [
   buildAkimbo(),  // akimbo
   buildHellfireDefault(),  // hellfire
   buildOmegaDefault(),  // omega_pistol
-  buildSwapGun(),
+  buildSwapGun(),   // swap_gun
   buildPhaseRifleDefault(),  // phase_rifle
   buildChronoDefault(),  // chrono_pistol
   buildTwinBurstDefault(),  // twin_burst
@@ -47555,7 +47555,7 @@ const weaponModels = [
   buildM4Commando(),  // m4_commando
   buildM12Default(),  // m12
   buildMMGDefault(),  // mmg
-  buildRadPulse(),
+  buildRadPulse(),   // rad_pulse
   buildASMG9Default(),  // asmg9
   buildRaptor(),  // raptor
   buildBulldog(),  // bulldog

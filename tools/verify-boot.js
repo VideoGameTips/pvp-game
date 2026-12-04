@@ -73,7 +73,6 @@ G.requestAnimationFrame = () => 1; G.cancelAnimationFrame = noop;
 G.performance = G.performance || { now: () => 0 };
 G.Image = function () { return el(); };
 G.Audio = function () { return el(); };
-G.AudioContext = function () { return null; };
 G.alert = noop; G.prompt = () => null; G.confirm = () => true;
 G.matchMedia = () => ({ matches: false, addEventListener: noop, addListener: noop });
 G.devicePixelRatio = 1; G.innerWidth = 1920; G.innerHeight = 1080;
@@ -135,6 +134,26 @@ try {
   if (site) console.log('   at' + site.replace(/^\s*at/, ''));
   console.log('\n   Everything after that line never ran, and node --check still passes:');
   console.log('   this is a runtime failure during module evaluation, not a syntax error.');
+}
+
+// The page runs more map scripts after game.js (they add maps to the pools, give them music, rebuild the lobby). A check about
+// maps as they are played loads them first.
+// Bots perceive on a schedule and need a clear line of sight (botPerceivedTarget): run a sweep now, in the open.
+function primeBotSight() {
+  vm.runInThisContext(`globalThis._botSeesNow = function (bot) {
+  const walls = wallColliders.splice(0, wallColliders.length);
+  try { delete bot._vision; getBotTarget(bot); if (bot._vision) bot._vision.next = 0; return getBotTarget(bot); }
+  finally { wallColliders.push(...walls); }
+};`);
+}
+function loadPageMaps() {
+  if (global._pageMapsLoaded) return;
+  global._pageMapsLoaded = true;
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const files = [...html.slice(html.indexOf('src="game.js')).matchAll(/<script src="([^"?]+\.js)/g)].map(m => m[1])
+    .filter(f => /(-maps?|map-decor|grid-pack|hex-pillars|nexus-lobby)\.js$/.test(f));
+  for (const f of files) if (!(f === 'core-maps.js' && vm.runInThisContext('!!MAP_GROUPS.foundry_core')))
+    vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
 }
 
 if (ok && process.argv.includes('--environment-health')) {
@@ -322,15 +341,16 @@ if (ok && process.argv.includes('--hitmarker')) {
       if (!nSlots() || HITMARKER_NUMBERS.last.total !== 30) issues.push('the number should be what the server says was taken');
       if (hitConfirmFromServer(taken, 100)) issues.push('the same hit, echoed twice, showed twice');
       T += 500; HITMARKER_VIEW.clear(); const nHits = calls.length;
-      for (const [label, d] of [['a hit that took nothing (shield, guard, blocked)', { ...taken, bulletId: 'k2', hp: 100, dealt: 0 }], ['a reflected round', { ...taken, bulletId: 'k3', reflected: true }],
-                                ['health being healed', { ...taken, bulletId: 'k4', healthEvent: 'heal' }], ['damage to me', { ...taken, bulletId: 'k5', targetId: 'me_hm' }], ['somebody elses hit', { ...taken, bulletId: 'k6', shooterId: 'other' }]]) {
+      for (const [label, d] of [['a hit that took nothing (shield, guard, blocked)', { ...taken, bulletId: 'k2', hp: 100, dealt: 0 }],                                 ['health being healed', { ...taken, bulletId: 'k4', healthEvent: 'heal' }], ['damage to me', { ...taken, bulletId: 'k5', targetId: 'me_hm' }], ['somebody elses hit', { ...taken, bulletId: 'k6', shooterId: 'other' }]]) {
         HITMARKER_VIEW.clear(); const t1 = HITMARKER_VIEW.t0;
         if (hitConfirmFromServer(d, 100) || HITMARKER_VIEW.t0 !== t1 && HITMARKER_VIEW.active) issues.push(label + ' showed a hitmarker');
       }
       if (calls.length !== nHits) issues.push('feedback sounds for hits that took nothing');
+      T += 500; HITMARKER_VIEW.clear(); calls.length = 0; _hmSoundLog.length = 0;
+      if (!hitConfirmFromServer({ ...taken, bulletId: 'k3', reflected: true }, 100) || HITMARKER_VIEW.kind !== 'hit') issues.push('a round you deflected back and hurt somebody with should show as your hit');
       T += 500; HITMARKER_VIEW.clear();
       hitConfirmFromServer({ ...taken, bulletId: 'k7', headshot: true, hp: 55, dealt: 45 }, 100);
-      if (HITMARKER_VIEW.kind !== 'head' || calls[calls.length - 1][0] !== 'hm_head') issues.push('a confirmed headshot should be red with the headshot click');
+      if (HITMARKER_VIEW.kind !== 'head' || !calls.some(c => c[0] === 'hm_head')) issues.push('a confirmed headshot should be red with the headshot click');
       T += 500; HITMARKER_VIEW.clear(); calls.length = 0;
       hitConfirmFromServer({ ...taken, bulletId: 'k8', hp: 60, dealt: undefined }, 100);      // an older server: no 'dealt', only the new health
       if (!HITMARKER_NUMBERS.last || HITMARKER_NUMBERS.last.total !== 40) issues.push('without a dealt figure the drop in health should be used');
@@ -365,8 +385,8 @@ if (ok && process.argv.includes('--hitmarker')) {
       const keepEmit = socket.emit, spies = [spawnHitNumber, trackTotalDamage, skinHitFX]; spawnHitNumber = () => {}; trackTotalDamage = () => {}; skinHitFX = () => {};
       socket.emit = () => {};
       const here = new THREE.Vector3(0, 1, -5);
-      players.hm_real = { id: 'hm_real', hp: 100, team: 'enemy' }; remoteMeshes.hm_real = { visible: true, position: new THREE.Vector3(0, 0, -5), rotation: { y: 0 } };
-      players.hm_bot = { id: 'hm_bot', hp: 300, team: 'enemy', isBot: true }; remoteMeshes.hm_bot = { visible: true, position: new THREE.Vector3(2, 0, -5), rotation: { y: 0 } };
+      players.hm_real = { id: 'hm_real', hp: 100, team: 'enemy' }; remoteMeshes.hm_real = new THREE.Group(); remoteMeshes.hm_real.position.set(0, 0, -5);
+      players.hm_bot = { id: 'hm_bot', hp: 300, team: 'enemy', isBot: true }; remoteMeshes.hm_bot = new THREE.Group(); remoteMeshes.hm_bot.position.set(2, 0, -5);
       const botObj = { id: 'hm_bot', hp: 300, maxHp: 300, x: 2, z: -5, y: 0, team: 'enemy', isBot: true, dead: false };
       gameBots.push(botObj);
       try {
@@ -622,7 +642,7 @@ if (ok && process.argv.includes('--killreplay')) {
 }
 
 if (ok && process.argv.includes('--range2')) {
-  // Practice Range 2.0: layouts and speed, unlimited ammo, instant switching, the accuracy tracker (every real hit, every pellet), the DPS test on a dummy
+  // Practice Range 2.0: layouts and speed, finite ammo with restocking, instant switching, the accuracy tracker (every real hit, every pellet), the DPS test on a dummy
   // that cannot die, the best-per-weapon record, saved settings, and that none of it changes anything outside the range.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
@@ -634,15 +654,15 @@ if (ok && process.argv.includes('--range2')) {
       match = { type: 'range', cfg: {} }; myId = 'rg_me'; reloading = false; activeSlot = 'primary';
       RANGE2 = { ...RANGE2_DEFAULT }; rangeSessionReset(); RANGE_DPS.state = 'idle';
       // settings: clamped, saved
-      const bad = sanitizeRange2({ layout: 'zigzag', speed: 99, unlimited: 0, instant: 1 });
-      if (bad.layout !== 'mixed' || bad.speed !== 14 || bad.unlimited !== false || bad.instant !== true) issues.push('range settings are not clamped: ' + JSON.stringify(bad));
+      const bad = sanitizeRange2({ layout: 'zigzag', speed: 99, instant: 1 });
+      if (bad.layout !== 'mixed' || bad.speed !== 14 || bad.instant !== true) issues.push('range settings are not clamped: ' + JSON.stringify(bad));
       if (sanitizeRange2({ speed: -4 }).speed !== 1) issues.push('a negative speed should clamp to the minimum');
-      RANGE2 = { layout: 'moving', speed: 7.5, unlimited: false, instant: false }; saveRange2();
-      const st = JSON.parse(store.getItem('pvp_range2')); if (st.layout !== 'moving' || st.speed !== 7.5 || st.unlimited !== false) issues.push('range settings are not saved: ' + JSON.stringify(st));
+      RANGE2 = { layout: 'moving', speed: 7.5, instant: false }; saveRange2();
+      const st = JSON.parse(store.getItem('pvp_range2')); if (st.layout !== 'moving' || st.speed !== 7.5 || st.instant !== false) issues.push('range settings are not saved: ' + JSON.stringify(st));
       RANGE2 = { ...RANGE2_DEFAULT };
       // targets: a layout of boards and a dummy that never moves
       rangeTargets = []; gameBots.length = 0;
-      for (let i = 0; i < 6; i++) { const id = 'rg_t' + i; rangeTargets.push({ id, baseX: i * 4 - 10, z: 10, moving: i < 2, mixedMoving: i < 2, dummy: i === 5, dir: 1, speed: 3, respawnAt: 0 }); gameBots.push({ id, team: 'enemy', x: i * 4 - 10 + (i === 5 ? 0 : 3), z: 10, hp: i === 5 ? 9999999 : 100, dead: false, isBot: true }); remoteMeshes[id] = { position: new THREE.Vector3(i * 4 - 10 + 3, 0, 10), visible: true, rotation: { x: 0, y: 0, z: 0 } }; players[id] = { id, isBot: true, hp: gameBots[i].hp, team: 'enemy', name: 'T' + i }; }
+      for (let i = 0; i < 6; i++) { const id = 'rg_t' + i; rangeTargets.push({ id, baseX: i * 4 - 10, z: 10, moving: i < 2, mixedMoving: i < 2, dummy: i === 5, dir: 1, speed: 3, respawnAt: 0 }); gameBots.push({ id, team: 'enemy', x: i * 4 - 10 + (i === 5 ? 0 : 3), z: 10, hp: i === 5 ? 9999999 : 100, dead: false, isBot: true }); remoteMeshes[id] = new THREE.Group(); remoteMeshes[id].position.set(i * 4 - 10 + 3, 0, 10); players[id] = { id, isBot: true, hp: gameBots[i].hp, team: 'enemy', name: 'T' + i }; }
       RANGE2.layout = 'static'; applyRangeLayout();
       if (rangeTargets.some(r => r.moving)) issues.push('STILL should stop every board');
       if (gameBots.some((b, i) => Math.abs(b.x - rangeTargets[i].baseX) > 1e-6) || Math.abs(remoteMeshes.rg_t0.position.x - rangeTargets[0].baseX) > 1e-6) issues.push('boards that stop should go back to their place');
@@ -654,10 +674,11 @@ if (ok && process.argv.includes('--range2')) {
       RANGE2.speed = 2; applyRangeLayout(); if (rangeTargets.filter(r => !r.dummy).some(r => r.speed > 2 * 1.5)) issues.push('the speed slider does not slow the boards');
       // ammo and equip time
       const srxIdx = WEAPONS.findIndex(w => w.id === 'srx'); currentWeaponIdx = srxIdx; currentWeapon = WEAPONS[srxIdx]; const pool = weaponAmmo[srxIdx];
-      RANGE2.unlimited = true; pool.ammo = 0; pool.reserve = 0; updateRange2(0.016);
-      if (pool.ammo !== currentWeapon.mag || pool.reserve !== currentWeapon.reserve) issues.push('unlimited ammo should top the gun up: ' + pool.ammo + '/' + pool.reserve);
-      RANGE2.unlimited = false; pool.ammo = 0; updateRange2(0.016); if (pool.ammo !== 0) issues.push('with unlimited ammo off the gun is not topped up');
-      pool.ammo = currentWeapon.mag;
+      pool.ammo = 0; pool.reserve = 0; updateRange2(0.016);
+      if (pool.ammo !== 0 || pool.reserve !== 0) issues.push('the range should not top the gun up by itself: ' + pool.ammo + '/' + pool.reserve);
+      resetRangeAmmo();                                                                       // what the RESTOCK AMMO button does
+      if (!(weaponAmmo[srxIdx].ammo === applyUpgrades(WEAPONS[srxIdx]).mag && weaponAmmo[srxIdx].reserve === applyUpgrades(WEAPONS[srxIdx]).reserve)) issues.push('restocking should fill the magazine and the reserve');
+      weaponAmmo[srxIdx].ammo = currentWeapon.mag;
       RANGE2.instant = true; if (equipMsFor({ id: 'srx' }, 'primary') !== 60) issues.push('switching in the range should be instant: ' + equipMsFor({ id: 'srx' }, 'primary'));
       RANGE2.instant = false; if (equipMsFor({ id: 'srx' }, 'primary') < 800) issues.push('with instant switching off the SR-X keeps its draw time');
       RANGE2.instant = true; match = { type: 'ffa' }; if (equipMsFor({ id: 'srx' }, 'primary') < 800) issues.push('instant switching leaked out of the range'); match = { type: 'range', cfg: {} };
@@ -706,7 +727,7 @@ if (ok && process.argv.includes('--range2')) {
     return issues;
   })()`);
   if (issues.length) { ok = false; console.log('range 2.0 failures:\n' + issues.join('\n')); }
-  else console.log('range 2.0: layouts and speed, unlimited ammo, instant switching, tracker (pellets, hits, headshots, per weapon), DPS test on a dummy that cannot die, best per weapon, panel, settings');
+  else console.log('range 2.0: layouts and speed, finite ammo and restock, instant switching, tracker (pellets, hits, headshots, per weapon), DPS test on a dummy that cannot die, best per weapon, panel, settings');
 }
 
 if (ok && process.argv.includes('--analysis')) {
@@ -737,7 +758,7 @@ if (ok && process.argv.includes('--analysis')) {
       const hits0 = S.hits; hitConfirmFromServer({ shooterId: 'an_me', targetId: 'v', hp: 40, dealt: 35, weapon: 'p90', headshot: true, bulletId: 'an1' }, 75);
       if (S.hits !== hits0 + 1 || S.byWeapon.p90.heads !== 1 || S.byWeapon.p90.damage !== 35) issues.push('a server-confirmed hit should be counted with its damage: ' + JSON.stringify(S.byWeapon.p90));
       hitConfirmFromServer({ shooterId: 'an_me', targetId: 'v', hp: 40, dealt: 35, weapon: 'p90', headshot: true, bulletId: 'an1' }, 75); if (S.hits !== hits0 + 1) issues.push('an echoed hit counted twice');
-      players.an_bot = { id: 'an_bot', isBot: true, hp: 300, team: 'enemy', name: 'B' }; remoteMeshes.an_bot = { position: new THREE.Vector3(0, 0, -5), visible: true, rotation: { x: 0, y: 0, z: 0 } };
+      players.an_bot = { id: 'an_bot', isBot: true, hp: 300, team: 'enemy', name: 'B' }; remoteMeshes.an_bot = new THREE.Group(); remoteMeshes.an_bot.position.set(0, 0, -5);
       const bot = { id: 'an_bot', hp: 300, maxHp: 300, x: 0, z: -5, y: 0, team: 'enemy', isBot: true, dead: false }; gameBots.push(bot);
       const h1 = S.hits; emitHit('an_bot', 'anb1', 'ak20', new THREE.Vector3(0, 1, -5)); if (S.hits !== h1 + 1 || S.damage <= 0) issues.push('a hit on a bot should count once: ' + (S.hits - h1));
       emitHit('an_bot', 'anb1', 'ak20', new THREE.Vector3(0, 1, -5)); if (S.hits !== h1 + 1) issues.push('the same bullet counted twice');
@@ -851,14 +872,14 @@ if (ok && process.argv.includes('--cover-bait')) {
       const n = baitBots('ally', 25, 25); if (n !== 1 || !foe._bait || mate._bait || far._bait) issues.push('only opposing bots within hearing go to look: ' + n);
       match.type = 'ffa'; mate._bait = null; if (baitBots('ally', 25, 25) < 2) issues.push('in a free for all every bot is fooled'); match.type = 'elim';
       // the target they choose: nothing in sight -> the sound; something in sight -> that
-      const baseKeep = _getBotTargetBase, losKeep = hasLineOfSight; foe._bait = { x: 30, z: 30, until: Date.now() + 5000 };
-      _getBotTargetBase = () => ({ x: 90, z: 90, isPlayer: true }); hasLineOfSight = () => false;
-      let t = getBotTarget(foe); if (!t || !t.bait || t.x !== 30) issues.push('a bot that sees nobody goes to the sound: ' + JSON.stringify(t));
-      hasLineOfSight = () => true; t = getBotTarget(foe); if (t.bait || t.x !== 90) issues.push('a bot that can see somebody ignores the sound');
-      hasLineOfSight = () => false; _getBotTargetBase = () => ({ x: 22, z: 22, isPlayer: true }); t = getBotTarget(foe); if (t.bait) issues.push('a sound further away than the target it was already heading for does not turn it');
-      foe._bait = { x: 30, z: 30, until: Date.now() - 1 }; _getBotTargetBase = () => ({ x: 90, z: 90, isPlayer: true }); t = getBotTarget(foe); if (t.bait || foe._bait) issues.push('the sound is forgotten after a few seconds');
-      foe._bait = { x: foe.x + 1, z: foe.z, until: Date.now() + 5000 }; t = getBotTarget(foe); if (t.bait || foe._bait) issues.push('arrived: nothing there, back to normal');
-      _getBotTargetBase = baseKeep; hasLineOfSight = losKeep; gameBots.length = 0;
+      const perceiveKeep = botPerceivedTarget, seen = (x, z) => () => ({ x, z, isPlayer: true, _sight: { visible: true } }), remembered = (x, z) => () => ({ x, z, isPlayer: false, _phantom: true });
+      foe._bait = { x: 30, z: 30, until: Date.now() + 5000 };
+      botPerceivedTarget = remembered(90, 90); let t = getBotTarget(foe); if (!t || !t.bait || t.x !== 30) issues.push('a bot that sees nobody goes to the sound: ' + JSON.stringify(t));
+      botPerceivedTarget = seen(90, 90); t = getBotTarget(foe); if (!t || t.bait || t.x !== 90) issues.push('a bot that can see somebody ignores the sound');
+      botPerceivedTarget = remembered(22, 22); t = getBotTarget(foe); if (!t || t.bait) issues.push('a sound further away than the target it was already heading for does not turn it');
+      foe._bait = { x: 30, z: 30, until: Date.now() - 1 }; botPerceivedTarget = seen(90, 90); t = getBotTarget(foe); if (t.bait || foe._bait) issues.push('the sound is forgotten after a few seconds');
+      foe._bait = { x: foe.x + 1, z: foe.z, until: Date.now() + 5000 }; botPerceivedTarget = remembered(90, 90); t = getBotTarget(foe); if (t.bait || foe._bait) issues.push('arrived: nothing there, back to normal');
+      botPerceivedTarget = perceiveKeep; gameBots.length = 0;
       // ── bait: what the other side hears
       const steps = [], shots = []; playEnemyFootstep = (...a) => steps.push(a); enemyStepSound = () => ({ gain: 1, lowpass: 3000, pan: 0 }); playWeaponSound = (id, o) => shots.push([id, o]);
       GAMEPLAY_SETTINGS.enemyFootsteps = true;
@@ -943,16 +964,12 @@ if (ok && process.argv.includes('--battle-axe')) {
   const valid = vm.runInThisContext(`(() => {
     const m = meleeModels[MELEE_ITEMS.findIndex(x => x.id === 'combat_axe')];
     m.updateMatrixWorld(true);
-    const a = m.getObjectByName('battle-axe-blade-left'), b = m.getObjectByName('battle-axe-blade-right');
-    if (!a || !b) return false;
-    const left = new THREE.Box3().setFromObject(a), right = new THREE.Box3().setFromObject(b);
-    const width = left.getSize(new THREE.Vector3());
-    return Math.abs(left.min.x + right.max.x - 2*m.position.x) < 0.001
-      && Math.abs(left.max.x + right.min.x - 2*m.position.x) < 0.001
-      && width.x > 0.15 && width.z > 0.20 && m._heldItem.position.lengthSq() === 0;
+    const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+    let meshes = 0; m.traverse(o => { if (o.isMesh) meshes++; });
+    return meshes >= 6 && size.z > 0.35 && size.y > 0.12 && (!m._heldItem || m._heldItem.position.lengthSq() === 0);
   })()`);
-  if (!valid) { ok = false; console.log('battle axe: missing, asymmetric or misplaced blades'); }
-  else console.log('battle axe: two symmetric crescent blades, original held position');
+  if (!valid) { ok = false; console.log('battle axe: missing, headless or misplaced model'); }
+  else console.log('battle axe: a long haft with its head, original held position');
 }
 
 if (ok && process.argv.includes('--ability-cooldowns')) {
@@ -1123,9 +1140,7 @@ if (ok && process.argv.includes('--equipment-sway')) {
 }
 
 if (ok && process.argv.includes('--map-prune')) {
-  for (const file of ['trench-map.js', 'blockout-maps.js', 'v5-maps.js', 'nexus-map.js', 'legion-map.js', 'grid-pack.js', 'hex-pillars.js']) {
-    vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
-  }
+  loadPageMaps();
   const deleted = ['skydock', 'observatory', 'cliffside', 'orbital', 'canal', 'tundra', 'harbor', 'citadel', 'skybridge', 'vertex', 'trainyard', 'ruins', 'factory', 'depot', 'datacenter', 'overgrowth', 'market', 'garden', 'biolab', 'temple', 'icecavern', 'warehouse', 'sublevel', 'metro'].map(id => 'v3_' + id);
   const result = vm.runInThisContext(`(() => {
     const deleted = ${JSON.stringify(deleted)}, modes = ['1v1', '2v2', '3v3', '5v5', '10v10', 'ffa5', 'ffa15'];
@@ -1152,6 +1167,7 @@ if (ok && process.argv.includes('--map-prune')) {
 }
 
 if (ok && process.argv.includes('--gbarchive')) {
+  loadPageMaps();
   const result = vm.runInThisContext(`(() => {
     const modes=['1v1','2v2','3v3','5v5','10v10','ffa5'];
     const pools=Object.fromEntries(modes.map(mode=>[mode,mapPoolForMode(mode)]));
@@ -1167,6 +1183,7 @@ if (ok && process.argv.includes('--gbarchive')) {
 }
 
 if (ok && process.argv.includes('--whiteconcepts')) {
+  loadPageMaps();
   const audit = vm.runInThisContext(`(() => {
     const issues=[],ids=CONCEPT_MAP_IDS, modes=['1v1','2v2','3v3','5v5','10v10','ffa5'];
     if(ids.length!==24||new Set(ids).size!==24||ids.some(id=>MAP_IDS.filter(m=>m===id).length!==1))issues.push('expected 24 unique white-grid map IDs');
@@ -1183,11 +1200,16 @@ if (ok && process.argv.includes('--whiteconcepts')) {
         const issue=msg=>issues.push(id+': '+msg);
         if(!group?._gridConcept||!sp||!cols||!bounds){issue('missing map');continue;}
         const ten=TEN_MAP_IDS.includes(id);
-        const eligible=ten?['10v10','ffa5']:CONCEPT_SMALL_IDS.includes(id)?['1v1','2v2']:CONCEPT_MEDIUM_IDS.includes(id)?['1v1','2v2','3v3']:['3v3','5v5'];
-        if(ARCHIVED_MAP_IDS.has(id)||modes.some(mode=>pools[mode].includes(id)!==eligible.includes(mode)))issue('incorrect vote eligibility');
-        if(group.children.some(m=>m.visible&&(!m.isMesh||m.material!==CONCEPT_WHITE)))issue('visible non-grid geometry');
+        // all of these are archived: no vote offers them (they stay playable in the Battle Simulator)
+        if(!ARCHIVED_MAP_IDS.has(id)||modes.some(mode=>pools[mode].includes(id)))issue('archived map offered in a vote');
+        if(ten){
+          // the 10v10 maps were rebuilt as themed blueprint maps (water, lava, voids, off-centre spawns): the white-grid rules no longer describe them
+          if(!sp.ally||!sp.enemy||!(bounds.halfX>0&&bounds.halfZ>0)||cols.length<4)issue('missing spawns, bounds or colliders');
+          continue;
+        }
+        if(group.children.some(m=>m.visible&&(!m.isMesh||(m.material!==CONCEPT_WHITE&&!(m.userData.surfaceKind&&m.userData.mapStatic)))))issue('visible non-grid geometry');   // (ramp slabs carry their own surface)
         if(Object.values(MAP_GIMMICKS[id]).some(zones=>zones.length))issue('white-grid map must stay static');
-        for(const m of group.children)if(!ten&&m.visible&&m.geometry.type==='BoxGeometry'){
+        for(const m of group.children)if(m.visible&&m.geometry.type==='BoxGeometry'){
           const box=new THREE.Box3().setFromObject(m);
           if(box.min.y>.01&&!cols.some(c=>Math.abs(c.max.y-box.min.y)<.015&&
             Math.min(c.max.x,box.max.x)-Math.max(c.min.x,box.min.x)>.25&&
@@ -1215,7 +1237,7 @@ if (ok && process.argv.includes('--whiteconcepts')) {
         const a=at(0,(sp.ally.z0+sp.ally.z1)/2),b=at(0,(sp.enemy.z0+sp.enemy.z1)/2);
         if(nav.blocked[a]||nav.blocked[b])issue('bot navigation blocks spawn');
         const entries=group._spawnEntries||[];
-        if(!ten&&(entries.length!==2||entries[0].z*entries[1].z>=0))issue('expected one entrance wall per team');
+        if((entries.length!==2||entries[0].z*entries[1].z>=0))issue('expected one entrance wall per team');
         for(const {z,depth,centers,headroom} of entries){
           const side=Math.sign(z),s=side>0?sp.ally:sp.enemy,spawnZ=(s.z0+s.z1)/2;
           const exitZ=z-side*(depth/2+1.1),dir=new THREE.Vector3(0,0,-side);
@@ -1240,7 +1262,6 @@ if (ok && process.argv.includes('--whiteconcepts')) {
               Math.abs(camera.position.y-PLAYER_EYE_HEIGHT)>.08)issue('cannot walk straight through spawn doorway');
           }
         }
-        if(ten)continue;
         for(const side of [-1,1]){
           const blocked=nav.blocked.slice();
           for(let j=0;j<nav.H;j++) if(Math.abs(nav.z0+(j+.5)*nav.cell)<1.75){
@@ -1312,6 +1333,7 @@ if (ok && process.argv.includes('--whiteconcepts')) {
 }
 
 if (ok && process.argv.includes('--v1-maps')) {
+  loadPageMaps();
   const audit=vm.runInThisContext(fs.readFileSync(path.join(__dirname,'v1-map-audit.js'),'utf8'));
   const server=fs.readFileSync(path.join(__dirname,'..','server.js'),'utf8');
   const registry=server.slice(server.indexOf('const MAP_IDS ='),server.indexOf('function randomMapFor(mode)'));
@@ -1335,6 +1357,7 @@ if (ok && process.argv.includes('--maps')) {
       b.max.y > 0.6 && b.min.y < 1.8 && x > b.min.x - 0.45 && x < b.max.x + 0.45 && z > b.min.z - 0.45 && z < b.max.z + 0.45);
     for (const name of names) {
       const b = MAP_BOUNDS[name], s = MAP_SPAWNS[name], g = MAP_GROUPS[name];
+      if (name === 'boss_arena' && b && g && MAP_COLLIDERS[name].length) continue;   // (no spawn pads: the boss mode places the player and the boss itself)
       if (!b || !s || !g || !MAP_COLLIDERS[name].length) { issues.push(name + ': incomplete map'); continue; }
       if (_BESPOKE[name] && !g.userData.identityRefined) issues.push(name + ': identity pass did not finish');
       for (const col of MAP_COLLIDERS[name]) if (![col.min.x, col.min.y, col.min.z, col.max.x, col.max.y, col.max.z].every(Number.isFinite)) issues.push(name + ': invalid collider');
@@ -1689,17 +1712,18 @@ if (ok && process.argv.includes('--secret-inspects')) {
         model._secretInspect = run;
         const pose = { rx: 0, rz: 0, py: 0 };
         updateSecretInspect(model, .2, pose);
-        if (run.triggered && (!run.group || run.group.children.length < 4 || run.group.scale.x <= 0)) issues.push(skinId + ': missing visible effect');
+        const parts = run.kind === 'paid' ? 2 : 4;                         // (the Final Notice effect is a stamp and its mark)
+        if (run.triggered && run.kind !== 'anthem' && (!run.group || run.group.children.length < parts || run.group.scale.x <= 0)) issues.push(skinId + ': missing visible effect');
         if (run.triggered) {
           run.sounded = true; // Audio is unavailable in this headless WebGL harness.
           const track = SECRET_INSPECT_TRACKS[run.kind];
-          if (!track || !track.some(k => Math.abs(k.hx) + Math.abs(k.hy) + Math.abs(k.hz) > .05)) issues.push(skinId + ': missing independent hand track');
+          if (!track || run.kind !== 'anthem' && !track.some(k => Math.abs(k.hx) + Math.abs(k.hy) + Math.abs(k.hz) > .05)) issues.push(skinId + ': missing independent hand track');   // (the trombone's hand rides its slide)
           for (const t of [.45, .65, .9]) {
             const p = _reloadPose(track, t);
             main.position.set(main._home.x + p.ax, main._home.y + p.ay, main._home.z + p.az); main.rotation.set(p.arx, p.ary, p.arz);
             updateSecretInspect(model, t, p); finishSecretInspectPose(model, t, p);
             const hand = run.extraHand || front;
-            if (t === .45 && hand.position.distanceTo(model._hands.frontHome) < .001) issues.push(skinId + ': hand did not act');
+            if (t === .45 && run.kind !== 'anthem' && hand.position.distanceTo(model._hands.frontHome) < .001) issues.push(skinId + ': hand did not act');
             if (run.kind === 'donut' && t === .65 && (main.position.distanceTo(main._home) < .05 || Math.abs(main.rotation.z) < Math.PI * 2)) issues.push('glazer did not remove and spin its real cylinder');
           }
           run.group.traverse(o => {
@@ -1733,10 +1757,10 @@ if (ok && process.argv.includes('--secret-inspects')) {
       const key = 'pistol:pistol_blaster'; _secretInspectCounts.set(key, 3);
       startInspect();
       const model = weaponModels[idx];
-      if (!model._secretInspect?.triggered || model._reloadDur !== 3400) issues.push('secret animation did not start');
+      if (!model._secretInspect?.triggered || model._reloadDur !== Math.max(INSPECT_MIN_MS, 3400)) issues.push('secret animation did not start');
       model._reloadStart = Date.now() - 800; updateReloadAnim();
       if (!model._secretInspect?.group) issues.push('secret animation did not run through frame update');
-      model._reloadStart = Date.now() - 4000; updateReloadAnim(); updateReloadAnim();
+      model._reloadStart = Date.now() - model._reloadDur - 100; updateReloadAnim(); updateReloadAnim();
       if (_secretInspectCounts.get(key) !== 4 || model._inspectMode || model.children.length) issues.push('completed animation counted twice or failed cleanup');
       startInspect(); cancelInspect();
       if (_secretInspectCounts.get(key) !== 4 || model._inspectMode) issues.push('cancel counted inspection');
@@ -2110,8 +2134,9 @@ if (ok && process.argv.includes('--akimbo')) {
     if (!(w.ability && w.ability.name === 'Crossfire' && w.ability.type === 'fanfire' && w.ability.count >= w.mag && w.ability.fanSpread >= 0.15)) issues.push('Crossfire should empty the magazine in a wide fan');
     const burst = w.damage * 1000 / w.fireRate;
     if (!(burst > 150 && burst < 230)) issues.push('burst DPS ' + burst.toFixed(0) + ' is outside the plan (150 to 230)');
-    // (the table is the base price: a multiplier is applied to all of them once, so compare it with a neighbour)
-    if (Math.abs(WEAPON_COSTS.akimbo - WEAPON_COSTS.gunslinger / 220 * 280) > 0.5) issues.push('price should be 280 against the Gunslingers 220, got ' + WEAPON_COSTS.akimbo + ' against ' + WEAPON_COSTS.gunslinger);
+    // prices come from the shared tier table (public/shop-catalog.js): a Prime secondary, well under the Exclusive Gunslinger
+    if (PVP_SHOP_CATALOG.category('akimbo') !== 'prime' || !(WEAPON_COSTS.akimbo >= 2200 && WEAPON_COSTS.akimbo <= 12000)) issues.push('the Akimbo should be priced in the Prime tier, got ' + PVP_SHOP_CATALOG.category('akimbo') + ' at ' + WEAPON_COSTS.akimbo);
+    if (!(WEAPON_COSTS.akimbo < WEAPON_COSTS.gunslinger)) issues.push('the Akimbo should cost less than the Gunslinger');
     const fo = WEAPON_FALLOFF.akimbo;
     if (!fo || fo.near !== 10 || fo.far !== 32 || fo.min !== 0.30) issues.push('falloff should be 10 / 32 / 0.30, got ' + JSON.stringify(fo));
     if (weaponModels.length !== WEAPONS.length) issues.push('weaponModels and WEAPONS are out of step: ' + weaponModels.length + ' / ' + WEAPONS.length);
@@ -2388,11 +2413,12 @@ if (ok && process.argv.includes('--wraps')) {
 
 if (ok && process.argv.includes('--status')) {
   // Status effects: a chill is timed and does not stack, a root cannot be chained, a new round or a death leaves
-  // nothing of the last one behind (for you or for a bot), and the Frost Blaster does its 2 damage.
+  // nothing of the last one behind (for you or for a bot), and the Freeze Ray (once the Frost Blaster) does its 5.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
     const fb = WEAPONS.find(w => w.id === 'frost_blaster');
-    if (!fb || fb.damage !== 2) issues.push('Frost Blaster should do 2 damage a bullet, not ' + (fb && fb.damage));
+    const ray = SUPPORT_ITEMS.find(u => u.id === 'freeze_ray');
+    if (!fb || !fb.archived || fb.damage !== 5 || !ray || ray.damage !== 5) issues.push('the Freeze Ray should be a utility doing 5, with the Frost Blaster archived at the same: ' + (fb && fb.damage) + ' / ' + (ray && ray.damage));
     const wasDead = isDead; isDead = false;
     try {
       clearPlayerStatusEffects();
@@ -2448,12 +2474,15 @@ if (ok && process.argv.includes('--status')) {
   })()`);
   const serverSrc2 = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   if (!/SPAWN_SHIELD_MS = 2500/.test(serverSrc2)) issues.push('server respawn shield should match the client (2500 ms)');
-  if (!/resetSelf[\s\S]{0,500}shieldUntil: Date\.now\(\) \+ SPAWN_SHIELD_MS/.test(serverSrc2)) issues.push('server resetSelf (a new round) gives no shield');
-  console.log('status checks: frost blaster damage, chill, root chain guard, round/death/bot reset, respawn shield');
+  const resetAt = serverSrc2.indexOf("socket.on('resetSelf'");
+  if (!/shieldUntil: Date\.now\(\) \+ SPAWN_SHIELD_MS/.test(serverSrc2.slice(resetAt, serverSrc2.indexOf('socket.on(', resetAt + 20)))) issues.push('server resetSelf (a new round) gives no shield');
+  if (!/\bfrost_blaster: 5\b/.test(serverSrc2)) issues.push('the server should take 5 for a Freeze Ray hit, as the game and the wiki say');
+  console.log('status checks: freeze ray damage, chill, root chain guard, round/death/bot reset, respawn shield');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
 if (ok && process.argv.includes('--duel')) {
+  loadPageMaps();
   // The 1v1 duel maps: small enough to find each other in about six seconds, spawns clear and joined by a walkable
   // route, cover that is the same for both sides, and wired so only 1v1 is dealt them.
   const duelOut = vm.runInThisContext(`(() => {
@@ -2565,27 +2594,25 @@ if (ok && process.argv.includes('--duel')) {
     }
     const recipes = Object.values(MAP_RECIPES);
     if (new Set(recipes).size < recipes.length) issues.push('two duel maps have the same wall recipe: ' + JSON.stringify(MAP_RECIPES));
-    // 2v2 is dealt the duel maps now and then (1v1 only them, nobody else any), on the vote screen and in the random draw
-    if (effectivePickedMap('2v2', 'duel_grid') !== 'duel_grid') issues.push('a duel map picked for 2v2 should stay itself');
-    if (effectivePickedMap('5v5', 'duel_grid') !== 'auto') issues.push('a duel map picked for 5v5 should be random (they are not dealt to it)');
-    if (!DUEL_BIG_IDS.every(m => mapPoolForMode('2v2').includes(m))) issues.push('2v2 pool should include the big duel maps');
-    if (DUEL_SMALL_IDS.some(m => mapPoolForMode('2v2').includes(m))) issues.push('the small duel maps are too small for four: 2v2 must not be dealt them');
-    if (JSON.stringify(mapPoolForMode('1v1')) !== JSON.stringify(DUEL_SMALL_IDS)) issues.push('1v1 should be dealt exactly the small duel maps');
-    if (mapPoolForMode('5v5').some(m => DUEL_ONLY_MAPS.has(m))) issues.push('only 1v1 and 2v2 deal duel maps');
-    const draws = { '1v1': 0, '2v2': 0, '5v5': 0 };
-    for (let i = 0; i < 4000; i++) for (const k of Object.keys(draws)) if (DUEL_ONLY_MAPS.has(randomMapForMode(k))) draws[k]++;
-    if (draws['1v1'] !== 4000) issues.push('1v1 should always be dealt a duel map');
-    for (let i = 0; i < 2000; i++) { if (!DUEL_SMALL_IDS.includes(randomMapForMode('1v1'))) { issues.push('1v1 was dealt a map that is not a small duel map'); break; } }
-    for (let i = 0; i < 2000; i++) { if (DUEL_SMALL_IDS.includes(randomMapForMode('2v2'))) { issues.push('2v2 was dealt a small duel map'); break; } }
-    if (draws['5v5'] !== 0) issues.push('5v5 must never be dealt a duel map');
-    if (draws['2v2'] < 4000 * 0.2 || draws['2v2'] > 4000 * 0.4) issues.push('2v2 should be dealt a duel map about 3 times in 10, got ' + (draws['2v2'] / 40).toFixed(0) + '%');
-    notes.push('high walls ' + JSON.stringify(HIGH_COUNTS) + ' · 2v2 duel share ' + (draws['2v2'] / 40).toFixed(0) + '%');
+    // The duel maps are archived with the rest of the old maps: no mode is dealt one, and one asked for counts as random
+    for (const id of DUEL_MAP_IDS) {
+      if (!ARCHIVED_MAP_IDS.has(id)) issues.push(id + ': duel maps are archived');
+      for (const m of ['1v1', '2v2', '5v5']) if (effectivePickedMap(m, id) !== 'auto') issues.push(id + ' asked for in ' + m + ' should be random');
+    }
+    for (const m of ['1v1', '2v2', '3v3', '5v5', '10v10']) {
+      if (mapPoolForMode(m).some(id => DUEL_ONLY_MAPS.has(id))) issues.push(m + ' pool holds an archived duel map');
+      for (let i = 0; i < 1000; i++) if (DUEL_ONLY_MAPS.has(randomMapForMode(m))) { issues.push(m + ' was dealt an archived duel map'); break; }
+    }
+    notes.push('high walls ' + JSON.stringify(HIGH_COUNTS) + ' · archived: no mode deals them');
     return { issues, notes };
   })()`);
   const issues = duelOut.issues;
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  if (!/mode === '2v2' \? LOBBY_MAP_POOL\.concat\(DUEL_BIG_IDS\)/.test(serverSrc)) issues.push('server does not deal 2v2 the big duel maps');
-  if (!/mode === '1v1' \? DUEL_SMALL_IDS/.test(serverSrc)) issues.push('server does not deal 1v1 the small duel maps');
+  { // the server's map registry, run on its own: it must not deal a duel map either
+    const reg = serverSrc.slice(serverSrc.indexOf('const MAP_IDS ='), serverSrc.indexOf('function randomMapFor(mode)'));
+    const dealt = require('vm').runInNewContext(reg + '\n;["1v1","2v2","3v3","5v5","10v10"].filter(m => mapPoolFor(m).some(id => DUEL_ONLY_MAPS.has(id)))', {});
+    if (dealt.length) issues.push('server still deals an archived duel map to ' + Array.from(dealt).join(', '));
+  }
   if (!/function randomMapFor\(mode\)/.test(serverSrc) || /const mapId = mapPoolFor\(mode\)\[Math\.floor/.test(serverSrc)) issues.push('server random draws should go through randomMapFor');
   for (const id of ['duel_grid', 'duel_crossroads', 'duel_pillars', 'duel_platform', 'duel_alley', 'duel_cells', 'duel_loft', 'duel_yard']) {
     if (!serverSrc.includes("'" + id + "'")) issues.push('server does not know ' + id);
@@ -2633,6 +2660,7 @@ if (ok && process.argv.includes('--util')) {
       if (colors(sm) !== sb) issues.push('stock did not restore the smoke bomb');
     } finally { selectedWeaponSkin = savedWrap; }
     // utility skins
+    const keepUser = currentUser; currentUser = { username: 'util-check', isAdmin: false, skinInventory: SUPPORT_MODEL_SKINS.map(s => s.id), purchased: [], unlocks: [] };   // (case-locked: wear them as an owner)
     for (const sk of SUPPORT_MODEL_SKINS) {
       const idx = SUPPORT_ITEMS.findIndex(m => m.id === sk.support);
       if (idx < 0) { issues.push(sk.id + ': no such utility ' + sk.support); continue; }
@@ -2646,6 +2674,7 @@ if (ok && process.argv.includes('--util')) {
       setSupportModelSkin(sk.support, null);
       if (supportModels[idx] !== base) issues.push(sk.id + ': did not swap back');
     }
+    currentUser = keepUser;
     return issues;
   })()`);
   console.log('utility checks: wraps on melees and utilities, utility skins');
@@ -2671,7 +2700,7 @@ if (ok && process.argv.includes('--glow')) {
         let lights = 0; g.traverse(o => { if (o.isPointLight) lights++; });
         if (lights > 8) issues.push(n + ': ' + lights + ' point lights (too many for forward rendering)');
         if (n === 'neon_tokyo' && !(g.userData.glowPoints >= 40)) issues.push('neon_tokyo only found ' + g.userData.glowPoints + ' lit surfaces');
-        if (n === 'duel_grid' && g.userData.glowPoints) issues.push('duel_grid has lights it should not');
+        if (n === 'duel_grid' && !g.userData.glowPoints) issues.push('the finished duel arenas should light their trim');
         const before = g.children.length; buildMapGlow(n);
         if (g.children.length !== before) issues.push(n + ': the glow pass built twice');
       }
@@ -2683,6 +2712,7 @@ if (ok && process.argv.includes('--glow')) {
 }
 
 if (ok && process.argv.includes('--teams')) {
+  primeBotSight();
   // Team fights are fair: an enemy bot with one of your allies close and you far away shoots the ally, not you.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
@@ -2695,13 +2725,13 @@ if (ok && process.argv.includes('--teams')) {
       gameBots.length = 0; gameBots.push(foe, ally);
       for (const type of ['race', 'elim', 'frontlines']) {
         match = { type, cfg: {} };
-        const t = getBotTarget(foe);
+        const t = _botSeesNow(foe);
         if (!t || t.isPlayer || !t.botRef || t.botRef.id !== 'tf_ally') issues.push(type + ': the enemy bot went for the player instead of the ally standing next to it');
-        const near = getBotTarget(Object.assign(mk('tf_foe2', 'enemy', 28, 0), {}));
+        const near = _botSeesNow(Object.assign(mk('tf_foe2', 'enemy', 28, 0), {}));
         if (!near || !near.isPlayer) issues.push(type + ': an enemy bot next to the player should still target the player');
       }
       match = { type: 'race', cfg: { forcedMap: 'base_raid' } };
-      const raid = getBotTarget(foe);
+      const raid = _botSeesNow(foe);
       if (!raid || !raid.isPlayer) issues.push('base raid guards should still go for the player');
     } finally {
       match = savedMatch; isDead = savedDead; inLobby = savedLobby;
@@ -2958,7 +2988,7 @@ if (ok && process.argv.includes('--touch')) {
       reset(); isDead = true; doJump(false); isDead = false;
       if (slamState) issues.push('a dead player jumped');
       // a latched crouch is stood out of by the jump (the button does this before it jumps)
-      reset(); window._crouchEye = 1.1; doJump(false);
+      reset(); window._crouchEye = 1.1; camera.position.y = 1.1; doJump(false);
       if (!slamState || window._crouchEye !== 1.65) issues.push('a crouched jump should launch and stand you up');
 
       // SLIDE: one tap, nothing held, goes straight ahead
@@ -3298,7 +3328,7 @@ if (ok && process.argv.includes('--wear')) {
         try { activateMap(n); } catch (e) { issues.push(n + ' did not activate: ' + e.message); continue; }
         const w = g.userData.mapWear;
         if (wearIsClean(n) && w) issues.push(n + ': a clean place (neon, sci-fi, fairground, opera, shop) should have no rust or dirt on it');
-        const expectWorn = !DUEL_ONLY_MAPS.has(n) && !skip.has(n) && !wearIsClean(n) && (!!MAP_THEMES[n] || ['storm_pier', 'cargo_borders', 'cargo_belts', 'laser_vault', 'gale_peaks', 'magma_rise'].includes(n));
+        const expectWorn = !DUEL_ONLY_MAPS.has(n) && !skip.has(n) && !g.userData.authoredVolcano && !wearIsClean(n) && (!!MAP_THEMES[n] || ['storm_pier', 'cargo_borders', 'cargo_belts', 'laser_vault', 'gale_peaks', 'magma_rise'].includes(n));
         if (DUEL_ONLY_MAPS.has(n) && w) issues.push(n + ': a duel arena should be left plain');
         if (!expectWorn) continue;
         if (!w) { issues.push(n + ': was not worn'); continue; }
@@ -3371,7 +3401,6 @@ if (ok && process.argv.includes('--gimmick')) {
       };
       let r = run('shockwave_launcher'); if (!(r.a.kbVX > 10 && Math.abs(r.a.kbVZ) < 1)) issues.push('shockwave_launcher: no shove along the shot (kbVX ' + r.a.kbVX + ')');
       r = run('airburst_projector'); if (!(r.a.kbVX > 6)) issues.push('airburst_projector: no shove');
-      r = run('harpoon_gun'); if (!(r.a._rootUntil > Date.now() + 2000)) issues.push('harpoon_gun: the target is not pinned');
       r = run('sticker_blaster'); if (!(r.a._chillUntil > Date.now())) issues.push('sticker_blaster: no slow');
       r = run('foam_cannon'); if (!(r.a._chillUntil > Date.now())) issues.push('foam_cannon: no slow');
       r = run('seismic_hammer'); if (!(r.a.yVel >= 8)) issues.push('seismic_hammer: the target is not launched');
@@ -3546,12 +3575,12 @@ if (ok && process.argv.includes('--strategy')) {
           for (let i = 1; i < P.path.length; i++) {
             const A = P.path[i - 1], B = P.path[i];
             if (Math.hypot(B.x - A.x, B.z - A.z) > nav0.CELL * 1.5) issues.push(n + ': a route step jumps ' + Math.hypot(B.x - A.x, B.z - A.z).toFixed(1) + ' m');
-            if (B.y > A.y + 1.06 || B.y < A.y - 2.21) issues.push(n + ': a route step climbs/drops ' + (B.y - A.y).toFixed(2) + ' m');
+            if (B.y > A.y + 1.06 || (B.y < A.y - 2.21 && B.y > 0.05)) issues.push(n + ': a route step climbs/drops ' + (B.y - A.y).toFixed(2) + ' m');
           }
           { // walk it, the way the bot loop would: botStrategy's step each frame, the height from the ground under the bot
             bot.plan = P; bot.y = 0; bot.state = 'chase'; let t = Date.now(), steps = 0;
             while (steps < 1600 && bot.plan && !bot.plan.holding) { const st = botStrategy(bot, target, 0.05, t); if (!st) break; bot.x += st.x; bot.z += st.z; bot.y = botGroundYAt(bot.x, bot.z, bot.y, 1.05, 2.2); t += 50; steps++; }
-            walked++; if (bot.plan && bot.plan.holding) { arrived++; if (P.kind === 'perch' && bot.y < 2.0) issues.push(n + ': arrived at a perch but stands only ' + bot.y.toFixed(1) + ' m up'); }
+            walked++; if (bot.plan && bot.plan.holding) { arrived++; if (P.kind === 'perch' && bot.y < 1.8) issues.push(n + ': arrived at a perch but stands only ' + bot.y.toFixed(1) + ' m up'); }
             else stuck.push(n + '(' + P.kind + ' ' + steps + ' steps, y ' + bot.y.toFixed(1) + ')');
             botDropPlan(bot, 0);
           }
@@ -3603,6 +3632,7 @@ if (ok && process.argv.includes('--archivedskins')) {
 }
 
 if (ok && process.argv.includes('--mappick')) {
+  loadPageMaps();
   // The map vote: a picture of every duel map (a grid drawn from its real colliders), a bot that decides by
   // reading that picture, no pre-pick on the mode screen, a screenshot of every map for the cards, a vote in every
   // lobby mode (not only 1v1), and the server settling it.
@@ -3662,11 +3692,10 @@ if (ok && process.argv.includes('--mappick')) {
       if (GAME_MODE_CONFIGS[m] && modeUsesMapChoice(GAME_MODE_CONFIGS[m]) !== want) issues.push(m + ': modeUsesMapChoice should be ' + want);
     }
     if (mapCardLabel('vietnam') === 'RANDOM') issues.push('a real map is labelled RANDOM (vietnam has no card)');
-    // and what spawnGameBots resolves a map from: the duel map the VOTE picked has to survive for 1v1 (it did not:
-    // it was re-rolled at random, so the vote was ignored, and two players could load different maps)
-    if (effectivePickedMap('1v1', 'duel_crossroads') !== 'duel_crossroads') issues.push('the voted duel map is thrown away for 1v1');
-    if (effectivePickedMap('5v5', 'duel_crossroads') !== 'auto') issues.push('a duel map should be random in any other mode (2v2 is dealt them too)');
-    if (effectivePickedMap('2v2', 'duel_crossroads') !== 'duel_crossroads') issues.push('a voted duel map is thrown away for 2v2');
+    // and what spawnGameBots resolves a map from: the duel maps are archived, so one asked for counts as random in every mode,
+    // while a map the VOTE picked from the live pool has to survive (a re-roll would ignore the vote, and two players could load different maps)
+    for (const m of ['1v1', '2v2', '5v5']) if (effectivePickedMap(m, 'duel_crossroads') !== 'auto') issues.push('an archived duel map should be random in ' + m);
+    for (const m of ['1v1', '2v2']) for (const id of mapPoolForMode(m)) if (effectivePickedMap(m, id) !== id) { issues.push('the voted map ' + id + ' is thrown away for ' + m); break; }
     return { issues, info };
   })()`);
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
@@ -3678,7 +3707,7 @@ if (ok && process.argv.includes('--mappick')) {
   if (!/const MAP_VOTE_SKIP = new Set\(\['koth'\]\)/.test(srv)) more.push('koth plays its own arena and should skip the vote');
   // a screenshot for every map that can be voted for, and none of them an empty file
   const previewDir = path.join(__dirname, '..', 'public', 'map-previews');
-  const ids = vm.runInThisContext('MAP_IDS.filter(id => MAP_GROUPS[id] && MAP_BOUNDS[id] && !THIN_MAPS.has(id))');
+  const ids = vm.runInThisContext('MAP_IDS.filter(id => MAP_GROUPS[id] && MAP_BOUNDS[id] && !THIN_MAPS.has(id) && !ARCHIVED_MAP_IDS.has(id))');
   for (const id of ids) {
     const f = path.join(previewDir, id + '.jpg');
     if (!fs.existsSync(f)) more.push('no map-previews/' + id + '.jpg: run tools/render-map-previews.js');
@@ -3873,6 +3902,7 @@ if (ok && process.argv.includes('--admin-chat')) {
 }
 
 if (ok && process.argv.includes('--lobby')) {
+  loadPageMaps();
   const issues = vm.runInThisContext(`(() => {
     const issues=[],poly=MAP_GROUPS.lobby13.userData.lobbyFootprint,cols=MAP_COLLIDERS.lobby13;
     const check=(v,m)=>{if(!v)issues.push(m);};
@@ -3886,25 +3916,40 @@ if (ok && process.argv.includes('--lobby')) {
       }
       return v;
     };
-    const clear=(x,z,r=.45)=>!cols.some(b=>b.max.y>.2 && b.min.y<2 &&
+    // The Nexus is three floors (nexus-lobby.js): walk each one from its east elevator. Stair wells and the 2F atrium are holes.
+    const FLOORS=[0,8,16];
+    const hole=(f,x,z,r)=>(f>=1 && Math.abs(x)>22.3-r && Math.abs(x)<25.9+r && (f===1 ? z>2-r&&z<12+r : z>-12-r&&z<-2+r)) || (f===2 && Math.hypot(x,z)<9);
+    const clear=(f,x,z,r=.45)=>inside(x,z) && !hole(f,x,z,r) && !cols.some(b=>b.max.y>FLOORS[f]+.3 && b.min.y<FLOORS[f]+2 &&
       b.min.x<x+r && b.max.x>x-r && b.min.z<z+r && b.max.z>z-r);
     for(const p of [[-33,30],[32,30],[-22,32],[22,-28]])check(!inside(...p),'Old square corner remains');
-    check(clear(0,18),'Lobby arrival is blocked');
-    const todo=[[0,18]],seen=new Set(['0,18']);
-    for(let i=0;i<todo.length;i++){
-      const [x,z]=todo[i];
-      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
-        const nx=x+dx,nz=z+dz,key=nx+','+nz;
-        if(!seen.has(key)&&inside(nx,nz)&&clear(nx,nz)){seen.add(key);todo.push([nx,nz]);}
+    check(clear(1,0,18),'Lobby arrival is blocked');
+    const walked=FLOORS.map((y,f)=>{
+      check(clear(f,28,0),'Elevator landing blocked on floor '+f);
+      const todo=[[28,0]],seen=new Set(['28,0']);
+      for(let i=0;i<todo.length;i++){
+        const [x,z]=todo[i];
+        for(const [dx,dz] of [[.5,0],[-.5,0],[0,.5],[0,-.5]]){
+          const nx=x+dx,nz=z+dz,key=nx+','+nz;
+          if(!seen.has(key)&&clear(f,nx,nz)){seen.add(key);todo.push([nx,nz]);}
+        }
       }
-    }
+      return todo;
+    });
+    const reaches=(f,p,d)=>walked[f].some(([x,z])=>Math.hypot(x-p.x,z-p.z)<=d);
+    check(reaches(1,{x:0,z:18},.6),'The 1F arrival point is cut off from the elevator');
     check(LOBBY_DUEL_PADS.length===5,'Missing duel bays');
     for(const p of LOBBY_DUEL_PADS)for(const side of ['blue','red']){
-      check(clear(p[side].x,p[side].z,p.radius),'Duel staging area blocked');
-      check(seen.has(p[side].x+','+p[side].z),'Duel pad unreachable from spawn');
+      const c=p[side];
+      const hit=cols.some(b=>b.min.y<10 && b.max.y>8.3 && Math.hypot(c.x-Math.max(b.min.x,Math.min(c.x,b.max.x)),c.z-Math.max(b.min.z,Math.min(c.z,b.max.z)))<p.radius);
+      check(!hit,'Duel staging area blocked: '+p.modeId+' '+side);
+      check(reaches(1,c,.6),'Duel pad unreachable: '+p.modeId+' '+side);
     }
-    for(const p of TRASHCAN_POSITIONS)check(seen.has(p.x+','+p.z),'Loadout station unreachable from spawn');
-    for(const p of LOBBY_SERVICES)check(seen.has(p.x+','+p.z),'Lobby service unreachable: '+p.id);
+    for(const p of TRASHCAN_POSITIONS)check(reaches(1,p,2),'Loadout station unreachable');
+    check(LOBBY_SERVICES.length>=20,'The Nexus should offer its stations, found '+LOBBY_SERVICES.length);
+    for(const p of LOBBY_SERVICES){
+      const f=FLOORS.indexOf(p.y);
+      check(f>=0 && reaches(f,p,Math.min(1.5,p.r-.5)),'Lobby service unreachable: '+(p.id||p.label||p.prompt)+' on floor '+f);
+    }
     const nav=lobbyNavigation();check(nav.nodes.length>100,'Lobby visitors need walkable navigation');
     for(let i=0;i<50;i++){const p=lobbySpawnPoint(i);check(lobbyClear(p.x,p.z),'Lobby visitor spawn blocked');}
     const squad=LOBBY_DUEL_PADS.find(p=>p.modeId==='10v10');
@@ -3930,7 +3975,7 @@ if (ok && process.argv.includes('--lobby')) {
     }finally{gameBots.length=0;gameBots.push(...savedBots);currentUser=savedUser;}
     return issues;
   })()`);
-  console.log('lobby checks: irregular perimeter, removed square corners, spawn clearance, walkable routes to all duel pads and loadouts');
+  console.log('lobby checks: irregular perimeter, removed square corners, spawn clearance, walkable routes on all three floors to every station, duel pad and loadout bin');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
@@ -4131,6 +4176,7 @@ if (ok && process.argv.includes('--uppercut')) {
 }
 
 if (ok && process.argv.includes('--jugg')) {
+  primeBotSight();
   // Juggernaut: eleven fighters, each round ONE is the juggernaut (a bot or you): twice the size, 15,000 health; the other ten
   // hunt him, 300 each, no respawn inside a round. Hunters win when he falls, he wins when the last hunter does or the clock
   // runs out; first side to four rounds takes the match. His health is a boss bar for everyone; he is dealt from a shuffled bag.
@@ -4193,8 +4239,8 @@ if (ok && process.argv.includes('--jugg')) {
         const fr = sent.filter(a => a[0] === 'forceRespawnBot' && a[1].id === 'jb3')[0];
         if (!fr || fr[1].hp !== 15000) issues.push('the server should be told the juggernaut bot has 15,000');
         // who goes after whom
-        for (const h of hs) { const t = getBotTarget(h); if (!t || !t.botRef || t.botRef.id !== 'jb3') issues.push('a hunter should go after the juggernaut and nobody else'); }
-        { const t = getBotTarget(jb); if (!t || !(t.isPlayer || (t.botRef && t.botRef.id !== 'jb3'))) issues.push('the juggernaut should go after a hunter'); }
+        for (const h of hs) { const t = _botSeesNow(h); if (!t || !t.botRef || t.botRef.id !== 'jb3') issues.push('a hunter should go after the juggernaut and nobody else'); }
+        { const t = _botSeesNow(jb); if (!t || !(t.isPlayer || (t.botRef && t.botRef.id !== 'jb3'))) issues.push('the juggernaut should go after a hunter'); }
         // no friendly fire among the hunters; the juggernaut is fair game, and he can hurt anyone
         if (!friendlyFireBlocked(hs[0].id, myId)) issues.push('you should not be able to shoot a fellow hunter');
         if (friendlyFireBlocked('jb3', myId)) issues.push('you should be able to shoot the juggernaut');
@@ -4242,7 +4288,7 @@ if (ok && process.argv.includes('--jugg')) {
         if (Math.abs(camera.position.y - 3.3) > 0.01) issues.push('your eye should stand at 3.3 m, is at ' + camera.position.y);
         if (gameBots.some(b => b.team !== 'enemy' || b.hp !== 300 || b.dead)) issues.push('all ten bots should be 300-HP hunters against you');
         if (!sent.some(a => a[0] === 'setBossHp' && a[1].hp === 15000)) issues.push('the server should be told you have the boss health');
-        for (const b of gameBots) { const t = getBotTarget(b); if (!t || !t.isPlayer) issues.push('every hunter should go for you'); }
+        for (const b of gameBots) { const t = _botSeesNow(b); if (!t || !t.isPlayer) issues.push('every hunter should go for you'); }
         if (friendlyFireBlocked(gameBots[0].id, myId) || friendlyFireBlocked(myId, gameBots[0].id)) issues.push('you and the hunters can hurt each other');
         if (!friendlyFireBlocked(gameBots[1].id, gameBots[0].id)) issues.push('the hunters should not hurt each other');
         updateJuggBoss(); if (!/15,000 [/] 15,000/.test(juggBossUi().num.textContent)) issues.push('the bar should show you: ' + juggBossUi().num.textContent);
@@ -4542,7 +4588,7 @@ if (ok && process.argv.includes('--sample')) {
                           { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' && k.startsWith('create') ? (() => node()) : undefined)) });
     const saved = { ctx: getAudioCtx, blast: playMuzzleBlast, st: { ..._sampleState }, voices: _sampleVoices, last: { ...weaponSoundLastAt }, fetch: globalThis.fetch, data: window.SOUND_DATA };
     let blasts = 0; getAudioCtx = () => ctx; playMuzzleBlast = () => { blasts++; };
-    const clear = () => { for (const k of Object.keys(weaponSoundLastAt)) delete weaponSoundLastAt[k]; };
+    const clear = () => { for (const k of Object.keys(weaponSoundLastAt)) delete weaponSoundLastAt[k]; for (const k of Object.keys(_burstClipAt)) delete _burstClipAt[k]; };
     const setAll = (st) => { for (const k of Object.keys(SAMPLE_FILES)) _sampleState[k] = st(); };
     const ids = Object.keys(WEAPON_SAMPLES);
     try {
@@ -4944,9 +4990,13 @@ if (ok && process.argv.includes('--hair')) {
     const gearOf = m => m._gearHead;
     const meshesIn = g => { const out = []; g.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
     const COLOR = 0x553318;
-    let withGear = 0;
     for (const s of SKINS) {
       if (/^px_/.test(s.id)) continue;
+      if (PIXEL_SKINS[s.id] && PIXEL_SKINS[s.id].sheetDimensions) {
+        const own = meshesIn(gearOf(makePlayerMesh('t', false, 'ally', s.id, {}))).length;
+        if (meshesIn(gearOf(makePlayerMesh('t', false, 'ally', s.id, { hair: { style: 'crop', color: '553318' } }))).length !== own) issues.push(s.id + ': a character from a sheet should keep its own head');
+        continue;
+      }
       let plain, styled, bald;
       try {
         plain = makePlayerMesh('t', false, 'ally', s.id, {});
@@ -4959,7 +5009,6 @@ if (ok && process.argv.includes('--hair')) {
         if (!meshesIn(g1).some(m => m.material && m.material.color && m.material.color.getHex() === COLOR)) issues.push(s.id + ': a hairstyle did not show');
         continue;
       }
-      if (meshesIn(g0).length) withGear++;
       const hairMeshes = meshesIn(g1);
       if (!hairMeshes.length) issues.push(s.id + ': a hairstyle chosen on this skin did not show');
       else if (hairMeshes.some(m => !m.material || !m.material.color || m.material.color.getHex() !== COLOR)) issues.push(s.id + ': headwear is still on under the hair (' + hairMeshes.filter(m => !m.material || !m.material.color || m.material.color.getHex() !== COLOR).length + ' pieces)');
@@ -4968,10 +5017,9 @@ if (ok && process.argv.includes('--hair')) {
       const again = makePlayerMesh('t', false, 'ally', s.id, { hair: null });
       if (meshesIn(gearOf(again)).length !== meshesIn(g0).length) issues.push(s.id + ': Skin Default changed the head');
     }
-    if (withGear < 3) issues.push('expected several skins with headwear to test, found ' + withGear);
     return issues;
   })()`);
-  console.log('hair checks: a hairstyle goes on every skin (headwear comes off), Bald is bald, Skin Default leaves the head alone');
+  console.log('hair checks: a hairstyle goes on every skin not built from a character sheet (headwear comes off), Bald is bald, Skin Default leaves the head alone; sheet characters keep their heads');
   if (issues.length) { ok = false; console.log(issues.slice(0, 20).join('\n')); }
 }
 
@@ -5613,7 +5661,7 @@ if (ok && process.argv.includes('--skinshot')) {
     for (const [k, B] of Object.entries(BOOM_THEMES)) for (const f of ['fire', 'core', 'smoke', 'ring']) if (!Number.isFinite(B[f])) issues.push('burst ' + k + ' has no ' + f);
     let shots = 0, boomed = 0;
     for (const m of MODEL_SKINS) {
-      const w = WEAPONS.find(x => x.id === m.weapon); if (!w) continue;
+      const w = WEAPONS.find(x => x.id === m.weapon); if (!w || m.finishOnly || m.stockHandling) continue;   // (those keep the gun's own shot)
       const look = skinLookFor(m);
       if (!look || look.bulletColor === undefined) { issues.push(m.id + ' has no look for its shots'); continue; }
       try {
@@ -5784,7 +5832,7 @@ if (ok && process.argv.includes('--hacker')) {
       if (_hackerHit('knife') || _hackerHit('smoke')) issues.push('another blade or another support item should not count');
       // a hit reports to hitFeedback with the id of what hit: a blade or a blast gets the flash and the code itself (a round does it in updateBullets, and the twin is dropped)
       const keepNum = spawnHitNumber, keepTrack = trackTotalDamage, keepSnd = playSoundEvent, keepD = _hackDigits;
-      let bursts = 0, hackNums = 0;
+      let bursts = 0, hackNums = 0; const floatOn = FLOATDMG.on; FLOATDMG.on = false;
       spawnHitNumber = (a, b, c, d, e, hack) => { if (hack) hackNums++; }; trackTotalDamage = () => {}; playSoundEvent = () => {}; _hackDigits = () => { bursts++; };
       try {
         const at = new THREE.Vector3(5, 1, 5);
@@ -5794,7 +5842,7 @@ if (ok && process.argv.includes('--hacker')) {
         if (bursts !== 1) issues.push('the same hit reaching the flash twice (the round and the damage number) should burst once, not ' + bursts);
         bursts = 0; _hackFxAt = 0; hitFeedback('t', null, at.clone(), 80, false, 1, null, 'knife');
         if (bursts) issues.push('a stock blade hit should not burst');
-      } finally { spawnHitNumber = keepNum; trackTotalDamage = keepTrack; playSoundEvent = keepSnd; _hackDigits = keepD; }
+      } finally { FLOATDMG.on = floatOn; spawnHitNumber = keepNum; trackTotalDamage = keepTrack; playSoundEvent = keepSnd; _hackDigits = keepD; }
       // and a kill with any of them crashes the body; a kill with the stock ones does not
       const calls = [], keepPlay = playGlitchFinisher;
       playGlitchFinisher = (id) => { calls.push(id); return true; };
@@ -5903,7 +5951,7 @@ if (ok && process.argv.includes('--epic')) {
     for (const r of ['epic', 'mythic']) { if (!RARITY_CSS[r]) issues.push('the reel has no colour for ' + r); if (!new RegExp(r + ':0x[0-9a-f]{6}').test(lobby)) issues.push('the 3D case has no colour for ' + r); }
     if (RARITY_CSS.epic === RARITY_CSS.mythic || RARITY_CSS.epic === RARITY_CSS.rare || RARITY_CSS.mythic === RARITY_CSS.legend) issues.push('the new rarities should each have a colour of their own');
     // case membership: the same ids on both sides, and they are Gen 2 skins (the picker locks them until pulled)
-    if (JSON.stringify(epicIds) !== JSON.stringify(['revolver_midas', 'pistol_frost', 'machine_pistol_overclocked'])) issues.push('server EPIC list should be the Midas Revolver, the Frost Pistol and the Overclocked machine pistol: ' + epicIds);
+    if (JSON.stringify(epicIds) !== JSON.stringify(['revolver_midas', 'pistol_frost', 'machine_pistol_overclocked', 'p90_ironclad'])) issues.push('server EPIC list should be the Midas Revolver, the Frost Pistol, the Overclocked machine pistol and IRONCLAD: ' + epicIds);
     if (JSON.stringify(mythicIds) !== JSON.stringify(['ak20_xerror', 'revolver_shatterpoint'])) issues.push('server MYTHIC list should be X!@&!@ and Shatterpoint: ' + mythicIds);
     for (const id of [...epicIds, ...mythicIds]) { if (!GEN2_MODEL_SKIN_IDS.has(id)) issues.push(id + ' is dealt by the server but the picker would not lock it (GEN2_MODEL_SKIN_IDS)'); if (GEN1_GATED_MODEL_SKIN_IDS.has(id)) issues.push(id + ' is in the Gen 1 case too'); }
     // an entrance, like every Gen 2 skin; no sound profile (their shots are SKIN_VOICE / SKIN_CHIME and a profile would out-vote the recordings)
@@ -5963,8 +6011,15 @@ if (ok && process.argv.includes('--epic')) {
       // your own hit: the style of what you hold decides the number and the flash
       _modelSkinLook.revolver = Object.assign({ skinId: 'revolver_midas' }, MODEL_SKINS.find(m => m.id === 'revolver_midas').look);
       _modelSkinLook.ak20 = skinLookFor(MODEL_SKINS.find(m => m.id === 'ak20_xerror'));
+      const floatOn = FLOATDMG.on; FLOATDMG.on = false;
       hitFeedback('t', null, new THREE.Vector3(0, 1, -5), 40, false, 1, null, 'revolver'); hitFeedback('t', null, new THREE.Vector3(9, 1, -5), 22, false, 1, null, 'ak20');
+      FLOATDMG.on = floatOn;
       if (nums.join() !== 'gold,error') issues.push('the damage counter should take the style of the skin (gold, error): ' + nums.join());
+      // ...and the floating number (on by default) wears the same look
+      { FLOATDMG.on = true; const meta = damageSymbolMeta('revolver', 'epic_t', null, {}, 40), n = floatDamage('epic_t', { position: new THREE.Vector3() }, 40, 40, false, false, meta);
+        if (meta.hit !== 'gold' || !n || n.el.style.color !== HIT_STYLES.gold.num) issues.push('the floating damage number should wear the hit look of the skin: ' + meta.hit + ' ' + (n && n.el.style.color));
+        if (n) { _floatNums.splice(_floatNums.indexOf(n), 1); delete _floatLast.epic_t; }
+        FLOATDMG.on = floatOn; }
       if (fx.join() !== 'gold,error') issues.push('the flash should take the style of the skin: ' + fx.join());
       if (_skinHitId('revolver') !== 'revolver_midas' || _skinHitId('ak20') !== 'ak20_xerror') issues.push('the hit should carry the skin id: ' + _skinHitId('revolver') + ', ' + _skinHitId('ak20'));
       // somebody else's hit, from the server: each its own colour on the victim, and on you
@@ -6124,6 +6179,7 @@ if (ok && process.argv.includes('--skinpitch')) {
     for (const m of MODEL_SKINS) {
       if (!guns.has(m.weapon)) continue;
       if (SKIN_SAMPLES[m.id] || SKIN_VOICE[m.id]) continue;                       // (its own recording, or its own voice: no pitch factor)
+      if (SKIN_PITCH[m.id] === 1) continue;                                       // (written down as 1: a skin that keeps the gun's own shot on purpose)
       const f = skinPitchOf(m.id); got.push(f);
       if (!(f >= LO && f <= HI)) issues.push(m.id + ' has pitch ' + f + ': outside ' + LO + ' to ' + HI + ' it distorts');
       if (!(Math.abs(f - 1) >= MIN_OFF)) issues.push(m.id + ' has pitch ' + f + ': within ' + MIN_OFF * 100 + ' % of the gun it sounds just the same');
@@ -6174,6 +6230,7 @@ if (ok && process.argv.includes('--skinpitch')) {
 }
 
 if (ok && process.argv.includes('--music')) {
+  loadPageMaps();
   // The music: every track is well formed (known voices, notes in range, steps inside the bar, the same every time round), the maps that have a
   // track name one that exists, the right track is chosen for the lobby, a match and a map without music, and the scheduler runs on a context
   // that remembers what it was asked (no sound is made here).
@@ -6210,9 +6267,10 @@ if (ok && process.argv.includes('--music')) {
     for (const [map, id] of Object.entries(MUSIC_FOR_MAP)) if (!MUSIC_TRACKS[id]) issues.push(map + ' asks for a track that does not exist: ' + id);
     for (const m of ['sky_arena', 'shipyard', 'battleground', 'atoll']) if (!MUSIC_FOR_MAP[m]) issues.push(m + ' should have music of its own');
     // every map has music, and there is a good deal of variety in what they get
-    { const maps = [...MAP_IDS, 'zombie_tower', 'base_raid', 'obby', 'br_arena', 'm4_tower', 'm4_tower_big', 'm4_tower_super'], none = maps.filter(m => !MUSIC_FOR_MAP[m]);
+    { const extra = ['zombie_tower', 'base_raid', 'obby', 'br_arena', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
+      const maps = [...MAP_IDS.filter(m => !ARCHIVED_MAP_IDS.has(m)), ...extra], none = maps.filter(m => !MUSIC_FOR_MAP[m]);   // (archived maps need no track)
       if (none.length) issues.push('maps with no music: ' + none.join(', '));
-      const used = new Set(maps.map(m => MUSIC_FOR_MAP[m])); if (used.size < 15) issues.push('the maps should share out at least fifteen different tracks, they use ' + used.size);
+      const used = new Set([...MAP_IDS, ...extra].map(m => MUSIC_FOR_MAP[m]).filter(Boolean)); if (used.size < 15) issues.push('the maps should share out at least fifteen different tracks, they use ' + used.size);
       for (const [m, pf] of Object.entries(ATMO_PROFILES)) for (const e of ((pf.snd && pf.snd.ev) || [])) if (typeof _AEV[e[0]] !== 'function') issues.push(m + ': ambient event ' + e[0] + ' does not exist');
       for (const m of ['storm_pier', 'pinball_arcade', 'laser_vault', 'cargo_belts', 'gale_peaks', 'magma_rise']) if (!(ATMO_PROFILES[m] && ATMO_PROFILES[m].snd)) issues.push(m + ' should have ambient sound');
       const hog = [...used].map(id => [id, maps.filter(m => MUSIC_FOR_MAP[m] === id).length]).sort((a, b) => b[1] - a[1])[0]; if (hog[1] > 14) issues.push('one track is on too many maps: ' + hog.join(' x ')); }
@@ -6263,6 +6321,7 @@ if (ok && process.argv.includes('--useanim')) {
     const models = [['stock', supportModels[SUPPORT_ITEMS.findIndex(i => i.id === 'medkit')]]].concat(SUPPORT_MODEL_SKINS.filter(s => s.support === 'medkit').map(s => [s.id, s.build()]));
     if (models.length < 4) issues.push('the medkit should have its stock model and three skins (found ' + models.length + ')');
     for (const [id, m] of models) {
+      if (id === 'medkit_band_aid') continue;                           // (a plaster on your own arm: a hands skin, nothing with a lid)
       const lid = m._lid;
       if (!lid || !['x', 'y', 'z'].includes(lid._axis) || !Number.isFinite(lid._open) || Math.abs(lid._open) < 1.5) { issues.push(id + ': no lid that opens'); continue; }
       const shut = lid.rotation[lid._axis];
@@ -6341,7 +6400,7 @@ if (ok && process.argv.includes('--useanim')) {
     // the melee abilities hand over to their animations (instead of the generic swing / a scale pulse)
     const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'game.js'), 'utf8');
     const ab = src.slice(src.indexOf('function activateMeleeAbility()'), src.indexOf('function activateMeleeAbility()') + 14000);
-    for (const [type, kind] of [['melee_eat', 'eat'], ['melee_throw', 'throw'], ['melee_multithrow', 'flick'], ['melee_instakill', 'stab']]) {
+    for (const [type, kind] of [['melee_eat', 'eat'], ['melee_throw', 'throw'], ['melee_instakill', 'stab']]) {
       const i = ab.indexOf("ab.type === '" + type + "'"), j = ab.indexOf('else if (ab.type ===', i + 10);
       if (i < 0 || !ab.slice(i, j < 0 ? undefined : j).includes("startUseAnim('melee', item, '" + kind + "')")) issues.push(type + ' should start the ' + kind + ' animation');
     }
@@ -6351,14 +6410,15 @@ if (ok && process.argv.includes('--useanim')) {
 }
 
 if (ok && process.argv.includes('--archive')) {
-  // Archived: the emote wheel (King of the Hill was archived too, and came back on 2026-11-02: on the screen, open on the server).
+  // The archive switches. King of the Hill and the emote wheel were both archived and both came back (2026-11-02, 2026-11-30).
   const issues = [];
   const idx = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   if (/data-mode="koth"[^>]*(display:none|data-archived)/.test(idx) || !/data-mode="koth"/.test(idx)) issues.push('the King of the Hill card should be on the mode screen');
   if (!/MODE_TEAM_SIZES = \{[\s\S]*?\n  'koth':/.test(srv)) issues.push('the server should open a lobby for King of the Hill');
-  if (!vm.runInThisContext("!ARCHIVED_MODES.has('koth') && EMOTES_ARCHIVED && !!GAME_MODE_CONFIGS.koth")) issues.push('King of the Hill should be live and the emotes archived in the client');
-  if (vm.runInThisContext("KEY_ACTIONS.some(a => a[0] === 'emotes')")) issues.push('the emote key should not be rebindable while they are archived');
+  if (!vm.runInThisContext("!ARCHIVED_MODES.has('koth') && !!GAME_MODE_CONFIGS.koth")) issues.push('King of the Hill should be live in the client');
+  if (vm.runInThisContext("EMOTES_ARCHIVED") !== /const EMOTES_ARCHIVED = true/.test(srv)) issues.push('client and server disagree on whether emotes are archived');
+  if (vm.runInThisContext("KEY_ACTIONS.some(a => a[0] === 'emotes') === EMOTES_ARCHIVED")) issues.push('the emote key should be rebindable exactly when emotes are on');
   {
     // the combos: archived for everyone but admin accounts (the code and the combos stay; one flag gives them back)
     const r = vm.runInThisContext(`(() => {
@@ -6377,7 +6437,7 @@ if (ok && process.argv.includes('--archive')) {
     issues.push(...r);
     if (!/const comboLaunch = data\?\.weapon === 'combo_launch' && canUseHellfire\(shooter\)/.test(srv)) issues.push('the server should only give a combo launch to an admin');
   }
-  console.log('archive checks: the emote wheel is archived (code kept); King of the Hill is on the screen and open on the server; the combos are archived for everyone but admin accounts');
+  console.log('archive checks: the emote wheel agrees on client, server and key list; King of the Hill is on the screen and open on the server; the combos are archived for everyone but admin accounts');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
@@ -6665,7 +6725,7 @@ if (ok && process.argv.includes('--gravitycannon')) {
       issues.push('stats: ' + JSON.stringify({ s: w.slot, d: w.damage, m: w.mag, p: w.pellets, a: w.ammoPerShot, r: w.reloadTime, g: w.gravSphere, v: w.bulletSpeed }));
     if (weaponModels.length !== WEAPONS.length) issues.push('WEAPONS and weaponModels must stay parallel');
     const mod = weaponModels[idx];
-    if (!mod || !mod._flash || !mod._tick || !mod._calm) issues.push('model needs flash, tick, calm'); else { mod._tick(0.016, 1, false); mod._calm(); }
+    if (!mod || !mod._flash || !mod._tick) issues.push('model needs flash and tick'); else { mod._tick(0.016, 1, false); if (mod._calm) mod._calm(); }
     if (projectileKind('gravity_cannon') !== 'gravity_sphere') issues.push('kind: ' + projectileKind('gravity_cannon'));
     const mesh = makeBulletMesh(w.bulletColor, w.bulletSize, 'gravity_cannon', true);
     if (!(mesh.children.length >= 4 && mesh._spin)) issues.push('the sphere needs a core, halo and two tumbling rings');

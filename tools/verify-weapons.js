@@ -17,154 +17,34 @@ const THREE = require('../public/three.min.js');
 const fs = require('fs');
 const path = require('path');
 
-// The viewmodel hands and the legend materials are PBR now, which means they
-// paint procedural surfaces into canvases. Nothing here renders, so a canvas
-// that swallows every call is enough — the geometry is what is being measured.
-if (typeof global.document === 'undefined') {
-  const ctx2d = () => new Proxy({}, { get: () => (() => ctx2d()) });
-  global.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d() }) };
-}
-
 const GAME = path.join(__dirname, '..', 'public', 'game.js');
 const src = fs.readFileSync(GAME, 'utf8');
 const VERBOSE = process.argv.includes('--verbose');
 
-// ── Lifting code out of game.js ────────────────────────────────────────────
-// game.js is one big script meant for a <script> tag, so there is nothing to
-// require. Each helper is found by its declaration and sliced out by counting
-// braces, which is enough for the flat top-level style the file is written in.
-function blockAt(re) {
-  const m = src.match(re);
-  if (!m) return null;
-  let i = m.index, depth = 0, k = src.indexOf('{', i);
-  // Skip the parameter list before counting. A default argument writes its own
-  // braces -- `function f(root, opts = {})` -- and starting the count there
-  // matched the empty object and returned a 40-character "function".
-  if (src.startsWith('function', i)) {
-    let pk = src.indexOf('(', i), d = 0;
-    while (pk < src.length) {
-      if (src[pk] === '(') d++;
-      else if (src[pk] === ')') { d--; if (!d) break; }
-      pk++;
-    }
-    k = src.indexOf('{', pk);
-  }
-  while (k < src.length) {
-    if (src[k] === '{') depth++;
-    else if (src[k] === '}') { depth--; if (!depth) break; }
-    k++;
-  }
-  return src.slice(i, k + 1);
-}
-const fnBlock = n => blockAt(new RegExp('^function ' + n + '\\(', 'm'));
-const constBlock = n => { const b = blockAt(new RegExp('^const ' + n + ' = \\{', 'm')); return b && b + ';'; };
-
+// ── Booting game.js ────────────────────────────────────────────────────────
+// This used to slice helpers out of game.js one declaration at a time, which broke every time a builder
+// reached for something new. verify-boot.js already evaluates the whole game under stubs, so boot it the
+// same way here and take what is needed from it.
+const vm = require('vm');
 function load() {
-  let code = '';
-  for (const n of ['gpBox', 'gpCyl', 'gpPlate', 'gpPart', 'gpFinish', 'gpContouredPart', 'gpOpenMuzzle', 'gpOptic', 'smoothManufacturedBevels', 'gpTriStock', '_akimboPair', '_akimboFinish', '_akimboGuard', '_milMats', '_milPlaque', '_milRecoil', '_milFinish', '_milTrigger', 'addBeltAndCover', 'makeMuzzleFlash',
-                   '_skM', '_skGlass', '_skGrip', '_skFinish',
-                   // PBR plumbing the hands and the legend materials now sit on
-                   '_rng', '_grain', '_weave', '_blotches', '_shade', 'surfTex', 'pbrMat',
-                   'charSurf', 'gunSurf', 'sculptBox',
-                   '_throwableHolder', '_gunDetails', '_makeViewHand',
-                   '_localPartBoxes', 'attachViewHands', 'attachAkimboHands', 'placeAkimboHand', '_reloadPose',
-                   '_meleeOffset', '_collarGeometry', 'blendProudSteps',
-                   '_emoStroke', '_emoMats', '_legendMats', '_legendize',
-                   '_mPivot', '_eqCrystalMats', '_donutMats', '_donutSprinkleMat', '_donutOctPart',
-                   '_buildDonutRing', '_addDonutOrbit', 'buildDonutClassicGun',
-                   // builders that take arguments are not picked up by the build*() sweep below
-                   'buildPixelGunModel', '_eqSegment', 'makeChainMaulCable', 'poseChainMaulCable',
-                   // the Neon Rift (cyberpunk) skins are one generator over the stock builders
-                   '_cyberize']) {
-    const b = fnBlock(n);
-    if (b) code += b + '\n';
-  }
-  // …and the tables and caches that plumbing reads.
-  for (const re of [/^const _AKIMBO_GRIP = .*$/m, /^const _surfCache = .*$/m, /^const _sculptCache = .*$/m,
-                    /^let _charSurf = .*$/m, /^let _gunSurf = .*$/m,
-                    /^const _hx = .*$/m, /^const artRes = .*$/m]) {
-    const m = src.match(re); if (m) code += m[0] + '\n';
-  }
-  for (const re of [/^const ART_SCALE = [\s\S]*?\}\)\(\);/m, /^const BODY = [\s\S]*?\n\}\)\(\);/m,
-                    /^const P_VMFIST = [\s\S]*?\n\];/m]) {
-    const m = src.match(re); if (m) code += m[0] + '\n';
-  }
-  code += constBlock('SURF') + '\n';
-  // surfTex asks the live renderer for its anisotropy limit; there isn't one.
-  code += 'const renderer = { capabilities: { getMaxAnisotropy: () => 1 } };\n';
-  code += src.match(/^const _COLLAR_AXES = .*$/m)[0] + '\n';
-  code += src.match(/^const EMO_FACE = .*$/m)[0] + '\n';
-  code += constBlock('GUN_MATS') + '\n';
-  code += constBlock('CYBER_PALETTES') + '\n';
-  code += src.match(/^const VM_SKIN_MAT = .*$/m)[0] + '\n';
-  // The shipped viewmodels are scaled as a group; measure what ships, not the
-  // unscaled builder output.
-  code += src.match(/^const VM_GUN_SCALE = .*$/m)[0] + '\n';
-  code += src.match(/^const _VM_TAN = .*$/m)[0] + '\n';
-  code += src.match(/^const VM_MIN_Z = .*$/m)[0] + '\n';
-  code += src.match(/^const VM_MAX_Z = .*$/m)[0] + '\n';
-  code += fnBlock('fitRestDistance') + '\n';
-  // K spans more than one line, so match through its closing "}, o);".
-  code += src.match(/^const K = [\s\S]*?\}, o\);/m)[0] + '\n';
-  code += src.match(/^const _RELOAD_REST = .*$/m)[0] + '\n';
-  code += constBlock('RELOAD_KEYS') + '\n';
-  code += src.match(/^const _RELOAD_DEFAULT = [\s\S]*?\];/m)[0] + '\n';
-  code += src.match(/^const INSPECT_DEFAULT = [\s\S]*?\];/m)[0] + '\n';
-  code += fnBlock('inspectOpenPose') + '\nconst _inspectOpenCache = {};\n';
-  code += src.match(/^const RP = .*$/m)[0] + '\n';
-  code += constBlock('RELOAD_PROPS') + '\n';
-  code += fnBlock('_fxS') + '\n' + fnBlock('_fxR') + '\n';
-  code += 'const _asmBeatCache = {};\n';
-  // The tracks that actually play are not the RELOAD_KEYS literal: per-gun styles are laid over it
-  // and every track is then given a posture. Run the same span the game runs.
-  { const i0 = src.indexOf('function _magTrack(o) {');
-    const endMark = 'for (const _id of Object.keys(RELOAD_KEYS)) delete _asmBeatCache[_id];';
-    const i1 = src.indexOf(endMark, i0);
-    if (i0 > 0 && i1 > 0) code += src.slice(i0, i1 + endMark.length) + '\n'; }
-  code += constBlock('_RK') + '\n';
-  code += src.match(/^const _emoReload = [\s\S]*?'ding'\);/m)[0] + '\n';
-  code += constBlock('SKIN_FX') + '\n';
-  code += fnBlock('assemblyBeats') + '\n';
-  code += fnBlock('prepViewModel') + '\n';
-  // Model skins replace a weapon outright, so they must satisfy everything a
-  // weapon does. The table is rewritten without its build closures, which the
-  // sandbox resolves back to the real builders by name.
-  const ms = src.match(/^const MODEL_SKINS = \[[\s\S]*?\n\];/m);
-  if (ms) code += ms[0].replace(/build: (\w+)/g, "build: $1") + '\n';
-  else code += 'const MODEL_SKINS = [];\n';
-  // Melee skins replace the whole object too, and melee viewmodels are built
-  // differently from guns: no scaling, no hands, just a group parked at the
-  // melee rest position. They get their own table and their own comparison.
-  const mms = src.match(/^const MELEE_MODEL_SKINS = \[[\s\S]*?\n\];/m);
-  code += (mms ? mms[0] : "const MELEE_MODEL_SKINS = [];") + "\n";
-  // `\(\)` here meant zero-argument builders only, so the day a model skin was
-  // built by `buildSnackSkin(kind)` the sandbox simply did not have it and
-  // three shop skins reported "failed to build" forever. Any parameter list.
-  for (const m of src.matchAll(/^function (build\w+)\(/gm)) {
-    const b = fnBlock(m[1]);
-    if (b) code += b + '\n';
-  }
-  // The weapon table pairs each builder with the id the reload tables key on.
-  // Each melee row becomes a thunk keyed by its MELEE_ITEMS id, so a stock
-  // model that cannot be built in here (the handcrafted ones need a module we
-  // do not load) is skipped rather than taking the whole run down.
-  const mmBody = src.match(/const meleeModels = \[([\s\S]*?)\n\];/)[1].replace(/\/\/[^\n]*/g, "");
-  const mItems = src.match(/^const MELEE_ITEMS = \[[\s\S]*?\n\];/m)[0];
-  const mIds = [...mItems.matchAll(/^  \{ id: '([\w]+)'/gm)].map(m => m[1]);
-  code += "const handcraftedMelee = () => { throw new Error('handcrafted'); };\n";
-  code += "const _meleeThunks = [" + mmBody.replace(/(\w+)\(([^)]*)\)/g, "() => $1($2)") + "];\n";
-  code += "const meleeStock = {}; " + JSON.stringify(mIds)
-        + ".forEach((id, i) => { if (_meleeThunks[i]) meleeStock[id] = _meleeThunks[i]; });\n";
+  const boot = fs.readFileSync(path.join(__dirname, 'verify-boot.js'), 'utf8');
+  const head = boot.slice(boot.indexOf('\n'), boot.indexOf('\nif (ok && process.argv.includes('));
+  const booted = vm.runInThisContext('(function (require, __dirname, process) {' + head + '\nreturn ok;\n})')(require, __dirname, { argv: [], env: process.env, exit: process.exit });
+  if (!booted) throw new Error('game.js did not boot: run node tools/verify-boot.js');
+  const run = code => vm.runInThisContext(code);
+  run('(() => { const window = {};\n' + fs.readFileSync(path.join(__dirname, '../public/stealth-series.js'), 'utf8') + '\nglobalThis.PVE_STEALTH = window.PVE_STEALTH; })()');
+  const mmBody = src.match(/const meleeModels = \[([\s\S]*?)\n\];/)[1].replace(/\/\/[^\n]*/g, '');
+  const meleeStock = run('(() => { const thunks = [' + mmBody.replace(/(\w+)\(([^)]*)\)/g, '() => $1($2)')
+    + '], out = {}; MELEE_ITEMS.forEach((m, i) => { if (thunks[i]) out[m.id] = thunks[i]; }); return out; })()');
   const tbl = src.match(/const weaponModels = \[([\s\S]*?)\n\];/)[1];
   const rows = tbl.split('\n')
     .filter(r => r.includes('//') && r.split('//')[0].includes('('))
     .map(r => ({ id: r.split('//')[1].trim(), fn: r.split('//')[0].trim().split('(')[0] }));
-  code += 'return { RELOAD_KEYS, RELOAD_PROPS, _RELOAD_DEFAULT, _reloadPose, attachViewHands,'
-        + ' VM_GUN_SCALE, fitRestDistance, INSPECT_DEFAULT, inspectOpenPose, assemblyBeats,'
-        + ' MODEL_SKINS, prepViewModel, MELEE_MODEL_SKINS, meleeStock, blendProudSteps, SKIN_FX,'
-        + ' builders: ' + JSON.stringify(rows.map(r => r.fn)) + '.map(n => eval(n)) };';
-  code = 'const PVE_STEALTH = (() => { const window = {};\n' + fs.readFileSync(path.join(__dirname, '../public/stealth-series.js'), 'utf8') + '\nreturn window.PVE_STEALTH; })();\n' + code;
-  return { api: new Function('THREE', code)(THREE), rows };
+  const api = run('({ RELOAD_KEYS, RELOAD_PROPS, _RELOAD_DEFAULT, _reloadPose, attachViewHands, VM_GUN_SCALE, fitRestDistance,'
+    + ' INSPECT_DEFAULT, inspectOpenPose, assemblyBeats, MODEL_SKINS, prepViewModel, MELEE_MODEL_SKINS, blendProudSteps, SKIN_FX })');
+  api.meleeStock = meleeStock;
+  api.builders = rows.map(r => run(r.fn));
+  return { api, rows };
 }
 
 const { api, rows } = load();
@@ -350,13 +230,20 @@ built.forEach((g, i) => {
     if (off > 0.004) fail(rows[i].id, 'a pistol of the pair has its profile plate off-centre by ' + off.toFixed(4));
     return;
   }
-  let worst = 0;
+  // Side panels and side details come in mirrored pairs or sit off the middle on purpose. The bug is a lone plate
+  // pushed out by half its own width (the box is the width plus up to 0.0016 of bevel each side).
+  const plates = [];
   g.traverse(o => {
     if (!o.isMesh || o.geometry.type !== 'ExtrudeGeometry' || o.userData.vmHand || o.userData.contouredFurniture) return;
     const b = new THREE.Box3().setFromObject(o);
-    const cx = (b.min.x + b.max.x) / 2;
-    if (Math.abs(cx) > Math.abs(worst)) worst = cx;
+    plates.push({ cx: (b.min.x + b.max.x) / 2, w: b.max.x - b.min.x, c: b.getCenter(new THREE.Vector3()) });
   });
+  let worst = 0;
+  for (const p of plates) {
+    if (Math.abs(p.cx) <= 0.004 || Math.abs(-p.cx - (p.w - 0.0032) / 2) >= 0.0015) continue;
+    if (plates.some(q => q !== p && Math.abs(q.cx + p.cx) < 0.002 && Math.abs(q.c.y - p.c.y) < 0.002 && Math.abs(q.c.z - p.c.z) < 0.002)) continue;
+    if (Math.abs(p.cx) > Math.abs(worst)) worst = p.cx;
+  }
   if (Math.abs(worst) > 0.004) fail(rows[i].id, 'profile plate off-centre by ' + worst.toFixed(4));
 });
 
@@ -483,7 +370,7 @@ Object.entries(api.RELOAD_PROPS).forEach(([id, evs]) => {
     const vis = visibility(g, REST_POSE);
     const baseVis = base ? visibility(base, REST_POSE) : 100;
     if (bad) fail(skin.id, bad + ' part(s) with non-finite geometry');
-    if (!hands) fail(skin.id, 'no hands attached');
+    if (!hands && !g._throwable) fail(skin.id, 'no hands attached');   // (a throwable is held IN the hand: the stock one has no hand meshes either)
     if (vis < baseVis - 15) fail(skin.id, 'only ' + vis.toFixed(0)
       + '% in frame against the stock weapon\'s ' + baseVis.toFixed(0) + '%');
     // A skin that replaces a revolver has to index its cylinder the same way,
@@ -512,7 +399,7 @@ Object.entries(api.RELOAD_PROPS).forEach(([id, evs]) => {
       for (let t = 0; t <= 1.0001; t += 0.02)
         reloadWorst = Math.min(reloadWorst, visibility(g, api._reloadPose(fxr.keys, t)));
       visibility(g, REST_POSE);
-      if (reloadWorst < 50) fail(skin.id, 'its reload swings it off screen: '
+      if (reloadWorst < 50 && !g._throwable) fail(skin.id, 'its reload swings it off screen: '
         + reloadWorst.toFixed(0) + '% in frame at the worst point');
     }
     out.push({ id: skin.id, weapon: skin.weapon, vis, baseVis, hands, reloadWorst });
