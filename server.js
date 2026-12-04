@@ -2167,6 +2167,7 @@ NEW_MAP_IDS.push('foundry_core', 'sky_dockyard'); MAP_IDS.push('foundry_core', '
 NEW_MAP_IDS.push('alpha', 'big_alpha', 'ascend', 'siege'); MAP_IDS.push('alpha', 'big_alpha', 'ascend', 'siege');   // more of public/core-maps.js
 FIVE_NEW_MAP_IDS.push('big_alpha');   // the large one is dealt to 5v5 and 10v10 only (and see the 10v10 list in mapPoolFor)
 NEW_MAP_IDS.push('aftermath', 'infinity'); MAP_IDS.push('aftermath', 'infinity');   // large maps with a look of their own (public/story-maps.js)
+NEW_MAP_IDS.push('octagon', 'octagon_fort'); MAP_IDS.push('octagon', 'octagon_fort');   // the eight-sided arenas (public/octagon-maps.js)
 FIVE_NEW_MAP_IDS.push('aftermath', 'infinity');
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));

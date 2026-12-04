@@ -60,6 +60,7 @@ FILES+=(grid-pack.js)   # six map concepts
 FILES+=(hex-pillars.js)   # Gridlocked
 FILES+=(core-maps.js)   # Foundry + Skydock
 FILES+=(story-maps.js)   # Aftermath + Infinity
+FILES+=(octagon-maps.js)   # Octagon + Octagon Fort
 FILES+=(map-decor.js)   # map textures and props
 FILES+=(nexus-lobby.js)   # The Nexus lobby
 FILES+=(finisher-catalog.js finisher-packs.js)   # the finisher packs

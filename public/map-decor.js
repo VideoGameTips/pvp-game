@@ -589,6 +589,13 @@
     shipbreak: like('rail_yard', { floor: plates('#5c5450', '#322c2a', 'rgba(255,210,180,.2)', 64), wall: ribs('#8a4a30'), cover: [ribs('#b0402e'), ribs('#2c5f9a'), ribs('#c8862a')], skyline: 'junk', shades: [0x7a3c28, 0x3a4a5a, 0x5c4c44], sky: 0xe88a6a, zen: 0x3c3878, light: dusk }),
     reactor: like('nexus', { floor: plates('#2c3644', '#141a24', 'rgba(110,220,255,.3)', 64), wall: plates('#8a96a8', '#4a5668', 'rgba(220,240,255,.4)'), cover: [paint.crate, plates('#2a6a9a', '#14344c', 'rgba(190,240,255,.5)', 64)], glow: 0x40c8ff, strip: true, shades: [0x14243c, 0x1c2c44, 0x0e1c30], sky: 0x101c30, zen: 0x040810, light: night, music: 'neon' }),
   });
+  // Octagon and Octagon Fort (octagon-maps.js). `square`: wall caps and lamps only on square-on walls (these have many slanted ones).
+  const apron = (base, o) => (mid, size, top) => top < 0 ? o : null;
+  THEMES.octagon = like('nexus', { square: true, floor: plates('#46505e', '#2a313c', 'rgba(210,230,255,.22)', 64), wall: plates('#c2cbd8', '#7d8899', 'rgba(255,255,255,.6)'), perimeter: plates('#3a4a68', '#202a42', 'rgba(140,200,255,.35)'), deck: paint.tread, cover: [ribs('#c8382e'), ribs('#2c5f9a'), ribs('#d8962a')],
+    special: apron(0, plates('#242a36', '#141822', 'rgba(110,170,255,.18)', 64)), trim: 0x1c2438, glow: 0x6fd8ff, strip: true, skyline: 'city', shades: [0x2a3150, 0x3a2c4c, 0x24324a], sky: 0x4a5a8c, zen: 0x141a3a, light: day(.78, .78, 0xd8e6ff, 0x6a70a0, 1, 0xeaf0ff), music: 'storm' });
+  THEMES.octagon_fort = like('citadel', { square: true, floor: blocks(64, 64, '#6a5a44', ['#b8a584', '#a89574', '#c6b494', '#9e8c6e']), wall: blocks(64, 32, '#4e4438', ['#d2c2a0', '#c2b08e', '#e0d2b2', '#b4a282']), perimeter: blocks(64, 32, '#352c28', ['#8e7660', '#7e6854', '#a08a70']), deck: blocks(64, 64, '#5a4630', ['#a8855c', '#98764f', '#b69268']), cover: [planks(['#9a7242', '#866036', '#aa8250']), blocks(64, 32, '#6a5c48', ['#cbbd9e', '#bbad8e', '#d9ccae'])],
+    special: apron(0, speckled('#7a8a4a', ['#8c9c58', '#66763c', '#9a9060'], 2400)), trim: 0x4a3c2c, glow: 0xffb050, skyline: 'peaks', shades: [0x7a86a6, 0x66728e, 0x8c98b4], cap: 0xf2f6ff, trees: true, sky: 0xa8d0f0, zen: 0x2e6cba, light: day(.66, .72, 0xe8f2ff, 0x8a7c5c, 1.12, 0xfff0d4), music: 'forge' });
+
   // The thing each sheet's picture is remembered by. All of it is paint on what is already there, hung well overhead, flat on
   // the ground, or outside the walls: nothing a player could walk into or hide behind.
   const extraMesh = (G, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.mapGlow = m.userData.themeDecor = true; G.add(m); return m; };
@@ -659,6 +666,7 @@
     G.updateMatrixWorld(true);
     G.traverse(m => { if (m.isMesh && !m.userData.themeDecor) parts.push(m); });
     for (const m of parts) {
+      if (T.square && !m.visible) continue;                          // (unseen collision pieces: no trim on them)
       const mat = Array.isArray(m.material) ? m.material[0] : m.material;
       if (mat && m.userData.mapMerged && !mat.isMeshBasicMaterial && !(mat.transparent && mat.opacity < .95)) {   // already baked into one piece (the map loaded at start-up): take it apart again, floor from walls
         const from = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, at = from.attributes.position, bins = { floor: [], wall: [] }, v = new THREE.Vector3();
@@ -679,11 +687,12 @@
       else if (size.y <= .9 && low > 1.2) kind = flat <= 1.8 && wide >= 16 ? 'beam' : 'deck';
       else if (top <= 2.7 && size.x * size.z < 45) kind = 'cover';
       else if (wide <= 2.4 && size.y >= 2.4) kind = 'pillar';
+      if (m.userData.skinAs) kind = m.userData.skinAs;                // (stair steps: small boxes that are not cover)
       let look = T[kind] || { floor: T.floor, ceiling: T.deck, ramp: T.deck, rail: T.deck, perimeter: T.wall, beam: T.deck, deck: T.deck, cover: T.cover, pillar: T.wall, wall: T.wall }[kind];
       if (Array.isArray(look)) look = look[Math.abs(Math.round(mid.x * .37) * 7 + Math.round(mid.z * .29) * 3) % look.length];
       if (T.special) look = T.special(mid, size, top, low) || look;
       worldWrap(m); m.material = skin(look);
-      if (kind === 'perimeter' || (kind === 'wall' && size.y >= 3)) edges.push({ kind, x: mid.x, z: mid.z, top, low, sx: size.x, sz: size.z, boxy: m.geometry.attributes.position.count <= 36 });
+      if (kind === 'perimeter' || (kind === 'wall' && size.y >= 3)) edges.push({ kind, x: mid.x, z: mid.z, top, low, sx: size.x, sz: size.z, boxy: m.geometry.attributes.position.count <= 36 && !(T.square && Math.abs(Math.sin(2 * m.rotation.y)) > .02) });
     }
 
     const { box, lamp, sheet, done } = kit(G), r = seeded(307 + id.length * 31);

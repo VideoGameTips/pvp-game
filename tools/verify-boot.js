@@ -6918,6 +6918,77 @@ if (ok && process.argv.includes('--supportprune')) {
   if (all.length) { ok = false; console.log(all.join('\n')); }
 }
 
+// OCTAGON + OCTAGON FORT (public/octagon-maps.js): registered for 1v1-5v5 on client and server, pads clear and out of each other's sight, the two sides mirror
+// images, every named place reachable on foot from a spawn, and no way out over the walls.
+if (ok && process.argv.includes('--octagon')) {
+  const dir = path.join(__dirname, '..', 'public');
+  for (const [have, file] of [['!!MAP_GROUPS.foundry_core', 'core-maps.js'], ['!!MAP_GROUPS.octagon', 'octagon-maps.js']]) if (!vm.runInThisContext(have)) vm.runInThisContext(fs.readFileSync(path.join(dir, file), 'utf8'), { filename: file });
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    for (const id of ['octagon', 'octagon_fort']) {
+      const say = m => issues.push(id + ': ' + m);
+      if (!MAP_GROUPS[id]) { say('not built'); continue; }
+      for (const mode of ['1v1', '2v2', '3v3', '5v5']) if (!mapPoolForMode(mode).includes(id)) say('should be in the ' + mode + ' pool');
+      const cols = MAP_COLLIDERS[id], sp = MAP_SPAWNS[id], V = MAP_VOID[id], R = 0.4;
+      const over = (x, z) => cols.filter(c => x + R > c.min.x && x - R < c.max.x && z + R > c.min.z && z - R < c.max.z);
+      for (const t of ['ally', 'enemy']) for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) {
+        const x = sp[t].x0 + (sp[t].x1 - sp[t].x0) * i / 8, z = sp[t].z0 + (sp[t].z1 - sp[t].z0) * j / 6;
+        if (!V.inside(x, z)) say(t + ' pad off the floor at ' + x.toFixed(1) + ',' + z.toFixed(1));
+        if (over(x, z).some(c => c.max.y > 0.05 && c.min.y < 1.8)) say(t + ' pad blocked at ' + x.toFixed(1) + ',' + z.toFixed(1));
+      }
+      const ray = new THREE.Ray(), hit = new THREE.Vector3(); let seen = 0, where = '';
+      const samples = r => { const out = []; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) out.push(new THREE.Vector3(r.x0 + (r.x1 - r.x0) * i / 6, 1.65, r.z0 + (r.z1 - r.z0) * j / 6)); return out; };
+      for (const a of samples(sp.ally)) for (const b of samples(sp.enemy)) {
+        const d = a.distanceTo(b); ray.set(a, b.clone().sub(a).normalize());
+        if (!cols.some(c => ray.intersectBox(c, hit) && hit.distanceTo(a) < d)) { seen++; where = a.x.toFixed(1) + ',' + a.z.toFixed(1) + ' to ' + b.x.toFixed(1) + ',' + b.z.toFixed(1); }
+      }
+      if (seen) say(seen + ' sight lines from pad to pad, such as ' + where);
+      // walk it: from the ally pad, stepping and jumping (up 1.35 at most)
+      const stand = (x, z, y, up) => {
+        if (!V.inside(x, z)) return null;
+        const o = over(x, z); let s = 0;
+        for (const c of o) if (c.max.y <= y + up && c.max.y > s) s = c.max.y;
+        if (o.some(c => c.max.y > s + 0.3 && c.min.y < s + 1.6)) return null;
+        return s;
+      };
+      const G = 0.3, start = [(sp.ally.x0 + sp.ally.x1) / 2, (sp.ally.z0 + sp.ally.z1) / 2];
+      const walk = up => {
+        const seenAt = new Map(), q = [[Math.round(start[0] / G), Math.round(start[1] / G), 0]];
+        const mark = (i, j, s) => { const k = i + ':' + j + ':' + Math.round(s * 2); if (seenAt.has(k)) return false; seenAt.set(k, [i * G, j * G, s]); return true; };
+        mark(q[0][0], q[0][1], 0);
+        while (q.length) {
+          const [i, j, y] = q.pop();
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const s = stand((i + di) * G, (j + dj) * G, y, up); if (s === null) continue;
+            if (mark(i + di, j + dj, s)) q.push([i + di, j + dj, s]);
+          }
+        }
+        return [...seenAt.values()];
+      };
+      const near = (nodes, x, z, y) => nodes.some(n => Math.hypot(n[0] - x, n[1] - z) < 0.9 && Math.abs(n[2] - y) < 0.6);
+      const afoot = walk(0.5), nodes = walk(1.8);                        // walking only, and walking with jumps (a jump rises 2.8 m: the closed ring is 1.7)
+      const lost = MAP_POIS[id].filter(p => !near(nodes, p[1], p[2], p[3])).map(p => p[0] + ' (' + p[1].toFixed(1) + ', ' + p[2].toFixed(1) + ', ' + p[3] + ')');
+      if (lost.length) say('cannot be reached: ' + lost.join(' | '));
+      const deck = MAP_POIS[id].filter(p => p[3] > 2 && !near(afoot, p[1], p[2], p[3])).map(p => p[0]);
+      if (deck.length) say('upper places with no stair or ramp to them: ' + deck.join(' | '));
+      if (!near(nodes, (sp.enemy.x0 + sp.enemy.x1) / 2, (sp.enemy.z0 + sp.enemy.z1) / 2, 0)) say('the two spawns are not joined');
+      if (nodes.some(n => !V.inside(n[0], n[1]))) say('a way out of the arena');
+      // the two sides are mirror images (across the line between the teams)
+      let odd = 0;
+      for (const c of cols) if (!cols.some(d => Math.abs(d.min.x - c.min.x) < 0.5 && Math.abs(d.max.x - c.max.x) < 0.5 && Math.abs(d.min.z + c.max.z) < 0.5 && Math.abs(d.max.z + c.min.z) < 0.5 && Math.abs(d.min.y - c.min.y) < 0.05 && Math.abs(d.max.y - c.max.y) < 0.05)) odd++;
+      if (odd > cols.length * 0.02) say(odd + ' of ' + cols.length + ' colliders have no mirror twin');
+      console.log(id + ': ' + cols.length + ' colliders, ' + nodes.length + ' places to stand (' + afoot.length + ' without jumping), ' + MAP_POIS[id].length + ' named spots, bounds ' + (V.halfX * 2).toFixed(0) + ' x ' + (V.halfZ * 2).toFixed(0));
+    }
+    return issues;
+  })()`);
+  if (!/NEW_MAP_IDS\.push\('octagon', 'octagon_fort'\)/.test(serverSrc)) issues.push('server.js does not list the two maps');
+  if (!/octagon-maps\.js/.test(html)) issues.push('index.html does not load the map file');
+  console.log('OCTAGON checks: pools, clear pads, no pad-to-pad sight, mirrored sides, every named spot reachable, upper floor by stairs or ramps, no way out');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
 // FOUNDRY + SKYDOCK (public/core-maps.js): registered for 1v1-5v5 on client and server, pads clear and out of each other's sight, point-symmetric, every named place reachable on foot from a spawn.
 if (ok && process.argv.includes('--coremaps')) {
   const dir = path.join(__dirname, '..', 'public');

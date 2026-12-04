@@ -275,6 +275,8 @@
     'Siege: a fortress with a blue end and a red end. A courtyard of blocks, wall walks with flanking lanes under them, a gatehouse on each side and watchtowers at the corners.': 'Siege：分为蓝红两端的要塞。中央庭院布满掩体，两侧城墙走道下是迂回通路，两边各有一座门楼，四角是瞭望塔。',
     'Foundry: an industrial core over the drop. A reactor ringed on two levels, four main approaches, overpasses with underpasses beneath, catwalks round the outside. A fall is instant death.': 'Foundry：悬于深渊之上的工业核心。双层环绕的反应堆、四条主要进攻通道、上下分层的天桥与桥下通路，外圈还有走道。掉下去立即死亡。',
     'Skydock: an aerial dockyard. A central hub, four outer docks, elevated catwalks and side routes, and cranes holding cargo you can fight from. Open edges: a fall is instant death.': 'Skydock：空中船坞。中央枢纽、四个外围码头、高架走道与侧路，起重机吊着的货箱也能当作战位。边缘没有护栏：掉下去立即死亡。',
+    'Octagon: an eight-sided arena. A block in a low ring in the middle, a deck round the back and sides with a tunnel under it, ramps and stairs up, and a hall under each side deck.': 'Octagon：八边形竞技场。中央是矮环围住的方块，后方和两侧有一圈高台、台下有隧道，坡道和楼梯可以上去，两侧高台下各有一间大厅。',
+    'Octagon Fort: the eight-sided arena built up. Stairs to a balcony over the tunnel, bridges on pillars round the back corners, corner gatehouses, windows, railings and cover everywhere.': 'Octagon Fort：加盖版的八边形竞技场。楼梯通往隧道上方的阳台，后方两角是立柱天桥和门楼，到处是窗户、栏杆和掩体。',
     'Forge: close-range foundry with a furnace tower, molten channels, four ramps and a connected upper ring.': 'Forge：近距离铸造厂，设有熔炉高塔、熔岩沟槽、四条坡道和相连的上层环道。',
     'Zen Garden: white-grid courtyard, walk-through rooms and two connected balconies.': 'Zen Garden：白色网格庭院、可穿行的房间和两条相连的阳台路线。',
     'Skydock: long range. A wide open deck with clear lanes, two raised platforms and very little cover.': 'Skydock：远距离。开阔的大甲板，视线通畅，两座高台，掩体很少。',
