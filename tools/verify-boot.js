@@ -2712,6 +2712,97 @@ if (ok && process.argv.includes('--teams')) {
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
+if (ok && process.argv.includes('--freehand')) {
+  // Something held in one hand leaves the other off it: in your own view that arm swings with your stride and never leaves the picture.
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    const gun = id => weaponModels[WEAPONS.findIndex(w => w.id === id)];
+    let solo = 0;
+    WEAPONS.forEach((w, i) => {
+      const H = weaponModels[i] && weaponModels[i]._hands;
+      if (!H || H.front === H.rear) return;
+      const one = w.slot === 'secondary' && handsNeeded(w.id) === 'one' && !(weaponModels[i].userData.hands && weaponModels[i].userData.hands.both);
+      if (one) { solo++; if (H.front.visible || !H.hideFront) issues.push(w.id + ': the second hand is still on it'); }
+      else if (w.slot === 'primary' && !H.pistolish && !H.front.visible) issues.push(w.id + ': a two-handed gun lost its second hand');
+    });
+    if (solo < 15) issues.push('only ' + solo + ' one-handed guns');
+    if (!gun('ak20')._hands.front.visible) issues.push('the AK-20 should be held in both hands');
+    const saved = { activeSlot, currentWeaponIdx, currentWeapon, gameStarted, isDead, isADS, reloading, selectedMeleeIdx, selectedSupportIdx, isPlayerGrounded, vx: playerVelocity.x, vz: playerVelocity.z, slide: window._slideUntil };
+    try {
+      let grounded = true; isPlayerGrounded = () => grounded;
+      gameStarted = true; isDead = false; isADS = false; reloading = false; window._slideUntil = 0;
+      const hold = id => { const i = WEAPONS.findIndex(w => w.id === id); weaponModels.forEach(m => m.visible = false); meleeModels.forEach(m => m.visible = false); currentWeaponIdx = i; currentWeapon = WEAPONS[i]; activeSlot = WEAPONS[i].slot; weaponModels[i].visible = true; return weaponModels[i]; };
+      const frame = (dt = 1 / 60) => { updateHeldWalkLean(dt); updateRealismFeedback(dt); updateFreeHand(dt); };
+      const corner = new THREE.Vector3();
+      const onScreen = () => { _freeHand.g.updateMatrix(); camera.updateProjectionMatrix(); let worst = 0;
+        for (const x of [-0.028, 0.028]) for (const y of [-0.0295, 0.0295]) for (const z of [-0.036, 0.036]) { corner.set(x, y, z).applyMatrix4(_freeHand.g.matrix).applyMatrix4(camera.projectionMatrix); worst = Math.max(worst, Math.abs(corner.x), Math.abs(corner.y)); }
+        return worst; };
+      const pistol = hold('pistol');
+      for (const [speed, label] of [[0, 'standing'], [5.2, 'walking'], [8.5, 'sprinting']]) {
+        for (const [fov, aspect] of [[75, 1.78], [90, 2.33], [75, 0.5]]) {
+          camera.fov = fov; camera.aspect = aspect; playerVelocity.x = 0; playerVelocity.z = -speed;
+          for (let k = 0; k < 90; k++) frame();
+          if (!_freeHand || !_freeHand.g.visible) { issues.push(label + ': no free hand with a pistol'); continue; }
+          const ys = [], zs = [], gy = [], gz = []; let worst = 0;
+          for (let k = 0; k < 120; k++) { frame(); worst = Math.max(worst, onScreen()); ys.push(_freeHand.g.position.y / -_freeHand.g.position.z); zs.push(_freeHand.g.position.z); gy.push(pistol.position.y); gz.push(pistol.position.z); }
+          const span = a => Math.max(...a) - Math.min(...a);
+          if (worst > 1) issues.push(label + ' fov ' + fov + ' x' + aspect + ': the free hand left the screen (' + worst.toFixed(2) + ')');
+          if (speed && (span(ys) < 0.2 || span(zs) < 0.14)) issues.push(label + ': the free hand barely swings (up ' + span(ys).toFixed(2) + ', forward ' + span(zs).toFixed(2) + ')');
+          if (!speed && span(zs) > 0.01) issues.push('standing still the free hand pumps');
+          if (speed && (span(gy) < 0.025 || span(gz) < 0.05)) issues.push(label + ': the pistol does not swing (y ' + span(gy).toFixed(3) + ', z ' + span(gz).toFixed(3) + ')');
+          if (speed && (span(gy) > 0.1 || span(gz) > 0.15)) issues.push(label + ': the pistol swings too far (y ' + span(gy).toFixed(3) + ', z ' + span(gz).toFixed(3) + ')');
+        }
+      }
+      camera.fov = 75; camera.aspect = 1.78;
+      // half a step apart: when the free hand is furthest forward, the pistol is furthest back
+      playerVelocity.z = -5.2; for (let k = 0; k < 90; k++) frame();
+      { let a = [], b = []; for (let k = 0; k < 120; k++) { frame(); a.push(_freeHand.g.position.z); b.push(pistol.position.z); }
+        const mean = v => v.reduce((x, y) => x + y, 0) / v.length, ma = mean(a), mb = mean(b); let c = 0; a.forEach((v, i) => { c += (v - ma) * (b[i] - mb); });
+        if (!(c < 0)) issues.push('the two arms swing together, not against each other'); }
+      // jumping and sliding stay in the picture too, and neither arm keeps pumping through them
+      const pumps = () => { const z = [], w = []; for (let k = 0; k < 60; k++) { frame(); z.push(_freeHand.g.position.z); w.push(pistol.position.z); } return Math.max(Math.max(...z) - Math.min(...z), Math.max(...w) - Math.min(...w)); };
+      grounded = false; for (let k = 0; k < 60; k++) frame(); if (onScreen() > 1) issues.push('in a jump the free hand left the screen'); if (pumps() > 0.012) issues.push('the arms keep pumping in mid air');
+      grounded = true; window._slideUntil = Date.now() + 60000; for (let k = 0; k < 60; k++) frame(); if (onScreen() > 1) issues.push('in a slide the free hand left the screen'); if (pumps() > 0.012) issues.push('the arms keep pumping in a slide'); window._slideUntil = 0;
+      // aiming puts it away; so does a reload, at once when the second hand comes in
+      isADS = true; for (let k = 0; k < 40; k++) frame(); if (_freeHand.g.visible) issues.push('still there while aiming');
+      isADS = false; for (let k = 0; k < 40; k++) frame(); if (!_freeHand.g.visible) issues.push('did not come back after aiming');
+      pistol._hands.front.visible = true; updateFreeHand(1 / 60); if (_freeHand.g.visible) issues.push('two left hands while the real one is out'); pistol._hands.front.visible = false;
+      reloading = true; for (let k = 0; k < 40; k++) frame(); if (_freeHand.g.visible) issues.push('still there while reloading'); reloading = false;
+      hold('ak20'); for (let k = 0; k < 40; k++) frame(); if (_freeHand.g.visible) issues.push('a free hand with a rifle');
+      for (const [id, want] of [['knife', true], ['sledge', false], ['fists', false]]) {
+        const i = MELEE_ITEMS.findIndex(x => x.id === id); weaponModels.forEach(m => m.visible = false); meleeModels.forEach(m => m.visible = false); selectedMeleeIdx = i; activeSlot = 'melee'; meleeModels[i].visible = true;
+        for (let k = 0; k < 40; k++) frame(); if (_freeHand.g.visible !== want) issues.push(id + (want ? ': no free hand' : ': a free hand beside a two-handed thing')); meleeModels[i].visible = false;
+      }
+      // whatever is carried in one hand stays in the picture all through the stride: its highest point never falls far below where it rests
+      { camera.fov = 75; camera.aspect = 1.78; const v = new THREE.Vector3(); let worst = null, n = 0;
+        const topOf = m => { camera.updateMatrixWorld(true); camera.updateProjectionMatrix(); let top = -9; m.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry) return; for (let p = o; p && p !== m; p = p.parent) if (p.userData.vmHand || !p.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { v.set(x, y, z).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (v.z > -0.06) continue; v.applyMatrix4(camera.projectionMatrix); if (Math.abs(v.x) <= 1.05) top = Math.max(top, v.y); } }); return top; };
+        const all = [...WEAPONS.map((w, i) => ['gun', w, i, weaponModels[i]]), ...MELEE_ITEMS.map((x, i) => ['melee', x, i, meleeModels[i]]), ...SUPPORT_ITEMS.map((x, i) => ['support', x, i, supportModels[i]])];
+        for (const [kind, it, i, m] of all) {
+          if (!m || it.archived) continue;
+          weaponModels.forEach(o => o.visible = false); meleeModels.forEach(o => o.visible = false); supportModels.forEach(o => o.visible = false);
+          if (kind === 'gun') { currentWeaponIdx = i; currentWeapon = it; activeSlot = it.slot; } else if (kind === 'melee') { selectedMeleeIdx = i; activeSlot = 'melee'; } else { selectedSupportIdx = i; activeSlot = 'support'; }
+          m.visible = true; if (freeHandItem() !== m) { m.visible = false; continue; }
+          const keepP = m.position.clone(), keepR = m.rotation.clone();
+          const step = () => { resetEquipmentSway(); updateHeldWalkLean(1 / 60); updateRealismFeedback(1 / 60); updateEquipmentSway(); };
+          playerVelocity.x = 0; playerVelocity.z = 0; for (let k = 0; k < 60; k++) step(); const rest = topOf(m);
+          playerVelocity.z = -5.2; for (let k = 0; k < 60; k++) step(); let low = 9; for (let k = 0; k < 48; k++) { step(); low = Math.min(low, topOf(m)); }
+          resetEquipmentSway(); m.position.copy(keepP); m.rotation.copy(keepR); m.visible = false;
+          if (rest < -0.98) continue;                       // (it rests off the screen already: nothing for the stride to keep)
+          n++; const fell = rest - low; if (!worst || fell > worst[1]) worst = [it.id, fell, rest, low];
+          if (low < -0.93 || fell > 0.2) issues.push(it.id + ': walking takes it toward the bottom of the screen (rests at ' + rest.toFixed(2) + ', falls to ' + low.toFixed(2) + ')');
+        }
+        console.log('carried in one hand: ' + n + ' things checked through a stride; the one that dips most is ' + worst[0] + ' (' + worst[2].toFixed(2) + ' to ' + worst[3].toFixed(2) + ' of the screen)');
+      }
+      console.log('free hand checks: ' + solo + ' pistols and the like held in one hand; the other swings against it, on screen standing, walking, sprinting, jumping and sliding, at wide and narrow windows; away for aiming, reloading and two-handed things');
+    } finally {
+      ({ activeSlot, currentWeaponIdx, currentWeapon, gameStarted, isDead, isADS, reloading, selectedMeleeIdx, selectedSupportIdx, isPlayerGrounded } = saved); playerVelocity.x = saved.vx; playerVelocity.z = saved.vz; window._slideUntil = saved.slide;
+      if (_freeHand) _freeHand.g.visible = false;
+    }
+    return issues;
+  })()`);
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
 if (ok && process.argv.includes('--thirdperson')) {
   // Third-person guns are the weapon's own model, hands off, at world size; the owner's wrap goes on them; a prop
   // built from shared geometry can be thrown away without taking the viewmodel's geometry with it.

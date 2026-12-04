@@ -58896,19 +58896,44 @@ let heldWalkLean = 0, weaponReadyUntil = 0;
 function heldWeaponReady() {
   return shooting || isADS || performance.now() < weaponReadyUntil || (lastShot > 0 && Date.now()-lastShot < 220);
 }
+// The stride your arms keep, one for both of them: the free hand swings on it and the weapon hand goes half a step behind.
+// `air` and `slide` (0..1) are how far a jump or a slide has taken over from the stride.
+var armSwing = { phase: 0, move: 0, air: 0, slide: 0 };
 function updateHeldWalkLean(dt) {
+  const speed = gameStarted && !isDead ? Math.hypot(playerVelocity.x, playerVelocity.z) / 5.2 : 0;
+  armSwing.move += (Math.min(1.25, speed) - armSwing.move) * (1 - Math.exp(-Math.max(0, dt) * 8));
+  if (armSwing.move > 0.02) armSwing.phase = (armSwing.phase + Math.max(0, dt) * 8.2 * Math.max(0.85, Math.min(1.35, speed))) % (Math.PI * 2);
+  else armSwing.phase = 0;
+  const sliding = !!(window._slideUntil && Date.now() < window._slideUntil), flying = !!(gameStarted && !isDead && !sliding && !isPlayerGrounded());
+  armSwing.slide += ((sliding ? 1 : 0) - armSwing.slide) * Math.min(1, Math.max(0, dt) * 12);
+  armSwing.air += ((flying ? 1 : 0) - armSwing.air) * Math.min(1, Math.max(0, dt) * 9);
   const ready = heldWeaponReady();
   const target = gameStarted && !isDead && !ready ? Math.min(1,Math.hypot(playerVelocity.x,playerVelocity.z)/5.2) : 0;
   heldWalkLean += (target-heldWalkLean)*(1-Math.exp(-Math.max(0,dt)*(ready?30:9)));
   if (target === 0 && heldWalkLean < 0.0001) heldWalkLean = 0;
 }
-function heldWalkPose(t, phase = 0) {
+function heldWalkPose(t, phase = 0, oneHanded = false) {
   const vx = playerVelocity.x, vz = playerVelocity.z;
   const moving = Math.min(1, Math.hypot(vx, vz) / 5.2);
   const strafe = THREE.MathUtils.clamp((vx * Math.cos(euler.y) - vz * Math.sin(euler.y)) / 5.2, -1, 1);
   const forward = THREE.MathUtils.clamp(-(vx * Math.sin(euler.y) + vz * Math.cos(euler.y)) / 5.2, -1, 1);
   const step = t * 8.2 + phase;
   const side = phase === Math.PI ? -1 : 1;
+  if (oneHanded) {
+    // Carried in one hand it pumps with that arm: well out and up in front, only a little back behind. heldWalkLean dies away the
+    // moment you shoot or aim, so the swing does too. The whole stroke rides a touch high: knives and grenades sit low on the screen,
+    // and a deep back swing took them off the bottom of it.
+    const stride = heldWalkLean * (1 - armSwing.air) * (1 - armSwing.slide);
+    const s = -Math.sin(armSwing.phase) * stride, bounce = Math.abs(Math.cos(armSwing.phase)) * stride;
+    return {
+      x: -strafe * 0.018 - s * 0.018,
+      y: (s > 0 ? s * 0.032 : s * 0.002) + bounce * 0.010 - Math.abs(forward) * 0.006 + heldWalkLean * 0.022,
+      z: forward * 0.006 - (s > 0 ? s * 0.068 : s * 0.010) - heldWalkLean * 0.012,
+      rx: Math.abs(forward) * 0.010 + (s > 0 ? s * 0.15 : s * 0.025),
+      ry: -strafe * 0.045 + heldWalkLean * 0.08 + s * 0.05,
+      rz: -strafe * 0.065 - s * 0.06,
+    };
+  }
   return {
     x: Math.sin(step) * 0.012 * moving - strafe * 0.018 - heldWalkLean * 0.045 * side,
     y: Math.cos(step * 2) * 0.010 * moving - Math.abs(forward) * 0.012 - heldWalkLean * 0.045,
@@ -58931,14 +58956,16 @@ function updateRealismFeedback(dt) {
     const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
     const amp = 0.0035 * ads * crouch;
     const ready = heldWeaponReady();
-    const walk = heldWalkPose(t), walkScale = (isADS ? 0.008 : ready ? 0.12 : 1) * crouch;
+    const solo = freeHandItem() === model;
+    const walk = heldWalkPose(t, 0, solo), walkScale = (isADS ? 0.008 : ready ? 0.12 : 1) * crouch;
+    const follow = solo ? 22 : 7;             // a one-handed swing is followed closely, or it arrives late and half its size
     const readyBlend = 1-Math.exp(-Math.max(0,dt)*38);
     const aimRotation = isADS ? weaponSightPose(model).rotation : _ZERO3;
     const targetX = model._homePos.x + Math.sin(t * 1.8) * amp + walk.x * walkScale + _gunKick.x;
     const targetY = model._homePos.y + Math.cos(t * 2.2) * amp * 0.65 + walk.y * walkScale - _realismLandKick * 0.035 + _gunKick.y;
     const targetZ = model._homePos.z + walk.z * walkScale + _gunKick.z;
-    model.position.x += (targetX - model.position.x) * (ready?readyBlend:Math.min(1, dt * 7));
-    model.position.y += (targetY - model.position.y) * (ready?readyBlend:Math.min(1, dt * 7));
+    model.position.x += (targetX - model.position.x) * (ready?readyBlend:Math.min(1, dt * follow));
+    model.position.y += (targetY - model.position.y) * (ready?readyBlend:Math.min(1, dt * follow));
     model.position.z += (targetZ - model.position.z) * (ready?readyBlend:Math.min(1, dt * 18));
     model.rotation.x += (aimRotation.x + _gunKick.rx + walk.rx * walkScale - model.rotation.x) * (ready?readyBlend:Math.min(1, dt * 22));
     model.rotation.y += (aimRotation.y + _gunKick.ry + walk.ry * walkScale - model.rotation.y) * (ready?readyBlend:Math.min(1, dt * 18));
@@ -70600,6 +70627,96 @@ function addViewArms(root) {
   if (H.front && H.front !== H.rear) one(H.front, [-0.50, -0.40, 0.77]);
   refreshViewArms();
 }
+// ── ✋ The free hand ────────────────────────────────────────────────────────
+// Something carried in one hand (a pistol, a knife, a bat, most utilities) leaves the other one off it. In your own view that
+// arm hangs low on the left and swings with your stride: forward and up, back and down; it floats up in a jump and holds out in a
+// slide. It goes away when that hand has work to do (aiming, reloading, inspecting, using something, bringing a weapon out).
+// Places are given on the screen (x, y from -1 to 1 about the middle, then metres ahead), so it stays in the picture whatever the
+// window's shape or the field of view.
+const FREE_HAND = {
+  rest: [-0.60, -0.76, 0.52], fore: [-0.40, -0.40, 0.66], back: [-0.74, -0.86, 0.45], air: [-0.62, -0.30, 0.56], slide: [-0.76, -0.52, 0.50],
+  max: [-0.28, -0.22], size: 0.047,                      // how close to the middle it may come, and how far the fist reaches from its own centre
+  elbow: [-1.10, -1.95, 0.34],
+};
+var _freeHand = null;
+function holdInOneHand(model, weaponId) {
+  const H = model && model._hands;
+  if (!H || !weaponId || H.front === H.rear || (model.userData.hands && model.userData.hands.both)) return;
+  const w = WEAPONS.find(x => x.id === weaponId);
+  if (!w || w.slot !== 'secondary' || handsNeeded(weaponId) !== 'one') return;
+  H.hideFront = true; H.front.visible = false;            // (a reload still brings the second hand in, and puts it away again)
+}
+// What you hold, if it leaves a hand free; null if it takes both.
+function freeHandItem() {
+  if (activeSlot === 'primary' || activeSlot === 'secondary') {
+    const w = currentWeapon, m = weaponModels[currentWeaponIdx];
+    if (!w || !m || handsNeeded(w.id) !== 'one') return null;
+    if (m._throwable) return m;
+    const H = m._hands;
+    return H && (H.front === H.rear || H.hideFront) ? m : null;
+  }
+  const melee = activeSlot === 'melee';
+  if (!melee && activeSlot !== 'support') return null;
+  const idx = melee ? selectedMeleeIdx : selectedSupportIdx;
+  const item = (melee ? MELEE_ITEMS : SUPPORT_ITEMS)[idx], m = (melee ? meleeModels : supportModels)[idx];
+  if (!item || !m || m._offHand || !m._hands || !m._hands.single) return null;
+  return handsNeeded(item.id) === 'one' ? m : null;
+}
+// Is the second hand of this model out on it right now (a reload, an inspect)?
+function _secondHandOut(m) { const H = m && m._hands; return !!(H && H.front !== H.rear && H.front.visible); }
+function freeHandWanted(m) {
+  if (!m || !m.visible || !gameStarted || isDead || SOCIAL_VIEW.mode || KILLCAM.active || pilotedVehicle || pilotedMortar) return false;
+  if (isADS || reloading || _equip || itemInspect || useAnim || medkitHealChannel) return false;
+  return !_secondHandOut(m);
+}
+function _freeHandMesh() {
+  if (_freeHand) return _freeHand;
+  const M = _vmArmMats(), g = new THREE.Group();
+  g.name = 'free-hand';
+  const fist = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.059, 0.072), M.hand);       // the same block hand and sleeve as on the weapons
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.080, 0.076, 0.62), M.f);
+  arm.position.z = 0.034 + 0.31;                                                         // wrist to well off the screen
+  g.add(fist, arm);
+  g.traverse(o => { o.userData.vmHand = true; o.castShadow = false; });
+  g.visible = false;
+  camera.add(g);
+  _freeHand = { g, fist, arm, present: 0, at: [0, 0, 0] };
+  refreshViewArms();
+  return _freeHand;
+}
+const _freeElbow = new THREE.Vector3(), _freeZ = new THREE.Vector3(0, 0, 1);
+function updateFreeHand(dt) {
+  const m = freeHandItem(), want = freeHandWanted(m);
+  if (!want && !_freeHand) return;
+  const F = _freeHandMesh();
+  dt = Math.max(0, Math.min(0.1, dt || 0));
+  if (m && _secondHandOut(m)) F.present = 0;                                             // never two left hands at once
+  else F.present += ((want ? 1 : 0) - F.present) * Math.min(1, dt * (want ? 9 : 18));
+  if (!want && F.present < 0.03) { F.present = 0; F.g.visible = false; return; }
+  const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
+  const amp = Math.min(1, armSwing.move) * crouch * (1 - armSwing.air) * (1 - armSwing.slide);
+  const s = Math.sin(armSwing.phase), k = Math.abs(s) * amp, R = FREE_HAND.rest, to = s >= 0 ? FREE_HAND.fore : FREE_HAND.back;
+  const at = F.at;
+  for (let i = 0; i < 3; i++) {
+    at[i] = R[i] + (to[i] - R[i]) * k;
+    at[i] += (FREE_HAND.air[i] - at[i]) * armSwing.air;
+    at[i] += (FREE_HAND.slide[i] - at[i]) * armSwing.slide;
+  }
+  const t = performance.now() * 0.001;
+  at[1] += Math.abs(Math.cos(armSwing.phase)) * 0.08 * amp + Math.sin(t * 1.8 + 1.3) * 0.012 * (1 - amp);    // the bounce of a step; breathing when still
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov || 75) / 2), aspect = camera.aspect || 1.6;
+  const reach = FREE_HAND.size / at[2], edge = reach / tan;                              // how far the fist reaches: toward you, and across the picture
+  at[0] = Math.max(-(1 - reach - edge / aspect), Math.min(FREE_HAND.max[0], at[0]));     // it never swings out of the picture
+  at[1] = Math.max(-(1 - reach - edge), Math.min(FREE_HAND.max[1], at[1]));
+  const rise = 1 - (1 - F.present) * (1 - F.present);
+  const place = (v, x, y, d) => v.set(x * d * tan * aspect, y * d * tan, -d);
+  place(F.g.position, at[0], at[1] - (1 - rise) * 0.9, at[2]);                            // (coming in, it rises from below the screen)
+  const E = FREE_HAND.elbow;
+  place(_freeElbow, E[0] - s * amp * 0.10, E[1] - (1 - rise) * 0.9, E[2]);
+  F.g.quaternion.setFromUnitVectors(_freeZ, _freeElbow.sub(F.g.position).normalize());
+  F.g.visible = true;
+}
+
 function weaponNeedsAimingSight(w, model) {
   return !!w && !w.archived && !w.skinOnly && !w.adminItem && !w.modeOnly && !w.ddayOnly
     && !isScopedWeapon(w) && !model._akimbo && !model._throwable
@@ -70625,6 +70742,7 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
   fitRestDistance(m);                          // before hands: attachViewHands captures _homePos
   m._hipPosition = m.position.clone();
   try { attachViewHands(m); } catch (e) { console.warn('[hands]', e); }
+  holdInOneHand(m, sightWeaponId);
   if (m.userData.verticalLaunchCells && m._hands) {
     const H=m._hands;
     H.rear.position.set(.025,-.095,.065);H.front.position.set(-.045,-.087,-.09);
@@ -70874,7 +70992,7 @@ function updateEquipmentSway() {
   const amp = 0.0035 * crouch;
   const pose = (m, phase) => {
     const baseP = m.position.clone(), baseR = m.rotation.clone();
-    const walk = heldWalkPose(t, phase);
+    const walk = heldWalkPose(t, phase, freeHandItem() === m);
     m.position.x += Math.sin(t * 1.8 + phase) * amp + walk.x * crouch;
     m.position.y += Math.cos(t * 2.2 + phase) * amp * 0.65 + walk.y * crouch;
     m.position.z += walk.z * crouch;
@@ -96552,6 +96670,7 @@ function loop() {
   const dt = Math.min((now-lastTime)/1000, 0.05);
   lastTime = now;
   if (_feelFreezeUntil && now < _feelFreezeUntil) return;                    // the final-kill freeze-frame: the last picture simply stays
+  if (_freeHand && (window.PVP_BATTLE_SIM?.active || window.PVP_BACKROOMS?.active)) _freeHand.g.visible = false;   // (those two skip the viewmodel updates below)
   if (window.PVP_BATTLE_SIM?.active) { safeLoopStep('battle-simulator', () => window.PVP_BATTLE_SIM.frame(dt)); return; }
   safeLoopStep('ragdoll', () => window.PVP_RAGDOLL?.tick(dt));
   if (window.PVP_BACKROOMS?.active) { safeLoopStep('backrooms', () => window.PVP_BACKROOMS.tick(dt)); return; }
@@ -96746,6 +96865,7 @@ function loop() {
   safeLoopStep('muzzle-fx', () => updateMuzzleFx(dt));
   safeLoopStep('equip-bar', updateEquipBar);
   safeLoopStep('akimbo-hands', () => updateAkimboHands(dt));
+  safeLoopStep('free-hand', () => updateFreeHand(dt));       // the hand that is not holding anything
   safeLoopStep('action-wind', () => updateActionWind(dt));
   updateWeaponSelector();
   updateTrashcanProximity();
