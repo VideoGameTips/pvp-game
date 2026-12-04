@@ -77019,7 +77019,6 @@ const SECRET_INSPECTS = {
   freeze_hyperslush: { every: 4, kind: 'snow', color: 0x9aeaff },
   rpg_water_balloon: { every: 4, kind: 'splash', color: 0x55bbff },
   p90_quantum_scanner: { every: 3, kind: 'receipt', color: 0xff4455 },
-  lever_fishing_rod: { every: 4, kind: 'catch', color: 0x9b623c },
   ak20_nerf_elite: { every: 5, kind: 'darts', color: 0x44aaff },
 };
 const _secretInspectCounts = new Map();
@@ -82196,7 +82195,7 @@ function sightRayClear(from, to) {
   return true;
 }
 function sightTargetId(target) {
-  return target?.isPlayer ? myId : target?.botRef?.id ?? target?.humanRef?.id ?? target?.id;
+  return target?.isPlayer ? myId || 'local-player' : target?.botRef?.id ?? target?.humanRef?.id ?? target?.id;   // (no server, no id: bots must still see you)
 }
 function sightTargetPoints(target) {
   const id = sightTargetId(target), local = target.isPlayer;
