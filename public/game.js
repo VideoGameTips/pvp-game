@@ -41343,6 +41343,63 @@ function buildBarrettDefault() {
 // 🎯 SR-X -> LIGHT 50, the M82A1, low-poly, off two photos: a boxy arrow brake with two ports a side, a long fluted barrel, a shroud with
 // two rows of oval slots, one flat upper running all the way back to the rubber butt pad, the big magazine under a slanted side plate, the carry
 // handle ahead of it, a drilled bipod, an open stock frame with a rear monopod, and a long scope on two rings.
+// 🪀 Floppy parts (the Light 50's): each hangs on its own hinge and is pushed about by what the gun really does, worked
+// out from how its hinge moves through the world: walking, flicking the aim, jumping, landing, and every shot. `kind`:
+//   'hang'  a loose leg: swings fore-and-aft and sideways and always tries to hang straight down, so it swings as you look down
+//   'flap'  a cap standing on its hinge, springing back to `rest`
+//   'tab'   a folded sight lying flat that bounces up
+// Angles are radians; `x` and `z` are [lowest, highest]; `kick` is the spin a shot gives it.
+function _floppyParts(g, parts) {
+  const prevTick = g._tick, prevCalm = g._calm;
+  const state = parts.map(f => ({ ...f, ax: f.rest || 0, az: 0, vx: 0, vz: 0, was: new THREE.Vector3(), vel: new THREE.Vector3(), age: 0 }));
+  const at = new THREE.Vector3(), v = new THREE.Vector3(), a = new THREE.Vector3(), q = new THREE.Quaternion();
+  let shot = false;
+  const settle = () => { for (const f of state) { f.ax = f.rest || 0; f.az = f.vx = f.vz = 0; f.age = 0; f.pivot.rotation.set(f.ax, 0, 0); } };
+  g._tick = (dt, now, assembling) => {
+    if (prevTick) prevTick(dt, now, assembling);
+    if (assembling) { settle(); return; }
+    const h = Math.min(0.05, Math.max(0, dt || 0));
+    if (!h) return;
+    const firing = !!(g._flash && g._flash.visible), fired = firing && !shot;
+    shot = firing;
+    g.updateWorldMatrix(true, false);
+    g.getWorldQuaternion(q).invert();
+    for (const f of state) {
+      at.copy(f.pivot.position).applyMatrix4(g.matrixWorld);
+      if (f.age && at.distanceToSquared(f.was) > 1) f.age = 0;                              // a respawn or a teleport is not a swing
+      v.copy(at).sub(f.was).divideScalar(h);
+      if (f.age > 1) a.copy(v).sub(f.vel).divideScalar(h).clampLength(0, 60); else a.set(0, 0, 0);
+      f.was.copy(at); f.vel.copy(v); f.age++;
+      a.negate(); a.y -= 9.8; a.applyQuaternion(q);                                          // what "down" feels like at the hinge, in the gun's own axes
+      if (fired) { f.vx += f.kick * (0.8 + Math.random() * 0.4); f.vz += f.kick * (Math.random() - 0.5) * 0.7; }
+      for (let left = h; left > 1e-6; left -= 1 / 120) {
+        const step = Math.min(left, 1 / 120);
+        if (f.kind === 'hang') {
+          const tx = Math.atan2(-a.z, Math.max(2, -a.y)), tz = Math.atan2(a.x, Math.max(2, -a.y));
+          f.vx += ((tx - f.ax) * f.stiff - f.vx * f.damp) * step; f.vz += ((tz - f.az) * f.stiff - f.vz * f.damp) * step;
+        } else if (f.kind === 'flap') {
+          f.vx += ((f.rest - f.ax) * f.stiff + a.z * f.gain - f.vx * f.damp) * step; f.vz += (-f.az * f.stiff - a.x * f.gain * 0.5 - f.vz * f.damp) * step;
+        } else {
+          f.vx += (-f.ax * f.stiff + (a.y + 9.8) * f.gain - f.vx * f.damp) * step; f.vz = f.az = 0;
+        }
+        f.ax += f.vx * step; f.az += f.vz * step;
+        for (const [k, vk, lim] of [['ax', 'vx', f.x], ['az', 'vz', f.z]]) if (lim) {          // a hinge hits its stop and bounces
+          if (f[k] < lim[0]) { f[k] = lim[0]; f[vk] = Math.abs(f[vk]) * 0.35; } else if (f[k] > lim[1]) { f[k] = lim[1]; f[vk] = -Math.abs(f[vk]) * 0.35; }
+        }
+      }
+      f.pivot.rotation.set(f.ax, 0, f.az);
+    }
+  };
+  g._calm = () => { if (prevCalm) prevCalm(); settle(); };
+  g._floppy = state;
+}
+// Whatever `fn` adds to `g` goes onto a hinge at [x, y, z] instead.
+function _hinged(g, x, y, z, fn) {
+  const n = g.children.length; fn();
+  const pivot = new THREE.Group(); pivot.position.set(x, y, z);
+  for (const m of g.children.splice(n)) { m.position.sub(pivot.position); pivot.add(m); }
+  g.add(pivot); return pivot;
+}
 function buildLight50() {
   const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
   const park = lpSteel(0x1e2023, 0.62, 0.30), worn = lpSteel(0x292b2f, 0.54, 0.36), Y = 0.010;      // matte black
@@ -41368,7 +41425,7 @@ function buildLight50() {
   for (const s of [-1, 1]) { plate(worn, 0.0022, [[-0.104, -0.008], [0.120, -0.008], [0.132, -0.002], [-0.104, -0.002]], s * 0.0216); box(M.dark, 0.0016, 0.0030, 0.150, s * 0.0228, 0.030, 0.200); }
   // ── the long top rail and the folded front sight
   box(M.black, 0.022, 0.0056, 0.366, 0, 0.0428, -0.087); bits.teeth(M.dark, 0.0245, 0.0468, -0.262, 0.090, 0.0128);
-  box(M.black, 0.026, 0.012, 0.022, 0, 0.0520, -0.262); bits.disc(M.dark, 0.0070, 0.004, 0.013, 0.054, -0.262);
+  const sight = _hinged(g, 0, 0.0462, -0.251, () => { box(M.black, 0.026, 0.012, 0.022, 0, 0.0520, -0.262); bits.disc(M.dark, 0.0070, 0.004, 0.013, 0.054, -0.262); box(M.black, 0.008, 0.006, 0.012, 0, 0.0610, -0.268); });
   // ── the lower receiver, the slanted magazine plate and the big ten-round box
   plate(park, 0.036, [[-0.110, -0.012], [0.132, -0.012], [0.120, -0.032], [0.060, -0.038], [-0.110, -0.030]]);
   plate(worn, 0.044, [[-0.134, -0.006], [0.000, -0.006], [0.000, -0.052], [-0.106, -0.042]]);
@@ -41385,11 +41442,11 @@ function buildLight50() {
   box(M.dark, 0.012, 0.024, 0.010, 0, -0.027, -0.192); box(M.dark, 0.050, 0.0070, 0.0080, 0, -0.041, -0.121);
   // ── the bipod: two drilled legs, splayed, with flat feet
   box(M.dark, 0.040, 0.016, 0.026, 0, -0.022, -0.234); oct(M.mid, 0.0070, 0.0070, 0.050, 0, -0.028, -0.234, 0, Math.PI / 2);
-  for (const s of [-1, 1]) {
+  const legs = [-1, 1].map(s => _hinged(g, s * 0.021, -0.028, -0.235, () => {
     box(worn, 0.0085, 0.136, 0.012, s * 0.0385, -0.090, -0.242, 0.12, 0, s * 0.30);
     for (let i = 0; i < 7; i++) { const t = i / 7, x = s * (0.0262 + t * 0.0345), y = -0.048 - t * 0.112, z = -0.237 - t * 0.013; box(hole, 0.0094, 0.0050, 0.0052, x, y, z, 0.12, 0, s * 0.30); }
     box(M.black, 0.024, 0.0060, 0.034, s * 0.061, -0.157, -0.251); box(M.dark, 0.012, 0.0070, 0.016, s * 0.060, -0.151, -0.250);
-  }
+  }));
   // ── the stock: the open frame under the beam, the rubber butt pad, the rear monopod and its ring pin
   plate(M.black, 0.030, [[0.178, -0.044], [0.198, -0.052], [0.292, -0.068], [0.292, -0.047], [0.206, -0.036], [0.196, -0.030]]);
   plate(M.black, 0.026, [[0.172, -0.012], [0.190, -0.012], [0.204, -0.038], [0.186, -0.046]]);
@@ -41408,7 +41465,8 @@ function buildLight50() {
   box(M.black, 0.026, 0.026, 0.030, 0, SY, 0.006);
   oct(M.black, 0.0125, 0.0125, 0.022, 0, SY + 0.023, 0.006, 0); oct(M.dark, 0.0138, 0.0138, 0.010, 0, SY + 0.031, 0.006, 0); oct(M.pale, 0.0040, 0.0040, 0.002, 0, SY + 0.037, 0.006, 0);
   oct(M.black, 0.0125, 0.0125, 0.022, 0.023, SY, 0.006, 0, Math.PI / 2); oct(M.dark, 0.0138, 0.0138, 0.008, 0.032, SY, 0.006, 0, Math.PI / 2); bits.disc(M.pale, 0.0045, 0.0012, 0.036, SY, 0.006);
-  box(M.black, 0.020, 0.016, 0.005, 0, SY + 0.034, -0.190, -0.35); box(M.black, 0.018, 0.018, 0.005, 0, SY + 0.029, 0.158, 0.55);       // the lens caps, flipped open
+  box(M.black, 0.018, 0.018, 0.005, 0, SY + 0.029, 0.158, 0.55);                                                       // the rear lens cap, flipped open
+  const cap = _hinged(g, 0, SY + 0.030, -0.198, () => { oct(M.black, 0.0270, 0.0270, 0.0050, 0, SY + 0.058, -0.200); oct(M.dark, 0.0200, 0.0200, 0.0062, 0, SY + 0.058, -0.200); box(M.black, 0.012, 0.008, 0.007, 0, SY + 0.032, -0.199); });   // the front one hangs loose on its hinge
   { const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0255, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0x2a3c58 })); lens.position.set(0, SY, -0.1986); lens.rotation.y = Math.PI; g.add(lens); }
   g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, 0.158), front: new THREE.Vector3(0, SY, -0.199) };
   bits.screws(0.0226, [[0.030, 0.140], [0.030, -0.096]], 0.0040); bits.screws(0.0196, [[-0.021, 0.100]], 0.0036); bits.dot(-0.0196, -0.023, 0.040); bits.grain(-0.036, 0.022, 0.0352);
@@ -41419,6 +41477,11 @@ function buildLight50() {
   finish(Y, -0.600, 0.032);
   g.userData.hands = { front: [-0.004, -0.046, -0.160] };      // the other hand takes the carry handle
   _milRecoil(g, cocking, 0.040);                               // the cocking handle runs back with every shot
+  _floppyParts(g, [                                            // the loose bits: both bipod legs, the front lens cap and the sight tab ahead of the scope
+    ...legs.map((pivot, i) => ({ pivot, kind: 'hang', stiff: i ? 105 : 92, damp: 2.1, kick: -5.5, x: [-0.95, 1.20], z: i ? [-0.24, 0.55] : [-0.55, 0.24] })),
+    { pivot: cap, kind: 'flap', rest: -0.35, stiff: 120, damp: 2.4, gain: 5.5, kick: 11, x: [-1.45, 0.55], z: [-0.22, 0.22] },
+    { pivot: sight, kind: 'tab', stiff: 170, damp: 2.8, gain: 4.5, kick: 12, x: [0, 1.25] },
+  ]);
   return g;
 }
 
