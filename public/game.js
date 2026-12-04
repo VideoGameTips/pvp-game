@@ -1219,7 +1219,7 @@ const MELEE_ITEMS = [
         { name: '360° SPIN', kind: 'spin', ms: 460, lock: 400, hang: 280, aoe: { id: 'sledge_spin', radius: 3.8, damage: 40, knock: 4, launch: 6, color: 0xffaa55 } },
         { name: 'BACKFLIP SLAM', kind: 'slam', flip: true, dive: 32 },
       ] },
-    plainAbility: { name: 'Ground Slam', cd: 12000, desc: 'Leap 10 m up · hang · slam down · AOE 4m · about 120 dmg from the top (80 from 5.7 m)', type: 'melee_slam', radius: 4, damage: 80, slamDamage: 80, leap: 22.1, leapForward: 4.5, dive: 30,   // 22.1 m/s up at GRAVITY 24 peaks at 10 m (at 60 fps; it was 16.5 = 5.7 m)
+    plainAbility: { name: 'Ground Slam', cd: 12000, desc: 'Leap 10 m up · hang · slam down · AOE 4m · about 120 dmg from the top (80 from 5.7 m)', type: 'melee_slam', radius: 4, damage: 80, slamDamage: 80, leap: 24.7, leapForward: 4.5, dive: 30,   // 24.7 m/s up at GRAVITY 30 peaks at 10 m (it was 22.1 for GRAVITY 24; change it with gravity)
       heightScale: { ref: 5.7, perM: 0.12, min: 0.5, max: 2 } } },   // the height rule is as it was, so the higher leap is a harder slam: 80 x (1 + 0.12 x 4.3) = about 121
   { id: 'spear',      name: 'Spear',      type: 'Reach Melee', damage: 50, range: 3.0, cooldown: 760,
     ability: { name: 'Spear Combo', cd: 1500, desc: 'E thrust · E sweep · E skewer', type: 'melee_combo',
@@ -4932,7 +4932,7 @@ const WEAPON_SAMPLES = {
   vector:           { file: 'vector',    gain: 0.20, from: 0.00, len: 1.2, fade: 0.4, rate: [1, 1] },   // (the clip as it was made: the same sound every shot, at its own pitch; only the last 1.8 s of silence is not played)
   // snipers: the ring. The bigger the gun the lower it plays
   srx:              { file: 'ring',      gain: 1.16, from: 0.10, len: 2.0, fade: 0.7, rate: [1, 1] },
-  amr:              { file: 'ring',      gain: 1.11, from: 0.12, len: 2.0, fade: 0.7, rate: [0.88, 0.88] },
+  amr:              { file: 'ring',      gain: 1.11, from: 0.12, len: 2.0, fade: 0.7, rate: [1, 1] },
   barrett:          { file: 'ring',      gain: 1.18, from: 0.10, len: 2.0, fade: 0.7, rate: [0.85, 0.85] },
   // big-bore pistols: the thud
   hand_cannon:      { file: 'thump',     gain: 0.43, from: 0.02, len: 1.6, fade: 0.6, rate: [1, 1] },
@@ -47496,7 +47496,7 @@ const weaponModels = [
   buildBoomstick(),  // boomstick
   buildSignalPistol(),  // signal_pistol
   buildThrowingAxes(),  // throwing_axes
-  buildFissionDisc(),
+  buildFissionDisc(),   // fission_disc
   buildBoomerang(),  // boomerang
   buildSlingshotDefault(),  // slingshot
   // ── 🌌 SCI-FI P2W primaries ─────────────────────────────────────────────
@@ -54304,6 +54304,7 @@ function restingParts(src, each) {
     each(o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
   });
 }
+const REMOTE_GUN_MAX_PARTS = 140;                    // draw calls: every player on the map carries one
 function makeRealWorldGun(weaponId, skinId) {
   let src = null;
   try { src = remoteSkinModel(weaponId, skinId); } catch (e) { src = null; console.warn('[remote skin]', e); }
@@ -54320,7 +54321,7 @@ function makeRealWorldGun(weaponId, skinId) {
   // The viewmodel origin is usually in the receiver, not in the firing palm.
   // Use the authored hand's rest anchor, never its animated reload position. (It is in the model's own space, which at rest is the held equipment's.)
   const gripPoint = src._hands?.rearHome ? src._hands.rearHome.clone().multiplyScalar(WORLD_GUN_SCALE) : null;
-  let parts = 0;
+  const parts = [];
   // The viewmodel wears MY wrap: applyWeaponSkin swaps each part's material for a painted clone and keeps
   // original -> clone in _skinClones. Copying the dressed material put my wrap on every bot and every other
   // player's gun, so go back to the original material and let dressRemoteGun paint the owner's own wrap on top.
@@ -54335,9 +54336,19 @@ function makeRealWorldGun(weaponId, skinId) {
     if (gripPoint) m.position.sub(gripPoint);
     m.userData.sharedGeo = true;
     m.castShadow = false;
-    root.add(m); parts++;
+    parts.push(m);
   });
-  if (!parts || parts > 140) return null;
+  if (!parts.length) return null;
+  // A gun built from more parts than this keeps its biggest ones: what is left off is rivets and pins nobody can see on another
+  // player. (It used to be refused outright, so the SG-8, the SR-X and fifteen skins showed everyone else a stand-in.)
+  let kept = parts;
+  if (parts.length > REMOTE_GUN_MAX_PARTS) {
+    const v = new THREE.Vector3(), size = m => { const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.getSize(v).multiply(m.scale).length(); };
+    const big = new Set(parts.map(m => [size(m), m]).sort((a, b) => b[0] - a[0]).slice(0, REMOTE_GUN_MAX_PARTS).map(e => e[1]));
+    kept = parts.filter(m => big.has(m));
+    for (const m of parts) if (!big.has(m)) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose());
+  }
+  root.add(...kept);
   root.userData.realGun = true;
   root.userData.gripCentered = !!gripPoint;
   return root;
@@ -61868,6 +61879,9 @@ const EQUIP_MS = {
   air_rifle: 700, ak20: 700, m4a1_arena: 700, lever: 750, twin_ar: 760, swarm_rifle: 760,
   m1_garand: 800, storm_bloom: 800, freeze_gun: 800, cyroclasm: 850, srx: 900, flamethrower: 900,
   grenade_launcher: 950, railgun: 1000, rpd: 1000, rpg: 1100, mg42: 1150, bazooka: 1150,
+  // newer primaries. All but the compact SMG and the carbine keep the 800 ms they were already getting from the default.
+  mmg: 540, m4_commando: 700, harpoon_gun: 800, energy_rifle: 800, gravity_cannon: 800, mosquito: 800, volt_arc: 800,
+  corkscrew: 800, thorncaster: 800, m12: 800, rad_pulse: 800,
   chain_gun: 1200, javelin_launcher: 1200, mortar_rifle: 1250, amr: 1300, minigun: 1500,
   // melees: small blades are nearly instant, a big weapon is a hoist
   fists: 100, knife: 120, baguette: 130, katana: 170, sabre: 170, spear: 220, bat: 220,
@@ -81433,7 +81447,7 @@ function damageSymbolMeta(weaponId, targetId, mesh, opts = {}, damage, falloff =
   else if (weapon?.knockback && !kind) kind = 'shockwave';
   const bot = resolveBot(targetId);
   return {
-    kind, melee, reflected: !!opts.reflectedDamage,
+    kind, melee, hit: _hitKind(weaponId), reflected: !!opts.reflectedDamage,
     ricochet: !!opts.ricochet, pierced: !!opts.pierced,
     critical: !opts.periodic && !opts.reflectedDamage && damage > (weapon?.damage || getClientWeaponDamage(weaponId)) * falloff * 1.05 && !opts.headshot,
     airborne: !!opts.airborne || !!(mesh?._rig?.jump > .35) || !!(bot && Math.abs(bot.yVel || 0) > 1 && mesh?._rig?.jump > .1),
@@ -81476,7 +81490,7 @@ function floatDamage(targetId, mesh, raw, effective, headshot, lethal, meta = {}
   const shown = FLOATDMG.mode === 'effective' ? effective : (raw > 0 ? raw : effective);
   if (!(shown > 0) && !meta.blocked) return null;
   const now = performance.now(), last = _floatLast[targetId];
-  const family = [meta.kind || '',!!meta.reflected,!!meta.shield,!!meta.ricochet,!!meta.pierced].join('|');
+  const family = [meta.kind || '',meta.hit || '',!!meta.reflected,!!meta.shield,!!meta.ricochet,!!meta.pierced].join('|');
   if (FLOATDMG.combine && last && !last.dead && !last.lethal && last.family === family && now - last.first <= FLOATDMG_COMBINE_MS) {
     last.total += shown; last.head = last.head || !!headshot; last.lethal = last.lethal || !!lethal;
     last.count++; last.equal = last.equal && Math.round(shown) === Math.round(last.unit);
@@ -81501,6 +81515,10 @@ function _floatPaint(o) {
   PVP_DAMAGE_SYMBOLS.paint(o.el, L);
   o.el.style.fontSize = L.size + 'px';
   o.el.style.textShadow = (L.glow ? L.glow + ',' : '') + '-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 7px rgba(0,0,0,.85)';
+  if (o.meta.hit && !o.meta.blocked) {                         // a skin with a hit look: its colour on the number, which scrambles before it settles
+    const value = o.el.querySelector('.ds-value');
+    if (value) { _hackFlicker(value, L.text, o.meta.hit); o.el.style.color = value.style.color; o.el.style.textShadow = value.style.textShadow; }
+  }
   o.halfWidth = (o.el.getBoundingClientRect().width || 100) / 2;
 }
 function updateFloatDamage() {

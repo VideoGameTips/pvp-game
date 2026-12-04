@@ -123,6 +123,7 @@
   group.userData.gridPack = { name: 'Gridlocked', pool: '1v1 2v2 3v3 5v5', levels: 4 };
   MAP_DESCS[ID] = 'Gridlocked: smooth hexagon pillars over a black void. A round centre platform with a raised cap, sloped bridges out to the corner clusters, and a long platform at each end. A fall is instant death.';
   NEW_MAP_IDS.push(ID); MAP_IDS.push(ID); GRID_MAP_IDS.push(ID);
+  if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP[ID] = 'drift';
   _ap(ID, { fog: [90, 420], zen: 0x05060f, gusty: 0.02, snd: {} });
   const label = mapCardLabel; mapCardLabel = id => id === ID ? 'GRIDLOCKED' : label(id);
   window.PVP_GRIDLOCKED = { cells, bridges, hx, hz };

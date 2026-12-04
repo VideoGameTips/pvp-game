@@ -162,7 +162,7 @@
   service(1, 0, 13, 'PLAY: choose a mode', openModeMenu, 2.8);
   panel(8, 1.2, 0, H + 5.2, 19.52, Math.PI, board('MAIN ENTRANCE', '', '', '#55c8ff'), 96);
   // SHOOTING RANGE: its own green gate beside PLAY, so it is in sight as you arrive
-  { const x = -5.6, z = 11.8, tint = 0x2ee08a;
+  { const x = -5.4, z = 11.8, tint = 0x2ee08a;
     for (const s of [-1, 1]) { solid(x + s * 1.15 - .18, H, z - .25, x + s * 1.15 + .18, H + 3.4, z + .25, 0x14503a); trim(x + s * 1.15, H + 3.5, z, .5, .2, .66, tint, true); trim(x + s * .95, H + 1.7, z, .06, 3, .2, tint, true); }
     solid(x - 1.33, H + 3.4, z - .25, x + 1.33, H + 3.9, z + .25, 0x14503a);
     for (const [yaw, off] of [[0, .29], [Math.PI, -.29]]) panel(2.7, 1.35, x - .45, H + 4.65, z + off, yaw, board('SHOOTING RANGE', 'practise any gun', '🎯', '#2ee08a'));
