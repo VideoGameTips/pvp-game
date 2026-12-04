@@ -41371,34 +41371,35 @@ function buildBarrettDefault() {
 // handle ahead of it, a drilled bipod, an open stock frame with a rear monopod, and a long scope on two rings.
 function buildLight50() {
   const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
-  const park = lpSteel(0x6a6f76, 0.54, 0.40), worn = lpSteel(0x7d828a, 0.48, 0.44), Y = 0.010;
+  const park = lpSteel(0x1e2023, 0.62, 0.30), worn = lpSteel(0x292b2f, 0.54, 0.36), Y = 0.010;      // matte black
+  const hole = new THREE.MeshBasicMaterial({ color: 0x010102 });                                       // (dead black, so a slot still reads on a black gun)
   // ── the muzzle brake and the fluted barrel
   plate(worn, 0.054, [[-0.586, -0.006], [-0.586, 0.027], [-0.578, 0.031], [-0.534, 0.031], [-0.520, 0.022], [-0.520, -0.002], [-0.534, -0.011], [-0.578, -0.011]]);
-  for (const z of [-0.567, -0.543]) box(M.black, 0.060, 0.026, 0.017, 0, Y, z);            // (a plate stands 1.6 mm proud of its width: details on a flank must clear that)
+  for (const z of [-0.567, -0.543]) box(hole, 0.060, 0.026, 0.017, 0, Y, z);            // (a plate stands 1.6 mm proud of its width: details on a flank must clear that)
   box(M.dark, 0.0565, 0.0044, 0.056, 0, 0.0285, -0.556); rod(M.black, 0.0066, -0.5875, -0.5855, Y);
-  rod(M.steel, 0.0106, -0.521, -0.282, Y); rod(worn, 0.0128, -0.521, -0.505, Y); rod(worn, 0.0142, -0.304, -0.282, Y);
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; box(M.black, 0.0030, 0.0012, 0.176, Math.cos(a) * 0.0100, Y + Math.sin(a) * 0.0100, -0.404, 0, 0, a - Math.PI / 2); }
+  rod(worn, 0.0106, -0.521, -0.282, Y); rod(worn, 0.0128, -0.521, -0.505, Y); rod(worn, 0.0142, -0.304, -0.282, Y);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; box(hole, 0.0030, 0.0012, 0.176, Math.cos(a) * 0.0100, Y + Math.sin(a) * 0.0100, -0.404, 0, 0, a - Math.PI / 2); }
   // ── the slotted shroud, two rows of ovals a side
   plate(park, 0.044, [[-0.284, -0.016], [-0.284, 0.030], [-0.270, 0.040], [-0.110, 0.040], [-0.110, -0.016]]);
   for (const s of [-1, 1]) {
-    const oval = (y, z) => { box(M.black, 0.0016, 0.0086, 0.0092, s * 0.0238, y, z); for (const dz of [-0.0046, 0.0046]) bits.disc(M.black, 0.0043, 0.0011, s * 0.0235, y, z + dz); };
+    const oval = (y, z) => { box(hole, 0.0016, 0.0086, 0.0092, s * 0.0238, y, z); for (const dz of [-0.0046, 0.0046]) bits.disc(hole, 0.0043, 0.0011, s * 0.0235, y, z + dz); };
     for (let i = 0; i < 7; i++) oval(0.0245, -0.262 + i * 0.0225);
     for (let i = 0; i < 7; i++) oval(0.0000, -0.258 + i * 0.0225);
   }
   // ── the upper receiver, one flat beam from the shroud back to the butt
   plate(park, 0.042, [[-0.110, -0.016], [-0.110, 0.040], [0.292, 0.040], [0.292, -0.012], [0.150, -0.012], [0.134, -0.016]]);
-  box(M.black, 0.0016, 0.014, 0.088, 0.0228, 0.012, -0.040); box(M.pale, 0.0018, 0.0070, 0.052, 0.0232, 0.012, -0.030);                 // the ejection port, the bolt inside
-  const cocking = gpPart(g, 'main', () => { oct(M.mid, 0.0046, 0.0046, 0.018, 0.030, 0.012, -0.066, 0, Math.PI / 2); box(M.pale, 0.010, 0.014, 0.012, 0.042, 0.012, -0.066); });
+  box(M.black, 0.0016, 0.014, 0.088, 0.0228, 0.012, -0.040); box(M.dark, 0.0018, 0.0070, 0.052, 0.0232, 0.012, -0.030);                 // the ejection port, the bolt inside
+  const cocking = gpPart(g, 'main', () => { oct(M.mid, 0.0046, 0.0046, 0.018, 0.030, 0.012, -0.066, 0, Math.PI / 2); box(M.dark, 0.010, 0.014, 0.012, 0.042, 0.012, -0.066); });
   cocking.userData.chargingHandle = true;
   for (const s of [-1, 1]) { plate(worn, 0.0022, [[-0.104, -0.008], [0.120, -0.008], [0.132, -0.002], [-0.104, -0.002]], s * 0.0216); box(M.dark, 0.0016, 0.0030, 0.150, s * 0.0228, 0.030, 0.200); }
   // ── the long top rail and the folded front sight
   box(M.black, 0.022, 0.0056, 0.366, 0, 0.0428, -0.087); bits.teeth(M.dark, 0.0245, 0.0468, -0.262, 0.090, 0.0128);
   box(M.black, 0.026, 0.012, 0.022, 0, 0.0520, -0.262); bits.disc(M.dark, 0.0070, 0.004, 0.013, 0.054, -0.262);
   // ── the lower receiver, the slanted magazine plate and the big ten-round box
-  plate(M.dark, 0.036, [[-0.110, -0.012], [0.132, -0.012], [0.120, -0.032], [0.060, -0.038], [-0.110, -0.030]]);
+  plate(park, 0.036, [[-0.110, -0.012], [0.132, -0.012], [0.120, -0.032], [0.060, -0.038], [-0.110, -0.030]]);
   plate(worn, 0.044, [[-0.134, -0.006], [0.000, -0.006], [0.000, -0.052], [-0.106, -0.042]]);
   gpPart(g, 'magazine', () => {
-    plate(M.dark, 0.034, [[-0.098, -0.028], [-0.008, -0.028], [-0.014, -0.106], [-0.104, -0.092]]);
+    plate(park, 0.034, [[-0.098, -0.028], [-0.008, -0.028], [-0.014, -0.106], [-0.104, -0.092]]);
     for (const s of [-1, 1]) for (const z of [-0.082, -0.054, -0.028]) box(M.black, 0.0016, 0.044, 0.0065, s * 0.0188, -0.072, z, -0.06);
     plate(M.black, 0.037, [[-0.104, -0.088], [-0.013, -0.102], [-0.015, -0.112], [-0.106, -0.098]]);
   }, { x: 0, y: -0.028, z: -0.056 });
@@ -41411,8 +41412,8 @@ function buildLight50() {
   // ── the bipod: two drilled legs, splayed, with flat feet
   box(M.dark, 0.040, 0.016, 0.026, 0, -0.022, -0.234); oct(M.mid, 0.0070, 0.0070, 0.050, 0, -0.028, -0.234, 0, Math.PI / 2);
   for (const s of [-1, 1]) {
-    box(M.steel, 0.0085, 0.136, 0.012, s * 0.0385, -0.090, -0.242, 0.12, 0, s * 0.30);
-    for (let i = 0; i < 7; i++) { const t = i / 7, x = s * (0.0262 + t * 0.0345), y = -0.048 - t * 0.112, z = -0.237 - t * 0.013; box(M.black, 0.0094, 0.0050, 0.0052, x, y, z, 0.12, 0, s * 0.30); }
+    box(worn, 0.0085, 0.136, 0.012, s * 0.0385, -0.090, -0.242, 0.12, 0, s * 0.30);
+    for (let i = 0; i < 7; i++) { const t = i / 7, x = s * (0.0262 + t * 0.0345), y = -0.048 - t * 0.112, z = -0.237 - t * 0.013; box(hole, 0.0094, 0.0050, 0.0052, x, y, z, 0.12, 0, s * 0.30); }
     box(M.black, 0.024, 0.0060, 0.034, s * 0.061, -0.157, -0.251); box(M.dark, 0.012, 0.0070, 0.016, s * 0.060, -0.151, -0.250);
   }
   // ── the stock: the open frame under the beam, the rubber butt pad, the rear monopod and its ring pin
@@ -41421,9 +41422,9 @@ function buildLight50() {
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) bits.disc(M.steel, 0.0030, 0.0008, s * 0.0166, -0.0450 - i * 0.0036, 0.214 + i * 0.019);
   plate(M.dark, 0.036, [[0.268, -0.012], [0.292, -0.012], [0.292, -0.050], [0.276, -0.048]]);
   plate(M.black, 0.048, [[0.290, 0.042], [0.308, 0.040], [0.318, 0.018], [0.308, -0.004], [0.316, -0.072], [0.290, -0.072]]);
-  oct(M.steel, 0.0072, 0.0072, 0.046, 0, -0.088, 0.270, -0.16); for (let i = 0; i < 4; i++) oct(M.mid, 0.0082, 0.0082, 0.0030, 0, -0.080 - i * 0.0072, 0.2713 + i * 0.0012, -0.16);
+  oct(worn, 0.0072, 0.0072, 0.046, 0, -0.088, 0.270, -0.16); for (let i = 0; i < 4; i++) oct(M.dark, 0.0082, 0.0082, 0.0030, 0, -0.080 - i * 0.0072, 0.2713 + i * 0.0012, -0.16);
   oct(M.black, 0.017, 0.017, 0.0090, 0, -0.113, 0.2755, -0.16);
-  { const pin = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.0018, 4, 10), M.pale); pin.rotation.y = Math.PI / 2; pin.position.set(-0.0260, 0.006, 0.280); g.add(pin); }
+  { const pin = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.0018, 4, 10), M.mid); pin.rotation.y = Math.PI / 2; pin.position.set(-0.0260, 0.006, 0.280); g.add(pin); }
   // ── the scope: a wide objective bell, a thin tube with its turrets, a thick eyepiece with the cap flipped up
   const SY = 0.092;
   for (const z of [-0.052, 0.066]) { box(M.black, 0.030, 0.012, 0.022, 0, 0.0540, z); box(M.black, 0.016, 0.022, 0.018, 0, 0.0690, z); oct(M.black, 0.0192, 0.0192, 0.016, 0, SY, z); box(M.dark, 0.040, 0.006, 0.010, 0, SY, z); }
@@ -41438,6 +41439,9 @@ function buildLight50() {
   g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, 0.158), front: new THREE.Vector3(0, SY, -0.199) };
   bits.screws(0.0226, [[0.030, 0.140], [0.030, -0.096]], 0.0040); bits.screws(0.0196, [[-0.021, 0.100]], 0.0036); bits.dot(-0.0196, -0.023, 0.040); bits.grain(-0.036, 0.022, 0.0352);
   bits.loop(-0.016, -0.214);
+  // the bench's greys (grip heel, trigger, rail teeth, screws) go black too; the screws and trigger keep a faint edge
+  const black = new Map([[M.pale, M.dark], [M.mid, worn], [M.dark, worn], [M.steel, worn]]);
+  g.traverse(m => { if (m.isMesh && black.has(m.material)) m.material = black.get(m.material); });
   finish(Y, -0.600, 0.032);
   g.userData.hands = { front: [-0.004, -0.046, -0.160] };      // the other hand takes the carry handle
   _milRecoil(g, cocking, 0.040);                               // the cocking handle runs back with every shot
@@ -72098,7 +72102,7 @@ const MODEL_SKINS = [
     sw: ['#4b5539', '#2c3034'], build: buildM24,
     blurb: 'Olive stock, round action, a bolt handle out to the right, a heavy barrel and a 10x scope.' },
   { id: 'srx_light50', weapon: 'srx', name: 'Light 50', rarity: 'rare',
-    sw: ['#4a4e53', '#161719'], build: buildLight50,
+    sw: ['#1e2023', '#010102'], build: buildLight50,
     blurb: 'The .50 anti-materiel rifle: a two-port muzzle brake, a long fluted barrel, a slotted shroud, a big box magazine, a drilled bipod and a long scope.' },
   { id: 'flechette_bullpup', weapon: 'flechette', name: 'Bullpup Carbine', rarity: 'rare',
     sw: ['#b8a878', '#3a342a'], build: buildBullpupCarbine,
