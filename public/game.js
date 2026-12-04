@@ -77087,7 +77087,7 @@ function startInspect() {
   model._inspectMode = true;
   model._reloadStart = Date.now();
   { const own = _skinOwnsInspect(_activeModelSkin[id]), len = model._secretInspect?.triggered ? (model._secretInspect.duration || 3400) : INSPECT_MS;
-    model._reloadDur = own ? len : Math.max(INSPECT_MIN_MS, len); }   // (the 4 s floor is for the roll; a skin's own inspect keeps its own length)
+    model._reloadDur = (_sheetInspect(id) && !model._secretInspect?.triggered) ? _sheetInspect(id) : own ? len : Math.max(INSPECT_MIN_MS, len); }   // (the 4 s floor is for the roll; a skin's own inspect keeps its own length)
   void 0;   // (never shorter than the roll)
   const ctx = getAudioCtx();
   if (ctx) {
@@ -79012,6 +79012,8 @@ function _skinOwnsInspect(skin) {
   try { const fx = SKIN_FX[skin.id]; own = !!(fx && (fx.inspectOwnRoll || fx.inspect || fx.inspectMs)) || (typeof skin.build === 'function' && /_inspectMode/.test(Function.prototype.toString.call(skin.build))); } catch (e) {}
   return _ownInspectCache[skin.id] = own;
 }
+// An inspect drawn off one of Andy's sheets (sheet-anims.js): its length in ms for a gun that has one, 0 otherwise (a skin with an inspect of its own keeps its own).
+function _sheetInspect(id) { return (window.SHEET_INSPECT && window.SHEET_INSPECT[id] && !_skinOwnsInspect(_activeModelSkin[id])) ? window.SHEET_INSPECT[id] : 0; }
 function _inspectRoll(sec) {
   const K = INSPECT_ROLL_KEYS;
   if (!(sec > 0) || sec >= K[K.length - 1][0]) return 0;
@@ -79183,7 +79185,7 @@ function updateReloadAnim() {
   }
   if (!model._homePos) model._homePos = model.position.clone();
   if (H && H.hideFront) H.front.visible = true;   // the off hand comes in to work
-  if (H && !H.single && model._inspectMode) {      // an inspect is held in one hand, at the handle: the second hand is put away
+  if (H && !H.single && model._inspectMode && !_sheetInspect(WEAPONS[currentWeaponIdx]?.id)) {      // an inspect is held in one hand, at the handle: the second hand is put away
     if (!model._frontHid) { model._frontHid = true; model._frontWas = H.front.visible; }
     H.front.visible = false;
   }
@@ -79243,10 +79245,10 @@ function updateReloadAnim() {
     inspecting ? inspectTrack : ((skinReload && skinReload.keys) || (plan && plan.keys) || RELOAD_KEYS[id] || _RELOAD_DEFAULT), t);
   if (inspecting) {
     updateSecretInspect(model, t, P);
-    if (!_skinOwnsInspect(_activeModelSkin[id])) P.rz += _inspectRoll(t * model._reloadDur / 1000);   // the roll every inspect has (a skin with its own inspect plays just that)
+    if (!_skinOwnsInspect(_activeModelSkin[id]) && !_sheetInspect(id)) P.rz += _inspectRoll(t * model._reloadDur / 1000);   // the roll every inspect has (a skin with its own inspect plays just that)
     // Open whatever this weapon opens, out and back across the middle of the
     // look. Same channels the reload drives, so nothing special downstream.
-    const op = secretTrack || _skinFxFor(id)?.inspect || inspectTrackUsesAssembly(inspectTrack) ? null : inspectOpenPose(id);
+    const op = _sheetInspect(id) || secretTrack || _skinFxFor(id)?.inspect || inspectTrackUsesAssembly(inspectTrack) ? null : inspectOpenPose(id);
     if (op) {
       const w = t > 0.20 && t < 0.80 ? Math.sin((t - 0.20) / 0.60 * Math.PI) : 0;
       P.ax += op.ax * w; P.ay += op.ay * w; P.az += op.az * w;

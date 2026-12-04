@@ -50,6 +50,7 @@ FILES=(index.html game.js fission-disc.js radiation.js chat.js i18n.js three.min
 FILES+=(lobby-case.js boss-arsenal.js battle-simulator.js battle-simulator.css tether-weapons.js swap-portals.js vesper-textures.js nova-textures.js ember-textures.js)
 FILES+=(field-utility-rules.js field-utilities.js)
 FILES+=(voxel-core.js voxel-maps.js map-maker.html map-maker.js)   # the map maker (voxel maps)
+FILES+=(sheet-anims.js)   # the AK-20 / SG-8 animations off the sheets (index.html loads it)
 FILES+=(trench-map.js)   # the 10v10 map
 FILES+=(blockout-maps.js)   # Highland Ridge, Scrapyard
 FILES+=(v5-maps.js)   # V5 large-team blockouts
