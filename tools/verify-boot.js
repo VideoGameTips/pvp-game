@@ -17,6 +17,7 @@ const GAME = path.join(__dirname, '..', 'public', 'game.js');
 const src = fs.readFileSync(GAME, 'utf8');
 const THREE = require('../public/three.min.js');
 global.PVP_SHOP_CATALOG = require('../public/shop-catalog.js');
+global.PVP_SHOP_CATALOG.showArchivedSkins = true;   // keep checking the archived skins' models and equips
 global.PVP_DAMAGE_SYMBOLS = require('../public/damage-symbols.js');
 
 const noop = () => {};

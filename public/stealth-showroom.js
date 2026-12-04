@@ -82,6 +82,7 @@
     }
   },true);
   window.addEventListener('DOMContentLoaded',()=>{
-    for(const id of ['stealth-open-btn','stealth-login-btn'])document.getElementById(id)?.addEventListener('click',open);
+    const live=MODEL_SKINS.some(s=>s.series==='stealth'&&PVP_SHOP_CATALOG.skinLive(s.id));   // nothing to show while the series is archived
+    for(const id of ['stealth-open-btn','stealth-login-btn']){const b=document.getElementById(id);if(!b)continue;if(live)b.addEventListener('click',open);else b.style.display='none';}
   });
 })();

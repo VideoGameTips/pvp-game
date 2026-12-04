@@ -1416,6 +1416,10 @@ for (const m of MELEE_ITEMS) if (SKIN_ONLY_MELEE_IDS.has(m.id)) m.skinOnly = tru
 // is a repaint. Real skins live in MODEL_SKINS and replace the weapon with a
 // different OBJECT. This table stays so the equip plumbing keeps working, and so
 // a future skin that genuinely only needs a tint has somewhere to go.
+// 🗄️ Skins made before the Light 50 are archived (the owner's call; the list is in shop-catalog.js). Ownership is never
+// touched: they just leave the picker, the cases and the bundles, and a gun that was wearing one goes back to default.
+const skinIsLive = id => PVP_SHOP_CATALOG.skinLive(id);
+function dropArchivedEquips(map) { for (const k of Object.keys(map)) if (!skinIsLive(map[k])) delete map[k]; return map; }
 const BASIC_GUN_STAT_SKINS = [
   { id: 'stock', weapon: 'ak20', name: 'Stock', rarity: 'stock', sw: ['#282b33', '#b08964'],
     blurb: 'However it left the factory.', stats: {} },
@@ -1435,9 +1439,9 @@ const BASIC_MELEE_SKINS = [];
 
 
 const GUN_STAT_SKINS_BY_WEAPON = {};
-for (const s of BASIC_GUN_STAT_SKINS) (GUN_STAT_SKINS_BY_WEAPON[s.weapon] ||= []).push(s);
+for (const s of BASIC_GUN_STAT_SKINS) if (skinIsLive(s.id)) (GUN_STAT_SKINS_BY_WEAPON[s.weapon] ||= []).push(s);
 const MELEE_SKINS_BY_BASE = {};
-for (const s of BASIC_MELEE_SKINS) (MELEE_SKINS_BY_BASE[s.skinFor] ||= []).push(s);
+for (const s of BASIC_MELEE_SKINS) if (skinIsLive(s.id)) (MELEE_SKINS_BY_BASE[s.skinFor] ||= []).push(s);
 const GEN1_SKIN_DEFS = [
   ...BASIC_GUN_STAT_SKINS.filter(s => s.id !== 'stock'),
   ...BASIC_MELEE_SKINS,
@@ -1445,10 +1449,10 @@ const GEN1_SKIN_DEFS = [
 const GEN1_SKIN_BY_ID = Object.fromEntries(GEN1_SKIN_DEFS.map(s => [s.id, s]));
 
 let equippedGunStatSkins = (() => {
-  try { return JSON.parse(localStorage.getItem('pvp_gun_stat_skins') || '{}') || {}; } catch (e) { return {}; }
+  try { return dropArchivedEquips(JSON.parse(localStorage.getItem('pvp_gun_stat_skins') || '{}') || {}); } catch (e) { return {}; }
 })();
 let equippedMeleeSkins = (() => {
-  try { return JSON.parse(localStorage.getItem('pvp_melee_skins') || '{}') || {}; } catch (e) { return {}; }
+  try { return dropArchivedEquips(JSON.parse(localStorage.getItem('pvp_melee_skins') || '{}') || {}); } catch (e) { return {}; }
 })();
 function saveSkinEquips() {
   try { localStorage.setItem('pvp_gun_stat_skins', JSON.stringify(equippedGunStatSkins)); } catch (e) {}
@@ -72613,7 +72617,7 @@ function refreshLegendSkins() {
   } catch (e) {}
 }
 const MODEL_SKINS_BY_WEAPON = {};
-for (const ms of MODEL_SKINS) (MODEL_SKINS_BY_WEAPON[ms.weapon] ||= []).push(ms);
+for (const ms of MODEL_SKINS) if (skinIsLive(ms.id)) (MODEL_SKINS_BY_WEAPON[ms.weapon] ||= []).push(ms);
 
 // The realistic military model skins (AK-47 through M2 Flamethrower) are
 // gated behind Gen 1 cases, unlike the rest of MODEL_SKINS which stay free.
@@ -72730,6 +72734,7 @@ let equippedModelSkins = (() => {
     return eq;
   } catch (e) { return {}; }
 })();
+dropArchivedEquips(equippedModelSkins);
 const _baseWeaponModels = {};
 // What the equipped model skin does to the rounds, by weapon. Empty for every
 // skin that only changes the object in your hands, which is most of them.
@@ -72819,6 +72824,7 @@ function applyModelSkin(weaponId) {
   if (idx === currentWeaponIdx && isADS) setWeaponADSPos(true);
 }
 function setModelSkin(weaponId, skinId) {
+  if (!skinIsLive(skinId)) skinId = null;
   if (skinId) equippedModelSkins[weaponId] = skinId;
   else delete equippedModelSkins[weaponId];
   try { localStorage.setItem('pvp_model_skins', JSON.stringify(equippedModelSkins)); } catch (e) {}
@@ -75642,7 +75648,7 @@ const MELEE_MODEL_SKINS = [
     equip: 'inflate', equipMs: 1000, equipSfx: ['inflate', 'squeak'] },
 ];
 const MELEE_MODEL_SKINS_BY_BASE = {};
-for (const ms of MELEE_MODEL_SKINS) (MELEE_MODEL_SKINS_BY_BASE[ms.melee] ||= []).push(ms);
+for (const ms of MELEE_MODEL_SKINS) if (skinIsLive(ms.id)) (MELEE_MODEL_SKINS_BY_BASE[ms.melee] ||= []).push(ms);
 // Guns first, then melee — the same order the case's reel and its counter use.
 const GEN2_SKIN_DEFS = [
   ...MODEL_SKINS.filter(s => GEN2_MODEL_SKIN_IDS.has(s.id)),
@@ -75655,6 +75661,7 @@ const GEN3_SKIN_DEFS = [...MODEL_SKINS.filter(s => GEN3_MODEL_SKIN_IDS.has(s.id)
 let equippedMeleeModelSkins = (() => {
   try { return JSON.parse(localStorage.getItem('pvp_melee_model_skins')) || {}; } catch (e) { return {}; }
 })();
+dropArchivedEquips(equippedMeleeModelSkins);
 const _baseMeleeModels = {};
 
 function applyMeleeModelSkin(baseId) {
@@ -75697,6 +75704,7 @@ function applyMeleeModelSkin(baseId) {
   if (wasVisible) ensureHeldWrap(next);
 }
 function setMeleeModelSkin(baseId, skinId) {
+  if (!skinIsLive(skinId)) skinId = null;
   if (skinId) equippedMeleeModelSkins[baseId] = skinId;
   else delete equippedMeleeModelSkins[baseId];
   try { localStorage.setItem('pvp_melee_model_skins', JSON.stringify(equippedMeleeModelSkins)); } catch (e) {}
@@ -76050,12 +76058,13 @@ const SUPPORT_MODEL_SKINS = [
     equip: 'unfold', equipMs: 950, equipSfx: ['fold', 'click'] },
 ];
 const SUPPORT_MODEL_SKINS_BY_BASE = {};
-for (const ms of SUPPORT_MODEL_SKINS) (SUPPORT_MODEL_SKINS_BY_BASE[ms.support] ||= []).push(ms);
+for (const ms of SUPPORT_MODEL_SKINS) if (skinIsLive(ms.id)) (SUPPORT_MODEL_SKINS_BY_BASE[ms.support] ||= []).push(ms);
 for (const ms of SUPPORT_MODEL_SKINS) if (GEN2_SUPPORT_MODEL_SKIN_IDS.has(ms.id)) { GEN2_SKIN_DEFS.push(ms); GEN2_SKIN_BY_ID[ms.id] = ms; }   // utilities after melee in the case's reel and counter
 GEN3_SKIN_DEFS.push(...SUPPORT_MODEL_SKINS.filter(s=>GEN3_SUPPORT_MODEL_SKIN_IDS.has(s.id)));
 let equippedSupportModelSkins = (() => {
   try { return JSON.parse(localStorage.getItem('pvp_support_model_skins')) || {}; } catch (e) { return {}; }
 })();
+dropArchivedEquips(equippedSupportModelSkins);
 const _baseSupportModels = {};
 function applySupportModelSkin(baseId) {
   const idx = SUPPORT_ITEMS.findIndex(m => m.id === baseId);
@@ -76093,6 +76102,7 @@ function applySupportModelSkin(baseId) {
   if (wasVisible) ensureHeldWrap(next);
 }
 function setSupportModelSkin(baseId, skinId) {
+  if (!skinIsLive(skinId)) skinId = null;
   if (skinId) equippedSupportModelSkins[baseId] = skinId;
   else delete equippedSupportModelSkins[baseId];
   try { localStorage.setItem('pvp_support_model_skins', JSON.stringify(equippedSupportModelSkins)); } catch (e) {}
@@ -86625,7 +86635,7 @@ socket.on('ffaProgress', data => {
 socket.on('towerSkinUnlocked', data => {
   if (!currentUser || !data) return;
   if (Array.isArray(data.skinInventory)) currentUser.skinInventory = data.skinInventory;
-  if (data.isNew) {
+  if (data.isNew && skinIsLive(data.skinId)) {
     pushFeedLine('🧟 ZOMBIE TOWER ESCAPED — new skin unlocked', 'Equip it in the weapon skins panel', '#9fd07a', false);
     try { playEquipSound('fireup'); } catch (e) {}
   }
@@ -97434,7 +97444,7 @@ function renderShopBundles(body) {
     card.className='shop-bundle';
     card.innerHTML = `
       <canvas class="bundle-art" width="640" height="300" aria-label="${b.name} weapon case"></canvas>
-      <h3>${b.name}</h3><p class="catalog-status">${b.items.length} WEAPONS / ${b.skins.length} SKIN</p>
+      <h3>${b.name}</h3><p class="catalog-status">${b.items.length} WEAPONS${b.skins.length?' / '+b.skins.length+' SKIN':''}</p>
       <div class="bundle-contents">${b.items.map(id=>'<button data-inspect-id="'+id+'" aria-label="Inspect '+weaponDisplayName(id)+'">'+weaponDisplayName(id)+(isOwned(id)?' / OWNED':'')+'</button>').join('')}</div>
       <div class="bundle-skins">${b.skins.map(id=>'<img data-catalog-skin="'+id+'" alt="'+catalogSkin(id)?.name+'"><span>'+catalogSkin(id)?.name+(ownsSkin(id)?' / OWNED':'')+'</span>').join('')}</div>
       <p class="catalog-status">${ownedCt}/${b.items.length} weapons owned${totalSum>b.price?' / save '+catalogPrice(totalSum-b.price):''}</p>
@@ -100342,7 +100352,8 @@ function updateLobbyServices(){
   if(!group._shopDisplay && Math.hypot(camera.position.x+21,camera.position.z-21)<16){
     group._shopDisplay=true;
     ['pizza','soda','waffle'].forEach((kind,i)=>{
-      const x=-24+i*3,model=buildSnackSkin(kind);model.position.set(x,1.6,22.9);model.rotation.set(0,Math.PI/2,0);model.scale.setScalar(2);group.add(model);
+      const x=-24+i*3,model=skinIsLive(['shorty_pizza','machine_pistol_soda','sg8_waffle'][i])?buildSnackSkin(kind):null;
+      if(model){model.position.set(x,1.6,22.9);model.rotation.set(0,Math.PI/2,0);model.scale.setScalar(2);group.add(model);}
       const plinth=new THREE.Mesh(new THREE.BoxGeometry(1.8,.2,.7),new THREE.MeshPhongMaterial({color:0x32483b}));plinth.position.set(x,1.37,22.9);group.add(plinth);
       const cv=document.createElement('canvas');drawBundleArt(cv,BUNDLES.find(b=>b.id===['pizza_party','soda_rush','breakfast'][i]));
       const texture=new THREE.CanvasTexture(cv);texture.colorSpace=THREE.SRGBColorSpace;
@@ -100493,14 +100504,14 @@ async function buyBundle(bundleId) {
   const missingSkins=b.skins.filter(id=>!ownsSkin(id));
   if (!remaining.length && !missingSkins.length) { alert('You already own every item and skin in this bundle!'); return false; }
   if ((currentUser.credits ?? 0) < b.price) { alert(`Not enough donuts.\nBundle costs ${money(b.price)} · You have ${currentUser.credits ?? 0}`); return false; }
-  if (!await uiConfirm('Unlock '+b.name+' for '+catalogPrice(b.price)+'?\n\nWeapons: '+b.items.map(weaponDisplayName).join(', ')+'\nSkins: '+b.skins.map(id=>catalogSkin(id)?.name||id).join(', ')+'\nNew weapons: '+remaining.length+' / New skins: '+missingSkins.length)) return false;
+  if (!await uiConfirm('Unlock '+b.name+' for '+catalogPrice(b.price)+'?\n\nWeapons: '+b.items.map(weaponDisplayName).join(', ')+''+(b.skins.length?'\nSkins: '+b.skins.map(id=>catalogSkin(id)?.name||id).join(', '):'')+'\nNew weapons: '+remaining.length+' / New skins: '+missingSkins.length)) return false;
   const r = await authRequest('/shop/buy-bundle', { username: currentUser.username, password: currentUser.password, bundleId });
   if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
   currentUser.purchased = r.purchased || currentUser.purchased;
   currentUser.skinInventory=r.skinInventory || currentUser.skinInventory;
   currentUser.credits = r.credits ?? currentUser.credits;
   updateUserInfoBar();
-  alert('Unlocked '+(r.added?.length||0)+' weapons and '+(r.addedSkins?.length||0)+' skins. Balance: '+currentUser.credits+' donuts');
+  alert('Unlocked '+(r.added?.length||0)+' weapons'+(r.addedSkins?.length?' and '+r.addedSkins.length+' skins':'')+'. Balance: '+currentUser.credits+' donuts');
   return true;
 }
 
@@ -100533,7 +100544,8 @@ function skinIsArchived(s) {
     : s.skinFor ? (MELEE_ITEMS.find(m => m.id === s.skinFor) || WEAPONS.find(w => w.id === s.skinFor)) : null;
   return !!(it && it.archived);
 }
-const skinShown = s => !skinIsArchived(s) || !!currentUser?.isAdmin;
+const skinShown = s => skinIsLive(s.id) && (!skinIsArchived(s) || !!currentUser?.isAdmin);
+const CASE_CLOSED_TEXT = 'This case is closed: its skins are archived. Unopened cases are kept.';
 
 const CLIENT_SKIN_CASES = {
   gen1_basic: { name: 'Skin Case Gen 1', shortName: 'GEN 1', cost: SKIN_CASE_GEN1_COST, defs: () => GEN1_SKIN_DEFS.filter(skinShown), accent: '#88ccff' },
@@ -100553,6 +100565,7 @@ function skinDefById(skinId) {
 async function buySkinCase(caseId = 'gen1_basic') {
   if (!currentUser) { alert('Log in first.'); return false; }
   const c = skinCaseDef(caseId);
+  if (!c.defs().length) { alert(CASE_CLOSED_TEXT); return false; }
   if (!currentUser.isAdmin) {                              // a case never deals a skin you already have, so never sell one you cannot use
     const defs = c.defs(), owned = ownedSkinIds(), missing = defs.filter(s => !owned.has(s.id)).length;
     if (defs.length && !missing) { alert(`You already own every skin in this ${c.name}.`); return false; }
@@ -100580,6 +100593,7 @@ async function openSkinCase(caseId = 'gen1_basic') {
   if (!inLobby) { alert('Open skin cases in The Nexus. It is more dramatic there.'); return false; }
   const c = skinCaseDef(caseId);
   const defs = c.defs();
+  if (!defs.length) { alert(CASE_CLOSED_TEXT); return false; }
   const count = currentUser.isAdmin ? 99 : (currentUser.skinCasePacks?.[caseId] || 0);
   if (count <= 0) { alert(`No unopened ${c.name}s. Buy one for ${money(c.cost)}.`); return false; }
   if (!currentUser.isAdmin && defs.length && defs.every(s => ownedSkinIds().has(s.id))) { alert(`You already own every skin in this ${c.name}, so it has nothing left to give you. Your case is kept.`); return false; }
@@ -100616,7 +100630,9 @@ function showSkinCaseOpening(skinId, duplicate, caseId = 'gen1_basic') {
   // A skin with an entrance is worth seeing immediately, so the reveal offers
   // to put it on. Only for a new pull, and only for one we know how to equip.
   const canEquip = !duplicate && !!(skin.weapon || skin.melee || skin.support);
-  const roll = [...c.defs()].sort(() => Math.random() - 0.5).slice(0, 9);
+  const pool = c.defs().length ? c.defs() : [skin];
+  const roll = [...pool].sort(() => Math.random() - 0.5).slice(0, 9);
+  while (roll.length < 9) roll.push(pool[roll.length % pool.length]);      // a case with only a few skins left still spins a full reel
   roll.push(skin);
   const old = document.getElementById('skin-case-opening');
   if (old) old.remove();
@@ -101386,10 +101402,10 @@ function openWeaponSkinsPanel() {
     </div>`;
   const basicCaseSection = () => {
     const unopened = currentUser?.isAdmin ? 99 : (currentUser?.skinCasePacks?.gen1_basic || 0);
-    const ownedCount = ownedSkinCountFor(GEN1_SKIN_DEFS);
+    const gen1Live = skinCaseDef('gen1_basic').defs(), ownedCount = ownedSkinCountFor(gen1Live);
     const gunRows = Object.entries(GUN_STAT_SKINS_BY_WEAPON).map(([wid, skins]) => {
       const w = WEAPONS.find(x => x.id === wid);
-      if (!w || (w.archived && !currentUser?.isAdmin)) return '';
+      if (!w || (w.archived && !currentUser?.isAdmin) || !skins.some(s => s.id !== 'stock')) return '';
       const on = equippedGunStatSkins[wid] || 'stock';
       return `<div style="margin-top:12px;">
         <div style="font-size:11px;letter-spacing:2px;color:#99ccff;margin-bottom:6px;">${w.name.toUpperCase()} STAT SKINS</div>
@@ -101428,7 +101444,7 @@ function openWeaponSkinsPanel() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div style="font-size:14px;letter-spacing:2px;color:#88ccff;">📦 SKIN CASE GEN 1</div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
-          <div style="font-size:10px;color:#88ff99;letter-spacing:1px;">${ownedCount}/${GEN1_SKIN_DEFS.length} SKINS · ${unopened} CASES</div>
+          <div style="font-size:10px;color:#88ff99;letter-spacing:1px;">${ownedCount}/${gen1Live.length} SKINS · ${unopened} CASES</div>
           <button id="open-skin-case-gen1" ${unopened<=0?'disabled':''} style="padding:6px 10px;background:${unopened>0?'#183824':'#222'};color:${unopened>0?'#88ff99':'#666'};border:1px solid ${unopened>0?'#66ff99':'#444'};border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:${unopened>0?'pointer':'not-allowed'};">OPEN</button>
           <button id="buy-skin-case-gen1" style="padding:6px 10px;background:#182438;color:#88ccff;border:1px solid #66aaff;border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:pointer;">BUY · ${money(SKIN_CASE_GEN1_COST)}</button>
         </div>
@@ -101440,6 +101456,7 @@ function openWeaponSkinsPanel() {
     </div>`;
   };
   const gen3CaseSection = () => {
+    if (!skinCaseDef('gen3_clockwork').defs().length) return '';      // closed: everything in it is archived
     const unopened = currentUser?.isAdmin ? 99 : (currentUser?.skinCasePacks?.gen3_clockwork || 0);
     const ownedCount = ownedSkinCountFor(GEN3_SKIN_DEFS);
     return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
@@ -101455,6 +101472,7 @@ function openWeaponSkinsPanel() {
     </div>`;
   };
   const gen2CaseSection = () => {
+    if (!skinCaseDef('gen2_entrances').defs().length) return '';
     const unopened = currentUser?.isAdmin ? 99 : (currentUser?.skinCasePacks?.gen2_entrances || 0);
     const ownedCount = ownedSkinCountFor(GEN2_SKIN_DEFS);
     return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
@@ -101638,7 +101656,9 @@ function openWeaponSkinsPanel() {
     });
   });
   document.getElementById('ws-close').addEventListener('click', () => {panel._skinPreviewCleanup?.();panel.style.display = 'none';});
-  panel.querySelector('#ws-stealth-open').onclick = () => PVE_STEALTH_SHOWROOM.open();
+  const stealthBtn = panel.querySelector('#ws-stealth-open');
+  stealthBtn.onclick = () => PVE_STEALTH_SHOWROOM.open();
+  if (!MODEL_SKINS.some(m => m.series === 'stealth' && skinIsLive(m.id))) stealthBtn.style.visibility = 'hidden';
   hydrateSkinPicker(panel);
   panel.scrollTop=previousScroll;
 }

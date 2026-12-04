@@ -108,7 +108,70 @@
       costs[id]=weaponPrices[id] ?? Math.max(band.min,Math.min(band.max,Math.round(costs[id]*factor/50)*50));
     }
   }
-  const catalog={bundles,price,tiers,category,rebalance,exclusiveSkins:['shorty_pizza','machine_pistol_soda','sg8_waffle']};
+  // 🗄️ The owner's call: every skin made before the Light 50 is ARCHIVED. Not deleted: the models stay in the code and
+  // whoever owns one keeps it on the account. An archived skin leaves the picker, the cases and the bundles, and anyone
+  // wearing one sees the default gun. A skin made from now on is NOT in this list, so it is live without doing anything.
+  // To bring one back, take its id out. (Read by both public/game.js and server.js.)
+  const archivedSkins=new Set(`
+    revolver_broken_promise srx_railbreaker ak20_phantom_protocol minigun_iron_tempest revolver_blackbox javelin_ghost_lance p90_zero_recoil p90_nullspace
+    rpg_leviathan revolver_crown_of_thorns lever_afterimage srx_glass_cathedral revolver_sixth_dimension sg8_twin_paradox crossbow_axiom
+    srx_dead_frequency hand_cannon_hourglass ak20_paper_kingdom rpg_false_sun flamethrower_dragons_maw revolver_deadeye crossbow_permafrost
+    m1_garand_thunderclap amr_event_horizon minigun_iron_behemoth revolver_relic_six ak20_crimson_eclipse srx_frostfall_sovereign rpg_cardboard_calamity
+    minigun_budget_cuts revolver_banana_split ak20_missing_texture throwing_knives_moms_slipper hand_cannon_certified_brick ak20_carrot47
+    srx_french_warfare flamethrower_moms_hair_dryer railgun_aa_battery crossbow_office_supplies rpg_plunger_launcher revolver_finger_guns
+    boombow_coat_hanger amr_long_boi burst_trident_protocol swap_gun_paradox p90_megalodon pistol_stealth_cipher ak20_stealth_ghostline
+    srx_stealth_longwatch shorty_pizza machine_pistol_soda sg8_waffle aug ak20_twin_barrel ak20_swarm_rifle ak20_nerf_elite ak20_field_radio
+    gl_water_balloon pistol_spy pistol_fart_gun pistol_blaster sg8_leaf_blower sg8_singularity burst_staple_gun minigun_salad_spinner revolver_cap_gun
+    mp40_hair_dryer air_rifle_bike_pump arc_rifle_jumper_cables vector_label_maker vector_bubble_blaster srx_telescope nail_gun_factory_override
+    nail_gun_hot_glue rpd_sewing_machine deagle_banana glock18_water_pistol m1911_hair_brush mg42_accordion rpg_carrot rpg_nuke grenade_launcher_hacker
+    rpg_water_balloon rpg_bazooka bazooka_tuba barrett_pressure_washer sawed_off_salt_pepper crossbow_ruler_band mauser_broom flare_party_popper
+    taser_hand_mixer hkmp7_power_drill five_seven_soap garand_hockey_stick m1_garand_paradox m1_garand_iron_express potato_cannon_crisp_tube
+    foam_cannon_extinguisher paintball_blackout paintball_gumball harpoon_selfie_stick flamethrower_bbq_lighter hand_cannon_megaphone boomstick_binoculars
+    dart_gun_milkshake signal_pistol_bike_horn shorty_hair_clippers machine_pistol_uzi machine_pistol_tape_gun railgun_crimson_protocol railgun_oblivion
+    sawed_off_baguette freeze_gun_lava_lamp cycler_smartphone machine_pistol_money_gun mk44_keytar amr_pool_net amr_cerberus laser_pointer_flashlight
+    duelist_candlestick duelist_checkmate gau19_pipe_organ m134_lawn_sprinkler auto_revolver_rotary_phone auto_revolver_machine snub_revolver_egg_timer
+    boombow_harp glassmaker_squeegee machine_revolver_projector painter_beam_roller seismic_pogo_stick traffic_stop_sign switchblade_pocket_knife
+    frost_blaster_window_ac ak20_ak47_wood burst_m4a1 ak20_aks74u burst_scar_h m4a1_arena_hk416 m1_garand_fal srx_m24 flechette_bullpup vector_mp5
+    rpd_m249 lever_remembrance lever_winchester94 pistol_hacker pistol_electron rpg_black_hole srx_absolute_zero sg8_tectonic revolver_shatterpoint
+    machine_pistol_overclocked hand_cannon_iron_judge hand_cannon_broadside sawed_off_double_trouble sawed_off_classic_shorty grenade_launcher_orbital
+    minigun_redline ak20_hacker revolver_midas pistol_frost ak20_xerror pistol_m9 sg8_remington870 srx_dragunov revolver_python revolver_sheriff
+    revolver_final_notice vector_crimson grenade_launcher_mgl grenade_launcher_industrial grenade_launcher_sandstorm flamethrower_m2 ak20_emoticon
+    pistol_emoticon srx_emoticon sg8_emoticon minigun_emoticon ak20_hyperspace pistol_origami xm7_bricks ak20_cyberpunk srx_cyberpunk sg8_iron_maiden
+    sg8_cyberpunk vector_cyberpunk pistol_cyberpunk mp40_cyberpunk revolver_cyberpunk srx_8bit ak20_8bit sg8_8bit revolver_8bit vector_8bit sg8_portal
+    p90_quantum_scanner vector_brick_labeler firework_showman freeze_hyperslush railgun_portal_detector shorty_buzzdraw shorty_outlaw snub_gunslinger
+    ak20_legend pistol_legend sg8_legend srx_legend vector_legend boombow_legend storm_bloom_plasma_globe cyroclasm_snow_globe p90_rubiks_cube
+    railgun_tuning_fork desert_eagle_flintlock taser_jacobs_ladder flamethrower_dragon_lantern grenade_launcher_cuckoo minigun_ceiling_fan
+    rpg_siegebreaker javelin_katyusha javelin_thunderbird p90_ppsh41 minigun_stormwing railgun_penteract chain_gun_clockwork_dragon ak20_breach_protocol
+    crossbow_mousetrap lever_trombone mp40_typewriter sg8_accordion javelin_launcher_umbrella throwing_knives_legend ak20_blueprint deagle_glitch
+    harpoon_octopus boombow_gravity_end throwing_knives_house_of_cards crossbow_fracture srx_point_of_no_return crossbow_seraphim revolver_clockbreaker
+    minigun_puppetmaster minigun_hungry_garden javelin_origami_emperor ak20_glitched_reality crossbow_widowmaker vector_glitch_exe vector_neon_anarchy
+    vector_deadlock m1_garand_clockwork_requiem crossbow_chronos_engine mauser_phantom_circuit ak20_phoenix_reign flamethrower_disco_inferno p90_ironclad
+    sg8_abyssal_sovereign lever_classic_garand plasma_carbine_fishbowl coilgun_clockwork smart_smg_neon portal_launcher_constellation continuum_hypercube
+    continuum_ray_gun burst_cannon_phantom p90_neon_sign rpd_iron_centipede rpd_clockwork_belt railgun_constellation deagle_phantom paintball_fishbowl
+    shorty_8bit vector_portal ak20_rainbow revolver_donut ak20_donut rpg_donut machine_pistol_donut pistol_donut sg8_donut srx_donut vector_donut
+    grenade_launcher_donut minigun_donut mp40_donut deagle_donut shorty_donut cycler_walkie_talkie lancer_fencing_foil arc_torrent_cord_reel
+    mortar_rifle_mailing_tube prism_launcher_kaleidoscope shockwave_launcher_boombox twin_ar_toaster storm_cannon_vacuum sticker_blaster_hole_punch
+    swarm_rifle_bee_smoker chain_gun_pepper_mill gunslinger_confetti javelin_launcher_champagne akimbo_1911 akimbo_micro_uzi akimbo_water_pistols
+    akimbo_staplers akimbo_apex akimbo_bananas scythe_bloodstorm chain_hammer_bonebreaker katana_glass_fang katana_fractured_reality scythe_deaths_head
+    katana_school_supplies sledge_bonk_stick riot_shield_nope combat_axe_guillotine knife_mirror_dimension scythe_soul_harvester katana_event_horizon
+    katana_tape_measure knife_floss nunchucks_sausage sledge_plunger fire_axe_guitar chainsaw_toothbrush knife_hammer_sickle chainsaw_newspaper
+    chainsaw_iron_jaws sledge_foundry riot_shield_bin_lid crowbar_candy_cane bat_pool_noodle fists_oven_mitts fists_limitless knife_twin spear_hollow_king
+    spear_trident fists_one_fist spear_pool_cue frying_pan_fly_swatter katana_umbrella_sword screwdriver_pencil lightsabre_fluoro_tube
+    titan_hammer_inflatable vampire_blade_ketchup sabre_backscratcher baguette_newspaper umbrella_satellite_dish yoyo_tea_bag combat_axe_pizza_cutter
+    shock_baton_tv_remote volt_whip_fairy_lights gravity_hammer_tenderizer phase_blade_toy_sword karambit_can_opener bayonet_toothpick
+    tomahawk_ice_scraper ots04_nail_file garrote_charger_cable knife_hyperspace knife_butterfly katana_laser combat_axe_frost combat_axe_hacker
+    knife_legend katana_legend bat_legend knife_singularity katana_sakura lightsabre_singularity katana_thunder katana_tidal_fang knife_balloon
+    bat_inflatable frying_pan_pizza_cutter shock_baton_thunder katana_donut spear_thunder sabre_balloon frag_tactical_quack moon_mine_tactical_potato
+    freeze_ray_refrigerator medkit_band_aid freeze_ray_absolute_zero frag_pineapple frag_disco black_hole_sputnik frag_spider frag_stopwatch frag_hacker
+    smoke_kettle medkit_tablet medkit_laptop medkit_pizza stim_juice blink_eightball mine_whoopee adrenaline_energy_drink satchel_gift_bag
+    grapple_fishing_rod moon_mine_eclipse ak20_tracking_ar pistol_darker_handgun pistol_slightly_bluish revolver_rusty_cylinder ak20_cardboard_wrap
+    ak20_midnight_oil sg8_duck_tape sg8_confetti_shells srx_laser_pointer_taped paintball_moldy_green flamethrower_water_thrower crossbow_pool_noodle
+    minigun_arcade_cabinet rpg_soda_bottle knife_dental_floss
+  `.trim().split(/\s+/));
+  for(const b of bundles)b.skins=b.skins.filter(id=>!archivedSkins.has(id));
+  const catalog={bundles,price,tiers,category,rebalance,exclusiveSkins:['shorty_pizza','machine_pistol_soda','sg8_waffle'],archivedSkins,
+    showArchivedSkins:false,                                  // tools/verify-boot.js turns this on to keep checking the old models
+    skinLive(id){return !id||this.showArchivedSkins||!archivedSkins.has(id);}};
   if(typeof module!=='undefined' && module.exports)module.exports=catalog;
   else root.PVP_SHOP_CATALOG=catalog;
 })(typeof globalThis!=='undefined'?globalThis:this);

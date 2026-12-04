@@ -895,6 +895,7 @@
     'DMG {n}': '伤害 {n}', 'MAG {n}': '弹匣 {n}', 'RANGE {n}': '射程 {n}', 'USES {n}': '次数 {n}',
     'HEAL {n}': '治疗 {n}', 'BLINK {n}': '闪现 {n}', '{n}/s': '{n}/秒', '{n} kills': '{n} 击杀', 'TRIAL {p}': '试用 {p}',
     'Log in first.': '请先登录。',
+    'This case is closed: its skins are archived. Unopened cases are kept.': '这个皮肤箱已关闭：里面的皮肤已封存。没开的箱子会保留。',
     'Please log in first.': '请先登录。',
     'That item is not purchasable.': '这个物品不能购买。',
     'Not enough donuts.\nNeed {a} · You have {b}': '甜甜圈不够。\n需要 {a} · 你有 {b}',

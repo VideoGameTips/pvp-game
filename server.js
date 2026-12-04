@@ -566,10 +566,14 @@ const ARCHIVED_SKIN_IDS = new Set([
   'shock_baton_tv_remote', 'volt_whip_fairy_lights', 'gravity_hammer_tenderizer', 'phase_blade_toy_sword',
   'lightsabre_singularity', 'shock_baton_thunder',
 ]);
+// A case only deals skins that are still on sale: not a skin of an archived weapon, and not one of the archived old skins
+// (public/shop-catalog.js). A case left with nothing in it is closed; unopened ones stay on the account.
+const skinOnSale = id => !ARCHIVED_SKIN_IDS.has(id) && require('./public/shop-catalog.js').skinLive(id);
+const CASE_CLOSED_TEXT = 'This case is closed: its skins are archived. Unopened cases are kept.';
 const SKIN_CASES = {
-  gen1_basic: { cost: SKIN_CASE_GEN1_COST, pool: GEN1_SKIN_IDS.filter(id => !ARCHIVED_SKIN_IDS.has(id)) },
-  gen2_entrances: { cost: SKIN_CASE_GEN2_COST, pool: GEN2_SKIN_IDS.filter(id => !ARCHIVED_SKIN_IDS.has(id)), weights: GEN2_SKIN_WEIGHTS },
-  gen3_clockwork: { cost: SKIN_CASE_GEN3_COST, pool: GEN3_SKIN_IDS.filter(id => !ARCHIVED_SKIN_IDS.has(id)), weights: GEN3_SKIN_WEIGHTS },
+  gen1_basic: { cost: SKIN_CASE_GEN1_COST, pool: GEN1_SKIN_IDS.filter(skinOnSale) },
+  gen2_entrances: { cost: SKIN_CASE_GEN2_COST, pool: GEN2_SKIN_IDS.filter(skinOnSale), weights: GEN2_SKIN_WEIGHTS },
+  gen3_clockwork: { cost: SKIN_CASE_GEN3_COST, pool: GEN3_SKIN_IDS.filter(skinOnSale), weights: GEN3_SKIN_WEIGHTS },
 };
 for (const id of Object.keys(WEAPON_COSTS)) {
   if (WEAPON_COSTS[id] > 0) WEAPON_COSTS[id] *= P2W_ITEM_IDS.has(id) ? WEAPON_PRICE_MULT : NORMAL_WEAPON_PRICE_MULT;
@@ -1441,6 +1445,7 @@ app.post('/shop/buy-skin-case', (req, res) => {
   ensureShopFields(u);
   const skinCase = SKIN_CASES[caseId];
   if (!skinCase) return res.status(404).json({ error: 'unknown skin case' });
+  if (!skinCase.pool.length) return res.status(409).json({ error: CASE_CLOSED_TEXT, skinCasePacks: u.skinCasePacks, skinInventory: u.skinInventory });
   // A case never deals a skin you already own, so never sell one that could not give you anything new:
   // none left to win, or already as many unopened cases as skins still missing.
   const missingNow = skinCase.pool.filter(id => !u.skinInventory.includes(id)).length;
@@ -1465,6 +1470,7 @@ app.post('/shop/open-skin-case', (req, res) => {
   if ((u.skinCasePacks[caseId] || 0) <= 0) {
     return res.status(402).json({ error: 'no unopened cases', skinCasePacks: u.skinCasePacks, skinInventory: u.skinInventory });
   }
+  if (!skinCase.pool.length) return res.status(409).json({ error: CASE_CLOSED_TEXT, skinCasePacks: u.skinCasePacks, skinInventory: u.skinInventory });
   const missing = skinCase.pool.filter(id => !u.skinInventory.includes(id));
   if (!missing.length) {                                   // nothing new left: never deal a duplicate, and keep the case
     return res.status(409).json({ error: 'You already own every skin in this case, so it has nothing left to give you. Your case is kept.', skinCasePacks: u.skinCasePacks, skinInventory: u.skinInventory });
