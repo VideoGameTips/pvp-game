@@ -56059,16 +56059,17 @@ function updateSlideFx() {
   if (live) requestAnimationFrame(updateSlideFx);
 }
 
-// JUMP, the Roblox jump off the sheet: bend, push, arms thrown up in a V that stays up in the air (legs tucking at the top and
-// reaching down on the way down), then a crouch on contact and back up. `arm` is how far out from hanging the upper arm swings, `fore` the
-// further turn of the forearm, `tip` forward (-) or back, `bend` the elbow forward.
+// JUMP, arms straight up, off Andy's sheet: a quick crouch, both arms swung up past the front to straight overhead and held there
+// through the air with the legs straight and together, then a crouch on contact and back up. (Not the old arms-out V, which the sheet
+// calls the jumping jack.) `tip` is the upper arm's swing forward (-) from hanging, so -3.1 is straight up; `arm` how far it leans out;
+// `fore` the forearm's further lean; `bend` the elbow; `lift` raises the shoulder so the hands clear the head.
 const JUMP_POSES = {
-  bend: { hip: -0.55, knee: 1.05, sole: 0.00, arm: 0.95, fore: 0.15, tip: -0.15, bend: -0.55 },
-  push: { hip: -0.08, knee: 0.18, sole: 0.20, arm: 1.55, fore: 0.50, tip: -0.18, bend: -0.45 },
-  rise: { hip: -0.18, knee: 0.42, sole: 0.25, arm: 2.25, fore: 0.55, tip: -0.12, bend: -0.12 },
-  apex: { hip: -0.42, knee: 0.95, sole: 0.45, arm: 2.38, fore: 0.55, tip: -0.10, bend: -0.10 },
-  fall: { hip: -0.16, knee: 0.30, sole: 0.12, arm: 1.72, fore: 0.50, tip: -0.15, bend: -0.28 },
-  land: { hip: -0.68, knee: 1.30, sole: 0.00, arm: 1.12, fore: 0.10, tip: -0.22, bend: -0.50 },
+  bend: { hip: -0.80, knee: 1.55, sole: 0.00, arm: 0.22, fore: 0.00, tip: -0.35, bend: -0.30, lift: 0.00 },
+  push: { hip: -0.10, knee: 0.18, sole: 0.20, arm: 0.22, fore: 0.00, tip: -1.90, bend: -0.20, lift: 0.07 },
+  rise: { hip:  0.00, knee: 0.00, sole: 0.12, arm: 0.21, fore: 0.00, tip: -3.06, bend:  0.00, lift: 0.17 },
+  apex: { hip:  0.00, knee: 0.00, sole: 0.12, arm: 0.21, fore: 0.00, tip: -3.10, bend:  0.00, lift: 0.17 },
+  fall: { hip: -0.10, knee: 0.20, sole: 0.08, arm: 0.21, fore: 0.00, tip: -3.00, bend: -0.05, lift: 0.17 },
+  land: { hip: -0.85, knee: 1.65, sole: 0.00, arm: 0.20, fore: 0.00, tip: -0.35, bend: -0.35, lift: 0.00 },
 };
 const mixPose = (a, b, k) => { const out = {}; for (const key in a) out[key] = a[key] + (b[key] - a[key]) * k; return out; };
 // The pose in the air: `age` seconds since the feet left the floor, `vy` how fast the body is going up.
@@ -56164,7 +56165,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   else if (slideTarget < rig.slide) { rig.slide = Math.max(slideTarget, rig.slide - dt / SLIDE_OUT_S); rig.slideRising = false; }
   const slide = rig.slide;
   if (rig.jump === undefined) rig.jump = 0;
-  rig.jump += (clamp01(jumpTarget || 0) - rig.jump) * Math.min(1, dt * 12);
+  rig.jump += (clamp01(jumpTarget || 0) - rig.jump) * Math.min(1, dt * 22);     // (quick: the takeoff crouch and the landing squat are a tenth of a second each)
   const jump = rig.jump;
 
   // ── Landing absorb ────────────────────────────────────────────────────────
@@ -56446,7 +56447,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
   //   walking, running -- the V2 gaits (GAIT_WALK, GAIT_RUN): knees and elbows bend, arms swing against their own leg
   //   crouch  -- a low staggered stance: one straight leg forward, one back, the hips dropped between them (the feet planting below finds the height)
   //   slide   -- the V2 slide (SLIDE_POSES): legs out in front, lying back, a hand on the floor behind
-  //   jump    -- the Roblox jump (JUMP_POSES): arms up in a V while in the air, a crouch on landing
+  //   jump    -- JUMP_POSES: arms straight up while in the air, a crouch on landing
   // Something that needs two hands keeps them both on it through all of that (in a slide the free hand goes down to the floor). Something held in one
   // hand leaves the other free to swing, go up in a jump and balance a slide, and the hand holding it swings a little too until it is being used.
   const gP = (rig.phase + (rig.gaitOffset ?? 0)) / (Math.PI * 2);
@@ -56463,7 +56464,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
       hip = L(hip, crouchHip + step * stp, crc); knee = L(knee, 0, crc); sole = L(sole, 0, crc);
       if (SL) { hip = L(hip, SL['hip' + side], sw); knee = L(knee, SL['knee' + side], sw); sole = L(sole, SL['sole' + side], sw); }
       hip = L(hip, JUMP_POSES.land.hip, landing); knee = L(knee, JUMP_POSES.land.knee, landing); sole = L(sole, 0, landing);
-      const skew = i ? 0.08 : -0.08;                                             // (the two legs a hair apart in the air, so they read as two)
+      const skew = i ? 0.015 : -0.015;                                           // (the legs go up together, a hair apart so they read as two)
       hip = L(hip, air.hip + skew, jj); knee = L(knee, air.knee, jj); sole = L(sole, air.sole, jj);
       leg.rotation.x = hip;
       if (kn) kn.rotation.x = knee;
@@ -56472,7 +56473,9 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     const carry = rig.holdsGun ? rig.carry || 'two' : 'none';
     const using = Math.max(rk, clamp01((rig.aimHold || 0) * 2.5));                       // shooting, striking or reloading with it
     // A free arm: 0 is the support side (armL), 1 the weapon side. `mix` is how much of it the movement takes over from whatever the arm was doing.
+    rig.jumpLift = [0, 0];
     const freeArm = (i, mix) => {
+      rig.jumpLift[i] = air.lift * jj * mix;
       const arm = i ? rig.armR : rig.armL, elbow = i ? rig.elbowR : rig.elbowL, out = i ? 1 : -1, G = gaitSide[i];
       let a = G.arm * blend * (0.5 + 0.5 * gAmp), e = G.elbow * blend, z = out * (0.04 + 0.08 * rw) * blend, fore = 0;
       a = L(a, -0.25, crc); e = L(e, 0, crc);
@@ -56578,6 +56581,7 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
       if (child === rig.gearBody) child.rotation.x = stancePitch;
     }
   }
+  if (rig.jumpLift) { rig.armL.position.y += rig.jumpLift[0]; rig.armR.position.y += rig.jumpLift[1]; }   // (set from scratch above, every frame)
   if (slideHeadWeight > 0.001) clearSlideHead(rig, slideHeadWeight);
   if (SL) slideHand(mesh, rig, clamp01((sl - 0.4) / 0.6) * (1 - jump), rig.holdsGun && rig.carry !== 'fists' ? 1 - rk : 1, SUP);
   // Dust off the heels and sparks off the hand while a body is really sliding along (not for one standing still in the pose).
