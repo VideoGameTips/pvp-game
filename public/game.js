@@ -1026,6 +1026,56 @@ const WEAPONS = [
     mag: 24, reserve: 120, damage: 17, fireRate: 1000 / 18, preciseCadence: true, reloadTime: 1400,
     auto: true, pellets: 1, spread: 0.024, adsZoom: 52, bulletSpeed: 122, noReload: false, weight: 0.03,
     recoil: { up: 0.0078, side: 0.0050, climb: 0.115, max: 2.8, recover: 7, adsMult: 0.65 } },
+  // ── The conventional arsenal (twelve guns off one sheet) ──
+  { id: 'vanguard', name: 'Vanguard', type: 'Assault Rifle', slot: 'primary',
+    mag: 30, reserve: 120, damage: 32, fireRate: 100, preciseCadence: true, reloadTime: 2000,
+    auto: true, pellets: 1, spread: 0.0035, adsZoom: 44, bulletSpeed: 140, noReload: false, weight: 0.14,
+    recoil: { up: 0.0050, side: 0.0022, climb: 0.065, max: 1.7, recover: 9, adsMult: 0.55 } },
+  { id: 'sentinel', name: 'Sentinel', type: 'Marksman Rifle', slot: 'primary',
+    mag: 12, reserve: 48, damage: 85, fireRate: 1000 / 3, reloadTime: 2300,
+    auto: false, pellets: 1, spread: 0.0006, adsZoom: 28, bulletSpeed: 190, noReload: false, weight: 0.18,
+    recoil: { up: 0.012, side: 0.0040, climb: 0.12, max: 1.7, recover: 8, adsMult: 0.55 } },
+  { id: 'enforcer', name: 'Enforcer', type: 'Battle Rifle', slot: 'primary',
+    mag: 20, reserve: 80, damage: 56, fireRate: 200, preciseCadence: true, reloadTime: 2300,
+    auto: true, pellets: 1, spread: 0.0025, adsZoom: 42, bulletSpeed: 146, noReload: false, weight: 0.18,
+    recoil: { up: 0.011, side: 0.0040, climb: 0.10, max: 1.7, recover: 8, adsMult: 0.55 } },
+  { id: 'warden', name: 'Warden', type: 'Light Machine Gun', slot: 'primary',
+    mag: 100, reserve: 200, damage: 23, fireRate: 1000 / 14, preciseCadence: true, reloadTime: 4200,
+    auto: true, pellets: 1, spread: 0.013, adsSpreadMult: 0.55, adsZoom: 48, bulletSpeed: 132, noReload: false, weight: 0.30,
+    recoil: { up: 0.0044, side: 0.0024, climb: 0.050, max: 2.2, recover: 7, adsMult: 0.5 } },
+  { id: 'longbow', name: 'Longbow', type: 'Heavy Sniper', slot: 'primary', activeReload: true,
+    mag: 4, reserve: 20, damage: 165, fireRate: 1000 / 0.65, reloadTime: 3000,
+    auto: false, pellets: 1, spread: 0, adsZoom: 13, bulletSpeed: 260, bulletSpeedMult: 8, noReload: false, weight: 0.36,
+    recoil: { up: 0.034, side: 0.0090, climb: 0.30, max: 1.6, recover: 5, adsMult: 0.7 } },
+  { id: 'spectre', name: 'Spectre', type: 'Suppressed SMG', slot: 'primary',
+    mag: 32, reserve: 160, damage: 21, fireRate: 1000 / 17, preciseCadence: true, reloadTime: 1700,
+    auto: true, pellets: 1, spread: 0.008, adsZoom: 50, bulletSpeed: 118, noReload: false, weight: 0.04, moveMult: 1.04,
+    recoil: { up: 0.0030, side: 0.0015, climb: 0.045, max: 1.9, recover: 9, adsMult: 0.55 } },
+  { id: 'outlaw', name: 'Outlaw', type: 'Double-Barrel Shotgun', slot: 'primary',
+    mag: 2, reserve: 24, damage: 28, fireRate: 1000 / 3, reloadTime: 2200, reloadStyle: 'shell',
+    auto: false, pellets: 10, spread: 0.058, adsSpreadMult: 0.75, adsZoom: 55, bulletSpeed: 108, noReload: false, weight: 0.12,
+    recoil: { up: 0.022, side: 0.010, climb: 0.22, max: 1.8, recover: 7, adsMult: 0.6 } },
+  { id: 'breach', name: 'Breach', type: 'Pump-Action Shotgun', slot: 'primary',
+    mag: 6, reserve: 36, damage: 22, fireRate: 1000 / 1.5, reloadTime: 3000, reloadStyle: 'shell',
+    auto: false, pellets: 12, spread: 0.066, adsSpreadMult: 0.75, adsZoom: 55, bulletSpeed: 108, noReload: false, weight: 0.15,
+    recoil: { up: 0.020, side: 0.0085, climb: 0.20, max: 1.8, recover: 8, adsMult: 0.6 } },
+  { id: 'guardian', name: 'Guardian', type: 'Secondary · Service Pistol', slot: 'secondary',
+    mag: 17, reserve: 68, damage: 42, fireRate: 1000 / 6, reloadTime: 1500,
+    auto: false, pellets: 1, spread: 0.004, adsZoom: 52, bulletSpeed: 130, noReload: false, weight: 0.04,
+    recoil: { up: 0.0080, side: 0.0030, climb: 0.10, max: 1.6, recover: 10, adsMult: 0.5 } },
+  { id: 'ironclad', name: 'Ironclad', type: 'Secondary · Heavy Revolver', slot: 'secondary',
+    mag: 5, reserve: 25, damage: 125, fireRate: 1000 / 1.5, reloadTime: 2600,
+    auto: false, pellets: 1, spread: 0.002, adsZoom: 46, bulletSpeed: 142, noReload: false, weight: 0.10,
+    recoil: { up: 0.026, side: 0.0080, climb: 0.26, max: 1.7, recover: 6, adsMult: 0.65 } },
+  { id: 'sidewinder', name: 'Sidewinder', type: 'Secondary · Burst Pistol', slot: 'secondary',
+    // three rounds 0.06 s apart, then a breath: a quarter of a second a burst, twelve rounds a second while held
+    mag: 18, reserve: 90, damage: 26, fireRate: 60, reloadTime: 1500, heatShots: 3, heatCooldown: 130, quietBurst: true,
+    auto: true, pellets: 1, spread: 0.007, adsZoom: 52, bulletSpeed: 128, noReload: false, weight: 0.04,
+    recoil: { up: 0.0062, side: 0.0028, climb: 0.10, max: 1.8, recover: 9, adsMult: 0.55 } },
+  { id: 'phantom', name: 'Phantom', type: 'Secondary · Suppressed Pistol', slot: 'secondary',
+    mag: 12, reserve: 60, damage: 35, fireRate: 125, reloadTime: 1300,
+    auto: false, pellets: 1, spread: 0.003, adsZoom: 52, bulletSpeed: 122, noReload: false, weight: 0.03,
+    recoil: { up: 0.0054, side: 0.0022, climb: 0.075, max: 1.5, recover: 11, adsMult: 0.5 } },
 ];
 
 // ── Damage drop-off by range ────────────────────────────────────────────────
@@ -1079,6 +1129,9 @@ Object.assign(WEAPON_FALLOFF, {
   flamethrower: FALLOFF_NONE,
   mp40: FALLOFF_SMG, p90: { ...FALLOFF_SMG, min: 0.50 }, vector: { near: 14, far: 44, min: 0.32 }, smart_smg: FALLOFF_SMG,
   swarm_rifle: FALLOFF_SMG, painter_beam: FALLOFF_SMG, prism_engine: FALLOFF_SMG, p90_spec: FALLOFF_SMG,
+  vanguard: FALLOFF_AR, sentinel: FALLOFF_MARKSMAN, enforcer: { near: 32, far: 78, min: 0.65 }, warden: FALLOFF_LMG, longbow: FALLOFF_SNIPER,
+  spectre: { near: 12, far: 40, min: 0.28 }, outlaw: FALLOFF_POINTBLANK, breach: FALLOFF_POINTBLANK,
+  guardian: FALLOFF_SIDEARM, ironclad: FALLOFF_HEAVY_PISTOL, sidewinder: FALLOFF_SIDEARM, phantom: FALLOFF_SIDEARM,
   raptor: { near: 10, far: 34, min: 0.22 }, bulldog: { near: 34, far: 80, min: 0.72 }, tempest: FALLOFF_MACHINEPISTOL,
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG,
@@ -1694,6 +1747,7 @@ const BOT_MOVE_INTERVAL = 0.033; // send position updates every 33ms (30 Hz, lik
 // Admin items are NOT priced — they're claimed via promo codes only.
 const WEAPON_COSTS = {
   bear_trap:320,
+  vanguard:320, sentinel:540, enforcer:480, warden:650, longbow:950, spectre:420, outlaw:580, breach:380, guardian:85, ironclad:550, sidewinder:240, phantom:180,
   raptor:380, bulldog:300, tempest:220,
   asmg9:320,
   rad_pulse:600,
@@ -2844,7 +2898,7 @@ function preferredPersonalityFor(weaponId) {
   const w = WEAPONS.find(x => x.id === weaponId);
   if (!w) return 'balanced';
   // Long-range tools want distance
-  if (w.type === 'Sniper' || w.type === 'Marksman' || w.type === 'Charge' || w.type === 'Explosive Bow') return 'sniper';
+  if (w.type === 'Sniper' || w.type === 'Marksman' || w.type === 'Marksman Rifle' || w.type === 'Heavy Sniper' || w.type === 'Charge' || w.type === 'Explosive Bow') return 'sniper';
   // Close-range demolishers want to push
   if (w.type?.includes('Shotgun') || w.type === 'Beam' || w.id === 'flamethrower' || w.id === 'arc_torrent') return 'aggressor';
   // Heavy suppression weapons want to hold from cover
@@ -2871,7 +2925,7 @@ function rollPersonality(weaponId, difficulty) {
 }
 
 // Weapons that demolish anyone within ~10 m. Hard/expert bots will refuse to close on these.
-const SCARY_CLOSE_WEAPONS = new Set(['sg8','shorty','sawed_off','flamethrower','arc_torrent','chainsaw','lightsabre','katana','fire_axe','sledge','knife']);
+const SCARY_CLOSE_WEAPONS = new Set(['outlaw','breach','sg8','shorty','sawed_off','flamethrower','arc_torrent','chainsaw','lightsabre','katana','fire_axe','sledge','knife']);
 
 const BOT_DIFFICULTY_TUNING = {
   easy:   { aimMin: 0.50, aimRand: 0.18, reactMin: 500, reactRand: 380, fireMin: 1380, fireRand: 780, reloadMin: 2400, reloadRand: 900, hitRunChance: 0.00, initialShotDelay: 2000 },
@@ -4276,6 +4330,11 @@ function weaponAudioProfile(id, baseWeapon) {
   if (lowerId === 'energy_rifle')   return { kind:'energy', vol:0.34, dur:0.22, f1:760, f2:260 };
   if (lowerId === 'mosquito')       return { kind:'p90_metal', vol:0.13, dur:0.05, f1:700, f2:230 };   // a quiet, suppressed tick
   if (lowerId === 'volt_arc')       return { kind:'arc', vol:0.20, dur:0.12, f1:1500, f2:720 };   // (ten a second while it is held)
+  if (lowerId === 'longbow')        return { kind:'crack', vol:0.82, dur:0.20, f1:560, f2:70, action:'bolt', tail:1.35 };     // (a heavy sniper, whatever its name has in it)
+  if (lowerId === 'spectre')        return { kind:'pfft', vol:0.20, dur:0.06, f1:820, f2:280 };
+  if (lowerId === 'phantom')        return { kind:'pfft', vol:0.24, dur:0.07, f1:900, f2:300 };
+  if (lowerId === 'warden')         return { kind:'auto_blast_heavy', vol:0.29, dur:0.10, f1:240, f2:85, action:'water_belt', tail:0.30 };
+  if (lowerId === 'ironclad')       return { kind:'pistol', vol:0.46, dur:0.15, f1:420, f2:90, action:'revolver' };
   if (lowerId === 'corkscrew')      return { kind:'energy', vol:0.30, dur:0.13, f1:420, f2:1040 };
   if (lowerId === 'thorncaster')    return { kind:'pop', vol:0.30, dur:0.08, f1:960, f2:300 };
   if (lowerId === 'gravity_cannon') return { kind:'energy', vol:0.40, dur:0.30, f1:420, f2:130 };
@@ -24254,6 +24313,7 @@ function _getSmokePuff() {
 // Revolvers are deliberately absent: their brass stays in the cylinder until it
 // is swung out, which is what their reload already shows.
 const EJECT_ON_FIRE = {
+  vanguard:'case', sentinel:'case', enforcer:'case', warden:'case', longbow:'case', spectre:'case', guardian:'case', sidewinder:'case', phantom:'case', breach:'shell',
   raptor:'case', bulldog:'case', tempest:'case',
   sg8:'shell', shorty:'shell',
   ak20:'case', xm7:'case', burst:'case', vector:'case', mp40:'case', p90:'case',
@@ -47351,6 +47411,18 @@ const weaponModels = [
   buildRaptor(),  // raptor
   buildBulldog(),  // bulldog
   buildTempest(),  // tempest
+  buildGunVanguard(),  // vanguard
+  buildGunSentinel(),  // sentinel
+  buildGunEnforcer(),  // enforcer
+  buildGunWarden(),  // warden
+  buildGunLongbow(),  // longbow
+  buildGunSpectre(),  // spectre
+  buildGunOutlaw(),  // outlaw
+  buildGunBreach(),  // breach
+  buildGunGuardian(),  // guardian
+  buildGunIronclad(),  // ironclad
+  buildGunSidewinder(),  // sidewinder
+  buildGunPhantom(),  // phantom
 ];
 // 🦖 RAPTOR: short, square and angular in black and dark grey. A stubby barrel in a square brake, a straight magazine ahead of the grip, a little angled foregrip, and a strut stock on a hinge.
 function buildRaptor() {
@@ -47485,6 +47557,161 @@ function buildTempest() {
   g.position.set(0.10, -0.10, -0.22);
   g.userData.builtFor = 'tempest';
   return g;
+}
+// ── The conventional arsenal. Rifles come off the rifle bench, pistols and the revolver off theirs, the two shotguns are built here; each gets its own shapes on top.
+function lpNamed(g, id) { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); g.userData.builtFor = id; return g; }
+// A pair of bipod legs folded down from under the barrel.
+function lpBipod(r, y, z, drop) {
+  r.box(r.M.dark, 0.020, 0.012, 0.016, 0, y, z);
+  for (const s of [-1, 1]) { r.box(r.M.steel, 0.0056, drop, 0.0056, s * 0.019, y - drop * 0.46, z - 0.006, 0.16, 0, s * 0.30); r.box(r.M.pale, 0.013, 0.006, 0.018, s * 0.032, y - drop * 0.93, z - 0.014); }
+}
+function buildGunVanguard() {
+  // the standard assault rifle: slate blue, a curved magazine, a flash hider and a vented handguard
+  const r = lpRifle({ nose: -0.200, muzzle: -0.305, body: 0x39424e, panel: 0x76828f, accent: 0x4aa8ff, mag: 'curve', stock: 'solid', shroud: 'slots' });
+  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; r.box(r.M.black, 0.0040, 0.0040, 0.020, Math.cos(a) * 0.0128, 0.008 + Math.sin(a) * 0.0128, -0.304, 0, 0, a); }
+  r.rod(r.M.mid, 0.0050, -0.196, -0.100, 0.040);
+  r.plate(r.M.black, 0.026, [[-0.176, -0.018], [-0.120, -0.018], [-0.126, -0.036], [-0.168, -0.036]]);
+  return lpNamed(r.g, 'vanguard');
+}
+function buildGunSentinel() {
+  // the marksman rifle: sand and dark, a long barrel, a box magazine, a glass sight and a cheek riser
+  const r = lpRifle({ nose: -0.225, muzzle: -0.400, body: 0x7a6a48, panel: 0x35332e, accent: 0xffc266, mag: 'box', stock: 'frame', shroud: 'bars', scope: true });
+  r.plate(r.M.black, 0.030, [[0.150, 0.036], [0.236, 0.038], [0.232, 0.054], [0.158, 0.052]]);
+  r.rod(r.M.mid, 0.0124, -0.330, -0.292, 0.008);
+  r.box(r.M.dark, 0.012, 0.012, 0.014, 0.022, 0.084, 0.006); r.oct(r.M.mid, 0.0080, 0.0080, 0.010, 0, 0.104, 0.006, 0);   // the turrets
+  return lpNamed(r.g, 'sentinel');
+}
+function buildGunEnforcer() {
+  // the battle rifle: black steel and walnut, thick, with a heavy muzzle brake and a straight box magazine
+  const r = lpRifle({ nose: -0.190, muzzle: -0.320, body: 0x2a2c31, panel: 0x8c5a30, accent: 0xd8b25a, mag: 'box', stock: 'solid', shroud: 'rings', fat: 0.010 });
+  r.box(r.M.dark, 0.034, 0.034, 0.040, 0, 0.008, -0.350); r.rod(r.M.black, 0.0070, -0.3715, -0.3695, 0.008);
+  for (const z of [-0.360, -0.342]) for (const s of [-1, 1]) r.box(r.M.black, 0.0016, 0.020, 0.008, s * 0.0172, 0.008, z);
+  const wood = gpFinish(0x8c5a30, 0.58, 0.05, 'polymer'); wood.flatShading = true;
+  r.plate(wood, 0.046, [[-0.188, -0.010], [-0.098, -0.010], [-0.100, -0.034], [-0.170, -0.034], [-0.188, -0.022]]);
+  r.g._flash.position.set(0, 0.008, -0.386);
+  return lpNamed(r.g, 'enforcer');
+}
+function buildGunWarden() {
+  // the light machine gun: olive drab, a drum, a long ringed barrel, a bipod and a carrying handle off to the side
+  const r = lpRifle({ nose: -0.220, muzzle: -0.385, body: 0x4c5438, panel: 0x2c3025, accent: 0xffa040, mag: 'drum', stock: 'solid', shroud: 'rings', fat: 0.018 });
+  for (let z = -0.340; z < -0.236; z += 0.020) r.rod(r.M.mid, 0.0138, z, z + 0.008, 0.008);
+  lpBipod(r, -0.008, -0.318, 0.088);
+  for (const z of [-0.062, 0.006]) r.box(r.M.steel, 0.020, 0.006, 0.008, -0.040, 0.042, z);
+  r.box(r.M.black, 0.012, 0.012, 0.092, -0.051, 0.044, -0.028);
+  r.plate(r.M.dark, 0.052, [[-0.020, 0.044], [0.058, 0.044], [0.050, 0.058], [-0.012, 0.058]]);                  // the feed cover
+  return lpNamed(r.g, 'warden');
+}
+function buildGunLongbow() {
+  // the heavy sniper: gunmetal, a very long barrel with a slab brake, a big sight, a bolt and a bipod
+  const r = lpRifle({ nose: -0.230, muzzle: -0.470, body: 0x23262b, panel: 0x4d5a6a, accent: 0x39ffd0, mag: 'box', stock: 'frame', shroud: 'bars', scope: true, fat: 0.008 });
+  r.box(r.M.dark, 0.050, 0.028, 0.044, 0, 0.008, -0.492); r.rod(r.M.black, 0.0080, -0.5155, -0.5135, 0.008);
+  for (const z of [-0.504, -0.482]) for (const s of [-1, 1]) r.box(r.M.black, 0.0016, 0.020, 0.010, s * 0.0252, 0.008, z);
+  r.rod(r.M.steel, 0.0128, -0.400, -0.250, 0.008);
+  lpBipod(r, -0.010, -0.240, 0.082);
+  gpPart(r.g, 'main', () => { r.oct(r.M.pale, 0.0048, 0.0048, 0.034, 0.040, 0.024, 0.052, 0, Math.PI / 2); r.oct(r.M.black, 0.0098, 0.0098, 0.012, 0.060, 0.018, 0.052, 0, Math.PI / 2); }).userData.chargingHandle = true;
+  r.g._flash.position.set(0, 0.008, -0.532);
+  return lpNamed(r.g, 'longbow');
+}
+function buildGunSpectre() {
+  // the suppressed SMG: matte black with a violet line, a wire stock and a fat can on the front
+  const r = lpRifle({ nose: -0.152, muzzle: -0.196, body: 0x1b1c20, panel: 0x35383f, accent: 0x8a7bff, mag: 'stick', stock: 'wire', shroud: 'bars' });
+  const can = lpSteel(0x202226, 0.55, 0.45);
+  r.rod(can, 0.0200, -0.352, -0.196, 0.008);
+  for (const z of [-0.346, -0.296, -0.206]) r.rod(r.M.steel, 0.0212, z - 0.004, z + 0.004, 0.008);
+  r.rod(r.M.black, 0.0070, -0.3535, -0.3515, 0.008);
+  r.g._flash.position.set(0, 0.008, -0.362);
+  return lpNamed(r.g, 'spectre');
+}
+function buildGunOutlaw() {
+  // the double barrel: two long tubes side by side over a walnut forend, a case-hardened breech and a full wooden stock
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const wood = gpFinish(0x7a4524, 0.55, 0.05, 'polymer'), dark = gpFinish(0x5a3018, 0.60, 0.05, 'polymer'); wood.flatShading = dark.flatShading = true;
+  const blued = lpSteel(0x2f333c, 0.30, 0.78), case_ = lpSteel(0x7d7a74, 0.36, 0.72);
+  plate(case_, 0.052, [[-0.030, -0.024], [-0.030, 0.030], [-0.016, 0.036], [0.048, 0.032], [0.066, 0.012], [0.056, -0.024]]);
+  for (const s of [-1, 1]) { plate(M.pale, 0.0030, [[-0.018, -0.012], [-0.018, 0.020], [0.030, 0.018], [0.042, 0.000], [0.030, -0.012]], s * 0.0272); bits.screw(s * 0.0288, 0.004, 0.004, 0.0042); }
+  gpPart(g, 'main', () => {
+    for (const x of [-0.0128, 0.0128]) { rod(blued, 0.0128, -0.348, -0.030, 0.018, x); rod(M.pale, 0.0140, -0.354, -0.340, 0.018, x); rod(M.black, 0.0090, -0.3555, -0.3535, 0.018, x); }
+    box(blued, 0.007, 0.004, 0.304, 0, 0.0318, -0.188);
+    for (const z of [-0.330, -0.060]) box(M.steel, 0.052, 0.008, 0.008, 0, 0.018, z);
+    plate(wood, 0.050, [[-0.200, -0.014], [-0.052, -0.014], [-0.050, 0.008], [-0.188, 0.008], [-0.200, -0.002]]);
+    for (let i = 0; i < 5; i++) box(dark, 0.0516, 0.012, 0.0036, 0, -0.006, -0.158 + i * 0.012);
+    box(M.brass, 0.006, 0.006, 0.006, 0, 0.0372, -0.340);
+  }, { x: 0, y: -0.016, z: -0.030 });
+  box(M.mid, 0.008, 0.006, 0.030, 0, 0.0375, 0.026, 0.12);                                                         // the top lever
+  for (const x of [-0.013, 0.013]) box(M.dark, 0.006, 0.014, 0.008, x, 0.040, 0.048, -0.5);                         // hammers
+  plate(wood, 0.038, [[0.052, -0.022], [0.070, 0.012], [0.120, -0.002], [0.262, -0.014], [0.274, -0.086], [0.246, -0.090], [0.132, -0.052], [0.094, -0.060], [0.072, -0.040]]);
+  plate(M.black, 0.041, [[0.260, -0.012], [0.276, -0.014], [0.290, -0.088], [0.272, -0.092]]);
+  plate(M.pale, 0.008, [[-0.012, -0.024], [-0.004, -0.024], [0.000, -0.046], [0.040, -0.050], [0.056, -0.036], [0.062, -0.040], [0.044, -0.060], [-0.008, -0.058]]);
+  for (const z of [0.012, 0.028]) plate(M.brass, 0.0050, [[z, -0.024], [z + 0.006, -0.024], [z + 0.002, -0.042], [z - 0.004, -0.040]]);   // two triggers
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.038, 0.020); g.add(ring);
+  bits.loop(-0.050, 0.200);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.0420, 0.030), front: new THREE.Vector3(0, 0.0402, -0.340) };
+  finish(0.018, -0.372, 0.034);
+  return lpNamed(g, 'outlaw');
+}
+function buildGunBreach() {
+  // the pump gun: black and tan, a perforated heat shield over the barrel, a ribbed pump, shells carried on the side and a pistol grip
+  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M);
+  const tan = gpFinish(0x9a815e, 0.62, 0.10, 'polymer'); tan.flatShading = true;
+  const red = gpFinish(0xc0282e, 0.50, 0.04, 'polymer'); red.flatShading = true;
+  plate(M.dark, 0.044, [[-0.060, -0.022], [-0.060, 0.032], [-0.046, 0.040], [0.082, 0.040], [0.104, 0.024], [0.100, -0.022]]);
+  box(M.black, 0.002, 0.014, 0.048, 0.0228, 0.012, 0.012);
+  rod(M.steel, 0.0128, -0.340, -0.058, 0.022); rod(M.pale, 0.0158, -0.352, -0.330, 0.022); rod(M.black, 0.0092, -0.3535, -0.3515, 0.022);
+  rod(M.mid, 0.0104, -0.306, -0.058, -0.007); rod(M.pale, 0.0118, -0.318, -0.304, -0.007);
+  box(M.black, 0.030, 0.008, 0.200, 0, 0.0365, -0.172);                                                            // the heat shield
+  for (let i = 0; i < 7; i++) box(M.mid, 0.020, 0.0012, 0.012, 0, 0.0408, -0.256 + i * 0.028);
+  box(M.steel, 0.030, 0.046, 0.012, 0, 0.007, -0.298);
+  gpPart(g, 'main', () => {
+    plate(tan, 0.048, [[-0.222, -0.018], [-0.208, -0.036], [-0.118, -0.036], [-0.106, -0.022], [-0.106, 0.004], [-0.214, 0.006], [-0.222, -0.004]]);
+    for (let i = 0; i < 6; i++) box(M.black, 0.0496, 0.028, 0.0050, 0, -0.016, -0.202 + i * 0.016);
+    for (const x of [-0.014, 0.014]) box(M.pale, 0.004, 0.006, 0.054, x, -0.017, -0.082);
+  });
+  plate(M.black, 0.005, [[-0.044, -0.018], [0.074, -0.018], [0.074, 0.012], [-0.044, 0.012]], -0.0252);             // shells on the side
+  for (let i = 0; i < 5; i++) { const z = -0.032 + i * 0.024; oct(red, 0.0082, 0.0082, 0.034, -0.0348, -0.002, z, 0); oct(M.brass, 0.0088, 0.0088, 0.010, -0.0348, 0.020, z, 0); }
+  box(M.black, 0.0030, 0.0060, 0.128, -0.0428, -0.006, 0.016);
+  grip(-0.032, 0.024);
+  plate(tan, 0.034, [[0.100, -0.016], [0.100, 0.028], [0.242, 0.024], [0.252, -0.058], [0.224, -0.060], [0.150, -0.020]]);
+  plate(M.black, 0.040, [[0.240, 0.030], [0.258, 0.028], [0.270, -0.062], [0.250, -0.064]]);
+  bits.screws(0.0238, [[0.026, -0.040], [-0.010, 0.086]], 0.0042);
+  bits.loop(-0.018, -0.312); bits.grain(-0.032, 0.024, 0.0352);
+  irons(0.062, 0.066, -0.326, 0.040, 0.036);
+  finish(0.022, -0.368, 0.030);
+  return lpNamed(g, 'breach');
+}
+function buildGunGuardian() {
+  // the service pistol: steel slide on a black frame, a rail and a light under the barrel
+  const { g, M, box, bits } = lpPistol({ len: 0.182, slide: 0x8b9098, frame: 0x2f3138, accent: 0x39bdff });
+  box(M.dark, 0.022, 0.006, 0.062, 0, -0.016, -0.092); bits.lamp(0, -0.028, -0.122, -0.080, 0.0078);
+  return lpNamed(g, 'guardian');
+}
+function buildGunIronclad() {
+  // the heavy revolver: a fat five-round cylinder, a barrel with a slab of iron under it and bands round both
+  const { g, M, plate, box, oct, rod } = lpRevolver({ barrel: 0.180, rounds: 5, drum: 0.035, frame: 0x3a3d44, tube: 0x6c6f76, trim: 'pale', wood: 0x3a2418 });
+  const iron = lpSteel(0x4a4d55, 0.46, 0.66);
+  plate(iron, 0.026, [[-0.220, 0.000], [-0.042, 0.000], [-0.042, 0.022], [-0.220, 0.022]]);
+  plate(iron, 0.024, [[-0.216, -0.018], [-0.058, -0.018], [-0.048, 0.000], [-0.220, 0.000]]);
+  for (const z of [-0.196, -0.130, -0.068]) box(M.mid, 0.0300, 0.042, 0.007, 0, 0.011, z);
+  box(M.dark, 0.020, 0.012, 0.080, 0, 0.0475, -0.130);
+  return lpNamed(g, 'ironclad');
+}
+function buildGunSidewinder() {
+  // the burst pistol: sand slide, green line, a ported compensator and a magazine that hangs well below the grip
+  const { g, M, plate, box, rod } = lpPistol({ len: 0.196, slide: 0x9a815e, frame: 0x34363c, accent: 0x7dff6a });
+  box(M.dark, 0.028, 0.028, 0.026, 0, 0.022, -0.166); rod(M.black, 0.0046, -0.1805, -0.1785, 0.022);
+  for (let i = 0; i < 3; i++) box(M.black, 0.012, 0.0016, 0.0044, 0, 0.0362, -0.176 + i * 0.008);
+  gpPart(g, 'magazine', () => { plate(M.steel, 0.019, [[0.082, -0.092], [0.108, -0.084], [0.126, -0.134], [0.100, -0.144]]); plate(M.brass, 0.024, [[0.096, -0.140], [0.130, -0.130], [0.134, -0.144], [0.100, -0.156]]); });
+  g._flash.position.set(0, 0.022, -0.194);
+  return lpNamed(g, 'sidewinder');
+}
+function buildGunPhantom() {
+  // the suppressed pistol: all dark, a violet line, and a long can as thick as the slide
+  const { g, M, rod } = lpPistol({ len: 0.164, slide: 0x1d1e22, frame: 0x2a2b30, accent: 0x8a7bff });
+  const can = lpSteel(0x222428, 0.55, 0.45);
+  rod(can, 0.0158, -0.222, -0.118, 0.022);
+  for (const z of [-0.216, -0.124]) rod(M.steel, 0.0170, z - 0.0035, z + 0.0035, 0.022);
+  rod(M.black, 0.0056, -0.2235, -0.2215, 0.022);
+  g._flash.position.set(0, 0.022, -0.232);
+  return lpNamed(g, 'phantom');
 }
 function buildASMG9() {
   const g=new THREE.Group();
@@ -56616,7 +56843,7 @@ const PROJECTILE_KIND_BY_ID = {
   // firing metal. A flare gun is not a rifle; a nail gun fires nails; the
   // Swarm Rifle literally launches drones.
   flare:'flare', signal_pistol:'flare',
-  sg8:'pellet', sawed_off:'pellet', boomstick:'pellet',
+  sg8:'pellet', sawed_off:'pellet', boomstick:'pellet', outlaw:'pellet', breach:'pellet',
   nail_gun:'nail', pulse_needle:'nail', flechette:'bolt',
   swarm_rifle:'drone',
   seismic_hammer:'shock',
@@ -61410,6 +61637,8 @@ function drawMsFor(item) {
 // default for each slot for anything new.
 const EQUIP_MS_MAX = 1500;
 const EQUIP_MS = {
+  guardian: 320, ironclad: 480, sidewinder: 360, phantom: 310,
+  vanguard: 700, sentinel: 850, enforcer: 760, warden: 1100, longbow: 1250, spectre: 540, outlaw: 640, breach: 700,
   tempest: 340, raptor: 520, bulldog: 700,
   // sidearms: 0.3-0.5 s, the plain pistol the quickest gun there is
   pistol: 300, laser_pointer: 310, duelist_pistol: 310, snub_revolver: 320, machine_pistol: 330, taser: 330,
@@ -61473,6 +61702,10 @@ function startDefaultEquip(model, item, slot, ms) {
   let profile = slot === 'melee' ? 'blade' : slot === 'support' ? 'utility' : 'rack';
   if (id === 'fists') profile = 'fists';
   else if (/revolver|cycler|gunslinger/.test(id)) profile = 'cylinder';
+  else if (id === 'longbow' || id === 'sentinel') profile = 'bolt';
+  else if (id === 'ironclad') profile = 'cylinder';
+  else if (id === 'outlaw' || id === 'breach') profile = 'pump';
+  else if (id === 'warden') profile = 'heavy';
   else if (/bow|slingshot/.test(id)) profile = 'string';
   else if (/sg8|shorty|sawed_off|shotgun|storm_bloom/.test(id)) profile = 'pump';
   else if (/sniper|srx|amr|railgun|lever/.test(id)) profile = 'bolt';
@@ -62815,7 +63048,7 @@ function toggleADS() {
 }
 
 // Guns that are aimed down a scope: the lens fills the screen, with no crosshair and no gun in view.
-const SCOPED_WEAPONS = new Set(['srx', 'crossbow']);
+const SCOPED_WEAPONS = new Set(['srx', 'crossbow', 'sentinel', 'longbow']);
 function isScopedWeapon(w) { return !!w && SCOPED_WEAPONS.has(w.baseId || w.id); }
 
 // ── 👁 Seeing what somebody else's weapon is doing ───────────────────────────────────────────────────────────────────
@@ -69542,6 +69775,8 @@ const SHELL_RELOAD = {
     dip: { arx:-.460, py:.06, rx:1.08, pz:.06, hy:-.17, hz:-.03 }, rise: { arx:-.460, py:.06, rx:1.08, pz:.06, hy:.03, hz:-.04 },
     tailKeys: [[.3, { arx:-.123, py:.04, rx:.38, pz:.03, hy:-.02 }], [.9, { py:.06, rx:.18 }]], tailProps: [] },
 };
+SHELL_RELOAD.breach = SHELL_RELOAD.sg8;
+SHELL_RELOAD.outlaw = SHELL_RELOAD.sawed_off;
 // Returns { frac, keys, props, loadAt } for `n` missing shells; loadAt[k] is the
 // fraction of the (shortened) reload at which shell k+1 lands.
 function _shellReloadPlan(id, mag, n) {
@@ -70337,6 +70572,9 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
 const HAND_PLACES = {
+  vanguard: { front: [-0.004, -0.032, -0.150] },  sentinel: { front: [-0.004, -0.032, -0.168] },  enforcer: { front: [-0.004, -0.034, -0.145] },
+  warden:   { front: [-0.004, -0.034, -0.178] },  longbow:  { front: [-0.004, -0.032, -0.172] },  spectre:  { front: [-0.004, -0.032, -0.120] },
+  outlaw:   { front: [-0.004, -0.022, -0.155] },  breach:   { front: [-0.004, -0.036, -0.165] },
   raptor:  { front: [-0.004, -0.044, -0.098] },     // the stubby angled foregrip
   bulldog: { front: [-0.004, -0.044, -0.140] },     // round the forend, well ahead of the grip
   mosquito: { front: [-0.004, -0.044, -0.104] },     // under the ribbed forend
@@ -76338,6 +76576,7 @@ const INSPECT_LIBRARY = {
   ]
 };
 const INSPECT_EXACT = {
+  warden: INSPECT_LIBRARY.heavy_spin,
   revolver: INSPECT_LIBRARY.revolver_spin,
   hand_cannon: INSPECT_LIBRARY.revolver_spin,
   sg8: INSPECT_LIBRARY.shotgun_break,
@@ -77486,6 +77725,15 @@ function _variant(track, o) {
     hy: k.hy * a, hz: k.hz * a, py: k.py + (o.lift || 0), rx: k.rx + (o.tip || 0) })));
 }
 const _MAG_STYLES = {
+  vanguard:   { out: .28, in: .55, rx: .22, rz: .22, cant: .20, fetch: -.22, side: -.08, fin: 'release', seat: 'rock' },
+  sentinel:   { out: .31, in: .60, rx: .16, rz: .30, cant: -.12, fetch: -.23, side: -.09, fin: 'rack', seat: 'press', t0: .10 },
+  enforcer:   { out: .30, in: .57, rx: .32, rz: .16, cant: .08, lift: .03, fetch: -.25, side: -.09, fin: 'bolt', seat: 'slap', hr: .6 },
+  warden:     { out: .34, in: .66, rx: .40, rz: .34, cant: .18, lift: .05, fetch: -.30, side: -.11, fin: 'rack', seat: 'slap', t0: .12 },
+  longbow:    { out: .33, in: .61, rx: .12, rz: .40, cant: -.22, fetch: -.20, side: -.10, fin: 'bolt', seat: 'press', t0: .11 },
+  spectre:    { out: .23, in: .46, rx: .12, rz: .14, cant: .66, fetch: -.17, side: -.06, fin: 'slap', seat: 'rock', t0: .06 },
+  guardian:   { out: .31, in: .57, rx: .20, rz: .20, cant: .10, fetch: -.18, side: -.06, fin: 'slide', seat: 'press' },
+  sidewinder: { out: .27, in: .52, rx: .28, rz: .26, cant: .40, fetch: -.28, side: -.07, fin: 'release', seat: 'slap', hr: .5 },
+  phantom:    { out: .25, in: .50, rx: .10, rz: .46, cant: .16, fetch: -.16, side: -.05, fin: 'check', seat: 'rock', t0: .07 },
   // Raptor: a hard cant and a palm slap, over in a moment
   raptor:  { out: .22, in: .45, rx: .16, rz: .18, cant: .55, lift: .01, fetch: -.17, side: -.08, fin: 'slap', seat: 'slap', t0: .06, hr: .5 },
   // Bulldog: the magazine is back by the shoulder, so the muzzle stays up and the long reach ends on the charging handle
@@ -77603,6 +77851,7 @@ Object.assign(RELOAD_KEYS, _STYLE_RK);
 Object.assign(RELOAD_PROPS, _STYLE_RP);
 RELOAD_KEYS.rad_pulse=RELOAD_KEYS.plasma_carbine;
 RELOAD_PROPS.rad_pulse=RELOAD_PROPS.plasma_carbine;
+for (const [id, like] of [['breach', 'sg8'], ['outlaw', 'sawed_off'], ['ironclad', 'revolver']]) { RELOAD_KEYS[id] = RELOAD_KEYS[like]; RELOAD_PROPS[id] = RELOAD_PROPS[like]; }
 for (const _id of Object.keys(_STYLE_RK)) delete _asmBeatCache[_id];
 
 // ── 🧍 Posture ───────────────────────────────────────────────────────────────
@@ -77632,14 +77881,14 @@ function _bakeReloadPostures(T) {
   };
   const OF = {};
   const GROUPS = {
-    pistol: 'tempest pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
-    smg: 'raptor vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
-    rifle: 'bulldog ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle',
-    lmg: 'rpd mg42 minigun chain_gun gau19 m134 mk44',
-    sniper: 'srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
-    shotgun: 'sg8 shorty sawed_off boomstick dart_gun',
+    pistol: 'guardian sidewinder phantom tempest pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
+    smg: 'spectre raptor vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
+    rifle: 'vanguard enforcer bulldog ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle',
+    lmg: 'warden rpd mg42 minigun chain_gun gau19 m134 mk44',
+    sniper: 'sentinel longbow srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
+    shotgun: 'outlaw breach sg8 shorty sawed_off boomstick dart_gun',
     launcher: 'rpg bazooka boombow harpoon_gun mortar_rifle potato_cannon firework_launcher shockwave_launcher grenade_launcher nebula_mortar javelin_launcher seismic_hammer pinball_launcher airburst_projector',
-    revolver: 'revolver snub_revolver auto_revolver machine_revolver gunslinger',
+    revolver: 'ironclad revolver snub_revolver auto_revolver machine_revolver gunslinger',
     energy: 'abs_zero arc_rifle arc_torrent storm_core event_horizon quantum_repeater magnetar solar_lance prism_launcher prism_engine void_harvester portal_launcher gravity_launcher laser_pointer storm_cannon traffic_controller cyroclasm continuum storm_bloom',
     spray: 'glassmaker painter_beam flamethrower freeze_gun frost_blaster foam_cannon gravity_paint paintball sticker_blaster',
     thrown: 'throwing_knives throwing_axes boomerang slingshot traffic_cone cream_pie',
@@ -77647,6 +77896,10 @@ function _bakeReloadPostures(T) {
   for (const a in GROUPS) GROUPS[a].split(' ').forEach(id => { OF[id] = a; });
   // Guns whose tracks were near twins of another's: told apart on purpose.
   const OV = {
+    vanguard: { fl: 'rack', px: -.03, ry: -.12 },     sentinel: { fl: 'check', ry: -.24 },             enforcer: { fl: 'heave', px: -.05 },
+    warden: { fl: 'jerk', px: -.015, pz: .05 },       longbow: { fl: 'check', ry: -.30, pz: .03 },     spectre: { fl: 'tap', ry: -.22 },
+    guardian: { fl: 'rack', px: -.06 },               sidewinder: { fl: 'jerk', px: -.075, py: .02 },  phantom: { fl: 'flick', px: -.045 },
+    ironclad: { fl: 'snap', py: .045 },               outlaw: { fl: 'jerk', ry: -.14, pz: .04 },       breach: { fl: 'tap', ry: .12, pz: .06 },
     raptor: { fl: 'jerk', px: -.07, ry: -.12 },      bulldog: { fl: 'heave', ry: -.20, pz: .05 },      tempest: { fl: 'snap', px: -.05 },
     minigun:  { fl: 'heave', px: -.03 },
     srx:      { fl: 'check' },                       amr: { fl: 'rack', px: -.045 },
@@ -89068,13 +89321,13 @@ function forcePlayerWeapon(weaponId, slot = 'primary') {
 // a Frying Pan is a bad day, which is the point.
 const DICE_POOL = {
   SS: ['gunslinger', 'ak20', 'event_horizon', 'omega_pistol', 'm:lightsabre', 'u:orbital_strike'],
-  S:  ['raptor', 'air_rifle', 'vector', 'minigun', 'revolver', 'lever', 'p90', 'storm_core', 'quantum_repeater', 'abs_zero', 'prism_engine',
+  S:  ['vanguard', 'warden', 'raptor', 'air_rifle', 'vector', 'minigun', 'revolver', 'lever', 'p90', 'storm_core', 'quantum_repeater', 'abs_zero', 'prism_engine',
        'solar_lance', 'm:titan_hammer', 'u:specter_drone', 'u:hunter_drone'],
-  A:  ['bulldog', 'burst', 'energy_rifle', 'gravity_cannon', 'thorncaster', 'corkscrew', 'rpd', 'slingshot', 'mauser', 'chain_gun', 'hand_cannon', 'nail_gun', 'grenade_launcher', 'mp40', 'akimbo',
+  A:  ['enforcer', 'spectre', 'sentinel', 'bulldog', 'burst', 'energy_rifle', 'gravity_cannon', 'thorncaster', 'corkscrew', 'rpd', 'slingshot', 'mauser', 'chain_gun', 'hand_cannon', 'nail_gun', 'grenade_launcher', 'mp40', 'akimbo',
        'flechette', 'magnetar', 'void_harvester', 'boomstick', 'pinball_launcher', 'seismic_hammer',
        'm:chainsaw', 'm:katana', 'm:gravity_hammer',
        'u:black_hole_seed', 'u:satchel', 'u:mini_turret', 'u:drone_strike', 'u:guardian_drone', 'u:tesla_coil'],
-  B:  ['tempest', 'amr', 'auto_revolver', 'continuum', 'freeze_gun', 'snub_revolver', 'paintball', 'throwing_knives', 'srx',
+  B:  ['ironclad', 'longbow', 'breach', 'outlaw', 'sidewinder', 'tempest', 'amr', 'auto_revolver', 'continuum', 'freeze_gun', 'snub_revolver', 'paintball', 'throwing_knives', 'srx',
        'machine_pistol', 'pistol', 'dart_gun', 'cream_pie', 'crossbow',
        'rad_pulse', 'plasma_carbine', 'arc_rifle', 'switchblade_gun', 'burst_cannon', 'coilgun', 'smart_smg', 'storm_cannon', 'glassmaker', 'nebula_mortar',
        'm:scythe', 'm:sledge', 'm:combat_axe', 'm:vampire_blade', 'm:phase_blade', 'm:fire_axe', 'm:sabre', 'm:chain_hammer',
@@ -92926,9 +93179,9 @@ function zombieDarken(on) {
 // What the dead may drop, by type. Not the whole armoury: no gimmick guns, no energy toys, nothing from the archive. Sidearms,
 // shotguns, SMGs, rifles, a few heavies and explosives, some melee and a handful of throwables, in four steps of rarity.
 const ZOMBIE_DROP_POOL = {
-  C: ['pistol', 'machine_pistol', 'tempest', 'snub_revolver', 'twin_burst', 'sawed_off', 'mp40', 'm:bat', 'm:knife', 'm:sabre', 'u:frag', 'u:medkit', 'u:molotov'],
-  B: ['revolver', 'mauser', 'duelist_pistol', 'auto_revolver', 'sg8', 'vector', 'bulldog', 'burst', 'ak20', 'lever', 'm:katana', 'm:combat_axe', 'u:stim', 'u:land_mine'],
-  A: ['hand_cannon', 'akimbo', 'p90', 'raptor', 'srx', 'rpd', 'grenade_launcher', 'm:chainsaw', 'm:sledge', 'u:mini_turret', 'u:smoke'],
+  C: ['pistol', 'guardian', 'phantom', 'machine_pistol', 'tempest', 'snub_revolver', 'twin_burst', 'sawed_off', 'mp40', 'm:bat', 'm:knife', 'm:sabre', 'u:frag', 'u:medkit', 'u:molotov'],
+  B: ['revolver', 'mauser', 'duelist_pistol', 'auto_revolver', 'sg8', 'vector', 'bulldog', 'vanguard', 'breach', 'sidewinder', 'burst', 'ak20', 'lever', 'm:katana', 'm:combat_axe', 'u:stim', 'u:land_mine'],
+  A: ['hand_cannon', 'akimbo', 'p90', 'raptor', 'enforcer', 'ironclad', 'srx', 'rpd', 'grenade_launcher', 'm:chainsaw', 'm:sledge', 'u:mini_turret', 'u:smoke'],
   S: ['minigun', 'chain_gun', 'rpg', 'railgun', 'm:chain_hammer', 'u:satchel'],
 };
 const ZOMBIE_DROP_TIER_WEIGHT = { C: 52, B: 31, A: 13, S: 4 };

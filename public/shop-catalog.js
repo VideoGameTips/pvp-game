@@ -64,6 +64,7 @@
   tierById.mosquito='prime';
   tierById.asmg9='prime';
   tierById.raptor=tierById.bulldog=tierById.tempest='prime';
+  for(const id of ['vanguard','sentinel','enforcer','warden','longbow','spectre','outlaw','breach','ironclad','sidewinder'])tierById[id]='prime';
   function category(id,item={}) {
     if(restricted.has(id)||item.adminItem||item.prototype||item.ddayOnly||item.modeOnly)return 'exclusive';
     return tierById[id] || 'normal';
@@ -77,6 +78,7 @@
     mosquito:12000,
     asmg9:3200,
     raptor:4800,bulldog:3600,tempest:2200,
+    vanguard:3200,sentinel:5400,enforcer:4800,warden:6500,longbow:9500,spectre:4200,outlaw:5800,breach:3800,guardian:850,ironclad:5500,sidewinder:2400,phantom:1800,
     // (pinned at what they already cost, so lowering the Prime floor to fit the Tempest moves nothing else)
     healing_pulse:2500,teleport_beacon:2500,cloak:2500,berserker_serum:2500,drone_strike:2700,hunter_drone:3700,vampire_syringe:2500,
     mp40:700,paintball:450,revolver:350,shorty:500,cycler:650,throwing_knives:700,taser:1000,

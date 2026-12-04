@@ -7183,4 +7183,43 @@ if (ok && process.argv.includes('--newguns')) {
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
+if (ok && process.argv.includes('--sheet12')) {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const catalog = require('../public/shop-catalog.js');
+  // id: slot, damage, magazine, shots a second, price, pellets
+  const want = { vanguard: ['primary', 32, 30, 10, 3200, 1], sentinel: ['primary', 85, 12, 3, 5400, 1], enforcer: ['primary', 56, 20, 5, 4800, 1], warden: ['primary', 23, 100, 14, 6500, 1],
+    longbow: ['primary', 165, 4, 0.65, 9500, 1], spectre: ['primary', 21, 32, 17, 4200, 1], outlaw: ['primary', 28, 2, 3, 5800, 10], breach: ['primary', 22, 6, 1.5, 3800, 12],
+    guardian: ['secondary', 42, 17, 6, 850, 1], ironclad: ['secondary', 125, 5, 1.5, 5500, 1], sidewinder: ['secondary', 26, 18, 12, 2400, 1], phantom: ['secondary', 35, 12, 8, 1800, 1] };
+  global.__want = want; global.__src = src;
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [];
+    for (const [id, [slot, dmg, mag, rate, price, pellets]] of Object.entries(globalThis.__want)) {
+      const i = WEAPONS.findIndex(x => x.id === id), w = WEAPONS[i], m = weaponModels[i];
+      if (!w) { issues.push(id + ' is missing'); continue; }
+      const sps = w.heatShots ? w.heatShots * 1000 / ((w.heatShots - 1) * w.fireRate + w.heatCooldown) : 1000 / w.fireRate;
+      if (w.slot !== slot || w.damage !== dmg || w.mag !== mag || w.pellets !== pellets || Math.abs(sps - rate) > 0.02) issues.push(id + ': stats differ from the sheet (' + sps.toFixed(2) + ' a second)');
+      if (!m || m.userData.builtFor !== id) { issues.push(id + ': its model is in the wrong slot'); continue; }
+      if (!m._flash || !m._sightLine) issues.push(id + ': needs a flash and a sight line');
+      if (!(RELOAD_KEYS[id] && RELOAD_PROPS[id])) issues.push(id + ': no reload');
+      if (w.reloadStyle === 'shell' && !_shellReloadPlan(id, w.mag, 1)) issues.push(id + ': no shell-by-shell reload');
+      if (EQUIP_MS[id] == null) issues.push(id + ': no draw time');
+      if (slot === 'primary' && !HAND_PLACES[id]) issues.push(id + ': needs a hand on the front');
+    }
+    if (weaponModels.length !== WEAPONS.length) issues.push('weaponModels is out of step');
+    for (const id of Object.keys(globalThis.__want)) { const n = 'buildGun' + id[0].toUpperCase() + id.slice(1); if ((__src.split('function ' + n + '(').length - 1) !== 1) issues.push(id + ': its builder name should be declared exactly once'); }
+    if (!isScopedWeapon(WEAPONS.find(w => w.id === 'longbow')) || !isScopedWeapon(WEAPONS.find(w => w.id === 'sentinel'))) issues.push('the two long rifles should be scoped');
+    if (weaponAudioProfile('longbow', WEAPONS.find(w => w.id === 'longbow')).kind !== 'crack') issues.push('the Longbow is a rifle, not a bow');
+    return issues;
+  })()`);
+  delete global.__want; delete global.__src;
+  for (const [id, [, dmg, , , price]] of Object.entries(want)) {
+    const costs = { [id]: 1 }; catalog.rebalance(costs, new Set());
+    const band = catalog.tiers[catalog.category(id)];
+    if (costs[id] !== price || price < band.min || price > band.max) issues.push(id + ': shop price or tier');
+    if (!new RegExp('\\b' + id + ': ' + dmg + ',').test(serverSrc) || !new RegExp('\\b' + id + ':\\d+,').test(serverSrc)) issues.push(id + ': server.js is missing its damage or price');
+  }
+  console.log('SHEET12 checks: twelve conventional guns match the sheet, with models, reloads, draw times, scopes and shop prices');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
 process.exit(ok ? 0 : 1);
