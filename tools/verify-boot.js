@@ -3793,7 +3793,7 @@ if (ok && process.argv.includes('--shop')) {
     const issues=[],saved=currentUser;
     const check=(v,m)=>{if(!v)issues.push(m);};
     for(const b of BUNDLES){
-      check(b.items.length===3 && b.skins.length>0,'Bundle must have three weapons and skins: '+b.id);
+      check(b.items.length===3 && Array.isArray(b.skins),'Bundle must have three weapons and a skin list: '+b.id);   // (archived skins leave the bundles, which can empty the list)
       for(const id of b.items){
         const w=WEAPONS.find(w=>w.id===id)||MELEE_ITEMS.find(w=>w.id===id);
         check(w && !w.archived && !w.adminItem && !w.skinOnly && !w.modeOnly,'Unavailable bundle item: '+id);
