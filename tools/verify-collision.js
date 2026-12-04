@@ -62,9 +62,10 @@ function constsNeededBy(code, depth = 0) {
   }
   return out;
 }
-const fns = [fnBlock('playerFeetY'), fnBlock('resolveWallCollisions'), fnBlock('moveWithWalls'), fnBlock('turnedBoxColliders')];
+const fns = [fnBlock('playerFeetY'), fnBlock('rampFloorAt'), fnBlock('rampOwns'), fnBlock('resolveWallCollisions'), fnBlock('moveWithWalls'), fnBlock('turnedBoxColliders')];
 const consts = constsNeededBy(fns.join('\n'));
 const code = [
+  "const activeMapName = 'test';",     // (no ramps here: the walls are what this file is about)
   ...consts,
   ...fns,
   'return { resolveWallCollisions, moveWithWalls, turnedBoxColliders, PLAYER_RADIUS };',

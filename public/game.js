@@ -6547,11 +6547,33 @@ function _standable(box) { return box.max.y > 0.05 && (box.max.y <= 14 || box.ta
 // a moment the feet work out to be a metre underground while you are plainly on top. Nobody on the floor -- standing, crouched or sliding -- has an eye this low.
 const UNDER_EYE_Y = 0.1;
 function beneathFloor(eyeY) { return !!MAP_VOID[activeMapName] && eyeY < UNDER_EYE_Y; }
+// The smooth surface of a ramp under (x, z) for feet at `feetY`, or null. A ramp is drawn as a wedge but collides as hidden 0.25 m
+// stairs that run up to 0.125 m above and below the drawn slope; walking on those, the view froze on each stair and jolted up to the
+// next (and coming down it kept dropping into a fall). Feet within reach of the wedge stand on the wedge, and its own stairs are ignored.
+const RAMP_SKIN = 0.2;                 // (whatever tops out within this of the slope is the slope's own stairs)
+function rampFloorAt(x, z, feetY) {
+  // { y: the slope here, over, lip }: the ramp's own stairs, boxes that top out no higher than `over`, and boxes level with `lip`
+  // (the platform at the top, whose edge reaches a body's width down the slope and used to hoist you the last bit early) are neither
+  // stood on nor bumped into.
+  let best = null;
+  for (const r of MAP_RAMPS[activeMapName] || []) {
+    const along = (x - r.x0) * r.ux + (z - r.z0) * r.uz, side = Math.abs((x - r.x0) * -r.uz + (z - r.z0) * r.ux);
+    if (along < -0.1 || along > r.run + 0.1 || side > r.halfW + 0.2) continue;
+    const y = Math.max(0, Math.min(r.rise, along * r.tan));
+    if (y - feetY > 0.65 || feetY - y > 0.45) continue;
+    if (best === null || y > best.y) best = { y, over: Math.min(r.rise + 0.03, y + RAMP_SKIN), lip: r.rise - y <= (PLAYER_RADIUS + 0.35) * r.tan + 0.03 ? r.rise : null };
+  }
+  return best;
+}
+function rampOwns(slope, box) { return box.rampStair === true || box.max.y <= slope.over || (slope.lip !== null && Math.abs(box.max.y - slope.lip) < 0.03); }
 function getGroundEyeY(px = camera.position.x, pz = camera.position.z, eyeY) {
   const feetY = eyeY === undefined ? playerFeetY() : eyeY - PLAYER_EYE_HEIGHT;
   let groundY = floorExistsAt(px, pz) && !beneathFloor(eyeY === undefined ? camera.position.y : eyeY) ? PLAYER_EYE_HEIGHT : -10000;
+  const slope = rampFloorAt(px, pz, feetY);
+  if (slope !== null) groundY = Math.max(groundY, slope.y + PLAYER_EYE_HEIGHT);
   for (const box of wallColliders) {
     if (!_standable(box)) continue;
+    if (slope !== null && rampOwns(slope, box)) continue;
     if (feetY + 0.35 < box.max.y) continue;
     if (px < box.min.x - PLAYER_RADIUS || px > box.max.x + PLAYER_RADIUS) continue;
     if (pz < box.min.z - PLAYER_RADIUS || pz > box.max.z + PLAYER_RADIUS) continue;
@@ -6566,8 +6588,11 @@ function getLandingEyeY(prevEyeY, px = camera.position.x, pz = camera.position.z
   const currFeetY = currEyeY - eye;
   let groundY = getGroundEyeY(px, pz, currEyeY);
   if (floorExistsAt(px, pz) && !beneathFloor(prevEyeY)) groundY = Math.max(groundY, PLAYER_EYE_HEIGHT);   // came down through it this frame, however fast: that is a landing
+  const slope = rampFloorAt(px, pz, currFeetY);
+  if (slope !== null && prevFeetY >= slope.y - 0.30) groundY = Math.max(groundY, slope.y + PLAYER_EYE_HEIGHT);
   for (const box of wallColliders) {
     if (!_standable(box)) continue;
+    if (slope !== null && rampOwns(slope, box)) continue;
     if (px < box.min.x - PLAYER_RADIUS || px > box.max.x + PLAYER_RADIUS) continue;
     if (pz < box.min.z - PLAYER_RADIUS || pz > box.max.z + PLAYER_RADIUS) continue;
     const top = box.max.y;
@@ -6790,10 +6815,13 @@ function resolveWallCollisions() {
   const RADIUS = PLAYER_RADIUS; // player footprint radius
   let px = camera.position.x;
   let pz = camera.position.z;
-  const py = camera.position.y;
   let feetY = playerFeetY();
+  const slope = rampFloorAt(px, pz, feetY);
+  if (slope !== null && slope.y > feetY) { camera.position.y = slope.y + (window._crouchEye || PLAYER_EYE_HEIGHT); feetY = slope.y; }   // up the wedge, not up its stairs
+  const py = camera.position.y;
   for (const box of wallColliders) {
     if (feetY >= box.max.y - 0.08) continue;
+    if (slope !== null && rampOwns(slope, box)) continue;
     // Quick vertical cull — player occupies y ∈ [0.65, 2.65]
     if (py + PLAYER_HEAD_CLEARANCE <= box.min.y || feetY >= box.max.y) continue;
     // Expand box horizontally by player radius (Minkowski sum)
@@ -6970,7 +6998,9 @@ function addRamp(mapName, x0, z0, ux, uz, o = {}) {
   const n = Math.round(RISE / STEP), d = RUN / n;
   for (let i = 0; i < n; i++) {
     const h = (i + 0.5) * STEP;
+    const had = MAP_COLLIDERS[mapName].length;
     box(PLAYER_RADIUS + i * d, d, h / 2, h, cMain).visible = false;   // collision only
+    for (const c of MAP_COLLIDERS[mapName].slice(had)) c.rampStair = true;
   }
   registerRamp(mapName, { x0, z0, ux, uz, run: RUN, rise: RISE, halfW: RW / 2 });
   if (LAND > 0) {
