@@ -579,6 +579,7 @@ for (const id of Object.keys(WEAPON_COSTS)) {
 // (gotcha #4) -- pulled from the shop, and from chest/wheel reward pools
 // below, but still a valid purchase for anyone who already owns one.
 const ARCHIVED_ITEM_IDS = new Set([
+  'vanguard', 'sentinel', 'enforcer', 'warden', 'longbow', 'spectre', 'outlaw', 'breach', 'guardian', 'ironclad', 'sidewinder', 'phantom',   // the conventional twelve: waiting on balance
   'confetti_cannon',   // retired: nobody used it
   'm1_garand',   // merged into the Lever Rifle
   'machine_revolver',
