@@ -199,7 +199,7 @@ const WEAPONS = [
   },
   {
     id: 'boombow', name: 'Bow', type: 'Explosive Bow', slot: 'primary', doubleJump: true,
-    mag: 1, reserve: 42, damage: 50, fireRate: 188, reloadTime: 525,
+    mag: 1, reserve: 42, damage: 50, fireRate: 188, reloadTime: 525, drawMs: 130,   // (drawMs: a quick pull back, then it launches)
     // Counter the shared bolt speed boost so the arrow has a readable, gentle arc.
     auto: false, pellets: 1, spread: 0.004, adsZoom: 42, bulletSpeed: 34, bulletSpeedMult: .54, noReload: false,
     bulletColor: 0xffaa22, bulletSize: 0.10, splashRadius: 4.5, arcShot: true, arcGravity: .65,
@@ -42638,7 +42638,8 @@ function buildCreamPieDefault() {
 }
 function buildBoombowDefault() {
   // 🏹 A takedown recurve off Andy's photo: a sand-coloured riser with a black moulded grip, two black limbs bolted into its pockets and
-  // flicked forward at the tips, a dark string drawn back to the nock, and the explosive arrow on the shelf.
+  // flicked forward at the tips, a dark string, and the explosive arrow on the shelf. It rests unstrung of tension; a shot snaps it back
+  // and lets fly (g._bowRig, driven by updateBowDraw).
   // Read off the side-on photo (target to its right): z = -0.056 + (165 - px) * 0.0006, y = -0.006 + (578 - py) * 0.00041.
   const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
   const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
@@ -42661,22 +42662,18 @@ function buildBoombowDefault() {
     box(M.black, 0.0012, 0.0110, 0.0165, s * 0.0121, Y(713), Z(167), 0.12); box(M.pale, 0.0006, 0.0022, 0.0110, s * 0.0130, Y(713), Z(167), 0.12);
     bits.disc(M.steel, 0.0028, 0.0012, s * 0.0118, Y(497), Z(158)); bits.disc(M.steel, 0.0028, 0.0012, s * 0.0118, Y(776), Z(158));
   }
-  // ── the limbs: flat black blades that thin toward the tips, a wood-coloured laminate edge down each side, lettering on the face you see
+  // ── the limbs: flat black blades that thin toward the tips, with a wood-coloured laminate edge down each side
   const quad = (pos, a, b, c, d, mid) => {                                                       // wound to face away from `mid`
     const n = b.clone().sub(a).cross(c.clone().sub(a)), out = a.clone().add(c).multiplyScalar(0.5).sub(mid);
     for (const v of (n.dot(out) >= 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c])) pos.push(v.x, v.y, v.z);
   };
-  const mesh = (mat, pos, uv) => {
+  const mesh = (mat, pos) => {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv || new Array(pos.length / 3 * 2).fill(0), 2)); geo.computeVertexNormals();
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
   };
-  const letters = (() => {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 64;
-    const k = c.getContext('2d'); if (k && k.fillText) { k.fillStyle = '#eef0f2'; k.textBaseline = 'middle'; k.font = 'bold 46px Arial'; k.fillText('PVP BOW', 8, 34); k.font = 'italic 32px Georgia'; k.fillText('~Traditional~', 270, 36); }
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xb8bcc2 });
-  })();
-  const limb = (path, from, to) => {
+  const limb = path => {
+    const first = g.children.length;
     const wide = [0.027, 0.027, 0.025, 0.022, 0.019, 0.016, 0.013, 0.011, 0.009, 0.005], deep = [0.0105, 0.0100, 0.0092, 0.0084, 0.0076, 0.0070, 0.0066, 0.0064, 0.0060, 0.0040];
     const pts = path.map(([px, py]) => new THREE.Vector3(0, Y(py), Z(px)));
     const nodes = pts.map((p, i) => {
@@ -42698,34 +42695,41 @@ function buildBoombowDefault() {
       }
     }
     mesh(limbBlack, body); mesh(edge, lam);
-    const text = [], uv = [];
-    for (let i = from; i < to; i++) {
-      const A = nodes[i], B = nodes[i + 1], u0 = (i - from) / (to - from), u1 = (i + 1 - from) / (to - from);
-      const corner = (q, side) => q.at(side * q.w * 0.40, q.d / 2 + 0.0006);
-      const a = corner(A, -1), b = corner(A, 1), c = corner(B, 1), d = corner(B, -1), up = A.p.y > B.p.y;      // reads from the bottom upward on both limbs
-      const U0 = up ? 1 - u0 : u0, U1 = up ? 1 - u1 : u1;
-      for (const [v, u, w] of [[a, U0, 1], [b, U0, 0], [c, U1, 0], [a, U0, 1], [c, U1, 0], [d, U1, 1]]) { text.push(v.x, v.y, v.z); uv.push(u, w); }
-    }
-    mesh(letters, text, uv).castShadow = false;
     const end = nodes[nodes.length - 1], before = nodes[nodes.length - 2];                         // the tip: a black horn with a groove for the string
     box(M.black, 0.0090, 0.0070, 0.0100, 0, before.p.y + (end.p.y - before.p.y) * 0.55, before.p.z + (end.p.z - before.p.z) * 0.55);
+    const root = pts[0], flexing = new THREE.Group(); flexing.position.copy(root);                 // the whole blade bends from its pocket
+    for (const part of g.children.slice(first)) { part.position.sub(root); flexing.add(part); }
+    g.add(flexing); return flexing;
   };
   const top = [[167, 462], [166, 425], [160, 370], [148, 305], [130, 240], [111, 175], [97, 115], [92, 75], [96, 45], [109, 18]];
   const foot = [[165, 800], [162, 845], [151, 905], [133, 975], [110, 1050], [91, 1120], [82, 1175], [84, 1215], [92, 1240], [107, 1263]];
-  limb(top, 2, 5); limb(foot, 2, 5);
-  // ── the string, from both tips back to the nock
-  const nock = new THREE.Vector3(0, 0, 0.066);
-  for (const [px, py] of [[95, 52], [85, 1222]]) {
-    const tip = new THREE.Vector3(0, Y(py), Z(px) + 0.004), run = nock.clone().sub(tip);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.0022, run.length(), 0.0022), cord);
-    m.position.copy(tip).addScaledVector(run, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), run.normalize()); g.add(m);
-  }
-  box(M.brass, 0.0044, 0.0110, 0.0044, 0, 0, 0.0655);
+  const blades = [limb(top), limb(foot)];
+  // ── the string, from both tips to the nock
+  const strings = [[95, 52], [85, 1222]].map(([px, py]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 1, 0.0022), cord); g.add(m);
+    return { m, tip: new THREE.Vector3(0, Y(py), Z(px) + 0.004) };
+  });
+  const nocking = box(M.brass, 0.0044, 0.0110, 0.0044, 0, 0, 0);
   // ── the explosive arrow: its parts are marked, so a shot takes the whole arrow with it
   const before = g.children.length;
   rod(M.pale, 0.0036, -0.200, 0.064, 0.000); oct(M.dark, 0.0130, 0.0130, 0.026, 0, 0, -0.212); oct(red, 0.0001, 0.0132, 0.032, 0, 0, -0.241, -Math.PI / 2); rod(M.black, 0.0138, -0.203, -0.198, 0.000);
   for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; box(red, 0.0140, 0.0014, 0.038, Math.cos(a) * 0.0070, Math.sin(a) * 0.0070, 0.036, 0, 0, a); }
-  for (const part of g.children.slice(before)) part.userData.nockedArrow = true;
+  const arrow = g.children.slice(before);
+  for (const part of arrow) part.userData.nockedArrow = true;
+  // ── the draw: 0 is the bow at rest, 1 is full draw. The limbs give, the string comes back to a point, the arrow comes with it.
+  const REST = -0.007, FULL = 0.074, drawnAt = arrow.map(part => part.position.z), up = new THREE.Vector3(0, 1, 0);
+  const rig = { travel: FULL - REST, k: 0, set(k) {
+    rig.k = k;
+    const nock = new THREE.Vector3(0, 0, REST + rig.travel * k);
+    blades.forEach((blade, i) => { blade.rotation.x = (i ? -1 : 1) * 0.11 * k; });
+    strings.forEach((s, i) => {
+      const tip = s.tip.clone().sub(blades[i].position).applyEuler(blades[i].rotation).add(blades[i].position), run = nock.clone().sub(tip);
+      s.m.position.copy(tip).addScaledVector(run, 0.5); s.m.scale.y = run.length(); s.m.quaternion.setFromUnitVectors(up, run.normalize());
+    });
+    nocking.position.z = nock.z - 0.0005;
+    arrow.forEach((part, i) => { part.position.z = drawnAt[i] - (FULL - 0.006) + nock.z; });          // (the arrow was laid out with its nock at 0.068)
+  } };
+  rig.set(0); g._bowRig = rig;
   const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: marks where the grip is
   anchor.rotation.y = Math.PI / 2; anchor.position.set(0, Y(645), -0.050); g.add(anchor);
   g._anchorOverride = { breech: { x: 0.006, y: 0.004, z: -0.080 } };                              // a fresh arrow arrives on the shelf
@@ -69045,6 +69049,44 @@ function applyMovementWeaponSpread(direction, spread, random=Math.random) {
     .addScaledVector(_movementSpreadUp,sin*Math.sin(angle)).normalize();
 }
 
+// 🏹 The quick pull before an arrow goes: tryShoot starts it, and `drawMs` later it calls tryShoot again to loose. Changing weapon or dying
+// in between lets the string down without a shot.
+let _bowShot = null;
+function startBowDraw(ms) {
+  if (_bowShot && !_bowShot.loosedAt) return;                                    // already pulling
+  const shot = _bowShot = { idx: currentWeaponIdx, slot: activeSlot, model: weaponModels[currentWeaponIdx], start: performance.now(), ms, loose: false, loosedAt: 0 };
+  setTimeout(() => {
+    if (_bowShot !== shot) return;
+    if (currentWeaponIdx !== shot.idx || activeSlot !== shot.slot || isDead) { endBowDraw(); return; }
+    shot.loose = true; try { tryShoot(); } finally { shot.loose = false; }
+    shot.loosedAt = performance.now();
+  }, ms);
+}
+function endBowDraw() {
+  const shot = _bowShot; if (!shot) return;
+  _bowShot = null;
+  shot.model?._bowRig?.set(0);
+  const H = shot.model?._hands; if (H && shot.handMoved) H.rear.position.z = H.rearHome.z;
+}
+// The picture of it: the pull speeding in, the string snapping home and humming, the draw hand coming back with it and then letting go.
+function updateBowDraw() {
+  const shot = _bowShot; if (!shot) return;
+  const model = shot.model, rig = model?._bowRig, now = performance.now();
+  if (model !== weaponModels[currentWeaponIdx] || activeSlot !== shot.slot || isDead) { endBowDraw(); return; }
+  const since = shot.loosedAt ? (now - shot.loosedAt) / 1000 : -1;
+  if (since > 0.34) { endBowDraw(); return; }
+  if (!rig) return;
+  let k;
+  if (since < 0) { const t = Math.min(1, (now - shot.start) / shot.ms); k = 1 - (1 - t) * (1 - t); }
+  else if (since < 0.035) k = 1 - since / 0.035;
+  else k = Math.sin((since - 0.035) * 150) * Math.exp(-(since - 0.035) * 14) * 0.11;
+  rig.set(k);
+  const H = model._hands;
+  if (!H || reloading) return;                                                   // (a reload has the hands)
+  const hand = since < 0 ? rig.travel * k : since < 0.09 ? rig.travel + 0.022 * Math.sin(since / 0.09 * Math.PI / 2) : (rig.travel + 0.022) * Math.max(0, 1 - (since - 0.09) / 0.16);
+  H.rear.position.z = H.rearHome.z + hand; shot.handMoved = true;
+}
+
 function tryShoot() {
   if (window.PVP_LOBBY_CASE?.active) return;
   if (window.PVP_RAGDOLL?.controlling) return;
@@ -69123,6 +69165,7 @@ function tryShoot() {
   const pool = weaponAmmo[currentWeaponIdx];
   const adminInfAmmo = (adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol') || !!currentWeapon.endless;   // (an endless gun spends nothing)
   if (pool.ammo <= 0 && !adminInfAmmo) { if (pool.reserve > 0 && !wStats.noReload) startReload(); else dryFire(); return; }
+  if (wStats.drawMs && !forcedShot && !_bowShot?.loose) { startBowDraw(wStats.drawMs); return; }   // 🏹 pull first; the draw calls back to loose
   const preShotAmmo = pool.ammo;
 
   // Preserve fractional cadence during sustained fire without queuing missed shots.
@@ -71567,7 +71610,7 @@ const HAND_PLACES = {
   twin_burst:   { front: [-0.034, -0.062, 0.048] },
   gunslinger:   { rear: [0.068, -0.100, 0.052], front: [-0.068, -0.100, 0.052], both: true },   // a gun in each hand
   gravity_cannon: { front: [-0.004, -0.058, -0.096] },
-  boombow:      { rear: [0.004, -0.004, 0.062], front: [-0.004, -0.032, -0.047] },   // one on the string, one on the grip
+  boombow:      { rear: [0.004, -0.004, -0.001], front: [-0.004, -0.032, -0.047] },   // one on the string (at rest), one on the grip
   p90_spec: { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
   phase_rifle: { front: [-0.004, -0.028, -0.160] },
   hellfire: { front: [-0.004, -0.030, -0.150] },
@@ -97665,6 +97708,7 @@ function loop() {
   safeLoopStep('equip-bar', updateEquipBar);
   safeLoopStep('akimbo-hands', () => updateAkimboHands(dt));
   safeLoopStep('free-hand', () => updateFreeHand(dt));       // the hand that is not holding anything
+  safeLoopStep('bow-draw', updateBowDraw);                    // 🏹 pull and loose
   safeLoopStep('action-wind', () => updateActionWind(dt));
   updateWeaponSelector();
   updateTrashcanProximity();
