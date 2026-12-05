@@ -41096,7 +41096,7 @@ function buildBurstDefault() {
 }
 
 // 🔫 LEVER RIFLE, the default model: a low-poly saddle carbine off Andy's two photos. Red walnut with chequered panels, a
-// colour case-hardened receiver (the mottled blue, amber and brown), the spur hammer, a long blued barrel over its tube,
+// plain silver receiver, the spur hammer, a long blued barrel over its tube,
 // two barrel bands, a ladder rear sight and a bead-blade front one, a crescent butt plate and the big loop lever, which
 // swings open after every shot. (The lever rifle's skins were drawn on an older shape, buildLeverRifle, and stay on it.)
 // Positions are read off the side-on photo (muzzle to the right): z = 0.026 - (px - 497) * k, y = -0.034 - (py - 340) * k.
@@ -41104,8 +41104,7 @@ function buildLeverDefault() {
   const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
   const matte = (color, rough, metal, kind) => { const m = gpFinish(color, rough, metal, kind); m.flatShading = true; return m; };
   const walnut = matte(0x8a3a22, .46, .05, 'polymer'), checker = matte(0x5c2618, .74, .03, 'polymer'), grainDark = matte(0x6e2c1a, .52, .04, 'polymer');
-  const blued = lpSteel(0x2a2e36, .30, .74), band = lpSteel(0x474c55, .30, .76);
-  const hard = lpSteel(0x77705f, .36, .62), mottle = [lpSteel(0x475d7e, .34, .66), lpSteel(0x987650, .38, .60), lpSteel(0x4c4238, .42, .58), lpSteel(0x949ca3, .30, .70)];
+  const blued = lpSteel(0x2a2e36, .30, .74), band = lpSteel(0x474c55, .30, .76), silver = lpSteel(0xaeb3b8, .34, .74);
   const k = 0.00063, Z = px => 0.026 - (px - 497) * k, Y = py => -0.034 - (py - 340) * k;
   const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
   const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
@@ -41126,21 +41125,15 @@ function buildLeverDefault() {
     for (let i = 0; i < 6; i++) { line(grainDark, [322 + i * 24, 370 - i * 12], [352 + i * 24, 336 - i * 12], 0.0012, x * 1.045); line(grainDark, [330 + i * 24, 344 - i * 11], [372 + i * 22, 358 - i * 11], 0.0012, x * 1.045); }
     line(grainDark, [96, 392], [300, 342], 0.0022, x * 0.992); line(grainDark, [120, 420], [262, 378], 0.0016, x * 0.992);
   }
-  // ── the receiver: case-hardened, with its mottling, loading gate, screws and the hammer standing at the back
-  plate(hard, 0.030, at([[466, 266], [478, 256], [520, 252], [612, 250], [636, 250], [636, 306], [540, 310], [522, 318], [476, 318], [466, 296]]));
-  const blots = [
-    [0, [[480, 262], [506, 256], [522, 270], [508, 288], [488, 280]]], [1, [[522, 254], [552, 253], [548, 266], [530, 272]]], [2, [[556, 258], [590, 254], [602, 270], [578, 280], [560, 272]]],
-    [0, [[598, 282], [628, 272], [634, 300], [608, 304]]], [1, [[486, 292], [512, 288], [530, 306], [500, 314], [480, 308]]], [3, [[534, 282], [546, 276], [548, 300], [536, 304]]],
-    [2, [[470, 270], [482, 280], [478, 296], [468, 290]]], [1, [[606, 254], [632, 253], [630, 266], [614, 270]]], [0, [[548, 303], [590, 300], [584, 308], [552, 309]]], [3, [[566, 252], [584, 252], [576, 258]]],
-  ];
-  for (const x of [-0.0168, 0.0168]) for (const [c, pts] of blots) plate(mottle[c], 0.0008, at(pts), x);
-  bar(band, 0.033, 628, 637, 249, 307);                                                          // the receiver ring
+  // ── the receiver: plain silver, with its loading gate, screws and the hammer standing at the back
+  plate(silver, 0.030, at([[466, 266], [478, 256], [520, 252], [612, 250], [636, 250], [636, 306], [540, 310], [522, 318], [476, 318], [466, 296]]));
+  bar(silver, 0.033, 628, 637, 249, 307);                                                        // the receiver ring
   for (const x of [-0.0176, 0.0176]) {
     plate(blued, 0.0010, at([[548, 288], [556, 283], [588, 283], [596, 289], [588, 299], [556, 299], [548, 294]]), x);      // the loading gate
-    plate(mottle[3], 0.0010, at([[560, 288], [586, 288], [590, 291], [586, 294], [560, 294]]), x * 1.05);
+    plate(M.black, 0.0010, at([[560, 288], [586, 288], [590, 291], [586, 294], [560, 294]]), x * 1.05);
   }
   for (const [px, py] of [[515, 295], [515, 305], [591, 268], [478, 303], [622, 292]]) for (const x of [-0.0170, 0.0170]) bits.disc(M.black, 0.0022, 0.0014, x, Y(py), Z(px));
-  plate(band, 0.006, at([[468, 262], [466, 255], [461, 250], [470, 250], [478, 255], [484, 260], [482, 266], [470, 268]]));   // the hammer and its spur
+  plate(silver, 0.006, at([[468, 262], [466, 255], [461, 250], [470, 250], [478, 255], [484, 260], [482, 266], [470, 268]]));   // the hammer and its spur
   bar(M.black, 0.012, 492, 606, 249.5, 252);
   // ── the lever and trigger: one loop of flat steel, hinged under the front of the receiver
   const hinge = { x: 0, y: Y(314), z: Z(522) };
