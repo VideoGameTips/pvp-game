@@ -953,14 +953,14 @@ const WEAPONS = [
     bulletColor: 0xa77bff, bulletSize: 0.22, maxRange: 55, pierce: { extra: 99, keep: 1 },
     gravSphere: { pullR: 5, boomR: 4, boom: 20, topup: 7 },
     recoil: { up: 0.016, side: 0.008, climb: 0.22, max: 2.0, recover: 7, adsMult: 0.55 } },
-  // 🦟 THE MOSQUITO (a nickname: it is an ordinary-looking Uzi-style submachine gun): 12 a hit and 15 to the head, sixteen a second (192 DPS), 64 in the magazine -- and hardly ever misses. MAGNETIC ENERGY: its little rounds drift toward whoever is
-  // nearest your crosshair (within `cone`) and keep after them as they jump and slide; never through a wall. No recoil or spread.
-  // MAGNETIC DRIFT (the secret): while it is firing, and only then, your crosshair is drawn gently toward them too. Let go and nothing moves.
+  // 🦟 THE MOSQUITO (a nickname: it is an ordinary-looking Uzi-style submachine gun): 12 a hit and 15 to the head, sixteen a second (192 DPS), 64 in the magazine. No recoil or spread; its
+  // little rounds fly dead straight at 180.
+  // MAGNETIC DRIFT: while it is firing, and only then, your CROSSHAIR is drawn gently toward whoever is nearest it (within `cone`, never through a wall). Let go and nothing moves.
   { id: 'mosquito', name: 'The Mosquito', type: 'Experimental', slot: 'primary', playerOnly: true,
     mag: 64, reserve: 256, damage: 12, fireRate: 62.5, reloadTime: 1800, headshotMult: 1.25,
-    auto: true, pellets: 1, spread: 0, adsZoom: 52, bulletSpeed: 90, bulletSpeedMult: 0.4348, noReload: false,
+    auto: true, pellets: 1, spread: 0, adsZoom: 52, bulletSpeed: 180, bulletSpeedMult: 0.4348, noReload: false,
     bulletColor: 0xffd27a, bulletSize: 0.07, flightMs: 1600,
-    magnet: { cone: 0.24, range: 60, turn: 5, pull: 3.4, pullMax: 0.75 },
+    magnet: { cone: 0.24, range: 60, pull: 3.4, pullMax: 0.75 },
     recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
   // ⚡ VOLT ARC: a continuous beam of lightning for as long as you hold the trigger, and it never runs out. It leaves along your crosshair and BENDS ITSELF onto an opponent: whoever within
   // `seek` metres, in plain sight, is nearest your aim. With nobody like that it has to go somewhere, and it loops round and comes back into you for the same 18 a tick.
@@ -68354,21 +68354,6 @@ function _magnetTarget(from, dir, cone, range, shooter) {
   }
   return best;
 }
-const _MAGNET_Y = new THREE.Vector3(0, 1, 0);
-function _magnetSteer(b, dt) {                                 // MAGNETIC ENERGY: the round picks whoever was nearest the line when it left, and bends after them
-  const M = b._magnet;
-  if (b._mt === undefined) { const t = _magnetTarget(b.isOwn ? camera.position : b.mesh.position, b.dir, M.cone, M.range, b.isOwn ? myId : b.ownerId); b._mt = t ? t.pid : null; }
-  if (!b._mt) return;
-  const p = _magnetPoint(b._mt); if (!p) { b._mt = null; return; }
-  const v = p.sub(b.mesh.position), d = v.length(); if (d < 0.05) return;
-  v.multiplyScalar(1 / d);
-  if (b.dir.dot(v) < 0.2) { b._mt = null; return; }              // gone past: it does not turn round and orbit
-  if (!hasLineOfSight(b.mesh.position.x, b.mesh.position.z, b.mesh.position.x + v.x * d, b.mesh.position.z + v.z * d, b.mesh.position.y, b.mesh.position.y + v.y * d)) return;
-  const ang = b.dir.angleTo(v); if (ang < 1e-5) return;
-  // turns harder the closer it gets, so it does not slide past somebody darting across it
-  b.dir.lerp(v, Math.min(1, M.turn * dt * (1 + 6 / Math.max(2, d)) / ang)).normalize();
-  if (b.mesh._alignToDir) b.mesh.quaternion.setFromUnitVectors(_MAGNET_Y, b.dir);
-}
 // MAGNETIC DRIFT. Only while the Mosquito is actually firing: the aim is drawn toward them, gently (never faster than pullMax), and not a hair once the trigger is up.
 function updateMosquito(dt) {
   if (!shooting || !gameStarted || isDead || reloading || inLobby || countdownActive || activeSlot !== 'primary' || currentWeapon?.id !== 'mosquito') return;
@@ -83430,8 +83415,6 @@ function updateBullets(dt) {
         b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.dir.clone().normalize());
       }
     }
-    if (b._magnet === undefined) b._magnet = projectileWeaponSpec(b.weaponId)?.magnet || null;
-    if (b._magnet && !b.botId) _magnetSteer(b, dt);                                  // (the Mosquito: its rounds drift after whoever was nearest the crosshair)
     if (b._cork === undefined) b._cork = projectileWeaponSpec(b.weaponId)?.corkscrew || null;
     if (b._cork) _corkStep(b, dt); else b.mesh.position.addScaledVector(b.dir, b.speed * dt);   // (the Corkscrew goes round its line instead of along it)
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);

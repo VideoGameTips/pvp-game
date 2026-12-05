@@ -7317,17 +7317,11 @@ if (ok && process.argv.includes('--mosquito')) {
       hasLineOfSight = (x0, z0, x1, z1, y0, y1) => !blocked(x0, z0, x1, z1, y0 ?? 1.65, y1 ?? 1.65);
       const fire = (id, weapon = 'mosquito') => { spawnLocalBullet(new THREE.Vector3(0, 1.65, 0), new THREE.Vector3(0, 0, -1), id, true, WEAPONS.find(x => x.id === weapon).bulletSpeed, 0xffffff, 0.07, weapon); return localBullets.find(x => x.id === id); };
       const run = (b, move) => { for (let i = 0; i < 200 && localBullets.includes(b); i++) { clock += 16; if (move) move(i); updateBullets(0.016); } };
-      // 10 degrees off the crosshair at 20 m: a straight round misses, a mosquito finds him
+      // 10 degrees off the crosshair at 20 m: its rounds are straight, so they miss
       const ox = Math.tan(10 * Math.PI / 180) * 20;
       clear(); man('a', ox, -20); run(fire('s', 'ak20')); if (hits.length) issues.push('control: a straight round should miss him');
-      clear(); man('a', ox, -20); const b = fire('m'); if (Math.abs(b.speed - 90) > 0.7) issues.push('it flies at 90: ' + b.speed); run(b); if (!(hits.length === 1 && hits[0].pid === 'a')) issues.push('the round should drift into him: ' + hits.length);
-      // running across and jumping while it flies
-      clear(); const m = man('a', 2.5, -22); run(fire('mv'), i => { m.position.x += 8 * 0.016; m.position.y = Math.max(0, Math.sin(i * 0.2) * 2.2); }); if (hits.length !== 1) issues.push('it should keep after somebody running and jumping: ' + hits.length);
-      // the nearer to the crosshair wins
-      clear(); man('wide', 4.2, -20); man('near', -1.2, -20); run(fire('p')); if (!(hits.length === 1 && hits[0].pid === 'near')) issues.push('it goes for whoever is nearest the crosshair: ' + JSON.stringify(hits));
-      // outside the radius, and behind a wall: nothing
-      clear(); man('a', Math.tan(22 * Math.PI / 180) * 20, -20); run(fire('o')); if (hits.length) issues.push('well outside the radius it does not reach');
-      clear(); man('a', ox, -20); wallColliders.push(new THREE.Box3(new THREE.Vector3(1, 0, -12.4), new THREE.Vector3(6, 4, -12))); run(fire('w')); wallColliders.length = 0; if (hits.length) issues.push('never through a wall');
+      clear(); man('a', ox, -20); const b = fire('m'); if (Math.abs(b.speed - 180) > 1) issues.push('it flies at 180: ' + b.speed); run(b); if (hits.length) issues.push('the round must not bend toward him: ' + hits.length);
+      clear(); man('a', 0, -20); run(fire('c')); if (!(hits.length === 1 && hits[0].pid === 'a')) issues.push('dead centre it hits: ' + hits.length);
       // ── MAGNETIC DRIFT: only while firing
       activeSlot = 'primary'; currentWeaponIdx = idx; currentWeapon = w; gameStarted = true; reloading = false; countdownActive = false; weaponAmmo[idx].ammo = 64;
       const aim = () => { euler.set(0, 0, 0, 'YXZ'); camera.quaternion.setFromEuler(euler); };
@@ -7355,7 +7349,7 @@ if (ok && process.argv.includes('--mosquito')) {
   })()`);
   if (!/mosquito: 300/.test(serverSrc) || !/mosquito: 12,/.test(serverSrc) || !/mosquito: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ mosquito: 1\.25,/.test(serverSrc)) issues.push('server.js is missing The Mosquito');
   if (!/mosquito:12000/.test(shopSrc)) issues.push('shop price missing');
-  console.log('MOSQUITO checks: stats, rounds that drift into runners and jumpers but not through walls, and a crosshair that is drawn in only while firing');
+  console.log('MOSQUITO checks: stats, fast straight rounds, and a crosshair that is drawn in only while firing');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
