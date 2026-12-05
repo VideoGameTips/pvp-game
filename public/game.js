@@ -42514,7 +42514,7 @@ function buildCrossbowDefault() {
   return finish(0.034, -0.270, 0.016);
 }
 // 🔥 FLARE, the default model: a low-poly orange signal pistol off Andy's two pictures: the fat orange barrel on its break-open
-// pin, the silver extractor at its mouth end, the round-backed black grip with diamond checkering and two screws, the
+// pin, the round-backed black grip with diamond checkering and two screws, the
 // lanyard eye, and the black hammer. The hammer drops when you fire, and the barrel tips open on its pin to be reloaded.
 // (The flare's skins were drawn on an older shape, buildFlare, and stay on it.)
 // Positions are read off the picture with the muzzle to the LEFT: z = 0.018 + (px - 820) * k, y = -0.026 - (py - 660) * k.
@@ -42560,8 +42560,8 @@ function buildFlareDefault() {
   });
   // the trigger
   plate(black, 0.0060, at([[850, 570], [896, 570], [926, 626], [936, 690], [916, 736], [878, 764], [842, 776], [842, 764], [882, 734], [906, 694], [898, 634], [868, 600]]));
-  // the standing breech and its rear notch
-  bar(orange, 0.0270, 866, 944, 150, 328); sides(s => bar(shade, 0.0046, 880, 922, 52, 112, s * 0.0062)); bar(orange, 0.0180, 866, 930, 104, 150);
+  // the standing breech
+  bar(orange, 0.0270, 866, 944, 150, 328); bar(orange, 0.0180, 866, 930, 104, 150);
   { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.026, 0.018); g.add(ring); }   // hidden: the hand is placed by it
   // ── the barrel, which tips on its front pin to open
   const pin = { x: 0, y: Y(394), z: Z(404) };
@@ -42574,13 +42574,12 @@ function buildFlareDefault() {
       const x = s * 110 * k;
       bar(light, 0.0010, 176, 730, 180, 188, x * 0.975); bar(light, 0.0010, 176, 730, 234, 242, x * 0.975);
       bar(light, 0.0010, 164, 176, 190, 232, x * 0.99); bar(light, 0.0010, 730, 742, 190, 232, x * 0.99);
-      bar(silver, 0.0012, 822, 836, 156, 274, s * 124 * k); bar(silver, 0.0012, 830, 856, 196, 208, s * 124 * k);
     });
-    box(silver, 0.0024, 52 * k, 0.0036, 0, Y(80), Z(96)); box(brass, 0.0028, 0.0022, 0.0040, 0, Y(58), Z(96));        // the front blade and its bead
+    box(black, 0.0026, 14 * k, 0.0040, 0, Y(84), Z(96));                                                         // the front bead, sat on the rib
   }, pin);
   gpPart(g, 'ammo', () => {                                                                                     // the cartridge in the breech: seen when it is open
     const shell = new THREE.Group();
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(96 * k, 96 * k, 0.0040, 16), brass); head.rotation.x = Math.PI / 2; head.position.set(0, Y(215), Z(868));
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(82 * k, 82 * k, 0.0040, 16), brass); head.rotation.x = Math.PI / 2; head.position.set(0, Y(215), Z(868));
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(30 * k, 30 * k, 0.0050, 10), silver); cap.rotation.x = Math.PI / 2; cap.position.copy(head.position);
     shell.add(head, cap); g.add(shell);
   }, pin);
@@ -42592,7 +42591,7 @@ function buildFlareDefault() {
     for (let i = 0; i < 4; i++) box(rough, 0.0106, 0.0012, 0.0012, 0, Y(98), Z(1090 + i * 17));
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0022, 0.0070, 8), silver); tip.rotation.x = -Math.PI / 2; tip.position.set(0, Y(142), Z(926)); g.add(tip);
   }, axle);
-  g._sightLine = { space: g, rear: new THREE.Vector3(0, Y(56), Z(902)), front: new THREE.Vector3(0, Y(56), Z(96)) };
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, Y(78), Z(902)), front: new THREE.Vector3(0, Y(78), Z(96)) };
   g._anchorOverride = { mag: { x: 0, y: Y(215), z: Z(880) }, breech: { x: 0, y: Y(215), z: Z(884) } };
   finish(Y(215), Z(30), 0.024);
   g.position.set(0.10, -0.10, -0.22);
