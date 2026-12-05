@@ -41709,20 +41709,143 @@ function buildRailgunDefault() {
   irons(0.072, 0.060, -0.370, 0.046, 0.044);
   return finish(0.012, -0.410, 0.036);
 }
+// 🔥 FLAMETHROWER, the default model: a low-poly wand off Andy's two pictures. A ribbed black rear handle with its squeeze
+// lever, the valve and its fittings, a long thin black tube, the olive pistol frame with its own grip and trigger, and
+// the fat round nozzle with its vented cone. The hose runs back to the tank pack, which is worn on the body
+// (buildFlameTankPack), so you only see the tanks on other players, or on yourself in third person and the free camera.
+// Positions are read off the picture (nozzle to the right): z = 0.060 - (px - 450) * k, y = 0.004 - (py - 757) * k.
 function buildFlamethrowerDefault() {
-  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
-  const red = lpSteel(0xb23a2c, 0.46, 0.35), orange = new THREE.MeshBasicMaterial({ color: 0xff8a1c });
-  plate(M.dark, 0.040, [[-0.100, -0.018], [-0.100, 0.034], [-0.082, 0.044], [0.090, 0.044], [0.106, 0.026], [0.098, -0.020]]);
-  rod(M.steel, 0.0150, -0.240, -0.098, 0.014); rod(M.dark, 0.0250, -0.286, -0.236, 0.014); rod(M.pale, 0.0270, -0.294, -0.282, 0.014); rod(M.black, 0.0180, -0.2955, -0.2935, 0.014);
-  for (const z of [-0.268, -0.254]) rod(M.brass, 0.0262, z - 0.003, z + 0.003, 0.014);
-  rod(M.mid, 0.0042, -0.300, -0.110, -0.012); { const pilot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0072, 0), orange); pilot.position.set(0, -0.010, -0.308); pilot.scale.z = 1.8; g.add(pilot); }
-  gpPart(g, 'magazine', () => { oct(red, 0.0340, 0.0340, 0.150, 0, -0.060, -0.060); for (const z of [-0.138, 0.018]) { oct(M.mid, 0.0360, 0.0360, 0.012, 0, -0.060, z); } oct(M.pale, 0.012, 0.012, 0.014, 0, -0.060, -0.150); for (const s of [-1, 1]) gpBox(g, orange, 0.0016, 0.012, 0.060, s * 0.0322, -0.060, -0.060); }, { x: 0, y: -0.028, z: -0.060 });
-  oct(red, 0.022, 0.022, 0.090, 0, 0.060, 0.040); rod(M.pale, 0.012, 0.084, 0.096, 0.060); box(M.brass, 0.008, 0.008, 0.030, 0, 0.050, -0.014);
-  for (const s of [-1, 1]) plate(M.mid, 0.0030, [[-0.070, -0.008], [-0.050, 0.030], [0.060, 0.030], [0.076, -0.008]], s * 0.0220);
-  grip(-0.030, 0.030); bits.screws(0.0250, [[0.020, -0.082], [-0.008, 0.080]], 0.0042); bits.grain(-0.030, 0.030, 0.0352);
-  plate(M.black, 0.036, [[0.104, 0.020], [0.200, 0.014], [0.212, -0.046], [0.186, -0.048], [0.130, -0.008], [0.100, -0.008]]);
-  g._sightLine = { space: g, rear: new THREE.Vector3(0.036, 0.062, 0.050), front: new THREE.Vector3(0.036, 0.062, -0.180) };
-  return finish(0.014, -0.310, 0.004);
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal, kind) => { const m = gpFinish(color, rough, metal, kind); m.flatShading = true; return m; };
+  const olive = lpSteel(0x77744c, .54, .34), shade = lpSteel(0x55533a, .58, .34), chip = lpSteel(0xb9bbb2, .40, .60);
+  const brass = lpSteel(0xc49a48, .30, .80), nozzle = lpSteel(0x6f655b, .46, .56), pipe = lpSteel(0x26262a, .38, .62);
+  const rubber = matte(0x1d1714, .72, .03, 'polymer'), orange = new THREE.MeshBasicMaterial({ color: 0xff8a1c });
+  const k = 0.00055, Z = px => 0.060 - (px - 450) * k, Y = py => 0.004 - (py - 757) * k;
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // picture outline -> [z, y]
+  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const tube = (mat, r, px0, px1, py = 757) => rod(mat, r, Z(px1), Z(px0), Y(py));
+  // ── the back end: the hose coupling, its sleeve, and the valve body with its nuts
+  tube(shade, 0.0118, 332, 386); tube(olive, 0.0140, 344, 354); tube(olive, 0.0140, 362, 372);
+  for (const py of [731, 783]) for (const px of [349, 367]) bar(shade, 0.008, px - 5, px + 5, py - 5, py + 5);
+  tube(chip, 0.0112, 386, 432);
+  bar(olive, 0.027, 422, 498, 736, 784); tube(chip, 0.0158, 441, 458); oct(chip, 0.0170, 0.0170, 22 * k, 0, Y(757), Z(468)); tube(shade, 0.0100, 479, 530);
+  oct(olive, 0.0134, 0.0134, 13 * k, 0, Y(757), Z(537)); oct(chip, 0.0120, 0.0120, 12 * k, 0, Y(757), Z(551));
+  oct(brass, 0.0066, 0.0066, 0.030, 0, Y(757), Z(466), 0, Math.PI / 2);
+  // the rear handle: ribbed black, with the squeeze lever down its front
+  bar(olive, 0.029, 424, 497, 780, 806);
+  plate(rubber, 0.028, at([[427, 804], [481, 806], [459, 934], [403, 930]]));
+  for (const x of [-0.0160, 0.0160]) for (let i = 0; i < 4; i++) plate(M.black, 0.0012, at([[436 + i * 11, 814], [440 + i * 11, 814], [416 + i * 11, 924], [412 + i * 11, 924]]), x);
+  plate(shade, 0.030, at([[400, 929], [462, 933], [460, 943], [402, 940]]));
+  plate(shade, 0.009, at([[484, 806], [495, 806], [480, 940], [470, 940]]));
+  for (let i = 0; i < 4; i++) bar(shade, 0.009, 489 - i * 3.4, 497 - i * 3.4, 822 + i * 22, 836 + i * 22);
+  // ── the long thin tube
+  tube(pipe, 0.0074, 555, 800); tube(chip, 0.0090, 555, 564); tube(shade, 0.0092, 788, 800);
+  // ── the front frame: the pipe along its top, the pistol grip with its chequered panel, the trigger and guard
+  tube(olive, 0.0108, 797, 1000, 755);
+  plate(olive, 0.026, at([[800, 766], [998, 766], [998, 798], [896, 800], [882, 862], [853, 942], [796, 940], [791, 928], [822, 862], [830, 812], [801, 784]]));
+  for (const x of [-0.0148, 0.0148]) {
+    plate(rubber, 0.0014, at([[842, 820], [878, 820], [866, 862], [843, 926], [806, 924], [831, 862]]), x);
+    for (let i = 0; i < 5; i++) plate(M.black, 0.0008, at([[836 - i * 5, 836 + i * 18], [872 - i * 6, 836 + i * 18], [871 - i * 6, 840 + i * 18], [835 - i * 5, 840 + i * 18]]), x * 1.09);
+    plate(chip, 0.0006, at([[812, 774], [834, 771], [828, 780]]), x * 0.93); plate(chip, 0.0006, at([[862, 772], [874, 770], [884, 786], [878, 790]]), x * 0.93);
+    plate(chip, 0.0006, at([[940, 776], [962, 774], [952, 784]]), x * 0.93);
+  }
+  plate(olive, 0.008, at([[878, 850], [938, 847], [947, 838], [947, 798], [956, 798], [956, 842], [942, 856], [877, 859]]));
+  plate(M.black, 0.006, at([[903, 800], [915, 800], [911, 822], [920, 836], [911, 839], [901, 824]]));
+  bits.disc(lpSteel(0xb2362c, .45, .4), 0.0040, 0.0040, 0.0146, Y(802), Z(976));
+  for (const [px, py] of [[810, 786], [815, 926], [985, 786], [872, 790]]) for (const x of [-0.0150, 0.0150]) bits.disc(shade, 0.0030, 0.0016, x, Y(py), Z(px));
+  // ── the nozzle: a fat drum with a collar, and the cone with its ring of vents
+  tube(shade, 0.0165, 984, 1000);
+  tube(nozzle, 0.0268, 999, 1028); tube(nozzle, 0.0250, 1028, 1106); tube(shade, 0.0262, 1100, 1108);
+  oct(nozzle, 0.0240, 0.0172, 94 * k, 0, Y(757), Z(1155));
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = 0.0213; box(M.black, 0.0050, 0.0016, 0.0050, Math.cos(a) * r, Y(757) + Math.sin(a) * r, Z(1124), 0, 0, a - Math.PI / 2); }
+  tube(M.black, 0.0118, 1201, 1204);
+  tube(brass, 0.0036, 1106, 1196, 810); bar(brass, 0.006, 1098, 1110, 790, 813);                  // the pilot light, under the nozzle
+  { const pilot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0064, 0), orange); pilot.position.set(0, Y(810), Z(1212)); pilot.scale.z = 1.8; g.add(pilot); }
+  // ── the hose, running back out of view to the pack (first person only: a body draws its own, to the tanks)
+  {
+    const path = new THREE.CatmullRomCurve3([[0, Y(757), Z(336)], [0.001, -0.003, 0.160], [0.022, -0.045, 0.186], [0.052, -0.130, 0.165], [0.074, -0.260, 0.120]].map(v => new THREE.Vector3(...v)));
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(path, 24, 0.0106, 7, false), rubber); hose.userData.noWorld = true; g.add(hose);
+  }
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.029, 0.002); g.add(ring); }   // hidden: the hand is placed by it
+  g._anchorOverride = { mag: { x: 0, y: Y(757), z: Z(360) } };
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.052, 0.050), front: new THREE.Vector3(0, 0.052, -0.300) };
+  finish(Y(757), Z(1210), 0.004);
+  g.userData.hands = { front: [-0.004, -0.052, -0.150] };                                      // the other hand takes the front grip
+  g.userData.hoseEnd = [0, Y(757), Z(334)];                                                     // where a body's hose from the tanks joins on
+  return g;
+}
+
+// 🎒 The flamethrower's tank pack, worn on the back of anyone holding the default flamethrower: two olive fuel tanks, the
+// rounded pressure bottle between them, brass valves, a tube frame, shoulder straps, and a black hose to the wand that
+// follows it as the arms move. Sizes are in the body's own metres, measured from the middle of the chest (+z is forward).
+function buildFlameTankPack(torso, gun) {
+  const g = new THREE.Group();
+  const olive = new THREE.MeshLambertMaterial({ color: 0x77744c, flatShading: true }), shade = new THREE.MeshLambertMaterial({ color: 0x55533a, flatShading: true });
+  const brass = new THREE.MeshLambertMaterial({ color: 0xc49a48, flatShading: true }), black = new THREE.MeshLambertMaterial({ color: 0x1d1714, flatShading: true });
+  const add = (mat, geo, x, y, z, rx = 0, rz = 0, shadow = false) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = shadow; g.add(m); return m; };
+  const cyl = (mat, rTop, rBottom, h, x, y, z, rx, rz, shadow) => add(mat, new THREE.CylinderGeometry(rTop, rBottom, h, 10), x, y, z, rx, rz, shadow);
+  const box = (mat, w, h, d, x, y, z) => add(mat, new THREE.BoxGeometry(w, h, d), x, y, z);
+  const Z = -0.250;
+  for (const s of [-1, 1]) {                                                                    // the two fuel tanks
+    const x = s * 0.112;
+    cyl(olive, 0.094, 0.094, 0.430, x, 0.030, Z, 0, 0, true); cyl(olive, 0.060, 0.094, 0.040, x, 0.265, Z); cyl(olive, 0.094, 0.076, 0.026, x, -0.198, Z);
+    cyl(brass, 0.024, 0.024, 0.022, x, 0.296, Z); cyl(shade, 0.099, 0.099, 0.014, x, 0.000, Z);
+  }
+  box(shade, 0.220, 0.014, 0.016, 0, 0.262, Z);
+  // the pressure bottle, standing proud between them
+  cyl(olive, 0.076, 0.076, 0.230, 0, 0.130, Z - 0.072, 0, 0, true);
+  add(olive, new THREE.SphereGeometry(0.076, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.245, Z - 0.072);
+  cyl(olive, 0.076, 0.028, 0.062, 0, -0.016, Z - 0.072); cyl(shade, 0.080, 0.080, 0.014, 0, 0.140, Z - 0.072);
+  // its valve, the pipes and the outlet the hose leaves from
+  cyl(brass, 0.018, 0.018, 0.050, 0, -0.070, Z - 0.072); box(brass, 0.046, 0.036, 0.036, 0, -0.080, Z - 0.072);
+  cyl(brass, 0.022, 0.022, 0.030, -0.040, -0.080, Z - 0.072, 0, Math.PI / 2); cyl(shade, 0.014, 0.014, 0.120, 0.080, -0.080, Z - 0.072, 0, Math.PI / 2);
+  const side = 1;                                                                               // the gun hand's side of the body
+  cyl(olive, 0.022, 0.022, 0.230, side * 0.030, -0.165, Z - 0.080, 0, Math.PI / 2);
+  cyl(brass, 0.029, 0.029, 0.048, side * 0.162, -0.165, Z - 0.080, 0, Math.PI / 2);
+  for (const x of [-0.150, 0, 0.150]) cyl(shade, 0.008, 0.008, 0.130, x, -0.265, Z);
+  cyl(shade, 0.009, 0.009, 0.320, 0, -0.330, Z, 0, Math.PI / 2);
+  for (const s of [-1, 1]) {                                                                    // the straps over the shoulders
+    box(black, 0.042, 0.014, 0.380, s * 0.120, 0.318, -0.010); box(black, 0.042, 0.380, 0.014, s * 0.120, 0.135, 0.168);
+  }
+  // the hose: re-laid each frame from the outlet to the back of the wand
+  const SEG = 28, RAD = 7;
+  const from = new THREE.Vector3(side * 0.188, -0.165, Z - 0.080), to = new THREE.Vector3(), last = new THREE.Vector3(1e9, 0, 0);
+  const points = [from.clone(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const path = new THREE.CatmullRomCurve3(points);
+  const lay = () => {
+    points[1].set(side * 0.300, -0.210, Z - 0.050);
+    points[2].set((from.x + to.x) / 2 + side * 0.130, Math.min(from.y, to.y) - 0.160, (from.z + to.z) / 2);
+    points[3].set(to.x + side * 0.040, to.y - 0.070, to.z - 0.110);
+    points[4].copy(to);
+    path.updateArcLengths();
+    return new THREE.TubeGeometry(path, SEG, 0.019, RAD, false);
+  };
+  to.set(side * 0.260, -0.150, 0.180);
+  const hose = new THREE.Mesh(lay(), black); hose.frustumCulled = false; g.add(hose);
+  hose.onBeforeRender = () => {
+    const end = gun && gun.parent && gun.userData.hoseEnd;
+    if (!end) return;
+    to.copy(end); gun.localToWorld(to); torso.worldToLocal(to);
+    if (to.distanceToSquared(last) < 1e-5) return;
+    last.copy(to);
+    const next = lay();
+    for (const name of ['position', 'normal']) { const a = hose.geometry.attributes[name]; a.array.set(next.attributes[name].array); a.needsUpdate = true; }
+    next.dispose();
+  };
+  g.traverse(o => { if (o.isMesh) o.raycast = () => {}; });                                      // looks only: it is not part of anyone's hitbox
+  return g;
+}
+// Put the pack on a body, or take it off, to match what the body is holding.
+function wearFlamePack(mesh, on) {
+  if (mesh._pack) {
+    mesh._pack.parent && mesh._pack.parent.remove(mesh._pack);
+    mesh._pack.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    mesh._pack = null;
+  }
+  const torso = mesh._rig && mesh._rig.torso;
+  if (!on || !torso) return;
+  mesh._pack = buildFlameTankPack(torso, mesh._gun);
+  torso.add(mesh._pack);
 }
 function buildFreezeGunDefault() {
   const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M), light = lpLight(g, 0x8fe8ff);
@@ -54483,6 +54606,7 @@ function makeRealWorldGun(weaponId, skinId) {
   root.add(...kept);
   root.userData.realGun = true;
   root.userData.gripCentered = !!gripPoint;
+  if (src.userData.hoseEnd) { const h = new THREE.Vector3(...src.userData.hoseEnd).multiplyScalar(WORLD_GUN_SCALE); if (gripPoint) h.sub(gripPoint); root.userData.hoseEnd = h; }
   return root;
 }
 
@@ -71076,7 +71200,7 @@ const HAND_PLACES = {
   gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
   amr:          { front: [-0.004, -0.036, -0.160] },
   railgun:      { front: [-0.004, -0.042, -0.140] },
-  flamethrower: { front: [-0.004, -0.092, -0.100] },     // under the fuel tank
+  flamethrower: { front: [-0.004, -0.052, -0.150] },     // the front grip of the wand
   freeze_gun:   { front: [-0.004, -0.030, -0.150] },
   mortar_rifle: { front: [-0.004, -0.036, -0.100] },
   gravity_launcher: { front: [-0.004, -0.058, -0.096] },
@@ -87292,6 +87416,7 @@ function armRemoteMesh(mesh, weaponId, skinId) {
     });
     mesh._gun = null; mesh._gunId = null; mesh._gunSkin = null;
   }
+  if (mesh._pack) wearFlamePack(mesh, false);
   if (mesh._rig) mesh._rig.holdsGun = false;
   if (!weaponId) return;
   // The weapon's own model if there is one and there is room for it (real people first: they are few); the
@@ -87306,6 +87431,7 @@ function armRemoteMesh(mesh, weaponId, skinId) {
   ((mesh._rig && mesh._rig.gripR) || mesh).add(gun);
   mesh._gun = gun; mesh._gunId = weaponId; mesh._gunSkin = skinId;
   try { dressRemoteGun(mesh); } catch (e) {}                 // and whatever wrap its owner has on
+  if (weaponId === 'flamethrower' && !skinId) { try { wearFlamePack(mesh, true); } catch (e) { console.warn('[flame pack]', e); } }   // the tanks on their back
   // The arms are solved from the weapon's own measured length, so a swap has to
   // re-solve: a pistol pose on a sniper rifle leaves the support hand in the air.
   if (mesh._rig) { mesh._rig.holdsGun = true; try { mesh._rig.carry = handsNeeded(weaponId); } catch (e) { mesh._rig.carry = 'two'; } fitWeaponPose(mesh, gun, weaponId); }
