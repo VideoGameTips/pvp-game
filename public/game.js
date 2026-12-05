@@ -41095,30 +41095,103 @@ function buildBurstDefault() {
   return g;
 }
 
-// 🔫 LEVER RIFLE, low-poly: warm wood, a brass-plated receiver, an eight-sided barrel over its tube, the lever loop under your hand.
+// 🔫 LEVER RIFLE, the default model: a low-poly saddle carbine off Andy's two photos. Red walnut with chequered panels, a
+// colour case-hardened receiver (the mottled blue, amber and brown), the spur hammer, a long blued barrel over its tube,
+// two barrel bands, a ladder rear sight and a bead-blade front one, a crescent butt plate and the big loop lever, which
+// swings open after every shot. (The lever rifle's skins were drawn on an older shape, buildLeverRifle, and stay on it.)
+// Positions are read off the side-on photo (muzzle to the right): z = 0.026 - (px - 497) * k, y = -0.034 - (py - 340) * k.
 function buildLeverDefault() {
-  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M);
-  const wood = gpFinish(0x8c5a30, 0.58, 0.05, 'polymer'), woodDark = gpFinish(0x6a421f, 0.62, 0.05, 'polymer'); wood.flatShading = woodDark.flatShading = true;
-  plate(M.steel, 0.036, [[-0.060, -0.022], [-0.060, 0.030], [-0.046, 0.038], [0.092, 0.038], [0.108, 0.024], [0.100, -0.022]]);
-  for (const s of [-1, 1]) plate(M.brass, 0.0034, [[-0.046, -0.014], [-0.046, 0.022], [0.058, 0.022], [0.074, 0.006], [0.058, -0.014]], s * 0.0200);
-  bits.screws(0.0228, [[0.004, -0.030], [0.004, 0.040]], 0.0044);
-  box(M.black, 0.0014, 0.012, 0.040, 0.0236, 0.026, 0.012);
-  plate(wood, 0.036, [[-0.206, -0.024], [-0.060, -0.022], [-0.060, 0.008], [-0.196, 0.008], [-0.210, -0.006]]);
-  for (const z of [-0.200, -0.130]) box(M.brass, 0.0400, 0.036, 0.008, 0, -0.004, z);
-  rod(M.dark, 0.0108, -0.352, -0.058, 0.020); rod(M.dark, 0.0078, -0.330, -0.204, -0.009);
-  rod(M.brass, 0.0126, -0.356, -0.342, 0.020); rod(M.brass, 0.0096, -0.336, -0.326, -0.009); rod(M.black, 0.0056, -0.3575, -0.3555, 0.020);
-  box(M.mid, 0.012, 0.040, 0.010, 0, 0.006, -0.318);
-  gpPart(g, 'main', () => {                                                                       // the lever: a loop below the receiver
-    plate(M.mid, 0.008, [[-0.016, -0.022], [-0.006, -0.022], [-0.002, -0.048], [0.040, -0.062], [0.078, -0.052], [0.086, -0.030], [0.096, -0.030], [0.088, -0.064], [0.042, -0.074], [-0.014, -0.056]]);
-  });
-  plate(M.pale, 0.006, [[0.014, -0.022], [0.022, -0.022], [0.016, -0.040], [0.009, -0.038]]);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.034, 0.026); g.add(ring);
-  plate(wood, 0.034, [[0.094, -0.022], [0.098, 0.026], [0.140, 0.010], [0.284, 0.004], [0.296, -0.078], [0.262, -0.080], [0.142, -0.040]]);
-  plate(woodDark, 0.0374, [[0.176, -0.006], [0.262, -0.012], [0.272, -0.056], [0.246, -0.058]]);
-  plate(M.brass, 0.040, [[0.282, 0.006], [0.296, 0.006], [0.310, -0.080], [0.294, -0.082]]);
-  irons(0.052, 0.060, -0.338, 0.038, 0.030);
-  bits.loop(-0.058, 0.246); bits.loop(-0.018, -0.318);
-  return finish(0.020, -0.370, 0.022);
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal, kind) => { const m = gpFinish(color, rough, metal, kind); m.flatShading = true; return m; };
+  const walnut = matte(0x8a3a22, .46, .05, 'polymer'), checker = matte(0x5c2618, .74, .03, 'polymer'), grainDark = matte(0x6e2c1a, .52, .04, 'polymer');
+  const blued = lpSteel(0x2a2e36, .30, .74), band = lpSteel(0x474c55, .30, .76);
+  const hard = lpSteel(0x77705f, .36, .62), mottle = [lpSteel(0x475d7e, .34, .66), lpSteel(0x987650, .38, .60), lpSteel(0x4c4238, .42, .58), lpSteel(0x949ca3, .30, .70)];
+  const k = 0.00063, Z = px => 0.026 - (px - 497) * k, Y = py => -0.034 - (py - 340) * k;
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
+  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const tube = (mat, r, px0, px1, py) => rod(mat, r, Z(px1), Z(px0), Y(py));
+  const line = (mat, a, b, w, x) => { const [z0, y0] = at([a])[0], [z1, y1] = at([b])[0], dz = z1 - z0, dy = y1 - y0; box(mat, 0.0008, w, Math.hypot(dz, dy), x, (y0 + y1) / 2, (z0 + z1) / 2, -Math.atan2(dy, dz)); };
+  const shaped = (mat, w, outline, holes) => {                                                 // a flat part with windows cut through it
+    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
+    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+  };
+  // ── the stock: a straight wrist, a rising comb, the crescent butt plate
+  plate(walnut, 0.031, at([[62, 338], [150, 322], [298, 303], [322, 312], [346, 316], [400, 298], [468, 270], [478, 276], [478, 316], [468, 328], [396, 352], [330, 381], [298, 391], [76, 463], [72, 440], [78, 405], [70, 372]]));
+  plate(blued, 0.034, at([[55, 340], [62, 336], [70, 340], [66, 352], [76, 374], [84, 406], [78, 440], [80, 464], [70, 466], [68, 440], [74, 406], [66, 376], [56, 352]]));
+  bar(blued, 0.034, 60, 100, 335, 340);
+  for (const x of [-0.0172, 0.0172]) {
+    plate(checker, 0.0010, at([[300, 384], [336, 352], [384, 316], [458, 280], [472, 290], [470, 321], [396, 346], [338, 374]]), x);
+    for (let i = 0; i < 6; i++) { line(grainDark, [322 + i * 24, 370 - i * 12], [352 + i * 24, 336 - i * 12], 0.0012, x * 1.045); line(grainDark, [330 + i * 24, 344 - i * 11], [372 + i * 22, 358 - i * 11], 0.0012, x * 1.045); }
+    line(grainDark, [96, 392], [300, 342], 0.0022, x * 0.992); line(grainDark, [120, 420], [262, 378], 0.0016, x * 0.992);
+  }
+  // ── the receiver: case-hardened, with its mottling, loading gate, screws and the hammer standing at the back
+  plate(hard, 0.030, at([[466, 266], [478, 256], [520, 252], [612, 250], [636, 250], [636, 306], [540, 310], [522, 318], [476, 318], [466, 296]]));
+  const blots = [
+    [0, [[480, 262], [506, 256], [522, 270], [508, 288], [488, 280]]], [1, [[522, 254], [552, 253], [548, 266], [530, 272]]], [2, [[556, 258], [590, 254], [602, 270], [578, 280], [560, 272]]],
+    [0, [[598, 282], [628, 272], [634, 300], [608, 304]]], [1, [[486, 292], [512, 288], [530, 306], [500, 314], [480, 308]]], [3, [[534, 282], [546, 276], [548, 300], [536, 304]]],
+    [2, [[470, 270], [482, 280], [478, 296], [468, 290]]], [1, [[606, 254], [632, 253], [630, 266], [614, 270]]], [0, [[548, 303], [590, 300], [584, 308], [552, 309]]], [3, [[566, 252], [584, 252], [576, 258]]],
+  ];
+  for (const x of [-0.0168, 0.0168]) for (const [c, pts] of blots) plate(mottle[c], 0.0008, at(pts), x);
+  bar(band, 0.033, 628, 637, 249, 307);                                                          // the receiver ring
+  for (const x of [-0.0176, 0.0176]) {
+    plate(blued, 0.0010, at([[548, 288], [556, 283], [588, 283], [596, 289], [588, 299], [556, 299], [548, 294]]), x);      // the loading gate
+    plate(mottle[3], 0.0010, at([[560, 288], [586, 288], [590, 291], [586, 294], [560, 294]]), x * 1.05);
+  }
+  for (const [px, py] of [[515, 295], [515, 305], [591, 268], [478, 303], [622, 292]]) for (const x of [-0.0170, 0.0170]) bits.disc(M.black, 0.0022, 0.0014, x, Y(py), Z(px));
+  plate(band, 0.006, at([[468, 262], [466, 255], [461, 250], [470, 250], [478, 255], [484, 260], [482, 266], [470, 268]]));   // the hammer and its spur
+  bar(M.black, 0.012, 492, 606, 249.5, 252);
+  // ── the lever and trigger: one loop of flat steel, hinged under the front of the receiver
+  const hinge = { x: 0, y: Y(314), z: Z(522) };
+  let swing = null;
+  gpPart(g, 'main', () => {
+    swing = _hinged(g, hinge.x, hinge.y, hinge.z, () => {
+      shaped(blued, 0.0095, [[468, 316], [522, 316], [532, 326], [531, 346], [520, 363], [503, 374], [486, 374], [468, 366], [452, 378], [420, 395], [395, 403], [381, 397], [376, 382], [385, 368], [408, 357], [440, 342], [455, 335], [467, 337]], [
+        [[476, 323], [516, 323], [521, 330], [520, 344], [511, 356], [498, 363], [486, 362], [475, 352], [472, 336]],
+        [[388, 383], [393, 375], [411, 367], [443, 351], [456, 347], [462, 354], [448, 367], [418, 384], [398, 392], [390, 390]]]);
+    });
+  }, hinge);
+  plate(band, 0.006, at([[487, 318], [497, 318], [492, 336], [497, 348], [491, 352], [483, 338]]));
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.034, 0.026); g.add(ring); }   // hidden: the hand is placed by it
+  // ── the forend, its chequering and two bands
+  plate(walnut, 0.032, at([[637, 266], [844, 266], [844, 301], [796, 303], [637, 306]]));
+  plate(walnut, 0.029, at([[856, 266], [913, 266], [916, 271], [916, 297], [910, 300], [856, 300]]));
+  for (const x of [-0.0177, 0.0177]) {
+    plate(checker, 0.0010, at([[642, 274], [800, 273], [826, 287], [800, 299], [642, 303]]), x);
+    for (let i = 0; i < 7; i++) { line(grainDark, [650 + i * 22, 301], [676 + i * 22, 275], 0.0011, x * 1.045); line(grainDark, [650 + i * 22, 275], [676 + i * 22, 300], 0.0011, x * 1.045); }
+  }
+  bar(band, 0.036, 843, 857, 249, 303); bar(blued, 0.030, 847, 853, 247, 251);
+  for (const x of [-0.0192, 0.0192]) bits.disc(M.black, 0.0024, 0.0012, x, Y(290), Z(850));
+  // ── the barrel over its magazine tube, the front band and the muzzle
+  tube(blued, 0.0063, 636, 1232, 259); tube(M.black, 0.0034, 1231, 1234, 259);
+  tube(blued, 0.0056, 906, 1228, 281); tube(band, 0.0062, 1222, 1231, 281);
+  bar(band, 0.017, 1155, 1169, 249, 290); bar(M.black, 0.0182, 1160, 1164, 262, 280);
+  // ── the sights: a ladder leaf with a notch at the back, a blade on a ramp at the front
+  plate(blued, 0.011, at([[660, 252], [668, 247], [706, 246], [710, 252]]));
+  for (const x of [-0.0056, 0.0056]) bar(blued, 0.0034, 671, 678, 227, 248, x);
+  bar(blued, 0.0080, 671, 678, 237, 248);
+  for (let i = 0; i < 4; i++) bar(band, 0.007, 684 + i * 6, 687 + i * 6, 242, 247);
+  plate(blued, 0.009, at([[740, 252], [744, 248], [760, 248], [764, 252]]));
+  plate(blued, 0.010, at([[1194, 252], [1200, 247], [1214, 247], [1216, 252]]));
+  plate(M.brass, 0.0030, at([[1202, 248], [1204, 231], [1209, 231], [1212, 248]]));
+  bits.loop(Y(398), Z(150));
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, Y(231), Z(675)), front: new THREE.Vector3(0, Y(231), Z(1206)) };
+  g._anchorOverride = { breech: { x: 0.019, y: Y(291), z: Z(572) } };                          // the rounds go in at the loading gate
+  finish(Y(259), Z(1238), 0.022);
+  // the lever is worked after every shot: down and forward, and home
+  { let since = 9, was = false;
+    g._tick = (dt, now, assembling) => {
+      const firing = !!(g._flash && g._flash.visible);
+      if (firing && !was) since = 0; else since += dt;
+      was = firing;
+      const t = Math.min(1, Math.max(0, (since - 0.08) / 0.30));
+      swing.rotation.x = assembling ? 0 : Math.sin(Math.PI * t) * 0.62;
+    };
+    g._calm = () => { since = 9; swing.rotation.x = 0; };
+  }
+  g.userData.hands = { front: [-0.004, -0.022, -0.148] };                                      // the other hand holds the forend
+  return g;
 }
 
 // 💣 GRENADE LAUNCHER, low-poly: a six-round drum that turns, a fat short barrel, a foregrip and a wire stock.
@@ -71036,7 +71109,7 @@ const HAND_PLACES = {
   mmg:          { front: [-0.004, -0.024, -0.170] },     // the vented shroud
   mauser:       { front: [-0.030, -0.082, 0.052] },      // cupped under the grip
   hand_cannon:  { front: [-0.004, -0.040, -0.128] },     // under the barrel lug
-  lever:        { front: [-0.004, -0.028, -0.150] },     // the wooden forend
+  lever:        { front: [-0.004, -0.022, -0.148] },     // the wooden forend
   grenade_launcher: { front: [-0.004, -0.056, -0.134] }, // the foregrip
   rpg:          { rear: [0.004, -0.064, 0.018], front: [-0.004, -0.056, 0.084] },   // both hands on its two grips
 };
