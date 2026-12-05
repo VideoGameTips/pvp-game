@@ -41004,29 +41004,95 @@ function classicP90Model() {
 const _classicModels = {};
 function classicOf(id, make) { if (!_classicModels[id]) { const m = prepViewModel(make(), id); m.visible = false; _classicModels[id] = m; } return _classicModels[id]; }
 
-// 🔫 BURST RIFLE, low-poly: a deep angular receiver with pale flank plates, a three-slot muzzle, a square sight, a solid cheek stock.
+// 🔫 BURST RIFLE, the default model: a low-poly M16 off Andy's photo. A grey parkerized receiver with the carry handle and
+// rear-sight drum on top, the long round ribbed handguard, the triangle front sight tower, a thin barrel with a slotted
+// flash hider, the curved thirty-round magazine, the finger-nub pistol grip and the long solid black stock.
+// (The burst rifle's skins were drawn on the older shape, buildBurstRifle, and stay on it.)
+// Positions are read off the photo's top view (muzzle to the right): z = 0.012 - (px - 600) * k, y = -0.030 - (py - 250) * k.
 function buildBurstDefault() {
-  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M), light = lpLight(g, 0xff981c);
-  plate(M.dark, 0.042, [[-0.118, -0.020], [-0.118, 0.028], [-0.100, 0.044], [0.104, 0.044], [0.122, 0.026], [0.122, -0.016], [0.104, -0.026], [-0.100, -0.026]]);
-  for (const s of [-1, 1]) { plate(M.pale, 0.0036, [[-0.090, -0.006], [-0.074, 0.026], [0.060, 0.026], [0.076, 0.010], [0.060, -0.006]], s * 0.0232); light.box(0.0014, 0.0050, 0.062, s * 0.0262, 0.010, -0.014); }
-  bits.screws(0.0236, [[0.032, 0.096], [-0.015, 0.098], [-0.016, -0.100]], 0.0040);
-  plate(M.black, 0.040, [[-0.226, -0.016], [-0.118, -0.018], [-0.118, 0.030], [-0.214, 0.030], [-0.226, 0.018]]);
-  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(M.mid, 0.0014, 0.018, 0.012, s * 0.0218, 0.006, -0.208 + i * 0.024, 0.45);
-  rod(M.steel, 0.0094, -0.276, -0.224, 0.008); rod(M.pale, 0.0148, -0.306, -0.272, 0.008); rod(M.black, 0.0066, -0.3075, -0.3055, 0.008);
-  for (let i = 0; i < 3; i++) box(M.black, 0.0310, 0.0070, 0.0044, 0, 0.008, -0.299 + i * 0.010);                          // one slot for each round of the burst
-  box(M.black, 0.024, 0.005, 0.200, 0, 0.0465, -0.010); bits.teeth(M.mid, 0.0265, 0.0500, -0.098, 0.082, 0.0160);
-  gpReflexSight(g, 0, 0.088, 0.024, 0.052);
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal, kind) => { const m = gpFinish(color, rough, metal, kind); m.flatShading = true; return m; };
+  const poly = matte(0x17191a, .76, .03, 'polymer'), guard = matte(0x262b20, .66, .03, 'polymer'), groove = matte(0x11130e, .76, .02, 'polymer'), pad = matte(0x0d0e0f, .84, .02, 'polymer');
+  const upper = lpSteel(0x55585c, .52, .52), lower = lpSteel(0x6b6e71, .52, .50), barrel = lpSteel(0x35372f, .46, .60);
+  const alloy = lpSteel(0x8b939e, .40, .66), rib = lpSteel(0x555d68, .46, .60);
+  const k = 0.00048, Z = px => 0.012 - (px - 600) * k, Y = py => -0.030 - (py - 250) * k;
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
+  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const tube = (mat, r, px0, px1, py = 143) => rod(mat, r, Z(px1), Z(px0), Y(py));
+  const knob = (mat, px, py, r, face = 0.0178, thick = 0.0030, sides = [-1, 1]) => { for (const s of sides) bits.disc(mat, r, thick, s * face, Y(py), Z(px)); };
+  // ── the muzzle: a slotted flash hider on a thin barrel
+  tube(M.black, 0.0090, 1545, 1612); tube(barrel, 0.0096, 1538, 1546);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 2; box(M.steel, 0.0022, 0.0010, 42 * k, Math.cos(a) * 0.0084, Y(143) + Math.sin(a) * 0.0084, Z(1584), 0, 0, a - Math.PI / 2); }
+  tube(pad, 0.0046, 1611, 1614);
+  tube(barrel, 0.0068, 1290, 1545); tube(barrel, 0.0086, 1262, 1292);
+  // ── the front sight tower: a triangle with a window through it, a post between two ears, the bayonet lug and sling loop below
+  plate(M.dark, 0.016, at([[1270, 116], [1288, 116], [1322, 64], [1305, 62]]));
+  plate(M.dark, 0.016, at([[1324, 62], [1342, 60], [1352, 122], [1335, 122]]));
+  plate(M.dark, 0.020, at([[1304, 58], [1342, 58], [1342, 72], [1304, 72]]));
+  plate(M.dark, 0.024, at([[1270, 115], [1352, 118], [1352, 168], [1336, 168], [1334, 158], [1294, 158], [1292, 170], [1270, 170]]));
+  for (const x of [-0.0078, 0.0078]) bar(M.dark, 0.0036, 1316, 1334, 38, 60, x);
+  bar(M.black, 0.0026, 1321, 1329, 47, 60);
+  knob(M.steel, 1283, 140, 0.0030, 0.0136, 0.0016); knob(M.steel, 1343, 150, 0.0030, 0.0136, 0.0016);
+  bar(M.dark, 0.010, 1280, 1296, 170, 182);
+  for (const [a, b, c, d] of [[1268, 1273, 182, 210], [1286, 1291, 182, 210], [1268, 1291, 205, 211]]) bar(M.black, 0.0050, a, b, c, d);
+  // ── the handguard: long, round and ribbed, between the grey delta ring and its end cap
+  tube(groove, 0.0232, 804, 1262, 150); tube(M.dark, 0.0200, 1262, 1280, 147);
+  for (let px = 822; px <= 1244; px += 30) tube(guard, 0.0250, px, px + 17, 150);
+  for (const x of [-0.0246, 0.0246]) bar(pad, 0.0016, 808, 1258, 147, 153, x);
+  tube(upper, 0.0214, 790, 806, 147); tube(M.dark, 0.0236, 775, 791, 147);
+  // ── the upper receiver, the carry handle with its window, and the rear sight with its drum
+  plate(upper, 0.034, at([[462, 124], [476, 118], [766, 118], [776, 126], [776, 168], [462, 168]]));
+  plate(upper, 0.024, at([[488, 120], [488, 96], [503, 77], [574, 76], [592, 93], [592, 120]]));
+  plate(upper, 0.020, at([[566, 76], [752, 76], [768, 87], [766, 93], [566, 93]]));
+  plate(upper, 0.022, at([[740, 90], [767, 90], [773, 120], [744, 120]]));
+  bar(M.dark, 0.012, 590, 742, 74, 78);
+  plate(M.dark, 0.024, at([[506, 78], [506, 62], [550, 62], [558, 78]]));
+  for (const x of [-0.0078, 0.0078]) bar(M.dark, 0.0058, 515, 539, 40, 63, x);                 // the aperture: two ears and a clear notch
+  knob(M.black, 527, 66, 0.0092, 0.0122, 0.0056); knob(M.steel, 527, 66, 0.0034, 0.0178, 0.0014);
+  knob(M.black, 550, 100, 0.0058, 0.0124, 0.0040); knob(M.black, 700, 106, 0.0030, 0.0112, 0.0016);
+  // right side: the ejection port, the brass deflector and the forward assist
+  bar(pad, 0.0016, 630, 742, 134, 160, 0.0188); bar(M.dark, 0.0026, 672, 702, 140, 154, 0.0192);
+  bar(M.black, 0.0016, 628, 745, 160, 166, 0.0188);
+  plate(upper, 0.008, at([[594, 132], [624, 130], [624, 158], [606, 158]]), 0.0212);
+  oct(M.black, 0.0066, 0.0066, 0.016, 0.0228, Y(133), Z(600), Math.PI / 2 - 0.35);
+  // the T-shaped charging handle at the back: its own part, so a reload pulls it
+  gpPart(g, 'main', () => { bar(M.black, 0.020, 458, 500, 118, 128); bar(M.black, 0.044, 458, 470, 117, 129); }).userData.chargingHandle = true;
+  // ── the lower receiver: magazine well, pins, selector, bolt catch, release
+  plate(lower, 0.032, at([[460, 166], [776, 166], [776, 184], [752, 190], [754, 265], [643, 272], [638, 232], [548, 232], [528, 224], [460, 208]]));
+  for (const x of [-0.0178, 0.0178]) { bar(upper, 0.0016, 462, 774, 165, 170, x); bar(upper, 0.0016, 648, 746, 252, 257, x); }
+  knob(M.black, 497, 186, 0.0050); knob(M.black, 737, 183, 0.0050); knob(M.steel, 600, 200, 0.0030); knob(M.steel, 540, 203, 0.0030);
+  knob(M.black, 634, 203, 0.0064, 0.0178, 0.0044, [1]);                                                  // the magazine release (right)
+  knob(M.black, 537, 213, 0.0056, 0.0178, 0.0040, [-1]); bar(M.black, 0.0030, 512, 540, 210, 217, -0.0230);   // the selector (left)
+  bar(M.black, 0.0034, 645, 668, 176, 200, -0.0192); bar(M.black, 0.0030, 655, 686, 194, 201, -0.0188);       // the bolt catch (left)
+  for (let i = 0; i < 3; i++) bar(M.pale, 0.0008, 684 + i * 3, 726 - i * 8, 212 + i * 9, 215 + i * 9, -0.0178);        // the maker's marks
+  // ── the curved magazine in grey alloy, with its ridges
   gpPart(g, 'magazine', () => {
-    plate(M.steel, 0.024, [[-0.074, -0.022], [-0.030, -0.022], [-0.040, -0.074], [-0.056, -0.122], [-0.098, -0.112], [-0.082, -0.070]]);
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(M.brass, 0.0012, 0.0036, 0.014, s * 0.0138, -0.050 - i * 0.018, -0.060 - i * 0.005, 0.32);
-    plate(M.pale, 0.028, [[-0.060, -0.118], [-0.102, -0.108], [-0.106, -0.120], [-0.062, -0.132]]);
-  }, { x: 0, y: -0.022, z: -0.052 });
-  grip(-0.030, 0.012);
-  plate(M.black, 0.036, [[0.120, -0.014], [0.120, 0.028], [0.250, 0.032], [0.262, -0.066], [0.232, -0.068], [0.168, -0.030]]);
-  plate(M.mid, 0.040, [[0.150, 0.030], [0.236, 0.032], [0.230, 0.046], [0.158, 0.044]]); plate(M.dark, 0.039, [[0.186, 0.008], [0.236, 0.008], [0.240, -0.040], [0.214, -0.038]]);
-  plate(M.pale, 0.042, [[0.250, 0.034], [0.266, 0.032], [0.278, -0.068], [0.262, -0.070]]);
-  bits.grain(-0.030, 0.012, 0.0352); bits.loop(-0.026, -0.150); bits.loop(-0.056, 0.224);
-  return finish(0.008, -0.320, 0.010);
+    plate(alloy, 0.025, at([[646, 250], [740, 250], [746, 300], [756, 345], [767, 390], [780, 430], [682, 446], [668, 398], [656, 345], [649, 300]]));
+    for (const s of [-1, 1]) for (const o of [20, 46, 72]) {
+      const line = [[646 + o, 270], [649 + o, 300], [656 + o, 345], [668 + o, 396], [680 + o, 432]];
+      plate(rib, 0.0018, at([...line, ...line.slice().reverse().map(([x, y]) => [x + 7, y])]), s * 0.0141);
+    }
+    plate(M.dark, 0.029, at([[679, 438], [782, 422], [785, 434], [682, 451]]));
+    box(M.brass, 0.010, 0.006, 0.036, 0, Y(250), Z(693));
+  }, { x: 0, y: Y(265), z: Z(695) });
+  g._anchorOverride = { mag: { x: 0, y: Y(335), z: Z(705) }, breech: { x: 0.020, y: Y(147), z: Z(685) } };
+  // ── the pistol grip with its finger nub, the trigger guard and trigger
+  plate(poly, 0.031, at([[482, 222], [540, 226], [531, 256], [519, 276], [533, 285], [517, 297], [497, 335], [490, 378], [470, 384], [416, 366], [420, 352], [452, 305], [478, 250]]));
+  for (const x of [-0.0172, 0.0172]) for (let i = 0; i < 6; i++) box(pad, 0.0012, 0.0022, 0.022, x, Y(292 + i * 12), Z(486 - i * 7.5), -0.46);
+  bar(lower, 0.012, 548, 645, 268, 275); plate(lower, 0.012, at([[532, 252], [540, 250], [556, 268], [548, 275]]));
+  plate(M.steel, 0.006, at([[590, 232], [600, 232], [596, 248], [606, 261], [599, 264], [587, 250]]));
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.030, 0.012); g.add(ring); }   // hidden: the hand is placed by it
+  // ── the long solid stock, its butt plate and sling loop
+  bar(M.dark, 0.032, 456, 470, 128, 210);
+  plate(poly, 0.034, at([[44, 138], [300, 127], [458, 127], [458, 204], [430, 212], [300, 256], [90, 328], [48, 332]]));
+  plate(pad, 0.039, at([[28, 141], [45, 137], [55, 332], [38, 334], [32, 322]]));
+  for (const x of [-0.0188, 0.0188]) plate(guard, 0.0010, at([[72, 160], [300, 146], [430, 146], [430, 190], [300, 232], [84, 304]]), x);
+  knob(M.black, 70, 300, 0.0048, 0.0190, 0.0016);
+  for (const [a, b, c, d] of [[80, 86, 326, 346], [102, 108, 320, 342], [80, 108, 342, 348]]) bar(M.black, 0.0050, a, b, c, d);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, Y(46), Z(527)), front: new THREE.Vector3(0, Y(46), Z(1325)) };
+  finish(Y(143), Z(1620), 0.010);
+  g.userData.hands = { front: [-0.004, -0.016, -0.188] };                                      // the other hand cups the handguard
+  return g;
 }
 
 // 🔫 LEVER RIFLE, low-poly: warm wood, a brass-plated receiver, an eight-sided barrel over its tube, the lever loop under your hand.
@@ -70913,7 +70979,7 @@ const HAND_PLACES = {
   p90:          { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
   vector:       { front: [-0.004, -0.056, -0.108] },     // the angled foregrip
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
-  burst:        { front: [-0.004, -0.032, -0.165] },
+  burst:        { front: [-0.004, -0.016, -0.188] },
   twin_burst:   { front: [-0.034, -0.062, 0.048] },
   gunslinger:   { rear: [0.068, -0.100, 0.052], front: [-0.068, -0.100, 0.052], both: true },   // a gun in each hand
   gravity_cannon: { front: [-0.004, -0.058, -0.096] },
