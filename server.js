@@ -513,6 +513,7 @@ GEN2_LEGENDARY_SKIN_IDS.push('moon_mine_eclipse');   // Eclipse Engine, the Moon
 GEN2_GOOD_SKIN_IDS.push('lever_classic_garand');   // the old M1 Garand, as a skin of the merged Lever Rifle
 GEN2_GOOD_SKIN_IDS.push('sawed_off_classic_shorty');   // the old Shorty pump, as a skin of the merged Shorty   // Black Hole Cannon
 GEN2_RARE_SKIN_IDS.push('srx_absolute_zero', 'sg8_tectonic');   // Absolute Zero, Tectonic
+GEN2_RARE_SKIN_IDS.push('taser_night_watch');   // Night Watch: the pocket stun brick
 // 🟠🔴 The case's two newest top rarities, EPIC and MYTHIC (MODEL_SKINS rarity 'epic' / 'mythic' in public/game.js): the Midas Revolver (EPIC), the Frost Pistol (EPIC) and X!@&!@ (MYTHIC). Each has an entrance like every Gen 2 skin; what is new is how
 // rare they are. (The donut guns above are this file's old "mythic" tier and still show as DONUT on the reel. The new MYTHIC is rarer than any single one of them.)
 const GEN2_EPIC_SKIN_IDS = ['revolver_midas', 'pistol_frost', 'machine_pistol_overclocked', 'p90_ironclad'];
