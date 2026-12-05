@@ -42413,17 +42413,98 @@ function buildCreamPieDefault() {
   }));
 }
 function buildBoombowDefault() {
-  const { g, M, plate, box, oct, rod, grip, finish } = lpKit(), bits = lpBits(g, M);
-  const olive = lpSteel(0x5f6a44, 0.48, 0.34), red = gpFinish(0xc0282e, 0.5, 0.05, 'polymer'), string = gpFinish(0xd8d4c4, 0.9, 0.0, 'polymer'); red.flatShading = true;
-  plate(M.dark, 0.024, [[-0.052, -0.046], [-0.030, -0.046], [-0.030, 0.050], [-0.052, 0.050]]);
-  for (const s of [-1, 1]) {
-    box(olive, 0.020, 0.070, 0.018, 0, s * 0.078, -0.052, s * -0.24); box(olive, 0.016, 0.062, 0.014, 0, s * 0.138, -0.028, s * -0.58); oct(M.brass, 0.010, 0.010, 0.020, 0, s * 0.166, -0.006, 0, Math.PI / 2);
-    box(string, 0.0026, 0.172, 0.0026, 0, s * 0.083, 0.031, s * -0.447);
-    for (const z of [-0.050]) box(M.brass, 0.026, 0.008, 0.022, 0, s * 0.044, z);
+  // 🏹 A takedown recurve off Andy's photo: a sand-coloured riser with a black moulded grip, two black limbs bolted into its pockets and
+  // flicked forward at the tips, a dark string drawn back to the nock, and the explosive arrow on the shelf.
+  // Read off the side-on photo (target to its right): z = -0.056 + (165 - px) * 0.0006, y = -0.006 + (578 - py) * 0.00041.
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
+  const sand = matte(0xf0dab0, 0.58, 0.08), limbBlack = matte(0x222327, 0.36, 0.16), edge = matte(0xb99a6c, 0.62, 0.04), cord = matte(0x34363b, 0.8, 0), red = matte(0xc0282e, 0.5, 0.05);
+  const Z = px => -0.056 + (165 - px) * 0.0006, Y = py => -0.006 + (578 - py) * 0.00041;
+  const riser = (mat, width, pts, x = 0) => plate(mat, width, pts.map(([px, py]) => [Z(px), Y(py)]), x);
+  // ── the riser: two limb pockets, the sight window (set to one side, so the arrow passes it), the shelf and the grip
+  riser(sand, 0.023, [[150, 418], [168, 416], [187, 446], [191, 503], [176, 522], [150, 515], [145, 470]]);
+  riser(sand, 0.010, [[149, 505], [176, 510], [172, 538], [167, 560], [169, 592], [150, 592], [147, 540]], 0.013);
+  riser(sand, 0.022, [[146, 586], [179, 586], [181, 616], [150, 620]]);
+  riser(sand, 0.017, [[150, 614], [178, 614], [185, 640], [181, 698], [160, 708], [152, 690]]);
+  riser(sand, 0.023, [[150, 696], [182, 695], [177, 744], [192, 770], [191, 814], [173, 842], [156, 846], [145, 830], [150, 760]]);
+  riser(M.black, 0.027, [[149, 606], [168, 612], [172, 638], [166, 668], [152, 690], [137, 697], [131, 684], [144, 668], [150, 646], [145, 622]]);
+  for (const [px, py] of [[174, 468], [172, 808]]) for (const s of [-1, 1]) {                       // the limb bolts: a steel washer, a black knob
+    bits.disc(M.pale, 0.0090, 0.0022, s * 0.0124, Y(py), Z(px)); bits.disc(M.black, 0.0066, 0.0050, s * 0.0132, Y(py), Z(px)); bits.disc(M.steel, 0.0022, 0.0010, s * 0.0182, Y(py), Z(px));
   }
-  rod(M.pale, 0.0040, -0.200, 0.066, 0.000); oct(olive, 0.018, 0.018, 0.030, 0, 0, -0.214); oct(M.light || red, 0.0001, 0.018, 0.034, 0, 0, -0.246, -Math.PI / 2); rod(M.black, 0.0188, -0.206, -0.200, 0.000);
-  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; box(red, 0.0150, 0.0016, 0.034, Math.cos(a) * 0.0074, Math.sin(a) * 0.0074, 0.050, 0, 0, a); }
-  grip(-0.020, -0.062);
+  for (const s of [-1, 1]) {
+    bits.screw(s * 0.0122, Y(733), Z(164), 0.0048); bits.screw(s * 0.0100, Y(603), Z(162), 0.0046);
+    box(M.black, 0.0012, 0.0090, 0.0095, 0.013 + s * 0.0068, Y(537), Z(160)); box(M.black, 0.0012, 0.0140, 0.0070, 0.013 + s * 0.0068, Y(563), Z(158));
+    box(M.black, 0.0012, 0.0110, 0.0165, s * 0.0121, Y(713), Z(167), 0.12); box(M.pale, 0.0006, 0.0022, 0.0110, s * 0.0130, Y(713), Z(167), 0.12);
+    bits.disc(M.steel, 0.0028, 0.0012, s * 0.0118, Y(497), Z(158)); bits.disc(M.steel, 0.0028, 0.0012, s * 0.0118, Y(776), Z(158));
+  }
+  // ── the limbs: flat black blades that thin toward the tips, a wood-coloured laminate edge down each side, lettering on the face you see
+  const quad = (pos, a, b, c, d, mid) => {                                                       // wound to face away from `mid`
+    const n = b.clone().sub(a).cross(c.clone().sub(a)), out = a.clone().add(c).multiplyScalar(0.5).sub(mid);
+    for (const v of (n.dot(out) >= 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c])) pos.push(v.x, v.y, v.z);
+  };
+  const mesh = (mat, pos, uv) => {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv || new Array(pos.length / 3 * 2).fill(0), 2)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+  };
+  const letters = (() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 64;
+    const k = c.getContext('2d'); if (k && k.fillText) { k.fillStyle = '#eef0f2'; k.textBaseline = 'middle'; k.font = 'bold 46px Arial'; k.fillText('PVP BOW', 8, 34); k.font = 'italic 32px Georgia'; k.fillText('~Traditional~', 270, 36); }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xb8bcc2 });
+  })();
+  const limb = (path, from, to) => {
+    const wide = [0.027, 0.027, 0.025, 0.022, 0.019, 0.016, 0.013, 0.011, 0.009, 0.005], deep = [0.0105, 0.0100, 0.0092, 0.0084, 0.0076, 0.0070, 0.0066, 0.0064, 0.0060, 0.0040];
+    const pts = path.map(([px, py]) => new THREE.Vector3(0, Y(py), Z(px)));
+    const nodes = pts.map((p, i) => {
+      const t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize();
+      const n = new THREE.Vector3(0, -t.z, t.y); if (n.z < 0) n.negate();                         // n: toward the archer
+      const at = (x, d) => p.clone().addScaledVector(n, d).setX(x);
+      return { p, n, at, w: wide[i], d: deep[i] };
+    });
+    const corners = q => [q.at(-q.w / 2, q.d / 2), q.at(q.w / 2, q.d / 2), q.at(q.w / 2, -q.d / 2), q.at(-q.w / 2, -q.d / 2)];
+    const body = [], lam = [];
+    for (let i = 0; i + 1 < nodes.length; i++) {
+      const a = corners(nodes[i]), b = corners(nodes[i + 1]), mid = nodes[i].p.clone().add(nodes[i + 1].p).multiplyScalar(0.5);
+      for (let e = 0; e < 4; e++) quad(body, a[e], a[(e + 1) % 4], b[(e + 1) % 4], b[e], mid);
+      if (i === 0) quad(body, a[0], a[1], a[2], a[3], nodes[1].p);
+      if (i + 2 === nodes.length) quad(body, b[0], b[1], b[2], b[3], nodes[i].p);
+      if (i < nodes.length - 2) for (const s of [-1, 1]) {                                        // the laminate edge, just proud of the side
+        const A = nodes[i], B = nodes[i + 1], xa = s * (A.w / 2 + 0.0004), xb = s * (B.w / 2 + 0.0004);
+        quad(lam, A.at(xa, -A.d * 0.12), A.at(xa, -A.d * 0.46), B.at(xb, -B.d * 0.46), B.at(xb, -B.d * 0.12), mid);
+      }
+    }
+    mesh(limbBlack, body); mesh(edge, lam);
+    const text = [], uv = [];
+    for (let i = from; i < to; i++) {
+      const A = nodes[i], B = nodes[i + 1], u0 = (i - from) / (to - from), u1 = (i + 1 - from) / (to - from);
+      const corner = (q, side) => q.at(side * q.w * 0.40, q.d / 2 + 0.0006);
+      const a = corner(A, -1), b = corner(A, 1), c = corner(B, 1), d = corner(B, -1), up = A.p.y > B.p.y;      // reads from the bottom upward on both limbs
+      const U0 = up ? 1 - u0 : u0, U1 = up ? 1 - u1 : u1;
+      for (const [v, u, w] of [[a, U0, 1], [b, U0, 0], [c, U1, 0], [a, U0, 1], [c, U1, 0], [d, U1, 1]]) { text.push(v.x, v.y, v.z); uv.push(u, w); }
+    }
+    mesh(letters, text, uv).castShadow = false;
+    const end = nodes[nodes.length - 1], before = nodes[nodes.length - 2];                         // the tip: a black horn with a groove for the string
+    box(M.black, 0.0090, 0.0070, 0.0100, 0, before.p.y + (end.p.y - before.p.y) * 0.55, before.p.z + (end.p.z - before.p.z) * 0.55);
+  };
+  const top = [[167, 462], [166, 425], [160, 370], [148, 305], [130, 240], [111, 175], [97, 115], [92, 75], [96, 45], [109, 18]];
+  const foot = [[165, 800], [162, 845], [151, 905], [133, 975], [110, 1050], [91, 1120], [82, 1175], [84, 1215], [92, 1240], [107, 1263]];
+  limb(top, 2, 5); limb(foot, 2, 5);
+  // ── the string, from both tips back to the nock
+  const nock = new THREE.Vector3(0, 0, 0.066);
+  for (const [px, py] of [[95, 52], [85, 1222]]) {
+    const tip = new THREE.Vector3(0, Y(py), Z(px) + 0.004), run = nock.clone().sub(tip);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.0022, run.length(), 0.0022), cord);
+    m.position.copy(tip).addScaledVector(run, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), run.normalize()); g.add(m);
+  }
+  box(M.brass, 0.0044, 0.0110, 0.0044, 0, 0, 0.0655);
+  // ── the explosive arrow: its parts are marked, so a shot takes the whole arrow with it
+  const before = g.children.length;
+  rod(M.pale, 0.0036, -0.200, 0.064, 0.000); oct(M.dark, 0.0130, 0.0130, 0.026, 0, 0, -0.212); oct(red, 0.0001, 0.0132, 0.032, 0, 0, -0.241, -Math.PI / 2); rod(M.black, 0.0138, -0.203, -0.198, 0.000);
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI / 2; box(red, 0.0140, 0.0014, 0.038, Math.cos(a) * 0.0070, Math.sin(a) * 0.0070, 0.036, 0, 0, a); }
+  for (const part of g.children.slice(before)) part.userData.nockedArrow = true;
+  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: marks where the grip is
+  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, Y(645), -0.050); g.add(anchor);
+  g._anchorOverride = { breech: { x: 0.006, y: 0.004, z: -0.080 } };                              // a fresh arrow arrives on the shelf
   g._sightLine = { space: g, rear: new THREE.Vector3(0.030, 0.034, 0.050), front: new THREE.Vector3(0.030, 0.034, -0.180) };
   return finish(0.000, -0.262, 0.012);
 }
@@ -70869,7 +70950,7 @@ function _mechRound(kind, s = 1) {   // built pointing down -Z, origin at its re
 }
 // Launchers whose projectile is a piece of the gun's own model, found by shape.
 const _MECH_FIND = {
-  boombow: (P) => P.filter(p => { const c = p.box.getCenter(new THREE.Vector3()); return p.obj.geometry.type === 'CylinderGeometry' && Math.abs(c.x) < 0.003 && Math.abs(c.y) < 0.003 && c.z < 0.0 && c.z > -0.215; }),
+  boombow: (P) => P.some(p => p.obj.userData.nockedArrow) ? P.filter(p => p.obj.userData.nockedArrow) : P.filter(p => { const c = p.box.getCenter(new THREE.Vector3()); return p.obj.geometry.type === 'CylinderGeometry' && Math.abs(c.x) < 0.003 && Math.abs(c.y) < 0.003 && c.z < 0.0 && c.z > -0.215; }),
   // the harpoon: its shaft, head and barbs are all the same bright steel, sitting on the rail
   harpoon_gun: (P) => P.filter(p => { const c = p.box.getCenter(new THREE.Vector3()), s = p.box.getSize(new THREE.Vector3()); const col = p.obj.material && p.obj.material.color && p.obj.material.color.getHex(); return col === 0x8d959d && Math.abs(c.y - 0.044) < 0.005 && Math.abs(c.x) < 0.012 && (c.z < -0.32 || s.z > 0.3); }),
   // the model's own potato (and its three eyes) in the muzzle
@@ -71262,7 +71343,7 @@ const HAND_PLACES = {
   twin_burst:   { front: [-0.034, -0.062, 0.048] },
   gunslinger:   { rear: [0.068, -0.100, 0.052], front: [-0.068, -0.100, 0.052], both: true },   // a gun in each hand
   gravity_cannon: { front: [-0.004, -0.058, -0.096] },
-  boombow:      { rear: [0.004, -0.004, 0.062], front: [-0.004, -0.008, -0.042] },   // one on the string, one on the bow
+  boombow:      { rear: [0.004, -0.004, 0.062], front: [-0.004, -0.032, -0.047] },   // one on the string, one on the grip
   p90_spec: { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
   phase_rifle: { front: [-0.004, -0.028, -0.160] },
   hellfire: { front: [-0.004, -0.030, -0.150] },
