@@ -41783,20 +41783,20 @@ function buildAMRDefault() {
   bits.screws(0.0236, [[-0.010, -0.112], [-0.010, 0.106], [0.030, 0.108]], 0.0042); bits.grain(-0.032, 0.022, 0.0352);
   return finish(0.008, -0.606, 0.034);
 }
-// ⚡ RAILGUN, the default model: a low-poly bullpup off Andy's two pictures. A long silver body over a black stock with its
-// gas cylinder and thumb-hole grip, the ammunition block with its window in the side, then the open accelerator: eleven
-// pairs of claws round copper coils, a row of black pads under them. The gauge by the stock fills while you charge and the
-// coils light up from the back; a shot flashes them; a reload slides the block out and lights the coils back up.
+// ⚡ RAILGUN, the default model: a low-poly bullpup railgun, our own take on it. A navy hull with ivory trim over a black
+// thumb-hole stock with three upright capacitors in its window and an open shoulder pad, the charge block in the side, then
+// the accelerator: gold coils through six hourglass collars, a vented wedge under them, a two-pronged muzzle, and a ring
+// sight on top. The charge bar on the stock fills while you hold fire and the collars light from the back; a shot flashes
+// them; a reload slides the charge block out and lights them again. No lettering and no maker's marks.
 // (The railgun's skins were drawn on an older shape, buildRailgun, and stay on it.)
-// Positions are read off the side-on picture (muzzle to the RIGHT): z = 0.030 - (px - 620) * k, y = -0.036 - (py - 415) * k.
+// Laid out on a side-on grid with the muzzle to the RIGHT: z = 0.030 - (px - 620) * k, y = -0.036 - (py - 415) * k.
 function buildRailgunDefault() {
-  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
-  const silver = lpSteel(0xdde1e6, .30, .64), shade = lpSteel(0xa4aab3, .36, .68), iron = lpSteel(0x2a2c31, .48, .55);
-  const claw = lpSteel(0x80868e, .40, .68), dusk = lpSteel(0x484c53, .44, .62), copper = lpSteel(0xd0703a, .30, .82), wound = lpSteel(0x8e4322, .42, .74);
+  const { g, M, plate, box, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const hull = lpSteel(0x4560a0, .34, .52), trim = lpSteel(0x6a85c4, .34, .54), ivory = lpSteel(0xe8e2d0, .42, .30), iron = lpSteel(0x23252c, .46, .55);
+  const gold = lpSteel(0xe3ad38, .28, .86), bronze = lpSteel(0x94681c, .42, .76);
   const flat = c => new THREE.MeshBasicMaterial({ color: c });
-  const blue = flat(0x2c8fc4), yellow = flat(0xf0c21c), white = flat(0xeef0f2), amber = flat(0xff8a1c);
   const k = 0.000483, Z = px => 0.030 - (px - 620) * k, Y = py => -0.036 - (py - 415) * k;
-  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // picture outline -> [z, y]
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);
   const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
   const tube = (mat, r, px0, px1, py, x = 0) => rod(mat, r, Z(px1), Z(px0), Y(py), x);
   const shaped = (mat, w, outline, holes = []) => {                                            // a flat part with windows cut through it
@@ -41806,98 +41806,96 @@ function buildRailgunDefault() {
     const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
   };
   const sides = fn => { for (const s of [-1, 1]) fn(s); };
-  // ── the butt pad, ribbed
-  plate(M.black, 0.052, at([[68, 224], [82, 208], [146, 208], [146, 466], [82, 466], [66, 450], [66, 228]]));
-  sides(s => { for (let i = 0; i < 6; i++) bar(iron, 0.0016, 96, 134, 244 + i * 36, 252 + i * 36, s * 0.0278); });
-  bar(iron, 0.022, 92, 136, 198, 209); plate(M.black, 0.030, at([[150, 458], [184, 462], [184, 486], [160, 488], [150, 474]]));
-  // ── the black stock under it: the cylinder's window, the thumb hole, the trigger guard
+  // ── the shoulder pad: a cushion held off the stock on two arms, open in the middle
+  plate(M.black, 0.052, at([[62, 216], [76, 204], [96, 204], [96, 470], [76, 470], [62, 456]]));
+  plate(iron, 0.030, at([[94, 216], [150, 214], [150, 252], [94, 244]])); plate(iron, 0.030, at([[94, 432], [150, 416], [150, 464], [94, 460]]));
+  bar(gold, 0.012, 94, 150, 330, 344);
+  for (let i = 0; i < 7; i++) bar(iron, 0.0545, 64, 74, 232 + i * 32, 240 + i * 32);
+  // ── the black stock: a window with three upright capacitors in it, the thumb hole, the trigger guard
   shaped(M.black, 0.040, [[146, 312], [562, 312], [602, 376], [692, 376], [692, 436], [680, 448], [562, 448], [546, 472], [456, 576], [436, 580], [384, 544], [318, 518], [264, 466], [146, 466]],
-    [[[168, 332], [180, 326], [346, 326], [356, 336], [356, 402], [346, 412], [180, 412], [168, 402]], [[390, 420], [408, 397], [452, 397], [479, 426], [474, 444], [442, 479], [408, 481], [390, 462]], [[597, 395], [648, 395], [654, 405], [649, 435], [601, 435], [596, 424]]]);
-  tube(dusk, 0.0152, 184, 332, 369); sides(s => bits.disc(shade, 0.0030, 0.0010, s * 0.0146, Y(369), Z(190)));
-  tube(claw, 0.0118, 170, 185, 369); tube(claw, 0.0118, 331, 346, 369); tube(iron, 0.0158, 312, 320, 369);
-  for (let px = 196; px <= 316; px += 40) { bar(iron, 0.040, px, px + 14, 322, 340); bar(iron, 0.040, px, px + 14, 398, 416); }
+    [[[168, 326], [356, 326], [356, 414], [168, 414]], [[390, 420], [408, 397], [452, 397], [479, 426], [474, 444], [442, 479], [408, 481], [390, 462]], [[597, 395], [648, 395], [654, 405], [649, 435], [601, 435], [596, 424]]]);
+  for (const px of [199, 262, 325]) {
+    const can = (mat, r, py0, py1) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, (py1 - py0) * k, 10), mat); m.position.set(0, Y((py0 + py1) / 2), Z(px)); m.castShadow = true; g.add(m); return m; };
+    can(trim, 0.0122, 332, 408); can(gold, 0.0128, 340, 348); can(gold, 0.0128, 392, 400); can(flat(0x45d6ff), 0.0125, 366, 374); can(iron, 0.0070, 326, 333); can(iron, 0.0070, 408, 414);
+  }
   plate(M.mid, 0.006, at([[608, 396], [621, 396], [618, 416], [627, 428], [620, 433], [609, 418]]));                 // the trigger
   sides(s => {
     plate(iron, 0.0016, at([[482, 436], [540, 442], [450, 560], [416, 540], [470, 486]]), s * 0.0212);               // the grip panel
-    for (let i = 0; i < 6; i++) plate(dusk, 0.0008, at([[497 - i * 12, 452 + i * 16], [532 - i * 12, 457 + i * 16], [529 - i * 12, 461 + i * 16], [494 - i * 12, 456 + i * 16]]), s * 0.0222);
+    for (let i = 0; i < 6; i++) plate(gold, 0.0006, at([[497 - i * 12, 452 + i * 16], [532 - i * 12, 457 + i * 16], [530 - i * 12, 459 + i * 16], [495 - i * 12, 454 + i * 16]]), s * 0.0222);
     plate(iron, 0.0016, at([[150, 430], [250, 430], [262, 452], [150, 452]]), s * 0.0212);
-    for (const [px, py] of [[528, 343], [550, 343], [528, 362], [550, 362]]) { bar(amber, 0.0012, px, px + 17, py, py + 13, s * 0.0224); }   // the four orange keys
-    for (const [px, py] of [[433, 352], [575, 428], [270, 436]]) bits.disc(claw, 0.0032, 0.0012, s * 0.0206, Y(py), Z(px));
+    for (const [px, py] of [[433, 352], [545, 330], [575, 428], [270, 436]]) bits.disc(ivory, 0.0032, 0.0012, s * 0.0206, Y(py), Z(px));
   });
-  // ── the silver body: the long stock, the bar over the coils, the lower band that runs under them
-  plate(silver, 0.048, at([[146, 208], [478, 208], [514, 196], [558, 167], [592, 162], [626, 162], [626, 300], [600, 312], [560, 316], [146, 316]]));
-  bar(silver, 0.048, 622, 1000, 162, 224);
-  plate(silver, 0.046, at([[984, 162], [1648, 162], [1660, 170], [1660, 193], [1160, 193], [1140, 202], [1120, 232], [1000, 232], [984, 224]]));
-  plate(silver, 0.046, at([[560, 310], [626, 299], [990, 299], [1050, 317], [1142, 340], [1662, 343], [1662, 374], [1140, 374], [1040, 353], [920, 379], [602, 379], [562, 358]]));
-  plate(shade, 0.0475, at([[640, 318], [898, 318], [930, 338], [1040, 340], [1036, 348], [918, 366], [640, 366]]));
+  // ── the navy hull: the long stock with its ivory cheek rest, the spine over the coils, the rail that runs under them
+  plate(hull, 0.048, at([[146, 214], [470, 214], [502, 190], [606, 166], [626, 166], [626, 300], [600, 312], [560, 316], [146, 316]]));
+  plate(ivory, 0.050, at([[178, 214], [192, 197], [436, 197], [466, 214]])); for (let px = 214; px <= 414; px += 40) bar(iron, 0.0525, px, px + 10, 199, 206);
+  bar(hull, 0.048, 622, 1000, 166, 224);
+  plate(hull, 0.044, at([[984, 166], [1150, 166], [1600, 178], [1606, 190], [1160, 196], [1140, 204], [1120, 232], [1000, 232], [984, 224]]));
+  plate(hull, 0.046, at([[560, 310], [626, 299], [990, 299], [1050, 317], [1142, 340], [1604, 344], [1596, 372], [1140, 372], [1040, 353], [920, 379], [602, 379], [562, 358]]));
+  plate(trim, 0.0475, at([[636, 362], [900, 362], [926, 352], [1000, 340], [996, 349], [918, 372], [636, 372]]));
   sides(s => {
-    const x = s * 0.0258;
-    for (const [a, b, py] of [[400, 452, 249], [462, 502, 249], [1083, 1112, 214], [1114, 1142, 346], [1590, 1630, 176]]) bar(iron, 0.0012, a, b, py, py + 8, x * (a > 1000 || a < 600 ? 0.975 : 0.99));
-    for (const [px, py] of [[215, 285], [693, 207], [904, 207], [160, 222], [985, 316], [560, 290], [1646, 357]]) bits.disc(iron, 0.0036, 0.0012, s * 0.0254, Y(py), Z(px));
-    // the maker's blue mark and the warning sticker
-    plate(blue, 0.0006, at([[654, 172], [664, 190], [644, 190]]), s * 0.0262); plate(blue, 0.0006, at([[642, 193], [652, 211], [632, 211]]), s * 0.0262); plate(blue, 0.0006, at([[666, 193], [676, 211], [656, 211]]), s * 0.0262);
-    for (let i = 0; i < 5; i++) bar(blue, 0.0006, 686 + i * 12, 694 + i * 12, 203, 209, s * 0.0262);
-    bar(yellow, 0.0006, 478, 534, 224, 236, s * 0.0262); bar(white, 0.0006, 478, 534, 236, 262, s * 0.0262);
-    bar(iron, 0.0006, 483, 490, 226, 234, s * 0.0266); for (let i = 0; i < 3; i++) bar(iron, 0.0006, 500 - (i % 2) * 16, 528, 240 + i * 7, 243 + i * 7, s * 0.0266);
-    const path = new THREE.CatmullRomCurve3([[196, 306], [236, 286], [380, 288], [470, 296], [544, 276], [578, 250]].map(([px, py]) => new THREE.Vector3(s * 0.0262, Y(py), Z(px))));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(path, 24, 0.0022, 5, false), dusk));
+    plate(ivory, 0.0010, at([[160, 288], [520, 288], [590, 326], [930, 326], [950, 318], [988, 318], [960, 336], [584, 338], [514, 300], [160, 300]]), s * 0.0258);   // the one ivory stripe, nose to tail
+    for (const [px, py] of [[172, 230], [655, 184], [940, 184], [978, 314]]) bits.disc(iron, 0.0036, 0.0012, s * 0.0254, Y(py), Z(px));
+    for (const px of [690, 724, 758]) plate(iron, 0.0010, at([[px, 176], [px + 22, 176], [px + 12, 212], [px - 10, 212]]), s * 0.0257);
   });
-  // ── the charge gauge standing out of the side
-  plate(shade, 0.056, at([[576, 208], [586, 197], [604, 197], [614, 208], [614, 298], [604, 309], [586, 309], [576, 298]]));
-  const lit = [0xfff6c8, 0xffe680, 0xffd23c, 0xffb21c, 0xff9514, 0xff7410, 0xff4c12, 0xff2a18].map(c => new THREE.Color(c));
-  const dim = lit.map(c => c.clone().multiplyScalar(0.20)), gauge = lit.map((c, i) => flat(dim[i].getHex()));
-  sides(s => { bar(M.black, 0.0014, 584, 606, 206, 300, s * 0.0285); gauge.forEach((m, i) => bar(m, 0.0016, 588, 602, 288 - i * 11.4, 297 - i * 11.4, s * 0.0292)); });
-  // ── the breech: dark ribbed bays either side of the ammunition block, which has a window with the charges in it
+  // ── the charge bar along the stock, filling toward the muzzle
+  const lit = [0x1f74ff, 0x2790ff, 0x30acff, 0x40c8ff, 0x62e0ff, 0x9cf2ff, 0xffb21c, 0xff4a2a].map(c => new THREE.Color(c));
+  const dim = lit.map(c => c.clone().multiplyScalar(0.18)), gauge = lit.map((c, i) => flat(dim[i].getHex()));
+  sides(s => { plate(M.black, 0.0014, at([[206, 232], [214, 224], [466, 224], [456, 266], [206, 266]]), s * 0.0258); gauge.forEach((m, i) => plate(m, 0.0016, at([[216 + i * 29.5, 232], [239 + i * 29.5, 232], [235 + i * 29.5, 258], [212 + i * 29.5, 258]]), s * 0.0266)); });
+  plate(gold, 0.054, at([[566, 192], [592, 176], [620, 302], [598, 314]])); sides(s => { for (const [px, py] of [[584, 200], [604, 292]]) bits.disc(iron, 0.0030, 0.0012, s * 0.0272, Y(py), Z(px)); });
+  // ── the breech: dark ribbed bays either side of the charge block, which shows your three charges
   bar(M.black, 0.034, 624, 1000, 220, 302);
   for (let px = 634; px <= 674; px += 13) bar(iron, 0.042, px, px + 7, 232, 292);
   for (let px = 898; px <= 976; px += 13) bar(iron, 0.042, px, px + 7, 232, 292);
   const cells = [];
   gpPart(g, 'chamber', () => {
-    bar(shade, 0.054, 684, 888, 222, 302); bar(silver, 0.056, 692, 880, 228, 240); bar(silver, 0.056, 692, 880, 286, 294);
+    plate(ivory, 0.054, at([[686, 234], [708, 222], [866, 222], [888, 234], [888, 290], [866, 302], [708, 302], [686, 290]]));
     sides(s => {
-      bar(M.black, 0.0012, 708, 858, 244, 282, s * 0.0276);
-      for (const px of [695, 770, 862]) bar(iron, 0.0016, px, px + 17, 290, 301, s * 0.0280);
-      for (const px of [697, 875]) bits.disc(iron, 0.0028, 0.0012, s * 0.0272, Y(263), Z(px));
+      plate(M.black, 0.0012, at([[704, 262], [726, 240], [848, 240], [870, 262], [848, 286], [726, 286]]), s * 0.0288);
+      for (const px of [697, 877]) bits.disc(gold, 0.0036, 0.0014, s * 0.0286, Y(262), Z(px));
     });
-    for (let i = 0; i < 3; i++) { const cell = new THREE.Group(); sides(s => { const a = 714 + i * 48, m = new THREE.Mesh(new THREE.BoxGeometry(0.0014, 26 * k, 38 * k), flat(0x3fc3ff)); m.position.set(s * 0.0286, Y(263), Z(a + 19)); const core = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 10 * k, 16 * k), flat(0xd8f6ff)); core.position.copy(m.position); cell.add(m, core); }); g.add(cell); cells.push(cell); }
+    for (let i = 0; i < 3; i++) { const cell = new THREE.Group(); sides(s => { const px = 748 + i * 39, m = new THREE.Mesh(new THREE.BoxGeometry(0.0014, 36 * k, 22 * k), flat(0x45d6ff)); m.position.set(s * 0.0298, Y(263), Z(px)); const core = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 22 * k, 8 * k), flat(0xe0f8ff)); core.position.copy(m.position); cell.add(m, core); }); g.add(cell); cells.push(cell); }
   });
-  // ── the accelerator: the dark rails, the copper coils and the claws that hold them
-  bar(iron, 0.024, 996, 1658, 285, 301); plate(iron, 0.032, at([[1028, 299], [1150, 299], [1150, 340], [1092, 336]])); bar(iron, 0.022, 1150, 1656, 191, 203);
-  for (const [py, r] of [[217, 0.0086], [318, 0.0110]]) { tube(wound, r, 1146, 1650, py); for (let px = 1150; px <= 1640; px += 11) tube(copper, r + 0.0012, px, px + 6, py); }
+  // ── the accelerator: dark rails, two gold coils, six hourglass collars with gaps to see through
+  bar(iron, 0.022, 996, 1610, 286, 300); plate(iron, 0.030, at([[1028, 299], [1150, 299], [1150, 340], [1092, 336]])); bar(iron, 0.020, 1150, 1604, 192, 204);
+  for (const [py, r] of [[219, 0.0090], [316, 0.0104]]) { tube(bronze, r, 1146, 1620, py); for (let px = 1150; px <= 1608; px += 11) tube(gold, r + 0.0012, px, px + 6, py); }
+  tube(flat(0x2aa8e0), 0.0026, 1146, 1624, 266);                                                     // the thin core you see between them
   const glows = [];
-  for (let n = 0; n < 11; n++) {
-    const x0 = 1156 + n * 45.4, hot = new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-    const rel = pts => at(pts.map(([dx, py]) => [x0 + 15.5 + (dx - 15.5) * 0.80, py]));              // slim, so you see between them
+  for (let n = 0; n < 6; n++) {
+    const x0 = 1166 + n * 76, f = (n + 0.5) / 6, hot = new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    bar(hull, 0.052, x0, x0 + 44, 190, 208); bar(hull, 0.052, x0, x0 + 44, 330, 348);
     sides(s => {
-      plate(dusk, 0.0072, rel([[0, 191], [31, 191], [31, 214], [23, 232], [22, 262], [27, 270], [4, 270], [9, 262], [8, 232], [0, 214]]), s * 0.0222);
-      plate(claw, 0.0072, rel([[4, 273], [27, 273], [22, 280], [23, 310], [33, 327], [33, 344], [-2, 344], [-2, 327], [9, 310], [9, 280]]), s * 0.0222);
-      bar(claw, 0.0016, x0 + 12, x0 + 19, 200, 262, s * 0.0264);
-      for (const py of [200, 335]) bits.disc(M.pale, 0.0030, 0.0014, s * 0.0272, Y(py), Z(x0 + 15.5));
+      plate(trim, 0.0064, at([[x0 + 6, 206], [x0 + 38, 206], [x0 + 28, 250], [x0 + 28, 282], [x0 + 38, 332], [x0 + 6, 332], [x0 + 16, 282], [x0 + 16, 250]]), s * 0.0232);
+      bits.disc(gold, 0.0038, 0.0014, s * 0.0262, Y(266), Z(x0 + 22));
+      for (const py of [199, 339]) bits.disc(ivory, 0.0030, 0.0012, s * 0.0262, Y(py), Z(x0 + 22));
     });
-    bar(iron, 0.046, x0 + 4, x0 + 27, 186, 193);
-    for (const [py, r] of [[217, 0.0168], [318, 0.0186]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 38 * k, 8, 1, true), hot); m.rotation.x = Math.PI / 2; m.position.set(0, Y(py), Z(x0 + 15)); m.visible = false; m.userData.noWorld = true; g.add(m); glows.push({ m, hot, f: (n + 0.5) / 11 }); }
-    for (const [w, h, py, x] of [[0.016, 0.0014, 159.5, 0], [0.0012, 0.0060, 177, -0.0250], [0.0012, 0.0060, 177, 0.0250]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 30 * k), hot); m.position.set(x, Y(py), Z(x0 + 15)); m.visible = false; m.userData.noWorld = true; g.add(m); glows.push({ m, hot, f: (n + 0.5) / 11 }); }   // and a bar of light along the top, where you can see it from behind
+    bar(ivory, 0.030, x0 + 8, x0 + 36, 183, 191);
+    const lamp = (geo, x, py, tip = false) => { const m = new THREE.Mesh(geo, hot); if (tip) m.rotation.x = Math.PI / 2; m.position.set(x, Y(py), Z(x0 + 22)); m.visible = false; m.userData.noWorld = true; g.add(m); glows.push({ m, hot, f }); };
+    for (const [py, r] of [[219, 0.0160], [316, 0.0176]]) lamp(new THREE.CylinderGeometry(r, r, 56 * k, 8, 1, true), 0, py, true);
+    lamp(new THREE.BoxGeometry(0.014, 0.0014, 26 * k), 0, 181.5); for (const s of [-1, 1]) lamp(new THREE.BoxGeometry(0.0012, 0.0070, 40 * k), s * 0.0268, 199);
   }
-  // the pads underneath, and the black muzzle frame with its two jaws
-  bar(iron, 0.036, 1142, 1596, 370, 380); for (let i = 0; i < 7; i++) { const a = 1142 + i * 65; plate(M.black, 0.042, at([[a, 378], [a + 61, 378], [a + 61, 408], [a + 54, 414], [a + 7, 414], [a, 408]])); }
-  bar(M.black, 0.050, 1650, 1674, 160, 214); bar(M.black, 0.050, 1650, 1674, 316, 378); sides(s => bar(M.black, 0.012, 1650, 1674, 212, 318, s * 0.019));
-  bar(iron, 0.040, 1672, 1692, 188, 236); bar(iron, 0.040, 1672, 1692, 298, 356);
-  // ── on top: the long rail and the square sight you aim through
-  bar(M.black, 0.030, 636, 912, 148, 164); for (let px = 642; px <= 900; px += 20) if (px < 690 || px > 852) bar(iron, 0.032, px, px + 11, 142, 150);
-  plate(iron, 0.026, at([[690, 164], [698, 128], [716, 110], [852, 110], [852, 150], [836, 164]])); bar(M.black, 0.030, 700, 840, 130, 142);
-  bar(dusk, 0.0285, 722, 800, 116, 126);
-  const SY = Y(80), z0 = Z(800), z1 = Z(722), mid = (z0 + z1) / 2, run = z1 - z0;
-  box(iron, 0.032, 0.0050, run, 0, SY - 0.0140, mid); box(iron, 0.032, 0.0046, run * 0.8, 0, SY + 0.0140, mid + run * 0.1);
-  sides(s => { box(iron, 0.0050, 0.0300, run * 0.8, s * 0.0138, SY, mid + run * 0.1); box(M.black, 0.0058, 0.0340, 0.0046, s * 0.0138, SY, z0 + 0.003); bar(M.black, 0.0012, 720, 744, 80, 96, s * 0.0170); for (let i = 0; i < 6; i++) bits.disc(claw, 0.0007, 0.0006, s * 0.0176, Y(84 + (i % 2) * 7), Z(724 + i * 3.4)); });
-  { const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0012, 0), flat(0x39e0ff)); dot.position.set(0, SY, z0 + 0.003); g.add(dot); }
-  box(iron, 0.0007, 0.0080, 0.0007, 0, SY - 0.0080, z0 + 0.003);
+  // ── under it, a vented wedge for the other hand
+  plate(M.black, 0.042, at([[1140, 372], [1500, 372], [1456, 420], [1186, 420], [1140, 398]])); plate(iron, 0.044, at([[1500, 372], [1560, 372], [1520, 396], [1486, 390]]));
+  sides(s => { for (let i = 0; i < 6; i++) plate(gold, 0.0008, at([[1196 + i * 44, 384], [1210 + i * 44, 384], [1196 + i * 44, 408], [1182 + i * 44, 408]]), s * 0.0228); });
+  // ── the muzzle: an open frame and two long prongs with lit tips
+  bar(iron, 0.052, 1630, 1654, 176, 210); bar(iron, 0.052, 1630, 1654, 322, 372); sides(s => bar(iron, 0.010, 1630, 1654, 208, 324, s * 0.021));
+  plate(hull, 0.030, at([[1600, 178], [1652, 182], [1736, 198], [1736, 212], [1652, 212], [1600, 206]]));
+  plate(hull, 0.030, at([[1596, 330], [1652, 320], [1736, 322], [1736, 336], [1652, 368], [1596, 372]]));
+  for (const [a, b] of [[199, 211], [323, 335]]) { bar(ivory, 0.032, 1712, 1738, a, b); bar(flat(0x62e0ff), 0.012, 1737, 1741, a + 2, b - 2); }
+  // ── on top: a low spine fin, and the ring sight you aim through
+  plate(ivory, 0.010, at([[500, 190], [560, 160], [640, 160], [640, 168], [606, 168]]));
+  plate(iron, 0.028, at([[664, 166], [700, 138], [836, 138], [868, 166]])); bar(gold, 0.030, 720, 816, 150, 156);
+  const SY = Y(80), z0 = Z(806), z1 = Z(734), ringAt = (r, t, z, mat) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 6, 20), mat); m.position.set(0, SY, z); m.castShadow = true; g.add(m); };
+  ringAt(0.0168, 0.0030, z1, iron); ringAt(0.0150, 0.0024, z0, iron); ringAt(0.0170, 0.0009, z1 + 0.0026, gold);
+  sides(s => { box(iron, 0.0040, 0.0040, z1 - z0, s * 0.0158, SY - 0.0040, (z0 + z1) / 2); for (const [px, r] of [[734, 0.0168], [806, 0.0150]]) box(iron, 0.0046, SY - r * 0.80 - Y(140), 0.0070, s * r * 0.60, (SY - r * 0.80 + Y(140)) / 2, Z(px)); });
+  { const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0012, 0), flat(0x39e0ff)); dot.position.set(0, SY, z0 + 0.002); g.add(dot); }
+  box(iron, 0.0007, 0.0120, 0.0007, 0, SY - 0.0074, z0 + 0.002);
   g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, z1), front: new THREE.Vector3(0, SY, z0) };
   { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.036, Z(622)); g.add(ring); }   // hidden: the hand is placed by it
-  g._anchorOverride = { mag: { x: 0, y: Y(262), z: Z(786) }, breech: { x: -0.028, y: Y(262), z: Z(786) } };
-  finish(Y(265), Z(1704), 0.036);
+  g._anchorOverride = { mag: { x: 0, y: Y(262), z: Z(786) }, breech: { x: -0.029, y: Y(262), z: Z(786) } };
+  finish(Y(266), Z(1750), 0.036);
   g.position.y = -0.126;                                                                        // a tall gun with a sight on top: it rides lower
-  g.userData.hands = { front: [-0.004, -0.050, -0.238] };                                       // the other hand goes under the pads
-  // ── what moves: the gauge, the coils, the ammunition block
+  g.userData.hands = { front: [-0.004, -0.050, -0.238] };                                       // the other hand goes under the wedge
+  // ── what moves: the charge bar, the collars, the charge block
   const box0 = g._parts.chamber.position.clone();
   let shotAt = -9;
   const rest = () => { gauge.forEach((m, i) => m.color.copy(i < 2 ? lit[i] : dim[i])); for (const q of glows) { q.hot.opacity = 0; q.m.visible = false; } g._parts.chamber.position.copy(box0); };
@@ -41913,7 +41911,7 @@ function buildRailgunDefault() {
     for (const q of glows) {
       let a = charge > q.f ? 0.22 + 0.30 * charge + 0.10 * Math.sin(now * 34 - q.f * 26) : 0;
       a = Math.max(a, flash * 0.85);
-      if (reload) a = Math.max(a, 0.50 * Math.max(0, 1 - Math.abs(refill - q.f) * 6));
+      if (reload) a = Math.max(a, 0.50 * Math.max(0, 1 - Math.abs(refill - q.f) * 4));
       q.hot.opacity = a; q.m.visible = a > 0.01;
       q.hot.color.setHex(flash > 0.5 ? 0xd8f4ff : 0x59c4ff);
     }
@@ -42278,7 +42276,105 @@ function lpRifle({ nose = -0.200, muzzle = -0.300, body = 0x42464c, panel = 0xc9
 function buildAirRifleDefault() { const r = lpRifle({ nose: -0.220, muzzle: -0.360, body: 0x8c5a30, panel: 0xd0a040, accent: 0x39bdff, mag: 'box', scope: true, shroud: 'bars' }); r.oct(r.M.mid, 0.018, 0.018, 0.150, 0, -0.030, -0.150); r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
 function buildTwinARDefault() { return lpRifle({ nose: -0.215, muzzle: -0.320, body: 0x34363c, panel: 0xc9cacc, accent: 0xff5a3a, barrels: 2, mag: 'drum', fat: 0.008, stock: 'frame' }).g; }
 function buildSwarmDefault() { const r = lpRifle({ nose: -0.180, muzzle: -0.250, body: 0x3d4a3a, panel: 0x9ad04a, accent: 0xb6ff4a, mag: 'drum', shroud: 'rings' }); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; r.light.rod(0.0034, -0.262, -0.250, 0.008 + Math.sin(a) * 0.022); r.g.children.slice(-2).forEach(m => { m.position.x = Math.cos(a) * 0.022; }); } r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
-function buildM12Default() { return lpRifle({ nose: -0.160, muzzle: -0.240, body: 0x55585f, panel: 0x9a815e, mag: 'stick', stock: 'wire', shroud: 'rings' }).g; }
+// 🔫 M12 MACHINE SHOTGUN, the default model: a low-poly auto shotgun off Andy's two pictures. One long straight black body
+// from the bare steel barrel back to the butt, the big round drum slung under it with the brass showing round its back
+// edge, textured panels on the fore-end, the steel brace from the grip to the drum, the cocking hook on top and two tall
+// steel sights you aim through. The drum drops out on reload and a full one goes in.
+// (The M12's skins were drawn on an older shape, buildM12, and stay on it.)
+// Positions are read off the side-on picture, levelled: u runs forward from the butt, w runs down from the top edge.
+function buildM12Default() {
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
+  const body = matte(0x484b52, .60, .16), deep = matte(0x24262b, .72, .08), edge = matte(0x5f636c, .54, .18);
+  const steel = lpSteel(0xa4a8af, .32, .80), bright = lpSteel(0xd6d9de, .22, .88), panel = lpSteel(0x8f939a, .46, .56), brass = lpSteel(0xc79a46, .30, .82);
+  const flat = c => new THREE.MeshBasicMaterial({ color: c });
+  const k = 0.00043, Z = u => 0.030 - (u - 600) * k, Y = w => -0.032 - (w - 195) * k;
+  const at = pts => pts.map(([u, w]) => [Z(u), Y(w)]);
+  const bar = (mat, wide, u0, u1, w0, w1, x = 0) => box(mat, wide, (w1 - w0) * k, (u1 - u0) * k, x, Y((w0 + w1) / 2), Z((u0 + u1) / 2));
+  const tube = (mat, r, u0, u1, w, x = 0) => rod(mat, r, Z(u1), Z(u0), Y(w), x);
+  const sides = fn => { for (const s of [-1, 1]) fn(s); };
+  const shaped = (mat, wide, outline, holes = []) => {
+    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
+    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(wide / 2, 0, 0);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+  };
+  // ── the body: one moulding, butt to muzzle
+  plate(body, 0.046, at([[-46, 28], [-38, 2], [-14, -12], [16, -12], [30, 0], [1366, 0], [1376, 12], [1370, 108], [1340, 116], [900, 136], [850, 142], [700, 154], [640, 160], [566, 166], [468, 162], [420, 172], [-20, 248], [-42, 252], [-52, 232]]));
+  plate(edge, 0.040, at([[30, -6], [452, -6], [452, 2], [30, 2]]));
+  sides(s => {
+    const x = s * 0.0247;
+    plate(deep, 0.0012, at([[936, 36], [950, 30], [1272, 30], [1284, 38], [1284, 90], [1272, 98], [950, 102], [936, 94]]), x);      // the textured fore-end panel
+    for (let i = 0; i < 17; i++) for (let j = 0; j < 4; j++) bar(edge, 0.0006, 952 + i * 19 + (j % 2) * 9, 958 + i * 19 + (j % 2) * 9, 42 + j * 14, 47 + j * 14, s * 0.0255);
+    plate(steel, 0.0014, at([[872, 56], [882, 50], [926, 50], [934, 58], [930, 76], [880, 78], [872, 70]]), s * 0.0248);          // the latch
+    bar(deep, 0.0008, 884, 920, 60, 68, s * 0.0257);
+    bits.disc(bright, 0.0066, 0.0018, s * 0.0238, Y(60), Z(1340));                                                                 // the pin by the muzzle
+    bar(steel, 0.0016, -22, 22, 106, 122, s * 0.0246); bar(deep, 0.0008, -14, 14, 110, 118, s * 0.0256);                           // the sling slot in the butt
+    plate(edge, 0.0010, at([[-30, 40], [-22, 36], [-30, 220], [-38, 222]]), x * 0.985);
+    for (const [u, w] of [[196, 118], [430, 40], [720, 130], [860, 112]]) bits.disc(deep, 0.0030, 0.0012, s * 0.0238, Y(w), Z(u));
+    plate(deep, 0.0010, at([[150, 150], [420, 118], [470, 132], [440, 146], [160, 190]]), x * 0.985);                              // the moulded hollow along the stock
+    plate(steel, 0.0020, at([[548, 150], [572, 142], [590, 156], [572, 172], [556, 168]]), s * 0.0248);                            // the safety lever
+    bits.disc(bright, 0.0036, 0.0016, s * 0.0258, Y(157), Z(570));
+  });
+  // the ejection port cover, on the right
+  plate(panel, 0.0030, at([[642, 54], [826, 44], [838, 56], [838, 92], [822, 102], [660, 110], [642, 100]]), 0.0244);
+  plate(bright, 0.0012, at([[668, 82], [700, 64], [748, 62], [750, 70], [812, 66], [812, 80], [750, 84], [748, 92], [668, 96]]), 0.0266);
+  // ── the barrel: a bare steel tube out of the front
+  tube(steel, 0.0122, 1360, 1506, 62); tube(bright, 0.0128, 1496, 1508, 62); tube(deep, 0.0088, 1507, 1510, 62);
+  tube(deep, 0.0158, 1366, 1378, 62);
+  // ── the pistol grip with its stippled insert, the trigger, and the steel bars to the drum
+  plate(body, 0.034, at([[470, 156], [604, 154], [578, 224], [546, 262], [524, 306], [520, 386], [502, 400], [440, 394], [424, 372], [446, 300], [482, 230]]));
+  sides(s => {
+    plate(deep, 0.0014, at([[470, 262], [496, 252], [514, 262], [508, 300], [498, 372], [480, 384], [446, 380], [440, 362], [452, 304]]), s * 0.0181);
+    for (let i = 0; i < 7; i++) plate(edge, 0.0006, at([[464 - i * 3, 276 + i * 14], [502 - i * 2, 278 + i * 14], [501 - i * 2, 281 + i * 14], [463 - i * 3, 279 + i * 14]]), s * 0.0190);
+  });
+  bar(steel, 0.010, 570, 712, 240, 250); bits.disc(bright, 0.0042, 0.0030, -0.0052, Y(252), Z(630)); bits.disc(bright, 0.0042, 0.0030, 0.0052, Y(252), Z(630));
+  plate(bright, 0.006, at([[596, 162], [612, 162], [608, 194], [620, 216], [610, 222], [594, 194]]));
+  plate(steel, 0.018, at([[498, 398], [520, 388], [712, 430], [722, 446], [704, 452], [528, 412], [504, 412]]));
+  bar(bright, 0.022, 506, 530, 384, 394); plate(gpFinish(0xb2302a, .46, .1, 'polymer'), 0.012, at([[478, 400], [546, 406], [540, 420], [484, 414]]));
+  plate(deep, 0.024, at([[690, 150], [712, 150], [722, 440], [700, 442]]));                                                        // the drum's back bracket
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.032, 0.036); g.add(ring); }   // hidden: the hand is placed by it
+  // ── the drum: its axis runs along the barrel, a flat textured face forward and the brass round its back edge
+  bar(deep, 0.040, 722, 872, 130, 156);
+  const hub = { x: 0, y: Y(292), z: Z(798) }, R = 160 * k, deepZ = 146 * k;
+  const disc = (mat, r, len, z, x = 0, y = hub.y, n = 18) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, n), mat); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  const loop = (mat, r, t, z) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 5, 22), mat); m.position.set(0, hub.y, z); g.add(m); return m; };
+  gpPart(g, 'magazine', () => {
+    const front = hub.z - deepZ / 2, back = hub.z + deepZ / 2;
+    disc(body, R, deepZ - 0.006, hub.z); loop(body, R - 0.0030, 0.0030, front + 0.0034);
+    disc(deep, R * 0.80, 0.0030, front + 0.0012); loop(edge, R * 0.80, 0.0012, front - 0.0004);
+    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const px = i * 0.0108 + (j % 2) * 0.0054, py = j * 0.0108, r = Math.hypot(px, py); if (r > 0.016 && r < R * 0.75) disc(edge, 0.0013, 0.0006, front - 0.0004, px, hub.y + py, 6); }
+    disc(edge, 0.0122, 0.0040, front - 0.0006); disc(flat(0x050506), 0.0076, 0.0010, front - 0.0028);
+    disc(steel, 0.0044, 0.0024, front - 0.0008, 0, hub.y - R * 0.64, 10);
+    disc(bright, R + 0.0016, 0.0050, back - 0.0060); disc(deep, R - 0.0040, 0.0046, back - 0.0016);
+    for (let i = 0; i < 26; i++) { const a = i * Math.PI * 2 / 26; disc(brass, 0.0046, 0.0052, back - 0.0108, Math.cos(a) * (R - 0.0022), hub.y + Math.sin(a) * (R - 0.0022), 8); }
+    loop(steel, R - 0.0006, 0.0018, back - 0.0142);
+    disc(steel, 0.0070, 0.0030, back + 0.0012);
+  }, hub);
+  // ── on top: the cocking hook (it is drawn back on reload) and the two tall steel sights
+  gpPart(g, 'main', () => {
+    plate(steel, 0.010, at([[886, 0], [888, -12], [912, -16], [918, -44], [934, -52], [950, -46], [950, -34], [936, -38], [930, -32], [932, -14], [966, -10], [968, 0]]));
+  }).userData.chargingHandle = true;
+  const SY = Y(-126);
+  const sight = (u, base) => {                                                       // a tall A-frame with a slot through it; `u` is where the aiming point stands
+    sides(s => shaped(steel, 0.0030, [[u - base, 0], [u - 12, -112], [u + 12, -112], [u + base, 0]], [[[u - base * 0.42, -18], [u - 5, -84], [u + 5, -84], [u + base * 0.42, -18]]]).position.x = s * 0.0080);
+    bar(steel, 0.019, u - base, u + base, -9, 0); bar(steel, 0.019, u - 13, u + 13, -98, -88);
+    sides(s => { bits.disc(deep, 0.0030, 0.0014, s * 0.0096, Y(-93), Z(u)); bits.disc(bright, 0.0050, 0.0030, s * 0.0096, Y(-12), Z(u + base * 0.55)); });
+  };
+  sight(1322, 40); sight(494, 50);
+  plate(steel, 0.010, at([[1244, -2], [1250, -18], [1292, -22], [1296, -12], [1262, -8], [1260, 0]]));
+  box(steel, 0.0022, (SY - Y(-100)), 0.0030, 0, (SY + Y(-100)) / 2, Z(1322));                        // the front post
+  box(flat(0xff8a1c), 0.0024, 0.0022, 0.0032, 0, SY - 0.0008, Z(1322));
+  sides(s => bar(steel, 0.0024, 1311, 1333, -138, -100, s * 0.0090));                                 // its ears
+  { const ap = new THREE.Mesh(new THREE.TorusGeometry(0.0062, 0.0020, 6, 16), steel); ap.position.set(0, SY, Z(494)); g.add(ap); }   // the rear peep
+  bar(steel, 0.0050, 487, 501, -111, -98);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, Z(494)), front: new THREE.Vector3(0, SY, Z(1322)) };
+  g._anchorOverride = { mag: { x: 0, y: hub.y, z: hub.z }, breech: { x: 0.027, y: Y(74), z: Z(740) } };
+  finish(Y(62), Z(1530), 0.030);
+  g.position.set(0.118, -0.106, -0.292);                                             // held a little forward, so the drum is in view
+  g.userData.hands = { front: [-0.004, -0.030, -0.182] };                            // the other hand goes under the fore-end, ahead of the drum
+  return g;
+}
 function buildASMG9Default() { return lpRifle({ nose: -0.150, muzzle: -0.226, body: 0x23242a, panel: 0x6c6f76, accent: 0x39bdff, mag: 'stick', stock: 'wire' }).g; }
 function buildCyclerDefault() { const r = lpRifle({ nose: -0.190, muzzle: -0.280, body: 0xc9cacc, panel: 0x42464c, accent: 0x39ffd0, mag: 'box', shroud: 'rings' }); for (const z of [-0.236, -0.206]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0050, 4, 8), r.M.mid); ring.geometry.rotateZ(Math.PI / 8); ring.position.set(0, 0.008, z); r.g.add(ring); } r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
 function buildGatecrasherDefault() { const r = lpRifle({ nose: -0.200, muzzle: -0.280, body: 0x2f2a44, panel: 0xc9cacc, accent: 0xb36bff, mag: 'box', fat: 0.014, shroud: 'rings', stock: 'frame' }); for (const s of [-1, 1]) r.plate(r.M.dark, 0.008, [[-0.312, 0.026], [-0.286, 0.050], [-0.210, 0.040], [-0.210, 0.026]], s * 0.022); r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
@@ -42306,8 +42402,101 @@ function buildCrossbowDefault() {
   irons(0.062, 0.056, -0.170, 0.024, 0.030);
   return finish(0.034, -0.270, 0.016);
 }
-function buildFlareDefault() { const { g, M, rod, plate, box } = lpPistol({ len: 0.150, slide: 0xd8662a, frame: 0x8a3a1c, accent: 0xffe14a, brass: true });
-  rod(M.brass, 0.0170, -0.124, -0.098, 0.022); rod(M.black, 0.0130, -0.1255, -0.1235, 0.022); g._flash.position.set(0, 0.022, -0.140); return g; }
+// 🔥 FLARE, the default model: a low-poly orange signal pistol off Andy's two pictures: the fat orange barrel on its break-open
+// pin, the silver extractor at its mouth end, the round-backed black grip with diamond checkering and two screws, the
+// lanyard eye, and the black hammer. The hammer drops when you fire, and the barrel tips open on its pin to be reloaded.
+// (The flare's skins were drawn on an older shape, buildFlare, and stay on it.)
+// Positions are read off the picture with the muzzle to the LEFT: z = 0.018 + (px - 820) * k, y = -0.026 - (py - 660) * k.
+function buildFlareDefault() {
+  const { g, M, plate, box, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
+  const orange = matte(0xff6a1e, .42, .06), shade = matte(0xd94e12, .50, .05), light = matte(0xff8a3c, .38, .06);
+  for (const [m, glow] of [[orange, 0x4a1600], [shade, 0x361000], [light, 0x561c00]]) m.emissive = new THREE.Color(glow);     // signal orange stays bright in shade
+  const black = matte(0x222226, .50, .18), rough = matte(0x4a4a52, .52, .20), silver = lpSteel(0xcfd3d8, .24, .86), brass = lpSteel(0xc9a04a, .30, .82);
+  const k = 0.000155, Z = px => 0.018 + (px - 820) * k, Y = py => -0.026 - (py - 660) * k;
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);
+  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const sides = fn => { for (const s of [-1, 1]) fn(s); };
+  const shaped = (mat, w, outline, holes = []) => {
+    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
+    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+  };
+  const tube = (mat, r, px0, px1, py, n = 16, x = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n), mat); m.rotation.x = Math.PI / 2; m.position.set(x, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
+  // ── the frame: one orange moulding with the trigger guard and the lanyard eye cut through it
+  const oval = (cx, cy, r) => { const p = []; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; };
+  shaped(orange, 0.0250, [[346, 326], [866, 326], [866, 112], [900, 108], [942, 138], [1004, 248], [1070, 296], [1150, 336], [1300, 362], [1420, 450], [1530, 540], [1640, 700], [1692, 860], [1676, 960], [1590, 1070], [1500, 1130], [1420, 1146], [1350, 1126], [1322, 1060], [1318, 990], [1292, 860], [1246, 748], [1186, 692], [1080, 678], [1006, 684], [976, 764], [900, 812], [770, 812], [684, 774], [620, 696], [606, 570], [390, 556], [348, 520]],
+    [[[648, 598], [668, 572], [960, 572], [1012, 620], [1008, 712], [950, 766], [858, 792], [780, 780], [690, 722], [652, 656]], oval(1408, 1068, 46)]);
+  { const eye = new THREE.Mesh(new THREE.TorusGeometry(46 * k, 0.0011, 5, 14), silver); eye.rotation.y = Math.PI / 2; eye.position.set(0, Y(1068), Z(1408)); g.add(eye); }
+  sides(s => {
+    const face = s * 0.0127;
+    plate(light, 0.0008, at([[516, 364], [744, 364], [750, 372], [750, 446], [742, 452], [520, 452], [512, 444], [512, 372]]), face);      // the raised plate
+    plate(orange, 0.0008, at([[524, 374], [736, 374], [738, 442], [524, 442]]), face * 1.05);
+    plate(light, 0.0008, at([[552, 482], [740, 482], [750, 500], [740, 520], [552, 520], [544, 502]]), face);
+    { const rim = new THREE.Mesh(new THREE.TorusGeometry(40 * k, 0.0006, 4, 16), light); rim.rotation.y = Math.PI / 2; rim.position.set(face, Y(292), Z(940)); g.add(rim); }
+    for (const [px, py] of [[404, 394], [796, 442], [1006, 442]]) { bits.disc(shade, 28 * k, 0.0008, s * 0.0124, Y(py), Z(px)); bits.disc(black, 19 * k, 0.0018, s * 0.0126, Y(py), Z(px)); }
+    // the grip panel, its checkering and its screws
+    plate(black, 0.0030, at([[1076, 432], [1108, 378], [1180, 348], [1262, 352], [1330, 388], [1450, 490], [1552, 620], [1608, 740], [1616, 860], [1584, 970], [1520, 1052], [1450, 1094], [1412, 1066], [1382, 1000], [1352, 880], [1296, 756], [1224, 694], [1136, 664], [1086, 636]]), s * 0.0134);
+    const inside = [[1096, 440], [1186, 368], [1300, 384], [1436, 498], [1540, 636], [1590, 772], [1594, 866], [1556, 976], [1488, 1046], [1450, 1060], [1404, 990], [1368, 866], [1306, 740], [1224, 672], [1106, 624]];
+    const within = (px, py) => { let hit = false; for (let i = 0, j = inside.length - 1; i < inside.length; j = i++) { const [ax, ay] = inside[i], [bx, by] = inside[j]; if ((ay > py) !== (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) hit = !hit; } return hit; };
+    for (let row = 0; row < 17; row++) for (let col = 0; col < 14; col++) {
+      const px = 1112 + col * 37 + (row % 2) * 18.5, py = 392 + row * 40;
+      if (!within(px, py) || Math.hypot(px - 1240, py - 520) < 52 || Math.hypot(px - 1522, py - 872) < 52) continue;
+      const stud = new THREE.Mesh(new THREE.OctahedronGeometry(0.0022, 0), rough); stud.scale.set(0.45, 1, 1); stud.position.set(s * 0.0150, Y(py), Z(px)); g.add(stud);
+    }
+    for (const [px, py] of [[1240, 520], [1522, 872]]) { bits.disc(black, 40 * k, 0.0014, s * 0.0148, Y(py), Z(px)); bits.disc(silver, 26 * k, 0.0014, s * 0.0158, Y(py), Z(px)); box(black, 0.0006, 0.0010, 36 * k, s * 0.0174, Y(py), Z(px), 0.6); box(black, 0.0006, 36 * k, 0.0010, s * 0.0174, Y(py), Z(px), 0.6); }
+  });
+  // the trigger
+  plate(black, 0.0060, at([[850, 570], [896, 570], [926, 626], [936, 690], [916, 736], [878, 764], [842, 776], [842, 764], [882, 734], [906, 694], [898, 634], [868, 600]]));
+  // the standing breech and its rear notch
+  bar(orange, 0.0270, 866, 944, 150, 328); sides(s => bar(shade, 0.0046, 880, 922, 52, 112, s * 0.0062)); bar(orange, 0.0180, 866, 930, 104, 150);
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.026, 0.018); g.add(ring); }   // hidden: the hand is placed by it
+  // ── the barrel, which tips on its front pin to open
+  const pin = { x: 0, y: Y(394), z: Z(404) };
+  gpPart(g, 'main', () => {
+    tube(orange, 110 * k, 60, 826, 215); tube(shade, 113 * k, 60, 74, 215);
+    tube(light, 124 * k, 822, 864, 215);
+    tube(black, 82 * k, 56, 62, 215); { const lip = new THREE.Mesh(new THREE.TorusGeometry(96 * k, 0.0014, 5, 18), orange); lip.position.set(0, Y(215), Z(58)); g.add(lip); }
+    bar(orange, 0.0090, 90, 420, 90, 108); bar(orange, 0.0120, 350, 820, 306, 332);
+    sides(s => {
+      const x = s * 110 * k;
+      bar(light, 0.0010, 176, 730, 180, 188, x * 0.975); bar(light, 0.0010, 176, 730, 234, 242, x * 0.975);
+      bar(light, 0.0010, 164, 176, 190, 232, x * 0.99); bar(light, 0.0010, 730, 742, 190, 232, x * 0.99);
+      bar(silver, 0.0012, 822, 836, 156, 274, s * 124 * k); bar(silver, 0.0012, 830, 856, 196, 208, s * 124 * k);
+    });
+    box(silver, 0.0024, 52 * k, 0.0036, 0, Y(80), Z(96)); box(brass, 0.0028, 0.0022, 0.0040, 0, Y(58), Z(96));        // the front blade and its bead
+  }, pin);
+  gpPart(g, 'ammo', () => {                                                                                     // the cartridge in the breech: seen when it is open
+    const shell = new THREE.Group();
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(96 * k, 96 * k, 0.0040, 16), brass); head.rotation.x = Math.PI / 2; head.position.set(0, Y(215), Z(868));
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(30 * k, 30 * k, 0.0050, 10), silver); cap.rotation.x = Math.PI / 2; cap.position.copy(head.position);
+    shell.add(head, cap); g.add(shell);
+  }, pin);
+  g._parts.main.add(g._parts.ammo); g._parts.ammo.position.set(0, 0, 0); g._parts.ammo._home = g._parts.ammo.position.clone();
+  // ── the hammer
+  const axle = { x: 0, y: Y(268), z: Z(1030) };
+  gpPart(g, 'hammer', () => {
+    plate(black, 0.0100, at([[924, 130], [966, 112], [1004, 116], [1066, 102], [1140, 96], [1166, 116], [1146, 130], [1076, 130], [1032, 158], [1018, 200], [1060, 262], [1096, 298], [1056, 300], [996, 246], [950, 160]]));
+    for (let i = 0; i < 4; i++) box(rough, 0.0106, 0.0012, 0.0012, 0, Y(98), Z(1090 + i * 17));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0022, 0.0070, 8), silver); tip.rotation.x = -Math.PI / 2; tip.position.set(0, Y(142), Z(926)); g.add(tip);
+  }, axle);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, Y(56), Z(902)), front: new THREE.Vector3(0, Y(56), Z(96)) };
+  g._anchorOverride = { mag: { x: 0, y: Y(215), z: Z(880) }, breech: { x: 0, y: Y(215), z: Z(884) } };
+  finish(Y(215), Z(30), 0.024);
+  g.position.set(0.10, -0.10, -0.22);
+  // the hammer drops with the shot and is thumbed back
+  let shotAt = -9;
+  const hammer = g._parts.hammer;
+  g._shotPose = () => { shotAt = performance.now() / 1000; return g._flash; };
+  g._calm = () => { shotAt = -9; hammer.rotation.x = 0; };
+  g._tick = (dt, now, assembling) => {
+    if (assembling) return;
+    const t = performance.now() / 1000 - shotAt;
+    hammer.rotation.x = t >= 0 && t < 0.55 ? -0.62 * (t < 0.05 ? t / 0.05 : 1 - _eqSm((t - 0.28) / 0.27)) : 0;
+  };
+  return g;
+}
 function buildDartGunDefault() { const { g, M, rod, oct } = lpPistol({ len: 0.180, slide: 0x2f9e8f, frame: 0x2e3036, accent: 0xff981c });
   oct(M.pale, 0.016, 0.016, 0.060, 0, 0.062, -0.020); rod(M.brass, 0.0044, -0.168, -0.130, 0.022); const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.0064, 0), M.brass); tip.position.set(0, 0.022, -0.172); tip.userData.noSmooth = true; g.add(tip); g._flash.position.set(0, 0.022, -0.190); return g; }
 function buildTaserDefault() { const { g, M, box } = lpPistol({ len: 0.140, slide: 0xe0b12c, frame: 0x1d1e22, accent: 0x39bdff });
@@ -71604,7 +71793,7 @@ const HAND_PLACES = {
   air_rifle: { front: [-0.004, -0.050, -0.150] },
   twin_ar: { front: [-0.004, -0.028, -0.160] },
   swarm_rifle: { front: [-0.004, -0.028, -0.140] },
-  m12: { front: [-0.004, -0.028, -0.125] },
+  m12: { front: [-0.004, -0.030, -0.182] },
   asmg9: { front: [-0.004, -0.028, -0.118] },
   cycler: { front: [-0.004, -0.028, -0.145] },
   gatecrasher: { front: [-0.004, -0.028, -0.150] },
@@ -77158,9 +77347,14 @@ dart_gun:[K(.08,{py:.02,rx:.18,rz:.12,hx:.03}),
           K(.75,{py:.05,rx:.84,pz:.06,rz:.18,hx:-.06,hy:-.15,hz:-.05,hr:.8}),
           K(.83,{py:.05,rx:.84,pz:.06,rz:.18,hx:.04,hy:-.04,hz:.02,hr:-.2}),
           K(.91,{py:.03,rx:.26,pz:.02,rz:.10,hy:-.01}), K(.97,{py:.03,rx:.12})],
-flare:[K(.12,{py:.02,rx:.16,rz:-.46,hx:.03,hy:-.02}), K(.26,{py:.02,rx:.20,rz:-.58,ry:.30,hx:.05,hy:-.04,hz:.04}),
-       K(.38,{py:.02,rx:.20,rz:-.60,ry:.70,hx:.06,hy:-.05,hz:.08,hr:.6}), K(.50,{py:.02,rx:.20,rz:-.60,ry:.70,hx:-.05,hy:-.13,hz:.02}),
-       K(.62,{py:.02,rx:.20,rz:-.60,ry:.70,hy:-.04,hz:.05}), K(.74,{py:.02,rx:.20,rz:-.60,ry:.40,hy:-.02,hz:.06,hr:-.5}),
+m12:[K(.08,{py:.05,rx:.24,rz:.24,hy:-.05,hz:-.02}), K(.20,{py:.07,rx:.32,rz:.32,hy:-.17,hz:-.03}),
+     K(.32,{py:.07,rx:.34,rz:.34,hx:-.10,hy:-.23,hr:.8}), K(.45,{py:.08,rx:.34,rz:.32,hx:.04,hy:-.26,hz:-.04}),
+     K(.57,{py:.08,rx:.34,rz:.32,hy:-.14,hz:-.04}), K(.68,{py:.06,rx:.36,rz:.32,hy:-.04,hz:-.02}),
+     K(.75,{py:.11,rx:.30,rz:.28,hy:-.01,hz:-.02}), K(.84,{az:.052,py:.05,rx:.14,rz:-.24,hy:.12,hz:-.01,hr:-.7}),
+     K(.90,{az:0,py:.05,rx:.16,rz:-.24,hy:.11,hz:.04,hr:-.7}), K(.96,{py:.03,rx:.10,rz:-.08,hy:.04})],
+flare:[K(.12,{py:.02,rx:.16,rz:-.46,hx:.03,hy:-.02}), K(.26,{py:.02,rx:.20,rz:-.58,ry:.30,hx:.05,hy:-.04,hz:.04,arx:-.62}),
+       K(.38,{py:.02,rx:.20,rz:-.60,ry:.70,hx:.06,hy:-.05,hz:.08,hr:.6,arx:-.72}), K(.50,{py:.02,rx:.20,rz:-.60,ry:.70,hx:-.05,hy:-.13,hz:.02,arx:-.72,av:0}),
+       K(.62,{py:.02,rx:.20,rz:-.60,ry:.70,hy:-.04,hz:.05,arx:-.72}), K(.74,{py:.02,rx:.20,rz:-.60,ry:.40,hy:-.02,hz:.06,hr:-.5,arx:-.72}),
        K(.86,{py:.02,rx:.18,rz:-.50,ry:.14,hy:.01,hz:.02}), K(.95,{py:.02,rx:.12,rz:-.28})],
 taser:[K(.12,{py:.02,rx:.30,rz:.14,hz:-.05,hy:-.02}), K(.26,{py:.03,rx:.38,rz:.18,hz:-.13,hy:-.06,hr:.6}),
        K(.38,{py:.03,rx:.40,rz:.18,hx:-.06,hy:-.12,hz:-.16,hr:.8}), K(.52,{py:.03,rx:.40,rz:.18,hx:.03,hy:-.18,hz:-.04}),
@@ -78559,6 +78753,7 @@ const RELOAD_PROPS = {
   boomstick:[RP(.37,'shell',null,2,'breech'),RP(.58,'shell','arrive',1,'breech'),RP(.79,'shell','arrive',1,'breech')],
   signal_pistol:[RP(.46,'shell',null,1,'breech'),RP(.70,'shell','arrive',1,'breech')],
   flare:[RP(.50,'case'),RP(.62,'round','arrive',1,'breech')],
+  m12:[RP(.30,'mag'),RP(.58,'mag','arrive'),RP(.86,'case',null,1,'breech')],
   taser:[RP(.38,'mag'),RP(.65,'mag','arrive')],
   duelist_pistol:[RP(.31,'ball','arrive',1,'muzzle'),RP(.53,'ball','arrive',1,'muzzle'),RP(.83,'case',null,1,'breech')],
   // ── Revolvers: cases punched out together, fresh rounds thumbed in ───────
