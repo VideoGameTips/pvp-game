@@ -5086,7 +5086,7 @@ const SKIN_PITCH = {
   revolver_sheriff: 1.12,
   aug: 0.88,
   rpd_m249: 0.90, flamethrower_m2: 0.92, grenade_launcher_mgl: 0.92, srx_dragunov: 0.90, srx_m24: 0.92, srx_light50: 0.85, sg8_remington870: 0.92, lever_winchester94: 0.93,
-  revolver_python: 0.92, m1_garand_fal: 0.93, burst_scar_h: 0.94, m4a1_arena_hk416: 1.05, ak20_aks74u: 1.08, ak20_aug: 0.93, flechette_bullpup: 1.06, vector_mp5: 1.06, pistol_m9: 1.06,
+  revolver_python: 0.92, m1_garand_fal: 0.93, burst_scar_h: 0.94, m4a1_arena_hk416: 1.05, ak20_aks74u: 1.08, ak20_aug: 0.93, burst_g11: 1.20, flechette_bullpup: 1.06, vector_mp5: 1.06, pistol_m9: 1.06,
   akimbo_1911: 0.94, akimbo_micro_uzi: 1.10, akimbo_water_pistols: 1.12, akimbo_staplers: 1.10, akimbo_bananas: 0.92, machine_pistol_uzi: 0.94,
 };
 function _skinPitchHash(id) {
@@ -31424,6 +31424,78 @@ function buildAUGA1() {
   g.userData.hands = { rear: [0.004, -0.079, 0.020], front: [-0.004, -0.072, -0.194] };
   finish(Y(224), Z(8) - 0.004, 0.030); g.position.y = -0.108;
   _milRecoil(g, cocking, 0.040);
+  return g;
+}
+
+// 🧱 G11, the caseless brick (a Burst Rifle skin: the real one fires three-round bursts)
+function buildG11() {
+  const { g, M, box, oct, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
+  const poly = matte(0x2f3237, .60, .08), polyLight = matte(0x3b3f45, .56, .10), rubber = matte(0x191a1d, .80, .04), olive = matte(0x5b6040, .66, .05), oliveDark = matte(0x3e422b, .72, .05);
+  const steel = lpSteel(0x3a3d43, .38, .74), steelDark = lpSteel(0x24262a, .46, .66), blued = lpSteel(0x2e3034, .34, .78);
+  const hole = new THREE.MeshBasicMaterial({ color: 0x050506 }), bore = new THREE.MeshBasicMaterial({ color: 0x07080a, side: THREE.BackSide });
+  const k = 0.000394, Z = px => -0.360 + (px - 8) * k, Y = py => 0.010 - (py - 225) * k;
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);
+  const shaped = (mat, w, outline, holes = [], x = 0) => {
+    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
+    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2 + x, 0, 0);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+  };
+  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(x, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
+  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(0, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
+  // ── the housing: one long box, the nose sloping in to a thin barrel, the stock end stepped up underneath
+  shaped(poly, 0.0460, [[150, 226], [214, 196], [1040, 190], [1500, 190], [1850, 200], [1890, 230], [1900, 330], [1886, 376], [1760, 386], [1610, 394], [1520, 432], [1360, 442], [1000, 446], [700, 446], [340, 446], [176, 424], [142, 330]]);
+  shaped(polyLight, 0.0400, [[1040, 190], [1500, 190], [1850, 200], [1862, 222], [1862, 230], [1040, 230]], [], 0);                      // the raised lid over the rear half
+  box(poly, 0.0400, 0.0050, (1860 - 1040) * k, 0, Y(184), Z(1450));
+  for (const s of [-1, 1]) {
+    bar(hole, 0.0008, 1034, 1044, 190, 446, s * 0.0232);                                                                                      // the seam between the two halves of the housing
+    bar(hole, 0.0008, 232, 1030, 296, 302, s * 0.0232); bar(hole, 0.0008, 1050, 1840, 296, 302, s * 0.0232);                                  // the long groove down each flank
+    bits.disc(steelDark, 0.0150, 0.0014, s * 0.0234, Y(334), Z(560)); bits.disc(steel, 0.0112, 0.0016, s * 0.0238, Y(334), Z(560));          // the round cover
+    for (const a of [0, 1, 2, 3]) bits.disc(blued, 0.0022, 0.0012, s * 0.0243, Y(334) + Math.cos(a * Math.PI / 2) * 0.0092, Z(560) + Math.sin(a * Math.PI / 2) * 0.0092 / 1);
+    bar(hole, 0.0008, 1160, 1230, 360, 400, s * 0.0232);                                                                                        // the little window
+    bits.disc(steelDark, 0.0036, 0.0010, s * 0.0232, Y(220), Z(1760)); bits.disc(steelDark, 0.0036, 0.0010, s * 0.0232, Y(410), Z(1760));    // pins
+  }
+  shaped(rubber, 0.0480, [[1862, 204], [1894, 232], [1904, 330], [1890, 380], [1866, 380], [1876, 332], [1868, 236]]);                          // the butt pad
+  // ── the barrel stub with its front sight, and the bump under the nose
+  tube(blued, 0.0082, 8, 160, 340, 0, 10); tube(steel, 0.0096, 8, 26, 340, 0, 10); tube(steelDark, 0.0050, 8, 140, 340, 0, 8);
+  { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0054, 10), hole); m.position.set(0, Y(340), Z(7.5)); m.rotation.y = Math.PI; g.add(m); }
+  bar(steelDark, 0.0044, 40, 62, 296, 324);
+  bar(steelDark, 0.0180, 190, 290, 446, 470);
+  // ── the pistol grip and its guard, halfway along
+  shaped(rubber, 0.0300, [[800, 440], [950, 440], [1012, 620], [1034, 730], [1040, 772], [940, 782], [862, 744], [850, 640], [822, 520]]);
+  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) bar(poly, 0.0010, 842 + i * 3, 992 + i * 9, 530 + i * 30, 540 + i * 30, s * 0.0152);
+  shaped(steelDark, 0.0100, [[860, 446], [640, 446], [640, 545], [690, 590], [790, 600], [836, 590], [850, 560]], [[[690, 470], [800, 470], [808, 530], [782, 566], [712, 566], [690, 540]]]);
+  shaped(steel, 0.0050, [[752, 470], [778, 470], [790, 540], [766, 552]]);
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, Y(560), Z(930)); g.add(ring); }   // hidden: where the rear hand takes hold
+  // ── the sight on its tall frame: two posts and a bridge, and a short 1x telescope you look through
+  const SY = Y(50);
+  shaped(steelDark, 0.0190, [[790, 196], [850, 196], [850, 76], [790, 76]]);
+  shaped(steelDark, 0.0190, [[1050, 196], [1112, 196], [1112, 76], [1050, 76]]);
+  bar(steelDark, 0.0190, 790, 1112, 70, 100);
+  tube(blued, 0.0116, 754, 1196, 50, 0, 14, true); tube(steel, 0.0130, 738, 764, 50, 0, 14, true); cone(blued, 0.0116, 0.0150, 1196, 1250, 50, 14, true); tube(rubber, 0.0156, 1246, 1262, 50, 0, 14, true);
+  for (const [r0, r1, px0, px1] of [[0.0104, 0.0104, 754, 1196], [0.0104, 0.0138, 1196, 1250]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore); m.rotation.x = Math.PI / 2; m.position.set(0, SY, Z((px0 + px1) / 2)); g.add(m); }
+  { const glass = new THREE.Mesh(new THREE.CircleGeometry(0.0118, 14), new THREE.MeshBasicMaterial({ color: 0x2d4560, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); glass.position.set(0, SY, Z(742)); g.add(glass); }
+  oct(steelDark, 0.0050, 0.0050, 0.0150, 0, SY + 0.0160, Z(960), 0, 0);                                                                       // the elevation knob
+  { const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0016, 0), new THREE.MeshBasicMaterial({ color: 0xd8302a })); dot.position.set(0, SY, Z(960)); g.add(dot); }
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, Z(1262)), front: new THREE.Vector3(0, SY, Z(738)) };
+  // ── the charging handle, high on the left of the rear half: it jerks back with every burst
+  const cocking = gpPart(g, 'main', () => { box(steel, 0.0080, 0.0070, 0.0300, -0.0270, Y(250), Z(1320)); oct(steel, 0.0060, 0.0060, 0.0100, -0.0338, Y(250), Z(1320), 0, Math.PI / 2); });
+  cocking.userData.chargingHandle = true;
+  bar(hole, 0.0008, 1190, 1470, 246, 254, -0.0232);                                                                                              // its slot
+  // ── the magazine: a long olive plastic stick that drops in through the top, in front of the sight, and comes out upwards
+  const mag = gpPart(g, 'magazine', () => {
+    shaped(olive, 0.0300, [[214, 330], [744, 330], [744, 148], [270, 148], [214, 166]]);
+    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) bar(oliveDark, 0.0008, 290 + i * 54, 316 + i * 54, 156, 186, s * 0.0152);
+    bar(steelDark, 0.0300, 214, 270, 150, 170);                                                                                                  // the pull tab
+  }, { x: 0, y: Y(250), z: Z(480) });
+  mag.userData.topMagazine = true;
+  for (const s of [-1, 1]) bar(steelDark, 0.0044, 206, 750, 178, 192, s * 0.0172);                                                              // the rails it slides on
+  g._anchorOverride = { mag: { x: 0, y: Y(180), z: Z(480) }, breech: { x: 0.022, y: Y(300), z: Z(1200) } };
+  g.userData.hands = { rear: [0.004, -0.118, Z(930) + 0.020], front: [-0.004, -0.060, -0.180] };
+  finish(Y(340), Z(8) - 0.004, 0.032); g.position.y = -0.108;
+  _milRecoil(g, cocking, 0.046);
   return g;
 }
 
@@ -59740,7 +59812,7 @@ const SKIN_SHOT = {};
   G({ shape: 'ball', c: [0xff4fa8, 0xffe14a] }, 'confetti', ['gunslinger_confetti', 'flare_party_popper']);
   // the realistic ones: the tracer of their cartridge, and the ordinary fire (boom: null)
   G(null, null, ['ak20_ak47_wood', 'ak20_aks74u', 'ak20_aug', 'rpd_m249'], 0xffa83a);
-  G(null, null, ['burst_m4a1', 'm4a1_arena_hk416', 'burst_scar_h', 'vector_mp5', 'flechette_bullpup', 'aug'], 0xff5a3a);
+  G(null, null, ['burst_g11', 'burst_m4a1', 'm4a1_arena_hk416', 'burst_scar_h', 'vector_mp5', 'flechette_bullpup', 'aug'], 0xff5a3a);
   G(null, null, ['srx_dragunov', 'srx_m24', 'srx_light50', 'm1_garand_fal', 'lever_winchester94', 'sg8_remington870', 'revolver_python', 'pistol_m9', 'grenade_launcher_mgl', 'flamethrower_m2', 'akimbo_1911', 'akimbo_micro_uzi', 'machine_pistol_uzi'], 0xffc060);
 })();
 const _skinLookCache = {};
@@ -73485,6 +73557,9 @@ const MODEL_SKINS = [
   { id: 'ak20_aug', weapon: 'ak20', name: 'AUG', rarity: 'rare',
     sw: ['#2b2d31', '#bca98a'], build: buildAUGA1,
     blurb: 'A bullpup: the whole rifle is one black shell with the tan waffle magazine behind the trigger, a big oval guard, a foregrip and a short scope on the carry handle.' },
+  { id: 'burst_g11', weapon: 'burst', name: 'G11', rarity: 'rare',
+    sw: ['#2f3237', '#5b6040'], build: buildG11,
+    blurb: 'A brick with a barrel: one long box housing, a tall frame carrying a short telescope, and an olive stick of a magazine that drops in through the top. It is the burst gun that never really took off.' },
   { id: 'ak20_aks74u', weapon: 'ak20', name: 'AKS-74U', rarity: 'rare',
     sw: ['#2c3034', '#6a2f2c'], build: buildAKS74U,
     blurb: 'The Krinkov: a stub of a barrel with the bulb-shaped expander, a plum magazine, the triangle frame stock out the back.' },
@@ -74056,7 +74131,7 @@ const GEN1_GATED_MODEL_SKIN_IDS = new Set([
   'ak20_ak47_wood', 'burst_m4a1', 'flechette_bullpup', 'vector_mp5',
   'rpd_m249', 'lever_winchester94', 'pistol_m9', 'sg8_remington870',
   'srx_dragunov', 'revolver_python', 'grenade_launcher_mgl', 'flamethrower_m2',
-  'ak20_aks74u', 'burst_scar_h', 'm4a1_arena_hk416', 'm1_garand_fal', 'srx_m24', 'srx_light50', 'ak20_aug',
+  'ak20_aks74u', 'burst_scar_h', 'm4a1_arena_hk416', 'm1_garand_fal', 'srx_m24', 'srx_light50', 'ak20_aug', 'burst_g11',
   'akimbo_1911', 'akimbo_micro_uzi', 'machine_pistol_uzi',
 ]);
 const DONUT_SKIN_IDS = [
@@ -80041,6 +80116,7 @@ const SKIN_FX = {
   // the five that joined Gen 1 in 214c7aa came in with the gun's own voice, the only real guns in their case without one
   ak20_aks74u:          { sound: _fxS('auto_blast', .26, .075, 0, 0, { action:'rifle', tail:.20 }) },   // a short AK: sharper, less tail
   ak20_aug:             { sound: _fxS('auto_blast', .24, .07, 0, 0, { action:'rifle', tail:.22 }) },   // a 5.56 bullpup, a touch lower than the AK
+  burst_g11:            { sound: _fxS('auto_blast', .22, .07, 0, 0, { action:'rifle', tail:.2 }) },   // 4.7 mm caseless: the whole burst is out before the recoil starts
   burst_scar_h:         { sound: _fxS('auto_blast_heavy', .28, .09, 0, 0, { action:'rifle', tail:.32 }) },   // 7.62 battle rifle
   m4a1_arena_hk416:     { sound: _fxS('auto_blast', .22, .075, 0, 0, { action:'rifle', tail:.20 }) },   // an M4 with a piston
   m1_garand_fal:        { sound: _fxS('crack', .48, .12, 0, 0, { action:'rifle', tail:.55 }) },   // semi-auto 7.62
