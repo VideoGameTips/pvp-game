@@ -31362,19 +31362,21 @@ function buildAUGA1() {
   const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(0, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
   const oval = (cx, cy, rx, ry, n = 10) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; };
   // ── the shell: forward housing, the stock, the grip and the great oval guard, all one moulding, with the sling slot cut through it
-  shaped(poly, 0.0400, [[515, 246], [640, 250], [830, 240], [842, 170], [880, 160], [1655, 170], [1722, 192], [1734, 262], [1712, 400], [1690, 520], [1642, 562], [1530, 558], [1508, 528], [1452, 472], [1360, 420], [1322, 378], [1170, 372], [1020, 372], [1018, 470], [1004, 535], [960, 562], [850, 560], [812, 538], [790, 500], [700, 420], [650, 345], [640, 316], [520, 300]],
+  shaped(poly, 0.0400, [[515, 246], [640, 250], [830, 240], [832, 198], [842, 174], [866, 162], [900, 159], [1655, 166], [1692, 174], [1716, 190], [1730, 218], [1735, 262], [1712, 400], [1696, 500], [1678, 540], [1650, 560], [1620, 564], [1530, 558], [1508, 528], [1452, 472], [1360, 420], [1322, 378], [1170, 372], [1020, 372], [1018, 470], [1004, 535], [960, 562], [850, 560], [812, 538], [790, 500], [700, 420], [650, 345], [640, 316], [520, 300]],
     [[[760, 332], [858, 318], [898, 346], [918, 420], [932, 512], [900, 536], [852, 540], [832, 522], [722, 392]], oval(1646, 306, 24, 40)]);
   for (const s of [-1, 1]) {
     shaped(polyLight, 0.0010, [[1140, 178], [1340, 178], [1340, 206], [1140, 206]], [], s * 0.0204);                                      // the dark panel along the top of the stock
     bar(hole, 0.0008, 1150, 1330, 184, 202, s * 0.0206);
     for (const [px, py] of [[1312, 340], [1624, 538], [848, 262]]) bits.disc(steelDark, 0.0036, 0.0010, s * 0.0200, Y(py), Z(px));         // pins
     bar(blued, 0.0010, 830, 872, 288, 304, s * 0.0203);                                                                                     // the catch on the shell
+    bar(hole, 0.0008, 834, 842, 176, 246, s * 0.0203);                                                                                      // the seam where the stock meets the forward housing
   }
   shaped(rubber, 0.0420, [[1700, 196], [1734, 262], [1712, 400], [1690, 520], [1670, 512], [1692, 396], [1712, 266], [1690, 204]]);   // the butt pad
+  box(hole, 0.0344, 0.0016, (1322 - 1168) * k, 0, Y(374), Z(1245));                                                                  // the dark mouth of the magazine well
   // ── the receiver beam and the gas block, the barrel and the flash hider
   shaped(steelDark, 0.0300, [[330, 206], [462, 196], [520, 190], [832, 188], [834, 243], [520, 250], [330, 242]]);
   for (const s of [-1, 1]) { bar(blued, 0.0014, 548, 800, 206, 224, s * 0.0152); bar(hole, 0.0016, 560, 640, 212, 220, s * 0.0158); bar(hole, 0.0016, 668, 700, 212, 220, s * 0.0158); }
-  tube(blued, 0.0098, 325, 462, 224); tube(steel, 0.0108, 322, 332, 224); tube(blued, 0.0046, 66, 330, 224, 0, 10); tube(steelDark, 0.0064, 176, 196, 224, 0, 10);
+  tube(blued, 0.0098, 325, 462, 224); tube(steel, 0.0108, 322, 332, 224); tube(steel, 0.0104, 378, 390, 224); tube(steel, 0.0104, 430, 442, 224); tube(steelDark, 0.0062, 232, 266, 224, 0, 10); tube(blued, 0.0046, 66, 330, 224, 0, 10); tube(steelDark, 0.0064, 176, 196, 224, 0, 10);
   tube(steel, 0.0094, 8, 70, 224, 0, 10);
   for (const s of [-1, 1]) for (const px of [24, 44]) box(hole, 0.0016, 0.0070, 0.0090, s * 0.0090, Y(224), Z(px));
   box(hole, 0.0090, 0.0016, 0.0090, 0, Y(224) + 0.0090, Z(34)); { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 10), hole); m.position.set(0, Y(224), Z(7.5)); m.rotation.y = Math.PI; g.add(m); }
@@ -31389,12 +31391,13 @@ function buildAUGA1() {
   // ── the carry handle with its two plate arms, and the short scope they hold
   const SY = Y(50);
   bar(steelDark, 0.0300, 478, 566, 150, 202);
-  shaped(steelDark, 0.0120, [[505, 206], [560, 200], [650, 80], [614, 54]]);
-  shaped(steelDark, 0.0120, [[784, 196], [834, 192], [948, 82], [906, 56]]);
+  shaped(steelDark, 0.0140, [[505, 206], [560, 200], [650, 80], [614, 54]]);
+  shaped(steelDark, 0.0140, [[784, 196], [834, 192], [948, 82], [906, 56]]);
   bar(steelDark, 0.0180, 748, 800, 76, 100); tube(steelDark, 0.0165, 738, 790, 50, 0, 12, true);
   tube(blued, 0.0132, 618, 1108, 50, 0, 14, true); cone(blued, 0.0132, 0.0150, 604, 660, 50, 14, true); cone(blued, 0.0150, 0.0132, 1070, 1114, 50, 14, true);
   tube(steel, 0.0158, 598, 612, 50, 0, 14, true); tube(steel, 0.0150, 1112, 1124, 50, 0, 14, true);
   for (const [r0, r1, px0, px1] of [[0.0121, 0.0121, 618, 1108], [0.0136, 0.0121, 604, 660], [0.0121, 0.0136, 1070, 1114]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore); m.rotation.x = Math.PI / 2; m.position.set(0, SY, Z((px0 + px1) / 2)); g.add(m); }   // black inside: you look down it
+  { const glass = new THREE.Mesh(new THREE.CircleGeometry(0.0128, 14), new THREE.MeshBasicMaterial({ color: 0x2d4560, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); glass.position.set(0, SY, Z(612)); g.add(glass); }   // a little tint on the front glass
   oct(steelDark, 0.0058, 0.0058, 0.0190, 0, SY + 0.0185, Z(768), 0, 0); bar(steel, 0.0100, 748, 790, 6, 24);                                  // the elevation turret
   oct(steelDark, 0.0060, 0.0060, 0.0120, -0.0160, SY - 0.001, Z(768), 0, Math.PI / 2);                                                         // the windage turret
   { const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0016, 0), new THREE.MeshBasicMaterial({ color: 0xd8302a })); dot.position.set(0, SY, Z(860)); g.add(dot); }
@@ -31405,6 +31408,7 @@ function buildAUGA1() {
   // ── the tan waffle magazine, which comes away on a reload
   gpPart(g, 'magazine', () => {
     shaped(tan, 0.0320, [[1172, 368], [1318, 372], [1326, 430], [1264, 636], [1180, 658], [1098, 606], [1118, 548]]);
+    box(steelDark, 0.0300, 0.0030, 0.0560, 0, Y(378), Z(1245));                                                                         // the feed lips
     const q = (u, v) => { const xa = 1172 + (1098 - 1172) * v, xb = 1320 + (1230 - 1320) * v; return [xa + (xb - xa) * u, 394 + 250 * v]; };
     for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) {
       const [px, py] = q((c + 0.5) / 5, (r + 0.5) / 8.4);
