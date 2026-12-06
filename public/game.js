@@ -42235,19 +42235,81 @@ function wearFlamePack(mesh, on) {
   mesh._pack = buildFlameTankPack(torso, mesh._gun);
   torso.add(mesh._pack);
 }
+// 🧊 FREEZE GUN, the default model: Andy's machine-pistol drawing turned into a cold one. The boxy upper with its top rail, the squared rear housing and the
+// stubby vertical grip are his; everything else is ours: ice-white and slate instead of grey and tan, a coolant window in the side, a cryo nozzle (a frosted
+// tube round a glowing core, six ice spikes) where the suppressor was, a coolant cell for the grip magazine, ribbed grips, and an open frame stock.
+// Read off the drawing (muzzle to the right): z = 0.020 - (px - 720) * 0.00028, y = 0.050 - (py - 60) * 0.00028.
 function buildFreezeGunDefault() {
-  const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M), light = lpLight(g, 0x8fe8ff);
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M), light = lpLight(g, 0x8fe8ff);
+  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
+  const shell = lpSteel(0xe2eaee, 0.34, 0.36), slate = lpSteel(0x6f8698, 0.36, 0.50), navy = lpSteel(0x384d5f, 0.38, 0.56), cyan = matte(0x84d6ee, 0.52, 0.04), rib = matte(0x4a97b6, 0.66, 0.03);
   const ice = new THREE.MeshStandardMaterial({ color: 0xbfeeff, roughness: 0.10, metalness: 0.2, transparent: true, opacity: 0.55, flatShading: true });
-  plate(M.pale, 0.044, [[-0.100, -0.016], [-0.100, 0.030], [-0.080, 0.044], [0.086, 0.044], [0.104, 0.024], [0.096, -0.022], [-0.080, -0.024]]);
-  rod(M.dark, 0.0160, -0.220, -0.098, 0.012); light.rod(0.0080, -0.290, -0.218);
-  for (const z of [-0.140, -0.180, -0.220]) rod(M.mid, 0.0240, z - 0.007, z + 0.007, 0.012);
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; oct(ice, 0.0001, 0.0072, 0.052, Math.cos(a) * 0.022, 0.012 + Math.sin(a) * 0.022, -0.264, -Math.PI / 2); }
-  gpPart(g, 'magazine', () => { oct(ice, 0.0300, 0.0300, 0.090, 0, 0.072, -0.010); light.rod(0.0110, -0.050, 0.030, 0.072); for (const z of [-0.060, 0.040]) oct(M.mid, 0.0320, 0.0320, 0.012, 0, 0.072, z); }, { x: 0, y: 0.050, z: -0.010 });
-  for (const s of [-1, 1]) light.box(0.0016, 0.0050, 0.080, s * 0.0242, 0.006, 0.000);
-  grip(-0.032, 0.020); bits.screws(0.0242, [[0.028, -0.080], [-0.010, 0.078]], 0.0040); bits.grain(-0.032, 0.020, 0.0352);
-  plate(M.dark, 0.036, [[0.102, 0.022], [0.180, 0.016], [0.190, -0.044], [0.166, -0.046], [0.126, -0.012], [0.098, -0.014]]);
-  g._sightLine = { space: g, rear: new THREE.Vector3(0.046, 0.064, 0.050), front: new THREE.Vector3(0.046, 0.064, -0.150) };
-  return finish(0.012, -0.306, 0.006);
+  const k = 0.00028, Z = px => 0.020 - (px - 720) * k, Y = py => 0.050 - (py - 60) * k, AXIS = Y(160);
+  const sh = (mat, width, pts, x = 0) => plate(mat, width, pts.map(([px, py]) => [Z(px), Y(py)]), x);
+  const holed = (mat, width, outer, hole) => {                                                   // a plate with a window cut through it
+    const shape = new THREE.Shape(); outer.forEach(([px, py], i) => (i ? shape.lineTo(Z(px), Y(py)) : shape.moveTo(Z(px), Y(py)))); shape.closePath();
+    const h = new THREE.Path(); hole.forEach(([px, py], i) => (i ? h.lineTo(Z(px), Y(py)) : h.moveTo(Z(px), Y(py)))); h.closePath(); shape.holes.push(h);
+    const bevel = Math.min(0.0016, width * 0.2), geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
+    geo.rotateY(-Math.PI / 2); geo.translate(width / 2, 0, 0); smoothManufacturedBevels(geo);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+  };
+  // ── the upper: a boxy shell with a chamfered nose, the rail along its top, a darker side panel, the coolant window and its pins
+  sh(shell, 0.040, [[440, 70], [525, 70], [548, 82], [1130, 78], [1180, 58], [1206, 100], [1206, 265], [445, 265]]);
+  sh(slate, 0.0424, [[548, 90], [1130, 88], [1130, 188], [650, 188]]);
+  for (let px = 575; px <= 1115; px += 28) box(slate, 0.0160, 0.0042, 0.0092, 0, Y(56), Z(px));
+  box(slate, 0.0160, 0.0044, Z(560) - Z(1125), 0, Y(70), (Z(560) + Z(1125)) / 2);
+  for (const s of [-1, 1]) {
+    sh(navy, 0.0436, [[652, 116], [780, 116], [787, 126], [787, 164], [780, 172], [652, 172], [646, 164], [646, 126]], s * 0.0001);
+    for (let i = 0; i < 3; i++) light.box(0.0440, 0.0042, 0.0300 - i * 0.0070, 0, Y(131 + i * 15), Z(670 + (0.0300 - i * 0.0070) / k / 2));
+    for (const px of [845, 975, 1180]) bits.disc(M.dark, 0.0034, 0.0012, s * 0.0206, Y(218), Z(px));
+  }
+  // ── the rear: the squared housing, the lower block with its ribbed catch, the pair of buffer rods under the shell, and the stock's hinge
+  sh(slate, 0.036, [[212, 100], [395, 100], [440, 110], [440, 205], [212, 205]]);
+  sh(navy, 0.038, [[200, 196], [395, 196], [395, 268], [200, 268]]);
+  for (const s of [-1, 1]) {
+    box(M.black, 0.0030, 0.0150, 0.0230, s * 0.0191, Y(232), Z(295));
+    for (let i = 0; i < 5; i++) box(rib, 0.0034, 0.0130, 0.0020, s * 0.0194, Y(232), Z(272 + i * 12));
+    rod(navy, 0.0052, Z(810), Z(395), Y(229), s * 0.0212);
+  }
+  rod(shell, 0.0132, Z(200), Z(170), Y(232)); rod(M.mid, 0.0118, Z(172), Z(150), Y(232));
+  // ── the open-frame stock: the drawing's slab turned into a loop, with a glowing rib in it
+  holed(cyan, 0.026, [[58, 142], [168, 155], [182, 190], [200, 192], [200, 268], [158, 268], [112, 400], [84, 520], [52, 548], [16, 522], [40, 390]], [[86, 202], [150, 216], [124, 304], [78, 440], [52, 420], [68, 290]]);
+  for (let i = 0; i < 5; i++) box(rib, 0.0270, 0.0050, 0.0070, 0, Y(405 + i * 26), Z(66 - i * 9), 0, 0, 0.18);
+  light.box(0.0292, 0.0030, 0.0420, 0, Y(168), Z(112), 0, 0, -0.07);
+  // ── the pistol grip, ribbed, and the trigger and its guard
+  sh(slate, 0.0300, [[655, 265], [800, 265], [800, 420], [795, 550], [595, 548], [600, 420], [640, 330]]);
+  for (const s of [-1, 1]) {
+    sh(rib, 0.0010, [[676, 296], [764, 296], [764, 520], [676, 520]], s * 0.0156);
+    for (let i = 0; i < 9; i++) box(navy, 0.0014, 0.0034, 0.0240, s * 0.0166, Y(318 + i * 22), Z(720));
+    bits.screw(s * 0.0158, Y(285), Z(738), 0.0034);
+  }
+  sh(navy, 0.0100, [[802, 340], [850, 362], [920, 372], [946, 350], [950, 290], [934, 286], [930, 334], [912, 350], [846, 344]]);
+  sh(M.mid, 0.0070, [[836, 292], [856, 286], [864, 352], [850, 350]]);
+  // ── the vertical fore grip: a clamp on the rail, an ice-blue body with ribbed sides and an inset panel
+  sh(navy, 0.0300, [[1020, 265], [1170, 265], [1170, 290], [1020, 290]]);
+  sh(cyan, 0.0260, [[1030, 290], [1160, 290], [1168, 312], [1165, 545], [1150, 568], [1040, 568], [1025, 545], [1022, 312]]);
+  for (const s of [-1, 1]) {
+    sh(rib, 0.0010, [[1056, 350], [1134, 350], [1142, 384], [1142, 500], [1056, 524]], s * 0.0150);
+    for (let py = 380; py <= 530; py += 22) { box(navy, 0.0272, 0.0034, 0.0066, 0, Y(py), Z(1034)); box(navy, 0.0272, 0.0034, 0.0066, 0, Y(py), Z(1156)); }
+    bits.screw(s * 0.0146, Y(306), Z(1078), 0.0034); bits.screw(s * 0.0146, Y(306), Z(1112), 0.0034);
+  }
+  // ── the coolant cell: the grip's magazine, a frosted block with its glowing core
+  gpPart(g, 'magazine', () => {
+    box(ice, 0.0300, 0.0400, 0.0540, 0, -0.1060, Z(697)); box(M.mid, 0.0320, 0.0060, 0.0580, 0, -0.1280, Z(697)); box(M.mid, 0.0320, 0.0050, 0.0580, 0, -0.0870, Z(697));
+    light.box(0.0310, 0.0300, 0.0070, 0, -0.1060, Z(697));
+  }, { x: 0, y: -0.0870, z: Z(697) });
+  // ── the cryo nozzle where the suppressor was: a frosted tube round a glowing core, banded, with a toothed end and six spikes
+  rod(navy, 0.0090, Z(1262), Z(1206), AXIS);
+  rod(ice, 0.0180, Z(1468), Z(1262), AXIS); oct(light.core, 0.0095, 0.0095, Z(1262) - Z(1466), 0, AXIS, (Z(1262) + Z(1466)) / 2); oct(light.bloom, 0.0112, 0.0112, Z(1262) - Z(1466) + 0.002, 0, AXIS, (Z(1262) + Z(1466)) / 2).castShadow = false;
+  for (const px of [1262, 1368, 1446]) rod(M.mid, 0.0202, Z(px + 10), Z(px - 10), AXIS);
+  rod(M.mid, 0.0214, Z(1500), Z(1468), AXIS);
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; box(M.dark, 0.0050, 0.0050, Z(1500) - Z(1488) < 0 ? 0.0030 : 0.0030, Math.cos(a) * 0.0214, AXIS + Math.sin(a) * 0.0214, Z(1504), 0, 0, a); }
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; oct(ice, 0.0001, 0.0072, 0.050, Math.cos(a) * 0.0220, AXIS + Math.sin(a) * 0.0220, Z(1500) - 0.0285, -Math.PI / 2); }
+  // ── sights on the rail: a pair of posts behind, a single post in front
+  for (const s of [-1, 1]) box(M.dark, 0.0034, 0.0100, 0.0070, s * 0.0046, 0.0560, Z(535));
+  box(M.dark, 0.0030, 0.0110, 0.0070, 0, 0.0555, Z(1170));
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.0585, Z(535)), front: new THREE.Vector3(0, 0.0585, Z(1170)) };
+  return finish(AXIS, Z(1500) - 0.0640, 0.010);
 }
 // 🎯 MORTAR RIFLE, the default model: off Andy's photo of a shoulder tube. One long matte-black pipe in a keyhole-slotted handguard, two short
 // rails on top, a stubby side-slotted fore grip, the open triangle-loop pistol grip, and a webbing sling slung between two swivels.
@@ -72138,7 +72200,7 @@ const HAND_PLACES = {
   amr:          { front: [-0.004, -0.036, -0.160] },
   railgun:      { front: [-0.004, -0.050, -0.238] },
   flamethrower: { front: [-0.004, -0.052, -0.150] },     // the front grip of the wand
-  freeze_gun:   { front: [-0.004, -0.030, -0.150] },
+  freeze_gun:   { rear: [0.004, -0.048, 0.026], front: [-0.004, -0.052, -0.084] },   // the pistol grip, and the vertical grip under the rail
   mortar_rifle: { rear: [0.004, -0.080, 0.022], front: [-0.004, -0.066, -0.142] },   // through the loop, and on the stubby fore grip
   gravity_launcher: { front: [-0.004, -0.058, -0.096] },
   potato_cannon: { front: [-0.004, -0.060, -0.150] },    // the foregrip
