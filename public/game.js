@@ -5086,7 +5086,7 @@ const SKIN_PITCH = {
   revolver_sheriff: 1.12,
   aug: 0.88,
   rpd_m249: 0.90, flamethrower_m2: 0.92, grenade_launcher_mgl: 0.92, srx_dragunov: 0.90, srx_m24: 0.92, srx_light50: 0.85, sg8_remington870: 0.92, lever_winchester94: 0.93,
-  revolver_python: 0.92, m1_garand_fal: 0.93, burst_scar_h: 0.94, m4a1_arena_hk416: 1.05, ak20_aks74u: 1.08, flechette_bullpup: 1.06, vector_mp5: 1.06, pistol_m9: 1.06,
+  revolver_python: 0.92, m1_garand_fal: 0.93, burst_scar_h: 0.94, m4a1_arena_hk416: 1.05, ak20_aks74u: 1.08, ak20_aug: 0.93, flechette_bullpup: 1.06, vector_mp5: 1.06, pistol_m9: 1.06,
   akimbo_1911: 0.94, akimbo_micro_uzi: 1.10, akimbo_water_pistols: 1.12, akimbo_staplers: 1.10, akimbo_bananas: 0.92, machine_pistol_uzi: 0.94,
 };
 function _skinPitchHash(id) {
@@ -31336,6 +31336,91 @@ function _milTrigger(g, M, y, z) {                                   // trigger 
   const guard = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0038, 6, 12, Math.PI * 1.1), M.steel);
   guard.rotation.set(0, Math.PI / 2, -0.45); guard.position.set(0, y, z); g.add(guard);
   gpBox(g, M.bright, 0.005, 0.017, 0.006, 0, y + 0.010, z, 0.22);
+}
+
+// 🔫 AK-20 -> AUG. A bullpup off Andy's pictures: the whole rifle is one black polymer shell with the magazine behind the
+// trigger, a big oval guard, a vertical foregrip, a thin barrel with a slotted flash hider and a short scope on the carry handle.
+// The magazine is tan with a waffle of raised squares. No lettering. Positions are read off the picture with the muzzle to the
+// LEFT: z = -0.360 + (px - 8) * k, y = 0.010 - (py - 225) * k.
+function buildAUGA1() {
+  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
+  const poly = matte(0x35383d, .58, .08), polyLight = matte(0x45484e, .56, .10), rubber = matte(0x1a1b1e, .78, .04);
+  const steel = lpSteel(0x3a3d43, .38, .74), steelDark = lpSteel(0x24262a, .46, .66), blued = lpSteel(0x2e3034, .34, .78);
+  const tan = matte(0xbca98a, .62, .04), tanDark = matte(0x73624a, .72, .04), hole = new THREE.MeshBasicMaterial({ color: 0x050506 });
+  const bore = new THREE.MeshBasicMaterial({ color: 0x07080a, side: THREE.BackSide });
+  const k = 0.000394, Z = px => -0.360 + (px - 8) * k, Y = py => 0.010 - (py - 225) * k;
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);
+  const shaped = (mat, w, outline, holes = [], x = 0) => {
+    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
+    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2 + x, 0, 0);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+  };
+  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(x, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
+  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(0, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
+  const oval = (cx, cy, rx, ry, n = 10) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; };
+  // ── the shell: forward housing, the stock, the grip and the great oval guard, all one moulding, with the sling slot cut through it
+  shaped(poly, 0.0400, [[515, 246], [640, 250], [830, 240], [842, 170], [880, 160], [1655, 170], [1722, 192], [1734, 262], [1712, 400], [1690, 520], [1642, 562], [1530, 558], [1508, 528], [1452, 472], [1360, 420], [1322, 378], [1170, 372], [1020, 372], [1018, 470], [1004, 535], [960, 562], [850, 560], [812, 538], [790, 500], [700, 420], [650, 345], [640, 316], [520, 300]],
+    [[[760, 332], [858, 318], [898, 346], [918, 420], [932, 512], [900, 536], [852, 540], [832, 522], [722, 392]], oval(1646, 306, 24, 40)]);
+  for (const s of [-1, 1]) {
+    shaped(polyLight, 0.0010, [[1140, 178], [1340, 178], [1340, 206], [1140, 206]], [], s * 0.0204);                                      // the dark panel along the top of the stock
+    bar(hole, 0.0008, 1150, 1330, 184, 202, s * 0.0206);
+    for (const [px, py] of [[1312, 340], [1624, 538], [848, 262]]) bits.disc(steelDark, 0.0036, 0.0010, s * 0.0200, Y(py), Z(px));         // pins
+    bar(blued, 0.0010, 830, 872, 288, 304, s * 0.0203);                                                                                     // the catch on the shell
+  }
+  shaped(rubber, 0.0420, [[1700, 196], [1734, 262], [1712, 400], [1690, 520], [1670, 512], [1692, 396], [1712, 266], [1690, 204]]);   // the butt pad
+  // ── the receiver beam and the gas block, the barrel and the flash hider
+  shaped(steelDark, 0.0300, [[330, 206], [462, 196], [520, 190], [832, 188], [834, 243], [520, 250], [330, 242]]);
+  for (const s of [-1, 1]) { bar(blued, 0.0014, 548, 800, 206, 224, s * 0.0152); bar(hole, 0.0016, 560, 640, 212, 220, s * 0.0158); bar(hole, 0.0016, 668, 700, 212, 220, s * 0.0158); }
+  tube(blued, 0.0098, 325, 462, 224); tube(steel, 0.0108, 322, 332, 224); tube(blued, 0.0046, 66, 330, 224, 0, 10); tube(steelDark, 0.0064, 176, 196, 224, 0, 10);
+  tube(steel, 0.0094, 8, 70, 224, 0, 10);
+  for (const s of [-1, 1]) for (const px of [24, 44]) box(hole, 0.0016, 0.0070, 0.0090, s * 0.0090, Y(224), Z(px));
+  box(hole, 0.0090, 0.0016, 0.0090, 0, Y(224) + 0.0090, Z(34)); { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 10), hole); m.position.set(0, Y(224), Z(7.5)); m.rotation.y = Math.PI; g.add(m); }
+  bar(steel, 0.0070, 196, 238, 196, 216, 0);                                                                                                  // the front sight base
+  // ── the trigger
+  shaped(steelDark, 0.0070, [[782, 318], [808, 318], [812, 372], [796, 394], [780, 380]]);
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, Y(425), Z(830)); g.add(ring); }   // hidden: the guard's middle
+  // ── the vertical foregrip, on its bracket
+  bar(steel, 0.0220, 400, 470, 250, 304); box(steelDark, 0.0270, 0.0050, 0.0200, 0, Y(250), Z(436));
+  shaped(rubber, 0.0250, [[404, 304], [466, 300], [472, 382], [452, 472], [447, 538], [406, 552], [382, 530], [396, 430]]);
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) bar(poly, 0.0012, 392 + i * 2, 458 - i * 2, 330 + i * 34, 340 + i * 34, s * 0.0124);
+  // ── the carry handle with its two plate arms, and the short scope they hold
+  const SY = Y(50);
+  bar(steelDark, 0.0300, 478, 566, 150, 202);
+  shaped(steelDark, 0.0120, [[505, 206], [560, 200], [650, 80], [614, 54]]);
+  shaped(steelDark, 0.0120, [[784, 196], [834, 192], [948, 82], [906, 56]]);
+  bar(steelDark, 0.0180, 748, 800, 76, 100); tube(steelDark, 0.0165, 738, 790, 50, 0, 12, true);
+  tube(blued, 0.0132, 618, 1108, 50, 0, 14, true); cone(blued, 0.0132, 0.0150, 604, 660, 50, 14, true); cone(blued, 0.0150, 0.0132, 1070, 1114, 50, 14, true);
+  tube(steel, 0.0158, 598, 612, 50, 0, 14, true); tube(steel, 0.0150, 1112, 1124, 50, 0, 14, true);
+  for (const [r0, r1, px0, px1] of [[0.0121, 0.0121, 618, 1108], [0.0136, 0.0121, 604, 660], [0.0121, 0.0136, 1070, 1114]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore); m.rotation.x = Math.PI / 2; m.position.set(0, SY, Z((px0 + px1) / 2)); g.add(m); }   // black inside: you look down it
+  oct(steelDark, 0.0058, 0.0058, 0.0190, 0, SY + 0.0185, Z(768), 0, 0); bar(steel, 0.0100, 748, 790, 6, 24);                                  // the elevation turret
+  oct(steelDark, 0.0060, 0.0060, 0.0120, -0.0160, SY - 0.001, Z(768), 0, Math.PI / 2);                                                         // the windage turret
+  { const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0016, 0), new THREE.MeshBasicMaterial({ color: 0xd8302a })); dot.position.set(0, SY, Z(860)); g.add(dot); }
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, Z(1124)), front: new THREE.Vector3(0, SY, Z(598)) };
+  // ── the charging handle, on the left of the beam: it runs back with every shot
+  const cocking = gpPart(g, 'main', () => { box(steel, 0.0080, 0.0070, 0.0300, -0.0190, Y(206), Z(690)); oct(steel, 0.0060, 0.0060, 0.0100, -0.0262, Y(206), Z(690), 0, Math.PI / 2); });
+  cocking.userData.chargingHandle = true;
+  // ── the tan waffle magazine, which comes away on a reload
+  gpPart(g, 'magazine', () => {
+    shaped(tan, 0.0320, [[1172, 368], [1318, 372], [1326, 430], [1264, 636], [1180, 658], [1098, 606], [1118, 548]]);
+    const q = (u, v) => { const xa = 1172 + (1098 - 1172) * v, xb = 1320 + (1230 - 1320) * v; return [xa + (xb - xa) * u, 394 + 250 * v]; };
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) {
+      const [px, py] = q((c + 0.5) / 5, (r + 0.5) / 8.4);
+      for (const s of [-1, 1]) { const sq = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.0086, 0.0104), tanDark); sq.position.set(s * 0.0163, Y(py), Z(px)); sq.rotation.x = 0.08; sq.userData.noSmooth = true; g.add(sq); }
+    }
+    bar(rubber, 0.0330, 1098, 1272, 640, 660);
+  }, { x: 0, y: Y(380), z: Z(1240) });
+  // ── the little things: the guide rails, the safety, the ejection port on the right
+  for (const s of [-1, 1]) { bar(hole, 0.0010, 1066, 1120, 336, 352, s * 0.0200); }
+  bar(hole, 0.0014, 700, 770, 214, 232, 0.0152 + 0.0010);
+  box(steel, 0.0050, 0.0080, 0.0140, 0.0206, Y(268), Z(1060));
+  g._anchorOverride = { mag: { x: 0, y: Y(380), z: Z(1240) }, breech: { x: 0.016, y: Y(220), z: Z(740) } };
+  g.userData.hands = { rear: [0.004, -0.079, 0.020], front: [-0.004, -0.072, -0.194] };
+  finish(Y(224), Z(8) - 0.004, 0.030); g.position.y = -0.108;
+  _milRecoil(g, cocking, 0.040);
+  return g;
 }
 
 function buildAKS74U() {
@@ -59650,7 +59735,7 @@ const SKIN_SHOT = {};
   // water balloons, the confetti guns
   G({ shape: 'ball', c: [0xff4fa8, 0xffe14a] }, 'confetti', ['gunslinger_confetti', 'flare_party_popper']);
   // the realistic ones: the tracer of their cartridge, and the ordinary fire (boom: null)
-  G(null, null, ['ak20_ak47_wood', 'ak20_aks74u', 'rpd_m249'], 0xffa83a);
+  G(null, null, ['ak20_ak47_wood', 'ak20_aks74u', 'ak20_aug', 'rpd_m249'], 0xffa83a);
   G(null, null, ['burst_m4a1', 'm4a1_arena_hk416', 'burst_scar_h', 'vector_mp5', 'flechette_bullpup', 'aug'], 0xff5a3a);
   G(null, null, ['srx_dragunov', 'srx_m24', 'srx_light50', 'm1_garand_fal', 'lever_winchester94', 'sg8_remington870', 'revolver_python', 'pistol_m9', 'grenade_launcher_mgl', 'flamethrower_m2', 'akimbo_1911', 'akimbo_micro_uzi', 'machine_pistol_uzi'], 0xffc060);
 })();
@@ -73393,6 +73478,9 @@ const MODEL_SKINS = [
     sw: ['#2b2f35', '#3a3f47'], build: buildM4A1,
     blurb: 'Quad rail, collapsible stock, birdcage flash hider. The platform everyone copies.' },
   // 🎖️ Realistic military rifles, take two (built like the Stealth series: see _milMats). Gen 1 cases, with the rest of the realistic set.
+  { id: 'ak20_aug', weapon: 'ak20', name: 'AUG', rarity: 'rare',
+    sw: ['#2b2d31', '#bca98a'], build: buildAUGA1,
+    blurb: 'A bullpup: the whole rifle is one black shell with the tan waffle magazine behind the trigger, a big oval guard, a foregrip and a short scope on the carry handle.' },
   { id: 'ak20_aks74u', weapon: 'ak20', name: 'AKS-74U', rarity: 'rare',
     sw: ['#2c3034', '#6a2f2c'], build: buildAKS74U,
     blurb: 'The Krinkov: a stub of a barrel with the bulb-shaped expander, a plum magazine, the triangle frame stock out the back.' },
@@ -73964,7 +74052,7 @@ const GEN1_GATED_MODEL_SKIN_IDS = new Set([
   'ak20_ak47_wood', 'burst_m4a1', 'flechette_bullpup', 'vector_mp5',
   'rpd_m249', 'lever_winchester94', 'pistol_m9', 'sg8_remington870',
   'srx_dragunov', 'revolver_python', 'grenade_launcher_mgl', 'flamethrower_m2',
-  'ak20_aks74u', 'burst_scar_h', 'm4a1_arena_hk416', 'm1_garand_fal', 'srx_m24', 'srx_light50',
+  'ak20_aks74u', 'burst_scar_h', 'm4a1_arena_hk416', 'm1_garand_fal', 'srx_m24', 'srx_light50', 'ak20_aug',
   'akimbo_1911', 'akimbo_micro_uzi', 'machine_pistol_uzi',
 ]);
 const DONUT_SKIN_IDS = [
@@ -79948,6 +80036,7 @@ const SKIN_FX = {
   flamethrower_m2:      { sound: _fxS('flamethrower', .28, .22, 80, 50) },
   // the five that joined Gen 1 in 214c7aa came in with the gun's own voice, the only real guns in their case without one
   ak20_aks74u:          { sound: _fxS('auto_blast', .26, .075, 0, 0, { action:'rifle', tail:.20 }) },   // a short AK: sharper, less tail
+  ak20_aug:             { sound: _fxS('auto_blast', .24, .07, 0, 0, { action:'rifle', tail:.22 }) },   // a 5.56 bullpup, a touch lower than the AK
   burst_scar_h:         { sound: _fxS('auto_blast_heavy', .28, .09, 0, 0, { action:'rifle', tail:.32 }) },   // 7.62 battle rifle
   m4a1_arena_hk416:     { sound: _fxS('auto_blast', .22, .075, 0, 0, { action:'rifle', tail:.20 }) },   // an M4 with a piston
   m1_garand_fal:        { sound: _fxS('crack', .48, .12, 0, 0, { action:'rifle', tail:.55 }) },   // semi-auto 7.62
