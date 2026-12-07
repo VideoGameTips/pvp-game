@@ -2471,7 +2471,7 @@ function tryPairPvpQueue(mode) {
 // Weapon damage table (must match client WEAPONS array)
 // Headshot multipliers, mirroring headshotMult in WEAPONS[] (CLAUDE.md gotcha
 // #4). Anything not listed is the x2 every weapon has always had.
-const WEAPON_HS_MULT = { mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
+const WEAPON_HS_MULT = { paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
 const WEAPON_DAMAGE = {
   flashbang_basic:0,
   bear_trap:35,
@@ -2512,8 +2512,8 @@ event_horizon: 75,
   paintball: 60, burst: 47, lever: 105,
   vanguard: 32, sentinel: 85, enforcer: 56, warden: 23, longbow: 165, spectre: 21, outlaw: 28, breach: 22,
   guardian: 42, ironclad: 125, sidewinder: 26, phantom: 35,
-  raptor: 16, bulldog: 34, tempest: 17,
-  vector: 18, mmg: 19, asmg9: 16, crossbow: 100, flamethrower: 10,
+  raptor: 13, bulldog: 34, tempest: 17,
+  vector: 15, mmg: 19, asmg9: 16, crossbow: 100, flamethrower: 10,
   grenade_launcher: 90, railgun: 200, minigun: 18, chain_gun: 22, javelin_launcher: 90,
   freeze_gun: 13, boombow: 50,
   // Secondaries

@@ -106,6 +106,7 @@ const WEAPONS = [
   {
     id: 'paintball', name: 'Paintball', type: 'Paintball', slot: 'primary',
     mag: 16,  reserve: 16,  damage: 60, fireRate: 125,  reloadTime: 1600,
+    headshotMult: 1,   // (a splat is a splat: a head hit does the same 60)
     auto: true,  pellets: 1, spread: 0.018, adsZoom: 52, bulletSpeed: 50, noReload: false,
     randomBulletColor: true, bulletSize: 0.2,
     visionHit: { color: 'rgba(255,68,255,0.30)', blur: 4, duration: 1500 }, // splat on the lens
@@ -139,10 +140,10 @@ const WEAPONS = [
   {
     id: 'vector', killReload: 0.5, name: 'Vector SMG', type: 'SMG', slot: 'primary',
     // Buffed: one full magazine used to be 32 x 12 = 384 damage against a 300 HP
-    // player, so you could not kill even one person per mag. Now 32 x 18 = 576,
+    // player, so you could not kill even one person per mag. Now 32 x 15 = 480,
     // with a tighter spray and a longer falloff than the other SMGs. The
     // magazine itself is deliberately unchanged.
-    mag: 32, reserve: 160, damage: 18, fireRate: 45, reloadTime: 1500,
+    mag: 32, reserve: 160, damage: 15, fireRate: 45, reloadTime: 1500,
     auto: true, pellets: 1, spread: 0.012, adsZoom: 50, bulletSpeed: 128, noReload: false,
     ability: { name: 'Overdrive', cd: 13000, desc: '2s · fire rate ×5', type: 'buff', duration: 2000, rateMult: 0.2 },
   },
@@ -1013,7 +1014,7 @@ const WEAPONS = [
     recoil:{up:.006,side:.003,climb:.06,max:1.5,recover:10,adsMult:.55} },
   // 🦖 RAPTOR: a compact SMG between the Vector and the P90. Very quick to carry and a lot of damage up close; it fades hard with range.
   { id: 'raptor', name: 'Raptor', type: 'Compact SMG', slot: 'primary',
-    mag: 36, reserve: 144, damage: 16, fireRate: 1000 / 26, preciseCadence: true, reloadTime: 1600,
+    mag: 36, reserve: 144, damage: 13, fireRate: 1000 / 26, preciseCadence: true, reloadTime: 1600,
     auto: true, pellets: 1, spread: 0.012, adsZoom: 52, bulletSpeed: 126, noReload: false, weight: 0.02, moveMult: 1.05,
     recoil: { up: 0.0030, side: 0.0017, climb: 0.050, max: 2.1, recover: 8, adsMult: 0.55 } },
   // 🐂 BULLDOG: a bullpup rifle for people who aim. Slower than the AK20 and harder hitting, nearly straight, and it keeps its damage a long way out. 25 rounds and a slow reload are the price.
