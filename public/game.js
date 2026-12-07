@@ -41,12 +41,12 @@ const WEAPONS = [
     id: 'ak20',  name: 'AK20',  type: 'AR', slot: 'primary',
     // Pulled back from the 38/1333 buff, which overshot into absolute dominance
     // and then sat at 200 DPS (24 every 120 ms), which was too soft next to
-    // everything the SMGs and secondaries were doing. Now 25 every 83 ms: 12 a
-    // second, 300 DPS, still no spread and no falloff to 28 m. A headshot is
-    // 25 x 2.33 = 58. The reload stays at 2000, because the gun has to be cocked
+    // everything the SMGs and secondaries were doing. 25 every 83 ms was 300 DPS;
+    // now 20, a more modest starter rifle: 12 a second, 241 DPS, still no spread
+    // and no falloff to 28 m. A headshot is 20 x 2.33 = 47. The reload stays at 2000, because the gun has to be cocked
     // and that takes as long as it takes. (83 and not 83.3: five 60 fps frames
     // are 83.3 ms, and the shot gate must clear on the fifth.)
-    mag: 30,  reserve: 90,  damage: 25, fireRate: 83,  reloadTime: 2000,
+    mag: 30,  reserve: 90,  damage: 20, fireRate: 83,  reloadTime: 2000,
     headshotMult: 2.333,
     auto: true,  pellets: 1, spread: 0,    adsZoom: 45, bulletSpeed: 120, noReload: false,
     ability: { name: 'Focus Fire', cd: 8000, desc: '3s · laser-accurate · +40% dmg', type: 'buff', duration: 3000, spreadMult: 0, dmgMult: 1.4 },
@@ -184,7 +184,7 @@ const WEAPONS = [
   },
   {
     id: 'minigun', name: 'Minigun', type: 'Heavy', slot: 'primary',
-    mag: 180, reserve: 360, damage: 27, fireRate: 32, reloadTime: 4200,
+    mag: 180, reserve: 360, damage: 18, fireRate: 32, reloadTime: 4200,
     auto: true, pellets: 1, spread: 0.026, adsZoom: 55, bulletSpeed: 144, noReload: false,
     weight: 0.30, adsWeight: 0.50, heatWindow: 10000, heatCooldown: 2000, heatSkipADS: true,
     // (E is the brace, handled in the key handler: hold it for a 0.75 s warm-up instead of 2 s, moving at 50% speed. It never doubled the fire rate.)
@@ -986,7 +986,7 @@ const WEAPONS = [
     bulletColor: 0xa6e85a, bulletSize: 0.045, thornburst: { hits: 4, ms: 3000, bonus: 40 },
     recoil: { up: 0.012, side: 0.008, climb: 0.20, max: 2.2, recover: 8, adsMult: 0.55 } },
   { id: 'm4_commando', name: 'M4 Commando', type: 'AR', slot: 'primary',
-    // 🎖️ Mobile precision: the AK20's lighter, quicker-handling cousin. 28 a shot at 10 a second is 280 DPS (the AK20's 300), a 24-round magazine,
+    // 🎖️ Mobile precision: the AK20's lighter, quicker-handling cousin. 28 a shot at 10 a second is 280 DPS (the AK20's 241), a 24-round magazine,
     // and you carry it 5% faster (moveMult: only while it is in your hands). Bullets fly dead straight, like the AK20's.
     mag: 24, reserve: 72, damage: 28, fireRate: 100, reloadTime: 1900, headshotMult: 2,
     auto: true, pellets: 1, spread: 0, adsZoom: 48, bulletSpeed: 130, noReload: false, moveMult: 1.05 },
@@ -1632,7 +1632,7 @@ let ammo = currentWeapon.mag;
 let reserve = currentWeapon.reserve;
 let reloading = false, lastShot = 0, shooting = false;
 let minigunTriggerStartedAt = 0, minigunBraceHeld = false, minigunLastSpoolNotice = 0, minigunBraceStartedAt = 0;
-// 🔫 Minigun: 27 damage at 31 a second = 837 DPS once warm, and warm takes 2 s from the trigger. Hold E to brace: warm-up drops to 0.75 s (from the moment you press E), at the price of moving at half speed.
+// 🔫 Minigun: 18 damage at 31 a second = 563 DPS once warm, and warm takes 2 s from the trigger. Hold E to brace: warm-up drops to 0.75 s (from the moment you press E), at the price of moving at half speed.
 const MINIGUN_WARMUP_MS = 2000, MINIGUN_BRACE_WARMUP_MS = 750, MINIGUN_BRACE_MOVE = 0.5;
 let chainGunSpin = 0, chainGunLastShotAt = 0;   // 0 = cold (1/s), 1 = fully spun (10/s, unstable)
 const weaponHeatState = {}; // per-weapon-id { shotCount, cooldownUntil } for heatShots, or { windowStart, lastFireAt, cooldownUntil } for heatWindow weapons
