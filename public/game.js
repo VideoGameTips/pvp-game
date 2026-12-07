@@ -831,7 +831,7 @@ const WEAPONS = [
   },
   {
     id: 'cyroclasm', name: 'Cyroclasm', type: 'Cryo Burst', slot: 'primary',
-    mag: 30, reserve: 150, damage: 10, fireRate: 60, reloadTime: 3000,
+    mag: 40, reserve: 200, damage: 20, fireRate: 60, reloadTime: 2400,
     auto: true, pellets: 1, spread: 0.012, adsZoom: 45, bulletSpeed: 130, noReload: false,
     bulletColor: 0xbdf3ff, bulletSize: 0.05,
     heatShots: 5, heatCooldown: 200,

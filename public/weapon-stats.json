@@ -5909,21 +5909,21 @@
    "type": "Cryo Burst",
    "slot": "primary",
    "archived": false,
-   "damage": 10,
+   "damage": 20,
    "pellets": 1,
    "headshotMult": 2,
-   "headDamage": 20,
-   "damagePerShot": 10,
+   "headDamage": 40,
+   "damagePerShot": 20,
    "fireRateMs": 60,
    "shotsPerSec": 16.667,
    "auto": true,
-   "dps": 166.667,
-   "magazine": 30,
-   "reserve": 150,
-   "reloadSec": 3,
+   "dps": 333.333,
+   "magazine": 40,
+   "reserve": 200,
+   "reloadSec": 2.4,
    "reloadStyle": "magazine",
    "noReload": false,
-   "timeToEmptySec": 1.74,
+   "timeToEmptySec": 2.34,
    "bulletSpeed": 130,
    "adsZoom": 45,
    "falloff": {
@@ -5932,23 +5932,23 @@
     "minPct": 55
    },
    "damageByRange": [
-    10,
-    10,
-    10,
-    10,
-    9,
-    8,
-    7,
-    6,
-    6,
-    6,
-    6
+    20,
+    20,
+    20,
+    20,
+    17,
+    15,
+    13,
+    11,
+    11,
+    11,
+    11
    ],
    "shotsToKill": {
-    "body": 30,
-    "head": 15
+    "body": 15,
+    "head": 8
    },
-   "ttkBodySec": 1.74,
+   "ttkBodySec": 0.84,
    "scatterDeg": 0.688,
    "bloom": null,
    "recoil": {
@@ -5961,7 +5961,7 @@
     "recoverPerSec": 8.5,
     "adsKickPct": 12
    },
-   "screenKick": 0.45,
+   "screenKick": 0.451,
    "ability": {
     "name": "Cryo Dump",
     "desc": "Spend mag · beam deals ammo ×10 · slows 50% for 3s"

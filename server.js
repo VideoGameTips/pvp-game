@@ -2520,7 +2520,7 @@ event_horizon: 75,
   revolver: 83, flare: 85, pistol: 20, shorty: 30, cycler: 8,
   hand_cannon: 105, throwing_knives: 45, taser: 10,
   gatecrasher: 5, gatecrasher_slug: 40, gatecrasher_beam: 40,
-  cyroclasm: 10, cyroclasm_laser: 10, continuum: 30,
+  cyroclasm: 20, cyroclasm_laser: 10, continuum: 30,
   hellfire:8, hellfire_burn:7, hellfire_pool:10, omega_pistol:9999,
   storm_bloom: 12, storm_bloom_ball: 100, storm_bloom_aura: 10,
   // Ability shots
