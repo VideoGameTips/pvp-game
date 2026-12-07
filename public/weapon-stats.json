@@ -539,7 +539,7 @@
     "desc": "Fire 3 rapid bursts instantly"
    },
    "traits": [
-    "Overheats after 3 shots, 0.75 s lockout"
+    "Overheats after 3 shots, 0.5 s lockout"
    ]
   },
   {
