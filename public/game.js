@@ -846,11 +846,11 @@ const WEAPONS = [
   },
   {
     id: 'storm_bloom', name: 'Storm Bloom', type: 'Lightning Shotgun', slot: 'primary',
-    // 🌩️ Buffed from 5 to 12 per pellet: ten pellets a shot is 120 up close, two shots a second is 240 DPS (it was 100). Same fire rate and magazine (33 shells, 16.5 s of continuous fire).
-    mag: 33, reserve: 99, damage: 12, fireRate: 500, reloadTime: 2400,
-    auto: false, pellets: 10, spread: 0.052, fixedPelletPattern: 'ring',
+    // 🌩️ Twenty pellets of 10 a blast (200 up close, 400 DPS), every one bursting where it lands. 99 blasts in the gun and no reload: when they are gone, they are gone.
+    mag: 99, reserve: 0, damage: 10, fireRate: 500, reloadTime: 2400,
+    auto: false, pellets: 20, spread: 0.052, fixedPelletPattern: 'ring',
     headshotMult: 1, // all 10 pellets land on a head at close range; x2 each was a 100-dmg one-shot
-    adsZoom: 48, bulletSpeed: 138, noReload: false,
+    adsZoom: 48, bulletSpeed: 138, noReload: true,
     bulletColor: 0x9fe8ff, bulletSize: 0.038,
     ability: { name: 'Ball Lightning', cd: 15000, desc: 'Slow orb · aura roots 1s · direct roots 3s', type: 'ball_lightning', noADS: true },
   },
@@ -70078,8 +70078,7 @@ function tryShoot() {
       const bColor = wStats.randomBulletColor
         ? PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)]
         : (forcedShot?.bulletColor ?? ab?.bulletColor ?? wStats.bulletColor);
-      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, forcedShot?.bulletSize ?? wStats.bulletSize, shotWeaponId,
-        bloomPulse ? { bloomPulse } : undefined);
+      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, forcedShot?.bulletSize ?? wStats.bulletSize, shotWeaponId);
     }
   }
 }
@@ -83942,27 +83941,35 @@ function interceptConeRockets(dt) {
     }
   }
 }
-const STORM_BLOOM_PULSE = { radius: .85, damage: 4, range: 18, color: 0x59dfb6 };
+// 🌩️ STORM BLOOM: every pellet goes off where it lands, in a tiny green and purple burst (radius 0.4 m, twice a paintball's blob). The burst catches whoever the pellet itself
+// did not hit, for one pellet's damage. Only the shooter's own pellets hurt; everybody else's just flash.
+const STORM_BLOOM_PULSE = { radius: .4, body: .35, color: 0x3fd98a, color2: 0x8a3ad6 };
+const _bloomPool = [];
 function pulseStormBloom(bullet, directId, at) {
-  const pulse = bullet.bloomPulse, spec = STORM_BLOOM_PULSE;
-  if (!bullet.isOwn || !pulse || pulse.spent || inLobby || friendlyFireBlocked(directId,myId)) return;
-  if (Math.hypot(at.x-bullet.spawnX,at.y-bullet.spawnY,at.z-bullet.spawnZ) > spec.range) return;
-  pulse.spent = true;
+  const spec = STORM_BLOOM_PULSE;
+  if (bullet.burst) return;
+  bullet.burst = true;
+  const from = at.clone().addScaledVector(bullet.dir, -.05);                            // a hair back off the surface, so the wall it burst on does not hide it from itself
   if (!window.PVP_BATTLE_SIM?.lowEffects) {
-    const ring = _fxSprite(_ringPool,8,_getRingTexture());
-    ring.visible = true; ring.position.copy(at); ring.scale.setScalar(.16);
-    ring.material.color.setHex(spec.color); ring.material.opacity = .52; ring.userData.fxAge = 0;
-    _muzzleFx.push({sprite:ring,kind:'ring',age:0,life:.18,v:new THREE.Vector3(),size0:.16,size1:spec.radius*2,op:.52});
+    for (const [tex, color, size0, size1, op] of [[_getSparkTexture(), spec.color, .12, spec.radius * 1.3, .85], [_getRingTexture(), spec.color2, .16, spec.radius * 2, .7]]) {
+      const sprite = _fxSprite(_bloomPool, 48, tex);
+      sprite.visible = true; sprite.position.copy(from); sprite.scale.setScalar(size0);
+      sprite.material.map = tex; sprite.material.blending = THREE.NormalBlending; sprite.material.color.setHex(color); sprite.material.opacity = op; sprite.userData.fxAge = 0;
+      _muzzleFx.push({ sprite, kind: 'ring', age: 0, life: .2, v: new THREE.Vector3(), size0, size1, op });
+    }
   }
+  if (!bullet.isOwn || inLobby) return;
+  const damage = Math.max(1, Math.round(getClientWeaponDamage('storm_bloom') * falloffMultiplier('storm_bloom', camera.position.distanceTo(at))));
   for (const [id, mesh] of Object.entries(remoteMeshes)) {
     if (id === directId || id === myId || !mesh.visible || players[id]?.dead || friendlyFireBlocked(id,myId)) continue;
     const target = mesh.position.clone();
-    target.y += mesh._rig?.hitBodyOff ?? 1.05;
-    if (target.distanceToSquared(at) > spec.radius ** 2 ||
-        !hasLineOfSight(at.x,at.z,target.x,target.z,at.y,target.y)) continue;
+    const middle = mesh._rig?.hitBodyOff ?? 1.05;
+    target.y = Math.max(target.y + .2, Math.min(target.y + middle + .7, from.y));       // the nearest height on their body, feet to head
+    if (target.distanceTo(from) > spec.radius + spec.body ||
+        !hasLineOfSight(from.x,from.z,target.x,target.z,from.y,target.y)) continue;
     const dummy = TRAINING_DUMMIES.find(d => d.id === id);
-    if (dummy) handleDummyHit(dummy,mesh,{weaponId:'storm_bloom',damage:spec.damage},target);
-    else emitHit(id,`${bullet.id}_bloom_pulse`,'storm_bloom',target,false,{damageOverride:spec.damage});
+    if (dummy) handleDummyHit(dummy,mesh,{weaponId:'storm_bloom',damage},target);
+    else emitHit(id,`${bullet.id}_bloom_pulse`,'storm_bloom',target,false,{damageOverride:damage});
   }
 }
 
@@ -84556,6 +84563,7 @@ function updateBullets(dt) {
           b.spawnX = b.mesh.position.x; b.spawnY = b.mesh.position.y; b.spawnZ = b.mesh.position.z;
           continue; // keep the bullet alive
         }
+        if (b.weaponId === 'storm_bloom') pulseStormBloom(b, null, wallHitPt);
         removeBullet();
         continue;
       }
@@ -84597,7 +84605,7 @@ function updateBullets(dt) {
           });
           applyDotOnHit(b.weaponId || currentWeapon.id, bestHit.pid);
         }
-        if (b.bloomPulse) pulseStormBloom(b,bestHit.pid,_bpos);
+        if (b.weaponId === 'storm_bloom') pulseStormBloom(b,bestHit.pid,_bpos);
         if (b.weaponId === 'thorncaster') _thornHit(bestHit.pid, bestHit.mesh, _bpos, b.dir);                // (THORNBURST: the thorn stays in them, and the fourth sets them all off)
         if (b.skinLook && b.skinLook.hit) skinHitFX(b.skinLook.hit, _bpos.clone(), true);                  // the skin's own hit: the Hacker Pistol's flash and code
         // Firework Launcher: also spawn burn zone on direct hit

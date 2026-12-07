@@ -72,10 +72,10 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
           weaponAmmo[bloom].ammo = 5; lastShot = 0;
           const before = localBullets.length;
           tryShoot();
-          const pellets = localBullets.slice(before), pulse = pellets[0]?.bloomPulse;
-          check(pellets.length === 10 && pulse && pellets.every(b => b.bloomPulse === pulse), 'Storm Bloom pellets do not share a pulse');
+          const pellets = localBullets.slice(before);
+          check(pellets.length === 20, 'Storm Bloom does not fire twenty pellets');
           const point = new THREE.Vector3(pellets[0].spawnX, pellets[0].spawnY, pellets[0].spawnZ);
-          for (const [name, x] of Object.entries({ direct: 0, near: .25, ally: .4, blocked: .5, far: 1.1 })) {
+          for (const [name, x] of Object.entries({ direct: 0, near: .25, ally: .4, blocked: .5, far: 1.4 })) {
             const m = new THREE.Group(); m.position.copy(point).add(new THREE.Vector3(x, -1.05, 0));
             remoteMeshes['pulse_' + name] = m;
           }
@@ -85,11 +85,10 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
           friendlyFireBlocked = id => id === 'pulse_ally';
           inLobby = false;
           const effects = _muzzleFx.length;
-          pulseStormBloom(pellets[0], 'pulse_direct', point.clone().addScalar(20));
-          check(!pulse.spent, 'Out-of-range pulse consumed the shot');
-          for (const pellet of pellets) pulseStormBloom(pellet, 'pulse_direct', point);
-          check(JSON.stringify(hits) === '[[' + JSON.stringify('pulse_near') + ',4]]' && _muzzleFx.length === effects + 1, 'Splash hit count or damage is wrong');
-          check(_muzzleFx.at(-1).sprite.material.color.getHex() === 0x59dfb6 && currentWeapon.ability.cd === 15000, 'Wrong pulse tint or Ball Lightning timing');
+          pulseStormBloom(pellets[0], 'pulse_direct', point);
+          pulseStormBloom(pellets[0], 'pulse_direct', point);
+          check(hits.length === 1 && hits[0][0] === 'pulse_near' && _muzzleFx.length === effects + 2, 'A pellet must burst once, catching only the one beside it');
+          check(currentWeapon.ability.cd === 15000, 'Wrong Ball Lightning timing');
           emitHit = emit; hasLineOfSight = los; friendlyFireBlocked = ff;
           } else if (which === 'thunderbird') {
             const rig = g._thunderbird;

@@ -2522,7 +2522,7 @@ event_horizon: 75,
   gatecrasher: 5, gatecrasher_slug: 40, gatecrasher_beam: 40,
   cyroclasm: 20, cyroclasm_laser: 10, continuum: 30,
   hellfire:8, hellfire_burn:7, hellfire_pool:10, omega_pistol:9999,
-  storm_bloom: 12, storm_bloom_ball: 100, storm_bloom_aura: 10,
+  storm_bloom: 10, storm_bloom_ball: 100, storm_bloom_aura: 10,
   // Ability shots
   sg100_ab: 140, lever_ab: 150, crossbow_ab: 220, crossbow_c1: 140,
   sg8_wave: 20,

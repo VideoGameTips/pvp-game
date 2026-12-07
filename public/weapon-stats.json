@@ -6041,21 +6041,21 @@
    "type": "Lightning Shotgun",
    "slot": "primary",
    "archived": false,
-   "damage": 12,
-   "pellets": 10,
+   "damage": 10,
+   "pellets": 20,
    "headshotMult": 1,
-   "headDamage": 12,
-   "damagePerShot": 120,
+   "headDamage": 10,
+   "damagePerShot": 200,
    "fireRateMs": 500,
    "shotsPerSec": 2,
    "auto": false,
-   "dps": 240,
-   "magazine": 33,
-   "reserve": 99,
+   "dps": 400,
+   "magazine": 99,
+   "reserve": 0,
    "reloadSec": 2.4,
    "reloadStyle": "magazine",
-   "noReload": false,
-   "timeToEmptySec": 16,
+   "noReload": true,
+   "timeToEmptySec": 49,
    "bulletSpeed": 138,
    "adsZoom": 48,
    "falloff": {
@@ -6064,8 +6064,8 @@
     "minPct": 2
    },
    "damageByRange": [
-    12,
-    9,
+    10,
+    7,
     0,
     0,
     0,
@@ -6077,10 +6077,10 @@
     0
    ],
    "shotsToKill": {
-    "body": 3,
-    "head": 3
+    "body": 2,
+    "head": 2
    },
-   "ttkBodySec": 1,
+   "ttkBodySec": 0.5,
    "scatterDeg": 2.977,
    "bloom": null,
    "recoil": {
