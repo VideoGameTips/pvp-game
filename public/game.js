@@ -24515,7 +24515,7 @@ function updateMuzzleFx(dt) {
       f.sprite.position.addScaledVector(f.v, dt);
       const e = 1 - (1 - t) * (1 - t);                     // a front: fast at first, then it stops
       f.sprite.scale.setScalar(f.size0 + (f.size1 - f.size0) * e);
-      f.sprite.material.opacity = f.op * (1 - t) * (1 - t);
+      f.sprite.material.opacity = f.kind === 'burst' ? f.op * Math.min(1, (1 - t) * 2.2) : f.op * (1 - t) * (1 - t);   // (a burst stays solid for half its life)
     }
   }
 }
@@ -83943,20 +83943,35 @@ function interceptConeRockets(dt) {
 }
 // 🌩️ STORM BLOOM: every pellet goes off where it lands, in a tiny green and purple burst (radius 0.4 m, twice a paintball's blob). The burst catches whoever the pellet itself
 // did not hit, for one pellet's damage. Only the shooter's own pellets hurt; everybody else's just flash.
-const STORM_BLOOM_PULSE = { radius: .4, body: .35, color: 0x3fd98a, color2: 0x8a3ad6 };
+const STORM_BLOOM_PULSE = { radius: .4, body: .35, color: '#52f29a', color2: '#7b2fd1' };
 const _bloomPool = [];
+let _bloomBurstTex = null;
+function _getBloomBurstTexture() {                                                     // a spiky purple pop with a green heart: drawn solid, so it reads against a white floor
+  if (_bloomBurstTex) return _bloomBurstTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const star = (points, outer, inner, fill, turn) => {
+    x.beginPath();
+    for (let i = 0; i < points * 2; i++) { const r = i % 2 ? inner : outer, a = turn + i * Math.PI / points; x[i ? 'lineTo' : 'moveTo'](64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+    x.closePath(); x.fillStyle = fill; x.fill();
+  };
+  star(9, 62, 34, STORM_BLOOM_PULSE.color2, 0);
+  star(7, 44, 24, STORM_BLOOM_PULSE.color, .35);
+  x.beginPath(); x.arc(64, 64, 13, 0, Math.PI * 2); x.fillStyle = '#e6ffd6'; x.fill();
+  _bloomBurstTex = new THREE.CanvasTexture(c);
+  return _bloomBurstTex;
+}
 function pulseStormBloom(bullet, directId, at) {
   const spec = STORM_BLOOM_PULSE;
   if (bullet.burst) return;
   bullet.burst = true;
   const from = at.clone().addScaledVector(bullet.dir, -.05);                            // a hair back off the surface, so the wall it burst on does not hide it from itself
   if (!window.PVP_BATTLE_SIM?.lowEffects) {
-    for (const [tex, color, size0, size1, op] of [[_getSparkTexture(), spec.color, .12, spec.radius * 1.3, .85], [_getRingTexture(), spec.color2, .16, spec.radius * 2, .7]]) {
-      const sprite = _fxSprite(_bloomPool, 48, tex);
-      sprite.visible = true; sprite.position.copy(from); sprite.scale.setScalar(size0);
-      sprite.material.map = tex; sprite.material.blending = THREE.NormalBlending; sprite.material.color.setHex(color); sprite.material.opacity = op; sprite.userData.fxAge = 0;
-      _muzzleFx.push({ sprite, kind: 'ring', age: 0, life: .2, v: new THREE.Vector3(), size0, size1, op });
-    }
+    const sprite = _fxSprite(_bloomPool, 60, _getBloomBurstTexture());
+    // pulled a little toward the eye, so the floor or body it burst on does not swallow half of it
+    sprite.visible = true; sprite.position.copy(from).addScaledVector(camera.position.clone().sub(from).normalize(), spec.radius * .6); sprite.scale.setScalar(.3);
+    sprite.material.blending = THREE.NormalBlending; sprite.material.color.setHex(0xffffff); sprite.material.opacity = 1; sprite.material.rotation = Math.random() * Math.PI * 2; sprite.userData.fxAge = 0;
+    _muzzleFx.push({ sprite, kind: 'burst', age: 0, life: .45, v: new THREE.Vector3(), size0: .3, size1: spec.radius * 2.2, op: 1 });
   }
   if (!bullet.isOwn || inLobby) return;
   const damage = Math.max(1, Math.round(getClientWeaponDamage('storm_bloom') * falloffMultiplier('storm_bloom', camera.position.distanceTo(at))));
