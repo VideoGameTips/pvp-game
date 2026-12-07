@@ -999,7 +999,7 @@ const WEAPONS = [
     auto: true, pellets: 10, spread: 0.085, adsZoom: 55, bulletSpeed: 110, noReload: false,
     recoil: { up: 0.0075, side: 0.0065, climb: 0.058, max: 1.85, recover: 6.8, adsMult: 0.52 } },
   { id: 'mmg', name: 'MMG', type: 'Compact SMG', slot: 'primary',
-    mag: 25, reserve: 100, damage: 19, fireRate: 50, reloadTime: 2200, weight: .05,
+    mag: 40, reserve: 160, damage: 20, headshotMult: 1.5, fireRate: 1000 / 22, preciseCadence: true, reloadTime: 1500, weight: 0, moveMult: 1.05,
     auto: true, pellets: 1, spread: .011, adsZoom: 51, bulletSpeed: 130,
     recoil: { up: .012, side: .005, climb: .11, max: 2, recover: 9, adsMult: .58 } },
   { id:'rad_pulse', name:'Rad Pulse', type:'Energy Rifle', slot:'primary',

@@ -12,7 +12,7 @@ async function verifyServer() {
   assert.equal(catalog.categories.mmg, 'prime');
   const stats = await fetch(new URL('/weapon-stats.json', url)).then(response => response.json());
   const mmg = stats.guns.find(w => w.id === 'mmg');
-  assert.deepEqual([mmg.damage, mmg.magazine, mmg.shotsPerSec, mmg.dps, mmg.timeToEmptySec, mmg.reloadSec], [19,25,20,380,1.2,2.2]);
+  assert.deepEqual([mmg.damage, mmg.magazine, mmg.shotsPerSec, mmg.dps, mmg.timeToEmptySec, mmg.reloadSec], [20,40,22,440,1.773,1.5]);
   const [shooter, target] = Array.from({length:2}, () => io(url.origin, {reconnection:false}));
   try {
     await Promise.all([shooter,target].map(client => event(client,'init')));
@@ -39,8 +39,8 @@ async function verifyServer() {
       shooter.emit('hit', { targetId:target.id, weapon:'mmg', headshot });
       return (await hit)[0].dealt;
     };
-    assert.equal(await hitAt(6, false), 19);
-    assert.equal(await hitAt(6, true), 38);
+    assert.equal(await hitAt(6, false), 20);
+    assert.equal(await hitAt(6, true), 30);
     assert.equal(await hitAt(36, false), 5);
   } finally { shooter.disconnect(); target.disconnect(); }
 }
@@ -93,8 +93,9 @@ async function verifyBrowser() {
         };
         Date.now=()=>clock;
         try {
-          for (let i=0;i<=1200;i+=10) { clock=start+i; tryShoot(); }
-        } finally { Date.now=now; socket.emit=origEmit; }
+          shooting=true;
+          for (let i=0;i<=1800;i+=10) { clock=start+i; tryShoot(); }
+        } finally { shooting=false; Date.now=now; socket.emit=origEmit; }
         startReload();
         return {
           shots, ammo:weaponAmmo[idx].ammo, weight:currentWeapon.weight, reload:model._reloadDur,
@@ -102,10 +103,11 @@ async function verifyBrowser() {
           botLegal:botLegalGun(currentWeapon,'primary'),
         };
       });
-      assert.deepEqual(result.shots, Array.from({length:25}, (_,i)=>[i*50,'mmg']));
-      assert.deepEqual([result.ammo,result.weight,result.reload,result.mag,result.sight,result.botLegal], [0,.05,2200,true,true,true]);
-      await page.waitForFunction(() => !reloading && weaponAmmo[findWeaponIdx('mmg')].ammo === 25);
-      assert.equal(await page.evaluate(() => weaponAmmo[findWeaponIdx('mmg')].reserve),75);
+      assert.equal(result.shots.length, 40);
+      assert.ok(result.shots.every(([,id]) => id === 'mmg') && Math.abs(result.shots[39][0] - 1780) <= 10, '22 rounds a second');
+      assert.deepEqual([result.ammo,result.weight,result.reload,result.mag,result.sight,result.botLegal], [0,0,1500,true,true,true]);
+      await page.waitForFunction(() => !reloading && weaponAmmo[findWeaponIdx('mmg')].ammo === 40);
+      assert.equal(await page.evaluate(() => weaponAmmo[findWeaponIdx('mmg')].reserve),120);
       assert.deepEqual(errors,[]);
       await page.close();
     }
@@ -115,5 +117,5 @@ async function verifyBrowser() {
 (async () => {
   await verifyServer();
   await verifyBrowser();
-  console.log('MMG: shop tier and price, PvP damage and falloff, desktop and mobile previews, 25-shot firing cycle and magazine reload passed');
+  console.log('MMG: shop tier and price, PvP damage and falloff, desktop and mobile previews, 40-shot firing cycle and magazine reload passed');
 })().catch(err => { console.error(err); process.exitCode = 1; });

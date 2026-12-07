@@ -7004,21 +7004,21 @@
    "type": "Compact SMG",
    "slot": "primary",
    "archived": false,
-   "damage": 19,
+   "damage": 20,
    "pellets": 1,
-   "headshotMult": 2,
-   "headDamage": 38,
-   "damagePerShot": 19,
-   "fireRateMs": 50,
-   "shotsPerSec": 20,
+   "headshotMult": 1.5,
+   "headDamage": 30,
+   "damagePerShot": 20,
+   "fireRateMs": 45.45454545454545,
+   "shotsPerSec": 22,
    "auto": true,
-   "dps": 380,
-   "magazine": 25,
-   "reserve": 100,
-   "reloadSec": 2.2,
+   "dps": 440,
+   "magazine": 40,
+   "reserve": 160,
+   "reloadSec": 1.5,
    "reloadStyle": "magazine",
    "noReload": false,
-   "timeToEmptySec": 1.2,
+   "timeToEmptySec": 1.773,
    "bulletSpeed": 130,
    "adsZoom": 51,
    "falloff": {
@@ -7027,9 +7027,9 @@
     "minPct": 24
    },
    "damageByRange": [
-    19,
-    19,
-    14,
+    20,
+    20,
+    15,
     8,
     5,
     5,
@@ -7040,10 +7040,10 @@
     5
    ],
    "shotsToKill": {
-    "body": 16,
-    "head": 8
+    "body": 15,
+    "head": 10
    },
-   "ttkBodySec": 0.75,
+   "ttkBodySec": 0.636,
    "scatterDeg": 0.63,
    "bloom": null,
    "recoil": {
@@ -7056,10 +7056,10 @@
     "recoverPerSec": 9,
     "adsKickPct": 12
    },
-   "screenKick": 0.45,
+   "screenKick": 0.451,
    "ability": null,
    "traits": [
-    "Base movement while equipped: 95%"
+    "Base movement while equipped: 105%"
    ]
   },
   {

@@ -7378,7 +7378,7 @@ if (ok && process.argv.includes('--newguns')) {
   const catalog = require('../public/shop-catalog.js');
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    const want = { raptor: ['primary', 16, 36, 26, 1600], bulldog: ['primary', 34, 25, 9, 2200], tempest: ['secondary', 17, 24, 18, 1400] };
+    const want = { raptor: ['primary', 13, 36, 26, 1600], bulldog: ['primary', 34, 25, 9, 2200], tempest: ['secondary', 17, 24, 18, 1400] };
     for (const [id, [slot, dmg, mag, rate, reload]] of Object.entries(want)) {
       const i = WEAPONS.findIndex(x => x.id === id), w = WEAPONS[i], m = weaponModels[i];
       if (!w) { issues.push(id + ' is missing'); continue; }
@@ -7391,7 +7391,7 @@ if (ok && process.argv.includes('--newguns')) {
     if (!HAND_PLACES.raptor || !HAND_PLACES.bulldog) issues.push('the long guns need a hand on the front');
     return issues;
   })()`);
-  for (const [id, price, dmg] of [['raptor', 4800, 16], ['bulldog', 3600, 34], ['tempest', 2200, 17]]) {
+  for (const [id, price, dmg] of [['raptor', 4800, 13], ['bulldog', 3600, 34], ['tempest', 2200, 17]]) {
     const costs = { [id]: 1 }; catalog.rebalance(costs, new Set());
     if (costs[id] !== price || catalog.category(id) !== 'prime' || costs[id] < catalog.tiers.prime.min) issues.push(id + ': shop price or tier');
     if (!new RegExp('\\b' + id + ': ' + dmg + ',').test(serverSrc) || !new RegExp('\\b' + id + ':\\d+,').test(serverSrc)) issues.push(id + ': server.js is missing its damage or price');
