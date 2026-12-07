@@ -797,7 +797,7 @@ const WEAPONS = [
   },
   {
     id: 'rpg', name: 'RPG-7', type: 'Rocket', slot: 'primary',
-    mag: 1, reserve: 9, damage: 120, fireRate: 1000, reloadTime: 2300,
+    mag: 1, reserve: 9, damage: 180, fireRate: 1000, reloadTime: 2000,
     auto: false, pellets: 1, spread: 0.006, adsZoom: 48, bulletSpeed: 70, noReload: false,
     bulletColor: 0xff7722, bulletSize: 0.15, splashRadius: 5,
     ability: { name: 'Triple Warhead', cd: 16000, desc: 'Fire 3 rockets in a spread', type: 'multishot', count: 3, spread: 0.10, noADS: true },
@@ -856,15 +856,15 @@ const WEAPONS = [
   },
   {
     // ⛓️ Chain Gun: fire rate isn't fixed — it climbs from 1 shot/s (cold) to
-    // 10 shots/s (fully spun) the longer the trigger stays down, and past ~72%
+    // 14 shots/s (fully spun) the longer the trigger stays down, and past ~72%
     // spun it starts to misfire the interval itself (chainGunFireInterval),
     // turning "fully spun up" into an unpredictable stutter/burst instead of a
-    // clean 10/s. fireRate below is only the COLD rate; see chainGunFireInterval.
+    // clean 14/s. fireRate below is only the COLD rate; see chainGunFireInterval.
     id: 'chain_gun', name: 'Chain Gun', type: 'Spin-Up LMG', slot: 'primary',
-    mag: 50, reserve: 100, damage: 22, fireRate: 1000, reloadTime: 3200,
+    mag: 100, reserve: 200, damage: 25, fireRate: 1000, reloadTime: 3200,
     auto: true, pellets: 1, spread: 0.022, adsZoom: 46, bulletSpeed: 140, noReload: false,
     bulletColor: 0xffbb55, bulletSize: 0.05,
-    spinUp: { minInterval: 1000, maxInterval: 100, spinPerShot: 0.35, idleDecayPerSec: 1.2,
+    spinUp: { minInterval: 1000, maxInterval: 1000 / 14, spinPerShot: 0.35, idleDecayPerSec: 1.2,
               jitterStart: 0.72, maxJitter: 0.65 },
   },
   {

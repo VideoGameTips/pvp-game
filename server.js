@@ -2514,7 +2514,7 @@ event_horizon: 75,
   guardian: 42, ironclad: 125, sidewinder: 26, phantom: 35,
   raptor: 13, bulldog: 34, tempest: 17,
   vector: 15, mmg: 20, asmg9: 16, crossbow: 100, flamethrower: 10,
-  grenade_launcher: 90, railgun: 200, minigun: 18, chain_gun: 22, javelin_launcher: 90,
+  grenade_launcher: 90, railgun: 200, minigun: 18, chain_gun: 25, javelin_launcher: 90,
   freeze_gun: 13, boombow: 50,
   // Secondaries
   revolver: 83, flare: 85, pistol: 20, shorty: 30, cycler: 8,
@@ -2533,7 +2533,7 @@ event_horizon: 75,
   // 🔥 Molotov burn ticks
   molotov_burn: 10, molotov_fire: 5,
   // 🚀 Rocket launchers + area splash
-  rpg: 120, bazooka: 140, rpg_splash: 70, bazooka_splash: 85, javelin_launcher_splash: 70,
+  rpg: 180, bazooka: 140, rpg_splash: 70, bazooka_splash: 85, javelin_launcher_splash: 70,
   // 💣 launcher area splash — mirrors the client table (60% of the direct hit)
   grenade_launcher_splash: 54, gravity_launcher_splash: 45, potato_cannon_splash: 36, mortar_rifle_splash: 51, firework_launcher_splash: 30, shockwave_launcher_splash: 29, storm_cannon_splash: 42, pinball_launcher_splash: 36, nebula_mortar_splash: 66,
   // 🪖 M4A1
