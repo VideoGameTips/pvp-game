@@ -109,7 +109,7 @@ const WEAPONS = [
     headshotMult: 1,   // (a splat is a splat: a head hit does the same 60)
     auto: true,  pellets: 1, spread: 0.018, adsZoom: 52, bulletSpeed: 50, noReload: false,
     randomBulletColor: true, bulletSize: 0.2,
-    visionHit: { color: 'rgba(255,68,255,0.30)', blur: 4, duration: 1500 }, // splat on the lens
+    visionHit: { duration: 3000 }, // a splotch of paint left on the screen
     ability: { name: 'Splat Bomb', cd: 5000, desc: 'Launch a paint bomb · explodes on impact · 4m AOE', type: 'throwbomb', radius: 4, color: 0xff44ff, noADS: true },
   },
   {
@@ -69442,24 +69442,44 @@ function flashScreen(cssColor, durationMs) {
   setTimeout(() => div.remove(), durationMs + 60);
 }
 
-// Weapon-specific vision impairment on getting hit (paintball splatter, and
-// anything else that opts in via a `visionHit: {color, blur, duration}` field) —
-// distinct from flashDamageScreen's plain red vignette, which still also fires.
+// 🎨 Getting hit by paint (any weapon with a `visionHit: {duration}` field) leaves a splotch on your screen: its own shape, colour, size and place each time.
+// It sits there, then fades over the last third. At most eight at once, so a whole magazine cannot black you out.
+function _paintSplotchSvg(colour, random = Math.random) {
+  const TAU = Math.PI * 2, at = (r, a) => `${(100 + Math.cos(a) * r).toFixed(1)} ${(100 + Math.sin(a) * r).toFixed(1)}`;
+  const points = 11 + Math.floor(random() * 6), step = TAU / points;
+  let d = `M ${at(40, 0)}`, dots = '';
+  for (let i = 0; i < points; i++) {                                                     // the body: tongues of paint thrown out between shallow bays
+    const a = i * step, reach = 48 + random() * 30;
+    d += ` Q ${at(reach, a + step * .2)} ${at(reach * .92, a + step * .5)} Q ${at(reach * .8, a + step * .72)} ${at(36 + random() * 10, a + step)}`;
+    if (random() < .55) dots += `<circle cx="${at(reach + 8 + random() * 12, a + step * .5).replace(' ', '" cy="')}" r="${(2.5 + random() * 5).toFixed(1)}"/>`;
+  }
+  for (let i = 1 + Math.floor(random() * 3); i > 0; i--) {                                // and a drip or two running down
+    const x = 70 + random() * 60, w = 5 + random() * 6, long = 30 + random() * 45;
+    dots += `<rect x="${(x - w / 2).toFixed(1)}" y="110" width="${w.toFixed(1)}" height="${long.toFixed(1)}" rx="${(w / 2).toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${(110 + long).toFixed(1)}" r="${(w * .7).toFixed(1)}"/>`;
+  }
+  return `<svg viewBox="-10 -10 220 220" width="100%" height="100%" fill="${colour}"><path d="${d} Z"/>${dots}<ellipse cx="82" cy="78" rx="12" ry="7" fill="#fff" opacity=".28"/></svg>`;
+}
 function applyVisionHitEffect(vfx) {
   const fx = gameplaySettingMult('screenFx');
   if (fx <= 0 || !vfx) return;
-  const dur = vfx.duration || 1200;
-  const blur = (vfx.blur ?? 3) * fx;
+  const dur = vfx.duration || 3000, fade = Math.round(dur / 3);
+  const old = document.querySelectorAll('.paint-splat');
+  if (old.length >= 8) old[0].remove();
+  const colour = '#' + PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)].toString(16).padStart(6, '0');
+  const size = 22 + Math.random() * 18;                                                   // in vmin
   const div = document.createElement('div');
+  div.className = 'paint-splat';
   div.style.cssText = [
-    'position:fixed', 'inset:0', 'pointer-events:none', 'z-index:1001',
-    `background:${vfx.color || 'rgba(200,60,200,0.30)'}`,
-    `backdrop-filter:blur(${blur}px)`, `-webkit-backdrop-filter:blur(${blur}px)`,
-    `transition:opacity ${dur}ms ease-out`,
+    'position:fixed', 'pointer-events:none', 'z-index:1001',
+    `width:${size}vmin`, `height:${size}vmin`,
+    `left:${12 + Math.random() * 76}%`, `top:${12 + Math.random() * 70}%`,
+    `transform:translate(-50%,-50%) rotate(${Math.round(Math.random() * 50 - 25)}deg)`,   // (only a little: the drips have to keep running downwards)
+    `transition:opacity ${fade}ms ease-in`,
   ].join(';');
-  div.style.opacity = '1';
+  div.style.opacity = String(Math.min(1, .93 * fx));
+  div.innerHTML = _paintSplotchSvg(colour);
   document.body.appendChild(div);
-  requestAnimationFrame(() => requestAnimationFrame(() => { div.style.opacity = '0'; }));
+  setTimeout(() => { div.style.opacity = '0'; }, dur - fade);
   setTimeout(() => div.remove(), dur + 80);
 }
 function flashDamageScreen(amount = 20) {
