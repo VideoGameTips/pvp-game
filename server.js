@@ -3602,6 +3602,14 @@ io.on('connection', (socket) => {
   });
 
   // ☢️ The whole match sees a Tactical Nuke. The dropper's client deals the hits; this only tells everybody else where the cloud goes up.
+  socket.on('heliState', data => {                       // 🚁 admin gunship: the others draw a helicopter round its pilot
+    const p = players[socket.id];
+    if (!p || !p.matchId || p.matchId === 'lobby' || !data || !users[p.account]?.isAdmin) return;
+    if (data.on === true && Date.now() - (p._heliAt || 0) < 500) return;
+    p._heliAt = Date.now();
+    emitToMatchExcept(p.matchId, socket.id, 'heliState', { id: socket.id, on: data.on === true });
+  });
+
   socket.on('tacNuke', data => {
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === 'lobby' || p.matchId === HUB_MATCH || !data) return;

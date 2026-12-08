@@ -62559,7 +62559,7 @@ document.addEventListener('keydown', e => {
     tryEnterMortar();
   }
   // F = enter/exit a vehicle (BR arena) or pilot a mortar
-  if (e.code==='KeyF' && !nearTrashcan && !isDead && activeMapName === 'br_arena' && !e.repeat) {
+  if (e.code==='KeyF' && !nearTrashcan && !isDead && (activeMapName === 'br_arena' || pilotedVehicle?.type === 'gunship') && !e.repeat) {
     e.preventDefault();
     if (pilotedVehicle) { exitVehicle(); }
     else if (pilotedMortar) { exitMortar(); }
@@ -85222,6 +85222,7 @@ function tryEnterVehicle() {
 }
 function exitVehicle() {
   if (!pilotedVehicle) return;
+  if (pilotedVehicle.type === 'gunship') dismissGunship(pilotedVehicle);
   pilotedVehicle.pilotedBy = null;
   pilotedVehicle = null;
 }
@@ -85229,6 +85230,7 @@ function updateVehiclePiloting(dt) {
   if (!pilotedVehicle) return;
   window._mobileJump = false; // a JUMP tap flies the helicopter up; it must not leave a jump queued for later
   const v = pilotedVehicle;
+  if (v.type === 'gunship') { updateGunship(v, dt); return; }
   if (v.hp <= 0) { exitVehicle(); return; }
   // Steering / throttle: A/D and W/S, or the touch stick (#23) — up drives forward, sideways turns
   const joy = a => (joyActive && Math.abs(a) > 0.15 ? a : 0);
@@ -85265,12 +85267,206 @@ function updateVehiclePiloting(dt) {
 function fireVehicleGun() {
   if (!pilotedVehicle) return;
   const v = pilotedVehicle;
+  if (v.type === 'gunship') { v.trigger = true; return; }     // held, not clicked: updateGunship does the firing
   const now = Date.now();
   if (now - (v.lastShot || 0) < (v.gunFireRate || 200)) return;
   v.lastShot = now;
   const origin = new THREE.Vector3(v.x, (v.y || 0) + 1.2, v.z);
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
   spawnLocalBullet(origin, dir, `veh_${v.type}_${now}`, true, 180, 0xffaa44, 0.05, 'jeep_gun');
+}
+
+// ── 🚁 Admin gunship: a helicopter with a GAU-19 under each wing, 999 rounds apiece ───────────────────────────────────
+// Called from the admin panel on any map. It turns with your look (so the guns are always in front), WASD slides it
+// about, Space / Ctrl climb and drop, hold fire for both guns (they take turns). The others in the match get
+// 'heliState' and draw a helicopter round the pilot; the pilot's position is already on the wire.
+const GUNSHIP = { ammo: 999, interval: 25, speed: 22, climb: 12, top: 45, eye: 1.4, rearmMs: 4000 };   // 25 ms between rounds = 20 a second per gun
+let _gunshipShot = 0;
+function buildGunshipMesh() {
+  const g = new THREE.Group(); g.name = 'gunship';
+  const body = new THREE.Group(); g.add(body);                   // everything the pilot sits inside (hidden from them)
+  const box = (parent, color, w, h, d, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+    m.position.set(x, y, z); parent.add(m); return m;
+  };
+  const olive = 0x46553a, dark = 0x20251f, steel = 0x5c646a, glass = 0x35586c;
+  // Forward is -z, so the tail goes out along +z
+  box(body, olive, 1.8, 1.3, 2.8, 0, 1.35, 0.2);                 // cabin
+  box(body, olive, 1.4, 0.8, 1.0, 0, 1.1, -1.7);                 // nose
+  box(body, glass, 1.3, 0.6, 0.9, 0, 1.7, -1.45).rotation.x = 0.45;
+  for (const sx of [-0.92, 0.92]) box(body, glass, 0.04, 0.5, 1.2, sx, 1.65, -0.2);
+  box(body, olive, 0.45, 0.5, 3.2, 0, 1.6, 3.1);                 // tail boom
+  box(body, 0xd0a72e, 0.47, 0.52, 0.2, 0, 1.6, 3.9);
+  box(body, olive, 0.12, 1.2, 0.6, 0, 2.1, 4.6);                 // fin
+  box(body, olive, 1.5, 0.08, 0.45, 0, 1.7, 4.2);                // tailplane
+  box(body, dark, 1.0, 0.35, 1.5, 0, 2.15, 0.3);                 // engines
+  box(body, dark, 0.18, 0.45, 0.18, 0, 2.5, 0.2);                // mast
+  for (const sx of [-0.85, 0.85]) {
+    box(body, dark, 0.1, 0.1, 3.0, sx, 0.08, 0);                 // skids
+    for (const sz of [-0.8, 0.9]) box(body, dark, 0.08, 0.65, 0.08, sx * 0.94, 0.42, sz);
+  }
+  const rotor = new THREE.Group(); rotor.position.set(0, 2.76, 0.2); g.add(rotor);
+  box(rotor, dark, 7.4, 0.05, 0.3, 0, 0, 0); box(rotor, dark, 0.3, 0.05, 7.4, 0, 0, 0);
+  const tailRotor = new THREE.Group(); tailRotor.position.set(0.14, 2.1, 4.65); g.add(tailRotor);
+  box(tailRotor, dark, 0.05, 1.4, 0.14, 0, 0, 0); box(tailRotor, dark, 0.05, 0.14, 1.4, 0, 0, 0);
+  const guns = [-1, 1].map(side => {
+    box(g, olive, 0.9, 0.12, 0.6, side * 1.25, 0.95, -0.5);      // stub wing
+    box(g, dark, 0.14, 0.3, 0.3, side * 1.55, 0.82, -0.55);      // pylon
+    const pivot = new THREE.Group(); pivot.position.set(side * 1.55, 0.68, -0.65); g.add(pivot);
+    box(pivot, steel, 0.3, 0.3, 0.75, 0, 0, 0);                  // GAU-19 receiver
+    box(pivot, dark, 0.34, 0.1, 0.3, 0, 0.18, 0.1);
+    box(pivot, 0x4d5a34, 0.26, 0.28, 0.42, side * 0.28, -0.04, 0.12);   // ammo can, outboard
+    box(pivot, 0xd0a72e, 0.265, 0.06, 0.425, side * 0.28, 0.04, 0.12);
+    const spin = new THREE.Group(); spin.position.z = -0.9; pivot.add(spin);
+    for (let i = 0; i < 3; i++) {                                // its three barrels
+      const a = i * Math.PI * 2 / 3;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 1.15, 8), new THREE.MeshLambertMaterial({ color: dark }));
+      b.rotation.x = Math.PI / 2; b.position.set(Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0); spin.add(b);
+    }
+    box(spin, steel, 0.22, 0.22, 0.07, 0, 0, -0.45); box(spin, steel, 0.22, 0.22, 0.07, 0, 0, 0.15);
+    const flash = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), new THREE.MeshBasicMaterial({ color: 0xffc24a }));
+    flash.position.z = -1.62; flash.scale.z = 2.2; flash.visible = false; pivot.add(flash);
+    const muzzle = new THREE.Object3D(); muzzle.position.z = -1.55; pivot.add(muzzle);
+    return { pivot, spin, flash, muzzle, flashFor: 0 };
+  });
+  g.userData = { body, rotor, tailRotor, guns };
+  return g;
+}
+function removeGunshipMesh(mesh) {
+  scene.remove(mesh);
+  mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+}
+function gunshipHud(v) {
+  let el = document.getElementById('gunship-hud');
+  if (!v) { if (el) el.style.display = 'none'; return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'gunship-hud';
+    el.style.cssText = 'position:fixed;bottom:130px;left:50%;transform:translateX(-50%);z-index:80;pointer-events:none;white-space:nowrap;'
+      + 'color:#ffcc66;font-family:"Courier New",monospace;font-size:18px;font-weight:bold;letter-spacing:2px;'
+      + 'background:rgba(0,0,0,0.6);padding:6px 16px;border:2px solid #ffcc66;border-radius:6px;';
+    document.body.appendChild(el);
+  }
+  const text = v.rearmAt ? '🚁 REARMING…' : `🚁 L ${v.ammo[0]} · R ${v.ammo[1]}`;
+  if (el._text !== text) { el._text = text; el.textContent = text; }
+  el.style.display = 'block';
+}
+function callGunship() {
+  if (!currentUser?.isAdmin) return;
+  if (pilotedVehicle?.type === 'gunship') { exitVehicle(); return; }
+  if (!gameStarted || isDead) { showAnnouncement('🚁 NO HELICOPTER', 'Get into a match first', '#ff8866', 1800); return; }
+  if (pilotedMortar) exitMortar();
+  exitVehicle();
+  const mesh = buildGunshipMesh(); scene.add(mesh);
+  mesh.userData.body.visible = false;
+  pilotedVehicle = { type: 'gunship', mesh, x: camera.position.x, y: Math.max(0, camera.position.y - PLAYER_EYE_HEIGHT) + 2, z: camera.position.z,
+    rotY: euler.y, hp: 1, maxHp: 1, pilotedBy: 'player', mapName: activeMapName,
+    ammo: [GUNSHIP.ammo, GUNSHIP.ammo], gun: 0, acc: 0, trigger: false, rearmAt: 0, sentAt: 0 };
+  shooting = false;
+  showAnnouncement('🚁 ATTACK HELICOPTER', isTouchUI() ? 'Hold FIRE for both guns · stick to fly · JUMP up · CROUCH down · EXIT to leave'
+    : 'Hold click for both guns · WASD fly · Space up · Ctrl down · F exit', '#ffcc66', 3200);
+}
+function dismissGunship(v) {
+  v.trigger = false;
+  removeGunshipMesh(v.mesh);
+  gunshipHud(null);
+  if (!inLobby) socket.emit('heliState', { on: false });
+}
+function fireGunshipRound(v) {
+  let side = v.gun ^= 1;
+  if (v.ammo[side] <= 0) side ^= 1;
+  if (v.ammo[side] <= 0) { v.rearmAt = performance.now() + GUNSHIP.rearmMs; return; }
+  if (!adminInfiniteAmmoActive()) v.ammo[side]--;
+  const gun = v.mesh.userData.guns[side];
+  const origin = gun.muzzle.getWorldPosition(new THREE.Vector3());
+  // The two guns cross on whatever is under the crosshair, near or far
+  const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  let reach = 40;
+  const to = new THREE.Vector3();
+  let best = Infinity;
+  for (const m of Object.values(remoteMeshes)) {
+    if (!m.visible) continue;
+    to.copy(m.position); to.y += 1.1; to.sub(camera.position);
+    const along = to.dot(look);
+    if (along > 2 && along < best && to.lengthSq() - along * along < 2.25) best = along;
+  }
+  if (best < Infinity) reach = best;
+  const dir = look.multiplyScalar(reach).add(camera.position).sub(origin).normalize();
+  dir.x += (Math.random() - 0.5) * 0.012; dir.y += (Math.random() - 0.5) * 0.012; dir.z += (Math.random() - 0.5) * 0.012;
+  dir.normalize();
+  spawnLocalBullet(origin, dir, `local_${myId}_gunship_${Date.now()}_${_gunshipShot++}`, true, 180, 0xffaa22, 0.06, 'gau19');
+  if (!inLobby) socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'gau19' });
+  if (_gunshipShot % 3 === 0) playWeaponSound('gau19');
+  gun.flash.visible = true; gun.flash.rotation.z = Math.random() * 3; gun.flashFor = 0.035;
+}
+function updateGunship(v, dt) {
+  if (isDead || !gameStarted || v.mapName !== activeMapName) { exitVehicle(); return; }
+  const joy = a => (joyActive && Math.abs(a) > 0.15 ? a : 0);
+  const clamp1 = x => Math.max(-1, Math.min(1, x));
+  const fwd = clamp1((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0) - joy(joyDir.y));
+  const side = clamp1((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + joy(joyDir.x));
+  v.rotY = euler.y;
+  const sin = Math.sin(v.rotY), cos = Math.cos(v.rotY);
+  v.x += (-sin * fwd + cos * side) * GUNSHIP.speed * dt;
+  v.z += (-cos * fwd - sin * side) * GUNSHIP.speed * dt;
+  const bounds = MAP_BOUNDS[activeMapName];
+  const hx = (bounds?.halfX || 60) - 1, hz = (bounds?.halfZ || 60) - 1;
+  v.x = Math.max(-hx, Math.min(hx, v.x));
+  v.z = Math.max(-hz, Math.min(hz, v.z));
+  if (keys['Space'] || window._mobileUp) v.y += GUNSHIP.climb * dt;
+  if (keys['ControlLeft'] || keys['ControlRight'] || keys['ShiftLeft'] || window._mobileCrouch) v.y -= GUNSHIP.climb * dt;
+  const floor = Math.max(0, getGroundEyeY(v.x, v.z, v.y + GUNSHIP.eye) - PLAYER_EYE_HEIGHT);
+  v.y = Math.max(floor, Math.min(GUNSHIP.top, v.y));
+  v.mesh.position.set(v.x, v.y, v.z);
+  v.mesh.rotation.y = v.rotY;
+  camera.position.set(v.x, v.y + GUNSHIP.eye, v.z);
+  const parts = v.mesh.userData;
+  parts.rotor.rotation.y += 25 * dt;
+  parts.tailRotor.rotation.x += 25 * dt;
+  const pitch = Math.max(-0.9, Math.min(0.6, euler.x));
+  for (const gun of parts.guns) {
+    gun.pivot.rotation.x = pitch;
+    if (v.trigger && !v.rearmAt) gun.spin.rotation.z += 30 * dt;
+    if (gun.flashFor > 0 && (gun.flashFor -= dt) <= 0) gun.flash.visible = false;
+  }
+  v.mesh.updateMatrixWorld(true);
+  const now = performance.now();
+  if (v.rearmAt && now >= v.rearmAt) { v.rearmAt = 0; v.ammo = [GUNSHIP.ammo, GUNSHIP.ammo]; }
+  if (v.trigger && !v.rearmAt) {
+    v.acc += dt * 1000;
+    for (let n = 0; n < 3 && v.acc >= GUNSHIP.interval && !v.rearmAt; n++) { v.acc -= GUNSHIP.interval; fireGunshipRound(v); }
+    v.acc = Math.min(v.acc, GUNSHIP.interval * 2);
+  } else v.acc = GUNSHIP.interval;
+  gunshipHud(v);
+  if (!inLobby && now - v.sentAt > 1500) { v.sentAt = now; socket.emit('heliState', { on: true }); }   // repeated, so late joiners see it too
+}
+function releaseGunshipTrigger() { if (pilotedVehicle?.type === 'gunship') pilotedVehicle.trigger = false; }
+document.addEventListener('mouseup', e => { if (e.button === 0) releaseGunshipTrigger(); }, true);
+for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e => { if (e.target?.id === 'btn-fire') releaseGunshipTrigger(); }, true);
+window.addEventListener('blur', releaseGunshipTrigger);
+// Other people's gunships
+const remoteGunships = {};
+function removeRemoteGunship(id) {
+  if (!remoteGunships[id]) return;
+  removeGunshipMesh(remoteGunships[id].mesh);
+  delete remoteGunships[id];
+}
+socket.on('heliState', data => {
+  if (!data?.id) return;
+  if (!data.on) { removeRemoteGunship(data.id); return; }
+  if (!remoteGunships[data.id]) { const mesh = buildGunshipMesh(); mesh.visible = false; scene.add(mesh); remoteGunships[data.id] = { mesh }; }
+  remoteGunships[data.id].seen = performance.now();
+});
+function updateRemoteGunships(dt) {
+  for (const id in remoteGunships) {
+    const h = remoteGunships[id], body = remoteMeshes[id], p = players[id];
+    if (!body || !p || p.dead || performance.now() - h.seen > 5000) { removeRemoteGunship(id); continue; }
+    h.mesh.visible = body.visible;
+    h.mesh.position.set(body.position.x, body.position.y + 1.6 - GUNSHIP.eye, body.position.z);
+    h.mesh.rotation.y = p.rotY || 0;
+    h.mesh.userData.rotor.rotation.y += 25 * dt;
+    h.mesh.userData.tailRotor.rotation.x += 25 * dt;
+    for (const gun of h.mesh.userData.guns) gun.pivot.rotation.x = Math.max(-0.9, Math.min(0.6, p.rotX || 0));
+  }
 }
 
 // ── Mortar piloting (trench map) ──────────────────────────────────────────
@@ -94551,7 +94747,7 @@ function spawnGameBots() {
   }
   airportLightLevel = 1.0;
   if (pilotedMortar) { pilotedMortar.pilotedBy = null; pilotedMortar = null; }
-  if (pilotedVehicle) { pilotedVehicle.pilotedBy = null; pilotedVehicle = null; }
+  if (pilotedVehicle) exitVehicle();
   const mp = document.getElementById('mortar-prompt'); if (mp) mp.style.display = 'none';
   const vp = document.getElementById('vehicle-prompt'); if (vp) vp.style.display = 'none';
   // ──────────────────────────────────────────────────────────────────────────
@@ -98456,6 +98652,7 @@ function loop() {
   safeLoopStep('killcam', () => updateKillcam(performance.now()));
   safeLoopStep('vehicle-prompt', () => updateVehiclePrompt());// vehicle pickup prompt (BR arena)
   safeLoopStep('vehicle-piloting', () => updateVehiclePiloting(dt)); // move + sync vehicle while piloted
+  safeLoopStep('remote-gunships', () => updateRemoteGunships(dt));
   safeLoopStep('shock', () => updateShock());                     // a shocked crosshair jitters
   safeLoopStep('mosquito', () => updateMosquito(dt));
   safeLoopStep('volt', () => updateVolt());                       // the Volt Arc's bolts and its lock ring
@@ -98597,7 +98794,7 @@ function loop() {
   safeLoopStep('lobby-case', () => { if (window.PVP_LOBBY_CASE?.tick(dt)) viewCamera = camera; });
   safeLoopStep('stealth-laser', () => window.PVE_STEALTH?.update(weaponModels[currentWeaponIdx], viewCamera === camera && !SOCIAL_VIEW.mode && !THEATER.active));
   if (!THEATER.active) {
-    const hidden = viewCamera !== camera ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
+    const hidden = viewCamera !== camera || pilotedVehicle?.type === 'gunship' ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
     hidden.forEach(o => { o.visible = false; });
     try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
     try { renderer.render(scene, viewCamera); }
@@ -103945,6 +104142,7 @@ function openAdminPanel() {
     <div style="border-bottom:1px solid #444;margin:10px 0 6px;"></div>
     <div style="font-size:10px;color:#888;letter-spacing:2px;margin-bottom:6px;">INSTANT ACTIONS</div>
     <button data-action="nuke"     style="width:100%;padding:8px;margin-bottom:4px;background:#661111;color:#fff;border:1px solid #ff4444;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">💀 NUKE EVERYBODY</button>
+    <button data-action="heli"     style="width:100%;padding:8px;margin-bottom:4px;background:#2f3d1f;color:#ffcc66;border:1px solid #ffcc66;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🚁 CALL HELICOPTER</button>
     <button data-action="heal"     style="width:100%;padding:8px;margin-bottom:4px;background:#116611;color:#fff;border:1px solid #44ff44;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">❤️ FULL HEAL</button>
     <button data-action="ammo"     style="width:100%;padding:8px;margin-bottom:4px;background:#222288;color:#fff;border:1px solid #88aaff;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">📦 REFILL AMMO</button>
     <button data-action="endRound" style="width:100%;padding:8px;margin-bottom:4px;background:#444411;color:#ffcc44;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🏁 INSTANT WIN ROUND</button>
@@ -103975,6 +104173,7 @@ function adminAction(act) {
   if (!currentUser?.isAdmin) return;
   switch (act) {
     case 'pixelizer': openSkinPixelizer(); break;
+    case 'heli': closeAdminPanel(); callGunship(); requestPointerLockSafe(); break;
     case 'wrapQueue': openWrapQueue(); break;
     case 'nuke': {
       // Kill all bots instantly via emitHit with insane damage
