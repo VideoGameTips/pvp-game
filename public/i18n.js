@@ -799,7 +799,7 @@
     '💣 CLAYMORE ARMED': '💣 阔剑地雷已布设', 'Front-facing trap': '朝前的陷阱',
     '🛰️ PREDATOR UAV': '🛰️ 捕食者无人机', '{n}s · enemies revealed': '{n} 秒 · 敌人全部现形',
     '📦 CARE PACKAGE': '📦 空投补给', 'Walk to the box for a random buff': '走到箱子旁边拿随机增益',
-    '☢️ TACTICAL NUKE INBOUND': '☢️ 战术核弹来袭',
+    '☢️ TACTICAL NUKE INBOUND': '☢️ 战术核弹来袭', '{n}s · ∞ radius': '{n} 秒 · 无限范围',
     'NANO SHIELD': '纳米护盾',
     'BOUNCE PAD': '弹跳板', 'Launches up at {n} m/s': '以每秒 {n} 米的速度弹起',
     '👑 THE CHAOS EMPEROR': '👑 混沌皇帝', 'Traffic Cone Republic salutes you': '雪糕筒共和国向你致敬',

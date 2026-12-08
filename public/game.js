@@ -1609,7 +1609,7 @@ const SUPPORT_ITEMS = [
   { id: 'thermite', name: 'Thermite Charge', type: 'Admin · Burn Zone', uses: 2, damage: 8, cooldown: 1000, bulletSpeed: 36, bulletColor: 0xff8822, bulletSize: 0.11, burnDps: 8, burnDur: 12000, burnRadius: 3.5, adminItem: true },
   { id: 'predator_uav', name: 'Predator UAV', type: 'Admin · Recon', uses: 1, cooldown: 2000, uavDur: 10000, adminItem: true },
   { id: 'care_package', name: 'Care Package', type: 'Admin · Random Drop', uses: 1, cooldown: 1500, adminItem: true },
-  { id: 'tac_nuke', name: 'Tactical Nuke', type: 'Admin · End the Match', uses: 1, damage: 500, cooldown: 3000, nukeRadius: 25, nukeDelay: 5000, adminItem: true },
+  { id: 'tac_nuke', name: 'Tactical Nuke', type: 'Admin · End the Match', uses: 1, damage: 500, cooldown: 3000, nukeRadius: 25, nukeEverywhere: true, nukeDelay: 5000, adminItem: true },   // (nukeEverywhere: the blast has no radius; nukeRadius only ranks it)
   { id: 'satchel', name: 'Satchel Charge', type: 'Remote Explosive', uses: 3, damage: 140, radius: 6, cooldown: 900, playerOnly: true,   // three charges, three out at a time (it was five, then two; server.js holds the same cap)
     ability: { name: 'Detonate', type: 'satchel_detonate', cd: 0 } },
   // The Freeze Ray used to be a secondary. It is a utility now: one shot (32 m), a hit freezes them for 3 s (server: freezeRayHit),
@@ -71111,6 +71111,9 @@ function detonateSatchels() {
   updateAmmoHUD(); return true;
 }
 
+socket.on('tacNuke', data => {                                            // somebody else's Tactical Nuke: the warning and the cloud (the hits come from them)
+  if (!inLobby && data && Number.isFinite(data.x) && Number.isFinite(data.z)) warnTacNuke(data.x, data.z, Number(data.delay) || 5000);
+});
 socket.on('satchelEvent', data => {
   if (!gameStarted || !data || data.ownerId === myId) return;
   if (data.action === 'throw') spawnSatchel(data, data.ownerId);
@@ -85628,23 +85631,83 @@ function dropCarePackage(item) {
   showAnnouncement('📦 CARE PACKAGE', 'Walk to the box for a random buff', '#88ff88', 1400);
 }
 function dropTacNuke(item) {
-  // Big delayed AOE wipes most of the arena
+  // The blast reaches everywhere, so where it lands is only where you watch it from: where you are looking, but never so close that you are standing in the cloud
   const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
-  const t = -camera.position.y / (fwd.y || -1);
-  const tx = camera.position.x + fwd.x * Math.max(2, Math.min(40, t));
-  const tz = camera.position.z + fwd.z * Math.max(2, Math.min(40, t));
-  // Big warning ring on the ground
-  const ringGeo = new THREE.RingGeometry((item.nukeRadius || 25) * 0.95, (item.nukeRadius || 25), 32);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
-  const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = -Math.PI/2; ring.position.set(tx, 0.05, tz);
+  const reach = fwd.y < -0.02 ? -camera.position.y / fwd.y : 70;
+  const flat = Math.hypot(fwd.x, fwd.z) || 1, away = Math.max(45, Math.min(70, reach));
+  const tx = camera.position.x + fwd.x / flat * away;
+  const tz = camera.position.z + fwd.z / flat * away;
+  const delay = item.nukeDelay || 5000;
+  warnTacNuke(tx, tz, delay, item.damage || 500);
+  if (!inLobby) socket.emit('tacNuke', { x: tx, z: tz, delay });           // everybody in the match sees it coming, and sees it go up
+}
+// The marker, the warning and the countdown. `damage` is only given on the screen of whoever dropped it: that one deals the hits.
+function warnTacNuke(x, z, delay, damage = 0) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6, 48), new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+  ring.rotation.x = -Math.PI/2; ring.position.set(x, 0.05, z);
   scene.add(ring);
-  orbitalMarkers.push({
-    mesh: ring, x: tx, z: tz, fireAt: Date.now() + (item.nukeDelay || 5000),
-    damage: item.damage || 500, radius: item.nukeRadius || 25,
-  });
-  showAnnouncement('☢️ TACTICAL NUKE INBOUND', `${(item.nukeDelay || 5000)/1000}s · ${item.nukeRadius || 25}m AOE`, '#ff2200', 2200);
+  orbitalMarkers.push({ mesh: ring, x, z, fireAt: Date.now() + delay, damage, radius: 6, nuke: true });
+  showAnnouncement('☢️ TACTICAL NUKE INBOUND', `${delay/1000}s · ∞ radius`, '#ff2200', 2200);
   flashScreen('rgba(255,30,0,0.25)', 600);
+}
+// ☢️ It goes off: white-out, the cloud, and every enemy on the map, however far and whatever is in the way. You and your team are spared.
+function detonateTacNuke(o) {
+  spawnTacNukeCloud(o.x, o.z);
+  flashScreen('rgba(255,250,225,0.96)', 1500);
+  for (const [wait, volume] of [[0, 2], [220, 1.5], [520, 1]]) setTimeout(() => playSoundEvent('explosion', { volume, minGap: 0 }), wait);
+  if (!o.damage) return;
+  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
+    if (pid === myId || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    const at = mesh.position.clone(); at.y += 1;
+    const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
+    if (dummy) handleDummyHit(dummy, mesh, { weaponId: 'tac_nuke', damage: o.damage }, at);
+    else emitHit(pid, `nuke_${myId}_${o.fireAt}_${pid}`, 'tac_nuke', at);
+  }
+}
+// The cloud: a fireball, a shockwave racing along the ground, then a stem and a rolling cap climbing about 45 m and cooling from fire to smoke. Gone after 11 s.
+function spawnTacNukeCloud(x, z) {
+  const group = new THREE.Group(); group.position.set(x, 0, z); group.name = 'tacNukeCloud'; scene.add(group);
+  const geo = new THREE.IcosahedronGeometry(1, 1), TAU = Math.PI * 2, between = (a, b) => a + Math.random() * (b - a);
+  const smoke = () => new THREE.MeshLambertMaterial({ color: 0x331a00, emissive: 0xffbb44, flatShading: true, transparent: true, fog: false });
+  // three shades so the lumps read against each other: [material, its glow while hot, its glow later, its colour once it is smoke]
+  const shades = [[smoke(), 0xffd36a, 0x4a1c0c, 0x8d8078], [smoke(), 0xff8a2a, 0x2c0f08, 0x6a5d57], [smoke(), 0xd9531c, 0x160c08, 0x4c423e]];
+  const puffs = [];
+  const puff = (shade, kind, a, u, size) => { const mesh = new THREE.Mesh(geo, shades[shade][0]); mesh.rotation.set(between(0, TAU), between(0, TAU), between(0, TAU)); group.add(mesh); puffs.push({ mesh, kind, a, u, size }); };
+  for (let i = 0; i < 90; i++) puff(i % 3, 'cap', i * 2.39996, between(0, TAU), between(3.2, 4.8));      // the ring that rolls over on itself
+  for (let i = 0; i < 18; i++) puff(i % 2, 'crown', i * 2.39996, i / 18, between(4, 6));
+  for (let i = 0; i < 40; i++) puff(1 + i % 2, 'stem', i * 2.39996, i / 40, between(2.3, 3.2));
+  for (let i = 0; i < 34; i++) puff(2, 'base', i / 34 * TAU, between(0, 1), between(2.2, 4));
+  const fireball = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, fog: false, depthWrite: false })); group.add(fireball);
+  const shock = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 72), new THREE.MeshBasicMaterial({ color: 0xfff6e0, side: THREE.DoubleSide, transparent: true, fog: false, depthWrite: false }));
+  shock.rotation.x = -Math.PI / 2; shock.position.y = 0.4; group.add(shock);
+  const born = Date.now(), LIFE = 11, hot = new THREE.Color(), later = new THREE.Color();
+  const step = () => {
+    const t = (Date.now() - born) / 1000;
+    if (t >= LIFE || !group.parent) {
+      scene.remove(group); geo.dispose(); shock.geometry.dispose(); shock.material.dispose(); fireball.material.dispose();
+      for (const [m] of shades) m.dispose();
+      return;
+    }
+    const rise = 1 - Math.pow(1 - Math.min(1, t / 4.5), 3);
+    const capY = 5 + 30 * rise, capR = 3 + 10 * rise, tube = 2 + 5 * rise, grow = .4 + .6 * rise, roll = t * 1.5;
+    for (const q of puffs) {
+      if (q.kind === 'cap') { const turn = q.u - roll, r = capR + Math.cos(turn) * tube; q.mesh.position.set(Math.cos(q.a) * r, capY + Math.sin(turn) * tube * .75, Math.sin(q.a) * r); }   // up the middle, out over the top, down the rim
+      else if (q.kind === 'crown') { const r = Math.sqrt(q.u) * capR * .85; q.mesh.position.set(Math.cos(q.a) * r, capY + tube * (.95 - q.u * .55), Math.sin(q.a) * r); }
+      else if (q.kind === 'stem') { const flare = 1 + Math.pow(1 - q.u, 4) * 1.6 + Math.pow(q.u, 5) * 1.1, r = (1 + 1.6 * rise) * flare, a = q.a + t * .5; q.mesh.position.set(Math.cos(a) * r, q.u * capY, Math.sin(a) * r); }
+      else { const r = 3 + (13 + q.u * 9) * (1 - Math.exp(-t * 1.2)); q.mesh.position.set(Math.cos(q.a) * r, 1 + q.u * 1.8, Math.sin(q.a) * r); }
+      q.mesh.scale.setScalar(q.size * grow);
+    }
+    const cooled = Math.min(1, t / 5.5), fade = Math.min(1, (LIFE - t) / 3);
+    for (const [m, glow, ember, colour] of shades) {
+      m.emissive.copy(hot.setHex(glow)).lerp(later.setHex(ember), cooled);
+      m.color.setHex(0x331a00).lerp(later.setHex(colour), cooled);
+      m.opacity = fade;
+    }
+    fireball.scale.setScalar(3 + 15 * (1 - Math.exp(-t * 4))); fireball.position.y = 3 + t * 7; fireball.material.opacity = Math.max(0, 1 - t / 1.3); fireball.visible = t < 1.3;
+    shock.scale.setScalar(4 + t * 85); shock.material.opacity = Math.max(0, .85 - t * .5); shock.visible = t < 1.7;
+    requestAnimationFrame(step);
+  };
+  step();
 }
 
 function activateNanoShield(item) {
@@ -85687,6 +85750,7 @@ function updateP2WSystems(dt) {
     // Pulse the ring opacity for warning
     if (o.mesh.material) o.mesh.material.opacity = 0.4 + 0.4 * Math.sin(now * 0.012);
     if (now >= o.fireAt) {
+      if (o.nuke) { detonateTacNuke(o); scene.remove(o.mesh); orbitalMarkers.splice(i, 1); continue; }
       // Big visual flash + damage everyone in radius
       spawnAbilityAOEFX(new THREE.Vector3(o.x, 0.2, o.z), o.radius, 0xff2200);
       flashScreen('rgba(255,34,0,0.4)', 500);

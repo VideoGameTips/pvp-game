@@ -3601,6 +3601,15 @@ io.on('connection', (socket) => {
     });
   });
 
+  // ☢️ The whole match sees a Tactical Nuke. The dropper's client deals the hits; this only tells everybody else where the cloud goes up.
+  socket.on('tacNuke', data => {
+    const p = players[socket.id];
+    if (!p || !p.matchId || p.matchId === 'lobby' || p.matchId === HUB_MATCH || !data) return;
+    if (![data.x, data.z].every(v => Number.isFinite(v) && Math.abs(v) < 1000) || Date.now() - (p._nukeAt || 0) < 3000) return;
+    p._nukeAt = Date.now();
+    emitToMatchExcept(p.matchId, socket.id, 'tacNuke', { x: data.x, z: data.z, delay: Math.max(0, Math.min(10000, Number(data.delay) || 5000)), ownerId: socket.id });
+  });
+
   socket.on('satchelEvent', data => {
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === HUB_MATCH || !data) return;
