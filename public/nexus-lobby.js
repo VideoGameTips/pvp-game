@@ -1,7 +1,7 @@
 // 🔷 THE NEXUS: the home lobby, built from Andy's "Lobby Floor Plan" sheet. 120 x 80 studs (60 x 40 m), three floors:
 //   B1 Training Complex (y 0)   1F Central Hub (y 8, you arrive here)   2F Sky Deck (y 16, open to 1F through the atrium)
 // Ramps up both side walls (the south flight B1 -> 1F, the north flight 1F -> 2F) and two elevators. Every station opens something the game
-// really has. The map keeps the id 'lobby13', so everything the old lobby did (the shared hub room, visitors, duel pads, bins) still
+// really has. The map keeps the id 'lobby13', so everything the old lobby did (the shared hub room, visitors, duel pads) still
 // works. Sheet x -> game x, down the sheet -> +z. The sheet's 20-stud floors are 16 studs (8 m) here, so the ramps are walkable.
 (() => {
   'use strict';
@@ -311,9 +311,6 @@
       card.append(img, name, about); host.appendChild(card);
     }
   }
-  // the weapon bins stand by the loadout station
-  [[-12.2, 15.2], [-10.2, 16.4]].forEach(([x, z], i) => Object.assign(TRASHCAN_POSITIONS[i], { x, z }));
-  trashcanMeshes.forEach((m, i) => { const p = TRASHCAN_POSITIONS[Math.floor(i / (trashcanMeshes.length / TRASHCAN_POSITIONS.length))]; m.position.set(p.x, H + (m.geometry?.type === 'RingGeometry' ? .02 : 0), p.z); });
 
   G.userData.relight = () => { mapAmbient.intensity = .9; mapSkyFill.intensity = .85; mapSkyFill.color.setHex(0xdfeaff); mapSkyFill.groundColor.setHex(0x9aa0c0); sun.color.setHex(0xffffff); sun.intensity = .75; };
   _ap(ID, { fog: [90, 260], zen: 0x070b1c, fx: [], gusty: 0, snd: { hum: [70, 0.015] } });

@@ -71,7 +71,7 @@ FILES+=(rank-core.js ranked.js)
 FILES+=(raven-textures.js pixel-textures.js arena-character-textures.js)
 FILES+=(match-mvp.js match-mvp.css)
 FILES+=(damage-symbols.js damage-symbols.css)
-FILES+=(flame-rules.js flame-effects.js blackout-collection.js blackout-collection.css chronos-engine.js clockwork-requiem.js arsenal-remodels.js combat-visuals.js nightmare-ai.js collection-wraps.js impossible-skins.js impossible-round4.js impossible-round5.js hungry-garden.js)
+FILES+=(wrap-box.js lobby-menu.js lobby-menu.css flame-rules.js flame-effects.js blackout-collection.js blackout-collection.css chronos-engine.js clockwork-requiem.js arsenal-remodels.js combat-visuals.js nightmare-ai.js collection-wraps.js impossible-skins.js impossible-round4.js impossible-round5.js hungry-garden.js)
 
 echo "==> staging"
 rm -rf "$STAGE" "$ZIP"

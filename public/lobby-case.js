@@ -46,7 +46,7 @@
     if(inLobby && activeMapName===s.map) {
       camera.position.copy(s.position);camera.quaternion.copy(s.quaternion);camera.fov=s.fov;camera.updateProjectionMatrix();euler.copy(s.euler);
       for(const [o,visible]of s.held)o.visible=visible;
-      if(reopen){for(const [el,display]of s.panels)if(el.isConnected)el.style.display=display;openWeaponSkinsPanel();}
+      if(reopen){for(const [el,display]of s.panels)if(el.isConnected)el.style.display=display;const after=window.PVP_LOBBY_CASE.after;window.PVP_LOBBY_CASE.after=null;(after || openWeaponSkinsPanel)();}
     }
     for(const k of Object.keys(keys))keys[k]=false;
     shooting=false;
@@ -54,7 +54,7 @@
   function show(skinId,duplicate,caseId) {
     if(!inLobby)return false;
     if(state)finish(false);
-    const skin=skinDefById(skinId),def=skinCaseDef(caseId),accent=new THREE.Color(def.accent || '#88ccff'),rarity=colors[skin.rarity] || colors.basic;
+    const skin=typeof skinId==='object'?skinId:skinDefById(skinId),def=typeof caseId==='object'?caseId:skinCaseDef(caseId),accent=new THREE.Color(def.accent || '#88ccff'),rarity=colors[skin.rarity] || colors.basic;
     const root=new THREE.Group(),base=new THREE.Group(),lid=new THREE.Group();root.name='lobby-skin-case';root.add(base);
     const metal=new THREE.MeshStandardMaterial({color:0x303c48,metalness:.78,roughness:.29});
     const dark=new THREE.MeshStandardMaterial({color:0x111820,metalness:.42,roughness:.58});
@@ -96,13 +96,14 @@
     ui.style.cssText='position:fixed;inset:0;z-index:12000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:24px 16px max(24px,env(safe-area-inset-bottom));box-sizing:border-box;color:white;text-align:center;font-family:Arial,sans-serif;background:linear-gradient(#080e18aa,transparent 28%,transparent 60%,#080e18e8);';
     const heading=document.createElement('div');heading.textContent=def.name.toUpperCase();heading.style.cssText='font-size:16px;font-weight:700;text-shadow:0 2px 6px #000;';ui.appendChild(heading);
     const result=document.createElement('div');result.style.cssText='visibility:hidden;max-width:560px;';result.setAttribute('aria-live','polite');
-    const label=document.createElement('div');label.textContent=duplicate?'DUPLICATE': 'NEW SKIN';label.style.cssText='font-size:12px;color:#b9cad6;';
+    const label=document.createElement('div');label.textContent=duplicate?'DUPLICATE':(skin.newLabel || 'NEW SKIN');label.style.cssText='font-size:12px;color:#b9cad6;';
     const name=document.createElement('div');name.textContent=skin.name;name.style.cssText='font-size:26px;font-weight:700;margin:6px 0;color:#'+rarity.toString(16).padStart(6,'0');
     const rarityLabel=document.createElement('div');rarityLabel.textContent=(skin.rarity || 'basic').toUpperCase();rarityLabel.style.cssText='font-size:12px;margin-bottom:12px;color:#b9cad6;';
     result.append(label,name,rarityLabel);
     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:12px;justify-content:center;';
     const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='min-height:48px;min-width:112px;padding:10px 18px;border:1px solid #91aabd;border-radius:4px;background:#182733;color:white;font:700 14px Arial;cursor:pointer;';b.onclick=fn;return b;};
-    if(skin.weapon || skin.melee || skin.support || skin.skinFor)actions.appendChild(button('Equip',()=>{try{finish();equip(skin);openWeaponSkinsPanel();}catch(e){console.warn('[case equip]',e);}}));
+    if(skin.onEquip)actions.appendChild(button('Equip',()=>{try{skin.onEquip();finish();}catch(e){console.warn('[case equip]',e);}}));
+    else if(skin.weapon || skin.melee || skin.support || skin.skinFor)actions.appendChild(button('Equip',()=>{try{window.PVP_LOBBY_CASE.after=null;finish();equip(skin);openWeaponSkinsPanel();}catch(e){console.warn('[case equip]',e);}}));
     actions.appendChild(button('Collect',()=>finish()));result.appendChild(actions);ui.appendChild(result);
     const skip=button('Skip',()=>{if(state)state.elapsed=Math.max(state.elapsed,3.5);});skip.style.cssText+='position:absolute;right:16px;top:58px;min-width:64px;background:#111d28bb;';ui.appendChild(skip);
     ui.addEventListener('pointerdown',e=>e.stopPropagation());ui.addEventListener('click',e=>e.stopPropagation());

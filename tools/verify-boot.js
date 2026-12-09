@@ -3936,7 +3936,6 @@ if (ok && process.argv.includes('--lobby')) {
       check(!hit,'Duel staging area blocked: '+p.modeId+' '+side);
       check(reaches(1,c,.6),'Duel pad unreachable: '+p.modeId+' '+side);
     }
-    for(const p of TRASHCAN_POSITIONS)check(reaches(1,p,2),'Loadout station unreachable');
     check(LOBBY_SERVICES.length>=20,'The Nexus should offer its stations, found '+LOBBY_SERVICES.length);
     for(const p of LOBBY_SERVICES){
       const f=FLOORS.indexOf(p.y);
@@ -3967,7 +3966,7 @@ if (ok && process.argv.includes('--lobby')) {
     }finally{gameBots.length=0;gameBots.push(...savedBots);currentUser=savedUser;}
     return issues;
   })()`);
-  console.log('lobby checks: irregular perimeter, removed square corners, spawn clearance, walkable routes on all three floors to every station, duel pad and loadout bin');
+  console.log('lobby checks: irregular perimeter, removed square corners, spawn clearance, walkable routes on all three floors to every station, duel pad');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
@@ -4711,26 +4710,29 @@ if (ok && process.argv.includes('--sample')) {
 }
 
 if (ok && process.argv.includes('--bins')) {
-  // The weapon-swap trashcans are for the lobby: in a match they are not on the map and cannot be used, so nobody changes weapons mid-game.
+  // The weapon-swap trashcans stand in the Shooting Range: not in the lobby (it has the WEAPONS button), and never in a match.
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'game.js'), 'utf8');
   const out = vm.runInThisContext(`(() => {
     const issues = [];
-    const save = { started: gameStarted, lobby: inLobby, dead: isDead, pos: camera.position.clone(), near: nearTrashcan };
+    const save = { started: gameStarted, lobby: inLobby, dead: isDead, match, pos: camera.position.clone(), near: nearTrashcan };
     try {
       gameStarted = true; isDead = false; const p = TRASHCAN_POSITIONS[0];
       if (trashcanMeshes.length < TRASHCAN_POSITIONS.length * 2) issues.push('the bins and their glow rings should all be tracked: ' + trashcanMeshes.length);
       camera.position.set(p.x, 1.65, p.z);
-      inLobby = true; updateTrashcanProximity();
-      if (!nearTrashcan || trashcanMeshes.some(m => !m.visible)) issues.push('in the lobby the bins are there and you can use them');
-      inLobby = false; updateTrashcanProximity();
+      inLobby = false; match = { type: 'range' }; updateTrashcanProximity();
+      if (!nearTrashcan || trashcanMeshes.some(m => !m.visible)) issues.push('in the range the bins are there and you can use them');
+      inLobby = true; match = null; updateTrashcanProximity();
+      if (nearTrashcan || trashcanMeshes.some(m => m.visible)) issues.push('the lobby should have no bins');
+      if (heldItemId() !== null) issues.push('in the lobby you should be holding nothing');
+      inLobby = false; match = { type: 'elim' }; updateTrashcanProximity();
       if (nearTrashcan) issues.push('in a match, standing where a bin was must not offer a weapon swap');
       if (trashcanMeshes.some(m => m.visible)) issues.push('in a match the bins should not be on the map');
-    } finally { gameStarted = save.started; inLobby = save.lobby; isDead = save.dead; camera.position.copy(save.pos); nearTrashcan = save.near; }
+    } finally { gameStarted = save.started; inLobby = save.lobby; isDead = save.dead; match = save.match; camera.position.copy(save.pos); nearTrashcan = save.near; }
     return issues;
   })()`);
-  const swaps = (src.match(/showLoadoutScreen\('swap'\)/g) || []).length, guarded = (src.match(/inLobby && nearTrashcan[^\n]*showLoadoutScreen\('swap'\)/g) || []).length;
-  const more = swaps === guarded ? [] : ['every weapon swap should need the lobby (' + guarded + ' of ' + swaps + ' do)'];
-  console.log('bin checks: the swap trashcans stand in the lobby only, none in a match, and every way to swap weapons needs the lobby');
+  const swaps = (src.match(/showLoadoutScreen\('swap'\)/g) || []).length, guarded = (src.match(/nearTrashcan[^\n]*showLoadoutScreen\('swap'\)/g) || []).length;
+  const more = swaps === guarded ? [] : ['every weapon swap in game.js should need a bin (' + guarded + ' of ' + swaps + ' do)'];
+  console.log('bin checks: the swap trashcans stand in the Shooting Range only; the lobby is bare-handed');
   if (out.length || more.length) { ok = false; console.log([...out, ...more].join('\n')); }
 }
 

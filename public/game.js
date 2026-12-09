@@ -7496,6 +7496,7 @@ function buildRangeMap() {
     for(const x of [-17.8,17.8])label(d+' M','',x,1.8,z-.5,2.7);
   }
   part(0,.035,36,38,.04,.16,0xe6c760);
+  label('WEAPON BINS','WALK UP TO ONE TO CHANGE WEAPONS',0,.56,35.72,2.8);
   for(let x=-18;x<=18;x+=2)part(x,.04,33.5,1,.05,.15,0xa5bcb5);
   // Recessed-looking rails underneath moving targets remain purely decorative.
   for(const x of [-8,8]){part(x,.045,10,20,.05,.24,steel);part(x,.075,10,20,.025,.05,0xb6c8c1);}
@@ -47777,12 +47778,12 @@ function buildTrashcan() {
   return g;
 }
 
-// Trashcan positions in world space (x, z)
+// Trashcan positions in world space (x, z): either side of the middle firing bay of the Shooting Range
 const TRASHCAN_POSITIONS = [
-  { x:  6, z:  3 },
-  { x: -6, z: -3 },
+  { x:  2.6, z: 36 },
+  { x: -2.6, z: 36 },
 ];
-const trashcanMeshes = [];       // (the bins and their glow rings: they stand in the lobby only; inside a match there is nothing to swap weapons at)
+const trashcanMeshes = [];       // (the bins and their glow rings: they stand in the range only; the lobby has the WEAPONS button instead)
 let nearTrashcan = false;
 
 function placeTrashcans() {
@@ -50484,10 +50485,13 @@ function saveItemWraps() { try { localStorage.setItem('pvp_item_wraps', JSON.str
 function wrapIdFor(itemId) {
   const own = itemId && equippedWraps[itemId];
   if (own && WEAPON_SKINS_BY_ID[own] && (!WEAPON_SKINS_BY_ID[own].targetItem || WEAPON_SKINS_BY_ID[own].targetItem===itemId)) {
-    let ok = false; try { ok = wrapUnlocked(own); } catch (e) { ok = false; }   // (also runs at load, before the account is known)
+    let ok = false; try { ok = wrapUnlocked(own, itemId); } catch (e) { ok = false; }   // (also runs at load, before the account is known)
     if (ok) return own;
   }
   if (WEAPON_SKINS_BY_ID[selectedWeaponSkin]?.blackout) return 'default';
+  if (window.PVP_WRAP_BOX?.isBoxWrap(selectedWeaponSkin)) {   // a box wrap is one weapon's: the old pick-for-everything only shows where you have it
+    try { return wrapUnlocked(selectedWeaponSkin, itemId) ? selectedWeaponSkin : 'default'; } catch (e) { return 'default'; }
+  }
   if (WEAPON_SKINS_BY_ID[selectedWeaponSkin]?.prestige) {
     try { if (wrapUnlocked(selectedWeaponSkin)) return selectedWeaponSkin; } catch (e) {}
     return 'default';
@@ -51699,11 +51703,12 @@ async function buyShopWrap(skin) {
   currentUser.skinInventory = r.skinInventory; currentUser.credits = r.credits; try { updateUserInfoBar(); } catch (e) {}
   return true;
 }
-function wrapUnlocked(id) {
+function wrapUnlocked(id, itemId) {
   let me = null; try { me = currentUser; } catch (e) { me = null; }       // declared further down the file: not there yet at load
   const admin = !!(me && me.isAdmin);
   const sk = WEAPON_SKINS_BY_ID[id];
   if(sk?.blackout)return admin||!!me?.skinInventory?.includes(id);
+  if (window.PVP_WRAP_BOX?.isBoxWrap(id)) return admin || !!(itemId && me?.skinInventory?.includes(PVP_WRAP_BOX.entry(id, itemId)));
   if (sk?.prestige) return !sk.unavailable && !!me?.skinInventory?.includes(id);
   if (sk?.shopWrap) return admin || !!me?.skinInventory?.includes(id);
   if (sk && sk.approvedBy) return admin || !!(me && me.username === sk.approvedBy);   // an approved wrap is its author's
@@ -55600,7 +55605,7 @@ function emitMyWrap() {
          : activeSlot === 'support' ? SUPPORT_ITEMS[selectedSupportIdx]?.id
          : currentWeapon?.id;
   } catch (e) {}
-  try { const want = wrapIdFor(held); if (wrapUnlocked(want)) id = want; } catch (e) {}
+  try { const want = wrapIdFor(held); if (wrapUnlocked(want, held)) id = want; } catch (e) {}
   const sk = WEAPON_SKINS_BY_ID[id];
   if (sk && sk.custom && !sk.approvedBy) id = 'default';
   if (id === _sentWrapId) return;
@@ -55628,7 +55633,7 @@ socket.on('playerWrap', ({ id, wrap }) => {
 function _selfWrapId() {
   let id = 'default', held = null;
   try { held = heldItemId(); } catch (e) {}
-  try { const want = wrapIdFor(held); if (wrapUnlocked(want)) id = want; } catch (e) {}
+  try { const want = wrapIdFor(held); if (wrapUnlocked(want, held)) id = want; } catch (e) {}
   const sk = WEAPON_SKINS_BY_ID[id];
   if (sk && sk.custom && !sk.approvedBy) id = 'default';
   return id === 'default' ? null : id;
@@ -62587,7 +62592,7 @@ document.addEventListener('keydown', e => {
   if (e.code==='KeyF' && !e.repeat && !isDead && match && match.zombie && zombieTakeNearby()) { e.preventDefault(); return; }   // 🧟 a weapon the dead dropped (or the radio) is yours when you press F
   if (e.code==='KeyF' && inLobby && !nearTrashcan && !e.repeat) { e.preventDefault(); lobbyInteract(); return; }
   if(e.code==='KeyF' && rangeExitNearby() && !e.repeat){e.preventDefault();returnFromRange();return;}
-  if (e.code==='KeyF' && inLobby && nearTrashcan && !isDead && !fixedKitModeActive()) { showLoadoutScreen('swap'); }   // (a weapon swap is for the lobby: never in a match)
+  if (e.code==='KeyF' && nearTrashcan && !isDead && !fixedKitModeActive()) { showLoadoutScreen('swap'); }   // (a bin in the range: never in a match)
   // F = enter/exit a mortar (trench map)
   if (e.code==='KeyF' && !nearTrashcan && !isDead && activeMapName === 'trenches' && !e.repeat) {
     e.preventDefault();
@@ -62619,6 +62624,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyB' && !e.repeat && !isDead
       && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); quickMelee(); return; }
   if (e.code==='Digit1' || e.code==='Digit2' || e.code==='Digit3' || e.code==='Digit4') {
+    if (window.PVP_LOBBY_MENU?.key(e.code)) return;   // 🛋️ in the lobby 1 2 3 are the bottom bar
     // Choosing a slot yourself cancels a quick-melee return — you meant it.
     _quickMeleeReturn = null;
     // 🎲 Dice Duel / Weapon Roulette: 1 and 2 are the two things the dice gave you; 3 and 4 are nothing.
@@ -62654,6 +62660,7 @@ document.addEventListener('mousedown', e => {
     if (SOCIAL_VIEW.mode === 'emote') stopSocialView();
     return;
   }
+  if (inLobby && !spectatorState && !pilotedVehicle && !pilotedMortar) return;   // 🛋️ no weapon to click with
   // Spectator: any click cycles to next ally
   // Middle mouse is quick melee, which is where most shooters put it.
   // With the cursor free, a click on UI (a loadout card, ⚙) is not a shot: only the game view, or
@@ -64207,6 +64214,7 @@ function switchWeapon(idx) {
 // What is actually in our hands right now. currentWeaponIdx only tracks the two
 // gun slots, so asking it alone says "rifle" while you are holding a bat.
 function heldItemId() {
+  if (inLobby) return null;   // 🛋️ bare hands in the lobby: nothing on your body for anyone else to see either
   if (activeSlot === 'melee') {
     const m = (selectedMeleeIdx != null && selectedMeleeIdx >= 0) ? MELEE_ITEMS[selectedMeleeIdx] : null;
     return (m && m.id) || null;
@@ -64571,6 +64579,7 @@ let _quickMeleeUntil  = 0;         // hard stop, so a held buff cannot strand yo
 let _quickMeleeStart  = 0;
 
 function quickMelee() {
+  if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (fixedKitModeActive()) return;
   if (rngKit()) return;   // 🎲 there is no melee but the one the dice gave you
   if (isDead || !gameStarted || activeSlot === 'melee' || _quickMeleeReturn) return;
@@ -64938,7 +64947,7 @@ function syncScopeState(now = performance.now()) {
   try { socket.emit('scopeState', { on }); } catch (e) {}
 }
 function setADS(on) {
-  if (isDead) return;
+  if (isDead || (on && inLobby)) return;
   // Aiming is a GUN action. This function ends by forcing
   // weaponModels[currentWeaponIdx].visible = true, so calling it with a knife or
   // a utility in hand flipped the GUN's viewmodel on over whatever you were
@@ -68178,6 +68187,7 @@ function activateMeleeAbility() {
 }
 
 function activateAbility() {
+  if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_RAGDOLL?.controlling) return;
   if (SOCIAL_VIEW.mode) return;
   if (!equipReady()) return;   // ⏱️ it is still coming up
@@ -70103,6 +70113,7 @@ function updateBowDraw() {
 }
 
 function tryShoot() {
+  if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_LOBBY_CASE?.active) return;
   if (window.PVP_RAGDOLL?.controlling) return;
   if (window.PVP_UNDERWORLD?.paused) return;
@@ -70378,7 +70389,7 @@ function tryShoot() {
 }
 
 function tryUseActive() {
-  if(liveLoadoutOpen())return;
+  if(liveLoadoutOpen()||inLobby)return;
   if (activeSlot === 'melee') return tryMelee();
   if (activeSlot === 'support') return trySupport();
   return tryShoot();
@@ -70521,6 +70532,7 @@ function updateFistStrike(dt) {
   } else if(s.elapsed>=s.end)fistStrike=null;
 }
 function tryMelee() {
+  if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_RAGDOLL?.controlling) return;
   if (window.PVP_BACKROOMS?.active && window.PVP_BACKROOMS.paused) return;
   if (batCrowdCharge || meleeSlam || meleeDash) return;
@@ -70983,6 +70995,7 @@ function doAirBlaster(item) {
 }
 
 function trySupport() {
+  if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_RAGDOLL?.controlling) return;
   if (!gameStarted || isDead) return;
   if (!equipReady()) { equipNudge(); return; }   // ⏱️ it is still coming up
@@ -71818,6 +71831,7 @@ function cancelReload() {
 }
 
 function startReload() {
+  if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (!equipReady()) return;   // ⏱️ it is still coming up
   cancelInspect();
   const pool = weaponAmmo[currentWeaponIdx];
@@ -79067,6 +79081,7 @@ function finishSecretInspectPose(model, t, pose) {
 }
 
 function startInspect() {
+  if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (isDead || reloading) return;
   const model = weaponModels[currentWeaponIdx];
   if (!model || model._inspectMode) return;
@@ -89525,8 +89540,8 @@ setInterval(() => {
 
 // ── Trashcan proximity check ──────────────────────────────────────────────
 function updateTrashcanProximity() {
-  // The bins are for the lobby: in a match they are not even there, so nobody can change weapons mid-game.
-  const show = !!inLobby;
+  // The bins are in the Shooting Range: not in the lobby, and not in a match, so nobody can change weapons mid-game.
+  const show = !inLobby && match?.type === 'range';
   for (const m of trashcanMeshes) if (m.visible !== show) m.visible = show;
   if (!gameStarted || isDead || !show) {
     if (nearTrashcan) { nearTrashcan = false; setInteractVisible(false); }
@@ -89534,7 +89549,7 @@ function updateTrashcanProximity() {
   }
   const px = camera.position.x, pz = camera.position.z;
   let wasNear = nearTrashcan;
-  nearTrashcan = (window.PVP_NEXUS?.onBinFloor() ?? true) && TRASHCAN_POSITIONS.some(pos => {
+  nearTrashcan = TRASHCAN_POSITIONS.some(pos => {
     const dx = px - pos.x, dz = pz - pos.z;
     return Math.sqrt(dx*dx + dz*dz) < 2.4;
   });
@@ -99096,6 +99111,7 @@ function loop() {
   safeLoopStep('weapon-skin-fx', () => updateWeaponSkinFX(dt)); // gun-skin particles/streaks
   safeLoopStep('aim-assist', () => updateAimAssist(dt));  // auto-shoot / aim assist / aimbot / AI-aim dot
   if (inLobby) safeLoopStep('lobby-interactions', () => updateLobbyInteractions()); // duel-pad / challenge prompt
+  safeLoopStep('lobby-menu', () => window.PVP_LOBBY_MENU?.tick());
   safeLoopStep('interact-button', syncInteractButton); // every frame, so DUEL clears once you leave the lobby
   safeLoopStep('ability-button', syncAbilityButton);   // shows only while what you hold has an ability (#30)
   if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) safeLoopStep('support-recharge', updateWeaponHUD);
@@ -99261,6 +99277,7 @@ function loop() {
   if (!THEATER.active) {
     const hidden = viewCamera !== camera || pilotedVehicle?.type === 'gunship' ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
     hidden.forEach(o => { o.visible = false; });
+    if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
     try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
     try { renderer.render(scene, viewCamera); }
     finally { hidden.forEach(o => { o.visible = true; }); }
@@ -100282,7 +100299,7 @@ function showLoadoutScreen(mode) {
 
   // Update title label to show context
   const title = screen.querySelector('h2');
-  if (title) title.textContent = loadoutMode === 'swap' ? 'SWAP LOADOUT' : 'SELECT LOADOUT';
+  if (title) title.textContent = loadoutMode === 'swap' ? (inLobby ? 'WEAPONS' : 'SWAP LOADOUT') : 'SELECT LOADOUT';
 
   screen.style.display = 'flex';
   syncLiveLoadoutButton();
@@ -101848,7 +101865,7 @@ document.addEventListener('langchange', () => {
 // different sizes. Closing is only hiding — every dialog rebuilds from current state when it opens.
 // index.html gives them one shared frame.
 const DIALOG_IDS = ['player-record-panel', 'stealth-panel', 'settings-hub-panel', 'controls-panel', 'touch-controls-panel', 'crosshair-panel', 'display-settings-panel', 'aimlab-overlay', 'hitmarker-panel', 'range-panel', 'match-analysis-panel', 'shoot-fx-panel', 'aim-assist-panel', 'weapon-skins-panel', 'item-skins-panel',
-                    'skins-panel', 'kill-log-panel', 'char-chat-panel', 'map-dialog', 'diff-dialog', 'duel-panel', 'lobby-service-panel','weapon-inspect-panel'];
+                    'skins-panel', 'kill-log-panel', 'char-chat-panel', 'map-dialog', 'diff-dialog', 'duel-panel', 'lobby-service-panel', 'backpack-panel','weapon-inspect-panel'];
 function anyDialogOpen() {
   return !!document.getElementById('best-loadouts-panel')?.open ||
     DIALOG_IDS.some(id => { const el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; });
@@ -103407,7 +103424,7 @@ if (_aaBtn) {
 // is the weapon's own (equippedWraps), so each gun, melee and utility can wear a different one at once.
 function setItemWrap(kind, id, wrapId) {
   if(WEAPON_SKINS_BY_ID[wrapId]?.targetItem && WEAPON_SKINS_BY_ID[wrapId].targetItem!==id)return false;
-  if (wrapId && !wrapUnlocked(wrapId)) return false;
+  if (wrapId && !wrapUnlocked(wrapId, id)) return false;
   if (wrapId) equippedWraps[id] = wrapId; else delete equippedWraps[id];
   saveItemWraps();
   if (kind === 'gun') applyGunSkinLook(id);
@@ -103501,13 +103518,13 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
       }
     }
     // the wrap: this weapon's own
-    const own = equippedWraps[id] && WEAPON_SKINS_BY_ID[equippedWraps[id]] && wrapUnlocked(equippedWraps[id]) ? equippedWraps[id] : '';
+    const own = equippedWraps[id] && WEAPON_SKINS_BY_ID[equippedWraps[id]] && wrapUnlocked(equippedWraps[id], id) ? equippedWraps[id] : '';
     const dflt = WEAPON_SKINS_BY_ID[wrapIdFor()] || WEAPON_SKINS_BY_ID.default;
     const swatchBg = s => s.wrap ? `url('${getWeaponWrapSurface(s.wrap).canvas.toDataURL()}') center / 128px 128px`
       : _wsSwatchURL(s.id) ? `url('${_wsSwatchURL(s.id)}') center / 64px 64px` : bg(s.sw);
     const wraps = [cell({ name: 'DEFAULT WRAP', sub: 'Whatever the wraps screen has: ' + dflt.name, bg: swatchBg(dflt), on: !own, run: () => setItemWrap(kind, id, '') })];
     for (const s of WEAPON_SKINS) {
-      if (s.shopWrap || s.blackout || s.contract || s.prestige || (s.custom && !wrapUnlocked(s.id)) || (s.approvedBy && !wrapUnlocked(s.id))) continue;
+      if (window.PVP_WRAP_BOX?.isBoxWrap(s.id) || s.shopWrap || s.blackout || s.contract || s.prestige || (s.custom && !wrapUnlocked(s.id)) || (s.approvedBy && !wrapUnlocked(s.id))) continue;
       wraps.push(cell({ name: s.name, rarity: s.rarity, sub: s.rarity && s.rarity.toUpperCase(), bg: swatchBg(s), on: own === s.id, run: () => setItemWrap(kind, id, s.id) }));
     }
     for (const ct of CONTRACTS) {
@@ -103518,7 +103535,12 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
         run: () => { if (!open) { contractToast('🔒 CONTRACT', ct.kind === 'everyWeapon' ? `${ct.n} kills with every weapon` : ct.text, '#ffb347'); return false; } setItemWrap(kind, id, ct.wrap); } }));
     }
     const blackout=window.PVP_BLACKOUT?.definitions.find(s=>s.targetItem===id);
-    if(blackout)sections.push(section('BLACKOUT', '', [cell({name:blackout.name,rarity:'legendary',bg:swatchBg(blackout),on:own===blackout.id,note:wrapUnlocked(blackout.id)?'OWNED':'2,500 donuts',run:()=>{window.PVP_BLACKOUT.open(id);return false;}})]));
+    if(blackout&&wrapUnlocked(blackout.id))sections.push(section('BLACKOUT', 'Archived: yours to keep.', [cell({name:blackout.name,rarity:'legendary',bg:swatchBg(blackout),on:own===blackout.id,run:()=>setItemWrap(kind,id,blackout.id)})]));
+    sections.push(section('WRAP BOX WRAPS', 'Pulled from Wrap Boxes (in your BACKPACK). Each one is for this weapon only.', WEAPON_SKINS.filter(s => window.PVP_WRAP_BOX?.isBoxWrap(s.id)).map(s => {
+      const open = wrapUnlocked(s.id, id);
+      return cell({ name: s.name, rarity: s.rarity, sub: s.rarity && s.rarity.toUpperCase(), bg: swatchBg(s), on: own === s.id, locked: !open,
+        run: open ? () => setItemWrap(kind, id, s.id) : null });
+    })));
     const ownPaint = kind === 'gun' && !WEAPON_SKINS_BY_ID[wrapIdFor(id)]?.glassFinish && (() => { const sk = gunStatSkinFor(id); return sk && sk.body != null; })();
     sections.push(section('WRAP', 'This weapon\'s own wrap: every weapon can wear a different one at the same time.'
       + (ownPaint ? ' <span style="color:#ffb347;">This gun\'s skin has its own paint, so the wrap will not show until you pick STOCK above.</span>' : ''), wraps));
@@ -103797,8 +103819,8 @@ function openWeaponSkinsPanel() {
     </div>
     <div style="font-size:12px;letter-spacing:2px;color:#ffdd88;margin:20px 0 6px;border-top:1px solid #6a5520;padding-top:14px;">🎨 WEAPON WRAPS <button id="ws-pixelizer" style="margin-left:10px;padding:4px 8px;background:#2a1030;color:#ff99dd;border:1px solid #ff66cc;border-radius:4px;cursor:pointer;font-family:inherit;font-size:10px;letter-spacing:1px;">🎨 PAINT YOUR OWN</button></div>
     <div style="font-size:10px;color:#aa9966;margin-bottom:12px;line-height:1.4;">One pick here applies to every gun, melee and utility (to give ONE weapon its own, pick it in the loadout and press SKINS). Country themes use real national flags; the German theme is the Iron Cross military mark (no Nazi imagery).</div>
-    <button id="blackout-open" type="button" style="min-height:44px;padding:10px 16px;background:#171a1e;border:1px solid #d21d38;color:#eee;border-radius:4px;cursor:pointer;">BLACKOUT COLLECTION</button>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;">${WEAPON_SKINS.filter(s => !s.blackout && !s.shopWrap && !s.contract && !s.prestige && (!s.approvedBy || wrapUnlocked(s.id))).map(swatch).join('')}</div>
+    ${currentUser?.isAdmin ? `<button id="blackout-open" type="button" style="min-height:44px;padding:10px 16px;background:#171a1e;border:1px solid #d21d38;color:#eee;border-radius:4px;cursor:pointer;">BLACKOUT COLLECTION</button>` : ''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;">${WEAPON_SKINS.filter(s => !window.PVP_WRAP_BOX?.isBoxWrap(s.id) && !s.blackout && !s.shopWrap && !s.contract && !s.prestige && (!s.approvedBy || wrapUnlocked(s.id))).map(swatch).join('')}</div>
     <div style="font-size:12px;color:#ffdd88;margin:20px 0 6px;">PRESTIGE WRAPS</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;">${WEAPON_SKINS.filter(s => s.prestige).map(swatch).join('')}</div>
     <div style="font-size:10px;color:#9a8aa8;margin:8px 0 2px;line-height:1.45;">🔒 A wrap you paint yourself is a draft: send it for approval in the pixelizer, and once an admin has said yes it is yours to use and everyone sees it on your gun.
@@ -103808,7 +103830,7 @@ function openWeaponSkinsPanel() {
     ${gen2CaseSection()}
     ${basicCaseSection()}
   `;
-  panel.querySelector('#blackout-open').onclick=()=>window.PVP_BLACKOUT.open();
+  const blackoutButton=panel.querySelector('#blackout-open');if(blackoutButton)blackoutButton.onclick=()=>window.PVP_BLACKOUT.open();
   // 🔎 Find a weapon: type its name (or a skin's) and it lists the matching weapons with how many skins each has;
   // pressing one opens that weapon's own skin page, every kind of skin it has in one place.
   {
@@ -105333,7 +105355,7 @@ if (btnInteract) {
     if (match && match.zombie && zombieTakeNearby()) return;
     const pilot = pilotableHere();
     if (pilot === 'exit') { if (pilotedVehicle) exitVehicle(); else exitMortar(); }
-    else if (inLobby && nearTrashcan && !isDead && gameStarted && !fixedKitModeActive()) showLoadoutScreen('swap');
+    else if (nearTrashcan && !isDead && gameStarted && !fixedKitModeActive()) showLoadoutScreen('swap');
     else if (pilot === 'vehicle') tryEnterVehicle();
     else if (pilot === 'mortar') tryEnterMortar();
     else if (rangeExitNearby()) returnFromRange();

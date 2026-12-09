@@ -6,6 +6,7 @@ const { Server } = require('socket.io');
 const createRadiation = require('./radiation-authority');
 const createFlames = require('./flame-authority');
 const createFieldUtilities = require('./field-utilities-server');
+const WRAP_BOX = require('./public/wrap-box');
 const BLACKOUT = require('./public/blackout-collection');
 
 const app = express();
@@ -855,6 +856,7 @@ function rollWheel() {
 app.post('/shop/blackout', (req,res) => {
   const u=authedUser(req);
   if(!u)return res.status(401).json({error:'auth failed'});
+  if(!u.isAdmin)return res.status(410).json({error:'The Blackout Collection is archived. Anything you own stays yours.'});
   const itemId=req.body?.itemId;
   if(itemId!=='all'&&!BLACKOUT.ids.includes(itemId))return res.status(400).json({error:'unknown Blackout item'});
   const requested=(itemId==='all'?BLACKOUT.ids:[itemId]).map(BLACKOUT.skinId);
@@ -1439,6 +1441,34 @@ app.get('/rank/top', (req, res) => {                              // the top 25:
     .map(([name, u]) => ({ name, points: u.rank.points, label: RANK.tierOf(u.rank.points).label, rank: RANK.tierOf(u.rank.points).rank, games: u.rank.games, wins: u.rank.wins }));
   res.json({ ok: true, top: rows });
 });
+// 📦 Wrap Boxes: one wrap for one weapon you can use (public/wrap-box.js has the wraps, the odds and the price).
+const wrapBoxItems = u => [...new Set([...FREE_WEAPONS, ...(u.purchased || [])])]
+  .filter(id => (FREE_WEAPONS.has(id) || Object.prototype.hasOwnProperty.call(WEAPON_COSTS, id)) && !ARCHIVED_ITEM_IDS.has(id) && !ADMIN_ITEM_IDS.has(id));
+const wrapBoxState = u => ({ credits: u.credits, skinCasePacks: u.skinCasePacks, skinInventory: u.skinInventory });
+app.post('/shop/buy-wrap-box', (req, res) => {
+  const u = authedUser(req);
+  if (!u) return res.status(401).json({ error: 'auth failed' });
+  ensureShopFields(u);
+  const cost = u.isAdmin ? 0 : WRAP_BOX.COST;
+  if ((u.credits || 0) < cost) return res.status(402).json({ error: 'not enough donuts', cost, ...wrapBoxState(u) });
+  u.credits = (u.credits || 0) - cost;
+  u.skinCasePacks[WRAP_BOX.ID] = (u.skinCasePacks[WRAP_BOX.ID] || 0) + 1;
+  saveUsers();
+  res.json({ ok: true, cost, ...wrapBoxState(u) });
+});
+app.post('/shop/open-wrap-box', (req, res) => {
+  const u = authedUser(req);
+  if (!u) return res.status(401).json({ error: 'auth failed' });
+  ensureShopFields(u);
+  if (!u.isAdmin && !(u.skinCasePacks[WRAP_BOX.ID] > 0)) return res.status(402).json({ error: 'no unopened boxes', ...wrapBoxState(u) });
+  const prize = WRAP_BOX.roll(u.skinInventory, wrapBoxItems(u));
+  if (!prize) return res.status(409).json({ error: 'You already have every wrap for every weapon you own. Your box is kept.', ...wrapBoxState(u) });
+  if (u.skinCasePacks[WRAP_BOX.ID] > 0) u.skinCasePacks[WRAP_BOX.ID]--;
+  u.skinInventory.push(WRAP_BOX.entry(prize.wrap, prize.item));
+  saveUsers();
+  res.json({ ok: true, ...prize, ...wrapBoxState(u) });
+});
+
 app.post('/shop/buy-skin-case', (req, res) => {
   const { caseId } = req.body || {};
   const u = authedUser(req);
@@ -3040,6 +3070,7 @@ io.on('connection', (socket) => {
     if (!/^[a-z0-9_]{1,40}$/.test(id)) id = 'default';
     if (PRESTIGE_WRAP.isPrestigeWrap(id) && !PRESTIGE_WRAP.ownsPrestigeWrap(users[p.account], id)) id = 'default';
     if(BLACKOUT.valid.has(id)&&!users[p.account]?.isAdmin&&!users[p.account]?.skinInventory?.includes(id))id='default';
+    if(WRAP_BOX.isBoxWrap(id)&&!users[p.account]?.isAdmin&&!users[p.account]?.skinInventory?.some(line=>WRAP_BOX.parse(line)?.wrap===id))id='default';   // a box wrap you never pulled
     if (Object.prototype.hasOwnProperty.call(SHOP_WRAPS, id) && !users[p.account]?.isAdmin && !users[p.account]?.skinInventory?.includes(id)) id = 'default';      // a shop wrap you have not bought
     if (/^ap_/.test(id)) {
       const w = submissions.wraps.find(x => x.id === id && x.status === 'approved');
