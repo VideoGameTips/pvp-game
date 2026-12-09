@@ -86107,79 +86107,83 @@ function detonateTacNuke(o) {
     else emitHit(pid, `nuke_${myId}_${o.fireAt}_${pid}`, 'tac_nuke', at);
   }
 }
-// A lump of cloud: a ball, smaller balls bursting out of it, and smaller ones again out of those. Built once and shared by every puff, so the
-// detail costs triangles but no extra draw calls. Shaded dark down in the creases and bright out at the tips, so each size reads. (Phones get two sizes.)
-let _nukeLumps = null;
-function nukeCloudLumps() {
-  if (_nukeLumps) return _nukeLumps;
-  const ballGeo = new THREE.IcosahedronGeometry(1, 1), tinyGeo = new THREE.IcosahedronGeometry(1, 0), between = (a, b) => a + Math.random() * (b - a);
-  const spread = (i, n) => { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y); return new THREE.Vector3(Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r); };
-  _nukeLumps = [0, 1, 2].map(() => {
-    const pos = [], tint = [], twist = new THREE.Quaternion().setFromEuler(new THREE.Euler(between(0, 6.3), between(0, 6.3), between(0, 6.3)));
-    const ball = (geo, centre, r) => {
-      const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x = centre.x + p.getX(i) * r, y = centre.y + p.getY(i) * r, z = centre.z + p.getZ(i) * r;
-        const shade = THREE.MathUtils.clamp(.3 + (Math.hypot(x, y, z) - .75) * 1.25, .3, 1.2);
-        pos.push(x / 1.25, y / 1.25, z / 1.25); tint.push(shade, shade, shade);
-      }
-    };
-    ball(ballGeo, new THREE.Vector3(), 1);
-    for (let i = 0; i < 14; i++) {
-      const out = spread(i, 14).applyQuaternion(twist), r = between(.36, .5), centre = out.clone().multiplyScalar(.92);
-      ball(ballGeo, centre, r);
-      if (isTouchUI()) continue;
-      for (let j = 0; j < 12; j++) {
-        const d = spread(j, 12).applyQuaternion(twist);
-        if (d.dot(out) > .1) ball(tinyGeo, d.multiplyScalar(r * .96).add(centre), r * between(.3, .44));    // (the side turned inwards is buried: nothing to add there)
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
-    geo.computeVertexNormals(); geo.computeBoundingSphere();
-    return geo;
-  });
-  ballGeo.dispose(); tinyGeo.dispose();
-  return _nukeLumps;
-}
-// The cloud: a fireball, a shockwave racing along the ground, then a stem and a rolling cap climbing about 45 m and cooling from fire to smoke. Gone after 11 s.
+// The cloud is thousands of separate balls in three sizes. The big ones carry the shape; round each of them smaller balls swirl, and round each of
+// those smaller ones again -- every ball on its own tilted circle, at its own speed, swelling and drifting on its own beat. Drawn instanced, so it is a
+// handful of draw calls however many balls there are. (Phones get two sizes.) Gone after 11 s.
 function spawnTacNukeCloud(x, z) {
   const group = new THREE.Group(); group.position.set(x, 0, z); group.name = 'tacNukeCloud'; scene.add(group);
-  const lumps = nukeCloudLumps(), TAU = Math.PI * 2, between = (a, b) => a + Math.random() * (b - a);
+  const TAU = Math.PI * 2, between = (a, b) => a + Math.random() * (b - a);
+  const ballGeo = detail => {                                   // lighter on top than underneath, so neighbours stay apart even while they all glow
+    const geo = new THREE.IcosahedronGeometry(1, detail), p = geo.attributes.position, tint = [];
+    for (let i = 0; i < p.count; i++) { const shade = .76 + .36 * p.getY(i); tint.push(shade, shade, shade); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+    return geo;
+  };
+  const round = ballGeo(1), rough = ballGeo(0);
   const smoke = () => {
     const m = new THREE.MeshLambertMaterial({ color: 0x331a00, emissive: 0xffbb44, vertexColors: true, flatShading: true, transparent: true, fog: false });
     m.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;'); };   // the glow keeps the shading too
     return m;
   };
-  // three shades so the lumps read against each other: [material, its glow while hot, its glow later, its colour once it is smoke]
+  // three shades so the balls read against each other: [material, its glow while hot, its glow later, its colour once it is smoke]
   const shades = [[smoke(), 0xffd36a, 0x4a1c0c, 0x8d8078], [smoke(), 0xff8a2a, 0x2c0f08, 0x6a5d57], [smoke(), 0xd9531c, 0x160c08, 0x4c423e]];
   const puffs = [];
-  const puff = (shade, kind, a, u, size) => { const mesh = new THREE.Mesh(lumps[puffs.length % lumps.length], shades[shade][0]); mesh.rotation.set(between(0, TAU), between(0, TAU), between(0, TAU)); group.add(mesh); puffs.push({ mesh, kind, a, u, size }); };
+  const puff = (shade, kind, a, u, size) => puffs.push({ shade, kind, a, u, size, ph: between(0, TAU), x: 0, y: 0, z: 0, r: 0 });
   for (let i = 0; i < 90; i++) puff(i % 3, 'cap', i * 2.39996, between(0, TAU), between(3.2, 4.8));      // the ring that rolls over on itself
   for (let i = 0; i < 18; i++) puff(i % 2, 'crown', i * 2.39996, i / 18, between(4, 6));
   for (let i = 0; i < 40; i++) puff(1 + i % 2, 'stem', i * 2.39996, i / 40, between(2.3, 3.2));
   for (let i = 0; i < 34; i++) puff(2, 'base', i / 34 * TAU, between(0, 1), between(2.2, 4));
-  const fireball = new THREE.Mesh(lumps[0], new THREE.MeshBasicMaterial({ color: 0xfff1b8, vertexColors: true, transparent: true, fog: false, depthWrite: false })); group.add(fireball);
+  // the little ones: each circles its parent
+  const satellite = (parent, tiny, size, reach, speed) => {
+    const u = new THREE.Vector3().randomDirection(), v = new THREE.Vector3().randomDirection().cross(u).normalize();
+    const shade = Math.random() < .3 ? Math.floor(Math.random() * 3) : parent.shade;
+    return { parent, tiny, shade, size, reach, speed, u, v, ph: between(0, TAU), beat: between(1.2, 3.4), x: 0, y: 0, z: 0, r: 0 };
+  };
+  const mids = [], tinies = [];
+  for (const p of puffs) for (let i = 0; i < 11; i++) mids.push(satellite(p, false, between(.34, .52), between(.8, 1.12), between(.5, 1.5)));
+  if (!isTouchUI()) for (const m of mids) for (let i = 0; i < 4; i++) tinies.push(satellite(m, true, between(.3, .5), between(.9, 1.35), between(1.3, 3.2)));
+  const balls = [...puffs, ...mids, ...tinies];                 // parents before children: each is placed from where its parent is this frame
+  const herds = [];                                             // one instanced mesh per size of geometry and shade
+  for (const [geo, tiny] of [[round, false], [rough, true]]) for (let shade = 0; shade < 3; shade++) {
+    const mine = balls.filter(q => !!q.tiny === tiny && q.shade === shade);
+    if (!mine.length) continue;
+    const mesh = new THREE.InstancedMesh(geo, shades[shade][0], mine.length), c = new THREE.Color();
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
+    mine.forEach((q, i) => { q.mesh = mesh; q.at = i * 16; mesh.setColorAt(i, c.setScalar(between(.78, 1.18))); });
+    group.add(mesh); herds.push(mesh);
+  }
+  const place = q => { const m = q.mesh.instanceMatrix.array, o = q.at; m[o] = m[o + 5] = m[o + 10] = q.r; m[o + 12] = q.x; m[o + 13] = q.y; m[o + 14] = q.z; m[o + 15] = 1; };
+  const fireball = new THREE.Mesh(round, new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, fog: false, depthWrite: false })); group.add(fireball);
   const shock = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 72), new THREE.MeshBasicMaterial({ color: 0xfff6e0, side: THREE.DoubleSide, transparent: true, fog: false, depthWrite: false }));
   shock.rotation.x = -Math.PI / 2; shock.position.y = 0.4; group.add(shock);
   const born = Date.now(), LIFE = 11, hot = new THREE.Color(), later = new THREE.Color();
   const step = () => {
     const t = (Date.now() - born) / 1000;
     if (t >= LIFE || !group.parent) {
-      scene.remove(group); shock.geometry.dispose(); shock.material.dispose(); fireball.material.dispose();
+      scene.remove(group); round.dispose(); rough.dispose(); shock.geometry.dispose(); shock.material.dispose(); fireball.material.dispose();
+      for (const h of herds) h.dispose();
       for (const [m] of shades) m.dispose();
       return;
     }
     const rise = 1 - Math.pow(1 - Math.min(1, t / 4.5), 3);
     const capY = 5 + 30 * rise, capR = 3 + 10 * rise, tube = 2 + 5 * rise, grow = .4 + .6 * rise, roll = t * 1.5;
     for (const q of puffs) {
-      if (q.kind === 'cap') { const turn = q.u - roll, r = capR + Math.cos(turn) * tube; q.mesh.position.set(Math.cos(q.a) * r, capY + Math.sin(turn) * tube * .75, Math.sin(q.a) * r); }   // up the middle, out over the top, down the rim
-      else if (q.kind === 'crown') { const r = Math.sqrt(q.u) * capR * .85; q.mesh.position.set(Math.cos(q.a) * r, capY + tube * (.95 - q.u * .55), Math.sin(q.a) * r); }
-      else if (q.kind === 'stem') { const flare = 1 + Math.pow(1 - q.u, 4) * 1.6 + Math.pow(q.u, 5) * 1.1, r = (1 + 1.6 * rise) * flare, a = q.a + t * .5; q.mesh.position.set(Math.cos(a) * r, q.u * capY, Math.sin(a) * r); }
-      else { const r = 3 + (13 + q.u * 9) * (1 - Math.exp(-t * 1.2)); q.mesh.position.set(Math.cos(q.a) * r, 1 + q.u * 1.8, Math.sin(q.a) * r); }
-      q.mesh.scale.setScalar(q.size * grow);
+      if (q.kind === 'cap') { const turn = q.u - roll, r = capR + Math.cos(turn) * tube; q.x = Math.cos(q.a) * r; q.y = capY + Math.sin(turn) * tube * .75; q.z = Math.sin(q.a) * r; }   // up the middle, out over the top, down the rim
+      else if (q.kind === 'crown') { const r = Math.sqrt(q.u) * capR * .85; q.x = Math.cos(q.a) * r; q.y = capY + tube * (.95 - q.u * .55); q.z = Math.sin(q.a) * r; }
+      else if (q.kind === 'stem') { const h = (q.u + t * .12) % 1, flare = 1 + Math.pow(1 - h, 4) * 1.6 + Math.pow(h, 5) * 1.1, r = (1 + 1.6 * rise) * flare, a = q.a + t * .5; q.x = Math.cos(a) * r; q.y = h * capY; q.z = Math.sin(a) * r; }
+      else { const r = 3 + (13 + q.u * 9) * (1 - Math.exp(-t * 1.2)); q.x = Math.cos(q.a) * r; q.y = 1 + q.u * 1.8; q.z = Math.sin(q.a) * r; }
+      q.x += Math.sin(t * 1.7 + q.ph) * .9; q.y += Math.sin(t * 2.1 + q.ph * 2) * .7; q.z += Math.cos(t * 1.4 + q.ph * 3) * .9;   // each its own wobble
+      q.r = q.size * grow * .8;
+      place(q);
     }
+    for (const list of [mids, tinies]) for (const q of list) {
+      const p = q.parent, turn = q.ph + t * q.speed, c = Math.cos(turn), s = Math.sin(turn), swell = Math.sin(t * q.beat + q.ph * 2);
+      const reach = p.r * q.reach * (1 + .28 * swell);
+      q.x = p.x + (q.u.x * c + q.v.x * s) * reach; q.y = p.y + (q.u.y * c + q.v.y * s) * reach; q.z = p.z + (q.u.z * c + q.v.z * s) * reach;
+      q.r = p.r * q.size * (1 - .2 * swell);
+      place(q);
+    }
+    for (const h of herds) h.instanceMatrix.needsUpdate = true;
     const cooled = Math.min(1, t / 5.5), fade = Math.min(1, (LIFE - t) / 3);
     for (const [m, glow, ember, colour] of shades) {
       m.emissive.copy(hot.setHex(glow)).lerp(later.setHex(ember), cooled);
