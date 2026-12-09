@@ -7360,9 +7360,9 @@ if (ok && process.argv.includes('--newguns')) {
     if (!HAND_PLACES.raptor || !HAND_PLACES.bulldog) issues.push('the long guns need a hand on the front');
     return issues;
   })()`);
-  for (const [id, price, dmg] of [['raptor', 4800, 13], ['bulldog', 3600, 34], ['tempest', 2200, 17]]) {
+  for (const [id, price, dmg, tier] of [['raptor', 5500, 13, 'prime'], ['bulldog', 1600, 34, 'normal'], ['tempest', 24000, 17, 'exclusive']]) {
     const costs = { [id]: 1 }; catalog.rebalance(costs, new Set());
-    if (costs[id] !== price || catalog.category(id) !== 'prime' || costs[id] < catalog.tiers.prime.min) issues.push(id + ': shop price or tier');
+    if (costs[id] !== price || catalog.category(id) !== tier) issues.push(id + ': shop price or tier');
     if (!new RegExp('\\b' + id + ': ' + dmg + ',').test(serverSrc) || !new RegExp('\\b' + id + ':\\d+,').test(serverSrc)) issues.push(id + ': server.js is missing its damage or price');
   }
   console.log('NEWGUNS checks: Raptor, Bulldog and Tempest match the sheet, have models, reloads and shop prices');

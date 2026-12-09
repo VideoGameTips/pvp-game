@@ -100,6 +100,36 @@
     grapple_hook:16000,blink_pearl:15000,glitch_cube:24000,nano_shield:30000,
     javelin_launcher:225000,black_hole_seed:90000,orbital_strike:150000,titan_hammer:100000,vampire_blade:85000,
   };
+  // Andy's price list (2026-12-09): colour and donut price for everything the shop sells. It has the last word over
+  // the tiers and prices above, so change a number HERE. Grey / Blue / Yellow / Red = normal / prime / exclusive / p2w.
+  const ownerList={
+    normal:{
+      baguette:150,cream_pie:150,rubber_duck:150,laser_pointer:200,bat:250,smoke:250,
+      traffic_cone:250,slingshot:300,paintball:400,revolver:400,stim:400,snub_revolver:450,
+      knife:500,molotov:500,flashbang_basic:650,mauser:650,mp40:650,bear_trap:800,
+      m4_commando:800,nail_gun:800,sabre:800,throwing_knives:900,acid_grenade:1000,dart_gun:1000,
+      bee_jar:1200,spear:1200,twin_burst:1200,m12:1250,machine_pistol:1400,ammo_fountain:1500,
+      burst:1500,bulldog:1600,duelist_pistol:1600,sledge:1600,lever:1800,satchel:1800,
+      sawed_off:1800,combat_axe:1900,cycler:1900,p90:1900,
+    },
+    prime:{
+      auto_revolver:2200,vector:2200,boombow:2500,hand_cannon:2500,land_mine:2500,crossbow:2800,
+      akimbo:3000,mmg:3000,adrenaline:3500,rpd:3500,taser:3500,asmg9:4000,
+      srx:4000,chainsaw:4500,harpoon_gun:4500,sewerum:4500,air_rifle:5000,air_blaster:5500,
+      raptor:5500,flamethrower:6000,riot_shield:6000,bounce_pad:6500,grenade_launcher:7000,mortar_rifle:8000,
+      gatecrasher:8500,moon_mine:8500,rpg:9000,katana:9500,
+    },
+    exclusive:{
+      corkscrew:11000,grapple_hook:12000,gunslinger:12000,energy_rifle:12500,chain_gun:14000,scythe:14000,
+      minigun:16000,fission_disc:18000,freeze_gun:18000,mini_turret:18000,mosquito:20000,chain_hammer:22000,
+      freeze_ray:24000,tempest:24000,thorncaster:24000,rad_pulse:28000,blink_pearl:32000,gravity_cannon:35000,
+      swap_gun:35000,railgun:42000,
+    },
+    p2w:{
+      continuum:60000,cyroclasm:60000,storm_bloom:90000,volt_arc:90000,black_hole_seed:150000,javelin_launcher:150000,
+    },
+  };
+  for(const [tier,list] of Object.entries(ownerList))for(const [id,cost] of Object.entries(list)){tierById[id]=tier;weaponPrices[id]=cost;}
   function rebalance(costs,free) {
     for(const id of Object.keys(costs)) {
       if(free.has(id)){costs[id]=0;continue;}
