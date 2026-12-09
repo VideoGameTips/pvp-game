@@ -68958,7 +68958,7 @@ socket.on('hellfireCore',data=>{
 // BOLT (not of you) can pull it off a wall or out of the air onto them, backwards too, and from them it leaps to a wall or
 // the next one. One discharge per tick (ten a second): 18 to whoever the main arc touches, 6 for a fork, once each.
 const VOLT = { reach: 80, stepMin: 2, stepMax: 4, attract: 8, jump: 12, enemyJump: 7, forkEnemyJump: 4, branches: 3, branchDamage: 6, memoryMs: 600,
-  backfire: 4.5, backfireChance: 0.6, backfireDamage: 8 };   // catching a wall closer to YOU than this, it can come back (surer the closer)
+  backfireDamage: 8 };   // once it has hit a wall, you are fair game: it leaps onto you at the same reach and odds as onto an enemy
 const VOLT_PULL = { metal: 1, concrete: 0.55, wood: 0.25, glass: 0 };
 const _VOLT = { bolts: [], beam: null, ticks: 0, plan: null, planAt: 0, show: null, showAt: 0, memory: null, memoryAt: 0 };
 // What a wall is made of, for the lightning: what the map says it is, else a guess from how it was built (tagged by pushMeshColliders).
@@ -69066,8 +69066,8 @@ function voltDischarge(eye, aim) {
   const memory = performance.now() - _VOLT.memoryAt < VOLT.memoryMs ? _VOLT.memory : null;
   const main = [eye.clone()], forks = [];
   const prey = voltTargets().map(([pid, m]) => ({ pid, at: new THREE.Vector3(m.position.x, m.position.y + 1.05 * (m._bodyScale || 1), m.position.z), done: false }));
-  let pos = eye.clone(), heading = forward.clone(), on = null, left = VOLT.reach, onBody = false, risked = false;
-  const self = new THREE.Vector3(eye.x, eye.y - 0.55, eye.z);          // your own chest
+  let pos = eye.clone(), heading = forward.clone(), on = null, left = VOLT.reach, onBody = false;
+  const self = { at: new THREE.Vector3(eye.x, eye.y - 0.55, eye.z), done: false, self: true };   // your own chest
   for (let n = 0; n < 40 && left > 0.4; n++) {
     const step = Math.min(left, VOLT.stepMin + Math.random() * (VOLT.stepMax - VOLT.stepMin));
     const want = far.clone().sub(pos); if (want.dot(forward) < 4) want.copy(forward); want.normalize();   // the crosshair keeps tugging
@@ -69133,7 +69133,8 @@ function voltDischarge(eye, aim) {
         }
       }
     }
-    if (next.y < 0.08 && floorExistsAt(next.x, next.z)) { next.y = 0.08; heading.y = Math.abs(heading.y) + 0.2; heading.normalize(); on = null; corner = null; }
+    let floored = false;
+    if (next.y < 0.08 && floorExistsAt(next.x, next.z)) { next.y = 0.08; heading.y = Math.abs(heading.y) + 0.2; heading.normalize(); on = null; corner = null; floored = forward.y < -0.35; }
     // the way there: a wall catches it (and it holds on), unless it is going through one on purpose
     if (!penetrating) {
       const wall = voltWall(pos, next, boxes);
@@ -69152,16 +69153,10 @@ function voltDischarge(eye, aim) {
       }
     }
     main.push(next.clone());
-    for (const e of prey) if (!e.done && _voltTouch(pos, next, e.at, 0.65) !== null) { e.done = true; if (e.at.distanceToSquared(next) < 0.8) { onBody = true; on = null; corner = null; } }
+    for (const e of prey) if (!e.done && _voltTouch(pos, next, e.at, 0.65) !== null) { e.done = true; if (e.self) main.backfire = true; if (e.at.distanceToSquared(next) < 0.8) { onBody = true; on = null; corner = null; } }
     left -= Math.max(0.5, pos.distanceTo(next));
     pos = next;
-    if (on && !risked) {                                              // caught on a wall right by you: it may catch back onto you instead
-      const d = pos.distanceTo(self);
-      if (d < VOLT.backfire && !voltWall(pos, self, boxes)) {
-        risked = true;                                                // one chance a discharge
-        if (Math.random() < VOLT.backfireChance * (1 - d / VOLT.backfire)) { main.push(self.clone()); main.backfire = true; break; }
-      }
-    }
+    if ((on || floored) && !prey.includes(self)) prey.push(self);     // it has hit something: from here on you are fair game, like anybody
     let forking = n > 1 && Math.random() < 0.06;
     if (corner) {                                                       // a sharp edge: round it, or off it, and often a fork
       const r = Math.random();
@@ -69172,6 +69167,7 @@ function voltDischarge(eye, aim) {
     if (forking && forks.length < VOLT.branches && left > 9) {
       const fork = _voltFork(pos, heading, boxes, Math.min(left - 5, 4 + Math.random() * 8), prey);
       for (let i = 1; i < fork.length; i++) left -= fork[i].distanceTo(fork[i - 1]);
+      if (prey.includes(self) && fork[fork.length - 1].distanceToSquared(self.at) < 0.01) fork.backfire = true;
       forks.push(fork);
     }
   }
@@ -69268,8 +69264,8 @@ function fireVoltArc(muzzle, dir, arc, mine) {                 // one discharge;
     if (n % 2 === 0) voltSparks(hit.at, 7);
   }
   const end = paths[0][paths[0].length - 1];
-  if (paths[0].backfire) { voltShockTick(); damagePlayerDOT(VOLT.backfireDamage, 'volt_backfire'); }
-  else if (n % 3 === 0) voltSparks(end, 5);
+  if (paths.some(p => p.backfire)) { voltShockTick(); damagePlayerDOT(paths[0].backfire ? VOLT.backfireDamage : VOLT.branchDamage, 'volt_backfire'); }
+  if (n % 3 === 0) voltSparks(end, 5);
   return { paths, hits, end };
 }
 // Your own, redrawn every frame while the trigger is held so it crackles.

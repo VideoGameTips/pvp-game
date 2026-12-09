@@ -7244,11 +7244,12 @@ if (ok && process.argv.includes('--voltarc')) {
       const side = rate(5, -6), behind = rate(1.5, 2), distant = rate(35, 0), walled = rate(5, -6, box(2, 0, -30, 3, 30, 12, 'concrete'));
       if (!(side > 0.4 && behind > 0.25)) issues.push('it should leap onto somebody close: ' + side + ' ' + behind);
       if (!(distant < 0.12 && walled < 0.08)) issues.push('but not far off or through a wall: ' + distant + ' ' + walled);
-      // a wall right by you: now and then it catches back onto you; one further off never does
+      // off a wall it is as likely to get you as anyone; in open air, or off a far wall, hardly ever
       for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k];
-      const back2 = z => { wallColliders.length = 0; wallColliders.push(box(-30, 0, z - 2, 30, 20, z, 'metal')); let n = 0; for (let i = 0; i < 300; i++) { _VOLT.memory = null; const q = voltDischarge(eye, D)[0]; if (q.backfire) { n++; if (q[q.length - 1].distanceTo(eye) > 0.6) issues.push('a backfire must end on you'); } } return n / 300; };
-      const close = back2(-1.5), away = back2(-12);
-      if (!(close > 0.2 && close < 0.6 && away === 0)) issues.push('backfire rates: ' + close + ' ' + away);
+      const back2 = z => { wallColliders.length = 0; if (z !== null) wallColliders.push(box(-30, 0, z - 2, 30, 20, z, 'metal')); let n = 0; for (let i = 0; i < 300; i++) { _VOLT.memory = null; if (voltDischarge(eye, D).some(q => q.backfire)) n++; } return n / 300; };
+      const close = back2(-1.5), mid = back2(-5), away = back2(-30), open = back2(null);
+      if (!(close > 0.75 && mid > 0.45 && away < 0.2 && open === 0)) issues.push('backfire rates: ' + [close, mid, away, open]);
+      else console.log('  backfire per discharge: wall 1.5 m ' + close.toFixed(2) + ', 5 m ' + mid.toFixed(2) + ', 30 m ' + away.toFixed(2) + ', open air ' + open);
       // everybody sees the same bolt
       const p = voltDischarge(eye, D), back = voltUnpack(voltPack(p));
       if (!(back && back.length === p.length && back[0].length === p[0].length && back[0][3].distanceTo(p[0][3]) < 0.02)) issues.push('the packed bolt is not the same bolt');
