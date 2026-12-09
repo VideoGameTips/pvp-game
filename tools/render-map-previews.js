@@ -27,9 +27,6 @@ const VIEWS = {
   citadel: { from: [35, 43, 39], to: [0, 2.5, 0], fov: 58 },
   alleys: { from: [30, 36, 33], to: [0, 2, 0], fov: 58 },
   forge: { from: [25, 33, 28], to: [0, 2, 0], fov: 58 },
-  zen_garden: { from: [40, 70, 50], to: [0, 2, 0], fov: 65 },
-  shipbreak: { from: [42, 78, 54], to: [0, 2, 0], fov: 65 },
-  reactor: { from: [37, 65, 45], to: [0, 2, 0], fov: 65 },
   volcano: { from: [52, 44, 77], to: [0, 2, 0], fov: 78 },
   // the automatic pick faced a bare wall; from the harbour edge, up a little, the quays and the cranes show
   pearl_harbor: { from: [0, 8, 82], to: [0, 3, 0], fov: 80 },

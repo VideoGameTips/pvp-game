@@ -1157,7 +1157,7 @@ if (ok && process.argv.includes('--map-prune')) {
       if (!pools[mode].length || pools[mode].some(id => !MAP_GROUPS[id] || !MAP_BOUNDS[id])) issues.push(mode + ' has an empty or invalid pool');
     }
     if (JSON.stringify(pools['3v3']) !== JSON.stringify(pools['2v2'])) issues.push('3v3 should use the remaining standard arenas');
-    for (const id of ['citadel', 'rail_yard', 'dockyard', 'ruins', 'orbital', 'zen_garden', 'legion']) if (!MAP_GROUPS[id]) issues.push('unrelated map removed: ' + id);
+    for (const id of ['citadel', 'rail_yard', 'dockyard', 'ruins', 'legion']) if (!MAP_GROUPS[id]) issues.push('unrelated map removed: ' + id);
     return { pools, issues };
   })()`);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
@@ -1333,17 +1333,6 @@ if (ok && process.argv.includes('--whiteconcepts')) {
   if (JSON.stringify(audit.pools) !== JSON.stringify(remotePools)) audit.issues.push('client and server vote pools differ');
   if (audit.issues.length) { ok = false; console.log(audit.issues.join('\n')); }
   else console.log('white-grid maps: ' + audit.maps.length + ' layouts, ' + audit.doors + ' walkable spawn doors, blocked spawn sightlines, ' + audit.ramps + ' audited ramps, and matching vote pools');
-}
-
-if (ok && process.argv.includes('--v1-maps')) {
-  loadPageMaps();
-  const audit=vm.runInThisContext(fs.readFileSync(path.join(__dirname,'v1-map-audit.js'),'utf8'));
-  const server=fs.readFileSync(path.join(__dirname,'..','server.js'),'utf8');
-  const registry=server.slice(server.indexOf('const MAP_IDS ='),server.indexOf('function randomMapFor(mode)'));
-  const remote=vm.runInNewContext(registry+'\nObject.fromEntries(modes.map(m=>[m,mapPoolFor(m)]))',{modes:Object.keys(audit.pools)});
-  if(JSON.stringify(remote)!==JSON.stringify(audit.pools))audit.issues.push('client/server map pools differ');
-  console.log('V1 maps:',JSON.stringify(audit.results));
-  if(audit.issues.length){ok=false;console.log(audit.issues.join('\n'));}
 }
 
 if (ok && process.argv.includes('--maps')) {

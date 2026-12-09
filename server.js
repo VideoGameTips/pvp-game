@@ -2158,17 +2158,14 @@ const CONCEPT_MAP_IDS = CONCEPT_SMALL_IDS.concat(CONCEPT_MEDIUM_IDS, CONCEPT_LAR
 MAP_IDS.push(...CONCEPT_MAP_IDS);
 const TEN_MAP_IDS = ['iron_harbor','siegebreaker','dead_city','fracture_canyon','megaforge','titan_carrier'];   // the six 10v10 block maps (mirrors public/game.js)
 MAP_IDS.push(...TEN_MAP_IDS);
-const V1_MAP_IDS = ['zen_garden', 'shipbreak', 'reactor'];
-MAP_IDS.push(...V1_MAP_IDS);
 // 🆕 The maps are being remade: every older map is archived and every normal mode plays these (mirrors public/game.js).
 const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard', 'trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];
 MAP_IDS.push(...NEW_MAP_IDS);
 // The grid pack keeps the six concept maps and the 5v5-specific maps.
-const CONCEPT_PACK_IDS = ['dockyard', 'summit', 'neon_core', 'ruins', 'orbital', 'wasteland'];
-const FIVE_NEW_MAP_IDS = [...V1_MAP_IDS, 'neon_core', 'orbital'];
+const CONCEPT_PACK_IDS = ['dockyard', 'summit', 'ruins', 'wasteland'];
+const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps
 NEW_MAP_IDS.push(...CONCEPT_PACK_IDS);
 MAP_IDS.push(...CONCEPT_PACK_IDS);
-NEW_MAP_IDS.push(...V1_MAP_IDS);
 NEW_MAP_IDS.push('gridlocked'); MAP_IDS.push('gridlocked');   // the hex pillar map (public/hex-pillars.js), dealt like the other regular maps
 NEW_MAP_IDS.push('foundry_core', 'sky_dockyard'); MAP_IDS.push('foundry_core', 'sky_dockyard');   // Foundry and Skydock (public/core-maps.js), regular maps too
 NEW_MAP_IDS.push('alpha', 'big_alpha', 'ascend', 'siege'); MAP_IDS.push('alpha', 'big_alpha', 'ascend', 'siege');   // more of public/core-maps.js
@@ -2178,7 +2175,7 @@ NEW_MAP_IDS.push('octagon', 'octagon_fort'); MAP_IDS.push('octagon', 'octagon_fo
 FIVE_NEW_MAP_IDS.push('aftermath', 'infinity');
 NEW_MAP_IDS.push('crossshift_v2', 'crossshift_s2'); MAP_IDS.push('crossshift_v2', 'crossshift_s2');   // Crossshift (public/crossshift-maps.js)
 NEW_MAP_IDS.push('super_flank'); MAP_IDS.push('super_flank');   // Super Flank (public/crossshift-maps.js)
-const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
+const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.has(m) && !GRID_MAP_IDS.includes(m));   // the OLD maps (only 5v5 and 10v10 still deal them)
 // A map for the mode: 1v1 draws from the small duel maps, everything else from the main pool.
@@ -2187,7 +2184,7 @@ const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolFor(mode) {
   // Mirrors public/game.js mapPoolForMode.
-  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'neon_core', 'ruins', 'wasteland', 'big_alpha', 'aftermath', 'infinity'];   // 10v10's own maps
+  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'ruins', 'wasteland', 'big_alpha', 'aftermath', 'infinity'];   // 10v10's own maps
   if (mode === '10v10') return big;
   const rest = NEW_MAP_IDS.filter(m => !big.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
   if (mode === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);

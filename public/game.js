@@ -6922,13 +6922,11 @@ const CONCEPT_MAP_IDS = CONCEPT_SMALL_IDS.concat(CONCEPT_MEDIUM_IDS, CONCEPT_LAR
 MAP_IDS.push(...CONCEPT_MAP_IDS);
 const TEN_MAP_IDS = ['iron_harbor', 'siegebreaker', 'dead_city', 'fracture_canyon', 'megaforge', 'titan_carrier'];   // the six 10v10 block maps (buildTenMap)
 MAP_IDS.push(...TEN_MAP_IDS);
-const V1_MAP_IDS = ['zen_garden', 'shipbreak', 'reactor'];
-MAP_IDS.push(...V1_MAP_IDS);
 // 🆕 The maps are being remade: every map made before this is ARCHIVED (still built, never dealt), and every normal mode plays the new ones.
 // Add each rebuilt map here (and in server.js); archived layouts stay out of rotation.
 const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard'];
 MAP_IDS.push(...NEW_MAP_IDS);
-const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
+const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 // A picked map only counts in the mode it was made for: a duel map left over from a 1v1 is 'auto' anywhere else.
 // Which map a pick means in a mode: a duel map is 1v1's (anywhere else the pick counts as random). It is what
@@ -6938,7 +6936,7 @@ function effectivePickedMap(modeId, map) {
   if (map !== 'auto' && !MAP_IDS.includes(map) && !MAP_GROUPS[map]) return 'auto';
   if (DUEL_ONLY_MAPS.has(map) && modeId !== '1v1' && modeId !== '2v2') return 'auto';
   if (ARCHIVED_MAP_IDS.has(map)) return 'auto';
-  if ((CONCEPT_MAP_IDS.includes(map) || TEN_MAP_IDS.includes(map) || V1_MAP_IDS.includes(map) || NEW_MAP_IDS.includes(map)) && !mapPoolForMode(modeId).includes(map)) return 'auto';
+  if ((CONCEPT_MAP_IDS.includes(map) || TEN_MAP_IDS.includes(map) || NEW_MAP_IDS.includes(map)) && !mapPoolForMode(modeId).includes(map)) return 'auto';
   return map;
 }
 // 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
@@ -19518,115 +19516,6 @@ buildBlueprintMap('titan_carrier', 144, 80, {
   for (const [x1, x2, z1, z2] of [[24, 30, 17, 23], [39, 45, 55, 61], [82, 88, 17, 23], [115, 121, 55, 61]]) C(x1, x2, 13, 15, z1, z2);   // aircraft crates on the deck
   // the island: a hollow tower on the deck with a door on its south face
   shell(61, 86, 8, 27, 13, 33, [['S', 72, 75, 13, 16]]); slab(61, 86, 34, 8, 27);
-});
-
-// V1 concept pack: the sheet's long axis runs along game Z. Only white-grid
-// collision geometry is authored here; the pond and reactor are layout markers.
-function buildV1Concept(name, width, length, cut, levels, draw) {
-  const doors = [], routes = [];
-  buildWhiteConcept(name, width, length, cut, ({box, ramp}) => {
-    const deck = (x,z,w,d,y) => box(x,z,w,d,y,y-.5);
-    const post = (x,z,y) => box(x,z,1,1,y-.5);
-    const doorWall = (x,z,span,axis,top=4) => {
-      const gap=4, lintel=3.25, wing=(span-gap)/2;
-      for(const side of [-1,1]) {
-        const offset=side*(gap+wing)/2;
-        box(x+(axis==='x'?offset:0),z+(axis==='z'?offset:0),axis==='x'?wing:1,axis==='z'?wing:1,top);
-      }
-      box(x,z,axis==='x'?gap:1,axis==='z'?gap:1,top,lintel);
-      doors.push({x,z,axis,width:gap,height:lintel});
-    };
-    const room = (x,z,w,d) => {
-      for(const side of [-1,1]) {
-        doorWall(x,z+side*d/2,w,'x');
-        doorWall(x+side*w/2,z,d,'z');
-      }
-      deck(x,z,w+1,d+1,4.5);
-    };
-    const poi = (label,x,z,y=0) => {
-      (MAP_POIS[name] ||= []).push([label,x,z,y]);
-      routes.push({label,x,z,y});
-    };
-    draw({box,ramp,deck,post,room,doorWall,poi});
-  }, 0, {spawnScreens:false});
-  const z=length/2-4.5;
-  MAP_SPAWNS[name]={ally:{x0:-5,x1:5,z0:z-1,z1:z+1},enemy:{x0:-5,x1:5,z0:-z-1,z1:-z+1}};
-  MAP_GROUPS[name].userData.v1Concept={width,length,levels,doors,routes};
-}
-
-buildV1Concept('zen_garden',56,104,6,2,({box,ramp,deck,post,room,poi})=>{
-  // Four walk-through buildings flank a shallow, non-hazardous pond footprint.
-  box(0,0,22,32,.06);
-  box(0,0,12,4,3);
-  box(-5,8,4,4,2);box(5,-8,4,4,2);
-  for(const side of [-1,1]) {
-    for(const end of [-1,1]) {
-      room(side*19,end*24,12,20);
-      ramp(side*3.5,end*20,side,0,9,4.5,5);
-    }
-    deck(side*19,0,5,28,4.5);
-    for(const z of [-7,7])post(side*19,z,4.5);
-    // Staggered half-cover protects approaches without fencing off the spawn.
-    box(side*7,side*36,4,5,1.5);
-    box(side*8,-side*11,4,5,1.5);
-    poi(side>0?'East balcony':'West balcony',side*19,0,4.5);
-    poi(side>0?'East pond path':'West pond path',side*9,0,.06);
-  }
-  poi('Center crossing',0,8,.06);
-});
-
-buildV1Concept('shipbreak',68,120,10,3,({box,ramp,deck,post,room,poi})=>{
-  // The newer plan is 68 across: a warehouse lane outside one cargo platform and the wrecked hull outside the other.
-  for(const side of [-1,1]) {
-    room(side*27.5,side*14,8,16);
-    box(side*27,-side*10,6,5,3);box(side*29,-side*27,5,9,5);box(side*24,side*38,6,3,1.5);
-    poi(side>0?'Wreck lane':'Warehouse lane',side*29,side*1);
-  }
-  for(const side of [-1,1]) {
-    for(const end of [-1,1]) {
-      room(side*15,end*22,10,16);
-      ramp(side*1.5,end*27,side,0,8,4.5,4);
-      box(side*15,end*41,7,8,3);
-    }
-    deck(side*15,0,7,28,4.5);
-    for(const z of [-8,8])post(side*15,z,4.5);
-    box(side*5,side*39,4,6,2);
-    // The high bridge climbs stay inside the middle lanes, not through the
-    // cargo platforms, so all three heights have usable standing clearance.
-    ramp(side*5.5,side*23,0,-side,18,9,4.5);
-    poi(side>0?'Starboard cargo route':'Port cargo route',side*15,0,4.5);
-    poi(side>0?'Starboard deck lane':'Port deck lane',side*21,0);
-  }
-  box(0,0,10,6,8.5);
-  deck(0,0,36,10,9);
-  for(const side of [-1,1])post(side*17,0,9);
-  poi('Bridge',0,0,9);
-  poi('Deck crossover',0,34);
-});
-
-buildV1Concept('reactor',52,96,6,3,({box,ramp,deck,post,room,poi})=>{
-  box(0,0,12,12,13);
-  for(const side of [-1,1]) {
-    room(0,side*28,16,12);
-    room(side*20,0,6,16);
-    // Mid-level ring, with open passages underneath and four short climbs.
-    deck(side*12.5,0,5,30,4.5);
-    deck(0,side*12.5,20,5,4.5);
-    deck(0,side*21,5,12,4.5);
-    deck(side*16,0,4,4,4.5);
-    for(const z of [-7,7])post(side*12.5,z,4.5);
-    for(const end of [-1,1]) {
-      ramp(side*12.5,end*24,0,-end,9,4.5,5);
-      ramp(side*22,end*37.5,0,-end,18,9,4.5);
-    }
-    // Upper loop: narrow side galleries linked by two overhead crossings.
-    deck(side*22,0,5,39,9);
-    deck(0,side*17,44,5,9);
-    for(const z of [-12,12])post(side*22,z,9);
-    poi(side>0?'East lower bypass':'West lower bypass',side*8,0);
-    poi(side>0?'East mid catwalk':'West mid catwalk',side*12.5,0,4.5);
-    poi(side>0?'East upper gallery':'West upper gallery',side*22,0,9);
-  }
 });
 
 // 🆕 FRESH GRID: the blank arena every normal mode plays while the maps are being remade.
@@ -104864,9 +104753,6 @@ const MAP_DESCS = {
   citadel: 'Citadel: medium-range white-grid courtyard, four towers and a central keep with open gates and rooftop routes.',
   alleys: 'Alleys: close-range white-grid lanes, walk-through buildings and four connected rooftop bridges.',
   forge: 'Forge: close-range white-grid arena with a hollow central tower, four ramps and a connected upper ring.',
-  zen_garden: 'Zen Garden: white-grid courtyard, walk-through rooms and two connected balconies.',
-  shipbreak: 'Shipbreak: white-grid ship layout with three deck lanes, cargo platforms and a high bridge.',
-  reactor: 'Reactor: white-grid facility with a lower bypass and connected middle and upper catwalks.',
   iron_harbor: 'Iron Harbor (10v10): a water channel with three bridges splits two banks. Four hollow warehouses (one with a roof ramp), containers, a gantry crane over the water, and a drop to the sea.',
   siegebreaker: 'Siegebreaker (10v10): a walled fortress with gates and breaches, four corner towers with ramps to an upper floor, and a central keep with an upper floor and four doors.',
   dead_city: 'Dead City (10v10): eight ruined two-floor buildings with doors, windows and an inside ramp, joined by streets with barricades and wrecks. Start in opposite corners.',

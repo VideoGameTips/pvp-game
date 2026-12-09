@@ -174,20 +174,6 @@
       K.b(0, 28, 2.4, 2.4, 1.4); K.b(6, 47, 5, 2, 2.6); K.b(-8, 44, 3, 3, 1.4); K.b(43, 30, 3, 3, 2.6); K.b(34, -30, 4, 2, 1.4); K.b(14, 12.5, 2, 2, 1.4);
       K.poi('Facility', 0, -7.5); K.poi('Facility roof', -10, 0, 5); K.poi('Dome', 0, 0, 8.5); K.poi('East ledge', 38, -28); K.poi('Lookout', 38, 0, 4.5);
     } });
-  map('neon_core', '10v10 5v5', { name: 'Neon Core', outline: box(72, 108, 4, { ew: [40, 5] }), spawn: 10, screen: 10, levels: 2,
-    desc: 'Neon Core: a close to mid range cyber city block: tight corners, walk-through buildings and linked rooftops.',
-    draw: K => {
-      K.room(18, 13, 13, 14, { h: 4.5, doors: 'NSEW' }); K.b(18, 13, 1.4, 6, 2.4);
-      K.room(-19, 31, 12, 12, { h: 4.5, doors: 'NSE' });
-      K.room(14, 34, 9, 9, { h: 4.5, doors: 'SWN' });
-      K.ramp(31, 29.5, 'S', 4.5, 9, 4); K.deck(27.2, 17, 5, 7, 4.5);      // up to the east roofs
-      K.ramp(-31, 17, 'N', 4.5, 8, 4); K.deck(-28.6, 28, 6.8, 6, 4.5);
-      K.deck(0, 13, 23, 3.2, 4.5);                                  // the bridge over the street
-      K.deck(15.5, 25, 3.2, 10, 4.5);
-      K.wall(-7, 4, 10, 'z', 4, 3.4); K.wall(-18, 17, 12, 'x', 4, 3.4); K.wall(4, 25, 9, 'x', 3.6); K.wall(28, 38, 10, 'z', 3.6);
-      K.b(0, 0, 6, 6, 1.4); K.b(0, 0, 2.4, 2.4, 4, 1.4); K.b(-6, 37, 3, 2, 1.4); K.b(31, 3, 3, 4, 2.6); K.b(-29, 4, 4, 3, 1.4); K.b(5, 45, 4, 1.4, 1.4); K.b(-16, 46, 5, 1.4, 3);
-      K.poi('Plaza', 0, 7); K.poi('Street bridge', 0, 13, 4.5); K.poi('East roofs', 21, 9, 4.5); K.poi('West alley', -32, -8);
-    } });
   map('ruins', '10v10', { name: 'Ruins', outline: cross(96, 138, 60, 52, 8), spawn: 12, screen: 11, levels: 2,
     desc: 'Ruins: an open jungle temple: a raised sanctuary in a ringed court, broken arches and wide flanking wings.',
     draw: K => {
@@ -199,17 +185,6 @@
       K.wall(30, 20, 12, 'x', 3.6, 3.4); K.wall(-24, 49, 14, 'x', 3, 0); K.wall(24, 36, 10, 'z', 3);
       K.b(-8, 30, 5, 2, 1.4); K.b(10, 31, 2, 2, 3); K.b(42, -14, 3, 3, 1.4); K.b(-41, 21, 3, 4, 2.6); K.b(0, 47, 6, 1.6, 1.4); K.b(-5, 59, 2, 2, 5); K.b(33, 6, 3, 2, 1.4); K.b(22, 60, 4, 3, 2.6);
       K.poi('Sanctuary', 5, -3, 2.5); K.poi('Court', 0, 19); K.poi('East wing', 42, 4); K.poi('West gallery', -37, 0, 4);
-    } });
-  map('orbital', '5v5', { name: 'Orbital', outline: oval(76, 86, 24), spawn: 5, screen: 10, levels: 2,
-    desc: 'Orbital: a compact space station: a ring of bays around the reactor column, with a catwalk above.',
-    draw: K => {
-      K.round(0, 0, 4, 12);
-      K.deck(0, 13, 30, 3.6, 4); K.deck(13.2, 0, 3.6, 22.4, 4); K.ramp(23, 0, 'W', 4, 8.2, 3.8);   // the catwalk square
-      for (const x of [-9, 9]) K.post(x, 14.4, 4);
-      K.b(25, 14, 10, 1.2, 4, 0, -0.5); K.b(-25, 14, 10, 1.2, 4, 0, 0.5);                           // the walls between the bays
-      K.b(30, 4, 1.2, 5, 4); K.b(14, 28, 1.2, 8, 4); K.b(-14, 28, 1.2, 8, 4);
-      K.b(5, 23, 3, 2, 1.4); K.b(-22, 5, 2.4, 3, 2.6); K.b(22, 23, 2.4, 2.4, 1.4); K.b(-6, 8, 2, 2, 1.4); K.b(0, 22, 4, 1.4, 2.6);
-      K.poi('Reactor floor', 8, 0); K.poi('Catwalk', 0, 13, 4); K.poi('Outer bay', 30, -8);
     } });
   map('wasteland', '10v10', { name: 'Wasteland', spawn: 14, screen: 12, levels: 2, wall: 10,
     outline: turned([[62, -20], [66, 6], [56, 22], [64, 44], [50, 58], [48, 76], [30, 86], [22, 92], [-22, 92], [-34, 80], [-54, 72], [-50, 52], [-66, 36], [-58, 14]]),
@@ -231,9 +206,6 @@
   const baseLabel = mapCardLabel;
   mapCardLabel = id => LABELS[id] || baseLabel(id);
   BIG_NEW_MAP_IDS.push(...TEN_V);
-  // 5v5 also plays the three small maps built earlier from the same sheets (Zen Garden, Shipbreak, Reactor)
-  const small = V1_MAP_IDS.filter(id => MAP_GROUPS[id]);
-  for (const id of small) { NEW_MAP_IDS.push(id); ARCHIVED_MAP_IDS.delete(id); }
-  FIVE_NEW_MAP_IDS.push(...small, ...FIVE_V);
+  FIVE_NEW_MAP_IDS.push(...FIVE_V);
   window.PVP_GRID_PACK = { three: [], five: FIVE_NEW_MAP_IDS, ten: TEN_V, labels: LABELS };
 })();
