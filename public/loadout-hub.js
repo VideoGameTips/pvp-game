@@ -121,6 +121,12 @@
       col.dataset.slot = slots[i];
       const list = col.querySelector('[id$="-list"]'); list.setAttribute('role', 'tabpanel'); list.setAttribute('aria-label', labels[i]);
     });
+    // dearest at the top, free starters at the bottom (anything with no price, admin gear, after them)
+    const cost = card => FREE_WEAPONS.has(card.dataset.itemId) ? 0 : shopCost(card.dataset.itemId) ?? -1;
+    for (const slot of slots) {
+      const list = screen.querySelector('#loadout-' + slot + '-list');
+      [...list.children].sort((a, b) => cost(b) - cost(a)).forEach(card => list.appendChild(card));
+    }
     screen.querySelectorAll('.loadout-card').forEach(card => {
       card.tabIndex = 0; card.setAttribute('role', 'button');
       card.title = ['.lc-type', '.lc-stats'].map(q => card.querySelector(q)?.textContent.trim()).filter(Boolean).join(' · ');   // the tile shows the picture; the numbers are on hover
