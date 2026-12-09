@@ -2206,7 +2206,7 @@ if (ok && process.argv.includes('--akimbo')) {
     return issues;
   })()`);
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  if (!/gunslinger: 28, akimbo: 24,/.test(srv)) issues.push('server WEAPON_DAMAGE does not have Akimbo at 24');
+  if (!/gunslinger: 14, akimbo: 24,/.test(srv)) issues.push('server WEAPON_DAMAGE does not have Akimbo at 24');
   if (!/gunslinger: 220, akimbo: 280,/.test(srv)) issues.push('server WEAPON_COSTS does not have Akimbo at 280');
   if (!/akimbo: FALLOFF_AKIMBO/.test(srv) || !/const FALLOFF_AKIMBO = \{ near: 10, far: 32, min: 0\.30 \}/.test(srv)) issues.push('server falloff does not mirror Akimbo');
   console.log('akimbo checks: a secondary, two guns with a hand each, alternating muzzles, kick, Crossfire');

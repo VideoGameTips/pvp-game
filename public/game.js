@@ -868,17 +868,13 @@ const WEAPONS = [
               jitterStart: 0.72, maxJitter: 0.65 },
   },
   {
-    // 🤠 Gunslinger: locks onto a target, then fires an upward trick shot that still lands.
-    // It was the top weapon in the ranking: one 83-damage shot every 280 ms that could not miss a locked target
-    // (296 DPS, 30 rounds). Now a pull throws a salvo of FIVE at once: each shot is 28, the salvo goes out
-    // wide (spread 0.01 -> 0.07; a locked salvo is only `accuracy` of the way to landing), and every shot takes
-    // a heavier time to arrive (115 ms -> 380 ms, staggered), with 700 ms between pulls. A magazine is six
-    // salvos (30 rounds, five at a time), the reserve nine.
-    id: 'gunslinger', name: 'Gunslinger', type: 'Secondary', slot: 'secondary',
-    mag: 6, reserve: 9, damage: 28, fireRate: 700, reloadTime: 1800,
-    auto: false, pellets: 5, spread: 0.07, adsZoom: 50, bulletSpeed: 170, noReload: false,
-    bulletColor: 0xffcc44, bulletSize: 0.05,
-    trickShot: { lockTime: 90, range: 72, radius: 0.95, lift: 0.42, delay: 380, stagger: 70, accuracy: 0.45 },
+    // 🤠 Gunslinger: a revolver shotgun. Every pull sprays eight pellets wildly about the crosshair and kicks YOU the
+    // other way (`shotBoost`, m/s: the Flamethrower's Air Blast is 24), so it is a mobility tool as much as a gun:
+    // shoot at your feet to hop, shoot behind you to chase. Six shells in the cylinder.
+    id: 'gunslinger', name: 'Gunslinger', type: 'Shotgun', slot: 'secondary',
+    mag: 6, reserve: 24, damage: 14, fireRate: 600, reloadTime: 1800,
+    auto: false, pellets: 8, spread: 0.13, adsZoom: 56, bulletSpeed: 140, noReload: false,
+    bulletColor: 0xffcc44, bulletSize: 0.045, shotBoost: 9,
   },
   {
     // One vertical launch per shot; the missile has its own forward seeker.
@@ -1144,7 +1140,7 @@ Object.assign(WEAPON_FALLOFF, {
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
   lever: FALLOFF_MARKSMAN, m1_garand: FALLOFF_MARKSMAN, air_rifle: FALLOFF_MARKSMAN, harpoon_gun: FALLOFF_SNIPER,
   revolver: FALLOFF_HEAVY_PISTOL, hand_cannon: FALLOFF_HEAVY_PISTOL, duelist_pistol: FALLOFF_HEAVY_PISTOL,
-  desert_eagle: FALLOFF_HEAVY_PISTOL, m1911: FALLOFF_HEAVY_PISTOL, gunslinger: FALLOFF_HEAVY_PISTOL, akimbo: FALLOFF_AKIMBO,
+  desert_eagle: FALLOFF_HEAVY_PISTOL, m1911: FALLOFF_HEAVY_PISTOL, gunslinger: FALLOFF_POINTBLANK, akimbo: FALLOFF_AKIMBO,
   pistol: FALLOFF_SIDEARM, five_seven: FALLOFF_SIDEARM, twin_burst: FALLOFF_SIDEARM, mauser: FALLOFF_SIDEARM, snub_revolver: FALLOFF_SIDEARM,
   throwing_knives: FALLOFF_SIDEARM, taser: FALLOFF_SIDEARM, gatecrasher: FALLOFF_SIDEARM,
   gatecrasher_slug: FALLOFF_MARKSMAN, gatecrasher_beam: FALLOFF_NONE, continuum: FALLOFF_HEAVY_PISTOL,
@@ -43396,14 +43392,17 @@ function buildTwinBurstDefault() {
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); g._shotPose = () => g._flash; return g;
 }
 function buildGunslingerDefault() {
-  const g = new THREE.Group();
-  const guns = [-1, 1].map(s => { const one = lpRevolver({ barrel: 0.140, frame: s < 0 ? 0x55585f : 0x42464c, tube: 0xc9cacc, wood: 0x8c5a30 }).g; if (one._flash) one._flash.removeFromParent(); one.position.set(s * 0.066, -0.040, 0); g.add(one); return one; });
-  g._parts = { main: guns[0]._parts.main }; g._parts.main._chambers = 6;
-  const flash = makeMuzzleFlash(); flash.position.set(0, -0.012, -0.240); g.add(flash); g._flash = flash; g._kickZ = 0.016;
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
-  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true; g._hasDefaultAimer = true;
-  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.040, 0.046), front: new THREE.Vector3(0, 0.040, -0.172) };
-  g.position.set(0.10, -0.095, -0.215); return g;
+  // a revolver shotgun: the snub frame blown up with a fat drum of brass shells, a wide barrel and a wood forend
+  const { g, M, plate, oct, rod } = lpRevolver({ barrel: 0.150, rounds: 6, drum: 0.040, frame: 0x42464c, tube: 0x6d7077, wood: 0x8c5a30, rib: false });
+  const steel = lpSteel(0x55585f, 0.30, 0.76), grain = gpFinish(0x8c5a30, 0.55, 0.05, 'polymer'); grain.flatShading = true;
+  rod(steel, 0.0215, -0.196, -0.040, 0.030); rod(M.pale, 0.0245, -0.202, -0.186, 0.030); rod(M.black, 0.0152, -0.2034, -0.201, 0.030);
+  rod(M.brass, 0.0232, -0.064, -0.052, 0.030);
+  plate(grain, 0.040, [[-0.166, 0.012], [-0.076, 0.012], [-0.070, -0.004], [-0.084, -0.020], [-0.158, -0.020], [-0.172, -0.004]]);
+  for (let i = 0; i < 3; i++) plate(M.black, 0.042, [[-0.150 + i * 0.024, -0.018], [-0.140 + i * 0.024, -0.018], [-0.140 + i * 0.024, 0.006], [-0.150 + i * 0.024, 0.006]]);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 2, shell = oct(M.brass, 0.0105, 0.0105, 0.006, Math.cos(a) * 0.026, 0.014 + Math.sin(a) * 0.026, 0.033); if (shell) g._parts.main.attach(shell); }
+  oct(M.brass, 0.0052, 0.0052, 0.008, 0, 0.056, -0.190);
+  g._flash.position.set(0, 0.030, -0.226); g._kickZ = 0.034;
+  return g;
 }
 function buildGravityCannonDefault() {
   const g = buildGravityDefault(), spin = [];
@@ -68244,7 +68243,7 @@ function syncGunslingerCrosshair() {
   if (cross) cross.classList.toggle('locked', !!gunslingerLockTargetId);
 }
 function updateGunslingerLock() {
-  if (!(currentWeapon?.id === 'gunslinger' && activeSlot === 'secondary')) {
+  if (!(currentWeapon?.trickShot && activeSlot === 'secondary')) {
     gunslingerLockTargetId = null; gunslingerLockStartedAt = 0; gunslingerLocked = false;
     syncGunslingerCrosshair();
     return;
@@ -70103,6 +70102,8 @@ function tryShoot() {
   }
   expireSpawnShield(); // firing breaks the spawn shield
   try { afterPlayerShot(currentWeapon.id, now); } catch (e) { console.warn('[shot fx]', e); }   // flame jet, water spray
+  // the revolver shotgun's kick throws the shooter back from where they aim: a weaker Air Blast, once a pull
+  if (wStats.shotBoost && !pilotedVehicle && !pilotedMortar) applyFlameAirImpulse(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(-wStats.shotBoost));
   matchNoteShot(currentWeapon.id, wStats.pellets || 1);            // (the match analysis)
   if (match?.type === 'range') { rangeNoteShot(currentWeapon.id, wStats.pellets || 1); updateMatchHUD(); }
 
@@ -72499,7 +72500,7 @@ const HAND_PLACES = {
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
   burst:        { front: [-0.004, -0.016, -0.188] },
   twin_burst:   { front: [-0.034, -0.062, 0.048] },
-  gunslinger:   { rear: [0.068, -0.100, 0.052], front: [-0.068, -0.100, 0.052], both: true },   // a gun in each hand
+  gunslinger:   { front: [-0.004, -0.042, -0.118] },     // under the wood forend
   gravity_cannon: { front: [-0.004, -0.058, -0.096] },
   boombow:      { rear: [0.004, -0.004, -0.001], front: [-0.004, -0.032, -0.047] },   // one on the string (at rest), one on the grip
   p90_spec: { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
