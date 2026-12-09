@@ -49,7 +49,18 @@
     dark: new THREE.MeshLambertMaterial({ color: 0x3c3e52 }),
   });
   let CRATES = null;
-  const crates = () => CRATES || (CRATES = { orange: crate('#d98a2c', '#8c5212'), grey: crate('#8a8da0', '#55586c'), purple: crate('#8e5cae', '#57307a') });
+  const crates = () => CRATES || (CRATES = { orange: crate('#d98a2c', '#8c5212'), grey: crate('#8a8da0', '#55586c'), purple: crate('#8e5cae', '#57307a'),
+    amber: lit(crate('#ffa81f', '#a85e00'), 0xb86400, 0.35), steel: lit(crate('#a7a6cc', '#615f8c'), 0x2c2860, 0.25) });
+  // Super Flank's own surfaces: big smooth panels with a violet cast
+  let GLOSS = null;
+  const gloss = () => GLOSS || (GLOSS = Object.assign({}, surfaces(), {
+    floor: lit(tiles('#8f8cb8', '#7a77a4', 'rgba(255,255,255,.1)', 128), 0x231552, 0.35),
+    wall: lit(tiles('#aaa6d2', '#857fb4', 'rgba(255,255,255,.24)', 128), 0x2c1a60, 0.3),
+    block: lit(tiles('#bab6de', '#8d88bc', 'rgba(255,255,255,.34)', 128), 0x2c1a60, 0.26),
+    deck: lit(tiles('#9b8cc6', '#7a6ca8', 'rgba(255,255,255,.24)', 128), 0x2a1458, 0.3),
+    walk: lit(tiles('#86819f', '#5c5782', 'rgba(255,220,120,.32)', 64), 0x221650, 0.25),
+    jump: lit(tiles('#e3ad3c', '#b07f1c', 'rgba(255,255,255,.4)', 128), 0x8a5a00, 0.35),
+  }));
 
   // uv in world metres, so a long wall and a short one carry the same blocks
   const worldWrap = mesh => {
@@ -121,7 +132,14 @@
       // a yellow handrail on posts along a line, standing at height y
       rail: (a, b, y = DECK) => {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 1.7));
-        line(a, b, y + 1.0, y + 0.84, 0.14, 'yellow'); glowLine(a, b, y + 0.5, YELLOW, 0.07, 0.07);
+        if (Math.abs(b[0] - a[0]) < 0.01 || Math.abs(b[1] - a[1]) < 0.01) line(a, b, y + 1.0, y + 0.84, 0.14, 'yellow');
+        else {                                       // slantwise: a turned collider is far fatter than its bar, so draw it and block with small blocks
+          const bar = tag(K.lookOne((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, len, 0.14, y + 1.0, y + 0.84, -Math.atan2(b[1] - a[1], b[0] - a[0])), 'yellow'); bar.userData.mapStatic = true;
+          const m = Math.ceil(len / 0.3);
+          for (let i = 0; i <= m; i++) { const x = a[0] + (b[0] - a[0]) * i / m, z = a[1] + (b[1] - a[1]) * i / m; hide(solid(x - 0.08, x + 0.08, z - 0.08, z + 0.08, y + 1.0, y + 0.84, 'yellow')); }
+        }
+        if (group.userData.gloss) prop((a[0] + b[0]) / 2, y + 0.5, (a[1] + b[1]) / 2, len, 0.07, 0.07, YELLOW, -Math.atan2(b[1] - a[1], b[0] - a[0]));   // (painted, not lit: this map has a lot of rail)
+        else glowLine(a, b, y + 0.5, YELLOW, 0.07, 0.07);
         for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; solid(x - 0.08, x + 0.08, z - 0.08, z + 0.08, y + 1.02, y, 'yellow'); }
       },
       // a ramp from the middle of its foot to the middle of its head, `width` wide, ground to deck, a yellow curb up each side
@@ -148,7 +166,7 @@
           const at = (i + 0.5) * d, c = [lo[0] + dx * at, lo[1] + dz * at], h = (i + 1) * y / n;
           line([c[0] + dz * width / 2, c[1] - dx * width / 2], [c[0] - dz * width / 2, c[1] + dx * width / 2], h, 0, d + 0.02, 'stair');
           const lip = [lo[0] + dx * (i * d + 0.06), lo[1] + dz * (i * d + 0.06)];
-          for (const e of [1, -1]) paint(lip[0] - dz * e * (width / 2 - 0.12), h + 0.012, lip[1] + dx * e * (width / 2 - 0.12), 0.2, 0.02, 0.2, YELLOW);
+          for (const e of [1, -1]) (group.userData.gloss ? prop : paint)(lip[0] - dz * e * (width / 2 - 0.12), h + 0.012, lip[1] + dx * e * (width / 2 - 0.12), 0.2, 0.02, 0.2, YELLOW);
         }
       },
       // the walled edge of the arena, written for the +x +z quarter and mirrored: inner face on the line, a trim band, a light bar
@@ -204,7 +222,7 @@
 
   // the look: surfaces onto everything that was built, floor lines, and the light
   function dress(group) {
-    const S = surfaces();
+    const S = group.userData.gloss ? gloss() : surfaces();
     group.updateMatrixWorld(true);
     group.traverse(m => {
       if (!m.isMesh || !m.visible || m.userData.themeDecor || m.userData.crate) return;
@@ -222,7 +240,7 @@
     const floor = [...right.map(([x, z]) => [x, z]), ...right.slice().reverse().filter(p => p[1] > 0).map(([x, z]) => [x, -z]),
       ...right.map(([x, z]) => [-x, -z]), ...right.slice().reverse().filter(p => p[1] > 0).map(([x, z]) => [-x, z])];
     map(id, {
-      name: spec.name, desc: spec.desc, mid: [poly(floor)], spawn: half - 1.2, sky: 0x9ccbf6, zen: 0x3f78d6, music: spec.music, light, skin: dress,
+      name: spec.name, desc: spec.desc, mid: [poly(floor)], spawn: half - 1.2, sky: 0x9ccbf6, zen: 0x3f78d6, music: spec.music, light: spec.light || light, skin: dress,
       draw: K => {
         const T = tools(id, K);
         const apron = K.lookOne(0, 0, 2 * q[q.length - 1][0] + 40, 2 * (wallZ + deep) + 36, -0.06, -1.3); apron.userData.floor = true; apron.userData.apron = true;
@@ -400,27 +418,126 @@
   });
 
   // 🚀 the jump ramps: running up past the last stretch of one throws you into the air
-  const LAUNCH = 18, lastAlong = new WeakMap();
-  const onLip = (x, z, feet) => JUMPS.find(r => {
-    const along = (x - r.x0) * r.ux + (z - r.z0) * r.uz, side = Math.abs((x - r.x0) * -r.uz + (z - r.z0) * r.ux);
-    return along > r.run - 1.5 && along < r.run + 0.3 && side < r.halfW && Math.abs(feet - r.rise * Math.min(1, along / r.run)) < 0.8;
-  });
-  MAP_MECH.crossshift_s2 = {
-    reset() {},
-    update() {
-      if (!isDead && !inLobby && !slamState) {
-        const r = onLip(camera.position.x, camera.position.z, _mechFeetY());
-        if (r && playerVelocity.x * r.ux + playerVelocity.z * r.uz > 0) {                     // only going up: walking back down it is just a walk
-          _gimMe.lift(LAUNCH); flashScreen('rgba(255,204,34,0.18)', 200); playEquipSound('whoosh');
+  const LAUNCH = 18;
+  const jumpMech = list => {
+    const lastAlong = new WeakMap();
+    const onLip = (x, z, feet) => list.find(r => {
+      const along = (x - r.x0) * r.ux + (z - r.z0) * r.uz, side = Math.abs((x - r.x0) * -r.uz + (z - r.z0) * r.ux);
+      return along > r.run - 1.5 && along < r.run + 0.3 && side < r.halfW && Math.abs(feet - r.rise * Math.min(1, along / r.run)) < 0.8;
+    });
+    return {
+      reset() {},
+      update() {
+        if (!isDead && !inLobby && !slamState) {
+          const r = onLip(camera.position.x, camera.position.z, _mechFeetY());
+          if (r && playerVelocity.x * r.ux + playerVelocity.z * r.uz > 0) {                   // only going up: walking back down it is just a walk
+            _gimMe.lift(LAUNCH); flashScreen('rgba(255,204,34,0.18)', 200); playEquipSound('whoosh');
+          }
         }
-      }
-      for (const b of gameBots) {
-        if (b.dead) continue;
-        const r = onLip(b.x, b.z, b.y || 0), along = r ? (b.x - r.x0) * r.ux + (b.z - r.z0) * r.uz : null, was = lastAlong.get(b);
-        if (r && was != null && along > was + 0.001 && !((b.yVel || 0) > 0.5)) _gimBot(b).lift(LAUNCH);
-        if (along == null) lastAlong.delete(b); else lastAlong.set(b, along);
-      }
-    },
+        for (const b of gameBots) {
+          if (b.dead) continue;
+          const r = onLip(b.x, b.z, b.y || 0), along = r ? (b.x - r.x0) * r.ux + (b.z - r.z0) * r.uz : null, was = lastAlong.get(b);
+          if (r && was != null && along > was + 0.001 && !((b.yVel || 0) > 0.5)) _gimBot(b).lift(LAUNCH);
+          if (along == null) lastAlong.delete(b); else lastAlong.set(b, along);
+        }
+      },
+    };
   };
+  MAP_MECH.crossshift_s2 = jumpMech(JUMPS);
+
+  // ═══════════════ SUPER FLANK: the sides win it ═══════════════
+  // A bare red middle that is dangerous to stand in; purple lanes round both sides, covered along their middle; four launch ramps;
+  // a walkway over each spawn exit with stairs down, catwalks from it to the side towers, and bridges from those onto the lane roofs.
+  const FLANK_JUMPS = [];
+  arena('super_flank', {
+    name: 'Super Flank', music: 'neon', half: 3.6, deep: 4.5, height: 6, banner: 8,
+    desc: 'Super Flank: the centre is bare and deadly. Win it round the sides: purple flank lanes with covered tunnels, four launch ramps, catwalks and bridges overhead.',
+    q: [[3.6, 24], [12, 24], [19.5, 20.5], [23.8, 12.5], [25, 4], [25, 0]],
+    light: () => { mapAmbient.intensity = 0.7; mapSkyFill.intensity = 0.78; mapSkyFill.color.setHex(0xd6d0ff); mapSkyFill.groundColor.setHex(0x8f58d8); sun.intensity = 0.85; sun.color.setHex(0xffeee8); },
+    draw: T => {
+      T.group.userData.gloss = true;
+      const wash = (pts, color, opacity, y = 0.014) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.position.y = y; m.userData.themeDecor = true; T.group.add(m); };
+      const arrow = (tex, x, y, z, dx, dz, w = 2.2) => { const m = T.sheet(tex, w, w / 2, x, y, z, 'up'); m.rotation.set(-Math.PI / 2, 0, 0); m.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -Math.atan2(dz, dx)); return m; };
+      // ── the middle: painted as the danger it is ──
+      const risk = [[-5, -8.6], [5, -8.6], [5, -5], [8.2, -5], [8.2, 5], [5, 5], [5, 8.6], [-5, 8.6], [-5, 5], [-8.2, 5], [-8.2, -5], [-5, -5]];
+      wash(risk, 0xff3a62, 0.24);
+      risk.forEach((a, i) => { const b = risk[(i + 1) % risk.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(len / 1.3));
+        for (let k = 0; k < n; k++) { const u = (k + 0.18) / n, v = (k + 0.76) / n; T.glowLine([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v], 0.02, 0xff4a6e, 0.2, 0.012); } });
+      const warn = canvas(256, 224, g => { g.fillStyle = '#ffd0da'; g.beginPath(); g.moveTo(128, 8); g.lineTo(248, 214); g.lineTo(8, 214); g.closePath(); g.fill(); g.fillStyle = '#c22a50'; g.fillRect(114, 76, 28, 80); g.beginPath(); g.arc(128, 184, 17, 0, 7); g.fill(); });
+      const words = canvas(512, 192, g => { g.fillStyle = '#ffd0da'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 88px Arial, sans-serif'; g.fillText('CENTER', 256, 52, 490); g.font = 'bold 68px Arial, sans-serif'; g.fillText('(HIGH RISK)', 256, 144, 490); });
+      T.sheet(warn, 3.0, 2.6, 0, 0.03, 0.2, 'up').rotation.z = Math.PI;
+      T.sheet(words, 5.0, 1.9, 0, 0.03, -2.6, 'up').rotation.z = Math.PI;                    // each end reads its own
+      T.sheet(words, 5.0, 1.9, 0, 0.03, 2.8, 'up');
+      T.stack(4.8, 5.2, 1.25, 2, 2, ['amber', 'steel']);                                     // the only cover out there
+      T.box(7.0, 9.8, 1.5, 1.5, 1.9);
+      // ── each end: the wall in front of the exit, the stairs, the walkway over the spawn ──
+      for (const s of [1, -1]) {
+        T.solid(-3.2, 3.2, s * 9.8, s * 11.2, 2.4, 0, 'block');
+        T.stairs([0, s * 13.8], [0, s * 18.5], 5);
+        T.slab(-9, 9, s * 18.5, s * 21.5, DECK, 'deck', 0.5);
+        T.glowLine([-9, s * 18.48], [-2.6, s * 18.48], DECK - 0.25, PURPLE, 0.08, 0.1); T.glowLine([2.6, s * 18.48], [9, s * 18.48], DECK - 0.25, PURPLE, 0.08, 0.1);
+        for (const x of [1, -1]) { T.rail([x * 2.7, s * 18.56], [x * 5.8, s * 18.56]); T.rail([x * 8.92, s * 18.6], [x * 8.92, s * 21.4]); }
+      }
+      T.box(4.6, 19.4, 0.8, 0.8, DECK - 0.5); T.box(8.5, 21.0, 0.8, 0.8, DECK - 0.5);
+      T.stack(3.2, 17.5, 1.2, 1, 2, ['steel', 'amber']);
+      T.quad((sx, sz) => {
+        const X = v => v * sx, Z = v => v * sz, P = (x, z) => [x * sx, z * sz];
+        // the catwalk from the walkway down to the side tower
+        const a = [7.2, 18.6], b = [12.4, 8.4], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, nx = -uz * 1.2, nz = ux * 1.2;
+        T.deck([P(a[0] + nx, a[1] + nz), P(b[0] + nx, b[1] + nz), P(b[0] - nx, b[1] - nz), P(a[0] - nx, a[1] - nz)], DECK - 0.4, DECK, 'walk');
+        for (const e of [0.95, -0.95]) T.rail(P(a[0] + nx * e + ux * 0.5, a[1] + nz * e + uz * 0.5), P(b[0] + nx * e - ux * 0.7, b[1] + nz * e - uz * 0.7));
+        T.solid(X(9.4), X(10.2), Z(13.1), Z(13.9), DECK - 0.4, 0, 'block');
+        // the side tower: two legs, a floor across, a crate on top
+        for (const [x0, x1] of [[11, 11.9], [13.7, 14.6]]) T.solid(X(x0), X(x1), Z(4.5), Z(8.5), DECK - 0.5, 0, 'block');
+        T.slab(X(11), X(14.6), Z(4.5), Z(8.5), DECK, 'deck', 0.5);
+        T.rail(P(11.07, 4.7), P(11.07, 7.9)); T.rail(P(11.2, 4.57), P(14.4, 4.57));
+        for (const z of [4.47, 8.53]) T.paint(X(12.8), DECK - 0.24, Z(z), 2.4, 0.14, 0.06, 0x6aa8ff);
+        // the bridge from it over to the lane roof
+        T.slab(X(14.6), X(17.6), Z(5.5), Z(8));
+        T.rail(P(14.7, 5.57), P(17.5, 5.57)); T.rail(P(14.7, 7.93), P(17.5, 7.93));
+        // the covered stretch of the lane, a door through its inner wall
+        T.solid(X(17.6), X(18.4), Z(1.5), Z(8), DECK - 0.5, 0, 'wall');
+        T.slab(X(17.6), X(25), Z(0), Z(8), DECK, 'deck', 0.5);
+        T.rail(P(17.67, 0), P(17.67, 5.4));
+        for (const z of [2, 5.8]) T.paint(X(21.4), DECK - 0.53, Z(z), 2.2, 0.05, 0.12, 0xa878e0);
+        T.paint(X(18.43), 0.5, Z(4.7), 0.06, 0.1, 6.4, PURPLE);
+        T.sheet(T.CHEV, 1.8, 0.9, X(18.45), 1.55, Z(4.4), sx * Math.PI / 2);
+        T.sheet(T.CHEV, 1.8, 0.9, X(24.4), 1.55, Z(4.4), -sx * Math.PI / 2);
+        // the lit frame over each way in
+        for (const x of [17.9, 23.9]) T.solid(X(x), X(x + 0.5), Z(7.5), Z(8), 6.2, DECK, 'block');
+        T.solid(X(17.9), X(24.4), Z(7.5), Z(8), 6.2, 5.2, 'block');
+        for (const e of [1, -1]) T.sheet(T.CHEV, 2.0, 1.0, X(21.2), 5.7, Z(7.75 + e * 0.28), sz * e > 0 ? 0 : Math.PI);
+        T.paint(X(21.2), 2.42, Z(8.03), 5.6, 0.12, 0.06, PURPLE);
+        // the curved wall that keeps the lane to itself
+        T.line(P(18.1, 10), P(18.7, 13), 2.6, 0, 0.9, 'wall'); T.line(P(18.7, 13), P(18.0, 16.5), 2.6, 0, 0.9, 'wall');
+        // purple underfoot, arrows toward the fight
+        wash([P(18.4, 0), P(24.9, 0), P(24.9, 4), P(23.7, 12.4), P(19.5, 20.3), P(18, 16.6), P(18.7, 13), P(18.1, 10), P(18.4, 8)], 0x8a3cff, 0.34);
+        arrow(T.CHEV, X(21.6), 0.04, Z(11.6), 0, -sz); arrow(T.CHEV, X(20.2), 0.04, Z(17.2), sx * 0.45, -sz * 0.9);
+      });
+      // ── the four launch ramps, each with a flat lip at the top ──
+      T.quad((sx, sz) => {
+        const r = T.ramp([sx * 16.8, sz * 17.2], [sx * 13.8, sz * 11], 3.2, { skin: 'jump' });
+        if (!FLANK_JUMPS.some(j => Math.abs(j.x0 - r.x0) < 0.1 && Math.abs(j.z0 - r.z0) < 0.1)) FLANK_JUMPS.push(r);
+        const hx = r.x0 + r.ux * r.run, hz = r.z0 + r.uz * r.run;
+        T.line([hx, hz], [hx + r.ux * 1.0, hz + r.uz * 1.0], DECK, DECK - 0.5, 3.2, 'jump');
+        T.glowLine([hx + r.ux + r.uz * 1.6, hz + r.uz - r.ux * 1.6], [hx + r.ux - r.uz * 1.6, hz + r.uz + r.ux * 1.6], DECK + 0.02, YELLOW, 0.2, 0.1);
+        for (const k of [0.3, 0.55, 0.8]) {                                                  // the arrows up it
+          const m = T.sheet(T.CHEV_Y, 2.1, 1.05, r.x0 + r.ux * r.run * k, r.rise * k + 0.07, r.z0 + r.uz * r.run * k, 'up');
+          m.rotation.set(-Math.PI / 2, 0, 0); m.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), r.slope); m.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), r.ang);
+        }
+      });
+      // cover down low, and the one crate on each tower
+      T.stack(12.4, 13.6, 1.25, 1, 2, ['amber']);
+      T.stack(12.8, 2.4, 1.2, 2, 1, ['steel']);
+      T.base = DECK; T.stack(11.9, 5.5, 1.15, 1, 1, ['amber']); T.base = 0;
+      floorLines(T, [[[0, 12.6], [6, 12.6]], [[6, 12.6], [9.4, 9.2]], [[9.4, 9.2], [9.4, 0]]]);
+      T.poi('Centre', 0, 5); T.poi('Spawn walkway', 6.5, 20, DECK); T.poi('Under the walkway', 6, 20);
+      T.poi('Side tower', 13, 7, DECK); T.poi('Other side tower', -13, 7, DECK); T.poi('Lane roof', 21, 3, DECK); T.poi('Other lane roof', -21, 3, DECK);
+      T.poi('Lane tunnel', 21.5, 0); T.poi('Flank lane', 21, 13); T.poi('Under the tower', 12.8, 6.5);
+    },
+  });
+  MAP_MECH.super_flank = jumpMech(FLANK_JUMPS);
+  window.SUPER_FLANK_JUMPS = FLANK_JUMPS;
   window.CROSSSHIFT_JUMPS = JUMPS;
 })();
