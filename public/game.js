@@ -15864,7 +15864,12 @@ function buildAtollLayout() {
     const rock = (x, z, w, h, d, rot) => {
       const c = rnd() < 0.5 ? C.rock : C.rock2;
       bx(x, 0, z, w, h, d, c, rot);
-      const hh = hostAt(X(x), 0, Z(z), rot * sx + 0.6);                  // rough lumps on and round it, for the eye
+      const hh = hostAt(X(x), 0, Z(z), rot * sx + 0.6);                  // rough lumps on and round it, solid like the core
+      for (const [lx, ly, lz, bw, bh, bd] of [[w * 0.12, h + 0.25, d * 0.1, w * 0.62, 0.55, d * 0.6], [-w * 0.38, h * 0.32, d * 0.25, w * 0.36, h * 0.7, d * 0.5], [w * 0.4, h * 0.25, -d * 0.2, w * 0.4, h * 0.55, d * 0.46]]) {
+        const cs = Math.cos(hh.rotation.y), sn = Math.sin(hh.rotation.y), px = hh.position.x + lx * cs + lz * sn, pz = hh.position.z - lx * sn + lz * cs;
+        const ex = (Math.abs(cs) * bw + Math.abs(sn) * bd) * 0.44, ez = (Math.abs(sn) * bw + Math.abs(cs) * bd) * 0.44;
+        MAP_COLLIDERS[name].push(new THREE.Box3(new THREE.Vector3(px - ex, ly - bh / 2, pz - ez), new THREE.Vector3(px + ex, ly + bh / 2, pz + ez)));
+      }
       dbox(hh, w * 0.12, h + 0.25, d * 0.1, w * 0.62, 0.55, d * 0.6, C.rock); dbox(hh, -w * 0.38, h * 0.32, d * 0.25, w * 0.36, h * 0.7, d * 0.5, C.rock2); dbox(hh, w * 0.4, h * 0.25, -d * 0.2, w * 0.4, h * 0.55, d * 0.46, c);
       dbox(hh, 0, h * 0.5, d * 0.52, w * 0.7, h * 0.35, 0.18, 0x7a7e84);
       occupy(x, x, z, z, Math.max(w, d) / 2);
@@ -21067,7 +21072,7 @@ function _gimMap(name) {
   _gimDone[name] = true;
   const G = MAP_GROUPS[name], rnd = _thRng(name + ':gimmick'), ups = [], rsts = [], st = { t: 0, hinted: false, hint: null };
   let reach = null;
-  const pickups = [];
+  const pickups = [], props = [];
   const reachable = (x, z) => {
     if (reach === null) { try { reach = _mdReach(name); } catch (e) { reach = false; } }
     if (!reach) return true;
@@ -21169,6 +21174,7 @@ function _gimMap(name) {
     // ── the look of a place (LOOK[map]): props go through these ──
     put(g, x, z, rot = 0, solid = false) {
       g.position.set(x, 0, z); g.rotation.y = rot; G.add(g); X.placed.push({ x, z, g });
+      if (!solid) g.traverse((o) => { if (o.userData.stand) props.push(o); });
       if (solid) { g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g); MAP_COLLIDERS[name].push(bb); if (activeMapName === name) wallColliders.push(bb); }
       return g;
     },
@@ -21212,6 +21218,7 @@ function _gimMap(name) {
   rsts.push(() => { for (const p of pickups) X.G.remove(p.mesh); pickups.length = 0; });
   try { if (LOOK[name]) LOOK[name](X); } catch (e) { console.warn('[look]', name, e); }
   try { if (GIM[name]) GIM[name](X); } catch (e) { console.warn('[gimmick]', name, e); }
+  for (const g of props) _solidProp(name, g);
   const prev = MAP_MECH[name];
   MAP_MECH[name] = {
     reset() { if (prev) prev.reset(); st.t = 0; st.hinted = false; _gimSlowState.map = null; _gimRollState.map = null; for (const f of rsts) { try { f(); } catch (e) {} } },
@@ -21229,6 +21236,18 @@ function _gimMap(name) {
   g_gimBuilt.push(name);
 }
 var g_gimBuilt = [], g_gimDbg = {}, g_gimX = {};
+// A rubble heap, a stump, a snowman, a present: one collider per lump big enough to put a foot on (a little inside the
+// mesh, as the lumps are turned), so you can climb on it and it stops you.
+function _solidProp(name, g) {
+  g.updateMatrixWorld(true);
+  g.traverse((m) => {
+    if (!m.isMesh) return;
+    const b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
+    if (s.y < 0.3 || Math.min(s.x, s.z) < 0.4 || b.max.y > 3.2 || b.max.y < 0.3) return;
+    b.min.x += s.x * 0.08; b.max.x -= s.x * 0.08; b.min.z += s.z * 0.08; b.max.z -= s.z * 0.08;
+    MAP_COLLIDERS[name].push(b); if (activeMapName === name) wallColliders.push(b);
+  });
+}
 // If the same actor stands in the same hazard every frame, hurt it on a beat instead of every frame.
 function _gimBeat(map, key, dt, every) {
   const isMap = map instanceof Map, t = (isMap ? (map.get(key) || 0) : (map[key] || 0)) + dt;
@@ -21273,9 +21292,9 @@ function _lkFlat(g, parts, mat) {
 // ── street ──
 function lkLamp(h = 5.2, post = 0x3a3d40, lamp = 0xfff0b0) { const g = new THREE.Group(); _lkBox(g, 0.28, h, 0.28, post, 0, h / 2, 0); _lkBox(g, 1.2, 0.18, 0.18, post, 0.5, h, 0); _lkPart(g, new THREE.BoxGeometry(0.55, 0.16, 0.34), _lkB(lamp), 1.05, h - 0.12, 0); return g; }
 function lkTrafficLight(c = 0x2a2d30) { const g = new THREE.Group(); _lkBox(g, 0.24, 4.6, 0.24, c, 0, 2.3, 0); _lkBox(g, 0.5, 1.4, 0.4, 0x1c1e20, 0, 4.5, 0); for (const [i, col] of [[0, 0xff2a1a], [1, 0xffc01a], [2, 0x2aff4a]]) _lkPart(g, new THREE.BoxGeometry(0.3, 0.3, 0.1), _lkB(col, i === 2 ? 0.95 : 0.35), 0, 4.95 - i * 0.45, 0.22); return g; }
-function lkHydrant(c = 0xc82a1a) { const g = new THREE.Group(); _lkCyl(g, 0.22, 0.26, 0.8, c, 0, 0.4, 0, 8); _lkCyl(g, 0.3, 0.3, 0.12, c, 0, 0.85, 0, 8); _lkBox(g, 0.7, 0.18, 0.18, c, 0, 0.55, 0); return g; }
+function lkHydrant(c = 0xc82a1a) { const g = new THREE.Group(); g.userData.stand = true; _lkCyl(g, 0.22, 0.26, 0.8, c, 0, 0.4, 0, 8); _lkCyl(g, 0.3, 0.3, 0.12, c, 0, 0.85, 0, 8); _lkBox(g, 0.7, 0.18, 0.18, c, 0, 0.55, 0); return g; }
 function lkBench(c = 0x7a5a30) { const g = new THREE.Group(); _lkBox(g, 2.0, 0.12, 0.55, c, 0, 0.5, 0); _lkBox(g, 2.0, 0.55, 0.1, c, 0, 0.85, -0.25); for (const sx of [-0.85, 0.85]) _lkBox(g, 0.1, 0.5, 0.5, 0x2a2d30, sx, 0.25, 0); return g; }
-function lkBin(c = 0x3a6a3a) { const g = new THREE.Group(); _lkCyl(g, 0.38, 0.32, 0.95, c, 0, 0.48, 0, 8); _lkCyl(g, 0.4, 0.4, 0.1, 0x2a2d30, 0, 1.0, 0, 8); return g; }
+function lkBin(c = 0x3a6a3a) { const g = new THREE.Group(); g.userData.stand = true; _lkCyl(g, 0.38, 0.32, 0.95, c, 0, 0.48, 0, 8); _lkCyl(g, 0.4, 0.4, 0.1, 0x2a2d30, 0, 1.0, 0, 8); return g; }
 function lkBusStop() { const g = new THREE.Group(); _lkBox(g, 3.6, 0.14, 1.5, 0x2a6a8a, 0, 2.6, 0); for (const sx of [-1.7, 1.7]) _lkBox(g, 0.1, 2.6, 0.1, 0x3a3d40, sx, 1.3, -0.65); _lkPart(g, new THREE.BoxGeometry(3.4, 1.9, 0.06), _lkB(0x9fd8f0, 0.35), 0, 1.5, -0.7); _lkBox(g, 2.2, 0.1, 0.5, 0x7a5a30, 0, 0.5, -0.3); _lkBox(g, 0.5, 2.2, 0.08, 0xd8a020, 2.2, 1.1, 0.2); return g; }
 function lkKiosk(c = 0xd8a050, roof = 0xc82a1a) { const g = new THREE.Group(); _lkBox(g, 2.6, 2.3, 2.0, c, 0, 1.15, 0); _lkBox(g, 3.1, 0.2, 2.5, roof, 0, 2.4, 0); _lkPart(g, new THREE.BoxGeometry(1.8, 0.9, 0.06), _lkB(0x20303a), 0, 1.5, 1.02); _lkBox(g, 2.0, 0.1, 0.5, 0x6a4a28, 0, 1.0, 1.2); return g; }
 function lkPhone(c = 0xc82a1a) { const g = new THREE.Group(); _lkBox(g, 0.95, 2.4, 0.95, c, 0, 1.2, 0); _lkPart(g, new THREE.BoxGeometry(0.7, 1.3, 0.06), _lkB(0xcfe8f0, 0.5), 0, 1.35, 0.5); _lkBox(g, 1.05, 0.15, 1.05, 0x2a2d30, 0, 2.45, 0); return g; }
@@ -21287,7 +21306,7 @@ function lkHazard(len = 8, w = 0.8) { const g = new THREE.Group(), a = [], b = [
 // ── industrial ──
 function lkForklift(c = 0xe6a31c) { const g = new THREE.Group(); _lkBox(g, 1.5, 0.9, 2.4, c, 0, 0.75, 0); _lkBox(g, 1.3, 1.3, 1.2, 0x2a2d30, 0, 1.7, -0.3); _lkBox(g, 1.5, 0.1, 1.5, c, 0, 2.4, -0.3); for (const sx of [-0.6, 0.6]) { _lkBox(g, 0.08, 2.4, 0.08, 0x3a3d40, sx, 1.3, 1.25); _lkBox(g, 0.12, 0.08, 1.4, 0x6a6e74, sx, 0.2, 1.9); } for (const sx of [-0.7, 0.7]) for (const sz of [-0.8, 0.8]) _lkCyl(g, 0.36, 0.36, 0.3, 0x15171a, sx, 0.36, sz, 8).rotation.z = Math.PI / 2; return g; }
 function lkPallets(n = 3, c = 0x9a7a4a, box = 0x7a5a30) { const g = new THREE.Group(); for (let k = 0; k < n; k++) { _lkBox(g, 1.4, 0.16, 1.2, c, (k % 2) * 0.1, 0.1 + k * 0.62, 0); _lkBox(g, 1.2, 0.42, 1.0, box, (k % 2) * 0.1, 0.4 + k * 0.62, 0); } return g; }
-function lkDrums(n = 3, cols = [0x2a5aa8, 0xc82a1a, 0x3a8a4a]) { const g = new THREE.Group(); for (let k = 0; k < n; k++) { const a = k * 2.1, r = k ? 0.7 : 0; _lkCyl(g, 0.34, 0.34, 0.95, cols[k % cols.length], Math.cos(a) * r, 0.48, Math.sin(a) * r, 8); _lkCyl(g, 0.36, 0.36, 0.06, 0x2a2d30, Math.cos(a) * r, 0.96, Math.sin(a) * r, 8); } return g; }
+function lkDrums(n = 3, cols = [0x2a5aa8, 0xc82a1a, 0x3a8a4a]) { const g = new THREE.Group(); g.userData.stand = true; for (let k = 0; k < n; k++) { const a = k * 2.1, r = k ? 0.7 : 0; _lkCyl(g, 0.34, 0.34, 0.95, cols[k % cols.length], Math.cos(a) * r, 0.48, Math.sin(a) * r, 8); _lkCyl(g, 0.36, 0.36, 0.06, 0x2a2d30, Math.cos(a) * r, 0.96, Math.sin(a) * r, 8); } return g; }
 function lkPipeRack(len = 8, h = 3.2, c = 0x6a7078, pipe = 0xc8a02a) { const g = new THREE.Group(); for (const sx of [-len / 2, 0, len / 2]) { _lkBox(g, 0.25, h, 0.25, c, sx, h / 2, -0.6); _lkBox(g, 0.25, h, 0.25, c, sx, h / 2, 0.6); _lkBox(g, 0.25, 0.25, 1.45, c, sx, h, 0); } for (let k = 0; k < 3; k++) _lkPart(g, new THREE.CylinderGeometry(0.2, 0.2, len, 8), k === 1 ? pipe : c, 0, h + 0.3, -0.5 + k * 0.5).rotation.z = Math.PI / 2; return g; }
 function lkTank(r = 3, h = 6, c = 0xb8bcc0, band = 0xc82a1a) { const g = new THREE.Group(); _lkCyl(g, r, r, h, c, 0, h / 2, 0, 16); _lkCyl(g, r + 0.05, r + 0.05, 0.5, band, 0, h * 0.6, 0, 16); _lkCyl(g, r * 0.9, r, 0.5, c, 0, h + 0.25, 0, 16); _lkBox(g, 0.5, h + 0.6, 0.15, 0x3a3d40, r + 0.05, (h + 0.6) / 2, 0); return g; }
 function lkSphereTank(r = 3.4, c = 0xd8dcdf) { const g = new THREE.Group(); _lkSph(g, r, c, 0, r + 1.6, 0, 14); for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.78; _lkCyl(g, 0.16, 0.16, r + 1.8, 0x6a7078, Math.cos(a) * r * 0.72, (r + 1.8) / 2, Math.sin(a) * r * 0.72, 6); } _lkBox(g, r * 2.2, 0.15, 0.15, 0x6a7078, 0, r + 1.6, 0); return g; }
@@ -21297,18 +21316,18 @@ function lkFlare(h = 24) { const g = new THREE.Group(); _lkBox(g, 0.7, h, 0.7, 0
 function lkDumpster(c = 0x2a6a3a) { const g = new THREE.Group(); _lkBox(g, 2.4, 1.3, 1.3, c, 0, 0.8, 0); _lkBox(g, 2.5, 0.12, 1.4, 0x2a2d30, 0, 1.5, 0); for (const sx of [-0.9, 0.9]) _lkCyl(g, 0.16, 0.16, 0.14, 0x15171a, sx, 0.16, 0.5, 6); return g; }
 function lkCrateStack(c = 0x8a6a3a, n = 3) { const g = new THREE.Group(); const k = [[0, 0, 0, 1.6], [1.7, 0, 0.2, 1.4], [0.6, 1.6, 0.1, 1.3], [-1.5, 0, 0.3, 1.2]]; for (let i = 0; i < Math.min(n + 1, 4); i++) { const [x, y, z, s] = k[i]; _lkBox(g, s, s, s, i % 2 ? c : (c - 0x101010), x, y + s / 2, z); _lkBox(g, s + 0.04, 0.12, s + 0.04, 0x3a2a18, x, y + s / 2, z); } return g; }
 // ── nature ──
-function lkLog(len = 4, r = 0.4, c = 0x6a4a2a) { const g = new THREE.Group(); _lkPart(g, new THREE.CylinderGeometry(r, r, len, 8), c, 0, r, 0).rotation.z = Math.PI / 2; _lkPart(g, new THREE.CircleGeometry(r * 0.8, 8), _lkB(0xc8a870), len / 2 + 0.01, r, 0).rotation.y = Math.PI / 2; return g; }
+function lkLog(len = 4, r = 0.4, c = 0x6a4a2a) { const g = new THREE.Group(); g.userData.stand = true; _lkPart(g, new THREE.CylinderGeometry(r, r, len, 8), c, 0, r, 0).rotation.z = Math.PI / 2; _lkPart(g, new THREE.CircleGeometry(r * 0.8, 8), _lkB(0xc8a870), len / 2 + 0.01, r, 0).rotation.y = Math.PI / 2; return g; }
 function lkLogPile(c = 0x6a4a2a) { const g = new THREE.Group(); for (const [x, y, z] of [[0, 0.4, -0.5], [0, 0.4, 0.5], [0, 1.1, 0]]) { const l = _lkPart(g, new THREE.CylinderGeometry(0.4, 0.4, 3.4, 8), c, x, y, z); l.rotation.x = Math.PI / 2; } return g; }
-function lkStump(c = 0x5a3a22) { const g = new THREE.Group(); _lkCyl(g, 0.55, 0.7, 0.8, c, 0, 0.4, 0, 8); _lkPart(g, new THREE.CircleGeometry(0.55, 8), _lkB(0xc8a870), 0, 0.81, 0).rotation.x = -Math.PI / 2; return g; }
+function lkStump(c = 0x5a3a22) { const g = new THREE.Group(); g.userData.stand = true; _lkCyl(g, 0.55, 0.7, 0.8, c, 0, 0.4, 0, 8); _lkPart(g, new THREE.CircleGeometry(0.55, 8), _lkB(0xc8a870), 0, 0.81, 0).rotation.x = -Math.PI / 2; return g; }
 function lkTent(c = 0xc8a050) { const g = new THREE.Group(); _lkPart(g, new THREE.ConeGeometry(1.9, 2.2, 4), c, 0, 1.1, 0).rotation.y = Math.PI / 4; _lkBox(g, 0.7, 1.3, 0.05, 0x1c1c1c, 0, 0.65, 1.31); return g; }
 function lkCamp() { const g = new THREE.Group(); const t = lkTent(0x6a8a4a); t.position.set(-2.4, 0, -1); g.add(t); const t2 = lkTent(0xc8a050); t2.position.set(2.4, 0, -1.3); t2.rotation.y = 0.6; g.add(t2); const f = lkFire(); f.position.set(0, 0, 1.2); g.add(f); for (const a of [0.4, 2.2, 4.0]) { const l = lkLog(1.4, 0.25); l.position.set(Math.cos(a) * 1.4, 0, 1.2 + Math.sin(a) * 1.4); l.rotation.y = a + 1.57; g.add(l); } return g; }
 function lkFire(r = 0.6) { const g = new THREE.Group(); for (let k = 0; k < 5; k++) { const a = k * 1.25; _lkPart(g, new THREE.CylinderGeometry(0.1, 0.1, 1.0, 5), 0x4a3018, Math.cos(a) * 0.35, 0.3, Math.sin(a) * 0.35).rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); } _lkPart(g, new THREE.ConeGeometry(r * 0.55, 1.3, 6), _lkB(0xff7a1a, 0.9), 0, 0.8, 0); _lkPart(g, new THREE.ConeGeometry(r * 0.3, 0.9, 5), _lkB(0xffd23a, 0.95), 0, 0.7, 0); return g; }
-function lkBoulder(c = 0x7a756a, s = 1.4) { const g = new THREE.Group(); const m = _lkPart(g, new THREE.IcosahedronGeometry(s, 0), c, 0, s * 0.55, 0); m.scale.set(1, 0.75, 0.9); return g; }
+function lkBoulder(c = 0x7a756a, s = 1.4) { const g = new THREE.Group(); g.userData.stand = true; const m = _lkPart(g, new THREE.IcosahedronGeometry(s, 0), c, 0, s * 0.55, 0); m.scale.set(1, 0.75, 0.9); return g; }
 function lkSign(c = 0xd8c8a0, post = 0x5a3a22) { const g = new THREE.Group(); _lkBox(g, 0.14, 2.0, 0.14, post, 0, 1.0, 0); _lkBox(g, 1.3, 0.55, 0.1, c, 0, 1.8, 0); _lkBox(g, 1.0, 0.45, 0.1, c, 0.2, 1.2, 0); return g; }
 function lkDeadTree(c = 0x2a2420) { const g = new THREE.Group(); _lkCyl(g, 0.16, 0.3, 4.2, c, 0, 2.1, 0, 5); for (const [y, a, l] of [[2.6, 0.9, 1.6], [3.3, -1.0, 1.3], [1.8, 2.4, 1.2]]) _lkPart(g, new THREE.CylinderGeometry(0.06, 0.1, l, 4), c, Math.cos(a) * l * 0.35, y, Math.sin(a) * l * 0.35).rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); return g; }
 function lkPalm(trunk = 0x8a6a3a, leaf = 0x3a8a3a) { const g = new THREE.Group(); for (let k = 0; k < 4; k++) _lkCyl(g, 0.22 - k * 0.02, 0.27 - k * 0.02, 1.4, trunk, k * 0.12, 0.7 + k * 1.35, 0, 6); for (let k = 0; k < 6; k++) { const a = k * 1.047; _lkPart(g, new THREE.BoxGeometry(0.4, 0.06, 2.4), leaf, Math.cos(a) * 1.0 + 0.4, 5.5, Math.sin(a) * 1.0).rotation.set(0, -a + 1.57, 0.35); } return g; }
 function lkBamboo(n = 5, c = 0x7aa84a) { const g = new THREE.Group(); for (let k = 0; k < n; k++) { const a = k * 2.4, r = 0.3 + (k % 3) * 0.35, h = 5.5 + (k % 3) * 1.2; _lkCyl(g, 0.09, 0.11, h, c, Math.cos(a) * r, h / 2, Math.sin(a) * r, 5); _lkCyl(g, 0.12, 0.12, 0.08, 0x4a6a2a, Math.cos(a) * r, h * 0.4, Math.sin(a) * r, 5); } return g; }
-function lkSnowman() { const g = new THREE.Group(); _lkSph(g, 0.9, 0xf6f8fa, 0, 0.85, 0, 8); _lkSph(g, 0.65, 0xf6f8fa, 0, 1.95, 0, 8); _lkSph(g, 0.45, 0xf6f8fa, 0, 2.8, 0, 8); _lkCone(g, 0.08, 0.5, 0xe8781a, 0, 2.8, 0.45, 5).rotation.x = Math.PI / 2; _lkBox(g, 0.5, 0.35, 0.5, 0x1c1c20, 0, 3.4, 0); _lkBox(g, 0.7, 0.06, 0.7, 0x1c1c20, 0, 3.25, 0); return g; }
+function lkSnowman() { const g = new THREE.Group(); g.userData.stand = true; _lkSph(g, 0.9, 0xf6f8fa, 0, 0.85, 0, 8); _lkSph(g, 0.65, 0xf6f8fa, 0, 1.95, 0, 8); _lkSph(g, 0.45, 0xf6f8fa, 0, 2.8, 0, 8); _lkCone(g, 0.08, 0.5, 0xe8781a, 0, 2.8, 0.45, 5).rotation.x = Math.PI / 2; _lkBox(g, 0.5, 0.35, 0.5, 0x1c1c20, 0, 3.4, 0); _lkBox(g, 0.7, 0.06, 0.7, 0x1c1c20, 0, 3.25, 0); return g; }
 function lkSnowPine(h = 6) { const g = new THREE.Group(); _lkCyl(g, 0.22, 0.3, 1.4, 0x5a3a22, 0, 0.7, 0, 6); for (let k = 0; k < 3; k++) { _lkCone(g, 2.0 - k * 0.5, 2.4, 0x2a5a3a, 0, 2.0 + k * 1.3, 0, 7); _lkCone(g, 1.4 - k * 0.4, 1.0, 0xf6f8fa, 0, 2.7 + k * 1.3, 0, 7); } return g; }
 // ── military / vehicles ──
 function lkHedgehog(c = 0x5a5f66) { const g = new THREE.Group(); for (const r of [[0.7, 0, 0], [0, 0.7, 0], [0, 0, 0.7]]) _lkBox(g, 1.8, 0.14, 0.14, c, 0, 0.7, 0).rotation.set(r[0], r[1], r[2] + 0.0); _lkBox(g, 0.14, 1.8, 0.14, c, 0, 0.7, 0); return g; }
@@ -21328,14 +21347,14 @@ function lkBrazier(flame = true) { const g = new THREE.Group(); _lkCyl(g, 0.12, 
 function lkStatue(c = 0x9a948a, base = 0x6a645a) { const g = new THREE.Group(); _lkBox(g, 1.5, 0.8, 1.5, base, 0, 0.4, 0); _lkBox(g, 0.9, 1.6, 0.6, c, 0, 1.6, 0); _lkBox(g, 0.5, 0.5, 0.5, c, 0, 2.65, 0); _lkBox(g, 0.25, 1.3, 0.25, c, 0.62, 1.7, 0); _lkBox(g, 0.25, 1.1, 0.25, c, -0.62, 1.7, 0); return g; }
 function lkBanner(c = 0xa81c1c, h = 5.5) { const g = new THREE.Group(); _lkBox(g, 1.5, 0.12, 0.12, 0x3a3228, 0, h, 0); _lkBox(g, 1.3, h * 0.55, 0.05, c, 0, h - h * 0.28, 0); _lkBox(g, 0.7, 0.4, 0.06, 0xd8b030, 0, h - h * 0.15, 0.04); return g; }
 function lkObelisk(c = 0x8a8478) { const g = new THREE.Group(); _lkBox(g, 1.6, 0.6, 1.6, c - 0x101010, 0, 0.3, 0); _lkCyl(g, 0.45, 0.8, 5, c, 0, 3.1, 0, 4).rotation.y = Math.PI / 4; _lkCone(g, 0.45, 0.9, 0xd8b030, 0, 6.05, 0, 4).rotation.y = Math.PI / 4; return g; }
-function lkStall(c1 = 0xc82a1a, c2 = 0xf2f0e8) { const g = new THREE.Group(); _lkBox(g, 3.4, 1.0, 1.6, 0x7a5a30, 0, 0.5, 0); for (const sx of [-1.6, 1.6]) _lkBox(g, 0.12, 2.6, 0.12, 0x5a3a22, sx, 1.3, -0.7); for (let k = 0; k < 6; k++) _lkBox(g, 0.58, 0.1, 2.1, k % 2 ? c2 : c1, -1.45 + k * 0.58, 2.7, -0.1); _lkBox(g, 3.4, 0.9, 0.1, 0x5a3a22, 0, 1.7, -0.75); return g; }
+function lkStall(c1 = 0xc82a1a, c2 = 0xf2f0e8) { const g = new THREE.Group(); g.userData.stand = true; _lkBox(g, 3.4, 1.0, 1.6, 0x7a5a30, 0, 0.5, 0); for (const sx of [-1.6, 1.6]) _lkBox(g, 0.12, 2.6, 0.12, 0x5a3a22, sx, 1.3, -0.7); for (let k = 0; k < 6; k++) _lkBox(g, 0.58, 0.1, 2.1, k % 2 ? c2 : c1, -1.45 + k * 0.58, 2.7, -0.1); _lkBox(g, 3.4, 0.9, 0.1, 0x5a3a22, 0, 1.7, -0.75); return g; }
 function lkBalloons(n = 5) { const g = new THREE.Group(); _lkBox(g, 0.1, 1.4, 0.1, 0x5a3a22, 0, 0.7, 0); const cols = [0xff3c5c, 0xffd23a, 0x3ca8ff, 0x5aff7a, 0xc86aff]; for (let k = 0; k < n; k++) { const a = k * 1.3; _lkSph(g, 0.5, cols[k % 5], Math.cos(a) * 0.7, 2.6 + (k % 3) * 0.6, Math.sin(a) * 0.7, 7); } return g; }
 function lkArch(c = 0xc82a1a, w = 8, h = 6) { const g = new THREE.Group(); for (const sx of [-1, 1]) _lkBox(g, 0.9, h, 0.9, c, sx * w / 2, h / 2, 0); _lkBox(g, w + 1.6, 1.4, 0.8, c, 0, h + 0.2, 0); _lkPart(g, new THREE.BoxGeometry(w * 0.7, 0.7, 0.86), _lkB(0xffd23a), 0, h + 0.2, 0); return g; }
 function lkGoal(c = 0xf0f0f0) { const g = new THREE.Group(); for (const sx of [-3.6, 3.6]) _lkBox(g, 0.2, 2.6, 0.2, c, sx, 1.3, 0); _lkBox(g, 7.4, 0.2, 0.2, c, 0, 2.6, 0); for (let k = -3; k <= 3; k++) _lkPart(g, new THREE.BoxGeometry(0.04, 2.5, 1.8), _lkB(0xffffff, 0.2), k, 1.3, -0.9); return g; }
 function lkFloodlight(h = 16) { const g = lkMast(h, 0xfffbe0); return g; }
 function lkLightStand(c = 0x2a2d30) { const g = new THREE.Group(); for (const a of [0, 2.1, 4.2]) _lkBox(g, 0.06, 2.8, 0.06, c, Math.cos(a) * 0.5, 1.4, Math.sin(a) * 0.5).rotation.set(Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2); _lkBox(g, 0.9, 0.9, 0.5, c, 0, 3.0, 0); _lkPart(g, new THREE.BoxGeometry(0.75, 0.75, 0.06), _lkB(0xfff6d8), 0, 3.0, 0.28); return g; }
 function lkChair(c = 0x3a2a20) { const g = new THREE.Group(); _lkBox(g, 0.8, 0.1, 0.8, c, 0, 0.55, 0); _lkBox(g, 0.8, 0.9, 0.08, c, 0, 1.05, -0.4); for (const sx of [-0.35, 0.35]) for (const sz of [-0.35, 0.35]) _lkBox(g, 0.06, 0.55, 0.06, 0x1c1c1c, sx, 0.27, sz); return g; }
-function lkGift(c = 0xd82a2a, rib = 0xe8c84a) { const g = new THREE.Group(); _lkBox(g, 0.9, 0.9, 0.9, c, 0, 0.45, 0); _lkBox(g, 0.96, 0.96, 0.16, rib, 0, 0.45, 0); _lkBox(g, 0.16, 0.96, 0.96, rib, 0, 0.45, 0); return g; }
+function lkGift(c = 0xd82a2a, rib = 0xe8c84a) { const g = new THREE.Group(); g.userData.stand = true; _lkBox(g, 0.9, 0.9, 0.9, c, 0, 0.45, 0); _lkBox(g, 0.96, 0.96, 0.16, rib, 0, 0.45, 0); _lkBox(g, 0.16, 0.96, 0.96, rib, 0, 0.45, 0); return g; }
 function lkCandy() { const g = new THREE.Group(); const h = 4.4; for (let k = 0; k < 9; k++) _lkBox(g, 0.28, h / 9, 0.28, k % 2 ? 0xf6f6f6 : 0xd8202a, 0, h / 9 * (k + 0.5), 0); _lkCyl(g, 0.14, 0.14, 0.9, 0xd8202a, 0.4, h + 0.0, 0, 6).rotation.z = 1.4; return g; }
 function lkSeats(rows = 3, cols = 6, c = 0x8a1c1c) { const g = new THREE.Group(); for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) { _lkBox(g, 0.75, 0.2, 0.7, c, k * 0.85, 0.5 + r * 0.35, -r * 1.0); _lkBox(g, 0.75, 0.7, 0.12, c, k * 0.85, 0.95 + r * 0.35, -r * 1.0 - 0.32); } return g; }
 function lkShelf(len = 6, cols = [0xd82a2a, 0x2a8ad8, 0xe8c82a, 0x3aa84a, 0xe8e8e0]) { const g = new THREE.Group(); _lkBox(g, len, 0.1, 0.9, 0x6a6e74, 0, 0.6, 0); _lkBox(g, len, 0.1, 0.9, 0x6a6e74, 0, 1.4, 0); _lkBox(g, len, 0.1, 0.9, 0x6a6e74, 0, 2.2, 0); for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor(len / 0.5); k++) _lkBox(g, 0.4, 0.5 + (k % 3) * 0.08, 0.5, cols[(k + r * 2) % cols.length], -len / 2 + 0.3 + k * 0.5, 0.9 + r * 0.8, 0); return g; }
@@ -21362,7 +21381,7 @@ function lkLifeboat(c = 0xf2f0e8, trim = 0xd8602a) { const g = new THREE.Group()
 function lkDeckChair(c = 0x8a5a2a) { const g = new THREE.Group(); _lkBox(g, 0.7, 0.08, 1.5, 0xe8e0c8, 0, 0.5, 0.1).rotation.x = 0.0; _lkBox(g, 0.7, 0.9, 0.08, 0xe8e0c8, 0, 0.9, -0.75).rotation.x = -0.4; for (const sx of [-0.35, 0.35]) _lkBox(g, 0.06, 0.6, 1.5, c, sx, 0.3, 0.1); return g; }
 function lkMoaiSmall(c = 0x7d756a, s = 1) { const g = new THREE.Group(); _lkBox(g, 1.4 * s, 3.4 * s, 1.2 * s, c, 0, 1.7 * s, 0); _lkBox(g, 1.6 * s, 0.5 * s, 0.5 * s, c - 0x1a1a1a, 0, 2.5 * s, 0.5 * s); _lkBox(g, 0.5 * s, 1.0 * s, 0.4 * s, c, 0, 1.9 * s, 0.7 * s); _lkBox(g, 1.9 * s, 0.5 * s, 1.6 * s, c - 0x101010, 0, 0.25 * s, 0); return g; }
 function lkTentMil(c = 0x5a6a3a) { const g = new THREE.Group(); _lkBox(g, 4.2, 2.0, 6.0, c, 0, 1.0, 0); _lkPart(g, new THREE.CylinderGeometry(2.1, 2.1, 6.0, 4, 1, false, 0, 6.283), c + 0x0a0a0a, 0, 2.0, 0).rotation.set(Math.PI / 2, 0, Math.PI / 4); _lkBox(g, 1.3, 1.6, 0.06, 0x1c1c1c, 0, 0.8, 3.02); return g; }
-function lkRubble(c = 0x7a7670) { const g = new THREE.Group(); for (let k = 0; k < 7; k++) { const a = k * 1.4, r = (k % 3) * 0.7, s = 0.5 + (k % 4) * 0.35; _lkBox(g, s, s * 0.8, s * 1.1, c - (k % 2) * 0x101010, Math.cos(a) * r, s * 0.35, Math.sin(a) * r, a); } return g; }
+function lkRubble(c = 0x7a7670) { const g = new THREE.Group(); g.userData.stand = true; for (let k = 0; k < 7; k++) { const a = k * 1.4, r = (k % 3) * 0.7, s = 0.5 + (k % 4) * 0.35; _lkBox(g, s, s * 0.8, s * 1.1, c - (k % 2) * 0x101010, Math.cos(a) * r, s * 0.35, Math.sin(a) * r, a); } return g; }
 function lkBurnBarrel(flame = true) { const g = new THREE.Group(); _lkCyl(g, 0.38, 0.38, 1.0, 0x4a3a30, 0, 0.5, 0, 8); if (flame) { _lkPart(g, new THREE.ConeGeometry(0.3, 1.0, 6), _lkB(0xff7a1a, 0.9), 0, 1.4, 0); _lkPart(g, new THREE.ConeGeometry(0.16, 0.7, 5), _lkB(0xffd23a, 0.95), 0, 1.3, 0); } return g; }
 function lkSolar(c = 0x1c3a6a) { const g = new THREE.Group(); _lkBox(g, 0.3, 2.0, 0.3, 0x8a8e94, 0, 1.0, 0); const p = _lkBox(g, 6.0, 0.12, 3.0, c, 0, 2.3, 0); p.rotation.x = -0.5; for (let k = -2; k <= 2; k++) _lkBox(g, 0.05, 0.14, 3.0, 0xb8bcc0, k * 1.0, 2.31, 0).rotation.x = -0.5; return g; }
 function lkSandPile(c = 0xd8c07a, r = 2.2) { const g = new THREE.Group(); _lkCone(g, r, r * 0.8, c, 0, r * 0.4, 0, 9); return g; }
