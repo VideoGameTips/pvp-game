@@ -100867,7 +100867,7 @@ const ADMIN_CHEAT_LABELS = {
   explosive: 'Explosive bullets',
   octoMode: 'Octo mode',
 };
-const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;nuke ;heal ;refill ;win ;builder ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
+const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;heli ;nuke ;heal ;refill ;win ;builder ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
 let serverUnlimitedMatchTime = false;
 function adminInfiniteAmmoActive() { return !!(currentUser?.isAdmin && adminCheats.infiniteAmmo && match?.type !== 'range'); }
 function matchTimeUnlimited() { return serverUnlimitedMatchTime || !!(currentUser?.isAdmin && adminCheats.unlimitedTime); }
@@ -100934,6 +100934,8 @@ function handleAdminChatCommand(raw) {
   const actions = {
     panel: () => toggleAdminPanel(),
     admin: () => toggleAdminPanel(),
+    heli: () => adminAction('heli'),            // the panel's CALL HELICOPTER button, for keyboards with no F2 (again to get out)
+    helicopter: () => adminAction('heli'),
     nuke: () => adminAction('nuke'),
     heal: () => adminAction('heal'),
     refill: () => adminAction('ammo'),
