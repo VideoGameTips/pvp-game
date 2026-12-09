@@ -11,7 +11,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       const rendered=await page.evaluate(()=>{
         const check=(v,m)=>{if(!v)throw Error(m);};requestAnimationFrame=()=>0;socket.disconnect();
         const item=SUPPORT_ITEMS.find(s=>s.id==='flashbang_basic');
-        check(!item.archived&&item.damage===0&&item.uses===2&&item.fuseMs===1500&&WEAPON_COSTS[item.id]===900,'Stats / purchase');
+        check(!item.archived&&item.damage===0&&item.uses===2&&item.fuseMs===1500&&WEAPON_COSTS[item.id]===500,'Stats / purchase');
         check(SUPPORT_ITEMS.length===supportModels.length&&supportModels[SUPPORT_ITEMS.indexOf(item)],'Model alignment');
         currentUser={username:'Flash test',purchased:[item.id],unlocks:[],skinInventory:[]};
         document.getElementById('overlay').style.display='none';document.getElementById('mode-screen').style.display='none';

@@ -2126,8 +2126,8 @@ if (ok && process.argv.includes('--akimbo')) {
     if (!(w.ability && w.ability.name === 'Crossfire' && w.ability.type === 'fanfire' && w.ability.count >= w.mag && w.ability.fanSpread >= 0.15)) issues.push('Crossfire should empty the magazine in a wide fan');
     const burst = w.damage * 1000 / w.fireRate;
     if (!(burst > 150 && burst < 230)) issues.push('burst DPS ' + burst.toFixed(0) + ' is outside the plan (150 to 230)');
-    // prices come from the shared tier table (public/shop-catalog.js): a Prime secondary, well under the Exclusive Gunslinger
-    if (PVP_SHOP_CATALOG.category('akimbo') !== 'prime' || !(WEAPON_COSTS.akimbo >= 2200 && WEAPON_COSTS.akimbo <= 12000)) issues.push('the Akimbo should be priced in the Prime tier, got ' + PVP_SHOP_CATALOG.category('akimbo') + ' at ' + WEAPON_COSTS.akimbo);
+    // prices come from the shared tier table (public/shop-catalog.js): a Grey secondary, well under the Yellow Gunslinger
+    if (PVP_SHOP_CATALOG.category('akimbo') !== 'normal' || !(WEAPON_COSTS.akimbo === 1800)) issues.push('the Akimbo should be Grey at 1,800, got ' + PVP_SHOP_CATALOG.category('akimbo') + ' at ' + WEAPON_COSTS.akimbo);
     if (!(WEAPON_COSTS.akimbo < WEAPON_COSTS.gunslinger)) issues.push('the Akimbo should cost less than the Gunslinger');
     const fo = WEAPON_FALLOFF.akimbo;
     if (!fo || fo.near !== 10 || fo.far !== 32 || fo.min !== 0.30) issues.push('falloff should be 10 / 32 / 0.30, got ' + JSON.stringify(fo));
@@ -7360,7 +7360,7 @@ if (ok && process.argv.includes('--newguns')) {
     if (!HAND_PLACES.raptor || !HAND_PLACES.bulldog) issues.push('the long guns need a hand on the front');
     return issues;
   })()`);
-  for (const [id, price, dmg, tier] of [['raptor', 5500, 13, 'prime'], ['bulldog', 1600, 34, 'normal'], ['tempest', 24000, 17, 'exclusive']]) {
+  for (const [id, price, dmg, tier] of [['raptor', 8500, 13, 'prime'], ['bulldog', 1000, 34, 'normal'], ['tempest', 24000, 17, 'exclusive']]) {
     const costs = { [id]: 1 }; catalog.rebalance(costs, new Set());
     if (costs[id] !== price || catalog.category(id) !== tier) issues.push(id + ': shop price or tier');
     if (!new RegExp('\\b' + id + ': ' + dmg + ',').test(serverSrc) || !new RegExp('\\b' + id + ':\\d+,').test(serverSrc)) issues.push(id + ': server.js is missing its damage or price');

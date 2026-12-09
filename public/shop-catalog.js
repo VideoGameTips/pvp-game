@@ -47,8 +47,8 @@
   const tiers={
     normal:{name:'Normal',color:'#9faebc',min:100,max:1800},
     prime:{name:'Prime',color:'#55c9ef',min:2200,max:12000},
-    exclusive:{name:'Exclusive',color:'#e4b65d',min:15000,max:60000},
-    p2w:{name:'Straight Pay to Win',color:'#f46f82',min:75000,max:300000},
+    exclusive:{name:'Exclusive',color:'#e4b65d',min:12000,max:60000},
+    p2w:{name:'Straight Pay to Win',color:'#f46f82',min:60000,max:300000},
   };
   const tierGroups={
     prime:['p90','vector','mmg','burst','srx','lever','rpd','rpg','bazooka','crossbow','flamethrower','grenade_launcher','freeze_gun','boombow','mortar_rifle','air_rifle','hand_cannon','gatecrasher','akimbo','frost_blaster','freeze_ray','auto_revolver','sawed_off','machine_revolver','katana','sledge','spear','chainsaw','combat_axe','fire_axe','nunchucks','riot_shield','satchel','sticky_charge','adrenaline','land_mine','emp_grenade','tesla_coil','mini_turret','guardian_drone','hologram','magnet_mine','healing_pulse','teleport_beacon','cloak','berserker_serum','drone_strike','hunter_drone','heal_gun','vampire_syringe'],
@@ -79,6 +79,7 @@
     raptor:4800,bulldog:3600,tempest:2200,
     vanguard:3200,sentinel:5400,enforcer:4800,warden:6500,longbow:9500,spectre:4200,outlaw:5800,breach:3800,guardian:850,ironclad:5500,sidewinder:2400,phantom:1800,
     // (pinned at what they already cost, so lowering the Prime floor to fit the Tempest moves nothing else)
+    lancer:15000,
     healing_pulse:2500,teleport_beacon:2500,cloak:2500,berserker_serum:2500,drone_strike:2700,hunter_drone:3700,vampire_syringe:2500,
     mp40:700,paintball:450,revolver:350,shorty:500,cycler:650,throwing_knives:700,taser:1000,
     machine_pistol:1100,traffic_cone:300,cream_pie:250,dart_gun:600,laser_pointer:200,
@@ -104,29 +105,30 @@
   // the tiers and prices above, so change a number HERE. Grey / Blue / Yellow / Red = normal / prime / exclusive / p2w.
   const ownerList={
     normal:{
-      baguette:150,cream_pie:150,rubber_duck:150,laser_pointer:200,bat:250,smoke:250,
-      traffic_cone:250,slingshot:300,paintball:400,revolver:400,stim:400,snub_revolver:450,
-      knife:500,molotov:500,flashbang_basic:650,mauser:650,mp40:650,bear_trap:800,
-      m4_commando:800,nail_gun:800,sabre:800,throwing_knives:900,acid_grenade:1000,dart_gun:1000,
-      bee_jar:1200,spear:1200,twin_burst:1200,m12:1250,machine_pistol:1400,ammo_fountain:1500,
-      burst:1500,bulldog:1600,duelist_pistol:1600,sledge:1600,lever:1800,satchel:1800,
-      sawed_off:1800,combat_axe:1900,cycler:1900,p90:1900,
+      bat:150,baguette:200,smoke:200,revolver:250,knife:350,molotov:350,
+      snub_revolver:350,slingshot:400,mp40:450,flashbang_basic:500,mauser:500,m4_commando:600,
+      nail_gun:600,sabre:600,stim:650,machine_pistol:750,paintball:800,bear_trap:900,
+      sledge:900,twin_burst:900,bulldog:1000,sawed_off:1000,burst:1200,combat_axe:1200,
+      hand_cannon:1200,land_mine:1200,auto_revolver:1400,m12:1400,satchel:1500,vector:1500,
+      asmg9:1600,p90:1600,acid_grenade:1800,akimbo:1800,spear:1800,
     },
     prime:{
-      auto_revolver:2200,vector:2200,boombow:2500,hand_cannon:2500,land_mine:2500,crossbow:2800,
-      akimbo:3000,mmg:3000,adrenaline:3500,rpd:3500,taser:3500,asmg9:4000,
-      srx:4000,chainsaw:4500,harpoon_gun:4500,sewerum:4500,air_rifle:5000,air_blaster:5500,
-      raptor:5500,flamethrower:6000,riot_shield:6000,bounce_pad:6500,grenade_launcher:7000,mortar_rifle:8000,
-      gatecrasher:8500,moon_mine:8500,rpg:9000,katana:9500,
+      dart_gun:2200,rubber_duck:2200,lever:2500,throwing_knives:2500,cream_pie:2800,adrenaline:3000,
+      srx:3000,traffic_cone:3000,bee_jar:3500,boombow:3500,laser_pointer:3500,mmg:3500,
+      ammo_fountain:4000,crossbow:4000,chainsaw:4500,duelist_pistol:4500,mosquito:4500,rpd:4500,
+      bounce_pad:5000,cycler:5500,sewerum:6000,taser:6500,air_blaster:7500,riot_shield:8000,
+      raptor:8500,rpg:8500,gatecrasher:9000,moon_mine:9000,air_rifle:9500,mortar_rifle:9500,
     },
     exclusive:{
-      corkscrew:11000,grapple_hook:12000,gunslinger:12000,energy_rifle:12500,chain_gun:14000,scythe:14000,
-      minigun:16000,fission_disc:18000,freeze_gun:18000,mini_turret:18000,mosquito:20000,chain_hammer:22000,
-      freeze_ray:24000,tempest:24000,thorncaster:24000,rad_pulse:28000,blink_pearl:32000,gravity_cannon:35000,
-      swap_gun:35000,railgun:42000,afterimage:22000,resonator:28000,
+      grapple_hook:12000,grenade_launcher:12000,gunslinger:12000,harpoon_gun:12000,scythe:12000,energy_rifle:14000,
+      flamethrower:14000,chain_gun:16000,corkscrew:16000,katana:16000,fission_disc:18000,mini_turret:18000,
+      minigun:20000,afterimage:22000,chain_hammer:22000,freeze_gun:22000,freeze_ray:24000,tempest:24000,
+      thorncaster:26000,resonator:28000,rad_pulse:30000,blink_pearl:35000,railgun:35000,swap_gun:35000,
+      gravity_cannon:45000,
     },
     p2w:{
-      continuum:60000,cyroclasm:60000,storm_bloom:90000,volt_arc:90000,riftmaker:90000,black_hole_seed:150000,javelin_launcher:150000,
+      continuum:60000,cyroclasm:60000,riftmaker:90000,storm_bloom:90000,volt_arc:90000,black_hole_seed:150000,
+      javelin_launcher:150000,
     },
   };
   for(const [tier,list] of Object.entries(ownerList))for(const [id,cost] of Object.entries(list)){tierById[id]=tier;weaponPrices[id]=cost;}

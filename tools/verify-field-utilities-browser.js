@@ -16,7 +16,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         const jump=SUPPORT_ITEMS.find(u=>u.id==='bounce_pad'),trap=SUPPORT_ITEMS.find(u=>u.id==='bear_trap');
         check(jump&&!jump.archived&&jump.uses===2&&trap?.damage===35,'Utility definitions');
         check(WEAPON_COSTS.bounce_pad===1400&&WEAPON_COSTS.bear_trap===1600,'Shop prices');
-        check(PVP_SHOP_CATALOG.category('bear_trap')==='normal'&&PVP_SHOP_CATALOG.category('bounce_pad')==='normal','Normal tier');
+        check(PVP_SHOP_CATALOG.category('bear_trap')==='normal'&&PVP_SHOP_CATALOG.category('bounce_pad')==='prime','Shop tiers');
         currentUser={username:'Utility test',purchased:['bounce_pad','bear_trap'],unlocks:[],skinInventory:[]};
         check(isOwned('bounce_pad')&&isOwned('bear_trap'),'Ownership');
         document.getElementById('overlay').style.display='none';document.getElementById('mode-screen').style.display='none';
