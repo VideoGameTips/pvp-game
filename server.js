@@ -534,6 +534,7 @@ const GEN3_LEGENDARY_SKIN_IDS = ['ak20_glitched_reality', 'srx_point_of_no_retur
   'ak20_crimson_eclipse', 'srx_frostfall_sovereign', 'revolver_relic_six', 'scythe_bloodstorm', 'ak20_paper_kingdom',
   'revolver_sixth_dimension', 'sg8_twin_paradox', 'crossbow_axiom', 'ak20_phantom_protocol', 'minigun_iron_tempest', 'revolver_blackbox', 'javelin_ghost_lance', 'p90_zero_recoil',
   'revolver_broken_promise'];
+GEN3_LEGENDARY_SKIN_IDS.push('p90_dragonling','srx_observatory','minigun_carnival','akimbo_finger_guns','katana_lightsaber');   // the Toy Box golds
 const GEN3_RARE_SKIN_IDS = ['lever_remembrance'];
 const GEN3_EPIC_SKIN_IDS = ['revolver_deadeye','m1_garand_thunderclap','katana_glass_fang'];
 const GEN3_MYTHIC_SKIN_IDS = ['javelin_origami_emperor', 'sg8_abyssal_sovereign', 'm1_garand_clockwork_requiem', 'minigun_hungry_garden','amr_event_horizon', 'm1_garand_paradox', 'srx_dead_frequency', 'hand_cannon_hourglass', 'rpg_false_sun',
@@ -543,6 +544,7 @@ const GEN3_GOOD_SKIN_IDS = [
   'crossbow_office_supplies','rpg_plunger_launcher','revolver_finger_guns','boombow_coat_hanger',
   'katana_school_supplies','sledge_bonk_stick','riot_shield_nope','frag_tactical_quack',
   'moon_mine_tactical_potato','freeze_ray_refrigerator','medkit_band_aid',
+  'ak20_brick_blaster','sg8_double_trouble','crossbow_ballista','revolver_roulette','flamethrower_extinguisher','riot_shield_refrigerator',   // the Toy Box blues
 ];
 const GEN3_SKIN_IDS = [...GEN3_MYTHIC_SKIN_IDS, ...GEN3_EPIC_SKIN_IDS, ...GEN3_LEGENDARY_SKIN_IDS, ...GEN3_RARE_SKIN_IDS, ...GEN3_GOOD_SKIN_IDS];
 const GEN3_SKIN_WEIGHTS = {};

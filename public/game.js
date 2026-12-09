@@ -60166,6 +60166,24 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
     case 'gravity_sphere': return _buildGravitySphere(color, r);
     case 'thorn': return _buildThorn(color, r);
     case 'wave': return _buildWaveShot(color, r);
+    case 'toy_brick': {                                   // 🧱 Brick Blaster: a little brick, tumbling
+      const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)] }), s = Math.max(r, 0.06);
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(s * 1.2, s * 0.8, s * 2), mat));
+      for (const z of [-0.5, 0.5]) { const stud = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.32, s * 0.32, s * 0.3, 8), mat); stud.position.set(0, s * 0.5, z * s); g.add(stud); }
+      g._spin = new THREE.Vector3(7, 5, 3); return g;
+    }
+    case 'popcorn': {                                     // 🍿 Carnival: a popped kernel
+      const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xfff1bb }), s = Math.max(r, 0.05);
+      for (const [x, y, z] of [[0, 0, 0], [0.7, 0.4, 0], [-0.6, 0.2, 0.3], [0.1, -0.5, -0.4], [-0.2, 0.6, -0.2]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(s * 0.75, 6, 5), mat); m.position.set(x * s, y * s, z * s); g.add(m); }
+      g._spin = new THREE.Vector3(9, 7, 5); return g;
+    }
+    case 'fireball': {                                    // 🐉 Dragonling: a spat flame
+      const g = new THREE.Group(), s = Math.max(r, 0.07);
+      for (const [rad, color, op, y] of [[0.8, 0xfff0a0, 1, 0], [1.35, 0xff8a1a, 0.7, -0.5], [1.0, 0xe83a12, 0.5, -1.9]]) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(s * rad, 8, 7), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.position.y = y * s; m.scale.y = 1.5; g.add(m);
+      }
+      g._alignToDir = true; return g;
+    }
     case 'corkscrew': return _buildCorkscrewShot(color, r);
     case 'mosquito': return _buildMosquitoShot(color, r);
     case 'beam':    return _buildBeamShot(color, r);
@@ -73130,6 +73148,277 @@ function buildMomsSlipper() {
   g._parts={ammo};g._greebled=g._handDetailed=true;return g;
 }
 
+// ── 🧸 THE TOY BOX (Gen 3): eleven skins off Andy's list ─────────────────────
+function _toyRod(g, mat, a, b, r, seg = 8) {
+  const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, D.length(), seg), mat);
+  m.position.copy(A).addScaledVector(D, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()); g.add(m); return m;
+}
+function _toyBall(g, mat, r, x, y, z, sx = 1, sy = 1, sz = 1, seg = 10) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(5, seg - 2)), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m;
+}
+function buildBrickBlaster() {
+  const g = new THREE.Group(), red = _skM(0xd62b2b, 90), blue = _skM(0x1f63c9, 90), yellow = _skM(0xf6c71d, 90), green = _skM(0x2e9e46, 90), grey = _skM(0x8d9299, 80), dark = _skM(0x33363c, 70);
+  const clear = new THREE.MeshPhongMaterial({ color: 0xff7a2a, shininess: 140, transparent: true, opacity: 0.75 });
+  // one brick: a block with its studs on top
+  const brick = (mat, w, h, d, x, y, z, studs = true) => {
+    gpBox(g, mat, w, h, d, x, y, z);
+    if (!studs) return;
+    const nx = Math.max(1, Math.round(w / 0.022)), nz = Math.max(1, Math.round(d / 0.022));
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) gpCyl(g, mat, 0.0068, 0.0068, 0.006, 8, x - w / 2 + (i + 0.5) * w / nx, y + h / 2 + 0.003, z - d / 2 + (k + 0.5) * d / nz, 0);
+  };
+  brick(red, 0.044, 0.026, 0.088, 0, 0.002, 0.030, false); brick(blue, 0.044, 0.026, 0.088, 0, 0.002, -0.060, false);
+  brick(yellow, 0.044, 0.026, 0.066, 0, 0.029, 0.040); brick(green, 0.044, 0.026, 0.088, 0, 0.029, -0.038); brick(red, 0.044, 0.026, 0.044, 0, 0.029, -0.105);
+  brick(yellow, 0.034, 0.030, 0.088, 0, 0.012, -0.150);                                   // the handguard
+  for (let i = 0; i < 5; i++) gpCyl(g, i % 2 ? dark : grey, 0.011, 0.011, 0.024, 10, 0, 0.014, -0.206 - i * 0.024);   // a barrel of round bricks
+  gpCyl(g, clear, 0.012, 0.012, 0.022, 10, 0, 0.014, -0.330);
+  [[blue, -0.026, -0.006], [yellow, -0.050, -0.016], [red, -0.074, -0.030], [green, -0.098, -0.046]].forEach(([m, y, z]) => brick(m, 0.026, 0.025, 0.036, 0, y, z, false));   // the banana magazine, stepped
+  brick(green, 0.036, 0.040, 0.044, 0, 0.004, 0.096); brick(blue, 0.036, 0.040, 0.044, 0, -0.006, 0.140); brick(red, 0.040, 0.060, 0.020, 0, -0.012, 0.172, false);   // the stock
+  gpBox(g, clear, 0.016, 0.018, 0.012, 0, 0.056, 0.010); brick(dark, 0.016, 0.010, 0.016, 0, 0.049, -0.105, false);
+  _skGrip(g, dark, 0.0);
+  g.userData.iconView = [1, 0.35, 0.25];
+  return _skFinish(g, -0.352, 0.014, 0.018);
+}
+function buildDoubleTrouble() {
+  const g = new THREE.Group(), steel = _skM(0x3b3f46, 130), brass = _skM(0xd3a33a, 120), wood = _skM(0x7a4524, 45), wood2 = _skM(0x5a3018, 35), black = _skM(0x111214, 20);
+  for (const s of [-1, 1]) {
+    gpCyl(g, steel, 0.030, 0.030, 0.300, 16, s * 0.031, 0.024, -0.140);
+    gpCyl(g, brass, 0.036, 0.036, 0.020, 16, s * 0.031, 0.024, -0.296);                   // flared brass mouths
+    gpCyl(g, black, 0.026, 0.026, 0.004, 16, s * 0.031, 0.024, -0.3075);
+    gpBox(g, brass, 0.010, 0.028, 0.012, s * 0.030, 0.056, 0.056, -0.5);                   // two fat hammers
+    gpBox(g, brass, 0.005, 0.022, 0.006, s * 0.007, -0.040, 0.026 + s * 0.007, 0.3);
+  }
+  for (const z of [-0.236, -0.110]) gpBox(g, brass, 0.128, 0.020, 0.018, 0, 0.024, z);
+  gpBox(g, steel, 0.098, 0.062, 0.076, 0, 0.012, 0.040); gpBox(g, brass, 0.100, 0.014, 0.060, 0, 0.012, 0.040);
+  gpBox(g, wood, 0.092, 0.030, 0.140, 0, -0.016, -0.100); gpBox(g, wood2, 0.096, 0.008, 0.120, 0, -0.030, -0.100);
+  gpPlate(g, wood, [[0.070, 0.036], [0.210, 0.016], [0.214, -0.082], [0.176, -0.088], [0.072, -0.026]], 0.060, 0);
+  gpBox(g, black, 0.064, 0.100, 0.012, 0, -0.032, 0.212, 0.04);
+  gpBox(g, brass, 0.008, 0.012, 0.008, 0, 0.058, -0.292);
+  _skGrip(g, wood2, 0.004);
+  g.userData.iconView = [1, 0.4, 0.3];
+  return _skFinish(g, -0.318, 0.024, 0.040);
+}
+function buildDragonling() {
+  const g = new THREE.Group(), hide = _skM(0x3f9e4a, 55), belly = _skM(0xe7cf7a, 35), spike = _skM(0xd8622a, 60), horn = _skM(0xf0e6c8, 70), black = _skM(0x141414, 60);
+  const eye = new THREE.MeshBasicMaterial({ color: 0xffe14a }), fire = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.9 });
+  const membrane = new THREE.MeshPhongMaterial({ color: 0xb8452e, shininess: 30, side: THREE.DoubleSide });
+  _toyBall(g, hide, 0.046, 0, 0.006, 0.014, 0.82, 0.92, 1.55); _toyBall(g, belly, 0.038, 0, -0.012, 0.004, 0.72, 0.72, 1.5);
+  _toyRod(g, hide, [0, 0.012, -0.040], [0, 0.076, -0.112], 0.019);                          // the neck
+  const head = new THREE.Group(); head.position.set(0, 0.086, -0.126); head.rotation.y = 0.32; g.add(head);   // glancing in, so you see its face
+  _toyBall(head, hide, 0.032, 0, 0, 0, 1, 0.9, 1.05);
+  gpBox(head, hide, 0.034, 0.020, 0.050, 0, 0.002, -0.040);                                  // snout
+  for (const s of [-1, 1]) {
+    _toyBall(head, black, 0.004, s * 0.010, 0.014, -0.062);
+    _toyBall(head, eye, 0.0085, s * 0.022, 0.012, -0.018); _toyBall(head, black, 0.004, s * 0.028, 0.012, -0.023);
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.042, 6), horn); h.position.set(s * 0.017, 0.034, 0.012); h.rotation.set(0.85, 0, -s * 0.2); head.add(h);
+  }
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.012, -0.012); head.add(jaw);
+  gpBox(jaw, belly, 0.028, 0.009, 0.052, 0, -0.004, -0.026);
+  for (const s of [-1, 1]) for (const z of [-0.048, -0.036]) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.0028, 0.008, 5), horn); t.position.set(s * 0.011, 0.002, z); jaw.add(t); }
+  const ember = _toyBall(head, fire, 0.010, 0, -0.012, -0.050);
+  for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.008 - i * 0.0007, 0.024, 5), spike); c.position.set(0, i < 2 ? 0.072 - i * 0.020 : 0.050, -0.076 + i * 0.030); g.add(c); }
+  const wings = [-1, 1].map(s => {
+    const w = new THREE.Group(); w.position.set(s * 0.030, 0.034, -0.008); g.add(w);
+    const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(0.052, 0.050); shape.lineTo(0.092, 0.036); shape.lineTo(0.070, 0.016); shape.lineTo(0.074, -0.008); shape.lineTo(0.046, 0.004); shape.lineTo(0.038, -0.016); shape.lineTo(0, -0.004);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), membrane); m.rotation.set(Math.PI / 2 - 0.5, 0, 0); w.add(m);
+    _toyRod(w, hide, [0, 0, 0], [0.052, 0.024, 0.044], 0.0042);
+    w.scale.set(s * 0.82, 0.82, 0.82); return w;
+  });
+  [[[0, 0.004, 0.080], [0, -0.016, 0.130], 0.018], [[0, -0.016, 0.130], [0.016, -0.050, 0.158], 0.012], [[0.016, -0.050, 0.158], [0.030, -0.082, 0.134], 0.007]].forEach(([a, b, r]) => _toyRod(g, hide, a, b, r));
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.030, 4), spike); tip.position.set(0.034, -0.092, 0.122); tip.rotation.x = -2.4; g.add(tip);
+  for (const s of [-1, 1]) { _toyRod(g, hide, [s * 0.026, -0.016, -0.026], [s * 0.026, -0.052, -0.040], 0.009); _toyBall(g, belly, 0.010, s * 0.026, -0.056, -0.046, 1, 0.7, 1.3); }
+  _skGrip(g, hide, -0.002);
+  g._tick = (dt, now) => {
+    const t = now / 1000, fired = !!(g._flash && g._flash.visible);
+    for (let i = 0; i < 2; i++) wings[i].rotation.z = (i ? 1 : -1) * (0.28 + Math.sin(t * (fired ? 22 : 3.2)) * (fired ? 0.42 : 0.16));
+    jaw.rotation.x = fired ? 0.55 : 0.08 + 0.05 * Math.sin(t * 2.1);
+    ember.visible = fired || Math.sin(t * 1.7) > 0.75; ember.scale.setScalar(fired ? 2.1 : 0.8);
+  };
+  g._calm = () => { jaw.rotation.x = 0.08; ember.visible = false; };
+  g.userData.iconView = [1, 0.3, -0.15];
+  return _skFinish(g, -0.206, 0.070, 0.014);
+}
+function buildBallista() {
+  const g = new THREE.Group(), oak = _skM(0x8a5a2c, 28), oak2 = _skM(0x6a421e, 22), iron = _skM(0x3a3d42, 110), rope = _skM(0xcbb078, 10), steel = _skM(0xb9c0c8, 150), red = _skM(0xb03024, 30);
+  gpBox(g, oak, 0.050, 0.036, 0.360, 0, -0.004, -0.050); for (const s of [-1, 1]) gpBox(g, oak2, 0.010, 0.014, 0.360, s * 0.018, 0.020, -0.050);   // the beam and its groove
+  for (const y of [-0.036, 0.060]) { gpBox(g, oak, 0.190, 0.020, 0.036, 0, y, -0.178); gpBox(g, iron, 0.194, 0.006, 0.040, 0, y, -0.178); }                    // the frame
+  for (const s of [-1, 1]) {
+    gpBox(g, oak2, 0.018, 0.088, 0.032, s * 0.088, 0.012, -0.178);
+    gpCyl(g, rope, 0.019, 0.019, 0.080, 9, s * 0.060, 0.012, -0.178, 0);                    // the twisted skein
+    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0028, 5, 10), rope); t.position.set(s * 0.060, -0.018 + i * 0.020, -0.178); t.rotation.set(Math.PI / 2 + 0.25, 0, 0); g.add(t); }
+    for (const y of [-0.052, 0.076]) gpCyl(g, iron, 0.022, 0.022, 0.012, 10, s * 0.060, y, -0.178, 0);
+    _toyRod(g, oak, [s * 0.064, 0.014, -0.176], [s * 0.176, 0.014, -0.118], 0.0105);         // the arm
+    _toyRod(g, iron, [s * 0.164, 0.014, -0.1245], [s * 0.180, 0.014, -0.116], 0.0125);
+    _toyRod(g, rope, [s * 0.178, 0.014, -0.117], [0, 0.026, 0.020], 0.0028, 5);             // the string
+    _toyRod(g, oak2, [0, -0.012, 0.096], [s * 0.052, -0.012, 0.096], 0.0055);               // winch handles
+    _toyBall(g, iron, 0.008, s * 0.054, -0.012, 0.096);
+  }
+  gpCyl(g, iron, 0.022, 0.022, 0.060, 10, 0, -0.012, 0.096, 0, Math.PI / 2);
+  gpCyl(g, oak2, 0.0075, 0.0075, 0.230, 8, 0, 0.030, -0.100);                               // the bolt
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.052, 4), steel); head.position.set(0, 0.030, -0.240); head.rotation.x = -Math.PI / 2; g.add(head);
+  for (const [dx, dy] of [[0.012, 0], [-0.012, 0], [0, 0.012]]) gpBox(g, red, dx ? 0.016 : 0.002, dy ? 0.016 : 0.002, 0.040, dx, 0.030 + dy, 0.004);
+  gpBox(g, oak, 0.044, 0.058, 0.070, 0, -0.020, 0.160, 0.12); gpBox(g, iron, 0.048, 0.064, 0.012, 0, -0.025, 0.196, 0.12);
+  _skGrip(g, oak2, -0.006);
+  g.userData.iconView = [0.8, 0.75, 0.2];
+  return _skFinish(g, -0.272, 0.030, 0.020);
+}
+function buildObservatory() {
+  const g = new THREE.Group(), white = _skM(0xe8e6de, 90), navy = _skM(0x1e2a52, 80), brass = _skM(0xcf9f3c, 150), dark = _skM(0x1a1c22, 60), wood = _skM(0x8a5c30, 30);
+  const glass = new THREE.MeshPhongMaterial({ color: 0x5ab8ff, emissive: 0x1a4a8a, shininess: 220, transparent: true, opacity: 0.85 });
+  const star = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+  gpCyl(g, navy, 0.026, 0.026, 0.150, 16, 0, 0.034, 0.020); gpCyl(g, white, 0.033, 0.033, 0.160, 16, 0, 0.034, -0.130); gpCyl(g, navy, 0.042, 0.042, 0.130, 16, 0, 0.034, -0.272);
+  for (const [z, r] of [[0.095, 0.029], [-0.052, 0.036], [-0.208, 0.045], [-0.338, 0.046]]) gpCyl(g, brass, r, r, 0.014, 16, 0, 0.034, z);
+  gpCyl(g, dark, 0.038, 0.038, 0.004, 16, 0, 0.034, -0.346); gpCyl(g, glass, 0.033, 0.033, 0.004, 16, 0, 0.034, -0.349);   // the objective
+  gpCyl(g, brass, 0.015, 0.015, 0.036, 12, 0, 0.034, 0.112); gpCyl(g, dark, 0.012, 0.012, 0.034, 12, 0, 0.058, 0.130, 0); gpCyl(g, brass, 0.016, 0.016, 0.012, 12, 0, 0.078, 0.130, 0);   // the eyepiece, turned up
+  gpCyl(g, brass, 0.0105, 0.0105, 0.120, 10, 0, 0.088, -0.090); gpCyl(g, glass, 0.009, 0.009, 0.003, 10, 0, 0.088, -0.151);
+  for (const z of [-0.050, -0.125]) gpBox(g, dark, 0.008, 0.022, 0.008, 0, 0.074, z);           // the finder
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, z = -0.215 - (i * 0.037) % 0.110; _toyBall(g, star, 0.0032, Math.cos(a) * 0.042, 0.034 + Math.sin(a) * 0.042, z, 1, 1, 1, 5); }   // stars on the tube
+  gpBox(g, brass, 0.030, 0.030, 0.044, 0, -0.004, -0.090);                                     // the mount
+  _toyRod(g, dark, [0, -0.010, -0.090], [0, -0.076, -0.150], 0.0055); gpCyl(g, dark, 0.022, 0.022, 0.026, 12, 0, -0.072, -0.146, 0.7);   // counterweight
+  const knob = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0035, 5, 14), brass); knob.position.set(-0.024, -0.004, -0.090); knob.rotation.y = Math.PI / 2; g.add(knob);
+  for (const [x, y] of [[-0.022, -0.020], [0.022, -0.020], [0, 0.012]]) _toyRod(g, wood, [x * 0.5, y * 0.5 + 0.006, 0.050], [x, y, 0.206], 0.0065);   // the folded tripod: the stock
+  gpBox(g, brass, 0.060, 0.058, 0.010, 0, -0.008, 0.210);
+  _skGrip(g, wood, 0.008);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.100, -0.030), front: new THREE.Vector3(0, 0.100, -0.150) };
+  g.userData.iconView = [1, 0.35, 0.3];
+  return _skFinish(g, -0.366, 0.034, 0.034);
+}
+function buildCarnivalGun() {
+  const g = new THREE.Group(), red = _skM(0xc9202c, 90), cream = _skM(0xf6efdc, 40), gold = _skM(0xe5b13a, 140), dark = _skM(0x25272c, 60);
+  const corn = _skM(0xfff1bb, 18), corn2 = _skM(0xf6d368, 18);
+  const glass = new THREE.MeshPhongMaterial({ color: 0xbfe8ff, shininess: 220, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  gpBox(g, red, 0.108, 0.058, 0.170, 0, -0.030, 0.050); gpBox(g, gold, 0.112, 0.008, 0.174, 0, -0.002, 0.050); gpBox(g, gold, 0.112, 0.008, 0.174, 0, -0.058, 0.050);   // the cart
+  gpBox(g, cream, 0.002, 0.030, 0.110, -0.0555, -0.030, 0.050);
+  for (const x of [-0.048, 0.048]) for (const z of [-0.028, 0.128]) gpBox(g, red, 0.008, 0.086, 0.008, x, 0.042, z);                  // posts
+  gpBox(g, glass, 0.092, 0.080, 0.150, 0, 0.040, 0.050);
+  for (let i = 0; i < 34; i++) _toyBall(g, i % 3 ? corn : corn2, 0.009 + (i % 4) * 0.0012, -0.032 + (i * 0.019) % 0.064, 0.006 + (i % 5) * 0.004 + (i % 7 === 0 ? 0.014 : 0), -0.012 + (i * 0.031) % 0.124, 1, 0.85, 1, 6);
+  gpCyl(g, gold, 0.022, 0.016, 0.030, 10, 0, 0.060, 0.050, 0);                                   // the kettle
+  for (let i = 0; i < 6; i++) gpBox(g, i % 2 ? cream : red, 0.0195, 0.014, 0.184, -0.049 + i * 0.0196, 0.090, 0.050);                  // the striped roof
+  for (let i = 0; i < 6; i++) _toyBall(g, i % 2 ? cream : red, 0.0098, -0.049 + i * 0.0196, 0.083, -0.042, 1, 1, 0.4, 7);
+  const rotor = new THREE.Group(); rotor.position.set(0, 0.006, -0.130); g.add(rotor); g._barrelCluster = rotor;                       // the spinning drum: six popcorn chutes
+  gpCyl(rotor, gold, 0.046, 0.046, 0.016, 18, 0, 0, 0.048); gpCyl(rotor, dark, 0.014, 0.014, 0.170, 10, 0, 0, -0.045);
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3, x = Math.cos(a) * 0.031, y = Math.sin(a) * 0.031;
+    gpCyl(rotor, i % 2 ? cream : red, 0.0125, 0.0125, 0.160, 10, x, y, -0.045); gpCyl(rotor, dark, 0.0085, 0.0085, 0.004, 10, x, y, -0.127);
+    _toyBall(rotor, corn, 0.0075, x, y, -0.129, 1, 1, 0.7, 6);
+  }
+  for (const z of [-0.020, -0.100]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.005, 6, 20), gold); t.position.z = z; rotor.add(t); }
+  _skGrip(g, dark, -0.050);
+  g.userData.iconView = [1, 0.4, 0.2];
+  return _skFinish(g, -0.268, 0.006, 0.012);
+}
+function buildToonHand() {
+  // one oversized cartoon glove: finger out, thumb up (the thumb is the "hammer" that kicks back)
+  const g = new THREE.Group(), glove = _skM(0xfdfdf8, 45), line = _skM(0x1c1c22, 20), cuff = _skM(0xe33a34, 55), button = _skM(0xf6c71d, 90);
+  _toyBall(g, glove, 0.040, 0, -0.004, 0.012, 0.80, 0.98, 1.05, 12);
+  _toyRod(g, glove, [0, 0.018, -0.010], [0, 0.020, -0.112], 0.0155, 12); _toyBall(g, glove, 0.0165, 0, 0.020, -0.114);                 // the pointing finger
+  const thumb = new THREE.Group(); g.add(thumb);
+  _toyRod(thumb, glove, [0.004, 0.024, 0.022], [0.006, 0.074, 0.004], 0.0140, 10); _toyBall(thumb, glove, 0.0150, 0.006, 0.076, 0.003);
+  for (let i = 0; i < 3; i++) { const y = -0.002 - i * 0.021; _toyRod(g, glove, [0, y, -0.014], [0, y - 0.006, -0.040], 0.0118); _toyBall(g, glove, 0.012, 0, y - 0.006, -0.041); gpBox(g, line, 0.030, 0.0018, 0.022, 0, y - 0.0135, -0.022); }
+  for (const x of [-0.012, 0, 0.012]) gpBox(g, line, 0.0022, 0.0022, 0.036, x * 1.2, 0.0345, 0.020);                                      // the three stitched lines every cartoon glove has
+  gpCyl(g, glove, 0.036, 0.030, 0.016, 14, 0, -0.016, 0.058, 1.15); gpCyl(g, cuff, 0.027, 0.031, 0.044, 14, 0, -0.030, 0.088, 1.15);
+  _toyBall(g, button, 0.0065, -0.029, -0.030, 0.088);
+  g.userData.iconView = [1, 0.3, 0.15];
+  return _akimboFinish(g, thumb, -0.136, 0.020);
+}
+function buildToonHandPair() { return _akimboPair(buildToonHand); }
+function buildRouletteRevolver() {
+  const g = new THREE.Group(), chrome = _skM(0xc9ced6, 190), gold = _skM(0xe2b040, 160), red = _skM(0xc1202c, 80), black = _skM(0x17171c, 80), green = _skM(0x137a44, 50), white = _skM(0xf8f8f2, 90);
+  gpCyl(g, chrome, 0.0135, 0.0135, 0.150, 14, 0, 0.034, -0.110); gpCyl(g, black, 0.008, 0.008, 0.004, 12, 0, 0.034, -0.186); gpCyl(g, gold, 0.0165, 0.0165, 0.012, 14, 0, 0.034, -0.178);
+  gpBox(g, gold, 0.008, 0.012, 0.130, 0, 0.050, -0.100); gpBox(g, red, 0.004, 0.012, 0.008, 0, 0.060, -0.160);
+  gpBox(g, chrome, 0.026, 0.022, 0.130, 0, 0.010, -0.040); gpBox(g, chrome, 0.012, 0.012, 0.110, 0, 0.060, 0.000);
+  const wheel = new THREE.Group(); wheel.position.set(0, 0.016, 0.002); g.add(wheel);           // the roulette wheel where the cylinder was, face out to the side
+  const disc = (mat, r, w) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 26), mat); m.rotation.z = Math.PI / 2; wheel.add(m); return m; };
+  disc(gold, 0.046, 0.030); disc(black, 0.040, 0.033);
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2, mat = i === 0 ? green : i % 2 ? red : black;
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.0115, 0.013), mat); m.position.set(s * 0.017, Math.cos(a) * 0.032, Math.sin(a) * 0.032); m.rotation.x = a; wheel.add(m); }
+  }
+  disc(gold, 0.018, 0.040); disc(chrome, 0.008, 0.046);
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.036, 0.0045), chrome); m.position.x = -0.023; m.rotation.x = i * Math.PI / 4; wheel.add(m); }
+  const ball = _toyBall(wheel, white, 0.006, -0.020, 0.032, 0);
+  gpBox(g, gold, 0.010, 0.022, 0.010, 0, 0.052, 0.058, -0.6);                                    // hammer
+  gpPlate(g, green, [[0.044, 0.014], [0.070, -0.004], [0.100, -0.088], [0.068, -0.106], [0.040, -0.036]], 0.032, 0);
+  for (const s of [-1, 1]) { gpCyl(g, white, 0.011, 0.011, 0.003, 14, s * 0.0175, -0.050, 0.066, 0, Math.PI / 2); gpCyl(g, red, 0.0072, 0.0072, 0.0042, 14, s * 0.0176, -0.050, 0.066, 0, Math.PI / 2); }   // a chip on each side
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0032, 6, 14, Math.PI * 1.05), gold); guard.rotation.set(0, Math.PI / 2, -0.35); guard.position.set(0, -0.026, 0.030); g.add(guard);
+  let spin = 0, rate = 0, last = false;
+  g._tick = (dt) => {
+    const fired = !!(g._flash && g._flash.visible); if (fired && !last) rate = 16; last = fired;
+    rate *= Math.exp(-dt * 2.2); spin += rate * dt; wheel.rotation.x = spin; ball.position.set(-0.020, Math.cos(-spin * 1.7) * 0.032, Math.sin(-spin * 1.7) * 0.032);
+  };
+  g._calm = () => { rate = 0; wheel.rotation.x = 0; };
+  g.userData.iconView = [1, 0.25, 0.1];
+  return _skFinish(g, -0.200, 0.034, 0.026);
+}
+function buildExtinguisherThrower() {
+  const g = new THREE.Group(), red = _skM(0xd1241f, 120), black = _skM(0x17181c, 50), steel = _skM(0xb7bec6, 170), cream = _skM(0xf4f0e2, 30), yellow = _skM(0xf6c71d, 60);
+  const flameM = new THREE.MeshBasicMaterial({ color: 0xff9a2a, transparent: true, opacity: 0.9 }), blueM = new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.85 });
+  gpCyl(g, red, 0.056, 0.056, 0.230, 20, 0, -0.006, 0.030);
+  _toyBall(g, red, 0.056, 0, -0.006, -0.085, 1, 1, 0.55, 18); _toyBall(g, red, 0.056, 0, -0.006, 0.145, 1, 1, 0.45, 18);
+  gpCyl(g, black, 0.058, 0.058, 0.014, 20, 0, -0.006, 0.138);
+  gpCyl(g, cream, 0.0572, 0.0572, 0.090, 20, 0, -0.006, 0.030);                                  // the instruction label: three picture panels
+  for (let i = 0; i < 3; i++) { gpBox(g, black, 0.002, 0.026, 0.022, -0.0575, -0.002, 0.004 + i * 0.027); gpBox(g, i === 1 ? red : yellow, 0.002, 0.012, 0.010, -0.0586, -0.002, 0.004 + i * 0.027); }
+  gpCyl(g, steel, 0.020, 0.024, 0.034, 14, 0, -0.006, -0.122); gpBox(g, black, 0.030, 0.030, 0.040, 0, -0.006, -0.150);              // the valve head
+  gpBox(g, black, 0.016, 0.010, 0.100, 0, 0.036, -0.108, -0.08); gpBox(g, red, 0.014, 0.008, 0.086, 0, 0.056, -0.100, 0.12);        // the squeeze handles
+  const pin = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0028, 6, 14), yellow); pin.position.set(-0.022, 0.030, -0.150); pin.rotation.y = Math.PI / 2; g.add(pin);
+  gpCyl(g, steel, 0.0145, 0.0145, 0.012, 14, -0.026, -0.006, -0.140, 0, Math.PI / 2); gpCyl(g, cream, 0.0115, 0.0115, 0.0135, 14, -0.027, -0.006, -0.140, 0, Math.PI / 2); gpBox(g, red, 0.002, 0.010, 0.002, -0.034, -0.002, -0.140, -0.6);   // the gauge, still reading full
+  [[0.020, -0.006, -0.150], [0.052, -0.030, -0.176], [0.046, -0.040, -0.226], [0.016, -0.014, -0.252], [0, 0.012, -0.276]].forEach((p, i, all) => { if (i) _toyRod(g, black, all[i - 1], p, 0.0095); _toyBall(g, black, 0.0096, ...p, 1, 1, 1, 8); });   // the hose
+  gpCyl(g, black, 0.026, 0.011, 0.070, 14, 0, 0.012, -0.308);                                    // the horn
+  gpCyl(g, steel, 0.027, 0.027, 0.006, 14, 0, 0.012, -0.343);
+  const pilot = _toyBall(g, blueM, 0.007, 0, -0.014, -0.346), lick = _toyBall(g, flameM, 0.009, 0, -0.004, -0.352, 0.8, 1.6, 0.8);
+  g._tick = (dt, now) => { const f = 1 + 0.35 * Math.sin(now * 0.021) + 0.2 * Math.sin(now * 0.047); lick.scale.set(0.8 * f, 1.6 * f, 0.8 * f); pilot.scale.setScalar(0.9 + 0.15 * f); };
+  _skGrip(g, black, -0.046);
+  g.userData.iconView = [1, 0.35, 0.25];
+  return _skFinish(g, -0.356, 0.012, 0.012);
+}
+function buildLightsaberKatana() {
+  const g = new THREE.Group(), steel = _skM(0xc3cad2, 200), dark = _skM(0x24272d, 90), copper = _skM(0xc07a3a, 120);
+  const core = new THREE.MeshBasicMaterial({ color: 0xf2fbff }), glow = new THREE.MeshBasicMaterial({ color: 0x2f9bff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halo = glow.clone(); halo.opacity = 0.18;
+  const P = _mPivot(g, 0, 0.022, -0.020);
+  const cyl = (mat, r, len, z, parent = P, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, len, 14), mat); m.rotation.x = Math.PI / 2; m.position.z = z; parent.add(m); return m; };
+  cyl(dark, 0.0135, 0.130, 0.074); for (let i = 0; i < 6; i++) cyl(steel, 0.0152, 0.007, 0.052 + i * 0.016);                          // the grooved grip
+  cyl(steel, 0.0150, 0.032, 0.150); cyl(copper, 0.0160, 0.006, 0.136); cyl(steel, 0.0120, 0.012, 0.170);
+  cyl(steel, 0.0165, 0.044, -0.006); cyl(dark, 0.0215, 0.012, -0.032); cyl(copper, 0.0170, 0.005, 0.014);                              // the emitter
+  const button = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.008, 0.016), new THREE.MeshBasicMaterial({ color: 0xff3b30 })); button.position.set(0, 0.018, -0.004); P.add(button);
+  const B = new THREE.Group(); B.position.set(0, 0, -0.038); P.add(B);                              // the blade runs out of the emitter along -Z
+  cyl(core, 0.0062, 0.400, -0.200, B); cyl(glow, 0.0125, 0.404, -0.202, B); cyl(halo, 0.021, 0.408, -0.204, B);
+  const t1 = new THREE.Mesh(new THREE.SphereGeometry(0.0062, 10, 8), core); t1.position.z = -0.400; B.add(t1);
+  const t2 = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 10, 8), glow); t2.position.z = -0.402; B.add(t2);
+  g._blade = B;
+  g._tick = (dt, now) => { glow.opacity = 0.42 + 0.08 * Math.sin(now * 0.034) + 0.04 * Math.sin(now * 0.091); };
+  g.userData.iconView = [1, 0.7, 0.15];
+  g.position.set(0.10, -0.12, -0.20); return g;
+}
+function buildFridgeShield() {
+  const g = new THREE.Group(), white = _skM(0xeef0ee, 110), trim = _skM(0xc4c9cc, 120), gasket = _skM(0x6d7276, 25), chrome = _skM(0xc9d1d8, 210), paper = _skM(0xfbf8ee, 8);
+  // a layer of the door, built round the ice window (the crosshair looks through it, like the riot shield's)
+  const WL = -0.135, WR = 0.060, WB = 0.038, WT = 0.148;
+  const layer = (mat, w, h, d, z) => {
+    const L = -0.040 - w / 2, R = -0.040 + w / 2, B = -0.050 - h / 2, T = -0.050 + h / 2;
+    const bit = (l, r, b, t) => gpBox(g, mat, r - l, t - b, d, (l + r) / 2, (b + t) / 2, z);
+    bit(L, R, WT, T); bit(L, WL, WB, WT); bit(WR, R, WB, WT); return bit(L, R, B, WB);
+  };
+  g._satchelSurface = layer(white, 0.300, 0.440, 0.030, -0.105);
+  layer(gasket, 0.288, 0.428, 0.010, -0.088);                                                        // the seal round the back
+  layer(white, 0.268, 0.408, 0.008, -0.081);
+  for (const z of [-0.121, -0.076]) { for (const y of [WB, WT]) gpBox(g, chrome, WR - WL + 0.008, 0.007, 0.004, (WL + WR) / 2, y, z); for (const x of [WL, WR]) gpBox(g, chrome, 0.007, WT - WB, 0.004, x, (WB + WT) / 2, z); }
+  gpBox(g, new THREE.MeshPhongMaterial({ color: 0xbfe6ff, shininess: 220, transparent: true, opacity: 0.12, depthWrite: false }), WR - WL, WT - WB, 0.003, (WL + WR) / 2, (WB + WT) / 2, -0.105);
+  for (const y of [-0.006, -0.096, -0.186]) { gpBox(g, trim, 0.262, 0.012, 0.042, -0.040, y, -0.060); gpBox(g, chrome, 0.262, 0.006, 0.004, -0.040, y + 0.016, -0.040); }   // the door shelves, facing you
+  gpCyl(g, _skM(0xf6c71d, 80), 0.016, 0.016, 0.052, 10, -0.130, -0.065, -0.056, 0); gpCyl(g, _skM(0xc9202c, 80), 0.013, 0.013, 0.046, 10, -0.090, -0.068, -0.056, 0); gpBox(g, _skM(0x2a78c8, 60), 0.040, 0.052, 0.028, 0.030, -0.064, -0.056);   // somebody's food
+  gpBox(g, trim, 0.304, 0.008, 0.034, -0.040, 0.020, -0.105);                                     // the freezer split
+  for (const [y, h] of [[0.092, 0.100], [-0.076, 0.150]]) {                                          // two chrome handles on the front
+    gpBox(g, chrome, 0.016, h, 0.012, -0.164, y, -0.142);
+    for (const e of [-1, 1]) gpBox(g, chrome, 0.014, 0.012, 0.022, -0.164, y + e * (h / 2 - 0.008), -0.130);
+  }
+  gpBox(g, paper, 0.092, 0.112, 0.002, -0.020, -0.050, -0.1212, 0, 0, 0.09);                        // a drawing held on by magnets
+  gpBox(g, _skM(0x2e9e46, 20), 0.070, 0.016, 0.002, -0.022, -0.092, -0.123, 0, 0, 0.09); gpBox(g, _skM(0xc9202c, 20), 0.030, 0.034, 0.002, -0.030, -0.060, -0.123, 0, 0, 0.09); gpCyl(g, _skM(0xf6c71d, 20), 0.012, 0.012, 0.002, 12, 0.006, -0.022, -0.123);
+  [[0x2a78c8, -0.056, 0.004], [0xc9202c, 0.018, 0.010], [0xf6c71d, 0.088, 0.120], [0x2e9e46, 0.040, -0.180], [0x8a4ac8, -0.092, -0.210]].forEach(([c, x, y], i) => gpBox(g, _skM(c, 80), 0.022, i % 2 ? 0.022 : 0.016, 0.008, x, y, -0.1235, 0, 0, i * 0.4));
+  for (const y of [0.140, -0.240]) gpBox(g, trim, 0.016, 0.034, 0.024, 0.114, y, -0.105);           // hinges
+  gpBox(g, gasket, 0.018, 0.020, 0.050, 0.056, -0.050, -0.060); gpBox(g, gasket, 0.080, 0.018, 0.018, 0.030, -0.092, -0.056);   // the bracket your hand holds
+  g.userData.iconView = [0.25, 0.12, -1];
+  g.userData.handAt = [0.056, -0.050, -0.048];
+  g.position.set(0.10, -0.12, -0.20); return g;
+}
 function buildNoveltyGun(kind) {
   const g=new THREE.Group(),dark=_skM(0x232329,32),silver=_skM(0xa9abb1,110),paper=_skM(0xc69e66,12);
   const tape=_skM(0x77736e,22),cream=_skM(0xe9dfbf,25),yellow=_skM(0xf9cf35,52),red=_skM(0xae4137,35);
@@ -73580,6 +73869,25 @@ const MODEL_SKINS = [
     sw:['#e370a5','#4d243a'],build:buildMomsSlipper,blurb:'Three slippers. Same damage. You know what you did.'},
   {id:'hand_cannon_certified_brick',weapon:'hand_cannon',name:'Certified Brick',rarity:'good',raw:true,noMech:true,noMagic:true,
     sw:['#a64b35','#783c31'],build:()=>buildNoveltyGun('brick'),blurb:'Fired clay, a bolted-on grip, and a barrel that somehow works.'},
+  // 🧸 The Toy Box (Gen 3)
+  {id:'ak20_brick_blaster',weapon:'ak20',name:'Brick Blaster',rarity:'basic',raw:true,noMech:true,noMagic:true,
+    sw:['#d62b2b','#1f63c9','#f6c71d'],build:buildBrickBlaster,look:{projectile:'toy_brick',bulletColor:0xf6c71d},blurb:'Snapped together from toy bricks, and it shoots them too.'},
+  {id:'sg8_double_trouble',weapon:'sg8',name:'Double Trouble',rarity:'basic',raw:true,noMech:true,noMagic:true,
+    sw:['#3b3f46','#d3a33a'],build:buildDoubleTrouble,blurb:'Two barrels, each far too big. Brass mouths, twin hammers.'},
+  {id:'p90_dragonling',weapon:'p90',name:'Dragonling',rarity:'legendary',raw:true,noMech:true,noMagic:true,
+    sw:['#3f9e4a','#ff7a1a'],build:buildDragonling,look:{projectile:'fireball',bulletColor:0xff8a1a},blurb:'A very small dragon you hold by the belly. It flaps, and it spits fire.'},
+  {id:'crossbow_ballista',weapon:'crossbow',name:'Ballista',rarity:'basic',raw:true,noMech:true,noMagic:true,
+    sw:['#8a5a2c','#3a3d42'],build:buildBallista,blurb:'A castle siege engine, shrunk to carrying size. Rope torsion, winch and all.'},
+  {id:'srx_observatory',weapon:'srx',name:'Observatory',rarity:'legendary',raw:true,noMech:true,noMagic:true,
+    sw:['#1e2a52','#cf9f3c'],build:buildObservatory,blurb:'A brass telescope with a finder, a counterweight and a folded tripod for a stock.'},
+  {id:'minigun_carnival',weapon:'minigun',name:'Carnival',rarity:'legendary',raw:true,noMech:true,noMagic:true,
+    sw:['#c9202c','#fff1bb'],build:buildCarnivalGun,look:{projectile:'popcorn',bulletColor:0xfff1bb},blurb:'A popcorn cart with a spinning drum of chutes. Fresh popped, very fast.'},
+  {id:'akimbo_finger_guns',weapon:'akimbo',name:'Finger Guns',rarity:'legendary',raw:true,noMech:true,noMagic:true,
+    sw:['#fdfdf8','#e33a34'],build:buildToonHandPair,blurb:'Two enormous cartoon gloves. Pew pew.'},
+  {id:'revolver_roulette',weapon:'revolver',name:'Roulette',rarity:'basic',raw:true,noMech:true,noMagic:true,
+    sw:['#c1202c','#e2b040'],build:buildRouletteRevolver,blurb:'The cylinder is a roulette wheel and it spins every time you fire.'},
+  {id:'flamethrower_extinguisher',weapon:'flamethrower',name:'Fire Extinguisher',rarity:'basic',raw:true,noMech:true,noMagic:true,
+    sw:['#d1241f','#17181c'],build:buildExtinguisherThrower,blurb:'Read the label carefully. Do not use on fires.'},
   {id:'ak20_carrot47',weapon:'ak20',name:'Carrot-47',rarity:'good',raw:true,noMech:true,noMagic:true,
     sw:['#f27c25','#418d41'],build:()=>buildNoveltyGun('carrot'),blurb:'Duct-taped magazine and leaf sights. Inspect for a snack.'},
   {id:'srx_french_warfare',weapon:'srx',name:'French Warfare',rarity:'good',raw:true,noMech:true,noMagic:true,
@@ -74519,8 +74827,9 @@ const GEN3_MODEL_SKIN_IDS = new Set(['ak20_glitched_reality', 'javelin_origami_e
   'srx_dead_frequency','hand_cannon_hourglass','ak20_paper_kingdom','rpg_false_sun',
   'ak20_crimson_eclipse','srx_frostfall_sovereign',
   'ak20_carrot47','srx_french_warfare','flamethrower_moms_hair_dryer','railgun_aa_battery',
-  'crossbow_office_supplies','rpg_plunger_launcher','revolver_finger_guns','boombow_coat_hanger']);
-const GEN3_MELEE_MODEL_SKIN_IDS = new Set(['spear_hollow_king','katana_fractured_reality', 'scythe_bloodstorm','scythe_deaths_head','chain_hammer_bonebreaker','katana_glass_fang','katana_school_supplies','sledge_bonk_stick','riot_shield_nope']);   // Gen 3 holds melee skins too
+  'crossbow_office_supplies','rpg_plunger_launcher','revolver_finger_guns','boombow_coat_hanger',
+  'ak20_brick_blaster','sg8_double_trouble','crossbow_ballista','revolver_roulette','flamethrower_extinguisher','p90_dragonling','srx_observatory','minigun_carnival','akimbo_finger_guns']);
+const GEN3_MELEE_MODEL_SKIN_IDS = new Set(['katana_lightsaber','riot_shield_refrigerator','spear_hollow_king','katana_fractured_reality', 'scythe_bloodstorm','scythe_deaths_head','chain_hammer_bonebreaker','katana_glass_fang','katana_school_supplies','sledge_bonk_stick','riot_shield_nope']);   // Gen 3 holds melee skins too
 const GEN3_SUPPORT_MODEL_SKIN_IDS=new Set(['frag_tactical_quack','moon_mine_tactical_potato','freeze_ray_refrigerator','medkit_band_aid']);
 const gen3ItemSkin=id=>GEN3_MELEE_MODEL_SKIN_IDS.has(id)||GEN3_SUPPORT_MODEL_SKIN_IDS.has(id);
 const GATED_MODEL_SKIN_IDS = new Set([...GEN1_GATED_MODEL_SKIN_IDS, ...GEN2_MODEL_SKIN_IDS, ...GEN3_MODEL_SKIN_IDS, ...TOWER_MODEL_SKIN_IDS, ...SEASON_MODEL_SKIN_IDS, ...PVP_SHOP_CATALOG.exclusiveSkins]);
@@ -77235,6 +77544,11 @@ const MELEE_MODEL_SKINS = [
     sw:['#2b2e3b','#a65bff','#cfd6e2'],build:buildDeathsHead,
     blurb:'The blade is the folded wings of a mechanical death\'s-head moth. Drawn, the wings unfold and lock into the crescent; swing and they part, then snap back together; purple lights pulse between the joints. Inspect is THE LAST FLIGHT: the blade folds in, the wings open right out to show their pattern, flutter, and lock shut. CLICK.',
     equip:'unfold',equipMs:950,equipSfx:['whoosh','snapin']},
+  {id:'katana_lightsaber',melee:'katana',name:'Lightsaber',rarity:'legendary',raw:true,hands:true,
+    sw:['#c3cad2','#2f9bff'],build:buildLightsaberKatana,blurb:'A retractable energy blade: drawn, it runs out of the hilt and hums.',
+    equip:'ignite',equipMs:700,equipSfx:['ignite','hum']},
+  {id:'riot_shield_refrigerator',melee:'riot_shield',name:'Refrigerator',rarity:'basic',raw:true,hands:true,
+    sw:['#eef0ee','#c9d1d8'],build:buildFridgeShield,blurb:'A whole fridge door, magnets and all. The milk comes with it.'},
   {id:'katana_school_supplies',melee:'katana',name:'School Supplies',rarity:'good',raw:true,hands:true,
     sw:['#e8ba71','#286a8b'],build:buildSchoolSuppliesKatana,blurb:'A 30 cm ruler with a plastic grip and a very judgmental inspect.'},
   {id:'sledge_bonk_stick',melee:'sledge',name:'Bonk Stick',rarity:'good',raw:true,hands:true,
