@@ -123,6 +123,7 @@
     });
     screen.querySelectorAll('.loadout-card').forEach(card => {
       card.tabIndex = 0; card.setAttribute('role', 'button');
+      card.title = ['.lc-type', '.lc-stats'].map(q => card.querySelector(q)?.textContent.trim()).filter(Boolean).join(' · ');   // the tile shows the picture; the numbers are on hover
       card.onkeydown = e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.click(); } };
       const star = document.createElement('button');
       star.type = 'button';

@@ -92979,7 +92979,7 @@ let _lastBotShotHead = false;   // set by botShotHitsPlayer, picked up when the 
 // renderer into a render target because the models' materials carry an
 // environment map that belongs to that GL context.
 const _iconCache = {};
-let _iconRT = null, _iconScene = null, _iconCam = null, _largeIconRT = null;
+let _iconRT = null, _iconScene = null, _iconCam = null, _largeIconRT = null, _tileIconRT = null;
 const ICON_W = 240, ICON_H = 96;
 function _iconModelFor(id, mine) {
   let i = WEAPONS.findIndex(w => w.id === id);
@@ -92990,14 +92990,25 @@ function _iconModelFor(id, mine) {
   if (i >= 0) return { model: supportModels[i] };
   return null;
 }
-function weaponIconURL(id, mine) {
+function weaponIconURL(id, mine, tile) {
   const found = id && _iconModelFor(id, mine);
   if (!found || !found.model) return null;
-  const key = id + ':' + found.model.uuid;
+  const key = id + ':' + found.model.uuid + (tile ? ':tile' : '');
   if (key in _iconCache) return _iconCache[key];
   let url = null;
-  try { url = _renderWeaponIcon(found.model); } catch (e) { console.warn('[killfeed icon]', id, e); }
+  // A loadout tile: guns and melee are seen three-quarter on and tipped muzzle-up; utilities stand as they are.
+  const options = tile ? { tile: true, roll: SUPPORT_ITEMS.some(s => s.id === id) ? 0 : TILE_ROLL } : {};
+  try { url = _renderWeaponIcon(found.model, options); } catch (e) { console.warn('[killfeed icon]', id, e); }
   return (_iconCache[key] = url);
+}
+const TILE_SIZE = 256, TILE_ROLL = 0.66, TILE_VIEW = [0.82, 0.34, -0.46];
+// A screenful of tiles is dozens of pictures: they are drawn a few at a time, so the screen opens at once and fills in.
+const _tileQueue = [];
+let _tilePumping = false;
+function pumpTileQueue() {
+  const until = performance.now() + 14;
+  while (_tileQueue.length && performance.now() < until) { const job = _tileQueue.shift(); job(); }
+  if (_tileQueue.length) setTimeout(pumpTileQueue, 0); else _tilePumping = false;
 }
 let _loadoutIconObserver = null;
 function loadoutPreviewHTML(id) {
@@ -93007,12 +93018,18 @@ function loadoutPreviewHTML(id) {
 function hydrateLoadoutPreviews(root = document) {
   const imgs = [...root.querySelectorAll('img[data-loadout-icon]:not([src])')];
   if (!imgs.length) return;
-  const fill = img => {
+  const draw = img => {
     const id = img.dataset.loadoutIcon;
-    const src = weaponIconURL(id, true);
+    if (!id) return;
+    const src = weaponIconURL(id, true, !!img.closest('#loadout-screen'));
     if (src) img.src = src;
     else img.closest('.lc-preview')?.classList.add('empty');
     img.removeAttribute('data-loadout-icon');
+  };
+  const fill = img => {
+    if (!img.closest('#loadout-screen')) return draw(img);
+    _tileQueue.push(() => draw(img));
+    if (!_tilePumping) { _tilePumping = true; setTimeout(pumpTileQueue, 0); }
   };
   if (!('IntersectionObserver' in window)) { imgs.forEach(fill); return; }
   if (!_loadoutIconObserver) {
@@ -93041,8 +93058,8 @@ function _renderWeaponIcon(model,options={}) {
     _iconCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 50);
     _iconRT = new THREE.WebGLRenderTarget(ICON_W, ICON_H, { samples: 4 });
   }
-  const W=options.large?640:ICON_W,H=options.large?320:ICON_H;
-  const target=options.large?(_largeIconRT ||= new THREE.WebGLRenderTarget(W,H,{samples:4})):_iconRT;
+  const W=options.tile?TILE_SIZE:options.large?640:ICON_W,H=options.tile?TILE_SIZE:options.large?320:ICON_H;
+  const target=options.tile?(_tileIconRT ||= new THREE.WebGLRenderTarget(W,H,{samples:4})):options.large?(_largeIconRT ||= new THREE.WebGLRenderTarget(W,H,{samples:4})):_iconRT;
   const clone = model.clone(true);
   clone.position.set(0, 0, 0); clone.rotation.set(0, options.yaw||0, 0); clone.scale.set(1, 1, 1); clone.visible = true;
   const held = clone.getObjectByName('held-equipment');
@@ -93062,7 +93079,7 @@ function _renderWeaponIcon(model,options={}) {
   // Viewed from the right, muzzle pointing right (weapons point down -Z).
   // A fixed minimum width keeps a grenade from filling the picture like a rifle.
   const aspect = W / H;
-  const dir=new THREE.Vector3(...(model.userData.iconView||[1,0,0])).normalize();
+  const dir=new THREE.Vector3(...(model.userData.iconView||(options.tile?TILE_VIEW:[1,0,0]))).normalize();
   const right=new THREE.Vector3(0,1,0).cross(dir).normalize(),up=dir.clone().cross(right);
   const widthOn=axis=>Math.abs(axis.x)*sz.x+Math.abs(axis.y)*sz.y+Math.abs(axis.z)*sz.z;
   let halfW = Math.max(widthOn(right) * 0.5, 0.17) * 1.1;
@@ -93070,6 +93087,19 @@ function _renderWeaponIcon(model,options={}) {
   const halfH = halfW / aspect;
   _iconCam.left = -halfW; _iconCam.right = halfW; _iconCam.top = halfH; _iconCam.bottom = -halfH;
   _iconCam.position.copy(c).addScaledVector(dir,5); _iconCam.up.set(0, 1, 0); _iconCam.lookAt(c);
+  if (options.tile) {
+    // roll the camera, then frame what is really in view (the box round a tipped gun is mostly empty corners)
+    _iconCam.rotateZ(-(options.roll || 0)); _iconCam.updateMatrixWorld(true);
+    const toCam = _iconCam.matrixWorld.clone().invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    clone.traverseVisible(o => {
+      const p = o.isMesh && o.geometry && o.geometry.attributes.position; if (!p) return;
+      m.multiplyMatrices(toCam, o.matrixWorld);
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x; if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y; }
+    });
+    const half = Math.max((x1 - x0) / 2, (y1 - y0) / 2, 0.075) * 1.08, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    _iconCam.left = mx - half; _iconCam.right = mx + half; _iconCam.top = my + half; _iconCam.bottom = my - half;
+  }
   _iconCam.updateProjectionMatrix();
   const prevRT = renderer.getRenderTarget(), prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
   const buf = new Uint8Array(W * H * 4);
