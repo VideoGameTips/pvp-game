@@ -44503,40 +44503,116 @@ function buildPistol(stockDetail = false) {
 }
 
 // ── 🔫🔫 Akimbo ────────────────────────────────────────────────────────────────────────────────────────────
-// One pistol of the pair: compact and black with an orange stripe along the slide and an orange base on a long stick
-// magazine, a ported muzzle and light rail. `_slide` is its own group so the slide can run back on every shot.
+// One pistol of the pair, traced off Andy's picture of a 1911: a matte black slide with the bright barrel showing in the port, a graphite
+// frame, a spur hammer over a long tang, and orange grips cut with a fan of feathers above a field of dimples. No lettering or serial.
+// Everything is drawn in the picture's own pixels (muzzle to the right) through Z() and Y(). `_slide` runs back on every shot.
+let _akimboGripSkin = null;
+function akimboGripTexture() {                                                    // painted once; the picture's pixels 66..350 x 158..618
+  if (_akimboGripSkin) return _akimboGripSkin;
+  const canvas = document.createElement('canvas'); canvas.width = 284; canvas.height = 460;
+  try {
+    const c = canvas.getContext('2d'); c.translate(-66, -158);
+    c.fillStyle = '#b4661f'; c.fillRect(66, 158, 284, 460);
+    c.strokeStyle = '#3b1c08'; c.lineWidth = 3.2; c.lineJoin = 'miter';
+    for (let row = 0; row < 62; row++) {                                          // the fine zigzags, fanning up and back
+      const y0 = 130 + row * 10.5; c.beginPath();
+      for (let k = 0, x = 60; x <= 356; k++, x += 8) { const y = y0 - (x - 60) * 0.10 + Math.pow((350 - x) / 290, 2) * 34 + (k % 2 ? 4.2 : 0); if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+      c.stroke();
+    }
+    for (let i = 0; i < 12; i++) {                                                // the feathers down the middle
+      const x = 255 - i * 11.5, y = 182 + i * 33;
+      c.save(); c.translate(x, y); c.rotate(0.34);
+      c.fillStyle = '#2a1405'; c.beginPath(); c.ellipse(0, 0, 25, 7.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c9762a'; c.beginPath(); c.ellipse(-4, 0, 11, 2.6, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    c.save(); c.beginPath(); c.moveTo(350, 268); c.lineTo(272, 300); c.lineTo(232, 390); c.lineTo(196, 500); c.lineTo(160, 620); c.lineTo(350, 620); c.closePath(); c.clip();
+    c.fillStyle = '#a85d1c'; c.fillRect(66, 158, 284, 460);
+    for (let row = 0; row < 24; row++) for (let col = 0; col < 12; col++) {       // the dimples
+      const x = 150 + col * 20 + (row % 2) * 10 - row * 1.6, y = 262 + row * 16.5;
+      c.fillStyle = '#d4842f'; c.beginPath(); c.arc(x, y, 8.2, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#3b1c08'; c.lineWidth = 3; c.stroke();
+      c.fillStyle = '#4a2209'; c.beginPath(); c.arc(x, y, 2.8, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  } catch (e) {}
+  _akimboGripSkin = new THREE.CanvasTexture(canvas);
+  _akimboGripSkin.colorSpace = THREE.SRGBColorSpace; _akimboGripSkin.anisotropy = 4;
+  return _akimboGripSkin;
+}
 function buildAkimboGun() {
   const g = new THREE.Group();
-  const poly = GUN_MATS.polymer(), blued = GUN_MATS.blued(), bright = GUN_MATS.bright(), inner = GUN_MATS.inner(), grip = GUN_MATS.grip();
-  const hot = GUN_MATS.hot();
+  const black = lpSteel(0x1d1f22, .36, .70), graphite = lpSteel(0x34352f, .44, .60), worked = lpSteel(0x26282a, .30, .76), ridge = lpSteel(0x565a60, .28, .78);
+  const bright = lpSteel(0xc9ccd0, .24, .82), shadow = lpSteel(0x08090a, .60, .30), edge = gpFinish(0x6a3410, .60, .05, 'polymer');
+  const face = new THREE.MeshStandardMaterial({ map: akimboGripTexture(), roughness: .58, metalness: .05, side: THREE.DoubleSide });
+  const S = 0.00021, Z = px => 0.040 + (170 - px) * S, Y = py => 0.021 + (83 - py) * S;
+  const path = (Kind, pts) => { const path = new Kind(); pts.forEach(([px, py], i) => (i ? path.lineTo(Z(px), Y(py)) : path.moveTo(Z(px), Y(py)))); path.closePath(); return path; };
+  // a flat-sided part: an outline from the picture, `width` thick, centred on x
+  const slab = (to, mat, width, pts, x = 0, hole = null) => {
+    const shape = path(THREE.Shape, pts); if (hole) shape.holes.push(path(THREE.Path, hole));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, steps: 1 });
+    geo.rotateY(-Math.PI / 2); geo.translate(x + width / 2, 0, 0);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; to.add(m); return m;
+  };
+  const pin = (to, mat, px, py, r, x, thick = 0.0016) => gpCyl(to, mat, r * S, r * S, thick, 10, x, Y(py), Z(px), 0, Math.PI / 2);
   const slide = new THREE.Group(); g.add(slide);
-  gpBox(slide, blued, 0.026, 0.030, 0.150, 0, 0.020, -0.040);                       // slide
-  gpBox(slide, inner, 0.027, 0.006, 0.120, 0, 0.036, -0.044);                       // top flat
-  for (let i = 0; i < 5; i++) gpBox(slide, inner, 0.027, 0.020, 0.0035, 0, 0.020, 0.016 - i * 0.007);     // rear serrations
-  for (let i = 0; i < 4; i++) gpBox(slide, inner, 0.027, 0.020, 0.0035, 0, 0.020, -0.074 - i * 0.007);    // front serrations
-  gpBox(slide, hot, 0.0275, 0.006, 0.058, 0, 0.012, -0.022);                       // the orange stripe
-  [-1, 1].forEach(sd => gpBox(slide, hot, 0.0035, 0.0012, 0.100, sd * 0.0095, 0.0394, -0.046));   // and two on the top, so it shows from behind
-  gpBox(slide, inner, 0.005, 0.014, 0.040, 0.013, 0.026, -0.040);                   // ejection port
-  for (let i = 0; i < 3; i++) gpBox(slide, inner, 0.012, 0.0045, 0.010, 0, 0.0365, -0.094 - i * 0.015);   // compensator ports
-  gpBox(slide, bright, 0.008, 0.008, 0.008, 0, 0.044, 0.030);                       // rear sight
-  gpBox(slide, bright, 0.004, 0.008, 0.004, 0, 0.044, -0.108);                      // front sight
-  gpBox(g, poly, 0.024, 0.026, 0.100, 0, -0.004, -0.020);                           // frame
-  gpBox(g, poly, 0.022, 0.010, 0.050, 0, -0.016, -0.074);                           // dust cover with a light rail
-  for (let i = 0; i < 3; i++) gpBox(g, inner, 0.023, 0.003, 0.004, 0, -0.0105, -0.058 - i * 0.012);
-  gpCyl(g, bright, 0.0062, 0.0062, 0.026, 14, 0, 0.020, -0.122);                    // muzzle
-  gpCyl(g, inner, 0.0042, 0.0042, 0.012, 12, 0, 0.020, -0.136);                     // bore
-  gpPlate(g, poly, [[0.030,-0.014],[0.052,-0.036],[0.056,-0.104],[0.030,-0.112],[0.014,-0.052],[0.012,-0.018]], 0.026, 0);   // grip
-  [-0.014, 0.014].forEach(x => {
-    gpBox(g, grip, 0.004, 0.060, 0.028, x, -0.062, 0.034, 0.30);
-    for (let i = 0; i < 4; i++) gpBox(g, inner, 0.005, 0.0025, 0.026, x, -0.042 - i * 0.014, 0.038 - i * 0.004, 0.30);
-  });
-  gpBox(g, blued, 0.021, 0.044, 0.028, 0, -0.130, 0.047, 0.30);                     // the long stick magazine
-  gpBox(g, hot, 0.026, 0.008, 0.032, 0, -0.156, 0.054, 0.30);                       // its orange base
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.003, 6, 12, Math.PI * 1.05), blued);
-  guard.rotation.set(0, Math.PI / 2, -0.35); guard.position.set(0, -0.026, 0.000); g.add(guard);
-  gpBox(g, bright, 0.004, 0.013, 0.004, 0, -0.020, 0.000, 0.2);                     // trigger
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.020, -0.150); g.add(flash);
-  g._flash = flash; g._slide = slide; g._kickZ = 0.016; g._greebled = true; g._handDetailed = true;
+  // ── slide ──
+  const port = [[440, 38], [574, 38], [574, 87], [440, 87]];
+  slab(slide, black, 0.024, [[149, 28], [985, 28], [1000, 46], [1000, 166], [990, 192], [806, 192], [806, 142], [116, 142], [118, 98], [130, 54]], 0, port);
+  slab(slide, black, 0.012, port, -0.006);                                          // the port is open on the right only
+  slab(slide, black, 0.016, [[160, 22], [975, 22], [985, 29], [149, 29]]);          // the rounded top
+  for (let i = 0; i < 12; i++) {                                                     // rear serrations: a groove, then a lit edge
+    const px = 212 + i * 11.8;
+    slab(slide, shadow, 0.0245, [[px, 45], [px + 5, 45], [px + 5, 139], [px, 139]]);
+    slab(slide, ridge, 0.0249, [[px + 5, 45], [px + 7.6, 45], [px + 7.6, 139], [px + 5, 139]]);
+  }
+  slab(slide, shadow, 0.0245, [[806, 138], [992, 138], [992, 142], [806, 142]]);    // the step along the nose
+  slab(slide, worked, 0.012, [[184, 24], [190, 10], [204, 6], [216, 12], [226, 24]]);      // rear sight
+  slab(slide, shadow, 0.0034, [[184, 14], [200, 4], [212, 8], [206, 18]]);                 // its notch
+  slab(slide, worked, 0.0032, [[928, 24], [936, 14], [966, 14], [982, 24]]);               // front sight
+  // ── barrel: it stays put while the slide runs back over it ──
+  slab(g, shadow, 0.0105, [[436, 39], [578, 39], [578, 86], [436, 86]], 0.0045);
+  gpCyl(g, bright, 0.0049, 0.0049, 134 * S, 14, 0.0072, Y(64), Z(507));
+  gpCyl(g, black, 0.0080, 0.0080, 0.006, 16, 0, Y(75), Z(988));                     // bushing, just proud of the slide
+  gpCyl(g, bright, 0.0058, 0.0058, 0.0030, 14, 0, Y(75), Z(999));
+  gpCyl(g, shadow, 0.0040, 0.0040, 0.0030, 12, 0, Y(75), Z(1002));
+  gpCyl(g, worked, 0.0043, 0.0043, 0.005, 12, 0, Y(168), Z(982));                  // recoil spring plug
+  // ── frame, trigger, hammer, tang ──
+  const guard = [[418, 214], [506, 214], [532, 226], [546, 250], [546, 284], [532, 310], [506, 324], [430, 324], [408, 310], [398, 280], [398, 238], [406, 220]];
+  slab(g, graphite, 0.0212, [[116, 142], [806, 142], [806, 204], [646, 204], [612, 214], [592, 262], [574, 308], [550, 332], [520, 340], [384, 342], [354, 350], [334, 372],
+    [262, 626], [238, 640], [8, 598], [36, 520], [62, 448], [88, 378], [108, 300], [116, 270]], 0, guard);
+  slab(g, black, 0.0070, [[398, 214], [450, 214], [438, 228], [429, 250], [429, 282], [438, 302], [456, 316], [424, 322], [406, 302], [394, 268], [395, 236]]);   // trigger
+  slab(g, black, 0.0160, [[132, 148], [100, 164], [52, 184], [3, 218], [8, 228], [66, 234], [106, 254], [117, 286], [136, 286]]);                                 // grip safety and its tang
+  slab(g, worked, 0.0078, [[63, 42], [88, 44], [112, 58], [128, 80], [136, 112], [134, 150], [112, 150], [110, 108], [99, 82], [84, 63], [64, 57]]);              // spur hammer
+  for (let i = 0; i < 4; i++) gpBox(g, shadow, 0.0082, 0.0007, 0.0012, 0, Y(44 + i * 1.6), Z(68 + i * 6));
+  for (let i = 0; i < 9; i++) { const t = i / 8; gpBox(g, shadow, 0.0218, 0.0009, 0.0026, 0, Y(452 + t * 120), Z(66 - t * 44)); }                              // checkered backstrap
+  slab(g, worked, 0.0190, [[10, 597], [239, 639], [235, 651], [12, 609]]);          // the magazine's floorplate, flush
+  for (const side of [-1, 1]) {
+    const x = side * 0.0114;
+    pin(g, black, 138, 168, 9, x); pin(g, black, 90, 196, 10, x); pin(g, worked, 182, 202, 4, x); pin(g, black, 492, 168, 12, x);
+    slab(g, black, 0.0018, [[314, 284], [334, 276], [372, 282], [382, 300], [372, 318], [346, 320], [330, 306], [314, 300]], x);        // magazine catch
+    pin(g, worked, 359, 300, 9, side * 0.0126); gpBox(g, ridge, 0.0005, 0.0007, 17 * S, side * 0.0135, Y(300), Z(359), 0.6);
+    // ── grips ──
+    const panel = [[206, 160], [346, 181], [334, 246], [322, 290], [297, 342], [273, 440], [249, 545], [229, 612], [72, 603], [66, 590], [101, 498], [136, 398], [165, 300], [178, 244], [193, 192]];
+    slab(g, edge, 0.0032, panel, side * 0.0120);
+    const flat = new THREE.ShapeGeometry(new THREE.Shape(panel.map(([px, py]) => new THREE.Vector2(px, py))));
+    const at = flat.attributes.position, uv = flat.attributes.uv;
+    for (let i = 0; i < at.count; i++) { const px = at.getX(i), py = at.getY(i); uv.setXY(i, (px - 66) / 284, 1 - (py - 158) / 460); at.setXYZ(i, side * 0.01375, Y(py), Z(px)); }
+    flat.computeVertexNormals();
+    g.add(new THREE.Mesh(flat, face));
+    for (const [px, py] of [[261, 217], [133, 566]]) { pin(g, black, px, py, 18, side * 0.0142, 0.0014); gpBox(g, ridge, 0.0005, 0.0009, 28 * S, side * 0.0151, Y(py), Z(px), side * 0.7); }
+  }
+  // the controls on the left flank (the side that faces you, on both guns)
+  slab(g, black, 0.0022, [[352, 150], [470, 156], [500, 158], [506, 178], [482, 180], [440, 168], [354, 166]], -0.0121);     // slide stop
+  slab(g, black, 0.0030, [[104, 146], [176, 150], [206, 160], [200, 176], [150, 170], [108, 168]], -0.0126);                 // thumb safety
+  for (let i = 0; i < 3; i++) gpBox(g, ridge, 0.0008, 22 * S, 0.0008, -0.0143, Y(163), Z(168 + i * 10));
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                   // the finishing pass must not round it off
+  g._sightLine = { space: slide, rear: new THREE.Vector3(0, Y(9), Z(200)), front: new THREE.Vector3(0, Y(14), Z(950)) };
+  const flash = makeMuzzleFlash(); flash.position.set(0, Y(75), -0.150); g.add(flash);
+  g._flash = flash; g._slide = slide; g._kickZ = 0.016; g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true; g._hasDefaultAimer = true;
+  g._magAt = { y: -0.104, z: 0.052 };                                               // where a magazine goes in: the foot of the grip
+  const eject = _akimboBits(g, { geo: new THREE.BoxGeometry(0.0042, 0.0042, 0.0115), mat: _skM(0xd8b040, 180, 0xfff0a0), at: [0.012, Y(60), Z(507)], v: [0.55, 0.38, 0.08], spread: 0.16, life: 0.55, grav: 2.4, spin: 14, n: 4 });
+  g._tick = (dt) => eject(dt);
   return g;
 }
 // The pair, in one model: a holder per hand (the left one is the right one mirrored) toed in a few degrees so the
@@ -44590,10 +44666,10 @@ function buildAkimbo() { return _akimboPair(buildAkimboGun); }
 
 // ── 🔫🔫 Akimbo skins ─────────────────────────────────────────────────────────
 // Each is ONE pistol of the pair (the left hand is the right one mirrored, so a side detail shows on the outside of both) and
-// lives in the stock pistol's frame, so the hands, the toe-in and the reload roll all fit it: the grip is at z .03-.056 with the
-// trigger hand a little behind it, the muzzle at z -.15, a long magazine under the grip. The contract with updateAkimboHands is
+// lives in the pair's shared frame, so the hands, the toe-in and the reload roll all fit it: the grip is at z .03-.056 with the
+// trigger hand a little behind it, the muzzle at z -.15, a long magazine under the grip (a gun with a flush one sets `_magAt`). The contract with updateAkimboHands is
 // the stock one: `_slide` is the part that runs back on every shot, `_flash` the muzzle flash, `_kickZ` the kick.
-const _AKIMBO_GRIP = [[0.030,-0.014],[0.052,-0.036],[0.056,-0.104],[0.030,-0.112],[0.014,-0.052],[0.012,-0.018]];   // the stock grip's profile
+const _AKIMBO_GRIP = [[0.030,-0.014],[0.052,-0.036],[0.056,-0.104],[0.030,-0.112],[0.014,-0.052],[0.012,-0.018]];   // the grip profile the skins share
 function _akimboFinish(g, slide, flashZ, flashY = 0.020) {
   const flash = makeMuzzleFlash(); flash.position.set(0, flashY, flashZ); g.add(flash);
   g._flash = flash; g._slide = slide; g._kickZ = 0.016; g._greebled = true; g._handDetailed = true;
@@ -44880,10 +44956,11 @@ function attachAkimboHands(root) {
   parts.forEach(p => full.union(p.box));
   const size = full.getSize(new THREE.Vector3());
   // Where the reload parts come from and go to: a magazine out of EACH gun.
+  const magAt = A.guns[0]._magAt || { y: -0.150, z: 0.050 };                    // (most pairs carry a long stick magazine)
   const at = (i, x, y, z) => { const holder = A.holders[i], gun = A.guns[i]; holder.updateMatrix(); gun.updateMatrix();
     const v = new THREE.Vector3(x, y, z).applyMatrix4(gun.matrix).applyMatrix4(holder.matrix); return { x: v.x, y: v.y, z: v.z }; };
   root._anchors = {
-    mag: at(0, 0, -0.150, 0.050), magR: at(0, 0, -0.150, 0.050), magL: at(1, 0, -0.150, 0.050),
+    mag: at(0, 0, magAt.y, magAt.z), magR: at(0, 0, magAt.y, magAt.z), magL: at(1, 0, magAt.y, magAt.z),
     breech: at(0, 0.013, 0.026, -0.040), muzzle: at(0, 0, 0.020, -0.150), rear: at(0, 0, 0.040, 0.030),
   };
   root._homePos = root.position.clone();
