@@ -963,13 +963,12 @@ const WEAPONS = [
     bulletColor: 0xffd27a, bulletSize: 0.07, flightMs: 1600,
     magnet: { cone: 0.24, range: 60, pull: 3.4, pullMax: 0.75 },
     recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
-  // ⚡ VOLT ARC: a continuous beam of lightning for as long as you hold the trigger, and it never runs out. It leaves along your crosshair and BENDS ITSELF onto an opponent: whoever within
-  // `seek` metres, in plain sight, is nearest your aim. With nobody like that it has to go somewhere, and it loops round and comes back into you for the same 18 a tick.
-  // 18 every tenth of a second (180 a second). No sights. (It used to curve the way you steered it with the right button.)
-  { id: 'volt_arc', name: 'Volt Arc', type: 'Experimental', slot: 'primary', playerOnly: true, endless: true,
-    mag: 100, reserve: 0, damage: 18, fireRate: 100, reloadTime: 1000, headshotMult: 1,
-    auto: true, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 200, noReload: true, hitscan: true,
-    bulletColor: 0x6fe9ff, bulletSize: 0.08, voltArc: { seek: 30 },
+  // ⚡ VOLT ARC (Adaptive Discharge): lightning that picks its own way through the map -- see voltDischarge. Ten discharges a second,
+  // 18 on the main arc (6 on a fork), once per opponent per discharge. No sights, no homing.
+  { id: 'volt_arc', name: 'Volt Arc', type: 'Experimental', slot: 'primary', playerOnly: true,
+    mag: 100, reserve: 200, damage: 18, fireRate: 100, reloadTime: 2000, headshotMult: 1,
+    auto: true, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 200, noReload: false, hitscan: true,
+    bulletColor: 0x6fe9ff, bulletSize: 0.08, voltArc: true,
     recoil: { up: 0, side: 0, climb: 0, max: 0, recover: 10, adsMult: 0 } },
   // 🌀 THE CORKSCREW: one stupid mechanic. Its round does not fly straight: it corkscrews round the line through your crosshair, 0.9 out from it (it was 2.5: half of every turn went into the floor), one full turn every 18 m, the
   // same way every single shot (it leaves to the right and goes round anticlockwise; the circle opens over the first 5 m). Dead centre aim misses: you aim off to put a turn on them.
@@ -6496,6 +6495,8 @@ function pushMeshColliders(list, mesh) {
   } else list.push(new THREE.Box3().setFromObject(mesh));
   const surface = mesh.userData.surfaceKind || (mesh.material?.metalness > .5 ? 'metal' : null);
   if (surface) for (let i=start;i<list.length;i++) list[i].surfaceKind=surface;
+  const voltMat = voltMaterialOf(mesh, surface);                 // (what the Volt Arc feels)
+  for (let i=start;i<list.length;i++) list[i].voltMat=voltMat;
 }
 
 let PLAYER_EYE_HEIGHT = 1.65;
@@ -64912,7 +64913,7 @@ function setADS(on) {
     if(on)fireHellfireCore();
     isADS=false;return;
   }
-  if (currentWeapon.voltArc && on) { isADS = false; return; }           // ⚡ the Volt Arc has no sights, and aims itself
+  if (currentWeapon.voltArc && on) { isADS = false; return; }           // ⚡ the Volt Arc has no sights
   isADS = !!on;
   syncScopeState();                                                     // everybody else sees the glint off the glass
   targetFOV = isADS ? currentWeapon.adsZoom : baseFOV();
@@ -68930,33 +68931,32 @@ socket.on('hellfireCore',data=>{
   if(data.ownerId===myId){hellfireCores=Math.min(hellfireCores,data.remaining);updateAbilityHUD();return;}
   spawnHellfireCore(new THREE.Vector3(data.x,data.y,data.z),new THREE.Vector3(data.dx,data.dy,data.dz),data.ownerId);
 });
-// ⚡ VOLT ARC. It aims itself: the bolt leaves along your crosshair and bends onto an opponent; with nobody to bend onto, it comes back into you.
-const _VOLT = { hud: null, bolts: [], beam: null, ticks: 0, selfAt: 0 };
-const VOLT_STEP = 0.5;                                         // metres between the points of a bolt
-// A smooth curve through control points (2 = straight, 3 or 4 = bent), as a list of points about VOLT_STEP apart.
-function voltCurve(ctrl) {
-  let length = 0; for (let i = 1; i < ctrl.length; i++) length += ctrl[i].distanceTo(ctrl[i - 1]);
-  const n = Math.max(10, Math.min(90, Math.ceil(length / VOLT_STEP))), out = [];
-  for (let i = 0; i <= n; i++) {
-    const u = i / n, p = ctrl.map(c => c.clone());
-    for (let k = p.length - 1; k > 0; k--) for (let j = 0; j < k; j++) p[j].lerp(p[j + 1], u);
-    out.push(p[0]);
-  }
-  return out;
+// ⚡ VOLT ARC -- ADAPTIVE DISCHARGE. It leaves along your crosshair and then the map has a say: every 2-4 m it looks round and
+// either bends toward a structure, crawls along it (round its corners), leaps to another, lets go into the air, forks, or now
+// and then goes straight through a thin wall. Metal pulls hardest, then concrete, then wood; glass it ignores. With nothing
+// round it, it just jumps about. It never homes on anybody. One discharge per tick (ten a second): 18 to whoever the main arc
+// touches, 6 for a fork, once each.
+const VOLT = { reach: 80, stepMin: 2, stepMax: 4, attract: 8, jump: 12, branches: 3, branchDamage: 6, memoryMs: 600 };
+const VOLT_PULL = { metal: 1, concrete: 0.55, wood: 0.25, glass: 0 };
+const _VOLT = { bolts: [], beam: null, ticks: 0, plan: null, planAt: 0, show: null, showAt: 0, memory: null, memoryAt: 0 };
+// What a wall is made of, for the lightning: what the map says it is, else a guess from how it was built (tagged by pushMeshColliders).
+function voltMaterialOf(mesh, surface) {
+  if (surface === 'metal' || surface === 'wood' || surface === 'glass') return surface;
+  const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  if (!m || !m.color) return 'concrete';
+  if (m.transparent && m.opacity < 0.7) return 'glass';
+  const hex = m.color.getHex(), r = (hex >> 16 & 255) / 255, g = (hex >> 8 & 255) / 255, b = (hex & 255) / 255;
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2, s = hi === lo ? 0 : (hi - lo) / (1 - Math.abs(2 * l - 1));
+  const hue = hi === lo ? 0 : (hi === r ? ((g - b) / (hi - lo) + 6) % 6 : hi === g ? (b - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4) * 60;
+  if (hue > 12 && hue < 45 && s > 0.25 && l > 0.1 && l < 0.62) return 'wood';
+  const p = (mesh.geometry && mesh.geometry.parameters) || {};
+  const beam = p.width !== undefined && [p.width, p.height, p.depth].sort((x, y) => x - y)[1] <= 0.5;   // two thin sides: a girder, a rail
+  const pipe = p.radiusTop !== undefined && p.radiusTop <= 0.6;
+  const steel = l < 0.42 && (s < 0.18 || (hue > 180 && hue < 250 && s < 0.4));
+  return beam || pipe || steel ? 'metal' : 'concrete';
 }
-// Out along the aim, then round to the point it is after (even one behind you).
-function voltCurveTo(eye, dir, to) {
-  const reach = Math.max(1, Math.min(14, eye.distanceTo(to) * 0.55));
-  return voltCurve([eye.clone(), eye.clone().addScaledVector(dir.clone().normalize(), reach), to.clone()]);
-}
-// Nobody to take it: a loop out in front (no further than the nearest wall that way) and back into your own chest.
-function voltCurveHome(eye, dir) {
-  const d = dir.clone().normalize(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize();
-  let far = 7; _voltRay.set(eye, d);
-  for (const box of wallColliders) { if (box.containsPoint(eye) || !_voltRay.intersectBox(box, _voltHit)) continue; far = Math.min(far, Math.max(1, _voltHit.distanceTo(eye) - 0.4)); }
-  const out = eye.clone().addScaledVector(d, far), chest = eye.clone().addScaledVector(d, 0.45); chest.y -= 0.42;
-  return voltCurve([eye.clone(), out.clone().addScaledVector(side, far * 0.55), out.clone().addScaledVector(side, -far * 0.55), chest]);
-}
+function voltMaterial(box) { return box.voltMat || (VOLT_PULL[box.surfaceKind] !== undefined ? box.surfaceKind : 'concrete'); }
+const _voltRay = new THREE.Ray(), _voltHit = new THREE.Vector3(), _voltC = new THREE.Vector3(), _voltV = new THREE.Vector3(), _voltP = new THREE.Vector3();
 // How far along the segment a..b a ball is first touched (0..1), or null.
 function _voltTouch(a, b, c, r) {
   const sx = b.x - a.x, sy = b.y - a.y, sz = b.z - a.z, L2 = sx * sx + sy * sy + sz * sz;
@@ -68964,168 +68964,275 @@ function _voltTouch(a, b, c, r) {
   const dx = a.x + sx * t - c.x, dy = a.y + sy * t - c.y, dz = a.z + sz * t - c.z;
   return dx * dx + dy * dy + dz * dz <= r * r ? t : null;
 }
-const _voltRay = new THREE.Ray(), _voltHit = new THREE.Vector3(), _voltC = new THREE.Vector3();
-function voltFollow(path, targets) {                           // follow the bolt until a wall, the ground, a body or its end: { points, hit, end }
-  const points = [path[0].clone()];
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1], b = path[i], len = a.distanceTo(b); let stop = null, hit = null;
-    if (len < 1e-6) continue;
-    _voltRay.set(a, b.clone().sub(a).normalize());
-    for (const box of wallColliders) { if (box.containsPoint(a)) continue; if (_voltRay.intersectBox(box, _voltHit)) { const t = _voltHit.distanceTo(a) / len; if (t <= 1 && (stop === null || t < stop)) stop = t; } }
-    if (b.y < 0 && a.y >= 0 && floorExistsAt(b.x, b.z)) { const t = a.y / (a.y - b.y); if (stop === null || t < stop) stop = t; }
-    for (const [pid, mesh] of targets) {
-      const k = mesh._bodyScale || 1;
-      for (const [off, r] of [[1.0, 0.7], [1.65, 0.32]]) {
-        const t = _voltTouch(a, b, _voltC.set(mesh.position.x, mesh.position.y + off * k, mesh.position.z), r * k);
-        if (t !== null && (stop === null || t < stop)) { stop = t; hit = { pid, mesh, headshot: off > 1.2 }; }
-      }
-    }
-    if (stop !== null) { const end = a.clone().lerp(b, stop); points.push(end); return { points, hit, end }; }
-    points.push(b.clone());
+function voltRandomDir() {
+  const v = new THREE.Vector3();
+  do { v.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1); } while (v.lengthSq() > 1 || v.lengthSq() < 0.01);
+  return v.normalize();
+}
+function voltFaceNormal(box, p) {                                    // the face of the box that point is on
+  const d = [Math.abs(p.x - box.min.x), Math.abs(p.x - box.max.x), Math.abs(p.y - box.min.y), Math.abs(p.y - box.max.y), Math.abs(p.z - box.min.z), Math.abs(p.z - box.max.z)];
+  if (box.min.y <= 0.15) d[2] = Infinity;                           // never the face lying on the floor
+  const i = d.indexOf(Math.min(...d)), n = new THREE.Vector3();
+  n.setComponent(i >> 1, i & 1 ? 1 : -1);
+  return n;
+}
+// The first wall between a and b: { box, point, normal } or null.
+function voltWall(a, b, boxes) {
+  const len = a.distanceTo(b); if (len < 1e-5) return null;
+  _voltRay.set(a, _voltV.copy(b).sub(a).divideScalar(len));
+  let best = null, bd = len;
+  for (const box of boxes) {
+    if (box.containsPoint(a) || !_voltRay.intersectBox(box, _voltHit)) continue;
+    const d = _voltHit.distanceTo(a);
+    if (d <= bd) { bd = d; best = { box, point: _voltHit.clone() }; }
   }
-  return { points, hit: null, end: points[points.length - 1] };
+  if (best) best.normal = voltFaceNormal(best.box, best.point);
+  return best;
 }
-// The bolt to a point: bent if the bend gets there, straight if a corner is in the bend's way.
-function voltStrikeAt(eye, dir, to, targets) {
-  const bent = voltFollow(voltCurveTo(eye, dir, to), targets);
-  if (bent.hit || bent.end.distanceTo(to) < 0.7) return bent;
-  return voltFollow(voltCurve([eye.clone(), to.clone()]), targets);
-}
-function voltTargets() { return Object.entries(remoteMeshes).filter(([pid, m]) => m.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId)); }
-// Who it bends onto: of the opponents within reach and in plain sight, the one nearest your aim. { pid, mesh, point } or null.
-function voltTarget(eye, dir, spec) {
-  let best = null, nearest = Infinity;
-  for (const [pid, mesh] of voltTargets()) {
-    const p = new THREE.Vector3(mesh.position.x, mesh.position.y + 1.05 * (mesh._bodyScale || 1), mesh.position.z);
-    const v = p.clone().sub(eye), d = v.length();
-    if (d > spec.seek || !hasLineOfSight(eye.x, eye.z, p.x, p.z, eye.y, p.y)) continue;
-    const angle = d < 0.01 ? 0 : dir.angleTo(v);
-    if (angle < nearest) { nearest = angle; best = { pid, mesh, point: p }; }
+// What pulls from here: material, nearness, how far it is the way you aim, a bit of luck, and where the last discharge went.
+function voltAttractor(pos, want, radius, boxes, skip, memory, minAhead) {
+  let best = null, top = 0;
+  for (const box of boxes) {
+    if (box === skip) continue;
+    const pull = VOLT_PULL[voltMaterial(box)] || 0.55;
+    box.clampPoint(pos, _voltP);
+    const d = _voltP.distanceTo(pos);
+    if (d > radius || d < 0.15) continue;
+    const ahead = _voltV.copy(_voltP).sub(pos).dot(want) / d;
+    if (ahead < minAhead) continue;
+    let score = pull * (1 - d / (radius * 1.15)) * (0.6 + 0.4 * ahead) * (0.6 + Math.random() * 0.8);
+    if (memory && memory.some(m => m.distanceToSquared(_voltP) < 4)) score *= 1.35;
+    if (score > top) { top = score; best = { box, point: _voltP.clone(), d, pull }; }
   }
   return best;
 }
-function voltHeld() { return (activeSlot === 'primary' || activeSlot === 'secondary') && !!currentWeapon?.voltArc; }
-function voltAimPoint(dir) {                                   // sent with the shot so everybody else draws the same bolt: [x, y, z], or null when it is coming home
-  const spec = WEAPONS.find(w => w.id === 'volt_arc'), t = voltTarget(camera.position, dir, spec.voltArc);
-  return t ? [t.point.x, t.point.y, t.point.z].map(v => Math.round(v * 100) / 100) : null;
+function _voltThickness(box, normal) { return Math.abs(normal.x) > 0.5 ? box.max.x - box.min.x : Math.abs(normal.y) > 0.5 ? box.max.y - box.min.y : box.max.z - box.min.z; }
+// One fork: a short ragged offshoot that still feels the walls.
+function _voltFork(from, heading, boxes, length) {
+  const path = [from.clone()];
+  let pos = from.clone(), dir = heading.clone().multiplyScalar(0.4).add(voltRandomDir()).normalize(), left = length;
+  while (left > 0.5) {
+    const step = Math.min(left, 1.5 + Math.random() * 1.5);
+    const near = voltAttractor(pos, dir, VOLT.attract * 0.6, boxes, null, null, -0.2);
+    if (near) dir.multiplyScalar(0.6).add(near.point.clone().sub(pos).normalize().multiplyScalar(near.pull)).normalize();
+    dir.add(voltRandomDir().multiplyScalar(0.7)).normalize();
+    const next = pos.clone().addScaledVector(dir, step);
+    if (next.y < 0.08 && floorExistsAt(next.x, next.z)) next.y = 0.08;
+    const wall = voltWall(pos, next, boxes);
+    if (wall) { path.push(wall.point.addScaledVector(wall.normal, 0.08)); break; }
+    path.push(next); pos = next; left -= step;
+  }
+  return path;
 }
-// The strike as it looks: a jagged white core inside a cyan glow along the arc, gone in a quarter of a second. The jitter is only the picture.
-const _voltSegGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), _VOLT_Y = new THREE.Vector3(0, 1, 0);
-function voltBolt(points, ms = 260) {
+// One whole discharge from `eye` along `aim`: [main, fork, fork...], each a list of points. All of it together is at most VOLT.reach long.
+function voltDischarge(eye, aim) {
+  const forward = aim.clone().normalize(), far = eye.clone().addScaledVector(forward, 40);
+  const glassCounts = Math.random() < 0.08;                          // glass is usually ignored
+  const boxes = wallColliders.filter(b => b.distanceToPoint(eye) < 55 && (glassCounts || voltMaterial(b) !== 'glass'));
+  const memory = performance.now() - _VOLT.memoryAt < VOLT.memoryMs ? _VOLT.memory : null;
+  const main = [eye.clone()], forks = [];
+  let pos = eye.clone(), heading = forward.clone(), on = null, left = VOLT.reach;
+  for (let n = 0; n < 40 && left > 0.4; n++) {
+    const step = Math.min(left, VOLT.stepMin + Math.random() * (VOLT.stepMax - VOLT.stepMin));
+    const want = far.clone().sub(pos); if (want.dot(forward) < 4) want.copy(forward); want.normalize();   // the crosshair keeps tugging
+    let next = null, corner = null, penetrating = false;
+    const stuck = on && on.box;
+    if (n === 0) next = pos.clone().addScaledVector(forward, step);                                    // it leaves along your aim
+    else if (on) {
+      const box = on.box, normal = on.normal, thick = _voltThickness(box, normal), roll = Math.random();
+      const leap = roll < 0.18 ? voltAttractor(pos, want, VOLT.jump, boxes, box, memory, 0.1) : null;
+      if (thick <= 0.6 && want.dot(normal) < -0.5 && Math.random() < 0.2) {                            // through a thin wall
+        next = pos.clone().addScaledVector(normal, -(thick + 0.3)); penetrating = true; heading = want.clone(); on = null;
+      } else if (leap) {                                                                               // arc to another structure
+        next = leap.point; heading = next.clone().sub(pos).normalize(); on = null;
+      } else if (roll < 0.28) {                                                                        // let go
+        heading = want.clone().multiplyScalar(0.8).addScaledVector(normal, 0.7).add(voltRandomDir().multiplyScalar(0.5)).normalize();
+        next = pos.clone().addScaledVector(heading, step); on = null;
+      } else {                                                                                         // crawl along the face
+        let t = on.carry ? on.carry.clone() : want.clone().add(voltRandomDir().multiplyScalar(0.35));
+        on.carry = null;
+        t.addScaledVector(normal, -t.dot(normal));
+        if (t.lengthSq() < 0.02) { t = voltRandomDir(); t.addScaledVector(normal, -t.dot(normal)); }
+        t.normalize();
+        let f = 1, edge = -1;                                                                          // does the face run out first?
+        for (let k = 0; k < 3; k++) {
+          const v = t.getComponent(k);
+          if (Math.abs(normal.getComponent(k)) > 0.5 || Math.abs(v) < 1e-4) continue;
+          const room = ((v > 0 ? box.max.getComponent(k) + 0.08 : box.min.getComponent(k) - 0.08) - pos.getComponent(k)) / (v * step);
+          if (room < f) { f = Math.max(0, room); edge = k; }
+        }
+        next = pos.clone().addScaledVector(t, step * f); heading = t;
+        if (edge >= 0) { const over = new THREE.Vector3(); over.setComponent(edge, Math.sign(t.getComponent(edge))); corner = { box, normal, over }; }
+      }
+    } else {
+      const near = voltAttractor(pos, want, VOLT.attract, boxes, null, memory, -0.35);
+      if (near && Math.random() < 0.9 * Math.pow(near.pull, 1.6)) {                                    // seek the surface
+        if (near.d <= step * 1.2) next = near.point;
+        else {
+          heading = near.point.clone().sub(pos).normalize().multiplyScalar(0.5 + near.pull).addScaledVector(want, 0.45).add(heading.multiplyScalar(0.2)).add(voltRandomDir().multiplyScalar(0.25)).normalize();
+          next = pos.clone().addScaledVector(heading, step);
+        }
+      } else {
+        const leap = voltAttractor(pos, want, VOLT.jump, boxes, null, memory, 0.55);
+        if (leap && Math.random() < 0.45 * Math.pow(leap.pull, 1.6)) next = leap.point;              // jump a gap
+        else {                                                                                         // open air: all over the place
+          heading = want.clone().multiplyScalar(0.55).add(heading.multiplyScalar(0.2)).add(voltRandomDir()).normalize();
+          next = pos.clone().addScaledVector(heading, step);
+          if (memory && memory[n] && memory[n].distanceToSquared(next) < 6 && Math.random() < 0.5) next.lerp(memory[n], 0.5);
+        }
+      }
+    }
+    if (next.y < 0.08 && floorExistsAt(next.x, next.z)) { next.y = 0.08; heading.y = Math.abs(heading.y) + 0.2; heading.normalize(); on = null; corner = null; }
+    // the way there: a wall catches it (and it holds on), unless it is going through one on purpose
+    if (!penetrating) {
+      const wall = voltWall(pos, next, boxes);
+      if (wall) {
+        if (_voltThickness(wall.box, wall.normal) <= 0.6 && Math.random() < 0.2) next.copy(wall.point).addScaledVector(wall.normal, -(_voltThickness(wall.box, wall.normal) + 0.3));
+        else { next = wall.point.addScaledVector(wall.normal, 0.08); on = { box: wall.box, normal: wall.normal }; corner = null; }
+      }
+    }
+    // never end up inside something (it would carry straight on through it)
+    if (!penetrating && boxes.some(box => box.containsPoint(next))) next.copy(pos);
+    // arrived on something it was reaching for
+    if (!on && !penetrating && n > 0) {
+      for (const box of boxes) {
+        if (box === stuck || box.distanceToPoint(next) > 0.05) continue;
+        const normal = voltFaceNormal(box, next); next.addScaledVector(normal, 0.08); on = { box, normal }; break;
+      }
+    }
+    main.push(next.clone());
+    left -= Math.max(0.5, pos.distanceTo(next));
+    pos = next;
+    let forking = n > 1 && Math.random() < 0.06;
+    if (corner) {                                                       // a sharp edge: round it, or off it, and often a fork
+      const r = Math.random();
+      if (r < 0.25) { on = null; heading = heading.clone().add(voltRandomDir().multiplyScalar(0.7)).addScaledVector(want, 0.4).normalize(); }
+      else { on = { box: corner.box, normal: corner.over, carry: corner.normal.clone().negate() }; pos = pos.clone().addScaledVector(corner.over, 0.05); }
+      if (r > 0.6) forking = true;
+    }
+    if (forking && forks.length < VOLT.branches && left > 9) {
+      const fork = _voltFork(pos, heading, boxes, Math.min(left - 5, 4 + Math.random() * 8));
+      for (let i = 1; i < fork.length; i++) left -= fork[i].distanceTo(fork[i - 1]);
+      forks.push(fork);
+    }
+  }
+  _VOLT.memory = main; _VOLT.memoryAt = performance.now();
+  return [main, ...forks];
+}
+function voltTargets() { return Object.entries(remoteMeshes).filter(([pid, m]) => m.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId)); }
+// Who a discharge touches, once each; the main arc is looked at first, so it wins over a fork.
+function voltHits(paths, targets) {
+  const hits = new Map();
+  paths.forEach((path, k) => {
+    for (let i = 1; i < path.length; i++) for (const [pid, mesh] of targets) {
+      if (hits.has(pid)) continue;
+      const s = mesh._bodyScale || 1;
+      for (const [off, r] of [[1.0, 0.7], [1.65, 0.32]]) {
+        const t = _voltTouch(path[i - 1], path[i], _voltC.set(mesh.position.x, mesh.position.y + off * s, mesh.position.z), r * s);
+        if (t !== null) { hits.set(pid, { pid, mesh, branch: k > 0, at: path[i - 1].clone().lerp(path[i], t) }); break; }
+      }
+    }
+  });
+  return [...hits.values()];
+}
+function voltHeld() { return (activeSlot === 'primary' || activeSlot === 'secondary') && !!currentWeapon?.voltArc; }
+// Everybody else draws the very same bolt: it is made once, as the shot goes out, and sent with it.
+function voltPack(paths) { return paths.slice(0, 1 + VOLT.branches).map(p => p.slice(0, 60).flatMap(v => [v.x, v.y, v.z].map(n => Math.round(n * 100) / 100))); }
+function voltUnpack(arc) {
+  if (!Array.isArray(arc) || !arc.length) return null;
+  const paths = arc.slice(0, 1 + VOLT.branches).filter(Array.isArray).map(f => { const p = []; for (let i = 0; i + 2 < f.length; i += 3) p.push(new THREE.Vector3(f[i], f[i + 1], f[i + 2])); return p; }).filter(p => p.length > 1);
+  return paths.length ? paths : null;
+}
+function voltPlan(dir) {
+  _VOLT.plan = voltDischarge(camera.position, dir); _VOLT.planAt = performance.now();
+  return voltPack(_VOLT.plan);
+}
+// The look: a white core in a cyan glow, jagged along every stretch. One instanced mesh each for the core and the glow.
+const _voltSegGeo = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), _VOLT_Y = new THREE.Vector3(0, 1, 0), _VOLT_MAX = 420;
+const _voltM = new THREE.Matrix4(), _voltQ = new THREE.Quaternion(), _voltS = new THREE.Vector3(), _voltMid = new THREE.Vector3(), _voltD = new THREE.Vector3();
+function voltBeamMake() {
   const group = new THREE.Group();
   const core = new THREE.MeshBasicMaterial({ color: 0xf2feff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
-  const glow = new THREE.MeshBasicMaterial({ color: 0x36c8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const jag = points.map((p, i) => { const q = p.clone(); if (i > 1 && i < points.length - 1) { const k = Math.min(0.16, i * 0.02); q.x += (Math.random() - 0.5) * k * 2; q.y += (Math.random() - 0.5) * k * 2; q.z += (Math.random() - 0.5) * k * 2; } return q; });
-  const seg = (a, b, r, mat) => { const d = b.clone().sub(a), len = d.length(); if (len < 0.01) return; const m = new THREE.Mesh(_voltSegGeo, mat); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(_VOLT_Y, d.multiplyScalar(1 / len)); m.scale.set(r, len * 1.06, r); group.add(m); };
-  for (let i = 1; i < jag.length; i++) {
-    seg(jag[i - 1], jag[i], 0.022, core); seg(jag[i - 1], jag[i], 0.085, glow);
-    if (i % 7 === 3) { const f = jag[i].clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.4)); seg(jag[i], f, 0.010, core); }   // a fork
-  }
+  const glow = new THREE.MeshBasicMaterial({ color: 0x2fb8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const meshes = [core, glow].map(m => { const mesh = new THREE.InstancedMesh(_voltSegGeo, m, _VOLT_MAX); mesh.frustumCulled = false; mesh.count = 0; group.add(mesh); return mesh; });
   scene.add(group);
-  _VOLT.bolts.push({ group, core, glow, born: Date.now(), ms });
+  return { group, core, glow, meshes, count: 0 };
+}
+function voltBeamDraw(beam, paths, muzzleOff) {
+  let n = 0;
+  paths.forEach((path, k) => {
+    let prev = path[0].clone(), run = 0;
+    if (!k && muzzleOff) prev.add(muzzleOff);
+    for (let i = 1; i < path.length && n < _VOLT_MAX; i++) {
+      const a = path[i - 1], b = path[i], len = a.distanceTo(b), parts = Math.max(1, Math.ceil(len / 0.7));
+      for (let j = 1; j <= parts && n < _VOLT_MAX; j++) {
+        const p = a.clone().lerp(b, j / parts);
+        run += len / parts;
+        if (!k && muzzleOff) p.addScaledVector(muzzleOff, Math.max(0, 1 - run / 3));
+        if (j < parts || i < path.length - 1) { const amp = 0.17 * Math.min(1, run / 4); p.x += (Math.random() - 0.5) * 2 * amp; p.y += (Math.random() - 0.5) * 2 * amp; p.z += (Math.random() - 0.5) * 2 * amp; }
+        _voltD.copy(p).sub(prev); const l = _voltD.length() || 0.001;
+        _voltQ.setFromUnitVectors(_VOLT_Y, _voltD.divideScalar(l)); _voltMid.copy(prev).add(p).multiplyScalar(0.5);
+        beam.meshes[0].setMatrixAt(n, _voltM.compose(_voltMid, _voltQ, _voltS.set(k ? 0.011 : 0.022, l * 1.06, k ? 0.011 : 0.022)));
+        beam.meshes[1].setMatrixAt(n, _voltM.compose(_voltMid, _voltQ, _voltS.set(k ? 0.042 : 0.085, l * 1.06, k ? 0.042 : 0.085)));
+        n++; prev = p;
+      }
+    }
+  });
+  for (const mesh of beam.meshes) { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; }
+  beam.count = n;
+}
+function voltBeamRemove(beam) { scene.remove(beam.group); for (const m of beam.meshes) m.dispose?.(); beam.core.dispose(); beam.glow.dispose(); }
+function voltBolt(paths, ms = 130) {                           // somebody else's: a short-lived stroke each tick runs together into their beam
+  const beam = voltBeamMake();
+  voltBeamDraw(beam, paths, null);
+  _VOLT.bolts.push({ beam, born: Date.now(), ms });
 }
 function voltSparks(at, n = 18) {
   for (let i = 0; i < n; i++) _spawnFinisherSpark(at.clone(), i % 3 ? 0x6fe9ff : 0xf2feff, { size: 0.035, life: 360, vel: new THREE.Vector3((Math.random() - 0.5) * 7, Math.random() * 4, (Math.random() - 0.5) * 7) });
   spawnHitParticle(at);
 }
-function voltScreenSparks() {                                 // a miss spits sparks across your own screen
-  const c = document.createElement('canvas'); c.width = 640; c.height = 360; c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:45;transition:opacity .38s ease-out;opacity:1';
-  const g = c.getContext('2d'); if (!g || !document.body) return;
-  g.lineCap = 'round';
-  for (let i = 0; i < 46; i++) { const x = 320 + (Math.random() - 0.5) * 300, y = 200 + (Math.random() - 0.2) * 190, a = Math.random() * 6.283, l = 5 + Math.random() * 20; g.strokeStyle = i % 3 ? 'rgba(110,230,255,.95)' : 'rgba(245,255,255,.95)'; g.lineWidth = 1 + Math.random() * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * 0.5 + (Math.random() - 0.5) * 7, y + Math.sin(a) * l * 0.5); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-  document.body.appendChild(c);
-  setTimeout(() => { c.style.opacity = '0'; }, 60); setTimeout(() => c.remove(), 520);
-}
-function voltBackfire(spec) {                                  // one tick of your own lightning: the same damage it does to anybody else
-  if (inLobby || isDead || match?.type === 'range') return;
-  const now = Date.now();
-  if (now - _VOLT.selfAt >= 500) {                             // (the flash and the words twice a second, not ten times)
-    _VOLT.selfAt = now;
-    flashScreen('rgba(120,225,255,0.45)', 240);
-    flashAbilityName('NO TARGET \u00b7 SHOCKING YOURSELF');
-    playSoundEvent('emp_zap', { volume: 0.8, minGap: 300 });
+function fireVoltArc(muzzle, dir, arc, mine) {                 // one discharge; `arc` is the bolt somebody else sent
+  if (!mine) {
+    const paths = voltUnpack(arc) || [[muzzle.clone(), muzzle.clone().addScaledVector(dir.clone().normalize(), 4)]];
+    voltBolt(paths);
+    const end = paths[0][paths[0].length - 1];
+    if (Math.random() < 0.3) voltSparks(end, 5);
+    return { paths, end };
   }
-  damagePlayerDOT(spec.damage, 'volt_arc_self');
-}
-function fireVoltArc(muzzle, dir, to, mine) {                  // one tick of the beam (ten a second while it is held); `to` is where somebody else's is bending
-  const spec = WEAPONS.find(w => w.id === 'volt_arc');
-  const eye = mine ? camera.position.clone() : muzzle.clone();
-  if (!mine) {                                                   // somebody else's: a short-lived stroke each tick runs together into their beam
-    const T = to ? voltStrikeAt(eye, dir, new THREE.Vector3(to[0], to[1], to[2]), []) : voltFollow(voltCurveHome(eye, dir), []);
-    voltBolt(T.points, 130);
-    if (Math.random() < 0.3) voltSparks(T.end, 5);
-    return T;
+  const paths = _VOLT.plan && performance.now() - _VOLT.planAt < 90 ? _VOLT.plan : voltDischarge(camera.position, dir);
+  _VOLT.plan = null; _VOLT.show = paths; _VOLT.showAt = performance.now();
+  const n = _VOLT.ticks++, hits = voltHits(paths, voltTargets());
+  for (const hit of hits) {
+    const dummy = TRAINING_DUMMIES.find(d => d.id === hit.pid);
+    if (dummy) handleDummyHit(dummy, hit.mesh, { weaponId: 'volt_arc', headshot: false, ...(hit.branch ? { damage: VOLT.branchDamage } : {}) }, hit.at.clone());
+    else emitHit(hit.pid, `volt_${myId}_${Date.now()}_${n}_${hit.pid}`, 'volt_arc', hit.at.clone(), false, hit.branch ? { damageOverride: VOLT.branchDamage } : {});
+    if (n % 2 === 0) voltSparks(hit.at, 7);
   }
-  const n = _VOLT.ticks++, target = voltTarget(eye, dir, spec.voltArc);
-  if (!target) {
-    const home = voltCurveHome(eye, dir), end = home[home.length - 1];
-    if (n % 3 === 0) voltSparks(end.clone(), 6);
-    if (n % 5 === 0) voltScreenSparks();
-    voltBackfire(spec);
-    return { points: home, hit: null, end, self: true };
-  }
-  const T = voltStrikeAt(eye, dir, target.point, voltTargets());
-  if (T.hit) {
-    const dummy = TRAINING_DUMMIES.find(d => d.id === T.hit.pid);
-    if (dummy) handleDummyHit(dummy, T.hit.mesh, { weaponId: 'volt_arc', headshot: false }, T.end.clone());
-    else emitHit(T.hit.pid, `volt_${myId}_${Date.now()}_${n}`, 'volt_arc', T.end.clone(), false);
-    if (n % 2 === 0) voltSparks(T.end, 8);
-  } else if (n % 3 === 0) voltSparks(T.end, 8);
-  return T;
+  const end = paths[0][paths[0].length - 1];
+  if (n % 3 === 0) voltSparks(end, 5);
+  return { paths, hits, end };
 }
-// Your own beam as you see it: redrawn every frame while the trigger is held, so it follows the crosshair and the bend as you swing them.
-function voltFiring() { return shooting && voltHeld() && gameStarted && !isDead && !countdownActive && equipReady(); }
-function _voltBeamBuild() {
-  const group = new THREE.Group(); group.visible = false;
-  const core = new THREE.MeshBasicMaterial({ color: 0xf2feff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
-  const glow = new THREE.MeshBasicMaterial({ color: 0x36c8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
-  const segs = [];
-  for (let i = 0; i < 96; i++) { const c = new THREE.Mesh(_voltSegGeo, core), g = new THREE.Mesh(_voltSegGeo, glow); group.add(c); group.add(g); segs.push([c, g]); }
-  scene.add(group);
-  return { group, segs, core, glow };
-}
+// Your own, redrawn every frame while the trigger is held so it crackles.
+function voltFiring() { return shooting && voltHeld() && gameStarted && !isDead && !countdownActive && !reloading && equipReady(); }
 function updateVoltBeam() {
-  if (!voltFiring()) { if (_VOLT.beam) _VOLT.beam.group.visible = false; return; }
-  if (!_VOLT.beam) _VOLT.beam = _voltBeamBuild();
-  const V = currentWeapon.voltArc, dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  shockDeflect(dir);
-  const eye = camera.position.clone(), target = voltTarget(eye, dir, V);
-  const T = target ? voltStrikeAt(eye, dir, target.point, voltTargets()) : { points: voltCurveHome(eye, dir) };
+  if (!voltFiring() || !_VOLT.show || performance.now() - _VOLT.showAt > 220) { if (_VOLT.beam) _VOLT.beam.group.visible = false; return; }
+  if (!_VOLT.beam) _VOLT.beam = voltBeamMake();
   const muzzle = new THREE.Vector3(), flash = weaponModels[currentWeaponIdx]?._flash;
   if (flash) flash.getWorldPosition(muzzle); else muzzle.copy(camera.position);
-  const off = muzzle.sub(camera.position), last = T.points.length - 1;
-  const pts = T.points.map((p, i) => { const q = p.clone().addScaledVector(off, Math.max(0, 1 - i * 0.5 / 3)); if (i > 1 && i < last) { const k = Math.min(0.12, i * 0.016); q.x += (Math.random() - 0.5) * k * 2; q.y += (Math.random() - 0.5) * k * 2; q.z += (Math.random() - 0.5) * k * 2; } return q; });
-  const B = _VOLT.beam; B.group.visible = true;
-  for (let i = 0; i < B.segs.length; i++) {
-    const [c, g] = B.segs[i], on = i < last;
-    c.visible = g.visible = on; if (!on) continue;
-    const d = pts[i + 1].clone().sub(pts[i]), len = d.length() || 0.001;
-    c.position.copy(pts[i]).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(_VOLT_Y, d.multiplyScalar(1 / len));
-    g.position.copy(c.position); g.quaternion.copy(c.quaternion);
-    c.scale.set(0.020, len * 1.06, 0.020); g.scale.set(0.075, len * 1.06, 0.075);
-  }
-  B.glow.opacity = 0.38 + Math.random() * 0.24;
+  const off = muzzle.sub(_VOLT.show[0][0]);
+  if (off.lengthSq() > 9) off.set(0, 0, 0);
+  _VOLT.beam.group.visible = true;
+  voltBeamDraw(_VOLT.beam, _VOLT.show, off);
+  _VOLT.beam.glow.opacity = 0.38 + Math.random() * 0.24;
 }
-// every frame: the bolts fade, and while the Volt Arc is in your hands a ring round the crosshair says what the trigger would do: blue, it has somebody; red, it has only you
 function updateVolt() {
   const now = Date.now();
   for (let i = _VOLT.bolts.length - 1; i >= 0; i--) {
     const b = _VOLT.bolts[i], u = (now - b.born) / b.ms;
-    if (u >= 1) { scene.remove(b.group); b.core.dispose(); b.glow.dispose(); _VOLT.bolts.splice(i, 1); continue; }
-    const k = (1 - u) * (u > 0.35 && Math.random() < 0.3 ? 0.35 : 1);
-    b.core.opacity = k; b.glow.opacity = 0.55 * k;
+    if (u >= 1) { voltBeamRemove(b.beam); _VOLT.bolts.splice(i, 1); continue; }
+    b.beam.core.opacity = 1 - u; b.beam.glow.opacity = 0.55 * (1 - u);
   }
   updateVoltBeam();
-  const show = voltHeld() && !isDead && gameStarted;
-  if (!show) { if (_VOLT.hud) _VOLT.hud.style.display = 'none'; return; }
-  if (!_VOLT.hud) {
-    const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:50%;top:50%;width:58px;height:58px;margin:-30px 0 0 -30px;border:2px solid rgba(111,233,255,.8);border-radius:50%;pointer-events:none;z-index:30';
-    if (document.body) document.body.appendChild(h); _VOLT.hud = h;
-  }
-  const locked = !!voltTarget(camera.position, new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), currentWeapon.voltArc);
-  const h = _VOLT.hud; h.style.display = 'block';
-  h.style.borderColor = locked ? 'rgba(111,233,255,.85)' : 'rgba(255,92,92,.75)';
-  h.style.borderStyle = locked ? 'solid' : 'dashed';
 }
 // ⚡ SHOCKED. Somebody else's Volt Arc that strikes you, or crackles past within VOLT_SHOCK_NEAR, leaves your crosshair jittering -- and your shots go where the crosshair is, so it
 // is not just for show. Shocked again before it wears off and it gets worse and lasts longer (up to three deep).
@@ -70181,7 +70288,7 @@ function tryShoot() {
         dx: spreadDir.x, dy: spreadDir.y, dz: spreadDir.z,
         weapon: shotWeaponId, projectileId: `local_${myId}_${now}_${p}`,
         ...(wStats.ammoPerShot ? { volley: `${myId}_${now}` } : {}),                  // (a volley: the server lets all of it through)
-        ...(wStats.voltArc ? { to: voltAimPoint(spreadDir) } : {}),                   // (the Volt Arc: where it is bending, for everybody else's screen)
+        ...(wStats.voltArc ? { arc: voltPlan(spreadDir) } : {}),                       // (the Volt Arc: the bolt itself, so everybody sees the same one)
       });
       if (wStats.hitscan) {
         fireHitscanShot(muzzleWorld, spreadDir, shotWeaponId, wStats);
@@ -88491,8 +88598,8 @@ socket.on('bulletFired', b => {
   playWeaponSound(b.weapon || w.id, { baseWeapon: w, remote: true, position: origin, source: b.ownerId, skinId:b.skin });
   kickCharacter(remoteMeshes[b.ownerId]);
   if (b.weapon === 'volt_arc') {                                                    // their lightning, bending where theirs bends (it is their own client that decides hits)
-    const strike = fireVoltArc(origin, new THREE.Vector3(b.dx, b.dy, b.dz), Array.isArray(b.to) ? b.to : null, false);
-    if (!isDead && !inLobby && !(b.ownerId && friendlyFireBlocked(myId, b.ownerId)) && voltNearMe(strike.points)) voltShockTick();
+    const strike = fireVoltArc(origin, new THREE.Vector3(b.dx, b.dy, b.dz), b.arc, false);
+    if (!isDead && !inLobby && !(b.ownerId && friendlyFireBlocked(myId, b.ownerId)) && strike.paths.some(voltNearMe)) voltShockTick();
     return;
   }
   if (b.weapon === 'javelin_launcher' && b.id.startsWith(`local_${b.ownerId}_javelin_`)) {
