@@ -68934,9 +68934,10 @@ socket.on('hellfireCore',data=>{
 // ⚡ VOLT ARC -- ADAPTIVE DISCHARGE. It leaves along your crosshair and then the map has a say: every 2-4 m it looks round and
 // either bends toward a structure, crawls along it (round its corners), leaps to another, lets go into the air, forks, or now
 // and then goes straight through a thin wall. Metal pulls hardest, then concrete, then wood; glass it ignores. With nothing
-// round it, it just jumps about. It never homes on anybody. One discharge per tick (ten a second): 18 to whoever the main arc
-// touches, 6 for a fork, once each.
-const VOLT = { reach: 80, stepMin: 2, stepMax: 4, attract: 8, jump: 12, branches: 3, branchDamage: 6, memoryMs: 600 };
+// round it, it just jumps about, now and then turning round in mid-air. Anybody in plain sight within `enemyJump` of the
+// BOLT (not of you) can pull it off a wall or out of the air onto them, backwards too, and from them it leaps to a wall or
+// the next one. One discharge per tick (ten a second): 18 to whoever the main arc touches, 6 for a fork, once each.
+const VOLT = { reach: 80, stepMin: 2, stepMax: 4, attract: 8, jump: 12, enemyJump: 7, forkEnemyJump: 4, branches: 3, branchDamage: 6, memoryMs: 600 };
 const VOLT_PULL = { metal: 1, concrete: 0.55, wood: 0.25, glass: 0 };
 const _VOLT = { bolts: [], beam: null, ticks: 0, plan: null, planAt: 0, show: null, showAt: 0, memory: null, memoryAt: 0 };
 // What a wall is made of, for the lightning: what the map says it is, else a guess from how it was built (tagged by pushMeshColliders).
@@ -69007,12 +69008,24 @@ function voltAttractor(pos, want, radius, boxes, skip, memory, minAhead) {
   return best;
 }
 function _voltThickness(box, normal) { return Math.abs(normal.x) > 0.5 ? box.max.x - box.min.x : Math.abs(normal.y) > 0.5 ? box.max.y - box.min.y : box.max.z - box.min.z; }
+// Who is in reach of the bolt from here: the nearest body in plain sight within `radius` that this discharge has not touched.
+function voltPrey(pos, prey, boxes, radius) {
+  let best = null, bd = radius;
+  for (const e of prey) {
+    if (e.done) continue;
+    const d = e.at.distanceTo(pos);
+    if (d < bd && !voltWall(pos, e.at, boxes)) { bd = d; best = e; }
+  }
+  return best && { body: best, d: bd };
+}
 // One fork: a short ragged offshoot that still feels the walls.
-function _voltFork(from, heading, boxes, length) {
+function _voltFork(from, heading, boxes, length, prey = []) {
   const path = [from.clone()];
   let pos = from.clone(), dir = heading.clone().multiplyScalar(0.4).add(voltRandomDir()).normalize(), left = length;
   while (left > 0.5) {
     const step = Math.min(left, 1.5 + Math.random() * 1.5);
+    const found = voltPrey(pos, prey, boxes, VOLT.forkEnemyJump);
+    if (found && Math.random() < 0.5) { path.push(found.body.at.clone()); break; }
     const near = voltAttractor(pos, dir, VOLT.attract * 0.6, boxes, null, null, -0.2);
     if (near) dir.multiplyScalar(0.6).add(near.point.clone().sub(pos).normalize().multiplyScalar(near.pull)).normalize();
     dir.add(voltRandomDir().multiplyScalar(0.7)).normalize();
@@ -69031,21 +69044,36 @@ function voltDischarge(eye, aim) {
   const boxes = wallColliders.filter(b => b.distanceToPoint(eye) < 55 && (glassCounts || voltMaterial(b) !== 'glass'));
   const memory = performance.now() - _VOLT.memoryAt < VOLT.memoryMs ? _VOLT.memory : null;
   const main = [eye.clone()], forks = [];
-  let pos = eye.clone(), heading = forward.clone(), on = null, left = VOLT.reach;
+  const prey = voltTargets().map(([pid, m]) => ({ pid, at: new THREE.Vector3(m.position.x, m.position.y + 1.05 * (m._bodyScale || 1), m.position.z), done: false }));
+  let pos = eye.clone(), heading = forward.clone(), on = null, left = VOLT.reach, onBody = false;
   for (let n = 0; n < 40 && left > 0.4; n++) {
     const step = Math.min(left, VOLT.stepMin + Math.random() * (VOLT.stepMax - VOLT.stepMin));
     const want = far.clone().sub(pos); if (want.dot(forward) < 4) want.copy(forward); want.normalize();   // the crosshair keeps tugging
     let next = null, corner = null, penetrating = false;
     const stuck = on && on.box;
+    const found = n > 0 ? voltPrey(pos, prey, boxes, VOLT.enemyJump) : null;
+    const zap = found && Math.random() < 0.95 - 0.45 * found.d / VOLT.enemyJump ? found.body : null;   // the closer, the surer
+    const leaving = onBody; onBody = false;
     if (n === 0) next = pos.clone().addScaledVector(forward, step);                                    // it leaves along your aim
-    else if (on) {
+    else if (zap) {                                                                                    // onto somebody, whichever way they are
+      next = zap.at.clone(); heading = next.clone().sub(pos).normalize(); on = null;
+      if (found.d > 3 && Math.random() < 0.35) {                                                       // ...with a kink on the way
+        const kink = pos.clone().lerp(next, 0.5).add(voltRandomDir().multiplyScalar(found.d * 0.35));
+        if (kink.y > 0.1 && !voltWall(pos, kink, boxes) && !voltWall(kink, next, boxes)) { main.push(kink.clone()); left -= pos.distanceTo(kink); pos = kink; }
+      }
+    } else if (leaving) {                                                                              // off them, onto a wall
+      const off = voltAttractor(pos, want, VOLT.jump, boxes, null, memory, -1);
+      if (off && Math.random() < 0.85) { next = off.point; heading = next.clone().sub(pos).normalize(); }
+      else { heading = voltRandomDir(); next = pos.clone().addScaledVector(heading, step); }
+      on = null;
+    } else if (on) {
       const box = on.box, normal = on.normal, thick = _voltThickness(box, normal), roll = Math.random();
-      const leap = roll < 0.18 ? voltAttractor(pos, want, VOLT.jump, boxes, box, memory, 0.1) : null;
+      const leap = roll < 0.25 ? voltAttractor(pos, want, VOLT.jump, boxes, box, memory, -0.5) : null;   // wall to wall, even back
       if (thick <= 0.6 && want.dot(normal) < -0.5 && Math.random() < 0.2) {                            // through a thin wall
         next = pos.clone().addScaledVector(normal, -(thick + 0.3)); penetrating = true; heading = want.clone(); on = null;
       } else if (leap) {                                                                               // arc to another structure
         next = leap.point; heading = next.clone().sub(pos).normalize(); on = null;
-      } else if (roll < 0.28) {                                                                        // let go
+      } else if (roll < 0.35) {                                                                        // let go
         heading = want.clone().multiplyScalar(0.8).addScaledVector(normal, 0.7).add(voltRandomDir().multiplyScalar(0.5)).normalize();
         next = pos.clone().addScaledVector(heading, step); on = null;
       } else {                                                                                         // crawl along the face
@@ -69076,7 +69104,8 @@ function voltDischarge(eye, aim) {
         const leap = voltAttractor(pos, want, VOLT.jump, boxes, null, memory, 0.55);
         if (leap && Math.random() < 0.45 * Math.pow(leap.pull, 1.6)) next = leap.point;              // jump a gap
         else {                                                                                         // open air: all over the place
-          heading = want.clone().multiplyScalar(0.55).add(heading.multiplyScalar(0.2)).add(voltRandomDir()).normalize();
+          if (Math.random() < 0.12) heading = voltRandomDir().addScaledVector(heading, -0.9).normalize();   // snaps round in mid-air
+          else heading = want.clone().multiplyScalar(0.55).add(heading.multiplyScalar(0.2)).add(voltRandomDir()).normalize();
           next = pos.clone().addScaledVector(heading, step);
           if (memory && memory[n] && memory[n].distanceToSquared(next) < 6 && Math.random() < 0.5) next.lerp(memory[n], 0.5);
         }
@@ -69101,6 +69130,7 @@ function voltDischarge(eye, aim) {
       }
     }
     main.push(next.clone());
+    for (const e of prey) if (!e.done && _voltTouch(pos, next, e.at, 0.65) !== null) { e.done = true; if (e.at.distanceToSquared(next) < 0.8) { onBody = true; on = null; corner = null; } }
     left -= Math.max(0.5, pos.distanceTo(next));
     pos = next;
     let forking = n > 1 && Math.random() < 0.06;
@@ -69111,7 +69141,7 @@ function voltDischarge(eye, aim) {
       if (r > 0.6) forking = true;
     }
     if (forking && forks.length < VOLT.branches && left > 9) {
-      const fork = _voltFork(pos, heading, boxes, Math.min(left - 5, 4 + Math.random() * 8));
+      const fork = _voltFork(pos, heading, boxes, Math.min(left - 5, 4 + Math.random() * 8), prey);
       for (let i = 1; i < fork.length; i++) left -= fork[i].distanceTo(fork[i - 1]);
       forks.push(fork);
     }

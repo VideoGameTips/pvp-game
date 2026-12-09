@@ -7234,6 +7234,16 @@ if (ok && process.argv.includes('--voltarc')) {
       const a = new THREE.Vector3(0, 1.65, 0), b = new THREE.Vector3(0, 1.65, -10), c = new THREE.Vector3(5, 1.65, -5);
       const hits = voltHits([[a, b, a, b], [b, a], [b, c]], [['m', man('m', 0, -5)], ['f', man('f', 5, -5)]]);
       if (!(hits.length === 2 && hits[0].pid === 'm' && !hits[0].branch && hits[1].pid === 'f' && hits[1].branch)) issues.push('hits: ' + JSON.stringify(hits.map(h => [h.pid, h.branch])));
+      // it hunts what is near the bolt: somebody beside or behind it close by, not somebody far off, nobody behind a wall
+      const rate = (x, z, wall) => {
+        for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; wallColliders.length = 0;
+        remoteMeshes.e = man('e', x, z); players.e = { dead: false }; if (wall) wallColliders.push(wall);
+        let n = 0; for (let i = 0; i < 300; i++) { _VOLT.memory = null; if (voltHits(voltDischarge(eye, D), voltTargets()).length) n++; }
+        return n / 300;
+      };
+      const side = rate(5, -6), behind = rate(1.5, 2), distant = rate(35, 0), walled = rate(5, -6, box(2, 0, -30, 3, 30, 12, 'concrete'));
+      if (!(side > 0.4 && behind > 0.25)) issues.push('it should leap onto somebody close: ' + side + ' ' + behind);
+      if (!(distant < 0.12 && walled < 0.08)) issues.push('but not far off or through a wall: ' + distant + ' ' + walled);
       // everybody sees the same bolt
       const p = voltDischarge(eye, D), back = voltUnpack(voltPack(p));
       if (!(back && back.length === p.length && back[0].length === p[0].length && back[0][3].distanceTo(p[0][3]) < 0.02)) issues.push('the packed bolt is not the same bolt');
