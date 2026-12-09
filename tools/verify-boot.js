@@ -438,7 +438,7 @@ if (ok && process.argv.includes('--tells')) {
       // the scope glint
       const a = scopeGlint(near), b = scopeGlint(far);
       if (!a || !b || _worldTells.length !== 2) issues.push('a scope glint should be made for a body with a scoped gun');
-      if (a.sprites.length !== 3 || !a.sprites.some(s => s.material.blending === THREE.AdditiveBlending) || !a.sprites.some(s => s.material.blending === THREE.NormalBlending && s.material.color.getHex() !== 0) || a.sprites.some(s => !s.material.transparent)) issues.push('a glint is a dark disc under a solid star and a glowing one (an added glow alone vanishes on sand)');
+      if (a.sprites.length !== 4 || !a.sprites.some(s => s.material.blending === THREE.AdditiveBlending) || !a.sprites.some(s => s.material.blending === THREE.NormalBlending && s.material.color.getHex() !== 0) || a.sprites.some(s => !s.material.transparent)) issues.push('a glint is a dark disc under a solid star and a glowing one (an added glow alone vanishes on sand)');
       if (a.sprites.some(s => s.material.depthTest === false)) issues.push('a glint shows through walls (depth test off)');
       if (a.ms < 350 || a.ms > 700) issues.push('a glint should last about half a second: ' + a.ms);
       updateWorldTells(a.t0 + 120);

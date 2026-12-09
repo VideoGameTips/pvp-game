@@ -64685,10 +64685,10 @@ function isScopedWeapon(w) { return !!w && SCOPED_WEAPONS.has(w.baseId || w.id);
 // when the guard ends). A glint is a soft dark disc under a white star as well as a glow, because a glow added to a bright
 // map (sand, snow) vanishes; and it grows with distance so that a glint 100 m away is still a glint. Tune the look here.
 const DEFLECT_GLOW_WEAPONS = new Set(['katana']);                  // whose Deflect is shown (the Tennis Racket's would be one word more)
-const SCOPE_GLINT = { size: 1.8, ms: 560, color: 0xfff3cf };       // world size at close range, how long, the warm white of the star
+const SCOPE_GLINT = { size: 1.5, ms: 560, lens: true };            // world size at close range, how long; drawn as a lens, not a star
 // While they STAY on the glass the lens keeps glinting, but only to somebody it is pointed at: full inside `full` degrees
 // of their aim, gone past `none`. So a glint means a sniper is looking your way.
-const SCOPE_GLINT_HELD = { size: 1.35, color: 0xfff3cf, full: 10 * Math.PI / 180, none: 32 * Math.PI / 180 };
+const SCOPE_GLINT_HELD = { size: 1.7, full: 10 * Math.PI / 180, none: 32 * Math.PI / 180 };
 const GLINT_WEAPONS = new Set([...SCOPED_WEAPONS, 'barrett']);
 function isGlintWeapon(w) { return !!w && GLINT_WEAPONS.has(w.baseId || w.id); }
 const DEFLECT_FLASH = { ms: 360, color: 0xe4f3ff };               // the flash as a Deflect starts
@@ -64719,6 +64719,37 @@ function _tellDarkTexture() {
   return _tellDarkTex;
 }
 const _worldTells = [], _tellToward = new THREE.Vector3(), _tellAt = new THREE.Vector3(), _tellScale = new THREE.Vector3();
+// 🔭 A sniper's glint has its own look, so nobody takes it for a Deflect (a blue-white star that spins): an orange-red lens
+// dot with a faint ring round it and one long flat streak, lying level.
+let _lensTex = null, _streakTex = null;
+function _lensTexture() {
+  if (_lensTex) return _lensTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), d = g.createRadialGradient(64, 64, 0, 64, 64, 46);
+  d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.24, 'rgba(255,232,170,1)'); d.addColorStop(0.48, 'rgba(255,100,20,1)'); d.addColorStop(0.72, 'rgba(255,35,10,0.9)'); d.addColorStop(1, 'rgba(255,40,10,0)');
+  g.fillStyle = d; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = 'rgba(255,90,40,0.75)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(64, 64, 57, 0, Math.PI * 2); g.stroke();
+  _lensTex = new THREE.CanvasTexture(c);
+  return _lensTex;
+}
+function _streakTexture() {
+  if (_streakTex) return _streakTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.translate(128, 128); g.scale(1, 0.095);                          // a round glow squashed flat
+  const d = g.createRadialGradient(0, 0, 0, 0, 0, 126);
+  d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.2, 'rgba(255,170,60,1)'); d.addColorStop(0.68, 'rgba(255,50,10,1)'); d.addColorStop(1, 'rgba(255,40,10,0)');
+  g.fillStyle = d; g.beginPath(); g.arc(0, 0, 126, 0, Math.PI * 2); g.fill();
+  _streakTex = new THREE.CanvasTexture(c);
+  return _streakTex;
+}
+function _scopeLensSprites() {
+  const lens = _tellSprite({ k: 1, am: 1, spin: 0 }), streak = _tellSprite({ k: 3.4, am: 1, spin: 0 }), core = _tellSprite({ k: 0.45, am: 1, spin: 0, add: true });
+  lens.material.map = core.material.map = _lensTexture();
+  streak.material.map = _streakTexture();
+  return [_tellSprite({ dark: true, k: 1.5, am: 0.5, spin: 0 }), streak, lens, core];
+}
 // k: size relative to the effect's, am: its share of the effect's opacity, spin: which way it turns
 function _tellSprite({ color = 0xffffff, rot = 0, k = 1, am = 1, spin = 1, add = false, dark = false } = {}) {
   const m = new THREE.SpriteMaterial({ map: dark ? _tellDarkTexture() : _tellTexture(), color, transparent: true, opacity: 0, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, fog: false });
@@ -64737,9 +64768,9 @@ function _tellAnchor(mesh) {
   return null;
 }
 // A bright star at a point that grows and fades: far=true makes it larger the further it is from you, so a glint 100 m away is still a glint.
-function spawnTellFlash(pos, { size = 1, ms = 400, color = 0xffffff, far = true } = {}) {
+function spawnTellFlash(pos, { size = 1, ms = 400, color = 0xffffff, far = true, lens = false } = {}) {
   if (!pos) return null;
-  const fx = { kind: 'flash', t0: performance.now(), ms, size, far, sprites: [
+  const fx = { kind: 'flash', t0: performance.now(), ms, size, far, sprites: lens ? _scopeLensSprites() : [
     _tellSprite({ dark: true, k: 1.9, am: 0.55, spin: 0 }),                       // a soft dark disc: the star stands out on sand and snow
     _tellSprite({ color, k: 1, am: 1 }),                                          // the star itself, solid
     _tellSprite({ color: 0xffffff, rot: Math.PI / 4, k: 0.74, am: 1, spin: -1, add: true }),   // a second star across it, glowing
@@ -64760,11 +64791,7 @@ function holdScopeGlint(mesh, ms, aim, now = performance.now()) {
   if (!mesh) return null;
   let fx = _worldTells.find(f => f.kind === 'scope' && f.mesh === mesh);
   if (fx) { fx.until = now + ms; fx.aim = aim; return fx; }
-  fx = { kind: 'scope', mesh, aim, t0: now, until: now + ms, sprites: [
-    _tellSprite({ dark: true, k: 1.7, am: 0.5, spin: 0 }),
-    _tellSprite({ color: SCOPE_GLINT_HELD.color, k: 1, am: 1 }),
-    _tellSprite({ color: 0xffffff, rot: Math.PI / 4, k: 0.62, am: 1, spin: -1, add: true }),
-  ] };
+  fx = { kind: 'scope', mesh, aim, t0: now, until: now + ms, sprites: _scopeLensSprites() };
   for (const s of fx.sprites) { s.visible = false; scene.add(s); }
   _worldTells.push(fx);
   return fx;
