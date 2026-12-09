@@ -480,6 +480,7 @@
     '🚂 EXPRESS': '🚂 特快列车',
     'Clear the middle track!': '离开中间铁轨！',
     'was caught in the hot seat': '被困在加血椅里',
+    'was struck by their own lightning': '被自己的闪电劈中',
     'was flattened by a crate': '被货箱砸扁了',
     'burned in the wildfire': '在山火里烧死了',
     'was impaled on a punji stake': '被竹签扎穿了',

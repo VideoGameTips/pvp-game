@@ -22874,7 +22874,7 @@ GIM.doomsday = X => {
     }
   });
 };
-GIM_LABELS.shockwave='was caught by a stage shockwave';GIM_LABELS.meteor='was struck by a meteor';
+GIM_LABELS.volt_backfire='was struck by their own lightning';GIM_LABELS.shockwave='was caught by a stage shockwave';GIM_LABELS.meteor='was struck by a meteor';
 
 // ── the look of each place ──────────────────────────────────────────────────────────────────────────────────────────────
 // Placement is seeded (X.rnd) and checked against what is already there (X.free), so a map comes out the same for everyone.
@@ -68957,7 +68957,8 @@ socket.on('hellfireCore',data=>{
 // round it, it just jumps about, now and then turning round in mid-air. Anybody in plain sight within `enemyJump` of the
 // BOLT (not of you) can pull it off a wall or out of the air onto them, backwards too, and from them it leaps to a wall or
 // the next one. One discharge per tick (ten a second): 18 to whoever the main arc touches, 6 for a fork, once each.
-const VOLT = { reach: 80, stepMin: 2, stepMax: 4, attract: 8, jump: 12, enemyJump: 7, forkEnemyJump: 4, branches: 3, branchDamage: 6, memoryMs: 600 };
+const VOLT = { reach: 80, stepMin: 2, stepMax: 4, attract: 8, jump: 12, enemyJump: 7, forkEnemyJump: 4, branches: 3, branchDamage: 6, memoryMs: 600,
+  backfire: 4.5, backfireChance: 0.6, backfireDamage: 8 };   // catching a wall closer to YOU than this, it can come back (surer the closer)
 const VOLT_PULL = { metal: 1, concrete: 0.55, wood: 0.25, glass: 0 };
 const _VOLT = { bolts: [], beam: null, ticks: 0, plan: null, planAt: 0, show: null, showAt: 0, memory: null, memoryAt: 0 };
 // What a wall is made of, for the lightning: what the map says it is, else a guess from how it was built (tagged by pushMeshColliders).
@@ -69065,7 +69066,8 @@ function voltDischarge(eye, aim) {
   const memory = performance.now() - _VOLT.memoryAt < VOLT.memoryMs ? _VOLT.memory : null;
   const main = [eye.clone()], forks = [];
   const prey = voltTargets().map(([pid, m]) => ({ pid, at: new THREE.Vector3(m.position.x, m.position.y + 1.05 * (m._bodyScale || 1), m.position.z), done: false }));
-  let pos = eye.clone(), heading = forward.clone(), on = null, left = VOLT.reach, onBody = false;
+  let pos = eye.clone(), heading = forward.clone(), on = null, left = VOLT.reach, onBody = false, risked = false;
+  const self = new THREE.Vector3(eye.x, eye.y - 0.55, eye.z);          // your own chest
   for (let n = 0; n < 40 && left > 0.4; n++) {
     const step = Math.min(left, VOLT.stepMin + Math.random() * (VOLT.stepMax - VOLT.stepMin));
     const want = far.clone().sub(pos); if (want.dot(forward) < 4) want.copy(forward); want.normalize();   // the crosshair keeps tugging
@@ -69153,6 +69155,13 @@ function voltDischarge(eye, aim) {
     for (const e of prey) if (!e.done && _voltTouch(pos, next, e.at, 0.65) !== null) { e.done = true; if (e.at.distanceToSquared(next) < 0.8) { onBody = true; on = null; corner = null; } }
     left -= Math.max(0.5, pos.distanceTo(next));
     pos = next;
+    if (on && !risked) {                                              // caught on a wall right by you: it may catch back onto you instead
+      const d = pos.distanceTo(self);
+      if (d < VOLT.backfire && !voltWall(pos, self, boxes)) {
+        risked = true;                                                // one chance a discharge
+        if (Math.random() < VOLT.backfireChance * (1 - d / VOLT.backfire)) { main.push(self.clone()); main.backfire = true; break; }
+      }
+    }
     let forking = n > 1 && Math.random() < 0.06;
     if (corner) {                                                       // a sharp edge: round it, or off it, and often a fork
       const r = Math.random();
@@ -69259,7 +69268,8 @@ function fireVoltArc(muzzle, dir, arc, mine) {                 // one discharge;
     if (n % 2 === 0) voltSparks(hit.at, 7);
   }
   const end = paths[0][paths[0].length - 1];
-  if (n % 3 === 0) voltSparks(end, 5);
+  if (paths[0].backfire) { voltShockTick(); damagePlayerDOT(VOLT.backfireDamage, 'volt_backfire'); }
+  else if (n % 3 === 0) voltSparks(end, 5);
   return { paths, hits, end };
 }
 // Your own, redrawn every frame while the trigger is held so it crackles.
