@@ -3445,15 +3445,18 @@ io.on('connection', (socket) => {
     p._counterShots?.delete(data.id);
     emitToMatch(p.matchId,'harpoonState',{id:data.id,ownerId:p.id});
   });
-  function pullHarpoonTarget(p,h,target){
+  // The hit itself yanks them once. The winch (R) then drags them all the way to the shooter, so it sends WHERE to, not just which way.
+  function pullHarpoonTarget(p,h,target,winch){
     const now=Date.now();
     if(!target||p.dead||now<(h.nextReel||0)||dist3(p,target)>72||shielded(target))return;
-    h.nextReel=now+400;const dx=p.x-target.x,dz=p.z-target.z,len=Math.hypot(dx,dz)||1;
-    io.to(target.isBot?target.ownerId:target.id).emit('grapplePulled',{botId:target.isBot?target.id:undefined,x:dx/len,z:dz/len,force:34,harpoon:true});
+    h.nextReel=now+400;const to=target.isBot?target.ownerId:target.id,botId=target.isBot?target.id:undefined;
+    if(winch)return io.to(to).emit('harpoonHaul',{botId,x:p.x,y:p.y-1.65,z:p.z});
+    const dx=p.x-target.x,dz=p.z-target.z,len=Math.hypot(dx,dz)||1;
+    io.to(to).emit('grapplePulled',{botId,x:dx/len,z:dz/len,force:34,harpoon:true});
   }
   socket.on('harpoonReel',data=>{
     const p=players[socket.id],h=p?._harpoons?.get(data?.id);
-    if(h&&p.weaponId==='harpoon_gun')pullHarpoonTarget(p,h,tetherTarget(p,h.targetId));
+    if(h&&p.weaponId==='harpoon_gun')pullHarpoonTarget(p,h,tetherTarget(p,h.targetId),true);
   });
   socket.on('harpoonTrip',data=>{
     const p=players[socket.id],h=p?._harpoons?.get(data?.id),target=p&&tetherTarget(p,data?.targetId);

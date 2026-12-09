@@ -54,6 +54,10 @@ function event(s,name){
     const extra=[];B.on('bulletFired',d=>extra.push(d));
     await sleep(30);shoot('harpoon_gun',4);await sleep(100);
     assert.equal(extra.length,0,'A fourth harpoon fired');
+    await sleep(420);
+    A.emit('setWeapon',{weaponId:'harpoon_gun'});
+    seen=event(B,'harpoonHaul');A.emit('harpoonReel',{id});
+    const hauled=await seen;assert.equal(hauled.x,0);assert.equal(hauled.z,0);   // the winch says where the shooter is
     seen=event(C,'harpoonTripped');A.emit('harpoonTrip',{id,targetId:C.id});
     assert.equal((await seen).id,C.id);
     seen=event(C,'harpoonState');A.emit('harpoonRecall',{id});
@@ -88,7 +92,23 @@ function event(s,name){
       check(weaponAmmo[idx].ammo===2,'Bolt not consumed');
       for(let i=0;i<20;i++){updateBullets(1/60);PVP_TETHER_WEAPONS.step(1/60);}
       check(PVP_TETHER_WEAPONS.latched,'Native projectile missed wall');
-      PVP_TETHER_WEAPONS.reel();check(_extVel.z>0,'Wall tether did not pull player');
+      const run=n=>{for(let i=0;i<n;i++){updateBullets(1/60);updateMovement(1/60);PVP_TETHER_WEAPONS.step(1/60);}};
+      PVP_TETHER_WEAPONS.reel();run(1);check(_extVel.z>0,'Wall tether did not pull player');
+      run(150);check(camera.position.z>38.3&&PVP_TETHER_WEAPONS.winching,'R did not winch me all the way to a low bolt: z='+camera.position.z.toFixed(2));
+      PVP_TETHER_WEAPONS.reel();check(!PVP_TETHER_WEAPONS.winching,'A second press did not stop the winch');
+      PVP_TETHER_WEAPONS.recall();run(60);
+      camera.position.set(30,1.65,30);_extVel.x=_extVel.z=0;slamState=null;playerYVel=0;
+      spawnLocalBullet(origin,new THREE.Vector3(0,2.4,9).normalize(),'test_high',true,w.bulletSpeed,w.bulletColor,w.bulletSize,w.id);
+      run(20);PVP_TETHER_WEAPONS.reel();run(150);
+      const hungAt=camera.position.y;run(60);
+      check(camera.position.z>38.3&&Math.abs(camera.position.y-3.85)<.3&&Math.abs(camera.position.y-hungAt)<.05,'Did not climb to a high bolt and hang: '+[camera.position.y,hungAt,camera.position.z].map(v=>v.toFixed(2)));
+      keys.Space=true;run(1);keys.Space=false;check(!PVP_TETHER_WEAPONS.winching&&slamState?.vel>5,'Jump did not hop off the line');
+      PVP_TETHER_WEAPONS.recall();run(90);
+      camera.position.set(30,1.65,30);_extVel.x=_extVel.z=0;slamState=null;playerYVel=0;window._blastCarry=false;
+      socket.listeners('harpoonHaul')[0]({x:30,y:0,z:36});run(90);
+      check(Math.abs(camera.position.z-34.8)<.4,'Being winched in did not stop right in front of the shooter: z='+camera.position.z.toFixed(2));
+      camera.position.set(30,1.65,30);_extVel.x=_extVel.z=0;
+      spawnLocalBullet(origin,dir,'test_again',true,w.bulletSpeed,w.bulletColor,w.bulletSize,w.id);run(20);
       for(let n=2;n<=3;n++)spawnLocalBullet(origin,dir,'test_harpoon_'+n,true,w.bulletSpeed,w.bulletColor,w.bulletSize,w.id);
       check(PVP_TETHER_WEAPONS.full&&weaponAmmo[idx].ammo===0,'Three-bolt capacity not enforced');
       PVP_TETHER_WEAPONS.recall();

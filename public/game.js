@@ -62477,7 +62477,7 @@ document.addEventListener('keydown', e => {
   // 💬 V — open the custom chat box (filtered; bots never react to it)
   if (e.code === 'KeyV' && !e.repeat && !commsMenuOpen && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); openVChat(); return; }
   if (e.code==='KeyR' && !e.repeat && reloading && (activeSlot === 'primary' || activeSlot === 'secondary')) tryActiveReload();
-  if (e.code==='KeyR' && activeSlot==='primary' && currentWeapon?.id==='harpoon_gun') window.PVP_TETHER_WEAPONS?.reelHold(true);   // hold R: reel (right-click recalls)
+  if (e.code==='KeyR' && activeSlot==='primary' && currentWeapon?.id==='harpoon_gun') window.PVP_TETHER_WEAPONS?.reelHold(true);   // press R: winch the line right in, press again to stop (right-click recalls)
   if(e.code==='KeyR'&&!e.repeat&&!reloading&&(activeSlot==='primary'||activeSlot==='secondary')&&currentWeapon.noReload)
     weaponModels[currentWeaponIdx]?._cosmeticReload?.();
   if (e.code==='KeyR' && (activeSlot === 'primary' || activeSlot === 'secondary') && !reloading && !currentWeapon.noReload && weaponAmmo[currentWeaponIdx].ammo < currentWeapon.mag && weaponAmmo[currentWeaponIdx].reserve > 0) startReload();
@@ -69887,7 +69887,7 @@ function _updateAbilityHUD() {
   if(activeSlot==='primary'&&currentWeapon?.id==='harpoon_gun'){
     const ready=window.PVP_TETHER_WEAPONS?.latched;
     nameEl.textContent='Reel';fillEl.style.width='100%';fillEl.style.background=ready?'#4caf50':'#555';
-    if(descEl)descEl.textContent='Hold R: bolts in walls pull you (they add up), bolts in enemies drag them to you · Right-click recalls all bolts';
+    if(descEl)descEl.textContent='R winches the line all the way in: walls pull you right up to the bolt (jump lets go), enemies get dragged to you · Right-click recalls all bolts';
     if(keyEl){keyEl.textContent='[R]';keyEl.style.opacity=ready?'1':'.4';}
     return;
   }
