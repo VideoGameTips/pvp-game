@@ -2176,6 +2176,7 @@ FIVE_NEW_MAP_IDS.push('big_alpha');   // the large one is dealt to 5v5 and 10v10
 NEW_MAP_IDS.push('aftermath', 'infinity'); MAP_IDS.push('aftermath', 'infinity');   // large maps with a look of their own (public/story-maps.js)
 NEW_MAP_IDS.push('octagon', 'octagon_fort'); MAP_IDS.push('octagon', 'octagon_fort');   // the eight-sided arenas (public/octagon-maps.js)
 FIVE_NEW_MAP_IDS.push('aftermath', 'infinity');
+NEW_MAP_IDS.push('crossshift_v2', 'crossshift_s2'); MAP_IDS.push('crossshift_v2', 'crossshift_s2');   // Crossshift (public/crossshift-maps.js)
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, V1_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
 const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.has(m) && !GRID_MAP_IDS.includes(m));   // the OLD maps (only 5v5 and 10v10 still deal them)
