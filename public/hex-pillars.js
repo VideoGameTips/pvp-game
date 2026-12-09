@@ -26,8 +26,8 @@
     [975, 1085, 1.2, 680, 750, 0], [515, 580, 1.2, 680, 750, 0], [325, 590, 0.6, 180, 960, 0],
     [680, 750, 0, 450, 1060, 0], [450, 1060, 0, 450, 1400, 0], [670, 300, 0.6, 915, 175, 1.8],
   ];
-  const SUNK = [[820, 790, 95, -3.2], [1130, 700, 80, -4.8], [370, 760, 72, -4], [790, 990, 78, -9], [760, 230, 62, -3.6], [1180, 260, 90, -5],
-    [190, 760, 76, -2.6], [215, 1200, 80, -2.2], [1180, 90, 66, -3.4], [760, 1150, 70, -10]];          // dim pillars down in the gaps: scenery only
+  const SUNK = [[820, 790, 95, -2.4], [1130, 700, 80, -2.8], [370, 760, 72, -2.7], [790, 990, 78, -2.8], [760, 230, 62, -2.0], [1180, 260, 90, -2.8],
+    [190, 760, 76, -2.3], [215, 1200, 80, -2.0], [1180, 90, 66, -1.3], [760, 1150, 70, -2.8]];          // dim pillars down in the gaps: you can stand on them, and one jump gets you back up
 
   const wx = py => (py - CY) * S, wz = px => (CX - px) * S;                     // (the sheet's left-to-right is the map's north-to-south, so the teams start at the long platforms)
   const SIGNS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -61,7 +61,7 @@
       tri([c.x, top, c.z], [x1, top, z1], [x2, top, z2], tone, tone, tone);
       const rows = [top, ...[0, -3, -6, -9, -14].filter(y => y < top - 0.05)];
       for (let k = 0; k + 1 < rows.length; k++) { const hi = fade(side, rows[k]).lerp(DEEP, outline ? 0 : 0.4), lo = fade(side, rows[k + 1]).lerp(DEEP, outline ? 0 : 0.4); quad([x1, rows[k], z1], [x1, rows[k + 1], z1], [x2, rows[k + 1], z2], [x2, rows[k], z2], hi, lo, lo, hi); }
-      if (outline) lines.push(x1, top + 0.006, z1, x2, top + 0.006, z2);
+      lines.push(x1, top + 0.006, z1, x2, top + 0.006, z2);          // (every top you can stand on has its edge drawn)
     }
   };
   const slab = b => {
@@ -94,6 +94,9 @@
   const BOXES = [[0.866, 0.5], [0.6495, 0.625], [0.433, 0.75], [0.2165, 0.875]];     // half widths (x, z), in radii, of the boxes inside a hexagon that points north and south
   const box = (x0, y0, z0, x1, y1, z1) => cols.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
   for (const c of cells) if (c.h > 0) for (const [w, d] of BOXES) box(c.x - w * c.r, -14, c.z - d * c.r, c.x + w * c.r, c.h, c.z + d * c.r);
+  // the lower pillars are ledges below floor level, and the floor pillars are solid underneath, so from down there you cannot walk into one
+  for (const c of sunk) for (const [w, d] of BOXES) { box(c.x - w * c.r, -14, c.z - d * c.r, c.x + w * c.r, c.h, c.z + d * c.r); cols[cols.length - 1].sunk = true; /* box.sunk = true */ }
+  for (const c of cells) if (c.h === 0) for (const [w, d] of BOXES) { box(c.x - w * c.r, -14, c.z - d * c.r, c.x + w * c.r, -0.02, c.z + d * c.r); cols[cols.length - 1].sunk = true; }
   const CELL = 0.5;
   for (const b of bridges) {
     if (b.ah === 0 && b.bh === 0) continue;                                        // (a floor-level bridge is floor)

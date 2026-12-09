@@ -3899,6 +3899,7 @@ io.on('connection', (socket) => {
   socket.on('resetSelf', (data = {}) => {
     const p = players[socket.id];
     if (!p) return;
+    radiation.clear(p);                      // radiation never carries into the next round
     flames.clear(p);
     fieldUtilities.reset(p);
     p._harpoons?.clear();

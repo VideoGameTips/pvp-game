@@ -6546,7 +6546,7 @@ function floorExistsAt(x, z) {
 }
 // A surface above 14 m is not ground -- that is how a wall top, a roof or a stack stops counting as a floor. The
 // outskirts' towers are built to be stood on and say so with box.tall.
-function _standable(box) { return box.max.y > 0.05 && (box.max.y <= 14 || box.tall === true); }
+function _standable(box) { return (box.max.y > 0.05 || box.sunk === true) && (box.max.y <= 14 || box.tall === true); }   // (sunk: a ledge below floor level, Gridlocked's lower pillars)
 // A floor has an underside. On a map with a void edge you can fall off and drift back in below it: from down there it is not ground, and you cannot jump
 // up through it -- you keep falling. (It used to ask only whether you were over the floor, not whether you were on top of it, and pulled you back up.)
 // It is judged by where your EYES are, never by where your feet work out to be: jumping out of a slide stands the eye up before the body has risen, so for
@@ -64495,6 +64495,7 @@ function resetPlayerForRound(x = null, z = null) {
   }
   updateHealthHUD(matchMaxHp());
   resetCombatResources();
+  clearRadiation(myId);
   let sp;
   if (x == null || z == null) {
     sp = placePlayerAtTeamSpawn();
@@ -87025,6 +87026,11 @@ function applyLocalRadiation(id){
   const state=window.PVP_RADIATION.expose(prev,Date.now());
   _radLocal.set(id,state);showRadiation(id,state.stacks);
 }
+// A new life or a new round starts clean: forget the dose (and the haze and the HUD line go with it).
+function clearRadiation(id){
+  if(id===undefined){_radLocal.clear();for(const v of _radVisual.values())v.until=0;return;}
+  _radLocal.delete(id);const v=_radVisual.get(id);if(v)v.until=0;
+}
 socket.on('radiationExposure',d=>{
   if(!d||!Number.isInteger(d.stacks)||d.stacks<1||d.stacks>3)return;
   showRadiation(d.targetId,d.stacks);
@@ -94420,6 +94426,7 @@ function updateRoundScoreDisplay() {
 function restartElimRound(lastWinner) {
   if (!match || match.over) return;   // the match can end while this waits (an opponent left, #46)
   if (lastWinner !== null) match.round++;
+  clearRadiation();
   resetMapStructures(activeMapName);
   resetPlayerForRound();
   holdForRoundStart();
