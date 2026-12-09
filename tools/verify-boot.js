@@ -456,10 +456,12 @@ if (ok && process.argv.includes('--tells')) {
       clearWorldTells(); if (_worldTells.length) issues.push('clearWorldTells left effects behind');
       // a bot sniper: one glint as it settles on a target, again only after it has lost them for a while
       const bot = { id: 'tellbot' }; remoteMeshes.tellbot = near; const srx = WEAPONS.find(w => w.id === 'srx'), ak = WEAPONS.find(w => w.id === 'ak20');
+      const flashes_ = () => _worldTells.filter(f => f.kind === 'flash').length;
       botScopeTell(bot, srx, true, 1000); botScopeTell(bot, srx, true, 1100); botScopeTell(bot, srx, true, 1200);
-      if (_worldTells.length !== 1) issues.push('a sniper bot should glint once as it takes aim, not ' + _worldTells.length);
-      botScopeTell(bot, srx, false, 1800); botScopeTell(bot, srx, true, 1900); if (_worldTells.length !== 1) issues.push('a short loss of the target should not make the bot glint again');
-      botScopeTell(bot, srx, false, 4000); botScopeTell(bot, srx, true, 4100); if (_worldTells.length !== 2) issues.push('a sniper bot should glint again when it takes aim anew');
+      if (flashes_() !== 1) issues.push('a sniper bot should flash once as it takes aim, not ' + flashes_());
+      if (_worldTells.filter(f => f.kind === 'scope').length !== 1) issues.push('a sniper bot should hold one glint while it aims');
+      botScopeTell(bot, srx, false, 1800); botScopeTell(bot, srx, true, 1900); if (flashes_() !== 1) issues.push('a short loss of the target should not make the bot glint again');
+      botScopeTell(bot, srx, false, 4000); botScopeTell(bot, srx, true, 4100); if (flashes_() !== 2) issues.push('a sniper bot should glint again when it takes aim anew');
       clearWorldTells(); botScopeTell({ id: 'tellbot2' }, ak, true, 5000); if (_worldTells.length) issues.push('a bot with an ordinary gun glinted');
       delete remoteMeshes.tellbot;
       // the katana's Deflect
@@ -484,7 +486,8 @@ if (ok && process.argv.includes('--tells')) {
       myId = 'me_tells'; remoteMeshes.other_s = mkBody(0, -20, 'srx'); bodies.push(remoteMeshes.other_s); remoteMeshes.other_k = mkBody(2, -20, 'katana'); bodies.push(remoteMeshes.other_k);
       onScopeStateMsg({ id: 'me_tells', on: true }); if (_worldTells.length) issues.push('my own scope glinted for me');
       onScopeStateMsg({ id: 'other_s', on: false }); if (_worldTells.length) issues.push('lowering a scope glinted');
-      onScopeStateMsg({ id: 'other_s', on: true }); if (_worldTells.length !== 1) issues.push('somebody elses scope should glint');
+      onScopeStateMsg({ id: 'other_s', on: true }); if (_worldTells.length !== 2) issues.push('somebody elses scope should flash and hold a glint');
+      onScopeStateMsg({ id: 'other_s', on: false }); if (_worldTells.some(f => f.kind === 'scope')) issues.push('the held glint should go out when they lower the scope');
       clearWorldTells();
       onDeflectStateMsg({ id: 'other_k', weapon: 'katana', ms: 1000 }); if (!_worldTells.some(f => f.kind === 'deflect')) issues.push('somebody elses Deflect should glow');
       clearWorldTells(); onDeflectStateMsg({ id: 'other_k', weapon: 'tennis_racket', ms: 1000 }); if (_worldTells.length) issues.push('only the katans Deflect is shown');

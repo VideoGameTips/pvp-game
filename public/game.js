@@ -64686,6 +64686,11 @@ function isScopedWeapon(w) { return !!w && SCOPED_WEAPONS.has(w.baseId || w.id);
 // map (sand, snow) vanishes; and it grows with distance so that a glint 100 m away is still a glint. Tune the look here.
 const DEFLECT_GLOW_WEAPONS = new Set(['katana']);                  // whose Deflect is shown (the Tennis Racket's would be one word more)
 const SCOPE_GLINT = { size: 1.8, ms: 560, color: 0xfff3cf };       // world size at close range, how long, the warm white of the star
+// While they STAY on the glass the lens keeps glinting, but only to somebody it is pointed at: full inside `full` degrees
+// of their aim, gone past `none`. So a glint means a sniper is looking your way.
+const SCOPE_GLINT_HELD = { size: 1.35, color: 0xfff3cf, full: 10 * Math.PI / 180, none: 32 * Math.PI / 180 };
+const GLINT_WEAPONS = new Set([...SCOPED_WEAPONS, 'barrett']);
+function isGlintWeapon(w) { return !!w && GLINT_WEAPONS.has(w.baseId || w.id); }
 const DEFLECT_FLASH = { ms: 360, color: 0xe4f3ff };               // the flash as a Deflect starts
 const DEFLECT_GLOW = { color: 0x8fc8ff, opacity: 0.95, pulseHz: 7 };
 let _tellTex = null, _tellDarkTex = null;
@@ -64750,6 +64755,26 @@ function scopeGlint(mesh) {
   if (!mesh || mesh.visible === false) return null;
   return spawnTellFlash(_tellAnchor(mesh), SCOPE_GLINT);
 }
+// The held glint on one body: starts it, or keeps it going until `ms` from now. aim() says which way their scope points.
+function holdScopeGlint(mesh, ms, aim, now = performance.now()) {
+  if (!mesh) return null;
+  let fx = _worldTells.find(f => f.kind === 'scope' && f.mesh === mesh);
+  if (fx) { fx.until = now + ms; fx.aim = aim; return fx; }
+  fx = { kind: 'scope', mesh, aim, t0: now, until: now + ms, sprites: [
+    _tellSprite({ dark: true, k: 1.7, am: 0.5, spin: 0 }),
+    _tellSprite({ color: SCOPE_GLINT_HELD.color, k: 1, am: 1 }),
+    _tellSprite({ color: 0xffffff, rot: Math.PI / 4, k: 0.62, am: 1, spin: -1, add: true }),
+  ] };
+  for (const s of fx.sprites) { s.visible = false; scene.add(s); }
+  _worldTells.push(fx);
+  return fx;
+}
+function dropScopeGlint(mesh) {
+  for (let i = _worldTells.length - 1; i >= 0; i--) {
+    const fx = _worldTells[i];
+    if (fx.kind === 'scope' && fx.mesh === mesh) { _removeTell(fx); _worldTells.splice(i, 1); }
+  }
+}
 // Somebody's katana is guarding: a flash, then a halo on the blade until `ms` from now. A second call only extends it.
 function startDeflectGlow(mesh, ms, now = performance.now()) {
   const gun = mesh && mesh._gun;
@@ -64782,6 +64807,31 @@ function updateWorldTells(now = performance.now()) {
         s.position.copy(fx.base).add(_tellToward);
         s.scale.set(sc, sc, 1); s.material.opacity = a * s.userData.am; s.material.rotation = s.userData.rot0 + t * 0.0016 * s.userData.spin;
       }
+    } else if (fx.kind === 'scope') {
+      if (now >= fx.until || !fx.mesh.parent) { _removeTell(fx); _worldTells.splice(i, 1); continue; }
+      const at = fx.mesh.visible === false ? null : _tellAnchor(fx.mesh);
+      let strength = 0, dist = 0;
+      if (at) {
+        at.y += 0.12;                                                   // the lens sits on top of the gun
+        _tellToward.copy(camera.position).sub(at); dist = _tellToward.length(); _tellToward.normalize();
+        const dir = fx.aim && fx.aim();
+        if (dir) {
+          const off = Math.acos(Math.max(-1, Math.min(1, _tellScale.copy(dir).normalize().dot(_tellToward))));
+          strength = Math.max(0, Math.min(1, (SCOPE_GLINT_HELD.none - off) / (SCOPE_GLINT_HELD.none - SCOPE_GLINT_HELD.full)));
+        } else strength = 1;
+      }
+      const t = now - fx.t0;
+      const twinkle = 0.84 + 0.16 * Math.sin(t * 0.011), flare = 1 + 0.45 * Math.pow(Math.max(0, Math.sin(t * 0.0052)), 12);
+      const d = Math.min(8, Math.max(0.45, dist * 0.065));
+      if (strength > 0) _tellToward.multiplyScalar(Math.min(1.5, Math.max(0.35, dist * 0.02)));
+      for (const s of fx.sprites) {
+        s.visible = strength > 0;
+        if (!s.visible) continue;
+        const sc = SCOPE_GLINT_HELD.size * d * flare * s.userData.k;
+        s.position.copy(at).add(_tellToward);
+        s.scale.set(sc, sc, 1); s.material.opacity = strength * twinkle * s.userData.am;
+        s.material.rotation = s.userData.rot0 + t * 0.0005 * s.userData.spin;
+      }
     } else if (fx.kind === 'deflect') {
       const left = fx.until - now;
       if (left <= 0 || !fx.gun.parent || fx.mesh._gun !== fx.gun || fx.mesh.visible === false) { _removeTell(fx); _worldTells.splice(i, 1); continue; }
@@ -64800,13 +64850,29 @@ function updateWorldTells(now = performance.now()) {
 function clearWorldTells() { for (const fx of _worldTells) _removeTell(fx); _worldTells.length = 0; }
 // A sniper bot lowers its eye to the glass when it settles on somebody far enough away to need it, and again each time it has lost them for a moment and found them again.
 function botScopeTell(bot, w, engaged, now) {
-  if (!isScopedWeapon(w)) return;
+  if (!isGlintWeapon(w)) return;
   if (engaged) {
     if (!bot._scopedAt) { bot._scopedAt = now; scopeGlint(remoteMeshes[bot.id]); }
+    // the lens stays lit while it stays on target (level aim: bots keep a heading, not a pitch)
+    holdScopeGlint(remoteMeshes[bot.id], 300, () => {
+      const m = remoteMeshes[bot.id];
+      if (!m) return null;
+      const flat = Math.hypot(camera.position.x - m.position.x, camera.position.z - m.position.z) || 1;
+      return { x: -Math.sin(bot.rotY || 0), y: (camera.position.y - m.position.y - 1.45) / flat, z: -Math.cos(bot.rotY || 0) };
+    });
     bot._scopeSeen = now;
   } else if (bot._scopedAt && now - (bot._scopeSeen || 0) > 1500) bot._scopedAt = 0;
 }
 
+// Am I on the glass? Said when it changes, and repeated every second while it is so (late joiners, a dropped message).
+// Checked every frame too, because a weapon switch or a death lowers the scope without going through setADS.
+let _scopeOn = false, _scopeSentAt = 0;
+function syncScopeState(now = performance.now()) {
+  const on = !!(isADS && !isDead && (activeSlot === 'primary' || activeSlot === 'secondary') && isGlintWeapon(currentWeapon));
+  if (on === _scopeOn && !(on && now - _scopeSentAt > 1000)) return;
+  _scopeOn = on; _scopeSentAt = now;
+  try { socket.emit('scopeState', { on }); } catch (e) {}
+}
 function setADS(on) {
   if (isDead) return;
   // Aiming is a GUN action. This function ends by forcing
@@ -64820,9 +64886,8 @@ function setADS(on) {
     isADS=false;return;
   }
   if (currentWeapon.voltArc && on) { isADS = false; return; }           // ⚡ the Volt Arc has no sights, and aims itself
-  const wasADS = isADS;
   isADS = !!on;
-  if (isADS && !wasADS && isScopedWeapon(currentWeapon)) { try { socket.emit('scopeState', { on: true }); } catch (e) {} }   // everybody else sees the glint off the glass
+  syncScopeState();                                                     // everybody else sees the glint off the glass
   targetFOV = isADS ? currentWeapon.adsZoom : baseFOV();
   setWeaponADSPos(isADS);
   const isSniperADS = isADS && isScopedWeapon(currentWeapon);
@@ -88342,7 +88407,18 @@ socket.on('weaponChanged', ({ id, weaponId, skin }) => {
   if (m) armRemoteMesh(m, armableWeaponOf(players[id] || { weaponId }), skin || null);
 });
 // Somebody raised a scope (a glint everyone else sees), somebody's katana started guarding (a flash and a halo on the blade).
-function onScopeStateMsg({ id, on } = {}) { if (id !== myId && on) scopeGlint(remoteMeshes[id]); }
+function onScopeStateMsg({ id, on } = {}) {
+  const mesh = remoteMeshes[id];
+  if (id === myId || !mesh) return;
+  if (!on) { dropScopeGlint(mesh); return; }
+  if (!_worldTells.some(f => f.kind === 'scope' && f.mesh === mesh)) scopeGlint(mesh);   // the first flash as they raise it
+  holdScopeGlint(mesh, 1800, () => {
+    const p = players[id];
+    if (!p || !Number.isFinite(p.rotY)) return null;
+    const pitch = p.rotX || 0;
+    return { x: -Math.sin(p.rotY) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(p.rotY) * Math.cos(pitch) };
+  });
+}
 function onDeflectStateMsg({ id, weapon, ms } = {}) { if (id !== myId && DEFLECT_GLOW_WEAPONS.has(weapon)) startDeflectGlow(remoteMeshes[id], ms); }
 socket.on('scopeState', onScopeStateMsg);
 socket.on('soundBait', onSoundBaitMsg);
@@ -98762,6 +98838,7 @@ function loop() {
   updateWeaponSelector();
   updateTrashcanProximity();
   updateDamageNumbers();
+  syncScopeState();
   updateWorldTells();
   updateDamageDirections();
   // Spin barrel clusters around the forward (Z) axis. The minigun now visibly

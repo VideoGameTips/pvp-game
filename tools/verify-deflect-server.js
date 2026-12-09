@@ -66,7 +66,7 @@ reset();ctx.socket.id='defender';players.defender.weaponId='srx';events.length=0
 {const sc=events.filter(e=>e.event==='scopeState');assert.equal(sc.length,1,'A raised scope was not announced');assert.equal(sc[0].data.id,'defender');assert.equal(sc[0].except,'defender');}
 events.length=0;handlers.scopeState({on:true});assert.equal(events.length,0,'Scoping in twice in a blink was announced twice');
 clock+=300;handlers.scopeState({on:true});assert.equal(events.filter(e=>e.event==='scopeState').length,1,'A second scope-in a moment later was not announced');
-clock+=300;events.length=0;handlers.scopeState({on:false});assert.equal(events.length,0,'Lowering the scope was announced as a glint');
+clock+=300;events.length=0;handlers.scopeState({on:false});assert.equal(events.length,1,'Lowering the scope did not put the glint out');assert.equal(events[0].data.on,false);events.length=0;
 players.defender.weaponId='katana';clock+=300;handlers.scopeState({on:true});assert.equal(events.length,0,'A katana scoped in');
 players.defender.weaponId='crossbow';clock+=300;handlers.scopeState({on:true});assert.equal(events.filter(e=>e.event==='scopeState').length,1,'The crossbow scope was not announced');
 players.defender.dead=true;clock+=300;events.length=0;handlers.scopeState({on:true});assert.equal(events.length,0,'A dead player scoped in');

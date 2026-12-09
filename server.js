@@ -3185,8 +3185,14 @@ io.on('connection', (socket) => {
   // 🔭 A scoped weapon raised (the SR-X, the crossbow): everyone else in the match gets a glint off the glass. Rate limited, and only for a scoped weapon in hand.
   socket.on('scopeState', data => {
     const p = players[socket.id], now = Date.now();
-    if (!p || p.dead || p.matchId === HUB_MATCH || !data || data.on !== true || !/^(srx|crossbow)(_|$)/.test(p.weaponId || '') || now - (p._scopeAt || 0) < 250) return;
+    if (!p || p.matchId === HUB_MATCH || !data) return;
+    if (data.on === false) {                                // off the glass: the held glint goes out
+      if (p._scoped) { p._scoped = false; emitToMatchExcept(p.matchId, socket.id, 'scopeState', { id: socket.id, on: false }); }
+      return;
+    }
+    if (p.dead || data.on !== true || !/^(srx|crossbow|sentinel|longbow|barrett)(_|$)/.test(p.weaponId || '') || now - (p._scopeAt || 0) < 250) return;
     p._scopeAt = now;
+    p._scoped = true;
     emitToMatchExcept(p.matchId, socket.id, 'scopeState', { id: socket.id, on: true });
   });
 
