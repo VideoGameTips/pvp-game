@@ -476,7 +476,7 @@ const GEN2_RARE_SKIN_IDS = [
   'swap_gun_paradox',
   'p90_megalodon',
   'chainsaw_iron_jaws',
-  'grenade_launcher_industrial','grenade_launcher_sandstorm','scythe_soul_harvester',
+  'grenade_launcher_industrial','grenade_launcher_sandstorm',
   'katana_event_horizon',
   'revolver_final_notice','vector_crimson',
   'ak20_hyperspace', 'ak20_blueprint', 'sg8_portal', 'vector_portal',
@@ -518,7 +518,9 @@ GEN2_RARE_SKIN_IDS.push('taser_night_watch');   // Night Watch: the pocket stun 
 // 🟠🔴 The case's two newest top rarities, EPIC and MYTHIC (MODEL_SKINS rarity 'epic' / 'mythic' in public/game.js): the Midas Revolver (EPIC), the Frost Pistol (EPIC) and X!@&!@ (MYTHIC). Each has an entrance like every Gen 2 skin; what is new is how
 // rare they are. (The donut guns above are this file's old "mythic" tier and still show as DONUT on the reel. The new MYTHIC is rarer than any single one of them.)
 const GEN2_EPIC_SKIN_IDS = ['revolver_midas', 'pistol_frost', 'machine_pistol_overclocked', 'p90_ironclad'];
-const GEN2_NEW_MYTHIC_SKIN_IDS = ['ak20_xerror', 'revolver_shatterpoint'];
+const GEN2_NEW_MYTHIC_SKIN_IDS = ['ak20_xerror', 'revolver_shatterpoint', 'scythe_soul_harvester'];
+GEN2_GOOD_SKIN_IDS.push('combat_axe_stop_sign', 'medkit_donuts');   // STOP Sign axe, Emergency Donuts medkit
+GEN2_LEGENDARY_SKIN_IDS.push('grapple_spider');   // Spider: the grapple that shoots webs
 const GEN2_SKIN_IDS = [...GEN2_MYTHIC_SKIN_IDS, ...GEN2_NEW_MYTHIC_SKIN_IDS, ...GEN2_EPIC_SKIN_IDS, ...GEN2_LEGENDARY_SKIN_IDS, ...GEN2_RARE_SKIN_IDS, ...GEN2_GOOD_SKIN_IDS];
 const GEN2_SKIN_WEIGHTS = {};
 for (const id of GEN2_MYTHIC_SKIN_IDS) GEN2_SKIN_WEIGHTS[id] = 1;

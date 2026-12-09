@@ -52928,47 +52928,338 @@ function updateScytheGhosts(dt) {
     echo.mesh.material.opacity=.32*(1-echo.age/.31)**1.6;
   }
 }
-function buildSoulHarvester() {
-  const g=new THREE.Group(),iron=gpFinish(0x34374a,.32,.62,'steel'),wrap=GUN_MATS.grip();
-  const pale=new THREE.MeshBasicMaterial({color:0xc5f8ff,transparent:true,opacity:.82,depthWrite:false});
-  gpCyl(g,iron,.010,.013,.469,14,0,0,-.044);
-  gpCyl(g,wrap,.014,.014,.110,12,0,0,.139);
-  for(let i=0;i<6;i++)gpCyl(g,iron,.015,.015,.004,14,0,0,.091+i*.018);
-  gpCyl(g,iron,.021,.021,.045,12,0,.005,-.262);
-  const crescent=new THREE.Shape();
-  crescent.moveTo(-.015,-.016);
-  crescent.bezierCurveTo(-.068,.084,-.050,.196,.045,.229);
-  crescent.bezierCurveTo(.111,.252,.164,.217,.186,.169);
-  crescent.bezierCurveTo(.122,.199,.060,.164,.034,.102);
-  crescent.quadraticCurveTo(.010,.041,.015,-.015);
-  crescent.closePath();
-  const geo=new THREE.ShapeGeometry(crescent,28);
-  const blade=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x76c5e3,transparent:true,opacity:.45,
-    depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
-  const head=new THREE.Group();head.position.z=-.266;head.rotation.y=Math.PI/2;g.add(head);head.add(blade);
-  const edge=crescent.getPoints(20).slice(0,-1).map(p=>new THREE.Vector3(p.x,p.y,.001));
-  head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge,true),68,.002,6,true),pale));
-  const prev=new THREE.Vector3(),prevCamera=new THREE.Vector3(),at=new THREE.Vector3(),lastEcho=new THREE.Vector3();
-  let haveSample=false,elapsed=0,epoch=-1;
-  g._calm=()=>{haveSample=false;elapsed=0;};
-  g._tick=(dt,now,assembling)=>{
-    if(assembling||isDead){g._calm();return;}
-    blade.material.opacity=.43+.065*Math.sin(now*4.7);
-    head.getWorldPosition(at);
-    if(epoch!==matchEpoch){epoch=matchEpoch;haveSample=false;}
-    elapsed+=dt;
-    const travel=at.distanceTo(prev),moving=camera.position.distanceTo(prevCamera)>dt*.75||meleeSwingT<1;
-    if(!haveSample||travel>=1.7||!moving)lastEcho.copy(at);
-    if(haveSample&&moving&&travel<1.7&&at.distanceTo(lastEcho)>.040&&elapsed>=.028&&_scytheGhosts.length<18){
-      const ghost=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x9ef1ff,transparent:true,opacity:.32,
-        depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
-      ghost.matrixAutoUpdate=false;ghost.matrix.copy(head.matrixWorld);scene.add(ghost);
-      _scytheGhosts.push({mesh:ghost,age:0,epoch});elapsed=0;lastEcho.copy(at);
-    }
-    prev.copy(at);prevCamera.copy(camera.position);haveSample=true;
-  };
-  g.position.set(.14,-.12,-.30);return g;
+// ── Andy's four: Stop Sign (Battle Axe), Soul Harvester (Scythe), Emergency Donuts (Medkit), Spider (Grapple Hook) ──
+
+// 🛑 Battle Axe -> a street sign pulled out of the ground: the punched steel post is the haft, the red octagon is the head, and its top edge is ground sharp.
+function buildStopSignAxe() {
+  const { g, M, box, grip, done } = lpMelee();
+  const red = gpFinish(0xc81e24, .40, .22, 'steel'), white = gpFinish(0xf2f3f5, .45, .10, 'polymer'), post = lpSteel(0x9aa1a8, .38, .70);
+  for (const m of [red, white]) m.flatShading = true;
+  // the post: a square tube with a row of holes punched up it, two reflective bands, tape for a grip
+  box(post, 0.018, 0.018, 0.440, 0, 0, -0.045);
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) box(M.cord, 0.0006, 0.0062, 0.0062, s * 0.0093, 0, -0.130 + i * 0.016, Math.PI / 4);
+  for (const [z, mat] of [[0.004, red], [0.014, white], [0.024, red]]) box(mat, 0.0196, 0.0196, 0.010, 0, 0, z);
+  grip(0.040, 0.170, 0.0150);
+  // the sign: its faces look sideways, as it is swung
+  const R = 0.094, CY = 0, CZ = 0;                                                  // drawn round its own middle, then bent a little toward you on the post
+  const sign = new THREE.Group(); sign.position.set(0, 0.052, -0.222); sign.rotation.y = 0.34; g.add(sign);
+  const onSign = (mat, w, h, d, x, y, z, rx = 0) => gpBox(sign, mat, w, h, d, x, y, z, rx);
+  const oct = (r) => { const pts = []; for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; pts.push([CZ + Math.cos(a) * r, CY + Math.sin(a) * r]); } return pts; };
+  gpPlate(sign, M.steel, oct(R), 0.0100);                                              // the bare metal rim
+  gpPlate(sign, white, oct(R * 0.950), 0.0122);
+  gpPlate(sign, red, oct(R * 0.855), 0.0136);
+  // the word, painted once and laid on both faces
+  const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 128;
+  try {
+    const c = canvas.getContext('2d'); c.clearRect(0, 0, 256, 128);
+    c.fillStyle = '#f4f5f7'; c.font = 'bold 96px "Arial Narrow", "Helvetica Neue", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('STOP', 128, 68, 244);
+  } catch (e) {}
+  const word = new THREE.CanvasTexture(canvas); word.colorSpace = THREE.SRGBColorSpace; word.anisotropy = 4;
+  const paint = new THREE.MeshStandardMaterial({ map: word, transparent: true, roughness: .45, metalness: .05, depthWrite: false });
+  for (const s of [-1, 1]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(R * 1.50, R * 0.75), paint);
+    face.rotation.y = s * Math.PI / 2; face.position.set(s * 0.0087, CY, CZ); sign.add(face);
+    for (const dy of [-0.058, 0.058]) { onSign(M.steel, 0.0022, 0.0100, 0.0100, s * 0.0078, CY + dy, CZ, Math.PI / 4); onSign(M.dark, 0.0030, 0.0040, 0.0040, s * 0.0080, CY + dy, CZ); }   // the bolts
+  }
+  // the three top sides, ground to an edge
+  const rim = oct(R * 1.012);
+  for (let i = 0; i < 3; i++) {
+    const [z0, y0] = rim[i], [z1, y1] = rim[i + 1], len = Math.hypot(z1 - z0, y1 - y0);
+    onSign(M.steel, 0.0036, 0.0070, len + 0.002, 0, (y0 + y1) / 2, (z0 + z1) / 2, -Math.atan2(y1 - y0, z1 - z0));
+  }
+  // the clamp that holds it to the post, and the post's torn-off top
+  box(M.dark, 0.026, 0.026, 0.022, 0, 0, -0.176); box(M.dark, 0.026, 0.026, 0.016, 0, 0, -0.262);
+  for (const [x, y, l] of [[-0.005, 0.004, 0.020], [0.005, -0.003, 0.032], [0.001, -0.006, 0.012]]) box(post, 0.0050, 0.0050, l, x, y, -0.268 - l / 2);
+  const pivot = new THREE.Group(); pivot.position.set(0, 0, 0.020);                // what the entrance tosses and turns over
+  for (const c of [...g.children]) { c.position.sub(pivot.position); pivot.add(c); }
+  g.add(pivot); g._pivot = pivot;
+  return done();
 }
+
+// 👻 Scythe -> Soul Harvester. A bone-black snath ending in two empty jaws; the blade is not attached to them. It floats a finger's width
+// ahead, made of cold light, with souls circling it and ash-pale motes lifting off. Moving or swinging leaves afterimages of it behind.
+function buildSoulHarvester() {
+  const g = new THREE.Group();
+  const iron = lpSteel(0x23242f, .40, .62), bone = gpFinish(0xb9b6a8, .62, .04, 'polymer'), wrap = GUN_MATS.grip(); bone.flatShading = true;
+  const lightMat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const soul = new THREE.MeshBasicMaterial({ color: 0x8ff7ff, toneMapped: false });
+  gpCyl(g, iron, .0095, .0125, .440, 8, 0, 0, -.030);
+  gpCyl(g, wrap, .0138, .0138, .112, 10, 0, 0, .134);
+  for (let i = 0; i < 5; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(.0128, .0030, 4, 8), bone); ring.position.set(0, 0, -.160 + i * .052); g.add(ring); }   // vertebrae
+  gpCyl(g, bone, .0001, .0140, .036, 6, 0, 0, .212, Math.PI / 2);                    // the spur at the foot
+  // the head of the snath: a small skull holding two jaws open on nothing
+  const skull = new THREE.Mesh(new THREE.IcosahedronGeometry(.027, 0), bone); skull.position.set(0, .004, -.258); skull.scale.set(.92, 1, 1.1); g.add(skull);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(.0058, 0), soul); eye.position.set(s * .0215, .010, -.264); g.add(eye);
+    gpBox(g, bone, .007, .006, .044, s * .008, .030, -.284, .52, s * .10);           // upper prongs
+    gpBox(g, bone, .006, .005, .034, s * .007, -.022, -.280, -.50, s * .08);         // lower prongs
+  }
+  // ── the blade: nothing joins it to the haft ──
+  const lean = new THREE.Group(); lean.rotation.z = -.62; g.add(lean);              // tipped over to the right, so you see its face from behind the haft
+  const head = new THREE.Group(); head.position.set(0, .010, -.318); head.rotation.y = Math.PI / 2; lean.add(head);
+  const outline = (grow) => {
+    const s = new THREE.Shape(), k = grow;
+    s.moveTo(-.012 * k, -.030 * k);
+    s.bezierCurveTo(-.070 * k, .070 * k, -.056 * k, .196 * k, .042 * k, .238 * k);
+    s.bezierCurveTo(.112 * k, .266 * k, .180 * k, .232 * k, .214 * k, .164 * k);
+    s.bezierCurveTo(.140 * k, .206 * k, .072 * k, .180 * k, .040 * k, .118 * k);
+    s.quadraticCurveTo(.012 * k, .058 * k, .020 * k, -.028 * k);
+    s.closePath(); return s;
+  };
+  const geo = new THREE.ShapeGeometry(outline(1), 26);
+  const body = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x2f9fd0, transparent: true, opacity: .46, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); head.add(body);
+  const aura = new THREE.Mesh(new THREE.ShapeGeometry(outline(1.10), 26), lightMat(0x3fd8ff, .16)); aura.position.set(-.004, -.006, -.002); head.add(aura);
+  const core = new THREE.Mesh(new THREE.ShapeGeometry(outline(.62), 20), lightMat(0xbffcff, .22)); core.position.set(-.006, .052, .002); head.add(core);
+  const edge = outline(1).getPoints(18).slice(0, -1).map(p => new THREE.Vector3(p.x, p.y, 0));
+  const rimMat = lightMat(0xdfffff, .90);
+  head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge, true), 90, .0024, 5, true), rimMat));
+  for (let i = 0; i < 4; i++) {                                                     // cracks of brighter light through it
+    const t = i / 3, at = new THREE.Vector3(-.026 + t * .092, .060 + t * .128, .001);
+    const crack = new THREE.Mesh(new THREE.BoxGeometry(.0022, .040 - i * .004, .0012), lightMat(0xe8ffff, .55)); crack.position.copy(at); crack.rotation.z = -.35 - t * .85; head.add(crack);
+  }
+  // ── souls circling, motes rising ──
+  const souls = new THREE.Group(); lean.add(souls);
+  const wisps = [0, 1, 2].map(i => {
+    const beads = [];
+    for (let j = 0; j < 5; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.0085 * (1 - j * .17), 0), lightMat(j ? 0x56d8ff : 0xeaffff, .85 - j * .15)); souls.add(m); beads.push(m); }
+    return { beads, ph: i * Math.PI * 2 / 3 };
+  });
+  const moteGeo = new THREE.OctahedronGeometry(.0040, 0), motes = [];
+  for (let i = 0; i < 34; i++) {
+    const m = new THREE.Mesh(moteGeo, lightMat(i % 3 ? 0x7fe8ff : 0xf0ffff, .7)); souls.add(m);
+    motes.push({ m, age: Math.random() * 1.4, life: .9 + Math.random() * .8, at: new THREE.Vector3(), drift: new THREE.Vector3() });
+  }
+  const spawn = (p) => {                                                            // somewhere along the blade
+    const t = Math.random(), a = Math.random() * Math.PI * 2;
+    p.at.set((Math.random() - .5) * .014, .020 + t * .215 + (Math.random() - .5) * .03, -.318 + .030 - t * t * .190 + (Math.random() - .5) * .03);
+    p.drift.set(Math.cos(a) * .018, .030 + Math.random() * .045, Math.sin(a) * .014 + .020);
+  };
+  motes.forEach(p => { spawn(p); p.m.position.copy(p.at); });
+  const show = (dt, now) => {
+    head.position.set(0, .010 + Math.sin(now * 2.1) * .0075, -.318 + Math.sin(now * 1.4 + 1) * .0050);
+    head.rotation.z = Math.sin(now * 1.7) * .045;
+    body.material.opacity = .42 + .08 * Math.sin(now * 4.7);
+    aura.material.opacity = .13 + .07 * Math.sin(now * 3.1 + 2);
+    rimMat.opacity = .82 + .15 * Math.sin(now * 6.3);
+    for (const w of wisps) w.beads.forEach((b, j) => {
+      const a = now * 2.3 + w.ph - j * .20;
+      b.position.set(Math.sin(a) * .052, .105 + Math.cos(a) * .105 + Math.sin(a * 2) * .012, -.345 + Math.sin(a) * .055);
+    });
+    for (const p of motes) {
+      p.age += dt; if (p.age >= p.life) { p.age = 0; spawn(p); }
+      const k = p.age / p.life;
+      p.m.position.copy(p.at).addScaledVector(p.drift, p.age);
+      p.m.scale.setScalar(Math.max(.05, Math.sin(Math.PI * k)) * (1 + .3 * Math.sin(now * 9 + p.life * 20)));
+      p.m.material.opacity = .80 * Math.sin(Math.PI * k);
+    }
+  };
+  const prev = new THREE.Vector3(), prevCamera = new THREE.Vector3(), at = new THREE.Vector3(), lastEcho = new THREE.Vector3();
+  let haveSample = false, elapsed = 0, epoch = -1;
+  g._calm = () => { haveSample = false; elapsed = 0; };
+  g._tick = (dt, now, assembling) => {
+    if (assembling || isDead) { g._calm(); return; }
+    show(dt, now);
+    head.getWorldPosition(at);
+    if (epoch !== matchEpoch) { epoch = matchEpoch; haveSample = false; }
+    elapsed += dt;
+    const travel = at.distanceTo(prev), moving = camera.position.distanceTo(prevCamera) > dt * .75 || meleeSwingT < 1;
+    if (!haveSample || travel >= 1.7 || !moving) lastEcho.copy(at);
+    if (haveSample && moving && travel < 1.7 && at.distanceTo(lastEcho) > .040 && elapsed >= .028 && _scytheGhosts.length < 18) {
+      const ghost = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x9ef1ff, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      ghost.matrixAutoUpdate = false; ghost.matrix.copy(head.matrixWorld); scene.add(ghost);
+      _scytheGhosts.push({ mesh: ghost, age: 0, epoch }); elapsed = 0; lastEcho.copy(at);
+    }
+    prev.copy(at); prevCamera.copy(camera.position); haveSample = true;
+  };
+  g._soulShow = show;
+  g._greebled = true; g._handDetailed = true;
+  g.position.set(.14, -.12, -.30); return g;
+}
+
+// 🍩 Medkit -> a box of donuts with a red cross on the lid. Using it opens the lid, one donut comes up to your mouth and goes in three bites.
+function buildDonutBox() {
+  const g = new THREE.Group();
+  const flat = (color, rough = .6, own = .08) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: .03, emissive: color, emissiveIntensity: own, flatShading: true });
+  const card = flat(0xf29ac0), cardDark = flat(0xd66f9c), paper = flat(0xfff3e2, .8, .14), white = flat(0xffffff, .45, .22), red = flat(0xd3232c, .4, .16), dough = flat(0xd9974a, .7);
+  const icings = [0xff6fae, 0x5a3320, 0xfff0d8, 0x8fe3c8, 0xffcf3f, 0xff6fae].map(c => flat(c, .28, .14));
+  const sprinkles = [0xff3b4e, 0x35c0ff, 0xffe23d, 0x54e070, 0xffffff].map(c => flat(c, .35, .3));
+  const box = (mat, w, h, d, x, y, z, parent = g, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
+  const W = .134, D = .092, H = .030;
+  box(card, W, .004, D, 0, -H / 2, 0); box(paper, W - .008, .002, D - .008, 0, -H / 2 + .003, 0);
+  for (const s of [-1, 1]) { box(card, .004, H, D, s * (W / 2 - .002), 0, 0); box(card, W - .008, H, .004, 0, 0, s * (D / 2 - .002)); }
+  box(cardDark, W + .001, .005, .0014, 0, -H / 2 + .006, D / 2);                    // a darker stripe round the front
+  for (let i = 0; i < 9; i++) box(white, .006, .006, .0012, -.056 + i * .014, .001, D / 2 + .0004, g, 0, 0, Math.PI / 4);
+  // a donut: dough, a cap of icing and sprinkles. `arc` is how much of the ring is left.
+  const donut = (icing, seed, arc = Math.PI * 2) => {
+    const d = new THREE.Group(), R = .0128, r = .0072;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, r, 6, Math.max(3, Math.round(12 * arc / (Math.PI * 2))), arc), dough); ring.rotation.x = -Math.PI / 2; d.add(ring);
+    const top = new THREE.Mesh(new THREE.TorusGeometry(R, r * .86, 6, Math.max(3, Math.round(12 * arc / (Math.PI * 2))), arc), icing); top.rotation.x = -Math.PI / 2; top.position.y = .0028; top.scale.z = .82; d.add(top);
+    for (let i = 0; i < 9; i++) {
+      const a = (i + .5) / 9 * arc, off = ((i * 7 + seed) % 5 - 2) * .0017;
+      box(sprinkles[(i + seed) % 5], .0046, .0014, .0015, Math.cos(a) * (R + off), .0093, -Math.sin(a) * (R + off), d, 0, i * 1.9 + seed);
+    }
+    if (arc < Math.PI * 2) for (const a of [0, arc]) { const end = new THREE.Mesh(new THREE.CircleGeometry(r * .98, 6), paper); end.position.set(Math.cos(a) * R, 0, -Math.sin(a) * R); end.rotation.y = a + (a ? 0 : Math.PI); d.add(end); }   // the crumb where it was bitten
+    return d;
+  };
+  for (let i = 0; i < 6; i++) {
+    if (i === 4) continue;                                                          // the middle front one is the one you take
+    const d = donut(icings[i], i); d.position.set(-.042 + (i % 3) * .042, -.004, i < 3 ? -.021 : .021); d.rotation.y = i * 1.1; g.add(d);
+  }
+  // the one that gets eaten: whole, then with one, two and three bites gone
+  const eaten = new THREE.Group(); eaten.position.set(0, -.004, .021); g.add(eaten);
+  const stages = [Math.PI * 2, Math.PI * 1.52, Math.PI * 1.0, Math.PI * .46].map(a => { const d = donut(icings[4], 4, a); d.rotation.y = -Math.PI / 2 - (Math.PI * 2 - a) / 2; eaten.add(d); return d; });
+  const stage = n => stages.forEach((d, i) => { d.visible = i === n; });
+  stage(0);
+  // the lid, hinged along the back
+  const lid = new THREE.Group(); lid.position.set(0, H / 2 + .001, -D / 2); g.add(lid); g._lid = lid; lid._axis = 'x'; lid._open = -2.05;
+  box(card, W + .002, .005, D + .002, 0, .0025, D / 2, lid);
+  box(card, W + .002, .014, .004, 0, -.004, D + .001, lid);
+  box(paper, W - .012, .001, D - .012, 0, -.0006, D / 2, lid);
+  box(white, .054, .0016, .054, 0, .0056, D / 2, lid, 0, Math.PI / 4);
+  box(red, .040, .0016, .013, 0, .0068, D / 2, lid); box(red, .013, .0018, .040, 0, .0069, D / 2, lid);
+  for (const [x, z, k] of [[-.050, .018, 0], [.052, .022, 1], [-.048, .072, 2], [.047, .070, 3], [-.030, .046, 4]]) box(sprinkles[k], .010, .0012, .0032, x, .0058, z, lid, 0, k * 1.3);
+  // sprinkles and little crosses drift up while you heal
+  const fx = new THREE.Group(); fx.userData.eqFx = true; g.add(fx); fx.visible = false;
+  const bits = [];
+  for (let i = 0; i < 12; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: [0xff6fae, 0xffffff, 0x6dff9a, 0xffe23d][i % 4], transparent: true, opacity: .9, depthWrite: false });
+    const m = new THREE.Group(); fx.add(m);
+    box(mat, .010, .0032, .0032, 0, 0, 0, m); if (i % 4 === 2) box(mat, .0032, .010, .0032, 0, 0, 0, m);
+    bits.push({ m, mat, ph: i / 12, x: ((i * 5) % 12 - 5.5) * .010, z: ((i * 7) % 12 - 5.5) * .006 });
+  }
+  let bites = 0;
+  const faceYou = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(.82, .26, .51).normalize());   // ring-side to the camera while it is held up
+  g._healFx = (k, t = 0) => {
+    fx.visible = k > .01;
+    if (!k && !t) { bites = 0; stage(0); eaten.position.set(0, -.004, .021); eaten.rotation.set(0, 0, 0); eaten.scale.setScalar(1); eaten.visible = true; return; }
+    for (const b of bits) {
+      const u = (t * 2.4 + b.ph) % 1;
+      b.m.position.set(b.x, .010 + u * .085, b.z); b.m.rotation.set(u * 3, u * 4 + b.ph * 6, 0); b.mat.opacity = k * Math.sin(Math.PI * u) * .95;
+    }
+    const up = _eqSm((t - .18) / .22);                                               // out of the box and up to your mouth
+    eaten.position.set(-.022 * up, -.004 + .088 * up, .021 - .020 * up);
+    eaten.quaternion.identity().slerp(faceYou, up); eaten.scale.setScalar(1 + .35 * up);
+    const n = (t > .46) + (t > .60) + (t > .74);
+    if (n > bites) { try { _useSound('crunch'); } catch (e) {} }
+    bites = n; stage(Math.min(3, n));
+    eaten.visible = t < .82;
+  };
+  g._donut = eaten;
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  g._greebled = true; g._handDetailed = true;
+  g.rotation.set(.42, -.18, 0);
+  g.position.set(.09, -.13, -.25);
+  return g;
+}
+
+// 🕷️ Grapple Hook -> a clockwork spider that rides your hand: gunmetal shell, brass joints, amber eyes, and a spinneret that fires a web.
+function buildWebSpider() {
+  const g = new THREE.Group();
+  const shell = lpSteel(0x2b2f36, .34, .74), dark = lpSteel(0x15171b, .44, .66), brass = lpSteel(0xd9a62e, .24, .84), steel = lpSteel(0xaeb5bd, .28, .80);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffb21a, toneMapped: false }), silk = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, toneMapped: false });
+  const gem = (mat, r, x, y, z, sx = 1, sy = 1, sz = 1, parent = g) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); parent.add(m); return m; };
+  const flatGem = m => { m.material.flatShading = true; return m; };
+  // abdomen at the back, banded in brass, with a wound spool showing on top
+  const abdomen = new THREE.Group(); abdomen.position.set(0, .012, .046); g.add(abdomen);
+  flatGem(gem(shell, .036, 0, 0, 0, .96, .82, 1.18, abdomen));
+  for (const [z, r] of [[-.016, .0335], [.014, .0325]]) { const band = new THREE.Mesh(new THREE.TorusGeometry(r, .0030, 4, 14), brass); band.position.z = z; band.scale.y = .84; abdomen.add(band); }
+  const spool = new THREE.Group(); spool.position.set(0, .029, -.001); abdomen.add(spool);
+  gpCyl(spool, silk, .0095, .0095, .020, 10, 0, 0, 0, 0, Math.PI / 2);
+  for (const s of [-1, 1]) gpCyl(spool, brass, .0130, .0130, .003, 8, s * .0115, 0, 0, 0, Math.PI / 2);
+  // head, eyes, fangs
+  flatGem(gem(shell, .026, 0, .004, -.008, 1.05, .80, 1.05));
+  gpBox(g, brass, .026, .004, .030, 0, .026, -.010, .10);
+  for (const [x, y, r] of [[-.0095, .012, .0062], [.0095, .012, .0062], [-.019, .006, .0038], [.019, .006, .0038], [-.005, .0205, .0030], [.005, .0205, .0030]]) {
+    gem(eyeMat, r, x, y, -.032 + Math.abs(x) * .22);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.08, r * .24, 4, 8), brass); rim.position.set(x, y, -.0318 + Math.abs(x) * .22); g.add(rim);
+  }
+  for (const s of [-1, 1]) { gpBox(g, steel, .005, .013, .006, s * .008, -.008, -.034, .35, 0, s * .25); gpCyl(g, steel, .0001, .0026, .013, 5, s * .0058, -.018, -.039, -2.5); }
+  // the spinneret that does the shooting
+  gpCyl(g, brass, .0082, .0100, .018, 8, 0, -.004, -.042);
+  gpCyl(g, steel, .0056, .0056, .012, 8, 0, -.004, -.055);
+  gpCyl(g, silk, .0030, .0030, .004, 8, 0, -.004, -.062);
+  // eight jointed legs: two reach forward, the rest curl down round your hand
+  const legs = [];
+  const limb = (parent, from, to, thick, mat) => {
+    const d = to.clone().sub(from), m = new THREE.Mesh(new THREE.CylinderGeometry(thick * .72, thick, d.length(), 5), mat);
+    m.position.copy(from).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); parent.add(m); return m;
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const plan = [                                                                    // right-hand side: hip, knee, ankle, claw
+    [V(.018, .000, -.022), V(.050, .030, -.046), V(.052, .012, -.086), V(.040, -.010, -.100)],
+    [V(.022, .000, -.008), V(.062, .032, -.018), V(.074, -.012, -.030), V(.060, -.038, -.036)],
+    [V(.022, .000,  .006), V(.060, .026,  .018), V(.064, -.026,  .026), V(.034, -.056,  .030)],
+    [V(.020, .002,  .018), V(.050, .028,  .050), V(.050, -.020,  .070), V(.024, -.050,  .072)],
+  ];
+  plan.forEach((pts, i) => [-1, 1].forEach(s => {
+    const hip = pts[0].clone(); hip.x *= s;
+    const leg = new THREE.Group(); leg.position.copy(hip); g.add(leg);
+    const p = pts.map(v => V(v.x * s, v.y, v.z).sub(hip));
+    limb(leg, p[0], p[1], .0052, shell); limb(leg, p[1], p[2], .0044, dark); limb(leg, p[2], p[3], .0032, steel);
+    gem(brass, .0062, p[0].x, p[0].y, p[0].z, 1, 1, 1, leg); gem(brass, .0060, p[1].x, p[1].y, p[1].z, 1, 1, 1, leg); gem(brass, .0044, p[2].x, p[2].y, p[2].z, 1, 1, 1, leg);
+    legs.push({ leg, s, i });
+  }));
+  let kick = 0, last = 0;
+  g._webShot = () => { kick = 1; };
+  const pose = (dt, now) => {
+    kick = Math.max(0, kick - dt * 3.4);
+    for (const L of legs) {
+      const idle = Math.sin(now * 2.2 + L.i * 1.7 + (L.s > 0 ? 0 : 2.4)), twitch = Math.max(0, Math.sin(now * .9 + L.i * 2.3 + L.s) - .93) * 5;
+      L.leg.rotation.z = L.s * (idle * .035 + twitch * .12 + (L.i === 0 ? kick * .55 : -kick * .12));
+      L.leg.rotation.x = L.i === 0 ? -kick * .5 : 0;
+    }
+    abdomen.scale.setScalar(.86 * (1 + .018 * Math.sin(now * 3) - .10 * Math.sin(Math.PI * Math.min(1, kick))));
+    spool.rotation.x += dt * (kick * 40);
+    eyeMat.color.setHex(kick > .05 ? 0xfff2b0 : (Math.sin(now * 1.3) > .985 ? 0x6a4208 : 0xffb21a));
+  };
+  g._tick = (dt, now, assembling) => { if (!assembling) pose(dt, now); last = now; };
+  g._calm = () => { kick = 0; for (const L of legs) L.leg.rotation.set(0, 0, 0); abdomen.scale.setScalar(.86); };
+  g._spiderPose = pose;
+  for (const c of g.children) { c.position.multiplyScalar(.86); c.scale.multiplyScalar(.86); }      // sized to sit on a hand
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  g._greebled = true; g._handDetailed = true;
+  g.position.set(.11, -.115, -.215);
+  return g;
+}
+// The web it fires: a sticky line (three strands twisting round each other, tied across) and a splat of spokes and rings where it lands.
+function spawnWebShot(from, to) {
+  const d = to.clone().sub(from), len = d.length();
+  if (len < .05) return;
+  const dir = d.clone().multiplyScalar(1 / len);
+  const side = new THREE.Vector3(0, 1, 0).cross(dir); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize();
+  const up = dir.clone().cross(side).normalize();
+  const line = [], splat = [];
+  const strands = [0, 1, 2].map(k => {
+    const pts = [];
+    for (let i = 0; i <= 26; i++) {
+      const t = i / 26, a = t * len * 2.2 + k * Math.PI * 2 / 3, r = .05 * Math.sin(Math.PI * t);
+      pts.push(from.clone().addScaledVector(dir, len * t).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r));
+    }
+    return pts;
+  });
+  for (const pts of strands) for (let i = 0; i < pts.length - 1; i++) line.push(pts[i], pts[i + 1]);
+  for (let i = 3; i < 26; i += 3) line.push(strands[0][i], strands[1][i], strands[1][i], strands[2][i]);
+  // the splat faces back down the line, a little short of the surface
+  const hub = to.clone().addScaledVector(dir, -.06), spokes = 11;
+  const tip = (i, r) => { const a = i / spokes * Math.PI * 2 + Math.sin(i * 7.3) * .12; return hub.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r); };
+  for (let i = 0; i < spokes; i++) {
+    splat.push(hub, tip(i, .55 + .18 * Math.sin(i * 3.7)));
+    for (const r of [.14, .26, .40]) { const a = tip(i, r), b = tip(i + 1, r), mid = a.clone().add(b).multiplyScalar(.5).lerp(hub, .12); splat.push(a, mid, mid, b); }
+  }
+  const put = (pts, ms, fade) => {
+    const geo = new THREE.BufferGeometry().setFromPoints(pts), mat = new THREE.LineBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: .95, depthWrite: false });
+    const mesh = new THREE.LineSegments(geo, mat); mesh.name = 'webShot'; scene.add(mesh);
+    const born = Date.now();
+    const timer = setInterval(() => {
+      const age = Date.now() - born;
+      mat.opacity = .95 * Math.min(1, Math.max(0, (ms - age) / fade));
+      if (age >= ms) { clearInterval(timer); scene.remove(mesh); geo.dispose?.(); mat.dispose?.(); }
+    }, 40);
+  };
+  put(line, 900, 350);
+  put(splat, 2600, 900);
+}
+
 function buildScythe(glow = 0xff981c) {
   // 💀 A low-poly war scythe: a mechanical hub with a lit core, a long hooked blade with a burning inner edge, a second blade behind it,
   // a banded shaft with a bound grip and a pointed pommel.
@@ -70919,8 +71210,13 @@ function doGrappleHook(item) {
     return;
   }
 
-  spawnGrappleCable(origin.clone().addScaledVector(dir, 0.35), target);
-  spawnAbilityAOEFX(target.clone(), hitEnemy ? 0.85 : 0.55, 0x99eeff);
+  const spider = supportModels[SUPPORT_ITEMS.findIndex(s => s.id === 'grapple_hook')];
+  if (spider && spider._webShot) {                                       // the Spider skin fires a web from its spinneret instead of a cable
+    spider._webShot();
+    spider.updateWorldMatrix(true, false);
+    spawnWebShot(spider.localToWorld(new THREE.Vector3(0, -0.0035, -0.055)), target);
+  } else spawnGrappleCable(origin.clone().addScaledVector(dir, 0.35), target);
+  spawnAbilityAOEFX(target.clone(), hitEnemy ? 0.85 : 0.55, spider && spider._webShot ? 0xf2f7ff : 0x99eeff);
   playSoundEvent('air_launch', { volume: 0.95, minGap: 80 });
 
   startPlayerGrappleRide(target, dir, hitEnemy ? 'enemy' : (surfaceHit?.kind || 'wall'));
@@ -74804,6 +75100,7 @@ const GEN2_MODEL_SKIN_IDS = new Set([
   'akimbo_apex', 'railgun_oblivion', 'railgun_crimson_protocol', 'machine_pistol_money_gun', 'sawed_off_baguette', 'freeze_gun_lava_lamp', 'cycler_smartphone',   // (no skin is free: server.js GEN2_RARE / LEGENDARY / GOOD_SKIN_IDS)
 ]);
 const GEN2_MELEE_MODEL_SKIN_IDS = new Set([
+  'combat_axe_stop_sign',
   'combat_axe_guillotine','knife_mirror_dimension',
   'sledge_foundry',
   'scythe_soul_harvester',
@@ -74814,6 +75111,7 @@ const GEN2_MELEE_MODEL_SKIN_IDS = new Set([
 ]);
 // 🎬 Utility skins that make an entrance come out of Gen 2 too (no skin is free).
 const GEN2_SUPPORT_MODEL_SKIN_IDS = new Set(['frag_stopwatch', 'black_hole_sputnik', 'frag_spider','freeze_ray_absolute_zero']);
+GEN2_SUPPORT_MODEL_SKIN_IDS.add('medkit_donuts').add('grapple_spider');   // Emergency Donuts and the web-shooting Spider
 GEN2_SUPPORT_MODEL_SKIN_IDS.add('moon_mine_eclipse');   // (no skin is free: server.js GEN2_LEGENDARY_SKIN_IDS)
 // 🧟 Earned, never bought or pulled: the server hands this over the first time you call for the way out of the Zombie Tower
 // (socket 'zombieTowerWin', mirrored by ZOMBIE_TOWER_SKIN_IDS in server.js). It is in no case and no bundle.
@@ -77563,9 +77861,14 @@ const MELEE_MODEL_SKINS = [
     sw:['#202731','#d6e3eb','#58efff'],build:buildMirrorDimension,
     blurb:'An inverse pair. Inspect to orbit the unseen mirror, exchange sides, and reconstruct in reversed colors.',
     equip:'build',equipMs:650,equipSfx:['warp','chime']},
-  {id:'scythe_soul_harvester',melee:'scythe',name:'Soul Harvester',rarity:'rare',raw:true,
-    sw:['#34374a','#84d8e9','#d2fcff'],build:buildSoulHarvester,
-    blurb:'A translucent crescent that leaves spectral afterimages when you move, dash or swing.'},
+  {id:'scythe_soul_harvester',melee:'scythe',name:'Soul Harvester',rarity:'mythic',raw:true,
+    hands:true,sw:['#23242f','#3fd8ff','#dfffff'],build:buildSoulHarvester,
+    blurb:'The blade is not attached. It floats off the haft in cold light while souls circle it and pale motes lift away, and it leaves afterimages when you move or swing.',
+    equip:'warp',equipMs:900,equipSfx:['warp','chime']},
+  {id:'combat_axe_stop_sign',melee:'combat_axe',name:'STOP Sign',rarity:'basic',raw:true,hands:true,
+    sw:['#c81e24','#f2f3f5','#9aa1a8'],build:buildStopSignAxe,
+    blurb:'A street sign pulled up post and all. The top edge has been ground sharp.',
+    equip:'flip',equipMs:850,equipSfx:['whoosh','clink']},
   {id:'katana_event_horizon',melee:'katana',name:'Event Horizon',rarity:'rare',raw:true,
     sw:['#171124','#a879ff','#e8ecff'],build:buildEventHorizonKatana,
     blurb:'A dark blade full of drifting stars. Every deflect flashes violet at impact.'},
@@ -78183,6 +78486,12 @@ const SUPPORT_MODEL_SKINS = [
     blurb: 'Tissue paper, a bow, a handle. Do not open it; press the button.' },
   { id: 'grapple_fishing_rod', support: 'grapple_hook', name: 'Fishing Rod',   rarity: 'good', sw: ['#23282e', '#8a1c2a'], build: buildFishingRod,   // (it was the Lever Rifle's; a rod and reel is a grapple)
     blurb: 'Cast it at a wall and reel yourself in. There is a float on the line.' },
+  { id: 'medkit_donuts', support: 'medkit', name: 'Emergency Donuts', rarity: 'basic', raw: true, hands: true, sw: ['#f29ac0', '#d9974a', '#d3232c'], build: buildDonutBox,
+    blurb: 'A box of healing donuts. Open the lid, take one, three bites. Heals exactly like the Medkit.',
+    equip: 'build', equipMs: 800, equipSfx: ['clink', 'ding'] },
+  { id: 'grapple_spider', support: 'grapple_hook', name: 'Spider', rarity: 'legendary', raw: true, hands: true, sw: ['#2b2f36', '#d9a62e', '#f4f8ff'], build: buildWebSpider,
+    blurb: 'A clockwork spider rides your hand. It shoots a real web: a twisting line, and a sticky splat where it lands.',
+    equip: 'unfold', equipMs: 900, equipSfx: ['fold', 'click'] },
   { id: 'moon_mine_eclipse', support: 'moon_mine', name: 'Eclipse Engine', rarity: 'legendary', sw: ['#8c9096', '#ff2030'], build: buildEclipseEngine,
     blurb: 'A little cratered moon cut into six crust plates over a red core. Thrown, it grows three legs, the plates slide apart, two orbital rings unfold and turn against each other, then line up as the core goes black and a crimson corona rises: a miniature solar eclipse. It goes off as the Moon Mine does. Inspect: Totality.',
     equip: 'unfold', equipMs: 950, equipSfx: ['fold', 'click'] },
