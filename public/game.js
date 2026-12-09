@@ -981,6 +981,24 @@ const WEAPONS = [
     auto: true, pellets: 1, spread: 0.012, adsZoom: 50, bulletSpeed: 140, bulletSpeedMult: 0.4348, noReload: false,   // (every round flies 2.3x its listed speed, so this one is slowed to fly its own 140)
     bulletColor: 0xa6e85a, bulletSize: 0.045, thornburst: { hits: 4, ms: 3000, bonus: 40 },
     recoil: { up: 0.012, side: 0.008, climb: 0.20, max: 2.2, recover: 8, adsMult: 0.55 } },
+  // 🌀 RIFTMAKER: its bolt tears a rift open in the air (8 m out, or just short of a wall). A later shot of yours through a rift flies 2.2x as fast and hits for 1.75x.
+  { id: 'riftmaker', name: 'Riftmaker', type: 'Experimental', slot: 'primary', playerOnly: true,
+    mag: 24, reserve: 72, damage: 34, fireRate: 250, reloadTime: 2200, headshotMult: 1.5,
+    auto: true, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 60, bulletSpeedMult: 0.4348, noReload: false,
+    bulletColor: 0xc46bff, bulletSize: 0.14, flightMs: 2400, rift: { at: 8, ms: 5000, radius: 0.9, max: 3, speed: 2.2, damage: 1.75 },
+    recoil: { up: 0.012, side: 0.006, climb: 0.18, max: 1.8, recover: 8, adsMult: 0.55 } },
+  // 〰️ RESONATOR: a wave that grows as it goes, passes through people, bounces off walls three times (0.7x each bounce) and dies about 27 m out.
+  { id: 'resonator', name: 'Resonator', type: 'Experimental', slot: 'primary', playerOnly: true,
+    mag: 12, reserve: 48, damage: 55, fireRate: 500, reloadTime: 2000, headshotMult: 1,
+    auto: true, pellets: 1, spread: 0, adsZoom: 55, bulletSpeed: 32, bulletSpeedMult: 0.4348, noReload: false,
+    bulletColor: 0x53ffd8, bulletSize: 0.25, flightMs: 850, bounce: { maxBounces: 3, speedMult: 1 }, pierce: { extra: 99, keep: 1 }, wave: { grow: 1.25, keep: 0.7 },
+    recoil: { up: 0.02, side: 0.008, climb: 0.12, max: 1.6, recover: 7, adsMult: 0.55 } },
+  // 👥 AFTERIMAGE: every shot happens again half a second later, from the same spot along the same line.
+  { id: 'afterimage', name: 'Afterimage', type: 'Secondary', slot: 'secondary', playerOnly: true,
+    mag: 12, reserve: 48, damage: 28, fireRate: 240, reloadTime: 1500, headshotMult: 1.5,
+    auto: false, pellets: 1, spread: 0.006, adsZoom: 55, bulletSpeed: 110, bulletSpeedMult: 0.4348, noReload: false,
+    bulletColor: 0x9fd8ff, bulletSize: 0.07, echo: { ms: 500 },
+    recoil: { up: 0.016, side: 0.007, climb: 0.15, max: 1.6, recover: 9, adsMult: 0.55 } },
   { id: 'm4_commando', name: 'M4 Commando', type: 'AR', slot: 'primary',
     // 🎖️ Mobile precision: the AK20's lighter, quicker-handling cousin. 28 a shot at 10 a second is 280 DPS (the AK20's 241), a 24-round magazine,
     // and you carry it 5% faster (moveMult: only while it is in your hands). Bullets fly dead straight, like the AK20's.
@@ -1134,7 +1152,7 @@ Object.assign(WEAPON_FALLOFF, {
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
   ak20: FALLOFF_AR, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR,
   freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR,
-  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
+  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_SIDEARM, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
   xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
@@ -1752,7 +1770,7 @@ const WEAPON_COSTS = {
   asmg9:320,
   rad_pulse:600,
   // Primaries — ARs / SMGs
-  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, mosquito: 300, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
+  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, mosquito: 300, riftmaker: 900, resonator: 280, afterimage: 220, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
   // Primaries — Shotguns
   sg8: 220,
   // Primaries — Snipers / Marksman
@@ -4335,6 +4353,9 @@ function weaponAudioProfile(id, baseWeapon) {
   if (lowerId === 'phantom')        return { kind:'pfft', vol:0.24, dur:0.07, f1:900, f2:300 };
   if (lowerId === 'warden')         return { kind:'auto_blast_heavy', vol:0.29, dur:0.10, f1:240, f2:85, action:'water_belt', tail:0.30 };
   if (lowerId === 'ironclad')       return { kind:'pistol', vol:0.46, dur:0.15, f1:420, f2:90, action:'revolver' };
+  if (lowerId === 'riftmaker')      return { kind:'energy', vol:0.32, dur:0.14, f1:260, f2:880 };
+  if (lowerId === 'resonator')      return { kind:'energy', vol:0.42, dur:0.28, f1:190, f2:85 };
+  if (lowerId === 'afterimage')     return { kind:'pistol', vol:0.34, dur:0.09, f1:620, f2:180 };
   if (lowerId === 'corkscrew')      return { kind:'energy', vol:0.30, dur:0.13, f1:420, f2:1040 };
   if (lowerId === 'thorncaster')    return { kind:'pop', vol:0.30, dur:0.08, f1:960, f2:300 };
   if (lowerId === 'gravity_cannon') return { kind:'energy', vol:0.40, dur:0.30, f1:420, f2:130 };
@@ -48852,6 +48873,9 @@ const weaponModels = [
   buildVoltArc(),  // volt_arc
   buildCorkscrew(),  // corkscrew
   buildThorncaster(),  // thorncaster
+  buildRiftmaker(),  // riftmaker
+  buildResonator(),  // resonator
+  buildAfterimage(),  // afterimage
   buildM4Commando(),  // m4_commando
   buildM12Default(),  // m12
   buildMMGDefault(),  // mmg
@@ -49013,6 +49037,31 @@ function lpNamed(g, id) { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = 
 function lpBipod(r, y, z, drop) {
   r.box(r.M.dark, 0.020, 0.012, 0.016, 0, y, z);
   for (const s of [-1, 1]) { r.box(r.M.steel, 0.0056, drop, 0.0056, s * 0.019, y - drop * 0.46, z - 0.006, 0.16, 0, s * 0.30); r.box(r.M.pale, 0.013, 0.006, 0.018, s * 0.032, y - drop * 0.93, z - 0.014); }
+}
+function buildRiftmaker() {
+  // 🌀 a violet rifle with two spinning rings round the muzzle, where the rift is torn
+  const r = lpRifle({ nose: -0.205, muzzle: -0.300, body: 0x2b1e46, panel: 0x5b3f8f, accent: 0xc46bff, mag: 'box', stock: 'frame', shroud: 'bars' });
+  const glow = new THREE.MeshBasicMaterial({ color: 0xd68bff });
+  const rings = [[0.030, -0.312], [0.021, -0.338]].map(([rad, z]) => { const m = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.0042, 5, 7), glow); m.position.set(0, 0.008, z); r.g.add(m); return m; });
+  for (const s of [-1, 1]) r.box(r.M.dark, 0.006, 0.008, 0.080, s * 0.030, 0.008, -0.286);
+  r.g._tick = (dt) => { rings[0].rotation.z += dt * 2.4; rings[1].rotation.z -= dt * 3.6; };
+  r.g._calm = () => { rings[0].rotation.z = rings[1].rotation.z = 0; };
+  return lpNamed(r.g, 'riftmaker');
+}
+function buildResonator() {
+  // 〰️ a teal emitter: three rings widening into a horn
+  const r = lpRifle({ nose: -0.190, muzzle: -0.262, body: 0x173b38, panel: 0x3d756c, accent: 0x53ffd8, mag: 'box', stock: 'solid', shroud: 'slots', fat: 0.010 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x53ffd8 });
+  [[0.022, -0.270], [0.032, -0.290], [0.043, -0.312]].forEach(([rad, z], i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.0048, 5, 16), i === 2 ? glow : r.M.mid); m.position.set(0, 0.008, z); r.g.add(m); });
+  for (const s of [-1, 1]) r.box(r.M.dark, 0.006, 0.006, 0.066, s * 0.028, 0.008, -0.290, 0, s * 0.22, 0);
+  return lpNamed(r.g, 'resonator');
+}
+function buildAfterimage() {
+  // 👥 a pale pistol with a see-through copy of its own muzzle slung underneath
+  const k = lpPistol({ len: 0.180, slide: 0xcfe6ff, frame: 0x24304a, accent: 0x5b9bff });
+  const ghost = new THREE.MeshBasicMaterial({ color: 0x7fb4ff, transparent: true, opacity: 0.42, depthWrite: false });
+  k.box(ghost, 0.024, 0.018, 0.092, 0, -0.026, -0.098); k.rod(ghost, 0.0068, -0.158, -0.140, -0.024);
+  return lpNamed(k.g, 'afterimage');
 }
 function buildGunVanguard() {
   // the standard assault rifle: slate blue, a curved magazine, a flash hider and a vented handguard
@@ -58328,7 +58377,7 @@ const PROJECTILE_KIND_BY_ID = {
   grenade_launcher:'grenade', firework_launcher:'grenade', mortar_rifle:'grenade',
   nebula_mortar:'grenade', pinball_launcher:'grenade', shockwave_launcher:'grenade',
   storm_cannon:'grenade', gravity_launcher:'grenade', potato_cannon:'grenade',
-  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn', corkscrew:'corkscrew', mosquito:'mosquito',
+  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn', riftmaker:'energy', resonator:'wave', corkscrew:'corkscrew', mosquito:'mosquito',
   crossbow:'bolt', boombow:'bolt', boombow_ab:'bolt', boombow_c1:'bolt', dart_gun:'bolt', harpoon_gun:'bolt',
   slingshot:'stone', air_rifle:'bullet',
   // These five used to share the generic 'solid' ball, so a thrown knife flew
@@ -60034,6 +60083,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
     case 'energy_beam': return _buildEnergyBeam(color, r);
     case 'gravity_sphere': return _buildGravitySphere(color, r);
     case 'thorn': return _buildThorn(color, r);
+    case 'wave': return _buildWaveShot(color, r);
     case 'corkscrew': return _buildCorkscrewShot(color, r);
     case 'mosquito': return _buildMosquitoShot(color, r);
     case 'beam':    return _buildBeamShot(color, r);
@@ -63183,6 +63233,7 @@ const EQUIP_MS = {
   // newer primaries. All but the compact SMG and the carbine keep the 800 ms they were already getting from the default.
   mmg: 540, m4_commando: 700, harpoon_gun: 800, energy_rifle: 800, gravity_cannon: 800, mosquito: 800, volt_arc: 800,
   corkscrew: 800, thorncaster: 800, m12: 800, rad_pulse: 800,
+  riftmaker: 850, resonator: 850, afterimage: 340,
   chain_gun: 1200, javelin_launcher: 1200, mortar_rifle: 1250, amr: 1300, minigun: 1500,
   // melees: small blades are nearly instant, a big weapon is a hoist
   fists: 100, knife: 120, baguette: 130, katana: 170, sabre: 170, spear: 220, bat: 220,
@@ -70244,6 +70295,7 @@ function tryShoot() {
         ? PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)]
         : (forcedShot?.bulletColor ?? ab?.bulletColor ?? wStats.bulletColor);
       spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, forcedShot?.bulletSize ?? wStats.bulletSize, shotWeaponId);
+      if (wStats.echo) _queueEcho(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, wStats.bulletSize, shotWeaponId, {}, wStats.echo.ms);
     }
   }
 }
@@ -72479,6 +72531,7 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
 const HAND_PLACES = {
+  riftmaker: { front: [-0.004, -0.032, -0.150] },  resonator: { front: [-0.004, -0.036, -0.138] },
   vanguard: { front: [-0.004, -0.032, -0.150] },  sentinel: { front: [-0.004, -0.032, -0.168] },  enforcer: { front: [-0.004, -0.034, -0.145] },
   warden:   { front: [-0.004, -0.034, -0.178] },  longbow:  { front: [-0.004, -0.032, -0.172] },  spectre:  { front: [-0.004, -0.032, -0.120] },
   outlaw:   { front: [-0.004, -0.022, -0.155] },  breach:   { front: [-0.004, -0.036, -0.165] },
@@ -78541,6 +78594,8 @@ const INSPECT_EXACT = {
   gravity_cannon: INSPECT_LIBRARY.energy_tune,
   thorncaster: INSPECT_LIBRARY.energy_tune,
   corkscrew: INSPECT_LIBRARY.energy_tune,
+  riftmaker: INSPECT_LIBRARY.energy_tune,
+  resonator: INSPECT_LIBRARY.energy_tune,
   volt_arc: INSPECT_LIBRARY.energy_tune,
   mosquito: INSPECT_LIBRARY.energy_tune,
   arc_rifle: INSPECT_LIBRARY.energy_tune,
@@ -79665,6 +79720,9 @@ const _MAG_STYLES = {
   guardian:   { out: .31, in: .57, rx: .20, rz: .20, cant: .10, fetch: -.18, side: -.06, fin: 'slide', seat: 'press' },
   sidewinder: { out: .27, in: .52, rx: .28, rz: .26, cant: .40, fetch: -.28, side: -.07, fin: 'release', seat: 'slap', hr: .5 },
   phantom:    { out: .25, in: .50, rx: .10, rz: .46, cant: .16, fetch: -.16, side: -.05, fin: 'check', seat: 'rock', t0: .07 },
+  riftmaker:  { out: .30, in: .58, rx: .24, rz: .26, cant: .30, fetch: -.23, side: -.08, fin: 'rack', seat: 'press' },
+  resonator:  { out: .32, in: .60, rx: .36, rz: .14, cant: -.16, fetch: -.24, side: -.09, fin: 'slap', seat: 'slap' },
+  afterimage: { out: .28, in: .52, rx: .18, rz: .24, cant: .22, fetch: -.20, side: -.06, fin: 'slide', seat: 'press' },
   // Raptor: a hard cant and a palm slap, over in a moment
   raptor:  { out: .22, in: .45, rx: .16, rz: .18, cant: .55, lift: .01, fetch: -.17, side: -.08, fin: 'slap', seat: 'slap', t0: .06, hr: .5 },
   // Bulldog: the magazine is back by the shoulder, so the muzzle stays up and the long reach ends on the charging handle
@@ -79812,9 +79870,9 @@ function _bakeReloadPostures(T) {
   };
   const OF = {};
   const GROUPS = {
-    pistol: 'guardian sidewinder phantom tempest pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
+    pistol: 'afterimage guardian sidewinder phantom tempest pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
     smg: 'spectre raptor vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
-    rifle: 'vanguard enforcer bulldog ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle',
+    rifle: 'vanguard enforcer bulldog ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle riftmaker resonator',
     lmg: 'warden rpd mg42 minigun chain_gun gau19 m134 mk44',
     sniper: 'sentinel longbow srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
     shotgun: 'outlaw breach sg8 shorty sawed_off boomstick dart_gun',
@@ -84329,9 +84387,76 @@ function _beamBounce(b, normal, pt, spec) {
   b._beamHit = null; b._beamN = (b._beamN || 0) + 1;                                 // a rebound is a fresh pass
 }
 const _BEAM_Y = new THREE.Vector3(0, 1, 0);
+// 🌀 RIFTS (Riftmaker): holes a bolt leaves in the air. Everybody's client runs the same rule on the same bolts, so all see the same rifts; each only speeds up its owner's.
+const _rifts = [], _riftGeo = new THREE.TorusGeometry(1, 0.07, 6, 18), _riftCore = new THREE.CircleGeometry(0.93, 18);
+const _riftRingMat = new THREE.MeshBasicMaterial({ color: 0xd68bff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+const _riftCoreMat = new THREE.MeshBasicMaterial({ color: 0x6a1fd0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+function _riftOpen(b, spec, at) {
+  const owner = b.isOwn ? 'me' : b.ownerId, now = Date.now(), mesh = new THREE.Group();
+  mesh.add(new THREE.Mesh(_riftGeo, _riftRingMat), new THREE.Mesh(_riftCore, _riftCoreMat));
+  mesh.position.copy(at); mesh.quaternion.setFromUnitVectors(_RIFT_Z, b.dir); scene.add(mesh);
+  _rifts.push({ owner, pos: at.clone(), born: now, until: now + spec.ms, radius: spec.radius, mesh });
+  const mine = _rifts.filter(r => r.owner === owner);
+  if (mine.length > spec.max) mine[0].until = 0;                     // the oldest closes
+  b._riftOpened = true;
+}
+const _RIFT_Z = new THREE.Vector3(0, 0, 1), _riftA = new THREE.Vector3(), _riftB = new THREE.Vector3();
+function _updateRifts(now) {
+  for (let i = _rifts.length - 1; i >= 0; i--) {
+    const r = _rifts[i];
+    if (now >= r.until) { scene.remove(r.mesh); _rifts.splice(i, 1); continue; }
+    const size = r.radius * Math.min(1, (now - r.born) / 120, (r.until - now) / 300);
+    r.mesh.scale.setScalar(Math.max(0.01, size * (1 + 0.07 * Math.sin(now * 0.012))));
+    r.mesh.rotateZ(0.03);
+  }
+}
+// One frame of a Riftmaker bolt from `from` to where it is now: through a rift that was there before it was fired, or far enough out to open one.
+function _riftStep(b, spec, from) {
+  const to = b.mesh.position;
+  if (!b._boosted) {
+    const owner = b.isOwn ? 'me' : b.ownerId, seg = _riftB.copy(to).sub(from), len2 = seg.lengthSq() || 1e-9;
+    for (const r of _rifts) {
+      if (r.owner !== owner || r.born >= b.createdAt || r.until <= Date.now()) continue;
+      const t = Math.max(0, Math.min(1, _riftA.copy(r.pos).sub(from).dot(seg) / len2));
+      if (_riftA.copy(from).addScaledVector(seg, t).distanceTo(r.pos) > r.radius) continue;
+      b._boosted = true; b.speed *= spec.speed; b._pierceScale = spec.damage; b.mesh.scale.multiplyScalar(1.6);
+      spawnHitParticle(r.pos); playSoundEvent('emp_zap', { position: r.pos, volume: 0.3, minGap: 120 });
+      break;
+    }
+  }
+  if (!b._boosted && !b._riftOpened) {
+    const gone = Math.hypot(to.x - b.spawnX, to.y - b.spawnY, to.z - b.spawnZ);
+    if (gone >= spec.at) _riftOpen(b, spec, _riftA.set(b.spawnX, b.spawnY, b.spawnZ).lerp(to, spec.at / gone));
+  }
+}
+// 〰️ A WAVE (Resonator): a curved front that widens as it travels; what it can hit widens with it.
+function _buildWaveShot(color, r) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: color || 0x53ffd8, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  for (const [rad, z, tube] of [[1, 0, 0.07], [0.68, 0.22, 0.045], [0.36, 0.38, 0.03]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 5, 22), mat); m.position.z = z; g.add(m); }
+  g._waveMat = mat; g._alignToDir = false; g.scale.setScalar(r || 0.25);
+  return g;
+}
+function _waveStep(b, spec, now) {
+  if (b._waveR0 === undefined) b._waveR0 = b.size || 0.25;
+  const u = Math.min(1, (now - b.createdAt) / (b._flightMs || 850));
+  b.size = b._waveR0 + (spec.grow - b._waveR0) * u;
+  b.mesh.scale.setScalar(b.size);
+  b.mesh.quaternion.setFromUnitVectors(_RIFT_Z, b.dir);
+  if (b.mesh._waveMat) b.mesh._waveMat.opacity = 0.8 * (b._pierceScale || 1) * (1 - u * 0.6);
+}
+// 👥 AFTERIMAGE: the same shot again a moment later.
+function _queueEcho(origin, dir, id, isOwn, speed, color, size, weaponId, opts, ms) {
+  const from = origin.clone(), way = dir.clone(), epoch = matchEpoch, map = activeMapName;
+  setTimeout(() => {
+    if (matchEpoch !== epoch || activeMapName !== map) return;
+    spawnLocalBullet(from, way, `${id}_echo`, isOwn, speed, 0x4d6bff, size * 1.35, weaponId, { ...opts });
+    playWeaponSound(weaponId, { remote: true, position: from, volume: 0.55 });
+  }, ms);
+}
 function updateBullets(dt) {
   const now = Date.now();
-  _updateTrails(now); _updateGravFx(now); _updateThorns(now);
+  _updateTrails(now); _updateGravFx(now); _updateThorns(now); _updateRifts(now);
   _updateDonutPuffs(dt);
   _updateApexTrails(dt);
   _updateLegendEmbers(dt);
@@ -84378,6 +84503,9 @@ function updateBullets(dt) {
       b.mesh.rotation.y += b.mesh._spin.y * dt;
       b.mesh.rotation.z += b.mesh._spin.z * dt;
     }
+    if (b._riftSpec === undefined) { const sp = projectileWeaponSpec(b.weaponId); b._riftSpec = sp?.rift || null; b._wave = sp?.wave || null; }
+    if (b._riftSpec) _riftStep(b, b._riftSpec, _bulletPrevTrail.set(px0, py0, pz0));
+    if (b._wave) _waveStep(b, b._wave, now);
     _bpos.copy(b.mesh.position);
     if (b._grav === undefined) b._grav = projectileWeaponSpec(b.weaponId)?.gravSphere || null;
     if (b._grav) _gravPull(b, dt);                                                      // (the Gravity Cannon: it drags what is near it)
@@ -84661,6 +84789,8 @@ function updateBullets(dt) {
         if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
         if (b.weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.latch(b,wallHitPt);
         spawnHitParticle(wallHitPt);
+        // a Riftmaker bolt that meets a wall before it has opened its rift opens it just short of the wall
+        if (b._riftSpec && !b._boosted && !b._riftOpened && Math.hypot(wallHitPt.x - b.spawnX, wallHitPt.y - b.spawnY, wallHitPt.z - b.spawnZ) > 3) _riftOpen(b, b._riftSpec, wallHitPt.clone().addScaledVector(b.dir, -1));
         if (b._grav) { _gravBoom(b, wallHitPt.clone().addScaledVector(wallHitNormal, 0.3)); removeBullet(); continue; }   // (a Gravity Cannon sphere goes off on a surface)
         if(b.weaponId==='swap_gun'){
           if(b.isOwn&&window.PVP_SWAP_PORTALS?.place(wallHitPt,wallHitNormal,b.dir))paradoxEngineEvent('portal',b.skinLook?.skinId);
@@ -84714,6 +84844,7 @@ function updateBullets(dt) {
           // Initialize bounces remaining
           if (b.bouncesLeft == null) b.bouncesLeft = wSpec.bounce.maxBounces;
           b.bouncesLeft--;
+          if (b._wave) { b._pierceScale = (b._pierceScale || 1) * b._wave.keep; b._pierced = null; }   // weaker off every wall, and it may catch somebody again
           if (b._beamR) { b._beamHit = null; b._beamN = (b._beamN || 0) + 1; if (b._trailP) { _trailSeg(b, b._trailP, wallHitPt); b._trailP = null; } }   // (the Energy Rifle: a rebound is a fresh pass, and the trail turns with it)
           // Reflect off the surface that was actually hit: d' = d - 2(d.n)n.
           // This used to re-walk wallColliders to find the box and flip either X
@@ -84754,12 +84885,14 @@ function updateBullets(dt) {
       // Secondary 2D LOS check: catches bullets that arced OVER short walls (e.g. flamethrower's vertical spread)
       if (bestHit && !gatecrasherPiercesWalls(b.weaponId) && !hasLineOfSight(px0, pz0, bestHit.pos.x, bestHit.pos.z, py0, bestHit.pos.y)) {
         // There's a wall between the bullet origin and the target in 2D — reject the hit
+        if (b._wave) continue;                                                // (a wide wave rolls on past somebody tucked round a corner)
         spawnHitParticle(_bpos);
         removeBullet();
         continue;
       }
 
       if (bestHit) {
+        if (b._wave) bestHit.headshot = false;
         if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),bestHit.pos);
         _bpos.copy(bestHit.pos); // use actual contact point
         if (b.weaponId==='swap_gun') { window.PVP_TETHER_WEAPONS?.swap(b,bestHit);removeBullet();continue; }
@@ -88629,6 +88762,7 @@ socket.on('bulletFired', b => {
   opts.ownerId = b.ownerId;
   if (b.skin) opts.skinId = b.skin;
   spawnLocalBullet(origin, new THREE.Vector3(b.dx,b.dy,b.dz), b.id, false, w.bulletSpeed, w.bulletColor, w.bulletSize, b.weapon || w.id, opts);
+  if (w.echo) _queueEcho(origin, new THREE.Vector3(b.dx,b.dy,b.dz), b.id, false, w.bulletSpeed, w.bulletColor, w.bulletSize, w.id, opts, w.echo.ms);
 });
 socket.on('javelinFlight', data => {
   const index = javelins.findIndex(j => j.remote && j.id === data.id && j.epoch === matchEpoch && j.map === activeMapName);

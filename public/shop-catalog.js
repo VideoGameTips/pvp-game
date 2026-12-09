@@ -123,10 +123,10 @@
       corkscrew:11000,grapple_hook:12000,gunslinger:12000,energy_rifle:12500,chain_gun:14000,scythe:14000,
       minigun:16000,fission_disc:18000,freeze_gun:18000,mini_turret:18000,mosquito:20000,chain_hammer:22000,
       freeze_ray:24000,tempest:24000,thorncaster:24000,rad_pulse:28000,blink_pearl:32000,gravity_cannon:35000,
-      swap_gun:35000,railgun:42000,
+      swap_gun:35000,railgun:42000,afterimage:22000,resonator:28000,
     },
     p2w:{
-      continuum:60000,cyroclasm:60000,storm_bloom:90000,volt_arc:90000,black_hole_seed:150000,javelin_launcher:150000,
+      continuum:60000,cyroclasm:60000,storm_bloom:90000,volt_arc:90000,riftmaker:90000,black_hole_seed:150000,javelin_launcher:150000,
     },
   };
   for(const [tier,list] of Object.entries(ownerList))for(const [id,cost] of Object.entries(list)){tierById[id]=tier;weaponPrices[id]=cost;}
