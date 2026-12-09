@@ -1608,7 +1608,7 @@ const SUPPORT_ITEMS = [
   { id: 'thermite', name: 'Thermite Charge', type: 'Admin · Burn Zone', uses: 2, damage: 8, cooldown: 1000, bulletSpeed: 36, bulletColor: 0xff8822, bulletSize: 0.11, burnDps: 8, burnDur: 12000, burnRadius: 3.5, adminItem: true },
   { id: 'predator_uav', name: 'Predator UAV', type: 'Admin · Recon', uses: 1, cooldown: 2000, uavDur: 10000, adminItem: true },
   { id: 'care_package', name: 'Care Package', type: 'Admin · Random Drop', uses: 1, cooldown: 1500, adminItem: true },
-  { id: 'tac_nuke', name: 'Tactical Nuke', type: 'Admin · End the Match', uses: 1, damage: 500, cooldown: 3000, nukeRadius: 25, nukeEverywhere: true, nukeDelay: 5000, adminItem: true },   // (nukeEverywhere: the blast has no radius; nukeRadius only ranks it)
+  { id: 'tac_nuke', name: 'Tactical Nuke', type: 'Admin · Nuclear Strike', uses: 1, damage: 500, cooldown: 3000, nukeRadius: 25, nukeDelay: 5000, adminItem: true },   // (nukeRadius: dead inside it; farther out is radiation and half a flashbang. server.js mirrors it)
   { id: 'satchel', name: 'Satchel Charge', type: 'Remote Explosive', uses: 3, damage: 140, radius: 6, cooldown: 900, playerOnly: true,   // three charges, three out at a time (it was five, then two; server.js holds the same cap)
     ability: { name: 'Detonate', type: 'satchel_detonate', cd: 0 } },
   // The Freeze Ray used to be a secondary. It is a utility now: one shot (32 m), a hit freezes them for 3 s (server: freezeRayHit),
@@ -71342,7 +71342,7 @@ function detonateSatchels() {
 }
 
 socket.on('tacNuke', data => {                                            // somebody else's Tactical Nuke: the warning and the cloud (the hits come from them)
-  if (!inLobby && data && Number.isFinite(data.x) && Number.isFinite(data.z)) warnTacNuke(data.x, data.z, Number(data.delay) || 5000);
+  if (!inLobby && data && Number.isFinite(data.x) && Number.isFinite(data.z)) warnTacNuke(data.x, data.z, Number(data.delay) || 5000, 0, data.ownerId);
 });
 socket.on('satchelEvent', data => {
   if (!gameStarted || !data || data.ownerId === myId) return;
@@ -86057,60 +86057,117 @@ function dropCarePackage(item) {
   showAnnouncement('📦 CARE PACKAGE', 'Walk to the box for a random buff', '#88ff88', 1400);
 }
 function dropTacNuke(item) {
-  // The blast reaches everywhere, so where it lands is only where you watch it from: where you are looking, but never so close that you are standing in the cloud
+  // It lands where you are looking (that decides who is caught in it), kept inside the map. Aim at the sky and it goes a fair way ahead.
   const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
-  const reach = fwd.y < -0.02 ? -camera.position.y / fwd.y : 70;
-  const flat = Math.hypot(fwd.x, fwd.z) || 1, away = Math.max(45, Math.min(70, reach));
-  const tx = camera.position.x + fwd.x / flat * away;
-  const tz = camera.position.z + fwd.z / flat * away;
+  const flat = Math.hypot(fwd.x, fwd.z) || 1;
+  const away = fwd.y < -0.02 ? Math.max(12, Math.min(90, camera.position.y * flat / -fwd.y)) : 45;
+  const bounds = getMapBoundsRect(), inMap = (v, half) => Math.max(-half, Math.min(half, v));
+  const tx = inMap(camera.position.x + fwd.x / flat * away, bounds.halfX);
+  const tz = inMap(camera.position.z + fwd.z / flat * away, bounds.halfZ);
   const delay = item.nukeDelay || 5000;
   warnTacNuke(tx, tz, delay, item.damage || 500);
   if (!inLobby) socket.emit('tacNuke', { x: tx, z: tz, delay });           // everybody in the match sees it coming, and sees it go up
 }
-// The marker, the warning and the countdown. `damage` is only given on the screen of whoever dropped it: that one deals the hits.
-function warnTacNuke(x, z, delay, damage = 0) {
-  const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6, 48), new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+// The marker (its ring is the kill zone), the warning and the countdown. `damage` is only given on the screen of whoever dropped it: that one deals the hits.
+function warnTacNuke(x, z, delay, damage = 0, ownerId = myId) {
+  const radius = SUPPORT_ITEMS.find(s => s.id === 'tac_nuke')?.nukeRadius || 25;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.9, radius, 96), new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
   ring.rotation.x = -Math.PI/2; ring.position.set(x, 0.05, z);
   scene.add(ring);
-  orbitalMarkers.push({ mesh: ring, x, z, fireAt: Date.now() + delay, damage, radius: 6, nuke: true });
-  showAnnouncement('☢️ TACTICAL NUKE INBOUND', `${delay/1000}s · ∞ radius`, '#ff2200', 2200);
+  orbitalMarkers.push({ mesh: ring, x, z, fireAt: Date.now() + delay, damage, radius, nuke: true, ownerId });
+  showAnnouncement('☢️ TACTICAL NUKE INBOUND', `${delay/1000}s · get out of the red ring`, '#ff2200', 2200);
   flashScreen('rgba(255,30,0,0.25)', 600);
 }
-// ☢️ It goes off: white-out, the cloud, and every enemy on the map, however far and whatever is in the way. You and your team are spared.
+// ☢️ It goes off. Inside the ring: dead, whatever is in the way. Everyone farther out: a dose of radiation and half a flashbang.
+// Whoever dropped it, and their team, are spared.
 function detonateTacNuke(o) {
   spawnTacNukeCloud(o.x, o.z);
-  flashScreen('rgba(255,250,225,0.96)', 1500);
   for (const [wait, volume] of [[0, 2], [220, 1.5], [520, 1]]) setTimeout(() => playSoundEvent('explosion', { volume, minGap: 0 }), wait);
+  const inside = at => Math.hypot(at.x - o.x, at.z - o.z) <= o.radius;
+  const now = Date.now(), half = (SUPPORT_ITEMS.find(s => s.id === 'flashbang_basic')?.blindDur || 5000) / 2;
+  const spared = o.ownerId === myId || friendlyFireBlocked(myId, o.ownerId);
+  if (!spared && !inside(camera.position) && gameStarted && !isDead && !inLobby) {
+    if (now + half > flashBlindUntil) { flashBlindStarted = now; flashBlindUntil = now + half; flashDeafen(half); }
+    updateFlashBlind();
+  } else flashScreen('rgba(255,250,225,0.92)', 800);
+  for (const bot of gameBots) {
+    if (bot.dead || bot.id === o.ownerId || friendlyFireBlocked(bot.id, o.ownerId) || inside(bot)) continue;
+    bot._flashBlindUntil = Math.max(bot._flashBlindUntil || 0, now + half);
+  }
   if (!o.damage) return;
   for (const [pid, mesh] of Object.entries(remoteMeshes)) {
     if (pid === myId || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
-    const at = mesh.position.clone(); at.y += 1;
     const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
+    if (!inside(mesh.position)) {                                      // fallout. In a connected match the server hands it out; dummies and offline play are ours
+      if (dummy || !socket.connected) applyLocalRadiation(pid);
+      continue;
+    }
+    const at = mesh.position.clone(); at.y += 1;
     if (dummy) handleDummyHit(dummy, mesh, { weaponId: 'tac_nuke', damage: o.damage }, at);
     else emitHit(pid, `nuke_${myId}_${o.fireAt}_${pid}`, 'tac_nuke', at);
   }
 }
+// A lump of cloud: a ball, smaller balls bursting out of it, and smaller ones again out of those. Built once and shared by every puff, so the
+// detail costs triangles but no extra draw calls. Shaded dark down in the creases and bright out at the tips, so each size reads. (Phones get two sizes.)
+let _nukeLumps = null;
+function nukeCloudLumps() {
+  if (_nukeLumps) return _nukeLumps;
+  const ballGeo = new THREE.IcosahedronGeometry(1, 1), tinyGeo = new THREE.IcosahedronGeometry(1, 0), between = (a, b) => a + Math.random() * (b - a);
+  const spread = (i, n) => { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y); return new THREE.Vector3(Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r); };
+  _nukeLumps = [0, 1, 2].map(() => {
+    const pos = [], tint = [], twist = new THREE.Quaternion().setFromEuler(new THREE.Euler(between(0, 6.3), between(0, 6.3), between(0, 6.3)));
+    const ball = (geo, centre, r) => {
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = centre.x + p.getX(i) * r, y = centre.y + p.getY(i) * r, z = centre.z + p.getZ(i) * r;
+        const shade = THREE.MathUtils.clamp(.3 + (Math.hypot(x, y, z) - .75) * 1.25, .3, 1.2);
+        pos.push(x / 1.25, y / 1.25, z / 1.25); tint.push(shade, shade, shade);
+      }
+    };
+    ball(ballGeo, new THREE.Vector3(), 1);
+    for (let i = 0; i < 14; i++) {
+      const out = spread(i, 14).applyQuaternion(twist), r = between(.36, .5), centre = out.clone().multiplyScalar(.92);
+      ball(ballGeo, centre, r);
+      if (isTouchUI()) continue;
+      for (let j = 0; j < 12; j++) {
+        const d = spread(j, 12).applyQuaternion(twist);
+        if (d.dot(out) > .1) ball(tinyGeo, d.multiplyScalar(r * .96).add(centre), r * between(.3, .44));    // (the side turned inwards is buried: nothing to add there)
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    return geo;
+  });
+  ballGeo.dispose(); tinyGeo.dispose();
+  return _nukeLumps;
+}
 // The cloud: a fireball, a shockwave racing along the ground, then a stem and a rolling cap climbing about 45 m and cooling from fire to smoke. Gone after 11 s.
 function spawnTacNukeCloud(x, z) {
   const group = new THREE.Group(); group.position.set(x, 0, z); group.name = 'tacNukeCloud'; scene.add(group);
-  const geo = new THREE.IcosahedronGeometry(1, 1), TAU = Math.PI * 2, between = (a, b) => a + Math.random() * (b - a);
-  const smoke = () => new THREE.MeshLambertMaterial({ color: 0x331a00, emissive: 0xffbb44, flatShading: true, transparent: true, fog: false });
+  const lumps = nukeCloudLumps(), TAU = Math.PI * 2, between = (a, b) => a + Math.random() * (b - a);
+  const smoke = () => {
+    const m = new THREE.MeshLambertMaterial({ color: 0x331a00, emissive: 0xffbb44, vertexColors: true, flatShading: true, transparent: true, fog: false });
+    m.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;'); };   // the glow keeps the shading too
+    return m;
+  };
   // three shades so the lumps read against each other: [material, its glow while hot, its glow later, its colour once it is smoke]
   const shades = [[smoke(), 0xffd36a, 0x4a1c0c, 0x8d8078], [smoke(), 0xff8a2a, 0x2c0f08, 0x6a5d57], [smoke(), 0xd9531c, 0x160c08, 0x4c423e]];
   const puffs = [];
-  const puff = (shade, kind, a, u, size) => { const mesh = new THREE.Mesh(geo, shades[shade][0]); mesh.rotation.set(between(0, TAU), between(0, TAU), between(0, TAU)); group.add(mesh); puffs.push({ mesh, kind, a, u, size }); };
+  const puff = (shade, kind, a, u, size) => { const mesh = new THREE.Mesh(lumps[puffs.length % lumps.length], shades[shade][0]); mesh.rotation.set(between(0, TAU), between(0, TAU), between(0, TAU)); group.add(mesh); puffs.push({ mesh, kind, a, u, size }); };
   for (let i = 0; i < 90; i++) puff(i % 3, 'cap', i * 2.39996, between(0, TAU), between(3.2, 4.8));      // the ring that rolls over on itself
   for (let i = 0; i < 18; i++) puff(i % 2, 'crown', i * 2.39996, i / 18, between(4, 6));
   for (let i = 0; i < 40; i++) puff(1 + i % 2, 'stem', i * 2.39996, i / 40, between(2.3, 3.2));
   for (let i = 0; i < 34; i++) puff(2, 'base', i / 34 * TAU, between(0, 1), between(2.2, 4));
-  const fireball = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, fog: false, depthWrite: false })); group.add(fireball);
+  const fireball = new THREE.Mesh(lumps[0], new THREE.MeshBasicMaterial({ color: 0xfff1b8, vertexColors: true, transparent: true, fog: false, depthWrite: false })); group.add(fireball);
   const shock = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 72), new THREE.MeshBasicMaterial({ color: 0xfff6e0, side: THREE.DoubleSide, transparent: true, fog: false, depthWrite: false }));
   shock.rotation.x = -Math.PI / 2; shock.position.y = 0.4; group.add(shock);
   const born = Date.now(), LIFE = 11, hot = new THREE.Color(), later = new THREE.Color();
   const step = () => {
     const t = (Date.now() - born) / 1000;
     if (t >= LIFE || !group.parent) {
-      scene.remove(group); geo.dispose(); shock.geometry.dispose(); shock.material.dispose(); fireball.material.dispose();
+      scene.remove(group); shock.geometry.dispose(); shock.material.dispose(); fireball.material.dispose();
       for (const [m] of shades) m.dispose();
       return;
     }

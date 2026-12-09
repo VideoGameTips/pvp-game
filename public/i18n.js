@@ -808,7 +808,7 @@
     'Hold click for both guns · WASD fly · Space up · Ctrl down · F exit': '按住鼠标双机枪开火 · WASD 飞行 · 空格上升 · Ctrl 下降 · F 离开',
     'Hold FIRE for both guns · stick to fly · JUMP up · CROUCH down · EXIT to leave': '按住开火双机枪射击 · 摇杆飞行 · 跳跃上升 · 蹲下下降 · 退出离开',
     '🚁 REARMING…': '🚁 装弹中……',
-    '{n}s · ∞ radius': '{n} 秒 · 无限范围',
+    '{n}s · get out of the red ring': '{n} 秒 · 快跑出红圈',
     'NANO SHIELD': '纳米护盾',
     'BOUNCE PAD': '弹跳板', 'Launches up at {n} m/s': '以每秒 {n} 米的速度弹起',
     '👑 THE CHAOS EMPEROR': '👑 混沌皇帝', 'Traffic Cone Republic salutes you': '雪糕筒共和国向你致敬',

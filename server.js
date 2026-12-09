@@ -3620,12 +3620,19 @@ io.on('connection', (socket) => {
     emitToMatchExcept(p.matchId, socket.id, 'heliState', { id: socket.id, on: data.on === true });
   });
 
+  const TAC_NUKE_RADIUS = 25;   // the item's nukeRadius in public/game.js
   socket.on('tacNuke', data => {
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === 'lobby' || p.matchId === HUB_MATCH || !data) return;
     if (![data.x, data.z].every(v => Number.isFinite(v) && Math.abs(v) < 1000) || Date.now() - (p._nukeAt || 0) < 3000) return;
     p._nukeAt = Date.now();
-    emitToMatchExcept(p.matchId, socket.id, 'tacNuke', { x: data.x, z: data.z, delay: Math.max(0, Math.min(10000, Number(data.delay) || 5000)), ownerId: socket.id });
+    const delay = Math.max(0, Math.min(10000, Number(data.delay) || 5000)), match = p.matchId, { x, z } = data;
+    emitToMatchExcept(match, socket.id, 'tacNuke', { x, z, delay, ownerId: socket.id });
+    // ☢️ Inside the ring the dropper's own hits kill. Everyone farther out takes a dose of radiation (radiation.apply skips the dropper's team).
+    setTimeout(() => {
+      if (players[socket.id] !== p || p.matchId !== match) return;
+      for (const t of Object.values(players)) if (t.matchId === match && !shielded(t) && Math.hypot(t.x - x, t.z - z) > TAC_NUKE_RADIUS) radiation.apply(t, p);
+    }, delay);
   });
 
   socket.on('satchelEvent', data => {
