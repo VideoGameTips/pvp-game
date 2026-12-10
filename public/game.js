@@ -43278,8 +43278,34 @@ function buildSlingshotDefault() {
     const oct = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 8);
     add(M.wood, oct(0.012, 0.014, 0.078), 0, -0.050, 0); add(M.wrap, oct(0.0148, 0.0158, 0.044), 0, -0.058, 0); add(M.brass, oct(0.0162, 0.0150, 0.008), 0, -0.092, 0);
     for (const s of [-1, 1]) { add(M.wood, oct(0.0086, 0.0112, 0.062), s * 0.022, 0.010, 0, -s * 0.68); add(M.wood, oct(0.0076, 0.0086, 0.044), s * 0.044, 0.050, 0, -s * 0.10); add(M.brass, oct(0.0098, 0.0098, 0.008), s * 0.047, 0.070, 0, -s * 0.10);
-      add(M.red, new THREE.BoxGeometry(0.0040, 0.0040, 0.078), s * 0.026, 0.048, 0.032, 0, 0).rotation.set(0.42, -s * 0.62, 0); }
-    add(M.woodDark, new THREE.BoxGeometry(0.022, 0.016, 0.006), 0, 0.033, 0.064); add(M.steel, new THREE.IcosahedronGeometry(0.0105, 0), 0, 0.034, 0.055);
+    }
+    // ── the shot: the bands run from the fork tips to the pouch, so the pouch can snap through the fork and be drawn back again
+    const bands = [-1, 1].map(s => ({ s, tip: new THREE.Vector3(s * 0.047, 0.063, 0), m: add(M.red, new THREE.BoxGeometry(0.0040, 0.0040, 1), 0, 0, 0) }));
+    const pouch = add(M.woodDark, new THREE.BoxGeometry(0.022, 0.016, 0.006), 0, 0, 0), stone = add(M.steel, new THREE.IcosahedronGeometry(0.0105, 0), 0, 0, 0);
+    const end = new THREE.Vector3(), run = new THREE.Vector3(), along = new THREE.Vector3(0, 0, 1);
+    const set = z => {                                                                   // z of the pouch: 0.064 held, + drawn, - let fly
+      const y = 0.033 - (z - 0.064) * 0.12;
+      pouch.position.set(0, y, z); stone.position.set(0, y + 0.001, z - 0.009);
+      for (const b of bands) {
+        end.set(b.s * 0.009, y, z); run.copy(end).sub(b.tip);
+        b.m.position.copy(b.tip).addScaledVector(run, 0.5); b.m.scale.z = run.length(); b.m.quaternion.setFromUnitVectors(along, run.normalize());
+      }
+    };
+    const SLING_SHOT_MS = 170;                                                            // (it fires every 50 ms: a held trigger pumps it steadily)
+    let from = -1e9;
+    const rest = () => { stone.visible = true; set(0.064); };
+    rest();
+    g._onFire = () => { const now = performance.now(); if (now - from >= SLING_SHOT_MS) from = now; };
+    g._tick = () => {
+      const t = performance.now() - from;
+      if (t >= SLING_SHOT_MS) { if (!stone.visible || pouch.position.z !== 0.064) rest(); return; }
+      stone.visible = t >= 62;                                                           // gone with the shot, a new one in as the hand comes back
+      if (t < 24) set(0.064 - 0.122 * (t / 24));                                          // snap
+      else if (t < 62) set(-0.040 - 0.018 * Math.cos((t - 24) / 38 * Math.PI * 3));       // twang
+      else if (t < 122) { const u = (t - 62) / 60; set(-0.022 + 0.140 * u * (2 - u)); }   // draw
+      else set(0.118 - 0.054 * ((t - 122) / (SLING_SHOT_MS - 122)));                      // settle
+    };
+    g._calm = () => { from = -1e9; rest(); };
   }));
 }
 function buildTrafficConeDefault() {
@@ -60878,7 +60904,12 @@ const GUN_KICK_SCALE = 0.34;
 // kick = what this shot does; hold = keep whichever is bigger of it and what is still left (never their sum)
 function _kickHold(key, v) { _gunKick[key] = Math.abs(v) >= Math.abs(_gunKick[key]) || Math.sign(v) !== Math.sign(_gunKick[key]) ? v : _gunKick[key]; }
 let _fovPunch = 0;   // degrees of momentary FOV widening per shot: the camera being shoved back
+// 🔭 the SR-X and the Crossbow drop out of the scope the moment they fire: aim again for the next shot
+const UNSCOPE_ON_SHOT = new Set(['srx', 'crossbow']);
 function kickWeaponVisual(w, pellets = 1) {
+  if (isADS && w && UNSCOPE_ON_SHOT.has(w.baseId || w.id)) {                       // (a beat later, so this shot still leaves as a scoped one)
+    const idx = currentWeaponIdx; setTimeout(() => { if (isADS && currentWeaponIdx === idx) setADS(false); }, 40);
+  }
   { const mm = weaponModels[currentWeaponIdx]; if (mm && mm._mech) mm._mech.kick = 1; }   // bolt / slide cycles
   { const mm = weaponModels[currentWeaponIdx]; if (mm && mm._spinOnFire && !isADS) mm._spinFx = { t0: performance.now(), dur: mm._spinOnFire }; }   // legend SG8 flip
   { const mm = weaponModels[currentWeaponIdx]; if (mm && mm._onFire) { try { mm._onFire(); } catch (e) {} } }   // legend AK embers + heat
