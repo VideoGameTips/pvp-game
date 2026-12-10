@@ -2548,7 +2548,7 @@ event_horizon: 75,
   raptor: 13, bulldog: 34, tempest: 17,
   vector: 15, mmg: 20, asmg9: 16, crossbow: 100, flamethrower: 10,
   grenade_launcher: 90, railgun: 200, minigun: 18, chain_gun: 25, javelin_launcher: 90,
-  freeze_gun: 13, boombow: 50,
+  freeze_gun: 13, boombow: 200, boombow_c1: 212,
   // Secondaries
   revolver: 83, flare: 85, pistol: 20, shorty: 30, cycler: 8,
   hand_cannon: 105, throwing_knives: 45, taser: 10,
@@ -2559,7 +2559,7 @@ event_horizon: 75,
   // Ability shots
   sg100_ab: 140, lever_ab: 150, crossbow_ab: 220, crossbow_c1: 140,
   sg8_wave: 20,
-  railgun_ab: 330, boombow_ab: 63, cycler_ab: 32,
+  railgun_ab: 330, boombow_ab: 252, cycler_ab: 32,
   hand_cannon_ab: 175,
   // ⚔️ Lancer (single-shot blade rifle) + its bayonet-charge hit
   lancer: 95, lancer_blade: 50,

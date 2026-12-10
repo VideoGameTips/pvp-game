@@ -200,11 +200,11 @@ const WEAPONS = [
   },
   {
     id: 'boombow', name: 'Bow', type: 'Explosive Bow', slot: 'primary', doubleJump: true,
-    mag: 1, reserve: 42, damage: 50, fireRate: 188, reloadTime: 525, drawMs: 130,   // (drawMs: a quick pull back, then it launches)
+    mag: 1, reserve: 42, damage: 200, fireRate: 188, reloadTime: 525, drawMs: 130,   // (drawMs: a quick pull back, then it launches)
     // Counter the shared bolt speed boost so the arrow has a readable, gentle arc.
     auto: false, pellets: 1, spread: 0.004, adsZoom: 42, bulletSpeed: 34, bulletSpeedMult: .54, noReload: false,
     bulletColor: 0xffaa22, bulletSize: 0.10, splashRadius: 4.5, arcShot: true, arcGravity: .65,
-    ability: { name: 'Power Draw', cd: 17000, desc: 'Next arrow · 63 dmg', type: 'powershot', pellets: 1, spreadMult: 0, weaponAbId: 'boombow_ab' },
+    ability: { name: 'Power Draw', cd: 17000, desc: 'Next arrow · 252 dmg', type: 'powershot', pellets: 1, spreadMult: 0, weaponAbId: 'boombow_ab' },
   },
   {
     id: 'revolver', activeReload: true, name: 'Revolver', type: 'Secondary', slot: 'secondary',
@@ -84320,7 +84320,7 @@ function getClientWeaponDamage(weaponId) {
   const s = SUPPORT_ITEMS.find(x => x.id === weaponId && x.damage);
   if (s) return s.damage;
   const ab = { volt_arc_self:18, gravity_cannon_splash:20, gravity_cannon_c1:7, thorncaster_ab:40, sg8_wave:20, crossbow_ab:220, crossbow_c1:140, sg100_ab:140, lever_ab:150,
-               railgun_ab:330, boombow_ab:83, boombow_c1:53, cycler_ab:32, hand_cannon_ab:175, phase_rifle_ph:22 };
+               railgun_ab:330, boombow_ab:252, boombow_c1:212, cycler_ab:32, hand_cannon_ab:175, phase_rifle_ph:22 };
   if (ab[weaponId] != null) return ab[weaponId];
   // Fall through to the big table the bot->player path uses, so synthetic ids
   // like '<weapon>_splash' resolve in BOTH directions. Without this every splash
