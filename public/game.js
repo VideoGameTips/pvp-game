@@ -52997,7 +52997,7 @@ function buildSoulHarvester() {
   }
   // ── the blade: nothing joins it to the haft ──
   const lean = new THREE.Group(); lean.rotation.z = -.62; g.add(lean);              // tipped over to the right, so you see its face from behind the haft
-  const head = new THREE.Group(); head.position.set(0, .010, -.318); head.rotation.y = Math.PI / 2; lean.add(head);
+  const head = new THREE.Group(); head.position.set(0, .010, -.332); head.rotation.y = -Math.PI / 2; lean.add(head);   // the hook comes back down toward the handle, as a scythe's does
   const outline = (grow) => {
     const s = new THREE.Shape(), k = grow;
     s.moveTo(-.012 * k, -.030 * k);
@@ -53032,19 +53032,19 @@ function buildSoulHarvester() {
   }
   const spawn = (p) => {                                                            // somewhere along the blade
     const t = Math.random(), a = Math.random() * Math.PI * 2;
-    p.at.set((Math.random() - .5) * .014, .020 + t * .215 + (Math.random() - .5) * .03, -.318 + .030 - t * t * .190 + (Math.random() - .5) * .03);
+    p.at.set((Math.random() - .5) * .014, .020 + t * .215 + (Math.random() - .5) * .03, -.332 - .030 + t * t * .190 + (Math.random() - .5) * .03);
     p.drift.set(Math.cos(a) * .018, .030 + Math.random() * .045, Math.sin(a) * .014 + .020);
   };
   motes.forEach(p => { spawn(p); p.m.position.copy(p.at); });
   const show = (dt, now) => {
-    head.position.set(0, .010 + Math.sin(now * 2.1) * .0075, -.318 + Math.sin(now * 1.4 + 1) * .0050);
+    head.position.set(0, .010 + Math.sin(now * 2.1) * .0075, -.332 + Math.sin(now * 1.4 + 1) * .0050);
     head.rotation.z = Math.sin(now * 1.7) * .045;
     body.material.opacity = .42 + .08 * Math.sin(now * 4.7);
     aura.material.opacity = .13 + .07 * Math.sin(now * 3.1 + 2);
     rimMat.opacity = .82 + .15 * Math.sin(now * 6.3);
     for (const w of wisps) w.beads.forEach((b, j) => {
       const a = now * 2.3 + w.ph - j * .20;
-      b.position.set(Math.sin(a) * .052, .105 + Math.cos(a) * .105 + Math.sin(a * 2) * .012, -.345 + Math.sin(a) * .055);
+      b.position.set(Math.sin(a) * .052, .105 + Math.cos(a) * .105 + Math.sin(a * 2) * .012, -.305 + Math.sin(a) * .055);
     });
     for (const p of motes) {
       p.age += dt; if (p.age >= p.life) { p.age = 0; spawn(p); }
