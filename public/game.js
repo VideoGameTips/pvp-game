@@ -1000,12 +1000,6 @@ const WEAPONS = [
     auto: false, pellets: 1, spread: 0.006, adsZoom: 55, bulletSpeed: 110, bulletSpeedMult: 0.4348, noReload: false,
     bulletColor: 0x9fd8ff, bulletSize: 0.07, echo: { ms: 500 },
     recoil: { up: 0.016, side: 0.007, climb: 0.15, max: 1.6, recover: 9, adsMult: 0.55 } },
-  // 🏹🔥 HWACHA: the Korean rocket-arrow cart. One pull lights the fuse and the whole rack goes: 200 fire arrows, four at a time, then a long reload.
-  { id: 'hwacha', name: 'Hwacha', type: 'Siege Cart', slot: 'primary', playerOnly: true,
-    mag: 200, reserve: 400, damage: 6, fireRate: 60, reloadTime: 4800, headshotMult: 1, ammoPerShot: 4,
-    auto: false, pellets: 4, spread: 0.075, adsZoom: 62, bulletSpeed: 26, bulletSpeedMult: 1, noReload: false, heldMoveBoost: 0.78,
-    bulletColor: 0xd83a2a, bulletSize: 0.035, arcShot: true, arcGravity: 0.35, flightMs: 2200, salvo: { fuseMs: 550 },
-    recoil: { up: 0.0035, side: 0.004, climb: 0.04, max: 0.7, recover: 8, adsMult: 0.7 } },
   { id: 'm4_commando', name: 'M4 Commando', type: 'AR', slot: 'primary',
     // 🎖️ Mobile precision: the AK20's lighter, quicker-handling cousin. 28 a shot at 10 a second is 280 DPS (the AK20's 241), a 24-round magazine,
     // and you carry it 5% faster (moveMult: only while it is in your hands). Bullets fly dead straight, like the AK20's.
@@ -1159,7 +1153,7 @@ Object.assign(WEAPON_FALLOFF, {
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
   ak20: FALLOFF_AR, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR,
   freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR,
-  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, hwacha: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_SIDEARM, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
+  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_SIDEARM, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
   xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
@@ -1777,7 +1771,7 @@ const WEAPON_COSTS = {
   asmg9:320,
   rad_pulse:600,
   // Primaries — ARs / SMGs
-  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, mosquito: 300, hwacha: 700, riftmaker: 900, resonator: 280, afterimage: 220, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
+  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, mosquito: 300, riftmaker: 900, resonator: 280, afterimage: 220, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
   // Primaries — Shotguns
   sg8: 220,
   // Primaries — Snipers / Marksman
@@ -4358,7 +4352,6 @@ function weaponAudioProfile(id, baseWeapon) {
   if (lowerId === 'phantom')        return { kind:'pfft', vol:0.24, dur:0.07, f1:900, f2:300 };
   if (lowerId === 'warden')         return { kind:'auto_blast_heavy', vol:0.29, dur:0.10, f1:240, f2:85, action:'water_belt', tail:0.30 };
   if (lowerId === 'ironclad')       return { kind:'pistol', vol:0.46, dur:0.15, f1:420, f2:90, action:'revolver' };
-  if (lowerId === 'hwacha')         return { kind:'twang', vol:0.4, dur:0.16, f1:560, f2:110 };
   if (lowerId === 'riftmaker')      return { kind:'energy', vol:0.32, dur:0.14, f1:260, f2:880 };
   if (lowerId === 'resonator')      return { kind:'energy', vol:0.42, dur:0.28, f1:190, f2:85 };
   if (lowerId === 'afterimage')     return { kind:'pistol', vol:0.34, dur:0.09, f1:620, f2:180 };
@@ -48986,7 +48979,6 @@ const weaponModels = [
   buildRiftmaker(),  // riftmaker
   buildResonator(),  // resonator
   buildAfterimage(),  // afterimage
-  buildHwacha(),  // hwacha
   buildM4Commando(),  // m4_commando
   buildM12Default(),  // m12
   buildMMGDefault(),  // mmg
@@ -49174,7 +49166,7 @@ function buildAfterimage() {
   k.box(ghost, 0.024, 0.018, 0.092, 0, -0.026, -0.098); k.rod(ghost, 0.0068, -0.158, -0.140, -0.024);
   return lpNamed(k.g, 'afterimage');
 }
-// 🏹 HWACHA: a little war cart you push in front of you. The rack's back faces you, a red-fletched tail in every hole; it empties as you fire.
+// 🏹 HWACHA: a war cart. The rack's back faces you, a red-fletched tail in every hole; it empties as you fire.
 function buildHwacha() {
   const g = new THREE.Group(), wood = _skM(0x8a5a30, 26), dark = _skM(0x5a3818, 20), iron = _skM(0x34363c, 90), red = _skM(0xc02a20, 40), gold = _skM(0xe0ac3c, 130), pale = _skM(0xe6d6a8, 18), blue = _skM(0x2a5a9a, 40);
   // ── the rack: a box full of holes, banded in iron, painted trim
@@ -49207,25 +49199,73 @@ function buildHwacha() {
   gpCyl(g, pale, 0.0018, 0.0018, 0.046, 5, 0.060, 0.062, 0.022, 0.7);
   const sparkM = new THREE.MeshBasicMaterial({ color: 0xffd040 }), sparks = [];
   for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.0055), sparkM); m.visible = false; g.add(m); sparks.push(m); }
-  let spin = 0;
-  g._tick = (dt, now) => {
-    const lit = !!(_salvo && _salvo.model === g), pool = weaponAmmo[currentWeaponIdx], w = currentWeapon;
-    const shown = pool && w && !reloading ? Math.ceil(arrows.length * Math.min(1, pool.ammo / w.mag)) : arrows.length;
-    for (let i = 0; i < arrows.length; i++) arrows[i].visible = i < shown;
-    sparks.forEach((m, i) => {
-      m.visible = lit; if (!lit) return;
-      m.position.set(0.060 + (Math.random() - 0.5) * 0.034, 0.078 + Math.random() * 0.026, 0.038 + (Math.random() - 0.5) * 0.030); m.scale.setScalar(0.4 + Math.random());
-    });
-    if (lit) { spin += (Math.random() - 0.5) * 0.12; wheels.forEach(wh => { wh.rotation.x = spin; }); }   // the whole thing rattles on its wheels
-  };
-  g._calm = () => { sparks.forEach(m => { m.visible = false; }); arrows.forEach(a => { a.visible = true; }); };
-  g.userData.iconView = [1, 0.55, 0.45];
-  _skGrip(g, dark, -0.050);
-  _skFinish(g, -0.168, 0.004, 0.010);
-  g.position.set(0.085, -0.140, -0.340);
-  g._blended = g._precisionFinish = true;
+  g._rack = { arrows, sparks, wheels };
   return g;
 }
+// ── the structure: summoned with ;hwacha (admin), set off by shooting it. 200 Bow arrows (explosive, 200 damage) leave the rack.
+// The owner's client fires them as its own Bow shots, so hits and blasts are the ordinary ones; everybody else just sees the cart and the arrows.
+const HWACHA_SIZE = 8, HWACHA_ARROWS = 200, HWACHA_GAP = 24, HWACHA_FUSE = 700;
+const _hwachas = new Map(), _hwRay = new THREE.Ray(), _hwHit = new THREE.Vector3();
+function removeHwacha(owner, tell = true) {
+  const h = _hwachas.get(owner); if (!h) return;
+  scene.remove(h.mesh); _hwachas.delete(owner);
+  if (tell && owner === myId) socket.emit('hwacha', { on: false });
+}
+function placeHwacha(owner, at, yaw) {
+  removeHwacha(owner, false);
+  const mesh = buildHwacha(); mesh.scale.setScalar(HWACHA_SIZE); mesh.position.copy(at); mesh.rotation.y = yaw; scene.add(mesh); mesh.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(0, 0, -0.05).applyMatrix4(mesh.matrixWorld), new THREE.Vector3(1.6, 1.4, 1.6));
+  _hwachas.set(owner, { mesh, box, litAt: 0, fired: 0, doneAt: 0, map: activeMapName, epoch: matchEpoch });
+}
+function summonHwacha() {
+  if (!currentUser?.isAdmin) return;
+  if (!gameStarted || isDead || inLobby) { showAnnouncement('🏹 NO HWACHA', 'Get into a match first', '#ff8866', 1800); return; }
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
+  const at = camera.position.clone().addScaledVector(fwd, 4);
+  const ground = getGroundEyeY(at.x, at.z, camera.position.y) - PLAYER_EYE_HEIGHT;
+  at.y = (ground > -1000 ? ground : camera.position.y - PLAYER_EYE_HEIGHT) + 0.131 * HWACHA_SIZE;   // on its wheels
+  const yaw = Math.atan2(-fwd.x, -fwd.z);
+  placeHwacha(myId, at, yaw); socket.emit('hwacha', { on: true, x: at.x, y: at.y, z: at.z, yaw });
+  showAnnouncement('🏹 HWACHA', 'Shoot it to light the fuse', '#ffb060', 2200);
+}
+// one of my bolts moved from `from` to `to`: did it strike my cart?
+function _hwachaShot(from, to) {
+  const h = _hwachas.get(myId); if (!h || h.litAt) return;
+  const len = from.distanceTo(to);
+  if (!h.box.containsPoint(to)) {
+    _hwRay.origin.copy(from); _hwRay.direction.copy(to).sub(from).normalize();
+    if (!_hwRay.intersectBox(h.box, _hwHit) || _hwHit.distanceTo(from) > len) return;
+  }
+  h.litAt = performance.now(); flashAbilityName('FUSE LIT');
+  playSoundEvent('air_burst', { volume: 0.7, pitch: 1.9, minGap: 0 });
+}
+function _hwachaArrow(h) {
+  const q = h.mesh.quaternion;
+  const from = new THREE.Vector3((Math.random() - 0.5) * 0.14, -0.03 + Math.random() * 0.08, -0.18).applyMatrix4(h.mesh.matrixWorld);
+  const dir = new THREE.Vector3((Math.random() - 0.5) * 0.34, 0.10 + (Math.random() - 0.4) * 0.22, -1).normalize().applyQuaternion(q);
+  const bow = WEAPONS.find(w => w.id === 'boombow'), id = `local_${myId}_hw${Date.now()}_${h.fired}`;
+  socket.emit('shoot', { x: from.x, y: from.y, z: from.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'boombow', projectileId: id });
+  spawnLocalBullet(from, dir, id, true, bow.bulletSpeed, bow.bulletColor, bow.bulletSize, 'boombow');
+}
+function _hwachaTick() {
+  if (!_hwachas.size) return;
+  const now = performance.now();
+  for (const [owner, h] of _hwachas) {
+    if (h.map !== activeMapName || h.epoch !== matchEpoch) { removeHwacha(owner, false); continue; }
+    if (owner !== myId || !h.litAt) continue;
+    const R = h.mesh._rack, t = now - h.litAt - HWACHA_FUSE;
+    R.sparks.forEach(s => { s.visible = !h.doneAt; s.position.set(0.060 + (Math.random() - 0.5) * 0.034, 0.078 + Math.random() * 0.026, 0.038 + (Math.random() - 0.5) * 0.030); });
+    if (t < 0) continue;
+    for (let n = 0; n < 3 && h.fired < Math.min(HWACHA_ARROWS, Math.floor(t / HWACHA_GAP) + 1); n++, h.fired++) _hwachaArrow(h);
+    const left = Math.ceil(R.arrows.length * (1 - h.fired / HWACHA_ARROWS));
+    R.arrows.forEach((a, i) => { a.visible = i < left; });
+    if (h.fired >= HWACHA_ARROWS) { if (!h.doneAt) h.doneAt = now; else if (now - h.doneAt > 2500) removeHwacha(owner); }
+  }
+}
+socket.on('hwacha', d => {
+  if (d.id === myId) return;
+  if (d.on) placeHwacha(d.id, new THREE.Vector3(d.x, d.y, d.z), d.yaw); else removeHwacha(d.id, false);
+});
 function buildGunVanguard() {
   // the standard assault rifle: slate blue, a curved magazine, a flash hider and a vented handguard
   const r = lpRifle({ nose: -0.200, muzzle: -0.305, body: 0x39424e, panel: 0x76828f, accent: 0x4aa8ff, mag: 'curve', stock: 'solid', shroud: 'slots' });
@@ -58835,7 +58875,7 @@ const PROJECTILE_KIND_BY_ID = {
   grenade_launcher:'grenade', firework_launcher:'grenade', mortar_rifle:'grenade',
   nebula_mortar:'grenade', pinball_launcher:'grenade', shockwave_launcher:'grenade',
   storm_cannon:'grenade', gravity_launcher:'grenade', potato_cannon:'grenade',
-  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn', hwacha:'fire_arrow', riftmaker:'energy', resonator:'wave', corkscrew:'corkscrew', mosquito:'mosquito',
+  energy_rifle:'energy_beam', gravity_cannon:'gravity_sphere', thorncaster:'thorn', riftmaker:'energy', resonator:'wave', corkscrew:'corkscrew', mosquito:'mosquito',
   crossbow:'bolt', boombow:'bolt', boombow_ab:'bolt', boombow_c1:'bolt', dart_gun:'bolt', harpoon_gun:'bolt',
   slingshot:'stone', air_rifle:'bullet',
   // These five used to share the generic 'solid' ball, so a thrown knife flew
@@ -60542,11 +60582,6 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
     case 'gravity_sphere': return _buildGravitySphere(color, r);
     case 'thorn': return _buildThorn(color, r);
     case 'wave': return _buildWaveShot(color, r);
-    case 'fire_arrow': {                                  // 🏹 Hwacha: an arrow with a lit powder tube
-      const g = _buildBolt(color, r), P = _projCache('fireArrow|' + r, () => ({ geo: new THREE.SphereGeometry(r * 0.9, 7, 6), mat: new THREE.MeshBasicMaterial({ color: 0xff9a2a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }) }));
-      const flame = new THREE.Mesh(P.geo, P.mat); flame.position.y = -r * 11.5; flame.scale.y = 2.6; g.add(flame);
-      return g;
-    }
     case 'toy_brick': {                                   // 🧱 Brick Blaster: a little brick, tumbling
       const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)] }), s = Math.max(r, 0.06);
       g.add(new THREE.Mesh(new THREE.BoxGeometry(s * 1.2, s * 0.8, s * 2), mat));
@@ -63722,7 +63757,7 @@ const EQUIP_MS = {
   // newer primaries. All but the compact SMG and the carbine keep the 800 ms they were already getting from the default.
   mmg: 540, m4_commando: 700, harpoon_gun: 800, energy_rifle: 800, gravity_cannon: 800, mosquito: 800, volt_arc: 800,
   corkscrew: 800, thorncaster: 800, m12: 800, rad_pulse: 800,
-  riftmaker: 850, resonator: 850, afterimage: 340, hwacha: 1000,
+  riftmaker: 850, resonator: 850, afterimage: 340,
   chain_gun: 1200, javelin_launcher: 1200, mortar_rifle: 1250, amr: 1300, minigun: 1500,
   // melees: small blades are nearly instant, a big weapon is a hoist
   fists: 100, knife: 120, baguette: 130, katana: 170, sabre: 170, spear: 220, bat: 220,
@@ -70544,23 +70579,6 @@ function updateBowDraw() {
   H.rear.position.z = H.rearHome.z + hand; shot.handMoved = true;
 }
 
-// 🏹 SALVO (Hwacha): the trigger lights it and it fires itself until the rack is empty. Switching away, reloading or dying puts it out.
-let _salvo = null;
-function startSalvo(w) {
-  if (_salvo) return;
-  const pool = weaponAmmo[currentWeaponIdx];
-  _salvo = { idx: currentWeaponIdx, slot: activeSlot, model: weaponModels[currentWeaponIdx], at: performance.now() + w.salvo.fuseMs, left: Math.ceil(Math.min(w.mag, pool.ammo || w.mag) / (w.ammoPerShot || 1)), firing: false };
-  playSoundEvent('air_burst', { volume: 0.35, pitch: 1.9, minGap: 0 }); flashAbilityName('FUSE LIT');
-}
-function salvoTick() {
-  const s = _salvo;
-  if (currentWeaponIdx !== s.idx || activeSlot !== s.slot || isDead || reloading || countdownActive || !currentWeapon.salvo) { _salvo = null; return; }
-  if (performance.now() < s.at) return;
-  const before = lastShot;
-  s.firing = true; try { tryShoot(); } finally { s.firing = false; }
-  if (lastShot !== before && --s.left <= 0) _salvo = null;
-  else if (weaponAmmo[s.idx].ammo <= 0 && !adminInfiniteAmmoActive()) _salvo = null;
-}
 function tryShoot() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_LOBBY_CASE?.active) return;
@@ -70641,7 +70659,6 @@ function tryShoot() {
   const adminInfAmmo = (adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol') || !!currentWeapon.endless;   // (an endless gun spends nothing)
   if (pool.ammo <= 0 && !adminInfAmmo) { if (pool.reserve > 0 && !wStats.noReload) startReload(); else dryFire(); return; }
   if (wStats.drawMs && !forcedShot && !_bowShot?.loose) { startBowDraw(wStats.drawMs, shooting && !!currentWeapon.holdDraw); return; }   // 🏹 pull first; the draw calls back to loose
-  if (wStats.salvo && !forcedShot && !_salvo?.firing) { startSalvo(wStats); return; }   // 🏹 light it; salvoTick does the rest
   const preShotAmmo = pool.ammo;
 
   // Preserve fractional cadence during sustained fire without queuing missed shots.
@@ -70836,8 +70853,7 @@ function tryShoot() {
       const bColor = wStats.randomBulletColor
         ? PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)]
         : (forcedShot?.bulletColor ?? ab?.bulletColor ?? wStats.bulletColor);
-      const from = wStats.salvo ? muzzleWorld.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.09, 0).applyQuaternion(camera.quaternion)) : muzzleWorld;   // (a salvo leaves from all over the rack)
-      spawnLocalBullet(from, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, (forcedShot?.bulletSize ?? wStats.bulletSize) * drawSize, shotWeaponId);
+      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, (forcedShot?.bulletSize ?? wStats.bulletSize) * drawSize, shotWeaponId);
       if (wStats.echo) _queueEcho(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, wStats.bulletSize, shotWeaponId, {}, wStats.echo.ms);
     }
   }
@@ -73041,7 +73057,7 @@ function updateFreeHand(dt) {
 function weaponNeedsAimingSight(w, model) {
   return !!w && !w.archived && !w.skinOnly && !w.adminItem && !w.modeOnly && !w.ddayOnly
     && !isScopedWeapon(w) && !model._akimbo && !model._throwable
-    && !['boombow','slingshot','gunslinger','javelin_launcher','hellfire','hwacha'].includes(w.id);
+    && !['boombow','slingshot','gunslinger','javelin_launcher','hellfire'].includes(w.id);
 }
 function ensureWeaponAimingSight(model, weaponId) {
   const w=WEAPONS.find(w=>w.id===weaponId);
@@ -73082,7 +73098,6 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
 const HAND_PLACES = {
-  hwacha: { rear: [0.074, -0.062, 0.142], front: [-0.074, -0.062, 0.142] },   // one on each push handle
   riftmaker: { front: [-0.004, -0.032, -0.150] },  resonator: { front: [-0.004, -0.036, -0.138] },
   vanguard: { front: [-0.004, -0.032, -0.150] },  sentinel: { front: [-0.004, -0.032, -0.168] },  enforcer: { front: [-0.004, -0.034, -0.145] },
   warden:   { front: [-0.004, -0.034, -0.178] },  longbow:  { front: [-0.004, -0.032, -0.172] },  spectre:  { front: [-0.004, -0.032, -0.120] },
@@ -80738,7 +80753,7 @@ function _bakeReloadPostures(T) {
     lmg: 'warden rpd mg42 minigun chain_gun gau19 m134 mk44',
     sniper: 'sentinel longbow srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
     shotgun: 'outlaw breach sg8 shorty sawed_off boomstick dart_gun',
-    launcher: 'hwacha rpg bazooka boombow harpoon_gun mortar_rifle potato_cannon firework_launcher shockwave_launcher grenade_launcher nebula_mortar javelin_launcher seismic_hammer pinball_launcher airburst_projector',
+    launcher: 'rpg bazooka boombow harpoon_gun mortar_rifle potato_cannon firework_launcher shockwave_launcher grenade_launcher nebula_mortar javelin_launcher seismic_hammer pinball_launcher airburst_projector',
     revolver: 'ironclad revolver snub_revolver auto_revolver machine_revolver gunslinger',
     energy: 'abs_zero arc_rifle arc_torrent storm_core event_horizon quantum_repeater magnetar solar_lance prism_launcher prism_engine void_harvester portal_launcher gravity_launcher laser_pointer storm_cannon traffic_controller cyroclasm continuum storm_bloom',
     spray: 'glassmaker painter_beam flamethrower freeze_gun frost_blaster foam_cannon gravity_paint paintball sticker_blaster',
@@ -85353,7 +85368,7 @@ function _queueEcho(origin, dir, id, isOwn, speed, color, size, weaponId, opts, 
 }
 function updateBullets(dt) {
   const now = Date.now();
-  _updateTrails(now); _updateGravFx(now); _updateThorns(now); _updateRifts(now);
+  _updateTrails(now); _updateGravFx(now); _updateThorns(now); _updateRifts(now); _hwachaTick();
   _updateDonutPuffs(dt);
   _updateApexTrails(dt);
   _updateLegendEmbers(dt);
@@ -85402,6 +85417,7 @@ function updateBullets(dt) {
     }
     if (b._wave === undefined) b._wave = projectileWeaponSpec(b.weaponId)?.wave || null;
     if (_rifts.length && !b._boosted) _riftStep(b, _bulletPrevTrail.set(px0, py0, pz0));
+    if (b.isOwn && _hwachas.size) _hwachaShot(_bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     if (b._wave) _waveStep(b, b._wave, now);
     _bpos.copy(b.mesh.position);
     if (b._grav === undefined) b._grav = projectileWeaponSpec(b.weaponId)?.gravSphere || null;
@@ -99872,8 +99888,7 @@ function loop() {
   // already self-limits per weapon via wStats.fireRate, so polling every
   // frame here is just removing an artificial second ceiling underneath it.
   safeLoopStep('auto-fire', () => {
-    if (_salvo) salvoTick();
-    else if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) tryShoot();
+    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) tryShoot();
     else if (shooting && activeSlot === 'melee' && (equippedMeleeItem()?.baseId || equippedMeleeItem()?.id)==='fists') tryMelee();
   });
   safeLoopStep('recoil', () => updateRecoil(dt));   // the muzzle settles back between shots
@@ -101854,7 +101869,7 @@ const ADMIN_CHEAT_LABELS = {
   explosive: 'Explosive bullets',
   octoMode: 'Octo mode',
 };
-const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;heli ;nuke ;heal ;refill ;win ;builder ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
+const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;heli ;hwacha ;nuke ;heal ;refill ;win ;builder ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
 let serverUnlimitedMatchTime = false;
 function adminInfiniteAmmoActive() { return !!(currentUser?.isAdmin && adminCheats.infiniteAmmo && match?.type !== 'range'); }
 function matchTimeUnlimited() { return serverUnlimitedMatchTime || !!(currentUser?.isAdmin && adminCheats.unlimitedTime); }
@@ -101924,6 +101939,7 @@ function handleAdminChatCommand(raw) {
     heli: () => adminAction('heli'),            // the panel's CALL HELICOPTER button, for keyboards with no F2 (again to get out)
     helicopter: () => adminAction('heli'),
     nuke: () => adminAction('nuke'),
+    hwacha: () => summonHwacha(),
     heal: () => adminAction('heal'),
     refill: () => adminAction('ammo'),
     reload: () => adminAction('ammo'),

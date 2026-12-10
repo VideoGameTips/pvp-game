@@ -317,7 +317,7 @@ const WEAPON_COSTS = {
   asmg9:320,
   rad_pulse:600,
   // Primaries — ARs / SMGs
-  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, mosquito: 300, hwacha: 700, riftmaker: 900, resonator: 280, afterimage: 220, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
+  ak20: 250, m4_commando: 400, m12: 500, energy_rifle: 440, mosquito: 300, riftmaker: 900, resonator: 280, afterimage: 220, volt_arc: 600, corkscrew: 560, thorncaster: 460, gravity_cannon: 520, mmg: 300, mp40: 200, p90: 350, vector: 300, burst: 280,
   // Primaries — Shotguns
   sg8: 220,
   // Primaries — Snipers / Marksman
@@ -2503,7 +2503,7 @@ function tryPairPvpQueue(mode) {
 // Weapon damage table (must match client WEAPONS array)
 // Headshot multipliers, mirroring headshotMult in WEAPONS[] (CLAUDE.md gotcha
 // #4). Anything not listed is the x2 every weapon has always had.
-const WEAPON_HS_MULT = { hwacha: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
+const WEAPON_HS_MULT = { riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
 const WEAPON_DAMAGE = {
   flashbang_basic:0,
   bear_trap:35,
@@ -2539,7 +2539,7 @@ event_horizon: 75,
   cream_pie: 34,
   slingshot: 9,   // mirrors WEAPONS[] in public/game.js — see CLAUDE.md gotcha #4
   // Primaries
-  ak20: 20, m4_commando: 28, m12: 15, energy_rifle: 45, mosquito: 12, hwacha: 6, riftmaker: 34, resonator: 55, afterimage: 28, volt_arc: 18, corkscrew: 50, thorncaster: 32, thorncaster_ab: 40, gravity_cannon: 13, gravity_cannon_splash: 20, gravity_cannon_c1: 7,  sg8: 24,
+  ak20: 20, m4_commando: 28, m12: 15, energy_rifle: 45, mosquito: 12, riftmaker: 34, resonator: 55, afterimage: 28, volt_arc: 18, corkscrew: 50, thorncaster: 32, thorncaster_ab: 40, gravity_cannon: 13, gravity_cannon_splash: 20, gravity_cannon_c1: 7,  sg8: 24,
   srx: 120, rpd: 10, mp40: 20, p90: 10,
   paintball: 60, burst: 47, lever: 105,
   vanguard: 32, sentinel: 85, enforcer: 56, warden: 23, longbow: 165, spectre: 21, outlaw: 28, breach: 22,
@@ -2750,7 +2750,7 @@ const WEAPON_FALLOFF = {
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG, cycler: FALLOFF_LMG,
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
-  ak20: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, hwacha: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_SIDEARM, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR, freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR, burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR, xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
+  ak20: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_SIDEARM, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR, freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR, burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR, xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
   lever: FALLOFF_MARKSMAN, m1_garand: FALLOFF_MARKSMAN, air_rifle: FALLOFF_MARKSMAN, harpoon_gun: FALLOFF_SNIPER,
@@ -3329,7 +3329,7 @@ io.on('connection', (socket) => {
     const continuingBatch = validBatch && p._coneBatch?.id === batch.id && p._coneBatch.count === batch.count
       && now - p._coneBatch.at < 100 && !p._coneBatch.indices.has(batch.index);
     // a Gravity Cannon volley is five shots in one tick: the rest of it is let through (five at most, in a tenth of a second)
-    const gcVolley = (w === 'gravity_cannon' || w === 'hwacha') && typeof data.volley === 'string' && data.volley.length < 80;
+    const gcVolley = w === 'gravity_cannon' && typeof data.volley === 'string' && data.volley.length < 80;
     const gcContinue = gcVolley && p._gcVolley && p._gcVolley.id === data.volley && now - p._gcVolley.at < 120 && p._gcVolley.n < 5;
     if (now - p.lastShot < minInterval && !continuingBatch && !gcContinue) return;
     if (w === 'javelin_launcher') {
@@ -3656,6 +3656,12 @@ io.on('connection', (socket) => {
   });
 
   // ☢️ The whole match sees a Tactical Nuke. The dropper's client deals the hits; this only tells everybody else where the cloud goes up.
+  socket.on('hwacha', data => {                          // 🏹 admin hwacha: the others draw the cart (its arrows are ordinary 'shoot's)
+    const p = players[socket.id];
+    if (!p || !p.matchId || p.matchId === 'lobby' || !data || !users[p.account]?.isAdmin) return;
+    if (data.on === true && !['x', 'y', 'z', 'yaw'].every(k => Number.isFinite(data[k]) && Math.abs(data[k]) < 10000)) return;
+    emitToMatchExcept(p.matchId, socket.id, 'hwacha', { id: socket.id, on: data.on === true, x: data.x, y: data.y, z: data.z, yaw: data.yaw });
+  });
   socket.on('heliState', data => {                       // 🚁 admin gunship: the others draw a helicopter round its pilot
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === 'lobby' || !data || !users[p.account]?.isAdmin) return;
