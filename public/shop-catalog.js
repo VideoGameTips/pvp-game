@@ -127,7 +127,7 @@
       gravity_cannon:45000,
     },
     p2w:{
-      continuum:60000,cyroclasm:60000,riftmaker:90000,storm_bloom:90000,volt_arc:90000,black_hole_seed:150000,
+      continuum:60000,cyroclasm:60000,riftmaker:90000,hwacha:90000,storm_bloom:90000,volt_arc:90000,black_hole_seed:150000,
       javelin_launcher:150000,
     },
   };
