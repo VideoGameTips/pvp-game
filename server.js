@@ -3502,6 +3502,18 @@ io.on('connection', (socket) => {
     h.tripped.add(target.id);emitToMatch(p.matchId,'harpoonTripped',{id:target.id});
   });
 
+  // 🌀 Riftmaker: the thrown core. Only relayed; the thrower's client does the healing (healSelf) and the extra damage.
+  socket.on('riftCore', data => {
+    const p = players[socket.id];
+    if (!p || p.dead || !data || Date.now() - (p._riftAt || 0) < 2000) return;
+    const values = ['x', 'y', 'z', 'dx', 'dy', 'dz'].map(k => data[k]);
+    if (!values.every(Number.isFinite) || values.some(v => Math.abs(v) > 10000)) return;
+    const length = Math.hypot(data.dx, data.dy, data.dz);
+    if (length < .5 || length > 1.5) return;
+    p._riftAt = Date.now();
+    emitToMatch(p.matchId, 'riftCore', { ownerId: p.id, x: data.x, y: data.y, z: data.z, dx: data.dx / length, dy: data.dy / length, dz: data.dz / length });
+  });
+
   socket.on('hellfireCore', data => {
     const p=players[socket.id];
     if(!canUseHellfire(p)||p.dead||!data)return;

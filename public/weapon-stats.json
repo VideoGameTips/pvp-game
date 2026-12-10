@@ -6934,7 +6934,10 @@
     "adsKickPct": 12
    },
    "screenKick": 0.518,
-   "ability": null,
+   "ability": {
+    "name": "Open Rift",
+    "desc": "Throw a rift · heal inside · your shots through it hit 1.5x"
+   },
    "traits": []
   },
   {

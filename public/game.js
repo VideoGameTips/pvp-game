@@ -981,11 +981,12 @@ const WEAPONS = [
     auto: true, pellets: 1, spread: 0.012, adsZoom: 50, bulletSpeed: 140, bulletSpeedMult: 0.4348, noReload: false,   // (every round flies 2.3x its listed speed, so this one is slowed to fly its own 140)
     bulletColor: 0xa6e85a, bulletSize: 0.045, thornburst: { hits: 4, ms: 3000, bonus: 40 },
     recoil: { up: 0.012, side: 0.008, climb: 0.20, max: 2.2, recover: 8, adsMult: 0.55 } },
-  // 🌀 RIFTMAKER: its bolt tears a rift open in the air (8 m out, or just short of a wall). A later shot of yours through a rift flies 2.2x as fast and hits for 1.75x.
+  // 🌀 RIFTMAKER: plain bolts; E throws a core that opens a rift (a dome) where it lands. Inside it you heal, and your shots through it hit 1.5x.
   { id: 'riftmaker', name: 'Riftmaker', type: 'Experimental', slot: 'primary', playerOnly: true,
     mag: 24, reserve: 72, damage: 34, fireRate: 250, reloadTime: 2200, headshotMult: 1.5,
     auto: true, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 60, bulletSpeedMult: 0.4348, noReload: false,
-    bulletColor: 0xc46bff, bulletSize: 0.14, flightMs: 2400, rift: { at: 8, ms: 5000, radius: 0.9, max: 3, speed: 2.2, damage: 1.75 },
+    bulletColor: 0xc46bff, bulletSize: 0.14, flightMs: 2400, rift: { ms: 8000, radius: 3.2, damage: 1.5, heal: 6, healEvery: 500 },
+    ability: { name: 'Open Rift', type: 'rift_zone', cd: 18000, noADS: true, desc: 'Throw a rift · heal inside · your shots through it hit 1.5x' },
     recoil: { up: 0.012, side: 0.006, climb: 0.18, max: 1.8, recover: 8, adsMult: 0.55 } },
   // 〰️ RESONATOR: a wave that grows as it goes, passes through people, bounces off walls three times (0.7x each bounce) and dies about 27 m out.
   { id: 'resonator', name: 'Resonator', type: 'Experimental', slot: 'primary', playerOnly: true,
@@ -2825,7 +2826,7 @@ const DOUBLE_JUMP_IDS = new Set(['fists','air_rifle','dart_gun']);
 //   • guns that genuinely can't aim, or are one of a kind: the paintball marker
 //     (that hopper sits right where the sights should be) and the revolver
 // Ordinary guns lost theirs. They can aim; that IS their thing.
-const ABILITY_GUNS = new Set(['flamethrower','paintball', 'revolver', 'cyroclasm', 'storm_bloom', 'javelin_launcher', 'railgun', 'hellfire', 'phase_rifle', 'chrono_pistol']);
+const ABILITY_GUNS = new Set(['flamethrower','paintball', 'revolver', 'cyroclasm', 'storm_bloom', 'javelin_launcher', 'railgun', 'hellfire', 'phase_rifle', 'chrono_pistol', 'riftmaker']);
 function hasAbility(w) {
   if (!w) return false;
   // A marketplace ability counts even on a gun that has none of its own — that
@@ -64644,6 +64645,7 @@ function resetCombatResources() {
   window.PVP_TETHER_WEAPONS?.clear(true);
   window.PVP_FISSION_DISC?.clear();
   window.PVP_FLAMES?.clear();
+  clearRifts();
   fistStrike = null;
   for (const id of Object.keys(supportRechargeUntil)) delete supportRechargeUntil[id];
   window.PVP_RAGDOLL?.resetLocal();
@@ -67082,6 +67084,7 @@ function abilityCooldownFor(item, ab = equippedAbility(item) || item?.ability) {
   if (item?.id === 'katana') return ab.cd || 4000;
   if (item?.id === 'lightsabre') return 6200;
   if (isMelee) return 1500;
+  if (item?.id === 'riftmaker') return ab.cd || 18000;
   if (item?.id === 'paintball') return ab.cd || 5000;
   if (item?.id === 'storm_bloom') return ab.cd || 15000;
   if (item?.id === 'flamethrower') return ab.cd || 4000;
@@ -68601,6 +68604,7 @@ function activateAbility() {
     flashAbilityName(ab.name);
   }
   else if (ab.type === 'hellfire_core') { fireHellfireCore(); }
+  else if (ab.type === 'rift_zone') { throwRiftCore(); flashAbilityName(ab.name); }
   else if (ab.type === 'javelin_launch') {
     tryLaunchJavelin(w);
   }
@@ -85102,48 +85106,82 @@ function _beamBounce(b, normal, pt, spec) {
   b._beamHit = null; b._beamN = (b._beamN || 0) + 1;                                 // a rebound is a fresh pass
 }
 const _BEAM_Y = new THREE.Vector3(0, 1, 0);
-// 🌀 RIFTS (Riftmaker): holes a bolt leaves in the air. Everybody's client runs the same rule on the same bolts, so all see the same rifts; each only speeds up its owner's.
-const _rifts = [], _riftGeo = new THREE.TorusGeometry(1, 0.07, 6, 18), _riftCore = new THREE.CircleGeometry(0.93, 18);
-const _riftRingMat = new THREE.MeshBasicMaterial({ color: 0xd68bff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-const _riftCoreMat = new THREE.MeshBasicMaterial({ color: 0x6a1fd0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
-function _riftOpen(b, spec, at) {
-  const owner = b.isOwn ? 'me' : b.ownerId, now = Date.now(), mesh = new THREE.Group();
-  mesh.add(new THREE.Mesh(_riftGeo, _riftRingMat), new THREE.Mesh(_riftCore, _riftCoreMat));
-  mesh.position.copy(at); mesh.quaternion.setFromUnitVectors(_RIFT_Z, b.dir); scene.add(mesh);
-  _rifts.push({ owner, pos: at.clone(), born: now, until: now + spec.ms, radius: spec.radius, mesh });
-  const mine = _rifts.filter(r => r.owner === owner);
-  if (mine.length > spec.max) mine[0].until = 0;                     // the oldest closes
-  b._riftOpened = true;
+// 🌀 RIFT (Riftmaker, E): a thrown core opens a dome where it lands. Its owner heals inside it, and any shot of theirs that passes through it hits harder.
+// Everybody's client opens the same dome from the same throw; healing and the extra damage are worked out only on the owner's.
+const _rifts = [], _riftA = new THREE.Vector3(), _riftB = new THREE.Vector3();
+let _riftParts = null;
+function _riftSpec() { return WEAPONS.find(w => w.id === 'riftmaker').rift; }
+function _riftShared() {
+  if (_riftParts) return _riftParts;
+  const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });   // (not additive: that washes out on a bright map)
+  return _riftParts = {
+    dome: new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), ring: new THREE.TorusGeometry(1, 0.035, 6, 48), floor: new THREE.CircleGeometry(1, 40),
+    mote: new THREE.OctahedronGeometry(0.045), shell: glow(0x8a2ff0, 0.2), edge: glow(0xb347ff, 0.95), pool: glow(0x7a22e0, 0.3), spark: glow(0xc77bff, 0.9),
+  };
 }
-const _RIFT_Z = new THREE.Vector3(0, 0, 1), _riftA = new THREE.Vector3(), _riftB = new THREE.Vector3();
+function openRift(pos, owner) {
+  const spec = _riftSpec(), P = _riftShared(), mesh = new THREE.Group(), motes = [], now = Date.now();
+  mesh.add(new THREE.Mesh(P.dome, P.shell));
+  const ring = new THREE.Mesh(P.ring, P.edge); ring.rotation.x = Math.PI / 2; ring.position.y = 0.012; mesh.add(ring);
+  const pool = new THREE.Mesh(P.floor, P.pool); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.008; mesh.add(pool);
+  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(P.mote, P.spark); m.scale.setScalar(1 / spec.radius); motes.push(m); mesh.add(m); }
+  mesh.position.copy(pos); scene.add(mesh);
+  for (const r of _rifts) if (r.owner === owner) r.until = 0;                     // one rift each: a new one closes the old
+  _rifts.push({ owner, pos: pos.clone(), born: now, until: now + spec.ms, mesh, motes, map: activeMapName, epoch: matchEpoch, nextHeal: now + spec.healEvery });
+  playSoundEvent('blink', { position: pos, volume: 0.9, minGap: 0 });
+}
+function clearRifts() { for (const r of _rifts) scene.remove(r.mesh); _rifts.length = 0; }
 function _updateRifts(now) {
+  if (!_rifts.length) return;
+  const spec = _riftSpec();
   for (let i = _rifts.length - 1; i >= 0; i--) {
     const r = _rifts[i];
-    if (now >= r.until) { scene.remove(r.mesh); _rifts.splice(i, 1); continue; }
-    const size = r.radius * Math.min(1, (now - r.born) / 120, (r.until - now) / 300);
-    r.mesh.scale.setScalar(Math.max(0.01, size * (1 + 0.07 * Math.sin(now * 0.012))));
-    r.mesh.rotateZ(0.03);
+    if (now >= r.until || r.map !== activeMapName || r.epoch !== matchEpoch) { scene.remove(r.mesh); _rifts.splice(i, 1); continue; }
+    r.mesh.scale.setScalar(Math.max(0.01, spec.radius * Math.min(1, (now - r.born) / 220, (r.until - now) / 400)));
+    r.motes.forEach((m, k) => {
+      const t = (now * 0.00042 + k / r.motes.length) % 1, a = k * 2.4 + now * 0.0016, d = Math.cos(t * 1.35) * 0.9;
+      m.position.set(Math.cos(a) * d, t * 0.85, Math.sin(a) * d); m.rotation.y = a;
+    });
+    // the owner, standing in it, heals
+    if (r.owner !== myId || now < r.nextHeal || isDead) continue;
+    r.nextHeal = now + spec.healEvery;
+    const feet = camera.position.y - PLAYER_EYE_HEIGHT, me = players[myId];
+    if (!me || Math.hypot(camera.position.x - r.pos.x, camera.position.z - r.pos.z) > spec.radius || feet < r.pos.y - 0.6 || feet > r.pos.y + spec.radius) continue;
+    const gain = Math.max(0, Math.min(spec.heal, Math.round(matchMaxHp() - me.hp)));
+    if (gain > 0) { socket.emit('healSelf', { amount: gain }); me.hp += gain; updateHealthHUD(me.hp); }
   }
 }
-// One frame of a Riftmaker bolt from `from` to where it is now: through a rift that was there before it was fired, or far enough out to open one.
-function _riftStep(b, spec, from) {
-  const to = b.mesh.position;
-  if (!b._boosted) {
-    const owner = b.isOwn ? 'me' : b.ownerId, seg = _riftB.copy(to).sub(from), len2 = seg.lengthSq() || 1e-9;
-    for (const r of _rifts) {
-      if (r.owner !== owner || r.born >= b.createdAt || r.until <= Date.now()) continue;
-      const t = Math.max(0, Math.min(1, _riftA.copy(r.pos).sub(from).dot(seg) / len2));
-      if (_riftA.copy(from).addScaledVector(seg, t).distanceTo(r.pos) > r.radius) continue;
-      b._boosted = true; b.speed *= spec.speed; b._pierceScale = spec.damage; b.mesh.scale.multiplyScalar(1.6);
-      spawnHitParticle(r.pos); playSoundEvent('emp_zap', { position: r.pos, volume: 0.3, minGap: 120 });
-      break;
-    }
-  }
-  if (!b._boosted && !b._riftOpened) {
-    const gone = Math.hypot(to.x - b.spawnX, to.y - b.spawnY, to.z - b.spawnZ);
-    if (gone >= spec.at) _riftOpen(b, spec, _riftA.set(b.spawnX, b.spawnY, b.spawnZ).lerp(to, spec.at / gone));
+// One frame of a bolt from `from` to where it is now: if that crossed its owner's rift (or started inside it), it hits harder from here on.
+function _riftStep(b, from) {
+  const spec = _riftSpec(), owner = b.isOwn ? myId : b.ownerId, to = b.mesh.position, seg = _riftB.copy(to).sub(from), len2 = seg.lengthSq() || 1e-9;
+  for (const r of _rifts) {
+    if (r.owner !== owner) continue;
+    const t = Math.max(0, Math.min(1, _riftA.copy(r.pos).sub(from).dot(seg) / len2));
+    _riftA.copy(from).addScaledVector(seg, t);
+    if (_riftA.y < r.pos.y - 0.3 || _riftA.distanceTo(r.pos) > spec.radius) continue;
+    b._boosted = true; b._pierceScale = (b._pierceScale || 1) * spec.damage; b.mesh.scale.multiplyScalar(1.5);
+    return;
   }
 }
+// E on the Riftmaker: lob the core, like a Hellfire core.
+function spawnRiftCore(origin, dir, ownerId) {
+  const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 1), new THREE.MeshBasicMaterial({ color: 0xf0d0ff }));
+  mesh.add(new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0x8a3ae8, transparent: true, opacity: .45, depthWrite: false, blending: THREE.AdditiveBlending })));
+  mesh.position.copy(origin); scene.add(mesh);
+  activeGrenades.push({ mesh, id: `rift_core_${ownerId}_${Date.now()}`, ownerId, isOwn: ownerId === myId, isSupport: true,
+    itemRef: { id: 'rift_core', damage: 0 }, velX: dir.x * 26, velY: dir.y * 26, velZ: dir.z * 26,
+    gravMult: 1, explodeOnImpact: true, maxBounces: 0, bounceCount: 0, explodeAt: Date.now() + 2500 });
+}
+function throwRiftCore() {
+  const origin = _abilityMuzzleOrigin(new THREE.Vector3(0, -.08, -.42));
+  const dir = new THREE.Vector3(0, .12, -1).applyQuaternion(camera.quaternion).normalize();
+  cancelInspect(); spawnRiftCore(origin, dir, myId);
+  socket.emit('riftCore', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z });
+  playSoundEvent('air_burst', { volume: .9, minGap: 0 }); kickWeaponVisual(currentWeapon, 1.1);
+}
+socket.on('riftCore', data => {
+  if (data.ownerId !== myId) spawnRiftCore(new THREE.Vector3(data.x, data.y, data.z), new THREE.Vector3(data.dx, data.dy, data.dz), data.ownerId);
+});
 // 〰️ A WAVE (Resonator): a curved front that widens as it travels; what it can hit widens with it.
 function _buildWaveShot(color, r) {
   const g = new THREE.Group();
@@ -85152,12 +85190,13 @@ function _buildWaveShot(color, r) {
   g._waveMat = mat; g._alignToDir = false; g.scale.setScalar(r || 0.25);
   return g;
 }
+const _WAVE_Z = new THREE.Vector3(0, 0, 1);
 function _waveStep(b, spec, now) {
   if (b._waveR0 === undefined) b._waveR0 = b.size || 0.25;
   const u = Math.min(1, (now - b.createdAt) / (b._flightMs || 850));
   b.size = b._waveR0 + (spec.grow - b._waveR0) * u;
   b.mesh.scale.setScalar(b.size);
-  b.mesh.quaternion.setFromUnitVectors(_RIFT_Z, b.dir);
+  b.mesh.quaternion.setFromUnitVectors(_WAVE_Z, b.dir);
   if (b.mesh._waveMat) b.mesh._waveMat.opacity = 0.8 * (b._pierceScale || 1) * (1 - u * 0.6);
 }
 // 👥 AFTERIMAGE: the same shot again a moment later.
@@ -85218,8 +85257,8 @@ function updateBullets(dt) {
       b.mesh.rotation.y += b.mesh._spin.y * dt;
       b.mesh.rotation.z += b.mesh._spin.z * dt;
     }
-    if (b._riftSpec === undefined) { const sp = projectileWeaponSpec(b.weaponId); b._riftSpec = sp?.rift || null; b._wave = sp?.wave || null; }
-    if (b._riftSpec) _riftStep(b, b._riftSpec, _bulletPrevTrail.set(px0, py0, pz0));
+    if (b._wave === undefined) b._wave = projectileWeaponSpec(b.weaponId)?.wave || null;
+    if (_rifts.length && !b._boosted) _riftStep(b, _bulletPrevTrail.set(px0, py0, pz0));
     if (b._wave) _waveStep(b, b._wave, now);
     _bpos.copy(b.mesh.position);
     if (b._grav === undefined) b._grav = projectileWeaponSpec(b.weaponId)?.gravSphere || null;
@@ -85505,7 +85544,6 @@ function updateBullets(dt) {
         if (b.weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.latch(b,wallHitPt);
         spawnHitParticle(wallHitPt);
         // a Riftmaker bolt that meets a wall before it has opened its rift opens it just short of the wall
-        if (b._riftSpec && !b._boosted && !b._riftOpened && Math.hypot(wallHitPt.x - b.spawnX, wallHitPt.y - b.spawnY, wallHitPt.z - b.spawnZ) > 3) _riftOpen(b, b._riftSpec, wallHitPt.clone().addScaledVector(b.dir, -1));
         if (b._grav) { _gravBoom(b, wallHitPt.clone().addScaledVector(wallHitNormal, 0.3)); removeBullet(); continue; }   // (a Gravity Cannon sphere goes off on a surface)
         if(b.weaponId==='swap_gun'){
           if(b.isOwn&&window.PVP_SWAP_PORTALS?.place(wallHitPt,wallHitNormal,b.dir))paradoxEngineEvent('portal',b.skinLook?.skinId);
@@ -90531,6 +90569,11 @@ function explodeSupport(g) {
   if (!item) return;
   const pos = g.mesh.position.clone();
   if(item.id==='flashbang_basic'){detonateFlashbang(pos);return;}
+  if(item.id==='rift_core'){
+    const ground=getGroundEyeY(pos.x,pos.z,pos.y+PLAYER_EYE_HEIGHT)-PLAYER_EYE_HEIGHT;
+    if(ground > -1000)openRift(pos.setY(ground),g.isOwn?myId:g.ownerId);
+    return;
+  }
   if(item.id==='hellfire_core'){
     const ground=getGroundEyeY(pos.x,pos.z,pos.y+PLAYER_EYE_HEIGHT)-PLAYER_EYE_HEIGHT;
     if(ground < -1000)return;
