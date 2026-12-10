@@ -200,7 +200,7 @@ const WEAPONS = [
   },
   {
     id: 'boombow', name: 'Bow', type: 'Explosive Bow', slot: 'primary', doubleJump: true,
-    mag: 1, reserve: 42, damage: 200, fireRate: 188, reloadTime: 525, drawMs: 130,   // (drawMs: a quick pull back, then it launches)
+    mag: 1, reserve: 42, damage: 200, fireRate: 188, reloadTime: 525, drawMs: 130, holdDraw: { midMs: 400, fullMs: 1200 },   // (press to draw, let go to shoot; drawMs is the quickest pull, holdDraw the two stronger arrows)
     // Counter the shared bolt speed boost so the arrow has a readable, gentle arc.
     auto: false, pellets: 1, spread: 0.004, adsZoom: 42, bulletSpeed: 34, bulletSpeedMult: .54, noReload: false,
     bulletColor: 0xffaa22, bulletSize: 0.10, splashRadius: 4.5, arcShot: true, arcGravity: .65,
@@ -2320,8 +2320,6 @@ const ABILITY_OPTIONS = {
       desc:'Next arrow detonates on impact · 1.3x damage' },
   ],
   boombow: [
-    { id:'boombow_charge',     name:'Charge Shot',    price:240, type:'charge',
-      desc:'Hold to draw · longer hold = faster arrow + more damage' },
     { id:'boombow_quickdraw',  name:'Quick Draw',     price:200, type:'buff', cd:9000,
       duration:4000, rateMult:0.45, dmgMult:0.7,
       desc:'4 s · fire twice as fast for 70% damage' },
@@ -62994,7 +62992,7 @@ document.addEventListener('keyup', e => {
     setADS(false);
   }
 });
-window.addEventListener('blur', () => { keys.KeyE = false; keys.KeyG = false; _touchAbilityDown = false; releaseHeldAbility(); releaseFragCook(true); });   // a key that comes up while the window is not looking never says so
+window.addEventListener('blur', () => { keys.KeyE = false; keys.KeyG = false; _touchAbilityDown = false; releaseHeldAbility(); releaseFragCook(true); if (_bowShot?.hold && !_bowShot.loosedAt) { shooting = false; endBowDraw(); } });   // a key that comes up while the window is not looking never says so
 document.addEventListener('mousedown', e => {
   if(liveLoadoutOpen())return;
   if (SOCIAL_VIEW.mode) {
@@ -63040,6 +63038,7 @@ document.addEventListener('mouseup', e => {
 document.addEventListener('mouseup', e => {
   if (e.button !== 0) return;
   shooting = false;
+  releaseBowDraw();
   resetMinigunSpool();
   if (crossbowCharging) {
     crossbowCharging = false;
@@ -70418,17 +70417,25 @@ function applyMovementWeaponSpread(direction, spread, random=Math.random) {
     .addScaledVector(_movementSpreadUp,sin*Math.sin(angle)).normalize();
 }
 
-// 🏹 The quick pull before an arrow goes: tryShoot starts it, and `drawMs` later it calls tryShoot again to loose. Changing weapon or dying
-// in between lets the string down without a shot.
+// 🏹 The pull before an arrow goes: tryShoot starts it. With the trigger held (a `holdDraw` bow) the string stays back until you let go;
+// without one (auto-shoot) it looses by itself after `drawMs`. Changing weapon, dying or a menu lets the string down without a shot.
 let _bowShot = null;
-function startBowDraw(ms) {
+function looseBow(shot) {
+  shot.loose = true; try { tryShoot(); } finally { shot.loose = false; }
+  shot.loosedAt = performance.now();
+}
+function releaseBowDraw() {                                                      // you let go of the trigger
+  const shot = _bowShot; if (!shot || !shot.hold || shot.loosedAt || shot.released) return;
+  shot.released = true; shot.chargeMs = performance.now() - shot.start;
+}
+function startBowDraw(ms, hold) {
   if (_bowShot && !_bowShot.loosedAt) return;                                    // already pulling
-  const shot = _bowShot = { idx: currentWeaponIdx, slot: activeSlot, model: weaponModels[currentWeaponIdx], start: performance.now(), ms, loose: false, loosedAt: 0 };
+  const shot = _bowShot = { idx: currentWeaponIdx, slot: activeSlot, model: weaponModels[currentWeaponIdx], start: performance.now(), ms, loose: false, loosedAt: 0, hold: !!hold, released: false, chargeMs: 0, full: false };
+  if (hold) return;                                                              // updateBowDraw looses it when you let go
   setTimeout(() => {
     if (_bowShot !== shot) return;
     if (currentWeaponIdx !== shot.idx || activeSlot !== shot.slot || isDead) { endBowDraw(); return; }
-    shot.loose = true; try { tryShoot(); } finally { shot.loose = false; }
-    shot.loosedAt = performance.now();
+    looseBow(shot);
   }, ms);
 }
 function endBowDraw() {
@@ -70439,20 +70446,36 @@ function endBowDraw() {
 }
 // The picture of it: the pull speeding in, the string snapping home and humming, the draw hand coming back with it and then letting go.
 function updateBowDraw() {
+  // trigger still down when the next arrow is on the string (or the bow finishes coming up): pull again by itself
+  if (shooting && (!_bowShot || _bowShot.loosedAt) && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon?.holdDraw
+      && !reloading && !isDead && !countdownActive && equipReady() && (weaponAmmo[currentWeaponIdx]?.ammo > 0 || adminInfiniteAmmoActive())) tryShoot();
   const shot = _bowShot; if (!shot) return;
   const model = shot.model, rig = model?._bowRig, now = performance.now();
   if (model !== weaponModels[currentWeaponIdx] || activeSlot !== shot.slot || isDead) { endBowDraw(); return; }
+  const fullMs = currentWeapon.holdDraw?.fullMs || shot.ms;
+  if (shot.hold && !shot.loosedAt) {
+    if (shot.released) { if (now - shot.start >= shot.ms) looseBow(shot); }
+    else if (!shooting) { endBowDraw(); return; }                                // a menu or a round reset took the trigger, not you: no arrow
+    else if (!shot.full && now - shot.start >= fullMs) { shot.full = true; flashAbilityName('FULL CHARGE!'); }
+  }
   const since = shot.loosedAt ? (now - shot.loosedAt) / 1000 : -1;
   if (since > 0.34) { endBowDraw(); return; }
   if (!rig) return;
   let k;
-  if (since < 0) { const t = Math.min(1, (now - shot.start) / shot.ms); k = 1 - (1 - t) * (1 - t); }
-  else if (since < 0.035) k = 1 - since / 0.035;
-  else k = Math.sin((since - 0.035) * 150) * Math.exp(-(since - 0.035) * 14) * 0.11;
+  if (since < 0) {
+    const t = Math.min(1, (now - shot.start) / shot.ms); k = 1 - (1 - t) * (1 - t);
+    if (shot.hold) {                                                             // most of the way at once, the rest as the charge builds; it trembles at full
+      const c = Math.min(1, (now - shot.start) / fullMs); k *= 0.66 + 0.34 * c;
+      if (c >= 1) k += Math.sin(now * 0.09) * 0.012;
+    }
+    shot.k = k;
+  } else if (since < 0.035) k = (shot.k ?? 1) * (1 - since / 0.035);
+  else k = Math.sin((since - 0.035) * 150) * Math.exp(-(since - 0.035) * 14) * 0.11 * (shot.k ?? 1);
   rig.set(k);
   const H = model._hands;
   if (!H || reloading) return;                                                   // (a reload has the hands)
-  const hand = since < 0 ? rig.travel * k : since < 0.09 ? rig.travel + 0.022 * Math.sin(since / 0.09 * Math.PI / 2) : (rig.travel + 0.022) * Math.max(0, 1 - (since - 0.09) / 0.16);
+  const back = rig.travel * (shot.k ?? 1);                                       // where the hand was when it let go
+  const hand = since < 0 ? rig.travel * k : since < 0.09 ? back + 0.022 * Math.sin(since / 0.09 * Math.PI / 2) : (back + 0.022) * Math.max(0, 1 - (since - 0.09) / 0.16);
   H.rear.position.z = H.rearHome.z + hand; shot.handMoved = true;
 }
 
@@ -70535,7 +70558,7 @@ function tryShoot() {
   const pool = weaponAmmo[currentWeaponIdx];
   const adminInfAmmo = (adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol') || !!currentWeapon.endless;   // (an endless gun spends nothing)
   if (pool.ammo <= 0 && !adminInfAmmo) { if (pool.reserve > 0 && !wStats.noReload) startReload(); else dryFire(); return; }
-  if (wStats.drawMs && !forcedShot && !_bowShot?.loose) { startBowDraw(wStats.drawMs); return; }   // 🏹 pull first; the draw calls back to loose
+  if (wStats.drawMs && !forcedShot && !_bowShot?.loose) { startBowDraw(wStats.drawMs, shooting && !!currentWeapon.holdDraw); return; }   // 🏹 pull first; the draw calls back to loose
   const preShotAmmo = pool.ammo;
 
   // Preserve fractional cadence during sustained fire without queuing missed shots.
@@ -70613,7 +70636,11 @@ function tryShoot() {
   const shotPellets  = ab?.pellets      ?? wStats.pellets;
   const shotSpread   = (movementWeaponSpread(wStats) + bloomAdd) * (ab?.spreadMult ?? 1) * (forcedShot?.spreadMult ?? 1) * (isADS && wStats.adsSpreadMult != null ? wStats.adsSpreadMult : 1);
   let shotWeaponId   = forcedShot?.weaponId ?? ab?.weaponAbId ?? (wStats.damageId || currentWeapon.id);
-  const shotSpeed    = wStats.bulletSpeed * (ab?.speedMult ?? 1) * (wStats.randomSpeed ? wStats.randomSpeed.min + Math.random() * (wStats.randomSpeed.max - wStats.randomSpeed.min) : 1);   // the Potato Cannon: a different speed every shot
+  const drawnMs      = currentWeapon.holdDraw && _bowShot?.loose && _bowShot.hold ? _bowShot.chargeMs : 0;      // 🏹 how long the string was held back
+  const drawTier     = !drawnMs ? 0 : drawnMs >= currentWeapon.holdDraw.fullMs ? 2 : drawnMs >= currentWeapon.holdDraw.midMs ? 1 : 0;
+  const drawSize     = 1 + Math.min(drawnMs, 2000) / 2000 * 0.6;
+  if (drawTier && !ab?.weaponAbId && !forcedShot) shotWeaponId = currentWeapon.id + (drawTier === 2 ? '_ab' : '_c1');
+  const shotSpeed    = wStats.bulletSpeed * [1, 1.6, 2.5][drawTier] * (ab?.speedMult ?? 1) * (wStats.randomSpeed ? wStats.randomSpeed.min + Math.random() * (wStats.randomSpeed.max - wStats.randomSpeed.min) : 1);   // the Potato Cannon: a different speed every shot
   if (wStats.trickShot) {
     const spec = wStats.trickShot;
     const lockedPid = gunslingerLocked ? gunslingerLockTargetId : null;
@@ -70726,7 +70753,7 @@ function tryShoot() {
       const bColor = wStats.randomBulletColor
         ? PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)]
         : (forcedShot?.bulletColor ?? ab?.bulletColor ?? wStats.bulletColor);
-      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, forcedShot?.bulletSize ?? wStats.bulletSize, shotWeaponId);
+      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, (forcedShot?.bulletSize ?? wStats.bulletSize) * drawSize, shotWeaponId);
       if (wStats.echo) _queueEcho(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, wStats.bulletSize, shotWeaponId, {}, wStats.echo.ms);
     }
   }
@@ -105984,6 +106011,7 @@ function endFireTouch(e) {
   if (!Array.from(e.changedTouches).some(t=>t.identifier===fireTouchId)) return;
   fireTouchId = null;
   shooting = false; btnFire.classList.remove('pressed');
+  if (e.type !== 'touchcancel') releaseBowDraw();
   resetMinigunSpool();
   releaseFragCook(e.type==='touchcancel');
   // Release the look touch if it was the firing thumb (document touchend never

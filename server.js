@@ -1109,7 +1109,6 @@ const ABILITY_COSTS = {
   crossbow_charge:             220,
   crossbow_quickdraw:          180,
   crossbow_firework:           300,
-  boombow_charge:              240,
   boombow_quickdraw:           200,
   boombow_cluster:             340,
   ak20_focus:                  200,
