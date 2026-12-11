@@ -2541,7 +2541,7 @@ event_horizon: 75,
   cream_pie: 34,
   slingshot: 9,   // mirrors WEAPONS[] in public/game.js — see CLAUDE.md gotcha #4
   // Primaries
-  ak20: 20, m4_commando: 28, m12: 15, energy_rifle: 45, mosquito: 12, riftmaker: 34, resonator: 55, afterimage: 36, volt_arc: 18, corkscrew: 50, thorncaster: 32, thorncaster_ab: 40, gravity_cannon: 13, gravity_cannon_splash: 20, gravity_cannon_c1: 7,  sg8: 24,
+  ak20: 20, m4_commando: 28, m12: 15, energy_rifle: 45, mosquito: 12, riftmaker: 34, resonator: 55, afterimage: 28, volt_arc: 18, corkscrew: 50, thorncaster: 32, thorncaster_ab: 40, gravity_cannon: 13, gravity_cannon_splash: 20, gravity_cannon_c1: 7,  sg8: 24,
   srx: 120, rpd: 10, mp40: 20, p90: 10,
   paintball: 60, burst: 47, lever: 105,
   vanguard: 32, sentinel: 85, enforcer: 56, warden: 23, longbow: 165, spectre: 21, outlaw: 28, breach: 22,
@@ -2642,7 +2642,7 @@ event_horizon: 75,
   tripwire: 60, magnet_mine: 40,
 };
 
-const DAMAGE_OVERRIDE_CAPS = { riftmaker: 90,
+const DAMAGE_OVERRIDE_CAPS = { afterimage: 130, riftmaker: 90,
   cyroclasm_laser: 300,
 };
 WEAPON_DAMAGE.explosive_barrel = 100;

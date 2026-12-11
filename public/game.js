@@ -996,9 +996,9 @@ const WEAPONS = [
     recoil: { up: 0.02, side: 0.008, climb: 0.12, max: 1.6, recover: 7, adsMult: 0.55 } },
   // 👥 AFTERIMAGE: every shot happens again half a second later, from the same spot along the same line.
   { id: 'afterimage', name: 'Afterimage', type: 'Secondary', slot: 'secondary', playerOnly: true,
-    mag: 15, reserve: 60, damage: 36, fireRate: 240, reloadTime: 1400, headshotMult: 1.5,   // afterimage buff: 28 -> 36, echo 0.5 -> 0.35 s, no falloff, 15 rounds
+    mag: 15, reserve: 60, damage: 28, fireRate: 240, reloadTime: 1400, headshotMult: 1.5,   // afterimage buff: the echo hits for double (28 then 56), comes in 0.35 s, no falloff, 15 rounds
     auto: false, pellets: 1, spread: 0.006, adsZoom: 55, bulletSpeed: 110, bulletSpeedMult: 0.4348, noReload: false,
-    bulletColor: 0x9fd8ff, bulletSize: 0.07, echo: { ms: 350 },
+    bulletColor: 0x9fd8ff, bulletSize: 0.07, echo: { ms: 350, dmgMult: 2 },
     recoil: { up: 0.016, side: 0.007, climb: 0.15, max: 1.6, recover: 9, adsMult: 0.55 } },
   { id: 'm4_commando', name: 'M4 Commando', type: 'AR', slot: 'primary',
     // 🎖️ Mobile precision: the AK20's lighter, quicker-handling cousin. 28 a shot at 10 a second is 280 DPS (the AK20's 241), a 24-round magazine,
@@ -85414,7 +85414,7 @@ function _queueEcho(origin, dir, id, isOwn, speed, color, size, weaponId, opts, 
   const from = origin.clone(), way = dir.clone(), epoch = matchEpoch, map = activeMapName;
   setTimeout(() => {
     if (matchEpoch !== epoch || activeMapName !== map) return;
-    spawnLocalBullet(from, way, `${id}_echo`, isOwn, speed, 0x4d6bff, size * 1.35, weaponId, { ...opts });
+    spawnLocalBullet(from, way, `${id}_echo`, isOwn, speed, 0x4d6bff, size * 1.35, weaponId, { ...opts, _echoScale: projectileWeaponSpec(weaponId)?.echo?.dmgMult || 1 });
     playWeaponSound(weaponId, { remote: true, position: from, volume: 0.55 });
   }, ms);
 }
@@ -85868,7 +85868,7 @@ function updateBullets(dt) {
             const baseDmg = getClientWeaponDamage(b.weaponId);
             // The range's dummies take what a player would: the same falloff, and they are graded the same.
             const dFall = falloffMultiplier(b.weaponId, camera.position.distanceTo(_bpos));
-            const dmg = Math.round((bestHit.headshot ? baseDmg * headshotMultFor(b.weaponId) : baseDmg) * dFall * projectileWallDamageScale(b, bestHit.t) * (b._pierceScale || 1));
+            const dmg = Math.round((bestHit.headshot ? baseDmg * headshotMultFor(b.weaponId) : baseDmg) * dFall * projectileWallDamageScale(b, bestHit.t) * (b._pierceScale || 1) * (b._echoScale || 1));
             handleDummyHit(dummy, bestHit.mesh, { damage: dmg, headshot: bestHit.headshot, falloff: dFall, headMiss: bestHit.miss, weaponId: b.weaponId }, _bpos.clone());
           }
         } else if (b.isPaintBomb) {
@@ -85876,7 +85876,7 @@ function updateBullets(dt) {
         } else {
           emitHit(bestHit.pid, b.id, b.weaponId || currentWeapon.id, _bpos.clone(), bestHit.headshot, {
             headMiss: bestHit.miss,
-            wallPenetrated: projectileWallDamageScale(b, bestHit.t) < 1, damageScale: b._pierceScale,
+            wallPenetrated: projectileWallDamageScale(b, bestHit.t) < 1, damageScale: b._echoScale ? (b._pierceScale || 1) * b._echoScale : b._pierceScale,
             skinId: b.skinLook?.finisher ? b.skinLook.skinId : undefined,
             shotTags: b.shotTags,
             ricochet: b.bouncesLeft != null && b.bouncesLeft < (projectileWeaponSpec(b.weaponId)?.bounce?.maxBounces || 0),

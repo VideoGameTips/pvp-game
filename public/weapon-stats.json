@@ -7012,15 +7012,15 @@
    "type": "Secondary",
    "slot": "secondary",
    "archived": false,
-   "damage": 36,
+   "damage": 28,
    "pellets": 1,
    "headshotMult": 1.5,
-   "headDamage": 54,
-   "damagePerShot": 36,
+   "headDamage": 42,
+   "damagePerShot": 28,
    "fireRateMs": 240,
    "shotsPerSec": 4.167,
    "auto": false,
-   "dps": 150,
+   "dps": 116.667,
    "magazine": 15,
    "reserve": 60,
    "reloadSec": 1.4,
@@ -7036,23 +7036,23 @@
     "minPct": 100
    },
    "damageByRange": [
-    36,
-    36,
-    36,
-    36,
-    36,
-    36,
-    36,
-    36,
-    36,
-    36,
-    36
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28,
+    28
    ],
    "shotsToKill": {
-    "body": 9,
-    "head": 6
+    "body": 11,
+    "head": 8
    },
-   "ttkBodySec": 1.92,
+   "ttkBodySec": 2.4,
    "scatterDeg": 0.344,
    "bloom": null,
    "recoil": {
@@ -7065,7 +7065,7 @@
     "recoverPerSec": 9,
     "adsKickPct": 13
    },
-   "screenKick": 0.939,
+   "screenKick": 0.73,
    "ability": null,
    "traits": []
   },
