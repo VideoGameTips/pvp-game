@@ -2208,6 +2208,7 @@ FIVE_NEW_MAP_IDS.push('big_alpha');   // the large one is dealt to 5v5 and 10v10
 NEW_MAP_IDS.push('aftermath', 'infinity'); MAP_IDS.push('aftermath', 'infinity');   // large maps with a look of their own (public/story-maps.js)
 NEW_MAP_IDS.push('octagon', 'octagon_fort'); MAP_IDS.push('octagon', 'octagon_fort');   // the eight-sided arenas (public/octagon-maps.js)
 FIVE_NEW_MAP_IDS.push('aftermath', 'infinity');
+NEW_MAP_IDS.push('vastlands'); MAP_IDS.push('vastlands'); FIVE_NEW_MAP_IDS.push('vastlands');   // Vastlands, the huge open country (public/vast-maps.js), large maps only
 NEW_MAP_IDS.push('crossshift_v2', 'crossshift_s2'); MAP_IDS.push('crossshift_v2', 'crossshift_s2');   // Crossshift (public/crossshift-maps.js)
 NEW_MAP_IDS.push('super_flank'); MAP_IDS.push('super_flank');   // Super Flank (public/crossshift-maps.js)
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, NEW_MAP_IDS);
@@ -2219,7 +2220,7 @@ const LOBBY_MAP_POOL = MAP_IDS.filter(m => !THIN_MAPS.has(m) && !DUEL_ONLY_MAPS.
 const DUEL_SHARE_2V2 = 0.3;
 function mapPoolFor(mode) {
   // Mirrors public/game.js mapPoolForMode.
-  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'ruins', 'wasteland', 'big_alpha', 'aftermath', 'infinity'];   // 10v10's own maps
+  const big = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion', 'dockyard', 'summit', 'ruins', 'wasteland', 'big_alpha', 'aftermath', 'infinity', 'vastlands'];   // 10v10's own maps
   if (mode === '10v10') return big;
   const rest = NEW_MAP_IDS.filter(m => !big.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
   if (mode === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);

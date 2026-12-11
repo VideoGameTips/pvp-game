@@ -60,6 +60,7 @@ FILES+=(grid-pack.js)   # six map concepts
 FILES+=(hex-pillars.js)   # Gridlocked
 FILES+=(core-maps.js)   # Foundry + Skydock
 FILES+=(story-maps.js)   # Aftermath + Infinity
+FILES+=(vast-maps.js)   # Vastlands
 FILES+=(octagon-maps.js)   # Octagon + Octagon Fort
 FILES+=(crossshift-maps.js)   # Crossshift v2 + S2
 FILES+=(map-decor.js)   # map textures and props

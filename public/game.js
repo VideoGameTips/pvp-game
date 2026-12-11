@@ -6442,6 +6442,7 @@ function applyMapLighting(name) {
     mapSkyFill.color.setHex(0xffffff); mapSkyFill.groundColor.setHex(0xe3e3e3); sun.intensity=1.08;
   }
   MAP_GROUPS[name]?.userData.relight?.();      // a dressed map lights itself (public/map-decor.js)
+  { const vf = MAP_GROUPS[name]?.userData.viewFar || 200; if (camera.far !== vf) { camera.far = vf; camera.updateProjectionMatrix(); } }   // a huge map (Vastlands) sees further
   const b = MAP_BOUNDS[name], reach = concept ? 60 : Math.min(180, Math.max(b?.halfX || 60, b?.halfZ || 60) + 12);
   if (concept) sun.position.set(30, 50, 20);
   else sun.position.set(reach * .65, reach * 1.35, reach * .4);
