@@ -996,9 +996,9 @@ const WEAPONS = [
     recoil: { up: 0.02, side: 0.008, climb: 0.12, max: 1.6, recover: 7, adsMult: 0.55 } },
   // 👥 AFTERIMAGE: every shot happens again half a second later, from the same spot along the same line.
   { id: 'afterimage', name: 'Afterimage', type: 'Secondary', slot: 'secondary', playerOnly: true,
-    mag: 12, reserve: 48, damage: 28, fireRate: 240, reloadTime: 1500, headshotMult: 1.5,
+    mag: 15, reserve: 60, damage: 36, fireRate: 240, reloadTime: 1400, headshotMult: 1.5,   // afterimage buff: 28 -> 36, echo 0.5 -> 0.35 s, no falloff, 15 rounds
     auto: false, pellets: 1, spread: 0.006, adsZoom: 55, bulletSpeed: 110, bulletSpeedMult: 0.4348, noReload: false,
-    bulletColor: 0x9fd8ff, bulletSize: 0.07, echo: { ms: 500 },
+    bulletColor: 0x9fd8ff, bulletSize: 0.07, echo: { ms: 350 },
     recoil: { up: 0.016, side: 0.007, climb: 0.15, max: 1.6, recover: 9, adsMult: 0.55 } },
   { id: 'm4_commando', name: 'M4 Commando', type: 'AR', slot: 'primary',
     // 🎖️ Mobile precision: the AK20's lighter, quicker-handling cousin. 28 a shot at 10 a second is 280 DPS (the AK20's 241), a 24-round magazine,
@@ -1153,7 +1153,7 @@ Object.assign(WEAPON_FALLOFF, {
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
   ak20: FALLOFF_AR, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR,
   freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR,
-  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_SIDEARM, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
+  burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
   xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
