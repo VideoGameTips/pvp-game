@@ -39673,7 +39673,19 @@ function buildDonutMinigun() {
     const a = (i * 2.39996) % (Math.PI * 2), z = -0.022 + ((i * 0.618034) % 1) * 0.132, r = 0.0414;
     const s = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0020, 0.0080), sprinkles[i % sprinkles.length]);
     s.position.set(Math.cos(a) * r, 0.004 + Math.sin(a) * r, z); s.rotation.set(0, 0, a - Math.PI / 2); s.rotateY((i * 1.7) % Math.PI);
+    s.userData.sprinkle = true;
     g.add(s);
+  }
+  // The ten pieces its entrance is built from (see 'tenpiece' in _equipStep): 0 body, 1 barrels, 2 front cage, 3 motor, 4 feed drum,
+  // 5 carry handle, 6 rear grip, 7 power cable, 8 ammo belt, 9 the sprinkles.
+  g.updateMatrixWorld(true);
+  const mid = new THREE.Vector3(), box = new THREE.Box3();
+  for (const c of g.children) {
+    if (c === g._flash) continue;
+    box.setFromObject(c).getCenter(mid).sub(g.position);
+    c.userData.eqGroup = c === g._barrelCluster ? 1 : c === g._parts?.ammo ? 8 : c === g._parts?.main ? 4
+      : c.userData.sprinkle ? 9 : c.name === 'minigun-classic-power-cable' ? 7 : mid.z > 0.14 ? 6 : mid.y > 0.044 ? 5
+      : mid.x < -0.025 && mid.y < 0.01 ? 4 : mid.x > 0.025 && mid.y < -0.005 ? 3 : mid.z < -0.04 ? 2 : 0;
   }
   return g;
 }
@@ -63789,6 +63801,12 @@ function startSupportEquipAnim(idx, ms) {
   } catch (e) { finishEquip(); }
 }
 
+// The 'tenpiece' entrance: when each piece sets off (as a share of the whole draw), where it comes from and what it tumbles about.
+const _EQ_TEN = { first: 0.02, gap: 0.09, flight: 0.13,
+  from: [[-0.28, 0.02, -0.20], [0, 0.06, -0.55], [-0.24, 0.16, -0.16], [0.08, 0.24, -0.22], [-0.34, 0, -0.06],
+         [0, 0.28, -0.08], [-0.20, 0.20, -0.10], [-0.26, 0.10, -0.24], [-0.32, -0.08, -0.12], [0, 0.18, -0.06]],
+  axis: [[0, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 0, 0], [0, 0, 1], [1, 1, 0], [0, 1, 0], [1, 0, 0], [0, 1, 0]] };
+const _eqV = new THREE.Vector3(), _eqAxis = new THREE.Vector3();
 function _beginEquip(model, spec, melee, support = false) {
   if (spec.defaultEquip && performance.now() >= spec.deadline) return;
   if (model._calm) model._calm();     // put back anything an ambient effect has moved first
@@ -63824,6 +63842,13 @@ function _beginEquip(model, spec, melee, support = false) {
       rq: new THREE.Quaternion().setFromEuler(new THREE.Euler(R() * 2.5, R() * 2.5, R() * 2.5)),
       phase: Math.random() * 6.283, delay: Math.random(), ring: !!c.userData.donutMain };
   });
+  // 'tenpiece': the model's children come tagged 0-9, and each tag flies in as one rigid piece, one after another.
+  let ten = null;
+  if (type === 'tenpiece') {
+    ten = _EQ_TEN.from.map(() => ({ c: new THREE.Vector3(), n: 0 }));
+    for (const q of ps) { q.g = q.c.userData.eqGroup ?? 0; ten[q.g].c.add(q.h.p); ten[q.g].n++; }
+    for (const piece of ten) if (piece.n) piece.c.multiplyScalar(1 / piece.n);
+  }
   // The donut entrance throws every plain piece in from a different angle:
   // golden-ratio spacing round the screen plane so no direction is left
   // empty, thrown from out ahead too (see _EQ_DONUT for why).
@@ -63897,12 +63922,13 @@ function _beginEquip(model, spec, melee, support = false) {
   if (spec.defaultEquip) dur = Math.max(0, Math.min(dur, spec.deadline - t0));
   _equip = { model, melee, support, type, t0, dur, profile: spec.profile, magic: !!spec.magic,
              action: action && { g: action.g, p: action.g.position.clone(), q: action.g.quaternion.clone() },
-             ps, ctr, ring, glow, sfx: spec.equipSfx || null, box, temp,
+             ps, ctr, ring, glow, ten, sfx: spec.equipSfx || null, box, temp,
              prismPos: prismProp ? prismProp.userData.prism.pos.clone() : ctr.clone(),
              beats: (spec.equipBeats || []).map(([t, name]) => ({ t, name, done: false })),
              turns: spec.spinTurns || 1, pivot: (model._spinPivot || ctr).clone(),
              grip: new THREE.Vector3(ctr.x, ctr.y - 0.02, ctr.z + (box.max.z - ctr.z) * 0.65) };
   if (spec.defaultEquip && !dur) { finishEquip(); return; }
+  if (ten) for (let i = 0; i < _EQ_TEN.from.length; i++) _equip.beats.push({ t: _EQ_TEN.first + i * _EQ_TEN.gap + _EQ_TEN.flight, name: i === 9 ? 'cling' : 'snapin', done: false });
   // One metallic cling per landing -- thinned to no more than one every ~18ms
   // so a fast cascade still reads as individual hits, not a smear.
   if (type === 'donutbuild') {
@@ -63968,6 +63994,24 @@ function _equipStep(e, t) {
     const { c, h } = p;
     c.visible = true;
     switch (e.type) {
+      case 'tenpiece': {
+        // One piece at a time: nothing until its turn, then it flies in tumbling, speeding up, and slams home. Every landing
+        // knocks the part already built a little the way the newcomer was travelling.
+        const T = _EQ_TEN, i = p.g, start = T.first + i * T.gap, u = (t - start) / T.flight;
+        if (u < 0) { c.visible = false; break; }
+        const k = _eqClamp(u), away = 1 - k * k;
+        const from = _eqV.fromArray(T.from[i]);
+        const mid = e.ten[i].c;
+        const turn = new THREE.Quaternion().setFromAxisAngle(_eqAxis.fromArray(T.axis[i]).normalize(), away * 2.6);
+        c.position.copy(h.p).sub(mid);
+        if (i === 9) c.position.multiplyScalar(1 + away * 2.2);          // the sprinkles close in from a cloud
+        c.position.applyQuaternion(turn).add(mid).addScaledVector(from, away);
+        c.quaternion.copy(turn).multiply(h.q); c.scale.copy(h.s);
+        for (let j = i + (u >= 1 ? 1 : 0); j < T.from.length; j++) {
+          const since = t - (T.first + j * T.gap + T.flight);
+          if (since > 0 && since < 0.07) c.position.addScaledVector(_eqAxis.fromArray(T.from[j]).normalize(), -0.012 * Math.sin(Math.PI * since / 0.07));
+        }
+        break; }
       case 'ready': {
         const back = 1 - _eqEase(_eqClamp(t / .78));
         const check = Math.sin(Math.PI * _eqClamp((t - .18) / .64));
@@ -81709,7 +81753,7 @@ const SKIN_FX = {
   grenade_launcher_donut: { sound: _fxS('glazeshot', 0.4, 0.2, 900, 1500, { base:'boom', action:'single', tail:0.4 }),
     equip: 'donutbuild', equipMs: 1700, equipSfx: ['whoosh', 'chime'], equipBeats: [[.88,'snapin'],[.88,'cling']] },
   minigun_donut: { sound: _fxS('glazeshot', 0.24, 0.06, 1600, 2700, { base:'auto_blast_heavy', action:'water_belt', tail:0.3 }),
-    equip: 'donutbuild', equipMs: 1750, equipSfx: ['whoosh', 'chime'], equipBeats: [[.88,'snapin'],[.88,'cling']] },
+    equip: 'tenpiece', equipMs: 2200, equipSfx: ['whoosh', 'chime'] },
   mp40_donut: { sound: _fxS('glazeshot', 0.22, 0.06, 1800, 3000, { base:'auto_blast', action:'slide' }),
     equip: 'donutbuild', equipMs: 1500, equipSfx: ['whoosh', 'chime'], equipBeats: [[.88,'snapin'],[.88,'cling']] },
   deagle_donut: { sound: _fxS('glazeshot', 0.4, 0.12, 1500, 2500, { base:'crack', action:'slide', tail:0.4 }),
