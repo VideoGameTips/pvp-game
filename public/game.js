@@ -33655,8 +33655,8 @@ function _mistTexture() {                                                       
   return _mistTex = new THREE.CanvasTexture(c);
 }
 function buildFrostPistol() {
-  // ❄️ Pistol -> Frost Pistol (EPIC). The default pistol frozen solid: the same shape in pale ice and deep glacier blue, with
-  // clusters of crystal spikes growing off the slide, under the barrel and out of the grip, and cold vapour curling off the top.
+  // ❄️ Pistol -> Frost Pistol (EPIC). The default pistol frozen solid: the same shape in pale ice and deep glacier blue, with a
+  // burst of crystal spikes frozen round the muzzle and cold vapour curling off the top.
   // Drawn, its pieces hang round your hand and fuse. It is all look: the same pistol.
   const g = buildPistolDefault();
   const paint = (color, glow, rough = .22, metal = .45) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; m.emissive.setHex(glow); return m; };
@@ -33682,62 +33682,21 @@ function buildFrostPistol() {
     spike(host, rime, [base[0], base[1], base[2] + r * 1.3], [dir[0] * 0.8, dir[1] * 0.9 + 0.15, dir[2] + 0.55], len * 0.58, r * 0.66);
     spike(host, rime, [base[0], base[1], base[2] - r * 1.2], [dir[0] * 1.1, dir[1] * 0.9 - 0.15, dir[2] - 0.45], len * 0.45, r * 0.6);
   };
-  for (const s of [-1, 1]) {                                                            // (angled out to the sides, so the sights stay clear)
-    cluster(slide, [s * 0.014, 0.028, 0.050], [s * 0.8, 0.5, 0.5], 0.040, 0.0070);
-    cluster(slide, [s * 0.015, 0.024, -0.098], [s * 0.9, 0.35, -0.25], 0.032, 0.0058);
-    spike(slide, rime, [s * 0.012, 0.034, -0.062], [s * 0.7, 0.7, -0.1], 0.022, 0.0045);
-    spike(slide, ice, [s * 0.015, 0.018, 0.012], [s * 0.9, 0.3, 0.35], 0.022, 0.0048);
-    spike(g, rime, [s * 0.010, 0.002, -0.126], [s * 0.35, -0.6, -0.7], 0.028, 0.0050);
-    cluster(g, [s * 0.011, -0.066, 0.064], [s * 0.7, -0.7, 0.1], 0.022, 0.0050);
+  // All the ice is in one place: the muzzle has frozen into a burst of crystals, thickest and longest at the very front, thinning
+  // out a few centimetres back. The rest of the pistol stays clean.
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const grow = (angle, z, len, lean, r) => {                                            // out from the barrel at `angle`, leaning forward by `lean`
+    const x = Math.cos(angle) * 0.015, y = 0.014 + Math.sin(angle) * 0.021;
+    const d = new THREE.Vector3(Math.cos(angle), Math.sin(angle), -lean).normalize();
+    if (d.y > 0 && Math.abs(x + d.x * len) < 0.016) len = Math.min(len, Math.max(0.006, (0.043 - y) / d.y));   // stay under the sights
+    spike(y > 0.004 ? slide : g, rnd() < 0.55 ? ice : rime, [x, y, z], [d.x, d.y, d.z], len, r || len * 0.17);
+  };
+  for (let i = 0; i < 90; i++) {
+    const back = Math.pow(rnd(), 1.7), z = -0.134 + back * 0.062;
+    grow(rnd() * Math.PI * 2, z, (0.018 + rnd() * 0.032) * (1.2 - back * 0.7), 0.15 + rnd() * 0.9 * (1 - back));
   }
-  cluster(g, [0, -0.008, -0.092], [0, -1, -0.25], 0.036, 0.0066);                       // icicles under the barrel
-  spike(g, rime, [0, -0.008, -0.066], [0, -1, 0.1], 0.022, 0.0046); spike(g, ice, [0, -0.008, -0.114], [0, -1, -0.4], 0.020, 0.0042);
-  cluster(g, [0, -0.072, 0.080], [0, -1, 0.35], 0.034, 0.0075);                         // and a heel of ice under the grip
-  // …and then a whole second growth of it
-  for (const s of [-1, 1]) {
-    for (const [z, y, up, back, len, r] of [[-0.118, 0.030, 0.55, -0.55, 0.040, 0.0068], [-0.070, 0.022, 0.15, 0.10, 0.034, 0.0062], [-0.040, 0.034, 0.80, 0.20, 0.036, 0.0060],
-      [-0.012, 0.012, -0.20, 0.30, 0.030, 0.0056], [0.026, 0.032, 0.70, 0.45, 0.044, 0.0072], [0.072, 0.022, 0.25, 0.80, 0.042, 0.0070]])
-      cluster(slide, [s * 0.015, y, z], [s * 0.85, up, back], len, r);
-    for (const [z, y, up, back, len, r] of [[-0.108, -0.004, -0.55, -0.15, 0.030, 0.0056], [-0.054, -0.004, -0.45, 0.15, 0.034, 0.0060], [0.004, -0.004, -0.30, 0.35, 0.028, 0.0052],
-      [0.052, -0.012, 0.10, 0.75, 0.034, 0.0060], [0.062, -0.040, -0.15, 0.70, 0.030, 0.0056]])
-      cluster(g, [s * 0.013, y, z], [s * 0.85, up, back], len, r);
-  }
-  cluster(slide, [0, 0.016, 0.088], [0, 0.15, 1], 0.030, 0.0070);                       // one off the back of the slide
-  cluster(g, [0, -0.044, 0.078], [0, -0.35, 1], 0.032, 0.0066); cluster(g, [0, -0.034, -0.020], [0, -1, 0.2], 0.026, 0.0052);
-  cluster(g, [0, 0.000, -0.136], [0, -0.7, -0.8], 0.030, 0.0058);
-  // …and a coat of small spikes over every surface, so nothing on it is smooth: points picked evenly off the pistol's own faces
-  g.updateMatrixWorld(true);
-  const toModel = new THREE.Matrix4().copy(g.matrixWorld).invert(), skin = [], spots = [];
-  g.traverse(o => { if (o.isMesh && o !== g._flash && o.material?.visible !== false && !o.material.transparent) skin.push(o); });
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), E = new THREE.Vector3(), worldN = new THREE.Matrix3();
-  for (const mesh of skin) {
-    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, v = geo.attributes.position;
-    const M4 = new THREE.Matrix4().multiplyMatrices(toModel, mesh.matrixWorld);
-    let host = g; for (let o = mesh; o && o !== g; o = o.parent) if (o === slide) host = slide;
-    for (let t = 0; t < v.count; t += 3) {
-      A.fromBufferAttribute(v, t).applyMatrix4(M4); B.fromBufferAttribute(v, t + 1).applyMatrix4(M4); C.fromBufferAttribute(v, t + 2).applyMatrix4(M4);
-      N.subVectors(B, A).cross(E.subVectors(C, A)); const area = N.length() / 2; if (area < 2e-6) continue; N.normalize();
-      for (let k = Math.min(40, Math.ceil(area / 2.2e-5)); k > 0; k--) {
-        let u = rnd(), w = rnd(); if (u + w > 1) { u = 1 - u; w = 1 - w; }
-        spots.push({ host, p: A.clone().addScaledVector(E.subVectors(B, A), u).addScaledVector(E.subVectors(C, A), w), n: N.clone(), order: rnd() });
-      }
-    }
-    if (geo !== mesh.geometry) geo.dispose();
-  }
-  spots.sort((a, c) => a.order - c.order);
-  const ray = new THREE.Raycaster(), kept = [];
-  worldN.getNormalMatrix(g.matrixWorld);
-  for (const q of spots) {
-    if (kept.some(k => k.distanceToSquared(q.p) < 0.0072 * 0.0072)) continue;
-    ray.set(q.p.clone().addScaledVector(q.n, 0.0003).applyMatrix4(g.matrixWorld), q.n.clone().applyMatrix3(worldN).normalize()); ray.far = 0.004;
-    if (ray.intersectObjects(skin, false).length) continue;                             // a face buried against another part
-    kept.push(q.p);
-    const d = q.n.clone().add(new THREE.Vector3((rnd() - 0.5) * 0.7, (rnd() - 0.5) * 0.7, (rnd() - 0.2) * 0.7)).normalize();
-    let len = 0.009 + rnd() * 0.012;
-    if (Math.abs(q.p.x) < 0.010 && q.p.y > 0.028 && d.y > 0) len = Math.min(len, Math.max(0.004, (0.043 - q.p.y) / d.y));   // short along the top, under the sights
-    spike(q.host, rnd() < 0.55 ? ice : rime, [q.p.x, q.p.y, q.p.z], [d.x, d.y, d.z], len, 0.0026 + rnd() * 0.0018);
-  }
+  for (const [a, len] of [[0.15, 0.072], [2.95, 0.068], [-0.75, 0.060], [3.85, 0.064], [-1.55, 0.056], [0.75, 0.052], [2.35, 0.055]]) grow(a, -0.124, len, 0.75, 0.0095);   // the big ones
+  for (const [x, y, len] of [[-0.009, 0.006, 0.040], [0.009, 0.008, 0.046], [0, -0.004, 0.052]]) spike(g, rime, [x, y, -0.134], [x * 18, (y - 0.016) * 14, -1], len, 0.0065);   // and a few straight ahead, below the mouth
   for (const { host, mat, pos } of buckets.values()) {                                  // each region's spikes become one mesh, centred on itself
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals(); geo.computeBoundingBox();
