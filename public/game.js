@@ -39646,7 +39646,40 @@ function buildDonutClassicGun(kind = 'rifle', flavor = 'strawberry') {
   return g;
 }
 function buildDonutAK20() { return buildDonutClassicGun('rifle', 'blueberry'); }
-function buildDonutRPG() { return buildDonutClassicGun('launcher', 'lime'); }
+function buildDonutRPG() {
+  // 🍩 Rocket Cruller: the default RPG-7, recoloured as a bakery: a raspberry tube with cream bands, a mint warhead, chocolate
+  // grips, and the heat sleeve turned into golden cruller dough covered in sprinkles.
+  const g = buildRPGDefault();
+  const paint = (color, rough = .34, metal = .30) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; return m; };
+  const frost = paint(0xf0559c), cream = paint(0xffe3c4), choc = paint(0x5a3220, .55, .05), cocoa = paint(0x2c180e, .65, .05),
+    vanilla = paint(0xfff0dc, .50, .05), mint = paint(0x74dcc0), dough = paint(0xe0a45c, .55, .06), toast = paint(0xb9783a, .60, .05);
+  const swap = { 0x5b6040: mint, 0x474b32: vanilla, 0x2d3036: frost, 0x41454c: cream, 0x8e4526: dough, 0x6d321c: toast,
+    0x33261f: choc, 0x211812: cocoa, 0x42464c: choc, 0x83868b: cream, 0x161719: cocoa };
+  g.traverse(o => { if (o.isMesh && o.material?.color && o.material.visible !== false) o.material = swap[o.material.color.getHex()] || o.material; });
+  const sprinkles = [0xff4fa8, 0x5fd8ff, 0xffffff, 0x8dff8a, 0xb48cff].map(c => new THREE.MeshBasicMaterial({ color: c }));
+  const sleeve = [[0.078, 0.0282], [0.100, 0.0312], [0.122, 0.0310], [0.152, 0.0256], [0.186, 0.0252], [0.230, 0.0256]];
+  for (let i = 0; i < 48; i++) {
+    const a = (i * 2.39996) % (Math.PI * 2), z = 0.090 + ((i * 0.618034) % 1) * 0.132;
+    if (z > 0.178 && z < 0.194) continue;                                                           // the clamp
+    const k = Math.max(1, sleeve.findIndex(p => p[0] >= z)), [z0, r0] = sleeve[k - 1], [z1, r1] = sleeve[k];
+    const r = r0 + (r1 - r0) * (z - z0) / (z1 - z0) + 0.0006;
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0018, 0.0074), sprinkles[i % sprinkles.length]);
+    s.position.set(Math.cos(a) * r, 0.010 + Math.sin(a) * r, z); s.rotation.set(0, 0, a - Math.PI / 2); s.rotateY((i * 1.7) % Math.PI);
+    s.userData.sprinkle = true; g.add(s);
+  }
+  // Ten pieces for the entrance: 0 tube, 1 warhead, 2 front sight, 3 rear sight, 4 optic rail, 5 trigger and front grip,
+  // 6 rear grip, 7 dough sleeve, 8 nozzle, 9 the sprinkles.
+  g.updateMatrixWorld(true);
+  const mid = new THREE.Vector3(), box = new THREE.Box3();
+  for (const c of g.children) {
+    if (c === g._flash) continue;
+    box.setFromObject(c).getCenter(mid).sub(g.position);
+    c.userData.eqGroup = c.userData.sprinkle ? 9 : c.userData.warhead ? 1 : mid.x < -0.025 ? 4 : mid.z > 0.239 ? 8
+      : mid.y > 0.032 && mid.z < -0.2 ? 2 : mid.y > 0.032 && mid.z < 0.07 ? 3 : mid.z >= 0.072 ? 7
+      : mid.y < -0.003 ? (mid.z < 0.018 ? 5 : 6) : 0;
+  }
+  return g;
+}
 function buildDonutMachinePistol() { return buildDonutClassicGun('smg', 'orange'); }
 function buildDonutPistol() { return buildDonutClassicGun('pistol', 'vanilla'); }
 function buildDonutSG8() { return buildDonutClassicGun('shotgun', 'cherry'); }
@@ -75064,8 +75097,8 @@ const MODEL_SKINS = [
     sw: ['#ff4fa8', '#e0a45c'], build: buildDonutAK20, look: { projectile: 'donut', bulletColor: 0xff78bd },
     blurb: 'Pink chrome receiver, frosted donut core, and sprinkles orbiting the muzzle.' },
   { id: 'rpg_donut', weapon: 'rpg', name: 'Rocket Cruller', rarity: 'donut',
-    sw: ['#ff4fa8', '#e0a45c'], build: buildDonutRPG, look: { projectile: 'donut', bulletColor: 0xff78bd, bulletSize: 0.15 },
-    blurb: 'A launcher built around a donut ring. The rocket leaves with dessert-level disrespect.' },
+    sw: ['#f0559c', '#74dcc0', '#e0a45c'], build: buildDonutRPG, look: { projectile: 'donut', bulletColor: 0xff78bd, bulletSize: 0.15 },
+    blurb: 'A frosted launcher with a mint warhead and a sprinkled cruller for a heat sleeve. The rocket leaves with dessert-level disrespect.' },
   { id: 'machine_pistol_donut', weapon: 'machine_pistol', name: 'Glazed Uzi', rarity: 'donut',
     sw: ['#ff4fa8', '#e0a45c'], build: buildDonutMachinePistol, look: { projectile: 'donut', bulletColor: 0xff78bd },
     blurb: 'A tiny pink-metal bullet hose with a donut threaded through the receiver.' },
@@ -81771,7 +81804,7 @@ const SKIN_FX = {
   ak20_donut: { sound: _fxS('glazeshot', 0.27, 0.09, 1700, 2900, { base:'auto_blast', action:'rifle', tail:0.25 }),
     equip: 'donutbuild', equipMs: 1600, equipSfx: ['whoosh', 'chime'], equipBeats: [[.88,'snapin'],[.88,'cling']] },
   rpg_donut: { sound: _fxS('glazeshot', 0.4, 0.2, 900, 1600, { base:'boom', action:'single', tail:0.5 }),
-    equip: 'donutbuild', equipMs: 1700, equipSfx: ['whoosh', 'chime'], equipBeats: [[.88,'snapin'],[.88,'cling']] },
+    equip: 'tenpiece', equipMs: 2200, equipSfx: ['whoosh', 'chime'] },
   machine_pistol_donut: { sound: _fxS('glazeshot', 0.22, 0.06, 2000, 3300, { base:'auto_blast', action:'slide', tail:0.1 }),
     equip: 'donutbuild', equipMs: 1500, equipSfx: ['whoosh', 'chime'], equipBeats: [[.88,'snapin'],[.88,'cling']] },
   pistol_donut: { sound: _fxS('glazeshot', 0.28, 0.08, 1900, 3100, { base:'pistol', action:'slide', tail:0.15 }),
