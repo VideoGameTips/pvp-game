@@ -33655,49 +33655,56 @@ function _mistTexture() {                                                       
   return _mistTex = new THREE.CanvasTexture(c);
 }
 function buildFrostPistol() {
-  // ❄️ Pistol -> Frost Pistol (EPIC). An ice-crystal gun, shard by shard like the Hyperspace AK: diamonds of pale ice along the slide with a deep-blue ridge and a light running down inside, a barrel of
-  // blue crystal, a faceted frame and grip, white rime crystals jutting off it, cold vapour curling up from the slide, and a slide that still runs back on every shot. Drawn, the shards hang in
-  // the air round your hand and fuse. It is all look: the same pistol.
-  const g = new THREE.Group();
-  const ice = new THREE.MeshPhongMaterial({ color: 0x9aeaff, emissive: 0x1a5a7a, emissiveIntensity: 0.6, shininess: 220, specular: 0xffffff, transparent: true, opacity: 0.8 });
-  const deep = new THREE.MeshPhongMaterial({ color: 0x4aa8f0, emissive: 0x0e3a7a, emissiveIntensity: 0.6, shininess: 220, specular: 0xffffff, transparent: true, opacity: 0.86 });
-  const rime = new THREE.MeshPhongMaterial({ color: 0xf2fcff, emissive: 0x6ad0ff, emissiveIntensity: 0.25, shininess: 200, specular: 0xffffff, transparent: true, opacity: 0.92 });
-  const core = new THREE.MeshBasicMaterial({ color: 0xeafcff });
-  const OCT = new THREE.OctahedronGeometry(0.5, 0);
-  const shard = (host, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(OCT, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.userData.noSmooth = true; host.add(m); return m; };
-  const slide = new THREE.Group(); g.add(slide);
-  for (let i = 0; i < 4; i++) shard(slide, ice, 0.036, 0.046, 0.066, 0, 0.036, -0.056 + i * 0.036, 0, (i % 2) * 0.785, 0);       // diamonds along the slide, every other one turned
-  shard(slide, deep, 0.016, 0.018, 0.134, 0, 0.061, -0.004);                                                                       // the ridge on top
-  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.112), core); seam.position.set(0, 0.036, -0.004); slide.add(seam);   // the light inside
-  shard(slide, deep, 0.008, 0.014, 0.014, 0, 0.066, -0.072); shard(slide, deep, 0.012, 0.014, 0.012, 0, 0.066, 0.064);              // sights
-  for (const z of [-0.072, 0.064]) { const dot = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.003), core); dot.position.set(0, 0.0745, z); slide.add(dot); }
-  shard(g, deep, 0.020, 0.020, 0.060, 0, 0.034, -0.102); shard(g, rime, 0.012, 0.012, 0.024, 0, 0.034, -0.128);                    // the barrel, and its tip
-  shard(g, ice, 0.034, 0.052, 0.082, 0, 0.004, 0.012, 0, 0.785, 0); shard(g, deep, 0.030, 0.040, 0.066, 0, 0.004, -0.046);          // the frame
-  shard(g, ice, 0.034, 0.050, 0.050, 0, -0.022, 0.030, 0.2);                                                                     // (a crystal tying the frame to the grip)
-  shard(g, deep, 0.038, 0.088, 0.048, 0, -0.050, 0.040, 0.28); shard(g, ice, 0.032, 0.058, 0.040, 0, -0.100, 0.052, 0.28);           // the grip
-  shard(g, deep, 0.008, 0.030, 0.044, 0, -0.022, -0.004, 0.2);                                                                     // the trigger guard
-  { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.012, 0.004), core); tr.position.set(0, -0.016, -0.010); tr.rotation.x = 0.22; g.add(tr); }
-  for (const [x, y, z, rx, rz] of [[0, 0.080, 0.036, -0.5, 0], [0.006, 0.076, 0.004, -0.2, 0.25], [-0.007, 0.074, -0.030, 0.1, -0.3], [0.014, 0.050, 0.062, 0, 0.7], [-0.014, 0.020, 0.062, 0, -0.7], [0, -0.130, 0.060, 0.5, 0]])   // rime crystals jutting off it
-    shard(g, rime, 0.010, 0.044, 0.010, x, y, z, rx, 0, rz);
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.136); _hackFlash(flash, 0xaaf0ff); g.add(flash);
-  g._flash = flash; g._kickZ = 0.010; g._greebled = true; g._handDetailed = true; g._blended = true;
-  g._equipGlow = [ice, deep];
+  // ❄️ Pistol -> Frost Pistol (EPIC). The default pistol frozen solid: the same shape in pale ice and deep glacier blue, with
+  // clusters of crystal spikes growing off the slide, under the barrel and out of the grip, and cold vapour curling off the top.
+  // Drawn, its pieces hang round your hand and fuse. It is all look: the same pistol.
+  const g = buildPistolDefault();
+  const paint = (color, glow, rough = .22, metal = .45) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; m.emissive.setHex(glow); return m; };
+  const frosted = paint(0xdff6ff, 0x1d4a60), glacier = paint(0x6fc4ee, 0x0c3a5c), deepBlue = paint(0x255c9e, 0x06182e), navy = paint(0x102a4c, 0x040c18, .6, .1);
+  const seam = new THREE.MeshBasicMaterial({ color: 0xbdf4ff });
+  const swap = { 0xc9cacc: frosted, 0x808286: glacier, 0x34363a: deepBlue, 0x101010: navy, 0xe6e6e8: seam };
+  g.traverse(o => { if (o.isMesh && o.material?.color && o.material.visible !== false && o !== g._flash) o.material = swap[o.material.color.getHex()] || o.material; });
+  const ice = new THREE.MeshPhongMaterial({ color: 0x9aeaff, emissive: 0x1a5a7a, emissiveIntensity: 0.6, shininess: 220, specular: 0xffffff, flatShading: true, transparent: true, opacity: 0.86 });
+  const rime = new THREE.MeshPhongMaterial({ color: 0xf2fcff, emissive: 0x6ad0ff, emissiveIntensity: 0.3, shininess: 200, specular: 0xffffff, flatShading: true, transparent: true, opacity: 0.94 });
+  const slide = g._parts?.slide || g, UP = new THREE.Vector3(0, 1, 0);
+  const spike = (host, mat, base, dir, len, r) => {                                     // a five-sided crystal growing out of `base` along `dir`
+    const d = new THREE.Vector3(...dir).normalize(), m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 5), mat);
+    m.position.set(...base).addScaledVector(d, len / 2); if (host !== g) m.position.sub(host.position);
+    m.quaternion.setFromUnitVectors(UP, d); m.userData.noSmooth = true; host.add(m);
+  };
+  const cluster = (host, base, dir, len, r) => {                                        // one long crystal and two short ones beside it
+    spike(host, ice, base, dir, len, r);
+    spike(host, rime, [base[0], base[1], base[2] + r * 1.3], [dir[0] * 0.8, dir[1] * 0.9 + 0.15, dir[2] + 0.55], len * 0.58, r * 0.66);
+    spike(host, rime, [base[0], base[1], base[2] - r * 1.2], [dir[0] * 1.1, dir[1] * 0.9 - 0.15, dir[2] - 0.45], len * 0.45, r * 0.6);
+  };
+  for (const s of [-1, 1]) {                                                            // (angled out to the sides, so the sights stay clear)
+    cluster(slide, [s * 0.014, 0.028, 0.050], [s * 0.8, 0.5, 0.5], 0.040, 0.0070);
+    cluster(slide, [s * 0.015, 0.024, -0.098], [s * 0.9, 0.35, -0.25], 0.032, 0.0058);
+    spike(slide, rime, [s * 0.012, 0.034, -0.062], [s * 0.7, 0.7, -0.1], 0.022, 0.0045);
+    spike(slide, ice, [s * 0.015, 0.018, 0.012], [s * 0.9, 0.3, 0.35], 0.022, 0.0048);
+    spike(g, rime, [s * 0.010, 0.002, -0.126], [s * 0.35, -0.6, -0.7], 0.028, 0.0050);
+    cluster(g, [s * 0.011, -0.066, 0.064], [s * 0.7, -0.7, 0.1], 0.022, 0.0050);
+  }
+  cluster(g, [0, -0.008, -0.092], [0, -1, -0.25], 0.036, 0.0066);                       // icicles under the barrel
+  spike(g, rime, [0, -0.008, -0.066], [0, -1, 0.1], 0.022, 0.0046); spike(g, ice, [0, -0.008, -0.114], [0, -1, -0.4], 0.020, 0.0042);
+  cluster(g, [0, -0.072, 0.080], [0, -1, 0.35], 0.034, 0.0075);                         // and a heel of ice under the grip
+  g._equipGlow = [ice, rime];
+  if (g._flash) _hackFlash(g._flash, 0xaaf0ff);
   const mist = new THREE.Group(); mist.userData.eqFx = true; g.add(mist);
   const puffs = [];
-  for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _mistTexture(), transparent: true, depthWrite: false, opacity: 0 })); mist.add(sp); puffs.push({ sp, ph: i / 5, x: (Math.random() - 0.5) * 0.012, z: -0.06 + Math.random() * 0.12 }); }
-  _milRecoil(g, slide, 0.026);
-  const rec = g._tick;
+  for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _mistTexture(), transparent: true, depthWrite: false, opacity: 0 })); mist.add(sp); puffs.push({ sp, ph: i / 5, x: (Math.random() - 0.5) * 0.016, z: -0.06 + Math.random() * 0.09 }); }
+  const inner = g._tick;
   g._tick = (dt, now, assembling) => {
-    rec(dt, now, assembling);
+    if (inner) inner(dt, now, assembling);
     const fired = !!(g._flash && g._flash.visible);
-    for (const p of puffs) {                                                                                                      // vapour curling up off the slide, over and over; a shot throws a burst of it
+    for (const p of puffs) {                                                            // vapour curling up off the slide; a shot throws a burst of it
       const life = (now * 0.35 + p.ph) % 1;
-      p.sp.position.set(p.x + Math.sin(now * 1.4 + p.ph * 9) * 0.006, 0.07 + life * 0.07, p.z - life * 0.03);
-      p.sp.scale.setScalar(0.03 + life * 0.05); p.sp.material.opacity = Math.sin(Math.PI * life) * (fired ? 0.75 : 0.32);
+      p.sp.position.set(p.x + Math.sin(now * 1.4 + p.ph * 9) * 0.006, 0.045 + life * 0.07, p.z - life * 0.03);
+      p.sp.scale.setScalar(0.03 + life * 0.05); p.sp.material.opacity = Math.sin(Math.PI * life) * (fired ? 0.75 : 0.30);
     }
-    seam.material.color.setHex(fired ? 0xffffff : 0xcff6ff);
+    seam.color.setHex(fired ? 0xffffff : 0xbdf4ff);
   };
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 let _glintTex = null;
@@ -74743,7 +74750,7 @@ const MODEL_SKINS = [
     blurb: 'Solid gold, rubies in the grips, a crown for a front sight. Drawn, it drops in as bars of gold. Gold rounds on a gold trail and a coin rings after every shot; a hit sprays coins and the damage counts up like a till; whoever it kills turns to a gold statue and shatters into coins.' },
   { id: 'pistol_frost', weapon: 'pistol', name: 'Frost Pistol', rarity: 'epic', look: { hit: 'frost' },
     sw: ['#9aeaff', '#2a78d0'], build: buildFrostPistol,
-    blurb: 'An ice-crystal gun with cold vapour curling off it. Drawn, the shards hang round your hand and fuse. Icicle rounds and a ring of struck glass after every shot; a hit sprays ice and frosts over the edge of the victim\'s screen for a moment; whoever it kills freezes and shatters like glass.' },
+    blurb: 'The standard pistol frozen solid and bristling with ice crystals, cold vapour curling off it. Icicle rounds and a ring of struck glass after every shot; a hit sprays ice and frosts the edge of the victim\'s screen; whoever it kills freezes and shatters like glass.' },
   { id: 'ak20_xerror', weapon: 'ak20', name: 'X!@&!@', rarity: 'mythic', look: { hit: 'error' },
     sw: ['#0a0000', '#ff2a3d'], build: buildErrorAK,
     blurb: 'It is not supposed to be here. A red-and-black error object in the shape of a rifle: the textures crawl, pieces that did not load drift and jump round it, a NULL cube turns under the barrel. Drawn, it teleports together. Rounds are red errors, the shot is a corrupted signal, and whoever it hits is overwritten with X!@&!@.' },
