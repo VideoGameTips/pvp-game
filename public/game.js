@@ -39653,7 +39653,30 @@ function buildDonutSG8() { return buildDonutClassicGun('shotgun', 'cherry'); }
 function buildDonutSRX() { return buildDonutClassicGun('sniper', 'mint'); }
 function buildDonutVector() { return buildDonutClassicGun('smg', 'cosmic'); }
 function buildDonutGrenadeLauncher() { return buildDonutClassicGun('launcher', 'lemon'); }
-function buildDonutMinigun() { return buildDonutClassicGun('heavy', 'grape'); }
+function buildDonutMinigun() {
+  // 🍩 Sprinkle Spinner: the default rotary, recoloured as a bakery: raspberry frosting, cream trim, mint barrels, chocolate grips,
+  // a belt of doughy rounds with pink tips, and sprinkles on the frosted housing.
+  const g = buildMinigunClassic();
+  const paint = (color, rough = .34, metal = .30) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; return m; };
+  const frost = paint(0xf0559c), cream = paint(0xffe3c4), choc = paint(0x5a3220, .55, .05), cocoa = paint(0x2c180e, .65, .05),
+    dough = paint(0xe0a45c, .50, .10), icing = paint(0xff9ac8), mint = paint(0x74dcc0);
+  const swap = { 0x343a3b: frost, 0x596161: cream, 0x23292b: choc, 0x151b1d: cocoa, 0xa78d51: dough, 0x9d7050: icing };
+  const inside = cocoa.clone(); inside.side = THREE.BackSide;
+  g.traverse(o => {
+    if (!o.isMesh || !o.material?.color) return;
+    if (o.name === 'minigun-classic-barrel') o.material = mint;
+    else if (o.material.side === THREE.BackSide) o.material = inside;
+    else o.material = swap[o.material.color.getHex()] || o.material;
+  });
+  const sprinkles = [0xfff4a8, 0x5fd8ff, 0xffffff, 0x8dff8a, 0xb48cff].map(c => new THREE.MeshBasicMaterial({ color: c }));
+  for (let i = 0; i < 46; i++) {
+    const a = (i * 2.39996) % (Math.PI * 2), z = -0.022 + ((i * 0.618034) % 1) * 0.132, r = 0.0414;
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0020, 0.0080), sprinkles[i % sprinkles.length]);
+    s.position.set(Math.cos(a) * r, 0.004 + Math.sin(a) * r, z); s.rotation.set(0, 0, a - Math.PI / 2); s.rotateY((i * 1.7) % Math.PI);
+    g.add(s);
+  }
+  return g;
+}
 function buildDonutMP40() { return buildDonutClassicGun('smg', 'blueberry'); }
 function buildDonutDeagle() { return buildDonutClassicGun('pistol', 'orange'); }
 function buildDonutShorty() { return buildDonutClassicGun('shotgun', 'mint'); }
@@ -74986,7 +75009,7 @@ const MODEL_SKINS = [
     sw: ['#ff4fa8', '#e0a45c'], build: buildDonutGrenadeLauncher, look: { projectile: 'donut', bulletColor: 0xff78bd, bulletSize: 0.13 },
     blurb: 'A frosted launcher with orbiting sprinkles and a ring that threads itself on draw.' },
   { id: 'minigun_donut', weapon: 'minigun', name: 'Sprinkle Spinner', rarity: 'donut',
-    sw: ['#ff4fa8', '#e0a45c'], build: buildDonutMinigun, look: { projectile: 'donut', bulletColor: 0xff78bd },
+    sw: ['#f0559c', '#74dcc0', '#5a3220'], build: buildDonutMinigun, look: { projectile: 'donut', bulletColor: 0xff78bd },
     blurb: 'A heavy donut machine that should probably come with a napkin.' },
   { id: 'mp40_donut', weapon: 'mp40', name: 'Creamline MP40', rarity: 'donut',
     sw: ['#ff4fa8', '#e0a45c'], build: buildDonutMP40, look: { projectile: 'donut', bulletColor: 0xff78bd },
