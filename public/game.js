@@ -33682,21 +33682,21 @@ function buildFrostPistol() {
     spike(host, rime, [base[0], base[1], base[2] + r * 1.3], [dir[0] * 0.8, dir[1] * 0.9 + 0.15, dir[2] + 0.55], len * 0.58, r * 0.66);
     spike(host, rime, [base[0], base[1], base[2] - r * 1.2], [dir[0] * 1.1, dir[1] * 0.9 - 0.15, dir[2] - 0.45], len * 0.45, r * 0.6);
   };
-  // All the ice is in one place: the muzzle has frozen into a burst of crystals, thickest and longest at the very front, thinning
-  // out a few centimetres back. The rest of the pistol stays clean.
+  // All the ice is in one place: a burst of crystals frozen on the back of the slide (the burst at the back of the slide), thickest and
+  // longest at the very rear, thinning out a few centimetres forward. The rest of the pistol stays clean.
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const grow = (angle, z, len, lean, r) => {                                            // out from the barrel at `angle`, leaning forward by `lean`
+  const grow = (angle, z, len, lean, r) => {                                            // out from the slide at `angle`, leaning backward by `lean`
     const x = Math.cos(angle) * 0.015, y = 0.014 + Math.sin(angle) * 0.021;
-    const d = new THREE.Vector3(Math.cos(angle), Math.sin(angle), -lean).normalize();
+    const d = new THREE.Vector3(Math.cos(angle), Math.sin(angle), lean).normalize();
     if (d.y > 0 && Math.abs(x + d.x * len) < 0.016) len = Math.min(len, Math.max(0.006, (0.043 - y) / d.y));   // stay under the sights
     spike(y > 0.004 ? slide : g, rnd() < 0.55 ? ice : rime, [x, y, z], [d.x, d.y, d.z], len, r || len * 0.17);
   };
   for (let i = 0; i < 90; i++) {
-    const back = Math.pow(rnd(), 1.7), z = -0.134 + back * 0.062;
+    const back = Math.pow(rnd(), 1.7), z = 0.092 - back * 0.062;
     grow(rnd() * Math.PI * 2, z, (0.018 + rnd() * 0.032) * (1.2 - back * 0.7), 0.15 + rnd() * 0.9 * (1 - back));
   }
-  for (const [a, len] of [[0.15, 0.072], [2.95, 0.068], [-0.75, 0.060], [3.85, 0.064], [-1.55, 0.056], [0.75, 0.052], [2.35, 0.055]]) grow(a, -0.124, len, 0.75, 0.0095);   // the big ones
-  for (const [x, y, len] of [[-0.009, 0.006, 0.040], [0.009, 0.008, 0.046], [0, -0.004, 0.052]]) spike(g, rime, [x, y, -0.134], [x * 18, (y - 0.016) * 14, -1], len, 0.0065);   // and a few straight ahead, below the mouth
+  for (const [a, len] of [[0.15, 0.072], [2.95, 0.068], [-0.75, 0.060], [3.85, 0.064], [-1.55, 0.056], [0.75, 0.052], [2.35, 0.055]]) grow(a, 0.082, len, 0.75, 0.0095);   // the big ones
+  for (const [x, y, len] of [[-0.009, 0.006, 0.040], [0.009, 0.008, 0.046], [0, -0.004, 0.052]]) spike(g, rime, [x, y, 0.094], [x * 18, (y - 0.016) * 14, 1], len, 0.0065);   // and a few straight back, out of the rear
   for (const { host, mat, pos } of buckets.values()) {                                  // each region's spikes become one mesh, centred on itself
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals(); geo.computeBoundingBox();
