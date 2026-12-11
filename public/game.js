@@ -33667,10 +33667,15 @@ function buildFrostPistol() {
   const ice = new THREE.MeshPhongMaterial({ color: 0x9aeaff, emissive: 0x1a5a7a, emissiveIntensity: 0.6, shininess: 220, specular: 0xffffff, flatShading: true, transparent: true, opacity: 0.86 });
   const rime = new THREE.MeshPhongMaterial({ color: 0xf2fcff, emissive: 0x6ad0ff, emissiveIntensity: 0.3, shininess: 200, specular: 0xffffff, flatShading: true, transparent: true, opacity: 0.94 });
   const slide = g._parts?.slide || g, UP = new THREE.Vector3(0, 1, 0);
+  const buckets = new Map();
   const spike = (host, mat, base, dir, len, r) => {                                     // a five-sided crystal growing out of `base` along `dir`
-    const d = new THREE.Vector3(...dir).normalize(), m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 5), mat);
-    m.position.set(...base).addScaledVector(d, len / 2); if (host !== g) m.position.sub(host.position);
-    m.quaternion.setFromUnitVectors(UP, d); m.userData.noSmooth = true; host.add(m);
+    const d = new THREE.Vector3(...dir).normalize(), at = new THREE.Vector3(...base).addScaledVector(d, len / 2);
+    const geo = new THREE.ConeGeometry(r, len, 5).toNonIndexed();
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d)); geo.translate(at.x, at.y, at.z);
+    const key = (host === g ? 'g' : 's') + (mat === ice ? 'i' : 'r') + Math.floor(base[2] / 0.045) + (base[0] < 0 ? 'l' : 'r');   // by region, so the draw can still fly them in apart
+    if (!buckets.has(key)) buckets.set(key, { host, mat, pos: [] });
+    const list = buckets.get(key).pos, from = geo.attributes.position.array; for (let k = 0; k < from.length; k++) list.push(from[k]);
+    geo.dispose();
   };
   const cluster = (host, base, dir, len, r) => {                                        // one long crystal and two short ones beside it
     spike(host, ice, base, dir, len, r);
@@ -33700,6 +33705,46 @@ function buildFrostPistol() {
   cluster(slide, [0, 0.016, 0.088], [0, 0.15, 1], 0.030, 0.0070);                       // one off the back of the slide
   cluster(g, [0, -0.044, 0.078], [0, -0.35, 1], 0.032, 0.0066); cluster(g, [0, -0.034, -0.020], [0, -1, 0.2], 0.026, 0.0052);
   cluster(g, [0, 0.000, -0.136], [0, -0.7, -0.8], 0.030, 0.0058);
+  // …and a coat of small spikes over every surface, so nothing on it is smooth: points picked evenly off the pistol's own faces
+  g.updateMatrixWorld(true);
+  const toModel = new THREE.Matrix4().copy(g.matrixWorld).invert(), skin = [], spots = [];
+  g.traverse(o => { if (o.isMesh && o !== g._flash && o.material?.visible !== false && !o.material.transparent) skin.push(o); });
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), E = new THREE.Vector3(), worldN = new THREE.Matrix3();
+  for (const mesh of skin) {
+    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, v = geo.attributes.position;
+    const M4 = new THREE.Matrix4().multiplyMatrices(toModel, mesh.matrixWorld);
+    let host = g; for (let o = mesh; o && o !== g; o = o.parent) if (o === slide) host = slide;
+    for (let t = 0; t < v.count; t += 3) {
+      A.fromBufferAttribute(v, t).applyMatrix4(M4); B.fromBufferAttribute(v, t + 1).applyMatrix4(M4); C.fromBufferAttribute(v, t + 2).applyMatrix4(M4);
+      N.subVectors(B, A).cross(E.subVectors(C, A)); const area = N.length() / 2; if (area < 2e-6) continue; N.normalize();
+      for (let k = Math.min(40, Math.ceil(area / 2.2e-5)); k > 0; k--) {
+        let u = rnd(), w = rnd(); if (u + w > 1) { u = 1 - u; w = 1 - w; }
+        spots.push({ host, p: A.clone().addScaledVector(E.subVectors(B, A), u).addScaledVector(E.subVectors(C, A), w), n: N.clone(), order: rnd() });
+      }
+    }
+    if (geo !== mesh.geometry) geo.dispose();
+  }
+  spots.sort((a, c) => a.order - c.order);
+  const ray = new THREE.Raycaster(), kept = [];
+  worldN.getNormalMatrix(g.matrixWorld);
+  for (const q of spots) {
+    if (kept.some(k => k.distanceToSquared(q.p) < 0.0072 * 0.0072)) continue;
+    ray.set(q.p.clone().addScaledVector(q.n, 0.0003).applyMatrix4(g.matrixWorld), q.n.clone().applyMatrix3(worldN).normalize()); ray.far = 0.004;
+    if (ray.intersectObjects(skin, false).length) continue;                             // a face buried against another part
+    kept.push(q.p);
+    const d = q.n.clone().add(new THREE.Vector3((rnd() - 0.5) * 0.7, (rnd() - 0.5) * 0.7, (rnd() - 0.2) * 0.7)).normalize();
+    let len = 0.009 + rnd() * 0.012;
+    if (Math.abs(q.p.x) < 0.010 && q.p.y > 0.028 && d.y > 0) len = Math.min(len, Math.max(0.004, (0.043 - q.p.y) / d.y));   // short along the top, under the sights
+    spike(q.host, rnd() < 0.55 ? ice : rime, [q.p.x, q.p.y, q.p.z], [d.x, d.y, d.z], len, 0.0026 + rnd() * 0.0018);
+  }
+  for (const { host, mat, pos } of buckets.values()) {                                  // each region's spikes become one mesh, centred on itself
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals(); geo.computeBoundingBox();
+    const mid = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-mid.x, -mid.y, -mid.z);
+    const m = new THREE.Mesh(geo, mat); m.position.copy(mid); if (host !== g) m.position.sub(host.position);
+    m.userData.noSmooth = true; host.add(m);
+  }
   g._equipGlow = [ice, rime];
   if (g._flash) _hackFlash(g._flash, 0xaaf0ff);
   const mist = new THREE.Group(); mist.userData.eqFx = true; g.add(mist);
