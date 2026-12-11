@@ -26,6 +26,7 @@
     stone: lit(surface('#a39c8c', [[1400, ['rgba(40,36,30,.12)', 'rgba(255,255,255,.1)'], 4]], 13, 128, 'rgba(60,54,44,.25)')),
     wood: lit(surface('#9a7248', [[900, ['rgba(50,30,10,.2)', 'rgba(210,170,110,.15)'], 6]], 29, 64, 'rgba(50,30,10,.3)')),
     rock: lit(surface('#85817a', [[1800, ['rgba(30,30,30,.18)', 'rgba(255,255,255,.1)'], 5]], 31)),
+    hill: lit(surface('#8fa65a', [[2400, ['rgba(60,80,25,.2)', 'rgba(190,200,110,.22)', 'rgba(120,140,60,.2)'], 3], [200, ['rgba(150,125,70,.28)'], 5]], 17)),
     leaf: flat(0x3f6f35), leaf2: flat(0x56853c), bark: flat(0x5a4330), hay: flat(0xd1b45a), road: flat(0x5b5e64), line: flat(0xe8e4d0),
   });
   const retile = m => {                                                                                   // a box's pattern laid in world metres, whatever its size
@@ -66,6 +67,17 @@
       K.steps(-3, 16, 'S', 2.8, 4.5, 7, 4); K.steps(16, -3, 'W', 2.8, 4.5, 7, 4);
       K.look(0, 0, 8, 8, 7.2, 4.5);
       K.poi('The hill', 0, 0, 4.5); claim(0, 0, 36);
+      // rises: gentle swells in the ground. A flat top with a long slope down on all four sides (about 1 in 12, you walk up it; the ramps are real slopes), so the
+      // open country is not flat. Four of them, and their twins across the map
+      const rise = (cx, cz, P, H, L) => {
+        const before = group().children.length;
+        K.b(cx, cz, P, P, H);
+        K.ramp(cx, cz + P / 2 + L, 'S', H, L, P); K.ramp(cx, cz - P / 2 - L, 'N', H, L, P);
+        K.ramp(cx + P / 2 + L, cz, 'W', H, L, P); K.ramp(cx - P / 2 - L, cz, 'E', H, L, P);
+        for (let i = before; i < group().children.length; i++) group().children[i].userData.mat = m.hill;      // paler grass, not stone
+        claim(cx, cz, P / 2 + L + 4); K.poi('The rise', cx, cz, H);
+      };
+      rise(-150, 140, 18, 2.2, 26); rise(150, 85, 18, 2.0, 24); rise(36, 150, 16, 2.0, 24); rise(-165, 5, 18, 2.4, 26);
       // villages: a ring of walk-through houses round a square, with cover in the lanes. Three, and their twins across the map
       const village = (cx, cz, name) => {
         const houses = [[-16, -12, 9, 8], [0, -17, 10, 7], [17, -11, 8, 9], [-18, 8, 8, 10], [18, 10, 10, 8], [-2, 17, 9, 8]];
