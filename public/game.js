@@ -6586,6 +6586,8 @@ function rampFloorAt(x, z, feetY) {
     if (y - feetY > 0.65 || feetY - y > 0.45) continue;
     if (best === null || y > best.y) best = { y, over: Math.min(r.rise + 0.03, y + RAMP_SKIN), lip: r.rise - y <= (PLAYER_RADIUS + 0.35) * r.tan + 0.03 ? r.rise : null };
   }
+  const T = MAP_TERRAIN[activeMapName];                                   // rolling ground (Vastlands): the smooth surface is a slope too, its hidden stair boxes are ignored like a ramp's
+  if (T) { const y = T(x, z); if (y > 0.02 && y - feetY <= 0.65 && feetY - y <= 0.45 && (best === null || y > best.y)) best = { y, over: y + RAMP_SKIN, lip: null }; }
   return best;
 }
 function rampOwns(slope, box) { return box.rampStair === true || box.max.y <= slope.over || (slope.lip !== null && Math.abs(box.max.y - slope.lip) < 0.03); }
@@ -6985,6 +6987,7 @@ const MAP_BOUNDS = {};
 // climbs (ux, uz: unit vector, uphill) and its rise/run. That is what lets a
 // slide gain speed going down one, and a slide-jump launch you up one.
 const MAP_RAMPS = {};
+const MAP_TERRAIN = {};     // map -> (x, z) => ground height: rolling hills (public/vast-maps.js); its colliders are hidden 0.3 m stairs under the smooth surface
 function registerRamp(mapName, r) {
   const len = Math.hypot(r.ux, r.uz) || 1;
   (MAP_RAMPS[mapName] ||= []).push({ ...r, ux: r.ux / len, uz: r.uz / len, tan: r.rise / r.run });
@@ -67051,6 +67054,12 @@ function updateMovement(dt, socialBlocked = false) {
   lastPlayerPos.copy(camera.position);
   const moveDist = SPEED * DEFAULT_MOVE_MULT * speedMult * joyMag * dt;
   if (!window._wallRun) moveWithWalls(dir, moveDist);                  // (a wall run moves you itself, along the wall)
+  { const T = MAP_TERRAIN[activeMapName];                                  // 🌄 and on rolling ground the same way
+    if (T && !_adminFly && playerYVel <= 0.01 && (!slamState || slamState.type === 'fall')) {
+      const sfc = T(camera.position.x, camera.position.z);
+      if (sfc > 0.02) { const want = sfc + (window._crouchEye || PLAYER_EYE_HEIGHT), gap = camera.position.y - want;
+        if (gap > 0 && gap < 0.6) { camera.position.y = want; slamState = null; playerYVel = 0; airTime = 0; } }
+    } }
   // 📐 Stay on the slope. Ground height is looked up once a frame, from where you
   // were, so going down a ramp left you hanging in the air (a 50 m/s slide drops
   // 0.9m a frame) and stepping off the top of one arced you over it like a cliff.
