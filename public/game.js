@@ -75291,6 +75291,10 @@ const GEN3_MODEL_SKIN_IDS = new Set(['ak20_glitched_reality', 'javelin_origami_e
   'ak20_brick_blaster','sg8_double_trouble','crossbow_ballista','revolver_roulette','flamethrower_extinguisher','p90_dragonling','srx_observatory','minigun_carnival','akimbo_finger_guns']);
 const GEN3_MELEE_MODEL_SKIN_IDS = new Set(['katana_lightsaber','riot_shield_refrigerator','spear_hollow_king','katana_fractured_reality', 'scythe_bloodstorm','scythe_deaths_head','chain_hammer_bonebreaker','katana_glass_fang','katana_school_supplies','sledge_bonk_stick','riot_shield_nope']);   // Gen 3 holds melee skins too
 const GEN3_SUPPORT_MODEL_SKIN_IDS=new Set(['frag_tactical_quack','moon_mine_tactical_potato','freeze_ray_refrigerator','medkit_band_aid']);
+// 🗳️ SKIN VOTE (game): the once-free skins Andy brought back come from the Gen 3 case (no skin is free)
+for (const id of ['ak20_emoticon','ak20_hacker','grenade_launcher_hacker','paintball_blackout','pistol_blaster','pistol_hacker','pistol_stealth_cipher','revolver_sheriff','rpg_nuke','rpg_water_balloon','srx_stealth_longwatch']) GEN3_MODEL_SKIN_IDS.add(id);
+for (const id of ['combat_axe_hacker','fists_one_fist','fists_limitless','riot_shield_bin_lid','spear_trident']) GEN3_MELEE_MODEL_SKIN_IDS.add(id);
+for (const id of ['frag_hacker','grapple_fishing_rod','medkit_laptop','medkit_tablet','medkit_pizza']) GEN3_SUPPORT_MODEL_SKIN_IDS.add(id);
 const gen3ItemSkin=id=>GEN3_MELEE_MODEL_SKIN_IDS.has(id)||GEN3_SUPPORT_MODEL_SKIN_IDS.has(id);
 const GATED_MODEL_SKIN_IDS = new Set([...GEN1_GATED_MODEL_SKIN_IDS, ...GEN2_MODEL_SKIN_IDS, ...GEN3_MODEL_SKIN_IDS, ...TOWER_MODEL_SKIN_IDS, ...SEASON_MODEL_SKIN_IDS, ...PVP_SHOP_CATALOG.exclusiveSkins]);
 const GATED_MELEE_MODEL_SKIN_IDS = new Set([...GEN2_MELEE_MODEL_SKIN_IDS,...GEN2_SUPPORT_MODEL_SKIN_IDS,

@@ -548,6 +548,8 @@ const GEN3_GOOD_SKIN_IDS = [
   'moon_mine_tactical_potato','freeze_ray_refrigerator','medkit_band_aid',
   'ak20_brick_blaster','sg8_double_trouble','crossbow_ballista','revolver_roulette','flamethrower_extinguisher','riot_shield_refrigerator',   // the Toy Box blues
 ];
+// 🗳️ SKIN VOTE (server): the once-free skins brought back (mirrors public/game.js)
+GEN3_GOOD_SKIN_IDS.push('ak20_emoticon','ak20_hacker','grenade_launcher_hacker','paintball_blackout','pistol_blaster','pistol_hacker','pistol_stealth_cipher','revolver_sheriff','rpg_nuke','rpg_water_balloon','srx_stealth_longwatch','combat_axe_hacker','fists_one_fist','fists_limitless','riot_shield_bin_lid','spear_trident','frag_hacker','grapple_fishing_rod','medkit_laptop','medkit_tablet','medkit_pizza');
 const GEN3_SKIN_IDS = [...GEN3_MYTHIC_SKIN_IDS, ...GEN3_EPIC_SKIN_IDS, ...GEN3_LEGENDARY_SKIN_IDS, ...GEN3_RARE_SKIN_IDS, ...GEN3_GOOD_SKIN_IDS];
 const GEN3_SKIN_WEIGHTS = {};
 for (const id of GEN3_LEGENDARY_SKIN_IDS) GEN3_SKIN_WEIGHTS[id] = 2;
