@@ -31828,163 +31828,56 @@ function buildHackerPistol() {
 }
 
 function buildElectronPistol() {
-  // ⚡ Pistol -> Electron. A gun that is not holding together. The shape itself is wrong on purpose: the slide is in two halves that do not line up
-  // with a bright charge leaking through the gap, the barrel floats loose ahead of it inside three drifting rings, the frame is made of tilted
-  // shards, and jagged lightning-bolt fins stick out of its side. Gloss-black and mirror-bright, with sparks crawling over it and arcs jumping
-  // between its parts. It never sits still: every piece shivers, and every second or so some of them tear away from the gun for an instant --
-  // jumping, tilting, stretching, blinking -- and snap back. Reloading, the charge gets away from it: it shakes, bursts apart, the pieces hang
-  // spitting lightning, and then they glitch back into place.
-  const g = new THREE.Group();
-  const black = new THREE.MeshPhongMaterial({ color: 0x050507, shininess: 1000, specular: 0xffffff, emissive: 0x04040e });
-  const charge = new THREE.MeshBasicMaterial({ color: 0xeaf4ff }), cyan = new THREE.MeshBasicMaterial({ color: 0x7af0ff }), violet = new THREE.MeshBasicMaterial({ color: 0xb48cff }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const parts = [];                                                  // the pieces it comes apart into (direct children of the model, like every entrance expects)
-  const piece = (dir, d, spin) => { const p = new THREE.Group(); g.add(p); parts.push({ p, dir: new THREE.Vector3(...dir).normalize(), d, spin: new THREE.Vector3(...spin), gUntil: 0, off: new THREE.Vector3(), rot: new THREE.Vector3(), sc: new THREE.Vector3(1, 1, 1), vis: true }); return p; };
-  const slideBack = piece([0, 1, 0.5], 0.085, [2.0, 1.2, 3.0]);                  // the slide, in two halves that do not meet
-  gpBox(slideBack, black, 0.028, 0.032, 0.078, 0, 0.037, 0.034, 0, 0, -0.05);
-  gpBox(slideBack, black, 0.012, 0.007, 0.012, 0, 0.0565, 0.054); gpBox(slideBack, violet, 0.0026, 0.0026, 0.0026, 0, 0.0605, 0.054);
-  const slideFront = piece([0, 0.8, -0.6], 0.10, [-1.6, 2.4, 1.4]);
-  gpBox(slideFront, black, 0.026, 0.026, 0.070, 0.0015, 0.0335, -0.056, 0.05, 0, 0.07);
-  gpBox(slideFront, black, 0.005, 0.008, 0.008, 0, 0.050, -0.080); gpBox(slideFront, violet, 0.0028, 0.0028, 0.0028, 0, 0.0545, -0.080);
-  const gap = piece([0, 0.2, 0.2], 0.06, [3.0, 0.5, 1.0]);                         // the charge leaking through between the halves
-  gpBox(gap, charge, 0.0246, 0.030, 0.005, 0, 0.036, -0.012); gpBox(gap, cyan, 0.0300, 0.0016, 0.0050, 0, 0.0545, -0.012); gpBox(gap, cyan, 0.0300, 0.0016, 0.0050, 0, 0.0185, -0.012);
-  const barrel = piece([0, 0.25, -1], 0.14, [1.0, 3.0, 2.0]);                      // floating loose, a gap ahead of the slide, a little off true
-  const bar = gpCyl(barrel, black, 0.0062, 0.0062, 0.040, 14, 0, 0.034, -0.116); bar.rotation.x = Math.PI / 2 + 0.05;
-  const rings = [0, 1, 2].map(i => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.0105, 0.0011, 6, 20), i === 1 ? violet : cyan); r.position.set(0, 0.034, -0.104 - i * 0.012); r.userData.noSmooth = true; barrel.add(r); return r; });
-  const frame = piece([-1, -0.3, 0.2], 0.095, [-1.5, 2.2, 1.0]);                  // the frame: shards, tilted, not one block
-  gpBox(frame, black, 0.024, 0.036, 0.096, 0, 0.012, 0.004, 0, 0, 0.09);
-  gpBox(frame, black, 0.022, 0.030, 0.060, 0.002, -0.014, -0.020, 0.12, 0, -0.12);
-  for (let i = 0; i < 3; i++) {                                                     // lightning-bolt fins on its left: a zigzag of thin lit shards
-    const z0 = -0.050 + i * 0.034;
-    gpBox(frame, cyan, 0.0016, 0.020, 0.0030, -0.0138, 0.012, z0, 0, 0, 0.55);
-    gpBox(frame, white, 0.0016, 0.016, 0.0026, -0.0138, 0.004, z0 + 0.007, 0, 0, -0.55);
-    gpBox(frame, cyan, 0.0016, 0.012, 0.0026, -0.0138, -0.004, z0 + 0.003, 0, 0, 0.55);
+  // ⚡ Pistol -> Electron, reworked off a photo of a long-barrelled hand cannon: a slab slide, a long faceted barrel with a notched rail on top
+  // and a squared-off muzzle. Recoloured midnight blue and cobalt, with the long groove down each side carrying a live current. No lettering.
+  const kit = lpKit(), { g, M, plate, box, rod, grip } = kit, bits = lpBits(g, M);
+  const night = lpSteel(0x1d2350, 0.34, 0.75), cobalt = lpSteel(0x2f56c8, 0.30, 0.80), deep = lpSteel(0x14183a, 0.42, 0.6);
+  const volt = new THREE.MeshBasicMaterial({ color: 0x5ff0ff }), amber = new THREE.MeshBasicMaterial({ color: 0xffd23c });
+  const front = -0.190;
+  // ── the barrel: a deep flat underside, two sloped shoulders, a narrow spine and the rail
+  plate(cobalt, 0.036, [[front + 0.020, -0.006], [-0.034, -0.006], [-0.016, 0.006], [-0.016, 0.022], [front, 0.022], [front, 0.010]]);
+  for (const s of [-1, 1]) box(cobalt, 0.006, 0.026, 0.166, s * 0.0125, 0.032, (front - 0.022) / 2 - 0.002, 0, 0, s * 0.56);
+  box(cobalt, 0.019, 0.022, 0.174, 0, 0.031, (front - 0.016) / 2);
+  rod(night, 0.0165, -0.040, -0.014, 0.030);                                                       // the round collar where it meets the slide
+  box(deep, 0.016, 0.007, 0.168, 0, 0.0455, -0.103);
+  for (let i = 0; i < 9; i++) box(deep, 0.019, 0.006, 0.0090, 0, 0.0510, -0.036 - i * 0.0158);      // the notched rail
+  const lines = [];
+  for (const s of [-1, 1]) {                                                                         // the groove, alight
+    box(M.black, 0.0010, 0.0062, 0.124, s * 0.0182, 0.013, -0.098);
+    lines.push(box(volt, 0.0014, 0.0030, 0.118, s * 0.0186, 0.013, -0.098));
   }
-  const grip = piece([0.7, -1, 0.4], 0.12, [2.5, -1.0, 1.8]);
-  const gPlate = gpPlate(grip, black, [[0.050, -0.020], [0.044, -0.108], [0.022, -0.124], [-0.010, -0.108], [-0.004, -0.018]], 0.026, -0.010);
-  gPlate.rotation.z = 0.08;                                                          // sheared, leaning
-  const mag = piece([0, -1, 0.5], 0.15, [1.2, 0.6, 3.2]);
-  gpBox(mag, black, 0.020, 0.030, 0.024, 0.002, -0.134, 0.006, 0, 0, 0.10); gpBox(mag, violet, 0.014, 0.0016, 0.0016, 0.002, -0.1215, 0.014);
-  const trig = piece([1, -0.5, -0.3], 0.1, [3.0, 1.0, -2.0]);
-  gpBox(trig, cyan, 0.005, 0.012, 0.005, 0, -0.018, -0.014, 0.22);
-  const core = piece([-0.6, 0.6, 0.8], 0.11, [2.0, 2.0, 2.0]);                      // a charge in the slide, with three electrons circling it
-  const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(0.0058, 12, 10), white); coreMesh.position.set(-0.0160, 0.040, 0.034); core.add(coreMesh);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 12, 10), new THREE.MeshBasicMaterial({ color: 0x5fe6ff, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); halo.position.copy(coreMesh.position); core.add(halo);
-  const electrons = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0021, 8, 6), i === 1 ? violet : cyan); core.add(m); return m; });
-  // sparks that crawl over the gun, and arcs that jump about it (these are the show, not pieces: the entrances leave them alone)
-  const fx = new THREE.Group(); fx.userData.eqFx = true; g.add(fx);
-  const sparks = [];
-  for (let i = 0; i < 18; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.0026, 0.0026, 0.0026), i % 3 === 0 ? white : i % 3 === 1 ? cyan : violet); m.userData.eqFx = true; m.userData.next = 0; fx.add(m); sparks.push(m);
-  }
-  const ARC_PTS = 7, arcs = [];
-  for (let i = 0; i < 6; i++) {
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC_PTS * 3), 3));
-    const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: i % 2 ? 0xffffff : 0x6ae8ff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending }));
-    ln.frustumCulled = false; ln.userData.eqFx = true; ln.userData.next = 0; fx.add(ln); arcs.push(ln);
-  }
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const inBox = (k) => new THREE.Vector3(rnd(-0.03, 0.03) * k, rnd(-0.12, 0.07) * (0.5 + 0.5 * k), rnd(-0.11, 0.09) * k);
-  const zap = (ln, k) => {
-    const a = inBox(k), b = inBox(k), pos = ln.geometry.attributes.position;
-    for (let i = 0; i < ARC_PTS; i++) {
-      const t = i / (ARC_PTS - 1), j = (i === 0 || i === ARC_PTS - 1) ? 0 : 0.010 * k;
-      pos.setXYZ(i, a.x + (b.x - a.x) * t + rnd(-j, j), a.y + (b.y - a.y) * t + rnd(-j, j), a.z + (b.z - a.z) * t + rnd(-j, j));
+  plate(night, 0.030, [[front - 0.006, -0.002], [front + 0.020, -0.006], [front + 0.004, 0.006], [front - 0.006, 0.012]]);
+  box(night, 0.034, 0.036, 0.008, 0, 0.022, front - 0.002);                                          // the muzzle face
+  rod(M.steel, 0.0086, front - 0.0074, front - 0.0058, 0.027); rod(M.black, 0.0062, front - 0.0084, front - 0.0064, 0.027);
+  box(deep, 0.010, 0.008, 0.016, 0, 0.0515, front + 0.016); box(deep, 0.006, 0.008, 0.007, 0, 0.0590, front + 0.018); box(volt, 0.0034, 0.0034, 0.0020, 0, 0.0600, front + 0.022);
+  // ── the slide
+  gpPart(g, 'slide', () => {
+    plate(night, 0.034, [[-0.017, 0.006], [-0.017, 0.044], [0.052, 0.048], [0.074, 0.040], [0.078, 0.014], [0.070, 0.006]]);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) box(M.black, 0.0012, 0.030, 0.0030, s * 0.0174, 0.025, 0.020 + i * 0.0072, 0.32);
+      rod(deep, 0.0058, 0.054, 0.062, 0.037, s * 0.0182); box(volt, 0.0016, 0.0034, 0.010, s * 0.0188, 0.037, 0.046);   // the safety lever, with its dot
     }
-    pos.needsUpdate = true;
+    box(deep, 0.024, 0.009, 0.012, 0, 0.0505, 0.060); for (const s of [-1, 1]) box(amber, 0.0030, 0.0030, 0.0018, s * 0.0070, 0.0520, 0.0668);
+  });
+  // ── the frame, the big guard, and the magazine in the grip
+  plate(deep, 0.030, [[-0.112, 0.008], [0.066, 0.008], [0.066, -0.014], [0.040, -0.020], [-0.050, -0.018], [-0.098, -0.006]]);
+  for (const s of [-1, 1]) { box(M.black, 0.0012, 0.0050, 0.030, s * 0.0155, -0.002, -0.004, -0.12); bits.screw(s * 0.0156, -0.004, 0.030, 0.0040); }
+  gpPart(g, 'magazine', () => { plate(M.steel, 0.022, [[0.046, -0.022], [0.074, -0.020], [0.108, -0.100], [0.080, -0.108]]); plate(night, 0.034, [[0.076, -0.098], [0.116, -0.087], [0.121, -0.102], [0.082, -0.114]]); });
+  grip(-0.028, 0.020);
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.060, 0.062), front: new THREE.Vector3(0, 0.060, front + 0.018) };
+  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  const flash = makeMuzzleFlash(); flash.position.set(0, 0.027, front - 0.022); g.add(flash);
+  g._flash = flash; g._kickZ = 0.022; g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true; g._hasDefaultAimer = true;
+  // the current: a slow pulse that jumps white when it fires
+  g._tick = (dt, now) => {
+    const fired = flash.visible, k = 0.72 + 0.28 * Math.sin(now * 3.4);
+    if (fired) volt.color.setHex(0xffffff); else volt.color.setRGB(0.37 * k, 0.94 * k, k);
+    for (const m of lines) m.scale.y = fired ? 1.8 : 1;
   };
-  const hsh = (x, s) => { const v = Math.sin(x * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); };
-  const ease = u => 1 - Math.pow(1 - u, 3);
-  const clamp01 = u => Math.max(0, Math.min(1, u));
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.140); _hackFlash(flash, 0x7af0ff); g.add(flash);
-  let kick = 0, bang = false, back = false, nextTear = 0;
-  const settle = () => {
-    for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); q.p.scale.set(1, 1, 1); q.p.visible = true; q.gUntil = 0; }
-    bang = back = false;
-  };
-  g._tick = (dt, now, assembling) => {
-    fx.visible = !assembling;
-    if (assembling) { settle(); kick = 0; return; }
-    const u = g._reloadStart && g._reloadDur && !g._inspectMode ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const reloading = u >= 0 && u < 1;
-    let boost = 0;                                                    // how wild the lightning is: calm when holstered, frantic mid-reload
-    if (!reloading) {
-      if (bang || back) settle();
-      kick = g._flash && g._flash.visible ? 1 : kick * Math.exp(-dt * 22);
-      // 🌀 never still: every piece shivers, and every so often a few of them tear loose for an instant -- jump, tilt, stretch, blink -- and snap back
-      if (now > nextTear) {
-        nextTear = now + rnd(0.3, 1.1);
-        const n = 2 + Math.floor(Math.random() * 3);
-        for (let k = 0; k < n; k++) {
-          const q = parts[Math.floor(Math.random() * parts.length)], m = rnd(0.008, 0.024);
-          q.gUntil = now + rnd(0.07, 0.22);
-          q.off.set(rnd(-m, m), rnd(-m, m), rnd(-m, m));
-          q.rot.set(rnd(-0.6, 0.6), rnd(-0.6, 0.6), rnd(-0.6, 0.6));
-          const ax = Math.floor(Math.random() * 3), s = rnd(0.55, 1.8); q.sc.set(1, 1, 1); if (ax === 0) q.sc.x = s; else if (ax === 1) q.sc.y = s; else q.sc.z = s;
-          q.vis = Math.random() < 0.8;
-        }
-        boost = 1; for (const ln of arcs) if (Math.random() < 0.5) { ln.userData.next = 0; }
-      }
-      const step = Math.floor(now * 40);
-      parts.forEach((q, i) => {
-        const on = now < q.gUntil;
-        q.p.position.set((hsh(step, i) - 0.5) * 0.0026, (hsh(step + 1, i) - 0.5) * 0.0026, (hsh(step + 2, i) - 0.5) * 0.0026);
-        q.p.rotation.set((hsh(step + 3, i) - 0.5) * 0.02, (hsh(step + 4, i) - 0.5) * 0.02, (hsh(step + 5, i) - 0.5) * 0.02);
-        q.p.scale.set(1, 1, 1); q.p.visible = true;
-        if (on) { q.p.position.add(q.off); q.p.rotation.x += q.rot.x; q.p.rotation.y += q.rot.y; q.p.rotation.z += q.rot.z; q.p.scale.copy(q.sc); q.p.visible = q.vis || hsh(step, i) > 0.5; boost = Math.max(boost, 0.6); }
-      });
-      slideBack.position.z += (g._inspectMode ? Math.pow(Math.max(0, Math.sin(now * 5)), 3) : kick) * 0.028;
-      slideFront.position.z += (g._inspectMode ? Math.pow(Math.max(0, Math.sin(now * 5)), 3) : kick) * 0.028;
-    } else {
-      kick = 0;
-      const step = Math.floor(now * 24);
-      parts.forEach((q, i) => {
-        let f = 0, vis = true, sc = 1;
-        if (u < 0.12) {                                               // it starts to shake: the charge is getting away
-          const a = u / 0.12 * 0.0035; boost = u / 0.12;
-          q.p.position.set((hsh(step, i) - 0.5) * a * 2, (hsh(step + 1, i) - 0.5) * a * 2, (hsh(step + 2, i) - 0.5) * a * 2);
-          q.p.rotation.set(0, 0, 0); q.p.scale.set(1, 1, 1); q.p.visible = true; return;
-        }
-        if (!bang && i === 0) { bang = true; playEquipSound('glitchsfx'); for (const ln of arcs) zap(ln, 1.8); try { flashScreen('rgba(120,230,255,.18)', 120); } catch (e) {} }
-        if (u < 0.40) { f = ease(clamp01((u - 0.12) / 0.28)); boost = 1; }                                   // the bang: it flies apart
-        else if (u < 0.62) { f = 1 + Math.sin(now * 2.3 + i * 1.7) * 0.06; boost = 1; }                      // and hangs there, spitting
-        else {                                                                                               // then it glitches home, piece by piece
-          const x = clamp01((u - 0.62 - i * 0.018) / 0.2);
-          f = 1 - x; boost = 0.7;
-          if (x > 0 && x < 1) {
-            const h = hsh(step, i + 3);
-            if (h < 0.45) f = Math.round(f * 4) / 4 + (hsh(step + 5, i) - 0.5) * 0.35 * f;                   // stutter: snaps to the wrong place
-            vis = hsh(step + 9, i) > 0.22;                                                                   // blinks out now and then
-            sc = 1 + (hsh(step + 2, i + 8) - 0.5) * 0.9 * f;                                                 // and stretches
-          }
-        }
-        q.p.position.copy(q.dir).multiplyScalar(q.d * f);
-        q.p.rotation.set(q.spin.x * f * 1.6, q.spin.y * f * 1.6, q.spin.z * f * 1.6);
-        q.p.scale.set(sc, 1 + (sc - 1) * 0.6, 1); q.p.visible = vis;
-      });
-      if (u >= 0.86 && !back) { back = true; playEquipSound('snapin'); for (const ln of arcs) zap(ln, 1.0); }
-    }
-    // core, electrons, the rings round the loose barrel
-    electrons.forEach((m, i) => {
-      const a = now * (5 + i * 1.7) + i * 2.1, r = 0.014;
-      const cx = coreMesh.position.x, cy = coreMesh.position.y, cz = coreMesh.position.z;
-      if (i === 0) m.position.set(cx, cy + Math.cos(a) * r, cz + Math.sin(a) * r);
-      else if (i === 1) m.position.set(cx + Math.sin(a) * r * 0.6, cy + Math.cos(a) * r * 0.6, cz + Math.cos(a) * r * 0.6);
-      else m.position.set(cx + Math.sin(a) * r * 0.6, cy + Math.sin(a * 0.5) * r * 0.4, cz + Math.cos(a) * r);
-    });
-    rings.forEach((r, i) => { r.rotation.x = now * (2 + i) ; r.rotation.y = Math.sin(now * (3 + i)) * 0.5; r.position.z = -0.104 - i * 0.012 + Math.sin(now * 4 + i * 2) * 0.004; });
-    halo.scale.setScalar(1 + 0.25 * Math.sin(now * 14) + boost * 0.5);
-    // sparks crawl, arcs jump
-    const k = 1 + boost * 0.8, spread = 1 + boost * 1.3;
-    for (const m of sparks) {
-      if (now > m.userData.next) { m.userData.next = now + rnd(0.04, 0.16) / (1 + boost * 2); m.position.copy(inBox(spread)); m.visible = Math.random() < 0.55 + boost * 0.4; m.scale.setScalar(rnd(0.6, 1.8)); }
-    }
-    for (const ln of arcs) {
-      if (now > ln.userData.next) { ln.userData.next = now + rnd(0.05, 0.14) / k; ln.visible = Math.random() < 0.35 + boost * 0.6; if (ln.visible) zap(ln, spread); }
-    }
-  };
-  g._calm = () => { settle(); kick = 0; };
-  g._flash = flash; g._kickZ = 0.010; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  g._calm = () => { volt.color.setHex(0x5ff0ff); for (const m of lines) m.scale.y = 1; };
+  g.userData.iconView = [1, 0.28, -0.34];
+  g.position.set(0.10, -0.10, -0.22);
+  return g;
 }
 
 // Re-colour a finished gun in three materials by how light each part was (dark / mid / light). The flash and any fx are left alone.
@@ -74675,8 +74568,8 @@ const MODEL_SKINS = [
     sw: ['#08090a', '#2dff6a'], build: buildHackerPistol,
     blurb: 'Matte black with a green outline and a screen of 1s and 0s on the slide. Black rounds on a green trail; a hit flashes and spills code; the damage number scrambles before it settles; what it kills glitches into an ERROR and is gone.' },
   { id: 'pistol_electron', weapon: 'pistol', name: 'Electron', rarity: 'legendary',
-    sw: ['#050507', '#5fe6ff'], build: buildElectronPistol,
-    blurb: 'A pistol that will not hold its shape. The slide is in two halves with a charge leaking through the gap, the barrel floats loose inside drifting rings, and lightning fins stick out of the frame. It never sits still: pieces tear away, tilt, stretch and blink, then snap back. Reloading, it bursts apart, the pieces hang spitting lightning, and they glitch back into place.' },
+    sw: ['#1d2350', '#2f56c8', '#5ff0ff'], build: buildElectronPistol,
+    blurb: 'A long-barrelled hand cannon in midnight blue and cobalt: a notched rail on top, a squared muzzle and a live current running down the groove on each side.' },
   { id: 'rpg_black_hole', weapon: 'rpg', name: 'Black Hole Cannon', rarity: 'legendary', look: { projectile: 'void', bulletColor: 0xffffff },
     sw: ['#040406', '#ffa24a'], build: buildBlackHoleCannon,
     blurb: 'A gloss-black tube with a black hole where the warhead goes: a lensing ring, a swirling accretion disk and dust spiralling in. Firing makes it flare. Reloading pulls a small star in from the dark and swallows it. The rocket is a black hole too.' },
