@@ -293,6 +293,9 @@
     'Aftermath: a ruined city. Two broken streets, gutted buildings with upper floors, a collapsed overpass, wrecks, barriers and rubble. Large: 5v5 and 10v10.': 'Aftermath：废墟之城。两条残破的街道、可登上楼层的废弃楼房、坍塌的高架桥、报废车辆、路障与瓦砾。大型地图：5v5 与 10v10。',
     'Vastlands: a whole mountain country about 8 km across. Teams start in the middle valley; a winding road, villages, farms, forests and snow peaks go on for kilometres. Large: 5v5 and 10v10.': 'Vastlands：一整片约 8 公里宽的山地。队伍从中央山谷出发，蜿蜒的公路、村庄、农场、森林和雪山向外延伸好几公里。大型：5v5 和 10v10。',
     // Vehicles and manned guns (public/vehicles.js)
+    '💥 CRASHING': '💥 正在坠毁',
+    'Press F to eject!': '快按 F 弹射！',
+    'Tap PILOT to eject': '点“驾驶”弹射',
     'RELOADING': '装弹中',
     'Press F': '按 F',
     'Tap PILOT': '点“驾驶”',
