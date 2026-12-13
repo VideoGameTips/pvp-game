@@ -184,7 +184,71 @@
     relax(10);
     for (let k = 0; k < NX * NZ; k++) tmp[k] = (grid[k] + grid[NX * NZ - 1 - k]) / 2; grid.set(tmp);
     window.PVP_BASES?.level(grid, NX, NZ, CELL, WX, WZ, window.PVP_BASES.mid, keepClear);
+    routeRoads(grid, sites);
     return { grid, ground, sites, at: (i, j) => at(grid, i, j) };
+  }
+  // ── the other roads. They are found over the finished land, so they wind round the mountains instead of climbing straight
+  // over them: the villages, farms and lookouts each get one down to whatever road is nearest, and more cross the country ──
+  let branches = [];
+  const roadHash = new Map(), HCELL = 8;
+  const onBranch = (x, z, pad) => {
+    const i = Math.floor(x / HCELL), j = Math.floor(z / HCELL), reach = Math.ceil(pad / HCELL);
+    for (let a = i - reach; a <= i + reach; a++) for (let b = j - reach; b <= j + reach; b++) for (const [px, pz] of roadHash.get(a + ',' + b) || []) if ((x - px) ** 2 + (z - pz) ** 2 < pad * pad) return true;
+    return false;
+  };
+  function routeRoads(grid, sites) {
+    const RW = (NX + 1) >> 1, RH = (NZ + 1) >> 1, STEP = CELL * 2, high = new Float32Array(RW * RH), road = new Uint8Array(RW * RH);
+    for (let b = 0; b < RH; b++) for (let a = 0; a < RW; a++) { high[b * RW + a] = grid[b * 2 * NX + a * 2]; if (Math.abs(a * STEP - WX - roadX(b * STEP - WZ)) < 6) road[b * RW + a] = 1; }
+    const node = (x, z) => Math.max(0, Math.min(RH - 1, Math.round((z + WZ) / STEP))) * RW + Math.max(0, Math.min(RW - 1, Math.round((x + WX) / STEP)));
+    // cheapest way from `from` to `to` (or, with no `to`, to the nearest road): flat ground is cheap, steep ground very dear
+    const route = (from, to) => {
+      const cost = new Float32Array(RW * RH).fill(Infinity), back = new Int32Array(RW * RH).fill(-1), heap = [[0, from]];
+      const push = e => { heap.push(e); for (let i = heap.length - 1; i > 0;) { const up = (i - 1) >> 1; if (heap[up][0] <= heap[i][0]) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; } };
+      const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { heap[0] = end; for (let i = 0;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+      cost[from] = 0;
+      while (heap.length) {
+        const [d, k] = pop();
+        if (d > cost[k]) continue;
+        if (to === undefined ? road[k] : k === to) { const path = []; for (let n = k; n >= 0; n = back[n]) path.push([(n % RW) * STEP - WX, ((n / RW) | 0) * STEP - WZ]); return path.reverse(); }
+        const a = k % RW, b = (k / RW) | 0;
+        for (let da = -1; da <= 1; da++) for (let db = -1; db <= 1; db++) {
+          const na = a + da, nb = b + db;
+          if ((!da && !db) || na < 1 || nb < 1 || na >= RW - 1 || nb >= RH - 1) continue;
+          const n = nb * RW + na, len = STEP * Math.hypot(da, db), slope = Math.abs(high[n] - high[k]) / len;
+          const c = d + len * (1 + (slope * 11) ** 2 + high[n] * .03) * (road[n] ? .55 : 1);
+          if (c < cost[n]) { cost[n] = c; back[n] = k; push([c, n]); }
+        }
+      }
+      return null;
+    };
+    const paths = [], keep = (path, end) => {
+      if (!path || path.length < 3) return;
+      for (const [x, z] of path) { road[node(x, z)] = 1; road[node(-x, -z)] = 1; }
+      paths.push(end ? path.filter(([x, z]) => Math.hypot(x - end[0], z - end[1]) > end[2]) : path);
+    };
+    keep(route(node(-430, 150), node(430, 75)));                        // across the valley (its twin crosses the other half)
+    keep(route(node(-300, 440), node(-285, -440)));                     // and down one side of it (twin: down the other)
+    for (const [list, R] of [[sites.village, 20], [sites.farm, 22], [sites.lookout, 9]]) for (const [x, z] of list) keep(route(node(x, z)), [x, z, R]);
+    // round off the corners, space the points evenly, and lay each one's twin
+    const smooth = pts => { for (let n = 0; n < 3; n++) { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; out.push([ax * .75 + bx * .25, az * .75 + bz * .25], [ax * .25 + bx * .75, az * .25 + bz * .75]); } out.push(pts[pts.length - 1]); pts = out; } return pts; };
+    const even = pts => { const out = [pts[0]]; for (const q of pts) { const l = out[out.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 2.5) out.push(q); } return out; };
+    branches = [];
+    for (const path of paths) { if (path.length < 3) continue; const line = even(smooth(path)); branches.push(line, line.map(([x, z]) => [-x, -z])); }
+    roadHash.clear();
+    for (const line of branches) for (const q of line) { const key = Math.floor(q[0] / HCELL) + ',' + Math.floor(q[1] / HCELL); (roadHash.get(key) || roadHash.set(key, []).get(key)).push(q); }
+  }
+  function layBranches(ground, width, color) {
+    const pos = [], idx = [];
+    for (const line of branches) {
+      const base = pos.length / 3;
+      line.forEach(([x, z], i) => {
+        const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
+        for (const s of [-1, 0, 1]) { const px = x + nx * s * width / 2, pz = z + nz * s * width / 2; pos.push(px, ground(px, pz) + .17, pz); }
+      });
+      for (let i = 0; i < line.length - 1; i++) for (let k = 0; k < 2; k++) { const a = base + i * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
   }
   // strips laid on the land along the road: all the pieces of one colour in one mesh
   function ribbon(ground, spans, width, lift, step, color) {
@@ -340,13 +404,14 @@
     ribbon(ground, [[-BIGZ + 1, BIGZ - 1]], 8, 0.14, 3, 0x55585e);
     for (let z = -BIGZ + 12; z < BIGZ - 8; z += 14) dashes.push([z, z + 6]);
     ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
+    layBranches(ground, 5.5, 0x63615c);
     farWoods(ground);
     strewRocks(ground);
     for (const make of DRESS.splice(0)) make();
     const clear = (window.PVP_SLOPES?.build(group(), ground, MAP_COLLIDERS[ID]) || [])                     // cable cars, stairways, cabins… (public/slope-builds.js)
       .concat(window.PVP_BASES?.build(group(), ground, MAP_COLLIDERS[ID]) || []);                          // the outposts on the summits (public/mountain-bases.js)
     for (const c of MAP_COLLIDERS[ID]) if (c.max.y > 14) c.tall = true;                                    // up a mountain a floor is still a floor: without this you fell through anything above 14 m
-    for (const list of [TREES, ROCKS]) for (let i = list.length - 1; i >= 0; i--) if (clear.some(([x, z, rad]) => (list[i][0] - x) ** 2 + (list[i][2] - z) ** 2 < rad * rad)) list.splice(i, 1);
+    for (const list of [TREES, ROCKS]) for (let i = list.length - 1; i >= 0; i--) if (onBranch(list[i][0], list[i][2], list === ROCKS ? 5 : 6) || clear.some(([x, z, rad]) => (list[i][0] - x) ** 2 + (list[i][2] - z) ** 2 < rad * rad)) list.splice(i, 1);
     bake();
     plant();
     window.PVP_BASES?.lazy(group(), MAP_COLLIDERS[ID], HX + 30, HZ + 30);
@@ -374,7 +439,7 @@
       const free = (x, z, rad) => !taken.some(t => Math.hypot(t[0] - x, t[1] - z) < t[2] + rad);
       const claim = (x, z, rad) => { taken.push([x, z, rad]); taken.push([-x, -z, rad]); };
       const inPad = (x, z) => Math.abs(z) > HZ - 36 && Math.abs(x) < 30;                                  // the pads and their screens stay clear
-      const onRoad = (x, z, pad) => Math.abs(x - roadX(z)) < pad;
+      const onRoad = (x, z, pad) => Math.abs(x - roadX(z)) < pad || onBranch(x, z, pad - 1);
       const land = makeLand(), ground = land.ground, sites = land.sites;
       midLand = land;
       MAP_TERRAIN[ID] = (x, z) => Math.abs(x) <= WX && Math.abs(z) <= WZ ? ground(x, z) : farLand ? farLand.ground(x, z) : 0;

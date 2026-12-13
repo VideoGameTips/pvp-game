@@ -30,6 +30,12 @@ const KINDS = {
              mount: { traverse: 9, elev: [-.3, .9] },
              ground: { accel: 13, brake: 32, top: 30, rev: 10, turn: 1.9, pivot: false, climb: 1.3, hull: [-1.75, 0, 1.75], wide: 1.25, wheel: .57 },
              slots: [['vh_mg', 'vh_minigun', 'vh_gl', 'vh_autocannon', 'vh_rockets', 'vh_rail']] },
+  bike:    { name: 'Dirt Bike',            icon: '🏍️', hp: 220,  eye: [0, 1.75, .25],    cam: [7, 2.4],  half: [.5, 1.2, 1.5],  alt: 'gun', stand: [0, -.28, .28], small: true, shots: [[0, 1.2, -1.3]],
+             ground: { accel: 22, brake: 30, top: 42, rev: 6, turn: 2.4, pivot: false, climb: 2.4, hull: [-.8, 0, .8], wide: .45, wheel: .42 },
+             slots: [['vh_mg', 'vh_minigun']] },
+  snow:    { name: 'Snowmobile',           icon: '🛷', hp: 280,  eye: [0, 1.8, .3],      cam: [7.5, 2.5], half: [.7, 1.45, 1.5], alt: 'gun', stand: [0, -.22, .35], small: true, shots: [[0, 1.15, -1.5]],
+             ground: { accel: 18, brake: 26, top: 35, rev: 6, turn: 2.1, pivot: false, climb: 2.1, hull: [-1, 0, 1], wide: .65, wheel: .3 },
+             slots: [['vh_mg', 'vh_minigun']] },
   tank:    { name: 'Battle Tank',          icon: '🛡️', hp: 2500, eye: [.55, 1.75, .55],  cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
              mount: { traverse: 1.1, elev: [-.15, .4] },
              ground: { accel: 7, brake: 14, top: 17, rev: 7, turn: .8, pivot: true, climb: 1.4, hull: [-2.5, 0, 2.5], wide: 1.75, wheel: .42 },
@@ -51,7 +57,7 @@ const KINDS = {
 };
 // Which pad each team gets: [kind, x, z] as seen from the team that spawns at +z (the other side is the same, turned round)
 const PADS = [
-  ['jeep', -24, 228], ['jeep', 24, 228], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
+  ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
   ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
 ];
 
@@ -142,9 +148,65 @@ function buildTurret(id) {
   }
   return { yaw, pitch, spin };
 }
+// The two little ones are built here, out of plain shapes. Front is -z, like everything else.
+function buildSmall(kind) {
+  const root = new THREE.Group(), refs = { wheels: [], steer: [] };
+  const paint = new THREE.MeshLambertMaterial({ color: kind === 'bike' ? 0xd8432f : 0x2f6fc4 }), black = new THREE.MeshLambertMaterial({ color: 0x17181b }),
+    metal = new THREE.MeshLambertMaterial({ color: 0xaab0b6 }), glass = new THREE.MeshLambertMaterial({ color: 0x9fd0e8, transparent: true, opacity: .45 });
+  paint.userData.paint = true;
+  const add = (to, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; to.add(m); return m; };
+  const box = (to, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => add(to, new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz);
+  const rod = (to, mat, r, len, x, y, z, rx = 0, ry = 0, rz = 0) => add(to, new THREE.CylinderGeometry(r, r, len, 8), mat, x, y, z, rx, ry, rz);
+  const group = (to, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); to.add(g); return g; };
+  if (kind === 'bike') {
+    const wheel = (to, x, y, z) => {
+      const w = group(to, x, y, z);
+      add(w, new THREE.TorusGeometry(.33, .1, 8, 20), black, 0, 0, 0, 0, PI / 2);
+      rod(w, metal, .07, .2, 0, 0, 0, 0, 0, PI / 2);
+      for (let i = 0; i < 4; i++) box(w, metal, .025, .6, .025, 0, 0, 0, i * PI / 4);
+      refs.wheels.push(w);
+    };
+    const fork = group(root, 0, 0, -.72); refs.steer.push(fork);
+    wheel(fork, 0, .42, -.08);
+    for (const x of [-.12, .12]) rod(fork, metal, .035, .95, x, .84, .05, .32);
+    box(fork, paint, .2, .06, .55, 0, .9, -.14, .12);                     // front mudguard
+    box(fork, paint, .26, .26, .08, 0, 1.2, .12, .3);                     // number plate
+    rod(fork, black, .028, .8, 0, 1.36, .2, 0, 0, PI / 2);                // handlebars
+    wheel(root, 0, .42, .72);
+    box(root, metal, .3, .34, .5, 0, .55, 0);                             // engine
+    for (let i = 0; i < 4; i++) box(root, black, .36, .03, .4, 0, .44 + i * .08, -.04);
+    box(root, paint, .34, .26, .6, 0, .93, -.2, -.1);                     // tank
+    box(root, black, .28, .12, .78, 0, .94, .42, .06);                    // seat
+    box(root, paint, .22, .07, .5, 0, .99, .82, .25);                     // rear mudguard
+    for (const x of [-.13, .13]) box(root, metal, .05, .07, .72, x, .5, .4, .14);        // swing arm
+    rod(root, metal, .06, .85, .21, .6, .55, PI / 2 - .2);                // exhaust
+    box(root, black, .08, .08, .42, 0, 1.13, -.72);                       // the gun on the bars
+    rod(root, metal, .03, .5, 0, 1.15, -1.05, PI / 2);
+  } else {
+    for (const x of [-.48, .48]) {
+      const leg = group(root, x, 0, -.95); refs.steer.push(leg);
+      box(leg, black, .18, .07, 1.25, 0, .06, -.1); box(leg, black, .18, .07, .34, 0, .15, -.82, .5);   // ski, with its nose turned up
+      rod(leg, metal, .04, .5, 0, .33, .05);
+    }
+    box(root, black, .62, .34, 1.35, 0, .3, .5);                          // the track
+    for (const z of [-.05, .5, 1.05]) { const w = group(root, 0, .24, z); rod(w, metal, .17, .66, 0, 0, 0, 0, 0, PI / 2); box(w, black, .68, .06, .3, 0, 0, 0); refs.wheels.push(w); }
+    box(root, paint, .9, .34, .95, 0, .64, -.6);                          // hood
+    box(root, paint, .7, .2, .5, 0, .6, -1.2, .3);
+    box(root, glass, .66, .36, .05, 0, 1.0, -.55, -.55);                  // windshield
+    for (const x of [-.4, .4]) box(root, paint, .14, .2, 1.3, x, .55, .45);              // running boards
+    box(root, black, .36, .2, 1.05, 0, .78, .55);                         // seat
+    box(root, paint, .4, .24, .18, 0, .86, 1.15);
+    rod(root, metal, .035, .45, 0, .98, -.28, -.4);
+    rod(root, black, .028, .74, 0, 1.18, -.19, 0, 0, PI / 2);             // handlebars
+    box(root, black, .08, .08, .4, 0, 1.12, -1.0);                        // the gun
+    rod(root, metal, .03, .5, 0, 1.14, -1.32, PI / 2);
+  }
+  return { group: root, refs };
+}
 function buildMesh(kind) {
   let made;
   if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
+  else if (kind === 'bike' || kind === 'snow') made = buildSmall(kind);
   else made = (['tank', 'howitzer', 'aagun', 'mgnest'].includes(kind) ? PVP_EMPLACEMENT_MODELS : PVP_VEHICLE_MODELS).build(kind);
   const g = new THREE.Group(), refs = made.refs;
   g.add(made.group); g.rotation.order = 'YXZ';
@@ -231,6 +293,7 @@ function settle(v) {
   v.pitch = clamp(Math.atan2(f - b, 2 * hz), -1, 1); v.roll = clamp(Math.atan2(r - l, 2 * hx), -.5, .5);
 }
 function home(v) {
+  release(v);
   detail(v, true);
   v.x = v.home.x; v.z = v.home.z; v.yaw = v.home.yaw; v.y = v.home.y ?? T(v.x, v.z);
   v.speed = v.vx = v.vz = v.vy = 0; v.air = false; v.rotor = 0; v.dead = false; v.deadUntil = 0; v.driver = null; v.tumble = null;
@@ -365,12 +428,21 @@ function build() {
   }
   // no two alike: most get a coat of camouflage, picked by their number so that everybody sees the same one
   for (const v of fleet) { v.scheme = (v.i * 5 + (v.i >> 3) + 1) % CAMOS.length; if (CAMOS[v.scheme]) camoUp(v.g, CAMOS[v.scheme]); }
+  // a dirt bike beside every third outpost vehicle; on the high ground it is a snowmobile instead
+  fleet.filter(f => f.home.y === undefined && (f.kind === 'jeep' || f.kind === 'tank') && Math.abs(f.home.z) > 280).forEach((f, n) => {
+    if (n % 2) return;
+    const kind = T(f.home.x, f.home.z) > 30 ? 'snow' : 'bike', spot = findSpot(kind, f.home.x + 9, f.home.z + 6, f.home.yaw, taken, false), { g, refs } = buildMesh(kind);
+    taken.push(spot);
+    const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw: f.home.yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
+    scene.add(g); fleet.push(v); home(v);
+  });
+  for (const v of fleet) v.pad = v.home;
   built = true;
 }
 function reset() {
   if (mine) leave();
   if (!built) return;
-  for (const v of fleet) home(v);
+  for (const v of fleet) { v.home = v.pad; home(v); }              // a new round: back on the pads
 }
 
 // ── getting in and out ─────────────────────────────────────────────────
@@ -379,7 +451,7 @@ function nearest() {
   const p = camera.position;
   let best = null, dist = 3;
   for (const v of fleet) {
-    if (v.dead || v.tumble || v.driver || Math.abs(p.y - 1.65 - v.y) > 3.5) continue;
+    if (v.dead || v.tumble || v.driver || v.bot || Math.abs(p.y - 1.65 - v.y) > 3.5) continue;
     const [hx, hz] = KINDS[v.kind].half, dx = p.x - v.x, dz = p.z - v.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
     const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - hx), Math.max(0, Math.abs(dx * s + dz * c) - hz));
     if (d < dist) { dist = d; best = v; }
@@ -415,13 +487,15 @@ function leave() {
   }
   if (!spot) spot = [v.x, floorAt(list, v.x, v.z, v.y + 4), v.z];
   mine = null; v.pilotedBy = null; pilotedVehicle = null; trig[0] = trig[1] = false;
-  camera.position.set(spot[0], spot[1] + 1.65, spot[2]); playerYVel = 0; slamState = null;
+  const jumped = high && flies(v) && !v.dead && !isDead;
+  camera.position.set(spot[0], jumped ? v.y + 3 : spot[1] + 1.65, spot[2]); playerYVel = 0; slamState = null;
+  if (jumped) { const vel = velocityOf(v); chuteOpen(clamp(vel.x * .3, -30, 30), clamp(vel.z * .3, -30, 30)); }
   camera.fov = baseFOV(); camera.updateProjectionMatrix();
   if (seated) seated.visible = false;
   if (marker) marker.visible = false;
   hud(null);
   if (!v.dead) {
-    if (high) showAnnouncement('🪂 EJECTED', 'You parachute to the ground', '#88ccff', 2000);
+    if (jumped) showAnnouncement('🪂 EJECTED', isTouchUI() ? 'Stick to steer' : 'WASD steer · Shift drop faster · Space slow down', '#88ccff', 2600);
     if (flies(v) && !v.tumble && (high || (v.kind === 'jet' && v.air))) crash(v, velocityOf(v), .25);      // nobody flying it
     if (KINDS[v.kind].ground) { v.speed = 0; settle(v); place(v); }
     collider(v);
@@ -634,7 +708,7 @@ function tumbleStep(v, dt) {
 }
 
 // ── damage ─────────────────────────────────────────────────────────────
-const BOOM_SIZE = { jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
+const BOOM_SIZE = { bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
 function wreck(v) {
   v.dead = true; v.hp = 0; v.tumble = null; v.deadUntil = performance.now() + RESPAWN_MS; v.g.visible = false; v.driver = null;
   collider(v);
@@ -672,6 +746,7 @@ function struck(boxHit, b, at) {
   const v = fleet.find(f => f.box === boxHit);
   if (!v || v.dead) return;
   if (v.driver) emitHit(v.driver, b.id, b.weaponId, at.clone(), false);
+  else if (v.bot) { showHitmarker('body'); shotBot(v, getClientWeaponDamage(b.weaponId), b.weaponId); }
   else hurtParked(v, getClientWeaponDamage(b.weaponId));
 }
 // Your explosions damage the empty ones standing nearby
@@ -680,7 +755,9 @@ function blast(pos, radius, weaponId) {
   for (const v of fleet) {
     if (v.dead || v === mine || v.driver || !v.box) continue;
     const d = v.box.distanceToPoint(pos);
-    if (d <= radius) hurtParked(v, Math.round(full * (1 - .5 * d / radius)));
+    if (d > radius) continue;
+    const n = Math.round(full * (1 - .5 * d / radius));
+    if (v.bot) shotBot(v, n, weaponId); else hurtParked(v, n);
   }
 }
 // A big shell throws up more than one fireball
@@ -819,6 +896,8 @@ function bound(v) {
   const b = MAP_BOUNDS[MAP], hx = (b?.halfX || 4000) - 15, hz = (b?.halfZ || 4400) - 15;
   v.x = clamp(v.x, -hx, hx); v.z = clamp(v.z, -hz, hz);
 }
+// (hurt: your own vehicle goes through damage(); a bot's loses the points directly)
+const hurt = (v, n) => { if (v === mine) damage(n); else if (v.bot) v.hp -= n; };
 function driveGround(v, dt, I) {
   const G = KINDS[v.kind].ground, s = Math.sin(v.yaw), c = Math.cos(v.yaw), was = v.yaw;
   if (I.fwd) v.speed += I.fwd * (I.fwd * v.speed < 0 ? G.brake : G.accel) * dt;
@@ -828,13 +907,13 @@ function driveGround(v, dt, I) {
   if (slope * Math.sign(v.speed) > G.climb) v.speed *= Math.exp(-dt * 6);              // too steep to climb
   v.speed = clamp(v.speed, -G.rev, G.top);
   v.yaw -= I.side * dt * G.turn * (G.pivot ? 1 : clamp(v.speed / 7, -1, 1));           // tracks can turn on the spot
-  const nx = v.x - Math.sin(v.yaw) * v.speed * dt, nz = v.z - Math.cos(v.yaw) * v.speed * dt, list = near(nx, nz, 10);
+  const nx = v.x - Math.sin(v.yaw) * v.speed * dt, nz = v.z - Math.cos(v.yaw) * v.speed * dt, list = near(nx, nz, 10);   // (near() leaves every vehicle's box out, its own too)
   const hit = G.hull.some(o => blocked(list, nx - Math.sin(v.yaw) * o, nz - Math.cos(v.yaw) * o, G.wide, v.y, 1.8));
   if (hit) {
-    if (Math.abs(v.speed) > 12) damage((Math.abs(v.speed) - 12) * 6);
+    if (Math.abs(v.speed) > 12) hurt(v, (Math.abs(v.speed) - 12) * 6);
     v.speed *= -.25; v.yaw = was;
   } else { v.x = nx; v.z = nz; }
-  if (!mine) return;
+  if (v !== mine && !v.bot) return;
   bound(v);
   const floor = floorAt(list, v.x, v.z, v.y);
   if (v.y > floor + .06) { v.vy -= 20 * dt; v.air = true; } else v.air = false;
@@ -842,32 +921,33 @@ function driveGround(v, dt, I) {
   if (v.air) { v.y += v.vy * dt; if (v.y <= floor) { v.y = floor; v.vy = 0; v.air = false; } }
   else { v.y = floor; v.vy = clamp((floor - before) / Math.max(dt, .001), -6, 9); }     // a crest at speed throws it into the air
   if (!v.air) settle(v);
-  euler.y += wrap(v.yaw - was); camera.quaternion.setFromEuler(euler);
+  if (v === mine) { euler.y += wrap(v.yaw - was); camera.quaternion.setFromEuler(euler); }
   for (const w of v.refs.wheels) w.rotation.x -= v.speed * dt / G.wheel;
   for (const p of v.refs.steer || []) p.rotation.y += (-I.side * .42 - p.rotation.y) * Math.min(1, dt * 8);
 }
 function driveHeli(v, dt, I) {
   const K = KINDS[v.kind], lifting = v.rotor > 11;
   v.rotor = Math.min(17, v.rotor + dt * 7);
-  v.yaw += wrap(euler.y - v.yaw) * Math.min(1, dt * 2.6);
-  const s = Math.sin(euler.y), c = Math.cos(euler.y), flying = v.y > floorAt(near(v.x, v.z, 8), v.x, v.z, v.y) + .3;
+  const heading = v === mine ? euler.y : I.yaw;
+  v.yaw += wrap(heading - v.yaw) * Math.min(1, dt * 2.6);
+  const s = Math.sin(heading), c = Math.cos(heading), flying = v.y > floorAt(near(v.x, v.z, 8), v.x, v.z, v.y) + .3;
   const go = flying || I.up > 0;
   const tx = lifting && go ? (-s * I.fwd + c * I.side) * K.top : 0, tz = lifting && go ? (-c * I.fwd - s * I.side) * K.top : 0, k = Math.min(1, dt * 1.3);
   v.vx += (tx - v.vx) * k; v.vz += (tz - v.vz) * k;
   v.vy += ((lifting ? I.up * K.climb : flying ? -6 : 0) - v.vy) * Math.min(1, dt * 2.5);
   const nx = v.x + v.vx * dt, nz = v.z + v.vz * dt, list = near(nx, nz, 12), speed = Math.hypot(v.vx, v.vz);
   if (speed > 16 && v.y > T(nx, nz) + 1.5 && treeAt(nx, v.y + 1.5, nz, 2.5)) { crash(v, velocityOf(v)); return; }
-  if (blocked(list, nx, nz, 2.4, v.y + .6, 2.6)) { if (speed > 18) damage((speed - 18) * 9); v.vx *= -.3; v.vz *= -.3; }
+  if (blocked(list, nx, nz, 2.4, v.y + .6, 2.6)) { if (speed > 18) hurt(v, (speed - 18) * 9); v.vx *= -.3; v.vz *= -.3; }
   else { v.x = nx; v.z = nz; }
-  if (!mine) return;
+  if (v !== mine && !v.bot) return;
   bound(v);
   v.y = Math.min(2500, v.y + v.vy * dt);
   const floor = floorAt(list, v.x, v.z, v.y);
   if (v.y <= floor) {
     const sunk = floor - v.y;
-    if (sunk > 2.5 && speed > 22) { damage(speed * 6); v.vx *= -.4; v.vz *= -.4; }      // flew into a hillside
-    else if (v.vy < -12) damage((-v.vy - 12) * 30);
-    if (!mine) return;
+    if (sunk > 2.5 && speed > 22) { hurt(v, speed * 6); v.vx *= -.4; v.vz *= -.4; }      // flew into a hillside
+    else if (v.vy < -12) hurt(v, (-v.vy - 12) * 30);
+    if (v === mine ? false : !v.bot) return;
     v.y = floor; v.vy = Math.max(0, v.vy);
     if (I.up <= 0) { v.vx *= Math.exp(-dt * 4); v.vz *= Math.exp(-dt * 4); }
   }
@@ -927,8 +1007,8 @@ function gunner(v, dt) {
   if (seated && seated._skinId !== skin) { scene.remove(seated); disposeBody(seated); seated = null; }
   if (!seated) { seated = makePlayerMesh(currentUser?.username || 'You', false, 'ally', skin, { hair: myHair }); scene.add(seated); }
   seated.visible = true;
-  seated.position.copy((v.kind === 'jeep' ? v.g : v.mount.yaw).localToWorld(_b.set(...K.stand)));
-  seated.rotation.y = euler.y + PI;
+  seated.position.copy((v.kind === 'jeep' || !v.mount ? v.g : v.mount.yaw).localToWorld(_b.set(...K.stand)));
+  seated.rotation.y = (v.mount ? euler.y : v.yaw) + PI;
   animateCharacterMesh(seated, dt, v.kind === 'aagun' ? .9 : .2, 0, 0, -euler.x, -1);
 }
 // Watching your own crash from outside
@@ -1007,7 +1087,7 @@ function hud(v) {
     const def = GUNS[gun.id], key = isTouchUI() ? (i ? 'ALT' : 'FIRE') : (i ? 'RMB' : 'LMB');
     return `<div><span style="color:#88ccff">${key}</span> ${t(def.name)} · ${stat(def)} · <span style="color:#fff">${gun.reloadAt ? t('RELOADING') : gun.ammo + '/' + def.mag}</span></div>`;
   }).join('');
-  const speed = v.kind === 'jeep' ? Math.abs(v.speed) : v.kind === 'jet' ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z));
+  const speed = KINDS[v.kind].ground ? Math.abs(v.speed) : v.kind === 'jet' ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z));
   const html = `<div>${K.icon} ${t(K.name)} <span style="display:inline-block;width:150px;height:9px;background:#1b2430;margin:0 8px;vertical-align:middle">`
     + `<span style="display:block;height:100%;width:${(frac * 100).toFixed(0)}%;background:${col}"></span></span><span style="color:${col}">${hp}/${K.hp} HP</span></div>`
     + rows + `<div style="opacity:.75">${foot(v, speed, alt)}</div>`;
@@ -1057,7 +1137,7 @@ function tick(dt) {
     onMap = here;
     if (!here) clearFx();
     if (here && !built) build();
-    else if (built) { if (here) reset(); else { if (mine) leave(); for (const v of fleet) { v.g.visible = false; collider(v); } prompt_(null); hud(null); } }
+    else if (built) { if (here) reset(); else { if (mine) leave(); chuteOff(); for (const v of fleet) { release(v); v.g.visible = false; collider(v); } prompt_(null); hud(null); } }
   }
   if (!onMap) return;
   if (countdownActive && !wasCounting) reset();                        // a new round: everything back on its pad
@@ -1066,7 +1146,11 @@ function tick(dt) {
   fxTick(dt);
   const now = performance.now();
   for (const v of fleet) {
-    if (v.dead) { if (now >= v.deadUntil) home(v); continue; }
+    if (v.dead) {
+      if (now < v.deadUntil) continue;
+      if (decides()) { if (!respawn(v)) v.deadUntil = now + 3000; } else if (now > v.deadUntil + 60000) home(v);
+      continue;
+    }
     if (v.driver && now - v.seen > 3000) { v.driver = null; v.rotor = 0; collider(v); }
     if (v.tumble && v !== mine) tumbleStep(v, dt);
     if (v.dead) continue;
@@ -1074,15 +1158,294 @@ function tick(dt) {
     const zoom = Math.tan(camera.fov * PI / 360) / Math.tan(75 * PI / 360);                  // (through a scope, far is near)
     const dist = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom, far = v !== mine && dist > 600;
     v.g.visible = !far;
-    if (!far) detail(v, v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
+    if (!far) detail(v, !!KINDS[v.kind].small || v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
     if (v.kind === 'heli' || v.kind === 'gunheli') {
-      if (v !== mine && !v.driver) v.rotor = Math.max(0, v.rotor - dt * 4);
+      if (v !== mine && !v.driver && !v.bot) v.rotor = Math.max(0, v.rotor - dt * 4);
       v.refs.rotor.rotation.y += v.rotor * dt * 1.4; v.refs.tr.rotation.x += v.rotor * dt * 6;
       v.refs.disc.material.opacity = v.rotor > 12 ? .08 : 0; v.refs.tdisc.material.opacity = v.rotor > 12 ? .14 : 0;
     }
   }
+  botCrews(dt, now);
   if (!mine) { hud(null); for (const id of ['vh-alt', 'vh-view']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; } }
   prompt_(nearest());
+}
+
+// ── nothing appears where somebody can see it happen ───────────────────
+// Not within `close` metres of any player, and not in front of your eyes unless a hill is in the way.
+function unseen(x, y, z, close = 150) {
+  for (const [id, m] of Object.entries(remoteMeshes)) if (id !== myId && players[id] && !players[id].isBot && Math.hypot(x - m.position.x, z - m.position.z) < close + 100) return false;
+  const c = camera.position, dx = x - c.x, dy = y - c.y, dz = z - c.z, d = Math.hypot(dx, dy, dz);
+  if (Math.hypot(dx, dz) < close) return false;
+  if (d > 650 || look().dot(_a.set(dx, dy, dz).divideScalar(d)) < .45) return true;       // beyond what is drawn, or behind you
+  return terrainHit(c.x, c.y, c.z, x, y, z) <= 1;
+}
+// A wreck does not come back where it died, and never where anyone can watch it arrive: it turns up at another parking place,
+// out of sight. With friends in the match the host picks the spot and tells the others.
+const decides = () => !(typeof mpMatch === 'function' && mpMatch()) || mpHost();
+function respawn(v) {
+  const diedX = v.x, diedZ = v.z, pads = fleet.filter(f => (v.kind !== 'jet' || f.kind === 'jet') && Math.abs(f.pad.x) < 450 && Math.abs(f.pad.z) < 470).map(f => f.pad);   // (near enough to the fight to be any use)
+  let tries = 0;
+  for (let i = 0; i < 60 && tries < 3; i++) {
+    const p = pads[(Math.random() * pads.length) | 0], spread = v.kind === 'jet' ? 60 : 25, tx = p.x + rnd(-spread, spread), tz = p.z + rnd(-spread, spread);
+    if (Math.hypot(tx - diedX, tz - diedZ) < 80 || !unseen(tx, T(tx, tz) + 2, tz, 170)) continue;
+    tries++;
+    const taken = fleet.filter(f => f !== v && !f.dead).map(f => ({ x: f.x, z: f.z, r: KINDS[f.kind].half[1] + 1.5 })), yaw = rnd(-PI, PI), spot = findSpot(v.kind, tx, tz, yaw, taken);
+    if (Math.hypot(spot.x - diedX, spot.z - diedZ) < 40 || !unseen(spot.x, T(spot.x, spot.z) + 2, spot.z)) continue;
+    v.home = { x: spot.x, z: spot.z, yaw };
+    home(v); send(v, false);
+    return true;
+  }
+  return false;
+}
+
+// ── bots at the wheel ──────────────────────────────────────────────────
+// In King of the Hill the bots take the vehicles and guns too. Only in a match with no other real player: the vehicle
+// messages speak for a person, so a bot's vehicle could not be shown to anybody else.
+const CREWS = { bike: 4, snow: 2, jeep: 4, tank: 3, gunheli: 2, heli: 1, mgnest: 2, aagun: 1 };          // at most this many of each are manned
+const roam = () => ({ halfX: MAP_BOT_BOUNDS[MAP]?.halfX || 200, halfZ: (MAP_BOT_BOUNDS[MAP]?.halfZ || 225) + 100 });
+const crewable = () => !!match && match.type === 'br' && !match.over && !countdownActive && !inLobby && !(typeof mpMatch === 'function' && mpMatch());
+let crewAt = 0, roundAt = 0;
+const botOf = v => gameBots.find(b => b.id === v.bot.id && !b.dead);
+function release(v, alive = true) {
+  const c = v.bot;
+  if (!c) return;
+  v.bot = null; v.speed = 0; v.rotor = Math.min(v.rotor || 0, 10);
+  const b = c.body;
+  b._driving = null;
+  const mesh = remoteMeshes[b.id];
+  if (mesh) mesh.visible = true;
+  if (alive && !b.dead) {                                                               // climbs out beside it
+    b.x = v.x + Math.cos(v.yaw) * (KINDS[v.kind].half[0] + 1.4); b.z = v.z - Math.sin(v.yaw) * (KINDS[v.kind].half[0] + 1.4);
+    b.y = T(b.x, b.z); b.yVel = 0;
+    if (mesh) mesh.position.set(b.x, b.y, b.z);
+  }
+}
+function board(v, b) {
+  const style = ['charger', 'circler', 'keeper', 'weaver'][(Math.random() * 4) | 0];
+  v.bot = { id: b.id, body: b, until: performance.now() + rnd(50000, 100000), think: 0, aim: null, fired: 0, burst: 0, stuck: 0, back: 0, turn: Math.random() < .5 ? -1 : 1, rest: 0,
+    style, pace: style === 'charger' ? 1 : rnd(.55, .9), range: style === 'keeper' ? rnd(55, 85) : style === 'circler' ? rnd(28, 55) : rnd(16, 32),
+    height: rnd(18, 46), radius: rnd(45, 100), phase: rnd(0, TAU), away: false };
+  b._driving = v;
+  if (v.kind === 'gunheli' || v.kind === 'heli') { v.vx = v.vz = v.vy = 0; }
+  collider(v);
+}
+// The bot's vehicle is finished off: by you, with `weaponId`, or by the bot `by`
+function crewDies(v, weaponId, by) {
+  const c = v.bot, b = c && c.body;
+  release(v, false);
+  wreck(v);
+  if (!b || b.dead) return;
+  b.x = v.x; b.z = v.z;
+  if (weaponId) emitHit(b.id, `veh_kill_${Date.now()}_${b.id}`, weaponId, new THREE.Vector3(v.x, v.y + 1, v.z), false, { damageOverride: 999 });
+  else if (by && !by.dead) botKills(b, by, by.weaponId);
+  else killBotByHazard(b, 'vh_explosion');
+}
+function shotBot(v, amount, weaponId) {
+  v.hp -= amount;
+  if (v.hp <= 0) crewDies(v, weaponId);
+}
+function botKills(victim, killer, weaponId) {
+  if (victim.dead) return;
+  victim.hp = 0; victim.dead = true;
+  socket.emit('hitBot', { botId: victim.id, weapon: weaponId, bulletId: `bv_${Date.now()}_${victim.id}`, killerId: killer.id, headshot: true, instakill: true, fatal: match?.type === 'br' });
+}
+function botHurts(victim, killer, weaponId, amount) {
+  if (victim.dead) return;
+  if (victim._driving) { victim._driving.hp -= amount * .5; return; }                     // (armour)
+  victim.hp = Math.max(0, victim.hp - amount);
+  if (victim.hp <= 0) botKills(victim, killer, weaponId);
+}
+// Who the crew shoots at: the nearest fighter it has a clear line to
+function crewTarget(v, from, reach) {
+  const found = [];
+  for (const o of gameBots) if (!o.dead && o.id !== v.bot.id) { const d = Math.hypot(o.x - v.x, o.z - v.z); if (d < reach) found.push({ d, bot: o }); }
+  if (!isDead && players[myId] && !(typeof isShielded === 'function' && isShielded())) { const d = Math.hypot(camera.position.x - v.x, camera.position.z - v.z); if (d < reach) found.push({ d, player: true }); }
+  found.sort((a, b) => a.d - b.d);
+  for (const f of found.slice(0, 5)) {
+    const at = f.player ? camera.position : _a.set(f.bot.x, (f.bot.y || 0) + 1.1, f.bot.z);
+    if (terrainHit(from.x, from.y, from.z, at.x, at.y, at.z) <= 1) continue;
+    if (!hasLineOfSight(from.x + (at.x - from.x) * .12, from.z + (at.z - from.z) * .12, at.x, at.z, from.y + (at.y - from.y) * .12, at.y)) continue;
+    return f;
+  }
+  return found.length ? { ...found[0], unseen: true } : null;                            // (nobody in sight: drive toward the nearest)
+}
+const targetPos = f => f.player ? new THREE.Vector3(camera.position.x, camera.position.y - .5, camera.position.z) : new THREE.Vector3(f.bot.x, (f.bot.y || 0) + 1.1, f.bot.z);
+function crewShoot(v, c, now) {
+  const f = c.aim;
+  if (!f || f.unseen || (f.bot && f.bot.dead) || (f.player && isDead)) return;
+  const gun = v.guns[0], def = GUNS[gun.id];
+  if (now - c.fired < Math.max(def.ms, 140)) return;
+  if (c.burst <= 0) { if (now < c.rest) return; c.burst = def.ms > 500 ? 1 : 6 + ((Math.random() * 8) | 0); }
+  c.fired = now;
+  if (--c.burst <= 0) c.rest = now + rnd(900, 2200);
+  const at = targetPos(f), from = new THREE.Vector3(v.x, v.y + KINDS[v.kind].half[2] * .8, v.z), dir = at.clone().sub(from).normalize();
+  for (let i = 0; i < 40 && v.box && v.box.containsPoint(from); i++) from.addScaledVector(dir, .5);        // (out past its own armour)
+  const dist = from.distanceTo(at), miss = .02 + Math.min(.03, dist / 4000);              // bots are not marksmen
+  dir.copy(at).sub(from).normalize();
+  dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
+  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0 });
+  if (def.big) muzzleFlash(from, 1.1);
+  if (Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 140) playWeaponSound(def.sound, { volume: .5 });
+  if (f.bot) {                                                                            // bot against bot is settled at once
+    if (Math.random() < .35) botHurts(f.bot, c.body, gun.id, def.dmg);
+    if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .6);
+  }
+}
+function moveBox(v) {
+  if (!v.box) return collider(v);
+  const [hx, hz, h] = KINDS[v.kind].half, c = Math.abs(Math.cos(v.yaw)), s = Math.abs(Math.sin(v.yaw)), ex = c * hx + s * hz, ez = s * hx + c * hz;
+  v.box.min.set(v.x - ex, v.y, v.z - ez); v.box.max.set(v.x + ex, v.y + h, v.z + ez);
+}
+function crewDrive(v, c, dt, now) {
+  const K = KINDS[v.kind], f = c.aim;
+  let to = f ? targetPos(f) : null;
+  if (!to) to = new THREE.Vector3(Math.sin(now / 9000 + c.phase) * 140, 0, Math.cos(now / 11000 + c.phase * 2) * 170);       // nobody about: wander
+  const dx = to.x - v.x, dz = to.z - v.z, dist = Math.hypot(dx, dz), want = Math.atan2(-dx, -dz), b = roam(), seen = f && !f.unseen;
+  if (K.ground) {
+    let aim = want, fwd = 1;
+    if (f && c.style === 'charger') { if (dist < 16) aim = want + c.turn * 2.3; }                                   // runs at them, swings past
+    else if (f && c.style === 'circler') { if (dist < c.range + 14) aim = want + c.turn * (dist < c.range - 8 ? 2.1 : 1.5); }   // rings them
+    else if (f && c.style === 'keeper') { if (seen && dist < c.range + 8) fwd = dist < c.range - 22 ? -1 : 0; }      // stops short and shoots, backs off if crowded
+    else if (f) aim = want + (dist < c.range ? c.turn * 1.5 : Math.sin(now / 650 + c.phase) * .85);                 // zigzags in
+    let turn = wrap(aim - v.yaw);
+    const ahead = 14, ax = v.x - Math.sin(v.yaw) * ahead, az = v.z - Math.cos(v.yaw) * ahead;
+    if (fwd > 0 && (surf(ax, az, v.y) - v.y > ahead * .7 || (Math.abs(ax) > b.halfX || Math.abs(az) > b.halfZ) && Math.abs(turn) > .6)) turn = c.turn * 2;   // a cliff in front: go round
+    let side = -clamp(turn * 1.8, -1, 1);
+    if (fwd && Math.abs(v.speed) < 1.2) c.stuck += dt; else c.stuck = 0;
+    if (c.stuck > 1.5) { c.back = 1.6; c.stuck = 0; c.turn = -c.turn; }
+    if (c.back > 0) { c.back -= dt; fwd = -1; side = c.turn; }
+    driveGround(v, dt, { fwd: fwd * (.5 + c.pace / 2), side });
+    v.speed = Math.min(v.speed, K.ground.top * c.pace);
+  } else {
+    const floor = T(v.x, v.z), ahead = T(v.x - Math.sin(v.yaw) * 40, v.z - Math.cos(v.yaw) * 40), height = Math.max(floor, ahead) + c.height + Math.sin(now / 2300 + c.phase) * 4;
+    const hold = clamp((dist - c.radius) / 40, -.5, .8);
+    let fwd = hold, side = 0;
+    if (c.style === 'charger') { if (dist < 30) c.away = true; else if (dist > c.radius + 45) c.away = false; fwd = c.away ? -.75 : .9; side = c.away ? c.turn * .5 : 0; }   // strafing runs
+    else if (c.style === 'circler') side = dist < c.radius + 25 ? c.turn * .55 : 0;
+    else if (c.style === 'weaver') side = Math.sin(now / 1100 + c.phase) * .65;
+    driveHeli(v, dt, { yaw: want, fwd, side, up: clamp((height - v.y) / 8, -.7, 1) });
+  }
+  v.x = clamp(v.x, -b.halfX, b.halfX); v.z = clamp(v.z, -b.halfZ, b.halfZ);
+}
+// the bot itself goes where its vehicle goes: seen standing in a jeep or behind a gun, shut away inside a tank or a helicopter
+function seat(v, c) {
+  const K = KINDS[v.kind], mesh = remoteMeshes[c.id];
+  c.body.x = v.x; c.body.z = v.z; c.body.y = v.y; c.body.yVel = 0;
+  if (!mesh) return;
+  mesh.visible = !!K.stand && Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 150;
+  if (K.stand) { mesh.position.copy((v.kind === 'jeep' || !v.mount || v.parts ? v.g : v.mount.yaw).localToWorld(_b.set(...K.stand))); mesh.rotation.y = v.yaw + (v.mount ? v.mount.yaw.rotation.y : 0) + PI; }
+  else mesh.position.set(v.x, v.y, v.z);
+}
+function botCrews(dt, now) {
+  if (!crewable() || !gameBots.length) { for (const v of fleet) if (v.bot) release(v); roundAt = 0; return; }
+  roundAt = roundAt || now;
+  const frozen = !!(adminCheats.freezeBots && currentUser?.isAdmin);                   // the admin's freeze holds crews too
+  if (!frozen && now > crewAt) {                                                          // somebody climbs into something
+    crewAt = now + 700;
+    const count = {};
+    for (const v of fleet) if (v.bot) count[v.kind] = (count[v.kind] || 0) + 1;
+    const early = now - roundAt < 20000;                                                  // the first 20 s, what is near you is yours
+    const free = fleet.filter(v => !v.bot && !v.driver && !v.dead && !v.tumble && v !== mine && (count[v.kind] || 0) < (CREWS[v.kind] || 0)
+      && (!early || Math.hypot(v.x - camera.position.x, v.z - camera.position.z) > 90)
+      && Math.abs(v.x) <= roam().halfX && Math.abs(v.z) <= roam().halfZ);
+    if (free.length) {
+      const v = free[(Math.random() * free.length) | 0];
+      let best = null, d2 = 70 * 70;
+      for (const b of gameBots) {
+        if (b.dead || b._driving || b.state === 'target') continue;
+        const d = (b.x - v.x) ** 2 + (b.z - v.z) ** 2;
+        if (d < d2) { d2 = d; best = b; }
+      }
+      // it gets in from right beside it, or where nobody can see it happen
+      if (best && (d2 < 7 * 7 || unseen(v.x, v.y + 2, v.z) && unseen(best.x, (best.y || 0) + 1, best.z))) board(v, best);
+    }
+  }
+  for (const v of fleet) {
+    const c = v.bot;
+    if (!c) continue;
+    const b = botOf(v);
+    if (!b || b !== c.body || v.driver) { release(v, false); continue; }
+    if (frozen || c.body._stunActive) {                                                    // held: engine idling, guns silent
+      c.until += dt * 1000; v.speed = v.vx = v.vy = v.vz = 0;
+      place(v); moveBox(v); seat(v, c);
+      continue;
+    }
+    if (now > c.until && !flies(v)) { release(v); continue; }
+    if (now > c.think) {
+      c.think = now + rnd(350, 600);
+      const from = new THREE.Vector3(v.x, v.y + KINDS[v.kind].half[2] + .5, v.z);
+      c.aim = crewTarget(v, from, flies(v) ? 260 : KINDS[v.kind].fixed ? 130 : 180);
+      if (c.aim && !c.aim.unseen && Math.hypot(targetPos(c.aim).x - v.x, targetPos(c.aim).z - v.z) > (flies(v) ? 130 : 100)) c.aim.unseen = true;
+      // the other side of the fight: fighters on foot nearby wear it down, and one of them can finish it off
+      let n = 0, one = null;
+      for (const o of gameBots) if (!o.dead && !o._driving && o.id !== c.id && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 55 * 55) { n++; one = o; }
+      if (n) { v.hp -= Math.min(n, 4) * (v.kind === 'tank' ? 1.5 : 2.5); if (v.hp <= 0) { crewDies(v, null, one); continue; } }
+    }
+    const t = c.aim;
+    if (!KINDS[v.kind].fixed) crewDrive(v, c, dt, now);
+    if (v.bot !== c) continue;
+    if (v.dead) { release(v, false); continue; }
+    if (v.hp <= 0) { crewDies(v, null); continue; }
+    if (v.tumble) { const who = c.body; release(v, false); if (!who.dead) { who.x = v.x; who.z = v.z; killBotByHazard(who, 'vh_explosion'); } continue; }
+    if (t) {                                                                              // swing the gun round
+      const p = targetPos(t), turn = wrap(Math.atan2(v.x - p.x, v.z - p.z) - v.yaw);
+      if (v.mount) { const step = KINDS[v.kind].mount.traverse * dt * 1.5; v.mount.yaw.rotation.y += clamp(wrap(turn - v.mount.yaw.rotation.y), -step, step); }
+      if (v.kind === 'gunheli') v.refs.turret.rotation.y = clamp(turn, -1.9, 1.9);
+    }
+    place(v); moveBox(v);
+    crewShoot(v, c, now);
+    seat(v, c);
+  }
+}
+
+// ── the parachute ──────────────────────────────────────────────────────
+// Bail out of an aircraft up high and you come down under a canopy: WASD steers, Shift drops faster, Space holds you up a
+// little. Space also opens it if you are a long way above the ground for any other reason (off a sky ramp, say).
+let chute = null, canopy = null, spaceWas = false;
+function canopyMesh() {
+  const g = new THREE.Group(), gores = 10;
+  for (let i = 0; i < gores; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(3.2, 3, 6, i / gores * TAU, TAU / gores, 0, PI * .42),
+      new THREE.MeshLambertMaterial({ color: i % 2 ? 0xf2f0e8 : 0xd8432f, side: THREE.DoubleSide }));
+    g.add(m);
+  }
+  const pts = [], rim = 3.2 * Math.sin(PI * .42), low = 3.2 * Math.cos(PI * .42);
+  for (let i = 0; i < gores; i++) { const a = i / gores * TAU; pts.push(new THREE.Vector3(Math.cos(a) * rim, low, Math.sin(a) * rim), new THREE.Vector3(0, -2.6, 0)); }
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x333333 })));
+  return g;
+}
+function chuteOpen(vx = 0, vz = 0) {
+  chute = { vx, vz, vy: -2 };
+  canopy = canopy || canopyMesh(); scene.add(canopy);
+  canopy.position.copy(camera.position).y += 3.6; canopy.scale.setScalar(.2);
+  playerYVel = 0; slamState = null;
+}
+function chuteOff() { chute = null; if (canopy) scene.remove(canopy); }
+// Called from the game's movement step: true while the parachute is doing the moving
+function chuteStep(dt) {
+  const space = !!keys['Space'], pressed = space && !spaceWas;
+  spaceWas = space;
+  if (!onMap || isDead || mine) { if (chute) chuteOff(); return false; }
+  const p = camera.position, feet = p.y - 1.65;
+  if (!chute) {
+    if (!pressed || feet - floorAt(near(p.x, p.z, 8), p.x, p.z, feet) < 14) return false;
+    chuteOpen();
+  }
+  const I = input(), s = Math.sin(euler.y), c = Math.cos(euler.y), k = Math.min(1, dt * 1.6);
+  chute.vx += ((-s * I.fwd + c * I.side) * 15 - chute.vx) * k; chute.vz += ((-c * I.fwd - s * I.side) * 15 - chute.vz) * k;
+  const sink = keys['ShiftLeft'] || keys['ControlLeft'] ? 22 : space ? 4.5 : 9;
+  chute.vy += (-sink - chute.vy) * Math.min(1, dt * 2);
+  let nx = p.x + chute.vx * dt, nz = p.z + chute.vz * dt;
+  const list = near(nx, nz, 12), b = MAP_BOUNDS[MAP];
+  if (b) { nx = clamp(nx, -b.halfX + 15, b.halfX - 15); nz = clamp(nz, -b.halfZ + 15, b.halfZ - 15); }
+  if (blocked(list, nx, nz, .45, feet, 1.8)) { chute.vx = chute.vz = 0; nx = p.x; nz = p.z; }
+  const floor = floorAt(list, nx, nz, feet + .2), y = Math.max(floor, feet + chute.vy * dt);
+  p.set(nx, y + 1.65, nz);
+  playerYVel = 0; slamState = null;
+  canopy.position.set(nx, p.y + 3.6, nz); canopy.scale.setScalar(Math.min(1, canopy.scale.x + dt * 3));
+  canopy.rotation.set(chute.vz * .008, 0, -chute.vx * .008);
+  if (y <= floor + .02) chuteOff();
+  return true;
 }
 
 // ── controls ───────────────────────────────────────────────────────────
@@ -1119,7 +1482,8 @@ window.PVP_VEHICLES = {
   fire: () => { trig[0] = true; },
   viewCamera: () => (third || mine?.tumble ? viewCam : camera),
   weaponName: id => (GUNS[String(id).replace('_splash', '')]?.name) || (id === RAM ? 'Run Over' : null),
-  GUNS, KINDS,
+  GUNS, KINDS, release, board, chuteStep,
+  get chuting() { return !!chute; },
   get fleet() { return fleet; },
 };
 })();

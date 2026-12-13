@@ -66865,6 +66865,7 @@ function updateMovement(dt, socialBlocked = false) {
   if (match && match.zombie && match.zombie.storyLock) return; // Zombie Survival's opening: the floor has gone and you are on the ground
   if (match && !match.roundActive && countdownActive) return; // frozen only during countdown
   if (pilotedVehicle) return; // piloting handles its own movement
+  if (window.PVP_VEHICLES?.chuteStep(dt)) return; // 🪂 coming down under a parachute (public/vehicles.js)
 
   // Arrow key look
   if (keys['ArrowLeft'])  { euler.y += ARROW_SENS; camera.quaternion.setFromEuler(euler); }
@@ -98658,6 +98659,7 @@ function updateBotAI(dt,simulation=null) {
     if (remoteMeshes[bot.id]?._ragdoll) continue;
     if (bot.state === 'target') continue; // range targets don't move or shoot
     if (bot._campaignCompanion) continue;
+    if (bot._driving) continue; // at the wheel of a vehicle: public/vehicles.js moves it
     dt = window.PVP_CROWD ? window.PVP_CROWD.step(bot, frameDt) : frameDt;   // 👑 100 bots: far ones take turns (public/koth-crowd.js)
     if (!dt) continue;
     const sensedTarget = roundLive ? getBotTarget(bot) : null;

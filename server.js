@@ -2890,7 +2890,7 @@ function emitToMatch(matchId, event, data) {
 }
 // Same, but skip one socket — used when announcing a player's own arrival or
 // departure, which that player must not receive about themselves.
-const VEHICLE_HP = { jeep: 600, tank: 2500, heli: 900, gunheli: 1400, jet: 1000, howitzer: 700, cannon: 550, aagun: 450, mgnest: 350 };   // mirrors KINDS in public/vehicles.js
+const VEHICLE_HP = { bike: 220, snow: 280, jeep: 600, tank: 2500, heli: 900, gunheli: 1400, jet: 1000, howitzer: 700, cannon: 550, aagun: 450, mgnest: 350 };   // mirrors KINDS in public/vehicles.js
 function emitToMatchExcept(matchId, exceptId, event, data) {
   for (const sid of socketIdsInMatch(matchId)) {
     if (sid !== exceptId) io.to(sid).emit(event, data);
