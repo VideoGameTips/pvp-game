@@ -8869,6 +8869,25 @@
     "steps": null
    },
    "defaultAbility": null
+  },
+  {
+   "id": "trowel",
+   "name": "Trowel",
+   "type": "Builder Melee",
+   "archived": false,
+   "damage": 40,
+   "reachM": 1.8,
+   "swingMs": 420,
+   "swingsPerSec": 2.381,
+   "dps": 95.238,
+   "speedMult": 1.1,
+   "ability": {
+    "name": "Brick Wall",
+    "desc": "Throw up a line of bricks in front of you: cover, something to climb on, a blocked doorway, an escape",
+    "cooldownSec": 1.5,
+    "steps": null
+   },
+   "defaultAbility": null
   }
  ]
 }

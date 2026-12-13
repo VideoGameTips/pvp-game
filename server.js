@@ -370,7 +370,7 @@ const WEAPON_COSTS = {
   // Batch-4 melees
   brass_knuckles: 200, hatchet: 220, machete: 260, cane: 140, cricket_bat: 200,
   pipe: 160, wrench: 180, shovel: 280, golf_club: 200, tennis_racket: 100,
-  fire_poker: 200, meat_cleaver: 260, scythe: 420, chain_hammer: 300,
+  trowel: 220, fire_poker: 200, meat_cleaver: 260, scythe: 420, chain_hammer: 300,
   // 🌌 Sci-fi P2W melees
   phase_blade: 18000, gravity_hammer: 22000, volt_whip: 17000,
   // Support / Utility
@@ -2586,7 +2586,7 @@ event_horizon: 75,
   bat: 50, sabre: 45, frying_pan: 100, sledge: 70, spear: 50,
   spear_throw: 85, pickle: 22, shield_charge: 60, knife_instakill: 999, bat_crowd_clear: 100, fists_uppercut: 50, zombie_claw: 30, sledge_hop: 20, sledge_spin: 40, fists_cross: 35, axe_upper: 45, axe_airwhirl: 50, axe_chop: 70,
   sabre_slash: 40, sabre_rise: 55, bat_swing: 32, bat_back: 38, bat_homerun: 70, pan_clang: 22, pan_dong: 50, shield_bash: 25, spear_thrust: 40, spear_sweep: 38, spear_skewer: 65,
-  chainsaw: 45, katana: 65, knife: 80, lightsabre: 72, scythe: 58, chain_hammer: 85,
+  trowel: 40, chainsaw: 45, katana: 65, knife: 80, lightsabre: 72, scythe: 58, chain_hammer: 85,
   riot_shield: 18, baguette: 28, screwdriver: 20,
   // cane and shovel were missing here entirely — every hit with either one
   // fell through to the (WEAPON_DAMAGE[x] || 25) fallback, dealing 25 no
@@ -3664,6 +3664,13 @@ io.on('connection', (socket) => {
   });
 
   // ☢️ The whole match sees a Tactical Nuke. The dropper's client deals the hits; this only tells everybody else where the cloud goes up.
+  socket.on('trowelWall', d => {                        // 🧱 the Trowel's brick wall: the others build the same one
+    const p = players[socket.id];
+    if (!p || p.dead || !p.matchId || p.matchId === 'lobby' || !d || !['x', 'z', 'eye', 'yaw'].every(k => Number.isFinite(d[k]) && Math.abs(d[k]) < 10000)) return;
+    if (!Number.isInteger(d.mask) || d.mask < 1 || d.mask > 0x3ffff || Date.now() - (p._wallAt || 0) < 4000) return;
+    p._wallAt = Date.now();
+    emitToMatchExcept(p.matchId, socket.id, 'trowelWall', { id: socket.id, x: d.x, z: d.z, eye: d.eye, yaw: d.yaw, mask: d.mask });
+  });
   socket.on('hwacha', data => {                          // 🏹 admin hwacha: the others draw the cart (its arrows are ordinary 'shoot's)
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === 'lobby' || !data || !users[p.account]?.isAdmin) return;

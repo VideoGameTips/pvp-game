@@ -1375,6 +1375,9 @@ const MELEE_ITEMS = [
   // them in; at a wall, a ceiling or the floor it bites, and the chain hauls YOU there.
   { id: 'chain_hammer', name: 'Chain Maul', type: 'Chain Melee', damage: 85, range: 10, cooldown: 1100, speedMult: 1.1,
     ability: { name: 'Meteor Hammer', cd: 7000, desc: 'Fling the weight 12 m: hit a person and they are reeled in (60 dmg); hit a surface and the chain hauls you there', type: 'melee_meteor', range: 12, damage: 60, pull: 24, root: 900, color: 0xffcc66 } },
+  // Trowel: a light chop, and one ability: a line of bricks (public/trowel-wall.js). Cover, a climb, a blocked doorway, an escape.
+  { id: 'trowel', name: 'Trowel', type: 'Builder Melee', damage: 40, range: 1.8, cooldown: 420, speedMult: 1.1,
+    ability: { name: 'Brick Wall', cd: 9000, desc: 'Throw up a line of bricks in front of you: cover, something to climb on, a blocked doorway, an escape', type: 'melee_wall' } },
 ];
 // The eight with a chain: `ability` is the combo while combo mode is on, and `plainAbility` (what they had before) when it is off.
 for (const _it of MELEE_ITEMS) {
@@ -1824,7 +1827,7 @@ const WEAPON_COSTS = {
   // Batch-4 melees
   brass_knuckles: 200, hatchet: 220, machete: 260, cane: 140, cricket_bat: 200,
   pipe: 160, wrench: 180, shovel: 280, golf_club: 200, tennis_racket: 100,
-  fire_poker: 200, meat_cleaver: 260, scythe: 420, chain_hammer: 300,
+  trowel: 220, fire_poker: 200, meat_cleaver: 260, scythe: 420, chain_hammer: 300,
   // 🌌 Sci-fi P2W melees
   phase_blade: 18000, gravity_hammer: 22000, volt_whip: 17000,
   // Support / Utility
@@ -2055,6 +2058,7 @@ const MELEE_SWING_TYPES = [
              //                    reach is the least wrong. Change it if it feels off.
   'slash',   // 42 scythe        → wide reaping slash
   'slash',   // 43 chain_hammer
+  'chop',    // trowel
 ];
 
 // ── Which swing sound each melee makes ─────────────────────────────────────
@@ -2070,6 +2074,7 @@ const MELEE_SWING_TYPES = [
 // cannot do that, and verify-weapons.js fails the build if an item is missing
 // from here.
 const MELEE_SWING_SOUND = {
+  trowel:          'blade',
   bat:             'heavy',
   sabre:           'blade',
   frying_pan:      'heavy',   // cast iron, and it already slams
@@ -6845,7 +6850,7 @@ function resolveWallCollisions() {
   if (slope !== null && slope.y > feetY) { camera.position.y = slope.y + (window._crouchEye || PLAYER_EYE_HEIGHT); feetY = slope.y; }   // up the wedge, not up its stairs
   const py = camera.position.y;
   for (const box of wallColliders) {
-    if (feetY >= box.max.y - 0.08) continue;
+    if (feetY >= box.max.y - 0.08 || box._brick) continue;     // (the Trowel's wall can stand at any angle: it does its own pushing)
     if (slope !== null && rampOwns(slope, box)) continue;
     // Quick vertical cull — player occupies y ∈ [0.65, 2.65]
     if (py + PLAYER_HEAD_CLEARANCE <= box.min.y || feetY >= box.max.y) continue;
@@ -6879,6 +6884,7 @@ function resolveWallCollisions() {
   }
   camera.position.x = px;
   camera.position.z = pz;
+  window.PVP_TROWEL?.collide(RADIUS);
 }
 
 // feetY = the moving entity's feet height. Defaults to 0 (ground) because this
@@ -42619,6 +42625,16 @@ function buildScrewdriverDefault() { const { g, M, rod, box, done } = lpMelee();
   const yellow = gpFinish(0xe0a81c, 0.45, 0.08, 'polymer'); yellow.flatShading = true;
   box(M.steel, 0.014, 0.0032, 0.030, 0, 0, -0.150); rod(M.steel, 0.0064, -0.136, 0.044); rod(M.grey, 0.014, 0.040, 0.060); rod(yellow, 0.022, 0.060, 0.178, 0.024); rod(M.wrap, 0.0245, 0.100, 0.150);
   for (let i = 0; i < 4; i++) rod(M.cord, 0.0250, 0.106 + i * 0.012, 0.110 + i * 0.012); rod(yellow, 0.024, 0.178, 0.196, 0.014); return done(); }
+function buildTrowelDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
+  // a bricklayer's trowel: a flat pointed blade, the cranked neck that keeps your knuckles off the mortar, a wooden handle
+  const blade = new THREE.Group(); blade.position.set(0, -0.034, 0); g.add(blade);
+  const flatPlate = (mat, pts, t, y) => { const sh = new THREE.Shape(); pts.forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z))); sh.closePath();
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }), mat); m.rotation.x = Math.PI / 2; m.position.y = y; m.castShadow = true; blade.add(m); return m; };
+  flatPlate(M.steel, [[0, -0.265], [0.036, -0.185], [0.060, -0.075], [-0.060, -0.075], [-0.036, -0.185]], 0.006, 0.003);
+  flatPlate(M.grey, [[0, -0.225], [0.008, -0.085], [-0.008, -0.085]], 0.003, 0.0052);
+  flatPlate(new THREE.MeshLambertMaterial({ color: 0xb8aea0 }), [[0.010, -0.215], [0.030, -0.180], [0.016, -0.140], [-0.006, -0.172]], 0.004, 0.0062);   // a dab of mortar
+  box(M.grey, 0.014, 0.046, 0.012, 0, -0.012, -0.085); rod(M.grey, 0.008, -0.090, -0.030); rod(M.brass, 0.0185, -0.034, -0.014);
+  grip(0.010, 0.110, 0.0165); rod(M.wood, 0.0175, -0.016, 0.010); rod(M.woodDark, 0.019, 0.120, 0.140, 0.013); return done(); }
 function buildCrowbarDefault() { const { g, M, rod, plate, box, grip, done } = lpMelee();
   const red = lpSteel(0xb83228, 0.44, 0.40);
   rod(red, 0.0108, -0.190, 0.190); plate(red, 0.018, [[-0.186, -0.011], [-0.224, 0.000], [-0.246, 0.030], [-0.236, 0.062], [-0.204, 0.074], [-0.210, 0.058], [-0.224, 0.048], [-0.226, 0.028], [-0.212, 0.012], [-0.184, 0.011]]);
@@ -53510,6 +53526,7 @@ const meleeModels = [
   buildTomahawkDefault(), buildOts04Default(), buildGarroteDefault(),
   buildScythe(), // scythe
   buildChainHammer(), // chain_hammer
+  buildTrowelDefault(), // trowel
 ];
 meleeModels.forEach(m => { m.visible = false; camera.add(m); });
 
@@ -68492,6 +68509,11 @@ function activateMeleeAbility() {
     const weaponId = ab.type === 'melee_charge' ? 'shield_charge' : item.id;
     if (!startMeleeDash(item, ab, weaponId, now)) abilityCDs[item.id] = 0;
     flashAbilityName(ab.name);
+  }
+  else if (ab.type === 'melee_wall') {
+    // 🧱 Trowel: no room for a wall means nothing spent.
+    if (!window.PVP_TROWEL?.build()) abilityCDs[item.id] = 0;
+    else { playAbilitySwing(item); flashAbilityName(ab.name); }
   }
   else if (ab.type === 'melee_meteor') {
     // 🌠 Meteor Hammer: nothing to hook means nothing spent.
@@ -85036,6 +85058,7 @@ function boxFaceNormal(box, p) {
 
 // 🚀 Rocket detonation — direct hit aside, splash everyone else in radius.
 function rocketExplode(pos, weaponId, excludePid, opts = {}) {
+  window.PVP_TROWEL?.blast(pos);   // an explosion blows a hole in a brick wall
   const w = projectileWeaponSpec(weaponId) || {};
   const radius = w.splashRadius || 5;
   const boom = (opts.skinLook && opts.skinLook.boom) || null;               // the burst of the skin that fired it: what it LOOKS like, not what it does (same radius, same damage)
@@ -85787,6 +85810,7 @@ function updateBullets(dt) {
         if (b.isOwn && wallHitCollider?._vehicle) window.PVP_VEHICLES?.struck(wallHitCollider, b, wallHitPt);
         if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
         if (b.weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.latch(b,wallHitPt);
+        if (wallHitCollider?._brick) window.PVP_TROWEL?.hit(wallHitCollider, b, wallHitPt);
         spawnHitParticle(wallHitPt);
         // a Riftmaker bolt that meets a wall before it has opened its rift opens it just short of the wall
         if (b._grav) { _gravBoom(b, wallHitPt.clone().addScaledVector(wallHitNormal, 0.3)); removeBullet(); continue; }   // (a Gravity Cannon sphere goes off on a surface)
@@ -100054,6 +100078,7 @@ function loop() {
   safeLoopStep('replay-sample', () => replaySample(performance.now()));
   safeLoopStep('match-stats', matchSampleHealth);
   safeLoopStep('bait', () => updateBait(performance.now()));
+  safeLoopStep('trowel-walls', () => window.PVP_TROWEL?.tick(dt));
   safeLoopStep('killcam', () => updateKillcam(performance.now()));
   safeLoopStep('vehicle-prompt', () => updateVehiclePrompt());// vehicle pickup prompt (BR arena)
   safeLoopStep('vehicle-piloting', () => updateVehiclePiloting(dt)); // move + sync vehicle while piloted

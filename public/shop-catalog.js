@@ -116,7 +116,7 @@
       dart_gun:2200,rubber_duck:2200,lever:2500,throwing_knives:2500,cream_pie:2800,adrenaline:3000,
       srx:3000,traffic_cone:3000,bee_jar:3500,boombow:3500,laser_pointer:3500,mmg:3500,
       ammo_fountain:4000,crossbow:4000,chainsaw:4500,duelist_pistol:4500,mosquito:4500,rpd:4500,
-      bounce_pad:5000,cycler:5500,sewerum:6000,taser:6500,air_blaster:7500,riot_shield:8000,
+      bounce_pad:5000,trowel:5000,cycler:5500,sewerum:6000,taser:6500,air_blaster:7500,riot_shield:8000,
       raptor:8500,rpg:8500,gatecrasher:9000,moon_mine:9000,air_rifle:9500,mortar_rifle:9500,
     },
     exclusive:{
