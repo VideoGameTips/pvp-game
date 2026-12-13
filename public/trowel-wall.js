@@ -1,9 +1,9 @@
 // The Trowel's ability: a sloped stack of big bricks thrown up across your view, square-on to you: six along the bottom, then
-// five, four and three on top. It is solid to people and bullets. The sloped ends are steps you can walk up. Shots and blasts
+// five, four and three on top. It is solid to people and bullets. The sloped ends are big steps you can jump up. Shots and blasts
 // knock out single bricks, and a brick with nothing left under it falls.
 window.PVP_TROWEL = (() => {
 'use strict';
-const ROWS = [6, 5, 4, 3], L = 0.7, H = 0.55, THICK = 0.5;
+const ROWS = [6, 5, 4, 3], L = 1.4, H = 1.1, THICK = 1.0, SLICES = 4;
 const BRICK_HP = 100, LIFE = 25000, PER_OWNER = 2, REACH = 9;
 // every brick: its row, its place in the row, and how far along the wall its middle is
 const PLAN = ROWS.flatMap((n, row) => Array.from({ length: n }, (_, i) => ({ row, i, s: (i - (n - 1) / 2) * L })));
@@ -38,10 +38,10 @@ function frame(at, yaw) {
   const mid = floorAt(at.x, at.z, at.eye);
   return { fx, fz, rx, rz, x: at.x, z: at.z, base: Math.max(Math.min(...grounds), mid === null ? -1e9 : mid - 0.6) };
 }
-// A brick's collision boxes cannot be turned, so it is two short ones side by side, which follow the line at any angle
+// A brick's collision boxes cannot be turned, so it is a few short ones side by side, which follow the line at any angle
 function footprint(f, s) {
-  const len = L / 2, w = Math.abs(f.rx) * len + Math.abs(f.fx) * THICK, d = Math.abs(f.rz) * len + Math.abs(f.fz) * THICK;
-  return [-len / 2, len / 2].map(o => ({ s: s + o, x: f.x + f.rx * (s + o), z: f.z + f.rz * (s + o), w, d }));
+  const len = L / SLICES, w = Math.abs(f.rx) * len + Math.abs(f.fx) * THICK, d = Math.abs(f.rz) * len + Math.abs(f.fz) * THICK;
+  return Array.from({ length: SLICES }, (_, k) => { const o = (k - (SLICES - 1) / 2) * len; return { s: s + o, x: f.x + f.rx * (s + o), z: f.z + f.rz * (s + o), w, d }; });
 }
 // is anybody standing where this brick would go? (nobody gets walled in)
 function occupied(f, b) {
@@ -57,7 +57,7 @@ function unsolid(wall) {
   for (const box of wall.boxes) { const j = wallColliders.indexOf(box); if (j >= 0) wallColliders.splice(j, 1); }
   wall.boxes.length = 0;
 }
-// The solid shape of what is left standing, for bullets, bots and standing on: for each half-brick along the line, one box
+// The solid shape of what is left standing, for bullets, bots and standing on: for each slice of brick along the line, one box
 // for every unbroken run of bricks. (Walking into it is worked out exactly, in collide below.)
 function solidify(wall) {
   unsolid(wall);
@@ -184,7 +184,7 @@ function hit(box, bullet, point) {
   if (best.hp <= 0) settle(wall, [best]);
 }
 // an explosion: full damage at the middle, none at the edge of it
-function blast(pos, radius = 2.5) {
+function blast(pos, radius = 3.5) {
   for (const wall of [...walls]) {
     const broken = wall.bricks.filter(b => (b.hp -= 180 * Math.max(0, 1 - b.mesh.position.distanceTo(pos) / radius)) <= 0);
     settle(wall, broken);
