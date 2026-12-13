@@ -4,7 +4,7 @@
 // What can be touched is a collider; what is only looked at (road, dashes, tree tops, hay) is not.
 (() => {
   'use strict';
-  if (!window.PVP_CORE_KIT || !window.PVP_TREE) return;
+  if (!window.PVP_CORE_KIT || !window.PVP_TREE || !window.PVP_ROCK) return;
   const { map } = window.PVP_CORE_KIT;
   const ID = 'vastlands', HX = 200, HZ = 220;          // the battle valley in the middle, where teams start and bots stay
   const BIGX = 4000, BIGZ = 4400;                        // the whole country: twenty times that each way
@@ -38,7 +38,6 @@
   };
   const group = () => MAP_GROUPS[ID];
   const decor = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.userData.themeDecor = true; m.userData.mapStatic = true; m.castShadow = true; group().add(m); return m; };
-  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
 
   // ── the land: a mountain valley. A road winds down the middle of it, the mountains stand either side and go on past the edge of the map ──
   const roadX = z => 30 * Math.sin(Math.PI * z / 110) + 260 * Math.sin(Math.PI * z / 1900) * ss(260, 900, Math.abs(z));                                                   // (odd in z, so the road is its own twin)
@@ -193,47 +192,79 @@
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
   }
-  // ── the trees (public/tree-prop.js). Level of detail: a tree near the camera is the whole model, a far one is two crossed flats.
-  // Either way it is one model drawn over and over (instancing): each tree only stores where it stands and how big it is ──
+  // ── trees (public/tree-prop.js) and rocks (public/rock-prop.js). Level of detail: what is near the camera is the whole model, what is
+  // far is a cheap stand-in. Either way it is one model drawn over and over (instancing): each one only stores where it stands and how big it is ──
   const TREES = [];                                                                                         // [x, y, z, size, kind]; the wooded clumps in the middle add theirs while the map is laid out
-  const NEAR = 240, KINDS = ['pine', 'spruce', 'oak'], eye = { value: new THREE.Vector3(1e9, NEAR, 1e9) };  // (eye: where the full trees are centred, and how far out they reach)
-  const placeTree = (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; };
-  function plant() {
-    const P = window.PVP_TREE, M = P.materials(), o = new THREE.Object3D(), cells = new Map(), squares = new Map(), CELL_M = 64;
-    for (const t of TREES) {
-      const c = Math.floor(t[0] / CELL_M) + ',' + Math.floor(t[2] / CELL_M); (cells.get(c) || cells.set(c, []).get(c)).push(t);
-      const q = (t[4] === 2 ? 'o' : 'p') + ',' + Math.floor(t[0] / 768) + ',' + Math.floor(t[2] / 768); (squares.get(q) || squares.set(q, []).get(q)).push(t);
-    }
-    // the far ones: a flat picture of a tree. The graphics card drops any that stand inside the full-tree circle
-    for (const [key, mat] of [['o', M.farOak], ['p', M.farPine]]) {
+  const ROCKS = [];                                                                                         // [x, y, z, [half width, half height, half depth], kind, turn]
+  // list; near: how far out the full models reach; full: for each kind its [geometry, material] parts; far: [which kinds, geometry, material, is it worth drawing far off]
+  function field(list, { near, cap, full, far, place, shadows }) {
+    const o = new THREE.Object3D(), cells = new Map(), CELL_M = 64, eye = { value: new THREE.Vector3(1e9, near, 1e9) };   // (eye: where the full ones are centred, and how far out they reach)
+    for (const t of list) { const c = Math.floor(t[0] / CELL_M) + ',' + Math.floor(t[2] / CELL_M); (cells.get(c) || cells.set(c, []).get(c)).push(t); }
+    // the far ones, in squares. The graphics card drops any that stand inside the full-model circle
+    for (const [kinds, geo, mat, worth] of far) {
       mat.onBeforeCompile = sh => { sh.uniforms.uEye = eye; sh.vertexShader = 'uniform vec3 uEye;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\n  if (distance(instanceMatrix[3].xz, uEye.xz) < uEye.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n#endif'); };
-      const card = P.far(key === 'o' ? 'oak' : 'pine');
-      for (const [q, list] of squares) {
-        if (q[0] !== key) continue;
-        const g = card.clone(), mesh = new THREE.InstancedMesh(g, mat, list.length);
-        list.forEach((t, i) => mesh.setMatrixAt(i, placeTree(o, t)));
-        const xs = list.map(t => t[0]), zs = list.map(t => t[2]), mid = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 80, (Math.min(...zs) + Math.max(...zs)) / 2);
+      const squares = new Map();
+      for (const t of list) if (kinds.includes(t[4]) && (!worth || worth(t))) { const q = Math.floor(t[0] / 768) + ',' + Math.floor(t[2] / 768); (squares.get(q) || squares.set(q, []).get(q)).push(t); }
+      for (const spots of squares.values()) {
+        const g = geo.clone(), mesh = new THREE.InstancedMesh(g, mat, spots.length);
+        spots.forEach((t, i) => mesh.setMatrixAt(i, place(o, t)));
+        const xs = spots.map(t => t[0]), zs = spots.map(t => t[2]), mid = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 80, (Math.min(...zs) + Math.max(...zs)) / 2);
         g.boundingSphere = new THREE.Sphere(mid, 640); mesh.boundingSphere = g.boundingSphere; mesh.userData.themeDecor = true; group().add(mesh);
       }
     }
-    // the near ones: a pool of full trees, refilled whenever the camera has moved far enough
-    const pool = KINDS.map(kind => {
-      const model = P.make(kind), mk = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, 420); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.userData.themeDecor = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group().add(m); return m; };
-      return [mk(model.wood, M.bark), mk(model.leaves, M[model.leaf])];
-    });
+    // the near ones: a pool of full models, refilled whenever the camera has moved far enough
+    const pool = full.map(parts => parts.map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = shadows; m.receiveShadow = shadows; m.userData.themeDecor = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group().add(m); return m; }));
     const fill = cam => {
       const cx = cam.position.x, cz = cam.position.z;
       if (Math.hypot(cx - eye.value.x, cz - eye.value.z) < 16) return;
-      eye.value.set(cx, NEAR, cz);
-      const n = [0, 0, 0], reach = Math.ceil(NEAR / CELL_M), ci = Math.floor(cx / CELL_M), cj = Math.floor(cz / CELL_M);
+      eye.value.set(cx, near, cz);
+      const n = full.map(() => 0), reach = Math.ceil(near / CELL_M), ci = Math.floor(cx / CELL_M), cj = Math.floor(cz / CELL_M);
       for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) for (const t of cells.get(i + ',' + j) || []) {
-        if (Math.hypot(t[0] - cx, t[2] - cz) >= NEAR || n[t[4]] >= 420) continue;
-        const m = placeTree(o, t); pool[t[4]][0].setMatrixAt(n[t[4]], m); pool[t[4]][1].setMatrixAt(n[t[4]], m); n[t[4]]++;
+        if (Math.hypot(t[0] - cx, t[2] - cz) >= near || n[t[4]] >= cap) continue;
+        const m = place(o, t); for (const mesh of pool[t[4]]) mesh.setMatrixAt(n[t[4]], m); n[t[4]]++;
       }
-      pool.forEach((pair, k) => { for (const mesh of pair) { mesh.count = n[k]; mesh.instanceMatrix.needsUpdate = true; } });
+      pool.forEach((parts, k) => { for (const mesh of parts) { mesh.count = n[k]; mesh.instanceMatrix.needsUpdate = true; } });
     };
     pool[0][0].onBeforeRender = (r, sc, cam) => fill(cam);
     fill(camera);
+  }
+  function plant() {
+    const P = window.PVP_TREE, M = P.materials();
+    field(TREES, { near: 240, cap: 420, shadows: true,
+      full: ['pine', 'spruce', 'oak'].map(kind => { const model = P.make(kind); return [[model.wood, M.bark], [model.leaves, M[model.leaf]]]; }),
+      far: [[[0, 1], P.far('pine'), M.farPine], [[2], P.far('oak'), M.farOak]],
+      place: (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; },
+    });
+    const R = window.PVP_ROCK, stone = R.material();
+    field(ROCKS, { near: 200, cap: 600, shadows: true,
+      full: R.KINDS.map((kind, i) => [[R.make(kind, i + 1, 6), stone]]),
+      far: R.KINDS.map((kind, i) => [[i], R.make(kind, i + 1, 1), stone.clone(), t => t[3][0] > 1.1]),       // (pebbles are not worth drawing from far off)
+      place: (o, [x, y, z, k, , turn]) => { o.position.set(x, y, z); o.scale.set(k[0], k[1], k[2]); o.rotation.set(0, turn, 0); o.updateMatrix(); return o.matrix; },
+    });
+  }
+  // loose stones everywhere, and big boulders out on the far slopes (those are solid: an unseen box stands in each)
+  function strewRocks(ground) {
+    const r = seeded(137), places = [...FAR_VILLAGES, ...FAR_FARMS].map(([z, off]) => [roadX(z) + off, z]);
+    const slopeAt = (x, z) => Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6;
+    const built = (x, z, pad) => places.some(t => Math.hypot(x - t[0], z - t[1]) < pad || Math.hypot(x + t[0], z + t[1]) < pad);
+    const stones = (count, hx, hz, least, most) => {
+      for (let i = 0, placed = 0; i < count * 4 && placed < count; i++) {
+        const x = (r() * 2 - 1) * hx, z = (r() * 2 - 1) * hz, size = least + Math.pow(r(), 2.5) * (most - least);
+        if (Math.abs(x - roadX(z)) < 6 || built(x, z, 40) || (slopeAt(x, z) < 0.16 && r() > 0.2)) continue;   // (scree gathers on the slopes, the meadows get a few)
+        ROCKS.push([x, ground(x, z) + size * 0.2, z, [size * (0.8 + r() * 0.5), size * (0.5 + r() * 0.3), size * (0.8 + r() * 0.5)], Math.floor(r() * 3), r() * 6.28]); placed++;
+      }
+    };
+    stones(1400, HX, HZ, 0.14, 0.75); stones(3000, 900, 1000, 0.2, 1.0); stones(9000, BIGX, BIGZ, 0.3, 1.1);
+    for (let i = 0, placed = 0; i < 3000 && placed < 180; i++) {
+      const x = (r() * 2 - 1) * (BIGX - 60), z = r() * (BIGZ - 60), w = 2.5 + Math.pow(r(), 2) * 5, d = 2.5 + Math.pow(r(), 2) * 5, h = 1.5 + r() * 4, turn = r() * 3.14, kind = Math.floor(r() * 3);
+      if ((Math.abs(x) < HX + 30 && Math.abs(z) < HZ + 30) || Math.abs(x - roadX(z)) < 30 || built(x, z, 90) || slopeAt(x, z) > 0.9) continue;
+      for (const s of [1, -1]) {
+        const px = s * x, pz = s * z, gy = ground(px, pz), top = gy + h, ry = (h + slopeAt(px, pz) * Math.max(w, d) * 0.5) * 0.72;
+        addMapBox(ID, px, top - ry, pz, (w + d) * 0.78, ry * 2 - 0.4, (w + d) * 0.78, 0xffffff).visible = false;   // (square on: a turned box costs dozens)
+        ROCKS.push([px, top - ry, pz, [w, ry, d], kind, turn + (s < 0 ? 3.14159 : 0)]);
+      }
+      placed++;
+    }
   }
   // the forests out there: tens of thousands of trees, pines higher up and oaks mixed in on the low ground
   function farWoods(ground) {
@@ -284,6 +315,7 @@
     for (let z = -BIGZ + 12; z < BIGZ - 8; z += 14) dashes.push([z, z + 6]);
     ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
     farWoods(ground);
+    strewRocks(ground);
     bake();
     plant();
   }
@@ -368,9 +400,10 @@
         const x = (r() - 0.5) * 2 * (HX - 12), z = (r() * 2 - 1) * (HZ - 10);
         if (inPad(x, z) || onRoad(x, z, 7) || !free(x, z, 9)) continue;
         const kind = r(), w = 2 + r() * 3.4, d = 2 + r() * 3.2, h = kind < 0.6 ? 1.2 + r() * 0.5 : 2.2 + r() * 1.2;
-        const gy = top(x, z, w, d), had = group().children.length; K.b(x, z, w, d, gy + h, 0, r() * 3.14); for (const o of group().children.slice(had)) o.visible = false;   // the box is what you touch; a rock is what you see
-        const ry = h * 0.65 + (gy - ground(x, z)) * 0.5, turn = r() * 6.28;
-        for (const s of [1, -1]) decor(rockGeo, m.rock, s * x, gy + h - ry, s * z, turn).scale.set(w * 0.66, ry * 1.12, d * 0.66); if (kind > 0.8) K.look(x + 0.2, z, w * 0.6, d * 0.6, gy + h + 1.1, gy + h, 0, 0.1);
+        const gy = top(x, z, w, d), had = group().children.length, turn = r() * 3.14; K.b(x, z, w, d, gy + h, 0, turn); for (const o of group().children.slice(had)) o.visible = false;   // the box is what you touch; a rock is what you see
+        const ry = h * 0.65 + (gy - ground(x, z)) * 0.5, shape = h > 2.6 ? 2 : Math.max(w, d) > 4 ? 1 : 0;
+        for (const s of [1, -1]) ROCKS.push([s * x, gy + h - ry, s * z, [w * 0.6, ry * 1.12, d * 0.6], shape, turn + (s < 0 ? 3.14159 : 0)]);
+        
         taken.push([x, z, 5], [-x, -z, 5]); placed++;
       }
       // the camps beside the pads, so the first stretch has something to run between

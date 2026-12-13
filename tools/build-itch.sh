@@ -62,6 +62,7 @@ FILES+=(core-maps.js)   # Foundry + Skydock
 FILES+=(story-maps.js)   # Aftermath + Infinity
 FILES+=(vast-maps.js)   # Vastlands
 FILES+=(tree-prop.js)   # the trees on Vastlands
+FILES+=(rock-prop.js)   # and the rocks
 FILES+=(octagon-maps.js)   # Octagon + Octagon Fort
 FILES+=(crossshift-maps.js)   # Crossshift v2 + S2
 FILES+=(map-decor.js)   # map textures and props
