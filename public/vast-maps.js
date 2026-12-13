@@ -148,7 +148,8 @@
       const k = j * NX + i, x = i * CELL - WX, z = j * CELL - WZ, w = ss(-36, 36, z), h = rw[k] * w + rw[NX * NZ - 1 - k] * (1 - w);   // point-symmetric
       const valley = 0.07 + 0.93 * ss(9, 82, Math.abs(x - roadX(z)));                                      // the valley floor the road runs along
       const pads = 1 - (1 - ss(34, 70, Math.abs(x))) * ss(HZ - 72, HZ - 44, Math.abs(z)) * (1 - ss(HZ + 16, HZ + 50, Math.abs(z)));   // flat where the teams start
-      grid[k] = h * valley * pads;
+      const yard = 1 - (1 - ss(84, 126, Math.abs(x - (z > 0 ? 8 : -8)))) * ss(HZ - 52, HZ - 20, Math.abs(z)) * (1 - ss(HZ + 66, HZ + 108, Math.abs(z)));   // and a wider yard behind each, where the vehicles and guns stand
+      grid[k] = h * valley * Math.min(pads, yard);
     }
     const relax = passes => {                                                                               // shave off anything too steep to climb
       for (let pass = 0; pass < passes; pass++) for (let q = 0; q < NX * NZ; q++) {

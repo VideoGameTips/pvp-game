@@ -61814,6 +61814,7 @@ function cyclePlayerView() {
 }
 function updatePlayerView(dt) {
   if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
+  if (pilotedVehicle?.vv) return window.PVP_VEHICLES.viewCamera();
   if (PLAYER_VIEW.mode === 'first' || !gameStarted || isDead || SOCIAL_VIEW.mode || KILLCAM.active
       || spectatorState || THEATER.active || pilotedVehicle || pilotedMortar || isADS
       || selectedModeConfig?.type === 'builder' || isLoadoutOpen() || anyDialogOpen()) return camera;
@@ -62874,7 +62875,7 @@ window.addEventListener('keydown', e => {
   }
   if (e.code === 'Digit9' && !commsMenuOpen) {
     e.preventDefault(); e.stopImmediatePropagation();
-    if (!e.repeat) cyclePlayerView();
+    if (!e.repeat) { if (pilotedVehicle?.vv) window.PVP_VEHICLES.toggleView(); else cyclePlayerView(); }
     return;
   }
   if (e.code === 'Digit0' || (e.code === 'KeyQ' && !EMOTES_ARCHIVED && !MISSILE_CAM.active)) {
@@ -62973,6 +62974,7 @@ document.addEventListener('keydown', e => {
   }
   keys[e.code] = true;
   if (!gameStarted) return;
+  if (window.PVP_VEHICLES?.key(e)) return;   // F in and out of a vehicle or gun; the foot soldier's keys rest while you're in one
   if (e.code === 'KeyN' && !e.repeat && !commsMenuOpen && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); useBait(); return; }   // a sound thrown to where you look
   if (e.code === 'KeyP' && !e.repeat && match?.type === 'range' && !isDead && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); if (rangePanelOpen()) rangeClosePanel(); else rangeOpenPanel(); return; }   // the range controls
   // Spectator cycling while dead
@@ -63138,6 +63140,7 @@ document.addEventListener('mousedown', e => {
   // Mortar: LMB fires a grenade instead of the equipped weapon
   if (pilotedMortar && e.button === 0) { fireMortar(); return; }
   // Vehicle: LMB fires the vehicle's gun
+  if (pilotedVehicle?.vv) return;   // (public/vehicles.js listens for its own two triggers)
   if (pilotedVehicle && e.button === 0) { fireVehicleGun(); return; }
   if (spectatorState && aimed && e.button === 2) { spectatorCycle(-1); return; }
   if (e.button===2 && aimed && activeSlot==='primary' && currentWeapon?.id==='harpoon_gun') {
@@ -67792,7 +67795,7 @@ function clearActionWind() {
   if (actionWind.canvas) actionWind.canvas.style.display = 'none';
 }
 function updateActionWind(dt) {
-  if (!gameStarted || isDead || SOCIAL_VIEW.mode || match?.type === 'wave_dash') {
+  if (!gameStarted || isDead || SOCIAL_VIEW.mode || match?.type === 'wave_dash' || pilotedVehicle?.vv) {
     clearActionWind(); return;
   }
   const now = performance.now(), reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -85037,6 +85040,8 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   const radius = w.splashRadius || 5;
   const boom = (opts.skinLook && opts.skinLook.boom) || null;               // the burst of the skin that fired it: what it LOOKS like, not what it does (same radius, same damage)
   spawnExplosion(pos, boom);
+  if (w.bigBoom) window.PVP_VEHICLES?.bigBoom(pos, radius);
+  if (opts.damageRemotes !== false) window.PVP_VEHICLES?.blast(pos, radius, weaponId);
   if (opts.skinLook && opts.skinLook.hit === 'hack') { skinHitFX('hack', pos, false); _hackDigits(pos, 34, 7.5, 4, 820, 0.32); }   // a hacker round that bursts (the Hacker Launcher's, or somebody else's Hacker Grenade; your own grenade bursts in explodeGrenade) throws its code
   if(!boom?.gear)spawnAbilityAOEFX(pos.clone().setY(0.2), radius, boom ? boom.ring : 0xff7722);
   playSoundEvent('explosion', { position: pos, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 60 });
@@ -85779,6 +85784,7 @@ function updateBullets(dt) {
 
       if(window.PVP_FIELD_UTILITIES?.hitBullet(b,px0,py0,pz0,sx,sy,sz,Math.min(wallHitT,bestHit?.t??1))){removeBullet();continue;}
       if (wallHitPt && (!bestHit || wallHitT <= bestHit.t)) {
+        if (b.isOwn && wallHitCollider?._vehicle) window.PVP_VEHICLES?.struck(wallHitCollider, b, wallHitPt);
         if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
         if (b.weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.latch(b,wallHitPt);
         spawnHitParticle(wallHitPt);
@@ -86492,6 +86498,7 @@ function tryEnterVehicle() {
 }
 function exitVehicle() {
   if (!pilotedVehicle) return;
+  if (pilotedVehicle.vv) { window.PVP_VEHICLES.leave(); return; }
   if (pilotedVehicle.type === 'gunship') dismissGunship(pilotedVehicle);
   pilotedVehicle.pilotedBy = null;
   pilotedVehicle = null;
@@ -86500,6 +86507,7 @@ function updateVehiclePiloting(dt) {
   if (!pilotedVehicle) return;
   window._mobileJump = false; // a JUMP tap flies the helicopter up; it must not leave a jump queued for later
   const v = pilotedVehicle;
+  if (v.vv) { window.PVP_VEHICLES.drive(v, dt); return; }
   if (v.type === 'gunship') { updateGunship(v, dt); return; }
   if (v.hp <= 0) { exitVehicle(); return; }
   // Steering / throttle: A/D and W/S, or the touch stick (#23) — up drives forward, sideways turns
@@ -86537,6 +86545,7 @@ function updateVehiclePiloting(dt) {
 function fireVehicleGun() {
   if (!pilotedVehicle) return;
   const v = pilotedVehicle;
+  if (v.vv) { window.PVP_VEHICLES.fire(); return; }
   if (v.type === 'gunship') { v.trigger = true; return; }     // held, not clicked: updateGunship does the firing
   const now = Date.now();
   if (now - (v.lastShot || 0) < (v.gunFireRate || 200)) return;
@@ -89194,6 +89203,8 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   // 🛋️ Lobby 13 is a no-combat chill zone — nobody takes damage.
   if (inLobby) return;
   if (botId && friendlyFireBlocked(myId, botId)) return;
+  // In a vehicle, the armour takes it
+  if (!reflectedDamage && window.PVP_VEHICLES?.absorb(damageOverride ?? getClientWeaponDamage(weaponId))) return true;
   if(weaponId==='flamethrower'&&!reflectedDamage){
     if(!window.PVP_FLAMES?.contact(myId))return false;
     damageOverride=10;_botHitHead=false;
@@ -90467,6 +90478,7 @@ function setInteractVisible(v) {
 function pilotableHere() {
   if (pilotedVehicle || pilotedMortar) return 'exit';
   if (isDead || !gameStarted) return null;
+  if (window.PVP_VEHICLES?.near()) return 'veh';
   const near = (list, r) => list.some(o => o.mapName === activeMapName && o.hp > 0 && !o.pilotedBy
     && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < r);
   if (activeMapName === 'br_arena' && near(mapVehicles, 4)) return 'vehicle';
@@ -96080,7 +96092,7 @@ function matchTopBot() {
 // Friendly weapon name for the memory blurb (falls back to the id).
 function weaponDisplayName(id) {
   const w = WEAPONS.find(ww => ww.id === id) || MELEE_ITEMS.find(mm => mm.id === id);
-  return (w && w.name) || id || 'something';
+  return (w && w.name) || window.PVP_VEHICLES?.weaponName(id) || id || 'something';
 }
 
 function spawnGameBots() {
@@ -100045,6 +100057,7 @@ function loop() {
   safeLoopStep('killcam', () => updateKillcam(performance.now()));
   safeLoopStep('vehicle-prompt', () => updateVehiclePrompt());// vehicle pickup prompt (BR arena)
   safeLoopStep('vehicle-piloting', () => updateVehiclePiloting(dt)); // move + sync vehicle while piloted
+  safeLoopStep('drivable-vehicles', () => window.PVP_VEHICLES?.tick(dt));
   safeLoopStep('remote-gunships', () => updateRemoteGunships(dt));
   safeLoopStep('shock', () => updateShock());                     // a shocked crosshair jitters
   safeLoopStep('mosquito', () => updateMosquito(dt));
@@ -100188,7 +100201,7 @@ function loop() {
   safeLoopStep('lobby-case', () => { if (window.PVP_LOBBY_CASE?.tick(dt)) viewCamera = camera; });
   safeLoopStep('stealth-laser', () => window.PVE_STEALTH?.update(weaponModels[currentWeaponIdx], viewCamera === camera && !SOCIAL_VIEW.mode && !THEATER.active));
   if (!THEATER.active) {
-    const hidden = viewCamera !== camera || pilotedVehicle?.type === 'gunship' ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
+    const hidden = viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
     hidden.forEach(o => { o.visible = false; });
     if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
     try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
@@ -106272,6 +106285,7 @@ if (btnInteract) {
     if (pilot === 'exit') { if (pilotedVehicle) exitVehicle(); else exitMortar(); }
     else if (nearTrashcan && !isDead && gameStarted && !fixedKitModeActive()) showLoadoutScreen('swap');
     else if (pilot === 'vehicle') tryEnterVehicle();
+    else if (pilot === 'veh') window.PVP_VEHICLES.interact();
     else if (pilot === 'mortar') tryEnterMortar();
     else if (rangeExitNearby()) returnFromRange();
     else if (inLobby && (lobbyPadHere || lobbyServiceHere)) lobbyInteract();

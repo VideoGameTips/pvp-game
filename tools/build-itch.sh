@@ -61,6 +61,7 @@ FILES+=(hex-pillars.js)   # Gridlocked
 FILES+=(core-maps.js)   # Foundry + Skydock
 FILES+=(story-maps.js)   # Aftermath + Infinity
 FILES+=(vast-maps.js)   # Vastlands
+FILES+=(vehicle-models.js emplacement-models.js artillery-cannon.js vehicles.js)   # drivable vehicles and manned guns
 FILES+=(tree-prop.js)   # the trees on Vastlands
 FILES+=(rock-prop.js)   # and the rocks
 FILES+=(bunker-prop.js)   # and the bunkers

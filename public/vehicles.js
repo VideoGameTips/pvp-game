@@ -1,0 +1,798 @@
+// Drivable vehicles and manned guns on Vastlands: F gets in and out, 9 swaps first / third person, left click is the main gun, right click the
+// second one. Each vehicle is dealt random weapons every time it spawns, has its own hit points, and comes back after it is destroyed.
+// The models are public/vehicle-models.js and emplacement-models.js (plus artillery-cannon.js); the server holds the vehicle HP that real players shoot at (server.js, VEHICLE_HP).
+(() => {
+'use strict';
+const MAP = 'vastlands', PI = Math.PI, TAU = PI * 2, RESPAWN_MS = 25000;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ── the stat tables ────────────────────────────────────────────────────
+// dmg per round · splash [radius m, damage] · ms between rounds · mag · reload ms
+const GUNS = {
+  vh_mg:         { name: '.50 Cal Machine Gun', dmg: 40,  ms: 100,  mag: 150, reload: 3000, speed: 230, color: 0xffcc55, size: .09,  spread: .007, sound: 'mmg' },
+  vh_minigun:    { name: 'Minigun',             dmg: 16,  ms: 35,   mag: 400, reload: 4000, speed: 220, color: 0xffaa33, size: .06,  spread: .02,  sound: 'm134' },
+  vh_gl:         { name: 'Grenade Machine Gun', dmg: 60,  ms: 300,  mag: 40,  reload: 4000, speed: 150, color: 0x88aa55, size: .14,  spread: .012, sound: 'grenade_launcher', splash: [5, 50], arc: .6, kind: 'grenade' },
+  vh_autocannon: { name: '30 mm Autocannon',    dmg: 75,  ms: 160,  mag: 120, reload: 4000, speed: 220, color: 0xffdd88, size: .14,  spread: .004, sound: 'gau19' },
+  vh_rockets:    { name: 'Rocket Pod',          dmg: 120, ms: 280,  mag: 14,  reload: 6000, speed: 220, color: 0xff7722, size: .16,  spread: .012, sound: 'rpg', splash: [6, 80], kind: 'rocket' },
+  vh_missile:    { name: 'Heavy Missiles',      dmg: 250, ms: 900,  mag: 4,   reload: 8000, speed: 240, color: 0xffaa33, size: .22,  spread: 0,    sound: 'rpg', splash: [10, 160], kind: 'rocket' },
+  vh_rail:       { name: 'Rail Cannon',         dmg: 220, ms: 1300, mag: 8,   reload: 5000, speed: 320, color: 0x88ccff, size: .12,  spread: 0,    sound: 'railgun', kind: 'slug' },
+  vh_cannon:     { name: '120 mm Tank Cannon',  dmg: 320, ms: 2500, mag: 30,  reload: 5000, speed: 230, color: 0xffbb55, size: .24,  spread: .002, sound: 'rpg', splash: [7, 180],  arc: .25, kind: 'rocket', flight: 7000,  big: true },
+  vh_howitzer:   { name: '155 mm Howitzer',     dmg: 350, ms: 3500, mag: 12,  reload: 8000, speed: 130, color: 0xffbb55, size: .32,  spread: .003, sound: 'rpg', splash: [14, 220], arc: .8,  kind: 'grenade', flight: 18000, big: true, indirect: true },
+  vh_fieldgun:   { name: '105 mm Field Gun',    dmg: 250, ms: 1800, mag: 20,  reload: 5000, speed: 140, color: 0xffcc66, size: .24,  spread: .004, sound: 'rpg', splash: [9, 150],  arc: .8,  kind: 'grenade', flight: 18000, big: true, indirect: true },
+  vh_flak:       { name: 'Quad 20 mm Flak',     dmg: 35,  ms: 45,   mag: 400, reload: 4500, speed: 240, color: 0xffee88, size: .09,  spread: .012, sound: 'gau19' },
+};
+const RAM = 'vh_ram';
+// hp · half [width, length, height] for bumping and aiming · eye = first person · cam = [back, up] third person
+// mount: how fast the gun turns and how far it tips · alt: what the right button does · ground: how it drives · stand: where the gunner is seen
+const KINDS = {
+  jeep:    { name: 'Gun Jeep',             icon: '🚙', hp: 600,  eye: [0, 2.62, 1.0],    cam: [9, 2.8],  half: [.85, 1.9, 1.8], alt: 'zoom', stand: [0, .75, .8],
+             mount: { traverse: 9, elev: [-.3, .9] },
+             ground: { accel: 13, brake: 32, top: 30, rev: 10, turn: 1.9, pivot: false, climb: .8, hull: [-1.2, 0, 1.2], wide: .85, wheel: .38 },
+             slots: [['vh_mg', 'vh_minigun', 'vh_gl', 'vh_autocannon', 'vh_rockets', 'vh_rail']] },
+  tank:    { name: 'Battle Tank',          icon: '🛡️', hp: 2500, eye: [.55, 1.75, .55],  cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
+             mount: { traverse: 1.1, elev: [-.15, .4] },
+             ground: { accel: 7, brake: 14, top: 17, rev: 7, turn: .8, pivot: true, climb: 1.1, hull: [-2.5, 0, 2.5], wide: 1.75, wheel: .42 },
+             slots: [['vh_cannon'], ['vh_mg', 'vh_minigun']] },
+  heli:    { name: 'Transport Helicopter', icon: '🚁', hp: 900,  top: 45,  climb: 14, eye: [.5, 2.0, -2.4],  cam: [18, 4.5], half: [1.5, 4.5, 3.4], alt: 'gun', shots: [[0, .55, -3.6], [1.7, 1.0, -1.4]],
+             slots: [['vh_mg', 'vh_minigun', 'vh_gl'], ['vh_rockets', 'vh_gl']] },
+  gunheli: { name: 'Attack Helicopter',    icon: '🚁', hp: 1400, top: 55,  climb: 16, eye: [0, 2.55, -2.9],  cam: [21, 5],   half: [1.6, 6, 3.8],   alt: 'gun', shots: [[0, .55, -6.6], [2.6, 1.2, -1.2]],
+             slots: [['vh_autocannon', 'vh_minigun', 'vh_mg'], ['vh_rockets', 'vh_missile']] },
+  jet:     { name: 'Fighter Jet',          icon: '✈️', hp: 1000, top: 220, eye: [0, 4.15, -5.05], cam: [30, 7],   half: [3, 9, 4],       alt: 'gun', shots: [[0, 2.6, -10.5], [3.2, 1.7, -1.5]],
+             slots: [['vh_autocannon', 'vh_minigun'], ['vh_missile', 'vh_rockets']] },
+  howitzer:{ name: 'Howitzer',             icon: '💥', hp: 700,  eye: [-1.05, 1.75, .9], cam: [11, 4.5], half: [1.6, 2.6, 1.8], alt: 'arc', fixed: true, stand: [-1.05, -.34, .9],
+             mount: { traverse: .7, elev: [0, 1.25] }, slots: [['vh_howitzer']] },
+  cannon:  { name: 'Artillery Cannon',     icon: '💣', hp: 550,  eye: [-.7, 1.45, 1.25], cam: [9, 3.4],  half: [1.3, 2.0, 1.6], alt: 'arc', fixed: true, stand: [-.7, -.73, 1.25],
+             mount: { traverse: 1.1, elev: [.087, 1.135] }, slots: [['vh_fieldgun']] },
+  aagun:   { name: 'Anti-Aircraft Gun',    icon: '🎯', hp: 450,  eye: [0, 1.66, .55],    cam: [9, 3.6],  half: [1.3, 1.3, 2.0], alt: 'zoom', fixed: true, stand: [0, -.4, .75],
+             mount: { traverse: 2.8, elev: [-.1, 1.45] }, slots: [['vh_flak']] },
+  mgnest:  { name: 'Machine Gun Nest',     icon: '🔫', hp: 350,  eye: [0, .38, .75],     cam: [7, 2.6],  half: [1.65, 1.65, 1.1], alt: 'zoom', fixed: true, stand: [0, -1.32, .8],
+             mount: { traverse: 4, elev: [-.35, .6] }, slots: [['vh_mg', 'vh_minigun', 'vh_gl']] },
+};
+// Which pad each team gets: [kind, x, z] as seen from the team that spawns at +z (the other side is the same, turned round)
+const PADS = [
+  ['jeep', -24, 228], ['jeep', 24, 228], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
+  ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
+];
+
+// The guns join the game's own tables, so bullets, blasts, damage numbers and the kill feed treat them like any other weapon.
+for (const [id, g] of Object.entries(GUNS)) {
+  SPECIAL_PROJECTILE_SPECS[id] = { id, name: g.name, type: g.kind === 'rocket' ? 'Rocket' : g.kind === 'grenade' ? 'Grenade' : 'Vehicle Gun', bulletSpeed: g.speed, bulletColor: g.color,
+    bulletSize: g.size, flightMs: g.flight || 3500, bigBoom: !!g.big, ...(g.splash ? { splashRadius: g.splash[0] } : {}), ...(g.arc ? { arcShot: true, arcGravity: g.arc } : {}) };
+  if (g.kind) PROJECTILE_KIND_BY_ID[id] = g.kind;
+  CLIENT_WEAPON_DAMAGE[id] = g.dmg;
+  if (g.splash) CLIENT_WEAPON_DAMAGE[id + '_splash'] = g.splash[1];
+}
+CLIENT_WEAPON_DAMAGE[RAM] = 100;
+
+// ── meshes ─────────────────────────────────────────────────────────────
+// The prop models are made of hundreds of little parts; glue the still ones together by material so ten of them stay cheap.
+function compact(root, refs) {
+  const keep = new Set();
+  const note = (o, depth) => { if (!o || depth > 3) return; if (o.isObject3D) keep.add(o); else if (typeof o === 'object') for (const v of Object.values(o)) note(v, depth + 1); };
+  note(refs, 0);
+  const groups = [];
+  root.traverse(o => groups.push(o));
+  for (const parent of groups) {
+    const by = new Map();
+    for (const m of parent.children) {
+      if (!m.isMesh || m.isInstancedMesh || m.children.length || keep.has(m) || Array.isArray(m.material) || Object.keys(m.userData).length || !m.visible) continue;
+      const key = m.material.uuid + (m.castShadow ? 's' : '') + m.renderOrder;
+      if (!by.has(key)) by.set(key, []);
+      by.get(key).push(m);
+    }
+    for (const list of by.values()) {
+      if (list.length < 2) continue;
+      const colored = list[0].material.vertexColors, data = { position: [], normal: [], uv: [], ...(colored ? { color: [] } : {}) };
+      for (const m of list) {
+        m.updateMatrix();
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        g.applyMatrix4(m.matrix);
+        const n = g.attributes.position.count;
+        for (const k in data) { const a = g.attributes[k], size = k === 'uv' ? 2 : 3; for (let i = 0; i < n * size; i++) data[k].push(a ? a.array[i] : k === 'color' ? 1 : 0); }
+        g.dispose();
+      }
+      const g = new THREE.BufferGeometry();
+      for (const k in data) g.setAttribute(k, new THREE.Float32BufferAttribute(data[k], k === 'uv' ? 2 : 3));
+      const merged = new THREE.Mesh(g, list[0].material);
+      merged.castShadow = list[0].castShadow; merged.receiveShadow = true; merged.renderOrder = list[0].renderOrder;
+      for (const m of list) { parent.remove(m); m.geometry.dispose(); }
+      parent.add(merged);
+    }
+  }
+}
+const M = {};
+function mats() {
+  if (M.dark) return M;
+  M.dark = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: .5, metalness: .7 });
+  M.steel = new THREE.MeshStandardMaterial({ color: 0x5c646a, roughness: .45, metalness: .8 });
+  M.olive = new THREE.MeshStandardMaterial({ color: 0x4a5434, roughness: .7, metalness: .3 });
+  M.glow = new THREE.MeshBasicMaterial({ color: 0x66bbff });
+  return M;
+}
+function part(parent, geo, mat, x, y, z, rx = 0, rz = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; parent.add(m); return m; }
+const bx = (p, m, sx, sy, sz, x, y, z) => part(p, new THREE.BoxGeometry(sx, sy, sz), m, x, y, z);
+const tube = (p, m, r, len, x, y, z) => part(p, new THREE.CylinderGeometry(r, r, len, 10), m, x, y, z, PI / 2);
+// The jeep's pintle gun: it looks like whatever it was dealt.
+function buildTurret(id) {
+  const m = mats(), yaw = new THREE.Group(), pitch = new THREE.Group(), spin = new THREE.Group();
+  part(yaw, new THREE.CylinderGeometry(.09, .13, .75, 10), m.dark, 0, -.38, 0);
+  part(yaw, new THREE.CylinderGeometry(.34, .34, .05, 18), m.olive, 0, -.72, 0);
+  yaw.add(pitch); pitch.add(spin);
+  for (const sx of [-1, 1]) bx(pitch, m.olive, .3, .34, .04, sx * .27, .04, -.18);       // the gun shield
+  if (id === 'vh_minigun') {
+    bx(pitch, m.steel, .22, .2, .36, 0, 0, .05);
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6; tube(spin, m.dark, .022, .85, Math.cos(a) * .065, Math.sin(a) * .065, -.55); }
+    for (const z of [-.4, -.92]) tube(spin, m.steel, .1, .04, 0, 0, z);
+  } else if (id === 'vh_gl') {
+    bx(pitch, m.olive, .24, .26, .5, 0, 0, .02); tube(pitch, m.dark, .08, .5, 0, .02, -.45); tube(pitch, m.steel, .095, .08, 0, .02, -.68);
+    tube(pitch, m.olive, .17, .2, .26, -.02, 0);
+  } else if (id === 'vh_rockets') {
+    bx(pitch, m.olive, .62, .34, .8, 0, .08, -.1);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) tube(pitch, m.dark, .055, .06, -.21 + i * .14, .01 + j * .14, -.52);
+  } else if (id === 'vh_rail') {
+    bx(pitch, m.steel, .26, .24, .45, 0, 0, .1);
+    for (const sy of [-.07, .07]) bx(pitch, m.dark, .07, .05, 1.2, 0, sy, -.7);
+    for (let i = 0; i < 5; i++) bx(pitch, m.glow, .11, .06, .04, 0, 0, -.3 - i * .2);
+  } else if (id === 'vh_autocannon') {
+    bx(pitch, m.olive, .3, .28, .55, 0, 0, .05); tube(pitch, m.steel, .065, .6, 0, 0, -.5); tube(pitch, m.dark, .04, .8, 0, 0, -1.05); bx(pitch, m.dark, .13, .1, .14, 0, 0, -1.45);
+  } else {
+    bx(pitch, m.steel, .18, .2, .5, 0, 0, .05); tube(pitch, m.dark, .032, .9, 0, .02, -.62); tube(pitch, m.dark, .05, .2, 0, .02, -.34);
+    bx(pitch, m.olive, .18, .2, .24, .2, -.05, .05);
+  }
+  return { yaw, pitch, spin };
+}
+function buildMesh(kind) {
+  let made;
+  if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
+  else made = (['tank', 'howitzer', 'aagun', 'mgnest'].includes(kind) ? PVP_EMPLACEMENT_MODELS : PVP_VEHICLE_MODELS).build(kind);
+  const g = new THREE.Group(), refs = made.refs;
+  g.add(made.group); g.rotation.order = 'YXZ';
+  if (kind === 'jeep') refs.top.visible = false;
+  if (kind === 'heli') { refs.hoist.visible = false; for (const b of refs.blades) b.children.forEach(c => { if (c.isGroup) c.rotation.z = -.09; }); }
+  if (kind === 'jet') { for (const b of refs.bombs) (b.g || b).visible = false; for (const f of refs.flames) f.outer.visible = f.inner.visible = false; }
+  compact(made.group, refs);
+  return { g, refs };
+}
+
+// ── state ──────────────────────────────────────────────────────────────
+let fleet = [], onMap = false, built = false, wasCounting = false, mine = null, third = false, shotNo = 0, sentAt = 0, hpShown = '', range = 0;
+const trig = [false, false];
+const viewCam = new THREE.PerspectiveCamera(70, 1, .12, 6500);
+const T = (x, z) => (MAP_TERRAIN[MAP] ? MAP_TERRAIN[MAP](x, z) : 0);
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
+const look = () => new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+const near = (x, z, r) => wallColliders.filter(b => b.max.x > x - r && b.min.x < x + r && b.max.z > z - r && b.min.z < z + r && !b._vehicle);
+// What a vehicle stands on: the land, or a roof / deck it is already level with
+function floorAt(list, x, z, y) {
+  let h = T(x, z);
+  for (const b of list) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y > h && b.max.y <= y + .9) h = b.max.y;
+  return h;
+}
+// Is a disc of radius r at (x, z), y..y+tall, inside something solid? (The hidden stairs under the hillsides don't count.)
+function blocked(list, x, z, r, y, tall) {
+  return list.some(b => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r
+    && b.max.y > y + .8 && b.min.y < y + tall && b.max.y > T(x, z) + .7);
+}
+
+// The gun that turns with your look: a jeep's pintle or a nest's tripod carries whatever it was dealt; the others have their own barrel
+function fitTurret(v, id) {
+  if (v.turret) v.turret.yaw.parent.remove(v.turret.yaw);
+  v.turret = buildTurret(id);
+  const muzzle = new THREE.Object3D(); muzzle.position.z = -1.15; v.turret.pitch.add(muzzle);
+  if (v.kind === 'jeep') { v.turret.yaw.position.set(0, 2.05, .1); v.g.add(v.turret.yaw); v.mount = { yaw: v.turret.yaw, pitch: v.turret.pitch, muzzles: [muzzle] }; }
+  else { v.turret.yaw.children[1].visible = false; v.refs.yaw.add(v.turret.yaw); v.mount = { yaw: v.refs.yaw, pitch: v.turret.pitch, muzzles: [muzzle] }; }
+}
+function deal(v) {
+  const taken = [];
+  v.guns = KINDS[v.kind].slots.map(pool => {
+    const free = pool.filter(id => !taken.includes(id)), id = free[Math.floor(Math.random() * free.length)];
+    taken.push(id);
+    return { id, ammo: GUNS[id].mag, last: 0, acc: GUNS[id].ms, reloadAt: 0 };
+  });
+  v.high = false; v.kick = 0;
+  if (v.kind === 'jeep' || v.kind === 'mgnest') fitTurret(v, v.guns[0].id);
+  else if (v.refs.pitch) v.mount = { yaw: v.refs.yaw, pitch: v.refs.pitch, slide: v.refs.slide, muzzles: v.refs.muzzles };
+  if (v.mount) { v.mount.yaw.rotation.y = 0; v.mount.pitch.rotation.x = v.kind === 'howitzer' ? .25 : v.kind === 'cannon' ? .3 : 0; }
+  if (v.kind === 'gunheli') {
+    const rails = v.guns[1].id === 'vh_missile';
+    for (const p of v.refs.rocketPods) p.visible = !rails;
+    for (const p of v.refs.missileRails) p.visible = rails;
+  }
+}
+function collider(v) {
+  if (v.box) { const i = wallColliders.indexOf(v.box); if (i >= 0) wallColliders.splice(i, 1); v.box = null; }
+  if (mine === v || v.dead || !onMap) return;
+  const [hx, hz, h] = KINDS[v.kind].half, c = Math.abs(Math.cos(v.yaw)), s = Math.abs(Math.sin(v.yaw)), ex = c * hx + s * hz, ez = s * hx + c * hz;
+  v.box = new THREE.Box3(new THREE.Vector3(v.x - ex, v.y, v.z - ez), new THREE.Vector3(v.x + ex, v.y + h, v.z + ez));
+  v.box._vehicle = true;
+  wallColliders.push(v.box);
+}
+function place(v) {
+  v.g.position.set(v.x, v.y, v.z); v.g.rotation.set(v.pitch, v.yaw, v.roll); v.g.updateMatrixWorld(true);
+}
+// Nose-up and lean from the land under the wheels
+function settle(v) {
+  const [hx, hz] = KINDS[v.kind].half, s = Math.sin(v.yaw), c = Math.cos(v.yaw);
+  const f = T(v.x - s * hz, v.z - c * hz), b = T(v.x + s * hz, v.z + c * hz), r = T(v.x + c * hx, v.z - s * hx), l = T(v.x - c * hx, v.z + s * hx);
+  v.pitch = clamp(Math.atan2(f - b, 2 * hz), -.6, .6); v.roll = clamp(Math.atan2(r - l, 2 * hx), -.5, .5);
+}
+function home(v) {
+  v.x = v.home.x; v.z = v.home.z; v.yaw = v.home.yaw; v.y = T(v.x, v.z);
+  v.speed = v.vx = v.vz = v.vy = 0; v.air = false; v.rotor = 0; v.dead = false; v.deadUntil = 0; v.driver = null;
+  v.hp = KINDS[v.kind].hp; v.pitch = v.roll = 0;
+  if (KINDS[v.kind].ground || KINDS[v.kind].fixed) settle(v);
+  if (KINDS[v.kind].fixed) { v.pitch *= .5; v.roll *= .5; }
+  deal(v); v.g.visible = true; place(v); collider(v);
+}
+// The flattest clear patch near where a vehicle is wanted (a jet also wants a run of open ground ahead of it)
+function findSpot(kind, tx, tz, yaw, taken) {
+  const [hx, hz] = KINDS[kind].half, r = Math.max(hx, hz) + 1.5, runway = kind === 'jet' ? 220 : 0, reach = kind === 'jet' ? 130 : 48, step = kind === 'jet' ? 16 : 5;
+  let best = null, score = Infinity;
+  for (let dx = -reach; dx <= reach; dx += step) for (let dz = -reach; dz <= reach; dz += step) {
+    const x = tx + dx, z = tz + dz;
+    if (taken.some(p => Math.hypot(p.x - x, p.z - z) < p.r + r + 2)) continue;
+    const mid = T(x, z), list = near(x, z, r);
+    let bump = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) bump = Math.max(bump, Math.abs(T(x + i * r, z + j * r) - mid));
+    let sc = Math.max(0, bump - 1) * 30 + bump * 3 + Math.hypot(dx, dz) * .6;
+    if (sc >= score) continue;
+    if (list.some(b => b.max.y > mid + .8 && b.min.x < x + r && b.max.x > x - r && b.min.z < z + r && b.max.z > z - r)) continue;
+    for (let d = 20; d <= runway; d += 20) {
+      const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d;
+      sc += Math.abs(T(px, pz) - mid) * .8 + (blocked(near(px, pz, 10), px, pz, 7, T(px, pz), 5) ? 200 : 0);
+    }
+    if (sc < score) { score = sc; best = { x, z, r }; }
+  }
+  return best || { x: tx, z: tz, r };
+}
+function build() {
+  const taken = [];
+  for (const side of [1, -1]) {
+    const facing = side > 0 ? 0 : PI;                      // toward the middle of the valley
+    for (const [kind, dx, tz] of PADS) {
+      const yaw = kind === 'jet' ? facing + PI : facing, spot = findSpot(kind, side * dx, side * tz, yaw, taken);
+      taken.push(spot);
+      const { g, refs } = buildMesh(kind);
+      const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
+      scene.add(g); fleet.push(v); home(v);
+    }
+  }
+  built = true;
+}
+function reset() {
+  if (mine) leave();
+  if (!built) return;
+  for (const v of fleet) home(v);
+}
+
+// ── getting in and out ─────────────────────────────────────────────────
+function nearest() {
+  if (!onMap || mine || isDead || !gameStarted) return null;
+  const p = camera.position;
+  let best = null, dist = 3;
+  for (const v of fleet) {
+    if (v.dead || v.driver || Math.abs(p.y - 1.65 - v.y) > 3.5) continue;
+    const [hx, hz] = KINDS[v.kind].half, dx = p.x - v.x, dz = p.z - v.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
+    const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - hx), Math.max(0, Math.abs(dx * s + dz * c) - hz));
+    if (d < dist) { dist = d; best = v; }
+  }
+  return best;
+}
+function enter(v) {
+  mine = v; v.pilotedBy = 'player'; collider(v);
+  pilotedVehicle = v;
+  trig[0] = trig[1] = false; shooting = false; slamState = null; playerYVel = 0; window._mobileJump = false;
+  if (isADS) setADS(false);
+  if (v.kind === 'jet') { euler.y = v.yaw; euler.x = 0; camera.quaternion.setFromEuler(euler); }
+  if (v.mount) { euler.y = v.yaw + v.mount.yaw.rotation.y; euler.x = 0; camera.quaternion.setFromEuler(euler); }
+  const touch = isTouchUI(), K = KINDS[v.kind];
+  const alt = K.alt === 'arc' ? 'right click high arc' : K.alt === 'zoom' ? 'right click zoom' : 'right click second gun';
+  const how = K.fixed ? (touch ? 'Drag to aim · FIRE shoots' : `Aim with the mouse · click fire · ${alt} · 9 camera · F out`)
+    : K.ground ? (touch ? 'Stick to drive · FIRE shoots' : `WASD drive · click fire · ${alt} · 9 camera · F out`)
+    : v.kind === 'jet' ? (touch ? 'Stick up for throttle · look up to take off' : 'W throttle · look to steer · look up to take off · 9 camera · F out')
+    : (touch ? 'Stick to fly · JUMP up · CROUCH down' : 'WASD fly · Space up · Ctrl down · click and right click fire · F out');
+  showAnnouncement(`${K.icon} ${K.name.toUpperCase()}`, how, '#88ccff', 3400);
+}
+// Put the player back on the ground beside it (or under it, out of the air)
+function leave() {
+  const v = mine;
+  if (!v) return;
+  const [hx, hz] = KINDS[v.kind].half, high = v.y - T(v.x, v.z) > 6 && !v.dead;
+  const c = Math.cos(v.yaw), s = Math.sin(v.yaw), list = near(v.x, v.z, 30);
+  let spot = null;
+  for (const [lx, lz] of [[-hx - 1.3, 0], [hx + 1.3, 0], [0, hz + 1.5], [0, -hz - 1.5], [-hx - 5, 0], [hx + 5, 0], [0, 0]]) {
+    const x = v.x + c * lx + s * lz, z = v.z - s * lx + c * lz, y = floorAt(list, x, z, v.y + 1);
+    if (!blocked(list, x, z, .45, y, 1.8)) { spot = [x, y, z]; break; }
+  }
+  if (!spot) spot = [v.x, floorAt(list, v.x, v.z, v.y + 4), v.z];
+  mine = null; v.pilotedBy = null; pilotedVehicle = null; trig[0] = trig[1] = false;
+  camera.position.set(spot[0], spot[1] + 1.65, spot[2]); playerYVel = 0; slamState = null;
+  camera.fov = baseFOV(); camera.updateProjectionMatrix();
+  if (seated) seated.visible = false;
+  if (marker) marker.visible = false;
+  hud(null);
+  if (!v.dead) {
+    if (high) showAnnouncement('🪂 EJECTED', 'You parachute to the ground', '#88ccff', 2000);
+    if (KINDS[v.kind].ground) { v.speed = 0; settle(v); place(v); }
+    collider(v);
+  }
+  send(v, false);
+}
+function send(v, on) {
+  if (inLobby) return;
+  socket.emit('vehState', { i: v.i, kind: v.kind, on, x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch, roll: v.roll,
+    ty: v.mount ? v.mount.yaw.rotation.y : 0, tp: v.mount ? v.mount.pitch.rotation.x : 0, gun: v.guns[0].id, hp: Math.ceil(v.hp), dead: !!v.dead });
+}
+socket.on('vehState', d => {
+  if (!d || !built) return;
+  const v = fleet[d.i];
+  if (!v || v.kind !== d.kind || v === mine) return;
+  if (d.dead) { if (!v.dead) wreck(v); return; }
+  if (v.dead) home(v);
+  v.x = d.x; v.y = d.y; v.z = d.z; v.yaw = d.yaw; v.pitch = d.pitch; v.roll = d.roll; v.hp = d.hp;
+  if (v.turret && v.guns[0].id !== d.gun && GUNS[d.gun]) { v.guns[0].id = d.gun; fitTurret(v, d.gun); }
+  if (v.mount) { v.mount.yaw.rotation.y = d.ty; v.mount.pitch.rotation.x = d.tp; }
+  v.driver = d.on ? d.id : null; v.seen = performance.now(); v.rotor = d.on ? 17 : 0;
+  place(v); collider(v);
+});
+
+// ── damage ─────────────────────────────────────────────────────────────
+function wreck(v) {
+  v.dead = true; v.hp = 0; v.deadUntil = performance.now() + RESPAWN_MS; v.g.visible = false; v.driver = null;
+  collider(v);
+  const at = new THREE.Vector3(v.x, v.y + 1.5, v.z);
+  for (let i = 0; i < 4; i++) setTimeout(() => spawnExplosion(at.clone().add(new THREE.Vector3((Math.random() - .5) * 5, Math.random() * 2, (Math.random() - .5) * 5))), i * 130);
+}
+function destroy() {
+  const v = mine;
+  wreck(v); leave();
+  showAnnouncement('💥 VEHICLE DESTROYED', 'It comes back in 25 seconds', '#ff8866', 2600);
+  if (!isDead) applyBotDamageToPlayer('vh_explosion', null, 40);
+}
+function damage(amount) {
+  if (!mine) return;
+  mine.hp -= amount;
+  const el = document.getElementById('vh-hud');
+  if (el && amount >= 5) { el.style.borderColor = '#ff5544'; setTimeout(() => { el.style.borderColor = '#88ccff'; }, 130); }
+  if (mine.hp <= 0) destroy();
+}
+// Bots' shots, blasts and fire land on the armour, not on you
+function absorb(amount) {
+  if (!mine || isDead || !(amount > 0)) return false;
+  damage(amount);
+  return true;
+}
+socket.on('vehicleHit', d => { if (d) damage(+d.dmg || 0); });
+function hurtParked(v, amount) {
+  v.hp -= amount;
+  if (v.hp <= 0) wreck(v);
+  send(v, false);
+}
+// One of your rounds met the box round a vehicle: its driver takes it (the server passes it to their armour), an empty one just takes damage
+function struck(boxHit, b, at) {
+  const v = fleet.find(f => f.box === boxHit);
+  if (!v || v.dead) return;
+  if (v.driver) emitHit(v.driver, b.id, b.weaponId, at.clone(), false);
+  else hurtParked(v, getClientWeaponDamage(b.weaponId));
+}
+// Your explosions damage the empty ones standing nearby
+function blast(pos, radius, weaponId) {
+  const full = CLIENT_WEAPON_DAMAGE[weaponId + '_splash'] || getClientWeaponDamage(weaponId);
+  for (const v of fleet) {
+    if (v.dead || v === mine || v.driver || !v.box) continue;
+    const d = v.box.distanceToPoint(pos);
+    if (d <= radius) hurtParked(v, Math.round(full * (1 - .5 * d / radius)));
+  }
+}
+// A big shell throws up more than one fireball
+function bigBoom(pos, radius) {
+  for (let i = 1; i < 4; i++) setTimeout(() => spawnExplosion(pos.clone().add(new THREE.Vector3((Math.random() - .5) * radius * .7, .4 + Math.random() * 1.6, (Math.random() - .5) * radius * .7))), i * 70);
+}
+const flashGeo = new THREE.SphereGeometry(1, 10, 8), flashMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
+function muzzleFlash(at, size) {
+  const f = new THREE.Mesh(flashGeo, flashMat); f.position.copy(at); f.scale.setScalar(size); scene.add(f);
+  setTimeout(() => scene.remove(f), 70);
+}
+
+// ── aiming and shooting ────────────────────────────────────────────────
+function aimPoint(from, dir, most = 900) {
+  let reach = most;
+  const t = terrainHit(from.x, from.y, from.z, from.x + dir.x * reach, from.y + dir.y * reach, from.z + dir.z * reach);
+  if (t <= 1) reach *= t;
+  const ray = new THREE.Ray(from, dir);
+  for (const b of wallColliders) if (ray.intersectBox(b, _v)) reach = Math.min(reach, _v.distanceTo(from));
+  for (const [id, m] of Object.entries(remoteMeshes)) {
+    if (!m.visible || friendlyFireBlocked(id, myId)) continue;
+    _v.copy(m.position).sub(from); _v.y += 1.1;
+    const along = _v.dot(dir);
+    if (along > 2 && along < reach && _v.lengthSq() - along * along < 3) reach = along;
+  }
+  return new THREE.Vector3().copy(dir).multiplyScalar(Math.max(8, reach)).add(from);
+}
+const eyeOf = v => (third ? viewCam.position.clone().addScaledVector(look(), KINDS[v.kind].cam[0]) : camera.position.clone());
+const muzzleSpeed = id => projectileBaseSpeed(id, SPECIAL_PROJECTILE_SPECS[id], GUNS[id].speed) * BULLET_SPEED_MULTIPLIER;
+// The barrel angle that drops a round on a target d metres away and h metres up; `high` lobs it over a hill
+function arcAngle(d, h, speed, g, high) {
+  const s2 = speed * speed, disc = s2 * s2 - g * (g * d * d + 2 * h * s2);
+  if (disc < 0 || d < 1) return PI / 4;                                    // out of reach: as far as it will go
+  return Math.atan((s2 + (high ? 1 : -1) * Math.sqrt(disc)) / (g * d));
+}
+// Swing the gun toward what you are looking at, no faster than its crew can turn it
+function aimMount(v, dt) {
+  const K = KINDS[v.kind], mt = v.mount, def = GUNS[v.guns[0].id];
+  const target = aimPoint(eyeOf(v), look(), def.indirect ? 1500 : 900), from = mt.pitch.getWorldPosition(new THREE.Vector3());
+  const dx = target.x - from.x, dy = target.y - from.y, dz = target.z - from.z, d = Math.hypot(dx, dz);
+  const turn = wrap(Math.atan2(-dx, -dz) - v.yaw);
+  const elev = def.arc ? arcAngle(d, dy, muzzleSpeed(v.guns[0].id), BULLET_GRAVITY * def.arc, v.high) : Math.atan2(dy, d);
+  const step = K.mount.traverse * dt, level = clamp(elev - v.pitch * Math.cos(turn) - v.roll * Math.sin(turn), K.mount.elev[0], K.mount.elev[1]);
+  mt.yaw.rotation.y += clamp(wrap(turn - mt.yaw.rotation.y), -step, step);
+  mt.pitch.rotation.x += clamp(level - mt.pitch.rotation.x, -step, step);
+  v.kick *= Math.exp(-dt * 6);
+  if (mt.slide) mt.slide.position.z = v.kick;
+}
+function shoot(v, slot) {
+  const gun = v.guns[slot], def = GUNS[gun.id], K = KINDS[v.kind], n = shotNo++;
+  if (!adminInfiniteAmmoActive()) gun.ammo--;
+  if (gun.ammo <= 0) gun.reloadAt = performance.now() + def.reload;
+  let origin, dir;
+  if (v.mount) {                                                          // out of the barrel, the way the barrel points
+    v.g.updateMatrixWorld(true);
+    const list = v.mount.muzzles, m = v.kind === 'aagun' ? list[n % list.length] : list[slot] || list[0];
+    origin = m.getWorldPosition(new THREE.Vector3());
+    dir = new THREE.Vector3(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q));
+    if (slot === 0) v.kick = def.big ? .55 : .06;
+  } else {
+    const m = K.shots[slot], side = m[0] && (n & 1) ? -1 : 1;
+    origin = v.g.localToWorld(new THREE.Vector3(m[0] * side, m[1], m[2]));
+    dir = aimPoint(eyeOf(v), look()).sub(origin).normalize();
+    if (v.kind === 'jet') { _a.set(0, 0, -1).applyQuaternion(v.g.quaternion); if (_a.angleTo(dir) > .5) dir.copy(_a); }
+  }
+  dir.x += (Math.random() - .5) * def.spread * 2; dir.y += (Math.random() - .5) * def.spread * 2; dir.z += (Math.random() - .5) * def.spread * 2; dir.normalize();
+  spawnLocalBullet(origin, dir, `local_${myId}_veh_${Date.now()}_${n}`, true, def.speed, def.color, def.size, gun.id);
+  if (!inLobby) socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: gun.id });
+  if (def.big) { muzzleFlash(origin, 1.1); v.refs.art?.fire(); }
+  else if (n % 2 === 0) muzzleFlash(origin, .075);
+  if (def.ms > 80 || n % 3 === 0) playWeaponSound(def.sound);
+}
+// Where the shell will come down, for the guns that lob: a ring on the ground you can walk your aim onto
+let marker = null, markAt = 0;
+function showMarker(v, now) {
+  const def = GUNS[v.guns[0].id];
+  if (!def.indirect) { if (marker) marker.visible = false; return; }
+  if (!marker) {
+    marker = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff4433, transparent: true, opacity: .85, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 48), mat); ring.rotation.x = -PI / 2; ring.renderOrder = 999;
+    const dot = new THREE.Mesh(new THREE.RingGeometry(0, .12, 16), mat); dot.rotation.x = -PI / 2; dot.renderOrder = 999;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 4, 6), mat); post.position.y = 2; post.renderOrder = 999;
+    marker.add(ring, dot, post); scene.add(marker);
+  }
+  marker.visible = true;
+  if (now - markAt < 90) return;
+  markAt = now;
+  const m = v.mount.muzzles[0], p = m.getWorldPosition(new THREE.Vector3()), from = p.clone(), speed = muzzleSpeed(v.guns[0].id), g = BULLET_GRAVITY * def.arc;
+  const vel = new THREE.Vector3(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q)).multiplyScalar(speed), q = new THREE.Vector3();
+  for (let i = 0; i < 200; i++) {
+    q.copy(p).addScaledVector(vel, .09); q.y -= g * .09 * .09 / 2; vel.y -= g * .09;
+    const t = terrainHit(p.x, p.y, p.z, q.x, q.y, q.z);
+    if (t <= 1) { p.lerp(q, t); break; }
+    p.copy(q);
+    if (p.y < -5) break;
+  }
+  range = Math.hypot(p.x - from.x, p.z - from.z);
+  marker.position.set(p.x, p.y + .3, p.z);
+  const r = def.splash[0]; marker.scale.set(r, Math.max(3, range / 40), r);
+}
+function guns(v, dt, now) {
+  v.guns.forEach((gun, slot) => {
+    const def = GUNS[gun.id];
+    if (gun.reloadAt && now >= gun.reloadAt) { gun.reloadAt = 0; gun.ammo = def.mag; }
+    if (!trig[slot] || gun.reloadAt) { gun.acc = Math.min(def.ms, now - gun.last); return; }
+    gun.acc += dt * 1000;
+    for (let k = 0; k < 3 && gun.acc >= def.ms && !gun.reloadAt; k++) { gun.acc -= def.ms; gun.last = now; shoot(v, slot); }
+    gun.acc = Math.min(gun.acc, def.ms * 2);
+  });
+}
+const rams = new Map();
+function ram(v, now) {
+  const s = Math.abs(v.speed), dir = Math.sign(v.speed);
+  if (!KINDS[v.kind].ground || s < (v.kind === 'tank' ? 4 : 8)) return;
+  const reach = KINDS[v.kind].half[1] - .1, fx = v.x - Math.sin(v.yaw) * reach * dir, fz = v.z - Math.cos(v.yaw) * reach * dir;
+  for (const [id, m] of Object.entries(remoteMeshes)) {
+    if (!m.visible || friendlyFireBlocked(id, myId) || Math.hypot(m.position.x - fx, m.position.z - fz) > KINDS[v.kind].half[0] + .9 || Math.abs(m.position.y - v.y) > 2.5) continue;
+    if (now - (rams.get(id) || 0) < 900) continue;
+    rams.set(id, now);
+    emitHit(id, `ram_${myId}_${Date.now()}_${id}`, RAM, m.position.clone().setY(m.position.y + 1), false, { damageOverride: Math.round(s * (v.kind === 'tank' ? 18 : 7)) });
+    v.speed *= .8;
+  }
+}
+
+// ── moving ─────────────────────────────────────────────────────────────
+function input() {
+  const joy = a => (joyActive && Math.abs(a) > .15 ? a : 0);
+  return {
+    fwd: clamp((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0) - joy(joyDir.y), -1, 1),
+    side: clamp((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + joy(joyDir.x), -1, 1),
+    up: (keys['Space'] || window._mobileUp ? 1 : 0) - (keys['ControlLeft'] || keys['ControlRight'] || keys['ShiftLeft'] || window._mobileCrouch ? 1 : 0),
+  };
+}
+function bound(v) {
+  const b = MAP_BOUNDS[MAP], hx = (b?.halfX || 4000) - 15, hz = (b?.halfZ || 4400) - 15;
+  v.x = clamp(v.x, -hx, hx); v.z = clamp(v.z, -hz, hz);
+}
+function driveGround(v, dt, I) {
+  const G = KINDS[v.kind].ground, s = Math.sin(v.yaw), c = Math.cos(v.yaw), was = v.yaw;
+  if (I.fwd) v.speed += I.fwd * (I.fwd * v.speed < 0 ? G.brake : G.accel) * dt;
+  v.speed *= Math.exp(-dt * (I.fwd ? .22 : 1.1));
+  const slope = (T(v.x - s * 2, v.z - c * 2) - T(v.x + s * 2, v.z + c * 2)) / 4;
+  if (!v.air) v.speed -= slope * (G.pivot ? 5 : 9) * dt;
+  if (slope * Math.sign(v.speed) > G.climb) v.speed *= Math.exp(-dt * 6);              // too steep to climb
+  v.speed = clamp(v.speed, -G.rev, G.top);
+  v.yaw -= I.side * dt * G.turn * (G.pivot ? 1 : clamp(v.speed / 7, -1, 1));           // tracks can turn on the spot
+  const nx = v.x - Math.sin(v.yaw) * v.speed * dt, nz = v.z - Math.cos(v.yaw) * v.speed * dt, list = near(nx, nz, 10);
+  const hit = G.hull.some(o => blocked(list, nx - Math.sin(v.yaw) * o, nz - Math.cos(v.yaw) * o, G.wide, v.y, 1.8));
+  if (hit) {
+    if (Math.abs(v.speed) > 12) damage((Math.abs(v.speed) - 12) * 6);
+    v.speed *= -.25; v.yaw = was;
+  } else { v.x = nx; v.z = nz; }
+  if (!mine) return;
+  bound(v);
+  const floor = floorAt(list, v.x, v.z, v.y);
+  if (v.y > floor + .06) { v.vy -= 20 * dt; v.air = true; } else v.air = false;
+  const before = v.y;
+  if (v.air) { v.y += v.vy * dt; if (v.y <= floor) { v.y = floor; v.vy = 0; v.air = false; } }
+  else { v.y = floor; v.vy = clamp((floor - before) / Math.max(dt, .001), -6, 9); }     // a crest at speed throws it into the air
+  if (!v.air) settle(v);
+  euler.y += wrap(v.yaw - was); camera.quaternion.setFromEuler(euler);
+  for (const w of v.refs.wheels) w.rotation.x -= v.speed * dt / G.wheel;
+  for (const p of v.refs.steer || []) p.rotation.y += (-I.side * .42 - p.rotation.y) * Math.min(1, dt * 8);
+}
+function driveHeli(v, dt, I) {
+  const K = KINDS[v.kind], lifting = v.rotor > 11;
+  v.rotor = Math.min(17, v.rotor + dt * 7);
+  v.yaw += wrap(euler.y - v.yaw) * Math.min(1, dt * 2.6);
+  const s = Math.sin(euler.y), c = Math.cos(euler.y), flying = v.y > floorAt(near(v.x, v.z, 8), v.x, v.z, v.y) + .3;
+  const go = flying || I.up > 0;
+  const tx = lifting && go ? (-s * I.fwd + c * I.side) * K.top : 0, tz = lifting && go ? (-c * I.fwd - s * I.side) * K.top : 0, k = Math.min(1, dt * 1.3);
+  v.vx += (tx - v.vx) * k; v.vz += (tz - v.vz) * k;
+  v.vy += ((lifting ? I.up * K.climb : flying ? -6 : 0) - v.vy) * Math.min(1, dt * 2.5);
+  const nx = v.x + v.vx * dt, nz = v.z + v.vz * dt, list = near(nx, nz, 12), speed = Math.hypot(v.vx, v.vz);
+  if (blocked(list, nx, nz, 2.4, v.y + .6, 2.6)) { if (speed > 18) damage((speed - 18) * 9); v.vx *= -.3; v.vz *= -.3; }
+  else { v.x = nx; v.z = nz; }
+  if (!mine) return;
+  bound(v);
+  v.y = Math.min(900, v.y + v.vy * dt);
+  const floor = floorAt(list, v.x, v.z, v.y);
+  if (v.y <= floor) {
+    const sunk = floor - v.y;
+    if (sunk > 2.5 && speed > 22) { damage(speed * 6); v.vx *= -.4; v.vz *= -.4; }      // flew into a hillside
+    else if (v.vy < -12) damage((-v.vy - 12) * 30);
+    if (!mine) return;
+    v.y = floor; v.vy = Math.max(0, v.vy);
+    if (I.up <= 0) { v.vx *= Math.exp(-dt * 4); v.vz *= Math.exp(-dt * 4); }
+  }
+  const fwdSpeed = -s * v.vx - c * v.vz, sideSpeed = c * v.vx - s * v.vz, lean = Math.min(1, dt * 4);
+  v.pitch += (-fwdSpeed / K.top * .28 - v.pitch) * lean; v.roll += (-sideSpeed / K.top * .3 - v.roll) * lean;
+}
+function driveJet(v, dt, I) {
+  const top = KINDS.jet.top, list = near(v.x, v.z, 40);
+  if (!v.air) {
+    if (I.fwd) v.speed += (I.fwd > 0 ? 26 : -40) * dt;
+    v.speed = clamp(v.speed * Math.exp(-dt * (I.fwd ? .02 : .4)), 0, 110);
+    const turn = clamp(wrap(euler.y - v.yaw), -1, 1) - I.side;
+    v.yaw += clamp(turn, -1, 1) * dt * .9 * Math.min(1, v.speed / 12);
+    const nx = v.x - Math.sin(v.yaw) * v.speed * dt, nz = v.z - Math.cos(v.yaw) * v.speed * dt;
+    if (blocked(list, nx, nz, 2, v.y, 4)) { if (v.speed > 15) damage(v.speed * 8); v.speed = 0; }
+    else { v.x = nx; v.z = nz; }
+    if (!mine) return;
+    v.y = floorAt(list, v.x, v.z, v.y + 2); v.roll = 0;
+    v.pitch = clamp(Math.atan2(T(v.x - Math.sin(v.yaw) * 7, v.z - Math.cos(v.yaw) * 7) - T(v.x + Math.sin(v.yaw) * 7, v.z + Math.cos(v.yaw) * 7), 14), -.4, .4);
+    if (v.speed > 55 && (euler.x > .07 || v.speed > 95)) { v.air = true; v.pitch = Math.max(.16, euler.x); v.y += 1.5; }
+  } else {
+    v.speed = clamp(v.speed + (I.fwd > 0 ? 45 : I.fwd < 0 ? -55 : 0) * dt - Math.sin(v.pitch) * 14 * dt, 35, top);
+    const yawStep = clamp(wrap(euler.y - v.yaw) * 1.6 - I.side * .7, -.95, .95);
+    const b = MAP_BOUNDS[MAP], edge = b && (Math.abs(v.x) > b.halfX - 250 || Math.abs(v.z) > b.halfZ - 250);
+    v.yaw += (edge ? clamp(wrap(Math.atan2(v.x, v.z) - v.yaw), -1, 1) : yawStep) * dt;
+    let want = clamp(euler.x, -1.2, 1.2);
+    if (v.speed < 60) want = Math.min(want, -.25);                                        // too slow: the nose drops
+    if (v.y > 900) want = Math.min(want, 0);
+    v.pitch += clamp(want - v.pitch, -.85 * dt, .85 * dt);
+    v.roll += (clamp(yawStep * 1.2 - I.side * .4, -1.2, 1.2) - v.roll) * Math.min(1, dt * 3);
+    const cp = Math.cos(v.pitch), vy = Math.sin(v.pitch) * v.speed;
+    v.x -= Math.sin(v.yaw) * cp * v.speed * dt; v.z -= Math.cos(v.yaw) * cp * v.speed * dt; v.y += vy * dt;
+    bound(v);
+    const floor = floorAt(near(v.x, v.z, 12), v.x, v.z, v.y);
+    if (blocked(near(v.x, v.z, 12), v.x, v.z, 3, v.y, 4)) { damage(99999); return; }
+    if (v.y <= floor) {
+      const level = v.pitch > -.22 && v.speed < 130 && Math.abs(T(v.x - Math.sin(v.yaw) * 25, v.z - Math.cos(v.yaw) * 25) - floor) < 5;
+      if (!level) { damage(99999); return; }
+      v.air = false; v.y = floor; v.roll = 0;
+    }
+  }
+  const gear = !v.air || v.y - T(v.x, v.z) < 15;
+  v.refs.gearNose.visible = gear; for (const g of v.refs.gearMain) g.g.visible = gear;
+  for (const f of v.refs.flames) { const on = I.fwd > 0; f.outer.visible = f.inner.visible = on; if (on) { const z = .85 + Math.random() * .3; f.outer.scale.set(1, 1, z); f.inner.scale.set(1, 1, z); } }
+}
+let seated = null;
+function gunner(v, dt) {
+  const K = KINDS[v.kind];
+  if (!K.stand || !third) { if (seated) seated.visible = false; return; }
+  const skin = mySkin || 'default';
+  if (seated && seated._skinId !== skin) { scene.remove(seated); disposeBody(seated); seated = null; }
+  if (!seated) { seated = makePlayerMesh(currentUser?.username || 'You', false, 'ally', skin, { hair: myHair }); scene.add(seated); }
+  seated.visible = true;
+  seated.position.copy((v.kind === 'jeep' ? v.g : v.mount.yaw).localToWorld(_b.set(...K.stand)));
+  seated.rotation.y = euler.y + PI;
+  animateCharacterMesh(seated, dt, v.kind === 'aagun' ? .9 : .2, 0, 0, -euler.x, -1);
+}
+// Called every frame while you are in one (in place of walking)
+function drive(v, dt) {
+  if (v !== mine) return;
+  if (isDead || !gameStarted || activeMapName !== MAP) { leave(); return; }
+  const I = input(), K = KINDS[v.kind], now = performance.now();
+  if (K.ground) driveGround(v, dt, I); else if (v.kind === 'jet') driveJet(v, dt, I); else if (!K.fixed) driveHeli(v, dt, I);
+  if (mine !== v) return;
+  place(v);
+  const firstEye = () => camera.position.copy((v.mount && v.kind !== 'jeep' ? v.mount.yaw : v.g).localToWorld(_b.set(...K.eye)));
+  firstEye();
+  // third person: behind and above, looking the way you look
+  const dir = look(), centre = _a.set(v.x, v.y + 2, v.z), want = centre.clone().addScaledVector(dir, -K.cam[0]); want.y += K.cam[1];
+  const floor = T(want.x, want.z) + .7;
+  if (want.y < floor) want.y = floor;
+  viewCam.position.copy(want); viewCam.quaternion.copy(camera.quaternion);
+  if (v.mount) { aimMount(v, dt); v.g.updateMatrixWorld(true); firstEye(); }
+  if (v.turret && trig[0]) v.turret.spin.rotation.z += 30 * dt;
+  if (v.refs.radar) v.refs.radar.rotation.y += dt * 2.4;
+  if (v.refs.art) v.refs.art.update(dt);
+  if (v.kind === 'gunheli') {
+    v.refs.turret.rotation.y = clamp(wrap(euler.y - v.yaw), -1.9, 1.9);
+    v.refs.turret.rotation.x = clamp(euler.x - v.pitch, -1, .3);
+    if (trig[0]) v.refs.barrels.rotation.z += 40 * dt;
+    v.refs.flash.material.opacity = trig[0] && !v.guns[0].reloadAt && Math.random() < .7 ? .9 : 0;
+  }
+  v.g.updateMatrixWorld(true);
+  const zoom = K.alt === 'zoom' && trig[1] ? 34 : baseFOV() + (v.kind === 'jet' ? clamp((v.speed - 80) / 10, 0, 12) : 0);
+  if (Math.abs(camera.fov - zoom) > .2) { camera.fov += (zoom - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
+  if (viewCam.fov !== camera.fov || viewCam.aspect !== camera.aspect) { viewCam.fov = camera.fov; viewCam.aspect = camera.aspect; viewCam.updateProjectionMatrix(); }
+  viewCam.updateMatrixWorld(true);
+  gunner(v, dt);
+  showMarker(v, now);
+  guns(v, dt, now);
+  ram(v, now);
+  if (mine !== v) return;
+  hud(v);
+  if (now - sentAt > 100) { sentAt = now; send(v, true); }
+}
+
+// ── HUD and prompt ─────────────────────────────────────────────────────
+function box(id, css) {
+  let el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement('div'); el.id = id; el.setAttribute('data-no-i18n', '');
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:80;color:#cfe8ff;font-family:"Courier New",monospace;font-weight:bold;'
+      + 'background:rgba(6,12,20,.72);border:2px solid #88ccff;border-radius:8px;white-space:nowrap;text-align:center;' + css;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+const t = s => (window.I18N?.t ? window.I18N.t(s) : s);
+const stat = def => `${def.dmg}${def.splash ? '+' + def.splash[1] : ''} ${t('DMG')} · ${(1000 / def.ms).toFixed(def.ms < 500 ? 0 : 1)}/s`;
+function hud(v) {
+  const el = document.getElementById('vh-hud');
+  if (!v) { if (el) el.style.display = 'none'; hpShown = ''; return; }
+  const K = KINDS[v.kind], box_ = box('vh-hud', 'bottom:118px;padding:7px 18px;font-size:13px;pointer-events:none;line-height:1.55;');
+  const hp = Math.max(0, Math.ceil(v.hp)), frac = hp / K.hp, col = frac > .5 ? '#66dd77' : frac > .25 ? '#ffcc44' : '#ff5544';
+  const rows = v.guns.map((gun, i) => {
+    const def = GUNS[gun.id], key = isTouchUI() ? (i ? 'ALT' : 'FIRE') : (i ? 'RMB' : 'LMB');
+    return `<div><span style="color:#88ccff">${key}</span> ${t(def.name)} · ${stat(def)} · <span style="color:#fff">${gun.reloadAt ? t('RELOADING') : gun.ammo + '/' + def.mag}</span></div>`;
+  }).join('');
+  const speed = v.kind === 'jeep' ? Math.abs(v.speed) : v.kind === 'jet' ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z));
+  const html = `<div>${K.icon} ${t(K.name)} <span style="display:inline-block;width:150px;height:9px;background:#1b2430;margin:0 8px;vertical-align:middle">`
+    + `<span style="display:block;height:100%;width:${(frac * 100).toFixed(0)}%;background:${col}"></span></span><span style="color:${col}">${hp}/${K.hp} HP</span></div>`
+    + rows + `<div style="opacity:.75">${foot(v, speed, alt)}</div>`;
+  if (html !== hpShown) { hpShown = html; box_.innerHTML = html; }
+  box_.style.display = 'block';
+  touchButtons(v);
+}
+function foot(v, speed, alt) {
+  const K = KINDS[v.kind];
+  if (GUNS[v.guns[0].id].indirect) return `${t('RANGE')} ${Math.round(range)} m · ${v.high ? t('HIGH ARC') : t('LOW ARC')}`;
+  if (K.fixed) return t(isTouchUI() ? 'Tap PILOT to get out' : 'F to get out · 9 camera');
+  return `${Math.round(speed * 3.6)} km/h${K.ground ? '' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}`;
+}
+// phones: a second trigger and the camera button
+function touchButtons(v) {
+  if (!isTouchUI()) return;
+  const make = (id, text, right, on, off) => {
+    let b = document.getElementById(id);
+    if (!b) {
+      b = document.createElement('button'); b.id = id; b.textContent = text;
+      b.style.cssText = `position:fixed;right:${right}px;top:110px;z-index:81;padding:12px 16px;font:bold 13px "Courier New",monospace;color:#cfe8ff;background:rgba(6,12,20,.75);border:2px solid #88ccff;border-radius:8px;touch-action:none;`;
+      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); on(); }, { passive: false });
+      if (off) for (const ev of ['touchend', 'touchcancel']) b.addEventListener(ev, e => { e.preventDefault(); off(); });
+      document.body.appendChild(b);
+    }
+    b.style.display = mine ? 'block' : 'none';
+  };
+  make('vh-alt', 'ALT FIRE', 12, () => alt(true), () => alt(false));
+  const label = { arc: 'ARC', zoom: 'ZOOM', gun: 'ALT FIRE' }[KINDS[v.kind].alt], b = document.getElementById('vh-alt');
+  if (b && b.textContent !== label) b.textContent = label;
+  make('vh-view', 'VIEW', 122, () => toggleView());
+}
+function prompt_(v) {
+  const el = document.getElementById('vh-prompt');
+  if (!v) { if (el) el.style.display = 'none'; return; }
+  const K = KINDS[v.kind], b = box('vh-prompt', 'bottom:200px;padding:8px 18px;font-size:14px;pointer-events:none;line-height:1.5;');
+  const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F')} · ${K.icon} ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp} HP</div>`
+    + `<div style="font-size:12px;opacity:.8">${v.guns.map(g => `${t(GUNS[g.id].name)} (${stat(GUNS[g.id])})`).join(' + ')}</div>`;
+  if (b._html !== html) { b._html = html; b.innerHTML = html; }
+  b.style.display = 'block';
+}
+
+// ── every frame ────────────────────────────────────────────────────────
+function tick(dt) {
+  const here = gameStarted && activeMapName === MAP;
+  if (here !== onMap) {
+    onMap = here;
+    if (here && !built) build();
+    else if (built) { if (here) reset(); else { if (mine) leave(); for (const v of fleet) { v.g.visible = false; collider(v); } prompt_(null); hud(null); } }
+  }
+  if (!onMap) return;
+  if (countdownActive && !wasCounting) reset();                        // a new round: everything back on its pad
+  wasCounting = countdownActive;
+  if (mine && (isDead || pilotedVehicle !== mine)) leave();
+  const now = performance.now();
+  for (const v of fleet) {
+    if (v.dead) { if (now >= v.deadUntil) home(v); continue; }
+    if (v.driver && now - v.seen > 3000) { v.driver = null; v.rotor = 0; collider(v); }
+    if (v !== mine && v.box && !wallColliders.includes(v.box)) wallColliders.push(v.box);
+    const far = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) > 1600;
+    v.g.visible = !far;
+    if (v.kind === 'heli' || v.kind === 'gunheli') {
+      if (v !== mine && !v.driver) v.rotor = Math.max(0, v.rotor - dt * 4);
+      v.refs.rotor.rotation.y += v.rotor * dt * 1.4; v.refs.tr.rotation.x += v.rotor * dt * 6;
+      v.refs.disc.material.opacity = v.rotor > 12 ? .08 : 0; v.refs.tdisc.material.opacity = v.rotor > 12 ? .14 : 0;
+    }
+  }
+  if (!mine) { hud(null); for (const id of ['vh-alt', 'vh-view']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; } }
+  prompt_(nearest());
+}
+
+// ── controls ───────────────────────────────────────────────────────────
+function toggleView() { third = !third; }
+function interact() {
+  if (mine) { leave(); return true; }
+  const v = nearest();
+  if (!v) return false;
+  enter(v);
+  return true;
+}
+// While you are in one, the foot soldier's keys do nothing
+const HELD = new Set(['KeyE', 'KeyB', 'KeyR', 'KeyG', 'KeyH', 'KeyT', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'ShiftLeft', 'ControlLeft', 'Space']);
+function key(e) {
+  if (e.code === 'KeyF') { if (!e.repeat && interact()) { e.preventDefault(); return true; } return !!mine; }
+  return !!mine && HELD.has(e.code);
+}
+// The second button: hold for a zoom or a second gun; a tap swaps an artillery piece between a flat and a lobbed shot
+function alt(down) {
+  if (!mine) return;
+  if (KINDS[mine.kind].alt === 'arc') { if (down) mine.high = !mine.high; } else trig[1] = down;
+}
+document.addEventListener('mousedown', e => {
+  if (!mine || (!pointerLocked && !onGameView(e.target))) return;
+  if (e.button === 0) trig[0] = true; else if (e.button === 2) alt(true);
+}, true);
+document.addEventListener('mouseup', e => { if (e.button === 0) trig[0] = false; else if (e.button === 2 && mine) trig[1] = false; }, true);
+window.addEventListener('blur', () => { trig[0] = trig[1] = false; });
+for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e => { if (e.target?.id === 'btn-fire') trig[0] = false; }, true);
+
+window.PVP_VEHICLES = {
+  tick, drive, reset, key, interact, toggleView, absorb, leave, struck, blast, bigBoom,
+  near: () => !!nearest(),
+  fire: () => { trig[0] = true; },
+  viewCamera: () => (third ? viewCam : camera),
+  weaponName: id => (GUNS[String(id).replace('_splash', '')]?.name) || (id === RAM ? 'Run Over' : null),
+  GUNS, KINDS,
+  get fleet() { return fleet; },
+};
+})();

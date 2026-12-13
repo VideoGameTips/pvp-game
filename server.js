@@ -2538,6 +2538,10 @@ event_horizon: 75,
   signal_pistol: 70,
   throwing_axes: 70,
   boomerang: 35, fission_disc: 65,
+  // Vehicle and manned-gun rounds (public/vehicles.js GUNS)
+  vh_mg: 40, vh_minigun: 16, vh_gl: 60, vh_gl_splash: 50, vh_autocannon: 75, vh_rockets: 120, vh_rockets_splash: 80,
+  vh_missile: 250, vh_missile_splash: 160, vh_rail: 220, vh_cannon: 320, vh_cannon_splash: 180, vh_howitzer: 350, vh_howitzer_splash: 220,
+  vh_fieldgun: 250, vh_fieldgun_splash: 150, vh_flak: 35, vh_ram: 100,
   traffic_cone: 38,
   cream_pie: 34,
   slingshot: 9,   // mirrors WEAPONS[] in public/game.js — see CLAUDE.md gotcha #4
@@ -2886,6 +2890,7 @@ function emitToMatch(matchId, event, data) {
 }
 // Same, but skip one socket — used when announcing a player's own arrival or
 // departure, which that player must not receive about themselves.
+const VEHICLE_HP = { jeep: 600, tank: 2500, heli: 900, gunheli: 1400, jet: 1000, howitzer: 700, cannon: 550, aagun: 450, mgnest: 350 };   // mirrors KINDS in public/vehicles.js
 function emitToMatchExcept(matchId, exceptId, event, data) {
   for (const sid of socketIdsInMatch(matchId)) {
     if (sid !== exceptId) io.to(sid).emit(event, data);
@@ -3665,6 +3670,18 @@ io.on('connection', (socket) => {
     if (data.on === true && !['x', 'y', 'z', 'yaw'].every(k => Number.isFinite(data[k]) && Math.abs(data[k]) < 10000)) return;
     emitToMatchExcept(p.matchId, socket.id, 'hwacha', { id: socket.id, on: data.on === true, x: data.x, y: data.y, z: data.z, yaw: data.yaw });
   });
+  socket.on('vehState', d => {                          // vehicles and manned guns: relay where it is; remember its armour
+    const p = players[socket.id];
+    if (!p || !p.matchId || p.matchId === 'lobby' || !d) return;
+    const full = VEHICLE_HP[d.kind];
+    if (!full || !Number.isInteger(d.i) || d.i < 0 || d.i > 63 || !['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'ty', 'tp', 'hp'].every(k => Number.isFinite(d[k]) && Math.abs(d[k]) < 10000)) return;
+    const on = d.on === true && !p.dead;
+    if (!on) p._veh = null;
+    else if (p._veh && p._veh.i === d.i) p._veh.at = Date.now();
+    else p._veh = { i: d.i, hp: Math.max(0, Math.min(full, d.hp)), at: Date.now() };
+    emitToMatchExcept(p.matchId, socket.id, 'vehState', { id: socket.id, i: d.i, kind: d.kind, on, x: d.x, y: d.y, z: d.z, yaw: d.yaw, pitch: d.pitch, roll: d.roll,
+      ty: d.ty, tp: d.tp, gun: typeof d.gun === 'string' ? d.gun.slice(0, 24) : '', hp: d.hp, dead: d.dead === true });
+  });
   socket.on('heliState', data => {                       // 🚁 admin gunship: the others draw a helicopter round its pilot
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === 'lobby' || !data || !users[p.account]?.isAdmin) return;
@@ -3769,6 +3786,12 @@ io.on('connection', (socket) => {
     if (tryDeflectPlayerHit(data, shooter, target, dmg)) return;
     if (shielded(target)) {
       socket.emit('damageGuarded', {targetId:target.id,bulletId:data.bulletId});
+      return;
+    }
+    // In a vehicle: the armour takes it (their screen keeps the count) until this side has seen it used up
+    if (target._veh && Date.now() - target._veh.at < 3000 && target._veh.hp > 0) {
+      target._veh.hp -= dmg;
+      io.to(target.id).emit('vehicleHit', { dmg, shooterId: socket.id });
       return;
     }
     if (data.weapon === 'frost_blaster' && !target.dead) freezeRayHit(shooter, target);
