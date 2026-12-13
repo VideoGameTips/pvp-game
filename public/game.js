@@ -65260,9 +65260,23 @@ function isScopedWeapon(w) { return !!w && SCOPED_WEAPONS.has(w.baseId || w.id);
 const DEFLECT_GLOW_WEAPONS = new Set(['katana']);                  // whose Deflect is shown (the Tennis Racket's would be one word more)
 const SCOPE_GLINT = { size: 2, ms: 560, color: 0xfff6e0 };          // world size at close range, how long: a bright upright PLUS. (The katana's is the same star turned into an X.)
 const DEFLECT_X = Math.PI / 4;
-// While they STAY on the glass the lens keeps glinting, but only to somebody it is pointed at: full inside `full` degrees
-// of their aim, gone past `none`. So a glint means a sniper is looking your way.
-const SCOPE_GLINT_HELD = { size: 1.7, full: 10 * Math.PI / 180, none: 32 * Math.PI / 180 };
+// A glint is only for whoever the scope is pointed at: full within `full` degrees of their aim, a bit fainter out to `near`,
+// gone past `none`. So a glint means a sniper is looking your way, and a bright one that you are in the crosshairs.
+const SCOPE_GLINT_HELD = { size: 1.7 };
+const SCOPE_AIM = { full: 3 * Math.PI / 180, near: 14 * Math.PI / 180, none: 24 * Math.PI / 180, faint: 0.6 };
+function scopeStrengthAt(off) {
+  if (off <= SCOPE_AIM.full) return 1;
+  if (off <= SCOPE_AIM.near) return 1 - (1 - SCOPE_AIM.faint) * (off - SCOPE_AIM.full) / (SCOPE_AIM.near - SCOPE_AIM.full);
+  return Math.max(0, SCOPE_AIM.faint * (SCOPE_AIM.none - off) / (SCOPE_AIM.none - SCOPE_AIM.near));
+}
+const _aimDir = new THREE.Vector3(), _aimToMe = new THREE.Vector3();
+// How much of a body's glint I get: aim() is the way their scope points (no answer: all of it).
+function _scopeStrength(mesh, aim) {
+  const dir = aim && aim();
+  if (!dir) return 1;
+  _aimToMe.set(camera.position.x - mesh.position.x, camera.position.y - mesh.position.y - 1.6, camera.position.z - mesh.position.z).normalize();   // from their eye
+  return scopeStrengthAt(Math.acos(Math.max(-1, Math.min(1, _aimDir.set(dir.x, dir.y, dir.z).normalize().dot(_aimToMe)))));
+}
 const GLINT_WEAPONS = new Set([...SCOPED_WEAPONS, 'barrett']);
 function isGlintWeapon(w) { return !!w && GLINT_WEAPONS.has(w.baseId || w.id); }
 const DEFLECT_FLASH = { ms: 360, color: 0xe4f3ff };               // the flash as a Deflect starts
@@ -65293,6 +65307,30 @@ function _tellDarkTexture() {
   return _tellDarkTex;
 }
 const _worldTells = [], _tellToward = new THREE.Vector3(), _tellAt = new THREE.Vector3(), _tellScale = new THREE.Vector3();
+// The sniper's + is drawn hard-edged, four thin needles to a point and a small white middle, with no soft bloom round it.
+let _sharpTex = null;
+function _sharpStarTexture() {
+  if (_sharpTex) return _sharpTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.translate(128, 128);
+  for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-7, 0); g.lineTo(0, -127); g.lineTo(7, 0); g.lineTo(0, 7); g.closePath(); g.fill(); g.rotate(Math.PI / 2); }
+  g.beginPath(); g.arc(0, 0, 13, 0, Math.PI * 2); g.fill();
+  _sharpTex = new THREE.CanvasTexture(c);
+  _sharpTex.anisotropy = 4;
+  return _sharpTex;
+}
+function _scopeSprites() {
+  const map = _sharpStarTexture();
+  const list = [
+    _tellSprite({ dark: true, k: 0.8, am: 0.45, spin: 0 }),
+    _tellSprite({ color: SCOPE_GLINT.color, k: 1, am: 1, spin: 0 }),
+    _tellSprite({ color: 0xffffff, k: 1, am: 1, spin: 0, add: true }),
+    _tellSprite({ color: 0xffffff, k: 0.34, am: 1, spin: 0, add: true }),
+  ];
+  for (let i = 1; i < list.length; i++) list[i].material.map = map;
+  return list;
+}
 // One bright star, never spinning, so its shape says what it is: upright (a +) off a sniper's glass, turned (an X) off a guarding katana.
 function _starSprites(color, rot) {
   return [
@@ -65320,9 +65358,9 @@ function _tellAnchor(mesh) {
   return null;
 }
 // A bright star at a point that grows and fades: far=true makes it larger the further it is from you, so a glint 100 m away is still a glint.
-function spawnTellFlash(pos, { size = 1, ms = 400, color = 0xffffff, far = true, rot = 0 } = {}) {
+function spawnTellFlash(pos, { size = 1, ms = 400, color = 0xffffff, far = true, rot = 0, scope = false, mesh = null, aim = null } = {}) {
   if (!pos) return null;
-  const fx = { kind: 'flash', t0: performance.now(), ms, size, far, sprites: _starSprites(color, rot) };
+  const fx = { kind: 'flash', t0: performance.now(), ms, size, far, mesh, aim, sprites: scope ? _scopeSprites() : _starSprites(color, rot) };
   fx.base = pos.clone();
   for (const s of fx.sprites) { s.position.copy(pos); scene.add(s); }
   let flashes = 0; for (const f of _worldTells) if (f.kind === 'flash') flashes++;
@@ -65330,16 +65368,16 @@ function spawnTellFlash(pos, { size = 1, ms = 400, color = 0xffffff, far = true,
   _worldTells.push(fx);
   return fx;
 }
-function scopeGlint(mesh) {
+function scopeGlint(mesh, aim = null) {
   if (!mesh || mesh.visible === false) return null;
-  return spawnTellFlash(_tellAnchor(mesh), SCOPE_GLINT);
+  return spawnTellFlash(_tellAnchor(mesh), { ...SCOPE_GLINT, scope: true, mesh, aim });
 }
 // The held glint on one body: starts it, or keeps it going until `ms` from now. aim() says which way their scope points.
 function holdScopeGlint(mesh, ms, aim, now = performance.now()) {
   if (!mesh) return null;
   let fx = _worldTells.find(f => f.kind === 'scope' && f.mesh === mesh);
   if (fx) { fx.until = now + ms; fx.aim = aim; return fx; }
-  fx = { kind: 'scope', mesh, aim, t0: now, until: now + ms, sprites: _starSprites(SCOPE_GLINT.color, 0) };
+  fx = { kind: 'scope', mesh, aim, t0: now, until: now + ms, sprites: _scopeSprites() };
   for (const s of fx.sprites) { s.visible = false; scene.add(s); }
   _worldTells.push(fx);
   return fx;
@@ -65376,11 +65414,13 @@ function updateWorldTells(now = performance.now()) {
       const a = t < 50 ? t / 50 : Math.pow(1 - (t - 50) / (fx.ms - 50), 1.6);
       const grow = 0.55 + 0.9 * (1 - Math.pow(1 - Math.min(1, t / 160), 3));
       const dist = camera.position.distanceTo(fx.base), d = fx.far ? Math.min(16, Math.max(0.7, dist * 0.1)) : 1;
+      const seen = fx.aim ? _scopeStrength(fx.mesh, fx.aim) : 1;
       _tellToward.copy(camera.position).sub(fx.base).normalize().multiplyScalar(Math.min(1.5, Math.max(0.35, dist * 0.02)));   // a little in front of whoever holds it, or their body hides most of it
       for (const s of fx.sprites) {
-        const sc = fx.size * d * grow * s.userData.k;
+        const sc = fx.size * d * grow * s.userData.k * (0.7 + 0.3 * seen);
         s.position.copy(fx.base).add(_tellToward);
-        s.scale.set(sc, sc, 1); s.material.opacity = a * s.userData.am; s.material.rotation = s.userData.rot0 + t * 0.0016 * s.userData.spin;
+        s.visible = seen > 0;
+        s.scale.set(sc, sc, 1); s.material.opacity = a * s.userData.am * seen; s.material.rotation = s.userData.rot0 + t * 0.0016 * s.userData.spin;
       }
     } else if (fx.kind === 'scope') {
       if (now >= fx.until || !fx.mesh.parent) { _removeTell(fx); _worldTells.splice(i, 1); continue; }
@@ -65389,11 +65429,7 @@ function updateWorldTells(now = performance.now()) {
       if (at) {
         at.y += 0.12;                                                   // the lens sits on top of the gun
         _tellToward.copy(camera.position).sub(at); dist = _tellToward.length(); _tellToward.normalize();
-        const dir = fx.aim && fx.aim();
-        if (dir) {
-          const off = Math.acos(Math.max(-1, Math.min(1, _tellScale.copy(dir).normalize().dot(_tellToward))));
-          strength = Math.max(0, Math.min(1, (SCOPE_GLINT_HELD.none - off) / (SCOPE_GLINT_HELD.none - SCOPE_GLINT_HELD.full)));
-        } else strength = 1;
+        strength = _scopeStrength(fx.mesh, fx.aim);
       }
       const t = now - fx.t0;
       const twinkle = 0.84 + 0.16 * Math.sin(t * 0.011), flare = 1 + 0.45 * Math.pow(Math.max(0, Math.sin(t * 0.0052)), 12);
@@ -65402,7 +65438,7 @@ function updateWorldTells(now = performance.now()) {
       for (const s of fx.sprites) {
         s.visible = strength > 0;
         if (!s.visible) continue;
-        const sc = SCOPE_GLINT_HELD.size * d * flare * s.userData.k;
+        const sc = SCOPE_GLINT_HELD.size * d * flare * s.userData.k * (0.7 + 0.3 * strength);
         s.position.copy(at).add(_tellToward);
         s.scale.set(sc, sc, 1); s.material.opacity = strength * twinkle * s.userData.am;
         s.material.rotation = s.userData.rot0 + t * 0.0005 * s.userData.spin;
@@ -65427,14 +65463,16 @@ function clearWorldTells() { for (const fx of _worldTells) _removeTell(fx); _wor
 function botScopeTell(bot, w, engaged, now) {
   if (!isGlintWeapon(w)) return;
   if (engaged) {
-    if (!bot._scopedAt) { bot._scopedAt = now; scopeGlint(remoteMeshes[bot.id]); }
-    // the lens stays lit while it stays on target (level aim: bots keep a heading, not a pitch)
-    holdScopeGlint(remoteMeshes[bot.id], 300, () => {
+    // level aim: bots keep a heading, not a pitch
+    const aim = () => {
       const m = remoteMeshes[bot.id];
       if (!m) return null;
       const flat = Math.hypot(camera.position.x - m.position.x, camera.position.z - m.position.z) || 1;
-      return { x: -Math.sin(bot.rotY || 0), y: (camera.position.y - m.position.y - 1.45) / flat, z: -Math.cos(bot.rotY || 0) };
-    });
+      return { x: -Math.sin(bot.rotY || 0), y: (camera.position.y - m.position.y - 1.6) / flat, z: -Math.cos(bot.rotY || 0) };
+    };
+    if (!bot._scopedAt) { bot._scopedAt = now; scopeGlint(remoteMeshes[bot.id], aim); }
+    // the lens stays lit while it stays on target
+    holdScopeGlint(remoteMeshes[bot.id], 300, aim);
     bot._scopeSeen = now;
   } else if (bot._scopedAt && now - (bot._scopeSeen || 0) > 1500) bot._scopedAt = 0;
 }
@@ -89704,13 +89742,14 @@ function onScopeStateMsg({ id, on } = {}) {
   const mesh = remoteMeshes[id];
   if (id === myId || !mesh) return;
   if (!on) { dropScopeGlint(mesh); return; }
-  if (!_worldTells.some(f => f.kind === 'scope' && f.mesh === mesh)) scopeGlint(mesh);   // the first flash as they raise it
-  holdScopeGlint(mesh, 1800, () => {
+  const aim = () => {
     const p = players[id];
     if (!p || !Number.isFinite(p.rotY)) return null;
     const pitch = p.rotX || 0;
     return { x: -Math.sin(p.rotY) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(p.rotY) * Math.cos(pitch) };
-  });
+  };
+  if (!_worldTells.some(f => f.kind === 'scope' && f.mesh === mesh)) scopeGlint(mesh, aim);   // the first flash as they raise it
+  holdScopeGlint(mesh, 1800, aim);
 }
 function onDeflectStateMsg({ id, weapon, ms } = {}) { if (id !== myId && DEFLECT_GLOW_WEAPONS.has(weapon)) startDeflectGlow(remoteMeshes[id], ms); }
 socket.on('scopeState', onScopeStateMsg);
