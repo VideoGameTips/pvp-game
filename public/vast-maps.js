@@ -242,24 +242,37 @@
       place: (o, [x, y, z, k, , turn]) => { o.position.set(x, y, z); o.scale.set(k[0], k[1], k[2]); o.rotation.set(0, turn, 0); o.updateMatrix(); return o.matrix; },
     });
   }
-  // loose stones everywhere, and big boulders out on the far slopes (those are solid: an unseen box stands in each)
+  // Where rocks lie in real country: they break off a cliff, roll, and stop at the foot of it. So: piles there, the odd half-sunk
+  // boulder in a meadow, and nothing stuck on the cliff itself
+  const steepness = (ground, x, z) => Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6;
+  const cliffAbove = (ground, x, z) => { const y = ground(x, z); for (let k = 0; k < 8; k++) if (ground(x + Math.cos(k * 0.785) * 16, z + Math.sin(k * 0.785) * 16) - y > 9) return true; return false; };
+  // loose stones, and big boulders out in the far country (those are solid: an unseen box stands in each)
   function strewRocks(ground) {
     const r = seeded(137), places = [...FAR_VILLAGES, ...FAR_FARMS].map(([z, off]) => [roadX(z) + off, z]);
-    const slopeAt = (x, z) => Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6;
     const built = (x, z, pad) => places.some(t => Math.hypot(x - t[0], z - t[1]) < pad || Math.hypot(x + t[0], z + t[1]) < pad);
-    const stones = (count, hx, hz, least, most) => {
-      for (let i = 0, placed = 0; i < count * 4 && placed < count; i++) {
-        const x = (r() * 2 - 1) * hx, z = (r() * 2 - 1) * hz, size = least + Math.pow(r(), 2.5) * (most - least);
-        if (Math.abs(x - roadX(z)) < 6 || built(x, z, 40) || (slopeAt(x, z) < 0.16 && r() > 0.2)) continue;   // (scree gathers on the slopes, the meadows get a few)
-        ROCKS.push([x, ground(x, z) + size * 0.2, z, [size * (0.8 + r() * 0.5), size * (0.5 + r() * 0.3), size * (0.8 + r() * 0.5)], Math.floor(r() * 3), r() * 6.28]); placed++;
+    const clear = (x, z) => Math.abs(x - roadX(z)) > 9 && !built(x, z, 42) && !(Math.abs(z) > HZ - 36 && Math.abs(z) < HZ + 10 && Math.abs(x) < 30);
+    const stone = (x, z, size) => {
+      if (!clear(x, z) || steepness(ground, x, z) > 0.45) return;
+      const half = size * (0.55 + r() * 0.25);
+      ROCKS.push([x, ground(x, z) + half * 0.2, z, [size * (0.8 + r() * 0.5), half, size * (0.8 + r() * 0.5)], Math.floor(r() * 3), r() * 6.28]);
+    };
+    const piles = (count, hx, hz, big) => {
+      for (let i = 0, made = 0; i < count * 40 && made < count; i++) {
+        const x = (r() * 2 - 1) * hx, z = (r() * 2 - 1) * hz;
+        if (!clear(x, z) || steepness(ground, x, z) > 0.35 || !cliffAbove(ground, x, z)) continue;
+        stone(x, z, 0.7 + r() * big);
+        for (let n = 6 + Math.floor(r() * 12), k = 0; k < n; k++) { const a = r() * 6.28, d = 1 + Math.pow(r(), 1.5) * 9; stone(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.15 + Math.pow(r(), 3) * 0.7); }
+        made++;
       }
     };
-    stones(1400, HX, HZ, 0.14, 0.75); stones(3000, 900, 1000, 0.2, 1.0); stones(9000, BIGX, BIGZ, 0.3, 1.1);
-    for (let i = 0, placed = 0; i < 3000 && placed < 180; i++) {
-      const x = (r() * 2 - 1) * (BIGX - 60), z = r() * (BIGZ - 60), w = 2.5 + Math.pow(r(), 2) * 5, d = 2.5 + Math.pow(r(), 2) * 5, h = 1.5 + r() * 4, turn = r() * 3.14, kind = Math.floor(r() * 3);
-      if ((Math.abs(x) < HX + 30 && Math.abs(z) < HZ + 30) || Math.abs(x - roadX(z)) < 30 || built(x, z, 90) || slopeAt(x, z) > 0.9) continue;
+    piles(70, HX, HZ, 0.6); piles(160, 900, 1000, 0.9); piles(500, BIGX, BIGZ, 1.2);
+    const lone = (count, hx, hz) => { for (let i = 0, made = 0; i < count * 10 && made < count; i++) { const x = (r() * 2 - 1) * hx, z = (r() * 2 - 1) * hz; if (!clear(x, z) || steepness(ground, x, z) > 0.15) continue; stone(x, z, 0.3 + Math.pow(r(), 2) * 0.8); made++; } };
+    lone(40, HX, HZ); lone(250, 900, 1000); lone(500, BIGX, BIGZ);
+    for (let i = 0, placed = 0; i < 40000 && placed < 140; i++) {
+      const x = (r() * 2 - 1) * (BIGX - 60), z = r() * (BIGZ - 60), w = 2 + Math.pow(r(), 2) * 4, d = 2 + Math.pow(r(), 2) * 4, h = 1.5 + r() * 3, turn = r() * 3.14, kind = Math.floor(r() * 3);
+      if ((Math.abs(x) < HX + 30 && Math.abs(z) < HZ + 30) || Math.abs(x - roadX(z)) < 30 || built(x, z, 90) || steepness(ground, x, z) > 0.3 || !cliffAbove(ground, x, z)) continue;
       for (const s of [1, -1]) {
-        const px = s * x, pz = s * z, gy = ground(px, pz), top = gy + h, ry = (h + slopeAt(px, pz) * Math.max(w, d) * 0.5) * 0.72;
+        const px = s * x, pz = s * z, top = ground(px, pz) + h * 0.8, ry = h * 0.8;
         addMapBox(ID, px, top - ry, pz, (w + d) * 0.78, ry * 2 - 0.4, (w + d) * 0.78, 0xffffff).visible = false;   // (square on: a turned box costs dozens)
         ROCKS.push([px, top - ry, pz, [w, ry, d], kind, turn + (s < 0 ? 3.14159 : 0)]);
       }
@@ -379,7 +392,7 @@
       // stone walls on the lower slopes: long, broken, following the land
       for (const [x0, z0, x1, z1] of [[-92, 36, -58, 62], [52, 112, 92, 104], [44, -46, 74, -78]]) {
         const n = 8; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 0.7) / n, ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
-          if (!free((ax + bx) / 2, (az + bz) / 2, 3)) continue;
+          if (!free((ax + bx) / 2, (az + bz) / 2, 3) || steepness(ground, (ax + bx) / 2, (az + bz) / 2) > 0.25) continue;   // (a wall does not climb a cliff)
           K.b((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az), 1.6, Math.max(ground(ax, az), ground(bx, bz)) + 2.2, 0, -Math.atan2(bz - az, bx - ax)); }
         claim((x0 + x1) / 2, (z0 + z1) / 2, 26);
       }
@@ -396,9 +409,9 @@
       };
       for (const [x, z, rad] of [[-110, 110, 24], [62, 185, 18], [105, 60, 24], [-70, 150, 18], [170, -55, 22], [-90, -20, 20], [45, -130, 20], [160, 190, 18], [-175, 20, 20], [95, 165, 22]]) wood(x, z, rad, 26);
       // boulders and low cover scattered over the open ground, so no run across it is free
-      for (let i = 0, placed = 0; i < 900 && placed < 110; i++) {
+      for (let i = 0, placed = 0; i < 2400 && placed < 110; i++) {
         const x = (r() - 0.5) * 2 * (HX - 12), z = (r() * 2 - 1) * (HZ - 10);
-        if (inPad(x, z) || onRoad(x, z, 7) || !free(x, z, 9)) continue;
+        if (inPad(x, z) || onRoad(x, z, 7) || !free(x, z, 9) || steepness(ground, x, z) > 0.28) continue;
         const kind = r(), w = 2 + r() * 3.4, d = 2 + r() * 3.2, h = kind < 0.6 ? 1.2 + r() * 0.5 : 2.2 + r() * 1.2;
         const gy = top(x, z, w, d), had = group().children.length, turn = r() * 3.14; K.b(x, z, w, d, gy + h, 0, turn); for (const o of group().children.slice(had)) o.visible = false;   // the box is what you touch; a rock is what you see
         const ry = h * 0.65 + (gy - ground(x, z)) * 0.5, shape = h > 2.6 ? 2 : Math.max(w, d) > 4 ? 1 : 0;
