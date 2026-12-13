@@ -64,6 +64,7 @@ FILES+=(vast-maps.js)   # Vastlands
 FILES+=(koth-crowd.js)   # King of the Hill: cheap far bots
 FILES+=(trowel-wall.js)
 FILES+=(slope-builds.js)
+FILES+=(mountain-bases.js)   # outposts on the summits of Vastlands
 FILES+=(vehicle-models.js emplacement-models.js artillery-cannon.js vehicles.js)   # drivable vehicles and manned guns
 FILES+=(tree-prop.js)   # the trees on Vastlands
 FILES+=(rock-prop.js)   # and the rocks

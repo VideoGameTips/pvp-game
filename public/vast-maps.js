@@ -83,6 +83,8 @@
   const OC = 16, OX = 4608, OZ = 4992, ONX = 2 * OX / OC + 1, ONZ = 2 * OZ / OC + 1;
   // villages and farms out along the road: [z, how far off it]. Each has its twin at the other end
   const FAR_VILLAGES = [[800, 55], [1700, -55], [2600, 55], [3600, -55]], FAR_FARMS = [[1200, -60], [2150, 60], [3100, -60], [4100, 60]];
+  // the road and the start pads are never piled up on when an outpost's summit is shaped (public/mountain-bases.js)
+  const keepClear = (x, z) => ss(12, 30, Math.abs(x - roadX(z))) * (Math.abs(x) < 130 && Math.abs(z) > HZ - 56 && Math.abs(z) < HZ + 112 ? 0 : 1);
   function makeFar() {
     const grid = new Float32Array(ONX * ONZ), raw = new Float32Array(ONX * ONZ);
     const places = [...FAR_VILLAGES.map(([z, o]) => [roadX(z) + o, z, 36]), ...FAR_FARMS.map(([z, o]) => [roadX(z) + o, z, 38])];
@@ -103,6 +105,7 @@
       const lo = Math.min(grid[j * ONX + Math.max(0, i - 1)], grid[j * ONX + Math.min(ONX - 1, i + 1)], grid[Math.max(0, j - 1) * ONX + i], grid[Math.min(ONZ - 1, j + 1) * ONX + i]) + lim; if (grid[k] > lo) grid[k] = lo;
     }
     for (let k = 0, n = ONX * ONZ; k < n / 2; k++) grid[k] = grid[n - 1 - k] = (grid[k] + grid[n - 1 - k]) / 2;
+    window.PVP_BASES?.level(grid, ONX, ONZ, OC, OX, OZ, window.PVP_BASES.far, keepClear);
     const ground = (x, z) => {
       const fx = (x + OX) / OC, fz = (z + OZ) / OC; if (fx < 0 || fz < 0 || fx > ONX - 1 || fz > ONZ - 1) return 0;
       const i = Math.min(ONX - 2, Math.floor(fx)), j = Math.min(ONZ - 2, Math.floor(fz)), k = j * ONX + i;
@@ -180,6 +183,7 @@
     for (const [x, z, R] of chosen) settle(x, z, R);
     relax(10);
     for (let k = 0; k < NX * NZ; k++) tmp[k] = (grid[k] + grid[NX * NZ - 1 - k]) / 2; grid.set(tmp);
+    window.PVP_BASES?.level(grid, NX, NZ, CELL, WX, WZ, window.PVP_BASES.mid, keepClear);
     return { grid, ground, sites, at: (i, j) => at(grid, i, j) };
   }
   // strips laid on the land along the road: all the pieces of one colour in one mesh
@@ -329,6 +333,7 @@
       const x = i * CELL - WX, z = j * CELL - WZ, t = Math.max(ss(WX - 150, WX, Math.abs(x)), ss(WZ - 150, WZ, Math.abs(z)));
       if (t > 0) grid[j * NX + i] = grid[j * NX + i] * (1 - t) + farLand.ground(x, z) * t;
     }
+    window.PVP_BASES?.level(grid, NX, NZ, CELL, WX, WZ, window.PVP_BASES.mid, keepClear);   // (again: the blend into the far country moves the edge ones)
     patch(grid, NX, NZ, CELL, WX, WZ, 0, 0, NX - 1, NZ - 1);
     drawFar(farLand);
     const ground = MAP_TERRAIN[ID], dashes = [];
@@ -338,10 +343,13 @@
     farWoods(ground);
     strewRocks(ground);
     for (const make of DRESS.splice(0)) make();
-    const clear = window.PVP_SLOPES?.build(group(), ground, MAP_COLLIDERS[ID]) || [];                     // cable cars, stairways, cabins… (public/slope-builds.js)
+    const clear = (window.PVP_SLOPES?.build(group(), ground, MAP_COLLIDERS[ID]) || [])                     // cable cars, stairways, cabins… (public/slope-builds.js)
+      .concat(window.PVP_BASES?.build(group(), ground, MAP_COLLIDERS[ID]) || []);                          // the outposts on the summits (public/mountain-bases.js)
+    for (const c of MAP_COLLIDERS[ID]) if (c.max.y > 14) c.tall = true;                                    // up a mountain a floor is still a floor: without this you fell through anything above 14 m
     for (const list of [TREES, ROCKS]) for (let i = list.length - 1; i >= 0; i--) if (clear.some(([x, z, rad]) => (list[i][0] - x) ** 2 + (list[i][2] - z) ** 2 < rad * rad)) list.splice(i, 1);
     bake();
     plant();
+    window.PVP_BASES?.lazy(group(), MAP_COLLIDERS[ID], HX + 30, HZ + 30);
   }
 
   const WALL = 1200;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn

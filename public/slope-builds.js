@@ -39,6 +39,7 @@ function build(group, T, colliders) {
   // ── finding room ─────────────────────────────────────────────────────
   const sites = T.sites ? Object.values(T.sites).flat() : [];
   const taken = [];
+  for (const S of window.PVP_BASES?.mid || []) if (S.x !== undefined) for (let q = -S.strip / 2; q <= S.strip / 2; q += 30) taken.push([S.x, S.z + q, S.R + 16]);   // not on an outpost
   const busy = (x, z, r) => (Math.abs(z) > 140 && Math.abs(z) < 340 && Math.abs(x) < 135) || sites.some(([sx, sz]) => Math.min(Math.hypot(x - sx, z - sz), Math.hypot(x + sx, z + sz)) < r + 40)
     || taken.some(([tx, tz, tr]) => Math.min(Math.hypot(x - tx, z - tz), Math.hypot(x + tx, z + tz)) < r + tr);
   // A straight climb of `len` metres running east or west: the one that gains the most height without dipping
@@ -48,7 +49,7 @@ function build(group, T, colliders) {
       const top = x + dir * len;
       if (Math.abs(top) > 425 || Math.abs(x) < 26) continue;
       const y0 = T(x, z), gain = T(top, z) - y0;
-      if (gain <= score || gain / len > maxGrade || y0 > 14) continue;
+      if (gain <= score || gain / len > maxGrade || y0 > 46) continue;
       let ok = true, last = y0;
       for (let i = 1; i <= 8 && ok; i++) { const px = x + dir * len * i / 8, h = T(px, z); ok = h > last - 3 && h < y0 + gain * i / 8 + 7 && !busy(px, z, taper); last = h; }
       if (ok && !busy(x, z, taper) && !busy((x + top) / 2, z, len / 2 * .8)) { score = gain; best = { x, z, dir, len, y0, y1: T(top, z) }; }
@@ -62,7 +63,7 @@ function build(group, T, colliders) {
     for (let z = 14 + (seed % 5) * 3; z <= 440; z += 13) for (let x = -390 + (seed % 7) * 2; x <= 390; x += 13) {
       if (busy(x, z, r + 6)) continue;
       const h = T(x, z), gx = (T(x + 7, z) - T(x - 7, z)) / 14, gz = (T(x, z + 7) - T(x, z - 7)) / 14;
-      if (Math.abs(gx) < .22 || Math.abs(gx) > .75 || Math.abs(gz) > .3 || h < 7 || h > 45) continue;
+      if (Math.abs(gx) < .22 || Math.abs(gx) > .75 || Math.abs(gz) > .3 || h < 7 || h > 100) continue;
       const sc = 100 - Math.abs(h - 20) - Math.abs(gz) * 60 + ((Math.sin(x * 12.9 + z * 78.2 + seed) * 43758) % 1) * 26;   // (scattered, not in a row)
       if (sc > score) { score = sc; best = { x, z, down: gx > 0 ? -1 : 1 }; }
     }
@@ -238,13 +239,11 @@ function build(group, T, colliders) {
   }
 
   // ── lay them out ─────────────────────────────────────────────────────
-  const tall = climb(170, 16, .8) || climb(120, 10, .8);
-  if (tall) cableCar(tall);
-  const rail = climb(96, 14, .7) || climb(70, 9, .7);
-  if (rail) railway(rail);
-  for (let i = 0; i < 2; i++) { const stair = climb(52, 10, .6, 2) || climb(36, 6, .6, 2); if (stair) stairway(stair); }
-  for (let i = 0; i < 3; i++) { const spot = shelf(8, 3 + i * 11); if (spot) wedge(spot); }
-  for (let i = 0; i < 4; i++) { const spot = shelf(8, 40 + i * 13); if (spot) cabin(spot); }
+  for (let i = 0; i < 3; i++) { const line = climb(170, 16, .8) || climb(120, 10, .8); if (line) cableCar(line); }
+  for (let i = 0; i < 3; i++) { const rail = climb(96, 14, .7) || climb(70, 9, .7); if (rail) railway(rail); }
+  for (let i = 0; i < 4; i++) { const stair = climb(52, 10, .6, 2) || climb(36, 6, .6, 2); if (stair) stairway(stair); }
+  for (let i = 0; i < 8; i++) { const spot = shelf(8, 3 + i * 11); if (spot) wedge(spot); }
+  for (let i = 0; i < 12; i++) { const spot = shelf(8, 40 + i * 13); if (spot) cabin(spot); }
 
   // the cars keep moving while the map is on screen
   const clock = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new THREE.MeshBasicMaterial());

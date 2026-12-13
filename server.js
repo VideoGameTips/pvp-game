@@ -2541,7 +2541,7 @@ event_horizon: 75,
   // Vehicle and manned-gun rounds (public/vehicles.js GUNS)
   vh_mg: 40, vh_minigun: 16, vh_gl: 60, vh_gl_splash: 50, vh_autocannon: 75, vh_rockets: 120, vh_rockets_splash: 80,
   vh_missile: 250, vh_missile_splash: 160, vh_rail: 220, vh_cannon: 320, vh_cannon_splash: 180, vh_howitzer: 350, vh_howitzer_splash: 220,
-  vh_fieldgun: 250, vh_fieldgun_splash: 150, vh_flak: 35, vh_ram: 100,
+  vh_fieldgun: 999, vh_fieldgun_splash: 999, vh_flak: 35, vh_ram: 100,
   traffic_cone: 38,
   cream_pie: 34,
   slingshot: 9,   // mirrors WEAPONS[] in public/game.js — see CLAUDE.md gotcha #4
@@ -3689,7 +3689,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === 'lobby' || !d) return;
     const full = VEHICLE_HP[d.kind];
-    if (!full || !Number.isInteger(d.i) || d.i < 0 || d.i > 63 || !['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'ty', 'tp', 'hp'].every(k => Number.isFinite(d[k]) && Math.abs(d[k]) < 10000)) return;
+    if (!full || !Number.isInteger(d.i) || d.i < 0 || d.i > 199 || !['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'ty', 'tp', 'hp'].every(k => Number.isFinite(d[k]) && Math.abs(d[k]) < 10000)) return;
     const on = d.on === true && !p.dead;
     if (!on) p._veh = null;
     else if (p._veh && p._veh.i === d.i) p._veh.at = Date.now();

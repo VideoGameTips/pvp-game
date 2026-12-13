@@ -105858,7 +105858,7 @@ function updateAdminCheats(dt) {
     const flySpeed = adminSettings.flyUp * dt;
     if (keys['Space']) camera.position.y += flySpeed;
     if (keys['ControlLeft'] || keys['ControlRight'] || keys['ShiftLeft']) camera.position.y -= flySpeed;
-    camera.position.y = Math.max(0.5, Math.min(400, camera.position.y));
+    camera.position.y = Math.max(0.5, Math.min(MAP_TERRAIN[activeMapName] ? 2500 : 400, camera.position.y));   // (mountain country goes past 400 m)
     // No gravity at all while flying (updateMovement leaves the air alone too)
     slamState = null; playerYVel = 0; airTime = 0;
   }

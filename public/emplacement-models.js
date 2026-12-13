@@ -15,6 +15,23 @@ function paint(base, seed) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+// three-colour camouflage, for the tank
+function camo() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'); let s = 71;
+  const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  x.fillStyle = '#5c6640'; x.fillRect(0, 0, 256, 256);
+  for (const [col, n] of [['#35422b', 11], ['#7a6844', 9], ['#23261c', 5]]) {
+    x.fillStyle = col;
+    for (let i = 0; i < n; i++) {
+      const px = R() * 256, py = R() * 256, blobs = Array.from({ length: 6 }, () => [(R() - .5) * 50, (R() - .5) * 26, 9 + R() * 17]);
+      for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) for (const [dx, dy, r] of blobs) { x.beginPath(); x.arc(px + dx + ox, py + dy + oy, r, 0, TAU); x.fill(); }   // (wraps at the edges)
+    }
+  }
+  for (let i = 0; i < 2600; i++) { x.fillStyle = R() < .55 ? `rgba(0,0,0,${R() * .14})` : `rgba(255,240,200,${R() * .1})`; x.fillRect(R() * 256, R() * 256, 1 + R() * 2, 1 + R() * 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(.6, .6);
+  return t;
+}
 function mats() {
   if (M) return M;
   const m = (o) => new THREE.MeshStandardMaterial(o);
@@ -28,6 +45,8 @@ function mats() {
     wood: m({ map: paint('#7a5a34', 47), roughness: .9 }),
     glass: m({ color: 0x3a5a66, roughness: .1, metalness: .4 }),
     red: m({ color: 0x8a2b20, roughness: .7 }),
+    camo: m({ map: camo(), roughness: .72, metalness: .25 }),
+    canvas: m({ map: paint('#7d7350', 89), roughness: .95 }),
   };
   return M;
 }
@@ -96,13 +115,19 @@ function tank() {
       box(G, m.dark, .58, .07, .16, x, y, z, a);
       box(G, m.steel, .08, .05, .05, x, y + Math.cos(a) * .045, z + Math.sin(a) * .045, a);
     }
-    box(G, m.olive, .72, .06, 6.5, s * 1.56, 1.27, 0);                          // mudguard
-    for (let i = 0; i < 6; i++) box(G, i % 2 ? m.olive : m.shade, .06, .5, .98, s * 1.9, .98, -2.6 + i * 1.04);   // side skirts
+    box(G, m.camo, .72, .06, 6.5, s * 1.56, 1.27, 0);                          // mudguard
+    for (let i = 0; i < 6; i++) box(G, m.camo, .06, .5, .98, s * 1.9, .98, -2.6 + i * 1.04);   // side skirts
     for (let i = 0; i < 18; i++) cyl(G, m.steel, .022, .03, s * 1.935, 1.17, -2.95 + i * .35, 'x', 6);
     for (let i = 0; i < 2; i++) { box(G, m.shade, .55, .2, .9, s * 1.55, 1.4, .7 + i * 1.3); for (const k of [-1, 1]) box(G, m.dark, .57, .22, .05, s * 1.55, 1.4, .7 + i * 1.3 + k * .28); }
   }
-  profile(G, m.olive, [[-3.3, .85], [-2.25, 1.42], [2.9, 1.42], [3.35, 1.15], [3.2, .6], [-2.7, .5]], 2.35);
-  box(G, m.shade, 2.3, .08, .9, 0, 1.12, -2.8, .5);                             // the sloping front plate
+  profile(G, m.camo, [[-3.3, .85], [-2.25, 1.42], [2.9, 1.42], [3.35, 1.15], [3.2, .6], [-2.7, .5]], 2.35);
+  box(G, m.shade, 2.3, .08, .9, 0, 1.13, -2.79, -.5);                            // the sloping front plate
+  for (let i = -2; i <= 2; i++) { box(G, m.dark, .34, .06, .5, i * .37, 1.2, -2.76, -.5); box(G, m.steel, .08, .05, .08, i * .37, 1.245, -2.74, -.5); }   // spare track links bolted to it
+  for (const s of [-1, 1]) { box(G, m.rubber, .7, .34, .05, s * 1.56, 1.08, -3.3, -.25); box(G, m.rubber, .7, .42, .05, s * 1.56, 1.04, 3.3, .2); }   // mud flaps
+  for (const x of [-.34, 0, .34]) { box(G, m.shade, .26, .46, .17, x, 1.08, 3.44); box(G, m.dark, .28, .04, .19, x, 1.2, 3.44); box(G, m.dark, .1, .06, .1, x, 1.34, 3.44); }   // jerrycans
+  rod(G, m.steel, [1.22, 1.5, -2.0], [1.22, 1.5, .1], .028); rod(G, m.steel, [1.22, 1.5, .1], [1.1, 1.5, .5], .028);     // tow cable
+  for (const z of [-2.06, .56]) { const eye = mesh(G, new THREE.TorusGeometry(.08, .025, 6, 10), m.dark, z < 0 ? 1.22 : 1.1, 1.5, z); eye.rotation.x = PI / 2; }
+  rod(G, m.wood, [-1.22, 1.5, -1.9], [-1.22, 1.5, -.7], .03); box(G, m.steel, .34, .03, .09, -1.22, 1.51, -1.95);      // pickaxe
   for (let i = 0; i < 7; i++) { box(G, m.dark, .9, .04, .09, -.6, 1.455, 1.6 + i * .17); box(G, m.dark, .9, .04, .09, .6, 1.455, 1.6 + i * .17); }
   for (const s of [-1, 1]) {
     cyl(G, m.dark, .13, .35, s * .8, 1.0, 3.4, 'z', 10);                        // exhaust
@@ -115,9 +140,9 @@ function tank() {
 
   const yaw = group(G, 0, 1.46, .2);
   cyl(yaw, m.dark, 1.12, .1, 0, .03, 0, 'y', 28);
-  slab(yaw, m.olive, [[-.55, -1.45], [.55, -1.45], [1.32, -.5], [1.35, .9], [1.0, 1.55], [-1.0, 1.55], [-1.35, .9], [-1.32, -.5]], .68, .08);
+  slab(yaw, m.camo, [[-.55, -1.45], [.55, -1.45], [1.32, -.5], [1.35, .9], [1.0, 1.55], [-1.0, 1.55], [-1.35, .9], [-1.32, -.5]], .68, .08);
   slab(yaw, m.shade, [[-.45, -1.15], [.45, -1.15], [1.05, -.35], [1.08, .8], [-1.08, .8], [-1.05, -.35]], .06, .8);
-  cyl(yaw, m.olive, .36, .24, .55, .95, .3, 'y', 18);                           // commander's cupola
+  cyl(yaw, m.camo, .36, .24, .55, .95, .3, 'y', 18);                           // commander's cupola
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6; box(yaw, m.glass, .15, .07, .05, .55 + Math.sin(a) * .37, 1.0, .3 + Math.cos(a) * .37, 0, a); }
   cyl(yaw, m.shade, .3, .07, .55, 1.1, .3, 'y', 18); rod(yaw, m.dark, [.45, 1.15, .3], [.65, 1.15, .3], .022);
   cyl(yaw, m.shade, .3, .07, -.55, .9, .35, 'y', 18); rod(yaw, m.dark, [-.65, .95, .35], [-.45, .95, .35], .022);
@@ -130,11 +155,15 @@ function tank() {
     rod(yaw, m.steel, [s * 1.05, .72, 1.55], [s * 1.05, .72, 1.85], .025);
   }
   rod(yaw, m.steel, [-1.05, .72, 1.85], [1.05, .72, 1.85], .025); rod(yaw, m.steel, [-1.05, .34, 1.85], [1.05, .34, 1.85], .025);
-  box(yaw, m.wood, .8, .28, .24, -.35, .45, 1.72); cyl(yaw, m.olive, .15, .7, .55, .45, 1.72, 'x', 12);   // stowage and a rolled tarp
+  box(yaw, m.wood, .8, .28, .24, -.35, .45, 1.72); cyl(yaw, m.canvas, .15, .7, .55, .45, 1.72, 'x', 12);   // stowage and a rolled tarp
+  cyl(yaw, m.canvas, .12, 1.0, 0, .86, 1.3, 'x', 10); for (const k of [-.3, .3]) box(yaw, m.dark, .05, .27, .27, k, .86, 1.3);   // camouflage net, strapped down
+  for (const s of [-1, 1]) { box(yaw, m.shade, .3, .18, .22, s * .7, .92, 1.0); box(yaw, m.dark, .12, .03, .04, s * .7, 1.02, 1.0); }   // ammunition boxes
+  box(yaw, m.red, .02, .16, .3, -.95, 2.8, 1.6);                                                                  // pennant
   rod(yaw, m.dark, [-.9, .8, 1.3], [-.95, 2.9, 1.45], .012); cyl(yaw, m.dark, .05, .16, -.9, .86, 1.3, 'y', 8);   // aerial
 
   const pitch = group(yaw, 0, .42, -1.3), slide = group(pitch);
   box(pitch, m.shade, .9, .46, .42, 0, 0, -.12); cyl(pitch, m.shade, .26, .6, 0, 0, -.45, 'z', 16);
+  box(pitch, m.canvas, .66, .4, .2, 0, 0, -.36); cyl(slide, m.canvas, .23, .34, 0, 0, -.82, 'z', 12, .17);    // canvas cover round the gun
   cyl(slide, m.olive, .15, 1.5, 0, 0, -1.4, 'z', 16);
   cyl(slide, m.olive, .2, .55, 0, 0, -2.4, 'z', 16);                           // fume extractor
   cyl(slide, m.olive, .125, 1.7, 0, 0, -3.45, 'z', 16);

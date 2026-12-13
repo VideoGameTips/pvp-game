@@ -18,7 +18,7 @@ const GUNS = {
   vh_rail:       { name: 'Rail Cannon',         dmg: 220, ms: 1300, mag: 8,   reload: 5000, speed: 320, color: 0x88ccff, size: .12,  spread: 0,    sound: 'railgun', kind: 'slug' },
   vh_cannon:     { name: '120 mm Tank Cannon',  dmg: 320, ms: 2500, mag: 30,  reload: 5000, speed: 230, color: 0xffbb55, size: .24,  spread: .002, sound: 'rpg', splash: [7, 180],  arc: .25, kind: 'rocket', flight: 7000,  big: true },
   vh_howitzer:   { name: '155 mm Howitzer',     dmg: 350, ms: 3500, mag: 12,  reload: 8000, speed: 130, color: 0xffbb55, size: .32,  spread: .003, sound: 'rpg', splash: [14, 220], arc: .8,  kind: 'grenade', flight: 18000, big: true, indirect: true },
-  vh_fieldgun:   { name: '105 mm Field Gun',    dmg: 250, ms: 1800, mag: 20,  reload: 5000, speed: 140, color: 0xffcc66, size: .24,  spread: .004, sound: 'rpg', splash: [9, 150],  arc: .8,  kind: 'grenade', flight: 18000, big: true, indirect: true },
+  vh_fieldgun:   { name: '105 mm Field Gun',    dmg: 999, ms: 1800, mag: 20,  reload: 5000, speed: 140, color: 0xffcc66, size: .24,  spread: .004, sound: 'rpg', splash: [9, 999],  arc: .8,  kind: 'grenade', flight: 18000, big: true, indirect: true },
   vh_flak:       { name: 'Quad 20 mm Flak',     dmg: 35,  ms: 45,   mag: 400, reload: 4500, speed: 240, color: 0xffee88, size: .09,  spread: .012, sound: 'gau19' },
 };
 const RAM = 'vh_ram';
@@ -27,11 +27,11 @@ const RAM = 'vh_ram';
 const KINDS = {
   jeep:    { name: 'Gun Jeep',             icon: '🚙', hp: 600,  eye: [0, 2.62, 1.0],    cam: [9, 2.8],  half: [.85, 1.9, 1.8], alt: 'zoom', stand: [0, .75, .8],
              mount: { traverse: 9, elev: [-.3, .9] },
-             ground: { accel: 13, brake: 32, top: 30, rev: 10, turn: 1.9, pivot: false, climb: .8, hull: [-1.2, 0, 1.2], wide: .85, wheel: .38 },
+             ground: { accel: 13, brake: 32, top: 30, rev: 10, turn: 1.9, pivot: false, climb: 1.3, hull: [-1.2, 0, 1.2], wide: .85, wheel: .38 },
              slots: [['vh_mg', 'vh_minigun', 'vh_gl', 'vh_autocannon', 'vh_rockets', 'vh_rail']] },
   tank:    { name: 'Battle Tank',          icon: '🛡️', hp: 2500, eye: [.55, 1.75, .55],  cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
              mount: { traverse: 1.1, elev: [-.15, .4] },
-             ground: { accel: 7, brake: 14, top: 17, rev: 7, turn: .8, pivot: true, climb: 1.1, hull: [-2.5, 0, 2.5], wide: 1.75, wheel: .42 },
+             ground: { accel: 7, brake: 14, top: 17, rev: 7, turn: .8, pivot: true, climb: 1.4, hull: [-2.5, 0, 2.5], wide: 1.75, wheel: .42 },
              slots: [['vh_cannon'], ['vh_mg', 'vh_minigun']] },
   heli:    { name: 'Transport Helicopter', icon: '🚁', hp: 900,  top: 45,  climb: 14, eye: [.5, 2.0, -2.4],  cam: [18, 4.5], half: [1.5, 4.5, 3.4], alt: 'gun', shots: [[0, .55, -3.6], [1.7, 1.0, -1.4]],
              slots: [['vh_mg', 'vh_minigun', 'vh_gl'], ['vh_rockets', 'vh_gl']] },
@@ -50,7 +50,7 @@ const KINDS = {
 };
 // Which pad each team gets: [kind, x, z] as seen from the team that spawns at +z (the other side is the same, turned round)
 const PADS = [
-  ['jeep', -24, 228], ['jeep', 24, 228], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
+  ['jeep', -24, 228], ['jeep', 24, 228], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
   ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
 ];
 
@@ -204,7 +204,7 @@ function collider(v) {
   if (mine === v || v.dead || v.tumble || !onMap) return;
   const [hx, hz, h] = KINDS[v.kind].half, c = Math.abs(Math.cos(v.yaw)), s = Math.abs(Math.sin(v.yaw)), ex = c * hx + s * hz, ez = s * hx + c * hz;
   v.box = new THREE.Box3(new THREE.Vector3(v.x - ex, v.y, v.z - ez), new THREE.Vector3(v.x + ex, v.y + h, v.z + ez));
-  v.box._vehicle = true;
+  v.box._vehicle = true; v.box.tall = true;   // (standable up a mountain too)
   wallColliders.push(v.box);
 }
 function place(v) {
@@ -225,8 +225,8 @@ function home(v) {
   deal(v); v.g.visible = true; place(v); collider(v);
 }
 // The flattest clear patch near where a vehicle is wanted (a jet also wants a run of open ground ahead of it)
-function findSpot(kind, tx, tz, yaw, taken) {
-  const [hx, hz] = KINDS[kind].half, r = Math.max(hx, hz) + 1.5, runway = kind === 'jet' ? 220 : 0, reach = kind === 'jet' ? 130 : 48, step = kind === 'jet' ? 16 : 5;
+function findSpot(kind, tx, tz, yaw, taken, tight) {
+  const [hx, hz] = KINDS[kind].half, r = Math.max(hx, hz) + 1.5, runway = kind === 'jet' && !tight ? 220 : 0, reach = tight ? 8 : kind === 'jet' ? 130 : 48, step = tight ? 2 : kind === 'jet' ? 16 : 5;
   let best = null, score = Infinity;
   for (let dx = -reach; dx <= reach; dx += step) for (let dz = -reach; dz <= reach; dz += step) {
     const x = tx + dx, z = tz + dz;
@@ -256,6 +256,14 @@ function build() {
       const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
       scene.add(g); fleet.push(v); home(v);
     }
+  }
+  // and what is parked on the mountain outposts (public/mountain-bases.js): kept right where the outpost wants it
+  for (const [kind, x, z, yaw] of window.PVP_BASES?.pads() || []) {
+    const spot = findSpot(kind, x, z, yaw, taken, true);
+    taken.push(spot);
+    const { g, refs } = buildMesh(kind);
+    const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
+    scene.add(g); fleet.push(v); home(v);
   }
   built = true;
 }
@@ -752,7 +760,7 @@ function driveHeli(v, dt, I) {
   else { v.x = nx; v.z = nz; }
   if (!mine) return;
   bound(v);
-  v.y = Math.min(900, v.y + v.vy * dt);
+  v.y = Math.min(2500, v.y + v.vy * dt);
   const floor = floorAt(list, v.x, v.z, v.y);
   if (v.y <= floor) {
     const sunk = floor - v.y;
@@ -788,7 +796,7 @@ function driveJet(v, dt, I) {
     v.yaw += (edge ? clamp(wrap(Math.atan2(v.x, v.z) - v.yaw), -1, 1) : yawStep) * dt;
     let want = clamp(euler.x, -1.2, 1.2);
     if (v.speed < 60) want = Math.min(want, -.25);                                        // too slow: the nose drops
-    if (v.y > 900) want = Math.min(want, 0);
+    if (v.y > 2500) want = Math.min(want, 0);
     v.pitch += clamp(want - v.pitch, -.85 * dt, .85 * dt);
     v.roll += (clamp(yawStep * 1.2 - I.side * .4, -1.2, 1.2) - v.roll) * Math.min(1, dt * 3);
     const cp = Math.cos(v.pitch), vy = Math.sin(v.pitch) * v.speed;
@@ -962,7 +970,8 @@ function tick(dt) {
     if (v.tumble && v !== mine) tumbleStep(v, dt);
     if (v.dead) continue;
     if (v !== mine && v.box && !wallColliders.includes(v.box)) wallColliders.push(v.box);
-    const far = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) > 1600;
+    const zoom = Math.tan(camera.fov * PI / 360) / Math.tan(75 * PI / 360);                  // (through a scope, far is near)
+    const far = v !== mine && Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom > 600;
     v.g.visible = !far;
     if (v.kind === 'heli' || v.kind === 'gunheli') {
       if (v !== mine && !v.driver) v.rotor = Math.max(0, v.rotor - dt * 4);
