@@ -4,7 +4,7 @@
 // What can be touched is a collider; what is only looked at (road, dashes, tree tops, hay) is not.
 (() => {
   'use strict';
-  if (!window.PVP_CORE_KIT || !window.PVP_TREE || !window.PVP_ROCK) return;
+  if (!window.PVP_CORE_KIT || !window.PVP_TREE || !window.PVP_ROCK || !window.PVP_BUNKER) return;
   const { map } = window.PVP_CORE_KIT;
   const ID = 'vastlands', HX = 200, HZ = 220;          // the battle valley in the middle, where teams start and bots stay
   const BIGX = 4000, BIGZ = 4400;                        // the whole country: twenty times that each way
@@ -297,22 +297,29 @@
     for (const o of [...group().children]) {
       if (!o.isMesh || o.isInstancedMesh || !o.visible || o.material.vertexColors || o.material.polygonOffset || Array.isArray(o.material)) continue;
       o.updateMatrixWorld(true);
-      const key = o.material.uuid + ',' + Math.floor(o.position.x / 384) + ',' + Math.floor(o.position.z / 384);
-      (squares.get(key) || squares.set(key, []).get(key)).push(o);
+      const at = Math.floor(o.position.x / 192) + ',' + Math.floor(o.position.z / 192), key = o.material.uuid + ',' + (o.userData.lod || '') + ',' + at;
+      (squares.get(key) || squares.set(key, Object.assign([], { at, lod: o.userData.lod || '' })).get(key)).push(o);
     }
+    const lods = new Map(), gone = new Set();
+    const lodAt = at => lods.get(at) || lods.set(at, (() => { const [i, j] = at.split(',').map(Number), lod = new THREE.LOD(), near = new THREE.Group(), far = new THREE.Group();
+      lod.position.set((i + 0.5) * 192, 0, (j + 0.5) * 192); near.position.copy(lod.position).negate(); far.position.copy(near.position);
+      const n = new THREE.Group(), f = new THREE.Group(); n.add(near); f.add(far); lod.addLevel(n, 0); lod.addLevel(f, 320); lod.userData.themeDecor = true; group().add(lod); return { near, far }; })()).get(at);
     for (const list of squares.values()) {
-      if (list.length < 2) continue;
+      if (list.length < 2 && !list.lod) continue;
       const pos = [], nor = [], uv = [];
       for (const o of list) {
-        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv; nm.getNormalMatrix(o.matrixWorld);
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv; o.updateMatrixWorld(true); nm.getNormalMatrix(o.matrixWorld);
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); uv.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0); }
-        o.visible = false;
+        if (list.lod) gone.add(o); else o.visible = false;
       }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      const mesh = new THREE.Mesh(geo, list[0].material); mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true; group().add(mesh);
+      const mesh = new THREE.Mesh(geo, list[0].material); mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true;
+      if (list.lod) lodAt(list.at)[list.lod === 'fine' ? 'near' : 'far'].add(mesh); else group().add(mesh);
     }
+    const g = group(); g.children = g.children.filter(o => { if (!gone.has(o)) return true; o.parent = null; return false; });
   }
   let midLand = null, farLand = null;
+  const DRESS = [];                                                                                      // props waiting to be built: only once somebody opens the map
   function grow() {                                                                                        // the first time anyone opens the map
     if (farLand || !midLand) return;
     farLand = makeFar();
@@ -329,6 +336,7 @@
     ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
     farWoods(ground);
     strewRocks(ground);
+    for (const make of DRESS.splice(0)) make();
     bake();
     plant();
   }
@@ -359,29 +367,38 @@
       MAP_TERRAIN[ID] = (x, z) => Math.abs(x) <= WX && Math.abs(z) <= WZ ? ground(x, z) : farLand ? farLand.ground(x, z) : 0;
       MAP_TERRAIN[ID].sites = sites;
       const top = (x, z, w, d) => Math.max(ground(x, z), ground(x - w / 2, z - d / 2), ground(x + w / 2, z - d / 2), ground(x - w / 2, z + d / 2), ground(x + w / 2, z + d / 2));
+      // the bunker prop (public/bunker-prop.js). The plain boxes are still what you touch; they are just not drawn
+      const unseen = make => { const had = group().children.length; make(); for (const o of group().children.slice(had)) o.visible = false; };
+      const stand = (prop, x, y, z, ry) => { prop.position.set(x, y, z); prop.rotation.y = ry; prop.updateMatrix();
+        for (const o of [...prop.children]) { o.applyMatrix4(prop.matrix); o.userData.themeDecor = true; group().add(o); } };
+      let built = 0;
+      const bunker = (x, z, w, d, h, doors) => { unseen(() => K.room(x, z, w, d, { h, doors })); const seed = ++built;
+        for (const s of [1, -1]) DRESS.push(() => stand(window.PVP_BUNKER.build(w, d, h, doors, seed), s * x, 0, s * z, s < 0 ? Math.PI : 0)); };
+      // a stack of sandbags, from the ground up to `high` above the datum (angle as for K.b)
+      const bags = (x, z, w, d, high, angle = 0, from = ground(x, z) - 0.1) => { unseen(() => K.b(x, z, w, d, high, 0, angle)); const seed = ++built;
+        for (const s of [1, -1]) DRESS.push(() => stand(window.PVP_BUNKER.sandbags(w, d, high - from, seed), s * x, from, s * z, angle + (s < 0 ? Math.PI : 0))); };
       // the middle of the valley: a broken checkpoint either side of the road
-      for (const [x, z, w, d] of [[-13, 7, 7, 1.2], [14, 16, 1.2, 8], [-9, 24, 4, 3], [19, -2, 5, 1.2]]) K.b(x, z, w, d, top(x, z, w, d) + 2.1);
+      for (const [x, z, w, d] of [[-13, 7, 7, 1.2], [14, 16, 1.2, 8], [-9, 24, 4, 3], [19, -2, 5, 1.2]]) bags(x, z, w, d, top(x, z, w, d) + 2.1);
       K.poi('Middle of the valley', 6, 6, 0); claim(0, 0, 26);
       // a flag on each of the great summits, to climb for
       for (const [x, z] of [[-138, 58], [142, 128]]) { let bx = x, bz = z; for (let dx = -20; dx <= 20; dx += 4) for (let dz = -20; dz <= 20; dz += 4) if (ground(x + dx, z + dz) > ground(bx, bz)) { bx = x + dx; bz = z + dz; }
         K.flag(bx, bz, ground(bx, bz), 0x2f6dff); K.flag(-bx, -bz, ground(-bx, -bz), 0xe0343c); K.poi('Summit', bx, bz, ground(bx, bz)); }
-      // villages: a ring of walk-through houses round a square, with cover in the lanes. Three, and their twins across the map
+      // villages: a ring of walk-through bunkers round a square, with sandbags in the lanes. Three, and their twins across the map
       const village = (cx, cz, name) => {
         const houses = [[-16, -12, 9, 8], [0, -17, 10, 7], [17, -11, 8, 9], [-18, 8, 8, 10], [18, 10, 10, 8], [-2, 17, 9, 8]];
         houses.forEach(([dx, dz, w, d], i) => {
           const doors = ['NSEW', 'EW', 'NS', 'SW', 'NE', 'NSE'][i % 6];
-          K.room(cx + dx, cz + dz, w, d, { h: i % 3 === 1 ? 7 : 4.5, doors });
-          if (i % 3 === 1) K.look(cx + dx, cz + dz, w + 1, d + 1, 8.4, 7.4);                                  // a taller house (its roof is a look, not a floor)
+          bunker(cx + dx, cz + dz, w, d, i % 3 === 1 ? 7 : 4.5, doors);
         });
-        for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = 5 + r() * 12; K.b(cx + Math.cos(a) * d, cz + Math.sin(a) * d, 1.6 + r() * 1.6, 1.4 + r() * 1.6, 1.2 + r() * 1.4); }
-        K.b(cx, cz, 3.2, 3.2, 1.0); K.look(cx, cz, 1, 1, 3.4, 1.0);                                           // the well
+        for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = 5 + r() * 12; bags(cx + Math.cos(a) * d, cz + Math.sin(a) * d, 1.6 + r() * 1.6, 1.4 + r() * 1.6, 1.2 + r() * 1.4, 0, 0); }
+        bags(cx, cz, 3.2, 3.2, 1.0, 0, 0);                                                                     // an emplacement in the square
         claim(cx, cz, 30); K.poi(name, cx, cz);
       };
       village(...sites.village[0], 'The village'); village(...sites.village[1], 'The river village'); village(...sites.village[2], 'The west village');
       // farms: a field of hay bales and a barn you can walk through, two of them
       const farm = (cx, cz, name) => {
-        K.room(cx, cz, 18, 11, { h: 6, doors: 'NS' }); K.look(cx, cz, 19, 12, 7.6, 6);
-        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = cx + 16 + j * 5, z = cz - 8 + i * 5; K.b(x, z, 2.6, 1.8, 1.5); K.look(x, z, 2.6, 1.8, 2.1, 1.5); }
+        bunker(cx, cz, 18, 11, 6, 'NS');
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = cx + 16 + j * 5, z = cz - 8 + i * 5; bags(x, z, 2.6, 1.8, 1.5, 0, 0); }
         for (let i = 0; i < 5; i++) K.b(cx - 14 + i * 3, cz + 9, 0.4, 0.4, 1.2);                              // fence posts
         claim(cx, cz, 26); K.poi(name, cx, cz);
       };
@@ -420,7 +437,7 @@
         taken.push([x, z, 5], [-x, -z, 5]); placed++;
       }
       // the camps beside the pads, so the first stretch has something to run between
-      for (const [x, z] of [[-26, 170], [28, 168], [-12, 150], [14, 148]]) K.b(x, z, 3 + r() * 2, 2.2, top(x, z, 4, 2.2) + 1.4 + r() * 0.8);
+      for (const [x, z] of [[-26, 170], [28, 168], [-12, 150], [14, 148]]) bags(x, z, 3 + r() * 2, 2.2, top(x, z, 4, 2.2) + 1.4 + r() * 0.8);
       K.poi('Home camp', 0, 190); K.poi('The road', roadX(100), 100);
     },
   });
