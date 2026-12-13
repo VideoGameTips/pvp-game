@@ -6587,7 +6587,7 @@ function rampFloorAt(x, z, feetY) {
     if (best === null || y > best.y) best = { y, over: Math.min(r.rise + 0.03, y + RAMP_SKIN), lip: r.rise - y <= (PLAYER_RADIUS + 0.35) * r.tan + 0.03 ? r.rise : null };
   }
   const T = MAP_TERRAIN[activeMapName];                                   // rolling ground (Vastlands): the smooth surface is a slope too, its hidden stair boxes are ignored like a ramp's
-  if (T) { const y = T(x, z); if (y > 0.02 && y - feetY <= 0.65 && feetY - y <= 0.45 && (best === null || y > best.y)) best = { y, over: y + RAMP_SKIN, lip: null }; }
+  if (T) { const y = T(x, z); if (y > 0.02 && feetY - y <= 0.45 && (best === null || y > best.y)) best = { y, over: y + RAMP_SKIN, lip: null }; }
   return best;
 }
 function rampOwns(slope, box) { return box.rampStair === true || box.max.y <= slope.over || (slope.lip !== null && Math.abs(box.max.y - slope.lip) < 0.03); }
@@ -6988,6 +6988,14 @@ const MAP_BOUNDS = {};
 // slide gain speed going down one, and a slide-jump launch you up one.
 const MAP_RAMPS = {};
 const MAP_TERRAIN = {};     // map -> (x, z) => ground height: rolling hills (public/vast-maps.js); its colliders are hidden 0.3 m stairs under the smooth surface
+// Where the straight line a->b first goes under the rolling ground, as a fraction of the way (Infinity: it never does).
+function terrainHit(ax, ay, az, bx, by, bz) {
+  const T = MAP_TERRAIN[activeMapName];
+  if (!T) return Infinity;
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5));
+  for (let i = 1; i <= n; i++) { const t = i / n; if (ay + (by - ay) * t < T(ax + (bx - ax) * t, az + (bz - az) * t) - 0.02) return t; }
+  return Infinity;
+}
 function registerRamp(mapName, r) {
   const len = Math.hypot(r.ux, r.uz) || 1;
   (MAP_RAMPS[mapName] ||= []).push({ ...r, ux: r.ux / len, uz: r.uz / len, tan: r.rise / r.run });
@@ -7045,7 +7053,7 @@ function rampSurfaceAt(r, x, z) {
   return Math.max(0, Math.min(r.rise, along * r.tan));
 }
 function botGroundYAt(x, z, fromY = 0, stepUp = 0.95, dropReach = 1.25) {
-  let ground = 0;
+  let ground = MAP_TERRAIN[activeMapName] ? MAP_TERRAIN[activeMapName](x, z) : 0;
   for (const r of MAP_RAMPS[activeMapName] || []) {
     const y = rampSurfaceAt(r, x, z);
     if (y == null) continue;
@@ -67058,7 +67066,7 @@ function updateMovement(dt, socialBlocked = false) {
     if (T && !_adminFly && playerYVel <= 0.01 && (!slamState || slamState.type === 'fall')) {
       const sfc = T(camera.position.x, camera.position.z);
       if (sfc > 0.02) { const want = sfc + (window._crouchEye || PLAYER_EYE_HEIGHT), gap = camera.position.y - want;
-        if (gap > 0 && gap < 0.6) { camera.position.y = want; slamState = null; playerYVel = 0; airTime = 0; } }
+        if (gap > 0 && gap < 1.2) { camera.position.y = want; slamState = null; playerYVel = 0; airTime = 0; } }
     } }
   // 📐 Stay on the slope. Ground height is looked up once a frame, from where you
   // were, so going down a ramp left you hanging in the air (a 50 m/s slide drops
@@ -84730,6 +84738,8 @@ const _wallHitPt   = new THREE.Vector3();
 function hasLineOfSight(x1, z1, x2, z2, y1 = 1.0, y2 = y1) {
   const dx = x2 - x1, dz = z2 - z1;
   if (dx === 0 && dz === 0) return true;
+  const T = MAP_TERRAIN[activeMapName];
+  if (T) { y1 = Math.max(y1, T(x1, z1) + 1.0); y2 = Math.max(y2, T(x2, z2) + 1.0); if (terrainHit(x1, y1, z1, x2, y2, z2) < 0.98) return false; }   // a hill in the way
   for (const box of wallColliders) {
     // Height counts: a roof above the line, a kerb below it, or low cover the line passes over, do not block it.
     if (box.min.y > Math.max(y1, y2) + 0.05 || box.max.y < Math.min(y1, y2) - 0.05) continue;
@@ -84787,6 +84797,7 @@ function sightNext(now, id) {
 function sightRayClear(from, to) {
   const distance = _sightDelta.copy(to).sub(from).length();
   if (distance < .00001) return !wallColliders.some(b => b.containsPoint(from));
+  if (terrainHit(from.x, from.y, from.z, to.x, to.y, to.z) < 0.995) return false;
   _sightRay.set(from, _sightDelta.divideScalar(distance));
   for (const box of wallColliders) {
     if (box.max.x < Math.min(from.x, to.x) || box.min.x > Math.max(from.x, to.x)
@@ -85555,6 +85566,13 @@ function updateBullets(dt) {
         // flew through the floor and out of the level, silently. Folding it
         // into the same wallHitPt the boxes use means marks, bounces and
         // explosions all come out of one path instead of three.
+        { const hT = terrainHit(px0, py0, pz0, _bpos.x, _bpos.y, _bpos.z);       // and so is a hillside
+          if (hT <= 1 && hT < wallHitT) {
+            wallHitT = hT; wallHitCollider = null; wallHit = true;
+            wallHitPt = new THREE.Vector3(px0 + tDx * hT, py0 + tDy * hT, pz0 + tDz * hT);
+            const T = MAP_TERRAIN[activeMapName];
+            wallHitNormal.set(T(wallHitPt.x - 1, wallHitPt.z) - T(wallHitPt.x + 1, wallHitPt.z), 2, T(wallHitPt.x, wallHitPt.z - 1) - T(wallHitPt.x, wallHitPt.z + 1)).normalize();
+          } }
         if (tDy < 0 && py0 > GROUND_PLANE_Y) {
           const gT = (py0 - GROUND_PLANE_Y) / (py0 - _bpos.y);
           if (gT >= 0 && gT <= 1 && gT < wallHitT && floorExistsAt(px0 + tDx * gT, pz0 + tDz * gT)) {
@@ -90625,6 +90643,14 @@ function sweepGrenadeContact(start, delta, radius) {
 function moveGrenadeWithCollision(g, dt) {
   const radius=Math.max(.06,Math.min(.35,g.itemRef?.bulletSize || .10));
   let remaining=Math.min(dt,.1);
+  const T=MAP_TERRAIN[activeMapName];
+  if(T){ const x=g.mesh.position.x,z=g.mesh.position.z,floor=T(x,z)+radius;
+    if(floor>radius+.02 && g.mesh.position.y<floor){                        // a grenade on a hillside: it bounces off the slope and rolls
+      g.mesh.position.y=floor; g.bounceCount=(g.bounceCount || 0)+1;
+      if(g.explodeOnImpact || (g.maxBounces && g.bounceCount>g.maxBounces))return true;
+      const n=new THREE.Vector3(T(x-1,z)-T(x+1,z),2,T(x,z-1)-T(x,z+1)).normalize(),v=new THREE.Vector3(g.velX,g.velY,g.velZ),into=v.dot(n);
+      if(into<0)v.addScaledVector(n,-1.38*into); v.multiplyScalar(.8); g.velX=v.x;g.velY=v.y;g.velZ=v.z;
+    } }
   for(let step=0;step<5 && remaining>1e-6;step++){
     const velocity=new THREE.Vector3(g.velX,g.velY,g.velZ),delta=velocity.clone().multiplyScalar(remaining);
     const contact=sweepGrenadeContact(g.mesh.position,delta,radius);

@@ -37,18 +37,135 @@
   };
   const group = () => MAP_GROUPS[ID];
   const decor = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.userData.themeDecor = true; m.userData.mapStatic = true; m.castShadow = true; group().add(m); return m; };
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const coneGeo = new THREE.ConeGeometry(2.6, 5.6, 7), coneGeo2 = new THREE.ConeGeometry(1.9, 4.4, 7), ballGeo = new THREE.IcosahedronGeometry(3, 0);
 
+  // ── the land: a mountain valley. A road winds down the middle of it, the mountains stand either side and go on past the edge of the map ──
+  const roadX = z => 30 * Math.sin(Math.PI * z / 110);                                                   // (odd in z, so the road is its own twin)
+  const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const OUT = 220, WX = HX + OUT, WZ = HZ + OUT, CELL = 4, NX = Math.round(2 * WX / CELL) + 1, NZ = Math.round(2 * WZ / CELL) + 1;
+  const hash = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = ss(0, 1, x - i), v = ss(0, 1, z - j);      // -1..1
+    return ((hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v) * 2 - 1; };
+  const fbm = (x, z) => noise(x, z) * 0.57 + noise(x * 2.13 + 31, z * 2.13 + 7) * 0.29 + noise(x * 4.4 + 5, z * 4.4 + 53) * 0.14;
+  // the named mountains: [x, z, height, radius]. Each has its twin across the map
+  const PEAKS = [[-138, 58, 66, 112], [142, 128, 56, 98], [128, -8, 46, 92], [-150, 185, 40, 80], [70, 70, 17, 48],
+    [-330, 90, 95, 180], [300, 230, 85, 170], [40, 390, 90, 185], [-260, 330, 75, 150], [330, -60, 70, 150]];
+  function makeLand() {
+    const grid = new Float32Array(NX * NZ), tmp = new Float32Array(NX * NZ), balls = new Float32Array(NX * NZ), r = seeded(4242);
+    const at = (a, i, j) => a[Math.max(0, Math.min(NZ - 1, j)) * NX + Math.max(0, Math.min(NX - 1, i))];
+    for (let b = 0; b < 520; b++) {                                                                        // half-spheres dropped everywhere...
+      const cx = (r() * 2 - 1) * WX, cz = (r() * 2 - 1) * WZ, rad = 14 + r() * 32, hgt = rad * (0.14 + r() * 0.26);
+      for (let j = Math.max(0, Math.floor((cz - rad + WZ) / CELL)); j <= Math.min(NZ - 1, Math.ceil((cz + rad + WZ) / CELL)); j++) for (let i = Math.max(0, Math.floor((cx - rad + WX) / CELL)); i <= Math.min(NX - 1, Math.ceil((cx + rad + WX) / CELL)); i++) {
+        const d = Math.hypot(i * CELL - WX - cx, j * CELL - WZ - cz); if (d >= rad) continue;
+        const h = Math.sqrt(1 - (d / rad) * (d / rad)) * hgt; if (h > balls[j * NX + i]) balls[j * NX + i] = h;
+      }
+    }
+    for (let pass = 0; pass < 3; pass++) {                                                                  // ...and a sheet pulled over them
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) tmp[j * NX + i] = (at(balls, i - 2, j) + at(balls, i - 1, j) + at(balls, i, j) + at(balls, i + 1, j) + at(balls, i + 2, j)) / 5;
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) balls[j * NX + i] = (at(tmp, i, j - 2) + at(tmp, i, j - 1) + at(tmp, i, j) + at(tmp, i, j + 1) + at(tmp, i, j + 2)) / 5;
+    }
+    const peaks = []; for (const [x, z, h, R] of PEAKS) peaks.push([x, z, h, R], [-x, -z, h, R]);
+    const raw = (x, z) => {
+      const wx = x + fbm(x / 46, z / 46) * 24, wz = z + fbm(x / 46 + 17, z / 46 + 9) * 24;                 // (bend the outlines, so no mountain is round)
+      const crag = 1 - Math.abs(fbm(x / 38 + 3, z / 38 + 11)) * 1.8;                                       // ridges and gullies down their sides
+      let m = 0;
+      for (const [px, pz, h, R] of peaks) { const d = Math.hypot(wx - px, wz - pz); if (d < R) { const v = h * Math.pow(1 - d / R, 1.15) * (0.82 + 0.3 * crag); m = Math.hypot(m, v); } }
+      return m + Math.max(0, fbm(x / 95, z / 95) + 0.3) * 17 + Math.max(0, fbm(x / 34 + 40, z / 34)) * 3;
+    };
+    const rw = new Float32Array(NX * NZ);
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = i * CELL - WX, z = j * CELL - WZ; rw[j * NX + i] = raw(x, z) + at(balls, i, j) * 0.8; }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const k = j * NX + i, x = i * CELL - WX, z = j * CELL - WZ, w = ss(-36, 36, z), h = rw[k] * w + rw[NX * NZ - 1 - k] * (1 - w);   // point-symmetric
+      const valley = 0.07 + 0.93 * ss(9, 82, Math.abs(x - roadX(z)));                                      // the valley floor the road runs along
+      const pads = 1 - (1 - ss(34, 70, Math.abs(x))) * ss(HZ - 72, HZ - 44, Math.abs(z)) * (1 - ss(HZ + 16, HZ + 50, Math.abs(z)));   // flat where the teams start
+      grid[k] = h * valley * pads;
+    }
+    const relax = passes => {                                                                               // shave off anything too steep to climb
+      for (let pass = 0; pass < passes; pass++) for (let q = 0; q < NX * NZ; q++) {
+        const k = pass % 2 ? NX * NZ - 1 - q : q, i = k % NX, j = (k / NX) | 0, lim = (Math.abs(i * CELL - WX) > HX || Math.abs(j * CELL - WZ) > HZ ? 1.15 : 0.82) * CELL;
+        const lo = Math.min(at(grid, i - 1, j), at(grid, i + 1, j), at(grid, i, j - 1), at(grid, i, j + 1)) + lim; if (grid[k] > lo) grid[k] = lo;
+      }
+    };
+    relax(24);
+    const ground = (x, z) => {                                                                             // the smooth surface (bilinear)
+      const fx = (x + WX) / CELL, fz = (z + WZ) / CELL; if (fx < 0 || fz < 0 || fx > NX - 1 || fz > NZ - 1) return 0;
+      const i = Math.min(NX - 2, Math.floor(fx)), j = Math.min(NZ - 2, Math.floor(fz)), u = fx - i, v = fz - j, k = j * NX + i;
+      return (grid[k] * (1 - u) + grid[k + 1] * u) * (1 - v) + (grid[k + NX] * (1 - u) + grid[k + NX + 1] * u) * v;
+    };
+    // then the buildings: each one looks over the finished land for the lowest ground, and only its own patch is levelled
+    const sites = {}, chosen = [];
+    const settle = (cx, cz, R) => { for (const sgn of [1, -1]) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const d = Math.hypot(i * CELL - WX - sgn * cx, j * CELL - WZ - sgn * cz); if (d < R + 30) grid[j * NX + i] *= ss(R, R + 30, d); } };
+    const pick = R => {
+      let best = null, low = 1e9;
+      for (let z = -(HZ - 46 - R); z <= HZ - 46 - R; z += 8) for (let x = -(HX - R - 8); x <= HX - R - 8; x += 8) {
+        if (Math.abs(x - roadX(z)) < R + 5 || Math.hypot(x, z) < R + 34) continue;
+        if (chosen.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + R + 30 || Math.hypot(c[0] + x, c[1] + z) < c[2] + R + 30) || Math.hypot(2 * x, 2 * z) < 2 * R + 30) continue;
+        let sum = ground(x, z); for (let a = 0; a < 8; a++) sum += ground(x + Math.cos(a * 0.785) * R, z + Math.sin(a * 0.785) * R) + ground(x + Math.cos(a * 0.785) * R * 0.5, z + Math.sin(a * 0.785) * R * 0.5);
+        const score = sum / 17 + hash(x, z) * 2.5; if (score < low) { low = score; best = [x, z]; }
+      }
+      chosen.push([best[0], best[1], R]); return best;
+    };
+    sites.village = [pick(30), pick(30), pick(30)]; sites.farm = [pick(32), pick(32)]; sites.lookout = [pick(15), pick(15)];
+    for (const [x, z, R] of chosen) settle(x, z, R);
+    relax(10);
+    for (let k = 0; k < NX * NZ; k++) tmp[k] = (grid[k] + grid[NX * NZ - 1 - k]) / 2; grid.set(tmp);
+    return { grid, ground, sites, at: (i, j) => at(grid, i, j) };
+  }
+  // what you see of it: the whole country in one mesh, coloured by what would be there (meadow, forest floor, bare rock, snow)
+  function drawLand(land) {
+    const pos = new Float32Array(NX * NZ * 3), col = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), idx = [];
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const MEADOW = [0.40, 0.55, 0.22], DRY = [0.55, 0.56, 0.28], FOREST = [0.23, 0.38, 0.18], ROCK = [0.47, 0.44, 0.40], DARK = [0.33, 0.31, 0.30], SNOW = [0.96, 0.97, 1.0];
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const k = j * NX + i, x = i * CELL - WX, z = j * CELL - WZ, y = land.grid[k];
+      const slope = Math.hypot(land.at(i + 1, j) - land.at(i - 1, j), land.at(i, j + 1) - land.at(i, j - 1)) / (2 * CELL), n = fbm(x / 27, z / 27), n2 = noise(x / 6, z / 6);
+      let c = mix(MEADOW, DRY, ss(-0.25, 0.45, n));
+      c = mix(c, FOREST, ss(5, 17, y + n * 16));
+      c = mix(c, ss(0, 1, n2 * 0.5 + 0.5) > 0.5 ? ROCK : DARK, Math.max(ss(0.66, 0.86, slope + n * 0.16), ss(34, 45, y + n * 9)));
+      c = mix(c, SNOW, ss(42, 50, y + n * 10) * (1 - 0.6 * ss(0.8, 1.05, slope)));
+      const sh = 1 + n2 * 0.07;
+      pos.set([x, y + 0.012, z], k * 3); col.set([c[0] * sh, c[1] * sh, c[2] * sh], k * 3); uv.set([x / 9, z / 9], k * 2);
+    }
+    for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const tex = surface('#e6e6e6', [[2600, ['rgba(0,0,0,.14)', 'rgba(255,255,255,.35)', 'rgba(0,0,0,.08)'], 3], [220, ['rgba(0,0,0,.14)'], 6]], 17);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, vertexColors: true })); mesh.userData.themeDecor = true; mesh.userData.mapStatic = true; mesh.receiveShadow = true; group().add(mesh);
+  }
+  // a strip laid on the land along the road
+  function ribbon(land, offset, width, lift, z0, z1, color) {
+    const pos = [], idx = [], n = Math.max(1, Math.round((z1 - z0) / 2));
+    for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n, x = roadX(z) + offset; for (const s of [-1, 1]) { const px = x + s * width / 2; pos.push(px, land.ground(px, z) + lift, z); } }
+    for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color })); mesh.userData.themeDecor = true; mesh.userData.mapStatic = true; mesh.receiveShadow = true; group().add(mesh);
+  }
+  // the woods beyond the edge of the map: thousands of pines on the far slopes, only to be looked at
+  function farWoods(land) {
+    const r = seeded(91), spots = [];
+    for (let i = 0; i < 60000 && spots.length < 7000; i++) {
+      const x = (r() * 2 - 1) * (WX - 6), z = (r() * 2 - 1) * (WZ - 6);
+      if (Math.abs(x) < HX + 2 && Math.abs(z) < HZ + 2) continue;
+      const y = land.ground(x, z); if (y > 40 || y < 1 || noise(x / 55, z / 55) < -0.35) continue;
+      spots.push([x, y, z, 0.7 + r() * 0.9]);
+    }
+    const geo = new THREE.ConeGeometry(2.4, 8, 6), mesh = new THREE.InstancedMesh(geo, mats().leaf, spots.length), o = new THREE.Object3D();
+    spots.forEach(([x, y, z, k], i) => { o.position.set(x, y + 3.4 * k, z); o.scale.setScalar(k); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
+    mesh.userData.themeDecor = true; mesh.frustumCulled = false; group().add(mesh);
+  }
+
+  const WALL = 130;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn
   map(ID, {
-    name: 'Vastlands', big: true, spawn: 12, screenZ: 198, screenW: 34, outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], wall: 9, sky: 0x86b6ea, zen: 0x4a82cc, music: 'forge',
-    fog: [220, 760], fx: [], snd: { wind: 0.1 },
-    desc: 'Vastlands: a huge open country, nearly a minute of running from one end to the other. A road, a hill in the middle, villages, farms, woods and lookouts. Large: 5v5 and 10v10.',
-    light: () => { mapAmbient.intensity = 0.7; mapSkyFill.intensity = 0.75; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.35; sun.color.setHex(0xfff0d4); },
-    skin: g => {                                                                                          // the ground its own grass, everything solid in stone, wood or rock
+    name: 'Vastlands', big: true, spawn: 12, screenZ: 198, screenW: 34, outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], wall: WALL, sky: 0x86b6ea, zen: 0x4a82cc, music: 'forge',
+    fog: [260, 1050], fx: [], snd: { wind: 0.14 },
+    desc: 'Vastlands: a mountain valley so long it takes nearly a minute to run. A winding road, peaks you can climb, villages, farms, woods and lookouts. Large: 5v5 and 10v10.',
+    light: () => { mapAmbient.intensity = 0.55; mapSkyFill.intensity = 0.6; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
+    skin: g => {                                                                                           // everything solid in stone, wood or rock; the floor and the edge walls are not drawn (the land is)
       const m = mats();
       for (const o of g.children) {
-        if (!o.isMesh || !o.visible || o.userData.themeDecor) continue;
-        if (o.userData.floor) { o.material = m.grass; continue; }
+        if (!o.isMesh || o.userData.themeDecor) continue;
+        if (o.userData.floor || (o.geometry.parameters && o.geometry.parameters.height === WALL)) { o.visible = false; continue; }
+        if (!o.visible) continue;
         retile(o); o.material = o.userData.mat || m.stone;
       }
     },
@@ -57,106 +174,19 @@
       const free = (x, z, rad) => !taken.some(t => Math.hypot(t[0] - x, t[1] - z) < t[2] + rad);
       const claim = (x, z, rad) => { taken.push([x, z, rad]); taken.push([-x, -z, rad]); };
       const inPad = (x, z) => Math.abs(z) > HZ - 36 && Math.abs(x) < 30;                                  // the pads and their screens stay clear
-      // the road from end to end (looks only), with a dashed line
-      K.paint(0, 0.025, 0, 8, 0.05, 2 * HZ - 2, 0x5b5e64);
-      for (let z = -HZ + 12; z < HZ - 8; z += 14) K.paint(0, 0.06, z, 0.3, 0.04, 6, 0xe8e4d0);
-      // the great hill in the heart of it: three terraces of stone with a ramp up each side
-      K.one(0, 0, 46, 46, 1.4); K.one(0, 0, 32, 32, 2.8); K.one(0, 0, 18, 18, 4.5);
-      K.steps(-3, 31, 'S', 0, 1.4, 8, 6); K.steps(31, -3, 'W', 0, 1.4, 8, 6);                              // a stair up each terrace, on two sides (and the twins on the others)
-      K.steps(-3, 23, 'S', 1.4, 2.8, 7, 5); K.steps(23, -3, 'W', 1.4, 2.8, 7, 5);
-      K.steps(-3, 16, 'S', 2.8, 4.5, 7, 4); K.steps(16, -3, 'W', 2.8, 4.5, 7, 4);
-      K.look(0, 0, 8, 8, 7.2, 4.5);
-      K.poi('The hill', 0, 0, 4.5); claim(0, 0, 36);
-      // the ground: low rolling hills with no pattern. Half-spheres are dropped everywhere, then a sheet is pulled over them (blurred smooth), flattened where there are
-      // buildings and the road, and kept gentle enough to walk. What you see is smooth; what bullets, bots and grenades touch is 0.3 m stairs under it (Vastlands' only
-      // trick: MAP_TERRAIN in game.js gives the player the smooth surface on top). Point-symmetric like everything else.
-      const CELL = 3, NX = Math.round(2 * HX / CELL) + 1, NZ = Math.round(2 * HZ / CELL) + 1;
-      const sites = {}, grid = new Float32Array(NX * NZ), at = (i, j) => grid[Math.max(0, Math.min(NZ - 1, j)) * NX + Math.max(0, Math.min(NX - 1, i))];
-      {
-        for (let b = 0; b < 300; b++) {                                                                    // the half-spheres
-          const cx = (r() * 2 - 1) * HX, cz = (r() * 2 - 1) * HZ, rad = 18 + r() * 44, hgt = rad * (0.16 + r() * 0.3);
-          for (let j = Math.max(0, Math.floor((cz - rad + HZ) / CELL)); j <= Math.min(NZ - 1, Math.ceil((cz + rad + HZ) / CELL)); j++) for (let i = Math.max(0, Math.floor((cx - rad + HX) / CELL)); i <= Math.min(NX - 1, Math.ceil((cx + rad + HX) / CELL)); i++) {
-            const d = Math.hypot(i * CELL - HX - cx, j * CELL - HZ - cz); if (d >= rad) continue;
-            const h = Math.sqrt(1 - (d / rad) * (d / rad)) * hgt; if (h > grid[j * NX + i]) grid[j * NX + i] = h;
-          }
-        }
-        let tmp = new Float32Array(NX * NZ);
-        for (let pass = 0; pass < 5; pass++) {                                                               // the sheet: blur it until the balls are gone
-          for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { let t = 0; for (let k = -2; k <= 2; k++) t += at(i + k, j); tmp[j * NX + i] = t / 5; }
-          for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { let t = 0; for (let k = -2; k <= 2; k++) t += tmp[Math.max(0, Math.min(NZ - 1, j + k)) * NX + i]; grid[j * NX + i] = t / 5; }
-        }
-        const flats = [[0, 0, 48, 66]];                                                                      // (the great stepped hill in the middle is built on level ground; everything else settles into the land)
-        const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-        const mask = (x, z) => { let m = ss(10, 30, Math.abs(x)) * (1 - ss(HZ - 76, HZ - 50, Math.abs(z)));   // flat along the road and at the ends
-          for (const [fx, fz, a, b] of flats) { const d = Math.min(Math.hypot(x - fx, z - fz), Math.hypot(x + fx, z + fz)); m *= ss(a, b, d); } return m; };
-        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, x = i * CELL - HX, z = j * CELL - HZ; grid[k] *= mask(x, z); }
-        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * NX + i, b = (NZ - 1 - j) * NX + (NX - 1 - i); tmp[a] = (grid[a] + grid[b]) / 2; }   // point-symmetric
-        grid.set(tmp);
-        { const sorted = Float32Array.from(grid).sort(), sea = sorted[Math.floor(sorted.length * 0.48)];       // the valleys: everything below the 48th percentile goes down to the level floor, so there is room to build
-          for (let k = 0; k < grid.length; k++) grid[k] = Math.max(0, grid[k] - sea); }
-        let top = 0; for (let k = 0; k < grid.length; k++) top = Math.max(top, grid[k]);
-        for (let k = 0; k < grid.length; k++) grid[k] *= 6.5 / Math.max(top, 1e-6);                            // the tallest swell is about 6.5 m
-        const lim = 0.1 * CELL;                                                                              // and nowhere steeper than 1 in 10: the steep parts are shaved down, so the hills stay and the cliffs go
-        for (let pass = 0; pass < 80; pass++) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, lo = Math.min(at(i - 1, j), at(i + 1, j), at(i, j - 1), at(i, j + 1)) + lim; if (grid[k] > lo) grid[k] = lo; }
-        for (let pass = 0; pass < 2; pass++) { for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { tmp[j * NX + i] = (at(i - 1, j) + 2 * at(i, j) + at(i + 1, j)) / 4; } for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) grid[j * NX + i] = (tmp[Math.max(0, j - 1) * NX + i] + 2 * tmp[j * NX + i] + tmp[Math.min(NZ - 1, j + 1) * NX + i]) / 4; }
-        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const q = j * NX + i, w = (NZ - 1 - j) * NX + (NX - 1 - i); tmp[q] = (grid[q] + grid[w]) / 2; } grid.set(tmp);   // (the shaving ran one way: even it out again)
-        let steep = 0; for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const k = j * NX + i; steep = Math.max(steep, Math.abs(grid[k + 1] - grid[k]) / CELL, Math.abs(grid[k + NX] - grid[k]) / CELL); }
-        if (steep > 0.11) for (let k = 0; k < grid.length; k++) grid[k] *= 0.11 / steep;
-        // then the buildings: each village, farm, lookout and ridge looks for the flattest low ground the hills left (the half-spheres leave valleys), and only its own
-        // patch is levelled and blended back into the land
-        const ss2 = (lo, hi, v) => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
-        const flatMax = R => { const rc = Math.ceil(R / CELL), o = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { let mx = 0; for (let dj = -rc; dj <= rc; dj++) for (let di = -rc; di <= rc; di++) if (di * di + dj * dj <= rc * rc) mx = Math.max(mx, at(i + di, j + dj)); o[j * NX + i] = mx; } return o; };
-        const chosen = [], SPACE = 78;
-        const settle = (x, z, R) => { for (const sgn of [1, -1]) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const d = Math.hypot(i * CELL - HX - sgn * x, j * CELL - HZ - sgn * z); if (d < R + 18) grid[j * NX + i] *= ss2(R, R + 18, d); } };
-        const pick = (R, fallback) => {
-          for (const tol of [0.4, 0.8, 1.6]) {
-            const fm = flatMax(R), cand = [];
-            for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = i * CELL - HX, z = j * CELL - HZ;
-              if (fm[j * NX + i] > tol || Math.abs(x) < R + 8 || Math.abs(x) > HX - R - 6 || Math.abs(z) > HZ - 42 - R || Math.hypot(x, z) < R + 74) continue;
-              if (chosen.some(c => Math.hypot(c[0] - x, c[1] - z) < SPACE || Math.hypot(c[0] + x, c[1] + z) < SPACE) || Math.hypot(2 * x, 2 * z) < SPACE) continue; cand.push([x, z]); }
-            if (cand.length) { const c = cand[Math.floor(r() * cand.length)]; chosen.push(c); settle(c[0], c[1], R); return c; }
-          }
-          chosen.push(fallback); settle(fallback[0], fallback[1], R); return fallback;
-        };
-        sites.village = [pick(30, [-95, 85]), pick(30, [105, 150]), pick(30, [-120, -25])];
-        sites.farm = [pick(34, [76, 40]), pick(34, [-59, 175])];
-        sites.lookout = [pick(16, [35, 110]), pick(16, [-45, 20])];
-        sites.ridge = [pick(34, [-125, 57]), pick(34, [-50, 122]), pick(34, [37, -72])];
-        for (let pass = 0; pass < 40; pass++) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, lo = Math.min(at(i - 1, j), at(i + 1, j), at(i, j - 1), at(i, j + 1)) + lim; if (grid[k] > lo) grid[k] = lo; }
-        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const q = j * NX + i, w = (NZ - 1 - j) * NX + (NX - 1 - i); tmp[q] = (grid[q] + grid[w]) / 2; } grid.set(tmp);
-      }
-      const ground = (x, z) => {                                                                            // the smooth surface (bilinear)
-        const fx = (x + HX) / CELL, fz = (z + HZ) / CELL; if (fx < 0 || fz < 0 || fx > NX - 1 || fz > NZ - 1) return 0;
-        const i = Math.min(NX - 2, Math.floor(fx)), j = Math.min(NZ - 2, Math.floor(fz)), u = fx - i, v = fz - j;
-        return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
-      };
-      MAP_TERRAIN[ID] = ground;
-      MAP_TERRAIN[ID].sites = sites;
-      {                                                                                                     // what you see: one mesh, triangles only where there is a hill
-        const pos = [], col = [], uv = [], idx = [], used = new Int32Array(NX * NZ).fill(-1);
-        const vert = (i, j) => { const k = j * NX + i; if (used[k] >= 0) return used[k]; const x = i * CELL - HX, z = j * CELL - HZ, y = grid[k] + 0.012;
-          const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * CELL), gz = (at(i, j + 1) - at(i, j - 1)) / (2 * CELL), slope = Math.hypot(gx, gz);
-          const t = Math.min(1, y / 5), rock = Math.max(0, Math.min(1, (slope - 0.05) / 0.05)), shade = 0.82 + t * 0.3 + ((i * 7 + j * 13) % 5) * 0.012;
-          col.push(Math.min(1.2, shade + rock * 0.12), Math.min(1.2, shade - rock * 0.05), Math.min(1.2, shade - rock * 0.22)); pos.push(x, y, z); uv.push(x / 4, z / 4); return (used[k] = pos.length / 3 - 1); };
-        for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
-          if (Math.max(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) < 0.03) continue;
-          const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1); idx.push(a, c, b, b, c, d);
-        }
-        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-        const hillMat = new THREE.MeshLambertMaterial({ map: m.hill.map, vertexColors: true });
-        const mesh = new THREE.Mesh(geo, hillMat); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
-      }
-      {                                                                                                     // what bullets, bots and grenades touch: 0.3 m stairs, 6 m wide, never above the surface
-        const unit = new THREE.BoxGeometry(1, 1, 1), list = MAP_COLLIDERS[ID], STEP = 0.3; let boxes = 0;
-        for (let j = 0; j < NZ - 2; j += 2) { let run = null;
-          for (let i = 0; i <= NX - 2; i += 2) {
-            let top = 0; if (i < NX - 2) top = Math.floor(Math.min(at(i, j), at(i + 2, j), at(i, j + 2), at(i + 2, j + 2)) / STEP) * STEP;
-            if (run && run.top === top && i < NX - 2) continue;
-            if (run && run.top > 0.2) { const w = (i - run.i) * CELL, mm = new THREE.Mesh(unit); mm.scale.set(w, run.top, 2 * CELL); mm.position.set(run.i * CELL - HX + w / 2, run.top / 2, j * CELL - HZ + CELL); pushMeshColliders(list, mm); boxes++; }
-            run = { i, top };
-          } }
-        MAP_TERRAIN[ID].boxes = boxes;
-      }
+      const onRoad = (x, z, pad) => Math.abs(x - roadX(z)) < pad;
+      const land = makeLand(), ground = land.ground, sites = land.sites;
+      MAP_TERRAIN[ID] = ground; MAP_TERRAIN[ID].sites = sites;
+      drawLand(land); farWoods(land);
+      ribbon(land, 0, 8, 0.14, -HZ + 1, HZ - 1, 0x55585e);
+      for (let z = -HZ + 12; z < HZ - 8; z += 14) ribbon(land, 0, 0.3, 0.2, z, z + 6, 0xe8e4d0);
+      const top = (x, z, w, d) => Math.max(ground(x, z), ground(x - w / 2, z - d / 2), ground(x + w / 2, z - d / 2), ground(x - w / 2, z + d / 2), ground(x + w / 2, z + d / 2));
+      // the middle of the valley: a broken checkpoint either side of the road
+      for (const [x, z, w, d] of [[-13, 7, 7, 1.2], [14, 16, 1.2, 8], [-9, 24, 4, 3], [19, -2, 5, 1.2]]) K.b(x, z, w, d, top(x, z, w, d) + 2.1);
+      K.poi('Middle of the valley', 6, 6, 0); claim(0, 0, 26);
+      // a flag on each of the great summits, to climb for
+      for (const [x, z] of [[-138, 58], [142, 128]]) { let bx = x, bz = z; for (let dx = -20; dx <= 20; dx += 4) for (let dz = -20; dz <= 20; dz += 4) if (ground(x + dx, z + dz) > ground(bx, bz)) { bx = x + dx; bz = z + dz; }
+        K.flag(bx, bz, ground(bx, bz), 0x2f6dff); K.flag(-bx, -bz, ground(-bx, -bz), 0xe0343c); K.poi('Summit', bx, bz, ground(bx, bz)); }
       // villages: a ring of walk-through houses round a square, with cover in the lanes. Three, and their twins across the map
       const village = (cx, cz, name) => {
         const houses = [[-16, -12, 9, 8], [0, -17, 10, 7], [17, -11, 8, 9], [-18, 8, 8, 10], [18, 10, 10, 8], [-2, 17, 9, 8]];
@@ -181,36 +211,39 @@
       // lookouts: a platform on legs with a stair up, to see down the road from
       const lookout = (x, z, name) => { K.deck(x, z, 7, 7, 6); for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.b(x + sx * 3, z + sz * 3, 0.7, 0.7, 5.6); K.steps(x + 5, z - 3, 'N', 0, 6, 12, 2.6); K.b(x, z - 3.3, 7, 0.5, 7.2, 6); claim(x, z, 14); K.poi(name, x, z, 6); };
       lookout(...sites.lookout[0], 'The lookout'); lookout(...sites.lookout[1], 'The far lookout');
-      // the stone ridge: a long broken wall to fight along, in three runs with gaps
-      for (const [x0, z0, x1, z1] of [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]].map(([, , ,], i) => { const [cx, cz] = sites.ridge[i], [hx, hz] = [[25, 12.5], [20, 2.5], [17.5, -12.5]][i]; return [cx - hx, cz - hz, cx + hx, cz + hz]; })) {
-        const n = 6; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 0.7) / n, ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
-          const len = Math.hypot(bx - ax, bz - az); K.b((ax + bx) / 2, (az + bz) / 2, len, 1.6, 2.4 + (i % 3) * 0.2, 0, -Math.atan2(bz - az, bx - ax)); }
-        claim((x0 + x1) / 2, (z0 + z1) / 2, 40);
+      // stone walls on the lower slopes: long, broken, following the land
+      for (const [x0, z0, x1, z1] of [[-92, 36, -58, 62], [52, 112, 92, 104], [44, -46, 74, -78]]) {
+        const n = 8; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 0.7) / n, ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
+          if (!free((ax + bx) / 2, (az + bz) / 2, 3)) continue;
+          K.b((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az), 1.6, Math.max(ground(ax, az), ground(bx, bz)) + 2.2, 0, -Math.atan2(bz - az, bx - ax)); }
+        claim((x0 + x1) / 2, (z0 + z1) / 2, 26);
       }
       // woods: trunks you can hide behind, with a crown above that is only a look. Clumps of them over the whole country
       const wood = (cx, cz, rad, count) => {
         for (let i = 0; i < count; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-          if (inPad(x, z) || Math.abs(x) > HX - 6 || Math.abs(z) > HZ - 8 || !free(x, z, 3) || Math.abs(x) < 6) continue;
+          if (inPad(x, z) || Math.abs(x) > HX - 6 || Math.abs(z) > HZ - 8 || !free(x, z, 3) || onRoad(x, z, 8) || ground(x, z) > 36) continue;
           const gy = ground(x, z), h = 6 + r() * 4; K.b(x, z, 1.1, 1.1, gy + h);
           for (const [px, pz, s] of [[x, z, 1], [-x, -z, -1]]) { const k = 0.8 + r() * 0.6;
             const c1 = decor(coneGeo, r() < 0.5 ? m.leaf : m.leaf2, px, gy + h + 1.2, pz); c1.scale.setScalar(k); const c2 = decor(coneGeo2, m.leaf2, px, gy + h + 4.2 * k, pz); c2.scale.setScalar(k); }
           taken.push([x, z, 2.4], [-x, -z, 2.4]); }
       };
-      for (const [x, z, rad] of [[-150, 150, 20], [45, 190, 16], [150, 70, 22], [-35, 115, 16], [110, -45, 20], [-155, -85, 18], [30, -125, 18], [160, 190, 16]]) wood(x, z, rad, 24);
+      for (const [x, z, rad] of [[-110, 110, 24], [62, 185, 18], [105, 60, 24], [-70, 150, 18], [170, -55, 22], [-90, -20, 20], [45, -130, 20], [160, 190, 18], [-175, 20, 20], [95, 165, 22]]) wood(x, z, rad, 26);
       // boulders and low cover scattered over the open ground, so no run across it is free
       for (let i = 0, placed = 0; i < 900 && placed < 110; i++) {
         const x = (r() - 0.5) * 2 * (HX - 12), z = (r() * 2 - 1) * (HZ - 10);
-        if (inPad(x, z) || Math.abs(x) < 7 || !free(x, z, 9)) continue;
+        if (inPad(x, z) || onRoad(x, z, 7) || !free(x, z, 9)) continue;
         const kind = r(), w = 2 + r() * 3.4, d = 2 + r() * 3.2, h = kind < 0.6 ? 1.2 + r() * 0.5 : 2.2 + r() * 1.2;
-        const gy = ground(x, z); K.b(x, z, w, d, gy + h, 0, r() * 3.14); if (kind > 0.8) K.look(x + 0.2, z, w * 0.6, d * 0.6, gy + h + 1.1, gy + h, 0, 0.1);
+        const gy = top(x, z, w, d), had = group().children.length; K.b(x, z, w, d, gy + h, 0, r() * 3.14); for (const o of group().children.slice(had)) o.visible = false;   // the box is what you touch; a rock is what you see
+        const ry = h * 0.65 + (gy - ground(x, z)) * 0.5, turn = r() * 6.28;
+        for (const s of [1, -1]) decor(rockGeo, m.rock, s * x, gy + h - ry, s * z, turn).scale.set(w * 0.66, ry * 1.12, d * 0.66); if (kind > 0.8) K.look(x + 0.2, z, w * 0.6, d * 0.6, gy + h + 1.1, gy + h, 0, 0.1);
         taken.push([x, z, 5], [-x, -z, 5]); placed++;
       }
       // the camps beside the pads, so the first stretch has something to run between
-      for (const [x, z] of [[-26, 170], [28, 168], [-12, 150], [14, 148]]) K.b(x, z, 3 + r() * 2, 2.2, 1.4 + r() * 0.8);
-      K.poi('Home camp', 0, 190); K.poi('The road', 4, 100); K.poi('Middle of the map', 6, 6, 0);
+      for (const [x, z] of [[-26, 170], [28, 168], [-12, 150], [14, 148]]) K.b(x, z, 3 + r() * 2, 2.2, top(x, z, 4, 2.2) + 1.4 + r() * 0.8);
+      K.poi('Home camp', 0, 190); K.poi('The road', roadX(100), 100);
     },
   });
   const g = group();
-  g.userData.viewFar = 720;                                                                                // the camera sees across all of it
+  g.userData.viewFar = 1100;                                                                                // the camera sees across all of it
   g.userData.vast = true;
 })();

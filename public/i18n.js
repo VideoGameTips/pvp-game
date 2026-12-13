@@ -291,7 +291,7 @@
     'Fortress: a dark stone stronghold with a high keep, open ravines, lower bridges and bastion routes.': 'Fortress：暗色石堡，高耸主楼、开阔深谷、低层桥梁与棱堡路线。',
     'Legion: sunlit Roman ruins with a central rotunda, colonnades, rooftop flanks and open ground routes.': 'Legion：阳光下的罗马遗迹，中央圆厅、柱廊、屋顶侧翼与开阔地面路线。',
     'Aftermath: a ruined city. Two broken streets, gutted buildings with upper floors, a collapsed overpass, wrecks, barriers and rubble. Large: 5v5 and 10v10.': 'Aftermath：废墟之城。两条残破的街道、可登上楼层的废弃楼房、坍塌的高架桥、报废车辆、路障与瓦砾。大型地图：5v5 与 10v10。',
-    'Vastlands: a huge open country, nearly a minute of running from one end to the other. A road, a hill in the middle, villages, farms, woods and lookouts. Large: 5v5 and 10v10.': 'Vastlands：一片超大的开阔原野，从一头跑到另一头要将近一分钟。有公路、中央的山丘、村庄、农场、树林和瞭望台。大型：5v5 和 10v10。',
+    'Vastlands: a mountain valley so long it takes nearly a minute to run. A winding road, peaks you can climb, villages, farms, woods and lookouts. Large: 5v5 and 10v10.': 'Vastlands：一条超长的山谷，从一头跑到另一头要将近一分钟。有蜿蜒的公路、可以爬上去的高峰、村庄、农场、树林和瞭望台。大型：5v5 和 10v10。',
     'Infinity: a structure adrift in space. A portal core inside an eight-sided ring, four arms, curved flanking walkways and bridges above the middle. Large: 5v5 and 10v10. A fall is instant death.': 'Infinity：漂浮在太空中的结构。八边形环道中央是传送门核心，四条长臂、弧形侧翼走道和中央上方的天桥。大型地图：5v5 与 10v10。掉下去立即死亡。',
     'Alpha: an open, balanced training ground. A raised gatehouse at each end, side platforms with underpasses, ramps everywhere and a high ground in the middle.': 'Alpha：开阔均衡的训练场。两端各有一座高台门楼，两侧平台下可穿行，坡道众多，中央是制高点。',
     'Big Alpha: the training ground extended for big teams. Wide flanks, two platforms down each side, a raised centre with four ramps, and cover in every lane.': 'Big Alpha：为大队伍扩建的训练场。侧翼宽阔，两侧各有两座平台，中央高台四面有坡道，每条路线都有掩体。',
