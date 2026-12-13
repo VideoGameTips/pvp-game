@@ -61,6 +61,7 @@ FILES+=(hex-pillars.js)   # Gridlocked
 FILES+=(core-maps.js)   # Foundry + Skydock
 FILES+=(story-maps.js)   # Aftermath + Infinity
 FILES+=(vast-maps.js)   # Vastlands
+FILES+=(koth-crowd.js)   # King of the Hill: cheap far bots
 FILES+=(trowel-wall.js)
 FILES+=(slope-builds.js)
 FILES+=(vehicle-models.js emplacement-models.js artillery-cannon.js vehicles.js)   # drivable vehicles and manned guns

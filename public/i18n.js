@@ -221,7 +221,7 @@
     'D-DAY': '诺曼底', 'Defend the hill · 3 waves': '守住山头 · 3 波',
     'SHOOTING RANGE': '靶场', 'Practice · No enemies': '练枪 · 没有敌人',
     '🔷 THE NEXUS': '🔷 枢纽大厅', 'Home lobby · three floors · no damage': '主大厅 · 三层 · 不计伤害',
-    '👑 KING OF THE HILL': '👑 山丘之王', '10 players · 3 lives · vehicles · last alive wins': '10 名玩家 · 3 条命 · 有载具 · 活到最后的赢',
+    '👑 KING OF THE HILL': '👑 山丘之王', '100 players · 3 lives · vehicles · last alive wins': '100 名玩家 · 3 条命 · 有载具 · 活到最后的赢',
     '🎮 ARCADE MODES': '🎮 街机模式',
     '🔫 GUN GAME': '🔫 枪王之路', 'Each kill upgrades weapon · knife wins': '每杀一人换一把枪 · 最后用刀收尾',
     '🎯 ONE IN THE CHAMBER': '🎯 一发入魂', '1 bullet · 1 shot kill · melee fallback': '1 颗子弹 · 一枪毙命 · 没子弹就近战',

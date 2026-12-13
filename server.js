@@ -164,7 +164,7 @@ const FFA_LEGEND_WINS = 5000;
 const FFA_MODES = new Set(['ffa5', 'ffa15']);
 const FRIENDLY_FIRE_FREE_FOR_ALL_MODES = new Set([
   'ffa5', 'ffa15', 'gungame', 'oitc', 'juggernaut', 'infection', 'sniper_only', 'speedrun', 'piefight',
-  'dice_duel', 'roulette', 'rocket_rumble', 'zombies',
+  'dice_duel', 'roulette', 'rocket_rumble', 'zombies', 'koth',
 ]);
 const FFA_WIN_MIN_MS = 30000;
 // 🧟 Skins that only the Zombie Tower gives out: the first time an account calls for the way out. Mirrors
@@ -2444,7 +2444,7 @@ const MODE_TEAM_SIZES = {
   'm4_tower': { ally: 5, enemy: 5 },
   'ffa5':  { ally: 1, enemy: 5 },
   'ffa15': { ally: 1, enemy: 15 },
-  'koth':  { ally: 1, enemy: 9 },
+  'koth':  { ally: 1, enemy: 99 },   // 100 fighters
   // 🎮 Arcade
   'gungame':     { ally: 1, enemy: 7 },
   'oitc':        { ally: 1, enemy: 5 },

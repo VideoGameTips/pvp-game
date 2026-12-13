@@ -1744,7 +1744,7 @@ const GAME_MODE_CONFIGS = {
   // out and organize their own 1v1s instead of jumping straight into a map.
   'lobby13':    { type: 'lobby',      allies: 0, enemies: 0 },
   // King of the Hill / Battle Royale: massive map, 10 players FFA, 3 lives each, last alive wins
-  'koth':       { type: 'br',         allies: 0, enemies: 9, livesPerPlayer: 3, mapSize: 250 },
+  'koth':       { type: 'br',         allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440 },   // 100 fighters across Vastlands' middle valley
   // 🎮 ARCADE MODES — fast & gimmicky FFA variants
   'gungame':    { type: 'arcade', subtype: 'gungame',  allies: 0, enemies: 7, timeLimit: 300, arcade: true },
   'oitc':       { type: 'arcade', subtype: 'oitc',     allies: 0, enemies: 5, timeLimit: 240, arcade: true }, // One in the Chamber
@@ -82796,6 +82796,7 @@ function syncBotMesh(bot, opts = {}) {
 function ragdollDeath(id, weaponId) {
   const m = remoteMeshes[id];
   if (m && m._finisher && performance.now() < m._finisher.until) return true;
+  if (match?.type === 'br' && id !== myId && m && m.position.distanceTo(camera.position) > 40) { m.visible = false; return true; }   // 👑 too far to see it fall
   return window.PVP_RAGDOLL?.death(id, weaponId);
 }
 function dropBody(id) {
@@ -90186,7 +90187,7 @@ socket.on('playerRespawned', p => {
   const exposure=_radVisual.get(p.id);if(exposure)exposure.until=0;
   if (p.autoRespawn && match?.type === 'campaign' && resolveBot(p.id)?.campaignActor) return;
   // Elim modes (1v1, 2v2, 3v3): bots stay dead until the round ends. Ignore server auto-respawns.
-  if (p.autoRespawn && p.isBot && (match?.type === 'elim' || match?.jugg || match?.type === 'laststand' || match?.type === 'boss')) return;   // (Last Stand: the fallen come back when the wave is over)
+  if (p.autoRespawn && p.isBot && (match?.type === 'br' || match?.type === 'elim' || match?.jugg || match?.type === 'laststand' || match?.type === 'boss')) return;   // (Last Stand: the fallen come back when the wave is over)
   if (players[p.id]?.dead) _killConfirms.delete(p.id);
   players[p.id]=p;
   if (p.id===myId) {
@@ -90214,7 +90215,7 @@ socket.on('playerRespawned', p => {
       const idx = gameBots.filter(b => b.team === bot.team).indexOf(bot);
       const totalOnTeam = gameBots.filter(b => b.team === bot.team).length;
       const sp = botSideSpawn(idx, totalOnTeam, bot.team);
-      bot.x = sp.x; bot.z = sp.z;
+      bot.x = sp.x; bot.z = sp.z; if (match?.type === 'br') bot.y = sp.y;
       bot.hp = p.hp || 300; bot.dead = false;
       if (bot.state !== 'turret') { bot.state = 'chase'; }
       bot.stuckTimer = 0;
@@ -94522,12 +94523,11 @@ function onEntityDied(targetId, killerId) {
         // Auto-respawn after 4s at random map position
         setTimeout(() => {
           if (!match || match.over || !isDead) return;
-          const ang = Math.random() * Math.PI * 2;
-          const r = 80 + Math.random() * 30;
+          const at = brSpawnSpot();
           isDead = false;
           const me = players[myId];
           if (me) { me.hp = 300; updateHealthHUD(300); }
-          camera.position.set(Math.cos(ang) * r, 1.65, Math.sin(ang) * r);
+          camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
           faceToward(0, 0);
           grantSpawnShield(3000);
           document.getElementById('death-screen').style.display = 'none';
@@ -94544,9 +94544,8 @@ function onEntityDied(targetId, killerId) {
       if (bot && remaining > 0) {
         setTimeout(() => {
           if (!bot || match?.over) return;
-          const ang = Math.random() * Math.PI * 2;
-          const r = 90 + Math.random() * 25;
-          bot.x = Math.cos(ang) * r; bot.z = Math.sin(ang) * r;
+          const at = brSpawnSpot();
+          bot.x = at.x; bot.z = at.z; bot.y = at.y;
           bot.hp = 300; bot.dead = false; bot.prevHp = 300; bot.stuckTimer = 0;
           if (players[bot.id]) { players[bot.id].hp = 300; players[bot.id].dead = false; }
           syncBotMesh(bot, { visible: true, resetPose: true });
@@ -95931,8 +95930,30 @@ function endMatch(winner, reason, hostMvp) {
 }
 
 // ── Bot AI ─────────────────────────────────────────────────────────────────
+// 👑 King of the Hill: a hundred fighters, so nobody has a side. Each spawn tries thirty open spots anywhere in the
+// valley and takes the one farthest from everybody already standing.
+let _brTaken = [];
+function brSpawnSpot() {
+  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), land = MAP_TERRAIN[activeMapName];
+  const now = Date.now(); _brTaken = _brTaken.filter(t => now - t.at < 8000);
+  const others = _brTaken.concat(gameBots.filter(o => !o.dead));
+  if (!isDead && match?.type === 'br') others.push(camera.position);
+  let best = null, far = -1;
+  for (let tries = 0, found = 0; tries < 400 && found < 30; tries++) {
+    const x = (Math.random() * 2 - 1) * (b.halfX - 12), z = (Math.random() * 2 - 1) * (b.halfZ - 12), y = land ? land(x, z) : 0;
+    if (!floorExistsAt(x, z) || wallColliders.some(c => x > c.min.x - 0.8 && x < c.max.x + 0.8 && z > c.min.z - 0.8 && z < c.max.z + 0.8 && c.max.y > y + 0.6 && c.min.y < y + 2.2)) continue;
+    found++;
+    let near = Infinity;
+    for (const o of others) near = Math.min(near, Math.hypot(x - o.x, z - o.z));
+    if (near > far) { far = near; best = { x, z, y }; }
+  }
+  best = best || { x: 0, z: 0, y: land ? land(0, 0) : 0 };
+  _brTaken.push({ x: best.x, z: best.z, at: now });
+  return best;
+}
 function botSideSpawn(idx, count, team) {
   if(selectedModeConfig?.type==='lobby')return lobbySpawnPoint(idx);
+  if (selectedModeConfig?.type === 'br') return brSpawnSpot();
   if (ffaMode()) { const s = ffaPickSpawn(); if (s) return s; }                      // free for all: everybody scatters (see ffaPickSpawn)
   // Last Stand: the teammates stand in the farmhouse with you
   if (selectedModeConfig && selectedModeConfig.type === 'laststand' && team === 'ally') {
@@ -96188,8 +96209,10 @@ function spawnGameBots() {
 
   // ── Pick & activate map (skip D-Day and Range — they use their own maps) ──
   if (selectedModeConfig.type === 'br') {
-    // King of the Hill: always use the giant BR arena
-    activateMap('br_arena');
+    // King of the Hill: always Vastlands (the old br_arena is kept, unused)
+    activateMap('vastlands');
+    const sky = MAP_GROUPS.vastlands?._skyColor;
+    if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
   } else if (selectedModeConfig.type === 'lobby') {
     // 🛋️ Lobby 13: the chill social hub
     activateMap('lobby13');
@@ -96247,10 +96270,10 @@ function spawnGameBots() {
   } else if (selectedModeConfig && selectedModeConfig.type === 'lobby') {
     { const home = window.PVP_NEXUS?.spawn || { x: 0, y: 1.65, z: 18 }; camera.position.set(home.x, home.y, home.z); faceToward(0, -31); }   // arrive at the main entrance
   } else if (selectedModeConfig && selectedModeConfig.type === 'br') {
-    // BR: spawn at random spot in the big map
-    const ang = Math.random() * Math.PI * 2;
-    const r = 80 + Math.random() * 30;
-    camera.position.set(Math.cos(ang) * r, 1.65, Math.sin(ang) * r);
+    // BR: somewhere out in the valley, on its own
+    _brTaken = [];
+    const at = brSpawnSpot();
+    camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
     faceToward(0, 0); // face toward center
   } else {
     placePlayerAtTeamSpawn();
@@ -96360,7 +96383,7 @@ function spawnGameBots() {
                     hp: startHp, maxHp: startHp, dead: false, kills: 0, deaths: 0 };
     players[id] = pData;
     spawnRemotePlayer(pData);                    // adds mesh to scene immediately
-    remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
+    remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
     if (_teammateChar) {
       const _tc = _teammateChar;
       const _ps = _playstyle || DEFAULT_TEAMMATE_PLAYSTYLE;
@@ -96368,7 +96391,7 @@ function spawnGameBots() {
       const _col = isAlly ? (_tc.color || '#88ddaa') : '#ff6677';
       const _tag = isAlly ? 'JOINED' : 'INCOMING';
       // Skip the staggered per-bot announcement in The Nexus — 37 of them would spam the screen.
-      if (selectedModeConfig.type !== 'lobby') {
+      if (selectedModeConfig.type !== 'lobby' && selectedModeConfig.type !== 'br') {
         setTimeout(() => { try { showAnnouncement(`${_tc.emoji} ${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
       }
     }
@@ -96423,7 +96446,7 @@ function spawnGameBots() {
                     nextRunCheck: 0,          // throttle hit-and-run decisions
                     currentTargetId: null,
                     // Lazy-weapon fields
-                    y: selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : 0, yVel: 0,   // vertical position + velocity (for air grenades)
+                    y: selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, yVel: 0,   // vertical position + velocity (for air grenades)
                     frostSlow: 100,           // 100 = full speed, 0 = frozen → instakill
                     onLandMine: null });      // tracks which mine was triggering (prevents double-hit)
 
@@ -96436,7 +96459,7 @@ function spawnGameBots() {
 
   // Lobby 13's cast stays on this client (#46): the hub is shared now, and every player
   // sending their 37 would fill it with N×37 bodies. It's no-damage, so nobody else needs them.
-  if (selectedModeConfig.type !== 'lobby') socket.emit('spawnBots', botList);
+  if (selectedModeConfig.type !== 'lobby') for (let i = 0; i < botList.length; i += 60) socket.emit('spawnBots', botList.slice(i, i + 60));   // (the server takes 64 at a time)
 
   // 🛋️ Lobby 13 is NOT a match — skip the entire match system (no initMatch /
   // startMatchRound, no `match` object, no scoring/rounds/win logic). It's a
@@ -97907,6 +97930,18 @@ function _getBotTargetBase(bot) {
     bot.currentTargetId = null; return null;
   }
   const isFFAMode = match && (match.type === 'ffa' || match.type === 'arcade' || match.type === 'br');
+  if (match?.type === 'br') {   // 👑 a hundred fighters: only as far as a fight reaches, the nearest first, and stop at the first one in sight
+    const near = [], add = (x, z, t) => { const d = Math.hypot(x - bot.x, z - bot.z); if (d < 140) near.push({ d, t }); };
+    if (!isDead) add(camera.position.x, camera.position.z, { x: camera.position.x, z: camera.position.z, isPlayer: true });
+    for (const ob of gameBots) if (!ob.dead && ob !== bot) add(ob.x, ob.z, { x: ob.x, z: ob.z, isPlayer: false, botRef: ob });
+    near.sort((a, b) => a.d - b.d);
+    for (let i = 0; i < near.length && i < 6; i++) {
+      const t = near[i].t;
+      if (botCandidateSight(bot, t)?.visible) { bot.currentTargetId = t.isPlayer ? myId : t.botRef.id; return t; }
+    }
+    bot.currentTargetId = null;
+    return null;
+  }
   if (isFFAMode) {
     let best = null, bestDist = Infinity, bestIsPlayer = false;
     // Consider the player as a candidate (just like a bot)
@@ -98588,6 +98623,8 @@ function updateBotAI(dt,simulation=null) {
   const roundLive = !match || match.roundActive; // false only during countdown
   const now = simulation?.now??Date.now();
   const playerHp = players[myId]?.hp ?? 300; // used for melee-charge trigger
+  const frameDt = dt;
+  window.PVP_CROWD?.tick();
   for (const bot of gameBots) {
     // One bot must never be able to freeze the other nineteen. The loop body
     // is ~1000 lines with no isolation: a single throw used to abort the whole
@@ -98598,6 +98635,8 @@ function updateBotAI(dt,simulation=null) {
     if (remoteMeshes[bot.id]?._ragdoll) continue;
     if (bot.state === 'target') continue; // range targets don't move or shoot
     if (bot._campaignCompanion) continue;
+    dt = window.PVP_CROWD ? window.PVP_CROWD.step(bot, frameDt) : frameDt;   // 👑 100 bots: far ones take turns (public/koth-crowd.js)
+    if (!dt) continue;
     const sensedTarget = roundLive ? getBotTarget(bot) : null;
 
     // 🎒 Auto loadout-swap based on engagement distance (NEW)
@@ -98749,7 +98788,7 @@ function updateBotAI(dt,simulation=null) {
               if (target.botRef.hp <= 0 && !target.botRef.dead) {
                 target.botRef.dead = true;
                 socket.emit('hitBot', { botId: target.botRef.id, weapon: 'mg42',
-                                        bulletId: `trt_${now}`, killerId: bot.id, headshot: true, instakill: true });
+                                        bulletId: `trt_${now}`, killerId: bot.id, headshot: true, instakill: true, fatal: match?.type === 'br' });   // (fatal: or a bot killed by a bot never loses its life)
               } else {
                 socket.emit('hitBot', { botId: target.botRef.id, weapon: 'mg42',
                                         bulletId: `trt_${now}`, killerId: bot.id, headshot: false });
@@ -99441,7 +99480,7 @@ function updateBotAI(dt,simulation=null) {
                 target.botRef.dead = true;
                 if(window.PVP_BATTLE_SIM?.active)target.botRef._simKillingWeapon=bot.weaponId;
                 else socket.emit('hitBot', { botId: target.botRef.id, weapon: shotWeaponId,
-                                        bulletId: `bb_${now}`, killerId: bot.id, headshot: true, instakill: true });
+                                        bulletId: `bb_${now}`, killerId: bot.id, headshot: true, instakill: true, fatal: match?.type === 'br' });   // (fatal: or a bot killed by a bot never loses its life)
               }
             }
             const origin = botWeaponOrigin(bot);
@@ -99845,6 +99884,7 @@ function updateBotAI(dt,simulation=null) {
     }
   }
   // Batch-send bot positions to server
+  dt = frameDt;
   botMoveTimer += dt;
   if (botMoveTimer >= BOT_MOVE_INTERVAL) {
     botMoveTimer = 0;
@@ -100236,8 +100276,8 @@ function loop() {
     hidden.forEach(o => { o.visible = false; });
     if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
     try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
-    try { renderer.render(scene, viewCamera); }
-    finally { hidden.forEach(o => { o.visible = true; }); }
+    try { window.PVP_CROWD?.beforeRender(viewCamera); renderer.render(scene, viewCamera); }
+    finally { hidden.forEach(o => { o.visible = true; }); window.PVP_CROWD?.afterRender(); }
   }
 }
 
