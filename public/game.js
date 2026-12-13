@@ -6442,7 +6442,7 @@ function applyMapLighting(name) {
     mapSkyFill.color.setHex(0xffffff); mapSkyFill.groundColor.setHex(0xe3e3e3); sun.intensity=1.08;
   }
   MAP_GROUPS[name]?.userData.relight?.();      // a dressed map lights itself (public/map-decor.js)
-  { const vf = MAP_GROUPS[name]?.userData.viewFar || 200; if (camera.far !== vf) { camera.far = vf; camera.updateProjectionMatrix(); } }   // a huge map (Vastlands) sees further
+  { const vf = MAP_GROUPS[name]?.userData.viewFar || 200, vn = MAP_GROUPS[name]?.userData.viewNear || 0.05; if (camera.far !== vf || camera.near !== vn) { camera.far = vf; camera.near = vn; camera.updateProjectionMatrix(); } }   // a huge map (Vastlands) sees further
   const b = MAP_BOUNDS[name], reach = concept ? 60 : Math.min(180, Math.max(b?.halfX || 60, b?.halfZ || 60) + 12);
   if (concept) sun.position.set(30, 50, 20);
   else sun.position.set(reach * .65, reach * 1.35, reach * .4);
@@ -64973,7 +64973,7 @@ function ffaMode() { return (selectedModeConfig && selectedModeConfig.type) === 
 function ffaCandidates() {
   const key = activeMapName + ':' + wallColliders.length;
   if (_ffaCands && _ffaCandsKey === key) return _ffaCands;
-  const out = [], b = getMapBoundsRect(), mx = Math.max(10, b.halfX - 5), mz = Math.max(10, b.halfZ - 5), R = 0.75;
+  const out = [], b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), mx = Math.max(10, b.halfX - 5), mz = Math.max(10, b.halfZ - 5), R = 0.75;
   for (let x = -mx; x <= mx; x += 5) for (let z = -mz; z <= mz; z += 5) {
     if (!floorExistsAt(x, z)) continue;
     let blocked = false;
@@ -71378,7 +71378,7 @@ function startPlayerGrappleRide(point, incomingDir, kind = 'wall') {
   } else {
     dest.y = Math.max(dest.y, getGroundEyeY(dest.x, dest.z, dest.y));
   }
-  const bounds = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();   // the arena, not the scenery out past its wall
+  const bounds = (!MAP_TERRAIN[activeMapName] && MAP_BOT_BOUNDS[activeMapName]) || getMapBoundsRect();   // the arena, not the scenery out past its wall (rolling country is all walkable)
   dest.x = Math.max(-bounds.halfX + PLAYER_RADIUS, Math.min(bounds.halfX - PLAYER_RADIUS, dest.x));
   dest.z = Math.max(-bounds.halfZ + PLAYER_RADIUS, Math.min(bounds.halfZ - PLAYER_RADIUS, dest.z));
   _extVel.x = 0; _extVel.z = 0; window._blastCarry = false;
@@ -71986,7 +71986,7 @@ function pearlLimits() {
   if (M4_TOWER_MAP_NAMES.has(activeMapName)) return null;   // walled, roofed rooms: the colliders are the edge
   // MAP_BOUNDS of a themed map includes its outskirts (scenery past the perimeter wall that nobody can walk to);
   // MAP_BOT_BOUNDS is the arena itself, which is where a body can really be.
-  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();
+  const b = (!MAP_TERRAIN[activeMapName] && MAP_BOT_BOUNDS[activeMapName]) || getMapBoundsRect();
   return { x: Math.max(1, b.halfX - PEARL_EDGE_MARGIN), z: Math.max(1, b.halfZ - PEARL_EDGE_MARGIN) };
 }
 function throwBlinkPearl(item) {
@@ -85956,7 +85956,7 @@ function updateBullets(dt) {
     {
       const mb = getMapBoundsRect(), lim = 150;
       const under = floorExistsAt(_bpos.x, _bpos.z) ? 0 : -150;
-      if (Math.abs(_bpos.x) > mb.halfX + lim || Math.abs(_bpos.z) > mb.halfZ + lim || _bpos.y < under || _bpos.y > 220) {
+      if (Math.abs(_bpos.x) > mb.halfX + lim || Math.abs(_bpos.z) > mb.halfZ + lim || _bpos.y < under || _bpos.y > (MAP_TERRAIN[activeMapName] ? 1100 : 220)) {
         if (b.isPaintBomb) triggerPaintExplosion(_bpos.clone(), b);
         removeBullet();
       }

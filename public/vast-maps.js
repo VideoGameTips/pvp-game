@@ -6,7 +6,8 @@
   'use strict';
   if (!window.PVP_CORE_KIT) return;
   const { map } = window.PVP_CORE_KIT;
-  const ID = 'vastlands', HX = 200, HZ = 220;
+  const ID = 'vastlands', HX = 200, HZ = 220;          // the battle valley in the middle, where teams start and bots stay
+  const BIGX = 4000, BIGZ = 4400;                        // the whole country: twenty times that each way
 
   // ── surfaces, drawn once, 4 m to a tile ──
   const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -41,9 +42,10 @@
   const coneGeo = new THREE.ConeGeometry(2.6, 5.6, 7), coneGeo2 = new THREE.ConeGeometry(1.9, 4.4, 7), ballGeo = new THREE.IcosahedronGeometry(3, 0);
 
   // ── the land: a mountain valley. A road winds down the middle of it, the mountains stand either side and go on past the edge of the map ──
-  const roadX = z => 30 * Math.sin(Math.PI * z / 110);                                                   // (odd in z, so the road is its own twin)
+  const roadX = z => 30 * Math.sin(Math.PI * z / 110) + 260 * Math.sin(Math.PI * z / 1900) * ss(260, 900, Math.abs(z));                                                   // (odd in z, so the road is its own twin)
   const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const OUT = 220, WX = HX + OUT, WZ = HZ + OUT, CELL = 4, NX = Math.round(2 * WX / CELL) + 1, NZ = Math.round(2 * WZ / CELL) + 1;
+  const WX = 448, WZ = 480, CELL = 4,          // the finely drawn middle (whole numbers of the far country's 16 m squares)
+        NX = Math.round(2 * WX / CELL) + 1, NZ = Math.round(2 * WZ / CELL) + 1;
   const hash = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = ss(0, 1, x - i), v = ss(0, 1, z - j);      // -1..1
     return ((hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v) * 2 - 1; };
@@ -51,6 +53,75 @@
   // the named mountains: [x, z, height, radius]. Each has its twin across the map
   const PEAKS = [[-138, 58, 66, 112], [142, 128, 56, 98], [128, -8, 46, 92], [-150, 185, 40, 80], [70, 70, 17, 48],
     [-330, 90, 95, 180], [300, 230, 85, 170], [40, 390, 90, 185], [-260, 330, 75, 150], [330, -60, 70, 150]];
+  const tri = (a, b, c, d, u, v) => u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  const MIX = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  // what would be there: meadow, forest floor, bare rock, snow. The far ranges are far taller, so their tree line and snow line are higher
+  const colourAt = (x, z, y, slope) => {
+    const MEADOW = [0.40, 0.55, 0.22], DRY = [0.55, 0.56, 0.28], FOREST = [0.23, 0.38, 0.18], ROCK = [0.47, 0.44, 0.40], DARK = [0.33, 0.31, 0.30], SNOW = [0.96, 0.97, 1.0];
+    const far = ss(320, 1100, Math.max(Math.abs(x), Math.abs(z) * 0.9)), rockLine = 34 + far * 116, snowLine = 42 + far * 168;
+    const n = fbm(x / 27, z / 27), n2 = noise(x / 6, z / 6), wide = fbm(x / 210, z / 210);
+    let c = MIX(MEADOW, DRY, ss(-0.25, 0.45, n + wide));
+    c = MIX(c, FOREST, ss(5, 17, y + n * 16));
+    c = MIX(c, n2 > 0 ? ROCK : DARK, Math.max(ss(0.66, 0.86, slope + n * 0.16), ss(rockLine, rockLine + 11 + far * 40, y + (n * 9) + wide * far * 60)));
+    c = MIX(c, SNOW, ss(snowLine, snowLine + 8 + far * 30, y + (n * 10) + wide * far * 60) * (1 - 0.6 * ss(0.8, 1.15, slope)));
+    const sh = 1 + n2 * 0.07; return [c[0] * sh, c[1] * sh, c[2] * sh];
+  };
+  let landMat = null;
+  const landMaterial = () => landMat || (landMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: surface('#e6e6e6', [[2600, ['rgba(0,0,0,.14)', 'rgba(255,255,255,.35)', 'rgba(0,0,0,.08)'], 3], [220, ['rgba(0,0,0,.14)'], 6]], 17) }));
+  // one square of a height grid as a mesh
+  function patch(grid, nx, nz, cell, ox, oz, i0, j0, i1, j1) {
+    const w = i1 - i0 + 1, d = j1 - j0 + 1, pos = new Float32Array(w * d * 3), col = new Float32Array(w * d * 3), uv = new Float32Array(w * d * 2), idx = [];
+    const at = (i, j) => grid[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = (j - j0) * w + (i - i0), x = i * cell - ox, z = j * cell - oz, y = at(i, j);
+      pos.set([x, y + 0.012, z], k * 3); col.set(colourAt(x, z, y, Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2 * cell)), k * 3); uv.set([x / 9, z / 9], k * 2);
+    }
+    for (let j = 0; j < d - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i, b = a + 1, c = a + w; idx.push(a, c, b, b, c, c + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, landMaterial()); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
+  }
+
+  // ── the far country: 16 m squares out to the edge and past it. Built the first time the map is opened, so no other map pays for it ──
+  const OC = 16, OX = 4608, OZ = 4992, ONX = 2 * OX / OC + 1, ONZ = 2 * OZ / OC + 1;
+  // villages and farms out along the road: [z, how far off it]. Each has its twin at the other end
+  const FAR_VILLAGES = [[800, 55], [1700, -55], [2600, 55], [3600, -55]], FAR_FARMS = [[1200, -60], [2150, 60], [3100, -60], [4100, 60]];
+  function makeFar() {
+    const grid = new Float32Array(ONX * ONZ), raw = new Float32Array(ONX * ONZ);
+    const places = [...FAR_VILLAGES.map(([z, o]) => [roadX(z) + o, z, 36]), ...FAR_FARMS.map(([z, o]) => [roadX(z) + o, z, 38])];
+    for (let j = 0; j < ONZ; j++) for (let i = 0; i < ONX; i++) {
+      const x = i * OC - OX, z = j * OC - OZ, range = Math.max(0, fbm(x / 1100 + 4, z / 1100 + 2) + 0.42), ridge = Math.max(0, 1 - Math.abs(fbm(x / 640 + 9, z / 640 + 3)) * 2.1);
+      const high = range * 270 + ridge * ridge * 210 + fbm(x / 250, z / 250) * 46 + fbm(x / 90 + 7, z / 90) * 13;
+      raw[j * ONX + i] = Math.max(0, high) * (0.2 + 0.8 * ss(380, 1500, Math.max(Math.abs(x), Math.abs(z) * 0.8)));
+    }
+    for (let j = 0; j < ONZ; j++) for (let i = 0; i < ONX; i++) {
+      const k = j * ONX + i, x = i * OC - OX, z = j * OC - OZ, w = ss(-320, 320, z), dr = Math.abs(x - roadX(z));
+      let h = (raw[k] * w + raw[ONX * ONZ - 1 - k] * (1 - w)) * ss(60, 640, dr) + Math.max(0, fbm(x / 130, z / 130) * (z < 0 ? -1 : 1) + 0.3) * 18 * ss(24, 100, dr);
+      for (const [px, pz, R] of places) for (const s of [1, -1]) if (Math.abs(x - s * px) < R + 90 && Math.abs(z - s * pz) < R + 90) h *= ss(R, R + 80, Math.hypot(x - s * px, z - s * pz));
+      grid[k] = h;
+    }
+    const lim = 1.05 * OC;
+    for (let pass = 0; pass < 8; pass++) for (let q = 0; q < ONX * ONZ; q++) {
+      const k = pass % 2 ? ONX * ONZ - 1 - q : q, i = k % ONX, j = (k / ONX) | 0;
+      const lo = Math.min(grid[j * ONX + Math.max(0, i - 1)], grid[j * ONX + Math.min(ONX - 1, i + 1)], grid[Math.max(0, j - 1) * ONX + i], grid[Math.min(ONZ - 1, j + 1) * ONX + i]) + lim; if (grid[k] > lo) grid[k] = lo;
+    }
+    for (let k = 0, n = ONX * ONZ; k < n / 2; k++) grid[k] = grid[n - 1 - k] = (grid[k] + grid[n - 1 - k]) / 2;
+    const ground = (x, z) => {
+      const fx = (x + OX) / OC, fz = (z + OZ) / OC; if (fx < 0 || fz < 0 || fx > ONX - 1 || fz > ONZ - 1) return 0;
+      const i = Math.min(ONX - 2, Math.floor(fx)), j = Math.min(ONZ - 2, Math.floor(fz)), k = j * ONX + i;
+      return tri(grid[k], grid[k + 1], grid[k + ONX], grid[k + ONX + 1], fx - i, fz - j);
+    };
+    return { grid, ground };
+  }
+  function drawFar(far) {                                                                                  // in 768 m squares, so what is behind you is not drawn
+    const S = 48, i0 = (OX - WX) / OC, i1 = (OX + WX) / OC, j0 = (OZ - WZ) / OC, j1 = (OZ + WZ) / OC;
+    for (let cj = 0; cj < ONZ - 1; cj += S) for (let ci = 0; ci < ONX - 1; ci += S) {
+      const ei = Math.min(ONX - 1, ci + S), ej = Math.min(ONZ - 1, cj + S);
+      if (ei <= i0 || ci >= i1 || ej <= j0 || cj >= j1) { patch(far.grid, ONX, ONZ, OC, OX, OZ, ci, cj, ei, ej); continue; }
+      // a square that overlaps the finely drawn middle: only the parts outside it
+      for (const [a, b, c, d] of [[ci, cj, ei, Math.min(ej, j0)], [ci, Math.max(cj, j1), ei, ej], [ci, Math.max(cj, j0), Math.min(ei, i0), Math.min(ej, j1)], [Math.max(ci, i1), Math.max(cj, j0), ei, Math.min(ej, j1)]]) if (c > a && d > b) patch(far.grid, ONX, ONZ, OC, OX, OZ, a, b, c, d);
+    }
+  }
+
   function makeLand() {
     const grid = new Float32Array(NX * NZ), tmp = new Float32Array(NX * NZ), balls = new Float32Array(NX * NZ), r = seeded(4242);
     const at = (a, i, j) => a[Math.max(0, Math.min(NZ - 1, j)) * NX + Math.max(0, Math.min(NX - 1, i))];
@@ -91,7 +162,7 @@
     const ground = (x, z) => {                                                                             // the smooth surface (bilinear)
       const fx = (x + WX) / CELL, fz = (z + WZ) / CELL; if (fx < 0 || fz < 0 || fx > NX - 1 || fz > NZ - 1) return 0;
       const i = Math.min(NX - 2, Math.floor(fx)), j = Math.min(NZ - 2, Math.floor(fz)), u = fx - i, v = fz - j, k = j * NX + i;
-      return (grid[k] * (1 - u) + grid[k + 1] * u) * (1 - v) + (grid[k + NX] * (1 - u) + grid[k + NX + 1] * u) * v;
+      return tri(grid[k], grid[k + 1], grid[k + NX], grid[k + NX + 1], u, v);
     };
     // then the buildings: each one looks over the finished land for the lowest ground, and only its own patch is levelled
     const sites = {}, chosen = [];
@@ -112,54 +183,81 @@
     for (let k = 0; k < NX * NZ; k++) tmp[k] = (grid[k] + grid[NX * NZ - 1 - k]) / 2; grid.set(tmp);
     return { grid, ground, sites, at: (i, j) => at(grid, i, j) };
   }
-  // what you see of it: the whole country in one mesh, coloured by what would be there (meadow, forest floor, bare rock, snow)
-  function drawLand(land) {
-    const pos = new Float32Array(NX * NZ * 3), col = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), idx = [];
-    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    const MEADOW = [0.40, 0.55, 0.22], DRY = [0.55, 0.56, 0.28], FOREST = [0.23, 0.38, 0.18], ROCK = [0.47, 0.44, 0.40], DARK = [0.33, 0.31, 0.30], SNOW = [0.96, 0.97, 1.0];
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const k = j * NX + i, x = i * CELL - WX, z = j * CELL - WZ, y = land.grid[k];
-      const slope = Math.hypot(land.at(i + 1, j) - land.at(i - 1, j), land.at(i, j + 1) - land.at(i, j - 1)) / (2 * CELL), n = fbm(x / 27, z / 27), n2 = noise(x / 6, z / 6);
-      let c = mix(MEADOW, DRY, ss(-0.25, 0.45, n));
-      c = mix(c, FOREST, ss(5, 17, y + n * 16));
-      c = mix(c, ss(0, 1, n2 * 0.5 + 0.5) > 0.5 ? ROCK : DARK, Math.max(ss(0.66, 0.86, slope + n * 0.16), ss(34, 45, y + n * 9)));
-      c = mix(c, SNOW, ss(42, 50, y + n * 10) * (1 - 0.6 * ss(0.8, 1.05, slope)));
-      const sh = 1 + n2 * 0.07;
-      pos.set([x, y + 0.012, z], k * 3); col.set([c[0] * sh, c[1] * sh, c[2] * sh], k * 3); uv.set([x / 9, z / 9], k * 2);
+  // strips laid on the land along the road: all the pieces of one colour in one mesh
+  function ribbon(ground, spans, width, lift, step, color) {
+    const pos = [], idx = [];
+    for (const [z0, z1] of spans) {
+      const n = Math.max(1, Math.round((z1 - z0) / step)), base = pos.length / 3;
+      for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n, x = roadX(z); for (const s of [-1, 1]) { const px = x + s * width / 2; pos.push(px, ground(px, z) + lift, z); } }
+      for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
-    for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1; idx.push(a, c, b, b, c, d); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const tex = surface('#e6e6e6', [[2600, ['rgba(0,0,0,.14)', 'rgba(255,255,255,.35)', 'rgba(0,0,0,.08)'], 3], [220, ['rgba(0,0,0,.14)'], 6]], 17);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, vertexColors: true })); mesh.userData.themeDecor = true; mesh.userData.mapStatic = true; mesh.receiveShadow = true; group().add(mesh);
-  }
-  // a strip laid on the land along the road
-  function ribbon(land, offset, width, lift, z0, z1, color) {
-    const pos = [], idx = [], n = Math.max(1, Math.round((z1 - z0) / 2));
-    for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n, x = roadX(z) + offset; for (const s of [-1, 1]) { const px = x + s * width / 2; pos.push(px, land.ground(px, z) + lift, z); } }
-    for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color })); mesh.userData.themeDecor = true; mesh.userData.mapStatic = true; mesh.receiveShadow = true; group().add(mesh);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
   }
-  // the woods beyond the edge of the map: thousands of pines on the far slopes, only to be looked at
-  function farWoods(land) {
-    const r = seeded(91), spots = [];
-    for (let i = 0; i < 60000 && spots.length < 7000; i++) {
-      const x = (r() * 2 - 1) * (WX - 6), z = (r() * 2 - 1) * (WZ - 6);
-      if (Math.abs(x) < HX + 2 && Math.abs(z) < HZ + 2) continue;
-      const y = land.ground(x, z); if (y > 40 || y < 1 || noise(x / 55, z / 55) < -0.35) continue;
-      spots.push([x, y, z, 0.7 + r() * 0.9]);
+  // the forests out there: tens of thousands of pines, only to be looked at, kept in squares like the land
+  function farWoods(ground) {
+    const r = seeded(91), squares = new Map(), geo = new THREE.ConeGeometry(2.6, 9, 6), o = new THREE.Object3D(); let n = 0;
+    for (let i = 0; i < 420000 && n < 46000; i++) {
+      const x = (r() * 2 - 1) * (BIGX + 300), z = (r() * 2 - 1) * (BIGZ + 300), k = 0.7 + r() * 0.9;
+      if (Math.abs(x) < HX + 20 && Math.abs(z) < HZ + 20) continue;
+      const near = Math.max(Math.abs(x), Math.abs(z)) < 900;
+      if (noise(x / (near ? 55 : 230), z / (near ? 55 : 230)) < (near ? -0.3 : 0.12) || Math.abs(x - roadX(z)) < 45) continue;
+      const y = ground(x, z); if (y < 1 || y > (near ? 40 : 150)) continue;
+      const key = Math.floor(x / 768) + ',' + Math.floor(z / 768); (squares.get(key) || squares.set(key, []).get(key)).push([x, y, z, k]); n++;
     }
-    const geo = new THREE.ConeGeometry(2.4, 8, 6), mesh = new THREE.InstancedMesh(geo, mats().leaf, spots.length), o = new THREE.Object3D();
-    spots.forEach(([x, y, z, k], i) => { o.position.set(x, y + 3.4 * k, z); o.scale.setScalar(k); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
-    mesh.userData.themeDecor = true; mesh.frustumCulled = false; group().add(mesh);
+    for (const spots of squares.values()) {
+      const g2 = geo.clone(), mesh = new THREE.InstancedMesh(g2, mats().leaf, spots.length);
+      spots.forEach(([x, y, z, k], i) => { o.position.set(x, y + 3.8 * k, z); o.scale.setScalar(k); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
+      const xs = spots.map(p => p[0]), zs = spots.map(p => p[2]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+      g2.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 80, cz), 640); mesh.boundingSphere = g2.boundingSphere; mesh.userData.themeDecor = true; group().add(mesh);
+    }
+  }
+  // thousands of separate boxes and tree tops would each be a draw: join the ones that share a material, square by square. The colliders are untouched
+  function bake() {
+    const squares = new Map(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    for (const o of [...group().children]) {
+      if (!o.isMesh || o.isInstancedMesh || !o.visible || o.material.vertexColors || o.material.polygonOffset || Array.isArray(o.material)) continue;
+      o.updateMatrixWorld(true);
+      const key = o.material.uuid + ',' + Math.floor(o.position.x / 384) + ',' + Math.floor(o.position.z / 384);
+      (squares.get(key) || squares.set(key, []).get(key)).push(o);
+    }
+    for (const list of squares.values()) {
+      if (list.length < 2) continue;
+      const pos = [], nor = [], uv = [];
+      for (const o of list) {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv; nm.getNormalMatrix(o.matrixWorld);
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); uv.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0); }
+        o.visible = false;
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const mesh = new THREE.Mesh(geo, list[0].material); mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true; group().add(mesh);
+    }
+  }
+  let midLand = null, farLand = null;
+  function grow() {                                                                                        // the first time anyone opens the map
+    if (farLand || !midLand) return;
+    farLand = makeFar();
+    const { grid } = midLand;
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {                                             // the middle runs into the far country without a step
+      const x = i * CELL - WX, z = j * CELL - WZ, t = Math.max(ss(WX - 150, WX, Math.abs(x)), ss(WZ - 150, WZ, Math.abs(z)));
+      if (t > 0) grid[j * NX + i] = grid[j * NX + i] * (1 - t) + farLand.ground(x, z) * t;
+    }
+    patch(grid, NX, NZ, CELL, WX, WZ, 0, 0, NX - 1, NZ - 1);
+    drawFar(farLand);
+    const ground = MAP_TERRAIN[ID], dashes = [];
+    ribbon(ground, [[-BIGZ + 1, BIGZ - 1]], 8, 0.14, 3, 0x55585e);
+    for (let z = -BIGZ + 12; z < BIGZ - 8; z += 14) dashes.push([z, z + 6]);
+    ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
+    farWoods(ground);
+    bake();
   }
 
-  const WALL = 130;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn
+  const WALL = 1200;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn
   map(ID, {
-    name: 'Vastlands', big: true, spawn: 12, screenZ: 198, screenW: 34, outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], wall: WALL, sky: 0x86b6ea, zen: 0x4a82cc, music: 'forge',
-    fog: [260, 1050], fx: [], snd: { wind: 0.14 },
-    desc: 'Vastlands: a mountain valley so long it takes nearly a minute to run. A winding road, peaks you can climb, villages, farms, woods and lookouts. Large: 5v5 and 10v10.',
-    light: () => { mapAmbient.intensity = 0.55; mapSkyFill.intensity = 0.6; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
+    name: 'Vastlands', big: true, spawn: 12, screenZ: 198, screenW: 34, outline: [[-BIGX, BIGZ], [BIGX, BIGZ], [BIGX, -BIGZ], [-BIGX, -BIGZ]], wall: WALL, sky: 0x86b6ea, zen: 0x4a82cc, music: 'forge',
+    fog: [500, 4600], fx: [], snd: { wind: 0.14 },
+    desc: 'Vastlands: a whole mountain country about 8 km across. Teams start in the middle valley; a winding road, villages, farms, forests and snow peaks go on for kilometres. Large: 5v5 and 10v10.',
+    light: () => { grow(); mapAmbient.intensity = 0.55; mapSkyFill.intensity = 0.6; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
     skin: g => {                                                                                           // everything solid in stone, wood or rock; the floor and the edge walls are not drawn (the land is)
       const m = mats();
       for (const o of g.children) {
@@ -176,10 +274,9 @@
       const inPad = (x, z) => Math.abs(z) > HZ - 36 && Math.abs(x) < 30;                                  // the pads and their screens stay clear
       const onRoad = (x, z, pad) => Math.abs(x - roadX(z)) < pad;
       const land = makeLand(), ground = land.ground, sites = land.sites;
-      MAP_TERRAIN[ID] = ground; MAP_TERRAIN[ID].sites = sites;
-      drawLand(land); farWoods(land);
-      ribbon(land, 0, 8, 0.14, -HZ + 1, HZ - 1, 0x55585e);
-      for (let z = -HZ + 12; z < HZ - 8; z += 14) ribbon(land, 0, 0.3, 0.2, z, z + 6, 0xe8e4d0);
+      midLand = land;
+      MAP_TERRAIN[ID] = (x, z) => Math.abs(x) <= WX && Math.abs(z) <= WZ ? ground(x, z) : farLand ? farLand.ground(x, z) : 0;
+      MAP_TERRAIN[ID].sites = sites;
       const top = (x, z, w, d) => Math.max(ground(x, z), ground(x - w / 2, z - d / 2), ground(x + w / 2, z - d / 2), ground(x - w / 2, z + d / 2), ground(x + w / 2, z + d / 2));
       // the middle of the valley: a broken checkpoint either side of the road
       for (const [x, z, w, d] of [[-13, 7, 7, 1.2], [14, 16, 1.2, 8], [-9, 24, 4, 3], [19, -2, 5, 1.2]]) K.b(x, z, w, d, top(x, z, w, d) + 2.1);
@@ -218,6 +315,8 @@
           K.b((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az), 1.6, Math.max(ground(ax, az), ground(bx, bz)) + 2.2, 0, -Math.atan2(bz - az, bx - ax)); }
         claim((x0 + x1) / 2, (z0 + z1) / 2, 26);
       }
+      for (const [z, o] of FAR_VILLAGES) village(roadX(z) + o, z, 'Far village');
+      for (const [z, o] of FAR_FARMS) farm(roadX(z) + o - 6, z, 'Outlying farm');
       // woods: trunks you can hide behind, with a crown above that is only a look. Clumps of them over the whole country
       const wood = (cx, cz, rad, count) => {
         for (let i = 0; i < count; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
@@ -244,6 +343,8 @@
     },
   });
   const g = group();
-  g.userData.viewFar = 1100;                                                                                // the camera sees across all of it
+  g.userData.viewFar = 6500; g.userData.viewNear = 0.12;                                                  // kilometres of country (and a near plane far enough out to sort it)
+  { const pz = HZ - 2.6; MAP_SPAWNS[ID] = { ally: { x0: -12, x1: 12, z0: pz - 0.7, z1: pz + 0.7 }, enemy: { x0: -12, x1: 12, z0: -pz - 0.7, z1: -pz + 0.7 } }; }   // teams start in the middle valley
+  MAP_BOT_BOUNDS[ID] = { halfX: HX, halfZ: HZ + 5 };                                                       // and the bots stay in it                                                                                // the camera sees across all of it
   g.userData.vast = true;
 })();
