@@ -50,12 +50,12 @@ function beforeRender(view = camera) {
   let n = 0;
   near.forEach((o, i) => {
     if (i < FULL && o.d < FULL_DIST) return;
-    o.mesh.visible = false; hidden.push(o.mesh);
+    o.mesh.visible = false; o.mesh.matrixWorldAutoUpdate = false; hidden.push(o.mesh);   // (not drawn: its eighty parts need no working out either)
     if (n < MAX) figures.setMatrixAt(n++, M.compose(o.mesh.position, Q.setFromAxisAngle(UP, o.mesh.rotation.y), ONE));
   });
   figures.count = n; figures.visible = n > 0; figures.instanceMatrix.needsUpdate = true;
 }
-function afterRender() { for (const mesh of hidden) mesh.visible = true; hidden.length = 0; }
+function afterRender() { for (const mesh of hidden) { mesh.visible = true; mesh.matrixWorldAutoUpdate = true; } hidden.length = 0; }
 
 return { step, tick, beforeRender, afterRender };
 })();

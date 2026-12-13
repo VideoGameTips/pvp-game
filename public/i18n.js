@@ -291,7 +291,7 @@
     'Fortress: a dark stone stronghold with a high keep, open ravines, lower bridges and bastion routes.': 'Fortress：暗色石堡，高耸主楼、开阔深谷、低层桥梁与棱堡路线。',
     'Legion: sunlit Roman ruins with a central rotunda, colonnades, rooftop flanks and open ground routes.': 'Legion：阳光下的罗马遗迹，中央圆厅、柱廊、屋顶侧翼与开阔地面路线。',
     'Aftermath: a ruined city. Two broken streets, gutted buildings with upper floors, a collapsed overpass, wrecks, barriers and rubble. Large: 5v5 and 10v10.': 'Aftermath：废墟之城。两条残破的街道、可登上楼层的废弃楼房、坍塌的高架桥、报废车辆、路障与瓦砾。大型地图：5v5 与 10v10。',
-    'Vastlands: a whole mountain country about 8 km across. Teams start in the middle valley; a winding road, villages, farms, forests and snow peaks go on for kilometres. Large: 5v5 and 10v10.': 'Vastlands：一整片约 8 公里宽的山地。队伍从中央山谷出发，蜿蜒的公路、村庄、农场、森林和雪山向外延伸好几公里。大型：5v5 和 10v10。',
+    'Vastlands: a whole mountain country about 8 km across. Teams start in the middle valley; a winding road, villages, farms, forests and snow peaks go on for kilometres. King of the Hill only.': 'Vastlands：一整片约 8 公里宽的山地。队伍从中央山谷出发，蜿蜒的公路、村庄、农场、森林和雪山向外延伸好几公里。仅限山丘之王模式。',
     // Trowel (public/trowel-wall.js)
     'Builder Melee': '建造近战',
     'Brick Wall': '砖墙',

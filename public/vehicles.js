@@ -3,6 +3,7 @@
 // The models are public/vehicle-models.js and emplacement-models.js (plus artillery-cannon.js); the server holds the vehicle HP that real players shoot at (server.js, VEHICLE_HP).
 (() => {
 'use strict';
+const JEEP_SIZE = 1.5;   // (next to a standing soldier the model at its own size read as a toy)
 const MAP = 'vastlands', PI = Math.PI, TAU = PI * 2, RESPAWN_MS = 25000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -25,9 +26,9 @@ const RAM = 'vh_ram';
 // hp · half [width, length, height] for bumping and aiming · eye = first person · cam = [back, up] third person
 // mount: how fast the gun turns and how far it tips · alt: what the right button does · ground: how it drives · stand: where the gunner is seen
 const KINDS = {
-  jeep:    { name: 'Gun Jeep',             icon: '🚙', hp: 600,  eye: [0, 2.62, 1.0],    cam: [9, 2.8],  half: [.85, 1.9, 1.8], alt: 'zoom', stand: [0, .75, .8],
+  jeep:    { name: 'Gun Jeep',             icon: '🚙', hp: 600,  eye: [0, 3.0, 1.3],     cam: [11, 3.4], half: [1.25, 2.75, 2.6], alt: 'zoom', stand: [0, 1.1, 1.15],
              mount: { traverse: 9, elev: [-.3, .9] },
-             ground: { accel: 13, brake: 32, top: 30, rev: 10, turn: 1.9, pivot: false, climb: 1.3, hull: [-1.2, 0, 1.2], wide: .85, wheel: .38 },
+             ground: { accel: 13, brake: 32, top: 30, rev: 10, turn: 1.9, pivot: false, climb: 1.3, hull: [-1.75, 0, 1.75], wide: 1.25, wheel: .57 },
              slots: [['vh_mg', 'vh_minigun', 'vh_gl', 'vh_autocannon', 'vh_rockets', 'vh_rail']] },
   tank:    { name: 'Battle Tank',          icon: '🛡️', hp: 2500, eye: [.55, 1.75, .55],  cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
              mount: { traverse: 1.1, elev: [-.15, .4] },
@@ -147,6 +148,7 @@ function buildMesh(kind) {
   else made = (['tank', 'howitzer', 'aagun', 'mgnest'].includes(kind) ? PVP_EMPLACEMENT_MODELS : PVP_VEHICLE_MODELS).build(kind);
   const g = new THREE.Group(), refs = made.refs;
   g.add(made.group); g.rotation.order = 'YXZ';
+  if (kind === 'jeep') made.group.scale.setScalar(JEEP_SIZE);
   if (kind === 'jeep') refs.top.visible = false;
   if (kind === 'heli') { refs.hoist.visible = false; for (const b of refs.blades) b.children.forEach(c => { if (c.isGroup) c.rotation.z = -.09; }); }
   if (kind === 'jet') { for (const b of refs.bombs) (b.g || b).visible = false; for (const f of refs.flames) f.outer.visible = f.inner.visible = false; }
@@ -190,7 +192,7 @@ function fitTurret(v, id) {
   if (v.turret) v.turret.yaw.parent.remove(v.turret.yaw);
   v.turret = buildTurret(id);
   const muzzle = new THREE.Object3D(); muzzle.position.z = -1.15; v.turret.pitch.add(muzzle);
-  if (v.kind === 'jeep') { v.turret.yaw.position.set(0, 2.05, .1); v.g.add(v.turret.yaw); v.mount = { yaw: v.turret.yaw, pitch: v.turret.pitch, muzzles: [muzzle] }; }
+  if (v.kind === 'jeep') { v.turret.yaw.position.set(0, 2.45, .15); v.g.add(v.turret.yaw); v.mount = { yaw: v.turret.yaw, pitch: v.turret.pitch, muzzles: [muzzle] }; }
   else { v.turret.yaw.children[1].visible = false; v.refs.yaw.add(v.turret.yaw); v.mount = { yaw: v.refs.yaw, pitch: v.turret.pitch, muzzles: [muzzle] }; }
 }
 function deal(v) {
@@ -229,6 +231,7 @@ function settle(v) {
   v.pitch = clamp(Math.atan2(f - b, 2 * hz), -1, 1); v.roll = clamp(Math.atan2(r - l, 2 * hx), -.5, .5);
 }
 function home(v) {
+  detail(v, true);
   v.x = v.home.x; v.z = v.home.z; v.yaw = v.home.yaw; v.y = v.home.y ?? T(v.x, v.z);
   v.speed = v.vx = v.vz = v.vy = 0; v.air = false; v.rotor = 0; v.dead = false; v.deadUntil = 0; v.driver = null; v.tumble = null;
   v.hp = KINDS[v.kind].hp; v.pitch = v.roll = 0;
@@ -272,7 +275,7 @@ function camoMat(mat, scheme) {
   const key = mat.uuid + scheme[0] + '.' + scheme[1];
   let m = camoMats.get(key);
   if (m) return m;
-  m = mat.clone(); m.map = null; m.vertexColors = false; m.color.set(scheme[0]); m.userData = {};
+  m = mat.clone(); m.map = null; m.vertexColors = false; m.color.set(scheme[0]); m.userData = { avg: scheme[0] };
   const u = { camoA: { value: new THREE.Color(scheme[1]) }, camoB: { value: new THREE.Color(scheme[2]) } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -283,6 +286,61 @@ function camoMat(mat, scheme) {
   m.customProgramCacheKey = () => 'vehicle-camo';
   camoMats.set(key, m);
   return m;
+}
+// Far off, a vehicle is one plain mesh in its own colours: a hundred of them at forty to eighty meshes each was what made this map crawl.
+const FULL_WITHIN = 90, loCache = new Map(), texAvg = new Map();
+let loMat = null;
+function averageOf(tex) {
+  let c = texAvg.get(tex);
+  if (c) return c;
+  c = new THREE.Color(1, 1, 1);
+  try { const k = document.createElement('canvas'); k.width = k.height = 1; const x = k.getContext('2d'); x.drawImage(tex.image, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; c.setRGB(d[0] / 255, d[1] / 255, d[2] / 255, THREE.SRGBColorSpace); } catch (e) {}
+  texAvg.set(tex, c);
+  return c;
+}
+function lowPoly(v) {
+  const key = v.kind + ':' + (v.scheme || 0);
+  let geo = loCache.get(key);
+  if (!geo) {
+    v.g.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(v.g.matrixWorld).invert(), at = new THREE.Matrix4(), one = new THREE.Matrix4(), nm = new THREE.Matrix3();
+    const p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(), pos = [], nor = [], col = [];
+    const add = (o, matrix) => {
+      const mat = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g.attributes.position, N = g.attributes.normal, C = mat.vertexColors && g.attributes.color;
+      if (!P || !N) return;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (g.boundingSphere.radius * matrix.getMaxScaleOnAxis() < .42) return;            // bolts, links and knobs: nothing at this range
+      if (mat.userData.avg !== undefined) c.set(mat.userData.avg); else { c.copy(mat.color || c.setScalar(.5)); if (mat.map?.image) c.multiply(averageOf(mat.map)); }
+      nm.getNormalMatrix(matrix);
+      for (let i = 0; i < P.count; i++) {
+        p.fromBufferAttribute(P, i).applyMatrix4(matrix); n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+        pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z);
+        if (C) col.push(c.r * C.getX(i), c.g * C.getY(i), c.b * C.getZ(i)); else col.push(c.r, c.g, c.b);
+      }
+    };
+    const walk = o => {
+      if (!o.visible) return;
+      if (o.isMesh && o.material && !(Array.isArray(o.material) ? o.material[0] : o.material).transparent) {
+        at.multiplyMatrices(inv, o.matrixWorld);
+        if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, one); add(o, one.premultiply(at)); }
+        else add(o, at);
+      }
+      for (const k of o.children) walk(k);
+    };
+    for (const k of v.g.children) walk(k);
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    loCache.set(key, geo);
+  }
+  loMat = loMat || new THREE.MeshLambertMaterial({ vertexColors: true });
+  return new THREE.Mesh(geo, loMat);
+}
+// Swap between the real model and the plain one. The real parts leave the scene altogether, so nothing walks through them.
+function detail(v, full) {
+  if (full === !v.parts) return;
+  if (full) { v.g.remove(v.lo); v.g.add(...v.parts); v.parts = null; return; }
+  v.lo = v.lo || lowPoly(v);
+  v.parts = v.g.children.slice(); v.g.remove(...v.parts); v.g.add(v.lo);
 }
 function camoUp(root, scheme) { root.traverse(o => { if (o.isMesh && o.material?.userData?.paint) o.material = camoMat(o.material, scheme); }); }
 function build() {
@@ -306,7 +364,7 @@ function build() {
     scene.add(g); fleet.push(v); home(v);
   }
   // no two alike: most get a coat of camouflage, picked by their number so that everybody sees the same one
-  for (const v of fleet) { const scheme = CAMOS[(v.i * 5 + (v.i >> 3) + 1) % CAMOS.length]; if (scheme) camoUp(v.g, scheme); }
+  for (const v of fleet) { v.scheme = (v.i * 5 + (v.i >> 3) + 1) % CAMOS.length; if (CAMOS[v.scheme]) camoUp(v.g, CAMOS[v.scheme]); }
   built = true;
 }
 function reset() {
@@ -329,6 +387,7 @@ function nearest() {
   return best;
 }
 function enter(v) {
+  detail(v, true);
   mine = v; v.pilotedBy = 'player'; collider(v);
   pilotedVehicle = v;
   trig[0] = trig[1] = false; shooting = false; slamState = null; playerYVel = 0; window._mobileJump = false;
@@ -1013,8 +1072,9 @@ function tick(dt) {
     if (v.dead) continue;
     if (v !== mine && v.box && !wallColliders.includes(v.box)) wallColliders.push(v.box);
     const zoom = Math.tan(camera.fov * PI / 360) / Math.tan(75 * PI / 360);                  // (through a scope, far is near)
-    const far = v !== mine && Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom > 600;
+    const dist = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom, far = v !== mine && dist > 600;
     v.g.visible = !far;
+    if (!far) detail(v, v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
     if (v.kind === 'heli' || v.kind === 'gunheli') {
       if (v !== mine && !v.driver) v.rotor = Math.max(0, v.rotor - dt * 4);
       v.refs.rotor.rotation.y += v.rotor * dt * 1.4; v.refs.tr.rotation.x += v.rotor * dt * 6;

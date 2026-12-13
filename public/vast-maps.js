@@ -315,13 +315,13 @@
       for (const o of list) {
         const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv; o.updateMatrixWorld(true); nm.getNormalMatrix(o.matrixWorld);
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); uv.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0); }
-        if (list.lod) gone.add(o); else o.visible = false;
+        gone.add(o);                                                   // (not just hidden: twenty thousand hidden meshes were still walked every frame)
       }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       const mesh = new THREE.Mesh(geo, list[0].material); mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true;
       if (list.lod) lodAt(list.at)[list.lod === 'fine' ? 'near' : 'far'].add(mesh); else group().add(mesh);
     }
-    const g = group(); g.children = g.children.filter(o => { if (!gone.has(o)) return true; o.parent = null; return false; });
+    const g = group(); g.children = g.children.filter(o => { if (!gone.has(o) && !(o.isMesh && !o.visible && !o.children.length)) return true; o.parent = null; return false; });
   }
   let midLand = null, farLand = null;
   const DRESS = [];                                                                                      // props waiting to be built: only once somebody opens the map
@@ -350,13 +350,15 @@
     bake();
     plant();
     window.PVP_BASES?.lazy(group(), MAP_COLLIDERS[ID], HX + 30, HZ + 30);
+    // the land itself casts no shadow: drawing its two and a half million triangles a second time, for the shadows, cost more than all the bots
+    group().traverse(o => { if (o.isMesh && !o.isInstancedMesh && (o.geometry.index || o.geometry.attributes.position)?.count > 60000) o.castShadow = false; });
   }
 
   const WALL = 1200;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn
   map(ID, {
     name: 'Vastlands', big: true, spawn: 12, screenZ: 198, screenW: 34, outline: [[-BIGX, BIGZ], [BIGX, BIGZ], [BIGX, -BIGZ], [-BIGX, -BIGZ]], wall: WALL, sky: 0x86b6ea, zen: 0x4a82cc, music: 'forge',
     fog: [500, 4600], fx: [], snd: { wind: 0.14 },
-    desc: 'Vastlands: a whole mountain country about 8 km across. Teams start in the middle valley; a winding road, villages, farms, forests and snow peaks go on for kilometres. Large: 5v5 and 10v10.',
+    desc: 'Vastlands: a whole mountain country about 8 km across. Teams start in the middle valley; a winding road, villages, farms, forests and snow peaks go on for kilometres. King of the Hill only.',
     light: () => { grow(); mapAmbient.intensity = 0.55; mapSkyFill.intensity = 0.6; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
     skin: g => {                                                                                           // everything solid in stone, wood or rock; the floor and the edge walls are not drawn (the land is)
       const m = mats();

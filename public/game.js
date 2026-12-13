@@ -6976,10 +6976,11 @@ const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colos
 const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps, filled by public/grid-pack.js
 function mapPoolForMode(modeId) {
   // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
-  const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m]);
+  const koth = m => m === 'vastlands';                    // far too big for a team fight: King of the Hill's alone
+  const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m] && !koth(m));
   if (modeId === '10v10' && big.length) return big;
-  const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m));
-  if (modeId === '5v5') return rest.concat(FIVE_NEW_MAP_IDS);
+  const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m) && !koth(m));
+  if (modeId === '5v5') return rest.concat(FIVE_NEW_MAP_IDS.filter(m => !koth(m)));
   // 1v1, 2v2 and 3v3 share one pool: the main maps and the 3v3 pack together (Andy). Mirrors server.js.
   return (modeId === '1v1' || modeId === '2v2' || modeId === '3v3') ? rest.concat(NEW_MAP_IDS.filter(m => /^v3_/.test(m))) : rest;
 }
@@ -61363,6 +61364,7 @@ function _pickAutoShootTarget(enemies) {
     // throws outright when it is unset, which would take auto-shoot down with it.
     const parts = mesh.children.filter(c => !c.isSprite && c.visible);
     if (!parts.length) continue;
+    mesh.updateMatrixWorld(true);                                        // (a far King of the Hill body is not kept worked out: public/koth-crowd.js)
     const hits = _autoShootRay.intersectObjects(parts, true);
     const hit = hits.find(h => h.object && !h.object.isSprite && h.object.visible);
     if (!hit || hit.distance >= bestDist || !autoShootClear(e, hit.point)) continue;
