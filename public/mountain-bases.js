@@ -23,6 +23,7 @@ const PARK = {
   heliport: [['heli', -24, 14, 0], ['gunheli', 22, 16, 0], ['aagun', 0, -30, 0]],
 };
 const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const perches = [];                                  // vehicles waiting at the top of the tall ramps: [kind, x, z, facing, height]
 const mid = MID.map(([type, ax, az, R, strip = 0]) => ({ type, ax, az, R, strip, search: 24 }));
 const far = FAR.map(([type, ax, az, R, strip = 0]) => ({ type, ax, az, R, strip, search: 220, far: true }));
 
@@ -69,7 +70,7 @@ function pads() {
     const list = S.far && S.type === 'airfield' ? [['jet', 0, 90, 0], ['heli', 0, -90, 0]] : S.far && S.type === 'fort' ? [['tank', -18, 6, 0], ['jeep', 18, 10, 0], ['cannon', 0, -24, 0]] : PARK[S.type];
     for (const [kind, dx, dz, yaw] of list) out.push([kind, side * (S.x + dx), side * (S.z + dz), yaw + (side < 0 ? PI : 0)]);
   }
-  return out;
+  return out.concat(perches);
 }
 
 // ── the buildings ──────────────────────────────────────────────────────
@@ -168,7 +169,58 @@ function kit(group, colliders, T) {
     for (let q = -len / 2 + 6; q < len / 2 - 6; q += 12) box(m.paint, .5, .03, 6, x, y + .11, z + q);
     for (const s of [-1, 1]) for (let q = -len / 2 + 4; q < len / 2; q += 14) box(m.red, .25, .35, .25, x + s * 7, y + .18, z + q);
   };
-  return { bags, crates, tent, watchtower, hut, radar, mast, helipad, walls, hangar, tower, flag, runway };
+  // a very steep ramp (about 50 degrees) up to a deck in the sky. Feet and wheels ride it through T.ramps; (ux, uz) is uphill
+  const skyRamp = (fx, fz, ux, uz, H = 16, run = 14, D = 12) => {
+    const y0 = ground(fx, fz), top = y0 + H, a = Math.atan2(H, run), L = Math.hypot(run, H), tan = H / run, along = Math.abs(ux) > .5;
+    const at = (d, side = 0) => [fx + ux * d - uz * side, fz + uz * d + ux * side];
+    const slab = (mat, len, thick, wide, d, y, side, tilt) => { const [x, z] = at(d, side); box(mat, along ? len : wide, thick, along ? wide : len, x, y, z, along ? 0 : -tilt * uz, 0, along ? tilt * ux : 0); };
+    slab(m.steel, L, .4, 10, run / 2, y0 + H / 2 - .2 / Math.cos(a), 0, a);
+    for (const side of [-4.8, 4.8]) slab(m.red, L, .35, .4, run / 2, y0 + H / 2 + .2, side, a);
+    for (let d = 1; d < run; d += 1.6) slab(m.black, .35, .08, 9.2, d, y0 + d * tan + .02, 0, a);
+    slab(m.tar, D, .4, 10, run + D / 2, top - .2, 0, 0);
+    for (const side of [-4.8, 4.8]) slab(m.paint, D, .06, .3, run + D / 2, top + .03, side, 0);
+    for (let i = -4; i <= 4; i += 2) slab(i % 4 ? m.paint : m.red, .5, .06, 2, run + D - .3, top + .03, i, 0);    // the lip: nothing past here
+    for (const d of [run * .55, run, run + D - .4]) {
+      const h = Math.min(top, y0 + d * tan) - .4;
+      for (const side of [-5.2, 5.2]) {
+        const [x, z] = at(d, side), g = ground(x, z) - .5;
+        if (h - g < .6) continue;
+        box(m.dark, .5, h - g, .5, x, (g + h) / 2, z); solid(x, g, z, .5, h - g, .5);
+      }
+    }
+    // for bullets and for whoever walks into it from underneath (the surface itself is T.ramps)
+    const under = (d0, d1, y) => { const [x0, z0] = at(d0, -5), [x1, z1] = at(d1, 5), b = new THREE.Box3(V(Math.min(x0, x1), y - .5, Math.min(z0, z1)), V(Math.max(x0, x1), y - .05, Math.max(z0, z1))); b.rampStair = true; b.tall = true; colliders.push(b); };
+    for (let i = 0; i < 8; i++) under(i * run / 8, (i + 1) * run / 8, y0 + i * H / 8);
+    under(run, run + D, top);
+    T.ramps.push({ x0: fx, z0: fz, ux, uz, run, rise: H, halfW: 5, tan, y0 }, { x0: fx + ux * run, z0: fz + uz * run, ux, uz, run: D, rise: 0, halfW: 5, tan: 0, y0: top });
+  };
+  const windmill = (x, z) => {
+    const y = ground(x, z);
+    add(new THREE.CylinderGeometry(2, 3.2, 14, 10), m.white, x, y + 7, z); solid(x, y, z, 5, 14, 5);
+    add(new THREE.ConeGeometry(2.6, 2.4, 10), m.roof, x, y + 15.2, z);
+    cyl(m.dark, .4, 1.4, x, y + 13, z + 2.4, 8).rotation.x = PI / 2;
+    for (let i = 0; i < 4; i++) { const t = i * PI / 2 + .35; box(m.wood, 1.3, 7, .12, x + Math.sin(t) * 3.8, y + 13 + Math.cos(t) * 3.8, z + 3.1, 0, 0, -t); }
+    box(m.dark, 1.4, 2.4, .3, x, y + 1.2, z + 3.05);
+  };
+  const waterTower = (x, z) => {
+    const y = ground(x, z);
+    for (const sx of [-2, 2]) for (const sz of [-2, 2]) { box(m.steel, .3, 9, .3, x + sx, y + 4.5, z + sz); solid(x + sx, y, z + sz, .3, 9, .3); }
+    for (const sz of [-2, 2]) for (const q of [-1, 1]) box(m.steel, .12, 9.8, .12, x, y + 4.5, z + sz, 0, 0, q * .42);
+    cyl(m.wood, 3, 4, x, y + 11, z, 16); add(new THREE.ConeGeometry(3.3, 1.8, 16), m.roof, x, y + 13.9, z); solid(x, y + 9, z, 5, 4, 5);
+  };
+  const ruin = (x, z) => {
+    const y = ground(x, z) - .3;
+    for (const [dx, dz, w, h, d] of [[-5, -4, 6, 4.2, .7], [3.5, -4, 3, 2.1, .7], [-7.7, 0, .7, 3.1, 7], [7, 1, .7, 4.8, 6], [-4, 5, 4, 1.4, .7], [4, 5, 5, 3, .7]]) block(m.concrete, w, h, d, x + dx, y, z + dz);
+    block(m.concrete, 2.4, .7, 2.4, x + 1, y, z + 1); box(m.wood, 6, .25, .3, x - 1, y + .5, z - 1, 0, .6, .12);
+  };
+  const silo = (x, z) => {
+    const y = ground(x, z);
+    for (const dx of [-2.6, 2.6]) { cyl(m.concrete, 2.2, 11, x + dx, y + 5.5, z, 14); add(new THREE.SphereGeometry(2.2, 14, 8, 0, PI * 2, 0, PI / 2), m.steel, x + dx, y + 11, z); solid(x + dx, y, z, 4, 11, 4); }
+    crates(x - 1, z + 5);
+  };
+  const camp = (x, z) => { tent(x - 4, z); tent(x + 4, z + 2); crates(x, z - 6); bags(x - 5, z - 7, 5, 1); bags(x + 7, z - 4, 1, 4); const y = ground(x, z + 6); cyl(m.black, .9, .2, x, y + .1, z + 6, 10); cyl(m.red, .35, .5, x, y + .4, z + 6, 7, .05); };
+  const pillbox = (x, z) => { const y = ground(x, z) - .2; block(m.concrete, 6, 1.3, .8, x, y, z - 2.6); block(m.concrete, .8, 2.4, 5, x - 3, y, z); block(m.concrete, .8, 2.4, 5, x + 3, y, z); block(m.concrete, 1.6, 2.4, .8, x - 2.4, y, z - 2.6); block(m.concrete, 1.6, 2.4, .8, x + 2.4, y, z - 2.6); block(m.concrete, 7.4, .4, 6, x, y + 2.4, z - .1); };
+  return { bags, crates, tent, watchtower, hut, radar, mast, helipad, walls, hangar, tower, flag, runway, skyRamp, windmill, waterTower, ruin, silo, camp, pillbox };
 }
 // what stands on each kind of outpost, around (x, z); +z is the back
 const LAYOUT = {
@@ -200,7 +252,60 @@ function build(group, T, colliders) {
     for (const side of [1, -1]) { K.watchtower(side * x, side * z, 1); K.crates(side * x - 5, side * z + 3); K.tent(side * x, side * z + 9); clear.push([side * x, side * z, 14]); }
     n++;
   }
+  outside(K, T, clear);
   return clear;
+}
+const road = z => 30 * Math.sin(PI * z / 110) + 260 * Math.sin(PI * z / 1900) * ss(260, 900, Math.abs(z));   // (the same line as vast-maps.js)
+// Out in the country: very steep ramps on the mountains with a vehicle at the top, and windmills, ruins, camps and the rest between
+function outside(K, T, clear) {
+  let s = 4211;
+  const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const sites = T.sites ? Object.values(T.sites).flat() : [], used = [];
+  const open = (x, z, gap) => !mid.concat(far).some(S => S.x !== undefined && [1, -1].some(q => Math.hypot(x - q * S.x, Math.max(0, Math.abs(z - q * S.z) - S.strip / 2)) < S.R + gap))
+    && !used.some(p => Math.hypot(p[0] - x, p[1] - z) < gap + p[2] || Math.hypot(p[0] + x, p[1] + z) < gap + p[2])
+    && !sites.some(p => Math.hypot(p[0] - x, p[1] - z) < 60 || Math.hypot(p[0] + x, p[1] + z) < 60) && Math.abs(x - road(z)) > 30;
+  const KINDS = ['jeep', 'heli', 'tank', 'jeep', 'gunheli', 'jeep', 'tank', 'howitzer', 'heli', 'aagun', 'jeep', 'gunheli', 'tank', 'cannon'];
+  const H = 16, run = 14, D = 12, tan = H / run;
+  // ramps: a flat bit of mountain to drive on from, ground that stays under the slope, and air beyond the lip
+  perches.length = 0; T.ramps = [];
+  for (const [want, pick, low] of [[7, () => [(R() - .5) * 840, 30 + R() * 420], 24], [7, () => [(R() - .5) * 5000, R() * 2800], 80]]) {
+    for (let i = 0, n = 0; i < 12000 && n < want; i++) {
+      const [x, z] = pick(), y = T(x, z);
+      if (y < low || (Math.abs(x) < 170 && z < 250) || !open(x, z, 45)) continue;
+      let dir = null, best = -3;
+      for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        let fits = true;
+        for (let d = -6; d <= run + D && fits; d += 2) for (const side of [-4.5, 0, 4.5]) {
+          const h = T(x + ux * d - uz * side, z + uz * d + ux * side);
+          if (d <= 0 ? Math.abs(h - y) > 1.4 : h > y + Math.min(H - 1.5, d * tan) + .5) { fits = false; break; }
+        }
+        if (!fits) continue;
+        const fall = -(T(x + ux * (run + D + 20), z + uz * (run + D + 20)) - y);       // how far the ground has dropped beyond the lip
+        if (fall > best) { best = fall; dir = [ux, uz]; }
+      }
+      if (!dir) continue;
+      const [ux, uz] = dir, kind = KINDS[(perches.length / 2) % KINDS.length];
+      for (const q of [1, -1]) {
+        K.skyRamp(q * x, q * z, q * ux, q * uz, H, run, D);
+        const d = run + D / 2, px = q * (x + ux * d), pz = q * (z + uz * d);
+        perches.push([kind, px, pz, Math.atan2(-q * ux, -q * uz), y + H]);              // (nose to the drop)
+        for (let c = -6; c <= run + D; c += 10) clear.push([q * (x + ux * c), q * (z + uz * c), 12]);
+      }
+      used.push([x + ux * 13, z + uz * 13, 24]); n++;
+    }
+  }
+  // and the rest of the country: things to see and fight round
+  const STUFF = ['windmill', 'camp', 'ruin', 'waterTower', 'pillbox', 'silo', 'mast', 'camp', 'ruin', 'hut'];
+  for (const [want, pick, high] of [[20, () => [(R() - .5) * 1100, R() * 620], 130], [40, () => [(R() - .5) * 5200, R() * 3000], 420]]) {
+    for (let i = 0, n = 0; i < 12000 && n < want; i++) {
+      const [x, z] = pick(), y = T(x, z);
+      if (y > high || (Math.abs(x) < 210 && z < 270) || !open(x, z, 28)) continue;
+      if ([[9, 0], [-9, 0], [0, 9], [0, -9], [6, 6], [-6, -6]].some(([dx, dz]) => Math.abs(T(x + dx, z + dz) - y) > 1.8)) continue;
+      const kind = STUFF[used.length % STUFF.length];
+      for (const q of [1, -1]) { K[kind](q * x, q * z); clear.push([q * x, q * z, 13]); }
+      used.push([x, z, 16]); n++;
+    }
+  }
 }
 
 // Every walking, shooting and seeing check runs through every solid box on the map, so the ones out where the bots never go are

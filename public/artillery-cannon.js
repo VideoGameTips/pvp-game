@@ -4,6 +4,7 @@
     const root=new THREE.Group();root.name='field-artillery';
     const material=(color,metalness=.35,roughness=.55)=>new THREE.MeshStandardMaterial({color,metalness,roughness,flatShading:true});
     const olive=material(0x65704b),shade=material(0x3a4935),steel=material(0x899497,.6,.3),dark=material(0x222a2d),rubber=material(0x202222,.05,.95);
+    olive.userData.paint=shade.userData.paint=true;
     const part=(p,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
     const box=(p,m,w,h,d,x,y,z)=>part(p,new THREE.BoxGeometry(w,h,d),m,x,y,z);
     const cyl=(p,m,r1,r2,h,x,y,z,axis='y',n=12)=>{const o=part(p,new THREE.CylinderGeometry(r1,r2,h,n),m,x,y,z);if(axis==='x')o.rotation.z=Math.PI/2;if(axis==='z')o.rotation.x=Math.PI/2;return o;};

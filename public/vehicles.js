@@ -161,10 +161,21 @@ const viewCam = new THREE.PerspectiveCamera(70, 1, .12, 6500);
 const T = (x, z) => (MAP_TERRAIN[MAP] ? MAP_TERRAIN[MAP](x, z) : 0);
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 const look = () => new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-const near = (x, z, r) => wallColliders.filter(b => b.max.x > x - r && b.min.x < x + r && b.max.z > z - r && b.min.z < z + r && !b._vehicle);
+const near = (x, z, r) => wallColliders.filter(b => b.max.x > x - r && b.min.x < x + r && b.max.z > z - r && b.min.z < z + r && !b._vehicle && !b.rampStair);
+// The land, or one of the tall ramps and decks on the mountains if we are up at its height (public/mountain-bases.js)
+function surf(x, z, y) {
+  let h = T(x, z);
+  for (const r of MAP_TERRAIN[MAP].ramps || []) {
+    const along = (x - r.x0) * r.ux + (z - r.z0) * r.uz;
+    if (along < -.1 || along > r.run + .1 || Math.abs((x - r.x0) * -r.uz + (z - r.z0) * r.ux) > r.halfW) continue;
+    const top = r.y0 + Math.max(0, Math.min(r.rise, along * r.tan));
+    if (top > h && top <= y + 2) h = top;
+  }
+  return h;
+}
 // What a vehicle stands on: the land, or a roof / deck it is already level with
 function floorAt(list, x, z, y) {
-  let h = T(x, z);
+  let h = surf(x, z, y);
   for (const b of list) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y > h && b.max.y <= y + .9) h = b.max.y;
   return h;
 }
@@ -213,11 +224,12 @@ function place(v) {
 // Nose-up and lean from the land under the wheels
 function settle(v) {
   const [hx, hz] = KINDS[v.kind].half, s = Math.sin(v.yaw), c = Math.cos(v.yaw);
-  const f = T(v.x - s * hz, v.z - c * hz), b = T(v.x + s * hz, v.z + c * hz), r = T(v.x + c * hx, v.z - s * hx), l = T(v.x - c * hx, v.z + s * hx);
-  v.pitch = clamp(Math.atan2(f - b, 2 * hz), -.6, .6); v.roll = clamp(Math.atan2(r - l, 2 * hx), -.5, .5);
+  const on = (x, z) => surf(x, z, v.y);
+  const f = on(v.x - s * hz, v.z - c * hz), b = on(v.x + s * hz, v.z + c * hz), r = on(v.x + c * hx, v.z - s * hx), l = on(v.x - c * hx, v.z + s * hx);
+  v.pitch = clamp(Math.atan2(f - b, 2 * hz), -1, 1); v.roll = clamp(Math.atan2(r - l, 2 * hx), -.5, .5);
 }
 function home(v) {
-  v.x = v.home.x; v.z = v.home.z; v.yaw = v.home.yaw; v.y = T(v.x, v.z);
+  v.x = v.home.x; v.z = v.home.z; v.yaw = v.home.yaw; v.y = v.home.y ?? T(v.x, v.z);
   v.speed = v.vx = v.vz = v.vy = 0; v.air = false; v.rotor = 0; v.dead = false; v.deadUntil = 0; v.driver = null; v.tumble = null;
   v.hp = KINDS[v.kind].hp; v.pitch = v.roll = 0;
   if (KINDS[v.kind].ground || KINDS[v.kind].fixed) settle(v);
@@ -245,6 +257,34 @@ function findSpot(kind, tx, tz, yaw, taken, tight) {
   }
   return best || { x: tx, z: tz, r };
 }
+// Camouflage is painted by the shader from the shape itself (a few of the models have no texture coordinates to paint on)
+const CAMOS = [null,                                              // as it left the factory
+  [0xc2a36b, 0x8a6a42, 0xdcc99a], [0xdfe4e6, 0x8d979e, 0x4d565c], [0x7d8288, 0x494e55, 0xb4b9be],   // desert, snow, town
+  [0x3f6a2e, 0x223a1c, 0x6b5630], [0x2c3440, 0x14181f, 0x45526a], [0x8a5a2b, 0x4a2c18, 0xb8862f],   // jungle, night, autumn
+  [0x5c6640, 0x1f2119, 0x8b7a4e], [0x9a3d2c, 0x3b1d18, 0xd0a060]];                                   // woodland, red rock
+const NOISE = `float camoHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float camoNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(camoHash(i), camoHash(i + vec3(1,0,0)), f.x), mix(camoHash(i + vec3(0,1,0)), camoHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(camoHash(i + vec3(0,0,1)), camoHash(i + vec3(1,0,1)), f.x), mix(camoHash(i + vec3(0,1,1)), camoHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+`;
+const camoMats = new Map();
+function camoMat(mat, scheme) {
+  const key = mat.uuid + scheme[0] + '.' + scheme[1];
+  let m = camoMats.get(key);
+  if (m) return m;
+  m = mat.clone(); m.map = null; m.vertexColors = false; m.color.set(scheme[0]); m.userData = {};
+  const u = { camoA: { value: new THREE.Color(scheme[1]) }, camoB: { value: new THREE.Color(scheme[2]) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'varying vec3 vCamo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCamo = position;');
+    sh.fragmentShader = 'varying vec3 vCamo;\nuniform vec3 camoA;\nuniform vec3 camoB;\n' + NOISE + sh.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n  if (camoNoise(vCamo * 1.3) > .57) diffuseColor.rgb = camoA;\n  if (camoNoise(vCamo * 1.9 + 17.3) > .64) diffuseColor.rgb = camoB;');
+  };
+  m.customProgramCacheKey = () => 'vehicle-camo';
+  camoMats.set(key, m);
+  return m;
+}
+function camoUp(root, scheme) { root.traverse(o => { if (o.isMesh && o.material?.userData?.paint) o.material = camoMat(o.material, scheme); }); }
 function build() {
   const taken = [];
   for (const side of [1, -1]) {
@@ -258,13 +298,15 @@ function build() {
     }
   }
   // and what is parked on the mountain outposts (public/mountain-bases.js): kept right where the outpost wants it
-  for (const [kind, x, z, yaw] of window.PVP_BASES?.pads() || []) {
-    const spot = findSpot(kind, x, z, yaw, taken, true);
+  for (const [kind, x, z, yaw, y] of window.PVP_BASES?.pads() || []) {          // (y: it waits on the deck of a tall ramp)
+    const spot = y === undefined ? findSpot(kind, x, z, yaw, taken, true) : { x, z, r: 5 };
     taken.push(spot);
     const { g, refs } = buildMesh(kind);
-    const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
+    const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw, y }, pilotedBy: null, sentAt: 0, seen: 0 };
     scene.add(g); fleet.push(v); home(v);
   }
+  // no two alike: most get a coat of camouflage, picked by their number so that everybody sees the same one
+  for (const v of fleet) { const scheme = CAMOS[(v.i * 5 + (v.i >> 3) + 1) % CAMOS.length]; if (scheme) camoUp(v.g, scheme); }
   built = true;
 }
 function reset() {
@@ -722,7 +764,7 @@ function driveGround(v, dt, I) {
   const G = KINDS[v.kind].ground, s = Math.sin(v.yaw), c = Math.cos(v.yaw), was = v.yaw;
   if (I.fwd) v.speed += I.fwd * (I.fwd * v.speed < 0 ? G.brake : G.accel) * dt;
   v.speed *= Math.exp(-dt * (I.fwd ? .22 : 1.1));
-  const slope = (T(v.x - s * 2, v.z - c * 2) - T(v.x + s * 2, v.z + c * 2)) / 4;
+  const slope = (surf(v.x - s * 2, v.z - c * 2, v.y) - surf(v.x + s * 2, v.z + c * 2, v.y)) / 4;
   if (!v.air) v.speed -= slope * (G.pivot ? 5 : 9) * dt;
   if (slope * Math.sign(v.speed) > G.climb) v.speed *= Math.exp(-dt * 6);              // too steep to climb
   v.speed = clamp(v.speed, -G.rev, G.top);

@@ -6593,6 +6593,12 @@ function rampFloorAt(x, z, feetY) {
   }
   const T = MAP_TERRAIN[activeMapName];                                   // rolling ground (Vastlands): the smooth surface is a slope too, its hidden stair boxes are ignored like a ramp's
   if (T) { const y = T(x, z); if (y > 0.02 && feetY - y <= 0.45 && (best === null || y > best.y)) best = { y, over: y + RAMP_SKIN, lip: null }; }
+  for (const r of T?.ramps || []) {                                       // the tall ramps and decks on the mountains: smooth slopes that start high up
+    const along = (x - r.x0) * r.ux + (z - r.z0) * r.uz, side = Math.abs((x - r.x0) * -r.uz + (z - r.z0) * r.ux);
+    if (along < -0.1 || along > r.run + 0.1 || side > r.halfW + 0.2) continue;
+    const y = r.y0 + Math.max(0, Math.min(r.rise, along * r.tan));
+    if (y - feetY <= 0.65 && feetY - y <= 0.45 && (best === null || y > best.y)) best = { y, over: y + RAMP_SKIN, lip: null };
+  }
   return best;
 }
 function rampOwns(slope, box) { return box.rampStair === true || box.max.y <= slope.over || (slope.lip !== null && Math.abs(box.max.y - slope.lip) < 0.03); }
@@ -65252,7 +65258,8 @@ function isScopedWeapon(w) { return !!w && SCOPED_WEAPONS.has(w.baseId || w.id);
 // when the guard ends). A glint is a soft dark disc under a white star as well as a glow, because a glow added to a bright
 // map (sand, snow) vanishes; and it grows with distance so that a glint 100 m away is still a glint. Tune the look here.
 const DEFLECT_GLOW_WEAPONS = new Set(['katana']);                  // whose Deflect is shown (the Tennis Racket's would be one word more)
-const SCOPE_GLINT = { size: 1.5, ms: 560, lens: true };            // world size at close range, how long; drawn as a lens, not a star
+const SCOPE_GLINT = { size: 2, ms: 560, color: 0xfff6e0 };          // world size at close range, how long: a bright upright PLUS. (The katana's is the same star turned into an X.)
+const DEFLECT_X = Math.PI / 4;
 // While they STAY on the glass the lens keeps glinting, but only to somebody it is pointed at: full inside `full` degrees
 // of their aim, gone past `none`. So a glint means a sniper is looking your way.
 const SCOPE_GLINT_HELD = { size: 1.7, full: 10 * Math.PI / 180, none: 32 * Math.PI / 180 };
@@ -65271,8 +65278,8 @@ function _tellTexture() {
   g.fillStyle = halo; g.fillRect(0, 0, 128, 128);
   const h = g.createLinearGradient(2, 64, 126, 64); h.addColorStop(0, 'rgba(255,255,255,0)'); h.addColorStop(0.5, 'rgba(255,255,255,1)'); h.addColorStop(1, 'rgba(255,255,255,0)');
   const v = g.createLinearGradient(64, 2, 64, 126); v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(0.5, 'rgba(255,255,255,1)'); v.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = h; g.fillRect(2, 60, 124, 8);                       // the four long points of the star
-  g.fillStyle = v; g.fillRect(60, 2, 8, 124);
+  g.fillStyle = h; g.fillRect(2, 59, 124, 10);                      // the four long points of the star
+  g.fillStyle = v; g.fillRect(59, 2, 10, 124);
   _tellTex = new THREE.CanvasTexture(c);
   return _tellTex;
 }
@@ -65286,36 +65293,14 @@ function _tellDarkTexture() {
   return _tellDarkTex;
 }
 const _worldTells = [], _tellToward = new THREE.Vector3(), _tellAt = new THREE.Vector3(), _tellScale = new THREE.Vector3();
-// 🔭 A sniper's glint has its own look, so nobody takes it for a Deflect (a blue-white star that spins): an orange-red lens
-// dot with a faint ring round it and one long flat streak, lying level.
-let _lensTex = null, _streakTex = null;
-function _lensTexture() {
-  if (_lensTex) return _lensTex;
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), d = g.createRadialGradient(64, 64, 0, 64, 64, 46);
-  d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.24, 'rgba(255,232,170,1)'); d.addColorStop(0.48, 'rgba(255,100,20,1)'); d.addColorStop(0.72, 'rgba(255,35,10,0.9)'); d.addColorStop(1, 'rgba(255,40,10,0)');
-  g.fillStyle = d; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = 'rgba(255,90,40,0.75)'; g.lineWidth = 3;
-  g.beginPath(); g.arc(64, 64, 57, 0, Math.PI * 2); g.stroke();
-  _lensTex = new THREE.CanvasTexture(c);
-  return _lensTex;
-}
-function _streakTexture() {
-  if (_streakTex) return _streakTex;
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.translate(128, 128); g.scale(1, 0.095);                          // a round glow squashed flat
-  const d = g.createRadialGradient(0, 0, 0, 0, 0, 126);
-  d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.2, 'rgba(255,170,60,1)'); d.addColorStop(0.68, 'rgba(255,50,10,1)'); d.addColorStop(1, 'rgba(255,40,10,0)');
-  g.fillStyle = d; g.beginPath(); g.arc(0, 0, 126, 0, Math.PI * 2); g.fill();
-  _streakTex = new THREE.CanvasTexture(c);
-  return _streakTex;
-}
-function _scopeLensSprites() {
-  const lens = _tellSprite({ k: 1, am: 1, spin: 0 }), streak = _tellSprite({ k: 3.4, am: 1, spin: 0 }), core = _tellSprite({ k: 0.45, am: 1, spin: 0, add: true });
-  lens.material.map = core.material.map = _lensTexture();
-  streak.material.map = _streakTexture();
-  return [_tellSprite({ dark: true, k: 1.5, am: 0.5, spin: 0 }), streak, lens, core];
+// One bright star, never spinning, so its shape says what it is: upright (a +) off a sniper's glass, turned (an X) off a guarding katana.
+function _starSprites(color, rot) {
+  return [
+    _tellSprite({ dark: true, k: 1.6, am: 0.55, spin: 0 }),                       // a soft dark disc: the star stands out on sand and snow
+    _tellSprite({ color, rot, k: 1, am: 1, spin: 0 }),                            // the star itself, solid
+    _tellSprite({ color: 0xffffff, rot, k: 1.15, am: 0.9, spin: 0, add: true }),  // the same star again, glowing
+    _tellSprite({ color: 0xffffff, rot, k: 0.45, am: 1, spin: 0, add: true }),    // a hot middle
+  ];
 }
 // k: size relative to the effect's, am: its share of the effect's opacity, spin: which way it turns
 function _tellSprite({ color = 0xffffff, rot = 0, k = 1, am = 1, spin = 1, add = false, dark = false } = {}) {
@@ -65335,13 +65320,9 @@ function _tellAnchor(mesh) {
   return null;
 }
 // A bright star at a point that grows and fades: far=true makes it larger the further it is from you, so a glint 100 m away is still a glint.
-function spawnTellFlash(pos, { size = 1, ms = 400, color = 0xffffff, far = true, lens = false } = {}) {
+function spawnTellFlash(pos, { size = 1, ms = 400, color = 0xffffff, far = true, rot = 0 } = {}) {
   if (!pos) return null;
-  const fx = { kind: 'flash', t0: performance.now(), ms, size, far, sprites: lens ? _scopeLensSprites() : [
-    _tellSprite({ dark: true, k: 1.9, am: 0.55, spin: 0 }),                       // a soft dark disc: the star stands out on sand and snow
-    _tellSprite({ color, k: 1, am: 1 }),                                          // the star itself, solid
-    _tellSprite({ color: 0xffffff, rot: Math.PI / 4, k: 0.74, am: 1, spin: -1, add: true }),   // a second star across it, glowing
-  ] };
+  const fx = { kind: 'flash', t0: performance.now(), ms, size, far, sprites: _starSprites(color, rot) };
   fx.base = pos.clone();
   for (const s of fx.sprites) { s.position.copy(pos); scene.add(s); }
   let flashes = 0; for (const f of _worldTells) if (f.kind === 'flash') flashes++;
@@ -65358,7 +65339,7 @@ function holdScopeGlint(mesh, ms, aim, now = performance.now()) {
   if (!mesh) return null;
   let fx = _worldTells.find(f => f.kind === 'scope' && f.mesh === mesh);
   if (fx) { fx.until = now + ms; fx.aim = aim; return fx; }
-  fx = { kind: 'scope', mesh, aim, t0: now, until: now + ms, sprites: _scopeLensSprites() };
+  fx = { kind: 'scope', mesh, aim, t0: now, until: now + ms, sprites: _starSprites(SCOPE_GLINT.color, 0) };
   for (const s of fx.sprites) { s.visible = false; scene.add(s); }
   _worldTells.push(fx);
   return fx;
@@ -65379,11 +65360,11 @@ function startDeflectGlow(mesh, ms, now = performance.now()) {
   const box = new THREE.Box3().setFromObject(gun), sz = box.getSize(new THREE.Vector3()), wc = box.getCenter(new THREE.Vector3());
   const ws = gun.getWorldScale(new THREE.Vector3()).x || 1;
   const L = Math.max(0.9, Math.max(sz.x, sz.y, sz.z) / ws);          // about the blade's length, in the gun's own units
-  fx = { kind: 'deflect', mesh, gun, t0: now, until: now + ms, L, sprites: [_tellSprite({ color: DEFLECT_GLOW.color, k: 1, am: 1 }), _tellSprite({ color: 0xffffff, rot: Math.PI / 4, k: 0.7, am: 0.8, spin: -1, add: true })] };
+  fx = { kind: 'deflect', mesh, gun, t0: now, until: now + ms, L, sprites: [_tellSprite({ color: DEFLECT_GLOW.color, rot: DEFLECT_X, k: 1, am: 1, spin: 0 }), _tellSprite({ color: 0xffffff, rot: DEFLECT_X, k: 0.7, am: 0.8, spin: 0, add: true })] };
   fx.local = gun.worldToLocal(wc.clone());
   for (const s of fx.sprites) { s.position.copy(wc); scene.add(s); }
   _worldTells.push(fx);
-  spawnTellFlash(wc, { size: Math.max(1.2, L * 2), ms: DEFLECT_FLASH.ms, color: DEFLECT_FLASH.color });
+  spawnTellFlash(wc, { size: Math.max(1.2, L * 2), ms: DEFLECT_FLASH.ms, color: DEFLECT_FLASH.color, rot: DEFLECT_X });
   return true;
 }
 function updateWorldTells(now = performance.now()) {
@@ -67084,7 +67065,8 @@ function updateMovement(dt, socialBlocked = false) {
   if (!window._wallRun) moveWithWalls(dir, moveDist);                  // (a wall run moves you itself, along the wall)
   { const T = MAP_TERRAIN[activeMapName];                                  // 🌄 and on rolling ground the same way
     if (T && !_adminFly && playerYVel <= 0.01 && (!slamState || slamState.type === 'fall')) {
-      const sfc = T(camera.position.x, camera.position.z);
+      const on = rampFloorAt(camera.position.x, camera.position.z, camera.position.y - (window._crouchEye || PLAYER_EYE_HEIGHT));   // (a tall ramp over the hillside wins)
+      const sfc = Math.max(T(camera.position.x, camera.position.z), on ? on.y : 0);
       if (sfc > 0.02) { const want = sfc + (window._crouchEye || PLAYER_EYE_HEIGHT), gap = camera.position.y - want;
         if (gap > 0 && gap < 1.2) { camera.position.y = want; slamState = null; playerYVel = 0; airTime = 0; } }
     } }

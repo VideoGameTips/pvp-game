@@ -48,6 +48,7 @@ function mats() {
     camo: m({ map: camo(), roughness: .72, metalness: .25 }),
     canvas: m({ map: paint('#7d7350', 89), roughness: .95 }),
   };
+  M.olive.userData.paint = M.shade.userData.paint = M.camo.userData.paint = true;   // (vehicles.js may repaint these)
   return M;
 }
 const mesh = (p, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };

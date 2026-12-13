@@ -16,6 +16,7 @@ function paintTex() {
 const PT = paintTex();
 const paint = new THREE.MeshStandardMaterial({ color: 0x5b6538, map: PT, roughness: .72, metalness: .15 });
 const paintDk = new THREE.MeshStandardMaterial({ color: 0x3f4727, map: PT, roughness: .85, metalness: .1 });
+paint.userData.paint = paintDk.userData.paint = true;   // (the parts vehicles.js may repaint in camouflage)
 const steel = new THREE.MeshStandardMaterial({ color: 0x6a6f74, roughness: .45, metalness: .85 });
 const black = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: .7, metalness: .3 });
 const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: .95 });
@@ -191,6 +192,7 @@ const glassM = new THREE.MeshPhysicalMaterial({ color: 0x4f6e78, roughness: .04,
 const seatM = new THREE.MeshStandardMaterial({ color: 0x3c3f33, roughness: 1 });
 const trimM = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: .8, metalness: .2 });
 const bodyDS = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .25 });
+bodyDS.userData.paint = true;
 const insideM = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: .9, side: THREE.BackSide });
 const bodyMats = [];    // panel materials whose stripe texture changes with the livery
 function panelTex(L) {
@@ -201,7 +203,7 @@ function panelTex(L) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const panelTexs = {}; for (const k in LIVERIES) panelTexs[k] = panelTex(LIVERIES[k]);
-function panelMat() { const m = new THREE.MeshStandardMaterial({ map: panelTexs[livery], roughness: .45, metalness: .25 }); bodyMats.push(m); return m; }
+function panelMat() { const m = new THREE.MeshStandardMaterial({ map: panelTexs[livery], roughness: .45, metalness: .25 }); m.userData.paint = true; bodyMats.push(m); return m; }
 function mesh(parent, geo, mat, x = 0, y = 0, z = 0, rot = null, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; }
 const box = (p, mat, sx, sy, sz, x, y, z, rot) => mesh(p, new THREE.BoxGeometry(sx, sy, sz), mat, x, y, z, rot);
 const cyl = (p, mat, r, h, x, y, z, rot, seg = 14, r2) => mesh(p, new THREE.CylinderGeometry(r2 ?? r, r, h, seg), mat, x, y, z, rot);
@@ -373,7 +375,7 @@ function camoTex(L) {
 }
 const camoTexs = {}; for (const k in LIVERIES) camoTexs[k] = camoTex(LIVERIES[k]);
 const panelMats = [];
-function panelMat() { const m = new THREE.MeshStandardMaterial({ map: camoTexs[livery], roughness: .55, metalness: .2 }); panelMats.push(m); return m; }
+function panelMat() { const m = new THREE.MeshStandardMaterial({ map: camoTexs[livery], roughness: .55, metalness: .2 }); m.userData.paint = true; panelMats.push(m); return m; }
 
 // hull colour: a camouflage pattern from a few overlapping waves, lighter belly
 function hullColor(x, y, z, L, out) {
@@ -391,6 +393,7 @@ const glassM = new THREE.MeshPhysicalMaterial({ color: 0x5a7c64, roughness: .04,
 const seatM = new THREE.MeshStandardMaterial({ color: 0x3c4030, roughness: 1 });
 const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: .95 });
 const bodyM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .25 });
+bodyM.userData.paint = true;
 const insideM = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: .9, side: THREE.BackSide });
 function mesh(parent, geo, mat, x = 0, y = 0, z = 0, rot = null, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; }
 const box = (p, mat, sx, sy, sz, x, y, z, rot) => mesh(p, new THREE.BoxGeometry(sx, sy, sz), mat, x, y, z, rot);
@@ -541,9 +544,9 @@ function camoTex(L) {
 }
 const camoTexs = {}; for (const k in LIVERIES) camoTexs[k] = camoTex(LIVERIES[k]);
 const panelMats = [];
-function panelMat() { const m = new THREE.MeshStandardMaterial({ map: camoTexs[livery], roughness: .42, metalness: .3 }); panelMats.push(m); return m; }
+function panelMat() { const m = new THREE.MeshStandardMaterial({ map: camoTexs[livery], roughness: .42, metalness: .3 }); m.userData.paint = true; panelMats.push(m); return m; }
 const tailMats = [];
-function tailMat() { const m = new THREE.MeshStandardMaterial({ map: camoTexs[livery], roughness: .42, metalness: .3 }); panelMats.push(m); return m; }
+function tailMat() { const m = new THREE.MeshStandardMaterial({ map: camoTexs[livery], roughness: .42, metalness: .3 }); m.userData.paint = true; panelMats.push(m); return m; }
 function hullColor(x, y, z, L, out) {
   if (z < -8.5) return out.setHex(0x6c675f);                                   // the radome
   if (y < 1.55) return out.setHex(L.low);
@@ -559,6 +562,7 @@ const glassM = new THREE.MeshPhysicalMaterial({ color: 0xb8a060, roughness: .03,
 const seatM = new THREE.MeshStandardMaterial({ color: 0x2f3236, roughness: 1 });
 const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: .95 });
 const bodyM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .3 });
+bodyM.userData.paint = true;
 const insideM = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: .9, side: THREE.BackSide });
 const missM = new THREE.MeshStandardMaterial({ color: 0xe6e6e0, roughness: .4, metalness: .3 });
 function mesh(parent, geo, mat, x = 0, y = 0, z = 0, rot = null, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; }
