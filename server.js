@@ -3667,9 +3667,17 @@ io.on('connection', (socket) => {
   socket.on('trowelWall', d => {                        // 🧱 the Trowel's brick wall: the others build the same one
     const p = players[socket.id];
     if (!p || p.dead || !p.matchId || p.matchId === 'lobby' || !d || !['x', 'z', 'eye', 'yaw'].every(k => Number.isFinite(d[k]) && Math.abs(d[k]) < 10000)) return;
-    if (!Number.isInteger(d.mask) || d.mask < 1 || d.mask > 0x3ffff || Date.now() - (p._wallAt || 0) < 4000) return;
+    if (!Number.isInteger(d.mask) || d.mask < 1 || d.mask > 0x3ffff || !Number.isInteger(d.seq) || Date.now() - (p._wallAt || 0) < 4000) return;
     p._wallAt = Date.now();
-    emitToMatchExcept(p.matchId, socket.id, 'trowelWall', { id: socket.id, x: d.x, z: d.z, eye: d.eye, yaw: d.yaw, mask: d.mask });
+    emitToMatchExcept(p.matchId, socket.id, 'trowelWall', { id: socket.id, x: d.x, z: d.z, eye: d.eye, yaw: d.yaw, mask: d.mask, seq: d.seq });
+  });
+  socket.on('trowelHit', d => {                         // knocked loose with a Trowel, or frozen: the others do the same to their copy
+    const p = players[socket.id];
+    if (!p || p.dead || !p.matchId || p.matchId === 'lobby' || !d || typeof d.owner !== 'string' || d.owner.length > 40 || !Number.isInteger(d.seq)) return;
+    if (d.op === 'loose' ? d.dir !== 1 && d.dir !== -1 : d.op !== 'freeze' || !Number.isFinite(d.t) || d.t < 0 || d.t > 60) return;
+    if (Date.now() - (p._wallHitAt || 0) < 100) return;
+    p._wallHitAt = Date.now();
+    emitToMatchExcept(p.matchId, socket.id, 'trowelHit', { owner: d.owner, seq: d.seq, op: d.op, dir: d.dir, t: d.t });
   });
   socket.on('hwacha', data => {                          // 🏹 admin hwacha: the others draw the cart (its arrows are ordinary 'shoot's)
     const p = players[socket.id];

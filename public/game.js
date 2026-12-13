@@ -71175,6 +71175,7 @@ function tryMelee() {
     }
   }
 
+  window.PVP_TROWEL?.struck(soundId, item.range);   // 🧱 the Trowel knocks a brick wall loose; any swing freezes a moving one
   if (soundId === 'chain_hammer') { startChainMaulSwing(item); return; }
   const forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
   if (window.PVP_BACKROOMS?.active) { window.PVP_BACKROOMS.melee(item, forward); return; }
@@ -85058,7 +85059,6 @@ function boxFaceNormal(box, p) {
 
 // 🚀 Rocket detonation — direct hit aside, splash everyone else in radius.
 function rocketExplode(pos, weaponId, excludePid, opts = {}) {
-  window.PVP_TROWEL?.blast(pos);   // an explosion blows a hole in a brick wall
   const w = projectileWeaponSpec(weaponId) || {};
   const radius = w.splashRadius || 5;
   const boom = (opts.skinLook && opts.skinLook.boom) || null;               // the burst of the skin that fired it: what it LOOKS like, not what it does (same radius, same damage)
@@ -85270,6 +85270,7 @@ function _updateGravFx(now) {
 }
 function _gravBoom(b, pos) {                                                       // a sphere goes off: everybody sees it, only the one who fired it hurts anyone
   const G = projectileWeaponSpec(b.weaponId)?.gravSphere; if (!G) return;
+  window.PVP_TROWEL?.blast(pos, G.boomR);
   _gravPop(pos, G.boomR, 0xa77bff, 420); _gravPop(pos, G.boomR * 0.45, 0xf1eaff, 240);
   spawnAbilityAOEFX(pos.clone().setY(0.2), G.boomR, 0xa77bff);
   playSoundEvent('explosion', { position: pos, volume: 0.6, minGap: 40 });
@@ -87155,6 +87156,7 @@ function warnTacNuke(x, z, delay, damage = 0, ownerId = myId) {
 // Whoever dropped it, and their team, are spared.
 function detonateTacNuke(o) {
   spawnTacNukeCloud(o.x, o.z);
+  window.PVP_TROWEL?.blast(new THREE.Vector3(o.x, 1, o.z), Math.max(60, o.radius || 0));
   for (const [wait, volume] of [[0, 2], [220, 1.5], [520, 1]]) setTimeout(() => playSoundEvent('explosion', { volume, minGap: 0 }), wait);
   const inside = at => Math.hypot(at.x - o.x, at.z - o.z) <= o.radius;
   const now = Date.now(), half = (SUPPORT_ITEMS.find(s => s.id === 'flashbang_basic')?.blindDur || 5000) / 2;
@@ -87312,6 +87314,7 @@ function updateP2WSystems(dt) {
     if (now >= o.fireAt) {
       if (o.nuke) { detonateTacNuke(o); scene.remove(o.mesh); orbitalMarkers.splice(i, 1); continue; }
       // Big visual flash + damage everyone in radius
+      window.PVP_TROWEL?.blast(new THREE.Vector3(o.x, 1, o.z), o.radius);
       spawnAbilityAOEFX(new THREE.Vector3(o.x, 0.2, o.z), o.radius, 0xff2200);
       flashScreen('rgba(255,34,0,0.4)', 500);
       // Damage all bots in radius
@@ -88215,6 +88218,7 @@ function updateRadiation(){
 }
 
 function triggerPaintExplosion(pos, b) {
+  window.PVP_TROWEL?.blast(pos);
   const radius = b.paintRadius || 4;
   const color  = b.paintColor  || 0xff44ff;
   spawnAbilityAOEFX(pos.clone().setY(0.15), radius, color);
@@ -90851,7 +90855,8 @@ function explodeSupport(g) {
   const item = g.itemRef;
   if (!item) return;
   const pos = g.mesh.position.clone();
-  if(item.id==='flashbang_basic'){detonateFlashbang(pos);return;}
+  if(item.damage>0)window.PVP_TROWEL?.blast(pos);
+  if(item.id==='flashbang_basic'){window.PVP_TROWEL?.blast(pos);detonateFlashbang(pos);return;}
   if(item.id==='rift_core'){
     const ground=getGroundEyeY(pos.x,pos.z,pos.y+PLAYER_EYE_HEIGHT)-PLAYER_EYE_HEIGHT;
     if(ground > -1000)openRift(pos.setY(ground),g.isOwn?myId:g.ownerId);
@@ -91547,6 +91552,7 @@ function spawnExplosion(pos, boom = null) {
   playSoundEvent('explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 80 });   // (a balloon: a thump, not a bang)
   applyBlastImpulse(pos);
   window.PVP_RAGDOLL?.blast(pos);
+  window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
   if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
   if(boom?.gear){spawnIndustrialGearBlast(pos);return;}
   // ── Fireball (grows + fades) ──
