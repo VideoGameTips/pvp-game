@@ -150,6 +150,8 @@ function cobra(v, A) {
 // ── building blocks for the models ─────────────────────────────────────
 const M = {};
 const mat = (color, extra) => M[color + JSON.stringify(extra || 0)] || (M[color + JSON.stringify(extra || 0)] = new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .35, ...extra }));
+// painted panels: these are what the camo wrap goes over
+const paint = (color, extra) => mat(color, { ...extra, userData: { paint: true } });
 const dark = () => mat(0x17191c), steel = () => mat(0x71777d, { metalness: .8, roughness: .4 }), glass = () => mat(0x8fb4c8, { transparent: true, opacity: .45, roughness: .1 });
 function add(p, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; p.add(o); return o; }
 const box = (p, m, w, h, d, x, y, z, rx, ry, rz) => add(p, new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz);
@@ -209,7 +211,7 @@ const done = (root, refs) => ({ group: root, refs });
 
 // ── the eight ──────────────────────────────────────────────────────────
 function f22() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0x848c93), dim = mat(0x6c737a), y = 2.2;
+  const root = new THREE.Group(), refs = {}, skin = paint(0x848c93), dim = paint(0x6c737a), y = 2.2;
   hull(root, skin, [[-8.6, y, .05, .05], [-7.4, y, .5, .34], [-5.6, y + .05, .95, .62], [-3, y, 1.7, .78], [1, y, 2.0, .72], [5, y, 1.75, .6], [7.4, y, 1.45, .45]], 0, 3.4);
   for (const s of [1, -1]) { hull(root, dim, [[-4.6, y - .1, .42, .5], [-2, y - .05, .55, .55], [1, y - .05, .5, .5]], s * 1.55, 4); box(root, dark(), .7, .85, .08, s * 1.55, y - .1, -4.62); }
   pair(root, skin, [[1.6, -2.6], [6.1, 1.6], [6.1, 2.9], [1.6, 4.4]], .16, y);
@@ -223,7 +225,7 @@ function f22() {
   return done(root, refs);
 }
 function su35() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0x7f9ab6), deep = mat(0x56708c), radome = mat(0xc8ced4), y = 2.5;
+  const root = new THREE.Group(), refs = {}, skin = paint(0x7f9ab6), deep = paint(0x56708c), radome = mat(0xc8ced4), y = 2.5;
   hull(root, radome, [[-10.4, y, .04, .04], [-9, y, .42, .42], [-7.6, y + .02, .66, .66]]);
   hull(root, skin, [[-7.6, y + .02, .66, .66], [-5, y + .15, .8, .78], [-2, y + .1, 1.0, .7], [2, y, .8, .55], [6, y, .45, .35], [9.6, y, .12, .12]]);
   for (const s of [1, -1]) { hull(root, deep, [[-2.6, y - .5, .55, .55], [1, y - .45, .65, .62], [5, y - .2, .65, .65], [7.6, y - .15, .55, .55]], s * 1.45, 2.8); box(root, dark(), .85, .85, .08, s * 1.45, y - .5, -2.62); nozzle(root, refs, s * 1.45, y - .15, 8.2, .55, 1.2); }
@@ -235,7 +237,7 @@ function su35() {
   return done(root, refs);
 }
 function mig31() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0xb4b9be), deep = mat(0x8c9298), y = 2.5;
+  const root = new THREE.Group(), refs = {}, skin = paint(0xb4b9be), deep = paint(0x8c9298), y = 2.5;
   hull(root, mat(0x5f656b), [[-11, y, .04, .04], [-9.4, y, .48, .48], [-7.8, y, .72, .7]]);
   hull(root, skin, [[-7.8, y, .72, .7], [-4, y + .2, .9, .85], [0, y + .1, 1.0, .75], [6, y, .8, .6], [8.6, y, .4, .3]]);
   for (const s of [1, -1]) { hull(root, skin, [[-4.2, y - .1, .68, .85], [0, y - .1, .75, .85], [5, y - .05, .8, .8], [8.2, y, .75, .75]], s * 1.5, 4.5); box(root, dark(), 1.1, 1.45, .08, s * 1.5, y - .1, -4.22); nozzle(root, refs, s * 1.45, y, 8.8, .72, 1.3); }
@@ -247,7 +249,7 @@ function mig31() {
   return done(root, refs);
 }
 function p51() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0xc4c9ce, { metalness: .65, roughness: .35 }), nose = mat(0xd8b020), olive = mat(0x4a5230, { metalness: .1 }), y = 1.95;
+  const root = new THREE.Group(), refs = {}, skin = paint(0xc4c9ce, { metalness: .65, roughness: .35 }), nose = mat(0xd8b020), olive = mat(0x4a5230, { metalness: .1 }), y = 1.95;
   hull(root, nose, [[-4.3, y, .42, .44], [-3.6, y, .52, .58]]);
   hull(root, skin, [[-3.6, y, .52, .58], [-2, y, .56, .72], [0, y, .54, .72], [2.4, y + .12, .34, .46], [4.6, y + .28, .1, .18]]);
   box(root, olive, .5, .06, 1.9, 0, y + .7, -2.5);
@@ -265,7 +267,7 @@ function p51() {
   return done(root, refs);
 }
 function ac130() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0x5d646b), deep = mat(0x474d53), y = 3.4;
+  const root = new THREE.Group(), refs = {}, skin = paint(0x5d646b), deep = paint(0x474d53), y = 3.4;
   hull(root, deep, [[-12.6, y - .5, .1, .1], [-11.6, y - .4, 1.0, .8]]);
   hull(root, skin, [[-11.6, y - .4, 1.0, .8], [-9.6, y, 1.9, 1.9], [-4, y, 2.1, 2.15], [4, y, 2.1, 2.15], [8, y + .9, 1.3, 1.2], [12.6, y + 1.7, .35, .3]], 0, 2.8);
   for (let i = 0; i < 4; i++) box(root, glass(), .62, .55, .08, -1.0 + i * .66, y + .95, -10.55, -.55, 0, 0);
@@ -280,7 +282,7 @@ function ac130() {
   return done(root, refs);
 }
 function b2() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0x363a40, { roughness: .7 }), deep = mat(0x25282d, { roughness: .8 }), y = 2.5;
+  const root = new THREE.Group(), refs = {}, skin = paint(0x363a40, { roughness: .7 }), deep = paint(0x25282d, { roughness: .8 }), y = 2.5;
   pair(root, skin, [[0, -7], [17, 3.0], [16.2, 4.2], [10.6, 1.9], [7.2, 4.9], [3.6, 2.8], [0, 5.6]], .34, y);
   hull(root, skin, [[-6.4, y + .05, .3, .12], [-4, y + .35, 1.7, .75], [-1, y + .4, 2.3, .9], [3, y + .2, 1.7, .5], [5.2, y, .5, .2]], 0, 2.6);
   for (const s of [1, -1]) { hull(root, skin, [[-2.6, y + .3, .8, .45], [0, y + .35, 1.0, .5], [3.0, y + .12, .6, .25]], s * 3.6, 2.6); box(root, deep, 1.35, .42, .1, s * 3.6, y + .42, -2.55, -.5, 0, 0); box(root, dark(), 1.2, .06, 1.2, s * 3.5, y + .42, 2.6); }
@@ -290,7 +292,7 @@ function b2() {
   return done(root, refs);
 }
 function b1b() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0x585f68), deep = mat(0x424850), y = 3.4;
+  const root = new THREE.Group(), refs = {}, skin = paint(0x585f68), deep = paint(0x424850), y = 3.4;
   hull(root, deep, [[-14, y, .06, .06], [-12.4, y, .55, .55]]);
   hull(root, skin, [[-12.4, y, .55, .55], [-9, y + .2, 1.1, 1.15], [-4, y, 1.5, 1.2], [4, y, 1.4, 1.1], [10, y + .2, .8, .75], [13.6, y + .35, .15, .2]], 0, 2.4);
   pair(root, skin, [[.8, -8], [4.6, -1.6], [4.6, 3.4], [.8, 5.6]], .5, y - .1);        // the fixed wing roots
@@ -309,7 +311,7 @@ function b1b() {
   return done(root, refs);
 }
 function harrierModel() {
-  const root = new THREE.Group(), refs = {}, skin = mat(0x77808a), deep = mat(0x545c65), y = 2.0;
+  const root = new THREE.Group(), refs = {}, skin = paint(0x77808a), deep = paint(0x545c65), y = 2.0;
   hull(root, deep, [[-6.6, y, .05, .05], [-5.6, y, .36, .36]]);
   hull(root, skin, [[-5.6, y, .36, .36], [-3.4, y + .15, .7, .78], [-1, y + .1, .95, .85], [2, y + .1, .75, .65], [5, y + .25, .3, .3], [6.6, y + .35, .12, .12]]);
   for (const s of [1, -1]) { hull(root, skin, [[-3.0, y, .45, .62], [-1.4, y, .55, .66], [.4, y, .42, .48]], s * 1.05); add(root, new THREE.CylinderGeometry(.46, .46, .1, 16), dark(), s * 1.05, y, -3.04, PI / 2); }
@@ -348,27 +350,27 @@ const hint = (mouse, touch) => ({ how: mouse, howTouch: touch });
 const JET = hint('W throttle · look to steer · look up to take off · 9 camera · F out', 'Stick up for throttle · look up to take off');
 const fighter = { alt: 'gun', fly: true, wings: true, drive: wings, anim, icon: '✈️', dive: 1.2, boom: 1.6, taxi: 28, shots: [[0, 2.2, -9.5], [3.2, 1.6, -1.5]], cam: [30, 7] };
 const ALL = {
-  f22:     { ...fighter, ...JET, name: 'F-22 Raptor', hp: 900, stealth: true, top: 235, takeoff: 52, stall: 58, minSpeed: 35, accel: 45, turn: 1.2, pitchRate: 1.1,
+  f22:     { ...fighter, ...JET, name: 'F-22 Raptor', camo: [0x7a838e, 0x4b535e, 0xaab1ba, .5], hp: 900, stealth: true, top: 235, takeoff: 52, stall: 58, minSpeed: 35, accel: 45, turn: 1.2, pitchRate: 1.1,
              half: [5, 8.5, 4.5], eye: [0, 3.45, -4.6], build: f22, pad: [-98, 310], slots: [['vh_autocannon'], ['vh_missile']] },
-  su35:    { ...fighter, name: 'Su-35 Flanker-E', hp: 1050, top: 215, takeoff: 50, stall: 55, minSpeed: 30, accel: 42, turn: 1.25, pitchRate: 1.3,
+  su35:    { ...fighter, name: 'Su-35 Flanker-E', camo: [0x86a6c8, 0x3f5c86, 0xd2dde8, .55], hp: 1050, top: 215, takeoff: 50, stall: 55, minSpeed: 30, accel: 42, turn: 1.25, pitchRate: 1.3,
              half: [5.5, 10, 5], eye: [0, 3.9, -5.3], build: su35, pad: [-113, 310], slots: [['vh_autocannon', 'vh_minigun'], ['vh_missile']],
              ...hint('W throttle · look to steer · Space Cobra · 9 camera · F out', 'Stick up for throttle · SPECIAL does the Cobra'), keys: { Space: cobra }, special: { code: 'Space', label: 'COBRA' } },
-  mig31:   { ...fighter, ...JET, name: 'MiG-31 Foxhound', hp: 1000, top: 250, takeoff: 65, stall: 72, minSpeed: 48, accel: 55, turn: .55, pitchRate: .7, taxi: 30,
+  mig31:   { ...fighter, ...JET, name: 'MiG-31 Foxhound', camo: [0x9aa29a, 0x56604f, 0xc4c8c0, .5], hp: 1000, top: 250, takeoff: 65, stall: 72, minSpeed: 48, accel: 55, turn: .55, pitchRate: .7, taxi: 30,
              half: [5, 10.5, 5], eye: [0, 3.75, -5.7], cam: [33, 7], build: mig31, pad: [-128, 310], slots: [['vh_autocannon'], ['vh_missile']] },
-  p51:     { ...fighter, ...JET, name: 'P-51 Mustang', hp: 550, top: 90, takeoff: 30, stall: 32, minSpeed: 22, accel: 20, turn: 1.16, pitchRate: 1.15, taxi: 15, boom: 1,
+  p51:     { ...fighter, ...JET, name: 'P-51 Mustang', camo: [0x66703f, 0x343b22, 0x8d7448, 1], hp: 550, top: 90, takeoff: 30, stall: 32, minSpeed: 22, accel: 20, turn: 1.16, pitchRate: 1.15, taxi: 15, boom: 1,
              half: [4.5, 5, 3.5], eye: [0, 2.95, -.1], cam: [17, 4.5], shots: [[2.1, 1.45, -1.6], [2.4, 1.3, -.8]], build: p51, pad: [-70, 310], slots: [['vh_p51'], ['vh_hvar']] },
-  harrier: { ...fighter, name: 'AV-8B Harrier II', hp: 900, vtol: true, top: 170, takeoff: 45, stall: 45, minSpeed: 35, accel: 35, turn: 1.2, pitchRate: 1.2, drive: harrier,
+  harrier: { ...fighter, name: 'AV-8B Harrier II', camo: [0x56704c, 0x2a3830, 0x87909a, .8], hp: 900, vtol: true, top: 170, takeoff: 45, stall: 45, minSpeed: 35, accel: 35, turn: 1.2, pitchRate: 1.2, drive: harrier,
              half: [4.6, 6.8, 4], eye: [0, 3.15, -3.3], cam: [23, 6], shots: [[0, 1.3, -6.5], [2.4, 2.0, -1]], build: harrierModel, pad: [-84, 310], slots: [['vh_autocannon'], ['vh_rockets']],
              ...hint('Space up · Ctrl down · WASD move · G jet flight · F out', 'Stick to fly · JUMP up · CROUCH down · SPECIAL switches flight'), keys: { KeyG: switchHover }, special: { code: 'KeyG', label: 'HOVER / JET' },
              foot: v => (v.hover ? 'G: HOVER' : 'G: JET') },
-  ac130:   { ...fighter, name: 'AC-130 Gunship', hp: 3000, top: 77, takeoff: 36, stall: 34, minSpeed: 32, accel: 16, turn: .5, pitchRate: .5, taxi: 14, dive: .5, boom: 2.2, drive: gunship, oneSide: true, aim: leftSide,
+  ac130:   { ...fighter, name: 'AC-130 Gunship', camo: [0x59636c, 0x2d333b, 0x848d95, .4], hp: 3000, top: 77, takeoff: 36, stall: 34, minSpeed: 32, accel: 16, turn: .5, pitchRate: .5, taxi: 14, dive: .5, boom: 2.2, drive: gunship, oneSide: true, aim: leftSide,
              half: [10, 13, 8], eye: [-3.0, 4.3, -3.0], cam: [48, 12], shots: [[-4.9, 2.95, 2.6], [-4.5, 2.95, -1.2]], build: ac130, pad: [-208, 310], slots: [['vh_ac105'], ['vh_bofors']],
              ...hint('W takes off · then aim out of the left side · click 105 mm, right click 40 mm · A D steer · Space Ctrl height', 'Stick up to take off · aim out of the left side'),
              foot: v => (v.air ? 'GUNS ON THE LEFT' : '') },
-  b2:      { ...fighter, name: 'B-2 Spirit', hp: 1100, stealth: true, top: 150, takeoff: 55, stall: 55, minSpeed: 40, accel: 24, turn: .66, pitchRate: .6, taxi: 18, dive: .7, boom: 2,
+  b2:      { ...fighter, name: 'B-2 Spirit', camo: [0x3b4048, 0x1b1e23, 0x5d646e, .35], hp: 1100, stealth: true, top: 150, takeoff: 55, stall: 55, minSpeed: 40, accel: 24, turn: .66, pitchRate: .6, taxi: 18, dive: .7, boom: 2,
              half: [13, 7, 3.6], eye: [0, 4.0, -4.6], cam: [42, 14], alt: 'none', shots: [[0, 1.9, 0]], build: b2, pad: [-180, 310], slots: [['vh_bomb']], salvo: () => [0],
              ...hint('W throttle · look up to take off · hold click to drop bombs on the red ring', 'Stick up for throttle · FIRE drops bombs on the red ring') },
-  b1b:     { ...fighter, name: 'B-1B Lancer', hp: 1600, top: 210, takeoff: 60, stall: 62, minSpeed: 45, accel: 38, turn: .75, pitchRate: .65, taxi: 22, dive: .8, boom: 2.2,
+  b1b:     { ...fighter, name: 'B-1B Lancer', camo: [0x6c7259, 0x3c4232, 0x93845c, .4], hp: 1600, top: 210, takeoff: 60, stall: 62, minSpeed: 45, accel: 38, turn: .75, pitchRate: .65, taxi: 22, dive: .8, boom: 2.2,
              half: [9, 14, 6], eye: [0, 5.0, -10.0], cam: [46, 12], alt: 'mode', shots: [[0, 1.9, -3]], build: b1b, pad: [-150, 310], slots: [['vh_bomb']],
              ...hint('W throttle · look up to take off · click drops bombs · right click changes the pattern', 'Stick up for throttle · FIRE drops bombs · MODE changes the pattern'),
              onAlt: (v, A) => { v.bombMode = (v.bombMode + 1) % 3; A.say(['SINGLE BOMB', 'STICK OF BOMBS', 'CARPET BOMBING'][v.bombMode], '', '#ffcc66', 1200); },

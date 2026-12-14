@@ -10,6 +10,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(M
 // ── the stat tables ────────────────────────────────────────────────────
 // dmg per round · splash [radius m, damage] · ms between rounds · mag · reload ms
 const GUNS = {
+  vh_avenger:    { name: 'Avenger Rotary Cannon', dmg: 55, ms: 65, mag: 300, reload: 6000, speed: 260, color: 0xffcc77, size: .1, spread: .008, sound: 'gau19' },
   vh_mg:         { name: '.50 Cal Machine Gun', dmg: 40,  ms: 100,  mag: 150, reload: 3000, speed: 230, color: 0xffcc55, size: .09,  spread: .007, sound: 'mmg' },
   vh_minigun:    { name: 'Minigun',             dmg: 16,  ms: 35,   mag: 400, reload: 4000, speed: 220, color: 0xffaa33, size: .06,  spread: .02,  sound: 'm134' },
   vh_gl:         { name: 'Grenade Machine Gun', dmg: 60,  ms: 300,  mag: 40,  reload: 4000, speed: 150, color: 0x88aa55, size: .14,  spread: .012, sound: 'grenade_launcher', splash: [5, 50], arc: .6, kind: 'grenade' },
@@ -46,6 +47,11 @@ const KINDS = {
              slots: [['vh_autocannon', 'vh_minigun', 'vh_mg'], ['vh_rockets', 'vh_missile']] },
   jet:     { name: 'Fighter Jet',          icon: '✈️', hp: 1000, top: 220, eye: [0, 4.15, -5.05], cam: [30, 7],   half: [3, 9, 4],       alt: 'gun', shots: [[0, 2.6, -10.5], [3.2, 1.7, -1.5]],
              slots: [['vh_autocannon', 'vh_minigun'], ['vh_missile', 'vh_rockets']] },
+  a10:     { name: 'A-10 Thunderbolt II', icon: '✈️', hp: 1800, top: 145, takeoff: 42, stall: 38, turn: .72, accel: 24, eye: [0, 3.6, -5.1], cam: [29, 8], camo: [0x6d7468, 0x3c4438, 0x9aa096, .7], half: [8.8, 8.8, 5.2], alt: 'gun', shots: [[-.18, 1.82, -8.9], [3.5, 1.05, -1.4]],
+             slots: [['vh_avenger'], ['vh_missile']] },
+  osprey:  { name: 'V-22 Osprey', icon: '✈️', hp: 1600, top: 50, cruiseTop: 125, climb: 15, stall: 38, turn: .65, accel: 22, eye: [0, 3.55, -5.3], cam: [32, 10], camo: [0x7b868c, 0x485258, 0xaab2b6, .65],
+             how: 'WASD fly · Space up · Ctrl down · V switches to plane flight · F out', howTouch: 'Stick to fly · JUMP up · CROUCH down · MODE switches flight', half: [8, 6.8, 5.7], alt: 'gun', shots: [[0, 1.2, -6.4]],
+             slots: [['vh_mg']] },
   howitzer:{ name: 'Howitzer',             icon: '💥', hp: 700,  eye: [-1.05, 1.75, .9], cam: [11, 4.5], half: [1.6, 2.6, 1.8], alt: 'arc', fixed: true, stand: [-1.05, -.34, .9],
              mount: { traverse: .7, elev: [0, 1.25] }, slots: [['vh_howitzer']] },
   cannon:  { name: 'Artillery Cannon',     icon: '💣', hp: 550,  eye: [-.7, 1.45, 1.25], cam: [9, 3.4],  half: [1.3, 2.0, 1.6], alt: 'arc', fixed: true, stand: [-.7, -.73, 1.25],
@@ -59,10 +65,10 @@ const KINDS = {
 const PADS = [
   ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['snow', -28, 214], ['snow', 28, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
   ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
+  ['a10', -55, 340], ['osprey', 85, 290],
 ];
-
-const jetKind = kind => kind === 'jet' || !!KINDS[kind]?.wings;
-const fixedWing = v => jetKind(v.kind) && !v.hover;
+const jetKind = kind => kind === 'jet' || kind === 'a10' || !!KINDS[kind]?.wings;
+const fixedWing = v => (jetKind(v.kind) && !v.hover) || (v.kind === 'osprey' && v.cruise && v.tilt >= .95);
 
 // The guns join the game's own tables, so bullets, blasts, damage numbers and the kill feed treat them like any other weapon.
 function addGun(id, g) {
@@ -223,6 +229,7 @@ function buildMesh(kind) {
   if (custom) made = custom();
   else if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
   else if (kind === 'bike' || kind === 'snow') made = buildSmall(kind);
+  else if (kind === 'a10' || kind === 'osprey') made = PVP_AIRCRAFT_MODELS.build(kind);
   else made = (['tank', 'howitzer', 'aagun', 'mgnest'].includes(kind) ? PVP_EMPLACEMENT_MODELS : PVP_VEHICLE_MODELS).build(kind);
   const g = new THREE.Group(), refs = made.refs;
   g.add(made.group); g.rotation.order = 'YXZ';
@@ -313,6 +320,10 @@ function home(v) {
   detail(v, true);
   v.x = v.home.x; v.z = v.home.z; v.yaw = v.home.yaw; v.y = v.home.y ?? T(v.x, v.z);
   v.speed = v.vx = v.vz = v.vy = 0; v.air = false; v.rotor = 0; v.dead = false; v.deadUntil = 0; v.driver = null; v.tumble = null;
+  v.cruise = false; v.tilt = 0;
+  for (const n of v.refs.nacelles || []) n.rotation.x = 0;
+  if (v.refs.gearNose) v.refs.gearNose.visible = true;
+  for (const gear of v.refs.gearMain || []) gear.g.visible = true;
   v.hp = KINDS[v.kind].hp; v.pitch = v.roll = 0;
   v.hover = !!KINDS[v.kind].vtol; v.cobra = 0; v.cobraAt = 0; v.bombMode = 0; v.bayUntil = 0; v.hold = undefined;
   if (KINDS[v.kind].ground || KINDS[v.kind].fixed) settle(v);
@@ -321,7 +332,7 @@ function home(v) {
 }
 // The flattest clear patch near where a vehicle is wanted (a jet also wants a run of open ground ahead of it)
 function findSpot(kind, tx, tz, yaw, taken, tight) {
-  const [hx, hz] = KINDS[kind].half, r = Math.max(hx, hz) + 1.5, runway = kind === 'jet' && !tight ? 220 : 0, reach = tight ? 8 : kind === 'jet' ? 130 : 48, step = tight ? 2 : kind === 'jet' ? 16 : 5;
+  const [hx, hz] = KINDS[kind].half, r = Math.max(hx, hz) + 1.5, runway = jetKind(kind) && !tight ? 220 : 0, reach = tight ? 8 : jetKind(kind) ? 130 : 48, step = tight ? 2 : jetKind(kind) ? 16 : 5;
   let best = null, score = Infinity;
   for (let dx = -reach; dx <= reach; dx += step) for (let dz = -reach; dz <= reach; dz += step) {
     const x = tx + dx, z = tz + dz;
@@ -332,9 +343,12 @@ function findSpot(kind, tx, tz, yaw, taken, tight) {
     let sc = Math.max(0, bump - 1) * 30 + bump * 3 + Math.hypot(dx, dz) * .6;
     if (sc >= score) continue;
     if (list.some(b => b.max.y > mid + .8 && b.min.x < x + r && b.max.x > x - r && b.min.z < z + r && b.max.z > z - r)) continue;
-    for (let d = 20; d <= runway; d += 20) {
+    if (runway && treeAt(x, mid + 2, z, 4)) continue;
+    for (let d = 4; d <= runway; d += 8) {
       const px = x - Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d;
-      sc += Math.abs(T(px, pz) - mid) * .8 + (blocked(near(px, pz, 10), px, pz, 7, T(px, pz), 5) ? 200 : 0);
+      const ground = T(px, pz), obstructed = blocked(near(px, pz, 10), px, pz, 4, ground, 5) || treeAt(px, ground + 2, pz, 4);
+      if (d < 90 && (obstructed || Math.abs(ground - mid) > 5)) { sc = Infinity; break; }
+      sc += Math.abs(ground - mid) * .8 + (obstructed ? 200 : 0);
     }
     if (sc < score) { score = sc; best = { x, z, r }; }
   }
@@ -352,16 +366,16 @@ float camoNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.
 `;
 const camoMats = new Map();
 function camoMat(mat, scheme) {
-  const key = mat.uuid + scheme[0] + '.' + scheme[1];
+  const key = mat.uuid + scheme.join('.');
   let m = camoMats.get(key);
   if (m) return m;
   m = mat.clone(); m.map = null; m.vertexColors = false; m.color.set(scheme[0]); m.userData = { avg: scheme[0] };
-  const u = { camoA: { value: new THREE.Color(scheme[1]) }, camoB: { value: new THREE.Color(scheme[2]) } };
+  const u = { camoA: { value: new THREE.Color(scheme[1]) }, camoB: { value: new THREE.Color(scheme[2]) }, camoK: { value: scheme[3] || 1 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'varying vec3 vCamo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCamo = position;');
-    sh.fragmentShader = 'varying vec3 vCamo;\nuniform vec3 camoA;\nuniform vec3 camoB;\n' + NOISE + sh.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n  if (camoNoise(vCamo * 1.3) > .57) diffuseColor.rgb = camoA;\n  if (camoNoise(vCamo * 1.9 + 17.3) > .64) diffuseColor.rgb = camoB;');
+    sh.fragmentShader = 'varying vec3 vCamo;\nuniform vec3 camoA;\nuniform vec3 camoB;\nuniform float camoK;\n' + NOISE + sh.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n  if (camoNoise(vCamo * camoK * 1.3) > .57) diffuseColor.rgb = camoA;\n  if (camoNoise(vCamo * camoK * 1.9 + 17.3) > .64) diffuseColor.rgb = camoB;');
   };
   m.customProgramCacheKey = () => 'vehicle-camo';
   camoMats.set(key, m);
@@ -431,7 +445,7 @@ function build() {
   for (const side of [1, -1]) {
     const facing = side > 0 ? 0 : PI;                      // toward the middle of the valley
     for (const [kind, dx, tz] of PADS) {
-      const yaw = kind === 'jet' ? facing + PI : facing, spot = findSpot(kind, side * dx, side * tz, yaw, taken);
+      const yaw = jetKind(kind) ? facing + PI : facing, spot = findSpot(kind, side * dx, side * tz, yaw, taken);
       taken.push(spot);
       const { g, refs } = buildMesh(kind);
       const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
@@ -453,7 +467,7 @@ function build() {
     scene.add(g); fleet.push(v); home(v);
   }
   // no two alike: most get a coat of camouflage, picked by their number so that everybody sees the same one
-  for (const v of fleet) { v.scheme = (v.i * 5 + (v.i >> 3) + 1) % CAMOS.length; if (CAMOS[v.scheme]) camoUp(v.g, CAMOS[v.scheme]); }
+  for (const v of fleet) { const own = KINDS[v.kind].camo; v.scheme = own ? 0 : (v.i * 5 + (v.i >> 3) + 1) % CAMOS.length; const wrap = own || CAMOS[v.scheme]; if (wrap) camoUp(v.g, wrap); }
   // a dirt bike beside every third outpost vehicle; on the high ground it is a snowmobile instead
   fleet.filter(f => f.home.y === undefined && (f.kind === 'jeep' || f.kind === 'tank') && Math.abs(f.home.z) > 280).forEach((f, n) => {
     if (n % 2) return;
@@ -490,13 +504,13 @@ function enter(v) {
   pilotedVehicle = v;
   trig[0] = trig[1] = false; shooting = false; slamState = null; playerYVel = 0; window._mobileJump = false;
   if (isADS) setADS(false);
-  if (jetKind(v.kind)) { euler.y = v.yaw; euler.x = 0; camera.quaternion.setFromEuler(euler); }
+  if (jetKind(v.kind) || v.kind === 'osprey') { euler.y = v.yaw; euler.x = 0; camera.quaternion.setFromEuler(euler); }
   if (v.mount) { euler.y = v.yaw + v.mount.yaw.rotation.y; euler.x = 0; camera.quaternion.setFromEuler(euler); }
   const touch = isTouchUI(), K = KINDS[v.kind];
   const alt = K.alt === 'arc' ? 'right click high arc' : K.alt === 'zoom' ? 'right click zoom' : 'right click second gun';
   const how = K.how ? (touch ? K.howTouch : K.how) : K.fixed ? (touch ? 'Drag to aim · FIRE shoots' : `Aim with the mouse · click fire · ${alt} · 9 camera · F out`)
     : K.ground ? (touch ? 'Stick to drive · FIRE shoots' : `WASD drive · click fire · ${alt} · 9 camera · F out`)
-    : v.kind === 'jet' ? (touch ? 'Stick up for throttle · look up to take off' : 'W throttle · look to steer · look up to take off · 9 camera · F out')
+    : jetKind(v.kind) ? (touch ? 'Stick up for throttle · look up to take off' : 'W throttle · look to steer · look up to take off · 9 camera · F out')
     : (touch ? 'Stick to fly · JUMP up · CROUCH down' : 'WASD fly · Space up · Ctrl down · click and right click fire · F out');
   showAnnouncement(`${K.icon} ${K.name.toUpperCase()}`, how, '#88ccff', K.how ? 4600 : 3400);
 }
@@ -531,7 +545,7 @@ function leave() {
 function send(v, on) {
   if (inLobby) return;
   socket.emit('vehState', { i: v.i, kind: v.kind, on, x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch, roll: v.roll,
-    ty: v.mount ? v.mount.yaw.rotation.y : 0, tp: v.mount ? v.mount.pitch.rotation.x : 0, gun: v.guns[0].id, hp: Math.ceil(v.hp), dead: !!v.dead });
+    ty: v.mount ? v.mount.yaw.rotation.y : 0, tp: v.mount ? v.mount.pitch.rotation.x : 0, gun: v.guns[0].id, hp: Math.ceil(v.hp), dead: !!v.dead, cruise: !!v.cruise, tilt: v.tilt || 0 });
 }
 socket.on('vehState', d => {
   if (!d || !built) return;
@@ -540,6 +554,7 @@ socket.on('vehState', d => {
   if (d.dead) { if (!v.dead) wreck(v); return; }
   if (v.dead) home(v);
   v.x = d.x; v.y = d.y; v.z = d.z; v.yaw = d.yaw; v.pitch = d.pitch; v.roll = d.roll; v.hp = d.hp;
+  if (v.kind === 'osprey') { v.cruise = d.cruise === true; v.tilt = Number.isFinite(d.tilt) ? clamp(d.tilt, 0, 1) : 0; }
   if (v.turret && v.guns[0].id !== d.gun && GUNS[d.gun]) { v.guns[0].id = d.gun; fitTurret(v, d.gun); }
   if (v.mount) { v.mount.yaw.rotation.y = d.ty; v.mount.pitch.rotation.x = d.tp; }
   v.driver = d.on ? d.id : null; v.seen = performance.now(); v.rotor = d.on ? 17 : 0;
@@ -679,7 +694,7 @@ const slopeAt = (x, z) => Math.hypot(T(x + 4, z) - T(x - 4, z), T(x, z + 4) - T(
 const velocityOf = v => (fixedWing(v)
   ? new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch)).multiplyScalar(v.speed)
   : new THREE.Vector3(v.vx || 0, v.vy || 0, v.vz || 0));
-const flies = v => jetKind(v.kind) || v.kind === 'heli' || v.kind === 'gunheli';
+const flies = v => jetKind(v.kind) || v.kind === 'osprey' || v.kind === 'heli' || v.kind === 'gunheli';
 // It has clipped something: from here it flips and cartwheels on its own until it hits hard enough to go up
 function crash(v, vel, wild = 1) {
   if (v.tumble || v.dead) return;
@@ -734,7 +749,7 @@ function tumbleStep(v, dt) {
 }
 
 // ── damage ─────────────────────────────────────────────────────────────
-const BOOM_SIZE = { bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
+const BOOM_SIZE = { bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, a10: 1.7, osprey: 1.8, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
 function wreck(v) {
   v.dead = true; v.hp = 0; v.tumble = null; v.deadUntil = performance.now() + RESPAWN_MS; v.g.visible = false; v.driver = null;
   collider(v);
@@ -864,10 +879,10 @@ function shoot(v, slot) {
     dir = new THREE.Vector3(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q));
     if (slot === 0) v.kick = def.big ? .55 : .06;
   } else {
-    const m = K.shots[slot], side = m[0] && !K.oneSide && (n & 1) ? -1 : 1;
+    const m = K.shots[slot], side = v.kind === 'a10' && slot === 0 ? 1 : m[0] && !K.oneSide && (n & 1) ? -1 : 1;
     origin = v.g.localToWorld(new THREE.Vector3(m[0] * side, m[1], m[2]));
     dir = aimPoint(eyeOf(v), look()).sub(origin).normalize();
-    if (fixedWing(v) && !K.oneSide) { _a.set(0, 0, -1).applyQuaternion(v.g.quaternion); if (_a.angleTo(dir) > .5) dir.copy(_a); }
+    if ((fixedWing(v) || v.kind === 'osprey') && !K.oneSide) { _a.set(0, 0, -1).applyQuaternion(v.g.quaternion); if (_a.angleTo(dir) > .5) dir.copy(_a); }
   }
   dir.x += (Math.random() - .5) * def.spread * 2; dir.y += (Math.random() - .5) * def.spread * 2; dir.z += (Math.random() - .5) * def.spread * 2; dir.normalize();
   spawnLocalBullet(origin, dir, `local_${myId}_veh_${Date.now()}_${n}`, true, def.speed, def.color, def.size, gun.id);
@@ -1001,7 +1016,7 @@ function driveHeli(v, dt, I) {
   v.pitch += (-fwdSpeed / K.top * .28 - v.pitch) * lean; v.roll += (-sideSpeed / K.top * .3 - v.roll) * lean;
 }
 function driveJet(v, dt, I) {
-  const top = KINDS.jet.top, list = near(v.x, v.z, 40);
+  const K = KINDS[v.kind], top = K.cruiseTop || K.top, stall = K.stall || 60, turnRate = K.turn || .95, list = near(v.x, v.z, 40);
   if (!v.air) {
     if (I.fwd) v.speed += (I.fwd > 0 ? 26 : -40) * dt;
     v.speed = clamp(v.speed * Math.exp(-dt * (I.fwd ? .02 : .4)), 0, 110);
@@ -1015,14 +1030,14 @@ function driveJet(v, dt, I) {
     if (!mine) return;
     v.y = floorAt(list, v.x, v.z, v.y + 2); v.roll = 0;
     v.pitch = clamp(Math.atan2(T(v.x - Math.sin(v.yaw) * 7, v.z - Math.cos(v.yaw) * 7) - T(v.x + Math.sin(v.yaw) * 7, v.z + Math.cos(v.yaw) * 7), 14), -.4, .4);
-    if (v.speed > 55 && (euler.x > .07 || v.speed > 95)) { v.air = true; v.pitch = Math.max(.16, euler.x); v.y += 1.5; }
+    if (v.speed > (K.takeoff || 55) && (euler.x > .07 || v.speed > 95)) { v.air = true; v.pitch = Math.max(.16, euler.x); v.y += 1.5; }
   } else {
-    v.speed = clamp(v.speed + (I.fwd > 0 ? 45 : I.fwd < 0 ? -55 : 0) * dt - Math.sin(v.pitch) * 14 * dt, 35, top);
-    const yawStep = clamp(wrap(euler.y - v.yaw) * 1.6 - I.side * .7, -.95, .95);
+    v.speed = clamp(v.speed + (I.fwd > 0 ? (K.accel || 45) : I.fwd < 0 ? -55 : 0) * dt - Math.sin(v.pitch) * 14 * dt, 35, top);
+    const yawStep = clamp(wrap(euler.y - v.yaw) * 1.6 - I.side * .7, -turnRate, turnRate);
     const b = MAP_BOUNDS[MAP], edge = b && (Math.abs(v.x) > b.halfX * .72 || Math.abs(v.z) > b.halfZ * .72);
     v.yaw += (edge ? clamp(wrap(Math.atan2(v.x, v.z) - v.yaw), -1, 1) : yawStep) * dt;
     let want = clamp(euler.x, -1.2, 1.2);
-    if (v.speed < 60) want = Math.min(want, -.25);                                        // too slow: the nose drops
+    if (v.speed < stall) want = Math.min(want, -.25);                                        // too slow: the nose drops
     if (v.y > 2500) want = Math.min(want, 0);
     v.pitch += clamp(want - v.pitch, -.85 * dt, .85 * dt);
     v.roll += (clamp(yawStep * 1.2 - I.side * .4, -1.2, 1.2) - v.roll) * Math.min(1, dt * 3);
@@ -1044,6 +1059,24 @@ function driveJet(v, dt, I) {
   const gear = !v.air || v.y - T(v.x, v.z) < 15;
   v.refs.gearNose.visible = gear; for (const g of v.refs.gearMain) g.g.visible = gear;
   for (const f of v.refs.flames) { const on = I.fwd > 0; f.outer.visible = f.inner.visible = on; if (on) { const z = .85 + Math.random() * .3; f.outer.scale.set(1, 1, z); f.inner.scale.set(1, 1, z); } }
+}
+function toggleFlightMode() {
+  const v = mine; if (!v || v.kind !== 'osprey' || v.tumble || v.dead) return false;
+  if (!v.cruise && v.y - T(v.x, v.z) < 18) { showAnnouncement('V-22 OSPREY', 'Climb above 18 m before cruise', '#88ccff', 1800); return false; }
+  const velocity = velocityOf(v); v.cruise = !v.cruise;
+  if (!v.cruise) { v.vx = velocity.x; v.vy = velocity.y; v.vz = velocity.z; v.air = false; }
+  return true;
+}
+function driveOsprey(v, dt, I) {
+  const wasPlane = fixedWing(v);
+  v.tilt = clamp(v.tilt + (v.cruise ? 1 : -1) * dt / 2.4, 0, 1);
+  if (fixedWing(v)) {
+    if (!wasPlane) { v.speed = Math.max(55, Math.hypot(v.vx, v.vz)); v.air = true; }
+    driveJet(v, dt, I);
+  } else driveHeli(v, dt, I);
+  v.rotor = Math.min(17, v.rotor + dt * 7);
+  const down = v.y - T(v.x, v.z) < 15;
+  v.refs.gearNose.visible = down; for (const gear of v.refs.gearMain) gear.g.visible = down;
 }
 let seated = null;
 function gunner(v, dt) {
@@ -1077,7 +1110,7 @@ function drive(v, dt) {
   if (isDead || !gameStarted || activeMapName !== MAP) { leave(); return; }
   const I = input(), K = KINDS[v.kind], now = performance.now();
   if (v.tumble) { crashView(v, dt, now); return; }
-  if (K.ground) driveGround(v, dt, I); else if (K.drive) K.drive(v, dt, I, API); else if (v.kind === 'jet') driveJet(v, dt, I); else if (!K.fixed) driveHeli(v, dt, I);
+  if (K.ground) driveGround(v, dt, I); else if (K.drive) K.drive(v, dt, I, API); else if (jetKind(v.kind)) driveJet(v, dt, I); else if (v.kind === 'osprey') driveOsprey(v, dt, I); else if (!K.fixed) driveHeli(v, dt, I);
   if (mine !== v) return;
   place(v);
   const firstEye = () => camera.position.copy((v.mount && v.kind !== 'jeep' ? v.mount.yaw : v.g).localToWorld(_b.set(...K.eye)));
@@ -1098,6 +1131,7 @@ function drive(v, dt) {
     v.refs.flash.material.opacity = trig[0] && !v.guns[0].reloadAt && Math.random() < .7 ? .9 : 0;
   }
   v.g.updateMatrixWorld(true);
+  if (v.kind === 'a10' && trig[0] && !v.guns[0].reloadAt && v.guns[0].ammo > 0) v.refs.barrels.rotation.z += dt * 45;
   const zoom = K.alt === 'zoom' && trig[1] ? 34 : baseFOV() + (fixedWing(v) ? clamp((v.speed - 80) / 10, 0, 12) : 0);
   if (Math.abs(camera.fov - zoom) > .2) { camera.fov += (zoom - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
   if (viewCam.fov !== camera.fov || viewCam.aspect !== camera.aspect) { viewCam.fov = camera.fov; viewCam.aspect = camera.aspect; viewCam.updateProjectionMatrix(); }
@@ -1127,7 +1161,7 @@ const stat = def => `${def.dmg}${def.splash ? '+' + def.splash[1] : ''} ${t('DMG
 function hud(v) {
   const el = document.getElementById('vh-hud');
   if (!v) { if (el) el.style.display = 'none'; hpShown = ''; return; }
-  const K = KINDS[v.kind], box_ = box('vh-hud', 'bottom:118px;padding:7px 18px;font-size:13px;pointer-events:none;line-height:1.55;');
+  const K = KINDS[v.kind], box_ = box('vh-hud', 'bottom:118px;padding:7px 18px;font-size:13px;pointer-events:none;line-height:1.55;max-width:calc(100vw - 24px);width:max-content;white-space:normal;box-sizing:border-box;');
   const hp = Math.max(0, Math.ceil(v.hp)), frac = hp / K.hp, col = frac > .5 ? '#66dd77' : frac > .25 ? '#ffcc44' : '#ff5544';
   const rows = v.guns.map((gun, i) => {
     const def = GUNS[gun.id], key = isTouchUI() ? (i ? 'ALT' : 'FIRE') : (i ? 'RMB' : 'LMB');
@@ -1146,7 +1180,7 @@ function foot(v, speed, alt) {
   if (GUNS[v.guns[0].id].indirect) return `${t('RANGE')} ${Math.round(range)} m · ${v.high ? t('HIGH ARC') : t('LOW ARC')}`;
   if (K.fixed) return t(isTouchUI() ? 'Tap PILOT to get out' : 'F to get out · 9 camera');
   const extra = K.foot?.(v);
-  return (extra ? t(extra) + ' · ' : '') + `${Math.round(speed * 3.6)} km/h${K.ground ? '' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}`;
+  return (extra ? t(extra) + ' · ' : '') + `${Math.round(speed * 3.6)} km/h${K.ground ? '' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}${v.kind === 'osprey' ? ' · ' + (v.cruise ? (v.tilt < .95 ? 'TRANSITION' : 'CRUISE') : 'HOVER') : ''}`;
 }
 // phones: a second trigger and the camera button
 function touchButtons(v) {
@@ -1170,6 +1204,8 @@ function touchButtons(v) {
   make('vh-special', 'SPECIAL', 210, () => { const S = mine && KINDS[mine.kind]; if (S?.special) S.keys[S.special.code](mine, API); });
   const sp = document.getElementById('vh-special');
   if (sp) { sp.style.display = K.special ? 'block' : 'none'; if (K.special && sp.textContent !== K.special.label) sp.textContent = K.special.label; }
+  make('vh-mode', 'MODE', 210, () => toggleFlightMode());
+  document.getElementById('vh-mode').style.display = v.kind === 'osprey' ? 'block' : 'none';
 }
 function prompt_(v) {
   const el = document.getElementById('vh-prompt');
@@ -1216,9 +1252,18 @@ function tick(dt) {
       v.refs.rotor.rotation.y += v.rotor * dt * 1.4; v.refs.tr.rotation.x += v.rotor * dt * 6;
       v.refs.disc.material.opacity = v.rotor > 12 ? .08 : 0; v.refs.tdisc.material.opacity = v.rotor > 12 ? .14 : 0;
     }
+    if (v.kind === 'osprey') {
+      if (v !== mine && !v.driver) v.rotor = Math.max(0, v.rotor - dt * 4);
+      v.refs.nacelles.forEach(n => { n.rotation.x = -v.tilt * PI / 2; });
+      v.refs.rotors.forEach((r, i) => { r.rotation.y += v.rotor * dt * (i ? -1.4 : 1.4); });
+    }
+    if (v !== mine && (v.kind === 'a10' || v.kind === 'osprey')) {
+      const gearDown = v.y - T(v.x, v.z) < 15;
+      v.refs.gearNose.visible = gearDown; v.refs.gearMain.forEach(gear => { gear.g.visible = gearDown; });
+    }
   }
   botCrews(dt, now);
-  if (!mine) { hud(null); for (const id of ['vh-special', 'vh-alt', 'vh-view']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; } }
+  if (!mine) { hud(null); for (const id of ['vh-special', 'vh-alt', 'vh-view', 'vh-mode']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; } }
   prompt_(nearest());
 }
 
@@ -1236,10 +1281,10 @@ function unseen(x, y, z, close = 150) {
 const decides = () => !(typeof mpMatch === 'function' && mpMatch()) || mpHost();
 function respawn(v) {
   if (KINDS[v.kind].wings) return respawnPlane(v);
-  const diedX = v.x, diedZ = v.z, pads = fleet.filter(f => (v.kind !== 'jet' || f.kind === 'jet') && Math.abs(f.pad.x) < 450 && Math.abs(f.pad.z) < 470).map(f => f.pad);   // (near enough to the fight to be any use)
+  const diedX = v.x, diedZ = v.z, pads = fleet.filter(f => (!jetKind(v.kind) || jetKind(f.kind)) && Math.abs(f.pad.x) < 450 && Math.abs(f.pad.z) < 470).map(f => f.pad);   // (near enough to the fight to be any use)
   let tries = 0;
   for (let i = 0; i < 60 && tries < 3; i++) {
-    const p = pads[(Math.random() * pads.length) | 0], spread = v.kind === 'jet' ? 60 : 25, tx = p.x + rnd(-spread, spread), tz = p.z + rnd(-spread, spread);
+    const p = pads[(Math.random() * pads.length) | 0], spread = jetKind(v.kind) ? 60 : 25, tx = p.x + rnd(-spread, spread), tz = p.z + rnd(-spread, spread);
     if (Math.hypot(tx - diedX, tz - diedZ) < 80 || !unseen(tx, T(tx, tz) + 2, tz, 170)) continue;
     tries++;
     const taken = fleet.filter(f => f !== v && !f.dead).map(f => ({ x: f.x, z: f.z, r: KINDS[f.kind].half[1] + 1.5 })), yaw = rnd(-PI, PI), spot = findSpot(v.kind, tx, tz, yaw, taken);
@@ -1528,6 +1573,7 @@ function interact() {
 // While you are in one, the foot soldier's keys do nothing
 const HELD = new Set(['KeyE', 'KeyB', 'KeyR', 'KeyG', 'KeyH', 'KeyT', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'ShiftLeft', 'ControlLeft', 'Space']);
 function key(e) {
+  if (mine?.kind === 'osprey' && e.code === 'KeyV') { if (!e.repeat) toggleFlightMode(); e.preventDefault(); return true; }
   const special = mine && !mine.tumble && KINDS[mine.kind].keys?.[e.code];
   if (special) { if (!e.repeat) special(mine, API); e.preventDefault(); return true; }
   if (e.code === 'KeyF') { if (!e.repeat && interact()) { e.preventDefault(); return true; } return !!mine; }
@@ -1549,7 +1595,7 @@ for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e =>
 
 const API = { T, near, blocked, floorAt, treeAt, slopeAt, bound, crash, explode, velocityOf, say: showAnnouncement };
 window.PVP_VEHICLES = {
-  addAircraft, tick, drive, reset, key, interact, toggleView, absorb, leave, struck, blast, bigBoom, boom, crash,
+  addAircraft, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
   near: () => !!nearest(),
   fire: () => { trig[0] = true; },
   viewCamera: () => (third || mine?.tumble ? viewCam : camera),
