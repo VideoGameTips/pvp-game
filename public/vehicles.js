@@ -37,6 +37,11 @@ const KINDS = {
   snow:    { name: 'Snowmobile',           icon: '🛷', hp: 280,  eye: [0, 1.8, .3],      cam: [7.5, 2.5], half: [.7, 1.45, 1.5], alt: 'gun', stand: [0, -.22, .35], small: true, shots: [[0, 1.15, -1.5]],
              ground: { accel: 18, brake: 26, top: 35, rev: 6, turn: 2.1, pivot: false, climb: 2.1, hull: [-1, 0, 1], wide: .65, wheel: .3 },
              slots: [['vh_mg', 'vh_minigun']] },
+  // rides on a cushion of air: as happy on the sea as on the beach (Island War)
+  hover:   { name: 'Hovercraft',           icon: '🚤', hp: 700,  eye: [0, 3.1, -.2],     cam: [13, 4.4], half: [2.5, 4.3, 3.4], alt: 'zoom', shots: [[0, 2.68, -4.2]], build: () => buildHovercraft(),
+             how: 'WASD drive · click fire · 9 camera · F out', howTouch: 'Stick to drive · FIRE shoots',
+             ground: { accel: 14, brake: 22, top: 30, rev: 9, turn: 1.5, pivot: false, climb: 1.2, hull: [-3.2, 0, 3.2], wide: 2.1, wheel: .5 },
+             slots: [['vh_mg']] },
   // no guns: it is for getting there first (and for running people over)
   hatch:   { name: 'Panda GT',             icon: '🚗', hp: 600,  eye: [0, 2.05, .2],     cam: [10, 2.9], half: [1.2, 2.55, 1.8], alt: 'none', shots: [[0, .8, -2.6]],
              how: 'WASD drive · 9 camera · F out', howTouch: 'Stick to drive',
@@ -427,6 +432,41 @@ function buildMesh(kind) {
   if (kind === 'jet') { for (const b of refs.bombs) (b.g || b).visible = false; for (const f of refs.flames) f.outer.visible = f.inner.visible = false; }
   compact(made.group, refs);
   return { g, refs };
+}
+
+// the hovercraft (Island War): a fat rubber skirt it rides on over sea and sand alike, a deck, a windscreen and two big fans
+function buildHovercraft() {
+  const group = new THREE.Group();
+  const mat = (color, roughness = .55, metalness = .2) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const rubber = mat(0x1d2023, .85, .05), paintwork = mat(0x6f8794), trim = mat(0xf0a63a), dark = mat(0x33383d), glass = mat(0x7fc4e8, .15, .4);
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; group.add(o); return o; };
+  // a rounded outline w wide and l long, h thick with soft edges, its underside at y
+  const hull = (w, l, h, y, edge, m) => {
+    const x = w / 2 - edge, z = l / 2 - edge, rad = Math.min(x, z) * .85, s = new THREE.Shape();
+    s.moveTo(-x + rad, -z); s.lineTo(x - rad, -z); s.quadraticCurveTo(x, -z, x, -z + rad); s.lineTo(x, z - rad); s.quadraticCurveTo(x, z, x - rad, z);
+    s.lineTo(-x + rad, z); s.quadraticCurveTo(-x, z, -x, z - rad); s.lineTo(-x, -z + rad); s.quadraticCurveTo(-x, -z, -x + rad, -z);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(.01, h - edge * 2), bevelEnabled: true, bevelThickness: edge, bevelSize: edge, bevelSegments: 5, curveSegments: 20 });
+    geo.rotateX(-Math.PI / 2); geo.translate(0, y + edge, 0);
+    return add(geo, m, 0, 0, 0);
+  };
+  hull(5, 8.6, 1.5, 0, .55, rubber);
+  hull(4.3, 7.8, .45, 1.35, .14, paintwork);
+  hull(4.42, 7.92, .1, 1.52, .04, trim);
+  hull(2.6, 2.7, 1.5, 1.75, .35, paintwork).position.z = 1.1;                       // the cabin
+  add(new THREE.BoxGeometry(2.2, .55, .06), glass, 0, 2.75, -.27);
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(.06, .5, 1.6), glass, s * 1.31, 2.7, 1.1);
+  add(new THREE.BoxGeometry(1.7, .5, .08), glass, 0, 2.3, -1.15).rotation.x = -.5;    // the driver's windscreen
+  for (const s of [-1, 1]) {                                                         // the fans, in their ducts
+    add(new THREE.TorusGeometry(.95, .16, 14, 36), dark, s * 1.08, 2.75, 3.15);
+    add(new THREE.CylinderGeometry(.22, .22, .5, 18), trim, s * 1.08, 2.75, 3.1).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(.2, 1.7, .05), dark, s * 1.08, 2.75, 3.15).rotation.z = i * Math.PI / 4;
+    add(new THREE.BoxGeometry(.22, .95, .5), paintwork, s * 1.08, 2.1, 3.15);
+    add(new THREE.BoxGeometry(.08, 1.5, .5), trim, s * 1.08, 2.75, 3.75);             // rudders
+  }
+  add(new THREE.CylinderGeometry(.12, .16, .8, 14), dark, 0, 2.15, -2.5);            // the bow gun
+  add(new THREE.BoxGeometry(.4, .3, .8), dark, 0, 2.65, -2.6);
+  add(new THREE.CylinderGeometry(.06, .06, 1.3, 10), dark, 0, 2.68, -3.5).rotation.x = Math.PI / 2;
+  return { group, refs: { wheels: [] } };
 }
 
 // ── state ──────────────────────────────────────────────────────────────
@@ -937,7 +977,7 @@ function tumbleStep(v, dt) {
 }
 
 // ── damage ─────────────────────────────────────────────────────────────
-const BOOM_SIZE = { hatch: 1, bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, a10: 1.7, osprey: 1.8, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
+const BOOM_SIZE = { hover: 1.2, hatch: 1, bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, a10: 1.7, osprey: 1.8, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
 function wreck(v) {
   v.dead = true; v.hp = 0; v.tumble = null; v.deadUntil = performance.now() + RESPAWN_MS; v.g.visible = false; v.driver = null;
   collider(v);
@@ -1596,7 +1636,7 @@ function botBombs(v, c, def, fall, now) {
 // ── bots at the wheel ──────────────────────────────────────────────────
 // In King of the Hill the bots take the vehicles and guns too. Only in a match with no other real player: the vehicle
 // messages speak for a person, so a bot's vehicle could not be shown to anybody else.
-const CREWS = { hatch: 2, bike: 6, snow: 3, jeep: 6, tank: 5, gunheli: 3, heli: 2, mgnest: 4, aagun: 3,            // at most this many of each are manned
+const CREWS = { hover: 4, hatch: 2, bike: 6, snow: 3, jeep: 6, tank: 5, gunheli: 3, heli: 2, mgnest: 4, aagun: 3,            // at most this many of each are manned
   jet: 2, a10: 2, p51: 2, f22: 1, su35: 1, mig31: 1, harrier: 2, osprey: 1, ac130: 1, b2: 1, b1b: 1 };
 const roam = () => ({ halfX: MAP_BOT_BOUNDS[MAP]?.halfX || 200, halfZ: (MAP_BOT_BOUNDS[MAP]?.halfZ || 225) + 100 });
 const crewable = () => !!match && match.type === 'br' && !match.over && !countdownActive && !inLobby && !(typeof mpMatch === 'function' && mpMatch());

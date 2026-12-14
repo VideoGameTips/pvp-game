@@ -164,7 +164,7 @@ const FFA_LEGEND_WINS = 5000;
 const FFA_MODES = new Set(['ffa5', 'ffa15']);
 const FRIENDLY_FIRE_FREE_FOR_ALL_MODES = new Set([
   'ffa5', 'ffa15', 'gungame', 'oitc', 'juggernaut', 'infection', 'sniper_only', 'speedrun', 'piefight',
-  'dice_duel', 'roulette', 'rocket_rumble', 'zombies', 'squad3', 'squad4', 'koth', 'koth_volcano',
+  'dice_duel', 'roulette', 'rocket_rumble', 'zombies', 'squad3', 'squad4', 'koth', 'koth_volcano', 'koth_islands',
 ]);
 const FFA_WIN_MIN_MS = 30000;
 // 🧟 Skins that only the Zombie Tower gives out: the first time an account calls for the way out. Mirrors
@@ -2338,7 +2338,7 @@ function startLobbyMatch(L, extra = {}) {
 // a picture of each map and sends the bot's choice along with yours. In every other mode bots do not vote.
 const MAP_PICK_MS = 15000, MAP_PICK_BIG_MS = 25000, MAP_PICK_REVEAL_MS = 2600;
 const EMOTES_ARCHIVED = false;     // emotes are on; only the ones listed in the move handler get through (see public/game.js EMOTES)
-const MAP_VOTE_SKIP = new Set(['koth_volcano', 'koth']);   // plays its own arena (the M4 tower modes too, see M4_TOWER_MODES)
+const MAP_VOTE_SKIP = new Set(['koth_islands', 'koth_volcano', 'koth']);   // plays its own arena (the M4 tower modes too, see M4_TOWER_MODES)
 const mapPicks = {};   // id → { id, L, extra, options, votes, botVote, sids, vsBot, done, closing, timer }
 let _mapPickSeq = 0;
 function beginMapPick(L, extra) {
@@ -2448,6 +2448,7 @@ const MODE_TEAM_SIZES = {
   'ffa15': { ally: 1, enemy: 15 },
   'koth':  { ally: 1, enemy: 99 },   // 100 fighters
   'koth_volcano': { ally: 1, enemy: 99 },
+  'koth_islands': { ally: 1, enemy: 99 },
   // 🎮 Arcade
   'gungame':     { ally: 1, enemy: 7 },
   'oitc':        { ally: 1, enemy: 5 },
@@ -2894,7 +2895,7 @@ function emitToMatch(matchId, event, data) {
 }
 // Same, but skip one socket — used when announcing a player's own arrival or
 // departure, which that player must not receive about themselves.
-const VEHICLE_HP = { hatch: 600, bike: 220, snow: 280, jeep: 600, tank: 2500, heli: 900, gunheli: 1400, jet: 1000, a10: 1800, osprey: 1600, f22: 900, su35: 1050, mig31: 1000, p51: 550, harrier: 900, ac130: 3000, b2: 1100, b1b: 1600, howitzer: 700, cannon: 550, aagun: 450, mgnest: 350 };   // mirrors KINDS in public/vehicles.js
+const VEHICLE_HP = { hover: 700, hatch: 600, bike: 220, snow: 280, jeep: 600, tank: 2500, heli: 900, gunheli: 1400, jet: 1000, a10: 1800, osprey: 1600, f22: 900, su35: 1050, mig31: 1000, p51: 550, harrier: 900, ac130: 3000, b2: 1100, b1b: 1600, howitzer: 700, cannon: 550, aagun: 450, mgnest: 350 };   // mirrors KINDS in public/vehicles.js
 function emitToMatchExcept(matchId, exceptId, event, data) {
   for (const sid of socketIdsInMatch(matchId)) {
     if (sid !== exceptId) io.to(sid).emit(event, data);

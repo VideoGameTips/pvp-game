@@ -223,6 +223,7 @@
     '🔷 THE NEXUS': '🔷 枢纽大厅', 'Home lobby · three floors · no damage': '主大厅 · 三层 · 不计伤害',
     '👑 KING OF THE HILL': '👑 山丘之王', '100 players · 3 lives · vehicles · last alive wins': '100 名玩家 · 3 条命 · 有载具 · 活到最后的赢',
     '🌋 VOLCANO ISLAND': '🌋 火山岛', 'King of the Hill · rising lava · 100 players': '山丘之王 · 岩浆上涨 · 100 名玩家',
+    '🏝️ ISLAND WAR': '🏝️ 群岛大战', 'King of the Hill · planes and bases · 100 players': '山丘之王 · 飞机与基地 · 100 名玩家', 'Take a plane or a hovercraft · wading is slow': '开飞机或气垫船 · 蹚水走得慢',
     'The lava starts to rise in one minute': '一分钟后岩浆开始上涨', '🌋 THE LAVA IS RISING': '🌋 岩浆上涨中', 'Get to higher ground': '快往高处走',
     '🌋 HALFWAY UP': '🌋 已涨到一半', 'The island is shrinking': '岛正在缩小', '👑 FIGHT FOR THE SUMMIT': '👑 决战山顶', 'The lava has stopped': '岩浆停止上涨了',
     '🎮 ARCADE MODES': '🎮 街机模式',

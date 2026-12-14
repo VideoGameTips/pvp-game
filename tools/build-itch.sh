@@ -63,6 +63,7 @@ FILES+=(core-maps.js)   # Foundry + Skydock
 FILES+=(story-maps.js)   # Aftermath + Infinity
 FILES+=(vast-maps.js)   # Vastlands
 FILES+=(volcano-isle.js)   # King of the Hill: Volcano Island
+FILES+=(island-war.js)   # King of the Hill: Island War
 FILES+=(koth-crowd.js)   # King of the Hill: cheap far bots
 FILES+=(trowel-wall.js)
 FILES+=(slope-builds.js)
