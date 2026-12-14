@@ -7,7 +7,7 @@
   if (!window.PVP_CORE_KIT || !window.PVP_TREE || !window.PVP_ROCK || !window.PVP_BUNKER) return;
   const { map } = window.PVP_CORE_KIT;
   const ID = 'vastlands', HX = 200, HZ = 220;          // the battle valley in the middle, where teams start and bots stay
-  const BIGX = 4000, BIGZ = 4400;                        // the whole country: twenty times that each way
+  const BIGX = 560, BIGZ = 640;                          // where the map ends (it was 4000 x 4400: far too much country to find anybody in)
 
   // ── surfaces, drawn once, 4 m to a tile ──
   const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -80,9 +80,9 @@
   }
 
   // ── the far country: 16 m squares out to the edge and past it. Built the first time the map is opened, so no other map pays for it ──
-  const OC = 16, OX = 4608, OZ = 4992, ONX = 2 * OX / OC + 1, ONZ = 2 * OZ / OC + 1;
+  const OC = 16, OX = 1536, OZ = 1728, ONX = 2 * OX / OC + 1, ONZ = 2 * OZ / OC + 1;
   // villages and farms out along the road: [z, how far off it]. Each has its twin at the other end
-  const FAR_VILLAGES = [[800, 55], [1700, -55], [2600, 55], [3600, -55]], FAR_FARMS = [[1200, -60], [2150, 60], [3100, -60], [4100, 60]];
+  const FAR_VILLAGES = [], FAR_FARMS = [];              // (none any more: the map ends long before where they stood)
   // the road and the start pads are never piled up on when an outpost's summit is shaped (public/mountain-bases.js)
   const keepClear = (x, z) => ss(12, 30, Math.abs(x - roadX(z))) * (Math.abs(x) < 130 && Math.abs(z) > HZ - 56 && Math.abs(z) < HZ + 112 ? 0 : 1);
   function makeFar() {
@@ -228,6 +228,8 @@
     };
     keep(route(node(-430, 150), node(430, 75)));                        // across the valley (its twin crosses the other half)
     keep(route(node(-300, 440), node(-285, -440)));                     // and down one side of it (twin: down the other)
+    keep(route(node(-420, 385), node(420, 355)));                       // across behind the start yards
+    for (const S of window.PVP_BASES?.mid || []) if (S.x !== undefined) keep(route(node(S.x, S.z)), [S.x, S.z, S.R + S.strip / 2]);   // and one up to every outpost
     for (const [list, R] of [[sites.village, 20], [sites.farm, 22], [sites.lookout, 9]]) for (const [x, z] of list) keep(route(node(x, z)), [x, z, R]);
     // round off the corners, space the points evenly, and lay each one's twin
     const smooth = pts => { for (let n = 0; n < 3; n++) { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; out.push([ax * .75 + bx * .25, az * .75 + bz * .25], [ax * .25 + bx * .75, az * .25 + bz * .75]); } out.push(pts[pts.length - 1]); pts = out; } return pts; };
@@ -334,10 +336,10 @@
         made++;
       }
     };
-    piles(70, HX, HZ, 0.6); piles(160, 900, 1000, 0.9); piles(500, BIGX, BIGZ, 1.2);
+    piles(70, HX, HZ, 0.6); piles(90, BIGX, BIGZ, 0.9);
     const lone = (count, hx, hz) => { for (let i = 0, made = 0; i < count * 10 && made < count; i++) { const x = (r() * 2 - 1) * hx, z = (r() * 2 - 1) * hz; if (!clear(x, z) || steepness(ground, x, z) > 0.15) continue; stone(x, z, 0.3 + Math.pow(r(), 2) * 0.8); made++; } };
-    lone(40, HX, HZ); lone(250, 900, 1000); lone(500, BIGX, BIGZ);
-    for (let i = 0, placed = 0; i < 40000 && placed < 140; i++) {
+    lone(40, HX, HZ); lone(120, BIGX, BIGZ);
+    for (let i = 0, placed = 0; i < 40000 && placed < 16; i++) {
       const x = (r() * 2 - 1) * (BIGX - 60), z = r() * (BIGZ - 60), w = 2 + Math.pow(r(), 2) * 4, d = 2 + Math.pow(r(), 2) * 4, h = 1.5 + r() * 3, turn = r() * 3.14, kind = Math.floor(r() * 3);
       if ((Math.abs(x) < HX + 30 && Math.abs(z) < HZ + 30) || Math.abs(x - roadX(z)) < 30 || built(x, z, 90) || steepness(ground, x, z) > 0.3 || !cliffAbove(ground, x, z)) continue;
       for (const s of [1, -1]) {
@@ -351,8 +353,8 @@
   // the forests out there: tens of thousands of trees, pines higher up and oaks mixed in on the low ground
   function farWoods(ground) {
     const r = seeded(91), taken = [...FAR_VILLAGES, ...FAR_FARMS].map(([z, off]) => [roadX(z) + off, z]); let n = 0;
-    for (let i = 0; i < 420000 && n < 42000; i++) {
-      const x = (r() * 2 - 1) * (BIGX + 300), z = (r() * 2 - 1) * (BIGZ + 300), k = 0.7 + r() * 0.6;
+    for (let i = 0; i < 60000 && n < 5000; i++) {
+      const x = (r() * 2 - 1) * (BIGX + 400), z = (r() * 2 - 1) * (BIGZ + 400), k = 0.7 + r() * 0.6;
       if (Math.abs(x) < HX + 20 && Math.abs(z) < HZ + 20) continue;
       const near = Math.max(Math.abs(x), Math.abs(z)) < 900;
       if (noise(x / (near ? 55 : 230), z / (near ? 55 : 230)) < (near ? -0.3 : 0.12) || Math.abs(x - roadX(z)) < 45 || taken.some(t => Math.abs(x - t[0]) < 48 && Math.abs(z - Math.sign(z) * t[1]) < 48 || Math.abs(x + t[0]) < 48 && Math.abs(z + t[1]) < 48)) continue;
@@ -422,8 +424,8 @@
   const WALL = 1200;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn
   map(ID, {
     name: 'Vastlands', big: true, spawn: 12, screenZ: 198, screenW: 34, outline: [[-BIGX, BIGZ], [BIGX, BIGZ], [BIGX, -BIGZ], [-BIGX, -BIGZ]], wall: WALL, sky: 0x86b6ea, zen: 0x4a82cc, music: 'forge',
-    fog: [500, 4600], fx: [], snd: { wind: 0.14 },
-    desc: 'Vastlands: a whole mountain country about 8 km across. Teams start in the middle valley; a winding road, villages, farms, forests and snow peaks go on for kilometres. King of the Hill only.',
+    fog: [300, 1500], fx: [], snd: { wind: 0.14 },
+    desc: 'Vastlands: a mountain valley about 1 km across. Teams start in the middle; roads wind out to villages, farms, lookouts and mountain outposts. King of the Hill only.',
     light: () => { grow(); mapAmbient.intensity = 0.55; mapSkyFill.intensity = 0.6; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
     skin: g => {                                                                                           // everything solid in stone, wood or rock; the floor and the edge walls are not drawn (the land is)
       const m = mats();
@@ -521,8 +523,8 @@
     },
   });
   const g = group();
-  g.userData.viewFar = 6500; g.userData.viewNear = 0.12;                                                  // kilometres of country (and a near plane far enough out to sort it)
+  g.userData.viewFar = 3000; g.userData.viewNear = 0.12;                                                  // kilometres of country (and a near plane far enough out to sort it)
   { const pz = HZ - 2.6; MAP_SPAWNS[ID] = { ally: { x0: -12, x1: 12, z0: pz - 0.7, z1: pz + 0.7 }, enemy: { x0: -12, x1: 12, z0: -pz - 0.7, z1: -pz + 0.7 } }; }   // teams start in the middle valley
-  MAP_BOT_BOUNDS[ID] = { halfX: HX, halfZ: HZ + 5 };                                                       // and the bots stay in it                                                                                // the camera sees across all of it
+  MAP_BOT_BOUNDS[ID] = { halfX: 160, halfZ: 200 };                                                       // and the bots stay in it                                                                                // the camera sees across all of it
   g.userData.vast = true;
 })();

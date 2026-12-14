@@ -57,7 +57,7 @@ const KINDS = {
 };
 // Which pad each team gets: [kind, x, z] as seen from the team that spawns at +z (the other side is the same, turned round)
 const PADS = [
-  ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
+  ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['snow', -28, 214], ['snow', 28, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
   ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
 ];
 
@@ -973,7 +973,7 @@ function driveJet(v, dt, I) {
   } else {
     v.speed = clamp(v.speed + (I.fwd > 0 ? 45 : I.fwd < 0 ? -55 : 0) * dt - Math.sin(v.pitch) * 14 * dt, 35, top);
     const yawStep = clamp(wrap(euler.y - v.yaw) * 1.6 - I.side * .7, -.95, .95);
-    const b = MAP_BOUNDS[MAP], edge = b && (Math.abs(v.x) > b.halfX - 250 || Math.abs(v.z) > b.halfZ - 250);
+    const b = MAP_BOUNDS[MAP], edge = b && (Math.abs(v.x) > b.halfX * .72 || Math.abs(v.z) > b.halfZ * .72);
     v.yaw += (edge ? clamp(wrap(Math.atan2(v.x, v.z) - v.yaw), -1, 1) : yawStep) * dt;
     let want = clamp(euler.x, -1.2, 1.2);
     if (v.speed < 60) want = Math.min(want, -.25);                                        // too slow: the nose drops
@@ -1287,8 +1287,8 @@ function crewShoot(v, c, now) {
   if (def.big) muzzleFlash(from, 1.1);
   if (Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 140) playWeaponSound(def.sound, { volume: .5 });
   if (f.bot) {                                                                            // bot against bot is settled at once
-    if (Math.random() < .35) botHurts(f.bot, c.body, gun.id, def.dmg);
-    if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .6);
+    if (Math.random() < .1) botHurts(f.bot, c.body, gun.id, def.dmg);
+    if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);
   }
 }
 function moveBox(v) {

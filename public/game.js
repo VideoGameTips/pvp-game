@@ -84561,6 +84561,7 @@ function clientRespawnBot(botId) {
   if (bot.zombie) { zombieRemove(bot); return; }   // the wave director makes new ones
   // Only respawn in modes where bots should respawn (not elim - that handles rounds separately)
   if (match?.type === 'elim') return;
+  if (match?.type === 'br') return;   // (King of the Hill brings back only those with lives left: onEntityDied)
   const teamBots = gameBots.filter(b => b.team === bot.team);
   const idx = teamBots.indexOf(bot);
   const sp = botSideSpawn(idx, teamBots.length, bot.team);
@@ -89111,7 +89112,7 @@ function scheduleLocalOutOfBoundsRecovery() {
   const dm = document.getElementById('death-msg');
   if (match?.jugg) { if (ds) ds.style.display = 'none'; watchEliminationRound(); return; }   // a fall is a death like any other: wait for the round to end
   if (match?.type === 'br') {
-    const livesLeft = Math.max(0, (match.lives?.[myId] || 0) - 1);
+    const livesLeft = match.lives?.[myId] || 0;   // (onEntityDied has already taken this death off)
     if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft} lives left` : 'You\'re out of lives — spectating';
     if (livesLeft <= 0) afterDeath(1500, () => { if (ds) ds.style.display = 'none'; enterSpectator(); });
     else setTimeout(() => { if (ds) ds.style.display = 'none'; }, 3800);
@@ -89380,7 +89381,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
       setTimeout(() => { if (ds) ds.style.display = 'none'; }, 2400);
     } else if (match && match.type === 'br') {
       // BR: respawn handled by onEntityDied. Show brief death screen.
-      const livesLeft = Math.max(0, (match.lives[myId] || 0) - 1);
+      const livesLeft = match.lives[myId] || 0;   // (onEntityDied has already taken this death off)
       if (ds) {
         ds.style.display = 'flex';
         const dm = document.getElementById('death-msg');
@@ -94507,7 +94508,8 @@ function onEntityDied(targetId, killerId) {
   if (targetId===myId) resetFragWindup();
   ragdollDeath(targetId);
   if (!match || match.over) return;
-  if (mpMatch()) {
+  if (mpMatch() || match.type === 'br') {
+    // (King of the Hill too: a death played out here is echoed back by the server, and counted twice it cost two lives)
     // With other real players a death can reach us twice — played out here, then the
     // server's echo of it (#48). Once is a death; twice would be two kills.
     const now = performance.now(), seen = match._diedAt || (match._diedAt = {});
@@ -94577,6 +94579,7 @@ function onEntityDied(targetId, killerId) {
         }, 4000);
       }
     }
+    updateMatchHUD();   // (the "players alive" count)
     checkBrWin();
     return;
   }
@@ -99500,7 +99503,7 @@ function updateBotAI(dt,simulation=null) {
               /* damage happens when the bullet arrives — see updateBullets */
             } else if (target.botRef && !friendlyFireBlocked(target.botRef.id, bot.id)) {
               if(window.PVP_BATTLE_SIM?.active)window.PVP_BATTLE_SIM.damage(target.botRef,bot,window.PVP_BATTLE_SIM.shotDamage(bot,w,(w.damage||25)*falloffMultiplier(w.id,dist)),w.id);
-              else target.botRef.hp = Math.max(0, target.botRef.hp - getClientWeaponDamage(shotWeaponId)*falloffMultiplier(w.id,dist));
+              else target.botRef.hp = Math.max(0, target.botRef.hp - getClientWeaponDamage(shotWeaponId)*falloffMultiplier(w.id,dist)*(match?.type === 'br' ? 0.2 : 1));   // (King of the Hill: bots wear each other down slowly, or the hundred are gone in two minutes)
               if (target.botRef.hp <= 0 && !target.botRef.dead) {
                 target.botRef.dead = true;
                 if(window.PVP_BATTLE_SIM?.active)target.botRef._simKillingWeapon=bot.weaponId;

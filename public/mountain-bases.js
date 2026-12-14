@@ -9,7 +9,7 @@ const MID = [
   ['battery', -138, 58, 24], ['radar', 142, 128, 22], ['roost', 264, 160, 22],
   ['airfield', -330, 90, 20, 110], ['fort', 300, 230, 34], ['guns', -260, 330, 30], ['snow', 40, 390, 28], ['ridge', -384, 192, 22],
 ];
-const FAR = [['airfield', 1896, -828, 40, 240], ['heliport', -2036, -1280, 55], ['fort', -1400, 928, 55]];
+const FAR = [];                                      // (the outposts kilometres out went when the map was shrunk)
 // what each kind of outpost has parked on it: [vehicle, dx, dz, facing]
 const PARK = {
   battery:  [['cannon', -10, 8, 0], ['cannon', 10, 8, 0]],
@@ -268,7 +268,7 @@ function outside(K, T, clear) {
   const H = 16, run = 14, D = 12, tan = H / run;
   // ramps: a flat bit of mountain to drive on from, ground that stays under the slope, and air beyond the lip
   perches.length = 0; T.ramps = [];
-  for (const [want, pick, low] of [[7, () => [(R() - .5) * 840, 30 + R() * 420], 24], [7, () => [(R() - .5) * 5000, R() * 2800], 80]]) {
+  for (const [want, pick, low] of [[7, () => [(R() - .5) * 840, 30 + R() * 420], 24]]) {
     for (let i = 0, n = 0; i < 12000 && n < want; i++) {
       const [x, z] = pick(), y = T(x, z);
       if (y < low || (Math.abs(x) < 170 && z < 250) || !open(x, z, 45)) continue;
@@ -296,7 +296,7 @@ function outside(K, T, clear) {
   }
   // and the rest of the country: things to see and fight round
   const STUFF = ['windmill', 'camp', 'ruin', 'waterTower', 'pillbox', 'silo', 'mast', 'camp', 'ruin', 'hut'];
-  for (const [want, pick, high] of [[20, () => [(R() - .5) * 1100, R() * 620], 130], [40, () => [(R() - .5) * 5200, R() * 3000], 420]]) {
+  for (const [want, pick, high] of [[20, () => [(R() - .5) * 1000, R() * 560], 130]]) {
     for (let i = 0, n = 0; i < 12000 && n < want; i++) {
       const [x, z] = pick(), y = T(x, z);
       if (y > high || (Math.abs(x) < 210 && z < 270) || !open(x, z, 28)) continue;
