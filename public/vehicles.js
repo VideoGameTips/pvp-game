@@ -63,9 +63,8 @@ const KINDS = {
 };
 // Which pad each team gets: [kind, x, z] as seen from the team that spawns at +z (the other side is the same, turned round)
 const PADS = [
-  ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['snow', -28, 214], ['snow', 28, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['jet', 0, 320],
+  ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['snow', -28, 214], ['snow', 28, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244],
   ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
-  ['a10', -55, 340], ['osprey', 85, 290],
 ];
 const jetKind = kind => kind === 'jet' || kind === 'a10' || !!KINDS[kind]?.wings;
 const fixedWing = v => (jetKind(v.kind) && !v.hover) || (v.kind === 'osprey' && v.cruise && v.tilt >= .95);
@@ -82,7 +81,7 @@ function addGun(id, g) {
 for (const [id, g] of Object.entries(GUNS)) addGun(id, g);
 // Aircraft that live in their own file (public/air-wing.js) add themselves here, each with its own place on the flight line.
 // `wings: true` = flies like a plane; `drive(v, dt, input, api)` = its own flight code; `keys`, `aim`, `anim`, `foot` are optional.
-const AIR_PADS = [];
+const AIR_PADS = [['jet', -36, 310], ['osprey', -50, 310], ['a10', -71, 310]];   // the inner end of the flight line
 function addAircraft(kind, def) {
   if (built || KINDS[kind]) return console.warn('aircraft not added (too late, or the name is taken):', kind);
   for (const [id, g] of Object.entries(def.guns || {})) addGun(id, g);
@@ -441,7 +440,7 @@ function build() {
   const taken = [];
   // the flight line's places are spoken for before anything else looks for a parking spot
   for (const side of [1, -1]) for (const [kind, x, z] of AIR_PADS) taken.push({ x: side * x, z: side * z, r: Math.max(...KINDS[kind].half.slice(0, 2)) + 1.5 });
-  if (AIR_PADS.length) for (const side of [1, -1]) for (const x of [-92, -140, -192]) for (const z of [322, 372, 422]) taken.push({ x: side * x, z: side * z, r: 28 });   // (and nothing else parks on the airfield)
+  if (AIR_PADS.length) for (const side of [1, -1]) for (const x of [-52, -92, -140, -192]) for (const z of [322, 372, 422]) taken.push({ x: side * x, z: side * z, r: 28 });   // (and nothing else parks on the airfield)
   for (const side of [1, -1]) {
     const facing = side > 0 ? 0 : PI;                      // toward the middle of the valley
     for (const [kind, dx, tz] of PADS) {

@@ -85,16 +85,16 @@
   const FAR_VILLAGES = [], FAR_FARMS = [];              // (none any more: the map ends long before where they stood)
   // The airfield: one behind each team, out to the side of the yard (the other is this one turned round). Flat, bare, and
   // where the aircraft of public/air-wing.js stand. `offField` = how far outside it a point is (0 on it).
-  const offField = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 62), Math.max(0, 290 - pz, pz - 440)); };
+  const offField = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 30), Math.max(0, 290 - pz, pz - 440)); };
   // the same with the climb-out past the runway ends: no trees, rocks or scenery there
-  const offClimb = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 62), Math.max(0, 290 - pz, pz - 590)); };
+  const offClimb = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 30), Math.max(0, 290 - pz, pz - 590)); };
   function drawAirfield() {
     const root = new THREE.Group(); root.name = 'Vastlands airfields'; root.userData.themeDecor = true; group().add(root);
     const tar = new THREE.MeshLambertMaterial({ color: 0x5d6065 }), paint = new THREE.MeshLambertMaterial({ color: 0xd9d6c8 });
     const slab = (m, w, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, .08, d), m); o.position.set(x, y, z); o.receiveShadow = true; root.add(o); };
     for (const s of [1, -1]) {
-      slab(tar, 162, 34, -145 * s, .03, 311 * s);                                     // the apron they park on
-      for (const x of [-70, -84, -98, -113, -128, -150, -180, -208]) {                // and a lane ahead of each
+      slab(tar, 196, 34, -128 * s, .03, 311 * s);                                     // the apron they park on
+      for (const x of [-36, -50, -71, -88, -101, -115, -129.5, -144, -162, -188, -215]) {                // and a lane ahead of each
         slab(tar, x < -140 ? 14 : 9, 112, x * s, .02, 384 * s);
         for (let z = 334; z < 434; z += 14) slab(paint, .35, 6, x * s, .07, z * s);
       }

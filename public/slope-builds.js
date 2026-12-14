@@ -41,7 +41,8 @@ function build(group, T, colliders) {
   const taken = [];
   for (const S of window.PVP_BASES?.mid || []) if (S.x !== undefined) for (let q = -S.strip / 2; q <= S.strip / 2; q += 30) taken.push([S.x, S.z + q, S.R + 16]);   // not on an outpost
   const busy = (x, z, r) => (Math.abs(z) > 140 && Math.abs(z) < 340 && Math.abs(x) < 135) || sites.some(([sx, sz]) => Math.min(Math.hypot(x - sx, z - sz), Math.hypot(x + sx, z + sz)) < r + 40)
-    || taken.some(([tx, tz, tr]) => Math.min(Math.hypot(x - tx, z - tz), Math.hypot(x + tx, z + tz)) < r + tr);
+    || taken.some(([tx, tz, tr]) => Math.min(Math.hypot(x - tx, z - tz), Math.hypot(x + tx, z + tz)) < r + tr)
+    || (!!T.airfield && T.airfield(x, z) < 10);                              // nothing strung across a runway
   // A straight climb of `len` metres running east or west: the one that gains the most height without dipping
   function climb(len, minGain, maxGrade, taper = 0) {
     let best = null, score = minGain;
