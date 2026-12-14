@@ -187,6 +187,7 @@ const WEAPONS = [
     id: 'minigun', name: 'Minigun', type: 'Heavy', slot: 'primary',
     mag: 180, reserve: 360, damage: 18, fireRate: 32, reloadTime: 4200,
     auto: true, pellets: 1, spread: 0.026, adsZoom: 55, bulletSpeed: 144, noReload: false,
+    noRecoil: true,   // firing never moves the aim, the camera or the gun (its scatter is `spread`, untouched)
     weight: 0.30, adsWeight: 0.50, heatWindow: 10000, heatCooldown: 2000, heatSkipADS: true,
     // (E is the brace, handled in the key handler: hold it for a 0.75 s warm-up instead of 2 s, moving at 50% speed. It never doubled the fire rate.)
     ability: { name: 'Brace', cd: 0, desc: 'Hold E · warm-up 0.75 s instead of 2 s · move at 50% speed', type: 'buff', duration: 0 },
@@ -60828,7 +60829,7 @@ function renderSuppression() {
 const _gunKick = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 
 function realisticRecoilProfile(w) {
-  if (!w || w.perfectAccuracy || w.slot === 'support') return null;
+  if (!w || w.perfectAccuracy || w.noRecoil || w.slot === 'support') return null;
   const base = w.recoil;
   const strength = weaponKickStrength(w, w.pellets || 1);
   const auto = !!w.auto;
@@ -61085,7 +61086,7 @@ function kickWeaponVisual(w, pellets = 1) {
   // tryShoot() reads it back out for the bullet's direction, so even a gun
   // with spread:0 and no recoil object was still firing slightly off from
   // wherever the reticle sat the instant the trigger was pulled.
-  if (w?.perfectAccuracy) return;
+  if (w?.perfectAccuracy || w?.noRecoil) return;
   const strength = weaponKickStrength(w, pellets);
   // Real camera shake — every gun gets this, not just the viewmodel wobble
   // below. Doesn't need the weapon model to exist, so it runs first.

@@ -5455,6 +5455,7 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
       if (w.lastBulletBonus) t.push('The last round in the magazine hits harder');
       if (w.doubleJump) t.push('Lets you jump a second time in the air');
       if (w.perfectAccuracy) t.push('Perfectly accurate, no recoil');
+      if (w.noRecoil) t.push('No recoil');
       if (w.weight != null) t.push('Base movement while equipped: ' + Math.round((1 - w.weight) * (w.moveMult || 1) * 100) + '%');
       if (w.movementSpread) t.push('Movement-dependent accuracy; sprint spread applies to slides and speed boosts');
       if (w.ddayOnly || w.modeOnly || w.prototype) t.push('Only found in a special mode');
@@ -5488,7 +5489,7 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
           steadyKickDeg: deg(rc.up * rc.max), shotsToMaxClimb: rc.climb > 0 ? Math.ceil((rc.max - 1) / rc.climb) : 0,
           recoverPerSec: rc.recover, adsKickPct: Math.round(rc.adsMult * ADS_RECOIL_DAMPING.aimPitch * 100),
         } : null,
-        screenKick: r3(weaponKickStrength(w, pellets)),
+        screenKick: w.noRecoil ? 0 : r3(weaponKickStrength(w, pellets)),
         ability: w.ability ? { name: w.ability.name, desc: w.ability.desc || '' } : null,
         traits: traitsOf(w),
       });
