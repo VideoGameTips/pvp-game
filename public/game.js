@@ -1746,6 +1746,7 @@ const GAME_MODE_CONFIGS = {
   'lobby13':    { type: 'lobby',      allies: 0, enemies: 0 },
   // King of the Hill / Battle Royale: massive map, 10 players FFA, 3 lives each, last alive wins
   'koth':       { type: 'br',         allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440 },   // 100 fighters across Vastlands' middle valley
+  'koth_volcano': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'volcano_isle' },   // rising lava (public/volcano-isle.js)
   // 🎮 ARCADE MODES — fast & gimmicky FFA variants
   'gungame':    { type: 'arcade', subtype: 'gungame',  allies: 0, enemies: 7, timeLimit: 300, arcade: true },
   'oitc':       { type: 'arcade', subtype: 'oitc',     allies: 0, enemies: 5, timeLimit: 240, arcade: true }, // One in the Chamber
@@ -6977,7 +6978,7 @@ const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colos
 const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps, filled by public/grid-pack.js
 function mapPoolForMode(modeId) {
   // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
-  const koth = m => m === 'vastlands';                    // far too big for a team fight: King of the Hill's alone
+  const koth = m => m === 'vastlands' || m === 'volcano_isle';                    // far too big for a team fight: King of the Hill's alone
   const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m] && !koth(m));
   if (modeId === '10v10' && big.length) return big;
   const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m) && !koth(m));
@@ -95986,7 +95987,7 @@ function brSpawnSpot() {
   let best = null, far = -1;
   for (let tries = 0, found = 0; tries < 400 && found < 30; tries++) {
     const x = (Math.random() * 2 - 1) * (b.halfX - 12), z = (Math.random() * 2 - 1) * (b.halfZ - 12), y = land ? land(x, z) : 0;
-    if (!floorExistsAt(x, z) || wallColliders.some(c => x > c.min.x - 0.8 && x < c.max.x + 0.8 && z > c.min.z - 0.8 && z < c.max.z + 0.8 && c.max.y > y + 0.6 && c.min.y < y + 2.2)) continue;
+    if (!floorExistsAt(x, z) || land?.unsafe?.(x, z) || wallColliders.some(c => x > c.min.x - 0.8 && x < c.max.x + 0.8 && z > c.min.z - 0.8 && z < c.max.z + 0.8 && c.max.y > y + 0.6 && c.min.y < y + 2.2)) continue;
     found++;
     let near = Infinity;
     for (const o of others) near = Math.min(near, Math.hypot(x - o.x, z - o.z));
@@ -96254,9 +96255,10 @@ function spawnGameBots() {
 
   // ── Pick & activate map (skip D-Day and Range — they use their own maps) ──
   if (selectedModeConfig.type === 'br') {
-    // King of the Hill: always Vastlands (the old br_arena is kept, unused)
-    activateMap('vastlands');
-    const sky = MAP_GROUPS.vastlands?._skyColor;
+    // King of the Hill: Vastlands, or the map the mode names (the old br_arena is kept, unused)
+    const brMap = selectedModeConfig.brMap || 'vastlands';
+    activateMap(brMap);
+    const sky = MAP_GROUPS[brMap]?._skyColor;
     if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
   } else if (selectedModeConfig.type === 'lobby') {
     // 🛋️ Lobby 13: the chill social hub
