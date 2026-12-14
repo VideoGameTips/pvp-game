@@ -318,6 +318,7 @@
     'Stick to steer': '用摇杆控制方向',
     'Dirt Bike': '越野摩托',
     'Snowmobile': '雪地摩托',
+    'No guns': '没有武器', 'WASD drive · 9 camera · F out': 'WASD 驾驶 · 9 切换视角 · F 离开', 'Stick to drive': '摇杆驾驶',
     'Avenger Rotary Cannon': 'GAU-8 复仇者机炮', 'Climb above 18 m before cruise': '升到 18 米以上才能切换巡航', 'TRANSITION': '转换中', 'CRUISE': '巡航',
     'WASD fly · Space up · Ctrl down · V switches to plane flight · F out': 'WASD 飞行 · 空格上升 · Ctrl 下降 · V 切换固定翼飞行 · F 离开',
     'Stick to fly · JUMP up · CROUCH down · MODE switches flight': '摇杆飞行 · 跳跃上升 · 蹲下下降 · MODE 切换飞行方式',

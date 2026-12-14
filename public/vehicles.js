@@ -37,6 +37,11 @@ const KINDS = {
   snow:    { name: 'Snowmobile',           icon: '🛷', hp: 280,  eye: [0, 1.8, .3],      cam: [7.5, 2.5], half: [.7, 1.45, 1.5], alt: 'gun', stand: [0, -.22, .35], small: true, shots: [[0, 1.15, -1.5]],
              ground: { accel: 18, brake: 26, top: 35, rev: 6, turn: 2.1, pivot: false, climb: 2.1, hull: [-1, 0, 1], wide: .65, wheel: .3 },
              slots: [['vh_mg', 'vh_minigun']] },
+  // no guns: it is for getting there first (and for running people over)
+  hatch:   { name: 'Panda GT',             icon: '🚗', hp: 600,  eye: [0, 2.05, .2],     cam: [10, 2.9], half: [1.2, 2.55, 1.8], alt: 'none', shots: [[0, .8, -2.6]],
+             how: 'WASD drive · 9 camera · F out', howTouch: 'Stick to drive',
+             ground: { accel: 22, brake: 40, top: 50, rev: 12, turn: 2.1, pivot: false, climb: 1.4, hull: [-1.9, 0, 1.9], wide: 1.05, wheel: .43 },
+             slots: [] },
   tank:    { name: 'Battle Tank',          icon: '🛡️', hp: 2500, eye: [.55, 1.75, .55],  cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
              mount: { traverse: 1.1, elev: [-.15, .4] },
              ground: { accel: 7, brake: 14, top: 17, rev: 7, turn: .8, pivot: true, climb: 1.4, hull: [-2.5, 0, 2.5], wide: 1.75, wheel: .42 },
@@ -63,7 +68,7 @@ const KINDS = {
 };
 // Which pad each team gets: [kind, x, z] as seen from the team that spawns at +z (the other side is the same, turned round)
 const PADS = [
-  ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['snow', -28, 214], ['snow', 28, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244],
+  ['jeep', -24, 228], ['jeep', 24, 228], ['bike', -20, 214], ['bike', 20, 214], ['snow', -28, 214], ['snow', 28, 214], ['tank', -35, 232], ['tank', 35, 232], ['tank', 0, 248], ['heli', -52, 244], ['gunheli', 52, 244], ['hatch', -18, 184],
   ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
 ];
 const jetKind = kind => kind === 'jet' || kind === 'a10' || !!KINDS[kind]?.wings;
@@ -222,12 +227,196 @@ function buildSmall(kind) {
   }
   return { group: root, refs };
 }
+// ── smooth bodywork for the cars ──
+let gtEnv = null;
+function gtSky() {                                       // a little sky-and-ground for the paint and glass to mirror
+  if (gtEnv) return gtEnv;
+  const face = stops => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64);
+    stops.forEach(([at, colour]) => g.addColorStop(at, colour));
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
+  };
+  const side = face([[0, '#5f8fd0'], [.42, '#eef6ff'], [.5, '#ffffff'], [.54, '#6d6a55'], [1, '#2e2c24']]),
+    top = face([[0, '#7fb0ee'], [1, '#5f8fd0']]), under = face([[0, '#38352b'], [1, '#2a2820']]);
+  gtEnv = new THREE.CubeTexture([side, side, top, under, side, side]);
+  gtEnv.colorSpace = THREE.SRGBColorSpace; gtEnv.needsUpdate = true;
+  return gtEnv;
+}
+// a smooth curve through [z, value] points
+function gtCurve(pts) {
+  return z => {
+    let i = 0;
+    while (i < pts.length - 2 && z > pts[i + 1][0]) i++;
+    const [z0, v0] = pts[i], [z1, v1] = pts[i + 1], t = clamp((z - z0) / (z1 - z0), 0, 1);
+    const slope = j => { const a = pts[Math.max(0, j - 1)], b = pts[Math.min(pts.length - 1, j + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); };
+    const h = z1 - z0, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * h * slope(i) + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * h * slope(i + 1);
+  };
+}
+// Skin closed rings (one per station), shade it all smooth, then hand each face to the material `pick` names
+function gtLoft(add, stations, ring, pick, mats) {
+  const rings = stations.map(ring), n = rings[0].length, m = stations.length;
+  const pos = [], index = [];
+  rings.forEach((r, i) => r.forEach(([x, y]) => pos.push(x, y, stations[i])));
+  for (let i = 0; i < m - 1; i++) for (let k = 0; k < n; k++) {
+    const a = i * n + k, b = a + n, c = i * n + (k + 1) % n, d = c + n;
+    index.push(a, b, c, b, d, c);
+  }
+  const whole = new THREE.BufferGeometry();
+  whole.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); whole.setIndex(index); whole.computeVertexNormals();
+  const nor = whole.attributes.normal.array, out = mats.map(() => ({ p: [], n: [] }));
+  for (let f = 0; f < index.length; f += 3) {
+    const q = Math.floor(f / 6), i = Math.floor(q / n), k = q % n, to = out[pick((stations[i] + stations[i + 1]) / 2, k)];
+    for (let j = 0; j < 3; j++) { const v = index[f + j] * 3; to.p.push(pos[v], pos[v + 1], pos[v + 2]); to.n.push(nor[v], nor[v + 1], nor[v + 2]); }
+  }
+  whole.dispose();
+  out.forEach((o, i) => {
+    if (!o.p.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(o.p.length / 3 * 2), 2));
+    add(g, mats[i]);
+  });
+}
+// The Panda GT: a boxy two-tone coupe in the style of an 80s Japanese one (our own car: no maker's badge or lettering).
+// White over black, pop-up headlamps, a hatch at the back. Closed, so the driver is out of sight.
+function buildPandaCar() {
+  const root = new THREE.Group(), refs = { wheels: [], steer: [] };
+  const env = gtSky();
+  const shiny = o => new THREE.MeshPhysicalMaterial({ envMap: env, ...o });
+  const white = shiny({ color: 0xe9ebee, metalness: .1, roughness: .3, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: .55 }),
+    coal = shiny({ color: 0x0d0e11, metalness: .3, roughness: .28, clearcoat: 1, clearcoatRoughness: .08 }),
+    glass = shiny({ color: 0x0c1218, metalness: .7, roughness: .04, envMapIntensity: 1.3 }),
+    black = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: .7, metalness: .15, side: THREE.DoubleSide }),
+    tyre = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: .9, metalness: 0 }),
+    chrome = shiny({ color: 0xdfe3e8, metalness: 1, roughness: .2 }),
+    iron = shiny({ color: 0x6d7278, metalness: .9, roughness: .45 }),
+    lamp = new THREE.MeshBasicMaterial({ color: 0xfff6d8 }), tail = new THREE.MeshBasicMaterial({ color: 0xe8211a }), amber = new THREE.MeshBasicMaterial({ color: 0xff9a18 });
+  const add = (to, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; to.add(m); return m; };
+  const skin = (geo, mat) => add(root, geo, mat);
+  const rod = (mat, r, len, x, y, z, rx = 0, ry = 0, rz = 0) => add(root, new THREE.CapsuleGeometry(r, len, 6, 14), mat, x, y, z, rx, ry, rz);
+  // a box with its edges rounded off
+  const soft = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, r = .03) => {
+    const b = Math.min(r, w / 2.2, h / 2.2, d / 2.2), a = w / 2 - b, c = h / 2 - b, s = new THREE.Shape();
+    s.moveTo(-a, -c); s.lineTo(a, -c); s.lineTo(a, c); s.lineTo(-a, c); s.lineTo(-a, -c);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 3, curveSegments: 4 });
+    g.translate(0, 0, -(d - 2 * b) / 2);
+    return add(root, g, mat, x, y, z, rx, ry, rz);
+  };
+
+  // ── the body ──
+  const WHEEL_Y = .43, AXLES = [-1.5, 1.45], ARCH = .52;
+  const wide = gtCurve([[-2.45, .99], [-2.36, 1.07], [-2.0, 1.1], [0, 1.1], [2.0, 1.11], [2.34, 1.08], [2.45, 1.02]]),
+    belt = gtCurve([[-2.45, .88], [-2.34, .95], [-1.5, 1.05], [-.9, 1.09], [0, 1.1], [1.45, 1.13], [2.3, 1.15], [2.45, 1.1]]),
+    floor = gtCurve([[-2.45, .36], [-2.25, .27], [2.1, .27], [2.45, .38]]);
+  const arch = z => AXLES.reduce((h, a) => Math.abs(z - a) < ARCH ? Math.max(h, WHEEL_Y + Math.sqrt(ARCH * ARCH - (z - a) * (z - a))) : h, floor(z));
+  const half = z => {
+    const w = wide(z), yb = floor(z), ya = arch(z), low = (v, gap) => Math.max(v, ya + gap);
+    const y6 = low(.74, .05), y5 = Math.max(low(.9, .075), y6 + .02), top = Math.max(belt(z), y5 + .09);
+    return [[0, top + .035], [.34 * w, top + .032], [.64 * w, top + .02], [.82 * w, top + .006], [.91 * w, top - .008], [.955 * w, top - .03], [.985 * w, top - .065],
+      [w, y5], [1.004 * w, y6], [1.012 * w, low(.7, .035)], [1.004 * w, low(.66, .03)], [.99 * w, low(.45, .02)], [.955 * w, ya], [.66 * w, ya], [.64 * w, yb], [0, yb]];
+  };
+  const full = h => h.concat(h.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
+  const stations = [];
+  for (let i = 0; i <= 140; i++) stations.push(-2.45 + 4.9 * i / 140);
+  for (const a of AXLES) for (const e of [-1, 1]) for (const d of [.002, .012, .03]) stations.push(a + e * (ARCH - d), a + e * (ARCH + d));
+  stations.sort((a, b) => a - b);
+  const H = half(0).length, RING = 2 * H - 2, UNDER = H - 4;
+  // white above the waist, black below it, matt underneath
+  gtLoft(skin, stations, z => full(half(z)), (z, k) => { const j = k < RING / 2 ? k : RING - 1 - k; return j >= UNDER ? 2 : j >= 8 ? 1 : 0; }, [white, coal, black]);
+  for (const [z, face] of [[-2.45, -1], [2.45, 1]]) {
+    const r = full(half(z)), p = [], cy = .66;
+    for (let k = 0; k < r.length; k++) { const a = r[k], b = r[(k + 1) % r.length]; p.push(0, cy, z, ...(face < 0 ? [a[0], a[1], z, b[0], b[1], z] : [b[0], b[1], z, a[0], a[1], z])); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2));
+    add(root, g, face < 0 ? white : coal);
+  }
+  const deck = z => belt(z) + .035;
+
+  // ── the cabin ──
+  const roof = gtCurve([[-.98, 1.08], [-.42, 1.57], [-.26, 1.69], [-.08, 1.74], [.35, 1.76], [.95, 1.74], [1.14, 1.69], [1.98, 1.24], [2.12, 1.15]]);
+  const cabin = z => {
+    const lo = belt(z) - .02, hi = Math.max(roof(z), lo + .05), rise = clamp((hi - lo) / .66, 0, 1), wb = 1.0, wt = wb - .17 * rise, at = t => lo + (hi - lo) * t;
+    return [[0, hi + .012], [.5 * wt, hi + .008], [.82 * wt, hi - .006], [.95 * wt, at(.955)], [wt, at(.9)], [wt + (wb - wt) * .45, at(.5)], [wt + (wb - wt) * .86, at(.1)], [wb, lo], [0, lo]];
+  };
+  const cabinRing = z => { const h = cabin(z); return h.concat(h.slice(1, -1).reverse().map(([x, y]) => [-x, y])); };
+  const panes = [];
+  for (let i = 0; i <= 124; i++) panes.push(-.98 + 3.1 * i / 124);
+  const CR = 2 * cabin(0).length - 2;
+  gtLoft(skin, panes, cabinRing, (z, k) => {
+    const j = k < CR / 2 ? k : CR - 1 - k;
+    if (j === 2 || j === 3) return 0;                                   // pillars and the edge of the roof
+    if (z > -.24 && z < 1.1 && j < 2) return 0;                         // roof
+    if (z > .5 && z < .6 && j < 7) return 1;                            // black post behind the door window
+    if (z > 1.3 && z < 1.56 && j > 3 && j < 7) return 0;                // the thick rear pillar
+    if (j >= 6) return 1;                                               // black trim round the foot of the glass
+    return 2;
+  }, [white, coal, glass]);
+  for (const x of [-.45, .3]) rod(black, .012, .62, x, deck(-1) + .06, -.94, 0, 0, PI / 2 - .06);        // wipers
+  soft(coal, 1.72, .06, .26, 0, 1.25, 2.08, -.12);                                   // lip spoiler at the foot of the hatch
+
+  // ── the nose: pop-up headlamps, up ──
+  for (const s of [-1, 1]) {
+    const x = s * .72, y = deck(-2.1);
+    soft(white, .46, .2, .26, x, y + .07, -2.1, 0, 0, 0, .05);
+    soft(black, .4, .15, .03, x, y + .085, -2.235);
+    soft(lamp, .33, .09, .03, x, y + .085, -2.25, 0, 0, 0, .02);
+    soft(amber, .26, .09, .05, s * .82, .7, -2.47);                                  // indicators
+  }
+  soft(black, 1.14, .14, .06, 0, .73, -2.46);                                        // grille slot
+  for (const y of [.71, .76]) rod(iron, .008, 1.05, 0, y, -2.5, 0, 0, PI / 2);
+  soft(coal, 2.24, .24, .26, 0, .52, -2.45, 0, 0, 0, .09);                           // front bumper
+  soft(black, 1.5, .12, .12, 0, .33, -2.46, 0, 0, 0, .04);
+  soft(white, .5, .15, .03, 0, .5, -2.59, 0, 0, 0, .012);                            // blank number plate
+
+  // ── the tail ──
+  soft(black, 2.0, .28, .06, 0, .9, 2.455);
+  for (const s of [-1, 1]) { soft(tail, .52, .17, .04, s * .68, .91, 2.49); soft(amber, .16, .17, .045, s * .33, .91, 2.492); }
+  soft(coal, 2.24, .24, .24, 0, .59, 2.45, 0, 0, 0, .09);                            // rear bumper
+  soft(white, .5, .15, .03, 0, .6, 2.585, 0, 0, 0, .012);
+  add(root, new THREE.CylinderGeometry(.09, .09, .34, 24, 1, true), chrome, -.66, .39, 2.4, PI / 2);
+  add(root, new THREE.TorusGeometry(.09, .016, 10, 28), chrome, -.66, .39, 2.57);
+
+  // ── the flanks ──
+  for (const s of [-1, 1]) {
+    rod(black, .03, 1.78, s * 1.115, .7, -.02, PI / 2);                              // rubbing strip
+    soft(coal, .1, .16, 1.9, s * 1.05, .31, -.02, 0, 0, 0, .04);                     // sill
+    rod(black, .025, .1, s * 1.05, 1.17, -.68, 0, 0, s * -1.15);                     // mirror
+    soft(white, .2, .15, .13, s * 1.19, 1.22, -.68, 0, 0, 0, .05);
+    soft(glass, .16, .11, .02, s * 1.19, 1.22, -.61);
+    soft(black, .03, .05, .2, s * 1.108, .96, .34);                                  // door handle
+    rod(black, .006, .34, s * 1.113, .9, .5);                                        // door shut lines
+    rod(black, .006, .36, s * 1.113, .9, -.82);
+  }
+
+  // ── wheels: eight spokes ──
+  const tread = [[.27, -.17], [.36, -.195], [.41, -.185], [.432, -.15], [.438, -.09], [.438, .09], [.432, .15], [.41, .185], [.36, .195], [.27, .17]].map(([r, y]) => new THREE.Vector2(r, y));
+  for (const x of [-.95, .95]) for (const z of AXLES) {
+    const out = Math.sign(x), hub = new THREE.Group(); hub.position.set(x, WHEEL_Y, z); root.add(hub);
+    const wheel = new THREE.Group(); hub.add(wheel); refs.wheels.push(wheel);
+    if (z < 0) refs.steer.push(hub);
+    add(wheel, new THREE.LatheGeometry(tread, 40), tyre, 0, 0, 0, 0, 0, PI / 2);
+    add(wheel, new THREE.CylinderGeometry(.29, .29, .34, 36, 1, true), black, 0, 0, 0, 0, 0, PI / 2);
+    add(wheel, new THREE.TorusGeometry(.278, .024, 10, 40), chrome, out * .185, 0, 0, 0, PI / 2);
+    add(wheel, new THREE.CircleGeometry(.28, 36), black, -out * .09, 0, 0, 0, out * PI / 2);
+    add(wheel, new THREE.CylinderGeometry(.2, .2, .035, 36), iron, out * .04, 0, 0, 0, 0, PI / 2);
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8, spoke = add(wheel, new THREE.CapsuleGeometry(.024, .18, 4, 10), chrome, out * .17, Math.cos(a) * .165, Math.sin(a) * .165, a);
+      spoke.scale.x = 1.3;
+    }
+    add(wheel, new THREE.CylinderGeometry(.075, .09, .07, 24), chrome, out * .185, 0, 0, 0, 0, PI / 2);
+    add(wheel, new THREE.SphereGeometry(.038, 16, 10), black, out * .222, 0, 0);
+  }
+  return { group: root, refs };
+}
 function buildMesh(kind) {
   let made;
   const custom = KINDS[kind].build;
   if (custom) made = custom();
   else if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
   else if (kind === 'bike' || kind === 'snow') made = buildSmall(kind);
+  else if (kind === 'hatch') made = buildPandaCar();
   else if (kind === 'a10' || kind === 'osprey') made = PVP_AIRCRAFT_MODELS.build(kind);
   else made = (['tank', 'howitzer', 'aagun', 'mgnest'].includes(kind) ? PVP_EMPLACEMENT_MODELS : PVP_VEHICLE_MODELS).build(kind);
   const g = new THREE.Group(), refs = made.refs;
@@ -444,7 +633,7 @@ function build() {
   for (const side of [1, -1]) {
     const facing = side > 0 ? 0 : PI;                      // toward the middle of the valley
     for (const [kind, dx, tz] of PADS) {
-      const yaw = jetKind(kind) ? facing + PI : facing, spot = findSpot(kind, side * dx, side * tz, yaw, taken);
+      const yaw = jetKind(kind) ? facing + PI : facing, spot = findSpot(kind, side * dx, side * tz, yaw, taken, kind === 'hatch');
       taken.push(spot);
       const { g, refs } = buildMesh(kind);
       const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
@@ -544,7 +733,7 @@ function leave() {
 function send(v, on) {
   if (inLobby) return;
   socket.emit('vehState', { i: v.i, kind: v.kind, on, x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch, roll: v.roll,
-    ty: v.mount ? v.mount.yaw.rotation.y : 0, tp: v.mount ? v.mount.pitch.rotation.x : 0, gun: v.guns[0].id, hp: Math.ceil(v.hp), dead: !!v.dead, cruise: !!v.cruise, tilt: v.tilt || 0 });
+    ty: v.mount ? v.mount.yaw.rotation.y : 0, tp: v.mount ? v.mount.pitch.rotation.x : 0, gun: v.guns[0]?.id, hp: Math.ceil(v.hp), dead: !!v.dead, cruise: !!v.cruise, tilt: v.tilt || 0 });
 }
 socket.on('vehState', d => {
   if (!d || !built) return;
@@ -748,7 +937,7 @@ function tumbleStep(v, dt) {
 }
 
 // ── damage ─────────────────────────────────────────────────────────────
-const BOOM_SIZE = { bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, a10: 1.7, osprey: 1.8, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
+const BOOM_SIZE = { hatch: 1, bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli: 1.45, jet: 1.7, a10: 1.7, osprey: 1.8, howitzer: 1, cannon: .9, aagun: .9, mgnest: .7 };
 function wreck(v) {
   v.dead = true; v.hp = 0; v.tumble = null; v.deadUntil = performance.now() + RESPAWN_MS; v.g.visible = false; v.driver = null;
   collider(v);
@@ -893,8 +1082,8 @@ function shoot(v, slot) {
 // Where the shell will come down, for the guns that lob: a ring on the ground you can walk your aim onto
 let marker = null, markAt = 0;
 function showMarker(v, now) {
-  const def = GUNS[v.guns[0].id];
-  if (!def.indirect && !(def.bomb && v.air)) { if (marker) marker.visible = false; return; }
+  const def = v.guns[0] && GUNS[v.guns[0].id];
+  if (!def || !def.indirect && !(def.bomb && v.air)) { if (marker) marker.visible = false; return; }
   if (!marker) {
     marker = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: 0xff4433, transparent: true, opacity: .85, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
@@ -1176,7 +1365,7 @@ function hud(v) {
 }
 function foot(v, speed, alt) {
   const K = KINDS[v.kind];
-  if (GUNS[v.guns[0].id].indirect) return `${t('RANGE')} ${Math.round(range)} m · ${v.high ? t('HIGH ARC') : t('LOW ARC')}`;
+  if (v.guns[0] && GUNS[v.guns[0].id].indirect) return `${t('RANGE')} ${Math.round(range)} m · ${v.high ? t('HIGH ARC') : t('LOW ARC')}`;
   if (K.fixed) return t(isTouchUI() ? 'Tap PILOT to get out' : 'F to get out · 9 camera');
   const extra = K.foot?.(v);
   return (extra ? t(extra) + ' · ' : '') + `${Math.round(speed * 3.6)} km/h${K.ground ? '' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}${v.kind === 'osprey' ? ' · ' + (v.cruise ? (v.tilt < .95 ? 'TRANSITION' : 'CRUISE') : 'HOVER') : ''}`;
@@ -1211,7 +1400,7 @@ function prompt_(v) {
   if (!v) { if (el) el.style.display = 'none'; return; }
   const K = KINDS[v.kind], b = box('vh-prompt', 'bottom:200px;padding:8px 18px;font-size:14px;pointer-events:none;line-height:1.5;');
   const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F')} · ${K.icon} ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp} HP</div>`
-    + `<div style="font-size:12px;opacity:.8">${v.guns.map(g => `${t(GUNS[g.id].name)} (${stat(GUNS[g.id])})`).join(' + ')}</div>`;
+    + `<div style="font-size:12px;opacity:.8">${v.guns.map(g => `${t(GUNS[g.id].name)} (${stat(GUNS[g.id])})`).join(' + ') || t('No guns')}</div>`;
   if (b._html !== html) { b._html = html; b.innerHTML = html; }
   b.style.display = 'block';
 }
@@ -1407,7 +1596,7 @@ function botBombs(v, c, def, fall, now) {
 // ── bots at the wheel ──────────────────────────────────────────────────
 // In King of the Hill the bots take the vehicles and guns too. Only in a match with no other real player: the vehicle
 // messages speak for a person, so a bot's vehicle could not be shown to anybody else.
-const CREWS = { bike: 6, snow: 3, jeep: 6, tank: 5, gunheli: 3, heli: 2, mgnest: 4, aagun: 3,            // at most this many of each are manned
+const CREWS = { hatch: 2, bike: 6, snow: 3, jeep: 6, tank: 5, gunheli: 3, heli: 2, mgnest: 4, aagun: 3,            // at most this many of each are manned
   jet: 2, a10: 2, p51: 2, f22: 1, su35: 1, mig31: 1, harrier: 2, osprey: 1, ac130: 1, b2: 1, b1b: 1 };
 const roam = () => ({ halfX: MAP_BOT_BOUNDS[MAP]?.halfX || 200, halfZ: (MAP_BOT_BOUNDS[MAP]?.halfZ || 225) + 100 });
 const crewable = () => !!match && match.type === 'br' && !match.over && !countdownActive && !inLobby && !(typeof mpMatch === 'function' && mpMatch());
@@ -1482,7 +1671,9 @@ const targetPos = f => f.player ? new THREE.Vector3(camera.position.x, camera.po
 function crewShoot(v, c, now) {
   const f = c.aim;
   if (!f || f.unseen || (f.bot && f.bot.dead) || (f.player && isDead)) return;
-  const gun = v.guns[0], def = GUNS[gun.id];
+  const gun = v.guns[0];
+  if (!gun) return;
+  const def = GUNS[gun.id];
   if (now - c.fired < Math.max(def.ms, 140)) return;
   if (c.burst <= 0) { if (now < c.rest) return; c.burst = def.ms > 500 ? 1 : 6 + ((Math.random() * 8) | 0); }
   c.fired = now;
