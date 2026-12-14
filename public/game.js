@@ -200,10 +200,10 @@ const WEAPONS = [
   },
   {
     id: 'boombow', name: 'Bow', type: 'Explosive Bow', slot: 'primary', doubleJump: true,
-    mag: 1, reserve: 42, damage: 200, fireRate: 188, reloadTime: 525, drawMs: 130, holdDraw: { midMs: 400, fullMs: 1200 },   // (press to draw, let go to shoot; drawMs is the quickest pull, holdDraw the two stronger arrows)
-    // Counter the shared bolt speed boost so the arrow has a readable, gentle arc.
+    mag: 1, reserve: 42, damage: 200, fireRate: 188, reloadTime: 525, drawMs: 130, holdDraw: { midMs: 400, fullMs: 1200, speed: [0.5, 0.75, 1] },   // (press to draw, let go to shoot; drawMs is the quickest pull, holdDraw the two stronger arrows)
+    // A heavy arrow: it drops, and drops sooner the less the string was drawn (holdDraw.speed: click / half / full, as a share of a full draw).
     auto: false, pellets: 1, spread: 0.004, adsZoom: 42, bulletSpeed: 34, bulletSpeedMult: .54, noReload: false,
-    bulletColor: 0xffaa22, bulletSize: 0.10, splashRadius: 4.5, arcShot: true, arcGravity: .65,
+    bulletColor: 0xffaa22, bulletSize: 0.10, splashRadius: 4.5, arcShot: true, arcGravity: 1.8,
     ability: { name: 'Power Draw', cd: 17000, desc: 'Next arrow · 252 dmg', type: 'powershot', pellets: 1, spreadMult: 0, weaponAbId: 'boombow_ab' },
   },
   {
@@ -49290,13 +49290,17 @@ function _hwachaShot(from, to) {
   h.litAt = performance.now(); flashAbilityName('FUSE LIT');
   playSoundEvent('air_burst', { volume: 0.7, pitch: 1.9, minGap: 0 });
 }
+function hwachaFlight() {                                                        // as fast and as flat as a Bow arrow used to be
+  const bow = WEAPONS.find(w => w.id === 'boombow');
+  return { speed: projectileBaseSpeed('boombow', bow, bow.bulletSpeed) * BULLET_SPEED_MULTIPLIER * bow.bulletSpeedMult, _arcG: 0.65 };
+}
 function _hwachaArrow(h) {
   const q = h.mesh.quaternion;
   const from = new THREE.Vector3((Math.random() - 0.5) * 0.14, -0.03 + Math.random() * 0.08, -0.18).applyMatrix4(h.mesh.matrixWorld);
   const dir = new THREE.Vector3((Math.random() - 0.5) * 0.34, 0.10 + (Math.random() - 0.4) * 0.22, -1).normalize().applyQuaternion(q);
   const bow = WEAPONS.find(w => w.id === 'boombow'), id = `local_${myId}_hw${Date.now()}_${h.fired}`;
   socket.emit('shoot', { x: from.x, y: from.y, z: from.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'boombow', projectileId: id });
-  spawnLocalBullet(from, dir, id, true, bow.bulletSpeed, bow.bulletColor, bow.bulletSize, 'boombow');
+  spawnLocalBullet(from, dir, id, true, bow.bulletSpeed, bow.bulletColor, bow.bulletSize, 'boombow', hwachaFlight());
 }
 function _hwachaTick() {
   if (!_hwachas.size) return;
@@ -59007,6 +59011,18 @@ function projectileBaseSpeed(weaponId, weapon, declaredSpeed) {
   const rel = BULLET_RELATIVE_KINDS[kind];
   if (rel != null) return BULLET_REF_SPEED * rel;
   return (declaredSpeed || 120) * (PROJECTILE_SPEED_SCALE[kind] ?? 1);
+}
+// 🏹 A hold-to-draw bow's arrow by its id: '_ab' is a full draw, '_c1' a half, anything else a quick one.
+function drawSpeedScale(weaponId, spec) {
+  const s = spec?.holdDraw?.speed;
+  return !s ? 1 : s[String(weaponId).endsWith('_ab') ? 2 : String(weaponId).endsWith('_c1') ? 1 : 0];
+}
+// How far a falling projectile has sunk by the time it has gone `dist` metres (bots aim that much over you).
+function arrowDrop(weaponId, dist) {
+  const spec = projectileWeaponSpec(weaponId);
+  const v = projectileBaseSpeed(weaponId, spec, spec.bulletSpeed) * BULLET_SPEED_MULTIPLIER * (spec.bulletSpeedMult || 1) * drawSpeedScale(weaponId, spec);
+  const t = dist / v;
+  return 0.5 * BULLET_GRAVITY * (spec.arcGravity ?? 1) * t * t;
 }
 function projectileWeaponSpec(weaponId) {
   if (!weaponId) return null;
@@ -70854,7 +70870,7 @@ function tryShoot() {
   const drawTier     = !drawnMs ? 0 : drawnMs >= currentWeapon.holdDraw.fullMs ? 2 : drawnMs >= currentWeapon.holdDraw.midMs ? 1 : 0;
   const drawSize     = 1 + Math.min(drawnMs, 2000) / 2000 * 0.6;
   if (drawTier && !ab?.weaponAbId && !forcedShot) shotWeaponId = currentWeapon.id + (drawTier === 2 ? '_ab' : '_c1');
-  const shotSpeed    = wStats.bulletSpeed * [1, 1.6, 2.5][drawTier] * (ab?.speedMult ?? 1) * (wStats.randomSpeed ? wStats.randomSpeed.min + Math.random() * (wStats.randomSpeed.max - wStats.randomSpeed.min) : 1);   // the Potato Cannon: a different speed every shot
+  const shotSpeed    = wStats.bulletSpeed * (ab?.speedMult ?? 1) * (wStats.randomSpeed ? wStats.randomSpeed.min + Math.random() * (wStats.randomSpeed.max - wStats.randomSpeed.min) : 1);   // the Potato Cannon: a different speed every shot
   if (wStats.trickShot) {
     const spec = wStats.trickShot;
     const lockedPid = gunslingerLocked ? gunslingerLockTargetId : null;
@@ -82300,7 +82316,7 @@ function spawnLocalBullet(origin, dir, id, isOwn, speed, color, size, weaponId, 
   const maxRange = opts.maxRange || wSpec?.maxRange;
   const shotTags = isOwn && !inLobby && gameStarted ? killfeedShotTags(weaponId) : undefined;
   localBullets.push({ mesh, dir: flightDir, createdAt: Date.now(), id, isOwn, skinLook, ownerId: isOwn ? myId : opts.botId,
-    speed: projectileBaseSpeed(weaponId, wSpec, speed) * BULLET_SPEED_MULTIPLIER * (wSpec?.bulletSpeedMult || 1), weaponId, size,
+    speed: projectileBaseSpeed(weaponId, wSpec, speed) * BULLET_SPEED_MULTIPLIER * (wSpec?.bulletSpeedMult || 1) * drawSpeedScale(weaponId, wSpec), weaponId, size,
     spawnX: origin.x, spawnY: origin.y, spawnZ: origin.z, maxRange, ...opts, shotTags });
   if (isOwn && weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.fired(localBullets.at(-1));
   if(weaponId==='flamethrower')localBullets.at(-1).speed=14;
@@ -89818,6 +89834,7 @@ socket.on('bulletFired', b => {
     : {};
   opts.ownerId = b.ownerId;
   if (b.skin) opts.skinId = b.skin;
+  if (b.weapon === 'boombow' && String(b.id).includes('_hw')) Object.assign(opts, hwachaFlight());   // somebody else's Hwacha
   spawnLocalBullet(origin, new THREE.Vector3(b.dx,b.dy,b.dz), b.id, false, w.bulletSpeed, w.bulletColor, w.bulletSize, b.weapon || w.id, opts);
   if (w.echo) _queueEcho(origin, new THREE.Vector3(b.dx,b.dy,b.dz), b.id, false, w.bulletSpeed, w.bulletColor, w.bulletSize, w.id, opts, w.echo.ms);
 });
@@ -99557,6 +99574,7 @@ function updateBotAI(dt,simulation=null) {
               aimUpY = (pFeet + 1.25 - pCrouch * 0.55 * track) - origin.y;
             }
             const vErr = (Math.random() - 0.5) * spread * 0.9;
+            if (w.holdDraw) aimUpY += arrowDrop(shotWeaponId, aimLen);                     // 🏹 the arrow is heavy: aim over, as you have to
             const dir = new THREE.Vector3(
               aimDx / aimLen + (Math.random()-0.5)*spread,
               aimUpY / Math.max(aimLen, 0.01) + vErr,
