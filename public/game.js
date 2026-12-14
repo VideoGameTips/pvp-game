@@ -101964,7 +101964,7 @@ function confirmLoadout() {
     // ── Find the mode ID and decide whether to route through the staging lobby ──
     const modeId = currentModeId();
     // Lobby-eligible modes: 1v1/2v2/3v3 (elim) + 5v5/10v10 (race) + FFA + KOTH
-    const lobbyEligible = ['1v1','2v2','3v3','5v5','10v10','ffa5','ffa15',
+    const lobbyEligible = ['1v1','2v2','3v3','squad3','squad4','5v5','10v10','ffa5','ffa15',
                             'gungame','oitc','juggernaut','infection','sniper_only','speedrun'];
     if (modeId && lobbyEligible.includes(modeId)) {
       // Route through staging lobby — wait for others to ready up

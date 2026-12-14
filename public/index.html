@@ -1224,7 +1224,7 @@
       </div>
       <div class="ms-label">ALL MODES</div>
       <div id="mode-tabs" role="tablist">
-        <button class="mode-tab on" role="tab" aria-selected="true" data-group="team">TEAM <small>8</small></button>
+        <button class="mode-tab on" role="tab" aria-selected="true" data-group="team">TEAM <small>10</small></button>
         <button class="mode-tab" role="tab" aria-selected="false" data-group="ffa">FFA <small>2</small></button>
         <button class="mode-tab" role="tab" aria-selected="false" data-group="special">SPECIAL <small>10</small></button>
         <button class="mode-tab" role="tab" aria-selected="false" data-group="arcade">ARCADE <small>7</small></button>
@@ -1233,6 +1233,8 @@
       <div class="mode-card" data-mode="1v1">1v1<span>1 enemy · small duel maps</span></div>
       <div class="mode-card" data-mode="2v2">2v2<span>1 ally · 2 enemies</span></div>
       <div class="mode-card" data-mode="3v3">3v3<span>2 allies · 3 enemies</span></div>
+      <div class="mode-card" data-mode="squad3">SQUAD WIPE 3v3<span>respawn 10s, 20s… · wipe the whole team</span></div>
+      <div class="mode-card" data-mode="squad4">SQUAD WIPE 4v4<span>respawn 10s, 20s… · wipe the whole team</span></div>
       <div class="mode-card" data-mode="5v5">5v5<span>4 allies · 5 enemies</span></div>
       <div class="mode-card" data-mode="10v10">10v10<span>9 allies · 10 enemies</span></div>
       <div class="mode-card" data-mode="m4_tower" style="border-color:#ffcc88;color:#ffcc88;">🏢 M4 TOWER<span>100 HP · M4A1 250/250 · grenades · first to 99</span></div>
@@ -1694,6 +1696,7 @@
   <script src="flame-effects.js?v=1"></script>
   <script src="game.js?v=ce9d8408b835"></script>
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
+  <script src="squad-mode.js?v=1"></script>   <!-- SQUAD WIPE 3v3 / 4v4: timed respawns while a teammate lives -->
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->
   <script src="trench-map.js"></script>   <!-- Trench Network, the 10v10 map -->
   <script src="blockout-maps.js"></script>   <!-- Highland Ridge and Scrapyard (10v10) -->
