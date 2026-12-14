@@ -57,7 +57,7 @@ const KINDS = {
   cannon:  { name: 'Artillery Cannon',     icon: '💣', hp: 550,  eye: [-.7, 1.45, 1.25], cam: [9, 3.4],  half: [1.3, 2.0, 1.6], alt: 'arc', fixed: true, stand: [-.7, -.73, 1.25],
              mount: { traverse: 1.1, elev: [.087, 1.135] }, slots: [['vh_fieldgun']] },
   aagun:   { name: 'Anti-Aircraft Gun',    icon: '🎯', hp: 450,  eye: [0, 1.66, .55],    cam: [9, 3.6],  half: [1.3, 1.3, 2.0], alt: 'zoom', fixed: true, stand: [0, -.4, .75],
-             mount: { traverse: 2.8, elev: [-.1, 1.45] }, slots: [['vh_flak']] },
+             mount: { traverse: 2.8, elev: [-.65, 1.45] }, slots: [['vh_flak']] },
   mgnest:  { name: 'Machine Gun Nest',     icon: '🔫', hp: 350,  eye: [0, .38, .75],     cam: [7, 2.6],  half: [1.65, 1.65, 1.1], alt: 'zoom', fixed: true, stand: [0, -1.32, .8],
              mount: { traverse: 4, elev: [-.35, .6] }, slots: [['vh_mg', 'vh_minigun', 'vh_gl']] },
 };
@@ -1245,20 +1245,20 @@ function tick(dt) {
     const dist = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom, far = v !== mine && dist > 600;
     v.g.visible = !far;
     if (!far) detail(v, !!KINDS[v.kind].small || v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
-    if (!far) KINDS[v.kind].anim?.(v, dt, v === mine || !!v.driver, v === mine);
+    if (!far) KINDS[v.kind].anim?.(v, dt, v === mine || !!v.driver || !!v.bot, v === mine);
     if (v.kind === 'heli' || v.kind === 'gunheli') {
       if (v !== mine && !v.driver && !v.bot) v.rotor = Math.max(0, v.rotor - dt * 4);
       v.refs.rotor.rotation.y += v.rotor * dt * 1.4; v.refs.tr.rotation.x += v.rotor * dt * 6;
       v.refs.disc.material.opacity = v.rotor > 12 ? .08 : 0; v.refs.tdisc.material.opacity = v.rotor > 12 ? .14 : 0;
     }
     if (v.kind === 'osprey') {
-      if (v !== mine && !v.driver) v.rotor = Math.max(0, v.rotor - dt * 4);
+      if (v !== mine && !v.driver && !v.bot) v.rotor = Math.max(0, v.rotor - dt * 4);
       v.refs.nacelles.forEach(n => { n.rotation.x = -v.tilt * PI / 2; });
       v.refs.rotors.forEach((r, i) => { r.rotation.y += v.rotor * dt * (i ? -1.4 : 1.4); });
     }
-    if (v !== mine && (v.kind === 'a10' || v.kind === 'osprey')) {
+    if (v !== mine && (v.kind === 'a10' || v.kind === 'osprey' || v.bot && isPlane(v))) {
       const gearDown = v.y - T(v.x, v.z) < 15;
-      v.refs.gearNose.visible = gearDown; v.refs.gearMain.forEach(gear => { gear.g.visible = gearDown; });
+      if (v.refs.gearNose) v.refs.gearNose.visible = gearDown; for (const gear of v.refs.gearMain || []) gear.g.visible = gearDown;
     }
   }
   botCrews(dt, now);
@@ -1310,10 +1310,105 @@ function respawnPlane(v) {
   return false;
 }
 
+// ── bots in the pilot's seat ───────────────────────────────────────────
+// A bot does not fly the way you do: it is steered straight along where it wants to go and lifted over whatever is in the
+// way, so it never flies into a hill. Fighters strafe and come round again, bombers run over the top, the AC-130 circles.
+const AIR_CREWS = 6;                                                     // at most this many bot pilots at once, so the sky is not a wall of fire
+const isPlane = v => jetKind(v.kind) || v.kind === 'osprey';
+function crewFly(v, c, dt, now) {
+  const K = KINDS[v.kind], vtol = K.vtol || v.kind === 'osprey', def = GUNS[v.guns[0].id];
+  const cruise = clamp((K.cruiseTop || K.top) * .45, 32, 85);
+  if (vtol && !c.up) {                                                    // straight up first
+    v.air = true; v.hover = !!K.vtol; v.rotor = 17; v.speed = 0; v.y += 9 * dt;
+    if (v.y - T(v.x, v.z) > 28) { c.up = true; c.out = true; v.hover = false; if (v.kind === 'osprey') v.cruise = true; }
+    return;
+  }
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  if (v.kind === 'osprey') { v.tilt = Math.min(1, v.tilt + dt / 2.4); v.rotor = 17; }
+  if (!v.air) {                                                           // the take-off run, straight down its own runway
+    v.speed = Math.min(Math.max(cruise, K.takeoff || 55), v.speed + 20 * dt);
+    v.x += fx * v.speed * dt; v.z += fz * v.speed * dt; v.y = T(v.x, v.z); v.pitch = v.roll = 0;
+    if (v.speed >= (K.takeoff || 55)) { v.air = true; v.y += 1; }
+    return;
+  }
+  const floor = Math.max(T(v.x, v.z), T(v.x + fx * 80, v.z + fz * 80), T(v.x + fx * 190, v.z + fz * 190));
+  if (!c.out && v.y - T(v.x, v.z) > 30) c.out = true;
+  const f = c.aim && !(c.aim.bot && c.aim.bot.dead) && !(c.aim.player && isDead) ? c.aim : null;
+  const to = f ? targetPos(f) : new THREE.Vector3(Math.sin(now / 9000 + c.phase) * 150, T(0, 0), Math.cos(now / 11000 + c.phase * 2) * 200);
+  const dx = to.x - v.x, dz = to.z - v.z, dist = Math.hypot(dx, dz);
+  let head = Math.atan2(-dx, -dz), height = c.height + 30, dive = null;
+  if (!c.out) { head = v.yaw; height = 60; }
+  else if (K.oneSide) {                                                   // the gunship keeps them off its left wing
+    head = Math.atan2(dz, -dx) + clamp((dist - 170) / 80, -1, 1) * 1.2; height = 90;
+  } else if (def.bomb) {
+    height = 80;
+    if (now < (c.hold || 0)) head = v.yaw;                                // level while the stick falls away
+    else if (c.away) { head += PI; if (dist > 330) c.away = false; }
+    else if (f) {
+      const drop = Math.max(8, v.y - to.y), fall = Math.sqrt(2 * drop / (BULLET_GRAVITY * (def.arc || 1))), lead = v.speed * fall;
+      if (Math.abs(dist - lead) < 16 && Math.abs(wrap(head - v.yaw)) < .14) { botBombs(v, c, def, fall, now); c.hold = now + 1500; c.away = true; }
+      else if (dist < lead - 16) c.away = true;                           // too close for this run: go round again
+    }
+  } else {                                                                // a fighter: in, shoot, break off, come back
+    if (c.away) { head += PI + c.turn * .4; if (dist > 240) c.away = false; }
+    else if (dist < 80) c.away = true;
+    else if (f && dist < 230) dive = clamp(Math.atan2(to.y - v.y, dist), -.5, .3);
+  }
+  if (Math.abs(v.x) > 320 || Math.abs(v.z) > 430) head = Math.atan2(v.x, v.z);        // not off the edge of the country
+  const rate = Math.min(K.turn || .95, 1) * .8, step = clamp(wrap(head - v.yaw) * 1.6, -rate, rate);
+  v.yaw += step * dt; v.roll += (clamp(step * 1.2, -1, 1) - v.roll) * Math.min(1, dt * 3);
+  let want = dive ?? clamp((floor + height - v.y) / 60, -.3, .35);
+  if (v.y < floor + 18) want = Math.max(want, .35);
+  v.pitch += clamp(want - v.pitch, -.8 * dt, .8 * dt);
+  v.speed += clamp(cruise - v.speed, -20 * dt, 22 * dt);
+  const flat = Math.cos(v.pitch) * v.speed * dt;
+  v.x -= Math.sin(v.yaw) * flat; v.z -= Math.cos(v.yaw) * flat;
+  v.y = Math.max(T(v.x, v.z) + 4, v.y + Math.sin(v.pitch) * v.speed * dt);
+  bound(v);
+}
+// Its guns only fire when they point at somebody
+function planeShoot(v, c, now) {
+  const f = c.aim, K = KINDS[v.kind], gun = v.guns[0], def = GUNS[gun.id];
+  if (!c.out || def.bomb || !f || (f.bot && f.bot.dead) || (f.player && isDead) || now - c.fired < Math.max(def.ms, 140)) return;
+  const at = targetPos(f), from = v.g.localToWorld(new THREE.Vector3(...K.shots[0])), dir = at.clone().sub(from), dist = dir.length();
+  dir.divideScalar(dist || 1);
+  if (dist > 260) return;
+  _a.set(K.oneSide ? -1 : 0, 0, K.oneSide ? 0 : -1).applyQuaternion(v.g.quaternion);
+  if (_a.angleTo(dir) > (K.oneSide ? .9 : .25) || terrainHit(from.x, from.y, from.z, at.x, at.y, at.z) <= 1) return;
+  if (c.burst <= 0) { if (now < c.rest) return; c.burst = def.ms > 500 ? 1 : 6 + ((Math.random() * 8) | 0); }
+  c.fired = now;
+  if (--c.burst <= 0) c.rest = now + rnd(900, 2000);
+  const miss = .018 + Math.min(.02, dist / 8000);
+  dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
+  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0 });
+  if (def.big) muzzleFlash(from, 1.1);
+  if (Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 220) playWeaponSound(def.sound, { volume: .5 });
+  if (f.bot) {
+    if (Math.random() < .1) botHurts(f.bot, c.body, gun.id, def.dmg);
+    if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);
+  }
+}
+// A stick of four. The ones that fall round you are flown like any other shell; the other bots are settled when they land
+function botBombs(v, c, def, fall, now) {
+  const vel = velocityOf(v), speed = Math.max(20, vel.length()), dir = vel.divideScalar(speed), id = v.guns[0].id, who = c.body;
+  for (let i = 0; i < 4; i++) setTimeout(() => {
+    if (v.bot !== c || !crewable()) return;
+    const from = v.g.localToWorld(new THREE.Vector3(...KINDS[v.kind].shots[0]));
+    spawnLocalBullet(from, dir.clone(), `bot_${c.id}_${now | 0}_bomb${i}`, false, def.speed, def.color, def.size, id, { botId: c.id, botTeam: c.body.team, speed });
+    v.bayUntil = performance.now() + 800;
+    const x = from.x + dir.x * speed * fall, z = from.z + dir.z * speed * fall;
+    setTimeout(() => {
+      if (!crewable() || !def.splash) return;
+      for (const o of gameBots) if (!o.dead && !o._driving && o.id !== c.id && Math.hypot(o.x - x, o.z - z) < def.splash[0] * .7) botHurts(o, who, id, def.splash[1] * .5);
+    }, fall * 1000);
+  }, i * def.ms);
+}
+
 // ── bots at the wheel ──────────────────────────────────────────────────
 // In King of the Hill the bots take the vehicles and guns too. Only in a match with no other real player: the vehicle
 // messages speak for a person, so a bot's vehicle could not be shown to anybody else.
-const CREWS = { bike: 4, snow: 2, jeep: 4, tank: 3, gunheli: 2, heli: 1, mgnest: 2, aagun: 1 };          // at most this many of each are manned
+const CREWS = { bike: 6, snow: 3, jeep: 6, tank: 5, gunheli: 3, heli: 2, mgnest: 4, aagun: 3,            // at most this many of each are manned
+  jet: 2, a10: 2, p51: 2, f22: 1, su35: 1, mig31: 1, harrier: 2, osprey: 1, ac130: 1, b2: 1, b1b: 1 };
 const roam = () => ({ halfX: MAP_BOT_BOUNDS[MAP]?.halfX || 200, halfZ: (MAP_BOT_BOUNDS[MAP]?.halfZ || 225) + 100 });
 const crewable = () => !!match && match.type === 'br' && !match.over && !countdownActive && !inLobby && !(typeof mpMatch === 'function' && mpMatch());
 let crewAt = 0, roundAt = 0;
@@ -1321,6 +1416,7 @@ const botOf = v => gameBots.find(b => b.id === v.bot.id && !b.dead);
 function release(v, alive = true) {
   const c = v.bot;
   if (!c) return;
+  const falling = isPlane(v) && v.air && !v.dead && !v.tumble ? velocityOf(v) : null;      // nobody at the stick: it goes down
   v.bot = null; v.speed = 0; v.rotor = Math.min(v.rotor || 0, 10);
   const b = c.body;
   b._driving = null;
@@ -1331,6 +1427,7 @@ function release(v, alive = true) {
     b.y = T(b.x, b.z); b.yVel = 0;
     if (mesh) mesh.position.set(b.x, b.y, b.z);
   }
+  if (falling) crash(v, falling, .4);
 }
 function board(v, b) {
   const style = ['charger', 'circler', 'keeper', 'weaver'][(Math.random() * 4) | 0];
@@ -1449,7 +1546,7 @@ function seat(v, c) {
   else mesh.position.set(v.x, v.y, v.z);
 }
 function botCrews(dt, now) {
-  if (!crewable() || !gameBots.length) { for (const v of fleet) if (v.bot) release(v); roundAt = 0; return; }
+  if (!crewable() || !gameBots.length) { for (const v of fleet) if (v.bot) { if (isPlane(v)) home(v); else release(v); } roundAt = 0; return; }
   roundAt = roundAt || now;
   const frozen = !!(adminCheats.freezeBots && currentUser?.isAdmin);                   // the admin's freeze holds crews too
   if (!frozen && now > crewAt) {                                                          // somebody climbs into something
@@ -1457,19 +1554,22 @@ function botCrews(dt, now) {
     const count = {};
     for (const v of fleet) if (v.bot) count[v.kind] = (count[v.kind] || 0) + 1;
     const early = now - roundAt < 20000;                                                  // the first 20 s, what is near you is yours
-    const free = fleet.filter(v => !v.bot && !v.driver && !v.dead && !v.tumble && v !== mine && (count[v.kind] || 0) < (CREWS[v.kind] || 0)
+    const fliers = fleet.filter(f => f.bot && isPlane(f)).length;
+    let free = fleet.filter(v => !v.bot && !v.driver && !v.dead && !v.tumble && v !== mine && (count[v.kind] || 0) < (CREWS[v.kind] || 0)
       && (!early || Math.hypot(v.x - camera.position.x, v.z - camera.position.z) > 90)
-      && Math.abs(v.x) <= roam().halfX && Math.abs(v.z) <= roam().halfZ);
+      && (isPlane(v) ? fliers < AIR_CREWS : Math.abs(v.x) <= roam().halfX && Math.abs(v.z) <= roam().halfZ));
+    if (Math.random() < .5 && free.some(isPlane)) free = free.filter(isPlane);          // the runway gets its share of takers
     if (free.length) {
       const v = free[(Math.random() * free.length) | 0];
-      let best = null, d2 = 70 * 70;
+      let best = null, d2 = (isPlane(v) ? 260 : 90) ** 2;                                 // (pilots come from further off)
       for (const b of gameBots) {
         if (b.dead || b._driving || b.state === 'target') continue;
         const d = (b.x - v.x) ** 2 + (b.z - v.z) ** 2;
         if (d < d2) { d2 = d; best = b; }
       }
       // it gets in from right beside it, or where nobody can see it happen
-      if (best && (d2 < 7 * 7 || unseen(v.x, v.y + 2, v.z) && unseen(best.x, (best.y || 0) + 1, best.z))) board(v, best);
+      const clear = isPlane(v) ? 45 : 150;
+      if (best && (d2 < 7 * 7 || unseen(v.x, v.y + 2, v.z, clear) && unseen(best.x, (best.y || 0) + 1, best.z, clear))) board(v, best);
     }
   }
   for (const v of fleet) {
@@ -1486,15 +1586,15 @@ function botCrews(dt, now) {
     if (now > c.think) {
       c.think = now + rnd(350, 600);
       const from = new THREE.Vector3(v.x, v.y + KINDS[v.kind].half[2] + .5, v.z);
-      c.aim = crewTarget(v, from, flies(v) ? 260 : KINDS[v.kind].fixed ? 130 : 180);
+      c.aim = crewTarget(v, from, isPlane(v) ? 500 : flies(v) ? 260 : KINDS[v.kind].fixed ? 130 : 180);
       if (c.aim && !c.aim.unseen && Math.hypot(targetPos(c.aim).x - v.x, targetPos(c.aim).z - v.z) > (flies(v) ? 130 : 100)) c.aim.unseen = true;
       // the other side of the fight: fighters on foot nearby wear it down, and one of them can finish it off
       let n = 0, one = null;
-      for (const o of gameBots) if (!o.dead && !o._driving && o.id !== c.id && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 55 * 55) { n++; one = o; }
+      if (!isPlane(v) || !v.air) for (const o of gameBots) if (!o.dead && !o._driving && o.id !== c.id && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 55 * 55) { n++; one = o; }
       if (n) { v.hp -= Math.min(n, 4) * (v.kind === 'tank' ? 1.5 : 2.5); if (v.hp <= 0) { crewDies(v, null, one); continue; } }
     }
     const t = c.aim;
-    if (!KINDS[v.kind].fixed) crewDrive(v, c, dt, now);
+    if (isPlane(v)) crewFly(v, c, dt, now); else if (!KINDS[v.kind].fixed) crewDrive(v, c, dt, now);
     if (v.bot !== c) continue;
     if (v.dead) { release(v, false); continue; }
     if (v.hp <= 0) { crewDies(v, null); continue; }
@@ -1505,7 +1605,7 @@ function botCrews(dt, now) {
       if (v.kind === 'gunheli') v.refs.turret.rotation.y = clamp(turn, -1.9, 1.9);
     }
     place(v); moveBox(v);
-    crewShoot(v, c, now);
+    if (isPlane(v)) planeShoot(v, c, now); else crewShoot(v, c, now);
     seat(v, c);
   }
 }
