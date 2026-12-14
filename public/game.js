@@ -88718,7 +88718,7 @@ function showMatchIntroCard() {
       const modeId = currentModeId(), mode = modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
       const el = document.createElement('div'); el.className = 'intro-card';
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-      const teams = match.type === 'ffa' || match.type === 'br'
+      const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
         : `<div class="intro-side me"><b>YOUR TEAM</b>${esc('YOU' + (mine.length ? ' · ' + list(mine) : ''))}</div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b>${esc(list(theirs))}</div>`;
       el.innerHTML = `<div class="intro-mode">${esc(mode)}</div><div class="intro-map">${esc(mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
@@ -89129,6 +89129,7 @@ function scheduleLocalOutOfBoundsRecovery() {
   const ds = document.getElementById('death-screen');
   const dm = document.getElementById('death-msg');
   if (match?.jugg) { if (ds) ds.style.display = 'none'; watchEliminationRound(); return; }   // a fall is a death like any other: wait for the round to end
+  if (match?.cfg?.squad) { if (ds) ds.style.display = 'none'; return; }
   if (match?.type === 'br') {
     const livesLeft = match.lives?.[myId] || 0;   // (onEntityDied has already taken this death off)
     if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft} lives left` : 'You\'re out of lives — spectating';
@@ -89397,6 +89398,8 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
         if (dm) dm.textContent = 'Respawning in 2.5s...';
       }
       setTimeout(() => { if (ds) ds.style.display = 'none'; }, 2400);
+    } else if (match && match.cfg?.squad) {
+      if (ds) ds.style.display = 'none';   // squad-mode.js shows the countdown and a squadmate's view
     } else if (match && match.type === 'br') {
       // BR: respawn handled by onEntityDied. Show brief death screen.
       const livesLeft = match.lives[myId] || 0;   // (onEntityDied has already taken this death off)
@@ -94558,6 +94561,7 @@ function onEntityDied(targetId, killerId) {
   }
   // ── 👑 KING OF THE HILL / BR mode ──────────────────────────────────────
   if (match.type === 'br') {
+    if (match.cfg.squad) return;   // squads: public/squad-mode.js does the respawns, wipes and the win
     // Decrement lives
     const remaining = Math.max(0, (match.lives[targetId] || 0) - 1);
     match.lives[targetId] = remaining;
@@ -97979,8 +97983,8 @@ function _getBotTargetBase(bot) {
   const isFFAMode = match && (match.type === 'ffa' || match.type === 'arcade' || match.type === 'br');
   if (match?.type === 'br') {   // 👑 a hundred fighters: only as far as a fight reaches, the nearest first, and stop at the first one in sight
     const near = [], add = (x, z, t) => { const d = Math.hypot(x - bot.x, z - bot.z); if (d < 140) near.push({ d, t }); };
-    if (!isDead) add(camera.position.x, camera.position.z, { x: camera.position.x, z: camera.position.z, isPlayer: true });
-    for (const ob of gameBots) if (!ob.dead && ob !== bot) add(ob.x, ob.z, { x: ob.x, z: ob.z, isPlayer: false, botRef: ob });
+    if (!isDead && !window.PVP_SQUAD?.same(bot.id, myId)) add(camera.position.x, camera.position.z, { x: camera.position.x, z: camera.position.z, isPlayer: true });
+    for (const ob of gameBots) if (!ob.dead && ob !== bot && !window.PVP_SQUAD?.same(bot.id, ob.id)) add(ob.x, ob.z, { x: ob.x, z: ob.z, isPlayer: false, botRef: ob });
     near.sort((a, b) => a.d - b.d);
     for (let i = 0; i < near.length && i < 6; i++) {
       const t = near[i].t;
@@ -101966,7 +101970,7 @@ function confirmLoadout() {
     // ── Find the mode ID and decide whether to route through the staging lobby ──
     const modeId = currentModeId();
     // Lobby-eligible modes: 1v1/2v2/3v3 (elim) + 5v5/10v10 (race) + FFA + KOTH
-    const lobbyEligible = ['1v1','2v2','3v3','squad3','squad4','5v5','10v10','ffa5','ffa15',
+    const lobbyEligible = ['1v1','2v2','3v3','5v5','10v10','ffa5','ffa15',
                             'gungame','oitc','juggernaut','infection','sniper_only','speedrun'];
     if (modeId && lobbyEligible.includes(modeId)) {
       // Route through staging lobby — wait for others to ready up

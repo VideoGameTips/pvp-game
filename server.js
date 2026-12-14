@@ -164,7 +164,7 @@ const FFA_LEGEND_WINS = 5000;
 const FFA_MODES = new Set(['ffa5', 'ffa15']);
 const FRIENDLY_FIRE_FREE_FOR_ALL_MODES = new Set([
   'ffa5', 'ffa15', 'gungame', 'oitc', 'juggernaut', 'infection', 'sniper_only', 'speedrun', 'piefight',
-  'dice_duel', 'roulette', 'rocket_rumble', 'zombies', 'koth', 'koth_volcano',
+  'dice_duel', 'roulette', 'rocket_rumble', 'zombies', 'squad3', 'squad4', 'koth', 'koth_volcano',
 ]);
 const FFA_WIN_MIN_MS = 30000;
 // 🧟 Skins that only the Zombie Tower gives out: the first time an account calls for the way out. Mirrors
@@ -2239,7 +2239,7 @@ function lobbyMapPick(L) {
 // moment everyone *in the lobby* was ready — alone, that is just you — so whoever
 // picked 1v1 next always landed in a fresh lobby and two people never met.
 const HUMAN_SEARCH_MS = 15000;
-const HUMAN_SEARCH_MODES = new Set(['1v1', '2v2', '3v3', 'squad3', 'squad4', '5v5', '10v10', 'm4_tower']);   // team modes too (#48)
+const HUMAN_SEARCH_MODES = new Set(['1v1', '2v2', '3v3', '5v5', '10v10', 'm4_tower']);   // team modes too (#48)
 // People who could still pick a mode in the next few seconds: signed in, not in a match.
 // (A page open on the login screen is online too, but it isn't coming.)
 function idleHumansBesides(L) {
@@ -2439,8 +2439,8 @@ const MODE_TEAM_SIZES = {
   '1v1': { ally: 1, enemy: 1 },
   '2v2': { ally: 2, enemy: 2 },
   '3v3': { ally: 3, enemy: 3 },
-  'squad3': { ally: 3, enemy: 3 },
-  'squad4': { ally: 4, enemy: 4 },
+  'squad3': { ally: 1, enemy: 98 },   // 33 squads of three (solo vs bots; squads are kept by public/squad-mode.js)
+  'squad4': { ally: 1, enemy: 99 },   // 25 squads of four
   '5v5': { ally: 5, enemy: 5 },
   '10v10': { ally: 10, enemy: 10 },
   'm4_tower': { ally: 5, enemy: 5 },
