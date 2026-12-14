@@ -83,8 +83,25 @@
   const OC = 16, OX = 1536, OZ = 1728, ONX = 2 * OX / OC + 1, ONZ = 2 * OZ / OC + 1;
   // villages and farms out along the road: [z, how far off it]. Each has its twin at the other end
   const FAR_VILLAGES = [], FAR_FARMS = [];              // (none any more: the map ends long before where they stood)
+  // The airfield: one behind each team, out to the side of the yard (the other is this one turned round). Flat, bare, and
+  // where the aircraft of public/air-wing.js stand. `offField` = how far outside it a point is (0 on it).
+  const offField = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 62), Math.max(0, 290 - pz, pz - 440)); };
+  // the same with the climb-out past the runway ends: no trees, rocks or scenery there
+  const offClimb = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 62), Math.max(0, 290 - pz, pz - 590)); };
+  function drawAirfield() {
+    const root = new THREE.Group(); root.name = 'Vastlands airfields'; root.userData.themeDecor = true; group().add(root);
+    const tar = new THREE.MeshLambertMaterial({ color: 0x5d6065 }), paint = new THREE.MeshLambertMaterial({ color: 0xd9d6c8 });
+    const slab = (m, w, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, .08, d), m); o.position.set(x, y, z); o.receiveShadow = true; root.add(o); };
+    for (const s of [1, -1]) {
+      slab(tar, 162, 34, -145 * s, .03, 311 * s);                                     // the apron they park on
+      for (const x of [-70, -84, -98, -113, -128, -150, -180, -208]) {                // and a lane ahead of each
+        slab(tar, x < -140 ? 14 : 9, 112, x * s, .02, 384 * s);
+        for (let z = 334; z < 434; z += 14) slab(paint, .35, 6, x * s, .07, z * s);
+      }
+    }
+  }
   // the road and the start pads are never piled up on when an outpost's summit is shaped (public/mountain-bases.js)
-  const keepClear = (x, z) => ss(12, 30, Math.abs(x - roadX(z))) * (Math.abs(x) < 130 && Math.abs(z) > HZ - 56 && Math.abs(z) < HZ + 112 ? 0 : 1);
+  const keepClear = (x, z) => ss(0, 30, offField(x, z)) * ss(12, 30, Math.abs(x - roadX(z))) * (Math.abs(x) < 130 && Math.abs(z) > HZ - 56 && Math.abs(z) < HZ + 112 ? 0 : 1);
   function makeFar() {
     const grid = new Float32Array(ONX * ONZ), raw = new Float32Array(ONX * ONZ);
     const places = [...FAR_VILLAGES.map(([z, o]) => [roadX(z) + o, z, 36]), ...FAR_FARMS.map(([z, o]) => [roadX(z) + o, z, 38])];
@@ -152,7 +169,7 @@
       const valley = 0.07 + 0.93 * ss(9, 82, Math.abs(x - roadX(z)));                                      // the valley floor the road runs along
       const pads = 1 - (1 - ss(34, 70, Math.abs(x))) * ss(HZ - 72, HZ - 44, Math.abs(z)) * (1 - ss(HZ + 16, HZ + 50, Math.abs(z)));   // flat where the teams start
       const yard = 1 - (1 - ss(84, 126, Math.abs(x - (z > 0 ? 8 : -8)))) * ss(HZ - 52, HZ - 20, Math.abs(z)) * (1 - ss(HZ + 66, HZ + 108, Math.abs(z)));   // and a wider yard behind each, where the vehicles and guns stand
-      grid[k] = h * valley * Math.min(pads, yard);
+      grid[k] = h * valley * Math.min(pads, yard, ss(0, 40, offField(x, z)));
     }
     const relax = passes => {                                                                               // shave off anything too steep to climb
       for (let pass = 0; pass < passes; pass++) for (let q = 0; q < NX * NZ; q++) {
@@ -202,7 +219,7 @@
     const node = (x, z) => Math.max(0, Math.min(RH - 1, Math.round((z + WZ) / STEP))) * RW + Math.max(0, Math.min(RW - 1, Math.round((x + WX) / STEP)));
     // cheapest way from `from` to `to` (or, with no `to`, to the nearest road): flat ground is cheap, steep ground very dear
     const route = (from, to) => {
-      const cost = new Float32Array(RW * RH).fill(Infinity), back = new Int32Array(RW * RH).fill(-1), heap = [[0, from]];
+      const cost = new Float64Array(RW * RH).fill(Infinity), back = new Int32Array(RW * RH).fill(-1), heap = [[0, from]];
       const push = e => { heap.push(e); for (let i = heap.length - 1; i > 0;) { const up = (i - 1) >> 1; if (heap[up][0] <= heap[i][0]) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; } };
       const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { heap[0] = end; for (let i = 0;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
       cost[from] = 0;
@@ -247,7 +264,7 @@
         const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
         for (const s of [-1, 0, 1]) { const px = x + nx * s * width / 2, pz = z + nz * s * width / 2; pos.push(px, ground(px, pz) + .17, pz); }
       });
-      for (let i = 0; i < line.length - 1; i++) for (let k = 0; k < 2; k++) { const a = base + i * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+      for (let i = 0; i < line.length - 1; i++) if (offField(...line[i]) > 1 && offField(...line[i + 1]) > 1) for (let k = 0; k < 2; k++) { const a = base + i * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
@@ -398,22 +415,25 @@
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {                                             // the middle runs into the far country without a step
       const x = i * CELL - WX, z = j * CELL - WZ, t = Math.max(ss(WX - 150, WX, Math.abs(x)), ss(WZ - 150, WZ, Math.abs(z)));
       if (t > 0) grid[j * NX + i] = grid[j * NX + i] * (1 - t) + farLand.ground(x, z) * t;
+      grid[j * NX + i] *= ss(0, 40, offField(x, z));
     }
     window.PVP_BASES?.level(grid, NX, NZ, CELL, WX, WZ, window.PVP_BASES.mid, keepClear);   // (again: the blend into the far country moves the edge ones)
     patch(grid, NX, NZ, CELL, WX, WZ, 0, 0, NX - 1, NZ - 1);
     drawFar(farLand);
     const ground = MAP_TERRAIN[ID], dashes = [];
+    ground.airfield = offClimb;
     ribbon(ground, [[-BIGZ + 1, BIGZ - 1]], 8, 0.14, 3, 0x55585e);
     for (let z = -BIGZ + 12; z < BIGZ - 8; z += 14) dashes.push([z, z + 6]);
     ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
     layBranches(ground, 5.5, 0x63615c);
+    drawAirfield();
     farWoods(ground);
     strewRocks(ground);
     for (const make of DRESS.splice(0)) make();
     const clear = (window.PVP_SLOPES?.build(group(), ground, MAP_COLLIDERS[ID]) || [])                     // cable cars, stairways, cabins… (public/slope-builds.js)
       .concat(window.PVP_BASES?.build(group(), ground, MAP_COLLIDERS[ID]) || []);                          // the outposts on the summits (public/mountain-bases.js)
     for (const c of MAP_COLLIDERS[ID]) if (c.max.y > 14) c.tall = true;                                    // up a mountain a floor is still a floor: without this you fell through anything above 14 m
-    for (const list of [TREES, ROCKS]) for (let i = list.length - 1; i >= 0; i--) if (onBranch(list[i][0], list[i][2], list === ROCKS ? 5 : 6) || clear.some(([x, z, rad]) => (list[i][0] - x) ** 2 + (list[i][2] - z) ** 2 < rad * rad)) list.splice(i, 1);
+    for (const list of [TREES, ROCKS]) for (let i = list.length - 1; i >= 0; i--) if (onBranch(list[i][0], list[i][2], list === ROCKS ? 5 : 6) || clear.some(([x, z, rad]) => (list[i][0] - x) ** 2 + (list[i][2] - z) ** 2 < rad * rad) || offClimb(list[i][0], list[i][2]) < 12) list.splice(i, 1);
     bake();
     plant();
     window.PVP_BASES?.lazy(group(), MAP_COLLIDERS[ID], HX + 30, HZ + 30);

@@ -61,13 +61,27 @@ const PADS = [
   ['howitzer', -30, 268], ['cannon', 30, 266], ['aagun', 74, 224], ['mgnest', -44, 184], ['mgnest', 58, 112],
 ];
 
+const jetKind = kind => kind === 'jet' || !!KINDS[kind]?.wings;
+const fixedWing = v => jetKind(v.kind) && !v.hover;
+
 // The guns join the game's own tables, so bullets, blasts, damage numbers and the kill feed treat them like any other weapon.
-for (const [id, g] of Object.entries(GUNS)) {
+function addGun(id, g) {
+  GUNS[id] = g;
   SPECIAL_PROJECTILE_SPECS[id] = { id, name: g.name, type: g.kind === 'rocket' ? 'Rocket' : g.kind === 'grenade' ? 'Grenade' : 'Vehicle Gun', bulletSpeed: g.speed, bulletColor: g.color,
     bulletSize: g.size, flightMs: g.flight || 3500, bigBoom: !!g.big, ...(g.splash ? { splashRadius: g.splash[0] } : {}), ...(g.arc ? { arcShot: true, arcGravity: g.arc } : {}) };
   if (g.kind) PROJECTILE_KIND_BY_ID[id] = g.kind;
   CLIENT_WEAPON_DAMAGE[id] = g.dmg;
   if (g.splash) CLIENT_WEAPON_DAMAGE[id + '_splash'] = g.splash[1];
+}
+for (const [id, g] of Object.entries(GUNS)) addGun(id, g);
+// Aircraft that live in their own file (public/air-wing.js) add themselves here, each with its own place on the flight line.
+// `wings: true` = flies like a plane; `drive(v, dt, input, api)` = its own flight code; `keys`, `aim`, `anim`, `foot` are optional.
+const AIR_PADS = [];
+function addAircraft(kind, def) {
+  if (built || KINDS[kind]) return console.warn('aircraft not added (too late, or the name is taken):', kind);
+  for (const [id, g] of Object.entries(def.guns || {})) addGun(id, g);
+  KINDS[kind] = def;
+  AIR_PADS.push([kind, ...def.pad]);
 }
 CLIENT_WEAPON_DAMAGE[RAM] = 100;
 
@@ -205,7 +219,9 @@ function buildSmall(kind) {
 }
 function buildMesh(kind) {
   let made;
-  if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
+  const custom = KINDS[kind].build;
+  if (custom) made = custom();
+  else if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
   else if (kind === 'bike' || kind === 'snow') made = buildSmall(kind);
   else made = (['tank', 'howitzer', 'aagun', 'mgnest'].includes(kind) ? PVP_EMPLACEMENT_MODELS : PVP_VEHICLE_MODELS).build(kind);
   const g = new THREE.Group(), refs = made.refs;
@@ -298,6 +314,7 @@ function home(v) {
   v.x = v.home.x; v.z = v.home.z; v.yaw = v.home.yaw; v.y = v.home.y ?? T(v.x, v.z);
   v.speed = v.vx = v.vz = v.vy = 0; v.air = false; v.rotor = 0; v.dead = false; v.deadUntil = 0; v.driver = null; v.tumble = null;
   v.hp = KINDS[v.kind].hp; v.pitch = v.roll = 0;
+  v.hover = !!KINDS[v.kind].vtol; v.cobra = 0; v.cobraAt = 0; v.bombMode = 0; v.bayUntil = 0; v.hold = undefined;
   if (KINDS[v.kind].ground || KINDS[v.kind].fixed) settle(v);
   if (KINDS[v.kind].fixed) { v.pitch *= .5; v.roll *= .5; }
   deal(v); v.g.visible = true; place(v); collider(v);
@@ -408,6 +425,9 @@ function detail(v, full) {
 function camoUp(root, scheme) { root.traverse(o => { if (o.isMesh && o.material?.userData?.paint) o.material = camoMat(o.material, scheme); }); }
 function build() {
   const taken = [];
+  // the flight line's places are spoken for before anything else looks for a parking spot
+  for (const side of [1, -1]) for (const [kind, x, z] of AIR_PADS) taken.push({ x: side * x, z: side * z, r: Math.max(...KINDS[kind].half.slice(0, 2)) + 1.5 });
+  if (AIR_PADS.length) for (const side of [1, -1]) for (const x of [-92, -140, -192]) for (const z of [322, 372, 422]) taken.push({ x: side * x, z: side * z, r: 28 });   // (and nothing else parks on the airfield)
   for (const side of [1, -1]) {
     const facing = side > 0 ? 0 : PI;                      // toward the middle of the valley
     for (const [kind, dx, tz] of PADS) {
@@ -417,6 +437,12 @@ function build() {
       const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw }, pilotedBy: null, sentAt: 0, seen: 0 };
       scene.add(g); fleet.push(v); home(v);
     }
+  }
+  // the flight line (public/vast-maps.js flattens the airfield under it): everyone exactly where their file says, nose down the runway
+  for (const side of [1, -1]) for (const [kind, x, z] of AIR_PADS) {
+    const { g, refs } = buildMesh(kind);
+    const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: side * x, z: side * z, yaw: side > 0 ? PI : 0 }, pilotedBy: null, sentAt: 0, seen: 0 };
+    scene.add(g); fleet.push(v); home(v);
   }
   // and what is parked on the mountain outposts (public/mountain-bases.js): kept right where the outpost wants it
   for (const [kind, x, z, yaw, y] of window.PVP_BASES?.pads() || []) {          // (y: it waits on the deck of a tall ramp)
@@ -464,15 +490,15 @@ function enter(v) {
   pilotedVehicle = v;
   trig[0] = trig[1] = false; shooting = false; slamState = null; playerYVel = 0; window._mobileJump = false;
   if (isADS) setADS(false);
-  if (v.kind === 'jet') { euler.y = v.yaw; euler.x = 0; camera.quaternion.setFromEuler(euler); }
+  if (jetKind(v.kind)) { euler.y = v.yaw; euler.x = 0; camera.quaternion.setFromEuler(euler); }
   if (v.mount) { euler.y = v.yaw + v.mount.yaw.rotation.y; euler.x = 0; camera.quaternion.setFromEuler(euler); }
   const touch = isTouchUI(), K = KINDS[v.kind];
   const alt = K.alt === 'arc' ? 'right click high arc' : K.alt === 'zoom' ? 'right click zoom' : 'right click second gun';
-  const how = K.fixed ? (touch ? 'Drag to aim · FIRE shoots' : `Aim with the mouse · click fire · ${alt} · 9 camera · F out`)
+  const how = K.how ? (touch ? K.howTouch : K.how) : K.fixed ? (touch ? 'Drag to aim · FIRE shoots' : `Aim with the mouse · click fire · ${alt} · 9 camera · F out`)
     : K.ground ? (touch ? 'Stick to drive · FIRE shoots' : `WASD drive · click fire · ${alt} · 9 camera · F out`)
     : v.kind === 'jet' ? (touch ? 'Stick up for throttle · look up to take off' : 'W throttle · look to steer · look up to take off · 9 camera · F out')
     : (touch ? 'Stick to fly · JUMP up · CROUCH down' : 'WASD fly · Space up · Ctrl down · click and right click fire · F out');
-  showAnnouncement(`${K.icon} ${K.name.toUpperCase()}`, how, '#88ccff', 3400);
+  showAnnouncement(`${K.icon} ${K.name.toUpperCase()}`, how, '#88ccff', K.how ? 4600 : 3400);
 }
 // Put the player back on the ground beside it (or under it, out of the air)
 function leave() {
@@ -496,7 +522,7 @@ function leave() {
   hud(null);
   if (!v.dead) {
     if (jumped) showAnnouncement('🪂 EJECTED', isTouchUI() ? 'Stick to steer' : 'WASD steer · Shift drop faster · Space slow down', '#88ccff', 2600);
-    if (flies(v) && !v.tumble && (high || (v.kind === 'jet' && v.air))) crash(v, velocityOf(v), .25);      // nobody flying it
+    if (flies(v) && !v.tumble && (high || (fixedWing(v) && v.air))) crash(v, velocityOf(v), .25);      // nobody flying it
     if (KINDS[v.kind].ground) { v.speed = 0; settle(v); place(v); }
     collider(v);
   }
@@ -650,10 +676,10 @@ function treeAt(x, y, z, r) {
   return null;
 }
 const slopeAt = (x, z) => Math.hypot(T(x + 4, z) - T(x - 4, z), T(x, z + 4) - T(x, z - 4)) / 8;
-const velocityOf = v => (v.kind === 'jet'
+const velocityOf = v => (fixedWing(v)
   ? new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch)).multiplyScalar(v.speed)
   : new THREE.Vector3(v.vx || 0, v.vy || 0, v.vz || 0));
-const flies = v => v.kind === 'jet' || v.kind === 'heli' || v.kind === 'gunheli';
+const flies = v => jetKind(v.kind) || v.kind === 'heli' || v.kind === 'gunheli';
 // It has clipped something: from here it flips and cartwheels on its own until it hits hard enough to go up
 function crash(v, vel, wild = 1) {
   if (v.tumble || v.dead) return;
@@ -712,7 +738,7 @@ const BOOM_SIZE = { bike: .6, snow: .7, jeep: 1, tank: 1.3, heli: 1.35, gunheli:
 function wreck(v) {
   v.dead = true; v.hp = 0; v.tumble = null; v.deadUntil = performance.now() + RESPAWN_MS; v.g.visible = false; v.driver = null;
   collider(v);
-  boom(new THREE.Vector3(v.x, v.y + 1.5, v.z), BOOM_SIZE[v.kind] || 1);
+  boom(new THREE.Vector3(v.x, v.y + 1.5, v.z), BOOM_SIZE[v.kind] || KINDS[v.kind].boom || 1);
 }
 function destroy() {
   const v = mine;
@@ -732,7 +758,7 @@ function damage(amount) {
 // Bots' shots, blasts and fire land on the armour, not on you
 function absorb(amount) {
   if (!mine || isDead || !(amount > 0)) return false;
-  damage(amount);
+  damage(KINDS[mine.kind].stealth ? amount * .4 : amount);                  // (stealth: most of what is fired at it slides off)
   return true;
 }
 socket.on('vehicleHit', d => { if (d) damage(+d.dmg || 0); });
@@ -806,8 +832,28 @@ function aimMount(v, dt) {
   v.kick *= Math.exp(-dt * 6);
   if (mt.slide) mt.slide.position.z = v.kick;
 }
+// A bomb leaves the aircraft at the aircraft's own speed and falls from there
+function dropBombs(v, gun, def, K) {
+  if (!v.air) { if (performance.now() - (v.saidNo || 0) > 1500) { v.saidNo = performance.now(); showAnnouncement('TAKE OFF FIRST', 'Bombs are dropped from the air', '#ffcc66', 1200); } return; }
+  const vel = velocityOf(v), speed = Math.max(20, vel.length()), dir = vel.clone().divideScalar(speed);
+  v.g.updateMatrixWorld(true);
+  for (const off of K.salvo ? K.salvo(v) : [0]) {
+    if (gun.ammo <= 0) break;
+    if (!adminInfiniteAmmoActive()) gun.ammo--;
+    const origin = v.g.localToWorld(new THREE.Vector3(K.shots[0][0] + off, K.shots[0][1], K.shots[0][2])), n = shotNo++;
+    spawnLocalBullet(origin, dir.clone(), `local_${myId}_veh_${Date.now()}_${n}`, true, def.speed, def.color, def.size, gun.id, { speed });
+    if (!inLobby) socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: gun.id });
+  }
+  if (gun.ammo <= 0) gun.reloadAt = performance.now() + def.reload;
+  v.bayUntil = performance.now() + 1200;
+  playWeaponSound(def.sound, { volume: .5 });
+}
 function shoot(v, slot) {
-  const gun = v.guns[slot], def = GUNS[gun.id], K = KINDS[v.kind], n = shotNo++;
+  const gun = v.guns[slot], def = GUNS[gun.id], K = KINDS[v.kind];
+  if (def.bomb) return dropBombs(v, gun, def, K);
+  if (K.aim && !K.aim(v, look())) return;                                  // (a side gun only reaches out of its own side)
+  const n = shotNo++;
+  if (def.kind === 'rocket') v.bayUntil = performance.now() + 1200;
   if (!adminInfiniteAmmoActive()) gun.ammo--;
   if (gun.ammo <= 0) gun.reloadAt = performance.now() + def.reload;
   let origin, dir;
@@ -818,10 +864,10 @@ function shoot(v, slot) {
     dir = new THREE.Vector3(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q));
     if (slot === 0) v.kick = def.big ? .55 : .06;
   } else {
-    const m = K.shots[slot], side = m[0] && (n & 1) ? -1 : 1;
+    const m = K.shots[slot], side = m[0] && !K.oneSide && (n & 1) ? -1 : 1;
     origin = v.g.localToWorld(new THREE.Vector3(m[0] * side, m[1], m[2]));
     dir = aimPoint(eyeOf(v), look()).sub(origin).normalize();
-    if (v.kind === 'jet') { _a.set(0, 0, -1).applyQuaternion(v.g.quaternion); if (_a.angleTo(dir) > .5) dir.copy(_a); }
+    if (fixedWing(v) && !K.oneSide) { _a.set(0, 0, -1).applyQuaternion(v.g.quaternion); if (_a.angleTo(dir) > .5) dir.copy(_a); }
   }
   dir.x += (Math.random() - .5) * def.spread * 2; dir.y += (Math.random() - .5) * def.spread * 2; dir.z += (Math.random() - .5) * def.spread * 2; dir.normalize();
   spawnLocalBullet(origin, dir, `local_${myId}_veh_${Date.now()}_${n}`, true, def.speed, def.color, def.size, gun.id);
@@ -834,7 +880,7 @@ function shoot(v, slot) {
 let marker = null, markAt = 0;
 function showMarker(v, now) {
   const def = GUNS[v.guns[0].id];
-  if (!def.indirect) { if (marker) marker.visible = false; return; }
+  if (!def.indirect && !(def.bomb && v.air)) { if (marker) marker.visible = false; return; }
   if (!marker) {
     marker = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: 0xff4433, transparent: true, opacity: .85, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
@@ -846,8 +892,8 @@ function showMarker(v, now) {
   marker.visible = true;
   if (now - markAt < 90) return;
   markAt = now;
-  const m = v.mount.muzzles[0], p = m.getWorldPosition(new THREE.Vector3()), from = p.clone(), speed = muzzleSpeed(v.guns[0].id), g = BULLET_GRAVITY * def.arc;
-  const vel = new THREE.Vector3(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q)).multiplyScalar(speed), q = new THREE.Vector3();
+  const m = def.bomb ? null : v.mount.muzzles[0], p = m ? m.getWorldPosition(new THREE.Vector3()) : v.g.localToWorld(new THREE.Vector3(...KINDS[v.kind].shots[0])), from = p.clone(), g = BULLET_GRAVITY * def.arc;
+  const vel = m ? new THREE.Vector3(0, 0, -1).applyQuaternion(m.getWorldQuaternion(_q)).multiplyScalar(muzzleSpeed(v.guns[0].id)) : velocityOf(v), q = new THREE.Vector3();
   for (let i = 0; i < 200; i++) {
     q.copy(p).addScaledVector(vel, .09); q.y -= g * .09 * .09 / 2; vel.y -= g * .09;
     const t = terrainHit(p.x, p.y, p.z, q.x, q.y, q.z);
@@ -865,7 +911,7 @@ function guns(v, dt, now) {
     if (gun.reloadAt && now >= gun.reloadAt) { gun.reloadAt = 0; gun.ammo = def.mag; }
     if (!trig[slot] || gun.reloadAt) { gun.acc = Math.min(def.ms, now - gun.last); return; }
     gun.acc += dt * 1000;
-    for (let k = 0; k < 3 && gun.acc >= def.ms && !gun.reloadAt; k++) { gun.acc -= def.ms; gun.last = now; shoot(v, slot); }
+    for (let k = 0; k < 3 && gun.acc >= def.ms && !gun.reloadAt; k++) { gun.acc -= def.ms; gun.last = now; shoot(v, slot); if (def.bomb && KINDS[v.kind].oneAtATime?.(v)) { trig[slot] = false; break; } }
     gun.acc = Math.min(gun.acc, def.ms * 2);
   });
 }
@@ -1031,7 +1077,7 @@ function drive(v, dt) {
   if (isDead || !gameStarted || activeMapName !== MAP) { leave(); return; }
   const I = input(), K = KINDS[v.kind], now = performance.now();
   if (v.tumble) { crashView(v, dt, now); return; }
-  if (K.ground) driveGround(v, dt, I); else if (v.kind === 'jet') driveJet(v, dt, I); else if (!K.fixed) driveHeli(v, dt, I);
+  if (K.ground) driveGround(v, dt, I); else if (K.drive) K.drive(v, dt, I, API); else if (v.kind === 'jet') driveJet(v, dt, I); else if (!K.fixed) driveHeli(v, dt, I);
   if (mine !== v) return;
   place(v);
   const firstEye = () => camera.position.copy((v.mount && v.kind !== 'jeep' ? v.mount.yaw : v.g).localToWorld(_b.set(...K.eye)));
@@ -1052,7 +1098,7 @@ function drive(v, dt) {
     v.refs.flash.material.opacity = trig[0] && !v.guns[0].reloadAt && Math.random() < .7 ? .9 : 0;
   }
   v.g.updateMatrixWorld(true);
-  const zoom = K.alt === 'zoom' && trig[1] ? 34 : baseFOV() + (v.kind === 'jet' ? clamp((v.speed - 80) / 10, 0, 12) : 0);
+  const zoom = K.alt === 'zoom' && trig[1] ? 34 : baseFOV() + (fixedWing(v) ? clamp((v.speed - 80) / 10, 0, 12) : 0);
   if (Math.abs(camera.fov - zoom) > .2) { camera.fov += (zoom - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
   if (viewCam.fov !== camera.fov || viewCam.aspect !== camera.aspect) { viewCam.fov = camera.fov; viewCam.aspect = camera.aspect; viewCam.updateProjectionMatrix(); }
   viewCam.updateMatrixWorld(true);
@@ -1087,7 +1133,7 @@ function hud(v) {
     const def = GUNS[gun.id], key = isTouchUI() ? (i ? 'ALT' : 'FIRE') : (i ? 'RMB' : 'LMB');
     return `<div><span style="color:#88ccff">${key}</span> ${t(def.name)} · ${stat(def)} · <span style="color:#fff">${gun.reloadAt ? t('RELOADING') : gun.ammo + '/' + def.mag}</span></div>`;
   }).join('');
-  const speed = KINDS[v.kind].ground ? Math.abs(v.speed) : v.kind === 'jet' ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z));
+  const speed = KINDS[v.kind].ground ? Math.abs(v.speed) : fixedWing(v) ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z));
   const html = `<div>${K.icon} ${t(K.name)} <span style="display:inline-block;width:150px;height:9px;background:#1b2430;margin:0 8px;vertical-align:middle">`
     + `<span style="display:block;height:100%;width:${(frac * 100).toFixed(0)}%;background:${col}"></span></span><span style="color:${col}">${hp}/${K.hp} HP</span></div>`
     + rows + `<div style="opacity:.75">${foot(v, speed, alt)}</div>`;
@@ -1099,7 +1145,8 @@ function foot(v, speed, alt) {
   const K = KINDS[v.kind];
   if (GUNS[v.guns[0].id].indirect) return `${t('RANGE')} ${Math.round(range)} m · ${v.high ? t('HIGH ARC') : t('LOW ARC')}`;
   if (K.fixed) return t(isTouchUI() ? 'Tap PILOT to get out' : 'F to get out · 9 camera');
-  return `${Math.round(speed * 3.6)} km/h${K.ground ? '' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}`;
+  const extra = K.foot?.(v);
+  return (extra ? t(extra) + ' · ' : '') + `${Math.round(speed * 3.6)} km/h${K.ground ? '' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}`;
 }
 // phones: a second trigger and the camera button
 function touchButtons(v) {
@@ -1116,9 +1163,13 @@ function touchButtons(v) {
     b.style.display = mine ? 'block' : 'none';
   };
   make('vh-alt', 'ALT FIRE', 12, () => alt(true), () => alt(false));
-  const label = { arc: 'ARC', zoom: 'ZOOM', gun: 'ALT FIRE' }[KINDS[v.kind].alt], b = document.getElementById('vh-alt');
-  if (b && b.textContent !== label) b.textContent = label;
+  const K = KINDS[v.kind], label = { arc: 'ARC', zoom: 'ZOOM', gun: 'ALT FIRE', mode: 'MODE' }[K.alt], b = document.getElementById('vh-alt');
+  if (b && label && b.textContent !== label) b.textContent = label;
+  if (b) b.style.display = K.alt === 'none' ? 'none' : 'block';
   make('vh-view', 'VIEW', 122, () => toggleView());
+  make('vh-special', 'SPECIAL', 210, () => { const S = mine && KINDS[mine.kind]; if (S?.special) S.keys[S.special.code](mine, API); });
+  const sp = document.getElementById('vh-special');
+  if (sp) { sp.style.display = K.special ? 'block' : 'none'; if (K.special && sp.textContent !== K.special.label) sp.textContent = K.special.label; }
 }
 function prompt_(v) {
   const el = document.getElementById('vh-prompt');
@@ -1159,6 +1210,7 @@ function tick(dt) {
     const dist = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom, far = v !== mine && dist > 600;
     v.g.visible = !far;
     if (!far) detail(v, !!KINDS[v.kind].small || v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
+    if (!far) KINDS[v.kind].anim?.(v, dt, v === mine || !!v.driver, v === mine);
     if (v.kind === 'heli' || v.kind === 'gunheli') {
       if (v !== mine && !v.driver && !v.bot) v.rotor = Math.max(0, v.rotor - dt * 4);
       v.refs.rotor.rotation.y += v.rotor * dt * 1.4; v.refs.tr.rotation.x += v.rotor * dt * 6;
@@ -1166,7 +1218,7 @@ function tick(dt) {
     }
   }
   botCrews(dt, now);
-  if (!mine) { hud(null); for (const id of ['vh-alt', 'vh-view']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; } }
+  if (!mine) { hud(null); for (const id of ['vh-special', 'vh-alt', 'vh-view']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; } }
   prompt_(nearest());
 }
 
@@ -1183,6 +1235,7 @@ function unseen(x, y, z, close = 150) {
 // out of sight. With friends in the match the host picks the spot and tells the others.
 const decides = () => !(typeof mpMatch === 'function' && mpMatch()) || mpHost();
 function respawn(v) {
+  if (KINDS[v.kind].wings) return respawnPlane(v);
   const diedX = v.x, diedZ = v.z, pads = fleet.filter(f => (v.kind !== 'jet' || f.kind === 'jet') && Math.abs(f.pad.x) < 450 && Math.abs(f.pad.z) < 470).map(f => f.pad);   // (near enough to the fight to be any use)
   let tries = 0;
   for (let i = 0; i < 60 && tries < 3; i++) {
@@ -1192,6 +1245,21 @@ function respawn(v) {
     const taken = fleet.filter(f => f !== v && !f.dead).map(f => ({ x: f.x, z: f.z, r: KINDS[f.kind].half[1] + 1.5 })), yaw = rnd(-PI, PI), spot = findSpot(v.kind, tx, tz, yaw, taken);
     if (Math.hypot(spot.x - diedX, spot.z - diedZ) < 40 || !unseen(spot.x, T(spot.x, spot.z) + 2, spot.z)) continue;
     v.home = { x: spot.x, z: spot.z, yaw };
+    home(v); send(v, false);
+    return true;
+  }
+  return false;
+}
+
+// Aircraft need the airfield: a free stretch of either flight line, never the same spot to the metre, and only out of sight
+function respawnPlane(v) {
+  const diedX = v.x, diedZ = v.z, wide = k => Math.max(KINDS[k].half[0], KINDS[k].half[1]);
+  const pads = fleet.filter(f => KINDS[f.kind].wings).map(f => f.pad);
+  for (let i = 0; i < 40; i++) {
+    const p = pads[(Math.random() * pads.length) | 0], x = p.x + rnd(-6, 6), z = p.z + rnd(-12, 12);
+    if (Math.hypot(x - diedX, z - diedZ) < 60 || !unseen(x, T(x, z) + 2, z, 90)) continue;
+    if (fleet.some(f => f !== v && !f.dead && Math.hypot(f.x - x, f.z - z) < wide(v.kind) + wide(f.kind) - 3)) continue;
+    v.home = { x, z, yaw: p.yaw };
     home(v); send(v, false);
     return true;
   }
@@ -1259,7 +1327,7 @@ function botHurts(victim, killer, weaponId, amount) {
 function crewTarget(v, from, reach) {
   const found = [];
   for (const o of gameBots) if (!o.dead && o.id !== v.bot.id) { const d = Math.hypot(o.x - v.x, o.z - v.z); if (d < reach) found.push({ d, bot: o }); }
-  if (!isDead && players[myId] && !(typeof isShielded === 'function' && isShielded())) { const d = Math.hypot(camera.position.x - v.x, camera.position.z - v.z); if (d < reach) found.push({ d, player: true }); }
+  if (!isDead && players[myId] && !(typeof isShielded === 'function' && isShielded()) && !(mine && KINDS[mine.kind].stealth && Math.hypot(mine.x - v.x, mine.z - v.z) > 90)) { const d = Math.hypot(camera.position.x - v.x, camera.position.z - v.z); if (d < reach) found.push({ d, player: true }); }
   found.sort((a, b) => a.d - b.d);
   for (const f of found.slice(0, 5)) {
     const at = f.player ? camera.position : _a.set(f.bot.x, (f.bot.y || 0) + 1.1, f.bot.z);
@@ -1460,13 +1528,16 @@ function interact() {
 // While you are in one, the foot soldier's keys do nothing
 const HELD = new Set(['KeyE', 'KeyB', 'KeyR', 'KeyG', 'KeyH', 'KeyT', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'ShiftLeft', 'ControlLeft', 'Space']);
 function key(e) {
+  const special = mine && !mine.tumble && KINDS[mine.kind].keys?.[e.code];
+  if (special) { if (!e.repeat) special(mine, API); e.preventDefault(); return true; }
   if (e.code === 'KeyF') { if (!e.repeat && interact()) { e.preventDefault(); return true; } return !!mine; }
   return !!mine && HELD.has(e.code);
 }
 // The second button: hold for a zoom or a second gun; a tap swaps an artillery piece between a flat and a lobbed shot
 function alt(down) {
   if (!mine) return;
-  if (KINDS[mine.kind].alt === 'arc') { if (down) mine.high = !mine.high; } else trig[1] = down;
+  const K = KINDS[mine.kind];
+  if (K.alt === 'arc') { if (down) mine.high = !mine.high; } else if (K.alt === 'mode') { if (down) K.onAlt(mine, API); } else trig[1] = down;
 }
 document.addEventListener('mousedown', e => {
   if (!mine || (!pointerLocked && !onGameView(e.target))) return;
@@ -1476,8 +1547,9 @@ document.addEventListener('mouseup', e => { if (e.button === 0) trig[0] = false;
 window.addEventListener('blur', () => { trig[0] = trig[1] = false; });
 for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e => { if (e.target?.id === 'btn-fire') trig[0] = false; }, true);
 
+const API = { T, near, blocked, floorAt, treeAt, slopeAt, bound, crash, explode, velocityOf, say: showAnnouncement };
 window.PVP_VEHICLES = {
-  tick, drive, reset, key, interact, toggleView, absorb, leave, struck, blast, bigBoom, boom, crash,
+  addAircraft, tick, drive, reset, key, interact, toggleView, absorb, leave, struck, blast, bigBoom, boom, crash,
   near: () => !!nearest(),
   fire: () => { trig[0] = true; },
   viewCamera: () => (third || mine?.tumble ? viewCam : camera),

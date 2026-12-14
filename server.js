@@ -2542,6 +2542,7 @@ event_horizon: 75,
   vh_mg: 40, vh_minigun: 16, vh_gl: 60, vh_gl_splash: 50, vh_autocannon: 75, vh_rockets: 120, vh_rockets_splash: 80,
   vh_missile: 250, vh_missile_splash: 160, vh_rail: 220, vh_cannon: 320, vh_cannon_splash: 180, vh_howitzer: 350, vh_howitzer_splash: 220,
   vh_fieldgun: 999, vh_fieldgun_splash: 999, vh_flak: 35, vh_ram: 100,
+  vh_p51: 22, vh_hvar: 90, vh_hvar_splash: 60, vh_bomb: 500, vh_bomb_splash: 350, vh_ac105: 350, vh_ac105_splash: 240, vh_bofors: 90, vh_bofors_splash: 50,
   traffic_cone: 38,
   cream_pie: 34,
   slingshot: 9,   // mirrors WEAPONS[] in public/game.js — see CLAUDE.md gotcha #4
@@ -2890,7 +2891,7 @@ function emitToMatch(matchId, event, data) {
 }
 // Same, but skip one socket — used when announcing a player's own arrival or
 // departure, which that player must not receive about themselves.
-const VEHICLE_HP = { bike: 220, snow: 280, jeep: 600, tank: 2500, heli: 900, gunheli: 1400, jet: 1000, howitzer: 700, cannon: 550, aagun: 450, mgnest: 350 };   // mirrors KINDS in public/vehicles.js
+const VEHICLE_HP = { bike: 220, snow: 280, jeep: 600, tank: 2500, heli: 900, gunheli: 1400, jet: 1000, f22: 900, su35: 1050, mig31: 1000, p51: 550, harrier: 900, ac130: 3000, b2: 1100, b1b: 1600, howitzer: 700, cannon: 550, aagun: 450, mgnest: 350 };   // mirrors KINDS in public/vehicles.js
 function emitToMatchExcept(matchId, exceptId, event, data) {
   for (const sid of socketIdsInMatch(matchId)) {
     if (sid !== exceptId) io.to(sid).emit(event, data);
