@@ -39,7 +39,7 @@ function wings(v, dt, I, A) {
     if (v.cobra > 0) v.pitch = v.path;                                     // (the flight goes on along its old line under a Cobra)
     v.speed = clamp(v.speed + (I.fwd > 0 ? K.accel : I.fwd < 0 ? -55 : 0) * dt - Math.sin(v.pitch) * 14 * dt, K.minSpeed, top);
     const yawStep = clamp(wrap(euler.y - v.yaw) * 1.6 - I.side * .7, -K.turn, K.turn);
-    const b = MAP_BOUNDS.vastlands, edge = b && (Math.abs(v.x) > b.halfX * .72 || Math.abs(v.z) > b.halfZ * .72);
+    const b = MAP_BOUNDS[activeMapName] || MAP_BOUNDS.vastlands, edge = b && (Math.abs(v.x) > b.halfX * .72 || Math.abs(v.z) > b.halfZ * .72);
     v.yaw += (edge ? clamp(wrap(Math.atan2(v.x, v.z) - v.yaw), -1, 1) : yawStep) * dt;
     let want = clamp(euler.x, -K.dive, K.dive);
     if (v.speed < K.stall && !(v.cobra > 0)) want = Math.min(want, -.25);  // too slow: the nose drops

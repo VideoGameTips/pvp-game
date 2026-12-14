@@ -4327,6 +4327,7 @@ function unlockAudio() {
 ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt => {
   window.addEventListener(evt, () => { if (!audioCtx || audioCtx.state !== 'running' || !unlockAudio._primed) unlockAudio(); }, { passive: true, capture: true });
 });
+const GUNFIRE_EARSHOT = 65;   // metres: further off than this, somebody else's gun is silent
 function soundDistanceGain(pos, remote) {
   if (!remote) return 1;
   if (!pos) return 0.45;
@@ -4868,8 +4869,9 @@ function longReport(ctx, start, outNode, volume, scale) {
 // themselves are unchanged. GUN_BUS_GAIN is the one number that sets the level.
 const GUN_BUS_KINDS = new Set(['rifle', 'auto_blast', 'auto_blast_heavy', 'pistol', 'crack', 'boom', 'ak_metal', 'smg_metal', 'p90_metal']);
 const GUN_BUS_GAIN = 25, GUN_BUS_CEIL = 0.36;   // was 0.56: with the volume high enough to hear a footstep, a shot hurt
-function gunBus(ctx) {
-  if (ctx._gunBus) return ctx._gunBus;
+function gunBus(ctx, level = 1) {                                        // level < 1: somebody else's, further off (quieter after the mastering)
+  const buses = ctx._gunBuses || (ctx._gunBuses = {});
+  if (buses[level]) return buses[level];
   const input = ctx.createGain(); input.gain.value = GUN_BUS_GAIN;
   const glue = ctx.createDynamicsCompressor();
   glue.threshold.value = -22; glue.knee.value = 8; glue.ratio.value = 6; glue.attack.value = 0.002; glue.release.value = 0.09;
@@ -4880,8 +4882,9 @@ function gunBus(ctx) {
     curve[i] = x < 0 ? -y : y;
   }
   clip.curve = curve; clip.oversample = '2x';
-  input.connect(glue).connect(clip).connect(ctx.destination);
-  return (ctx._gunBus = input);
+  const out = ctx.createGain(); out.gain.value = level;
+  input.connect(glue).connect(clip).connect(out).connect(ctx.destination);
+  return (buses[level] = input);
 }
 
 // 🎙️ A shot that is a recording. A weapon listed in WEAPON_SAMPLES plays a real sample instead of the made-up one: the file is fetched and decoded
@@ -5296,6 +5299,11 @@ function _playWeaponSound(idOrWeapon, opts = {}) {
   const base = opts.baseWeapon || (typeof idOrWeapon === 'object' ? idOrWeapon : null);
   const id = typeof idOrWeapon === 'object' ? idOrWeapon.id : idOrWeapon;
   const key = `${id || base?.id || 'weapon'}_${opts.remote ? 'r' : 'l'}`;
+  // Other people's gunfire carries only so far: past GUNFIRE_EARSHOT it is not played at all (and does not count against the gap below, so it
+  // never swallows a near shot). Inside it, it fades in steps: the gun bus evens out whatever goes into it, so the fade is on the way out of it
+  const away = opts.remote && opts.position ? camera.position.distanceTo(opts.position) : 0;
+  if (away >= GUNFIRE_EARSHOT) return;
+  const band = away < 20 ? 1 : away < 35 ? .55 : away < 50 ? .3 : .15;
   const nowMs = performance.now();
   const minGap = opts.minGap ?? (opts.remote ? 55 : 18);
   if (weaponSoundLastAt[key] && nowMs - weaponSoundLastAt[key] < minGap) return;
@@ -5324,7 +5332,7 @@ function _playWeaponSound(idOrWeapon, opts = {}) {
   const mainGain = ctx.createGain();
   // Real guns go through the shared gun bus (see gunBus): mastered to the level of
   // real game gunfire. Everything else keeps its own compressor and level.
-  if (GUN_BUS_KINDS.has(p.kind)) mainGain.connect(gunBus(ctx));
+  if (GUN_BUS_KINDS.has(p.kind)) mainGain.connect(gunBus(ctx, band));
   else { const comp = ctx.createDynamicsCompressor(); mainGain.connect(comp).connect(ctx.destination); }
   // Send to the shared echo bus. Someone else's shot across the map gets more
   // of it than your own does, because that is what distance sounds like.

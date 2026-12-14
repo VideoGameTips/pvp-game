@@ -1611,7 +1611,7 @@ function planeShoot(v, c, now) {
   dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
   spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0 });
   if (def.big) muzzleFlash(from, 1.1);
-  if (Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 220) playWeaponSound(def.sound, { volume: .5 });
+  playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });   // (somebody else's gun: heard only nearby)
   if (f.bot) {
     if (Math.random() < .1) botHurts(f.bot, c.body, gun.id, def.dmg);
     if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);
@@ -1725,7 +1725,7 @@ function crewShoot(v, c, now) {
   dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
   spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0 });
   if (def.big) muzzleFlash(from, 1.1);
-  if (Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 140) playWeaponSound(def.sound, { volume: .5 });
+  playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });   // (somebody else's gun: heard only nearby)
   if (f.bot) {                                                                            // bot against bot is settled at once
     if (Math.random() < .1) botHurts(f.bot, c.body, gun.id, def.dmg);
     if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);

@@ -5,19 +5,27 @@
   'use strict';
   if (!window.PVP_CORE_KIT) return;
   const { map } = window.PVP_CORE_KIT;
-  const ID = 'island_war', HX = 560, HZ = 640;          // the same reach as Vastlands (the planes turn back at its edge)
+  const ID = 'island_war', HX = 900, HZ = 920;          // the edge of the map (the planes turn back short of it)
+  const SPREAD = 1.65;                                   // how far apart the islands stand; everything on one moves with it
   const WATER = 1.1, FLAT = 3;                           // the sea's surface (its bed is at 0), and the height of the flat islands
   const DIRS = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 
   const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-  // ── the islands. Round ones have a radius and a hill; flat ones a half width, half depth and a runway ──
-  const ISLES = [{ x: 0, z: 0, r: 100, h: 26 }];
-  const both = o => ISLES.push(o, { ...o, x: -o.x, z: -o.z });
+  // ── the islands, laid out close together and then spread apart. Round ones have a radius and a hill; flat ones a half width, half depth and a runway ──
+  const PLAN = [{ x: 0, z: 0, r: 100, h: 26 }];
+  const both = o => PLAN.push(o, { ...o, x: -o.x, z: -o.z });
   both({ x: 0, z: -330, rx: 215, rz: 105 });             // the two bases
   both({ x: -270, z: 0, rx: 58, rz: 135 });              // the two airstrips
   for (const [x, z, r, h] of [[-140, -120, 45, 7], [140, -125, 50, 4], [60, -172, 26, 2], [-335, -200, 42, 8], [250, -172, 42, 5], [-158, 6, 30, 3], [-430, -350, 36, 10], [455, -70, 44, 12]]) both({ x, z, r, h });
+  const ISLES = PLAN.map(s => ({ ...s, x: s.x * SPREAD, z: s.z * SPREAD }));
+  // where a spot in the plan ends up: it travels with the island it is on (or nearest to)
+  function moved(x, z) {
+    const on = PLAN.find(s => (s.rx ? Math.sqrt(Math.sqrt(((x - s.x) / s.rx) ** 4 + ((z - s.z) / s.rz) ** 4)) <= 1.15 : Math.hypot(x - s.x, z - s.z) <= s.r + 14))
+      || PLAN.reduce((a, b) => (Math.hypot(x - b.x, z - b.z) < Math.hypot(x - a.x, z - a.z) ? b : a));
+    return [x + on.x * (SPREAD - 1), z + on.z * (SPREAD - 1)];
+  }
 
   function height(x, z) {
     let best = 0;
@@ -61,7 +69,7 @@
   });
 
   function drawLand(group) {
-    const CELL = 4, X = 520, Z = 500, nx = X * 2 / CELL + 1, nz = Z * 2 / CELL + 1, r = seeded(5), c = new THREE.Color();
+    const CELL = 5, X = 840, Z = 720, nx = X * 2 / CELL + 1, nz = Z * 2 / CELL + 1, r = seeded(5), c = new THREE.Color();
     const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), ys = new Float32Array(nx * nz), idx = [];
     const bands = [[0, 0x55786f], [WATER, 0xd6c189], [2.3, 0xe6d298], [2.8, 0x6f9446], [10, 0x46762f], [20, 0x6c7a45], [30, 0x8a8578]];
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -102,13 +110,14 @@
     ['mgnest', 60, -160, PI], ['aagun', 140, -112, PI], ['mgnest', -158, 6, -PI / 2], ['jeep', 250, -160, PI], ['bike', 240, -180, PI], ['howitzer', -335, -200, PI],
     ['hover', -112, -104, PI / 2], ['hover', -126, 8, PI / 2], ['hover', 210, -168, PI / 2],
     ['cannon', 0, -52, 0], ['mgnest', -52, -8, PI / 2],                                                             // round the fort
+    ['hover', 0, -106, 0], ['hover', 92, -125, PI / 2], ['hover', 36, -178, PI / 2], ['hover', -296, -196, -PI / 2], ['hover', -208, 30, -PI / 2],   // a boat off every island
   ];
   const PADS = [];
-  for (const [kind, x, z, yaw] of BASE.concat(OUT)) PADS.push([kind, x, z, yaw], [kind, -x, -z, yaw + PI]);
+  for (const [kind, px, pz, yaw] of BASE.concat(OUT)) { const [x, z] = moved(px, pz); PADS.push([kind, x, z, yaw], [kind, -x, -z, yaw + PI]); }
 
   map(ID, {
     name: 'Island War', big: true, spawn: 12, sky: 0x93d2f4, zen: 0x3d86d6, music: 'tropic', wall: 1200,
-    outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [500, 2400], fx: [], snd: { wind: .12 },
+    outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [700, 3000], fx: [], snd: { wind: .12 },
     desc: 'Island War: islands in the open ocean with two bases, airstrips, planes and hovercraft. King of the Hill only.',
     light: () => { mapAmbient.intensity = .6; mapSkyFill.intensity = .65; mapSkyFill.color.setHex(0xe4f4ff); mapSkyFill.groundColor.setHex(0x9a8a60); sun.intensity = 1.55; sun.color.setHex(0xfff2d0); },
     skin: g => { for (const o of g.children) if (o.isMesh && !o.userData.themeDecor && !o.isInstancedMesh) o.visible = false; },
@@ -164,7 +173,7 @@
 
       // ── the two bases ──
       twice(s => {
-        const at = (x, z) => [s * x, s * z];
+        const at = (x, z) => moved(s * x, s * z);
         const side = d => (s > 0 ? d : { N: 'S', S: 'N', E: 'W', W: 'E' }[d]);
         // the runways: tar with a dashed line down the middle of each lane
         for (const lane of [-362, -332, -302, -272]) {
@@ -195,7 +204,7 @@
 
       // ── the airstrips ──
       twice(s => {
-        const at = (x, z) => [s * x, s * z];
+        const at = (x, z) => moved(s * x, s * z);
         paint('tar', ...at(-270, 0), 16, 250, FLAT + .03);
         for (let z = -110; z <= 110; z += 22) paint('stripe', ...at(-270, z), .7, 9, FLAT + .07);
         house('wood', ...at(-240, 80), 10, 9, 3.6, s > 0 ? 'W' : 'E', true);
@@ -207,7 +216,7 @@
 
       // ── the outposts ──
       twice(s => {
-        const at = (x, z) => [s * x, s * z];
+        const at = (x, z) => moved(s * x, s * z);
         const side = d => (s > 0 ? d : { N: 'S', S: 'N', E: 'W', W: 'E' }[d]);
         // a village
         house('wood', ...at(-150, -132), 8, 8, 3.2, side('S'), true); house('wood', ...at(-128, -126), 8, 7, 3.2, side('W'), true); house('wood', ...at(-142, -102), 7, 7, 3.2, side('N'), true);
@@ -274,7 +283,7 @@
   const g = MAP_GROUPS[ID];
   g.userData.viewFar = 3500; g.userData.viewNear = .12; g.userData.vast = true;
   g.userData.vehiclePads = kinds => PADS.filter(p => kinds[p[0]]).map(([kind, x, z, yaw]) => [kind, x, z, yaw]);   // (public/vehicles.js)
-  MAP_BOT_BOUNDS[ID] = { halfX: 380, halfZ: 452 };
+  MAP_BOT_BOUNDS[ID] = { halfX: 610, halfZ: 680 };
 
   // ── wading ──
   MAP_MECH[ID] = {
