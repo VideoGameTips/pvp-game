@@ -7111,6 +7111,8 @@ function botSupportY(x, z, fromY = 0, stepUp = 0.95, dropReach = 1.25) {
 // A bot watches its footing: a step of its own that ends over a gap is not taken (it slides along the edge instead).
 // Only its own steps: whatever throws it out there still drops it.
 function botFooting(bot, x, z, fromX, fromZ) {
+  const sea = MAP_TERRAIN[activeMapName]?.deep;                            // a map with deep water: nobody on foot walks into it
+  if (sea && !bot._padFlight && sea(x, z) && !sea(fromX, fromZ)) return !sea(x, fromZ) ? [x, fromZ] : !sea(fromX, z) ? [fromX, z] : [fromX, fromZ];
   if (!MAP_VOID[activeMapName] || bot._padFlight || bot._lobbyVisitor) return [x, z];
   const safe = (a, b) => botSupportY(a, b, bot.y || 0, 1.05, 8) > BOT_NOTHING;
   if (safe(x, z) || !safe(fromX, fromZ)) return [x, z];
@@ -62960,7 +62962,7 @@ function doJump(repeat) {
   if(thornRooted())return;
   if (match && !match.roundActive && countdownActive) return;   // (a jump pressed during the countdown used to wait and go off at GO)
   if (window.PVP_RAGDOLL?.controlling) return;
-  if (window.PVP_BACKROOMS?.swimming) return;
+  if (window.PVP_BACKROOMS?.swimming || MAP_MECH[activeMapName]?.swimming?.()) return;
   if (adminMapBuilderOpen && selectedModeConfig?.type === 'builder') return;
   if (!isDead && isPlayerGrounded()) {
     airTime = 0;
@@ -66896,7 +66898,7 @@ function updateMovement(dt, socialBlocked = false) {
     return;
   }
   if (isDead) { window._setMobileCrouch?.(false); return; }   // a latched touch crouch does not outlive you
-  const aquatic = !!window.PVP_BACKROOMS?.swimming;
+  const aquatic = !!window.PVP_BACKROOMS?.swimming || !!MAP_MECH[activeMapName]?.swimming?.();
   if (aquatic) { slamState = null; playerYVel = 0; }
   if (match && match.zombie && match.zombie.storyLock) return; // Zombie Survival's opening: the floor has gone and you are on the ground
   if (match && !match.roundActive && countdownActive) return; // frozen only during countdown
