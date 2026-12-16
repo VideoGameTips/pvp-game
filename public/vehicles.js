@@ -1548,8 +1548,8 @@ const isPlane = v => jetKind(v.kind) || v.kind === 'osprey';
 const hunts = v => isPlane(v) && v.kind !== 'osprey' && !KINDS[v.kind].oneSide && !!v.guns[0] && !GUNS[v.guns[0].id].bomb;
 const aloft = f => !f.dead && !f.tumble && flies(f) && f.y - T(f.x, f.z) > 6;
 const stillThere = f => f.air ? aloft(f.air) && !!(f.air.bot || f.air === mine) : f.bot ? !f.bot.dead : !isDead;
-function airTarget(v, c) {
-  let best = null, near = 900;
+function airTarget(v, c, reach = 900) {
+  let best = null, near = reach;
   for (const f of fleet) {
     if (f === v || !aloft(f)) continue;
     if (f.bot ? friendlyFireBlocked(f.bot.id, c.id) : f !== mine || isDead || friendlyFireBlocked(myId, c.id)) continue;
@@ -1569,11 +1569,11 @@ function evade(v, from, now) {
   c.brk = now + rnd(1400, 2400); c.dodged = now + 5000;
 }
 // Plane against plane is settled at once, like bot against bot: the closer, the better the chance
-function airHit(v, c, t, def, dist, now) {
+function airHit(v, c, t, def, dist, now, sharp = 1) {
   evade(t, v, now);
   let p = clamp(.65 - dist / 800, .2, .55);
   if (t.bot && now < (t.bot.brk || 0)) p *= .4;                           // hard to hit while it is throwing itself about
-  if (Math.random() > p) return;
+  if (Math.random() > p * sharp) return;
   const hit = def.ms > 500 ? def.dmg : clamp(def.dmg * 1.5, 45, 90);
   if (t === mine) damage(hit * .6);
   else { t.hp -= hit; if (t.hp <= 0) crewDies(t, null, c.body); }
@@ -1757,8 +1757,28 @@ function crewTarget(v, from, reach) {
   return found.length ? { ...found[0], unseen: true } : null;                            // (nobody in sight: drive toward the nearest)
 }
 const targetPos = f => f.air ? new THREE.Vector3(f.air.x, f.air.y + KINDS[f.air.kind].half[2] * .4, f.air.z) : f.player ? new THREE.Vector3(camera.position.x, camera.position.y - .5, camera.position.z) : new THREE.Vector3(f.bot.x, (f.bot.y || 0) + 1.1, f.bot.z);
+// The anti-aircraft gun on an aircraft: it fires where the plane is going to be, in long bursts, once the barrels are on it
+function flakShoot(v, c, now) {
+  const t = c.aim.air, gun = v.guns[0], def = GUNS[gun.id];
+  if (!aloft(t) || now - c.fired < 90) return;
+  const from = v.mount.pitch.getWorldPosition(new THREE.Vector3()), at = targetPos(c.aim);
+  at.addScaledVector(velocityOf(t), at.distanceTo(from) / def.speed);
+  const dir = at.clone().sub(from), dist = dir.length();
+  dir.divideScalar(dist || 1);
+  _a.set(0, 0, -1).applyQuaternion(v.mount.pitch.getWorldQuaternion(new THREE.Quaternion()));
+  if (dist > 420 || _a.angleTo(dir) > .15 || terrainHit(from.x, from.y, from.z, at.x, at.y, at.z) <= 1) return;
+  if (c.burst <= 0) { if (now < c.rest) return; c.burst = 10 + ((Math.random() * 9) | 0); }
+  c.fired = now;
+  if (--c.burst <= 0) c.rest = now + rnd(600, 1300);
+  dir.x += rnd(-.02, .02); dir.y += rnd(-.012, .012); dir.z += rnd(-.02, .02); dir.normalize();
+  from.addScaledVector(dir, 2.5);                                          // (out at the muzzles)
+  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0, visualOnly: true });
+  playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });
+  airHit(v, c, t, def, dist, now, .3);
+}
 function crewShoot(v, c, now) {
   const f = c.aim;
+  if (f?.air) { flakShoot(v, c, now); return; }
   if (!f || f.unseen || (f.bot && f.bot.dead) || (f.player && isDead)) return;
   const gun = v.guns[0];
   if (!gun) return;
@@ -1838,10 +1858,12 @@ function botCrews(dt, now) {
     let free = fleet.filter(v => !v.bot && !v.driver && !v.dead && !v.tumble && v !== mine && (count[v.kind] || 0) < (CREWS[v.kind] || 0)
       && (!early || Math.hypot(v.x - camera.position.x, v.z - camera.position.z) > 90)
       && (isPlane(v) ? fliers < AIR_CREWS : Math.abs(v.x) <= roam().halfX && Math.abs(v.z) <= roam().halfZ));
-    if (Math.random() < .5 && free.some(isPlane)) free = free.filter(isPlane);          // the runway gets its share of takers
+    const flak = free.filter(f => f.kind === 'aagun');
+    if (flak.length && Math.random() < .4 && fleet.some(aloft)) free = flak;            // something is up there: somebody runs for the flak
+    else if (Math.random() < .5 && free.some(isPlane)) free = free.filter(isPlane);     // the runway gets its share of takers
     if (free.length) {
       const v = free[(Math.random() * free.length) | 0];
-      let best = null, d2 = (isPlane(v) ? 260 : 90) ** 2;                                 // (pilots come from further off)
+      let best = null, d2 = (isPlane(v) ? 260 : v.kind === 'aagun' ? 200 : 90) ** 2;     // (pilots and flak gunners come from further off)
       for (const b of gameBots) {
         if (b.dead || b._driving || b.state === 'target') continue;
         const d = (b.x - v.x) ** 2 + (b.z - v.z) ** 2;
@@ -1866,8 +1888,8 @@ function botCrews(dt, now) {
     if (now > c.think) {
       c.think = now + rnd(350, 600);
       const from = new THREE.Vector3(v.x, v.y + KINDS[v.kind].half[2] + .5, v.z);
-      c.aim = (hunts(v) && airTarget(v, c)) || crewTarget(v, from, isPlane(v) ? 500 : flies(v) ? 260 : KINDS[v.kind].fixed ? 130 : 180);
-      if (c.aim && !c.aim.unseen && Math.hypot(targetPos(c.aim).x - v.x, targetPos(c.aim).z - v.z) > (flies(v) ? 130 : 100)) c.aim.unseen = true;
+      c.aim = (hunts(v) && airTarget(v, c)) || (v.kind === 'aagun' && airTarget(v, c, 450)) || crewTarget(v, from, isPlane(v) ? 500 : flies(v) ? 260 : KINDS[v.kind].fixed ? 130 : 180);
+      if (c.aim && !c.aim.air && !c.aim.unseen && Math.hypot(targetPos(c.aim).x - v.x, targetPos(c.aim).z - v.z) > (flies(v) ? 130 : 100)) c.aim.unseen = true;
       // the other side of the fight: fighters on foot nearby wear it down, and one of them can finish it off
       let n = 0, one = null;
       if (!isPlane(v) || !v.air) for (const o of gameBots) if (!o.dead && !o._driving && o.id !== c.id && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 55 * 55) { n++; one = o; }
@@ -1880,7 +1902,10 @@ function botCrews(dt, now) {
     if (v.hp <= 0) { crewDies(v, null); continue; }
     if (v.tumble) { const who = c.body; release(v, false); if (!who.dead) { who.x = v.x; who.z = v.z; killBotByHazard(who, 'vh_explosion'); } continue; }
     if (t) {                                                                              // swing the gun round
-      const p = targetPos(t), turn = wrap(Math.atan2(v.x - p.x, v.z - p.z) - v.yaw);
+      const p = targetPos(t);
+      if (t.air && v.kind === 'aagun') p.addScaledVector(velocityOf(t.air), Math.hypot(p.x - v.x, p.y - v.y, p.z - v.z) / GUNS[v.guns[0].id].speed);   // lead it
+      const turn = wrap(Math.atan2(v.x - p.x, v.z - p.z) - v.yaw);
+      if (v.kind === 'aagun') { const K = KINDS.aagun.mount, step = K.traverse * dt, up = clamp(Math.atan2(p.y - v.y - 1.6, Math.hypot(p.x - v.x, p.z - v.z)), ...K.elev); v.mount.pitch.rotation.x += clamp(up - v.mount.pitch.rotation.x, -step, step); }
       if (v.mount) { const step = KINDS[v.kind].mount.traverse * dt * 1.5; v.mount.yaw.rotation.y += clamp(wrap(turn - v.mount.yaw.rotation.y), -step, step); }
       if (v.kind === 'gunheli') v.refs.turret.rotation.y = clamp(turn, -1.9, 1.9);
     }
