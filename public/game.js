@@ -7020,6 +7020,15 @@ function terrainHit(ax, ay, az, bx, by, bz) {
   for (let i = 1; i <= n; i++) { const t = i / n; if (ay + (by - ay) * t < T(ax + (bx - ax) * t, az + (bz - az) * t) - 0.02) return t; }
   return Infinity;
 }
+// Where something in flight meets a hillside (`lift` = its own radius): how far along, the spot, and which way the ground faces
+function terrainContact(from, to, lift = 0) {
+  const T = MAP_TERRAIN[activeMapName];
+  if (!T) return null;
+  const t = terrainHit(from.x, from.y - lift, from.z, to.x, to.y - lift, to.z);
+  if (t > 1) return null;
+  const point = from.clone().lerp(to, t), x = point.x, z = point.z; point.y = T(x, z) + lift;
+  return { t, point, normal: new THREE.Vector3(T(x - 1, z) - T(x + 1, z), 2, T(x, z - 1) - T(x, z + 1)).normalize() };
+}
 function registerRamp(mapName, r) {
   const len = Math.hypot(r.ux, r.uz) || 1;
   (MAP_RAMPS[mapName] ||= []).push({ ...r, ux: r.ux / len, uz: r.uz / len, tan: r.rise / r.run });
@@ -71970,6 +71979,8 @@ function updateSatchels(dt) {
           }
         }
       }
+      const hill = terrainContact(before, next, .13);
+      if (hill && (!contact || distance * hill.t < closest)) { next.copy(hill.point); stickSatchel(s, next, hill.normal); break; }
       if (contact) {
         const normal = shieldContact ? shieldContact.normal : satchelContactNormal(contactBox,contact);
         next.copy(contact).addScaledVector(normal,.01);
@@ -72129,6 +72140,8 @@ function updateBlinkPearls(dt) {
         break;
       }
       if (ny <= 0.1 && pl.vy < 0) { land = { x: nx, y: 0, z: nz }; break; }
+      const ground = MAP_TERRAIN[activeMapName]?.(nx, nz);
+      if (ground > 0 && ny <= ground + 0.1) { land = { x: nx, y: ground, z: nz }; break; }   // a hillside
       // A body stops it too (you would otherwise arrive standing inside them).
       for (const mesh of Object.values(remoteMeshes)) {
         if (!mesh.visible) continue;
@@ -90735,6 +90748,8 @@ function sweepGrenadeContact(start, delta, radius) {
       if(floorExistsAt(point.x,point.z))best={t,point,normal:new THREE.Vector3(0,1,0)};
     }
   }
+  const hill=terrainContact(start,end,radius);
+  if(hill && (!best || hill.t<best.t))best=hill;
   return best;
 }
 function moveGrenadeWithCollision(g, dt) {
