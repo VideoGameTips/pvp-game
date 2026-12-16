@@ -89139,7 +89139,9 @@ function botHitsMe(botId, weaponId, head, wallPenetrated = false, reflectedDamag
 // else ever hears of it (the host's round would never end).
 let _localDeathAt = 0;
 function tellServerIDied(killerId, meta = {}) {
-  if (!mpMatch()) return;
+  // (King of the Hill against bots too: left out, the server's copy of your health drained on from life to life, and then it
+  // "killed" you while you were up)
+  if (!mpMatch() && !(match?.type === 'br' && !match.cfg.squad)) return;
   _localDeathAt = performance.now();
   socket.emit('iDied', {
     killerId: killerId || null,
@@ -89348,6 +89350,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
     if (ds) ds.style.display = 'flex';
     onEntityDied(myId, botId || null);
     if(match?.type==='elim')watchEliminationRound();
+    if(match?.type==='br')scheduleLocalOutOfBoundsRecovery();
     if (match?.cfg?.autoRespawn) scheduleAutoRespawnLocal();
     return true;
   }
@@ -90169,7 +90172,7 @@ socket.on('playerDied', data => {
   if (data.killerId===myId && !_alreadyDead) { const killWeapon = data.weapon || currentEquippedId(); myKills++; creditWeaponKill(killWeapon); saveKillReplay(data.targetId, killWeapon); const kc=document.getElementById('kill-count'); if(kc) kc.textContent=`Kills: ${myKills}`; }
   // Our own death, already played out here (a bot, a hazard — tellServerIDied, #48): the
   // server's echo only has to count it, not run the death screens a second time.
-  const echoOfMine = data.targetId === myId && isDead && performance.now() - _localDeathAt < 4000;
+  const echoOfMine = data.targetId === myId && isDead && (match?.type === 'br' || performance.now() - _localDeathAt < 4000);
   if (echoOfMine && match && !match.over) match.deaths++;
   if (data.targetId===myId && !echoOfMine) {
     if (match && !match.over) match.deaths++;
@@ -90203,6 +90206,15 @@ socket.on('playerDied', data => {
       requestPointerLockSafe();
     } else if (match && match.type === 'boss') {
       document.getElementById('death-msg').textContent = 'The Warden wins...';
+    } else if (match && match.type === 'br') {
+      // King of the Hill: onEntityDied (below) takes the life and brings you back. Never the loadout screen
+      if (match.cfg.squad) ds.style.display = 'none';
+      else {
+        const left = Math.max(0, (match.lives?.[myId] || 0) - 1);
+        document.getElementById('death-msg').textContent = left > 0 ? `Respawning in 4s · ${left} lives left` : 'You\'re out of lives — spectating';
+        if (left <= 0) afterDeath(1500, () => { ds.style.display = 'none'; enterSpectator(); });
+        else setTimeout(() => { ds.style.display = 'none'; }, 3800);
+      }
     } else if (match && holdMode()) {
       // D-Day / Last Stand: back at the bunker (or the farmhouse) after a few seconds, same weapons
       const H = holdRespawn();
@@ -90270,7 +90282,8 @@ socket.on('playerRespawned', p => {
       if (p.forcedReset) camera.position.set(p.x, 1.65, p.z);
     } else {
       // Always teleport to the player's team side — never trust server's center-ish spawn.
-      if (p.forcedReset || p.clientSpawn) {
+      if (p.clientSpawn && match?.type === 'br') { /* you are already where brSpawnSpot put you, on the ground */ }
+      else if (p.forcedReset || p.clientSpawn) {
         if (inLobby && window.PVP_NEXUS) { const home = window.PVP_NEXUS.spawn; camera.position.set(home.x, home.y, home.z); }   // (the lobby's way in is upstairs; the server only knows the ground)
         else camera.position.set(p.x, PLAYER_EYE_HEIGHT, p.z);
         faceToward(0, 0);
@@ -101181,6 +101194,8 @@ function discardLiveLoadout() {
   document.getElementById('loadout-screen').style.display='none';
 }
 function showLoadoutScreen(mode) {
+  // King of the Hill has lives and its own respawns: READY here must never bring anyone back
+  if (mode === 'death' && match?.type === 'br' && !match.over) return;
   if (fixedKitModeActive()) {
     applyM4TowerKit();
     showAnnouncement('FIXED KIT', 'M4 Tower locks M4A1 + grenades', '#ffcc88', 1200);
