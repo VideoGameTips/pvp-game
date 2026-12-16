@@ -43,9 +43,9 @@ const KINDS = {
              ground: { accel: 14, brake: 22, top: 30, rev: 9, turn: 1.5, pivot: false, climb: 1.2, hull: [-3.2, 0, 3.2], wide: 2.1, wheel: .5 },
              slots: [['vh_mg']] },
   // no guns: it is for getting there first (and for running people over)
-  hatch:   { name: 'Panda GT',             icon: '🚗', hp: 600,  eye: [0, 2.05, .2],     cam: [10, 2.9], half: [1.2, 2.55, 1.8], alt: 'none', shots: [[0, .8, -2.6]],
+  hatch:   { name: 'Panda GT',             icon: '🚗', hp: 600,  eye: [0, 2.3, .22],     cam: [11, 3.2], half: [1.34, 2.86, 2.02], alt: 'none', shots: [[0, .9, -2.9]],
              how: 'WASD drive · 9 camera · F out', howTouch: 'Stick to drive',
-             ground: { accel: 22, brake: 40, top: 50, rev: 12, turn: 2.1, pivot: false, climb: 1.4, hull: [-1.9, 0, 1.9], wide: 1.05, wheel: .43 },
+             ground: { accel: 22, brake: 40, top: 50, rev: 12, turn: 2.1, pivot: false, climb: 1.4, hull: [-2.13, 0, 2.13], wide: 1.18, wheel: .48 },
              slots: [] },
   tank:    { name: 'Battle Tank',          icon: '🛡️', hp: 2500, eye: [.55, 1.75, .55],  cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
              mount: { traverse: 1.1, elev: [-.15, .4] },
@@ -413,6 +413,7 @@ function buildPandaCar() {
     add(wheel, new THREE.CylinderGeometry(.075, .09, .07, 24), chrome, out * .185, 0, 0, 0, 0, PI / 2);
     add(wheel, new THREE.SphereGeometry(.038, 16, 10), black, out * .222, 0, 0);
   }
+  for (const part of root.children) { part.position.multiplyScalar(1.12); part.scale.multiplyScalar(1.12); }   // the whole car, a size up
   return { group: root, refs };
 }
 function buildMesh(kind) {
@@ -1389,7 +1390,7 @@ const stat = def => `${def.dmg}${def.splash ? '+' + def.splash[1] : ''} ${t('DMG
 function hud(v) {
   const el = document.getElementById('vh-hud');
   if (!v) { if (el) el.style.display = 'none'; hpShown = ''; return; }
-  const K = KINDS[v.kind], box_ = box('vh-hud', 'bottom:118px;padding:7px 18px;font-size:13px;pointer-events:none;line-height:1.55;max-width:calc(100vw - 24px);width:max-content;white-space:normal;box-sizing:border-box;');
+  const K = KINDS[v.kind], box_ = box('vh-hud', (isTouchUI() ? '' : 'left:auto;right:16px;transform:none;') + 'bottom:118px;padding:7px 18px;font-size:13px;pointer-events:none;line-height:1.55;max-width:calc(100vw - 24px);width:max-content;white-space:normal;box-sizing:border-box;');
   const hp = Math.max(0, Math.ceil(v.hp)), frac = hp / K.hp, col = frac > .5 ? '#66dd77' : frac > .25 ? '#ffcc44' : '#ff5544';
   const rows = v.guns.map((gun, i) => {
     const def = GUNS[gun.id], key = isTouchUI() ? (i ? 'ALT' : 'FIRE') : (i ? 'RMB' : 'LMB');
@@ -1905,7 +1906,11 @@ function botCrews(dt, now) {
       const p = targetPos(t);
       if (t.air && v.kind === 'aagun') p.addScaledVector(velocityOf(t.air), Math.hypot(p.x - v.x, p.y - v.y, p.z - v.z) / GUNS[v.guns[0].id].speed);   // lead it
       const turn = wrap(Math.atan2(v.x - p.x, v.z - p.z) - v.yaw);
-      if (v.kind === 'aagun') { const K = KINDS.aagun.mount, step = K.traverse * dt, up = clamp(Math.atan2(p.y - v.y - 1.6, Math.hypot(p.x - v.x, p.z - v.z)), ...K.elev); v.mount.pitch.rotation.x += clamp(up - v.mount.pitch.rotation.x, -step, step); }
+      if (v.mount && v.kind !== 'howitzer' && v.kind !== 'cannon') {       // and tip it up or down at them (not the lobbing guns)
+        const M = KINDS[v.kind].mount, step = M.traverse * dt, elev = Math.atan2(p.y - v.y - KINDS[v.kind].half[2] * .8, Math.hypot(p.x - v.x, p.z - v.z));
+        const level = clamp(elev - v.pitch * Math.cos(turn) - v.roll * Math.sin(turn), ...M.elev);
+        v.mount.pitch.rotation.x += clamp(level - v.mount.pitch.rotation.x, -step, step);
+      }
       if (v.mount) { const step = KINDS[v.kind].mount.traverse * dt * 1.5; v.mount.yaw.rotation.y += clamp(wrap(turn - v.mount.yaw.rotation.y), -step, step); }
       if (v.kind === 'gunheli') v.refs.turret.rotation.y = clamp(turn, -1.9, 1.9);
     }
