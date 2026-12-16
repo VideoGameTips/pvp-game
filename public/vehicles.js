@@ -1544,6 +1544,40 @@ function respawnPlane(v) {
 // way, so it never flies into a hill. Fighters strafe and come round again, bombers run over the top, the AC-130 circles.
 const AIR_CREWS = 6;                                                     // at most this many bot pilots at once, so the sky is not a wall of fire
 const isPlane = v => jetKind(v.kind) || v.kind === 'osprey';
+// ── dogfights: the fighters go after anything in the air before anybody on the ground ──
+const hunts = v => isPlane(v) && v.kind !== 'osprey' && !KINDS[v.kind].oneSide && !!v.guns[0] && !GUNS[v.guns[0].id].bomb;
+const aloft = f => !f.dead && !f.tumble && flies(f) && f.y - T(f.x, f.z) > 6;
+const stillThere = f => f.air ? aloft(f.air) && !!(f.air.bot || f.air === mine) : f.bot ? !f.bot.dead : !isDead;
+function airTarget(v, c) {
+  let best = null, near = 900;
+  for (const f of fleet) {
+    if (f === v || !aloft(f)) continue;
+    if (f.bot ? friendlyFireBlocked(f.bot.id, c.id) : f !== mine || isDead || friendlyFireBlocked(myId, c.id)) continue;
+    let d = Math.hypot(f.x - v.x, f.y - v.y, f.z - v.z);
+    if (f === mine && KINDS[f.kind].stealth && d > 220) continue;
+    if (c.aim?.air === f) d *= .6;                                        // stays on the one it is after
+    if (d < near) { near = d; best = f; }
+  }
+  return best && { air: best };
+}
+// Shot at from behind: it throws the plane into a hard turn, then comes back round
+function evade(v, from, now) {
+  const c = v.bot;
+  if (!c || !isPlane(v) || now < (c.dodged || 0)) return;
+  if (Math.abs(wrap(Math.atan2(v.x - from.x, v.z - from.z) - v.yaw)) < 1.9) return;      // (it can see that one coming)
+  c.turn = Math.random() < .5 ? -1 : 1; c.lift = Math.random() < .5 ? -1 : 1;
+  c.brk = now + rnd(1400, 2400); c.dodged = now + 5000;
+}
+// Plane against plane is settled at once, like bot against bot: the closer, the better the chance
+function airHit(v, c, t, def, dist, now) {
+  evade(t, v, now);
+  let p = clamp(.65 - dist / 800, .2, .55);
+  if (t.bot && now < (t.bot.brk || 0)) p *= .4;                           // hard to hit while it is throwing itself about
+  if (Math.random() > p) return;
+  const hit = def.ms > 500 ? def.dmg : clamp(def.dmg * 1.5, 45, 90);
+  if (t === mine) damage(hit * .6);
+  else { t.hp -= hit; if (t.hp <= 0) crewDies(t, null, c.body); }
+}
 function crewFly(v, c, dt, now) {
   const K = KINDS[v.kind], vtol = K.vtol || v.kind === 'osprey', def = GUNS[v.guns[0].id];
   const cruise = clamp((K.cruiseTop || K.top) * .45, 32, 85);
@@ -1562,11 +1596,20 @@ function crewFly(v, c, dt, now) {
   }
   const floor = Math.max(T(v.x, v.z), T(v.x + fx * 80, v.z + fz * 80), T(v.x + fx * 190, v.z + fz * 190));
   if (!c.out && v.y - T(v.x, v.z) > 30) c.out = true;
-  const f = c.aim && !(c.aim.bot && c.aim.bot.dead) && !(c.aim.player && isDead) ? c.aim : null;
+  const f = c.aim && stillThere(c.aim) ? c.aim : null;
   const to = f ? targetPos(f) : new THREE.Vector3(Math.sin(now / 9000 + c.phase) * 150, T(0, 0), Math.cos(now / 11000 + c.phase * 2) * 200);
   const dx = to.x - v.x, dz = to.z - v.z, dist = Math.hypot(dx, dz);
-  let head = Math.atan2(-dx, -dz), height = c.height + 30, dive = null;
+  let head = Math.atan2(-dx, -dz), height = c.height + 30, dive = null, climb = null, fast = cruise, rate = Math.min(K.turn || .95, 1) * .8;
   if (!c.out) { head = v.yaw; height = 60; }
+  else if (f?.air) {                                                      // a dogfight: aim ahead of it, match its speed, stay on its tail
+    const vel = velocityOf(f.air), far = Math.hypot(dist, to.y - v.y), lead = far / GUNS[v.guns[0].id].speed;
+    const ax = dx + vel.x * lead, az = dz + vel.z * lead;
+    head = Math.atan2(-ax, -az);
+    climb = clamp(Math.atan2(to.y + vel.y * lead - v.y, Math.hypot(ax, az)), -.6, .6);
+    fast = clamp(vel.length() + (far - 110) * .5, Math.min(cruise, 40), Math.max(cruise, Math.min(K.top * .7, 130)));
+    rate = Math.min(K.turn || .95, 1.25);
+    if (far < 45) { c.lift = c.lift || 1; c.brk = Math.max(c.brk || 0, now + 900); }      // about to fly into it
+  }
   else if (K.oneSide) {                                                   // the gunship keeps them off its left wing
     head = Math.atan2(dz, -dx) + clamp((dist - 170) / 80, -1, 1) * 1.2; height = 90;
   } else if (def.bomb) {
@@ -1583,13 +1626,15 @@ function crewFly(v, c, dt, now) {
     else if (dist < 80) c.away = true;
     else if (f && dist < 230) dive = clamp(Math.atan2(to.y - v.y, dist), -.5, .3);
   }
-  if (Math.abs(v.x) > 320 || Math.abs(v.z) > 430) head = Math.atan2(v.x, v.z);        // not off the edge of the country
-  const rate = Math.min(K.turn || .95, 1) * .8, step = clamp(wrap(head - v.yaw) * 1.6, -rate, rate);
+  if (c.out && now < (c.brk || 0)) { head = v.yaw + c.turn * 1.6; climb = .25 * c.lift; }   // breaking away
+  const edge = MAP_BOT_BOUNDS[MAP] || { halfX: 320, halfZ: 430 }, over = f?.air ? 150 : 0;
+  if (Math.abs(v.x) > edge.halfX + over || Math.abs(v.z) > edge.halfZ + over) head = Math.atan2(v.x, v.z);        // not off the edge of the country
+  const step = clamp(wrap(head - v.yaw) * 1.6, -rate, rate);
   v.yaw += step * dt; v.roll += (clamp(step * 1.2, -1, 1) - v.roll) * Math.min(1, dt * 3);
-  let want = dive ?? clamp((floor + height - v.y) / 60, -.3, .35);
+  let want = climb ?? dive ?? clamp((floor + height - v.y) / 60, -.3, .35);
   if (v.y < floor + 18) want = Math.max(want, .35);
   v.pitch += clamp(want - v.pitch, -.8 * dt, .8 * dt);
-  v.speed += clamp(cruise - v.speed, -20 * dt, 22 * dt);
+  v.speed += clamp(fast - v.speed, -20 * dt, 22 * dt);
   const flat = Math.cos(v.pitch) * v.speed * dt;
   v.x -= Math.sin(v.yaw) * flat; v.z -= Math.cos(v.yaw) * flat;
   v.y = Math.max(T(v.x, v.z) + 4, v.y + Math.sin(v.pitch) * v.speed * dt);
@@ -1598,21 +1643,24 @@ function crewFly(v, c, dt, now) {
 // Its guns only fire when they point at somebody
 function planeShoot(v, c, now) {
   const f = c.aim, K = KINDS[v.kind], gun = v.guns[0], def = GUNS[gun.id];
-  if (!c.out || def.bomb || !f || (f.bot && f.bot.dead) || (f.player && isDead) || now - c.fired < Math.max(def.ms, 140)) return;
-  const at = targetPos(f), from = v.g.localToWorld(new THREE.Vector3(...K.shots[0])), dir = at.clone().sub(from), dist = dir.length();
+  if (!c.out || def.bomb || !f || !stillThere(f) || now - c.fired < Math.max(def.ms, 140)) return;
+  const at = targetPos(f), from = v.g.localToWorld(new THREE.Vector3(...K.shots[0]));
+  if (f.air) at.addScaledVector(velocityOf(f.air), at.distanceTo(from) / def.speed);      // ahead of it
+  const dir = at.clone().sub(from), dist = dir.length();
   dir.divideScalar(dist || 1);
-  if (dist > 260) return;
+  if (dist > (f.air ? 380 : 260)) return;
   _a.set(K.oneSide ? -1 : 0, 0, K.oneSide ? 0 : -1).applyQuaternion(v.g.quaternion);
-  if (_a.angleTo(dir) > (K.oneSide ? .9 : .25) || terrainHit(from.x, from.y, from.z, at.x, at.y, at.z) <= 1) return;
+  if (_a.angleTo(dir) > (K.oneSide ? .9 : f.air ? .2 : .25) || terrainHit(from.x, from.y, from.z, at.x, at.y, at.z) <= 1) return;
   if (c.burst <= 0) { if (now < c.rest) return; c.burst = def.ms > 500 ? 1 : 6 + ((Math.random() * 8) | 0); }
   c.fired = now;
   if (--c.burst <= 0) c.rest = now + rnd(900, 2000);
   const miss = .018 + Math.min(.02, dist / 8000);
   dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
-  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0 });
+  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0, visualOnly: !!f.air });
   if (def.big) muzzleFlash(from, 1.1);
   playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });   // (somebody else's gun: heard only nearby)
-  if (f.bot) {
+  if (f.air) airHit(v, c, f.air, def, dist, now);
+  else if (f.bot) {
     if (Math.random() < .1) botHurts(f.bot, c.body, gun.id, def.dmg);
     if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);
   }
@@ -1680,6 +1728,7 @@ function crewDies(v, weaponId, by) {
 }
 function shotBot(v, amount, weaponId) {
   v.hp -= amount;
+  evade(v, camera.position, performance.now());
   if (v.hp <= 0) crewDies(v, weaponId);
 }
 function botKills(victim, killer, weaponId) {
@@ -1707,7 +1756,7 @@ function crewTarget(v, from, reach) {
   }
   return found.length ? { ...found[0], unseen: true } : null;                            // (nobody in sight: drive toward the nearest)
 }
-const targetPos = f => f.player ? new THREE.Vector3(camera.position.x, camera.position.y - .5, camera.position.z) : new THREE.Vector3(f.bot.x, (f.bot.y || 0) + 1.1, f.bot.z);
+const targetPos = f => f.air ? new THREE.Vector3(f.air.x, f.air.y + KINDS[f.air.kind].half[2] * .4, f.air.z) : f.player ? new THREE.Vector3(camera.position.x, camera.position.y - .5, camera.position.z) : new THREE.Vector3(f.bot.x, (f.bot.y || 0) + 1.1, f.bot.z);
 function crewShoot(v, c, now) {
   const f = c.aim;
   if (!f || f.unseen || (f.bot && f.bot.dead) || (f.player && isDead)) return;
@@ -1817,7 +1866,7 @@ function botCrews(dt, now) {
     if (now > c.think) {
       c.think = now + rnd(350, 600);
       const from = new THREE.Vector3(v.x, v.y + KINDS[v.kind].half[2] + .5, v.z);
-      c.aim = crewTarget(v, from, isPlane(v) ? 500 : flies(v) ? 260 : KINDS[v.kind].fixed ? 130 : 180);
+      c.aim = (hunts(v) && airTarget(v, c)) || crewTarget(v, from, isPlane(v) ? 500 : flies(v) ? 260 : KINDS[v.kind].fixed ? 130 : 180);
       if (c.aim && !c.aim.unseen && Math.hypot(targetPos(c.aim).x - v.x, targetPos(c.aim).z - v.z) > (flies(v) ? 130 : 100)) c.aim.unseen = true;
       // the other side of the fight: fighters on foot nearby wear it down, and one of them can finish it off
       let n = 0, one = null;
