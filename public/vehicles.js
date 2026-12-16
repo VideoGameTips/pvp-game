@@ -4,7 +4,9 @@
 (() => {
 'use strict';
 const JEEP_SIZE = 1.5;   // (next to a standing soldier the model at its own size read as a toy)
-const MAP = 'vastlands', PI = Math.PI, TAU = PI * 2, RESPAWN_MS = 25000;
+let MAP = 'vastlands';
+const PI = Math.PI, TAU = PI * 2, RESPAWN_MS = 25000;
+const mapFleets = new Map();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ── the stat tables ────────────────────────────────────────────────────
@@ -695,6 +697,20 @@ function detail(v, full) {
 }
 function camoUp(root, scheme) { root.traverse(o => { if (o.isMesh && o.material?.userData?.paint) o.material = camoMat(o.material, scheme); }); }
 function build() {
+  const customPads = MAP_GROUPS[MAP]?.userData.vehiclePads;
+  if (customPads) {
+    for (const [kind, x, z, yaw, y] of customPads(KINDS)) {
+      if (!KINDS[kind]) continue;
+      const { g, refs } = buildMesh(kind);
+      const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x, z, yaw, y }, pilotedBy: null, sentAt: 0, seen: 0 };
+      scene.add(g); fleet.push(v); home(v); v.pad = v.home;
+      v.scheme = v.i % CAMOS.length;
+      const coating = KINDS[kind].camo || CAMOS[v.scheme];
+      if (coating) camoUp(g, coating);
+    }
+    built = true;
+    return;
+  }
   const taken = [];
   // the flight line's places are spoken for before anything else looks for a parking spot
   for (const side of [1, -1]) for (const [kind, x, z] of AIR_PADS) taken.push({ x: side * x, z: side * z, r: Math.max(...KINDS[kind].half.slice(0, 2)) + 1.5 });
@@ -1544,6 +1560,16 @@ function prompt_(v) {
 
 // ── every frame ────────────────────────────────────────────────────────
 function tick(dt) {
+  const supported = activeMapName === 'vastlands' || !!MAP_GROUPS[activeMapName]?.userData.vehiclePads;
+  if (gameStarted && supported && activeMapName !== MAP) {
+    if (mine) leave();
+    chuteOff(); onMap = false; clearFx();
+    for (const v of fleet) { release(v); v.g.visible = false; collider(v); }
+    if (built) mapFleets.set(MAP, fleet);
+    MAP = activeMapName; fleet = mapFleets.get(MAP) || []; built = mapFleets.has(MAP);
+    treeGrid = null; treeCount = -1; wasCounting = false;
+    prompt_(null); hud(null);
+  }
   const here = gameStarted && activeMapName === MAP;
   if (here !== onMap) {
     onMap = here;
@@ -1606,6 +1632,11 @@ function unseen(x, y, z, close = 150) {
 // out of sight. With friends in the match the host picks the spot and tells the others.
 const decides = () => !(typeof mpMatch === 'function' && mpMatch()) || mpHost();
 function respawn(v) {
+  if (MAP_GROUPS[MAP]?.userData.vehiclePads) {
+    if (!unseen(v.pad.x, T(v.pad.x, v.pad.z) + 2, v.pad.z, 100)) return false;
+    if (fleet.some(f => f !== v && !f.dead && Math.hypot(f.x - v.pad.x, f.z - v.pad.z) < Math.max(...KINDS[v.kind].half.slice(0, 2)) + Math.max(...KINDS[f.kind].half.slice(0, 2)))) return false;
+    v.home = v.pad; home(v); send(v, false); return true;
+  }
   if (KINDS[v.kind].wings) return respawnPlane(v);
   const diedX = v.x, diedZ = v.z, pads = fleet.filter(f => (!jetKind(v.kind) || jetKind(f.kind)) && Math.abs(f.pad.x) < 450 && Math.abs(f.pad.z) < 470).map(f => f.pad);   // (near enough to the fight to be any use)
   let tries = 0;
