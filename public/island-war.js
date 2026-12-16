@@ -1,30 +1,48 @@
-// 🏝️ ISLAND WAR: King of the Hill across islands in the open ocean. A military base with a runway at each end, an airstrip
-// island on each side, a fort on the hill in the middle and outposts on the rest. Cross by plane, helicopter or hovercraft,
-// or wade (waist-deep and slow; nobody drowns, so nobody gets stuck). The map is the same turned half a circle.
+// 🏝️ ISLAND WAR: King of the Hill across islands in the open ocean. Two military bases with runways, two airstrip
+// islands and outposts, scattered at random round a fort on a hill in the middle. Cross by plane, helicopter or hovercraft,
+// or wade (waist-deep and slow; nobody drowns, so nobody gets stuck).
 (() => {
   'use strict';
   if (!window.PVP_CORE_KIT) return;
   const { map } = window.PVP_CORE_KIT;
   const ID = 'island_war', HX = 900, HZ = 920;          // the edge of the map (the planes turn back short of it)
-  const SPREAD = 1.65;                                   // how far apart the islands stand; everything on one moves with it
+  const SEED = 27;                                       // which random scatter of islands this is (the same for everybody, every match)
   const WATER = 1.1, FLAT = 3;                           // the sea's surface (its bed is at 0), and the height of the flat islands
   const DIRS = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 
   const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-  // ── the islands, laid out close together and then spread apart. Round ones have a radius and a hill; flat ones a half width, half depth and a runway ──
+  // ── the islands. PLAN is what is on each one and how big it is: round ones have a radius and a hill, flat ones a half width,
+  // half depth and a runway. The x, z here are only where things were drawn; where an island really stands is drawn by lot below ──
   const PLAN = [{ x: 0, z: 0, r: 100, h: 26 }];
   const both = o => PLAN.push(o, { ...o, x: -o.x, z: -o.z });
   both({ x: 0, z: -330, rx: 215, rz: 105 });             // the two bases
   both({ x: -270, z: 0, rx: 58, rz: 135 });              // the two airstrips
   for (const [x, z, r, h] of [[-140, -120, 45, 7], [140, -125, 50, 4], [60, -172, 26, 2], [-335, -200, 42, 8], [250, -172, 42, 5], [-158, 6, 30, 3], [-430, -350, 36, 10], [455, -70, 44, 12]]) both({ x, z, r, h });
-  const ISLES = PLAN.map(s => ({ ...s, x: s.x * SPREAD, z: s.z * SPREAD }));
+
+  // scatter them over the sea: biggest first, each somewhere with open water round it, the two bases well apart. The fort stays in the middle
+  function scatter(seed) {
+    const r = seeded(seed), done = [PLAN[0]], XMAX = 640, ZMAX = 690;
+    const half = s => (s.rx ? [s.rx + 10, s.rz + 10] : [s.r + 10, s.r + 10]);
+    for (const s of PLAN.slice(1)) {
+      const [w, d] = half(s);
+      let put = null;
+      for (let water = 90; !put && water >= 30; water -= 20) for (let k = 0; !put && k < 600; k++) {
+        const x = Math.round((r() * 2 - 1) * (XMAX - w)), z = Math.round((r() * 2 - 1) * (ZMAX - d));
+        const free = done.every(o => { const [u, v] = half(o); return Math.hypot(Math.max(0, Math.abs(x - o.x) - w - u), Math.max(0, Math.abs(z - o.z) - d - v)) >= water && !(s.rz === 105 && o.rz === 105 && Math.hypot(x - o.x, z - o.z) < 750); });
+        if (free) put = { ...s, x, z };
+      }
+      done.push(put || { ...s });
+    }
+    return done;
+  }
+  const ISLES = scatter(SEED);
   // where a spot in the plan ends up: it travels with the island it is on (or nearest to)
   function moved(x, z) {
-    const on = PLAN.find(s => (s.rx ? Math.sqrt(Math.sqrt(((x - s.x) / s.rx) ** 4 + ((z - s.z) / s.rz) ** 4)) <= 1.15 : Math.hypot(x - s.x, z - s.z) <= s.r + 14))
-      || PLAN.reduce((a, b) => (Math.hypot(x - b.x, z - b.z) < Math.hypot(x - a.x, z - a.z) ? b : a));
-    return [x + on.x * (SPREAD - 1), z + on.z * (SPREAD - 1)];
+    let i = PLAN.findIndex(s => (s.rx ? Math.sqrt(Math.sqrt(((x - s.x) / s.rx) ** 4 + ((z - s.z) / s.rz) ** 4)) <= 1.15 : Math.hypot(x - s.x, z - s.z) <= s.r + 14));
+    if (i < 0) i = PLAN.indexOf(PLAN.reduce((a, b) => (Math.hypot(x - b.x, z - b.z) < Math.hypot(x - a.x, z - a.z) ? b : a)));
+    return [x - PLAN[i].x + ISLES[i].x, z - PLAN[i].z + ISLES[i].z];
   }
 
   function height(x, z) {
@@ -113,12 +131,12 @@
     ['hover', 0, -106, 0], ['hover', 92, -125, PI / 2], ['hover', 36, -178, PI / 2], ['hover', -296, -196, -PI / 2], ['hover', -208, 30, -PI / 2],   // a boat off every island
   ];
   const PADS = [];
-  for (const [kind, px, pz, yaw] of BASE.concat(OUT)) { const [x, z] = moved(px, pz); PADS.push([kind, x, z, yaw], [kind, -x, -z, yaw + PI]); }
+  for (const [kind, x, z, yaw] of BASE.concat(OUT)) PADS.push([kind, ...moved(x, z), yaw], [kind, ...moved(-x, -z), yaw + PI]);   // (its twin goes where the twin island landed)
 
   map(ID, {
     name: 'Island War', big: true, spawn: 12, sky: 0x93d2f4, zen: 0x3d86d6, music: 'tropic', wall: 1200,
     outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [700, 3000], fx: [], snd: { wind: .12 },
-    desc: 'Island War: islands in the open ocean with two bases, airstrips, planes and hovercraft. King of the Hill only.',
+    desc: 'Island War: islands scattered over the open ocean, with two bases, airstrips, planes and hovercraft. King of the Hill only.',
     light: () => { mapAmbient.intensity = .6; mapSkyFill.intensity = .65; mapSkyFill.color.setHex(0xe4f4ff); mapSkyFill.groundColor.setHex(0x9a8a60); sun.intensity = 1.55; sun.color.setHex(0xfff2d0); },
     skin: g => { for (const o of g.children) if (o.isMesh && !o.userData.themeDecor && !o.isInstancedMesh) o.visible = false; },
     draw: K => {
@@ -283,7 +301,7 @@
   const g = MAP_GROUPS[ID];
   g.userData.viewFar = 3500; g.userData.viewNear = .12; g.userData.vast = true;
   g.userData.vehiclePads = kinds => PADS.filter(p => kinds[p[0]]).map(([kind, x, z, yaw]) => [kind, x, z, yaw]);   // (public/vehicles.js)
-  MAP_BOT_BOUNDS[ID] = { halfX: 610, halfZ: 680 };
+  MAP_BOT_BOUNDS[ID] = { halfX: 650, halfZ: 700 };
 
   // ── wading ──
   MAP_MECH[ID] = {
