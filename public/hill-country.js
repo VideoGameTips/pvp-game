@@ -114,22 +114,22 @@
         }
         L.roof.push([x, g + h + .2, z, w + .8, .35, d + .8]);
       };
-      for (let n = 0; n < 24; n++) {
+      for (let n = 0; n < 16; n++) {
         const at = room(26, 30); if (!at) continue;
         for (const [dx, dz] of [[-9, -6], [10, -2], [-2, 11]]) if (p() < .8) house(at[0] + dx, at[1] + dz, 7 + p() * 3, 7 + p() * 2);
         K.mark('Hamlet', at[0], at[1], height(at[0], at[1]));
       }
       // cover: broken walls, boulders and woods
-      for (let n = 0; n < 130; n++) { const at = room(7); if (at) solid('wall', at[0], at[1], 6 + p() * 7, 1.2, 1.3 + p() * .9, p() * PI); }
-      for (let n = 0; n < 380; n++) {
+      for (let n = 0; n < 70; n++) { const at = room(7); if (at) solid('wall', at[0], at[1], 6 + p() * 7, 1.2, 1.3 + p() * .9, p() * PI); }
+      for (let n = 0; n < 220; n++) {
         const at = room(4); if (!at) continue;
         const [x, z] = at, w = 1.8 + p() * 3.6, up = .9 + p() * p() * 2.4, turn = p() * PI;
         solid(null, x, z, w * .85, w * .85, up, turn);
         L.rock.push([x, height(x, z) + up * .3, z, w * .62, up * .75, w * .62, turn]);
       }
-      for (let n = 0; n < 90; n++) {
+      for (let n = 0; n < 60; n++) {
         const at = room(18); if (!at) continue;
-        for (let k = 0; k < 8; k++) {
+        for (let k = 0; k < 6; k++) {
           const a = p() * 2 * PI, far = Math.sqrt(p()) * 16, x = at[0] + Math.cos(a) * far, z = at[1] + Math.sin(a) * far, y = height(x, z), h = 6 + p() * 6;
           solid(null, x, z, .8, .8, h * .8);
           L.trunk.push([x, y + h * .15, z, 1.3, h * .35, 1.3]);
