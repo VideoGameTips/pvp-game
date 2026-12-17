@@ -1748,6 +1748,7 @@ const GAME_MODE_CONFIGS = {
   'koth':       { type: 'br',         allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440 },   // 100 fighters across Vastlands' middle valley
   'koth_volcano': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'volcano_isle' },   // rising lava (public/volcano-isle.js)
   'koth_islands': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'island_war' },   // islands, planes, bases (public/island-war.js)
+  'koth_hills':   { type: 'br',         allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'hill_country' },   // Vastlands 2 (public/hill-country.js)
   // 🎮 ARCADE MODES — fast & gimmicky FFA variants
   'gungame':    { type: 'arcade', subtype: 'gungame',  allies: 0, enemies: 7, timeLimit: 300, arcade: true },
   'oitc':       { type: 'arcade', subtype: 'oitc',     allies: 0, enemies: 5, timeLimit: 240, arcade: true }, // One in the Chamber
@@ -6987,7 +6988,7 @@ const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colos
 const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps, filled by public/grid-pack.js
 function mapPoolForMode(modeId) {
   // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
-  const koth = m => m === 'vastlands' || m === 'volcano_isle' || m === 'island_war';                    // far too big for a team fight: King of the Hill's alone
+  const koth = m => m === 'vastlands' || m === 'volcano_isle' || m === 'island_war' || m === 'hill_country';                    // far too big for a team fight: King of the Hill's alone
   const big = BIG_NEW_MAP_IDS.filter(m => MAP_GROUPS[m] && !koth(m));
   if (modeId === '10v10' && big.length) return big;
   const rest = NEW_MAP_IDS.filter(m => !BIG_NEW_MAP_IDS.includes(m) && !FIVE_NEW_MAP_IDS.includes(m) && !koth(m));
