@@ -3,6 +3,11 @@
 #lobby-bar[hidden] { display: none; }
 #lobby-bar button { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 150px; min-height: 52px; padding: 8px 16px; background: #0d1420e6; color: #eef4ff; border: 2px solid #5b83c4; border-radius: 8px; font: 700 14px/1 system-ui, sans-serif; letter-spacing: 2px; cursor: pointer; box-shadow: 0 3px 14px #0008; touch-action: manipulation; }
 #lobby-bar button:hover, #lobby-bar button:focus-visible { background: #1b2b47; border-color: #8fb6ff; }
+#lobby-bar button { white-space: nowrap; }
+#lobby-bar #lobby-sushi-btn { min-width: 0; border-color: #ff7a59; background: #241610e6; }
+#lobby-bar #lobby-sushi-btn kbd { background: #ff7a59; }
+body.touch-ui #lobby-bar #lobby-sushi-btn { min-width: 48px; }
+body.touch-ui #lobby-bar #lobby-sushi-btn span { display: none; }
 #lobby-bar kbd { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: #5b83c4; color: #0d1420; font: 700 12px/1 system-ui, sans-serif; letter-spacing: 0; }
 /* Phones: JUMP and SLIDE are bottom right, so the bar sits a little left of centre; held upright it goes above them. */
 body.touch-ui #lobby-bar { left: calc(50% - 38px); gap: 5px; bottom: max(8px, env(safe-area-inset-bottom)); }

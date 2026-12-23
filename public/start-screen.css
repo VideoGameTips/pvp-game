@@ -1,0 +1,95 @@
+/* The first screen: a picture from a real match, the title, and one card with the one thing to do next.
+   Type, colours and buttons are those of sushigamelab.com, so the step from the site into the game is a small one. */
+#overlay {
+  position: fixed; inset: 0; z-index: 100; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start;
+  justify-content: flex-start; justify-content: safe center; overflow-y: auto;
+  padding: calc(var(--sushi-bar, 0px) + 22px) max(20px, env(safe-area-inset-right)) 22px max(clamp(20px, 9vw, 170px), env(safe-area-inset-left));
+  color: #f4eee4; text-align: left; font: 500 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(90deg, rgba(16, 11, 10, .9), rgba(16, 11, 10, .62) 38%, rgba(16, 11, 10, .06) 72%), url(start-screen.webp) 50% 60% / cover #1a100d;
+}
+#overlay > * { flex-shrink: 0; }
+#overlay h1 { margin: 0; color: #fff; font: 900 clamp(46px, 6.6vw, 84px)/1 "Arial Black", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: -.01em; text-shadow: 0 .055em 0 #c2371f, 0 .25em .5em rgba(0, 0, 0, .55); }
+#overlay p { margin: 0; }
+#overlay #tagline { margin-top: 12px; color: #f0e2d6; font-size: 16px; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+#online-count { min-height: 20px; margin-top: 3px; color: #8fe3ae; font-size: 13px; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+
+#start-card { display: grid; gap: 11px; box-sizing: border-box; width: min(360px, 100%); margin-top: 18px; padding: 18px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 18px; background: rgba(24, 18, 16, .88); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+#overlay input { box-sizing: border-box; width: 100%; height: 50px; margin: 0; padding: 0 15px; border: 1px solid #4a3f36; border-radius: 13px; background: #100e0c; color: #f4eee4; font: 500 16px/1.2 inherit; font-family: inherit; text-align: left; }
+#overlay input:focus { border-color: #ff7a59; outline: 0; box-shadow: 0 0 0 3px rgba(255, 122, 89, .16); }
+#overlay input::placeholder { color: #8c8073; }
+#overlay button { margin: 0; border: 0; border-radius: 13px; cursor: pointer; font-family: inherit; letter-spacing: 0; touch-action: manipulation; }
+#overlay button:focus-visible { outline: 2px solid #ff7a59; outline-offset: 2px; }
+#overlay button:disabled { opacity: .6; cursor: progress; }
+#overlay #play-btn, #overlay #sushi-main { min-height: 54px; padding: 8px 16px; background: linear-gradient(135deg, #ff9b74, #ff7a59); color: #1b100c; font-size: 19px; font-weight: 800; }
+#overlay #play-btn:hover, #overlay #sushi-main:hover { filter: brightness(1.07); }
+#overlay #sushi-enter { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border: 1px solid #4a3f36; background: #2a231e; color: #f4eee4; font-size: 15px; font-weight: 700; }
+#overlay #sushi-enter:hover { border-color: #ff7a59; }
+#overlay #sushi-enter img { width: 26px; height: 26px; }
+#overlay #sushi-why { margin: -4px 0 0; color: #b9ad9e; font-size: 13px; text-align: center; }
+#overlay #login-toggle, #overlay #sushi-other { min-height: 40px; background: none; color: #d8cabb; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: .22em; text-decoration-color: #7d6f62; }
+#overlay #sushi-back { justify-self: start; min-height: 30px; margin: -4px 0 -4px -2px; background: none; color: #d8cabb; font-size: 14.5px; font-weight: 600; }
+#overlay #sushi-back:hover { color: #fff; }
+#overlay #login-toggle:hover, #overlay #sushi-other:hover { color: #fff; text-decoration-color: currentColor; }
+#login-box { display: grid; gap: 8px; }
+#login-box[hidden], #start-card [hidden] { display: none !important; }
+#overlay #pass-hint { color: #a99c8d; font-size: 12.5px; line-height: 1.5; }
+#auth-status { font-size: 13.5px; line-height: 1.45; }
+#auth-status:empty { display: none; }
+
+/* Signed in on the site: this instead of the form. */
+#sushi-card { display: none; gap: 13px; }
+#overlay #sushi-ask { color: #fff; font-size: 21px; line-height: 1.3; font-weight: 800; }
+#overlay #sushi-ask:empty, #overlay #sushi-text:empty { display: none; }
+#sushi-who { display: flex; align-items: center; gap: 13px; min-width: 0; }
+#sushi-who:has(#sushi-name:empty) { display: none; }
+#sushi-face { flex: none; display: grid; place-items: center; width: 54px; height: 54px; }
+#sushi-face:empty { display: none; }
+#sushi-face svg { width: 100%; height: 100%; }
+#sushi-face b { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 14px; background: #ffc861; color: #3a2600; font-size: 20px; font-weight: 800; }
+#sushi-who > div { min-width: 0; }
+#sushi-name { display: block; overflow-wrap: anywhere; color: #fff; font-size: 19px; line-height: 1.3; font-weight: 800; }
+#sushi-sub { display: block; color: #9fe0bd; font-size: 13.5px; font-weight: 600; }
+#overlay #sushi-text { color: #d8cabb; font-size: 14.5px; }
+#sushi-main:empty, #sushi-other:empty { display: none; }
+#overlay[data-step="card"] #sushi-card, .sushi-in #overlay:not([data-step]) #sushi-card { display: grid; }
+#overlay[data-step="card"] #start-card > :not(#sushi-card):not(#auth-status), .sushi-in #overlay:not([data-step]) #start-card > :not(#sushi-card):not(#auth-status) { display: none; }
+
+#overlay #stealth-login-btn { min-height: 42px; margin-top: 14px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 99px; background: rgba(24, 18, 16, .72); color: #e9ddd0; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+#overlay #stealth-login-btn:hover { border-color: #ff7a59; color: #fff; }
+#overlay #welcome-back { margin-top: 10px; font-size: 13px; }
+#overlay[data-step="card"] #welcome-back { display: none !important; }
+
+/* EN / 中文 (#16): only where the site's bar is not there to do it. The same data-lang buttons also live in ⚙ settings. */
+#lang-switch { position: absolute; top: 12px; right: 12px; display: flex; overflow: hidden; border: 1px solid #4a3f36; border-radius: 99px; background: rgba(24, 18, 16, .8); }
+#overlay #lang-switch button { min-width: 52px; min-height: 40px; padding: 0 14px; border-radius: 0; background: none; color: #b9ad9e; font-size: 13px; font-weight: 600; }
+#overlay #lang-switch button[aria-pressed="true"] { background: #ff7a59; color: #1b100c; }
+.on-sushi #lang-switch { display: none; }
+
+/* A phone held upright: the fight on top, the card under it. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #overlay { align-items: stretch; justify-content: flex-start; padding: calc(var(--sushi-bar, 0px) + 26px) 16px 24px;
+    background: linear-gradient(rgba(16, 11, 10, .82), rgba(16, 11, 10, .55) 20vh, rgba(16, 11, 10, .05) 30vh, #1a100d 60vh), url(start-screen.webp) 57% 0 / auto 62vh no-repeat #1a100d; }
+  #overlay h1 { font-size: clamp(44px, 15vw, 64px); }
+  #start-card { width: 100%; margin-top: auto; }
+  #overlay #stealth-login-btn { align-self: center; }
+  #overlay #welcome-back { text-align: center; }
+}
+/* A phone on its side: title left, card right, all of it on the screen. */
+@media (max-height: 480px) and (orientation: landscape) {
+  #overlay { display: grid; grid-template-columns: minmax(0, 1fr) min(340px, 50%); grid-template-rows: 1fr auto auto auto 1fr; align-items: start; gap: 0 22px; padding: calc(var(--sushi-bar, 0px) + 10px) max(16px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); }
+  #overlay h1 { grid-row: 2; font-size: clamp(34px, 7vw, 54px); }
+  #overlay #tagline { grid-row: 3; margin-top: 8px; font-size: 14px; }
+  #online-count { grid-row: 4; }
+  #start-card { grid-column: 2; grid-row: 1 / 6; align-self: center; margin: 0; padding: 13px; gap: 8px; }
+  #overlay input { height: 44px; }
+  #overlay #play-btn, #overlay #sushi-main { min-height: 46px; font-size: 17px; }
+  #overlay #sushi-enter { min-height: 42px; }
+  #overlay #sushi-why { display: none; }
+  #overlay #stealth-login-btn { grid-column: 1; grid-row: 5; justify-self: start; min-height: 38px; margin-top: 10px; }
+  #overlay #welcome-back { grid-column: 1; grid-row: 1; margin: 0; }
+}
+
+/* The end of a match, on the site's rankings (sushi-login.js). The card is the site's; here is only its place. */
+#match-over-sushi { width: min(430px, 100%); font: 500 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif; color: #a99c8d; }
+#match-over-sushi:empty { display: none; }
+@media (max-height: 480px) { #match-over-sushi { position: absolute; top: 8px; right: max(8px, env(safe-area-inset-right)); width: min(310px, 36vw); } }

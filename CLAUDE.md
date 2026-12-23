@@ -51,12 +51,17 @@ built with `./tools/build-itch.sh`.
    `I18N.exact()` or lives under `data-no-i18n`. Weapon/skin/map/character names
    stay untranslated on purpose.
 
-9. **Sushi ID (`sushi-login.js`, `public/sushi-login.js`).** Somebody signed in on sushigamelab.com gets into the game
-   without a nickname or password. `POST /auth/sushi` asks the site's account service (`SUSHI_ID_URL`, default
-   `http://127.0.0.1:3030`) who the `sgl_session` cookie belongs to and keeps only the anonymous id (`users[name].sushiId`).
-   The client then sends a random key where the password goes, so every `checkPassword()` caller just works. Old accounts and
-   passwords are untouched. Account service down, itch.io, `file://`: the login screen works as before. Test:
-   `node tools/verify-sushi-login.js`.
+9. **On sushigamelab.com this game wears the site's bar** (back to the site, rankings, 中文/EN, account). The bar is the
+   site's file `/sushi.js`; its rules for every game are in `docs/game-standard.md` of the sushigamelab repo.
+   `public/sushi-site.js` brings it in, only under `/pvp/`: on itch and on localhost:3001 nothing of this exists, so guard
+   every use (`window.Sushi?.…`). In the game the bar is put away; 4 in the lobby and a row in ⚙ bring it back. The language is
+   the site's, both ways. `window.PVP_SUSHI.matchStart / matchOver` (`public/sushi-login.js`) send wins and kills to the
+   site's rankings: a new mode against hordes belongs in `HORDES` there (its kills do not count), practice in `PRACTICE`.
+   **Signed in over there = signed in here**, no nickname, no password. `POST /auth/sushi` (`sushi-login.js`) asks the
+   site's account service (`SUSHI_ID_URL`, default `http://127.0.0.1:3030`) who the `sgl_session` cookie belongs to and
+   keeps only the anonymous id (`users[name].sushiId`). The first time the player is asked whether the save in this browser
+   is theirs. After that the account opens with a key (`sushi_…`) in the place of the password. Check with
+   `node tools/verify-sushi-login.js`. The look of the first screen is all in `public/start-screen.css`.
 
 ## Run / preview
 

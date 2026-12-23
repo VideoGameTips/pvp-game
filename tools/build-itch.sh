@@ -84,7 +84,8 @@ FILES+=(rank-core.js ranked.js)
 FILES+=(raven-textures.js pixel-textures.js arena-character-textures.js)
 FILES+=(match-mvp.js match-mvp.css)
 FILES+=(damage-symbols.js damage-symbols.css)
-FILES+=(sushi-login.js)   # Sushi ID on the login screen (does nothing on itch, but index.html loads it)
+FILES+=(start-screen.css start-screen.webp)   # the first screen
+FILES+=(sushi-site.js sushi-login.js)   # the bar and the Sushi ID of sushigamelab.com (they do nothing on itch, but index.html loads them)
 FILES+=(wrap-box.js lobby-menu.js lobby-menu.css flame-rules.js flame-effects.js blackout-collection.js blackout-collection.css chronos-engine.js clockwork-requiem.js arsenal-remodels.js combat-visuals.js nightmare-ai.js collection-wraps.js impossible-skins.js impossible-round4.js impossible-round5.js hungry-garden.js)
 
 echo "==> staging"

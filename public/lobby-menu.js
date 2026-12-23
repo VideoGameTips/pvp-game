@@ -63,12 +63,19 @@
     weapons() { closeBackpack(); closeOtherDialogs(); showLoadoutScreen('swap'); },
     backpack() { closeOtherDialogs('backpack-panel'); showBackpack(); },
     settings() { closeBackpack(); openSettingsHub(); },
+    sushi() { closeBackpack(); window.Sushi?.toggle(); },          // on sushigamelab.com: back to the site, rankings, language, account
   };
   function buildBar() {
     bar = document.createElement('nav');
     bar.id = 'lobby-bar';
     bar.setAttribute('aria-label', 'Lobby menu');
     bar.append(button('WEAPONS', '1', open.weapons), button('BACKPACK', '2', open.backpack), button('SETTINGS', '3', open.settings));
+    if (window.Sushi) {
+      const b = button('SUSHI', '4', open.sushi);
+      b.id = 'lobby-sushi-btn';
+      b.insertAdjacentHTML('beforeend', '<img src="/logo.svg" alt="" width="26" height="26">');
+      bar.append(b);
+    }
     document.body.appendChild(bar);
   }
   function tick() {
@@ -84,7 +91,7 @@
   // 1 / 2 / 3. Returns true if the key was the lobby's (the weapon slots must not also act on it).
   function key(code) {
     if (!unarmed()) return false;
-    const name = { Digit1: 'weapons', Digit2: 'backpack', Digit3: 'settings' }[code];
+    const name = { Digit1: 'weapons', Digit2: 'backpack', Digit3: 'settings', Digit4: window.Sushi ? 'sushi' : undefined }[code];
     if (name && !isLoadoutOpen() && !window.PVP_LOBBY_CASE?.active && document.activeElement?.tagName !== 'INPUT') {
       releasePointer();
       open[name]();

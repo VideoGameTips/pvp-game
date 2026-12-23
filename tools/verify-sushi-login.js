@@ -46,7 +46,7 @@ const disk = () => JSON.parse(fs.readFileSync(path.join(DATA, 'users.json'), 'ut
   const before = disk().Trash123;
   // the first visit only asks
   let r = await post('/auth/sushi', { saved: old }, 'a');
-  assert.deepEqual([r.ok, r.signedIn, r.offer, r.displayName], [false, true, 'Trash123', 'Flying Whale 21746']);
+  assert.deepEqual([r.ok, r.signedIn, r.offer, r.displayName], [false, true, { username: 'Trash123', level: 1 }, 'Flying Whale 21746']);
   assert.equal((await post('/auth/sushi', { saved: { ...old, password: 'wrong-password' } }, 'a')).offer, null);
   assert.equal(disk().Trash123.sushiId, undefined);
   for (const link of [{ ...old, password: 'wrong-password' }, { username: 'Trash123', password: 'test-admin-pass' }, { username: '__proto__', password: 'x' }, { username: ['Trash123'], password: old.password }, 'Trash123', {}])

@@ -93391,6 +93391,7 @@ function initMatch() {
     startedAt: Date.now(),                 // (the match analysis: how long it ran)
     stats: newMatchStats(),                // shots, hits, headshots, damage, kills, per weapon
   };
+  window.PVP_SUSHI?.matchStart(match);
   // Init lives for BR mode
   if (cfg.type === 'br') {
     const livesEach = cfg.livesPerPlayer || 3;
@@ -103458,6 +103459,7 @@ function openSettingsHub() {
     <button id="settings-hitmarker" style="display:block;width:100%;margin:8px 0;padding:12px;background:#2a2410;color:#ffd866;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">💥 HITMARKER</button>
     <button id="settings-shoot-fx" style="display:block;width:100%;margin:8px 0;padding:12px;background:#2a1a3a;color:#cc99ff;border:1px solid #aa77ff;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🔊 SHOOT FX</button>
     <button id="settings-aim-assist" style="display:block;width:100%;margin:8px 0;padding:12px;background:#3a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🎯 AIM ASSIST</button>
+    ${window.Sushi ? `<button id="settings-sushi" style="display:block;width:100%;min-height:48px;margin-top:14px;background:#2a1a14;color:#ffb29d;border:1px solid #ff7a59;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:1px;">BACK TO SUSHI GAMES, RANKINGS, ACCOUNT</button>` : ''}
     ${inLobby && currentUser ? `<button id="settings-logout" style="display:block;width:100%;min-height:48px;margin-top:14px;background:transparent;color:#ffb3a8;border:1px solid #7a3a34;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:2px;">🚪 LOG OUT</button>` : ''}
     ${inLiveMatch() ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid #276b55;">
       <button id="settings-leave-mode" style="min-height:48px;background:transparent;color:#ffb3a8;border:1px solid #7a3a34;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:1px;border-radius:6px;">🔁 CHANGE MODE</button>
@@ -103465,6 +103467,7 @@ function openSettingsHub() {
     </div>` : ''}
   `;
   document.getElementById('settings-hub-close').addEventListener('click', () => panel.style.display = 'none');
+  document.getElementById('settings-sushi')?.addEventListener('click', () => { panel.style.display = 'none'; window.Sushi.toggle(true); });
   const _lo = document.getElementById('settings-logout');
   if (_lo) _lo.addEventListener('click', logOut);   // Lobby 13 had no way out but ⋯ MORE, three levels down (#39)
   panel.querySelectorAll('[data-settings-toggle]').forEach(btn => {
@@ -104099,6 +104102,7 @@ function applyProgress(u, r) {
 }
 async function awardMatchCredits(kills, won, draw) {
   window.PVP_PLAYER_RECORD?.result(match, won, draw);
+  window.PVP_SUSHI?.matchOver(match, kills);
   if (!currentUser || currentUser.isAdmin) return;
   try {
     const r = await authRequest('/shop/award', { username: currentUser.username, password: currentUser.password, kills, won: !!won, draw: !!draw });

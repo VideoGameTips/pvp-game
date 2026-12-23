@@ -123,7 +123,7 @@
     'Free 3D arena shooter · no download': '免费 3D 竞技射击 · 免下载',
     'Nickname': '昵称',
     'Password': '密码',
-    'Have an account? Log in to keep your progress ▾': '已有账号？登录以保存进度 ▾',
+    'I have a password for this game ▾': '我有这个游戏的密码 ▾',
     "Pick a throwaway password — it only saves your shop progress. Don't reuse one from anywhere else.": '随便起一个密码就行——它只用来保存商店进度。别用你在别处用过的密码。',
     'PLAY': '开始游戏',
     '⬇️ DOWNLOAD ZIP': '⬇️ 下载离线版（ZIP）',
@@ -141,15 +141,24 @@
     'Welcome back, {name} · {n} admin items unlocked': '欢迎回来，{name} · 已解锁 {n} 个管理员物品',
     'Login failed': '登录失败',
     'Sign in with Sushi ID': '用寿司账号登录',
-    'You are signed in with your Sushi ID.': '你已经用寿司账号登录了。',
-    'Hi, {name}! You are signed in with your Sushi ID.': '你好，{name}！你已经用寿司账号登录了。',
-    'Hi, {name}! Keep playing as {account}? Your Sushi ID will open it from now on.': '你好，{name}！要继续用 {account} 玩吗？以后用寿司账号就能直接进。',
-    'PLAY AS {account}': '用 {account} 继续玩',
-    'Start a new account': '开一个新存档',
-    'I already have a PVP account': '我有 PVP 的老账号',
+    'Keeps your level and skins, on every computer.': '等级和皮肤都存着，换台电脑也在。',
+    'Opening the arena…': '竞技场马上就好…',
+    'Signed in': '已经登录',
+    'Level {n} · saved in this browser': '{n} 级 · 存在这个浏览器里',
+    '‹ Back': '‹ 返回',
+    'Is this save yours?': '这是你的存档吗？',
+    'If it is, you get into it by yourself from now on.': '是的话，以后打开就自动进这个存档。',
+    'Yes, play on': '是我的，接着玩',
+    'No, start a new one': '不是，开一个新的',
     'Use another account': '换一个账号',
-    'Log in once with your PVP account. After that your Sushi ID opens it.': '用 PVP 老账号登录一次，以后用寿司账号就能直接进。',
+    'I played here before, with a password': '我以前用密码玩过',
+    'Sign in once with that nickname and password. From then on you get in by yourself.': '用那个昵称和密码登录一次，以后就自动进。',
+    'You are signed out on sushigamelab.com. Sign in again.': '寿司网站那边已经退出了，请重新登录。',
     'That account cannot be connected. Check the password, or it already belongs to another Sushi ID.': '这个账号连不上。看看密码对不对，或者它已经连着别的寿司账号了。',
+    'Admins are not on the rankings.': '管理员的成绩不上榜。',
+    'PVP ARENA': '竞技场',
+    'SUSHI': '寿司',
+    'BACK TO SUSHI GAMES, RANKINGS, ACCOUNT': '回寿司游戏 · 排行榜 · 账号',
     'You are signed in with your Sushi ID. Change its password on sushigamelab.com.': '你是用寿司账号登录的，要改密码请到 sushigamelab.com。',
     'cannot reach server — is it running on port 3001?': '连不上服务器——它在 3001 端口运行了吗？',
     'cannot reach the server right now — check your connection and try again': '暂时连不上服务器——检查一下网络再试',
@@ -1183,6 +1192,8 @@
   // ── engine ───────────────────────────────────────────────────────────────
   const STORE = 'pvp_lang';
   function detect() {
+    const site = window.Sushi?.lang || window.PVP_SITE_LANG;      // on sushigamelab.com: the one language of the whole site (sushi-site.js)
+    if (site === 'en' || site === 'zh') return site;
     try { const s = localStorage.getItem(STORE); if (s === 'en' || s === 'zh') return s; } catch (e) {}
     const langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
     return langs.some(l => /^zh\b/i.test(l)) ? 'zh' : 'en';

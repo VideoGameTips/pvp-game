@@ -15,6 +15,8 @@
   <meta property="og:description" content="Free 3D multiplayer FPS in the browser. Guns, melee, a shop and room chat — no download." />
   <meta property="og:url" content="https://sushigamelab.com/pvp/" />
   <meta property="og:image" content="https://sushigamelab.com/og-cover.png" />
+  <script src="sushi-site.js"></script>   <!-- the bar of sushigamelab.com, there only -->
+  <link rel="stylesheet" href="start-screen.css" />
   <link rel="stylesheet" href="underworld.css" />
   <link rel="stylesheet" href="backrooms.css" />
   <link rel="stylesheet" href="match-mvp.css?v=2" />
@@ -193,50 +195,7 @@
 
     /* Full-screen overlays below use `safe center`: centred when they fit, start at the top and
        scroll when they don't (a phone in landscape with its browser bars is ~300px tall). */
-    #overlay {
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.92); display: flex; align-items: center;
-      justify-content: flex-start; justify-content: safe center; overflow-y: auto;
-      flex-direction: column; z-index: 100; color: #fff; padding: 16px; box-sizing: border-box; text-align: center;
-    }
-    #overlay > * { flex-shrink: 0; }
-    #overlay h1 { font-size: clamp(34px, 12vw, 48px); letter-spacing: 4px; color: #e74c3c; margin-bottom: 8px; }
-    #overlay p  { color: #888; margin-bottom: 32px; font-size: 14px; }
-    #overlay input {
-      background: #111; border: 1px solid #444; color: #fff; padding: 10px 20px;
-      font-size: 16px; border-radius: 4px; margin-bottom: 16px; width: 240px; text-align: center;
-    }
-    #overlay button {
-      background: #e74c3c; color: #fff; border: none; padding: 12px 40px;
-      font-size: 18px; border-radius: 4px; cursor: pointer; letter-spacing: 2px;
-    }
-    #overlay button:hover { background: #c0392b; }
-    /* EN / 中文 (#16) — the same data-lang buttons also live in ⚙ settings */
-    #lang-switch { position: absolute; top: 12px; right: 12px; display: flex; border: 1px solid #444; border-radius: 6px; overflow: hidden; }
-    #overlay #lang-switch button {
-      background: transparent; color: #999; border: 0; padding: 0 14px; min-height: 40px; min-width: 52px;
-      font-size: 13px; letter-spacing: 1px; font-family: inherit; border-radius: 0;
-    }
-    #overlay #lang-switch button[aria-pressed="true"] { background: #e74c3c; color: #fff; }
-    #online-count { color: #6fcf8a; font-size: 12px; letter-spacing: 1px; min-height: 16px; margin: -18px 0 18px; }
-    #overlay #login-toggle {
-      background: transparent; color: #8fb4d8; padding: 0 12px; min-height: 44px; margin: -8px 0 4px;
-      font-size: 12px; letter-spacing: 0; font-family: inherit;
-    }
-    #overlay #login-toggle:hover { background: transparent; color: #cfe3f7; }
-    #login-box { display: flex; flex-direction: column; align-items: center; }
-    #login-box[hidden] { display: none; }
-    #sushi-card { display: flex; flex-direction: column; align-items: center; max-width: min(420px, 90vw); }
-    #sushi-card[hidden], #sushi-enter[hidden] { display: none; }
-    #overlay #sushi-text { color: #dfe7ee; font-size: 14px; line-height: 1.6; text-align: center; margin: 0 0 16px; overflow-wrap: anywhere; }
-    #overlay #sushi-other, #overlay #sushi-enter {
-      background: transparent; color: #8fb4d8; padding: 0 12px; min-height: 44px; margin: 6px 0;
-      font-size: 13px; letter-spacing: 0; font-family: inherit;
-    }
-    #overlay #sushi-other:hover, #overlay #sushi-enter:hover { background: transparent; color: #cfe3f7; }
-    body.sushi-choice #name-input, body.sushi-choice #login-toggle, body.sushi-choice #login-box,
-    body.sushi-choice #play-btn, body.sushi-choice #welcome-back { display: none !important; }
-    #overlay #pass-hint { color: #8a8a8a; font-size: 11px; line-height: 1.5; max-width: 260px; margin: -8px 0 10px; text-align: center; }
+    /* The first screen (#overlay) has a file of its own: start-screen.css */
     /* Nothing of the game shows through behind the login screen (#11). */
     body.login-open #hud, body.login-open #mobile-controls, body.login-open #fps-counter { visibility: hidden; }
 
@@ -1176,23 +1135,29 @@
     <h1>PVP ARENA</h1>
     <p id="tagline">Free 3D arena shooter · no download</p>
     <div id="online-count"></div>
-    <!-- Signed in on sushigamelab.com (sushi-login.js): this card instead of the nickname and password. -->
-    <div id="sushi-card" hidden>
-      <p id="sushi-text"></p>
-      <button id="sushi-main" type="button"></button>
-      <button id="sushi-other" type="button"></button>
+    <div id="start-card">
+      <!-- Signed in on sushigamelab.com (sushi-login.js): this instead of the form below. -->
+      <div id="sushi-card">
+        <p id="sushi-ask"></p>
+        <div id="sushi-who"><span id="sushi-face" data-no-i18n></span><div><b id="sushi-name" data-no-i18n></b><span id="sushi-sub"></span></div></div>
+        <p id="sushi-text">Opening the arena…</p>
+        <button id="sushi-main" type="button"></button>
+        <button id="sushi-other" type="button"></button>
+      </div>
+      <button id="sushi-back" type="button" hidden>‹ Back</button>
+      <input id="name-input" maxlength="16" placeholder="Nickname" autocomplete="nickname" enterkeyhint="go" />
+      <div id="login-box" hidden>
+        <input id="pass-input" maxlength="32" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go" />
+        <p id="pass-hint">Pick a throwaway password — it only saves your shop progress. Don't reuse one from anywhere else.</p>
+      </div>
+      <div id="auth-status"></div>
+      <button id="play-btn">PLAY</button>
+      <button id="sushi-enter" type="button" hidden>Sign in with Sushi ID</button>
+      <p id="sushi-why" hidden>Keeps your level and skins, on every computer.</p>
+      <button id="login-toggle" type="button" aria-expanded="false" aria-controls="login-box">I have a password for this game ▾</button>
     </div>
-    <input id="name-input" maxlength="16" placeholder="Nickname" autocomplete="nickname" enterkeyhint="go" />
-    <button id="login-toggle" type="button" aria-expanded="false" aria-controls="login-box">Have an account? Log in to keep your progress ▾</button>
-    <div id="login-box" hidden>
-      <input id="pass-input" maxlength="32" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go" />
-      <p id="pass-hint">Pick a throwaway password — it only saves your shop progress. Don't reuse one from anywhere else.</p>
-    </div>
-    <div id="auth-status" style="color:#ccc;font-size:12px;margin:6px 0;min-height:14px;"></div>
-    <button id="play-btn">PLAY</button>
-    <button id="sushi-enter" type="button" hidden>Sign in with Sushi ID</button>
     <button id="stealth-login-btn" class="st-login">STEALTH COLLECTION</button>
-    <div id="welcome-back" style="color:#88ccff;font-size:11px;margin-top:8px;display:none;letter-spacing:1px;"></div>
+    <div id="welcome-back" style="color:#88ccff;display:none;"></div>
   </div>
 
   <!-- The mode screen starts at the top: its bar is sticky and the page is about one phone screen tall
@@ -1568,6 +1533,7 @@
       </dl>
     </section>
     <div id="match-over-stats"></div>
+    <div id="match-over-sushi"></div>   <!-- on sushigamelab.com: this match on the site's rankings (sushi-login.js) -->
     <!-- Wired in game.js (click + touchstart): an onclick here never fires on a phone mid-match. -->
     <div id="match-over-actions">
       <button id="play-again-btn">PLAY AGAIN<span id="play-again-sub"></span></button>
@@ -1703,8 +1669,8 @@
   <script src="blackout-collection.js?v=1"></script>
   <script src="collection-wraps.js?v=prestige-1"></script>
   <script src="wrap-box.js?v=1"></script>
-  <link rel="stylesheet" href="lobby-menu.css?v=1" />
-  <script src="lobby-menu.js?v=1"></script>
+  <link rel="stylesheet" href="lobby-menu.css?v=2" />
+  <script src="lobby-menu.js?v=2"></script>
   <script src="impossible-round4.js?v=1"></script>
   <script src="impossible-round5.js?v=2"></script>
   <script src="hungry-garden.js?v=3"></script>

@@ -1975,7 +1975,7 @@ app.post('/auth/sushi', async (req, res) => {
     if (!username) return res.status(503).json({ error: 'Login failed' });
     users[username] = { ...newRecord(), sushiId: user.id };
   }
-  if (!username) return res.json({ ok: false, up, signedIn: true, displayName: user.displayName, offer: canLink(saved) ? saved.username : null });
+  if (!username) return res.json({ ok: false, up, signedIn: true, displayName: user.displayName, offer: canLink(saved) ? { username: saved.username, level: levelProgressOf(users[saved.username]).level } : null });
   const key = SUSHI.newKey(users[username]);
   res.json({ ...signedIn(username, users[username]), key, linked });      // (signedIn() saves)
 });
