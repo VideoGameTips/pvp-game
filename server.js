@@ -1374,11 +1374,12 @@ app.post('/shop/award', (req, res) => {
   // SERVER saw end, the way the FFA Legend check already does) but no real match
   // ends twice in 25 seconds, and it takes the exploit from unbounded to a trickle.
   const nowMs = Date.now();
-  const last = _lastAward.get(u.username) || 0;
+  const name = req.body.username;      // the account itself does not know its name: with u.username all players shared one pause
+  const last = _lastAward.get(name) || 0;
   if (nowMs - last < AWARD_COOLDOWN_MS) {
-    return res.json({ ok: true, amount: 0, credits: u.credits, chestDrops: { common: 0, rare: 0 }, throttled: true, ...levelProgressOf(u) });
+    return res.json({ ok: true, awarded: 0, credits: u.credits, chestDrops: { common: 0, rare: 0 }, throttled: true, ...levelProgressOf(u) });
   }
-  _lastAward.set(u.username, nowMs);
+  _lastAward.set(name, nowMs);
   const k = Math.max(0, Math.min(40, Number(kills) | 0));
   const baseAmount = Math.min(250, k * 5 + (won ? 50 : 20));
   const amount = baseAmount * MATCH_REWARD_MULT;
