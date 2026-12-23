@@ -226,6 +226,16 @@
     #overlay #login-toggle:hover { background: transparent; color: #cfe3f7; }
     #login-box { display: flex; flex-direction: column; align-items: center; }
     #login-box[hidden] { display: none; }
+    #sushi-card { display: flex; flex-direction: column; align-items: center; max-width: min(420px, 90vw); }
+    #sushi-card[hidden], #sushi-enter[hidden] { display: none; }
+    #overlay #sushi-text { color: #dfe7ee; font-size: 14px; line-height: 1.6; text-align: center; margin: 0 0 16px; overflow-wrap: anywhere; }
+    #overlay #sushi-other, #overlay #sushi-enter {
+      background: transparent; color: #8fb4d8; padding: 0 12px; min-height: 44px; margin: 6px 0;
+      font-size: 13px; letter-spacing: 0; font-family: inherit;
+    }
+    #overlay #sushi-other:hover, #overlay #sushi-enter:hover { background: transparent; color: #cfe3f7; }
+    body.sushi-choice #name-input, body.sushi-choice #login-toggle, body.sushi-choice #login-box,
+    body.sushi-choice #play-btn, body.sushi-choice #welcome-back { display: none !important; }
     #overlay #pass-hint { color: #8a8a8a; font-size: 11px; line-height: 1.5; max-width: 260px; margin: -8px 0 10px; text-align: center; }
     /* Nothing of the game shows through behind the login screen (#11). */
     body.login-open #hud, body.login-open #mobile-controls, body.login-open #fps-counter { visibility: hidden; }
@@ -1166,6 +1176,12 @@
     <h1>PVP ARENA</h1>
     <p id="tagline">Free 3D arena shooter · no download</p>
     <div id="online-count"></div>
+    <!-- Signed in on sushigamelab.com (sushi-login.js): this card instead of the nickname and password. -->
+    <div id="sushi-card" hidden>
+      <p id="sushi-text"></p>
+      <button id="sushi-main" type="button"></button>
+      <button id="sushi-other" type="button"></button>
+    </div>
     <input id="name-input" maxlength="16" placeholder="Nickname" autocomplete="nickname" enterkeyhint="go" />
     <button id="login-toggle" type="button" aria-expanded="false" aria-controls="login-box">Have an account? Log in to keep your progress ▾</button>
     <div id="login-box" hidden>
@@ -1174,6 +1190,7 @@
     </div>
     <div id="auth-status" style="color:#ccc;font-size:12px;margin:6px 0;min-height:14px;"></div>
     <button id="play-btn">PLAY</button>
+    <button id="sushi-enter" type="button" hidden>Sign in with Sushi ID</button>
     <button id="stealth-login-btn" class="st-login">STEALTH COLLECTION</button>
     <div id="welcome-back" style="color:#88ccff;font-size:11px;margin-top:8px;display:none;letter-spacing:1px;"></div>
   </div>
@@ -1698,6 +1715,7 @@
   <script src="flame-rules.js?v=1"></script>
   <script src="flame-effects.js?v=1"></script>
   <script src="game.js?v=ce9d8408b835"></script>
+  <script src="sushi-login.js"></script>   <!-- signed in on sushigamelab.com = signed in here -->
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
   <script src="squad-mode.js?v=2"></script>   <!-- King of the Hill in squads: timed respawns while a squadmate lives -->
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->

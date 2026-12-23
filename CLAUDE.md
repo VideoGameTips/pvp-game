@@ -51,6 +51,13 @@ built with `./tools/build-itch.sh`.
    `I18N.exact()` or lives under `data-no-i18n`. Weapon/skin/map/character names
    stay untranslated on purpose.
 
+9. **Sushi ID (`sushi-login.js`, `public/sushi-login.js`).** Somebody signed in on sushigamelab.com gets into the game
+   without a nickname or password. `POST /auth/sushi` asks the site's account service (`SUSHI_ID_URL`, default
+   `http://127.0.0.1:3030`) who the `sgl_session` cookie belongs to and keeps only the anonymous id (`users[name].sushiId`).
+   The client then sends a random key where the password goes, so every `checkPassword()` caller just works. Old accounts and
+   passwords are untouched. Account service down, itch.io, `file://`: the login screen works as before. Test:
+   `node tools/verify-sushi-login.js`.
+
 ## Run / preview
 
 - `.claude/launch.json` defines server `pvp-game` on port 3001 (`node server.js`).

@@ -89936,6 +89936,7 @@ socket.on('ffaLegendUnlocked', data => {
 
 socket.on('sessionReplaced', async () => {
   await uiAlert('This account just signed in on another device, so this one has been signed out.');
+  window.PVP_SUSHI?.wait();        // or the two devices would keep throwing each other out
   location.reload();
 });
 socket.on('nameRefused', () => console.warn('[auth] the server refused this name — sign in again'));
@@ -102237,7 +102238,7 @@ setTimeout(function tryAutoLogin() {
       if (passEl && !saved.guest) { passEl.value = saved.password; setLoginBoxOpen(true); }
       // Silently try to log in — populate currentUser if successful
       authRequest('/auth/login', saved).then(r => {
-        if (r && r.ok) {
+        if (r && r.ok && !currentUser) {   // (somebody quicker, or a Sushi ID, may be in already)
           currentUser = { username: r.username, password: saved.password, unlocks: r.unlocks || [], purchased: r.purchased || [], credits: r.credits ?? 0, fragments: r.fragments ?? 0, chests: r.chests || { common: 0, rare: 0 }, upgrades: r.upgrades || {}, skinCases: r.skinCases || [], skinCasePacks: r.skinCasePacks || {}, skinInventory: r.skinInventory || [], freeSpinAvailable: !!r.freeSpinAvailable, adminPassExpiresAt: r.adminPassExpiresAt || 0, ffaDamage: r.ffaDamage || 0, ffaWins: r.ffaWins || 0, ffaLegend: !!r.ffaLegend, isAdmin: !!r.isAdmin };
           applyProgress(currentUser, r);
           refreshLegendSkins();
@@ -102338,6 +102339,7 @@ async function registerGuest(nick) {
 }
 async function startGame() {
   if (gameStarted || startGame.busy) return;
+  if (window.PVP_SUSHI?.play()) return;      // the Sushi ID card is up: PLAY means its button (STEALTH COLLECTION presses PLAY too)
   startGame.busy = true; // a double tap must not create two guest accounts
   try { await login(); } finally { startGame.busy = false; }
 }
@@ -102358,7 +102360,9 @@ async function login() {
       result = await authRequest('/auth/register', { username: name, password: pass });
     }
     if (!result || result.error) { setAuthStatus(result?.error || 'Login failed', '#ff6666'); return; }
-    finishLogin(result, { username: result.username, password: pass, guest: false });
+    const creds = { username: result.username, password: pass, guest: false };
+    const sushi = await window.PVP_SUSHI?.connect(result, creds);      // "I already have a PVP account" (sushi-login.js)
+    finishLogin(sushi ? sushi.result : result, sushi ? sushi.creds : creds);
     return;
   }
 
@@ -102394,10 +102398,11 @@ async function login() {
   finishLogin(g.result, g.creds);
 }
 function finishLogin(result, creds) {
-  currentUser = { username: result.username, password: creds.password, unlocks: result.unlocks || [], purchased: result.purchased || [], credits: result.credits ?? 0, fragments: result.fragments ?? 0, chests: result.chests || { common: 0, rare: 0 }, upgrades: result.upgrades || {}, skinCases: result.skinCases || [], skinCasePacks: result.skinCasePacks || {}, skinInventory: result.skinInventory || [], freeSpinAvailable: !!result.freeSpinAvailable, adminPassExpiresAt: result.adminPassExpiresAt || 0, ffaDamage: result.ffaDamage || 0, ffaWins: result.ffaWins || 0, ffaLegend: !!result.ffaLegend, isAdmin: !!result.isAdmin, guest: !!creds.guest };
+  currentUser = { username: result.username, password: creds.password, unlocks: result.unlocks || [], purchased: result.purchased || [], credits: result.credits ?? 0, fragments: result.fragments ?? 0, chests: result.chests || { common: 0, rare: 0 }, upgrades: result.upgrades || {}, skinCases: result.skinCases || [], skinCasePacks: result.skinCasePacks || {}, skinInventory: result.skinInventory || [], freeSpinAvailable: !!result.freeSpinAvailable, adminPassExpiresAt: result.adminPassExpiresAt || 0, ffaDamage: result.ffaDamage || 0, ffaWins: result.ffaWins || 0, ffaLegend: !!result.ffaLegend, isAdmin: !!result.isAdmin, guest: !!creds.guest, sushi: !!creds.sushi };
   applyProgress(currentUser, result);
   refreshLegendSkins();
-  try { localStorage.setItem('pvp_user', JSON.stringify({ username: result.username, password: creds.password, ...(creds.guest ? { guest: true } : {}) })); } catch (e) {}
+  // A Sushi ID leaves nothing behind here: signed out on the site means signed out in the game.
+  if (!creds.sushi) try { localStorage.setItem('pvp_user', JSON.stringify({ username: result.username, password: creds.password, ...(creds.guest ? { guest: true } : {}) })); } catch (e) {}
   if (result.weakPassword && !creds.guest) nudgeWeakPassword();
   collectPaidDonuts();                       // came back from Stripe? pick up the donuts
   setAuthStatus(result.isAdmin ? `🔓 ADMIN ACCESS GRANTED · ${result.username}` : `Logged in as ${result.username}`, result.isAdmin ? '#ff4444' : '#88ff88');
@@ -102415,7 +102420,7 @@ function finishLogin(result, creds) {
   stopOnlineCount();
   updateUserInfoBar(); // populate user info for the mode screen
   // 🥚 Easter eggs on login (cursed password / secret name)
-  try { checkLoginEggs(name, creds.guest ? '' : creds.password); } catch (e) {}
+  try { checkLoginEggs(name, creds.guest || creds.sushi ? '' : creds.password); } catch (e) {}
   // The playable hub is home now; the full mode list remains a fallback.
   selectMode('lobby13');
 }
@@ -105305,6 +105310,7 @@ function nudgeWeakPassword() {
 async function changePassword() {
   if (!currentUser) { uiAlert('Log in first.'); return; }
   if (currentUser.guest) { uiAlert('Guest profiles have a random password this device keeps for you — there is nothing to change. Sign in with a nickname and a password to get a real account.'); return; }
+  if (currentUser.sushi) { uiAlert('You are signed in with your Sushi ID. Change its password on sushigamelab.com.'); return; }
   const next = await uiPassPrompt('New password (8+ characters, not your name):');
   if (typeof next !== 'string') return;
   const why = passwordProblem(next, currentUser.username);
@@ -105325,7 +105331,7 @@ async function logOut() {
     : 'Log out? You\'ll have to sign in again.';
   if (!await uiConfirm(msg)) return;
   window.PVP_PLAYER_RECORD?.flush();
-  localStorage.removeItem('pvp_user');
+  if (currentUser?.sushi) window.PVP_SUSHI?.wait(); else localStorage.removeItem('pvp_user');
   currentUser = null;
   refreshLegendSkins();              // logged out: an equipped Legend goes back to stock
   location.reload();

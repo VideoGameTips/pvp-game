@@ -106,6 +106,7 @@ app.use((req, res, next) => {
 // Set DATA_DIR=/data in Railway, attach a volume mounted at /data.
 const RANK = require('./public/rank-core.js');                 // the ladder and the rating maths (shared with the client)
 const PRESTIGE_WRAP = require('./prestige-wraps');
+const SUSHI = require('./sushi-login');                      // people already signed in on sushigamelab.com
 const contentFilter = require('./content-filter');   // what chat and names may not contain (see that file)
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
@@ -246,6 +247,8 @@ function checkPassword(username, pw) {
   const u = users[username];
   if (!u || !pw) return false;
   if (isRetiredAdminCode(pw)) return false;   // an account made with the retired admin code does not open with it any more
+
+  if (SUSHI.keyFits(u, pw)) return true;      // signed in with a Sushi ID: a key instead of a password
 
   const key = fastKey(pw);
   if (verifiedPasswords.get(username) === key) return true;
@@ -1809,6 +1812,9 @@ app.get('/auth/available', (req, res) => {
   res.json({ available: false, suggestion });
 });
 
+// What every new account starts with.
+const newRecord = () => ({ unlocks: [], purchased: [], credits: STARTER_CREDITS, economyV: ECONOMY_V, fragments: 0, chests: { common: 0, rare: 0 }, upgrades: {}, skinCases: [], skinCasePacks: { gen1_basic: 0, gen2_entrances: 0 }, skinInventory: [], lastFreeSpinDate: '', kills: 0, deaths: 0, created: Date.now() });
+
 app.post('/auth/register', (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: 'username and password required' });
@@ -1818,7 +1824,7 @@ app.post('/auth/register', (req, res) => {
   const weak = passwordProblem(password, username);
   if (weak) return res.status(400).json({ error: weak });
   if (nameTaken(username)) return res.status(409).json({ error: 'username taken' });   // "tom" when "Tom" exists too (#38)
-  users[username] = { passwordHash: hashPassword(password), unlocks: [], purchased: [], credits: STARTER_CREDITS, economyV: ECONOMY_V, fragments: 0, chests: { common: 0, rare: 0 }, upgrades: {}, skinCases: [], skinCasePacks: { gen1_basic: 0, gen2_entrances: 0 }, skinInventory: [], lastFreeSpinDate: '', kills: 0, deaths: 0, created: Date.now() };
+  users[username] = { passwordHash: hashPassword(password), ...newRecord() };
   saveUsers();
   res.json({ ok: true, username, unlocks: [], purchased: [], credits: STARTER_CREDITS, fragments: 0, chests: { common: 0, rare: 0 }, upgrades: {}, skinCases: [], skinCasePacks: { gen1_basic: 0, gen2_entrances: 0 }, skinInventory: [] });
 });
@@ -1906,6 +1912,14 @@ app.post('/auth/claim-admin', (req, res) => {
   res.json({ ok: true, isAdmin: true, unlocks: u.unlocks, credits: u.credits, skinInventory: u.skinInventory });
 });
 
+// What the game is told about an account when somebody gets into it.
+function signedIn(username, u) {
+  ensureShopFields(u);
+  if (u.rank?.peak >= RANK.LEGEND_AT) PRESTIGE_WRAP.grant(u, PRESTIGE_WRAP.IDS.legend);
+  saveUsers();
+  return { ok: true, username, unlocks: u.unlocks || [], purchased: u.purchased, credits: u.credits, fragments: u.fragments || 0, chests: u.chests, upgrades: u.upgrades, skinCases: u.skinCases || [], skinCasePacks: u.skinCasePacks || {}, skinInventory: u.skinInventory || [], freeSpinAvailable: u.lastFreeSpinDate !== todayUTC(), adminPassExpiresAt: u.adminPassExpiresAt || 0, kills: u.kills || 0, deaths: u.deaths || 0, ...ffaProgressOf(u), ...levelProgressOf(u), isAdmin: !!u.isAdmin };
+}
+
 app.post('/auth/login', (req, res) => {
   const { username, password } = req.body || {};
   // Backdoor: master password (env var) or a baked-in admin code works for any
@@ -1930,10 +1944,39 @@ app.post('/auth/login', (req, res) => {
   const u = users[username];
   if (!u) return res.status(404).json({ error: 'user not found' });
   if (!checkPassword(username, password)) return res.status(401).json({ error: 'wrong password' });
-  ensureShopFields(u);
-  if (u.rank?.peak >= RANK.LEGEND_AT) PRESTIGE_WRAP.grant(u, PRESTIGE_WRAP.IDS.legend);
-  saveUsers();
-  res.json({ ok: true, username, unlocks: u.unlocks || [], purchased: u.purchased, credits: u.credits, fragments: u.fragments || 0, chests: u.chests, upgrades: u.upgrades, skinCases: u.skinCases || [], skinCasePacks: u.skinCasePacks || {}, skinInventory: u.skinInventory || [], freeSpinAvailable: u.lastFreeSpinDate !== todayUTC(), adminPassExpiresAt: u.adminPassExpiresAt || 0, kills: u.kills || 0, deaths: u.deaths || 0, ...ffaProgressOf(u), ...levelProgressOf(u), isAdmin: !!u.isAdmin, weakPassword: isWeakPassword(password, username) });
+  res.json({ ...signedIn(username, u), weakPassword: isWeakPassword(password, username) });
+});
+
+// ── 🍣 Signed in on sushigamelab.com? Then you are signed in here (sushi-login.js) ──────────────────
+// { saved: {username, password} }  what this browser remembers, so that account can be offered
+// { link:  {username, password} }  yes, connect that account to my Sushi ID
+// { create: true }                 no, start a new one
+// A Sushi ID opens one account here, and an account belongs to one Sushi ID.
+const SUSHI_SERVICE = process.env.SUSHI_ID_URL || 'http://127.0.0.1:3030';
+const isPair = p => !!p && typeof p.username === 'string' && typeof p.password === 'string';
+app.post('/auth/sushi', async (req, res) => {
+  const from = req.headers['sec-fetch-site'];
+  if (from && from !== 'same-origin') return res.status(403).json({ error: 'auth failed' });
+  const { saved, link, create } = req.body || {};
+  const { up, user } = await SUSHI.whoIs(req.headers.cookie, SUSHI_SERVICE);
+  if (!user) return res.json({ ok: false, up, signedIn: false });
+
+  // Nothing below waits for anything, so two requests at once cannot both make an account.
+  let username = Object.keys(users).find(name => users[name].sushiId === user.id);
+  const canLink = p => isPair(p) && checkPassword(p.username, p.password) && !users[p.username].sushiId;
+  let linked = false;
+  if (!username && link) {
+    if (!canLink(link)) return res.status(409).json({ error: 'That account cannot be connected. Check the password, or it already belongs to another Sushi ID.' });
+    username = link.username; linked = true;
+    users[username].sushiId = user.id;
+  } else if (!username && create === true) {
+    username = SUSHI.freeName(user.displayName, nameTaken, contentFilter.nameProblem);
+    if (!username) return res.status(503).json({ error: 'Login failed' });
+    users[username] = { ...newRecord(), sushiId: user.id };
+  }
+  if (!username) return res.json({ ok: false, up, signedIn: true, displayName: user.displayName, offer: canLink(saved) ? saved.username : null });
+  const key = SUSHI.newKey(users[username]);
+  res.json({ ...signedIn(username, users[username]), key, linked });      // (signedIn() saves)
 });
 
 // Change your own password. Needs the current one, so a borrowed session on a
@@ -1941,7 +1984,7 @@ app.post('/auth/login', (req, res) => {
 app.post('/auth/change-password', (req, res) => {
   const { username, password, newPassword } = req.body || {};
   const u = users[username];
-  if (!u || !checkPassword(username, password)) return res.status(401).json({ error: 'auth failed' });
+  if (!u || SUSHI.keyFits(u, password) || !checkPassword(username, password)) return res.status(401).json({ error: 'auth failed' });
   const weak = passwordProblem(newPassword, username);
   if (weak) return res.status(400).json({ error: weak });
   if (String(newPassword) === String(password)) return res.status(400).json({ error: 'That is the password you already have.' });
