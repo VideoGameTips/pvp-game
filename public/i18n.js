@@ -41,6 +41,15 @@
     '🏢 M4 TOWER': '🏢 M4 大楼', '🏢 BIG TOWER': '🏢 大楼', '🏢 SUPER TOWER': '🏢 超级大楼', '100 HP · M4A1 250/250 · grenades · first to 99': '100 血 · M4A1 250/250 · 手雷 · 先到 99', '3-story · 100 HP · M4A1 · first to 99': '3 层 · 100 血 · M4A1 · 先到 99', '4-story · 100 HP · M4A1 · first to 99': '4 层 · 100 血 · M4A1 · 先到 99', '🏆 RANKED': '🏆 排位赛',
     'Saved kits': '存好的装备', 'Primary': '主武器', '{n} weapons': '{n} 把武器', 'Next: Secondary →': '下一步：副武器 →', 'Next: Melee →': '下一步：近战 →', 'Next: Support →': '下一步：道具 →',
     '{who} INCOMING': '{who} 来了', '{who} JOINED': '{who} 加入我方', 'Enemy': '敌方', 'Balanced': '普通', 'YOUR TEAM': '我方', 'YOU · {rest}': '你 · {rest}',
+    '🟣 +1 Rare': '🟣 +1 稀有宝箱', '📦 +1 Common': '📦 +1 普通宝箱', '⭐ LEVEL {n}!': '⭐ 升到 {n} 级！', '🔥 {n} win streak': '🔥 {n} 连胜',
+    // how a match can end
+    'Wave Dash score: {n} · Best: {b}': 'Wave Dash 得分：{n} · 最好：{b}', '🎲 DICE DUEL WON · {n}': '🎲 骰子对决赢了 · {n}', '🎲 THE DICE TURNED · {n}': '🎲 骰子翻脸了 · {n}',
+    '{boss} stands · it was down to {n}%': '{boss} 还站着 · 只剩 {n}% 的血', '🧟 OVERRUN on wave {w} · {k} zombies killed': '🧟 第 {w} 波没守住 · 打倒 {k} 只僵尸',
+    'THE HUNTERS TAKE IT {a} – {b}': '猎人队赢了 {a} – {b}', 'THE JUGGERNAUT TAKE IT {a} – {b}': '重甲赢了 {a} – {b}', '🧟 MISSION COMPLETE · you made it out of the tower · {k} zombies killed': '🧟 任务完成 · 你逃出了大楼 · 打倒 {k} 只僵尸',
+    'Raid progress Guards cleared {a} · Team losses {b}': '进攻进度：打倒守卫 {a} · 我方倒下 {b}', '{boss}: {n}% left · Phase {p}': '{boss}：还剩 {n}% 的血 · 第 {p} 阶段',
+    'Waves survived: {w} · Zombies killed: {k} · Best: wave {b}': '守住 {w} 波 · 打倒 {k} 只僵尸 · 最好：第 {b} 波', 'Highest floor: {f}': '最高到 {f} 层', 'Zombies killed: {k}': '打倒 {k} 只僵尸', 'Best: floor {b}': '最好：{b} 层', 'the lobby': '大厅', 'the roof': '楼顶',
+    '{icon} THE WARDEN HAS FALLEN': '{icon} 守卫者倒下了', '{icon} THE CORE HAS GONE DARK': '{icon} 核心熄灭了', '{icon} THE HYDRA IS SLAIN': '{icon} 九头蛇倒下了', '{icon} THE ARSENAL IS DISARMED': '{icon} 军火库被拆掉了', 'The radio: found': '收音机：找到了',
+    '💀 YOUR SQUAD WAS WIPED': '💀 你的小队全倒下了', '👑 LAST SQUAD STANDING!': '👑 你们是最后一队！',
     'MATCH MVP': '全场最佳', 'UNRANKED': '还没有段位', 'EQUIPPED WEAPON': '用的武器', 'Your stats: Kills {k} · Deaths {d}': '你的战绩：击倒 {k} · 倒下 {d}',
     'Search weapons': '找武器', 'Search owned weapons': '在我的武器里找', 'No matching weapons': '没找到这样的武器', 'Stealth weapons': '潜行武器', 'press F to change weapons': '按 F 换武器',
     // what the bots shout
