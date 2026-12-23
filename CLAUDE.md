@@ -59,8 +59,10 @@ built with `./tools/build-itch.sh`.
    site's rankings: a new mode against hordes belongs in `HORDES` there (its kills do not count), practice in `PRACTICE`.
    **Signed in over there = signed in here**, no nickname, no password. `POST /auth/sushi` (`sushi-login.js`) asks the
    site's account service (`SUSHI_ID_URL`, default `http://127.0.0.1:3030`) who the `sgl_session` cookie belongs to and
-   keeps only the anonymous id (`users[name].sushiId`). The first time the player is asked whether the save in this browser
-   is theirs. After that the account opens with a key (`sushi_…`) in the place of the password. Check with
+   keeps only the anonymous id (`users[name].sushiId`). The first screen then shows who you are and **waits for PLAY; nothing
+   ever goes in by itself**. The first time the player is asked whether the save in this browser is theirs. After that the
+   account opens with a key (`sushi_…`) in the place of the password. `public/sushi-login.js` runs right after the first
+   screen's markup, long before `game.js`: whatever it needs from the game has to wait for `ready`. Check with
    `node tools/verify-sushi-login.js`. The look of the first screen is all in `public/start-screen.css`.
 
 ## Run / preview

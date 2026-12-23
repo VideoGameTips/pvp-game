@@ -5,17 +5,23 @@
   'use strict';
   if (!location.pathname.startsWith('/pvp/') || /[?&]vxplay=/.test(location.search)) return;
   const page = document.documentElement;
+  page.classList.add('sushi-asking');                // the first screen waits a moment for who is there (sushi-login.js)
+  page.style.setProperty('--sushi-bar', '48px');     // the room the bar is going to take, so that nothing moves when it comes
   try { window.PVP_SITE_LANG = localStorage.getItem('sglLang'); } catch (e) {}
+
+  // Who is there? Asked before the ninety files of the game are, so that the answer is here when the first screen is.
+  // POST /auth/sushi in server.js; without `link` or `create` it only looks. `saved`: the account this browser remembers.
+  const saved = () => { try { const { username, password } = JSON.parse(localStorage.getItem('pvp_user')); return username && password ? { username, password } : null; } catch (e) { return null; } };
+  const ask = body => fetch('/auth/sushi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) }).then(r => r.json()).catch(() => null);
+  window.PVP_SITE = { saved, ask, answer: ask({ saved: saved() }) };
 
   const bar = document.createElement('script');
   bar.src = '/sushi.js';
+  bar.fetchPriority = 'high';                        // small, and at the top of the first screen: before the game's own files
   bar.dataset.game = 'pvp';
   bar.dataset.corner = 'none';                       // in the game its button is on the lobby's bar and in ⚙
   bar.onload = () => { page.classList.add('on-sushi'); follow(true); };
   document.head.appendChild(bar);
-
-  // Signed in over there: the first screen does not show the nickname form at all (start-screen.css).
-  window.addEventListener('sgl:authchange', e => page.classList.toggle('sushi-in', !!e.detail));
 
   // One language for the site and all its games, whichever side changes it.
   window.addEventListener('sgl:langchange', e => { window.PVP_SITE_LANG = e.detail; window.I18N?.setLang(e.detail); });

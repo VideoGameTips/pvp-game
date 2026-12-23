@@ -226,5 +226,5 @@
   },true);
   document.addEventListener('visibilitychange',()=>{lastTick=performance.now();if(document.hidden)flush();});
   window.addEventListener('pagehide',flush);
-  setInterval(()=>tick(),1000);
+  setInterval(()=>{if(document.readyState!=='loading')tick();},1000);      // (it needs game.js, which comes after this file)
 })();

@@ -46,7 +46,7 @@ const disk = () => JSON.parse(fs.readFileSync(path.join(DATA, 'users.json'), 'ut
   const before = disk().Trash123;
   // the first visit only asks
   let r = await post('/auth/sushi', { saved: old }, 'a');
-  assert.deepEqual([r.ok, r.signedIn, r.offer, r.displayName], [false, true, { username: 'Trash123', level: 1 }, 'Flying Whale 21746']);
+  assert.deepEqual([r.ok, r.signedIn, r.account, r.offer, r.displayName], [false, true, null, { username: 'Trash123', level: 1 }, 'Flying Whale 21746']);
   assert.equal((await post('/auth/sushi', { saved: { ...old, password: 'wrong-password' } }, 'a')).offer, null);
   assert.equal(disk().Trash123.sushiId, undefined);
   for (const link of [{ ...old, password: 'wrong-password' }, { username: 'Trash123', password: 'test-admin-pass' }, { username: '__proto__', password: 'x' }, { username: ['Trash123'], password: old.password }, 'Trash123', {}])
@@ -58,9 +58,14 @@ const disk = () => JSON.parse(fs.readFileSync(path.join(DATA, 'users.json'), 'ut
   for (const k of Object.keys(before)) assert.deepEqual(after[k], before[k], k);
   assert.equal((await post('/auth/login', old)).ok, true, 'the old password keeps working');
   const key = r.key, me = { username: 'Trash123', password: key };
-  // from now on without a question, and nobody else can take it
-  r = await post('/auth/sushi', {}, 'a');
+  // from now on without a question. Asking alone opens nothing and changes nothing: only PLAY goes in
+  const asleep = fs.readFileSync(path.join(DATA, 'users.json'), 'utf8');
+  r = await post('/auth/sushi', { saved: old }, 'a');
+  assert.deepEqual([r.ok, r.account, r.offer, r.key], [false, { username: 'Trash123', level: 1 }, null, undefined]);
+  assert.equal(fs.readFileSync(path.join(DATA, 'users.json'), 'utf8'), asleep);
+  r = await post('/auth/sushi', { create: true }, 'a');
   assert.deepEqual([r.ok, r.username, r.linked], [true, 'Trash123', false]);
+  // and nobody else can take it
   assert.equal((await post('/auth/sushi', { link: old }, 'b')).status, 409);
   assert.equal((await post('/auth/sushi', { saved: old }, 'b')).offer, null);
   // the key works where a password goes, for this account only
@@ -86,7 +91,7 @@ const disk = () => JSON.parse(fs.readFileSync(path.join(DATA, 'users.json'), 'ut
   // a restart does not sign anybody out; keys do end
   await stop(); await boot();
   assert.equal((await post('/shop/inventory', me)).status, 200);
-  for (let i = 0; i < 9; i++) await post('/auth/sushi', {}, 'a');
+  for (let i = 0; i < 9; i++) await post('/auth/sushi', { create: true }, 'a');
   assert.equal(disk().Trash123.sushiKeys.length, 8);
   assert.notEqual((await post('/shop/inventory', me)).status, 200);
   await stop();

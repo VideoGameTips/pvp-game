@@ -89936,7 +89936,6 @@ socket.on('ffaLegendUnlocked', data => {
 
 socket.on('sessionReplaced', async () => {
   await uiAlert('This account just signed in on another device, so this one has been signed out.');
-  window.PVP_SUSHI?.wait();        // or the two devices would keep throwing each other out
   location.reload();
 });
 socket.on('nameRefused', () => console.warn('[auth] the server refused this name — sign in again'));
@@ -105335,7 +105334,7 @@ async function logOut() {
     : 'Log out? You\'ll have to sign in again.';
   if (!await uiConfirm(msg)) return;
   window.PVP_PLAYER_RECORD?.flush();
-  if (currentUser?.sushi) window.PVP_SUSHI?.wait(); else localStorage.removeItem('pvp_user');
+  if (!currentUser?.sushi) localStorage.removeItem('pvp_user');
   currentUser = null;
   refreshLegendSkins();              // logged out: an equipped Legend goes back to stock
   location.reload();

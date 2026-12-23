@@ -189,16 +189,16 @@
     'Sign in with Sushi ID': '用寿司账号登录',
     'Keeps your level and skins, on every computer.': '等级和皮肤都存着，换台电脑也在。',
     'Opening the arena…': '竞技场马上就好…',
-    'Signed in': '已经登录',
+    'Signed in': '已经登录', 'Level {n}': '{n} 级',
     'Level {n} · saved in this browser': '{n} 级 · 存在这个浏览器里',
     '‹ Back': '‹ 返回',
     'Is this save yours?': '这是你的存档吗？',
-    'If it is, you get into it by yourself from now on.': '是的话，以后打开就自动进这个存档。',
+    'If it is, you never need its password again.': '是的话，以后不用再输密码。',
     'Yes, play on': '是我的，接着玩',
     'No, start a new one': '不是，开一个新的',
     'Use another account': '换一个账号',
     'I played here before, with a password': '我以前用密码玩过',
-    'Sign in once with that nickname and password. From then on you get in by yourself.': '用那个昵称和密码登录一次，以后就自动进。',
+    'Sign in once with that nickname and password. After that you never need them again.': '用那个昵称和密码登录一次，以后就不用了。',
     'You are signed out on sushigamelab.com. Sign in again.': '寿司网站那边已经退出了，请重新登录。',
     'That account cannot be connected. Check the password, or it already belongs to another Sushi ID.': '这个账号连不上。看看密码对不对，或者它已经连着别的寿司账号了。',
     'Admins are not on the rankings.': '管理员的成绩不上榜。',
@@ -1382,8 +1382,9 @@
 
   window.I18N = { t, exact: exactOnly, setLang, get lang() { return lang; }, translate: translateTree };
 
-  // Loaded at the end of <body>, before game.js: the static markup is already here.
+  // Loaded at the top of <body>: the observer translates the static markup as it comes in, before it is seen.
   applyLangAttr();
+  document.addEventListener('DOMContentLoaded', applyLangAttr);      // the EN / 中文 buttons are here now
   translateTree(document.body);
   observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   document.addEventListener('click', e => {

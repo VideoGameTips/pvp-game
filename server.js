@@ -1949,9 +1949,10 @@ app.post('/auth/login', (req, res) => {
 });
 
 // ── 🍣 Signed in on sushigamelab.com? Then you are signed in here (sushi-login.js) ──────────────────
-// { saved: {username, password} }  what this browser remembers, so that account can be offered
-// { link:  {username, password} }  yes, connect that account to my Sushi ID
-// { create: true }                 no, start a new one
+// {} or { saved: {username, password} }  who am I here? Changes nothing. `saved` is what this browser remembers, so that
+//                                       account can be offered.
+// { link:  {username, password} }       PLAY, and connect that account to my Sushi ID
+// { create: true }                      PLAY: into my account here, or into a new one
 // A Sushi ID opens one account here, and an account belongs to one Sushi ID.
 const SUSHI_SERVICE = process.env.SUSHI_ID_URL || 'http://127.0.0.1:3030';
 const isPair = p => !!p && typeof p.username === 'string' && typeof p.password === 'string';
@@ -1965,17 +1966,20 @@ app.post('/auth/sushi', async (req, res) => {
   // Nothing below waits for anything, so two requests at once cannot both make an account.
   let username = Object.keys(users).find(name => users[name].sushiId === user.id);
   const canLink = p => isPair(p) && checkPassword(p.username, p.password) && !users[p.username].sushiId;
+  if (!link && create !== true) {
+    const level = name => levelProgressOf(users[name]).level;
+    return res.json({ ok: false, up, signedIn: true, displayName: user.displayName, account: username ? { username, level: level(username) } : null, offer: !username && canLink(saved) ? { username: saved.username, level: level(saved.username) } : null });
+  }
   let linked = false;
   if (!username && link) {
     if (!canLink(link)) return res.status(409).json({ error: 'That account cannot be connected. Check the password, or it already belongs to another Sushi ID.' });
     username = link.username; linked = true;
     users[username].sushiId = user.id;
-  } else if (!username && create === true) {
+  } else if (!username) {
     username = SUSHI.freeName(user.displayName, nameTaken, contentFilter.nameProblem);
     if (!username) return res.status(503).json({ error: 'Login failed' });
     users[username] = { ...newRecord(), sushiId: user.id };
   }
-  if (!username) return res.json({ ok: false, up, signedIn: true, displayName: user.displayName, offer: canLink(saved) ? { username: saved.username, level: levelProgressOf(users[saved.username]).level } : null });
   const key = SUSHI.newKey(users[username]);
   res.json({ ...signedIn(username, users[username]), key, linked });      // (signedIn() saves)
 });

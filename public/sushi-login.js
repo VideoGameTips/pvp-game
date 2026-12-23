@@ -1,113 +1,116 @@
 // ── 🍣 Sushi ID on the first screen ─────────────────────────────────────────
-// Signed in on sushigamelab.com → the game opens by itself, no nickname, no password. The first time
-// there is one question: is the save this browser already has yours, or do you start a new one?
-// The server side, and what is stored, is in /sushi-login.js. Not signed in, not on our own site, or
-// the account service is down: the nickname form, as always. The look is in start-screen.css.
+// Signed in on sushigamelab.com → no nickname and no password here: this screen shows your name and waits for PLAY.
+// It never goes on by itself. The first time there is one question: is the save this browser already has yours, or do
+// you start a new one? The server side, and what is stored, is in /sushi-login.js. Not signed in, not on our own site,
+// or the account service is down: the nickname form, as always. The look is in start-screen.css.
+// This file runs long before game.js is there (index.html), so that the screen is right at once. Only PLAY needs the game.
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const screen = $('overlay'), enter = $('sushi-enter'), first = $('sushi-main'), second = $('sushi-other'), back = $('sushi-back');
-  if (!first || new URL(SERVER.base, location.href).origin !== location.origin) { document.documentElement.classList.remove('sushi-in'); return; }   // itch.io, file://: the site's cookie is not sent from there
+  const { saved, ask } = window.PVP_SITE || {};         // (sushi-site.js) itch.io, file://, a test map: not there, only the form
+  const ready = new Promise(done => { if (document.readyState !== 'loading') done(); else document.addEventListener('DOMContentLoaded', done); });
+  const inTheGame = () => !document.body.classList.contains('login-open') || typeof startGame === 'function' && !!startGame.busy;
+  const say = (text, color) => { $('auth-status').textContent = text; $('auth-status').style.color = color || ''; };
+  const OPENING = 'Opening the arena…';
 
-  // Set by LOG OUT, and when this account was opened on another device: this tab then waits for a click,
-  // otherwise two devices would keep throwing each other out.
-  const WAIT = 'pvp_sushi_wait';
-  const waits = () => { try { return sessionStorage.getItem(WAIT) === '1'; } catch (e) { return false; } };
-  const setWait = on => { try { on ? sessionStorage.setItem(WAIT, '1') : sessionStorage.removeItem(WAIT); } catch (e) {} };
-  const saved = () => { try { const s = JSON.parse(localStorage.getItem('pvp_user') || 'null'); return s && s.username && s.password ? { username: s.username, password: s.password } : null; } catch (e) { return null; } };
-  const onFirstScreen = () => document.body.classList.contains('login-open') && screen.style.display !== 'none' && !startGame.busy;
-  const ask = body => authRequest('/auth/sushi', body);
-
+  let who;                         // the name on sushigamelab.com the screen was drawn for; null: nobody, undefined: not known yet
   let connecting = false;          // "I played here before": the next password sign-in is connected
   let busy = false;
 
-  function open(r) {
-    setWait(false); connecting = false;
-    if (r.linked) try { localStorage.removeItem('pvp_user'); } catch (e) {}   // the Sushi ID opens it from now on
-    finishLogin(r, { username: r.username, password: r.key, sushi: true });
-  }
   // The card: a question or a name, one big button, one way out.
-  function card({ question = '', name = '', under = '', art = '', text = '', yes, onYes, no, onNo }) {
+  function card({ question = '', name = '', under = '', letter = '', text = '', yes, onYes, no, onNo }) {
     $('sushi-ask').textContent = question; $('sushi-name').textContent = name; $('sushi-sub').textContent = under; $('sushi-text').textContent = text;
-    $('sushi-face').innerHTML = art;
-    first.textContent = yes; first.onclick = onYes;
+    $('sushi-face').innerHTML = letter ? `<b>${letter}</b>` : '<i></i>';
+    if (!letter) face();
+    first.textContent = first.dataset.yes = yes; first.onclick = onYes;
     second.textContent = no; second.onclick = onNo;
     screen.dataset.step = 'card';
-    setAuthStatus('');
+    say('');
   }
+  // The rice ball is drawn by the account window's script, which comes a moment later.
+  function face() { const place = $('sushi-face').querySelector('i'); if (place && who && window.SushiID) place.outerHTML = window.SushiID.avatar(who); }
   function form(up = true) {
     screen.dataset.step = 'form';
-    enter.hidden = $('sushi-why').hidden = !up || !!window.SushiID?.user || !window.SushiID;
+    enter.hidden = $('sushi-why').hidden = !up || !!who;
     $('login-toggle').hidden = false; back.hidden = true;
   }
-  const sushiFace = name => window.SushiID?.avatar(name) || '';
+  function passwordBox(open) { $('login-box').hidden = !open; $('login-toggle').setAttribute('aria-expanded', String(open)); }
+
   async function go(body) {
     if (busy) return;
-    busy = true; first.disabled = second.disabled = true;
-    setAuthStatus('Signing in…', '#d8cabb');
+    busy = true; first.disabled = second.disabled = true; first.textContent = OPENING; say('');
     try {
       const r = await ask(body);
-      if (r && r.ok) open(r);
-      else if (r && r.signedIn === false) { await start(); setAuthStatus('You are signed out on sushigamelab.com. Sign in again.', '#ffb29d'); }
-      else setAuthStatus(r?.error || 'Login failed', '#ff9b8b');
-    } finally { busy = false; first.disabled = second.disabled = false; }
+      if (r && r.ok) {
+        await ready;
+        if (r.linked) try { localStorage.removeItem('pvp_user'); } catch (e) {}   // the Sushi ID opens it from now on
+        finishLogin(r, { username: r.username, password: r.key, sushi: true });
+      } else if (r && r.signedIn === false) { await start(); say('You are signed out on sushigamelab.com. Sign in again.', '#ffb29d'); }
+      else say(r?.error || 'Login failed', '#ff9b8b');
+    } finally { busy = false; first.disabled = second.disabled = false; first.textContent = first.dataset.yes; }
   }
   function another() {              // the form with its password open, and a way back to the card
-    form(false); setLoginBoxOpen(true); setAuthStatus('');
+    form(false); passwordBox(true); say('');
     back.hidden = false; $('login-toggle').hidden = true;
     $('name-input').focus();
   }
-  back.onclick = () => { connecting = false; setLoginBoxOpen(false); start(); };
+  back.onclick = () => { connecting = false; passwordBox(false); start(); };
 
   async function start() {
-    const mine = saved();
-    if (waits()) {
-      const me = await fetch('/sushi-api/auth/me').then(x => x.json()).catch(() => null);
-      if (!me || !me.user) { setWait(false); return start(); }
-      card({ name: me.user.displayName, under: 'Signed in', art: sushiFace(me.user.displayName),
-        yes: 'PLAY', onYes: () => go({ saved: mine }).then(() => { if (onFirstScreen()) { setWait(false); start(); } }), no: 'Use another account', onNo: another });
-      return;
-    }
-    const r = await ask({ saved: mine });
-    if (!onFirstScreen()) return;
-    if (!r || r.error || !r.signedIn && !r.ok) return form(!!r && !r.error && r.up);
-    if (r.ok) return open(r);
-    if (r.offer) {
-      card({ question: 'Is this save yours?', name: r.offer.username, under: `Level ${r.offer.level} · saved in this browser`, art: `<b>${/^\w/.test(r.offer.username) ? r.offer.username[0].toUpperCase() : '★'}</b>`, text: 'If it is, you get into it by yourself from now on.',
-        yes: 'Yes, play on', onYes: () => go({ link: mine }), no: 'No, start a new one', onNo: () => go({ create: true }) });
+    const mine = saved(), r = await (window.PVP_SITE.answer || ask({ saved: mine }));
+    window.PVP_SITE.answer = null;       // (only good for the first time)
+    if (inTheGame()) return;
+    who = r && r.signedIn ? r.displayName : null;
+    if (!who) return form(!!r && !!r.up);
+    const play = () => go({ create: true });
+    if (r.account) card({ name: r.account.username, under: `Level ${r.account.level}`, yes: 'PLAY', onYes: play, no: 'Use another account', onNo: another });
+    else if (r.offer) {
+      card({ question: 'Is this save yours?', name: r.offer.username, under: `Level ${r.offer.level} · saved in this browser`, letter: /^\w/.test(r.offer.username) ? r.offer.username[0].toUpperCase() : '★', text: 'If it is, you never need its password again.',
+        yes: 'Yes, play on', onYes: () => go({ link: mine }), no: 'No, start a new one', onNo: play });
     } else {
-      card({ name: r.displayName, under: 'Signed in', art: sushiFace(r.displayName), yes: 'PLAY', onYes: () => go({ create: true }),
-        no: 'I played here before, with a password', onNo: () => { connecting = true; another(); setAuthStatus('Sign in once with that nickname and password. From then on you get in by yourself.', '#9fe0bd'); } });
+      card({ name: who, under: 'Signed in', yes: 'PLAY', onYes: play,
+        no: 'I played here before, with a password', onNo: () => { connecting = true; another(); say('Sign in once with that nickname and password. After that you never need them again.', '#9fe0bd'); } });
     }
   }
 
+  // PLAY pressed before the game has arrived is not lost.
+  const early = e => {
+    if (typeof startGame === 'function') return;
+    e.preventDefault(); const play = e.currentTarget;
+    if (play.disabled) return;
+    play.disabled = true; play.textContent = OPENING;
+    ready.then(() => { play.disabled = false; play.textContent = 'PLAY'; startGame(); });
+  };
+  for (const type of ['click', 'touchstart']) $('play-btn').addEventListener(type, early, { passive: false });
+
   // The site's own sign-in window (sushi-site.js has brought it in).
   enter.innerHTML = '<img src="/logo.svg" alt=""><span>Sign in with Sushi ID</span>';
-  enter.onclick = () => window.SushiID?.open();
-  // Signed in there: go on here, once that window is closed (after a one-tap account it has more to say).
+  enter.onclick = () => { if (window.SushiID) window.SushiID.open(); else window.addEventListener('sgl:authchange', () => window.SushiID.open(), { once: true }); };
+  window.addEventListener('load', () => setTimeout(() => { if (!window.SushiID) enter.hidden = $('sushi-why').hidden = true; }, 3000));
+  // Somebody signed in, out or changed the name there: this screen follows, once that window is closed (after a one-tap account it has more to say).
   let waiting = null;
-  window.addEventListener('sgl:authchange', e => {
-    if (screen.dataset.step === 'form' && !e.detail && onFirstScreen()) form();
+  window.addEventListener('sgl:authchange', () => {
+    face();
     if (waiting) return;
     waiting = setInterval(() => {
       const shell = $('sgl-account-modal');
-      if (shell && !shell.hidden) return;
+      if (who === undefined || shell && !shell.hidden) return;
       clearInterval(waiting); waiting = null;
-      if (window.SushiID?.user && onFirstScreen() && screen.dataset.step === 'form' && !connecting) { setWait(false); start(); }
+      if ((window.SushiID?.user?.displayName || null) !== who && !connecting && !inTheGame()) start();
     }, 250);
   });
 
   // Matches against waves of zombies are another game: hundreds of kills there, ten in a duel.
   const HORDES = ['laststand', 'dday', 'boss'], PRACTICE = ['range', 'aim_trainer', 'obby', 'wave_dash', 'lobby'];
   window.PVP_SUSHI = {
-    wait: () => setWait(true),
     play: () => { if (screen.dataset.step !== 'card') return false; first.click(); return true; },
     // After a password sign-in on this screen: connect it if that is what it was for. Returns what to play with.
     async connect(result, creds) {
       if (!connecting || creds.guest) return null;
       const r = await ask({ link: { username: creds.username, password: creds.password } });
       connecting = false;
-      if (!r || !r.ok) { await uiAlert(r?.error || 'Login failed'); return null; }
+      if (!r || !r.ok) { await uiAlert(r?.error || 'Login failed'); return null; }      // (in with the password, not connected)
       try { localStorage.removeItem('pvp_user'); } catch (e) {}
       return { result: r, creds: { username: r.username, password: r.key, sushi: true } };
     },
@@ -120,6 +123,5 @@
       window.Sushi.over(HORDES.includes(m.type) || m.arcade === 'zombie' ? { wins } : { wins, kills }, { into: '#match-over-sushi' });
     },
   };
-  if (/[?&]vxplay=/.test(location.search)) return;      // a test run from the map maker goes straight to its map
-  if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  if (window.PVP_SITE) start(); else form(false);
 })();
