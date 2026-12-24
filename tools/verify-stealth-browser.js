@@ -12,7 +12,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await page.waitForFunction(() => typeof MODEL_SKINS !== 'undefined' && window.PVE_STEALTH_SHOWROOM);
       await require('./old-skins.js')(page);
       await page.evaluate(() => { requestPointerLockSafe = () => {}; });
-      await page.click('#stealth-login-btn');
+      await page.evaluate(() => PVE_STEALTH_SHOWROOM.open());
       for (const id of ['pistol_stealth_cipher', 'ak20_stealth_ghostline', 'srx_stealth_longwatch']) {
         await page.click('[data-stealth-skin="' + id + '"]');
         await page.waitForFunction(() => document.querySelector('#stealth-panel img')?.naturalWidth === 640);
@@ -45,7 +45,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           g._calm(); if (g._stealth.spring.scale.z !== 1 || stats !== JSON.stringify(WEAPONS[idx])) throw Error('Reset or stats regression');
           result.push({ id: skin.id, mechanics: true });
         }
-        const rect = document.querySelector('#stealth-panel .st-window').getBoundingClientRect();
+        const rect = document.querySelector('#stealth-panel').getBoundingClientRect();
         if (rect.left < 0 || rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight) throw Error('Collection overflow');
         if (typeof io !== 'function' || !window.SOUND_DATA['sounds/stealth-shot.mp3']) throw Error('Lost multiplayer or embedded audio');
         const ctx = getAudioCtx(); weaponSamplesPreload(ctx);

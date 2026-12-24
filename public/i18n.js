@@ -24,9 +24,11 @@
     'Standing still makes you easy to hit. Keep moving, even while you reload.': '站着不动很容易被打中。一直动，换弹的时候也动。', 'A shotgun is best right in front of somebody. From far away it does very little.': '霰弹枪要贴近了打，离远了几乎没用。', 'Every key can be changed: Settings, then Controls.': '按键都能改：设置 → 按键设置。',
     'The Frying Pan does not stop bullets. Many have tried.': '平底锅挡不了子弹。很多人试过了。', 'Fists are free. They have always been free. They will always be free.': '拳头不要钱。一直不要钱，以后也不要钱。',
     'every one for themselves': '没有队友，见谁打谁', '{n} fighters': '{n} 个人', 'Loadout': '装备', 'Emote: Bow': '鞠躬', 'Emote: Wave': '挥手', 'Emote: Nod': '点头', 'Emote: Shake Head': '摇头', 'Emote: Salute': '敬礼', 'Emote: Point': '指一下', 'Emote: Shrug': '耸肩', 'Emote: Clap': '鼓掌', 'Emote: Sit': '坐下', 'Emote: Lie Down': '躺下', 'Emote: Cheer': '欢呼', 'Emote: Laugh': '大笑', 'Emote: Thumbs Up': '竖大拇指',
-    'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开打」。',
+    'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开始战斗」。',
     'No connection. Trying again…': '断线了，正在重新连……', 'Something went wrong. If the game is stuck, load the page again.': '出了点小问题。要是卡住了，刷新一下页面。', 'The game did not load all the way. Load the page again.': '游戏没载入完整。刷新一下页面。', 'The game server is not running on this computer.': '这台电脑上的游戏服务器没开。',
     // the results
+    // ranked, Blackout, Stealth, the battle simulator
+    'RANKED': '排位赛', 'STEALTH COLLECTION': '潜行系列', 'Team': '队伍', 'Weapon': '武器', 'Player': '玩家',
     // admin-windows.js
     '[F2] panel · V chat: ;help': '按 F2 打开这里 · 按 V 打字 ;help 看全部命令', 'TOGGLE CHEATS': '开关', 'Fly mode': '飞', 'God mode': '不会受伤', 'Kill aura (8m)': '靠近就倒（8 米）', 'Aimbot': '自动瞄准', 'Freeze all bots': '机器人都不动', 'Octo mode (all guns)': '八爪鱼（所有枪）', 'HOW STRONG (drag)': '多厉害（拖动）', 'Fly up / down speed': '上下飞多快', 'Fly forward speed': '往前飞多快', 'Aimbot ring size': '瞄准圈多大', '{n}% of the screen': '屏幕的 {n}%', '{n} m/s': '每秒 {n} 米',
     'INSTANT ACTIONS': '马上做', 'INSTANT WIN ROUND': '这局直接赢', 'Wrap & idea queue': '玩家发来的涂装和点子', 'MAP LOADER / BUILDER': '造地图', 'ADMIN MAP BUILDER': '造地图', 'EMPTY MAP': '空地图', 'LOAD': '载入', 'BLOCK / WALL': '方块、墙', 'SPHERE / BOULDER': '球、大石头', 'CYLINDER / PILLAR': '圆柱', 'PLACE IN FRONT': '放在前面', 'SAVE MAP': '保存地图', 'PLAY / TEST': '试玩', 'NEW EMPTY': '新的空地图', 'DUPLICATE': '再复制一张',
@@ -82,7 +84,7 @@
     // the first screen, the ways to play, the ready kits, the first matches (game-sets.js, easy-start.js)
     'Modes': '换玩法', 'Weapons': '换武器', 'Shop': '商店', 'Nickname (or leave it empty)': '昵称（不填也行）',
     'LOBBY': '大厅', 'Back to The Nexus (Esc)': '回大厅（Esc）', 'Level {n}': '{n} 级', 'ADMIN': '管理员', 'ADMIN PANEL': '管理面板', 'Admin Pass: {n} min': '管理员通行证：还剩 {n} 分钟',
-    'STEALTH COLLECTION': '潜行系列', 'SHOOT FX': '射击特效', 'KILL LOG': '击杀记录', 'WIKI': '说明书', 'DOWNLOAD ZIP': '下载单机版', 'ENTER UNLOCK CODE': '输入兑换码', 'CHANGE PASSWORD': '改密码', 'LOG OUT': '退出登录',
+    'SHOOT FX': '射击特效', 'KILL LOG': '击杀记录', 'WIKI': '说明书', 'DOWNLOAD ZIP': '下载单机版', 'ENTER UNLOCK CODE': '输入兑换码', 'CHANGE PASSWORD': '改密码', 'LOG OUT': '退出登录',
     'You and 3 teammates against 3 bots': '你和 3 个队友，打 3 个机器人', '{mode} against bots': '{mode}，和机器人打', 'OR CHOOSE ANOTHER WAY TO PLAY': '或者换一种玩法',
     'BOTS': '机器人', 'HOW GOOD ARE THE BOTS?': '机器人要多厉害？', 'NIGHTMARE': '噩梦',
     'They aim badly and wait before they shoot': '瞄不准，开枪也慢', 'A fair fight': '打起来差不多', 'They use abilities and go for the same enemy': '会用技能，会一起打同一个人', 'Fast, and they come while you reload': '反应快，趁你换弹冲过来', 'They read how you move. For the very best': '能看穿你怎么走。留给最厉害的人',
@@ -1234,8 +1236,7 @@
     '⭐ favorite (immune to cleanup) · 📌 pin to top · 🗑️ delete · tap the row to watch': '⭐ 收藏（不会被自动清理） · 📌 置顶 · 🗑️ 删除 · 点一行就能观看',
     '🎬 SAVE CLIP': '🎬 保存片段',
     '● REC…': '● 录制中…',
-    'Killer': '击杀者', 'Victim': '被击杀者', 'You': '你', 'Player': '玩家',
-
+    'Killer': '击杀者', 'Victim': '被击杀者', 'You': '你',
     // ── Character chat (chat.js; the messages themselves are never touched) ──────────────
     'SEND': '发送',
     'Say something to the crew...': '跟大家说点什么…',
