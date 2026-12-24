@@ -694,7 +694,7 @@
       for (let y = 5; y < h - 1; y += 2.6) for (let u = -w / 2 + 1; u < w / 2 - .7; u += 2) if (r() < .42) lamp(x + fx + (k ? 0 : u), y, z + fz + (k ? u : 0), k ? .05 : .9, 1.1, k ? .9 : .05, pick(r, [0xc8a85a, 0x6a90b8, 0xd8c080]));
     });
     const cone = (x, z, rad, h, color, y = -6) => { const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6 + (r() * 3 | 0)), new THREE.MeshPhongMaterial({ color, flatShading: true, shininess: 4 })); m.position.set(x, y + h / 2, z); m.rotation.y = r() * 3; m.userData.mapGlow = true; G.add(m); return m; };
-    if (T.skyline === 'peaks') ring(big ? 26 : 20, 36, 34, (x, z) => { const h = 22 + r() * (big ? 40 : 24), rad = h * (.65 + r() * .35); cone(x, z, rad, h, shade()); if (T.cap) cone(x, z, rad * .36, h * .36, T.cap, -6 + h * .65); });
+    if (T.skyline === 'peaks') ring(big ? 26 : 20, 36, 34, (x, z) => { const h = 22 + r() * (big ? 40 : 24), rad = h * (.65 + r() * .35); const deep = foot > 10 ? 18 : 0, wider = (h + deep) / h; cone(x, z, rad * wider, h + deep, shade(), -6 - deep); if (T.cap) cone(x, z, rad * .36, h * .36, T.cap, -6 + h * .65); });
     const tree = (x, z, s) => { box(x, s * .8 - 3, z, s * .35, s * 1.6 + 6, s * .35, 0x4a3420); for (let k = 0; k < 3; k++) cone(x, z, s * (1.5 - k * .35), s * 1.7, shade(), s * (1.1 + k * .9)); };
     if (T.skyline === 'trees') ring(big ? 80 : 50, 7, 26, (x, z) => tree(x, z, 2 + r() * 2.4));
     if (T.trees) ring(big ? 34 : 20, 6, 10, (x, z) => tree(x, z, 1.8 + r() * 1.8));
