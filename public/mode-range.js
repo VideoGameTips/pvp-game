@@ -125,7 +125,7 @@ function updateRange(dt) {
       if (bot)  { bot.dead = false; bot.hp = 100; bot.prevHp = 100; }
       if (mesh) { resetDeathPose(mesh); mesh.visible = true; }
       rt.respawnAt = 0;
-      socket.emit('forceRespawnBot', { botId: rt.id, x: bot ? bot.x : rt.baseX, z: rt.z, hp: 100 });
+      socket.emit('forceRespawnBot', { id: rt.id, x: bot ? bot.x : rt.baseX, z: rt.z, hp: 100 });
     }
 
     // Moving target animation

@@ -47,7 +47,10 @@ MODE_RULES.zombie = {
 let _zombieLights = null, _zombieLamp = null, _zombiePool = null;
 // A tunnel kilometres long cannot have a real light for every lamp, so four are moved along with you: each frame they hang on
 // the four lamps nearest to where you are (two ahead, two behind), and everything else is the dark.
+let _lampsAt = 0;
 function zombieUpdateLamps() {
+  if (performance.now() - _lampsAt < 100) return;                  // (ten times a second is as good as every picture)
+  _lampsAt = performance.now();
   if (_zombiePool && activeMapName === ZOMBIE_TOWER_MAP) {         // a tower: the lamps nearest to you, a floor up or down counting three times as far (a light does not need to leak through a slab)
     const p = camera.position, near = MAP_TOWER.lamps.map(l => [Math.hypot(l[0] - p.x, (l[1] - p.y) * 3, l[2] - p.z), l]).sort((a, b) => a[0] - b[0]).slice(0, _zombiePool.length);
     for (let i = 0; i < _zombiePool.length; i++) { const l = _zombiePool[i], n = near[i]; if (n) { l.position.set(n[1][0], n[1][1], n[1][2]); l.intensity = 34; } else l.intensity = 0; }
@@ -71,7 +74,7 @@ function zombieDarken(on) {
     if (!_zombieLamp) { _zombieLamp = new THREE.PointLight(0xdfe8ff, 0, 17, 1.5); _zombieLamp.position.set(0.05, 0.1, -0.6); camera.add(_zombieLamp); }
     _zombieLamp.intensity = 1.25;
     if (!_zombiePool) { _zombiePool = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffc27a, 0, 58, 1.3); scene.add(l); return l; }); }
-    zombieUpdateLamps();
+    _lampsAt = 0; zombieUpdateLamps();
   } else if (_zombieLights) {
     try { applyMapLighting(activeMapName); } catch (e) {}
     mapAmbient.color.setHex(_zombieLights.ambCol);
@@ -125,26 +128,6 @@ function towerSpawnPoint(minFar = 16) {
   }
   if (!best) { for (let k = 0; k < g.W * g.H; k++) if (!g.blocked[k] && g.dist[k] > 12) { best = { x: g.x0 + (k % g.W) + 0.5, z: g.z0 + Math.floor(k / g.W) + 0.5 }; break; } }
   return { ...(best || { x: 0, z: 0 }), y: fy };
-}
-function zombieSpawnPoint() {
-  if (match && match.zombie && match.zombie.tower) return towerSpawnPoint();
-  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();
-  const hx = Math.max(6, b.halfX - 4), hz = Math.max(6, b.halfZ - 4);
-  const long = Math.max(b.halfX, b.halfZ) > 300;         // a tunnel kilometres long: they come out of the dark ahead of you and behind you, never from the far end
-  const minFar = long ? 34 : Math.min(26, Math.min(hx, hz) * 0.5);
-  for (let i = 0; i < 60; i++) {
-    let x, zz;
-    if (long) { x = (Math.random() * 2 - 1) * hx; zz = camera.position.z + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 56); zz = Math.max(-hz, Math.min(hz, zz)); }
-    else { x = (Math.random() * 2 - 1) * hx; zz = (Math.random() * 2 - 1) * hz; }
-    if (Math.hypot(x - camera.position.x, zz - camera.position.z) < minFar) continue;
-    if (!floorExistsAt(x, zz)) continue;
-    const [rx, rz] = resolvePosCollisions(x, zz, 0);
-    if (Math.hypot(rx - x, rz - zz) > 0.05) continue;       // inside a wall
-    if (botGroundYAt(x, zz, 0, 1.05, 2.2) > 0.6) continue;  // on top of something
-    return { x, z: zz };
-  }
-  const sp = botSideSpawn(0, 1, 'enemy');
-  return { x: sp.x, z: sp.z };
 }
 // ══════════════════════════════════════════════════════════════════════════
 // 📻 THE STORY. Zombie Survival does not start with zombies. You start with a squad, walking into the place you were sent to

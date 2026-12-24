@@ -5,6 +5,27 @@ function zombieHpFor(w) { return Math.min(420, 55 + w * 13); }
 function zombieSpeedFor(w) { return Math.min(6.0, 2.9 + w * 0.2) * (0.9 + Math.random() * 0.2); }
 const zombiesUp = () => gameBots.reduce((n, b) => n + (b.zombie && !b.dead ? 1 : 0), 0);
 
+// Somewhere out of reach, on the ground and not in a wall. (A tower says itself where: towerSpawnPoint.)
+function zombieSpawnPoint() {
+  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();
+  const hx = Math.max(6, b.halfX - 4), hz = Math.max(6, b.halfZ - 4);
+  const long = Math.max(b.halfX, b.halfZ) > 300;         // a tunnel kilometres long: they come out of the dark ahead of you and behind you, never from the far end
+  const minFar = long ? 34 : Math.min(26, Math.min(hx, hz) * 0.5);
+  for (let i = 0; i < 60; i++) {
+    let x, zz;
+    if (long) { x = (Math.random() * 2 - 1) * hx; zz = camera.position.z + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 56); zz = Math.max(-hz, Math.min(hz, zz)); }
+    else { x = (Math.random() * 2 - 1) * hx; zz = (Math.random() * 2 - 1) * hz; }
+    if (Math.hypot(x - camera.position.x, zz - camera.position.z) < minFar) continue;
+    if (!floorExistsAt(x, zz)) continue;
+    const [rx, rz] = resolvePosCollisions(x, zz, 0);
+    if (Math.hypot(rx - x, rz - zz) > 0.05) continue;       // inside a wall
+    if (botGroundYAt(x, zz, 0, 1.05, 2.2) > 0.6) continue;  // on top of something
+    return { x, z: zz };
+  }
+  const sp = botSideSpawn(0, 1, 'enemy');
+  return { x: sp.x, z: sp.z };
+}
+
 // o: { floor, floorY, hp, speed, at } for a tower (the dead stand on one floor and cannot leave it); nothing for the open ground
 function zombieSpawn(o = {}) {
   const Z = match.zombie, at = o.at || zombieSpawnPoint(), y = o.floorY ?? at.y ?? 0;

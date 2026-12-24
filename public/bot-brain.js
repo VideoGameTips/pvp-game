@@ -660,6 +660,7 @@ function thinkBot(bot, dt, now, live, sim) {
   botGun(bot);
   let target = bot.nightmare && window.NM ? NM.perceive(bot, sensed, now) : sensed;      // (a Nightmare bot remembers and foresees more)
   if (!target && (!inLobby || simulated)) target = botQuest(bot, now); else if (target && !target.quest) bot._quest = null;
+  bot._looksAt = target && !target._phantom && !target.quest ? target : null;                     // (animateCharacters: up at the roof, down the stairs)
   tickBotMeleeAbility(bot, target, dt, now, live);
   const T = { target, dt, now, sim, wasHit: bot.prevHp !== undefined && bot.hp < bot.prevHp, prefer: null, push: false, still: false, fighting: !!target && !target._phantom };
   if (T.wasHit) bot._lastHitAt = now;

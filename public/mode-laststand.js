@@ -57,13 +57,10 @@ function lsRevive() {                                                  // reinfo
   for (const bot of gameBots) {
     if (bot.zombie || bot.team !== 'ally') continue;
     const sp = LS_ALLIES[(i++) % LS_ALLIES.length];
-    const was = bot.dead;
-    bot.hp = Math.min(bot.maxHp || 300, was ? (bot.maxHp || 300) : bot.hp + LS_HEAL * 2);
-    if (!was) { if (players[bot.id]) players[bot.id].hp = bot.hp; continue; }
-    bot.dead = false; bot.prevHp = bot.hp; bot.stuckTimer = 0; bot.state = 'chase'; bot.x = sp[0]; bot.z = sp[1];
-    if (players[bot.id]) { players[bot.id].hp = bot.hp; players[bot.id].dead = false; }
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, weaponId: bot.weaponId });
+    const full = bot.maxHp || 300;
+    if (bot.dead) { bot.state = 'chase'; botUp(bot, { x: sp[0], z: sp[1] }, full); continue; }
+    bot.hp = Math.min(full, bot.hp + LS_HEAL * 2);
+    if (players[bot.id]) players[bot.id].hp = bot.hp;
   }
 }
 function updateLastStand(dt) {

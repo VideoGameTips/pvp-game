@@ -44834,9 +44834,10 @@ function noteMatchEnd(winner) {
 // (How a bot thinks: bot-brain.js; where it walks: bot-ways.js.)
 
 // ── Per-frame character animation pass ──────────────────────────────────────
-// Bots drop into a low slide pose while mid-slide; remote human players' crouch/
-// slide is inferred from their camera eye-height (synced via `move` into players[id].y).
+// Bots drop into a low slide pose while mid-slide; the crouch or slide of another real player
+// is read off the height of their eyes (`move` puts it in players[id].y).
 function animateCharacters(dt) {
+  const bots = new Map(gameBots.map(b => [b.id, b]));
   for (const id in remoteMeshes) {
     const mesh = remoteMeshes[id];
     if (!mesh || !mesh.visible || !mesh._rig) continue;
@@ -44848,7 +44849,7 @@ function animateCharacters(dt) {
     // Where this character is LOOKING. Positive is down, matching the rig.
     let aimPitch = 0;
     let reloadT = -1;        // -1 = not reloading
-    const b = gameBots.find(bb => bb.id === id);
+    const b = bots.get(id);
     const hp=b?.hp??players[id]?.hp;
     if(Number.isFinite(hp)){
       if(hp<mesh._damageFlashHp&&!damagedCharacterFlashes.has(mesh))flashDamagedCharacter(mesh);
@@ -44878,20 +44879,15 @@ function animateCharacters(dt) {
         slideTarget = 1;
       }
       jumpTarget = (Math.abs((b.y || 0) - groundY) > 0.12 || Math.abs(b.yVel || 0) > 0.1) ? 1 : 0;
-      // A bot that is engaging looks at you, including up and down. Bots carry
-      // no pitch of their own, so it comes from where you actually are relative
-      // to its chest; disengaged, it eases back to level.
-      const engaged = b.state === 'chase' || b.state === 'attack' || b.state === 'dday_attacker'
-                      || (b.lastShot && now - b.lastShot < 2500);
       if (b.reloadUntil && now < b.reloadUntil) {
         const from = b.reloadFrom || (b.reloadUntil - 2000);
         reloadT = Math.max(0, Math.min(1, (now - from) / Math.max(1, b.reloadUntil - from)));
       }
-      if (engaged) {
-        const dxp = camera.position.x - (b.x || 0), dzp = camera.position.z - (b.z || 0);
-        const dyp = camera.position.y - ((b.y || 0) + 1.35);
-        const horiz = Math.hypot(dxp, dzp);
-        if (horiz < 60) aimPitch = -Math.atan2(dyp, Math.max(0.5, horiz));
+      // It looks up or down at whom it fights: at your eyes, at the chest of another bot. (Those with a mind of their own are after you.)
+      const foe = b.think || b._looksAt?.isPlayer ? camera.position : b._looksAt && (b._looksAt.botRef || b._looksAt.humanRef);
+      if (foe) {
+        const flat = Math.hypot(foe.x - (b.x || 0), foe.z - (b.z || 0));
+        if (flat < 60) aimPitch = -Math.atan2((foe.y || 0) + (b._looksAt?.botRef ? 1.35 : 0) - (b.y || 0) - 1.35, Math.max(0.5, flat));
       }
     }
     restoreEmotePose(mesh);
@@ -44917,19 +44913,12 @@ function updateKingCrown(dt) {
   _kingTimer += dt;
   if (_kingTimer < 0.33) return;
   _kingTimer = 0;
-  const killsOf = (id) => {
-    if (id === myId) return myKills || 0;
-    const b = gameBots.find(b => b.id === id);
-    if (b && typeof b.kills === 'number') return b.kills;
-    return (players[id] && players[id].kills) || 0;
-  };
-  let bestId = null, bestK = 0;
-  if ((myKills || 0) > bestK) { bestK = myKills; bestId = myId; }
+  const bots = new Map(gameBots.map(b => [b.id, b]));
+  let bestId = (myKills || 0) > 0 ? myId : null, bestK = myKills || 0;
   for (const id in remoteMeshes) {
-    const k = killsOf(id);
+    const k = bots.get(id)?.kills ?? players[id]?.kills ?? 0;
     if (k > bestK) { bestK = k; bestId = id; }
   }
-  if (bestK < 1) bestId = null; // nobody is "strongest" until a kill happens
   if (bestId === _kingId) return;
   // Un-crown the previous king (unless they're an admin — admins always wear it)
   if (_kingId && _kingId !== myId && remoteMeshes[_kingId] && !(players[_kingId] && players[_kingId].isAdmin)) {
