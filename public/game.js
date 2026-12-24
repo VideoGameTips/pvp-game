@@ -68982,7 +68982,7 @@ socket.on('playerRespawned', p => {
       if (p.clientSpawn && match?.type === 'br') { /* you are already where brSpawnSpot put you, on the ground */ }
       else if (p.forcedReset || p.clientSpawn) {
         if (inLobby && window.PVP_NEXUS) { const home = window.PVP_NEXUS.spawn; camera.position.set(home.x, home.y, home.z); }   // (the lobby's way in is upstairs; the server only knows the ground)
-        else camera.position.set(p.x, PLAYER_EYE_HEIGHT, p.z);
+        else camera.position.set(p.x, (MAP_TERRAIN[activeMapName]?.(p.x, p.z) || 0) + PLAYER_EYE_HEIGHT, p.z);      // (on a hill, not inside it)
         faceToward(0, 0);
       } else {
         placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
