@@ -72,7 +72,7 @@ function perkListDraw() {
 function perksSaid() {
   if (!perkRun?.order.length) return;
   const row = document.createElement('div'); row.className = 'perk-said'; row.setAttribute('data-no-i18n', '');
-  row.innerHTML = `<p>${I18N.t('This time you took:')}</p><ul>${perkRun.order.map(id => { const p = perkById(id), n = perkHas(id); return `<li class="r${p.rare}">${perkSign(id)}<span>${I18N.t(p.name)}${n > 1 ? ' ×' + n : ''}</span></li>`; }).join('')}</ul>`;
+  row.innerHTML = `<p>${I18N.t('This time you took:')}</p><ul>${perkRun.order.map(id => { const p = perkById(id), n = perkHas(id); return `<li class="r${p.rare}">${perkSign(id)}<span>${I18N.t(p.name)}${n > 1 ? ` <u>×${n}</u>` : ''}</span></li>`; }).join('')}</ul>`;
   setTimeout(() => document.getElementById('match-over-score').append(row));
 }
 

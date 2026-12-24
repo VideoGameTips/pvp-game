@@ -177,6 +177,8 @@ const _perkTo = new THREE.Vector3();
 // After the lobby and the first floor, then after every second one: a dozen or so on the way up.
 const perkFloor = fl => fl === 0 || fl % 2 === 1;
 const perkOffersBy = fl => fl <= 0 ? 0 : 1 + (fl >> 1);                       // how many you have been offered before you stand on this floor
+// What the dead of a floor get for it: more health, more of them, and quicker feet.
+function perkTough(fl) { const n = perkRun ? perkOffersBy(fl) : 0; return { hp: 1 + n * 0.11, more: 1 + n * 0.04, speed: 1 + n * 0.015 }; }
 function perksOffer() { if (perkRun) perkRun.offerAt = Date.now() + 900; }
 const perkShows = p => ['fire', 'frost', 'pierce', 'blast'].includes(p.id);
 function perkDeal() {

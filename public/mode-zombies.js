@@ -465,15 +465,15 @@ const TOWER_HOLD_MS = 30000, TOWER_HOLD_CAP = [3, 8];                         //
 const TOWER_FALL = 7, TOWER_RUN = 7, TOWER_LAST = 24, TOWER_LAST_CAP = 8;     // the floor you land on when it breaks; the dead on every floor from there down; those in the lobby
 const TOWER_SUPPLY_MS = 12000;                                                // while you hold the roof or the lobby, something for your gun and something for you drop in the middle this often
 const TOWER_EASY = [2, 2, 3];                                                 // the first floors are for finding your feet: a few at a time, slower and softer
-function towerPackSize(fl) { return 3 + Math.floor(fl * 0.7); }               // 3 in the lobby, 19 on the 23rd floor, in two halves
+function towerPackSize(fl) { return Math.floor((3 + Math.floor(fl * 0.7)) * perkTough(fl).more); }      // 3 in the lobby, 28 on the 23rd floor, in two halves
 function towerCap(fl) { return TOWER_EASY[fl] || 8 + Math.floor(fl / 3); }   // alive at once on a floor (up to 15)
 function towerStats(fl) { const w = 1 + fl * 0.4; return TOWER_EASY[fl] ? { hp: 45 + fl * 8, speed: 2.3 + fl * 0.25 } : { hp: zombieHpFor(w), speed: zombieSpeedFor(w) }; }
 const towerMood = fl => fl === TOWER_FLOORS - 2 || fl && fl % 3 === 0 ? 'big' : fl % 3 === 2 && fl > 2 ? 'quick' : '';
 const towerGift = fl => fl < 7 ? 'B' : fl < 16 ? 'A' : 'S';                  // what the big one of a floor leaves
 // One of the dead of a floor. The last of the pack is the big one, where there is one.
 function towerSpawn(fl, big) {
-  const st = towerStats(fl), quick = towerMood(fl) === 'quick';
-  const bot = zombieSpawn({ floor: fl, floorY: towerFloorTop(fl), at: towerSpawnPoint(), hp: st.hp, speed: st.speed * (big ? 0.85 : quick ? 1.25 : 1) });
+  const st = towerStats(fl), tough = perkTough(fl), quick = towerMood(fl) === 'quick';
+  const bot = zombieSpawn({ floor: fl, floorY: towerFloorTop(fl), at: towerSpawnPoint(), hp: Math.round(st.hp * tough.hp), speed: st.speed * tough.speed * (big ? 0.85 : quick ? 1.25 : 1) });
   if (!big && !quick) return;
   const mesh = remoteMeshes[bot.id], size = big ? 1.5 : 0.85;
   mesh.scale.setScalar(size); mesh._bodyScale = size; bot.big = big;
@@ -625,7 +625,7 @@ function updateZombieTower(dt, now) {
     else if (T.lid && now > T.holdUntil - 3000) { _slamShakeT = 0.3; _slamShakeAmp = 0.012; if (!T.rumble) { T.rumble = true; storyAudio({ ms: 3000, freq: 85, type: 'lowpass', gain: 0.55, attack: 1.2, release: 0.5 }); showAnnouncement('THE ROOF IS BREAKING', '', '#ff5555', 2600); } }
     if (still && now >= T.supplyAt) { T.supplyAt = now + TOWER_SUPPLY_MS; towerSupply(); }
     if (!T.radioDropped && (roof || T.hordeLeft > 0) && here.length < (roof ? THREE.MathUtils.lerp(TOWER_HOLD_CAP[1], TOWER_HOLD_CAP[0], (T.holdUntil - now) / TOWER_HOLD_MS) : still ? TOWER_LAST_CAP : TOWER_RUN) && now >= T.hordeNext) {
-      zombieSpawn({ floor: T.floor, floorY: towerFloorTop(T.floor), hp: 95 + Math.random() * 40, speed: 3.3 + Math.random() * 1.5, at: still ? towerSpawnPoint(12, 20) : towerSpawnPoint(8, 13 + T.hordeLeft * 3) }).reach = still ? 1.75 : 3.2;      // (whoever stands in your way strikes in time)
+      zombieSpawn({ floor: T.floor, floorY: towerFloorTop(T.floor), hp: (95 + Math.random() * 40) * (roof ? perkTough(T.floor).hp : 1.6), speed: 3.3 + Math.random() * 1.5, at: still ? towerSpawnPoint(12, 20) : towerSpawnPoint(8, 13 + T.hordeLeft * 3) }).reach = still ? 1.75 : 3.2;      // (whoever stands in your way strikes in time)
       if (!roof) T.hordeLeft--;
       T.hordeNext = now + (still ? 700 : 60);      // (on the way down they are there at once)
     }

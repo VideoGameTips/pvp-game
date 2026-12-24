@@ -45,9 +45,15 @@
 #perk-list svg { width: 21px; height: 21px; }
 #perk-list b { position: absolute; right: -4px; bottom: -4px; min-width: 15px; box-sizing: border-box; padding: 0 3px; border-radius: 6px; background: var(--c); color: var(--w-page); font: 800 11px/15px var(--w-face); text-align: center; }
 #perk-list .out { opacity: .35; }
-body:has(#perk-pick) :is(#match-announce, #tower-goal, #crosshair) { visibility: hidden; }
+body:has(#perk-pick) :is(#msg-feed, #match-announce, #tower-goal, #crosshair) { visibility: hidden; }
 .perk-said { margin-top: 12px; }
 .perk-said p { margin: 0 0 8px; color: var(--w-dim); font-size: 15px; }
 .perk-said ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .perk-said li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; border: 1px solid var(--c); border-radius: 9px; color: var(--c); font-size: 14px; line-height: 1.4; font-weight: 700; }
 .perk-said svg { width: 20px; height: 20px; }
+@media (max-height: 460px) {                                          /* a phone lying down: two short rows in the corner; at the end only the signs, or PLAY AGAIN is off the screen */
+  #perk-list { top: 8px; transform: none; grid-auto-flow: row; grid-template: none / repeat(8, auto); gap: 4px; }
+  #perk-list li { width: 27px; height: 27px; } #perk-list svg { width: 18px; height: 18px; }
+  .perk-said { margin-top: 4px; } .perk-said p { margin: 0 0 4px; } .perk-said li { padding: 3px 6px; } .perk-said li span { font-size: 0; } .perk-said li u { font-size: 13px; }
+}
+.perk-said u { text-decoration: none; }
