@@ -7729,158 +7729,56 @@ function mergeMapOnActivate(name) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// M4 TOWER — tight two-story kill-race arena. Corners are deliberately built
-// as stacked ledges/stairs so players can scramble up and trade vertical routes.
+// M4 TOWERS: dark, tight, roofed kill-race arenas of two, three and four storeys (the taller, the wider). Every corner is a climb of
+// small steps from floor to floor; every upper floor is four decks round an open middle, so downstairs can shoot up.
 // ──────────────────────────────────────────────────────────────────────────
-registerMap('m4_tower');
-function buildM4TowerMap() {
-  const m = 'm4_tower';
-  // Inside the wall (its inner face is at 49.5), not on it: everything that clamps to the bounds then stops
-  // short of the wall instead of pushing a bot into it, where it was shoved out the far side.
-  addMapGround(m, 0x51585c, 0x3c4246);   // (this sets the bounds to 100, so ours go after it)
-  addOuterWalls(m, 0x30343a);
-  setMapBounds(m, 97, 97);
-  const deck = 0x747b80, wall = 0x454a50, trim = 0xa98d55, cover = 0x5b635f;
-  // Low roof makes the whole arena feel like a dark indoor CQB tower instead
-  // of an outdoor platform map. It is high enough for the upper floor fights.
-  addMapBox(m, 0, 8.35, 0, 100, 0.7, 100, 0x111316);
-  addMapBox(m, 0, 7.85, 0, 88, 0.08, 88, 0x070809, 0, 0.78);
-  [[-38,-38], [38,-38], [-38,38], [38,38], [0,-44], [0,44], [-44,0], [44,0]].forEach(([x,z]) => {
-    addMapBox(m, x, 4.1, z, 2.2, 8.2, 2.2, 0x25282d);
-  });
-
-  // Upper floor: four decks around a center atrium, so downstairs can shoot up
-  // and upstairs has flank routes without one perfect camping perch.
-  [[0,-30,34,12], [0,30,34,12], [-30,0,12,34], [30,0,12,34]].forEach(([x,z,w,d]) => {
-    addMapBox(m, x, 4.15, z, w, 0.35, d, deck);
-  });
-  [[0,-30,30,0.5], [0,30,30,0.5], [-30,0,0.5,30], [30,0,0.5,30]].forEach(([x,z,w,d]) => {
-    addMapBox(m, x, 5.0, z, w, 1.7, d, wall);
-  });
-
-  // Four climb/stair corners. Step height stays small enough for movement code
-  // to walk up, but the tight turns make it feel like corner climbing.
-  const makeCornerClimb = (sx, sz) => {
-    const dirX = sx < 0 ? 1 : -1;
-    const dirZ = sz < 0 ? 1 : -1;
-    for (let i = 0; i < 12; i++) {
-      const h = 0.38 + i * 0.32;
-      const x = sx + dirX * (1.4 + (i % 6) * 1.25);
-      const z = sz + dirZ * (1.4 + Math.floor(i / 6) * 4.2);
-      addMapBox(m, x, h / 2, z, 3.2, h, 2.4, trim);
-    }
-    addMapBox(m, sx + dirX * 4.8, 4.25, sz + dirZ * 7.5, 8, 0.35, 5, deck);
-  };
-  [[-43,-43], [43,-43], [-43,43], [43,43]].forEach(([x,z]) => makeCornerClimb(x,z));
-
-  // Lower-floor lane cover.
-  [
-    [0, 0, 10, 2.1, 2.2, 0],
-    [-18, 0, 2.2, 2.0, 10, 0],
-    [18, 0, 2.2, 2.0, 10, 0],
-    [0, -18, 12, 1.8, 2.2, 0],
-    [0, 18, 12, 1.8, 2.2, 0],
-    [-16, -16, 7, 1.8, 2.2, Math.PI / 4],
-    [16, 16, 7, 1.8, 2.2, Math.PI / 4],
-    [-16, 16, 7, 1.8, 2.2, -Math.PI / 4],
-    [16, -16, 7, 1.8, 2.2, -Math.PI / 4],
-  ].forEach(([x,z,w,h,d,rot]) => addMapBox(m, x, h / 2, z, w, h, d, cover, rot));
-
-  // Upper-floor cover and sightline breaks.
-  [[-30,-30], [30,-30], [-30,30], [30,30], [0,-30], [0,30], [-30,0], [30,0]].forEach(([x,z], i) => {
-    addMapBox(m, x, 5.0, z, i % 2 ? 7 : 2.4, 1.7, i % 2 ? 2.4 : 7, cover);
-  });
-  addMapBox(m, 0, 0.06, 0, 13, 0.04, 13, 0x24282b, 0, 0.9);
-  MAP_GROUPS[m]._skyColor = 0x070809;
-}
-planOwnMap('m4_tower', buildM4TowerMap);
-
-// 🏢 Two taller M4 Tower variants -- Big Tower adds a 3rd story, Super Tower a
-// 4th, each on a slightly bigger footprint, generalized out of the original
-// 2-story builder above (stories=2, scale=1 reproduces it exactly). Every
-// climb corner keeps going flight-by-flight all the way to the top floor
-// instead of stopping at the first, and the roof always sits above whichever
-// floor ends up on top.
 const M4_TOWER_MAP_NAMES = new Set(['m4_tower', 'm4_tower_big', 'm4_tower_super']);
-registerMap('m4_tower_big');
-registerMap('m4_tower_super');
-function buildM4TowerStoryMap(name, stories, scale) {
-  const m = name;
-  const STORY_H = 4.15;                          // matches the original deck spacing exactly
-  const topDeckY = (stories - 1) * STORY_H;
-  const roofY = topDeckY + 4.20;                  // same headroom above the top floor as the original (8.35 - 4.15)
-  const half = 50 * scale;                        // original footprint is 100x100
-  setMapBounds(m, half * 2 - 3, half * 2 - 3);   // inside the walls, see buildM4TowerMap
-  addMapBox(m, 0, roofY, 0, half * 2, 0.7, half * 2, 0x111316);
-  addMapBox(m, 0, roofY - 0.5, 0, half * 1.76, 0.08, half * 1.76, 0x070809, 0, 0.78);
+function buildM4TowerMap(m, stories, scale) {
+  const STORY_H = 4.15, half = 50 * scale, roofY = stories * STORY_H + 0.05, wallH = Math.max(12, roofY + 0.35);
+  const deck = 0x747b80, wall = 0x454a50, trim = 0xa98d55, cover = 0x5b635f;
+  const box = (x, y, z, w, h, d, color, turn) => addMapBox(m, x * scale, y, z * scale, w * scale, h, d * scale, color, turn);
+  const each = (list, fn) => list.forEach((at, i) => fn(...at, i));
+  const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]], EDGES = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  // Inside the walls (their inner face is half a metre in), not on them: everything that clamps to the bounds then stops short of the
+  // wall instead of pushing a bot into it, where it was shoved out the far side.
+  setMapBounds(m, half * 2 - 3, half * 2 - 3);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.MeshLambertMaterial({ color: 0x51585c }));
   ground.rotation.x = -Math.PI / 2;
-  MAP_GROUPS[m].add(ground);
   const grid = new THREE.GridHelper(half * 2, 50, 0x3c4246, 0x3c4246);
   grid.position.y = 0.01;
-  MAP_GROUPS[m].add(grid);
-  const boundaryH = Math.max(12, roofY + 0.35);
-  [[half*2,boundaryH,1,0,boundaryH/2,-half],[half*2,boundaryH,1,0,boundaryH/2,half],[1,boundaryH,half*2,-half,boundaryH/2,0],[1,boundaryH,half*2,half,boundaryH/2,0]].forEach(([w,h,d,x,y,z]) => {
-    addMapBox(m, x, y, z, w, h, d, 0x30343a);
-  });
-  const deck = 0x747b80, wall = 0x454a50, trim = 0xa98d55, cover = 0x5b635f;
-  const pillarH = roofY - 0.15;
-  [[-38,-38], [38,-38], [-38,38], [38,38], [0,-44], [0,44], [-44,0], [44,0]].forEach(([x,z]) => {
-    addMapBox(m, x * scale, pillarH / 2, z * scale, 2.2, pillarH, 2.2, 0x25282d);
-  });
+  MAP_GROUPS[m].add(ground, grid);
+  each(EDGES, (sx, sz) => addMapBox(m, sx * half, wallH / 2, sz * half, sx ? 1 : half * 2, wallH, sz ? 1 : half * 2, 0x30343a));
+  box(0, roofY, 0, 100, 0.7, 100, 0x111316);
+  addMapBox(m, 0, roofY - 0.5, 0, half * 1.76, 0.08, half * 1.76, 0x070809, 0, 0.78);
+  each([...CORNERS.map(c => [c, 38]), ...EDGES.map(c => [c, 44])], ([sx, sz], r) => addMapBox(m, sx * r * scale, (roofY - 0.15) / 2, sz * r * scale, 2.2, roofY - 0.15, 2.2, 0x25282d));
 
-  // Every upper floor -- a deck ring, a railing ring, and its own cover set --
-  // repeated per story instead of the original's single hard-coded floor.
-  for (let f = 1; f < stories; f++) {
-    const deckY = f * STORY_H, wallY = deckY + 0.85;
-    [[0,-30,34,12], [0,30,34,12], [-30,0,12,34], [30,0,12,34]].forEach(([x,z,w,d]) => {
-      addMapBox(m, x * scale, deckY, z * scale, w * scale, 0.35, d * scale, deck);
-    });
-    [[0,-30,30,0.5], [0,30,30,0.5], [-30,0,0.5,30], [30,0,0.5,30]].forEach(([x,z,w,d]) => {
-      addMapBox(m, x * scale, wallY, z * scale, w * scale, 1.7, d * scale, wall);
-    });
-    [[-30,-30], [30,-30], [-30,30], [30,30], [0,-30], [0,30], [-30,0], [30,0]].forEach(([x,z], i) => {
-      addMapBox(m, x * scale, wallY, z * scale, (i % 2 ? 7 : 2.4) * scale, 1.7, (i % 2 ? 2.4 : 7) * scale, cover);
-    });
+  for (let y = STORY_H; y < roofY - 1; y += STORY_H) {                     // the upper floors: decks, their railings, and cover on them
+    each(EDGES, (sx, sz) => box(sx * 30, y, sz * 30, sx ? 12 : 34, 0.35, sz ? 12 : 34, deck));
+    each(EDGES, (sx, sz) => box(sx * 30, y + 0.85, sz * 30, sx ? 0.5 : 30, 1.7, sz ? 0.5 : 30, wall));
+    each([...CORNERS, ...EDGES], (sx, sz, i) => box(sx * 30, y + 0.85, sz * 30, i % 2 ? 7 : 2.4, 1.7, i % 2 ? 2.4 : 7, cover));
   }
-
-  // Climb corners: the same rising-block staircase as the original, one
-  // flight per floor gap, each flight resting on the floor below it and
-  // landing just above the floor it reaches.
-  const makeCornerClimb = (sx, sz) => {
-    const dirX = sx < 0 ? 1 : -1;
-    const dirZ = sz < 0 ? 1 : -1;
+  each(CORNERS, (sx, sz) => {                                               // the climbs, one flight a floor
+    const X = sx * 43 * scale, Z = sz * 43 * scale;
     for (let f = 0; f < stories - 1; f++) {
       const base = f * STORY_H;
       for (let i = 0; i < 12; i++) {
-        const hl = 0.38 + i * 0.32;
-        const x = sx + dirX * (1.4 + (i % 6) * 1.25);
-        const z = sz + dirZ * (1.4 + Math.floor(i / 6) * 4.2);
-        addMapBox(m, x, base + hl / 2, z, 3.2, hl, 2.4, trim);
+        const h = 0.38 + i * 0.32;
+        addMapBox(m, X - sx * (1.4 + (i % 6) * 1.25), base + h / 2, Z - sz * (1.4 + Math.floor(i / 6) * 4.2), 3.2, h, 2.4, trim);
       }
-      addMapBox(m, sx + dirX * 4.8, base + 4.25, sz + dirZ * 7.5, 8, 0.35, 5, deck);
+      addMapBox(m, X - sx * 4.8, base + 4.25, Z - sz * 7.5, 8, 0.35, 5, deck);
     }
-  };
-  [[-43,-43], [43,-43], [-43,43], [43,43]].forEach(([x,z]) => makeCornerClimb(x * scale, z * scale));
-
-  // Ground-floor lane cover -- unchanged from the original, just scaled.
-  [
-    [0, 0, 10, 2.1, 2.2, 0],
-    [-18, 0, 2.2, 2.0, 10, 0],
-    [18, 0, 2.2, 2.0, 10, 0],
-    [0, -18, 12, 1.8, 2.2, 0],
-    [0, 18, 12, 1.8, 2.2, 0],
-    [-16, -16, 7, 1.8, 2.2, Math.PI / 4],
-    [16, 16, 7, 1.8, 2.2, Math.PI / 4],
-    [-16, 16, 7, 1.8, 2.2, -Math.PI / 4],
-    [16, -16, 7, 1.8, 2.2, -Math.PI / 4],
-  ].forEach(([x,z,w,h,d,rot]) => addMapBox(m, x * scale, h / 2, z * scale, w * scale, h, d * scale, cover, rot));
-
+  });
+  box(0, 1.05, 0, 10, 2.1, 2.2, cover);                                     // cover on the ground floor
+  for (const s of [-1, 1]) box(s * 18, 1, 0, 2.2, 2, 10, cover);
+  for (const s of [-1, 1]) box(0, 0.9, s * 18, 12, 1.8, 2.2, cover);
+  each(CORNERS, (sx, sz) => box(sx * 16, 0.9, sz * 16, 7, 1.8, 2.2, cover, sx * sz * Math.PI / 4));
   addMapBox(m, 0, 0.06, 0, 13 * scale, 0.04, 13 * scale, 0x24282b, 0, 0.9);
   MAP_GROUPS[m]._skyColor = 0x070809;
 }
-planOwnMap('m4_tower_big', () => buildM4TowerStoryMap('m4_tower_big', 3, 1.15));
-planOwnMap('m4_tower_super', () => buildM4TowerStoryMap('m4_tower_super', 4, 1.30));
+for (const [id, stories, scale] of [['m4_tower', 2, 1], ['m4_tower_big', 3, 1.15], ['m4_tower_super', 4, 1.30]]) {
+  registerMap(id);
+  planOwnMap(id, () => buildM4TowerMap(id, stories, scale));
+}
 
 // ──────────────────────────────────────────────────────────────────────────
 // BASE RAID — PvE compound assault. Player and allies start outside the south
