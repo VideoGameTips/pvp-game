@@ -78,7 +78,7 @@ function _getBotTargetBase(bot) {
   for (let i = 0; i < Math.min(2, rest); i++) looks.push(near[3 + (bot._lookTurn = ((bot._lookTurn || 0) + 1) % rest)]);
   for (const foe of looks) if (botCandidateSight(bot, foe)?.visible) { bot.currentTargetId = sightTargetId(foe); return foe; }
   bot.currentTargetId = null;
-  return attacker ? { x: bot.x + (Math.random() - 0.5) * 4, z: DDAY_BUNKER_Z - 8, isPlayer: false } : null;      // (up the field, to the bunkers)
+  return attacker ? { x: bot.x + (Math.random() - 0.5) * 4, z: bot.marchTo, isPlayer: false } : null;      // (up the field, to the bunkers)
 }
 // Who is shooting at you just now: id -> until when it is still his turn.
 const _onMe = new Map();
@@ -655,8 +655,7 @@ function thinkBot(bot, dt, now, live, sim) {
   if (!botBody(bot, dt)) return;
   if (bot._stunUntil && now < bot._stunUntil) { syncBotMesh(bot); return; }      // (stunned, it still falls)
   if (!live || bot.boss) return;                                                  // the countdown; a boss has a mind of its own (updateBoss)
-  if (bot.squad) { zombieSquadThink(bot, dt); return; }
-  if (bot.zombie) { zombieThink(bot, dt, now); return; }                          // no aim, no cover, no plan: it comes for you
+  if (bot.think) { bot.think(bot, dt, now); return; }                             // one with a mind of its own: a zombie, the squad on its way in
   if (bot.state === 'turret') { botTurret(bot, sensed, now); syncBotMesh(bot); return; }
   botGun(bot);
   let target = bot.nightmare && window.NM ? NM.perceive(bot, sensed, now) : sensed;      // (a Nightmare bot remembers and foresees more)

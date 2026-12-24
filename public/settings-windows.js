@@ -35,7 +35,7 @@ function openSettingsHub() {
   _ui().on(panel, 'lang', lang => I18N.setLang(lang));                  // (a change of language opens this window anew)
   _ui().on(panel, 'ads', mode => { S.adsMode = mode; if (mode === 'toggle' && isADS) setADS(false); again(); });
   _ui().on(panel, 'melee', mode => { if (!!mode !== !!MELEE_COMBO_MODE) toggleMeleeComboMode(); again(); });
-  _ui().on(panel, 'go', to => ({ controls: isTouchUI() ? openTouchControlsPanel : openControlsPanel, crosshair: openCrosshairPanel, display: openDisplayPanel, assist: openAimAssistPanel, hitmarker: openHitmarkerPanel, floatdmg: openFloatDmgPanel, shootfx: openShootFxPanel, analysis: openMatchAnalysis })[to]());
+  _ui().on(panel, 'go', to => ({ controls: isTouchUI() ? openTouchControlsPanel : openControlsPanel, crosshair: openCrosshairPanel, display: openDisplayPanel, assist: openAimAssistPanel, hitmarker: openHitmarkerPanel, floatdmg: openFloatDmgPanel, shootfx: openShootFxPanel, analysis: () => withPack('analysis', openMatchAnalysis) })[to]());
   _ui().on(panel, 'do', what => ({ resume() { hide(); requestPointerLockSafe(); }, mode: () => leaveMatch('menu'), lobby: () => leaveMatch('lobby'), sushi() { hide(); window.Sushi.toggle(true); }, logout: logOut })[what]());
 }
 
@@ -216,25 +216,6 @@ function openTouchControlsPanel() {
     Object.assign(S, { touchScale: 1, touchOpacity: 1, joySize: 1, crouchMode: 'toggle' });
     TOUCH_LAYOUT = { l: {}, p: {} }; saveTouchLayout(); saveGameplaySettings(); setMobileCrouch(false); fit(); openTouchControlsPanel();
   });
-}
-
-// What your last match says about how you play (the numbers: analyzeMatch in game.js).
-function openMatchAnalysis() {
-  try { releasePointer(); } catch (e) {}
-  const { open, table } = _ui(), all = matchHistory(), cur = all[all.length - 1];
-  if (!cur) { open('match-analysis-panel', 'MATCH ANALYSIS', '<p class="win-note">No matches on record yet. Finish a match (a few shots at least) and its report appears here and on the results screen.</p>', { back: openSettingsHub }); return; }
-  const A = analyzeMatch(cur, all.slice(0, -1)), day = t => new Date(t).toLocaleDateString(I18N.lang === 'zh' ? 'zh-CN' : 'en', { month: 'short', day: 'numeric' }), pct = v => v == null ? '–' : _pct(v), n = v => v == null ? '–' : Math.round(v), mode = m => I18N.t(String(m.mode).toUpperCase());
-  const mark = r => r.better === null ? '–' : `<b class="${r.better ? 'good' : 'bad'}">${r.better ? '▲' : '▼'}</b>`;
-  const panel = open('match-analysis-panel', 'MATCH ANALYSIS', `
-    <p class="win-note">${[mode(cur), cur.map || '', Math.floor(cur.secs / 60) + ':' + String(cur.secs % 60).padStart(2, '0'), day(cur.t), cur.win === 1 ? 'WIN' : cur.win === 0 ? 'LOSS' : 'DRAW'].filter(Boolean).join(' · ')}</p>
-    <h3>WHAT STANDS OUT</h3><ul class="win-list">${A.notes.map(x => `<li>${x}</li>`).join('')}</ul>
-    <h3>${'THIS MATCH AGAINST YOUR LAST ' + (A.base || 0) + ' ' + (A.base === 1 ? 'MATCH' : 'MATCHES')}</h3>
-    ${table(['', 'THIS MATCH', 'YOUR AVERAGE', ''], A.rows.map(r => [r.label, `<b>${r.value == null ? '–' : r.fmt(r.value)}</b>`, r.base == null ? '–' : r.fmt(r.base), mark(r)]))}
-    ${cur.top.length ? '<h3>WEAPONS</h3>' + table(['WEAPON', 'SHOTS', 'HITS', 'ACC', 'HS', 'DMG', 'KILLS'], cur.top.map(w => [weaponDisplayName(w[0]), w[1], w[2], pct(w[1] ? Math.min(1, w[2] / w[1]) : 0), pct(w[2] ? w[3] / w[2] : 0), w[4], w[5]])) : ''}
-    <h3>YOUR RESULTS BY SENSITIVITY</h3>${table(['SENS', 'MATCHES', 'ACC', 'HS', 'DMG/MIN'], A.sens.map(g => [_times(g.sens), g.n, pct(g.acc), pct(g.hs), n(g.dpm)]), A.sens.findIndex(g => g.sens === Math.round(cur.sens * 20) / 20))}
-    <h3>RECENT MATCHES</h3>${table(['DAY', 'MODE', '', 'ACCURACY', 'HS', 'DMG/MIN', 'K/D', 'SENS'], all.slice(-10).reverse().map(m => { const x = matchMetrics(m); return [day(m.t), mode(m), m.win === 1 ? 'WIN' : m.win === 0 ? 'LOSS' : '–', pct(x.acc), pct(x.hs), n(x.dpm), m.kills + '/' + m.deaths, _times(m.sens || 1)]; }), 0)}
-    <div class="win-foot"><button class="btn main" data-do="aim">AIM LAB</button><button class="btn" data-do="clear">CLEAR HISTORY</button></div>`, { wide: true, back: openSettingsHub });
-  _ui().on(panel, 'do', what => { if (what === 'aim') return withPack('aimLab', () => openAimLab()); try { localStorage.removeItem(MATCH_HISTORY_KEY); } catch (e) {} _lastMatchSummary = null; openMatchAnalysis(); });
 }
 
 for (const [id, open] of [['shoot-fx-btn', openShootFxPanel], ['aim-assist-btn', openAimAssistPanel]]) document.getElementById(id)?.addEventListener('click', open);

@@ -159,15 +159,21 @@ const EXTRA_MODES = {
 };
 async function openExtraMode(id) {
   const mode = EXTRA_MODES[id];
-  if (mode.coming) return;
-  if (!havePack(id)) {
-    mode.coming = true;
-    const cover = coverPage(mode.name, 'Loading…');
-    try { await needPack(id, cover.fill); }
-    catch (e) { console.warn('[mode]', id, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); return; }
-    finally { cover.close(); mode.coming = false; }
-  }
-  mode.page().open();
+  if (await fetchedBehindCover(id, mode.name)) mode.page().open();
+}
+// The bigger modes of the page itself: their code comes when you pick one (mode_boss and the others in packs.js).
+const modePack = id => { const cfg = GAME_MODE_CONFIGS[id]; return 'mode_' + (cfg?.subtype || cfg?.type); }, modeIsHere = id => !PACKS[modePack(id)] || havePack(modePack(id));
+async function withMode(id, go) { if (modeIsHere(id) || await fetchedBehindCover(modePack(id), PVP_SETS.label(id))) go(); }
+// True when it is here. The cover comes only when it takes longer than a blink; a second press while it is on its way does nothing.
+const _onItsWay = new Set();
+async function fetchedBehindCover(pack, name) {
+  if (havePack(pack)) return true;
+  if (_onItsWay.has(pack)) return false;
+  _onItsWay.add(pack);
+  let cover = null; const slow = setTimeout(() => { cover = coverPage(name, 'Loading…'); }, 150);
+  try { await needPack(pack, at => cover?.fill(at)); return true; }
+  catch (e) { console.warn('[mode]', pack, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); return false; }
+  finally { clearTimeout(slow); cover?.close(); _onItsWay.delete(pack); }
 }
 
 // ── taking a map down ──

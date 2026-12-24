@@ -194,12 +194,12 @@ function nameDealer() {                  // a function that gives another name e
 // ── One bot ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Needs id, team, x, z and a name; everything else has a usual value, and what is given on top belongs to that bot alone.
 // tell: false when a whole team is made at once and told of together (tellOfBots).
-function newBot({ name, skin = 'default', tell = true, ...own }) {
+function newBot({ name, skin = 'default', body = null, tell = true, ...own }) {
   const { id, team, weaponId = null, x, y = 0, z, hp = 300, rotY = 0 } = own;
   const entry = players[id] = { id, name, team, weaponId, skin, isBot: true, ownerId: myId, x, y: y + 1, z, rotY, rotX: 0, hp, maxHp: hp, dead: false, kills: 0, deaths: 0 };
-  spawnRemotePlayer(entry);
-  const body = remoteMeshes[id];
-  if (body) { body.position.set(x, y, z); if (weaponId) armRemoteMesh(body, weaponId); }
+  if (body) scene.add(remoteMeshes[id] = body);        // (a target of the range)
+  else { spawnRemotePlayer(entry); if (weaponId) armRemoteMesh(remoteMeshes[id], weaponId); }
+  remoteMeshes[id].position.set(x, y, z);
   const bot = { y, yVel: 0, rotY, hp, maxHp: hp, prevHp: hp, dead: false, state: 'chase', activeSlot: 'primary', speedMult: 1, frostSlow: 100, kbVX: 0, kbVZ: 0, lastShot: 0,
     wanderAngle: Math.random() * Math.PI * 2, stuckTimer: 0, strafeDir: Math.random() < 0.5 ? 1 : -1, strafeFlipTimer: 0, tacTimer: 0, coverPt: null, skin,
     difficulty: aiDifficulty(selectedDifficulty), nightmare: selectedDifficulty === 'nightmare', tune: botTuning(selectedDifficulty), ...own, weaponId };
@@ -211,12 +211,14 @@ function tellOfBots(bots) {              // (the server takes 64 at a time)
   const say = bots.map(b => ({ id: b.id, name: players[b.id].name, team: absTeam(b.team), weaponId: b.weaponId, spawnX: b.x, spawnZ: b.z, hp: b.hp, skin: players[b.id].skin, boss: b.boss }));
   for (let i = 0; i < say.length; i += 60) socket.emit('spawnBots', say.slice(i, i + 60));
 }
-function dropBot(bot) {                  // gone for good, body and all
+function dropBot(bot, tell = true) {     // gone for good, body and all
+  if (!bot) return;
   const i = gameBots.indexOf(bot);
   if (i >= 0) gameBots.splice(i, 1);
   bot._bubble?.remove(); bot._bubble = null;
   removeBody(bot.id);
   delete players[bot.id];
+  if (tell && socket.connected) socket.emit('despawnBots', [bot.id]);
 }
 // The mind and the kit of one that fights in a match. A drafted character brings its own way of playing and its own weapons, at the same strength as everybody.
 function fighter(style, fixedKit) {
@@ -266,12 +268,13 @@ function enterMatchRoom() {
 function spawnGameBots() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
+  if (!modeIsHere(currentModeId())) { withMode(currentModeId(), spawnGameBots); return; }      // (against real players nobody picked it on this page)
   const rules = rulesOf(cfg), lobby = cfg.type === 'lobby', now = Date.now();
   cleanMatch();                          // whatever the last one left standing
   resetMatchRivals(); matchMvpRank = null; clearFeed();
   enterMatchRoom();
   if (gameBots.length && socket.connected) socket.emit('despawnBots', gameBots.map(b => b.id));      // (the server keeps an entry for each until it is told)
-  for (const bot of [...gameBots]) dropBot(bot);
+  for (const bot of [...gameBots]) dropBot(bot, false);
   for (const d of mapDestructibles) { d.hp = d.maxHp; if (d.mesh) d.mesh.visible = true; }
   if (pilotedVehicle) exitVehicle();
   const mapId = mapOfMatch();

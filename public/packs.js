@@ -18,6 +18,15 @@ const PACKS = {
   backrooms: ['equipment-models.js', 'looks-guns.js', 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: ['equipment-models.js', 'looks-guns.js', 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
   battle_simulator: ['equipment-models.js', 'looks-guns.js', 'battle-simulator.css', 'battle-simulator.js'],
+  // a mode, by its kind: withMode in map-loader.js fetches it when you pick it
+  mode_boss: ['boss-bar.js', 'mode-boss.js', 'boss-arsenal.js'],
+  mode_jugg: ['boss-bar.js', 'mode-jugg.js'],
+  mode_zombie: ['zombies.js', 'mode-zombies.js'],
+  mode_laststand: ['zombies.js', 'mode-laststand.js'],
+  mode_dday: ['mode-dday.js'],
+  mode_frontlines: ['mode-frontlines.js'],
+  mode_range: ['mode-range.js'],
+  analysis: ['match-analysis.js'],                                                                                             // at the end of a match, or from the settings
   admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
