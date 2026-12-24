@@ -241,11 +241,11 @@
       yield .55;
       // cover: broken walls, boulders and woods, none of them on a track
       for (let n = 0; n < 70; n++) { const at = room(7); if (!at) continue; const size = 6 + p() * 7, up = 1.3 + p() * .9, turn = p() * PI; if (!onTrack(...at)) solid('wall', at[0], at[1], size, 1.2, up, turn); }
-      const boulder = (x, z, w, up, turn, kind) => { solid(null, x, z, w * .85, w * .85, up, turn); ROCKS.push([x, height(x, z) + up * .3, z, [boulderReach(w), up * .75, boulderReach(w)], kind, turn]); };
+      const boulder = (x, z, w, up, turn, kind) => { solid(null, x, z, w * .85, w * .85, up); ROCKS.push([x, height(x, z) + up * .3, z, [boulderReach(w), up * .75, boulderReach(w)], kind, turn]); };
       const pebble = (x, z) => { const size = .16 + q() * q() * .4; if (!onTrack(x, z)) ROCKS.push([x, height(x, z) + size * .15, z, [size, size * .6, size * .85], 0, q() * 6]); };
       for (let n = 0; n < 220; n++) {
         const at = room(4); if (!at) continue;
-        const w = 1.8 + p() * 3.6, up = .9 + p() * p() * 2.4, turn = p() * PI; if (onTrack(...at)) continue;
+        const w = 1.8 + p() * 3.6, up = .9 + p() * p() * 2.4, turn = Math.floor(p() * 4) * PI / 2; if (onTrack(...at)) continue;      // (square on: a turned box costs four, and every car looks through all of them)
         boulder(at[0], at[1], w, up, turn, up > 1.6 ? 0 : 1);
         for (let k = 0; k < 2; k++) { const a = q() * 6.28, far = w * .6 + .4 + q() * 2.5; pebble(at[0] + Math.cos(a) * far, at[1] + Math.sin(a) * far); }
       }
