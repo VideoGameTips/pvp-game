@@ -36,12 +36,12 @@ const skins=[
         body.traverseVisible(o=>{if(o.isMesh)shapes.push(o);});
         const limb=shapes.filter(m=>m.isSkinnedMesh);
         check(shapes.length===6&&limb.length===4,'Expected six visible parts and four animated limbs');
-        function matchFaces(mesh,part){
+        function matchFaces(mesh,part){                  // (the six sides of a box are on one picture, 4 across and 2 down: PVP_DRAW.sheet)
+          const t=mesh.material.map,c=t.image;
+          check(c.width===64&&c.height===32&&t.magFilter===THREE.NearestFilter,'Face filtering changed');
           for(const [i,name] of order.entries()){
-            const t=mesh.material[i].map,c=t.image;
-            check(c.width===16&&c.height===16&&t.magFilter===THREE.NearestFilter,'Face filtering changed');
             const rgb=atob(reference[part][name]);
-            const rgba=c.getContext('2d').getImageData(0,0,16,16).data;
+            const rgba=c.getContext('2d').getImageData(i%4*16,(i>>2)*16,16,16).data;
             for(let n=0;n<256;n++)for(let k=0;k<3;k++)check(rgba[n*4+k]===rgb.charCodeAt(n*3+k),'Face differs from sheet sample');
           }
         }
