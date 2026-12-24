@@ -117,7 +117,8 @@ function setLiteral(name) {
 
 const WEAPONS = arrayLiteral('WEAPONS');
 const MELEE_ITEMS = arrayLiteral('MELEE_ITEMS');
-const MELEE_SWING_TYPES = arrayLiteral('MELEE_SWING_TYPES');
+const MELEE_SWINGS = objectLiteral('MELEE_SWINGS');                       // id -> [how it is swung, what it sounds like]
+const MELEE_SWING_TYPES = MELEE_ITEMS.map(m => MELEE_SWINGS[m.id]?.[0] || 'slash');
 const FINISHERS = arrayLiteral('FINISHERS');
 const PROJECTILE_KIND_BY_ID = objectLiteral('PROJECTILE_KIND_BY_ID');
 const PROJECTILE_SPEED_SCALE = objectLiteral('PROJECTILE_SPEED_SCALE');
@@ -161,12 +162,9 @@ function currentFinisher(id, weapon) {
   return '(random)';
 }
 
-// game.js: MELEE_SWING_SOUND, the table the melee fire path reads. Lifted from
-// the source rather than retyped, for the same reason as the words above.
-const MELEE_SWING_SOUND = objectLiteral('MELEE_SWING_SOUND');
 function currentSwingSound(item) {
   if (item.id === 'chainsaw') return '(chainsaw)';
-  return MELEE_SWING_SOUND[item.id] || 'generic';
+  return MELEE_SWINGS[item.id]?.[1] || 'generic';
 }
 
 // game.js: isExplosiveKill(), which the Kill Log writer uses to pick a graphic.
@@ -508,18 +506,8 @@ async function main() {
 
   // ── Structural checks that need no model at all ──────────────────────────
   section('structural');
-  const gap = MELEE_ITEMS.length - MELEE_SWING_TYPES.length;
-  if (gap !== 0) {
-    console.log(C.red(`  MELEE_SWING_TYPES has ${MELEE_SWING_TYPES.length} entries for ${MELEE_ITEMS.length} MELEE_ITEMS.`));
-    if (gap > 0) {
-      console.log(C.red('  These fall off the end and silently get the default \'slash\':'));
-      for (const m of MELEE_ITEMS.slice(MELEE_SWING_TYPES.length)) {
-        console.log(C.red(`    ${m.id.padEnd(18)} ${m.name}  [${m.type}]`));
-      }
-    }
-  } else {
-    console.log(C.green('  MELEE_ITEMS and MELEE_SWING_TYPES are aligned.'));
-  }
+  const unswung = MELEE_ITEMS.filter(m => !MELEE_SWINGS[m.id]).map(m => m.id);
+  console.log(unswung.length ? C.red('  no row in MELEE_SWINGS: ' + unswung.join(', ')) : C.green('  every melee has its row in MELEE_SWINGS.'));
 
   let weapons = OPTS.kind === 'melee' ? [] : WEAPONS;
   let melees = OPTS.kind === 'weapons' ? [] : MELEE_ITEMS;
@@ -626,9 +614,9 @@ async function main() {
   };
 
   printGroup('melee swing sound', byField('swing_sound'),
-    'against MELEE_SWING_SOUND in game.js — entries there carry a comment when the call was deliberate');
+    'against MELEE_SWINGS in game.js');
   printGroup('melee swing animation', byField('swing_animation'),
-    'a "gap" here is an item past the end of MELEE_SWING_TYPES, defaulting to slash');
+    'against MELEE_SWINGS in game.js');
   printGroup('projectile kind', byField('projectile_kind').filter(d => d.guessed),
     'only items the regex ladder guessed; ones listed in PROJECTILE_KIND_BY_ID are left alone');
   printGroup('finisher', byField('finisher'),

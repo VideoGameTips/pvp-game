@@ -102,6 +102,6 @@ const MODE_MAPS = {
 
 if (typeof addMap === 'function') {
   for (const id in MAP_LIST) addMap(id, MAP_LIST[id]);
-  loadAdminCustomMaps();                                                                   // (the admin's own are made out of these)
+  if (localStorage.getItem('pvpArena.adminCustomMaps.v1')) needPack('adminMaps').catch(e => console.warn('[admin maps]', e));      // (somebody built maps on this computer, out of these)
 }
 if (typeof module !== 'undefined') module.exports = { MAP_LIST, MODE_MAPS };                // (tools/page-files.js and the checks)

@@ -1,15 +1,7 @@
-// ── Where does the server live? ───────────────────────────────────────────
-// One place that answers this, because there are three genuinely different
-// cases and guessing wrong breaks login and the whole shop:
-//
-//   file://            → the local dev server on :3001
-//   a foreign origin   → the public deploy. itch.io serves the game from its
-//                        own CDN host, so there is no server under that origin
-//                        and every request must name ours outright.
-//   our own host       → this page's own DIRECTORY, which is not always the
-//                        site root. sushigamelab.com reverse-proxies the game
-//                        under /pvp/, so root-relative '/auth/login' hit
-//                        Caddy's 404 instead of Express and login was dead.
+// ── Where does the server live? ─────────────────────────────────────────────
+//   file://            the local dev server on :3001
+//   a foreign origin   the public deploy: itch.io serves the game from its own host, where there is no server
+//   our own host       the page's own DIRECTORY, which is not always the site's root (sushigamelab.com has the game under /pvp/)
 const PUBLIC_ORIGIN = 'https://sushigamelab.com';
 const PUBLIC_PREFIX = '/pvp';
 const SERVER = (() => {
@@ -38,13 +30,8 @@ const socket = io(SERVER.socketUrl, { path: SERVER.socketPath });
 const WEAPONS = [
   {
     id: 'ak20',  name: 'AK20',  type: 'AR', slot: 'primary',
-    // Pulled back from the 38/1333 buff, which overshot into absolute dominance
-    // and then sat at 200 DPS (24 every 120 ms), which was too soft next to
-    // everything the SMGs and secondaries were doing. 25 every 83 ms was 300 DPS;
-    // now 20, a more modest starter rifle: 12 a second, 241 DPS, still no spread
-    // and no falloff to 28 m. A headshot is 20 x 2.33 = 47. The reload stays at 2000, because the gun has to be cocked
-    // and that takes as long as it takes. (83 and not 83.3: five 60 fps frames
-    // are 83.3 ms, and the shot gate must clear on the fifth.)
+    // 12 a second, 241 a second; no spread, no falloff to 28 m; a headshot is 20 x 2.33 = 47.
+    // (83 and not 83.3: five 60 fps frames are 83.3 ms, and the shot gate must clear on the fifth.)
     mag: 30,  reserve: 90,  damage: 20, fireRate: 83,  reloadTime: 2000,
     headshotMult: 2.333,
     auto: true,  pellets: 1, spread: 0,    adsZoom: 45, bulletSpeed: 120, noReload: false,
@@ -62,12 +49,7 @@ const WEAPONS = [
     pierce: { extra: 1, keep: 0.7 },   // 🎯 goes through 1 more enemy, each taking 70% of the last one's damage (client: the bullet loop; published as a trait)
     mag: 7,   reserve: 20,  damage: 120, fireRate: 800, reloadTime: 2500,
     auto: false, pellets: 1, spread: 0,    adsZoom: 15, bulletSpeed: 260, bulletSpeedMult: 10, noReload: false,
-    // spread:0 and no recoil object already meant no random scatter and no
-    // aim climb — but every gun still gets a camera-shake "kick" on fire
-    // regardless of those fields (kickWeaponVisual/addFireShake), and SR-X's
-    // high damage+speed put it near the top of that scale. perfectAccuracy
-    // skips it entirely, so the shot leaves exactly where the scope's green
-    // dot was aimed, not wherever the shake had nudged the camera to.
+    // perfectAccuracy: no camera kick either (every gun has one when it fires), so the shot goes exactly where the scope's dot was.
     perfectAccuracy: true,
     ability: { name: 'Light Speed', cd: 16000, desc: 'Next bullet at 10× speed', type: 'powershot', pellets: 1, spreadMult: 0, speedMult: 10 },
   },
@@ -92,12 +74,7 @@ const WEAPONS = [
     // about a second. (29 ms is two 60 fps frames, so a 60 Hz screen sees 30/s.)
     mag: 50,  reserve: 150, damage: 10,  fireRate: 29,   reloadTime: 1400,
     auto: true,  pellets: 1, spread: 0.005,
-    // Thirty-five rounds a second out of a fifty-round magazine: the whole mag is
-    // gone in a second and a half, so the per-shot kick is tiny and the CLIMB is
-    // what you feel.
-    // Pin accurate on the first rounds, walking up your target by the last.
-    // spreadBloom stacks a little raw inconsistency on top of that climb —
-    // shot 1 is always clean, shot 40 is a bit looser than shot 2 was.
+    // The whole magazine is gone in a second and a half: a tiny kick per shot, a climb you feel, and spreadBloom loosens it a little on top.
     recoil: { up: 0.0022, side: 0.0011, climb: 0.045, max: 2.6, recover: 7, adsMult: 0.55 }, adsZoom: 50, bulletSpeed: 140, noReload: false,
     spreadBloom: { perShot: 0.00015, max: 0.006 },
     ability: { name: 'Hyperspin', cd: 15000, desc: '3s · fire rate ×4', type: 'buff', duration: 3000, rateMult: 0.25 },
@@ -644,11 +621,7 @@ const WEAPONS = [
     ability: { name: 'Trick Shot', cd: 9000, desc: 'Next throw deals 2× damage', type: 'powershot', pellets: 1, spreadMult: 0, dmgMult: 2 } },
   {
     id: 'slingshot',  name: 'Slingshot',  type: 'Secondary', slot: 'secondary',
-    // Was a one-shot pea-shooter: 24 damage, one round in the pouch and a reload
-    // between every shot, which is five reloads to kill one person and the worst
-    // sustained damage in the game. Now it is a firehose of gravel — 9 a hit but
-    // twenty a second and it never runs dry in a fight. Each pellet falls and
-    // bounces once, so it is lethal up close and has to be lobbed at range.
+    // A firehose of gravel: 9 a hit, twenty a second, and it never runs dry in a fight. The pellets fall and bounce: lob them at range.
     mag: 999,  reserve: 0,  damage: 9,  fireRate: 50,  reloadTime: 700,
     auto: true,  pellets: 1, spread: 0.020, adsZoom: 48, bulletSpeed: 80, noReload: true,
     arcShot: true, bounce: { maxBounces: 99, speedMult: 0.55 },
@@ -855,11 +828,7 @@ const WEAPONS = [
     ability: { name: 'Ball Lightning', cd: 15000, desc: 'Slow orb · aura roots 1s · direct roots 3s', type: 'ball_lightning', noADS: true },
   },
   {
-    // ⛓️ Chain Gun: fire rate isn't fixed — it climbs from 1 shot/s (cold) to
-    // 14 shots/s (fully spun) the longer the trigger stays down, and past ~72%
-    // spun it starts to misfire the interval itself (chainGunFireInterval),
-    // turning "fully spun up" into an unpredictable stutter/burst instead of a
-    // clean 14/s. fireRate below is only the COLD rate; see chainGunFireInterval.
+    // ⛓️ It climbs from 1 shot a second (cold: the fireRate below) to 14 while the trigger is down, and stutters past 72% (chainGunFireInterval).
     id: 'chain_gun', name: 'Chain Gun', type: 'Spin-Up LMG', slot: 'primary',
     mag: 100, reserve: 200, damage: 25, fireRate: 1000, reloadTime: 3200,
     auto: true, pellets: 1, spread: 0.022, adsZoom: 46, bulletSpeed: 140, noReload: false,
@@ -887,12 +856,8 @@ const WEAPONS = [
     ability: { name: 'Skystrike', cd: 1400, desc: 'Launch one missile. It climbs, then locks onto enemies it can see.', type: 'javelin_launch', noADS: true },
   },
   {
-    // 🔫🔫 Akimbo: two pistols, one in each hand, firing in turn. A sidearm, so it is lean on damage and heavy on
-    // rate: 24 a bullet at 8 a second alternating (about 190 DPS, under the Machine Pistol's 285 and the AK's 300),
-    // accurate to start with and loosening as you hold the trigger (spreadBloom), falling off past 10 m and nearly
-    // gone by 32 (FALLOFF_AKIMBO). Twenty rounds, ten to a gun. CROSSFIRE is the other half: it empties the lot
-    // forward in about two thirds of a second in a wild cone (fanfire, 0.20 wide): murderous across a room and
-    // mostly wasted past it.
+    // 🔫🔫 Two pistols firing in turn: about 190 a second, true at first and looser as you hold on (spreadBloom), nearly nothing past 32 m.
+    // CROSSFIRE empties all twenty forward in two thirds of a second, in a wild cone.
     id: 'akimbo', name: 'Akimbo', type: 'Dual Pistols', slot: 'secondary',
     mag: 20, reserve: 60, damage: 24, fireRate: 125, reloadTime: 1800,
     auto: true, pellets: 1, spread: 0.009, adsZoom: 55, bulletSpeed: 150, noReload: false,
@@ -1094,12 +1059,7 @@ const WEAPONS = [
 ];
 
 // ── Damage drop-off by range ────────────────────────────────────────────────
-// Full damage inside `near` meters, then straight-line decay down to `min` by
-// `far` meters. These curves are intentionally opinionated now: shotguns and
-// pocket bullet hoses fall off brutally, ARs own mid range, marksman/sniper
-// weapons keep their bite, and slow direct-hit ordnance does not decay.
-// Mirror the named curves and explicit overrides in server.js — real PvP damage
-// is server-authoritative.
+// Full damage up to `near` metres, then a straight line down to `min` at `far`. server.js decides, and holds the same curves (tools/verify-tables.js).
 const FALLOFF_POINTBLANK = { near: 7,  far: 18,  min: 0.02 };
 const FALLOFF_FLAME      = { near: 5,  far: 13,  min: 0.08 };
 const FALLOFF_SMG        = { near: 11, far: 36,  min: 0.24 };
@@ -1425,17 +1385,9 @@ for (const w of WEAPONS) if (SKIN_ONLY_WEAPON_IDS.has(w.id)) w.skinOnly = true;
 // bring one back. See CLAUDE.md/commit message for the reasoning.
 for (const m of MELEE_ITEMS) if (SKIN_ONLY_MELEE_IDS.has(m.id)) m.skinOnly = true;
 
-// 🎨 Gun skins. PURELY COSMETIC — colours, a bullet tint and sometimes an FX
-// shell. Nothing here touches damage, spread, fire rate or anything else that
-// decides a fight; effectiveGunStats() filters this table down to the cosmetic
-// keys, so a stats block full of damage numbers would simply be ignored.
-// Gun "stat skins" are down to the stock entry. The ninety I generated here were
-// wraps — a body colour, an accent and a tinted tracer — which is not a skin, it
-// is a repaint. Real skins live in MODEL_SKINS and replace the weapon with a
-// different OBJECT. This table stays so the equip plumbing keeps working, and so
-// a future skin that genuinely only needs a tint has somewhere to go.
-// 🗄️ Skins made before the Light 50 are archived (the owner's call; the list is in shop-catalog.js). Ownership is never
-// touched: they just leave the picker, the cases and the bundles, and a gun that was wearing one goes back to default.
+// 🎨 Skins change how a weapon LOOKS, never what it does. Real ones are models of their own (MODEL_SKINS). These two tables are what is left of the
+// first, painted ones: the picker, the cases and the kill feed still read them, and what players own stays theirs.
+// 🗄️ Skins made before the Light 50 are archived (shop-catalog.js): they leave the picker and the cases, and a gun that wore one goes back to stock.
 const skinIsLive = id => PVP_SHOP_CATALOG.skinLive(id);
 function dropArchivedEquips(map) { for (const k of Object.keys(map)) if (!skinIsLive(map[k])) delete map[k]; return map; }
 const BASIC_GUN_STAT_SKINS = [
@@ -1443,14 +1395,6 @@ const BASIC_GUN_STAT_SKINS = [
     blurb: 'However it left the factory.', stats: {} },
 ];
 
-// 🔪 Melee skins. Also purely cosmetic: a different name and flavour on the
-// same weapon. Codex's originals changed damage, range, cooldown AND swapped
-// the ability, which makes a skin a different weapon rather than a new coat of
-// paint. effectiveMeleeItem() now keeps the base item's numbers and ability.
-// 🗄️ Deleted (the owner's call): all 27 of the old melee "skins" (Brass Knuckles, Hatchet, Machete, Cane, Pipe, Wrench, Shovel,
-// Gold Brick, Tennis Racket, Nonstick Pan, Meat Cleaver, Butter Knife ...). They were a name and a caption on the same weapon, and a
-// skin that is only a different caption is not a skin. The table stays, empty, because the picker, the cases, the loadout
-// resolver and the kill feed all read it; what players had pulled stays in their inventory and simply does nothing.
 const BASIC_MELEE_SKINS = [];
 
 
@@ -1491,11 +1435,7 @@ function gunStatSkinFor(weaponId) {
   if (!ownsSkin(want)) return null;
   return BASIC_GUN_STAT_SKINS.find(s => s.weapon === weaponId && s.id === want) || null;
 }
-// A skin changes how a gun LOOKS and nothing else. Only these keys are allowed
-// through from a skin's stats block; damage, spread, pellets, fireRate,
-// tracking and the rest are ignored even when a skin declares them, so no skin
-// can ever be a balance change wearing a costume — including one added later by
-// someone who did not read this comment.
+// Only these keys of a skin's stats count: no skin can ever be a balance change.
 const COSMETIC_SKIN_KEYS = ['bulletColor', 'bulletSize', 'randomBulletColor', 'tracerStyle'];
 function cosmeticOnly(stats) {
   const out = {};
@@ -1856,21 +1796,9 @@ const WEAPON_COSTS = {
 };
 const CURRENCY_NAME = 'donuts';
 const CURRENCY_ICON = '🍩';
-// 💰 One economy, one unit. A match pays 20-250 donuts -- 5 a kill, plus 50
-// for a win or 20 for a loss, so about 85 for an ordinary game -- and every
-// price table (weapons, bundles, chests, upgrades, abilities, the wheel) is
-// written in those same units, then scaled by the two multipliers below.
-// Both apply to WEAPON_COSTS (in place, once, right after the table) and to
-// BUNDLES (same split by id), so a bundle's discount off its parts' sum
-// never drifts even as these two numbers move.
-// Andy's target, in matches of an ordinary game (~85 donuts each):
-//   ez weapons (AK-20, SG8, ...)         ~10 matches
-//   mid-grind (Chainsaw, AMR, Titan Hammer)  50-200 matches
-//   P2W                                  1,000-3,000 matches, legitimately out of reach
-// NORMAL_WEAPON_PRICE_MULT 1 -> 4 gets the AK to ~12 and the AMR to ~94 --
-// one knob for the whole normal tier, so ez and mid-grind move together.
-// WEAPON_PRICE_MULT 5 -> 7 puts every P2W item between 988 and 3,294.
-// Mirrors server.js (gotcha #4): the server charges, this only displays.
+// 💰 A match pays 20-250 donuts: 5 a kill, 50 for a win or 20 for a loss, about 85 in an ordinary one. Every price is written in the same unit and
+// scaled by the two numbers below, bundles too. Andy's target, in ordinary matches: easy weapons about 10, Chainsaw / AMR / Titan Hammer 50-200,
+// P2W 1,000-3,000 (out of reach on purpose). server.js charges, this only shows.
 const WEAPON_PRICE_MULT = 7;            // P2W items
 const NORMAL_WEAPON_PRICE_MULT = 4;
 const SKIN_CASE_GEN1_COST = 1500;
@@ -1996,121 +1924,28 @@ let meleeDeflectDir = 1;      // resting guard side; impacts add a randomized po
 let meleeDeflectPulseAt = 0;  // short extra twitch layered on the held deflect pose
 let meleeDeflectKick = null;
 let meleeSwingType = 'slash'; // 'slash' | 'slam' | 'thrust' | 'spin' | 'stab' | 'bash' | 'chop'
-// Swing style per MELEE_ITEMS index — must align with MELEE_ITEMS order!
-const MELEE_SWING_TYPES = [
-  'slash',   //  0 bat          → baseball swing
-  'slash',   //  1 sabre        → fencer slash
-  'slam',    //  2 frying_pan   → overhead bonk
-  'slam',    //  3 sledge       → heavy overhead slam
-  'thrust',  //  4 spear        → long forward jab
-  'slash',   //  5 katana       → wide samurai slash
-  'slash',   //  6 baguette     → silly slash
-  'stab',    //  7 knife        → fast forward stab
-  'spin',    //  8 chainsaw     → spinning blade
-  'slash',   //  9 lightsabre   → jedi slash
-  'bash',    // 10 riot_shield  → shield bash forward
-  'spin',   // 11 screwdriver  → spin attack
-  'chop',    // 12 crowbar      → fast hook chop
-  'chop',    // 13 fire_axe     → heavy chop
-  'spin',    // 14 nunchucks    → spinning combo
-  'bash',    // 15 umbrella     → shield-like bash
-  'spin',    // 16 yoyo         → spin throw
-  'chop',    // 17 combat_axe   → axe chop
-  'stab',    // 18 shock_baton  → fast electric jab
-  'slam',    // 19 titan_hammer → massive overhead slam
-  'slash',   // 20 vampire_blade→ vampiric slash
-  'punch',   // 21 fists        → alternating fast punches
-  // ── New melees (batch 4) ─────────────────────────────────────
-  'punch',   // 22 brass_knuckles
-  'chop',    // 23 hatchet
-  'slash',   // 24 machete
-  'bash',    // 25 cane
-  'slash',   // 26 cricket_bat
-  'bash',    // 27 pipe
-  'bash',    // 28 wrench
-  'slam',    // 29 shovel
-  'slash',   // 30 golf_club
-  'bash',    // 31 tennis_racket
-  'thrust',  // 32 fire_poker
-  'chop',    // 33 meat_cleaver
-  // ── Sci-fi P2W melees ─────────────────────────────────────────────
-  'slash',   // 34 phase_blade
-  'slam',    // 35 gravity_hammer
-  'spin',    // 36 volt_whip
-  // ── Admin melees ──────────────────────────────────────────────────
-  // These five were missing: the array stopped at 36 while MELEE_ITEMS went on
-  // to 41, so `MELEE_SWING_TYPES[idx] || 'slash'` quietly gave all of them a
-  // baseball swing. A garrote was doing a baseball swing.
-  'stab',    // 37 karambit      → short curved blade, fast jab
-  'thrust',  // 38 bayonet       → 3 m reach, same lunge as the spear
-  'chop',    // 39 tomahawk      → axe head, downward cut
-  'stab',    // 40 ots04         → bayonet profile, but 1.8 m and a 240 ms cooldown: a jab
-  'thrust',  // 41 garrote       → nothing here really fits a strangle; a forward
-             //                    reach is the least wrong. Change it if it feels off.
-  'slash',   // 42 scythe        → wide reaping slash
-  'slash',   // 43 chain_hammer
-  'chop',    // trowel
-];
-
-// ── Which swing sound each melee makes ─────────────────────────────────────
-// This used to be two regexes over item.id — one listing every word that sounds
-// like a blade, one every word that sounds heavy. Reading only the id meant the
-// OTs-04 Bayonet, whose type is literally "Spetsnaz Blade", swung with the blunt
-// sound, while the Fire Poker counted as a blade because "poker" happened to sit
-// in the blade list. Every new melee was a coin flip on whether some substring
-// happened to catch it.
-//
-// Keyed by id rather than by index on purpose: MELEE_SWING_TYPES above is an
-// index-parallel array and it silently drifted five entries out of step. A map
-// cannot do that, and verify-weapons.js fails the build if an item is missing
-// from here.
-const MELEE_SWING_SOUND = {
-  trowel:          'blade',
-  bat:             'heavy',
-  sabre:           'blade',
-  frying_pan:      'heavy',   // cast iron, and it already slams
-  sledge:          'heavy',
-  chain_hammer:    'heavy',
-  spear:           'blade',
-  katana:          'blade',
-  baguette:        'generic',
-  knife:           'blade',
-  chainsaw:        'heavy',   // has its own engine sound; this entry is never reached
-  lightsabre:      'blade',
-  riot_shield:     'heavy',   // a slab of steel, swung as a bash
-  screwdriver:     'generic',
-  crowbar:         'heavy',   // solid bar; was generic only because no rule named it
-  fire_axe:        'heavy',   // an axe cuts, but the author typed it Heavy Melee — kept heavy
-  nunchucks:       'heavy',   // inherited from the old name match; light wood, probably generic
-  umbrella:        'generic',
-  yoyo:            'generic',
-  combat_axe:      'heavy',   // same call as fire_axe
-  shock_baton:     'heavy',
-  titan_hammer:    'heavy',
-  vampire_blade:   'blade',
-  fists:           'heavy',
-  brass_knuckles:  'heavy',
-  hatchet:         'blade',
-  machete:         'blade',
-  cane:            'generic',
-  cricket_bat:     'heavy',
-  pipe:            'heavy',
-  wrench:          'heavy',
-  shovel:          'heavy',
-  golf_club:       'generic', // a driver whooshes; kept light despite reading as a big swing
-  tennis_racket:   'generic',
-  fire_poker:      'heavy',   // an iron rod with no edge; was blade only because of its name
-  meat_cleaver:    'blade',
-  phase_blade:     'blade',
-  gravity_hammer:  'heavy',
-  volt_whip:       'generic',
-  karambit:        'blade',
-  bayonet:         'blade',
-  tomahawk:        'blade',
-  ots04:           'blade',   // its own type says Blade; the old test read only the id
-  garrote:         'blade',   // inherited from the old name match; a wire has no edge — worth an ear
-  scythe:          'blade',
+// How each melee is swung, and what the swing sounds like: a blade, something heavy, or a plain swish. (tools/verify-weapons.js: none may be missing)
+const MELEE_SWINGS = {
+  bat: ['slash', 'heavy'], cricket_bat: ['slash', 'heavy'], chain_hammer: ['slash', 'heavy'],
+  sabre: ['slash', 'blade'], katana: ['slash', 'blade'], lightsabre: ['slash', 'blade'], vampire_blade: ['slash', 'blade'],
+  machete: ['slash', 'blade'], phase_blade: ['slash', 'blade'], scythe: ['slash', 'blade'],
+  frying_pan: ['slam', 'heavy'], sledge: ['slam', 'heavy'], titan_hammer: ['slam', 'heavy'], shovel: ['slam', 'heavy'],
+  gravity_hammer: ['slam', 'heavy'],
+  spear: ['thrust', 'blade'], bayonet: ['thrust', 'blade'], garrote: ['thrust', 'blade'],
+  baguette: ['slash', 'generic'], golf_club: ['slash', 'generic'],
+  knife: ['stab', 'blade'], karambit: ['stab', 'blade'], ots04: ['stab', 'blade'],
+  chainsaw: ['spin', 'heavy'], nunchucks: ['spin', 'heavy'],
+  riot_shield: ['bash', 'heavy'], pipe: ['bash', 'heavy'], wrench: ['bash', 'heavy'],
+  screwdriver: ['spin', 'generic'], yoyo: ['spin', 'generic'], volt_whip: ['spin', 'generic'],
+  crowbar: ['chop', 'heavy'], fire_axe: ['chop', 'heavy'], combat_axe: ['chop', 'heavy'],
+  umbrella: ['bash', 'generic'], cane: ['bash', 'generic'], tennis_racket: ['bash', 'generic'],
+  shock_baton: ['stab', 'heavy'],
+  fists: ['punch', 'heavy'], brass_knuckles: ['punch', 'heavy'],
+  hatchet: ['chop', 'blade'], meat_cleaver: ['chop', 'blade'], tomahawk: ['chop', 'blade'], trowel: ['chop', 'blade'],
+  fire_poker: ['thrust', 'heavy'],
 };
+const MELEE_SWING_TYPES = MELEE_ITEMS.map(m => MELEE_SWINGS[m.id][0]);
+const MELEE_SWING_SOUND = Object.fromEntries(Object.entries(MELEE_SWINGS).map(([id, how]) => [id, how[1]]));
 const MELEE_SWING_EVENT = { blade: 'melee_blade', heavy: 'melee_heavy', generic: 'melee_swing' };
 
 // ── Weapon ability system ──────────────────────────────────────────────────
@@ -2181,25 +2016,8 @@ function watchStatusReset() {
 let playerYVel = 0;               // Player vertical velocity (for air grenades launching the player)
 
 // ── 🏃 Movement tuning ──────────────────────────────────────────────────────
-// All the movement feel lives here so it can be tuned in one place instead of
-// hunting magic numbers through the update loop.
-//
-// Height goes as v²/2g, so these two constants are not independent — that is
-// why JUMP_VEL barely moved while the jump got a third shorter.
-//
-//   original game   28 m/s², 13 m/s  ->  3.02 m apex, 0.93 s hang
-//   the floaty pass 14 m/s², 14 m/s  ->  7.00 m apex, 2.00 s hang  (bouncy castle)
-//   the 21 pass     21 m/s², 13.8    ->  4.55 m apex, 1.31 s hang
-//   the float pass  15.75, 13.8      ->  6.05 m apex, 1.75 s hang  (too floaty)
-//   now             31.5,  13.8      ->  3.02 m apex, 0.88 s hang
-//
-// Gravity ×2 off the floaty pass. That is the heaviest the game has ever been —
-// with JUMP_VEL untouched the plain jump lands back on the original 3.0 m, and
-// blast arcs come down fast and hard instead of hanging.
-// A jump covers ground for as long as it hangs, 2 x launch speed / gravity, at whatever speed you were running. Only GRAVITY is raised: the jump's launch speeds are what they always were.
-//   before   24 m/s², 13.8 m/s  ->  1.15 s hang, 3.97 m apex  (mid-air jump 12.3 m/s: 1.03 s, 3.15 m)
-//   now      33 m/s², 13.8 m/s  ->  0.84 s hang, 2.88 m apex  (mid-air jump 12.3 m/s: 0.75 s, 2.29 m): 27% less distance, standing or running
-// The obstacle course keeps the old gravity: its gaps (up to about 8 m) were built for the long jump and would be impossible now (see applyJumpTuning, called from selectMode).
+// A jump is v²/2g high and hangs 2v/g: at 33 m/s² and 13.8 m/s that is 2.9 m and 0.84 s (the second one, in the air: 2.3 m and 0.75 s).
+// The obstacle course has a lighter pull: its gaps were built for the long jump (applyJumpTuning, called from selectMode).
 const JUMP_TUNING = { normal: { g: 33, jump: 13.8, air: 12.3 }, obby: { g: 24, jump: 13.8, air: 12.3 } };
 let GRAVITY = JUMP_TUNING.normal.g;     // m/s²
 // Extra pull builds during one uninterrupted stretch in the air. Contact resets it
@@ -2230,18 +2048,11 @@ const SLIDE_JUMP_LIFT  = 0.88; // slide jumps go farther, so they go a little lo
 // 11 m flight across half a courtyard.
 const DASH_SPEED    = 17;    // m/s horizontal impulse for the blade dash
 const BLAST_RADIUS  = 7.5;   // m — how far an explosion can still shove you
-// 19 was a polite nudge — a rocket at your feet lifted you a storey and a shove
-// slid you 7 m. The 5× pass took it to 95 and overshot; 0.7× of that lands on
-// 66.5, which still throws a centre hit ~29 m across the map (horizontal reach
-// is power / ln(1/BLAST_DECAY) ≈ power / 2.3) but keeps the arc readable.
-// Rocket jumping is the ride, not a hop.
+// Rocket jumping is a ride, not a hop: a blast at your feet carries you about power / 2.3 metres along the ground.
 const BLAST_POWER   = 49.9;  // impulse at the very centre of the blast: 75% of the original 66.5
 const SLIDE_BLAST_BOOST = 1.5;  // a blast you slide into drives you on, faster
-// 🌊 Blast surf: the slide trick above, for ANY fast movement. Ordinary walking is
-// ~7.3 m/s (SPEED x DEFAULT_MOVE_MULT), so 9 only trips on a slide, dash, adrenaline,
-// a previous blast or similar. Blast within BLAST_SURF_CONE of dead ahead and you're
-// thrown the way you were already going, at BLAST_SURF_BOOST x whatever the blast
-// would have pushed, but never slower than BLAST_SURF_CARRY x your current speed.
+// 🌊 Blast surf: moving faster than a run (about 7.3 m/s) into a blast that is ahead of you, you are thrown the way you were going:
+// BOOST x what the blast would have pushed, and never slower than CARRY x your own speed.
 const BLAST_SURF_MIN_SPEED = 9;
 const BLAST_SURF_CONE  = 0.45;  // cos of the half-angle that counts as "in front" (~63 deg)
 const BLAST_SURF_BOOST = 1.6;
@@ -2270,12 +2081,7 @@ function boostBlastCarryOnAirJump() {
   want.normalize();
   _extVel.x = want.x * hz * k; _extVel.z = want.z * hz * k;
 }
-// A point-blank charge used to hand you 65 m/s straight up -- an 88 m apex,
-// twenty-two times a normal jump, seven seconds of helpless hang time and a
-// clean exit from the play area. Rocket jumping is worth keeping; launching to
-// orbit is not. Vertical is capped so the arc is something you can learn and
-// aim, and the horizontal is left generous, because crossing a gap is the
-// interesting trick.
+// How high is capped, so that the arc is something you can learn and aim; how far is generous: crossing a gap is the interesting trick.
 const BLAST_MAX_UP    = 24;   // m/s -> about 12 m apex (back to the original height; sideways stays at 75%)
 const BLAST_JUMP_VEL_MULT = Math.sqrt(1.5);   // a grenade / blast jump goes 1.5x as HIGH as it did (1.22x the upward speed; the cap above scales with it)
 const BLAST_MAX_HORIZ = 34.5; // m/s (was 46 originally; 75%)
@@ -2517,23 +2323,11 @@ function equippedAbility(w) {
   return opt.none ? null : opt;
 }
 
-// 🦘 Mid-air second jump. The rule is NO FIREARMS — a gun is a lump of steel and
-// a magazine, and it made no sense that a revolver let you double jump while
-// bare fists did not. What qualifies is being unburdened or carrying something
-// that isn't a firearm at all:
-//   • fists — nothing in your hands, the lightest possible loadout
-//   • Bow, throwing daggers and the compressed-air weapons
-// Sidearms and SMGs used to qualify wholesale and no longer do.
+// 🦘 A second jump in the air is for whoever is unburdened: bare fists, and what is not a firearm. Items can also say doubleJump themselves.
 const DOUBLE_JUMP_IDS = new Set(['fists','air_rifle','dart_gun']);
 
 // ── 🅴 Abilities ────────────────────────────────────────────────────────────
-// Nearly everything used to carry an ability (120 of 121 guns, all 42 melee) on
-// a separate G key, which is a lot of ceremony for something most weapons never
-// needed. Abilities now belong to things that CANNOT just aim and shoot:
-//   • anything that isn't a gun — every melee and utility keeps its ability
-//   • guns that genuinely can't aim, or are one of a kind: the paintball marker
-//     (that hopper sits right where the sights should be) and the revolver
-// Ordinary guns lost theirs. They can aim; that IS their thing.
+// Every melee and utility has one of its own. Of the guns only these do: they cannot simply aim and shoot, or are one of a kind. The others can buy one.
 const ABILITY_GUNS = new Set(['flamethrower','paintball', 'revolver', 'cyroclasm', 'storm_bloom', 'javelin_launcher', 'railgun', 'hellfire', 'phase_rifle', 'chrono_pistol', 'riftmaker']);
 function hasAbility(w) {
   if (!w) return false;
@@ -2570,12 +2364,7 @@ function grantsDash(w) {
   return /blade|kni(f|v)e|katana|sabre|sword|axe|machete|karambit|bayonet|tomahawk|shuriken|glaive|scythe|dagger|cleaver/i
     .test(`${w.id} ${w.name} ${w.type}`);
 }
-// Whatever is actually in the player's hands right now. Named heldItem, not
-// equippedItem: updateMovement already has a local `equippedItem` OBJECT for the
-// weapon-weight calculation, and a same-named global function is invisible in
-// there — it shadows to the object and every call throws "not a function".
-// Extra jumps your loadout buys: one per carried item that grants a double jump, so two such
-// items give you a triple jump (a jump from each, then the ground again to reset).
+// One more jump in the air for every carried item that grants one (then the ground again).
 function loadoutAirJumps() {
   let n = 0;
   const gear = [WEAPONS[selectedPrimaryIdx], WEAPONS[selectedSecondaryIdx], MELEE_ITEMS[selectedMeleeIdx], SUPPORT_ITEMS[selectedSupportIdx]];
@@ -2835,135 +2624,26 @@ function pickCommsLine(idx) {
   // Have nearby ally bots react with a follow-up thought
   reactAllyBotsToComms(line.txt);
 }
-// Map player command → (a) command override type + (b) gating function (returns "got it" or "nope" reason)
+// What an order makes your bots do, for how long (ms), and how much health a bot needs to say yes. (no type: they only answer)
 const COMMAND_PHYSICAL = {
-  'Run!': {
-    type: 'run',
-    duration: 6000,
-    gate: (bot) => true, // always comply — running is free
-    okLines:   ['Got it!', 'Falling back!', 'Retreating!'],
-    nopeLines: [], // never refuses
-  },
-  'Charge!': {
-    type: 'charge',
-    duration: 6000,
-    gate: (bot) => bot.hp >= 120,
-    okLines:   ['Got it!', "Let's go!", 'On it!', 'Pushing!'],
-    nopeLines: ['Nope, too hurt!', 'No way, I\'m low!', 'Negative!'],
-  },
-  'Cover me!': {
-    type: 'cover_player',
-    duration: 7000,
-    gate: (bot) => bot.hp >= 90,
-    okLines:   ['Got it!', "I got you!", 'Covering!', 'On it!'],
-    nopeLines: ['Nope, can\'t!', 'I\'m dying!'],
-  },
-  'Enemy spotted!': {
-    type: 'spotted',
-    duration: 4000,
-    gate: (bot) => true, // intel is free
-    okLines:   ['Got it!', 'Engaging!', 'On the way!', 'I see them!'],
-    nopeLines: [],
-  },
-  'Push together!': {
-    type: 'group_push',
-    duration: 6000,
-    gate: (bot) => bot.hp >= 110,
-    okLines:   ['Got it!', "Let's go!", 'Pushing!', 'Together!'],
-    nopeLines: ['Nope, low HP!', 'Can\'t push!'],
-  },
-  'We need to break the deadlock!': {
-    type: 'flank',
-    duration: 8000,
-    gate: (bot) => bot.hp >= 80,
-    okLines:   ['Got it!', "I'll flank!", 'Going wide!', 'On it!'],
-    nopeLines: ['Nope, hurt!', 'Can\'t flank!'],
-  },
-  'Fall back!': {
-    type: 'fallback',
-    duration: 8000,
-    gate: (bot) => true,
-    okLines:   ['Got it!', 'Falling back!', 'Retreating!'],
-    nopeLines: [],
-  },
-  'Nice shot!': {
-    type: null, // no physical action
-    duration: 0,
-    gate: () => true,
-    okLines:   ['Thanks!', '👍', 'Appreciate it!'],
-    nopeLines: [],
-  },
-  // ── Secondary wheel commands ──────────────────────────────────────────────
-  'Sorry!': {
-    type: null,
-    duration: 0,
-    gate: () => true,
-    okLines:   ['No worries!', "It's fine!", 'All good!'],
-    nopeLines: [],
-  },
-  'Hold position!': {
-    type: 'hold',
-    duration: 8000,
-    gate: (bot) => bot.hp >= 70,
-    okLines:   ['Holding!', 'Got it!', 'Locked in!'],
-    nopeLines: ['Can\'t hold, hurt!', 'Need cover!'],
-  },
-  'Regroup on me!': {
-    type: 'regroup',
-    duration: 6000,
-    gate: () => true,
-    okLines:   ['On my way!', 'Coming!', 'Got it!'],
-    nopeLines: [],
-  },
-  'Sniper!': {
-    type: 'cover_sniper',
-    duration: 5000,
-    gate: () => true,
-    okLines:   ['Cover!', 'Got it!', 'Heads down!'],
-    nopeLines: [],
-  },
-  'Watch your flank!': {
-    type: 'watch_flank',
-    duration: 4000,
-    gate: () => true,
-    okLines:   ['Checking!', 'Got it!', 'Eyes peeled!'],
-    nopeLines: [],
-  },
-  'Low HP!': {
-    type: 'cover_player',  // reuse: allies converge to defend the low-HP player
-    duration: 6000,
-    gate: (bot) => bot.hp >= 90,
-    okLines:   ['On the way!', 'Coming to help!', "I'll cover you!"],
-    nopeLines: ['Can\'t, I\'m low too!', 'Need help myself!'],
-  },
-  'Thanks!': {
-    type: null,
-    duration: 0,
-    gate: () => true,
-    okLines:   ['Anytime!', 'You got it!', '👍'],
-    nopeLines: [],
-  },
-  'GG!': {
-    type: null,
-    duration: 0,
-    gate: () => true,
-    okLines:   ['GG!', 'Good game!', 'GGWP!'],
-    nopeLines: [],
-  },
-  'Scatter!': {
-    type: 'scatter',
-    duration: 5000,
-    gate: () => true,
-    okLines:   ['Scattering!', 'Got it!', 'Spreading out!', 'Splitting up!'],
-    nopeLines: [],
-  },
-  'Distract them!': {
-    type: 'distract',
-    duration: 6000,
-    gate: (bot) => bot.hp >= 100, // need health to be a viable distraction
-    okLines:   ["I'll bait 'em!", 'Drawing fire!', 'Look at me!', 'Going loud!'],
-    nopeLines: ["I'm too low!", "Can't, hurt!"],
-  },
+  'Run!': { type: 'run', duration: 6000 },
+  'Charge!': { type: 'charge', duration: 6000, hp: 120 },
+  'Cover me!': { type: 'cover_player', duration: 7000, hp: 90 },
+  'Enemy spotted!': { type: 'spotted', duration: 4000 },
+  'Push together!': { type: 'group_push', duration: 6000, hp: 110 },
+  'We need to break the deadlock!': { type: 'flank', duration: 8000, hp: 80 },
+  'Fall back!': { type: 'fallback', duration: 8000 },
+  'Nice shot!': {},
+  'Sorry!': {},
+  'Hold position!': { type: 'hold', duration: 8000, hp: 70 },
+  'Regroup on me!': { type: 'regroup', duration: 6000 },
+  'Sniper!': { type: 'cover_sniper', duration: 5000 },
+  'Watch your flank!': { type: 'watch_flank', duration: 4000 },
+  'Low HP!': { type: 'cover_player', duration: 6000, hp: 90 },
+  'Thanks!': {},
+  'GG!': {},
+  'Scatter!': { type: 'scatter', duration: 5000 },
+  'Distract them!': { type: 'distract', duration: 6000, hp: 100 },
 };
 
 // 🎭 Personality-flavored comms reactions. Each personality refuses the orders
@@ -3011,7 +2691,6 @@ function pickComms(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function reactAllyBotsToComms(playerSaid) {
   const cmd = COMMAND_PHYSICAL[playerSaid];
   if (!cmd) return;
-  // All ally bots within 30m respond and physically react
   const nearbyAllies = gameBots
     .filter(b => !b.dead && b.team === 'ally')
     .map(b => ({ b, d: Math.hypot(b.x - camera.position.x, b.z - camera.position.z) }))
@@ -3022,14 +2701,11 @@ function reactAllyBotsToComms(playerSaid) {
       const flavor = PERSONALITY_COMMS[x.b.personality] || PERSONALITY_COMMS.tactician;
       const charF  = x.b.charId && CHAR_COMMS_FLAVOR[x.b.charId];
       // Comply if the HP gate passes AND their personality doesn't refuse this order.
-      let willComply = cmd.gate(x.b);
+      let willComply = x.b.hp >= (cmd.hp || 0);
       if (willComply && cmd.type && flavor.refuseTypes.includes(cmd.type) && Math.random() < 0.7) {
         willComply = false; // in-character refusal
       }
-      // Verbal reaction: character voice → personality voice → generic command lines.
-      let reply;
-      if (willComply) reply = pickComms((charF && charF.ok) || flavor.ok || cmd.okLines);
-      else            reply = pickComms((charF && charF.nope) || flavor.nope || (cmd.nopeLines.length ? cmd.nopeLines : flavor.nope));
+      const reply = pickComms((charF || flavor)[willComply ? 'ok' : 'nope']);
       showBotSpeech(x.b, reply, 2000, willComply ? '#88ccff' : '#ffaa66', true);
       pushChatLine(`${players[x.b.id]?.name || 'Ally'}: ${reply}`, willComply ? '#88ccff' : '#ffaa66');
       // Physical reaction: set command override only if they actually agreed.
@@ -3163,31 +2839,33 @@ function speechHidden(head) {                                // is there a wall 
   return wallColliders.some(box => ray.intersectBox(box, hit) && hit.distanceTo(camera.position) < far - 0.4);
 }
 // Update bubble positions + hide expired ones
+const _speechAt = new THREE.Vector3();
 function updateBotSpeech(dt) {
   const now = Date.now();
   for (const [id, who] of PLAYER_SPEECH) {
     if (remoteMeshes[id] && (who._bubbleHideAt || who._bubble?.style.opacity !== '0')) continue;
     who._bubble?.remove(); PLAYER_SPEECH.delete(id);                       // gone, or done talking
   }
-  for (const bot of [...gameBots, ...PLAYER_SPEECH.values()]) {
-    if (!bot._bubble) continue;
+  const keep = bot => {
+    if (!bot._bubble) return;
     if (bot.dead || (bot._bubbleHideAt && now >= bot._bubbleHideAt)) {
       bot._bubble.style.opacity = '0';
       bot._bubbleHideAt = 0;
       // Fully hide after fade
       setTimeout(() => { if (bot._bubble && (!bot._bubbleHideAt || Date.now() >= bot._bubbleHideAt - 1)) bot._bubble.style.display = 'none'; }, 250);
-      continue;
+      return;
     }
     // Position over the bot's head
     const mesh = remoteMeshes[bot.id];
-    if (!mesh) { bot._bubble.style.display = 'none'; continue; }
-    const headPos = mesh.position.clone(); headPos.y += 2.05;   // crown is 1.78 (#53)
-    const sc = worldToScreen(headPos);
-    if (!sc || (bot.person && (!mesh.visible || speechHidden(headPos)))) { bot._bubble.style.display = 'none'; continue; }
+    if (!mesh) { bot._bubble.style.display = 'none'; return; }
+    _speechAt.copy(mesh.position).y += 2.05;   // crown is 1.78 (#53)
+    const sc = worldToScreen(_speechAt);
+    if (!sc || (bot.person && (!mesh.visible || speechHidden(_speechAt)))) { bot._bubble.style.display = 'none'; return; }
     bot._bubble.style.display = 'block';
     bot._bubble.style.left = sc.x + 'px';
     bot._bubble.style.top  = sc.y + 'px';
-  }
+  };
+  gameBots.forEach(keep); PLAYER_SPEECH.forEach(keep);
 }
 
 // Comprehensive "should this bot flee?" check — returns null OR a reason string.
@@ -3335,20 +3013,9 @@ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerH
 camera.position.set(0, 1.65, 0);
 
 const _mHSL = { h: 0, s: 0, l: 0 }, _mSpec = { h: 0, s: 0, l: 0 };
-// ── 🔩 The metal pass, as PBR (#53) ─────────────────────────────────────────
-// Phong gives a surface exactly one highlight, and a highlight with nothing to
-// reflect reads as glossy plastic — which is why this pass used to bolt an
-// environment map onto it and hope. A weapon is the one object a player looks
-// at for an entire match, so it gets the real thing: the ~1000 hand-built
-// Lambert and Phong materials across 107 guns are CONVERTED to
-// MeshStandardMaterial here, lit by scene.environment, with the roughness and
-// bump maps that tell parkerized steel from glass-filled polymer from oiled
-// walnut.
-//
-// The classification is the one that was already here and already tuned:
-// bright-specular and glossy is metal, any tint of grey/steel or a warm
-// gold/brass/copper; everything else is furniture. What changes is what each
-// answer gets.
+// ── 🔩 The metal pass ───────────────────────────────────────────────────────
+// The hand-built Lambert and Phong paints of the weapons become MeshStandardMaterial, lit by scene.environment, with roughness and bumps that tell
+// steel from polymer from walnut. Bright-specular and glossy in a grey, steel, gold, brass or copper is metal; everything else is furniture.
 function _metalizeMat(m) {
   if (!m || (m.userData && m.userData.metalDone)) return m;
   if (!m.isMeshPhongMaterial && !m.isMeshLambertMaterial) return m;
@@ -3672,11 +3339,7 @@ const mapAmbient = new THREE.AmbientLight(0xffffff, 0.6);
 scene.add(mapAmbient);
 const mapSkyFill = new THREE.HemisphereLight(0xc5ddf2, 0x544c3d, 0);
 scene.add(mapSkyFill);
-// 🔦 Viewmodel rig. A directional light lights every point of a flat face
-// identically, so the gun in your hands rendered as flat blocks of colour. These
-// travel with the camera: the point light falls off ACROSS a face and Phong's
-// specular is computed per pixel, so surfaces get the smooth gradient and the
-// travelling highlight that make a model read as a solid object.
+// 🔦 These travel with the camera: a point light falls off ACROSS a flat face, so the gun in your hands reads as a solid thing.
 const _vmKey  = new THREE.PointLight(0xfff2e0, 0.85, 14, 1.4);
 _vmKey.position.set(0.45, 0.25, 0.35);
 const _vmFill = new THREE.PointLight(0x9fc0ff, 0.45, 14, 1.4);
@@ -3729,14 +3392,8 @@ function applyMapLighting(name) {
 // ── Wall collision boxes ────────────────────────────────────────────────────
 // Populated by buildMap(); used by resolveWallCollisions() each frame.
 const wallColliders = []; // Array of THREE.Box3
-// 🧱 Every collider in the game is an axis-aligned Box3, and Box3.setFromObject
-// on a wall turned 45 degrees returns the box around its whole diagonal: an
-// 18x4.5 wall got a 3x larger invisible footprint, a 14x14 diamond a hitbox
-// 20 wide with empty corners you bounced off (and shots stopped in). So a
-// box that is turned gets a run of thin strips that follow its real outline
-// instead -- still plain Box3es, so movement, line of sight and bullets all
-// keep working untouched. A strip is as wide as the turn allows the box to
-// overshoot by ~0.6m; a wall that is nearly square-on stays a single box.
+// 🧱 Every collider is an axis-aligned box, and the box round a turned wall is far bigger than the wall. So a turned box gets a run of thin strips
+// that follow its outline, each overshooting by 0.6 m at most; one that is nearly square-on stays a single box.
 const TURNED_BOX_SLACK = 0.6;
 function turnedBoxColliders(x, y, z, w, h, d, rotY) {
   const half = Math.PI / 2;
@@ -3802,25 +3459,10 @@ function setPlayerBodyScale(sc) {
   window._crouchEye = PLAYER_EYE_HEIGHT; camera.position.y = feetY + PLAYER_EYE_HEIGHT;
 }
 
-// Where the player's feet are. The eye sits lower while crouched or sliding
-// (window._crouchEye), and measuring from the standing height instead put a
-// crouched player's feet up to 0.95m BELOW the floor: every step and ramp then
-// read as a wall to slide into, and a box you crouched on stopped counting as
-// ground.
-//
-// There is one moment this derivation is wrong. doJump stands the eye back up in a
-// single frame (a slide leaves it 0.95 m low, a crouch 0.55 m) while the camera is
-// still down where the slide had it, so for the first few frames of the jump the
-// "feet" come out that far UNDER the surface you just left. Everything that asks
-// where the feet are then believed you were sunk into whatever you were standing
-// on: a crate or deck stopped counting as ground and became a wall, and
-// resolveWallCollisions shoved you sideways to its nearest edge (1 m off a crate,
-// 6 m off a platform at 60 fps) or, at 30 fps, stepped you up 0.5 m in one frame.
-// Open ground never showed it, which is why it only happened "sometimes".
-// So: while you are still rising and the derived feet are below where they left
-// the ground, the feet are where they left the ground. doJump records that spot
-// (_launchFeet); the 200 ms expiry is a backstop so a stale one can never outlive
-// the jump it belongs to.
+// Where the player's feet are. The eye is lower while you crouch or slide (window._crouchEye), so they are measured from there.
+// A jump out of a slide stands the eye up in one frame while the camera is still down: for a moment the feet would come out UNDER what you just
+// left, a crate would stop counting as ground and shove you off its side. So while you rise, the feet are never below where they left the ground
+// (_launchFeet, from doJump; forgotten after 200 ms).
 function playerFeetY() {
   const f = camera.position.y - (window._crouchEye || PLAYER_EYE_HEIGHT);
   const L = window._launchFeet;
@@ -3985,6 +3627,7 @@ function wallRunJump() {                                       // Space while ru
   playSoundEvent('footstep', { volume: 0.6, pitch: 1.4, minGap: 60 }); spawnHitParticle(camera.position.clone().setY(camera.position.y - 1.0));
   return true;
 }
+const _wallRunWay = new THREE.Vector3();
 function wallRunStep(dt, dir) {                                // called every airborne frame; true while you are running on a wall this frame
   if (isDead || adminFlyActive() || pilotedVehicle || window._mapLadder || thornRooted()) { window._wallRun = null; return false; }
   const hasDir = !!dir && dir.lengthSq() > 0.01;
@@ -4009,7 +3652,7 @@ function wallRunStep(dt, dir) {                                // called every a
   w.speed = Math.max(0, w.speed - WALLRUN_DECAY * dt);
   if (w.t > WALLRUN_MAX_S || w.speed < WALLRUN_KEEP_SPEED || !hasDir || tx_dot(dir, w) < 0) { wallRunEnd(true); return false; }
   _extVel.x = _extVel.z = 0;
-  moveWithWalls(new THREE.Vector3(w.tx, 0, w.tz), w.speed * dt);
+  moveWithWalls(_wallRunWay.set(w.tx, 0, w.tz), w.speed * dt);
   const adj = s.gap - (PLAYER_RADIUS + 0.02), k = Math.min(1, dt * 8);                   // stay against the face
   camera.position.x -= w.nx * adj * k; camera.position.z -= w.nz * adj * k;
   w.fx += dt;
@@ -4062,12 +3705,8 @@ function tryPlayerWallKick() {
   return true;
 }
 
-// 🧱 Move the player along a direction in small steps, resolving walls after
-// each one. A wall push-out only works if the step has not already carried you
-// past the wall's middle -- then the "shortest way out" is the far side and you
-// are simply through it. A single per-frame move does that at slide/boost
-// speeds, on a slow frame, or for a 5-20m dash or blink. Steps of at most
-// 0.25m are well under half of the thinnest wall (plus the player's radius).
+// 🧱 Move the player in steps of at most 0.25 m, resolving walls after each: a longer step (a dash, a slide, a slow frame) could carry you past the
+// middle of a wall, and then the shortest way out is the far side.
 const MAX_MOVE_STEP = 0.25;
 const RAMP_LAUNCH_MAX = 6;    // extra m/s up from a ramp slide-jump, however fast the slide
 const RAMP_JUMP_VEL_MULT = Math.SQRT2;   // a ramp jump goes 2x as HIGH as it did (apex = v^2 / 2g, so 1.414x the upward speed)
@@ -4224,11 +3863,8 @@ function lobbyPrePick(modeId, map) { return 'auto'; }
 
 const MAP_COLLIDERS = {};
 const MAP_BOUNDS = {};
-// 📐 Ramps. Floors are all axis-aligned boxes, so a slope is a smooth wedge over
-// a staircase of hidden steps -- and the movement code has no way to know it is
-// standing on one. A map registers each slope here: its footprint, the way it
-// climbs (ux, uz: unit vector, uphill) and its rise/run. That is what lets a
-// slide gain speed going down one, and a slide-jump launch you up one.
+// 📐 A slope is a smooth wedge over a staircase of hidden steps. A map registers each one here (its footprint, the way it climbs, rise / run), so that
+// a slide gains speed going down it and a slide-jump launches you up it.
 const MAP_RAMPS = {};
 const MAP_TERRAIN = {};     // map -> (x, z) => ground height: rolling hills (public/vast-maps.js); its colliders are hidden 0.3 m stairs under the smooth surface
 // Where the straight line a->b first goes under the rolling ground, as a fraction of the way (Infinity: it never does).
@@ -4466,24 +4102,10 @@ const MAP_ZOMBIE_WAKE = {};
 const MAP_ZOMBIE_LAMPS = {};   // where the tunnel's lamps hang (z of each section): a few real lights are moved to the ones nearest you
 // (archived: Zombie Tower plays in THE TOWER now; call buildZombieTunnel() and point GAME_MODE_CONFIGS.zombies.forcedMap at 'zombie_tunnel' to bring the endless tunnel back)
 
-// ── 🧵 One draw call per colour, per map (#66) ──────────────────────────────
-// A map is cheap in triangles and ruinous in draw calls: super_arena is 3,080
-// meshes for 37,850 triangles, urban 889, studio 672. Three.js issues one draw
-// per mesh, and renderer.render was already 96% of the frame's CPU in The Nexus
-// (#53). Twelve triangles do not cost anything; asking the GPU for them three
-// thousand times does.
-//
-// So every static box is baked into one geometry per material. What may be
-// merged is decided by how it was BUILT, not by a list someone has to maintain:
-// addMapBox tags its meshes, and a mechanic that animates part of a map builds
-// that part by hand (the lava plane, the laser arms, the conveyor drums) and
-// never through addMapBox — so it is never tagged and never merged. What can be
-// shot to pieces (mapDestructibles) is held back as well.
-//
-// Nothing else depends on map mesh identity: bullets resolve against
-// wallColliders, which is a separate array of Box3 built at addMapBox time, and
-// the only raycast against a map group is the killcam's line-of-sight test,
-// which works the same against merged geometry.
+// ── 🧵 One draw call per colour, per map ────────────────────────────────────
+// A map is cheap in triangles and ruinous in draws, so every static box is baked into one shape per paint. What may be baked is what addMapBox built
+// (it tags its meshes): the moving parts of a map are built by hand and never tagged, and what can be shot to pieces is held back.
+// Nothing else cares: bullets meet wallColliders, and the killcam's look for walls works the same.
 function _meshesHeldByMechanics() {
   const held = new Set();
   for (const d of mapDestructibles) d.mesh?.traverse(o => { if (o.isMesh) held.add(o); });
@@ -4522,13 +4144,7 @@ function mergeMapStatics(name, held) {
   group._merged = true;
   return saved;
 }
-// Merged on FIRST ACTIVATION, not at load, and only after dressThemeMap has
-// run for that map. dressThemeMap is itself lazy — activateMap is its only
-// caller — and it finds the boxes it decorates by the `thCls` tag noteMapBoxes
-// stamped on each one. Merging at load wiped those: urban went from 889 tagged
-// boxes to six, and every map quietly lost its base bands, wall caps, pilasters
-// and window grids. Dressing first and merging after keeps both, and costs one
-// pass over a map the first time anyone plays it instead of over all 48 at load.
+// After dressThemeMap has run for the map (it finds the boxes it decorates by the tags noteMapBoxes put on each one), the first time it is played.
 let _mapDrawsSaved = 0;
 function mergeMapOnActivate(name) {
   const group = MAP_GROUPS[name];
@@ -4549,136 +4165,6 @@ for (const id of M4_TOWER_MAP_NAMES) registerMap(id);
 // breach; guards fill the courtyard, towers, barracks and command building.
 // ──────────────────────────────────────────────────────────────────────────
 registerMap('base_raid');
-
-const ADMIN_CUSTOM_MAP_PREFIX = 'admin_map_';
-const ADMIN_CUSTOM_MAP_STORE = 'pvpArena.adminCustomMaps.v1';
-let adminCustomMaps = [];
-
-function defaultAdminMapDoc(name = 'Admin Build') {
-  return {
-    id: `${ADMIN_CUSTOM_MAP_PREFIX}${Date.now().toString(36)}`,
-    name,
-    groundColor: 0x5f6f58,
-    gridColor: 0x3f4f38,
-    skyColor: 0x9eaab8,
-    baseMap: 'empty',
-    outerWalls: true,
-    boxes: [],
-  };
-}
-
-function safeAdminMapDoc(doc) {
-  const clean = doc && typeof doc === 'object' ? doc : defaultAdminMapDoc();
-  const rawId = String(clean.id || '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
-  const id = rawId.startsWith(ADMIN_CUSTOM_MAP_PREFIX) ? rawId : `${ADMIN_CUSTOM_MAP_PREFIX}${rawId || Date.now().toString(36)}`;
-  const baseMap = String(clean.baseMap || 'empty').replace(/[^a-z0-9_]/gi, '_');
-  return {
-    id,
-    name: String(clean.name || id.replace(ADMIN_CUSTOM_MAP_PREFIX, '')).slice(0, 40),
-    groundColor: Number(clean.groundColor ?? 0x5f6f58) & 0xffffff,
-    gridColor: Number(clean.gridColor ?? 0x3f4f38) & 0xffffff,
-    skyColor: Number(clean.skyColor ?? 0x9eaab8) & 0xffffff,
-    baseMap: isArchivedLobbyMap(baseMap) ? 'empty' : baseMap,
-    outerWalls: clean.outerWalls !== false,
-    boxes: Array.isArray(clean.boxes) ? clean.boxes.slice(0, 220).map(b => ({
-      shape: ['box', 'sphere', 'cylinder'].includes(b.shape) ? b.shape : 'box',
-      x: Number(b.x) || 0,
-      y: Number(b.y) || 0.5,
-      z: Number(b.z) || 0,
-      w: Math.max(0.1, Number(b.w) || 2),
-      h: Math.max(0.1, Number(b.h) || 1),
-      d: Math.max(0.1, Number(b.d) || 2),
-      color: Number(b.color ?? 0x888888) & 0xffffff,
-      rotY: Number(b.rotY) || 0,
-      collide: b.collide !== false,
-      opacity: Math.max(0.1, Math.min(1, Number(b.opacity ?? 1))),
-    })) : [],
-  };
-}
-
-function clearMapGroup(name) {
-  if (isArchivedLobbyMap(name)) return;
-  const group = MAP_GROUPS[name];
-  if (!group) return;
-  while (group.children.length) group.remove(group.children[0]);
-  MAP_COLLIDERS[name] = [];
-  MAP_GIMMICKS[name] = { damageZones: [], jumpPads: [], iceZones: [], oilZones: [], lowGravZones: [] };
-}
-
-function addAdminMapShape(mapName, b) {
-  const mat = new THREE.MeshLambertMaterial({ color: b.color, transparent: b.opacity < 1, opacity: b.opacity });
-  let mesh;
-  if (b.shape === 'sphere') {
-    mesh = new THREE.Mesh(new THREE.SphereGeometry(Math.max(b.w, b.h, b.d) / 2, 18, 12), mat);
-    mesh.scale.set(b.w / Math.max(b.w, b.h, b.d), b.h / Math.max(b.w, b.h, b.d), b.d / Math.max(b.w, b.h, b.d));
-  } else if (b.shape === 'cylinder') {
-    mesh = new THREE.Mesh(new THREE.CylinderGeometry(b.w / 2, b.w / 2, b.h, 20), mat);
-    mesh.scale.z = b.d / Math.max(0.1, b.w);
-  } else {
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat);
-  }
-  mesh.position.set(b.x, b.y, b.z);
-  if (b.rotY) mesh.rotation.y = b.rotY;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  MAP_GROUPS[mapName].add(mesh);
-  if (b.collide !== false) {
-    pushMeshColliders(MAP_COLLIDERS[mapName], mesh);
-  }
-  return mesh;
-}
-
-// On the list (again): the shapes are put up when somebody goes there, or at once if you are standing on it.
-function planAdminCustomMap(docLike) {
-  const doc = safeAdminMapDoc(docLike), here = activeMapName === doc.id;
-  registerMap(doc.id);
-  MAP_GROUPS[doc.id]._customLabel = doc.name;
-  MODE_MAPS[doc.id] = { files: mapFiles(doc.baseMap) };      // (a copy of a map is drawn by the files of that map)
-  remakeMap(doc.id, () => buildAdminCustomMap(doc), () => { flatShadeMap(MAP_GROUPS[doc.id]); weatherMapGroup(MAP_GROUPS[doc.id]); });
-  if (here) finishMap(doc.id);
-  return doc;
-}
-function buildAdminCustomMap(doc) {
-  clearMapGroup(doc.id);
-  if (doc.baseMap && doc.baseMap !== 'empty' && MAP_GROUPS[doc.baseMap]) {
-    finishMap(doc.baseMap);
-    for (const child of MAP_GROUPS[doc.baseMap].children) MAP_GROUPS[doc.id].add(child.clone(true));
-    MAP_COLLIDERS[doc.id].push(...(MAP_COLLIDERS[doc.baseMap] || []).map(c => c.clone()));
-    MAP_GIMMICKS[doc.id] = JSON.parse(JSON.stringify(MAP_GIMMICKS[doc.baseMap] || { damageZones: [], jumpPads: [], iceZones: [], oilZones: [], lowGravZones: [] }));
-    MAP_GROUPS[doc.id]._skyColor = MAP_GROUPS[doc.baseMap]._skyColor ?? doc.skyColor;
-  } else {
-    addMapGround(doc.id, doc.groundColor, doc.gridColor);
-    if (doc.outerWalls) addOuterWalls(doc.id, 0x464646);
-  }
-  for (const b of doc.boxes) addAdminMapShape(doc.id, b);
-  if (doc.baseMap === 'empty' || !MAP_GROUPS[doc.id]._skyColor) MAP_GROUPS[doc.id]._skyColor = doc.skyColor;
-}
-
-function loadAdminCustomMaps() {
-  try {
-    const docs = JSON.parse(localStorage.getItem(ADMIN_CUSTOM_MAP_STORE) || '[]');
-    adminCustomMaps = Array.isArray(docs) ? docs.map(safeAdminMapDoc) : [];
-  } catch (e) {
-    adminCustomMaps = [];
-  }
-  for (const doc of adminCustomMaps) {
-    listMap(doc.baseMap).then(() => planAdminCustomMap(doc)).catch(e => console.warn('[admin map]', doc.name, e));
-  }
-}
-
-function saveAdminCustomMaps() {
-  try { localStorage.setItem(ADMIN_CUSTOM_MAP_STORE, JSON.stringify(adminCustomMaps)); } catch (e) {}
-}
-
-function upsertAdminCustomMap(docLike) {
-  const doc = planAdminCustomMap(docLike);
-  const i = adminCustomMaps.findIndex(m => m.id === doc.id);
-  if (i >= 0) adminCustomMaps[i] = doc;
-  else adminCustomMaps.push(doc);
-  saveAdminCustomMaps();
-  return doc;
-}
-
 
 
 function mapBlastDamage(origin, target, ignoredCollider) {
@@ -4727,7 +4213,7 @@ function _mechHurtBot(bot, dmg, hazardId) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 17. KING OF THE HILL / BR ARENA — massive map with vehicles + helicopters
+// 17. The maps drawn in this file
 // ──────────────────────────────────────────────────────────────────────────
 
 // buildLobby13Map();   (the old Lobby 13, kept: the home lobby is now The Nexus, built by public/nexus-lobby.js)

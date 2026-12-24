@@ -115,7 +115,7 @@ try {
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
   const fetched = f => { if (vm.runInThisContext(`fetchedFiles.get('${f}') === true`)) return; run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); };
-  vm.runInThisContext('PACKS.skins').forEach(fetched);                                                                                             // how weapons and skins look, fetched after the first screen
+  vm.runInThisContext("['skins', 'theater', 'adminMaps', ...Object.keys(PACKS).filter(name => name.startsWith('mode_'))].flatMap(name => PACKS[name])").forEach(fetched);                                                                                             // how weapons and skins look, and the modes
   run('public/map-list.js');
   vm.runInThisContext('[...Object.values(MAP_LIST), ...Object.values(MODE_MAPS)].flatMap(m => m.files)').forEach(fetched);                          // every map, as if somebody had been to all of them
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
