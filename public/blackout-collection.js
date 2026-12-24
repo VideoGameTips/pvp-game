@@ -104,14 +104,15 @@
   let observer=null;
   function preview(s) {
     if(previews.has(s.id))return previews.get(s.id);
-    const items=s.kind==='gun'?WEAPONS:s.kind==='melee'?MELEE_ITEMS:SUPPORT_ITEMS;
-    const models=s.kind==='gun'?weaponModels:s.kind==='melee'?meleeModels:supportModels;
-    const source=models[items.findIndex(w=>w.id===s.targetItem)];if(!source)return null;
-    const clone=source.clone(true),geometries=new Set(),materials=new Set();
-    source.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])materials.add(m);});
-    applyWeaponSkin(clone,s);const url=_renderWeaponIcon(clone);
-    clone.traverse(o=>{if(o.geometry&&!geometries.has(o.geometry))o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])if(!materials.has(m))m.dispose();});
-    previews.set(s.id,url);return url;
+    const at=heldItemOf(s.targetItem);if(!at)return null;
+    let picture=null;
+    withModel(at.kind,at.i,true,source=>{
+      const clone=source.clone(true),geometries=new Set(),materials=new Set();
+      source.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])materials.add(m);});
+      applyWeaponSkin(clone,s);picture=_renderWeaponIcon(clone);
+      clone.traverse(o=>{if(o.geometry&&!geometries.has(o.geometry))o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])if(!materials.has(m))m.dispose();});
+    });
+    previews.set(s.id,picture);return picture;
   }
   function hydrate(dialog) {
     observer?.disconnect();

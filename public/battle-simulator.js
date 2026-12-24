@@ -534,7 +534,7 @@
     hiddenUI.clear();
     for(const id of ['mode-screen','hud','crosshair','mobile-controls','death-screen','loadout-screen','match-hud']){const el=document.getElementById(id);if(el){if(['hud','crosshair','mobile-controls'].includes(id))hiddenUI.set(el,el.style.display);el.style.display='none';}}
     oldTouchAction=renderer.domElement.style.touchAction;renderer.domElement.style.touchAction='none';
-    weaponModels.forEach(m=>m.visible=false);meleeModels.forEach(m=>m.visible=false);supportModels.forEach(m=>m.visible=false);
+    hideHeldModels();
     document.exitPointerLock?.();oldCamera={position:camera.position.clone(),rotation:camera.quaternion.clone()};camera.position.set(0,2000,0);host.hidden=false;scene.add(ghost);oldFog=scene.fog;oldShadows=renderer.shadowMap.enabled;loadMap();applyPerformance();scene.fog=null;startLoop();
   }
   function stop(){if(!state.active)return;state.active=false;host.hidden=true;ghost.visible=false;scene.remove(ghost);drag=null;heldKeys.clear();clearFighters();scene.fog=oldFog;renderer.shadowMap.enabled=oldShadows;if(oldCamera){camera.position.copy(oldCamera.position);camera.quaternion.copy(oldCamera.rotation);}for(const [el,value]of hiddenUI)el.style.display=value;hiddenUI.clear();renderer.domElement.style.touchAction=oldTouchAction;}

@@ -10,7 +10,7 @@
   function prizeFor(skin) {
     let source;
     if (skin.build) source=skin._caseSource || (skin._caseSource=skin.build());
-    else source=_iconModelFor(skin.weapon || skin.melee || skin.skinFor,false)?.model;
+    else source=modelSeen(skin.weapon || skin.melee || skin.skinFor);
     if(!source)throw Error('No model for skin '+skin.id);
     const model=source.clone(true);model.position.set(0,0,0);model.rotation.set(0,0,0);model.scale.setScalar(1);model.visible=true;
     const remove=[];

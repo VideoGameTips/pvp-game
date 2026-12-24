@@ -13,9 +13,9 @@ built with `./tools/build-itch.sh`.
 1. **ALWAYS `cd /Users/andyli/projects/TABS/pvp-game` first** in Bash commands. Running `node --check public/game.js` or `git` from the parent dir fails with `Cannot find module /Users/andyli/projects/TABS/public/game.js`. This bit me ~10 times. The shell does NOT persist cwd between tool calls reliably — prefix or chain with `cd`.
 
 2. **Parallel arrays must stay index-aligned.** When adding weapons:
-   - `WEAPONS[]` ↔ `weaponModels[]` (build fns, same order)
-   - `MELEE_ITEMS[]` ↔ `meleeModels[]` ↔ `MELEE_SWING_TYPES[]`
-   - `SUPPORT_ITEMS[]` ↔ `supportModels[]`
+   - `WEAPONS[]` ↔ `GUN_BUILDERS[]` (build fns, same order; `weaponModels[i]` builds model i the first time somebody holds it)
+   - `MELEE_ITEMS[]` ↔ `MELEE_BUILDERS[]` ↔ `MELEE_SWING_TYPES[]`
+   - `SUPPORT_ITEMS[]` ↔ `SUPPORT_BUILDERS[]`
    Add to ALL the parallel structures or you get off-by-one model/swing mismatches. Verify counts after.
 
 3. **Weapon models need a `_flash` Object3D.** The fire code does `model._flash.visible = true` / `.getWorldPosition()` unconditionally. Custom (non-`_genericGun`) models MUST set `_flash` or firing throws (surfaced as the useless "Script error: 0" on `file://`). See `_throwableHolder`.

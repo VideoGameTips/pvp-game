@@ -61,7 +61,7 @@
     const idx=WEAPONS.findIndex(w=>w.id==='fission_disc');
     if(idx<0)return;
     weaponAmmo[idx]={ammo:n,reserve:0};
-    if(weaponModels[idx]?._disc)weaponModels[idx]._disc.visible=!!n;
+    if(weaponModels.has(idx)&&weaponModels[idx]._disc)weaponModels[idx]._disc.visible=!!n;
     if(currentWeapon?.id==='fission_disc') {ammo=n;reserve=0;updateAmmoHUD();}
   }
   function remove(f) {f.mesh.removeFromParent();flights.delete(f.id);}

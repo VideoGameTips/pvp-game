@@ -32970,166 +32970,188 @@ function buildCreamPie() {
 // Universal first-person equipment detail pass. These overlays make every
 // roster item read more like a real object without changing gameplay stats.
 
+// ── 🧰 Models are built when somebody needs one ─────────────────────────────
+// There are 250 weapons, melee weapons and utilities, and you carry four. They were all built at every start: 17,000 parts and 50 MB. Now a table
+// holds how each one is built, and `list[i]` builds model i the first time it is asked for. forEach, for…of and indexOf see only the models there are:
+// putting everything away must not build anything.
+function modelsOnDemand(count, build) {
+  const list = [], there = new Set();
+  const keep = (i, value) => { there.add(i); Object.defineProperty(list, i, { value, writable: true, enumerable: true, configurable: true }); };
+  const forget = i => { there.delete(i); Object.defineProperty(list, i, { enumerable: true, configurable: true, set: m => keep(i, m),
+    get() {
+      let m; try { m = build(i); } catch (e) { console.error('[model]', i, e); }
+      keep(i, m || new THREE.Group());                 // (one that cannot be built is an empty hand, not a game that stops)
+      return list[i];
+    } }); };
+  for (let i = 0; i < count; i++) forget(i);
+  for (const [name, value] of [['has', i => there.has(i)], ['forget', forget], ['forEach', fn => { for (const i of there) fn(list[i], i, list); }],
+    ['indexOf', m => { for (const i of there) if (list[i] === m) return i; return -1; }],
+    [Symbol.iterator, function* () { for (const i of there) yield list[i]; }]]) Object.defineProperty(list, name, { value });
+  return list;
+}
+
 // Order must match the WEAPONS array.
-const weaponModels = [
-  buildAK20Default(),  // ak20
-  buildSG8Default(),  // sg8
-  buildSRXDefault(),  // srx
-  buildRPDDefault(),  // rpd
-  buildMP40Default(),  // mp40
-  buildP90Default(),  // p90
-  buildPaintballDefault(),  // paintball
-  buildBurstDefault(),  // burst
-  buildM4A1Default(),  // m4a1_arena
-  buildLeverDefault(),  // lever
-  buildVectorDefault(),  // vector
-  buildCrossbowDefault(),  // crossbow
-  buildFlamethrowerDefault(),  // flamethrower
-  buildGrenadeDefault(),  // grenade_launcher
-  buildRailgunDefault(),  // railgun
-  buildMinigunDefault(),  // minigun
-  buildFreezeGunDefault(),  // freeze_gun
-  buildBoombowDefault(),  // boombow
-  buildRevolverDefault(),  // revolver
-  buildFlareDefault(),  // flare
-  buildPistolDefault(),  // pistol
-  buildShorty(),  // shorty
-  buildCyclerDefault(),  // cycler
-  buildHandCannonDefault(),  // hand_cannon
-  buildThrowingKnives(),  // throwing_knives
-  buildTaserDefault(),  // taser
-  buildM1Garand(),  // m1_garand
-  buildPlasmaCarbine(),  // plasma_carbine
-  buildArcRifle(),  // arc_rifle
-  buildGravityDefault(),  // gravity_launcher
-  buildPotatoDefault(),  // potato_cannon
-  buildStickerBlaster(),  // sticker_blaster
-  buildHarpoonDefault(),  // harpoon_gun
-  buildMortarDefault(),  // mortar_rifle
-  buildArcTorrent(),  // arc_torrent
-  buildFireworkLauncher(),  // firework_launcher
-  buildSwitchbladeGun(),  // switchblade_gun
+const GUN_BUILDERS = [
+  buildAK20Default,  // ak20
+  buildSG8Default,  // sg8
+  buildSRXDefault,  // srx
+  buildRPDDefault,  // rpd
+  buildMP40Default,  // mp40
+  buildP90Default,  // p90
+  buildPaintballDefault,  // paintball
+  buildBurstDefault,  // burst
+  buildM4A1Default,  // m4a1_arena
+  buildLeverDefault,  // lever
+  buildVectorDefault,  // vector
+  buildCrossbowDefault,  // crossbow
+  buildFlamethrowerDefault,  // flamethrower
+  buildGrenadeDefault,  // grenade_launcher
+  buildRailgunDefault,  // railgun
+  buildMinigunDefault,  // minigun
+  buildFreezeGunDefault,  // freeze_gun
+  buildBoombowDefault,  // boombow
+  buildRevolverDefault,  // revolver
+  buildFlareDefault,  // flare
+  buildPistolDefault,  // pistol
+  buildShorty,  // shorty
+  buildCyclerDefault,  // cycler
+  buildHandCannonDefault,  // hand_cannon
+  buildThrowingKnives,  // throwing_knives
+  buildTaserDefault,  // taser
+  buildM1Garand,  // m1_garand
+  buildPlasmaCarbine,  // plasma_carbine
+  buildArcRifle,  // arc_rifle
+  buildGravityDefault,  // gravity_launcher
+  buildPotatoDefault,  // potato_cannon
+  buildStickerBlaster,  // sticker_blaster
+  buildHarpoonDefault,  // harpoon_gun
+  buildMortarDefault,  // mortar_rifle
+  buildArcTorrent,  // arc_torrent
+  buildFireworkLauncher,  // firework_launcher
+  buildSwitchbladeGun,  // switchblade_gun
   // ── 3rd-batch primaries ──────────────────────────────────────────────────
-  buildFlechette(),  // flechette
-  buildBurstCannon(),  // burst_cannon
-  buildCoilgun(),  // coilgun
-  buildSmartSMG(),  // smart_smg
-  buildAMRDefault(),  // amr
-  buildAirRifleDefault(),  // air_rifle
-  buildShockwaveLauncher(),  // shockwave_launcher
-  buildTwinARDefault(),  // twin_ar
+  buildFlechette,  // flechette
+  buildBurstCannon,  // burst_cannon
+  buildCoilgun,  // coilgun
+  buildSmartSMG,  // smart_smg
+  buildAMRDefault,  // amr
+  buildAirRifleDefault,  // air_rifle
+  buildShockwaveLauncher,  // shockwave_launcher
+  buildTwinARDefault,  // twin_ar
   // ── 😈 P2W primaries ─────────────────────────────────────────────────────
-  buildSwarmDefault(),  // swarm_rifle
-  buildStormCannon(),  // storm_cannon
+  buildSwarmDefault,  // swarm_rifle
+  buildStormCannon,  // storm_cannon
   // ── 🔬 Tech / Physics primaries ──────────────────────────────────────────
-  buildPrismLauncher(),  // prism_launcher
-  buildFoamDefault(),  // foam_cannon
-  buildAirburstProjector(),  // airburst_projector
-  buildGlassmaker(),  // glassmaker
-  buildSeismicHammer(),  // seismic_hammer
-  buildPainterBeam(),  // painter_beam
-  buildPortalLauncher(),  // portal_launcher
-  buildGravityPaint(),  // gravity_paint
-  buildTrafficController(),  // traffic_controller
-  buildPinballLauncher(),  // pinball_launcher
+  buildPrismLauncher,  // prism_launcher
+  buildFoamDefault,  // foam_cannon
+  buildAirburstProjector,  // airburst_projector
+  buildGlassmaker,  // glassmaker
+  buildSeismicHammer,  // seismic_hammer
+  buildPainterBeam,  // painter_beam
+  buildPortalLauncher,  // portal_launcher
+  buildGravityPaint,  // gravity_paint
+  buildTrafficController,  // traffic_controller
+  buildPinballLauncher,  // pinball_launcher
   // ── New secondaries ────────────────────────────────────────────────────
-  buildMachinePistolDefault(),  // machine_pistol
-  buildGatecrasherDefault(),  // gatecrasher
-  buildSawedOffDefault(),  // sawed_off
-  buildDartGunDefault(),  // dart_gun
-  buildLaserPointerDefault(),  // laser_pointer
+  buildMachinePistolDefault,  // machine_pistol
+  buildGatecrasherDefault,  // gatecrasher
+  buildSawedOffDefault,  // sawed_off
+  buildDartGunDefault,  // dart_gun
+  buildLaserPointerDefault,  // laser_pointer
   // ── 3rd-batch secondaries ─────────────────────────────────────────────────
-  buildMachineRevolverDefault(),  // machine_revolver
-  buildAutoRevolverDefault(),  // auto_revolver
-  buildFrostBlaster(),  // frost_blaster
+  buildMachineRevolverDefault,  // machine_revolver
+  buildAutoRevolverDefault,  // auto_revolver
+  buildFrostBlaster,  // frost_blaster
   // ── 🆕 Batch-4 secondaries (must match WEAPONS order) ──────────────────
-  buildSnubRevolverDefault(),  // snub_revolver
-  buildDuelistDefault(),  // duelist_pistol
-  buildMauserDefault(),  // mauser
-  buildNailGunDefault(),  // nail_gun
-  buildBoomstick(),  // boomstick
-  buildSignalPistol(),  // signal_pistol
-  buildThrowingAxes(),  // throwing_axes
-  buildFissionDisc(),   // fission_disc
-  buildBoomerang(),  // boomerang
-  buildSlingshotDefault(),  // slingshot
+  buildSnubRevolverDefault,  // snub_revolver
+  buildDuelistDefault,  // duelist_pistol
+  buildMauserDefault,  // mauser
+  buildNailGunDefault,  // nail_gun
+  buildBoomstick,  // boomstick
+  buildSignalPistol,  // signal_pistol
+  buildThrowingAxes,  // throwing_axes
+  buildFissionDisc,   // fission_disc
+  buildBoomerang,  // boomerang
+  buildSlingshotDefault,  // slingshot
   // ── 🌌 SCI-FI P2W primaries ─────────────────────────────────────────────
-  buildEventHorizon(),  // event_horizon
-  buildStormCore(),  // storm_core
-  buildAbsZero(),  // abs_zero
-  buildSolarLance(),  // solar_lance
-  buildQuantumRepeater(),  // quantum_repeater
-  buildMagnetar(),  // magnetar
-  buildNebulaMortar(),  // nebula_mortar
-  buildPrismEngine(),  // prism_engine
-  buildVoidHarvester(),  // void_harvester
+  buildEventHorizon,  // event_horizon
+  buildStormCore,  // storm_core
+  buildAbsZero,  // abs_zero
+  buildSolarLance,  // solar_lance
+  buildQuantumRepeater,  // quantum_repeater
+  buildMagnetar,  // magnetar
+  buildNebulaMortar,  // nebula_mortar
+  buildPrismEngine,  // prism_engine
+  buildVoidHarvester,  // void_harvester
   // ── 🌌 SCI-FI P2W secondaries ───────────────────────────────────────────
-  buildPulseNeedle(),  // pulse_needle
+  buildPulseNeedle,  // pulse_needle
   // ── 🪖 ADMIN primaries ───────────────────────────────────────────────────
-  buildGAU19Default(),  // gau19
-  buildMK44Default(),  // mk44
-  buildXM7Default(),  // xm7
-  buildBarrettDefault(),  // barrett
-  buildM134Default(),  // m134
-  buildMP7Default(),  // hkmp7
-  buildP90SpecDefault(),  // p90_spec
+  buildGAU19Default,  // gau19
+  buildMK44Default,  // mk44
+  buildXM7Default,  // xm7
+  buildBarrettDefault,  // barrett
+  buildM134Default,  // m134
+  buildMP7Default,  // hkmp7
+  buildP90SpecDefault,  // p90_spec
   // ── 🪖 ADMIN secondaries ─────────────────────────────────────────────────
-  buildDesertEagleDefault(),  // desert_eagle
-  buildM1911Default(),  // m1911
-  buildGlock18Default(),  // glock18
-  buildFiveSevenDefault(),  // five_seven
-  buildMG42Default(),  // mg42
+  buildDesertEagleDefault,  // desert_eagle
+  buildM1911Default,  // m1911
+  buildGlock18Default,  // glock18
+  buildFiveSevenDefault,  // five_seven
+  buildMG42Default,  // mg42
   // 🚀 Rocket launchers (must align with the 'rpg'/'bazooka' WEAPONS slots)
-  buildRPGDefault(),  // rpg
-  buildBazookaDefault(),  // bazooka
+  buildRPGDefault,  // rpg
+  buildBazookaDefault,  // bazooka
   // ⚔️ Lancer (must align with the 'lancer' WEAPONS slot — right before the cone/pie)
-  buildLancer(),  // lancer
+  buildLancer,  // lancer
   // ── 🚧 / 🥧 must mirror the two trailing WEAPONS entries ──
-  buildTrafficConeDefault(),  // traffic_cone
-  buildCreamPieDefault(),  // cream_pie
-  buildCyroclasm(),  // cyroclasm
-  buildContinuumDefault(),  // continuum
-  buildStormBloom(),  // storm_bloom
-  buildChainGunDefault(),  // chain_gun
-  buildGunslingerDefault(),  // gunslinger
-  buildJavelinDefault(),  // javelin_launcher
-  buildAkimbo(),  // akimbo
-  buildHellfireDefault(),  // hellfire
-  buildOmegaDefault(),  // omega_pistol
-  buildSwapGun(),   // swap_gun
-  buildPhaseRifleDefault(),  // phase_rifle
-  buildChronoDefault(),  // chrono_pistol
-  buildTwinBurstDefault(),  // twin_burst
-  buildEnergyRifle(),  // energy_rifle
-  buildGravityCannonDefault(),  // gravity_cannon
-  buildMosquito(),  // mosquito
-  buildVoltArc(),  // volt_arc
-  buildCorkscrew(),  // corkscrew
-  buildThorncaster(),  // thorncaster
-  buildRiftmaker(),  // riftmaker
-  buildResonator(),  // resonator
-  buildAfterimage(),  // afterimage
-  buildM4Commando(),  // m4_commando
-  buildM12Default(),  // m12
-  buildMMGDefault(),  // mmg
-  buildRadPulse(),   // rad_pulse
-  buildASMG9Default(),  // asmg9
-  buildRaptor(),  // raptor
-  buildBulldog(),  // bulldog
-  buildTempest(),  // tempest
-  buildGunVanguard(),  // vanguard
-  buildGunSentinel(),  // sentinel
-  buildGunEnforcer(),  // enforcer
-  buildGunWarden(),  // warden
-  buildGunLongbow(),  // longbow
-  buildGunSpectre(),  // spectre
-  buildGunOutlaw(),  // outlaw
-  buildGunBreach(),  // breach
-  buildGunGuardian(),  // guardian
-  buildGunIronclad(),  // ironclad
-  buildGunSidewinder(),  // sidewinder
-  buildGunPhantom(),  // phantom
+  buildTrafficConeDefault,  // traffic_cone
+  buildCreamPieDefault,  // cream_pie
+  buildCyroclasm,  // cyroclasm
+  buildContinuumDefault,  // continuum
+  buildStormBloom,  // storm_bloom
+  buildChainGunDefault,  // chain_gun
+  buildGunslingerDefault,  // gunslinger
+  buildJavelinDefault,  // javelin_launcher
+  buildAkimbo,  // akimbo
+  buildHellfireDefault,  // hellfire
+  buildOmegaDefault,  // omega_pistol
+  buildSwapGun,   // swap_gun
+  buildPhaseRifleDefault,  // phase_rifle
+  buildChronoDefault,  // chrono_pistol
+  buildTwinBurstDefault,  // twin_burst
+  buildEnergyRifle,  // energy_rifle
+  buildGravityCannonDefault,  // gravity_cannon
+  buildMosquito,  // mosquito
+  buildVoltArc,  // volt_arc
+  buildCorkscrew,  // corkscrew
+  buildThorncaster,  // thorncaster
+  buildRiftmaker,  // riftmaker
+  buildResonator,  // resonator
+  buildAfterimage,  // afterimage
+  buildM4Commando,  // m4_commando
+  buildM12Default,  // m12
+  buildMMGDefault,  // mmg
+  buildRadPulse,   // rad_pulse
+  buildASMG9Default,  // asmg9
+  buildRaptor,  // raptor
+  buildBulldog,  // bulldog
+  buildTempest,  // tempest
+  buildGunVanguard,  // vanguard
+  buildGunSentinel,  // sentinel
+  buildGunEnforcer,  // enforcer
+  buildGunWarden,  // warden
+  buildGunLongbow,  // longbow
+  buildGunSpectre,  // spectre
+  buildGunOutlaw,  // outlaw
+  buildGunBreach,  // breach
+  buildGunGuardian,  // guardian
+  buildGunIronclad,  // ironclad
+  buildGunSidewinder,  // sidewinder
+  buildGunPhantom,  // phantom
 ];
+const _baseWeaponModels = modelsOnDemand(GUN_BUILDERS.length, i => finishStockModel('gun', GUN_BUILDERS[i](), i));   // as they come
+const weaponModels = modelsOnDemand(GUN_BUILDERS.length, i => modelInHand('gun', i));                                // as you hold them: your skin, your wrap
 // 🦖 RAPTOR: short, square and angular in black and dark grey. A stubby barrel in a square brake, a straight magazine ahead of the grip, a little angled foregrip, and a strut stock on a hinge.
 function buildRaptor() {
   const { g, M, plate, box, oct, rod, grip, irons, finish } = lpKit(), bits = lpBits(g, M);
@@ -34478,17 +34500,6 @@ function buildHellfire() {
   const flash=makeMuzzleFlash();flash.position.set(0,.015,-.29);g.add(flash);g._flash=flash;
   g._kickZ=.006;g._greebled=true;g._handDetailed=true;g.position.set(.12,-.1,-.29);return g;
 }
-// addWeaponRealismDetails is disabled: it picks ONE arbitrary box/extrude mesh
-// per gun (whichever has the largest LOCAL bounding volume -- for a hand-built
-// gun that is as likely to be the stock or a wood panel as the receiver) and
-// bolts a rail, two side plates, a muzzle ring and a strip of "grip groove"
-// boxes onto it at fixed fractions of THAT mesh's own bounds. It never checks
-// _handDetailed/_greebled, the flag every other detail pass respects, so it
-// ran on every hand-built gun too -- a second, unrelated grip pattern welded
-// on wherever that heuristic happened to land, nowhere near the real one.
-// Left defined below in case a future pass wants to rebuild it properly
-// (anchored to the gun's own anchors/parts, and gated on _handDetailed).
-weaponModels.forEach((m,i) => { m.visible = i === 0; camera.add(m); });
 
 // ════════════════════════════════════════════════════════════════════════════
 // 🎨 WEAPON SKINS — recolor your gun + an optional flag/emblem decal. One global
@@ -36275,6 +36286,7 @@ function _applyGlassWrap(model, finish, entries) {
 }
 function applyWeaponSkin(model, skin) {
   if (!model) return;
+  model._wrapKey = skin ? skin.id : 'default';
   _restoreGlassWrap(model);
   if (!model._skinMats) {
     model._skinMats = [];
@@ -36360,19 +36372,18 @@ function gunSkinLookFor(weaponId) {
   return WEAPON_SKINS_BY_ID[wrapIdFor(weaponId)] || WEAPON_SKINS_BY_ID.default;
 }
 function applyGunSkinLook(weaponId) {
-  const idx = WEAPONS.findIndex(w => w.id === weaponId);
-  if (idx < 0 || !weaponModels[idx]) return;
-  applyWeaponSkin(weaponModels[idx], gunSkinLookFor(weaponId));
+  const i = WEAPONS.findIndex(w => w.id === weaponId);
+  if (weaponModels.has(i)) applyWeaponSkin(weaponModels[i], gunSkinLookFor(weaponId));      // (one that nobody has held yet is painted when it is built)
 }
 function applySelectedWeaponSkinToAll() {
-  for (let i = 0; i < weaponModels.length; i++) {
-    if (!weaponModels[i]) continue;
-    applyWeaponSkin(weaponModels[i], gunSkinLookFor(WEAPONS[i] ? WEAPONS[i].id : ''));
-  }
-  try {                                  // and the melee / utility in hand (not built yet when this first runs at load)
-    for (const m of meleeModels) if (m && m.visible) ensureHeldWrap(m);
-    for (const m of supportModels) if (m && m.visible) ensureHeldWrap(m);
-  } catch (e) {}
+  weaponModels.forEach((m, i) => applyWeaponSkin(m, gunSkinLookFor(WEAPONS[i].id)));
+  for (const list of [meleeModels, supportModels]) list.forEach(m => { if (m.visible) ensureHeldWrap(m); });   // what is in your hand now; the rest when it is
+}
+// A gun that comes into your hand wears what you picked for it. A skin that is its own model keeps its own colours, unless you gave this gun a wrap of its own.
+function dressGun(m, weaponId) {
+  if (_activeModelSkin[weaponId] && !equippedWraps[weaponId]) return;
+  const look = gunSkinLookFor(weaponId);
+  if ((m._wrapKey || 'default') !== look.id) applyWeaponSkin(m, look);
 }
 // 🔪🧪 The wrap you picked goes on melees and utilities too, not only guns. They are dressed when they are first held
 // (and again if the wrap changes while they are put away), so nothing is done for the ninety models you never carry.
@@ -36387,16 +36398,9 @@ function ensureHeldWrap(model) {
   let itemId = null; try { itemId = _itemIdOfModel(model); } catch (e) {}
   const skin = WEAPON_SKINS_BY_ID[wrapIdFor(itemId)] || WEAPON_SKINS_BY_ID.default;
   if ((model._wrapKey || 'default') === skin.id) return;     // already wearing it; stock and never touched counts too
-  model._wrapKey = skin.id;
   try { applyWeaponSkin(model, skin); } catch (e) { console.warn('[wrap]', e); }
-  try { syncOffHands(); } catch (e) {}                        // a dual-wield off hand follows its main hand
+  try { syncOffHand(model); } catch (e) {}                    // a dual-wield off hand follows its main hand
 }
-applySelectedWeaponSkinToAll();
-// whatever is in your hand right now changes at once; the rest follow when they are next equipped
-try {
-  for (const m of meleeModels) if (m && m.visible) ensureHeldWrap(m);
-  for (const m of supportModels) if (m && m.visible) ensureHeldWrap(m);
-} catch (e) { /* the models are built further down: at load there is nothing in hand yet */ }
 scene.add(camera);
 
 // ── Melee item model builders ─────────────────────────────────────────────
@@ -37244,33 +37248,34 @@ function buildFists() {
   return g;
 }
 
-const meleeModels = [
-  buildBatDefault(), buildSabreDefault(), buildFryingPanDefault(), buildSledge(), buildSpearDefault(),
-  buildKatanaDefault(), buildBaguetteDefault(), buildKnifeDefault(), buildChainsawDefault(), buildLightsabreDefault(),
-  buildRiotShield(), buildScrewdriverDefault(),
+const MELEE_BUILDERS = [
+  buildBatDefault, buildSabreDefault, buildFryingPanDefault, buildSledge, buildSpearDefault,
+  buildKatanaDefault, buildBaguetteDefault, buildKnifeDefault, buildChainsawDefault, buildLightsabreDefault,
+  buildRiotShield, buildScrewdriverDefault,
   // New melees (must match MELEE_ITEMS order)
-  buildCrowbarDefault(), buildFireAxeDefault(), buildNunchucksDefault(),
-  buildUmbrella(), buildYoyo(),
+  buildCrowbarDefault, buildFireAxeDefault, buildNunchucksDefault,
+  buildUmbrella, buildYoyo,
   // 3rd-batch melees
-  buildCombatAxeDefault(), buildShockBatonDefault(),
+  buildCombatAxeDefault, buildShockBatonDefault,
   // 😈 P2W melees
-  buildTitanHammerDefault(), buildVampireBladeDefault(),
+  buildTitanHammerDefault, buildVampireBladeDefault,
   // The classic
-  buildFists(),
+  buildFists,
   // Batch-4 and sci-fi melees: individually composed silhouettes.
-  buildBrassKnucklesDefault(), buildHatchetDefault(), buildMacheteDefault(),
-  buildCaneDefault(), buildCricketBatDefault(), buildPipeDefault(),
-  buildWrenchDefault(), buildShovelDefault(), buildGolfClubDefault(),
-  buildTennisRacketDefault(), buildFirePokerDefault(), buildCleaverDefault(),
-  buildPhaseBladeDefault(), buildGravityHammerDefault(), buildVoltWhipDefault(),
+  buildBrassKnucklesDefault, buildHatchetDefault, buildMacheteDefault,
+  buildCaneDefault, buildCricketBatDefault, buildPipeDefault,
+  buildWrenchDefault, buildShovelDefault, buildGolfClubDefault,
+  buildTennisRacketDefault, buildFirePokerDefault, buildCleaverDefault,
+  buildPhaseBladeDefault, buildGravityHammerDefault, buildVoltWhipDefault,
   // 🪖 ADMIN melees
-  buildKarambitDefault(), buildBayonetDefault(),
-  buildTomahawkDefault(), buildOts04Default(), buildGarroteDefault(),
-  buildScythe(), // scythe
-  buildChainHammer(), // chain_hammer
-  buildTrowelDefault(), // trowel
+  buildKarambitDefault, buildBayonetDefault,
+  buildTomahawkDefault, buildOts04Default, buildGarroteDefault,
+  buildScythe, // scythe
+  buildChainHammer, // chain_hammer
+  buildTrowelDefault, // trowel
 ];
-meleeModels.forEach(m => { m.visible = false; camera.add(m); });
+const _baseMeleeModels = modelsOnDemand(MELEE_BUILDERS.length, i => finishStockModel('melee', MELEE_BUILDERS[i](), i));
+const meleeModels = modelsOnDemand(MELEE_BUILDERS.length, i => modelInHand('melee', i));
 
 // Dual-wield companion: weapons flagged `dual` in MELEE_ITEMS (fists, brass
 // knuckles) get a second, cloned hand attached alongside the first, so
@@ -37279,14 +37284,6 @@ meleeModels.forEach(m => { m.visible = false; camera.add(m); });
 // reference and only duplicates the transform node, so this doesn't double
 // any memory. Kept in sync every frame in updateMeleeSwing().
 const MELEE_OFFHAND_REST_POS = new THREE.Vector3(-0.115, -0.11, -0.235);
-meleeModels.forEach((m, i) => {
-  if (!MELEE_ITEMS[i]?.dual) return;
-  const off = m.clone();
-  off.visible = false;
-  off.position.copy(MELEE_OFFHAND_REST_POS);
-  camera.add(off);
-  m._offHand = off;
-});
 
 // ── Support item model builders ───────────────────────────────────────────
 
@@ -37829,41 +37826,42 @@ function buildAirGrenade() {
 
 // Generic placeholder support model — used for the batch-4 utilities.
 const handcraftedSupport = id => HandcraftedModels.buildSupport(id);
-const supportModels = [buildDonutFragGrenade(), buildMedkit(), buildStimDefault(), buildSmokeDefault(),
-  buildBlinkDefault(), buildAmmoFountainDefault(), buildConfettiCannon(), buildMoonMineDefault(),
-  buildRubberDuck(), buildBlackHoleDefault(), buildGlitchCube(), buildVampireSyringe(),
+const SUPPORT_BUILDERS = [buildDonutFragGrenade, buildMedkit, buildStimDefault, buildSmokeDefault,
+  buildBlinkDefault, buildAmmoFountainDefault, buildConfettiCannon, buildMoonMineDefault,
+  buildRubberDuck, buildBlackHoleDefault, buildGlitchCube, buildVampireSyringe,
   // New supports
-  buildAdrenalineDefault(), buildTripwire(), buildHologram(), buildMagnetMine(), buildBouncePad(),
+  buildAdrenalineDefault, buildTripwire, buildHologram, buildMagnetMine, buildBouncePad,
   // 3rd-batch supports
-  buildHunterDrone(), buildEMPGrenade(), buildStickyCharge(),
+  buildHunterDrone, buildEMPGrenade, buildStickyCharge,
   // 😈 P2W supports
-  buildOrbitalStrike(), buildGuardianDrone(), buildNanoShield(),
+  buildOrbitalStrike, buildGuardianDrone, buildNanoShield,
   // Lazy weapons supports
-  buildAirGrenade(), buildLandMineDefault(), buildAirBlasterDefault(), buildGrappleDefault(),
+  buildAirGrenade, buildLandMineDefault, buildAirBlasterDefault, buildGrappleDefault,
   // Batch-4 and sci-fi utilities: individually composed props.
-  buildFlashbangDefault(), handcraftedSupport('proximity_mine'),
-  handcraftedSupport('dynamite'), handcraftedSupport('drone_strike'),
-  handcraftedSupport('healing_pulse'), handcraftedSupport('teleport_beacon'),
-  handcraftedSupport('cloak'), handcraftedSupport('berserker_serum'),
-  handcraftedSupport('taser_grenade'), handcraftedSupport('ink_bomb'),
-  handcraftedSupport('siren'), handcraftedSupport('caltrops'),
-  handcraftedSupport('nano_swarm'), handcraftedSupport('warp_beacon'),
-  handcraftedSupport('stasis_mine'), handcraftedSupport('specter_drone'),
-  handcraftedSupport('quantum_barrier'),
+  buildFlashbangDefault, () => handcraftedSupport('proximity_mine'),
+  () => handcraftedSupport('dynamite'), () => handcraftedSupport('drone_strike'),
+  () => handcraftedSupport('healing_pulse'), () => handcraftedSupport('teleport_beacon'),
+  () => handcraftedSupport('cloak'), () => handcraftedSupport('berserker_serum'),
+  () => handcraftedSupport('taser_grenade'), () => handcraftedSupport('ink_bomb'),
+  () => handcraftedSupport('siren'), () => handcraftedSupport('caltrops'),
+  () => handcraftedSupport('nano_swarm'), () => handcraftedSupport('warp_beacon'),
+  () => handcraftedSupport('stasis_mine'), () => handcraftedSupport('specter_drone'),
+  () => handcraftedSupport('quantum_barrier'),
   // 🍔 Tasty heal
-  buildHamburger(),                          // hamburger
+  buildHamburger,                          // hamburger
   // 🔥 Molotov (must align with the SUPPORT_ITEMS 'molotov' slot)
-  buildMolotovDefault(),                            // molotov
-  buildHealGun(),                            // heal_gun
-  buildTeslaCoil(),                          // tesla_coil
-  buildAcidDefault(),                        // acid_grenade
-  buildBeeJarDefault(),                             // bee_jar
-  buildTurretDefault(),                         // mini_turret
+  buildMolotovDefault,                            // molotov
+  buildHealGun,                            // heal_gun
+  buildTeslaCoil,                          // tesla_coil
+  buildAcidDefault,                        // acid_grenade
+  buildBeeJarDefault,                             // bee_jar
+  buildTurretDefault,                         // mini_turret
   // 🪖 ADMIN supports
-  buildC4Default(), buildClaymoreDefault(), buildStunDefault(), buildThermiteDefault(),
-  buildUAVDefault(), buildCarePackageDefault(), buildTacNukeDefault(), buildSatchel(),
-  buildFrostBlaster(),buildBearTrap()];   // freeze_ray, bear_trap
-supportModels.forEach(m => { m.visible = false; camera.add(m); });
+  buildC4Default, buildClaymoreDefault, buildStunDefault, buildThermiteDefault,
+  buildUAVDefault, buildCarePackageDefault, buildTacNukeDefault, buildSatchel,
+  buildFrostBlaster,buildBearTrap];
+const _baseSupportModels = modelsOnDemand(SUPPORT_BUILDERS.length, i => finishStockModel('support', SUPPORT_BUILDERS[i](), i));
+const supportModels = modelsOnDemand(SUPPORT_BUILDERS.length, i => modelInHand('support', i));   // freeze_ray, bear_trap
 
 // ── Roblox-style player mesh factory ──────────────────────────────────────
 // Shirts were seven poster colours dealt by a counter, which was wrong twice
@@ -39109,11 +39107,6 @@ function addDefaultAutoAimer(model, weapon) {
   model._hasDefaultAimer = true;
   return 1;
 }
-for (let i = 0; i < WEAPONS.length; i++) {
-  const c = STRIPE_GUNS[WEAPONS[i].id];
-  if (c != null && weaponModels[i]) { try { addFlankStripes(weaponModels[i], c); } catch (e) {} }
-  try { addDefaultAutoAimer(weaponModels[i], WEAPONS[i]); } catch (e) {}
-}
 
 // ── 🫧 Smooth model skins ───────────────────────────────────────────────────────────────────────────────────────────
 // The model skins are built from primitives with a handful of facets each: a 7-sided barrel, a 6x5 sphere, a box with
@@ -39258,22 +39251,15 @@ function _fuseModel(root) {
   return root;
 }
 
-// Finish every model the player can see: welded together, and shiny.
-[weaponModels, meleeModels, supportModels].forEach(arr => {
-  arr.forEach(m => { if (!m) return; try { greebleModel(m); weldModelParts(m); blendProudSteps(m); _fuseModel(m); shinifyModel(m); } catch (e) {} });
-});
-// A dual-wield off hand is a clone taken when the models were BUILT, so it missed every pass above: one fist was rounded
-// and skin-finished and the other a sharp block with a different material. Give it the main hand's geometry and material.
-function syncOffHands() {
-  for (const m of meleeModels) {
-    const off = m && m._offHand; if (!off || m._distinctHands) continue;
-    const a = [], b = [];
-    m.traverse(o => a.push(o)); off.traverse(o => b.push(o));
-    if (a.length !== b.length) continue;
-    for (let i = 0; i < a.length; i++) if (a[i].isMesh && b[i].isMesh) { b[i].geometry = a[i].geometry; b[i].material = a[i].material; }
-  }
+// A dual-wield off hand is a clone taken when the model was BUILT, so it misses every later pass: one fist was rounded and skin-finished and the other a
+// sharp block with a different material. Give it the main hand's geometry and material.
+function syncOffHand(m) {
+  const off = m._offHand; if (!off || m._distinctHands) return;
+  const a = [], b = [];
+  m.traverse(o => a.push(o)); off.traverse(o => b.push(o));
+  if (a.length !== b.length) return;
+  for (let i = 0; i < a.length; i++) if (a[i].isMesh && b[i].isMesh) { b[i].geometry = a[i].geometry; b[i].material = a[i].material; }
 }
-try { syncOffHands(); } catch (e) { console.warn('[offhand]', e); }
 
 const SKIN_IDS = SKINS.map(s => s.id);
 
@@ -39597,7 +39583,6 @@ function dressRemoteGun(mesh) {
   const wrapId = mesh._selfWrapFn ? mesh._selfWrapFn() : (mesh._ownerId && players[mesh._ownerId] && players[mesh._ownerId].wrap);
   const skin = (wrapId && WEAPON_SKINS_BY_ID[wrapId]) || WEAPON_SKINS_BY_ID.default;
   if ((gun._wrapKey || 'default') === skin.id) return;
-  gun._wrapKey = skin.id;
   try { applyWeaponSkin(gun, skin); } catch (e) { console.warn('[wrap] remote gun', e); }
 }
 
@@ -39611,39 +39596,11 @@ function _realGunsInUse() {
   for (const m of Object.values(remoteMeshes)) if (m && m._gun && m._gun.userData && m._gun.userData.realGun) n++;
   return n;
 }
-// The skin model another player holds, built the way applyModelSkin / applyMeleeModelSkin / applySupportModelSkin build it and
-// cached on the skin (skin._model, which those appliers reuse), so seeing a skin in someone's hands costs one build, not one per swap.
-function remoteSkinModel(weaponId, skinId) {
-  if (!skinId || !weaponId) return null;
-  const gun = MODEL_SKINS.find(m => m.id === skinId && m.weapon === weaponId);
-  const melee = !gun && MELEE_MODEL_SKINS.find(m => m.id === skinId && m.melee === weaponId);
-  const sup = !gun && !melee && SUPPORT_MODEL_SKINS.find(m => m.id === skinId && m.support === weaponId);
-  const skin = gun || melee || sup;
-  if (!skin) return null;
-  if (!skin._model) {
-    let m;
-    if (gun) {
-      m = buildGunSkinViewModel(skin);
-    } else if (melee) {
-      m = (skin.rarity === 'donut' || skin.raw) ? skin.build() : _smoothModelSkin(skin.build());
-      if (!skin.raw) {
-        try { greebleModel(m); } catch (e) {}
-        try { weldModelParts(m); } catch (e) {}
-        try { blendProudSteps(m); } catch (e) {}
-        try { shinifyModel(m); } catch (e) {}
-      }
-      if (m._offHand) camera.add(m._offHand);
-    } else {
-      m = _smoothModelSkin(skin.build());
-      try { greebleModel(m); } catch (e) {}
-      try { weldModelParts(m); } catch (e) {}
-      try { shinifyModel(m); } catch (e) {}
-    }
-    m.visible = false;
-    camera.add(m);
-    skin._model = m;
-  }
-  return skin._model;
+// The model somebody else holds: the thing itself, or their skin of it. Bare fists are no model.
+function modelSeen(weaponId, skinId) {
+  const at = heldItemOf(weaponId); if (!at) return null;
+  const K = HELD[at.kind], skin = skinId && K.skins.find(s => s.id === skinId && s[K.of] === weaponId);
+  return (skin && skinModel(at.kind, skin)) || (weaponId === 'fists' ? null : K.stock[at.i]);
 }
 // Where every part of a first-person model sits AT REST. A body's gun (and the killer's view) is a copy of that model, and the model is
 // often in the middle of something when the copy is made: switching weapons in third person copied the gun halfway through its draw, a metre and a
@@ -39681,15 +39638,7 @@ function restingParts(src, each) {
 }
 const REMOTE_GUN_MAX_PARTS = 140;                    // draw calls: every player on the map carries one
 function makeRealWorldGun(weaponId, skinId) {
-  let src = null;
-  try { src = remoteSkinModel(weaponId, skinId); } catch (e) { src = null; console.warn('[remote skin]', e); }
-  const wi = WEAPONS.findIndex(w => w.id === weaponId);
-  if (src) { /* the owner's skin model */ } else if (wi >= 0) src = (typeof _baseWeaponModels !== 'undefined' && _baseWeaponModels[wi]) || weaponModels[wi];
-  else if (weaponId !== 'fists') {
-    const mi = MELEE_ITEMS.findIndex(m => m.id === weaponId);
-    if (mi >= 0) src = (typeof _baseMeleeModels !== 'undefined' && _baseMeleeModels[mi]) || meleeModels[mi];
-    else { const si = SUPPORT_ITEMS.findIndex(s => s.id === weaponId); if (si >= 0) src = (typeof _baseSupportModels !== 'undefined' && _baseSupportModels[si]) || supportModels[si]; }
-  }
+  const src = modelSeen(weaponId, skinId);
   if (!src || !src.traverse) return null;
   const WORLD = new THREE.Matrix4().makeScale(WORLD_GUN_SCALE, WORLD_GUN_SCALE, WORLD_GUN_SCALE);
   const root = new THREE.Group();
@@ -41653,7 +41602,7 @@ function handsNeeded(id) {
   const w = WEAPONS.find(x => x.id === id);
   if (w) return w.slot === 'primary' || BOTH_HANDS_SECONDARIES.has(id) || /akimbo|dual/i.test(id + ' ' + (w.type || '')) ? 'two' : 'one';
   const mi = MELEE_ITEMS.findIndex(x => x.id === id), si = SUPPORT_ITEMS.findIndex(x => x.id === id);
-  const model = mi >= 0 ? meleeModels[mi] : si >= 0 ? supportModels[si] : null;
+  const model = mi >= 0 ? _baseMeleeModels[mi] : si >= 0 ? _baseSupportModels[si] : null;
   if (mi < 0 && si < 0) return 'two';
   return model && model._hands && !model._hands.single ? 'two' : 'one';
 }
@@ -48315,9 +48264,7 @@ function applyM4TowerKit() {
   supportUses[selectedSupportIdx] = SUPPORT_ITEMS[selectedSupportIdx]?.uses || 2;
   reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
   activeSlot = 'primary';
-  weaponModels.forEach(m => m.visible = false);
-  meleeModels.forEach(m => m.visible = false);
-  supportModels.forEach(m => m.visible = false);
+  hideHeldModels();
   currentWeaponIdx = selectedPrimaryIdx;
   currentWeapon = WEAPONS[selectedPrimaryIdx];
   if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
@@ -48339,9 +48286,7 @@ function applyObbyKit() {
   supportUses[selectedSupportIdx] = 0;
   reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
   activeSlot = 'melee';
-  weaponModels.forEach(m => m.visible = false);
-  meleeModels.forEach(m => m.visible = false);
-  supportModels.forEach(m => m.visible = false);
+  hideHeldModels();
   currentWeaponIdx = selectedPrimaryIdx;
   currentWeapon = WEAPONS[selectedPrimaryIdx];
   if (meleeModels[selectedMeleeIdx]) meleeModels[selectedMeleeIdx].visible = true;
@@ -48579,9 +48524,7 @@ function equipActiveSlot() {
   cancelInspect();
   cancelReload();   // the number keys land here; a reload never follows you across
   // Hide all guns, melee, support first
-  weaponModels.forEach(m => m.visible = false);
-  meleeModels.forEach(m => m.visible = false);
-  supportModels.forEach(m => m.visible = false);
+  hideHeldModels();
   if (isADS) { isADS = false; targetFOV = baseFOV(); setWeaponADSPos(false); }
 
   if (!_kitHeld) {
@@ -49072,22 +49015,9 @@ function currentEquippedId() {
 // up then. The death replay (KILLCAM) is archived; this is what takes its place.
 const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, gun: null, gunKey: '', kick: 0, hidden: new Set(), hid: null, ui: null, pitch: 0, savedPos: null, savedQuat: null };
 const KILLER_VIEW_MS = 7000;
-function _viewGunSource(weaponId, skinId) {
-  let src = null;
-  try { src = remoteSkinModel(weaponId, skinId); } catch (e) { src = null; }
-  if (src) return src;
-  const wi = WEAPONS.findIndex(w => w.id === weaponId);
-  if (wi >= 0) return (typeof _baseWeaponModels !== 'undefined' && _baseWeaponModels[wi]) || weaponModels[wi];
-  if (!weaponId || weaponId === 'fists') return null;
-  const mi = MELEE_ITEMS.findIndex(m => m.id === weaponId);
-  if (mi >= 0) return (typeof _baseMeleeModels !== 'undefined' && _baseMeleeModels[mi]) || meleeModels[mi];
-  const si = SUPPORT_ITEMS.findIndex(s => s.id === weaponId);
-  if (si >= 0) return (typeof _baseSupportModels !== 'undefined' && _baseSupportModels[si]) || supportModels[si];
-  return null;
-}
 // The gun in somebody else's first-person hands: the weapon's own model (their skin if they wear one) at viewmodel size, with their wrap painted on it.
 function makeKillerViewGun(weaponId, skinId, wrapId) {
-  const src = _viewGunSource(weaponId, skinId);
+  const src = modelSeen(weaponId, skinId);
   if (!src || !src.traverse) return null;
   const undressed = new Map();                                   // (my own wrap must not ride along: go back to each part's original material)
   if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
@@ -56137,8 +56067,10 @@ const _VM_TAN = Math.tan((75 / 2) * Math.PI / 180);
 const VM_MIN_Z = -0.25;   // never closer than the original rest distance
 const VM_MAX_Z = -0.42;   // and never so far it looks like someone else's gun
 
-function fitRestDistance(m) {
+function fitRestDistance(m, stock) {
   if(m._disc)return; // A held disc has a face-on silhouette, not a barrel to fit vertically.
+  // The stock guns are all held at the far end. (They were once measured from the floor instead of from the eye; every hand, sight and inspect has been set to it since.)
+  if (stock) { m.position.z = VM_MAX_Z; return; }
   const b = new THREE.Box3(), c = new THREE.Vector3();
   const need = [];
   m.updateMatrixWorld(true);
@@ -56557,10 +56489,10 @@ function ensureWeaponAimingSight(model, weaponId) {
   model._aimOnlySight=gpReflexSight(model,0,top+.029,.025,top,true);
   model._aimOnlySight.visible=false;model._adsSightPose=null;
 }
-function prepViewModel(m, weaponId, sightWeaponId = weaponId) {
+function prepViewModel(m, weaponId, sightWeaponId = weaponId, stock = false) {
   if (!m) return m;
   m.scale.setScalar(VM_GUN_SCALE);
-  fitRestDistance(m);                          // before hands: attachViewHands captures _homePos
+  fitRestDistance(m, stock);                   // before hands: attachViewHands captures _homePos
   m._hipPosition = m.position.clone();
   try { attachViewHands(m); } catch (e) { console.warn('[hands]', e); }
   holdInOneHand(m, sightWeaponId);
@@ -56663,17 +56595,6 @@ const HAND_PLACES = {
   grenade_launcher: { front: [-0.004, -0.052, -0.204] }, // the foregrip
   rpg:          { rear: [0.004, -0.064, -0.022], front: [-0.004, -0.052, 0.066] },   // both hands on its two grips
 };
-WEAPONS.forEach((w, i) => { if (HAND_PLACES[w.id] && weaponModels[i]) weaponModels[i].userData.hands = HAND_PLACES[w.id]; });
-weaponModels.forEach((m, i) => {
-  prepViewModel(m, WEAPONS[i] && WEAPONS[i].id);
-  window.PVE_WEAPON_FINISH?.detail(m, WEAPONS[i]?.id);
-});
-// prepViewModel adds geometry (seams, plates, pins, vents) with materials of
-// its own, and it runs AFTER camera.add, so those parts missed the finishing
-// pass entirely — 522 Phong materials still rendering as flat card next to a
-// receiver that had been converted (#53). Converted materials carry metalDone,
-// so a second sweep only touches what is new.
-weaponModels.forEach(metalizeModel);
 
 // Melee and utility builders use their own handle coordinates, not gun trigger
 // guards. Keep those coordinates intact inside a held assembly so procedural
@@ -56763,11 +56684,6 @@ function attachEquipmentHands(model, item, support = false) {
   addViewArms(model);
   rememberRest(model);
 }
-meleeModels.forEach((m, i) => {
-  attachEquipmentHands(m, MELEE_ITEMS[i]);
-  if (m._offHand) attachEquipmentHands(m._offHand, MELEE_ITEMS[i]);
-});
-supportModels.forEach((m, i) => attachEquipmentHands(m, SUPPORT_ITEMS[i], true));
 
 function updateMeleeGripPose() {
   if (activeSlot !== 'melee' || MELEE_ITEMS[selectedMeleeIdx]?.id !== 'katana') return;
@@ -57438,11 +57354,12 @@ function ffaLegendProgressText() {
 function refreshLegendSkins() {
   try {
     for (const [wid, sid] of Object.entries(equippedModelSkins))
-      if (MODEL_SKINS.some(m => m.id === sid && (m.rarity === 'legend' || GATED_MODEL_SKIN_IDS.has(m.id)))) applyModelSkin(wid);
+      if (MODEL_SKINS.some(m => m.id === sid && (m.rarity === 'legend' || GATED_MODEL_SKIN_IDS.has(m.id)))) applyModelSkin('gun', wid);
     for (const [bid, sid] of Object.entries(equippedMeleeModelSkins))
-      if (MELEE_MODEL_SKINS.some(m => m.id === sid && (m.rarity === 'legend' || GATED_MELEE_MODEL_SKIN_IDS.has(m.id)))) applyMeleeModelSkin(bid);
+      if (MELEE_MODEL_SKINS.some(m => m.id === sid && (m.rarity === 'legend' || GATED_MELEE_MODEL_SKIN_IDS.has(m.id)))) applyModelSkin('melee', bid);
     for (const [bid, sid] of Object.entries(equippedSupportModelSkins))
-      if (GATED_MELEE_MODEL_SKIN_IDS.has(sid)) applySupportModelSkin(bid);
+      if (GATED_MELEE_MODEL_SKIN_IDS.has(sid)) applyModelSkin('support', bid);
+    weaponModels.forEach((m, i) => dressGun(m, WEAPONS[i].id));          // some wraps are yours only once we know who you are
   } catch (e) {}
 }
 const MODEL_SKINS_BY_WEAPON = {};
@@ -57566,7 +57483,6 @@ let equippedModelSkins = (() => {
   } catch (e) { return {}; }
 })();
 dropArchivedEquips(equippedModelSkins);
-const _baseWeaponModels = {};
 // What the equipped model skin does to the rounds, by weapon. Empty for every
 // skin that only changes the object in your hands, which is most of them.
 const _modelSkinLook = {};
@@ -57619,51 +57535,7 @@ function buildGunSkinViewModel(skin) {
   return m;
 }
 
-function applyModelSkin(weaponId) {
-  const idx = WEAPONS.findIndex(w => w.id === weaponId);
-  if (idx < 0 || !weaponModels[idx]) return;
-  if (!(idx in _baseWeaponModels)) _baseWeaponModels[idx] = weaponModels[idx];
-  const want = equippedModelSkins[weaponId];
-  const skin = MODEL_SKINS.find(m => m.id === want && m.weapon === weaponId && !isLegendLocked(m) && !isCaseSkinLocked(m));
-  let next;
-  if (!skin) next = _baseWeaponModels[idx];
-  else {
-    // Built once, on first equip, then kept. Rebuilding a model every time you
-    // opened a menu would leak geometry into the scene graph.
-    if (!skin._model) {
-      try {
-        skin._model = buildGunSkinViewModel(skin);
-        skin._model.visible = false;
-        camera.add(skin._model);
-      } catch (e) { console.warn('[model skin]', e); return; }
-    }
-    next = skin._model;
-  }
-  if (skin && !skin.finishOnly && (!skin.stockHandling || skin.finisher || skin.stockShot)) _modelSkinLook[weaponId] = skinLookFor(skin);
-  else delete _modelSkinLook[weaponId];
-  if (skin) _activeModelSkin[weaponId] = skin;
-  else delete _activeModelSkin[weaponId];
-  const cur = weaponModels[idx];
-  if (next === cur) return;
-  resetDonutCoreReload(cur);
-  clearSecretInspect(cur);
-  if (cur._inspectMode) { cur._inspectMode = false; cur._reloadStart = 0; }
-  const wasVisible = cur.visible;
-  cur.visible = false;
-  next.visible = wasVisible;
-  weaponModels[idx] = next;
-  if (idx === currentWeaponIdx && isADS) setWeaponADSPos(true);
-}
-function setModelSkin(weaponId, skinId) {
-  if (!skinIsLive(skinId)) skinId = null;
-  if (skinId) equippedModelSkins[weaponId] = skinId;
-  else delete equippedModelSkins[weaponId];
-  try { localStorage.setItem('pvp_model_skins', JSON.stringify(equippedModelSkins)); } catch (e) {}
-  applyModelSkin(weaponId);
-  // Holding that gun right now? Then it makes its entrance straight away.
-  const held = WEAPONS[currentWeaponIdx];
-  if (held && held.id === weaponId && weaponModels[currentWeaponIdx]?.visible) startEquipAnim(currentWeaponIdx);
-}
+function setModelSkin(weaponId, skinId) { wearModelSkin('gun', weaponId, skinId); }
 function setGunStatSkin(weaponId, skinId) {
   if (skinId && skinId !== 'stock') equippedGunStatSkins[weaponId] = skinId;
   else delete equippedGunStatSkins[weaponId];
@@ -57682,13 +57554,6 @@ function setMeleeSkin(baseId, skinId) {
   updateAmmoHUD();
   updateWeaponSelector();
 }
-// Whatever was equipped last session comes back with you.
-Object.keys(equippedModelSkins).forEach(applyModelSkin);
-Object.entries(equippedGunStatSkins).forEach(([wid, sid]) => {
-  const def = BASIC_GUN_STAT_SKINS.find(s => s.weapon === wid && s.id === sid);
-  if (def?.modelSkin) setModelSkin(wid, def.modelSkin);
-  applyGunSkinLook(wid);
-});
 
 // ── 🔪 Melee model skins ────────────────────────────────────────────────────
 // The same idea as MODEL_SKINS, for the other hand. Up to now a "melee skin"
@@ -58206,12 +58071,12 @@ function gojoEnd(st) {
   GOJO.last = performance.now(); GOJO.st = null;
   if (GOJO.orb) { GOJO.orb.visible = false; GOJO.orb._core.material.opacity = 1; GOJO.orb._mid.material.opacity = 0.85; GOJO.orb._halo.material.opacity = 0.38; GOJO.orb._ring.material.opacity = 0.9; }
   gojoWarpClear();
-  const i = MELEE_ITEMS.findIndex(x => x.id === 'fists'), m = meleeModels[i];
+  const i = MELEE_ITEMS.findIndex(x => x.id === 'fists'), m = meleeModels.has(i) ? meleeModels[i] : null;
   if (m && m._gojo) { m._boost = 0; if (m._offHand) m._offHand._boost = 0; }
 }
 // every frame: the portals swirl and breathe, and flare when a punch lands
 function updateGojoFx(dt) {
-  const i = MELEE_ITEMS.findIndex(x => x.id === 'fists'), m = meleeModels[i];
+  const i = MELEE_ITEMS.findIndex(x => x.id === 'fists'), m = meleeModels.has(i) ? meleeModels[i] : null;
   if (GOJO.ui && GOJO.ui.on && !(itemInspect && itemInspect.gojo)) gojoWarpClear();       // (an inspect cut short must not leave the view bent)
   if (!m || !m._gojo || !m.visible) return;
   const t = performance.now() / 1000;
@@ -58817,62 +58682,8 @@ let equippedMeleeModelSkins = (() => {
   try { return JSON.parse(localStorage.getItem('pvp_melee_model_skins')) || {}; } catch (e) { return {}; }
 })();
 dropArchivedEquips(equippedMeleeModelSkins);
-const _baseMeleeModels = {};
 
-function applyMeleeModelSkin(baseId) {
-  const idx = MELEE_ITEMS.findIndex(m => m.id === baseId);
-  if (idx < 0 || !meleeModels[idx]) return;
-  if (!(idx in _baseMeleeModels)) _baseMeleeModels[idx] = meleeModels[idx];
-  const want = equippedMeleeModelSkins[baseId];
-  const skin = MELEE_MODEL_SKINS.find(s => s.id === want && s.melee === baseId && !isLegendLocked(s) && !isCaseSkinLocked(s));
-  if (skin && skin.look) _modelSkinLook[baseId] = Object.assign({ skinId: skin.id }, skin.look); else delete _modelSkinLook[baseId];         // what its hits do (the Hacker Axe's)
-  let next;
-  if (!skin) next = _baseMeleeModels[idx];
-  else {
-    // Built once, on first equip, then kept — rebuilding on every menu open
-    // would leak a group into the camera each time.
-    if (!skin._model) {
-      try {
-        const m = (skin.rarity === 'donut' || skin.raw) ? skin.build() : _smoothModelSkin(skin.build());   // a doughnut keeps its hard edges
-        if (!skin.raw) {
-          try { greebleModel(m); } catch (e) {}
-          try { weldModelParts(m); } catch (e) {}
-          try { blendProudSteps(m); } catch (e) {}
-          try { shinifyModel(m); } catch (e) {}
-        }
-        if (skin.hands) attachEquipmentHands(m, MELEE_ITEMS[idx]);
-        rememberRest(m);
-        m.visible = false;
-        camera.add(m);
-        if (m._offHand) camera.add(m._offHand);                      // a pair (Limitless): the other hand is its own object
-        skin._model = m;
-      } catch (e) { console.warn('[melee skin]', e); return; }
-    }
-    next = skin._model;
-  }
-  const cur = meleeModels[idx];
-  if (next === cur) return;
-  const wasVisible = cur.visible;
-  cur.visible = false;
-  next.visible = wasVisible;
-  meleeModels[idx] = next;
-  if (wasVisible) ensureHeldWrap(next);
-}
-function setMeleeModelSkin(baseId, skinId) {
-  if (!skinIsLive(skinId)) skinId = null;
-  if (skinId) equippedMeleeModelSkins[baseId] = skinId;
-  else delete equippedMeleeModelSkins[baseId];
-  try { localStorage.setItem('pvp_melee_model_skins', JSON.stringify(equippedMeleeModelSkins)); } catch (e) {}
-  applyMeleeModelSkin(baseId);
-  // Holding that melee right now? Then it makes its entrance straight away.
-  if (activeSlot === 'melee' && MELEE_ITEMS[selectedMeleeIdx]?.id === baseId) startMeleeEquipAnim(selectedMeleeIdx);
-  updateAmmoHUD();
-  updateWeaponSelector();
-}
-// Whatever was equipped last session comes back. Wrapped because this runs at
-// module scope: a throw here kills the rest of the file and the game never boots.
-try { Object.keys(equippedMeleeModelSkins).forEach(applyMeleeModelSkin); }
-catch (e) { console.warn('[melee skin restore]', e); }
+function setMeleeModelSkin(baseId, skinId) { wearModelSkin('melee', baseId, skinId); }
 
 // ── 🧪 Utility skins ─────────────────────────────────────────────────────────────────────────────────────
 function buildStopwatch() {
@@ -59101,54 +58912,140 @@ let equippedSupportModelSkins = (() => {
   try { return JSON.parse(localStorage.getItem('pvp_support_model_skins')) || {}; } catch (e) { return {}; }
 })();
 dropArchivedEquips(equippedSupportModelSkins);
-const _baseSupportModels = {};
-function applySupportModelSkin(baseId) {
-  const idx = SUPPORT_ITEMS.findIndex(m => m.id === baseId);
-  if (idx < 0 || !supportModels[idx]) return;
-  if (!(idx in _baseSupportModels)) _baseSupportModels[idx] = supportModels[idx];
-  const want = equippedSupportModelSkins[baseId];
-  const skin = SUPPORT_MODEL_SKINS.find(s => s.id === want && s.support === baseId && !isCaseSkinLocked(s));
-  if (skin && skin.look) _modelSkinLook[baseId] = Object.assign({ skinId: skin.id }, skin.look); else delete _modelSkinLook[baseId];       // what its hits do (the Hacker Grenade's)
-  let next;
-  if (!skin) next = _baseSupportModels[idx];
-  else {
-    if (!skin._model) {                      // built once, on first use, then kept
-      try {
-        const m = skin.raw ? skin.build() : _smoothModelSkin(skin.build());
-        if(!skin.raw){
-          try { greebleModel(m); } catch (e) {}
-          try { weldModelParts(m); } catch (e) {}
-          try { shinifyModel(m); } catch (e) {}
-        }
-        if(skin.hands)attachEquipmentHands(m,SUPPORT_ITEMS[idx],true);
-        rememberRest(m);
-        m.visible = false;
-        camera.add(m);
-        skin._model = m;
-      } catch (e) { console.warn('[utility skin]', e); return; }
-    }
-    next = skin._model;
-  }
-  const cur = supportModels[idx];
-  if (next === cur) return;
-  const wasVisible = cur.visible;
-  cur.visible = false;
-  next.visible = wasVisible;
-  supportModels[idx] = next;
-  if (wasVisible) ensureHeldWrap(next);
+function setSupportModelSkin(baseId, skinId) { wearModelSkin('support', baseId, skinId); }
+
+// ── 🧰 What you hold ─────────────────────────────────────────────────────────
+// Guns, melee weapons and utilities are built, skinned and held in the same way; HELD says where each kind keeps its things.
+const HELD = {
+  gun:     { items: WEAPONS,       stock: _baseWeaponModels,  models: weaponModels,  skins: MODEL_SKINS,         of: 'weapon',  saved: 'pvp_model_skins',         worn: equippedModelSkins },
+  melee:   { items: MELEE_ITEMS,   stock: _baseMeleeModels,   models: meleeModels,   skins: MELEE_MODEL_SKINS,   of: 'melee',   saved: 'pvp_melee_model_skins',   worn: equippedMeleeModelSkins },
+  support: { items: SUPPORT_ITEMS, stock: _baseSupportModels, models: supportModels, skins: SUPPORT_MODEL_SKINS, of: 'support', saved: 'pvp_support_model_skins', worn: equippedSupportModelSkins },
+};
+function heldItemOf(id) {
+  for (const kind in HELD) { const i = HELD[kind].items.findIndex(x => x.id === id); if (i >= 0) return { kind, i }; }
+  return null;
 }
-function setSupportModelSkin(baseId, skinId) {
-  if (!skinIsLive(skinId)) skinId = null;
-  if (skinId) equippedSupportModelSkins[baseId] = skinId;
-  else delete equippedSupportModelSkins[baseId];
-  try { localStorage.setItem('pvp_support_model_skins', JSON.stringify(equippedSupportModelSkins)); } catch (e) {}
-  applySupportModelSkin(baseId);
-  if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === baseId) startSupportEquipAnim(selectedSupportIdx);
+// From the builder's hands to yours: what every stock model goes through, in this order. (A skin has its own way, see skinModel.)
+function finishStockModel(kind, m, i) {
+  const item = HELD[kind].items[i], id = item.id, gun = kind === 'gun';
+  m.visible = false;
+  metalizeModel(m);
+  if (gun) {
+    applyWeaponSkin(m, WEAPON_SKINS_BY_ID.default);           // its materials become its own: painting one gun must not paint another
+    if (STRIPE_GUNS[id] != null) addFlankStripes(m, STRIPE_GUNS[id]);
+    addDefaultAutoAimer(m, item);
+  } else if (item.dual) {                                     // fists, brass knuckles: the same hand again for the other side
+    m._offHand = m.clone(); m._offHand.position.copy(MELEE_OFFHAND_REST_POS);
+  }
+  greebleModel(m); weldModelParts(m); blendProudSteps(m); _fuseModel(m); shinifyModel(m);      // welded together, and shiny
+  if (gun) {
+    if (HAND_PLACES[id]) m.userData.hands = HAND_PLACES[id];
+    prepViewModel(m, null, id, true);
+    window.PVE_WEAPON_FINISH?.detail(m, id);
+    metalizeModel(m);                                         // the seams, plates and pins those two added
+    ensureMech(m, id);                                        // the working parts (magazine, bolt, slide), when everything else is on
+  } else {
+    syncOffHand(m);
+    attachEquipmentHands(m, item, kind === 'support');
+    if (m._offHand) attachEquipmentHands(m._offHand, item);
+  }
+  metalizeModel(m); syncOffHand(m);
+  camera.add(m); if (m._offHand) camera.add(m._offHand);
+  return m;
+}
+// The model of a skin: built when it is first seen, in your hand or in somebody else's, and then kept. null if it cannot be built.
+function skinModel(kind, skin) {
+  if (skin._model === undefined) {
+    skin._model = null;
+    try {
+      const m = kind === 'gun' ? buildGunSkinViewModel(skin) : buildItemSkinViewModel(kind, skin);
+      m.visible = false;
+      camera.add(m); if (m._offHand) camera.add(m._offHand);  // a pair (Limitless): the other hand is its own object
+      skin._model = m;
+    } catch (e) { console.warn('[model skin]', skin.id, e); }
+  }
+  return skin._model;
+}
+function buildItemSkinViewModel(kind, skin) {
+  const melee = kind === 'melee', hard = skin.raw || (melee && skin.rarity === 'donut');       // a doughnut keeps its hard edges
+  const m = hard ? skin.build() : _smoothModelSkin(skin.build());
+  if (!skin.raw) for (const pass of [greebleModel, weldModelParts, ...(melee ? [blendProudSteps] : []), shinifyModel]) try { pass(m); } catch (e) {}
+  if (skin.hands) attachEquipmentHands(m, HELD[kind].items.find(x => x.id === skin[kind]), !melee);
+  rememberRest(m);
+  return m;
+}
+// The model skin you wear on an item, if it is yours to wear.
+function wornModelSkin(kind, id) {
+  const K = HELD[kind], want = K.worn[id];
+  return (want && K.skins.find(s => s.id === want && s[K.of] === id && s._model !== null && !isLegendLocked(s) && !isCaseSkinLocked(s))) || null;
+}
+// What you hold for item i: the skin you wear on it, or the thing itself.
+function modelInHand(kind, i) {
+  const id = HELD[kind].items[i].id, skin = wornModelSkin(kind, id);
+  let m = skin && skinModel(kind, skin);
+  if (!m) { m = HELD[kind].stock[i]; if (skin) noteModelSkin(kind, id, null); }
+  if (kind === 'gun') dressGun(m, id);                        // (melee and utilities are painted when they are taken up: ensureHeldWrap)
+  return m;
+}
+// What a skin does to its rounds and its hits, and which one is on, so that its sound and its reload match what is shown.
+function noteModelSkin(kind, id, skin) {
+  const look = kind !== 'gun' ? skin?.look && { skinId: skin.id, ...skin.look }
+    : skin && !skin.finishOnly && (!skin.stockHandling || skin.finisher || skin.stockShot) ? skinLookFor(skin) : null;
+  if (look) _modelSkinLook[id] = look; else delete _modelSkinLook[id];
+  if (kind === 'gun') { if (skin) _activeModelSkin[id] = skin; else delete _activeModelSkin[id]; }
+}
+// Puts the skin you wear on an item into your hand, or the plain thing back.
+function applyModelSkin(kind, id) {
+  const K = HELD[kind], i = K.items.findIndex(x => x.id === id);
+  if (i < 0) return;
+  noteModelSkin(kind, id, wornModelSkin(kind, id));
+  if (!K.models.has(i)) return;                               // you have not held it yet: it is built with the skin on when you do
+  const cur = K.models[i], next = modelInHand(kind, i);
+  if (next === cur) return;
+  if (kind === 'gun') {
+    resetDonutCoreReload(cur);
+    clearSecretInspect(cur);
+    if (cur._inspectMode) { cur._inspectMode = false; cur._reloadStart = 0; }
+  }
+  next.visible = cur.visible;
+  cur.visible = false; if (cur._offHand) cur._offHand.visible = false;
+  K.models[i] = next;
+  if (kind !== 'gun') { if (next.visible) ensureHeldWrap(next); }
+  else if (i === currentWeaponIdx && isADS) setWeaponADSPos(true);
+}
+function wearModelSkin(kind, id, skinId) {
+  const K = HELD[kind];
+  if (skinId && skinIsLive(skinId)) K.worn[id] = skinId; else delete K.worn[id];
+  try { localStorage.setItem(K.saved, JSON.stringify(K.worn)); } catch (e) {}
+  applyModelSkin(kind, id);
+  // Holding it right now? Then it makes its entrance straight away.
+  if (kind === 'gun') { if (WEAPONS[currentWeaponIdx]?.id === id && weaponModels.has(currentWeaponIdx) && weaponModels[currentWeaponIdx].visible) startEquipAnim(currentWeaponIdx); }
+  else if (kind === 'melee') { if (activeSlot === 'melee' && MELEE_ITEMS[selectedMeleeIdx]?.id === id) startMeleeEquipAnim(selectedMeleeIdx); }
+  else if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === id) startSupportEquipAnim(selectedSupportIdx);
   updateAmmoHUD();
   updateWeaponSelector();
 }
-try { Object.keys(equippedSupportModelSkins).forEach(applySupportModelSkin); }
-catch (e) { console.warn('[utility skin restore]', e); }
+// A model for one picture. One that was only built to be drawn is thrown away again.
+function withModel(kind, i, mine, use) {
+  const K = HELD[kind];
+  if (mine && K.models.has(i)) return use(K.models[i]);
+  const skin = mine && wornModelSkin(kind, K.items[i].id), had = skin ? skin._model : K.stock.has(i);
+  const m = mine ? modelInHand(kind, i) : K.stock[i];
+  try { return use(m); }
+  finally {
+    if (!had) {
+      if (skin && skin._model === m) delete skin._model; else K.stock.forget(i);
+      for (const x of [m, m._offHand]) if (x) { x.removeFromParent(); disposeBody(x); }
+    }
+  }
+}
+function hideHeldModels() { for (const kind in HELD) HELD[kind].models.forEach(m => { m.visible = false; }); }
+// Whatever you wore last time comes back with you.
+for (const kind in HELD) for (const id of Object.keys(HELD[kind].worn)) { try { applyModelSkin(kind, id); } catch (e) { console.warn('[skins]', id, e); } }
+for (const [wid, sid] of Object.entries(equippedGunStatSkins)) {
+  const def = BASIC_GUN_STAT_SKINS.find(s => s.weapon === wid && s.id === sid);
+  if (def?.modelSkin) setModelSkin(wid, def.modelSkin);
+}
 
 
 // ── 🔁 Reload choreography ───────────────────────────────────────────────────
@@ -61282,25 +61179,6 @@ function _bakeReloadPostures(T) {
 }
 _bakeReloadPostures(RELOAD_KEYS);
 for (const _id of Object.keys(RELOAD_KEYS)) delete _asmBeatCache[_id];
-// Working parts (magazine, bolt, slide, loaded round) now that the reload beats they follow exist.
-weaponModels.forEach((m, i) => ensureMech(m, WEAPONS[i] && WEAPONS[i].id));
-for (const _sk of MODEL_SKINS) if (_sk._model && _skinHasMechanics(_sk)) ensureMech(_sk._model, _sk.weapon);
-// Final sweep, deferred a frame. Half a dozen passes bolt parts onto these
-// models during load — mechanics, welds, flank stripes, model skins — and
-// chasing each one with its own sweep is how you miss the next one. metalDone
-// makes this idempotent and cheap, so it runs once after load instead. Melee
-// and support models were the biggest gap: 1072 materials between them had
-// only ever seen the camera.add hook, which fires before their own passes.
-function sweepModelsPBR() {
-  try {
-    weaponModels.forEach(metalizeModel);
-    meleeModels.forEach(metalizeModel);
-    syncOffHands();                     // the off hand shares whatever the main hand ended up with
-    supportModels.forEach(metalizeModel);
-    for (const sk of MODEL_SKINS) if (sk._model) metalizeModel(sk._model);
-  } catch (e) { console.warn('[pbr] sweep', e); }
-}
-requestAnimationFrame(sweepModelsPBR);
 
 
 // ── 🧰 Reloads for things that are not guns ─────────────────────────────────
@@ -68380,7 +68258,7 @@ function watchEliminationRound() {
 function enterSpectator() {
   if (window.PVP_RAGDOLL?.controlling) return;
   spectatorState ||= { idx: 0, lastSwitch: 0 };
-  weaponModels.forEach(m=>m.visible=false);meleeModels.forEach(m=>m.visible=false);supportModels.forEach(m=>m.visible=false);
+  hideHeldModels();
   showSpectatorHUD();
   updateSpectatorHUD();
 }
@@ -71852,8 +71730,6 @@ function updateMeleeSwing(dt) {
   // visibility every frame, rather than touching every equip/switch/reset
   // call site individually.
   for (const m of meleeModels) if (m._offHand) m._offHand.visible = m.visible;
-  // A skin that replaces the pair (the one-fist skin) leaves the base model's second hand out of that loop.
-  for (const k in _baseMeleeModels) { const b = _baseMeleeModels[k]; if (b && b._offHand && meleeModels[k] !== b) b._offHand.visible = false; }
 
   if (meleeAbilityBuff?.type === 'deflect' && activeSlot === 'melee' && selectedMeleeIdx !== null) {
     const model = meleeModels[selectedMeleeIdx];
@@ -73601,24 +73477,16 @@ let _lastBotShotHead = false;   // set by botShotHitsPlayer, picked up when the 
 const _iconCache = {};
 let _iconRT = null, _iconScene = null, _iconCam = null, _largeIconRT = null, _tileIconRT = null;
 const ICON_W = 240, ICON_H = 96;
-function _iconModelFor(id, mine) {
-  let i = WEAPONS.findIndex(w => w.id === id);
-  if (i >= 0) return { model: mine ? weaponModels[i] : (_baseWeaponModels[i] || weaponModels[i]) };
-  i = MELEE_ITEMS.findIndex(w => w.id === id);
-  if (i >= 0) return { model: mine ? meleeModels[i] : (_baseMeleeModels[i] || meleeModels[i]) };
-  i = SUPPORT_ITEMS.findIndex(w => w.id === id);
-  if (i >= 0) return { model: supportModels[i] };
-  return null;
-}
 function weaponIconURL(id, mine, tile) {
-  const found = id && _iconModelFor(id, mine);
-  if (!found || !found.model) return null;
-  const key = id + ':' + found.model.uuid + (tile ? ':tile' : '');
+  const at = id && heldItemOf(id);
+  if (!at) return null;
+  const { kind, i } = at, skin = mine && wornModelSkin(kind, id);
+  const key = [id, skin ? skin.id : '', mine && kind === 'gun' ? gunSkinLookFor(id).id : '', tile ? 'tile' : ''].join(':');
   if (key in _iconCache) return _iconCache[key];
   let url = null;
   // A loadout tile: guns and melee are seen three-quarter on and tipped muzzle-up; utilities stand as they are.
-  const options = tile ? { tile: true, roll: SUPPORT_ITEMS.some(s => s.id === id) ? 0 : TILE_ROLL } : {};
-  try { url = _renderWeaponIcon(found.model, options); } catch (e) { console.warn('[killfeed icon]', id, e); }
+  const options = tile ? { tile: true, roll: kind === 'support' ? 0 : TILE_ROLL } : {};
+  try { url = withModel(kind, i, mine, m => _renderWeaponIcon(m, options)); } catch (e) { console.warn('[killfeed icon]', id, e); }
   return (_iconCache[key] = url);
 }
 const TILE_SIZE = 256, TILE_ROLL = 0.66, TILE_VIEW = [0.82, 0.34, -0.46];
@@ -80228,8 +80096,8 @@ function openShopWeaponPreview(id){
   const img=panel.querySelector('img'),slider=panel.querySelector('input'),button=panel.querySelector('.inspect-buy');
   let yaw=0,drag=null,scheduled=false;
   const render=()=>{
-    const owned=isOwned(id),model=_iconModelFor(id,owned)?.model;
-    if(model)img.src=_renderWeaponIcon(model,{yaw,locked:!owned,large:true});
+    const owned=isOwned(id),at=heldItemOf(id);
+    withModel(at.kind,at.i,owned,model=>{img.src=_renderWeaponIcon(model,{yaw,locked:!owned,large:true});});
     img.classList.toggle('inspect-silhouette',!owned);
     panel.querySelector('.inspect-state').textContent=owned?'UNLOCKED':'LOCKED';
     button.textContent=owned?'OWNED':'UNLOCK / '+catalogPrice(shopCost(id));button.disabled=owned||shopCost(id)==null;
@@ -83670,9 +83538,7 @@ function selectMode(modeId) {
     weaponAmmo[selectedPrimaryIdx]   = { ammo: 5000, reserve: 0 };
     weaponAmmo[selectedSecondaryIdx] = { ammo: 30,   reserve: 999999 };
     activeSlot = 'primary';
-    weaponModels.forEach(m => m.visible = false);
-    meleeModels.forEach(m  => m.visible = false);
-    supportModels.forEach(m => m.visible = false);
+    hideHeldModels();
     currentWeaponIdx = selectedPrimaryIdx;
     currentWeapon    = WEAPONS[selectedPrimaryIdx];
     if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
@@ -83690,9 +83556,7 @@ function selectMode(modeId) {
     }
     resetRangeAmmo();
     activeSlot = 'primary';
-    weaponModels.forEach(m => m.visible = false);
-    meleeModels.forEach(m  => m.visible = false);
-    supportModels.forEach(m => m.visible = false);
+    hideHeldModels();
     currentWeaponIdx = selectedPrimaryIdx;
     currentWeapon    = WEAPONS[selectedPrimaryIdx];
     if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
@@ -83716,9 +83580,7 @@ function selectMode(modeId) {
       selectedPrimaryIdx = d.p; selectedSecondaryIdx = d.s; selectedMeleeIdx = d.m; selectedSupportIdx = d.u;
     }
     activeSlot = 'primary';
-    weaponModels.forEach(m => m.visible = false);
-    meleeModels.forEach(m  => m.visible = false);
-    supportModels.forEach(m => m.visible = false);
+    hideHeldModels();
     currentWeaponIdx = selectedPrimaryIdx;
     currentWeapon    = WEAPONS[selectedPrimaryIdx];
     updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
@@ -83740,9 +83602,7 @@ function selectMode(modeId) {
     }
     weaponAmmo.forEach((_, idx) => { weaponAmmo[idx] = { ammo: 999999, reserve: 999999 }; });
     activeSlot = 'primary';
-    weaponModels.forEach(m => m.visible = false);
-    meleeModels.forEach(m  => m.visible = false);
-    supportModels.forEach(m => m.visible = false);
+    hideHeldModels();
     currentWeaponIdx = selectedPrimaryIdx;
     currentWeapon    = WEAPONS[selectedPrimaryIdx];
     if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;

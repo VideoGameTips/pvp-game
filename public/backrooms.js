@@ -95,7 +95,7 @@
       gameStarted=false;match=null;isDead=false;slamState=null;playerYVel=0;_extVel.x=_extVel.z=0;window._slideUntil=0;
       camera.position.copy(s.position);euler.copy(s.rotation);camera.quaternion.setFromEuler(euler);camera.fov=s.fov;camera.updateProjectionMatrix();
       if(players[myId]){players[myId].hp=s.hp;players[myId].dead=false;}
-      if(loadoutReady())equipActiveSlot();else for(const model of [...weaponModels,...meleeModels,...supportModels])model.visible=false;
+      if(loadoutReady())equipActiveSlot();else hideHeldModels();
       view.setPixelRatio(s.pixelRatio);view.domElement.className=s.className;s.parent.insertBefore(view.domElement,s.next?.parentNode===s.parent?s.next:null);
       const mobile=document.getElementById('mobile-controls');s.mobileParent.insertBefore(mobile,s.mobileNext?.parentNode===s.mobileParent?s.mobileNext:null);
       btnFire.textContent=s.fireLabel;

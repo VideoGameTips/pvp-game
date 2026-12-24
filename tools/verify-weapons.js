@@ -33,13 +33,13 @@ function load() {
   if (!booted) throw new Error('game.js did not boot: run node tools/verify-boot.js');
   const run = code => vm.runInThisContext(code);
   run('(() => { const window = {};\n' + fs.readFileSync(path.join(__dirname, '../public/stealth-series.js'), 'utf8') + '\nglobalThis.PVE_STEALTH = window.PVE_STEALTH; })()');
-  const mmBody = src.match(/const meleeModels = \[([\s\S]*?)\n\];/)[1].replace(/\/\/[^\n]*/g, '');
-  const meleeStock = run('(() => { const thunks = [' + mmBody.replace(/(\w+)\(([^)]*)\)/g, '() => $1($2)')
+  const mmBody = src.match(/const MELEE_BUILDERS = \[([\s\S]*?)\n\];/)[1].replace(/\/\/[^\n]*/g, '');
+  const meleeStock = run('(() => { const thunks = [' + mmBody
     + '], out = {}; MELEE_ITEMS.forEach((m, i) => { if (thunks[i]) out[m.id] = thunks[i]; }); return out; })()');
-  const tbl = src.match(/const weaponModels = \[([\s\S]*?)\n\];/)[1];
+  const tbl = src.match(/const GUN_BUILDERS = \[([\s\S]*?)\n\];/)[1];
   const rows = tbl.split('\n')
-    .filter(r => r.includes('//') && r.split('//')[0].includes('('))
-    .map(r => ({ id: r.split('//')[1].trim(), fn: r.split('//')[0].trim().split('(')[0] }));
+    .filter(r => r.includes('//') && r.split('//')[0].trim())
+    .map(r => ({ id: r.split('//')[1].trim(), fn: r.split('//')[0].trim().replace(/,$/, '') }));
   const api = run('({ RELOAD_KEYS, RELOAD_PROPS, _RELOAD_DEFAULT, _reloadPose, attachViewHands, VM_GUN_SCALE, fitRestDistance,'
     + ' INSPECT_DEFAULT, inspectOpenPose, assemblyBeats, MODEL_SKINS, prepViewModel, MELEE_MODEL_SKINS, blendProudSteps, SKIN_FX })');
   api.meleeStock = meleeStock;
@@ -51,7 +51,7 @@ const { api, rows } = load();
 const problems = [];
 
 // ── 0. The parallel arrays must line up, index for index ──────────────────
-// WEAPONS[] and weaponModels[] are matched by POSITION (CLAUDE.md gotcha #2),
+// WEAPONS[] and GUN_BUILDERS[] are matched by POSITION (CLAUDE.md gotcha #2),
 // and nothing in the game notices when they drift — every weapon after the
 // break simply holds the wrong gun. A regex edit of mine deleted eleven weapon
 // objects and this harness still reported "99/99 build", because it was
@@ -64,7 +64,7 @@ const problems = [];
     const WEAPONS = new Function('return ' + wm[0].replace('const WEAPONS = ', '') + ';')();
     if (WEAPONS.length !== rows.length) {
       problems.push('PARALLEL ARRAYS'.padEnd(20) + 'WEAPONS has ' + WEAPONS.length
-        + ' entries but weaponModels has ' + rows.length + ' — every weapon past the'
+        + ' entries but GUN_BUILDERS has ' + rows.length + ' — every weapon past the'
         + ' first gap holds the wrong model');
     }
     const n = Math.min(WEAPONS.length, rows.length);
