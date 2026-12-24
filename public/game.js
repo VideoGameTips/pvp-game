@@ -67438,7 +67438,7 @@ function showMatchIntroCard() {
         (localEntityTeam(id) === localEntityTeam(myId) ? mine : theirs).push(p.name);
       }
       const list = a => a.length ? a.slice(0, 5).join(' · ') + (a.length > 5 ? ` · +${a.length - 5}` : '') : '—';
-      const modeId = currentModeId(), mode = modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
+      const modeId = currentModeId(), mode = match.cfg?.quick ? window.PVP_EASY.label(match.cfg) : modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
       const el = document.createElement('div'); el.className = 'intro-card';
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
@@ -76309,7 +76309,7 @@ function matchSampleHealth() {
 function matchSummary(winner) {
   const S = match.stats, secs = Math.max(1, Math.round((Date.now() - (match.startedAt || Date.now())) / 1000));
   const top = Object.entries(S.byWeapon).sort((a, b) => b[1].damage - a[1].damage || b[1].shots - a[1].shots).slice(0, 6).map(([id, w]) => [id, w.shots, w.hits, w.heads, Math.round(w.damage), w.kills]);
-  return { t: Date.now(), mode: (typeof currentModeId === 'function' && currentModeId()) || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
+  return { t: Date.now(), mode: match.cfg?.starter ? 'first matches' : (typeof currentModeId === 'function' && currentModeId()) || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
     shots: S.shots, hits: S.hits, heads: S.heads, damage: Math.round(S.damage), taken: Math.round(S.taken), kills: Math.max(S.kills, Math.max(0, myKills - (match.killsAtStart || 0))), deaths: match.deaths || 0,
     sens: Number(GAMEPLAY_SETTINGS.lookSens) || 1, fov: Math.round(typeof baseFOV === 'function' ? baseFOV() : 75), top };
 }

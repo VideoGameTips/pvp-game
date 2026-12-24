@@ -168,7 +168,7 @@
 
     '👑 SQUAD HILL · 3s': '👑 小队占山 · 三人队', '👑 SQUAD HILL · 4s': '👑 小队占山 · 四人队', '33 squads of 3 · Vastlands · respawn while a mate lives': '33 支三人队 · 荒原 · 有队友活着就能复活', '25 squads of 4 · Vastlands · respawn while a mate lives': '25 支四人队 · 荒原 · 有队友活着就能复活',
     '🏢 M4 TOWER': '🏢 M4 大楼', '🏢 BIG TOWER': '🏢 大高楼', '🏢 SUPER TOWER': '🏢 超级高楼', '100 HP · M4A1 250/250 · grenades · first to 99': '100 血 · M4A1 250/250 · 手雷 · 先到 99', '3-story · 100 HP · M4A1 · first to 99': '3 层 · 100 血 · M4A1 · 先到 99', '4-story · 100 HP · M4A1 · first to 99': '4 层 · 100 血 · M4A1 · 先到 99',     'Saved kits': '存好的装备', 'Primary': '主武器', '{n} weapons': '{n} 把武器', 'Next: Secondary →': '下一步：副武器 →',
-    '{who} INCOMING': '{who} 来了', '{who} JOINED': '{who} 加入我方', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
+    'FIRST MATCHES': '新手局', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
     '🟣 +1 Rare': '🟣 +1 稀有宝箱', '📦 +1 Common': '📦 +1 普通宝箱', '⭐ LEVEL {n}!': '⭐ 升到 {n} 级！', '🔥 {n} win streak': '🔥 {n} 连胜',
     // how a match can end
     'Wave Dash score: {n} · Best: {b}': 'Wave Dash 得分：{n} · 最好：{b}', '🎲 DICE DUEL WON · {n}': '🎲 骰子对决赢了 · {n}', '🎲 THE DICE TURNED · {n}': '🎲 骰子翻脸了 · {n}',
