@@ -20893,7 +20893,7 @@ function drawTallHands() {
     if (!m?.visible) continue;
     const { x, y, z } = m.position, low = y - back * .5;                                    // (farther off is nearer the middle: as much lower)
     m.position.x = x * across; m.position.z = z - back;
-    if (activeSlot === 'support') m.position.y = Math.min(low, -.17 + (low + .17) * .35);      // held out to be used, it stays under the crosshair
+    if (activeSlot === 'support' && !itemInspect) m.position.y = Math.min(low, -.17 + (low + .17) * .35);      // held out to be used, it stays under the crosshair
     _tallHands.push({ m, x, y, z, shownX: m.position.x, shownY: m.position.y, shownZ: m.position.z });
   }
 }
