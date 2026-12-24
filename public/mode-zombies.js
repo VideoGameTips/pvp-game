@@ -579,8 +579,19 @@ function towerStepOff(ladder) {
   const p = mapLadderPose(ladder), to = Math.atan2(Math.sign(p.x), 0.18 * Math.sign(p.z));      // along the wall, past the hole
   T.turn = { t: 0, by: Math.atan2(Math.sin(to - euler.y), Math.cos(to - euler.y)) };
 }
+// You are alone in the tower: with the settings open, or the page put away, everything waits, and afterwards every clock goes on from where it was.
+function towerWaits(T, now) {
+  if (document.hidden || anyDialogOpen()) { _deadWait ||= now; return true; }
+  if (!_deadWait) return false;
+  const gone = now - _deadWait; _deadWait = 0;
+  for (const k of ['holdUntil', 'supplyAt', 'hordeNext']) if (T[k]) T[k] += gone;
+  for (const p of Object.values(T.packs)) for (const k of ['next', 'late', 'sinceAt']) if (p[k]) p[k] += gone;
+  for (const b of gameBots) if (b._windup) b._windup += gone;
+  return false;
+}
 function updateZombieTower(dt, now) {
   const Z = match.zombie, T = Z.tower;
+  if (towerWaits(T, now)) return;
   towerTurn(dt);
   // which floor are you on? the one you have been standing on for a moment (not one you fall or climb past)
   if (isPlayerGrounded() && !window._mapLadder) {
@@ -723,6 +734,7 @@ function zombieRemovePickup(i) {
 }
 function zombieClearPickups() { while (zombiePickups.length) zombieRemovePickup(zombiePickups.length - 1); }
 function zombieCleanup() {
+  _deadWait = 0;
   _zombieNear = null; zombiePrompt(null);
   if (match.zombie.tower?.lid) towerOpenRoof();
   towerSyncLocks(true);                                  // every hatch open again for whoever uses the map next

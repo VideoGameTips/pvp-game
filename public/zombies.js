@@ -47,10 +47,10 @@ function zombieTargetFor(bot) {
   }
   return best;
 }
-let _clawFree = 0;
+let _clawFree = 0, _deadWait = 0;      // (_deadWait: since when they stand still, in the tower, because you are looking at something else)
 function zombieThink(bot, dt, now) {
   const ls = !!(match && match.type === 'laststand');
-  if (!match || match.over || (isDead && !ls)) { syncBotMesh(bot); return; }
+  if (!match || match.over || _deadWait || (isDead && !ls)) { syncBotMesh(bot); return; }
   if (now < bot.risen) { syncBotMesh(bot); const m = remoteMeshes[bot.id]; if (m) m.position.y -= (bot.risen - now) / 600 * 1.9 * m.scale.y; return; }      // up out of the floor
   const tgt = zombieTargetFor(bot);
   if (!tgt) { syncBotMesh(bot); return; }
