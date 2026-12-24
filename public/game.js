@@ -60084,9 +60084,9 @@ function damageDestructible(dest, dmg, opts = {}) {
     spawnHitParticle(dpos.clone().setY(dpos.y - 0.5));
     if (dest.propId && !opts.remote && socket?.connected) socket.emit('mapPropDestroyed', { mapName: dest.mapName, propId: dest.propId });
     if (dest.onDestroy) dest.onDestroy(opts);
-    if (dest.type === 'glass') showAnnouncement('🔨 GLASS BROKEN', '', '#88ccee', 700);
-    if (dest.type === 'airport_light') showAnnouncement('💡 LIGHT OUT', `${Math.round(airportLightLevel * 100)}% brightness`, '#888888', 700);
-    if (dest.type === 'reactor') showAnnouncement('☢️ REACTOR DESTROYED', '12 m AOE explosion!', '#ffaa22', 2400);
+    if (dest.type === 'glass') showAnnouncement('GLASS BROKEN', '', '#88ccee', 700);
+    if (dest.type === 'airport_light') showAnnouncement('LIGHT OUT', `${Math.round(airportLightLevel * 100)}% brightness`, '#888888', 700);
+    if (dest.type === 'reactor') showAnnouncement('REACTOR DESTROYED', '12 m AOE explosion!', '#ffaa22', 2400);
     if (dest.type === 'explosive_barrel') showAnnouncement('BARREL BOOM', '7 m AOE explosion!', '#ff7722', 1400);
   }
 }
@@ -60185,14 +60185,14 @@ function gunshipHud(v) {
       + 'background:rgba(0,0,0,0.6);padding:6px 16px;border:2px solid #ffcc66;border-radius:6px;';
     document.body.appendChild(el);
   }
-  const text = v.rearmAt ? '🚁 REARMING…' : `🚁 L ${v.ammo[0]} · R ${v.ammo[1]}`;
+  const text = v.rearmAt ? 'REARMING…' : `L ${v.ammo[0]} · R ${v.ammo[1]}`;
   if (el._text !== text) { el._text = text; el.textContent = text; }
   el.style.display = 'block';
 }
 function callGunship() {
   if (!currentUser?.isAdmin) return;
   if (pilotedVehicle?.type === 'gunship') { exitVehicle(); return; }
-  if (!gameStarted || isDead) { showAnnouncement('🚁 NO HELICOPTER', 'Get into a match first', '#ff8866', 1800); return; }
+  if (!gameStarted || isDead) { showAnnouncement('NO HELICOPTER', 'Get into a match first', '#ff8866', 1800); return; }
   exitVehicle();
   const mesh = buildGunshipMesh(); scene.add(mesh);
   mesh.userData.body.visible = false;
@@ -60200,7 +60200,7 @@ function callGunship() {
     rotY: euler.y, hp: 1, maxHp: 1, pilotedBy: 'player', mapName: activeMapName,
     ammo: [GUNSHIP.ammo, GUNSHIP.ammo], gun: 0, acc: 0, trigger: false, rearmAt: 0, sentAt: 0 };
   shooting = false;
-  showAnnouncement('🚁 ATTACK HELICOPTER', isTouchUI() ? 'Hold FIRE for both guns · stick to fly · JUMP up · CROUCH down · EXIT to leave'
+  showAnnouncement('ATTACK HELICOPTER', isTouchUI() ? 'Hold FIRE for both guns · stick to fly · JUMP up · CROUCH down · EXIT to leave'
     : 'Hold click for both guns · WASD fly · Space up · Ctrl down · F exit', '#ffcc66', 3200);
 }
 function dismissGunship(v) {
@@ -60419,7 +60419,7 @@ function throwFlashbang(item){
 let uavUntil = 0; // recon overlay timer
 function activateUAV(item) {
   uavUntil = Date.now() + (item.uavDur || 10000);
-  showAnnouncement('🛰️ PREDATOR UAV', `${(item.uavDur || 10000)/1000}s · enemies revealed`, '#44ff66', 1800);
+  showAnnouncement('PREDATOR UAV', `${(item.uavDur || 10000)/1000}s · enemies revealed`, '#44ff66', 1800);
   // Create or show the overhead minimap-style overlay
   let mm = document.getElementById('uav-overlay');
   if (!mm) {
@@ -60510,7 +60510,7 @@ function warnTacNuke(x, z, delay, damage = 0, ownerId = myId) {
   const radius = SUPPORT_ITEMS.find(s => s.id === 'tac_nuke')?.nukeRadius || 25;
   const ring = groundRing(x, z, radius - .9, radius, .7);
   orbitalMarkers.push({ mesh: ring, x, z, fireAt: Date.now() + delay, damage, radius, nuke: true, ownerId });
-  showAnnouncement('☢️ TACTICAL NUKE INBOUND', `${delay/1000}s · get out of the red ring`, '#ff2200', 2200);
+  showAnnouncement('TACTICAL NUKE INBOUND', `${delay/1000}s · get out of the red ring`, '#ff2200', 2200);
   flashScreen('rgba(255,30,0,0.25)', 600);
 }
 // ☢️ It goes off. Inside the ring: dead, whatever is in the way. Everyone farther out: a dose of radiation and half a flashbang.
@@ -61297,7 +61297,7 @@ function updateRadiation(){
   if(mine&&!hud){hud=document.createElement('div');hud.id='radiation-status';
     hud.style.cssText='position:fixed;left:50%;bottom:128px;transform:translateX(-50%);color:#ccf882;font:600 13px monospace;text-shadow:0 1px 3px #000;pointer-events:none;z-index:100';
     document.body.appendChild(hud);}
-  if(hud){hud.hidden=!mine;if(mine)hud.textContent='\u2622 RADIATION '+mine.stacks+'/3 · '+mine.stacks*window.PVP_RADIATION.dps+' HP/s';}
+  if(hud){hud.hidden=!mine;if(mine)hud.textContent='RADIATION '+mine.stacks+'/3 · '+mine.stacks*window.PVP_RADIATION.dps+' HP/s';}
 }
 
 function triggerPaintExplosion(pos, b) {
@@ -61482,7 +61482,7 @@ function updateWeaponHUD() {
     document.getElementById('ammo-gun').textContent = item.name;
     if (item.recharge) {
       const left=Math.max(0,(supportRechargeUntil[item.id] || 0)-Date.now());
-      document.getElementById('ammo-count').textContent=medkitHealChannel?'HEALING':left?Math.ceil(left/1000)+'s':'READY';
+      document.getElementById('ammo-count').textContent=medkitHealChannel?'HEALING':left?Math.ceil(left/1000)+'s':'READY TO USE';
       document.getElementById('ammo-reserve').textContent=left?'RECHARGING':'REUSABLE';
       return;
     }
@@ -62699,7 +62699,7 @@ socket.on('towerSkinUnlocked', data => {
   if (!currentUser || !data) return;
   if (Array.isArray(data.skinInventory)) currentUser.skinInventory = data.skinInventory;
   if (data.isNew && skinIsLive(data.skinId)) {
-    pushFeedLine('🧟 ZOMBIE TOWER ESCAPED — new skin unlocked', 'Equip it in the weapon skins panel', '#9fd07a', false);
+    pushFeedLine('ZOMBIE TOWER ESCAPED — new skin unlocked', 'Equip it in the weapon skins panel', '#9fd07a', false);
     try { playEquipSound('fireup'); } catch (e) {}
   }
 });
@@ -62708,7 +62708,7 @@ socket.on('ffaLegendUnlocked', data => {
   if (data) { currentUser.ffaDamage = data.ffaDamage; currentUser.ffaWins = data.ffaWins; }
   currentUser.ffaLegend = true;
   refreshLegendSkins();
-  pushFeedLine('🔥 FFA LEGEND UNLOCKED — the Legend skins are yours', '', '#ff5a2a', false);
+  pushFeedLine('FFA LEGEND UNLOCKED — the Legend skins are yours', '', '#ff5a2a', false);
   playEquipSound('fireup');
 });
 
@@ -64067,7 +64067,7 @@ function applyBlastImpulse(pos, opts = {}) {
       }
     }
   }
-  if (surfed) pushFeedLine('🌊 BLAST SURF', '', '#7fe8ff', false);
+  if (surfed) pushFeedLine('BLAST SURF', '', '#7fe8ff', false);
   _extVel.x += px;
   _extVel.z += pz;
   const hz = Math.hypot(_extVel.x, _extVel.z);
@@ -65519,7 +65519,7 @@ function diceRender() {
   hud.style.borderColor = color;
   const info = diceInfo(heldId);
   hud.querySelector('.dh-weapon').textContent = me.rolling ? 'ROLLING…' : info ? `${info.item.name}${DICE_KIND_TAG[info.kind] || ''} · ${heldTier}` : 'EMPTY HANDS · ROLL THE DICE';
-  const key = isTouchUI() ? 'TAP 🎲' : 'G';
+  const key = isTouchUI() ? 'TAP THE DIE' : 'G';
   const sub = hud.querySelector('.dh-sub');
   const note = d.note && d.note.until > Date.now() ? d.note.text : '';
   const why = diceRollBlock('me');
@@ -65576,7 +65576,7 @@ function diceRollFor(who, done) {
       if (who === 'me') {
         s.kind = rngRollIn(res.weaponId, d.kit, res.tier);
         diceSound(res.tier);
-        showAnnouncement(`🎲 ${res.v} · ${res.tier} TIER`, diceName(res.weaponId) + (DICE_KIND_TAG[s.kind] || ''), DICE_TIER_COLOR[res.tier], 1100);
+        showAnnouncement(`${res.v} · ${res.tier} TIER`, diceName(res.weaponId) + (DICE_KIND_TAG[s.kind] || ''), DICE_TIER_COLOR[res.tier], 1100);
       } else diceEquipBot(res.weaponId);
       if (done) done();
     }
@@ -65615,7 +65615,7 @@ function diceStartRound() {
   clearInterval(d._ui);
   d._ui = setInterval(() => { if (!match || !match.dice || match.over) { clearInterval(d._ui); diceRender(); return; } diceRender(); }, 300);
   diceRender();
-  showAnnouncement(`🎲 ROUND ${d.round}`, `First to ${DICE_GOAL} · roll the dice (${isTouchUI() ? '🎲 button' : 'G'}) for a weapon, and again for a second one`, '#ffffff', 1900);
+  showAnnouncement(`ROUND ${d.round}`, `First to ${DICE_GOAL} · roll the dice (${isTouchUI() ? 'the die' : 'G'}) for a weapon, and again for a second one`, '#ffffff', 1900);
   const go = () => {
     if (!match || match.over || d !== match.dice) return;
     match.roundActive = true; countdownActive = false;
@@ -65664,9 +65664,9 @@ function diceOnKill(targetId, killerId) {
   if (meWon) d.score.me++; else d.score.bot++;
   match.ffaKills[myId] = d.score.me;
   updateMatchHUD();
-  if (d.score.me >= DICE_GOAL) { endMatch('ally', `🎲 DICE DUEL WON · ${d.score.me}–${d.score.bot}`); return; }
-  if (d.score.bot >= DICE_GOAL) { endMatch('enemy', `🎲 THE DICE TURNED · ${d.score.me}–${d.score.bot}`); return; }
-  showAnnouncement(meWon ? '🎲 ROUND WON' : '🎲 ROUND LOST', `${d.score.me} – ${d.score.bot} · first to ${DICE_GOAL}`, meWon ? '#4cff4c' : '#ff5555', 1800);
+  if (d.score.me >= DICE_GOAL) { endMatch('ally', `DICE DUEL WON · ${d.score.me}–${d.score.bot}`); return; }
+  if (d.score.bot >= DICE_GOAL) { endMatch('enemy', `THE DICE TURNED · ${d.score.me}–${d.score.bot}`); return; }
+  showAnnouncement(meWon ? 'ROUND WON' : 'ROUND LOST', `${d.score.me} – ${d.score.bot} · first to ${DICE_GOAL}`, meWon ? '#4cff4c' : '#ff5555', 1800);
   d._nextT = setTimeout(diceNextRound, 2200);
 }
 function diceNextRound() {
@@ -65742,7 +65742,7 @@ function rouletteShuffle() {
   const mine = pick(list);
   R.id = mine;
   const k = rngRollIn(mine, R.kit, null);   // into your second slot, then over the one you are not holding
-  showAnnouncement('🔄 NEW ITEMS', `You: ${diceName(mine)}${DICE_KIND_TAG[k] || ''}`, '#66ddff', 2000);
+  showAnnouncement('NEW ITEMS', `You: ${diceName(mine)}${DICE_KIND_TAG[k] || ''}`, '#66ddff', 2000);
   playSoundEvent('hitmarker', { volume: 0.9, minGap: 0, tier: 'blue' });
 }
 
@@ -65911,7 +65911,7 @@ function startMatchRound() {
 // Matched on the English text, which is what callers pass before i18n translates it.
 // NB: plain 'ELIMINATED' is the banner for a kill YOU made — that stays a feed line.
 // '💀 ELIMINATED' is you being knocked out of the match, which is a moment.
-const MOMENT_RE = /^(MATCH START|🛡️ JUGGERNAUT|ROUND |🏁 ROUND|ROUND WIN|ROUND LOST|VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|⚔️ TIEBREAKER|WAVE |FINAL WAVE|👑 KING OF THE HILL|GET READY|GO!)/;
+const MOMENT_RE = /^(MATCH START|JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|KING OF THE HILL|GET READY|GO!)/;
 function showAnnouncement(text, sub, color, duration) {
   const big = MOMENT_RE.test(String(text || ''));
   pushFeedLine(text, sub, color, big);
@@ -66797,7 +66797,7 @@ function bossBarUi() {
   const B = match && match.boss; if (!B) return;
   const U = juggBossUi(), bot = B.bot, max = bot.maxHp, hp = Math.max(0, Math.min(max, bot.hp));
   U.root.style.display = bot.dead ? 'none' : 'block';
-  const label = `${B.def.icon} ${B.def.name} · PHASE ${B.phase}${B.shield ? ' · 🛡 DEFLECTING' : ''}`;
+  const label = `${B.def.name} · PHASE ${B.phase}${B.shield ? ' · DEFLECTING' : ''}`;
   if (U.name.textContent !== label) U.name.textContent = label;
   const pct = (hp / max * 100).toFixed(2) + '%';
   U.fill.style.width = pct; U.ghost.style.width = pct;
@@ -67346,7 +67346,7 @@ function updateLastStand(dt) {
     if (now >= L.nextWaveAt) {
       L.wave++; L.phase = 'fight'; L.toSpawn = lsWaveSize(L.wave); L.waveStartedAt = now; L.nextSpawnAt = now; match.zombie.wave = L.wave;
       if (L.wave > L.best) { L.best = L.wave; try { localStorage.setItem('pvp_laststand_best', String(L.best)); } catch (e) {} }
-      showAnnouncement(`🧟 WAVE ${L.wave}`, `${L.toSpawn} zombies · ${Math.round(zombieHpFor(L.wave))} HP each`, '#66dd66', 2200);
+      showAnnouncement(`WAVE ${L.wave}`, `${L.toSpawn} zombies · ${Math.round(zombieHpFor(L.wave))} HP each`, '#66dd66', 2200);
       playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'orange' });
     }
     updateMatchHUD();
@@ -67565,7 +67565,7 @@ function updateMatchTimer(dt) {
 function startTiebreaker() {
   if (match.tiebreaker != null) return;
   match.tiebreaker = false;
-  showAnnouncement('⚔️ TIEBREAKER', 'No respawn · whoever dies first loses', '#ffd700', 3200);
+  showAnnouncement('TIEBREAKER', 'No respawn · whoever dies first loses', '#ffd700', 3200);
   inMatch(3300, () => {
     // You against the best of them, both on full health; the others leave the field.
     const score = b => match.ffaKills[b.id] || match.gunTier[b.id] || matchScore[b.id] || 0;
@@ -68262,7 +68262,7 @@ function updateJuggBoss() {
   const max = match.cfg.juggHp, hp = Math.min(max, juggHpOf(J.id));
   U.root.style.display = 'block';
   const nm = J.id === myId ? 'YOU' : ((players[J.id] && players[J.id].name) || 'JUGGERNAUT');
-  const label = `🛡️ JUGGERNAUT · ${nm}`;
+  const label = `JUGGERNAUT · ${nm}`;
   if (U.name.textContent !== label) U.name.textContent = label;
   const pct = (hp / max * 100).toFixed(2) + '%';
   U.fill.style.width = pct; U.ghost.style.width = pct;
@@ -68333,7 +68333,7 @@ function juggStartRound() {
   requestPointerLockSafe();
   const who = human ? 'YOU' : ((players[J.id] && players[J.id].name) || 'A bot');
   showAnnouncement(`ROUND ${J.round}`, `First to ${cfg.winsNeeded} round wins`, '#ffffff', 2400);
-  showAnnouncement('🛡️ JUGGERNAUT', human ? `YOU are the juggernaut · ${cfg.juggHp.toLocaleString('en-US')} HP, twice the size · ten hunters are coming` : `${who} is the juggernaut · bring him down`, '#ff2222', 3200);
+  showAnnouncement('JUGGERNAUT', human ? `YOU are the juggernaut · ${cfg.juggHp.toLocaleString('en-US')} HP, twice the size · ten hunters are coming` : `${who} is the juggernaut · bring him down`, '#ff2222', 3200);
   updateMatchHUD(); updateJuggBoss();
 }
 function juggCheckRound() {
@@ -74579,7 +74579,7 @@ function adminAction(act) {
         const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
         emitHit(bot.id, `admin_kill_${Date.now()}_${bot.id}`, 'tac_nuke', hp);
       }
-      showAnnouncement('🏁 ROUND WON', 'All enemies eliminated', '#ffcc44', 1500);
+      showAnnouncement('ROUND WON', 'All enemies eliminated', '#ffcc44', 1500);
       break;
     }
     case 'mapBuilder': {

@@ -29,7 +29,7 @@ window.PVP_SQUAD = (() => {
     const mates = [...of].filter(([id, n]) => n === 0 && id !== myId);
     const up = mates.filter(([id]) => !gameBots.find(b => b.id === id)?.dead).length + (isDead ? 0 : 1);
     document.getElementById('match-left').textContent = `SQUAD ${up}/${match.cfg.squad} UP`;
-    document.getElementById('match-center').textContent = '👑 SQUAD KING OF THE HILL';
+    document.getElementById('match-center').textContent = 'SQUAD KING OF THE HILL';
     document.getElementById('match-right').textContent = `${squadsLeft()} SQUADS LEFT`;
   };
 
@@ -122,7 +122,7 @@ window.PVP_SQUAD = (() => {
     if (!match.roundActive) return;
     if (!announced) {
       announced = true;
-      showAnnouncement('👑 SQUAD KING OF THE HILL', `${match.cfg.squads} squads of ${match.cfg.squad} · a wiped squad is out`, '#ffaa44', 3200);
+      showAnnouncement('SQUAD KING OF THE HILL', `${match.cfg.squads} squads of ${match.cfg.squad} · a wiped squad is out`, '#ffaa44', 3200);
       updateMatchHUD();
     }
     const now = Date.now();
@@ -139,7 +139,7 @@ window.PVP_SQUAD = (() => {
       if (!s.up) {   // wiped: out for good
         for (const f of s.ids) { match.lives[f.id] = 0; due.delete(f.id); }
         changed = true;
-        if (n === 0) { setHud(''); endMatch('enemy', '💀 YOUR SQUAD WAS WIPED'); return; }
+        if (n === 0) { setHud(''); endMatch('enemy', 'YOUR SQUAD WAS WIPED'); return; }
         continue;
       }
       for (const f of s.ids) {
@@ -159,9 +159,9 @@ window.PVP_SQUAD = (() => {
       }
     }
     if (changed) updateMatchHUD();
-    if (squadsLeft() === 1 && match.lives[myId] > 0) { setHud(''); endMatch('ally', '👑 LAST SQUAD STANDING!'); return; }
+    if (squadsLeft() === 1 && match.lives[myId] > 0) { setHud(''); endMatch('ally', 'LAST SQUAD STANDING!'); return; }
     if (isDead && due.has(myId) && now - diedAt > 1500 && !spectatorState) { enterSpectator(); releasePointer(); }
-    setHud(isDead && due.has(myId) ? `BACK IN ${Math.max(1, Math.ceil((due.get(myId) - now) / 1000))}\nif your squad survives` : '');
+    setHud(isDead && due.has(myId) ? I18N.t('Back in {n} s', { n: Math.max(1, Math.ceil((due.get(myId) - now) / 1000)) }) + '\n' + I18N.t('if your squad survives') : '');
   }
   setInterval(tick, 200);
 
