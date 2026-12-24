@@ -51984,7 +51984,7 @@ function syncLobbyStats(on) {
 let _edgeWarnEl = null;
 function syncEdgeWarning() {
   let near = false;
-  if (MAP_BOT_BOUNDS[activeMapName] && gameStarted && !inLobby && !isDead) {
+  if (MAP_BOT_BOUNDS[activeMapName] && gameStarted && !inLobby && !isDead && !match?.zombie?.story) {
     const b = MAP_BOUNDS[activeMapName];
     near = Math.min(b.halfX - Math.abs(camera.position.x), b.halfZ - Math.abs(camera.position.z)) < 7;
   }
@@ -58324,11 +58324,9 @@ socket.on('playerDied', data => {
   const _alreadyDead = gameBots.find(b => b.id === data.targetId)?.dead;
   if (data.killerId===myId && !_alreadyDead) { const killWeapon = data.weapon || currentEquippedId(); myKills++; creditWeaponKill(killWeapon); saveKillReplay(data.targetId, killWeapon); const kc=document.getElementById('kill-count'); if(kc) kc.textContent=`Kills: ${myKills}`; }
   // Our own death, already played out here (a bot, a hazard — tellServerIDied, #48): the
-  // server's echo only has to count it, not run the death screens a second time.
+  // server's echo must not run the death screens a second time.
   const echoOfMine = data.targetId === myId && isDead && (match?.type === 'br' || performance.now() - _localDeathAt < 4000);
-  if (echoOfMine && match && !match.over) match.deaths++;
   if (data.targetId===myId && !echoOfMine) {
-    if (match && !match.over) match.deaths++;
     isDead=true; lowerSights(); targetFOV=baseFOV(); shooting=false;
     reloading=false;
     // Clear lingering buffs so bots resume normal AI
@@ -58354,6 +58352,7 @@ socket.on('playerDied', data => {
 });
 socket.on('playerRespawned', p => {
   p = fromWire(p);
+  _diedAt.delete(p.id);   // (alive again: the next death counts, however soon)
   _radLocal.delete(p.id);
   const exposure=_radVisual.get(p.id);if(exposure)exposure.until=0;
   if (p.autoRespawn && match?.type === 'campaign' && resolveBot(p.id)?.campaignActor) return;
@@ -60902,7 +60901,7 @@ function initMatch() {
     stats: newMatchStats(),                // shots, hits, headshots, damage, kills, per weapon
   };
   window.PVP_SUSHI?.matchStart(match);
-  _barSaid = {};
+  _barSaid = {}; _diedAt.clear();
   modeRules().init?.();
 }
 
@@ -60970,6 +60969,7 @@ function runCountdown(seconds, onDone) {
       return;
     }
     overlay.style.display = 'flex';
+    if (remaining === seconds) showMatchIntroCard();      // where, and who with: something to read while it counts
 
     // Re-trigger CSS pop animation by replacing the node each tick
     const parent = document.getElementById('countdown-number').parentNode;
@@ -61021,7 +61021,6 @@ function startMatchRound() {
     // where nobody has time to read it. It now shows on the screens where you are
     // waiting anyway — loadout, waiting, end (#29, showFunFact).
   };
-  showMatchIntroCard();
   runCountdown(liveLoadoutAllowed()?3:5, doStart);
 }
 
@@ -61030,7 +61029,7 @@ function startMatchRound() {
 // Matched on the English text, which is what callers pass before i18n translates it.
 // NB: plain 'ELIMINATED' is the banner for a kill YOU made — that stays a feed line.
 // '💀 ELIMINATED' is you being knocked out of the match, which is a moment.
-const MOMENT_RE = /^(MATCH START|JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|KING OF THE HILL|GET READY|GO!)/;
+const MOMENT_RE = /^(JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|GET READY|GO!)/;      // (a match that begins has its own big GO! already)
 const plainWords = s => String(s ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s+/u, '');     // no picture of an emoji in front
 function showAnnouncement(text, sub, color, duration) {
   const big = MOMENT_RE.test(String(text || '')); text = plainWords(text);
@@ -61709,11 +61708,11 @@ function polishCountdownGo(overlay, generation) {
   setTimeout(() => { if (countdownGeneration === generation) overlay.style.display = 'none'; }, 700);
 }
 
-// A death can reach us twice: played out here, and then the server's echo of it. Twice would be two kills. (Nobody is back before 3 s.)
+// A death can reach us twice: played out here, then as the server's echo of it. Once is a death; twice would be two kills.
 const _diedAt = new Map();
 function diedJustNow(id) {
   const now = performance.now(), before = _diedAt.get(id);
-  if (now - before < 2500) return true;
+  if (before !== undefined && now - before < 2500) return true;
   _diedAt.set(id, now); return false;
 }
 function onEntityDied(targetId, killerId) {
@@ -61728,7 +61727,7 @@ function onEntityDied(targetId, killerId) {
     confirmKill(targetId, players[targetId]?.name || resolveBot(targetId)?.name);
     contractsOnKill(targetId);
   }
-  if (targetId === myId) contractsOnDeath();
+  if (targetId === myId) { match.deaths++; contractsOnDeath(); }
   if (killerId && killerId !== targetId) matchScore[killerId] = (matchScore[killerId] || 0) + 1;
   if (targetId) matchDeaths[targetId] = (matchDeaths[targetId] || 0) + 1;
   if (match.tiebreaker) {
@@ -61741,16 +61740,8 @@ function onEntityDied(targetId, killerId) {
 }
 
 // ── Frontlines mode ───────────────────────────────────────────────────────
-// 5 sectors along Z: [-40,-24], [-24,-8], [-8,+8], [+8,+24], [+24,+40]
 // frontlineState.z tracks the current battle-line position (-38…+38).
 // Ally kills push it negative (toward enemy base); enemy kills push it positive.
-const FL_SECTORS = [
-  { minZ: -40, maxZ: -24 },
-  { minZ: -24, maxZ:  -8 },
-  { minZ:  -8, maxZ:   8 },
-  { minZ:   8, maxZ:  24 },
-  { minZ:  24, maxZ:  40 },
-];
 const FL_WIN  = -36;  // ally wins when frontlineZ <= this
 const FL_LOSE =  36;  // enemy wins when frontlineZ >= this
 const FL_PUSH =  2.5; // units per kill
@@ -61763,46 +61754,18 @@ MODE_RULES.frontlines = {
   start() { showAnnouncement('FRONTLINES', 'Push the battle line to their base!', '#4cff4c', 2800); },
   kill: (id, killer) => onFrontlinesKill(id, killer),
   clean() { document.getElementById('frontline-hud').style.display = 'none'; },
-  bar() {
-    const theirs = Math.round((frontlineState.z + 38) / 76 * 100);      // how much of the field each side holds
-    return ['ALLY', `${100 - theirs} : ${theirs}`, 'ENEMY'];
-  },
+  bar: () => [`ALLY ${flOurs()}%`, modeName(), `${100 - flOurs()}% ENEMY`],
   score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
 };
 
 function initFrontlines() {
   frontlineState = { z: 0 };
-  const hud = document.getElementById('frontline-hud');
-  if (hud) hud.style.display = 'flex';
+  document.getElementById('frontline-hud').style.display = 'block';
   updateFrontlineHUD();
 }
 
-function updateFrontlineHUD() {
-  const hud = document.getElementById('frontline-hud');
-  if (!hud || !frontlineState) return;
-  const sectors = hud.querySelectorAll('.frontline-sector');
-  FL_SECTORS.forEach((s, i) => {
-    const el = sectors[i];
-    if (!el) return;
-    if (frontlineState.z <= s.minZ) {
-      // Fully ally-owned
-      el.style.background = 'rgba(0,180,80,0.55)';
-      el.style.borderColor = '#00cc55';
-      el.textContent = '';
-    } else if (frontlineState.z >= s.maxZ) {
-      // Fully enemy-owned
-      el.style.background = 'rgba(200,40,40,0.55)';
-      el.style.borderColor = '#cc3333';
-      el.textContent = '';
-    } else {
-      // Contested sector — show the frontline here
-      const pct = ((frontlineState.z - s.minZ) / (s.maxZ - s.minZ) * 100).toFixed(0);
-      el.style.background = `linear-gradient(to left, rgba(0,180,80,0.55) ${100-pct}%, rgba(200,40,40,0.55) ${100-pct}%)`;
-      el.style.borderColor = '#ffffff';
-      el.textContent = '';
-    }
-  });
-}
+const flOurs = () => Math.max(0, Math.min(100, Math.round((FL_LOSE - frontlineState.z) / (FL_LOSE - FL_WIN) * 100)));      // how much of the ground is ours, in %: 100 wins
+function updateFrontlineHUD() { document.getElementById('frontline-hud').style.setProperty('--ours', flOurs() + '%'); }
 
 function onFrontlinesKill(targetId) {
   const F = frontlineState; if (!F || F.done) return;
@@ -62512,7 +62475,6 @@ MODE_RULES.dday = {
   clean() {
     for (const g of ddayGrenades) scene.remove(g.mesh);
     ddayGrenades.length = 0;
-    document.getElementById('dday-hud').style.display = 'none';
   },
   bar() {
     const D = ddayState, left = ddayTroopsUp(), coming = DDAY_WAVES.slice(D.wavesSent).reduce((a, n) => a + n, 0);
@@ -62525,7 +62487,6 @@ function initDDay() {
   ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0 };
   activateMap('battlefield');
   for (const bot of gameBots) if (bot.team === 'ally') { bot.state = 'turret'; bot.weaponId = 'mg42'; }
-  document.getElementById('dday-hud').style.display = 'flex';
   updateMatchHUD();
 }
 

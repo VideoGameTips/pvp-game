@@ -96,12 +96,12 @@ function gunGameStep(id) {
   }
 }
 
-// ── Infection: one of them is a zombie with a knife; whoever it gets is one too. You lose when it is your turn ──────
+// ── Infection: one of them is a zombie with a knife; whoever it gets is one too. Beat them all or outlast the clock ──────
 MODE_RULES.infect = { ...PARTY,
   start() {
     const first = gameBots[Math.floor(Math.random() * gameBots.length)];
     if (first) infect(first);
-    showAnnouncement('INFECTION', 'One hit and you are one of them · the last human wins', '#44ff44', 3000);
+    showAnnouncement('INFECTION', 'One hit and you turn · beat all the zombies, or hold out until time is up', '#44ff44', 3000);
   },
   kill(id, killer) {
     if (match.infectedIds[killer]) {
@@ -111,7 +111,7 @@ MODE_RULES.infect = { ...PARTY,
       showAnnouncement('INFECTED', `${players[id]?.name || 'Someone'} turned!`, '#44ff44', 1600);
     }
     const up = gameBots.filter(b => !b.dead);
-    if (up.every(b => match.infectedIds[b.id]) && !isDead) { endMatch('enemy', 'You were the last human'); return; }
+    if (up.every(b => match.infectedIds[b.id]) && !isDead) { endMatch('enemy', 'Everybody else has turned: the zombies win'); return; }
     if (up.every(b => !match.infectedIds[b.id])) { endMatch('ally', 'All the zombies are gone'); return; }
     partyBotBack(id);
     updateMatchHUD();
