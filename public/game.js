@@ -46490,7 +46490,17 @@ document.addEventListener('keyup', e => {
     setADS(false);
   }
 });
-window.addEventListener('blur', () => { keys.KeyE = false; keys.KeyG = false; _touchAbilityDown = false; releaseHeldAbility(); releaseFragCook(true); if (_bowShot?.hold && !_bowShot.loosedAt) { shooting = false; endBowDraw(); } });   // a key that comes up while the window is not looking never says so
+// A key or button that comes up while the window is not looking never says so: leaving lets go of all of them. (You used to come back
+// to find yourself still running, still firing.)
+function letGoOfEverything() {
+  for (const code in keys) keys[code] = false;
+  shooting = false; crossbowCharging = false; _touchAbilityDown = false; minigunBraceHeld = false;
+  resetMinigunSpool(); releaseHeldAbility(); releaseFragCook(true);
+  if (_bowShot?.hold && !_bowShot.loosedAt) endBowDraw();
+  if (isADS && GAMEPLAY_SETTINGS.adsMode === 'hold') setADS(false);
+}
+window.addEventListener('blur', letGoOfEverything);
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGoOfEverything(); });
 document.addEventListener('mousedown', e => {
   if(liveLoadoutOpen())return;
   if (SOCIAL_VIEW.mode) {
@@ -48060,7 +48070,7 @@ function switchWeapon(idx) {
   ammo    = weaponAmmo[idx].ammo;
   reserve = weaponAmmo[idx].reserve;
   syncHeldAmmoModelForIndex(idx);
-  if (isADS) { isADS=false; targetFOV=baseFOV(); setWeaponADSPos(false); }
+  lowerSights();
   updateAmmoHUD();
   updateWeaponHUD();
 }
@@ -48235,7 +48245,7 @@ function resetCombatResources() {
   const harpoonIdx=WEAPONS.findIndex(w=>w.id==='harpoon_gun');
   weaponAmmo[harpoonIdx]={ammo:WEAPONS[harpoonIdx].mag,reserve:0};
   supportUses[selectedSupportIdx] = isObby ? 0 : SUPPORT_ITEMS[selectedSupportIdx].uses;
-  reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
+  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   minigunBraceHeld = false; resetMinigunSpool();
   chainGunSpin = 0; chainGunLastShotAt = 0;
@@ -48262,7 +48272,7 @@ function applyM4TowerKit() {
   weaponAmmo[selectedPrimaryIdx] = { ammo: 250, reserve: 250 };
   weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
   supportUses[selectedSupportIdx] = SUPPORT_ITEMS[selectedSupportIdx]?.uses || 2;
-  reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
+  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
   activeSlot = 'primary';
   hideHeldModels();
   currentWeaponIdx = selectedPrimaryIdx;
@@ -48284,7 +48294,7 @@ function applyObbyKit() {
   weaponAmmo[selectedPrimaryIdx] = { ammo: 0, reserve: 0 };
   weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
   supportUses[selectedSupportIdx] = 0;
-  reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
+  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
   activeSlot = 'melee';
   hideHeldModels();
   currentWeaponIdx = selectedPrimaryIdx;
@@ -48525,7 +48535,7 @@ function equipActiveSlot() {
   cancelReload();   // the number keys land here; a reload never follows you across
   // Hide all guns, melee, support first
   hideHeldModels();
-  if (isADS) { isADS = false; targetFOV = baseFOV(); setWeaponADSPos(false); }
+  lowerSights();
 
   if (!_kitHeld) {
     // nothing in the hands: every model is already hidden
@@ -48807,6 +48817,13 @@ function syncScopeState(now = performance.now()) {
   if (on === _scopeOn && !(on && now - _scopeSentAt > 1000)) return;
   _scopeOn = on; _scopeSentAt = now;
   try { socket.emit('scopeState', { on }); } catch (e) {}
+}
+// The sights come down whatever is in your hands by now: the lens goes away, the crosshair is back.
+function lowerSights() {
+  if (!isADS) return;
+  isADS = false; targetFOV = baseFOV(); setWeaponADSPos(false); syncScopeState();
+  document.getElementById('scope-overlay').style.display = 'none';
+  document.getElementById('crosshair').style.display = 'block';
 }
 function setADS(on) {
   if (isDead || (on && inLobby)) return;
@@ -54097,8 +54114,8 @@ function tryShoot() {
     } else {
       // Auto-continue the burst: one tap or one auto-fire tick fires all N
       // shots on its own, whether or not the trigger is still held.
-      const burstIdx = currentWeaponIdx;
-      setTimeout(() => { if (currentWeaponIdx === burstIdx) { if (wStats.quietBurst) lastShot = 0; tryShoot(); } }, wStats.fireRate);   // (a committed burst: the rate gate must not eat its second bullet)
+      const burstIdx = currentWeaponIdx, burstSlot = activeSlot;
+      setTimeout(() => { if (currentWeaponIdx === burstIdx && activeSlot === burstSlot && !isDead) { if (wStats.quietBurst) lastShot = 0; tryShoot(); } }, wStats.fireRate);   // (a committed burst: the rate gate must not eat its second bullet)
     }
   } else if (heat && wStats.heatWindow) {
     heat.lastFireAt = now;
@@ -55714,10 +55731,10 @@ function cancelReload() {
   if (!reloading) return;
   _reloadToken++;                       // any timer still pending is now stale
   reloading = false;
+  const m = _reloadSt?.model || weaponModels[currentWeaponIdx];       // the gun being loaded, which may not be the one in hand by now
   if (_reloadSt) { clearTimeout(_reloadSt.timer); _reloadSt.done = true; _reloadSt = null; }
   const flash = document.getElementById('reload-flash');
   if (flash) flash.style.display = 'none';
-  const m = weaponModels[currentWeaponIdx];
   if (m) {resetDonutCoreReload(m);m._reloadStart = 0;}
 }
 
@@ -68575,7 +68592,7 @@ function killLocalOutOfBounds(killerId = null) {
   if (me) { me.hp = 0; me.dead = true; }
   updateHealthHUD(0);
   isDead = true;
-  isADS = false; targetFOV = baseFOV(); shooting = false; reloading = false;
+  lowerSights(); targetFOV = baseFOV(); shooting = false; reloading = false;
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   tellServerIDied(killerId, meta);
   playSoundEvent('air_launch', { volume: 1.0, minGap: 80 });
@@ -68737,7 +68754,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   if (me.hp <= 0 && !isDead) {
     isDead = true;
     tellServerIDied(botId, { weapon: weaponId, headshot: !selfInflicted && _botHitHead });
-    isADS = false; targetFOV = baseFOV(); shooting = false;
+    lowerSights(); targetFOV = baseFOV(); shooting = false;
     reloading = false;
     // Clear any active buffs so bots stop reacting to a dead player's lingering effects
     abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
@@ -69527,7 +69544,7 @@ socket.on('playerDied', data => {
   if (echoOfMine && match && !match.over) match.deaths++;
   if (data.targetId===myId && !echoOfMine) {
     if (match && !match.over) match.deaths++;
-    isDead=true; isADS=false; targetFOV=baseFOV(); shooting=false;
+    isDead=true; lowerSights(); targetFOV=baseFOV(); shooting=false;
     reloading=false;
     // Clear lingering buffs so bots resume normal AI
     abilityBuff=null; meleeAbilityBuff=null; pendingFanFire=null;
