@@ -29204,7 +29204,7 @@ function pushKillfeed(targetId, killerId) {
       el.title = label; el.setAttribute('aria-label', label);
     } };
     const weaponBit = (wid, mine) => {
-      wid = _KILLFEED_ICON_ALIAS[wid] || wid;
+      wid = _KILLFEED_ICON_ALIAS[wid] || hitBy(wid) || wid;      // (a shell's splash is the gun's)
       const url = weaponIconURL(wid, mine);
       if (url) icon(url, 'kf-icon', _itemName(wid));
       else part('kf-wpn', _itemName(wid) ? '[' + _itemName(wid) + ']' : '✖');
