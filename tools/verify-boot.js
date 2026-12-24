@@ -7368,7 +7368,7 @@ if (ok && process.argv.includes('--sheet12')) {
   const want = { vanguard: ['primary', 32, 30, 10, 3200, 1], sentinel: ['primary', 85, 12, 3, 5400, 1], enforcer: ['primary', 56, 20, 5, 4800, 1], warden: ['primary', 23, 100, 14, 6500, 1],
     longbow: ['primary', 165, 4, 0.65, 9500, 1], spectre: ['primary', 21, 32, 17, 4200, 1], outlaw: ['primary', 28, 2, 3, 5800, 10], breach: ['primary', 22, 6, 1.5, 3800, 12],
     guardian: ['secondary', 42, 17, 6, 850, 1], ironclad: ['secondary', 125, 5, 1.5, 5500, 1], sidewinder: ['secondary', 26, 18, 12, 2400, 1], phantom: ['secondary', 35, 12, 8, 1800, 1] };
-  global.__want = want; global.__src = src;
+  global.__want = want; global.__src = src + fs.readFileSync(path.join(__dirname, '..', 'public', 'looks-guns.js'), 'utf8');
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
     for (const [id, [slot, dmg, mag, rate, price, pellets]] of Object.entries(globalThis.__want)) {
