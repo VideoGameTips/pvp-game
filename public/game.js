@@ -47922,14 +47922,18 @@ function _equipStep(e, t) {
 // lift off and die out. Only what is in your hands is animated. Drawing one
 // flares the fire up with a whoomph -- including picking one from the skins
 // panel, which is the best way to see it.
-var _legendLit = new Set();
+var _legendLit = new Set(), _heldNow = [];
+// The models in your hands that have `part` (one list, filled again on every call: read it at once).
+function heldWith(part) {
+  _heldNow.length = 0;
+  const gun = weaponModels[currentWeaponIdx], melee = meleeModels[selectedMeleeIdx], support = supportModels[selectedSupportIdx];
+  if (gun?.visible && gun[part]) _heldNow.push(gun);
+  if (melee?.visible && melee[part]) _heldNow.push(melee);
+  if (support?.visible && support[part]) _heldNow.push(support);
+  return _heldNow;
+}
 function updateLegendFire(dt) {
-  const now = performance.now() / 1000;
-  const held = [];
-  const gm = weaponModels[currentWeaponIdx];
-  if (gm && gm.visible && gm._flames) held.push(gm);
-  const mm = selectedMeleeIdx != null && selectedMeleeIdx >= 0 ? meleeModels[selectedMeleeIdx] : null;
-  if (mm && mm.visible && mm._flames) held.push(mm);
+  const now = performance.now() / 1000, held = heldWith('_flames');
   for (const m of _legendLit) if (!held.includes(m)) _legendLit.delete(m);
   for (const m of held) {
     // While the weapon is still making its entrance the fire belongs to the
@@ -48021,14 +48025,7 @@ function updateSkinReloadFx() {
 // entrance, so an effect can wait until the weapon is whole.
 var _ambientHeld = new Set();
 function updateSkinAmbient(dt) {
-  const now = performance.now() / 1000;
-  const held = [];
-  const gm = weaponModels[currentWeaponIdx];
-  if (gm && gm.visible && gm._tick) held.push(gm);
-  const mm = selectedMeleeIdx != null && selectedMeleeIdx >= 0 ? meleeModels[selectedMeleeIdx] : null;
-  if (mm && mm.visible && mm._tick) held.push(mm);
-  const sm = selectedSupportIdx != null && selectedSupportIdx >= 0 ? supportModels[selectedSupportIdx] : null;
-  if (sm && sm.visible && sm._tick) held.push(sm);
+  const now = performance.now() / 1000, held = heldWith('_tick');
   for (const m of _ambientHeld) if (!held.includes(m)) { _ambientHeld.delete(m); if (m._calm) m._calm(); }
   for (const m of held) {
     _ambientHeld.add(m);
@@ -48676,9 +48673,10 @@ function _tellSprite({ color = 0xffffff, rot = 0, k = 1, am = 1, spin = 1, add =
 function _removeTell(fx) {
   for (const s of fx.sprites) { if (s.parent) s.parent.remove(s); if (s.material) s.material.dispose(); }
 }
-// Where somebody's weapon is, in the world: the gun in their hands, else a body's chest height.
+// Where somebody's weapon is, in the world: the gun in their hands, else a body's chest height. (One vector for every call: copy it to keep it.)
+const _tellSpot = new THREE.Vector3();
 function _tellAnchor(mesh) {
-  const v = new THREE.Vector3();
+  const v = _tellSpot;
   if (mesh && mesh._gun && mesh._gun.parent) { mesh._gun.updateWorldMatrix(true, false); mesh._gun.getWorldPosition(v); return v; }
   if (mesh) return v.copy(mesh.position).setY(mesh.position.y + 1.35);
   return null;
@@ -50023,24 +50021,23 @@ function renderTheater() {
 // 0 = no penalty (fast), 1 = -100% (frozen). Floor of 0.15 enforced.
 // Override per-weapon by adding `weight: 0.x` in the item definition.
 // Defaults are heuristic from type / damage / mag size:
+const FIXED_WEIGHTS = {                                         // set by hand
+  fists: 0.00, knife: 0.05, baguette: 0.02, screwdriver: 0.05,
+  minigun: 0.40, m134: 0.55, gau19: 0.50, mk44: 0.45,
+  barrett: 0.45, amr: 0.45, rpd: 0.30,
+  flamethrower: 0.35, mortar_rifle: 0.40, gravity_launcher: 0.35,
+  grenade_launcher: 0.30, sledge: 0.30, titan_hammer: 0.45, gravity_hammer: 0.30,
+  fire_axe: 0.20, combat_axe: 0.18, chainsaw: 0.25, lightsabre: 0.05,
+  riot_shield: 0.20, vampire_blade: 0.10, katana: 0.08, sabre: 0.06,
+  spear: 0.10, bat: 0.05, crowbar: 0.05, hatchet: 0.07, machete: 0.06,
+  shovel: 0.15, fire_poker: 0.06, meat_cleaver: 0.10,
+  void_harvester: 0.55, nebula_mortar: 0.50, storm_core: 0.40, prism_engine: 0.30,
+  pinball_launcher: 0.40, seismic_hammer: 0.45, harpoon_gun: 0.30,
+};
 function getDefaultWeaponWeight(item) {
   if (!item) return 0;
   const id = item.id;
-  // Fixed targets requested by design:
-  const FIXED = {
-    fists: 0.00, knife: 0.05, baguette: 0.02, screwdriver: 0.05,
-    minigun: 0.40, m134: 0.55, gau19: 0.50, mk44: 0.45,
-    barrett: 0.45, amr: 0.45, rpd: 0.30,
-    flamethrower: 0.35, mortar_rifle: 0.40, gravity_launcher: 0.35,
-    grenade_launcher: 0.30, sledge: 0.30, titan_hammer: 0.45, gravity_hammer: 0.30,
-    fire_axe: 0.20, combat_axe: 0.18, chainsaw: 0.25, lightsabre: 0.05,
-    riot_shield: 0.20, vampire_blade: 0.10, katana: 0.08, sabre: 0.06,
-    spear: 0.10, bat: 0.05, crowbar: 0.05, hatchet: 0.07, machete: 0.06,
-    shovel: 0.15, fire_poker: 0.06, meat_cleaver: 0.10,
-    void_harvester: 0.55, nebula_mortar: 0.50, storm_core: 0.40, prism_engine: 0.30,
-    pinball_launcher: 0.40, seismic_hammer: 0.45, harpoon_gun: 0.30,
-  };
-  if (FIXED[id] != null) return FIXED[id];
+  if (FIXED_WEIGHTS[id] != null) return FIXED_WEIGHTS[id];
   // Secondaries: light by default
   if (item.slot === 'secondary') return 0.05;
   // Melees: tiny default
@@ -50054,7 +50051,7 @@ function getDefaultWeaponWeight(item) {
   const raw = (dmg * mag) / 5000;
   return Math.max(0.05, Math.min(0.40, raw));
 }
-const dir = new THREE.Vector3();
+const dir = new THREE.Vector3(), moveFwd = new THREE.Vector3(), moveRight = new THREE.Vector3();
 const BOUNDS = 48;
 function getMapBounds() {
   const b = MAP_BOUNDS[activeMapName];
@@ -50209,8 +50206,8 @@ function updateMovement(dt, socialBlocked = false) {
   if (updateGrappleRide(dt)) return;
 
   // WASD movement
-  const fwd   = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
-  const right = new THREE.Vector3( Math.cos(euler.y), 0, -Math.sin(euler.y));
+  const fwd   = moveFwd.set(-Math.sin(euler.y), 0, -Math.cos(euler.y));
+  const right = moveRight.set(Math.cos(euler.y), 0, -Math.sin(euler.y));
   dir.set(0,0,0);
   if (keys['KeyW'] || joyDir.y < -0.15) dir.add(fwd);
   if (keys['KeyS'] || joyDir.y >  0.15) dir.sub(fwd);
@@ -50410,8 +50407,8 @@ function updateMovement(dt, socialBlocked = false) {
     playerVelocity.z += (vz - playerVelocity.z) * k;
   }
   // EXPERT: keep a rolling history of player positions for trajectory prediction
-  playerPosHistory.push({ x: camera.position.x, z: camera.position.z, t: Date.now() });
-  if (playerPosHistory.length > 8) playerPosHistory.shift();
+  const spot = playerPosHistory.length >= 8 ? playerPosHistory.shift() : {};
+  spot.x = camera.position.x; spot.z = camera.position.z; spot.t = Date.now(); playerPosHistory.push(spot);
   lastPlayerPos.copy(camera.position);
   const moveDist = SPEED * DEFAULT_MOVE_MULT * speedMult * joyMag * dt;
   if (!window._wallRun) moveWithWalls(dir, moveDist);                  // (a wall run moves you itself, along the wall)
@@ -50624,11 +50621,10 @@ function abilityCooldownFor(item, ab = equippedAbility(item) || item?.ability) {
   if (ab.hold) return 0;                                   // a held ability (the chainsaw's rev) lasts as long as the key does: nothing to wait for
   if (ab.comboCd) return ab.comboCd;                       // a combo: the full cooldown after the finishing blow
   if (item?.id === 'baguette') return 10000;
-  const isMelee = MELEE_ITEMS.some(m => m.id === item?.id);
   if (item?.id === 'chainsaw') return 10000;
   if (item?.id === 'katana') return ab.cd || 4000;
   if (item?.id === 'lightsabre') return 6200;
-  if (isMelee) return 1500;
+  if (MELEE_ITEMS.some(m => m.id === item?.id)) return 1500;
   if (item?.id === 'riftmaker') return ab.cd || 18000;
   if (item?.id === 'paintball') return ab.cd || 5000;
   if (item?.id === 'storm_bloom') return ab.cd || 15000;
@@ -51147,11 +51143,12 @@ function clearActionWind() {
   actionWind.points.length = 0; actionWind.model = null; actionWind.speed = 0; actionWind.broken = true;
   if (actionWind.canvas) actionWind.canvas.style.display = 'none';
 }
+const lessMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 function updateActionWind(dt) {
   if (!gameStarted || isDead || SOCIAL_VIEW.mode || match?.type === 'wave_dash' || pilotedVehicle?.vv) {
     clearActionWind(); return;
   }
-  const now = performance.now(), reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const now = performance.now(), reduced = lessMotion?.matches;
   const model = activeSlot === 'melee' ? meleeModels[selectedMeleeIdx] : null;
   const swinging = PLAYER_VIEW.mode === 'first' && model?.visible && (meleeDash || batCrowdCharge || meleeSlam || chainMaulSwing
     || (meleeSwingT < 1 && ['revup', 'spin'].includes(meleeAbilityBuff?.type)));
@@ -51174,7 +51171,7 @@ function updateActionWind(dt) {
       } else actionWind.broken = true;
     }
   } else actionWind.broken = true;
-  actionWind.points = actionWind.points.filter(p => now-p.t < 260).slice(-48);
+  while (actionWind.points.length && (now-actionWind.points[0].t >= 260 || actionWind.points.length > 48)) actionWind.points.shift();
   const speed = Math.hypot(playerVelocity.x, playerVelocity.z);
   const target = THREE.MathUtils.clamp((speed-Math.max(9,SPEED*DEFAULT_MOVE_MULT*1.25))/10,0,1);
   actionWind.speed += (target-actionWind.speed)*easeBy(10,dt);
@@ -51415,8 +51412,10 @@ function updateChainsawFuel(dt) {
       updateAbilityHUD();
     }
   }
+  if (!saw && !_fuelHud.shown) return;
   let row = document.getElementById('fuel-row');
-  if (!saw) { if (row && row.style.display !== 'none') row.style.display = 'none'; return; }
+  _fuelHud.shown = saw;
+  if (!saw) { if (row) row.style.display = 'none'; return; }
   const hud = document.getElementById('ability-hud');
   if (!row) {
     if (!hud) return;
@@ -52217,9 +52216,11 @@ function _nearestAbilityRayHit(origin, dir, range, radius = 0.65) {
   return best;
 }
 
+let _crossLocked = false;
 function syncGunslingerCrosshair() {
-  const cross = document.getElementById('crosshair');
-  if (cross) cross.classList.toggle('locked', !!gunslingerLockTargetId);
+  if (_crossLocked === !!gunslingerLockTargetId) return;
+  _crossLocked = !!gunslingerLockTargetId;
+  document.getElementById('crosshair')?.classList.toggle('locked', _crossLocked);
 }
 function updateGunslingerLock() {
   if (!(currentWeapon?.trickShot && activeSlot === 'secondary')) {
@@ -53747,102 +53748,57 @@ function flashAbilityName(name) {
   pushFeedLine('\u26a1 ' + String(name || '').toUpperCase(), '', '#c9a4ff', false);
 }
 
-// The [E] box only when there is something to press E for (#37); it used to sit there as "[E] —".
+// The [E] box, there only when there is something to press E for (#37). abilityBox() says what it should show: the name, what it does,
+// the key, how full the bar is (0..1) and its colour, and whether pressing would do anything; updateAbilityHUD runs every frame and
+// writes only what is different. (Writing the same words again each time had them laid out, and translated, again each time.)
+const _abilityBoxNow = {};
 function updateAbilityHUD() {
-  _updateAbilityHUD();
-  const box = document.getElementById('ability-hud'), name = document.getElementById('ability-name');
-  if (box && name) {
-    const want = name.textContent === '—' ? 'none' : '';
-    if (box.style.display !== want) box.style.display = want;
-  }
+  const want = abilityBox(), was = _abilityBoxNow, $ = id => document.getElementById(id);
+  if (!!want !== was.on) { was.on = !!want; const box = $('ability-hud'); if (box) box.style.display = want ? '' : 'none'; }
+  if (!want) return;
+  const { name, desc = '', key = '[E]', full = 1, ready = true, color = ready ? '#4caf50' : '#e74c3c' } = want;
+  if (was.name !== name) $('ability-name').textContent = was.name = name;
+  if (was.desc !== desc) $('ability-desc').textContent = was.desc = desc;
+  if (was.key !== key) $('ability-key-hint').textContent = was.key = key;
+  if (was.full !== full) { was.full = full; $('ability-cd-fill').style.width = full * 100 + '%'; }
+  if (was.color !== color) $('ability-cd-fill').style.background = was.color = color;
+  if (was.ready !== ready) { was.ready = ready; $('ability-key-hint').style.opacity = ready ? '1' : '0.4'; }
 }
-function _updateAbilityHUD() {
-  const nameEl = document.getElementById('ability-name');
-  const fillEl = document.getElementById('ability-cd-fill');
-  const descEl = document.getElementById('ability-desc');
-  const keyEl  = document.getElementById('ability-key-hint');
-  if (!nameEl || !fillEl) return;
-  if(activeSlot==='primary'&&currentWeapon?.id==='harpoon_gun'){
-    const ready=window.PVP_TETHER_WEAPONS?.latched;
-    nameEl.textContent='Reel';fillEl.style.width='100%';fillEl.style.background=ready?'#4caf50':'#555';
-    if(descEl)descEl.textContent='R winches the line all the way in: walls pull you right up to the bolt (jump lets go), enemies get dragged to you · Right-click recalls all bolts';
-    if(keyEl){keyEl.textContent='[R]';keyEl.style.opacity=ready?'1':'.4';}
-    return;
+function abilityBox() {
+  const grey = '#555', share = (part, whole) => Math.max(0, Math.min(1, part / whole));
+  const cooling = (item, ab) => { const cd = abilityCooldownFor(item, ab), full = cd <= 0 ? 1 : share(Date.now() - (abilityCDs[item.id] || 0), cd); return { name: ab.name, desc: ab.desc, full, ready: full >= 1 }; };
+  if (activeSlot === 'primary' && currentWeapon?.id === 'harpoon_gun') {
+    const ready = !!window.PVP_TETHER_WEAPONS?.latched;
+    return { name: 'Reel', desc: 'R winches the line all the way in: walls pull you right up to the bolt (jump lets go), enemies get dragged to you · Right-click recalls all bolts', key: '[R]', ready, color: ready ? undefined : grey };
   }
-  if(activeSlot==='primary'&&currentWeapon?.id==='hellfire'){
-    nameEl.textContent=`Hellfire Core · ${hellfireCores}/3`;fillEl.style.width=(hellfireCores/3*100)+'%';
-    fillEl.style.background=hellfireCores?'#ff7527':'#555';
-    if(descEl)descEl.textContent='Three cores per life · no cooldown';
-    if(keyEl)keyEl.textContent='[AIM / E]';return;
-  }
+  if (activeSlot === 'primary' && currentWeapon?.id === 'hellfire')
+    return { name: `Hellfire Core · ${hellfireCores}/3`, desc: 'Three cores per life · no cooldown', key: '[AIM / E]', full: hellfireCores / 3, color: hellfireCores ? '#ff7527' : grey };
   if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'satchel') {
-    const count = activeSatchels.filter(s => s.ownerId === myId).length;
-    nameEl.textContent = 'Detonate'; fillEl.style.width = '100%';
-    fillEl.style.background = count ? '#4caf50' : '#555';
-    if (keyEl) { keyEl.textContent = '[E]'; keyEl.style.opacity = count ? '1' : '0.4'; }
-    if (descEl) descEl.textContent = `${count} deployed`;
-    return;
+    let count = 0; for (const s of activeSatchels) if (s.ownerId === myId) count++;
+    return { name: 'Detonate', desc: `${count} deployed`, ready: count > 0, color: count ? undefined : grey };
   }
-
-  // Show melee ability when melee slot is active
   if (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
-    const item = equippedMeleeItem();
-    const ab = item?.ability;
-    if (!ab) { nameEl.textContent = '—'; fillEl.style.width = '100%'; fillEl.style.background='#555'; return; }
-    nameEl.textContent = ab.name;
-    if (descEl) descEl.textContent = ab.desc || '';
-    if (keyEl) { keyEl.textContent = '[E]'; keyEl.style.opacity = '1'; }
+    const item = equippedMeleeItem(), ab = item?.ability;
+    if (!ab) return null;
     if (ab.hold) {                                         // the chainsaw: hold the key, the saw revs; the fuel gauge is the row under this box
-      const on = !!meleeAbilityBuff?.hold;
-      nameEl.textContent = on ? ab.name + ' · REVVING' : ab.name;
-      fillEl.style.width = '100%'; fillEl.style.background = on ? '#ff9a2a' : (chainsawFuel > 0 ? '#4caf50' : '#555');
-      if (keyEl) { keyEl.textContent = '[HOLD E]'; keyEl.style.opacity = chainsawFuel > 0 ? '1' : '0.4'; }
-      return;
+      const on = !!meleeAbilityBuff?.hold, fuel = chainsawFuel > 0;
+      return { name: on ? ab.name + ' · REVVING' : ab.name, desc: ab.desc, key: '[HOLD E]', ready: fuel, color: on ? '#ff9a2a' : fuel ? undefined : grey };
     }
+    const box = cooling(item, ab);
     if (ab.type === 'melee_throw' && (item.baseId || item.id) === 'spear') {   // Throw Spear: the spears you have left
-      nameEl.textContent = `${ab.name} · ${spearsLeft}/${SPEAR_THROWS}`;
-      if (!spearsLeft) { if (descEl) descEl.textContent = 'No spears left this life'; fillEl.style.width = '100%'; fillEl.style.background = '#555'; if (keyEl) keyEl.style.opacity = '0.4'; return; }
+      box.name = `${ab.name} · ${spearsLeft}/${SPEAR_THROWS}`;
+      if (!spearsLeft) return { name: box.name, desc: 'No spears left this life', ready: false, color: grey };
     }
     if (ab.combo) {                                        // a combo: the pips of the chain, and the window left to press E again
-      const C = meleeCombo && meleeCombo.itemId === item.id ? meleeCombo : null, nowH = Date.now();
-      nameEl.textContent = `${ab.name}  ${ab.combo.map((s, i) => (C && i <= C.step) ? '●' : '○').join(' ')}`;
-      if (C && !C.final && nowH < C.windowUntil) {
-        if (descEl) descEl.textContent = `NEXT [E]: ${ab.combo[C.step + 1].name}`;
-        fillEl.style.width = (Math.max(0, Math.min(1, (C.windowUntil - nowH) / (ab.comboWindow || 1200))) * 100) + '%';
-        fillEl.style.background = '#ffcc33'; if (keyEl) keyEl.style.opacity = '1';
-        return;
-      }
+      const C = meleeCombo && meleeCombo.itemId === item.id ? meleeCombo : null, left = C ? C.windowUntil - Date.now() : 0;
+      box.name = `${ab.name}  ${ab.combo.map((s, i) => (C && i <= C.step) ? '●' : '○').join(' ')}`;
+      if (C && !C.final && left > 0) return { name: box.name, desc: `NEXT [E]: ${ab.combo[C.step + 1].name}`, full: share(left, ab.comboWindow || 1200), color: '#ffcc33' };
     }
-    const elapsed = Date.now() - (abilityCDs[item.id] || 0);
-    const cd = abilityCooldownFor(item, ab);
-    const pct = cd <= 0 ? 1 : Math.min(1, elapsed / cd);
-    fillEl.style.width = (pct * 100) + '%';
-    fillEl.style.background = pct >= 1 ? '#4caf50' : '#e74c3c';
-    if (keyEl) keyEl.style.opacity = pct >= 1 ? '1' : '0.4';
-    return;
+    return box;
   }
-
-  // Default: show gun weapon ability
-  const w = currentWeapon;
-  const _hudAb = equippedAbility(w);
-  if (!_hudAb) { nameEl.textContent = '—'; fillEl.style.width = '100%'; fillEl.style.background='#555'; if (keyEl) keyEl.textContent='[E]'; if (descEl) descEl.textContent=''; return; }
-  if (_hudAb.type === 'charge') {
-    nameEl.textContent = _hudAb.name;
-    if (descEl) descEl.textContent = _hudAb.desc || '';
-    fillEl.style.width = '100%';
-    fillEl.style.background = '#4caf50';
-    if (keyEl) { keyEl.textContent = '[HOLD]'; keyEl.style.opacity = '1'; }
-    return;
-  }
-  nameEl.textContent = _hudAb.name;
-  if (descEl) descEl.textContent = _hudAb.desc || '';
-  if (keyEl) keyEl.textContent = '[E]';
-  const elapsed = Date.now() - (abilityCDs[w.id] || 0);
-  const cd = abilityCooldownFor(w, _hudAb);
-  const pct = cd <= 0 ? 1 : Math.min(1, elapsed / cd);
-  fillEl.style.width = (pct * 100) + '%';
-  fillEl.style.background = pct >= 1 ? '#4caf50' : '#e74c3c';
-  if (keyEl) keyEl.style.opacity = pct >= 1 ? '1' : '0.4';
+  const ab = equippedAbility(currentWeapon);
+  if (!ab) return null;
+  return ab.type === 'charge' ? { name: ab.name, desc: ab.desc, key: '[HOLD]' } : cooling(currentWeapon, ab);
 }
 
 function startCycleBurst(wStats) {
@@ -55850,14 +55806,8 @@ function updateMapGimmicks(dt) {
 function playerOnIce() {
   const g = activeMapGimmicks;
   if (!g) return false;
-  const slicks = [];
-  if (g.iceZones && g.iceZones.length) slicks.push(...g.iceZones);
-  if (g.oilZones && g.oilZones.length) slicks.push(...g.oilZones);
-  for (const z of slicks) {
-    const dx = camera.position.x - z.x, dz = camera.position.z - z.z;
-    if (dx*dx + dz*dz < z.r * z.r && (z.yMax==null || playerFeetY()<z.yMax)) return true;
-  }
-  return false;
+  const on = z => Math.hypot(camera.position.x - z.x, camera.position.z - z.z) < z.r && (z.yMax == null || playerFeetY() < z.yMax);
+  return !!(g.iceZones?.some(on) || g.oilZones?.some(on));
 }
 
 // ── 🤚 View hands ────────────────────────────────────────────────────────────
@@ -56262,12 +56212,11 @@ function updateGunMech(model, id, tR, evs, durMs) {
   const idx = weaponModels.indexOf(model);
   const ammo = idx >= 0 && weaponAmmo[idx] ? weaponAmmo[idx].ammo : 1;
   const magSize = idx >= 0 ? WEAPONS[idx].mag : 1;
-  const beat = (kind, mode) => (evs || []).filter(e => e.k === kind && e.m === mode);
   // magazine
   if (M.mag) {
     let vis = true, pull = 0, pouch = 0;
     if (tR != null) {
-      const out = beat('mag', 'eject')[0], inn = beat('mag', 'arrive')[0];
+      const out = evs?.find(e => e.k === 'mag' && e.m === 'eject'), inn = evs?.find(e => e.k === 'mag' && e.m === 'arrive');
       if (out) {
         const release = Math.max(0, out.t - .13);
         pull = _eqSm((tR - release) / Math.max(.001, out.t - release));
@@ -56315,11 +56264,11 @@ function updateGunMech(model, id, tR, evs, durMs) {
     const objs = M.loaded.objs, n = objs.length;
     let shown;
     if (tR != null && M.loadedKind.length) {
-      const landed = M.loadedKind.filter(t => tR >= t + 300 / durMs).length;
+      let landed = 0; for (const t of M.loadedKind) if (tR >= t + 300 / durMs) landed++;
       shown = M.loadedKind.length > 1 ? landed / M.loadedKind.length : (landed ? 1 : 0);
     } else shown = Math.max(0, Math.min(1, ammo / Math.max(1, magSize)));
-    if (M.loaded.stacked) { const c = Math.round(shown * n); objs.forEach((o, i) => { o.visible = i < c; }); }
-    else objs.forEach(o => { o.visible = shown > 0.001; });
+    if (M.loaded.stacked) { const c = Math.round(shown * n); for (let i = 0; i < n; i++) objs[i].visible = i < c; }
+    else for (const o of objs) o.visible = shown > 0.001;
   }
 }
 
@@ -56723,7 +56672,8 @@ function updateEquipmentSway() {
   const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
   const amp = 0.0035 * crouch;
   const pose = (m, phase) => {
-    const baseP = m.position.clone(), baseR = m.rotation.clone();
+    const kept = m._swayKept ||= { baseP: new THREE.Vector3(), baseR: new THREE.Euler(), shownP: new THREE.Vector3(), shownR: new THREE.Euler() };
+    kept.baseP.copy(m.position); kept.baseR.copy(m.rotation);
     const walk = heldWalkPose(t, phase, freeHandItem() === m);
     m.position.x += Math.sin(t * 1.8 + phase) * amp + walk.x * crouch;
     m.position.y += Math.cos(t * 2.2 + phase) * amp * 0.65 + walk.y * crouch;
@@ -56731,7 +56681,7 @@ function updateEquipmentSway() {
     m.rotation.x += walk.rx * crouch;
     m.rotation.y += walk.ry * crouch;
     m.rotation.z += Math.sin(t * 1.8 + phase) * 0.004 + walk.rz * crouch;
-    m._equipmentSway = { baseP, baseR, shownP: m.position.clone(), shownR: m.rotation.clone() };
+    kept.shownP.copy(m.position); kept.shownR.copy(m.rotation); m._equipmentSway = kept;
     equipmentSwayModels.push(m);
   };
   pose(model, 0);
