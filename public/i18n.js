@@ -973,7 +973,7 @@
     'CHAOS UNLEASHED': '混乱释放',
     '💀 EVERYBODY DIES': '💀 全员阵亡', 'Admin nuke deployed': '管理员核弹已投放',
     '❤️ FULL HEAL': '❤️ 回满血', '📦 AMMO REFILLED': '📦 弹药已补满',
-    '🏁 ROUND WON': '🏁 赢下本回合', 'All enemies eliminated': '敌人全部消灭',
+    'ROUND WON': '赢下本回合', 'All enemies eliminated': '敌人全部消灭',
 
     // ── Settings & its panels ────────────────────────────────────────────────
     '⚙ SETTINGS': '⚙ 设置',
