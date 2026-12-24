@@ -48992,8 +48992,8 @@ function startKillerView(killerId, weaponId) {
   window.PVP_KILLER_VIEW = true;                                   // the ragdoll's falling-head camera gives way to this one
   for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // my own gun and its lights ride on the camera
   const ui = killerViewUI();
-  const name = snap.p.name || 'an enemy', wname = weaponDisplayName(weaponId || snap.p.weaponId);
-  ui.textContent = '👁 WATCHING ' + String(name).toUpperCase() + (wname ? ' · ' + wname : '');
+  const name = snap.p.name || I18N.t('an enemy'), wname = weaponDisplayName(weaponId || snap.p.weaponId);
+  ui.textContent = '👁 ' + I18N.t('WATCHING {who}', { who: String(name).toUpperCase() }) + (wname ? ' · ' + wname : '');
   ui.style.display = 'block';
 }
 function stopKillerView() {
@@ -49250,11 +49250,11 @@ function startKillReplay(killerId, weaponId) {
   try { R.gun = wid ? makeKillerViewGun(wid, kp.weaponSkin || null, kp.wrap || null) : null; } catch (e) { R.gun = null; }
   if (R.gun) camera.add(R.gun);
   R.ui = _replayUI();
-  R.killerName = String(kp.name || (kb && kb.name) || 'AN ENEMY').toUpperCase(); R.weaponName = wid ? weaponDisplayName(wid) : '';
+  R.killerName = String(kp.name || (kb && kb.name) || I18N.t('AN ENEMY')).toUpperCase(); R.weaponName = wid ? weaponDisplayName(wid) : '';
   const last = R.clip.frames[R.clip.frames.length - 1], ki = last.ids.indexOf(killerId) * 6, vi = last.ids.indexOf(myId) * 6;
   R.dist = Math.hypot(last.d[ki] - last.d[vi], last.d[ki + 2] - last.d[vi + 2]);
   R.head = !!(_killInfo[myId] && _killInfo[myId].head);
-  R.ui.rec.textContent = '● REC'; R.ui.tag.textContent = 'REPLAY · HOW YOU DIED';
+  R.ui.rec.textContent = I18N.t('● REC'); R.ui.tag.textContent = I18N.t('REPLAY · HOW YOU DIED');
   R.onKey = e => { if (['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); stopKillcam(); } };
   R.onClick = e => { e.stopImmediatePropagation(); stopKillcam(); };
   window.addEventListener('keydown', R.onKey, true); window.addEventListener('mousedown', R.onClick, true); window.addEventListener('touchstart', R.onClick, true);
@@ -49364,8 +49364,8 @@ function _replayKill(now) {
   R.killed = true; R.punch = 1;
   showHitmarker('kill'); try { playHitConfirmSound('kill'); playSoundEvent('replay_boom', { volume: 1.0, minGap: 0 }); } catch (e) {}
   const fl = R.ui.flash; fl.style.transition = 'none'; fl.style.opacity = '0.55'; requestAnimationFrame(() => { fl.style.transition = 'opacity .6s'; fl.style.opacity = '0'; });
-  R.ui.title.textContent = 'ELIMINATED BY ' + R.killerName;
-  R.ui.sub.textContent = [R.weaponName, Math.round(R.dist) + ' m', R.head ? 'HEADSHOT' : ''].filter(Boolean).join('  ·  ').toUpperCase();
+  R.ui.title.textContent = I18N.t('ELIMINATED BY {who}', { who: R.killerName });
+  R.ui.sub.textContent = [R.weaponName, Math.round(R.dist) + ' m', R.head ? I18N.t('HEADSHOT') : ''].filter(Boolean).join('  ·  ').toUpperCase();
   R.ui.banner.style.opacity = '1'; R.ui.banner.style.transform = 'translateY(0)';
 }
 
@@ -73124,7 +73124,8 @@ function polishMyDeath(killerId) {
   if (info.head) parts.push(I18N.t('HEADSHOT'));
   if (killerId && killerId !== myId) {
     const km = remoteMeshes[killerId], b = resolveBot(killerId), kx = km ? km.position.x : b && b.x, kz = km ? km.position.z : b && b.z;
-    if (Number.isFinite(kx) && Number.isFinite(kz)) parts.push(Math.round(Math.hypot(camera.position.x - kx, camera.position.z - kz)) + ' m');
+    const me = KILLCAM.active ? KILLCAM.savedCamPos : KILLER_VIEW.active ? KILLER_VIEW.savedPos : camera.position;      // (the view may be in your killer's eyes already)
+    if (Number.isFinite(kx) && Number.isFinite(kz)) parts.push(Math.round(Math.hypot(me.x - kx, me.z - kz)) + ' m');
   }
   for (const tg of (info.tags || []).slice(0, 3)) { const s = String(tg).toUpperCase(); if (s && !parts.includes(I18N.t(s)) && s !== 'HEADSHOT') parts.push(I18N.t(s)); }
   const old = document.querySelector('.pol-recap'); if (old) old.remove();
