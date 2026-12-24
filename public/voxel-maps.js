@@ -27,24 +27,11 @@
     const hx = Math.min(8, W / 2 - 3);
     MAP_SPAWNS[id] = { ally: rect('a') || { x0: -hx, x1: hx, z0: D / 2 - 7, z1: D / 2 - 3 }, enemy: rect('b') || { x0: -hx, x1: hx, z0: -D / 2 + 3, z1: -D / 2 + 7 } };
     grp._skyColor = doc.sky; grp._customLabel = doc.name;
-    MAP_DESCS[id] = 'Map Maker — ' + doc.cells.length + ' blocks, ' + W + ' x ' + D + ' m';
     return doc;
   }
 
-  function syncCards() {
-    const row = document.getElementById('map-row'); if (!row) return;
-    row.querySelectorAll('.map-card[data-vx="1"]').forEach(el => el.remove());
-    for (const doc of V.loadAll()) {
-      const card = document.createElement('div');
-      card.className = 'map-card'; card.dataset.map = doc.id; card.dataset.vx = '1'; card.textContent = '🧱 ' + doc.name.toUpperCase();
-      card.style.cssText = 'padding:6px 14px;border:2px solid #4fd0c4;color:#7fe6dc;cursor:pointer;font-size:11px;letter-spacing:2px;border-radius:4px;';
-      card.addEventListener('click', () => { selectMapPick(doc.id); closePickDialogs(); });
-      row.appendChild(card);
-    }
-  }
   function loadAll() {
     for (const doc of V.loadAll()) { try { buildInto(doc); } catch (e) { console.warn('[map maker] could not build', doc.name, e); } }
-    syncCards();
   }
 
   // PLAY / TEST: a free-for-all against bots on the map. It starts locally (no lobby, no other players) through the game's own spawn code, so bots, weapons and movement are the real thing.

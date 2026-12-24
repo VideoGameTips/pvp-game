@@ -48,6 +48,7 @@ const VIEWS = {
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof activateMap === 'function' && typeof renderer !== 'undefined', null, { timeout: 90000 });
     await page.evaluate(() => { window.requestAnimationFrame = () => 0; });   // nothing else draws while we do
+    await page.evaluate(async want => { for (const id of want.length ? want : MAP_IDS) await needMap(id); }, ids);   // (the old maps come in a file of their own)
     const all = await page.evaluate(() => MAP_IDS.filter(id => MAP_GROUPS[id] && MAP_BOUNDS[id]));
     const todo = ids.length ? ids : all;
     const sheet = [];

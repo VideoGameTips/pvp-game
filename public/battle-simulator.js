@@ -26,7 +26,7 @@
   const melee=id=>meleeById.get(id);
   const utilities=()=>SUPPORT_ITEMS.filter(w=>!w.archived);
   const utility=id=>{const u=utilityById.get(id);return u&&!u.archived?u:null;};
-  const maps=()=>[...new Set([...MAP_IDS,...M4_TOWER_MAP_NAMES])].filter(id=>MAP_GROUPS[id]);
+  const maps=()=>[...new Set([...MAP_IDS,...M4_TOWER_MAP_NAMES])].filter(id=>MAP_GROUPS[id]||ARCHIVED_MAP_IDS.has(id));
   const $=id=>host.querySelector('#'+id);
   function status(message){if(message!==lastStatus){lastStatus=message;$('bs-status').textContent=message;}}
   function save(){try{localStorage.setItem(KEY,JSON.stringify({map:state.map,units:state.units,difficulty:state.difficulty,unitCap:state.unitCap,lowEffects:state.lowEffects,grounded:state.grounded,speed:state.speed,formation:state.formation,spacing:state.spacing,rotation:state.rotation}));}catch(e){}}
@@ -203,7 +203,11 @@
   function frameMap(){const b=MAP_BOT_BOUNDS[state.map]||getMapBoundsRect();focus.set(0,0,0);distance=Math.max(30,Math.min(125,Math.max(b.halfX,b.halfZ)*.85));elevation=.85;azimuth=.3;updateCamera();}
   function updateCamera(){view.aspect=renderer.domElement.clientWidth/renderer.domElement.clientHeight;view.updateProjectionMatrix();view.position.set(focus.x+Math.sin(azimuth)*Math.cos(elevation)*distance,focus.y+Math.sin(elevation)*distance,focus.z+Math.cos(azimuth)*Math.cos(elevation)*distance);view.lookAt(focus);view.updateMatrixWorld(true);}
   function pan(x,z,amount){focus.x+=(x*Math.cos(azimuth)+z*Math.sin(azimuth))*amount;focus.z+=(-x*Math.sin(azimuth)+z*Math.cos(azimuth))*amount;}
-  function loadMap(){deploymentHistory.length=0;activateMap(state.map);scene.fog=null;if(MAP_GROUPS[state.map]._skyColor!=null)scene.background.setHex(MAP_GROUPS[state.map]._skyColor);rebuild();frameMap();}
+  // (most of its maps are old ones: the first of them has to be downloaded, and the one asked for last is the one that is shown)
+  function loadMap(){
+    const id=state.map;deploymentHistory.length=0;
+    if(!MAP_GROUPS[id]){status('Loading the map…');needMap(id).then(()=>{if(state.active&&state.map===id)loadMap();},()=>{if(!state.active||state.map!==id)return;alert('Could not load the map. Check your connection and try again.');state.map=NEW_MAP_IDS[0];loadMap();refresh();});return;}
+    activateMap(id);scene.fog=null;if(MAP_GROUPS[state.map]._skyColor!=null)scene.background.setHex(MAP_GROUPS[state.map]._skyColor);rebuild();frameMap();}
   function valid(point){
     const b=getMapBoundsRect();if(Math.abs(point.x)>b.halfX-.8||Math.abs(point.z)>b.halfZ-.8)return false;
     if(!floorExistsAt(point.x,point.z)&&point.y<.2)return false;

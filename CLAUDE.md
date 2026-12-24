@@ -116,7 +116,10 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
 ## Where things live (public/game.js, ~15k lines)
 
 - Weapons: `WEAPONS[]` (primary+secondary), `MELEE_ITEMS[]`, `SUPPORT_ITEMS[]` near top.
-- Maps: `buildXxxMap()` fns + `MAP_GROUPS`, `registerMap()`, `activateMap()`. Batch-5 maps + `_batch5` mechanics state.
+- Maps: `buildXxxMap()` fns + `MAP_GROUPS`, `registerMap()`, `activateMap()`.
+- **The old maps** (`ARCHIVED_MAP_IDS`, 108 of them) are in `public/old-maps.js`, which the page does not load. `needMap(id)` fetches it the first
+  time somebody asks for one (story campaign, Battle Simulator, old replays, the admin's map builder), and `buildOldMap(id)` draws that one map.
+  Anything new that wants an old map: `needMap(id).then(() => activateMap(id))`.
 - **Map upgrades run lazily**: `_upgradeMap(name)` (first line of `activateMap`) does, once per map and in this order,
   `_depthMap` -> `_eggsMap` -> `_outskirtsMap`, then re-weathers the group. None of it runs at load (a map costs 50-500 ms).
   Anything that wants to inspect the finished layout headlessly must call `_upgradeMap(n)` first (`verify-boot --maps` does).

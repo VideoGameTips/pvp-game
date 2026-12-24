@@ -39,6 +39,7 @@ const BASELINE = {
   await page.waitForFunction(() => typeof MAP_GROUPS !== 'undefined' && typeof MAP_IDS !== 'undefined',
                              null, { timeout: 90000 });
   const wanted = process.argv.slice(2);
+  await page.evaluate(async want => { for (const id of want.length ? want : MAP_IDS) await needMap(id); }, wanted);   // (the old maps come in a file of their own)
   const report = await page.evaluate((only) => {
     const ids = only.length ? only : MAP_IDS;
     const out = [];

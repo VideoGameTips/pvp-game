@@ -4,7 +4,7 @@
 .uw-panel *,.uw-hud *{box-sizing:border-box;letter-spacing:0}
 .uw-panel button,.uw-hud button{font:600 14px Arial,sans-serif;border:1px solid #58706e;color:#f0f4f2;background:#263536;padding:12px 18px;border-radius:4px;cursor:pointer;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 .uw-panel button:hover,.uw-hud button:hover{background:#38504e}.uw-panel button:focus-visible,.uw-hud button:focus-visible{outline:3px solid #96e3ce;outline-offset:3px}
-.uw-panel button:disabled{opacity:.4;cursor:not-allowed}.uw-panel .uw-primary{background:#79d3b8;border-color:#79d3b8;color:#10221d}.uw-panel .uw-primary:hover{background:#a7efdb}
+.uw-panel button:disabled,.uw-panel[aria-busy] button{opacity:.4;cursor:not-allowed}.uw-panel[aria-busy] button{pointer-events:none}.uw-panel .uw-primary{background:#79d3b8;border-color:#79d3b8;color:#10221d}.uw-panel .uw-primary:hover{background:#a7efdb}
 .uw-panel .uw-secondary,.uw-hud .uw-secondary{background:transparent}.uw-panel small{color:#9fb6b3;font-size:13px;display:block;line-height:1.5}
 .uw-header{display:flex;align-items:center;gap:28px;padding:24px 36px;border-bottom:1px solid #354345}
 .uw-header h1{font-size:32px;margin:4px 0 0}.uw-profile{flex:1;text-align:right;font-size:14px;color:#a8ddcd;line-height:1.6}

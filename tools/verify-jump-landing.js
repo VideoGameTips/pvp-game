@@ -10,6 +10,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
     await page.waitForFunction(() => typeof doJump==='function' && typeof updateMovement==='function');
     await page.evaluate(() => { window.requestAnimationFrame=()=>0; });
+    await page.evaluate(() => needMap('warehouse_box'));   // (an old map: it comes in a file of its own)
     const result = await page.evaluate(() => {
       const check=(ok,msg)=>{if(!ok)throw Error(msg);};
       const eye=PLAYER_EYE_HEIGHT, mapId='warehouse_box';

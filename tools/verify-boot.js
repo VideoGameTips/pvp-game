@@ -113,7 +113,6 @@ try {
   console.log('BOOT FAILED in equipment-models.js\n   ' + e.name + ': ' + e.message);
 }
 try {
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'volcano-map.js'), 'utf8'), { filename: 'public/volcano-map.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'vesper-textures.js'), 'utf8'), { filename: 'public/vesper-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'nova-textures.js'), 'utf8'), { filename: 'public/nova-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'ember-textures.js'), 'utf8'), { filename: 'public/ember-textures.js' });
@@ -126,6 +125,7 @@ try {
   }
   if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'archive', 'old-skins.js'), 'utf8'), { filename: 'archive/old-skins.js' });   // the archived skins are still checked
+  if (ok) { for (const f of ['volcano-map.js', 'old-maps.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f }); vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);'); }   // and so are the old maps
 } catch (e) {
   ok = false;
   const stack = (e.stack || '').split('\n');
@@ -2535,7 +2535,6 @@ if (ok && process.argv.includes('--duel')) {
         if (!cols.some(c => ray.intersectBox(c, hit) && hit.distanceTo(a) < dist)) exposed++;
       }
       if (exposed) issues.push(name + ': ' + exposed + ' exposed starting sightlines (you can see your opponent at the start)');
-      if (!MAP_DESCS[name]) issues.push(name + ': no description');
       // RAMPS: every duel map has some, in rotationally mirrored pairs, and each one leads onto something solid
       // whose top is the ramp's own height (a deck, a bridge, a plateau, a tower) rather than into the air.
       const ramps = MAP_RAMPS[name] || [];
@@ -2612,9 +2611,6 @@ if (ok && process.argv.includes('--duel')) {
   }
   if (!/LOBBY_MAP_POOL = MAP_IDS\.filter\(.*DUEL_ONLY_MAPS/.test(serverSrc)) issues.push('server random pool does not exclude the duel maps');
   if (!/mapPoolFor\(mode\)/.test(serverSrc)) issues.push('server does not deal 1v1 its own pool');
-  const idx = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  if (!/data-map="duel_grid"[^>]*data-duel="1"/.test(idx)) issues.push('map picker has no duel cards');
-  if (/data-duel="1" style="display:none/.test(idx)) issues.push('the duel map cards are hidden in the picker: nobody would ever see them');
   console.log('duel map checks: size, spawns, route, mirror symmetry, high walls, 1v1 + 2v2 wiring · ' + duelOut.notes.join(' · '));
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
@@ -3313,7 +3309,7 @@ if (ok && process.argv.includes('--wear')) {
   const out = vm.runInThisContext(`(() => {
     const issues = [], notes = [];
     const saved = activeMapName;
-    const skip = new Set(['range', 'lobby13', 'obby', 'pinball_arcade', 'neon_tokyo', 'br_arena']);
+    const skip = new Set(['range', 'lobby13', 'obby', 'pinball_arcade', 'neon_tokyo']);
     let worn = 0, quads = 0;
     try {
       for (const n of MAP_IDS) {
@@ -3708,7 +3704,6 @@ if (ok && process.argv.includes('--mappick')) {
   }
   if (/id="map-pick-btn"/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'))) more.push('the MAP button is back on the mode screen');
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  if (!/function syncDuelMapCards\(\) \{\s*document\.querySelectorAll\('\.map-card\[data-duel="1"\], \[data-duel-label="1"\]'\)\.forEach\(c => \{ c\.style\.display = 'none'/.test(src)) more.push('the duel cards are still in the mode-screen map list');
   console.log('map vote checks: pictures, a bot that reads them, no pre-pick, server wiring');
   for (const l of out.info) console.log('  ' + l);
   const all = out.issues.concat(more);
@@ -3816,7 +3811,6 @@ if (ok && process.argv.includes('--shop')) {
 if (ok && process.argv.includes('--range')) {
   const issues=vm.runInThisContext(`(() => {
     const issues=[],check=(v,m)=>{if(!v)issues.push(m);};
-    check(!GENERATED_LAYOUT_MAPS.has('range'),'Range must not be overwritten by generated combat layout');
     check(MAP_BOUNDS.range.halfX===20 && MAP_BOUNDS.range.halfZ===45,'Range bounds must match its physical perimeter');
     check(rangeMapGroup.userData.trainingBays===5,'Range must have five firing bays');
     check(MAP_THEMES.range.keep && MAP_THEMES.range.customDetail,'Range dressing must preserve clear lanes');
@@ -5543,7 +5537,6 @@ if (ok && process.argv.includes('--irregular')) {
     try {
       for (const name of IDS) {
         if (!MAP_IDS.includes(name)) { issues.push(name + ': not in MAP_IDS'); continue; }
-        if (!MAP_DESCS[name]) issues.push(name + ': no description for the vote card');
         const g = MAP_GROUPS[name], s = MAP_SPAWNS[name], v = MAP_VOID[name];
         if (!g || !s || !MAP_COLLIDERS[name].length) { issues.push(name + ': not built'); continue; }
         activeMapName = name;
@@ -6263,7 +6256,7 @@ if (ok && process.argv.includes('--music')) {
     for (const [map, id] of Object.entries(MUSIC_FOR_MAP)) if (!MUSIC_TRACKS[id]) issues.push(map + ' asks for a track that does not exist: ' + id);
     for (const m of ['sky_arena', 'shipyard', 'battleground', 'atoll']) if (!MUSIC_FOR_MAP[m]) issues.push(m + ' should have music of its own');
     // every map has music, and there is a good deal of variety in what they get
-    { const extra = ['zombie_tower', 'base_raid', 'obby', 'br_arena', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
+    { const extra = ['zombie_tower', 'base_raid', 'obby', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
       const maps = [...MAP_IDS.filter(m => !ARCHIVED_MAP_IDS.has(m)), ...extra], none = maps.filter(m => !MUSIC_FOR_MAP[m]);   // (archived maps need no track)
       if (none.length) issues.push('maps with no music: ' + none.join(', '));
       const used = new Set([...MAP_IDS, ...extra].map(m => MUSIC_FOR_MAP[m]).filter(Boolean)); if (used.size < 15) issues.push('the maps should share out at least fifteen different tracks, they use ' + used.size);

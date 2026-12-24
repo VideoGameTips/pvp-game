@@ -48,8 +48,9 @@ const VERSIONED = ['game.js', 'i18n.js', 'chat.js', 'equipment-models.js', 'soun
 // cache (max-age=14400). The list is read from index.html on every rebuild, so a script added tomorrow is covered;
 // a hand-written ?v= is replaced. VERSIONED is the seed for the first request.
 const VENDOR_JS = ['three.min.js', 'socket.io.min.js'];
+const LATE_JS = ['volcano-map.js', 'old-maps.js'];   // not in index.html: game.js fetches them when somebody asks for an old map (needMap), with the page's version
 const SCRIPT_SRC = /(<script\s+src=")([^"?:]+\.js)(?:\?v=[^"]*)?(")/g;
-let _scriptInputs = VERSIONED.slice();
+let _scriptInputs = VERSIONED.concat(LATE_JS);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 function buildToken(files = _scriptInputs) {
   let h = 2166136261;
@@ -72,7 +73,7 @@ app.get(['/', '/index.html'], (req, res, next) => {
       // request skipped the rebuild and answered 200 with an empty body: a white
       // page for every visitor until a file's mtime moved or the process died.
       const page = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
-      const files = [...new Set([...page.matchAll(SCRIPT_SRC)].map(m => m[2]).filter(f => !VENDOR_JS.includes(f)))];
+      const files = [...new Set([...page.matchAll(SCRIPT_SRC)].map(m => m[2]).filter(f => !VENDOR_JS.includes(f)))].concat(LATE_JS);
       tok = buildToken(files);                       // (made of the scripts this index.html actually loads)
       const html = page.replace(SCRIPT_SRC, (m, a, src, b) => VENDOR_JS.includes(src) ? m : `${a}${src}?v=${tok}${b}`);
       _indexHtml = html; _indexToken = tok; _scriptInputs = files;

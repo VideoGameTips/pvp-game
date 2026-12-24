@@ -7,6 +7,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
     await page.waitForFunction(()=>typeof spawnTrainingDummies==='function' && typeof TRAINING_DUMMIES!=='undefined');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
+    await page.evaluate(async()=>{for(const id of ['blank','volcano'])await needMap(id);});   // (old maps: they come in a file of their own)
     console.log(await page.evaluate(()=>{
       const absent=()=>{for(const d of TRAINING_DUMMIES)if(d._mesh.visible || d._mesh.parent || remoteMeshes[d.id] || players[d.id])throw Error('Practice target leaked into '+activeMapName);};
       absent();activateMap('lobby13');

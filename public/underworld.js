@@ -105,10 +105,15 @@
       speaker.textContent = c.name; speaker.style.color = c.color; role.textContent = c.role; text.textContent = line; };
     content.append(portrait, speaker, role, text, next, skip); panel.append(content); render(); focus();
   }
-  function launch(id, checkpoint = false) {
-    if (!api) return;
+  let fetching = false;
+  async function launch(id, checkpoint = false) {
+    if (!api || fetching) return;
     load(); if (!D.unlocked(progress, id)) return;
     const mission = D.missions[id - 1], stage = checkpoint && progress.checkpoint?.mission === id ? progress.checkpoint.stage : 0;
+    fetching = true; panel?.setAttribute('aria-busy', 'true');   // (the maps of the campaign are downloaded with the first mission)
+    try { await api.ready(mission); }
+    catch (e) { alert('Could not load the map. Check your connection and try again.'); return; }
+    finally { fetching = false; panel?.removeAttribute('aria-busy'); }
     api.start(mission);
     run = { mission, stage, status: 'active', elapsed: 0, bonus: !checkpoint, marker: null, channel: 0, timer: 0,
       kills: 0, wave: 0, companionDownAt: 0, phase: 0, routes: api.routes(), stageData: null, collected: 0 };

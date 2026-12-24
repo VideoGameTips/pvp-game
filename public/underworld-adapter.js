@@ -195,6 +195,7 @@
     account:()=>currentUser?.username,myId:()=>myId,inCampaign:world,
     player:()=>({x:camera.position.x,y:camera.position.y,z:camera.position.z,hp:players[myId]?.hp??300,dead:isDead}),
     stopWorld:()=>teardownMatchWorld(),lobby:()=>{teardownMatchWorld();selectMode('lobby13');},
+    ready:mission=>needMap(mission.map),
     start(mission){
       teardownMatchWorld();companion=null;nodes=[];routeCache=null;
       Object.assign(GAME_MODE_CONFIGS.underworld,{type:'campaign',allies:0,enemies:0,forcedMap:mission.map,playerHp:300,botHp:150});
