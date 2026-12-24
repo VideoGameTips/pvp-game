@@ -355,6 +355,14 @@
     const whole = [...paints.values()].map(parts => joinPainted(parts, home));
     cabin.clear(); for (const mesh of whole) { mesh.userData.themeDecor = mesh.castShadow = mesh.receiveShadow = true; cabin.add(mesh); }
   }
+  // what stands up out of the ground (public/grass-prop.js): grass in the meadows, hay where it is dry, flowers in patches; nothing on a road, a cliff, the
+  // floor of a forest or the airfield. (The colours of the ground go by the same waves: colourAt.)
+  function whatGrows(x, z) {
+    const ground = MAP_TERRAIN[ID], y = ground(x, z), n = fbm(x / 27, z / 27);
+    if (y + n * 16 > 12 || Math.abs(x - roadX(z)) < 5.5 || offField(x, z) < 3 || steepness(ground, x, z) > .4 || onBranch(x, z, 3.6)) return null;
+    const { meadow, dry, daisies, poppies } = PVP_GRASS.KINDS, bloom = noise(x / 17 + 40, z / 17), thick = .95 + .5 * noise(x / 9, z / 9);
+    return n + fbm(x / 210, z / 210) > .22 ? [dry, thick, .42] : bloom > .4 ? [bloom > .66 ? poppies : daisies, thick, .38] : [meadow, thick, .33];
+  }
   let midLand = null, farLand = null;
   const DRESS = [];                                                                                      // props waiting for the finished land
   function* grow() {                                                                                       // the last step of building it: the far country, and everything that stands on the finished land
@@ -389,6 +397,7 @@
     }
     yield* bake(); yield .9;
     yield* plantProps(group(), TREES, ROCKS, .9);
+    PVP_GRASS.grow(group(), MAP_TERRAIN[ID], whatGrows);
     window.PVP_BASES?.lazy(group(), MAP_COLLIDERS[ID], HX + 30, HZ + 30);
   }
 
