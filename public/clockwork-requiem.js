@@ -145,15 +145,11 @@ function buildClockworkRequiem() {
 }
 
 // ── the kill effect: a huge clock face behind the target, its hands spinning backward, the target breaking into fragments of time ──
-// Registered when the page has loaded (game.js owns HIT_STYLES and FINISHER_MOVES; this file loads before it).
-window.addEventListener('load', () => {
-  try {
-    if (typeof HIT_STYLES === 'object' && HIT_STYLES.gold && !HIT_STYLES.clock) {
-      HIT_STYLES.clock = Object.assign({}, HIT_STYLES.gold, { coins: false, chars: 'IVXLC', glow: '#ffcf6a', fill: '#fff0c8', hit: 0xfff0c8, miss: 0xffd24a, screen: 'rgba(255,210,120,0.14)', num: '#ffe08a' });
-    }
-    if (typeof FINISHER_MOVES === 'object') FINISHER_MOVES.clock = clockworkFinisherMove;
-  } catch (e) {}
-});
+// (game.js owns HIT_STYLES and FINISHER_MOVES; this file is fetched after it, with the other skins: packs.js.)
+if (typeof HIT_STYLES === 'object' && HIT_STYLES.gold && !HIT_STYLES.clock) {
+  HIT_STYLES.clock = Object.assign({}, HIT_STYLES.gold, { coins: false, chars: 'IVXLC', glow: '#ffcf6a', fill: '#fff0c8', hit: 0xfff0c8, miss: 0xffd24a, screen: 'rgba(255,210,120,0.14)', num: '#ffe08a' });
+}
+if (typeof FINISHER_MOVES === 'object') FINISHER_MOVES.clock = clockworkFinisherMove;
 let _clockTex;
 function _clockFaceTexture() {
   if (_clockTex !== undefined) return _clockTex;

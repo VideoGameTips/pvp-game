@@ -115,6 +115,7 @@
     previews.set(s.id,picture);return picture;
   }
   function hydrate(dialog) {
+    if(!havePack('guns')){whenLooks('guns',()=>{if(dialog.isConnected)hydrate(dialog);});return;}
     observer?.disconnect();
     observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){
       observer.unobserve(e.target);const s=definitions.find(s=>s.id===e.target.dataset.blackoutPreview);

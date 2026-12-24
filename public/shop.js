@@ -98,7 +98,8 @@ function openShopWeaponPreview(id) {
     if (!await { buy: buyWeapon, try: trialWeapon, pieces: unlockWithFragments }[how](id)) return;
     redrawShop(); openShopWeaponPreview(id);
   });
-  draw();
+  whenLooks('guns', draw);
+  if (owned && !havePack('skins')) whenLooks('skins', draw);
 }
 
 // ── Packs of three weapons ──
@@ -134,7 +135,8 @@ function renderShopBundles(body) {
   }
   shopMediaObserver = new IntersectionObserver(seen => { for (const { isIntersecting, target: el } of seen) if (isIntersecting) {
     shopMediaObserver.unobserve(el);
-    if (el.dataset.bundleId) drawBundleArt(el, BUNDLES.find(b => b.id === el.dataset.bundleId)); else el.src = catalogSkinImage(el.dataset.catalogSkin);
+    if (el.dataset.bundleId) whenLooks('guns', () => drawBundleArt(el, BUNDLES.find(b => b.id === el.dataset.bundleId)));
+    else whenLooks('skins', () => { el.src = catalogSkinImage(el.dataset.catalogSkin); });
   } }, { rootMargin: '160px' });
   body.querySelectorAll('[data-bundle-id], [data-catalog-skin]').forEach(el => shopMediaObserver.observe(el));
 }
