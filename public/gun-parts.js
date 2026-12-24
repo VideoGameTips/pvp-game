@@ -339,6 +339,14 @@ function gpFlashBall(color, r, round = [8, 7]) {
 // The finishing pass must leave the faces of a low-poly gun flat.
 function gpFlatFaces(g) { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); }
 
+// The gun itself, from its butt to its muzzle: without the flash, and without what only shows now and then.
+function gpBodyBox(root, parts) {
+  const shown = o => { for (let p = o; p && p !== root; p = p.parent) if (p === root._flash || !p.visible) return false; return true; };
+  const box = new THREE.Box3();
+  for (const p of parts) if (shown(p.obj)) box.union(p.box);
+  return box;
+}
+
 const HELD_RIFLE = [0.12, -0.1, -0.25], HELD_PISTOL = [0.1, -0.1, -0.22];
 // muzzle [y, z] or [x, y, z]: where the flash is; kick: how far a shot throws the gun back; flash: its own, if it is not the powder one; held: its place in view.
 function gpDone(g, { muzzle, kick, flash = makeMuzzleFlash(), held = HELD_RIFLE }) {

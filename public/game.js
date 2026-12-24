@@ -53316,7 +53316,8 @@ function attachViewHands(root) {
     front.position.set(-0.052, gripAt.y - 0.050, gripAt.z + 0.030);
     front.rotation.set(0.30, 0.22, -0.42);
   } else {
-    const fz = Math.min(gripAt.z - 0.090, ctr.z - size.z * 0.16);
+    const body = gpBodyBox(root, parts);
+    const fz = Math.min(gripAt.z - 0.090, (body.min.z + body.max.z) / 2 - (body.max.z - body.min.z) * 0.16);
     let underY = Infinity;
     for (const p of parts) {
       if (p.box.max.z < fz - 0.030 || p.box.min.z > fz + 0.030) continue;
