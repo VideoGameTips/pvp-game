@@ -87,7 +87,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           seek(.50); check(rig.core.scale.x < .11 && rig.dot.visible, 'Reload does not fold inward');
           seek(.91); check(rig.core.scale.x > .90 && events.includes('hypercube_lock'), 'Reload does not reconstruct');
           cancelReload(); tick(16);
-          startInspect(); check(g._inspectMode && g._reloadDur === 3600, 'Missing dedicated inspect');
+          startInspect(); check(g._inspectMode && g._reloadDur === SKIN_FX[id].inspectMs, 'Missing dedicated inspect');
           seek(.48);
           check(rig.core.scale.x > 2.75 && panelOffset() > .11, 'Inspect does not reveal a giant tesseract');
           g._flash.visible = false;

@@ -18,7 +18,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       check(!document.querySelector('[data-item-id="omega_pistol"]'),'Pass holder sees Omega');
       currentUser={username:'Admin',isAdmin:true};showLoadoutScreen('swap');
       const card=document.querySelector('[data-item-id="omega_pistol"]');
-      check(card&&card.textContent.includes('\u03a9'),'Admin card lacks Omega damage symbol');
+      check(card&&card.title.includes('DMG \u03a9'),'Admin card lacks Omega damage symbol');
       closeOtherDialogs();document.getElementById('loadout-screen').style.display='none';
       gameStarted=true;isDead=false;inLobby=false;countdownActive=false;pointerLocked=true;
       currentWeaponIdx=idx;selectedSecondaryIdx=idx;currentWeapon=w;activeSlot='secondary';
@@ -37,13 +37,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       }finally{socket.emit=savedEmit;emitHit=savedHit;}
       camera.updateMatrixWorld(true);camera.updateProjectionMatrix();
       const hitPos=new THREE.Vector3(0,1,-5);
+      FLOATDMG.on=false;                                                  // the plain numbers and the running total; the floating ones have their own check
       hitFeedback('omega-label-test',target,hitPos,9999,false,1,null,'omega_pistol');
       check(_flyNums.at(-1)?.el.textContent==='\u03a9','Omega popup shows numeric damage');
       check(damageTracker['omega-label-test'].el.textContent==='\u03a9','Omega running total shows numeric damage');
       check(damageTracker['omega-label-test'].total===9999,'Display symbol changed numeric accounting');
       hitFeedback('normal-label-test',target,hitPos,25,false,1,null,'pistol');
       check(_flyNums.at(-1)?.el.textContent==='25','Normal hit displays Omega');
-      const dummy=TRAINING_DUMMIES.find(d=>d.infinite);
+      const dummy=TRAINING_DUMMIES.find(d=>d.infinite);activeMapName='lobby13';      // (they stand in the lobby)
       handleDummyHit(dummy,target,{weaponId:'omega_pistol'},hitPos);
       check(damageTracker[dummy.id].el.textContent==='\u03a9','Training dummy hit lacks Omega');
       return {rounds:1,reserve:0,damageSymbol:w.damageLabel,shots:shots.length,adminOnly:true};

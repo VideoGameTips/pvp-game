@@ -21,7 +21,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const id = 'revolver_broken_promise';
         const skin = GEN3_SKIN_DEFS.find(s => s.id === id);
         const index = WEAPONS.findIndex(w => w.id === 'revolver');
-        const weapon = WEAPONS[index], stock = weaponModels[index];
+        const weapon = WEAPONS[index], stock = weaponModels[index], drawnFor = classicOf(weapon.id) || stock;      // (the classic gun, where a newer model has taken its place)
         currentUser = { username: 'Porcelain test', purchased: [], skinInventory: [] };
         check(skin?.rarity === 'legendary' && isCaseSkinLocked(skin), 'Missing award gate');
         setModelSkin('revolver', id);
@@ -29,9 +29,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         currentUser.skinInventory.push(id);
         setModelSkin('revolver', id);
         const model = weaponModels[index], name = value => model.getObjectByName(value);
-        check(model !== stock && model._flash.position.equals(stock._flash.position) &&
-          model._stockShotOrigin.equals(stock._flash.position) && model._kickZ === stock._kickZ &&
-          model._hipPosition.equals(stock._hipPosition) && weaponSightPose(model) === weaponSightPose(stock) &&
+        check(model !== stock && model._flash.position.equals(drawnFor._flash.position) &&
+          model._stockShotOrigin.equals(drawnFor._flash.position) && model._kickZ === drawnFor._kickZ &&
+          model._hipPosition.equals(drawnFor._hipPosition) && weaponSightPose(model) === weaponSightPose(drawnFor) &&
           effectiveGunStats(weapon) === weapon, 'Stock weapon handling changed');
         check(_skinHitId('revolver') === id && _hasSkinFinisher(id) && !skinLookById(id).projectile,
           'Finisher did not register separately from the stock projectile');

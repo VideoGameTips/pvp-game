@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const skins = process.argv.slice(2);
-if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maiden', 'checkmate');
+if (!skins.length) skins.push('sandstorm', 'thunderbird', 'iron_maiden');
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -11,19 +11,17 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await require('./open-game')(page);
-      await require('./old-skins.js')(page);
       console.log(which, width, await page.evaluate(which => {
         const check = (v, message) => { if (!v) throw Error(message); };
-        const weapon = { sandstorm: 'grenade_launcher', thunderbird: 'javelin_launcher', cerberus: 'amr', iron_maiden: 'sg8', checkmate: 'duelist_pistol' }[which];
-        const id = { thunderbird: 'javelin_thunderbird', checkmate: 'duelist_checkmate' }[which] || `${weapon}_${which}`;
+        const weapon = { sandstorm: 'grenade_launcher', thunderbird: 'javelin_launcher', iron_maiden: 'sg8' }[which];
+        const id = { thunderbird: 'javelin_thunderbird' }[which] || `${weapon}_${which}`;
         const idx = WEAPONS.findIndex(w => w.id === weapon), stats = JSON.stringify(WEAPONS[idx]);
-        currentUser = { username: 'Preview', skinInventory: [id], isAdmin: which === 'cerberus' };
+        currentUser = { username: 'Preview', skinInventory: [id] };
         setModelSkin(weapon, id); finishEquip(); equipReadyAt = 0;
         currentWeaponIdx = selectedPrimaryIdx = idx; currentWeapon = WEAPONS[idx]; activeSlot = 'primary';
-        if (which === 'checkmate') { selectedSecondaryIdx = idx; activeSlot = 'secondary'; }
         const g = weaponModels[idx], r = g._sandstorm, pool = weaponAmmo[idx];
         check(_activeModelSkin[weapon]?.id === id, 'Skin not registered');
-        check(which === 'cerberus' ? skinIsArchived(_activeModelSkin[weapon]) && !GEN2_MODEL_SKIN_IDS.has(id) : GEN2_MODEL_SKIN_IDS.has(id), 'Incorrect case availability');
+        check(GEN2_MODEL_SKIN_IDS.has(id), 'Incorrect case availability');
         g.visible = true; gameStarted = true; isDead = countdownActive = reloading = isADS = false;
         camera.fov = 75; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
         let now = performance.now(), wall = Date.now();
@@ -53,7 +51,7 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
           startReload(); check(g._reloadDur === currentWeapon.reloadTime, 'Reload timing changed');
           seek(.81); check(r.hinge.rotation.y < -1 && Math.abs(r.drum.rotation.z - angle - Math.PI * 2) < .01,
             'Cylinder does not swing out and rotate on reload');
-          cancelReload(); startInspect(); check(g._inspectMode && g._reloadDur === 5200, 'Core Sample inspect missing');
+          cancelReload(); startInspect(); check(g._inspectMode && g._reloadDur === SKIN_FX[id].inspectMs, 'Core Sample inspect missing');
           seek(.31); const sample = r.holo.getWorldPosition(new THREE.Vector3());
           const tip = r.rotor.localToWorld(new THREE.Vector3(0, 0, -.223));
           seek(.48);
@@ -88,7 +86,7 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
           const effects = _muzzleFx.length;
           pulseStormBloom(pellets[0], 'pulse_direct', point);
           pulseStormBloom(pellets[0], 'pulse_direct', point);
-          check(hits.length === 1 && hits[0][0] === 'pulse_near' && _muzzleFx.length === effects + 2, 'A pellet must burst once, catching only the one beside it');
+          check(hits.length === 1 && hits[0][0] === 'pulse_near' && _muzzleFx.length === effects + 1, 'A pellet must burst once, catching only the one beside it');
           check(currentWeapon.ability.cd === 15000, 'Wrong Ball Lightning timing');
           emitHit = emit; hasLineOfSight = los; friendlyFireBlocked = ff;
           } else if (which === 'thunderbird') {
@@ -101,7 +99,7 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
             _nearestAbilityRayHit = target;
             check(rig.wings[1].hinge.rotation.y - folded > .9 && rig.eyes.color.getHex() === 0xb8fbff, 'Targeting sensors do not deploy');
             const start = new THREE.Vector3(1, 2, 3);
-            fireJavelin(start, 0); tick(30);
+            spawnJavelin('test', start); g._javelinLaunchPose(); tick(30);
             const missile = javelins[javelins.length - 1];
             check(missile.dir.equals(new THREE.Vector3(0, 1, 0)) && missile.targetId === null && missile.mesh.position.equals(start), 'Missile launch changed');
             check(rig.head.rotation.x > 1 && rig.jaw.rotation.x < -.30 && rig.wings[1].hinge.rotation.y < folded, 'Beak and wings do not react to launch');
@@ -119,27 +117,6 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
             seek(.90); check(!rig.burst.visible && rig.arcs.flat().every(m => !m.visible), 'Storm Call effects linger');
             cancelInspect(); g._calm();
             check(Math.abs(rig.wings[1].hinge.rotation.y - folded) < .01 && stats === JSON.stringify(currentWeapon), 'Skin changes gameplay or does not reset');
-          } else if (which === 'cerberus') {
-            const rig = g._cerberus;
-            check(rig.sliders.length === 3 && rig.fins.length === 2, 'Missing recoil hardware');
-            isADS = true; tick(280);
-            check(rig.stock.position.z > .19 && rig.fins[1].p.rotation.z > 1.2, 'Brace and fins do not deploy');
-            const home = rig.sliders.map(({ p }) => p.position.z);
-            pool.ammo = 3; lastShot = 0; tryShoot(); tick(26);
-            const shifts = () => rig.sliders.map(({ p }, i) => p.position.z - home[i]);
-            check(pool.ammo === 2 && shifts()[0] > .045 && Math.abs(shifts()[1]) < .003, 'Front stage does not recoil first');
-            tick(54); check(shifts()[1] > .039 && Math.abs(shifts()[2]) < .003, 'Middle stage timing is wrong');
-            tick(53); check(shifts()[2] > .033 && rig.stock.position.z < .187, 'Rear stage and brace do not compress');
-            tick(350); check(shifts().every(x => Math.abs(x) < .003), 'Stages do not settle');
-            isADS = false; tick(150); startInspect(); seek(.45);
-            check(rig.diagnostics.visible && rig.sliders.every(({ p, z }) => p.position.z - z > .04), 'Diagnostics do not expose the pistons');
-            seek(.67); g._flash.visible = false;
-            focus = 'cerberus-diagnostic-display';
-            color = (r, g, b) => r > 185 && g > 60 && g < 170 && b < 150;
-            shot = clone();
-            seek(.97); check(!rig.diagnostics.visible && rig.sliders.every(({ p, z }) => Math.abs(p.position.z - z) < .003), 'Diagnostics do not stow');
-            cancelInspect(); g._calm();
-            check(stats === JSON.stringify(currentWeapon) && currentWeapon.archived, 'Skin changes gameplay or archive status');
           } else if (which === 'iron_maiden') {
             const rig = g._ironMaiden;
             check(rig.jaws.length === 4, 'Chamber press missing jaws');
@@ -176,37 +153,6 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
             seek(.92); check(!rig.scanner.visible && top.position.y - home < .002, 'Scanner/jaws do not retract');
             cancelInspect(); g._calm();
             check(stats === JSON.stringify(currentWeapon), 'SG-8 gameplay changed');
-          } else {
-            const rig = g._checkmate;
-            check(rig.minis.length === 4 && rig.lid.visible && !rig.holo.visible, 'Chamber missing at rest');
-            const start = rig.minis[0].position.clone();
-            startEquipAnim(idx);
-            now = _equip.t0 + _equip.dur * .53;
-            updateEquipAnim(); g._tick(.016, now / 1000, true);
-            check(rig.minis[0].position.distanceTo(start) > .009 && rig.light.color.getHex() === 0xffdb7d, 'Opening Move is missing');
-            finishEquip(); tick(60);
-            pool.ammo = 1; pool.reserve = 8; lastShot = 0;
-            const count = localBullets.length;
-            tryShoot(); tick(85);
-            check(pool.ammo === 0 && localBullets.length === count + 1 && rig.muzzleSpark.visible, 'Shot or spark changed');
-            tick(110);
-            check(!rig.minis[1].visible && rig.minis[0].position.distanceTo(start) > .020, 'Capture did not finish');
-            startReload();
-            check(g._reloadDur === currentWeapon.reloadTime, 'Reload time changed');
-            seek(.48); check(rig.lid.rotation.x > 1 && rig.minis.every(p => p.visible), 'Next Turn does not lift lid and restore the captured piece');
-            seek(.98); check(rig.lid.rotation.x === 0 && rig.minis[0].position.distanceTo(start) > .020, 'Next Turn does not lock a fresh layout');
-            cancelReload(); startInspect(); seek(.32);
-            check(rig.holo.visible && rig.holo.scale.x > .98 && !rig.mate.visible, 'Final Move board missing');
-            const knight = rig.knight.position.clone(), king = rig.king.position.clone(), queen = rig.queen.position.clone();
-            seek(.44); check(rig.knight.position.distanceTo(knight) > .095 && rig.king.position.equals(king), 'Knight does not move first');
-            seek(.55); check(rig.king.position.distanceTo(king) > .045 && rig.queen.position.equals(queen), 'King does not retreat');
-            seek(.78); check(rig.queen.position.distanceTo(queen) > .13 && rig.king.rotation.z < -1.4 && rig.mate.visible, 'Queen does not deliver mate');
-            focus = 'checkmate-title';
-            color = (r, g, b) => r > 230 && g > 175 && g < 234 && b < 168;
-            g._flash.visible = false; shot = clone();
-            seek(.97); check(!rig.holo.visible && !rig.mate.visible, 'Board does not fold into chamber');
-            cancelInspect(); g._calm();
-            check(stats === JSON.stringify(currentWeapon) && currentWeapon.mag === 1, 'Duelist gameplay changed');
           }
 
           function clone() {

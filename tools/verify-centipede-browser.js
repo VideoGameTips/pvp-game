@@ -51,7 +51,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           tick(900); check(rig.head.visible && rig.segments.some(s => s.part.visible), 'Fresh centipede does not emerge');
           tick(560); tick(50);
           check(rig.cover.rotation.z < .01 && JSON.stringify(pool) === ammoBefore && !reloading, 'Cosmetic reload changes ammunition or fails to close');
-          startInspect(); check(g._inspectMode && g._reloadDur === 5200, 'Missing escape inspect');
+          startInspect(); check(g._inspectMode && g._reloadDur === SKIN_FX[id].inspectMs, 'Missing escape inspect');
           inspectAt(.36);
           check(rig.head.position.z < -.13 && rig.segments.some(s => s.part.position.z < -.13), 'Creature never leaves feed/barrel route');
           inspectAt(.57);
