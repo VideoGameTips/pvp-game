@@ -28432,7 +28432,7 @@ function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
-  myKills = 0; sayKills(); _diedAt.clear();
+  myKills = 0; sayKills(); _diedAt.clear(); document.getElementById('killfeed')?.replaceChildren();
   document.getElementById('kill-count').hidden = !!rulesOf(cfg).noFight;
   match = {
     type: cfg.type,                        // 'elim' | 'race' | 'ffa' | 'frontlines' | 'laststand' | 'br'
