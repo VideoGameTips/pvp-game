@@ -150,7 +150,7 @@
     'Medkit: heals you': '医疗包：回血', 'Grenade: hold the button, let go to throw': '手雷：按住，松开就扔', 'Hit them': '用近战打', 'Change your weapons': '换武器',
     // the screens every player passes: first screen, lobby, settings, record, modes, countdown, end
     'STEALTH': '潜行', 'STATS': '战绩',
-    'THE NEXUS': '枢纽大厅', 'Elevators on both sides': '两边有电梯', 'Training downstairs': '楼下是训练场', 'Sky Deck upstairs': '楼上是天台',
+    'THE NEXUS': '枢纽大厅', 'Elevators on both sides': '两边有电梯', 'Training downstairs': '楼下训练场', 'Sky Deck upstairs': '楼上天台',
     'HYPERREALISTIC': '超真实', 'For fun: huge shake, flash, smoke, impacts, and pressure. Not recommended for competitive play.': '好玩用的：晃动、闪光、烟雾、冲击都很夸张。认真比赛别开。',
     'MUSIC': '音乐', 'Off unless you choose: see the skins other players have painted themselves. Off, everyone is in the standard skins.': '打开就能看到别的玩家自己画的皮肤。关着的时候，大家都穿标准皮肤。',
     '🎛 PRESETS & DISPLAY': '🎛 画面和声音', '📊 MATCH ANALYSIS': '📊 比赛分析', '🏠 BACK TO LOBBY 13': '🏠 回大厅',     'Missile camera (Javelin)': '导弹视角（标枪）', 'Emotes': '动作', 'Free camera': '自由视角', 'Camera perspective': '切换视角', 'Melee: combo / default mode': '近战：连招 / 普通', 'Sound bait (fake steps or gunfire)': '声音诱饵（假脚步或枪声）',
@@ -686,6 +686,7 @@
     'Crouch': '蹲下', 'Reload': '换弹', 'Ability / aim': '技能 / 瞄准', 'Interact / swap gear': '互动 / 换装备',
     'Primary weapon': '主武器', 'Secondary weapon': '副武器', 'Support item': '辅助道具',
     'Inspect weapon': '检视武器', 'Inspect weapon or item': '检视武器或道具', 'Quick melee': '快速近战', 'Quick chat': '快捷聊天', 'Comms wheel 1': '通讯轮盘 1',
+    'SPACE': '空格', 'L-SHIFT': '左 Shift', 'R-SHIFT': '右 Shift', 'L-CTRL': '左 Ctrl', 'R-CTRL': '右 Ctrl', 'L-ALT': '左 Alt', 'R-ALT': '右 Alt',
     'Comms wheel 2': '通讯轮盘 2', 'Scoreboard': '计分板', 'PRESS A KEY…': '请按键…',
     'RESET ALL TO DEFAULT': '全部恢复默认', 'RESET TO DEFAULT': '恢复默认', 'SIZE': '大小', 'THICKNESS': '粗细',
     'CENTER GAP': '中心间隙', 'DOT SIZE': '圆点大小', 'OPACITY': '透明度', 'BLACK OUTLINE': '黑色描边',
