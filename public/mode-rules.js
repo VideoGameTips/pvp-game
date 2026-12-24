@@ -17,7 +17,7 @@
 //   botBack(bot)         false: a fallen bot stays down until the mode says otherwise
 //   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you | endless: the next magazine is always there | rounds: this many bullets, no more
 //   amongBots            how many of the bots' shots at each other hit (1: every one). Where one hit is enough they would be at forty before you have ten
-//   score()              the line under the result
+//   score()              the line under the result | title(won) the word above it | tallies: the bar and that line count the kills themselves
 //   clean()              puts away everything the mode made
 //   own                  the mode tells its own story: no bar, no death card, no countdown
 //   practice, noFight, teamMvp, liveLoadout: nothing is won here | nothing to shoot at: no kills in the result, and the mouse may be loose | the winners' best player is shown | the kit can be changed at the start

@@ -30,7 +30,7 @@ function zombieSpawnPoint() {
 function zombieSpawn(o = {}) {
   const Z = match.zombie, at = o.at || zombieSpawnPoint(), y = o.floorY ?? at.y ?? 0;
   return newBot({ id: `zombie_${Date.now()}_${Z.n++}`, name: 'Zombie', skin: ZOMBIE_SKIN_IDS[Math.floor(Math.random() * ZOMBIE_SKIN_IDS.length)], team: 'enemy', x: at.x, y, z: at.z,
-    hp: o.hp || zombieHpFor(Z.wave), floor: o.floor || 0, floorY: y, zombie: true, think: zombieThink, zSpeed: o.speed || zombieSpeedFor(Z.wave), lastAtk: 0, activeSlot: 'melee' });
+    hp: o.hp || zombieHpFor(Z.wave), floor: o.floor || 0, floorY: y, zombie: true, risen: Date.now() + 600, think: zombieThink, zSpeed: o.speed || zombieSpeedFor(Z.wave), lastAtk: 0, activeSlot: 'melee' });
 }
 
 // The nearest living thing a zombie can go for: you, and in Last Stand your teammates too.
@@ -46,12 +46,15 @@ function zombieTargetFor(bot) {
   }
   return best;
 }
+let _clawFree = 0;
 function zombieThink(bot, dt, now) {
   const ls = !!(match && match.type === 'laststand');
   if (!match || match.over || (isDead && !ls)) { syncBotMesh(bot); return; }
+  if (now < bot.risen) { syncBotMesh(bot); const m = remoteMeshes[bot.id]; if (m) m.position.y -= (bot.risen - now) / 600 * 1.9 * m.scale.y; return; }      // up out of the floor
   const tgt = zombieTargetFor(bot);
   if (!tgt) { syncBotMesh(bot); return; }
   let spd = bot.zSpeed || 3.4;
+  if (Math.hypot(tgt.x - bot.x, tgt.z - bot.z) > 11) spd *= 1.5;      // (from far away they run; near you they shamble)
   if (bot.frostSlow != null) spd *= Math.max(0.15, bot.frostSlow / 100);
   if (now < (bot._chillUntil || 0)) spd *= 0.5;
   if (now < (bot._rootUntil || 0)) spd = 0;
@@ -75,10 +78,13 @@ function zombieThink(bot, dt, now) {
   }
   // a claw: it winds up, and lands only if you are still there
   const sameLevel = Math.abs((me.y - 1.65) - (bot.y || 0)) < 1.6;
-  if (!bot._windup && dist < 1.75 && sameLevel && now - (bot.lastAtk || 0) > 900) bot._windup = now + 320;
+  if (!bot._windup && dist < (bot.reach || 1.75) && sameLevel && now - (bot.lastAtk || 0) > 900 && (!tgt.isPlayer || now >= _clawFree)) {
+    bot._windup = now + 320;
+    if (tgt.isPlayer) _clawFree = now + 420;      // (a crowd round you takes turns: nine at once were a whole life in a second)
+  }
   if (bot._windup && now >= bot._windup) {
     bot._windup = 0; bot.lastAtk = now;
-    if (dist < 2.2 && sameLevel) {
+    if (dist < (bot.big ? 2.8 : 2.2) && sameLevel) {
       if (tgt.isPlayer) botHitsMe(bot.id, 'zombie_claw'); else zombieClawsBot(bot, tgt.bot);
       spawnHitParticle(new THREE.Vector3(bot.x + dx / dist * 0.9, 1.3, bot.z + dz / dist * 0.9));
     }

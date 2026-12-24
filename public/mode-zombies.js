@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════════════════
 // 🧟 ZOMBIE TOWER (it began as Zombie Survival's endless waves, and the wave director below is still that: it runs on any open map; the tower's
 // own mission, with a floor of the dead at a time, a horde and a radio, is THE MISSION further down). Solo, and you begin with your fists and nothing else. Every zombie has a
-// small chance to drop ammo or a new weapon, so the kit is whatever the dead give you: slot 1 stays your fists, slot 2 is
-// the latest thing you picked up (walk over it; what you were holding disappears). The kit is the same two-slot kit as Dice Duel and Weapon Roulette, held in match.roulette so every rule
+// small chance to drop ammo or a new weapon, so the kit is whatever the dead give you: slot 1 is your fists, or the latest
+// thing to hit with that you picked up, slot 2 the latest gun (what was in it disappears). The kit is the same two-slot kit as Dice Duel and Weapon Roulette, held in match.roulette so every rule
 // of it (keys 1 and 2, the HUD, getting your own loadout back at the end) is already there.
 // A zombie is a bot that skips the whole bot AI: no aim, no cover, no plan. It walks the nav route to you at its wave's
 // speed, winds up a claw swing when it is close and hits if you have not stepped away. A wave is bigger, tougher and
@@ -10,10 +10,11 @@
 // ══════════════════════════════════════════════════════════════════════════
 const ZOMBIE_CAP = 26;                  // alive at once, however big the wave
 const ZOMBIE_BREAK_MS = 4500, ZOMBIE_WAVE_MAX_MS = 55000;   // the breather, and the longest a wave can hang on before the next one comes anyway
-const ZOMBIE_DROP_WEAPON = 0.035, ZOMBIE_DROP_AMMO = 0.06, ZOMBIE_DROP_PITY = 0.0015, ZOMBIE_DROP_MAX = 0.12;   // per zombie; the weapon chance grows with every zombie that gave nothing
+const ZOMBIE_DROP_WEAPON = 0.035, ZOMBIE_DROP_AMMO = 0.06, ZOMBIE_DROP_HEAL = 0.25, ZOMBIE_DROP_PITY = 0.0015, ZOMBIE_DROP_MAX = 0.12;   // per zombie; the weapon chance grows with every zombie that gave nothing, the one for health with how hurt you are
 const ZOMBIE_PICKUP_LIFE_MS = 30000, ZOMBIE_PICKUP_RADIUS = 1.7;
-const ZOMBIE_HEAL = 25;                 // a breath between waves
+const ZOMBIE_HEAL = 25, ZOMBIE_HEALTH = 60;      // a breath between waves; a red box
 const zombiePickups = [];
+const towerName = fl => fl === 0 ? 'THE LOBBY' : fl === TOWER_FLOORS - 1 ? 'THE ROOF' : `FLOOR ${fl}`;
 const towerFloorName = fl => fl === 0 ? 'LOBBY' : fl === TOWER_FLOORS - 1 ? 'ROOF' : `FLOOR ${fl}/${TOWER_FLOORS - 2}`;
 MODE_RULES.zombie = {
   botBack: deadStayDown,
@@ -35,11 +36,13 @@ MODE_RULES.zombie = {
     if (!Z || Z.phase === 'story') return ['', modeName(), ''];
     if (!T) return [Z.wave ? `WAVE ${Z.wave}` : 'GET READY', `${zombiesUp() + (Z.toSpawn || 0)} LEFT`, kills];
     const here = zombiesUp() + (T.packs[T.floor]?.toSpawn || 0);
-    return [towerFloorName(T.floor), Z.phase === 'outro' ? 'CALLING FOR HELP' : Z.phase === 'horde' ? (T.radioDropped ? 'TAKE THE RADIO' : `${T.hordeLeft + zombiesUp()} LEFT`) : here ? `${here} LEFT` : 'CLIMB THE LADDER', kills];
+    return [towerFloorName(T.floor), Z.phase === 'outro' ? 'CALLING FOR HELP' : T.radioDropped ? 'TAKE THE RADIO' : T.lid ? `HOLD ON: ${Math.max(0, Math.ceil((T.holdUntil - Date.now()) / 1000))}` : Z.phase === 'horde' ? (T.floor ? 'RUN!' : `${T.hordeLeft + zombiesUp()} LEFT`) : here ? `${here} LEFT` : 'CLIMB THE LADDER', kills];
   },
+  tallies: true,
+  title: won => { const Z = match.zombie, T = Z?.tower; return won || !T ? '' : Z.best > Math.max(1, Z.before) ? 'NEW BEST!' : towerName(T.topFloor); },
   score() {
     const Z = match.zombie, T = Z?.tower;
-    return !Z ? '' : T ? `Highest floor: ${T.topFloor === 0 ? 'the lobby' : T.topFloor === TOWER_FLOORS - 1 ? 'the roof' : T.topFloor}  ·  Zombies killed: ${Z.kills}`
+    return !Z ? '' : T ? `Highest: ${towerName(T.topFloor)} · Zombies killed: ${Z.kills} · Best: ${towerName(Math.max(1, Z.best) - 1)}`
       : `Waves survived: ${Math.max(0, Z.wave - 1)}  ·  Zombies killed: ${Z.kills}  ·  Best: wave ${Z.best}`;
   },
 };
@@ -97,43 +100,47 @@ function zombieDarken(on) {
     _zombieLights = null;
   }
 }
-// What the dead may drop, by type. Not the whole armoury: no gimmick guns, no energy toys, nothing from the archive. Sidearms,
-// shotguns, SMGs, rifles, a few heavies and explosives, some melee and a handful of throwables, in four steps of rarity.
+// What the dead may drop. Not the whole armoury: no gimmick guns, no energy toys, nothing from the archive. In four steps, by how many of the dead
+// they bring down (measured: a pack of ten, fourteen seconds). A gun takes the place of your gun, something to hit with the place of your fists.
 const ZOMBIE_DROP_POOL = {
-  C: ['pistol', 'machine_pistol', 'tempest', 'snub_revolver', 'twin_burst', 'sawed_off', 'mp40', 'm:bat', 'm:knife', 'm:sabre', 'u:frag', 'u:medkit', 'u:molotov'],
-  B: ['revolver', 'mauser', 'duelist_pistol', 'auto_revolver', 'sg8', 'vector', 'bulldog', 'burst', 'ak20', 'lever', 'm:katana', 'm:combat_axe', 'u:stim', 'u:land_mine'],
-  A: ['hand_cannon', 'akimbo', 'p90', 'raptor', 'srx', 'rpd', 'grenade_launcher', 'm:chainsaw', 'm:sledge', 'u:mini_turret', 'u:smoke'],
-  S: ['minigun', 'chain_gun', 'rpg', 'railgun', 'm:chain_hammer', 'u:satchel'],
+  C: ['pistol', 'snub_revolver', 'sawed_off', 'twin_burst', 'duelist_pistol', 'auto_revolver', 'mauser', 'm:bat', 'm:sabre'],
+  B: ['machine_pistol', 'tempest', 'revolver', 'lever', 'sg8', 'bulldog', 'burst', 'srx', 'm:knife', 'm:combat_axe'],
+  A: ['mp40', 'vector', 'p90', 'raptor', 'akimbo', 'ak20', 'hand_cannon', 'grenade_launcher', 'm:katana', 'm:sledge'],
+  S: ['minigun', 'chain_gun', 'rpd', 'rpg', 'm:chainsaw', 'm:chain_hammer'],
 };
 const ZOMBIE_DROP_TIER_WEIGHT = { C: 52, B: 31, A: 13, S: 4 };
-function zombieDropRoll(avoidId, gunsOnly) {
-  let r = Math.random() * 100, tier = 'C';
-  for (const t of ['C', 'B', 'A', 'S']) { r -= ZOMBIE_DROP_TIER_WEIGHT[t]; if (r < 0) { tier = t; break; } }
-  let ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id) && id !== avoidId && (!gunsOnly || diceInfo(id).kind === 'gun'));
+function zombieDropRoll(gunsOnly, tier) {
+  let r = Math.random() * 100;
+  if (!tier) for (const t of ['C', 'B', 'A', 'S']) { r -= ZOMBIE_DROP_TIER_WEIGHT[t]; if (r < 0) { tier = t; break; } }
+  let ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id) && !rngKit()?.slots.includes(id) && (!gunsOnly || diceInfo(id).kind === 'gun'));
   if (!ids.length) ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id));
   return { tier, weaponId: ids[Math.floor(Math.random() * ids.length)] };
 }
 function zombieStart() {
   const bestKey = activeMapName === ZOMBIE_TOWER_MAP ? 'pvp_zombie_tower_best' : 'pvp_zombie_best';
   const best = parseInt((() => { try { return localStorage.getItem(bestKey) || '0'; } catch (e) { return '0'; } })(), 10) || 0;
-  const tower = activeMapName === ZOMBIE_TOWER_MAP ? { floor: 0, cand: 0, candT: 0, packs: {}, hordeStarted: false, hordeLeft: 0, hordeNext: 0, radioDropped: false, topFloor: 0 } : null;
+  const tower = activeMapName === ZOMBIE_TOWER_MAP ? { floor: 0, cand: 0, candT: 0, packs: {}, hordeStarted: false, hordeLeft: 0, hordeNext: 0, holdUntil: 0, supplyAt: 0, lid: null, turn: null, radioDropped: false, topFloor: 0 } : null;
   match.zombie = { wave: 0, kills: 0, toSpawn: 0, nextWaveAt: Infinity, waveStartedAt: 0, nextSpawnAt: 0, phase: 'story',
-                   sinceDrop: 0, best, bestKey, n: 0, holder: match.roulette, story: null, storyLock: false, tower, outro: null };
+                   sinceDrop: 0, best, before: best, bestKey, n: 0, holder: match.roulette, story: null, storyLock: false, tower, outro: null };
   for (const b of gameBots) b.team = 'enemy';
+  for (const F of tower ? MAP_TOWER.floors : []) if (F.ladder) F.ladder.stepOff = towerStepOff;
   zombieStoryStart();                                         // the story first; the waves begin when it is over
+  if (best > 1) zombieStorySkip();                            // (once you have been up a floor you know it)
 }
-// A place on the floor you are on, a long way from you but a short walk by the route the dead take (so never behind a wall they cannot get round).
-function towerSpawnPoint(minFar = 16) {
+// A place on the floor you are on, about `far` metres from you, never behind a wall they cannot get round: on the side you are going to (the ladder)
+// and out of your sight, if there is one like that.
+function towerSpawnPoint(minFar = 12, far = 19) {
   const T = match.zombie.tower, fl = T.floor, g = towerGrid(fl), fy = towerFloorTop(fl);
   if (!g) return { x: 0, z: 0 };
   _botNavFill(g, navCell(g, camera.position.x, camera.position.z));
-  let best = null, bestScore = -1;
+  const me = camera.position, to = towerWayOn(), ahead = to && Math.hypot(to.x - me.x, to.z - me.z) > 12 ? Math.atan2(to.x - me.x, to.z - me.z) : null;
+  let best = null, bestScore = -Infinity;
   for (let i = 0; i < 80; i++) {
     const x = g.x0 + (Math.random() * g.W | 0) + 0.5, z = g.z0 + (Math.random() * g.H | 0) + 0.5, k = navCell(g, x, z);
     if (g.blocked[k] || g.dist[k] < 0) continue;
     const d = Math.hypot(x - camera.position.x, z - camera.position.z);
     if (d < minFar) continue;
-    const score = 1 / (1 + Math.abs(d - 26)) + Math.random() * 0.15;                 // somewhere around 26 m is about right
+    const score = Math.random() - Math.abs(d - far) / 10 + (ahead === null ? 0 : Math.cos(Math.atan2(x - me.x, z - me.z) - ahead)) + (hasLineOfSight(me.x, me.z, x, z, me.y, fy + 1) ? 0 : 0.6);
     if (score > bestScore) { bestScore = score; best = { x, z }; }
   }
   if (!best) { const k = g.dist.findIndex((d, k) => !g.blocked[k] && d > 12); if (k >= 0) best = navSpot(g, k); }
@@ -379,27 +386,48 @@ function zombieStoryCleanup() {
   if (Z) Z.storyLock = false;
   for (const b of gameBots.slice()) if (b.squad) dropBot(b);
 }
+<<<<<<< HEAD
 // Where a zombie on this floor should head to reach (tx, tz): null when nothing is in between, nor the hole in the floor (go straight), or a cell a few steps along the route.
 function towerNavPoint(bot, tx, tz) {
   const g = towerGrid(bot.floor || 0); if (!g) return null;
   const nowMs = performance.now();
   if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = navStraight(g, bot.x, bot.z, tx, tz) && hasLineOfSight(bot.x, bot.z, tx, tz, (bot.y || 0) + 0.5); }
+=======
+// Is there room for a body all the way from here to there? (Seeing you is not enough: you are seen across the hole, and past the corner of a box.)
+function towerStraight(g, x, z, tx, tz, near = 0) {
+  const d = Math.hypot(tx - x, tz - z);
+  for (let s = 0.5; s < d - near; s += 0.5) if (g.blocked[navCell(g, x + (tx - x) * s / d, z + (tz - z) * s / d)]) return false;
+  return true;
+}
+// Where a zombie on this floor should head to reach (tx, tz): null when it can go straight, or a cell some steps along the route.
+function towerNavPoint(bot, tx, tz) {
+  const g = towerGrid(bot.floor || 0); if (!g) return null;
+  const nowMs = performance.now();
+  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = towerStraight(g, bot.x, bot.z, tx, tz, 1.2); }
+>>>>>>> claude/review-1224-r3
   if (bot._los) return null;
-  const goal = navCell(g, tx, tz), here = navCell(g, bot.x, bot.z);
+  const goal = navFree(g, navCell(g, tx, tz), 4), here = navCell(g, bot.x, bot.z);      // (free: you may stand against a wall, or at the edge of the hole)
   if (goal < 0 || here < 0) return null;
   if (g.goal !== goal || !g.dist) _botNavFill(g, goal);      // (the walls of a floor never move)
   const dist = g.dist;
-  if (dist[here] < 0) { const free = navFree(g, here, 3, k => dist[k] >= 0); return free < 0 ? null : navSpot(g, free); }      // pressed against a wall (the margin shuts the cells beside it)
-  let cur = here;
-  for (let step = 0; step < 3; step++) {                 // down the numbers, a few cells at a time
+  if (dist[here] < 0) {                                  // pressed against something (the margin shuts the cells beside it): the open cell near it that is furthest along
+    let best = -1;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = navCell(g, bot.x + di, bot.z + dj); if (k >= 0 && dist[k] >= 0 && (best < 0 || dist[k] < dist[best])) best = k; }
+    return best < 0 ? null : navSpot(g, best);
+  }
+  let cur = here, spot = null;
+  for (let step = 0; step < 6; step++) {                 // down the numbers, as far as it can walk in one line
     let best = cur;
     navNext(g, cur, m => { if (dist[m] >= 0 && dist[m] < dist[best]) best = m; });
     if (best === cur) break;
     const at = navSpot(g, best);
     if (step && !navStraight(g, bot.x, bot.z, at.x, at.z, 0)) break;                  // (not round a corner: it would be cut)
     cur = best;
+    const at = navSpot(g, cur);
+    if (step && !towerStraight(g, bot.x, bot.z, at.x, at.z)) break;
+    spot = at;
   }
-  return cur === here ? null : navSpot(g, cur);
+  return spot;
 }
 
 // The wave director: counts down to a wave, trickles its zombies in (never more than ZOMBIE_CAP at once), and when the last
@@ -442,27 +470,50 @@ function updateZombieMode(dt) {
   updateMatchHUD();
 }
 // ══════════════════════════════════════════════════════════════════════════
-// 🏢 THE MISSION. Twenty-four ladders up to the roof, a pack of the dead on every floor (bigger and tougher the higher you go: they come in
-// a trickle, and you may climb at any time, but the dead on a floor cannot climb after you), and on the roof a HORDE: a swarm a hundred and
-// thirty strong that comes for you wherever you are. You have to get out, all the way back down; the swarm follows you floor by floor and
-// the dead you left behind are put back in it. Kill the very last one and a radio drops from it: take it (F) and call for the way out.
+// 🏢 THE MISSION. Twenty-four ladders up to the roof, a pack of the dead on every floor, bigger and tougher the higher you go. A place is three
+// floors: on the first they come as they are, on the second they are quick, and on the third there is a big one, who always leaves you a gun, a
+// better one the higher you are. A floor that is done fills your gun. On the roof THE HORDE: hold out until the roof breaks under you, and from where
+// you land run down, with more of them in your way on every floor. The last of them wait in the lobby, and the very last drops a radio: take it (F) and call for the way out.
 // ══════════════════════════════════════════════════════════════════════════
-const TOWER_HORDE = 130, TOWER_HORDE_CAP = 34;
+const TOWER_HOLD_MS = 30000, TOWER_HOLD_CAP = [3, 8];                         // the roof: how long, and how many at once, from the first second to the last
+const TOWER_FALL = 7, TOWER_RUN = 7, TOWER_LAST = 24, TOWER_LAST_CAP = 8;     // the floor you land on when it breaks; the dead on every floor from there down; those in the lobby
+const TOWER_SUPPLY_MS = 12000;                                                // while you hold the roof or the lobby, something for your gun and something for you drop in the middle this often
 const TOWER_EASY = [2, 2, 3];                                                 // the first floors are for finding your feet: a few at a time, slower and softer
-function towerPackSize(fl) { return 3 + Math.floor(fl * 0.85); }              // 3 in the lobby, 22 on the 23rd floor
+function towerPackSize(fl) { return 3 + Math.floor(fl * 0.7); }               // 3 in the lobby, 19 on the 23rd floor, in two halves
 function towerCap(fl) { return TOWER_EASY[fl] || 8 + Math.floor(fl / 3); }   // alive at once on a floor (up to 15)
 function towerStats(fl) { const w = 1 + fl * 0.4; return TOWER_EASY[fl] ? { hp: 45 + fl * 8, speed: 2.3 + fl * 0.25 } : { hp: zombieHpFor(w), speed: zombieSpeedFor(w) }; }
+const towerMood = fl => fl === TOWER_FLOORS - 2 || fl && fl % 3 === 0 ? 'big' : fl % 3 === 2 && fl > 2 ? 'quick' : '';
+const towerGift = fl => fl < 7 ? 'B' : fl < 16 ? 'A' : 'S';                  // what the big one of a floor leaves
+// One of the dead of a floor. The last of the pack is the big one, where there is one.
+function towerSpawn(fl, big) {
+  const st = towerStats(fl), quick = towerMood(fl) === 'quick';
+  const bot = zombieSpawn({ floor: fl, floorY: towerFloorTop(fl), at: towerSpawnPoint(), hp: st.hp, speed: st.speed * (big ? 0.85 : quick ? 1.25 : 1) });
+  if (!big && !quick) return;
+  const mesh = remoteMeshes[bot.id], size = big ? 1.5 : 0.85;
+  mesh.scale.setScalar(size); mesh._bodyScale = size; bot.big = big;
+  if (big) bot.reach = 2.4;
+  if (big) showAnnouncement('THE BIG ONE', 'It carries something good', '#ffaa66', 1800);
+}
+// Where you have to go next on this floor: the ladder up, or on the way back the hole down.
+function towerWayOn() {
+  const T = match.zombie.tower, l = MAP_TOWER.floors[match.zombie.phase === 'horde' ? T.floor - 1 : T.floor]?.ladder;
+  return l ? mapLadderPose(l) : null;
+}
 function towerHere(fl) { return gameBots.filter(b => b.zombie && !b.dead && b.floor === fl); }
 function towerEnterFloor(fl) {
   const Z = match.zombie, T = Z.tower, before = T.floor;
   T.floor = fl; T.topFloor = Math.max(T.topFloor, fl);
-  let sent = 0;
-  for (const b of gameBots.slice()) if (b.zombie && b.floor !== fl) { if (!b.dead) sent++; dropBot(b); }      // the dead cannot climb after you...
-  if (Z.phase === 'horde') T.hordeLeft += sent;                                                                    // ...but the swarm does: whoever was left behind rejoins it, on your floor
+  for (const b of gameBots.slice()) if (b.zombie && b.floor !== fl) {      // the dead cannot climb after you: they wait there for you to come back
+    const pack = T.packs[b.floor];
+    if (!b.dead && Z.phase === 'climb' && pack && !pack.cleared) pack.toSpawn++;
+    dropBot(b);
+  }
+  if (Z.phase === 'horde') { T.hordeLeft = fl ? TOWER_RUN : TOWER_LAST; T.hordeNext = 0; T.supplyAt = Date.now() + TOWER_SUPPLY_MS; if (fl % 3 === 0) towerSupply(); if (fl) healMe(ZOMBIE_HEAL); }
   if (T.topFloor + 1 > Z.best) { Z.best = T.topFloor + 1; try { localStorage.setItem(Z.bestKey, String(Z.best)); } catch (e) {} }
   if (fl !== before) {
-    const tag = fl === 0 ? 'THE LOBBY' : fl === TOWER_FLOORS - 1 ? 'THE ROOF' : `FLOOR ${fl}`;
-    showAnnouncement(tag, Z.phase === 'horde' ? 'Keep going down' : MAP_TOWER.place(fl).name === tag.replace('THE ', '') ? '' : MAP_TOWER.place(fl).name, '#aaccff', 1200);
+    const tag = towerName(fl);
+    const mood = T.packs[fl]?.cleared ? '' : { quick: ' · Quick ones here', big: ' · A big one here' }[towerMood(fl)] || '';
+    showAnnouncement(tag, Z.phase === 'horde' ? (fl ? 'Keep going down' : 'The last ones wait here') : fl % (TOWER_FLOORS - 1) === 0 ? '' : MAP_TOWER.place(fl).name + mood, '#aaccff', 1800);
   }
 }
 // The hatches: while the climb is on, a floor's ladder is shut (a hatch over the hole, a red light round it, and the ladder will not take hold of you)
@@ -486,20 +537,61 @@ function towerLadderBlocked() {
   playSoundEvent('hitmarker', { volume: 0.5, minGap: 0, tier: 'white' });
 }
 function towerFloorCleared() {
-  const T = match.zombie.tower;
-  healMe(ZOMBIE_HEAL);
-  showAnnouncement(T.floor === 0 ? 'LOBBY CLEAR' : `FLOOR ${T.floor} CLEAR`, `+${ZOMBIE_HEAL} HP · the ladder is open`, '#aaffaa', 2200);
+  const T = match.zombie.tower, heal = ZOMBIE_HEAL * (towerMood(T.floor) === 'big' ? 4 : 1);      // (a place that is done is a real rest)
+  healMe(heal);
+  towerSupply();
+  showAnnouncement(T.floor === 0 ? 'LOBBY CLEAR' : `FLOOR ${T.floor} CLEAR`, `+${heal} HP · the ladder is open`, '#aaffaa', 2200);
   playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'blue' });
 }
+// Something for your gun, on the way you are going: a few steps from the ladder up, the hole down, or the middle of the roof and the lobby.
+function towerSupply() {
+  if (!zombieHoldsAmmoUser() || zombiePickups.some(p => p.kind === 'ammo' && p.stays && Math.abs(p.y - towerFloorTop(match.zombie.tower.floor)) < 2)) return;
+  const T = match.zombie.tower, to = T.floor === TOWER_FLOORS - 1 ? null : towerWayOn();
+  for (const [kind, at] of to ? [['ammo', 0.8]] : [['ammo', 1], ['health', -1]]) zombieDropPickup(kind, to ? to.x * at : at * 3, to ? to.z * at : at * 3, null, null, towerFloorTop(T.floor)).stays = true;
+}
 function towerStartHorde() {
-  const Z = match.zombie, T = Z.tower;
-  T.hordeStarted = true; Z.phase = 'horde'; T.hordeLeft = TOWER_HORDE; T.hordeNext = Date.now() + 2600;
-  showAnnouncement('THE HORDE', `${TOWER_HORDE} zombies! Run back down · the last one drops the radio`, '#ff5555', 3600);
+  const Z = match.zombie, T = Z.tower, h = MAP_TOWER.floors[T.floor].hole, top = towerFloorTop(T.floor);
+  T.hordeStarted = true; Z.phase = 'horde'; T.hordeNext = Date.now() + 1800; T.holdUntil = Date.now() + TOWER_HOLD_MS; T.supplyAt = 0;
+  T.lid = new THREE.Box3(new THREE.Vector3(h.x0, top - TOWER_TH, h.z0), new THREE.Vector3(h.x1, top, h.z1)); T.lid.tall = true; wallColliders.push(T.lid);      // (nobody leaves before the time is up)
+  showAnnouncement('THE HORDE', 'Hold out until help hears you', '#ff5555', 3600);
   playSoundEvent('hitmarker', { volume: 1, minGap: 0, tier: 'orange' });
   flashScreen('rgba(255,40,40,0.25)', 500);
 }
+// The roof gives way, as the lobby's floor did at the start: a second of dark, and you are a good way down, under the ladder of that floor.
+function towerCaveIn() {
+  const Z = match.zombie, U = storyScreen(true), by = Math.sign(towerP(TOWER_FALL)[0]) * 21;
+  towerOpenRoof(); Z.storyLock = true;
+  U.dark.style.transition = 'opacity .35s'; U.dark.style.opacity = '1';
+  storyAudio({ ms: 900, freq: 70, type: 'lowpass', gain: 0.7, attack: 0.01, release: 0.5 });
+  inMatch(350, () => { for (const b of gameBots.slice()) if (b.zombie) dropBot(b); });
+  inMatch(800, () => {
+    camera.position.set(by, towerFloorTop(TOWER_FALL) + PLAYER_EYE_HEIGHT, by); playerYVel = 0; Z.storyLock = false;
+    euler.set(0, Math.atan2(by, by), 0); camera.quaternion.setFromEuler(euler);
+    towerEnterFloor(TOWER_FALL);
+    U.dark.style.transition = 'opacity .9s'; U.dark.style.opacity = '0';
+    inMatch(900, () => storyScreen(false));
+  });
+}
+function towerOpenRoof() {
+  const T = match.zombie.tower, i = wallColliders.indexOf(T.lid);
+  if (i >= 0) wallColliders.splice(i, 1);
+  T.lid = null;
+}
+// You come up a ladder with your nose to a corner: turn to where the floor is. (Added to your own turning, not instead of it.)
+function towerTurn(dt) {
+  const T = match.zombie.tower, W = T.turn; if (!W) return;
+  const ease = t => t * t * (3 - 2 * t), was = W.t; W.t = Math.min(1, was + dt / 0.45);
+  euler.y += W.by * (ease(W.t) - ease(was)); camera.quaternion.setFromEuler(euler);
+  if (W.t === 1) T.turn = null;
+}
+function towerStepOff(ladder) {
+  const T = match?.zombie?.tower; if (!T) return;
+  const p = mapLadderPose(ladder), to = Math.atan2(Math.sign(p.x), 0.18 * Math.sign(p.z));      // along the wall, past the hole
+  T.turn = { t: 0, by: Math.atan2(Math.sin(to - euler.y), Math.cos(to - euler.y)) };
+}
 function updateZombieTower(dt, now) {
   const Z = match.zombie, T = Z.tower;
+  towerTurn(dt);
   // which floor are you on? the one you have been standing on for a moment (not one you fall or climb past)
   if (isPlayerGrounded() && !window._mapLadder) {
     const c = towerFloorOfY(playerFeetY());
@@ -507,35 +599,44 @@ function updateZombieTower(dt, now) {
     else { T.candT = 0; T.cand = c; }
   }
   towerSyncLocks();
-  const here = towerHere(T.floor), fy = towerFloorTop(T.floor);
+  const here = towerHere(T.floor);
   if (Z.phase === 'climb') {
     let pack = T.packs[T.floor];
-    if (!pack) pack = T.packs[T.floor] = { toSpawn: towerPackSize(T.floor), next: now + (T.floor === 0 ? 2400 : 1400), cleared: false };
+    if (!pack) pack = T.packs[T.floor] = { toSpawn: towerPackSize(T.floor), half: T.floor && towerPackSize(T.floor) >> 1, next: now + (T.floor === 0 ? 2400 : 1400), cleared: false };
     if (!pack.cleared) {
-      if (pack.toSpawn > 0 && here.length < towerCap(T.floor) && now >= pack.next) {
-        const st = towerStats(T.floor);
-        zombieSpawn({ floor: T.floor, floorY: fy, hp: st.hp, speed: st.speed, at: towerSpawnPoint() }); pack.toSpawn--;
-        pack.next = now + Math.max(350, 1100 - T.floor * 28);
+      // The second half is further on: it comes when you are on your way to the ladder, or when you have waited long enough.
+      if (pack.toSpawn === pack.half && here.length === 0) pack.late ||= now + 4000;
+      const way = towerWayOn();
+      pack.ahead = pack.toSpawn > 0 && pack.toSpawn === pack.half && now < (pack.late || Infinity) && Math.hypot(way.x - camera.position.x, way.z - camera.position.z) > 44;
+      if (pack.toSpawn > 0 && !pack.ahead && here.length < towerCap(T.floor) && now >= pack.next) {
+        towerSpawn(T.floor, pack.toSpawn === 1 && towerMood(T.floor) === 'big'); pack.toSpawn--;
+        pack.next = now + (TOWER_EASY[T.floor] ? 1100 : 300 + T.floor * 18);      // (nearly together low down; higher up there are more of them, in a stream, not a wall)
       }
       if (pack.toSpawn === 0 && here.length === 0) { pack.cleared = true; towerFloorCleared(); towerSyncLocks(); }
       // the hatch only opens when they are all down, so a straggler that cannot get to you must not hold the floor shut: after a while the last few are brought to you
       if (pack.toSpawn === 0 && here.length > 0 && here.length <= 3) {
         if (pack.lastCount !== here.length) { pack.lastCount = here.length; pack.sinceAt = now; }
-        else if (now - pack.sinceAt > 45000) { for (const b of here) { const sp = towerSpawnPoint(10); b.x = sp.x; b.z = sp.z; syncBotMesh(b); } pack.sinceAt = now; showAnnouncement('THE LAST ONES', 'They are coming for you', '#ffaa66', 1400); }
+        else if (now - pack.sinceAt > 15000) { for (const b of here) { const sp = towerSpawnPoint(10); b.x = sp.x; b.z = sp.z; syncBotMesh(b); } pack.sinceAt = now; showAnnouncement('THE LAST ONES', 'They are coming for you', '#ffaa66', 1400); }
       } else pack.lastCount = -1;
     }
     if (T.floor === TOWER_FLOORS - 1 && !T.hordeStarted) towerStartHorde();
   } else if (Z.phase === 'horde') {
-    if (T.hordeLeft > 0 && here.length < TOWER_HORDE_CAP && now >= T.hordeNext) {
-      zombieSpawn({ floor: T.floor, floorY: fy, hp: 95 + Math.random() * 40, speed: 3.3 + Math.random() * 1.5, at: towerSpawnPoint() }); T.hordeLeft--;
-      T.hordeNext = now + 420;
+    const roof = T.floor === TOWER_FLOORS - 1, still = roof || !T.floor;
+    if (T.lid && now >= T.holdUntil) towerCaveIn();
+    else if (T.lid && now > T.holdUntil - 3000) { _slamShakeT = 0.3; _slamShakeAmp = 0.012; if (!T.rumble) { T.rumble = true; storyAudio({ ms: 3000, freq: 85, type: 'lowpass', gain: 0.55, attack: 1.2, release: 0.5 }); showAnnouncement('THE ROOF IS BREAKING', '', '#ff5555', 2600); } }
+    if (still && now >= T.supplyAt) { T.supplyAt = now + TOWER_SUPPLY_MS; towerSupply(); }
+    if (!T.radioDropped && (roof || T.hordeLeft > 0) && here.length < (roof ? THREE.MathUtils.lerp(TOWER_HOLD_CAP[1], TOWER_HOLD_CAP[0], (T.holdUntil - now) / TOWER_HOLD_MS) : still ? TOWER_LAST_CAP : TOWER_RUN) && now >= T.hordeNext) {
+      zombieSpawn({ floor: T.floor, floorY: towerFloorTop(T.floor), hp: 95 + Math.random() * 40, speed: 3.3 + Math.random() * 1.5, at: still ? towerSpawnPoint(12, 20) : towerSpawnPoint(8, 13 + T.hordeLeft * 3) }).reach = still ? 1.75 : 3.2;      // (whoever stands in your way strikes in time)
+      if (!roof) T.hordeLeft--;
+      T.hordeNext = now + (still ? 700 : 60);      // (on the way down they are there at once)
     }
   }
 }
 // the last of the horde falls: a radio drops from it
 function towerAfterKill(bot) {
   const Z = match.zombie, T = Z.tower;
-  if (!T || Z.phase !== 'horde' || T.radioDropped || T.hordeLeft > 0) return;
+  if (T && bot.big) { const gift = bot.floor === TOWER_FLOORS - 2 ? { weaponId: 'chain_gun', tier: 'S' } : zombieDropRoll(true, towerGift(bot.floor)); zombieDropPickup('weapon', bot.x, bot.z, gift.weaponId, gift.tier, bot.floorY || 0).stays = true; }
+  if (!T || Z.phase !== 'horde' || T.floor || T.radioDropped || T.hordeLeft > 0) return;
   if (gameBots.some(b => b.zombie && !b.dead && b !== bot)) return;
   T.radioDropped = true;
   zombieDropPickup('radio', bot.x, bot.z, null, null, bot.floorY || 0);
@@ -592,11 +693,12 @@ function zombieRollDrop(bot) {
   const r = Math.random();
   if (r < wChance) {
     Z.sinceDrop = 0;
-    const roll = zombieDropRoll(kit && kit.slots[1], !haveGun);   // (with no gun yet, the first thing you are given is one)
+    const roll = zombieDropRoll(!haveGun);   // (with no gun yet, the first thing you are given is one)
     zombieDropPickup('weapon', bot.x, bot.z, roll.weaponId, roll.tier, bot.floorY || 0);
   } else {
     Z.sinceDrop++;
     if (r < wChance + ZOMBIE_DROP_AMMO && zombieHoldsAmmoUser()) zombieDropPickup('ammo', bot.x, bot.z, null, null, bot.floorY || 0);
+    else if (r > 1 - ZOMBIE_DROP_HEAL * (1 - players[myId].hp / 300)) zombieDropPickup('health', bot.x, bot.z, null, null, bot.floorY || 0);
   }
 }
 function zombieLabelSprite(text, color) {
@@ -608,18 +710,20 @@ function zombieLabelSprite(text, color) {
   return sp;
 }
 function zombieDropPickup(kind, x, z, id, tier, fromY = 0) {
-  const color = kind === 'ammo' ? '#ffd84a' : kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[tier] || '#ffffff');
+  const color = kind === 'ammo' ? '#ffd84a' : kind === 'health' ? '#ff6b6b' : kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[tier] || '#ffffff');
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(kind === 'radio' ? 0.6 : 0.42, kind === 'radio' ? 0.4 : 0.42, kind === 'radio' ? 0.3 : 0.42), new THREE.MeshBasicMaterial({ color: new THREE.Color(color) }));
   g.add(box);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.35, depthWrite: false }));
   beam.position.y = 3; g.add(beam);
-  g.add(zombieLabelSprite(I18N.t(kind === 'ammo' ? 'AMMO' : kind === 'radio' ? 'RADIO' : diceName(id)), color));
+  g.add(zombieLabelSprite(I18N.t(kind === 'ammo' ? 'AMMO' : kind === 'health' ? 'FIRST AID' : kind === 'radio' ? 'RADIO' : diceName(id)), color));
   const gy = botGroundYAt(x, z, fromY + 0.1, 1.05, 2.2);
   g.position.set(x, gy, z);
   scene.add(g);
-  zombiePickups.push({ kind, id, tier, mesh: g, box, born: Date.now(), x, z, y: gy, glow: feelPickupGlow(g, box, color) });
+  const pk = { kind, id, tier, mesh: g, box, born: Date.now(), x, z, y: gy, glow: feelPickupGlow(g, box, color) };
+  zombiePickups.push(pk);
   playSoundEvent('hitmarker', { volume: 0.6, minGap: 0, tier: kind === 'ammo' ? 'orange' : 'blue' });
+  return pk;
 }
 function zombieRemovePickup(i) {
   const pk = zombiePickups[i]; if (!pk) return;
@@ -630,6 +734,7 @@ function zombieRemovePickup(i) {
 function zombieClearPickups() { while (zombiePickups.length) zombieRemovePickup(zombiePickups.length - 1); }
 function zombieCleanup() {
   _zombieNear = null; zombiePrompt(null);
+  if (match.zombie.tower?.lid) towerOpenRoof();
   towerSyncLocks(true);                                  // every hatch open again for whoever uses the map next
   zombieStoryCleanup();
   zombieDarken(false);
@@ -659,20 +764,23 @@ function towerGoal() {
   _towerGoal ||= towerLine('tower-goal', document.getElementById('hud'));
   if (now - _towerGoalAt < 150) return;
   _towerGoalAt = now;
-  const holds = rngKit()?.slots.some(id => diceInfo(id)?.kind === 'gun'), gun = !holds && zombiePickups.find(p => p.kind === 'weapon'), radio = zombiePickups.find(p => p.kind === 'radio');
-  const ladder = fl => { const l = MAP_TOWER.floors[fl]?.ladder; return l && mapLadderPose(l); };
+  const holds = rngKit()?.slots.some(id => diceInfo(id)?.kind === 'gun'), gun = !holds && zombiePickups.find(p => p.kind === 'weapon'), radio = zombiePickups.find(p => p.kind === 'radio'), gift = zombiePickups.find(p => p.kind === 'weapon' && p.stays && Math.abs(p.y - playerFeetY()) < 3), cleared = T.packs[T.floor]?.cleared;
   let say = '', to = null;
   if (radio) { say = 'Take the radio'; to = radio; }
   else if (gun) { say = isTouchUI() ? 'A weapon! Walk there and tap it' : 'A weapon! Walk there and press F'; to = gun; }
-  else if (Z.phase === 'horde') { say = T.floor ? 'Run! Down the ladder' : 'Beat them all: the last one drops a radio'; to = T.floor && ladder(T.floor - 1); }
-  else if (T.packs[T.floor]?.cleared) { say = 'The ladder is open: climb up'; to = ladder(T.floor); }
+  else if (T.lid) say = 'Hold the roof!';
+  else if (Z.phase === 'horde') { say = T.floor ? 'Run! Down the ladder' : 'Beat them all: the last one drops a radio'; to = towerWayOn(); }
+  else if (gift && cleared) { say = 'The big one left you a gun'; to = gift; }
+  else if (cleared) { say = 'The ladder is open: climb up'; to = towerWayOn(); }
   else if (!holds) say = 'Punch the zombies: they drop weapons';
+  else if (T.packs[T.floor]?.late && T.packs[T.floor].ahead) { say = 'More of them ahead: go to the ladder'; to = towerWayOn(); }
+  else if (T.floor < 4) { say = 'Beat them, then take the ladder'; to = towerWayOn(); }
   _towerGoal.hidden = !say || isDead;
   if (!say) return;
   _towerGoal.textContent = I18N.t(say);
   if (!to) return;
   const dx = to.x - camera.position.x, dz = to.z - camera.position.z, arrow = document.createElement('i');
-  arrow.textContent = '⬆'; arrow.style.transform = `rotate(${euler.y - Math.atan2(-dx, -dz)}rad)`;
+  arrow.style.transform = `rotate(${euler.y - Math.atan2(-dx, -dz)}rad)`;
   _towerGoal.append(arrow, ` ${Math.round(Math.hypot(dx, dz))} m`);
 }
 function zombieTakeNearby() {
@@ -686,7 +794,7 @@ function updateZombiePickups(dt) {
   const now = Date.now(), t = now / 1000;
   let near = null, nd = Infinity;
   for (let i = zombiePickups.length - 1; i >= 0; i--) {
-    const pk = zombiePickups[i], age = now - pk.born, forever = pk.kind === 'radio';
+    const pk = zombiePickups[i], age = now - pk.born, forever = pk.stays || pk.kind === 'radio';
     if (!forever && age > ZOMBIE_PICKUP_LIFE_MS) { zombieRemovePickup(i); continue; }
     pk.box.rotation.y += dt * 2.2; pk.box.position.y = 0.55 + Math.sin(t * 3 + i) * 0.12;
     feelPickupGlowTick(pk.glow, t, i);
@@ -694,7 +802,7 @@ function updateZombiePickups(dt) {
     if (isDead) continue;
     const d = Math.hypot(camera.position.x - pk.x, camera.position.z - pk.z);
     if (d > ZOMBIE_PICKUP_RADIUS || Math.abs(camera.position.y - 1.65 - pk.y) > 2.2) continue;
-    if (pk.kind === 'ammo') { zombieRemovePickup(i); zombieTake(pk); continue; }                    // ammo fills you up as you pass
+    if (pk.kind === 'ammo' || pk.kind === 'health') { zombieRemovePickup(i); zombieTake(pk); continue; }      // these you have as you pass
     if (d < nd) { nd = d; near = pk; }                                                              // a weapon (or the radio) waits for you to press F
   }
   _zombieNear = near; zombiePrompt(near);
@@ -702,6 +810,7 @@ function updateZombiePickups(dt) {
 function zombieTake(pk) {
   if (pk.kind === 'radio') { zombieMissionComplete(); return; }
   const kit = rngKit(); if (!kit) return;
+  if (pk.kind === 'health') { healMe(ZOMBIE_HEALTH); showAnnouncement('FIRST AID', `+${ZOMBIE_HEALTH} HP`, '#ff6b6b', 1300); return; }
   if (pk.kind === 'ammo') {
     let any = false;
     for (const id of kit.slots) {
@@ -715,9 +824,10 @@ function zombieTake(pk) {
     return;
   }
   // What you were holding is gone: it does not drop on the floor, it just disappears (a puff where it left your hands).
-  const old = kit.slots[1];
-  if (old) spawnAbilityAOEFX(camera.position.clone().setY(Math.max(0.15, camera.position.y - 1.4)), 1.0, DICE_TIER_COLOR[kit.tiers[1]] ? parseInt(DICE_TIER_COLOR[kit.tiers[1]].slice(1), 16) : 0xffffff);
-  rngRollIn(pk.id, kit, pk.tier, 1);
+  const slot = diceInfo(pk.id)?.kind === 'melee' ? 0 : 1, old = slot && kit.slots[slot];
+  if (old) spawnAbilityAOEFX(camera.position.clone().setY(Math.max(0.15, camera.position.y - 1.4)), 1.0, DICE_TIER_COLOR[kit.tiers[slot]] ? parseInt(DICE_TIER_COLOR[kit.tiers[slot]].slice(1), 16) : 0xffffff);
+  rngRollIn(pk.id, kit, pk.tier, slot);
+  if (!slot) rngSwitchHand(1);                           // (your gun stays in your hands, if you have one)
   showAnnouncement(diceName(pk.id), 'New weapon', DICE_TIER_COLOR[pk.tier] || '#fff', 1600);
   diceSound(pk.tier);
 }

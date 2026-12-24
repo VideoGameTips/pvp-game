@@ -21,6 +21,7 @@ MODE_RULES.laststand = {
     const L = lastStandState, team = gameBots.filter(b => !b.zombie && b.team === 'ally'), next = Math.max(0, Math.ceil((L.nextWaveAt - Date.now()) / 1000));
     return [L.wave ? `WAVE ${L.wave}` : modeName(), L.phase === 'fight' ? `${zombiesUp() + L.toSpawn} LEFT` : L.started ? `NEXT WAVE ${next}s` : 'GET READY', `TEAM ${team.filter(b => !b.dead).length + (isDead ? 0 : 1)}/${team.length + 1}`];
   },
+  tallies: true,
   score: () => `Waves survived: ${Math.max(0, lastStandState.wave - 1)}  ·  Zombies killed: ${lastStandState.kills}  ·  Best: wave ${lastStandState.best}`,
 };
 function lsWaveSize(w) { return Math.round(zombieWaveSize(w) * 1.5); }       // four of you: more of them

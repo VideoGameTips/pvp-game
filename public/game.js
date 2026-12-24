@@ -4147,6 +4147,7 @@ function updateMapLadderMove(dt, input) {
     camera.position.z = p.z+p.normal.z*(top ? -1 : .85);
     camera.position.y = (top ? p.top+.04 : p.bottom)+eye;
     resolveWallCollisions();
+    if (top) ladder.stepOff?.(ladder);
     window._mapLadder = null; window._climbing = false; window._ladderDetachUntil = Date.now()+400;
   }
   return true;
@@ -21227,7 +21228,7 @@ function syncLobbyStats(on) {
 let _edgeWarnEl = null;
 function syncEdgeWarning() {
   let near = false;
-  if (MAP_BOT_BOUNDS[activeMapName] && gameStarted && !inLobby && !isDead && !match?.zombie?.story) {
+  if (MAP_BOT_BOUNDS[activeMapName] && activeMapName !== ZOMBIE_TOWER_MAP && gameStarted && !inLobby && !isDead && !match?.zombie?.story) {
     const b = MAP_BOUNDS[activeMapName];
     near = Math.min(b.halfX - Math.abs(camera.position.x), b.halfZ - Math.abs(camera.position.z)) < 7;
   }
@@ -25748,13 +25749,14 @@ function updateWeaponSelector() {
   const uSlot = document.getElementById('ws-support');
   // 🎲 Dice Duel / Weapon Roulette: two slots, whatever the dice gave you; the melee and utility slots are gone.
   const kit = rngKit();
-  [pSlot, sSlot, mSlot, uSlot].forEach((el, i) => { if (el) el.style.display = slotOpen(HELD_SLOTS[i]) ? '' : 'none'; });
+  [pSlot, sSlot, mSlot, uSlot].forEach((el, i) => { if (el) { el.style.display = slotOpen(HELD_SLOTS[i]) ? '' : 'none'; if (!kit) delete el.dataset.kind; } });
   if (kit) {
     [pSlot, sSlot].forEach((slot, i) => {
       if (!slot) return;
       const it = diceInfo(kit.slots[i]);
       slot.querySelector('.ws-name').textContent = it ? it.item.name : '—';
       slot.classList.toggle('active', kit.hand === i);
+      slot.dataset.kind = it?.kind || '';
     });
     return;
   }
@@ -28460,7 +28462,7 @@ function initMatch() {
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
   myKills = 0; sayKills(); _diedAt.clear();
-  document.getElementById('kill-count').hidden = !!rulesOf(cfg).noFight;
+  document.getElementById('kill-count').hidden = !!(rulesOf(cfg).noFight || rulesOf(cfg).tallies);
   match = {
     type: cfg.type,                        // 'elim' | 'race' | 'ffa' | 'frontlines' | 'laststand' | 'br'
     cfg,
@@ -29323,7 +29325,7 @@ function onEntityDied(targetId, killerId) {
   if (targetId===myId) resetFragWindup();
   ragdollDeath(targetId);
   if (!match || match.over) return;
-  pushKillfeed(targetId, killerId);
+  if (!resolveBot(targetId)?.zombie) pushKillfeed(targetId, killerId);      // (the dead fall by the hundred)
   feelNoteKill(targetId, killerId);
   if (modeRules().own) { modeRules().kill?.(targetId, killerId); return; }
   if (killerId === myId && targetId !== myId) {
@@ -29425,12 +29427,12 @@ function endMatch(winner, reason, hostMvp) {
   if (!rules.noFight) showFunFact('match-over-more');
   renderMatchRivals();
   const title  = document.getElementById('match-over-title');
-  title.textContent = winner == null ? 'MATCH OVER' : isWin ? 'VICTORY' : 'DEFEAT';
-  title.classList.toggle('good', isWin);
+  title.textContent = rules.title?.(isWin) || (winner == null ? 'MATCH OVER' : isWin ? 'VICTORY' : 'DEFEAT');
+  title.classList.toggle('good', isWin || title.textContent === 'NEW BEST!');
   document.getElementById('match-over-sub').textContent = reason || '';
   document.getElementById('match-over-score').textContent = scoreText;
   document.getElementById('match-over-stats').textContent =
-    mvp?.id === myId || rules.noFight ? '' : `${mvp ? 'Your stats: ' : ''}Kills ${Math.max(0, myKills - match.killsAtStart)}  ·  Deaths ${match.deaths}`;
+    mvp?.id === myId || rules.noFight || rules.tallies ? '' : `${mvp ? 'Your stats: ' : ''}Kills ${Math.max(0, myKills - match.killsAtStart)}  ·  Deaths ${match.deaths}`;
   // Say what PLAY AGAIN will replay, so nobody has to guess.
   const modeId = currentModeId();
   document.getElementById('play-again-sub').textContent = modeId
