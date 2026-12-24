@@ -16,6 +16,7 @@
     zombies: ['ZOMBIE TOWER', 'Climb 24 floors, starting with your fists', 'zombie'], laststand: ['HOLD THE FARM', 'Zombies from all sides, 3 teammates beside you', 'farm'], infection: ['INFECTION', 'One bite and you are one of them', 'virus'],
     boss: ['BOSS FIGHT', 'You against a giant robot', 'robot'], boss_core: ['BOSS: THE CORE', 'Rings, shockwaves and beams', 'core'], boss_arsenal: ['BOSS: THE ARSENAL', 'A boss with every weapon there is', 'rocket'],
     underworld: ['UNDERWORLD', 'A story in 16 missions', 'book'], backrooms: ['BACKROOMS', 'Find the way out, level by level', 'door'],
+    party_cup: ['PARTY CUP', 'Five games in a row, then the podium', 'crown'],
     gungame: ['GUN GAME', 'Every kill gives you the next gun', 'gun'], piefight: ['PIE FIGHT', 'Nothing but cream pies', 'pie'], roulette: ['WEAPON ROULETTE', 'A new random gun every 20 s', 'swap'],
     rocket_rumble: ['ROCKET RUMBLE', 'Rockets only. Fly on your own blast', 'rocket'], dice_duel: ['DICE DUEL', 'Roll a die for your weapon', 'dice'], juggernaut: ['JUGGERNAUT', 'One giant against ten hunters', 'shield'],
     oitc: ['ONE IN THE CHAMBER', 'One bullet. One hit. Make it count', 'bullet'], sniper_only: ['SNIPER ONLY', 'Everyone has the same sniper rifle', 'scope'], speedrun: ['SPEEDRUN', '20 bots, as fast as you can', 'timer'],
@@ -27,16 +28,16 @@
     fight: { name: 'BATTLE', icon: 'duel', modes: ['5v5', '1v1', 'ffa5', '3v3', '2v2', '10v10', 'ffa15', 'm4_tower', 'm4_tower_big', 'm4_tower_super'] },
     big: { name: 'BIG MAPS', icon: 'mountain', modes: ['koth', 'koth_hills', 'koth_islands', 'koth_volcano', 'squad3', 'squad4', 'frontlines', 'base_raid', 'dday'] },
     zombies: { name: 'ZOMBIES', icon: 'zombie', modes: ['zombies', 'laststand', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
-    party: { name: 'PARTY', icon: 'pie', modes: ['piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
+    party: { name: 'PARTY', icon: 'pie', modes: ['party_cup', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
     practice: { name: 'PRACTICE', icon: 'target', modes: ['range', 'aim_trainer', 'battle_simulator', 'lobby13'] },
   };
-  // What PLAY starts. starter: the same mode for somebody's first matches, with fewer and weaker bots and a goal within reach.
+  // What PLAY starts (first: something bigger than one match, that begins with that mode). starter: the same mode for somebody's first matches, with fewer and weaker bots and a goal within reach.
   const STARTER = { matches: 3, allies: 3, enemies: 3, killGoal: 30, timeLimit: 240, botHp: 200, difficulty: 'easy' };
   const GAMES = {
     arena: { groups: ['fight', 'practice'], quick: { mode: '5v5', starter: STARTER, starterMaps: ['rail_yard', 'forge', 'citadel', 'alleys'] } },
     hill: { groups: ['big'], quick: { mode: 'koth' } },
     zombies: { groups: ['zombies'], quick: { mode: 'zombies' } },
-    party: { groups: ['party'], quick: { mode: 'piefight' } },
+    party: { groups: ['party'], quick: { mode: 'piefight', first: 'party_cup' } },
   };
   GAMES.all = { ...GAMES.arena, groups: Object.keys(GROUPS) };
   // Ready kits: in every slot the first thing of the list that the player owns. The last of each list everybody has from the start.
@@ -46,6 +47,8 @@
     { id: 'far', name: 'FROM FAR', about: 'Stay back, aim, one shot at a time', icon: 'scope', p: ['srx', 'lever', 'ak20'], s: ['flare'], m: ['fists'], u: ['medkit'] },
     { id: 'fast', name: 'FAST', about: 'Light things, quick feet', icon: 'timer', p: ['vector', 'mp40', 'p90'], s: ['pistol'], m: ['fists'], u: ['adrenaline', 'frag'] },      // (shown to whoever owns one of the three)
   ];
+
+  window.I18N?.add?.({ 'PARTY CUP': '派对杯', 'Five games in a row, then the podium': '五个小游戏连着打，最后上领奖台' });      // (on the first screen, before the cup's own words are here)
 
   const game = GAMES[window.PVP_GAME] || GAMES.all, groups = game.groups.map(id => ({ id, ...GROUPS[id] }));
   window.PVP_SETS = {
@@ -62,7 +65,7 @@
   if (!tabs || !lists) return;
   tabs.hidden = groups.length < 2;
   tabs.innerHTML = groups.map((g, i) => `<button class="mode-tab${i ? '' : ' on'}" role="tab" aria-selected="${!i}" data-group="${g.id}">${icon(g.icon)}<span>${g.name}</span></button>`).join('');
-  lists.innerHTML = groups.map((g, i) => `<div class="mode-group" data-group="${g.id}"${i ? ' hidden' : ''}>` + g.modes.map(id => {
+  lists.innerHTML = groups.map((g, i) => `<div class="mode-group" data-group="${g.id}"${i ? ' hidden' : ''}>` + g.modes.filter(id => id !== game.quick.first).map(id => {      // (that one is the big button already)
     const [name, about, ico] = MODES[id];
     return `<button type="button" class="mode-card" data-mode="${id}">${icon(ico)}<b>${name}</b><span>${about}</span></button>`;
   }).join('') + '</div>').join('');

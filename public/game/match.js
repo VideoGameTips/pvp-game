@@ -898,7 +898,7 @@ function updateMatchTimer(dt) {
   if (!match || match.over) return;
   if (match.cfg.timeLimit && !matchTimeUnlimited()) {
     match.timeLeft = Math.max(0, match.timeLeft - dt);
-    if (!match.timeLeft && !(mpGuest() && mpTeamMatch())) { rules.timeUp?.(); if (!match || match.over) return; }      // (with teams of real players the host's clock decides)
+    if (!match.timeLeft && !(mpGuest() && mpTeamMatch())) { if (match.cfg.cup) endMatch(null, ''); else rules.timeUp?.(); if (!match || match.over) return; }      // (with teams of real players the host's clock decides)
   }
   updateMatchHUD();
 }
@@ -940,6 +940,7 @@ function winningTeamMvp(winner, hostMvp) {
 
 function endMatch(winner, reason, hostMvp) {
   if (!match || match.over) return;
+  if (match.cfg.cup) { window.PVP_CUP.gameOver(); return; }      // (one game of the Party Cup: its points, not the results)
   const mvp = winningTeamMvp(winner, hostMvp);
   const rules = modeRules(), scoreText = rules.score?.() || '';
   match.over   = true;

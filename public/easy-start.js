@@ -67,10 +67,11 @@
     getReady();
   }
   function getReady() {                                   // everything PLAY needs, ahead of time: its files, and as long as nobody plays the map as well
-    const map = ownMapOf(config()) || nextMap, packs = [modePack(QUICK.mode), SETS.isParty(QUICK.mode) && 'party', HILL_MAPS.has(map) && 'war'].filter(name => PACKS[name]);
+    const map = ownMapOf(config()) || nextMap, packs = [QUICK.first, modePack(QUICK.mode), SETS.isParty(QUICK.mode) && 'party', HILL_MAPS.has(map) && 'war'].filter(name => PACKS[name]);
     packs.reduce((before, name) => before.then(() => needPack(name)), Promise.resolve()).then(() => { if (map !== 'auto') buildSoon(map); }, () => {});      // (when the line is down, PLAY asks again and says so)
   }
   function play() {
+    if (QUICK.first) { selectMode(QUICK.first); return; }
     if (!gunsReady()) { withGuns(play); return; }                                   // (looks.js: they are a moment behind the page)
     if (match || gameStarted || inLobby) teardownMatchWorld();
     closeOtherDialogs();
@@ -105,7 +106,8 @@
   }
   function paint() {                                      // the row on top of the mode screen
     const cfg = config(), sub = $('quick-play-sub'), name = $('kit-btn-name');
-    if (sub) sub.textContent = cfg.starter ? 'You and 3 teammates against 3 bots' : `${SETS.label(QUICK.mode)} against bots`;
+    if (sub) sub.textContent = cfg.starter ? 'You and 3 teammates against 3 bots' : QUICK.first ? SETS.modes[QUICK.first][1] : `${SETS.label(QUICK.mode)} against bots`;
+    if (QUICK.first) $('quick-play').querySelector('b').textContent = SETS.label(QUICK.first);
     if (name) name.textContent = kitName();
   }
 
@@ -252,5 +254,7 @@
   bindTap($('quick-play'), play);
   LOOKS.skins.wait.push(() => { if (!nextMap) drawNext(); });      // (after the first screen, the weapons and the clothes)
   $('kit-btn')?.addEventListener('click', openKits);
-  window.PVP_EASY = { label, arrive, play, over, openKits, paint, keepHeld, get newcomer() { return isNew(); } };
+  // For what begins with QUICK.first and starts its matches itself: the map that is ready, and one more for the next time.
+  const takeMap = () => { const id = nextMap; nextMap = ''; return id; }, prepare = () => { if (!nextMap) drawNext(); };
+  window.PVP_EASY = { takeMap, prepare, label, arrive, play, over, openKits, paint, keepHeld, get newcomer() { return isNew(); } };
 })();
