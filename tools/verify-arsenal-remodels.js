@@ -10,10 +10,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await require('./open-game')(page);
+      await require('./open-game').menusOnly(page, Infinity);
       await page.waitForFunction(() => typeof openItemSkins === 'function' && MODEL_SKINS.some(s => s.id === 'revolver_deadeye'));
-      const result = await page.evaluate(() => {
+      const result = await page.evaluate(wide => {
         const check = (value, msg) => { if (!value) throw Error(msg); };
-        const ids = ['revolver_deadeye','chain_hammer_bonebreaker','katana_glass_fang'];
+        const ids = ['revolver_deadeye','chain_hammer_bonebreaker','katana_glass_fang'].slice(0, wide ? 3 : 1);      // (on a phone only the picker is another one)
         currentUser = { username:'Remodel Test', purchased:[], skinInventory:[] };
         const canvas=document.createElement('canvas');canvas.width=640;canvas.height=ids.length*120;
         const ctx=canvas.getContext('2d');
@@ -83,7 +84,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           ctx.fillStyle='#fff';ctx.font='15px system-ui';ctx.fillText(id,385,i*120+61);
           return [id,a,b,count];
         })).then(rows=>({rows,png:canvas.toDataURL().split(',')[1]}));
-      });
+      }, width > 500);
       if (process.env.FINISH_PREVIEW_DIR) fs.writeFileSync(process.env.FINISH_PREVIEW_DIR+'/arsenal-remodels-'+width+'.png', Buffer.from(result.png,'base64'));
       assert.deepEqual(errors, []);
       console.log(width, JSON.stringify(result.rows));
