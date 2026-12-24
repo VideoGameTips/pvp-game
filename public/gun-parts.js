@@ -122,28 +122,34 @@ function gpContouredPart(g,mat,pts,width,x=0,radius=.007) {
   geometry.rotateY(-Math.PI/2);geometry.translate(x+width/2,0,0);smoothManufacturedBevels(geometry);
   const mesh=new THREE.Mesh(geometry,mat);mesh.castShadow=true;mesh.userData.contouredFurniture=true;g.add(mesh);return mesh;
 }
+// Extruded bevels have a corner for every face. This blends their shading at shallow seams, without rounding over sharp profile corners or cut-outs.
+// It runs for every plate of every gun, on the spot when you draw it, so it is written to be quick: numbers in a table, no text keys.
 function smoothManufacturedBevels(geometry) {
-  const positions = geometry.attributes.position, normals = geometry.attributes.normal;
-  const source = normals.array.slice(), seams = new Map();
-  // Extruded bevels duplicate vertices at each face. Blend their shading at
-  // shallow seams without rounding over sharp profile corners or cut-outs.
-  for (let i = 0; i < positions.count; i++) {
-    const key = [positions.getX(i),positions.getY(i),positions.getZ(i)].map(v=>Math.round(v*1e7)).join(',');
-    if (!seams.has(key)) seams.set(key, []);
-    seams.get(key).push(i);
+  const normals = geometry.attributes.normal, pos = geometry.attributes.position.array, source = normals.array.slice(), count = pos.length / 3;
+  const at = new Int32Array(pos.length), facing = new Int32Array(pos.length);           // rounded, to tell what is the same
+  for (let i = 0; i < pos.length; i++) { at[i] = Math.round(pos[i] * 1e7); facing[i] = Math.round(source[i] * 1e5); }
+  const same = (a, i, j) => a[i * 3] === a[j * 3] && a[i * 3 + 1] === a[j * 3 + 1] && a[i * 3 + 2] === a[j * 3 + 2];
+  // The corners that meet in one place are a chain: first[] by place, then next[], in the order they come.
+  let size = 16; while (size < count * 2) size *= 2;
+  const first = new Int32Array(size).fill(-1), last = new Int32Array(size), next = new Int32Array(count).fill(-1);
+  for (let i = 0; i < count; i++) {
+    let slot = (Math.imul(at[i * 3], 73856093) ^ Math.imul(at[i * 3 + 1], 19349663) ^ Math.imul(at[i * 3 + 2], 83492791)) & (size - 1);
+    while (first[slot] >= 0 && !same(at, first[slot], i)) slot = (slot + 1) & (size - 1);
+    if (first[slot] < 0) first[slot] = i; else next[last[slot]] = i;
+    last[slot] = i;
   }
-  for (const indices of seams.values()) for (const i of indices) {
-    const x=source[i*3],y=source[i*3+1],z=source[i*3+2];let nx=0,ny=0,nz=0;
-    const unique = new Set();
-    for (const j of indices) {
-      const a=source[j*3],b=source[j*3+1],c=source[j*3+2];
-      if(x*a+y*b+z*c < .55) continue;
-      const key=[a,b,c].map(v=>Math.round(v*1e5)).join(',');if(unique.has(key))continue;unique.add(key);
-      nx+=a;ny+=b;nz+=c;
+  const seen = [];
+  for (const start of first) for (let i = start; i >= 0; i = next[i]) {
+    const x = source[i * 3], y = source[i * 3 + 1], z = source[i * 3 + 2]; let nx = 0, ny = 0, nz = 0;
+    seen.length = 0;
+    for (let j = start; j >= 0; j = next[j]) {
+      const a = source[j * 3], b = source[j * 3 + 1], c = source[j * 3 + 2];
+      if (x * a + y * b + z * c < .55 || seen.some(k => same(facing, k, j))) continue;
+      seen.push(j); nx += a; ny += b; nz += c;
     }
-    const length=Math.hypot(nx,ny,nz)||1;normals.setXYZ(i,nx/length,ny/length,nz/length);
+    const length = Math.hypot(nx, ny, nz) || 1; normals.setXYZ(i, nx / length, ny / length, nz / length);
   }
-  normals.needsUpdate=true;
+  normals.needsUpdate = true;
   return geometry;
 }
 
