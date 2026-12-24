@@ -259,7 +259,8 @@
     #live-loadout-status { grid-column: 1 / -1; text-align: center; font: 600 13px system-ui, sans-serif; color: #ffbe77; }
     @keyframes cdPop { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-    #spawn-shield { display: none; position: absolute; bottom: 164px; left: 50%; z-index: 60; transform: translateX(-50%); pointer-events: none; }
+    #spawn-shield { display: none; position: absolute; bottom: 230px; left: 50%; z-index: 60; transform: translateX(-50%); pointer-events: none; }      /* (above the first steps, #easy-hud) */
+    @media (max-height: 480px) { #spawn-shield { bottom: 140px; } }
 
     /* ── In-game 2-slot weapon bar ── */
     #weapon-selector {
