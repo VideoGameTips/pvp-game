@@ -651,30 +651,23 @@ window.PVP_ZH_TEXTS = {
   "Outrun every bullet": "跑得比子弹快",
   "One scope. One tap.": "一个瞄准镜，一枪",
   "Make the floor shake": "让地板抖起来",
-  "Everything burns": "什么都烧",
-  "Nothing works for them": "他们什么都用不了",
-  "Heard, never seen": "听得到，看不见",
+
   "You will not pass": "谁也过不去",
-  "Playground chaos": "操场大乱斗",
-  "Heal off their pain": "他们疼，你回血",
+
   "Sprint-only kit": "只管冲的一套",
   "Slow them, finish them": "先冻慢，再收拾",
-  "Shock therapy": "电他们",
+
   "Mid-range scalpel": "中距离的手术刀",
   "Loaded with kitchen tools": "厨房工具全带上",
-  "Pure P2W energy": "花钱变强的感觉",
-  "Built in orbit": "太空里造的",
+
   "Slapstick warfare": "搞笑打法",
-  "Refractive chaos": "光线乱飞",
+
   "Reliable in any mode": "什么模式都好用",
-  "Bar-fight ready": "打架随时行",
-  "Endgame cosmic flex": "终极宇宙炫耀",
-  "Subtle as a brick": "像砖头一样低调",
+
   "Mil-spec professional": "军规专业款",
-  "Outlive everyone": "比谁都活得久",
-  "Phase past their wards": "穿过他们的防守",
+
   // FUN_FACTS
-  "🎯 Bow charges up — a fully-drawn shot ignores armor.": "🎯 弓可以蓄力：拉满的一箭会无视护甲。",
+
   // MAP_BOT_TASTES
   "likes to fight close, in the tangle": "喜欢在复杂的地方近身打",
   "wants long sightlines": "想要看得远",
@@ -1096,7 +1089,7 @@ window.PVP_ZH_TEXTS = {
   "This weapon's own wrap: every weapon can wear a different one at the same time.": "这把武器自己的涂装：每把武器都能同时用不一样的。",
   "Tell the admin what the weapon is, how it should feel and what makes it different. It is read by a person.": "告诉管理员这是什么武器，用起来什么感觉，和别的有什么不一样。会有真人看。",
   // the windows
-  "Close collection": "关闭",
+
   "Collection Owned": "全套都有了",
   "Confirm Blackout purchase": "确认购买",
   "No matching items.": "没找到。",
@@ -1306,12 +1299,7 @@ window.PVP_ZH_TEXTS = {
   "COMMON": "普通",
   "Epic": "史诗",
   "Legendary": "传说",
-  "PRIMARY CHAT [{key}]": "喊话 [{key}]",
-  "SECONDARY CHAT [{key}]": "喊话二 [{key}]",
-  "press 1–9": "按 1–9",
-  "[{a}] for other wheel": "[{a}] 换另一组",
-  "[Esc] or [{b}] to close": "[Esc] 或 [{b}] 关闭",
-  "WEAPON SKINS & FINISHES": "武器皮肤和外观",
+
   "WEAPON SKINS": "武器皮肤",
   "STOCK ✔": "原装 ✔",
   "DEFAULT WRAP ✔": "默认涂装 ✔",
@@ -1334,11 +1322,10 @@ window.PVP_ZH_TEXTS = {
   "CASES": "皮肤箱",
   "{n} WEAPONS": "{n} 把武器",
   "{n} WEAPONS / {m} SKIN": "{n} 把武器 / {m} 个皮肤",
-  "{name} / OWNED": "{name} / 已有",
+
   "UNLOCKED": "已解锁",
   "OWNED": "已有",
-  "Finisher Pack: Execution Premium": "终结动作包：豪华处决",
-  "Finisher Pack: Total Humiliation": "终结动作包：丢脸到家",
+
   "Tap one to preview it when you are in the game.": "进游戏后点一个就能看。",
   "Previews play on a dummy in front of you once you are in the game.": "进游戏后，会在你面前的木人身上演一遍。",
   "{n} ELIMINATION EFFECTS": "{n} 种击倒效果",
@@ -1391,12 +1378,11 @@ window.PVP_ZH_TEXTS = {
   "🗑 DELETE": "🗑 删除",
   "START A NEW ONE FROM": "从这个开始画",
   "SAVED": "存好的",
-  "nothing saved yet": "还没有存过",
-  "EXPORT / IMPORT": "导出 / 导入",
+
   "COPY OUT": "复制出去",
   "PASTE IN": "粘贴进来",
   "LAST HIT": "最后一击",
   "YOUR OWN DOING": "你自己干的",
   "ELIMINATED BY {who}": "被 {who} 打倒",
-  "Your browser cannot start 3D graphics. Close other tabs or try another browser.": "浏览器打不开 3D 画面。关掉别的标签页，或者换个浏览器。",
+
 };

@@ -92,7 +92,7 @@
     'CHAT WITH THE FIGHTERS': '和角色聊天', 'EVERYBODY AT ONCE': '大家一起聊', 'Pick somebody to talk to. There you can also put them on your team, or against you.': '选一个人聊天。在里面还能让 TA 当你的队友，或者对手。', 'On your team': '你的队友', 'Against you': '你的对手', 'ON MY TEAM': '当队友', 'AGAINST ME': '当对手', 'Write something and see what they make of it. With @ and a name, only that one answers.': '写点什么，看看他们怎么说。写 @ 加名字，就只有那个人回答。',
     // loadout-hub.js
     'Saved Kits': '存好的装备', 'Kit name': '起个名字', 'Save Current Kit': '存下现在这套', 'Recommended Kits': '推荐搭配', 'Weapon Rankings': '哪把最强', 'PRIMARY WEAPONS': '主武器', 'SECONDARIES': '副武器', 'MELEES': '近战', 'UTILITIES': '道具', 'No saved kits yet.': '还没有存过。', 'Delete kit': '删掉',
-    'Next: Secondary': '下一步：副武器', 'Next: Melee': '下一步：近战', 'Next: Utility': '下一步：道具', 'Enter a kit name.': '先起个名字。', 'That kit name is already in use.': '这个名字用过了。', 'Delete a saved kit to make room.': '满了，先删掉一套。', 'Could not save this kit on this device.': '在这台设备上存不了。', 'Could not delete this kit.': '删不掉。', 'Choose a valid item for each slot first.': '先把四样都选好。', 'Kits can only be equipped before a match.': '开打前才能换整套。',
+    'Next: Secondary': '下一步：副武器', 'Enter a kit name.': '先起个名字。', 'That kit name is already in use.': '这个名字用过了。', 'Delete a saved kit to make room.': '满了，先删掉一套。', 'Could not save this kit on this device.': '在这台设备上存不了。', 'Could not delete this kit.': '删不掉。', 'Choose a valid item for each slot first.': '先把四样都选好。', 'Kits can only be equipped before a match.': '开打前才能换整套。',
     'The Lockdown': '守得住', 'Caffeine Crash': '跑得飞快', 'Headhunter': '一枪爆头', 'For The Realm': '骑士', 'No Brakes': '刹不住', 'Permafrost': '冻住他们', 'Steady Hand': '手很稳', 'Recipe for Disaster': '厨房大乱', 'Clown Convention': '小丑聚会', 'Bread & Butter': '百搭', 'Boots on Ground': '步兵',
     'NOT YOURS YET. TAP ONE TO LOOK AT IT.': '还不是你的。点一个看看。', 'LEAVE MATCH': '离开比赛', 'Unavailable: {list}': '用不了：{list}', 'Deleted {name}.': '删掉了：{name}', 'Saved {name}.': '存好了：{name}', 'Free starter': '一开始就有', 'Restricted unlock': '特别解锁',
     // shop.js
@@ -158,15 +158,15 @@
     'COMPETITIVE': '比赛', 'HIGH VISIBILITY': '看得清楚', 'CINEMATIC': '电影感', 'CUSTOM': '自定义', 'FIELD OF VIEW': '视野', 'BRIGHTNESS': '亮度', 'RESOLUTION SCALE': '清晰度', 'FPS LIMIT': '帧数上限', 'UNCAPPED': '不限',
     'SHADOWS': '影子', 'Off is faster. Nothing is hidden by it either way.': '关掉更快。开着关着都不会少看到东西。', 'Blown sand, snow, ash and rain in the air.': '空中飘的沙、雪、灰和雨。', 'MASTER VOLUME': '总音量',
     'PERFORMANCE OVERLAY': '性能显示', 'FPS, frame time, ping, packet loss, and whether a problem is your device or your connection.': '帧数、延迟、丢包，还有卡是因为电脑还是网络。',
-    '🎯 AIM LAB · FLICK, MOVING, TRACKING + STATS': '🎯 瞄准练习 · 甩枪、移动靶、跟枪和成绩', '↶ UNDO ({n})': '↶ 撤销（{n}）', '⏮ RESTORE PREVIOUS': '⏮ 回到上一次', '🎯 TEST SETTINGS · PRACTICE RANGE': '🎯 去靶场试一试', '💾 SAVE AS CUSTOM': '💾 存成自定义', '↺ RESET': '↺ 恢复默认', '📋 COPY CONFIGURATION': '📋 复制设置', '📥 PASTE CONFIGURATION': '📥 粘贴设置',
+    '⏮ RESTORE PREVIOUS': '⏮ 回到上一次', '🎯 TEST SETTINGS · PRACTICE RANGE': '🎯 去靶场试一试', '💾 SAVE AS CUSTOM': '💾 存成自定义', '↺ RESET': '↺ 恢复默认', '📋 COPY CONFIGURATION': '📋 复制设置', '📥 PASTE CONFIGURATION': '📥 粘贴设置',
     'No matches on record yet. Finish a match (a few shots at least) and its report appears here and on the results screen.': '还没有比赛记录。打完一局（至少开几枪），这里和结算画面就会有分析。',
     "REPLAY: the last seconds through your killer's eyes, slowed for the kill. LIVE VIEW: watch them after you die.": '回放：用打倒你的人的眼睛看最后几秒，击杀时变慢。实时：倒下以后看着他打。',
     'COMBAT VISUALS': '战斗特效', 'Normal': '普通', 'Muzzle flash': '枪口火光', 'Bullet tracers': '子弹轨迹', 'Effect quality': '特效质量',
     'Skin Case Gen 1': '皮肤箱 第一代', 'Skin Case Gen 2': '皮肤箱 第二代', 'Skin Case Gen 3': '皮肤箱 第三代',     'Stats': '战绩', 'My stats': '我的战绩', 'Weapon stats': '武器战绩', 'Account record · recorded since {d}': '账号记录 · 从 {d} 开始', 'This device · recorded since {d}': '这台设备 · 从 {d} 开始', 'Player record': '玩家记录', 'Recorded playtime': '玩了多久', 'Win rate': '胜率', 'Matches': '场数', 'Wins / losses / draws': '胜 / 负 / 平', 'Current win streak': '现在连胜', 'Highest win streak': '最高连胜', 'Recorded eliminations': '一共击倒', 'Level': '等级', 'Favourite weapons': '最常用的武器', 'No weapon usage recorded yet': '还没有武器记录',
     'frags · 📦 {c}c/{r}r · 🎁 {s} skin · 🎬 {g} gen2 · 🪖 {n}/24{rest}': '碎片 · 📦 普通 {c} / 稀有 {r} · 🎁 {s} 个皮肤箱 · 🎬 {g} 个第二代 · 🪖 {n}/24{rest}',
-    'BOTS FILL EVERY SLOT · RANDOM LOADOUTS · THE MAP IS VOTED ONCE THE MATCH IS FOUND': '空位由机器人补满 · 随机装备 · 找到比赛后投票选地图',
+
     '👑 SQUAD HILL · 3s': '👑 小队占山 · 三人队', '👑 SQUAD HILL · 4s': '👑 小队占山 · 四人队', '33 squads of 3 · Vastlands · respawn while a mate lives': '33 支三人队 · 荒原 · 有队友活着就能复活', '25 squads of 4 · Vastlands · respawn while a mate lives': '25 支四人队 · 荒原 · 有队友活着就能复活',
-    '🏢 M4 TOWER': '🏢 M4 大楼', '🏢 BIG TOWER': '🏢 大楼', '🏢 SUPER TOWER': '🏢 超级大楼', '100 HP · M4A1 250/250 · grenades · first to 99': '100 血 · M4A1 250/250 · 手雷 · 先到 99', '3-story · 100 HP · M4A1 · first to 99': '3 层 · 100 血 · M4A1 · 先到 99', '4-story · 100 HP · M4A1 · first to 99': '4 层 · 100 血 · M4A1 · 先到 99',     'Saved kits': '存好的装备', 'Primary': '主武器', '{n} weapons': '{n} 把武器', 'Next: Secondary →': '下一步：副武器 →', 'Next: Melee →': '下一步：近战 →', 'Next: Support →': '下一步：道具 →',
+    '🏢 M4 TOWER': '🏢 M4 大楼', '🏢 BIG TOWER': '🏢 大楼', '🏢 SUPER TOWER': '🏢 超级大楼', '100 HP · M4A1 250/250 · grenades · first to 99': '100 血 · M4A1 250/250 · 手雷 · 先到 99', '3-story · 100 HP · M4A1 · first to 99': '3 层 · 100 血 · M4A1 · 先到 99', '4-story · 100 HP · M4A1 · first to 99': '4 层 · 100 血 · M4A1 · 先到 99',     'Saved kits': '存好的装备', 'Primary': '主武器', '{n} weapons': '{n} 把武器', 'Next: Secondary →': '下一步：副武器 →',
     '{who} INCOMING': '{who} 来了', '{who} JOINED': '{who} 加入我方', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
     '🟣 +1 Rare': '🟣 +1 稀有宝箱', '📦 +1 Common': '📦 +1 普通宝箱', '⭐ LEVEL {n}!': '⭐ 升到 {n} 级！', '🔥 {n} win streak': '🔥 {n} 连胜',
     // how a match can end
@@ -217,7 +217,7 @@
     'RESTOCK AMMO': '补充弹药',
     '\u2622 RADIATION {stacks}/3 · {dps} HP/s':'\u2622 辐射 {stacks}/3 · 每秒 {dps} 伤害',
         'Battle Simulator': '战斗模拟器',
-    'Choose a map / deploy blue and red squads': '选择地图 / 部署蓝队与红队',
+
     'Start battle': '开始战斗',
     'Edit setup': '编辑部署',
     'Deploy fighter': '部署战士',
@@ -242,7 +242,7 @@
     'BACKROOMS': '后室',
     'Backrooms Expedition': '后室探索',
     'PUNCH': '出拳',
-    'Solo expedition / Levels 0-9 / Survival': '单人探索 / 层级 0-9 / 生存',
+
     'The Backrooms': '后室',
     'Continue expedition': '继续探索',
     'Return to modes': '返回模式选择',
@@ -267,7 +267,7 @@
     'Route incomplete': '路线尚未就绪',
     'Setting credits / CC BY-SA 3.0': '设定来源 / CC BY-SA 3.0',
     'Underworld Campaign': '地下世界战役',
-    'Story campaign / 16 missions / Greyhaven': '剧情战役 / 16 个任务 / Greyhaven',
+
     'Campaign Journal': '战役日志',
     'New Campaign': '新战役',
     'Start Mission': '开始任务',
@@ -306,7 +306,7 @@
     'Nicknames need 2–16 characters': '昵称需要 2–16 个字符',
     'Enter the nickname of your account': '请输入你账号的昵称',
     'That nickname has a password — enter it above, or pick another nickname': '这个昵称设过密码——在上面输入密码，或者换一个昵称',
-    '"{name}" was taken — you\'re {new}': '「{name}」已经有人用了——你现在是 {new}',
+
     'Welcome back, {name}': '欢迎回来，{name}',
     'Welcome back, {name} · {n} admin items unlocked': '欢迎回来，{name} · 已解锁 {n} 个管理员物品',
     'Login failed': '登录失败',
@@ -333,7 +333,7 @@
     // server errors shown to players
     'user not found': '找不到这个用户',
     'wrong password': '密码不对',
-    'invalid password': '密码不对',
+
     'username taken': '这个昵称已经有人用了',
     'username 2-16 chars': '昵称需要 2–16 个字符',
     'username and password required': '需要昵称和密码',
@@ -341,13 +341,13 @@
     'not enough donuts': '甜甜圈不够',
     'shop error': '商店出错了',
     'case error': '皮肤箱出错了',
-    'wheel error': '转盘出错了',
+
     'unknown skin case': '没有这种皮肤箱',
     'Log out? You\'ll have to sign in again.': '要退出登录吗？之后需要重新登录。',
     "Log out? This guest profile only lives on this device — you won't be able to get it back.": '要退出登录吗？这个游客存档只存在这台设备上——退出后就找不回来了。',
 
     // ── Mode screen ──────────────────────────────────────────────────────────
-    'SELECT MODE': '选择模式',
+
     'BOTS FILL EVERY SLOT · RANDOM LOADOUTS': '空位由机器人补齐 · 随机装备',
     '← LOBBY': '← 大厅',
         '🛒 OPEN SHOP': '🛒 商店',
@@ -361,12 +361,11 @@
         // vehicles and mortars on a phone (#23), and their announcements (never translated before)
     'PILOT': '驾驶', 'EXIT': '离开',
     '{icon} Tap PILOT to get in the {what} · HP {hp}': '{icon} 点「驾驶」上{what} · 生命 {hp}',
-    '{a}/{b} shells · FIRE to fire · EXIT to leave': '{a}/{b} 发炮弹 · 点开火发射 · 点离开下来',
-    '🚙 ENTERED JEEP': '🚙 上车了', '🚁 ENTERED HELI': '🚁 上直升机了',
+
     'WASD drive · LMB fire · F exit': 'WASD 驾驶 · 左键开火 · F 下车',
     'WASD move · Space up · Ctrl down · LMB fire · F exit': 'WASD 移动 · 空格上升 · Ctrl 下降 · 左键开火 · F 离开',
     'Stick to drive · FIRE shoots · EXIT to leave': '摇杆驾驶 · 开火射击 · 离开下车',
-    'Stick to fly · hold JUMP up · hold CROUCH down · FIRE shoots · EXIT to leave': '摇杆飞行 · 按住跳升高 · 按住蹲下降 · 开火射击 · 离开下飞机',
+
     // leaving a match, the loadout's way out (#26)
     '⚙ MATCH MENU': '⚙ 对局菜单', '▶ RESUME': '▶ 继续', '🔁 CHANGE MODE': '🔁 换玩法', '🏠 BACK TO THE NEXUS': '🏠 回大厅',
     "Leave this match? It won't count.": '这局还没打完，确定离开吗？这局不计分。',
@@ -375,55 +374,50 @@
     // the simpler mode screen (#24)
     'SHOP': '商店', 'SKINS': '皮肤', '🎨 SKINS': '🎨 皮肤', '✕ DONE': '✕ 完成', 'WRAP': '涂装', 'WEAPON MODEL': '武器模型', 'MODEL': '模型', 'DEFAULT WRAP': '默认涂装', 'No skin': '无皮肤', 'GUN SKINS': '枪械皮肤', 'CHAT': '聊天', 'MORE': '更多',
     'QUICK START': '快速开始', 'ALL MODES': '全部模式',
-    '5 bots · all vs all': '5 个机器人 · 各自为战', 'TEAM 5v5': '团队 5v5', '1v1 DUEL': '1v1 单挑', 'GUN GAME': '枪王之路',
+    'TEAM 5v5': '团队 5v5', '1v1 DUEL': '1v1 单挑', 'GUN GAME': '枪王之路',
     '🗺️ MAP': '🗺️ 地图', '🤖 BOT DIFFICULTY': '🤖 机器人难度',
     'TEAM': '团队', 'FFA': '混战', 'SPECIAL': '特殊', 'ARCADE': '街机',
     'Map': '地图', 'Bot difficulty': '机器人难度', 'Close': '关闭',
     'frags · 📦 {c}c/{r}r · 🎁 {s} skin · 🪖 {n}/24{rest}': '碎片 · 📦 普通 {c} / 稀有 {r} · 🎁 {s} 个皮肤箱 · 🪖 {n}/24{rest}',
     'MAP': '地图',
     'AUTO': '自动',   // the map picker's AUTO and a gun's full-auto — one word fits both
-    'Maps with built-in modes (D-Day, Range, KOTH) use their own map regardless of this choice.': '自带地图的模式（诺曼底、靶场、山丘之王）不受这里的选择影响。',
+
     'BOT DIFFICULTY': '机器人难度',
     'EASY': '简单', 'MEDIUM': '普通', 'EXPERT': '专家',
-    'Original AI · no reload · no leading · no reaction delay': '原版 AI · 不换弹 · 不预判 · 没有反应延迟',
-    '+ Reloading · Bullet leading · Reaction time · Skill variation · Smarter melee charges': '+ 会换弹 · 会预判弹道 · 有反应时间 · 水平有高有低 · 近战冲锋更聪明',
-    '+ Personalities · Weapon abilities · Focus fire · Low-HP retreat · Last-seen memory': '+ 各有性格 · 会用武器技能 · 集火 · 残血撤退 · 记得你最后出现的位置',
-    '+ Faster aim/fire/reload · Weapon-aware pressure · Team comms · Punishes reloading · Trajectory prediction': '+ 瞄准/开火/换弹更快 · 看武器施压 · 团队配合 · 专抓你换弹 · 预判走位',
-    'TEAM DEATHMATCH': '团队死斗',
+
     '1 enemy': '1 个敌人',
-    '1 ally · 2 enemies': '1 个队友 · 2 个敌人',
+
     '2 allies · 3 enemies': '2 个队友 · 3 个敌人',
-    '4 allies · 5 enemies': '4 个队友 · 5 个敌人',
-    '9 allies · 10 enemies': '9 个队友 · 10 个敌人',
+
     'FREE FOR ALL': '自由混战',
     'FFA · 5 Bots': '混战 · 5 个机器人',
     'FFA · 15 Bots': '混战 · 15 个机器人',
-    'All vs All': '各自为战',
+
     'SPECIAL MODES': '特殊模式',
     'Push the battle line': '把战线推到对面',
-    'LAST STAND': '最后防线', 'Survive endless waves': '撑过一波又一波',
+    'LAST STAND': '最后防线',
     'D-DAY': '诺曼底', 'Defend the hill · 3 waves': '守住山头 · 3 波',
     'Practice · No enemies': '练枪 · 没有敌人',
     '🔷 THE NEXUS': '🔷 枢纽大厅', 'Home lobby · three floors · no damage': '主大厅 · 三层 · 不计伤害',
     '👑 KING OF THE HILL': '👑 山丘之王', '100 players · 3 lives · vehicles · last alive wins': '100 名玩家 · 3 条命 · 有载具 · 活到最后的赢',
     '🌋 VOLCANO ISLAND': '🌋 火山岛', 'King of the Hill · rising lava · 100 players': '山丘之王 · 岩浆上涨 · 100 名玩家',
-    '🏝️ ISLAND WAR': '🏝️ 群岛大战', 'King of the Hill · planes and bases · 100 players': '山丘之王 · 飞机与基地 · 100 名玩家', 'Take a plane or a hovercraft · wading is slow': '开飞机或气垫船 · 蹚水走得慢', 'Deep water: hold Space to swim · take a plane, boat or submarine': '水很深：按住空格游泳 · 开飞机、船或潜艇', 'AIR · SPACE to swim up': '氧气 · 按空格上浮', 'DROWNING': '溺水中', 'drowned': '淹死了', 'Submarine': '潜艇', 'Torpedo': '鱼雷', 'DEPTH': '深度', 'LOCK': '锁定', 'WASD sail · Space up · Shift dive · click torpedo · F out': 'WASD 航行 · 空格上浮 · Shift 下潜 · 点击发射鱼雷 · F 离开', 'Stick to sail · FIRE torpedo': '摇杆航行 · 开火发射鱼雷',
+    '🏝️ ISLAND WAR': '🏝️ 群岛大战', 'King of the Hill · planes and bases · 100 players': '山丘之王 · 飞机与基地 · 100 名玩家', 'Deep water: hold Space to swim · take a plane, boat or submarine': '水很深：按住空格游泳 · 开飞机、船或潜艇', 'AIR · SPACE to swim up': '氧气 · 按空格上浮', 'DROWNING': '溺水中', 'drowned': '淹死了', 'Submarine': '潜艇', 'Torpedo': '鱼雷', 'DEPTH': '深度', 'LOCK': '锁定', 'WASD sail · Space up · Shift dive · click torpedo · F out': 'WASD 航行 · 空格上浮 · Shift 下潜 · 点击发射鱼雷 · F 离开', 'Stick to sail · FIRE torpedo': '摇杆航行 · 开火发射鱼雷',
     'The lava starts to rise in one minute': '一分钟后岩浆开始上涨', '🌋 THE LAVA IS RISING': '🌋 岩浆上涨中', 'Get to higher ground': '快往高处走',
     '🌋 HALFWAY UP': '🌋 已涨到一半', 'The island is shrinking': '岛正在缩小', '👑 FIGHT FOR THE SUMMIT': '👑 决战山顶', 'The lava has stopped': '岩浆停止上涨了',
     '🎮 ARCADE MODES': '🎮 街机模式',
     'Each kill upgrades weapon · knife wins': '每杀一人换一把枪 · 最后用刀收尾',
     '🎯 ONE IN THE CHAMBER': '🎯 一发入魂', '1 bullet · 1 shot kill · melee fallback': '1 颗子弹 · 一枪毙命 · 没子弹就近战',
-    '🛡️ JUGGERNAUT': '🛡️ 重装战士', '1 OP super-soldier vs everyone': '1 个超强战士单挑所有人',
-    '1 juggernaut vs 10 hunters · first to 4': '1 个重装战士对 10 名猎手 · 先赢 4 回合',
+    '🛡️ JUGGERNAUT': '🛡️ 重装战士',
+
     'TAKE': '拾取', '🧟 ZOMBIE TOWER': '🧟 丧尸塔',
     '🧟 INFECTION': '🧟 感染', 'Zombies infect on melee · last human wins': '丧尸近战会传染 · 最后的人类获胜',
     '🔭 SNIPER ONLY': '🔭 狙击专场', 'SR-X only · long-range chess': '只有 SR-X · 远距离斗智',
     '⏱️ SPEEDRUN': '⏱️ 速通', 'Kill 20 bots as fast as possible · solo': '尽快击败 20 个机器人 · 单人',
     '🥧 PIE FIGHT': '🥧 奶油派大战', 'Cream pies only · splat everyone · FFA': '只有奶油派 · 糊所有人一脸 · 混战',
-    '🎲 DICE DUEL': '🎲 骰子对决', 'Roll a d20 for your weapon · re-roll costs HP · bot judges too': '掷 d20 决定武器 · 重掷要扣血 · 机器人也会权衡',
-    '🔄 WEAPON ROULETTE': '🔄 武器轮盘', 'A new random gun for everyone every 20 s · FFA': '每 20 秒所有人换一把随机枪 · 混战',
+    '🎲 DICE DUEL': '🎲 骰子对决',
+    '🔄 WEAPON ROULETTE': '🔄 武器轮盘',
     '💥 ROCKET RUMBLE': '💥 火箭大乱斗', 'RPG-7 only · ride your own blast · FFA': '只有 RPG-7 · 借自己的爆炸飞 · 混战',
-    '🎲 ROLL FOR YOUR WEAPON': '🎲 掷骰选武器', '✔ KEEP (ENTER)': '✔ 保留（回车）',
+    '🎲 ROLL FOR YOUR WEAPON': '🎲 掷骰选武器',
     '🎲 DICE DUEL ': '🎲 骰子对决 ', '🔄 NEW GUNS': '🔄 换新枪', '💥 ROCKET RUMBLE ': '💥 火箭大乱斗 ',
     'Whirlwind': '旋风斩', 'Spin 360° and dash 6.5 m · hits everyone around you · 85 dmg': '原地旋转 360° 并冲刺 6.5 米 · 命中周围所有人 · 85 伤害',
     'Battle Axe': '战斧',
@@ -434,13 +428,13 @@
     'Same pick: that map. Different picks: a coin flip decides. Nobody picks in time: it is random.': '选择相同：就用这张图。选择不同：抛硬币决定。没人选：随机。',
     'MAP: you vote for it once your opponent is found': '地图：找到对手后再投票选择',
     'Locked in · waiting for your opponent…': '已锁定 · 等待对手…',
-    'Your opponent has locked in · pick a map': '对手已锁定 · 请选择地图',
+
         '🤖 The bot is looking at the maps…': '🤖 机器人正在看地图…',
     'high ground': '制高点',
     'tall walls': '高墙',
     'low cover': '低矮掩体',
                 'FIRE PUT OUT': '火已熄灭',
-    'small duel maps': '小型对决地图', '1 enemy · small duel maps': '1 个敌人 · 小型对决地图', '⚔️ SMALL 1v1 MAPS ▸': '⚔️ 1v1 小地图 ▸',
+    'small duel maps': '小型对决地图', '1 enemy · small duel maps': '1 个敌人 · 小型对决地图',
     'DUEL GRID': '对决网格', 'CROSSROADS': '十字路口', 'PILLAR HALL': '石柱大厅', 'HIGH GROUND': '制高点',
     '🎖 CONTRACT WRAPS': '🎖 契约涂装', 'Not for sale. Finish the contract in real matches and the wrap is yours.': '不出售。在正式对局里完成契约，涂装就是你的。',
     '🎖 CONTRACT COMPLETE': '🎖 契约完成', '🔒 CONTRACT': '🔒 契约',
@@ -454,7 +448,7 @@
     'HARD': '困难', 'BRUTAL': '残酷', 'LEGENDARY': '传奇',
     // map descriptions (the names themselves stay)
     'Colosseum: 10v10 white-grid oval arena, three raised terraces and open routes beneath the stands.': 'Colosseum：10v10 白色网格椭圆竞技场，设有三层高台和看台下方的开放路线。',
-    'Nexus: 10v10 white-grid facility with an elevated central ring, four corner hubs and connected skybridges.': 'Nexus：10v10 白色网格设施，设有中央高架环形平台、四角据点和相连的空中桥梁。',
+
     'Downtown: 10v10 white-grid city blocks with open streets, walk-through buildings, rooftop routes and bridge crossings.': 'Downtown：10v10 白色网格城市街区，设有开放街道、可穿行建筑、屋顶路线和跨街桥梁。',
     'Warfield: 10v10 white-grid trench network with open bunkers, raised ridges, watchtowers and cross-routes.': 'Warfield：10v10 白色网格战壕网络，设有开放碉堡、高地、瞭望塔和多条横向通道。',
     'Fortress: 10v10 white-grid stronghold with a high central keep, open ravines, lower bridges and elevated bastion routes.': 'Fortress：10v10 白色网格要塞，设有高耸主堡、开放峡谷、下层桥梁和高架堡垒路线。',
@@ -547,103 +541,22 @@
     'Crossshift S2: compact and fast. A platform over a centre tunnel, catwalks to the side walkways, and two yellow jump ramps that throw you high into the air.': 'Crossshift S2：小而快。中央隧道上方是高台，天桥连到两侧走道，两条黄色跳台能把你弹上高空。',
     'Super Flank: the centre is bare and deadly. Win it round the sides: purple flank lanes with covered tunnels, four launch ramps, catwalks and bridges overhead.': 'Super Flank：中央空旷又致命，胜负在两侧：紫色侧翼通道带顶盖隧道、四条弹射坡道，头顶还有天桥和连桥。',
     'Forge: close-range foundry with a furnace tower, molten channels, four ramps and a connected upper ring.': 'Forge：近距离铸造厂，设有熔炉高塔、熔岩沟槽、四条坡道和相连的上层环道。',
-    'Skydock: long range. A wide open deck with clear lanes, two raised platforms and very little cover.': 'Skydock：远距离。开阔的大甲板，视线通畅，两座高台，掩体很少。',
-    'Observatory: long range. A round summit with the dome platform in the middle and sparse cover around it.': 'Observatory：远距离。圆形山顶，中央是圆顶平台，周围掩体稀疏。',
-    'Cliffside: long range. Two clifftops with a canyon between: one wide bridge, two narrow ledges, and a long way down.': 'Cliffside：远距离。两座崖顶隔着峡谷：一座宽桥、两条窄道，掉下去就没了。',
-    'Orbital Ring: long range. A wide station deck circling a central core, with minimal cover.': 'Orbital Ring：远距离。环绕中央核心的宽阔空间站甲板，掩体极少。',
-    'Canal: mid to long range. A water channel down the middle with three crossings, flanked by quays and townhouses.': 'Canal：中远距离。中间一条水道、三处过河点，两侧是码头和屋舍。',
-    'Tundra Outpost: mid to long range. Four huts with rooftops around a radar block, open snow between them.': 'Tundra Outpost：中远距离。雷达块周围四间可上屋顶的小屋，中间是开阔雪地。',
-    'Harbor Pier: mid to long range. Open lanes between container stacks you can climb, under two crane legs.': 'Harbor Pier：中远距离。可攀爬的集装箱堆之间是开阔通道，上方有起重机支架。',
-    'Citadel Walls: mid to long range. Wide lanes under two wall walks, with gatehouses and corner towers.': 'Citadel Walls：中远距离。两道城墙走道下的宽阔通道，带城门和角楼。',
-    'Skybridge: mid to long range. Girder platforms over a drop: a risky middle, two outer walkways and a raised centre.': 'Skybridge：中远距离。深渊上的钢梁平台：危险的中路、两条外侧走道和高架中心。',
-    'Vertex: mid to long range. A construction site with a two-storey tower in the middle and scaffolds at the sides.': 'Vertex：中远距离。建筑工地：中央两层塔楼，两侧脚手架。',
-    'Trainyard: mid range. Lanes between stopped trains, a footbridge across the middle.': 'Trainyard：中距离。停靠列车之间的通道，中间横跨一座天桥。',
-    'Factory Core: mid range. A symmetric works around a furnace you can fight over from four sides.': 'Factory Core：中距离。对称厂区，四面都能争夺中央熔炉。',
-    'Desert Depot: mid range. Storage silos, two sheds and loose cargo on open ground.': 'Desert Depot：中距离。开阔地上的储罐、两间仓棚和散落货物。',
-    'Data Center: mid range. Rows of server racks around a raised control floor.': 'Data Center：中距离。成排服务器机架围绕着高架控制台。',
-    'Overgrowth: mid range. Open courtyards, covered walks along the sides and old trunks for cover.': 'Overgrowth：中距离。开阔庭院、两侧带顶走廊，老树干作掩体。',
-    'Market Alley: short to mid range. Narrow lanes of shops and stalls full of corners.': 'Market Alley：近中距离。商铺与摊位组成的狭窄通道，拐角很多。',
-    'Garden Court: short to mid range. A courtyard with corner pavilions, hedges, rocks and plenty of angles.': 'Garden Court：近中距离。带角亭、树篱和岩石的庭院，角度丰富。',
-    'Biolab: short to mid range. Linked lab rooms, crossing corridors and specimen tanks.': 'Biolab：近中距离。相连的实验室、交叉走廊和标本罐。',
-    'Temple: short to mid range. A tight hall of pillars round a stepped shrine, built for three against three.': 'Temple：近中距离。石柱大厅环绕阶梯神龛，专为 3 对 3 打造。',
-    'Ice Cavern: short to mid range. A winding cave of ice walls and boulders.': 'Ice Cavern：近中距离。由冰墙和巨石组成的蜿蜒洞穴。',
-    'Warehouse: short range. A packed storehouse of racks and crates with a gallery down each side.': 'Warehouse：近距离。塞满货架和箱子的仓库，两侧各有一条高架廊。',
-    'Sublevel: short range. A basement of low walls and containers with catwalks above two sides.': 'Sublevel：近距离。矮墙和集装箱组成的地下层，两侧上方有走道。',
-    'Metro: short range. A station with two stopped carriages you can walk through, pillars and kiosks.': 'Metro：近距离。车站里停着两节可穿行的车厢，还有柱子和售货亭。',
+
     'Dockyard: a three-lane industrial harbor with walk-through warehouses, container yards and a central crane.': 'Dockyard：三线工业港口：可穿行的仓库、集装箱场和中央起重机。',
     'Summit: a mountain research base on cliffs: an indoor facility in the middle, bridges, ledges and a long drop.': 'Summit：悬崖上的山地研究基地：中央室内设施、桥梁、崖道和深渊。',
     'Wasteland: a large desert outpost with long sightlines: a great rock arch, shanty outposts and natural cover.': 'Wasteland：视线开阔的大型沙漠哨站：巨大岩拱、棚屋据点和天然掩体。',
     'Random — game picks one for you each match': '随机——每局帮你挑一张图',
-    'Classic — open arena with crosshatch walls (original)': '经典——开阔的场地和网格墙（最初的地图）',
-        'Warehouse — stacked crates, pipes, narrow lanes': '仓库——成堆的货箱、管道、窄通道',
-    'Forest Clearing — trees + rocks, mostly open': '森林空地——树和石头，大部分很开阔',
-    '🇻🇳 Vietnam — huge dense jungle, thick canopy, tight sightlines': '🇻🇳 越南——茂密的大丛林，树冠厚，视野很近',
-    '🔥 Volcano — high-damage lava fields with black obsidian routes': '🔥 火山——高伤害岩浆区和黑曜石路线',
-    '⚡ Cyber Alley — neon city, JUMP PADS launch you up': '⚡ 赛博小巷——霓虹城市，跳板能把你弹上天',
+
     'Aim at a surface': '对准一个表面',
-    'Desert Ruins — broken pillars + sand dunes, open sightlines': '沙漠遗迹——断柱和沙丘，视野开阔',
-    '❄️ Tundra — ice patches make you slip and slide': '❄️ 冻原——冰面会让你打滑',
+
     '🌌 Space Station — LOW GRAVITY zones · jump higher': '🌌 空间站——低重力区 · 跳得更高',
-    'Airport — central tower, aircraft and timed jet wash': '机场——中央高塔、飞机和定时喷气尾流',
-    '🪖 Trenches — barbed wire + 4 PILOTABLE mortar cannons (F to use)': '🪖 壕沟——铁丝网 + 4 门能操作的迫击炮（按 F 使用）',
-    'Chernobyl — radiation vents with periodic toxic leaks': '切尔诺贝利——周期性泄漏毒气的辐射通风口',
-    'Oil Refinery — oil slicks make you slide + explosive barrels': '炼油厂——油渍会让你滑 + 爆炸桶',
-    'Skydock Launch — many jump pads + raised gantry fights': '天空码头——很多跳板，高台上交火',
-        'Gravity Lab — low gravity domes + launch pads': '重力实验室——低重力穹顶 + 弹射板',
-    'Glassworks — breakable glass maze + barrel traps': '玻璃工坊——能打碎的玻璃迷宫 + 炸药桶陷阱',
-    '🚢 Carrier — flat runway top deck · hangars + control tower': '🚢 航母——平坦的甲板跑道 · 机库和塔台',
-    '🌲 Overgrowth — abandoned city reclaimed by nature': '🌲 荒城——被大自然吞没的废弃城市',
-    'Orbital Station — modular pods and cycling decompression vents': '轨道站——模块化舱段和周期性减压通风口',
-    '🏭 Foundry — conveyor belts, molten pools, giant gears': '🏭 铸造厂——传送带、熔池、巨型齿轮',
-    '🎪 Carnival — ferris wheel, tents, bumper-car arena': '🎪 游乐园——摩天轮、帐篷、碰碰车场',
-    'Biosphere — changing climates: growth, wind, frost and thermals': '生物圈——轮换气候：生长、风、冰霜和上升气流',
-    'Lockdown — prison blocks and timed security scanners': '封锁——监狱牢房和定时安全扫描器',
-    '🎥 Studio — western, sci-fi, and castle sets back-to-back': '🎥 片场——西部、科幻、城堡三个布景挨在一起',
-    '🕍 Temple — stone columns, giant idol, trap pits': '🕍 神殿——石柱、巨型神像、陷阱坑',
-    '🎄 Holiday — snowy village + giant tree + frozen lake': '🎄 节日——雪村 + 大圣诞树 + 冰湖',
-    '🧪 Labyrinth — maze of walls, lots of corners': '🧪 迷宫——墙组成的迷宫，拐角特别多',
-    '🏟️ Arena — green field surrounded by stadium walls': '🏟️ 体育场——看台围着的绿茵场',
-    'Opera — balconies, percussion platforms and stage shockwaves': '歌剧院——包厢、打击乐台和舞台冲击波',
-    'Doomsday — ruined streets and warned meteor strikes': '末日——废墟街道和带预警的陨石撞击',
-    '🚂 Train Terminal — 3 tracks, platforms + canopy, footbridge, level crossing': '🚂 火车站——3 条铁轨、站台和雨棚、天桥、道口',
-    '🌌 Dreamscape — floating stairs + impossible shapes': '🌌 梦境——漂浮的楼梯和不可能的形状',
+
     // ── map gimmicks ──
-    'Classic Arena — wide lanes, wall-walks, ramps · a HOT SEAT ring heals you and moves every 40 s': '经典竞技场——宽通道、墙头步道、斜坡 · 「加血椅」圈能回血，每 40 秒换个位置',
-    'Urban Plaza — corner buildings, cars as low cover': '城市广场——街角楼房，汽车当掩体',
-    'Warehouse — stacked crates, pipes, narrow lanes · the overhead CRANE drops crates on red rings': '仓库——成堆的货箱、管道、窄通道 · 头顶的「吊车」会把货箱砸在红圈里',
-    'Forest — dense pine routes, sheltered clearings, a timber bridge · WILDFIRE spreads through the pines': '森林——密松林通道、避风空地、木桥 · 「山火」会在松林里蔓延',
-    '🇻🇳 Vietnam — huge dense jungle, tight sightlines · hidden PUNJI PITS': '🇻🇳 越南——茂密的大丛林，视野很近 · 暗藏「竹签陷阱」',
-    '🔥 Volcano — lava fields, black obsidian routes · GEYSERS blow on a timer': '🔥 火山——岩浆区和黑曜石路线 · 「间歇泉」按时喷发',
-    '⚡ Cyber Alley — neon city · NEON LAUNCHERS fire you across the map': '⚡ 赛博小巷——霓虹城市 · 「霓虹弹射板」把你射向地图中央',
-    'Desert — sandstone canyons, ruined arches, climbable ridges · QUICKSAND pits': '沙漠——砂岩峡谷、残破拱门、能爬的山脊 · 有「流沙坑」',
-    '❄️ Tundra — blue ice corridors, a research station · THIN ICE cracks under you': '❄️ 冻原——蓝色冰廊、研究站 · 「薄冰」站久了会裂开',
-    'Oil Refinery — oil slicks make you slide + explosive barrels · shoot a slick and it BURNS': '炼油厂——油渍让你打滑 + 爆炸桶 · 朝油渍开枪，它会「烧起来」',
-    'Skydock Launch — jump pads up to the gantries · a LAUNCH COUNTDOWN turns the pad into a furnace': '天空码头——跳板送你上高台 · 「发射倒计时」会让发射台变成火炉',
-    'Acid Sewer — toxic pools force bridge fights': '酸液下水道——毒池逼你在桥上打',
-    'Gravity Lab — three GRAVITY WELLS pull everything in': '重力实验室——三个「引力井」把一切往里吸',
-    'Glassworks — glass sheets shatter into cutting shards · barrel traps': '玻璃工坊——玻璃板碎成扎人的碎片 · 炸药桶陷阱',
-    '🚢 Carrier — flat deck that ROLLS with the sea · hangars + control tower': '🚢 航母——甲板随海浪「摇晃」 · 机库和塔台',
-    '🌲 Overgrowth — abandoned city reclaimed by nature · STRANGLER VINES root you': '🌲 荒城——被大自然吞没的废弃城市 · 「绞杀藤」会把你缠住',
-    '🏭 Foundry — conveyor belts, molten pools': '🏭 铸造厂——传送带、熔池',
-    '🎪 Carnival — ferris wheel, tents · the CAROUSEL carries you round and throws you off': '🎪 游乐园——摩天轮、帐篷 · 「旋转木马」带你转圈再把你甩出去',
-    '🎥 Studio — western, sci-fi and castle sets · FOG MACHINES whiteout the stage': '🎥 片场——西部、科幻、城堡布景 · 「烟雾机」让布景一片白',
-    '🕍 Temple — stone columns, giant idol': '🕍 神殿——石柱、巨型神像',
-    '🎄 Holiday — snowy village + giant tree · a SLEIGH drops presents (and coal)': '🎄 节日——雪村 + 大圣诞树 · 「雪橇」会丢下礼物（和煤块）',
-    '🧪 Labyrinth — a stone maze whose walls SHIFT and rise out of the floor': '🧪 迷宫——石头迷宫，墙会「移动」，从地里升起来',
-    '🏟️ Arena — green pitch inside stadium stands · SPRINKLERS soak the grass and shove you': '🏟️ 体育场——看台围着的绿茵场 · 「洒水器」把草地弄湿，还会推你',
-    '🚂 Train Terminal — 3 tracks, platforms, footbridge · the EXPRESS runs the middle track': '🚂 火车站——3 条铁轨、站台、天桥 · 「特快列车」从中间铁轨呼啸而过',
-    '🌌 Dreamscape — floating stairs, impossible shapes · PORTAL rings': '🌌 梦境——漂浮的楼梯和不可能的形状 · 「传送环」',
-    '🗺️ Big Arena — four fortified corners, denser cover · AIRDROPS full-heal · built for 2v2/3v3': '🗺️ 大竞技场——四个设防的角落、更密的掩体 · 「空投」补满血 · 为 2v2/3v3 而建',
-    '🗺️ Super Big Arena — two full compounds, densest cover · a MINEFIELD in no man\'s land · 2v2/3v3': '🗺️ 超大竞技场——两座完整的营地、最密的掩体 · 无人区有「雷区」 · 2v2/3v3',
-    'Pearl Harbor — three-bomber raids across the quays and shipyards': '珍珠港——三机编队轰炸码头与船坞',
-    '🚢 Titanic — a liner going down: decks, a grand hall · the WATER keeps rising': '🚢 泰坦尼克——正在下沉的邮轮：甲板、大厅 · 「海水」一直在涨',
-    '🛒 Supermarket — aisles, checkouts, freezer · loose TROLLEYS run the aisles': '🛒 超市——货架通道、收银台、冷库 · 没人推的「购物车」在通道里乱跑',
-    'Pyongyang — monuments, squares and wide-sweeping live-fire searchlights': '平壤——纪念碑、广场和大范围扫射的实弹探照灯',
-    '🚧 Traffic Cone Republic — giant cones, a roundabout, a flyover · TOLL LANES charge health for speed': '🚧 路锥共和国——巨型路锥、环岛、高架桥 · 「收费道」用血换速度',
+
     '🗿 Flying Moai — a plateau of stone heads': '🗿 飞行摩艾——石像头颅的高原',
     '🪑 HOT SEAT': '🪑 加血椅',
     'The healing ring moved': '回血圈换位置了',
-    'Cars run the avenue both ways. Do not stand in the road.': '大街上两个方向都有车跑，别站在路中间。',
+
     '🏗️ CRANE DROP': '🏗️ 吊车砸货',
     'A red ring is where the crane puts the next crate. Do not be under it.': '红圈就是吊车要放下一个货箱的地方，别站在下面。',
     '🔥 WILDFIRE': '🔥 山火',
@@ -667,7 +580,7 @@
     'When the siren goes the pad is a furnace. Use the pads to get up.': '警报一响，发射台就是火炉。用跳板上高台。',
     '🚀 LAUNCH IN 8': '🚀 8 秒后发射',
     'Get off the pad': '离开发射台',
-    'A wave runs the sewer every half minute. Get above the floor.': '每隔半分钟，浪头会冲过下水道，爬到地面以上。',
+
     'Get up off the floor!': '离开地面！',
     '🌀 GRAVITY WELLS': '🌀 引力井',
     'Singularities pull everything in. Do not touch the middle.': '奇点会把一切吸进去，别碰中心。',
@@ -677,13 +590,12 @@
     'The deck rolls. Everything drifts to the low side. Mind the edge.': '甲板在摇，一切都会滑向低的一边，小心边缘。',
     '🌿 STRANGLER VINES': '🌿 绞杀藤',
     'Dark green patches grab you. Shoot the bulb in the middle.': '深绿色的地块会缠住你，打中间的藤球。',
-    'The ring flashes, the plate drops, then it comes down.': '圈在闪，压板先降一半，然后砸下来。',
+
     '🎠 CAROUSEL': '🎠 旋转木马',
     'The carousel carries you round, then throws you off.': '旋转木马带你转圈，然后把你甩出去。',
     '🎥 FOG MACHINES': '🎥 烟雾机',
     'The vents let go now and then. You cannot see into the fog.': '喷口时不时喷烟，看不见烟雾里面。',
-    'When the stone grinds, clear the long corridor.': '石头一响，就离开那条长走廊。',
-    'The stone is moving — leave the corridor!': '石头动了——离开走廊！',
+
     '🎁 SLEIGH RUN': '🎁 雪橇送礼',
     'Presents fall every forty seconds. Wrapped is good. Black is coal.': '每四十秒掉一批礼物，包好的是好东西，黑色的是煤块。',
     'Listen for the bells': '听铃铛声',
@@ -702,15 +614,14 @@
     'Loose trolleys run the long aisles. They shove, they do not kill.': '没人推的购物车在长通道里跑，会撞开你，不致命。',
     '🔦 SEARCHLIGHTS': '🔦 探照灯',
     'Live-fire perimeter.': '实弹警戒区。',
-    'Neon Tokyo — Japanese night streets, wet alleys, shop balconies and vending-machine resupplies': '霓虹东京——日式夜街、潮湿小巷、商店阳台与自动售货机补给',
+
     'NIGHT MARKET': '夜市',
     'Hair': '发型',
     'Hairstyle': '发型样式',
     'Hair color': '发色',
     'Skin Default': '皮肤默认',
     'Turn preview': '旋转预览',
-    'Covered by headwear.': '当前佩戴头盔或帽子。',
-    'Use Recruit': '使用新兵皮肤',
+
     'Pixel Spikes': '像素刺发',
     'Pixel Curtains': '像素中分',
     'Pixel Afro': '像素蓬松卷发',
@@ -726,7 +637,7 @@
     'Lit vending machines restore 60 health and some ammo. Each machine recharges in 18 seconds.': '亮着的自动售货机恢复60点生命和部分弹药，每台需要18秒补充。',
     '🚧 TOLL LANES': '🚧 收费道',
     'Walk through a gate: it takes 10 health and gives you 8 seconds of speed.': '穿过收费门：扣 10 点血，换 8 秒加速。',
-    'When its eyes go white a ring of dust crosses the ground. Jump it.': '它的眼睛变白时，一圈尘浪会扫过地面，跳过去。',
+
     '🪂 AIRDROP': '🪂 空投',
     'Full resupply inbound.': '完整补给即将抵达。',
     'A crate is coming down': '补给箱正在降落',
@@ -754,7 +665,7 @@
     'was caught in the air raid': '被空袭炸到了',
     'drowned in the flooding': '在洪水里淹死了',
     'was run down by a shopping trolley': '被购物车撞倒了',
-    'was shelled from the searchlights': '被探照灯引来的炮火炸了',
+
     'could not afford the toll': '付不起过路费',
     'stepped on a mine': '踩到了地雷',
     'was hit by the express': '被特快列车撞了',
@@ -778,7 +689,7 @@
     'Comms wheel 2': '通讯轮盘 2', 'Scoreboard': '计分板', 'PRESS A KEY…': '请按键…',
     'RESET ALL TO DEFAULT': '全部恢复默认', 'RESET TO DEFAULT': '恢复默认', 'SIZE': '大小', 'THICKNESS': '粗细',
     'CENTER GAP': '中心间隙', 'DOT SIZE': '圆点大小', 'OPACITY': '透明度', 'BLACK OUTLINE': '黑色描边',
-    '💥 FLOATING DAMAGE': '💥 浮动伤害', 'FLOATING DAMAGE NUMBERS': '浮动伤害数字', 'NUMBER DURATION': '数字持续时间', 'POP ANIMATION SCALE': '弹出动画大小', 'COMBINE RAPID-FIRE DAMAGE NUMBERS': '合并连发伤害数字', 'SPECIAL RED NUMBERS ON ELIMINATION': '击杀时显示红色数字', 'WHICH DAMAGE SHOULD BE DISPLAYED?': '显示哪种伤害?', 'RAW DAMAGE': '原始伤害', 'EFFECTIVE DAMAGE': '有效伤害', 'RAW: 120 even if the target had 40 left. EFFECTIVE: 40.': '原始:即使目标只剩 40 也显示 120。有效:显示 40。', 'RESET TO DEFAULTS': '恢复默认',
+    '💥 FLOATING DAMAGE': '💥 浮动伤害', 'FLOATING DAMAGE NUMBERS': '浮动伤害数字', 'NUMBER DURATION': '数字持续时间', 'POP ANIMATION SCALE': '弹出动画大小', 'COMBINE RAPID-FIRE DAMAGE NUMBERS': '合并连发伤害数字', 'SPECIAL RED NUMBERS ON ELIMINATION': '击杀时显示红色数字', 'WHICH DAMAGE SHOULD BE DISPLAYED?': '显示哪种伤害?', 'RAW DAMAGE': '原始伤害', 'EFFECTIVE DAMAGE': '有效伤害', 'RAW: 120 even if the target had 40 left. EFFECTIVE: 40.': '原始:即使目标只剩 40 也显示 120。有效:显示 40。',
     '💥 HITMARKER': '💥 命中标记', 'SHOW HITMARKER': '显示命中标记', 'HITMARKER SOUND VOLUME': '命中音效音量', 'DAMAGE NUMBERS': '伤害数字',
     'BODY': '身体', 'HEADSHOT': '爆头', 'ELIMINATION': '击杀',
     'KILLCAM (AFTER YOU DIE)': '击杀回放（阵亡后）', 'REPLAY': '回放', 'LIVE VIEW': '实时视角',
@@ -799,7 +710,7 @@
     'PREPARE': '准备',
     'SHOTS {a}  ·  HITS {b}  ·  ACC {c}%': '射击 {a}  ·  命中 {b}  ·  命中率 {c}%',
     'COINS: {n}': '金币：{n}',
-    'WAVE COMPLETE': '本波结束', 'BUY UPGRADES': '购买升级', 'SKIP': '跳过',
+    'SKIP': '跳过',
     'GET READY': '准备', 'GO!': '开始！',
     'FIRE': '开火', 'ADS': '瞄准', 'R': '换弹', 'SLIDE': '滑铲', 'CROUCH': '蹲', 'JUMP': '跳',
     'SWAP': '换装', 'DUEL': '约战', 'START': '开打',
@@ -816,13 +727,12 @@
     'RECENTLY FOUGHT': '最近交过手', 'BEST RECORD': '战绩最好的',
     'UP FOR A FIGHT': '想打一架的', 'EVERYONE ({n})': '全部角色（{n}）',
     '1V1 · random arena · your current difficulty and loadout': '1V1 · 随机竞技场 · 你当前的难度和装备',
-    '⚔️ JUST FOUGHT · TAP TO 1V1 THEM': '⚔️ 刚才交过手 · 点「约战」马上单挑',
+
     'nemesis': '宿敌', 'top of the match': '本局最强', 'beat you last time': '上局赢了你',
     'killed you {n}x': '击杀你 {n} 次', 'you killed them {n}x': '你击杀他 {n} 次',
         '{n} kills on you': '击杀你 {n} 次', 'you got them {n}': '你击杀他 {n} 次', '{n} wins': '{n} 场胜利',
     'played with you': '一起打过',
-    'Chill zone · ⚔️ DUEL picks your 1V1 · the blue/red pads run 2V2 and 3V3':
-      '休闲区 · 点「⚔️ 约战」挑人单挑 · 站上红蓝台子打 2V2 / 3V3',
+
     // ⚔️ challenging a real player in The Nexus (#46)
     'REAL PLAYERS HERE ({n})': '大厅里的真人玩家（{n}）',
     'Nobody else is in The Nexus right now — send a friend the link.': '枢纽大厅现在只有你——把链接发给朋友一起玩。',
@@ -900,9 +810,7 @@
     'Heal': '治疗', 'Quick Heal': '快速治疗', 'Auto Heal': '自动治疗', 'Heal Drone': '治疗无人机', 'Utility': '道具', 'Teleport': '传送',
     'Resupply': '补给', 'Buff': '增益', 'Trap': '陷阱', 'Decoy': '诱饵', 'Magnet': '磁铁', 'Mobility': '机动', 'Drone': '无人机',
     'Stun': '眩晕', 'Launch': '弹射', 'Auto Turret': '自动炮塔', 'Admin': '管理员',
-        'Curated meta builds - tap to equip. Missing items show in the shop.': '精选强势搭配——点一下就装备。缺的物品会在商店里显示。',
-    '⚠ unowned items': '⚠ 有未拥有的物品',
-    "Can't equip \"{name}\" — missing/unowned items:\n\n• {items}\n\nBuy or trial them in the shop first.": '装备不了「{name}」——缺少这些物品：\n\n• {items}\n\n先去商店购买或试用。',
+
     'CHANGE LOADOUT': '更换装备',
     'LOADOUT UPDATED': '装备已更新',
     'Active next round': '下回合生效',
@@ -921,8 +829,7 @@
     '⏳ READY UP': '⏳ 准备',
     '✅ READY!': '✅ 已准备！',
     'LEAVE LOBBY': '离开大厅',
-    'Match starts when all players ready · Bots will fill empty slots': '所有人准备好就开始 · 空位由机器人补齐',
-    'Match starts when all players ready · No bots — playing as-is': '所有人准备好就开始 · 不加机器人',
+
     'MATCH FOUND': '匹配成功',
     '🔎 Looking for a real opponent · {n}s': '🔎 正在找真人对手 · {n} 秒',
     '🤖 PLAY A BOT NOW': '🤖 直接打机器人',
@@ -965,10 +872,6 @@
     '🧟 LAST HUMAN STANDING... not quite': '🧟 最后的人类……差一点',
     "🧟 INFECTED — You're a zombie now": '🧟 被感染了——你现在是丧尸',
     '💀 BETTER LUCK NEXT TIME': '💀 下次好运',
-    '{icon} +{n} donuts earned': '{icon} 获得 {n} 个甜甜圈',
-    '{icon} +{n} donuts earned · 📦 +1 Common': '{icon} 获得 {n} 个甜甜圈 · 📦 +1 普通宝箱',
-    '{icon} +{n} donuts earned · 🟣 +1 Rare': '{icon} 获得 {n} 个甜甜圈 · 🟣 +1 稀有宝箱',
-    '{icon} +{n} donuts earned · 📦 +1 Common · 🟣 +1 Rare': '{icon} 获得 {n} 个甜甜圈 · 📦 +1 普通宝箱 · 🟣 +1 稀有宝箱',
 
     // ── Announcements ────────────────────────────────────────────────────────
     'ROUND LIVE': '回合进行中',
@@ -1002,9 +905,9 @@
     'BUNKERS LOST': '碉堡失守', 'All gunners eliminated!': '机枪手全部阵亡！',
     '🔫 GUN GAME': '🔫 枪王之路', 'Climb {n} weapon tiers · knife wins!': '一路升 {n} 级武器 · 用刀收尾获胜！',
     '1 bullet · 1-shot kill · refill on kill': '1 颗子弹 · 一枪毙命 · 击杀补子弹',
-    '🛡️ YOU ARE JUGGERNAUT': '🛡️ 你是重装战士', '1000 HP · GAU-19 · kill them all': '1000 生命 · GAU-19 · 全部打倒',
+    '1000 HP · GAU-19 · kill them all': '1000 生命 · GAU-19 · 全部打倒',
     '{name} is the juggernaut!': '{name} 是重装战士！',
-    '🛡️ NEW JUGGERNAUT': '🛡️ 新的重装战士', '{name} took the crown': '{name} 夺走了王冠',
+
     // the Juggernaut rounds: one juggernaut (a bot, or you) against ten hunters
     'HUNTERS {a}/{b}': '猎手 {a}/{b}', '{a}/{b} JUGGERNAUT': '{a}/{b} 重装战士', '🛡️ ROUND {n} · {t}': '🛡️ 第 {n} 回合 · {t}',
     '🛡️ JUGGERNAUT · YOU': '🛡️ 重装战士 · 你', '🛡️ JUGGERNAUT · {name}': '🛡️ 重装战士 · {name}',
@@ -1043,11 +946,10 @@
     '💡 LIGHT OUT': '💡 灯灭了', '{n}% brightness': '亮度 {n}%',
     '☢️ REACTOR DESTROYED': '☢️ 反应堆被炸毁', '12 m AOE explosion!': '12 米范围大爆炸！',
     'BARREL BOOM': '油桶爆炸', '7 m AOE explosion!': '7 米范围爆炸！',
-    '🌌 HULL BREACH': '🌌 舱体破裂', 'The vacuum is pulling everyone in!': '真空正把所有人吸过去！',
-    '🚨 LIGHTS OUT': '🚨 停电了', 'Power failure — visibility cut!': '断电——视野变差！',
-    '🎭 CHANDELIER!': '🎭 吊灯掉下来了！', 'CLEAR THE CENTER!': '快离开中间！',
-    '🎯 MORTAR ARMED': '🎯 迫击炮就绪', '{a}/{b} shells · LMB to fire · F to exit': '{a}/{b} 发炮弹 · 左键发射 · F 离开',
-    'LEFT MORTAR': '离开迫击炮', 'OUT OF SHELLS': '炮弹打完了',
+
+    '🚨 LIGHTS OUT': '🚨 停电了',
+    '🎭 CHANDELIER!': '🎭 吊灯掉下来了！',
+
     'No spears left this life': '这条命的长矛用完了',
     '💣 C4 PLACED': '💣 C4 已放置', 'Press E to detonate': '按 E 引爆',
     '💣 CLAYMORE ARMED': '💣 阔剑地雷已布设', 'Front-facing trap': '朝前的陷阱',
@@ -1095,7 +997,7 @@
     '✕ CLOSE': '✕ 关闭',
 
     // ── Shop ─────────────────────────────────────────────────────────────────
-    '🛒 WEAPON SHOP': '🛒 武器商店',
+
     '💼 BUNDLES': '💼 礼包', '🎛️ ABILITIES': '🎛️ 技能', '🔫 PRIMARY': '🔫 主武器', '🔫 SECONDARY': '🔫 副武器',
     '⚔️ MELEE': '⚔️ 近战', '🧰 UTILITY': '🧰 道具', '📦 CHESTS': '📦 宝箱', '🎡 WHEEL': '🎡 转盘', '✨ UPGRADES': '✨ 升级',
     'BUY · {p}': '购买 · {p}',
@@ -1105,75 +1007,53 @@
     '{kind} CHEST': '{kind}宝箱',
     '🟣 RARE': '🟣 稀有', '📦 COMMON': '📦 普通',
     '🪖 ADMIN PASS · 10 MINUTES': '🪖 管理员通行证 · 10 分钟',
-    'Unlocks EVERY weapon (admin items included) for one 10-minute window. Try anything.': '10 分钟内解锁全部武器（包括管理员物品），随便试。',
-    "🎡 Spin the wheel for donuts, fragments, or — if you're VERY lucky (0.3%) — a free rare weapon. 1 free spin per day; extra spins cost {p}.": '🎡 转转盘赢甜甜圈、碎片，运气特别好的话（0.3%）还能白拿一把稀有武器。每天免费转 1 次，多转一次花 {p}。',
+
     'BUY {p}': '购买 {p}', 'UNLOCK': '解锁',
-    'Open chests to get 🧩 weapon fragments + {icon} donuts. Use 100 fragments to unlock any weapon, or upgrade ones you own. Earn chests by playing matches (chance per match), or buy them here.': '开宝箱能拿到 🧩 武器碎片和 {icon} 甜甜圈。100 个碎片可以解锁任意武器，或者升级你已有的武器。打比赛有机会掉宝箱，也可以在这里买。',
+
     '{a} frags': '{a} 碎片', '{a} donuts': '{a} 甜甜圈', '5% chance of a free weapon': '5% 概率白送一把武器',
-    '✨ Spend fragments to upgrade weapons you own. Each stat can be levelled up to {n} times independently — max +120% damage, +250% mag, -85% reload.': '✨ 花碎片升级你已有的武器。每项属性都能单独升 {n} 级——最多伤害 +120%、弹匣 +250%、换弹时间 -85%。',
-    'Costs scale: {rest} fragments per level. Effects per level: +12% damage, +25% magazine, -15% reload time.': '费用逐级递增：每级 {rest} 碎片。每级效果：伤害 +12%、弹匣 +25%、换弹时间 -15%。',
+
     'Total: {a}/{b}': '总计：{a}/{b}',
-    '+12% DMG ({a})': '+12% 伤害（{a}）', '+25% MAG ({a})': '+25% 弹匣（{a}）', '-15% RELOAD ({a})': '-15% 换弹时间（{a}）',
-    'Each weapon can hold several abilities and run one at a time. Buy the ones you want, then equip whichever suits the match. Fire it with [E].': '每把武器可以有好几个技能，但一次只能用一个。买下想要的，再按比赛情况装备。按 [E] 释放。',
+
     'No ability': '无技能',
     'This weapon aims and shoots. That is the whole trick.': '这把武器就是瞄准、开枪，没有别的花样。',
     '🎁 FREE SPIN': '🎁 免费转一次', 'SPIN · {p}': '转一次 · {p}',
-    '— spin failed —': '——转盘出错了——',
-    '✨ JACKPOT! Unlocked: {w}': '✨ 大奖！解锁：{w}',
+
     '🧩 +{n} fragments!': '🧩 +{n} 碎片！', '🧩 +{n} fragments': '🧩 +{n} 碎片',
     '{icon} +{n} donuts': '{icon} +{n} 甜甜圈',
-    '+12% DMG': '+12% 伤害', '+25% MAG': '+25% 弹匣', '-15% RELOAD': '-15% 换弹时间', 'MAXED': '已满级', '✓ FULLY MAXED': '✓ 全部满级',
-    'No abilities for sale yet.': '暂时还没有技能可买。',
-    'EQUIP': '装备', '✓ EQUIPPED': '✓ 已装备', '✓ FULLY OWNED': '✓ 全部拥有',
+    'MAXED': '已满级',
+
+    'EQUIP': '装备', '✓ EQUIPPED': '✓ 已装备',
     '{a}/{b} owned': '已拥有 {a}/{b}', 'save {s} (was {w})': '省 {s}（原价 {w}）',
     // bundle blurbs (the bundle names are product names and stay)
-    'Classic loadout: AR · shotgun · pistol · melee · smoke': '经典搭配：步枪 · 霰弹枪 · 手枪 · 近战 · 烟雾弹',
-    'Quirky old-school weapons · 70% off': '古怪的复古武器 · 3 折',
-    'Upgrade past the freebies': '比免费装备更进一步',
+
     'Minigun · GL · machine revolver': '转管机枪 · 榴弹发射器 · 机关左轮',
-    'Long-range duelist kit': '远距离对决套装',
-    'Fast SMGs + speed boost': '快速冲锋枪 + 加速',
+
     'Get up close and stay there': '贴身肉搏到底',
-    'Close-range chaos': '近距离大乱斗',
-    'Energy weapons & EMP': '能量武器和电磁脉冲',
-    'Blow stuff up': '把东西炸飞',
-    'Bows, knives, traps': '弓、刀、陷阱',
-    'Patient precision shooter': '耐心的精准射手',
+
     'Burn it all down': '全部烧光',
-    'Goofy weapons only': '只有搞笑武器',
-    'Silent, deadly, hidden': '无声、致命、隐蔽',
-    'Electricity and shocks': '电流与电击',
-    'Tank-style survival': '坦克式生存',
-    'High-end P2W power fantasy · ~45% off': '顶级氪金爽感 · 约 55 折',
-    'Household weapons only': '只有家居用品武器',
-    'Swords and shotguns': '剑和霰弹枪',
-    'Freeze, blast, finish': '冻住、轰飞、收尾',
+
     'Send them flying': '把他们打飞',
-    'Tracking, drones, mines': '追踪、无人机、地雷',
-    'Indirect fire specialists': '曲射火力专家',
-    'Every sci-fi P2W item · 30% off': '所有科幻氪金物品 · 7 折',
+
     'DMG': '伤害', 'HEAL': '治疗',
     'DMG {n}': '伤害 {n}', 'MAG {n}': '弹匣 {n}', 'RANGE {n}': '射程 {n}', 'USES {n}': '次数 {n}',
     'HEAL {n}': '治疗 {n}', 'BLINK {n}': '闪现 {n}', '{n}/s': '{n}/秒', '{n} kills': '{n} 击杀', 'TRIAL {p}': '试用 {p}',
     'Log in first.': '请先登录。',
     'This case is closed: its skins are archived. Unopened cases are kept.': '这个皮肤箱已关闭：里面的皮肤已封存。没开的箱子会保留。',
     'Please log in first.': '请先登录。',
-    'That item is not purchasable.': '这个物品不能购买。',
+
     'Not enough donuts.\nNeed {a} · You have {b}': '甜甜圈不够。\n需要 {a} · 你有 {b}',
-    'Not enough donuts.\nBundle costs {a} · You have {b}': '甜甜圈不够。\n礼包价格 {a} · 你有 {b}',
-    'Not enough donuts for trial.\nNeed {a} · You have {b}': '试用的甜甜圈不够。\n需要 {a} · 你有 {b}',
+
     'Buy "{w}" for {p}?\n\nYou have {n} donuts.': '花 {p} 买「{w}」吗？\n\n你有 {n} 个甜甜圈。',
     'Trial "{w}" for {p} (one match only)?': '花 {p} 试用「{w}」吗？（只限一局）',
     'You already own every item in this bundle!': '这个礼包里的东西你全都有了！',
-    '✅ Unlocked {n} new items! Balance: {b} donuts': '✅ 解锁了 {n} 个新物品！余额：{b} 个甜甜圈',
-    'Buy one Skin Case Gen 1 for {p}?\n\nOpen it in The Nexus to reveal one basic stat-changing skin.': '花 {p} 买一个第一代皮肤箱吗？\n\n在枢纽大厅打开，能开出一个会改变属性的基础皮肤。',
+
     'Open skin cases in The Nexus. It is more dramatic there.': '去枢纽大厅开皮肤箱，那里更有气氛。',
-    'No unopened Gen 1 cases. Buy one for {p}.': '没有没开的第一代皮肤箱。花 {p} 买一个吧。',
+
     'You already have an active Admin Pass — {n} min left.': '你的管理员通行证还在生效——还剩 {n} 分钟。',
     'Need {a} · You have {b} donuts': '需要 {a} · 你有 {b} 个甜甜圈',
-    'Buy Admin Pass for {p}?\n\nUnlocks EVERY weapon (including admin items) for 10 minutes.': '花 {p} 买管理员通行证吗？\n\n10 分钟内解锁全部武器（包括管理员物品）。',
+
     'Buy a {t} chest for {p}?': '花 {p} 买一个 {t} 宝箱吗？',
-    "You don't have any {t} chests.": '你没有 {t} 宝箱。',
+
     'That item has no fragment cost.': '这个物品不能用碎片兑换。',
     'Need {a} fragments · You have {b}': '需要 {a} 碎片 · 你有 {b}',
     'Unlock "{w}" for {n} fragments?': '花 {n} 碎片解锁「{w}」吗？',
@@ -1182,7 +1062,7 @@
     '⚠️ You already have "{item}" unlocked.': '⚠️ 你已经解锁过「{item}」了。',
     '✅ UNLOCKED: {item}\n\nTotal admin items: {n}': '✅ 已解锁：{item}\n\n管理员物品总数：{n}',
     'Your browser does not support canvas video capture.': '你的浏览器不支持录制画面。',
-    'Recording not supported: {e}': '不支持录制：{e}',
+
     'This replay is favorited. Delete anyway?': '这段回放已收藏，还要删除吗？',
 
     // ── Skins / cases / kill log ─────────────────────────────────────────────
@@ -1192,7 +1072,7 @@
     '🔪 MELEE MODELS': '🔪 近战模型',
     'MELEE SKINS': '近战皮肤',
     'One pick applies to every gun. Country themes use real national flags; the German theme is the Iron Cross military mark (no Nazi imagery).': '选一次，所有枪都生效。国家主题用的是真实国旗；德国主题用的是铁十字军徽（不含纳粹标志）。',
-    'These replace the gun, not its colour. Same stats, same reload — different weapon in your hands. Press T in game to look it over. 🔒 realistic military skins pull from Gen 1 cases below; the ones that play an animation as you draw them pull from Gen 2.': '这些换的是枪本身，不是颜色。属性一样、换弹一样——只是手里换了一把枪。游戏里按 T 可以仔细看。🔒 写实军用皮肤要从下面的第一代皮肤箱里抽；拔枪时会演一段动画的，要从第二代箱里抽。',
+
     'These replace the weapon itself, not its colour. Same damage, same reach, same ability — a different object in your hand. 🔒 ones draw with an animation and pull from Gen 2.': '这些换的是武器本身，不是颜色。伤害、攻击距离、技能都一样——只是手里换了个东西。🔒 的那几把拔出来时会演一段动画，要从第二代箱里抽。',
     // character skins (names stay)
     'Balaclava, goggle band, amber-tipped mag pouches.': '头套、护目镜带、橙头弹匣袋。',
@@ -1202,25 +1082,22 @@
     'Three blacks and two green tubes. Nothing else.': '三种黑，加两根绿色夜视管，没别的。',
     'Welded plate with a slit, lit red from inside.': '焊死的钢板，只留一条缝，里面透出红光。',
     'Operator': '突击手', 'Soldier': '士兵', 'Riot': '防暴', 'Desert Recon': '沙漠侦察', 'Night Ops': '夜战', 'Juggernaut': '重装',
-    'The old seeded look — shirt and hair dealt from your name.': '以前那套随机外观——衣服和头发由名字决定。',
-    'Tactical armor with cool sunglasses.': '战术护甲配一副酷墨镜。',
+
     'Dark jacket + red bandana. Has patience.': '深色夹克 + 红头巾。很有耐心。',
-    'Spiky hair, no helmet. Your P90 does 5 damage.': '刺猬头，不戴头盔。你的 P90 只打 5 点伤害。',
+
     'Soft green cap. Default loadout enjoyer.': '软软的绿帽子。默认装备爱好者。',
-    'All black, pale face. The strongest wear crowns.': '一身黑，脸色苍白。最强的人才戴王冠。',
+
     "👑 The match's top fragger wears the crown.": '👑 本局击杀最多的人戴王冠。',
     '📦 SKIN CASE GEN 1': '📦 第一代皮肤箱',
-    'Buy cases anywhere, but open them in The Nexus. Each case reveals one basic stat-changing skin.': '皮肤箱在哪都能买，但要在枢纽大厅打开。每个箱子开出一个会改变属性的基础皮肤。',
+
     'You have not pulled that skin yet. Open Gen 1 cases in The Nexus.': '你还没抽到这个皮肤。去枢纽大厅开第一代皮肤箱吧。',
     '🎬 SKIN CASE GEN 2 · ENTRANCES': '🎬 第二代皮肤箱 · 出场动画',
     'Every skin that plays an animation when you draw it: crystals assembling into an AK, a balisong flipping open, a knife falling out of a black hole. Cases always deal a skin you do not own yet — the Rainbow AK is the one that almost never comes.': '所有拔出来会演一段动画的皮肤都在这里：水晶碎片拼成一把 AK、蝴蝶刀甩开、小刀从黑洞里掉出来。每个箱子都会先给你还没有的皮肤——彩虹 AK 是那个几乎永远抽不到的。',
-    'Pull from Gen 2 — it makes an entrance.': '需要从第二代箱抽取——它出场自带动画。',
-    'You have not pulled that skin yet. Open Gen 2 cases in The Nexus.': '你还没抽到这个皮肤。去枢纽大厅开第二代皮肤箱吧。',
+
     '📦 GEN 1 CASE': '📦 第一代箱', '📦 GEN 2 CASE': '📦 第二代箱',
     'Buy one Skin Case Gen 1 for {p}?\n\nOpen it in The Nexus to reveal one cosmetic skin.': '花 {p} 买一个第一代皮肤箱吗？\n\n在枢纽大厅打开，能开出一个外观皮肤。',
     'Buy one Skin Case Gen 2 for {p}?\n\nOpen it in The Nexus to reveal one cosmetic skin.': '花 {p} 买一个第二代皮肤箱吗？\n\n在枢纽大厅打开，能开出一个外观皮肤。',
-    'No unopened Skin Case Gen 1s. Buy one for {p}.': '没有没开的第一代皮肤箱。花 {p} 买一个吧。',
-    'No unopened Skin Case Gen 2s. Buy one for {p}.': '没有没开的第二代皮肤箱。花 {p} 买一个吧。',
+
     'FFA Legend skins are earned in FFA: deal 1,000,000 damage or win 5,000 FFA matches.': 'FFA 传奇皮肤只能在 FFA 里赢得：造成 1,000,000 点伤害，或赢下 5,000 场 FFA 对局。',
     '{a} / 1,000,000 FFA damage · or · {b} / 5,000 FFA wins': '{a} / 1,000,000 FFA 伤害 · 或 · {b} / 5,000 场 FFA 胜利',
     '🔥 FFA LEGEND UNLOCKED — the Legend skins are yours': '🔥 FFA 传奇已解锁 —— 传奇皮肤归你了',
@@ -1229,7 +1106,7 @@
     'Escape the Zombie Tower to get this one.': '逃出丧尸塔才能获得这一款。',
     'You have not earned that skin yet. Escape the Zombie Tower to get it.': '你还没有获得这款皮肤。逃出丧尸塔就能拿到。',
     'NEW SKIN UNLOCKED': '解锁新皮肤',
-    'Duplicate. Emotionally devastating, mechanically harmless.': '重复了。心理打击很大，实际没影响。',
+
     'Mystery Skin': '神秘皮肤',
     'A thing happened.': '发生了点什么。',
     'OK': '好的', 'Cancel': '取消',
@@ -1269,21 +1146,18 @@
     'As admin, you always wear the crown.': '你是管理员，王冠永远戴在你头上。',
     '📹 KILL LOG ': '📹 击杀记录',
     'No kills recorded yet — go get some!': '还没有击杀记录——快去打几个！',
-    '⭐ favorite (immune to cleanup) · 📌 pin to top · 🗑️ delete · tap the row to watch': '⭐ 收藏（不会被自动清理） · 📌 置顶 · 🗑️ 删除 · 点一行就能观看',
+
     '🎬 SAVE CLIP': '🎬 保存片段',
     '● REC…': '● 录制中…',
     'Killer': '击杀者', 'Victim': '被击杀者', 'You': '你',
     // ── Character chat (chat.js; the messages themselves are never touched) ──────────────
     'SEND': '发送',
-    'Say something to the crew...': '跟大家说点什么…',
+
     'Message {name}...': '给 {name} 发消息…',
     '👥 GROUP CHAT': '👥 群聊',
-    '👥 GROUP CHAT — the whole crew (they will fight)': '👥 群聊——全员到齐（他们会吵起来）',
-    'Pick someone to chat 1-on-1 · or jump into the Group Chat where the cast argues. Draft as many teammates (⚔️) and opponents (💀) as you like — they spawn next match.': '挑一个人一对一聊天，或者进群聊看角色们吵架。队友（⚔️）和对手（💀）想拉多少拉多少——下一局他们就会出场。',
-    'In the room: {who} — type a message (or @name) and watch the chaos.': '在场：{who}——发条消息（或者 @名字），看他们闹起来。',
 
     'They have no new ideas today, so they only say their favorite lines.': '他们今天没有新点子，只会说自己的口头禅。',
-    '⚔️ Teammate': '⚔️ 当队友', '✓ Teammate': '✓ 队友', '💀 Opponent': '💀 当对手', '✓ Opponent': '✓ 对手', '⚔️ {name} drafted to YOUR squad!': '⚔️ {name} 加入你的小队！', '{name} removed from your squad.': '{name} 离开了你的小队。', '💀 {name} marked as an ENEMY!': '💀 {name} 成了你的对手！', '{name} removed from the enemy roster.': '{name} 不再是你的对手。',
+    '⚔️ Teammate': '⚔️ 当队友', '✓ Teammate': '✓ 队友', '💀 Opponent': '💀 当对手', '✓ Opponent': '✓ 对手', '{name} removed from the enemy roster.': '{name} 不再是你的对手。',
     // what it says under their names, and their own lines (spoken when the AI does not answer)
     'The Chaos Emperor': '混乱皇帝', 'Trust me.': '相信我。', "It wasn't me. It was DEFINITELY not me.": '不是我干的。绝对不是我。', 'I am, statistically, the greatest.': '从数据上看，我是最棒的。', 'Chaos? I prefer "spontaneous genius."': '乱来？我管这叫“天才的灵感”。', 'Everything is going exactly as I planned. Probably.': '一切都在我的计划里。大概吧。', "Bow before the crown. Or don't. I'll allow it.": '向王冠鞠躬。不鞠也行，我批准了。',
     'Wins by accident': '总是不小心就赢了', "I didn't even do anything.": '我什么都没干啊。', 'Wait... I won AGAIN? How??': '等等……我又赢了？怎么赢的？？', 'I just kinda stood there, honestly.': '说真的，我就站在那儿。', 'My lucky clover did all the work.': '都是我的幸运草干的。', 'Was that supposed to happen? Neat.': '刚才那个是正常的吗？真不错。', "Sorry! I really didn't mean to clutch that.": '对不起！我真不是故意赢的。',
@@ -1330,12 +1204,11 @@
     'Nobody has played a ranked match yet.': '还没有人打过排位赛。', 'Legend: the top of the ladder': '传奇：最高的段位',
     '{w} wins · {l} losses · {d} draws · best {rest}': '{w} 胜 · {l} 负 · {d} 平 · 最高 {rest}',
     'RANKED MATCH': '排位赛', 'Win to climb the ladder': '赢了就能升段位', 'Opponents: {rest}': '对手：{rest}', '🏆 Ranked: {rest}': '🏆 排位赛：{rest}',
-    'WIN': '赢', 'WIN (forfeit)': '对方走了，算你赢', 'LOSS (forfeit)': '中途离开，算输', 'repeat opponent: reduced': '又是同样的对手：加分变少',
+    'WIN': '赢', 'repeat opponent: reduced': '又是同样的对手：加分变少',
     'The two sides disagreed about who won, so nothing changes.': '两边说的输赢不一样，这局不算。', 'One side never reported the result, so nothing changes.': '有一边没有报结果，这局不算。',
 
     // ── Comms wheel (translated where shown; what's sent stays English for the bots) ─────
-    'PRIMARY CHAT [Z]': '快捷语 [Z]',
-    'SECONDARY CHAT [X]': '快捷语 2 [X]',
+
     'Run!': '快跑！', 'Charge!': '冲啊！', 'Cover me!': '掩护我！', 'Enemy spotted!': '发现敌人！',
     'Push together!': '一起推进！', 'Fall back!': '撤退！', 'Sorry!': '抱歉！', 'Nice shot!': '好枪法！', 'Scatter!': '散开！',
     'We need to break the deadlock!': '得打破僵局了！', 'Hold position!': '守住位置！', 'Regroup on me!': '到我这集合！',
@@ -1343,10 +1216,7 @@
     'GG!': 'GG！', 'Distract them!': '吸引火力！',
 
     // ── Fun facts ────────────────────────────────────────────────────────────
-    "🎯 KOTH gives 3 lives — don't waste them rushing the center first.": '🎯 山丘之王有 3 条命——别一开局就冲中间送掉。',
-    "🤫 Chernobyl's 4 reactors can be destroyed for an XP bonus.": '🤫 切尔诺贝利的 4 座反应堆炸掉有额外奖励。',
-    "🤫 The admin password is `(redacted)` — but it's patched now anyway.": '🤫 管理员密码是 `(已删除)`——反正已经修掉了。',
-    "😂 Confetti Cannon is everyone's favorite useless weapon.": '😂 彩纸炮是大家最爱的没用武器。',
+
     "😂 Tennis Racket reflects bullets. We don't know how.": '😂 网球拍能把子弹打回去，我们也不知道为什么。',
   };
 
