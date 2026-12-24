@@ -1313,6 +1313,7 @@
     'Building the map…': '正在搭地图…',
     'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
     // ── p08 ── a match: your own death, the words at the top, how each mode begins and ends
+    'You lost the connection · no reward this time': '网断了，这局不算 · 没有奖励',
     'CLAYMORE ARMED': '阔剑地雷放好了', 'C4 PLACED': 'C4 放好了', 'MINI TURRET': '小炮台', '{n} HP · zaps nearby enemies': '{n} 点血 · 自动打附近的敌人',
     'TESLA COIL': '特斯拉线圈', 'BEE JAR': '蜜蜂罐', 'CARE PACKAGE': '空投补给', 'NO ROOM HERE': '这里放不下', 'Put it on solid ground': '要放在实地上',
     'Full Heal': '血加满', 'Adrenaline 10s': '肾上腺素 10 秒', 'Nano Shield 8s': '纳米护盾 8 秒', 'Full Ammo': '子弹加满', 'Mass Frost': '敌人全部变慢',
