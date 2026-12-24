@@ -42,51 +42,10 @@ else
   echo "==> source: working tree"
 fi
 
-# Files the game actually needs. Listed explicitly rather than globbing public/,
-# so a stray file (a scratch map, an editor backup) can never ride along into a
-# public upload.
-FILES=(index.html game.js draw-less.js specks.js fission-disc.js radiation.js chat.js i18n.js three.min.js socket.io.min.js wiki.html stats.html weapon-stats.json equipment-models.js shop-catalog.js underworld-data.js underworld.js underworld-adapter.js underworld.css backrooms-data.js backrooms.js backrooms.css ragdoll.js sound-data.js weapon-finish.js stealth-series.js stealth-showroom.js stealth-showroom.css loadout-hub.js player-record.js loadout-hub.css volcano-map.js old-maps.js windows.js windows.css map-shapes.js vendor/cannon-es.js vendor/cannon-es.LICENSE)
-
-FILES+=(lobby-case.js boss-arsenal.js battle-simulator.js battle-simulator.css tether-weapons.js swap-portals.js vesper-textures.js nova-textures.js ember-textures.js)
-FILES+=(field-utility-rules.js field-utilities.js)
-FILES+=(voxel-core.js voxel-maps.js map-maker.html map-maker.js)   # the map maker (voxel maps)
-FILES+=(sheet-anims.js)   # the AK-20 / SG-8 animations off the sheets (index.html loads it)
-FILES+=(squad-mode.js)
-FILES+=(trench-map.js)   # the 10v10 map
-FILES+=(blockout-maps.js)   # Highland Ridge, Scrapyard
-FILES+=(v5-maps.js)   # V5 large-team blockouts
-FILES+=(nexus-map.js)   # Nexus
-FILES+=(legion-map.js)   # Legion
-FILES+=(grid-pack.js)   # six map concepts
-FILES+=(hex-pillars.js)   # Gridlocked
-FILES+=(core-maps.js)   # Foundry + Skydock
-FILES+=(story-maps.js)   # Aftermath + Infinity
-FILES+=(vast-maps.js)   # Vastlands
-FILES+=(volcano-isle.js)   # King of the Hill: Volcano Island
-FILES+=(island-war.js)   # King of the Hill: Island War
-FILES+=(hill-country.js)   # King of the Hill: Vastlands 2
-FILES+=(koth-crowd.js)   # King of the Hill: cheap far bots
-FILES+=(trowel-wall.js)
-FILES+=(slope-builds.js)
-FILES+=(mountain-bases.js)   # outposts on the summits of Vastlands
-FILES+=(vehicle-models.js aircraft-models.js emplacement-models.js artillery-cannon.js vehicles.js air-wing.js)   # drivable vehicles and manned guns
-FILES+=(tree-prop.js)   # the trees on Vastlands
-FILES+=(rock-prop.js)   # and the rocks
-FILES+=(bunker-prop.js)   # and the bunkers
-FILES+=(octagon-maps.js)   # Octagon + Octagon Fort
-FILES+=(crossshift-maps.js)   # Crossshift v2 + S2
-FILES+=(map-decor.js)   # map textures and props
-FILES+=(nexus-lobby.js)   # The Nexus lobby
-FILES+=(finisher-catalog.js finisher-packs.js)   # the finisher packs
-FILES+=(music/deathmatch-bed.mp3 music/deathmatch-finale.mp3)   # deathmatch music
-FILES+=(rank-core.js ranked.js)   # Ranked 1v1 / 2v2 (index.html loads both)
-FILES+=(rank-core.js ranked.js)
-FILES+=(raven-textures.js pixel-textures.js arena-character-textures.js)
-FILES+=(match-mvp.js match-mvp.css)
-FILES+=(damage-symbols.js damage-symbols.css)
-FILES+=(start-screen.css start-screen.webp)   # the first screen
-FILES+=(sushi-site.js sushi-login.js)   # the bar and the Sushi ID of sushigamelab.com (they do nothing on itch, but index.html loads them)
-FILES+=(wrap-box.js lobby-menu.js lobby-menu.css flame-rules.js flame-effects.js blackout-collection.js blackout-collection.css chronos-engine.js clockwork-requiem.js arsenal-remodels.js combat-visuals.js nightmare-ai.js collection-wraps.js impossible-skins.js impossible-round4.js impossible-round5.js hungry-garden.js)
+# Files the game actually needs: what index.html names, and the few things the game fetches later (tools/page-files.js). Not all of
+# public/, so a stray file (a scratch map, an editor backup) can never ride along into a public upload.
+FILES=()
+while IFS= read -r f; do FILES+=("$f"); done < <(node "$ROOT/tools/page-files.js" "$SRC")
 
 echo "==> staging"
 rm -rf "$STAGE" "$ZIP"
@@ -136,28 +95,10 @@ fi
 # silently falls back to same-origin and every request 404s on itch's CDN.
 grep -q 'PUBLIC_ORIGIN' "$STAGE/game.js" || { echo "game.js has no PUBLIC_ORIGIN block" >&2; exit 1; }
 
-# Every script index.html loads must actually be IN the bundle. FILES above is a
-# hand-maintained list, and a new script added to the page (equipment-models.js
-# was exactly this) otherwise ships as a 404 on itch — the page loads, the script
-# 404s, and game.js dies at module level on a missing global. Derive the required
-# set from the page itself so the list cannot silently fall behind again.
-missing=0
-while read -r src; do
-  [ -z "$src" ] && continue
-  case "$src" in http*|//*) continue ;; esac      # external, not ours to bundle
-  if [ ! -f "$STAGE/$src" ]; then
-    echo "index.html loads '$src' but it is NOT in the bundle" >&2
-    missing=1
-  fi
-done < <(grep -oE '<script[^>]+src="[^"]+"' "$STAGE/index.html" | sed -E 's/.*src="([^"?]+)(\?[^"]*)?".*/\1/')   # (a cache-busting ?v=... after the name is not part of the file name)
-[ "$missing" = 0 ] || { echo "^^ add it to FILES in this script" >&2; exit 1; }
-
 # The recordings travel inside sound-data.js (a page opened as a file cannot fetch the mp3s): it has to be what the mp3s in public/sounds say.
 node "$(dirname "$0")/embed-sounds.js" --check || exit 1
 
-node --check "$STAGE/game.js"
-node --check "$STAGE/chat.js"
-node --check "$STAGE/i18n.js"
+for f in "$STAGE"/*.js; do node --check "$f"; done
 
 echo "==> zipping"
 # -X drops resource forks / extra attrs; cd so paths in the zip are bare names.
