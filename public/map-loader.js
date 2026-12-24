@@ -75,7 +75,7 @@ function* mapWork(id, plan) {
     yield (done + 1) / steps.length;
   }
 }
-const mapIsReady = id => !MAP_PLANS[id] || MAP_PLANS[id].ready;
+const mapIsReady = id => MAP_PLANS[id] ? MAP_PLANS[id].ready : !!MAP_GROUPS[id];      // (an old map that has not been downloaded has no plan yet)
 function finishMap(id) {
   const plan = MAP_PLANS[id];
   if (!MAP_GROUPS[id] || plan?.ready) return;
