@@ -28,7 +28,7 @@ function showDeathCard(killerId, way) {
   if (info.cause === 'hazard' && info.label) facts.push(T(info.label));
   if (info.head) facts.push(T('Headshot'));
   const at = other && remoteMeshes[killerId]?.position;
-  if (at) facts.push(Math.round(Math.hypot(camera.position.x - at.x, camera.position.z - at.z)) + ' m');
+  if (at) facts.push(Math.max(1, Math.round(Math.hypot(camera.position.x - at.x, camera.position.z - at.z))) + ' m');
   for (const tag of (info.tags || []).slice(0, 2)) if (!/^(FELL|HEADSHOT)$/i.test(tag)) facts.push(T(tag));
   line.append(facts.join(' · '));
   // The third: what happens next.

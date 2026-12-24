@@ -119,7 +119,7 @@ button.kit-card:hover { border-color: var(--w-accent); }
   .kit-card small, .kit-card li:nth-child(n + 3) { display: none; }
 }
 /* On a phone: between the messages above and the buttons below; on its side, along the bottom between the thumbs. */
-body.touch-ui #easy-hud { bottom: auto; top: 30%; }
+body.touch-ui #easy-hud { bottom: auto; top: 30%; } body:has(#countdown-number.cd-go):not(:has(#countdown-overlay[style*=none])) #easy-hud { visibility: hidden; }      /* (after the big word, not under it) */
 body.touch-ui #easy-steps { flex-direction: column; }
 @media (max-height: 480px) {
   body.touch-ui #easy-hud { top: auto; bottom: 8px; left: 42%; }

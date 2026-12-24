@@ -25055,7 +25055,7 @@ function feel2Css() {
   body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
   .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
-  .ff-cap .a { font-size: 14px; font-weight: 700; color: #ff6a6a; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; text-shadow: 0 2px 14px #000; }
+  .ff-cap .a { font-size: 16px; font-weight: 700; color: #ffb3a8; text-shadow: 0 1px 4px #000; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; text-shadow: 0 2px 14px #000; }
   .ff-vig { position: fixed; inset: 0; z-index: 119; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%); opacity: 0; }
   `;
   document.head.appendChild(s);
@@ -25233,6 +25233,7 @@ function feelFinalFreeze() {                         // returns how long the pic
     _feelLastKill = null; feel2Css();
     const MS = 1250; _feelFreezeUntil = performance.now() + MS; _feelFreezeDrawn = false;
     const mk = (cls, extra) => { const e = document.createElement('div'); e.className = cls; if (extra) e.style.cssText = extra; document.body.appendChild(e); return e; };
+    document.body.classList.add('replaying');      // the lists are away while it is held (match.css)
     const top = mk('ff-bar', 'top:0'), bot = mk('ff-bar', 'bottom:0'), vig = mk('ff-vig');
     const cap = mk('ff-cap'); cap.innerHTML = `<div class="a">FINAL ELIMINATION</div><div class="b"></div>`; cap.lastChild.textContent = `${k.kn || 'Someone'}  ▸  ${k.tn}`;
     const opts = { duration: MS, fill: 'forwards' };
@@ -25241,7 +25242,7 @@ function feelFinalFreeze() {                         // returns how long the pic
     cap.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none', offset: 0.22 }, { opacity: 1 }], opts);
     let zoom = null; try { zoom = renderer.domElement.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }], { duration: MS, easing: 'ease-out', fill: 'forwards' }); } catch (e) {}
     try { playSoundEvent('replay_thump', { volume: 0.9, minGap: 0 }); } catch (e) {}
-    setTimeout(() => { for (const e of [top, bot, vig, cap]) e.remove(); try { zoom && zoom.cancel(); } catch (e) {} _feelFreezeUntil = 0; }, MS);
+    setTimeout(() => { document.body.classList.remove('replaying'); for (const e of [top, bot, vig, cap]) e.remove(); try { zoom && zoom.cancel(); } catch (e) {} _feelFreezeUntil = 0; }, MS);
     return MS;
   } catch (e) { _feelFreezeUntil = 0; return 0; }
 }
