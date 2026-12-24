@@ -58742,9 +58742,11 @@ function updateBullets(dt) {
       scene.remove(b.mesh);
       localBullets.splice(i, 1);
     };
-    if (b._lingerMs === undefined) b._lingerMs = projectileWeaponSpec(b.weaponId)?.linger?.ms || 0;
-    if (b._flightMs === undefined) b._flightMs = projectileWeaponSpec(b.weaponId)?.flightMs || 0;
-    const maxAge = b._lingerMs || b._flightMs || (b.weaponId === 'frag' ? 3500 : b.ballLightning ? 4200 : 1800);
+    // What kind of round this is: looked up once, on its first frame.
+    const spec = b._spec || (b._spec = projectileWeaponSpec(b.weaponId) || {});
+    if (b._booms === undefined) b._booms = EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId)));
+    if (b._wave === undefined) { b._wave = spec.wave || null; b._grav = spec.gravSphere || null; b._cork = spec.corkscrew || null; b._beamR = spec.beamRadius || 0; }
+    const maxAge = spec.linger?.ms || b._flightMs || spec.flightMs || (b.weaponId === 'frag' ? 3500 : b.ballLightning ? 4200 : 1800);
     if (b._cull) { removeBullet(); continue; }
     if (now - b.createdAt > maxAge) {
       if (b.isPaintBomb) triggerPaintExplosion(b.mesh.position.clone(), b);
@@ -58753,21 +58755,17 @@ function updateBullets(dt) {
     if (b.rest) continue;        // a pellet lying where it landed: nothing left to simulate
     // Save start position for swept (CCD) hit detection
     const px0 = b.mesh.position.x, py0 = b.mesh.position.y, pz0 = b.mesh.position.z;
-    if (b._trailOn === undefined) b._trailOn = !!projectileWeaponSpec(b.weaponId)?.afterTrailMs;
-    if (b._trailOn) { const tp = _bulletPrevTrail.set(px0, py0, pz0); if (b._trailP) _trailSeg(b, b._trailP, tp); (b._trailP || (b._trailP = new THREE.Vector3())).copy(tp); }
+    if (spec.afterTrailMs) { const tp = _bulletPrevTrail.set(px0, py0, pz0); if (b._trailP) _trailSeg(b, b._trailP, tp); (b._trailP || (b._trailP = new THREE.Vector3())).copy(tp); }
     // Projectiles that fall. Apply before moving so the swept collision segment
     // includes this frame's drop instead of letting arcing shots skim through
     // the floor for one frame.
-    const _wArc = b._arc !== undefined ? b._arc : (b._arc =
-      (projectileWeaponSpec(b.weaponId)?.arcShot ? 1 : 0));
-    if (_wArc && !b.isPaintBomb) {
-      if (b._arcG === undefined) b._arcG = projectileWeaponSpec(b.weaponId)?.arcGravity ?? 1;   // a weapon can fall slower than the rest
+    if ((b._arc ?? spec.arcShot) && !b.isPaintBomb) {
+      if (b._arcG === undefined) b._arcG = spec.arcGravity ?? 1;   // a weapon can fall slower than the rest
       b.dir.y -= (BULLET_GRAVITY * b._arcG / Math.max(20, b.speed)) * dt;
-      if (projectileWeaponSpec(b.weaponId)?.id === 'boombow' && b.mesh._alignToDir) {
+      if (spec.id === 'boombow' && b.mesh._alignToDir) {
         b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.dir.clone().normalize());
       }
     }
-    if (b._cork === undefined) b._cork = projectileWeaponSpec(b.weaponId)?.corkscrew || null;
     if (b._cork) _corkStep(b, dt); else b.mesh.position.addScaledVector(b.dir, b.speed * dt);   // (the Corkscrew goes round its line instead of along it)
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);
     if (b.mesh._donutTrail) _emitDonutTrail(b.mesh._donutTrail.tint, b.mesh._donutTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
@@ -58778,12 +58776,10 @@ function updateBullets(dt) {
       b.mesh.rotation.y += b.mesh._spin.y * dt;
       b.mesh.rotation.z += b.mesh._spin.z * dt;
     }
-    if (b._wave === undefined) b._wave = projectileWeaponSpec(b.weaponId)?.wave || null;
     if (_rifts.length && !b._boosted) _riftStep(b, _bulletPrevTrail.set(px0, py0, pz0));
     if (b.isOwn && _hwachas.size) _hwachaShot(_bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     if (b._wave) _waveStep(b, b._wave, now);
     _bpos.copy(b.mesh.position);
-    if (b._grav === undefined) b._grav = projectileWeaponSpec(b.weaponId)?.gravSphere || null;
     if (b._grav) _gravPull(b, dt);                                                      // (the Gravity Cannon: it drags what is near it)
     if (b.visualOnly) {
       if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),_bpos);
@@ -58913,7 +58909,7 @@ function updateBullets(dt) {
             const piercesDefense = weaponPiercesDefenses(b.weaponId);
             if ((!isShielded() || holdingReflectKatana()) && (piercesDefense || !isRiotShieldBlocking())) {
               const _mp = meleeAbilityBuff?.type;
-              if ((holdingReflectKatana() || !piercesDefense && _mp === 'deflect') && !EXPLOSIVE_KINDS.has(projectileKind(b.weaponId))) {
+              if ((holdingReflectKatana() || !piercesDefense && _mp === 'deflect') && !b._booms) {
                 flashHitIndicator('guard');
                 triggerDeflectImpact(at);
                 const damage = Math.round(getClientWeaponDamage(b.weaponId) * (b.preciseHeadshot && wasHead ? headshotMultFor(b.weaponId) : 1) * projectileWallDamageScale(b,bestT));
@@ -58927,7 +58923,7 @@ function updateBullets(dt) {
             } else if (!isShielded() && !piercesDefense && isRiotShieldBlocking()) {
               depleteRiotShield(CLIENT_WEAPON_DAMAGE[b.weaponId] || 25);
             }
-            if (b.bossOwner && EXPLOSIVE_KINDS.has(projectileKind(b.weaponId))) {
+            if (b.bossOwner && b._booms) {
               // The direct hit already dealt damage; keep the real explosion
               // without charging the same player for a second splash hit.
               rocketExplode(at, b.weaponId, null, { damageRemotes: false, damagePlayer: false });
@@ -58941,12 +58937,9 @@ function updateBullets(dt) {
         }
         suppressionPass(b,px0,py0,pz0,tDx,tDy,tDz,wallHitT);
         if (wallHit && !b.isOwn) {
-          if (b._grav === undefined) b._grav = projectileWeaponSpec(b.weaponId)?.gravSphere || null;
           if (b._grav && !b.botId) { _gravBoom(b, wallHitPt.clone().addScaledVector(wallHitNormal, 0.3)); removeBullet(); continue; }   // somebody else's sphere: you see it go off
-          if (b._beamR === undefined) b._beamR = projectileWeaponSpec(b.weaponId)?.beamRadius || 0;
           if (b._beamR && !b.botId) {                                              // somebody else's Energy Rifle: it rebounds on your screen too
-            const spec = projectileWeaponSpec(b.weaponId);
-            if (spec && spec.bounce && (b.bouncesLeft == null ? spec.bounce.maxBounces : b.bouncesLeft) > 0) {
+            if (spec.bounce && (b.bouncesLeft == null ? spec.bounce.maxBounces : b.bouncesLeft) > 0) {
               if (b.bouncesLeft == null) b.bouncesLeft = spec.bounce.maxBounces;
               b.bouncesLeft--;
               spawnHitParticle(wallHitPt);
@@ -58957,12 +58950,12 @@ function updateBullets(dt) {
           if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
           spawnHitParticle(wallHitPt);
-          if (EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId)))) {
+          if (b._booms) {
             rocketExplode(wallHitPt, b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
           } else {
             spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
           }
-          const sling = b.weaponId==='slingshot' ? projectileWeaponSpec(b.weaponId) : null;
+          const sling = b.weaponId==='slingshot' ? spec : null;
           if (sling?.bounce && b.speed >= (sling.linger?.restSpeed ?? 14) && (b.bouncesLeft ?? sling.bounce.maxBounces)>0) {
             b.bouncesLeft=(b.bouncesLeft ?? sling.bounce.maxBounces)-1;
             bounceSlingshot(b,wallHitNormal,wallHitCollider,wallHitPt);
@@ -58993,8 +58986,6 @@ function updateBullets(dt) {
       // touch. Padding the target radius by the bullet's radius is the
       // standard way to test sphere-vs-sphere with a point-vs-sphere check.
       const bulletR = b.size || 0;
-      const headR = 0.28 + bulletR, bodyR = 0.65 + bulletR;
-      if (b._beamR === undefined) b._beamR = projectileWeaponSpec(b.weaponId)?.beamRadius || 0;
       if (b._beamR) _beamSweep(b, px0, py0, pz0, wallHitPt);                       // a wide bolt: everyone near its path, not whoever it touches
 
       for (const [pid, mesh] of Object.entries(remoteMeshes)) {
@@ -59010,10 +59001,6 @@ function updateBullets(dt) {
         // ── Swept sphere-segment test (CCD) ──────────────────────────────
         // Returns t ∈ [0,1] of closest approach on segment to sphere center,
         // then tests distance. Falls back to point-test if bullet didn't move.
-        let isHeadshot = false, isBodyHit = false;
-        let hitX = _bpos.x, hitY = _bpos.y, hitZ = _bpos.z;
-        let hitT = 1, headMissD = null;   // headMissD: how far the shot passed from the head's centre
-
         // 🛹 Both heights are published every frame by animateCharacterMesh from
         // the pose it just applied, so the spheres sit where the body is drawn.
         // The fallbacks are the old standing numbers, for a mesh that has not
@@ -59028,43 +59015,16 @@ function updateBullets(dt) {
         const hx = mesh.position.x+Math.sin(mesh.rotation.y)*headZ, hz = mesh.position.z+Math.cos(mesh.rotation.y)*headZ;
         const bx = mesh.position.x+Math.sin(mesh.rotation.y)*bodyZ, bz = mesh.position.z+Math.cos(mesh.rotation.y)*bodyZ;
 
-        if (segLenSq > 0.0001) {
-          // --- Head sphere: center at (mesh.x, mesh.y+headOff, mesh.z), r=0.28
-          let dox = hx - px0, doy = mesh.position.y + headOff - py0, doz = hz - pz0;
-          let t = Math.max(0, Math.min(1, (dox*sx + doy*sy + doz*sz) / segLenSq));
-          let cx = px0 + t*sx - hx, cy = py0 + t*sy - (mesh.position.y+headOff), cz = pz0 + t*sz - hz;
-          if (cx*cx + cy*cy + cz*cz < headR*headR) {
-            // Where the bullet ENTERS the sphere, not where it passes closest to its centre: for a giant (the Warden) those are metres apart,
-            // and a wall between them (or inside it) must not win over a hit that happened first.
-            const te = Math.max(0, t - Math.sqrt(headR*headR - (cx*cx + cy*cy + cz*cz)) / Math.sqrt(segLenSq));
-            isHeadshot = true; hitX = px0+te*sx; hitY = py0+te*sy; hitZ = pz0+te*sz;
-            hitT = te;
-            headMissD = Math.sqrt(cx*cx + cy*cy + cz*cz);
-          }
-          if (!isHeadshot) {
-            // --- Body sphere: center at (mesh.x, mesh.y+bodyOff, mesh.z), r=0.65 (+ bullet radius)
-            dox = bx - px0; doy = mesh.position.y + bodyOff - py0; doz = bz - pz0;
-            t = Math.max(0, Math.min(1, (dox*sx + doy*sy + doz*sz) / segLenSq));
-            cx = px0+t*sx - bx; cy = py0+t*sy - (mesh.position.y+bodyOff); cz = pz0+t*sz - bz;
-            if (cx*cx + cy*cy + cz*cz < bodyR*bodyR) {
-              const te = Math.max(0, t - Math.sqrt(bodyR*bodyR - (cx*cx + cy*cy + cz*cz)) / Math.sqrt(segLenSq));
-              isBodyHit = true; hitX = px0+te*sx; hitY = py0+te*sy; hitZ = pz0+te*sz;
-              hitT = te;
-            }
-          }
-        } else {
-          // Bullet didn't travel this frame — plain point test
-          const headPos = _ppos.set(hx, mesh.position.y + headOff, hz);
-          isHeadshot = _bpos.distanceTo(headPos) < headR;
-          if (isHeadshot) headMissD = _bpos.distanceTo(headPos);
-          _ppos.set(bx, mesh.position.y + bodyOff, bz);
-          isBodyHit = !isHeadshot && _bpos.distanceTo(_ppos) < bodyR;
-        }
-        if (!isHeadshot && !isBodyHit) continue;
-
-        if (!bestHit || hitT < bestHit.t) {
-          bestHit = { pid, mesh, t: hitT, pos: new THREE.Vector3(hitX, hitY, hitZ), headshot: isHeadshot, miss: headMissD };
-        }
+        // Where along this frame's flight (0 to 1) the round goes INTO a sphere, not where it passes closest to its middle: for a giant (the
+        // Warden) those are metres apart, and a wall between them must not win over a hit that happened first. `off`: how far it passed from the middle.
+        const into = (x, y, z, r) => {
+          const t = segLenSq > 0.0001 ? Math.max(0, Math.min(1, ((x - px0) * sx + (y - py0) * sy + (z - pz0) * sz) / segLenSq)) : 1;
+          const dx = px0 + t * sx - x, dy = py0 + t * sy - y, dz = pz0 + t * sz - z, d2 = dx * dx + dy * dy + dz * dz;
+          return d2 < r * r ? { t: segLenSq > 0.0001 ? Math.max(0, t - Math.sqrt(r * r - d2) / Math.sqrt(segLenSq)) : 1, off: Math.sqrt(d2) } : null;
+        };
+        const head = into(hx, mesh.position.y + headOff, hz, headR), hit = head || into(bx, mesh.position.y + bodyOff, bz, bodyR);
+        if (hit && (!bestHit || hit.t < bestHit.t))
+          bestHit = { pid, mesh, t: hit.t, pos: new THREE.Vector3(px0 + hit.t * sx, py0 + hit.t * sy, pz0 + hit.t * sz), headshot: !!head, miss: head ? head.off : null };
       }
 
       if(window.PVP_FIELD_UTILITIES?.hitBullet(b,px0,py0,pz0,sx,sy,sz,Math.min(wallHitT,bestHit?.t??1))){removeBullet();continue;}
@@ -59080,7 +59040,7 @@ function updateBullets(dt) {
           if(b.isOwn&&window.PVP_SWAP_PORTALS?.place(wallHitPt,wallHitNormal,b.dir))paradoxEngineEvent('portal',b.skinLook?.skinId);
           removeBullet();continue;
         }
-        if (!EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId))))
+        if (!b._booms)
           spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
         if (b.skinLook && b.skinLook.hit) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);
         if (b.plantsSpear) landThrownSpear(b, wallHitPt, wallHitNormal);                      // it stays where it struck
@@ -59108,15 +59068,14 @@ function updateBullets(dt) {
         // 🚀💣 Rockets AND grenades detonate on terrain impact. Keyed off the
         // projectile kind rather than two hardcoded ids, so every launcher in
         // the roster explodes instead of only the two rockets.
-        if (EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId))) || adminExplosiveShot(b)) {
+        if (b._booms || adminExplosiveShot(b)) {
           rocketExplode(wallHitPt, adminBoomId(b), null, { damagePlayer: false, skinLook: b.skinLook });
           removeBullet(); continue;
         }
         // Bouncing weapons (prism, pulse disc, pinball): reflect off wall and speed up
-        const wSpec = projectileWeaponSpec(b.weaponId);
-        if (wSpec?.bounce && (b.bouncesLeft == null ? wSpec.bounce.maxBounces : b.bouncesLeft) > 0) {
+        if (spec.bounce && (b.bouncesLeft == null ? spec.bounce.maxBounces : b.bouncesLeft) > 0) {
           // Initialize bounces remaining
-          if (b.bouncesLeft == null) b.bouncesLeft = wSpec.bounce.maxBounces;
+          if (b.bouncesLeft == null) b.bouncesLeft = spec.bounce.maxBounces;
           b.bouncesLeft--;
           if (b._wave) { b._pierceScale = (b._pierceScale || 1) * b._wave.keep; b._pierced = null; }   // weaker off every wall, and it may catch somebody again
           if (b._beamR) { b._beamHit = null; b._beamN = (b._beamN || 0) + 1; if (b._trailP) { _trailSeg(b, b._trailP, wallHitPt); b._trailP = null; } }   // (the Energy Rifle: a rebound is a fresh pass, and the trail turns with it)
@@ -59132,14 +59091,14 @@ function updateBullets(dt) {
             const dn=b.dir.dot(wallHitNormal);
             b.dir.addScaledVector(wallHitNormal,-2*dn).normalize();
             b.mesh.position.copy(wallHitPt).addScaledVector(b.dir,.15);
-            b.speed *= wSpec.bounce.speedMult || 1.2;
+            b.speed *= spec.bounce.speedMult || 1.2;
           if (b._beamR && b.mesh._alignToDir) b.mesh.quaternion.setFromUnitVectors(_BEAM_Y, b.dir);
           }
           // Out of energy on a floor or ledge: it stops and lies there until it expires.
-          if (wSpec.linger && wallHitNormal.y > 0.5 && b.speed < (wSpec.linger.restSpeed || 14)) {
+          if (spec.linger && wallHitNormal.y > 0.5 && b.speed < (spec.linger.restSpeed || 14)) {
             b.rest = true; b.speed = 0;
             b.mesh.position.copy(wallHitPt).addScaledVector(wallHitNormal, 0.04);
-            const cap = wSpec.linger.maxResting || 120;
+            const cap = spec.linger.maxResting || 120;
             let resting = 0;
             for (const o of localBullets) if (o.rest && !o._cull) resting++;
             if (resting > cap) {              // keep the floor from filling up: the oldest ones go first
@@ -59189,7 +59148,7 @@ function updateBullets(dt) {
             wallPenetrated: projectileWallDamageScale(b, bestHit.t) < 1, damageScale: b._echoScale ? (b._pierceScale || 1) * b._echoScale : b._pierceScale,
             skinId: b.skinLook?.finisher ? b.skinLook.skinId : undefined,
             shotTags: b.shotTags,
-            ricochet: b.bouncesLeft != null && b.bouncesLeft < (projectileWeaponSpec(b.weaponId)?.bounce?.maxBounces || 0),
+            ricochet: b.bouncesLeft != null && b.bouncesLeft < (spec.bounce?.maxBounces || 0),
             pierced: (b._pierceN || 0) > 0,
             shotDistance: Math.hypot(_bpos.x-b.spawnX, _bpos.y-b.spawnY, _bpos.z-b.spawnZ),
           });
@@ -59203,10 +59162,9 @@ function updateBullets(dt) {
           spawnBurnZone(_bpos.clone(), 3, 3, 10000);
         }
         // 🚀💣 Direct target took the main hit; splash everyone else nearby.
-        if (EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId))) || adminExplosiveShot(b)) {
+        if (b._booms || adminExplosiveShot(b)) {
           // an admin's explosive round blasts the one it hit as well (a real launcher's direct hit already did its damage)
-          const _adminOnly = adminExplosiveShot(b) && !EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId)));
-          rocketExplode(_bpos.clone(), adminBoomId(b), _adminOnly ? null : bestHit.pid, { damagePlayer: false, skinLook: b.skinLook });
+          rocketExplode(_bpos.clone(), adminBoomId(b), b._booms ? bestHit.pid : null, { damagePlayer: false, skinLook: b.skinLook });
         }
         if (b.plantsSpear) landThrownSpear(b, bestHit.mesh.position, null);                   // it drops and stands at their feet
         // 🎯 Piercing rounds (sniper rifles, the SG-8's pellets): the round goes on through, and whoever it meets next takes a share of the damage
@@ -59923,7 +59881,7 @@ function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
 // It is a setting (⚙ → ENEMY FOOTSTEPS) for anyone who finds it busy.
 const ENEMY_STEPS = { range: 34, stride: 2.8, crouchStride: 3.6, minSpeed: 1.8, maxPerFrame: 4, base: 0.9 };
 const _stepState = new Map();          // body id -> { x, z, acc, air }
-const _stepFwd = new THREE.Vector3(), _stepDir = new THREE.Vector3();
+const _stepFwd = new THREE.Vector3();
 // How a step at (x, z) sounds from where the camera is: { gain, pan, lowpass }, or null if it is out of earshot.
 function enemyStepSound(x, z, opts = {}) {
   const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz);
@@ -66674,21 +66632,6 @@ function botSideSpawn(idx, count, team) {
   if (selectedModeConfig && selectedModeConfig.type === 'dday' && team === 'ally') {
     const bunkerXs = DDAY_BUNKER_XS.slice(1); // bunkers 1, 2, 3
     return { x: bunkerXs[idx] || 0, z: DDAY_BUNKER_Z }; // near slit, inside bunker
-  }
-  // 🛋️ Lobby 13: scatter the cast around the lounge (avoid the duel pit at x≈-22).
-  if (selectedModeConfig && selectedModeConfig.type === 'lobby') {
-    const ang = (idx / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.6;
-    const r = 6 + Math.random() * 18;
-    let x = Math.cos(ang) * r;
-    const z = Math.sin(ang) * r;
-    if (x < -14) x = -14 + Math.random() * 6; // keep them out of the duel pit
-    return { x, z };
-  }
-  // BR mode: scatter bots randomly around the perimeter of the big map
-  if (selectedModeConfig && selectedModeConfig.type === 'br') {
-    const ang = (idx / count) * Math.PI * 2 + Math.random() * 0.5;
-    const r = 90 + Math.random() * 20;
-    return { x: Math.cos(ang) * r, z: Math.sin(ang) * r };
   }
   // Allies at z≈+32 (behind player); enemies at z≈-20 (close enough to navigate quickly)
   const isAlly = absTeam(team) === 'ally';   // sides are absolute: my side spawns where my team does (#48)
