@@ -8,9 +8,12 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const { io } = require('socket.io-client');
 const filter = require('../content-filter');
 const rot13 = s => s.replace(/[a-z]/gi, c => String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26));
-const BAD_CHAT = ["s.h.p.x lbh", "lbh ner n o1gpu", "a.v.t.t.n", "x l f", "trg encrq", "c b e a"].map(rot13);
+const BAD_CHAT = ["s.h.p.x lbh", "sh px lbh", "fu vg", "n55", "lbh crqb", "fhpu n gjng", "o v g p u", "lbh ner n o1gpu", "a.v.t.t.n", "x l f", "trg encrq", "c b e a"].map(rot13);
 const BAD_NAMES = ["kK_phz_Kk", "s_h_p_x_re", "anmv_obl", "C0ea", "ergneqrq1"].map(rot13);
-const GOOD = ['Andy', 'Pizza', 'assassin', 'class', 'Grape', 'Essex', 'Peacock', 'Dickens', 'Pakistan', 'Raccoon', 'therapist', 'Penistone', 'gg wp', 'nice shot!', 'Skyline', 'night', 'Mikey', 'Cocktail', 'i a m ready'];
+const GOOD = ['Andy', 'Pizza', 'assassin', 'class', 'Grape', 'Essex', 'Peacock', 'Dickens', 'Pakistan', 'Raccoon', 'therapist', 'Penistone', 'gg wp', 'nice shot!', 'Skyline', 'night', 'Mikey', 'Cocktail', 'i a m ready',
+  // what people say while they play: nothing in here is only there because two words touch
+  'push it', 'this hit hard', 'finish it', 'crush it now', 'wiped out', 'I stepped on a mine', 'he dropped on me', 'swipe down', 'look at water', 'kill these men',
+  'he is in the basement', 'use the torpedo', '455 kills', 'I have 12455 donuts', 'NightWatch', 'saltwater', 'booby trap', 'the horsemen'];
 const issues = [];
 for (const t of BAD_CHAT.concat(BAD_NAMES)) if (!filter.isBlocked(t)) issues.push('the filter let one through: ' + t.replace(/./g, (c, i) => i < 2 ? c : '*'));
 for (const t of GOOD) if (filter.isBlocked(t)) issues.push('the filter blocked an innocent word: ' + t);
