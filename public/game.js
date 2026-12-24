@@ -34464,7 +34464,11 @@ function sideLine(id, p = players[id]) {
 }
 function updateTeamArrows() {
   PVP_PEOPLE.measure(innerHeight);
-  for (const id in remoteMeshes) { const mesh = remoteMeshes[id], p = players[id]; setMeshTeamArrow(mesh, shouldShowTeamArrow(id, p)); PVP_PEOPLE.outline(mesh, sideLine(id, p)); }
+  const { x, y, z } = camera.position;
+  for (const id in remoteMeshes) {
+    const mesh = remoteMeshes[id], p = players[id], at = mesh.position, inMyFace = Math.hypot(at.x - x, at.z - z) < 0.6 && Math.abs(y - at.y - 1) < 1.6;      // (from inside it, the line would paint the whole screen)
+    setMeshTeamArrow(mesh, shouldShowTeamArrow(id, p)); PVP_PEOPLE.outline(mesh, inMyFace ? null : sideLine(id, p));
+  }
 }
 
 // A person: ten joints that bend, one shape on them (people.js), and a few empty places where a gun, a crown or an emote takes hold.
