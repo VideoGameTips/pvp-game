@@ -46423,6 +46423,7 @@ document.addEventListener('keydown', e => {
       else activateAbility();
       return;
     }
+    if (e.repeat) return;   // held down, the key goes on repeating: what follows goes back and forth
     // Switchblade Gun: in split state, E toggles pistol ↔ knife instead of ADS
     if (activeSlot === 'primary' && currentWeapon?.id === 'switchblade_gun' && !switchbladeCharged) {
       switchbladeMode = (switchbladeMode === 'pistol') ? 'knife' : 'pistol';
@@ -49335,6 +49336,7 @@ function updateKillReplay(now) {
   if (slow > 0.4 && now - R.beat > 640) { R.beat = now; try { playSoundEvent('replay_thump', { volume: 0.7, minGap: 0 }); } catch (e) {} }
 }
 // A thin tracer from the muzzle along their line of sight, and a flash at the muzzle.
+const _replayTracer = new THREE.BoxGeometry(0.02, 0.02, 3.2);
 function _replayShot(K, tc) {
   const R = KILLREPLAY;
   R.kick = 1;
@@ -49343,7 +49345,7 @@ function _replayShot(K, tc) {
   const muzzle = eye.clone().addScaledVector(f, 0.9).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(-0.1)).add(new THREE.Vector3(0, -0.1, 0));
   try { spawnTellFlash(muzzle, { size: 0.42, ms: 110, color: 0xffd28a, far: false }); } catch (e) {}
   if (R.tracers.length > 8) { const t = R.tracers.shift(); if (t.mesh.parent) t.mesh.parent.remove(t.mesh); t.mesh.material.dispose(); }
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 3.2), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const m = new THREE.Mesh(_replayTracer, new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   m.position.copy(muzzle).addScaledVector(f, 2.2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), f);
   scene.add(m); R.tracers.push({ mesh: m, dir: f, life: 0.22, max: 0.22 });
 }
@@ -49596,7 +49598,7 @@ function openKillTheater(index) {
   ov.style.display = 'block';
   ov.innerHTML = `
     <div style="position:absolute;top:8px;left:50%;transform:translateX(-50%);color:#ffcc66;font-size:14px;letter-spacing:3px;background:rgba(0,0,0,0.6);padding:6px 16px;border-radius:6px;">
-      📹 KILL LOG · ${replay.victim} · ${replay.weapon}
+      📹 KILL LOG · ${escHtml(replay.victim)} · ${escHtml(replay.weapon)}
     </div>
     <button id="theater-close" style="position:absolute;top:8px;right:12px;pointer-events:all;background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;padding:6px 14px;cursor:pointer;font-family:inherit;border-radius:4px;">✕ CLOSE</button>
     <button id="theater-rec" style="position:absolute;top:8px;right:120px;pointer-events:all;background:#1a3a1a;color:#88ff99;border:1px solid #44aa66;padding:6px 14px;cursor:pointer;font-family:inherit;border-radius:4px;">🎬 SAVE CLIP</button>
@@ -50448,12 +50450,7 @@ function minigunReadyToFire(now = Date.now()) {
   return ready;
 }
 
-function _meleeForwardXZ() {
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  fwd.y = 0;
-  if (fwd.lengthSq() < 0.0001) fwd.set(0, 0, -1);
-  return fwd.normalize();
-}
+function _meleeForwardXZ() { return new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y)); }
 
 // Is there a clear line from your chest to theirs? (Heights count: a crate between you does, a crate below you does not.)
 function canSeeBody(mesh) {
@@ -54227,12 +54224,8 @@ function doGrappleHook(item) {
 function doAirBlaster(item) {
   const now = Date.now();
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-  const flatForward = forward.clone(); flatForward.y = 0;
-  if (flatForward.lengthSq() < 0.001) flatForward.set(-Math.sin(euler.y), 0, -Math.cos(euler.y));
-  flatForward.normalize();
-  const origin = camera.position.clone();
-  const range = item.range || 13;
-  const cone = item.cone || 0.74;
+  const flat = _meleeForwardXZ(), origin = camera.position.clone();
+  const range = item.range || 13, cone = item.cone || 0.74, up = item.launchVel || 11;
   let hitSomething = false;
 
   const puffAt = origin.clone().addScaledVector(forward, 1.4);
@@ -54250,43 +54243,23 @@ function doAirBlaster(item) {
     hitSomething = true;
   }
 
-  const pushTarget = (pid, pos, isBot, ref) => {
-    const to = pos.clone().sub(origin);
-    to.y = 0;
-    const dist = to.length();
-    if (dist < 0.05 || dist > range) return;
-    const dirTo = to.clone().normalize();
-    const dot = flatForward.dot(dirTo);
-    if (dot < cone) return;
-    if (hasLineOfSight && !hasLineOfSight(origin.x, origin.z, pos.x, pos.z)) return;
-    const straightBonus = Math.max(0, (dot - cone) / (1 - cone));
-    const distanceFalloff = Math.max(0, 1 - dist / range);
-    const strength = (item.pushVel || 24) * (0.18 + 0.82 * distanceFalloff) * (0.35 + 0.65 * straightBonus);
-    if (strength < 3.2) return;
+  for (const { pid, at, d, dx, dz } of foesInReach(range, { fwd: flat, arc: cone, up: 6, down: 8 })) {
+    if (d < 0.05 || TRAINING_DUMMIES.some(x => x.id === pid)) continue;
+    const x = dx / d, z = dz / d, dot = flat.x * x + flat.z * z;
+    const aimed = Math.max(0, (dot - cone) / (1 - cone)), near = Math.max(0, 1 - d / range);
+    const strength = (item.pushVel || 24) * (0.18 + 0.82 * near) * (0.35 + 0.65 * aimed), lift = up * (0.25 + 0.75 * near);
+    if (strength < 3.2) continue;
     hitSomething = true;
-    spawnAbilityAOEFX(pos.clone().setY((isBot ? remoteMeshes[ref?.id]?.position.y || 0 : 0) + 1), 0.9 + strength * 0.035, 0xbfefff);
-    playSoundEvent('air_launch', { position: pos, remote: true, volume: 0.85, minGap: 80 });
-    if (isBot && ref) {
-      ref.kbVX = (ref.kbVX || 0) + dirTo.x * strength;
-      ref.kbVZ = (ref.kbVZ || 0) + dirTo.z * strength;
-      ref.yVel = Math.max(ref.yVel || 0, (item.launchVel || 11) * (0.25 + 0.75 * distanceFalloff));
-      ref.y = ref.y || 0;
-      ref._ringoutKiller = myId;
-      ref._ringoutKillerUntil = Date.now() + 4500;
-    } else {
-      socket.emit('airBlast', { targetId: pid, x: dirTo.x, z: dirTo.z, y: (item.launchVel || 11) * (0.25 + 0.75 * distanceFalloff), force: strength });
-    }
-  };
-
-  for (const bot of gameBots) {
-    if (bot.dead || bot.team === 'ally') continue;
-    pushTarget(bot.id, new THREE.Vector3(bot.x, 1.0, bot.z), true, bot);
-  }
-  const myTeam = players[myId] && players[myId].team;
-  for (const [pid, p] of Object.entries(players)) {
-    if (pid === myId || p.isBot || p.dead) continue;
-    if (myTeam && p.team === myTeam) continue;
-    pushTarget(pid, new THREE.Vector3(p.x, p.y || 1, p.z), false, p);
+    spawnAbilityAOEFX(at, 0.9 + strength * 0.035, 0xbfefff);
+    playSoundEvent('air_launch', { position: at, remote: true, volume: 0.85, minGap: 80 });
+    const bot = resolveBot(pid);
+    if (!bot) { socket.emit('airBlast', { targetId: pid, x, z, y: lift, force: strength }); continue; }
+    bot.kbVX = (bot.kbVX || 0) + x * strength;
+    bot.kbVZ = (bot.kbVZ || 0) + z * strength;
+    bot.yVel = Math.max(bot.yVel || 0, lift);
+    bot.y = bot.y || 0;
+    bot._ringoutKiller = myId;
+    bot._ringoutKillerUntil = now + 4500;
   }
   if (!hitSomething) showAnnouncement('AIR BLASTER', 'Too far or not lined up', '#aaccff', 650);
   else showAnnouncement('AIR BLASTER', 'WHOOSH', '#aaccff', 650);
@@ -55158,6 +55131,7 @@ function updateMapGimmicks(dt) {
       const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
       if (dx*dx + dz*dz < p.r * p.r && camera.position.y < 2.2) {
         slamState = { vel: p.vel || 14 };
+        camera.position.y = 2.2;                    // off the pad at once, so it is one push, the same at any frame rate
         flashScreen('rgba(255,204,34,0.18)', 200);
         break;
       }
@@ -64100,23 +64074,25 @@ function bounceSlingshot(b, surfaceNormal, collider, point) {
   if (b.mesh._alignToDir) b.mesh.quaternion.setFromUnitVectors(_bounceUp,b.dir);
 }
 
+const _markDisc = new THREE.CircleGeometry(1, 10);
 function spawnImpactMark(pos, normal, weaponId) {
   const w = WEAPONS.find(x => x.id === weaponId);
   const r = Math.max(0.05, Math.min(0.26, (w && w.bulletSize ? w.bulletSize * 2.2 : 0.09)));
   const m = new THREE.Mesh(
-    new THREE.CircleGeometry(r, 10),
+    _markDisc,
     new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0.80,
                                   depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   // Sit on the surface, facing out of it, lifted just clear so it does not
   // fight the floor for the same pixels.
   m.quaternion.setFromUnitVectors(_UNIT_Z, normal);
   m.position.copy(pos).addScaledVector(normal, 0.012);
+  m.scale.setScalar(r);
   scene.add(m);
   spawnImpactDebris(pos, normal, weaponId);
   _impactMarks.push({ mesh: m, born: Date.now() });
   while (_impactMarks.length > IMPACT_MARK_LIMIT) {
     const old = _impactMarks.shift();
-    scene.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose();
+    scene.remove(old.mesh); old.mesh.material.dispose();
   }
 }
 
@@ -64126,7 +64102,7 @@ function updateImpactMarks() {
     const age = now - _impactMarks[i].born;
     if (age >= IMPACT_MARK_LIFE) {
       const d = _impactMarks.splice(i, 1)[0];
-      scene.remove(d.mesh); d.mesh.geometry.dispose(); d.mesh.material.dispose();
+      scene.remove(d.mesh); d.mesh.material.dispose();
     } else if (age > IMPACT_MARK_LIFE - IMPACT_MARK_FADE) {
       _impactMarks[i].mesh.material.opacity = 0.80 * (IMPACT_MARK_LIFE - age) / IMPACT_MARK_FADE;
     }
