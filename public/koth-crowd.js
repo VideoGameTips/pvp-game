@@ -79,7 +79,7 @@ function tube(shape, soft) {
 }
 function shotsInOne(view) {
   const segs = _TRAIL.segs;
-  if (segs.length && !tubes) tubes = [tube(_TRAIL.glowGeo, true), tube(_TRAIL.coreGeo, false)];
+  if (!tubes) tubes = [tube(_TRAIL.glowGeo, true), tube(_TRAIL.coreGeo, false)];
   tubes?.forEach((mesh, k) => {
     segs.forEach((s, i) => {
       const part = k ? s.core : s.glow;

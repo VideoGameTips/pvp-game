@@ -5544,14 +5544,9 @@ const sMat  = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
 
 // ── 💥 Muzzle blast ────────────────────────────────────────────────────────
 // Brief, violently bright, throws light on what is in front of you, and leaves smoke behind. One pooled light and a ring of puffs, so a minigun allocates nothing.
-let _muzzleLight = null;
-function _getMuzzleLight() {
-  if (!_muzzleLight) {
-    _muzzleLight = new THREE.PointLight(0xffcc66, 0, 14, 2);
-    scene.add(_muzzleLight);
-  }
-  return _muzzleLight;
-}
+// (The light is there from the start: one light more, and every material in sight has to be made ready for it again. That once stopped the first shot of a match for a third of a second.)
+const _muzzleLight = new THREE.PointLight(0xffcc66, 0, 14, 2);
+scene.add(_muzzleLight);
 const _smokePool = [];
 let _smokeIdx = 0;
 // 💨 One soft texture for every puff: three offset blobs that fade to nothing at the edge, so it is lopsided and does not look like a ball.
@@ -5730,7 +5725,7 @@ function triggerMuzzleBlast(model, opts = {}) {
 
   const world = new THREE.Vector3(); flash.getWorldPosition(world);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  const light = _getMuzzleLight();
+  const light = _muzzleLight;
   light.color.setHex(tint);
   light.position.copy(world);
 
@@ -22915,10 +22910,9 @@ function _gravBoom(b, pos) {                                                    
 }
 // ⚡ The Energy Rifle's afterglow: behind the bolt a thick ribbon of light is laid down and stays for afterTrailMs (0.8 s), shrinking and fading as it goes. It is cut in
 // short capsules, one per frame, from where the bolt was to where it is; a rebound ends one run and starts another at the wall.
-const _TRAIL = { segs: [], levels: null, glowGeo: null, coreGeo: null };
+const _TRAIL = { segs: [], sets: new Map(), glowGeo: new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), coreGeo: new THREE.CylinderGeometry(1, 1, 1, 8, 1, true) };
 const _TRAIL_MAX = 220;
 function _trailInit(color) {                                    // the ten fade steps for a colour (made once for each)
-  if (!_TRAIL.glowGeo) { _TRAIL.glowGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true); _TRAIL.coreGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); _TRAIL.sets = new Map(); }
   let L = _TRAIL.sets.get(color); if (L) return L;
   L = [];
   for (let i = 0; i < 10; i++) {
@@ -22928,7 +22922,7 @@ function _trailInit(color) {                                    // the ten fade 
       core: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: f, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     });
   }
-  _TRAIL.sets.set(color, L); if (!_TRAIL.levels) _TRAIL.levels = L;
+  _TRAIL.sets.set(color, L);
   return L;
 }
 const _TRAIL_Y = new THREE.Vector3(0, 1, 0), _TRAIL_D = new THREE.Vector3();
@@ -29855,6 +29849,7 @@ eachFrame('barrels', updateBarrels);
 eachFrame('social-camera', updateSocialView);
 eachFrame('view', chooseView);
 eachFrame('draw', drawFrame);
+eachFrame('programs', keepPrograms);                      // (map-loader.js)
 
 // ── Loadout screen ─────────────────────────────────────────────────────────
 function catalogSkin(id){return MODEL_SKINS.find(s=>s.id===id)||MELEE_MODEL_SKINS.find(s=>s.id===id)||SUPPORT_MODEL_SKINS.find(s=>s.id===id);}

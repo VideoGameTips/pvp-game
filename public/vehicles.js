@@ -706,6 +706,7 @@ function plainShadow(v, on) {
   v.g.traverse(o => { if (o.isMesh && o.castShadow) { v.sunny.push(o); o.castShadow = false; } });
   v.g.add(v.shade);
 }
+const putAway = () => fleet.flatMap(v => v.parts || []);             // (map-loader.js: the graphics card meets them before you walk up to one)
 // Swap between the real model and the plain one. The real parts leave the scene altogether, so nothing walks through them.
 function detail(v, full) {
   if (full === !v.parts) return;
@@ -2141,7 +2142,7 @@ for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e =>
 
 const API = { T, near, blocked, treeAt, bound, crash, explode, velocityOf, fly: driveJet, hover: driveHeli, dress, say: showAnnouncement };
 window.PVP_VEHICLES = {
-  addAircraft, stockUp, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
+  addAircraft, stockUp, putAway, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
   near: () => !!nearest(),
   fire: () => { trig[0] = true; },
   viewCamera: () => (third || mine?.tumble ? viewCam : camera),

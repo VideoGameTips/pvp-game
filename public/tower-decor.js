@@ -311,7 +311,7 @@
   let flashed = 0, soft = null;
   const _spot = new THREE.Matrix4();
   MAP_TOWER.live = bodies => {
-    const bright = Math.min(.45, (_muzzleLight?.intensity || 0) * .06);
+    const bright = Math.min(.45, _muzzleLight.intensity * .06);
     if (bright !== flashed) { flashed = bright; for (const name in paints) paints[name].color.setScalar(BRIGHT * (1 + bright)); }
     if (!soft) {
       const geo = new THREE.PlaneGeometry(1.9, 1.9); geo.rotateX(-Math.PI / 2);
