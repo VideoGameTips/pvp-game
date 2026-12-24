@@ -140,7 +140,6 @@ textarea.field { padding: 10px 12px; resize: vertical; }
 .admin-chat-log > div { padding: 10px 0; border-bottom: 1px solid var(--w-line); } .admin-chat-log p { margin: 3px 0 0; }
 .admin-chat-log small { color: var(--w-dim); font-size: 14px; } .admin-chat-player { padding-left: 20px !important; } .admin-chat-player small { color: var(--w-accent); }
 .admin-chat-replies { margin-top: 14px; }
-.lobby-objective { padding-left: 12px; border-left: 3px solid var(--w-gold); }
 
 /* Whole pages before a match: the vote on the map, the room you wait in. */
 #map-pick, #staging-lobby { position: fixed; inset: 0; z-index: 9700; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; padding: 24px 16px; overflow-y: auto; background: var(--w-page); color: var(--w-text); font: var(--w-font); text-align: center; }
@@ -252,6 +251,9 @@ body.touch-ui .hud-btn { padding: 0 11px; font-size: 14px; } body.touch-ui .hud-
 #vchat-box { position: fixed; left: 50%; bottom: 150px; z-index: 9600; transform: translateX(-50%); width: min(400px, calc(100vw - 24px)); } #vchat-box input { width: 100%; box-shadow: var(--w-shadow); }
 
 #range-hud { display: none; position: absolute; top: 62px; left: 50%; z-index: 49; transform: translateX(-50%); pointer-events: auto; font-variant-numeric: tabular-nums; } body.touch-ui #range-hud { top: 88px; } @media (orientation: landscape) { body.touch-ui #range-hud { top: 48px; } }
+
+body:has(#death-screen[style*=flex]) #match-announce { visibility: hidden; }        /* it would say YOU DIED once more */
+[style*="Courier"] { font-family: var(--w-face) !important; }        /* what the older scripts write into an element themselves */
 
 /* Something was won (contractToast). */
 .won { position: fixed; left: 50%; top: 14%; z-index: 100002; transform: translateX(-50%); display: grid; gap: 3px; max-width: 90vw; padding: 12px 24px; border: 1px solid var(--tint); border-radius: var(--w-R); background: var(--h-bg); color: var(--w-text); font: var(--w-font); text-align: center; pointer-events: none; transition: opacity .5s, transform .5s; }

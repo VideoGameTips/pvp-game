@@ -48424,7 +48424,7 @@ function currentEquippedId() {
 // their wrap on it), doing whatever they do. If they play in third person you see them from behind, in second person from in front (their view mode is sent by
 // the 'setView' event). It ends when you respawn, when they die, or after a few seconds, and what the death held back (the loadout, the waiting screen) comes
 // up then. The death replay (KILLCAM) is archived; this is what takes its place.
-const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, gun: null, gunKey: '', kick: 0, hidden: new Set(), hid: null, ui: null, pitch: 0, savedPos: null, savedQuat: null };
+const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, gun: null, gunKey: '', kick: 0, hidden: new Set(), hid: null, pitch: 0, savedPos: null, savedQuat: null };
 const KILLER_VIEW_MS = 7000;
 // The gun in somebody else's first-person hands: the weapon's own model (their skin if they wear one) at viewmodel size, with their wrap painted on it.
 function makeKillerViewGun(weaponId, skinId, wrapId) {
@@ -48458,14 +48458,6 @@ function _disposeViewGun(h) {
   const root = h.children[0];
   if (root && root._skinClones) for (const c of root._skinClones.values()) { try { c.dispose(); } catch (e) {} }
 }
-function killerViewUI() {
-  if (KILLER_VIEW.ui) return KILLER_VIEW.ui;
-  const ui = document.createElement('div');
-  ui.id = 'killer-view-ui'; ui.setAttribute('data-no-i18n', '');
-  ui.style.cssText = 'position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:9000;padding:8px 18px;background:rgba(10,12,18,0.72);border:1px solid #ff5a5a;border-radius:6px;color:#fff;font-family:"Courier New",monospace;font-size:14px;letter-spacing:2px;pointer-events:none;display:none;text-align:center;';
-  document.body.appendChild(ui);
-  return (KILLER_VIEW.ui = ui);
-}
 function _killerSnapshot(id) {
   const mesh = remoteMeshes[id];
   if (!mesh) return null;
@@ -48484,17 +48476,12 @@ function startKillerView(killerId, weaponId) {
   K.hidden = new Set();
   window.PVP_KILLER_VIEW = true;                                   // the ragdoll's falling-head camera gives way to this one
   for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // my own gun and its lights ride on the camera
-  const ui = killerViewUI();
-  const name = snap.p.name || 'an enemy', wname = weaponDisplayName(weaponId || snap.p.weaponId);
-  ui.textContent = '👁 WATCHING ' + String(name).toUpperCase() + (wname ? ' · ' + wname : '');
-  ui.style.display = 'block';
 }
 function stopKillerView() {
   const K = KILLER_VIEW;
   if (!K.active) return;
   K.active = false; window.PVP_KILLER_VIEW = false;
   _disposeViewGun(K.gun); K.gun = null; K.gunKey = '';
-  if (K.ui) K.ui.style.display = 'none';
   for (const c of K.hidden) c.visible = true;
   K.hidden = new Set();
   const m = remoteMeshes[K.id];
@@ -67296,19 +67283,15 @@ function feel2Css() {
     box-shadow: 0 0 10px rgba(255,60,40,.7), inset 0 0 8px rgba(255,60,40,.5); pointer-events: none; z-index: 80; }
   .hp-cracks { position: fixed; inset: 0; pointer-events: none; z-index: 79; opacity: 0; transition: opacity .6s; background-size: 100% 100%; background-repeat: no-repeat; mix-blend-mode: screen; }
   .hp-cracks.on { opacity: .72; }
-  .intro-card { position: fixed; left: 50%; top: 11%; width: min(620px, 92vw); transform: translateX(-50%); z-index: 81; pointer-events: none; text-align: center; color: #fff;
-    font-family: 'Courier New', monospace; padding: 14px 18px 16px; background: linear-gradient(90deg, transparent, rgba(8,10,16,.82) 14%, rgba(8,10,16,.82) 86%, transparent);
-    border-top: 1px solid rgba(255,255,255,.25); border-bottom: 1px solid rgba(255,255,255,.25); }
-  .intro-mode { font-size: 12px; letter-spacing: 6px; color: #ffcf66; }
-  .intro-map { font-size: clamp(26px, 6vw, 44px); font-weight: 900; letter-spacing: 6px; margin: 2px 0 8px; text-shadow: 0 0 24px rgba(255,255,255,.35); }
-  .intro-teams { display: flex; align-items: flex-start; justify-content: center; gap: 14px; font-size: 12px; letter-spacing: 1px; }
-  .intro-side { flex: 1; min-width: 0; line-height: 1.5; }
-  .intro-side b { display: block; font-size: 10px; letter-spacing: 4px; margin-bottom: 2px; }
-  .intro-side.me b, .intro-side.me { color: #6fc3ff; } .intro-side.them b, .intro-side.them { color: #ff7b7b; }
-  .intro-vs { font-size: 18px; font-weight: 900; color: #fff; align-self: center; letter-spacing: 2px; }
+  .intro-card { position: fixed; left: 50%; top: 62px; z-index: 81; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 24px)); padding: 12px 18px 14px; border: 1px solid var(--h-line); border-radius: var(--w-R); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
+  .intro-mode { color: var(--w-gold); font-weight: 700; } .intro-map { margin: 0 0 6px; font-size: clamp(24px, 5vw, 34px); line-height: 1.2; font-weight: 800; }
+  .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
+  .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
+  body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
+  body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
-  .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: 'Courier New', monospace; }
-  .ff-cap .a { font-size: 12px; letter-spacing: 8px; color: #ff6a6a; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; letter-spacing: 3px; text-shadow: 0 0 22px rgba(255,60,60,.8); }
+  .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
+  .ff-cap .a { font-size: 14px; font-weight: 700; color: #ff6a6a; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; text-shadow: 0 2px 14px #000; }
   .ff-vig { position: fixed; inset: 0; z-index: 119; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%); opacity: 0; }
   `;
   document.head.appendChild(s);
@@ -67437,7 +67420,7 @@ function showMatchIntroCard() {
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
-        : `<div class="intro-side me"><b>YOUR TEAM</b>${esc('YOU' + (mine.length ? ' · ' + list(mine) : ''))}</div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b>${esc(list(theirs))}</div>`;
+        : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>`;
       el.innerHTML = `<div class="intro-mode">${esc(mode)}</div><div class="intro-map">${esc(mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
       document.body.appendChild(el);
       const a = el.animate([{ opacity: 0, transform: 'translate(-50%,-24px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.82 }, { opacity: 0, transform: 'translate(-50%,-10px)' }], { duration: 3400, easing: 'ease-out' });
@@ -72997,10 +72980,10 @@ function ensureKillfeedStyles() {
   const st = document.createElement('style');
   st.id = 'killfeed-style';
   st.textContent = `
-    #killfeed{position:fixed;right:18px;top:92px;z-index:6200;display:flex;flex-direction:column;gap:7px;align-items:flex-end;pointer-events:none;font:700 12px/1.1 system-ui,-apple-system,Segoe UI,sans-serif;text-transform:uppercase;letter-spacing:0}
-    .kf-row{display:flex;align-items:center;gap:7px;min-height:32px;max-width:min(520px,calc(100vw - 32px));padding:6px 9px;background:rgba(10,12,16,.74);border:1px solid rgba(255,255,255,.15);box-shadow:0 8px 26px rgba(0,0,0,.35);backdrop-filter:blur(8px);color:#f4f7fb;transform:translateX(0);opacity:1;transition:opacity .45s ease,transform .45s ease}
-    .kf-row{border-radius:4px;border-left:3px solid #8294a8;flex-wrap:wrap;justify-content:flex-end}
-    .kf-row.mine{border-left-color:#ffd23f;border-color:rgba(255,210,63,.45);box-shadow:0 0 0 1px rgba(255,210,63,.16),0 8px 26px rgba(0,0,0,.35)}
+    #killfeed{position:fixed;right:18px;top:92px;z-index:6200;display:flex;flex-direction:column;gap:7px;align-items:flex-end;pointer-events:none;font:700 14px/1.1 var(--w-face)}
+    .kf-row{display:flex;align-items:center;gap:7px;min-height:32px;max-width:min(520px,calc(100vw - 32px));padding:6px 9px;background:var(--h-bg);border:1px solid var(--h-line);color:#f4f7fb;transform:translateX(0);opacity:1;transition:opacity .45s ease,transform .45s ease}
+    .kf-row{border-radius:8px;border-left:3px solid #8294a8;flex-wrap:wrap;justify-content:flex-end}
+    .kf-row.mine{border-left-color:#ffd23f;border-color:rgba(255,210,63,.45);}
     .kf-row.kf-laser{border-left-color:#ff688f;background:rgba(30,8,20,.9)}
     .kf-row.out{opacity:0;transform:translateX(22px)}
     .kf-row{animation:kfIn .18s ease-out;transition:opacity .5s,transform .5s}
@@ -73009,23 +72992,23 @@ function ensureKillfeedStyles() {
     .kf-action,.kf-wpn{color:#c7d0dc;font-weight:800;white-space:nowrap}
     .kf-icon{width:62px;height:26px;object-fit:contain;filter:brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 1px rgba(255,255,255,.75));opacity:1}
     .kf-head{width:21px;height:21px;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
-    .kf-tag{padding:3px 5px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-size:10px;font-weight:900;white-space:nowrap}
+    .kf-tag{padding:3px 5px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);border-radius:5px;color:#fff;font-size:13px;white-space:nowrap}
     .kf-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;height:22px;font-size:19px;color:#91ddff;position:relative}
     .kf-mark.noscope:before{content:'';width:14px;height:14px;border:2px solid currentColor;border-radius:50%;background:linear-gradient(currentColor,currentColor) center/2px 6px no-repeat,linear-gradient(currentColor,currentColor) center/6px 2px no-repeat}
     .kf-mark.noscope:after{content:'';position:absolute;width:23px;height:2px;background:#ff728f;transform:rotate(-45deg);box-shadow:0 0 0 1px #141820}
-    .kf-mark.turn{font-size:10px;border:1px dashed #91ddff;border-radius:50%}
+    .kf-mark.turn{flex-basis:30px;font-size:13px;border:1px dashed #91ddff;border-radius:50%}
     .kf-mark.combo{color:#e4acff}.kf-chain{color:#ffd23f;border-color:#bd983d;background:rgba(255,210,63,.1)}
     .kf-logo{width:40px;height:40px;flex:0 0 40px;object-fit:contain;filter:drop-shadow(0 1px 2px #000);animation:kfLogo .45s ease-out both}
     @keyframes kfLogo{0%{transform:scale(.35) rotate(-20deg)}65%{transform:scale(1.12) rotate(7deg)}100%{transform:none}}
     @media(prefers-reduced-motion:reduce){.kf-row,.kf-logo{animation:none}}
     @media(max-width:700px){.kf-row{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 16px)}.kf-logo{width:34px;height:34px;flex-basis:34px}.kf-mark{flex-basis:18px;height:18px}}
-    @media (max-width:700px){#killfeed{right:8px;top:76px}.kf-row{gap:5px;padding:5px 7px}.kf-name{max-width:86px}.kf-icon{width:48px;height:22px}.kf-tag{font-size:9px;padding:2px 4px}}
+    @media (max-width:700px){#killfeed{right:8px;top:76px}.kf-row{gap:5px;padding:5px 7px}.kf-name{max-width:86px}.kf-icon{width:48px;height:22px}}
     /* On a phone the weapon icons and ammo live down the top-right, so the feed goes on the left, under the Loadout button. */
     body.touch-ui #killfeed{left:max(8px,env(safe-area-inset-left));right:auto;top:96px;align-items:flex-start;gap:4px;transform:scale(.88);transform-origin:0 0}
     body.touch-ui .kf-row{justify-content:flex-start;gap:5px;padding:4px 7px;min-height:28px;max-width:min(330px,calc(100vw - 60px))}
     body.touch-ui .kf-name{max-width:84px}
     body.touch-ui .kf-icon{width:46px;height:20px}
-    @media (orientation:landscape){body.touch-ui #killfeed{top:54px}}
+    @media (orientation:landscape){body.touch-ui #killfeed{top:56px}}
   `;
   document.head.appendChild(st);
 }
@@ -73139,12 +73122,10 @@ function pushKillfeed(targetId, killerId) {
     .pol-mk[data-ace] .pol-mk-mark { clip-path:polygon(0 16%,26% 34%,50% 0,74% 34%,100% 16%,86% 80%,50% 100%,14% 80%); }
     .pol-mk-caption { box-sizing:border-box;display:grid;align-content:center;width:100%;min-height:58px;padding:5px 26px 8px;margin-top:2px;border-block:1px solid var(--c);background:linear-gradient(90deg,transparent,#111720 18% 82%,transparent); }
     .pol-mk b { font-size:25px;line-height:1.12;font-weight:900;text-shadow:0 2px 3px #000;overflow-wrap:anywhere; }
-    .pol-mk small { color:#f0f1f5;font-size:11px;line-height:1.2;margin-top:3px; }
+    .pol-mk small { color:#f0f1f5;font-size:14px;line-height:1.2;margin-top:3px; }
     @keyframes polMk { 0% { opacity:0;transform:translate(-50%,7px) scale(.94); } 9%,78% { opacity:1;transform:translateX(-50%); } 100% { opacity:0;transform:translate(-50%,-9px); } }
-    .pol-recap { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); z-index: 9400; pointer-events: none; text-align: center; font-family: 'Courier New', monospace; min-width: 260px; max-width: 90vw; padding: 10px 18px; background: rgba(12,6,8,0.78); border: 1px solid #7a2a2a; border-left: 4px solid #ff5a5a; border-radius: 4px; animation: polRecap 4.6s ease-out forwards; }
-    .pol-recap small { display: block; font-size: 13px; letter-spacing: 1px; color: #ff9a9a; }
-    .pol-recap b { display: block; font-size: 17px; letter-spacing: 2px; color: #fff; margin: 3px 0; }
-    .pol-recap span { display: block; font-size: 13px; letter-spacing: 0; color: #ffd0c8; }
+    .pol-recap { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); z-index: 9400; pointer-events: none; text-align: center; font: var(--w-font); min-width: 220px; max-width: 90vw; box-sizing: border-box; padding: 10px 18px; background: var(--h-bg); border: 1px solid var(--h-line); border-left: 4px solid var(--w-bad); border-radius: var(--w-r); animation: polRecap 4.6s ease-out forwards; }
+    .pol-recap small, .pol-recap span { display: block; color: var(--w-dim); font-size: 14px; } .pol-recap b { display: block; color: #fff; font-size: 18px; }
     @keyframes polRecap { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); } 8% { opacity: 1; transform: translateX(-50%); } 88% { opacity: 1; } 100% { opacity: 0; } }
     #countdown-number.cd-go { color: #7dff9a; text-shadow: 0 0 70px #7dff9a, 2px 2px 0 #000; animation: cdGo 0.7s ease-out forwards; }
     @keyframes cdGo { 0% { transform: scale(0.5); opacity: 0; } 25% { transform: scale(1.3); opacity: 1; } 55% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
@@ -80286,16 +80267,12 @@ function showFloatingSettingsButton(show) {
   if (!btn) {
     btn = document.createElement('button');
     btn.id = 'floating-settings-btn';
-    btn.textContent = '⚙ SETTINGS';
-    btn.style.cssText = 'position:fixed;top:58px;left:14px;z-index:90;'
-      + 'padding:9px 18px;background:rgba(10,24,22,0.88);color:#88ffcc;border:2px solid #44cc99;'
-      + 'border-radius:6px;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:2px;'
-      + 'cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,0.5);';
+    btn.className = 'hud-btn'; btn.innerHTML = PVP_ICON('settings') + '<span>SETTINGS</span>'; btn.setAttribute('aria-label', 'Settings');
     btn.addEventListener('click', openSettingsHub);
     btn.addEventListener('touchstart', e => { e.preventDefault(); openSettingsHub(); }, { passive: false });
     document.body.appendChild(btn);
   }
-  btn.style.display = show ? 'block' : 'none';
+  btn.style.display = show ? 'flex' : 'none';
 }
 
 // ── 🛋️ Lobby interactions: duel-slot pads + proximity F-to-challenge ─────────

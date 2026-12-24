@@ -68,7 +68,7 @@
   body:not(.touch-ui) #health-bar { left: 26px; bottom: 26px; width: 236px; padding: 9px 22px 11px 14px; display: grid; grid-template-columns: auto 1fr; align-items: end; column-gap: 12px; row-gap: 6px;
     background: linear-gradient(90deg, rgba(7,11,17,.78), rgba(7,11,17,.38)); border-left: 3px solid #3fe39a; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
     transition: border-color .18s ease, background .18s ease; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
-  body:not(.touch-ui) #health-label { grid-column: 1 / 3; grid-row: 1; margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .26em; color: #8ea2b6; }
+  body:not(.touch-ui) #health-label { grid-column: 1 / 3; grid-row: 1; margin: 0; font-size: 13px; font-weight: 700; color: #8ea2b6; }
   body:not(.touch-ui) #health-num { grid-column: 1; grid-row: 2; margin: 0; font-size: 46px; line-height: .92; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; text-shadow: 0 2px 8px rgba(0,0,0,.65); transition: color .18s ease, transform .18s ease; transform-origin: 0 100%; }
   body:not(.touch-ui) #health-track { grid-column: 1 / 3; grid-row: 3; width: auto; height: 5px; border-radius: 0; background: rgba(255,255,255,.13); }
   body:not(.touch-ui) #health-fill { border-radius: 0; background: linear-gradient(90deg, #22c07a, #55f0b0); transition: width .2s ease-out, background .2s ease; }
@@ -80,12 +80,12 @@
   /* ammo: bottom-right, a big magazine count, the reserve small beside it, reload status under it */
   body:not(.touch-ui) #ammo { right: 26px; bottom: 26px; min-width: 150px; padding: 8px 14px 9px 24px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; column-gap: 8px;
     background: linear-gradient(270deg, rgba(7,11,17,.78), rgba(7,11,17,.38)); border-right: 3px solid #e8eef5; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; transition: border-color .18s ease; }
-  body:not(.touch-ui) #ammo-gun { flex: 0 0 100%; text-align: right; margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #8ea2b6; }
+  body:not(.touch-ui) #ammo-gun { flex: 0 0 100%; text-align: right; margin: 0 0 2px; font-size: 14px; font-weight: 700; color: #c2ccd8; }
   body:not(.touch-ui) #ammo-count { font-size: 56px; line-height: .9; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; text-shadow: 0 2px 8px rgba(0,0,0,.7); transition: color .15s ease; transform-origin: 100% 100%; }
   body:not(.touch-ui) #ammo-reserve { font-size: 19px; font-weight: 700; color: #9aaabb; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
   #ammo.cv-tick #ammo-count { transform: scale(1.07); transition: none; }
   #ammo.reloading { border-right-color: #ffd23f; } #ammo.reloading #ammo-count { color: #8a93a0; }
-  #ammo.reloading:after { content: "RELOADING"; flex: 0 0 100%; text-align: right; margin-top: 4px; font-size: 11px; font-weight: 800; letter-spacing: .3em; color: #ffd23f; animation: cvBlink .6s ease-in-out infinite alternate; }
+  #ammo.reloading:after { content: "RELOADING"; flex: 0 0 100%; text-align: right; margin-top: 4px; font-size: 14px; font-weight: 800; color: #ffd23f; animation: cvBlink .6s ease-in-out infinite alternate; }
   #ammo.cv-reloaded { border-right-color: #7dffc8; } #ammo.cv-reloaded #ammo-count { color: #7dffc8; }
   @keyframes cvBlink { from { opacity: .55 } to { opacity: 1 } }
   body:not(.touch-ui) #ability-hud { bottom: 150px; right: 26px; }    /* (rides above the taller ammo block) */

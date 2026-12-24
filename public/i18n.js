@@ -27,7 +27,7 @@
     'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开打」。',
     'No connection. Trying again…': '断线了，正在重新连……', 'Something went wrong. If the game is stuck, load the page again.': '出了点小问题。要是卡住了，刷新一下页面。', 'The game did not load all the way. Load the page again.': '游戏没载入完整。刷新一下页面。', 'The game server is not running on this computer.': '这台电脑上的游戏服务器没开。',
     // the results
-    'MATCH OVER': '比赛结束', 'TIME UP': '时间到', 'ONE AGAINST ONE?': '单挑一局？', '+{n} donuts': '+{n} 个甜甜圈', '+1 common case': '+1 个普通宝箱', '+1 rare case': '+1 个稀有宝箱', '{n} wins in a row': '连赢 {n} 局', '{n} kills this match': '本局击杀 {n}',
+    'MATCH OVER': '比赛结束', 'LONG RANGE': '远距离', 'No scope': '没开镜', '360-degree shot': '转一圈开枪', 'Airborne kill': '空中击杀', 'Sliding kill': '滑铲击杀', 'Crouched kill': '蹲着击杀', 'High-ground kill': '高处击杀', 'Weapon-switch combo': '换枪连击', 'Respawning...': '马上复活…', 'Respawning in {n}s...': '{n} 秒后复活…', 'Your team is down...': '队友都倒下了…', 'eliminated yourself with': '把自己打倒了', 'eliminated themself with': '把自己打倒了', 'fell off': '掉下去了', 'TIME UP': '时间到', 'ONE AGAINST ONE?': '单挑一局？', '+{n} donuts': '+{n} 个甜甜圈', '+1 common case': '+1 个普通宝箱', '+1 rare case': '+1 个稀有宝箱', '{n} wins in a row': '连赢 {n} 局', '{n} kills this match': '本局击杀 {n}',
     // quick chat, emotes, the shooting range's window, the replay of a kill
     'QUICK CHAT': '快捷聊天', 'More lines': '更多', 'EMOTES': '动作', 'Say something. Enter sends it.': '说点什么，按回车发出', 'Say something': '说点什么', 'CONTRACT COMPLETE': '任务完成', 'WRAP APPROVED': '涂装通过了', 'WRAP NOT APPROVED': '涂装没通过', 'NEW IN THE QUEUE': '有新的要看',
     'RANGE CONTROLS': '靶场设置', 'Test in {n} s': '{n} 秒后开始', '{n} s · {damage} damage · {dps} a second': '还剩 {n} 秒 · {damage} 伤害 · 每秒 {dps}', 'NEW BEST': '新纪录', 'damage per second': '每秒伤害', '{damage} damage · {hits} hits · {heads} headshots': '{damage} 伤害 · 打中 {hits} 次 · 爆头 {heads} 次', '300 HP in {n} s': '{n} 秒打完 300 血',
@@ -385,7 +385,7 @@
     'Whirlwind': '旋风斩', 'Spin 360° and dash 6.5 m · hits everyone around you · 85 dmg': '原地旋转 360° 并冲刺 6.5 米 · 命中周围所有人 · 85 伤害',
     'Battle Axe': '战斧',
     '🧪 UTILITY SKINS': '🧪 道具外观', 'Pineapple': '菠萝', 'Disco Ball': '迪斯科球', 'Tea Kettle': '茶壶', 'Pizza Box': '披萨盒',
-    'Juice Box': '果汁盒', 'Eight Ball': '八号球', 'Whoopee Cushion': '放屁垫',
+    'Eight Ball': '八号球', 'Whoopee Cushion': '放屁垫',
     'Meteor Hammer': '流星锤', 'Nothing in reach': '够不着任何东西', 'Reeled in': '拉过来了', 'Hauling': '拖拽中',
     '🗺️ PICK THE MAP': '🗺️ 选择地图',
     'Same pick: that map. Different picks: a coin flip decides. Nobody picks in time: it is random.': '选择相同：就用这张图。选择不同：抛硬币决定。没人选：随机。',
@@ -749,7 +749,7 @@
     'Waiting for round to end...': '等待本回合结束…',
     'Tiebreaker — eliminated!': '加时赛——你被淘汰了！',
     'Kills: {n}': '击杀：{n}',
-    '🛡 SPAWN SHIELD': '🛡 出生保护',
+    'SPAWN SHIELD': '出生保护',
     'ENEMY': '敌方', 'BASE': '基地', 'SECTOR 2': '区域 2', 'MID': '中线', 'SECTOR 4': '区域 4', 'ALLY': '我方',
     'WAVE {a}/{b}': '第 {a}/{b} 波',
     '{n} ENEMIES': '{n} 个敌人',
