@@ -26,7 +26,7 @@
   const melee=id=>meleeById.get(id);
   const utilities=()=>SUPPORT_ITEMS.filter(w=>!w.archived);
   const utility=id=>{const u=utilityById.get(id);return u&&!u.archived?u:null;};
-  const maps=()=>[...new Set([...MAP_IDS,...M4_TOWER_MAP_NAMES])].filter(id=>MAP_GROUPS[id]||ARCHIVED_MAP_IDS.has(id));
+  const maps=()=>[...new Set([...MAP_IDS,...M4_TOWER_MAP_NAMES])].filter(id=>MAP_GROUPS[id]||ARCHIVED_MAP_IDS.has(id)||MODE_MAPS.has(id));
   const $=id=>host.querySelector('#'+id);
   function status(message){if(message!==lastStatus){lastStatus=message;$('bs-status').textContent=message;}}
   function save(){try{localStorage.setItem(KEY,JSON.stringify({map:state.map,units:state.units,difficulty:state.difficulty,unitCap:state.unitCap,lowEffects:state.lowEffects,grounded:state.grounded,speed:state.speed,formation:state.formation,spacing:state.spacing,rotation:state.rotation}));}catch(e){}}

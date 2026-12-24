@@ -11,7 +11,7 @@
 // A file fetched later shares the page's global names like any other, so what stays in the page may only name them inside a function that runs
 // after the pack is here. tools/page-files.js reads PACKS: the itch bundle and the checks know every file from it.
 const PACKS = {
-  guns: ['equipment-models.js', 'looks-guns.js'],                                                                              // looks.js: both of them right after the first screen
+  guns: ['equipment-models.js', 'looks-guns.js', 'tether-weapons.js', 'swap-portals.js'],                                                                              // looks.js: both of them right after the first screen
   skins: ['equipment-models.js', 'looks-guns.js', 'looks-skins.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
     'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js'],
   oldMaps: ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // needMap in game.js
@@ -21,12 +21,13 @@ const PACKS = {
   admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
-  waveDash: ['wave-dash.js'], obby: ['obby.js'],                                                                               // MODE_PACKS, below
+  waveDash: ['wave-dash.js'], obby: ['obby.js'], modeMaps: ['mode-maps.js'],                                                                               // MODE_PACKS, below
+  theater: ['kill-theater.js'],                                                                                                // openKillTheater in game.js
   sounds: ['sound-data.js'],                                                                                                   // the recordings, where the page may not fetch sounds/*.mp3 (sound.js)
   // the pictures of the ten drawn characters, each when somebody wears it (game.js)
   ...Object.fromEntries(['vesper', 'nova', 'ember', 'raven', 'pixel', 'cipher', 'frost', 'atlas', 'ace', 'nomad'].map(id => ['face_' + id, [id + '-textures.js']])),
 };
-const MODE_PACKS = { wave_dash: 'waveDash', obby: 'obby' };                                                                     // the modes with a file of their own: selectMode fetches it first
+const MODE_PACKS = { wave_dash: 'waveDash', obby: 'obby', range: 'modeMaps', aim_trainer: 'modeMaps', m4_tower: 'modeMaps', m4_tower_big: 'modeMaps', m4_tower_super: 'modeMaps', base_raid: 'modeMaps' };                                                                     // the modes with a file of their own: selectMode fetches it first
 const fetchedFiles = new Map();                 // file -> true, or the promise while it is on its way
 // (The version of this page goes behind the name, so that a new game.js never meets an old file out of the browser's cache.)
 function laterURL(file) {

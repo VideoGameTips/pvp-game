@@ -6,6 +6,7 @@
   const obby = window.PVP_OBBY = { stages: [], at: 0, clock: 0, since: 0, best: Number(localStorage.getItem('pvp_obby_best') || 0) };
   let safeUntil = 0;                                    // (just put back: nothing counts for a moment)
 
+  registerMap('obby');
   planOwnMap('obby', () => {
     const G = MAP_GROUPS.obby;
     G._glowBuilt = true;                                // no halos: those of all ten stages would hang over the one you are on
