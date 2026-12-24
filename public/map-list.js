@@ -91,7 +91,7 @@ const MAP_LIST = {
 const MODE_MAPS = {
   battlefield: { files: ['map-kit.js', 'theme-kit.js', 'battlefield-map.js'] },
   range: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
-  obby: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
+  obby: { files: ['obby.js'] },
   m4_tower: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   m4_tower_big: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   m4_tower_super: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },

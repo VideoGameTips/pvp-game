@@ -1,8 +1,6 @@
-// The places one mode is played on, and nobody votes for: the shooting range, the obstacle course, the M4 towers, Base Raid, the Zombie Tower and the
+// The places one mode is played on, and nobody votes for: the shooting range, the M4 towers, Base Raid, the Zombie Tower and the
 // Warden's pit. Fetched when somebody opens the mode (map-list.js); what goes on in them stands with the modes, in game.js.
-const obbyMapGroup        = MAP_GROUPS.obby;
 const rangeMapColliders       = MAP_COLLIDERS.range;
-const obbyMapColliders        = MAP_COLLIDERS.obby;
 function buildRangeMap() {
   setMapBounds('range', 40, 90);
   rangeMapGroup._skyColor = 0xb3d4df;
@@ -173,132 +171,7 @@ function buildBaseRaidMap() {
   MAP_GROUPS[m]._skyColor = 0x5c6670;
 }
 planOwnMap('base_raid', buildBaseRaidMap);
-function buildObbyMap() {
-  OBBY_STAGES.length = 0;                       // (it may have been built before)
-  setMapBounds('obby', 96, 112);
-  const mats = {
-    white: new THREE.MeshLambertMaterial({ color: 0xf8f8f8 }),
-    grid:  new THREE.MeshBasicMaterial({ color: 0xd8d8d8, transparent: true, opacity: 0.45 }),
-    green: new THREE.MeshLambertMaterial({ color: 0x66dd88 }),
-    blue:  new THREE.MeshLambertMaterial({ color: 0x88bbff }),
-    gold:  new THREE.MeshLambertMaterial({ color: 0xffdd66 }),
-    red:   new THREE.MeshLambertMaterial({ color: 0xff6666 }),
-  };
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(96, 112), mats.white);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.04;
-  floor.receiveShadow = true;
-  obbyMapGroup.add(floor);
-  const grid = new THREE.GridHelper(112, 56, 0xcfcfcf, 0xcfcfcf);
-  grid.position.y = 0.01;
-  obbyMapGroup.add(grid);
-
-  const makeStage = (name, build, start = { x: 0, z: 46, yawX: 0, yawZ: -30 }) => {
-    const stage = { name, group: new THREE.Group(), colliders: [], safeZones: [], jumpPads: [], lasers: [], start, finish: null };
-    obbyMapGroup.add(stage.group);
-    OBBY_STAGES.push(stage);
-    const box = (x, y, z, w, h, d, mat = mats.white, collide = true) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.set(x, y, z);
-      stage.group.add(m);
-      m.castShadow = true; m.receiveShadow = true;
-      if (collide) {
-        m.updateMatrixWorld(true);
-        const box3 = new THREE.Box3().setFromObject(m);
-        stage.colliders.push(box3);
-        stage.safeZones.push({ x, z, w, d, top: box3.max.y });
-      }
-      return m;
-    };
-    const pad = (x, z, r = 1.2, vel = 15, color = 0x66ddff) => {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.9, 0.15, 16), new THREE.MeshBasicMaterial({ color }));
-      p.position.set(x, 0.08, z); stage.group.add(p);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.08, 4, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      ring.rotation.x = Math.PI / 2; ring.position.set(x, 0.16, z); stage.group.add(ring);
-      stage.jumpPads.push({ x, z, r, vel });
-    };
-    const finish = (x, y, z, w = 6, d = 5) => {
-      box(x, y, z, w, 0.35, d, mats.green);
-      stage.finish = { x, y: y + 0.35, z, r: Math.max(w, d) * 0.55 };
-    };
-    const laser = (x, y, z, r = 6, count = 2, speed = 1.4, phase = 0, color = 0xff3333) => {
-      const group = new THREE.Group();
-      group.position.set(x, y, z);
-      stage.group.add(group);
-      for (let i = 0; i < count; i++) {
-        const beam = new THREE.Mesh(
-          new THREE.BoxGeometry(r * 2, 0.16, 0.16),
-          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.82 })
-        );
-        beam.rotation.y = (i * Math.PI) / count;
-        group.add(beam);
-        const core = new THREE.Mesh(
-          new THREE.BoxGeometry(r * 2, 0.04, 0.04),
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
-        );
-        core.rotation.y = beam.rotation.y;
-        group.add(core);
-      }
-      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), new THREE.MeshBasicMaterial({ color }));
-      group.add(hub);
-      stage.lasers.push({ group, x, y, z, r, count, speed, phase, thickness: 0.42 });
-    };
-    build({ box, pad, finish, laser, mats, stage });
-  };
-
-  const generatedNames = ['HOPSCOTCH', 'S-CURVE', 'TINY TILES', 'LASER LANES', 'CLOCKWORK',
-    'DOUBLE GAP', 'RIVAL RINGS', 'NEEDLE BRIDGE', 'SPIN TOWER', 'FINAL MIX'];
-  const randFor = seed => {
-    let s = seed >>> 0;
-    return () => {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  };
-  for (let level = 0; level < 10; level++) {
-    makeStage(`${level + 1}/10 ${generatedNames[level]}`, ({ box, finish, laser, mats }) => {
-      const rnd = randFor(0x0bb72026 + level * 9973);
-      const steps = 8 + level;
-      const hard = level / 9;
-      let x = 0, z = 46, y = 0.2;
-      box(x, y, z, 12, 0.4, 8, mats.green);
-      let lastX = x, lastZ = z, lastY = y;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        const maxSide = 5.5 + hard * 5.5;
-        const dz = 6.8 + hard * 2.0 + rnd() * 1.8;
-        const targetZ = 46 - t * 88;
-        const wave = Math.sin((i * 1.35) + level) * maxSide;
-        x = Math.max(-17, Math.min(17, wave + (rnd() - 0.5) * (3 + hard * 5)));
-        z = Math.min(lastZ - 5.8, targetZ - rnd() * dz * 0.25);
-        y = Math.min(7.8, lastY + 0.16 + rnd() * (0.26 + hard * 0.18));
-        const small = hard > 0.45 && i > 2;
-        const w = Math.max(2.4, 5.2 - hard * 2.1 - rnd() * (small ? 0.8 : 0.35));
-        const d = Math.max(2.4, 5.2 - hard * 2.0 - rnd() * (small ? 0.9 : 0.35));
-        box(x, y, z, w, 0.36, d, (i + level) % 3 === 0 ? mats.gold : ((i + level) % 2 ? mats.blue : mats.white));
-        // A laser appears near every few platforms, but it is placed between
-        // path nodes and below/above the landing top, never directly on the
-        // guaranteed platform landing itself.
-        if (i > 2 && i < steps - 1 && (i + level) % 3 === 0) {
-          const lx = (lastX + x) / 2 + (rnd() - 0.5) * 3;
-          const lz = (lastZ + z) / 2;
-          const ly = Math.max(1.7, y + 0.85 + rnd() * 0.8);
-          const radius = 5.2 + hard * 3.3;
-          const count = hard > 0.55 ? 3 : 2;
-          const speed = (rnd() < 0.5 ? -1 : 1) * (0.75 + hard * 0.75 + rnd() * 0.45);
-          laser(lx, ly, lz, radius, count, speed, rnd() * Math.PI * 2);
-        }
-        lastX = x; lastZ = z; lastY = y;
-      }
-      finish(0, Math.max(0.8, lastY + 0.2), -48, 6.5, 4.5);
-    });
-  }
-
-  MAP_GROUPS.obby._skyColor = 0xe7edf5;
-  OBBY_STAGES.forEach((s, i) => { s.group.visible = i === 0; });
-}
 planOwnMap('range', buildRangeMap);
-planOwnMap('obby', buildObbyMap);
 const TOWER_TH = 0.6, TOWER_HOLE = 1.5;                             // how thick a slab is, and half the hole a ladder comes up through
 const towerP = (k) => (k % 2 === 0 ? [-24, -24] : [24, 24]);        // where the ladder up from floor k stands (the hole is in the slab above): opposite corners
 function buildZombieTower() {

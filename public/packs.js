@@ -39,6 +39,8 @@ const PACKS = {
   mode_dday: ['mode-dday.js'],
   mode_frontlines: ['mode-frontlines.js'],
   mode_range: ['mode-range.js'],
+  mode_obby: ['obby.js'],
+  mode_wave_dash: ['wave-dash.js'],
   analysis: ['match-analysis.js'],                                                                                             // at the end of a match, or from the settings
   admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap

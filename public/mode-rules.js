@@ -18,7 +18,7 @@
 //   score()              the line under the result
 //   clean()              puts away everything the mode made
 //   own                  the mode tells its own story: no bar, no death card, no countdown
-//   practice, teamMvp, liveLoadout: nothing is won here | the winners' best player is shown | the kit can be changed at the start
+//   practice, noFight, teamMvp, liveLoadout: nothing is won here | nothing to shoot at: no kills in the result, and the mouse may be loose | the winners' best player is shown | the kit can be changed at the start
 const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.death(id) }, backrooms: { own: true, holds: () => ({ melee: 'fists' }) } }, NO_RULES = {};
 function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) || NO_RULES; }
 const rulesOf = cfg => MODE_RULES[cfg?.subtype || cfg?.type] || NO_RULES;      // (before there is a match)
@@ -291,21 +291,4 @@ MODE_RULES.br = {
   },
   bar: () => [`${match.lives[myId] ?? 0}/${match.cfg.livesPerPlayer || 3} LIVES`, modeName(), `${match.roundActive ? Object.values(match.lives).filter(n => n > 0).length : gameBots.length + 1} PLAYERS ALIVE`],      // (the lives are handed out when the countdown ends)
   score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
-};
-
-// ── Places to practise ──────────────────────────────────────────────────────────────────────────────────────────────
-MODE_RULES.obby = {
-  practice: true,
-  enter() { setObbyStage(obbyStageIndex, false); resetObbyPlayer(false); },
-  start() { showAnnouncement('OBBY', '10 stages · double jump · lasers · floor kills', '#88ff99', 2800); grantSpawnShield(0); },
-  back: () => ({ ms: 1000, place: () => resetObbyPlayer(false) }),
-  bar: () => [`STAGE ${obbyStageIndex + 1}/${OBBY_STAGES.length || 10}`, 'OBBY', OBBY_STAGES[obbyStageIndex]?.name?.replace(/^\d+\/\d+\s+/, '') || ''],
-};
-MODE_RULES.wave_dash = {
-  practice: true,
-  init: () => resetWaveDash(),
-  start() { startWaveDash(); grantSpawnShield(0); },
-  clean: () => stopWaveDash(),
-  bar: () => [`SCORE ${match.waveScore || 0}`, 'WAVE DASH', `BEST ${Math.max(waveDash.best, match.waveScore || 0)}`],
-  score: () => `Wave Dash score: ${match.waveScore || 0}  ·  Best: ${match.waveBest || waveDash.best || 0}`,
 };

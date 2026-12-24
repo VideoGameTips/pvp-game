@@ -21,9 +21,9 @@ I18N.add({
   'PING': '延迟', 'PACKET LOSS': '丢包', 'JITTER': '波动', 'YOUR DEVICE:': '你的设备：', 'NETWORK:': '网络：', 'ADMIN ACCESS GRANTED · {name}': '管理员已登录 · {name}', 'ADMIN · {name}': '管理员 · {name}', 'I love donuts': '我爱甜甜圈',
   // said during a match and in the smaller modes
   'Combos are archived': '连招现在收起来了', 'for now: every melee has its regular ability': '每把近战用的都是平常的技能', 'Finish the move first': '先把这一招打完', 'then switch combo / default mode': '再换模式', 'COMBO MODE': '连招模式',
-  'DEFAULT MODE': '普通模式', 'E is each melee\'s regular ability': '按 E 是每把近战平常的技能', 'RESPAWN': '重新来', 'OBBY COMPLETE': '跑酷完成', 'Looping back to Stage 1': '回到第 1 关',
-  'NEXT OBBY': '下一段', 'TRAIL': '尾迹', 'EXTREME DEMON': '超级难', 'Good luck.': '祝你好运。', 'Triple / activated. Patterns are now illegal.': '三连尖刺来了，会越来越怪。',
-  'Hold Space / mouse / touch to rise. Release to dive.': '按住空格、鼠标或屏幕往上飞，松开往下。', 'CRASH': '撞上了', 'survive somehow': '想办法活下来', 'spikes getting tighter': '尖刺越来越密', 'DEMON MODE': '困难模式',
+  'DEFAULT MODE': '普通模式', 'E is each melee\'s regular ability': '按 E 是每把近战平常的技能', 'RESPAWN': '重新来', 'OBBY COMPLETE': '跑酷完成',
+  'NEXT OBBY': '下一段', 'TRAIL': '尾迹', 'EXTREME DEMON': '超级难', 'Good luck.': '祝你好运。',
+  'DEMON MODE': '困难模式',
   'The wave is now mean on purpose.': '现在是故意为难你了。', 'Pattern fight.': '看清它的招数。', 'SWALLOWED': '被吞掉了', 'Shoot it to light the fuse': '打它一枪，点着引线', 'Purchase failed.': '没有买成。',
   'SHIELD BROKEN': '盾碎了', 'Your riot shield is spent': '你的防暴盾用完了', 'Sent. Thank you: an admin will read it.': '发出去了，谢谢！管理员会看的。', 'Close emotes': '关闭动作', 'METEOR HAMMER': '流星锤',
   'NO MISSILE IN THE AIR': '天上没有导弹', 'Launch a missile first': '先打一枚导弹', 'TARGET LOCKED': '锁定了', 'SEEKING': '正在找目标', 'CLIMBING': '正在爬升',
@@ -153,7 +153,7 @@ I18N.add({
   '🏢 M4 TOWER': '🏢 M4 大楼', '🏢 BIG TOWER': '🏢 大高楼', '🏢 SUPER TOWER': '🏢 超级高楼', '100 HP · M4A1 250/250 · grenades · first to 99': '100 血 · M4A1 250/250 · 手雷 · 先到 99', '3-story · 100 HP · M4A1 · first to 99': '3 层 · 100 血 · M4A1 · 先到 99', '4-story · 100 HP · M4A1 · first to 99': '4 层 · 100 血 · M4A1 · 先到 99',     'Saved kits': '存好的装备', 'Primary': '主武器', '{n} weapons': '{n} 把武器', 'Next: Secondary →': '下一步：副武器 →',
   '🟣 +1 Rare': '🟣 +1 稀有宝箱', '📦 +1 Common': '📦 +1 普通宝箱', '⭐ LEVEL {n}!': '⭐ 升到 {n} 级！', '🔥 {n} win streak': '🔥 {n} 连胜',
   // how a match can end
-  'Wave Dash score: {n} · Best: {b}': 'Wave Dash 得分：{n} · 最好：{b}', '🎲 DICE DUEL WON · {n}': '🎲 骰子对决赢了 · {n}', '🎲 THE DICE TURNED · {n}': '🎲 骰子翻脸了 · {n}',
+  'Wave Dash score: {n} · Best: {b}': '波浪冲刺：{n} 分 · 最好 {b} 分', '🎲 DICE DUEL WON · {n}': '🎲 骰子对决赢了 · {n}', '🎲 THE DICE TURNED · {n}': '🎲 骰子翻脸了 · {n}',
   '{boss} stands · it was down to {n}%': '{boss} 还站着 · 只剩 {n}% 的血', '🧟 OVERRUN on wave {w} · {k} zombies killed': '🧟 第 {w} 波没守住 · 打倒 {k} 只丧尸',
   '🧟 MISSION COMPLETE · you made it out of the tower · {k} zombies killed': '🧟 任务完成 · 你逃出了大楼 · 打倒 {k} 只丧尸',
   'Raid progress Guards cleared {a} · Team losses {b}': '进攻进度：打倒守卫 {a} · 我方倒下 {b}', '{boss}: {n}% left · Phase {p}': '{boss}：还剩 {n}% 的血 · 第 {p} 阶段',
