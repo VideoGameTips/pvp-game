@@ -35446,13 +35446,7 @@ function poseKatanaCombo(mesh, root, t) {
   emoteTurnAbout(r.head, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), P.head), r.headPivot || BODY.torsoTop);
   const blade = V(P.blade0, P.blade1, P.blade2).normalize(), grip = V(P.hand0, P.hand1, P.hand2);
   const free = V(P.other0, P.other1, P.other2).lerp(grip.clone().addScaledVector(blade, -0.13), clamp(P.two, 0, 1));
-  for (const [arm, elbow, side, to] of [[r.armL, r.elbowL, -1, grip], [r.armR, r.elbowR, 1, free]]) {
-    const [u, f] = emoteReach(arm.position, to.clone(), BODY.upperArm, r.foreReach || 0.3, V(side, -0.5, -0.5));
-    const z = f.clone().addScaledVector(u, -f.dot(u)); if (z.lengthSq() < 1e-6) z.set(0, 0, 1); z.normalize();
-    const y = u.clone().negate();
-    arm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
-    elbow.rotation.set(-u.angleTo(f), 0, 0);
-  }
+  emoteArmTo(r, -1, grip, V(-1, -0.5, -0.5)); emoteArmTo(r, 1, free, V(1, -0.5, -0.5));
   // the whole body turns and tips about its middle, and stands on the floor unless it is in the air
   const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(P.pitch, THREE.MathUtils.degToRad(P.yaw), P.roll, 'YXZ')), middle = V(0, KATANA.pivot, 0);
   root.quaternion.copy(turn); root.position.copy(middle).sub(middle.clone().applyQuaternion(turn));
@@ -52442,7 +52436,7 @@ function playChosenFinisher(targetId, id, killerId) {
 function previewFinisher(id) {
   if (!gameStarted) return false;
   const key = 'finisher_preview';
-  if (remoteMeshes[key]) { scene.remove(remoteMeshes[key]); delete remoteMeshes[key]; }
+  dropBody(key);
   const fwd = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
   const x = camera.position.x + fwd.x * 5.5, z = camera.position.z + fwd.z * 5.5;
   const y = typeof botGroundYAt === 'function' ? botGroundYAt(x, z, camera.position.y - 1.65, 1.2, 4) : camera.position.y - 1.65;
@@ -56773,7 +56767,7 @@ socket.on('playerJoined', p => {
 });
 socket.on('playerLeft',   id => {
   delete players[id];
-  if (remoteMeshes[id]) { scene.remove(remoteMeshes[id]); delete remoteMeshes[id]; }
+  dropBody(id);
   opponentLeft(id);
 });
 // A real opponent who leaves an elimination match — quits, closes the tab, drops — used to
@@ -56890,8 +56884,7 @@ socket.on('matchRoster', ({ matchId, players: roster, mvpRank }) => {
   for (const b of gameBots) localOnly.add(b.id);
   for (const pid of Object.keys(remoteMeshes)) {
     if (pid === myId || roster[pid] || localOnly.has(pid)) continue;
-    scene.remove(remoteMeshes[pid]);
-    delete remoteMeshes[pid];
+    dropBody(pid);
     delete players[pid];
   }
   // And pick up anyone already in the match we just walked into.
@@ -57406,6 +57399,10 @@ function armableWeaponOf(p) {
 // Everything a discarded body owns. scene.remove() only unlinks it: the
 // geometries and materials stay on the GPU until the page is closed, and a
 // character is about 35 meshes.
+function dropBody(id) {                           // somebody is gone: out of the scene, and out of the graphics memory
+  const m = remoteMeshes[id]; if (!m) return;
+  scene.remove(m); disposeBody(m); delete remoteMeshes[id];
+}
 function disposeBody(obj) {
   if (!obj || !obj.traverse) return;
   obj.traverse(o => {
@@ -61964,7 +61961,7 @@ function spawnGameBots() {
     socket.emit('despawnBots', gameBots.map(b => b.id));
   }
   for (const bot of gameBots) {
-    if (remoteMeshes[bot.id]) { scene.remove(remoteMeshes[bot.id]); delete remoteMeshes[bot.id]; }
+    dropBody(bot.id);
     if (bot._bubble) { bot._bubble.remove(); bot._bubble = null; }
     delete players[bot.id];
   }
@@ -62834,8 +62831,7 @@ function zombieStoryCleanup() {
 function zombieRemove(bot) {
   if (!bot) return;
   const i = gameBots.indexOf(bot); if (i >= 0) gameBots.splice(i, 1);
-  const m = remoteMeshes[bot.id];
-  if (m) { scene.remove(m); try { disposeBody(m); } catch (e) {} delete remoteMeshes[bot.id]; }
+  dropBody(bot.id);
   delete players[bot.id];
   if (socket && socket.connected) socket.emit('despawnBots', [bot.id]);
 }
@@ -64038,14 +64034,14 @@ function reconcileBotEntities() {
     const p = players[pid];
     if (!p) {
       botDiag('stale-body', pid + ' has no player entry; removing the body');
-      scene.remove(remoteMeshes[pid]); delete remoteMeshes[pid];
+      dropBody(pid);
       continue;
     }
     // Someone else's bot is legitimately un-simulated here — the host drives it
     // and we just receive positions. Only OUR OWN orphans are a fault.
     if (p.isBot && p.ownerId === myId) {
       botDiag('unsimulated-bot', pid + ' is our bot but missing from gameBots; removing and despawning');
-      scene.remove(remoteMeshes[pid]); delete remoteMeshes[pid];
+      dropBody(pid);
       delete players[pid];
       if (socket && socket.connected) socket.emit('despawnBots', [pid]);
     }
@@ -66870,7 +66866,7 @@ function teardownMatchWorld() {
   pvpMatch = null; // else the next non-lobby mode spawns the previous lobby's bot counts
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   for (const bot of gameBots) {
-    if (remoteMeshes[bot.id]) { scene.remove(remoteMeshes[bot.id]); delete remoteMeshes[bot.id]; }
+    dropBody(bot.id);
     if (bot._bubble) { bot._bubble.remove(); bot._bubble = null; }
     delete players[bot.id];
   }
