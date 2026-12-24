@@ -68,10 +68,28 @@ LOOKS.guns.wait.push(() => gunsCame());
 LOOKS.skins.wait.push(() => skinsCame());
 window.addEventListener('load', () => fetchLooks('guns').then(() => fetchLooks('skins')));       // (any earlier and the page itself would count as still loading)
 
-// The four things you carry are built while nothing else goes on, so that the first time you draw one the game does not hold its breath.
+// The four things you carry are built, and drawn once behind your back, while nothing else goes on: the first time you take one up the game does not
+// hold its breath.
 function warmKit() {
   const kit = [['gun', selectedPrimaryIdx], ['gun', selectedSecondaryIdx], ['melee', selectedMeleeIdx], ['support', selectedSupportIdx]].filter(([, i]) => i != null && i >= 0);
   const whenIdle = window.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 3000 }) : fn => setTimeout(fn, 200);
-  const next = () => { const [kind, i] = kit.shift(); void HELD[kind].models[i]; if (kit.length) whenIdle(next); };
+  const next = () => { drawBehindYou(...kit.shift()); if (kit.length) whenIdle(next); };
   whenLooks('guns', () => { if (kit.length) whenIdle(next); });
+}
+const _drawnOnce = new WeakSet();
+function drawBehindYou(kind, i) {                          // the graphics card meets its materials and pictures now
+  const m = HELD[kind].models[i];
+  if (!m || m.visible || _drawnOnce.has(m)) return;
+  _drawnOnce.add(m);
+  if (kind !== 'gun') ensureHeldWrap(m);
+  const z = m.position.z, culled = [];
+  m.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  m.position.z = z + 30; m.visible = true;
+  const inHand = () => kind === 'gun' ? (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeaponIdx === i
+    : activeSlot === kind && (kind === 'melee' ? selectedMeleeIdx : selectedSupportIdx) === i;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const o of culled) o.frustumCulled = true;
+    if (m.position.z === z + 30) m.position.z = z;
+    if (!inHand()) m.visible = false;                      // (you may have taken it up in this very moment)
+  }));
 }
