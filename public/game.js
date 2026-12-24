@@ -63621,6 +63621,19 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
   }
 }
 
+// A bot brought down another bot on this screen. fatal: the server works damage out differently, and a bot it thinks alive is never brought
+// back: it lay there for the rest of the match. If the server says nothing for a second (a flame's last tick), it is settled here.
+function botFellsBot(victim, killer, weaponId, bulletId) {
+  victim.dead = true;
+  socket.emit('hitBot', { botId: victim.id, weapon: weaponId, bulletId, killerId: killer.id, instakill: true, fatal: true });
+  if (victim.zombie || match?.jugg || ['br', 'elim', 'laststand', 'boss', 'campaign'].includes(match?.type)) return;   // (there the fallen stay down)
+  const m = match, fell = performance.now();
+  setTimeout(() => {
+    if (match !== m || !victim.dead || _diedAt.get(victim.id) >= fell) return;
+    dropBody(victim.id); onEntityDied(victim.id, killer.id);
+    setTimeout(() => { if (match === m && victim.dead) socket.emit('forceRespawnBot', { id: victim.id, hp: victim.maxHp || 300 }); }, 2000);
+  }, 1000);
+}
 // Local bot respawn (fallback when server is unavailable)
 function clientRespawnBot(botId) {
   const bot = resolveBot(botId);
@@ -77235,7 +77248,7 @@ function tickBotMeleeAbility(bot,target,dt,now,live) {
     if(victim.player)botHitsMe(bot.id,a.id,false);
     else{
       victim.bot.hp=Math.max(0,victim.bot.hp-getClientWeaponDamage(a.id));
-      if(victim.bot.hp<=0&&!victim.bot.dead){victim.bot.dead=true;noteKillInfo(victim.id,bot.id,a.id,false);socket.emit('hitBot',{botId:victim.id,weapon:a.id,killerId:bot.id,bulletId:'botmelee_'+bot.id+'_'+a.start,instakill:true});}
+      if(victim.bot.hp<=0&&!victim.bot.dead){noteKillInfo(victim.id,bot.id,a.id,false);botFellsBot(victim.bot,bot,a.id,'botmelee_'+bot.id+'_'+a.start);}
     }
   }
   return true;
@@ -77426,9 +77439,7 @@ function updateBotAI(dt,simulation=null) {
               const dmg = 15;
               target.botRef.hp = Math.max(0, target.botRef.hp - dmg);
               if (target.botRef.hp <= 0 && !target.botRef.dead) {
-                target.botRef.dead = true;
-                socket.emit('hitBot', { botId: target.botRef.id, weapon: 'mg42',
-                                        bulletId: `trt_${now}`, killerId: bot.id, headshot: true, instakill: true, fatal: match?.type === 'br' });   // (fatal: or a bot killed by a bot never loses its life)
+                botFellsBot(target.botRef, bot, 'mg42', `trt_${now}`);
               } else {
                 socket.emit('hitBot', { botId: target.botRef.id, weapon: 'mg42',
                                         bulletId: `trt_${now}`, killerId: bot.id, headshot: false });
@@ -78117,10 +78128,8 @@ function updateBotAI(dt,simulation=null) {
               if(window.PVP_BATTLE_SIM?.active)window.PVP_BATTLE_SIM.damage(target.botRef,bot,window.PVP_BATTLE_SIM.shotDamage(bot,w,(w.damage||25)*falloffMultiplier(w.id,dist)),w.id);
               else target.botRef.hp = Math.max(0, target.botRef.hp - getClientWeaponDamage(shotWeaponId)*falloffMultiplier(w.id,dist)*(match?.type === 'br' ? 0.2 : 1));   // (King of the Hill: bots wear each other down slowly, or the hundred are gone in two minutes)
               if (target.botRef.hp <= 0 && !target.botRef.dead) {
-                target.botRef.dead = true;
-                if(window.PVP_BATTLE_SIM?.active)target.botRef._simKillingWeapon=bot.weaponId;
-                else socket.emit('hitBot', { botId: target.botRef.id, weapon: shotWeaponId,
-                                        bulletId: `bb_${now}`, killerId: bot.id, headshot: true, instakill: true, fatal: match?.type === 'br' });   // (fatal: or a bot killed by a bot never loses its life)
+                if(window.PVP_BATTLE_SIM?.active){target.botRef.dead=true;target.botRef._simKillingWeapon=bot.weaponId;}
+                else botFellsBot(target.botRef, bot, shotWeaponId, `bb_${now}`);
               }
             }
             const origin = botWeaponOrigin(bot);

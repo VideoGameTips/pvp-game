@@ -3074,7 +3074,7 @@ function respawnBot(bot) {
   flames.clear(bot);
   fieldUtilities.reset(bot);
   const s = nextSpawn();
-  Object.assign(bot, { x: s.x, y: s.y, z: s.z, hp: maxHpForMode(bot.matchMode), dead: false });
+  Object.assign(bot, { x: s.x, y: s.y, z: s.z, hp: bot.maxHp || maxHpForMode(bot.matchMode), dead: false });
 }
 
 // ── Socket connections ─────────────────────────────────────────────────────
@@ -4331,7 +4331,7 @@ io.on('connection', (socket) => {
         weaponId: botWeaponId, ownerId: socket.id, skin: String(b.skin || 'default').slice(0, 24),
         x: spawn.x, y: spawn.y, z: spawn.z,
         rotY: 0, rotX: 0,
-        hp: botHp, dead: false, kills: 0, deaths: 0, lastShot: 0,
+        hp: botHp, maxHp: botHp, dead: false, kills: 0, deaths: 0, lastShot: 0,      // (maxHp: what it comes back with)
         matchId: ownerMatchId, // bots inherit their owner's match
         matchMode: ownerMode,
         boss: b.boss === true && /^boss/.test(ownerMode), bossMax: (b.boss === true && /^boss/.test(ownerMode)) ? botHp : 0,   // 🤖 THE WARDEN: no instakill, and no single hit above BOSS_HIT_CAP
