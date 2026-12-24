@@ -9300,7 +9300,7 @@ function updateTeamArrows() {
   const { x, y, z } = camera.position;
   for (const id in remoteMeshes) {
     const mesh = remoteMeshes[id], p = players[id], at = mesh.position, inMyFace = Math.hypot(at.x - x, at.z - z) < 0.6 && Math.abs(y - at.y - 1) < 1.6;      // (from inside it, the line would paint the whole screen)
-    const side = sideLine(id, p), away = side === 'ally' && mesh.visible && Math.hypot(at.x - x, at.z - z) < 0.9 && Math.abs(y - at.y - 1) < 1.6;      // a teammate walking through you does not cover what you look at
+    const side = sideLine(id, p), away = (side === 'ally' || KILLER_VIEW.active) && mesh.visible && Math.hypot(at.x - x, at.z - z) < 0.9 && Math.abs(y - at.y - 1) < 1.6;      // a teammate walking through you does not cover what you look at, nor anybody what the one who got you sees
     if (away !== !!mesh._away) { mesh._away = away && mesh.children.filter(c => c.visible); (away ? mesh._away : mesh._drawn).forEach(c => { c.visible = !away; }); mesh._drawn = mesh._away; }
     setMeshTeamArrow(mesh, shouldShowTeamArrow(id, p)); PVP_PEOPLE.outline(mesh, inMyFace || away ? null : side);
   }
