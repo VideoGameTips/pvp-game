@@ -90,8 +90,7 @@ function updateLastStand(dt) {
   if (waveOver || (L.toSpawn === 0 && now - L.waveStartedAt > LS_MAX_MS)) {
     L.phase = 'break'; L.nextWaveAt = now + (waveOver ? LS_BREAK_MS : 800);
     if (waveOver) {
-      const me = players[myId];
-      if (me && me.hp > 0 && !isDead) { const to = Math.min(matchMaxHp(), me.hp + LS_HEAL); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to); }
+      healMe(LS_HEAL);
       lsRevive();
       if (!isDead) { try { resetCombatResources(); } catch (e) {} }                        // a full magazine, and the pockets filled
       showAnnouncement(`WAVE ${L.wave} CLEARED`, `+${LS_HEAL} HP · full ammo · teammates back on their feet`, '#aaffaa', 2200);

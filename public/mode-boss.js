@@ -495,9 +495,7 @@ function bossPhaseUp(B, phase) {
   try { B.def.onPhase(B, phase); } catch (e) {}
   const me = players[myId];
   if (me && !isDead) {
-    if (B.def.healOnPhase !== false) {
-      const to = Math.min(matchMaxHp(), me.hp + 100); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to);
-    }
+    if (B.def.healOnPhase !== false) healMe(100);
     try { if (B.def.refillAmmo) B.def.refillAmmo(); else resetCombatResources(); } catch (e) {}
   }
   B.nextAt = Date.now() + 2200; B.atk = null; B.nextShield = Date.now() + 3500;

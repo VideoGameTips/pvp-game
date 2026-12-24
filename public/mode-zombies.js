@@ -115,18 +115,17 @@ function zombieStart() {
 function towerSpawnPoint(minFar = 16) {
   const T = match.zombie.tower, fl = T.floor, g = towerGrid(fl), fy = towerFloorTop(fl);
   if (!g) return { x: 0, z: 0 };
-  const at = (x, z) => Math.floor((z - g.z0) / g.cell) * g.W + Math.floor((x - g.x0) / g.cell);
-  _botNavFill(g, at(camera.position.x, camera.position.z));
+  _botNavFill(g, navCell(g, camera.position.x, camera.position.z));
   let best = null, bestScore = -1;
   for (let i = 0; i < 80; i++) {
-    const x = g.x0 + (Math.random() * g.W | 0) + 0.5, z = g.z0 + (Math.random() * g.H | 0) + 0.5, k = at(x, z);
+    const x = g.x0 + (Math.random() * g.W | 0) + 0.5, z = g.z0 + (Math.random() * g.H | 0) + 0.5, k = navCell(g, x, z);
     if (g.blocked[k] || g.dist[k] < 0) continue;
     const d = Math.hypot(x - camera.position.x, z - camera.position.z);
     if (d < minFar) continue;
     const score = 1 / (1 + Math.abs(d - 26)) + Math.random() * 0.15;                 // somewhere around 26 m is about right
     if (score > bestScore) { bestScore = score; best = { x, z }; }
   }
-  if (!best) { for (let k = 0; k < g.W * g.H; k++) if (!g.blocked[k] && g.dist[k] > 12) { best = { x: g.x0 + (k % g.W) + 0.5, z: g.z0 + Math.floor(k / g.W) + 0.5 }; break; } }
+  if (!best) { const k = g.dist.findIndex((d, k) => !g.blocked[k] && d > 12); if (k >= 0) best = navSpot(g, k); }
   return { ...(best || { x: 0, z: 0 }), y: fy };
 }
 // ══════════════════════════════════════════════════════════════════════════
@@ -375,32 +374,19 @@ function towerNavPoint(bot, tx, tz) {
   const nowMs = performance.now();
   if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = hasLineOfSight(bot.x, bot.z, tx, tz, (bot.y || 0) + 0.5); }
   if (bot._los) return null;
-  const at = (x, z) => { const i = Math.floor((x - g.x0) / g.cell), j = Math.floor((z - g.z0) / g.cell); return (i < 0 || j < 0 || i >= g.W || j >= g.H) ? -1 : j * g.W + i; };
-  const goal = at(tx, tz), here = at(bot.x, bot.z);
+  const goal = navCell(g, tx, tz), here = navCell(g, bot.x, bot.z);
   if (goal < 0 || here < 0) return null;
-  if (g.goal !== goal || !g.dist || nowMs - g.goalAt > 450) _botNavFill(g, goal);
-  const dist = g.dist, W = g.W;
-  const cellXZ = (k) => ({ x: g.x0 + ((k % W) + 0.5) * g.cell, z: g.z0 + (Math.floor(k / W) + 0.5) * g.cell });
+  if (g.goal !== goal || !g.dist) _botNavFill(g, goal);      // (the walls of a floor never move)
+  const dist = g.dist;
+  if (dist[here] < 0) { const free = navFree(g, here, 3, k => dist[k] >= 0); return free < 0 ? null : navSpot(g, free); }      // pressed against a wall (the margin shuts the cells beside it)
   let cur = here;
-  if (dist[cur] < 0) {                                   // pressed against a wall (the margin shuts the cells beside it): to the nearest open cell
-    let found = -1, fd = 1e9; const i0 = here % W, j0 = Math.floor(here / W);
-    for (let r = 1; r <= 3 && found < 0; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-      const x = i0 + di, y = j0 + dj; if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-      const m = y * W + x; if (dist[m] < 0) continue; const d = di * di + dj * dj; if (d < fd) { fd = d; found = m; }
-    }
-    return found < 0 ? null : cellXZ(found);
+  for (let step = 0; step < 3; step++) {                 // down the numbers, a few cells at a time
+    let best = cur;
+    navNext(g, cur, m => { if (dist[m] >= 0 && dist[m] < dist[best]) best = m; });
+    if (best === cur) break;
+    cur = best;
   }
-  for (let step = 0; step < 3; step++) {                 // down the gradient, a few cells at a time
-    let best = cur, bd = dist[cur]; const i = cur % W, j = Math.floor(cur / W);
-    for (const [di, dj] of _NAV_STEPS) {
-      const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-      const m = y * W + x; if (dist[m] < 0 || dist[m] >= bd) continue;
-      if (di && dj && (g.blocked[j * W + x] || g.blocked[y * W + i])) continue;
-      bd = dist[m]; best = m;
-    }
-    if (best === cur) break; cur = best;
-  }
-  return cur === here ? null : cellXZ(cur);
+  return cur === here ? null : navSpot(g, cur);
 }
 
 // The wave director: counts down to a wave, trickles its zombies in (never more than ZOMBIE_CAP at once), and when the last
@@ -435,8 +421,7 @@ function updateZombieMode(dt) {
   if (waveOver || (Z.toSpawn === 0 && now - Z.waveStartedAt > ZOMBIE_WAVE_MAX_MS)) {
     Z.phase = 'break'; Z.nextWaveAt = now + (waveOver ? ZOMBIE_BREAK_MS : 800);
     if (waveOver) {
-      const me = players[myId];
-      if (me && me.hp > 0) { const to = Math.min(matchMaxHp(), me.hp + ZOMBIE_HEAL); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to); }
+      healMe(ZOMBIE_HEAL);
       showAnnouncement(`WAVE ${Z.wave} CLEARED`, `+${ZOMBIE_HEAL} HP · next wave coming`, '#aaffaa', 1800);
     }
   }
@@ -487,8 +472,8 @@ function towerLadderBlocked() {
   playSoundEvent('hitmarker', { volume: 0.5, minGap: 0, tier: 'white' });
 }
 function towerFloorCleared() {
-  const T = match.zombie.tower, me = players[myId];
-  if (me && me.hp > 0) { const to = Math.min(matchMaxHp(), me.hp + ZOMBIE_HEAL); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to); }
+  const T = match.zombie.tower;
+  healMe(ZOMBIE_HEAL);
   showAnnouncement(T.floor === 0 ? 'LOBBY CLEAR' : `FLOOR ${T.floor} CLEAR`, `+${ZOMBIE_HEAL} HP · the ladder is open`, '#aaffaa', 2200);
   playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'blue' });
 }
