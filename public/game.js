@@ -36295,16 +36295,7 @@ document.addEventListener('keydown', e => {
     // 🎲 Dice Duel / Weapon Roulette: 1 and 2 are the two things the dice gave you; 3 and 4 are nothing.
     if (rngKit()) { if (e.code === 'Digit1') rngSwitchHand(0); else if (e.code === 'Digit2') rngSwitchHand(1); return; }
     if (!loadoutReady()) return;
-    if ((selectedModeConfig?.fixedKit || match?.cfg?.fixedKit) === 'obby_doublejump') {
-      activeSlot = 'melee';
-      equipActiveSlot();
-      return;
-    }
-    if (e.code==='Digit1') activeSlot = 'primary';
-    if (e.code==='Digit2' && !fixedKitModeActive()) activeSlot = 'secondary';
-    if (e.code==='Digit3' && !fixedKitModeActive()) activeSlot = 'melee';
-    if (e.code==='Digit4') activeSlot = 'support';
-    equipActiveSlot();
+    takeSlot(HELD_SLOTS[e.code.slice(-1) - 1]);
   }
 });
 document.addEventListener('keyup', e => {
@@ -37740,8 +37731,7 @@ let _quickMeleeStart  = 0;
 
 function quickMelee() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
-  if (fixedKitModeActive()) return;
-  if (rngKit()) return;   // 🎲 there is no melee but the one the dice gave you
+  if (!slotOpen('melee')) return;
   if (isDead || !gameStarted || activeSlot === 'melee' || _quickMeleeReturn) return;
   const m = equippedMeleeItem();
   if (!m) return;
@@ -37800,10 +37790,7 @@ function updateQuickMelee() {
 }
 
 function equipActiveSlot() {
-  if (window.PVP_BACKROOMS?.active && window.PVP_BACKROOMS.state) {
-    activeSlot = 'melee';
-    selectedMeleeIdx = MELEE_ITEMS.findIndex(i => i.id === 'fists');
-  }
+  holdOnlyWhatFits();     // (mode-rules.js: some modes say what you hold)
   // 🎲 Dice Duel / Weapon Roulette: what is in your hands is whatever the kit says, whoever called this.
   const _kit = rngKit();
   const _kitHeld = _kit ? rngApplyKit(_kit) : true;   // 🎲 the kit decides what is in your hands (false: nothing)
@@ -55407,8 +55394,8 @@ function updateWeaponHUD() {
   if (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
     document.getElementById('ammo-gun').textContent = displayMeleeName(MELEE_ITEMS[selectedMeleeIdx]);
     const _shieldItem = MELEE_ITEMS[selectedMeleeIdx];
-    document.getElementById('ammo-count').textContent = _shieldItem.shield ? riotShieldHp : 'MELEE';
-    document.getElementById('ammo-reserve').textContent = _shieldItem.shield ? 'SHIELD HP' : 'RANGE';
+    document.getElementById('ammo-count').textContent = _shieldItem.shield ? riotShieldHp : '';
+    document.getElementById('ammo-reserve').textContent = _shieldItem.shield ? 'SHIELD HP' : '';
     return;
   }
   if (activeSlot === 'support' && selectedSupportIdx !== null && selectedSupportIdx >= 0) {
@@ -56234,8 +56221,7 @@ function updateWeaponSelector() {
   const uSlot = document.getElementById('ws-support');
   // 🎲 Dice Duel / Weapon Roulette: two slots, whatever the dice gave you; the melee and utility slots are gone.
   const kit = rngKit();
-  if (mSlot) mSlot.style.display = kit ? 'none' : '';
-  if (uSlot) uSlot.style.display = kit ? 'none' : '';
+  [pSlot, sSlot, mSlot, uSlot].forEach((el, i) => { if (el) el.style.display = slotOpen(HELD_SLOTS[i]) ? '' : 'none'; });
   if (kit) {
     [pSlot, sSlot].forEach((slot, i) => {
       if (!slot) return;
@@ -58953,20 +58939,6 @@ function updateMeleeSwing(dt) {
 // ── 🎮 Arcade mode helpers ──────────────────────────────────────────────
 
 // Override a player's primary weapon (used by sniper-only, gun-game, etc.)
-function forcePlayerWeapon(weaponId, slot = 'primary') {
-  const idx = WEAPONS.findIndex(w => w.id === weaponId);
-  if (idx < 0) return;
-  if (slot === 'primary') selectedPrimaryIdx = idx;
-  else selectedSecondaryIdx = idx;
-  const w = WEAPONS[idx];
-  weaponAmmo[idx] = { ammo: w.mag, reserve: w.reserve };
-  activeSlot = slot;
-  currentWeaponIdx = idx; currentWeapon = w;
-  weaponModels.forEach(m => m.visible = false);
-  if (weaponModels[idx]) weaponModels[idx].visible = true;
-  updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
-}
-
 // ══════════════════════════════════════════════════════════════════════════
 // 🎲 DICE DUEL — you and a bot each carry a d20, and you roll it DURING the round for your weapon (it used to be
 // a screen before each round). The die picks the TIER (1 is a junk-drawer F, 20 is an SS), then a weapon from it.
@@ -59074,9 +59046,10 @@ function diceBotWantsReroll(own, opp, used) {
 }
 
 MODE_RULES.dice = {
+  dealt: true,
   back: () => ({ text: 'A new round is about to start' }),
+  init() { match.dice = { goal: DICE_GOAL, round: 0, score: { me: 0, bot: 0 }, phase: 'idle', kit: rngNewKit() }; },
   start() {
-    match.dice = { goal: DICE_GOAL, round: 0, score: { me: 0, bot: 0 }, phase: 'idle', kit: rngNewKit() };
     for (const b of gameBots) b.team = 'enemy';
     diceStartRound();
   },
@@ -59393,14 +59366,14 @@ window.addEventListener('keydown', e => {
 }, true);
 
 MODE_RULES.roulette = { ...PARTY,
+  dealt: true,
+  init() { match.roulette = { kit: rngNewKit(), id: null }; },
   start() {
     for (const b of gameBots) b.team = 'enemy';
-    match.roulette = { kit: rngNewKit(), id: null };
     match.rouletteNext = Date.now() + ROULETTE_MS;
     showAnnouncement('WEAPON ROULETTE', `Something new for everyone every ${ROULETTE_MS / 1000} s · most kills wins`, '#66ddff', 3000);
     rouletteShuffle();
   },
-  clean: () => rngRestore(match.roulette),
   tick() { if (match.roundActive && !isDead && Date.now() >= match.rouletteNext) { match.rouletteNext = Date.now() + ROULETTE_MS; rouletteShuffle(); } },
   bar: () => [`KILLS: ${match.ffaKills[myId] || 0}`, `NEW GUNS IN ${Math.max(0, Math.ceil(((match.rouletteNext || Date.now() + ROULETTE_MS) - Date.now()) / 1000))}s`, matchClock()],
 };
@@ -59420,8 +59393,7 @@ function rouletteShuffle() {
   }
   const r = Math.random(), kind = r < 0.7 ? 'gun' : r < 0.85 ? 'melee' : 'util';
   let list = pool(kind);
-  const R = match.roulette || (match.roulette = { kit: rngNewKit(), id: null });
-  if (!R.kit) R.kit = rngNewKit();
+  const R = match.roulette;
   if (list.length > 1) list = list.filter(id => id !== R.id);
   const mine = pick(list);
   R.id = mine;
@@ -59469,6 +59441,7 @@ function initMatch() {
   window.PVP_SUSHI?.matchStart(match);
   _barSaid = {}; _diedAt.clear();
   modeRules().init?.();
+  takeModeKit();
 }
 
 // ── Pre-round 5-second countdown, then fires callback ─────────────────────
@@ -61287,7 +61260,7 @@ function endMatch(winner, reason, hostMvp) {
   // Say what PLAY AGAIN will replay, so nobody has to guess.
   const modeId = currentModeId();
   document.getElementById('play-again-sub').textContent = modeId
-    ? modeCardLabel(modeId) + (SELF_KIT_MODES.includes(modeId) ? '' : ' · same loadout')
+    ? modeCardLabel(modeId) + (SELF_KIT_MODES.includes(modeId) || rules.dealt || rules.holds ? '' : ' · same loadout')
     : '';
   hideDeathCard();
   document.getElementById('waiting-screen').style.display = 'none';
@@ -62033,7 +62006,12 @@ const towerFloorName = fl => fl === 0 ? 'LOBBY' : fl === TOWER_FLOORS - 1 ? 'ROO
 MODE_RULES.zombie = {
   botBack: () => false,
   back: () => ({ text: 'The zombies got you' }),
-  init: () => zombieDarken(true),      // dark from the first moment, countdown included
+  dealt: true,
+  init() {      // dark, and with nothing but your fists, from the first moment on
+    zombieDarken(true);
+    match.roulette = { kit: rngNewKit(), id: null };      // (the two-slot kit of the dice)
+    rngRollIn('m:fists', match.roulette.kit, null, 0);
+  },
   start: () => zombieStart(),
   kill: (id, killer) => zombieOnKill(id, killer),
   tick(dt) { if (match.roundActive) updateZombieMode(dt); },
@@ -62108,14 +62086,11 @@ function zombieDropRoll(avoidId, gunsOnly) {
   return { tier, weaponId: ids[Math.floor(Math.random() * ids.length)] };
 }
 function zombieStart() {
-  const holder = { kit: rngNewKit(), id: null };
-  match.roulette = holder;                                   // (see above: the shared two-slot kit)
   const bestKey = activeMapName === ZOMBIE_TOWER_MAP ? 'pvp_zombie_tower_best' : 'pvp_zombie_best';
   const best = parseInt((() => { try { return localStorage.getItem(bestKey) || '0'; } catch (e) { return '0'; } })(), 10) || 0;
   const tower = activeMapName === ZOMBIE_TOWER_MAP ? { floor: 0, cand: 0, candT: 0, packs: {}, hordeStarted: false, hordeLeft: 0, hordeNext: 0, radioDropped: false, topFloor: 0 } : null;
   match.zombie = { wave: 0, kills: 0, toSpawn: 0, nextWaveAt: Infinity, waveStartedAt: 0, nextSpawnAt: 0, phase: 'story',
-                   sinceDrop: 0, best, bestKey, n: 0, holder, story: null, storyLock: false, tower, outro: null };
-  rngRollIn('m:fists', holder.kit, null, 0);                  // you begin with your fists
+                   sinceDrop: 0, best, bestKey, n: 0, holder: match.roulette, story: null, storyLock: false, tower, outro: null };
   for (const b of gameBots) b.team = 'enemy';
   zombieStoryStart();                                         // the story first; the waves begin when it is over
 }
@@ -67822,8 +67797,7 @@ document.getElementById('btn-reload-mobile').addEventListener('touchstart', e =>
     e.stopPropagation(); e.preventDefault();
     if (!gameStarted || !loadoutReady()) return;
     if (rngKit()) { if (slotIdx < 2) rngSwitchHand(slotIdx); return; }   // 🎲 the two things the dice gave you
-    activeSlot = ['primary','secondary','melee','support'][slotIdx];
-    equipActiveSlot();
+    takeSlot(HELD_SLOTS[slotIdx]);
   };
   el.addEventListener('click', handler);
   el.addEventListener('touchstart', handler, { passive: false });
