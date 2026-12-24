@@ -534,7 +534,7 @@
     body.touch-ui :is(#msg-feed > :nth-child(n+3), #killfeed > :nth-child(n+3)) { display: none; }
     body.lobby-unarmed.touch-ui #msg-feed { top: 96px; }
     body.touch-ui #match-announce    { top: 236px; } body.touch-ui #frontline-hud { top: 94px; left: calc(50% - 8px); }
-    body.touch-ui:has(#frontline-hud[style*=flex]) #killfeed { top: 138px; } body.touch-ui:has(#frontline-hud[style*=flex]) #msg-feed { top: 204px; }
+    body.touch-ui:has(#frontline-hud[style*=block]) #killfeed { top: 138px; } body.touch-ui:has(#frontline-hud[style*=block]) #msg-feed { top: 204px; }
     /* Narrow phones (Galaxy S9+ class, 320px): the same layout, one size down. */
     @media (max-width: 350px) {
       body.touch-ui #btn-fire          { right: 10px;  bottom: 16px;  width: 84px; height: 84px; }
@@ -561,7 +561,7 @@
 
       body.touch-ui #msg-feed        { top: 124px; }
       body.touch-ui #spawn-shield    { bottom: 80px; left: 146px; }   /* beside the health bar: the feed owns the upper left */
-      body.touch-ui #match-announce  { top: 46px; } body.touch-ui #frontline-hud { top: 46px; left: 50%; } body.touch-ui:has(#frontline-hud[style*=flex]) #killfeed { top: 56px; } body.touch-ui:has(#frontline-hud[style*=flex]) #msg-feed { top: 124px; }
+      body.touch-ui #match-announce  { top: 46px; } body.touch-ui #frontline-hud { top: 46px; left: 50%; } body.touch-ui:has(#frontline-hud[style*=block]) #killfeed { top: 56px; } body.touch-ui:has(#frontline-hud[style*=block]) #msg-feed { top: 124px; }
       body.touch-ui #lobby-prompt    { bottom: 70px; }
     }
 
@@ -630,9 +630,6 @@
 
 
 
-    /* ── Frontlines HUD ── */
-    #frontline-hud { display: none; position: absolute; top: 60px; left: 50%; z-index: 49; transform: translateX(-50%); gap: 4px; padding: 6px 8px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); pointer-events: none; }
-    .frontline-sector { box-sizing: border-box; display: grid; place-items: center; width: 56px; height: 22px; border: 1px solid #fff6; border-radius: 5px; color: #fff; font-size: 13px; transition: background 0.3s; }
   </style>
   <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
   <link rel="stylesheet" href="screens.css">   <!-- choosing a mode, the ready kits, the hints of the first matches -->
@@ -836,18 +833,12 @@
     </div>
 
     <!-- Frontlines sector HUD (shown below match-hud) -->
-    <div id="frontline-hud">
-      <i class="frontline-sector"></i><i class="frontline-sector"></i><i class="frontline-sector"></i><i class="frontline-sector"></i><i class="frontline-sector"></i>
-    </div>
     <div id="frontline-hud"></div>
 
     <!-- Shooting Range HUD -->
     <button type="button" id="range-hud" class="hud-btn" onclick="rangeOpenPanel()"><kbd>P</kbd><span id="range-text" data-no-i18n></span></button>
 
     <div id="spawn-shield"><div class="hud-say"><i data-ico="shield"></i><span>SPAWN SHIELD</span></div></div>
-    <!-- Last Stand coins display -->
-
-    <div id="spawn-shield">🛡 SPAWN SHIELD</div>
   </div>
 
   <!-- Round/match announcement (big moments only — see #msg-feed for the rest) -->
