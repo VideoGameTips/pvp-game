@@ -66323,16 +66323,8 @@ function onEntityDied(targetId, killerId) {
 }
 
 // ── Frontlines mode ───────────────────────────────────────────────────────
-// 5 sectors along Z: [-40,-24], [-24,-8], [-8,+8], [+8,+24], [+24,+40]
 // frontlineState.z tracks the current battle-line position (-38…+38).
 // Ally kills push it negative (toward enemy base); enemy kills push it positive.
-const FL_SECTORS = [
-  { minZ: -40, maxZ: -24 },
-  { minZ: -24, maxZ:  -8 },
-  { minZ:  -8, maxZ:   8 },
-  { minZ:   8, maxZ:  24 },
-  { minZ:  24, maxZ:  40 },
-];
 const FL_WIN  = -36;  // ally wins when frontlineZ <= this
 const FL_LOSE =  36;  // enemy wins when frontlineZ >= this
 const FL_PUSH =  2.5; // units per kill
@@ -66345,46 +66337,18 @@ MODE_RULES.frontlines = {
   start() { showAnnouncement('FRONTLINES', 'Push the battle line to their base!', '#4cff4c', 2800); },
   kill: (id, killer) => onFrontlinesKill(id, killer),
   clean() { document.getElementById('frontline-hud').style.display = 'none'; },
-  bar() {
-    const them = Math.round((frontlineState.z + 38) / 76 * 5), cells = n => '█'.repeat(n) + '░'.repeat(5 - n);
-    return ['ALLY ◀', cells(5 - them) + '|' + [...cells(them)].reverse().join(''), '▶ ENEMY'];
-  },
+  bar: () => [`ALLY ${flOurs()}%`, modeName(), `${100 - flOurs()}% ENEMY`],
   score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
 };
 
 function initFrontlines() {
   frontlineState = { z: 0 };
-  const hud = document.getElementById('frontline-hud');
-  if (hud) hud.style.display = 'flex';
+  document.getElementById('frontline-hud').style.display = 'block';
   updateFrontlineHUD();
 }
 
-function updateFrontlineHUD() {
-  const hud = document.getElementById('frontline-hud');
-  if (!hud || !frontlineState) return;
-  const sectors = hud.querySelectorAll('.frontline-sector');
-  FL_SECTORS.forEach((s, i) => {
-    const el = sectors[i];
-    if (!el) return;
-    if (frontlineState.z <= s.minZ) {
-      // Fully ally-owned
-      el.style.background = 'rgba(0,180,80,0.55)';
-      el.style.borderColor = '#00cc55';
-      el.textContent = '';
-    } else if (frontlineState.z >= s.maxZ) {
-      // Fully enemy-owned
-      el.style.background = 'rgba(200,40,40,0.55)';
-      el.style.borderColor = '#cc3333';
-      el.textContent = '';
-    } else {
-      // Contested sector — show the frontline here
-      const pct = ((frontlineState.z - s.minZ) / (s.maxZ - s.minZ) * 100).toFixed(0);
-      el.style.background = `linear-gradient(to left, rgba(0,180,80,0.55) ${100-pct}%, rgba(200,40,40,0.55) ${100-pct}%)`;
-      el.style.borderColor = '#ffffff';
-      el.textContent = '⚔';
-    }
-  });
-}
+const flOurs = () => Math.max(0, Math.min(100, Math.round((FL_LOSE - frontlineState.z) / (FL_LOSE - FL_WIN) * 100)));      // how much of the ground is ours, in %: 100 wins
+function updateFrontlineHUD() { document.getElementById('frontline-hud').style.setProperty('--ours', flOurs() + '%'); }
 
 function onFrontlinesKill(targetId) {
   const F = frontlineState; if (!F || F.done) return;
@@ -67094,7 +67058,6 @@ MODE_RULES.dday = {
   clean() {
     for (const g of ddayGrenades) scene.remove(g.mesh);
     ddayGrenades.length = 0;
-    document.getElementById('dday-hud').style.display = 'none';
   },
   bar() {
     const D = ddayState, left = ddayTroopsUp(), coming = DDAY_WAVES.slice(D.wavesSent).reduce((a, n) => a + n, 0);
@@ -67107,7 +67070,6 @@ function initDDay() {
   ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0 };
   activateMap('battlefield');
   for (const bot of gameBots) if (bot.team === 'ally') { bot.state = 'turret'; bot.weaponId = 'mg42'; }
-  document.getElementById('dday-hud').style.display = 'flex';
   updateMatchHUD();
 }
 

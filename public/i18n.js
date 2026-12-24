@@ -1314,7 +1314,7 @@
     'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
     // ── p08 ── a match: your own death, the words at the top, how each mode begins and ends
     'You lost the connection · no reward this time': '网断了，这局不算 · 没有奖励',
-    'NO BAIT LEFT': '没有诱饵了', 'You get them back when you respawn': '复活以后会补满', 'BAIT SET': '诱饵放好了', 'fake gunfire': '假枪声', 'fake footsteps': '假脚步声',
+    'ALLY {n}%': '我方 {n}%', '{n}% ENEMY': '{n}% 敌方', 'NO BAIT LEFT': '没有诱饵了', 'You get them back when you respawn': '复活以后会补满', 'BAIT SET': '诱饵放好了', 'fake gunfire': '假枪声', 'fake footsteps': '假脚步声',
     'RADIATION': '辐射', 'ENDLESS': '用不完', 'SHIELD HP': '盾牌的血', 'HEALING': '回血中', 'RECHARGING': '充能中', 'REUSABLE': '可以再用', 'READY TO USE': '可以用', 'EMPTY': '空了',
     'ROLLING…': '掷骰子……', 'EMPTY HANDS · ROLL THE DICE': '空着手 · 掷骰子拿武器', 'TAP THE DIE': '点骰子', '{t} TIER': '{t} 级', 'BOT: no gun yet': '机器人：还没有枪', 'BOT: rolling…': '机器人：掷骰子……', 'BOT: {gun}': '机器人：{gun}',
     'First to {n} · roll the dice (G) for a weapon, and again for a second one': '先赢 {n} 局 · 按 G 掷骰子拿武器，再掷一次拿第二把',

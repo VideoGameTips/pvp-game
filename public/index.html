@@ -702,50 +702,6 @@
     body.killcam-on #hud, body.killcam-on #mobile-controls, body.killcam-on #msg-feed,
     body.killcam-on #match-announce, body.killcam-on #match-hud, body.killcam-on #floating-settings-btn,
     body.killcam-on .bot-speech { visibility: hidden; }
-
-
-
-    /* ── Frontlines HUD ── */
-    #frontline-hud {
-      display: none; position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
-      background: rgba(0,0,0,0.7); border: 1px solid #555; border-radius: 6px;
-      padding: 5px 10px; align-items: center; gap: 3px;
-      font-family: 'Courier New', monospace; z-index: 49;
-      pointer-events: none;
-    }
-    .frontline-sector {
-      width: 56px; height: 26px; border-radius: 4px; border: 1px solid #666;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 9px; letter-spacing: 1px; font-weight: bold; color: #fff;
-      transition: background 0.3s;
-    }
-    .frontline-sector.ally   { background: rgba(76,255,76,0.35); border-color: #4cff4c; color: #4cff4c; }
-    .frontline-sector.enemy  { background: rgba(255,85,85,0.35); border-color: #ff5555; color: #ff5555; }
-    .frontline-sector.contested { animation: frontPulse 0.7s ease-in-out infinite alternate; border-color: #ffd700; color: #ffd700; }
-    @keyframes frontPulse {
-      from { background: rgba(255,215,0,0.15); }
-      to   { background: rgba(255,215,0,0.40); }
-    }
-    #frontline-progress {
-      margin-left: 8px; font-size: 13px; color: #c3c8d0; white-space: nowrap;
-    }
-
-    /* ── Last Stand HUD ── */
-    #ls-coins {
-      display: none; position: absolute; top: 20px; left: 20px;
-      background: rgba(0,0,0,0.7); border: 1px solid #f0c040; border-radius: 6px;
-      padding: 5px 14px; font-family: 'Courier New', monospace; font-size: 15px;
-      font-weight: bold; color: #ffd700; letter-spacing: 2px; z-index: 55;
-      pointer-events: none;
-    }
-
-    /* ── D-Day HUD ── */
-    #dday-hud { display: none; }
-    @keyframes waveFlash {
-      0% { color: #ff2222; text-shadow: 0 0 18px #ff2222; }
-      50% { color: #ff9944; text-shadow: none; }
-      100% { color: #ff2222; text-shadow: 0 0 18px #ff2222; }
-    }
   </style>
   <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
   <link rel="stylesheet" href="battle-simulator.css">
@@ -950,35 +906,15 @@
     </div>
 
     <!-- Frontlines sector HUD (shown below match-hud) -->
-    <div id="frontline-hud">
-      <div class="frontline-sector" id="fl-sector-0">ENEMY<br>BASE</div>
-      <div class="frontline-sector" id="fl-sector-1">SECTOR 2</div>
-      <div class="frontline-sector" id="fl-sector-2">MID</div>
-      <div class="frontline-sector" id="fl-sector-3">SECTOR 4</div>
-      <div class="frontline-sector" id="fl-sector-4">ALLY<br>BASE</div>
-      <div id="frontline-progress">z=0</div>
-    </div>
-
-    <!-- D-Day wave HUD -->
-    <div id="dday-hud" style="display:none; position:absolute; top:58px; left:50%; transform:translateX(-50%);
-      background:rgba(0,0,0,0.72); border:1px solid #884422; border-radius:6px;
-      padding:5px 16px; align-items:center; gap:16px;
-      font-family:'Courier New',monospace; color:#ff9944; z-index:49; pointer-events:none;">
-      <span id="dday-wave-label" style="font-size:13px; font-weight:bold; letter-spacing:2px;">WAVE 0/3</span>
-      <span id="dday-enemies-label" style="font-size:13px; color:#ffcc88; letter-spacing:1px;">0 ENEMIES</span>
-      <span id="dday-phase-label" style="font-size:13px; color:#ff7722; letter-spacing:2px; text-transform:uppercase;">PREPARE</span>
-    </div>
+    <div id="frontline-hud"></div>
 
     <!-- Shooting Range HUD -->
     <button type="button" id="range-hud" class="hud-btn" onclick="rangeOpenPanel()"><kbd>P</kbd><span id="range-text" data-no-i18n></span></button>
 
     <!-- Last Stand coins display -->
-    <div id="ls-coins">COINS: 0</div>
 
     <div id="spawn-shield">🛡 SPAWN SHIELD</div>
   </div>
-
-  <!-- Last Stand shop overlay -->
 
   <!-- Round/match announcement (big moments only — see #msg-feed for the rest) -->
   <div id="match-announce">
