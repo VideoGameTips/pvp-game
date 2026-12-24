@@ -453,3 +453,25 @@ function photoKit({ scale, perMetre, z, y, ahead = -1 }) {
   const knob = (mat, px, py, r, face = 0.0178, thick = 0.0030, sides = [-1, 1]) => { for (const s of sides) bits.disc(mat, r, thick, s * face, Y(py), Z(px)); };
   return { ...kit, bits, k: scale, Z, Y, at, bar, tube, pipe, shaped, knob };
 }
+
+// ── ⏱ Guns that move by themselves ──────────────────────────────────────────
+const gpClamp = u => Math.max(0, Math.min(1, u)), gpEase = u => u * u * (3 - 2 * u);
+const gpSpan = (from, to, t) => gpEase(gpClamp((t - from) / (to - from)));                       // 0 before `from`, 1 after `to`, and a soft start and stop between
+const gpHold = (t, up, down) => t < up ? gpEase(t / up) : t < down ? 1 : 1 - gpEase((t - down) / (1 - down));   // up, stay, and back down by the end
+// What is happening to the gun this frame. Make one clock a gun, and read it once in every g._tick:
+//   const clock = gunClock(g);   …   const { t0, inspecting, reloading, fired, shot, aim } = clock.read(dt);
+//   t0: how far the reload or the look has come (0..1; -1 when there is none)   fired: the flash is showing   shot: it has just begun to   aim: 0 at the hip .. 1 down the sights
+function gunClock(g, aimSpeed = 10) {
+  let was = false, aim = 0;
+  return { read(dt) {
+    const fired = !!(g._flash && g._flash.visible), shot = fired && !was; was = fired;
+    aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * aimSpeed);
+    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1, busy = t0 >= 0 && t0 < 1;
+    return { t0, inspecting: busy && !!g._inspectMode, reloading: busy && !g._inspectMode, fired, shot, aim };
+  } };
+}
+// For a gun that stays in its last pose until the game says the reload is over: `t` stops at 1. The two times are used when the game gives none.
+function gunBusy(g, lookMs, reloadMs) {
+  const inspecting = !!(g._inspectMode && g._reloadStart), reloading = !!(g._reloadStart && !g._inspectMode);
+  return { inspecting, reloading, t: g._reloadStart ? gpClamp((Date.now() - g._reloadStart) / (g._reloadDur || (inspecting ? lookMs : reloadMs))) : 0 };
+}

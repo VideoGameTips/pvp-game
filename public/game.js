@@ -17672,7 +17672,6 @@ function buildShatterpoint() {
     g.add(s); shells.push(s);
   }
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.176); _hackFlash(flash, 0x6ac4ff); g.add(flash);
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const OUT = new THREE.Vector3(-0.085, 0.020, 0.020), CYL = new THREE.Vector3(0, 0.030, -0.010), ORBIT_C = new THREE.Vector3(0, 0.020, 0.006);
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   let aim = 0, kick = 0, was = false, spinA = 0, spinTarget = 0, locked = 0, clicked = false;
@@ -17698,7 +17697,7 @@ function buildShatterpoint() {
     });
     barrel.position.z -= kick * 0.022; muzzle.position.z -= kick * 0.022; sight.position.z -= kick * 0.012;
     if (inspecting) {                                                               // the whole gun comes apart and orbits, then snaps back
-      const f = t0 < 0.12 ? ease(t0 / 0.12) : t0 < 0.8 ? 1 : 1 - ease((t0 - 0.8) / 0.2);
+      const f = gpHold(t0, 0.12, 0.8);
       parts.forEach((q, i) => {
         const a = i / parts.length * Math.PI * 2 + t0 * 11, r = 0.060 + (i % 3) * 0.014, tilt = 0.5 + (i % 4) * 0.25;
         tmp.set(Math.cos(a) * r, Math.sin(a) * r * Math.sin(tilt), Math.sin(a) * r * Math.cos(tilt)).add(ORBIT_C).sub(q.c);
@@ -17708,11 +17707,11 @@ function buildShatterpoint() {
     // reload: the cylinder floats out, six cartridges orbit it, then they all slide home together
     shells.forEach(s => s.visible = false);
     if (reloading) {
-      const u = t0, out = u < 0.18 ? ease(u / 0.18) : u < 0.84 ? 1 : 1 - ease((u - 0.84) / 0.16);
+      const u = t0, out = gpHold(u, 0.18, 0.84);
       tmp.copy(OUT).multiplyScalar(out); cyl.position.add(tmp);
       cyl.rotation.y = 0.5 * out;
       if (u > 0.16 && u < 0.86) {
-        const orbit = clamp01((u - 0.16) / 0.1), slide = ease(clamp01((u - 0.62) / 0.22));
+        const orbit = gpClamp((u - 0.16) / 0.1), slide = gpEase(gpClamp((u - 0.62) / 0.22));
         tmp2.copy(CYL).add(cyl.position);                                           // where the cylinder is now
         shells.forEach((s, i) => {
           const a = i / 6 * Math.PI * 2 + u * 14, rOrbit = 0.040, rCh = 0.0135;
@@ -17721,7 +17720,7 @@ function buildShatterpoint() {
           s.rotation.set(0, 0, 0); s.scale.setScalar(orbit); s.visible = true;
         });
       }
-      if (u >= 0.84 && !clicked) { clicked = true; try { playEquipSound('snapin'); } catch (e) {} }
+      if (u >= 0.84 && !clicked) { clicked = true; playEquipSound('snapin'); }
     } else clicked = false;
     halo.scale.setScalar(1 + 0.2 * Math.sin(now * 9) + kick * 0.6 + (inspecting || reloading ? 0.3 : 0));
     // beams: from every piece to the core; brighter the further apart they are
@@ -17799,7 +17798,6 @@ function buildOverclockedPistol() {
   plate(0.030, 0.030, 0.005, 0, 0.032, 0.070, 0.2, 0, [0, 0.1, 1]);
   const seam = gpMesh(g, new THREE.BoxGeometry(0.0022, 0.0022, 0.130), seamM, 0, 0.0215, -0.012); seam.userData.eqFx = true;   // the narrow seam you see when aiming
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.032, -0.136); _hackFlash(flash, 0x35e8ff); g.add(flash);
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const CEN = new THREE.Vector3(0, 0.020, 0.004), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   let aim = 0, kick = 0, was = false, clicked = false, shuttle = 0, rpm = 0;
   g._tick = (dt, now, assembling) => {
@@ -17811,7 +17809,7 @@ function buildOverclockedPistol() {
     const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
     const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     let open = 1 - aim * 0.92;                                                              // how far the plates stand off the gun
-    if (reloading) open = Math.max(open, t0 < 0.12 ? ease(t0 / 0.12) * 2.2 : t0 < 0.82 ? 2.2 : 2.2 - ease((t0 - 0.82) / 0.18) * 1.2);
+    if (reloading) open = Math.max(open, t0 < 0.12 ? gpEase(t0 / 0.12) * 2.2 : t0 < 0.82 ? 2.2 : 2.2 - gpEase((t0 - 0.82) / 0.18) * 1.2);
     parts.forEach((q, i) => { q.p.position.copy(q.hover).multiplyScalar(open); q.p.rotation.set(0, 0, 0); });
     plates.forEach((p, i) => {                                                              // each plate: bobbing a little, and shuttling back and forth while it fires
       p.position.y += Math.sin(now * 1.4 + i * 1.3) * 0.0016 * open;
@@ -17819,14 +17817,14 @@ function buildOverclockedPistol() {
     });
     slide.position.z += 0.010 * kick;
     if (reloading) {                                                                         // the magazine floats out, turns over 180 degrees, snaps back in
-      const u = t0, drop = u < 0.12 ? 0 : u < 0.40 ? ease((u - 0.12) / 0.28) : u < 0.72 ? 1 : 1 - ease((u - 0.72) / 0.16);
+      const u = t0, drop = u < 0.12 ? 0 : u < 0.40 ? gpEase((u - 0.12) / 0.28) : u < 0.72 ? 1 : 1 - gpEase((u - 0.72) / 0.16);
       mag.position.y -= 0.085 * drop;
-      mag.rotation.y = Math.PI * ease(clamp01((u - 0.30) / 0.34));
-      if (u >= 0.88 && !clicked) { clicked = true; try { playEquipSound('snapin'); } catch (e) {} }
+      mag.rotation.y = Math.PI * gpEase(gpClamp((u - 0.30) / 0.34));
+      if (u >= 0.88 && !clicked) { clicked = true; playEquipSound('snapin'); }
     } else { clicked = false; mag.rotation.y = 0; }
     if (inspecting) {                                                                        // fifteen parts, turning round once, then back together
-      const f = t0 < 0.14 ? ease(t0 / 0.14) : t0 < 0.80 ? 1 : 1 - ease((t0 - 0.80) / 0.20);
-      const turn = Math.PI * 2 * ease(clamp01((t0 - 0.14) / 0.66));
+      const f = gpHold(t0, 0.14, 0.80);
+      const turn = Math.PI * 2 * gpEase(gpClamp((t0 - 0.14) / 0.66));
       parts.forEach((q, i) => {
         tmp.copy(q.c).sub(CEN);
         tmp.multiplyScalar(2.6).add(new THREE.Vector3(Math.sin(i * 2.4) * 0.03, Math.cos(i * 1.9) * 0.03, Math.sin(i * 1.3) * 0.03));
@@ -17892,7 +17890,6 @@ function buildIronJudge() {
   }
   const waves = [0, 1].map(i => { const m = gpRing(g, gpLight(i ? 0xffd08a : 0xff6a10, 0), 0.030, 0.0034, [8, 32], 0, 0, 0); m.userData.eqFx = true; m.visible = false; return m; });
   const flash = makeMuzzleFlash(); flash.position.set(0, Y, -0.340); _hackFlash(flash, 0xff8a2a); g.add(flash);
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const MUZ = new THREE.Vector3(0, Y, -0.335), PIV = new THREE.Vector3(0, Y, -0.045), rot = new THREE.Matrix4(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   let aim = 0, was = false, fireAt = -9, clicked = 0, spinA = 0, wave = -9;
   g._tick = (dt, now, assembling) => {
@@ -17902,7 +17899,7 @@ function buildIronJudge() {
     aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 9);
     const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
     const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
-    const sf = now - fireAt, split = sf < 0.05 ? sf / 0.05 : sf < 0.20 ? 1 - ease((sf - 0.05) / 0.15) : 0;     // opens fast, slams shut
+    const sf = now - fireAt, split = sf < 0.05 ? sf / 0.05 : sf < 0.20 ? 1 - gpEase((sf - 0.05) / 0.15) : 0;     // opens fast, slams shut
     const idle = (1 - aim) * 1 + split * 2.4;
     segs.forEach((p, i) => {
       p.position.set(0, 0, (1.5 - i) * 0.012 * idle - aim * 0.008 + Math.sin(now * 1.2 + i) * 0.0014 * (1 - aim));
@@ -17921,19 +17918,19 @@ function buildIronJudge() {
     coreBar.scale.set(1 + split * 1.2, 1 + split * 1.2, 1);
     shells.forEach(s => s.visible = false);
     if (reloading) {                                                                          // five cartridges float up over the gun, then drop into their chambers
-      const u = t0, up = ease(clamp01((u - 0.08) / 0.30));
+      const u = t0, up = gpEase(gpClamp((u - 0.08) / 0.30));
       shells.forEach((s, i) => {
         const fan = (i - 2) * 0.030, hoverP = tmp.set(fan, 0.120 + Math.sin(now * 3 + i) * 0.004, -0.040 + Math.abs(i - 2) * 0.012);
         const ang = i / 5 * Math.PI * 2 + Math.PI / 2, chamber = tmp2.set(Math.cos(ang) * 0.0165, Y + Math.sin(ang) * 0.0165, -0.040);
-        const drop = ease(clamp01((u - 0.50 - i * 0.075) / 0.16));
+        const drop = gpEase(gpClamp((u - 0.50 - i * 0.075) / 0.16));
         s.position.set(fan * up * (1 - drop) + chamber.x * drop, (Y + (hoverP.y - Y) * up) * (1 - drop) + chamber.y * drop, hoverP.z * (1 - drop) + (chamber.z + 0.040 * (1 - drop)) * drop);
         s.rotation.set(0, 0, 0); s.scale.setScalar(Math.max(0.0001, 1 - drop * drop)); s.visible = u > 0.06 && drop < 1;
-        if (drop >= 0.98 && clicked < i + 1) { clicked = i + 1; spinA += Math.PI * 2 / 5; try { playEquipSound('snapin'); } catch (e) {} }
+        if (drop >= 0.98 && clicked < i + 1) { clicked = i + 1; spinA += Math.PI * 2 / 5; playEquipSound('snapin'); }
       });
     } else clicked = 0;
     spin.rotation.z += (spinA - spin.rotation.z) * Math.min(1, dt * 12);
     if (inspecting) {                                                                         // unfold into artillery, hold, fold back
-      const f = t0 < 0.30 ? ease(t0 / 0.30) : t0 < 0.70 ? 1 : 1 - ease((t0 - 0.70) / 0.30);
+      const f = gpHold(t0, 0.30, 0.70);
       const raise = 0.38 * f;
       rot.makeRotationX(raise);
       const lift = (q, extra) => { tmp.copy(q.c).sub(PIV).applyMatrix4(rot).add(PIV).sub(q.c); q.p.position.add(tmp); q.p.position.z += extra; q.p.rotation.x += raise; };
@@ -18017,7 +18014,6 @@ function buildBroadside() {
   let pi = 0;
   const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
   const flash = makeMuzzleFlash(); flash.position.set(0, Y + 0.002, -0.262); _hackFlash(flash, 0xffa23a); g.add(flash);
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   let aim = 0, was = false, fireAt = -9, closedClick = 0, clickedN = 0, wheelA = 0, mastS = 1;
   g._tick = (dt, now, assembling) => {
     if (assembling) { puffs.forEach(p => { p.m.visible = false; p.t = -9; }); ball.visible = false; return; }
@@ -18025,14 +18021,14 @@ function buildBroadside() {
     aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 9);
     const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
     const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
-    const sf = now - fireAt, kick = sf < 0.06 ? sf / 0.06 : sf < 0.42 ? 1 - ease((sf - 0.06) / 0.36) : 0;
+    const sf = now - fireAt, kick = sf < 0.06 ? sf / 0.06 : sf < 0.42 ? 1 - gpEase((sf - 0.06) / 0.36) : 0;
     // inspect envelope: up, hold through the four broadsides, down
-    const f = inspecting ? (t0 < 0.20 ? ease(t0 / 0.20) : t0 < 0.82 ? 1 : 1 - ease((t0 - 0.82) / 0.18)) : 0;
+    const f = inspecting ? (gpHold(t0, 0.20, 0.82)) : 0;
     // reload: the covers swing shut halfway through, the ball rolls in first
-    const open = inspecting ? f : reloading ? Math.max(aim, ease(clamp01(t0 / 0.20))) * (1 - ease(clamp01((t0 - 0.25) / 0.35))) : aim;
+    const open = inspecting ? f : reloading ? Math.max(aim, gpEase(gpClamp(t0 / 0.20))) * (1 - gpEase(gpClamp((t0 - 0.25) / 0.35))) : aim;
     // ports: cover swings out by `open`; the little gun slides out behind it; each recoils on a shot
     ports.forEach((p, i) => {
-      const sp = now - p.fired, rec = sp < 0.04 ? sp / 0.04 : sp < 0.30 ? 1 - ease((sp - 0.04) / 0.26) : 0;
+      const sp = now - p.fired, rec = sp < 0.04 ? sp / 0.04 : sp < 0.30 ? 1 - gpEase((sp - 0.04) / 0.26) : 0;
       const o = open;
       const slotK = inspecting ? (t0 - (0.26 + i * 0.105)) / 0.105 : -1;                                            // the broadside: four guns, one after another
       if (slotK >= 0 && slotK < 1) {
@@ -18058,14 +18054,14 @@ function buildBroadside() {
     // reload: the ball rolls down the chute and drops into the barrel
     ball.visible = false;
     if (reloading) {
-      const u = clamp01((t0 - 0.06) / 0.34);
+      const u = gpClamp((t0 - 0.06) / 0.34);
       if (t0 > 0.06 && t0 < 0.46) {
-        ball.visible = true; const along = ease(u);
-        ball.position.set(0, Y + 0.0340 - along * 0.012 - ease(clamp01((u - 0.78) / 0.22)) * 0.013, -0.060 + along * -0.0200 - ease(clamp01((u - 0.70) / 0.30)) * 0.0090);
-        if (u > 0.98 && closedClick === 0) { closedClick = 1; try { playEquipSound('snapin'); } catch (e) {} }
+        ball.visible = true; const along = gpEase(u);
+        ball.position.set(0, Y + 0.0340 - along * 0.012 - gpEase(gpClamp((u - 0.78) / 0.22)) * 0.013, -0.060 + along * -0.0200 - gpEase(gpClamp((u - 0.70) / 0.30)) * 0.0090);
+        if (u > 0.98 && closedClick === 0) { closedClick = 1; playEquipSound('snapin'); }
       }
       const nClick = t0 < 0.45 ? 0 : Math.min(4, Math.floor((t0 - 0.45) / 0.07) + 1);                                // the covers close with a row of clicks
-      if (nClick > clickedN) { clickedN = nClick; try { playEquipSound('snapin'); } catch (e) {} }
+      if (nClick > clickedN) { clickedN = nClick; playEquipSound('snapin'); }
     } else { closedClick = 0; clickedN = 0; }
     // smoke
     puffs.forEach(p => {
@@ -18167,7 +18163,6 @@ function buildDeadlock() {
   const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
   const flash = makeMuzzleFlash(); flash.position.set(0, Y0, -0.300); _hackFlash(flash, 0xff6a2a); g.add(flash);
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
-  const clamp01 = u => Math.max(0, Math.min(1, u)), sm = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
   const cCold = new THREE.Color(0x2a0a08), cRed = new THREE.Color(0xff2a10), cHot = new THREE.Color(0xffa840), tmp = new THREE.Color(), orange = new THREE.Color(0xff6a10);
   let heat = 0, ext = 0, was = false, shots = 0, pulse = 0, steamAt = 0, readyAt = -9, wasAssembling = true, tPrev = -1, ev = {}, shake = 0;
   const reset = () => { heat = 0; ext = 0; pulse = 0; shots = 0; ev = {}; shake = 0; puffs.forEach(p => { p.t = -9; p.m.visible = false; }); clamps.forEach(c => c.forEach(h => { h.hinge.visible = false; })); rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0); magG.position.copy(magHome); magG.rotation.set(0, 0, 0); magG.visible = true; barrelM.emissive.setHex(0x000000); };
@@ -18189,39 +18184,39 @@ function buildDeadlock() {
     let roll = 0, pitch = 0;
     shake = 0;
     if (reloading) {
-      extT = sm(0.04, 0.20, t0) * (1 - sm(0.80, 0.88, t0)); glow = sm(0.04, 0.20, t0) * (1 - sm(0.62, 0.84, t0));
-      if (!ev.rvent && t0 > 0.16) { ev.rvent = 1; try { playEquipSound('whoosh'); } catch (e) {} for (let k = 0; k < 8; k++) puff((k % 2 ? 1 : -1) * 0.022, Y0 + (k % 4 - 1.5) * 0.010, -0.120 - (k >> 1) * 0.025, (k % 2 ? 1 : -1) * 0.07, 0.01, -0.01, 1.4, now); }
-      if (!ev.rlock && t0 > 0.58) { ev.rlock = 1; try { playEquipSound('snapin'); } catch (e) {} }
-      if (!ev.rshut && t0 > 0.86) { ev.rshut = 1; try { playEquipSound('slam'); } catch (e) {} }
-      const d = sm(0.10, 0.30, t0), r = sm(0.44, 0.62, t0);
+      extT = gpSpan(0.04, 0.20, t0) * (1 - gpSpan(0.80, 0.88, t0)); glow = gpSpan(0.04, 0.20, t0) * (1 - gpSpan(0.62, 0.84, t0));
+      if (!ev.rvent && t0 > 0.16) { ev.rvent = 1; playEquipSound('whoosh'); for (let k = 0; k < 8; k++) puff((k % 2 ? 1 : -1) * 0.022, Y0 + (k % 4 - 1.5) * 0.010, -0.120 - (k >> 1) * 0.025, (k % 2 ? 1 : -1) * 0.07, 0.01, -0.01, 1.4, now); }
+      if (!ev.rlock && t0 > 0.58) { ev.rlock = 1; playEquipSound('snapin'); }
+      if (!ev.rshut && t0 > 0.86) { ev.rshut = 1; playEquipSound('slam'); }
+      const d = gpSpan(0.10, 0.30, t0), r = gpSpan(0.44, 0.62, t0);
       if (t0 < 0.44) { magG.position.set(magHome.x, magHome.y - 0.20 * d * d, magHome.z + 0.012 * d); magG.rotation.x = -0.5 * d; magG.visible = d < 0.97; }
       else { magG.position.copy(magHome); magG.position.y -= 0.14 * (1 - r); magG.rotation.x = 0; magG.visible = true; }
     } else if (!inspecting) { magG.position.copy(magHome); magG.rotation.x = 0; magG.visible = true; if (t0 < 0) { ev = {}; } }
     if (inspecting) {
       const t = t0;
-      roll = 1.25 * sm(0.0, 0.10, t) * (1 - sm(0.88, 0.95, t)); pitch = 0.15 * sm(0, 0.10, t) * (1 - sm(0.88, 0.95, t));
+      roll = 1.25 * gpSpan(0.0, 0.10, t) * (1 - gpSpan(0.88, 0.95, t)); pitch = 0.15 * gpSpan(0, 0.10, t) * (1 - gpSpan(0.88, 0.95, t));
       if (!ev.alarm && t > 0.10) { ev.alarm = 1; alarm(); }
       if (t > 0.10 && t < 0.58) paint('WARNING:', 'THERMAL FAILURE', (Math.floor(now * 6) % 2) ? '#ff2a1a' : '#ffb0a0');
-      extT = sm(0.14, 0.19, t) * (1 - sm(0.84, 0.92, t));
-      glow = 0.4 + 0.6 * sm(0.14, 0.26, t) * (1 - sm(0.60, 0.84, t));
-      barrelHeat = sm(0.14, 0.30, t) * (1 - sm(0.60, 0.82, t));
+      extT = gpSpan(0.14, 0.19, t) * (1 - gpSpan(0.84, 0.92, t));
+      glow = 0.4 + 0.6 * gpSpan(0.14, 0.26, t) * (1 - gpSpan(0.60, 0.84, t));
+      barrelHeat = gpSpan(0.14, 0.30, t) * (1 - gpSpan(0.60, 0.82, t));
       clamps.forEach((pair, i) => {
         const closeAt = 0.30 + i * 0.065, openAt = 0.82 + i * 0.012;
-        const c = sm(closeAt, closeAt + 0.04, t) * (1 - sm(openAt, openAt + 0.05, t));
+        const c = gpSpan(closeAt, closeAt + 0.04, t) * (1 - gpSpan(openAt, openAt + 0.05, t));
         pair.forEach(h => { h.hinge.visible = t > 0.28 && t < 0.92; h.hinge.rotation.z = h.half * 1.35 * (1 - c); });
-        if (!ev['c' + i] && t > closeAt + 0.03) { ev['c' + i] = 1; try { playEquipSound('slam'); } catch (e) {} }
+        if (!ev['c' + i] && t > closeAt + 0.03) { ev['c' + i] = 1; playEquipSound('slam'); }
       });
-      if (!ev.cloud && t > 0.58) { ev.cloud = 1; try { playEquipSound('whoosh'); } catch (e) {} for (let k = 0; k < 14; k++) puff((Math.random() - 0.5) * 0.05, Y0 + Math.random() * 0.03, -0.120 - Math.random() * 0.12, (Math.random() - 0.5) * 0.05, 0.03 + Math.random() * 0.03, (Math.random() - 0.5) * 0.04, 2.2, now); }
+      if (!ev.cloud && t > 0.58) { ev.cloud = 1; playEquipSound('whoosh'); for (let k = 0; k < 14; k++) puff((Math.random() - 0.5) * 0.05, Y0 + Math.random() * 0.03, -0.120 - Math.random() * 0.12, (Math.random() - 0.5) * 0.05, 0.03 + Math.random() * 0.03, (Math.random() - 0.5) * 0.04, 2.2, now); }
       if (t > 0.58 && t < 0.88) paint('CORE TEMPERATURE:', 'STABLE', '#39ff8a');
-      shake = sm(0.90, 0.93, t) * (1 - sm(0.95, 0.98, t));
+      shake = gpSpan(0.90, 0.93, t) * (1 - gpSpan(0.95, 0.98, t));
       if (!ev.last && t > 0.96) { ev.last = 1; puff(0, Y0 + 0.01, -0.282, 0, 0.02, -0.02, 0.9, now); }
     } else clamps.forEach(c => c.forEach(h => { h.hinge.visible = false; }));
     ext += (extT - ext) * Math.min(1, dt * (extT > ext ? (reloading || inspecting ? 20 : 3.2) : (reloading || inspecting ? 16 : 0.9)));
     covers.forEach(c => { c.position.y = c.userData.up * 0.020 * ext; });
     // glow: the six sinks run cold -> red -> hot orange; the barrel goes orange when it is truly hot
-    const gk = clamp01(glow);
-    sinkMats.forEach((m, i) => { const k = clamp01(gk * (0.85 + 0.15 * Math.sin(now * 9 + i))); if (k < 0.5) m.color.copy(cCold).lerp(cRed, k * 2); else m.color.copy(cRed).lerp(cHot, (k - 0.5) * 2); });
-    tmp.copy(orange).multiplyScalar(clamp01(barrelHeat)); barrelM.emissive.copy(tmp);
+    const gk = gpClamp(glow);
+    sinkMats.forEach((m, i) => { const k = gpClamp(gk * (0.85 + 0.15 * Math.sin(now * 9 + i))); if (k < 0.5) m.color.copy(cCold).lerp(cRed, k * 2); else m.color.copy(cRed).lerp(cHot, (k - 0.5) * 2); });
+    tmp.copy(orange).multiplyScalar(gpClamp(barrelHeat)); barrelM.emissive.copy(tmp);
     // steam when it is running hot
     if (!inspecting && !reloading && heat > 0.5 && now > steamAt) { steamAt = now + 0.11; const sd = Math.random() < 0.5 ? -1 : 1; puff(sd * 0.020, Y0 + (Math.random() - 0.5) * 0.04, -0.140 - Math.random() * 0.05, sd * 0.05, 0.02, -0.01, 0.9, now); }
     puffs.forEach(p => { const a = now - p.t; if (a < 0 || a > 0.9) { p.m.visible = false; return; } const k = a / 0.9; p.m.visible = true; p.m.position.set(p.x + p.vx * a, p.y + p.vy * a + k * 0.03, p.z + p.vz * a); p.m.scale.setScalar((0.6 + k * 2.4) * p.big); p.m.material.opacity = (1 - k) * 0.6; });
@@ -18307,10 +18302,9 @@ function buildPhantomCircuit() {
   const flash = makeMuzzleFlash(); flash.position.set(0, BY, -0.264); _hackFlash(flash, 0x40f0ff); g.add(flash);
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
   // ── motion ──
-  const clamp01 = u => Math.max(0, Math.min(1, u)), sm = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
   const tmp = new THREE.Color();
   let wasAssembling = true, readyAt = -9, was = false, pulseAt = -9, ringAt = -9, nextRing = 0, glitchUntil = 0, ev = {}, wasVanished = false;
-  const click = n => { try { playEquipSound(n); } catch (e) {} };
+  const click = n => { playEquipSound(n); };
   const showAll = () => { solids.forEach(m => { m.visible = true; }); ghosts.forEach(l => { l.visible = false; }); wave.visible = false; };
   const reset = () => { ev = {}; wasVanished = false; showAll(); rig.rotation.set(0, 0, 0); screen.visible = false; ring.visible = false; strips.visible = true; stripList.forEach(s => { s.arm.position.set(0, 0, 0); s.plate.position.y = 0.0142; }); coreM.color.copy(cyanDim); segMats.forEach(m => m.color.setHex(0x0b5560)); };
   g._calm = reset;
@@ -18325,20 +18319,20 @@ function buildPhantomCircuit() {
     let open = 0, scan = -1, core2 = 0.18, roll = 0, vanish = false;
     // equip: the strips slide in from out ahead of the barrel, one after another, each clicking home
     const rk = now - readyAt;
-    const slide = i => 1 - sm(0.05 * i, 0.05 * i + 0.34, rk / 0.9);
-    if (rk >= 0 && rk < 1.4) { stripList.forEach((s, i) => { s.arm.position.z = -0.085 * slide(i); if (!ev['s' + i] && rk / 0.9 > 0.05 * i + 0.34) { ev['s' + i] = 1; click(i === 5 ? 'clack' : 'click'); } }); core2 = 0.18 + 0.5 * (1 - sm(0.3, 1.1, rk)); }
+    const slide = i => 1 - gpSpan(0.05 * i, 0.05 * i + 0.34, rk / 0.9);
+    if (rk >= 0 && rk < 1.4) { stripList.forEach((s, i) => { s.arm.position.z = -0.085 * slide(i); if (!ev['s' + i] && rk / 0.9 > 0.05 * i + 0.34) { ev['s' + i] = 1; click(i === 5 ? 'clack' : 'click'); } }); core2 = 0.18 + 0.5 * (1 - gpSpan(0.3, 1.1, rk)); }
     else stripList.forEach(s => { s.arm.position.z = 0; });
     if (reloading) {
-      open = sm(0.06, 0.22, t0) * (1 - sm(0.60, 0.78, t0)); core2 = 0.2 + 0.8 * open;
+      open = gpSpan(0.06, 0.22, t0) * (1 - gpSpan(0.60, 0.78, t0)); core2 = 0.2 + 0.8 * open;
       stripList.forEach((s, i) => { if (!ev['r' + i] && t0 > 0.64 + i * 0.02) { ev['r' + i] = 1; click('click'); } });
     } else if (!inspecting && t0 < 0) { for (const k in ev) if (k[0] === 'r') delete ev[k]; }
     if (inspecting) {
       const t = t0;
-      roll = 1.30 * sm(0.0, 0.10, t) * (1 - sm(0.90, 0.97, t));
-      open = 0.5 * sm(0.12, 0.22, t) * (1 - sm(0.90, 0.96, t));
+      roll = 1.30 * gpSpan(0.0, 0.10, t) * (1 - gpSpan(0.90, 0.97, t));
+      open = 0.5 * gpSpan(0.12, 0.22, t) * (1 - gpSpan(0.90, 0.96, t));
       if (t > 0.22 && t < 0.48) scan = (t - 0.22) / 0.26;
       vanish = t > 0.50 && t < 0.88;
-      core2 = 0.3 + 0.5 * sm(0.12, 0.30, t) * (1 - sm(0.46, 0.52, t));
+      core2 = 0.3 + 0.5 * gpSpan(0.12, 0.30, t) * (1 - gpSpan(0.46, 0.52, t));
       // the gun is gone: only the outline stays. Then it comes back, grip first, a plate at a time.
       const back = (t - 0.60) / 0.26;
       solids.forEach((m, i) => { const here = !vanish ? (t < 0.50 || t >= 0.88) : back >= rank[i]; m.visible = here; ghosts[i].visible = vanish && !here; ghosts[i].material.opacity = 0.35 + 0.25 * Math.sin(now * 20 + i); });
@@ -18355,7 +18349,7 @@ function buildPhantomCircuit() {
     if (scan >= 0) { wave.visible = true; wave.position.set(0, 0.01, 0.09 - 0.35 * scan); wave.material.opacity = 0.55 * Math.sin(Math.PI * scan); } else wave.visible = false;
     // the pulse down the strips after a shot: muzzle segment first, then back toward the receiver
     const pp = (now - pulseAt) / 0.15 * 4.5;
-    segMats.forEach((m, i) => { let b = Math.max(0, 1 - Math.abs(pp - i) / 1.2); if (scan >= 0) b = Math.max(b, Math.max(0, 1 - Math.abs((0.09 - 0.35 * scan) - (BZ - 0.040 + i * 0.027)) / 0.05)); b = Math.max(b, open * 0.5); tmp.setHex(0x0b5560).lerp(cyanHot, clamp01(b)); m.color.copy(tmp); });
+    segMats.forEach((m, i) => { let b = Math.max(0, 1 - Math.abs(pp - i) / 1.2); if (scan >= 0) b = Math.max(b, Math.max(0, 1 - Math.abs((0.09 - 0.35 * scan) - (BZ - 0.040 + i * 0.027)) / 0.05)); b = Math.max(b, open * 0.5); tmp.setHex(0x0b5560).lerp(cyanHot, gpClamp(b)); m.color.copy(tmp); });
     if (pp >= 0 && pp < 6) core2 = Math.max(core2, 0.6 * (1 - pp / 6));
     // idle: a digital distortion runs along the barrel every few seconds, and the strips stutter as it passes
     if (!inspecting && !reloading && now > nextRing) { nextRing = now + 3.2 + Math.random() * 2.4; ringAt = now; glitchUntil = now + 0.35; }
@@ -18363,7 +18357,7 @@ function buildPhantomCircuit() {
     ring.visible = ra >= 0 && ra < 1; if (ring.visible) { ring.position.z = 0.02 - 0.27 * ra; ring.material.opacity = 0.8 * Math.sin(Math.PI * ra); }
     const glitch = now < glitchUntil && !inspecting && !reloading;
     stripList.forEach((s, i) => { s.plate.position.y = 0.0142 + open * 0.010 + (glitch ? (Math.random() - 0.5) * 0.0035 : 0); s.arm.position.x = glitch ? (Math.sin(now * 80 + i * 5) * 0.0016) : 0; });
-    tmp.copy(cyanDim).lerp(cyanHot, clamp01(core2)); coreM.color.copy(tmp);
+    tmp.copy(cyanDim).lerp(cyanHot, gpClamp(core2)); coreM.color.copy(tmp);
     rig.rotation.z = -roll; rig.rotation.x = -0.12 * roll;
     if (!inspecting) { screen.visible = false; }
   };
@@ -18452,7 +18446,6 @@ function buildDoubleTrouble() {
     g.add(sh); return { sh, s };
   });
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.030, -0.185); _hackFlash(flash, 0xff8a2a); g.add(flash);
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const CEN = new THREE.Vector3(0, 0.020, -0.020), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   let aim = 0, kick = 0, was = false, clunked = 0, snapped = false;
   g._tick = (dt, now, assembling) => {
@@ -18470,27 +18463,27 @@ function buildDoubleTrouble() {
     });
     shells.forEach(x => x.sh.visible = false);
     if (reloading) {                                                                                        // the barrels split right apart, shells float in, the front snaps shut
-      const u = t0, sep = u < 0.18 ? ease(u / 0.18) : u < 0.66 ? 1 : 1 - clamp01((u - 0.66) / 0.14) * clamp01((u - 0.66) / 0.14);
+      const u = t0, sep = u < 0.18 ? gpEase(u / 0.18) : u < 0.66 ? 1 : 1 - gpClamp((u - 0.66) / 0.14) * gpClamp((u - 0.66) / 0.14);
       hous.forEach(h => { h.p.position.x += h.s * 0.050 * sep; h.p.position.z -= 0.040 * sep; h.p.position.y += 0.010 * sep; });
       plates.forEach(x => x.p.position.addScaledVector(x.out, 0.020 * sep));
       shells.forEach(x => {
-        const k = ease(clamp01((u - 0.20) / 0.42)), start = tmp.set(x.s * 0.030, 0.140, -0.020), end = tmp2.set(x.s * (0.0225 + 0.050), 0.030, -0.060 + 0.040);
+        const k = gpEase(gpClamp((u - 0.20) / 0.42)), start = tmp.set(x.s * 0.030, 0.140, -0.020), end = tmp2.set(x.s * (0.0225 + 0.050), 0.030, -0.060 + 0.040);
         x.sh.position.set(start.x + (end.x - start.x) * k, start.y + (end.y - start.y) * k + Math.sin(k * Math.PI) * 0.015, start.z + (end.z - start.z) * k);
         x.sh.rotation.set(Math.sin(now * 5 + x.s) * 0.1 * (1 - k), 0, Math.sin(now * 4 + x.s) * 0.15 * (1 - k));
-        x.sh.scale.setScalar(Math.max(0.001, 1 - clamp01((u - 0.56) / 0.10)));
+        x.sh.scale.setScalar(Math.max(0.001, 1 - gpClamp((u - 0.56) / 0.10)));
         x.sh.visible = u > 0.18 && u < 0.66;
       });
-      if (u >= 0.80 && !snapped) { snapped = true; try { playEquipSound('snapin'); } catch (e) {} }
+      if (u >= 0.80 && !snapped) { snapped = true; playEquipSound('snapin'); }
     } else snapped = false;
     if (inspecting) {                                                                                       // controlled demolition: fourteen pieces turning round an axis, then a clunk
-      const f = t0 < 0.14 ? ease(t0 / 0.14) : t0 < 0.80 ? 1 : 1 - ease((t0 - 0.80) / 0.20);
-      const turn = Math.PI * 2 * ease(clamp01((t0 - 0.14) / 0.66));
+      const f = gpHold(t0, 0.14, 0.80);
+      const turn = Math.PI * 2 * gpEase(gpClamp((t0 - 0.14) / 0.66));
       parts.forEach((q, i) => {
         tmp.copy(q.c).sub(CEN).multiplyScalar(2.3).add(new THREE.Vector3(Math.sin(i * 2.4) * 0.02, Math.cos(i * 1.9) * 0.025, Math.sin(i * 1.3) * 0.02));
         tmp2.copy(tmp).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).add(CEN).sub(q.c);
         q.p.position.lerp(tmp2, f); q.p.rotation.y = turn * f;
       });
-      if (t0 >= 0.90 && !clunked) { clunked = 1; try { playEquipSound('snapin'); playEquipSound('snapin'); } catch (e) {} }
+      if (t0 >= 0.90 && !clunked) { clunked = 1; playEquipSound('snapin'); playEquipSound('snapin'); }
     } else clunked = 0;
   };
   g._calm = () => { kick = 0; snapped = false; clunked = 0; for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); } };
@@ -18574,7 +18567,6 @@ function buildOrbitalStrikeLauncher() {
     for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 6, 5), hot); const la = (i * 0.9 + 0.3) % 3 - 1.5, lo = i * 1.1; d.position.set(Math.cos(la) * Math.sin(lo) * 0.034, Math.sin(la) * 0.034, Math.cos(la) * Math.cos(lo) * 0.034); globe.add(d); } }
   globe.position.set(0, 0.160, -0.030);
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.022, -0.275); _hackFlash(flash, 0xff8a2a); g.add(flash);
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   let aim = 0, kick = 0, was = false, wing = 0, dishT = 0, drumA = 0, drumGoal = 0, locked = false;
   g._tick = (dt, now, assembling) => {
     if (assembling) { arms.forEach(x => x.a.visible = false); globe.visible = false; return; }
@@ -18585,21 +18577,21 @@ function buildOrbitalStrikeLauncher() {
     const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     const wingGoal = reloading ? 0 : aim > 0.4 ? 1 : 0;                                                    // folded at rest and on a reload, open when aiming
     wing += (wingGoal - wing) * Math.min(1, dt * 7); dishT += ((reloading ? 0 : aim > 0.4 ? 1 : 0) - dishT) * Math.min(1, dt * 8);
-    wings.forEach(x => { x.w.rotation.z = -x.s * (Math.PI / 2) * (1 - ease(wing)) + Math.sin(now * 1.2 + x.s) * 0.012 * wing; });
-    dish.position.y = 0.012 + 0.030 * ease(dishT); dish.scale.setScalar(0.25 + 0.75 * ease(dishT)); dish.visible = dishT > 0.03;
+    wings.forEach(x => { x.w.rotation.z = -x.s * (Math.PI / 2) * (1 - gpEase(wing)) + Math.sin(now * 1.2 + x.s) * 0.012 * wing; });
+    dish.position.y = 0.012 + 0.030 * gpEase(dishT); dish.scale.setScalar(0.25 + 0.75 * gpEase(dishT)); dish.visible = dishT > 0.03;
     dish.position.z = -0.110 + 0.022 * kick; dish.rotation.x = 0.35 * kick + Math.sin(now * 0.9) * 0.02 * dishT; dish.rotation.y += dt * (0.4 + dishT * 1.2);
     const core = reactor.userData.core; core.scale.setScalar(1 + 0.12 * Math.sin(now * 6) + kick * 1.1); core.material = kick > 0.35 ? hot : orange;
     if (reloading) {                                                                                         // the cylinder turns a full lap and locks
       drumGoal = Math.round(drumGoal / (Math.PI / 3)) * (Math.PI / 3);
-      const u = t0, turn = ease(clamp01((u - 0.12) / 0.62)) * Math.PI * 2;
+      const u = t0, turn = gpEase(gpClamp((u - 0.12) / 0.62)) * Math.PI * 2;
       drum.rotation.z = drumA + turn;
-      if (u >= 0.78 && !locked) { locked = true; try { playEquipSound('snapin'); } catch (e) {} }
+      if (u >= 0.78 && !locked) { locked = true; playEquipSound('snapin'); }
       if (u >= 0.99) drumA += Math.PI * 2;
     } else { locked = false; drumA += (drumGoal - drumA) * Math.min(1, dt * 14); drum.rotation.z = drumA; }
-    const f = inspecting ? (t0 < 0.22 ? ease(t0 / 0.22) : t0 < 0.80 ? 1 : 1 - ease((t0 - 0.80) / 0.20)) : 0;
+    const f = inspecting ? (gpHold(t0, 0.22, 0.80)) : 0;
     arms.forEach(x => { x.a.visible = f > 0.02; x.a.rotation.y = x.sx * x.sz * -0.7 * f; x.a.rotation.x = 0.0; x.a.scale.setScalar(Math.max(0.001, f)); });
     globe.visible = f > 0.02; globe.scale.setScalar(Math.max(0.001, f)); globe.rotation.y = now * 1.4; globe.position.y = 0.150 + 0.012 * f + Math.sin(now * 2) * 0.003;
-    if (inspecting) wings.forEach(x => { x.w.rotation.z = -x.s * (Math.PI / 2) * (1 - ease(Math.max(wing, f * 0.8))); });
+    if (inspecting) wings.forEach(x => { x.w.rotation.z = -x.s * (Math.PI / 2) * (1 - gpEase(Math.max(wing, f * 0.8))); });
     body.position.z = 0.016 * kick;
   };
   g._calm = () => { kick = 0; locked = false; arms.forEach(x => x.a.visible = false); globe.visible = false; };
@@ -18663,7 +18655,6 @@ function buildRedlineMinigun() {
   const ARC = 6, arcs = [];
   for (let i = 0; i < 5; i++) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC * 3), 3)); const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: i % 2 ? 0xffffff : 0xff4a4a, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending })); ln.frustumCulled = false; ln.userData.eqFx = true; ln.visible = false; g.add(ln); arcs.push({ ln, next: 0 }); }
   const flash = gpBall(g, gpGlow(0xff5a40), 0.026, 0, 0.004, -0.352, 8, 7); flash.visible = false;
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const R0 = 0.0400, R1 = 0.0740;
   let open = 0, spin = 0, kick = 0, was = false, ringK = 0, shots = 0, lastShot = -9, over = 0, powerHold = 1;
   g._onFire = () => { const t = performance.now() / 1000; if (t - lastShot > 0.7) shots = 0; lastShot = t; shots++; kick = 1; };
@@ -18674,7 +18665,7 @@ function buildRedlineMinigun() {
     const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
     const reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     const goalOpen = (!reloading && (sh || braced || isADS)) ? 1 : 0;
-    open += (goalOpen - open) * Math.min(1, dt * (goalOpen ? 7 : 4)); const o = ease(clamp01(open));
+    open += (goalOpen - open) * Math.min(1, dt * (goalOpen ? 7 : 4)); const o = gpEase(gpClamp(open));
     const warm = (sh || braced) ? (typeof minigunWarmth === 'function' ? minigunWarmth() : 1) : 0;
     spin += (warm - spin) * Math.min(1, dt * (warm > spin ? 1.6 : 2.4));
     const fired = !!(g._flash && g._flash.visible); if (fired && !was) kick = 1; was = fired; kick *= Math.exp(-dt * 10);
@@ -18693,7 +18684,7 @@ function buildRedlineMinigun() {
     rings.forEach((r, i) => { r.visible = ringK > 0.02; r.scale.setScalar(Math.max(0.12, ringK)); r.material.opacity = 0.85 * ringK * (0.7 + 0.3 * Math.sin(now * 12 + i)); r.rotation.x = Math.sin(now * (2 + i)) * 0.35; r.rotation.y = Math.cos(now * (1.6 + i)) * 0.35; r.rotation.z += dt * (3 + i * 2) * (i % 2 ? -1 : 1); });
     // the reactor: pulses with each burst, powers down on a reload, flashes wildly on overload
     let power = 1;
-    if (reloading) power = t0 < 0.30 ? 1 - 0.92 * ease(t0 / 0.30) : t0 < 0.62 ? 0.08 : 0.08 + 0.92 * ease((t0 - 0.62) / 0.38);
+    if (reloading) power = t0 < 0.30 ? 1 - 0.92 * gpEase(t0 / 0.30) : t0 < 0.62 ? 0.08 : 0.08 + 0.92 * gpEase((t0 - 0.62) / 0.38);
     const pulse = (0.78 + 0.22 * Math.sin(now * 3)) * (1 + 0.5 * kick) * (over > 0.3 ? 0.55 + 0.45 * Math.sin(now * 40) : 1) * power;
     reactorM.color.setRGB(Math.min(1, 0.35 + 0.65 * pulse), 0.06 + 0.4 * Math.max(0, pulse - 0.9), 0.06 + 0.3 * Math.max(0, pulse - 0.95));
     halo.scale.setScalar(0.8 + 0.5 * pulse); halo.material.opacity = 0.12 + 0.30 * pulse * (0.4 + 0.6 * o);
@@ -18701,7 +18692,7 @@ function buildRedlineMinigun() {
     const strip = (0.55 + 0.45 * Math.sin(now * 1.6)) * (over > 0.3 ? 0.6 + 0.4 * Math.sin(now * 24) : 1) * (reloading ? 0.3 + 0.7 * power : 1);
     stripM.color.setRGB(0.35 + 0.65 * strip, 0.04 + 0.12 * strip, 0.07 + 0.1 * strip);
     // the ammunition door
-    const doorA = reloading ? (t0 < 0.10 ? 0 : t0 < 0.28 ? ease((t0 - 0.10) / 0.18) : t0 < 0.82 ? 1 : 1 - ease((t0 - 0.82) / 0.14)) : 0;
+    const doorA = reloading ? (t0 < 0.10 ? 0 : t0 < 0.28 ? gpEase((t0 - 0.10) / 0.18) : t0 < 0.82 ? 1 : 1 - gpEase((t0 - 0.82) / 0.14)) : 0;
     door.rotation.y = -1.25 * doorA; inside.material.opacity = 0.85 * doorA * (0.6 + 0.4 * Math.sin(now * 14));
     // SYSTEM OVERLOAD: red circuitry on the plates and arcs between the barrels
     circuitM.opacity = over * (0.75 + 0.25 * Math.sin(now * 16));
@@ -19821,7 +19812,6 @@ function buildSiegebreaker() {
   const iron = _skM(0x3a3f48, 120, 0xaab4c4), iron2 = _skM(0x4d5460, 140, 0xc0cad8), bronze = _skM(0xb8864a, 190, 0xfff0b8), wood = _skM(0x8a5a2e, 70, 0xe0b080);
   const rope = new THREE.MeshPhongMaterial({ color: 0xd9c79a, shininess: 30 }), dark = new THREE.MeshPhongMaterial({ color: 0x14171b, shininess: 20 });
   const rkM = _skM(0xa9b2ba, 200, 0xffffff), red = _skM(0xd6281f, 120, 0xffb0a0);
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   // the body: a compact iron box with bronze straps, a rear cone and a plain grip
   gpBox(g, iron, 0.062, 0.070, 0.300, 0, 0.012, 0.000);
   gpBox(g, iron2, 0.070, 0.078, 0.020, 0, 0.012, -0.160);
@@ -19907,24 +19897,24 @@ function buildSiegebreaker() {
     let target = (typeof isADS !== 'undefined' && isADS) ? 1 : 0;
     if (reloading) {
       target = 1;
-      crankA = Math.PI * 6 * ease(clamp01((t0 - 0.04) / 0.48));
-      drawT = ease(clamp01((t0 - 0.52) / 0.18));
-      rocketSlide = ease(clamp01((t0 - 0.72) / 0.16)); rocketVis = t0 > 0.72;
-      if (t0 > 0.88 && !clunked) { clunked = true; rec = 0.5; puff(tmp.set(0, 0.07, 0.04), 4, 0.06); try { playEquipSound('slam'); } catch (e) {} }
+      crankA = Math.PI * 6 * gpEase(gpClamp((t0 - 0.04) / 0.48));
+      drawT = gpEase(gpClamp((t0 - 0.52) / 0.18));
+      rocketSlide = gpEase(gpClamp((t0 - 0.72) / 0.16)); rocketVis = t0 > 0.72;
+      if (t0 > 0.88 && !clunked) { clunked = true; rec = 0.5; puff(tmp.set(0, 0.07, 0.04), 4, 0.06); playEquipSound('slam'); }
       wasReload = true;
     } else { clunked = false; if (wasReload) { crankA = 0; wasReload = false; } rocketVis = ammoLeft; }
     // inspect: the whole show on one timeline
     let f = -1;
     if (inspecting) {
-      f = t0 < 0.16 ? ease(t0 / 0.16) : t0 < 0.86 ? 1 : 1 - ease((t0 - 0.86) / 0.14);
+      f = gpHold(t0, 0.16, 0.86);
       target = f;
-      const holoK = t0 < 0.16 ? 0 : t0 < 0.24 ? ease((t0 - 0.16) / 0.08) : t0 < 0.80 ? 1 : 1 - ease((t0 - 0.80) / 0.08);
+      const holoK = t0 < 0.16 ? 0 : t0 < 0.24 ? gpEase((t0 - 0.16) / 0.08) : t0 < 0.80 ? 1 : 1 - gpEase((t0 - 0.80) / 0.08);
       holo.visible = holoK > 0.01; holoM.opacity = 0.6 * holoK * (0.85 + 0.15 * Math.sin(now * 40)); holo.scale.set(1, Math.max(0.05, holoK), 1);
       ring.rotation.z = now * 1.5;
-      drawT = ease(clamp01((t0 - 0.28) / 0.12));                                                   // the string comes back...
+      drawT = gpEase(gpClamp((t0 - 0.28) / 0.12));                                                   // the string comes back...
       rocketVis = true;
       if (t0 >= 0.42 && shot < 0) { shot = now; rec = 1; puff(tmp.set(0, 0.075, -0.06), 6, 0.10); }   // ...and snaps: a miniature bolt goes for the castle
-      if (shot >= 0) { const k = (now - shot) / 0.16; mini.visible = k < 1 && !collapsed; if (k >= 1 && !collapsed) { collapsed = true; impact = now; hitFlash = 1; for (const c of cubes) { c.v.set(c.home.x * 5 + (Math.random() - 0.5) * 0.15, 0.22 + Math.random() * 0.34, c.home.z * 5 + (Math.random() - 0.5) * 0.15); c.sp.set(Math.random() * 8, Math.random() * 8, Math.random() * 8); } puff(tmp.set(0, 0.03, -0.64), 8, 0.14, 2.2); try { playEquipSound('slam'); } catch (e) {} }
+      if (shot >= 0) { const k = (now - shot) / 0.16; mini.visible = k < 1 && !collapsed; if (k >= 1 && !collapsed) { collapsed = true; impact = now; hitFlash = 1; for (const c of cubes) { c.v.set(c.home.x * 5 + (Math.random() - 0.5) * 0.15, 0.22 + Math.random() * 0.34, c.home.z * 5 + (Math.random() - 0.5) * 0.15); c.sp.set(Math.random() * 8, Math.random() * 8, Math.random() * 8); } puff(tmp.set(0, 0.03, -0.64), 8, 0.14, 2.2); playEquipSound('slam'); }
         if (k < 1) { mini.position.set(0, 0.080 + 0.05 * Math.sin(k * Math.PI), -0.26 - k * 0.40); mini.rotation.x = -0.15 * Math.cos(k * Math.PI); } }
       if (collapsed) for (const c of cubes) {                                                      // a pile of cubes
         c.v.y -= 1.7 * dt; c.m.position.addScaledVector(c.v, dt);
@@ -19951,7 +19941,7 @@ function buildSiegebreaker() {
   const onShot = () => { rec = 1; draw = 0; puff(nk.set(0, 0.075, -0.05), 5, 0.10); puff(tipL, 2, 0.05); puff(tipR, 2, 0.05); };
   g._onFire = onShot;
   function poseAll(d, dr, rc, vis, slide, crankA) {
-    const e = ease(clamp01(d));
+    const e = gpEase(gpClamp(d));
     rail.position.set(0, 0, 0.14 * (1 - e));
     rocket.visible = !!vis;
     rocket.position.set(0, 0.079 - 0.075 * (1 - slide), 0.10 * (1 - e));
@@ -19960,7 +19950,7 @@ function buildSiegebreaker() {
       const th = THREE.MathUtils.lerp(-Math.PI / 2, A_OPEN, e) - 0.30 * rc;
       a.pivot.rotation.set(0, a.s * th, 0);
     }
-    for (const s of struts) { const open = ease(clamp01((d - 0.15) / 0.85)); s.sg.rotation.set(THREE.MathUtils.lerp(-s.fz * Math.PI / 2, s.fz * 0.40, open), 0, s.s * 0.35 * open); }
+    for (const s of struts) { const open = gpEase(gpClamp((d - 0.15) / 0.85)); s.sg.rotation.set(THREE.MathUtils.lerp(-s.fz * Math.PI / 2, s.fz * 0.40, open), 0, s.s * 0.35 * open); }
     // the string: tips of the arms to the nock
     const L = 0.228, th = THREE.MathUtils.lerp(-Math.PI / 2, A_OPEN, e) - 0.30 * rc;
     tipR.set(0.036 + L * Math.cos(th), 0.040, -0.100 - L * Math.sin(th)); tipL.set(-tipR.x, 0.040, tipR.z);
@@ -20001,10 +19991,9 @@ function _spiderParts(host) {
     gpMesh(lo, new THREE.BoxGeometry(0.020, 0.012, 0.020), orange, Ll);
     legs.push({ lg, up, lo, k });
   }
-  const clamp01 = u => Math.max(0, Math.min(1, u)), ease = u => u * u * (3 - 2 * u);
   // u: 0 folded .. 1 planted; r: how far the body is raised (0..0.025); walk: 0..1 how hard the legs are going; t: seconds; off: where the whole spider is
   const pose = (u, r, walk, t, off) => {
-    const e = ease(clamp01(u));
+    const e = gpEase(gpClamp(u));
     for (const o of parts) { o.position.copy(o.userData.base); if (off) o.position.add(off); }
     for (const o of rise) o.position.y += r;
     for (const L of legs) {
@@ -20231,7 +20220,6 @@ function buildBreachProtocolAK() {
   const railM = gpGlow(0x6a0a14);
   const warn = gpGlow(0xff1e30);
   const additive = (c, a) => gpLight(c, a, { side: THREE.DoubleSide });
-  const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   // a line of lettering as a thin plane
   const lettering = (text, w, h, px, col, bg) => {
     let tex = null;
@@ -20337,7 +20325,7 @@ function buildBreachProtocolAK() {
       q.p.position.set(q.sx * (0.0295 + 0.030 * o), 0.022, q.z + dz);
       q.p.rotation.z = -q.sx * 0.12 * Math.max(0, o - REST);
     }
-    const s = 0.22 + 0.78 * clamp01((o - 0.15) / 0.85);
+    const s = 0.22 + 0.78 * gpClamp((o - 0.15) / 0.85);
     railM.color.setRGB(1 * s, 0.10 * s, 0.14 * s);
   };
   const showFx = v => { armorRig.visible = v; rails.visible = v; };
@@ -20357,7 +20345,7 @@ function buildBreachProtocolAK() {
     if (fired && !was) kick = 1; was = fired;
     kick *= Math.exp(-dt * 14);
     hold = fired ? 0.2 : Math.max(0, hold - dt);
-    heat = clamp01(heat + (hold > 0 ? dt * 0.55 : -dt * 0.5));
+    heat = gpClamp(heat + (hold > 0 ? dt * 0.55 : -dt * 0.5));
     const pulse = 0.55 + 0.45 * Math.sin(now * (4 + 14 * heat) * 1.0);
     warn.color.setRGB(0.45 + 0.55 * pulse, 0.06 + 0.08 * pulse, 0.10 + 0.08 * pulse);
     rod.position.z = rodHome + 0.016 * kick;
@@ -20370,29 +20358,29 @@ function buildBreachProtocolAK() {
       eqT += dt;
       const e = eqT;
       if (e < 0.20) target = 1.35 * (1 - Math.pow(1 - e / 0.20, 3));            // snap outward
-      else if (e < 0.55) target = 1.35 - 0.08 * ease((e - 0.20) / 0.35);
-      else target = 1.27 + (REST - 1.27) * ease(clamp01((e - 0.55) / 0.25));    // lock into the combat spacing
-      if (e >= 0.20 && !eqSnap) { eqSnap = true; try { playEquipSound('click'); } catch (x) {} }
-      if (e >= 0.78 && !eqLock) { eqLock = true; try { playEquipSound('slam'); } catch (x) {} }
-      const sw = clamp01((e - 0.12) / 0.50);                                    // the diagnostic light: receiver -> muzzle
+      else if (e < 0.55) target = 1.35 - 0.08 * gpEase((e - 0.20) / 0.35);
+      else target = 1.27 + (REST - 1.27) * gpEase(gpClamp((e - 0.55) / 0.25));    // lock into the combat spacing
+      if (e >= 0.20 && !eqSnap) { eqSnap = true; playEquipSound('click'); }
+      if (e >= 0.78 && !eqLock) { eqLock = true; playEquipSound('slam'); }
+      const sw = gpClamp((e - 0.12) / 0.50);                                    // the diagnostic light: receiver -> muzzle
       sweep.visible = sw > 0 && sw < 1; sweep.position.z = 0.06 - 0.64 * sw; sweep.material.opacity = 0.34 * Math.sin(Math.PI * sw);
     } else if (inspecting) {                                                     // BREACH SIMULATION
       const u = t0; sweep.visible = false;
-      target = u < 0.15 ? REST + (1.6 - REST) * ease(u / 0.15) : u < 0.86 ? 1.6 : u < 0.94 ? 1.6 + (REST - 1.6) * ease((u - 0.86) / 0.08) : REST;
-      shroudOut = u < 0.15 ? 0 : u < 0.30 ? ease((u - 0.15) / 0.15) : u < 0.84 ? 1 : u < 0.92 ? 1 - ease((u - 0.84) / 0.08) : 0;
+      target = u < 0.15 ? REST + (1.6 - REST) * gpEase(u / 0.15) : u < 0.86 ? 1.6 : u < 0.94 ? 1.6 + (REST - 1.6) * gpEase((u - 0.86) / 0.08) : REST;
+      shroudOut = u < 0.15 ? 0 : u < 0.30 ? gpEase((u - 0.15) / 0.15) : u < 0.84 ? 1 : u < 0.92 ? 1 - gpEase((u - 0.84) / 0.08) : 0;
       const showDoor = u > 0.18 && u < 0.85;
       holo.visible = showDoor;
       if (showDoor) {
-        const grow = ease(clamp01((u - 0.18) / 0.12));
+        const grow = gpEase(gpClamp((u - 0.18) / 0.12));
         holo.scale.setScalar(Math.max(0.001, grow)); holo.position.y = 0.046 + Math.sin(now * 2) * 0.002;
-        const fr = clamp01((u - 0.68) / 0.16);                                  // the door breaks into four
+        const fr = gpClamp((u - 0.68) / 0.16);                                  // the door breaks into four
         for (const q of quarters) {
-          q.q.position.set(q.qx * (QW / 2 + 0.085 * ease(fr)), q.qy * (QH / 2 + 0.060 * ease(fr)) - 0.05 * fr * fr, -0.12 * ease(fr));
+          q.q.position.set(q.qx * (QW / 2 + 0.085 * gpEase(fr)), q.qy * (QH / 2 + 0.060 * gpEase(fr)) - 0.05 * fr * fr, -0.12 * gpEase(fr));
           q.q.rotation.set(q.qy * 0.9 * fr, q.qx * 0.7 * fr, q.qx * q.qy * 0.8 * fr);
           q.fill.opacity = 0.20 * (1 - fr) + 0.1 * Math.sin(now * 30) * (fr > 0 && fr < 1 ? 1 : 0); q.line.opacity = 0.95 * (1 - fr);
           q.fill.opacity = Math.max(0, q.fill.opacity);
         }
-        const sc = clamp01((u - 0.40) / 0.16);                                  // the beam traces the hinges, top to bottom
+        const sc = gpClamp((u - 0.40) / 0.16);                                  // the beam traces the hinges, top to bottom
         beam.visible = sc > 0 && u < 0.62; beam.scale.y = Math.max(0.001, sc); beam.position.y = DH / 2 - (DH / 2) * sc;
         dot.visible = beam.visible; dot.position.set(-DW / 2, DH / 2 - DH * sc, 0.004);
         hinges.forEach((h, i) => { const hy = 0.075 - i * 0.075, lit = (DH / 2 - DH * sc) < hy + 0.01 && sc > 0; h.material.opacity = lit ? 1 : 0.55; });
@@ -20400,19 +20388,19 @@ function buildBreachProtocolAK() {
         lab1.material.opacity = lab2.material.opacity = 0.75 + 0.25 * Math.sin(now * 12);
         for (const l of [lab1, lab2]) l.visible = l.visible && u < 0.82;
       }
-      if (u >= 0.93 && !iSlam) { iSlam = true; try { playEquipSound('slam'); } catch (x) {} }
+      if (u >= 0.93 && !iSlam) { iSlam = true; playEquipSound('slam'); }
     } else if (reloading) {                                                      // EMERGENCY REARM
       const u = t0; iSlam = false;
-      target = u < 0.18 ? REST + (1.1 - REST) * ease(u / 0.18) : u < 0.72 ? 1.1 : u < 0.80 ? 1.1 + (REST - 1.1) * ease((u - 0.72) / 0.08) : REST;
+      target = u < 0.18 ? REST + (1.1 - REST) * gpEase(u / 0.18) : u < 0.72 ? 1.1 : u < 0.80 ? 1.1 + (REST - 1.1) * gpEase((u - 0.72) / 0.08) : REST;
       if (m) {
-        const drop = u < 0.06 ? 0 : u < 0.30 ? ease((u - 0.06) / 0.24) * 0.20 : u < 0.48 ? 0.20 : u < 0.68 ? 0.20 * (1 - ease((u - 0.48) / 0.20)) : 0;
+        const drop = u < 0.06 ? 0 : u < 0.30 ? gpEase((u - 0.06) / 0.24) * 0.20 : u < 0.48 ? 0.20 : u < 0.68 ? 0.20 * (1 - gpEase((u - 0.48) / 0.20)) : 0;
         m.position.set(m._home ? m._home.x : m.position.x, (m._home ? m._home.y : m.position.y) - drop, m._home ? m._home.z : m.position.z);
         m.visible = !(u > 0.24 && u < 0.50);
-        if (u >= 0.68 && !rSeat) { rSeat = true; try { playEquipSound('click'); } catch (x) {} }
+        if (u >= 0.68 && !rSeat) { rSeat = true; playEquipSound('click'); }
       }
       const cyc = u > 0.30 && u < 0.62 ? Math.sin(Math.PI * (u - 0.30) / 0.32) : 0;      // the feed blocks run up the rails and back, once
       feeders.forEach(f => f.position.z = -0.215 - 0.090 * cyc);
-      if (u >= 0.80 && !rSlam) { rSlam = true; try { playEquipSound('slam'); } catch (x) {} }
+      if (u >= 0.80 && !rSlam) { rSlam = true; playEquipSound('slam'); }
     } else {
       rSeat = rSlam = iSlam = false;
       if (m && m._home) { m.position.copy(m._home); m.visible = true; }
@@ -20440,7 +20428,6 @@ function buildClockworkDragon() {
   const bronze = _skM(0x9a6a2e, 170, 0xffd9a0), dbronze = _skM(0x6b4a22, 110, 0xd8b078), iron = _skM(0x211f1e, 60, 0x66625c), brass = _skM(0xc9a13a, 230, 0xfff0b0);
   const amber = gpGlow(0xffa81c);
   const eyeGlow = gpLight(0xffa81c, 0.25);
-  const clamp01 = u => Math.max(0, Math.min(1, u)), ease = u => u * u * (3 - 2 * u);
   const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = gpMesh(parent, geo, mat, x, y, z, rx, ry, rz); m.castShadow = true; return m; };
   const box = (parent, mat, w, h, d, x, y, z, rx, ry, rz) => add(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz);
   const cone = (parent, mat, r, h, seg, x, y, z, rx, ry, rz) => add(parent, new THREE.ConeGeometry(r, h, seg), mat, x, y, z, rx, ry, rz);
@@ -20522,11 +20509,11 @@ function buildClockworkDragon() {
   const lift = [0, 0, 0];
   const apply = (fireAmt, now) => {
     jaw.rotation.x = -(jawA + Math.sin(now * 80) * 0.022 * fireAmt);
-    const k = clamp01(eye); amber.color.setRGB(Math.min(1, 0.25 + 0.75 * k), Math.min(1, 0.16 + 0.54 * k), 0.04 + 0.06 * k);
-    eyeGlow.opacity = 0.06 + 0.30 * clamp01(eye / 1.5);
+    const k = gpClamp(eye); amber.color.setRGB(Math.min(1, 0.25 + 0.75 * k), Math.min(1, 0.16 + 0.54 * k), 0.04 + 0.06 * k);
+    eyeGlow.opacity = 0.06 + 0.30 * gpClamp(eye / 1.5);
     for (let i = 0; i < 3; i++) {
       rows[i].rotation.x = -(0.05 + lift[i] * 0.55);
-      const s = clamp01(lift[i] / 0.5); glows[i].color.setRGB(0.16 + 0.84 * s, 0.063 + 0.30 * s, 0.016 + 0.04 * s);
+      const s = gpClamp(lift[i] / 0.5); glows[i].color.setRGB(0.16 + 0.84 * s, 0.063 + 0.30 * s, 0.016 + 0.04 * s);
     }
   };
   apply(0, 0);
@@ -20537,35 +20524,35 @@ function buildClockworkDragon() {
     const fired = !!(g._flash && g._flash.visible);
     vib += ((fired ? 1 : 0) - vib) * Math.min(1, dt * 12);
     hold = fired ? 0.25 : Math.max(0, hold - dt);
-    heat = clamp01(heat + (hold > 0 ? dt * 0.6 : -dt * 0.4));
+    heat = gpClamp(heat + (hold > 0 ? dt * 0.6 : -dt * 0.4));
     const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
     const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     let jawGoal = REST_JAW, eyeGoal = 0.55 + 0.45 * heat, direct = false, spd = fired ? 1 : 0, fireK = 0, roarK = 0;
-    const lg = [heat > 0.30 ? clamp01((heat - 0.30) / 0.30) : 0, heat > 0.50 ? clamp01((heat - 0.50) / 0.30) : 0, heat > 0.70 ? clamp01((heat - 0.70) / 0.30) : 0].map(v => v * 0.8);
+    const lg = [heat > 0.30 ? gpClamp((heat - 0.30) / 0.30) : 0, heat > 0.50 ? gpClamp((heat - 0.50) / 0.30) : 0, heat > 0.70 ? gpClamp((heat - 0.70) / 0.30) : 0].map(v => v * 0.8);
     if (eqT < 1.0) {                                                             // THE DRAGON AWAKENS
       eqT += dt; const e = eqT; direct = true;
-      eye = clamp01(e / 0.30) * 0.55 + 0.0;
-      jawA = e < 0.25 ? 0 : e < 0.50 ? 0.58 * ease((e - 0.25) / 0.25) : REST_JAW + (0.58 - REST_JAW) * (1 - ease(clamp01((e - 0.50) / 0.30)));
-      if (e >= 0.12 && !flip1) { flip1 = true; try { playEquipSound('click'); } catch (x) {} }
-      if (e >= 0.28 && !flip2) { flip2 = true; try { playEquipSound('slideout'); } catch (x) {} }
-      if (e >= 0.52 && !flip3) { flip3 = true; try { playEquipSound('clack'); } catch (x) {} }
+      eye = gpClamp(e / 0.30) * 0.55 + 0.0;
+      jawA = e < 0.25 ? 0 : e < 0.50 ? 0.58 * gpEase((e - 0.25) / 0.25) : REST_JAW + (0.58 - REST_JAW) * (1 - gpEase(gpClamp((e - 0.50) / 0.30)));
+      if (e >= 0.12 && !flip1) { flip1 = true; playEquipSound('click'); }
+      if (e >= 0.28 && !flip2) { flip2 = true; playEquipSound('slideout'); }
+      if (e >= 0.52 && !flip3) { flip3 = true; playEquipSound('clack'); }
       lift[0] = lift[1] = lift[2] = 0;
     } else if (inspecting) {                                                     // DRAGON'S BREATH
       const u = t0; direct = true; flip3 = false;
-      jawA = u < 0.10 ? REST_JAW : u < 0.30 ? REST_JAW + (0.68 - REST_JAW) * ease((u - 0.10) / 0.20) : u < 0.84 ? 0.68 : u < 0.92 ? 0.68 * (1 - ease((u - 0.84) / 0.08)) : REST_JAW * ease((u - 0.92) / 0.08);
-      eye = u < 0.15 ? 0.55 : u < 0.30 ? 0.55 + 0.95 * ease((u - 0.15) / 0.15) : u < 0.72 ? 1.5 : 1.5 - 0.95 * ease((u - 0.72) / 0.12);
+      jawA = u < 0.10 ? REST_JAW : u < 0.30 ? REST_JAW + (0.68 - REST_JAW) * gpEase((u - 0.10) / 0.20) : u < 0.84 ? 0.68 : u < 0.92 ? 0.68 * (1 - gpEase((u - 0.84) / 0.08)) : REST_JAW * gpEase((u - 0.92) / 0.08);
+      eye = u < 0.15 ? 0.55 : u < 0.30 ? 0.55 + 0.95 * gpEase((u - 0.15) / 0.15) : u < 0.72 ? 1.5 : 1.5 - 0.95 * gpEase((u - 0.72) / 0.12);
       if (u >= 0.84) eye = 0.55 + 0.0;
-      for (let i = 0; i < 3; i++) { const a = 0.30 + i * 0.05; lift[i] = u < a ? 0 : u < a + 0.14 ? 1 * ease((u - a) / 0.14) : u < 0.70 ? 1 : u < 0.84 ? 1 - ease((u - 0.70) / 0.14) : 0; }
-      fireK = u < 0.48 ? 0 : u < 0.54 ? ease((u - 0.48) / 0.06) : u < 0.60 ? 1 : u < 0.70 ? 1 - ease((u - 0.60) / 0.10) : 0;
+      for (let i = 0; i < 3; i++) { const a = 0.30 + i * 0.05; lift[i] = u < a ? 0 : u < a + 0.14 ? 1 * gpEase((u - a) / 0.14) : u < 0.70 ? 1 : u < 0.84 ? 1 - gpEase((u - 0.70) / 0.14) : 0; }
+      fireK = u < 0.48 ? 0 : u < 0.54 ? gpEase((u - 0.48) / 0.06) : u < 0.60 ? 1 : u < 0.70 ? 1 - gpEase((u - 0.60) / 0.10) : 0;
       roarK = u < 0.48 ? 0 : u < 0.52 ? (u - 0.48) / 0.04 : u < 0.64 ? 1 : u < 0.72 ? 1 - (u - 0.64) / 0.08 : 0;
       spd = 0;
-      if (u >= 0.48 && !flip1) { flip1 = true; try { playEquipSound('whoosh'); } catch (x) {} }
+      if (u >= 0.48 && !flip1) { flip1 = true; playEquipSound('whoosh'); }
       if (u < 0.40) flip1 = false;
     } else if (reloading) {                                                      // closes while the mechanism cycles, then snaps open
       const u = t0; direct = true; flip1 = false;
-      jawA = u < 0.05 ? REST_JAW : u < 0.20 ? REST_JAW + (0.02 - REST_JAW) * ease((u - 0.05) / 0.15) : u < 0.80 ? 0.02 : u < 0.90 ? 0.02 + (0.46 - 0.02) * ease((u - 0.80) / 0.10) : 0.46 + (REST_JAW - 0.46) * ease(clamp01((u - 0.90) / 0.10));
+      jawA = u < 0.05 ? REST_JAW : u < 0.20 ? REST_JAW + (0.02 - REST_JAW) * gpEase((u - 0.05) / 0.15) : u < 0.80 ? 0.02 : u < 0.90 ? 0.02 + (0.46 - 0.02) * gpEase((u - 0.80) / 0.10) : 0.46 + (REST_JAW - 0.46) * gpEase(gpClamp((u - 0.90) / 0.10));
       eye = 0.55; lift[0] = lift[1] = lift[2] = 0; spd = u > 0.2 && u < 0.78 ? 0.8 : 0;
-      if (u >= 0.82 && !flip2) { flip2 = true; try { playEquipSound('clack'); } catch (x) {} }
+      if (u >= 0.82 && !flip2) { flip2 = true; playEquipSound('clack'); }
     } else { flip2 = false; }
     if (!direct || eqT < 1.0) {                                                  // idle / firing: settle at the goals
       if (!(eqT < 1.0)) {
@@ -21122,7 +21109,6 @@ function buildNeonAnarchy() {
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                // 100% low-poly: never rounded off
   // ── Motion ──
   const S = { aim: 0, heat: 0, shot: 0, rp: 0, chase: 0, open: 0, swing: 0, kick: 0, glow: 1, flashK: 0, skull: 0, mode: 'ammo' };
-  const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   const dark = new THREE.Color(0x2a0412), hot = new THREE.Color(0xff2bb0), red = new THREE.Color(0xff1428), tmp = new THREE.Color();
   const reset = () => {
     Object.assign(S, { aim: 0, heat: 0, shot: 0, open: 0, swing: 0, kick: 0, glow: 1, flashK: 0, skull: 0, mode: 'ammo' });
@@ -21138,8 +21124,7 @@ function buildNeonAnarchy() {
   g._S = S; g._panL = panL; g._panR = panR; g._skull = skull; g._mag = magG; g._screen = screen; g._blocks = blocks; g._segMats = segMats; g._coilM = coilM;
   g._tick = (dt, now, assembling) => {
     if (assembling) { reset(); return; }
-    const inspecting = !!(g._inspectMode && g._reloadStart), reloading = !!(g._reloadStart && !g._inspectMode);
-    const T = g._reloadStart ? Math.max(0, Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || (inspecting ? 2600 : 1800)))) : 0;
+    const { inspecting, reloading, t: T } = gunBusy(g, 2600, 1800);
     S.aim += ((isADS && !inspecting && !reloading ? 1 : 0) - S.aim) * Math.min(1, dt * 9);
     S.heat = Math.max(0, S.heat - dt * 0.33);
     S.shot = Math.max(0, S.shot - dt / 0.10);
@@ -21148,23 +21133,23 @@ function buildNeonAnarchy() {
     let open = S.aim, swing = 0, kick = 0, glow = 1, flashK = 0, skullK = 0, jitter = 0, boot = 1, uiScale = 1;
     let line = null;                                                             // an inspect message, if one is up
     if (reloading) {                                                             // panels open, the magazine falls, a new one locks in, the circuits boot
-      open = Math.max(open, smooth(0.0, 0.14, T) * (1 - smooth(0.66, 0.80, T)));
-      boot = smooth(0.78, 1.0, T); glow = 0.12 + 0.88 * boot;
-      const d = smooth(0.14, 0.34, T), r = smooth(0.44, 0.62, T);
+      open = Math.max(open, gpSpan(0.0, 0.14, T) * (1 - gpSpan(0.66, 0.80, T)));
+      boot = gpSpan(0.78, 1.0, T); glow = 0.12 + 0.88 * boot;
+      const d = gpSpan(0.14, 0.34, T), r = gpSpan(0.44, 0.62, T);
       if (T < 0.44) { magG.position.set(magHome.x, magHome.y - 0.20 * d * d, magHome.z + 0.012 * d); magG.rotation.x = -0.5 * d; magG.visible = d < 0.97; }
       else { magG.position.copy(magHome); magG.position.y -= 0.14 * (1 - r); magG.rotation.x = 0; magG.visible = true; }
       if (T > 0.60 && T < 0.70) magWinM.color.setHex(0xffffff); else magWinM.color.setHex(0xff2bd6);
     } else { magG.position.copy(magHome); magG.rotation.x = 0; magG.visible = true; magWinM.color.setHex(0xff2bd6); }
     if (inspecting) {                                                            // SYSTEM HIJACK
       const t = T;
-      jitter = smooth(0.0, 0.10, t) * (1 - smooth(0.14, 0.20, t)) + 0.5 * smooth(0.54, 0.58, t) * (1 - smooth(0.68, 0.72, t));       // it shudders, then once more as the skull tears
-      const split = smooth(0.10, 0.24, t) * (1 - smooth(0.80, 0.84, t));
+      jitter = gpSpan(0.0, 0.10, t) * (1 - gpSpan(0.14, 0.20, t)) + 0.5 * gpSpan(0.54, 0.58, t) * (1 - gpSpan(0.68, 0.72, t));       // it shudders, then once more as the skull tears
+      const split = gpSpan(0.10, 0.24, t) * (1 - gpSpan(0.80, 0.84, t));
       open = Math.max(open, split); swing = split;
-      skullK = smooth(0.24, 0.38, t) * (1 - smooth(0.70, 0.78, t));
-      kick = smooth(0.80, 0.84, t) * (1 - smooth(0.84, 0.93, t));                // snaps shut
-      flashK = smooth(0.84, 0.86, t) * (1 - smooth(0.86, 0.98, t));
+      skullK = gpSpan(0.24, 0.38, t) * (1 - gpSpan(0.70, 0.78, t));
+      kick = gpSpan(0.80, 0.84, t) * (1 - gpSpan(0.84, 0.93, t));                // snaps shut
+      flashK = gpSpan(0.84, 0.86, t) * (1 - gpSpan(0.86, 0.98, t));
       glow = 1 + 0.6 * split;
-      uiScale = 1 + 0.55 * smooth(0.10, 0.18, t) * (1 - smooth(0.86, 0.94, t));
+      uiScale = 1 + 0.55 * gpSpan(0.10, 0.18, t) * (1 - gpSpan(0.86, 0.94, t));
       if (t >= 0.14 && t < 0.54) line = ['UNAUTHORIZED', 'USER DETECTED', (Math.floor(now * 8) % 2) ? '#ff1030' : '#ff6a78', 0];
       else if (t >= 0.54 && t < 0.60) line = ['UNAUTH0R1Z3D', 'US3R D3T3CT3D', '#2bf0ff', 1];
       else if (t >= 0.60 && t < 0.84) line = ['ACCESS', 'GRANTED', '#39ff8a', t < 0.64 ? 0.8 : 0];
@@ -21321,7 +21306,6 @@ function buildDiscoInferno() {
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
   // ── Motion ──
   const S = { shot: 0, fireT: 0, sus: 0, spin: 0, rise: 0, lights: 1, floorK: 0, hop: 0, pulse: 0, ringA: 0, queued: 0 };
-  const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   const col = new THREE.Color();
   let nextShimmer = 0, clunked = false, ci = 0;
   const reset = () => {
@@ -21342,24 +21326,23 @@ function buildDiscoInferno() {
   g._S = S; g._ball = ball; g._stem = stem; g._tank = tank; g._speakers = speakers; g._spots = spots; g._ring = ring; g._floor = floor; g._tiles = tiles; g._liquid = liquidM; g._confetti = confetti; g._off = OFF;
   g._tick = (dt, now, assembling) => {
     if (assembling) { reset(); return; }
-    const inspecting = !!(g._inspectMode && g._reloadStart), reloading = !!(g._reloadStart && !g._inspectMode);
-    const T = g._reloadStart ? Math.max(0, Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || (inspecting ? 2600 : 3200)))) : 0;
+    const { inspecting, reloading, t: T } = gunBusy(g, 2600, 3200);
     S.shot = Math.max(0, S.shot - dt / 0.12);
     if (S.shot > 0) S.fireT += dt; else S.fireT = Math.max(0, S.fireT - dt * 1.5);
-    S.sus = smooth(0.7, 1.5, S.fireT);
+    S.sus = gpSpan(0.7, 1.5, S.fireT);
     let lights = 1, rise = 0, floorK = 0, hop = 0, spin = 1.2 + 3.0 * S.sus * (S.shot > 0 ? 1 : 0);
     if (reloading) {                                                             // lights out, tank off, tank on, boot
-      lights = T < 0.72 ? 1 - smooth(0.0, 0.12, T) : smooth(0.72, 0.92, T);
-      const out = smooth(0.14, 0.42, T), inn = smooth(0.46, 0.74, T);
+      lights = T < 0.72 ? 1 - gpSpan(0.0, 0.12, T) : gpSpan(0.72, 0.92, T);
+      const out = gpSpan(0.14, 0.42, T), inn = gpSpan(0.46, 0.74, T);
       if (T < 0.44) { tank.position.set(tank._home.x + 0.14 * out, tank._home.y - 0.09 * out, tank._home.z + 0.02 * out); tank.rotation.z = -0.5 * out; tank.visible = out < 0.98; }
       else { tank.position.set(tank._home.x, tank._home.y, tank._home.z + 0.12 * (1 - inn)); tank.rotation.z = 0; tank.visible = true; }
       spin = 1.2 * lights;
     } else { tank.position.copy(tank._home); tank.rotation.z = 0; tank.visible = true; }
     if (inspecting) {                                                            // DISCO FEVER
       const t = T;
-      rise = smooth(0.14, 0.26, t) * (1 - smooth(0.78, 0.86, t));
-      floorK = smooth(0.24, 0.36, t) * (1 - smooth(0.76, 0.84, t));
-      spin = 1.2 + 16 * smooth(0.18, 0.30, t) * (1 - smooth(0.80, 0.88, t));
+      rise = gpSpan(0.14, 0.26, t) * (1 - gpSpan(0.78, 0.86, t));
+      floorK = gpSpan(0.24, 0.36, t) * (1 - gpSpan(0.76, 0.84, t));
+      spin = 1.2 + 16 * gpSpan(0.18, 0.30, t) * (1 - gpSpan(0.80, 0.88, t));
       const h1 = t > 0.48 && t < 0.58 ? Math.sin((t - 0.48) / 0.10 * Math.PI) : 0, h2 = t > 0.62 && t < 0.72 ? Math.sin((t - 0.62) / 0.10 * Math.PI) : 0;
       hop = Math.max(h1, h2);
       if (t >= 0.86 && !clunked) { clunked = true; try { playSoundEvent('foundry_clang', { volume: 0.5, pitch: 0.8, minGap: 100 }); } catch (e) {} }
@@ -21506,7 +21489,6 @@ function buildIronclad() {
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
   // ── Motion ──
   const S = { shot: 0, rp: 0, open: 0, clamp: 0, boltK: 0, cassY: 0, cassZ: 0, cassOn: 1 };
-  const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   const lay = () => {
     covers.forEach(c => { c.position.x = c._sd * 0.032 * S.open; });
     clamps.forEach(c => { c.rotation.z = c._sd * 1.05 * S.clamp; });
@@ -21519,20 +21501,19 @@ function buildIronclad() {
   g._S = S; g._covers = covers; g._clamps = clamps; g._cass = cass; g._bolts = boltWin; g._rails = rails;
   g._tick = (dt, now, assembling) => {
     if (assembling) { reset(); return; }
-    const inspecting = !!(g._inspectMode && g._reloadStart), reloading = !!(g._reloadStart && !g._inspectMode);
-    const T = g._reloadStart ? Math.max(0, Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || (inspecting ? 2600 : 1800)))) : 0;
+    const { inspecting, reloading, t: T } = gunBusy(g, 2600, 1800);
     S.shot = Math.max(0, S.shot - dt / 0.10);
     S.rp += dt * 95 * (0.2 + S.shot);
     let open = 0, clamp = 0, cassY = 0, cassZ = 0, on = 1, boltK = Math.sin(S.rp) * Math.min(1, S.shot * 1.2);
     if (reloading) {                                                             // clamps open, covers part, the cassette lifts out, a fresh one drops in and locks, everything closes
-      clamp = smooth(0.0, 0.16, T) * (1 - smooth(0.78, 0.90, T));
-      open = smooth(0.10, 0.28, T) * (1 - smooth(0.70, 0.84, T));
-      if (T < 0.48) { const l = smooth(0.26, 0.46, T); cassY = 0.11 * l; cassZ = 0.05 * l; on = l < 0.97 ? 1 : 0; }
-      else { const d = smooth(0.50, 0.68, T); cassY = 0.11 * (1 - d) - 0.004 * Math.sin(d * Math.PI); cassZ = 0; on = 1; }
+      clamp = gpSpan(0.0, 0.16, T) * (1 - gpSpan(0.78, 0.90, T));
+      open = gpSpan(0.10, 0.28, T) * (1 - gpSpan(0.70, 0.84, T));
+      if (T < 0.48) { const l = gpSpan(0.26, 0.46, T); cassY = 0.11 * l; cassZ = 0.05 * l; on = l < 0.97 ? 1 : 0; }
+      else { const d = gpSpan(0.50, 0.68, T); cassY = 0.11 * (1 - d) - 0.004 * Math.sin(d * Math.PI); cassZ = 0; on = 1; }
       lamp.color.setHex(T > 0.88 ? 0x66ff88 : (Math.floor(now * 8) % 2 ? 0xffb030 : 0x40240a));
     } else lamp.color.setHex(S.shot > 0 ? 0xff5a30 : (Math.floor(now * 1.5) % 2 ? 0xffb030 : 0x6a4010));
     if (inspecting) {                                                            // it rolls left and right while the plates and clamps open to show what is under them
-      const t = T, show = smooth(0.14, 0.30, t) * (1 - smooth(0.80, 0.92, t));
+      const t = T, show = gpSpan(0.14, 0.30, t) * (1 - gpSpan(0.80, 0.92, t));
       open = 0.7 * show; clamp = 0.8 * show;
       boltK = show * Math.sin(t * 38);
     }
@@ -21676,7 +21657,6 @@ function buildAbyssalSovereign() {
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
   // ── Motion ──
   const S = { shot: 0, open: 0, threat: 0, lure: 0, eye: 0, look: 0, gape: 0, gulp: 0 };
-  const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   const tmp = new THREE.Vector3();
   const layTeeth = (open, chatter, now) => {
     for (const t of teeth) {
@@ -21697,8 +21677,7 @@ function buildAbyssalSovereign() {
   g._S = S; g._teeth = teeth; g._mouths = mouths; g._jawU = jawU; g._jawL = jawL; g._shell = shell; g._lure = lure; g._eye = eyeG; g._lids = [lidU, lidL]; g._tends = tends; g._fins = fins; g._throat = throat;
   g._tick = (dt, now, assembling) => {
     if (assembling) { reset(); return; }
-    const inspecting = !!(g._inspectMode && g._reloadStart), reloading = !!(g._reloadStart && !g._inspectMode);
-    const T = g._reloadStart ? Math.max(0, Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || (inspecting ? 2600 : 3000)))) : 0;
+    const { inspecting, reloading, t: T } = gunBusy(g, 2600, 3000);
     S.shot = Math.max(0, S.shot - dt / 0.14);
     const threat = _abyssNearby(now);
     S.threat += (threat - S.threat) * Math.min(1, dt * 6);
@@ -21708,21 +21687,21 @@ function buildAbyssalSovereign() {
     if (reloading) {
       const C = 4, span = 0.80 / C, c = Math.min(C - 1, Math.floor((T - 0.10) / span)), u = (T - 0.10 - c * span) / span;
       if (T >= 0.10 && T < 0.90 && u >= 0) {
-        ju = u < 0.30 ? smooth(0, 0.30, u) : u < 0.58 ? 1 - smooth(0.30, 0.58, u) * 1.0 : 0;                 // opens, then bites shut
+        ju = u < 0.30 ? gpSpan(0, 0.30, u) : u < 0.58 ? 1 - gpSpan(0.30, 0.58, u) * 1.0 : 0;                 // opens, then bites shut
         shellK = u < 0.58 ? u / 0.58 : -1;                                                                    // the shell slides in until the jaws close on it
         S.gulp = u > 0.55 && u < 0.85 ? Math.sin((u - 0.55) / 0.30 * Math.PI) : 0;
       } else S.gulp = 0;
     } else S.gulp = 0;
     jawU.rotation.z = -0.62 * ju; jawL.rotation.z = 0.62 * ju;
     shell.visible = shellK >= 0 && shellK < 1;
-    if (shell.visible) { const e = smooth(0, 1, shellK); shell.position.set(-0.118 + 0.092 * e, -0.030 + 0.027 * e, 0.030); shell.rotation.z = 0.5 * (1 - e); shell.scale.setScalar(1 - 0.0 * e); }
+    if (shell.visible) { const e = gpSpan(0, 1, shellK); shell.position.set(-0.118 + 0.092 * e, -0.030 + 0.027 * e, 0.030); shell.rotation.z = 0.5 * (1 - e); shell.scale.setScalar(1 - 0.0 * e); }
     throat.scale.setScalar(0.01 + 0.9 * S.gulp);
     // inspect: a long lure grows from the skull; then the top mouth opens its eyelids on an eye that looks about
     let lureK = 0, eyeOpen = 0, gape = 0, lookA = 0;
     if (inspecting) {
-      lureK = smooth(0.10, 0.40, T) * (1 - smooth(0.88, 0.99, T));
-      gape = smooth(0.50, 0.66, T) * (1 - smooth(0.86, 0.96, T));
-      eyeOpen = smooth(0.58, 0.72, T) * (1 - smooth(0.84, 0.94, T));
+      lureK = gpSpan(0.10, 0.40, T) * (1 - gpSpan(0.88, 0.99, T));
+      gape = gpSpan(0.50, 0.66, T) * (1 - gpSpan(0.86, 0.96, T));
+      eyeOpen = gpSpan(0.58, 0.72, T) * (1 - gpSpan(0.84, 0.94, T));
       lookA = Math.sin(T * 18) * 0.35 * eyeOpen;
     }
     // idle: tendrils sway, fins wave
@@ -21885,7 +21864,6 @@ function buildWidowmaker() {
     L.p = p;
   };
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-  const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   legs.forEach(L => apply(L, FOLD[L.row]));
   // The string: from the tip of each front limb back to the latch -- a V that goes straight, snapping forward, when the bolt leaves. This and the limbs are what make it a crossbow.
   const stringMat = gpGlow(0xff3a3a);
@@ -21929,7 +21907,7 @@ function buildWidowmaker() {
     aimK += ((isADS ? 1 : 0) - aimK) * Math.min(1, dt * 7);
     fireK = Math.max(0, fireK - dt / 0.18);
     let crawl = 0, phase = now * 14;
-    if (inspecting) { const t = Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || 2400)); crawl = smooth(0.14, 0.26, t) * (1 - smooth(0.80, 0.92, t)); }
+    if (inspecting) { const t = Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || 2400)); crawl = gpSpan(0.14, 0.26, t) * (1 - gpSpan(0.80, 0.92, t)); }
     const snap = fireK * fireK;
     for (const L of legs) {
       let p = mix(FOLD[L.row], AIM[L.row], aimK);
@@ -21945,10 +21923,10 @@ function buildWidowmaker() {
     if (reloading) {                                                            // the crawler walks the bolt along the rail
       if (!wasReloading) { wasReloading = true; bolt.visible = false; }
       const t = Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || 1200));
-      const run = smooth(0.08, 0.62, t);
+      const run = gpSpan(0.08, 0.62, t);
       crawler.visible = t > 0.06 && t < 0.82;
       crawler.position.set(0, 0.052, 0.17 - run * 0.30);
-      const out = smooth(0.62, 0.82, t);
+      const out = gpSpan(0.62, 0.82, t);
       crawler.scale.setScalar(Math.max(0.01, 1 - out)); cBolt.visible = t < 0.62;
       cLegs.forEach(c => { c.l.rotation.y = Math.sin(now * 30 + c.i * 2 + (c.sd > 0 ? 0 : 3)) * 0.5; });
       if (t >= 0.62) { bolt.visible = true; boltOut = false; }
@@ -22006,7 +21984,6 @@ function buildGravitysEnd() {
   // ── Motion ───────────────────────────────────────────────────────────────
   const S = { aimK: 0, half: 0.85, R: 0.15, tilt: 0, spin: 0, pull: 0, bhz: 1, bhxy: 1, rc: 0, tether: 0.12 };
   const homes = new Map();
-  const smooth = (a, b, t) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   let fireAge = 9, arrowOut = false, wasReloading = false, t0 = 0;
   const layArms = () => {
     ring.rotation.set(S.tiltX || 0, S.tilt, 0);
@@ -22046,7 +22023,7 @@ function buildGravitysEnd() {
     let bhz = 1, bhxy = 1, tetherLen = 0.12;
     if (e < 0.12) { const k = e / 0.12; bhz = 1 + 1.6 * k; bhxy = 1 - 0.25 * k; tetherLen = 0.12 + 0.12 * k; }              // the hole is drawn back along the tether
     else if (e < 0.22) { const k = (e - 0.12) / 0.10; bhz = 2.6 * (1 - k) + 0.3 * k; bhxy = 0.75 * (1 - k) + 0.3 * k; tetherLen = 0.24 * (1 - k) + 0.12 * k; }   // and collapses to a point
-    else if (e < 0.6) { const k = smooth(0.22, 0.6, e); bhz = 0.3 + 0.7 * k; bhxy = 0.3 + 0.7 * k; }
+    else if (e < 0.6) { const k = gpSpan(0.22, 0.6, e); bhz = 0.3 + 0.7 * k; bhxy = 0.3 + 0.7 * k; }
     const aimScale = 1 + 0.35 * S.aimK;
     S.R = (0.15 + 0.02 * S.aimK) * (1 + 0.5 * S.rc);
     S.half = (0.85 + 0.70 * S.aimK) + 0.25 * S.rc;
@@ -22055,8 +22032,8 @@ function buildGravitysEnd() {
     S.bhz = bhz * aimScale * (1 - 0.35 * S.aimK); S.bhxy = bhxy * aimScale * (1 - 0.35 * S.aimK); S.tether = tetherLen;
     if (inspecting) {
       const t = Math.min(1, (Date.now() - g._reloadStart) / (g._reloadDur || 2400));
-      const detach = smooth(0.00, 0.10, t), orbitT = smooth(0.10, 0.50, t), swallow = smooth(0.50, 0.66, t), gone = smooth(0.66, 0.78, t);
-      const rebuild = smooth(0.84, 1.00, t);
+      const detach = gpSpan(0.00, 0.10, t), orbitT = gpSpan(0.10, 0.50, t), swallow = gpSpan(0.50, 0.66, t), gone = gpSpan(0.66, 0.78, t);
+      const rebuild = gpSpan(0.84, 1.00, t);
       S.pull = swallow * (1 - rebuild);                                          // drawn in, held as nothing, then thrown back out
       S.R = 0.15 * (1 + 0.35 * detach) * (1 - 0.96 * S.pull);
       S.spin = Math.PI * 2.6 * orbitT * (1 - S.pull);
@@ -22064,9 +22041,9 @@ function buildGravitysEnd() {
       S.tilt = Math.PI * 0.40 * orbitT * (1 - S.pull); S.tiltX = 0.9 * orbitT * (1 - S.pull);   // the arms lie down into a disk
       S.bhz = S.bhxy = (1 + 1.6 * swallow * (1 - gone)) * (1 - 0.85 * gone * (1 - rebuild));      // it swells as it swallows, then shrinks to a point
       flare.visible = t > 0.70 && t < 0.92;
-      if (flare.visible) { const k = smooth(0.70, 0.78, t) + 3.2 * smooth(0.78, 0.84, t); flare.scale.setScalar(0.4 + k * 1.4); flare.material.opacity = 1 - smooth(0.84, 0.92, t); }
+      if (flare.visible) { const k = gpSpan(0.70, 0.78, t) + 3.2 * gpSpan(0.78, 0.84, t); flare.scale.setScalar(0.4 + k * 1.4); flare.material.opacity = 1 - gpSpan(0.84, 0.92, t); }
       shock.visible = t > 0.78 && t < 0.95;
-      if (shock.visible) { const k = smooth(0.78, 0.95, t); shock.scale.setScalar(0.5 + 4.5 * k); shock.material.opacity = 0.9 * (1 - k); }
+      if (shock.visible) { const k = gpSpan(0.78, 0.95, t); shock.scale.setScalar(0.5 + 4.5 * k); shock.material.opacity = 0.9 * (1 - k); }
       for (const c of pullables) {                                              // everything on the bow is drawn into the hole, then thrown back out
         const h = homes.get(c); if (!h) continue;
         const k = S.pull, back = rebuild > 0 ? 1 + 0.12 * Math.sin(rebuild * Math.PI) : 1;
