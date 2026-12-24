@@ -1,5 +1,5 @@
 // 🌲 THE TREE PROP: pines and oaks built from a real trunk, limbs and hundreds of leaf cards painted on a canvas, plus a flat
-// stand-in of each for the far distance. Used by Vastlands (public/vast-maps.js). Everything is made here, no files to load.
+// stand-in of each for the far distance. Used by plantProps (public/map-kit.js). Everything is made here, no files to load.
 (() => {
   'use strict';
   const HEIGHT = { pine: 14, spruce: 15, oak: 11.5 };

@@ -1,6 +1,6 @@
 // 🪨 THE ROCK PROP: boulders, layered slabs and crags. Each starts as a ball, gets broken along flat faces, roughened, then painted
 // with darker crevices, pale lichen and moss on top. make() gives one that exactly fills a box 2 x 2 x 2, so the game can stretch
-// it to any size. Used by Vastlands (public/vast-maps.js).
+// it to any size. Used by plantProps (public/map-kit.js).
 (() => {
   'use strict';
   const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

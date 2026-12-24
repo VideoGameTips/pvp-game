@@ -51,12 +51,20 @@
     return u + v <= 1 ? H[a] + (H[b] - H[a]) * u + (H[c] - H[a]) * v : H[d] + (H[c] - H[d]) * (1 - u) + (H[b] - H[d]) * (1 - v);
   }
 
+  // The country goes on past the edge of the map, higher towards the horizon. (Only to look at: nobody gets there.)
+  const EDGE = 40;                                        // so far out it is still drawn as finely as the map
+  function beyond(x, z) {
+    const cx = Math.max(-HX, Math.min(HX, x)), cz = Math.max(-HZ, Math.min(HZ, z)), off = Math.hypot(x - cx, z - cz); if (!off) return height(x, z);
+    const low = 2.5 + 3 * landNoise(x / 160, z / 160) + Math.max(0, landWaves(x / 330, z / 330) + .42) * 175 * softStep(EDGE, 700, off), t = softStep(0, EDGE, off);
+    return height(cx, cz) * (1 - t) + low * t;
+  }
+
   // ── what the ground looks like ──
   const MEADOW = [.35, .50, .19], DRY = [.60, .57, .27], WOOD = [.20, .31, .14], EARTH = [.47, .37, .24];
   const mix = (a, b, t) => t <= 0 ? a : t >= 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   let shade = null;                                       // for every point of the land: how much of a wood stands over it
   const under = (x, z) => { const i = Math.round((x + HX) / CELL), j = Math.round((z + HZ) / CELL); return i < 0 || j < 0 || i >= NX || j >= NZ ? 0 : shade[j * NX + i]; };
-  const slopeAt = (x, z) => Math.hypot(height(x + 4, z) - height(x - 4, z), height(x, z + 4) - height(x, z - 4)) / 8;
+  const slopeAt = (x, z) => Math.hypot(beyond(x + 4, z) - beyond(x - 4, z), beyond(x, z + 4) - beyond(x, z - 4)) / 8;
   const dryness = (x, z) => softStep(-.12, .42, landWaves(x / 190, z / 190) + .5 * landNoise(x / 47, z / 47));      // (hay on one hillside, green grass on the next)
   function paintLand(c, x, z) {
     const fine = landNoise(x / 13, z / 13);
@@ -105,8 +113,9 @@
     for (const s of [-1, 1]) {
       piece(x + s * w / 2, z, t, d);
       for (const k of [-1, 1]) piece(x + k * (w + 3) / 4, z + s * d / 2, (w - 3) / 2, t);
-      hard(x, z + s * d / 2, 3, t, g + h, g + 2.6); box(x, g + 3.1, z + s * d / 2, 3, 1, t, 0, 0, wall); box(x, g + 2.62, z + s * d / 2, 3.3, .2, t + .14, 0, 0, BEAM);      // over the doorway
-      for (const k of [-1, 1]) box(x + k * 1.5, g + 1.2, z + s * d / 2, .2, 2.7, t + .14, 0, 0, BEAM);
+      const door = z + s * d / 2, over = Math.max(2.6, height(x, door) - g + 2.35);              // (how high the doorway is: on a slope its sill may lie higher than the middle of the house)
+      if (over < h - .3) { hard(x, door, 3, t, g + h, g + over); box(x, g + (h + over) / 2, door, 3, h - over, t, 0, 0, wall); }
+      box(x, g + Math.min(over, h - .1), door, 3.3, .2, t + .14, 0, 0, BEAM); for (const k of [-1, 1]) box(x + k * 1.5, g + over / 2 - .1, door, .2, over + .1, t + .14, 0, 0, BEAM);
       const run = w / 2 + .55, pitch = Math.atan2(high, w / 2);
       L.roof.push([x + s * run / 2, g + h + high - Math.tan(pitch) * run / 2 + .12, z, run / Math.cos(pitch) + .1, .2, d + 1.3, 0, -s * pitch, tile]);
     }
@@ -124,7 +133,7 @@
         const [x0, z0] = at(i), [x1, z1] = at(i + 1), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y0 = height(x0, z0), y1 = height(x1, z1); if (onTrack(cx, cz) || i === n >> 1) continue;      // (a gap to walk in by)
         const long = Math.hypot(x1 - x0, z1 - z0), flat = Math.abs(x1 - x0) > Math.abs(z1 - z0); post(x0, z0); post(x1, z1);
         for (const up of [.42, .86]) L.box.push([cx, (y0 + y1) / 2 + up, cz, Math.hypot(long, y1 - y0), .12, .07, flat ? 0 : -PI / 2, Math.atan2(y1 - y0, long), 0x7a5d42]);
-        solid(null, cx, cz, flat ? long : .2, flat ? .2 : long, .95);
+        solid(null, cx, cz, flat ? long : .2, flat ? .2 : long, .72);                              // (you jump it, a car rolls over it)
       }
     };
     fence(x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z - d / 2 - 1); fence(x - w / 2 - 1, z - d / 2 - 1, x - w / 2 - 1, z + d / 2 + 1);
@@ -133,7 +142,7 @@
 
   function* drawAll() {
     const group = MAP_GROUPS[ID], cube = new THREE.BoxGeometry(1, 1, 1), grain = (base, dark) => speckledTile(base, [[1500, [dark, 'rgba(255,255,255,.22)'], 4]], 61);
-    terrainMesh(group, { X: HX, Z: HZ, cell: CELL, height, bright: .95, uneven: .1, bands: [[0, 0xffffff], [1, 0xffffff]], map: landTile(), paint: paintLand }); yield .62;
+    terrainMesh(group, { X: HX + EDGE, Z: HZ + EDGE, cell: CELL, height: beyond, bright: .95, uneven: .1, bands: [[0, 0xffffff], [1, 0xffffff]], map: landTile(), paint: paintLand }); yield .62;
     drawBeyond(group); yield .68;
     layTracks(group, TRACKS, height, 4.6, { yards: YARDS, there: (x, z) => inField(x, z, 1) ? 0 : 1, squares: 0 }); yield .74;
     drawFields(group);
@@ -144,22 +153,18 @@
     drawCrowd(group, cube, laidStone(), L.wall);
     drawCrowd(group, new THREE.CylinderGeometry(.5, .5, 1, 14).rotateZ(PI / 2), new THREE.MeshLambertMaterial({ map: speckledTile('#c9a654', [[900, ['rgba(90,60,10,.28)', 'rgba(255,235,160,.3)'], 7]], 9) }), L.bale); yield .8;
     yield* plantProps(group, TREES, ROCKS, .9, 0);
-    PVP_GRASS.grow(group, height, whatGrows);
+    PVP_GRASS.grow(group, beyond, whatGrows);
     // the plain boxes are only there to bump into: what is not seen is not kept (the colliders are elsewhere)
     group.children = group.children.filter(o => { if (!o.isMesh || o.visible || o.isInstancedMesh || o.userData.mover) return true; o.parent = null; return false; });
   }
-  // The country goes on past the edge of the map: coarser, higher towards the horizon, with woods on it.
+  // The rest of it, coarser, with woods on it. It begins under the rim of the fine part, so that no light comes through where they meet.
   function drawBeyond(group) {
-    const STEP = 40, far = 1400, at = (x, z) => {
-      const cx = Math.max(-HX, Math.min(HX, x)), cz = Math.max(-HZ, Math.min(HZ, z)), off = Math.hypot(x - cx, z - cz); if (!off) return height(x, z) - (Math.abs(x) < HX && Math.abs(z) < HZ ? 5 : .4);
-      const rise = softStep(30, 700, off);
-      return height(cx, cz) * (1 - softStep(0, 200, off)) + Math.max(0, landWaves(x / 330, z / 330) + .42) * 175 * rise + Math.max(0, landWaves(x / 90, z / 90) + .3) * 9 * softStep(0, 120, off) - .4;
-    };
-    const n = far * 2 / STEP + 1, pos = [], col = [], uv = [], idx = [], c = new THREE.Color();
+    const STEP = 40, far = 1400, n = far * 2 / STEP + 1, pos = [], col = [], uv = [], idx = [], c = new THREE.Color(), out = (x, z) => Math.abs(x) > HX + EDGE || Math.abs(z) > HZ + EDGE;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = i * STEP - far, z = j * STEP - far, y = at(x, z), woods = softStep(-.05, .2, landNoise(x / 120, z / 120)); const is = mix(mix(MEADOW, DRY, dryness(x, z)), WOOD, woods * .8), light = .85 + landHash(i, j) * .12;
-      pos.push(x, y, z); col.push(is[0] * light, is[1] * light, is[2] * light); uv.push(x / 9, z / 9);
-      if (woods > .5 && y > 0 && Math.abs(x) + Math.abs(z) < 1900 && (Math.abs(x) > HX + 30 || Math.abs(z) > HZ + 30)) for (let k = 0; k < 2; k++) { const tx = x + (landHash(i, j + k * 91) - .5) * 38, tz = z + (landHash(i + 57, j + k * 13) - .5) * 38; TREES.push([tx, at(tx, tz) - .3, tz, .9 + landHash(j, i + k) * .7, k ? 0 : 1]); }
+      const x = i * STEP - far, z = j * STEP - far, woods = softStep(-.05, .2, landNoise(x / 120, z / 120)), light = .85 + landHash(i, j) * .12;
+      pos.push(x, beyond(x, z) - (out(x, z) ? .3 : Math.abs(x) < HX + EDGE && Math.abs(z) < HZ + EDGE ? 6 : .8), z); uv.push(x / 9, z / 9);
+      paintLand(c, x, z); const is = mix([c.r, c.g, c.b], WOOD, woods * .8); col.push(is[0] * light, is[1] * light, is[2] * light);
+      if (woods > .5 && out(x, z) && Math.abs(x) + Math.abs(z) < 1900) for (let k = 0; k < 2; k++) { const tx = x + (landHash(i, j + k * 91) - .5) * 38, tz = z + (landHash(i + 57, j + k * 13) - .5) * 38; TREES.push([tx, beyond(tx, tz) - .4, tz, .9 + landHash(j, i + k) * .7, k ? 0 : 1]); }
       if (i < n - 1 && j < n - 1 && !(x >= -HX && x + STEP <= HX && z >= -HZ && z + STEP <= HZ)) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
     }
     const geo = new THREE.BufferGeometry(); geo.setIndex(idx); for (const [name, list, size] of [['position', pos, 3], ['color', col, 3], ['uv', uv, 2]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, size)); geo.computeVertexNormals();
@@ -177,10 +182,11 @@
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: rows, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = mesh.receiveShadow = true; group.add(mesh);
   }
   function whatGrows(x, z) {
-    const f = inField(x, z); if (f) { const row = Math.abs((x / .75) % 1); return f.kind === 'corn' ? [4, 3.2, .95] : f.kind === 'greens' ? row < .5 ? [0, 3, .34] : null : [1, .9, .2]; }
+    const { meadow, dry, daisies, poppies, corn } = PVP_GRASS.KINDS, f = inField(x, z);
+    if (f) return f.kind === 'corn' ? [corn, 4.4, .95] : f.kind === 'stubble' ? [dry, .9, .2] : Math.abs(x / .75 % 1) < .5 ? [meadow, 3, .34] : null;      // (greens stand in rows)
     if (onTrack(x, z) || YARDS.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r * .8)) return null;
-    const dry = dryness(x, z), bloom = landNoise(x / 17 + 40, z / 17), wood = under(x, z), thick = 1.15 + .6 * landNoise(x / 9, z / 9);
-    return wood > .5 ? [0, .5, .3] : dry > .55 ? [1, thick, .46] : bloom > .35 ? [bloom > .62 ? 3 : 2, thick, .4] : [0, thick, .36];
+    const bloom = landNoise(x / 17 + 40, z / 17), thick = 1.15 + .6 * landNoise(x / 9, z / 9);
+    return under(x, z) > .5 ? [meadow, .5, .3] : dryness(x, z) > .55 ? [dry, thick, .46] : bloom > .35 ? [bloom > .62 ? poppies : daisies, thick, .4] : [meadow, thick, .36];
   }
 
   sheetMap(ID, {

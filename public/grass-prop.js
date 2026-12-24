@@ -7,7 +7,7 @@
 (() => {
   'use strict';
   const KINDS = { meadow: 0, dry: 1, daisies: 2, poppies: 3, corn: 4 }, MANY = 5;
-  const REACH = 44, CLOSE = 13, SQUARE = 3, MOST = 3800;                        // metres (every tuft has a reach of its own between the two: the nearer, the thicker), metres, tufts at one time
+  const REACH = 44, CLOSE = 13, SQUARE = 3, MOST = 4200;                        // metres (every tuft has a reach of its own between the two: the nearer, the thicker), metres, tufts at one time
 
   function picture() {                                                          // five tufts beside each other, each with its foot at the bottom
     const W = 128, H = 128, r = seeded(19), any = list => list[Math.floor(r() * list.length)];
@@ -18,8 +18,10 @@
         g.fillStyle = any(inks); for (let k = 0; k < 6; k++) { const a = k * 1.047; g.beginPath(); g.arc(x + Math.cos(a) * size * .62, y + Math.sin(a) * size * .62, size * .55, 0, 7); g.fill(); } g.fillStyle = middle; g.beginPath(); g.arc(x, y, size * .42, 0, 7); g.fill(); } };
       const green = ['#7c9a4a', '#8aa856', '#6d8b41', '#9ab765', '#76954a'], pale = ['#b3a863', '#c2b672', '#a49c58', '#cfc383'], gold = ['#cfa63d', '#dcb64c', '#bd9331', '#e3c261'];
       tuft(0, 30, green, 48, 122); tuft(1, 30, pale, 44, 120); tuft(2, 22, green, 34, 84); heads(2, 7, ['#ffffff', '#fff6da'], '#f2b92c', 9); tuft(3, 22, green, 34, 84); heads(3, 6, ['#d8402f', '#e2553a', '#5f73d6'], '#2a2320', 10);
-      tuft(4, 26, gold, 70, 104);
-      for (let i = 0; i < 11; i++) { const x = 4 * W + 18 + r() * 92, y = 8 + r() * 30; g.fillStyle = any(gold); for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(x + (k % 2 ? 3 : -3), y + k * 6, 4, 6, k % 2 ? .5 : -.5, 0, 7); g.fill(); } }
+      for (let i = 0; i < 34; i++) {                                              // stalks, each with a slender ear and its bristles
+        const x = 4 * W + 14 + r() * 100, top = 10 + r() * 34, lean = (r() - .5) * 18, ink = any(gold); g.strokeStyle = any(['#b9953f', '#a88a3c', '#c7a64c']); g.lineWidth = 2; g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(x, 70, x + lean, top + 20); g.stroke();
+        g.fillStyle = ink; for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(x + lean + (k % 2 ? 1.8 : -1.8), top + k * 4.2, 2.3, 3.8, k % 2 ? .4 : -.4, 0, 7); g.fill(); } g.strokeStyle = ink; g.lineWidth = 1; for (const s of [-4, 0, 4]) { g.beginPath(); g.moveTo(x + lean, top + 6); g.lineTo(x + lean + s, top - 8); g.stroke(); }
+      }
     });
     map.minFilter = THREE.LinearMipmapLinearFilter;
     return map;
@@ -62,9 +64,9 @@
       for (let k = 0; k < n; k++) {
         const x = (i + rnd()) * SQUARE, z = (j + rnd()) * SQUARE, here = what(x, z), size = .75 + rnd() * .5, turn = rnd() * Math.PI, light = .82 + rnd() * .3;
         if (!here || n - k < 1 && rnd() > n - k) continue;
-        const y = ground(x, z);
+        const y = ground(x, z), wide = here[2] * size * (here[0] === KINDS.corn ? 1.05 : 1.9);
         if (wallsAt(x, z).some(w => w.max.y > y + .6 && x > w.min.x - .2 && x < w.max.x + .2 && z > w.min.z - .2 && z < w.max.z + .2)) continue;      // (in a wall, or under a roof)
-        o.position.set(x, y - .05, z); o.rotation.set(0, turn, 0); o.scale.set(here[2] * 1.9 * size, here[2] * size, here[2] * 1.9 * size); o.updateMatrix();
+        o.position.set(x, y - .05, z); o.rotation.set(0, turn, 0); o.scale.set(wide, here[2] * size, wide); o.updateMatrix();
         list.push({ m: o.matrix.clone(), x, z, kind: here[0], light, reach: CLOSE + (REACH - CLOSE) * rnd() });
       }
       squares.set(key, list); return list;
