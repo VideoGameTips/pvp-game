@@ -16701,22 +16701,27 @@ function buildFrostPistol() {
   }
   for (const [a, len] of [[0.15, 0.072], [2.95, 0.068], [-0.75, 0.060], [3.85, 0.064], [-1.55, 0.056], [0.75, 0.052], [2.35, 0.055]]) grow(a, 0.082, len, 0.75, 0.0095);   // the big ones
   for (const [x, y, len] of [[-0.009, 0.006, 0.040], [0.009, 0.008, 0.046], [0, -0.004, 0.052]]) spike(g, rime, [x, y, 0.094], [x * 18, (y - 0.016) * 14, 1], len, 0.0065);   // and a few straight back, out of the rear
+  const crystals = [];
   for (const { host, mat, pos } of buckets.values()) {                                  // each region's spikes become one mesh, centred on itself
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals(); geo.computeBoundingBox();
     const mid = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-mid.x, -mid.y, -mid.z);
     const m = new THREE.Mesh(geo, mat); m.position.copy(mid); if (host !== g) m.position.sub(host.position);
-    m.userData.noSmooth = true; host.add(m);
+    m.userData.noSmooth = true; host.add(m); crystals.push(m);
   }
   g._equipGlow = [ice, rime];
   if (g._flash) _hackFlash(g._flash, 0xaaf0ff);
   const mist = new THREE.Group(); mist.userData.eqFx = true; g.add(mist);
   const puffs = [];
   for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _mistTexture(), transparent: true, depthWrite: false, opacity: 0 })); mist.add(sp); puffs.push({ sp, ph: i / 5, x: (Math.random() - 0.5) * 0.016, z: -0.06 + Math.random() * 0.09 }); }
-  const inner = g._tick;
+  const inner = g._tick; let clear = 0;                                                  // 0..1: how far the ice at the back has drawn in, so that you can see past it when you aim
   g._tick = (dt, now, assembling) => {
     if (inner) inner(dt, now, assembling);
-    const fired = !!(g._flash && g._flash.visible);
+    const fired = !!(g._flash && g._flash.visible), aimed = isADS && weaponModels[currentWeaponIdx] === g ? 1 : 0;
+    if (clear !== aimed) {
+      clear = Math.abs(aimed - clear) < 0.01 ? aimed : clear + (aimed - clear) * Math.min(1, dt * 12);
+      for (const m of crystals) m.scale.setScalar(1 - clear * 0.72);
+    }
     for (const p of puffs) {                                                            // vapour curling up off the slide; a shot throws a burst of it
       const life = (now * 0.35 + p.ph) % 1;
       p.sp.position.set(p.x + Math.sin(now * 1.4 + p.ph * 9) * 0.006, 0.045 + life * 0.07, p.z - life * 0.03);
@@ -16801,10 +16806,12 @@ function buildErrorAK() {
     const fired = !!(g._flash && g._flash.visible);
     crawl += dt; if (crawl > 0.14 || fired) { crawl = 0; tex.offset.set(Math.floor(Math.random() * 8) / 8, Math.floor(Math.random() * 8) / 8); kit.edge.color.setHex(Math.random() < 0.12 ? 0xffffff : 0xff2a3d); }   // the checker crawls, the lines flash white
     cube.rotation.x += dt * 1.7; cube.rotation.y += dt * 2.3; cube.visible = !(Math.random() < 0.05);
+    const aimed = isADS && weaponModels[currentWeaponIdx] === g;
     for (const s of shards) {
       if (now < s.until) { s.m.position.copy(s.home).add(s.off); s.m.visible = Math.random() > 0.15; }
       else { s.m.visible = true; s.m.position.set(s.home.x + Math.sin(now * 0.9 + s.ph) * 0.006, s.home.y + Math.sin(now * 1.3 + s.ph) * 0.008, s.home.z); if (fired || Math.random() < dt * 0.9) { s.until = now + 0.1 + Math.random() * 0.15; s.off.set((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.1); } }
       s.m.rotation.x += dt * 0.8; s.m.rotation.y += dt * 1.1;
+      if (aimed && s.home.z > -0.26) s.m.visible = false;                                // (right in front of your eye they would hide half the screen)
     }
   };
   return g;
@@ -17315,6 +17322,7 @@ function buildLegendDaggers() {
   g._flames.forEach((f, i) => { const m = f.mesh; m.position.set(m.position.x, 0.002, -0.050); kids[i < 3 ? 0 : 1].add(m); });
   g._embers.forEach((e, i) => { e.y = 0.004; e.z = -0.050; kids[i < 3 ? 0 : 1].add(e.mesh); });
   g._legendDaggerSkin = true;
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.118, 0), front: new THREE.Vector3(0, 0.118, -0.2) };     // you aim over the third one, not through it
   const oldTick = g._tick, oldCalm = g._calm, float = kids[2], base = float && { y: float.position.y, rz: float.rotation.z };
   g._tick = (dt, now, assembling) => {
     if (oldTick) oldTick(dt, now, assembling);
