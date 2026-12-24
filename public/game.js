@@ -63925,7 +63925,7 @@ function spawnSmokeCloud(pos,color=0xb0b0b0) {
       puff.scale.setScalar(0.3 + grow * 0.7 + hang * 0.18 + fade * 0.10);
       puff.material.opacity = puff.userData.thick * grow * (1 - fade);
     }
-  }, ...puffs).then(() => smokeVolumes.splice(smokeVolumes.indexOf(volume), 1));
+  }, ...puffs).then(() => { const i = smokeVolumes.indexOf(volume); if (i >= 0) smokeVolumes.splice(i, 1); });
 }
 
 // Draws something for `ms`, then takes it away and gives its memory back. A match that ends takes it along.
