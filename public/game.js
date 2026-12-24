@@ -5538,20 +5538,20 @@ function buildMapGlow(name) {
 
 camera.add(_vmKey); camera.add(_vmFill);
 scene.add(camera);   // lights parented to the camera only render if it is in the scene
+// Every gun that was ever held hangs here, hidden: a hundred of them are five thousand parts. Where those are only matters once they show.
+camera.updateMatrixWorld = function (force) {
+  const all = this.children; this.children = all.filter(o => o.visible);
+  try { THREE.PerspectiveCamera.prototype.updateMatrixWorld.call(this, force); } finally { this.children = all; }
+};
 
 // ── Weapon view models ─────────────────────────────────────────────────────
 const sMat  = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
 
 // ── 💥 Muzzle blast ────────────────────────────────────────────────────────
 // Brief, violently bright, throws light on what is in front of you, and leaves smoke behind. One pooled light and a ring of puffs, so a minigun allocates nothing.
-let _muzzleLight = null;
-function _getMuzzleLight() {
-  if (!_muzzleLight) {
-    _muzzleLight = new THREE.PointLight(0xffcc66, 0, 14, 2);
-    scene.add(_muzzleLight);
-  }
-  return _muzzleLight;
-}
+// (The light is there from the start: one light more, and every material in sight has to be made ready for it again. That once stopped the first shot of a match for a third of a second.)
+const _muzzleLight = new THREE.PointLight(0xffcc66, 0, 14, 2);
+scene.add(_muzzleLight);
 const _smokePool = [];
 let _smokeIdx = 0;
 // 💨 One soft texture for every puff: three offset blobs that fade to nothing at the edge, so it is lopsided and does not look like a ball.
@@ -5730,7 +5730,7 @@ function triggerMuzzleBlast(model, opts = {}) {
 
   const world = new THREE.Vector3(); flash.getWorldPosition(world);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  const light = _getMuzzleLight();
+  const light = _muzzleLight;
   light.color.setHex(tint);
   light.position.copy(world);
 
@@ -9079,6 +9079,12 @@ function makeRealWorldGun(weaponId, skinId, wrap) {
   gun.userData.hoseEnd = made.userData.hoseEnd;
   gun.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.sharedGeo = true; } });
   return gun;
+}
+// What the bots carry, and its picture for the kill feed, one after the other before the round: made in the fight, each stopped the picture for a moment.
+function makeBotGuns() {
+  const ids = [...new Set(gameBots.flatMap(b => [b.weaponId, b.primaryId, b.secondaryId, b.meleeId]))].filter(Boolean), jobs = [...ids.map(id => () => makeRealWorldGun(id)), ...ids.map(id => () => weaponIconURL(id))];
+  const next = () => { const until = performance.now() + 5; while (jobs.length && performance.now() < until) try { jobs.shift()(); } catch (e) { console.warn('[gun]', e); } if (jobs.length) setTimeout(next, 30); };
+  whenLooks('guns', next);
 }
 function _worldGun(weaponId, skinId, wrap) {
   const src = modelSeen(weaponId, skinId); if (!src) return null;
@@ -13978,8 +13984,19 @@ const KILL_LOG_CAP = 20; // auto-cleanup keeps newest 20 (favorites/pins immune)
 try {
   const saved = JSON.parse(localStorage.getItem('pvp_kill_log') || '[]');
   if (Array.isArray(saved)) killLog = saved;
+  for (const kill of killLog) kill.frames = onStage(kill.frames, kill.killerId, kill.victimId);
 } catch (e) {}
+// Who is in the replay: the two of them and the eight nearest to where it happened. (With all hundred of a big match six kills filled the browser's
+// whole store: nothing else could be saved any more, and every further kill tried again.)
+function onStage(frames, killerId, victimId) {
+  const last = frames?.[frames.length - 1]?.entities, spot = last?.[victimId] || last?.[killerId]; if (!spot) return frames;
+  const far = id => id === killerId || id === victimId ? -1 : Math.hypot(last[id].x - spot.x, last[id].z - spot.z), ids = Object.keys(last).sort((a, b) => far(a) - far(b)).slice(0, 10);
+  return frames.map(f => ({ entities: Object.fromEntries(ids.filter(id => f.entities[id]).map(id => [id, f.entities[id]])) }));
+}
+let _killLogSoon = 0;                       // (written a little after the kill, not in the middle of it)
+window.addEventListener('pagehide', () => { if (_killLogSoon) saveKillLogToDisk(); });
 function saveKillLogToDisk() {
+  clearTimeout(_killLogSoon); _killLogSoon = 0;
   try { localStorage.setItem('pvp_kill_log', JSON.stringify(killLog)); }
   catch (e) { /* quota — drop oldest non-favorite and retry once */
     const i = killLog.map((k,idx)=>({k,idx})).reverse().find(o=>!o.k.favorite && !o.k.pinned);
@@ -14020,7 +14037,7 @@ function lookOfName(name) {
 function saveKillReplay(victimId, weaponId) {
   if (!KILLCAM.buf.length) return;
   // Deep-copy + round the recent frames so storage stays compact
-  const frames = KILLCAM.buf.map(f => ({
+  const frames = onStage(KILLCAM.buf, myId, victimId).map(f => ({
     entities: Object.fromEntries(Object.entries(f.entities).map(([id, e]) =>
       [id, { x: rd(e.x), y: rd(e.y), z: rd(e.z), rotY: rd(e.rotY||0), rotX: rd(e.rotX||0) }])),
   }));
@@ -14045,7 +14062,7 @@ function saveKillReplay(victimId, weaponId) {
                     frames, killerId: myId, victimId, favorite: false, pinned: false, score,
                     kind, slide });
   autoCleanupKillLog();
-  saveKillLogToDisk();
+  _killLogSoon ||= setTimeout(saveKillLogToDisk, 2500);
 }
 // 🤖 Keep newest KILL_LOG_CAP, but never evict favorited or pinned entries.
 function autoCleanupKillLog() {
@@ -22524,7 +22541,6 @@ function sightTargetPoints(target) {
   const id = sightTargetId(target), local = target.isPlayer;
   const mesh = local ? null : remoteMeshes[id], rig = mesh?._rig;
   if (rig?.head && rig.torso && rig.armL && rig.armR && rig.pelvis) {
-    mesh.updateWorldMatrix(true, true);
     return [rig.head, rig.torso, rig.armL, rig.armR, rig.pelvis].map(part => part.getWorldPosition(new THREE.Vector3()));
   }
   // The local first-person body is hidden; derive its pose from the same eye
@@ -22541,7 +22557,7 @@ function sightTargetPoints(target) {
 }
 function botSightEye(bot) {
   const mesh = remoteMeshes[bot.id];
-  if (mesh?._rig?.head) { mesh.updateWorldMatrix(true, true); return mesh._rig.head.getWorldPosition(new THREE.Vector3()); }
+  if (mesh?._rig?.head) return mesh._rig.head.getWorldPosition(new THREE.Vector3());
   return new THREE.Vector3(bot.x, (bot.y || 0) + 1.65, bot.z);
 }
 function botWeaponOrigin(bot) {
@@ -22596,7 +22612,7 @@ function botPerceivedTarget(bot) {
   return s.target;
 }
 function sightWeaponClear(eye, origin, point, weaponId) {
-  if (!point || wallColliders.some(box => box.containsPoint(origin))) return false;
+  if (!point || wallsAt(origin.x, origin.z).some(box => box.containsPoint(origin))) return false;
   // Penetrating rounds retain their existing collision/damage rules, but still
   // require visual acquisition. This is not permission to see through a wall.
   return gatecrasherPiercesWalls(weaponId) || (sightRayClear(eye, origin) && sightRayClear(origin, point));
@@ -22936,10 +22952,9 @@ function _gravBoom(b, pos) {                                                    
 }
 // ⚡ The Energy Rifle's afterglow: behind the bolt a thick ribbon of light is laid down and stays for afterTrailMs (0.8 s), shrinking and fading as it goes. It is cut in
 // short capsules, one per frame, from where the bolt was to where it is; a rebound ends one run and starts another at the wall.
-const _TRAIL = { segs: [], levels: null, glowGeo: null, coreGeo: null };
+const _TRAIL = { segs: [], sets: new Map(), glowGeo: new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), coreGeo: new THREE.CylinderGeometry(1, 1, 1, 8, 1, true) };
 const _TRAIL_MAX = 220;
 function _trailInit(color) {                                    // the ten fade steps for a colour (made once for each)
-  if (!_TRAIL.glowGeo) { _TRAIL.glowGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true); _TRAIL.coreGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); _TRAIL.sets = new Map(); }
   let L = _TRAIL.sets.get(color); if (L) return L;
   L = [];
   for (let i = 0; i < 10; i++) {
@@ -22949,7 +22964,7 @@ function _trailInit(color) {                                    // the ten fade 
       core: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: f, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     });
   }
-  _TRAIL.sets.set(color, L); if (!_TRAIL.levels) _TRAIL.levels = L;
+  _TRAIL.sets.set(color, L);
   return L;
 }
 const _TRAIL_Y = new THREE.Vector3(0, 1, 0), _TRAIL_D = new THREE.Vector3();
@@ -28604,8 +28619,8 @@ function runCountdown(seconds, onDone) {
     if(match!==owner || matchEpoch!==epoch || owner?.over){
       overlay.style.display='none';countdownActive=false;return;
     }
-    // PAUSE: if the loadout screen is open, hide countdown + re-check every 0.5s without ticking down
-    if (isLoadoutOpen() && !liveLoadoutOpen()) {
+    // PAUSE: while the loadout screen or the cover of a map is up, hide countdown + re-check every 0.5s without ticking down
+    if ((isLoadoutOpen() && !liveLoadoutOpen()) || (!mpMatch() && document.getElementById('map-cover'))) {
       overlay.style.display = 'none';
       setTimeout(tick, 500);
       return;
@@ -29883,6 +29898,7 @@ eachFrame('barrels', updateBarrels);
 eachFrame('social-camera', updateSocialView);
 eachFrame('view', chooseView);
 eachFrame('draw', drawFrame);
+eachFrame('programs', keepPrograms);                      // (map-loader.js)
 
 // ── Loadout screen ─────────────────────────────────────────────────────────
 function catalogSkin(id){return MODEL_SKINS.find(s=>s.id===id)||MELEE_MODEL_SKINS.find(s=>s.id===id)||SUPPORT_MODEL_SKINS.find(s=>s.id===id);}

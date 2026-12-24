@@ -352,12 +352,12 @@ function spawnGameBots() {
     grantSpawnShield(0);
     return;
   }
-  tellOfBots(bots);
+  tellOfBots(bots); makeBotGuns();
   inLobby = false;
   initMatch();
   arrivals.forEach((words, i) => inMatch(1200 + i * 700, () => showAnnouncement(...words)));
   holdForRoundStart();
-  inMatch(400 + bots.length * 40, startMatchRound);
+  inMatch(Math.min(1200, 400 + bots.length * 40), startMatchRound);
 }
 function nameOverHead(bot) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;

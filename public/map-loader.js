@@ -208,8 +208,20 @@ function coverPage(name, line, picture) {
       return answer;
     } };
 }
-// The first pictures of a map take longest, everything in them is new to the graphics card: the cover stays until three came quickly.
-function closeWhenSmooth(cover) {
+// The graphics card gets ready for everything that is in the scene, hidden or not, and for the vehicles that stand far off as plain ones: all at once and
+// while the page goes on.
+function warmScene() {
+  const odd = [], away = new THREE.Group(); away.children = window.PVP_VEHICLES?.putAway() || [];
+  PVP_SPECKS.ready();
+  scene.traverse(o => { if (o.material && !o.geometry) { odd.push([o, o.material]); o.material = null; } });      // (a muzzle flash: a group that says which material its parts have)
+  try { return Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(away, camera, scene)]); } finally { for (const [o, material] of odd) o.material = material; }
+}
+// What it has made ready stays: three.js throws a program away with the last thing that used it, and the next spark or shell case had to wait for it again.
+function keepPrograms() { for (const p of renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } }
+// The first pictures of a map take longest: the cover stays until three came quickly.
+async function closeWhenSmooth(cover) {
+  const soon = ms => new Promise(done => setTimeout(done, ms));
+  for (let i = 0; i < 2; i++) { try { await Promise.race([warmScene(), soon(4000)]); } catch (e) { console.warn('[map]', e); } await soon(100); }      // (twice: the first picture brings in the crowd and the vehicles)
   const end = performance.now() + 2500; let last = 0, quick = 0;
   const look = () => {
     const now = performance.now(); quick = now - last < 70 ? quick + 1 : 0; last = now;

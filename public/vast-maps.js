@@ -23,6 +23,7 @@
     rock: lit(surface('#85817a', [[1800, ['rgba(30,30,30,.18)', 'rgba(255,255,255,.1)'], 5]], 31)),
     hill: lit(surface('#8fa65a', [[2400, ['rgba(60,80,25,.2)', 'rgba(190,200,110,.22)', 'rgba(120,140,60,.2)'], 3], [200, ['rgba(150,125,70,.28)'], 5]], 17)),
     leaf: flat(0x3f6f35), leaf2: flat(0x56853c), bark: flat(0x5a4330), hay: flat(0xd1b45a), road: flat(0x5b5e64), line: flat(0xe8e4d0),
+    track: Object.assign(lit(surface('#9a8c6d', [[1800, ['rgba(70,55,30,.2)', 'rgba(205,190,150,.2)'], 4], [120, ['rgba(110,104,92,.45)'], 6]], 23)), { vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
   });
   const group = () => MAP_GROUPS[ID];
   const decor = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.userData.themeDecor = true; m.userData.mapStatic = true; m.castShadow = true; group().add(m); return m; };
@@ -240,18 +241,22 @@
     roadHash.clear();
     for (const line of branches) for (const q of line) { const key = Math.floor(q[0] / HCELL) + ',' + Math.floor(q[1] / HCELL); (roadHash.get(key) || roadHash.set(key, []).get(key)).push(q); }
   }
-  function layBranches(ground, width, color) {
-    const pos = [], idx = [];
+  function layBranches(ground, width) {                                // tracks of trodden earth: their edges run out into the grass, so bends and crossings show no seams
+    const pos = [], col = [], uv = [], up = [], idx = [], ACROSS = [[-.62, 0], [-.36, 1], [.36, 1], [.62, 0]];
     for (const line of branches) {
       const base = pos.length / 3;
       line.forEach(([x, z], i) => {
-        const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
-        for (const s of [-1, 0, 1]) { const px = x + nx * s * width / 2, pz = z + nz * s * width / 2; pos.push(px, ground(px, pz) + .17, pz); }
+        const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l, end = Math.min(1, i / 2, (line.length - 1 - i) / 2);
+        for (const [s, there] of ACROSS) {
+          const px = x + nx * s * width, pz = z + nz * s * width, slope = new THREE.Vector3(ground(px - 2, pz) - ground(px + 2, pz), 4, ground(px, pz - 2) - ground(px, pz + 2)).normalize();
+          pos.push(px, ground(px, pz) + .17, pz); col.push(1, 1, 1, there * end * softStep(3, 6, Math.abs(px - roadX(pz)))); uv.push(px / 6, pz / 6); up.push(slope.x, slope.y, slope.z);
+        }
       });
-      for (let i = 0; i < line.length - 1; i++) if (offField(...line[i]) > 1 && offField(...line[i + 1]) > 1) for (let k = 0; k < 2; k++) { const a = base + i * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+      for (let i = 0; i < line.length - 1; i++) if (offField(...line[i]) > 1 && offField(...line[i + 1]) > 1) for (let k = 0; k < 3; k++) { const a = base + i * 4 + k; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
+    const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
+    for (const [name, list, size] of [['position', pos, 3], ['color', col, 4], ['uv', uv, 2], ['normal', up, 3]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+    const mesh = new THREE.Mesh(geo, mats().track); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
     cutMesh(mesh, 240);
   }
   // strips laid on the land along the road: all the pieces of one colour in one mesh
@@ -473,7 +478,7 @@
     ribbon(ground, [[-BIGZ + 1, BIGZ - 1]], 8, 0.14, 3, 0x55585e);
     for (let z = -BIGZ + 12; z < BIGZ - 8; z += 14) dashes.push([z, z + 6]);
     ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
-    layBranches(ground, 5.5, 0x63615c);
+    layBranches(ground, 5.5);
     drawAirfield();
     farWoods(ground); yield .6;
     strewRocks(ground); yield .65;
@@ -503,7 +508,7 @@
         if (!o.isMesh || o.userData.themeDecor) continue;
         if (o.userData.floor || (o.geometry.parameters && o.geometry.parameters.height === WALL)) { o.visible = false; continue; }
         if (!o.visible) continue;
-        retile(o); o.material = o.userData.mat || m.stone;
+        retile(o); o.material = o.userData.mat || (o.geometry.parameters?.width === 34 ? window.PVP_BUNKER.materials().wall : m.stone);      // (34: the screens before the pads)
       }
     },
     draw: function* (K) {
@@ -530,6 +535,7 @@
       // a stack of sandbags, from the ground up to `high` above the datum (angle as for K.b)
       const bags = (x, z, w, d, high, angle = 0, from = ground(x, z) - 0.1) => { unseen(() => K.b(x, z, w, d, high, 0, angle)); const seed = ++built;
         for (const s of [1, -1]) DRESS.push(() => stand(window.PVP_BUNKER.sandbags(w, d, high - from, seed), s * x, from, s * z, angle + (s < 0 ? Math.PI : 0))); };
+      for (const s of [1, -1]) DRESS.push(() => stand(window.PVP_BUNKER.sandbags(34, 1.1, .75, 9 + s), 0, 5.8, s * 198, 0));      // along the top of the screens before the pads
       // the middle of the valley: a broken checkpoint either side of the road
       for (const [x, z, w, d] of [[-13, 7, 7, 1.2], [14, 16, 1.2, 8], [-9, 24, 4, 3], [19, -2, 5, 1.2]]) bags(x, z, w, d, top(x, z, w, d) + 2.1);
       K.poi('Middle of the valley', 6, 6, 0); claim(0, 0, 26);

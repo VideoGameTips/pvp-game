@@ -71,7 +71,8 @@ window.PVP_SPECKS = (() => {
     }
   }
   const clear = () => { for (const { mesh, live } of sorts.values()) { live.length = 0; mesh.count = 0; } };
-  return { add, tick, clear, count: () => [...sorts.values()].reduce((n, k) => n + k.live.length, 0) };
+  const ready = () => { for (const shape in SHAPES) { sort(shape, false); sort(shape, true); } };       // (there before the first one flies: map-loader.js)
+  return { add, tick, clear, ready, count: () => [...sorts.values()].reduce((n, k) => n + k.live.length, 0) };
 })();
 
 // ── Wet rounds ───────────────────────────────────────────────────────────────────
