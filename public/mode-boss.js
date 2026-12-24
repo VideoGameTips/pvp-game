@@ -153,7 +153,7 @@ const _bossBulletGeo = new THREE.SphereGeometry(0.13, 8, 6), _bossBulletMat = ne
 function _bossSegHitsWall(a, b) {
   const d = b.clone().sub(a), len = d.length(); if (len < 1e-4) return false;
   const ray = new THREE.Ray(a, d.multiplyScalar(1 / len)), hit = new THREE.Vector3();
-  for (const box of wallColliders) { if (ray.intersectBox(box, hit) && hit.distanceTo(a) <= len) return true; }
+  for (const box of wallsAlong(a.x, a.z, b.x, b.z)) if (ray.intersectBox(box, hit) && hit.distanceTo(a) <= len) return true;
   return false;
 }
 function _bossBoom(pos, radius, dmg, weapon) {
