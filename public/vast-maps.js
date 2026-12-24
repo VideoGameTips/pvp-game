@@ -508,7 +508,7 @@
         if (!o.isMesh || o.userData.themeDecor) continue;
         if (o.userData.floor || (o.geometry.parameters && o.geometry.parameters.height === WALL)) { o.visible = false; continue; }
         if (!o.visible) continue;
-        retile(o); o.material = o.userData.mat || m.stone;
+        retile(o); o.material = o.userData.mat || (o.geometry.parameters?.width === 34 ? window.PVP_BUNKER.materials().wall : m.stone);      // (34: the screens before the pads)
       }
     },
     draw: function* (K) {
@@ -535,6 +535,7 @@
       // a stack of sandbags, from the ground up to `high` above the datum (angle as for K.b)
       const bags = (x, z, w, d, high, angle = 0, from = ground(x, z) - 0.1) => { unseen(() => K.b(x, z, w, d, high, 0, angle)); const seed = ++built;
         for (const s of [1, -1]) DRESS.push(() => stand(window.PVP_BUNKER.sandbags(w, d, high - from, seed), s * x, from, s * z, angle + (s < 0 ? Math.PI : 0))); };
+      for (const s of [1, -1]) DRESS.push(() => stand(window.PVP_BUNKER.sandbags(34, 1.1, .75, 9 + s), 0, 5.8, s * 198, 0));      // along the top of the screens before the pads
       // the middle of the valley: a broken checkpoint either side of the road
       for (const [x, z, w, d] of [[-13, 7, 7, 1.2], [14, 16, 1.2, 8], [-9, 24, 4, 3], [19, -2, 5, 1.2]]) bags(x, z, w, d, top(x, z, w, d) + 2.1);
       K.poi('Middle of the valley', 6, 6, 0); claim(0, 0, 26);
