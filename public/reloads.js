@@ -1221,7 +1221,7 @@ function _propAnchor(model, where) {
 function spawnReloadProp(model, kind, mode, where, opts) {
   if (!camera) return;
   const o = opts || {};
-  const source = kind === 'mag' && mode === 'eject' && !o.tint && model._mech?.mag?.g;
+  const source = kind === 'bottle' ? model._tank : kind === 'mag' && mode === 'eject' && !o.tint && model._mech?.mag?.g;      // (a skin with a tank of its own changes that one)
   const mesh = source ? _takeMagazine(source) : _takeProp(kind);
   let magazinePose = null;
   if (source) {

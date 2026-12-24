@@ -12754,7 +12754,14 @@ const _eqClamp = v => Math.max(0, Math.min(1, v));
 // where the gun will be) and never the muzzle flash. Each one's resting
 // transform is taken once and kept, so an animation cut short can always be put
 // back exactly.
-function _equipPieces(model) {
+function _equipPieces(model, whole = false) {
+  const out = _outerPieces(model);
+  if (whole || out.length > 2) return out;
+  // The whole gun hangs in one group: taken as it is, all of it would blink out and in. Its own pieces come apart instead.
+  const inner = out.map(c => c.isGroup && c.children.length > 2 ? _outerPieces(c) : []).sort((a, b) => b.length - a.length)[0];
+  return inner && inner.length > 2 ? inner : out;
+}
+function _outerPieces(model) {
   const out = [];
   for (const c of model.children) {
     if (c === model._flash || c === model._aimOnlySight || c.userData.legendFx || c.userData.eqFx) continue;
@@ -12843,24 +12850,24 @@ const EQ_PROPS = {
   leafstorm(put, ctr, box) {                   // FFA Legend Katana: a black tornado of leaves round the blade: builds, holds, blows away
     const storm = put(new THREE.Group(), ctr), shape = new THREE.Shape(), z0 = box.max.z - ctr.z, z1 = box.min.z - ctr.z;
     shape.moveTo(0, -1); shape.quadraticCurveTo(0.95, -0.15, 0, 1); shape.quadraticCurveTo(-0.95, -0.15, 0, -1);
-    const geo = new THREE.ShapeGeometry(shape).scale(0.0115, 0.0115, 0.0115), mats = [0x050306, 0x120609, 0x2a0508].map(c => _eqSheet(c, 1));
+    const geo = new THREE.ShapeGeometry(shape).scale(0.008, 0.008, 0.008), mats = [0x050306, 0x120609, 0x2a0508].map(c => _eqSheet(c, 1));
     const leaves = Array.from({ length: 64 }, (_, i) => {
       const m = new THREE.Mesh(geo, mats[i % 3]); storm.add(m);
       return { m, a0: Math.random() * 6.283, h: Math.random(), r: 0.6 + Math.random() * 0.7, sp: 0.8 + Math.random() * 0.8, sx: Math.random() * 6, sy: Math.random() * 6, big: 0.7 + Math.random() * 0.9 };
     });
     const cones = [0, 1, 2].map(i => {
-      const m = _eqSheet(0x000000, 0), c = new THREE.Mesh(new THREE.CylinderGeometry(0.05 + i * 0.012, 0.012, Math.max(0.2, z0 - z1), 14, 1, true), m); m.depthWrite = false;
+      const m = _eqSheet(0x000000, 0), c = new THREE.Mesh(new THREE.CylinderGeometry(0.025 + i * 0.006, 0.008, Math.max(0.2, z0 - z1), 14, 1, true), m); m.depthWrite = false;
       c.rotation.x = Math.PI / 2; c.position.z = (z0 + z1) / 2; storm.add(c); return c;
     });
     return t => {
       const grow = _eqOut(_eqClamp(t / 0.22)), out = _eqClamp((t - 0.7) / 0.3), env = grow * (1 - out * out);
       for (const L of leaves) {
-        const r = (0.016 + 0.07 * L.h * L.r) * (0.3 + 0.7 * grow) * (1 + out * 3.2), a = L.a0 + t * (9 + 7 * L.h) * L.sp + out * 5;
+        const r = (0.012 + 0.034 * L.h * L.r) * (0.3 + 0.7 * grow) * (1 + out * 1.6), a = L.a0 + t * (9 + 7 * L.h) * L.sp + out * 5;
         L.m.position.set(Math.cos(a) * r, Math.sin(a) * r, z0 + (z1 - z0) * (L.h * (0.2 + 0.8 * grow)) - out * out * 0.35 * L.sp);
         L.m.rotation.set(L.sx + t * 7 * L.sp, L.sy + t * 5, a); L.m.scale.setScalar(Math.max(0.001, env * L.big));
       }
       for (const m of mats) m.opacity = 1 - out;
-      cones.forEach((c, i) => { c.rotation.z = t * (6 + i * 2) * (i % 2 ? -1 : 1); c.material.opacity = 0.34 * env * (1 - out); c.scale.set(env * (1 + out * 1.5), 1, env * (1 + out * 1.5)); });
+      cones.forEach((c, i) => { c.rotation.z = t * (6 + i * 2) * (i % 2 ? -1 : 1); c.material.opacity = 0.16 * env * (1 - out); c.scale.set(env * (1 + out * 1.5), 1, env * (1 + out * 1.5)); });
       storm.visible = out < 1;
     };
   },
@@ -13070,7 +13077,7 @@ function _beginEquip(model, spec, melee, support = false) {
                 : type === 'flip'     ? (model._pivot ? [model._pivot] : model._akimbo ? model._akimbo.holders : [])   // (a pair: each hand tosses its own gun)
                 : type === 'ignite'   ? (model._blade ? [model._blade] : [])
                 : type === 'ready' ? model.children.filter(c => c !== model._flash && !c.userData.legendFx && !c.userData.eqFx)
-                : _equipPieces(piecesRoot);
+                : _equipPieces(piecesRoot, type === 'unfold');     // (a gun in one group opens as one: its own pieces would stand on end)
   if (!targets.length) return;
   targets.forEach(_eqHomeOf);
   const ctr = new THREE.Vector3();
@@ -21848,6 +21855,7 @@ function applyModelSkin(kind, id) {
   next.visible = cur.visible;
   cur.visible = false; if (cur._offHand) cur._offHand.visible = false;
   K.models[i] = next;
+  if (KILLER_VIEW.hidden.delete(cur)) KILLER_VIEW.hidden.add(next);      // (put away while you see through the eyes of whoever got you: the new one comes back, not the old)
   if (kind !== 'gun') { if (next.visible) ensureHeldWrap(next); }
   else if (i === currentWeaponIdx && isADS) setWeaponADSPos(true);
   const off = K.skins.find(s => s._model === cur);            // the skin you took off: built again if you ever put it back on
