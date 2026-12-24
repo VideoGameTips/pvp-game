@@ -1,5 +1,6 @@
 'use strict';
 const {specs}=require('./public/field-utility-rules');
+Object.setPrototypeOf(specs,null);              // asked with a name from a client: it knows its own names and no others
 module.exports=function({io,players,emit,blocked,canUse,weaponDamage,damage,hub,now=Date.now}){
   const fields=new Map(),charges=new WeakMap();
   function remove(f,snap=false){fields.delete(f.id);emit(f.match,'fieldUtility',{action:'remove',id:f.id,snap});}

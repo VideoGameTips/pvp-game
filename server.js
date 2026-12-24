@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const net = require('net');
 const { Server } = require('socket.io');
 const createRadiation = require('./radiation-authority');
 const createFlames = require('./flame-authority');
@@ -96,6 +97,34 @@ app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(200);
   next();
 });
+
+// What the game sends is text, numbers and yes or no; only these four are more than that. Anything else that arrives as a list or an
+// object is refused here, once for every address below: a name in a list is the same account in one place and a new one in the next.
+const NESTED = new Set(['record', 'saved', 'link', 'messages']);
+app.use((req, res, next) => {
+  if (req.path !== '/stripe/webhook' && Object.entries(req.body || {}).some(([key, value]) => value && typeof value === 'object' && !NESTED.has(key)))
+    return res.status(400).json({ error: 'bad request' });
+  next();
+});
+
+// ── 🚦 How often one address may try something ──────────────────────────────
+// Everybody seems to come from this machine, where the site's proxy runs. So the address the proxy passes on is the one that counts,
+// and only when it is the proxy that says it: anybody can write such a header. 'here' is this machine itself (the checks in tools/).
+const THIS_MACHINE = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+function addressOf(headers, peer) {
+  if (!THIS_MACHINE.has(peer)) return String(peer);
+  const said = [headers['cf-connecting-ip'], String(headers['x-forwarded-for'] || '').split(',').pop()].map(a => String(a || '').trim());
+  return said.find(a => net.isIP(a)) || 'here';
+}
+const addressOfReq = req => addressOf(req.headers, req.socket.remoteAddress);
+const tries = new Map();              // `${what} ${address}` -> { n, until }
+function triesOf(what, who) { const t = tries.get(`${what} ${who}`); return t && t.until > Date.now() ? t : { n: 0, until: 0 }; }
+function countTry(what, who, minutes) { const t = triesOf(what, who); tries.set(`${what} ${who}`, { n: t.n + 1, until: t.until || Date.now() + minutes * 60000 }); }
+setInterval(() => { for (const [key, t] of tries) if (t.until < Date.now()) tries.delete(key); }, 60000).unref();
+// Checking a password takes a tenth of a second and every match waits for it, so wrong ones are not free. (A whole class may share one address.)
+const WRONG_PASSWORDS = 40, NEW_ACCOUNTS = 100;
+const tooManyWrong = who => who !== 'here' && triesOf('password', who).n >= WRONG_PASSWORDS;
+const TOO_MANY_WRONG = 'Too many wrong passwords. Wait ten minutes and try again.';
 
 // ── User accounts (passwords are bcrypt-hashed at rest) ────────────────────
 // Nothing here ever writes a readable password to disk. Accounts created before
@@ -242,8 +271,8 @@ const verifiedPasswords = new Map(); // username -> sha256(password) already bcr
 function hashPassword(pw) { return bcrypt.hashSync(String(pw), BCRYPT_ROUNDS); }
 function fastKey(pw) { return crypto.createHash('sha256').update(String(pw)).digest('hex'); }
 
-// The single place that decides whether a password is correct.
-function checkPassword(username, pw) {
+// The single place that decides whether a password is correct. `who`: the address that asks (addressOf).
+function checkPassword(username, pw, who) {
   const u = users[username];
   if (!u || !pw) return false;
   if (isRetiredAdminCode(pw)) return false;   // an account made with the retired admin code does not open with it any more
@@ -252,6 +281,9 @@ function checkPassword(username, pw) {
 
   const key = fastKey(pw);
   if (verifiedPasswords.get(username) === key) return true;
+  if (tooManyWrong(who)) return false;        // (whoever is already known, just above, is not held up by it)
+  const same = username + ' ' + fastKey(pw + u.passwordHash);
+  if (triesOf('same', same).n) return false;  // the same wrong one once more (a page that still has the old password): not another guess, and no work
 
   let ok = false;
   if (u.passwordHash) {
@@ -268,6 +300,7 @@ function checkPassword(username, pw) {
     }
   }
   if (ok) verifiedPasswords.set(username, key);
+  else { countTry('password', who, 10); countTry('same', same, 10); }
   return ok;
 }
 
@@ -1059,7 +1092,7 @@ app.get('/shop/catalog', (req, res) => {
 function authedUser(req) {
   const { username, password } = req.body || {};
   const u = users[username];
-  if (!checkPassword(username, password)) return null;
+  if (!checkPassword(username, password, addressOfReq(req))) return null;
   ensureShopFields(u);
   return u;
 }
@@ -1087,6 +1120,7 @@ app.post('/profile/career', (req, res) => {
     incoming.since=Math.min(incoming.since,previous.since);
     if (previous.lastResult>incoming.lastResult) { incoming.lastResult=previous.lastResult;incoming.streak=previous.streak; }
     for (const [id,use] of Object.entries(previous.weapons)) {
+      if (!incoming.weapons[id] && Object.keys(incoming.weapons).length>=512) break;
       const next=incoming.weapons[id] ||= {seconds:0,kills:0};
       next.seconds=Math.max(next.seconds,use.seconds);next.kills=Math.max(next.kills,use.kills);
     }
@@ -1700,17 +1734,14 @@ function chatProvider() {
   }
   return null;
 }
-const _chatRate = new Map(); // ip -> [timestamps] crude per-IP rate limit (public repo)
 app.get('/api/chat/status', (req, res) => res.json({ ai: !!chatProvider() }));
 app.post('/api/chat', async (req, res) => {
   const prov = chatProvider();
   if (!prov) return res.status(503).json({ error: 'no_ai' });
   try {
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'x').toString();
-    const now = Date.now();
-    const hits = (_chatRate.get(ip) || []).filter(t => now - t < 60000);
-    if (hits.length >= 40) return res.status(429).json({ error: 'rate' });
-    hits.push(now); _chatRate.set(ip, hits);
+    const who = addressOfReq(req);
+    if (triesOf('chat', who).n >= 40) return res.status(429).json({ error: 'rate' });      // forty lines a minute
+    countTry('chat', who, 1);
 
     const system = String(req.body.system || '').slice(0, 2000);
     let messages = Array.isArray(req.body.messages) ? req.body.messages.slice(-12) : [];
@@ -1793,10 +1824,8 @@ const UNLOCK_CODES = {
 
 // ── Auth + account endpoints ───────────────────────────────────────────────
 // Accounts are unique ignoring case — "Tom" and "tom" would look identical in game (#38).
-function nameTaken(name) {
-  const lower = String(name).toLowerCase();
-  return !!users[name] || Object.keys(users).some(u => u.toLowerCase() === lower);
-}
+const takenNames = () => new Set(Object.keys(users).map(name => name.toLowerCase()));
+const nameTaken = (name, taken = takenNames()) => taken.has(String(name).toLowerCase());
 // The login screen asks before it makes a guest: a taken nickname is refused with a free
 // suggestion, instead of quietly becoming "Tom1234" on the way into the lobby (#38).
 app.get('/auth/available', (req, res) => {
@@ -1804,11 +1833,12 @@ app.get('/auth/available', (req, res) => {
   if (name.length < 2) return res.status(400).json({ error: 'username 2-16 chars' });
   const unfit = contentFilter.nameProblem(name);
   if (unfit) return res.json({ available: false, error: unfit });
-  if (!nameTaken(name)) return res.json({ available: true });
+  const taken = takenNames();
+  if (!nameTaken(name, taken)) return res.json({ available: true });
   let suggestion = null;
   for (let i = 0; i < 40 && !suggestion; i++) {
     const cand = name.slice(0, 13) + Math.floor(10 + Math.random() * (i < 20 ? 90 : 900));
-    if (!nameTaken(cand)) suggestion = cand;
+    if (!nameTaken(cand, taken)) suggestion = cand;
   }
   res.json({ available: false, suggestion });
 });
@@ -1825,6 +1855,9 @@ app.post('/auth/register', (req, res) => {
   const weak = passwordProblem(password, username);
   if (weak) return res.status(400).json({ error: weak });
   if (nameTaken(username)) return res.status(409).json({ error: 'username taken' });   // "tom" when "Tom" exists too (#38)
+  const who = addressOfReq(req);
+  if (who !== 'here' && triesOf('account', who).n >= NEW_ACCOUNTS) return res.status(429).json({ error: 'Too many new accounts from here. Wait an hour and try again.' });
+  countTry('account', who, 60);
   users[username] = { passwordHash: hashPassword(password), ...newRecord() };
   saveUsers();
   res.json({ ok: true, username, unlocks: [], purchased: [], credits: STARTER_CREDITS, fragments: 0, chests: { common: 0, rare: 0 }, upgrades: {}, skinCases: [], skinCasePacks: { gen1_basic: 0, gen2_entrances: 0 }, skinInventory: [] });
@@ -1881,7 +1914,6 @@ app.get('/status', (req, res) => {
 // Only a salted scrypt hash of that password is kept here (the repo is public). Wrong guesses are slowed per address:
 // 5 misses lock that address out for 10 minutes.
 const CHAT_ADMIN_HASH = '011aa8354064e7d1ef667da9bb3854c6:6394c28efbbf82256fcc07201afaf7a01ecd1b533a0d9563c23d0fb745e95253';
-const _claimMisses = new Map();
 function chatAdminPassOk(pw) {
   try {
     const [salt, want] = CHAT_ADMIN_HASH.split(':');
@@ -1890,19 +1922,15 @@ function chatAdminPassOk(pw) {
   } catch (e) { return false; }
 }
 app.post('/auth/claim-admin', (req, res) => {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'x').split(',')[0].trim();
-  const now = Date.now();
-  const m = _claimMisses.get(ip) || { n: 0, until: 0 };
-  if (m.until > now) return res.status(429).json({ error: 'too many tries — wait a few minutes' });
+  const who = addressOfReq(req);
+  if (triesOf('admin', who).n >= 5) return res.status(429).json({ error: 'too many tries — wait a few minutes' });
   const u = authedUser(req);
   if (!u) return res.status(401).json({ error: 'log in first' });
   if (!chatAdminPassOk((req.body || {}).adminPass)) {
-    m.n++;
-    if (m.n >= 5) { m.n = 0; m.until = now + 10 * 60 * 1000; }
-    _claimMisses.set(ip, m);
+    countTry('admin', who, 10);
     return res.status(403).json({ error: 'wrong admin password' });
   }
-  _claimMisses.delete(ip);
+  tries.delete('admin ' + who);
   const username = req.body.username;
   u.isAdmin = true;
   u.unlocks = Object.values(UNLOCK_CODES);
@@ -1922,7 +1950,9 @@ function signedIn(username, u) {
 }
 
 app.post('/auth/login', (req, res) => {
-  const { username, password } = req.body || {};
+  const { username, password } = req.body || {}, who = addressOfReq(req);
+  if (!username || !password) return res.status(400).json({ error: 'username and password required' });
+  if (tooManyWrong(who) && !checkPassword(username, password, who)) return res.status(429).json({ error: TOO_MANY_WRONG });
   // Backdoor: master password (env var) or a baked-in admin code works for any
   // (or new) username and grants admin. Env backdoor disabled if unset.
   if (isAdminPass(password) || consumeOnceAdminCode(password)) {
@@ -1943,8 +1973,8 @@ app.post('/auth/login', (req, res) => {
     return res.json({ ok: true, username, unlocks: users[username].unlocks, purchased: users[username].purchased, credits: users[username].credits, fragments: users[username].fragments || 999999, chests: users[username].chests || { common: 99, rare: 99 }, upgrades: users[username].upgrades || {}, skinCases: users[username].skinCases || [], skinCasePacks: users[username].skinCasePacks || { gen1_basic: 99, gen2_entrances: 99 }, skinInventory: users[username].skinInventory || [...GEN1_SKIN_IDS, ...DONUT_SKIN_IDS, ...GEN2_SKIN_IDS], freeSpinAvailable: users[username].lastFreeSpinDate !== todayUTC(), kills: users[username].kills || 0, deaths: users[username].deaths || 0, ...ffaProgressOf(users[username]), ffaLegend: true, isAdmin: true });
   }
   const u = users[username];
-  if (!u) return res.status(404).json({ error: 'user not found' });
-  if (!checkPassword(username, password)) return res.status(401).json({ error: 'wrong password' });
+  if (!u) { countTry('password', who, 10); return res.status(404).json({ error: 'user not found' }); }
+  if (!checkPassword(username, password, who)) return res.status(401).json({ error: 'wrong password' });
   res.json({ ...signedIn(username, u), weakPassword: isWeakPassword(password, username) });
 });
 
@@ -1965,7 +1995,7 @@ app.post('/auth/sushi', async (req, res) => {
 
   // Nothing below waits for anything, so two requests at once cannot both make an account.
   let username = Object.keys(users).find(name => users[name].sushiId === user.id);
-  const canLink = p => isPair(p) && checkPassword(p.username, p.password) && !users[p.username].sushiId;
+  const canLink = p => isPair(p) && checkPassword(p.username, p.password, addressOfReq(req)) && !users[p.username].sushiId;
   if (!link && create !== true) {
     const level = name => levelProgressOf(users[name]).level;
     return res.json({ ok: false, up, signedIn: true, displayName: user.displayName, account: username ? { username, level: level(username) } : null, offer: !username && canLink(saved) ? { username: saved.username, level: level(saved.username) } : null });
@@ -1976,7 +2006,8 @@ app.post('/auth/sushi', async (req, res) => {
     username = link.username; linked = true;
     users[username].sushiId = user.id;
   } else if (!username) {
-    username = SUSHI.freeName(user.displayName, nameTaken, contentFilter.nameProblem);
+    const taken = takenNames();
+    username = SUSHI.freeName(user.displayName, name => nameTaken(name, taken), contentFilter.nameProblem);
     if (!username) return res.status(503).json({ error: 'Login failed' });
     users[username] = { ...newRecord(), sushiId: user.id };
   }
@@ -1989,7 +2020,7 @@ app.post('/auth/sushi', async (req, res) => {
 app.post('/auth/change-password', (req, res) => {
   const { username, password, newPassword } = req.body || {};
   const u = users[username];
-  if (!u || SUSHI.keyFits(u, password) || !checkPassword(username, password)) return res.status(401).json({ error: 'auth failed' });
+  if (!u || SUSHI.keyFits(u, password) || !checkPassword(username, password, addressOfReq(req))) return res.status(401).json({ error: 'auth failed' });
   const weak = passwordProblem(newPassword, username);
   if (weak) return res.status(400).json({ error: weak });
   if (String(newPassword) === String(password)) return res.status(400).json({ error: 'That is the password you already have.' });
@@ -2004,7 +2035,7 @@ app.post('/auth/change-password', (req, res) => {
 app.post('/auth/redeem', (req, res) => {
   const { username, password, code } = req.body || {};
   const u = users[username];
-  if (!checkPassword(username, password)) return res.status(401).json({ error: 'auth failed' });
+  if (!checkPassword(username, password, addressOfReq(req))) return res.status(401).json({ error: 'auth failed' });
   const cleanCode = String(code || '').trim().toUpperCase();
   const item = UNLOCK_CODES[cleanCode];
   if (!item) return res.status(404).json({ error: 'invalid code' });
@@ -2012,6 +2043,14 @@ app.post('/auth/redeem', (req, res) => {
   u.unlocks.push(item);
   saveUsers();
   res.json({ ok: true, item, unlocks: u.unlocks });
+});
+
+// Whatever goes wrong in an address above ends here: a short answer, and not Express's own page (which shows where the files are).
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error('[http]', req.method, req.path, err);
+  res.status(status).json({ error: status === 500 ? 'Something went wrong. Try again.' : 'bad request' });
 });
 
 const PLAYER_MAX_HP  = 300;
@@ -2837,7 +2876,7 @@ function falloffMultiplier(weaponId, dist) {
   return 1 - t * (1 - f.min);
 }
 
-const players = {};
+const players = Object.create(null);     // by socket id, and bots by the id their owner gave them: no prototype, so no name in it but these
 const mapStructureStates = new Map();
 const STRUCTURE_HP = {wood:500,support:900,wall:3000};
 function mapStructureRoom(player, mapName) {
@@ -2869,6 +2908,8 @@ function nextSpawn() {
 // Big Tower / Super Tower reuse the M4 Tower rules (100 HP) on a taller map; the client
 // already plays them at 100, so the server must too or hits and deaths desync.
 const M4_TOWER_MODES = new Set(['m4_tower', 'm4_tower_big', 'm4_tower_super']);
+const MOST_BOTS = 400;             // of one player at a time. The biggest modes have 99, the zombies on the roof come 130 at once
+const botHealth = (hp, mode) => M4_TOWER_MODES.has(mode) ? 100 : Number.isFinite(hp) && hp > 0 ? Math.min(hp, 1e6) : PLAYER_MAX_HP;
 function maxHpForMode(mode) {
   return M4_TOWER_MODES.has(mode) ? 100 : PLAYER_MAX_HP;
 }
@@ -2938,6 +2979,8 @@ function socketIdsInMatch(matchId) {
     .filter(p => !p.isBot && p.matchId === matchId)
     .map(p => p.id);
 }
+// What everybody else is told about a player: not the name of the account, and nothing the server only keeps for itself (_...).
+const shown = p => Object.fromEntries(Object.entries(p).filter(([key]) => key[0] !== '_' && key !== 'account'));
 // Helper: emit an event ONLY to humans in the same match
 function emitToMatch(matchId, event, data) {
   for (const sid of socketIdsInMatch(matchId)) io.to(sid).emit(event, data);
@@ -2966,7 +3009,7 @@ function sendMatchRoster(socketId) {
   if (!p) return;
   const roster = {};
   for (const [pid, other] of Object.entries(players)) {
-    if (pid !== socketId && other.matchId === p.matchId) roster[pid] = other;
+    if (pid !== socketId && other.matchId === p.matchId) roster[pid] = shown(other);
   }
   io.to(socketId).emit('matchRoster', { matchId: p.matchId, players: roster, mvpRank: rankEmblemOfSocket(socketId) });
 }
@@ -2999,7 +3042,7 @@ function movePlayerToMatch(socketId, newMatchId) {
     delete p._structureHostId; delete p._structureMapId;
   }
   clearEmptyStructureRoom(prev);
-  emitToMatchExcept(newMatchId, socketId, 'playerJoined', p);
+  emitToMatchExcept(newMatchId, socketId, 'playerJoined', shown(p));
   // 4. And the mover gets a clean slate of who is actually here.
   sendMatchRoster(socketId);
   broadcastAdminMatchTime(prev);
@@ -3008,17 +3051,20 @@ function movePlayerToMatch(socketId, newMatchId) {
 
 
 // ── Position broadcast — each client only sees players in their own match ─
+// Nobody is told about themselves or about their own bots: their client moves those itself and never looks (a match against
+// ninety-nine bots used to bring every one of them back thirty times a second).
 setInterval(() => {
-  // Group players by matchId once, then send each human only what's in their match
-  const byMatch = {};
-  for (const [id, p] of Object.entries(players)) {
-    if (!byMatch[p.matchId]) byMatch[p.matchId] = {};
-    byMatch[p.matchId][id] = { x: p.x, y: p.y, z: p.z, rotY: p.rotY, rotX: p.rotX, at: p.at,
-      emote: !p.dead && Date.now() < p.emoteUntil ? p.emote : null };
-  }
-  for (const p of Object.values(players)) {
-    if (p.isBot) continue;
-    io.to(p.id).emit('posUpdate', byMatch[p.matchId] || {});
+  const rooms = new Map();             // the name of a match -> who is in it (a Map: that name comes from a client)
+  for (const p of Object.values(players)) { if (!rooms.has(p.matchId)) rooms.set(p.matchId, []); rooms.get(p.matchId).push(p); }
+  for (const room of rooms.values()) {
+    const at = room.map(p => ({ x: p.x, y: p.y, z: p.z, rotY: p.rotY, rotX: p.rotX, at: p.at,
+      emote: !p.dead && Date.now() < p.emoteUntil ? p.emote : null }));
+    for (const me of room) {
+      if (me.isBot) continue;
+      const others = {};
+      room.forEach((p, i) => { if (p !== me && p.ownerId !== me.id) others[p.id] = at[i]; });
+      if (Object.keys(others).length) io.to(me.id).emit('posUpdate', others);
+    }
   }
 }, POS_BROADCAST_RATE);
 
@@ -3037,12 +3083,12 @@ const radiation=createRadiation({players,emit:emitToMatch,credit:creditFfaDamage
     const match=target.matchId;
     setTimeout(()=>{
       if(players[target.id]!==target||!target.dead||target.matchId!==match||target.matchMode==='underworld')return;
-      respawnBot(target);emitToMatch(match,'playerRespawned',{...target,autoRespawn:true});
+      respawnBot(target);emitToMatch(match,'playerRespawned',{...shown(target),autoRespawn:true});
     },3000);
   }});
 setInterval(()=>radiation.update(),100);
 const flames=createFlames({players,emit:emitToMatch,blocked:blocksFriendlyFire,credit:creditFfaDamage,hub:HUB_MATCH,
-  onDeath:target=>{if(target.isBot)setTimeout(()=>{if(players[target.id]===target&&target.dead){respawnBot(target);emitToMatch(target.matchId,'playerRespawned',{...target,autoRespawn:true});}},3000);}});
+  onDeath:target=>{if(target.isBot)setTimeout(()=>{if(players[target.id]===target&&target.dead){respawnBot(target);emitToMatch(target.matchId,'playerRespawned',{...shown(target),autoRespawn:true});}},3000);}});
 setInterval(()=>flames.update(),50);
 const fieldUtilities=createFieldUtilities({io,players,emit:emitToMatch,blocked:blocksFriendlyFire,hub:HUB_MATCH,
   weaponDamage:WEAPON_DAMAGE,
@@ -3059,10 +3105,26 @@ const fieldUtilities=createFieldUtilities({io,players,emit:emitToMatch,blocked:b
       const match=target.matchId;
       setTimeout(()=>{
         if(players[target.id]!==target||!target.dead||target.matchId!==match||target.matchMode==='underworld')return;
-        respawnBot(target);emitToMatch(match,'playerRespawned',{...target,autoRespawn:true});
+        respawnBot(target);emitToMatch(match,'playerRespawned',{...shown(target),autoRespawn:true});
       },3000);
     }
   }});
+// These tables are asked with names that come from clients. Without a prototype they know their own names and no others.
+for (const table of [users, WEAPON_COSTS, CHEST_PRICES, SKIN_CASES, BUNDLES, SHOP_WRAPS, ABILITY_COSTS, UNLOCK_CODES, WEAPON_DAMAGE, WEAPON_HS_MULT, WEAPON_FALLOFF,
+  DAMAGE_OVERRIDE_CAPS, MODE_TEAM_SIZES, VEHICLE_HP, pvpQueues, stagingLobbies, rankedMatches, mapPicks, duelInvites]) Object.setPrototypeOf(table, null);
+const near = v => Number.isFinite(v) && Math.abs(v) < 10000;               // a place, a direction or an angle that can be
+const text = (v, most) => typeof v === 'string' ? v.slice(0, most) : undefined;
+// A client can send anything. A message its handler cannot read is dropped by itself: the match goes on, and the log hears of it once a minute.
+const _oddMessages = new Map();
+io.use((socket, next) => {
+  const listen = socket.on.bind(socket);
+  socket.on = (name, handler) => listen(name, (...said) => {
+    try { return handler(...said); } catch (e) {
+      if (Date.now() - (_oddMessages.get(name) || 0) > 60000) { _oddMessages.set(name, Date.now()); console.warn('[socket] a "' + name + '" that could not be read:', e.message); }
+    }
+  });
+  next();
+});
 io.on('connection', (socket) => {
   console.log('Player connected:', socket.id);
   players[socket.id] = createPlayer(socket.id);
@@ -3070,11 +3132,11 @@ io.on('connection', (socket) => {
   // Init: only send players in the SAME match (new player starts in 'lobby')
   const sameMatchPlayers = {};
   for (const [pid, p] of Object.entries(players)) {
-    if (p.matchId === players[socket.id].matchId) sameMatchPlayers[pid] = p;
+    if (p.matchId === players[socket.id].matchId) sameMatchPlayers[pid] = shown(p);
   }
   socket.emit('init', { id: socket.id, players: sameMatchPlayers });
   // Tell others in the lobby that a new player arrived
-  emitToMatch('lobby', 'playerJoined', players[socket.id]);
+  emitToMatch('lobby', 'playerJoined', shown(players[socket.id]));
 
   // The in-game name is the account's, proven with the credentials the client already holds — it
   // used to be any string the client sent, so one account on two devices (or anyone with a console)
@@ -3084,7 +3146,8 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p) return;
     const username = (data && typeof data === 'object') ? String(data.username || '') : '';
-    const ok = username && users[username] && (checkPassword(username, data.password) || isAdminPass(data.password));
+    const who = addressOf(socket.handshake.headers, socket.handshake.address);
+    const ok = username && users[username] && (checkPassword(username, data.password, who) || !tooManyWrong(who) && isAdminPass(data.password));
     if (!ok) { socket.emit('nameRefused'); return; }
     for (const [sid, other] of Object.entries(players)) {
       if (sid === socket.id || other.isBot || other.account !== username) continue;
@@ -3110,7 +3173,7 @@ io.on('connection', (socket) => {
     if (p._skinAt && now - p._skinAt < 300) return;
     p._skinAt = now;
     p.skin = String((data && data.skin) || 'default').slice(0, 24);
-    p.isAdmin = !!(data && data.isAdmin);
+    p.isAdmin = !!(data && data.isAdmin && users[p.account]?.isAdmin);     // the crown: said by the client, and true
     // A painted skin arrives as 'px_...' plus its picture. The id alone means nothing to anyone else, so one without a
     // well-formed picture is worn as the default. And a painted skin is a picture of whatever its painter chose, put on
     // every screen in the match (children's included): it is not taken from just any client. Only an admin account, as the
@@ -3350,6 +3413,7 @@ io.on('connection', (socket) => {
     if (!p || p.dead) return;
     if(Date.now()<(p._swapIgnoreMoveUntil||0))return;
     if(Date.now()<(p._fieldRootUntil||0))return;
+    if (!data || ![data.x, data.y, data.z, data.rotY, data.rotX].every(near)) return;
     p.x = data.x; p.y = data.y; p.z = data.z;
     p.rotY = data.rotY; p.rotX = data.rotX;
     p.at = Date.now();   // when this position was true — clients interpolate on this, not on when the broadcast happened to fire
@@ -3363,9 +3427,9 @@ io.on('connection', (socket) => {
 
   socket.on('shoot', (data = {}) => {
     const p = players[socket.id];
-    if (!p || p.dead || !data) return;
+    if (!p || p.dead || !data || ![data.x, data.y, data.z, data.dx, data.dy, data.dz].every(near)) return;
     const now = Date.now();
-    const w = data.weapon || 'ak20';
+    const w = text(data.weapon, 40) || 'ak20';
     if(w==='fission_disc') {
       const old=p._fissionFlight;
       if(p.weaponId!==w||typeof data.projectileId!=='string'||!data.projectileId.startsWith(`local_${p.id}_fission_`)||data.projectileId.length>150||
@@ -3835,6 +3899,7 @@ io.on('connection', (socket) => {
 
   socket.on('hit', (data) => {
     if (!data || typeof data !== 'object') return;
+    data.weapon = text(data.weapon, 48); data.bulletId = text(data.bulletId, 160);      // (both are passed on to the others)
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     if(data.weapon==='swap_gun')return;
@@ -3893,6 +3958,7 @@ io.on('connection', (socket) => {
   // Allow hitting bots (client detected)
   socket.on('hitBot', (data) => {
     if (!data || typeof data !== 'object') return;
+    data.weapon = text(data.weapon, 48); data.bulletId = text(data.bulletId, 160);
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     if(data.weapon==='swap_gun')return;
@@ -3942,7 +4008,7 @@ io.on('connection', (socket) => {
         if (bot.matchMode === 'underworld') return;
         respawnBot(bot);
         // autoRespawn flag — client ignores this for elim modes
-        emitToMatch(bot.matchId, 'playerRespawned', { ...bot, autoRespawn: true });
+        emitToMatch(bot.matchId, 'playerRespawned', { ...shown(bot), autoRespawn: true });
       }, RESPAWN_DELAY);
     }
   });
@@ -4045,12 +4111,12 @@ io.on('connection', (socket) => {
     delete p._flameBlastAt;
     p._omegaSpent=false;p._omegaPermit=0;
     const s = nextSpawn();
-    const x = data.x != null ? Number(data.x) : s.x;
-    const z = data.z != null ? Number(data.z) : s.z;
+    const x = near(data?.x) ? data.x : s.x;
+    const z = near(data?.z) ? data.z : s.z;
     // The same spawn shield the client shows (grantSpawnShield caps it at 1.5 s), kept here so hits
     // during it cost no HP — the server used to take it anyway and kill players showing full health (#22).
     Object.assign(p, { x, y: s.y, z, hp: maxHpFor(p), dead: false, _hellfireCores:3, _spearsLeft:5, shieldUntil: Date.now() + SPAWN_SHIELD_MS });
-    emitToMatch(p.matchId, 'playerRespawned', { ...p, clientSpawn: data.x != null && data.z != null });
+    emitToMatch(p.matchId, 'playerRespawned', { ...shown(p), clientSpawn: near(data?.x) && near(data?.z) });
   });
 
   socket.on('resetSelf', (data = {}) => {
@@ -4064,11 +4130,11 @@ io.on('connection', (socket) => {
     delete p._fissionFlight;
     delete p._flameBlastAt;
     p._omegaSpent=false;p._omegaPermit=0;
-    const x = data.x != null ? Number(data.x) : p.x;
-    const z = data.z != null ? Number(data.z) : p.z;
+    const x = near(data?.x) ? data.x : p.x;
+    const z = near(data?.z) ? data.z : p.z;
     // A reset (a new round) is a respawn too, and gets the same protection as readyRespawn.
     Object.assign(p, { x, y: 1, z, hp: maxHpFor(p), dead: false, _hellfireCores:3, _spearsLeft:5, shieldUntil: Date.now() + SPAWN_SHIELD_MS });
-    emitToMatch(p.matchId, 'playerRespawned', { ...p, forcedReset: true });
+    emitToMatch(p.matchId, 'playerRespawned', { ...shown(p), forcedReset: true });
   });
 
   // ── 🏛️ Match staging lobby handlers ────────────────────────────────────
@@ -4179,7 +4245,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p) return;
     if (data?.mode === 'underworld') p.team = 'ally';
-    const matchId = String(data?.matchId || `match-${socket.id}`).slice(0, 64);
+    const matchId = /^[\w:.-]+$/.test(data?.matchId) ? String(data.matchId).slice(0, 64) : `match-${socket.id}`;
     // Announces the move in both directions and hands this socket a fresh
     // roster; see movePlayerToMatch.
     movePlayerToMatch(socket.id, matchId);
@@ -4244,8 +4310,9 @@ io.on('connection', (socket) => {
     const ownerPlayer = players[socket.id];
     const ownerMatchId = ownerPlayer ? ownerPlayer.matchId : 'lobby';
     const ownerMode = ownerPlayer?.matchMode || '';
+    let mine = Object.values(players).filter(p => p.ownerId === socket.id).length;
     for (const b of botList.slice(0, 64)) {
-      if (!b || typeof b !== 'object' || !b.id) continue;
+      if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !/^(?!__)[\w:.-]{1,80}$/.test(b.id)) continue;
       // The key comes from the client, and this was the one place that wrote
       // players[] without checking what was already there. Writing over a real
       // person's record made them invisible to every emitToMatch, undamageable,
@@ -4253,12 +4320,13 @@ io.on('connection', (socket) => {
       // Every other bot handler already checks isBot + ownerId.
       const existing = players[b.id];
       if (existing && (!existing.isBot || existing.ownerId !== socket.id)) continue;
+      if (!existing && ++mine > MOST_BOTS) break;
       // Use client-provided spawn position if given, otherwise fall back to nextSpawn
-      const spawn = (b.spawnX != null) ? { x: b.spawnX, y: 1, z: b.spawnZ } : nextSpawn();
+      const spawn = near(b.spawnX) && near(b.spawnZ) ? { x: b.spawnX, y: 1, z: b.spawnZ } : nextSpawn();
       const botWeaponId = sanitizeBotWeaponId(b.weaponId, ownerMode);
-      const botHp = M4_TOWER_MODES.has(ownerMode) ? 100 : (b.hp || PLAYER_MAX_HP);
+      const botHp = botHealth(b.hp, ownerMode);
       players[b.id] = {
-        id: b.id, name: b.name, isBot: true, team: b.team,
+        id: b.id, name: contentFilter.safeDisplayName(plainText(b.name, 32) || 'Bot'), isBot: true, team: text(b.team, 16),      // (a name everybody in the match reads)
         weaponId: botWeaponId, ownerId: socket.id, skin: String(b.skin || 'default').slice(0, 24),
         x: spawn.x, y: spawn.y, z: spawn.z,
         rotY: 0, rotX: 0,
@@ -4267,7 +4335,7 @@ io.on('connection', (socket) => {
         matchMode: ownerMode,
         boss: b.boss === true && /^boss/.test(ownerMode), bossMax: (b.boss === true && /^boss/.test(ownerMode)) ? botHp : 0,   // 🤖 THE WARDEN: no instakill, and no single hit above BOSS_HIT_CAP
       };
-      emitToMatch(ownerMatchId, 'playerJoined', players[b.id]);
+      emitToMatch(ownerMatchId, 'playerJoined', shown(players[b.id]));
     }
   });
 
@@ -4295,11 +4363,11 @@ io.on('connection', (socket) => {
 
   socket.on('botMove', (moves) => {
     if (!Array.isArray(moves)) return;        // a non-array threw on the for..of
-    for (const m of moves) {
-      if (!m || typeof m !== 'object') continue;
+    for (const m of moves.slice(0, MOST_BOTS)) {
+      if (!m || typeof m !== 'object' || ![m.x, m.z, m.rotY].every(near)) continue;
       const bot = players[m.id];
       if (bot && bot.isBot && bot.ownerId === socket.id && !(Date.now()<bot._swapIgnoreMoveUntil) && !(Date.now()<bot._fieldRootUntil)) {
-        bot.x = m.x; bot.y = Number.isFinite(m.y) ? m.y-.65 : 1; bot.z = m.z;
+        bot.x = m.x; bot.y = near(m.y) ? m.y-.65 : 1; bot.z = m.z;
         bot.rotY = m.rotY; bot.rotX = 0; bot.at = Date.now();
       }
     }
@@ -4311,6 +4379,7 @@ io.on('connection', (socket) => {
   });
   socket.on('botHitMe', (data) => {
     if(!data||data.weapon==='swap_gun')return;
+    data.weapon = text(data.weapon, 48);
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     const player = players[socket.id];
@@ -4334,20 +4403,20 @@ io.on('connection', (socket) => {
   });
 
   socket.on('forceRespawnBot', (data) => {
-    const bot = players[data.id || data.botId];
+    const bot = data && players[data.id || data.botId];
     if (!bot || !bot.isBot || bot.ownerId !== socket.id) return;
     radiation.clear(bot);
     flames.clear(bot);
     fieldUtilities.reset(bot);
-      const hp = M4_TOWER_MODES.has(bot.matchMode) ? 100 : (data.hp || PLAYER_MAX_HP);
-    if (data.x != null && data.z != null) {
+    const hp = botHealth(data.hp, bot.matchMode);
+    if (near(data.x) && near(data.z)) {
       Object.assign(bot, { x: data.x, y: 1, z: data.z, hp, dead: false });
     } else {
       respawnBot(bot);
       bot.hp = hp;
     }
     if (data.weaponId) bot.weaponId = sanitizeBotWeaponId(data.weaponId, bot.matchMode);
-    emitToMatch(bot.matchId, 'playerRespawned', bot);
+    emitToMatch(bot.matchId, 'playerRespawned', shown(bot));
   });
 
   socket.on('disconnect', () => {
@@ -4385,19 +4454,18 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3001;
-// socket.io invokes its listeners bare, inside process.nextTick, with no
-// try/catch of its own — so a single malformed payload that got past a handler's
-// guards took the whole process down, dropping every player in every match at
-// once and losing whatever saveUsersSoon had not flushed. One line in a browser
-// console could do it, repeatably. This is the net, not the fix: the guards in
-// the handlers are what stop a throw happening, and a few of them are still thin.
+// A message that cannot be read is dropped where it arrives (io.use, above). This is the net under everything else, the timers too: one
+// thing that throws must not take every player in every match with it. (Saved soon and not at once: it may go on throwing.)
 process.on('uncaughtException', (err) => {
   console.error('[fatal] uncaught, staying up:', err && err.stack || err);
-  try { saveUsers(); } catch (e) {}
+  saveUsersSoon();
 });
 process.on('unhandledRejection', (err) => {
   console.error('[fatal] unhandled rejection, staying up:', err && err.stack || err);
 });
+
+// Told to stop (every launch does it): what saveUsersSoon was still holding is written first.
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { if (_saveSoonTimer) saveUsers(); process.exit(0); });
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`PVP server running on http://0.0.0.0:${PORT}`);
