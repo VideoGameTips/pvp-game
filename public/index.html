@@ -346,8 +346,6 @@
       min-height: 40px; padding: 0 12px; background: rgba(20,24,32,0.55); border-color: rgba(255,255,255,0.4); }
     /* A phone held sideways is ~360 px tall: the match lobby keeps READY / LEAVE on screen. */
     @media (max-height: 500px) {
-      body.touch-ui #staging-lobby .lobby-actions { position: sticky; bottom: -1px; z-index: 2; padding: 8px 0; background: rgba(5,9,16,0.94); width: 100%; flex-shrink: 0; }
-      body.touch-ui #staging-lobby .lobby-fact { display: none; }
     }
     body.touch-ui #match-loadout-btn kbd { display: none; }
     #live-loadout-status { grid-column: 1 / -1; text-align: center; font: 600 13px system-ui, sans-serif; color: #ffbe77; }
@@ -568,20 +566,13 @@
     #btn-jump.pressed   { background: rgba(160,255,160,0.95); transform: scale(0.92); }
     #mobile-controls.active #btn-slide, #mobile-controls.active #btn-crouch, #mobile-controls.active #btn-jump { display: flex; }
 
-    /* One frame for every dialog (#21) — only one is open at a time (closeOtherDialogs in game.js).
-       Same width and the same top edge, so the header and its ✕ stay put from one dialog to the next;
-       a short dialog keeps its own height instead of becoming a mostly empty box. Never taller than the
-       screen: long content scrolls inside (#18). !important because game.js sizes them inline. */
-    #settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #skins-panel, #kill-log-panel, #char-chat-panel,
-    #diff-dialog {
+    /* One frame for the windows that are not built by PVP_UI (windows.js) yet. */
+    #char-chat-panel {
       top: max(8px, 6vh) !important; left: 50% !important; transform: translateX(-50%) !important;
       width: min(640px, calc(100vw - 16px)) !important; min-width: 0 !important; max-width: none !important;
       max-height: calc(100vh - max(8px, 6vh) - 8px) !important; max-height: calc(100dvh - max(8px, 6vh) - 8px) !important;
       box-sizing: border-box !important;
     }
-    /* The chat panel scrolls inside its own columns; the others scroll as a whole. */
-    #settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #skins-panel, #kill-log-panel,
-    #diff-dialog { overflow-y: auto !important; padding: 20px !important; }
     @media (max-width: 460px) { #best-loadouts-panel { width: 100vw !important; } }
 
     /* ── Touch layout: body.touch-ui (set together with #mobile-controls.active) ──
@@ -897,32 +888,6 @@
     body.killcam-on #match-announce, body.killcam-on #match-hud, body.killcam-on #floating-settings-btn,
     body.killcam-on .bot-speech { visibility: hidden; }
 
-
-    #lobby-service-panel {
-      display: none; position: fixed; z-index: 9900; left: 50%; top: 50%; transform: translate(-50%,-50%);
-      width: min(480px, calc(100vw - 28px)); max-height: 84vh; overflow: auto; box-sizing: border-box;
-      padding: 26px; border: 1px solid #638d82; border-radius: 8px; background: #142623; color: #eef6ef;
-      box-shadow: 0 12px 70px #0009; font-family: Arial, sans-serif;
-    }
-    #lobby-service-panel h2 { font-size: 24px; margin: 6px 30px 18px 0; }
-    #lobby-service-panel h3 { font-size: 17px; margin: 15px 0 8px; }
-    #lobby-service-panel p { font-size: 15px; line-height: 1.55; }
-    #lobby-service-panel small { font-size: 13px; color: #99d6c3; }
-    #lobby-service-panel .lobby-objective { border-left: 3px solid #d6bd76; padding-left: 12px; color: #f5dfab; }
-    #lobby-service-panel button { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 10px 12px;
-      border: 1px solid #47665c; background: #223c34; border-radius: 4px; color: #fff; cursor: pointer; font: inherit; text-align: left; }
-    #lobby-service-panel button:hover { background: #305446; }
-    #lobby-service-panel .lobby-panel-close { position: absolute; top: 10px; right: 12px; width: 36px; min-height: 36px;
-      padding: 0; margin: 0; text-align: center; font-size: 24px; border: 0; background: transparent; }
-    #lobby-service-panel .admin-chat-log { max-height: min(34vh, 280px); overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
-    #lobby-service-panel .admin-chat-log > div { padding: 10px 0; border-bottom: 1px solid #ffffff14; }
-    #lobby-service-panel .admin-chat-log p { margin: 5px 0 0; overflow-wrap: anywhere; }
-    #lobby-service-panel .admin-chat-player { padding-left: 18px !important; }
-    #lobby-service-panel .admin-chat-player small { color: #e8c98e; }
-    #lobby-service-panel .admin-chat-player p { color: #cbd7d3; }
-    #lobby-service-panel .admin-chat-replies { margin-top: 16px; border-top: 1px solid #638d82; padding-top: 8px; }
-    #lobby-service-panel .admin-chat-replies button { white-space: normal; overflow-wrap: anywhere; }
-    #lobby-service-panel button:focus-visible { outline: 2px solid #c4f5e2; outline-offset: 2px; }
 
     #shop-screen { box-sizing: border-box; background: #edf1ed !important; color: #263b32 !important; font-family: Arial,sans-serif !important; padding: 24px !important; }
     #shop-screen > div:first-child { gap: 14px; flex-wrap: wrap; border-color: #b4c6ba !important; }
@@ -1464,6 +1429,11 @@
   <script src="flame-rules.js?v=1"></script>
   <script src="flame-effects.js?v=1"></script>
   <script src="game.js?v=ce9d8408b835"></script>
+  <!-- The windows of the game: how they are built is windows.js, how they look is windows.css. -->
+  <script src="settings-windows.js"></script>
+  <script src="aim-lab.js"></script>
+  <script src="lobby-windows.js"></script>
+  <script src="skins-windows.js"></script>
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
   <script src="squad-mode.js?v=2"></script>   <!-- King of the Hill in squads: timed respawns while a squadmate lives -->
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->

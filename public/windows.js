@@ -38,5 +38,32 @@
     if (button) button.click(); else el.style.display = 'none';
   }, true);
 
+  // ── What every window is made of ──
+  // open(id, title, what is in it): the window, the only one open. The same one again (a setting was changed) stays where it was scrolled to.
+  // row / slide / toggle / seg / link / table give HTML; on() and slides() say what happens. back: the window an arrow leads to.
+  const icon = window.PVP_ICON;
+  function open(id, title, html, { wide, back, closing, cls = '' } = {}) {
+    closeOtherDialogs(id);
+    let el = document.getElementById(id);
+    if (!el) { el = document.createElement('section'); el.id = id; el.setAttribute('role', 'dialog'); document.body.appendChild(el); }
+    const at = visible(el) ? el.scrollTop : 0, close = () => { closing?.(); el.style.display = 'none'; };
+    el.className = 'win' + (wide ? ' wide' : '') + (cls ? ' ' + cls : ''); el.setAttribute('aria-label', title); el.style.display = 'block';
+    el.innerHTML = `<header class="win-head">${back ? `<button type="button" class="win-back" aria-label="Back">${icon('back')}</button>` : ''}<h2>${title}</h2><button type="button" class="win-x close" aria-label="Close">${icon('close')}</button></header>${html}`;
+    el.scrollTop = at;
+    el.querySelector('.win-x').onclick = close;
+    if (back) el.querySelector('.win-back').onclick = () => { close(); back(); };
+    return el;
+  }
+  const row = (label, control, note = '') => `<div class="set"><span>${label}${note ? `<small>${note}</small>` : ''}</span>${control}</div>`;
+  const toggle = (attrs, on) => `<button type="button" class="switch" role="switch" aria-checked="${!!on}" ${attrs}><i></i></button>`;
+  const seg = (name, options, now) => `<div class="seg">${options.map(([v, label]) => `<button type="button" data-${name}="${v}"${now === undefined ? '' : ` aria-pressed="${String(v) === String(now)}"`}>${label}</button>`).join('')}</div>`;
+  const SHOW = {};                                             // how the number beside a slider is written
+  const slide = (key, label, min, max, step, value, show, extra = '') => { SHOW[key] = show; return `<label class="set range"><span>${label}${extra}</span><output data-no-i18n>${show(value)}</output><input type="range" data-slide="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`; };
+  const link = (to, ico, label) => `<button type="button" data-go="${to}">${icon(ico)}<span>${label}</span>${icon('open')}</button>`;
+  const table = (head, rows, mark = -1) => `<div class="win-table"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map((r, i) => `<tr${i === mark ? ' class="mark"' : ''}>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const on = (el, name, fn) => { for (const b of el.querySelectorAll(`[data-${name}]`)) b.addEventListener('click', () => fn(b.dataset[name], b)); };
+  const slides = (el, fn) => { for (const input of el.querySelectorAll('[data-slide]')) { const show = SHOW[input.dataset.slide]; input.addEventListener('input', () => { const v = parseFloat(input.value); input.parentElement.querySelector('output').textContent = show(v); fn(input.dataset.slide, v); }); } };
+  window.PVP_UI = { open, icon, row, toggle, seg, slide, link, table, on, slides };
+
   window.PVP_WINDOWS = { top, close: () => { const el = top(); if (el) (closer(el) || { click() { el.style.display = 'none'; } }).click(); return !!el; } };
 })();

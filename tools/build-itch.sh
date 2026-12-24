@@ -45,7 +45,7 @@ fi
 # Files the game actually needs. Listed explicitly rather than globbing public/,
 # so a stray file (a scratch map, an editor backup) can never ride along into a
 # public upload.
-FILES=(index.html game.js fission-disc.js radiation.js chat.js i18n.js i18n-texts.js three.min.js socket.io.min.js wiki.html stats.html weapon-stats.json equipment-models.js shop-catalog.js underworld-data.js underworld.js underworld-adapter.js underworld.css backrooms-data.js backrooms.js backrooms.css ragdoll.js sound-data.js weapon-finish.js stealth-series.js stealth-showroom.js stealth-showroom.css loadout-hub.js player-record.js loadout-hub.css volcano-map.js old-maps.js windows.js windows.css icons.js game-sets.js easy-start.js screens.css map-shapes.js vendor/cannon-es.js vendor/cannon-es.LICENSE)
+FILES=(index.html game.js fission-disc.js radiation.js chat.js i18n.js i18n-texts.js three.min.js socket.io.min.js wiki.html stats.html weapon-stats.json equipment-models.js shop-catalog.js underworld-data.js underworld.js underworld-adapter.js underworld.css backrooms-data.js backrooms.js backrooms.css ragdoll.js sound-data.js weapon-finish.js stealth-series.js stealth-showroom.js stealth-showroom.css loadout-hub.js player-record.js loadout-hub.css volcano-map.js old-maps.js windows.js windows.css icons.js game-sets.js easy-start.js settings-windows.js aim-lab.js lobby-windows.js skins-windows.js screens.css map-shapes.js vendor/cannon-es.js vendor/cannon-es.LICENSE)
 
 FILES+=(lobby-case.js boss-arsenal.js battle-simulator.js battle-simulator.css tether-weapons.js swap-portals.js vesper-textures.js nova-textures.js ember-textures.js)
 FILES+=(field-utility-rules.js field-utilities.js)

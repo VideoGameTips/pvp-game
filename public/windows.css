@@ -24,29 +24,162 @@ i[data-ico] { display: contents; font-style: normal; }
 .btn.main:hover { filter: brightness(1.07); }
 .btn:disabled { opacity: .5; cursor: default; filter: none; }
 
+/* What is in a window (PVP_UI in windows.js). */
+.win { width: min(560px, calc(100vw - 24px)); overscroll-behavior: contain; scrollbar-color: var(--w-line) transparent; }
+.win.wide { width: min(820px, calc(100vw - 24px)); }
+.win.see-through { opacity: .18; }
+.win > .win-head { position: sticky; top: -18px; z-index: 2; margin: -18px -20px 12px; padding: 14px 20px 12px; background: var(--w-bg); border-bottom: 1px solid var(--w-line); }
+.win-back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px 0 -6px -10px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--w-text); font: inherit; cursor: pointer; }
+.win-back:hover { background: var(--w-raise); }
+.win h3 { margin: 20px 0 8px; color: var(--w-dim); font-size: 14px; line-height: 1.4; font-weight: 700; letter-spacing: 0; }
+.win-note { margin: 0 0 10px; color: var(--w-dim); font-size: 14px; line-height: 1.5; }
+.win-say { min-height: 21px; margin: 4px 0; color: var(--w-gold); font-size: 14px; }
+.win-say:empty { min-height: 0; margin: 0; }
+.win-list { margin: 0; padding-left: 20px; line-height: 1.7; }
+.btn.wide { width: 100%; margin-bottom: 10px; }
+.win-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.win-foot.small .btn { flex: 1 1 150px; min-height: 44px; padding: 4px 12px; font-size: 14px; }
+.set { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--w-line) 55%, transparent); }
+.set > span { flex: 1 1 0; min-width: 0; font-weight: 600; }
+.set > .btn, #al-bar .btn { flex: none; min-height: 44px; }
+.set.range > span { flex: 1; }
+.set small { display: block; max-width: 44ch; color: var(--w-dim); font-size: 14px; line-height: 1.45; font-weight: 400; }
+.set.range { flex-wrap: wrap; padding: 9px 0 11px; }
+.set.range output { color: var(--w-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.set.range input { flex: 1 0 100%; height: 26px; margin: 0; accent-color: var(--w-accent); cursor: pointer; }
+.one-back { margin: -6px 0 -6px 6px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--w-dim); font: inherit; cursor: pointer; }
+.one-back:hover { color: var(--w-accent); }
+.switch { flex: none; position: relative; width: 56px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.switch::before { content: ""; position: absolute; inset: 7px 0; border-radius: 99px; background: #54463c; transition: background .15s; }
+.switch i { position: absolute; left: 4px; top: 11px; width: 22px; height: 22px; border-radius: 50%; background: var(--w-text); transition: transform .15s; }
+.switch[aria-checked="true"]::before { background: var(--w-accent); }
+.switch[aria-checked="true"] i { transform: translateX(26px); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.set > .seg, .set > span > .seg { flex: 0 1 auto; justify-content: flex-end; }
+.set > .seg:has(> :nth-child(2):last-child) { flex: none; }                    /* two choices never stand on top of each other */
+.seg button, .key { min-height: 44px; padding: 4px 14px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.seg button:hover, .key:hover { border-color: var(--w-accent); }
+.seg button[aria-pressed="true"], .key.on { border-color: var(--w-accent); color: var(--w-accent); }
+.key { min-width: 96px; }
+.key.ask { border-color: var(--w-gold); color: var(--w-gold); }
+.win-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin: 16px 0 6px; }
+.win-links button { display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 0 12px 0 14px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.win-links button:hover { border-color: var(--w-accent); }
+.win-links span { flex: 1; }
+.win-links .ico { color: var(--w-dim); }
+.win summary { padding: 13px 0; color: var(--w-dim); font-weight: 700; cursor: pointer; }
+.win summary:hover { color: var(--w-text); }
+.win-stage { position: relative; height: 130px; margin-bottom: 12px; border-radius: 12px; background: linear-gradient(135deg, #46525f, #1f262d); overflow: hidden; }
+.win-mid { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.swatches button { width: 38px; height: 38px; padding: 0; border: 3px solid var(--w-bg); border-radius: 50%; outline: 2px solid var(--w-line); cursor: pointer; }
+.swatches button[aria-pressed="true"] { outline-color: var(--w-accent); }
+.swatches input { width: 46px; height: 42px; padding: 0; border: 0; background: none; cursor: pointer; }
+.field { box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; }
+.win > .field { width: 100%; margin: 8px 0; }
+.win-table { overflow-x: auto; }
+.win-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.win-table :is(th, td) { padding: 7px 10px 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--w-line) 55%, transparent); text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.win-table th { color: var(--w-dim); font-weight: 600; }
+.win-table .mark td { color: var(--w-accent); font-weight: 700; }
+.win .good { color: var(--w-good); } .win .bad { color: var(--w-bad); }
+@media (max-width: 700px) {
+  .win, .win.wide { top: auto; bottom: 0; transform: translateX(-50%); width: 100vw; max-width: 100vw; max-height: 92dvh; border-width: 1px 0 0; border-radius: 20px 20px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .set .seg { justify-content: flex-end; }
+  .hair { grid-template-columns: 116px 1fr; gap: 14px; }
+  #mp-cards, #mp-cards.few { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seg button { flex: 1 1 auto; }
+}
+
+/* AIM LAB fills the page. */
+#aimlab-overlay { position: fixed; inset: 0; z-index: 9950; display: flex; flex-direction: column; background: var(--w-page); color: var(--w-text); font: var(--w-font); user-select: none; }
+#al-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+#al-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px; background: var(--w-bg); border-bottom: 1px solid var(--w-line); }
+#al-bar h2 { margin: 0; font-size: 20px; }
+#al-sensbox { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+#al-sensbox input { width: 150px; accent-color: var(--w-accent); }
+#al-sensbox output { min-width: 3.2em; color: var(--w-accent); font-weight: 700; }
+#al-hud { position: relative; padding: 14px 16px; text-align: center; font-size: 18px; font-weight: 700; text-shadow: 0 1px 3px #000; pointer-events: none; }
+#al-res { position: relative; margin: auto; box-sizing: border-box; width: min(560px, 94vw); min-height: 0; overflow: auto; padding: 20px; background: var(--w-bg); border: 1px solid var(--w-line); border-radius: var(--w-R); box-shadow: var(--w-shadow); }
+#al-res :is(h2, h3, p) { margin: 0 0 6px; } #al-res h2 { font-size: 20px; } #al-res h3 { margin-top: 18px; font-size: 14px; color: var(--w-dim); }
+#al-res .al-big { color: var(--w-accent); font-size: 28px; font-weight: 800; }
+#al-res .good { color: var(--w-good); }
+
+/* Things to pick from: skins, wraps, maps. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.tile { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 8px 10px; border: 2px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; font-size: 14px; line-height: 1.35; text-align: left; overflow-wrap: anywhere; cursor: pointer; touch-action: pan-y; }
+.tile:hover { border-color: #8d7768; }
+.tile.on { border-color: var(--w-accent); }
+.tile .look { display: block; height: 62px; margin-bottom: 5px; border-radius: 7px; }
+.tile > img { display: block; width: 100%; height: 92px; margin-bottom: 5px; border-radius: 7px; background: #38424b; object-fit: contain; }
+.tile small { color: var(--w-dim); font-size: 13px; }
+.tile .need { color: var(--w-gold); }
+.tile .rare { font-size: 13px; font-weight: 700; }
+.tile meter { width: 100%; height: 8px; margin-top: 4px; }
+.tile .mark { position: absolute; top: 14px; right: 14px; box-sizing: content-box; padding: 4px; border-radius: 50%; background: var(--w-bg); color: var(--w-accent); }
+.tile.locked .mark { color: var(--w-text); }
+.tile.locked :is(.look, img) { filter: grayscale(.6) brightness(.75); }
+.skin-card .look { width: 62px; align-self: center; border-radius: 50%; }
+.case { margin: 14px 0; padding: 4px 16px 6px; border: 1px solid var(--w-line); border-left: 4px solid var(--tint); border-radius: var(--w-r); background: var(--w-raise); }
+.case h3 { color: var(--w-text); font-size: 17px; margin-top: 10px; } .case p { margin: 0 0 8px; }
+.win-links small { color: var(--w-dim); font-size: 14px; font-weight: 400; text-align: right; }
+#ws-find-q { width: 100%; margin: 12px 0 0; }
+.hair .swatches button { width: 34px; height: 34px; }
+.hair { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 18px; align-items: center; }
+.hair h3:first-child { margin-top: 0; } #hair-preview { min-height: 190px; } #hair-turn, .hair select { width: 100%; box-sizing: border-box; accent-color: var(--w-accent); }
+.field-row { display: flex; gap: 10px; } .field-row > select { flex: 1; min-width: 0; }
+textarea.field { padding: 10px 12px; resize: vertical; }
+.round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--w-dim); font: inherit; cursor: pointer; }
+.round:hover { background: var(--w-raise); color: var(--w-text); } .round.on { color: var(--w-gold); } .round.on .ico { fill: currentColor; }
+.set.kill { gap: 0; }
+.kl-watch { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 52px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kl-watch:hover b { color: var(--w-accent); }
+.choice { display: block; width: 100%; margin-top: 8px; text-align: left; }
+.admin-chat-log { max-height: min(36vh, 300px); overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
+.admin-chat-log > div { padding: 10px 0; border-bottom: 1px solid var(--w-line); } .admin-chat-log p { margin: 3px 0 0; }
+.admin-chat-log small { color: var(--w-dim); font-size: 14px; } .admin-chat-player { padding-left: 20px !important; } .admin-chat-player small { color: var(--w-accent); }
+.admin-chat-replies { margin-top: 14px; }
+.lobby-objective { padding-left: 12px; border-left: 3px solid var(--w-gold); }
+
+/* Whole pages before a match: the vote on the map, the room you wait in. */
+#map-pick, #staging-lobby { position: fixed; inset: 0; z-index: 9700; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; padding: 24px 16px; overflow-y: auto; background: var(--w-page); color: var(--w-text); font: var(--w-font); text-align: center; }
+#staging-lobby { z-index: 9800; }
+#map-pick h2, .room h2 { margin: 0; font-size: 28px; line-height: 1.25; }
+#map-pick::before, #map-pick::after, #staging-lobby::before, #staging-lobby::after { content: ""; margin: auto; }
+#map-pick > * { flex: none; } #map-pick > p { margin: 6px 0; }
+#mp-status { min-height: 24px; color: var(--w-gold); font-size: 17px; font-weight: 700; }
+#mp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; width: min(1040px, 100%); margin: 8px 0; }
+#mp-cards.few { grid-template-columns: repeat(auto-fit, minmax(170px, 230px)); justify-content: center; }
+.mp-pic { display: block; aspect-ratio: 8/5; border-radius: 7px; background: #05080e; overflow: hidden; }
+.mp-pic > * { display: block; width: 100%; height: 100%; object-fit: cover; } .mp-pic canvas { width: auto; margin: auto; image-rendering: pixelated; }
+.mp-tags { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--w-accent); font-weight: 700; } .mp-tags .robot { color: var(--w-gold); }
+#map-pick.over .tile:not(.won) { opacity: .35; } #map-pick .won { border-color: var(--w-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--w-accent) 35%, transparent); }
+#map-pick .win-foot { justify-content: center; position: sticky; bottom: -24px; width: min(420px, 100%); padding: 10px 0 14px; background: var(--w-page); }
+.room { flex: none; width: min(680px, 100%); }
+.room header p { margin: 4px 0 18px; color: var(--w-dim); } .room header b { color: var(--w-accent); }
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; text-align: left; }
+.teams section { padding: 4px 14px 12px; border: 1px solid var(--w-line); border-top: 4px solid #4aa3ff; border-radius: var(--w-r); background: var(--w-bg); } .teams .enemy { border-top-color: #ff5d52; }
+.teams h3 { margin: 10px 0 6px; font-size: 15px; } .teams p { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .teams small { color: var(--w-accent); font-size: 14px; } .teams .none { color: var(--w-dim); }
+#lobby-search { min-height: 24px; margin: 14px 0 6px; color: var(--w-gold); font-weight: 700; }
+.room .set { text-align: left; }
+.lobby-actions { position: sticky; bottom: -24px; padding: 10px 0 14px; background: var(--w-page); }
+.lobby-fact { margin: 14px 0 0; padding: 12px 18px; border-radius: var(--w-r); background: var(--w-bg); color: var(--w-dim); }
+
 /* The windows of game.js write their sizes into the code, many of the words 9 to 11 px. Here is the least a word in a
    window may be, the least a button may be, and what lies on top of what. How Esc closes them: windows.js. */
 
-:is(#settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #display-settings-panel, #hitmarker-panel,
-    #range-panel, #match-analysis-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #item-skins-panel, #skins-panel,
-    #kill-log-panel, #char-chat-panel, #duel-panel, #floatdmg-panel, #pixelizer-panel, #idea-dialog, #wrapq-panel, #diff-dialog,
-    #shop-screen, #pvp-searching, #map-pick, #comms-menu)
+:is(#range-panel, #char-chat-panel, #pixelizer-panel, #wrapq-panel, #shop-screen, #pvp-searching, #comms-menu)
   :is([style*="font-size:8px"], [style*="font-size:9px"], [style*="font-size:10px"], [style*="font-size:11px"], [style*="font-size:12px"],
       [style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 10px"], [style*="font-size: 11px"], [style*="font-size: 12px"],
       .pxb, .lc-type, .lc-stats, .catalog-status) { font-size: 13px !important; }
-#idea-dialog, #wrapq-panel, #pixelizer-panel, #match-analysis-panel { font-size: 13px !important; }
+#wrapq-panel, #pixelizer-panel { font-size: 13px !important; }
 
 /* ✕ is big enough to be hit, also with a thumb. */
-:is(#settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #display-settings-panel, #hitmarker-panel,
-    #match-analysis-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #item-skins-panel, #skins-panel, #kill-log-panel,
-    #char-chat-panel, #floatdmg-panel, #idea-dialog, #wrapq-panel, #pixelizer-panel, #aimlab-overlay)
+:is(#char-chat-panel, #wrapq-panel, #pixelizer-panel)
   :is(button[id$="-close"], button[id$="-exit"]) { min-width: 40px; min-height: 40px; }
 
 @media (max-width: 700px), (max-height: 500px) {
-  :is(#settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #display-settings-panel, #hitmarker-panel,
-      #range-panel, #match-analysis-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #item-skins-panel, #skins-panel,
-      #kill-log-panel, #char-chat-panel, #duel-panel, #floatdmg-panel, #idea-dialog, #wrapq-panel, #diff-dialog,
-      #shop-screen, #pvp-searching, #map-pick, #comms-menu)
+  :is(#range-panel, #char-chat-panel, #wrapq-panel, #shop-screen, #pvp-searching, #comms-menu)
     :is([style*="font-size:8px"], [style*="font-size:9px"], [style*="font-size:10px"], [style*="font-size:11px"], [style*="font-size:12px"],
         [style*="font-size:13px"], [style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 10px"], [style*="font-size: 11px"],
         [style*="font-size: 12px"], [style*="font-size: 13px"]) { font-size: 14px !important; }
