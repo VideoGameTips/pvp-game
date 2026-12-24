@@ -53312,7 +53312,7 @@ function attachViewHands(root) {
     front.rotation.set(0.30, 0.22, -0.42);
   } else {
     const fz = Math.min(gripAt.z - 0.090, ctr.z - size.z * 0.16);
-    let underY = full.min.y;
+    let underY = Infinity;
     for (const p of parts) {
       if (p.box.max.z < fz - 0.030 || p.box.min.z > fz + 0.030) continue;
       underY = Math.min(underY, p.box.min.y);   // the true underside at this slice
