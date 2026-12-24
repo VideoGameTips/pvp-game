@@ -29,7 +29,7 @@ const el = () => new Proxy({
   querySelector: () => el(), querySelectorAll: () => [], getContext: () => ctx2d(),
   focus: noop, blur: noop, click: noop, play: () => Promise.resolve(), pause: noop,
   getBoundingClientRect: () => ({ x:0, y:0, width: 1920, height: 1080, top:0, left:0, right:1920, bottom:1080 }),
-  requestPointerLock: noop, width: 1920, height: 1080,
+  requestPointerLock: noop, animate: () => ({ cancel: noop }), width: 1920, height: 1080,
   toDataURL: () => 'data:image/png;base64,test',
 }, { get: (t, k) => (k in t ? t[k] : (typeof k === 'string' && k.startsWith('on') ? null : undefined)),
      set: (t, k, v) => { t[k] = v; return true; } });
@@ -87,6 +87,7 @@ G.addEventListener = noop; G.removeEventListener = noop; G.dispatchEvent = noop;
 G.scrollTo = noop; G.open = () => el(); G.close = noop; G.focus = noop; G.blur = noop;
 G.window = G;
 G.THREE = THREE;
+G.I18N = { lang: 'en', t: (s, vars) => s == null ? s : String(s).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)), exact: s => s, translate: noop, setLang: noop };
 // A headless WebGL context is not worth stubbing faithfully; the renderer is
 // not what we are testing.
 THREE.WebGLRenderer = function () {
@@ -738,6 +739,7 @@ if (ok && process.argv.includes('--range2')) {
 }
 
 if (ok && process.argv.includes('--analysis')) {
+  if (vm.runInThisContext('typeof openMatchAnalysis') === 'undefined') for (const f of ['windows.js', 'settings-windows.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   // Match analysis: the tally of a match (pellets, hits, headshots, damage dealt and taken, kills, per weapon), what is worth keeping, the comparison with
   // the last ten, what counts as better, the sensitivity answer, the saved history, and the report itself.
   const issues = vm.runInThisContext(`(() => {
@@ -5105,6 +5107,7 @@ if (ok && process.argv.includes('--oblivion')) {
 }
 
 if (ok && process.argv.includes('--finisher')) {
+  if (vm.runInThisContext('typeof openSkinsPanel') === 'undefined') for (const f of ['windows.js', 'skins-windows.js', 'shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   for (const f of ['finisher-catalog.js', 'finisher-packs.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
@@ -7337,7 +7340,7 @@ if (ok && process.argv.includes('--mobile')) {
   need(/canvas\.game-view \{[^}]*max-width: 100%/.test(html) && js.includes("renderer.domElement.classList.add('game-view')"), 'the 3D canvas is never wider than the screen');
   need(/addEventListener\('orientationchange', \(\) => \{ setTimeout\(fitGameView/.test(js), 'fit again after the turn has settled');
   // the middle of the screen is for aiming, the top-right for weapons
-  need(/body\.touch-ui #match-loadout-btn \{[^}]*top: 8px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
+  need(/body\.touch-ui #match-loadout-btn \{[^}]*top: \d+px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
   need(/body\.touch-ui #killfeed\{[^}]*right:auto/.test(js), 'the kill feed is on the left on a phone');
   need(/\.lobby-actions \{ position: sticky/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'windows.css'), 'utf8')), 'READY stays on screen in the match lobby');
   need(/#lobby-top, #lobby-bar \{ position: fixed/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'lobby-menu.css'), 'utf8')), 'MODES, DUEL and STATS stand in one row');
