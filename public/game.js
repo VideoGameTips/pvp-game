@@ -24661,12 +24661,14 @@ function damagePlayerDOT(amount, deathWeapon, by = null) {      // by: whose fir
   flashHitIndicator();
   if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(deathWeapon || 'firework_launcher', by && by !== myId && !friendlyFireBlocked(myId, by) ? by : null);
 }
+const _burntBy = {};                               // by whose fire you were burnt last, and when
 function updateBurnZones(dt) {
   const now = Date.now();
   updateSmokeDouse();
   let playerInMolotov = false;
   for (let i = burnZones.length - 1; i >= 0; i--) {
     const z = burnZones[i];
+    if (!z) break;                                 // (the one before it ended the match, and every fire with it)
     if (now >= z.until) { scene.remove(z.mesh); z.mesh.traverse(_disposeFinisherObject);burnZones.splice(i, 1); continue; }
     z.mesh.material.opacity = 0.35 + 0.2 * Math.sin(now * 0.008);
     if(z.mesh.userData.firePatch){z.mesh.material.opacity=.36;window.PVP_FLAMES?.groundStep(z.mesh,now,Math.min(1,(z.until-now)/600));}
@@ -24702,7 +24704,9 @@ function updateBurnZones(dt) {
     const tickWeapon = z.tickWeapon || (z.molotov ? 'molotov_burn' : 'firework_launcher');
     if (pInside) {
       const wet = now < playerWetUntil && !z.acid;             // wet: a third of the heat, and nothing to catch
-      if (!z.theirs) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon, z.ownerId);      // (whoever threw it deals the hits: theirs arrive as theirs)
+      const again = z.molotov && now - (_burntBy[z.ownerId] || 0) < z.tickMs * .9;            // (where one thrower's fires lie on top of each other it is one fire)
+      if (z.molotov && !again) _burntBy[z.ownerId] = now;
+      if (!z.theirs && !again) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon, z.ownerId);      // (whoever threw it deals the hits: theirs arrive as theirs)
       if (z.molotov && !wet) { playerFireUntil = now + (z.igniteDur || 10000); playerFireBy = z.ownerId; } // catch fire
     }
     if (z.theirs) continue;
