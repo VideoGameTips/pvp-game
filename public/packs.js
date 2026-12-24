@@ -19,7 +19,7 @@ const PACKS = {
     'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'emotes.js', 'finisher-packs.js'],                                    // looks.js: and these after them
   // what one kind of match needs (MATCH_PACKS, below)
   war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
-    'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js', 'koth-crowd.js'],
+    'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js', 'koth-crowd.js', 'airdrop.css', 'airdrop.js'],
   squads: ['squad-mode.js'],
   nightmare: ['nightmare-ai.js'],
   party: ['party-decor.js'],

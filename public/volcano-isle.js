@@ -23,7 +23,7 @@
   }
 
   let lava = null, lavaTex = null;
-  const S = { t: 0, lava: SEA, tick: 0, said: 0 };
+  const S = { t: 0, lava: SEA, tick: 0, said: 0 }, lavaAt = t => SEA + (TOP - SEA) * Math.max(0, Math.min(1, (t - WAIT) / RISE));
 
   const lavaTexture = () => paintedTexture(256, 256, g => {
     const r = seeded(99);
@@ -65,7 +65,7 @@
     draw: K => {
       const group = MAP_GROUPS[ID], r = seeded(777), rocks = [], trunks = [], fronds = [], pillars = [];
       MAP_TERRAIN[ID] = (x, z) => height(x, z);
-      MAP_TERRAIN[ID].unsafe = (x, z) => height(x, z) < S.lava + 2.5;           // (nobody is put down in the lava: brSpawnSpot)
+      MAP_TERRAIN[ID].unsafe = (x, z, soon = 0) => height(x, z) < lavaAt(S.t + soon) + 2.5;      // (nobody is put down in the lava: brSpawnSpot; soon: nor where it will be in so many seconds)
       // something solid standing on the slope: from just under the lowest ground it covers to `up` above the highest
       const solid = (x, z, w, d, up, turn) => onLand(K, height, x, z, w, d, up, turn);
       // boulders: the cover
@@ -130,7 +130,7 @@
       if (!match || match.type !== 'br' || match.over || inLobby || countdownActive) return;
       S.t += dt;
       while (S.said < SAYS.length && S.t >= SAYS[S.said][0]) { const [, a, b, c] = SAYS[S.said++]; showAnnouncement(a, b, c, 3200); }
-      S.lava = SEA + (TOP - SEA) * Math.max(0, Math.min(1, (S.t - WAIT) / RISE));
+      S.lava = lavaAt(S.t);
       lava.position.y = S.lava;
       // bots whose ground is about to go under walk uphill, whatever else they were doing
       for (const bot of gameBots) {

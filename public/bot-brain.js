@@ -660,7 +660,7 @@ function thinkBot(bot, dt, now, live, sim) {
   if (bot.state === 'turret') { botTurret(bot, sensed, now); syncBotMesh(bot); return; }
   botGun(bot);
   if (bot.nightmare && window.NM) NM.watch(bot, sensed, now);
-  let target = sensed;
+  let target = bot._errand && sensed && (sensed._phantom || Math.hypot(sensed.x - bot.x, sensed.z - bot.z) > 25) ? null : sensed;      // (on its way to an airdrop only somebody near holds it up)
   if (!target && (!inLobby || simulated)) target = botQuest(bot, now); else if (target && !target.quest) bot._quest = null;
   bot._looksAt = target && !target._phantom && !target.quest ? target : null;                     // (animateCharacters: up at the roof, down the stairs)
   tickBotMeleeAbility(bot, target, dt, now, live);

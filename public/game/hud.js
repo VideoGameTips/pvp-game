@@ -670,6 +670,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   const dmg = full && botId && !reflectedDamage ? Math.max(1, Math.round(full * (modeRules().softer?.() ?? 1))) : full;
   const me = players[myId];
   if (!me || !dmg) { console.warn('[damage] no me or dmg', me, dmg); return; }
+  if ((botId || selfInflicted) && window.PVP_AIRDROP?.absorb(dmg)) { if (botId) showDamageDirection(botId); return; }      // (armour out of an airdrop: the server hears nothing of this hit)
   const oldHp = me.hp;
   me.hp = Math.max(0, me.hp - dmg);
   if (!botId) reportEnvironmentDamage(oldHp-me.hp, weaponId);

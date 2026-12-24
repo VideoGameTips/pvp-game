@@ -327,14 +327,14 @@ function botQuest(bot, now) {
   }
   bot._quest = null;
   if (now < (bot._lookUntil || 0)) return null;
-  const own = modeRules().botGoal?.(bot), foes = own ? [] : botFoes(bot), few = foes.length <= 2 || humansOut();
+  const own = bot._errand || modeRules().botGoal?.(bot), foes = own ? [] : botFoes(bot), few = foes.length <= 2 || humansOut();
   let to = own, best = Infinity;
   for (const f of foes) {
     const d = Math.hypot(f.x - bot.x, f.z - bot.z) - (botHeard(bot, f, now) ? 30 : 0) + (few ? 0 : Math.random() * 14) + (f.isPlayer && bot.difficulty === 'easy' ? 25 : 0);
     if (d < best) { best = d; to = f; }
   }
   if (!to) to = { x: 0, z: 0 };
-  const far = Math.hypot(to.x - bot.x, to.z - bot.z), miss = own ? 2 : few ? 1.5 : botHeard(bot, to, now) ? 4 : Math.min(14, 3 + far * 0.2);
+  const far = Math.hypot(to.x - bot.x, to.z - bot.z), miss = bot._errand ? .5 : own ? 2 : few ? 1.5 : botHeard(bot, to, now) ? 4 : Math.min(14, 3 + far * 0.2);
   let x = to.x + (Math.random() - 0.5) * 2 * miss, z = to.z + (Math.random() - 0.5) * 2 * miss, lane = false;
   if (!bot._walkedOut && !own && !few && far > 26) {
     const out = Math.min(18, far * 0.35) * botSideOf(bot) * (0.3 + Math.random() * 0.7);

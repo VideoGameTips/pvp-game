@@ -1,0 +1,22 @@
+/* Airdrops (airdrop.js): one line for each crate under the bar on top, with an arrow to it, and what you got out of it. */
+#airdrops { position: absolute; top: 62px; left: 50%; z-index: 49; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#airdrops[hidden], #airdrops p[hidden] { display: none; }
+#airdrops p { display: flex; align-items: center; gap: 9px; margin: 0; padding: 5px 13px; border: 1px solid var(--h-line); border-left: 4px solid var(--c); border-radius: var(--w-r); background: var(--h-bg); color: #fff; font-size: 17px; font-weight: 700; line-height: 22px; white-space: nowrap; }
+#airdrops .ico { flex: none; width: 21px; height: 21px; color: var(--c); }
+#airdrops i { flex: none; width: 14px; height: 17px; background: var(--c); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+#airdrops .new { animation: dropNew .5s ease-out 3; }
+#airdrops .got { padding: 8px 20px; border: 2px solid var(--c); font-size: 23px; line-height: 30px; animation: dropGot .35s ease-out; }
+#airdrops .got .ico { width: 28px; height: 28px; }
+@keyframes dropNew { 50% { background: var(--c); } }
+@keyframes dropGot { from { opacity: 0; transform: scale(.6); } 60% { transform: scale(1.08); } }
+/* what is left of your armour, beside your health */
+#armour-left { display: inline-flex; align-items: center; gap: 4px; color: #7cc4ff; font-size: 20px; font-weight: 800; }
+#armour-left[hidden] { display: none; }
+#armour-left .ico { width: 19px; height: 19px; }
+body.touch-ui #airdrops { top: 60px; }
+body.touch-ui #airdrops p { padding: 4px 10px; font-size: 15px; }
+body.touch-ui #airdrops .got { font-size: 19px; }
+body.touch-ui #armour-left { font-size: 15px; }
+@media (orientation: portrait) { body.touch-ui #airdrops { top: 96px; } }
+@media (max-width: 700px) { body:not(.touch-ui) #airdrops { top: 112px; } }
+@media (prefers-reduced-motion: reduce) { #airdrops p { animation: none; } }
