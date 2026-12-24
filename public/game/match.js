@@ -6,7 +6,7 @@ function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
-  myKills = 0; sayKills(); _diedAt.clear(); document.getElementById('killfeed')?.replaceChildren();
+  myKills = 0; sayKills(); _diedAt.clear(); { const old = document.getElementById('killfeed'); if (old) old.innerHTML = ''; }
   document.getElementById('kill-count').hidden = !!(rulesOf(cfg).noFight || rulesOf(cfg).tallies);
   match = {
     type: cfg.type,                        // 'elim' | 'race' | 'ffa' | 'frontlines' | 'laststand' | 'br'
