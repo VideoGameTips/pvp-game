@@ -2622,7 +2622,7 @@ function tryPairPvpQueue(mode) {
 // Weapon damage table (must match client WEAPONS array)
 // Headshot multipliers, mirroring headshotMult in WEAPONS[] (CLAUDE.md gotcha
 // #4). Anything not listed is the x2 every weapon has always had.
-const WEAPON_HS_MULT = { riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
+const WEAPON_HS_MULT = { m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
 const WEAPON_DAMAGE = {
   flashbang_basic:0,
   bear_trap:35,

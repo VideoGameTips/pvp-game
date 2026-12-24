@@ -82,7 +82,7 @@ I18N.add({
   "3 s · strong aim assist": "3 秒 · 强力辅助瞄准",
   "Frost AOE · -25 speed all targets in 5 m": "范围冰霜 · 5 米内的人速度 −25",
   "Empty cylinder fast": "快速打空弹巢",
-  "Next shot 1-hit kill on under-50 HP": "下一枪：血不到 50 的直接打倒",
+  "Next shot · 180 dmg": "下一枪 · 180 伤害",
   "Empty mag at 2× rate": "用两倍射速打空弹匣",
   "Next shot deals 3× damage": "下一枪 3 倍伤害",
   "Empty both at once": "两把一起打空",

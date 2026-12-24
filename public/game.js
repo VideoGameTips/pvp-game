@@ -607,7 +607,7 @@ const WEAPONS = [
     mag: 1, reserve: 8, damage: 90, fireRate: 350, reloadTime: 1600,
     auto: false, pellets: 1, spread: 0.001, adsZoom: 44, bulletSpeed: 200, noReload: false,
     bulletColor: 0xddccaa,
-    ability: { name: 'Honor Shot', cd: 12000, desc: 'Next shot 1-hit kill on under-50 HP', type: 'powershot', pellets: 1, spreadMult: 0, dmgMult: 2.0 } },
+    ability: { name: 'Honor Shot', cd: 12000, desc: 'Next shot · 180 dmg', type: 'powershot', pellets: 1, spreadMult: 0, dmgMult: 2.0 } },
   { id: 'mauser', name: 'Mauser C96', type: 'Secondary', slot: 'secondary',
     mag: 10, reserve: 30, damage: 36, fireRate: 150, reloadTime: 1800,
     auto: false, pellets: 1, spread: 0.006, adsZoom: 50, bulletSpeed: 150, noReload: false,
@@ -1650,7 +1650,7 @@ let reloading = false, lastShot = 0, shooting = false;
 let minigunTriggerStartedAt = 0, minigunBraceHeld = false, minigunLastSpoolNotice = 0, minigunBraceStartedAt = 0;
 // 🔫 Minigun: 18 damage at 31 a second = 563 DPS once warm, and warm takes 2 s from the trigger. Hold E to brace: warm-up drops to 0.75 s (from the moment you press E), at the price of moving at half speed.
 const MINIGUN_WARMUP_MS = 2000, MINIGUN_BRACE_WARMUP_MS = 750, MINIGUN_BRACE_MOVE = 0.5;
-let chainGunSpin = 0, chainGunLastShotAt = 0;   // 0 = cold (1/s), 1 = fully spun (10/s, unstable)
+let chainGunSpin = 0, chainGunLastShotAt = 0;   // 0 = cold (1/s), 1 = fully spun (14/s, unstable)
 const weaponHeatState = {}; // per-weapon-id { shotCount, cooldownUntil } for heatShots, or { windowStart, lastFireAt, cooldownUntil } for heatWindow weapons
 const spreadBloomState = {}; // per-weapon-id { amount, lastShotAt } for spreadBloom weapons
 let isADS = false, targetFOV = 75;
@@ -2306,459 +2306,177 @@ const BLAST_UP_BIAS   = 0.55; // minimum upward share (was 0.32): the push goes 
 //   fanfire    burst of N shots
 //   multishot  N projectiles in a spread
 //   aoe        area burst around you
-const ABILITY_OPTIONS = {
-  crossbow: [
-    { id:'crossbow_charge',    name:'Charge Shot',    price:220, type:'charge',
-      desc:'Hold to draw · longer hold = faster arrow + more damage' },
-    { id:'crossbow_quickdraw', name:'Quick Draw',     price:180, type:'buff', cd:9000,
-      duration:4000, rateMult:0.45, dmgMult:0.7,
-      desc:'4 s · fire twice as fast for 70% damage' },
-    { id:'crossbow_firework',  name:'Firework Arrow', price:300, type:'powershot', cd:12000,
-      pellets:1, spreadMult:0, dmgMult:1.3, explodeOnHit:true,
-      desc:'Next arrow detonates on impact · 1.3x damage' },
-  ],
-  boombow: [
-    { id:'boombow_quickdraw',  name:'Quick Draw',     price:200, type:'buff', cd:9000,
-      duration:4000, rateMult:0.45, dmgMult:0.7,
-      desc:'4 s · fire twice as fast for 70% damage' },
-    { id:'boombow_cluster',    name:'Cluster Arrow',  price:340, type:'multishot', cd:13000,
-      count:3, spread:0.10,
-      desc:'Three arrows in a spread' },
-  ],
-  ak20: [
-    { id:'ak20_focus',   name:'Focus Fire', price:200, type:'buff', cd:10000,
-      duration:4000, spreadMult:0.25, dmgMult:1.15,
-      desc:'4 s · near-zero spread · +15% damage' },
-    { id:'ak20_slug',    name:'Slug Round', price:260, type:'powershot', cd:11000,
-      pellets:1, spreadMult:0, dmgMult:2.4,
-      desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  sg8: [
-    { id:'sg8_dragon',   name:"Dragon's Breath", price:280, type:'powershot', cd:12000,
-      pellets:8, spreadMult:1.2, dmgMult:1.4, explodeOnHit:true,
-      desc:'Next shell burns and bursts on impact' },
-    { id:'sg8_slug',     name:'Slug Shell',      price:220, type:'powershot', cd:10000,
-      pellets:1, spreadMult:0, dmgMult:3.5,
-      desc:'Next shell · one heavy slug instead of pellets' },
-  ],
-  srx: [
-    { id:'srx_hold',     name:'Hold Breath', price:240, type:'buff', cd:12000,
-      duration:5000, spreadMult:0.1, dmgMult:1.2,
-      desc:'5 s · steadied aim · +20% damage' },
-    { id:'srx_pierce',   name:'Piercing Shot', price:320, type:'powershot', cd:13000,
-      pellets:1, spreadMult:0, dmgMult:2.0, speedMult:1.8,
-      desc:'Next shot · 2x damage at 1.8x velocity' },
-  ],
-  pistol: [
-    { id:'pistol_akimbo', name:'Rapid Fan', price:120, type:'fanfire', cd:8000,
-      count:5, delay:70,
-      desc:'Five shots as fast as the hammer falls' },
-    { id:'pistol_quick',  name:'Quick Draw', price:100, type:'buff', cd:8000,
-      duration:4000, rateMult:0.5, dmgMult:0.85,
-      desc:'4 s · double fire rate for 85% damage' },
-  ],
-  minigun: [
-    { id:'minigun_spin',  name:'Spin Up', price:300, type:'buff', cd:14000,
-      duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true,
-      desc:'5 s · barrels wound up · faster and tighter' },
-  ],
-  // ── Assault rifles & marksman ───────────────────────────
-  burst: [
-      { id:'burst_focus', name:'Focus Fire', price:150, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'burst_slug', name:'Slug Round', price:200, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  lever: [
-      { id:'lever_focus', name:'Focus Fire', price:200, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'lever_slug', name:'Slug Round', price:250, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  railgun: [
-      { id:'railgun_focus', name:'Focus Fire', price:330, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'railgun_slug', name:'Slug Round', price:420, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  m1_garand: [
-      { id:'m1_garand_focus', name:'Focus Fire', price:210, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'m1_garand_slug', name:'Slug Round', price:270, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  switchblade_gun: [
-      { id:'switchblade_gun_focus', name:'Focus Fire', price:230, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'switchblade_gun_slug', name:'Slug Round', price:290, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  flechette: [
-      { id:'flechette_focus', name:'Focus Fire', price:210, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'flechette_slug', name:'Slug Round', price:270, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  coilgun: [
-      { id:'coilgun_focus', name:'Focus Fire', price:250, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'coilgun_slug', name:'Slug Round', price:320, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  air_rifle: [
-      { id:'air_rifle_focus', name:'Focus Fire', price:180, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'air_rifle_slug', name:'Slug Round', price:220, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  twin_ar: [
-      { id:'twin_ar_focus', name:'Focus Fire', price:240, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'twin_ar_slug', name:'Slug Round', price:310, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  swarm_rifle: [
-      { id:'swarm_rifle_focus', name:'Focus Fire', price:250, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'swarm_rifle_slug', name:'Slug Round', price:320, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  airburst_projector: [
-      { id:'airburst_projector_focus', name:'Focus Fire', price:200, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'airburst_projector_slug', name:'Slug Round', price:250, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  seismic_hammer: [
-      { id:'seismic_hammer_focus', name:'Focus Fire', price:260, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'seismic_hammer_slug', name:'Slug Round', price:340, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  event_horizon: [
-      { id:'event_horizon_focus', name:'Focus Fire', price:900, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'event_horizon_slug', name:'Slug Round', price:900, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  quantum_repeater: [
-      { id:'quantum_repeater_focus', name:'Focus Fire', price:900, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'quantum_repeater_slug', name:'Slug Round', price:900, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  xm7: [
-      { id:'xm7_focus', name:'Focus Fire', price:140, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'xm7_slug', name:'Slug Round', price:180, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  lancer: [
-      { id:'lancer_focus', name:'Focus Fire', price:250, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'lancer_slug', name:'Slug Round', price:320, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-
-  // ── SMGs ────────────────────────────────────────────────
-  mp40: [
-      { id:'mp40_trigger', name:'Hair Trigger', price:110, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'mp40_control', name:'Spray Control', price:120, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  p90: [
-      { id:'p90_trigger', name:'Hair Trigger', price:190, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'p90_control', name:'Spray Control', price:210, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  vector: [
-      { id:'vector_trigger', name:'Hair Trigger', price:170, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'vector_control', name:'Spray Control', price:180, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  smart_smg: [
-      { id:'smart_smg_trigger', name:'Hair Trigger', price:210, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'smart_smg_control', name:'Spray Control', price:230, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  hkmp7: [
-      { id:'hkmp7_trigger', name:'Hair Trigger', price:140, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'hkmp7_control', name:'Spray Control', price:150, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  p90_spec: [
-      { id:'p90_spec_trigger', name:'Hair Trigger', price:140, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'p90_spec_control', name:'Spray Control', price:150, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-
-  // ── Snipers ─────────────────────────────────────────────
-  amr: [
-      { id:'amr_hold', name:'Hold Breath', price:900, ...{ type:'buff', cd:12000, duration:5000, spreadMult:0.1, dmgMult:1.2 }, desc:'5 s · steadied aim · +20% damage' },
-      { id:'amr_pierce', name:'Piercing Shot', price:900, ...{ type:'powershot', cd:13000, pellets:1, spreadMult:0, dmgMult:2.0, speedMult:1.8 }, desc:'Next shot · 2x damage at 1.8x velocity' },
-  ],
-  barrett: [
-      { id:'barrett_hold', name:'Hold Breath', price:130, ...{ type:'buff', cd:12000, duration:5000, spreadMult:0.1, dmgMult:1.2 }, desc:'5 s · steadied aim · +20% damage' },
-      { id:'barrett_pierce', name:'Piercing Shot', price:180, ...{ type:'powershot', cd:13000, pellets:1, spreadMult:0, dmgMult:2.0, speedMult:1.8 }, desc:'Next shot · 2x damage at 1.8x velocity' },
-  ],
-
-  // ── Machine guns ────────────────────────────────────────
-  rpd: [
-      { id:'rpd_suppress', name:'Suppressing Fire', price:250, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'rpd_spin', name:'Spin Up', price:320, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  burst_cannon: [
-      { id:'burst_cannon_suppress', name:'Suppressing Fire', price:260, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'burst_cannon_spin', name:'Spin Up', price:340, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  magnetar: [
-      { id:'magnetar_suppress', name:'Suppressing Fire', price:900, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'magnetar_spin', name:'Spin Up', price:900, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  gau19: [
-      { id:'gau19_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'gau19_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  mk44: [
-      { id:'mk44_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'mk44_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  m134: [
-      { id:'m134_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'m134_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  mg42: [
-      { id:'mg42_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'mg42_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-
-  // ── Grenade launchers ───────────────────────────────────
-  grenade_launcher: [
-      { id:'grenade_launcher_cluster', name:'Cluster Shot', price:350, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'grenade_launcher_airburst', name:'Airburst', price:380, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  gravity_launcher: [
-      { id:'gravity_launcher_cluster', name:'Cluster Shot', price:340, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'gravity_launcher_airburst', name:'Airburst', price:360, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  potato_cannon: [
-      { id:'potato_cannon_cluster', name:'Cluster Shot', price:150, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'potato_cannon_airburst', name:'Airburst', price:170, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  mortar_rifle: [
-      { id:'mortar_rifle_cluster', name:'Cluster Shot', price:340, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'mortar_rifle_airburst', name:'Airburst', price:360, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  firework_launcher: [
-      { id:'firework_launcher_cluster', name:'Cluster Shot', price:250, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'firework_launcher_airburst', name:'Airburst', price:270, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  shockwave_launcher: [
-      { id:'shockwave_launcher_cluster', name:'Cluster Shot', price:320, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'shockwave_launcher_airburst', name:'Airburst', price:350, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  storm_cannon: [
-      { id:'storm_cannon_cluster', name:'Cluster Shot', price:380, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'storm_cannon_airburst', name:'Airburst', price:410, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  pinball_launcher: [
-      { id:'pinball_launcher_cluster', name:'Cluster Shot', price:310, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'pinball_launcher_airburst', name:'Airburst', price:330, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  nebula_mortar: [
-      { id:'nebula_mortar_cluster', name:'Cluster Shot', price:900, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'nebula_mortar_airburst', name:'Airburst', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-
-  // ── Rocket launchers ────────────────────────────────────
-  rpg: [
-      { id:'rpg_salvo', name:'Salvo', price:360, ...{ type:'multishot', cd:15000, count:2, spread:0.08 }, desc:'Two rockets at once' },
-      { id:'rpg_shaped', name:'Shaped Charge', price:390, ...{ type:'powershot', cd:14000, pellets:1, spreadMult:0, dmgMult:2.0, explodeOnHit:true }, desc:'Next rocket · 2x damage' },
-  ],
-  bazooka: [
-      { id:'bazooka_salvo', name:'Salvo', price:430, ...{ type:'multishot', cd:15000, count:2, spread:0.08 }, desc:'Two rockets at once' },
-      { id:'bazooka_shaped', name:'Shaped Charge', price:470, ...{ type:'powershot', cd:14000, pellets:1, spreadMult:0, dmgMult:2.0, explodeOnHit:true }, desc:'Next rocket · 2x damage' },
-  ],
-
-  // ── Sidearms ────────────────────────────────────────────
-  revolver: [
-      { id:'revolver_fan', name:'Rapid Fan', price:90, ...{ type:'fanfire', cd:8000, count:5, delay:70, fanSpread:0.09 }, desc:'Five shots as fast as the hammer falls · wild' },
-      { id:'revolver_quick', name:'Quick Draw', price:80, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  flare: [
-      { id:'flare_fan', name:'Rapid Fan', price:80, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'flare_quick', name:'Quick Draw', price:80, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  hand_cannon: [
-      { id:'hand_cannon_fan', name:'Rapid Fan', price:160, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'hand_cannon_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  snub_revolver: [
-      { id:'snub_revolver_fan', name:'Rapid Fan', price:80, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'snub_revolver_quick', name:'Quick Draw', price:80, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  duelist_pistol: [
-      { id:'duelist_pistol_fan', name:'Rapid Fan', price:170, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'duelist_pistol_quick', name:'Quick Draw', price:140, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  mauser: [
-      { id:'mauser_fan', name:'Rapid Fan', price:120, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'mauser_quick', name:'Quick Draw', price:100, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  signal_pistol: [
-      { id:'signal_pistol_fan', name:'Rapid Fan', price:120, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'signal_pistol_quick', name:'Quick Draw', price:100, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  desert_eagle: [
-      { id:'desert_eagle_fan', name:'Rapid Fan', price:150, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'desert_eagle_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  m1911: [
-      { id:'m1911_fan', name:'Rapid Fan', price:150, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'m1911_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  five_seven: [
-      { id:'five_seven_fan', name:'Rapid Fan', price:150, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'five_seven_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-
-  // ── Automatic sidearms ──────────────────────────────────
-  cycler: [
-      { id:'cycler_trigger', name:'Hair Trigger', price:80, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'cycler_dump', name:'Mag Dump', price:80, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  machine_pistol: [
-      { id:'machine_pistol_trigger', name:'Hair Trigger', price:120, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'machine_pistol_dump', name:'Mag Dump', price:130, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  laser_pointer: [
-      { id:'laser_pointer_trigger', name:'Hair Trigger', price:80, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'laser_pointer_dump', name:'Mag Dump', price:80, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  auto_revolver: [
-      { ...WEAPONS.find(w=>w.id==='machine_revolver').ability, id:'auto_revolver_wild_spin',price:0 },
-      { id:'auto_revolver_trigger', name:'Hair Trigger', price:120, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'auto_revolver_dump', name:'Mag Dump', price:130, ...{ type:'fanfire_all', cd:11000, delay:60, fanSpread:0.09 }, desc:'Empty the magazine as fast as it will go · wild' },
-  ],
-  nail_gun: [
-      { id:'nail_gun_trigger', name:'Hair Trigger', price:100, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'nail_gun_dump', name:'Mag Dump', price:110, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  pulse_needle: [
-      { id:'pulse_needle_trigger', name:'Hair Trigger', price:900, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'pulse_needle_dump', name:'Mag Dump', price:900, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  glock18: [
-      { id:'glock18_trigger', name:'Hair Trigger', price:140, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'glock18_dump', name:'Mag Dump', price:150, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-
-  // ── Pellet sidearms ─────────────────────────────────────
-  shorty: [
-      { id:'shorty_double', name:'Double Tap', price:100, ...{ type:'fanfire', cd:8000, count:2, delay:110 }, desc:'Both barrels, back to back' },
-      { id:'shorty_slug', name:'Slug Shell', price:120, ...{ type:'powershot', cd:10000, pellets:1, spreadMult:0, dmgMult:3.0 }, desc:'Next shell · one heavy slug' },
-  ],
-  sawed_off: [
-      { id:'sawed_off_double', name:'Double Tap', price:140, ...{ type:'fanfire', cd:8000, count:2, delay:110 }, desc:'Both barrels, back to back' },
-      { id:'sawed_off_slug', name:'Slug Shell', price:170, ...{ type:'powershot', cd:10000, pellets:1, spreadMult:0, dmgMult:3.0 }, desc:'Next shell · one heavy slug' },
-  ],
-  boomstick: [
-      { id:'boomstick_double', name:'Double Tap', price:120, ...{ type:'fanfire', cd:8000, count:2, delay:110 }, desc:'Both barrels, back to back' },
-      { id:'boomstick_slug', name:'Slug Shell', price:140, ...{ type:'powershot', cd:10000, pellets:1, spreadMult:0, dmgMult:3.0 }, desc:'Next shell · one heavy slug' },
-  ],
-
-  // ── Thrown weapons ──────────────────────────────────────
-  throwing_knives: [
-      { id:'throwing_knives_triple', name:'Triple Throw', price:80, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'throwing_knives_heavy', name:'Heavy Throw', price:80, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  throwing_axes: [
-      { id:'throwing_axes_triple', name:'Triple Throw', price:140, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'throwing_axes_heavy', name:'Heavy Throw', price:130, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  boomerang: [
-      { id:'boomerang_triple', name:'Triple Throw', price:110, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'boomerang_heavy', name:'Heavy Throw', price:100, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  traffic_cone: [
-      { id:'traffic_cone_triple', name:'Triple Throw', price:100, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'traffic_cone_heavy', name:'Heavy Throw', price:90, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  cream_pie: [
-      { id:'cream_pie_triple', name:'Triple Throw', price:80, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'cream_pie_heavy', name:'Heavy Throw', price:80, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-
-  // ── Bows & bolt throwers ────────────────────────────────
-  dart_gun: [
-      { id:'dart_gun_charge', name:'Charge Shot', price:110, ...{ type:'charge' }, desc:'Hold to draw · longer hold = faster bolt + more damage' },
-      { id:'dart_gun_quick', name:'Quick Draw', price:90, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.45, dmgMult:0.7 }, desc:'4 s · fire twice as fast for 70% damage' },
-  ],
-
-  // ── Energy weapons ──────────────────────────────────────
-  plasma_carbine: [
-      { id:'plasma_carbine_over', name:'Overcharge', price:250, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'plasma_carbine_lens', name:'Focus Lens', price:290, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  prism_launcher: [
-      { id:'prism_launcher_over', name:'Overcharge', price:250, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'prism_launcher_lens', name:'Focus Lens', price:290, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  painter_beam: [
-      { id:'painter_beam_over', name:'Overcharge', price:180, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'painter_beam_lens', name:'Focus Lens', price:210, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  portal_launcher: [
-      { id:'portal_launcher_over', name:'Overcharge', price:280, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'portal_launcher_lens', name:'Focus Lens', price:320, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  traffic_controller: [
-      { id:'traffic_controller_over', name:'Overcharge', price:190, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'traffic_controller_lens', name:'Focus Lens', price:220, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  solar_lance: [
-      { id:'solar_lance_over', name:'Overcharge', price:900, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'solar_lance_lens', name:'Focus Lens', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  prism_engine: [
-      { id:'prism_engine_over', name:'Overcharge', price:900, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'prism_engine_lens', name:'Focus Lens', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  void_harvester: [
-      { id:'void_harvester_over', name:'Overcharge', price:900, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'void_harvester_lens', name:'Focus Lens', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-
-  // ── Electric weapons ────────────────────────────────────
-  taser: [
-      { id:'taser_overload', name:'Overload', price:130, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'taser_chain', name:'Chain Bolt', price:120, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-  arc_rifle: [
-      { id:'arc_rifle_overload', name:'Overload', price:260, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'arc_rifle_chain', name:'Chain Bolt', price:240, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-  arc_torrent: [
-      { id:'arc_torrent_overload', name:'Overload', price:300, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'arc_torrent_chain', name:'Chain Bolt', price:280, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-  storm_core: [
-      { id:'storm_core_overload', name:'Overload', price:900, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'storm_core_chain', name:'Chain Bolt', price:900, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-
-  // ── Paint & goo ─────────────────────────────────────────
-  sticker_blaster: [
-      { id:'sticker_blaster_splatter', name:'Splatter', price:150, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'sticker_blaster_sticky', name:'Sticky Shot', price:180, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-  foam_cannon: [
-      { id:'foam_cannon_splatter', name:'Splatter', price:150, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'foam_cannon_sticky', name:'Sticky Shot', price:180, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-  glassmaker: [
-      { id:'glassmaker_splatter', name:'Splatter', price:210, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'glassmaker_sticky', name:'Sticky Shot', price:250, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-  gravity_paint: [
-      { id:'gravity_paint_splatter', name:'Splatter', price:220, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'gravity_paint_sticky', name:'Sticky Shot', price:260, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-
-  // ── Cryo weapons ────────────────────────────────────────
-  freeze_gun: [
-      { id:'freeze_gun_deep', name:'Deep Freeze', price:210, ...{ type:'buff', cd:12000, duration:5000, dmgMult:1.4, rateMult:0.8 }, desc:'5 s · +40% damage, faster' },
-      { id:'freeze_gun_nova', name:'Frost Nova', price:240, ...{ type:'aoe', cd:14000, radius:6, damage:40, color:0x9fe8ff }, desc:'6 m freezing burst around you' },
-  ],
-  frost_blaster: [
-      { id:'frost_blaster_deep', name:'Deep Freeze', price:140, ...{ type:'buff', cd:12000, duration:5000, dmgMult:1.4, rateMult:0.8 }, desc:'5 s · +40% damage, faster' },
-      { id:'frost_blaster_nova', name:'Frost Nova', price:170, ...{ type:'aoe', cd:14000, radius:6, damage:40, color:0x9fe8ff }, desc:'6 m freezing burst around you' },
-  ],
-  abs_zero: [
-      { id:'abs_zero_deep', name:'Deep Freeze', price:900, ...{ type:'buff', cd:12000, duration:5000, dmgMult:1.4, rateMult:0.8 }, desc:'5 s · +40% damage, faster' },
-      { id:'abs_zero_nova', name:'Frost Nova', price:900, ...{ type:'aoe', cd:14000, radius:6, damage:40, color:0x9fe8ff }, desc:'6 m freezing burst around you' },
-  ],
-
-  // ── Flame weapons ───────────────────────────────────────
-  flamethrower: [
-      { id:'flamethrower_backdraft', name:'Backdraft', price:270, ...{ type:'aoe', cd:13000, radius:5, damage:60, color:0xff7722 }, desc:'5 m ignition around you' },
-      { id:'flamethrower_pressure', name:'Pressure Tank', price:250, ...{ type:'buff', cd:11000, duration:5000, dmgMult:1.5, rateMult:0.8 }, desc:'5 s · +50% damage' },
-  ],
-
-  // ── Slings ──────────────────────────────────────────────
-  slingshot: [
-      { id:'slingshot_heavy', name:'Heavy Stone', price:80, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.5, speedMult:1.4 }, desc:'Next stone · 2.5x damage' },
-      { id:'slingshot_triple', name:'Triple Shot', price:80, ...{ type:'multishot', cd:10000, count:3, spread:0.14 }, desc:'Three stones at once' },
-  ],
-
-  // ── Markers ─────────────────────────────────────────────
-  paintball: [
-      { id:'paintball_splatter', name:'Splatter', price:80, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four shells in a wide arc' },
-      { id:'paintball_sticky', name:'Sticky Shot', price:80, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next shell · 1.8x damage, bursts on contact' },
-  ],
+// What each ability is, once. The id a player owns is <gun>_<ability> (up to the dot).
+const ABILITIES = {
+  charge: { name: 'Charge Shot', type: 'charge', desc: 'Hold to draw · longer hold = faster arrow + more damage' },
+  quickdraw: { name: 'Quick Draw', type: 'buff', cd: 9000, duration: 4000, rateMult: .45, dmgMult: .7, desc: '4 s · fire twice as fast for 70% damage' },
+  firework: { name: 'Firework Arrow', type: 'powershot', cd: 12000, pellets: 1, spreadMult: 0, dmgMult: 1.3, explodeOnHit: true, desc: 'Next arrow detonates on impact · 1.3x damage' },
+  'cluster.boombow': { name: 'Cluster Arrow', type: 'multishot', cd: 13000, count: 3, spread: .1, desc: 'Three arrows in a spread' },
+  focus: { name: 'Focus Fire', type: 'buff', cd: 10000, duration: 4000, spreadMult: .25, dmgMult: 1.15, desc: '4 s · near-zero spread · +15% damage' },
+  slug: { name: 'Slug Round', type: 'powershot', cd: 11000, pellets: 1, spreadMult: 0, dmgMult: 2.4, desc: 'Next shot · 2.4x damage, pinpoint' },
+  dragon: { name: 'Dragon\'s Breath', type: 'powershot', cd: 12000, pellets: 8, spreadMult: 1.2, dmgMult: 1.4, explodeOnHit: true, desc: 'Next shell burns and bursts on impact' },
+  'slug.sg8': { name: 'Slug Shell', type: 'powershot', cd: 10000, pellets: 1, spreadMult: 0, dmgMult: 3.5, desc: 'Next shell · one heavy slug instead of pellets' },
+  hold: { name: 'Hold Breath', type: 'buff', cd: 12000, duration: 5000, spreadMult: .1, dmgMult: 1.2, desc: '5 s · steadied aim · +20% damage' },
+  pierce: { name: 'Piercing Shot', type: 'powershot', cd: 13000, pellets: 1, spreadMult: 0, dmgMult: 2, speedMult: 1.8, desc: 'Next shot · 2x damage at 1.8x velocity' },
+  akimbo: { name: 'Rapid Fan', type: 'fanfire', cd: 8000, count: 5, delay: 70, desc: 'Five shots as fast as the hammer falls' },
+  quick: { name: 'Quick Draw', type: 'buff', cd: 8000, duration: 4000, rateMult: .5, dmgMult: .85, desc: '4 s · double fire rate for 85% damage' },
+  'spin.minigun': { name: 'Spin Up', type: 'buff', cd: 14000, duration: 5000, rateMult: .6, spreadMult: .6, spinBoost: true, desc: '5 s · barrels wound up · faster and tighter' },
+  trigger: { name: 'Hair Trigger', type: 'buff', cd: 9000, duration: 4000, rateMult: .55, dmgMult: .9, desc: '4 s · much faster fire for 90% damage' },
+  control: { name: 'Spray Control', type: 'buff', cd: 10000, duration: 5000, spreadMult: .2, dmgMult: 1.1, desc: '5 s · tight spray · +10% damage' },
+  suppress: { name: 'Suppressing Fire', type: 'buff', cd: 12000, duration: 5000, rateMult: .7, spreadMult: .5, desc: '5 s · faster and tighter sustained fire' },
+  spin: { name: 'Spin Up', type: 'buff', cd: 14000, duration: 5000, rateMult: .6, spreadMult: .6, spinBoost: true, desc: '5 s · barrels wound up' },
+  cluster: { name: 'Cluster Shot', type: 'multishot', cd: 13000, count: 3, spread: .12, desc: 'Three rounds in a spread' },
+  airburst: { name: 'Airburst', type: 'powershot', cd: 12000, pellets: 1, spreadMult: 0, dmgMult: 1.6, explodeOnHit: true, desc: 'Next round · 1.6x damage, bursts on contact' },
+  salvo: { name: 'Salvo', type: 'multishot', cd: 15000, count: 2, spread: .08, desc: 'Two rockets at once' },
+  shaped: { name: 'Shaped Charge', type: 'powershot', cd: 14000, pellets: 1, spreadMult: 0, dmgMult: 2, explodeOnHit: true, desc: 'Next rocket · 2x damage' },
+  'fan.revolver': { name: 'Rapid Fan', type: 'fanfire', cd: 8000, count: 5, delay: 70, fanSpread: .09, desc: 'Five shots as fast as the hammer falls · wild' },
+  fan: { name: 'Rapid Fan', type: 'fanfire', cd: 8000, count: 5, delay: 70, desc: 'Five shots as fast as the hammer falls' },
+  dump: { name: 'Mag Dump', type: 'fanfire_all', cd: 11000, delay: 60, desc: 'Empty the magazine as fast as it will go' },
+  wild_spin: { name: 'Wild Spin', cd: 11000, desc: 'Fan-fire all rounds instantly · wild', type: 'fanfire_all', delay: 35, fanSpread: .1 },
+  'dump.auto_revolver': { name: 'Mag Dump', type: 'fanfire_all', cd: 11000, delay: 60, fanSpread: .09, desc: 'Empty the magazine as fast as it will go · wild' },
+  double: { name: 'Double Tap', type: 'fanfire', cd: 8000, count: 2, delay: 110, desc: 'Both barrels, back to back' },
+  'slug.shorty': { name: 'Slug Shell', type: 'powershot', cd: 10000, pellets: 1, spreadMult: 0, dmgMult: 3, desc: 'Next shell · one heavy slug' },
+  triple: { name: 'Triple Throw', type: 'multishot', cd: 9000, count: 3, spread: .14, desc: 'Three at once, fanned out' },
+  heavy: { name: 'Heavy Throw', type: 'powershot', cd: 9000, pellets: 1, spreadMult: 0, dmgMult: 2.2, speedMult: 1.4, desc: 'Next throw · 2.2x damage, thrown harder' },
+  'charge.dart_gun': { name: 'Charge Shot', type: 'charge', desc: 'Hold to draw · longer hold = faster bolt + more damage' },
+  'quick.dart_gun': { name: 'Quick Draw', type: 'buff', cd: 9000, duration: 4000, rateMult: .45, dmgMult: .7, desc: '4 s · fire twice as fast for 70% damage' },
+  over: { name: 'Overcharge', type: 'buff', cd: 11000, duration: 4500, dmgMult: 1.5, rateMult: .85, desc: '4.5 s · +50% damage' },
+  lens: { name: 'Focus Lens', type: 'powershot', cd: 12000, pellets: 1, spreadMult: 0, dmgMult: 2.2, speedMult: 1.6, desc: 'Next shot · 2.2x damage at 1.6x velocity' },
+  overload: { name: 'Overload', type: 'aoe', cd: 13000, radius: 5, damage: 55, color: 0x99eaff, desc: '5 m discharge around you' },
+  chain: { name: 'Chain Bolt', type: 'multishot', cd: 10000, count: 3, spread: .16, desc: 'Three forking bolts' },
+  splatter: { name: 'Splatter', type: 'multishot', cd: 9000, count: 4, spread: .18, desc: 'Four blobs in a wide arc' },
+  sticky: { name: 'Sticky Shot', type: 'powershot', cd: 11000, pellets: 1, spreadMult: 0, dmgMult: 1.8, explodeOnHit: true, desc: 'Next blob · 1.8x damage, bursts on contact' },
+  deep: { name: 'Deep Freeze', type: 'buff', cd: 12000, duration: 5000, dmgMult: 1.4, rateMult: .8, desc: '5 s · +40% damage, faster' },
+  nova: { name: 'Frost Nova', type: 'aoe', cd: 14000, radius: 6, damage: 40, color: 0x9fe8ff, desc: '6 m freezing burst around you' },
+  backdraft: { name: 'Backdraft', type: 'aoe', cd: 13000, radius: 5, damage: 60, color: 0xff7722, desc: '5 m ignition around you' },
+  pressure: { name: 'Pressure Tank', type: 'buff', cd: 11000, duration: 5000, dmgMult: 1.5, rateMult: .8, desc: '5 s · +50% damage' },
+  'heavy.slingshot': { name: 'Heavy Stone', type: 'powershot', cd: 9000, pellets: 1, spreadMult: 0, dmgMult: 2.5, speedMult: 1.4, desc: 'Next stone · 2.5x damage' },
+  'triple.slingshot': { name: 'Triple Shot', type: 'multishot', cd: 10000, count: 3, spread: .14, desc: 'Three stones at once' },
+  'splatter.paintball': { name: 'Splatter', type: 'multishot', cd: 9000, count: 4, spread: .18, desc: 'Four shells in a wide arc' },
+  'sticky.paintball': { name: 'Sticky Shot', type: 'powershot', cd: 11000, pellets: 1, spreadMult: 0, dmgMult: 1.8, explodeOnHit: true, desc: 'Next shell · 1.8x damage, bursts on contact' },
 };
+// Which gun can have which, and for how many credits. (server.js ABILITY_COSTS has the same prices: tools/verify-tables.js)
+const ABILITY_PRICES = {
+  crossbow: { charge: 220, quickdraw: 180, firework: 300 },
+  boombow: { quickdraw: 200, 'cluster.boombow': 340 },
+  ak20: { focus: 200, slug: 260 },
+  sg8: { dragon: 280, 'slug.sg8': 220 },
+  srx: { hold: 240, pierce: 320 },
+  pistol: { akimbo: 120, quick: 100 },
+  minigun: { 'spin.minigun': 300 },
+  // Assault rifles & marksman
+  burst: { focus: 150, slug: 200 },
+  lever: { focus: 200, slug: 250 },
+  railgun: { focus: 330, slug: 420 },
+  m1_garand: { focus: 210, slug: 270 },
+  switchblade_gun: { focus: 230, slug: 290 },
+  flechette: { focus: 210, slug: 270 },
+  coilgun: { focus: 250, slug: 320 },
+  air_rifle: { focus: 180, slug: 220 },
+  twin_ar: { focus: 240, slug: 310 },
+  swarm_rifle: { focus: 250, slug: 320 },
+  airburst_projector: { focus: 200, slug: 250 },
+  seismic_hammer: { focus: 260, slug: 340 },
+  event_horizon: { focus: 900, slug: 900 },
+  quantum_repeater: { focus: 900, slug: 900 },
+  xm7: { focus: 140, slug: 180 },
+  lancer: { focus: 250, slug: 320 },
+  // SMGs
+  mp40: { trigger: 110, control: 120 },
+  p90: { trigger: 190, control: 210 },
+  vector: { trigger: 170, control: 180 },
+  smart_smg: { trigger: 210, control: 230 },
+  hkmp7: { trigger: 140, control: 150 },
+  p90_spec: { trigger: 140, control: 150 },
+  // Snipers
+  amr: { hold: 900, pierce: 900 },
+  barrett: { hold: 130, pierce: 180 },
+  // Machine guns
+  rpd: { suppress: 250, spin: 320 },
+  burst_cannon: { suppress: 260, spin: 340 },
+  magnetar: { suppress: 900, spin: 900 },
+  gau19: { suppress: 140, spin: 180 },
+  mk44: { suppress: 140, spin: 180 },
+  m134: { suppress: 140, spin: 180 },
+  mg42: { suppress: 140, spin: 180 },
+  // Grenade launchers
+  grenade_launcher: { cluster: 350, airburst: 380 },
+  gravity_launcher: { cluster: 340, airburst: 360 },
+  potato_cannon: { cluster: 150, airburst: 170 },
+  mortar_rifle: { cluster: 340, airburst: 360 },
+  firework_launcher: { cluster: 250, airburst: 270 },
+  shockwave_launcher: { cluster: 320, airburst: 350 },
+  storm_cannon: { cluster: 380, airburst: 410 },
+  pinball_launcher: { cluster: 310, airburst: 330 },
+  nebula_mortar: { cluster: 900, airburst: 900 },
+  // Rocket launchers
+  rpg: { salvo: 360, shaped: 390 },
+  bazooka: { salvo: 430, shaped: 470 },
+  // Sidearms
+  revolver: { 'fan.revolver': 90, quick: 80 },
+  flare: { fan: 80, quick: 80 },
+  hand_cannon: { fan: 160, quick: 130 },
+  snub_revolver: { fan: 80, quick: 80 },
+  duelist_pistol: { fan: 170, quick: 140 },
+  mauser: { fan: 120, quick: 100 },
+  signal_pistol: { fan: 120, quick: 100 },
+  desert_eagle: { fan: 150, quick: 130 },
+  m1911: { fan: 150, quick: 130 },
+  five_seven: { fan: 150, quick: 130 },
+  // Automatic sidearms
+  cycler: { trigger: 80, dump: 80 },
+  machine_pistol: { trigger: 120, dump: 130 },
+  laser_pointer: { trigger: 80, dump: 80 },
+  auto_revolver: { wild_spin: 0, trigger: 120, 'dump.auto_revolver': 130 },
+  nail_gun: { trigger: 100, dump: 110 },
+  pulse_needle: { trigger: 900, dump: 900 },
+  glock18: { trigger: 140, dump: 150 },
+  // Pellet sidearms
+  shorty: { double: 100, 'slug.shorty': 120 },
+  sawed_off: { double: 140, 'slug.shorty': 170 },
+  boomstick: { double: 120, 'slug.shorty': 140 },
+  // Thrown weapons
+  throwing_knives: { triple: 80, heavy: 80 },
+  throwing_axes: { triple: 140, heavy: 130 },
+  boomerang: { triple: 110, heavy: 100 },
+  traffic_cone: { triple: 100, heavy: 90 },
+  cream_pie: { triple: 80, heavy: 80 },
+  // Bows & bolt throwers
+  dart_gun: { 'charge.dart_gun': 110, 'quick.dart_gun': 90 },
+  // Energy weapons
+  plasma_carbine: { over: 250, lens: 290 },
+  prism_launcher: { over: 250, lens: 290 },
+  painter_beam: { over: 180, lens: 210 },
+  portal_launcher: { over: 280, lens: 320 },
+  traffic_controller: { over: 190, lens: 220 },
+  solar_lance: { over: 900, lens: 900 },
+  prism_engine: { over: 900, lens: 900 },
+  void_harvester: { over: 900, lens: 900 },
+  // Electric weapons
+  taser: { overload: 130, chain: 120 },
+  arc_rifle: { overload: 260, chain: 240 },
+  arc_torrent: { overload: 300, chain: 280 },
+  storm_core: { overload: 900, chain: 900 },
+  // Paint & goo
+  sticker_blaster: { splatter: 150, sticky: 180 },
+  foam_cannon: { splatter: 150, sticky: 180 },
+  glassmaker: { splatter: 210, sticky: 250 },
+  gravity_paint: { splatter: 220, sticky: 260 },
+  // Cryo weapons
+  freeze_gun: { deep: 210, nova: 240 },
+  frost_blaster: { deep: 140, nova: 170 },
+  abs_zero: { deep: 900, nova: 900 },
+  // Flame weapons
+  flamethrower: { backdraft: 270, pressure: 250 },
+  // Slings
+  slingshot: { 'heavy.slingshot': 80, 'triple.slingshot': 80 },
+  // Markers
+  paintball: { 'splatter.paintball': 80, 'sticky.paintball': 80 },
+};
+const ABILITY_OPTIONS = Object.fromEntries(Object.entries(ABILITY_PRICES).map(([gun, prices]) => [gun, Object.entries(prices).map(([ability, price]) => {
+  const { name, ...does } = ABILITIES[ability];
+  return { id: gun + '_' + ability.split('.')[0], name, price, ...does };
+})]));
 
 // The player's equipped choice per weapon, persisted locally. Ownership itself
 // lives on the server in u.purchased, alongside weapons.
@@ -3623,17 +3341,6 @@ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerH
 camera.position.set(0, 1.65, 0);
 
 const _mHSL = { h: 0, s: 0, l: 0 }, _mSpec = { h: 0, s: 0, l: 0 };
-// Gun surfaces, built on first use. Weapons are the thing a player stares at
-// for the whole match, so they get their own set rather than sharing the body's.
-let _gunSurf = null;
-function gunSurf() {
-  return _gunSurf || (_gunSurf = {
-    steel: SURF.steel(0xffffff, 71),
-    poly:  SURF.polymer(0xffffff, 83),
-    wood:  SURF.wood(0xffffff, 97),
-    rub:   SURF.leather(0xffffff, 61),
-  });
-}
 // ── 🔩 The metal pass, as PBR (#53) ─────────────────────────────────────────
 // Phong gives a surface exactly one highlight, and a highlight with nothing to
 // reflect reads as glossy plastic — which is why this pass used to bolt an
@@ -3820,24 +3527,9 @@ function _pbrEnv() {
 scene.environment = _pbrEnv();
 
 
-// ── 🧵 Procedural surface textures ──────────────────────────────────────────
-// Everything a realistic body and a realistic gun are made of, painted into
-// canvases at build time. Three maps come out of each surface:
-//   map          — the colour
-//   roughnessMap — where it is glossy and where it is dusty (this is what tells
-//                  cordura from a visor lens; a single roughness number cannot)
-//   bumpMap      — relief, so a weave or a knurl catches the light per-pixel
-// bumpMap rather than a normal map on purpose: a normal map means computing
-// gradients over every canvas at load, and at the sizes a character is actually
-// seen from, bump is indistinguishable and free.
-// ── 📱 Art scale ────────────────────────────────────────────────────────────
-// A character's torso is about 40 px tall on a phone, so the 320 px kit art is
-// roughly eight times oversampled there. At full size the six tactical skins
-// cost about 40 MB of canvas backing store and 75 ms of synchronous painting
-// for the first character wearing each of them — which on a mid-range phone is
-// a two-to-four-tenths-of-a-second stall in the middle of a match. Everything
-// here scales with the square of the size, so 0.4 is a 6x cut for no visible
-// loss at phone sizes.
+// ── 🧵 Surfaces painted in a canvas ─────────────────────────────────────────
+// A picture that is painted once and kept by name. A phone gets it at 0.4 of the size: a sixth of the memory and of the time to paint it,
+// and nothing that can be seen at the size things are there.
 const ART_SCALE = (() => {
   try {
     const touch = (navigator.maxTouchPoints || 0) > 0 ||
@@ -3888,340 +3580,69 @@ function _grain(x, size, rnd, { n = 9000, a = 0.05, dark = true, r = 1 } = {}) {
     x.fillRect(rnd() * size, rnd() * size, r, r);
   }
 }
-// Fabric weave: warp and weft as alternating 2 px runs. At character distance
-// this is sub-pixel and only shows up as a texture in the roughness; up close
-// it is what makes a sleeve read as woven cloth and not as painted plastic.
-function _weave(x, size, rnd, pitch = 4, a = 0.09) {
-  for (let yy = 0; yy < size; yy += pitch) {
-    x.fillStyle = 'rgba(255,255,255,' + a + ')'; x.fillRect(0, yy, size, pitch / 2);
-    x.fillStyle = 'rgba(0,0,0,' + a + ')';       x.fillRect(0, yy + pitch / 2, size, pitch / 2);
-  }
-  for (let xx = 0; xx < size; xx += pitch) {
-    x.fillStyle = 'rgba(0,0,0,' + (a * 0.7) + ')'; x.fillRect(xx, 0, pitch / 2, size);
-    x.fillStyle = 'rgba(255,255,255,' + (a * 0.7) + ')'; x.fillRect(xx + pitch / 2, 0, pitch / 2, size);
-  }
-  _grain(x, size, rnd, { n: size * size * 0.12, a: 0.06 });
-}
-// Multicam-style blotching: three tones of irregular overlapping blobs. Drawn
-// with many small circles per blob rather than one big one, which is what keeps
-// the edges ragged instead of reading as polka dots.
-function _blotches(x, size, rnd, cols, { count = 16, r0 = 14, r1 = 48 } = {}) {
-  for (const col of cols) {
-    x.fillStyle = col;
-    for (let i = 0; i < count; i++) {
-      const cx = rnd() * size, cy = rnd() * size, R = r0 + rnd() * (r1 - r0);
+// What a gun is made of, painted the first time a gun is drawn: { map, roughnessMap, bumpMap }, ready to spread into a material.
+//   map          the colour (white: the gun's own colour is laid over it)
+//   roughnessMap where it is glossy and where it is dusty: this is what tells steel from plastic
+//   bumpMap      relief, so that the grain catches the light
+let _gunSurf = null;
+function gunSurf() {
+  if (_gunSurf) return _gunSurf;
+  // `back` first, then whatever the surface has on it; the same numbers every time, so a gun looks the same tomorrow
+  const paint = (name, size, seed, back, on) => surfTex('gun-' + name, size, (x, s) => {
+    x.fillStyle = back; x.fillRect(0, 0, s, s);
+    on(x, s, _rng(seed));
+  }, back !== '#ffffff');
+  const lines = (x, s, rnd, n, light, dark) => {
+    for (let i = 0; i < n; i++) { x.fillStyle = rnd() < 0.5 ? light : dark; x.fillRect(0, rnd() * s, s, 1); }
+  };
+  const marks = (x, s, rnd, n, color, long, more, high = 0) => {
+    x.fillStyle = color;
+    for (let i = 0; i < n; i++) x.fillRect(rnd() * s, rnd() * s, long + rnd() * more, 1 + (high && rnd() * high));
+  };
+  const steel = {   // lengthwise machining marks, and the odd bright scratch where the finish has been knocked off
+    map: paint('steel', 256, 71 * 2246822519, '#ffffff', (x, s, rnd) => {
+      lines(x, s, rnd, 260, 'rgba(255,255,255,0.045)', 'rgba(0,0,0,0.06)');
+      marks(x, s, rnd, 30, 'rgba(206,212,220,0.3)', 4, 30);
+      _grain(x, s, rnd, { n: 9000, a: 0.05 });
+    }),
+    roughnessMap: paint('steelR', 128, 71 * 16777619, '#4e4e4e', (x, s, rnd) => {
+      x.fillStyle = 'rgba(150,150,150,0.3)';
+      for (let i = 0; i < 150; i++) x.fillRect(0, rnd() * s, s, 1);
+      marks(x, s, rnd, 26, 'rgba(16,16,16,0.6)', 6, 34, 2);      // worn until it shines
+    }),
+    bumpMap: paint('steelB', 256, 71 * 69069, '#808080', (x, s, rnd) =>
+      lines(x, s, rnd, 300, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0.22)')),
+  };
+  const poly = {    // grips and magazines: a fine stipple, matte
+    map: paint('poly', 256, 83 * 2654435761, '#ffffff', (x, s, rnd) => {
+      _grain(x, s, rnd, { n: 22000, a: 0.06, r: 2 });
+      x.fillStyle = 'rgba(190,190,196,0.055)';                   // glass fibre
+      for (let i = 0; i < 1100; i++) x.fillRect(rnd() * s, rnd() * s, 2, 1);
+    }),
+    roughnessMap: paint('polyR', 128, 83 * 40503, '#b0b0b0', (x, s, rnd) => _grain(x, s, rnd, { n: 5000, a: 0.22, r: 2 })),
+    bumpMap: steel.bumpMap,                                      // (at a strength of 0: it is here so that steel and plastic are drawn by one program)
+  };
+  const grain = (x, s, rnd, light, dark, more, width, wide) => {
+    for (let i = 0; i < 70; i++) {
+      const y0 = rnd() * s, amp = 2 + rnd() * 7;
+      x.strokeStyle = rnd() < more ? dark : light;
+      x.lineWidth = width + rnd() * wide;
       x.beginPath();
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2, rr = R * (0.55 + rnd() * 0.6);
-        // Wrapped four ways so the pattern tiles without a visible seam.
-        for (const [ox, oy] of [[0, 0], [size, 0], [0, size], [-size, 0], [0, -size]]) {
-          x.moveTo(cx + ox, cy + oy);
-          x.arc(cx + ox, cy + oy, rr, a, a + Math.PI / 4.2);
-        }
-      }
-      x.fill();
+      for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
+      x.stroke();
     }
-  }
+  };
+  const wood = {    // walnut: grain lines that follow one way
+    map: paint('wood', 256, 97 * 2166136261, '#ffffff', (x, s, rnd) => {
+      grain(x, s, rnd, 'rgba(216,170,120,0.17)', 'rgba(42,22,10,0.24)', 0.6, 0.6, 2.2);
+      _grain(x, s, rnd, { n: 7000, a: 0.05 });
+    }),
+    roughnessMap: paint('woodR', 128, 97 * 16777619, '#6a6a6a', (x, s, rnd) => _grain(x, s, rnd, { n: 4000, a: 0.22, r: 2 })),
+    bumpMap: paint('woodB', 256, 97 * 69069, '#808080', (x, s, rnd) =>
+      grain(x, s, rnd, 'rgba(255,255,255,0.3)', 'rgba(0,0,0,0.3)', 0.5, 1, 2)),
+  };
+  return (_gunSurf = { steel, poly, wood });
 }
-const _hx = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
-
-// ── The surfaces ────────────────────────────────────────────────────────────
-// Each returns { map, roughnessMap, bumpMap } ready to spread into a material.
-const SURF = {
-  // Ripstop / NYCO uniform cloth.
-  fabric(color, seed = 7) {
-    const key = 'fab' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _weave(x, s, rnd, 2, 0.065);
-        // Ripstop grid. Every 8 px, not every 24: a torso texture covers 0.36 m,
-        // so 24 px was a heavy thread every 3.4 cm and it read as pinstripes.
-        x.fillStyle = 'rgba(0,0,0,0.055)';
-        for (let i = 0; i < s; i += 8) { x.fillRect(i, 0, 1, s); x.fillRect(0, i, s, 1); }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#d2d2d2'; x.fillRect(0, 0, s, s);   // cloth: rough
-        _grain(x, s, rnd, { n: 5200, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _weave(x, s, rnd, 2, 0.26);
-      }, true),
-    };
-  },
-  // Camouflaged cloth — the same weave under a blotch pattern.
-  camo(base, tones, seed = 11) {
-    const key = 'cam' + base + tones.join('') + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(base); x.fillRect(0, 0, s, s);
-        _blotches(x, s, rnd, tones.map(_hx), { count: 13, r0: 16, r1: 44 });
-        _weave(x, s, rnd, 4, 0.07);
-      }),
-      // One call, destructured — two calls painted the colour map twice and
-      // threw one of them away.
-      ...(() => { const f = SURF.fabric(base, seed); return { roughnessMap: f.roughnessMap, bumpMap: f.bumpMap }; })(),
-    };
-  },
-  // Cordura / nylon pack cloth: a coarse basket weave with a faint sheen, so
-  // it separates from the matte uniform it is worn over.
-  cordura(color, seed = 23) {
-    const key = 'cor' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 8) for (let xx = 0; xx < s; xx += 8) {
-          const up = ((xx / 8 + yy / 8) & 1) === 0;
-          x.fillStyle = up ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.13)';
-          x.fillRect(xx, yy, 8, 4); x.fillRect(xx + 4, yy + 4, 4, 4);
-        }
-        _grain(x, s, rnd, { n: 6000, a: 0.07 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, s, s);   // coated: semi-gloss
-        _grain(x, s, rnd, { n: 4200, a: 0.3, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 8) for (let xx = 0; xx < s; xx += 8) {
-          const up = ((xx / 8 + yy / 8) & 1) === 0;
-          x.fillStyle = up ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)';
-          x.fillRect(xx, yy, 8, 4); x.fillRect(xx + 4, yy + 4, 4, 4);
-        }
-      }, true),
-    };
-  },
-  // Rigid armour plate / helmet shell: textured paint with rubbed-through edges.
-  plate(color, seed = 31) {
-    const key = 'plt' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 14000, a: 0.085, r: 2 });      // textured paint
-        x.fillStyle = 'rgba(190,196,204,0.16)';                // scuffs to bare shell
-        for (let i = 0; i < 26; i++) {
-          const cx = rnd() * s, cy = rnd() * s;
-          x.fillRect(cx, cy, 2 + rnd() * 16, 1 + rnd() * 2);
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#b4b4b4'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 40; i++) {                          // polished rub marks
-          x.fillStyle = 'rgba(70,70,70,0.5)';
-          x.fillRect(rnd() * s, rnd() * s, 3 + rnd() * 22, 1 + rnd() * 3);
-        }
-        _grain(x, s, rnd, { n: 3600, a: 0.2, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 16000, a: 0.3, r: 2 });
-      }, true),
-    };
-  },
-  // Nylon webbing / straps: woven edge binding down both sides.
-  webbing(color, seed = 41) {
-    const key = 'web' + color + seed;
-    return {
-      map: surfTex(key, 128, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 3) {
-          x.fillStyle = yy % 6 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.10)';
-          x.fillRect(0, yy, s, 2);
-        }
-        x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, 0, 4, s); x.fillRect(s - 4, 0, 4, s);
-        _grain(x, s, rnd, { n: 2200, a: 0.07 });
-      }),
-      // Coated nylon, same as cordura's — painted here rather than built by
-      // calling SURF.cordura(), which would paint two 256² colour and bump
-      // canvases nobody then references.
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 4200, a: 0.3, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 128, (x, s) => {
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 3) {
-          x.fillStyle = yy % 6 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)';
-          x.fillRect(0, yy, s, 2);
-        }
-      }, true),
-    };
-  },
-  // Skin. Mottling at two scales plus pores — a flat fill reads as a mannequin
-  // no matter how good the head geometry is.
-  skin(tone, seed = 53) {
-    const key = 'skn' + tone + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(tone); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 90; i++) {                          // broad colour drift
-          const cx = rnd() * s, cy = rnd() * s, R = 10 + rnd() * 40;
-          const g = x.createRadialGradient(cx, cy, 0, cx, cy, R);
-          const warm = rnd() < 0.55;
-          g.addColorStop(0, warm ? 'rgba(196,96,78,0.085)' : 'rgba(228,206,186,0.085)');
-          g.addColorStop(1, 'rgba(0,0,0,0)');
-          x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
-        }
-        _grain(x, s, rnd, { n: 16000, a: 0.045 });               // pores
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#7e7e7e'; x.fillRect(0, 0, s, s);         // skin is semi-matte
-        _grain(x, s, rnd, { n: 6000, a: 0.25, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 18000, a: 0.16 });
-      }, true),
-    };
-  },
-  // Leather: pebbled grain, glossier in the valleys where it is worn smooth.
-  leather(color, seed = 61) {
-    const key = 'lth' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 2600; i++) {
-          const cx = rnd() * s, cy = rnd() * s, R = 1.5 + rnd() * 3.5;
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.075)';
-          x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#8c8c8c'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 900; i++) {
-          x.fillStyle = 'rgba(40,40,40,0.35)';
-          x.beginPath(); x.arc(rnd() * s, rnd() * s, 1 + rnd() * 3, 0, Math.PI * 2); x.fill();
-        }
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 2600; i++) {
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.3)';
-          x.beginPath(); x.arc(rnd() * s, rnd() * s, 1.5 + rnd() * 3.5, 0, Math.PI * 2); x.fill();
-        }
-      }, true),
-    };
-  },
-  // Parkerized / phosphated gun steel: directional machining marks plus the
-  // odd bright scratch where the finish has been knocked off.
-  steel(color = 0x3a3d42, seed = 71) {
-    const key = 'stl' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 260; i++) {                          // lengthwise tooling
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-        for (let i = 0; i < 30; i++) {                           // worn-through edges
-          x.fillStyle = 'rgba(206,212,220,0.3)';
-          x.fillRect(rnd() * s, rnd() * s, 4 + rnd() * 30, 1);
-        }
-        _grain(x, s, rnd, { n: 9000, a: 0.05 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#4e4e4e'; x.fillRect(0, 0, s, s);         // fairly glossy steel
-        for (let i = 0; i < 150; i++) {
-          x.fillStyle = 'rgba(150,150,150,0.3)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-        for (let i = 0; i < 26; i++) {                           // polished wear: mirror
-          x.fillStyle = 'rgba(16,16,16,0.6)';
-          x.fillRect(rnd() * s, rnd() * s, 6 + rnd() * 34, 1 + rnd() * 2);
-        }
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 300; i++) {
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-      }, true),
-    };
-  },
-  // Glass-filled polymer: furniture, grips, magazines. Fine stipple, matte.
-  polymer(color = 0x22242a, seed = 83) {
-    const key = 'ply' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 22000, a: 0.06, r: 2 });          // mould stipple
-        for (let i = 0; i < 1100; i++) {                         // glass fibre flecks
-          x.fillStyle = 'rgba(190,190,196,0.055)';
-          x.fillRect(rnd() * s, rnd() * s, 2, 1);
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#b0b0b0'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 5000, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 24000, a: 0.28, r: 2 });
-      }, true),
-    };
-  },
-  // Walnut / birch gun furniture: grain lines that follow one axis.
-  wood(color = 0x6b4426, seed = 97) {
-    const key = 'wod' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 70; i++) {
-          const y0 = rnd() * s, amp = 2 + rnd() * 7, dark = rnd() < 0.6;
-          x.strokeStyle = dark ? 'rgba(42,22,10,0.24)' : 'rgba(216,170,120,0.17)';
-          x.lineWidth = 0.6 + rnd() * 2.2;
-          x.beginPath();
-          for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
-          x.stroke();
-        }
-        _grain(x, s, rnd, { n: 7000, a: 0.05 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#6a6a6a'; x.fillRect(0, 0, s, s);         // oiled: fairly glossy
-        _grain(x, s, rnd, { n: 4000, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 70; i++) {
-          const y0 = rnd() * s, amp = 2 + rnd() * 7;
-          x.strokeStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.3)';
-          x.lineWidth = 1 + rnd() * 2;
-          x.beginPath();
-          for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
-          x.stroke();
-        }
-      }, true),
-    };
-  },
-};
 
 // A PBR material in one call. `surface` is a SURF.* result (or nothing, for a
 // plain painted part); everything else is a MeshStandardMaterial parameter.
@@ -13652,7 +13073,7 @@ function _wsSwatchURL(id) {
   return u;
 }
 const _wsFlickers = [];   // wraps that repaint themselves: { id, every, t, n, repaint(n) }
-const _wsMovers = [];    // wraps with motion beyond a straight scroll: { look, maps, bump }
+const _wsMovers = [];    // wraps with motion beyond a straight scroll: { id, look, maps, bump }
 const _wsPulseMats = new Set();   // materials whose light is currently breathing (see look.pulse)
 function _wsGrey(css) { const n = parseInt(css.slice(1), 16), y = Math.round(0.3 * (n >> 16 & 255) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)); return '#' + (y * 0x10101).toString(16).padStart(6, '0'); }
 function _wsTextures(id, variant) {
@@ -13685,10 +13106,12 @@ function _wsTextures(id, variant) {
   t._cols = v;
   if (look.bump) t.bump = draw(v.map(_wsGrey), true);   // the same picture in greys: bright is high, dark is low
   _wsCache.set(key, t);
+  const kept = new Set(Array.from(_wsCache.keys(), k => k.split(':')[0]));   // (oldest first)
+  if (kept.size > 8) dropWrap([...kept].find(old => old !== id && old !== selectedWeaponSkin));   // you can try a hundred wraps on: the last few are kept
   if (look.bump || look.sway || look.spin) {
     const maps = [t.map, t.glow].filter(Boolean);
     if (look.spin) for (const m of maps) m.center.set(0.5, 0.5);
-    _wsMovers.push({ look, maps, bump: t.bump || null });
+    _wsMovers.push({ id, look, maps, bump: t.bump || null });
   }
   if (look.scroll) _wsScrollers.push({ id, du: look.scroll[0], dv: look.scroll[1], maps: [t.map, t.glow].filter(Boolean) });
   if (look.flicker) _wsFlickers.push({ id, every: look.flicker, t: 0, n: 0, repaint: (n) => {
@@ -13696,6 +13119,15 @@ function _wsTextures(id, variant) {
     if (t.glow) { paint(t.glow.image, t._glowCols, n); t.glow.needsUpdate = true; }
   } });
   return t;
+}
+// Forget a wrap's pictures, and stop moving them. A gun that still wears it only needs them sent to the graphics card again.
+function dropWrap(id) {
+  for (const [key, t] of _wsCache) if (key.startsWith(id + ':')) {
+    for (const map of [t.map, t.glow, t.bump]) map?.dispose();
+    _wsCache.delete(key);
+  }
+  for (const moving of [_wsScrollers, _wsMovers, _wsFlickers])
+    for (let i = moving.length - 1; i >= 0; i--) if (moving[i].id === id) moving.splice(i, 1);
 }
 // The wraps that move: every frame their textures slide along by their own speed. A texture is shared by every gun
 // wearing that wrap, so one nudge moves them all; the offset wraps at 1 so it never grows.
@@ -14519,7 +13951,7 @@ const SKINS = [
 //      term at all, so guns read as flat paper whatever colour they were.
 //      shinifyModel swaps them for Phong. Materials are shared between models,
 //      so conversions are memoised — one swap covers every gun using it.
-const _shinyCache = new Map();
+const _shinyCache = new WeakMap();   // (the dull material -> its shiny one, for as long as somebody has the dull one)
 function shinifyModel(root) {
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
@@ -15223,8 +14655,7 @@ function _pxRegisterGun(def) {
   WEAPON_SKINS_BY_ID[id] = e;
   const sp = 0.16, mv = { left: [-sp, 0], right: [sp, 0], up: [0, sp], down: [0, -sp], diag: [sp * 0.7, sp * 0.7] }[def.motion];
   WS_LOOKS[id] = { pat: 'pixels', px: def.px, c: [hexN(c1), hexN(c2)], metal: 0.25, rough: 0.55, scroll: mv || null };
-  for (const k of Array.from(_wsCache.keys())) if (k.startsWith(id + ':')) _wsCache.delete(k);
-  for (let i = _wsScrollers.length - 1; i >= 0; i--) if (_wsScrollers[i].id === id) _wsScrollers.splice(i, 1);
+  dropWrap(id);   // it may have been repainted
 }
 (function loadCustomSkins() {
   const db = _pxLoad();
@@ -37816,20 +37247,18 @@ function updateSpectatorHUD() {
 const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['flamethrower_burn',3],
   ...WEAPONS.map(w => [w.id, w.damage]),
-  ...MELEE_ITEMS.map(m => [m.id, m.damage]),
+  ...MELEE_ITEMS.map(m => [m.id, m.damage]),      // (what is an item is not named again below: the item's own number is the server's too)
   ['ak20_skin_twin', 20], ['ak20_skin_tracking', 25], ['ak20_skin_swarm', 17],
   ['pistol_skin_darker', 21], ['pistol_skin_bluish', 20], ['revolver_skin_rusty', 57],
   ['ak20_skin_cardboard', 29], ['ak20_skin_midnight', 31], ['sg8_skin_duck_tape', 17],
   ['sg8_skin_confetti', 16], ['srx_skin_taped_laser', 92], ['paintball_skin_moldy', 39],
   ['flamethrower_skin_water', 9], ['crossbow_skin_noodle', 76], ['minigun_skin_arcade', 7],
   ['rpg_skin_soda', 118],
-  ['mg42', 15], ['bat', 38], ['sabre', 45], ['frying_pan', 32], ['sledge', 70],
-  ['spear', 50], ['spear_throw', 85], ['pickle', 22], ['shield_charge', 60], ['bat_crowd_clear', 100], ['fists_uppercut', 50], ['zombie_claw', 30], ['sledge_hop', 20], ['sledge_spin', 40], ['fists_cross', 35], ['axe_upper', 45], ['axe_airwhirl', 50], ['axe_chop', 70], ['sabre_slash', 40], ['sabre_rise', 55], ['bat_swing', 32], ['bat_back', 38], ['bat_homerun', 70], ['pan_clang', 22], ['pan_dong', 50], ['shield_bash', 25], ['spear_thrust', 40], ['spear_sweep', 38], ['spear_skewer', 65],
+  ['spear_throw', 85], ['pickle', 22], ['shield_charge', 60], ['bat_crowd_clear', 100], ['fists_uppercut', 50], ['zombie_claw', 30], ['sledge_hop', 20], ['sledge_spin', 40], ['fists_cross', 35], ['axe_upper', 45], ['axe_airwhirl', 50], ['axe_chop', 70], ['sabre_slash', 40], ['sabre_rise', 55], ['bat_swing', 32], ['bat_back', 38], ['bat_homerun', 70], ['pan_clang', 22], ['pan_dong', 50], ['shield_bash', 25], ['spear_thrust', 40], ['spear_sweep', 38], ['spear_skewer', 65],
   // Opera/Doomsday map hazards — without these, applyBotDamageToPlayer's own
   // ||25 fallback silently underdealt them too (#51).
   ['chandelier', 200], ['debris', 120], ['lightning_strike', 70],
-  ['knife_instakill', 999], ['chainsaw', 45], ['katana', 65], ['knife', 80],
-  ['lightsabre', 72], ['riot_shield', 18], ['baguette', 16], ['screwdriver', 20],
+  ['knife_instakill', 999],
   // New ability-shot weapon ids
   ['m1_garand_ab', 150], ['plasma_storm', 35], ['arc_overload', 70],
   ['singularity', 90], ['rotten_potato', 40], ['sticker_bomb', 35],
@@ -37837,55 +37266,41 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['gatecrasher_slug', 40], ['gatecrasher_beam', 40],
   ['cyroclasm_laser', 10], ['storm_bloom_ball', 100], ['storm_bloom_aura', 10],
   ['hellfire_burn',7],['hellfire_pool',10],
-  ['arc_torrent', 5], ['firework_launcher', 50], ['switchblade_gun', 50], ['switchblade_charged', 100],
+  ['switchblade_charged', 100],
   ['lancer_blade', 50],   // ⚔️ Lancer bayonet-charge hit (main shot uses the WEAPONS 'lancer' damage)
   ['molotov_burn', 10], ['molotov_fire', 5],  // 🔥 inside-the-flames tick / lingering on-fire DOT
   ['rpg_splash', 70], ['bazooka_splash', 85], ['gravity_cannon_splash', 20], ['gravity_cannon_c1', 7], ['javelin_launcher_splash', 70], // rocket area splash
   ['grenade_launcher_splash', 54], ['gravity_launcher_splash', 45], ['potato_cannon_splash', 36], ['mortar_rifle_splash', 51], ['firework_launcher_splash', 30], ['shockwave_launcher_splash', 29], ['storm_cannon_splash', 42], ['pinball_launcher_splash', 36], ['nebula_mortar_splash', 66],  // 💣 launcher area splash (60% of the direct hit)
   // 3rd-batch primaries + abilities
-  ['flechette', 16], ['rpd'], ['burst_cannon', 40], ['sg8'],
-  ['coilgun', 92], ['smart_smg', 9], ['amr', 180], ['air_rifle', 34],
-  ['shockwave_launcher', 48], ['twin_ar', 20],
   ['coilgun_ab', 220], ['needle_storm', 16], ['vent_burst', 30], ['dragon_breath', 4],
   // 3rd-batch secondaries
-  ['machine_revolver', 24], ['pistol'], ['emp_burst', 25],
+  ['emp_burst', 25],
   // 3rd-batch melees
-  ['combat_axe', 78], ['combat_axe_throw', 120], ['shock_baton', 32],
+  ['combat_axe_throw', 120],
   // 3rd-batch supports
   ['hunter_drone', 100], ['emp_grenade', 25], ['sticky_charge', 120], ['satchel', 140],
   // 😈 P2W batch
-  ['swarm_rifle', 11], ['painter_beam'], ['storm_cannon', 70], ['minigun'],
-  ['throwing_axes'], ['auto_revolver', 42],
-  ['titan_hammer', 95], ['vampire_blade', 52],
   ['orbital_strike', 250], ['guardian_drone', 14], ['nano_shield', 0], ['tesla_coil', 16],
   ['acid_pool', 8], ['bee_sting', 5],   // 🧪 acid tick / 🐝 bee sting
   ['thunderstorm', 60],
   // Lazy weapons batch
-  ['frost_blaster', 3], ['boss_minigun', 11], ['boss_missile', 55], ['boss_mortar', 70], ['boss_laser', 16], ['boss_orb', 24], ['boss_shock', 45], ['boss_acid', 12], ['boss_uzi', 8], ['boss_rail', 65], ['air_grenade', 15], ['land_mine', 298], ['frost_freeze', 9999],
+  ['boss_minigun', 11], ['boss_missile', 55], ['boss_mortar', 70], ['boss_laser', 16], ['boss_orb', 24], ['boss_shock', 45], ['boss_acid', 12], ['boss_uzi', 8], ['boss_rail', 65], ['air_grenade', 15], ['land_mine', 298], ['frost_freeze', 9999],
   // 🔬 Tech / Physics batch
-  ['prism_launcher', 38], ['foam_cannon', 18], ['airburst_projector', 22], ['glassmaker', 28],
-  ['freeze_gun'], ['seismic_hammer', 70], ['painter_beam', 6], ['portal_launcher', 10],
-  ['glassmaker'], ['gravity_paint', 4], ['traffic_controller', 4], ['pinball_launcher', 60],
   ['hyper_disc', 80],
   // Map hazards
   ['lava', 4],
   ['acid', 6],
   ['explosive_barrel', 100],
   // The classic
-  ['fists', 50],
   // 👑 BR vehicle guns
   ['jeep_gun', 22],
   // 🪖 ADMIN weapons + ability shots
-  ['gau19', 50], ['mk44', 25], ['xm7', 60], ['barrett', 250], ['barrett_ab', 600],
-  ['m134', 15], ['hkmp7', 30], ['p90_spec', 22],
-  ['desert_eagle', 65], ['desert_eagle_ab', 195], ['m1911', 50], ['m1911'], ['ppk_ab', 135],
-  ['glock18', 30], ['five_seven', 40],
-  ['karambit', 80], ['bayonet', 100], ['tomahawk', 120], ['tomahawk_throw', 180],
-  ['ots04', 90], ['garrote', 9999],
+  ['barrett_ab', 600],
+  ['desert_eagle_ab', 195], ['ppk_ab', 135],
+  ['tomahawk_throw', 180],
   ['c4', 200], ['claymore', 250], ['stun_grenade', 10], ['thermite', 8],
   ['predator_uav', 0], ['care_package', 0], ['tac_nuke', 500],
   // New melees
-  ['crowbar', 32], ['fire_axe', 85], ['nunchucks', 22], ['umbrella', 18], ['yoyo', 30],
 ]);
 // 🛹 Does a bot's shot actually connect with the player's hitbox this frame?
 // Models the bot firing from gun height toward a "standing center-mass" aim
