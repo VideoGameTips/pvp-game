@@ -335,7 +335,7 @@
     const l=state.level,g=state.grid;
     resetEquipmentSway();updateMovement(dt);updatePlayerVel(dt);updateHeldWalkLean(dt);
     updateEquipAnim();updateItemInspect();updateAbilityBuff(dt);updateAutoLunge(dt);updateMeleeSwing(dt);updateMeleeGripPose();updateEquipmentSway();updateActionWind(dt);updateEquipBar();
-    updateDamageNumbers();updateDamageDirections();updateImpactMarks();syncAbilityButton();syncInteractButton();
+    updateDamageNumbers();updateDamageDirections();PVP_SPECKS.tick(dt);syncAbilityButton();syncInteractButton();
     if(l.id===7){
       if(swimming()){
         const ascend=keys.Space||window._mobileUp,descend=keys.ControlLeft||keys.ControlRight||keys.KeyC||window._mobileCrouch;

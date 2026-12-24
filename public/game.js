@@ -41546,43 +41546,13 @@ function crouchPose(amount, t, moving) {
   });
   return { w, side, torso: held('torso') + (CROUCH_WALK.torso - held('torso')) * m, head: held('head') + (CROUCH_WALK.head - held('head')) * m };
 }
-// 💨 What a slide throws up: dust off the heels and sparks off the hand on the floor. A small pool of bits, shared by everyone, made on first use.
-const SLIDE_FX = { list: [], next: 0, max: 48 };
-function slideFxBit(spark) {
-  let b = SLIDE_FX.list[SLIDE_FX.next];
-  if (!b) {
-    b = SLIDE_FX.list[SLIDE_FX.next] = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-    b.userData.noSmooth = true; b.raycast = () => {};
-  }
-  SLIDE_FX.next = (SLIDE_FX.next + 1) % SLIDE_FX.max;
-  b.material.color.setHex(spark ? (Math.random() < 0.5 ? 0xffd27a : 0xff9a3c) : 0xc9cede);
-  b.material.blending = spark ? THREE.AdditiveBlending : THREE.NormalBlending;
-  if (!b.parent) scene.add(b);
-  return b;
-}
+// 💨 What a slide throws up: dust off the heels and sparks off the hand on the floor.
 function emitSlideFx(at, spark, vx, vz) {
-  if (typeof scene === 'undefined' || !scene || window.PVP_BATTLE_SIM?.lowEffects) return;
-  const b = slideFxBit(spark), life = spark ? 0.18 + Math.random() * 0.14 : 0.42 + Math.random() * 0.2, size = spark ? 0.018 : 0.038 + Math.random() * 0.032;
-  b.position.set(at.x + (Math.random() - 0.5) * 0.14, at.y + 0.04, at.z + (Math.random() - 0.5) * 0.14);
-  b.scale.setScalar(size); b.visible = true;
-  Object.assign(b.userData, { born: performance.now(), life: life * 1000, size, spark,
-    vx: vx * (spark ? -0.35 : -0.12) + (Math.random() - 0.5) * (spark ? 2.2 : 0.5), vy: spark ? 0.8 + Math.random() * 1.8 : 0.25 + Math.random() * 0.35, vz: vz * (spark ? -0.35 : -0.12) + (Math.random() - 0.5) * (spark ? 2.2 : 0.5), at: performance.now() });
-  if (!SLIDE_FX.running) { SLIDE_FX.running = true; requestAnimationFrame(updateSlideFx); }
-}
-function updateSlideFx() {
-  const now = performance.now(); let live = 0;
-  for (const b of SLIDE_FX.list) {
-    if (!b || !b.visible) continue;
-    const u = b.userData, age = (now - u.born) / u.life, dt = Math.min(0.05, (now - u.at) / 1000); u.at = now;
-    if (!(age < 1)) { b.visible = false; continue; }
-    live++;
-    if (u.spark) u.vy -= 9 * dt;
-    b.position.x += u.vx * dt; b.position.y += u.vy * dt; b.position.z += u.vz * dt;
-    b.scale.setScalar(u.size * (u.spark ? 1 - age * 0.6 : 1 + age * 1.5));
-    b.material.opacity = (u.spark ? 1 : 0.40) * (1 - age);
-  }
-  SLIDE_FX.running = live > 0;
-  if (live) requestAnimationFrame(updateSlideFx);
+  const r = () => Math.random() - 0.5, back = spark ? -0.35 : -0.12, wild = spark ? 2.2 : 0.5;
+  PVP_SPECKS.add(spark ? 'chip' : 'puff', { at: { x: at.x + r() * 0.14, y: at.y + 0.04, z: at.z + r() * 0.14 },
+    v: { x: vx * back + r() * wild, y: spark ? 0.8 + Math.random() * 1.8 : 0.25 + Math.random() * 0.35, z: vz * back + r() * wild },
+    ...(spark ? { size: 0.010, streak: 0.03, color: Math.random() < 0.5 ? 0xffd27a : 0xff9a3c, life: 0.18 + Math.random() * 0.14, fall: 9, glow: true }
+      : { size: 0.038 + Math.random() * 0.032, color: 0xc9cede, alpha: 0.4, life: 0.42 + Math.random() * 0.2, grow: 2.5 }) });
 }
 
 // JUMP, arms straight up, off Andy's sheet: a quick crouch, both arms swung up past the front to straight overhead and held there
@@ -44264,20 +44234,21 @@ function registerNearMiss(pos, speed = 120) {
   playSoundEvent('bullet_whiz', { position: pos, volume: loudness, minGap: 80 });
 }
 
+// What a shot knocks out of a wall: sparks, and crumbs of the wall.
 function spawnImpactDebris(pos, normal, weaponId) {
-  const kind = projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId));
-  const hardHit = kind === 'slug' || kind === 'rocket' || kind === 'grenade';
-  const impactMul = hyperrealismFactor('impact');
-  const count = Math.round((hardHit ? 16 : 8) * impactMul);
-  const color = normal.y > 0.65 ? 0x8a7861 : 0xc6b18a;
-  const longer = hyperrealisticOn() ? 1.2 : 1, from = pos.clone().addScaledVector(normal, 0.035), side = new THREE.Vector3();
+  const kind = projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId)), hard = kind === 'slug' || kind === 'rocket' || kind === 'grenade';
+  const more = hyperrealismFactor('impact'), count = Math.round((hard ? 16 : 8) * more), longer = hyperrealisticOn() ? 1.2 : 1;
+  const at = pos.clone().addScaledVector(normal, 0.035);
   for (let i = 0; i < count; i++) {
-    const spark = i < count * 0.45;
-    const speed = ((spark ? 4.2 : 2.2) + Math.random() * (hardHit ? 5.8 : 3.8)) * (0.9 + impactMul * 0.16);
-    side.set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().addScaledVector(normal, 0.8).normalize().multiplyScalar(speed);
-    SPARKS.add(from, side, spark ? { size: 0.010, long: 0.050 + Math.random() * 0.060, color: 0xffbb55, alpha: 0.95, life: 0.22 * longer, fall: 4.8 * speed }
-      : { kind: 'ball', size: 0.018 + Math.random() * 0.022, color, alpha: 0.78, life: 0.48 * longer, fall: 4.8 * speed });
+    const spark = i < count * 0.45, speed = ((spark ? 4.2 : 2.2) + Math.random() * (hard ? 5.8 : 3.8)) * (0.9 + more * 0.16);
+    const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().addScaledVector(normal, 0.8).normalize().multiplyScalar(speed);
+    PVP_SPECKS.add('chip', { at, v, fall: 4.8 * speed, spin: 13,
+      ...(spark ? { size: 0.009, streak: 0.022, color: Math.random() < 0.4 ? 0xfff0c0 : 0xffb347, glow: true, life: (0.16 + Math.random() * 0.12) * longer, hold: 0.4 }
+        : { size: 0.012 + Math.random() * 0.020, color: normal.y > 0.65 ? 0x8a7861 : 0xc6b18a, alpha: 0.9, life: 0.48 * longer, hold: 0.5 }) });
   }
+  const dust = { at, v: normal.clone().multiplyScalar(0.5), color: normal.y > 0.65 ? 0xa39478 : 0xcfc4ae, alpha: 0.42, life: 0.5 * longer, grow: hard ? 4 : 3 };
+  PVP_SPECKS.add('puff', { ...dust, size: hard ? 0.14 : 0.07 });
+  PVP_SPECKS.add('puff', { at, size: hard ? 0.20 : 0.10, color: 0xffc266, alpha: 0.9, life: 0.09, grow: 1.6, glow: true });
 }
 
 // 🔄 FFA Legend SG8: a full forward flip per shot. The angle is added AFTER the recoil spring has
@@ -50826,21 +50797,12 @@ function meleeSlamImpact(origin, radius, color, speed) {
   if(activeSlot==='melee')meleeModels[selectedMeleeIdx]?._onFoundryImpact?.(origin);
   const power = Math.min(1.4, 0.65 + Math.abs(speed || 0) / 40);
   playSoundEvent('slam_boom', { volume: Math.min(1.3, 0.85 + power * 0.3), minGap: 0 });
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.95, 40), mat);
-  ring.rotation.x = -Math.PI / 2; ring.position.set(origin.x, 0.1, origin.z); scene.add(ring);
-  const t0 = performance.now();
-  const tick = () => {
-    const k = (performance.now() - t0) / 420;
-    if (k >= 1) { scene.remove(ring); mat.dispose(); ring.geometry.dispose(); return; }
-    ring.scale.setScalar(1 + k * (radius * 1.1));
-    mat.opacity = 0.85 * (1 - k) * (1 - k);
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-  for (let k = 0; k < 10; k++) {                                // dust and chips off the floor
-    const a = k / 10 * Math.PI * 2 + 0.3, r = radius * (0.35 + 0.35 * ((k * 7) % 5) / 4);
-    spawnHitParticle(new THREE.Vector3(origin.x + Math.cos(a) * r, 0.35, origin.z + Math.sin(a) * r));
+  spawnAbilityAOEFX(new THREE.Vector3(origin.x, 0.1, origin.z), 0.95 * (1 + radius * 1.1), color);
+  for (let k = 0; k < 24; k++) {                                // dust and chips off the floor
+    const a = k / 24 * Math.PI * 2 + Math.random() * 0.2, r = radius * (0.2 + Math.random() * 0.3), dust = k % 2 === 0, out = (dust ? 2 : 3.2) * power;
+    PVP_SPECKS.add(dust ? 'puff' : 'chip', { at: { x: origin.x + Math.cos(a) * r, y: 0.12, z: origin.z + Math.sin(a) * r },
+      v: { x: Math.cos(a) * out, y: dust ? 0.5 : 2.5 + Math.random() * 2.5, z: Math.sin(a) * out },
+      ...(dust ? { size: 0.2, color: 0xb9ad98, alpha: 0.4, life: 0.8, grow: 3 } : { size: 0.025 + Math.random() * 0.035, color: 0x8a7861, life: 0.6, fall: 13, spin: 12, hold: 0.6 }) });
   }
   _slamShakeT = 0.6; _slamShakeAmp = 0.045 * power;
   _realismLandKick = Math.max(_realismLandKick, 1.2);
@@ -52107,24 +52069,11 @@ function _javelinHome(j, dt, spec) {
   j.omega.set(0, 0, 0);
   return Math.max(.35, Math.cos(angle));
 }
-// tiny exhaust puffs from one shared pool: they outlive the missile, so a flight leaves a trail you can read
-const _jvPuffs = []; let _jvPuffI = 0, _jvPuffGeo = null;
-function _javelinPuff(x, y, z, now) {
-  if (!_jvPuffGeo) _jvPuffGeo = new THREE.SphereGeometry(1, 6, 5);
-  if (_jvPuffs.length < 260) {
-    const m = new THREE.Mesh(_jvPuffGeo, new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    m.visible = false; scene.add(m); _jvPuffs.push({ m, t: -9 });
-  }
-  const p = _jvPuffs[_jvPuffI++ % _jvPuffs.length]; p.t = now; p.m.position.set(x, y, z); p.m.visible = true;
-}
-function _javelinTrailTick(now) {
-  for (const p of _jvPuffs) {
-    if (!p.m.visible) continue;
-    const a = (now - p.t) / 650;
-    if (a >= 1) { p.m.visible = false; continue; }
-    p.m.scale.setScalar(0.07 + a * 0.28); p.m.material.opacity = (1 - a) * (1 - a) * 0.75;
-    p.m.material.color.setHex(a < 0.25 ? 0xffd070 : a < 0.55 ? 0xff7a20 : 0x7a5a44);
-  }
+// A lick of flame and the smoke it leaves: they outlive the missile, so a flight leaves a trail you can read.
+function _javelinPuff(x, y, z) {
+  const at = { x, y, z }, drift = () => (Math.random() - 0.5) * 0.4;
+  PVP_SPECKS.add('puff', { at, size: 0.14, color: 0xff9a3a, alpha: 0.9, life: 0.24, grow: 1.8, glow: true });
+  PVP_SPECKS.add('puff', { at, v: { x: drift(), y: 0.15, z: drift() }, size: 0.13, color: 0xc8beb4, alpha: 0.5, life: 0.9, grow: 3.2 });
 }
 // 🎥 Missile cam: J rides a Javelin you have in the air. The mouse points it, W flies it faster and S slower; J again (or the missile hitting something) brings you back.
 // It uses its own camera (the loop already renders whichever camera the view asks for), so your body, your aim and your position are untouched underneath.
@@ -52207,7 +52156,7 @@ document.addEventListener('keydown', e => {
 });
 function updateJavelins(dt) {
   const now = Date.now();
-  if (!javelins.length) { _missileCamPick(now); _missileCamHud(null); _javelinTrailTick(now); return; }
+  if (!javelins.length) { _missileCamPick(now); _missileCamHud(null); return; }
   const spec = projectileWeaponSpec('javelin_launcher').lockOn;
   dt = Math.min(dt, 0.05);
   const camJ = _missileCamPick(now);
@@ -52284,10 +52233,9 @@ function updateJavelins(dt) {
     _jvQ.setFromUnitVectors(_jvFwd, j.dir); j.mesh.quaternion.slerp(_jvQ, easeBy(18, dt));     // the body follows the flight path smoothly
     if (camMine) _missileCamFollow(j, dt);
     j.puffAcc = (j.puffAcc || 0) + dt;
-    if (j.puffAcc >= 0.02) { j.puffAcc = 0; _javelinPuff(pos.x - j.dir.x * 0.3, pos.y - j.dir.y * 0.3, pos.z - j.dir.z * 0.3, now); }
+    if (j.puffAcc >= 0.02) { j.puffAcc = 0; _javelinPuff(pos.x - j.dir.x * 0.3, pos.y - j.dir.y * 0.3, pos.z - j.dir.z * 0.3); }
   }
   _missileCamHud(camJ && javelins.includes(camJ) ? camJ : null);
-  _javelinTrailTick(now);
 }
 function detonateJavelin(j, direct) {
   const weaponId = 'javelin_launcher';
@@ -52320,14 +52268,9 @@ function _spawnVoidBeam(from, to, radius = 0.05) {
   requestAnimationFrame(tick);
 }
 function _spawnAbilityBeam(from, to, color = 0x9fe8ff, radius = 0.04, life = 160) {
-  const dir = to.clone().sub(from);
-  const len = Math.max(0.1, dir.length());
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 10), mat);
-  beam.position.copy(from).add(to).multiplyScalar(0.5);
-  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  scene.add(beam);
-  setTimeout(() => { scene.remove(beam); _disposeFinisherObject(beam); }, life);
+  const way = to.clone().sub(from), long = Math.max(0.1, way.length());
+  PVP_SPECKS.add('chip', { at: from.clone().add(to).multiplyScalar(0.5), turn: new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, way.normalize()),
+    size: [radius * 1.8, radius * 1.8, long], color, alpha: 0.9, life: life / 1000, hold: 0.45, glow: true });
 }
 function spawnCrimsonRailBeam(origin, dir, range, charge = .5) {
   const ray = new THREE.Ray(origin,dir), point = new THREE.Vector3();
@@ -53055,11 +52998,12 @@ function doAbilityAOE(ab) {
 }
 
 function spawnSplatBombFX(origin) {
-  const count = 16;
-  for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2, speed = 9 + Math.random() * 5;
-    SPARKS.add(origin, new THREE.Vector3(Math.cos(angle), 0.15 + Math.random() * 0.35, Math.sin(angle)).normalize().multiplyScalar(speed),
-      { kind: 'ball', size: 0.075 + Math.random() * 0.05, color: PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)], alpha: 1, life: 0.7, fall: 6 * speed });
+  const paint = () => PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)];
+  for (let i = 0; i < 28; i++) {                             // drops thrown outward, and a cloud of the finest of them
+    const angle = i / 28 * Math.PI * 2, speed = 5 + Math.random() * 8, drop = i % 4 !== 0;
+    const v = new THREE.Vector3(Math.cos(angle), 0.25 + Math.random() * 0.6, Math.sin(angle)).normalize().multiplyScalar(drop ? speed : speed * 0.35);
+    PVP_SPECKS.add(drop ? 'chip' : 'puff', { at: origin, v, color: paint(), ...(drop ? { size: 0.05 + Math.random() * 0.06, life: 0.7, fall: 14, spin: 9, hold: 0.7 }
+      : { size: 0.35, alpha: 0.5, life: 0.6, grow: 2.2 }) });
   }
 }
 
@@ -53161,11 +53105,20 @@ function updateFPSCounter(now) {
   fpsLastSample = now;
 }
 
+// How far something reached: a soft ring that runs out along the floor to exactly that far, over a low bank of haze in its colour.
+const _FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 function spawnAbilityAOEFX(pos, radius, color) {
-  if(window.PVP_BATTLE_SIM?.lowEffects)return;
-  const burst = { size: 0.2, color, alpha: 0.7, life: 0.5, fall: 0, spin: 0, grow: radius / 0.2 };
-  SPARKS.add(pos, null, { ...burst, kind: 'ring' });
-  if (pos.distanceTo(camera.position) > radius + 0.5) SPARKS.add(pos, null, { ...burst, kind: 'ball' });     // from inside, a ball is only a veil over your eyes
+  if (radius < 0.5) { PVP_SPECKS.add('puff', { at: pos, size: radius, color, alpha: 0.5, life: 0.4, grow: 0.3, glow: true }); return; }      // (a trail, a small pop)
+  const start = radius * 0.2;
+  PVP_SPECKS.add('ring', { at: pos, turn: _FLAT, size: start, color, alpha: 0.95, life: 0.45, grow: radius / start, hold: 0.35, glow: true });
+  PVP_SPECKS.add('ring', { at: pos, turn: _FLAT, size: start, color, alpha: 0.35, life: 0.6, grow: radius * 0.8 / start, glow: true });
+  const near = pos.distanceTo(camera.position) < radius + 0.5, puffs = Math.min(14, Math.round(5 + radius * 1.5));
+  for (let i = 0; i < puffs; i++) {
+    const a = (i + Math.random() * 0.6) / puffs * Math.PI * 2, out = radius * (1.1 + Math.random() * 0.5);
+    PVP_SPECKS.add('puff', { at: { x: pos.x + Math.cos(a) * start, y: pos.y + 0.05, z: pos.z + Math.sin(a) * start }, v: { x: Math.cos(a) * out, y: 0.25, z: Math.sin(a) * out },
+      size: Math.min(0.5, 0.1 + radius * 0.06), color, alpha: near ? 0.16 : 0.3, life: 0.5, grow: 1.8 });
+  }
+  if (!near) PVP_SPECKS.add('puff', { at: pos, size: Math.min(1.2, radius * 0.35), color, alpha: 0.7, life: 0.18, grow: 1.6, glow: true });     // the pop itself (from inside it would only be a veil over your eyes)
 }
 
 function doMultishot(w, ab) {
@@ -63983,14 +63936,7 @@ window.PVP_SIGHT = { setDebug(enabled) {
   }
 } };
 
-// 💢 Impact marks — a round that hits something leaves evidence it hit it.
-// Capped and aged out, because a long firefight would otherwise carpet the
-// level in quads and every one of them is a draw call.
 const GROUND_PLANE_Y = 0;
-const _impactMarks = [];
-const IMPACT_MARK_LIMIT = 64;
-const IMPACT_MARK_LIFE = 12000;
-const IMPACT_MARK_FADE = 2200;
 const _UNIT_Z = new THREE.Vector3(0, 0, 1);
 const SLING_RICOCHET = {
   metal:[.83,.95], concrete:[.48,.76], wood:[.26,.57], glass:[.21,.50],
@@ -64007,39 +63953,11 @@ function bounceSlingshot(b, surfaceNormal, collider, point) {
   if (b.mesh._alignToDir) b.mesh.quaternion.setFromUnitVectors(_bounceUp,b.dir);
 }
 
-const _markDisc = new THREE.CircleGeometry(1, 10);
+// 💢 A round that hits something leaves evidence it hit it: a dark spot for twelve seconds, flat on the surface and lifted just clear of it.
 function spawnImpactMark(pos, normal, weaponId) {
-  const w = WEAPONS.find(x => x.id === weaponId);
-  const r = Math.max(0.05, Math.min(0.26, (w && w.bulletSize ? w.bulletSize * 2.2 : 0.09)));
-  const m = new THREE.Mesh(
-    _markDisc,
-    new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0.80,
-                                  depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  // Sit on the surface, facing out of it, lifted just clear so it does not
-  // fight the floor for the same pixels.
-  m.quaternion.setFromUnitVectors(_UNIT_Z, normal);
-  m.position.copy(pos).addScaledVector(normal, 0.012);
-  m.scale.setScalar(r);
-  scene.add(m);
+  const size = Math.max(0.05, Math.min(0.26, (WEAPONS.find(x => x.id === weaponId)?.bulletSize || 0.041) * 2.2));
+  PVP_SPECKS.add('hole', { at: pos.clone().addScaledVector(normal, 0.012), turn: new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, normal), size, life: 12, hold: 0.82 });
   spawnImpactDebris(pos, normal, weaponId);
-  _impactMarks.push({ mesh: m, born: Date.now() });
-  while (_impactMarks.length > IMPACT_MARK_LIMIT) {
-    const old = _impactMarks.shift();
-    scene.remove(old.mesh); old.mesh.material.dispose();
-  }
-}
-
-function updateImpactMarks() {
-  const now = Date.now();
-  for (let i = _impactMarks.length - 1; i >= 0; i--) {
-    const age = now - _impactMarks[i].born;
-    if (age >= IMPACT_MARK_LIFE) {
-      const d = _impactMarks.splice(i, 1)[0];
-      scene.remove(d.mesh); d.mesh.material.dispose();
-    } else if (age > IMPACT_MARK_LIFE - IMPACT_MARK_FADE) {
-      _impactMarks[i].mesh.material.opacity = 0.80 * (IMPACT_MARK_LIFE - age) / IMPACT_MARK_FADE;
-    }
-  }
 }
 
 // Which face of a box a point landed on, so a mark lies flat against it
@@ -66889,14 +66807,10 @@ function triggerPaintExplosion(pos, b) {
 }
 
 function spawnHitParticle(pos) {
-  if(window.PVP_BATTLE_SIM?.lowEffects)return;
-  SPARKS.add(pos, null, { kind: 'ball', size: 0.11, color: 0xfff0aa, alpha: 0.95, fall: 0, grow: 2.4 });
-  for (let i = 0; i < 9; i++) {
-    _sparkOut.set(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 4.0);
-    SPARKS.add(pos, _sparkOut, { size: 0.018, long: 0.11 + Math.random() * 0.08, color: i % 3 ? 0xff4400 : 0xffcc55 });
-  }
+  PVP_SPECKS.add('puff', { at: pos, size: 0.16, color: 0xffd98a, life: 0.14, grow: 2.2, glow: true });
+  for (let i = 0; i < 11; i++) PVP_SPECKS.add('chip', { at: pos, size: 0.013, streak: 0.026, color: i % 3 ? 0xff5a1e : 0xffd98a, life: 0.2 + Math.random() * 0.12, hold: 0.4, glow: true,
+    v: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 5), fall: 9 });
 }
-const _sparkOut = new THREE.Vector3();
 
 function _fallbackDeflectWorldPos() {
   const pos = camera.position.clone();
@@ -67144,7 +67058,7 @@ function clearCombatFeedback() {
   for (const id of Object.keys(_floatLast)) delete _floatLast[id];
   _fdMeta.clear(); _fdRaw.clear();
   hitmarkerPriority = 0; hitmarkerPriorityUntil = 0;
-  HITMARKER_VIEW.clear(); HITMARKER_NUMBERS.clear(); clearWorldTells();
+  HITMARKER_VIEW.clear(); HITMARKER_NUMBERS.clear(); clearWorldTells(); PVP_SPECKS.clear();
   for (const id of ['hitmarker','dmg-edge']) {
     const el = document.getElementById(id);
     if (el) { clearTimeout(el._t); el.style.opacity = '0'; }
@@ -78681,7 +78595,7 @@ function loop() {
   safeLoopStep('swap portals', () => window.PVP_SWAP_PORTALS?.step(dt));
   safeLoopStep('donut-trails', () => updateDonutMotionTrails(dt));
   safeLoopStep('scythe-afterimages', () => updateScytheGhosts(dt));
-  safeLoopStep('impact-marks', () => updateImpactMarks());
+  safeLoopStep('specks', () => PVP_SPECKS.tick(dt));
   safeLoopStep('bot-ai', () => updateBotAI(dt));
   safeLoopStep('remote-interp', () => updateRemoteInterp()); // remote bodies play back the last packets smoothly
   safeLoopStep('characters', () => animateCharacters(dt)); // walk-cycle + slide pose for bots & remote players
