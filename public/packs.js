@@ -27,7 +27,7 @@ const PACKS = {
   swapGun: ['tether-weapons.js', 'swap-portals.js'],
   disc: ['fission-disc.js'],
   trowel: ['trowel-wall.js'],
-  oldMaps: ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // needMap in game.js
+  oldMaps: ['map-kit.js', 'theme-kit.js', 'volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // listMap in map-loader.js
   backrooms: [...IN_HAND, 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: [...IN_HAND, 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
   battle_simulator: [...IN_HAND, 'battle-simulator.css', 'battle-simulator.js'],

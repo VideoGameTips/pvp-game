@@ -20,7 +20,7 @@ function buildTheaterCams() {
 function openKillTheater(index) {
   const replay = killLog[index];
   if (!replay) return;
-  if (replay.mapId && !MAP_GROUPS[replay.mapId] && ARCHIVED_MAP_IDS.has(replay.mapId)) {   // a kill on one of the old maps (without it: the plain stage)
+  if ((MAP_GROUPS[replay.mapId] || ARCHIVED_MAP_IDS.has(replay.mapId)) && !mapIsReady(replay.mapId)) {   // (when it does not come: the plain stage)
     needMap(replay.mapId).catch(() => { replay.mapId = null; }).then(() => openKillTheater(index)); return;
   }
   buildTheaterCams();

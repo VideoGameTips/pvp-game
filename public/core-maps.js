@@ -7,8 +7,7 @@
 
   // ═══════════════ FOUNDRY: a reactor in the middle, a ring round it over the drop, four approaches, and catwalks round the outside ═══════════════
   map('foundry_core', {
-    name: 'Foundry', spawn: 6, screenZ: 39.5, screenW: 13, sky: 0x0d1128, zen: 0x090c22, music: 'forge',
-    desc: 'Foundry: an industrial core over the drop. A reactor ringed on two levels, four main approaches, overpasses with underpasses beneath, catwalks round the outside. A fall is instant death.',
+    spawn: 6, screenZ: 39.5, screenW: 13,
     mid: [poly(circle(8)), poly(circle(17), [circle(12)])],                                       // the reactor's floor, and the main ring
     half: [
       rect(-1.8, 1.8, 7, 13), rect(7, 13, -1.8, 1.8),                                             // the short spokes in to the reactor
@@ -49,8 +48,7 @@
 
   // ═══════════════ SKYDOCK: an octagon hub round a square drop, four bridges to four docks, catwalks round the outside, cranes with cargo hung over the gaps ═══════════════
   map('sky_dockyard', {
-    name: 'Skydock', spawn: 6, screenZ: 40, screenW: 15.4, sky: 0x101a36, zen: 0x0c1430, music: 'storm',
-    desc: 'Skydock: an aerial dockyard. A central hub, four outer docks, elevated catwalks and side routes, and cranes holding cargo you can fight from. Open edges: a fall is instant death.',
+    spawn: 6, screenZ: 40, screenW: 15.4,
     mid: [poly([[-6, 13], [6, 13], [13, 6], [13, -6], [6, -13], [-6, -13], [-13, -6], [-13, 6]], [[[-3, -3], [3, -3], [3, 3], [-3, 3]]])],   // the hub and the hole in it
     half: [
       rect(-3.2, 3.2, 12.5, 34), rect(12.5, 25, -3.2, 3.2),                                       // the four bridges
@@ -99,8 +97,7 @@
 
   // ═══════════════ ALPHA: the standard training ground. A raised gatehouse at each end, a platform with an underpass on each side, a low high ground in the middle ═══════════════
   map('alpha', {
-    name: 'Alpha', spawn: 6, outline: bumped(60, 76, [26, 3], [18, 3]), wall: 7.8, sky: 0x0d1128, zen: 0x0a0e24, music: 'storm',
-    desc: 'Alpha: an open, balanced training ground. A raised gatehouse at each end, side platforms with underpasses, ramps everywhere and a high ground in the middle.',
+    spawn: 6, outline: bumped(60, 76, [26, 3], [18, 3]), wall: 7.8,
     draw: K => {
       // the end gatehouse: a solid platform in front of the pads, a gate arch on it, ramps up from the front and from both ends
       K.b(0, 25, 24, 6, 3); for (const x of [4.5, -4.5]) K.b(x, 25, 3, 5, 6.6, 3); K.b(0, 25, 12, 5, 8.2, 6.2);
@@ -130,8 +127,7 @@
 
   // ═══════════════ BIG ALPHA: the same ground, grown for 10v10 (and 5v5): two platforms a side, a bigger high ground with four ramps, more lanes ═══════════════
   map('big_alpha', {
-    name: 'Big Alpha', big: true, spawn: 10, outline: bumped(104, 136, [40, 5], [30, 5]), wall: 8, sky: 0x0d1128, zen: 0x0a0e24, music: 'storm',
-    desc: 'Big Alpha: the training ground extended for big teams. Wide flanks, two platforms down each side, a raised centre with four ramps, and cover in every lane.',
+    spawn: 10, outline: bumped(104, 136, [40, 5], [30, 5]), wall: 8,
     draw: K => {
       K.b(0, 50, 36, 8, 3); for (const x of [5.5, -5.5]) K.b(x, 50, 4, 7, 6.6, 3); K.b(0, 50, 15, 7, 8.2, 6.2);
       for (const x of [12, -12]) K.ramp(x, 39.5, 'N', 3, 6.5, 5);
@@ -169,9 +165,8 @@
 
   // ═══════════════ ASCEND: vertical combat. A tower core with a ring round it on three levels over an open ground, ramps, bridges, stairs and a jump route ═══════════════
   map('ascend', {
-    name: 'Ascend', spawn: 6, screenZ: 28.2, screenW: 15.4, sky: 0x0d1533, zen: 0x0a1028, music: 'forge',
+    spawn: 6, screenZ: 28.2, screenW: 15.4,
     mid: [rect(-28, 28, -37, 37)],
-    desc: 'Ascend: vertical combat round a tower. A core with a ring on three levels above the ground, ramps, bridges, stairs and jump routes. The ground has open edges.',
     draw: K => {
       // the core: a solid column to the top, its four fins, and a plinth round its foot
       K.one(0, 0, 5.6, 5.6, 13.9); for (const x of [3, -3]) K.b(x, 3, 1.3, 1.3, 13.95); K.one(0, 0, 10, 10, 1.2);
@@ -212,8 +207,7 @@
 
   // ═══════════════ SIEGE: a fortress. Blue end and red end, a courtyard of blocks between, walkways with a lane under them down both sides, a gatehouse in the middle of each ═══════════════
   map('siege', {
-    name: 'Siege', spawn: 6, screenZ: 40, screenW: 16, outline: bumped(60, 96, [22, 4], [18, 1.5]), wall: 9, battlements: true, sky: 0x0e1533, zen: 0x0a1028, music: 'forge',
-    desc: 'Siege: a fortress with a blue end and a red end. A courtyard of blocks, wall walks with flanking lanes under them, a gatehouse on each side and watchtowers at the corners.',
+    spawn: 6, screenZ: 40, screenW: 16, outline: bumped(60, 96, [22, 4], [18, 1.5]), wall: 9, battlements: true,
     draw: K => {
       // the corner watchtowers, with their battlements
       for (const x of [26.4, -26.4]) { K.b(x, 43.6, 7, 7.4, 11.4);

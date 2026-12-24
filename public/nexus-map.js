@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const ID = 'nexus', S = 0.75, L1 = 3, L2 = 6, L3 = 9, HU = 118, HV = 78;
-  addMap(ID, { sky: 0xbfd4ea, grid: 'map', cell: 0.9, desc: 'Nexus: 10v10 around a raised reactor ring, with skybridges from four corner buildings.' }, () => {
+  planMap(ID, () => {
     setMapBounds(ID, HV * 2 * S, HU * 2 * S);
     const G = MAP_GROUPS[ID], X = v => v * S, Z = u => -u * S;
     const gtex = (floor, fine, bold, rx, ry) => { const t = _duelGridTexture(floor, fine, bold); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };

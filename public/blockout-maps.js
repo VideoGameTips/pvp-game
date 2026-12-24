@@ -104,7 +104,7 @@
   }
 
   // ═══ HIGHLAND RIDGE · 192 x 96 · three heights: ground channels, the +3 ridge and walks, the +6 summit ═══
-  addMap('highland_ridge', { sky: 0xbfd4ea, grid: 'map', cell: 1.0, desc: 'Highland Ridge: 10v10 on three heights — the central ridge, the high walk and the low channels.' }, () => {
+  planMap('highland_ridge', () => {
     const K = kit('highland_ridge', 98, 50);
     K.rim([[-96, -32], [-82, -48], [-30, -48], [-18, -48], [18, -48], [30, -48], [82, -48], [96, -32], [96, 32], [82, 48], [30, 48], [-30, 48], [-82, 48], [-96, 32]], 5);
     const both = f => { f(1); f(-1); };                      // s = 1 builds the blue half, -1 the red (a mirror)
@@ -169,7 +169,7 @@
   });
 
   // ═══ SCRAPYARD · 208 x 112 · no lanes: a web of broken walkways over a yard full of junk, a tower in the middle ═══
-  addMap('scrapyard', { sky: 0xbfd4ea, grid: 'map', cell: 0.9, desc: 'Scrapyard: 10v10 chaos — a web of broken walkways over a yard of junk, and a tower in the middle. No safe spot.' }, () => {
+  planMap('scrapyard', () => {
     const K = kit('scrapyard', 106, 58);
     K.rim([[-104, -40], [-88, -56], [-30, -56], [30, -56], [88, -56], [104, -40], [104, 40], [88, 56], [30, 56], [-30, 56], [-88, 56], [-104, 40]], 7);
     let seed = 4721; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

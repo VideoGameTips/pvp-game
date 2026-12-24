@@ -53,7 +53,7 @@ function _mapScreen(options, { who = '', note = '', flip, random, pick }) {
     card.innerHTML = `<span class="mp-pic"><img alt="" loading="lazy" draggable="false" src="${MAP_PREVIEW_DIR}${id}.jpg"></span><b>${escHtml(mapCardLabel(id))}</b>${feel ? `<small>${mapPictureBlurb(feel)}</small>` : ''}<span class="mp-tags"></span>`;
     card.querySelector('img').addEventListener('error', e => {                    // no photo of this one: its plan from above
       const c = document.createElement('canvas'); c.width = 144; c.height = 224; e.target.replaceWith(c);
-      needMap(id).then(() => drawMapPicture(c, mapPictureGrid(id), { flip }));
+      needMap(id).then(() => drawMapPicture(c, mapPictureGrid(id), { flip }), () => {});
     }, { once: true });
     card.addEventListener('click', () => pick(id)); el.querySelector('#mp-cards').appendChild(card);
   }
@@ -74,11 +74,12 @@ function showMapPick(d) {
   _mapPick = { pickId: d.pickId, options, mine: null, vsBot, until: performance.now() + (d.ms || 15000), el,
     bot: vsBot ? botPickMap(options, tastes[Math.floor(Math.random() * tastes.length)], aiDifficulty(selectedDifficulty)) : null };
   const tick = () => { if (_mapPick && !_mapPick.mine) _mapSay('Pick a map · {n}s', { n: Math.max(0, Math.ceil((_mapPick.until - performance.now()) / 1000)) }); };
+  for (const id of options.length > 3 ? [_mapPick.bot?.mapId] : options) if (id) fetchSoon(id);      // (map-loader.js: whichever wins is then here already)
   tick(); _mapPick.timer = setInterval(tick, 250);
 }
 function voteMapPick(id) {
   const mp = _mapPick; if (!mp || mp.mine || mp.result || !mp.options.includes(id)) return;
-  mp.mine = id; clearInterval(mp.timer); socket.emit('mapPickVote', { pickId: mp.pickId, mapId: id, botMapId: mp.bot ? mp.bot.mapId : null });
+  mp.mine = id; fetchSoon(id); clearInterval(mp.timer); socket.emit('mapPickVote', { pickId: mp.pickId, mapId: id, botMapId: mp.bot ? mp.bot.mapId : null });
   _mapTag(id, I18N.t('YOU'), 'check'); _mapCard(id)?.classList.add('on');
   _mapSay(mp.vsBot ? 'The bot is looking at the maps…' : 'Locked in · waiting for the others…');
   if (mp.vsBot) setTimeout(() => {
@@ -91,7 +92,7 @@ socket.on('mapPickLocked', () => { if (_mapPick && !_mapPick.result && !_mapPick
 socket.on('mapPickResult', d => {
   const mp = _mapPick; if (!mp) return;
   mp.result = d; mp.mine ||= '?'; clearInterval(mp.timer);
-  needMap(d.mapId);                              // built while the result is on show
+  needMap(d.mapId).catch(() => {});              // built while the result is on show (if it does not come, the start of the match says so)
   for (const tags of mp.el.querySelectorAll('.mp-tags')) tags.textContent = '';
   for (const p of d.picks || []) _mapTag(p.mapId, p.bot ? I18N.t('BOT') : p.name, p.bot ? 'robot' : 'check');
   for (const card of mp.el.querySelectorAll('[data-mp-map]')) card.classList.toggle('won', card.dataset.mpMap === d.mapId); mp.el.classList.add('over');
