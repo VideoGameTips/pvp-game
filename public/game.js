@@ -19210,7 +19210,7 @@ function _legendize(g, o) {
     return hit ? hit.point.y : NaN;
   };
   // What would stand in the way when you aim leans out to one side, then the other.
-  const eye = g._sightLine ? g._sightLine.rear.y - 0.006 : Infinity;
+  const eye = g._sightLine && !o.scoped ? g._sightLine.rear.y - 0.006 : Infinity;
   const lean = (top, i) => top > eye ? (i % 2 ? 1 : -1) : 0;
   const sideAt = z => over(z, (v, p) => Math.min(v, p.b.min.x), Infinity);
   const zAt = f => B.max.z - f * len;          // f runs from the back (0) to the front (1)
@@ -19265,9 +19265,9 @@ function _legendize(g, o) {
   for (let i = 0; i < nFire; i++) {
     const z = zAt(from + (to - from) * ((i + 0.5) / nFire)), y = topAt(z);
     if (!Number.isFinite(y)) continue;
-    const side = lean(y + 0.080 * FS, i);
-    [[M.black, 0.017, 0.080], [M.red, 0.012, 0.062], [M.core, 0.0065, 0.034]].forEach(([mat, r, h], li) => {
-      const m = gpMesh(g, cone(r * FS, h * FS), mat, side * 0.018 + (li - 1) * 0.002, y - 0.004, z, 0, 0, -side * 0.75); m.renderOrder = 2 + li; m.userData.legendFx = true;
+    const side = lean(y + 0.052 * FS, i);
+    [[M.black, 0.0085, 0.040], [M.red, 0.0060, 0.031], [M.core, 0.00325, 0.017]].forEach(([mat, r, h], li) => {
+      const m = gpMesh(g, cone(r * FS, h * FS), mat, side * 0.018 + (li - 1) * 0.002, y - 0.004, z, 0, 0, -side * 0.75); m.renderOrder = 2 + li; m.userData.legendFx = m.userData.noSmooth = true;   // (the smooth copy forgets that a flame stands on its base)
       flames.push({ mesh: m, s: m.scale.clone(), phase: Math.random() * 6.283, speed: 9 + Math.random() * 7 + li * 3 });
     });
     for (let k = 0; k < 3; k++) {
@@ -19368,7 +19368,7 @@ function buildLegendSG8() {
   g._spinOnFire = 640;     // ms: every shot flips the whole gun a full turn and snaps it back (see gunSpinAngle)
   return g;
 }
-function buildLegendSRX()    { return _legendize(buildSRX(),       { top: 6, side: 3, bottom: 2, fires: 3 }); }
+function buildLegendSRX()    { return _legendize(buildSRX(),       { scoped: true, top: 6, side: 3, bottom: 2, fires: 3 }); }
 function buildLegendVector() { return _legendize(buildVectorSMG(), { top: 4, side: 2, bottom: 1, fires: 3, scale: 0.9 }); }
 // Blades: spikes down the spine of the blade only, never over the handle.
 function buildLegendKnife()  { return _legendize(buildKnife(),  { top: 4, side: 0, fires: 2, from: 0.45, to: 0.92, muzzle: false, scale: 0.7, fireScale: 0.7 }); }
@@ -19421,7 +19421,7 @@ function buildLegendKatana() {
 }
 function buildLegendBat()    { return _legendize(buildBat(),    { top: 5, side: 3, fires: 3, from: 0.45, to: 0.95, muzzle: false }); }
 function buildLegendDaggers() {
-  const g = _legendize(buildThrowingKnives(), { top: 3, side: 1, fires: 2, from: 0.25, to: 0.86, muzzle: false, scale: 0.55, fireScale: 0.55 });
+  const g = _legendize(buildThrowingKnives(), { top: 3, side: 0, fires: 2, from: 0.25, to: 0.86, muzzle: false, scale: 0.55, fireScale: 0.55 });
   const ammo = g._parts && g._parts.ammo;
   const kids = ammo ? ammo.children : [];
   const glowMat = gpLight(0xff1a12, 0.48, { side: THREE.DoubleSide });
@@ -19440,9 +19440,15 @@ function buildLegendDaggers() {
       kn.traverse(m => { if (m.isMesh && m.material && m.material.transparent) m.material.opacity = Math.max(m.material.opacity || 0, 0.58); });
     }
   };
-  if (kids[0]) { kids[0].position.set(-0.62, 0.040, -0.120); kids[0].rotation.set(0.02, -0.62, 0.48); addAura(kids[0], false); }
-  if (kids[1]) { kids[1].position.set( 0.34, 0.020, -0.130); kids[1].rotation.set(0.02,  0.62,-0.48); addAura(kids[1], false); }
-  if (kids[2]) { kids[2].position.set(-0.16, 0.310, -0.240); kids[2].rotation.set(-0.20, 0, 0); addAura(kids[2], true); }
+  // Two in the hand, spread like open scissors; the third hangs over them.
+  const thorns = g.children.filter(c => c.isGroup && c !== ammo);
+  if (kids[0]) { kids[0].position.set(-0.034, 0, -0.010); kids[0].rotation.set(0,  0.30,  0.16); addAura(kids[0], false); }
+  if (kids[1]) { kids[1].position.set( 0.034, 0, -0.010); kids[1].rotation.set(0, -0.30, -0.16); addAura(kids[1], false); }
+  if (kids[2]) { kids[2].position.set(0, 0.090, -0.040); kids[2].rotation.set(-0.20, 0, 0); addAura(kids[2], true); }
+  // Thorns and fire belong to the daggers, and leave the hand with them.
+  thorns.forEach((t, i) => { if (kids[i]) { t.position.set(0, 0.002, -0.012); kids[i].add(t); } });
+  g._flames.forEach((f, i) => { const m = f.mesh; m.position.set(m.position.x, 0.002, -0.050); kids[i < 3 ? 0 : 1].add(m); });
+  g._embers.forEach((e, i) => { e.y = 0.004; e.z = -0.050; kids[i < 3 ? 0 : 1].add(e.mesh); });
   g._legendDaggerSkin = true;
   const oldTick = g._tick, oldCalm = g._calm, float = kids[2], base = float && { y: float.position.y, rz: float.rotation.z };
   g._tick = (dt, now, assembling) => {
