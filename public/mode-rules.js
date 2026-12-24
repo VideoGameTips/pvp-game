@@ -49,8 +49,8 @@ function modeHolds() {      // { slot: id }, or null: whatever you brought
   return match && modeRules().holds?.() || HOLDS_OF_KIT[(match?.cfg || selectedModeConfig)?.fixedKit] || null;
 }
 function slotOpen(slot) {
-  if (rngKit()) return slot === 'primary' || slot === 'secondary';
-  const holds = modeHolds();
+  const kit = rngKit(), holds = modeHolds();
+  if (kit) return !!kit.slots[HELD_SLOTS.indexOf(slot)];      // (two things, once the mode has given them to you)
   return !holds || slot in holds;
 }
 function takeSlot(slot) {
