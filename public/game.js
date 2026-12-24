@@ -48015,31 +48015,6 @@ function _eqSegment(m, a, b) {
   if (len > 1e-6) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.multiplyScalar(1 / len));
 }
 
-function switchWeapon(idx) {
-  // Upper bound too: WEAPONS / weaponModels are parallel arrays (tools/verify-weapons.js checks
-  // their lengths), and a stray index used to crash on weaponModels[idx].visible (#4).
-  if (idx === null || idx === undefined || idx < 0 || idx >= WEAPONS.length || !weaponModels[idx]) return;
-  if (WEAPONS[idx].prototype && !currentUser?.isAdmin) return;
-  if (idx === currentWeaponIdx) return;
-  minigunBraceHeld = false; resetMinigunSpool();
-  chainGunSpin = 0; chainGunLastShotAt = 0;
-  cancelInspect();
-  cancelReload();                      // you can always swap out of a reload
-  meleeModels.forEach(m => m.visible = false);
-  supportModels.forEach(m => m.visible = false);
-  weaponModels[currentWeaponIdx].visible = false;
-  currentWeaponIdx = idx;
-  currentWeapon = applyUpgrades(WEAPONS[idx]);
-  weaponModels[idx].visible = true;
-  startEquipAnim(idx);
-  ammo    = weaponAmmo[idx].ammo;
-  reserve = weaponAmmo[idx].reserve;
-  syncHeldAmmoModelForIndex(idx);
-  lowerSights();
-  updateAmmoHUD();
-  updateWeaponHUD();
-}
-
 // What is actually in our hands right now. currentWeaponIdx only tracks the two
 // gun slots, so asking it alone says "rifle" while you are holding a bat.
 function heldItemId() {
@@ -48184,32 +48159,23 @@ function resetCombatResources() {
   localBullets.length = 0;
   for (const g of activeGrenades) scene.remove(g.mesh);
   activeGrenades.length = 0;
-  const isRange = match?.type === 'range';
-  const isDDay = match?.type === 'dday';
-  const isM4Tower = match?.cfg?.fixedKit === 'm4_tower';
-  const isObby = match?.cfg?.fixedKit === 'obby_doublejump';
-  if (isRange) {
-    resetRangeAmmo();
-  } else if (isDDay) {
+  const fixed = FIXED_KITS[match?.cfg?.fixedKit];
+  if (match?.type === 'range') resetRangeAmmo();
+  else if (match?.type === 'dday') {
     weaponAmmo[selectedPrimaryIdx] = { ammo: 5000, reserve: 0 };
     weaponAmmo[selectedSecondaryIdx] = { ammo: 30, reserve: 999999 };
-  } else if (isM4Tower) {
-    weaponAmmo[selectedPrimaryIdx] = { ammo: 250, reserve: 250 };
+  } else if (fixed) {
+    weaponAmmo[selectedPrimaryIdx] = { ammo: fixed.rounds, reserve: fixed.rounds };
     weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  } else if (isObby) {
-    weaponAmmo[selectedPrimaryIdx] = { ammo: 0, reserve: 0 };
-    weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  } else {
-    const pw = applyUpgrades(WEAPONS[selectedPrimaryIdx]);
-    const sw = applyUpgrades(WEAPONS[selectedSecondaryIdx]);
-    weaponAmmo[selectedPrimaryIdx]   = { ammo: pw.mag, reserve: pw.reserve };
-    weaponAmmo[selectedSecondaryIdx] = { ammo: sw.mag, reserve: sw.reserve };
+  } else for (const idx of [selectedPrimaryIdx, selectedSecondaryIdx]) {
+    const gun = applyUpgrades(WEAPONS[idx]);
+    weaponAmmo[idx] = { ammo: gun.mag, reserve: gun.reserve };
   }
   const omegaIdx=WEAPONS.findIndex(w=>w.id==='omega_pistol');
   if(omegaIdx>=0)weaponAmmo[omegaIdx]={ammo:1,reserve:0};
   const harpoonIdx=WEAPONS.findIndex(w=>w.id==='harpoon_gun');
   weaponAmmo[harpoonIdx]={ammo:WEAPONS[harpoonIdx].mag,reserve:0};
-  supportUses[selectedSupportIdx] = isObby ? 0 : SUPPORT_ITEMS[selectedSupportIdx].uses;
+  supportUses[selectedSupportIdx] = fixed?.throws ?? SUPPORT_ITEMS[selectedSupportIdx].uses;
   reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   minigunBraceHeld = false; resetMinigunSpool();
@@ -48221,54 +48187,37 @@ function resetCombatResources() {
   meleeSwingT = 1;
   const reloadEl = document.getElementById('reload-flash');
   if (reloadEl) reloadEl.style.display = 'none';
-  activeSlot = isObby ? 'melee' : 'primary';
+  activeSlot = fixed?.hold || 'primary';
   equipActiveSlot();
 }
 
-function applyM4TowerKit() {
-  const m4Idx = WEAPONS.findIndex(w => w.id === 'm4a1_arena');
-  const pistolIdx = WEAPONS.findIndex(w => w.id === 'pistol');
-  const fistsIdx = MELEE_ITEMS.findIndex(m => m.id === 'fists');
-  const fragIdx = SUPPORT_ITEMS.findIndex(s => s.id === 'frag');
-  selectedPrimaryIdx = m4Idx >= 0 ? m4Idx : 0;
-  selectedSecondaryIdx = pistolIdx >= 0 ? pistolIdx : 1;
-  selectedMeleeIdx = fistsIdx >= 0 ? fistsIdx : 0;
-  selectedSupportIdx = fragIdx >= 0 ? fragIdx : 0;
-  weaponAmmo[selectedPrimaryIdx] = { ammo: 250, reserve: 250 };
+// Modes that say what you hold. rounds: what is in each magazine and as much again beside it.
+const FIXED_KITS = {
+  m4_tower: { primary: 'm4a1_arena', melee: 'fists', support: 'frag', rounds: 250, hold: 'primary' },
+  obby_doublejump: { primary: 'pistol', melee: 'lightsabre', support: 'frag', rounds: 0, throws: 0, hold: 'melee' },
+};
+function holdFixedKit(id = selectedModeConfig?.fixedKit || match?.cfg?.fixedKit) {
+  const kit = FIXED_KITS[id], at = (list, item) => Math.max(0, list.findIndex(x => x.id === item));
+  if (!kit) return;
+  selectedPrimaryIdx = at(WEAPONS, kit.primary);
+  selectedSecondaryIdx = at(WEAPONS, 'pistol');
+  selectedMeleeIdx = at(MELEE_ITEMS, kit.melee);
+  selectedSupportIdx = at(SUPPORT_ITEMS, kit.support);
   weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  supportUses[selectedSupportIdx] = SUPPORT_ITEMS[selectedSupportIdx]?.uses || 2;
+  weaponAmmo[selectedPrimaryIdx] = { ammo: kit.rounds, reserve: kit.rounds };
+  supportUses[selectedSupportIdx] = kit.throws ?? (SUPPORT_ITEMS[selectedSupportIdx]?.uses || 2);
   reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
-  activeSlot = 'primary';
+  activeSlot = kit.hold;
   hideHeldModels();
   currentWeaponIdx = selectedPrimaryIdx;
   currentWeapon = WEAPONS[selectedPrimaryIdx];
-  if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
-  ammo = weaponAmmo[selectedPrimaryIdx].ammo;
-  reserve = weaponAmmo[selectedPrimaryIdx].reserve;
+  const model = kit.hold === 'melee' ? meleeModels[selectedMeleeIdx] : weaponModels[selectedPrimaryIdx];
+  if (model) model.visible = true;
+  ammo = reserve = kit.rounds;
   updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector(); updateAbilityHUD();
 }
-
-function applyObbyKit() {
-  const pistolIdx = WEAPONS.findIndex(w => w.id === 'pistol');
-  const obbyMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === 'lightsabre');
-  const fragIdx = SUPPORT_ITEMS.findIndex(s => s.id === 'frag');
-  selectedPrimaryIdx = pistolIdx >= 0 ? pistolIdx : 0;
-  selectedSecondaryIdx = pistolIdx >= 0 ? pistolIdx : 1;
-  selectedMeleeIdx = obbyMeleeIdx >= 0 ? obbyMeleeIdx : 0;
-  selectedSupportIdx = fragIdx >= 0 ? fragIdx : 0;
-  weaponAmmo[selectedPrimaryIdx] = { ammo: 0, reserve: 0 };
-  weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  supportUses[selectedSupportIdx] = 0;
-  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
-  activeSlot = 'melee';
-  hideHeldModels();
-  currentWeaponIdx = selectedPrimaryIdx;
-  currentWeapon = WEAPONS[selectedPrimaryIdx];
-  if (meleeModels[selectedMeleeIdx]) meleeModels[selectedMeleeIdx].visible = true;
-  ammo = 0;
-  reserve = 0;
-  updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector(); updateAbilityHUD();
-}
+function applyM4TowerKit() { holdFixedKit('m4_tower'); }
+function applyObbyKit() { holdFixedKit('obby_doublejump'); }
 
 function adminHpSetting() { try { return currentUser?.isAdmin && adminSettings.hp > 0 ? adminSettings.hp : 0; } catch (e) { return 0; } }   // (the admin panel's health slider; 0 = off)
 function matchMaxHp() {
@@ -48475,12 +48424,11 @@ function equipActiveSlot() {
   const _kitHeld = _kit ? rngApplyKit(_kit) : true;   // 🎲 the kit decides what is in your hands (false: nothing)
   // ⏱️ Equip time: only a CHANGE of item costs any (pressing the key for what is already in your hand costs nothing), and
   // quick melee and the dice take no time of their own.
-  const _eqSlot = activeSlot;
-  const _eqItem = _eqSlot === 'primary' ? WEAPONS[selectedPrimaryIdx] : _eqSlot === 'secondary' ? WEAPONS[selectedSecondaryIdx]
-                : _eqSlot === 'melee' ? MELEE_ITEMS[selectedMeleeIdx] : SUPPORT_ITEMS[selectedSupportIdx];
-  const _eqKey = _eqSlot === 'primary' ? 'w' + selectedPrimaryIdx : _eqSlot === 'secondary' ? 'w' + selectedSecondaryIdx
-               : _eqSlot === 'melee' ? 'm' + selectedMeleeIdx : 's' + selectedSupportIdx;
-  const _eqMs = (_eqKey !== _heldEquipKey && !_equipInstant && gameStarted && _eqItem) ? equipMsFor(_eqItem, _eqSlot) : 0;
+  const _eqMelee = activeSlot === 'melee', _eqGun = activeSlot === 'primary' || activeSlot === 'secondary';
+  const _eqIdx = activeSlot === 'primary' ? selectedPrimaryIdx : _eqGun ? selectedSecondaryIdx : _eqMelee ? selectedMeleeIdx : selectedSupportIdx;
+  const _eqItem = (_eqGun ? WEAPONS : _eqMelee ? MELEE_ITEMS : SUPPORT_ITEMS)[_eqIdx];
+  const _eqKey = (_eqGun ? 'w' : _eqMelee ? 'm' : 's') + _eqIdx;
+  const _eqMs = (_eqKey !== _heldEquipKey && !_equipInstant && gameStarted && _eqItem) ? equipMsFor(_eqItem, activeSlot) : 0;
   _heldEquipKey = _eqKey;
   equipReadyAt = performance.now() + _eqMs; _equipDur = _eqMs;
   if (!_kitHeld) { equipReadyAt = Infinity; _equipDur = 0; }   // empty hands cannot shoot, swing or throw anything
@@ -48504,32 +48452,17 @@ function equipActiveSlot() {
 
   if (!_kitHeld) {
     // nothing in the hands: every model is already hidden
-  } else if (activeSlot === 'primary') {
-    currentWeaponIdx = selectedPrimaryIdx;
-    currentWeapon = applyUpgrades(WEAPONS[selectedPrimaryIdx]);
-    weaponModels[selectedPrimaryIdx].visible = true;
-    startEquipAnim(selectedPrimaryIdx, _eqMs);
-    ammo = weaponAmmo[selectedPrimaryIdx].ammo;
-    reserve = weaponAmmo[selectedPrimaryIdx].reserve;
-  } else if (activeSlot === 'secondary') {
-    currentWeaponIdx = selectedSecondaryIdx;
-    currentWeapon = applyUpgrades(WEAPONS[selectedSecondaryIdx]);
-    weaponModels[selectedSecondaryIdx].visible = true;
-    startEquipAnim(selectedSecondaryIdx, _eqMs);
-    ammo = weaponAmmo[selectedSecondaryIdx].ammo;
-    reserve = weaponAmmo[selectedSecondaryIdx].reserve;
-  } else if (activeSlot === 'melee') {
-    if (selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
-      meleeModels[selectedMeleeIdx].visible = !spearSpent(MELEE_ITEMS[selectedMeleeIdx]);   // a thrown-out spear is not in your hands
-      ensureHeldWrap(meleeModels[selectedMeleeIdx]);
-      startMeleeEquipAnim(selectedMeleeIdx, _eqMs);
-    }
-  } else if (activeSlot === 'support') {
-    if (selectedSupportIdx !== null && selectedSupportIdx >= 0) {
-      supportModels[selectedSupportIdx].visible = true;
-      ensureHeldWrap(supportModels[selectedSupportIdx]);
-      startSupportEquipAnim(selectedSupportIdx, _eqMs);
-    }
+  } else if (_eqGun) {
+    currentWeaponIdx = _eqIdx;
+    currentWeapon = applyUpgrades(_eqItem);
+    weaponModels[_eqIdx].visible = true;
+    startEquipAnim(_eqIdx, _eqMs);
+    ({ ammo, reserve } = weaponAmmo[_eqIdx]);
+  } else if (_eqItem) {
+    const model = (_eqMelee ? meleeModels : supportModels)[_eqIdx];
+    model.visible = !(_eqMelee && spearSpent(_eqItem));       // a thrown-out spear is not in your hands
+    ensureHeldWrap(model);
+    (_eqMelee ? startMeleeEquipAnim : startSupportEquipAnim)(_eqIdx, _eqMs);
   }
   if (_eqMs && !_equip?.sfx) playSoundEvent('draw', { volume: 0.6, minGap: 60 });   // (a skin with an entrance brings its own sound)
   syncHeldAmmoModelForIndex(currentWeaponIdx);
@@ -53004,33 +52937,43 @@ function updateTaserWire() {
     spawnHitParticle(targetPos);
   }
 }
+// The magazine is empty: the next one goes in, or the gun clicks.
+function reloadOrClick(pool, weapon) {
+  if (pool.reserve > 0 && !weapon.noReload) startReload(); else dryFire();
+}
+// ...and a moment after the last round without being asked, if the player wants that.
+function autoReloadSoon(pool, weapon) {
+  if (!GAMEPLAY_SETTINGS.autoReload || pool.ammo > 0 || pool.reserve <= 0 || weapon.noReload) return;
+  setTimeout(() => {
+    const latest = weaponAmmo[currentWeaponIdx];
+    if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
+  }, 120);
+}
+// A charged shot let go (railgun, crossbow): one round out of the gun, and the time it went; 0 if it cannot fire now.
+function spendChargedRound() {
+  if (!gameStarted || isDead || activeSlot !== 'primary' || equippedAbility(currentWeapon)?.type !== 'charge') return 0;
+  const pool = weaponAmmo[currentWeaponIdx], now = Date.now();
+  if (pool.ammo <= 0) { reloadOrClick(pool, currentWeapon); return 0; }
+  if (reloading || now - lastShot < currentWeapon.fireRate) return 0;
+  lastShot = now;
+  ammo = --pool.ammo;
+  syncHeldAmmoModelForIndex(currentWeaponIdx);
+  updateAmmoHUD();
+  autoReloadSoon(pool, currentWeapon);
+  return now;
+}
 // ⚡ Railgun release: fires an instant beam, damage scaling continuously from
 // chargeDamage.min (tap) to chargeDamage.max (held chargeDamage.maxChargeMs or
 // longer). A headshot still instakills (INSTAKILL_HS_WEAPONS) — damageOverride
 // otherwise bypasses emitHit's own headshot math entirely, so that has to be
 // applied here explicitly.
 function fireRailgunCharge() {
-  if (!gameStarted || isDead) return;
-  if (activeSlot !== 'primary' || currentWeapon.id !== 'railgun') return;
-  if (equippedAbility(currentWeapon)?.type !== 'charge') return;
-  const pool = weaponAmmo[currentWeaponIdx];
-  if (pool.ammo <= 0) { if (pool.reserve > 0 && !currentWeapon.noReload) startReload(); else dryFire(); return; }
-  if (reloading) return;
-  const now = Date.now();
-  if (now - lastShot < currentWeapon.fireRate) return;
-  lastShot = now;
+  if (currentWeapon.id !== 'railgun') return;
+  const now = spendChargedRound();
+  if (!now) return;
   const spec = currentWeapon.chargeDamage || { min: 100, max: 299, maxChargeMs: 1500 };
   const t = Math.min(1, (now - crossbowChargeStart) / spec.maxChargeMs);
   const chargeDmg = Math.round(spec.min + (spec.max - spec.min) * t);
-  pool.ammo--; ammo = pool.ammo;
-  syncHeldAmmoModelForIndex(currentWeaponIdx);
-  updateAmmoHUD();
-  if (GAMEPLAY_SETTINGS.autoReload && pool.ammo <= 0 && pool.reserve > 0 && !currentWeapon.noReload) {
-    setTimeout(() => {
-      const latest = weaponAmmo[currentWeaponIdx];
-      if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
-    }, 120);
-  }
   const model = weaponModels[currentWeaponIdx];
   const crimson = _modelSkinLook.railgun?.beam === 'crimson';
   triggerMuzzleBlast(model, { duration: 120 + t * 80, scale: 1.4 + t * 1.6, weapon: currentWeapon, color:crimson?0xff2646:undefined });
@@ -53105,36 +53048,19 @@ function doBallLightning(w, ab) {
 function doBladeCharge(ab) {
   const dist = ab.distance || 8;
   const fwd = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y)).normalize();
-  // Nearest opponent roughly ahead, within charge reach.
-  let best = null, bestPid = null, bestD = Infinity;
-  const consider = (x, z, pid, ref) => {
-    const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz) || 0.001;
-    if (d > dist + 2) return;
-    if ((dx / d) * fwd.x + (dz / d) * fwd.z < 0.45) return; // must be in front (~63° cone)
-    if (d < bestD) { bestD = d; best = ref; bestPid = pid; }
-  };
-  for (const bot of gameBots) if (!bot.dead && bot.team !== 'ally') consider(bot.x, bot.z, bot.id, bot);
-  const myTeam = players[myId] && players[myId].team;
-  for (const id in players) { const p = players[id]; if (id !== myId && !p.isBot && !p.dead && !(myTeam && p.team === myTeam)) consider(p.x, p.z, id, p); }
+  const foe = foesInReach(dist + 2, { fwd, arc: 0.45 })[0];                 // the nearest one ahead
 
   // Lunge: stop just short of the target, else charge the full distance.
-  const moveDist = best ? Math.max(0, Math.min(dist, bestD - 1.1)) : dist;
+  const moveDist = foe ? Math.max(0, Math.min(dist, foe.d - 1.1)) : dist;
   moveWithWalls(fwd, moveDist);
   if (isOutOfBoundsXZ(camera.position.x, camera.position.z)) { killLocalOutOfBounds(); return; }
   resolveWallCollisions();
   flashScreen('rgba(200,60,60,0.16)', 200);
   playSoundEvent('melee_blade', { volume: 1.0 });
 
-  // Blade contact → damage.
-  if (best) {
-    const dx = best.x - camera.position.x, dz = best.z - camera.position.z;
-    if (Math.hypot(dx, dz) < 2.6) {
-      const mesh = remoteMeshes[bestPid];
-      const hp = new THREE.Vector3(best.x, (mesh ? mesh.position.y : best.y || 0) + 1, best.z);
-      emitHit(bestPid, `blade_${myId}_${Date.now()}`, 'lancer_blade', hp);
-      spawnHitParticle(hp);
-      showAnnouncement('⚔️ SKEWERED', '', '#ff7755', 700);
-    }
+  if (foe && Math.hypot(foe.mesh.position.x - camera.position.x, foe.mesh.position.z - camera.position.z) < 2.6) {
+    strikeFoe(foe, `blade_${myId}_${Date.now()}`, 'lancer_blade', ab.bladeDamage || 50);
+    showAnnouncement('⚔️ SKEWERED', '', '#ff7755', 700);
   }
 }
 
@@ -53174,48 +53100,22 @@ function doThrowBomb(w, ab) {
     { isPaintBomb: true, paintRadius: ab.radius || 4, paintColor: color });
 }
 
+const CROSSBOW_TIERS = [{ from: 1200, id: '_ab', speed: 2.5, name: 'FULL CHARGE!' }, { from: 400, id: '_c1', speed: 1.6, name: 'MEDIUM CHARGE' }, { from: -Infinity, id: '', speed: 1, name: 'TAP' }];
 function fireCrossbowCharge() {
-  if (!gameStarted || isDead) return;
-  if (activeSlot !== 'primary') return;
-  if (equippedAbility(currentWeapon)?.type !== 'charge') return;
-  const pool = weaponAmmo[currentWeaponIdx];
-  if (pool.ammo <= 0) { if (pool.reserve > 0 && !currentWeapon.noReload) startReload(); return; }
-  if (reloading) return;
-  const chargeMs = Math.min(Date.now() - crossbowChargeStart, 2000);
-  // Tier: tap (<400ms) = base, medium (400-1200ms) = c1, full (>=1200ms) = ab
-  let weaponId = currentWeapon.id;
-  if (chargeMs >= 1200) weaponId = currentWeapon.id + '_ab';
-  else if (chargeMs >= 400) weaponId = currentWeapon.id + '_c1';
-
-  const now = Date.now();
-  if (now - lastShot < currentWeapon.fireRate) return;
-  lastShot = now;
-  pool.ammo--; ammo = pool.ammo; updateAmmoHUD();
-  if (GAMEPLAY_SETTINGS.autoReload && pool.ammo <= 0 && pool.reserve > 0 && !currentWeapon.noReload) {
-    setTimeout(() => {
-      const latest = weaponAmmo[currentWeaponIdx];
-      if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
-    }, 120);
-  }
-
+  const now = spendChargedRound();
+  if (!now) return;
+  const chargeMs = Math.min(now - crossbowChargeStart, 2000);
+  const tier = CROSSBOW_TIERS.find(x => chargeMs >= x.from), weaponId = currentWeapon.id + tier.id;
   const model = weaponModels[currentWeaponIdx];
   triggerMuzzleBlast(model, { weapon: currentWeapon });
   kickWeaponVisual(currentWeapon, 1 + chargeMs / 900);
-
-  const muzzleWorld = new THREE.Vector3();
-  model._flash.getWorldPosition(muzzleWorld);
+  const muzzleWorld = model._flash.getWorldPosition(new THREE.Vector3());
   const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
   aimFromMuzzle(muzzleWorld, d);
-
   socket.emit('shoot', { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z, dx: d.x, dy: d.y, dz: d.z, weapon: weaponId });
   playWeaponSound(weaponId, { baseWeapon: currentWeapon, volume: 1 + chargeMs / 3500 });
-  // Speed also scales with charge
-  const speedScale = chargeMs >= 1200 ? 2.5 : chargeMs >= 400 ? 1.6 : 1.0;
-  spawnLocalBullet(muzzleWorld, d, `cb_${myId}_${now}`, true, currentWeapon.bulletSpeed * speedScale, currentWeapon.bulletColor, currentWeapon.bulletSize * (1 + chargeMs / 2000 * 0.6), weaponId);
-
-  // Flash charge tier
-  const tierName = chargeMs >= 1200 ? 'FULL CHARGE!' : chargeMs >= 400 ? 'MEDIUM CHARGE' : 'TAP';
-  flashAbilityName(tierName);
+  spawnLocalBullet(muzzleWorld, d, `cb_${myId}_${now}`, true, currentWeapon.bulletSpeed * tier.speed, currentWeapon.bulletColor, currentWeapon.bulletSize * (1 + chargeMs / 2000 * 0.6), weaponId);
+  flashAbilityName(tier.name);
   crossbowChargeStart = 0;
 }
 
@@ -53686,7 +53586,7 @@ function tryShoot() {
   }
   const pool = weaponAmmo[currentWeaponIdx];
   const adminInfAmmo = (adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol') || !!currentWeapon.endless;   // (an endless gun spends nothing)
-  if (pool.ammo <= 0 && !adminInfAmmo) { if (pool.reserve > 0 && !wStats.noReload) startReload(); else dryFire(); return; }
+  if (pool.ammo <= 0 && !adminInfAmmo) { reloadOrClick(pool, wStats); return; }
   if (wStats.drawMs && !forcedShot && !_bowShot?.loose) { startBowDraw(wStats.drawMs, shooting && !!currentWeapon.holdDraw); return; }   // 🏹 pull first; the draw calls back to loose
   const preShotAmmo = pool.ammo;
 
@@ -53732,12 +53632,7 @@ function tryShoot() {
   ammo = pool.ammo;
   syncHeldAmmoModelForIndex(currentWeaponIdx);
   updateAmmoHUD();
-  if (GAMEPLAY_SETTINGS.autoReload && pool.ammo <= 0 && pool.reserve > 0 && !wStats.noReload) {
-    setTimeout(() => {
-      const latest = weaponAmmo[currentWeaponIdx];
-      if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
-    }, 120);
-  }
+  autoReloadSoon(pool, wStats);
   expireSpawnShield(); // firing breaks the spawn shield
   try { afterPlayerShot(currentWeapon.id, now); } catch (e) { console.warn('[shot fx]', e); }   // flame jet, water spray
   // the revolver shotgun's kick throws the shooter back from where they aim: a weaker Air Blast, once a pull
@@ -80013,8 +79908,8 @@ function showLoadoutScreen(mode) {
   // King of the Hill has lives and its own respawns: READY here must never bring anyone back
   if (mode === 'death' && match?.type === 'br' && !match.over) return;
   if (fixedKitModeActive()) {
-    applyM4TowerKit();
-    showAnnouncement('FIXED KIT', 'M4 Tower locks M4A1 + grenades', '#ffcc88', 1200);
+    holdFixedKit();
+    if (m4TowerModeActive()) showAnnouncement('FIXED KIT', 'M4 Tower locks M4A1 + grenades', '#ffcc88', 1200);
     requestPointerLockSafe();
     return;
   }

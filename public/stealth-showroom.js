@@ -58,7 +58,7 @@
       const run=++ticket;let tries=0;
       const ready=()=>{
         if(run!==ticket||selectedModeConfig!==GAME_MODE_CONFIGS.range)return;
-        if(match?.roundActive&&!countdownActive){activeSlot=WEAPONS[idx].slot||'primary';switchWeapon(idx);return;}
+        if(match?.roundActive&&!countdownActive){activeSlot=WEAPONS[idx].slot||'primary';equipActiveSlot();return;}
         if(++tries<60)setTimeout(ready,200);
       };ready();
     };
