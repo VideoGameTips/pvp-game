@@ -9,6 +9,10 @@
 #down-card img { height: 30px; max-width: 90px; object-fit: contain; filter: brightness(0) invert(1); }
 #death-msg { margin: 8px 0 0; font-size: 17px; color: #cdd6e4; font-variant-numeric: tabular-nums; }
 #death-msg:empty { display: none; }
+#down-change { margin-top: 12px; min-height: 48px; padding: 8px 22px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff; font-family: inherit; font-size: 17px; font-weight: 700; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+#down-change[hidden] { display: none; }
+#down-change kbd { margin-left: 6px; padding: 1px 7px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 5px; font: inherit; font-size: 14px; }
+.touch-ui #down-change kbd { display: none; }
 @keyframes downCard { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
 @media (max-height: 440px) { #down-card { top: 16%; padding: 8px 18px; } #down-card span, #death-msg { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #down-card { animation: none; } }

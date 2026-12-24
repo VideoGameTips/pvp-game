@@ -55,7 +55,6 @@
   // The mode itself with a few numbers changed. `of` says which mode it is (currentModeId), so everything that asks gets an answer.
   function config() {
     const base = GAME_MODE_CONFIGS[QUICK.mode], cfg = { ...base, of: QUICK.mode, quick: true };
-    if (['race', 'ffa'].includes(base.type)) cfg.autoRespawn = true;                 // back in the fight by yourself; L changes the weapons
     if (isNew()) { const { matches, difficulty, ...numbers } = STARTER; Object.assign(cfg, numbers, { starter: true }); }
     return cfg;
   }

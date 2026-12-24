@@ -7,7 +7,8 @@
 //   tick(dt)             every frame of the match
 //   timeUp()             the match clock ran out
 //   bar()                the words at the top: [left, middle, right, colour of the middle]
-//   back()               after your own death: { ms, place, shield, refit } back by itself | { pick: ms } the loadout first |
+//   back()               after your own death: { ms, place, shield, refit } back by itself (change: true, with a button to swap your gear first) |
+//                        { pick: ms } the loadout first |
 //                        { nextRound } wait and watch | { watch: ms } out for good | { text } the match is ending
 //   botBack(bot)         false: a fallen bot stays down until the mode says otherwise
 //   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you
@@ -114,6 +115,16 @@ function afterMyDeath(killerId, weaponId) {
   else if (way.watch) then(way.watch, () => { stopKillerView(); enterSpectator(); });
   else if (way.nextRound) watchEliminationRound();
 }
+// The card's button, or L: choose something else first. From then on only READY brings you back.
+function changeGearFirst() {
+  if (!isDead || !match || match.over || isLoadoutOpen() || match.tiebreaker || !modeRules().back?.().change) return false;
+  deathsOfMine++;
+  stopKillcam(); stopKillerView(); hideDeathCard();
+  showLoadoutScreen('death');
+  return true;
+}
+// 5v5, 10v10 and free for all: three seconds, then in again with what you had. (Against real players: the page and its clock.)
+const backInThree = () => mpMatch() ? { pick: 2500 } : { ms: 3000, place: () => placePlayerAtTeamSpawn(), shield: 3000, change: true };
 function runAfterReplay(fn) { if (KILLCAM.active) _afterKillcam.push(fn); else fn(); }
 let cameBackAt = -1e9;
 function comeBack({ place, shield = 2000, refit }) {
@@ -211,7 +222,7 @@ MODE_RULES.race = {
   teamMvp: true, liveLoadout: true,
   back: () => match.cfg.autoRespawn
     ? { ms: 1600, place: teamSpawn(28, 40), shield: 1800, refit: () => { if (match.cfg.fixedKit === 'm4_tower') applyM4TowerKit(); } }
-    : { pick: 2500 },
+    : backInThree(),
   start() {
     const { killGoal, timeLimit } = match.cfg;
     if (isRaid()) showAnnouncement('BASE RAID', `Storm the compound · clear ${killGoal} guards`, '#55ffaa', 3200);
@@ -241,7 +252,7 @@ MODE_RULES.race = {
 // ── Everybody for themselves: the most kills when the time is up ────────────────────────────────────────────────────
 MODE_RULES.ffa = {
   liveLoadout: true,
-  back: () => ({ pick: 2500 }),
+  back: backInThree,
   start() { showAnnouncement('MATCH START', `Most kills in ${formatMatchTime(match.cfg.timeLimit)}`, '#ffffff', 2800); },
   kill(id, killer) { if (killer === myId || gameBots.some(b => b.id === killer)) countKill(id, killer); updateMatchHUD(); },
   timeUp() {

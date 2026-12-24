@@ -41,6 +41,9 @@ function showDeathCard(killerId, way) {
     // Grey behind it, but not over somebody else's eyes.
     dim.style.display = stays && !KILLCAM.active && !KILLER_VIEW.active ? 'block' : 'none';
   };
+  const change = document.getElementById('down-change');
+  change.hidden = !way.change;
+  change.innerHTML = T('Change gear') + ' <kbd>L</kbd>';
   card.hidden = false;
   say();
   if (!card.hidden) deathCardClock = setInterval(say, 200);

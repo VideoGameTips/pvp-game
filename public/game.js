@@ -36180,7 +36180,7 @@ function doJump(repeat) {
 }
 document.addEventListener('keydown', e => {
   if (liveLoadoutOpen() || e.target.closest?.('#loadout-screen button, #loadout-screen input, #loadout-screen select')) return;
-  if (e.code === 'KeyL' && !e.repeat && !e.target.closest?.('input,textarea,select,[contenteditable]') && openLiveLoadout()) {
+  if (e.code === 'KeyL' && !e.repeat && !e.target.closest?.('input,textarea,select,[contenteditable]') && (openLiveLoadout() || changeGearFirst())) {
     e.preventDefault();return;
   }
   keys[e.code] = true;
@@ -59353,7 +59353,6 @@ function diceCleanup() {
   const hud = document.getElementById('dice-hud'); if (hud) hud.style.display = 'none';
   document.body.classList.remove('dice-on');
   const bot = gameBots[0]; if (bot) bot.diceHold = false;
-  rngRestore(d);
   countdownActive = false;
 }
 // G rolls (in this mode only; E is the ability key, and G stays its old alias everywhere else). Captured, so nothing
@@ -65613,8 +65612,9 @@ function discardLiveLoadout() {
   liveLoadoutDraft=null;
   document.getElementById('loadout-screen').style.display='none';
 }
-// ── After a death in a respawn mode (#20) ─────────────────────────────────────
-// The loadout still opens, but READY counts down and respawns you with the kit you had, so a
+// ── After a death in a match against real players (#20) ───────────────────────
+// (Against bots you are back after three seconds: backInThree, mode-rules.js.)
+// The loadout opens, but READY counts down and respawns you with the kit you had, so a
 // death costs a few seconds instead of a full-screen menu and a tap. Touching the screen at all
 // (to pick something else) stops the countdown and it's the old manual READY again.
 const AUTO_RESPAWN_SECS = 8; // long enough to read the loadout and decide to change it (#20)
@@ -67372,6 +67372,7 @@ for (const id of ['name-input', 'pass-input']) {
     e.preventDefault();
     document.getElementById('play-btn').click();
   });
+bindTap(document.getElementById('down-change'), changeGearFirst);
 }
 // click + touchstart. Mid-match the document touchstart handler preventDefault()s every
 // touch, which swallows the synthesized click — an onclick-only button is dead on phones.
