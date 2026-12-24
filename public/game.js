@@ -15344,11 +15344,8 @@ function buildChainGun() {
   });
   gpBox(g, steel, 0.072, 0.011, 0.015, 0, 0.009, 0.190);
   gpBox(g, bright, 0.006, 0.015, 0.006, 0, -0.009, 0.182, 0.2);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 7), gpGlow(0xffbb55));
   addBeltAndCover(g, { topY: 0.047, trayZ: 0.055, coverW: 0.060, coverLen: 0.100, beltZ: 0.095, drop: 0.140, side: 1 });
-  flash.visible = false; flash.position.set(0, 0.006, -0.290); g.add(flash);
-  g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return gpDone(g, { muzzle: [0.006, -0.290], kick: 0.008, flash: gpFlashBall(0xffbb55, 0.028) });
 }
 
 function buildBoomstick() {
@@ -16669,10 +16666,9 @@ function buildNebulaMortar() {
   gpTrigger(g, shell, bright, -0.036, 0.072, { r: 0.021, w: 0.006 });
   gpBox(g, shell, 0.040, 0.048, 0.080, 0, 0.008, 0.198);
   gpBox(g, inner, 0.042, 0.050, 0.012, 0, 0.008, 0.242, 0.08);
-  const flash = gpBall(g, gpGlow(0xd0a8ff), 0.038, 0, 0.010, -0.184, 8, 7); flash.visible = false;
-  g._flash = flash; g._kickZ = 0.030; g._greebled = true; g._handDetailed = true;
+  gpDone(g, { muzzle: [0.010, -0.184], kick: 0.030, flash: gpFlashBall(0xd0a8ff, 0.038) });
   g._parts.main._chambers = 3;   // indexes one chamber a shot
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildPrismEngine() {
@@ -16874,11 +16870,10 @@ function buildAK20Default() {
   plate(tan, 0.034, [[1944, 306], [1994, 306], [1990, 502], [1944, 468]]);
   plate(slate, 0.044, [[2000, 212], [2022, 202], [2066, 206], [2076, 232], [2062, 540], [2006, 546], [1996, 520]]);
   for (let i = 0; i < 7; i++) block(ink, 0.034, 2062, 238 + i * 42, 2080, 262 + i * 42);
-  const flash = makeMuzzleFlash(); flash.position.set(0, Y(306), Z(28) - 0.008); g.add(flash);
-  g._flash = flash; g._kickZ = 0.015;
-  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // the sheet is the whole design: no auto plates or receiver hardware,
+  gpDone(g, { muzzle: [Y(306), Z(28) - 0.008], kick: 0.015 });
+  g._blended = g._precisionFinish = true;   // the sheet is the whole design: no auto plates or receiver hardware,
   g._hasDefaultAimer = true;                                                            // and its own optic instead of bolted-on iron sights
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildAK20(stockDetail = false) {
@@ -17107,11 +17102,7 @@ function _skGrip(g, mat, dy = 0) {
   ], 0.034, 0);
   gpBox(g, GUN_MATS.bright(), 0.006, 0.014, 0.006, 0, -0.026 + dy, 0.020, 0.22);
 }
-function _skFinish(g, fz, fy, kick) {
-  const flash = makeMuzzleFlash(); flash.position.set(0, fy, fz); g.add(flash);
-  g._flash = flash; g._kickZ = kick; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
-}
+function _skFinish(g, fz, fy, kick) { return gpDone(g, { muzzle: [fy, fz], kick }); }
 
 function buildMoneyGun() {
   // 💵 Red, with a gold dollar sign down each side, a clear hopper of bills on top and two rubber wheels at the front.
@@ -17215,11 +17206,7 @@ function _milRecoil(g, part, travel) {                                // `part` 
   };
   g._calm = () => { kick = 0; part.position.z = rest; };
 }
-function _milFinish(g, muzzleY, muzzleZ, kick) {
-  const flash = makeMuzzleFlash(); flash.position.set(0, muzzleY, muzzleZ); g.add(flash);
-  g._flash = flash; g._kickZ = kick; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
-}
+function _milFinish(g, muzzleY, muzzleZ, kick) { return gpDone(g, { muzzle: [muzzleY, muzzleZ], kick }); }
 function _milTrigger(g, M, y, z) {                                   // trigger guard and trigger
   gpRing(g, M.steel, 0.021, 0.0038, [6, 12, Math.PI * 1.1], 0, y, z, 0, Math.PI / 2, -0.45);
   gpBox(g, M.bright, 0.005, 0.017, 0.006, 0, y + 0.010, z, 0.22);
@@ -18547,7 +18534,7 @@ function buildRedlineMinigun() {
   const inside = gpMesh(g, new THREE.BoxGeometry(0.002, 0.044, 0.068), gpGlow(0xff2a2a, 0), 0.0392, 0.004, 0.047);
   const ARC = 6, arcs = [];
   for (let i = 0; i < 5; i++) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC * 3), 3)); const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: i % 2 ? 0xffffff : 0xff4a4a, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending })); ln.frustumCulled = false; ln.userData.eqFx = true; ln.visible = false; g.add(ln); arcs.push({ ln, next: 0 }); }
-  const flash = gpBall(g, gpGlow(0xff5a40), 0.026, 0, 0.004, -0.352, 8, 7); flash.visible = false;
+  gpDone(g, { muzzle: [0.004, -0.352], kick: 0.006, flash: gpFlashBall(0xff5a40, 0.026) });
   const R0 = 0.0400, R1 = 0.0740;
   let open = 0, spin = 0, kick = 0, was = false, ringK = 0, shots = 0, lastShot = -9, over = 0, powerHold = 1;
   g._onFire = () => { const t = performance.now() / 1000; if (t - lastShot > 0.7) shots = 0; lastShot = t; shots++; kick = 1; };
@@ -18599,8 +18586,7 @@ function buildRedlineMinigun() {
     });
   };
   g._calm = () => { kick = 0; open = 0; ringK = 0; shots = 0; over = 0; rings.forEach(r => r.visible = false); arcs.forEach(a => a.ln.visible = false); circuitM.opacity = 0; };
-  g._flash = flash; g._kickZ = 0.006; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 // 🌑 Moon Mine -> Eclipse Engine. A cratered moon in six plates over a red core. As the fuse burns down three legs unfold, the plates slide apart, two rings open and turn,
@@ -22197,11 +22183,7 @@ function buildDonutClassicGun(kind = 'rifle', flavor = 'strawberry') {
   ring.userData.donutMain = true;
   g.add(ring);
   _addDonutOrbit(g, cfg.orbit[0], cfg.orbit[1]);
-  const flash = makeMuzzleFlash(); flash.position.set(0, by + bh * 0.03, cfg.flash); g.add(flash);
-  g._flash = flash; g._kickZ = kind === 'launcher' ? 0.030 : 0.016;
-  g._greebled = true; g._handDetailed = true;
-  g.position.set(0.065, -0.1, -0.36);
-  return g;
+  return gpDone(g, { muzzle: [by + bh * 0.03, cfg.flash], kick: kind === 'launcher' ? 0.030 : 0.016, held: [0.065, -0.1, -0.36] });
 }
 function buildDonutAK20() { return buildDonutClassicGun('rifle', 'blueberry'); }
 function buildDonutRPG() {
