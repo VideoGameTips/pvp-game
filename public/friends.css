@@ -5,6 +5,8 @@
 .fr-code small { color: var(--w-dim); font-size: 16px; font-weight: 700; }
 .fr-code b { font-size: 44px; line-height: 1.1; font-weight: 900; letter-spacing: .12em; }
 .fr-people { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.fr-people.many { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+.fr-people.many li:has(small) { grid-column: 1 / -1; }
 .fr-people li { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 6px 0 14px; border-radius: var(--w-r); background: var(--w-raise); }
 .fr-people b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
 .fr-people small { flex: none; padding: 2px 9px; border-radius: 99px; background: var(--w-line); font-size: 13px; font-weight: 700; }
@@ -16,6 +18,7 @@
 .fr-plays .mode-card:disabled { cursor: default; opacity: .6; }
 .fr-plays .mode-card[aria-pressed="true"] { border-color: var(--w-accent); box-shadow: inset 0 0 0 1px var(--w-accent); opacity: 1; }
 .fr-wait { flex: 1; align-self: center; margin: 0; color: var(--w-gold); font-size: 17px; font-weight: 800; }
+#friends-panel .win-foot { position: sticky; bottom: -20px; z-index: 2; margin: 10px -20px -20px; padding: 12px 20px 20px; border-top: 1px solid var(--w-line); background: var(--w-bg); }
 #friends-chip { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 130; transform: translateX(-50%); min-height: 48px; border-color: var(--w-accent); background: var(--w-bg); }
 @media (max-width: 700px) {
   .fr { grid-template-columns: minmax(0, 1fr); }
@@ -23,5 +26,8 @@
   #friends-panel .win-foot .btn { flex: 1 1 40%; padding: 6px 10px; }
   #friends-panel .win-foot :is(.btn.main, .fr-wait) { flex: 1 1 100%; }
 }
-@media (max-height: 480px) { .fr-code b { font-size: 32px; } .fr-code { margin-bottom: 6px; } }
+@media (max-height: 480px) {
+  .fr-code b { font-size: 32px; } .fr-code { margin-bottom: 6px; }
+  #friends-panel .win-foot { padding: 8px 20px 10px; margin-top: 4px; } #friends-panel .win-foot .btn { min-height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { .fr-people .fr-empty { animation: none; } }

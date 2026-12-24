@@ -33,7 +33,7 @@
   const WHY = { gone: 'This room is gone. Open a new one', full: 'This room is full', out: 'The host sent you away', often: 'Too many tries. Wait a few minutes',
     few: 'Wait until a friend is here', many: 'Too many people for this one', host: 'Only the host can do that', soon: 'It is only just beginning', line: 'No connection. Try again' };
   const NEWS = { came: '{name} is here', went: '{name} left', cut: '{name} lost the connection', out: '{name} was sent away', host: '{gone} left. {name} is the host now' };
-  let room = null, says = '';                           // what the server said last (null: in no room), and the line under it
+  let room = null, says = '', saidAt = -1e9;            // what the server said last (null: in no room), and the line under it
   const hosting = () => room?.host === myId, visible = el => !!el && getComputedStyle(el).display !== 'none', open = () => visible($(PANEL));
   // A question to the server, and its answer: { ok, … } or { why }.
   const ask = (name, data = {}) => new Promise(done => { const late = setTimeout(done, 7000, { why: 'line' }); socket.emit(name, data, r => { clearTimeout(late); done(r || {}); }); });
@@ -58,7 +58,7 @@
   }
 
   // ── In and out ──
-  function say(words, vars) { says = words ? T(words, vars) : ''; const line = $('fr-say'); if (line) line.textContent = says; }
+  function say(words, vars) { says = words ? T(words, vars) : ''; saidAt = performance.now(); const line = $('fr-say'); if (line) line.textContent = says; }
   const sayWhy = why => say(WHY[why] || WHY.line);
   async function make() {
     const r = await ask('roomMake', { play: ORDER[0] });
@@ -117,7 +117,7 @@
       <section><div class="fr-code"><small>ROOM</small><b data-no-i18n>${room.code}</b></div>
         <button type="button" class="btn ${alone ? 'main' : ''} wide" data-do="send">${icon('link')}<span>${share ? 'SEND THE LINK' : 'COPY THE LINK'}</span></button>
         <p class="win-note">Whoever opens the link is in. Nobody has to sign up.</p>
-        <ul class="fr-people">${room.people.map(person).join('')}${alone ? '<li class="fr-empty">Waiting for friends…</li>' : ''}</ul></section>
+        <ul class="fr-people${room.people.length > 4 ? ' many' : ''}">${room.people.map(person).join('')}${alone ? '<li class="fr-empty">Waiting for friends…</li>' : ''}</ul></section>
       <section><h3>WHAT DO YOU PLAY?</h3><div class="fr-plays">${ORDER.map(card).join('')}</div></section></div>
       <p class="win-say" id="fr-say" data-no-i18n></p>
       <footer class="win-foot">${alone ? `<button type="button" class="btn" data-do="wait">${icon('robot')}<span>Play a match while you wait</span></button>`
@@ -130,15 +130,16 @@
     UI.on(el, 'out', id => socket.emit('roomOut', { id }));
     chip();
   }
-  // In a room, but the window is closed: one button leads back to it. (Not in a match.)
+  // In a room, but the window is closed: a button leads back to it, and says for a moment who came or went. (In the lobby the one that is there already.)
   function chip() {
-    let el = $('friends-chip');
+    let el = $('friends-chip'); const hall = $('lobby-friends-btn')?.querySelector('span'), here = room ? `${T('ROOM')} ${room.code} · ${room.people.length}` : '';
     if (!el) {
       el = document.createElement('button'); el.id = 'friends-chip'; el.type = 'button'; el.className = 'hud-btn'; el.hidden = true;
       document.body.append(el); bindTap(el, draw);
     }
-    el.hidden = !room || open() || !visible($('mode-screen')) && !inLobby;
-    if (!el.hidden) el.innerHTML = `${icon('team')}<span>${T('ROOM')} <b data-no-i18n>${room.code}</b> · ${room.people.length}</span>`;
+    el.hidden = !room || open() || !visible($('mode-screen'));
+    if (!el.hidden) el.innerHTML = `${icon('team')}<span data-no-i18n>${performance.now() < saidAt + 5000 && says ? escHtml(says) + ' · ' : ''}${here}</span>`;
+    if (hall && hall.textContent !== (here || T('WITH FRIENDS'))) hall.textContent = here || 'WITH FRIENDS';
   }
   setInterval(() => { if (room || $('friends-chip')?.hidden === false) chip(); }, 500);
   document.addEventListener('langchange', () => { if (open()) draw(); });
@@ -232,11 +233,11 @@
   function over() {
     const mine = ofRoom(), b = $('play-again-btn').querySelector('b');
     b.textContent = mine && !hosting() ? 'BACK TO THE ROOM' : 'PLAY AGAIN';
-    if (mine) $('play-again-sub').textContent = hosting() ? PLAYS[match.cfg.friends][0] : 'The host starts the next one';
+    if (match?.cfg.friends) $('play-again-sub').textContent = !mine ? '' : hosting() ? PLAYS[match.cfg.friends][0] : 'The host starts the next one';
   }
   function again() {
-    if (!ofRoom()) return false;
-    if (hosting()) start(); else show();
+    if (!match?.cfg.friends) return false;
+    if (!room) PVP_EASY.play(); else if (hosting()) start(); else show();      // (no room any more: a match against bots)
     return true;
   }
   function show() { if (match || gameStarted || inLobby) teardownMatchWorld(); openModeMenu(); }

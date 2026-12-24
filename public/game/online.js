@@ -111,7 +111,7 @@ function opponentLeft(id) {
   if (id === pvpMatch.hostId && !pvpMatch.isHost) {
     match.roundActive = false;
     match.forfeit = true;
-    if (match.type !== 'elim' && match.type !== 'race') { endMatch(null, 'The host left · no reward this time'); return; }   // FFA and co. have no sides
+    if (match.type !== 'elim' && (match.type !== 'race' || match.cfg.friends)) { endMatch(null, 'The host left · no reward this time'); return; }   // FFA and co. have no sides, and among friends nobody loses by it
     if (relTeam(leaver.team) === 'ally') endMatch('enemy', 'Your host left — your team loses · no reward this time');
     else endMatch('ally', currentModeId() === '1v1' ? 'Your opponent left · no reward this time'
                                                    : 'The host left — you win · no reward this time');
