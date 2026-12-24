@@ -33,18 +33,20 @@
 </style>
 </head>
 <body>
+<script>try { if (parent !== window) window.PVP_SITE_LANG = parent.I18N.lang; } catch (e) {}</script>   <!-- (inside the game: the game's language) -->
+<script src="i18n.js"></script>
 <canvas id="view"></canvas>
 <div id="panel">
-  <h1>🧱 MAP MAKER</h1>
+  <h1>MAP MAKER</h1>
   <input id="name" placeholder="Map name" style="width:100%;margin-bottom:5px;">
   <div class="row"><select id="maps"></select><button id="load" style="flex:0 0 auto;">LOAD</button></div>
   <div class="row"><button id="new">NEW</button><button id="save">SAVE</button><button id="del">DELETE</button></div>
-  <button id="play" style="width:100%;background:#1f3a22;border-color:#4fa35a;margin-bottom:4px;">▶ PLAY / TEST IN GAME</button>
+  <button id="play" style="width:100%;background:#1f3a22;border-color:#4fa35a;margin-bottom:4px;">PLAY / TEST IN GAME</button>
   <button id="mode" style="width:100%;margin-bottom:4px;"></button>
 
   <h2>SHAPE  (keys 1-6)</h2>
   <div id="shapes"></div>
-  <div class="row" style="margin-top:6px;"><button id="rot">⟳ TURN (R)</button><button id="flip">⇅ FLIP (F)</button></div>
+  <div class="row" style="margin-top:6px;"><button id="rot">TURN (R)</button><button id="flip">FLIP (F)</button></div>
 
   <h2>COLOUR  (C)</h2>
   <div id="colors"></div>
@@ -65,11 +67,11 @@
   <textarea id="io" spellcheck="false" placeholder="map data"></textarea>
   <div class="row"><button id="export">COPY</button><button id="import">IMPORT</button></div>
   <div class="small" id="info"></div>
-  <div class="small" style="margin-top:8px;">Maps are saved in this browser. In the game: PLAY / TEST starts a free-for-all against bots on your map.</div>
+  <div class="small" style="margin-top:8px;">Maps are saved in this browser. PLAY / TEST starts a free-for-all against bots on your map.</div>
 </div>
 <div id="status"></div>
 <div id="hint"></div>
-<div id="help">FREE CAM: click to lock · mouse look · WASD fly · Q/E down/up · Shift fast · wheel = speed<br>ARROWS move the block · PgUp/PgDn (or [ ]) block height · Space / click place · hold Space + arrows to paint · Backspace / right-click erase<br>1-6 shape · R turn · F flip · C colour · X erase tool · Ctrl+Z / Ctrl+Y undo / redo · G grid · Tab free cam / orbit view · Esc unlock</div>
+<div id="help"><span>Click to lock the camera · mouse looks · WASD flies · Q / E down, up · Shift faster · wheel: speed</span><br><span>Arrows move the block · [ and ] change the layer · Space or click places · hold Space + arrows to paint · Backspace or right-click erases</span><br><span>1-6 shape · R turn · F flip · C colour · X eraser · Ctrl+Z undo · Ctrl+Y redo · G grid · Tab other view</span></div>
 <script src="three.min.js"></script>
 <script src="voxel-core.js"></script>
 <script src="map-maker.js"></script>

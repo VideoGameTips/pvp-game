@@ -138,8 +138,8 @@ function withMap(id, go) {
 const OLD_MAP_FILES = ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'];      // (needMap in game.js)
 // Their code and their look are fetched the first time somebody opens one.
 const EXTRA_MODES = {
-  backrooms: { name: 'The Backrooms', look: 'backrooms.css', files: ['backrooms-data.js', 'backrooms.js'], page: () => window.PVP_BACKROOMS },
-  underworld: { name: 'Underworld Campaign', look: 'underworld.css', files: ['underworld-data.js', 'underworld.js', 'underworld-adapter.js'], page: () => window.PVP_UNDERWORLD },
+  backrooms: { name: 'The Backrooms', look: 'backrooms.css', files: ['story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'], page: () => window.PVP_BACKROOMS },
+  underworld: { name: 'Underworld Campaign', look: 'underworld.css', files: ['story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'], page: () => window.PVP_UNDERWORLD },
 };
 async function openExtraMode(id) {
   const mode = EXTRA_MODES[id];
