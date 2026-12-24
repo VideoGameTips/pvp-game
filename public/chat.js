@@ -1,7 +1,8 @@
 /* ════════════════════════════════════════════════════════════════════════
    CHARACTER CHAT — the Random FFA "Official Comic Cast" as chat personalities.
-   Self-contained: rule-based bots (no API), semi-pixelized avatars rendered on
-   canvas. Two modes: 1-on-1 chat, and a Group Chat room where the cast argues.
+   Self-contained: semi-pixelized avatars rendered on canvas. The AI on the
+   server makes up what they say; without it they say their own lines (RAW).
+   Two modes: 1-on-1 chat, and a Group Chat room where the cast argues.
    Also lets you "Pick as Teammate" → saved to localStorage, read by game.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function () {
@@ -135,16 +136,12 @@
     return '#' + ((1 << 24) + (r << 16) + (gg << 8) + b).toString(16).slice(1);
   }
 
-  // ── Response engine ────────────────────────────────────────────────────
-  // Fully AI-driven (see getReply / groupAiReply below). The old keyword
-  // rule-engine and canned catchphrase lines were removed — every reply is now
-  // improvised by the AI from the character's personality.
-
   // ── 🤖 AI personality layer ───────────────────────────────────────────────
   // The AI improvises in-character from a personality system prompt (per the
-  // "You are King Chaos…" design). When the server has no API key (503) we show
-  // a plain offline notice instead of canned lines. aiState avoids re-pinging.
-  let aiState = 'unknown'; // 'unknown' | 'on' | 'off'
+  // "You are King Chaos…" design). When it does not answer (no key on the server,
+  // too many messages, a provider that is down) the character says one of its own
+  // lines: a player can do nothing about any of that. Why is for the console.
+  let aiState = 'unknown'; // 'unknown' | 'on' | 'off' (the server has no AI: not asked again)
   // Comic-canon personalities: role + vibe + favorite weapon + fear + friends/
   // rivals + signature quote + running joke, all woven in so the AI improvises
   // with real depth (not one repeated catchphrase).
@@ -187,12 +184,20 @@
     shadow: 'a silent menacing lurker who ACTUALLY knows everything but never explains — you speak only in "..." and short ominous lines that unsettle everyone. You carry just a knife',
     pixelboy: 'a retro-gamer who narrates reality like video-game achievements ("Achievement Unlocked: Stone Breaker"), talking in high scores and "GG" while firing a Pixel Blaster',
   };
-  // Short personality tag shown under the name (replaces the old catchphrase).
-  function blurb(char) {
-    const t = TRAITS[char.id] || '';
-    const first = t.split(/[—,.]/)[0].trim();
-    return first ? first.charAt(0).toUpperCase() + first.slice(1) : char.name;
-  }
+  // What it says under the name: a few words, whole ones (the first words of the text above used to be cut off as "A friendly", "Cool", "A LOUD").
+  const TAGS = {
+    kingchaos: 'The Chaos Emperor', luckylarry: 'Wins by accident', grandmaster: 'Chess genius, always suffering', mirage: 'Fast, cool, sarcastic',
+    bot47: 'Acquires everything', rager: 'Loud, and never at fault', duckguy: 'A duck', combatmedic: 'Tired of healing you',
+    sharpshooter: 'Never misses, and knows it', ladymayhem: "King Chaos's biggest fan", jinx: 'Things break nearby', pandora: 'Presses every button',
+    wildfire: 'Sets things on fire by accident', anarchy: 'Breaks every rule', professional: 'All business', afkguy: 'Mostly asleep',
+    ragebaiter: 'Says no', noskill: 'More bullets, less aim', pyromaniac: 'Loves fire too much', engineer: 'Fixes it, or breaks it',
+    bot604: 'The smartest robot', juicebox: 'The kindest one here', ghost: 'Silent and spooky', nucleardave: 'A reckless daredevil',
+    lorekeeper: 'Writes books about everything', tankturtle: 'Slow, and never stops', casualbob: 'Immune to stress', goat: 'Blames your skill',
+    mrsuspicious: 'Definitely not cheating', thesweat: 'Trains all day', janitor: 'Cleans up after everyone', timekeeper: 'Always on time',
+    wildcard: 'Nobody can predict it', panicpanda: 'Panics at everything', dramaqueen: 'Everything is a tragedy', shadow: 'Knows, and will not tell',
+    pixelboy: 'Talks like an old game',
+  };
+  const blurb = char => TAGS[char.id] || '';
   // 🧠 Pull this character's memory of the last match (written by game.js into
   // localStorage 'pvp_char_memory'). Turns it into a short reminder the AI can
   // bring up: who killed whom with what, and whether they won.
@@ -235,74 +240,57 @@
     while (out.length && out[0].role === 'assistant') out.shift();
     return out;
   }
-  async function aiReply(char, text) {
-    if (aiState === 'off') return null;
+  async function ask(system, messages) {
+    if (aiState === 'off' || !messages.length) return null;
+    try {
+      const res = await fetch((window.SERVER_BASE || '') + '/api/chat', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ system, messages }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reply) { aiState = 'on'; return data.reply; }
+      if (res.status === 503) aiState = 'off';
+      console.info('[chat] no AI answer:', res.status, data.error || 'empty', data.status || '', data.detail || '');
+    } catch (e) { console.info('[chat] no AI answer:', e.message); }
+    return null;
+  }
+  async function askIfThereIsAi() {
+    if (aiState !== 'unknown') return;
+    try { if (!(await (await fetch((window.SERVER_BASE || '') + '/api/chat/status')).json()).ai) aiState = 'off'; } catch (e) {}
+  }
+  function aiReply(char, text) {
     const history = thread
       .filter(m => m.who === 'user' || (m.who === 'bot' && m.char === char))
       .slice(-10)
       .map(m => ({ role: m.who === 'user' ? 'user' : 'assistant', content: m.text }));
     if (!history.length || history[history.length - 1].role !== 'user') history.push({ role: 'user', content: text });
-    const messages = sanitizeMsgs(history);
-    if (!messages.length) return null;
-    try {
-      const res = await fetch((window.SERVER_BASE || '') + '/api/chat', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ system: buildSystemPrompt(char), messages }),
-      });
-      if (res.status === 503) { aiState = 'off'; aiOfflineReason = 'no_key'; return null; }
-      if (!res.ok) { aiOfflineReason = await reasonFromRes(res); return null; }
-      const data = await res.json();
-      if (data && data.reply) { aiState = 'on'; aiOfflineReason = null; return data.reply; }
-      aiOfflineReason = 'empty'; return null;
-    } catch (e) { aiOfflineReason = 'network'; return null; }
-  }
-  // Pure AI. No rule-based fallback — if the AI is unavailable we say WHY.
-  let aiOfflineReason = null;
-  async function reasonFromRes(res) {
-    if (res.status === 429) return 'rate';
-    let d = {}; try { d = await res.json(); } catch (e) {}
-    if (res.status === 502) return 'upstream:' + (d.status || '?') + (d.detail ? ' ' + d.detail : '');
-    return 'http:' + res.status;
-  }
-  function offlineMsg() {
-    const r = aiOfflineReason || 'no_key';
-    if (r === 'no_key') return '⚙️ (AI is offline — add a FREE GROQ_API_KEY env var in Railway (get one at console.groq.com), then reload.)';
-    if (r === 'rate') return '⚙️ (Too many messages — rate limited. Wait a minute.)';
-    if (r === 'network') return '⚙️ (Network error reaching the server.)';
-    if (r === 'empty') return '⚙️ (AI returned an empty reply.)';
-    if (r.startsWith('upstream:')) {
-      const code = r.slice(9).trim();
-      if (code.startsWith('401') || code.startsWith('403')) return '⚙️ (The API key was rejected — it\'s invalid or unauthorized. Check your GROQ_API_KEY.)';
-      if (code.startsWith('400')) return '⚙️ (API 400 — bad request, possibly an invalid model name in CHAT_AI_MODEL.)';
-      if (code.startsWith('429')) return '⚙️ (API rate limit / free quota exhausted — wait a bit.)';
-      if (code.startsWith('5')) return '⚙️ (The AI provider is overloaded — try again shortly.)';
-      return '⚙️ (AI API error ' + code + '.)';
-    }
-    return '⚙️ (AI unavailable: ' + r + ')';
-  }
-  async function getReply(char, text) {
-    const ai = await aiReply(char, text);
-    return ai || offlineMsg();
+    return ask(buildSystemPrompt(char), sanitizeMsgs(history));
   }
   // Group cross-talk reply: same AI, but the character knows it's in the room and
   // reacts to the recent transcript so arguments emerge naturally.
-  async function groupAiReply(char) {
-    if (aiState === 'off') return null;
+  function groupAiReply(char) {
     const others = GROUP_ROOM.filter(id => id !== char.id).map(id => byId[id].name).join(', ');
     const transcript = thread.slice(-8).map(m =>
       m.who === 'user' ? `Player: ${m.text}` : `${m.char.name}: ${m.text}`).join('\n');
-    const messages = [{ role: 'user', content: `Recent group chat:\n${transcript || '(quiet so far)'}\n\nNow YOU (${char.name}) say your next line.` }];
-    try {
-      const res = await fetch((window.SERVER_BASE || '') + '/api/chat', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ system: buildSystemPrompt(char, others), messages }),
-      });
-      if (res.status === 503) { aiState = 'off'; aiOfflineReason = 'no_key'; return null; }
-      if (!res.ok) { aiOfflineReason = await reasonFromRes(res); return null; }
-      const data = await res.json();
-      if (data && data.reply) { aiState = 'on'; aiOfflineReason = null; return data.reply; }
-      aiOfflineReason = 'empty'; return null;
-    } catch (e) { aiOfflineReason = 'network'; return null; }
+    return ask(buildSystemPrompt(char, others), [{ role: 'user', content: `Recent group chat:\n${transcript || '(quiet so far)'}\n\nNow YOU (${char.name}) say your next line.` }]);
+  }
+  // One of the character's own lines: its famous one first, and none twice until all of them have been said.
+  const unsaid = {};
+  function ownLine(char) {
+    if (!unsaid[char.id]) unsaid[char.id] = [...shuffle(char.lines.slice(1)), char.quip];
+    if (!unsaid[char.id].length) unsaid[char.id] = shuffle(char.lines);
+    const line = unsaid[char.id].pop();
+    return window.I18N ? I18N.exact(line) : line;
+  }
+  // Somebody in this chat says something: the dots for as long as it takes to type a line, then the line. Nothing, if the player has gone to another chat by then.
+  async function speak(char, reply) {
+    const mine = thread, dots = showTyping(char);
+    const [text] = await Promise.all([askIfThereIsAi().then(() => mine === thread ? reply() : null), new Promise(r => setTimeout(r, 500 + Math.random() * 700))]);
+    dots?.remove();
+    if (mine !== thread) return false;
+    pushBot(char, text || ownLine(char));
+    const note = panel.querySelector('#cc-note'); if (note) note.hidden = aiState !== 'off';
+    return true;
   }
 
   // ── UI ──────────────────────────────────────────────────────────────────
@@ -322,7 +310,13 @@
     if (typeof closeOtherDialogs === 'function') closeOtherDialogs('char-chat-panel'); // one dialog at a time (#21)
     ensurePanel(); panel.style.display = 'flex'; view = 'select'; render();
   }
-  function close() { if (panel) panel.style.display = 'none'; }
+  function close() { if (panel) panel.style.display = 'none'; thread = []; }
+  // Esc: back to the cast, then out. (Caught first: on the mode screen below, Esc means "back to the lobby".)
+  addEventListener('keydown', e => {
+    if (e.code !== 'Escape' || !panel || getComputedStyle(panel).display === 'none') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (view === 'chat') { thread = []; view = 'select'; render(); } else close();
+  }, true);
 
   function render() {
     ensurePanel();
@@ -376,26 +370,20 @@
             <button id="cc-foe" style="background:#2a1a1a;color:#ff9988;border:1px solid #aa5544;border-radius:5px;padding:6px 10px;cursor:pointer;font-family:inherit;font-size:11px;">${isOpponent(activeChar.id) ? '✓ Opponent' : '💀 Opponent'}</button>
           </div>
         </div>` : `<div style="padding:8px 16px;font-size:10px;color:#b58;border-bottom:1px solid #2a1a2a;flex:0 0 auto;">In the room: ${GROUP_ROOM.map(id => byId[id].emoji).join(' ')} — type a message (or @name) and watch the chaos.</div>`}
-       <div id="cc-msgs" style="flex:1 1 auto;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-height:220px;"></div>
+       <div id="cc-msgs" style="flex:1 1 auto;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-height:min(220px,30vh);"></div>
+       <div id="cc-note" ${aiState === 'off' ? '' : 'hidden'} style="padding:0 16px 8px;font-size:11px;color:#c89;flex:0 0 auto;">They have no new ideas today, so they only say their favorite lines.</div>
        <div style="display:flex;gap:8px;padding:12px 16px;border-top:1px solid #2a1a2a;flex:0 0 auto;">
-         <input id="cc-input" placeholder="${isGroup ? 'Say something to the crew...' : 'Message ' + activeChar.name + '...'}" style="flex:1;background:#0d0710;border:1px solid #552a44;border-radius:6px;color:#fff;padding:10px;font-family:inherit;font-size:13px;" autocomplete="off"/>
+         <input id="cc-input" placeholder="${isGroup ? 'Say something to the crew...' : 'Message ' + activeChar.name + '...'}" style="flex:1;background:#0d0710;border:1px solid #552a44;border-radius:6px;color:#fff;padding:10px;font-family:inherit;font-size:13px;" autocomplete="off" maxlength="200"/>
          <button id="cc-send" style="background:#ff66bb;color:#1a0a14;border:none;border-radius:6px;padding:0 16px;cursor:pointer;font-family:inherit;font-weight:bold;">SEND</button>
        </div>`;
     if (!isGroup) panel.querySelector('#cc-ava').appendChild(avatarCanvas(activeChar, 44));
     const msgs = panel.querySelector('#cc-msgs');
     // (re)draw existing thread
     thread.forEach(m => msgs.appendChild(bubble(m)));
-    if (thread.length === 0) {
-      // AI-generated opening line(s)
-      if (isGroup) {
-        GROUP_ROOM.slice(0, 3).forEach((id, i) => setTimeout(() => {
-          const c = byId[id]; const t = showTyping(c);
-          groupAiReply(c).then(r => { removeTyping(t); pushBot(c, r || offlineMsg()); });
-        }, 250 + i * 600));
-      } else {
-        const t = showTyping(activeChar);
-        getReply(activeChar, 'Greet me in character with one short line.').then(r => { removeTyping(t); pushBot(activeChar, r); });
-      }
+    if (!thread.greeted) {
+      thread.greeted = true;
+      if (isGroup) inTurn(GROUP_ROOM.slice(0, 3));
+      else { const c = activeChar; speak(c, () => aiReply(c, 'Greet me in character with one short line.')); }
     }
     scrollMsgs();
     const input = panel.querySelector('#cc-input');
@@ -404,8 +392,8 @@
       input.value = '';
       pushUser(v);
       if (isGroup) { groupRespond(v); return; }
-      const typing = showTyping(activeChar);
-      getReply(activeChar, v).then(reply => { removeTyping(typing); pushBot(activeChar, reply); });
+      const c = activeChar;
+      speak(c, () => aiReply(c, v));
     };
     panel.querySelector('#cc-send').onclick = send;
     input.onkeydown = e => { if (e.key === 'Enter') send(); };
@@ -450,27 +438,17 @@
     m.appendChild(wrap); scrollMsgs();
     return wrap;
   }
-  function removeTyping(node) { if (node && node.remove) node.remove(); }
 
   function groupRespond(text) {
     // @mentions → only those reply; otherwise pick a random arguing subset.
     const mentioned = CAST.filter(c => text.toLowerCase().includes('@' + c.id) || text.toLowerCase().includes('@' + c.name.toLowerCase().replace(/\s+/g, '')));
-    let responders = mentioned.length ? mentioned.map(c => c.id)
+    const responders = mentioned.length ? mentioned.map(c => c.id)
       : shuffle(GROUP_ROOM).slice(0, 3 + Math.floor(Math.random() * 2));
-    // Reply one at a time so each character sees what the previous ones said
-    // (the AI reads the live transcript) → real arguments emerge.
-    let i = 0;
-    const next = () => {
-      if (i >= responders.length) return;
-      const c = byId[responders[i++]];
-      const t = showTyping(c);
-      groupAiReply(c).then(r => {
-        removeTyping(t);
-        pushBot(c, r || offlineMsg());
-        setTimeout(next, 350 + Math.random() * 500);
-      });
-    };
-    setTimeout(next, 300);
+    inTurn(responders);
+  }
+  // One at a time, so each character sees what the previous ones said (the AI reads the live transcript) → real arguments emerge.
+  async function inTurn(ids) {
+    for (const id of ids) if (!await speak(byId[id], () => groupAiReply(byId[id]))) return;
   }
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; }
 
@@ -512,7 +490,7 @@
 
   function wireCommon() {
     const cl = panel.querySelector('#cc-close'); if (cl) cl.onclick = close;
-    const bk = panel.querySelector('#cc-back'); if (bk) bk.onclick = () => { view = 'select'; render(); };
+    const bk = panel.querySelector('#cc-back'); if (bk) bk.onclick = () => { thread = []; view = 'select'; render(); };
     const gp = panel.querySelector('#cc-group'); if (gp) gp.onclick = () => { activeChar = 'GROUP'; thread = []; view = 'chat'; render(); };
   }
 

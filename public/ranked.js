@@ -87,6 +87,10 @@
     return c;
   }
 
+  // The ranks in Chinese. (The rest of this window is in i18n.js; there "Gold" would rename everything else called Gold as well.)
+  const ZH = ['黄铜', '青铜', '白银', '黄金', '铂金', '紫晶', '蓝宝石', '黑曜石', '钻石', '大师', '宗师', '传奇'];
+  const inTheirLanguage = label => window.I18N?.lang !== 'zh' ? label : String(label).replace(/^[A-Z][a-z]+/, name => ZH[R.RANKS.indexOf(name)] || name);
+
   // ── what the server last told us about you ──
   const state = { me: null, top: null };
   const logged = () => typeof currentUser !== 'undefined' && currentUser && currentUser.username && !currentUser.isGuest;
@@ -115,27 +119,32 @@
   let panel = null;
   async function open() {
     if (!panel) { panel = document.createElement('div'); panel.id = 'rk-panel'; document.body.appendChild(panel); panel.addEventListener('keydown', e => e.stopPropagation()); }
-    panel.style.display = 'block'; panel.innerHTML = '<div class="rk-card">Loading…</div>';
+    panel.style.display = 'block'; panel.innerHTML = '<div class="rk-card"><button class="rk-x">CLOSE</button>Loading…</div>'; panel.querySelector('.rk-x').onclick = close;
     if (typeof releasePointer === 'function') { try { releasePointer(); } catch (e) {} }
     const [me, top] = await Promise.all([logged() ? loadMe() : null, loadTop()]);
     const t = me ? R.tierOf(me.points) : null;
     const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     panel.innerHTML = '<div class="rk-card"><button class="rk-x">CLOSE</button><h2>🏆 RANKED</h2>' +
       '<div class="rk-sub">1v1 and 2v2 against real players are ranked. Every point you win is a point the other side loses: beat someone better than you and you gain more, someone worse and you gain less. Leave a ranked match early and it counts as a loss. Meeting the same people again and again pays less.</div>' +
-      (me ? '<div class="rk-me"><div id="rk-badge"></div><div><div class="rk-big">' + esc(t.label) + '</div>' +
+      (me ? '<div class="rk-me"><div id="rk-badge"></div><div><div class="rk-big">' + esc(inTheirLanguage(t.label)) + '</div>' +
         '<div class="rk-bar"><div class="rk-fill" style="width:' + (t.division == null ? 100 : t.rr) + '%"></div></div>' +
         '<div class="rk-sub" style="margin:0">' + (t.division == null ? 'Legend: the top of the ladder' : t.toNext + ' RR to the next division') + '</div>' +
-        '<div class="rk-sub" style="margin:6px 0 0">' + me.wins + ' wins · ' + me.losses + ' losses · ' + me.draws + ' draws · best ' + esc(me.peakLabel) + '</div></div></div>'
+        '<div class="rk-sub" style="margin:6px 0 0">' + me.wins + ' wins · ' + me.losses + ' losses · ' + me.draws + ' draws · best ' + esc(inTheirLanguage(me.peakLabel)) + '</div></div></div>'
         : '<div class="rk-sub">Sign in to get a rank.</div>') +
       '<div class="rk-ladder" id="rk-ladder"></div>' +
       '<div style="letter-spacing:2px;font-size:12px;margin-top:6px">TOP PLAYERS</div>' +
-      '<table><tr><th>#</th><th>Player</th><th>Rank</th><th>W</th><th>Games</th></tr>' +
-      ((top && top.length) ? top.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.label) + '</td><td>' + r.wins + '</td><td>' + r.games + '</td></tr>').join('') : '<tr><td colspan="5" style="color:#8fa0c8">Nobody has played a ranked match yet.</td></tr>') + '</table></div>';
+      '<table><tr><th>#</th><th>Player</th><th>Rank</th><th>Wins</th><th>Games</th></tr>' +
+      ((top && top.length) ? top.map((r, i) => '<tr><td>' + (i + 1) + '</td><td data-no-i18n>' + esc(r.name) + '</td><td>' + esc(inTheirLanguage(r.label)) + '</td><td>' + r.wins + '</td><td>' + r.games + '</td></tr>').join('') : '<tr><td colspan="5" style="color:#8fa0c8">Nobody has played a ranked match yet.</td></tr>') + '</table></div>';
     if (me) panel.querySelector('#rk-badge').appendChild(badge(t.rank, 104));
     const lad = panel.querySelector('#rk-ladder');
-    R.RANKS.forEach((n, i) => { const d = document.createElement('div'); d.className = 'rk-step' + (t && t.rank === i ? ' on' : ''); d.appendChild(badge(i, 52)); d.appendChild(document.createTextNode(n)); lad.appendChild(d); });
-    panel.querySelector('.rk-x').onclick = () => { panel.style.display = 'none'; };
+    R.RANKS.forEach((n, i) => { const d = document.createElement('div'); d.className = 'rk-step' + (t && t.rank === i ? ' on' : ''); d.appendChild(badge(i, 52)); d.appendChild(document.createTextNode(inTheirLanguage(n))); lad.appendChild(d); });
+    panel.querySelector('.rk-x').onclick = close;
   }
+  function close() { panel.style.display = 'none'; }
+  addEventListener('keydown', e => {                                   // Esc closes it (caught first: on the mode screen below, Esc means "back to the lobby")
+    if (e.code !== 'Escape' || !panel || panel.style.display === 'none') return;
+    e.preventDefault(); e.stopImmediatePropagation(); close();
+  }, true);
 
   // a button on the mode screen, where 1v1 and 2v2 are picked
   const btn = document.createElement('button'); btn.id = 'rk-open'; btn.textContent = '🏆 RANKED'; btn.onclick = open;
@@ -147,7 +156,7 @@
   socket.on('lobbyStart', d => {
     current = d && d.ranked ? { matchId: d.matchId, mode: d.mode, reported: false } : null;
     if (current && typeof showAnnouncement === 'function') {
-      const them = (d.opponents || []).filter(o => o.rating != null).map(o => R.tierOf(o.rating).label).join('  ·  ');
+      const them = (d.opponents || []).filter(o => o.rating != null).map(o => inTheirLanguage(R.tierOf(o.rating).label)).join('  ·  ');
       try { showAnnouncement('RANKED MATCH', them ? 'Opponents: ' + them : 'Win to climb the ladder', '#ffd86a', 3000); } catch (e) {}
     }
   });
@@ -167,7 +176,7 @@
     else {
       const sign = u.delta > 0 ? '+' : '';
       msg = '🏆 ' + sign + u.delta + ' RR · ' + (u.result === 'win' ? 'WIN' : u.result === 'loss' ? 'LOSS' : 'DRAW') + (u.why === 'forfeit' ? ' (forfeit)' : '') +
-        (after ? ' · ' + (before && before.label !== after.label ? before.label + ' → ' : '') + after.label : '') + (u.farmed ? ' · repeat opponent: reduced' : '');
+        (after ? ' · ' + (before && before.label !== after.label ? inTheirLanguage(before.label) + ' → ' : '') + inTheirLanguage(after.label) : '') + (u.farmed ? ' · repeat opponent: reduced' : '');
     }
     if (typeof pushFeedLine === 'function') { try { pushFeedLine(msg, '', u.delta > 0 ? '#7dffa0' : u.delta < 0 ? '#ff8a8a' : '#ffd86a', false); } catch (e) {} }
     const over = document.getElementById('match-over-screen');
