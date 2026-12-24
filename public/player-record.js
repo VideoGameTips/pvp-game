@@ -217,7 +217,7 @@
   function flush(){sync();save();return upload(true);}
   window.PVP_PLAYER_RECORD={open,showLobbyButton,result,kill,tick,flush,get snapshot(){sync();return combined();},weaponDetails};
   window.addEventListener('DOMContentLoaded',()=>{
-    const button=document.createElement('button');button.id='player-record-btn';button.textContent='STATS';button.onclick=()=>open();
+    const button=document.createElement('button');button.id='player-record-btn';button.innerHTML=PVP_ICON('stats')+'<span>STATS</span>';button.onclick=()=>open();
     document.getElementById('mode-tools')?.appendChild(button);
   });
   window.addEventListener('keydown',e=>{

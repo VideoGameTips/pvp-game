@@ -20,7 +20,7 @@
 #overlay button { margin: 0; border: 0; border-radius: 13px; cursor: pointer; font-family: inherit; letter-spacing: 0; touch-action: manipulation; }
 #overlay button:focus-visible { outline: 2px solid #ff7a59; outline-offset: 2px; }
 #overlay button:disabled { opacity: .6; cursor: progress; }
-#overlay #play-btn, #overlay #sushi-main { min-height: 54px; padding: 8px 16px; background: linear-gradient(135deg, #ff9b74, #ff7a59); color: #1b100c; font-size: 19px; font-weight: 800; }
+#overlay #play-btn, #overlay #sushi-main { min-height: 66px; padding: 8px 16px; background: linear-gradient(135deg, #ff9b74, #ff7a59); color: #1b100c; font-size: 25px; font-weight: 900; }
 #overlay #play-btn:hover, #overlay #sushi-main:hover { filter: brightness(1.07); }
 #overlay #sushi-enter { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border: 1px solid #4a3f36; background: #2a231e; color: #f4eee4; font-size: 15px; font-weight: 700; }
 #overlay #sushi-enter:hover { border-color: #ff7a59; }
@@ -59,10 +59,16 @@
 #overlay #sushi-text { color: #d8cabb; font-size: 14.5px; }
 #sushi-main:empty, #sushi-other:empty { display: none; }
 #overlay[data-step="card"] #sushi-card { display: grid; }
-#overlay[data-step="card"] #start-card > :not(#sushi-card):not(#auth-status) { display: none; }
+#overlay[data-step="card"] #start-card > :not(#sushi-card, #auth-status, #start-more, #sushi-other) { display: none; }
+#overlay[data-step="form"] #sushi-other { display: none; }
 
-#overlay #stealth-login-btn { min-height: 42px; margin-top: 14px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 99px; background: rgba(24, 18, 16, .72); color: #e9ddd0; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
-#overlay #stealth-login-btn:hover { border-color: #ff7a59; color: #fff; }
+/* The same way in, to somewhere else. Not while there is a question to answer. */
+#start-more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#overlay #start-more button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 4px; border: 1px solid #4a3f36; background: #2a231e; color: #f4eee4; font-size: 14.5px; font-weight: 700; }
+#overlay #start-more button:hover { border-color: #ff7a59; }
+#start-more .ico { width: 19px; height: 19px; color: #d8cabb; }
+#start-card:has(#sushi-ask:not(:empty)) #start-more { display: none; }
+
 #overlay #welcome-back { margin-top: 10px; font-size: 13px; }
 #overlay[data-step="card"] #welcome-back { display: none !important; }
 
@@ -78,7 +84,6 @@
     background: linear-gradient(rgba(16, 11, 10, .82), rgba(16, 11, 10, .55) 20vh, rgba(16, 11, 10, .05) 30vh, #1a100d 60vh), url(start-screen.webp) 57% 0 / auto 62vh no-repeat #1a100d; }
   #overlay h1 { font-size: clamp(44px, 15vw, 64px); }
   #start-card { width: 100%; margin-top: auto; }
-  #overlay #stealth-login-btn { align-self: center; }
   #overlay #welcome-back { text-align: center; }
 }
 /* A phone on its side: title left, card right, all of it on the screen. */
@@ -90,10 +95,9 @@
   #start-card { grid-column: 2; grid-row: 1 / 6; align-self: center; margin: 0; padding: 13px; gap: 8px; }
   #overlay input { height: 44px; }
   #sushi-face { width: 44px; height: 44px; }
-  #overlay #play-btn, #overlay #sushi-main { min-height: 46px; font-size: 17px; }
+  #overlay #play-btn, #overlay #sushi-main { min-height: 52px; font-size: 21px; }
   #overlay #sushi-enter { min-height: 42px; }
   #overlay #sushi-why { display: none; }
-  #overlay #stealth-login-btn { grid-column: 1; grid-row: 5; justify-self: start; min-height: 38px; margin-top: 10px; }
   #overlay #welcome-back { grid-column: 1; grid-row: 1; margin: 0; }
 }
 

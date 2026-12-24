@@ -6403,7 +6403,7 @@ if (ok && process.argv.includes('--archive')) {
   const issues = [];
   const idx = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  if (/data-mode="koth"[^>]*(display:none|data-archived)/.test(idx) || !/data-mode="koth"/.test(idx)) issues.push('the King of the Hill card should be on the mode screen');
+  if (!/\bkoth: \[/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'game-sets.js'), 'utf8'))) issues.push('the King of the Hill card should be on the mode screen');
   if (!/MODE_TEAM_SIZES = \{[\s\S]*?\n  'koth':/.test(srv)) issues.push('the server should open a lobby for King of the Hill');
   if (!vm.runInThisContext("!ARCHIVED_MODES.has('koth') && !!GAME_MODE_CONFIGS.koth")) issues.push('King of the Hill should be live in the client');
   if (vm.runInThisContext("EMOTES_ARCHIVED") !== /const EMOTES_ARCHIVED = true/.test(srv)) issues.push('client and server disagree on whether emotes are archived');

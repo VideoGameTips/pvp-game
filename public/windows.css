@@ -1,3 +1,29 @@
+/* The look of every window: these names, and nothing written out in a window of its own. The first screen (start-screen.css) and
+   the bar of the site have the same colours, so all of it is one place. */
+:root {
+  --w-page: #100c0a; --w-bg: #1a1411; --w-raise: #261e19; --w-line: #473a31;
+  --w-text: #f6f0e7; --w-dim: #c2b5a6; --w-accent: #ff7a59; --w-main: linear-gradient(135deg, #ff9b74, #ff7a59); --w-on-accent: #1b100c;
+  --w-good: #8fe3ae; --w-gold: #ffd16b; --w-bad: #ff9b8b;
+  --w-R: 16px; --w-r: 11px; --w-shadow: 0 18px 60px rgba(0, 0, 0, .6);
+  --w-face: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  --w-font: 500 15px/1.5 var(--w-face);
+}
+.ico { flex: none; width: 1.35em; height: 1.35em; vertical-align: -.3em; }
+i[data-ico] { display: contents; font-style: normal; }
+
+/* A window: in the middle, a title, the cross on the right, what matters at the bottom. */
+.win { position: fixed; left: 50%; top: 50%; z-index: 9900; transform: translate(-50%, -50%); box-sizing: border-box; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 18px 20px 20px; border: 1px solid var(--w-line); border-radius: 20px; background: var(--w-bg); color: var(--w-text); font: var(--w-font); box-shadow: var(--w-shadow); }
+.win-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.win-head h2 { flex: 1; margin: 0; font-size: 20px; line-height: 1.3; font-weight: 800; letter-spacing: 0; }
+.win-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--w-dim); font: inherit; font-size: 17px; cursor: pointer; }
+.win-x:hover { background: var(--w-raise); color: var(--w-text); }
+.win-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 20px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; font-weight: 700; cursor: pointer; }
+.btn:hover { border-color: var(--w-accent); }
+.btn.main { flex: 1; border: 0; background: var(--w-main); color: var(--w-on-accent); font-size: 18px; font-weight: 800; }
+.btn.main:hover { filter: brightness(1.07); }
+.btn:disabled { opacity: .5; cursor: default; filter: none; }
+
 /* The windows of game.js write their sizes into the code, many of the words 9 to 11 px. Here is the least a word in a
    window may be, the least a button may be, and what lies on top of what. How Esc closes them: windows.js. */
 
@@ -39,5 +65,3 @@
 @media (min-width: 1000px) {
   body:has(#loadout-screen[style*="display: flex"]) .pol-recap { z-index: 96 !important; box-sizing: border-box; left: calc(100% - 180px); top: 8px; width: 320px; padding: 6px 14px; }
 }
-/* ⋯ MORE stays the last of the row, whoever adds a button to it. */
-#more-btn { order: 9; }

@@ -16,7 +16,7 @@
   <meta property="og:url" content="https://sushigamelab.com/pvp/" />
   <meta property="og:image" content="https://sushigamelab.com/og-cover.png" />
   <script src="sushi-site.js"></script>   <!-- the bar of sushigamelab.com, there only -->
-  <link rel="stylesheet" href="start-screen.css?v=2" />
+  <link rel="stylesheet" href="start-screen.css?v=3" />
   <link rel="stylesheet" href="underworld.css" />
   <link rel="stylesheet" href="backrooms.css" />
   <link rel="stylesheet" href="match-mvp.css?v=2" />
@@ -199,90 +199,6 @@
     /* Nothing of the game shows through behind the login screen (#11). */
     body.login-open #hud, body.login-open #mobile-controls, body.login-open #fps-counter { visibility: hidden; }
 
-    .mode-card {
-      background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 8px;
-      padding: 16px 22px; cursor: pointer; text-align: center; min-width: 100px;
-      transition: all 0.12s; font-size: 20px; font-weight: bold; letter-spacing: 2px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    .mode-card span { font-size: 13px; line-height: 1.4; color: #a9b0bb; font-weight: normal; letter-spacing: 0; }
-    .mode-card:hover { background: rgba(231,76,60,0.2); border-color: #e74c3c; color: #e74c3c; }
-    .mode-card:hover span { color: #f0b7ae; }
-
-    /* Mode screen (#24). The top bar stays put while the page scrolls: ← LOBBY and who you are, then the
-       four buttons kids use most and ⋯ MORE for the rest. It fits the width — nothing scrolls sideways. */
-    #user-info-bar {
-      position: sticky; top: 0; z-index: 3; flex-shrink: 0;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
-      width: 100%; box-sizing: border-box; padding: 8px 12px; margin-bottom: 4px;
-      background: rgba(8,8,12,0.97); border-bottom: 1px solid #2a2a33; font-size: 13px;
-    }
-    #uib-me { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 10px; }
-    #user-info-name { color: #88ccff; letter-spacing: 1px; white-space: nowrap; }
-    #user-info-unlocks { color: #ffcc44; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    #mode-back-btn {
-      flex-shrink: 0; min-height: 44px; padding: 6px 14px; background: #222; color: #ddd; border: 1px solid #666;
-      border-radius: 4px; cursor: pointer; font-family: 'Courier New', monospace; font-size: 14px; letter-spacing: 1px; white-space: nowrap;
-    }
-    #mode-tools { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    #mode-tools button {
-      min-width: 0; min-height: 48px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; gap: 2px; background: #15151c; color: #ddd; border: 1px solid #34343f; border-radius: 6px;
-      cursor: pointer; font-family: inherit; font-size: 14px; letter-spacing: 0; white-space: nowrap;
-    }
-    #mode-tools .ic { font-size: 16px; letter-spacing: 0; }
-    #more-btn[aria-expanded="true"] { border-color: #aab; background: #22222c; }
-    @media (min-width: 700px) {
-      #mode-tools { flex: 0 1 auto; display: flex; }
-      #mode-tools button { flex-direction: row; gap: 6px; min-height: 44px; padding: 4px 10px; font-size: 13px; }
-    }
-    #more-menu {
-      position: absolute; top: 100%; right: 12px; z-index: 5; margin-top: 4px; min-width: 240px;
-      display: flex; flex-direction: column; background: #121219; border: 1px solid #556; border-radius: 8px;
-      padding: 6px; box-shadow: 0 8px 30px rgba(0,0,0,0.6);
-    }
-    #more-menu[hidden] { display: none; }
-    #more-menu button, #more-menu a {
-      min-height: 44px; display: flex; align-items: center; padding: 0 12px; background: transparent; border: 0;
-      border-radius: 6px; color: #ddd; font-family: inherit; font-size: 14px; letter-spacing: 0; cursor: pointer;
-      text-align: left; text-decoration: none;
-    }
-    #more-menu button:hover, #more-menu a:hover { background: #1f1f2a; }
-    #more-menu #logout-btn { color: #f99; }
-    /* One column that fits any width: quick start, the map / difficulty row, then the modes as tabs. */
-    #mode-body { width: 100%; max-width: 1040px; box-sizing: border-box; padding: 0 12px; }
-    .ms-label { font-size: 14px; letter-spacing: 1px; color: #b9c0cb; margin: 16px 2px 8px; }
-    #quick-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .quick-card {
-      display: flex; flex-direction: column; gap: 3px; padding: 14px 12px; min-height: 92px; box-sizing: border-box;
-      background: linear-gradient(160deg, #2a1414, #1a1010); border: 2px solid #7a2c24; border-radius: 10px; cursor: pointer;
-    }
-    .quick-card .ic { font-size: 24px; }
-    .quick-card b { font-size: 17px; letter-spacing: 2px; }
-    .quick-card span:last-child { font-size: 13px; line-height: 1.4; color: #e6c6c1; letter-spacing: 0; }
-    .quick-card:hover { border-color: #e74c3c; }
-    #match-settings { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
-    #match-settings button {
-      min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 12px;
-      background: #15151c; color: #ddd; border: 1px solid #34343f; border-radius: 8px; cursor: pointer;
-      font-family: inherit; font-size: 14px; letter-spacing: 0; text-align: left;
-    }
-    #match-settings b { color: #ffcc44; font-weight: normal; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #mode-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .mode-tab {
-      min-width: 0; min-height: 44px; background: transparent; color: #ccd2da; border: 1px solid #34343f; border-radius: 6px;
-      cursor: pointer; font-family: inherit; font-size: 14px; letter-spacing: 0; white-space: nowrap;
-    }
-    .mode-tab small { font-size: 13px; color: #a9b0bb; }
-    .mode-tab.on { background: #2a1414; border-color: #e74c3c; color: #fff; }
-    .mode-group { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
-    .mode-group[hidden] { display: none; }
-    .mode-group .mode-card { min-width: 0; padding: 12px 10px; font-size: 16px; }
-    @media (min-width: 700px) {
-      #quick-row, .mode-group { grid-template-columns: repeat(4, 1fr); }
-      #match-settings { grid-template-columns: minmax(0, 340px); }
-      #mode-tabs { grid-template-columns: repeat(4, minmax(0, 200px)); }
-    }
     /* MAP and BOT DIFFICULTY open in the shared dialog frame (see #21 below). */
     .ms-dialog { position: fixed; z-index: 9900; background: #121219; border: 2px solid #556; border-radius: 8px; color: #fff; font-family: 'Courier New', monospace; }
     .ms-dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 16px; letter-spacing: 3px; }
@@ -1123,9 +1039,11 @@
   </style>
   <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
   <link rel="stylesheet" href="battle-simulator.css">
+  <link rel="stylesheet" href="screens.css">   <!-- choosing a mode, the ready kits, the hints of the first matches -->
   <link rel="stylesheet" href="windows.css">   <!-- the least size of a word and of a button in every window -->
 </head>
 <body class="login-open">
+  <script src="icons.js"></script>   <!-- the line icons: PVP_ICON(name), <i data-ico="name"></i> -->
   <script src="i18n.js"></script>   <!-- first, so that no screen shows English before it shows Chinese -->
   <!-- A nickname is enough to play (#11): a guest gets a real account behind the scenes, with a
        random secret kept on this device. The password only matters for playing elsewhere. -->
@@ -1143,139 +1061,80 @@
         <div id="sushi-who"><span id="sushi-face" data-no-i18n></span><div><b id="sushi-name" data-no-i18n></b><span id="sushi-sub"></span></div></div>
         <p id="sushi-text"></p>
         <button id="sushi-main" type="button"></button>
-        <button id="sushi-other" type="button"></button>
       </div>
       <button id="sushi-back" type="button" hidden>‹ Back</button>
-      <input id="name-input" maxlength="16" placeholder="Nickname" autocomplete="nickname" enterkeyhint="go" />
+      <input id="name-input" maxlength="16" placeholder="Nickname (or leave it empty)" autocomplete="nickname" enterkeyhint="go" />
       <div id="login-box" hidden>
         <input id="pass-input" maxlength="32" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go" />
         <p id="pass-hint">Pick a throwaway password — it only saves your shop progress. Don't reuse one from anywhere else.</p>
       </div>
       <div id="auth-status"></div>
       <button id="play-btn">PLAY</button>
+      <!-- The same way in, to somewhere else (easy-start.js). -->
+      <div id="start-more">
+        <button type="button" data-want="modes"><i data-ico="modes"></i><span>Modes</span></button>
+        <button type="button" data-want="kits"><i data-ico="gun"></i><span>Weapons</span></button>
+        <button type="button" data-want="shop"><i data-ico="shop"></i><span>Shop</span></button>
+      </div>
+      <button id="sushi-other" type="button"></button>
       <button id="sushi-enter" type="button" hidden>Sign in with Sushi ID</button>
       <p id="sushi-why" hidden>Keeps your level and skins, on every computer.</p>
       <button id="login-toggle" type="button" aria-expanded="false" aria-controls="login-box">I have a password for this game ▾</button>
     </div>
-    <button id="stealth-login-btn" class="st-login">STEALTH COLLECTION</button>
     <div id="welcome-back" style="color:#88ccff;display:none;"></div>
   </div>
   <!-- Signed in on sushigamelab.com = signed in here. Before the game itself, so that this screen is right from the first moment. -->
   <script src="sushi-login.js" onerror="document.documentElement.classList.remove('sushi-asking')"></script>
 
-  <!-- The mode screen starts at the top: its bar is sticky and the page is about one phone screen tall
-       (#24). It used to centre (`safe center`), from when the overflow was pushed above the top (#15).
-       Opaque: at 93% the game HUD behind it (weapon slots, ammo, touch controls) showed through. -->
-  <div id="mode-screen" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#08080c; z-index:101; color:#fff; font-family:'Courier New',monospace; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; padding:0 0 40px;">
+  <!-- Choosing a way to play. PLAY, the kit and the bots on top, then the modes in groups: the groups and their cards come from
+       game-sets.js, the look is in screens.css. Opaque, or the weapons and the ammo behind it show through. -->
+  <div id="mode-screen" style="display:none">
     <div id="user-info-bar">
       <div id="uib-me">
-        <button id="mode-back-btn" title="Back to The Nexus (Esc)">← LOBBY</button>
-        <span id="user-info-name"></span>
-        <span id="user-info-unlocks"></span>
+        <button id="mode-back-btn" title="Back to The Nexus (Esc)"><i data-ico="back"></i>LOBBY</button>
+        <span id="user-info-name" data-no-i18n></span>
+        <span id="user-info-level"></span>
+        <span id="user-info-unlocks" data-no-i18n></span>
       </div>
       <div id="mode-tools">
-        <button id="open-shop-btn"><span class="ic">🛒</span>SHOP</button>
-        <button id="skins-btn"><span class="ic">🎭</span>SKINS</button>
-        <button id="weapon-skins-btn"><span class="ic">🎨</span>GUN SKINS</button>
-        <button id="stealth-open-btn">STEALTH</button>
-        <button id="char-chat-btn"><span class="ic">💬</span>CHAT</button>
-        <button id="more-btn" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"><span class="ic">⋯</span>MORE</button>
+        <button id="open-shop-btn"><i data-ico="shop"></i>SHOP</button>
+        <button id="skins-btn"><i data-ico="shirt"></i>SKINS</button>
+        <button id="more-btn" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"><i data-ico="more"></i>MORE</button>
       </div>
       <div id="more-menu" hidden>
-        <button id="shoot-fx-btn">🔊 SHOOT FX</button>
-        <button id="aim-assist-btn">🎯 AIM ASSIST</button>
-        <button id="kill-log-btn">📹 KILL LOG</button>
-        <a href="wiki.html" target="_blank">📖 WIKI</a>
-        <!-- The offline copy. It used to sit right under PLAY on the first screen, as big as
-             PLAY and close enough to hit by accident on a phone (#32). -->
-        <a id="download-zip-link" href="PVP%20game.zip" download>⬇️ DOWNLOAD ZIP</a>
-        <button id="enter-code-btn">🔑 ENTER UNLOCK CODE</button>
-        <button id="change-pass-btn">🔐 CHANGE PASSWORD</button>
-        <button id="logout-btn">LOG OUT</button>
+        <button id="weapon-skins-btn"><i data-ico="brush"></i>GUN SKINS</button>
+        <button id="stealth-open-btn"><i data-ico="star"></i>STEALTH COLLECTION</button>
+        <button id="char-chat-btn"><i data-ico="chat"></i>CHAT WITH THE FIGHTERS</button>
+        <button id="shoot-fx-btn"><i data-ico="spark"></i>SHOOT FX</button>
+        <button id="aim-assist-btn"><i data-ico="target"></i>AIM ASSIST</button>
+        <button id="kill-log-btn"><i data-ico="film"></i>KILL LOG</button>
+        <a href="wiki.html" target="_blank"><i data-ico="book"></i>WIKI</a>
+        <a id="download-zip-link" href="PVP%20game.zip" download><i data-ico="down"></i>DOWNLOAD ZIP</a>
+        <button id="enter-code-btn"><i data-ico="gift"></i>ENTER UNLOCK CODE</button>
+        <button id="change-pass-btn"><i data-ico="key"></i>CHANGE PASSWORD</button>
+        <button id="logout-btn"><i data-ico="leave"></i>LOG OUT</button>
       </div>
     </div>
-    <h2 style="font-size:32px; letter-spacing:6px; color:#e74c3c; margin:16px 0 4px;">SELECT MODE</h2>
-    <p style="color:#a9b0bb; font-size:14px; letter-spacing:0; margin:0; padding:0 12px; text-align:center;">BOTS FILL EVERY SLOT · RANDOM LOADOUTS · THE MAP IS VOTED ONCE THE MATCH IS FOUND</p>
     <div id="mode-body">
-      <div class="ms-label">QUICK START</div>
-      <div id="quick-row">
-        <div class="quick-card" data-mode="ffa5"><span class="ic">🎯</span><b>FREE FOR ALL</b><span>5 bots · all vs all</span></div>
-        <div class="quick-card" data-mode="5v5"><span class="ic">⚔️</span><b>TEAM 5v5</b><span>4 allies · 5 enemies</span></div>
-        <div class="quick-card" data-mode="1v1"><span class="ic">🥊</span><b>1v1 DUEL</b><span>small duel maps</span></div>
-        <div class="quick-card" data-mode="gungame"><span class="ic">🔫</span><b>GUN GAME</b><span>Each kill upgrades weapon · knife wins</span></div>
+      <div id="mode-quick">
+        <button id="quick-play" type="button"><i data-ico="play"></i><span><b>PLAY</b><small id="quick-play-sub"></small></span></button>
+        <button id="kit-btn" type="button"><i data-ico="gun"></i><span><small>WEAPONS</small><b id="kit-btn-name">ALL-ROUND</b></span></button>
+        <button id="diff-pick-btn" type="button" aria-haspopup="dialog"><i data-ico="robot"></i><span><small>BOTS</small><b id="diff-pick-value">MEDIUM</b></span></button>
       </div>
-      <div id="match-settings">
-        <button id="diff-pick-btn" aria-haspopup="dialog">🤖 BOT DIFFICULTY<b id="diff-pick-value">MEDIUM</b>▾</button>
-      </div>
-      <div class="ms-label">ALL MODES</div>
-      <div id="mode-tabs" role="tablist">
-        <button class="mode-tab on" role="tab" aria-selected="true" data-group="team">TEAM <small>10</small></button>
-        <button class="mode-tab" role="tab" aria-selected="false" data-group="ffa">FFA <small>2</small></button>
-        <button class="mode-tab" role="tab" aria-selected="false" data-group="special">SPECIAL <small>10</small></button>
-        <button class="mode-tab" role="tab" aria-selected="false" data-group="arcade">ARCADE <small>7</small></button>
-      </div>
-      <div class="mode-group" data-group="team">
-      <div class="mode-card" data-mode="1v1">1v1<span>1 enemy · small duel maps</span></div>
-      <div class="mode-card" data-mode="2v2">2v2<span>1 ally · 2 enemies</span></div>
-      <div class="mode-card" data-mode="3v3">3v3<span>2 allies · 3 enemies</span></div>
-      <div class="mode-card" data-mode="squad3" style="border-color:#ffaa44;color:#ffaa44;">👑 SQUAD HILL · 3s<span>33 squads of 3 · Vastlands · respawn while a mate lives</span></div>
-      <div class="mode-card" data-mode="squad4" style="border-color:#ffaa44;color:#ffaa44;">👑 SQUAD HILL · 4s<span>25 squads of 4 · Vastlands · respawn while a mate lives</span></div>
-      <div class="mode-card" data-mode="5v5">5v5<span>4 allies · 5 enemies</span></div>
-      <div class="mode-card" data-mode="10v10">10v10<span>9 allies · 10 enemies</span></div>
-      <div class="mode-card" data-mode="m4_tower" style="border-color:#ffcc88;color:#ffcc88;">🏢 M4 TOWER<span>100 HP · M4A1 250/250 · grenades · first to 99</span></div>
-      <div class="mode-card" data-mode="m4_tower_big" style="border-color:#ffaa66;color:#ffaa66;">🏢 BIG TOWER<span>3-story · 100 HP · M4A1 · first to 99</span></div>
-      <div class="mode-card" data-mode="m4_tower_super" style="border-color:#ff8844;color:#ff8844;">🏢 SUPER TOWER<span>4-story · 100 HP · M4A1 · first to 99</span></div>
-      </div>
-      <div class="mode-group" data-group="ffa" hidden>
-      <div class="mode-card" data-mode="ffa5">FFA · 5 Bots<span>All vs All</span></div>
-      <div class="mode-card" data-mode="ffa15">FFA · 15 Bots<span>All vs All</span></div>
-      </div>
-      <div class="mode-group" data-group="special" hidden>
-      <button class="mode-card" data-mode="battle_simulator">BATTLE SIMULATOR<span>Choose a map / deploy blue and red squads</span></button>
-      <div class="mode-card" data-mode="frontlines">FRONTLINES<span>Push the battle line</span></div>
-      <div class="mode-card" data-mode="boss">BOSS FIGHT<span>1v1 · a giant robot</span></div>
-      <div class="mode-card" data-mode="boss_core">BOSS: THE CORE<span>1v1 · rings, shockwaves, beams</span></div>
-      <div class="mode-card" data-mode="boss_arsenal">BOSS: THE ARSENAL<span>1v1 · Uzis, sniper, RPGs, grenades and katana</span></div>
-      <div class="mode-card" data-mode="laststand">LAST STAND<span>Zombie waves · 3 teammates</span></div>
-      <div class="mode-card" data-mode="dday">D-DAY<span>Defend the hill · 3 waves</span></div>
-      <div class="mode-card" data-mode="base_raid" style="border-color:#55ffaa;color:#55ffaa;">🏰 BASE RAID<span>Storm a guarded compound with teammates</span></div>
-      <div class="mode-card" data-mode="underworld" style="border-color:#79d3b8;color:#79d3b8;">UNDERWORLD<span>Story campaign / 16 missions / Greyhaven</span></div>
-      <div class="mode-card" data-mode="backrooms" style="border-color:#d6c17e;color:#d6c17e;">BACKROOMS<span>Solo expedition / Levels 0-9 / Survival</span></div>
-      <div class="mode-card" data-mode="range">SHOOTING RANGE<span>Practice · No enemies</span></div>
-      <div class="mode-card" data-mode="aim_trainer" style="border-color:#66ddff;color:#66ddff;">🎯 AIM TRAINER<span>Moving targets · reload practice</span></div>
-      <div class="mode-card" data-mode="obby" style="border-color:#88ff99;color:#88ff99;">🧗 OBBY<span>Generated course · loops forever</span></div>
-      <div class="mode-card" data-mode="wave_dash" style="border-color:#66f7ff;color:#66f7ff;">〽️ WAVE DASH<span>Endless wave · spikes ramp up</span></div>
-      <div class="mode-card" data-mode="lobby13" style="border-color:#aaffaa;color:#aaffaa;">🔷 THE NEXUS<span>Home lobby · three floors · no damage</span></div>
-      <div class="mode-card" data-mode="koth" style="border-color:#ffaa44;color:#ffaa44;">👑 KING OF THE HILL<span>100 players · 3 lives · vehicles · last alive wins</span></div>
-      <div class="mode-card" data-mode="koth_volcano" style="border-color:#ff6a22;color:#ff6a22;">🌋 VOLCANO ISLAND<span>King of the Hill · rising lava · 100 players</span></div>
-      <div class="mode-card" data-mode="koth_islands" style="border-color:#4fc3ff;color:#4fc3ff;">🏝️ ISLAND WAR<span>King of the Hill · planes and bases · 100 players</span></div>
-      <div class="mode-card" data-mode="koth_hills" style="border-color:#9fd35a;color:#9fd35a;">⛰️ HILL COUNTRY<span>Vastlands 2 · rolling hills · ground vehicles · 100 players</span></div>
-      </div>
-      <div class="mode-group" data-group="arcade" hidden>
-      <div class="mode-card" data-mode="gungame"     style="border-color:#ff44ff;color:#ff44ff;">🔫 GUN GAME<span>Each kill upgrades weapon · knife wins</span></div>
-      <div class="mode-card" data-mode="oitc"        style="border-color:#ffcc22;color:#ffcc22;">🎯 ONE IN THE CHAMBER<span>1 bullet · 1 shot kill · melee fallback</span></div>
-      <div class="mode-card" data-mode="juggernaut"  style="border-color:#ff2222;color:#ff2222;">🛡️ JUGGERNAUT<span>1 juggernaut vs 10 hunters · first to 4</span></div>
-      <div class="mode-card" data-mode="infection"   style="border-color:#44ff44;color:#44ff44;">🧟 INFECTION<span>Zombies infect on melee · last human wins</span></div>
-      <div class="mode-card" data-mode="sniper_only" style="border-color:#aaeeff;color:#aaeeff;">🔭 SNIPER ONLY<span>SR-X only · long-range chess</span></div>
-      <div class="mode-card" data-mode="speedrun"    style="border-color:#ff8844;color:#ff8844;">⏱️ SPEEDRUN<span>Kill 20 bots as fast as possible · solo</span></div>
-      <div class="mode-card" data-mode="piefight"    style="border-color:#ffcc66;color:#ffcc66;">🥧 PIE FIGHT<span>Cream pies only · splat everyone · FFA</span></div>
-      <div class="mode-card" data-mode="dice_duel"   style="border-color:#ffffff;color:#ffffff;">🎲 DICE DUEL<span>Roll a d20 for your weapon · re-roll costs HP · bot judges too</span></div>
-      <div class="mode-card" data-mode="roulette"    style="border-color:#66ddff;color:#66ddff;">🔄 WEAPON ROULETTE<span>A new random gun for everyone every 20 s · FFA</span></div>
-      <div class="mode-card" data-mode="rocket_rumble" style="border-color:#ff7733;color:#ff7733;">💥 ROCKET RUMBLE<span>RPG-7 only · ride your own blast · FFA</span></div>
-      <div class="mode-card" data-mode="zombies"     style="border-color:#66dd66;color:#66dd66;">🧟 ZOMBIE TOWER<span>Climb 24 floors · start with fists · F takes the dead's weapons · a horde waits on the roof · solo</span></div>
-      </div>
+      <h2>OR CHOOSE ANOTHER WAY TO PLAY</h2>
+      <div id="mode-tabs" role="tablist"></div>
+      <div id="mode-lists"></div>
     </div>
     <!-- BOT DIFFICULTY, one tap away (#24) -->
-    <div id="diff-dialog" class="ms-dialog" role="dialog" aria-label="Bot difficulty" style="display:none;">
-      <div class="ms-dialog-head"><span>🤖 BOT DIFFICULTY</span><button class="ms-dialog-close" aria-label="Close">✕</button></div>
-      <div id="difficulty-row" style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
-        <div class="diff-card" data-diff="easy"  style="padding:8px 18px; border:2px solid #4cf; color:#4cf; cursor:pointer; font-size:13px; letter-spacing:3px; border-radius:4px;">EASY</div>
-        <div class="diff-card selected" data-diff="medium" style="padding:8px 18px; border:2px solid #fc4; color:#fc4; cursor:pointer; font-size:13px; letter-spacing:3px; border-radius:4px; background:rgba(255,204,68,0.2);">MEDIUM</div>
-        <div class="diff-card" data-diff="hard"  style="padding:8px 18px; border:2px solid #f44; color:#f44; cursor:pointer; font-size:13px; letter-spacing:3px; border-radius:4px;">HARD</div>
-        <div class="diff-card" data-diff="expert"  style="padding:8px 18px; border:2px solid #c0f; color:#c0f; cursor:pointer; font-size:13px; letter-spacing:3px; border-radius:4px;">EXPERT</div>
-        <div class="diff-card" data-diff="nightmare" style="padding:8px 18px; border:2px solid #ff2a4d; color:#ff2a4d; cursor:pointer; font-size:13px; letter-spacing:3px; border-radius:4px;">NIGHTMARE</div>
+    <div id="diff-dialog" class="win" role="dialog" aria-label="Bots" style="display:none;">
+      <header class="win-head"><h2>HOW GOOD ARE THE BOTS?</h2><button class="ms-dialog-close win-x" type="button" aria-label="Close"><i data-ico="close"></i></button></header>
+      <div id="difficulty-row">
+        <button type="button" class="diff-card" data-diff="easy" aria-pressed="false"><b>EASY</b><span>They aim badly and wait before they shoot</span></button>
+        <button type="button" class="diff-card" data-diff="medium" aria-pressed="true"><b>MEDIUM</b><span>A fair fight</span></button>
+        <button type="button" class="diff-card" data-diff="hard" aria-pressed="false"><b>HARD</b><span>They use abilities and go for the same enemy</span></button>
+        <button type="button" class="diff-card" data-diff="expert" aria-pressed="false"><b>EXPERT</b><span>Fast, and they come while you reload</span></button>
+        <button type="button" class="diff-card" data-diff="nightmare" aria-pressed="false"><b>NIGHTMARE</b><span>They read how you move. For the very best</span></button>
       </div>
-      <div id="difficulty-desc" style="font-size:14px; line-height:1.5; color:#b9c0cb; margin-top:8px; letter-spacing:0; max-width:600px;">+ Reloading · Bullet leading · Reaction time · Skill variation · Smarter melee charges</div>
     </div>
   </div>
 
@@ -1446,6 +1305,7 @@
   <div id="match-over-screen">
     <div id="match-over-title">VICTORY</div>
     <div id="match-over-sub"></div>
+    <div id="match-over-easy"></div>   <!-- after somebody's first matches: a word on it (easy-start.js) -->
     <div id="match-over-score"></div>
     <section id="match-mvp" aria-labelledby="mvp-name" hidden>
       <div class="mvp-kicker"><span>MATCH MVP</span><span id="mvp-team"></span></div>
@@ -1571,6 +1431,7 @@
       document.getElementById('err').textContent='Failed to load socket.io.min.js';
     }
   </script>
+  <script src="game-sets.js"></script>   <!-- the modes, their groups, what PLAY starts, the ready kits; makes the mode cards -->
   <script src="equipment-models.js"></script>
   <script src="shop-catalog.js?v=37860d43dc30"></script>
   <script src="underworld-data.js"></script>
@@ -1660,6 +1521,7 @@
   <script src="chat.js"></script>
   <script src="rank-core.js"></script>
   <script src="ranked.js?v=rank-badges-2"></script>   <!-- ranked 1v1 / 2v2: the badges, the ladder panel, the result report -->
+  <script src="easy-start.js"></script>   <!-- PLAY starts a match at once; the first matches, the hints, wheel and right button -->
   <script src="windows.js"></script>   <!-- Esc closes the window on top (last of those that listen for keys) -->
   <script src="sound-data.js"></script>   <!-- the recordings (WEAPON_SAMPLES), as data: generated by tools/embed-sounds.js -->
 </body>

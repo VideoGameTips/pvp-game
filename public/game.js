@@ -63703,7 +63703,7 @@ function updateAmmoHint() {
   }
   hint.className = state;
   hint.textContent = state === 'low' ? 'LOW AMMO'
-    : state === 'empty' ? (currentWeapon.id==='harpoon_gun' ? (isTouchUI() ? 'TAP ↻ TO RECALL' : 'RIGHT-CLICK TO RECALL') : isTouchUI() ? 'TAP ↻ TO RELOAD' : 'PRESS R TO RELOAD')
+    : state === 'empty' ? (currentWeapon.id==='harpoon_gun' ? (isTouchUI() ? 'TAP ↻ TO RECALL' : 'RIGHT-CLICK TO RECALL') : isTouchUI() ? 'TAP ↻ TO RELOAD' : I18N.t('PRESS ' + keyLabel(keyBoundTo('reload')) + ' TO RELOAD'))
     : state === 'out' ? 'OUT OF AMMO · SWITCH WEAPON' : '';
   if (box) { box.classList.toggle('low', state === 'low'); box.classList.toggle('empty', state === 'empty'); box.classList.toggle('out', state === 'out'); }
   const rb = document.getElementById('btn-reload-mobile');
@@ -69982,7 +69982,7 @@ function syncAbilityButton() {
   if (ring) ring.style.setProperty('--cd', Math.round(pct * 100) + '%');
 }
 const isTouchUI = () => document.body.classList.contains('touch-ui');
-const fKeyHint = cap => isTouchUI() ? (cap ? 'Tap START' : 'tap START') : (cap ? 'Press F' : 'press F');
+const fKeyHint = cap => isTouchUI() ? (cap ? 'Tap START' : 'tap START') : (cap ? 'Press ' : 'press ') + keyLabel(keyBoundTo('interact'));
 
 // ── Grenade functions ──────────────────────────────────────────────────────
 function makeWorldGrenadeMesh() {
@@ -81264,6 +81264,7 @@ function confirmLoadout() {
   sanitizeLoadoutSlots();       // and the right kind in each: a primary in the secondary slot is put right here
 
   document.getElementById('loadout-screen').style.display = 'none';
+  if (loadoutMode === 'own') { window.PVP_EASY.keepHeld(); window.PVP_EASY.play(); return; }      // "Build your own": straight into a match with it
   if(gameStarted&&isDead&&match?.type==='elim'&&!match.over){
     watchEliminationRound();
     showAnnouncement('LOADOUT UPDATED','Active next round','#4cf',1400);return;
@@ -81686,8 +81687,8 @@ function finishLogin(result, creds) {
   updateUserInfoBar(); // populate user info for the mode screen
   // 🥚 Easter eggs on login (cursed password / secret name)
   try { checkLoginEggs(name, creds.guest || creds.sushi ? '' : creds.password); } catch (e) {}
-  // The playable hub is home now; the full mode list remains a fallback.
-  selectMode('lobby13');
+  // PLAY, MODES, WEAPONS or SHOP was pressed on the first screen (easy-start.js); without that, the lobby.
+  if (!window.PVP_EASY?.arrive()) selectMode('lobby13');
 }
 
 // "N online" on the login screen, so nobody walks into an empty game unwarned (#11).
@@ -81932,6 +81933,7 @@ function openModeMenu() {
   selectedMap = pickedMap; // a lobby match overwrote it with its own map; the picker decides again
   closeOtherDialogs(); setMoreMenu(false); // nothing left open from last time
   showModeGroup(modeGroup);
+  window.PVP_EASY?.paint();
   const ms = document.getElementById('mode-screen');
   ms.style.display = 'flex';
   ms.scrollTop = 0; // it used to reopen wherever it had last been scrolled to
@@ -81943,6 +81945,7 @@ function openModeMenu() {
 const SELF_KIT_MODES = ['dday', 'range', 'aim_trainer', 'obby', 'wave_dash', 'lobby13', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
 // The GAME_MODE_CONFIGS key being played (configs are shared objects: match by identity).
 function currentModeId() {
+  if (selectedModeConfig?.of) return selectedModeConfig.of;            // the mode with other numbers in it (easy-start.js)
   const hit = Object.entries(GAME_MODE_CONFIGS).find(([, cfg]) => cfg === selectedModeConfig);
   return hit ? hit[0] : null;
 }
@@ -81952,15 +81955,12 @@ function mapCardLabel(mapId) {
   if (!mapId || mapId === 'auto') return 'RANDOM';
   return MAP_NAMES[mapId] || MAP_GROUPS[mapId]?._customLabel || String(mapId).replace(/_/g, ' ').toUpperCase();
 }
-// The name its mode card shows ("1v1", "FFA · 5 Bots") — the config table has no labels.
-function modeCardLabel(modeId) {
-  const card = document.querySelector(`.mode-card[data-mode="${modeId}"]`);
-  const text = card && card.firstChild ? card.firstChild.textContent.trim() : '';
-  return text || modeId.toUpperCase();
-}
+// The name its card shows ("1v1", "FFA · 5 Bots"): game-sets.js.
+function modeCardLabel(modeId) { return PVP_SETS.label(modeId); }
 // 🔁 PLAY AGAIN: same mode, same loadout, no page reload. It used to be location.reload(),
 // which sent you back through login → Lobby 13 → MODES → loadout → READY UP.
 function rematchSameMode() {
+  if (selectedModeConfig?.quick) { window.PVP_EASY.play(); return; }
   const modeId = currentModeId();
   teardownMatchWorld();
   if (!modeId || SELF_KIT_MODES.includes(modeId)) { selectMode(modeId || 'lobby13'); return; }
@@ -82226,7 +82226,7 @@ document.addEventListener('langchange', () => {
 // One dialog at a time (#21): each of these used to open on top of whatever was already open, all in
 // different sizes. Closing is only hiding — every dialog rebuilds from current state when it opens.
 // index.html gives them one shared frame.
-const DIALOG_IDS = ['player-record-panel', 'stealth-panel', 'settings-hub-panel', 'controls-panel', 'touch-controls-panel', 'crosshair-panel', 'display-settings-panel', 'aimlab-overlay', 'hitmarker-panel', 'range-panel', 'match-analysis-panel', 'shoot-fx-panel', 'aim-assist-panel', 'weapon-skins-panel', 'item-skins-panel',
+const DIALOG_IDS = ['player-record-panel', 'kits-panel', 'stealth-panel', 'settings-hub-panel', 'controls-panel', 'touch-controls-panel', 'crosshair-panel', 'display-settings-panel', 'aimlab-overlay', 'hitmarker-panel', 'range-panel', 'match-analysis-panel', 'shoot-fx-panel', 'aim-assist-panel', 'weapon-skins-panel', 'item-skins-panel',
                     'skins-panel', 'kill-log-panel', 'char-chat-panel', 'diff-dialog', 'duel-panel', 'lobby-service-panel', 'backpack-panel','weapon-inspect-panel', 'floatdmg-panel', 'pixelizer-panel', 'idea-dialog', 'wrapq-panel', 'rk-panel'];
 function anyDialogOpen() {
   return !!document.getElementById('best-loadouts-panel')?.open ||
@@ -83364,6 +83364,7 @@ function applyProgress(u, r) {
 async function awardMatchCredits(kills, won, draw) {
   window.PVP_PLAYER_RECORD?.result(match, won, draw);
   window.PVP_SUSHI?.matchOver(match, kills);
+  window.PVP_EASY?.over(match, won, draw);
   if (!currentUser || currentUser.isAdmin) return;
   try {
     const r = await authRequest('/shop/award', { username: currentUser.username, password: currentUser.password, kills, won: !!won, draw: !!draw });
@@ -83635,7 +83636,7 @@ for (const id of ['name-input', 'pass-input']) {
   document.getElementById(id).addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
-    startGame();
+    document.getElementById('play-btn').click();
   });
 }
 // click + touchstart. Mid-match the document touchstart handler preventDefault()s every
@@ -84602,27 +84603,18 @@ function updateUserInfoBar() {
   if (!currentUser) return;
   const nameEl = document.getElementById('user-info-name');
   const unlocksEl = document.getElementById('user-info-unlocks');
-  if (nameEl) nameEl.textContent = currentUser.isAdmin ? `🔓 ADMIN · ${currentUser.username}` : `👤 ${currentUser.username}` + (currentUser.level > 0 ? ` · LV ${currentUser.level}` : '');
-  if (nameEl) nameEl.style.color = currentUser.isAdmin ? '#ff4444' : '#88ccff';
+  if (nameEl) nameEl.textContent = currentUser.username;
+  document.getElementById('user-info-level').textContent = currentUser.isAdmin ? 'ADMIN' : currentUser.level > 0 ? `Level ${currentUser.level}` : '';
   if (unlocksEl) {
-    const n = currentUser.unlocks?.length || 0;
-    const credits  = currentUser.isAdmin ? '∞' : (currentUser.credits ?? 0);
-    const frags    = currentUser.isAdmin ? '∞' : (currentUser.fragments ?? 0);
-    const ch = currentUser.chests || { common: 0, rare: 0 };
-    const cases = currentUser.isAdmin ? '∞' : (currentUser.skinCasePacks?.gen1_basic || 0);
-    const gen2Cases = currentUser.isAdmin ? '∞' : (currentUser.skinCasePacks?.gen2_entrances || 0);
-    const passTag = adminPassActive() && !currentUser.isAdmin
-      ? ` · <b style="color:#ffcc88">🪖 PASS ${Math.ceil(adminPassMsLeft()/60000)}m</b>`
-      : '';
-    unlocksEl.innerHTML = `${CURRENCY_ICON} <b style="color:#ffdd55">${credits}</b> · 🧩 <b style="color:#aaccff">${frags}</b> frags · 📦 ${ch.common}c/${ch.rare}r · 🎁 ${cases} skin · 🎬 ${gen2Cases} gen2 · 🪖 ${n}/24${passTag}`;
+    const pass = adminPassActive() && !currentUser.isAdmin ? ` · ${I18N.t('Admin Pass: {n} min', { n: Math.ceil(adminPassMsLeft() / 60000) })}` : '';
+    unlocksEl.innerHTML = PVP_ICON('donut') + (currentUser.isAdmin ? '∞' : currentUser.credits ?? 0) + pass;        // (fragments, chests and cases are in the shop and the backpack)
   }
   // Show admin panel button if admin
   let adminBtn = document.getElementById('admin-panel-btn');
   if (currentUser.isAdmin && !adminBtn) {
     adminBtn = document.createElement('button');
     adminBtn.id = 'admin-panel-btn';
-    adminBtn.textContent = '⚡ ADMIN PANEL [F2]';
-    adminBtn.style.cssText = 'padding:6px 14px;background:#3a1a1a;color:#ff4444;border:1px solid #ff4444;cursor:pointer;font-family:"Courier New",monospace;font-size:11px;letter-spacing:2px;border-radius:4px;';
+    adminBtn.innerHTML = PVP_ICON('shield') + 'ADMIN PANEL';
     adminBtn.addEventListener('click', toggleAdminPanel);
     const menu = document.getElementById('more-menu');
     if (menu) menu.appendChild(adminBtn);
@@ -85228,12 +85220,11 @@ function updateAdminCheats(dt) {
 // gameStarted === false, when a tap still produces a click; a touchstart handler here fired
 // on touch-DOWN and cancelled scrolling, so on a phone a swipe that began on a card launched
 // that mode instead of scrolling the list.
-document.querySelectorAll('.mode-card, .quick-card').forEach(card => {
-  card.addEventListener('click', () => { rememberModeGroup(card.dataset.mode); selectMode(card.dataset.mode); });
+document.querySelectorAll('.mode-card').forEach(card => {
+  card.addEventListener('click', () => selectMode(card.dataset.mode));
 });
-// The modes as tabs (#24): one group on screen at a time. The screen reopens on the group of the last
-// mode picked (quick start included), so CHANGE MODE lands next to what you just played.
-let modeGroup = 'team';
+// The modes as tabs (#24): one group on screen at a time, and the screen reopens on the group you were in.
+let modeGroup = PVP_SETS.groups[0].id;
 function showModeGroup(group) {
   modeGroup = group;
   document.querySelectorAll('.mode-tab').forEach(t => {
@@ -85243,15 +85234,7 @@ function showModeGroup(group) {
   });
   document.querySelectorAll('.mode-group').forEach(g => { g.hidden = g.dataset.group !== group; });
 }
-function rememberModeGroup(modeId) {
-  const card = document.querySelector(`.mode-group .mode-card[data-mode="${modeId}"]`);
-  if (card) modeGroup = card.closest('.mode-group').dataset.group;
-}
 document.querySelectorAll('.mode-tab').forEach(t => t.addEventListener('click', () => showModeGroup(t.dataset.group)));
-// each tab shows how many modes it holds — counted, so a new mode card updates it by itself
-document.querySelectorAll('.mode-tab small').forEach(n => {
-  n.textContent = document.querySelectorAll(`.mode-group[data-group="${n.parentElement.dataset.group}"] .mode-card`).length;
-});
 // ⋯ MORE (#24): the less-used buttons, same ids and handlers as before. Picking one, a click
 // anywhere else or Esc closes it.
 const moreBtn = document.getElementById('more-btn'), moreMenu = document.getElementById('more-menu');
@@ -85278,31 +85261,9 @@ document.addEventListener('keydown', e => {
   const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
   if (top && top.closest('#mode-screen')) selectMode('lobby13'); // not while a panel (shop, settings…) is open on top
 });
-// Difficulty selector
-const DIFFICULTY_DESCS = {
-  easy:   'Original AI · no reload · no leading · no reaction delay',
-  medium: '+ Reloading · Bullet leading · Reaction time · Skill variation · Smarter melee charges',
-  hard:   '+ Personalities · Weapon abilities · Focus fire · Low-HP retreat · Last-seen memory',
-  expert: '+ Faster aim/fire/reload · Weapon-aware pressure · Team comms · Punishes reloading · Trajectory prediction',
-  nightmare: '😈 Above Expert · Tight aim with human reaction time · Slide jumps, double jumps, scythe dashes · Hunts high ground · Retreats early · Reads how you move',
-};
 function selectDifficulty(diff) {
   selectedDifficulty = diff;
-  document.querySelectorAll('.diff-card').forEach(c => {
-    if (c.dataset.diff === diff) {
-      c.classList.add('selected');
-      c.style.background = c.dataset.diff === 'easy' ? 'rgba(68,204,255,0.2)'
-                          : c.dataset.diff === 'medium' ? 'rgba(255,204,68,0.2)'
-                          : c.dataset.diff === 'hard' ? 'rgba(255,68,68,0.2)'
-                          : c.dataset.diff === 'nightmare' ? 'rgba(255,0,60,0.28)'
-                          : 'rgba(204,0,255,0.2)';
-    } else {
-      c.classList.remove('selected');
-      c.style.background = 'transparent';
-    }
-  });
-  const desc = document.getElementById('difficulty-desc');
-  if (desc) desc.textContent = DIFFICULTY_DESCS[diff] || '';
+  document.querySelectorAll('.diff-card').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.diff === diff)));
   document.getElementById('diff-pick-value').textContent = diff.toUpperCase();
 }
 document.querySelectorAll('.diff-card').forEach(card => {
