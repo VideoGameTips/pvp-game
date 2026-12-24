@@ -25,6 +25,7 @@
     v: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]],
     f: [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]],
   });
+  const BLOCK_SIDES = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
   function pieces(shape, cs) {
     switch (shape) {
       case 'block': return [box(0, 0, 0, 1, 1, 1)];
@@ -67,7 +68,7 @@
   function cleanDoc(d) {
     const doc = d && typeof d === 'object' ? d : {};
     const num = (x, lo, hi, dflt) => { x = Number(x); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : dflt; };
-    const id = String(doc.id || '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    const id = String(doc.id || '').toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 40);
     const out = {
       v: 1, id: id.startsWith('vx_') ? id : 'vx_' + (id || Date.now().toString(36)),
       name: String(doc.name || 'My Map').slice(0, 40),
@@ -90,9 +91,24 @@
     }
     return out;
   }
-  function loadAll() { try { const a = JSON.parse(localStorage.getItem(STORE) || '[]'); return Array.isArray(a) ? a.map(cleanDoc) : []; } catch (e) { return []; } }
+  // Every saved map that can be read. One spoilt entry costs only itself, and two maps never share an id.
+  function loadAll() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) {}
+    const out = [], ids = new Set();
+    for (const d of Array.isArray(saved) ? saved : []) {
+      if (!d || typeof d !== 'object') continue;
+      try { const doc = cleanDoc(d); while (ids.has(doc.id)) doc.id += '_2'; ids.add(doc.id); out.push(doc); } catch (e) { console.warn('[map maker] skipped a saved map that cannot be read', e); }
+    }
+    return out;
+  }
+  // What cannot be read at all is put aside once, not written over.
+  function keepSpoilt() {
+    const raw = localStorage.getItem(STORE);
+    try { if (raw && !Array.isArray(JSON.parse(raw))) throw 0; } catch (e) { try { if (!localStorage.getItem(STORE + '.unreadable')) localStorage.setItem(STORE + '.unreadable', raw); } catch (e2) {} }
+  }
   function saveAll(list) { try { localStorage.setItem(STORE, JSON.stringify(list)); return true; } catch (e) { return false; } }
-  function saveDoc(doc) { const list = loadAll(), i = list.findIndex(m => m.id === doc.id), c = cleanDoc(doc); if (i >= 0) list[i] = c; else list.push(c); return saveAll(list) ? c : null; }
+  function saveDoc(doc) { keepSpoilt(); const list = loadAll(), i = list.findIndex(m => m.id === doc.id), c = cleanDoc(doc); if (i >= 0) list[i] = c; else list.push(c); return saveAll(list) ? c : null; }
   function deleteDoc(id) { saveAll(loadAll().filter(m => m.id !== id)); }
 
   // where a cell sits in the world: the grid is centred on the origin, the floor is y = 0
@@ -101,19 +117,23 @@
   // ── geometry: ONE merged mesh for the whole map. triCell says which cell each triangle came from (the editor picks with it). ──
   function buildGeometry(THREE, doc, opts = {}) {
     const cs = doc.cs, o = origin(doc), pos = [], nor = [], col = [], triCell = [];
-    const cache = new Map();
+    const cache = new Map(), at = (x, y, z) => x + (z + y * doc.nz) * doc.nx;
+    const solid = new Set(doc.cells.filter(c => c[3] === 0).map(c => at(c[0], c[1], c[2])));
     const c3 = new THREE.Color();
     for (let ci = 0; ci < doc.cells.length; ci++) {
       const [cx, cy, cz, s, rot, flip, colorIdx] = doc.cells[ci], shape = SHAPES[s];
-      const key = shape + ':' + rot + ':' + flip;
+      // a side that lies against another whole block is never seen (BLOCK_SIDES: in the order of box()'s faces)
+      const hidden = s === 0 && BLOCK_SIDES.map(([x, y, z]) => { const a = cx + x, b = cy + y, c = cz + z; return a >= 0 && b >= 0 && c >= 0 && a < doc.nx && b < doc.ny && c < doc.nz && solid.has(at(a, b, c)); });
+      const key = s === 0 ? shape : shape + ':' + rot + ':' + flip;
       let ps = cache.get(key);
-      if (!ps) { ps = pieces(shape, cs).map(p => transformPiece(p, rot, flip)); cache.set(key, ps); }
+      if (!ps) { ps = pieces(shape, cs).map(p => s === 0 ? p : transformPiece(p, rot, flip)); cache.set(key, ps); }
       c3.setHex(PALETTE[colorIdx] != null ? PALETTE[colorIdx] : 0x888888);
       const ox = o.x + cx * cs, oy = cy * cs, oz = o.z + cz * cs;
       for (const p of ps) {
         // the piece's middle, so every face can be turned to face outward whatever the winding it came with
         let mx = 0, my = 0, mz = 0; for (const v of p.v) { mx += v[0]; my += v[1]; mz += v[2]; } mx /= p.v.length; my /= p.v.length; mz /= p.v.length;
-        for (const face of p.f) {
+        for (const [side, face] of p.f.entries()) {
+          if (hidden && hidden[side]) continue;
           const a = p.v[face[0]], b = p.v[face[1]], c = p.v[face[2]];
           let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
           const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -138,7 +158,33 @@
   // Every cell is sampled on a grid of 0.25 m columns; each column becomes a box from the shape's underside to its top (a touch lower on a slope, since the body
   // checks half a body ahead), then identical neighbours are merged into big boxes. Returns { boxes: [{x0,y0,z0,x1,y1,z1}], ramps: [{x0,z0,ux,uz,run,rise,halfW}] } in world metres.
   function buildColliders(doc) {
-    const cs = doc.cs, o = origin(doc), sub = Math.max(1, Math.round(cs / 0.25)), s = cs / sub;       // sub columns each way, each s metres
+    // whole blocks and slabs are flat: one column each. The slopes and stairs are cut finer, less fine on a map made of tens of thousands of them.
+    const flat = [], cut = [];
+    for (const c of doc.cells) (c[3] <= 1 ? flat : cut).push(c);
+    let sub = Math.max(1, Math.round(doc.cs / 0.25)); while (sub > 2 && cut.length * sub * sub > 400000) sub >>= 1;
+    const boxes = piledUp([...columnBoxes(doc, flat, 1), ...columnBoxes(doc, cut, sub)]);
+    // the game's own slope list (a slide gains speed down one, a slide-jump launches up one): every right-way-up wedge ramp
+    const cs = doc.cs, o = origin(doc), ramps = [], dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    for (const [cx, cy, cz, si, rot, flip] of doc.cells) {
+      if (SHAPES[si] !== 'ramp' || flip) continue;
+      const [ux, uz] = dirs[rot], mx = o.x + (cx + 0.5) * cs, mz = o.z + (cz + 0.5) * cs;
+      ramps.push({ x0: mx - ux * cs / 2, z0: mz - uz * cs / 2, ux, uz, run: cs, rise: cs, halfW: cs / 2, y: cy * cs });
+    }
+    return { boxes, ramps };
+  }
+  // boxes of one footprint standing on each other are one box
+  function piledUp(boxes) {
+    const piles = new Map(), out = [];
+    for (const b of boxes) { const k = [b.x0, b.x1, b.z0, b.z1].join(); if (piles.has(k)) piles.get(k).push(b); else piles.set(k, [b]); }
+    for (const pile of piles.values()) {
+      pile.sort((a, b) => a.y0 - b.y0);
+      let top = null;
+      for (const b of pile) { if (top && Math.abs(b.y0 - top.y1) < 0.001) top.y1 = b.y1; else out.push(top = b); }
+    }
+    return out;
+  }
+  function columnBoxes(doc, cells, sub) {
+    const cs = doc.cs, o = origin(doc), s = cs / sub;                                                    // sub columns each way, each s metres
     const cols = new Map();                                                                             // 'bottom|top' -> Map('ix,iz' -> [ix, iz])
     const add = (ix, iz, b, t) => {
       if (t - b < 0.01) return;
@@ -147,7 +193,7 @@
       m.set(ix + ',' + iz, [ix, iz]);
     };
     const R = 0.38 + 0.125;
-    for (const [cx, cy, cz, si, rot, flip] of doc.cells) {
+    for (const [cx, cy, cz, si, rot, flip] of cells) {
       const shape = SHAPES[si], base = cy * cs;
       for (let a = 0; a < sub; a++) for (let b = 0; b < sub; b++) {
         const u = (a + 0.5) / sub, w = (b + 0.5) / sub, [sx, sz] = unrotXZ(u, w, rot);
@@ -186,14 +232,7 @@
       }
       flush();
     }
-    // the game's own slope list (a slide gains speed down one, a slide-jump launches up one): every right-way-up wedge ramp
-    const ramps = [], dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-    for (const [cx, cy, cz, si, rot, flip] of doc.cells) {
-      if (SHAPES[si] !== 'ramp' || flip) continue;
-      const [ux, uz] = dirs[rot], mx = o.x + (cx + 0.5) * cs, mz = o.z + (cz + 0.5) * cs;
-      ramps.push({ x0: mx - ux * cs / 2, z0: mz - uz * cs / 2, ux, uz, run: cs, rise: cs, halfW: cs / 2, y: cy * cs });
-    }
-    return { boxes, ramps };
+    return boxes;
   }
 
   // ── a little picture of a shape (for buttons): a flat-shaded isometric drawing on a 2D canvas ──

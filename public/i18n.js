@@ -1287,6 +1287,8 @@
     '😂 Fists are free. They have always been free. They will always be free.': '😂 拳头免费。一直免费。永远免费。',
     // ── p02 ──
     'Building the map…': '正在搭地图…',
+    'MAP MAKER': '地图编辑器', 'BACK TO GAME': '回到游戏', 'TEST YOUR MAP': '试玩你的地图', 'free-for-all against bots · click to start': '和机器人混战，点一下开始',
+    'MAP NOT FOUND': '找不到地图', 'That map is not saved in this browser': '这个浏览器里没有这张地图', 'COULD NOT START': '开始不了', 'Something in this map does not work': '这张地图有地方坏了',
     'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
   };
 
@@ -1442,7 +1444,7 @@
   }
 
   // More Chinese that comes with a part of the game fetched later (story-modes-zh.js).
-  window.I18N = { t, add: table => { readTable(table); cache.clear(); }, exact: exactOnly, setLang, get lang() { return lang; }, translate: translateTree };
+  window.I18N = { t, add: table => { readTable(table); cache.clear(); translateTree(document.body); }, exact: exactOnly, setLang, get lang() { return lang; }, translate: translateTree };
 
   // Loaded at the top of <body>: the observer translates the static markup as it comes in, before it is seen.
   applyLangAttr();
