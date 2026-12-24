@@ -52966,7 +52966,8 @@ function syncBotMesh(bot, opts = {}) {
   if(opts.resetPose)armRemoteMesh(mesh,bot.weaponId);
   const y = Number.isFinite(bot.y) ? bot.y : 0;
   mesh.position.set(bot.x || 0, y, bot.z || 0);
-  mesh.rotation.y = (bot.rotY || 0) + Math.PI;
+  mesh._turnTo = (bot.rotY || 0) + Math.PI;                  // (turnBody brings the body round)
+  if (opts.resetPose || mesh.visible === false) mesh.rotation.y = mesh._turnTo;
   if (opts.visible !== undefined) mesh.visible = !!opts.visible;
   if (opts.resetPose) resetDeathPose(mesh);
   return mesh;
@@ -68405,6 +68406,7 @@ function animateCharacters(dt) {
   for (const id in remoteMeshes) {
     const mesh = remoteMeshes[id];
     if (!mesh || !mesh.visible || !mesh._rig) continue;
+    turnBody(mesh, dt);
     const step = limbTime(mesh, dt); if (!step) continue;
     let crouchTarget = 0;
     let slideTarget = 0;
