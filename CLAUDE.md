@@ -189,8 +189,20 @@ Beside them in `public/`, the parts with a file of their own: `mode-rules.js`, `
 `reloads.js`, `finishers.js` (skins, reloads, finishers), `sound*.js`, `shop*.js`, `lobby-*.js`, `i18n*.js`, `specks.js` (sparks, dust, splats), `frame.js` (the main loop).
 
 
+Five things to play for, each in files of its own that bring their own Chinese along (`I18N.add` at the top or the end of the file). The first comment of each says how it works:
+
+| what | files | where the rest of the game asks it |
+|---|---|---|
+| three goals a day | `daily-goals.js` (the table, read by the server too), `daily.js` | `PVP_DAILY.kill / over / paint`; what a goal pays, and that it pays once: `/shop/daily` in `server.js` |
+| airdrops in King of the Hill | `airdrop.js` | `PVP_AIRDROP.absorb` (armour), `bot._errand` (bots run there); only against bots |
+| upgrades in Zombie Tower | `tower-perks.js` (what they do), `tower-perk-cards.js` (the cards) | `PERK_RULES` in `MODE_RULES.zombie`: `power, tempo, reloads, pace, softer, wards` |
+| the Party Cup | `party-cup.js`, `party-cup-zh.js` | `match.cfg.cup`: `endMatch` and the match clock hand over to `PVP_CUP.gameOver` |
+| playing with friends | `friend-rooms.js` (server), `friends-door.js`, `friends.js` | `?room=ABCD` on all four addresses; a match of a room is a lobby match like any other |
+
 - **One name, one meaning.** Every script of the page shares one set of global names. Two files with a function of the same name load without a
   word, and the one that comes last wins (mines, C4 and fire bottles once did nothing at all because of that). `node tools/verify-names.js` looks for it.
+- **The next map is built while nobody plays** (`buildSoon` in `map-loader.js`, called by `getReady` in `easy-start.js`): on the first screen and on the results, a few
+  milliseconds at a time, so that PLAY goes straight in. A step that builds a map must not look at what is being played just then.
 - **What a first match does not need is fetched later** (`public/packs.js`): `needPack(name)` for the packs named there, `needFiles([...])` for
   anything else. What stays in the page may name such a file's functions only where they run after it is here. `node tools/verify-packs.js`.
 - Weapons: `WEAPONS[]` (primary+secondary), `MELEE_ITEMS[]`, `SUPPORT_ITEMS[]` in `game/weapons.js`; what they cost and which are archived in `game/numbers.js`.
