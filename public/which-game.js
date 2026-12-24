@@ -6,7 +6,7 @@
   'use strict';
   const GAMES = {                     // slug: what the site calls it (its address, its boards)
     arena: { slug: 'pvp', name: 'PVP ARENA', line: 'Free 3D arena shooter · no download' },
-    hill: { slug: 'hill', name: 'KING OF THE HILL', line: '100 players on one island: tanks, planes, one hill' },
+    hill: { slug: 'hill', name: 'KING OF THE HILL', line: '100 fighters, tanks and planes. Last one alive wins' },
     zombies: { slug: 'zombies', name: 'ZOMBIE TOWER', line: '24 floors full of zombies. How high do you get?' },
     party: { slug: 'party', name: 'PARTY BRAWL', line: 'Pies, rockets, dice: silly fights with friends' },
   };

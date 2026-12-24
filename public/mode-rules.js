@@ -282,14 +282,14 @@ MODE_RULES.ffa = { scatter: true,
 MODE_RULES.br = {
   enter() { standInTheOpen(brSpawnSpot()); },
   botBack: () => false,
-  back: () => match.cfg.squad ? null : match.lives[myId] > 0
+  back: () => match.cfg.squad ? { say: PVP_SQUAD.wait, watch: 3000 } : match.lives[myId] > 0
     ? { ms: 4000, lives: match.lives[myId], shield: 3000, place: MODE_RULES.br.enter }
     : { watch: 3000 },
   init() { match.lives[myId] = match.cfg.livesPerPlayer || 3; },
   start() {
     const lives = match.cfg.livesPerPlayer || 3;
     for (const b of gameBots) match.lives[b.id] = lives;
-    showAnnouncement('KING OF THE HILL', `${gameBots.length + 1} players · ${lives} lives each · last alive wins`, '#ffaa44', 3200);
+    if (!match.cfg.squad) showAnnouncement('KING OF THE HILL', `${gameBots.length + 1} players · ${lives} lives each · last alive wins`, '#ffaa44', 3200);
   },
   kill(id) {
     if (match.cfg.squad) return;
@@ -299,6 +299,6 @@ MODE_RULES.br = {
     const up = Object.keys(match.lives).filter(k => match.lives[k] > 0);
     if (up.length <= 1) endMatch(up[0] === myId ? 'ally' : 'enemy', up[0] === myId ? 'LAST ONE STANDING!' : 'BETTER LUCK NEXT TIME');
   },
-  bar: () => [`${match.lives[myId] ?? 0}/${match.cfg.livesPerPlayer || 3} LIVES`, modeName(), `${match.roundActive ? Object.values(match.lives).filter(n => n > 0).length : gameBots.length + 1} PLAYERS ALIVE`],      // (the lives are handed out when the countdown ends)
+  bar: () => { const says = MAP_MECH[activeMapName]?.says?.(); return [`${match.lives[myId] ?? 0}/${match.cfg.livesPerPlayer || 3} LIVES`, says?.[0] || modeName(), `${match.roundActive ? Object.values(match.lives).filter(n => n > 0).length : gameBots.length + 1} PLAYERS ALIVE`, says?.[1]]; },      // (the lives are handed out when the countdown ends)
   score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
 };

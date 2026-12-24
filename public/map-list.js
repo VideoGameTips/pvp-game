@@ -89,7 +89,7 @@ const MAP_LIST = {
 
 // The places one mode is played on and nobody votes for. Everything else about them stands with their mode, in game.js.
 const MODE_MAPS = {
-  battlefield: { files: ['map-kit.js', 'theme-kit.js', 'battlefield-map.js'] },
+  battlefield: { name: 'Battlefield', files: ['map-kit.js', 'theme-kit.js', 'battlefield-map.js'] },
   range: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   obby: { files: ['decor-kit.js', 'obby.js'] },
   m4_tower: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },

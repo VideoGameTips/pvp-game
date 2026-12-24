@@ -59,7 +59,7 @@ let _indexToken = null, _indexHtml = null;
 // another head (the tab, a link shared in a chat, the search engines), and its files from /pvp/ like the arena's, so that nothing is fetched twice.
 // On your own computer there is no /pvp/: /?game=hill does the same there.
 const PAGES = {
-  hill: ['King of the Hill — free 3D battle for 100 players in your browser', 'A free 3D battle in the browser: 100 players, three lives, tanks, planes and one hill to hold. No download, no install.'],
+  hill: ['King of the Hill — free 3D battle for 100 players in your browser', 'A free 3D battle in the browser: 100 players, three lives each, tanks and planes, and the last one alive wins. No download, no install.'],
   zombies: ['Zombie Tower — free 3D zombie shooter in your browser', 'A free 3D zombie game in the browser: climb 24 floors starting with your fists, or hold a farmhouse with your team. No download, no install.'],
   party: ['Party Brawl — free 3D party shooter in your browser', 'Silly 3D fights in the browser: cream pies, rockets, dice and one giant against ten hunters. No download, no install.'],
 };

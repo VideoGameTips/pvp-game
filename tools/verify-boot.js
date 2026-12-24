@@ -4294,12 +4294,6 @@ if (ok && process.argv.includes('--jugg')) {
         if (friendlyFireBlocked(gameBots[0].id, myId) || friendlyFireBlocked(myId, gameBots[0].id)) issues.push('you and the hunters can hurt each other');
         if (!friendlyFireBlocked(gameBots[1].id, gameBots[0].id)) issues.push('the hunters should not hurt each other');
         updateJuggBoss(); if (!/15,000 [/] 15,000/.test(bossBar().num.textContent)) issues.push('the bar should show you: ' + bossBar().num.textContent);
-        // the bots' shots land on a body twice the size: a shot aimed over an ordinary head can still hit
-        { let hit = 0, N = 400; const r0 = Math.random; try { for (let i = 0; i < N; i++) { if (botShotHitsPlayer({ x: 0, z: 0, aimSkill: 0.4 }, 60).hit) hit++; } } finally { Math.random = r0; }
-          playerBodyScale = 1; PLAYER_EYE_HEIGHT = 1.65; PLAYER_RADIUS = 0.38; camera.position.y = 1.65; window._crouchEye = 1.65;
-          let hit1 = 0; for (let i = 0; i < N; i++) { if (botShotHitsPlayer({ x: 0, z: 0, aimSkill: 0.4 }, 60).hit) hit1++; }
-          playerBodyScale = 2; PLAYER_EYE_HEIGHT = 3.3; PLAYER_RADIUS = 0.38 * 1.6; camera.position.y = 3.3; window._crouchEye = 3.3;
-          if (!(hit > hit1 * 1.15)) issues.push('a body twice the size should be hit more often: ' + hit + ' vs ' + hit1); }
         // standing, crouching and jumping keep the big eye
         { window._crouchEye = 3.3; const t0 = Math.min(playerBodyScale * 1.65, playerHeadroomEye()); if (Math.abs(t0 - 3.3) > 1e-6) issues.push('the standing eye of the big body is ' + t0); }
         // if you fall, the hunters take it

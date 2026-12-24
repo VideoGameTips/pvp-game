@@ -40,6 +40,19 @@
     paintSpecks(g, r, 256, 2600, ['#ffffff', '#b4b4b4', '#c8c8c8'], 4); paintSpecks(g, r, 256, 260, ['#8c8c8c', '#a2a2a2'], 8);
   }, 1);
 
+  // rough blocks laid in rows. One box is drawn at many sizes: the picture is laid on in metres, so that a stone is a stone on every wall
+  const masonry = () => {
+    const map = paintedTexture(256, 256, g => {
+      const r = seeded(53); g.fillStyle = '#6f6358'; g.fillRect(0, 0, 256, 256);
+      for (let row = 0; row < 4; row++) for (let i = 0; i < 3; i++) { const x = (i * 86 + row * 43) % 256, light = 128 + r() * 34; g.fillStyle = `rgb(${light + 14},${light},${light - 16})`; for (const dx of [0, -256]) g.fillRect(x + dx + 2, row * 64 + 2, 81, 60); }
+      paintSpecks(g, r, 256, 900, ['rgba(40,30,24,.25)', 'rgba(255,240,220,.16)'], 5);
+    }, 1), look = new THREE.MeshLambertMaterial({ map });
+    look.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      vec3 far = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      vMapUv = (abs(normal.y) > .5 ? far.xz : abs(normal.x) > .5 ? far.zy : far.xy) / 2.4;`); };
+    return look;
+  };
+
   const drawLand = group => terrainMesh(group, { X: HALF, Z: HALF, cell: CELL, height, bright: 1.15, uneven: .2, map: gravelTexture(),
     bands: [[0, 0x2b2320], [2.5, 0x6b5a45], [7, 0x4d6b34], [18, 0x5b6236], [26, 0x574a41], [40, 0x3b332f], [50, 0x4a2a22]],
     paint: (c, x, z) => { if (Math.hypot(x, z) < 17) c.setHex(0x8a3418); } });                              // the crater floor still glows
@@ -61,7 +74,7 @@
         if (height(x, z) < 2) continue;
         const w = 1.6 + r() * 3.2, deep = 1.6 + r() * 3, h = r() < .65 ? 1 + r() * .6 : 2.1 + r() * 1.4, turn = r() * 3.14;
         const { base, top } = solid(x, z, w * .85, deep * .85, h, turn);
-        rocks.push([x, (top + base) / 2, z, w * .62, (top - base) * .62, deep * .62, turn]); placed++;
+        rocks.push([x, (top + base) / 2, z, boulderReach(w), (top - base) * .62, boulderReach(deep), turn]); placed++;
       }
       // the broken ring of a temple round the crater, for the last fight
       for (let i = 0; i < 16; i++) {
@@ -86,7 +99,7 @@
         placed++;
       }
       drawCrowd(group, new THREE.DodecahedronGeometry(1), flatLook(0x4b423d), rocks);
-      drawCrowd(group, new THREE.BoxGeometry(1.8, 1, 1.8), flatLook(0x8d7f70), pillars);
+      drawCrowd(group, new THREE.BoxGeometry(1.8, 1, 1.8), masonry(), pillars);
       drawCrowd(group, new THREE.CylinderGeometry(.2, .32, 1, 7), flatLook(0x6a4b30), trunks);
       drawCrowd(group, new THREE.BoxGeometry(1, 1, 1), flatLook(0x3f7a32), fronds);
       drawLand(group);
@@ -110,6 +123,7 @@
     [WAIT + RISE, '👑 FIGHT FOR THE SUMMIT', 'The lava has stopped', '#ffcc44'],
   ];
   MAP_MECH[ID] = {
+    says: () => S.t < WAIT ? [`LAVA RISES IN ${Math.ceil(WAIT - S.t)}s`, '#ffc27a'] : S.t < WAIT + RISE ? ['LAVA RISING · CLIMB', '#ff8a4a'] : null,      // (in the bar on top)
     reset() { S.t = 0; S.lava = SEA; S.tick = 0; S.said = 0; if (lava) lava.position.y = SEA; },
     update(dt) {
       if (lavaTex) { lavaTex.offset.x += dt * .006; lavaTex.offset.y += dt * .004; }

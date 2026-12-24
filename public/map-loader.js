@@ -214,7 +214,8 @@ function warmScene() {
   const odd = [], away = new THREE.Group(); away.children = window.PVP_VEHICLES?.putAway() || [];
   PVP_SPECKS.ready();
   scene.traverse(o => { if (o.material && !o.geometry) { odd.push([o, o.material]); o.material = null; } });      // (a muzzle flash: a group that says which material its parts have)
-  try { return Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(away, camera, scene)]); } finally { for (const [o, material] of odd) o.material = material; }
+  try { renderer.compile(scene, camera); renderer.compile(away, camera, scene); } finally { for (const [o, material] of odd) o.material = material; }
+  return new Promise(done => { const look = () => renderer.info.programs.every(p => p.isReady()) ? done() : setTimeout(look, 20); look(); });      // (not compileAsync: it breaks when something is thrown away meanwhile)
 }
 // What it has made ready stays: three.js throws a program away with the last thing that used it, and the next spark or shell case had to wait for it again.
 function keepPrograms() { for (const p of renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } }

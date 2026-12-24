@@ -2336,8 +2336,6 @@ let lastPlayerPos = new THREE.Vector3();    // For computing player velocity (bo
 let playerVelocity = new THREE.Vector3();   // Smoothed
 // EXPERT: track recent player positions to predict trajectory (last 8 samples)
 const playerPosHistory = [];                // [{x, z, t}, …]
-// EXPERT: telepathic team comms — last known player sighting (shared across all expert bots on a team)
-const teamSightings = { ally: null, enemy: null }; // each: { x, z, t }
 // EXPERT: precomputed weapon DPS lookup
 const WEAPON_DPS_CACHE = (() => {
   const out = {};
@@ -5545,9 +5543,6 @@ camera.updateMatrixWorld = function (force) {
   const all = this.children; this.children = all.filter(o => o.visible);
   try { THREE.PerspectiveCamera.prototype.updateMatrixWorld.call(this, force); } finally { this.children = all; }
 };
-
-// ── Weapon view models ─────────────────────────────────────────────────────
-const sMat  = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
 
 // ── 💥 Muzzle blast ────────────────────────────────────────────────────────
 // Brief, violently bright, throws light on what is in front of you, and leaves smoke behind. One pooled light and a ring of puffs, so a minigun allocates nothing.
@@ -11283,6 +11278,20 @@ function cyclePlayerView() {
   PLAYER_VIEW.mode = modes[(modes.indexOf(PLAYER_VIEW.mode) + 1) % modes.length];
   showAnnouncement(PLAYER_VIEW.mode.toUpperCase() + ' PERSON', '', '#a8d9ff', 1000);
 }
+// How far a camera can stand from the target in that direction before a wall or the ground is in its way (m).
+function roomBehind(target, offset, but = null) {
+  const way = offset.clone().normalize(), ray = new THREE.Ray(target, way), at = new THREE.Vector3(), land = MAP_TERRAIN[activeMapName] || (() => MAP_VOID[activeMapName] ? -1e9 : 0);
+  let distance = offset.length();
+  for (const box of wallColliders) if (box !== but && ray.intersectBox(box, at)) distance = Math.min(distance, Math.max(.15, at.distanceTo(target) - .25));
+  for (let d = .4; d < distance; d += .4) if (target.y + way.y * d < land(target.x + way.x * d, target.z + way.z * d) + .3) return Math.max(.15, d - .4);
+  return distance;
+}
+// Behind somebody else, for whoever watches them: over the shoulder, or behind what they drive. → where the eyes are, the way they look, how far back there is room
+function behindThem(id, x, y, z) {
+  const v = gameBots.find(b => b.id === id)?._driving, yaw = v ? v.yaw + (v.mount?.yaw.rotation.y || 0) : (remoteMeshes[id]?.rotation.y || 0) - Math.PI, [far, up] = v ? window.PVP_VEHICLES.KINDS[v.kind].cam : [3.4, .7];
+  const eye = v ? new THREE.Vector3(v.x, v.y + 2, v.z) : new THREE.Vector3(x, y, z), back = new THREE.Vector3(Math.sin(yaw) * far, up, Math.cos(yaw) * far), room = roomBehind(eye, back, v?.box);
+  return { eye, yaw, room, riding: !!v, at: eye.clone().add(back.setLength(room)) };
+}
 function updatePlayerView(dt) {
   if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
   if (pilotedVehicle?.vv) return window.PVP_VEHICLES.viewCamera();
@@ -11318,12 +11327,7 @@ function updatePlayerView(dt) {
   const offset = PLAYER_VIEW.mode === 'third'
     ? forward.clone().multiplyScalar(-3.6).add(new THREE.Vector3(Math.cos(euler.y) * .65, .9, -Math.sin(euler.y) * .65))
     : new THREE.Vector3(-Math.sin(euler.y) * 4, 1.1, -Math.cos(euler.y) * 4);
-  const ray = new THREE.Ray(target, offset.clone().normalize());
-  let distance = offset.length();
-  for (const box of wallColliders) {
-    const hit = ray.intersectBox(box, new THREE.Vector3());
-    if (hit) distance = Math.min(distance, Math.max(.15, hit.distanceTo(target) - .25));
-  }
+  const distance = roomBehind(target, offset);
   if (distance < .75) { actor.visible = false; return camera; }
   c.position.copy(target).add(offset.setLength(distance));
   if (PLAYER_VIEW.mode === 'second') c.lookAt(target);
@@ -13665,8 +13669,10 @@ function updateKillerView(dt) {
   K.mode = view;
   K.pitch += (snap.pitch - K.pitch) * Math.min(1, dt * 18);
   for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // whatever the game turned back on
-  const f = new THREE.Vector3(-Math.sin(snap.yaw), 0, -Math.cos(snap.yaw));
-  if (view === 'first') {
+  const f = new THREE.Vector3(-Math.sin(snap.yaw), 0, -Math.cos(snap.yaw)), them = behindThem(K.id, snap.x, snap.y, snap.z);
+  if (them.riding) {                                                  // (at the wheel their eyes are in the middle of the machine)
+    camera.position.copy(them.at); camera.rotation.set(-.12, them.yaw, 0, 'YXZ');
+  } else if (view === 'first') {
     if (!K.hid) K.hid = true;
     snap.mesh.visible = false;                                       // their body stays out of their own eyes
     camera.position.set(snap.x, snap.y, snap.z);
@@ -22200,8 +22206,7 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
           recordCharMemory(bot.charId, { youKilledThemWith: weaponDisplayName(currentEquippedId()), team: bot.team });
           noteRival(bot, 'youKilled');
         }
-        const kc = document.getElementById('kill-count');
-        if (kc) kc.textContent = `Kills: ${myKills}`;
+        sayKills();
         const botName = players[pid]?.name || 'Bot';
         if (firstCount) {
           if (dealtToBot > 0) playHitConfirmSound(headshot ? 'head' : 'hit', hitTier);   // (a killing headshot rings the ding too, then the kill tone)
@@ -22577,11 +22582,6 @@ function botCandidateSight(bot, target) {
   if (!state || id == null || target._phantom) return null;
   if (!state.samples.has(id)) state.samples.set(id, sampleTargetSight(botSightEye(bot), target, 'bot:' + bot.id + ':' + id, state.at));
   return state.samples.get(id);
-}
-function botTargetDistance(bot, target, limit = Infinity) {
-  const distance = Math.hypot(target.x - bot.x, target.z - bot.z);
-  if (distance >= limit) return Infinity;
-  return botCandidateSight(bot, target)?.visible ? distance : Infinity;
 }
 function botPerceivedTarget(bot) {
   const now = window.PVP_BATTLE_SIM?.active ? window.PVP_BATTLE_SIM.now : Date.now(), epoch = sightEpoch();
@@ -25083,7 +25083,7 @@ function feel2Css() {
   .hp-cracks.on { opacity: .72; }
   .intro-card { position: fixed; left: 50%; top: 62px; z-index: 81; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 24px)); padding: 12px 18px 14px; border: 1px solid var(--h-line); border-radius: var(--w-R); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
   .intro-mode { color: var(--w-gold); font-weight: 700; } .intro-map { margin: 0 0 6px; font-size: clamp(24px, 5vw, 34px); line-height: 1.2; font-weight: 800; }
-  .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
+  .intro-aim { margin: 0 0 8px; font-size: 17px; font-weight: 700; } .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
   .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
   body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
   body.touch-ui:has(.intro-card) #weapon-selector { visibility: hidden; }
@@ -25202,7 +25202,7 @@ function feelPickupGlowTick(gl, t, i) {
 // 8. Match intro card: the map, the mode, who is on whose side, before the countdown ends
 function showMatchIntroCard() {
   try {
-    if (!match || !['elim', 'race', 'ffa', 'br', 'frontlines'].includes(match.type) || (match.round || 1) > 1) return;
+    if (!match || !['elim', 'race', 'ffa', 'br', 'frontlines', 'dday'].includes(match.type) || (match.round || 1) > 1) return;
     feel2Css();
     setTimeout(() => {
       if (!match || match.over) return;
@@ -25219,8 +25219,10 @@ function showMatchIntroCard() {
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
-        : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>`;
-      el.innerHTML = `<div class="intro-mode">${esc(match.cfg?.forcedMap ? '' : mode)}</div><div class="intro-map">${esc(match.cfg?.forcedMap ? mode : mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
+        : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div>${theirs.length ? `<div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>` : ''}`;
+      const aim = ['br', 'frontlines', 'dday'].includes(match.type) || match.cfg?.forcedMap ? `<p class="intro-aim">${esc(PVP_SETS.modes[modeId]?.[1] || '')}</p>` : '';      // (what it is about, where it is not simply one team against another)
+      const map = match.cfg?.forcedMap ? mode : mapCardLabel(activeMapName);      // (a mode with a hall of its own: one name is enough)
+      el.innerHTML = `${map.toUpperCase() === mode.toUpperCase() ? '' : `<div class="intro-mode">${esc(mode)}</div>`}<div class="intro-map">${esc(map)}</div>${aim}<div class="intro-teams">${teams}</div>`;
       document.body.appendChild(el);
       const a = el.animate([{ opacity: 0, transform: 'translate(-50%,-24px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.82 }, { opacity: 0, transform: 'translate(-50%,-10px)' }], { duration: 3400, easing: 'ease-out' });
       a.onfinish = () => el.remove(); setTimeout(() => el.remove(), 4200);
@@ -25263,7 +25265,7 @@ function feelNoteKill(targetId, killerId) {
 function feelFinalFreeze() {                         // returns how long the picture is held (ms), 0 for no freeze
   try {
     const k = _feelLastKill;
-    if (!k || !match || match.forfeit || !['elim', 'race', 'ffa', 'br', 'frontlines'].includes(match.type)) return 0;
+    if (!k || !match || match.forfeit || !['elim', 'race', 'ffa', 'br', 'frontlines', 'dday'].includes(match.type)) return 0;
     if (performance.now() - k.t > 900 || !k.killerId || k.killerId === k.targetId || !k.tn) return 0;
     _feelLastKill = null; feel2Css();
     const MS = 1250; _feelFreezeUntil = performance.now() + MS; _feelFreezeDrawn = false;
@@ -25385,8 +25387,8 @@ function watchEliminationRound() {
 function enterSpectator() {
   if (window.PVP_RAGDOLL?.controlling) return;
   spectatorState ||= { idx: 0, lastSwitch: 0 };
-  hideHeldModels();
-  if (outOfLives()) releasePointer();          // for PLAY AGAIN and LEAVE
+  hideHeldModels(); hideDeathCard();      // (the bar below says the same from now on)
+  if (outOfLives() || match?.cfg.squad) releasePointer();          // for its buttons
   showSpectatorHUD();
   updateSpectatorHUD();
 }
@@ -25397,11 +25399,19 @@ function exitSpectator() {
   const hud = document.getElementById('spectator-hud');
   if (hud) hud.style.display = 'none';
 }
+// Who is watched stays watched, whoever else falls or comes back: their place in the list, or whoever stands there now
+function watchedAlly(allies) {
+  const S = spectatorState, at = allies.findIndex(a => a.id === S.id);
+  if (at >= 0) return S.idx = at;
+  S.idx %= allies.length; S.id = allies[S.idx].id;
+  return S.idx;
+}
 function spectatorCycle(dir) {
   if (!spectatorState) return;
   const allies = getLiveAllies();
   if (allies.length === 0) return;
-  spectatorState.idx = ((spectatorState.idx + dir) % allies.length + allies.length) % allies.length;
+  spectatorState.idx = ((watchedAlly(allies) + dir) % allies.length + allies.length) % allies.length;
+  spectatorState.id = allies[spectatorState.idx].id;
   spectatorState.lastSwitch = performance.now();
   updateSpectatorHUD();
 }
@@ -25413,11 +25423,10 @@ function updateSpectatorCamera(dt) {
   if (!spectatorState) return;
   const allies = getLiveAllies();
   if (allies.length === 0) return;
-  // Clamp idx in case allies died
-  if (spectatorState.idx >= allies.length) spectatorState.idx = 0;
-  const ally = allies[spectatorState.idx];
-  camera.position.set(ally.x, (ally.y || 0) + 1.65, ally.z);
-  camera.rotation.set(players[ally.id]?.rotX || 0, ally.rotY - Math.PI, 0, 'YXZ');
+  const ally = allies[watchedAlly(allies)];
+  // Over their shoulder; through their eyes only where there is no room behind them.
+  const { eye, yaw, room, at } = behindThem(ally.id, ally.x, (ally.y || 0) + 1.65, ally.z), near = room < .9, goal = near ? eye : at, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(near ? players[ally.id]?.rotX || 0 : -.12, yaw, 0, 'YXZ')), soft = camera.position.distanceTo(goal) < 6 ? Math.min(1, dt * 9) : 1;
+  camera.position.lerp(goal, soft); camera.quaternion.slerp(turn, soft);
 }
 function showSpectatorHUD() {
   let hud = document.getElementById('spectator-hud');
@@ -25439,10 +25448,9 @@ function updateSpectatorHUD() {
   const out = outOfLives(), say = text => { if (info && info._says !== text) info.textContent = info._says = text; };
   for (const id of ['spectator-again', 'spectator-leave']) document.getElementById(id).hidden = !out;
   if (allies.length === 0) { say(out ? 'You are out' : 'Waiting for next round'); return; }
-  spectatorState.idx%=allies.length;
-  const ally = allies[spectatorState.idx];
-  const name = players[ally.id]?.name || 'Ally';
-  say(out ? `You are out · ${allies.length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
+  const ally = allies[watchedAlly(allies)];
+  const name = players[ally.id]?.name || 'Ally', wait = modeRules().back?.()?.say?.();
+  say(wait ? `${wait} · Watching ${name}` : out ? `You are out · ${Object.values(match.lives).filter(n => n > 0).length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
 }
 
 // Client-side bot damage to player (applies immediately; server also processes for auth)
@@ -25504,91 +25512,6 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['predator_uav', 0], ['care_package', 0], ['tac_nuke', 500],
   // New melees
 ]);
-// 🛹 Does a bot's shot actually connect with the player's hitbox this frame?
-// Models the bot firing from gun height toward a "standing center-mass" aim
-// point (with skill/distance vertical spread), then tests that point against
-// the player's crouch-adjusted hit spheres — mirrors the player→entity hitbox
-// in updateBullets. Result: crouching/sliding (which lowers the spheres) makes
-// the bot's shot sail overhead, so duck-and-slide actually dodges bot fire.
-function botShotHitsPlayer(bot, dist) {
-  const SC = playerBodyScale;                      // 🛡️ the juggernaut is twice the size, and so is everything he can be hit on
-  const curEye = window._crouchEye || PLAYER_EYE_HEIGHT;
-  const feetY  = camera.position.y - curEye;
-  const crouch = Math.max(0, Math.min(1, (PLAYER_EYE_HEIGHT - curEye) / (PLAYER_EYE_HEIGHT - 0.70 * SC)));
-  // Crouch-adjusted sphere centers (match the remote-mesh hitbox offsets)
-  const headY = feetY + SC * (1.65 - crouch * 0.75); // 1.65 → 0.90 above feet
-  const bodyY = feetY + SC * (1.0  - crouch * 0.45); // 1.00 → 0.55 above feet
-  const headR = 0.28 * SC, bodyR = 0.65 * SC;
-  // Bot aims for STANDING chest height (it doesn't perfectly track your duck),
-  // with vertical spread that grows with range and shrinks with aim skill.
-  const skill   = bot.aimSkill || 1;
-  const aimBase = feetY + 1.25 * SC;
-  const vSpread = (0.30 + dist * 0.018) * (1.6 - Math.min(1.2, skill));
-  const aimY    = aimBase + (Math.random() * 2 - 1) * vSpread;
-  // ── Horizontal. This did not exist at all ────────────────────────────────
-  // The test was vertical ONLY: it compared an aim height against your head and
-  // body heights and stopped there. Moving sideways could not miss a shot no
-  // matter how fast you crossed the bot's line of fire, so the only dodge in the
-  // game was ducking. Worse, the bot's TRACER is aimed with a proper movement
-  // lead (see the aimX/aimZ lead further down), so the bullet you watched sail
-  // wide still took health off you.
-  const hSpread = (0.20 + dist * 0.015) * (1.6 - Math.min(1.2, skill));
-  // Only movement ACROSS the bot's line of fire should help. Running straight
-  // at it or straight away changes nothing about how hard you are to hit.
-  const toX = (bot.x ?? camera.position.x) - camera.position.x;
-  const toZ = (bot.z ?? camera.position.z) - camera.position.z;
-  const toLen = Math.hypot(toX, toZ) || 1;
-  const crossSpeed = Math.abs((playerVelocity.x * toZ - playerVelocity.z * toX) / toLen);
-  // The bot leads you, but imperfectly, and the longer the bullet is in the air
-  // the more its error costs. A sharp bot barely misses; a poor one trails badly.
-  const flight = dist / 120;
-  // Capped, and a RANGE rather than a fixed miss: a bot that mostly leads you
-  // correctly should still land some of them. Erring by exactly this much every
-  // time made bots harmless past 30 m against anyone moving at all.
-  const leadErr = Math.min(0.85, crossSpeed * flight * (1.6 - Math.min(1.2, skill)));
-  const aimOffH = (Math.random() * 2 - 1) * hSpread + (Math.random() * 2 - 1) * leadErr;
-  // You are a good deal narrower than you are tall.
-  const headRH = 0.24 * SC, bodyRH = 0.42 * SC;
-  const offH = Math.abs(aimOffH);
-  const inHead = offH < headRH && Math.abs(aimY - headY) < headR;
-  const inBody = !inHead && offH < bodyRH && Math.abs(aimY - bodyY) < bodyR;
-  _lastBotShotHead = inHead;
-  return { hit: inHead || inBody, headshot: inHead };
-}
-
-// ⏱️ Bot fire is hitscan: the shot was resolved the instant the trigger was
-// pulled, while the tracer was still crossing the map. At 30 m that is a quarter
-// second of you losing health before the bullet visibly reaches you. Hold the
-// hit for the tracer's flight time so damage lands when the bullet arrives.
-//
-// The delay is not just cosmetic — it is a real window. Shields, parry and
-// death are re-checked at IMPACT (inside applyBotDamageToPlayer), so raising a
-// shield or killing the bot mid-flight now saves you, exactly as it looks.
-const _botHitsInFlight = [];
-function scheduleBotHitOnPlayer(botId, weaponId, dist, speed) {
-  const flightMs = (Math.max(0, dist) / Math.max(20, speed || 120)) * 1000;
-  // Point blank — no perceptible flight, don't add input lag to a knife-range hit.
-  if (flightMs < 20) {
-    botHitsMe(botId, weaponId, _lastBotShotHead);
-    return;
-  }
-  _botHitsInFlight.push({ botId, weaponId, head: _lastBotShotHead,
-                          at: performance.now() + Math.min(900, flightMs) });
-}
-function resolveBotHitsInFlight() {
-  if (!_botHitsInFlight.length) return;
-  const now = performance.now();
-  for (let i = _botHitsInFlight.length - 1; i >= 0; i--) {
-    const h = _botHitsInFlight[i];
-    if (now < h.at) continue;
-    _botHitsInFlight.splice(i, 1);
-    // Stale — the tab was backgrounded, or bots were despawned mid-flight.
-    // A bullet fired more than a second late is nobody's bullet.
-    if (now - h.at > 1500) continue;
-    botHitsMe(h.botId, h.weaponId, h.head);
-  }
-}
-
 // A bot's hit on the local player. The server subtracts HP on botHitMe knowing nothing of the spawn
 // shield, a riot shield, a parry, Lobby 13 or the range, so it only hears of hits that land here —
 // it used to hear of every one, and killed shielded players showing full health (#22).
@@ -25662,8 +25585,7 @@ function killBotOutOfBounds(bot, killerId = null) {
     myKills++;
     creditWeaponKill('air_blaster');
     saveKillReplay(bot.id, 'air_blaster');
-    const kc = document.getElementById('kill-count');
-    if (kc) kc.textContent = `Kills: ${myKills}`;
+    sayKills();
     if (confirmKill(bot.id, players[bot.id]?.name || 'Bot')) showAnnouncement('RING OUT', players[bot.id]?.name || 'Bot', '#aaccff', 1200);
   }
   onEntityDied(bot.id, killerId || null);
@@ -26373,8 +26295,7 @@ socket.on('playerHit', data => {
       myKills++;
       creditWeaponKill(currentEquippedId());
       saveKillReplay(data.targetId, currentEquippedId());
-      const kc = document.getElementById('kill-count');
-      if (kc) kc.textContent = `Kills: ${myKills}`;
+      sayKills();
       const botName = players[data.targetId]?.name || 'Bot';
       confirmKill(data.targetId, botName);
       onEntityDied(data.targetId, myId);
@@ -26461,7 +26382,7 @@ socket.on('playerDied', data => {
   if (players[data.targetId]) { players[data.targetId].hp = 0; players[data.targetId].dead = true; }
   // Only count kill if playerHit didn't already count it (check if bot.dead was already set)
   const _alreadyDead = gameBots.find(b => b.id === data.targetId)?.dead;
-  if (data.killerId===myId && !_alreadyDead) { const killWeapon = data.weapon || currentEquippedId(); myKills++; creditWeaponKill(killWeapon); saveKillReplay(data.targetId, killWeapon); const kc=document.getElementById('kill-count'); if(kc) kc.textContent=`Kills: ${myKills}`; }
+  if (data.killerId===myId && !_alreadyDead) { const killWeapon = data.weapon || currentEquippedId(); myKills++; creditWeaponKill(killWeapon); saveKillReplay(data.targetId, killWeapon); sayKills(); }
   // Our own death, already played out here (a bot, a hazard — tellServerIDied, #48): the
   // server's echo must not run the death screens a second time.
   const echoOfMine = data.targetId === myId && isDead && (match?.type === 'br' || performance.now() - _localDeathAt < 4000);
@@ -28538,7 +28459,7 @@ function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
-  myKills = 0; document.getElementById('kill-count').textContent = 'Kills: 0'; _diedAt.clear();
+  myKills = 0; sayKills(); _diedAt.clear();
   document.getElementById('kill-count').hidden = !!rulesOf(cfg).noFight;
   match = {
     type: cfg.type,                        // 'elim' | 'race' | 'ffa' | 'frontlines' | 'laststand' | 'br'
@@ -28700,7 +28621,7 @@ function startMatchRound() {
 // pickups, abilities, care packages, kills, tips — is a feed line only (#29).
 // Matched on the English text, which is what callers pass before i18n translates it.
 // '💀 ELIMINATED' is you being knocked out of the match. (A kill YOU made has the kill list, the marker and the sound: no line.)
-const MOMENT_RE = /^(JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|GET READY|GO!)/;      // (a match that begins has its own big GO! already)
+const MOMENT_RE = /^(JUGGERNAUT|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|GET READY|GO!)/;      // (a match that begins has its own big GO! already)
 const plainWords = s => String(s ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s+/u, '');     // no picture of an emoji in front
 function showAnnouncement(text, sub, color, duration) {
   const big = MOMENT_RE.test(String(text || '')); text = plainWords(text);
@@ -28763,6 +28684,7 @@ function clearFeed() {
 }
 
 let _barSaid = {};      // what stands there: written (and translated) only when it changes
+function sayKills() { document.getElementById('kill-count').textContent = `Kills: ${myKills}`; }
 function updateMatchHUD() {
   syncLiveLoadoutButton();
   if (!match) return;
@@ -28980,8 +28902,7 @@ function noteKillInfo(targetId, killerId, weaponId, head, extra = {}) {
   try { if (weaponId === 'ak20' && killerId) phoenixKillFlare(targetId, killerId); } catch (e) {}      // PHOENIX REIGN's flare
 }
 let _botHitHead = false;        // did the bot's shot being resolved right now take our head?
-let _botHitTold = false;        // (and does the server hear of it as a bot's shot? botHitsMe)
-let _lastBotShotHead = false;   // set by botShotHitsPlayer, picked up when the hit is scheduled
+let _botHitTold = false;        // does the server hear of it as a bot's shot? (botHitsMe)
 
 // 🖼️ Weapon icons. The game has no per-weapon art (just four generic slot
 // glyphs), so the icon is the weapon itself: its real viewmodel, drawn once side
@@ -29775,6 +29696,11 @@ eachFrame('costs', (dt, now) => updatePerfOverlay(now));
 eachFrame('smoke-blind', updateSmokeBlind);               // ahead of whatever may end the frame, so entering a finale or dying clears it
 eachFrame('flashbang-blind', updateFlashBlind);
 eachFrame('at-rest', () => atRest());
+eachFrame('menu', dt => {                                 // against bots alone the match waits while the menu is open
+  if (!inLiveMatch() || mpMatch() || countdownActive || !anyDialogOpen()) return;
+  chooseView(0); drawFrame();
+  return FRAME_OVER;
+});
 eachFrame('freeze', (dt, now) => {                        // the final kill: one more picture, without your gun, and that stays
   if (!_feelFreezeUntil || now >= _feelFreezeUntil) return;
   if (_feelFreezeDrawn) return FRAME_OVER;

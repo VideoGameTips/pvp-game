@@ -7,7 +7,7 @@
 window.PVP_SQUAD = (() => {
   const STEP = 10, MOST = 60;   // seconds
 
-  let owner = null, of = new Map(), deaths = new Map(), due = new Map(), spots = new Map(), diedAt = 0, hud = null, announced = false;
+  let owner = null, of = new Map(), deaths = new Map(), due = new Map(), spots = new Map(), announced = false;
   const on = () => !!(match && match.cfg && match.cfg.squad);
   const same = (a, b) => on() && a !== b && of.has(a) && of.get(a) === of.get(b);
 
@@ -77,7 +77,7 @@ window.PVP_SQUAD = (() => {
     const at = spotFor(id);
     spots.set(id, at);
     if (id === myId) {
-      exitSpectator();
+      stopKillerView(); exitSpectator(); hideDeathCard();
       isDead = false;
       if (players[myId]) Object.assign(players[myId], { hp: 300, dead: false });
       updateHealthHUD(300);
@@ -98,20 +98,11 @@ window.PVP_SQUAD = (() => {
     socket.emit('forceRespawnBot', { id, x: at.x, z: at.z, weaponId: bot.weaponId });
   }
 
-  function setHud(text) {
-    if (!hud) {
-      if (!text) return;
-      hud = document.createElement('div');
-      hud.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;pointer-events:none;'
-        + 'font:bold 20px var(--w-face);color:#fff;text-align:center;white-space:pre;text-shadow:0 2px 6px #000;';
-      document.body.appendChild(hud);
-    }
-    hud.textContent = text;
-    hud.style.display = text ? 'block' : 'none';
-  }
+  // What the card and the bar below say while you are down.
+  const wait = () => due.has(myId) ? `${I18N.t('Back in {n} s', { n: Math.max(1, Math.ceil((due.get(myId) - Date.now()) / 1000)) })} · ${I18N.t('if your squad survives')}` : I18N.t('if your squad survives');
 
   function tick() {
-    if (!on() || match.over) { setHud(''); if (!on()) owner = null; return; }
+    if (!on() || match.over) { if (!on()) owner = null; return; }
     if (owner !== match) {
       if (gameBots.length < match.cfg.allies + match.cfg.enemies) return;   // still being spawned
       form();
@@ -136,7 +127,7 @@ window.PVP_SQUAD = (() => {
       if (!s.up) {   // wiped: out for good
         for (const f of s.ids) { match.lives[f.id] = 0; due.delete(f.id); }
         changed = true;
-        if (n === 0) { setHud(''); endMatch('enemy', 'YOUR SQUAD WAS WIPED'); return; }
+        if (n === 0) { endMatch('enemy', 'YOUR SQUAD WAS WIPED'); return; }
         continue;
       }
       for (const f of s.ids) {
@@ -146,7 +137,6 @@ window.PVP_SQUAD = (() => {
           const times = (deaths.get(f.id) || 0) + 1;
           deaths.set(f.id, times);
           due.set(f.id, now + Math.min(MOST, STEP * times) * 1000);
-          if (f.id === myId) diedAt = now;
           changed = true;
         } else if (now >= at) {
           due.delete(f.id);
@@ -156,9 +146,7 @@ window.PVP_SQUAD = (() => {
       }
     }
     if (changed) updateMatchHUD();
-    if (squadsLeft() === 1 && match.lives[myId] > 0) { setHud(''); endMatch('ally', 'LAST SQUAD STANDING!'); return; }
-    if (isDead && due.has(myId) && now - diedAt > 1500 && !spectatorState) { enterSpectator(); releasePointer(); }
-    setHud(isDead && due.has(myId) ? I18N.t('Back in {n} s', { n: Math.max(1, Math.ceil((due.get(myId) - now) / 1000)) }) + '\n' + I18N.t('if your squad survives') : '');
+    if (squadsLeft() === 1 && match.lives[myId] > 0) endMatch('ally', 'LAST SQUAD STANDING!');
   }
   setInterval(tick, 200);
 
@@ -171,5 +159,5 @@ window.PVP_SQUAD = (() => {
     else { const bot = gameBots.find(b => b.id === p.id); if (bot) moveBot(bot, at); }
   });
 
-  return { same, on };
+  return { same, on, wait };
 })();
