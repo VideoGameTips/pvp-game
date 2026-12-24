@@ -9,7 +9,6 @@ const MID = [
   ['battery', -138, 58, 24], ['radar', 142, 128, 22], ['roost', 264, 160, 22],
   ['airfield', -330, 90, 20, 110], ['fort', 300, 230, 34], ['guns', -260, 330, 30], ['snow', 40, 390, 28], ['ridge', -384, 192, 22],
 ];
-const FAR = [];                                      // (the outposts kilometres out went when the map was shrunk)
 // what each kind of outpost has parked on it: [vehicle, dx, dz, facing]
 const PARK = {
   battery:  [['cannon', -10, 8, 0], ['cannon', 10, 8, 0]],
@@ -20,12 +19,10 @@ const PARK = {
   guns:     [['howitzer', -13, 4, 0], ['heli', 12, -6, 0]],
   snow:     [['aagun', -12, 10, 0], ['heli', 8, -6, 0]],
   ridge:    [['jeep', 8, 6, 0], ['tank', -10, -8, 0]],
-  heliport: [['heli', -24, 14, 0], ['gunheli', 22, 16, 0], ['aagun', 0, -30, 0]],
 };
 const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const perches = [];                                  // vehicles waiting at the top of the tall ramps: [kind, x, z, facing, height]
 const mid = MID.map(([type, ax, az, R, strip = 0]) => ({ type, ax, az, R, strip, search: 24 }));
-const far = FAR.map(([type, ax, az, R, strip = 0]) => ({ type, ax, az, R, strip, search: 220, far: true }));
 
 // Cut (and fill) a height grid so each outpost's summit is flat. `keep(x, z)` 0..1 protects the road and the start pads from being piled on.
 function level(grid, nx, nz, cell, ox, oz, sites, keep) {
@@ -65,9 +62,9 @@ function level(grid, nx, nz, cell, ox, oz, sites, keep) {
 // every vehicle parked on an outpost, both halves: [kind, x, z, facing]
 function pads() {
   const out = [];
-  for (const side of [1, -1]) for (const S of mid.concat(far)) {
+  for (const side of [1, -1]) for (const S of mid) {
     if (S.x === undefined) continue;
-    const list = S.far && S.type === 'airfield' ? [['jet', 0, 90, 0], ['heli', 0, -90, 0]] : S.far && S.type === 'fort' ? [['tank', -18, 6, 0], ['jeep', 18, 10, 0], ['cannon', 0, -24, 0]] : PARK[S.type];
+    const list = PARK[S.type];
     for (const [kind, dx, dz, yaw] of list) out.push([kind, side * (S.x + dx), side * (S.z + dz), yaw + (side < 0 ? PI : 0)]);
   }
   return out.concat(perches);
@@ -232,11 +229,10 @@ const LAYOUT = {
   guns(K, x, z) { for (const [dx, dz, w, d] of [[-13, 12, 8, 1], [-19, 6, 1, 8], [-7, -4, 8, 1], [0, 16, 6, 1]]) K.bags(x + dx, z + dz, w, d); K.helipad(x + 12, z - 6); K.tent(x + 2, z + 20); K.tent(x + 10, z + 18); K.crates(x - 6, z + 12); K.watchtower(x - 16, z - 14, 1); K.hut(x + 14, z + 10, 7, 5); },
   snow(K, x, z) { K.helipad(x + 8, z - 6); K.mast(x - 16, z - 8); K.hut(x + 2, z + 14, 8, 6); K.bags(x - 12, z + 4, 7, 1); K.watchtower(x - 2, z - 18, 1); K.crates(x + 12, z + 14); K.flag(x + 18, z + 2); },
   ridge(K, x, z) { K.hut(x - 4, z + 15, 7, 5); K.watchtower(x + 8, z - 14, 1); for (const dx of [-14, -6]) K.bags(x + dx, z + 6, 5, 1); K.crates(x + 15, z - 4); K.flag(x, z - 2); },
-  heliport(K, x, z) { K.helipad(x - 24, z + 14); K.helipad(x + 22, z + 16); K.tower(x, z + 32); K.hangar(x, z + 6, 16); K.radar(x + 30, z - 20); K.mast(x - 34, z - 22); K.bags(x, z - 38, 10, 1); K.watchtower(x - 36, z + 34, 1); K.crates(x + 14, z - 26); },
 };
 function build(group, T, colliders) {
   const K = kit(group, colliders, T), clear = [];
-  for (const side of [1, -1]) for (const S of mid.concat(far)) {
+  for (const side of [1, -1]) for (const S of mid) {
     if (S.x === undefined) continue;
     const x = side * S.x, z = side * S.z;
     LAYOUT[S.type](K, x, z, S);
@@ -261,7 +257,7 @@ function outside(K, T, clear) {
   let s = 4211;
   const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const sites = T.sites ? Object.values(T.sites).flat() : [], used = [];
-  const open = (x, z, gap) => !mid.concat(far).some(S => S.x !== undefined && [1, -1].some(q => Math.hypot(x - q * S.x, Math.max(0, Math.abs(z - q * S.z) - S.strip / 2)) < S.R + gap))
+  const open = (x, z, gap) => !mid.some(S => S.x !== undefined && [1, -1].some(q => Math.hypot(x - q * S.x, Math.max(0, Math.abs(z - q * S.z) - S.strip / 2)) < S.R + gap))
     && (!T.airfield || T.airfield(x, z) > gap)
     && !used.some(p => Math.hypot(p[0] - x, p[1] - z) < gap + p[2] || Math.hypot(p[0] + x, p[1] + z) < gap + p[2])
     && !sites.some(p => Math.hypot(p[0] - x, p[1] - z) < 60 || Math.hypot(p[0] + x, p[1] + z) < 60) && Math.abs(x - road(z)) > 30;
@@ -339,5 +335,5 @@ function lazy(group, colliders, keepX, keepZ) {
   group.add(eye);
 }
 
-return { level, pads, build, lazy, mid, far };
+return { level, pads, build, lazy, mid };
 })();
