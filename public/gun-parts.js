@@ -1,0 +1,419 @@
+// 🔩 THE PARTS THAT GUNS ARE MADE OF
+//
+// Every gun in the game is drawn by a function: buildSomething() returns a THREE.Group. This file has the pieces those functions share, so that a gun
+// only says what is different about it. It loads before game.js; nothing here runs until a gun is built.
+//
+// Where things are: x is right, y is up, and the muzzle points to -z (so z grows toward the shoulder). Metres; the numbers are small.
+// Every piece goes into the group you give first, takes a material second, and comes back, so you can still turn it or name it:
+//
+//   function buildExample() {
+//     const { g, steel, inner, grip, bright } = gunKit();                 // the group, and only the materials you name
+//     const shell = gpPaint(0x33414e, 104, 0xa8bccc), glow = gpGlow(0x46e8c8);
+//     gpBox(g, shell, 0.040, 0.052, 0.180,  0, 0.014, 0.040);             // width, height, length, then where its middle is
+//     gpCyl(g, steel, 0.011, 0.011, 0.250, 12,  0, 0.010, -0.200);        // two radii, length, sides; lies along the barrel by itself
+//     gpGrip(g, grip, 0.048, -0.024);                                     // the pistol grip, by its top front corner
+//     gpTrigger(g, shell, bright, -0.036, 0.038);                         // guard and trigger. The hand is placed by the guard: every gun needs one
+//     return gpDone(g, { muzzle: [0.010, -0.340], kick: 0.012 });         // the flash (g._flash: a gun without one cannot fire), and where it is held
+//   }
+//
+//   outlines (gpPlate, gpContouredPart) are lists of [z, y], pushed out across the width of the gun
+//   gpPart(g, 'magazine', () => { … }, pivot)   what is drawn inside moves as one piece when the gun reloads
+//   lpKit() and lpBits()                        the bench of the low-poly guns (flat faces, eight-sided tubes)
+//   photoKit()                                  the same, with places read off a side-on photo in pixels
+//   gunClock()                                  for a gun that moves by itself: how far a reload or a look is, whether it just fired, how far it is aimed
+
+// ── What they are painted with ──────────────────────────────────────────────
+// The palette real gun metal actually lives in. Nothing here goes below 0.16 luminance: darker than that has no shading range and renders as a silhouette.
+const GUN_COLORS = {                    // colour, shininess, colour of the shine
+  steel:   [0x3a3f47, 105, 0xb2bcc7],
+  blued:   [0x454b53, 140, 0xd2dbe4],
+  bright:  [0x8d959d, 150, 0xdfe6ee],
+  polymer: [0x2b2f35,  40, 0x5e646c],
+  grip:    [0x272b30,  30, 0x4a5057],
+  wood:    [0x6b4a2c,  46, 0x8a7256],
+  inner:   [0x1c1f23,  20, 0x33373c],   // bores, gaps and slots
+  hot:     [0xe8561a,  90, 0xffb080],   // the Akimbo's orange trim
+};
+// Detail passes build parts with these after the model has already been added to the camera, so they are turned into metal when they are made.
+const GUN_MATS = Object.fromEntries(Object.entries(GUN_COLORS).map(([name, look]) => [name, () => _metalizeMat(gpPaint(...look))]));
+
+function gpPaint(color, shininess = 90, specular = 0xffffff, more) { return new THREE.MeshPhongMaterial({ color, shininess, specular, ...more }); }
+// Something that shines by itself, whatever the light is. With an opacity it is see-through.
+function gpGlow(color, opacity, more) {
+  const m = new THREE.MeshBasicMaterial({ color, ...more });
+  if (opacity !== undefined) { m.transparent = true; m.opacity = opacity; }
+  return m;
+}
+// Light rather than paint: it adds to what is behind it, and hides nothing.
+function gpLight(color, opacity = 1, more) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, ...more });
+}
+
+// The group, and the materials a gun asks for by name: const { g, steel, poly } = gunKit(). One material a name, made when it is first asked for.
+function gunKit(g = new THREE.Group()) {
+  const kit = { g };
+  for (const name of Object.keys(GUN_COLORS)) {
+    let made = null;
+    const get = () => made ||= GUN_MATS[name]();
+    Object.defineProperty(kit, name, { get });
+    if (name === 'polymer') Object.defineProperty(kit, 'poly', { get });
+  }
+  return kit;
+}
+
+// ── Boxes, tubes, rings ─────────────────────────────────────────────────────
+function gpBox(g, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  m.castShadow = true; g.add(m); return m;
+}
+function gpCyl(g, mat, r1, r2, h, seg, x, y, z, rx = Math.PI / 2, rz = 0) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
+  m.position.set(x, y, z); m.rotation.set(rx, 0, rz);
+  m.castShadow = true; g.add(m); return m;
+}
+// Any shape at all, where you want it.
+function gpMesh(g, geometry, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geometry, mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  g.add(m); return m;
+}
+function gpBall(g, mat, r, x, y, z, sides = 8, rows = 6) { return gpMesh(g, new THREE.SphereGeometry(r, sides, rows), mat, x, y, z); }
+// A ring facing along the barrel; `round` is [sides of the wire, sides of the ring], or with a third number how much of the circle there is.
+function gpRing(g, mat, r, wire, round, x, y, z, rx = 0, ry = 0, rz = 0) { return gpMesh(g, new THREE.TorusGeometry(r, wire, ...round), mat, x, y, z, rx, ry, rz); }
+// An eight-sided tube with a flat face on top and on each side.
+function gpOct(g, mat, r1, r2, h, x, y, z, rx = Math.PI / 2, rz = 0) {
+  const m = gpMesh(g, new THREE.CylinderGeometry(r1, r2, h, 8, 1, false, Math.PI / 8), mat, x, y, z, rx, 0, rz);
+  m.castShadow = true; return m;
+}
+
+// ── Outlines pushed out across the width of the gun ─────────────────────────
+// The edges are chamfered, which is what stops a plate from looking like a paper cut-out.
+function gpPlate(g, mat, pts, width, x = 0) {
+  const shape = new THREE.Shape();
+  pts.forEach((pt, i) => (i ? shape.lineTo(pt[0], pt[1]) : shape.moveTo(pt[0], pt[1])));
+  shape.closePath();
+  const bevel = Math.min(0.0016, width * 0.2);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: width, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel,
+    bevelSegments: 3, curveSegments: 6,
+  });
+  geo.rotateY(-Math.PI / 2);
+  geo.translate(x + width / 2, 0, 0);
+  smoothManufacturedBevels(geo);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  g.add(mesh); return mesh;
+}
+// The same with its corners rounded.
+function gpContouredPart(g,mat,pts,width,x=0,radius=.007) {
+  const shape=new THREE.Shape();
+  pts.forEach((p,i)=>{
+    const prev=pts[(i+pts.length-1)%pts.length],next=pts[(i+1)%pts.length];
+    const a=Math.min(.3,radius/Math.hypot(prev[0]-p[0],prev[1]-p[1]));
+    const b=Math.min(.3,radius/Math.hypot(next[0]-p[0],next[1]-p[1]));
+    const start=[p[0]+(prev[0]-p[0])*a,p[1]+(prev[1]-p[1])*a];
+    if(i===0)shape.moveTo(...start);else shape.lineTo(...start);
+    shape.quadraticCurveTo(p[0],p[1],p[0]+(next[0]-p[0])*b,p[1]+(next[1]-p[1])*b);
+  });
+  shape.closePath();
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:width,bevelEnabled:true,
+    bevelSize:Math.min(.0016,width*.15),bevelThickness:Math.min(.0016,width*.15),bevelSegments:3,curveSegments:8});
+  geometry.rotateY(-Math.PI/2);geometry.translate(x+width/2,0,0);smoothManufacturedBevels(geometry);
+  const mesh=new THREE.Mesh(geometry,mat);mesh.castShadow=true;mesh.userData.contouredFurniture=true;g.add(mesh);return mesh;
+}
+function smoothManufacturedBevels(geometry) {
+  const positions = geometry.attributes.position, normals = geometry.attributes.normal;
+  const source = normals.array.slice(), seams = new Map();
+  // Extruded bevels duplicate vertices at each face. Blend their shading at
+  // shallow seams without rounding over sharp profile corners or cut-outs.
+  for (let i = 0; i < positions.count; i++) {
+    const key = [positions.getX(i),positions.getY(i),positions.getZ(i)].map(v=>Math.round(v*1e7)).join(',');
+    if (!seams.has(key)) seams.set(key, []);
+    seams.get(key).push(i);
+  }
+  for (const indices of seams.values()) for (const i of indices) {
+    const x=source[i*3],y=source[i*3+1],z=source[i*3+2];let nx=0,ny=0,nz=0;
+    const unique = new Set();
+    for (const j of indices) {
+      const a=source[j*3],b=source[j*3+1],c=source[j*3+2];
+      if(x*a+y*b+z*c < .55) continue;
+      const key=[a,b,c].map(v=>Math.round(v*1e5)).join(',');if(unique.has(key))continue;unique.add(key);
+      nx+=a;ny+=b;nz+=c;
+    }
+    const length=Math.hypot(nx,ny,nz)||1;normals.setXYZ(i,nx/length,ny/length,nz/length);
+  }
+  normals.needsUpdate=true;
+  return geometry;
+}
+
+// ── The pieces most guns have ───────────────────────────────────────────────
+// A pistol grip, raked back: `z`, `y` is where its top front corner is.
+function gpGrip(g, mat, z, y, width = 0.034) {
+  return gpPlate(g, mat, [[z + 0.022, y], [z + 0.050, y - 0.014], [z + 0.054, y - 0.086], [z + 0.024, y - 0.100], [z + 0.002, y - 0.040], [z, y - 0.006]], width);
+}
+// The trigger guard. attachViewHands() looks for this ring and puts the hand behind it.
+function gpGuard(g, mat, y, z, { r = 0.020, wire = 0.0036, round = [6, 12], arc = 1.05, tilt = -0.4 } = {}) {
+  return gpRing(g, mat, r, wire, [...round, Math.PI * arc], 0, y, z, 0, Math.PI / 2, tilt);
+}
+// The guard with the trigger in it. `w`, `h`: the trigger; `up`: how far above the guard's middle it hangs.
+function gpTrigger(g, guardMat, mat, y, z, { w = 0.005, h = 0.016, up = 0.010, ...guard } = {}) {
+  gpGuard(g, guardMat, y, z, guard);
+  return gpBox(g, mat, w, h, w, 0, y + up, z, 0.2);
+}
+// A gun whose guard is no ring gets one nobody sees, for the hand.
+function gpHandRing(g, y, z, r = 0.019) { return gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), r, 0.0034, [4, 10], 0, y, z, 0, Math.PI / 2); }
+function gpOpenMuzzle(g,outer,inner,length,x,y,z,metal,dark,slotted=false) {
+  const group=new THREE.Group();group.position.set(x,y,z);group.userData.openMuzzle=true;
+  const section=(start,end,angle=0,arc=Math.PI*2)=>{
+    const profile=[[inner,start],[outer,start],[outer,end],[inner,end],[inner,start]].map(p=>new THREE.Vector2(...p));
+    const geo=new THREE.LatheGeometry(profile,slotted&&arc<Math.PI*2?8:40,angle,arc);
+    const mesh=new THREE.Mesh(geo,metal);mesh.rotation.x=Math.PI/2;mesh.userData.noSmooth=true;group.add(mesh);
+  };
+  if(slotted){
+    section(-length/2,-length/2+.007);section(length/2-.007,length/2);
+    for(let i=0;i<6;i++)section(-length/2+.007,length/2-.007,i*Math.PI/3,Math.PI/3*.64);
+  }else section(-length/2,length/2);
+  // The dark end sits behind a real bore, never as a painted disc on the muzzle face.
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(inner,40),dark);
+  shadow.rotation.y=Math.PI;shadow.position.z=-length/2+Math.min(inner*2.2,length*.75);shadow.userData.noSmooth=true;group.add(shadow);
+  g.add(group);return group;
+}
+// A square red-dot sight standing on a deck at height `deckY`. It is what you aim through.
+function gpReflexSight(g, x, y, z, deckY, holographic = false) {
+  const optic=new THREE.Group();optic.position.set(x,y,z);
+  optic.userData.weaponOptic=true;optic.userData.squareReflex=true;
+  const frame=new THREE.MeshStandardMaterial({color:holographic?0x76d5db:0x263039,metalness:.75,roughness:.3,
+    transparent:holographic,opacity:holographic?.7:1});
+  const edge=.023,thick=.003;
+  for(const sign of [-1,1]) {
+    gpBox(optic,frame,thick,edge*2+thick,.012,sign*edge,0,0);
+    gpBox(optic,frame,edge*2-thick,thick,.012,0,sign*edge,0);
+  }
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(.042,.042),new THREE.MeshBasicMaterial({color:0xa6e8ea,transparent:true,opacity:.035,depthWrite:false,side:THREE.DoubleSide}));optic.add(glass);
+  const dot=new THREE.Mesh(new THREE.CircleGeometry(.0008,20),new THREE.MeshBasicMaterial({color:0xff3434,side:THREE.DoubleSide}));dot.position.z=.007;optic.add(dot);
+  if(!holographic) {
+    const height=Math.max(.004,y-edge-deckY);
+    gpBox(optic,frame,.029,height,.026,0,-edge-height/2,0);
+    gpBox(optic,frame,.037,.004,.031,0,deckY-y,0);
+    gpCyl(optic,frame,.004,.004,.005,16,.028,-.014,0,0,Math.PI/2);
+  } else optic.userData.eqFx=true;
+  g.add(optic);g._sightLine={space:optic,rear:new THREE.Vector3(0,0,.006),front:new THREE.Vector3(0,0,-.006)};
+  g._hasDefaultAimer=true;return optic;
+}
+// A telescopic sight, on two rings.
+function gpOptic(g, x, y, z, length, radius, deckY, clearBore = false) {
+  y = Math.min(y, deckY + radius * 1.55 + .002);
+  const optic = new THREE.Group();optic.position.set(x,y,z);optic.userData.weaponOptic=true;
+  g._sightLine = { space: optic, rear: new THREE.Vector3(0, 0, length * .5), front: new THREE.Vector3(0, 0, -length * .52) };
+  const shell=new THREE.MeshPhongMaterial({color:0x222931,shininess:95,specular:0x9bacbb});
+  const rubber=new THREE.MeshPhongMaterial({color:0x15191e,shininess:24});
+  const steel=new THREE.MeshPhongMaterial({color:0x687987,shininess:145,specular:0xc6dfeb});
+  const glass=new THREE.MeshStandardMaterial({color:0x5299ac,metalness:.3,roughness:.12,
+    transparent:true,opacity:.23,depthWrite:false,side:THREE.DoubleSide});
+  const ring=(r,t,z,mat=shell)=>{
+    const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,10,40),mat);
+    m.position.z=z;optic.add(m);return m;
+  };
+  const tube=(r1,r2,h,z,mat=shell)=>{
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,40,1,true),mat);
+    m.rotation.x=Math.PI/2;m.position.z=z;optic.add(m);return m;
+  };
+  tube(radius,radius,length*.64,0);
+  tube(radius*1.5,radius,length*.2,-length*.42);
+  tube(radius*1.25,radius*1.25,length*.2,length*.4,rubber);
+  for(const [r,z] of [[radius*1.5,-length*.52],[radius*1.25,length*.5]]){
+    ring(r,radius*.1,z);ring(r*.88,radius*.08,z+Math.sign(z)*.0008,rubber);
+    const lens=new THREE.Mesh(new THREE.CircleGeometry(r*.83,40),glass);
+    lens.position.z=z-Math.sign(z)*radius*.22;lens.userData.noSmooth=true;optic.add(lens);
+    const reflection=new THREE.Mesh(new THREE.RingGeometry(r*.65,r*.76,32,1,.25,.8),
+      new THREE.MeshBasicMaterial({color:0xc4f5ff,transparent:true,opacity:.25,depthWrite:false,side:THREE.DoubleSide}));
+    reflection.position.z=lens.position.z+Math.sign(z)*.0002;optic.add(reflection);
+  }
+  for(const zz of [-length*.22,length*.2]){
+    ring(radius*1.035,radius*.15,zz);
+    const h=y-deckY;
+    const inset=clearBore?radius*.91:0;
+    gpBox(optic,shell,radius*1.9,h-inset,.014,0,-(h+inset)/2,zz);
+    gpBox(optic,steel,radius*2.2,.004,.021,0,-h+.001,zz);
+    for(const side of [-1,1])gpCyl(optic,steel,.0023,.0023,.003,12,side*radius*1.08,-h+.006,zz,0,Math.PI/2);
+  }
+  for(const zz of [length*.34,length*.39,length*.44])ring(radius*1.26,.0008,zz,steel);
+  gpCyl(optic,shell,radius*.53,radius*.53,radius*.7,24,0,radius*1.18,0,0);
+  gpCyl(optic,rubber,radius*.64,radius*.64,.005,32,0,radius*1.57,0,0);
+  gpCyl(optic,rubber,radius*.57,radius*.57,.009,32,radius*1.27,0,0,0,Math.PI/2);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    gpBox(optic,steel,.0009,.003,.0017,Math.cos(a)*radius*.6,radius*1.6,Math.sin(a)*radius*.6,0,-a);
+  }
+  g.add(optic);return optic;
+}
+// A folding stock of three tubes a side, like the AKS-74's: its point is at the hinge, `z0`; the pad is at `z1`.
+function gpTriStock(g, mat, pad, o = {}) {
+  const z0 = o.z0 ?? 0.150, z1 = o.z1 ?? 0.395, ay = o.apexY ?? 0.006, ty = o.topR ?? 0.040, by = o.botR ?? -0.060, r = o.r ?? 0.0046, w = o.w ?? 0.017;
+  const joint = (x, z, y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15, 10, 8), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); };
+  const tube = (x, a, b) => {
+    const dz = b[0] - a[0], dy = b[1] - a[1], m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, Math.hypot(dz, dy), 10), mat);
+    m.position.set(x, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2); m.rotation.x = Math.atan2(dz, dy); m.castShadow = true; g.add(m);
+  };
+  for (const x of [-w, w]) {
+    tube(x, [z0, ay], [z1, ty]); tube(x, [z0, ay], [z1, by]); tube(x, [z1, ty], [z1, by]);
+    joint(x, z0, ay); joint(x, z1, ty); joint(x, z1, by);
+  }
+  for (const y of [ty, by]) gpCyl(g, mat, r * 0.85, r * 0.85, 2 * w, 8, 0, y, z1, 0, Math.PI / 2);
+  gpBox(g, mat, 2 * w + 2 * r, 0.012, 0.016, 0, ay, z0 + 0.004);
+  gpBox(g, pad, 2 * w + 0.010, ty - by + 0.014, 0.012, 0, (ty + by) / 2, z1 + 0.006);
+}
+
+// ── Parts that move ─────────────────────────────────────────────────────────
+// Everything drawn inside goes into one named group, so that a reload can swing it, slide it or drop it. It stays where it was drawn. With a pivot the group
+// turns about that point: a cylinder has to spin about its own middle, not about the middle of the gun. Called again with the same name it adds to
+// the group and counts (`_n`), so rounds can go in one at a time.
+//   'main'    what a reload opens or works: a cylinder, a drum, a pump, a break-open barrel, a top cover     'magazine'  what it takes out
+//   'aux'     a second one: a bolt, a charging handle, an ejector                                            'ammo'      the rounds
+function gpPart(g, name, fn, pivot) {
+  const reg = g._parts || (g._parts = {});
+  const from = g.children.length;
+  fn();
+  const moved = g.children.splice(from);
+  let grp = reg[name];
+  if (!grp) {
+    grp = new THREE.Group(); grp._n = 0; reg[name] = grp; g.add(grp);
+    if (pivot) grp.position.set(pivot.x || 0, pivot.y || 0, pivot.z || 0);
+    grp._home = grp.position.clone();   // reload offsets are added to this
+  }
+  grp._n++;
+  moved.forEach(m => {
+    m.position.sub(grp.position);   // no-op unless the group has a pivot
+    grp.add(m);
+  });
+  return grp;
+}
+
+// ── The end of every gun ────────────────────────────────────────────────────
+// A muzzle flash is burning powder leaving the bore: a jet that points forward, white at the crown and orange by the time it has spread.
+function makeMuzzleFlash() {
+  // Everything here only adds light: where parts overlap they add up, so the middle goes white on its own.
+  const g = new THREE.Group();
+  // The jet: a cone with its point at the crown, opening as it goes forward (+90 degrees about X; -90 would point it back at the shooter).
+  const jet = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.125, 6, 1, true), gpLight(0xffb040, 0.92));
+  jet.rotation.x = Math.PI / 2; jet.position.z = -0.062;
+  g.add(jet);
+  // The gas is white where it is hottest, in the first centimetre.
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.014, 7, 5), gpLight(0xfffaf0, 1.0));
+  core.position.z = -0.006; g.add(core);
+  // The needle: thin, long, blinding white, dead along the bore.
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.210, 4), gpLight(0xffffff, 0.98));
+  needle.rotation.x = Math.PI / 2; needle.position.z = -0.105;
+  g.add(needle);
+  // A bloom round the crown: a soft white-yellow ball that makes the whole flash read brighter and bigger.
+  const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 8), gpLight(0xffe2a0, 0.34));
+  bloom.position.z = -0.022; g.add(bloom);
+  // Five thin, uneven spikes thrown off the crown: real flashes are lopsided.
+  const PETALS = [[0.3, 1.00], [1.45, 0.66], [2.6, 0.90], [3.85, 0.62], [5.1, 0.84]];
+  for (const [ang, k] of PETALS) {
+    const arm = new THREE.Group();
+    arm.rotation.z = ang;
+    const p = new THREE.Mesh(new THREE.ConeGeometry(0.0062 * k, 0.108 * k, 4), gpLight(0xff8a26, 0.78));
+    p.rotation.x = Math.PI / 2 - 0.17;              // forward, only slightly off the axis
+    p.position.set(0.012, 0, -0.040 * k);
+    arm.add(p);
+    g.add(arm);
+  }
+  // Exposed so callers can recolour the whole flash (plasma green, and so on).
+  g.material = core.material;
+  g.visible = false;
+  return g;
+}
+// The plain flash of a gun that shoots no powder: a ball of its own colour.
+function gpFlashBall(color, r, round = [8, 7]) {
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(r, ...round), gpGlow(color));
+  flash.visible = false; return flash;
+}
+// The finishing pass must leave the faces of a low-poly gun flat.
+function gpFlatFaces(g) { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); }
+
+const HELD_RIFLE = [0.12, -0.1, -0.25], HELD_PISTOL = [0.1, -0.1, -0.22];
+// muzzle [y, z] or [x, y, z]: where the flash is; kick: how far a shot throws the gun back; flash: its own, if it is not the powder one; held: its place in view.
+function gpDone(g, { muzzle, kick, flash = makeMuzzleFlash(), held = HELD_RIFLE }) {
+  flash.position.set(...(muzzle.length === 2 ? [0, ...muzzle] : muzzle)); g.add(flash);
+  g._flash = flash; g._kickZ = kick;
+  g._greebled = g._handDetailed = true;       // drawn by hand: the pass that bolts extra plates on leaves it alone
+  g.position.set(...held);
+  return g;
+}
+
+// ── 🧰 The bench of the low-poly guns ───────────────────────────────────────
+// Flat faces, eight-sided tubes, and gun metal that catches the light: metal, not plastic, and well short of a mirror.
+function gpFinish(color, roughness, metalness, kind) {
+  const material=new THREE.MeshStandardMaterial({color,roughness,metalness});
+  material.userData.weaponMaterial=kind;material.userData.metalDone=true;
+  material.userData.finishVariant=roughness+'|'+metalness;
+  return material;
+}
+function lpSteel(color, roughness = .31, metalness = .74) {
+  const m = gpFinish(color, roughness, metalness, 'steel');
+  m.envMapIntensity = 2.1; m.flatShading = true;
+  return m;
+}
+// 🔩 The small parts that turn a shape into a gun: screw heads, rail teeth, sling loops, knurled collars, grip grain, a lamp.
+// For anything on a flank, `x` is the face it sits on: negative for the left side, positive for the right.
+function lpBits(g, M) {
+  const red = gpFinish(0xc0282e, .50, .04, 'polymer'); red.flatShading = true;
+  const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz);
+  const oct = (mat, ...size) => gpOct(g, mat, ...size);
+  const disc = (mat, r, thick, x, y, z) => oct(mat, r, r, thick, x + Math.sign(x) * thick / 2, y, z, 0, Math.PI / 2);
+  const dot = (x, y, z) => disc(red, 0.0027, 0.0014, x, y, z);
+  const screw = (x, y, z, r = 0.0042) => { disc(M.pale, r, 0.0016, x, y, z); box(M.black, 0.0008, r * 1.5, r * 0.34, x + Math.sign(x) * 0.0018, y, z, 0.7); };
+  const screws = (face, spots, r) => { for (const [y, z] of spots) for (const x of [-face, face]) screw(x, y, z, r); };
+  const teeth = (mat, width, y, z0, z1, step = 0.015) => { for (let z = z0; z <= z1 + 1e-6; z += step) box(mat, width, 0.0034, 0.0075, 0, y, z); };
+  const loop = (y, z) => {                                                                       // hangs under the point it is bolted to
+    box(M.dark, 0.012, 0.005, 0.014, 0, y - 0.002, z);
+    for (const dz of [-0.008, 0.008]) box(M.steel, 0.004, 0.016, 0.003, 0, y - 0.011, z + dz);
+    box(M.steel, 0.004, 0.003, 0.019, 0, y - 0.019, z);
+  };
+  const knurl = (r, y, z, length) => {                                                           // notches round an eight-sided collar
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, at = r * 0.924 + 0.0003; box(M.black, r * 0.40, 0.0012, length, Math.cos(a) * at, y + Math.sin(a) * at, z, 0, 0, a - Math.PI / 2); }
+  };
+  const grain = (y, z, width) => { for (let i = 0; i < 5; i++) box(M.dark, width, 0.0028, 0.020, 0, y - 0.014 - i * 0.011, z + 0.0525 + i * 0.0033, -0.29); };   // y, z: the trigger guard's middle
+  const lamp = (x, y, front, back, r = 0.0092) => {                                              // a torch looking forward
+    oct(M.black, r, r, back - front, x, y, (front + back) / 2);
+    oct(M.mid, r * 1.28, r * 1.28, 0.012, x, y, front - 0.006);
+    oct(M.pale, r * 0.9, r * 0.9, 0.005, x, y, back + 0.0025);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+    lens.position.set(x, y, front - 0.0125); lens.rotation.y = Math.PI; g.add(lens);
+  };
+  return { red, box, oct, disc, dot, screw, screws, teeth, loop, knurl, grain, lamp };
+}
+function lpKit() {
+  const g = new THREE.Group();
+  const polymer = (color, rough = .70) => { const m = gpFinish(color, rough, .05, 'polymer'); m.flatShading = true; return m; };
+  const M = { pale: lpSteel(0xc9cacc, 0.25, 0.80), mid: lpSteel(0x83868b, 0.29, 0.78), steel: lpSteel(0x61656b, 0.29, 0.76), dark: lpSteel(0x42464c, 0.33, 0.72),
+    brass: lpSteel(0xd0a040, 0.23, 0.82), black: polymer(0x161719) };
+  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);
+  const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz);
+  const oct = (mat, ...size) => gpOct(g, mat, ...size);
+  const rod = (mat, r, z0, z1, y, x = 0) => oct(mat, r, r, z1 - z0, x, y, (z0 + z1) / 2);
+  // The pistol grip, trigger guard and trigger, placed by where the guard's middle is; the hidden ring there is what the hand is placed by.
+  const grip = (y, z) => {
+    plate(M.black, 0.031, [[z + 0.034, y + 0.008], [z + 0.064, y + 0.008], [z + 0.086, y - 0.064], [z + 0.080, y - 0.074], [z + 0.052, y - 0.076], [z + 0.034, y - 0.022]]);
+    plate(M.mid, 0.034, [[z + 0.050, y - 0.072], [z + 0.086, y - 0.062], [z + 0.090, y - 0.072], [z + 0.054, y - 0.083]]);
+    plate(M.pale, 0.008, [[z - 0.020, y + 0.006], [z - 0.012, y + 0.006], [z - 0.008, y - 0.016], [z + 0.002, y - 0.020], [z + 0.028, y - 0.020], [z + 0.036, y - 0.012], [z + 0.042, y - 0.016], [z + 0.032, y - 0.027], [z - 0.002, y - 0.027], [z - 0.016, y - 0.018]]);
+    plate(M.mid, 0.006, [[z + 0.004, y + 0.006], [z + 0.012, y + 0.006], [z + 0.006, y - 0.014], [z - 0.001, y - 0.012]]);
+    gpHandRing(g, y, z);
+  };
+  // A notch at the back and a post at the front, with the aiming line over them.
+  const irons = (y, rearZ, frontZ, rearBase, frontBase) => {                                     // the bases are the height each sight stands on
+    const post = (w, z, from, to) => { if (to > from) box(M.dark, w, to - from, 0.008, 0, (from + to) / 2, z); };
+    post(0.022, rearZ, rearBase, y - 0.007); post(0.006, frontZ, frontBase, y - 0.013);
+    for (const s of [-1, 1]) box(M.dark, 0.0055, 0.012, 0.010, s * 0.0080, y - 0.003, rearZ);
+    box(M.dark, 0.0070, 0.010, 0.009, 0, y - 0.010, frontZ); box(M.pale, 0.0040, 0.006, 0.006, 0, y - 0.003, frontZ);
+    g._sightLine = { space: g, rear: new THREE.Vector3(0, y, rearZ), front: new THREE.Vector3(0, y, frontZ) };
+  };
+  const finish = (flashY, flashZ, kick) => {
+    gpFlatFaces(g);
+    g._blended = g._precisionFinish = g._hasDefaultAimer = true;                                 // no auto plates, hardware or bolted-on sights
+    return gpDone(g, { muzzle: [flashY, flashZ], kick });
+  };
+  return { g, M, plate, box, oct, rod, grip, irons, finish };
+}

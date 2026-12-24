@@ -120,7 +120,7 @@ try {
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'pixel-textures.js'), 'utf8'), { filename: 'public/pixel-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'arena-character-textures.js'), 'utf8'), { filename: 'public/arena-character-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'map-shapes.js'), 'utf8'), { filename: 'public/map-shapes.js' });   // (map outlines)
-  for (const file of ['flame-rules.js','flame-effects.js','blackout-collection.js','fission-disc.js','radiation.js','chronos-engine.js', 'arsenal-remodels.js', 'collection-wraps.js', 'impossible-round4.js', 'impossible-round5.js', 'clockwork-requiem.js', 'hungry-garden.js', 'impossible-skins.js', 'match-mvp.js']) {
+  for (const file of ['gun-parts.js','flame-rules.js','flame-effects.js','blackout-collection.js','fission-disc.js','radiation.js','chronos-engine.js', 'arsenal-remodels.js', 'collection-wraps.js', 'impossible-round4.js', 'impossible-round5.js', 'clockwork-requiem.js', 'hungry-garden.js', 'impossible-skins.js', 'match-mvp.js']) {
     if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
   }
   if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
