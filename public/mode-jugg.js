@@ -27,18 +27,8 @@ function juggHpOf(id) {
   return b && !b.dead ? Math.max(0, b.hp) : 0;
 }
 function updateJuggBoss() {
-  const J = match && match.jugg;
-  const U = bossBar();
-  if (!J || !J.id || match.over) { U.root.style.display = 'none'; return; }
-  const max = match.cfg.juggHp, hp = Math.min(max, juggHpOf(J.id));
-  U.root.style.display = 'block';
-  const nm = J.id === myId ? 'YOU' : ((players[J.id] && players[J.id].name) || 'JUGGERNAUT');
-  const label = `JUGGERNAUT · ${nm}`;
-  if (U.name.textContent !== label) U.name.textContent = label;
-  const pct = (hp / max * 100).toFixed(2) + '%';
-  U.fill.style.width = pct; U.ghost.style.width = pct;
-  U.num.textContent = Math.ceil(hp).toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US');
-  U.num.style.textAlign = 'center';
+  const J = match && match.jugg, hp = J?.id && !match.over ? juggHpOf(J.id) : 0;
+  if (hp > 0) bossBar(`JUGGERNAUT · ${J.id === myId ? 'YOU' : players[J.id]?.name || 'JUGGERNAUT'}`, hp, match.cfg.juggHp); else bossBar();
 }
 function juggDressBot(bot, isJugg) {            // his plate and his size, or an ordinary hunter's body: the mesh is rebuilt each round
   const p = players[bot.id]; if (!p) return;
@@ -140,6 +130,6 @@ function updateJugg(dt) {
 }
 function juggCleanup() {
   setPlayerBodyScale(1);
-  if (_bossBar) _bossBar.root.style.display = 'none';
+  bossBar();
   try { socket.emit('setBossHp', { hp: 0 }); } catch (e) {}
 }

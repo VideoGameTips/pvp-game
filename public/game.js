@@ -83,7 +83,7 @@ const WEAPONS = [
     headshotMult: 1,   // (a splat is a splat: a head hit does the same 60)
     auto: true,  pellets: 1, spread: 0.018, adsZoom: 52, bulletSpeed: 50, noReload: false,
     randomBulletColor: true, bulletSize: 0.2,
-    visionHit: { duration: 3000 }, // a splotch of paint left on the screen
+    visionHit: { duration: 3000 }, // a splotch of paint left on the screen (color, most: see applyVisionHitEffect)
     ability: { name: 'Splat Bomb', cd: 5000, desc: 'Launch a paint bomb · explodes on impact · 4m AOE', type: 'throwbomb', radius: 4, color: 0xff44ff, noADS: true },
   },
   {
@@ -780,7 +780,7 @@ const WEAPONS = [
     id: 'cream_pie', name: 'Cream Pie', type: 'Thrown', slot: 'secondary',
     mag: 5, reserve: 20, damage: 34, fireRate: 280, reloadTime: 1200,
     auto: false, pellets: 1, spread: 0.012, adsZoom: 50, bulletSpeed: 56, noReload: false,
-    bulletColor: 0xfff4d8, bulletSize: 0.13,
+    bulletColor: 0xfff4d8, bulletSize: 0.13, visionHit: { duration: 2000, color: '#fff4dc', most: 4 },   // a pie in the face
     ability: { name: 'Pie Platter', cd: 8000, desc: 'Fling 5 pies at once', type: 'multishot', count: 5, spread: 0.14 },
   },
   {
@@ -12828,8 +12828,7 @@ function resetCombatResources() {
     weaponAmmo[selectedPrimaryIdx] = { ammo: fixed.rounds, reserve: fixed.rounds };
     weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
   } else for (const idx of [selectedPrimaryIdx, selectedSecondaryIdx]) {
-    const gun = applyUpgrades(WEAPONS[idx]);
-    weaponAmmo[idx] = { ammo: gun.mag, reserve: gun.reserve };
+    weaponAmmo[idx] = fullAmmo(applyUpgrades(WEAPONS[idx]));
   }
   const omegaIdx=WEAPONS.findIndex(w=>w.id==='omega_pistol');
   if(omegaIdx>=0)weaponAmmo[omegaIdx]={ammo:1,reserve:0};
@@ -12899,11 +12898,26 @@ function faceToward(x, z) {
   camera.quaternion.setFromEuler(euler);
 }
 
+// At the start you look to the middle of the map, or beside it when a wall would stand right in front of you.
+function faceTheOpen() {
+  const { x, z } = camera.position, middle = Math.atan2(x, z);
+  let best = -Infinity, yaw = middle;
+  for (const off of [0, .3, -.3, .6, -.6, .9, -.9]) {
+    const sx = -Math.sin(middle + off), sz = -Math.cos(middle + off);
+    let far = 5;
+    while (far < 40 && hasLineOfSight(x, z, x + sx * far, z + sz * far, 1.6, 1.6)) far += 5;
+    const worth = far - Math.abs(off) * 14;
+    if (worth > best) { best = worth; yaw = middle + off; }
+  }
+  euler.set(0, yaw, 0);
+  camera.quaternion.setFromEuler(euler);
+}
+
 // 🎯 FREE FOR ALL SPAWNS. Nobody in a free-for-all has a "side": everyone, you included, used to be dropped on the same two team lines, so all the bots (which all count as the enemy team) landed in one
 // cluster, fought each other there and never came out. Now every spawn (the first and every respawn, yours and the bots') goes to the open spot FARTHEST from everybody who is alive: candidate spots are a
 // grid over the floor, kept only if nothing solid stands on them and they are not an enclosed space (at least 5 of 8 directions open for 6 m).
 let _ffaCands = null, _ffaCandsKey = '', _ffaTaken = [];
-function ffaMode() { return (selectedModeConfig && selectedModeConfig.type) === 'ffa' || (!selectedModeConfig && match && match.type === 'ffa'); }
+function ffaMode() { return !!(rulesOf(selectedModeConfig || match?.cfg).scatter); }
 function ffaCandidates() {
   const key = activeMapName + ':' + wallColliders.length;
   if (_ffaCands && _ffaCandsKey === key) return _ffaCands;
@@ -12956,9 +12970,7 @@ function teamSideSpawn(team = 'ally', spread = 36, depth = 38) {
 function placePlayerAtTeamSpawn(team = localPlayerTeam(), spread = 36, depth = 38) {
   const sp = teamSideSpawn(team, spread, depth);
   camera.position.set(sp.x, eyeOnLand(sp.x, sp.z), sp.z);
-  faceToward(0, 0);
-  euler.y += (Math.random() - 0.5) * 0.4;   // a little variety, never enough to lose the fight
-  camera.quaternion.setFromEuler(euler);
+  faceTheOpen();
   return sp;
 }
 
@@ -12979,7 +12991,7 @@ function resetPlayerForRound(x = null, z = null) {
     sp = placePlayerAtTeamSpawn();
   } else {
     camera.position.set(x, 1.65, z);
-    faceToward(0, 0);
+    faceTheOpen();
     sp = { x, z };
   }
   document.getElementById('waiting-screen').style.display = 'none';
@@ -13073,6 +13085,7 @@ function equipActiveSlot() {
   _heldEquipKey = _eqKey;
   equipReadyAt = performance.now() + _eqMs; _equipDur = _eqMs;
   if (!_kitHeld) { equipReadyAt = Infinity; _equipDur = 0; }   // empty hands cannot shoot, swing or throw anything
+  document.body.classList.toggle('empty-hands', !_kitHeld);
   finishEquip();   // whatever was assembling is put back together before it is hidden
   minigunBraceHeld = false; resetMinigunSpool();
   chainGunSpin = 0; chainGunLastShotAt = 0;
@@ -15999,6 +16012,7 @@ function activateAbility() {
   if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'satchel') {
     detonateSatchels(); return;
   }
+  if (activeSlot === 'support') return;
   const w = currentWeapon;
   // Whatever the player has equipped for this weapon — which may be a bought
   // ability rather than the one baked into the roster entry.
@@ -17200,7 +17214,7 @@ function flashScreen(cssColor, durationMs) {
 }
 
 // 🎨 Getting hit by paint (any weapon with a `visionHit: {duration}` field) leaves a splotch on your screen: its own shape, colour, size and place each time.
-// It sits there, then fades over the last third. At most eight at once, so a whole magazine cannot black you out.
+// It sits there, then fades over the last third. At most eight at once (`most`), so a whole magazine cannot black you out.
 function _paintSplotchSvg(colour, random = Math.random) {
   const TAU = Math.PI * 2, at = (r, a) => `${(100 + Math.cos(a) * r).toFixed(1)} ${(100 + Math.sin(a) * r).toFixed(1)}`;
   const points = 11 + Math.floor(random() * 6), step = TAU / points;
@@ -17221,8 +17235,8 @@ function applyVisionHitEffect(vfx) {
   if (fx <= 0 || !vfx) return;
   const dur = vfx.duration || 3000, fade = Math.round(dur / 3);
   const old = document.querySelectorAll('.paint-splat');
-  if (old.length >= 8) old[0].remove();
-  const colour = '#' + PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)].toString(16).padStart(6, '0');
+  if (old.length >= (vfx.most || 8)) old[0].remove();
+  const colour = vfx.color || '#' + PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)].toString(16).padStart(6, '0');
   const size = 22 + Math.random() * 18;                                                   // in vmin
   const div = document.createElement('div');
   div.className = 'paint-splat';
@@ -17400,6 +17414,7 @@ function updateAbilityHUD() {
   if (was.ready !== ready) { was.ready = ready; $('ability-key-hint').style.opacity = ready ? '1' : '0.4'; }
 }
 function abilityBox() {
+  if (emptyHands()) return null;
   const grey = '#555', share = (part, whole) => Math.max(0, Math.min(1, part / whole));
   const cooling = (item, ab) => { const cd = abilityCooldownFor(item, ab), full = cd <= 0 ? 1 : share(Date.now() - (abilityCDs[item.id] || 0), cd); return { name: ab.name, desc: ab.desc, full, ready: full >= 1 }; };
   if (activeSlot === 'primary' && currentWeapon?.id === 'harpoon_gun') {
@@ -17412,6 +17427,7 @@ function abilityBox() {
     let count = 0; for (const s of activeSatchels) if (s.ownerId === myId) count++;
     return { name: 'Detonate', desc: `${count} deployed`, ready: count > 0, color: count ? undefined : grey };
   }
+  if (activeSlot === 'support') return null;      // (E is for what is in your hand)
   if (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
     const item = equippedMeleeItem(), ab = item?.ability;
     if (!ab) return null;
@@ -21039,7 +21055,7 @@ function spawnLocalBullet(origin, dir, id, isOwn, speed, color, size, weaponId, 
   const maxRange = opts.maxRange || wSpec?.maxRange;
   const shotTags = isOwn && !inLobby && gameStarted ? killfeedShotTags(weaponId) : undefined;
   localBullets.push({ mesh, dir: flightDir, createdAt: Date.now(), id, isOwn, skinLook, ownerId: isOwn ? myId : opts.botId,
-    speed: projectileBaseSpeed(weaponId, wSpec, speed) * BULLET_SPEED_MULTIPLIER * (wSpec?.bulletSpeedMult || 1) * drawSpeedScale(weaponId, wSpec), weaponId, size,
+    speed: projectileBaseSpeed(weaponId, wSpec, speed) * BULLET_SPEED_MULTIPLIER * (wSpec?.bulletSpeedMult || 1) * drawSpeedScale(weaponId, wSpec), weaponId, size, color,
     spawnX: origin.x, spawnY: origin.y, spawnZ: origin.z, maxRange, ...opts, shotTags });
   if (isOwn && weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.fired(localBullets.at(-1));
   if(weaponId==='flamethrower')localBullets.at(-1).speed=14;
@@ -21641,7 +21657,7 @@ function updateAmmoHint() {
     const pool = weaponAmmo[currentWeaponIdx];
     if (pool && pool.ammo < 900000) {                      // lobby / range: bottomless, nothing to say
       if (pool.ammo <= 0) state = currentWeapon.id==='harpoon_gun' ? 'empty' : pool.reserve > 0 ? 'empty' : 'out';
-      else if (currentWeapon.id!=='harpoon_gun' && pool.ammo <= Math.max(1, Math.ceil((currentWeapon.mag || 30) * 0.25))) state = 'low';
+      else if (currentWeapon.id!=='harpoon_gun' && pool.ammo < (modeRules().rounds || currentWeapon.mag) && pool.ammo <= Math.max(1, Math.ceil((currentWeapon.mag || 30) * 0.25))) state = 'low';
     }
   }
   hint.className = state;
@@ -21665,10 +21681,9 @@ function dryFire() {
 // Not a round left for this gun, and the trigger pulled again: the other gun comes to hand, or else the melee. (You get your first gun back when you respawn.)
 function leaveEmptyGun() {
   const has = i => (weaponAmmo[i]?.ammo || 0) + (weaponAmmo[i]?.reserve || 0) > 0;
-  if (document.getElementById('ammo-hint')?.className !== 'out' || fixedKitModeActive() || rngKit() || ['arcade', 'range', 'campaign'].includes(match?.type)) return;
+  if (document.getElementById('ammo-hint')?.className !== 'out' || fixedKitModeActive() || rngKit() || ['range', 'campaign'].includes(match?.type)) return;
   const other = activeSlot === 'primary' ? ['secondary', selectedSecondaryIdx] : ['primary', selectedPrimaryIdx];
-  activeSlot = has(other[1]) ? other[0] : 'melee';
-  equipActiveSlot(); updateAmmoHint();
+  takeSlot(slotOpen(other[0]) && has(other[1]) ? other[0] : 'melee'); updateAmmoHint();
 }
 
 // A floating number for things with no running total (destructibles). Players, bots and dummies
@@ -22663,11 +22678,14 @@ function bounceSlingshot(b, surfaceNormal, collider, point) {
 }
 
 // 💢 A round that hits something leaves evidence it hit it: a dark spot for twelve seconds, flat on the surface and lifted just clear of it.
-function spawnImpactMark(pos, normal, weaponId) {
-  const size = Math.max(0.05, Math.min(0.26, (WEAPONS.find(x => x.id === weaponId)?.bulletSize || 0.041) * 2.2));
+function spawnImpactMark(pos, normal, b) {
+  if (PVP_SPLATS.leave(b, pos, normal)) return;                      // (paint and cream: specks.js)
+  const size = Math.max(0.05, Math.min(0.26, (WEAPONS.find(x => x.id === b.weaponId)?.bulletSize || 0.041) * 2.2));
   PVP_SPECKS.add('hole', { at: pos.clone().addScaledVector(normal, 0.012), turn: new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, normal), size, life: 12, hold: 0.82 });
-  spawnImpactDebris(pos, normal, weaponId);
+  spawnImpactDebris(pos, normal, b.weaponId);
 }
+// What flies off where a round lands: sparks, or drops of what it is made of.
+function roundBursts(b, at) { if (!PVP_SPLATS.burst(b, at)) spawnHitParticle(at); }
 
 // Which face of a box a point landed on, so a mark lies flat against it
 // instead of standing at whatever angle the bullet happened to arrive.
@@ -23270,7 +23288,7 @@ function updateBullets(dt) {
           if (bestT < Infinity && bestT <= wallHitT) {
             const at = new THREE.Vector3(px0 + tDx * bestT, py0 + tDy * bestT, pz0 + tDz * bestT);
             if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),at);
-            spawnHitParticle(at);
+            roundBursts(b, at);
             // Shields and parry are judged HERE, when the round actually
             // arrives, so raising one mid-flight genuinely saves you.
             const piercesDefense = weaponPiercesDefenses(b.weaponId);
@@ -23316,11 +23334,11 @@ function updateBullets(dt) {
           }
           if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
-          spawnHitParticle(wallHitPt);
+          roundBursts(b, wallHitPt);
           if (b._booms) {
             rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
           } else {
-            spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
+            spawnImpactMark(wallHitPt, wallHitNormal, b);
           }
           const sling = b.weaponId==='slingshot' ? spec : null;
           if (sling?.bounce && b.speed >= (sling.linger?.restSpeed ?? 14) && (b.bouncesLeft ?? sling.bounce.maxBounces)>0) {
@@ -23400,7 +23418,7 @@ function updateBullets(dt) {
         if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
         if (b.weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.latch(b,wallHitPt);
         if (wallHitCollider?._brick) window.PVP_TROWEL?.hit(wallHitCollider, b, wallHitPt);
-        spawnHitParticle(wallHitPt);
+        roundBursts(b, wallHitPt);
         // a Riftmaker bolt that meets a wall before it has opened its rift opens it just short of the wall
         if (b._grav) { _gravBoom(b, wallHitPt.clone().addScaledVector(wallHitNormal, 0.3)); removeBullet(); continue; }   // (a Gravity Cannon sphere goes off on a surface)
         if(b.weaponId==='swap_gun'){
@@ -23408,7 +23426,7 @@ function updateBullets(dt) {
           removeBullet();continue;
         }
         if (!b._booms)
-          spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
+          spawnImpactMark(wallHitPt, wallHitNormal, b);
         if (b.skinLook && b.skinLook.hit) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);
         if (b.plantsSpear) landThrownSpear(b, wallHitPt, wallHitNormal);                      // it stays where it struck
         // ── Check if a destructible (glass, light, reactor) was hit ──
@@ -23486,7 +23504,7 @@ function updateBullets(dt) {
       if (bestHit && !gatecrasherPiercesWalls(b.weaponId) && !hasLineOfSight(px0, pz0, bestHit.pos.x, bestHit.pos.z, py0, bestHit.pos.y)) {
         // There's a wall between the bullet origin and the target in 2D — reject the hit
         if (b._wave) continue;                                                // (a wide wave rolls on past somebody tucked round a corner)
-        spawnHitParticle(_bpos);
+        roundBursts(b, _bpos);
         removeBullet();
         continue;
       }
@@ -23543,7 +23561,7 @@ function updateBullets(dt) {
             continue;
           } }
         removeBullet();
-        spawnHitParticle(_bpos);
+        roundBursts(b, _bpos);
         continue;
       }
     }
@@ -24963,7 +24981,7 @@ function updateAmmoHUD() {
   const pool = weaponAmmo[currentWeaponIdx];
   document.getElementById('ammo-count').textContent = pool.ammo;
   document.getElementById('ammo-reserve').textContent =
-    currentWeapon.id==='fission_disc' ? (window.PVP_FISSION_DISC?.deployed?'IN FLIGHT':pool.ammo?'REUSABLE':'CATCHING') : currentWeapon.ammoRegen ? '↑ AUTO' : `/ ${pool.reserve}`;
+    currentWeapon.id==='fission_disc' ? (window.PVP_FISSION_DISC?.deployed?'IN FLIGHT':pool.ammo?'REUSABLE':'CATCHING') : currentWeapon.ammoRegen ? '↑ AUTO' : pool.reserve >= 99999 ? '/ ∞' : `/ ${pool.reserve}`;
   if (currentWeapon.endless) { document.getElementById('ammo-count').textContent = '∞'; document.getElementById('ammo-reserve').textContent = 'ENDLESS'; }
   updateAmmoHint();
 }
@@ -26469,7 +26487,7 @@ socket.on('playerRespawned', p => {
       else if (p.forcedReset || p.clientSpawn) {
         if (inLobby && window.PVP_NEXUS) { const home = window.PVP_NEXUS.spawn; camera.position.set(home.x, home.y, home.z); }   // (the lobby's way in is upstairs; the server only knows the ground)
         else camera.position.set(p.x, eyeOnLand(p.x, p.z), p.z);
-        faceToward(0, 0);
+        if (inLobby) faceToward(0, 0); else faceTheOpen();
       } else {
         placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
       }
@@ -26789,7 +26807,7 @@ function syncAbilityButton() {
   if (!btn) return;
   const c4Ready = myC4s().length > 0 && activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4';
   const held = heldItem();
-  const on = isTouchUI() && gameStarted && !isDead && (c4Ready || hasAbility(held) || held?.id==='harpoon_gun'&&window.PVP_TETHER_WEAPONS?.latched);
+  const on = isTouchUI() && gameStarted && !isDead && !emptyHands() && (c4Ready || hasAbility(held) || held?.id==='harpoon_gun'&&window.PVP_TETHER_WEAPONS?.latched);
   btn.classList.toggle('ready', !!on);
   if (!on) return;
   let pct = 1;
@@ -28686,7 +28704,10 @@ function pushFeedLine(text, sub, color, big, noI18n) {
   const feed = document.getElementById('msg-feed');
   if (!feed || !text) return;
   if (!noI18n) text = plainWords(text);
+  const same = feed.firstElementChild, said = text + '|' + (sub || '');
+  if (!noI18n && same?._said === said) { clearTimeout(same._t); feedFades(same, big); return; }      // (said again right after: the line stays longer)
   const row = document.createElement('div');
+  row._said = said;
   row.className = 'mf' + (big ? ' mf-big' : '');
   row.style.borderLeftColor = safeColor(color);
   if (noI18n) row.setAttribute('data-no-i18n', '');   // chat: people's own words, never translated
@@ -28704,10 +28725,10 @@ function pushFeedLine(text, sub, color, big, noI18n) {
     const old = feed.lastElementChild;
     clearTimeout(old._t); old.remove();
   }
-  row._t = setTimeout(() => {
-    row.style.opacity = '0';
-    setTimeout(() => row.remove(), 650);
-  }, big ? 8000 : 6000);
+  feedFades(row, big);
+}
+function feedFades(row, big) {
+  row._t = setTimeout(() => { row._said = null; row.style.opacity = '0'; setTimeout(() => row.remove(), 650); }, big ? 8000 : 6000);
 }
 function clearFeed() {
   const feed = document.getElementById('msg-feed');
@@ -28727,6 +28748,8 @@ function updateMatchHUD() {
     if (_barSaid[id] !== words[i]) document.getElementById(id).textContent = _barSaid[id] = words[i];
   });
   if (_barSaid.color !== (words[3] || '')) document.getElementById('match-center').style.color = _barSaid.color = words[3] || '';
+  const mine = !!modeRules().noFight || /^(YOU|KILLS)\b/.test(words[0]);      // (your own kills stand in the bar already)
+  if (_barSaid.mine !== mine) document.getElementById('kill-count').hidden = _barSaid.mine = mine;
 }
 
 // 📰 Live kill feed (top right): "killer [weapon icon] [head] victim", newest on
@@ -29134,6 +29157,7 @@ function ensureKillfeedStyles() {
     .kf-name{max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #000}
     .kf-action,.kf-wpn{color:#c7d0dc;font-weight:800;white-space:nowrap}
     .kf-icon{width:62px;height:26px;object-fit:contain;filter:brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 1px rgba(255,255,255,.75));opacity:1}
+    .kf-icon.in-colour{filter:drop-shadow(0 0 1px #000)}
     .kf-head{width:21px;height:21px;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
     .kf-tag{padding:3px 5px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);border-radius:5px;color:#fff;font-size:13px;white-space:nowrap}
     .kf-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;height:22px;font-size:19px;color:#91ddff;position:relative}
@@ -29203,7 +29227,7 @@ function pushKillfeed(targetId, killerId) {
     const weaponBit = (wid, mine) => {
       wid = _KILLFEED_ICON_ALIAS[wid] || wid;
       const url = weaponIconURL(wid, mine);
-      if (url) icon(url, 'kf-icon', _itemName(wid));
+      if (url) icon(url, WEAPONS.find(w => w.id === wid)?.type === 'Thrown' ? 'kf-icon in-colour' : 'kf-icon', _itemName(wid));      // (a pie or a cone is nothing but a blob in black)
       else part('kf-wpn', _itemName(wid) ? '[' + _itemName(wid) + ']' : '✖');
     };
     const v = _killfeedWho(targetId);

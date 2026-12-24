@@ -1060,6 +1060,11 @@ const EVENT_SOUNDS = {
     s.noise(0, .03, .22, 'highpass', 2400, .4);
     s.tone(0, .3, 1480, 920, .18, 'triangle');
   } },
+  splat: { db: -27, make: s => {           // paint, foam or a cream pie lands
+    s.noise(0, .09, .45, 'lowpass', 900, .8, .001, 1.5);
+    s.noise(.02, .15, .16, 'bandpass', 430, 1.2, .004, 1.8);
+    s.tone(0, .07, 190, 70, .28, 'sine');
+  } },
   vampire_slash: { db: -25, make: s => {   // Wet squelch + bloody chime
     s.noise(0, .1, .22, 'lowpass', 800, .7);
     s.tone(.04, .1, 880, 220, .1, 'sine');

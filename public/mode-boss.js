@@ -97,13 +97,7 @@ function buildHydra() {
 
 function bossBarUi() {
   const B = match && match.boss; if (!B) return;
-  const U = bossBar(), bot = B.bot, max = bot.maxHp, hp = Math.max(0, Math.min(max, bot.hp));
-  U.root.style.display = bot.dead ? 'none' : 'block';
-  const label = `${B.def.name} · PHASE ${B.phase}${B.shield ? ' · DEFLECTING' : ''}`;
-  if (U.name.textContent !== label) U.name.textContent = label;
-  const pct = (hp / max * 100).toFixed(2) + '%';
-  U.fill.style.width = pct; U.ghost.style.width = pct;
-  U.num.textContent = Math.ceil(hp).toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US'); U.num.style.textAlign = 'center';
+  if (B.bot.dead) bossBar(); else bossBar(`${B.def.name} · PHASE ${B.phase}${B.shield ? ' · DEFLECTING' : ''}`, B.bot.hp, B.bot.maxHp);
 }
 MODE_RULES.boss = {
   enter() { camera.position.set(BOSS.player[0], 1.65, BOSS.player[1]); faceToward(BOSS.pos[0], BOSS.pos[1]); },      // the far end, facing it
@@ -145,7 +139,7 @@ function bossPutAway(B) {
 function bossCleanup() {
   const B = match && match.boss; if (!B) return;
   bossPutAway(B);
-  bossBar().root.style.display = 'none';
+  bossBar();
   dropBot(B.bot);
   match.boss = null;
 }

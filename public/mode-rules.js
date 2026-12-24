@@ -2,6 +2,7 @@
 // it knows no mode by name. A mode's row stands beside the mode's own code; here are the rounds, the races and King of the Hill,
 // party-modes.js has the small ones, dice is in game.js, and the big ones (mode-*.js) are fetched when somebody picks them (packs.js).
 //   map, enter(), botSpot(i, team)   its own map; puts you in your place; where bot number i of a side begins ({ x, z })
+//   scatter              nobody has a side: everybody begins and comes back where the fewest others are
 //   init()               the match has just been made, the countdown is still to come
 //   start()              the countdown is over
 //   kill(id, killer)     somebody died
@@ -14,7 +15,8 @@
 //   use(), useWord()     what F does here (true: it did something), and the word on the button | panel()  what P opens
 //   shot, hit, blocks    you fired; you hit somebody; true: that hit is turned away | swapMs()  how long a change of weapon takes
 //   botBack(bot)         false: a fallen bot stays down until the mode says otherwise
-//   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you
+//   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you | endless: the next magazine is always there | rounds: this many bullets, no more
+//   amongBots            how many of the bots' shots at each other hit (1: every one). Where one hit is enough they would be at forty before you have ten
 //   score()              the line under the result
 //   clean()              puts away everything the mode made
 //   own                  the mode tells its own story: no bar, no death card, no countdown
@@ -23,6 +25,7 @@ const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.d
 function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) || NO_RULES; }
 // What the dice (or the tower) dealt you: two things, and nothing from your own bag. null: your own bag. (Dice Fight, Weapon Roulette: mode-dice.js)
 const rngKit = () => match?.dice?.kit || match?.roulette?.kit || null;
+const emptyHands = () => { const kit = rngKit(); return !!kit && !kit.slots[kit.hand]; };      // the dice have not given you anything yet
 const rulesOf = cfg => MODE_RULES[cfg?.subtype || cfg?.type] || NO_RULES;      // (before there is a match)
 function modeName() { return PVP_SETS.label(currentModeId()); }
 
@@ -74,14 +77,18 @@ function holdOnlyWhatFits() {
   if (holds.melee) selectedMeleeIdx = at(MELEE_ITEMS, holds.melee);
   if (holds.support) selectedSupportIdx = at(SUPPORT_ITEMS, holds.support);
 }
+// A gun with everything it brings along. Where a mode leaves you one weapon and nothing else, it must not run dry.
+const FOREVER = 999999;
+function fullAmmo(gun) { const { rounds, endless } = modeRules(); return { ammo: rounds || gun.mag, reserve: rounds ? 0 : endless ? FOREVER : gun.reserve }; }
 // What the mode gives you, loaded and in your hand at once: when the countdown begins, and whenever it becomes something else.
-function takeModeKit() {
+function takeModeKit(slot) {
   const { dealt, holds } = modeRules();
   if (!dealt && !holds) return;
+  if (slot) activeSlot = slot;
   if (holds) holdOnlyWhatFits();
   for (const id of holds ? Object.values(holds()) : []) {
     const i = WEAPONS.findIndex(w => w.id === id);
-    if (i >= 0) weaponAmmo[i] = { ammo: WEAPONS[i].mag, reserve: WEAPONS[i].reserve };
+    if (i >= 0) weaponAmmo[i] = fullAmmo(WEAPONS[i]);
   }
   _equipInstant = true;
   try { equipActiveSlot(); } finally { _equipInstant = false; }
@@ -114,8 +121,9 @@ function afterMyDeath(killerId, weaponId) {
   const way = (!match.tiebreaker && rules.back?.()) || {}, mine = ++deathsOfMine;
   // (a replay somebody asked for in the settings is seen to its end; the look through the killer's eyes is not waited for)
   const then = (ms, fn) => inMatch(ms, () => runAfterReplay(() => { if (isDead && mine === deathsOfMine && !match?.over) fn(); }));
+  const foe = killerId !== myId && remoteMeshes[killerId]?.position, far = foe && Math.hypot(camera.position.x - foe.x, camera.position.z - foe.z);      // (before the replay takes the camera away)
   startKillcam(killerId, weaponId);
-  showDeathCard(killerId, way);
+  showDeathCard(killerId, way, far);
   if (way.ms) then(way.ms, () => comeBack(way));
   else if (way.pick) then(way.pick, () => { stopKillerView(); hideDeathCard(); showLoadoutScreen('death'); });
   else if (way.watch) then(way.watch, () => { stopKillerView(); enterSpectator(); });
@@ -256,7 +264,7 @@ MODE_RULES.race = {
 };
 
 // ── Everybody for themselves: the most kills when the time is up ────────────────────────────────────────────────────
-MODE_RULES.ffa = {
+MODE_RULES.ffa = { scatter: true,
   liveLoadout: true,
   back: backInThree,
   start() { showAnnouncement('MATCH START', `Most kills in ${formatMatchTime(match.cfg.timeLimit)}`, '#ffffff', 2800); },

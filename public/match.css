@@ -24,6 +24,22 @@ body:is(.at-rest, .theater) :is(#crosshair, #scope-overlay, #ammo, #ammo-hint, #
 #frontline-hud { display: none; position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: min(340px, 60vw); height: 14px; box-sizing: border-box; border: 2px solid rgba(12, 14, 22, .8); border-radius: 8px; pointer-events: none; z-index: 49;
   background: linear-gradient(90deg, #2fae5a calc(var(--ours) - 2px), #fff 0 calc(var(--ours) + 2px), #c93a3a 0); }
 
+body.empty-hands #ammo { visibility: hidden; }      /* the dice have not given you anything yet */
+
+/* Somebody with a boss's health (boss-bar.js): who, how much is left, and a long red bar that the loss trails behind. */
+#boss-bar { position: absolute; top: 60px; left: 50%; z-index: 50; transform: translateX(-50%); box-sizing: border-box; width: min(560px, 86vw); padding: 5px 12px 9px; border: 1px solid var(--h-line);
+  border-radius: var(--w-r); background: var(--h-bg); color: #fff; font-size: 14px; font-weight: 700; line-height: 20px; pointer-events: none; }
+#boss-bar[hidden] { display: none; }
+#boss-bar > p { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+#boss-bar > div { position: relative; height: 12px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+#boss-bar i { position: absolute; inset: 0; transform: scaleX(var(--left, 1)); transform-origin: left; background: #e5484d; transition: transform .12s linear; }
+#boss-bar i.was { background: #ffd9cf; transition: transform .9s ease-out .25s; }
+body:has(#boss-bar:not([hidden])) #match-announce { top: 118px; }
+body.touch-ui #boss-bar { top: 94px; left: calc(50% - 24px); width: 76vw; }      /* (beside the column of weapons) */
+body.touch-ui:has(#boss-bar:not([hidden])) #match-announce { top: 240px; }
+@media (max-height: 440px) { body.touch-ui #boss-bar { top: 44px; left: 50%; width: min(420px, 50vw); padding: 2px 10px 6px; font-size: 13px; line-height: 17px; } body.touch-ui #boss-bar > div { height: 8px; }
+  body.touch-ui:has(#boss-bar:not([hidden])) #match-announce { top: 86px; } }
+
 /* Zombie Tower: the opening (dark, snow, the radio at the top), what to do next, and what you can pick up. */
 #story-overlay { position: fixed; inset: 0; z-index: 9800; pointer-events: none; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
 body:has(#story-overlay:not([hidden])) :is(#spawn-shield, #match-hud) { visibility: hidden; }      /* (they lay under "Click to skip" and the radio, and nothing can hurt you yet) */

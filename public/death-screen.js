@@ -9,7 +9,7 @@ function hitBy(id) {      // → the id of the weapon, melee or item, or null
   }
   return null;
 }
-function showDeathCard(killerId, way) {
+function showDeathCard(killerId, way, far) {
   const card = document.getElementById('down-card'), T = window.I18N?.t || (s => s);
   if (!card) return;
   hideDeathCard();
@@ -27,8 +27,7 @@ function showDeathCard(killerId, way) {
   } else if (info.weapon && window.PVP_VEHICLES?.weaponName(info.weapon)) facts.push(T(window.PVP_VEHICLES.weaponName(info.weapon)));
   if (info.cause === 'hazard' && info.label) facts.push(T(info.label));
   if (info.head) facts.push(T('Headshot'));
-  const at = other && remoteMeshes[killerId]?.position;
-  if (at) facts.push(Math.round(Math.hypot(camera.position.x - at.x, camera.position.z - at.z)) + ' m');
+  if (other && far >= 1) facts.push(Math.round(far) + ' m');
   for (const tag of (info.tags || []).slice(0, 2)) if (!/^(FELL|HEADSHOT)$/i.test(tag)) facts.push(T(tag));
   line.append(facts.join(' · '));
   // The third: what happens next.

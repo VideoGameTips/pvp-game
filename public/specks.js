@@ -2,14 +2,15 @@
 // Everything small that flies about and is gone in a moment: sparks, chips of wall, dust, the marks shots leave. Each used to be a mesh of its own with a
 // timer of its own, 400 of them in a busy fight. Here they are entries in a list and each shape is drawn once, however many there are.
 //   PVP_SPECKS.add(shape, { at, v, size, color, alpha, life, fall, spin, turn, grow, glow, hold, streak })
-//     shape  'chip' a box | 'puff' smoke, dust or a glow, soft at the edge and always facing you | 'hole' what a shot leaves in a wall | 'ring' a soft band (both flat, facing the +Z of `turn`)
-//     size   a number (for 'puff', 'ring' and 'hole' the radius) or [x, y, z], in metres
+//     shape  'chip' a box | 'puff' smoke, dust or a glow, soft at the edge and always facing you | flat ones, facing the +Z of `turn`: 'hole' what a shot leaves in a wall, 'splat' what
+//            paint and cream leave there, 'ring' a soft band
+//     size   a number (for all but 'chip' the radius) or [x, y, z], in metres
 //     v      metres a second         fall  how much of that it loses to the ground every second          spin  turns, in radians a second, about x and z
 //     grow   its size at the end (1: stays)   glow  lights up what is behind it      hold  the share of its life before it starts to fade
 //     streak it lies along its flight and is as long as the way it makes in so many seconds (a spark)
 window.PVP_SPECKS = (() => {
   const MOST = 700, SIZE = 64;
-  const picture = draw => { const c = document.createElement('canvas'); c.width = c.height = SIZE; draw(c.getContext('2d'), SIZE / 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const picture = (draw, size = SIZE) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const fading = (g, at, r, stops) => { const f = g.createRadialGradient(at[0], at[1], 0, at[0], at[1], r); stops.forEach(([where, color]) => f.addColorStop(where, color)); g.fillStyle = f; g.fillRect(0, 0, SIZE, SIZE); };
   const SHAPES = {
     chip: { shape: () => new THREE.BoxGeometry(1, 1, 1) },
@@ -21,6 +22,13 @@ window.PVP_SPECKS = (() => {
       ragged(m * .4, 'rgba(178,168,154,.5)'); ragged(m * .28, '#0c0a09');
       g.strokeStyle = 'rgba(12,10,9,.75)'; g.lineWidth = 1.4; for (const a of [.4, 1.7, 2.9, 4.1, 5.3]) { g.beginPath(); g.moveTo(m, m); g.lineTo(m + Math.cos(a) * m * .55, m + Math.sin(a) * m * .55); g.stroke(); }
     }) },
+    splat: { shape: () => new THREE.PlaneGeometry(2.6, 2.6), flat: true, look: () => picture((g, m) => {    // tongues thrown out of a thick wet blob, drops beyond them, light on the lumps
+      const TONGUES = [.78, .52, .96, .6, .84, .5, .9, .66, .56, .98, .58, .74, .88], step = 6.2832 / TONGUES.length, at = (r, a) => [m + Math.cos(a) * r * m, m + Math.sin(a) * r * m];
+      const blob = (k, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(...at(.4 * k, 0)); TONGUES.forEach((r, i) => { const a = i * step; g.bezierCurveTo(...at(r * k, a + step * .12), ...at(r * k, a + step * .72), ...at((.38 + .05 * (i % 3)) * k, a + step)); }); g.fill(); };
+      const drop = (r, a, big, color) => { g.fillStyle = color; g.beginPath(); g.arc(...at(r, a), big * m, 0, 7); g.fill(); };
+      TONGUES.forEach((r, i) => { if (i % 2) drop(Math.min(.93, r + .22), i * step + .3, .025 + .02 * (i % 3), '#e9e9e9'); });
+      blob(1, '#cfcfcf'); blob(.93, '#f2f2f2'); g.globalAlpha = .55; for (const [r, a, big] of [[.2, .6, .2], [.26, 2.6, .16], [.24, 4.5, .19]]) { drop(r, a, big, '#d8d8d8'); drop(r, a - .25, big * .8, '#ffffff'); }
+    }, 128) },
   };
   const sorts = new Map(), M = new THREE.Matrix4(), T = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), where = new THREE.Vector3(), way = new THREE.Vector3(), C = new THREE.Color();
   const Z = new THREE.Vector3(0, 0, 1), ROLL = new THREE.Quaternion(), YOU = new THREE.Quaternion();
@@ -64,4 +72,34 @@ window.PVP_SPECKS = (() => {
   }
   const clear = () => { for (const { mesh, live } of sorts.values()) { live.length = 0; mesh.count = 0; } };
   return { add, tick, clear, count: () => [...sorts.values()].reduce((n, k) => n + k.live.length, 0) };
+})();
+
+// ── Wet rounds ───────────────────────────────────────────────────────────────────
+// Paint, foam and cream strike no sparks: they burst into drops, and a splat of their own colour stays on the wall or the floor.
+//   burst(b, at)            the drops where round b landed. true: it was a wet one
+//   leave(b, at, normal)    the splat it leaves there. true: it was a wet one
+window.PVP_SPLATS = (() => {
+  const WET = {              // r: how far the splat reaches (m), life: how long it stays (s), of: the colours of its drops (none: the colour it flew in)
+    cream_pie:     { r: .5,  life: 26, color: 0xfffaf0, of: [0xfff6e4, 0xfff6e4, 0xffffff, 0xe2ab5a, 0xc9222e] },
+    paintball:     { r: .24, life: 16 },
+    gravity_paint: { r: .26, life: 16 },
+    foam_cannon:   { r: .3,  life: 16 },
+  };
+  const Z = new THREE.Vector3(0, 0, 1), some = (a, b) => a + Math.random() * (b - a);
+  function burst(b, at) {
+    const wet = WET[b.weaponId]; if (!wet) return false;
+    const color = wet.color ?? b.color ?? 0xffffff, big = wet.r / .5;
+    for (let i = 0; i < 12; i++) PVP_SPECKS.add('chip', { at, size: some(.03, .075) * Math.max(.5, big), color: wet.of ? wet.of[i % wet.of.length] : color, life: some(.35, .6), hold: .6, fall: 11, spin: 8,
+      v: new THREE.Vector3(some(-1, 1), some(-.1, 1), some(-1, 1)).normalize().multiplyScalar(some(1.6, 4.4)) });
+    PVP_SPECKS.add('puff', { at, size: .3 * big + .06, color, alpha: .75, life: .2, grow: 2 });
+    playSoundEvent('splat', { position: at, remote: !b.isOwn, minGap: 45 });
+    return true;
+  }
+  function leave(b, at, normal) {
+    const wet = WET[b.weaponId]; if (!wet) return false;
+    const turn = new THREE.Quaternion().setFromUnitVectors(Z, normal), color = wet.color ?? b.color ?? 0xffffff;
+    PVP_SPECKS.add('splat', { at: at.clone().addScaledVector(normal, .014), turn, size: [wet.r * some(.8, 1.1), wet.r * some(.8, 1.1), 1], color, life: wet.life, hold: .85 });
+    return true;
+  }
+  return { burst, leave };
 })();

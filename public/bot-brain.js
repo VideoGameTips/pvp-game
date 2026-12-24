@@ -464,7 +464,7 @@ function botShoots(bot, T, move) {
     if (w.ability?.shotsFromMag) bot._gunAbilityBuff = null;
   }
   const victim = target.botRef;
-  if (victim && !friendlyFireBlocked(victim.id, bot.id)) {
+  if (victim && !friendlyFireBlocked(victim.id, bot.id) && Math.random() < (modeRules().amongBots ?? 1)) {
     const near = falloffMultiplier(w.id, dist);
     if (sim) window.PVP_BATTLE_SIM.damage(victim, bot, window.PVP_BATTLE_SIM.shotDamage(bot, w, (w.damage || 25) * near), w.id);
     else victim.hp = Math.max(0, victim.hp - getClientWeaponDamage(shotId) * near * (match?.type === 'br' ? 0.2 : 1));   // (King of the Hill: slowly, or the hundred are gone in two minutes)

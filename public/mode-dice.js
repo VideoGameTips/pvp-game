@@ -248,7 +248,7 @@ function diceRender() {
   hud.querySelector('.dh-kit').innerHTML = [0, 1].map(i => {
     const it = diceInfo(kit.slots[i]);
     const c = kit.tiers[i] ? DICE_TIER_COLOR[kit.tiers[i]] : '#667';
-    return `<span style="color:${c};${i === kit.hand ? 'font-weight:900;text-decoration:underline' : 'opacity:.7'}">${i + 1}: ${it ? it.item.name : '—'}</span>`;
+    return `<span style="color:${c};${i === kit.hand ? 'font-weight:900;text-decoration:underline' : 'opacity:.7'}">${i + 1}. <em>${it ? it.item.name : '—'}</em></span>`;
   }).join('&nbsp;&nbsp;');
   hud.querySelector('.dh-bot').textContent = 'BOT: ' + (bot.rolling ? 'rolling…' : bot.weaponId ? `${diceName(bot.weaponId)} · ${bot.tier}` : 'no gun yet');
 }
@@ -258,12 +258,10 @@ function diceSound(tier) {
   playSoundEvent(v >= 4 ? 'headshot' : v <= 1 ? 'dry_fire' : 'hitmarker', { volume: 0.9, minGap: 0, tier: v >= 6 ? 'blue' : v >= 5 ? 'red' : 'orange' });
 }
 function diceEquipBot(id) {
-  const bot = gameBots[0], w = WEAPONS.find(x => x.id === id);
+  const bot = gameBots[0];
   if (!bot) return;
-  bot.weaponId = id; bot.primaryId = bot.secondaryId = id; bot.activeSlot = 'primary'; bot.team = 'enemy';
-  if (w) { bot.botMag = w.mag; bot.botAmmo = w.mag; bot.botReserve = w.reserve || 90; }
-  bot.reloadUntil = 0; bot.burstLeft = 0; bot.diceHold = false;
-  if (players[bot.id]) players[bot.id].weaponId = id;
+  giveBot(bot, id);
+  bot.diceHold = false;
 }
 // Roll for one side. A roll costs nothing: the dice rattle for DICE_ROLL_MS (no shooting meanwhile), the thing arrives,
 // and the dice need DICE_COOLDOWN_MS before they can be rolled again.
@@ -318,23 +316,23 @@ function diceStartRound() {
   updateHealthHUD(300);
   const bot = gameBots[0];
   if (bot) {
-    bot.diceHold = true; bot.weaponId = 'pistol'; bot.primaryId = bot.secondaryId = 'pistol'; bot.activeSlot = 'primary';
-    bot.hp = 300; bot.maxHp = 300; bot.prevHp = 300; bot.reloadUntil = 0; bot.burstLeft = 0;
-    if (players[bot.id]) { players[bot.id].weaponId = 'pistol'; players[bot.id].hp = 300; }
+    giveBot(bot, 'pistol');
+    bot.diceHold = true; bot.hp = 300; bot.maxHp = 300; bot.prevHp = 300;
+    if (players[bot.id]) players[bot.id].hp = 300;
   }
   equipActiveSlot();   // the kit is empty: nothing in your hands
   diceEnsureUi();
   clearInterval(d._ui);
   d._ui = setInterval(() => { if (!match || !match.dice || match.over) { clearInterval(d._ui); diceRender(); return; } diceRender(); }, 300);
   diceRender();
-  showAnnouncement(`ROUND ${d.round}`, `First to ${DICE_GOAL} · roll the dice (${isTouchUI() ? 'the die' : 'G'}) for a weapon, and again for a second one`, '#ffffff', 1900);
+  showAnnouncement(`ROUND ${d.round}`, `First to ${DICE_GOAL} · the dice give you a weapon · ${isTouchUI() ? 'the die' : 'G'} rolls you a second one`, '#ffffff', 1900);
   const go = () => {
     if (!match || match.over || d !== match.dice) return;
     match.roundActive = true; countdownActive = false;
     grantSpawnShield(1500);
     updateMatchHUD();
     diceBotSoon(DICE_BOT_FIRST_MS[0] + Math.random() * (DICE_BOT_FIRST_MS[1] - DICE_BOT_FIRST_MS[0]));
-    diceRender();
+    diceRollFor('me');      // (the first one by itself: whoever did not know the key stood there with empty hands)
   };
   // The first round comes straight out of the match's own countdown; later ones get a short one of their own.
   if (d.round === 1) go(); else runCountdown(3, go);
@@ -383,22 +381,9 @@ function diceOnKill(targetId, killerId) {
 }
 function diceNextRound() {
   const d = match && match.dice; if (!d || match.over) return;
-  // Everyone back on their feet, then a fresh round (diceStartRound resets health and takes the guns away).
-  if (isDead) {
-    isDead = false;
-    hideDeathCard();
-    const ws = document.getElementById('waiting-screen'); if (ws) ws.style.display = 'none';
-  }
-  placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
-  socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-  const bot = gameBots[0];
-  if (bot) {
-    const ang = Math.random() * Math.PI * 2, r = 30 + Math.random() * 15;
-    bot.x = Math.cos(ang) * r; bot.z = Math.sin(ang) * r;
-    bot.dead = false; bot.stuckTimer = 0;
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { botId: bot.id, x: bot.x, z: bot.z });
-  }
+  // Everyone back on their feet, then a fresh round (diceStartRound takes the guns away).
+  comeBack({ place: teamSpawn(24, 38), shield: 0 });
+  if (gameBots[0]) botUp(gameBots[0], partyBotSpot());
   diceStartRound();
 }
 function diceCleanup() {
@@ -429,7 +414,7 @@ MODE_RULES.roulette = { ...PARTY,
     rouletteShuffle();
   },
   tick() { if (match.roundActive && !isDead && Date.now() >= match.rouletteNext) { match.rouletteNext = Date.now() + ROULETTE_MS; rouletteShuffle(); } },
-  bar: () => [`KILLS: ${match.ffaKills[myId] || 0}`, `NEW GUNS IN ${Math.max(0, Math.ceil(((match.rouletteNext || Date.now() + ROULETTE_MS) - Date.now()) / 1000))}s`, matchClock()],
+  bar: () => [`YOU ${match.ffaKills[myId] || 0} – ${topBotKills()} BOT`, `NEW GUNS IN ${Math.max(0, Math.ceil(((match.rouletteNext || Date.now() + ROULETTE_MS) - Date.now()) / 1000))}s`, matchClock()],
 };
 // 🔄 Roulette: everyone is dealt a random item, again every ROULETTE_MS. The bots get a gun from the pool (a bot can only
 // fight with one); you get a gun 70% of the time, a melee 15% and a utility 15%, from the same pool as the dice, gimmicks
@@ -438,13 +423,7 @@ function rouletteShuffle() {
   const pool = (kind, forBot) => { const all = []; for (const t of Object.keys(DICE_POOL)) all.push(...dicePoolIds(t, forBot).filter(id => diceInfo(id).kind === kind)); return all; };
   const guns = pool('gun', true);   // what a bot may carry
   const pick = dicePickWeighted;
-  for (const b of gameBots) {
-    const id = pick(guns), w = WEAPONS.find(x => x.id === id);
-    b.weaponId = id; b.primaryId = b.secondaryId = id; b.activeSlot = 'primary';
-    if (w) { b.botMag = w.mag; b.botAmmo = w.mag; b.botReserve = w.reserve || 90; }
-    b.reloadUntil = 0; b.burstLeft = 0;
-    if (players[b.id]) players[b.id].weaponId = id;
-  }
+  for (const b of gameBots) giveBot(b, pick(guns));
   const r = Math.random(), kind = r < 0.7 ? 'gun' : r < 0.85 ? 'melee' : 'util';
   let list = pool(kind);
   const R = match.roulette;
