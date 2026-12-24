@@ -257,56 +257,6 @@
       border-radius:4px; background:#26363d; color:#fff; cursor:pointer; font:inherit; }
     #spectator-actions { display:flex; gap:6px; justify-content:center; }
 
-    /* ── Match over screen ── */
-    #match-over-screen {
-      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.88); align-items: center; justify-content: center;
-      flex-direction: column; z-index: 110; color: #fff;
-      font-family: 'Courier New', monospace; gap: 14px;
-      padding: 16px; box-sizing: border-box; text-align: center;
-      justify-content: flex-start; justify-content: safe center; overflow-y: auto;
-    }
-    #match-over-screen > * { flex-shrink: 0; }
-    /* Scales down so "🏆 VICTORY" fits a 375px phone instead of running off both edges. */
-    #match-over-title { font-size: clamp(34px, 11vw, 64px); font-weight: 900; letter-spacing: clamp(3px, 1.2vw, 8px); text-shadow: 0 0 40px currentColor; }
-    #match-over-sub   { font-size: 16px; color: #aaa; letter-spacing: 3px; }
-    #match-over-score { font-size: 18px; color: #ddd; letter-spacing: 2px; margin: 8px 0 0; }
-    #match-over-stats { font-size: 14px; color: #bbb; letter-spacing: 2px; }
-    #match-over-actions { display: flex; flex-direction: column; gap: 10px; width: min(340px, 100%); margin-top: 10px; }
-    #match-over-actions button {
-      color: #fff; border-radius: 6px; cursor: pointer; letter-spacing: 3px;
-      font-family: 'Courier New', monospace;
-    }
-    #play-again-btn {
-      min-height: 64px; background: #e74c3c; border: none; font-size: 20px; font-weight: bold;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    }
-    #play-again-btn:hover { background: #c0392b; }
-    #play-again-sub { font-size: 13px; font-weight: normal; letter-spacing: 0; color: #ffe3de; }
-    .mo-secondary { min-height: 52px; background: transparent; border: 1px solid #555; font-size: 14px; }
-    .mo-secondary:hover { border-color: #aaa; }
-    /* A phone on its side (~410 px tall): all three buttons on screen at once — the last one used to sit
-       half under the bottom edge. Smaller title, tighter gaps, the two secondary buttons side by side. */
-    /* The match reward, inside the card instead of floating over it (#29) */
-    #match-over-reward {
-      display: none; font-size: 14px; color: #ffdd55; background: rgba(255,221,85,0.09);
-      border-radius: 8px; padding: 5px 14px; letter-spacing: 1px;
-    }
-    /* ⚔️ JUST FOUGHT — the people worth challenging again (#31) */
-    #match-over-rivals { width: min(430px, calc(100vw - 32px)); text-align: left; }
-    .mo-rivals-head { font-size: 14px; letter-spacing: 0; color: #ffcc55; text-align: center; margin-bottom: 6px; }
-
-    @media (max-height: 480px) {
-      #match-over-screen { gap: 6px; padding: 10px 16px; }
-      #match-over-rivals { width: min(520px, calc(100vw - 24px)); }
-      .mo-rivals-head { margin-bottom: 3px; }
-      #match-over-title { font-size: 34px; }
-      #match-over-score { margin: 0; }
-      #match-over-actions { display: grid; grid-template-columns: 1fr 1fr; width: min(480px, 100%); margin-top: 4px; }
-      #play-again-btn { grid-column: 1 / -1; min-height: 56px; }
-      .mo-secondary { min-height: 46px; }
-    }
-
     /* ── Pre-match countdown overlay ── */
     #countdown-overlay {
       display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -795,38 +745,6 @@
       pointer-events: none;
     }
 
-    /* ── Last Stand Shop ── */
-    #laststand-shop {
-      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.82); z-index: 120; align-items: center; justify-content: center;
-      flex-direction: column; font-family: 'Courier New', monospace; color: #fff;
-      gap: 16px;
-    }
-    #ls-shop-title { font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #ffd700; }
-    #ls-shop-subtitle { font-size: 13px; color: #888; letter-spacing: 3px; margin-top: -8px; }
-    #ls-wave-timer {
-      font-size: 22px; font-weight: bold; color: #ff9944; letter-spacing: 3px;
-    }
-    #ls-shop-upgrades {
-      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 680px;
-    }
-    .ls-upgrade-btn {
-      background: rgba(255,255,255,0.07); border: 1px solid #555; border-radius: 8px;
-      padding: 12px 18px; cursor: pointer; text-align: center; min-width: 140px;
-      transition: all 0.12s; font-family: 'Courier New', monospace; color: #fff;
-      pointer-events: all;
-    }
-    .ls-upgrade-btn:hover:not(:disabled) { background: rgba(255,215,0,0.2); border-color: #ffd700; color: #ffd700; }
-    .ls-upgrade-btn:disabled { opacity: 0.4; cursor: default; }
-    .ls-upgrade-btn .ls-upg-name { font-size: 15px; font-weight: bold; letter-spacing: 1px; }
-    .ls-upgrade-btn .ls-upg-cost { font-size: 14px; color: #ffd700; margin-top: 4px; }
-    .ls-upgrade-btn .ls-upg-desc { font-size: 13px; color: #c3c8d0; margin-top: 3px; }
-    #ls-skip-btn {
-      background: transparent; border: 1px solid #555; border-radius: 6px;
-      padding: 9px 32px; font-family: 'Courier New', monospace; font-size: 14px;
-      color: #888; cursor: pointer; letter-spacing: 2px; pointer-events: all;
-    }
-    #ls-skip-btn:hover { border-color: #aaa; color: #ccc; }
     /* ── D-Day HUD ── */
     #dday-hud { display: none; }
     @keyframes waveFlash {
@@ -1067,13 +985,6 @@
   </div>
 
   <!-- Last Stand shop overlay -->
-  <div id="laststand-shop">
-    <div id="ls-shop-title">WAVE COMPLETE</div>
-    <div id="ls-shop-subtitle">BUY UPGRADES</div>
-    <div id="ls-wave-timer">15s</div>
-    <div id="ls-shop-upgrades"></div>
-    <button id="ls-skip-btn" onclick="lsSkipShop()">SKIP</button>
-  </div>
 
   <!-- Round/match announcement (big moments only — see #msg-feed for the rest) -->
   <div id="match-announce">
@@ -1104,35 +1015,40 @@
 
   <!-- Match over -->
   <div id="match-over-screen">
-    <div id="match-over-title">VICTORY</div>
-    <div id="match-over-sub"></div>
-    <div id="match-over-easy"></div>   <!-- after somebody's first matches: a word on it (easy-start.js) -->
-    <div id="match-over-score"></div>
-    <section id="match-mvp" aria-labelledby="mvp-name" hidden>
-      <div class="mvp-kicker"><span>MATCH MVP</span><span id="mvp-team"></span></div>
-      <div class="mvp-main">
-        <div class="mvp-player">
-          <div class="mvp-emblem" aria-hidden="true"></div>
-          <div class="mvp-identity"><h2 id="mvp-name" data-no-i18n></h2><span id="mvp-rank"></span></div>
-        </div>
-        <figure class="mvp-weapon">
-          <img alt="" hidden>
-          <figcaption><small>EQUIPPED WEAPON</small><strong id="mvp-weapon-name"></strong></figcaption>
-        </figure>
+    <div class="mo-main">
+      <div id="match-over-title">VICTORY</div>
+      <div id="match-over-sub"></div>
+      <div id="match-over-easy"></div>   <!-- after somebody's first matches: a word on it (easy-start.js) -->
+      <div id="match-over-score"></div>
+      <div id="match-over-stats"></div>   <!-- under it come the donuts, the rank and the way to MATCH ANALYSIS -->
+      <!-- Wired in game.js (click + touchstart): an onclick here never fires on a phone mid-match. -->
+      <div id="match-over-actions">
+        <button id="play-again-btn" class="btn main"><span><b>PLAY AGAIN</b><small id="play-again-sub"></small></span></button>
+        <button id="change-mode-btn" class="btn">CHANGE MODE</button>
+        <button id="back-lobby-btn" class="btn">BACK TO THE NEXUS</button>
       </div>
-      <dl class="mvp-totals">
-        <div><dt>KILLS</dt><dd id="mvp-kills"></dd></div>
-        <div><dt>DEATHS</dt><dd id="mvp-deaths"></dd></div>
-        <div><dt>K/D</dt><dd id="mvp-kd"></dd></div>
-      </dl>
-    </section>
-    <div id="match-over-stats"></div>
-    <div id="match-over-sushi"></div>   <!-- on sushigamelab.com: this match on the site's rankings (sushi-login.js) -->
-    <!-- Wired in game.js (click + touchstart): an onclick here never fires on a phone mid-match. -->
-    <div id="match-over-actions">
-      <button id="play-again-btn">PLAY AGAIN<span id="play-again-sub"></span></button>
-      <button id="change-mode-btn" class="mo-secondary">CHANGE MODE</button>
-      <button id="back-lobby-btn" class="mo-secondary">BACK TO THE NEXUS</button>
+    </div>
+    <div class="mo-more" id="match-over-more">
+      <section id="match-mvp" aria-labelledby="mvp-name" hidden>
+        <div class="mvp-kicker"><span>MATCH MVP</span><span id="mvp-team"></span></div>
+        <div class="mvp-main">
+          <div class="mvp-player">
+            <div class="mvp-emblem" aria-hidden="true"></div>
+            <div class="mvp-identity"><h2 id="mvp-name" data-no-i18n></h2><span id="mvp-rank"></span></div>
+          </div>
+          <figure class="mvp-weapon">
+            <img alt="" hidden>
+            <figcaption><small>EQUIPPED WEAPON</small><strong id="mvp-weapon-name"></strong></figcaption>
+          </figure>
+        </div>
+        <dl class="mvp-totals">
+          <div><dt>KILLS</dt><dd id="mvp-kills"></dd></div>
+          <div><dt>DEATHS</dt><dd id="mvp-deaths"></dd></div>
+          <div><dt>K/D</dt><dd id="mvp-kd"></dd></div>
+        </dl>
+      </section>
+      <div id="match-over-sushi"></div>   <!-- on sushigamelab.com: this match on the site's rankings (sushi-login.js) -->
+      <div id="match-over-rivals"></div>
     </div>
   </div>
 

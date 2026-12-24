@@ -74609,11 +74609,11 @@ function endMatch(winner, reason, hostMvp) {
   if (rewardRow) rewardRow.style.display = 'none';  // until this match's award lands
   window.PVP_MATCH_MVP?.render(el, mvp, { won: isWin, rankNames: window.PVP_RANK?.RANKS, badge: window.PVP_RANKED?.badge,
     weaponName: _itemName, weaponIcon: id => weaponIconURL(id, mvp?.id === myId) });
-  showFunFact('match-over-screen');
+  showFunFact('match-over-more');
   renderMatchRivals();
   const title  = document.getElementById('match-over-title');
-  title.textContent = mvp ? (isWin ? 'VICTORY' : 'DEFEAT') : winner == null ? '🤝  MATCH OVER' : isWin ? '🏆  VICTORY' : '💀  DEFEAT';
-  title.style.color = mvp ? (isWin ? '#efd7a4' : '#ecc3bb') : winner == null ? '#cfd8e3' : isWin ? '#ffd700' : '#e74c3c';
+  title.textContent = winner == null ? 'MATCH OVER' : isWin ? 'VICTORY' : 'DEFEAT';
+  title.classList.toggle('good', isWin);
   document.getElementById('match-over-sub').textContent = reason || '';
   let scoreText = '';
   if (match.type === 'elim') {
@@ -75075,7 +75075,7 @@ function spawnGameBots() {
     {
       const tmChar = tmId && window.CHAT_CAST && window.CHAT_CAST[tmId];
       if (tmChar) {
-        name = `${tmChar.emoji} ${tmChar.name}`; _teammateChar = tmChar;
+        name = tmChar.name; _teammateChar = tmChar;
         // Every character shares the same DEFAULT stat block (hp/speed/aim); their
         // entry only overrides PLAY STYLE (personality + signature loadout + label) —
         // and only when you actually drafted them (#31).
@@ -75123,7 +75123,7 @@ function spawnGameBots() {
       const _tag = isAlly ? 'JOINED' : 'INCOMING';
       // Skip the staggered per-bot announcement in The Nexus — 37 of them would spam the screen.
       if (selectedModeConfig.type !== 'lobby' && selectedModeConfig.type !== 'br') {
-        setTimeout(() => { try { showAnnouncement(`${_tc.emoji} ${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
+        setTimeout(() => { try { showAnnouncement(`${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
       }
     }
 
@@ -76373,10 +76373,9 @@ function matchAnalysisOnEnd(winner) {
   const list = matchHistory(); list.push(m); saveMatchHistory(list); _lastMatchSummary = m;
   const host = document.getElementById('match-over-stats');
   if (host && host.parentNode && !document.getElementById('match-analysis-btn')) {
-    const b = document.createElement('button'); b.id = 'match-analysis-btn'; b.textContent = '📊 MATCH ANALYSIS';
-    b.style.cssText = 'margin:8px 0;padding:8px 18px;cursor:pointer;font-family:inherit;font-weight:bold;letter-spacing:2px;border-radius:5px;background:#10303a;color:#aaf0ff;border:1px solid #44ddff;';
+    const b = document.createElement('button'); b.id = 'match-analysis-btn'; b.className = 'btn'; b.textContent = 'MATCH ANALYSIS';
     b.addEventListener('click', () => openMatchAnalysis());
-    host.parentNode.insertBefore(b, host.nextSibling);
+    document.getElementById('match-over-actions').after(b);
   }
   return m;
 }
@@ -80000,8 +79999,7 @@ function duelBestRecords(limit = 4, skip = new Set()) {
     .slice(0, limit);
 }
 function castName(id) {
-  const c = window.CHAT_CAST && window.CHAT_CAST[id];
-  return c ? `${c.emoji} ${c.name}` : id;
+  return window.CHAT_CAST?.[id]?.name || id;
 }
 // "12 kills on you · 4 back · 3 wins" — whichever parts of it exist.
 function duelRecordLine(e) {
@@ -80021,40 +80019,15 @@ function startDuelWith(charId) {
 // match, plus whoever had the best match, each one tap away from a 1V1. This is the
 // moment people actually want a rematch — not while a stranger walks past you in the lobby.
 function renderMatchRivals() {
-  const screen = document.getElementById('match-over-screen');
-  const actions = document.getElementById('match-over-actions');
-  if (!screen || !actions) return;
-  let box = document.getElementById('match-over-rivals');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'match-over-rivals';
-    screen.insertBefore(box, actions);
-  }
-  if (screen.classList.contains('has-mvp')) actions.after(box);
-  else screen.insertBefore(box, actions);
-  const rivals = Object.values(matchRivals)
-    .filter(r => r.youKilled || r.killedYou)
-    .sort((a, b) => (b.killedYou - a.killedYou) || (b.youKilled - a.youKilled))
-    .slice(0, 3);
-  const top = matchTopBot();
-  const topId = top && top.charId;
-  const rows = rivals.map((r, i) => {
-    const bits = [];
-    if (r.killedYou) bits.push(`killed you ${r.killedYou}x`);
-    if (r.youKilled) bits.push(`you killed them ${r.youKilled}x`);
-    const tag = r.charId === topId ? 'top of the match' : (i === 0 && r.killedYou ? 'nemesis' : '');
-    return duelRow(r.charId, bits.join(' · '), tag);
-  });
-  if (topId && !rivals.some(r => r.charId === topId)) {
-    rows.push(duelRow(topId, `${matchScore[top.id] || 0} kills this match`, 'top of the match'));
-  }
-  box.innerHTML = rows.length ? `<div class="mo-rivals-head">⚔️ JUST FOUGHT · TAP TO 1V1 THEM</div>${rows.join('')}` : '';
-  box.style.display = rows.length ? 'block' : 'none';
-  box.querySelectorAll('[data-duel]').forEach(b => bindTap(b, () => {
-    const id = b.dataset.duel;
-    teardownMatchWorld();
-    startDuel('1v1', { enemies: [id] });
-  }));
+  const box = document.getElementById('match-over-rivals'), top = matchTopBot(), topId = top?.charId;
+  const row = (id, line, tag) => `<div class="set"><span><b data-no-i18n>${escHtml(castName(id))}</b><small>${escHtml([tag, line].filter(Boolean).join(' · '))}</small></span><button class="btn" data-duel="${escHtml(id)}">DUEL</button></div>`;
+  const rivals = Object.values(matchRivals).filter(r => r.youKilled || r.killedYou)
+    .sort((a, b) => (b.killedYou - a.killedYou) || (b.youKilled - a.youKilled)).slice(0, 3);
+  const rows = rivals.map((r, i) => row(r.charId, [r.killedYou && `killed you ${r.killedYou}x`, r.youKilled && `you killed them ${r.youKilled}x`].filter(Boolean).join(' · '),
+    r.charId === topId ? 'top of the match' : i === 0 && r.killedYou ? 'nemesis' : ''));
+  if (topId && !rivals.some(r => r.charId === topId)) rows.push(row(topId, `${matchScore[top.id] || 0} kills this match`, 'top of the match'));
+  box.innerHTML = rows.length ? `<h3>ONE AGAINST ONE?</h3>${rows.join('')}` : '';
+  box.querySelectorAll('[data-duel]').forEach(b => bindTap(b, () => { teardownMatchWorld(); startDuel('1v1', { enemies: [b.dataset.duel] }); }));
 }
 
 
@@ -80838,28 +80811,15 @@ async function awardMatchCredits(kills, won, draw) {
       if (r.chests) currentUser.chests = r.chests;
       const lvBefore = currentUser.level || 0;
       applyProgress(currentUser, r);
-      let msg = `${CURRENCY_ICON} +${r.awarded} donuts earned`;
-      if (r.chestDrops?.common) msg += ' · 📦 +1 Common';
-      if (r.chestDrops?.rare)   msg += ' · 🟣 +1 Rare';
-      if (r.winStreak >= 2)     msg += ` · 🔥 ${r.winStreak} win streak`;
-      if (lvBefore && r.level > lvBefore) msg += ` · ⭐ LEVEL ${r.level}!`;
       updateUserInfoBar();
-      // Used to float over the end screen in its own corner box; it belongs in the card
-      // you are already reading (#29). Outside the end screen it is a feed line.
-      const over = document.getElementById('match-over-screen');
-      if (over && getComputedStyle(over).display !== 'none') {
+      const got = [['donut', `+${r.awarded} donuts`], r.chestDrops?.common && ['gift', '+1 common case'], r.chestDrops?.rare && ['gift', '+1 rare case'],
+        r.winStreak >= 2 && ['spark', `${r.winStreak} wins in a row`], lvBefore && r.level > lvBefore && ['star', `Level ${r.level}`]].filter(Boolean);
+      if (match?.over) {                                        // on the results, or else a line in the feed
         let row = document.getElementById('match-over-reward');
-        if (!row) {
-          row = document.createElement('div');
-          row.id = 'match-over-reward';
-          const stats = document.getElementById('match-over-stats');
-          stats ? stats.after(row) : over.appendChild(row);
-        }
-        row.textContent = msg;
-        row.style.display = 'block';
-      } else {
-        pushFeedLine(msg, '', '#ffdd55', false);
-      }
+        if (!row) { row = document.createElement('div'); row.id = 'match-over-reward'; document.getElementById('match-over-stats').after(row); }
+        row.innerHTML = got.map(([icon, text]) => `<span>${PVP_UI.icon(icon)}<b>${text}</b></span>`).join('');
+        row.style.display = '';
+      } else pushFeedLine(got.map(g => g[1]).join(' · '), '', '#ffdd55', false);
     }
   } catch (e) {}
 }

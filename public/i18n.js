@@ -26,12 +26,14 @@
     'every one for themselves': '没有队友，见谁打谁', '{n} fighters': '{n} 个人', 'Loadout': '装备', 'Emote: Bow': '鞠躬', 'Emote: Wave': '挥手', 'Emote: Nod': '点头', 'Emote: Shake Head': '摇头', 'Emote: Salute': '敬礼', 'Emote: Point': '指一下', 'Emote: Shrug': '耸肩', 'Emote: Clap': '鼓掌', 'Emote: Sit': '坐下', 'Emote: Lie Down': '躺下', 'Emote: Cheer': '欢呼', 'Emote: Laugh': '大笑', 'Emote: Thumbs Up': '竖大拇指',
     'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开打」。',
     'No connection. Trying again…': '断线了，正在重新连……', 'Something went wrong. If the game is stuck, load the page again.': '出了点小问题。要是卡住了，刷新一下页面。', 'The game did not load all the way. Load the page again.': '游戏没载入完整。刷新一下页面。', 'The game server is not running on this computer.': '这台电脑上的游戏服务器没开。',
+    // the results
+    'MATCH OVER': '比赛结束', 'TIME UP': '时间到', 'ONE AGAINST ONE?': '单挑一局？', '+{n} donuts': '+{n} 个甜甜圈', '+1 common case': '+1 个普通宝箱', '+1 rare case': '+1 个稀有宝箱', '{n} wins in a row': '连赢 {n} 局', '{n} kills this match': '本局击杀 {n}',
     // quick chat, emotes, the shooting range's window, the replay of a kill
     'QUICK CHAT': '快捷聊天', 'More lines': '更多', 'EMOTES': '动作', 'Say something. Enter sends it.': '说点什么，按回车发出', 'Say something': '说点什么', 'CONTRACT COMPLETE': '任务完成', 'WRAP APPROVED': '涂装通过了', 'WRAP NOT APPROVED': '涂装没通过', 'NEW IN THE QUEUE': '有新的要看',
     'RANGE CONTROLS': '靶场设置', 'Test in {n} s': '{n} 秒后开始', '{n} s · {damage} damage · {dps} a second': '还剩 {n} 秒 · {damage} 伤害 · 每秒 {dps}', 'NEW BEST': '新纪录', 'damage per second': '每秒伤害', '{damage} damage · {hits} hits · {heads} headshots': '{damage} 伤害 · 打中 {hits} 次 · 爆头 {heads} 次', '300 HP in {n} s': '{n} 秒打完 300 血',
     'TARGETS': '靶子', 'STILL': '不动', 'MIXED': '有动有静', 'ALL MOVING': '全都动', 'TARGET SPEED': '靶子速度', 'INSTANT WEAPON SWITCHING': '换枪不用等', 'AMMO': '弹药', '10 SECONDS': '10 秒', '30 SECONDS': '30 秒', 'Shoot the blue-grey dummy. It cannot die.': '打那个蓝灰色的假人，它打不倒。', 'Finds the mouse speed that suits you.': '帮你找到最顺手的鼠标速度。',
     'ACCURACY TRACKER': '打得准不准', '{shots} shots · {hits} hits · {acc} · {heads} headshots · {damage} damage': '开枪 {shots} 次 · 打中 {hits} 次 · 命中率 {acc} · 爆头率 {heads} · {damage} 伤害', 'START COUNTING AGAIN': '重新算', 'Shoot something: every shot, hit, headshot and point of damage is counted here.': '开几枪试试：打了几发、中了几发、爆头几次，都记在这里。', 'BEST DPS': '最高每秒伤害', 'TEST': '时间', 'DPS': '每秒伤害',
-    '{who} · {weapon}': '{who} · {weapon}', 'SAVE CLIP': '存成视频', 'RECORDING': '正在录',
+    'SAVE CLIP': '存成视频', 'RECORDING': '正在录',
     // pixelizer.js
     'PAINT YOUR OWN': '自己画', 'WEAPON WRAP': '武器涂装', 'PENCIL': '画笔', 'FILL': '填满', 'PICK A COLOR': '吸颜色', 'MIRROR': '左右一样', 'UNDO': '退一步', 'CLEAR': '涂满', 'Any other color': '别的颜色', 'Which part': '画哪里', 'One picture covers every part of every weapon.': '一张图会贴满整把武器，每把都一样。', 'Hands': '手', 'Boots': '鞋',
     'It moves': '会动吗', 'Not at all': '不动', 'To the left': '往左', 'To the right': '往右', 'Up': '往上', 'Down': '往下', 'Across': '斜着', 'Name': '名字', 'WEAR IT': '穿上', 'SEND IT TO THE ADMIN': '发给管理员看', 'DELETE': '删掉', 'YOUR PAINTINGS': '你画过的', 'None yet. They are kept in this browser.': '还没有。画好的会存在这个浏览器里。', 'START A NEW ONE FROM': '从哪一款开始画', 'NEW': '新的',
@@ -774,8 +776,7 @@
     '⚔️ JUST FOUGHT · TAP TO 1V1 THEM': '⚔️ 刚才交过手 · 点「约战」马上单挑',
     'nemesis': '宿敌', 'top of the match': '本局最强', 'beat you last time': '上局赢了你',
     'killed you {n}x': '击杀你 {n} 次', 'you killed them {n}x': '你击杀他 {n} 次',
-    '{n} kills this match': '本局 {n} 杀',
-    '{n} kills on you': '击杀你 {n} 次', 'you got them {n}': '你击杀他 {n} 次', '{n} wins': '{n} 场胜利',
+        '{n} kills on you': '击杀你 {n} 次', 'you got them {n}': '你击杀他 {n} 次', '{n} wins': '{n} 场胜利',
     'played with you': '一起打过',
     'Chill zone · ⚔️ DUEL picks your 1V1 · the blue/red pads run 2V2 and 3V3':
       '休闲区 · 点「⚔️ 约战」挑人单挑 · 站上红蓝台子打 2V2 / 3V3',
