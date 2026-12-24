@@ -3338,17 +3338,6 @@ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerH
 camera.position.set(0, 1.65, 0);
 
 const _mHSL = { h: 0, s: 0, l: 0 }, _mSpec = { h: 0, s: 0, l: 0 };
-// Gun surfaces, built on first use. Weapons are the thing a player stares at
-// for the whole match, so they get their own set rather than sharing the body's.
-let _gunSurf = null;
-function gunSurf() {
-  return _gunSurf || (_gunSurf = {
-    steel: SURF.steel(0xffffff, 71),
-    poly:  SURF.polymer(0xffffff, 83),
-    wood:  SURF.wood(0xffffff, 97),
-    rub:   SURF.leather(0xffffff, 61),
-  });
-}
 // ── 🔩 The metal pass, as PBR (#53) ─────────────────────────────────────────
 // Phong gives a surface exactly one highlight, and a highlight with nothing to
 // reflect reads as glossy plastic — which is why this pass used to bolt an
@@ -3535,24 +3524,9 @@ function _pbrEnv() {
 scene.environment = _pbrEnv();
 
 
-// ── 🧵 Procedural surface textures ──────────────────────────────────────────
-// Everything a realistic body and a realistic gun are made of, painted into
-// canvases at build time. Three maps come out of each surface:
-//   map          — the colour
-//   roughnessMap — where it is glossy and where it is dusty (this is what tells
-//                  cordura from a visor lens; a single roughness number cannot)
-//   bumpMap      — relief, so a weave or a knurl catches the light per-pixel
-// bumpMap rather than a normal map on purpose: a normal map means computing
-// gradients over every canvas at load, and at the sizes a character is actually
-// seen from, bump is indistinguishable and free.
-// ── 📱 Art scale ────────────────────────────────────────────────────────────
-// A character's torso is about 40 px tall on a phone, so the 320 px kit art is
-// roughly eight times oversampled there. At full size the six tactical skins
-// cost about 40 MB of canvas backing store and 75 ms of synchronous painting
-// for the first character wearing each of them — which on a mid-range phone is
-// a two-to-four-tenths-of-a-second stall in the middle of a match. Everything
-// here scales with the square of the size, so 0.4 is a 6x cut for no visible
-// loss at phone sizes.
+// ── 🧵 Surfaces painted in a canvas ─────────────────────────────────────────
+// A picture that is painted once and kept by name. A phone gets it at 0.4 of the size: a sixth of the memory and of the time to paint it,
+// and nothing that can be seen at the size things are there.
 const ART_SCALE = (() => {
   try {
     const touch = (navigator.maxTouchPoints || 0) > 0 ||
@@ -3603,340 +3577,69 @@ function _grain(x, size, rnd, { n = 9000, a = 0.05, dark = true, r = 1 } = {}) {
     x.fillRect(rnd() * size, rnd() * size, r, r);
   }
 }
-// Fabric weave: warp and weft as alternating 2 px runs. At character distance
-// this is sub-pixel and only shows up as a texture in the roughness; up close
-// it is what makes a sleeve read as woven cloth and not as painted plastic.
-function _weave(x, size, rnd, pitch = 4, a = 0.09) {
-  for (let yy = 0; yy < size; yy += pitch) {
-    x.fillStyle = 'rgba(255,255,255,' + a + ')'; x.fillRect(0, yy, size, pitch / 2);
-    x.fillStyle = 'rgba(0,0,0,' + a + ')';       x.fillRect(0, yy + pitch / 2, size, pitch / 2);
-  }
-  for (let xx = 0; xx < size; xx += pitch) {
-    x.fillStyle = 'rgba(0,0,0,' + (a * 0.7) + ')'; x.fillRect(xx, 0, pitch / 2, size);
-    x.fillStyle = 'rgba(255,255,255,' + (a * 0.7) + ')'; x.fillRect(xx + pitch / 2, 0, pitch / 2, size);
-  }
-  _grain(x, size, rnd, { n: size * size * 0.12, a: 0.06 });
-}
-// Multicam-style blotching: three tones of irregular overlapping blobs. Drawn
-// with many small circles per blob rather than one big one, which is what keeps
-// the edges ragged instead of reading as polka dots.
-function _blotches(x, size, rnd, cols, { count = 16, r0 = 14, r1 = 48 } = {}) {
-  for (const col of cols) {
-    x.fillStyle = col;
-    for (let i = 0; i < count; i++) {
-      const cx = rnd() * size, cy = rnd() * size, R = r0 + rnd() * (r1 - r0);
+// What a gun is made of, painted the first time a gun is drawn: { map, roughnessMap, bumpMap }, ready to spread into a material.
+//   map          the colour (white: the gun's own colour is laid over it)
+//   roughnessMap where it is glossy and where it is dusty: this is what tells steel from plastic
+//   bumpMap      relief, so that the grain catches the light
+let _gunSurf = null;
+function gunSurf() {
+  if (_gunSurf) return _gunSurf;
+  // `back` first, then whatever the surface has on it; the same numbers every time, so a gun looks the same tomorrow
+  const paint = (name, size, seed, back, on) => surfTex('gun-' + name, size, (x, s) => {
+    x.fillStyle = back; x.fillRect(0, 0, s, s);
+    on(x, s, _rng(seed));
+  }, back !== '#ffffff');
+  const lines = (x, s, rnd, n, light, dark) => {
+    for (let i = 0; i < n; i++) { x.fillStyle = rnd() < 0.5 ? light : dark; x.fillRect(0, rnd() * s, s, 1); }
+  };
+  const marks = (x, s, rnd, n, color, long, more, high = 0) => {
+    x.fillStyle = color;
+    for (let i = 0; i < n; i++) x.fillRect(rnd() * s, rnd() * s, long + rnd() * more, 1 + (high && rnd() * high));
+  };
+  const steel = {   // lengthwise machining marks, and the odd bright scratch where the finish has been knocked off
+    map: paint('steel', 256, 71 * 2246822519, '#ffffff', (x, s, rnd) => {
+      lines(x, s, rnd, 260, 'rgba(255,255,255,0.045)', 'rgba(0,0,0,0.06)');
+      marks(x, s, rnd, 30, 'rgba(206,212,220,0.3)', 4, 30);
+      _grain(x, s, rnd, { n: 9000, a: 0.05 });
+    }),
+    roughnessMap: paint('steelR', 128, 71 * 16777619, '#4e4e4e', (x, s, rnd) => {
+      x.fillStyle = 'rgba(150,150,150,0.3)';
+      for (let i = 0; i < 150; i++) x.fillRect(0, rnd() * s, s, 1);
+      marks(x, s, rnd, 26, 'rgba(16,16,16,0.6)', 6, 34, 2);      // worn until it shines
+    }),
+    bumpMap: paint('steelB', 256, 71 * 69069, '#808080', (x, s, rnd) =>
+      lines(x, s, rnd, 300, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0.22)')),
+  };
+  const poly = {    // grips and magazines: a fine stipple, matte
+    map: paint('poly', 256, 83 * 2654435761, '#ffffff', (x, s, rnd) => {
+      _grain(x, s, rnd, { n: 22000, a: 0.06, r: 2 });
+      x.fillStyle = 'rgba(190,190,196,0.055)';                   // glass fibre
+      for (let i = 0; i < 1100; i++) x.fillRect(rnd() * s, rnd() * s, 2, 1);
+    }),
+    roughnessMap: paint('polyR', 128, 83 * 40503, '#b0b0b0', (x, s, rnd) => _grain(x, s, rnd, { n: 5000, a: 0.22, r: 2 })),
+    bumpMap: steel.bumpMap,                                      // (at a strength of 0: it is here so that steel and plastic are drawn by one program)
+  };
+  const grain = (x, s, rnd, light, dark, more, width, wide) => {
+    for (let i = 0; i < 70; i++) {
+      const y0 = rnd() * s, amp = 2 + rnd() * 7;
+      x.strokeStyle = rnd() < more ? dark : light;
+      x.lineWidth = width + rnd() * wide;
       x.beginPath();
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2, rr = R * (0.55 + rnd() * 0.6);
-        // Wrapped four ways so the pattern tiles without a visible seam.
-        for (const [ox, oy] of [[0, 0], [size, 0], [0, size], [-size, 0], [0, -size]]) {
-          x.moveTo(cx + ox, cy + oy);
-          x.arc(cx + ox, cy + oy, rr, a, a + Math.PI / 4.2);
-        }
-      }
-      x.fill();
+      for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
+      x.stroke();
     }
-  }
+  };
+  const wood = {    // walnut: grain lines that follow one way
+    map: paint('wood', 256, 97 * 2166136261, '#ffffff', (x, s, rnd) => {
+      grain(x, s, rnd, 'rgba(216,170,120,0.17)', 'rgba(42,22,10,0.24)', 0.6, 0.6, 2.2);
+      _grain(x, s, rnd, { n: 7000, a: 0.05 });
+    }),
+    roughnessMap: paint('woodR', 128, 97 * 16777619, '#6a6a6a', (x, s, rnd) => _grain(x, s, rnd, { n: 4000, a: 0.22, r: 2 })),
+    bumpMap: paint('woodB', 256, 97 * 69069, '#808080', (x, s, rnd) =>
+      grain(x, s, rnd, 'rgba(255,255,255,0.3)', 'rgba(0,0,0,0.3)', 0.5, 1, 2)),
+  };
+  return (_gunSurf = { steel, poly, wood });
 }
-const _hx = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
-
-// ── The surfaces ────────────────────────────────────────────────────────────
-// Each returns { map, roughnessMap, bumpMap } ready to spread into a material.
-const SURF = {
-  // Ripstop / NYCO uniform cloth.
-  fabric(color, seed = 7) {
-    const key = 'fab' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _weave(x, s, rnd, 2, 0.065);
-        // Ripstop grid. Every 8 px, not every 24: a torso texture covers 0.36 m,
-        // so 24 px was a heavy thread every 3.4 cm and it read as pinstripes.
-        x.fillStyle = 'rgba(0,0,0,0.055)';
-        for (let i = 0; i < s; i += 8) { x.fillRect(i, 0, 1, s); x.fillRect(0, i, s, 1); }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#d2d2d2'; x.fillRect(0, 0, s, s);   // cloth: rough
-        _grain(x, s, rnd, { n: 5200, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _weave(x, s, rnd, 2, 0.26);
-      }, true),
-    };
-  },
-  // Camouflaged cloth — the same weave under a blotch pattern.
-  camo(base, tones, seed = 11) {
-    const key = 'cam' + base + tones.join('') + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(base); x.fillRect(0, 0, s, s);
-        _blotches(x, s, rnd, tones.map(_hx), { count: 13, r0: 16, r1: 44 });
-        _weave(x, s, rnd, 4, 0.07);
-      }),
-      // One call, destructured — two calls painted the colour map twice and
-      // threw one of them away.
-      ...(() => { const f = SURF.fabric(base, seed); return { roughnessMap: f.roughnessMap, bumpMap: f.bumpMap }; })(),
-    };
-  },
-  // Cordura / nylon pack cloth: a coarse basket weave with a faint sheen, so
-  // it separates from the matte uniform it is worn over.
-  cordura(color, seed = 23) {
-    const key = 'cor' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 8) for (let xx = 0; xx < s; xx += 8) {
-          const up = ((xx / 8 + yy / 8) & 1) === 0;
-          x.fillStyle = up ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.13)';
-          x.fillRect(xx, yy, 8, 4); x.fillRect(xx + 4, yy + 4, 4, 4);
-        }
-        _grain(x, s, rnd, { n: 6000, a: 0.07 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, s, s);   // coated: semi-gloss
-        _grain(x, s, rnd, { n: 4200, a: 0.3, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 8) for (let xx = 0; xx < s; xx += 8) {
-          const up = ((xx / 8 + yy / 8) & 1) === 0;
-          x.fillStyle = up ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)';
-          x.fillRect(xx, yy, 8, 4); x.fillRect(xx + 4, yy + 4, 4, 4);
-        }
-      }, true),
-    };
-  },
-  // Rigid armour plate / helmet shell: textured paint with rubbed-through edges.
-  plate(color, seed = 31) {
-    const key = 'plt' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 14000, a: 0.085, r: 2 });      // textured paint
-        x.fillStyle = 'rgba(190,196,204,0.16)';                // scuffs to bare shell
-        for (let i = 0; i < 26; i++) {
-          const cx = rnd() * s, cy = rnd() * s;
-          x.fillRect(cx, cy, 2 + rnd() * 16, 1 + rnd() * 2);
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#b4b4b4'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 40; i++) {                          // polished rub marks
-          x.fillStyle = 'rgba(70,70,70,0.5)';
-          x.fillRect(rnd() * s, rnd() * s, 3 + rnd() * 22, 1 + rnd() * 3);
-        }
-        _grain(x, s, rnd, { n: 3600, a: 0.2, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 16000, a: 0.3, r: 2 });
-      }, true),
-    };
-  },
-  // Nylon webbing / straps: woven edge binding down both sides.
-  webbing(color, seed = 41) {
-    const key = 'web' + color + seed;
-    return {
-      map: surfTex(key, 128, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 3) {
-          x.fillStyle = yy % 6 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.10)';
-          x.fillRect(0, yy, s, 2);
-        }
-        x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, 0, 4, s); x.fillRect(s - 4, 0, 4, s);
-        _grain(x, s, rnd, { n: 2200, a: 0.07 });
-      }),
-      // Coated nylon, same as cordura's — painted here rather than built by
-      // calling SURF.cordura(), which would paint two 256² colour and bump
-      // canvases nobody then references.
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 4200, a: 0.3, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 128, (x, s) => {
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 3) {
-          x.fillStyle = yy % 6 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)';
-          x.fillRect(0, yy, s, 2);
-        }
-      }, true),
-    };
-  },
-  // Skin. Mottling at two scales plus pores — a flat fill reads as a mannequin
-  // no matter how good the head geometry is.
-  skin(tone, seed = 53) {
-    const key = 'skn' + tone + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(tone); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 90; i++) {                          // broad colour drift
-          const cx = rnd() * s, cy = rnd() * s, R = 10 + rnd() * 40;
-          const g = x.createRadialGradient(cx, cy, 0, cx, cy, R);
-          const warm = rnd() < 0.55;
-          g.addColorStop(0, warm ? 'rgba(196,96,78,0.085)' : 'rgba(228,206,186,0.085)');
-          g.addColorStop(1, 'rgba(0,0,0,0)');
-          x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
-        }
-        _grain(x, s, rnd, { n: 16000, a: 0.045 });               // pores
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#7e7e7e'; x.fillRect(0, 0, s, s);         // skin is semi-matte
-        _grain(x, s, rnd, { n: 6000, a: 0.25, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 18000, a: 0.16 });
-      }, true),
-    };
-  },
-  // Leather: pebbled grain, glossier in the valleys where it is worn smooth.
-  leather(color, seed = 61) {
-    const key = 'lth' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 2600; i++) {
-          const cx = rnd() * s, cy = rnd() * s, R = 1.5 + rnd() * 3.5;
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.075)';
-          x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#8c8c8c'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 900; i++) {
-          x.fillStyle = 'rgba(40,40,40,0.35)';
-          x.beginPath(); x.arc(rnd() * s, rnd() * s, 1 + rnd() * 3, 0, Math.PI * 2); x.fill();
-        }
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 2600; i++) {
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.3)';
-          x.beginPath(); x.arc(rnd() * s, rnd() * s, 1.5 + rnd() * 3.5, 0, Math.PI * 2); x.fill();
-        }
-      }, true),
-    };
-  },
-  // Parkerized / phosphated gun steel: directional machining marks plus the
-  // odd bright scratch where the finish has been knocked off.
-  steel(color = 0x3a3d42, seed = 71) {
-    const key = 'stl' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 260; i++) {                          // lengthwise tooling
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-        for (let i = 0; i < 30; i++) {                           // worn-through edges
-          x.fillStyle = 'rgba(206,212,220,0.3)';
-          x.fillRect(rnd() * s, rnd() * s, 4 + rnd() * 30, 1);
-        }
-        _grain(x, s, rnd, { n: 9000, a: 0.05 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#4e4e4e'; x.fillRect(0, 0, s, s);         // fairly glossy steel
-        for (let i = 0; i < 150; i++) {
-          x.fillStyle = 'rgba(150,150,150,0.3)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-        for (let i = 0; i < 26; i++) {                           // polished wear: mirror
-          x.fillStyle = 'rgba(16,16,16,0.6)';
-          x.fillRect(rnd() * s, rnd() * s, 6 + rnd() * 34, 1 + rnd() * 2);
-        }
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 300; i++) {
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-      }, true),
-    };
-  },
-  // Glass-filled polymer: furniture, grips, magazines. Fine stipple, matte.
-  polymer(color = 0x22242a, seed = 83) {
-    const key = 'ply' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 22000, a: 0.06, r: 2 });          // mould stipple
-        for (let i = 0; i < 1100; i++) {                         // glass fibre flecks
-          x.fillStyle = 'rgba(190,190,196,0.055)';
-          x.fillRect(rnd() * s, rnd() * s, 2, 1);
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#b0b0b0'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 5000, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 24000, a: 0.28, r: 2 });
-      }, true),
-    };
-  },
-  // Walnut / birch gun furniture: grain lines that follow one axis.
-  wood(color = 0x6b4426, seed = 97) {
-    const key = 'wod' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 70; i++) {
-          const y0 = rnd() * s, amp = 2 + rnd() * 7, dark = rnd() < 0.6;
-          x.strokeStyle = dark ? 'rgba(42,22,10,0.24)' : 'rgba(216,170,120,0.17)';
-          x.lineWidth = 0.6 + rnd() * 2.2;
-          x.beginPath();
-          for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
-          x.stroke();
-        }
-        _grain(x, s, rnd, { n: 7000, a: 0.05 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#6a6a6a'; x.fillRect(0, 0, s, s);         // oiled: fairly glossy
-        _grain(x, s, rnd, { n: 4000, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 70; i++) {
-          const y0 = rnd() * s, amp = 2 + rnd() * 7;
-          x.strokeStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.3)';
-          x.lineWidth = 1 + rnd() * 2;
-          x.beginPath();
-          for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
-          x.stroke();
-        }
-      }, true),
-    };
-  },
-};
 
 // A PBR material in one call. `surface` is a SURF.* result (or nothing, for a
 // plain painted part); everything else is a MeshStandardMaterial parameter.
@@ -13367,7 +13070,7 @@ function _wsSwatchURL(id) {
   return u;
 }
 const _wsFlickers = [];   // wraps that repaint themselves: { id, every, t, n, repaint(n) }
-const _wsMovers = [];    // wraps with motion beyond a straight scroll: { look, maps, bump }
+const _wsMovers = [];    // wraps with motion beyond a straight scroll: { id, look, maps, bump }
 const _wsPulseMats = new Set();   // materials whose light is currently breathing (see look.pulse)
 function _wsGrey(css) { const n = parseInt(css.slice(1), 16), y = Math.round(0.3 * (n >> 16 & 255) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)); return '#' + (y * 0x10101).toString(16).padStart(6, '0'); }
 function _wsTextures(id, variant) {
@@ -13400,10 +13103,12 @@ function _wsTextures(id, variant) {
   t._cols = v;
   if (look.bump) t.bump = draw(v.map(_wsGrey), true);   // the same picture in greys: bright is high, dark is low
   _wsCache.set(key, t);
+  const kept = new Set(Array.from(_wsCache.keys(), k => k.split(':')[0]));   // (oldest first)
+  if (kept.size > 8) dropWrap([...kept].find(old => old !== id && old !== selectedWeaponSkin));   // you can try a hundred wraps on: the last few are kept
   if (look.bump || look.sway || look.spin) {
     const maps = [t.map, t.glow].filter(Boolean);
     if (look.spin) for (const m of maps) m.center.set(0.5, 0.5);
-    _wsMovers.push({ look, maps, bump: t.bump || null });
+    _wsMovers.push({ id, look, maps, bump: t.bump || null });
   }
   if (look.scroll) _wsScrollers.push({ id, du: look.scroll[0], dv: look.scroll[1], maps: [t.map, t.glow].filter(Boolean) });
   if (look.flicker) _wsFlickers.push({ id, every: look.flicker, t: 0, n: 0, repaint: (n) => {
@@ -13411,6 +13116,15 @@ function _wsTextures(id, variant) {
     if (t.glow) { paint(t.glow.image, t._glowCols, n); t.glow.needsUpdate = true; }
   } });
   return t;
+}
+// Forget a wrap's pictures, and stop moving them. A gun that still wears it only needs them sent to the graphics card again.
+function dropWrap(id) {
+  for (const [key, t] of _wsCache) if (key.startsWith(id + ':')) {
+    for (const map of [t.map, t.glow, t.bump]) map?.dispose();
+    _wsCache.delete(key);
+  }
+  for (const moving of [_wsScrollers, _wsMovers, _wsFlickers])
+    for (let i = moving.length - 1; i >= 0; i--) if (moving[i].id === id) moving.splice(i, 1);
 }
 // The wraps that move: every frame their textures slide along by their own speed. A texture is shared by every gun
 // wearing that wrap, so one nudge moves them all; the offset wraps at 1 so it never grows.
@@ -14234,7 +13948,7 @@ const SKINS = [
 //      term at all, so guns read as flat paper whatever colour they were.
 //      shinifyModel swaps them for Phong. Materials are shared between models,
 //      so conversions are memoised — one swap covers every gun using it.
-const _shinyCache = new Map();
+const _shinyCache = new WeakMap();   // (the dull material -> its shiny one, for as long as somebody has the dull one)
 function shinifyModel(root) {
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
@@ -14938,8 +14652,7 @@ function _pxRegisterGun(def) {
   WEAPON_SKINS_BY_ID[id] = e;
   const sp = 0.16, mv = { left: [-sp, 0], right: [sp, 0], up: [0, sp], down: [0, -sp], diag: [sp * 0.7, sp * 0.7] }[def.motion];
   WS_LOOKS[id] = { pat: 'pixels', px: def.px, c: [hexN(c1), hexN(c2)], metal: 0.25, rough: 0.55, scroll: mv || null };
-  for (const k of Array.from(_wsCache.keys())) if (k.startsWith(id + ':')) _wsCache.delete(k);
-  for (let i = _wsScrollers.length - 1; i >= 0; i--) if (_wsScrollers[i].id === id) _wsScrollers.splice(i, 1);
+  dropWrap(id);   // it may have been repainted
 }
 (function loadCustomSkins() {
   const db = _pxLoad();
