@@ -6251,6 +6251,18 @@ function _playSoundEvent(name, opts = {}) {
   }
   // 🪤 Mine / trap arm — beep beep
   // 🔫 Dry fire — the click of a trigger on an empty gun (#34)
+  else if (name === 'hurt') {                                        // a round lands on you: a dull knock, with a little cloth in it
+    playTone(ctx, start, 0.10, out, 190 * (opts.pitch || 1), 62, 0.42 * mult, 'sine');
+    playFilteredNoise(ctx, start, 0.055, out, 0.34 * mult, 'lowpass', 900, 0.7, 0.0008, 1.6);
+  }
+  else if (name === 'slide') {                                       // soles skidding, slower and slower
+    playSweptNoise(ctx, start, 0.50, out, 0.26 * mult, 'bandpass', 1500, 380, 0.8, 1.3);
+    playFilteredNoise(ctx, start, 0.06, out, 0.24 * mult, 'lowpass', 420, 0.7);
+  }
+  else if (name === 'draw') {                                        // whatever you reach for coming up into your hands
+    playSweptNoise(ctx, start, 0.11, out, 0.20 * mult, 'bandpass', 700, 2100, 0.9, 1.2);
+    metalClack(ctx, start + 0.075, out, 0.20 * mult, 1150, 0.028);
+  }
   else if (name === 'dry_fire') {
     playTone(ctx, start, 0.025, out, 2200, 1600, 0.16 * mult, 'square');
   }
@@ -44250,7 +44262,6 @@ function registerNearMiss(pos, speed = 120) {
   _lastNearMissAt = now;
   const loudness = Math.min(1.2, 0.55 + speed / 280);
   playSoundEvent('bullet_whiz', { position: pos, volume: loudness, minGap: 80 });
-  flashScreen('rgba(255,255,255,0.055)', 80);
 }
 
 function spawnImpactDebris(pos, normal, weaponId) {
@@ -44259,31 +44270,13 @@ function spawnImpactDebris(pos, normal, weaponId) {
   const impactMul = hyperrealismFactor('impact');
   const count = Math.round((hardHit ? 16 : 8) * impactMul);
   const color = normal.y > 0.65 ? 0x8a7861 : 0xc6b18a;
+  const longer = hyperrealisticOn() ? 1.2 : 1, from = pos.clone().addScaledVector(normal, 0.035), side = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     const spark = i < count * 0.45;
-    const mat = new THREE.MeshBasicMaterial({ color: spark ? 0xffbb55 : color, transparent: true, opacity: spark ? 0.95 : 0.78 });
-    const geo = spark
-      ? new THREE.BoxGeometry(0.010, 0.010, 0.050 + Math.random() * 0.060)
-      : new THREE.SphereGeometry(0.018 + Math.random() * 0.022, 5, 4);
-    const p = new THREE.Mesh(geo, mat);
-    p.position.copy(pos).addScaledVector(normal, 0.035);
-    p.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-    scene.add(p);
-    const side = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize();
-    side.addScaledVector(normal, 0.8).normalize();
     const speed = ((spark ? 4.2 : 2.2) + Math.random() * (hardHit ? 5.8 : 3.8)) * (0.9 + impactMul * 0.16);
-    let age = 0;
-    const tick = () => {
-      age += 0.016;
-      p.position.addScaledVector(side, speed * 0.016);
-      side.y -= 4.8 * 0.016;
-      p.rotation.x += 13 * 0.016; p.rotation.z += 9 * 0.016;
-      const life = (spark ? 0.22 : 0.48) * (hyperrealisticOn() ? 1.2 : 1);
-      mat.opacity = Math.max(0, (spark ? 0.95 : 0.78) * (1 - age / life));
-      if (age < life) requestAnimationFrame(tick);
-      else { scene.remove(p); p.geometry.dispose(); p.material.dispose(); }
-    };
-    requestAnimationFrame(tick);
+    side.set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().addScaledVector(normal, 0.8).normalize().multiplyScalar(speed);
+    SPARKS.add(from, side, spark ? { size: 0.010, long: 0.050 + Math.random() * 0.060, color: 0xffbb55, alpha: 0.95, life: 0.22 * longer, fall: 4.8 * speed }
+      : { kind: 'ball', size: 0.018 + Math.random() * 0.022, color, alpha: 0.78, life: 0.48 * longer, fall: 4.8 * speed });
   }
 }
 
@@ -48566,6 +48559,7 @@ function equipActiveSlot() {
       startSupportEquipAnim(selectedSupportIdx, _eqMs);
     }
   }
+  if (_eqMs && !_equip?.sfx) playSoundEvent('draw', { volume: 0.6, minGap: 60 });   // (a skin with an entrance brings its own sound)
   syncHeldAmmoModelForIndex(currentWeaponIdx);
   updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
   try { prewarmKillfeedIcons(); } catch (e) {}
@@ -50274,6 +50268,7 @@ function updateMovement(dt, socialBlocked = false) {
   const slideEdge = shiftEdge || (crouchEdge && dir.lengthSq() > 0.001);
   if (slideEdge && groundedNow && dir.lengthSq() > 0.001 && !window._slideUntil) {
     window._slideUntil = nowMs + SLIDE_MS;
+    playSoundEvent('slide', { volume: 0.7, minGap: 200 });
     const stride = Math.hypot(playerVelocity.x, playerVelocity.z);
     const along = Math.max(0, dir.x * playerVelocity.x + dir.z * playerVelocity.z);
     const runSpeed = Math.max(1, SPEED * DEFAULT_MOVE_MULT * baseSpeedMult * frostMult);
@@ -53552,39 +53547,29 @@ function doAbilityAOE(ab) {
 function spawnSplatBombFX(origin) {
   const count = 16;
   for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2;
-    const upward = 0.15 + Math.random() * 0.35;
-    const dir = new THREE.Vector3(Math.cos(angle), upward, Math.sin(angle)).normalize();
-    const color = PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)];
-    const mat  = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
-    const blob = new THREE.Mesh(new THREE.SphereGeometry(0.075 + Math.random() * 0.05, 5, 4), mat);
-    blob.position.copy(origin);
-    scene.add(blob);
-    const speed = 9 + Math.random() * 5;
-    let elapsed = 0;
-    const tick = () => {
-      elapsed += 16;
-      const dt = 0.016;
-      blob.position.addScaledVector(dir, speed * dt);
-      dir.y -= 6 * dt; // gravity drag
-      const frac = elapsed / 700;
-      mat.opacity = Math.max(0, 1 - frac);
-      if (frac < 1) requestAnimationFrame(tick);
-      else scene.remove(blob);
-    };
-    requestAnimationFrame(tick);
+    const angle = (i / count) * Math.PI * 2, speed = 9 + Math.random() * 5;
+    SPARKS.add(origin, new THREE.Vector3(Math.cos(angle), 0.15 + Math.random() * 0.35, Math.sin(angle)).normalize().multiplyScalar(speed),
+      { kind: 'ball', size: 0.075 + Math.random() * 0.05, color: PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)], alpha: 1, life: 0.7, fall: 6 * speed });
   }
 }
 
+// 🎨 Colour washed over the screen for a moment. It gathers at the edges, so whoever you are fighting stays as clear as before; only what
+// is meant to blind you (0.6 and up: a nuke, a warp) still covers everything. There is one sheet for all of them, and a faint wash never
+// cuts a stronger one short.
+const _wash = { el: null, run: null, alpha: 0, at: 0, ms: 1 };
 function flashScreen(cssColor, durationMs) {
   cssColor = scaleCssAlpha(cssColor, gameplaySettingMult('screenFx'));
   if (!cssColor) return;
-  const div = document.createElement('div');
-  div.style.cssText = `position:fixed;inset:0;background:${cssColor};pointer-events:none;z-index:999;transition:opacity ${durationMs}ms ease-out`;
-  div.style.opacity = '1';
-  document.body.appendChild(div);
-  requestAnimationFrame(() => requestAnimationFrame(() => { div.style.opacity = '0'; }));
-  setTimeout(() => div.remove(), durationMs + 60);
+  const now = performance.now(), alpha = parseFloat(cssColor.split(',')[3] ?? 1);
+  if (alpha < _wash.alpha * (1 - (now - _wash.at) / _wash.ms)) return;
+  if (!_wash.el) {
+    _wash.el = document.createElement('div'); _wash.el.id = 'screen-wash';
+    document.body.appendChild(_wash.el);
+  }
+  _wash.el.style.background = alpha >= 0.6 ? cssColor : `radial-gradient(ellipse at center, transparent 46%, ${cssColor} 100%)`;
+  _wash.run?.cancel();
+  _wash.run = _wash.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: durationMs, easing: 'ease-out' });
+  _wash.alpha = alpha; _wash.at = now; _wash.ms = durationMs;
 }
 
 // 🎨 Getting hit by paint (any weapon with a `visionHit: {duration}` field) leaves a splotch on your screen: its own shape, colour, size and place each time.
@@ -53630,22 +53615,8 @@ function applyVisionHitEffect(vfx) {
 function flashDamageScreen(amount = 20) {
   const fx = gameplaySettingMult('screenFx');
   if (fx <= 0) return;
-  const strength = Math.max(0.10, Math.min(0.46, (0.12 + amount / 170) * fx));
-  const dur = Math.max(120, Math.min(360, 130 + amount * 3.2));
-  const div = document.createElement('div');
-  div.style.cssText = [
-    'position:fixed',
-    'inset:0',
-    'pointer-events:none',
-    'z-index:1000',
-    `background:radial-gradient(circle at 50% 50%, rgba(255,0,0,${strength * 0.25}) 0%, rgba(255,0,0,${strength * 0.08}) 42%, rgba(110,0,0,${strength}) 100%)`,
-    `box-shadow:inset 0 0 ${Math.round(120 + amount * 2)}px rgba(120,0,0,${strength})`,
-    `transition:opacity ${dur}ms ease-out`,
-  ].join(';');
-  div.style.opacity = '1';
-  document.body.appendChild(div);
-  requestAnimationFrame(() => requestAnimationFrame(() => { div.style.opacity = '0'; }));
-  setTimeout(() => div.remove(), dur + 80);
+  edgePulse('damage', Math.min(1, (0.55 + amount / 100) * fx), 220 + Math.min(260, amount * 3));
+  playSoundEvent('hurt', { volume: Math.min(1, 0.55 + amount / 120), pitch: 0.94 + Math.random() * 0.12, minGap: 70 });
 }
 
 const fpsCounter = document.createElement('div');
@@ -53682,17 +53653,9 @@ function updateFPSCounter(now) {
 
 function spawnAbilityAOEFX(pos, radius, color) {
   if(window.PVP_BATTLE_SIM?.lowEffects)return;
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 });
-  const ring = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat);
-  ring.position.copy(pos); scene.add(ring);
-  let t = 0;
-  const tick = () => {
-    t += 0.03;
-    ring.scale.setScalar(1 + t * (radius / 0.2) * 0.9);
-    mat.opacity = 0.7 * (1 - t);
-    if (t < 1) requestAnimationFrame(tick); else scene.remove(ring);
-  };
-  requestAnimationFrame(tick);
+  const burst = { size: 0.2, color, alpha: 0.7, life: 0.5, fall: 0, spin: 0, grow: radius / 0.2 };
+  SPARKS.add(pos, null, { ...burst, kind: 'ring' });
+  if (pos.distanceTo(camera.position) > radius + 0.5) SPARKS.add(pos, null, { ...burst, kind: 'ball' });     // from inside, a ball is only a veil over your eyes
 }
 
 function doMultishot(w, ab) {
@@ -55762,6 +55725,7 @@ function startReload() {
   reloading = true;
   updateAmmoHint();   // RELOADING... takes the hint's line (#34)
   document.getElementById('reload-flash').style.display = 'block';
+  playSoundEvent('draw', { volume: 0.35, pitch: 0.9, minGap: 60 });   // the press is heard at once, the magazine a moment later
   const speed = Date.now() < adrenalineUntil ? 0.5 : 1;
   const shellStyle = reloadWeapon.reloadStyle === 'shell';
   const missing = Math.min(reloadWeapon.mag - pool.ammo, pool.reserve);
@@ -67685,42 +67649,13 @@ function triggerPaintExplosion(pos, b) {
 
 function spawnHitParticle(pos) {
   if(window.PVP_BATTLE_SIM?.lowEffects)return;
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.11,5,4), new THREE.MeshBasicMaterial({ color: 0xfff0aa, transparent: true, opacity: 0.95 }));
-  core.position.copy(pos); scene.add(core);
-  const shards = [];
+  SPARKS.add(pos, null, { kind: 'ball', size: 0.11, color: 0xfff0aa, alpha: 0.95, fall: 0, grow: 2.4 });
   for (let i = 0; i < 9; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: i % 3 ? 0xff4400 : 0xffcc55, transparent: true, opacity: 0.9 });
-    const shard = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.11 + Math.random() * 0.08), mat);
-    shard.position.copy(pos);
-    shard.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-    scene.add(shard);
-    shards.push({
-      mesh: shard,
-      mat,
-      vel: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 4.0)
-    });
+    _sparkOut.set(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 4.0);
+    SPARKS.add(pos, _sparkOut, { size: 0.018, long: 0.11 + Math.random() * 0.08, color: i % 3 ? 0xff4400 : 0xffcc55 });
   }
-  const born = performance.now();
-  const tick = () => {
-    const t = (performance.now() - born) / 260;
-    if (t >= 1) {
-      scene.remove(core); core.geometry.dispose(); core.material.dispose();
-      for (const s of shards) { scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); }
-      return;
-    }
-    core.scale.setScalar(1 + t * 2.4);
-    core.material.opacity = 0.95 * (1 - t);
-    for (const s of shards) {
-      s.mesh.position.addScaledVector(s.vel, 0.016);
-      s.vel.y -= 5.6 * 0.016;
-      s.mesh.rotation.x += 12 * 0.016;
-      s.mesh.rotation.z += 9 * 0.016;
-      s.mat.opacity = 0.9 * (1 - t);
-    }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
 }
+const _sparkOut = new THREE.Vector3();
 
 function _fallbackDeflectWorldPos() {
   const pos = camera.position.clone();
@@ -67939,12 +67874,15 @@ function updateWeaponHUD() {
 // screen edge. The ring that used to flash here sat on the crosshair, where a shooter looks for
 // their OWN hits — the hitmarker lives there now (#34, #36).
 function flashHitIndicator(kind = 'damage') {
+  edgePulse(kind, 0.8, 370);
+}
+// The rim of the screen lights up and dies away: red when you are hurt, blue when something was turned aside.
+function edgePulse(kind, strength, ms) {
   const el = document.getElementById('dmg-edge');
   if (!el) return;
   el.classList.toggle('guard', kind === 'guard');
-  el.style.transition = 'none'; el.style.opacity = '1';
-  clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.transition = 'opacity 0.25s'; el.style.opacity = '0'; }, 120);
+  el._pulse?.cancel();
+  el._pulse = el.animate([{ opacity: strength }, { opacity: strength * .8, offset: .25 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
 }
 // An arc around the crosshair, turned toward whoever hit you: up = in front, down = behind (#36).
 const damageDirectionEntries = [];
@@ -68703,7 +68641,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
       else if (weaponId === 'cyroclasm' || weaponId === 'cyroclasm_laser') chillPlayer();   // a chill, not a stack
       else playerFrostSlow = Math.max(0, playerFrostSlow - 8);
     }
-    if ((k === 'energy' || k === 'energy_beam') && !isDead) flashScreen('rgba(255,255,255,0.55)', 260);
+
   }
   // 🎨 Weapon-specific vision effect (paintball splatter, etc.) on top of the normal flash.
   {

@@ -165,10 +165,9 @@
     .dmg-arc {
       position: absolute; top: 50%; left: 50%; width: min(58vw, 58vh); height: min(58vw, 58vh);
       margin: calc(min(58vw, 58vh) / -2) 0 0 calc(min(58vw, 58vh) / -2); border-radius: 50%;
-      background: conic-gradient(from -32deg, rgba(255,40,40,0.9) 0deg 64deg, transparent 64deg);
-      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-              mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-      filter: drop-shadow(0 0 4px rgba(255,0,0,0.6));
+      background: conic-gradient(from -34deg, transparent 0deg, rgba(255,45,45,0.95) 24deg 44deg, transparent 68deg);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 17px), #000 calc(100% - 15px));
+              mask: radial-gradient(farthest-side, transparent calc(100% - 17px), #000 calc(100% - 15px));
     }
     #low-hp {
       opacity: 0; transition: opacity 0.4s;
@@ -176,9 +175,10 @@
     }
     #low-hp.on { opacity: 1; animation: lowHp 1.4s ease-in-out infinite; }
     @keyframes lowHp { 50% { opacity: 0.6; } }
+    #screen-wash { position: fixed; inset: 0; pointer-events: none; z-index: 78; opacity: 0; }
     #dmg-edge {
-      opacity: 0; transition: opacity 0.25s;
-      background: radial-gradient(ellipse at center, transparent 62%, rgba(255,30,30,0.35) 100%);
+      opacity: 0;
+      background: radial-gradient(ellipse at center, transparent 60%, rgba(235,20,20,0.55) 100%);
     }
     #dmg-edge.guard {
       background: radial-gradient(ellipse at center, transparent 68%, rgba(100,220,255,0.40) 100%);
@@ -1611,6 +1611,7 @@
   <script src="fission-disc.js?v=1"></script>
   <script src="flame-rules.js?v=1"></script>
   <script src="flame-effects.js?v=1"></script>
+  <script src="sparks.js"></script>   <!-- the bits that fly when something is struck -->
   <script src="game.js?v=ce9d8408b835"></script>
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
   <script src="squad-mode.js?v=2"></script>   <!-- King of the Hill in squads: timed respawns while a squadmate lives -->
