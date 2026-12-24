@@ -42,7 +42,8 @@ const PACKS = {
   mode_obby: ['obby.js'],
   mode_wave_dash: ['wave-dash.js'],
   analysis: ['match-analysis.js'],                                                                                             // at the end of a match, or from the settings
-  admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
+  adminMaps: ['admin-maps.js'],                                                                                                // the maps somebody built on this computer (map-list.js)
+  admin: ['admin-maps.js', 'admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
   theater: ['kill-theater.js'],                                                                                                // watching one of your kills again
