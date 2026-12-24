@@ -38,7 +38,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const originalOpacity = originalMeshes[0].material.opacity;
         updateReloadProps(.7);
         check(originalMeshes[0].material.opacity === originalOpacity, id + ': fading drop changed gun');
-        clearReloadProps();
+        while (_rProps.length) removeReloadProp(_rProps.pop().mesh);
         updateGunMech(model, id, out.t + .01, events, 2500);
         check(!mag.g.visible, id + ': old magazine remained seated');
         updateGunMech(model, id, inn.t, events, 2500);
@@ -55,7 +55,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         check(model._mech?.mag, 'Stealth skin magazine not recognized');
         spawnReloadProp(model, 'mag', 'eject', 'mag');
         check(_rProps.at(-1).mesh.children.length === model._mech.mag.g.children.length, 'Stealth skin replaced with generic magazine');
-        clearReloadProps(); tested.push(skin.id);
+        while (_rProps.length) removeReloadProp(_rProps.pop().mesh); tested.push(skin.id);
       }
       currentWeaponIdx = WEAPONS.findIndex(w => w.id === 'ak20');
       const model = weaponModels[currentWeaponIdx];

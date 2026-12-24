@@ -212,12 +212,13 @@
   const press = (action, type) => { const code = keyBoundTo(action); if (code && code !== 'Unbound') document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
   const ready = () => gameStarted && !inLobby && !isDead && pointerLocked && !busy() && !window.PVP_BATTLE_SIM?.active && !window.PVP_AIMLAB && !adminMapBuilderOpen;
   const SLOTS = ['primary', 'secondary', 'melee', 'support'];
-  let turnedAt = 0, hand = 0;
+  let turnedAt = 0;
   addEventListener('wheel', e => {
     if (!ready() || Math.abs(e.deltaY) < 3) return;
     const t = performance.now(); if (t - turnedAt < 140) return;
     turnedAt = t;
-    if (rngKit()) { hand = 1 - hand; const a = 'slot' + (hand + 1); press(a, 'keydown'); press(a, 'keyup'); return; }
+    const dice = rngKit();                               // (Dice Fight: two things, the other one of them)
+    if (dice) { const other = 'slot' + (2 - dice.hand); press(other, 'keydown'); press(other, 'keyup'); return; }
     const from = activeSlot, way = e.deltaY > 0 ? 1 : 3;
     for (let i = SLOTS.indexOf(from), tries = 0; tries < 3 && activeSlot === from; tries++) { i = (i + way) % 4; press('slot' + (i + 1), 'keydown'); press('slot' + (i + 1), 'keyup'); }
   }, { passive: true });

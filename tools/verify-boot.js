@@ -525,6 +525,12 @@ if (ok && process.argv.includes('--killreplay')) {
       let prev = 1; for (let left = L.slowFrom; left >= 0; left -= 20) { const v = replaySpeed(left); if (v > prev + 1e-9) issues.push('the replay speeds up again on the way into the slow motion'); prev = v; }
       if (Math.abs(replaySpeed(0) - L.slowSpeed) > 1e-9 || Math.abs(replaySpeed(L.slowTo) - L.slowSpeed) > 1e-9) issues.push('the last moments should crawl at the slow speed');
       if (!(L.slowSpeed <= 0.35)) issues.push('the slow motion is not slow: ' + L.slowSpeed);
+      // how long the whole thing takes on the wall clock: the speeds, added up
+      function replayWallMs(clipMs, dt = 4) {
+        let u = 0, wall = 0;
+        while (u < clipMs) { u += dt * replaySpeed(clipMs - u); wall += dt; }
+        return wall + KILLREPLAY_LOOK.holdMs + KILLREPLAY_LOOK.fadeMs;
+      }
       const wall = replayWallMs(3600); if (wall < 4500 || wall > 9500) issues.push('a short replay should take 4.5 to 9.5 s, takes ' + Math.round(wall));
       // ── recorder
       camera.position.set(0, PLAYER_EYE_HEIGHT, 0); euler.set(0.1, 0.3, 0, 'YXZ');
@@ -3155,8 +3161,8 @@ if (ok && process.argv.includes('--dice')) {
       rngRollIn('pistol', kit, 'B');
       if (kit.slots[0] !== 'pistol' || kit.slots[1] !== 'm:sledge') issues.push('holding the sledge, a roll should replace slot 1 (the utility), got ' + JSON.stringify(kit.slots));
       if (kit.hand !== 0 || activeSlot !== 'secondary') issues.push('the new pistol should be in the hand');
-      cycleActiveSlot(); if (kit.hand !== 1) issues.push('prev/next should switch to the other thing the dice gave you');
-      cycleActiveSlot(); if (kit.hand !== 0) issues.push('prev/next should switch back');
+      rngSwitchHand(1); if (kit.hand !== 1) issues.push('the wheel should switch to the other thing the dice gave you');
+      rngSwitchHand(0); if (kit.hand !== 0) issues.push('the wheel should switch back');
       // the loadout melee and utility are not reachable: whatever is in the hand, the selection says so
       equipActiveSlot();
       if (MELEE_ITEMS[selectedMeleeIdx].id === 'knife' && activeSlot === 'melee') issues.push('the loadout melee is in the hand');
