@@ -18,7 +18,7 @@ So the game on itch is a client that talks back to **our** server at
   host that isn't ours it uses `PUBLIC_ORIGIN`. One codebase, both deploys.
 
 If the game ever moves off sushigamelab.com, change `PUBLIC_ORIGIN` /
-`PUBLIC_PREFIX` at the top of `public/game.js` and rebuild. That is the only
+`PUBLIC_PREFIX` at the top of `public/game/weapons.js` and rebuild. That is the only
 place the address is written down.
 
 ## Build the upload

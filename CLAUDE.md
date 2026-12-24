@@ -10,7 +10,7 @@ built with `./tools/build-itch.sh`.
 
 ## ⚠️ Hard-won gotchas (don't repeat these)
 
-1. **ALWAYS `cd /Users/andyli/projects/TABS/pvp-game` first** in Bash commands. Running `node --check public/game.js` or `git` from the parent dir fails with `Cannot find module /Users/andyli/projects/TABS/public/game.js`. This bit me ~10 times. The shell does NOT persist cwd between tool calls reliably — prefix or chain with `cd`.
+1. **ALWAYS `cd /Users/andyli/projects/TABS/pvp-game` first** in Bash commands. Running `node --check public/game/hud.js` or `git` from the parent dir fails with `Cannot find module`. This bit me ~10 times. The shell does NOT persist cwd between tool calls reliably — prefix or chain with `cd`.
 
 2. **Parallel arrays must stay index-aligned.** When adding weapons:
    - `WEAPONS[]` ↔ `GUN_BUILDERS[]` (build fns, same order; `weaponModels[i]` builds model i the first time somebody holds it)
@@ -21,8 +21,8 @@ built with `./tools/build-itch.sh`.
 3. **Weapon models need a `_flash` Object3D.** The fire code does `model._flash.visible = true` / `.getWorldPosition()` unconditionally. Custom (non-`_genericGun`) models MUST set `_flash` or firing throws (surfaced as the useless "Script error: 0" on `file://`). See `_throwableHolder`.
 
 4. **Client ↔ server must mirror these tables** (edit BOTH files):
-   - `WEAPON_COSTS` (public/game.js + server.js)
-   - `BUNDLES` (public/game.js array + server.js object)
+   - `WEAPON_COSTS` (public/game/numbers.js + server.js)
+   - `BUNDLES` (public/shop-catalog.js + server.js object)
    - Map pool list (server picks the map; client honors `mapId`)
    - `WEAPON_DAMAGE` in server.js when adding damaging weapons.
 
@@ -36,7 +36,7 @@ built with `./tools/build-itch.sh`.
    message `cannot reach server — is it running on port 3001?` while the server
    is perfectly healthy. This silently killed login and the whole shop on the
    live site. Go through `SERVER.base` / `window.SERVER_BASE` (resolved once at
-   the top of `public/game.js`) for requests, and keep asset paths relative.
+   the top of `public/game/weapons.js`) for requests, and keep asset paths relative.
    `tools/build-itch.sh` fails the build if `index.html` regresses on this.
 
 7. **Verify before claiming done.** Several "bugs" were actually just a stale build still being served (pushed but not deployed), or the page loaded from `file://` instead of `http://localhost:3001`. When prod looks wrong, compare `curl -s https://sushigamelab.com/pvp/game.js | shasum -a 256` with `node game-source.js --served | shasum -a 256` (players get the scripts without their comments, so the file itself has another sum).
@@ -133,14 +133,62 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
 - **Teams are absolute on the wire, relative in the client.** `fromWire()` turns an incoming player's `team` into my side (`'ally'`) / theirs; `absTeam()` turns a local label back for anything sent (bots in `spawnBots`) and for spawn sides. Don't compare a received `team` with `pvpMatch.team` — it's already relative. FFA / KOTH / arcade with several real players are still decided per client.
 - Main render loop: `function loop()`. Single `renderer.render(scene, camera)` (the Kill Log theater intercepts this for 6-viewport rendering).
 
-## Where things live (public/game.js, ~15k lines)
+## Where things live
+
+**`public/game.js` is gone.** What it was (some 32,300 lines) stands in 31 files of `public/game/`, none longer than 1,398 lines. The page still asks for `game.js`: the
+server joins them in the order of `public/game/files.json` and sends them as ONE script, so everything works as before (a function may be used above the
+file it stands in, all of them share the same names).
+
+- New code goes into the file it belongs to. A new file: put it into `files.json`, at its place in the order.
+- An error in the browser names a line of the joined script: `node game-source.js 12345` says which file and line that is.
+- `node game-source.js` prints the whole script, `--served` what players download (without comments).
+- Looking for something? `grep -n "name" public/game/*.js public/*.js`.
+
+| file in `public/game/` | what is in it |
+|---|---|
+| `weapons.js` | every weapon, melee weapon and utility: names, numbers, words |
+| `numbers.js` | damage over distance, what things cost, the list of modes, what a match remembers |
+| `abilities.js` | walking and jumping in numbers, the abilities you can buy, how good the bots are, what you and the bots say |
+| `map-paint.js` | what every map is built with: painted surfaces, light, walls, ladders, and one drawing for each colour |
+| `air.js` | the ground, the sky, the weather and the sound of a place; the music |
+| `gun-paint.js` | what guns are painted with, light and muzzle blasts, the shapes many guns share |
+| `gun-skins.js` | a model is built when somebody needs it; skins, wraps and what earns them |
+| `characters.js` | shields, character skins and faces; the last touches on a finished model |
+| `bodies.js` | what goes over the wire about a wrap; the gun, the hair and the team colours of a body |
+| `bullets.js` | bullets, rockets, their trails, and what a skin does to a shot |
+| `aim.js` | the mouse, the camera, recoil, aim help |
+| `input.js` | keys, the crosshair, emotes, how you look at yourself, jumping |
+| `hands.js` | changing weapons, bringing one out, skins that are never still, the quick hit |
+| `kill-replay.js` | what others hold, titles for a weapon, how you died and how it is shown again |
+| `shooting.js` | the same game at every frame rate; shooting; slams and dashes |
+| `melee-moves.js` | the moves behind E: chains of hits, and what each kind of melee and gun ability does |
+| `beams.js` | what flies or strikes at once: javelin, railgun, Volt Arc, Mosquito, paint |
+| `strikes.js` | the bow, the swing of a melee weapon, medkit, hook, satchel, pearl |
+| `reload-kit.js` | how a reload, a hand on a gun and a gun's moving parts work (the reloads themselves: reloads.js) |
+| `model-skins.js` | skins with a model of their own, for guns, melee weapons and utilities |
+| `hits.js` | what a hit looks, sounds and reads like; finishers, flying numbers, training dummies |
+| `flight.js` | who sees whom; how bullets fly, bounce and strike |
+| `fire-and-water.js` | the admin gunship, footsteps, baits, fire against water |
+| `hud.js` | ammo, health, the small signs of a hit; watching others when you are out |
+| `online.js` | what the server says and what it is told; several real players in one match |
+| `grenades.js` | what is thrown and what stays lying: grenades, black holes, ice |
+| `swings.js` | how each melee weapon is swung, looked at and used |
+| `match.js` | a match from the countdown to the end; the message feed; every frame |
+| `start.js` | choosing a loadout, the map vote, signing in, chat, challenges |
+| `lobby-and-shop.js` | display settings, what the lobby offers, buying, chests, the admin panel |
+| `touch.js` | the phone's stick and buttons, and where they are |
+
+Beside them in `public/`, the parts with a file of their own: `mode-rules.js`, `party-modes.js` and `mode-*.js` (what each way to play does), `bot-*.js` and
+`nightmare-ai.js` (bots), `core-maps.js`, `v5-maps.js` and the other `*-map*.js` (maps), `map-kit.js`, `theme-kit.js`, `decor-kit.js` (what maps are built with), `looks-*.js`,
+`reloads.js`, `finishers.js` (skins, reloads, finishers), `sound*.js`, `shop*.js`, `lobby-*.js`, `i18n*.js`, `specks.js` (sparks, dust, splats), `frame.js` (the main loop).
+
 
 - **One name, one meaning.** Every script of the page shares one set of global names. Two files with a function of the same name load without a
   word, and the one that comes last wins (mines, C4 and fire bottles once did nothing at all because of that). `node tools/verify-names.js` looks for it.
 - **What a first match does not need is fetched later** (`public/packs.js`): `needPack(name)` for the packs named there, `needFiles([...])` for
   anything else. What stays in the page may name such a file's functions only where they run after it is here. `node tools/verify-packs.js`.
-- Weapons: `WEAPONS[]` (primary+secondary), `MELEE_ITEMS[]`, `SUPPORT_ITEMS[]` near top.
-- Maps: `buildXxxMap()` fns + `MAP_GROUPS`, `registerMap()`, `activateMap()`.
+- Weapons: `WEAPONS[]` (primary+secondary), `MELEE_ITEMS[]`, `SUPPORT_ITEMS[]` in `game/weapons.js`; what they cost and which are archived in `game/numbers.js`.
+- Maps: `map-list.js` (which there are, and their files), `buildXxxMap()` in `core-maps.js`, `v5-maps.js` and the like, `registerMap()` and `activateMap()` in `game/map-paint.js`.
 - **The old maps** (`ARCHIVED_MAP_IDS`, 108 of them) are in `public/old-maps.js`, a pack of its own (`public/packs.js`). `needMap(id)` fetches it the first
   time somebody asks for one (story campaign, Battle Simulator, old replays, the admin's map builder), and `buildOldMap(id)` draws that one map.
   Anything new that wants an old map: `needMap(id).then(() => activateMap(id))`.
@@ -175,7 +223,7 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
   (`slamState.type === 'slam'` -> `meleeSlamImpact`). Auto-swing buffs (`melee_revup`) are paced by `ability.autoMs` and move
   you by `ability.lunge` per swing; a weapon with neither keeps the old 15 ms retrigger. `playAbilitySwing` plays a weapon's own
   swing for abilities that had no animation.
-- **Map gimmicks** (`GIM[map]`, block "MAP GIMMICKS" above `_upgradeMap`): every map has one mechanic no other map has, and
+- **Map gimmicks of the old maps** (`GIM[map]`, `old-map-dressing.js`): every map has one mechanic no other map has, and
   `LOOK[map]` (block "MAP LOOK") puts the place's props in. Both are built once from `_upgradeMap` -> `_gimMap(name)`, after the
   outskirts, on the finished layout (the layouts' `_bkBegin` wiped the original MAP_GIMMICKS, which is why the cards advertised
   jump pads and oil slicks that were not there). A builder is `(X) => {...}`: `X.free/spots/lane` find room (seeded, so every
@@ -185,10 +233,10 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
   `MAP_MECH`. New hazard kill-feed text goes in `GIM_LABELS`; zh strings go in `public/i18n-words.js`. Anything that changes
   colliders must be deterministic (no `Math.random`) -- clients build their own copy. Headless: `scratchpad/gimsim.js`-style
   harnesses call `MAP_MECH[n].update(dt)`; `X.dbg(pts, live, poke)` says where an actor has to stand for it to do something.
-- Shop/economy: `WEAPON_COSTS`, `BUNDLES`, credits/fragments/chests/wheel/upgrades, `openShop()`, `SHOOT_FX` sliders.
-- Bot AI: `updateBotAI(dt)`, `botTuning()`, spawn in `spawnGameBots()` / `makeBot()`.
-- Killcam + Kill Log theater: `KILLCAM`, `killLog`, `THEATER`, `renderTheater()`.
-- Sound: `playWeaponSound`, `playSoundEvent` (big dispatch), `playMuzzleBlast`.
+- Shop/economy: `WEAPON_COSTS`, `BUNDLES` (`game/numbers.js`), `openShop()` (`shop.js`), chests and buying (`game/lobby-and-shop.js`).
+- Bot AI: `updateBotAI(dt)` (`bot-brain.js`), `botTuning()` (`game/abilities.js`), `spawnGameBots()` / `makeBot()` (`bot-squad.js`).
+- Killcam + Kill Log theater: `KILLCAM`, `killLog`, `THEATER`, `renderTheater()` (`game/kill-replay.js`).
+- Sound: `playWeaponSound`, `playSoundEvent` (big dispatch), `playMuzzleBlast` (`sound.js`).
 
 ## Security constraints (user opted into these for a hobby project)
 

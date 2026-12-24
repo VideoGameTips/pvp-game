@@ -4,7 +4,7 @@
 # itch.io serves HTML5 games as a static zip from its own CDN host — there is no
 # Node process there, so the multiplayer has to reach OUR server. No build-time
 # patching is needed for that: game.js resolves the server address at runtime
-# (see the SERVER block at the top of public/game.js) and, on any host that
+# (see the SERVER block at the top of public/game/weapons.js) and, on any host that
 # isn't ours, points itself at PUBLIC_ORIGIN. So this script only has to
 # assemble the static files and get index.html to the ZIP ROOT, which is where
 # itch looks for the entry point.

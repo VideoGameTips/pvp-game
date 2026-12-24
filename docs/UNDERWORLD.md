@@ -68,7 +68,7 @@ account's campaign data on this device.
 - `public/underworld.js`: journal, dialogue, checkpoints and objective state machine.
 - `public/underworld-adapter.js`: combat, actors, navigation, portraits and world props.
 - `public/underworld.css`: responsive campaign interface.
-- `public/game.js`: narrow lifecycle, pause, death, targeting and respawn hooks.
+- `public/game/*.js`: narrow lifecycle, pause, death, targeting and respawn hooks.
 - `server.js`: campaign room/team registration and no automatic bot respawn.
 
 The itch bundle explicitly includes all four campaign assets. Narrative text is

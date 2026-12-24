@@ -24,7 +24,7 @@ A bot difficulty above Expert, called **Nightmare**:
 - a **daily cap** on bot-earned ELO, with a visible counter (example given: Obsidian 15 per day);
 - not wanting to fight it carries no penalty.
 
-## What already exists (verified in `public/game.js`)
+## What already exists (`public/game/*.js`, `public/bot-*.js`, `public/nightmare-ai.js`)
 
 **Difficulty.** `selectedDifficulty` is `'easy' | 'medium' | 'hard' | 'expert'`. The tuning lives in `BOT_DIFFICULTY_TUNING` (aimMin, aimRand, reactMin, reactRand, fireMin, fireRand, reloadMin, reloadRand, hitRunChance, initialShotDelay). `botTuning(diff)` reads it, and `botAimProfile(diff)` returns `{follow, drift, settle}`.
 - Expert today: `reactMin 130 / reactRand 160`, `aimMin 1.14`, `fireMin 560`, aim profile `follow 11.5, drift 0.16, settle 0.88`.
