@@ -18,7 +18,8 @@ const PACKS = {
   backrooms: ['equipment-models.js', 'looks-guns.js', 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: ['equipment-models.js', 'looks-guns.js', 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
   battle_simulator: ['equipment-models.js', 'looks-guns.js', 'battle-simulator.css', 'battle-simulator.js'],
-  admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
+  adminMaps: ['admin-maps.js'],                                                                                                // the maps somebody built on this computer (game.js)
+  admin: ['admin-maps.js', 'admin-windows.js'],                                                                                // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
   waveDash: ['wave-dash.js'], obby: ['obby.js'], modeMaps: ['mode-maps.js'],                                                                               // MODE_PACKS, below

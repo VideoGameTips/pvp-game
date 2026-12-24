@@ -83,7 +83,7 @@ const gameText = require('../game-source').join();
 const tables = readTables();
 const guns = grabArray(gameText, 'const WEAPONS = [');
 const melee = grabArray(gameText, 'const MELEE_ITEMS = [', { MELEE_COMBO_MODE: true, Object, console });
-const swingOf = grabObject(gameText, 'MELEE_SWING_SOUND');
+const swingOf = Object.fromEntries(Object.entries(grabObject(gameText, 'MELEE_SWINGS')).map(([id, how]) => [id, how[1]]));
 const mid = (r) => r ? (r[0] + r[1]) / 2 : 1;
 const isAdmin = (w) => /^Admin/i.test(w.type || '') || !!w.adminItem;       // admin weapons can not be obtained
 

@@ -114,7 +114,8 @@ try {
   globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
-  for (const f of vm.runInThisContext('PACKS.skins')) { run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); }              // how weapons and skins look, fetched after the first screen
+  // What is fetched later: how weapons and skins look, and the modes and maps with a file of their own.
+  for (const f of vm.runInThisContext("[...new Set(['guns', 'skins', ...Object.values(MODE_PACKS), 'adminMaps', 'theater'].flatMap(name => PACKS[name]))]")) { run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); }
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
   for (const f of vm.runInThisContext('PACKS.oldMaps')) run('public/' + f);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
