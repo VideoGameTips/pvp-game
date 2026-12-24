@@ -22,6 +22,7 @@ function _tiles() {
         after(); panel.querySelector(`[data-pick="${el.dataset.pick}"]`)?.focus({ preventScroll: true });
       });
       hydrateSkinPicker(panel);
+      if (!havePack('guns')) whenLooks('guns', () => { for (const el of panel.querySelectorAll('[data-pick]')) if (all[el.dataset.pick]?.wrapOf) el.querySelector('.look').style.background = _wrapLook(all[el.dataset.pick].wrapOf); });      // (how wraps are painted comes with the guns)
     },
   };
 }
@@ -55,7 +56,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
   const render = () => {
     const T = _tiles(), own = equippedWraps[id] && WEAPON_SKINS_BY_ID[equippedWraps[id]] && wrapUnlocked(equippedWraps[id], id) ? equippedWraps[id] : '';
     const usual = WEAPON_SKINS_BY_ID[wrapIdFor()] || WEAPON_SKINS_BY_ID.default, box = s => window.PVP_WRAP_BOX?.isBoxWrap(s.id), wear = wrap => () => setItemWrap(kind, id, wrap);
-    const wrap = (s, open, note, locked) => ({ name: s.name, typed: drawnByHand(s), rarity: s.rarity, note, bg: _wrapLook(s), on: own === s.id, locked: !open, run: open ? wear(s.id) : locked || null });
+    const wrap = (s, open, note, locked) => ({ name: s.name, typed: drawnByHand(s), rarity: s.rarity, note, wrapOf: s, bg: _wrapLook(s), on: own === s.id, locked: !open, run: open ? wear(s.id) : locked || null });
     const plain = WEAPON_SKINS.filter(s => !(box(s) || s.shopWrap || s.blackout || s.contract || s.prestige || ((s.custom || s.approvedBy) && !wrapUnlocked(s.id))));
     const contracts = CONTRACTS.map(ct => [ct, WEAPON_SKINS_BY_ID[ct.wrap]]).filter(([, s]) => s).map(([ct, s]) => {
       const need = contractNeed(ct), have = Math.min(need, contractProgress(ct));
@@ -65,7 +66,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
     const painted = kind === 'gun' && !WEAPON_SKINS_BY_ID[wrapIdFor(id)]?.glassFinish && gunStatSkinFor(id)?.body != null;
     const html = [...looks(),
       ['WRAP', 'A pattern for this weapon only.' + (painted ? " This gun's skin has its own paint, so the wrap will not show until you pick STOCK above." : ''),
-        [{ name: 'DEFAULT WRAP', sub: usual.name, bg: _wrapLook(usual), on: !own, run: wear('') }, ...plain.map(s => wrap(s, true)), ...contracts]],
+        [{ name: 'DEFAULT WRAP', sub: usual.name, wrapOf: usual, bg: _wrapLook(usual), on: !own, run: wear('') }, ...plain.map(s => wrap(s, true)), ...contracts]],
       ['WRAP BOX WRAPS', 'From Wrap Boxes in your backpack.', WEAPON_SKINS.filter(box).map(s => wrap(s, wrapUnlocked(s.id, id)))],
       ['SHOP WRAPS', 'Bought with donuts once; every weapon can wear them.', WEAPON_SKINS.filter(s => s.shopWrap).map(s => wrap(s, wrapUnlocked(s.id), wrapUnlocked(s.id) ? 'OWNED' : s.shopWrap.toLocaleString('en') + ' donuts', sold(s)))],
       ['PRESTIGE WRAPS', '', WEAPON_SKINS.filter(s => s.prestige).map(s => wrap(s, wrapUnlocked(s.id), wrapUnlocked(s.id) ? 'EARNED' : s.prestige))],
@@ -83,7 +84,7 @@ function openWeaponSkinsPanel(tab) {
   const fresh = openWeaponSkinsPanel.tab !== tab; openWeaponSkinsPanel.tab = tab;
   const T = _tiles(), admin = !!currentUser?.isAdmin;
   const wrapAll = id => () => { selectedWeaponSkin = id; try { localStorage.setItem('pvp_weapon_skin', id); } catch (e) {} equippedWraps = {}; saveItemWraps(); applySelectedWeaponSkinToAll(); };   // whatever was set one by one is replaced
-  const wrap = (s, more) => { const open = wrapUnlocked(s.id); return { name: s.name, typed: drawnByHand(s), rarity: s.rarity, bg: _wrapLook(s), on: s.id === selectedWeaponSkin, locked: !open, run: open ? wrapAll(s.id) : null, ...more?.(open) }; };
+  const wrap = (s, more) => { const open = wrapUnlocked(s.id); return { name: s.name, typed: drawnByHand(s), rarity: s.rarity, wrapOf: s, bg: _wrapLook(s), on: s.id === selectedWeaponSkin, locked: !open, run: open ? wrapAll(s.id) : null, ...more?.(open) }; };
   const parts = {
     weapons: () => `<input id="ws-find-q" class="field" type="search" autocomplete="off" spellcheck="false" placeholder="Search a weapon or a skin">
       ${window.PVE_STEALTH_SHOWROOM && MODEL_SKINS.some(m => m.series === 'stealth' && skinIsLive(m.id)) ? '<button class="btn wide" data-do="stealth">Stealth Collection</button>' : ''}<div id="ws-list" class="win-links"></div>`,
