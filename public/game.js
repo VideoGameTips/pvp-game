@@ -17039,7 +17039,7 @@ function buildFishingRod() {
   const slack = i => [-0.006 - (i / 8) ** 2 * 0.062, -0.180 - i * 0.054];
   for (let i = 0; i < 8; i++) {
     const [y0, z0] = slack(i), [y1, z1] = slack(i + 1);
-    gpCyl(g, line, 0.0012, 0.0012, Math.hypot(y1 - y0, z1 - z0), 5, 0, (y0 + y1) / 2, (z0 + z1) / 2, Math.PI / 2 - Math.atan2(y1 - y0, z0 - z1));
+    gpCyl(g, line, 0.0012, 0.0012, Math.hypot(y1 - y0, z1 - z0), 5, 0, (y0 + y1) / 2, (z0 + z1) / 2, Math.atan2(z0 - z1, y0 - y1));
   }
   gpCyl(g, float, 0.013, 0.013, 0.040, 10, 0, -0.072, -0.612);
   gpCyl(g, bright, 0.0135, 0.0135, 0.010, 10, 0, -0.056, -0.612);
