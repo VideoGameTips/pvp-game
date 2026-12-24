@@ -4126,7 +4126,9 @@ io.on('connection', (socket) => {
 
   socket.on('readyRespawn', (data = {}) => {
     const p = players[socket.id];
-    if (!p || !p.dead) return;
+    // Against bots alone the page plays a fall or a trap out by itself (tellServerIDied): you are back, so your health is too. It used to stay
+    // at what the last life had left, and the first hit after a fall could finish you.
+    if (!p || !p.dead && Object.values(players).some(o => o !== p && !o.isBot && o.matchId === p.matchId)) return;
     radiation.clear(p);
     flames.clear(p);
     fieldUtilities.reset(p);

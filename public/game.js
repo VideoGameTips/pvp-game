@@ -9308,7 +9308,7 @@ function updateTeamArrows() {
   const { x, y, z } = camera.position;
   for (const id in remoteMeshes) {
     const mesh = remoteMeshes[id], p = players[id], at = mesh.position, inMyFace = Math.hypot(at.x - x, at.z - z) < 0.6 && Math.abs(y - at.y - 1) < 1.6;      // (from inside it, the line would paint the whole screen)
-    const side = sideLine(id, p), away = side === 'ally' && mesh.visible && Math.hypot(at.x - x, at.z - z) < 0.9 && Math.abs(y - at.y - 1) < 1.6;      // a teammate walking through you does not cover what you look at
+    const side = sideLine(id, p), away = (side === 'ally' || KILLER_VIEW.active) && mesh.visible && Math.hypot(at.x - x, at.z - z) < 0.9 && Math.abs(y - at.y - 1) < 1.6;      // a teammate walking through you does not cover what you look at, nor anybody what the one who got you sees
     if (away !== !!mesh._away) { mesh._away = away && mesh.children.filter(c => c.visible); (away ? mesh._away : mesh._drawn).forEach(c => { c.visible = !away; }); mesh._drawn = mesh._away; }
     setMeshTeamArrow(mesh, shouldShowTeamArrow(id, p)); PVP_PEOPLE.outline(mesh, inMyFace || away ? null : side);
   }
@@ -13829,7 +13829,7 @@ function _replayUI() {
     banner: mk('position:fixed;left:0;right:0;bottom:' + (L.barsPct + 5) + '%;z-index:9003;pointer-events:none;text-align:center;opacity:0;transform:translateY(14px);transition:opacity .25s,transform .25s;color:#fff;font:900 34px "Arial Black",Arial,sans-serif;letter-spacing:5px;text-shadow:0 2px 6px #000,0 0 22px rgba(255,60,40,.75);'),
   };
   ui.sub = document.createElement('div'); ui.sub.style.cssText = 'font:700 15px var(--w-face);letter-spacing:4px;margin-top:8px;color:#ffd9c0;'; ui.title = document.createElement('div'); ui.banner.appendChild(ui.title); ui.banner.appendChild(ui.sub);
-  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px var(--w-face);letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', 'SPACE · SKIP');
+  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px var(--w-face);letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', isTouchUI() ? 'TAP TO SKIP' : 'SPACE · SKIP');
   return ui;
 }
 function startKillReplay(killerId, weaponId) {
@@ -13941,7 +13941,7 @@ function updateKillReplay(now) {
   R.ui.vignette.style.opacity = (0.35 + 0.65 * slow).toFixed(3);
   try { renderer.domElement.style.filter = `saturate(${(1 - 0.45 * slow).toFixed(2)}) contrast(${(1.08 + 0.1 * slow).toFixed(2)})`; } catch (e) {}
   const left = Math.max(0, (C.ms - R.u) / 1000);
-  R.ui.rec.textContent = ((Math.floor(now / 500) % 2) ? '● ' : '○ ') + 'REC  -' + left.toFixed(1) + 's' + (speed < 0.99 && speed > 0 ? '  ×' + speed.toFixed(2) : '');
+  R.ui.rec.textContent = ((Math.floor(now / 500) % 2) ? '● ' : '○ ') + 'REC  -' + left.toFixed(1) + 's' + (speed < 0.99 && speed > 0 && innerWidth > 600 ? '  ×' + speed.toFixed(2) : '');
   if (slow > 0.4 && now - R.beat > 640) { R.beat = now; try { playSoundEvent('replay_thump', { volume: 0.7, minGap: 0 }); } catch (e) {} }
 }
 // A thin tracer from the muzzle along their line of sight, and a flash at the muzzle.
@@ -22766,8 +22766,7 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
     }
   }
   if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius && reaches(camera.position.x, camera.position.y - .6, camera.position.z)) {
-    if(opts.bossOwner)botHitsMe(opts.bossOwner,splashId,false);
-    else applyBotDamageToPlayer(splashId, null);
+    botHitsMe(opts.by || null, splashId, false);
   }
 }
 // Relative-motion CCD catches two fast projectiles crossing between frames.
@@ -22803,7 +22802,7 @@ function interceptConeRockets(dt) {
     scene.remove(cone.mesh); scene.remove(rocket.mesh);
     if (rocket.botId || !socket.connected) {
       rocketExplode(pos, 'rpg', null, { damageRemotes: rocket.isOwn,
-        damagePlayer: !rocket.isOwn && !friendlyFireBlocked(myId, rocket.botId) });
+        damagePlayer: !!rocket.botId, by: rocket.botId });
     } else {
       socket.emit('projectileIntercept', { coneId: cone.id, rocketId: rocket.id, rocketOwnerId: rocket.ownerId,
         x: pos.x, y: pos.y, z: pos.z });
@@ -23319,7 +23318,7 @@ function updateBullets(dt) {
                 const damage = Math.round(getClientWeaponDamage(b.weaponId) * (b.preciseHeadshot && wasHead ? headshotMultFor(b.weaponId) : 1) * projectileWallDamageScale(b,bestT));
                 reflectDamageToShooter(b.botId, b.weaponId, b.id, damage);
               } else if (piercesDefense || _mp !== 'parry') {
-                applyDotToPlayer(b.weaponId);
+                applyDotToPlayer(b.weaponId, b.botId);
                 // wasHead is known here, but bot damage is not scaled by
                 // location yet, so it is deliberately not passed as if it were.
                 botHitsMe(b.botId, b.weaponId, !!b.preciseHeadshot && wasHead, projectileWallDamageScale(b, bestT) < 1);
@@ -23355,7 +23354,7 @@ function updateBullets(dt) {
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
           roundBursts(b, wallHitPt);
           if (b._booms) {
-            rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
+            rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: !!b.botId, skinLook: b.skinLook, by: b.botId });      // (a real player's burst is dealt by whoever shot it)
           } else {
             spawnImpactMark(wallHitPt, wallHitNormal, b);
           }
@@ -24652,14 +24651,14 @@ function reconcileEnvironmentHealth(data, currentHp) {
   const hp = Math.max(0,data.hp-pending);
   return data.healthEvent === 'heal' ? hp : Math.min(currentHp,hp);
 }
-function damagePlayerDOT(amount, deathWeapon) {
+function damagePlayerDOT(amount, deathWeapon, by = null) {      // by: whose fire or poison it is
   const me = players[myId];
   if (!me || isDead || isShielded() || isRiotShieldBlocking() || match?.type === 'range') return;
   const share = modeRules().softer?.();      // (a boss on an easy level)
   applyEnvironmentDamage(share ? Math.max(1, Math.round(amount * share)) : amount, deathWeapon || 'firework_launcher');
   updateHealthHUD(me.hp);
   flashHitIndicator();
-  if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(deathWeapon || 'firework_launcher', null);
+  if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(deathWeapon || 'firework_launcher', by && by !== myId && !friendlyFireBlocked(myId, by) ? by : null);
 }
 function updateBurnZones(dt) {
   const now = Date.now();
@@ -24702,8 +24701,8 @@ function updateBurnZones(dt) {
     const tickWeapon = z.tickWeapon || (z.molotov ? 'molotov_burn' : 'firework_launcher');
     if (pInside) {
       const wet = now < playerWetUntil && !z.acid;             // wet: a third of the heat, and nothing to catch
-      if (!z.theirs) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon);      // (whoever threw it deals the hits: theirs arrive as theirs)
-      if (z.molotov && !wet) playerFireUntil = now + (z.igniteDur || 10000); // catch fire
+      if (!z.theirs) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon, z.ownerId);      // (whoever threw it deals the hits: theirs arrive as theirs)
+      if (z.molotov && !wet) { playerFireUntil = now + (z.igniteDur || 10000); playerFireBy = z.ownerId; } // catch fire
     }
     if (z.theirs) continue;
     for (const foe of foesNear(z, z.radius, z.ownerId || myId)) {
@@ -24717,7 +24716,7 @@ function updateBurnZones(dt) {
   // doesn't double-dip with the heavy inside tick).
   if (now - _lastFireTick >= 1000) {
     _lastFireTick = now;
-    if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'molotov_fire');
+    if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'molotov_fire', playerFireBy);
     for (const bot of gameBots) {
       if (bot.dead || !(bot._fireUntil > now) || burnZones.some(z => z.molotov && Math.hypot(bot.x - z.x, bot.z - z.z) < z.radius)) continue;
       strikeById(bot.id, 'molotov_fire', { periodic: true });
@@ -24730,7 +24729,7 @@ function updateBurnZones(dt) {
 // adding a second burn, so holding the trigger on one person is no better than
 // tagging them once and moving on.
 const _dotTargets = {};        // botId/pid -> { until, dps, weaponId }
-let _playerDot = null;         // the same, for you
+let playerFireBy = null, _playerDot = null;         // the same, for you
 
 function applyDotOnHit(weaponId, targetPid) {
   if(weaponId==='flamethrower')return;
@@ -24743,14 +24742,14 @@ function applyDotOnHit(weaponId, targetPid) {
   _dotTargets[targetPid] = { until: Math.max(until, cur ? cur.until : 0),
                              dps: d.dps, weaponId: weaponId==='hellfire'?'hellfire_burn':w.burnOnHit ? 'flame_burn' : 'caustic_burn' };
 }
-function applyDotToPlayer(weaponId) {
+function applyDotToPlayer(weaponId, by) {
   if(weaponId==='flamethrower')return;
   const w = WEAPONS.find(x => x.id === weaponId);
   const d = w && (w.burnOnHit || w.poisonOnHit);
   if (!d) return;
   if (w.burnOnHit && Date.now() < playerWetUntil) return;       // wet: fire does not take
   const until = Date.now() + d.dur;
-  _playerDot = { until: Math.max(until, _playerDot ? _playerDot.until : 0), dps: d.dps,
+  _playerDot = { by, until: Math.max(until, _playerDot ? _playerDot.until : 0), dps: d.dps,
                  weaponId: w.burnOnHit ? 'flame_burn' : 'caustic_burn' };
 }
 let _lastDotTick = 0;
@@ -24769,7 +24768,7 @@ function updateDots() {
   }
   if (_playerDot) {
     if (_playerDot.until <= now) _playerDot = null;
-    else if (typeof damagePlayerDOT === 'function') damagePlayerDOT(_playerDot.dps, _playerDot.weaponId);
+    else if (typeof damagePlayerDOT === 'function') damagePlayerDOT(_playerDot.dps, _playerDot.weaponId, _playerDot.by);
   }
 }
 
@@ -25606,10 +25605,10 @@ function botHitsMe(botId, weaponId, head, wallPenetrated = false, reflectedDamag
 // else ever hears of it (the host's round would never end).
 let _localDeathAt = 0;
 function tellServerIDied(killerId, meta = {}) {
+  _localDeathAt = performance.now();      // (against bots too: the server's word for the same death used to come after ours, without a name on it)
   // (King of the Hill against bots too: left out, the server's copy of your health drained on from life to life, and then it
   // "killed" you while you were up)
   if (!mpMatch() && !(match?.type === 'br' && !match.cfg.squad)) return;
-  _localDeathAt = performance.now();
   socket.emit('iDied', {
     killerId: killerId || null,
     weapon: meta.weapon || null,
@@ -25686,7 +25685,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
     if(!window.PVP_FLAMES?.contact(myId))return false;
     damageOverride=10;_botHitHead=false;
   }
-  if (!isDead && !reflectedDamage && holdingReflectKatana() && botId && projectileWeaponSpec(weaponId) && !EXPLOSIVE_KINDS.has(projectileKind(weaponId))) {
+  if (!isDead && !reflectedDamage && players[myId]?.hp > 0 && holdingReflectKatana() && botId && projectileWeaponSpec(weaponId) && !EXPLOSIVE_KINDS.has(projectileKind(weaponId))) {
     const damage=damageOverride??Math.round(getClientWeaponDamage(weaponId)*(_botHitHead?headshotMultFor(weaponId):1));
     triggerDeflectImpact(_fallbackDeflectWorldPos());reflectDamageToShooter(botId,weaponId,null,damage);return;
   }
@@ -26184,7 +26183,7 @@ socket.on('projectileIntercept', data => {
   }
   rocketExplode(new THREE.Vector3(data.x, data.y, data.z), 'rpg', null, {
     damageRemotes: data.ownerId === myId,
-    damagePlayer: data.ownerId !== myId && !friendlyFireBlocked(myId, data.ownerId)
+    damagePlayer: data.ownerId !== myId, by: data.ownerId
   });
 });
 socket.on('mapPropDestroyed', data => {
@@ -27201,7 +27200,7 @@ function explodeSupport(g) {
         playSoundEvent('air_launch', { volume: 1.0, minGap: 90 });
         flashScreen('rgba(170,204,255,0.2)', 250);
       }
-      if (!g.visualOnly) applyBotDamageToPlayer(item.id, null);
+      if (!g.visualOnly) applyBotDamageToPlayer(item.id, g.ownerId || null);
     }
     return;
   }
@@ -29136,7 +29135,7 @@ function _renderWeaponIcon(model,options={}) {
   return cv.toDataURL('image/png');
 }
 // Damage-over-time ids that are not items of their own borrow their gun's icon.
-const _KILLFEED_ICON_ALIAS = { rad_pulse_dot:'rad_pulse', flame_burn: 'flamethrower', caustic_burn: 'glassmaker', flame: 'flamethrower', gatecrasher_beam: 'gatecrasher', cyroclasm_laser: 'cyroclasm' };
+const _KILLFEED_ICON_ALIAS = { rad_pulse_dot:'rad_pulse', flame_burn: 'flamethrower', caustic_burn: 'dart_gun', flame: 'flamethrower', gatecrasher_beam: 'gatecrasher', cyroclasm_laser: 'cyroclasm' };
 // A small head with a red target on it: this kill was a headshot.
 const _HEAD_ICON = 'data:image/svg+xml;utf8,' + encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 23c0-5 3.5-7.5 8-7.5s8 2.500 8 7.500z' fill='#7d838c'/>" +
@@ -29251,7 +29250,7 @@ function pushKillfeed(targetId, killerId) {
       el.title = label; el.setAttribute('aria-label', label);
     } };
     const weaponBit = (wid, mine) => {
-      wid = _KILLFEED_ICON_ALIAS[wid] || wid;
+      wid = _KILLFEED_ICON_ALIAS[wid] || hitBy(wid) || wid;      // (a shell's splash is the gun's)
       const url = weaponIconURL(wid, mine);
       if (url) icon(url, WEAPONS.find(w => w.id === wid)?.type === 'Thrown' ? 'kf-icon in-colour' : 'kf-icon', _itemName(wid));      // (a pie or a cone is nothing but a blob in black)
       else part('kf-wpn', _itemName(wid) ? '[' + _itemName(wid) + ']' : '✖');

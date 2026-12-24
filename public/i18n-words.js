@@ -697,7 +697,7 @@ I18N.add({
   'PREPARE': '准备',
   'SHOTS {a}  ·  HITS {b}  ·  ACC {c}%': '射击 {a}  ·  命中 {b}  ·  命中率 {c}%',
   'COINS: {n}': '金币：{n}',
-  'SKIP': '跳过',
+  'SKIP': '跳过', 'TAP TO SKIP': '点一下跳过',
   'GET READY': '准备', 'GO!': '开始！',
   'FIRE': '开火', 'ADS': '瞄准', 'R': '换弹', 'SLIDE': '滑铲', 'CROUCH': '蹲', 'JUMP': '跳',
   'SWAP': '换装', 'DUEL': '约战', 'START': '开打',

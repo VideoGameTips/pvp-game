@@ -36,6 +36,6 @@
 @media (max-height: 480px) {
   #match-over-screen { flex-wrap: nowrap; align-items: flex-start; gap: 20px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); }
   .mo-main { position: sticky; top: 0; gap: 5px; } .mo-main, .mo-more { flex: 1; } .mvp-main { padding: 8px 12px; } #mvp-name { font-size: 17px; }
-  #match-over-title { font-size: 32px; } #match-over-score { font-size: 16px; } #match-over-actions { margin-top: 4px; gap: 8px; } #play-again-btn { min-height: 58px; }
+  #match-over-title { font-size: 32px; } #match-over-score { font-size: 16px; } #match-over-actions { margin-top: 4px; gap: 8px; } #play-again-btn { min-height: 52px; } #match-over-actions .btn:not(.main) { min-height: 44px; padding: 0 8px; font-size: 13px; line-height: 1.15; } #match-over-screen #match-analysis-btn { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { #match-mvp { animation: none; } }
