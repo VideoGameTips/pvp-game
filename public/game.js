@@ -51856,7 +51856,7 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
           if (dealtToBot > 0) playHitConfirmSound(headshot ? 'head' : 'hit', hitTier);   // (a killing headshot rings the ding too, then the kill tone)
           addHitNumber(dealtToBot, headshot); floatDamage(pid, remoteMeshes[pid], instakill ? 999 : dmg, dealtToBot, headshot, true, symbolMeta);
         }
-        if (confirmKill(pid, botName)) showAnnouncement('ELIMINATED', botName, '#ff4444', 1200);
+        confirmKill(pid, botName);
         onEntityDied(pid, myId);
         // Schedule local respawn after 3s (in case server isn't responding)
         setTimeout(() => clientRespawnBot(pid), 3000);
@@ -56068,7 +56068,7 @@ socket.on('playerHit', data => {
       const kc = document.getElementById('kill-count');
       if (kc) kc.textContent = `Kills: ${myKills}`;
       const botName = players[data.targetId]?.name || 'Bot';
-      if (confirmKill(data.targetId, botName)) showAnnouncement('ELIMINATED', botName, '#ff4444', 1200);
+      confirmKill(data.targetId, botName);
       onEntityDied(data.targetId, myId);
     }
   }
@@ -56176,7 +56176,7 @@ socket.on('playerDied', data => {
   if (data.killerId === myId && data.targetId !== myId) {
     const botName = players[data.targetId]?.name || 'Bot';
     // The local hit path usually got here first; the echo must not say it twice (#34).
-    if (confirmKill(data.targetId, botName)) showAnnouncement('ELIMINATED', botName, '#ff4444', 1400);
+    confirmKill(data.targetId, botName);
   }
   onEntityDied(data.targetId, data.killerId);
   if (data.targetId === myId && !echoOfMine) afterMyDeath(data.killerId, data.weapon || resolveBot(data.killerId)?.weaponId);
@@ -58862,8 +58862,7 @@ function startMatchRound() {
 // The handful of announcements that still flash over the world. Everything else —
 // pickups, abilities, care packages, kills, tips — is a feed line only (#29).
 // Matched on the English text, which is what callers pass before i18n translates it.
-// NB: plain 'ELIMINATED' is the banner for a kill YOU made — that stays a feed line.
-// '💀 ELIMINATED' is you being knocked out of the match, which is a moment.
+// '💀 ELIMINATED' is you being knocked out of the match. (A kill YOU made has the kill list, the marker and the sound: no line.)
 const MOMENT_RE = /^(JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|GET READY|GO!)/;      // (a match that begins has its own big GO! already)
 const plainWords = s => String(s ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s+/u, '');     // no picture of an emoji in front
 function showAnnouncement(text, sub, color, duration) {
@@ -59476,6 +59475,7 @@ function pushKillfeed(targetId, killerId) {
     #ammo.low #ammo-count { animation: polAmmo 0.55s ease-out 1; display: inline-block; }
     @keyframes polAmmo { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
     @media (max-width:600px), (max-height:440px) { .pol-mk { top:17%; } .pol-mk b { font-size:19px; } .pol-mk-caption { min-height:45px; } }
+    @media (max-width:600px) and (orientation:portrait) { body.touch-ui .pol-mk { top:224px; } }      /* under the kills and the messages */
     @media (hover: hover) {
       div[id$="-panel"] button, #mode-screen button, #shop-screen button, #match-over-screen button, #death-screen button, #loadout-screen button, #login-screen button, #waiting-screen button { transition: filter 0.12s ease, box-shadow 0.12s ease; }
       div[id$="-panel"] button:hover:not(:disabled), #mode-screen button:hover:not(:disabled), #shop-screen button:hover:not(:disabled), #match-over-screen button:hover:not(:disabled), #death-screen button:hover:not(:disabled), #loadout-screen button:hover:not(:disabled), #login-screen button:hover:not(:disabled), #waiting-screen button:hover:not(:disabled) { filter: brightness(1.2); box-shadow: 0 0 0 1px rgba(136,255,204,0.5), 0 0 12px rgba(136,255,204,0.22); }
