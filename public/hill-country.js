@@ -53,8 +53,10 @@
 
   // The country goes on past the edge of the map, higher towards the horizon. (Only to look at: nobody gets there.)
   const EDGE = 40;                                        // so far out it is still drawn as finely as the map
+  const inside = (x, z) => x >= -HX && x <= HX && z >= -HZ && z <= HZ;
   function beyond(x, z) {
-    const cx = Math.max(-HX, Math.min(HX, x)), cz = Math.max(-HZ, Math.min(HZ, z)), off = Math.hypot(x - cx, z - cz); if (!off) return height(x, z);
+    if (inside(x, z)) return height(x, z);
+    const cx = Math.max(-HX, Math.min(HX, x)), cz = Math.max(-HZ, Math.min(HZ, z)), off = Math.hypot(x - cx, z - cz);
     const low = 2.5 + 3 * landNoise(x / 160, z / 160) + Math.max(0, landWaves(x / 330, z / 330) + .42) * 175 * softStep(EDGE, 700, off), t = softStep(0, EDGE, off);
     return height(cx, cz) * (1 - t) + low * t;
   }
@@ -64,11 +66,11 @@
   const mix = (a, b, t) => t <= 0 ? a : t >= 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   let shade = null;                                       // for every point of the land: how much of a wood stands over it
   const under = (x, z) => { const i = Math.round((x + HX) / CELL), j = Math.round((z + HZ) / CELL); return i < 0 || j < 0 || i >= NX || j >= NZ ? 0 : shade[j * NX + i]; };
-  const slopeAt = (x, z) => Math.hypot(beyond(x + 4, z) - beyond(x - 4, z), beyond(x, z + 4) - beyond(x, z - 4)) / 8;
+  const slopeAt = (x, z) => Math.hypot(height(x + 4, z) - height(x - 4, z), height(x, z + 4) - height(x, z - 4)) / 8;
   const dryness = (x, z) => softStep(-.12, .42, landWaves(x / 190, z / 190) + .5 * landNoise(x / 47, z / 47));      // (hay on one hillside, green grass on the next)
   function paintLand(c, x, z) {
     const fine = landNoise(x / 13, z / 13);
-    let is = mix(MEADOW, DRY, dryness(x, z) + fine * .1); is = mix(is, WOOD, under(x, z) * .85); is = mix(is, EARTH, .7 * softStep(.38, .56, slopeAt(x, z) + fine * .08));
+    let is = mix(MEADOW, DRY, dryness(x, z) + fine * .1); if (inside(x, z)) is = mix(mix(is, WOOD, under(x, z) * .85), EARTH, .7 * softStep(.38, .56, slopeAt(x, z) + fine * .08));
     c.setRGB(is[0], is[1], is[2]);
   }
 

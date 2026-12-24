@@ -74,6 +74,7 @@
     let ax = 1e9, az = 1e9;
     beforePicture(group, cam => {
       const { x, z } = cam.position; wind.value.set(x, z, performance.now() / 1000 % 3600);
+      if (window.PVP_COMBAT_FX?.quality === 'low') { mesh.visible = false; ax = 1e9; return; }      // (the setting for slow computers)
       if (Math.hypot(x - ax, z - az) < 2.5) return;
       ax = x; az = z; let n = 0; const ci = Math.floor(x / SQUARE), cj = Math.floor(z / SQUARE), R = Math.ceil(REACH / SQUARE);
       for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) if ((i - ci) ** 2 + (j - cj) ** 2 <= R * R) for (const t of square(i, j)) {
