@@ -80625,8 +80625,9 @@ async function awardMatchCredits(kills, won, draw) {
       const lvBefore = currentUser.level || 0;
       applyProgress(currentUser, r);
       updateUserInfoBar();
-      const got = [['donut', `+${r.awarded} donuts`], r.chestDrops?.common && ['gift', '+1 common case'], r.chestDrops?.rare && ['gift', '+1 rare case'],
+      const got = [r.awarded > 0 && ['donut', `+${r.awarded} donuts`], r.chestDrops?.common && ['gift', '+1 common case'], r.chestDrops?.rare && ['gift', '+1 rare case'],
         r.winStreak >= 2 && ['spark', `${r.winStreak} wins in a row`], lvBefore && r.level > lvBefore && ['star', `Level ${r.level}`]].filter(Boolean);
+      if (!got.length) return;
       if (match?.over) {                                        // on the results, or else a line in the feed
         let row = document.getElementById('match-over-reward');
         if (!row) { row = document.createElement('div'); row.id = 'match-over-reward'; document.getElementById('match-over-stats').after(row); }
