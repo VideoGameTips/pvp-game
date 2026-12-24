@@ -179,7 +179,7 @@
       });
       const side = new THREE.MeshLambertMaterial({ color: GOLD[i] }), face = new THREE.MeshLambertMaterial({ map: front }); mine.push(front, side, face);
       const block = new THREE.Mesh(new THREE.BoxGeometry(1.6, high, 1.4), [side, side, side, side, face, side]); block.position.set(x, high / 2, 0); S.add(block); mine.push(block.geometry);
-      const body = p.me ? makePlayerMesh('You', false, 'ally', mySkin || 'default', { hair: myHair }) : makePlayerMesh(p.name, false, 'ally', p.skin);
+      const body = p.me ? makePlayerMesh('You', false, 'ally', mySkin || 'default', { hair: myHair, crown: !i }) : makePlayerMesh(p.name, false, 'ally', p.skin, { crown: !i });
       body.position.set(x, high, 0); body.rotation.y = -x * .12; S.add(body);
       return body;
     });
@@ -191,8 +191,8 @@
     const put = ({ m }, i, x, y, z, rx, ry, rz, k = 1) => m.setMatrixAt(i, M.compose(at.set(x, y, z), Q.setFromEuler(turn.set(rx, ry, rz)), size.set(k, k * (m === balloons.m ? 1.15 : 1), k)));
     stage = { S, eye, bodies, seconds: 0,
       tick(dt) {
-        const s = stage.seconds += dt, wide = innerWidth / innerHeight, back = wide < .8 ? 13.5 : wide < 1.2 ? 10.5 : 9.2;
-        eye.aspect = wide; eye.position.set(Math.sin(s * .28) * 1.1, 2.7, back + Math.max(0, 1 - s) * 3); eye.lookAt(0, wide < .8 ? 1.5 : 1.3, 0); eye.updateProjectionMatrix();
+        const s = stage.seconds += dt, wide = innerWidth / innerHeight, back = Math.max(9.2, 3.1 / (.364 * wide) + .7);      // (all three blocks, also on a phone that stands)
+        eye.aspect = wide; eye.position.set(Math.sin(s * .28) * 1.1, 2.7, back + Math.max(0, 1 - s) * 3); eye.lookAt(0, wide < .8 ? 1.5 : innerHeight < 480 ? 1.05 : 1.3, 0); eye.updateProjectionMatrix();
         rays.rotation.z = s * .12;
         bodies.forEach((body, i) => {
           restoreEmotePose(body); animateCharacterMesh(body, dt);

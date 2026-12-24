@@ -25,7 +25,7 @@
 #cup-table footer span { flex: 1 1 100%; text-align: center; font-size: 18px; font-weight: 700; }
 #cup-table footer .btn { min-width: 132px; }
 
-body:has(#cup-table, #cup-podium) :is(#match-hud, #hud, #mobile-controls, #msg-feed, #match-announce, #announce-text, #crosshair) { visibility: hidden; }
+body:has(#cup-table, #cup-podium) :is(#match-hud, #hud, #mobile-controls, #msg-feed, #match-announce, #announce-text, .paint-splat) { visibility: hidden; }
 
 #cup-podium { position: fixed; inset: 0; z-index: 112; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box;
   padding: max(18px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); color: #fff; font: var(--w-font); text-align: center; }
@@ -41,8 +41,9 @@ body:has(#cup-table, #cup-podium) :is(#match-hud, #hud, #mobile-controls, #msg-f
 .cup-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .cup-go .btn { min-width: 160px; }
 @media (max-height: 480px) {
-  #cup-card { top: 5%; padding: 8px 20px; }
+  #cup-card { top: 40px; padding: 6px 20px; gap: 0; }
   #cup-table { gap: 5px; } #cup-table h2 { font-size: 20px; } #cup-table h2 .ico { width: 22px; height: 22px; } #cup-table p { font-size: 15px; }
   #cup-table ol { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, auto); grid-auto-flow: column; width: min(760px, 100%); margin: 2px 0; } #cup-table li { min-height: 46px; }
+  #cup-podium ol { display: none; }                        /* (no room under the blocks: your place is in the heading) */
   #cup-podium { padding-top: 8px; padding-bottom: 8px; } #cup-podium h2 { font-size: 28px; } #cup-podium p { font-size: 16px; margin: 0; } #cup-podium footer { gap: 6px; }
 }
