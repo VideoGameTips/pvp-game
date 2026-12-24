@@ -80,7 +80,7 @@
     return new Promise(resolve=>{
       const d=document.createElement('dialog');d.className='blackout-collection bo-confirm';
       d.setAttribute('aria-label','Confirm Blackout purchase');
-      d.innerHTML=`<h3>${escHtml(text)}</h3><div class="bo-summary"><button type="button" data-cancel>Cancel</button><button type="button" data-confirm>Unlock</button></div>`;
+      d.innerHTML=`<h3>${escHtml(text)}</h3><div class="bo-summary"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn main" data-confirm>Unlock</button></div>`;
       const done=ok=>{d.close();d.remove();resolve(ok);};
       d.oncancel=e=>{e.preventDefault();done(false);};
       d.querySelector('[data-cancel]').onclick=()=>done(false);d.querySelector('[data-confirm]').onclick=()=>done(true);
@@ -130,16 +130,16 @@
     // Only the cards: the box you type in stays the same one.
     const items=()=>{
       const rows=definitions.filter(s=>s.slot===tab&&(!s.restricted||currentUser?.isAdmin)&&(!query||(s.name+' '+s.itemName).toLowerCase().includes(query.toLowerCase())));
-      dialog.querySelector('.bo-items').innerHTML=`${rows.map(s=>{const own=wrapUnlocked(s.id),on=equippedWraps[s.targetItem]===s.id;return `<article><img data-blackout-preview="${s.id}" alt="${escHtml(s.itemName)}"><span>${escHtml(s.itemName)}</span><h3>${escHtml(s.name)}</h3><button type="button" data-item="${s.id}" ${busy||on?'disabled':''}>${on?'Equipped':own?'Equip':'Unlock · '+money(ITEM_PRICE)}</button></article>`;}).join('')||'<p>No matching items.</p>'}`;
+      dialog.querySelector('.bo-items').innerHTML=`${rows.map(s=>{const own=wrapUnlocked(s.id),on=equippedWraps[s.targetItem]===s.id;return `<article><img data-blackout-preview="${s.id}" alt="${escHtml(s.itemName)}"><span>${escHtml(s.itemName)}</span><h3>${escHtml(s.name)}</h3><button type="button" class="btn" data-item="${s.id}" ${busy||on?'disabled':''}>${on?'Equipped':own?'Equip':'Unlock · '+money(ITEM_PRICE)}</button></article>`;}).join('')||'<p>No matching items.</p>'}`;
       hydrate(dialog);
       dialog.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{const s=definitions.find(s=>s.id===b.dataset.item);if(wrapUnlocked(s.id)){equip(s);render();}else buy(s.targetItem,s);});
     };
     const buy=async(id,skin)=>{if(busy)return;busy=true;render();try{if(await purchase(id)){if(skin)equip(skin);}}finally{busy=false;render();}};
     const render=()=>{
       const admin=!!currentUser?.isAdmin,missing=definitions.filter(s=>!wrapUnlocked(s.id));
-      dialog.innerHTML=`<header><div><h2>BLACKOUT</h2><span class="bo-legend">LEGENDARY COLLECTION</span></div><button type="button" data-close aria-label="Close collection" title="Close">&#215;</button></header>
-        <div class="bo-controls"><div role="tablist">${['primary','secondary','melee','support'].map(t=>`<button role="tab" type="button" aria-selected="${t===tab}" data-tab="${t}">${t==='support'?'Utilities':t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><input type="search" placeholder="Search collection" aria-label="Search collection" value="${escHtml(query)}"></div>
-        <div class="bo-summary"><span>${definitions.length-missing.length} / ${definitions.length} owned</span><button type="button" data-bundle ${busy||!missing.length?'disabled':''}>${missing.length?'Unlock Collection · '+money(missing.length*BUNDLE_UNIT):'Collection Owned'}</button><button type="button" data-equip-all>Equip Owned</button></div>
+      dialog.innerHTML=`<header><div><h2>BLACKOUT</h2><span class="bo-legend">LEGENDARY COLLECTION</span></div><button type="button" class="win-x" data-close aria-label="Close" title="Close">✕</button></header>
+        <div class="bo-controls"><div class="seg" role="tablist">${['primary','secondary','melee','support'].map(t=>`<button role="tab" type="button" aria-pressed="${t===tab}" aria-selected="${t===tab}" data-tab="${t}">${t==='support'?'Utility':t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><input class="field" type="search" placeholder="Search collection" aria-label="Search collection" value="${escHtml(query)}"></div>
+        <div class="bo-summary"><span>${definitions.length-missing.length} / ${definitions.length} owned</span><button type="button" class="btn" data-bundle ${busy||!missing.length?'disabled':''}>${missing.length?'Unlock Collection · '+money(missing.length*BUNDLE_UNIT):'Collection Owned'}</button><button type="button" class="btn" data-equip-all>Equip Owned</button></div>
         <div class="bo-items"></div><p role="status" class="bo-status"></p>`;
       items();
       dialog.querySelector('[data-close]').onclick=()=>dialog.close();

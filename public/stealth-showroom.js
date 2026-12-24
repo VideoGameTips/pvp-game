@@ -14,19 +14,14 @@
     }
   }
   function open(){
-    closeOtherDialogs('stealth-panel');releasePointer();
-    let panel=document.getElementById('stealth-panel');
-    if(!panel){panel=document.createElement('section');panel.id='stealth-panel';document.body.appendChild(panel);}
     const skins=MODEL_SKINS.filter(s=>s.series==='stealth');
     if(!skins.some(s=>s.id===selected))selected=skins[0].id;
     const skin=skins.find(s=>s.id===selected),base=WEAPONS.find(w=>w.id===skin.weapon);
-    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Stealth Collection');panel.style.display='flex';
-    panel.innerHTML=`<div class="st-window"><header><h2>Stealth Collection</h2><button class="st-close" aria-label="Close">&#215;</button></header>
-      <nav role="tablist" aria-label="Stealth weapons">${skins.map(s=>`<button role="tab" data-stealth-skin="${s.id}" aria-selected="${s.id===selected}">${WEAPONS.find(w=>w.id===s.weapon).name}</button>`).join('')}</nav>
-      <div class="st-stage"><img alt="${skin.name} 3D weapon preview" draggable="false"></div>
+    const panel=PVP_UI.open('stealth-panel','STEALTH COLLECTION',`<div class="seg" role="tablist" aria-label="Stealth weapons">${skins.map(s=>`<button type="button" role="tab" data-stealth-skin="${s.id}" aria-pressed="${s.id===selected}" aria-selected="${s.id===selected}">${WEAPONS.find(w=>w.id===s.weapon).name}</button>`).join('')}</div>
+      <div class="st-stage"><img alt="${skin.name}" draggable="false"></div>
       <div class="st-meta"><div><h3>${skin.name}</h3><div class="st-base">${base.name} &middot; Rare</div></div><span class="st-state"></span>
       <label class="st-rotation">Rotation<input aria-label="Weapon rotation" type="range" min="-180" max="180" value="${Math.round(yaw*180/Math.PI)}"></label></div>
-      <footer><button class="st-equip"></button><button class="st-range">Try in Range</button></footer></div>`;
+      <div class="win-foot"><button type="button" class="btn main st-equip"></button><button type="button" class="btn st-range">Try in Range</button></div>`,{wide:true});
     const image=panel.querySelector('img'),slider=panel.querySelector('input'),button=panel.querySelector('.st-equip');
     const paint=()=>{
       const model=preview(skin),src=_renderWeaponIcon(model,{large:true,yaw});if(src)image.src=src;
@@ -62,27 +57,11 @@
         if(++tries<60)setTimeout(ready,200);
       };ready();
     };
-    const close=()=>{panel.style.display='none';document.getElementById(document.getElementById('overlay').style.display==='none'?'stealth-open-btn':'stealth-login-btn')?.focus();};
-    panel.querySelector('.st-close').onclick=close;
-    panel.onkeydown=e=>{
-      if(e.key==='Escape'){e.stopPropagation();close();}
-      if(e.key==='Tab'){
-        const controls=[...panel.querySelectorAll('button:not(:disabled),input')],first=controls[0],last=controls.at(-1);
-        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
-        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
-      }
-    };
     paint();panel.querySelector('[aria-selected="true"]').focus();
   }
   window.PVE_STEALTH_SHOWROOM={open};
-  window.addEventListener('keydown',e=>{
-    const panel=document.getElementById('stealth-panel');
-    if(e.key==='Escape'&&panel?.style.display==='flex'){
-      e.preventDefault();e.stopImmediatePropagation();panel.querySelector('.st-close').click();
-    }
-  },true);
   window.addEventListener('DOMContentLoaded',()=>{
     const live=MODEL_SKINS.some(s=>s.series==='stealth'&&PVP_SHOP_CATALOG.skinLive(s.id));   // nothing to show while the series is archived
-    for(const id of ['stealth-open-btn','stealth-login-btn']){const b=document.getElementById(id);if(!b)continue;if(live)b.addEventListener('click',open);else b.style.display='none';}
+    const b=document.getElementById('stealth-open-btn'); if(live)b.addEventListener('click',open);else b.style.display='none';
   });
 })();

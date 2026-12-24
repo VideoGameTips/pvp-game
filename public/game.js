@@ -43495,7 +43495,7 @@ function currentEquippedId() {
 // their wrap on it), doing whatever they do. If they play in third person you see them from behind, in second person from in front (their view mode is sent by
 // the 'setView' event). It ends when you respawn, when they die, or after a few seconds, and what the death held back (the loadout, the waiting screen) comes
 // up then. The death replay (KILLCAM) is archived; this is what takes its place.
-const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, gun: null, gunKey: '', kick: 0, hidden: new Set(), hid: null, ui: null, pitch: 0, savedPos: null, savedQuat: null };
+const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, gun: null, gunKey: '', kick: 0, hidden: new Set(), hid: null, pitch: 0, savedPos: null, savedQuat: null };
 const KILLER_VIEW_MS = 7000;
 // The gun in somebody else's first-person hands: the weapon's own model (their skin if they wear one) at viewmodel size, with their wrap painted on it.
 function makeKillerViewGun(weaponId, skinId, wrapId) {
@@ -43525,14 +43525,6 @@ function _disposeViewGun(h) {
   const root = h.children[0];
   if (root && root._skinClones) for (const c of root._skinClones.values()) { try { c.dispose(); } catch (e) {} }
 }
-function killerViewUI() {
-  if (KILLER_VIEW.ui) return KILLER_VIEW.ui;
-  const ui = document.createElement('div');
-  ui.id = 'killer-view-ui'; ui.setAttribute('data-no-i18n', '');
-  ui.style.cssText = 'position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:9000;padding:8px 18px;background:rgba(10,12,18,0.72);border:1px solid #ff5a5a;border-radius:6px;color:#fff;font-family:"Courier New",monospace;font-size:14px;letter-spacing:2px;pointer-events:none;display:none;text-align:center;';
-  document.body.appendChild(ui);
-  return (KILLER_VIEW.ui = ui);
-}
 function _killerSnapshot(id) {
   const mesh = remoteMeshes[id];
   if (!mesh) return null;
@@ -43551,17 +43543,12 @@ function startKillerView(killerId, weaponId) {
   K.hidden = new Set();
   window.PVP_KILLER_VIEW = true;                                   // the ragdoll's falling-head camera gives way to this one
   for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // my own gun and its lights ride on the camera
-  const ui = killerViewUI();
-  const name = snap.p.name || 'an enemy', wname = weaponDisplayName(weaponId || snap.p.weaponId);
-  ui.textContent = '👁 WATCHING ' + String(name).toUpperCase() + (wname ? ' · ' + wname : '');
-  ui.style.display = 'block';
 }
 function stopKillerView() {
   const K = KILLER_VIEW;
   if (!K.active) return;
   K.active = false; window.PVP_KILLER_VIEW = false;
   _disposeViewGun(K.gun); K.gun = null; K.gunKey = '';
-  if (K.ui) K.ui.style.display = 'none';
   for (const c of K.hidden) c.visible = true;
   K.hidden = new Set();
   const m = remoteMeshes[K.id];
@@ -62284,19 +62271,15 @@ function feel2Css() {
     box-shadow: 0 0 10px rgba(255,60,40,.7), inset 0 0 8px rgba(255,60,40,.5); pointer-events: none; z-index: 80; }
   .hp-cracks { position: fixed; inset: 0; pointer-events: none; z-index: 79; opacity: 0; transition: opacity .6s; background-size: 100% 100%; background-repeat: no-repeat; mix-blend-mode: screen; }
   .hp-cracks.on { opacity: .72; }
-  .intro-card { position: fixed; left: 50%; top: 11%; width: min(620px, 92vw); transform: translateX(-50%); z-index: 81; pointer-events: none; text-align: center; color: #fff;
-    font-family: 'Courier New', monospace; padding: 14px 18px 16px; background: linear-gradient(90deg, transparent, rgba(8,10,16,.82) 14%, rgba(8,10,16,.82) 86%, transparent);
-    border-top: 1px solid rgba(255,255,255,.25); border-bottom: 1px solid rgba(255,255,255,.25); }
-  .intro-mode { font-size: 12px; letter-spacing: 6px; color: #ffcf66; }
-  .intro-map { font-size: clamp(26px, 6vw, 44px); font-weight: 900; letter-spacing: 6px; margin: 2px 0 8px; text-shadow: 0 0 24px rgba(255,255,255,.35); }
-  .intro-teams { display: flex; align-items: flex-start; justify-content: center; gap: 14px; font-size: 12px; letter-spacing: 1px; }
-  .intro-side { flex: 1; min-width: 0; line-height: 1.5; }
-  .intro-side b { display: block; font-size: 10px; letter-spacing: 4px; margin-bottom: 2px; }
-  .intro-side.me b, .intro-side.me { color: #6fc3ff; } .intro-side.them b, .intro-side.them { color: #ff7b7b; }
-  .intro-vs { font-size: 18px; font-weight: 900; color: #fff; align-self: center; letter-spacing: 2px; }
+  .intro-card { position: fixed; left: 50%; top: 62px; z-index: 81; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 24px)); padding: 12px 18px 14px; border: 1px solid var(--h-line); border-radius: var(--w-R); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
+  .intro-mode { color: var(--w-gold); font-weight: 700; } .intro-map { margin: 0 0 6px; font-size: clamp(24px, 5vw, 34px); line-height: 1.2; font-weight: 800; }
+  .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
+  .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
+  body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
+  body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
-  .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: 'Courier New', monospace; }
-  .ff-cap .a { font-size: 12px; letter-spacing: 8px; color: #ff6a6a; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; letter-spacing: 3px; text-shadow: 0 0 22px rgba(255,60,60,.8); }
+  .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
+  .ff-cap .a { font-size: 14px; font-weight: 700; color: #ff6a6a; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; text-shadow: 0 2px 14px #000; }
   .ff-vig { position: fixed; inset: 0; z-index: 119; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%); opacity: 0; }
   `;
   document.head.appendChild(s);
@@ -62425,7 +62408,7 @@ function showMatchIntroCard() {
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
-        : `<div class="intro-side me"><b>YOUR TEAM</b>${esc('YOU' + (mine.length ? ' · ' + list(mine) : ''))}</div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b>${esc(list(theirs))}</div>`;
+        : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>`;
       el.innerHTML = `<div class="intro-mode">${esc(mode)}</div><div class="intro-map">${esc(mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
       document.body.appendChild(el);
       const a = el.animate([{ opacity: 0, transform: 'translate(-50%,-24px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.82 }, { opacity: 0, transform: 'translate(-50%,-10px)' }], { duration: 3400, easing: 'ease-out' });
@@ -63234,7 +63217,7 @@ socket.on('init', data => {
 socket.on('connect_error', () => {
   const el = document.getElementById('err');
   el.style.display = 'block';
-  el.textContent = IS_LOCAL_DEV ? 'Cannot reach the game server. Start it, then open http://localhost:3001' : 'No connection. Trying again…';
+  el.textContent = I18N.t(IS_LOCAL_DEV ? 'Cannot reach the game server. Start it, then open http://localhost:3001' : 'No connection. Trying again…');
 });
 socket.on('connect', () => {
   const el = document.getElementById('err');
@@ -67966,10 +67949,10 @@ function ensureKillfeedStyles() {
   const st = document.createElement('style');
   st.id = 'killfeed-style';
   st.textContent = `
-    #killfeed{position:fixed;right:18px;top:92px;z-index:6200;display:flex;flex-direction:column;gap:7px;align-items:flex-end;pointer-events:none;font:700 12px/1.1 system-ui,-apple-system,Segoe UI,sans-serif;text-transform:uppercase;letter-spacing:0}
-    .kf-row{display:flex;align-items:center;gap:7px;min-height:32px;max-width:min(520px,calc(100vw - 32px));padding:6px 9px;background:rgba(10,12,16,.74);border:1px solid rgba(255,255,255,.15);box-shadow:0 8px 26px rgba(0,0,0,.35);backdrop-filter:blur(8px);color:#f4f7fb;transform:translateX(0);opacity:1;transition:opacity .45s ease,transform .45s ease}
-    .kf-row{border-radius:4px;border-left:3px solid #8294a8;flex-wrap:wrap;justify-content:flex-end}
-    .kf-row.mine{border-left-color:#ffd23f;border-color:rgba(255,210,63,.45);box-shadow:0 0 0 1px rgba(255,210,63,.16),0 8px 26px rgba(0,0,0,.35)}
+    #killfeed{position:fixed;right:18px;top:92px;z-index:6200;display:flex;flex-direction:column;gap:7px;align-items:flex-end;pointer-events:none;font:700 14px/1.1 var(--w-face)}
+    .kf-row{display:flex;align-items:center;gap:7px;min-height:32px;max-width:min(520px,calc(100vw - 32px));padding:6px 9px;background:var(--h-bg);border:1px solid var(--h-line);color:#f4f7fb;transform:translateX(0);opacity:1;transition:opacity .45s ease,transform .45s ease}
+    .kf-row{border-radius:8px;border-left:3px solid #8294a8;flex-wrap:wrap;justify-content:flex-end}
+    .kf-row.mine{border-left-color:#ffd23f;border-color:rgba(255,210,63,.45);}
     .kf-row.kf-laser{border-left-color:#ff688f;background:rgba(30,8,20,.9)}
     .kf-row.out{opacity:0;transform:translateX(22px)}
     .kf-row{animation:kfIn .18s ease-out;transition:opacity .5s,transform .5s}
@@ -67978,23 +67961,23 @@ function ensureKillfeedStyles() {
     .kf-action,.kf-wpn{color:#c7d0dc;font-weight:800;white-space:nowrap}
     .kf-icon{width:62px;height:26px;object-fit:contain;filter:brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 1px rgba(255,255,255,.75));opacity:1}
     .kf-head{width:21px;height:21px;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
-    .kf-tag{padding:3px 5px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-size:10px;font-weight:900;white-space:nowrap}
+    .kf-tag{padding:3px 5px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);border-radius:5px;color:#fff;font-size:13px;white-space:nowrap}
     .kf-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;height:22px;font-size:19px;color:#91ddff;position:relative}
     .kf-mark.noscope:before{content:'';width:14px;height:14px;border:2px solid currentColor;border-radius:50%;background:linear-gradient(currentColor,currentColor) center/2px 6px no-repeat,linear-gradient(currentColor,currentColor) center/6px 2px no-repeat}
     .kf-mark.noscope:after{content:'';position:absolute;width:23px;height:2px;background:#ff728f;transform:rotate(-45deg);box-shadow:0 0 0 1px #141820}
-    .kf-mark.turn{font-size:10px;border:1px dashed #91ddff;border-radius:50%}
+    .kf-mark.turn{flex-basis:30px;font-size:13px;border:1px dashed #91ddff;border-radius:50%}
     .kf-mark.combo{color:#e4acff}.kf-chain{color:#ffd23f;border-color:#bd983d;background:rgba(255,210,63,.1)}
     .kf-logo{width:40px;height:40px;flex:0 0 40px;object-fit:contain;filter:drop-shadow(0 1px 2px #000);animation:kfLogo .45s ease-out both}
     @keyframes kfLogo{0%{transform:scale(.35) rotate(-20deg)}65%{transform:scale(1.12) rotate(7deg)}100%{transform:none}}
     @media(prefers-reduced-motion:reduce){.kf-row,.kf-logo{animation:none}}
     @media(max-width:700px){.kf-row{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 16px)}.kf-logo{width:34px;height:34px;flex-basis:34px}.kf-mark{flex-basis:18px;height:18px}}
-    @media (max-width:700px){#killfeed{right:8px;top:76px}.kf-row{gap:5px;padding:5px 7px}.kf-name{max-width:86px}.kf-icon{width:48px;height:22px}.kf-tag{font-size:9px;padding:2px 4px}}
+    @media (max-width:700px){#killfeed{right:8px;top:76px}.kf-row{gap:5px;padding:5px 7px}.kf-name{max-width:86px}.kf-icon{width:48px;height:22px}}
     /* On a phone the weapon icons and ammo live down the top-right, so the feed goes on the left, under the Loadout button. */
     body.touch-ui #killfeed{left:max(8px,env(safe-area-inset-left));right:auto;top:96px;align-items:flex-start;gap:4px;transform:scale(.88);transform-origin:0 0}
     body.touch-ui .kf-row{justify-content:flex-start;gap:5px;padding:4px 7px;min-height:28px;max-width:min(330px,calc(100vw - 60px))}
     body.touch-ui .kf-name{max-width:84px}
     body.touch-ui .kf-icon{width:46px;height:20px}
-    @media (orientation:landscape){body.touch-ui #killfeed{top:54px}}
+    @media (orientation:landscape){body.touch-ui #killfeed{top:56px}}
   `;
   document.head.appendChild(st);
 }
@@ -68108,12 +68091,10 @@ function pushKillfeed(targetId, killerId) {
     .pol-mk[data-ace] .pol-mk-mark { clip-path:polygon(0 16%,26% 34%,50% 0,74% 34%,100% 16%,86% 80%,50% 100%,14% 80%); }
     .pol-mk-caption { box-sizing:border-box;display:grid;align-content:center;width:100%;min-height:58px;padding:5px 26px 8px;margin-top:2px;border-block:1px solid var(--c);background:linear-gradient(90deg,transparent,#111720 18% 82%,transparent); }
     .pol-mk b { font-size:25px;line-height:1.12;font-weight:900;text-shadow:0 2px 3px #000;overflow-wrap:anywhere; }
-    .pol-mk small { color:#f0f1f5;font-size:11px;line-height:1.2;margin-top:3px; }
+    .pol-mk small { color:#f0f1f5;font-size:14px;line-height:1.2;margin-top:3px; }
     @keyframes polMk { 0% { opacity:0;transform:translate(-50%,7px) scale(.94); } 9%,78% { opacity:1;transform:translateX(-50%); } 100% { opacity:0;transform:translate(-50%,-9px); } }
-    .pol-recap { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); z-index: 9400; pointer-events: none; text-align: center; font-family: 'Courier New', monospace; min-width: 260px; max-width: 90vw; padding: 10px 18px; background: rgba(12,6,8,0.78); border: 1px solid #7a2a2a; border-left: 4px solid #ff5a5a; border-radius: 4px; animation: polRecap 4.6s ease-out forwards; }
-    .pol-recap small { display: block; font-size: 13px; letter-spacing: 1px; color: #ff9a9a; }
-    .pol-recap b { display: block; font-size: 17px; letter-spacing: 2px; color: #fff; margin: 3px 0; }
-    .pol-recap span { display: block; font-size: 13px; letter-spacing: 0; color: #ffd0c8; }
+    .pol-recap { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); z-index: 9400; pointer-events: none; text-align: center; font: var(--w-font); min-width: 220px; max-width: 90vw; box-sizing: border-box; padding: 10px 18px; background: var(--h-bg); border: 1px solid var(--h-line); border-left: 4px solid var(--w-bad); border-radius: var(--w-r); animation: polRecap 4.6s ease-out forwards; }
+    .pol-recap small, .pol-recap span { display: block; color: var(--w-dim); font-size: 14px; } .pol-recap b { display: block; color: #fff; font-size: 18px; }
     @keyframes polRecap { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); } 8% { opacity: 1; transform: translateX(-50%); } 88% { opacity: 1; } 100% { opacity: 0; } }
     #countdown-number.cd-go { color: #7dff9a; text-shadow: 0 0 70px #7dff9a, 2px 2px 0 #000; animation: cdGo 0.7s ease-out forwards; }
     @keyframes cdGo { 0% { transform: scale(0.5); opacity: 0; } 25% { transform: scale(1.3); opacity: 1; } 55% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
@@ -74708,7 +74689,7 @@ async function refreshOnlineCount() {
   if (!el) return;
   try {
     const { online } = await (await fetch(SERVER.base + '/status')).json();
-    el.textContent = online > 1 ? `🟢 ${online} players online` : `🟢 You're the first one here — bots fill every match`;
+    el.textContent = online > 1 ? `${online} players online` : 'You are the first one here. Bots fill every match.';
   } catch (e) { el.textContent = ''; }
 }
 function stopOnlineCount() { clearInterval(_onlineTimer); _onlineTimer = null; }
@@ -75294,16 +75275,12 @@ function showFloatingSettingsButton(show) {
   if (!btn) {
     btn = document.createElement('button');
     btn.id = 'floating-settings-btn';
-    btn.textContent = '⚙ SETTINGS';
-    btn.style.cssText = 'position:fixed;top:58px;left:14px;z-index:90;'
-      + 'padding:9px 18px;background:rgba(10,24,22,0.88);color:#88ffcc;border:2px solid #44cc99;'
-      + 'border-radius:6px;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:2px;'
-      + 'cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,0.5);';
+    btn.className = 'hud-btn'; btn.innerHTML = PVP_ICON('settings') + '<span>SETTINGS</span>'; btn.setAttribute('aria-label', 'Settings');
     btn.addEventListener('click', openSettingsHub);
     btn.addEventListener('touchstart', e => { e.preventDefault(); openSettingsHub(); }, { passive: false });
     document.body.appendChild(btn);
   }
-  btn.style.display = show ? 'block' : 'none';
+  btn.style.display = show ? 'flex' : 'none';
 }
 
 // ── 🛋️ Lobby interactions: duel-slot pads + proximity F-to-challenge ─────────
@@ -75736,69 +75713,9 @@ async function openSkinCase(caseId = 'gen1_basic') {
 }
 async function openSkinCaseGen1() { return openSkinCase('gen1_basic'); }
 
-function showSkinCaseOpening(skinId, duplicate, caseId = 'gen1_basic') {
-  if (window.PVP_LOBBY_CASE) {
-    if (inLobby) PVP_LOBBY_CASE.show(skinId, duplicate, caseId);
-    else pushFeedLine('Skin unlocked: ' + skinDefById(skinId).name, '', '#88ccff', false);
-    return;
-  }
-  const c = skinCaseDef(caseId);
-  const accent = c.accent || '#88ccff';
-  const skin = skinDefById(skinId);
-  // A skin with an entrance is worth seeing immediately, so the reveal offers
-  // to put it on. Only for a new pull, and only for one we know how to equip.
-  const canEquip = !duplicate && !!(skin.weapon || skin.melee || skin.support);
-  const pool = c.defs().length ? c.defs() : [skin];
-  const roll = [...pool].sort(() => Math.random() - 0.5).slice(0, 9);
-  while (roll.length < 9) roll.push(pool[roll.length % pool.length]);      // a case with only a few skins left still spins a full reel
-  roll.push(skin);
-  const old = document.getElementById('skin-case-opening');
-  if (old) old.remove();
-  const el = document.createElement('div');
-  el.id = 'skin-case-opening';
-  el.style.cssText = 'position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;font-family:"Courier New",monospace;color:#fff;';
-  el.innerHTML = `
-    <div style="width:min(720px,92vw);background:#100f16;border:2px solid ${accent};border-radius:8px;padding:22px;box-shadow:0 0 40px ${accent}55;text-align:center;overflow:hidden;">
-      <div style="font-size:13px;letter-spacing:4px;color:${accent};margin-bottom:12px;">📦 ${c.shortName} CASE</div>
-      <div id="case-reel" style="display:flex;gap:8px;transform:translateX(0);transition:transform 2.4s cubic-bezier(.12,.8,.08,1);margin:18px 0 20px;">
-        ${roll.map(s => `<div style="flex:0 0 150px;height:92px;background:#171923;border:1px solid ${s.id===skin.id?'#ffdd66':'#444'};border-radius:6px;padding:10px;display:flex;flex-direction:column;justify-content:center;">
-          <div style="font-size:10px;color:${rarityCss(s.rarity)};letter-spacing:1px;">${(s.rarity || 'basic').toUpperCase()}</div>
-          <div style="font-size:13px;color:${s.id===skin.id?'#ffdd66':'#ddd'};font-weight:bold;">${s.name}</div>
-        </div>`).join('')}
-      </div>
-      <div id="case-result" style="opacity:0;transform:scale(.9);transition:all .45s ease;">
-        <div style="font-size:28px;color:${skin.rarity === 'epic' || skin.rarity === 'mythic' ? rarityCss(skin.rarity) : '#ffdd66'};font-weight:bold;margin-bottom:2px;${skin.rarity === 'epic' || skin.rarity === 'mythic' ? 'text-shadow:0 0 18px ' + rarityCss(skin.rarity) + '99;' : ''}">${skin.name}</div>
-        <div style="font-size:11px;letter-spacing:3px;color:${rarityCss(skin.rarity)};margin-bottom:6px;">${(skin.rarity || 'basic').toUpperCase()}</div>
-        <div style="font-size:12px;color:#9ab;line-height:1.5;">${skin.blurb || ''}</div>
-        ${duplicate ? '<div style="font-size:11px;color:#ff9966;margin-top:8px;">Duplicate. Emotionally devastating, mechanically harmless.</div>' : '<div style="font-size:11px;color:#88ff99;margin-top:8px;">NEW SKIN UNLOCKED</div>'}
-      </div>
-      <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;">
-        ${canEquip ? `<button id="case-equip" style="padding:8px 22px;background:#241a34;color:${accent};border:1px solid ${accent};border-radius:4px;font-family:inherit;letter-spacing:2px;cursor:pointer;">EQUIP</button>` : ''}
-        <button id="case-close" style="padding:8px 22px;background:#182438;color:#88ccff;border:1px solid #66aaff;border-radius:4px;font-family:inherit;letter-spacing:2px;cursor:pointer;">OK</button>
-      </div>
-    </div>`;
-  document.body.appendChild(el);
-  playSoundEvent('ammo_refill', { volume: 0.7, minGap: 0 });
-  setTimeout(() => {
-    const reel = document.getElementById('case-reel');
-    if (reel) reel.style.transform = 'translateX(-' + Math.max(0, (roll.length - 3) * 158) + 'px)';
-  }, 80);
-  setTimeout(() => {
-    const result = document.getElementById('case-result');
-    if (result) { result.style.opacity = '1'; result.style.transform = 'scale(1)'; }
-    playSoundEvent(skin.rarity === 'lame' ? 'hitmarker' : 'kill', { volume: 0.9, minGap: 0 });
-  }, 2550);
-  el.querySelector('#case-close').addEventListener('click', () => { el.remove(); openWeaponSkinsPanel(); });
-  const equipBtn = el.querySelector('#case-equip');
-  if (equipBtn) equipBtn.addEventListener('click', () => {
-    try {
-      if (skin.weapon) setModelSkin(skin.weapon, skin.id);
-      else if (skin.melee) setMeleeModelSkin(skin.melee, skin.id);
-      else if (skin.support) setSupportModelSkin(skin.support, skin.id);
-    } catch (e) { console.warn('[case equip]', e); }
-    el.remove();
-    openWeaponSkinsPanel();
-  });
+function showSkinCaseOpening(skinId, duplicate, caseId = 'gen1_basic') {        // the case in The Nexus opens (lobby-case.js); anywhere else a line says what was in it
+  if (inLobby) PVP_LOBBY_CASE.show(skinId, duplicate, caseId);
+  else pushFeedLine('Skin unlocked: ' + skinDefById(skinId).name, '', '#88ccff', false);
 }
 
 // Level, XP and win streak as the server reports them (login and every match award).
@@ -76245,71 +76162,6 @@ function enterAdminMapBuildMode(mapId) {
   releasePointer();
 }
 
-function renderAdminMapBuilder() {
-  if (!currentUser?.isAdmin) return;
-  let panel = document.getElementById('admin-map-builder');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'admin-map-builder';
-    panel.style.cssText = 'position:fixed;left:18px;top:76px;width:340px;max-height:calc(100vh - 100px);overflow:auto;z-index:9800;'
-      + 'background:rgba(5,8,10,0.96);border:2px solid #ff4444;border-radius:8px;padding:12px;'
-      + 'font-family:"Courier New",monospace;color:#fff;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,0.55);';
-    document.body.appendChild(panel);
-  }
-  const doc = adminMapBuilderDoc || defaultAdminMapDoc();
-  adminMapBuilderDoc = doc;
-  panel.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-      <b style="color:#ff7777;letter-spacing:2px;">ADMIN MAP BUILDER</b>
-      <button data-amb="close" style="background:#211;color:#ffaaa0;border:1px solid #833;padding:4px 8px;cursor:pointer;">X</button>
-    </div>
-    <input id="amb-name" value="${escapeHTML(doc.name)}" style="width:100%;box-sizing:border-box;margin-bottom:6px;background:#111;color:#fff;border:1px solid #555;padding:7px;font-family:inherit;">
-    <div style="display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:8px;">
-      <select id="amb-base" style="background:#111;color:#fff;border:1px solid #555;padding:7px;font-family:inherit;">${adminBuilderMapOptions()}</select>
-      <button data-amb="loadBase" style="padding:7px 10px;background:#142842;color:#aacfff;border:1px solid #66aaff;cursor:pointer;font-family:inherit;">LOAD</button>
-    </div>
-    <select id="amb-shape" style="width:100%;box-sizing:border-box;margin-bottom:6px;background:#111;color:#fff;border:1px solid #555;padding:7px;font-family:inherit;">
-      <option value="box">BLOCK / WALL</option>
-      <option value="sphere">SPHERE / BOULDER</option>
-      <option value="cylinder">CYLINDER / PILLAR</option>
-    </select>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px;">
-      <label>W<input id="amb-w" type="number" step="0.5" value="4" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>H<input id="amb-h" type="number" step="0.5" value="2" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>D<input id="amb-d" type="number" step="0.5" value="4" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;align-items:end;">
-      <label>ROT<input id="amb-rot" type="number" step="15" value="0" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>ALPHA<input id="amb-opacity" type="number" step="0.1" min="0.1" max="1" value="1" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>COLOR<input id="amb-color" type="color" value="#888888" style="width:100%;height:31px;background:#111;border:1px solid #555;"></label>
-    </div>
-    <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input id="amb-collide" type="checkbox" checked> COLLIDER</label>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-      <button data-amb="place" style="padding:8px;background:#3a1a1a;color:#fff;border:1px solid #ff4444;cursor:pointer;font-family:inherit;">PLACE IN FRONT</button>
-      <button data-amb="undo" style="padding:8px;background:#221;color:#ffdd88;border:1px solid #aa8844;cursor:pointer;font-family:inherit;">UNDO</button>
-      <button data-amb="save" style="padding:8px;background:#163216;color:#aaffaa;border:1px solid #55aa55;cursor:pointer;font-family:inherit;">SAVE MAP</button>
-      <button data-amb="test" style="padding:8px;background:#142842;color:#aacfff;border:1px solid #66aaff;cursor:pointer;font-family:inherit;">PLAY / TEST</button>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-      <button data-amb="newMap" style="padding:8px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">NEW EMPTY</button>
-      <button data-amb="duplicate" style="padding:8px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">DUPLICATE</button>
-    </div>
-    <details style="border-top:1px solid #333;padding-top:7px;">
-      <summary style="cursor:pointer;color:#aaa;">advanced sharing</summary>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0;">
-        <button data-amb="export" style="padding:7px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">COPY MAP DATA</button>
-        <button data-amb="import" style="padding:7px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">IMPORT DATA</button>
-      </div>
-      <textarea id="amb-json" spellcheck="false" style="width:100%;height:90px;box-sizing:border-box;background:#080808;color:#cfe;border:1px solid #444;padding:7px;font-family:inherit;">${escapeHTML(JSON.stringify(doc, null, 2))}</textarea>
-    </details>
-    <div style="margin-top:7px;color:#aaa;font-size:11px;">${doc.boxes.length} placed shapes · editing ${escapeHTML(doc.baseMap === 'empty' ? 'empty map' : mapCardLabel(doc.baseMap))} · P place · O undo</div>
-  `;
-  panel.style.display = 'block';
-  const baseSel = panel.querySelector('#amb-base');
-  if (baseSel) baseSel.value = doc.baseMap || 'empty';
-  panel.querySelectorAll('button[data-amb]').forEach(btn => btn.addEventListener('click', () => adminMapBuilderAction(btn.dataset.amb)));
-  adminMapBuilderOpen = true;
-}
 
 function openAdminMapBuilder() {
   if (!currentUser?.isAdmin) return;
@@ -76420,79 +76272,6 @@ function toggleAdminPanel() {
   if (adminPanelOpen) { closeAdminPanel(); return; }
   openAdminPanel();
 }
-function openAdminPanel() {
-  let panel = document.getElementById('admin-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'admin-panel';
-    panel.style.cssText = 'position:fixed;top:80px;right:20px;width:300px;max-height:calc(100vh - 100px);overflow-y:auto;z-index:9700;'
-      + 'background:rgba(15,0,0,0.94);border:2px solid #ff4444;border-radius:8px;padding:14px;'
-      + 'font-family:"Courier New",monospace;color:#fff;font-size:12px;'
-      + 'box-shadow:0 6px 20px rgba(255,0,0,0.4);';
-    document.body.appendChild(panel);
-  }
-  panel.innerHTML = `
-    <div style="font-size:13px;letter-spacing:3px;color:#ff4444;margin-bottom:10px;text-align:center;font-weight:bold;">⚡ ADMIN PANEL</div>
-    <div style="font-size:10px;color:#888;margin-bottom:8px;text-align:center;">[F2] panel · V chat: ;help</div>
-    <div style="border-bottom:1px solid #444;margin:6px 0;"></div>
-    <div style="font-size:10px;color:#888;letter-spacing:2px;margin-bottom:6px;">TOGGLE CHEATS</div>
-    ${[
-      ['fly',          '🪂 Fly mode',           ';fly'],
-      ['godMode',      '🛡️ God mode',           ';god'],
-      ['infiniteAmmo', '♾️ Infinite ammo',      ';ammo'],
-      ['unlimitedTime','Unlimited time',       ';untime'],
-      ['killAura',     '☠️ Kill aura (8m)',     ';aura'],
-      ['aimbot',       '🎯 Aimbot',             ';aimbot'],
-      ['speed',        '⚡ Speed boost',        ';speed'],
-      ['freezeBots',   '🧊 Freeze all bots',    ';freeze'],
-      ['explosive',    '💥 Explosive bullets',  ';explosive'],
-      ['octoMode',     '🐙 Octo mode (all guns)', ';octo'],
-    ].map(([key, label, command]) =>
-      `<label style="display:flex;align-items:center;gap:8px;padding:5px;cursor:pointer;background:rgba(50,20,20,0.5);border-radius:4px;margin-bottom:3px;">
-        <input type="checkbox" data-cheat="${key}" ${adminCheats[key] ? 'checked' : ''} style="cursor:pointer;">
-        <span style="flex:1;">${label}</span>
-        <span style="color:#888;font-size:10px;">${command}</span>
-      </label>`
-    ).join('')}
-    <div style="border-bottom:1px solid #444;margin:10px 0 6px;"></div>
-    <div style="font-size:10px;color:#888;letter-spacing:2px;margin-bottom:6px;">HOW STRONG (drag)</div>
-    ${[
-      ['flyUp',      '🪂 Fly up / down speed', 1, 100, 1],
-      ['flyForward', '✈️ Fly forward speed',   0.5, 30, 0.5],
-      ['speed',      '⚡ Speed boost',          1, 30, 0.5],
-      ['hp',         '❤️ Health',               0, 10000, 50],
-      ['ring',       '🎯 Aimbot ring size',     5, 60, 1],
-    ].map(([key, label, lo, hi, step]) =>
-      `<div style="padding:5px;background:rgba(50,20,20,0.5);border-radius:4px;margin-bottom:3px;">
-        <div style="display:flex;justify-content:space-between;"><span>${label}</span><span id="adm-val-${key}" style="color:#ffcc66;">${adminSettingText(key)}</span></div>
-        <input type="range" data-setting="${key}" min="${lo}" max="${hi}" step="${step}" value="${adminSettings[key]}" style="width:100%;cursor:pointer;">
-      </div>`
-    ).join('')}
-    <div style="border-bottom:1px solid #444;margin:10px 0 6px;"></div>
-    <div style="font-size:10px;color:#888;letter-spacing:2px;margin-bottom:6px;">INSTANT ACTIONS</div>
-    <button data-action="nuke"     style="width:100%;padding:8px;margin-bottom:4px;background:#661111;color:#fff;border:1px solid #ff4444;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">💀 NUKE EVERYBODY</button>
-    <button data-action="heli"     style="width:100%;padding:8px;margin-bottom:4px;background:#2f3d1f;color:#ffcc66;border:1px solid #ffcc66;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🚁 CALL HELICOPTER</button>
-    <button data-action="heal"     style="width:100%;padding:8px;margin-bottom:4px;background:#116611;color:#fff;border:1px solid #44ff44;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">❤️ FULL HEAL</button>
-    <button data-action="ammo"     style="width:100%;padding:8px;margin-bottom:4px;background:#222288;color:#fff;border:1px solid #88aaff;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">📦 REFILL AMMO</button>
-    <button data-action="endRound" style="width:100%;padding:8px;margin-bottom:4px;background:#444411;color:#ffcc44;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🏁 INSTANT WIN ROUND</button>
-    <button data-action="wrapQueue" style="width:100%;padding:8px;margin-bottom:4px;background:#102030;color:#9fd8ff;border:1px solid #4a8ac0;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">📥 Wrap &amp; idea queue</button>
-    <button data-action="pixelizer" style="width:100%;padding:8px;margin-bottom:4px;background:#2a1030;color:#ff99dd;border:1px solid #ff66cc;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🎨 SKIN PIXELIZER</button>
-    <button data-action="mapBuilder" style="width:100%;padding:8px;background:#1f1018;color:#ff99bb;border:1px solid #ff6688;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🧱 MAP LOADER / BUILDER</button>
-  `;
-  panel.style.display = 'block';
-  // Bind checkboxes
-  panel.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-    cb.addEventListener('change', () => { setAdminCheat(cb.dataset.cheat, cb.checked, 'panel'); });
-  });
-  // Bind action buttons
-  panel.querySelectorAll('button[data-action]').forEach(btn => {
-    btn.addEventListener('click', () => adminAction(btn.dataset.action));
-  });
-  panel.querySelectorAll('input[data-setting]').forEach(r => {
-    r.addEventListener('input', () => setAdminSetting(r.dataset.setting, parseFloat(r.value)));
-  });
-  adminPanelOpen = true;
-}
 function closeAdminPanel() {
   const panel = document.getElementById('admin-panel');
   if (panel) panel.style.display = 'none';
@@ -76566,8 +76345,6 @@ function setAdminSetting(key, val) {
   adminSettings[key] = Math.max(lim[0], Math.min(lim[1], val));
   saveAdminSettings();
   if (key === 'hp') adminApplyHealth();
-  const out = document.getElementById('adm-val-' + key);
-  if (out) out.textContent = adminSettingText(key);
   return true;
 }
 function adminApplyHealth() {                                                  // the health slider: you have exactly that much now (0 puts it back to the mode's own)
@@ -77159,10 +76936,9 @@ function enterTouchEdit() {
   let bar = document.getElementById('tc-edit-bar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'tc-edit-bar'; document.body.appendChild(bar); }
   bar.style.display = 'flex';
-  bar.innerHTML = `<span class="tc-edit-hint">✋ DRAG A BUTTON TO MOVE IT</span>
-    <label style="display:flex;align-items:center;gap:6px;">SIZE <input id="tc-edit-size" type="range" min="0.7" max="1.5" step="0.05" value="${_touchNum(GAMEPLAY_SETTINGS.touchScale, 0.7, 1.5)}"></label>
-    <button id="tc-edit-reset" type="button">RESET</button>
-    <button id="tc-edit-done" type="button">DONE</button>`;
+  bar.innerHTML = `<b class="tc-edit-hint">DRAG A BUTTON TO MOVE IT</b>
+    <label>SIZE <input id="tc-edit-size" type="range" min="0.7" max="1.5" step="0.05" value="${_touchNum(GAMEPLAY_SETTINGS.touchScale, 0.7, 1.5)}"></label>
+    <button id="tc-edit-reset" class="btn" type="button">RESET</button><button id="tc-edit-done" class="btn main" type="button">DONE</button>`;
   document.getElementById('tc-edit-size').addEventListener('input', e => {
     GAMEPLAY_SETTINGS.touchScale = parseFloat(e.target.value);
     saveGameplaySettings(); applyTouchScale(); applyTouchLayout();
