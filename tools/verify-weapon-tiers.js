@@ -7,7 +7,7 @@ const catalog=require('../public/shop-catalog.js');
   const browser=await chromium.launch({headless:true});
   try {
     const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(url);await page.waitForFunction(()=>typeof decorateWeaponTier==='function');
+    await require('./open-game')(page);await page.waitForFunction(()=>typeof decorateWeaponTier==='function');
     const client=await page.evaluate(()=>({costs:WEAPON_COSTS,items:[...WEAPONS,...MELEE_ITEMS,...SUPPORT_ITEMS].map(w=>({id:w.id,tier:PVP_SHOP_CATALOG.category(w.id,w),archived:!!w.archived,admin:!!w.adminItem,mode:!!(w.modeOnly||w.ddayOnly)}))}));
     assert.deepEqual(client.costs,server.costs,'Client/server prices drifted');
     const counts={normal:0,prime:0,exclusive:0,p2w:0};

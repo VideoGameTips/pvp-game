@@ -48,7 +48,7 @@ async function browserChecks() {
       const page=await browser.newPage({viewport:{width,height:800},hasTouch:width<500});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(url);
+      await require('./open-game')(page);
       const result=await page.evaluate(()=>{
         const check=(value,message)=>{if(!value)throw Error(message);};
         const i=findWeaponIdx('asmg9'),w=WEAPONS[i],m=weaponModels[i];

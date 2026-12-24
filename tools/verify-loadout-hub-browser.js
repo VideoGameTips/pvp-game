@@ -9,7 +9,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const context = await browser.newContext({viewport:size,hasTouch:true,isMobile:size.width<1000});
       const page = await context.newPage();
       page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/',{waitUntil:'load'});
+      await require('./open-game')(page);
       await page.waitForFunction(()=>typeof showLoadoutScreen==='function' && window.PVP_LOADOUT_HUB && window.PVP_PLAYER_RECORD);
       await page.evaluate(()=>{
         currentUser={username:'LoadoutUITest',isAdmin:false,purchased:['vector','p90','grenade_launcher','srx'],unlocks:[],skinInventory:[],bestStreak:7};

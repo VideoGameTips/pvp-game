@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const page = await browser.newPage({ viewport });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'load' });
+      await require('./open-game')(page);
       await page.waitForFunction(() => typeof SKIN_FX !== 'undefined');
       const result = await page.evaluate(() => {
         const check = (value, message) => { if (!value) throw Error(message); };

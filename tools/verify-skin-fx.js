@@ -39,27 +39,10 @@ const ctx = { currentTime: 0, sampleRate: 8000,
   createBufferSource: node, createDynamicsCompressor: node,
   createBuffer: (c, len) => ({ getChannelData: () => new Float32Array(len) }) };
 
-let code = 'let _wpnPitch = 1;\n';
-code += fs.readFileSync(path.join(__dirname, '../public/sound-recipes.js'), 'utf8') + '\n';
-code += 'const _bitTexs = {};\n';
-for (const n of ['_bitTex', '_makeObjectProp', '_fxS', '_fxR']) {
-  const b = fn(n); if (!b) { console.log('MISSING function ' + n); process.exit(1); } code += b + '\n';
-}
-code += src.match(/^const K = [\s\S]*?\}, o\);/m)[0] + '\n';
-code += src.match(/^const RP = .*$/m)[0] + '\n';
-code += 'const RELOAD_PROPS = {}; ' + table('RELOAD_PROPS');
-code += 'const RELOAD_KEYS = {}; ' + table('RELOAD_KEYS');
-code += cblock('_RK') + '\n';
-code += src.match(/^const _emoReload = [\s\S]*?'ding'\);/m)[0] + '\n';
-code += src.match(/^const framedInspect = [\s\S]*?\n\}\];/m)[0] + '\n';
-code += 'const SKIN_FX = {}; ' + table('SKIN_FX');
-const ms = src.match(/^const MODEL_SKINS = \[[\s\S]*?\n\];/m)[0];
-code += 'return { SHOT_RECIPES, BLASTS, OBJECT_SFX, sketchSound, drawLayers, shotRecipe, _makeObjectProp, PROP_SFX, SKIN_FX };';
-const _rGeoCache = {};
-const api = new Function('THREE', '_rGeo', code)(THREE, (k, f) => _rGeoCache[k] || (_rGeoCache[k] = f()));
+const api = require('./booted-game')()('({ SHOT_RECIPES, BLASTS, OBJECT_SFX, sketchSound, drawLayers, shotRecipe, _makeObjectProp, PROP_SFX, SKIN_FX, MODEL_SKINS })');
 
 const problems = [];
-const skinIds = [...ms.matchAll(/\{ id: '(\w+)', weapon:/g)].map(m => m[1]);
+const skinIds = api.MODEL_SKINS.map(s => s.id);
 const cases = name => [...(fn(name) || '').matchAll(/case '(\w+)'/g)].map(m => m[1]);
 const shotKinds = new Set(Object.keys(api.SHOT_RECIPES));
 const sfxNames = new Set(Object.keys(api.OBJECT_SFX));

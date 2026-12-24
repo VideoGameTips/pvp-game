@@ -34,7 +34,7 @@ const selectedIds = page => page.evaluate(() => {
       const button = name => page.getByRole('button', {name, exact: true});
       const primary = id => page.locator('#loadout-primary-list [data-item-id="' + id + '"]');
       const panel = page.locator('#best-loadouts-panel');
-      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await require('./open-game')(page);
       await openLoadout(page);
       const first = await selectedIds(page);
       const alt = first[0] === 'sg8' ? 'ak20' : 'sg8';

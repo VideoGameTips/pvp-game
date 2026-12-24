@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const page = await browser.newPage({viewport:{width,height:820},hasTouch:width<500});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => typeof updateItemInspect==='function' && !!MELEE_MODEL_SKINS_BY_BASE.scythe);
       await require('./old-skins.js')(page);
       const result=await page.evaluate(width=>{

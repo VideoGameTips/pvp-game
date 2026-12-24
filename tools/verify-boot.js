@@ -120,7 +120,7 @@ try {
   for (const f of PAGE.after) if (!NOT_HERE.has(f) && !IS_MAPS.test(f)) run('public/' + f);
   vm.runInThisContext('[...Object.values(MAP_LIST), ...Object.values(MODE_MAPS)].flatMap(m => m.files)').forEach(fetched);                          // every map, as if somebody had been to all of them
   vm.runInThisContext('globalThis.LIVE_SECRETS = Object.keys(SECRET_INSPECTS)');
-  for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
+  if (!process.argv.includes('--only-living')) for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
   vm.runInThisContext('PACKS.oldMaps').forEach(fetched);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
 } catch (e) {

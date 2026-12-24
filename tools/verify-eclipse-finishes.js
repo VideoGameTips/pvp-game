@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const page = await browser.newPage({ viewport: { width, height: 820 }, hasTouch: width < 500 });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => typeof buildGunSkinViewModel === 'function' && typeof openItemSkins === 'function');
       await require('./old-skins.js')(page);
       const skins = [['ak20', 'ak20_crimson_eclipse'], ['srx', 'srx_frostfall_sovereign'],

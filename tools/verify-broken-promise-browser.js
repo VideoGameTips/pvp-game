@@ -12,7 +12,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('console', message => {
         if (/shader error|\[model skin\]/i.test(message.text())) errors.push(message.text());
       });
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => {
         try { return !!SKIN_FX.revolver_broken_promise; } catch { return false; }
       }, null, { timeout: 15000 });

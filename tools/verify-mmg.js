@@ -54,7 +54,7 @@ async function verifyBrowser() {
       const page = await browser.newPage({viewport:{width,height:800}, hasTouch:width<500});
       const errors = [];
       page.on('pageerror', err => errors.push(err.message));
-      await page.goto(url.href);
+      await require('./open-game')(page);
       await page.evaluate(() => {
         currentUser = {username:'MMG test', purchased:['mmg']};
         document.getElementById('overlay').style.display = 'none';

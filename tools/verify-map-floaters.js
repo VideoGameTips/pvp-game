@@ -35,7 +35,7 @@ const BASELINE = {
   const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'domcontentloaded' });
+  await require('./open-game')(page);
   await page.waitForFunction(() => typeof MAP_GROUPS !== 'undefined' && typeof MAP_IDS !== 'undefined',
                              null, { timeout: 90000 });
   const wanted = process.argv.slice(2);

@@ -12,15 +12,16 @@ const ROOT = path.join(__dirname, '..'), LIMIT = 150_000;                       
 const option = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? '' : process.argv[i + 1] || ''; };
 const only = option('only').split(',').filter(Boolean), jobs = Number(option('jobs')) || 3;
 
-// verify-boot is many checks in one file: every switch it knows is a run of its own. Left out is the one that writes a file.
+// verify-boot is many checks in one file: every switch it knows is a run of its own. Left out: one that writes a file, one that only leaves the archive out.
+const NOT_CHECKS = ['--dump-stats', '--only-living'];
 const SWITCHES = [...new Set([...fs.readFileSync(path.join(__dirname, 'verify-boot.js'), 'utf8').matchAll(/includes\('(--[a-z0-9-]+)'\)/g)].map(m => m[1]))];
-const BOOT = [[], ...SWITCHES.filter(s => s !== '--dump-stats').map(s => [s])];
+const BOOT = [[], ...SWITCHES.filter(s => !NOT_CHECKS.includes(s)).map(s => [s])];
 const SLOW = ['sheet-characters', 'arsenal-remodels', 'art-wraps', 'loadout-hub'];         // these first, so that nobody waits for one of them at the end
 
 const files = fs.readdirSync(__dirname).filter(f => /^verify-.*\.js$/.test(f)).sort();
 const text = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const checks = files.flatMap(file => (file === 'verify-boot.js' ? BOOT : [[]]).map(args => ({ file, args, name: [file.slice(7, -3), ...args].join(' '), browser: /playwright/i.test(text(file)) })))
-  .filter(c => !only.length || only.some(word => c.name.includes(word)));
+  .filter((c, _, all) => !only.length || only.some(word => all.some(o => o.name === word) ? c.name === word : c.name.includes(word)));      // a whole name is that one only
 
 const freePort = () => new Promise((done, fail) => { const s = net.createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 const wait = ms => new Promise(done => setTimeout(done, ms));

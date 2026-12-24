@@ -9,7 +9,7 @@ const { IDS } = require('../prestige-wraps');
       const page = await browser.newPage({ viewport: { width, height: 820 }, hasTouch: width < 500, reducedMotion: 'reduce' });
       const errors = [];
       page.on('pageerror', err => errors.push(err.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => !!WEAPON_SKINS_BY_ID.prestige_worldbreaker);
       await page.evaluate(ids => {
         const check = (ok, msg) => { if (!ok) throw new Error(msg); };

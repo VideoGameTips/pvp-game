@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const page=await browser.newPage({viewport:{width,height:840}}), errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('console',e=>{if(/shader error|\[model skin\]/i.test(e.text()))errors.push(e.text());});
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(()=>typeof MILITECH_GUN_SKINS!=='undefined' && typeof SKIN_FX!=='undefined');
       await page.evaluate(()=>{
         const ok=(test,msg)=>{if(!test)throw Error(msg);};

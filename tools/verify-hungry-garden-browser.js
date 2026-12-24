@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     for (const width of [1280,390]) {
       const page=await browser.newPage({viewport:{width,height:810}}), errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(()=>typeof SKIN_FX!=='undefined'&&window.PVP_HUNGRY_GARDEN);
       await require('./old-skins.js')(page);
       await page.evaluate(()=>{

@@ -75,7 +75,7 @@ function event(s,name){
 
     browser=await chromium.launch({headless:true});
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(url);
+    await require('./open-game')(page);
     await page.waitForFunction(()=>typeof needPack==='function'&&myId);await page.evaluate(()=>needPack('swapGun'));
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     await page.evaluate(async()=>{

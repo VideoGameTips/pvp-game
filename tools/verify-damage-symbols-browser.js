@@ -9,7 +9,7 @@ const url = process.env.PVP_TEST_URL || 'http://localhost:3001/';
       const page = await browser.newPage({viewport:{width,height:850},hasTouch:width<500});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(url);
+      await require('./open-game')(page);
       const result=await page.evaluate(() => {
         const check=(value,message)=>{if(!value)throw Error(message);};
         requestAnimationFrame=()=>0;

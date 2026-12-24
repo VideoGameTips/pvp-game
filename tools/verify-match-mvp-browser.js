@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1000, reducedMotion: width < 400 ? 'reduce' : 'no-preference' });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => window.PVP_MATCH_MVP && window.PVP_RANKED);
       await page.evaluate(() => {
         for (const id of ['overlay','login-screen','mode-screen']) {

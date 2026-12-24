@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => { if (/shader error|\[model skin\]/i.test(m.text())) errors.push(m.text()); });
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => typeof SKIN_FX !== 'undefined' && !!window.PVP_IMPOSSIBLE_SKINS);
       await require('./old-skins.js')(page);
       const result = await page.evaluate(() => {

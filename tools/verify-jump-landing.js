@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(() => typeof doJump==='function' && typeof updateMovement==='function');
     await page.evaluate(() => { window.requestAnimationFrame=()=>0; });
     await page.evaluate(() => needMap('warehouse_box'));   // (an old map: it comes in a file of its own)

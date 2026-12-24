@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       const page = await browser.newPage({ viewport });
       page.on('pageerror', e => errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'load' });
+      await require('./open-game')(page);
       await page.waitForFunction(() => typeof MODEL_SKINS !== 'undefined' && window.PVE_STEALTH_SHOWROOM);
       await require('./old-skins.js')(page);
       await page.evaluate(() => { requestPointerLockSafe = () => {}; });

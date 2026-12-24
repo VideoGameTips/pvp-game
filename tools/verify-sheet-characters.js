@@ -15,7 +15,7 @@ const skins=[
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<500});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(()=>typeof openSkinsPanel==='function'&&window.PVP_RAGDOLL);
       await page.evaluate(()=>{requestAnimationFrame=()=>0;openSkinsPanel();});
       await page.locator('.skin-card[data-skin="'+skin.id+'"]').click();

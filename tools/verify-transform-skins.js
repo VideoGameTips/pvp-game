@@ -10,7 +10,7 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'cerberus', 'iron_maid
       const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 800 } });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'load' });
+      await require('./open-game')(page);
       await require('./old-skins.js')(page);
       console.log(which, width, await page.evaluate(which => {
         const check = (v, message) => { if (!v) throw Error(message); };

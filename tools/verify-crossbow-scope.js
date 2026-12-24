@@ -4,7 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const browser=await chromium.launch({headless:true});
   try {
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');await page.waitForFunction(()=>typeof drawCrossbowScope==='function');
+    await require('./open-game')(page);await page.waitForFunction(()=>typeof drawCrossbowScope==='function');
     for(const size of [{width:1280,height:800},{width:390,height:844}]) {
       await page.setViewportSize(size);const outputs={};
       for(const id of ['crossbow','srx']) {

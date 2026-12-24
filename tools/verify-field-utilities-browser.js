@@ -6,7 +6,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     for(const width of [1280,390]){
       const page=await browser.newPage({viewport:{width,height:820},hasTouch:width<500});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(()=>!!window.PVP_FIELD_UTILITIES&&!!myId); await page.evaluate(()=>needPack('battle_simulator'));
       const data=await page.evaluate(()=>{
         const check=(ok,m)=>{if(!ok)throw Error(m);};

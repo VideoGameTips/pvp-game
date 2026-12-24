@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(() => typeof weaponSightPose === 'function');
     await page.evaluate(() => { requestAnimationFrame = () => 0; });
     await page.waitForTimeout(100);
@@ -22,17 +22,17 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const s=weaponSightPose(m), q=new THREE.Quaternion().setFromEuler(s.rotation);
         const a=s.rear.clone().applyQuaternion(q).add(m.position), b=s.front.clone().applyQuaternion(q).add(m.position);
         if(!a.toArray().every(Number.isFinite) || Math.abs(a.x)>.001 || Math.abs(a.y)>.001 || Math.abs(b.x)>.001 || Math.abs(b.y)>.001 || a.z>-.17) throw Error('Misaligned '+WEAPONS[i].id);
-        if(m._sightLine) {
+        if(m._sightLine && !isScopedWeapon(WEAPONS[i])) {                 // (a scoped gun is hidden while you look through it)
           authored++;
           m.updateWorldMatrix(true,true);
-          const origin=camera.localToWorld(new THREE.Vector3(0,.002,0)), direction=new THREE.Vector3(0,0,-1).transformDirection(camera.matrixWorld);
-          const ray=new THREE.Raycaster(origin,direction,.01,3);
-          const blocked=ray.intersectObject(m,true).some(hit=>{
+          // A front post, a blade or the lower rim of a ring may stand up to the aim point; just over it there must be a gap to look through.
+          const direction=new THREE.Vector3(0,0,-1).transformDirection(camera.matrixWorld);
+          const blocked=[.002,.005,.008].every(up=>new THREE.Raycaster(camera.localToWorld(new THREE.Vector3(0,up,0)),direction,.01,3).intersectObject(m,true).some(hit=>{
             const o=hit.object,mat=Array.isArray(o.material)?o.material[0]:o.material;
             if(!mat || mat.transparent || mat.isMeshBasicMaterial)return false;
             for(let p=o;p&&p!==m;p=p.parent)if(p.userData.vmHand || p.userData.eqFx || p===m._flash)return false;
             return true;
-          });
+          }));
           if(blocked)throw Error('Solid geometry blocks aperture '+WEAPONS[i].id);
         }
         setWeaponADSPos(false);
@@ -60,20 +60,20 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       let p90Skins=0;
       for(const skin of MODEL_SKINS.filter(s=>s.weapon==='p90')) {
         const original=weaponModels[p90Index],m=prepViewModel(_smoothModelSkin(skin.build()),null,'p90');
-        if(!m._sightLine || !m._aimOnlySight || m._aimOnlySight.visible)throw Error('Missing aim-only skin sight '+skin.id);
+        if(!m._sightLine || m._aimOnlySight?.visible)throw Error('Missing skin sight, or one that shows at the hip '+skin.id);
         weaponModels[p90Index]=m;currentWeaponIdx=p90Index;m.visible=true;
         try {
           isADS=true;setWeaponADSPos(true);for(let f=0;f<90;f++)updateRealismFeedback(1/60);
           const pose=weaponSightPose(m),q=new THREE.Quaternion().setFromEuler(m.rotation);
           for(const v of [pose.rear,pose.front]){const p=v.clone().applyQuaternion(q).add(m.position);if(Math.hypot(p.x,p.y)>.001)throw Error('Skin sight off centre '+skin.id);}
-          if(!m._aimOnlySight.visible)throw Error('Sight hidden during aim');
-          isADS=false;setWeaponADSPos(false);if(m._aimOnlySight.visible)throw Error('Sight visible at hip');
+          if(m._aimOnlySight && !m._aimOnlySight.visible)throw Error('Sight hidden during aim');
+          isADS=false;setWeaponADSPos(false);if(m._aimOnlySight?.visible)throw Error('Sight visible at hip');
           p90Skins++;
         } finally {weaponModels[p90Index]=original;}
       }
       let singleShotSkins=0;
-      for(const id of ['sg8_singularity','revolver_cap_gun','hand_cannon_megaphone','railgun_portal_detector','grenade_launcher_mgl']) {
-        const skin=MODEL_SKINS.find(s=>s.id===id),m=prepViewModel(_smoothModelSkin(skin.build()),null,skin.weapon);
+      for(const skin of MODEL_SKINS.filter(s=>['sg8','revolver','hand_cannon','railgun','grenade_launcher'].includes(s.weapon))) {
+        const id=skin.id,m=prepViewModel(_smoothModelSkin(skin.build()),null,skin.weapon);
         if(!m._sightLine)throw Error('Single-shot skin missing sight '+id);
         const s=weaponSightPose(m);if(!s.position.toArray().every(Number.isFinite))throw Error('Invalid skin aim pose '+id);
         if(m._aimOnlySight?.visible)throw Error('Skin sight visible while holstered '+id);

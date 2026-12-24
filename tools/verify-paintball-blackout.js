@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page = await browser.newPage({ viewport: { width: 1200, height: 850 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(() => window.MODEL_SKINS_BY_WEAPON || typeof MODEL_SKINS_BY_WEAPON !== 'undefined');
     const result = await page.evaluate(() => {
       requestAnimationFrame = () => 0;
