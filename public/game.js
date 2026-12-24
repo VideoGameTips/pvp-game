@@ -22112,17 +22112,19 @@ function buildDonutKatana() {
   guard.position.set(0, 0.006, 0.050);
   guard.userData.donutMain = true;   // the donut the equip entrance threads on
   g.add(guard);
-  _donutOctPart(g, M.deep, 0.021, 0.026, 0.135, 0, -0.055, 0.095, 0.10);
-  for (let i = 0; i < 5; i++) _donutOctPart(g, M.cream, 0.023, 0.002, 0.018, 0, -0.022 - i * 0.020, 0.076 + i * 0.010, 0.10);
-  _donutOctPart(g, M.cream, 0.022, 0.028, 0.020, 0, -0.130, 0.142, 0.10);
+  // Handle, guard and blade lie on one line, dipping a little toward the tip.
+  const line = z => 0.006 + (z - 0.050) * 0.060;
+  _donutOctPart(g, M.deep, 0.021, 0.026, 0.146, 0, line(0.127), 0.127, -0.06);
+  for (let i = 0; i < 5; i++) _donutOctPart(g, M.cream, 0.0235, 0.0285, 0.006, 0, line(0.074 + i * 0.024), 0.074 + i * 0.024, -0.06);
+  _donutOctPart(g, M.cream, 0.024, 0.030, 0.020, 0, line(0.204), 0.204, -0.06);
   gpPart(g, 'foldBlade', () => {
-  _donutOctPart(g, M.steel, 0.012, 0.012, 0.385, 0, 0.036, -0.170, -0.06);
-  _donutOctPart(g, M.cream, 0.013, 0.002, 0.350, 0, 0.043, -0.185, -0.06);
-  _donutOctPart(g, M.dark, 0.002, 0.014, 0.370, -0.007, 0.037, -0.175, -0.06);
+  _donutOctPart(g, M.steel, 0.012, 0.012, 0.420, 0, line(-0.152), -0.152, -0.06);
+  _donutOctPart(g, M.cream, 0.013, 0.002, 0.350, 0, line(-0.185) + 0.006, -0.185, -0.06);
+  _donutOctPart(g, M.dark, 0.002, 0.014, 0.370, -0.007, line(-0.175), -0.175, -0.06);
   for (let i = 0; i < 14; i++) {
-    gpMesh(g, new THREE.BoxGeometry(0.005, 0.001, 0.010), M.glaze, i % 2 ? 0.003 : -0.003, 0.046, -0.025 - i * 0.023, 0, 0, (i % 3 - 1) * 0.7);   // an ordinary piece (no eqFx) so it flies in with the blade instead of hanging in mid-air
+    gpMesh(g, new THREE.BoxGeometry(0.005, 0.001, 0.010), M.glaze, i % 2 ? 0.003 : -0.003, line(-0.025 - i * 0.023) + 0.0074, -0.025 - i * 0.023, -0.06, 0, (i % 3 - 1) * 0.7);   // an ordinary piece (no eqFx) so it flies in with the blade instead of hanging in mid-air
   }
-  gpMesh(g, new THREE.ConeGeometry(0.015, 0.046, 8), M.steel, 0, 0.036, -0.392, -Math.PI / 2 - 0.06);
+  gpMesh(g, new THREE.ConeGeometry(0.015, 0.046, 8), M.steel, 0, line(-0.383), -0.383, -Math.PI / 2 - 0.06);
   }, {x:0,y:.006,z:.050});
   g._parts.foldBlade.userData.donutFold = 'blade';
   _addDonutOrbit(g, 0.082, -0.135);
