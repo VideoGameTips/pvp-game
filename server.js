@@ -2786,7 +2786,7 @@ function freezeRayHit(shooter, target) {
   target._freezeImmuneUntil = now + FREEZE.ms + FREEZE.immuneMs;
   emitToMatch(target.matchId, 'frozen', { targetId: target.id, shooterId: shooter.id, ms: FREEZE.ms });
 }
-const BOSS_PHASE_MULT = { 1: 0.6, 2: 1.6, 3: 0.2 }, BOSS_SHIELD_MULT = 0.05;
+const BOSS_PHASE_MULT = { 1: 0.8, 2: 1, 3: 0.5 }, BOSS_SHIELD_MULT = 0.05;
 const BOSS_HIT_CAP = 450;   // the Warden has 12,000 health: nothing takes a quarter of it at once
 const DEFLECT_GUARDS = { katana: { duration: 1000, cooldown: 4000, extend: 100, maxExtend: 2000 }, tennis_racket: { duration: 2000, cooldown: 8000, extend: 0, maxExtend: 0 } };
 const DEFLECTABLE_WEAPONS = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'public/weapon-stats.json'), 'utf8')).guns
@@ -2935,9 +2935,10 @@ function nextSpawn() {
 const M4_TOWER_MODES = new Set(['m4_tower', 'm4_tower_big', 'm4_tower_super']);
 const MOST_BOTS = 400;             // of one player at a time. The biggest modes have 99, the zombies on the roof come 130 at once
 const botHealth = (hp, mode) => M4_TOWER_MODES.has(mode) ? 100 : Number.isFinite(hp) && hp > 0 ? Math.min(hp, 1e6) : PLAYER_MAX_HP;
-function maxHpForMode(mode) {
-  return M4_TOWER_MODES.has(mode) ? 100 : PLAYER_MAX_HP;
-}
+// Full health where it is not the usual one. (The boss fights are played alone, so MODE_TEAM_SIZES does not have them; in this table the server knows them too, and
+// that the robot in them is a boss: nothing kills it at a stroke, and its shield holds.)
+const MODE_HP = { m4_tower: 100, m4_tower_big: 100, m4_tower_super: 100, boss: 400, boss_core: 400, boss_hydra: 400, boss_arsenal: 400 };
+function maxHpForMode(mode) { return MODE_HP[mode] || PLAYER_MAX_HP; }
 // 🛡️ The juggernaut round: the one chosen (a bot, or a real player) carries a boss's health. The client says when that is
 // you; it only counts in the Juggernaut mode, and only as exactly this much.
 const JUGG_HP = 15000;
@@ -3136,7 +3137,7 @@ const fieldUtilities=createFieldUtilities({io,players,emit:emitToMatch,blocked:b
   }});
 // These tables are asked with names that come from clients. Without a prototype they know their own names and no others.
 for (const table of [users, WEAPON_COSTS, CHEST_PRICES, SKIN_CASES, BUNDLES, SHOP_WRAPS, ABILITY_COSTS, UNLOCK_CODES, WEAPON_DAMAGE, WEAPON_HS_MULT, WEAPON_FALLOFF,
-  DAMAGE_OVERRIDE_CAPS, MODE_TEAM_SIZES, VEHICLE_HP, pvpQueues, stagingLobbies, rankedMatches, mapPicks, duelInvites]) Object.setPrototypeOf(table, null);
+  DAMAGE_OVERRIDE_CAPS, MODE_TEAM_SIZES, MODE_HP, VEHICLE_HP, pvpQueues, stagingLobbies, rankedMatches, mapPicks, duelInvites]) Object.setPrototypeOf(table, null);
 const near = v => Number.isFinite(v) && Math.abs(v) < 10000;               // a place, a direction or an angle that can be
 const text = (v, most) => typeof v === 'string' ? v.slice(0, most) : undefined;
 // A client can send anything. A message its handler cannot read is dropped by itself: the match goes on, and the log hears of it once a minute.
@@ -4008,8 +4009,7 @@ io.on('connection', (socket) => {
     if (data.fatal && data.instakill && !bot.boss) dmg = bot.hp;
     if (bot.boss && !(data.reflectedDamage && shooter.weaponId==='katana')) {
       dmg = Math.min(dmg, BOSS_HIT_CAP);
-      // How hard it is to hurt depends on the phase it is in (its health when the hit lands): the first is tough, the second is the easy one, the
-      // third is nearly impossible. And while it is deflecting (the client says so with 'bossShield') almost nothing gets through.
+      // How hard it is to hurt depends on the phase it is in (its health when the hit lands): the last one is by far the toughest. And while it is deflecting (the client says so with 'bossShield') almost nothing gets through.
       const frac = bot.bossMax > 0 ? bot.hp / bot.bossMax : 1;
       dmg = dmg * (frac > 0.66 ? BOSS_PHASE_MULT[1] : frac > 0.33 ? BOSS_PHASE_MULT[2] : BOSS_PHASE_MULT[3]);
       if (Date.now() < (bot.bossShieldUntil || 0)) dmg *= BOSS_SHIELD_MULT;
@@ -4276,7 +4276,7 @@ io.on('connection', (socket) => {
     movePlayerToMatch(socket.id, matchId);
     // The mode, for FFA Legend progress. Only known modes; anything else counts as none.
     const mode = String(data?.mode || '');
-    p.matchMode = MODE_TEAM_SIZES[mode] ? mode : null;
+    p.matchMode = MODE_TEAM_SIZES[mode] || MODE_HP[mode] ? mode : null;
     p.matchStart = Date.now(); p.matchKills = 0; p.ffaWinClaimed = false; p.towerWinClaimed = false; p.bossMax = 0;   // (no juggernaut health carried in from the last match)
   });
   socket.on('ffaWin', () => {
@@ -4416,6 +4416,7 @@ io.on('connection', (socket) => {
     let dmg = Math.round((WEAPON_DAMAGE[data.weapon] || 25) * (data.headshot ? (WEAPON_HS_MULT[data.weapon] || 2) : 1) * falloffMultiplier(data.weapon, dist3(bot, player)));
     if (reflected) dmg=Math.max(0,Math.min(9999,Math.round(data.reflectedDamage)));
     if(data.weapon==='flamethrower'&&!reflected)dmg=10;
+    if (data.share > 0 && data.share < 1) dmg = Math.round(dmg * data.share);      // (a boss on an easy level: MODE_RULES.boss.softer)
     if (data.wallPenetrated && ['gatecrasher', 'gatecrasher_slug', 'gatecrasher_beam', 'phase_rifle_ph'].includes(data.weapon)) dmg = Math.round(dmg * .5);
     player.hp = Math.max(0, player.hp - dmg);
     if(data.weapon==='rad_pulse'&&dmg>0&&!reflected&&bot.matchId===player.matchId)radiation.apply(player,bot);

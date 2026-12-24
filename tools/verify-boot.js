@@ -647,7 +647,7 @@ if (ok && process.argv.includes('--killreplay')) {
 }
 
 if (ok && process.argv.includes('--range2')) {
-  // Practice Range 2.0: layouts and speed, finite ammo with restocking, instant switching, the accuracy tracker (every real hit, every pellet), the DPS test on a dummy
+  // Practice Range 2.0: layouts and speed, magazines of their own size and always another one, instant switching, the accuracy tracker (every real hit, every pellet), the DPS test on a dummy
   // that cannot die, the best-per-weapon record, saved settings, and that none of it changes anything outside the range.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
@@ -683,8 +683,8 @@ if (ok && process.argv.includes('--range2')) {
       const srxIdx = WEAPONS.findIndex(w => w.id === 'srx'); currentWeaponIdx = srxIdx; currentWeapon = WEAPONS[srxIdx]; const pool = weaponAmmo[srxIdx];
       pool.ammo = 0; pool.reserve = 0; updateRange2(0.016);
       if (pool.ammo !== 0 || pool.reserve !== 0) issues.push('the range should not top the gun up by itself: ' + pool.ammo + '/' + pool.reserve);
-      resetRangeAmmo();                                                                       // what the RESTOCK AMMO button does
-      if (!(weaponAmmo[srxIdx].ammo === applyUpgrades(WEAPONS[srxIdx]).mag && weaponAmmo[srxIdx].reserve === applyUpgrades(WEAPONS[srxIdx]).reserve)) issues.push('restocking should fill the magazine and the reserve');
+      resetRangeAmmo();
+      if (!(weaponAmmo[srxIdx].ammo === applyUpgrades(WEAPONS[srxIdx]).mag && weaponAmmo[srxIdx].reserve === FOREVER)) issues.push('in the range the magazine is its own size and there is always another one');
       weaponAmmo[srxIdx].ammo = currentWeapon.mag;
       RANGE2.instant = true; if (equipMsFor({ id: 'srx' }, 'primary') !== 60) issues.push('switching in the range should be instant: ' + equipMsFor({ id: 'srx' }, 'primary'));
       RANGE2.instant = false; if (equipMsFor({ id: 'srx' }, 'primary') < 800) issues.push('with instant switching off the SR-X keeps its draw time');
@@ -734,7 +734,7 @@ if (ok && process.argv.includes('--range2')) {
     return issues;
   })()`);
   if (issues.length) { ok = false; console.log('range 2.0 failures:\n' + issues.join('\n')); }
-  else console.log('range 2.0: layouts and speed, finite ammo and restock, instant switching, tracker (pellets, hits, headshots, per weapon), DPS test on a dummy that cannot die, best per weapon, panel, settings');
+  else console.log('range 2.0: layouts and speed, magazines without end, instant switching, tracker (pellets, hits, headshots, per weapon), DPS test on a dummy that cannot die, best per weapon, panel, settings');
 }
 
 if (ok && process.argv.includes('--analysis')) {

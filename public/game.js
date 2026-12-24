@@ -2019,6 +2019,7 @@ const DASH_SPEED    = 17;    // m/s horizontal impulse for the blade dash
 const BLAST_RADIUS  = 7.5;   // m — how far an explosion can still shove you
 // Rocket jumping is a ride, not a hop: a blast at your feet carries you about power / 2.3 metres along the ground.
 const BLAST_POWER   = 49.9;  // impulse at the very centre of the blast: 75% of the original 66.5
+const BOSS_SHOVE    = .35;   // of it, when a boss throws six at you in a second
 const SLIDE_BLAST_BOOST = 1.5;  // a blast you slide into drives you on, faster
 // 🌊 Blast surf: moving faster than a run (about 7.3 m/s) into a blast that is ahead of you, you are thrown the way you were going:
 // BOOST x what the blast would have pushed, and never slower than CARRY x your own speed.
@@ -12797,8 +12798,7 @@ function loadoutReady() {
 
 function resetRangeAmmo() {
   WEAPONS.forEach((weapon, idx) => {
-    const w = applyUpgrades(weapon);
-    weaponAmmo[idx] = { ammo: w.mag, reserve: w.reserve };
+    weaponAmmo[idx] = fullAmmo(applyUpgrades(weapon));
   });
 }
 function resetCombatResources() {
@@ -22725,7 +22725,7 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   const w = projectileWeaponSpec(weaponId) || {};
   const radius = w.splashRadius || 5;
   const boom = (opts.skinLook && opts.skinLook.boom) || null;               // the burst of the skin that fired it: what it LOOKS like, not what it does (same radius, same damage)
-  spawnExplosion(pos, boom);
+  spawnExplosion(pos, boom, opts.bossOwner ? BOSS_SHOVE : 1);
   if (w.bigBoom) window.PVP_VEHICLES?.bigBoom(pos, radius);
   if (opts.damageRemotes !== false) window.PVP_VEHICLES?.blast(pos, radius, weaponId);
   if (opts.skinLook && opts.skinLook.hit === 'hack') { skinHitFX('hack', pos, false); _hackDigits(pos, 34, 7.5, 4, 820, 0.32); }   // a hacker round that bursts (the Hacker Launcher's, or somebody else's Hacker Grenade; your own grenade bursts in explodeGrenade) throws its code
@@ -24655,7 +24655,8 @@ function reconcileEnvironmentHealth(data, currentHp) {
 function damagePlayerDOT(amount, deathWeapon) {
   const me = players[myId];
   if (!me || isDead || isShielded() || isRiotShieldBlocking() || match?.type === 'range') return;
-  applyEnvironmentDamage(amount, deathWeapon || 'firework_launcher');
+  const share = modeRules().softer?.();      // (a boss on an easy level)
+  applyEnvironmentDamage(share ? Math.max(1, Math.round(amount * share)) : amount, deathWeapon || 'firework_launcher');
   updateHealthHUD(me.hp);
   flashHitIndicator();
   if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(deathWeapon || 'firework_launcher', null);
@@ -24760,6 +24761,7 @@ function updateDots() {
   _lastDotTick = now;
   for (const pid of Object.keys(_dotTargets)) {
     const d = _dotTargets[pid];
+    if (!d) continue;                              // (the hit before this one ended the match, and every fire with it)
     if (d.until <= now) { delete _dotTargets[pid]; continue; }
     const mesh = remoteMeshes[pid];
     if (!mesh) { delete _dotTargets[pid]; continue; }
@@ -25594,9 +25596,10 @@ function resolveBotHitsInFlight() {
 function botHitsMe(botId, weaponId, head, wallPenetrated = false, reflectedDamage) {
   _botHitHead = !!head;
   const damage = Math.round(getClientWeaponDamage(weaponId) * (head ? headshotMultFor(weaponId) : 1) * (wallPenetrated && gatecrasherPiercesWalls(weaponId) ? .5 : 1));
+  _botHitTold = true;
   const landed = applyBotDamageToPlayer(weaponId, botId, reflectedDamage??damage, Number.isFinite(reflectedDamage));
-  _botHitHead = false;
-  if (landed) socket.emit('botHitMe', { botId, weapon: weaponId, headshot: !!head, wallPenetrated,reflectedDamage });
+  _botHitHead = _botHitTold = false;
+  if (landed) socket.emit('botHitMe', { botId, weapon: weaponId, headshot: !!head, wallPenetrated, reflectedDamage, share: modeRules().softer?.() });
 }
 // A death played out here — a bot's bullet, a hazard — told to the server when other real
 // players are in the match (#48): its own sums can still say we're alive, and then nobody
@@ -25741,12 +25744,14 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   if (match?.type === 'range') return;
   const baseDamage = selfInflicted ? getClientWeaponDamage(weaponId) : CLIENT_WEAPON_DAMAGE[weaponId] || 25;
   const damageCap = reflectedDamage ? 9999 : baseDamage * (!selfInflicted && _botHitHead ? headshotMultFor(weaponId) : 1);
-  const dmg = Number.isFinite(damageOverride) ? Math.max(0, Math.min(damageCap, Math.round(damageOverride))) : baseDamage;
+  const full = Number.isFinite(damageOverride) ? Math.max(0, Math.min(damageCap, Math.round(damageOverride))) : baseDamage;
+  const dmg = full && botId && !reflectedDamage ? Math.max(1, Math.round(full * (modeRules().softer?.() ?? 1))) : full;
   const me = players[myId];
   if (!me || !dmg) { console.warn('[damage] no me or dmg', me, dmg); return; }
   const oldHp = me.hp;
   me.hp = Math.max(0, me.hp - dmg);
   if (!botId) reportEnvironmentDamage(oldHp-me.hp, weaponId);
+  else if (!_botHitTold) reportEnvironmentDamage(Math.min(oldHp - me.hp, oldHp - 1), weaponId);      // (a blast, a mine, a boss: the server hears of it too, or the next medkit gives it all back; who killed you is told below)
   if (selfInflicted) cancelMedkitHeal('interrupted by damage');
   console.log(`[damage] bot hit: ${weaponId}(${dmg}dmg) ${oldHp}→${me.hp}`);
   updateHealthHUD(me.hp);
@@ -27749,11 +27754,11 @@ function spawnIndustrialGearBlast(pos) {
     mat.opacity=(1-t)**1.25;
   },gear);
 }
-function spawnExplosion(pos, boom = null) {
+function spawnExplosion(pos, boom = null, shove = 1) {
   // 💥 Boom — positional volume based on distance from camera. `boom` (BOOM_THEMES, or a tint of a skin) changes only the colours and what the bits are:
   // the blast, the damage and the sound are the same for every skin.
   playSoundEvent('explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 80 });   // (a balloon: a thump, not a bang)
-  applyBlastImpulse(pos);
+  applyBlastImpulse(pos, { power: BLAST_POWER * shove });
   window.PVP_RAGDOLL?.blast(pos);
   window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
   if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
@@ -28762,15 +28767,14 @@ let _barSaid = {};      // what stands there: written (and translated) only when
 function updateMatchHUD() {
   syncLiveLoadoutButton();
   if (!match) return;
-  const words = modeRules().bar?.();
+  const words = modeRules().bar?.(), mine = !words || !!modeRules().noFight || /^(YOU|KILLS)\b/.test(words[0]);      // (your own kills stand in the bar already)
+  if (_barSaid.mine !== mine) document.getElementById('kill-count').hidden = _barSaid.mine = mine;
   document.getElementById('match-hud').style.display = words ? 'flex' : 'none';
   if (!words) return;
   ['match-left', 'match-center', 'match-right'].forEach((id, i) => {
     if (_barSaid[id] !== words[i]) document.getElementById(id).textContent = _barSaid[id] = words[i];
   });
   if (_barSaid.color !== (words[3] || '')) document.getElementById('match-center').style.color = _barSaid.color = words[3] || '';
-  const mine = !!modeRules().noFight || /^(YOU|KILLS)\b/.test(words[0]);      // (your own kills stand in the bar already)
-  if (_barSaid.mine !== mine) document.getElementById('kill-count').hidden = _barSaid.mine = mine;
 }
 
 // 📰 Live kill feed (top right): "killer [weapon icon] [head] victim", newest on
@@ -28977,6 +28981,7 @@ function noteKillInfo(targetId, killerId, weaponId, head, extra = {}) {
   try { if (weaponId === 'ak20' && killerId) phoenixKillFlare(targetId, killerId); } catch (e) {}      // PHOENIX REIGN's flare
 }
 let _botHitHead = false;        // did the bot's shot being resolved right now take our head?
+let _botHitTold = false;        // (and does the server hear of it as a bot's shot? botHitsMe)
 let _lastBotShotHead = false;   // set by botShotHitsPlayer, picked up when the hit is scheduled
 
 // 🖼️ Weapon icons. The game has no per-weapon art (just four generic slot

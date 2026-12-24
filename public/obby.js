@@ -1,4 +1,4 @@
-// 🧗 OBBY: ten courses over a floor you may not touch, with lasers that turn. Fetched when somebody opens it (mode_obby in packs.js).
+// 🧗 OBBY: ten courses over lava, with lasers that turn. Fetched when somebody opens it (mode_obby in packs.js).
 // All ten stand in one map and only the one you are on is shown. A stage: its group, the boxes you can stand on, its lasers and its finish.
 (() => {
   const NAMES = ['HOPSCOTCH', 'S-CURVE', 'TINY TILES', 'LASER LANES', 'CLOCKWORK', 'DOUBLE GAP', 'RIVAL RINGS', 'NEEDLE BRIDGE', 'SPIN TOWER', 'FINAL MIX'];
@@ -9,18 +9,36 @@
   planOwnMap('obby', () => {
     const G = MAP_GROUPS.obby;
     G._glowBuilt = true;                                // no halos: those of all ten stages would hang over the one you are on
-    G._skyColor = 0xe7edf5;
+    G._skyColor = 0xa9dcf7;
+    _ap('obby', { fog: [80, 230], zen: 0x2f8fe0, sun: _SUN, cloud: _CL(9), fx: ['embers'], gusty: .1, snd: { rumble: .1, wind: .06, windF: 500, ev: [] } });
     setMapBounds('obby', 96, 112);
-    const paint = color => new THREE.MeshLambertMaterial({ color }), glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
-    const white = paint(0xf8f8f8), green = paint(0x66dd88), blue = paint(0x88bbff), gold = paint(0xffdd66), red = glow(0xff3333, .82), core = glow(0xffffff, .9);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(96, 112), white);
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -.04; floor.receiveShadow = true;
-    const grid = new THREE.GridHelper(112, 56, 0xcfcfcf, 0xcfcfcf);
-    grid.position.y = .01;
-    G.add(floor, grid);
+    // a block's face: light in the middle, a bright rim, a thin dark line round it, so you see where it ends while you are in the air
+    const face = paintedTexture(128, 128, g => { g.fillStyle = '#7d7d86'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ffffff'; g.fillRect(3, 3, 122, 122); g.fillStyle = '#d9dbe2'; g.beginPath(); g.roundRect(13, 13, 102, 102, 12); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect(20, 18, 88, 30, 9); g.fill(); });
+    const flag = paintedTexture(256, 64, g => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#20242c' : '#ffffff'; g.fillRect(x * 16, y * 16, 16, 16); } });
+    const paint = color => new THREE.MeshLambertMaterial({ color, map: face }), glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+    const white = paint(0xffffff), green = paint(0x4fdc7c), red = glow(0xff3333, .82), core = glow(0xffffff, .9), post = new THREE.MeshLambertMaterial({ color: 0xf4f6fa });
+    const checks = new THREE.MeshLambertMaterial({ map: flag, side: THREE.DoubleSide }), beacon = new THREE.MeshBasicMaterial({ color: 0x7dffa8, transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const HUES = [0x45b8f5, 0xff8fb8, 0xffb53d, 0x9a86ff, 0x2fd0c4, 0xff7a5c, 0x7cc84a, 0xe07bff, 0xffd23f, 0x5c8cff];      // (every stage its own colour)
+    // the lava, to the horizon, crawling
+    const lava = DECOR.texture(256, DECOR.paint.molten, 5), floor = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshBasicMaterial({ map: lava }));
+    lava.repeat.set(52, 52);
+    floor.onBeforeRender = () => { const t = performance.now() / 1000; lava.offset.set(Math.sin(t * .11) * .35, t * .022 % 1); };
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -.04;
+    G.add(floor);
+    // black rock: some that sticks out of the lava beside the course, and a rim of mountains far off
+    const rock = DECOR.seeded(20261), rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 96), put = new THREE.Object3D(), tone = new THREE.Color();
+    for (let i = 0; i < rocks.count; i++) {
+      const far = i >= 40, a = i * 2.4, r = far ? 150 + rock() * 45 : 0, w = far ? 16 + rock() * 20 : 1.5 + rock() * 4;
+      put.position.set(far ? Math.cos(a) * r : (i % 2 ? 1 : -1) * (28 + rock() * 34), -w * .2, far ? Math.sin(a) * r : -75 + i * 3.6 + rock() * 5);
+      put.rotation.set(rock() * 3, rock() * 6, rock() * 3); put.scale.set(w, w * (far ? .6 + rock() * .9 : .5 + rock() * .8), w * (.7 + rock() * .5)); put.updateMatrix();
+      rocks.setMatrixAt(i, put.matrix); rocks.setColorAt(i, tone.setHex(far ? 0x6a4a52 : 0x4a3a3c).multiplyScalar(.75 + rock() * .5));
+    }
+    G.add(rocks);
+    G.userData.relight = () => { mapAmbient.intensity = .95; mapSkyFill.intensity = .95; mapSkyFill.color.setHex(0xffffff); mapSkyFill.groundColor.setHex(0xff9a5c); sun.intensity = 1.5; sun.color.setHex(0xfff3dc); };
 
     obby.stages = NAMES.map((name, level) => {
       const stage = { name: `${level + 1}/10 ${name}`, group: new THREE.Group(), colliders: [], tops: [], lasers: [], finish: null }, hard = level / 9;
+      const bold = paint(HUES[level]), pale = paint(new THREE.Color(HUES[level]).lerp(new THREE.Color(0xffffff), .5));
       stage.group.visible = level === 0;
       G.add(stage.group);
       const box = (x, y, z, w, h, d, mat) => {
@@ -54,7 +72,7 @@
         y = Math.min(7.8, y + .16 + rnd() * (.26 + hard * .18));
         const small = hard > .45 && i > 2;
         const w = Math.max(2.4, 5.2 - hard * 2.1 - rnd() * (small ? .8 : .35)), d = Math.max(2.4, 5.2 - hard * 2 - rnd() * (small ? .9 : .35));
-        box(x, y, z, w, .36, d, (i + level) % 3 === 0 ? gold : (i + level) % 2 ? blue : white);
+        box(x, y, z, w, .36, d, (i + level) % 3 === 0 ? pale : (i + level) % 2 ? bold : white);
         // A laser every few platforms: between two of them and above the landing, never on it.
         if (i > 2 && i < steps - 1 && (i + level) % 3 === 0) {
           const lx = (last.x + x) / 2 + (rnd() - .5) * 3, ly = Math.max(1.7, y + .85 + rnd() * .8), speed = (rnd() < .5 ? -1 : 1) * (.75 + hard * .75 + rnd() * .45);
@@ -63,6 +81,9 @@
       }
       y = Math.max(.8, y + .2);
       box(0, y, -48, 6.5, .35, 4.5, green);
+      const show = (geo, mat, px, py) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, y + py, -49.6); stage.group.add(m); };      // the finish: a gate with a chequered banner, and a light you see from the start
+      for (const side of [-1, 1]) show(new THREE.CylinderGeometry(.12, .12, 4.4, 10), post, side * 3, 2.3);
+      show(new THREE.PlaneGeometry(6, 1.1), checks, 0, 3.9); show(new THREE.CylinderGeometry(2.6, 2.6, 60, 20, 1, true), beacon, 0, 30);
       stage.finish = { x: 0, y: y + .35, z: -48, r: 6.5 * .55 };
       return stage;
     });
@@ -113,7 +134,7 @@
     init() { obby.clock = obby.since = 0; },
     start() {                                           // (the countdown held you at the height of the floor)
       backToStart(); grantSpawnShield(0);
-      showAnnouncement('OBBY', '10 stages · double jump · lasers · floor kills', '#88ff99', 2800);
+      showAnnouncement('OBBY', '10 stages · double jump · mind the lava and the lasers', '#88ff99', 2800);
     },
     tick(dt) {
       if (isDead) return;

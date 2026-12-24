@@ -1,7 +1,7 @@
 // ── 🎯 PRACTICE RANGE 2.0 ────────────────────────────────────────────────────────────────────────────────────────────
 // The range was thirteen boards, two of them sliding, and a counter that scored KILLS as hits. Now: P opens the range
-// controls. Targets can be still, a mix, or all moving, at a speed you set; ammo uses normal magazines and reserves, with manual
-// restocking, and weapon switching can be instant; a DPS TEST aims everything at a dummy that cannot die for 10 or 30 seconds and tells you damage, DPS,
+// controls. Targets can be still, a mix, or all moving, at a speed you set; magazines are as they are and you reload, but
+// there is always another one; weapon switching can be instant; a DPS TEST aims everything at a dummy that cannot die for 10 or 30 seconds and tells you damage, DPS,
 // accuracy, headshots and how long that weapon takes to kill 300 health, keeping your best per weapon; and an accuracy tracker
 // counts every real hit (every pellet), headshot and point of damage, in total and per weapon. Nothing here is ranked or
 // touches your account. (Mouse sensitivity: the AIM LAB button opens the calibration room.)
@@ -64,7 +64,6 @@ function rangeFinishDps(now) {
   try { playSoundEvent('hm_kill', { volume: 0.8, minGap: 0 }); } catch (e) {}
   rangeOpenPanel();
 }
-// Range drills and DPS tests share the same finite ammo pools and reload rules.
 function updateRange2(dt) {
   const D = RANGE_DPS, now = performance.now();
   if (D.state === 'countdown' && now - D.t0 >= D.countdownMs) { D.state = 'running'; D.t0 = now; D.damage = D.hits = D.shots = D.heads = 0; showAnnouncement('GO', '', '#44ff88', 700); }
@@ -76,7 +75,7 @@ function rangeClosePanel() { const p = document.getElementById('range-panel'); i
 function rangeOpenPanel() {
   if (match?.type !== 'range') return;
   releasePointer();
-  const U = PVP_UI, S = RANGE_SESSION, share = (a, b) => (b ? Math.round(Math.min(1, a / b) * 100) : 0) + '%', busy = RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown';
+  const U = PVP_UI, S = RANGE_SESSION, share = (a, b) => (b ? Math.round(Math.min(1, a / b) * 100) : 0) + '%';
   const guns = Object.entries(S.byWeapon).sort((a, b) => b[1].shots - a[1].shots).map(([id, w]) => [weaponDisplayName(id), w.shots, w.hits, share(w.hits, w.shots), share(w.heads, w.hits), Math.round(w.damage)]);
   const best = Object.entries(rangeBest()).sort((a, b) => b[1].dps - a[1].dps).slice(0, 6).map(([k, v]) => { const [id, secs] = k.split('|'); return [weaponDisplayName(id), secs + ' s', Math.round(v.dps), v.damage]; });
   const R = RANGE_DPS.state === 'done' && RANGE_DPS.result;
@@ -85,7 +84,6 @@ function rangeOpenPanel() {
     ${U.row('TARGETS', U.seg('lay', [['static', 'STILL'], ['mixed', 'MIXED'], ['moving', 'ALL MOVING']], RANGE2.layout))}
     ${U.slide('speed', 'TARGET SPEED', 1, 14, .5, RANGE2.speed, v => v.toFixed(1) + ' m/s')}
     ${U.row('INSTANT WEAPON SWITCHING', U.toggle('data-ins aria-label="INSTANT WEAPON SWITCHING"', RANGE2.instant))}
-    ${U.row('AMMO', `<button type="button" class="btn" data-restock ${busy ? 'disabled' : ''}>RESTOCK AMMO</button>`)}
     ${U.row('DPS TEST', `<div class="seg"><button type="button" data-dps="10000">10 SECONDS</button><button type="button" data-dps="30000">30 SECONDS</button></div>`, 'Shoot the blue-grey dummy. It cannot die.')}
     ${isTouchUI() ? '' : U.row('AIM LAB', '<button type="button" class="btn" data-aim>OPEN</button>', 'Finds the mouse speed that suits you.')}
     <h3>ACCURACY TRACKER</h3>
@@ -99,14 +97,6 @@ function rangeOpenPanel() {
   U.on(panel, 'dps', ms => { if (rangeStartDps(+ms)) rangeClosePanel(); });
   U.on(panel, 'aim', () => { rangeClosePanel(); withPack('aimLab', () => openAimLab()); });
   U.on(panel, 'reset', () => { rangeSessionReset(); updateRangeHUD(); redo(); });
-  U.on(panel, 'restock', () => {
-    if (RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown') return;
-    cancelReload();
-    resetRangeAmmo();
-    const pool = weaponAmmo[currentWeaponIdx];
-    if (pool) { ammo = pool.ammo; reserve = pool.reserve; syncHeldAmmoModelForIndex(currentWeaponIdx); }
-    updateAmmoHUD();
-  });
 }
 function updateRange(dt) {
   updateRange2(dt);
@@ -195,7 +185,7 @@ function rangeExitNearby(){return gameStarted && match?.type==='range' && !isDea
 function returnFromRange(){teardownMatchWorld();selectMode('lobby13');}
 
 MODE_RULES.range = {
-  practice: true,
+  practice: true, endless: true,
   use() { if (!rangeExitNearby()) return false; returnFromRange(); return true; },
   useWord: () => rangeExitNearby() ? 'EXIT' : '',
   panel: () => rangePanelOpen() ? rangeClosePanel() : rangeOpenPanel(),      // P

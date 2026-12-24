@@ -1,7 +1,10 @@
-// The places one mode is played on, and nobody votes for: the shooting range, the M4 towers, Base Raid, the Zombie Tower and the
-// Warden's pit. Fetched when somebody opens the mode (map-list.js); what goes on in them stands with the modes, in game.js.
+// The places one mode is played on, and nobody votes for: the shooting range, the M4 towers, Base Raid and the Zombie
+// Tower (the hall of the boss fights is in boss-hall.js). Fetched when somebody opens the mode (map-list.js); what goes on in them stands with the modes, in game.js.
 const rangeMapColliders       = MAP_COLLIDERS.range;
+let rangeSigns = [];                                                     // (painted again when the language changes)
+document.addEventListener('langchange', () => rangeSigns.forEach(paint => paint()));
 function buildRangeMap() {
+  rangeSigns = [];
   setMapBounds('range', 40, 90);
   rangeMapGroup._skyColor = 0xb3d4df;
   const shell=0xc9d2d2,steel=0x354449,teal=0x267b79,rubber=0x293632;
@@ -15,11 +18,15 @@ function buildRangeMap() {
   };
   const label=(text,sub,x,y,z,width,turn=0)=>{
     const cv=document.createElement('canvas');cv.width=1024;cv.height=256;
-    const ctx=cv.getContext('2d');ctx.fillStyle='#1c3031';ctx.fillRect(0,0,1024,256);
-    ctx.fillStyle='#7be1c7';ctx.fillRect(24,24,8,208);
-    ctx.fillStyle='#f3f5eb';ctx.font='bold 100px Arial';ctx.textBaseline='middle';ctx.fillText(text,60,100,920);
-    ctx.fillStyle='#b9d5d1';ctx.font='32px Arial';ctx.fillText(sub,64,193,900);
-    const texture=new THREE.CanvasTexture(cv);texture.colorSpace=THREE.SRGBColorSpace;
+    const ctx=cv.getContext('2d'),texture=new THREE.CanvasTexture(cv);texture.colorSpace=THREE.SRGBColorSpace;
+    const paint=()=>{
+      ctx.fillStyle='#1c3031';ctx.fillRect(0,0,1024,256);
+      ctx.fillStyle='#7be1c7';ctx.fillRect(24,24,8,208);
+      ctx.fillStyle='#f3f5eb';ctx.font='bold 100px Arial';ctx.textBaseline='middle';ctx.fillText(I18N.t(text),60,100,920);
+      ctx.fillStyle='#b9d5d1';ctx.font='36px Arial';ctx.fillText(I18N.t(sub),64,193,900);
+      texture.needsUpdate=true;
+    };
+    paint();rangeSigns.push(paint);
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,width/4),new THREE.MeshBasicMaterial({map:texture}));
     mesh.position.set(x,y,z);mesh.rotation.y=turn;rangeMapGroup.add(mesh);
   };
@@ -271,19 +278,4 @@ function buildZombieTower() {
 }
 _BESPOKE.zombie_tower = buildZombieTower;
 planOwnMap('zombie_tower');
-function buildBossArenaLayout() {
-  const name = 'boss_arena', R = 62, K = _bkBegin(name, R * 2 + 16, R * 2 + 16, 0x2a2d34), G = MAP_GROUPS[name];
-  const flat = (geo, color, op, y) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: op < 1, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = y; G.add(m); return m; };
-  flat(new THREE.CircleGeometry(R, 72), 0x30343c, 1, 0.02);                                              // the round floor
-  for (const [r, col] of [[10, 0xff8a1a], [22, 0x4a5362], [34, 0x4a5362], [46, 0x4a5362], [58, 0xff8a1a]]) flat(new THREE.RingGeometry(r - 0.25, r + 0.25, 96), col, 0.9, 0.04);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, m = flat(new THREE.PlaneGeometry(0.4, 12), 0x4a5362, 0.8, 0.05); m.rotation.z = -a; m.position.set(Math.sin(a) * 28, 0.05, Math.cos(a) * 28); }   // spokes
-  const N = 56, seg = 2 * Math.PI * R / N + 0.8;                                                           // the wall: tangent boxes round a circle
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; K.box(Math.sin(a) * R, 0, Math.cos(a) * R, seg, 11, 2.4, i % 2 ? 0x2e323a : 0x353a43, a); }
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.5236; K.box(Math.sin(a) * 27, 0, Math.cos(a) * 27, 3.4, 7, 3.4, 0x3d424c, a); }                    // pillars
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; K.box(Math.sin(a) * 44, 0, Math.cos(a) * 44, 7, 1.7, 1.6, 0x4a505b, a); }                         // low blocks
-  K.box(0, 0, 0, 7, 2.6, 7, 0x1c2027);                                                                     // under the boss: solid, so you cannot walk through it (low, so nothing it fires starts inside it)
-  G._skyColor = 0x07080c;
-}
-_BESPOKE.boss_arena = buildBossArenaLayout;
-planOwnMap('boss_arena');
 for (const [id, stories, scale] of [['m4_tower', 2, 1], ['m4_tower_big', 3, 1.15], ['m4_tower_super', 4, 1.30]]) planOwnMap(id, () => buildM4TowerMap(id, stories, scale));

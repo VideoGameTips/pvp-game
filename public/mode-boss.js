@@ -6,6 +6,9 @@
 // back some health. It is simulated on this machine like every bot, and it is a bot to the server (a flag keeps it from being one-shot).
 // ═════════════════════════════════════════════════════════════════════
 const BOSS = { pos: [0, 0], player: [0, 52] };     // the arena's middle, and where you start (the far side of the ring)
+// The level you picked: its share of the boss's health, and of what its hits take from you. (Hard is as each boss was made.)
+const BOSS_LEVELS = { easy: [.45, .5], medium: [.65, .75], hard: [1, 1], expert: [1.1, 1], nightmare: [1.25, 1] };
+const bossLevel = () => BOSS_LEVELS[selectedDifficulty] || BOSS_LEVELS.hard;
 // ── what each boss is: its body, its size, its attacks by phase, and how it moves ─────────────────────────────────────────────────
 const BOSS_DEFS = {};
 function bossDef() { return BOSS_DEFS[(match && match.cfg && match.cfg.bossId) || 'warden']; }
@@ -97,7 +100,7 @@ function buildHydra() {
 
 function bossBarUi() {
   const B = match && match.boss; if (!B) return;
-  if (B.bot.dead) bossBar(); else bossBar(`${B.def.name} · PHASE ${B.phase}${B.shield ? ' · DEFLECTING' : ''}`, B.bot.hp, B.bot.maxHp);
+  if (B.bot.dead) bossBar(); else bossBar(`${B.def.name} · PHASE ${B.phase}/3${B.shield ? ' · DEFLECTING' : ''}`, B.bot.hp, B.bot.maxHp);
 }
 MODE_RULES.boss = {
   enter() { camera.position.set(BOSS.player[0], 1.65, BOSS.player[1]); faceToward(BOSS.pos[0], BOSS.pos[1]); },      // the far end, facing it
@@ -108,16 +111,16 @@ MODE_RULES.boss = {
   kill: (id, killer) => onBossKill(killer, id),
   tick(dt) { if (match.roundActive) updateBoss(dt); },
   clean: () => bossCleanup(),
-  bar() {
-    const B = match.boss;
-    return B ? [`PHASE ${B.phase}/3`, `${B.def.name} · ${bossLeft(B)}%`, `HP ${Math.max(0, Math.ceil(players[myId]?.hp || 0))}`] : ['', bossDef().name, ''];
-  },
+  bar: () => null,                                                             // (its own long bar says it all: bossBarUi)
+  endless: true,                                                               // a fight about where you stand, not about the last magazine
+  softer: () => bossLevel()[1],
   score: () => match.boss ? `${match.boss.def.name}: ${bossLeft(match.boss)}% left  ·  Phase ${match.boss.phase}/3` : '',
 };
 const bossLeft = B => Math.max(0, Math.ceil(B.bot.hp / B.bot.maxHp * 100));
 function startBossFight() {
   const D = bossDef(), [x, z] = BOSS.pos;
-  const bot = newBot({ id: `boss_${D.id}_${Date.now()}`, name: D.name, team: 'enemy', x, z, hp: D.hp, state: 'boss', boss: true, floor: 0, floorY: 0 });
+  if (mapHere('boss_arena')) BOSS_HALL.paint(D.color);                                                    // (the hall's lamps, its light band and its banners)
+  const bot = newBot({ id: `boss_${D.id}_${Date.now()}`, name: D.name, team: 'enemy', x, z, hp: Math.round(D.hp * bossLevel()[0] / 50) * 50, state: 'boss', boss: true, floor: 0, floorY: 0 });
   const mesh = remoteMeshes[bot.id];
   mesh.rotation.y = 0;                                                         // (a bot's body faces -z at 0; the robot is built facing +z, and turns its own torso)
   mesh.traverse(o => { if (o !== mesh) o.visible = false; });                    // the human body it was made with: gone
@@ -151,7 +154,7 @@ function _bossSegHitsWall(a, b) {
   return false;
 }
 function _bossBoom(pos, radius, dmg, weapon) {
-  spawnExplosion(pos);
+  spawnExplosion(pos, null, BOSS_SHOVE);
   const c = camera.position, d = Math.hypot(c.x - pos.x, c.z - pos.z, (c.y - 0.8) - pos.y);
   if (d < radius && !isDead) applyBotDamageToPlayer(weapon, match.boss.bot.id, Math.round(dmg * (1 - 0.6 * d / radius)));
 }

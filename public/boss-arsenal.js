@@ -115,7 +115,7 @@
     }};
   }
   function molotovs(B) {
-    const U=B.robot.userData,count=30;
+    const U=B.robot.userData,count=Math.max(10,Math.round(30*bossLevel()[1]**2));      // (thirty, ten on the easy level)
     showAnnouncement('MOLOTOV VOLLEY','Bottles incoming: keep a route out of the fire','#ffaa33',1700);
     let t=0,fired=0,mark=null,point=null;
     return {name:'molotovs',tick(dt){
@@ -187,7 +187,7 @@
       for(const idx of new Set([selectedPrimaryIdx,selectedSecondaryIdx])) {
         const w=applyUpgrades(WEAPONS[idx]);
         if(w.id==='harpoon_gun'&&window.PVP_TETHER_WEAPONS?.deployed)continue;
-        weaponAmmo[idx]={ammo:w.mag,reserve:w.reserve};
+        weaponAmmo[idx]=fullAmmo(w);
       }
       if(activeSlot==='primary'||activeSlot==='secondary'){
         ammo=weaponAmmo[currentWeaponIdx].ammo;reserve=weaponAmmo[currentWeaponIdx].reserve;
@@ -198,9 +198,9 @@
     updateWeapons,cleanup,
     updateDefense(B,now){
       const hp=B.bot.hp,previous=B.observedHp??B.bot.maxHp;B.observedHp=hp;
-      if(hp<previous&&!B.shield&&!B.deflectAt)B.deflectAt=now+1000;
+      if(hp<previous&&!B.shield&&!B.deflectAt&&now>=(B.openUntil||0))B.deflectAt=now+1000;
       if(!B.shield&&B.deflectAt&&now>=B.deflectAt){B.deflectAt=0;bossShieldOn(B,now);}
-      else if(B.shield&&now>=B.shieldUntil)bossShieldOff(B,now);
+      else if(B.shield&&now>=B.shieldUntil){bossShieldOff(B,now);B.openUntil=now+(({easy:9000,medium:6000})[selectedDifficulty]||3000);}      // (then it needs a rest: the time to hit it)
     },
     blockHit(B,pos,weaponId,opts){
       if(opts.periodic||EXPLOSIVE_KINDS.has(projectileKind(weaponId))||!projectileWeaponSpec(weaponId))return false;

@@ -8,7 +8,7 @@ const problems = [], say = (what, id, ...rest) => { if (!away(id)) problems.push
 const boot = fs.readFileSync(path.join(__dirname, 'verify-boot.js'), 'utf8');
 const head = boot.slice(boot.indexOf('\n'), boot.indexOf('\nif (ok && process.argv.includes('));
 if (!vm.runInThisContext('(function (require, __dirname, process) {' + head + '\nreturn ok;\n})')(require, __dirname, { argv: [], env: process.env, exit: process.exit })) throw new Error('game.js did not boot: run node tools/verify-boot.js');
-const page = vm.runInThisContext('({ WEAPONS, MELEE_ITEMS, SUPPORT_ITEMS, WEAPON_COSTS, WEAPON_FALLOFF, ABILITY_OPTIONS, FREE_WEAPONS, WEAPON_PRICE_MULT, CLIENT_WEAPON_DAMAGE, ARCHIVED_ITEM_IDS, ADMIN_ITEM_IDS: typeof ADMIN_ITEM_IDS === "undefined" ? new Set() : ADMIN_ITEM_IDS })');
+const page = vm.runInThisContext('({ WEAPONS, MELEE_ITEMS, SUPPORT_ITEMS, WEAPON_COSTS, WEAPON_FALLOFF, ABILITY_OPTIONS, FREE_WEAPONS, WEAPON_PRICE_MULT, CLIENT_WEAPON_DAMAGE, GAME_MODE_CONFIGS, ARCHIVED_ITEM_IDS, ADMIN_ITEM_IDS: typeof ADMIN_ITEM_IDS === "undefined" ? new Set() : ADMIN_ITEM_IDS })');
 
 // ── the server: its tables, without starting it ──
 const text = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
@@ -17,7 +17,8 @@ const context = { require: name => require(name.startsWith('.') ? path.join(__di
 const server = vm.runInNewContext([
   between('const WEAPON_COSTS = {', 'SHOP_CATALOG.rebalance(WEAPON_COSTS, FREE_WEAPONS);'), between('const ABILITY_COSTS = {', '\n};'),
   between('const WEAPON_HS_MULT = {', '};'), between('const WEAPON_DAMAGE = {', '\n};'), between('const DAMAGE_OVERRIDE_CAPS', '\n};'), between('const FALLOFF_POINTBLANK', '\n};'),
-  '({ WEAPON_COSTS, FREE_WEAPONS, ABILITY_COSTS, WEAPON_DAMAGE, WEAPON_HS_MULT, WEAPON_FALLOFF })'].join('\n'), context);
+  between('const PLAYER_MAX_HP', ';'), between('const MODE_HP = {', '};'),
+  '({ WEAPON_COSTS, FREE_WEAPONS, ABILITY_COSTS, WEAPON_DAMAGE, WEAPON_HS_MULT, WEAPON_FALLOFF, MODE_HP, PLAYER_MAX_HP })'].join('\n'), context);
 
 const FINE = { railgun: 'the server allows for the charge, the page sends what it came to', lava: 'a map' };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -28,6 +29,8 @@ const compare = (what, ours, theirs, usual) => { for (const id of new Set([...Ob
 compare('price', page.WEAPON_COSTS, server.WEAPON_COSTS);
 compare('ability price', Object.fromEntries(Object.values(page.ABILITY_OPTIONS).flat().map(a => [a.id, a.cost ?? a.price ?? 0])), server.ABILITY_COSTS, 0);
 if (!same([...page.FREE_WEAPONS].sort(), [...server.FREE_WEAPONS].sort())) problems.push('the lists of free weapons differ');
+// (the backrooms are played without the server, and the underworld's missions bring their own)
+for (const [mode, cfg] of Object.entries(page.GAME_MODE_CONFIGS)) if ((cfg.playerHp || server.PLAYER_MAX_HP) !== (server.MODE_HP[mode] || server.PLAYER_MAX_HP)) problems.push(['your health', mode, 'page ' + cfg.playerHp, 'server ' + server.MODE_HP[mode]].join('  '));
 const none = { near: 9999, far: 9999, min: 1 }, tidy = f => !f || f.min === 1 ? none : { near: f.near, far: f.far, min: f.min };
 const ids = new Set([...Object.keys(server.WEAPON_DAMAGE).filter(id => server.WEAPON_DAMAGE[id] > 1), ...page.WEAPONS.filter(w => w.damage > 1).map(w => w.id)]);
 compare('falloff', Object.fromEntries([...ids].map(id => [id, tidy(page.WEAPON_FALLOFF[id])])), Object.fromEntries([...ids].map(id => [id, tidy(server.WEAPON_FALLOFF[id])])));

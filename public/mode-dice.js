@@ -431,6 +431,6 @@ function rouletteShuffle() {
   const mine = pick(list);
   R.id = mine;
   const k = rngRollIn(mine, R.kit, null);   // into your second slot, then over the one you are not holding
-  showAnnouncement('NEW ITEMS', `You: ${diceName(mine)}${DICE_KIND_TAG[k] || ''}`, '#66ddff', 2000);
+  showAnnouncement('NEW ITEMS', `You: ${diceName(mine)}`, '#66ddff', 2000);
   playSoundEvent('hitmarker', { volume: 0.9, minGap: 0, tier: 'blue' });
 }

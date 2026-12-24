@@ -11,7 +11,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       socket.emit=(name,data)=>{events.push({name,data});return socket;};isShielded=()=>false;
       try{
         gameStarted=true;inLobby=false;isDead=false;adminCheats.godMode=false;
-        selectedModeConfig=GAME_MODE_CONFIGS.boss_arsenal;initMatch();match.active=true;match.roundActive=true;
+        selectedModeConfig=GAME_MODE_CONFIGS.boss_arsenal;selectedDifficulty='hard';initMatch();      // (hard: everything hits as hard as its table says)
+        match.active=true;match.roundActive=true;
         players[myId].team='ally';players[myId].hp=400;camera.position.set(25,1.65,35);window._crouchEye=1.65;
         meleeAbilityBuff=null;startBossFight();const B=match.boss;
         function clear(){for(const b of localBullets)b.mesh.removeFromParent();localBullets.length=0;B.def.cleanup(B);}

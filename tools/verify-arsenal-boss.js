@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     page.on('pageerror',e=>errors.push(e.message));
     await require('./open-game')(page);
     await page.waitForFunction(()=>myId && gunsReady());
-    await page.evaluate(()=>needPack('mode_boss'));      // (fetched when somebody picks a boss)
+    await page.evaluate(async()=>{await needPack('mode_boss');await needMap('boss_arena');});      // (fetched when somebody picks a boss)
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result = await page.evaluate(()=>{
       const check=(condition,message)=>{if(!condition)throw Error(message);};
@@ -18,7 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         check(ARCHIVED_MODES.has('boss_hydra')&&BOSS_DEFS.hydra,'Hydra was deleted rather than archived');
         check(!document.querySelector('[data-mode="boss_hydra"]')&&document.querySelector('[data-mode="boss_arsenal"]'),'Wrong boss menu');
         gameStarted=true;inLobby=false;isDead=false;activateMap('boss_arena');
-        selectedModeConfig=GAME_MODE_CONFIGS.boss_arsenal;
+        selectedModeConfig=GAME_MODE_CONFIGS.boss_arsenal;selectedDifficulty='hard';             // (his own numbers; easier levels take a share of them)
         const kit=defaultLoadoutIdx();selectedPrimaryIdx=kit.p;selectedSecondaryIdx=kit.s;selectedMeleeIdx=kit.m;selectedSupportIdx=kit.u;
         currentWeaponIdx=kit.p;currentWeapon=WEAPONS[kit.p];activeSlot='primary';
         initMatch();match.active=true;match.roundActive=true;

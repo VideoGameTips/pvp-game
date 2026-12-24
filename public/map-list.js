@@ -91,13 +91,13 @@ const MAP_LIST = {
 const MODE_MAPS = {
   battlefield: { files: ['map-kit.js', 'theme-kit.js', 'battlefield-map.js'] },
   range: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
-  obby: { files: ['obby.js'] },
+  obby: { files: ['decor-kit.js', 'obby.js'] },
   m4_tower: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   m4_tower_big: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   m4_tower_super: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   base_raid: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   zombie_tower: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js', 'decor-kit.js', 'tower-paint.js', 'tower-decor.js'] },
-  boss_arena: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
+  boss_arena: { files: ['map-kit.js', 'theme-kit.js', 'decor-kit.js', 'boss-hall.js'] },
 };
 
 if (typeof addMap === 'function') {
