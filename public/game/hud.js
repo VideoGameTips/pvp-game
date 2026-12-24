@@ -517,6 +517,7 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
 // shield, a riot shield, a parry, Lobby 13 or the range, so it only hears of hits that land here —
 // it used to hear of every one, and killed shielded players showing full health (#22).
 function botHitsMe(botId, weaponId, head, wallPenetrated = false, reflectedDamage) {
+  if (modeRules().wards?.()) return;      // (it does nothing: neither side counts it)
   _botHitHead = !!head;
   const damage = Math.round(getClientWeaponDamage(weaponId) * (head ? headshotMultFor(weaponId) : 1) * (wallPenetrated && gatecrasherPiercesWalls(weaponId) ? .5 : 1));
   _botHitTold = true;

@@ -101,7 +101,7 @@ function tryShoot() {
     return;
   }
   const activeRateMult = ((abilityBuff?.weaponId === currentWeapon.id && abilityBuff.rateMult) ? abilityBuff.rateMult : 1)
-    * (Date.now() < activeReloadBoostUntil ? ACTIVE_RELOAD_RATE : 1);
+    * (Date.now() < activeReloadBoostUntil ? ACTIVE_RELOAD_RATE : 1) * (modeRules().tempo?.() ?? 1);
   const forcedShot = forcedCycleShot;
   const effectiveFireRate = wStats.id === 'chain_gun' ? chainGunFireInterval() : wStats.fireRate;
   if (!forcedShot && now - lastShot < effectiveFireRate * activeRateMult) return;
@@ -501,7 +501,7 @@ function tryMelee() {
   // animation before it moved. Each ability names its own cadence (autoMs); the chainsaw keeps its chainsaw rate.
   const revving = meleeAbilityBuff?.type === 'revup';
   const isSaw = (item.baseId || item.id) === 'chainsaw';
-  const effectiveCooldown = !revving ? item.cooldown : isSaw ? (item.ability?.autoMs || 15) : (item.ability?.autoMs || 150);
+  const effectiveCooldown = !revving ? item.cooldown * (modeRules().tempo?.() ?? 1) : isSaw ? (item.ability?.autoMs || 15) : (item.ability?.autoMs || 150);
   const late = now - lastMelee - effectiveCooldown;
   if (late < 0) return;
   lastMelee = (shooting || revving) && late <= frameGap ? now - late : now;      // (held down, it keeps time whatever the frame rate: see tryShoot)

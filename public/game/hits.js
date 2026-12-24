@@ -975,8 +975,9 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
   const falloff = falloffMultiplier(weaponId, hitDist);
   // 🔥 Plasma Carbine: the bolt grows as it travels, up to +80% at 45 m (it gives up what the other guns lose over distance)
   const plasmaGrow = WEAPONS.find(w => w.id === weaponId)?.plasmaGrows && hitDist != null ? 1 + 0.8 * Math.min(1, hitDist / 45) : 1;
-  const dmg = Number.isFinite(opts.damageOverride) ? Math.max(0, Math.min(999, Math.round(opts.damageOverride))) : (headshot && instakill) ? 999 : Math.round(
-    (headshot ? baseDmg * headshotMultFor(weaponId) : baseDmg) * synergy * falloff * plasmaGrow * (opts.wallPenetrated && gatecrasherPiercesWalls(weaponId) ? .5 : 1) * (Number.isFinite(opts.damageScale) ? opts.damageScale : 1));
+  const power = !opts.reflectedDamage && modeRules().power?.() || 1;      // (what you took in the tower)
+  const dmg = Number.isFinite(opts.damageOverride) ? Math.max(0, Math.min(999, Math.round(opts.damageOverride * power))) : (headshot && instakill) ? 999 : Math.round(
+    (headshot ? baseDmg * headshotMultFor(weaponId) : baseDmg) * power * synergy * falloff * plasmaGrow * (opts.wallPenetrated && gatecrasherPiercesWalls(weaponId) ? .5 : 1) * (Number.isFinite(opts.damageScale) ? opts.damageScale : 1));
   const symbolMeta = damageSymbolMeta(weaponId, pid, mesh, {...opts,headshot,periodic:opts.periodic || String(bulletId).startsWith('dot_')}, dmg, falloff);
   if (!opts.reflectedDamage) {
     if (modeRules().blocks?.(pid, hitWorldPos, weaponId, {...opts,damageOverride:dmg})) return;

@@ -170,7 +170,7 @@ function updateMovement(dt, socialBlocked = false) {
                     ? currentWeapon.moveBoost : 1;
   const rootMult = Date.now() < playerRootedUntil ? 0 : 1;
   const minigunBraceMult = minigunBraced() ? MINIGUN_BRACE_MOVE : 1;                   // braced: half speed (it used to be rooted)
-  const speedMult = baseSpeedMult * (adrenalineActive ? 1.6 : 1) * frostMult * rootMult * minigunBraceMult * adminSpeedMult * crouchMult * slideMult * fireBoost * _gimSlowNow() * (window.PVP_SWAP_PORTALS?.speedMult?.() ?? 1);
+  const speedMult = baseSpeedMult * (adrenalineActive ? 1.6 : 1) * frostMult * rootMult * minigunBraceMult * adminSpeedMult * crouchMult * slideMult * fireBoost * _gimSlowNow() * (window.PVP_SWAP_PORTALS?.speedMult?.() ?? 1) * (modeRules().pace?.() ?? 1);
   // Drop the camera when crouching / sliding (eased)
   if (!window._crouchEye) window._crouchEye = PLAYER_EYE_HEIGHT;
   // Slide drops the eye to 0.70 m so the view clearly dips below normal
