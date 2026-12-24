@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   try{
     const page=await browser.newPage({viewport:{width:1280,height:850}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(()=>myId); await page.evaluate(()=>needPack('battle_simulator'));
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(async()=>{
@@ -15,6 +15,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       document.body.classList.remove('login-open');
       selectMode('battle_simulator');
       const select=document.getElementById('bs-map');select.value='duel_grid';select.onchange();
+      // Its map is not here yet: no start, or every shot asks for ground that is not there.
+      if(mapIsReady('duel_grid'))throw Error('This map should still be on its way');
+      const wait=needMap('duel_grid'),startButton=document.getElementById('bs-start');
+      sim.state.units=['ally','enemy'].map((team,i)=>({id:i+1,team,weapon:'ak20',utility:'',hp:100,x:i*3,z:0}));
+      sim.edit();if(!startButton.disabled)throw Error('A battle can start before its map is here');
+      await wait;await new Promise(go=>setTimeout(go,50));if(startButton.disabled)throw Error('The map is here and the battle cannot start');
+      select.onchange();
       const options=[...document.querySelectorAll('#bs-weapon option')];
       if(!options.some(o=>o.value==='combat_axe')||!options.some(o=>o.value==='omega_pistol'))throw Error('Missing melee/admin weapons');
       if(options.some(o=>WEAPONS.find(w=>w.id===o.value)?.archived))throw Error('Archived weapons offered');
@@ -28,12 +35,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       }
       if(found.length!==2)throw Error('No placement');
       sim.start();
-      // Freeze navigation/render cost; exercise the simulator combat and ragdoll frame itself.
+      // Two fighters who have seen each other and then stand still: only the simulator's own combat and ragdolls go on.
       const nativeAI=updateBotAI,nativeRender=renderer.render;
-      updateBotAI=()=>{};renderer.render=()=>{};
+      renderer.render=()=>{};
+      const faceOff=()=>{
+        for(const b of gameBots)b._simAbilityAt=b._simAttackAt=b._simUtilityAt=Infinity;
+        updateBotAI=nativeAI;
+        for(let i=0;i<40&&!getBotTarget(gameBots[0]);i++)sim.frame(.05);
+        if(!getBotTarget(gameBots[0]))throw Error('Never saw the enemy');
+        updateBotAI=()=>{};
+      };
+      faceOff();
       const attacker=gameBots[0],victim=gameBots[1];
       if(attacker.meleeId!=='combat_axe'||attacker.utilityId!=='frag')throw Error('Loadout not applied');
-      attacker._simAbilityAt=0;victim._simAbilityAt=Infinity;victim._simAttackAt=Infinity;victim._simUtilityAt=Infinity;
+      attacker._simAbilityAt=0;
       sim.frame(.05);
       if(!attacker._simAction?.spin)throw Error('No battleaxe whirlwind');
       const before=victim.hp;
@@ -64,14 +79,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       gameBots[0].lastShot=0;gameBots[0].reactionMs=0;
       for(let i=0;i<10&&!gameBots[1].dead;i++)sim.frame(.05);
       if(!gameBots[1].dead)throw Error('Admin weapon damage failed');
-      sim.edit();sim.state.units[0].weapon='ak20';sim.start();updateBotAI=()=>{};
-      gameBots[0]._simAbilityAt=0;gameBots[0]._simUtilityAt=Infinity;
-      gameBots[1]._simAbilityAt=Infinity;gameBots[1]._simAttackAt=Infinity;gameBots[1]._simUtilityAt=Infinity;
+      sim.edit();sim.state.units[0].weapon='ak20';sim.start();faceOff();
+      gameBots[0]._simAbilityAt=0;
       sim.frame(.05);
       if(Math.abs(sim.shotDamage(gameBots[0],WEAPONS.find(w=>w.id==='ak20'),10)-14)>.001)throw Error('Gun damage buff failed');
-      sim.edit();sim.state.units[0].weapon='storm_bloom';sim.start();
-      gameBots[0]._simAbilityAt=0;gameBots[0]._simUtilityAt=Infinity;
-      gameBots[1]._simAbilityAt=Infinity;gameBots[1]._simAttackAt=Infinity;gameBots[1]._simUtilityAt=Infinity;
+      sim.edit();sim.state.units[0].weapon='storm_bloom';sim.start();faceOff();
+      gameBots[0]._simAbilityAt=0;
       const orbTarget=gameBots[1],orbHp=orbTarget.hp;
       for(let i=0;i<45;i++)sim.frame(.05);
       const orbDamage=orbHp-orbTarget.hp;

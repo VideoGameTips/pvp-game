@@ -841,7 +841,7 @@ function startInspect() {
   model._secretInspect = secretInspectFor(id);
   model._inspectMode = true;
   model._reloadStart = Date.now();
-  { const own = _skinOwnsInspect(_activeModelSkin[id]), len = model._secretInspect?.triggered ? (model._secretInspect.duration || 3400) : INSPECT_MS;
+  { const own = _skinOwnsInspect(_activeModelSkin[id]), len = model._secretInspect?.triggered ? (model._secretInspect.duration || 3400) : (own && skinFx?.inspectMs) || INSPECT_MS;
     model._reloadDur = (_sheetInspect(id) && !model._secretInspect?.triggered) ? _sheetInspect(id) : own ? len : Math.max(INSPECT_MIN_MS, len); }   // (the 4 s floor is for the roll; a skin's own inspect keeps its own length)
   const ctx = getAudioCtx();
   if (ctx) {

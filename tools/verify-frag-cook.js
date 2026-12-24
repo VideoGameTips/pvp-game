@@ -30,7 +30,7 @@ function verifyRelay() {
     const page = await browser.newPage({ viewport:{width:390,height:844}, hasTouch:true });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(() => myId && typeof releaseFragCook==='function');
     await page.evaluate(() => { window.requestAnimationFrame=()=>0; });
     await page.waitForTimeout(100);

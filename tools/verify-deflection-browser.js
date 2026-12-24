@@ -4,8 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const browser=await chromium.launch({headless:true});
   try{
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/');
-    await page.waitForFunction(()=>myId&&typeof reflectBotShotAtPlayer==='function'&&typeof BOSS_DEFS!=='undefined'&&gunsReady());await page.evaluate(()=>needPack('arsenalBoss'));
+    await require('./open-game')(page,'mode_boss');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
       const check=(ok,msg)=>{if(!ok)throw Error(msg);},events=[],emit=socket.emit,shield=isShielded,walls=wallColliders.splice(0);
@@ -49,13 +48,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         meleeAbilityBuff=null;clear();
         selectedMeleeIdx=MELEE_ITEMS.findIndex(m=>m.id==='katana');activeSlot='melee';
         bot.hp=300;players[bot.id].hp=300;players[myId].hp=400;
+        const headshot=400-(()=>{activeSlot='primary';botHitsMe(bot.id,'srx',true);activeSlot='melee';const left=players[myId].hp;players[myId].hp=400;return left;})();
         meleeAbilityBuff=null;                                              // held, with its Deflect NOT on: just a blade, the shot is an ordinary hit
         botHitsMe(bot.id,'srx',true);
-        check(players[myId].hp===210&&bot.hp===300,'An idle katana returned a shot, or was not hit like anybody else: '+JSON.stringify({me:players[myId].hp,bot:bot.hp}));
+        check(players[myId].hp===400-headshot&&headshot>0&&bot.hp===300,'An idle katana returned a shot, or was not hit like anybody else: '+JSON.stringify({me:players[myId].hp,bot:bot.hp}));
         bot.hp=300;players[bot.id].hp=300;players[myId].hp=400;
-        meleeAbilityBuff={type:'deflect',endTime:Date.now()+1000,extendPer:100,extendLeft:2000};     // the Deflect on: now it returns the full 190 headshot
+        meleeAbilityBuff={type:'deflect',endTime:Date.now()+1000,extendPer:100,extendLeft:2000};     // the Deflect on: now it returns the full headshot
         botHitsMe(bot.id,'srx',true);
-        check(players[myId].hp===400&&bot.hp===110,'The katana did not return the full 190 headshot damage while its Deflect was on');
+        check(players[myId].hp===400&&bot.hp===300-headshot,'The katana did not return the full headshot damage while its Deflect was on');
         check(holdingReflectKatana()===true,'The katana is not reflecting while its Deflect is on');
         meleeAbilityBuff.endTime=Date.now()-1;                              // the window has run out (the frame loop clears the buff a frame later): idle again
         check(holdingReflectKatana()===false,'The katana kept reflecting after its window ran out');

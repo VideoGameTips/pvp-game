@@ -24,13 +24,8 @@ const VERBOSE = process.argv.includes('--verbose');
 // This used to slice helpers out of game.js one declaration at a time, which broke every time a builder
 // reached for something new. verify-boot.js already evaluates the whole game under stubs, so boot it the
 // same way here and take what is needed from it.
-const vm = require('vm');
 function load() {
-  const boot = fs.readFileSync(path.join(__dirname, 'verify-boot.js'), 'utf8');
-  const head = boot.slice(boot.indexOf('\n'), boot.indexOf('\nif (ok && process.argv.includes('));
-  const booted = vm.runInThisContext('(function (require, __dirname, process) {' + head + '\nreturn ok;\n})')(require, __dirname, { argv: [], env: process.env, exit: process.exit });
-  if (!booted) throw new Error('game.js did not boot: run node tools/verify-boot.js');
-  const run = code => vm.runInThisContext(code);
+  const run = require('./booted-game')();
   run('(() => { const window = {};\n' + fs.readFileSync(path.join(__dirname, '../public/stealth-series.js'), 'utf8') + '\nglobalThis.PVE_STEALTH = window.PVE_STEALTH; })()');
   const mmBody = src.match(/const MELEE_BUILDERS = \[([\s\S]*?)\n\];/)[1].replace(/\/\/[^\n]*/g, '');
   const meleeStock = run('(() => { const thunks = [' + mmBody
@@ -186,14 +181,16 @@ built.forEach((g, i) => {
   // A pair (the Akimbo) is two guns either side of the middle: each is centred on its own holder, not on the model.
   if (g._akimbo) {
     let off = 0;
-    g._akimbo.holders.forEach((h, k) => {
+    g._akimbo.holders.forEach((_, k) => {
       const gun = g._akimbo.guns[k];
+      // in the gun's own frame, for it is held at an angle; grip plates come as a left one and a right one, which even out
+      const own = gun.matrixWorld.clone().invert(), at = [];
       gun.traverse(o => {
         if (!o.isMesh || o.geometry.type !== 'ExtrudeGeometry' || o.userData.vmHand) return;
-        const b = new THREE.Box3().setFromObject(o);
-        const hx = new THREE.Vector3().setFromMatrixPosition(h.matrixWorld).x;
-        off = Math.max(off, Math.abs((b.min.x + b.max.x) / 2 - hx));
+        o.geometry.computeBoundingBox();
+        at.push(o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(own).x);
       });
+      at.forEach(x => { if (Math.abs(x) > 0.004 && !at.some(y => Math.abs(x + y) < 0.002)) off = Math.max(off, Math.abs(x)); });
     });
     if (off > 0.004) fail(rows[i].id, 'a pistol of the pair has its profile plate off-centre by ' + off.toFixed(4));
     return;
@@ -417,9 +414,9 @@ Object.entries(api.RELOAD_PROPS).forEach(([id, evs]) => {
     if (mk) { try { baseVis = meleeVis(mk()); } catch (e) {} }
     // Melee viewmodels deliberately hang low — the stock knife measures 43% and
     // the stock bat 50% — so the gun table's 80% floor is meaningless here. The
-    // absolute floor only catches an object that has fallen off the screen; the
+    // absolute floor only catches an object that has fallen off the screen (the stock katana rests lowest, at 15%); the
     // comparison against the weapon it replaces is what actually matters.
-    if (vis < 30) fail(skin.id, 'only ' + vis.toFixed(0) + '% of it is inside the view');
+    if (vis < Math.min(30, baseVis ?? 30)) fail(skin.id, 'only ' + vis.toFixed(0) + '% of it is inside the view');
     if (baseVis !== null && vis < baseVis - 20) fail(skin.id, 'only ' + vis.toFixed(0)
       + '% in frame against the stock melee\'s ' + baseVis.toFixed(0) + '%');
     out.push({ id: skin.id, melee: skin.melee, vis, baseVis, parts });

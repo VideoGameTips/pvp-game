@@ -4,7 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const browser=await chromium.launch({headless:true});
   try {
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(()=>typeof spawnTrainingDummies==='function' && typeof TRAINING_DUMMIES!=='undefined');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     await page.evaluate(async()=>{for(const id of ['blank','volcano'])await needMap(id);});   // (old maps: they come in a file of their own)

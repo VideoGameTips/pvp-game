@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   try {
     const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(()=>typeof updateDonutCoreReload==='function');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
@@ -27,7 +27,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           check(rig.coreWidth<rig.chamberWidth*.65,skin.id+': core is wider than the chamber');
           check(!_equip && _rProps.length===props,skin.id+': old magic reload or generic props leaked');
           check(rig.parts.every(p=>[p.object.position.x,p.object.position.y,p.object.position.z].every(Number.isFinite)),skin.id+': invalid expanded geometry');
-          if(t===.24)check(rig.parts.some(p=>p.object.position.distanceTo(p.position)>.04),skin.id+': housing did not expand');
+          if(t===.24)check(rig.parts.every(p=>p.object.position.distanceTo(p.position)>.02),skin.id+': housing did not expand');
           if(t===.35) {
             check(rig.old.visible && !rig.fresh.visible && rig.old.position.distanceTo(rig.seat)>.02,skin.id+': old core not removed');
             if(model._hands&&!model._hands.single)check(model._hands.front.position.distanceTo(rig.old.position)<.08,skin.id+': hand missed old core');

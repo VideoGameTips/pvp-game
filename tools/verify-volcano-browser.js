@@ -7,7 +7,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='warning'&&/\[(bespoke|theme|upgrade|gimmick)\]/.test(m.text()))errors.push(m.text());});
-    await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/',{waitUntil:'load'});
+    await require('./open-game')(page);
     await page.waitForFunction(()=>typeof activateMap==='function');
     await page.evaluate(()=>needMap('volcano'));   // (an old map: it comes in a file of its own)
     await page.evaluate(()=>{requestAnimationFrame=()=>0;requestPointerLockSafe=()=>{};});await page.waitForTimeout(100);

@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'domcontentloaded' });
+    await require('./open-game')(page);
     await page.waitForFunction(() => typeof updateActionWind === 'function');
     await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
     await page.waitForTimeout(100);

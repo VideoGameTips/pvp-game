@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const page = await browser.newPage({ viewport: { width, height: 840 }, hasTouch: width < 500 });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => typeof SKIN_FX !== 'undefined');
       await page.evaluate(() => {
         requestAnimationFrame = () => 0;

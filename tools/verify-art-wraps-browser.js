@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       page.on('console', message => { if (/shader error/i.test(message.text())) errors.push(message.text()); });
-      await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+      await require('./open-game')(page);
       await page.waitForFunction(() => typeof openItemSkins === 'function' && !!WEAPON_SKINS_BY_ID.breaking_news);
       const rows = await page.evaluate(() => {
         const check = (ok, msg) => { if (!ok) throw new Error(msg); };

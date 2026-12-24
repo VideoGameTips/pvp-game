@@ -6,7 +6,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   try {
     const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
+    await require('./open-game')(page);
     await page.waitForFunction(()=>window.PVP_LOBBY_CASE && typeof openSkinCase==='function');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;requestPointerLockSafe=()=>{};});await page.waitForTimeout(100);
     console.log(await page.evaluate(async()=>{
