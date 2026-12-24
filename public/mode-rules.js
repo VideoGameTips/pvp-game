@@ -291,6 +291,6 @@ MODE_RULES.br = {
     const up = Object.keys(match.lives).filter(k => match.lives[k] > 0);
     if (up.length <= 1) endMatch(up[0] === myId ? 'ally' : 'enemy', up[0] === myId ? 'LAST ONE STANDING!' : 'BETTER LUCK NEXT TIME');
   },
-  bar: () => [`${match.lives[myId] ?? 0}/${match.cfg.livesPerPlayer || 3} LIVES`, modeName(), `${match.roundActive ? Object.values(match.lives).filter(n => n > 0).length : gameBots.length + 1} PLAYERS ALIVE`],      // (the lives are handed out when the countdown ends)
+  bar: () => { const says = MAP_MECH[activeMapName]?.says?.(); return [`${match.lives[myId] ?? 0}/${match.cfg.livesPerPlayer || 3} LIVES`, says?.[0] || modeName(), `${match.roundActive ? Object.values(match.lives).filter(n => n > 0).length : gameBots.length + 1} PLAYERS ALIVE`, says?.[1]]; },      // (the lives are handed out when the countdown ends)
   score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
 };
