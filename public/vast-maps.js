@@ -68,8 +68,6 @@
 
   // ── the far country: 16 m squares out to the edge and past it. Built the first time the map is opened, so no other map pays for it ──
   const OC = 16, OX = 1536, OZ = 1728, ONX = 2 * OX / OC + 1, ONZ = 2 * OZ / OC + 1;
-  // villages and farms out along the road: [z, how far off it]. Each has its twin at the other end
-  const FAR_VILLAGES = [], FAR_FARMS = [];              // (none any more: the map ends long before where they stood)
   // The airfield: one behind each team, out to the side of the yard (the other is this one turned round). Flat, bare, and
   // where the aircraft of public/air-wing.js stand. `offField` = how far outside it a point is (0 on it).
   const offField = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 30), Math.max(0, 290 - pz, pz - 440)); };
@@ -91,7 +89,6 @@
   const keepClear = (x, z) => softStep(0, 30, offField(x, z)) * softStep(12, 30, Math.abs(x - roadX(z))) * (Math.abs(x) < 130 && Math.abs(z) > HZ - 56 && Math.abs(z) < HZ + 112 ? 0 : 1);
   function makeFar() {
     const grid = new Float32Array(ONX * ONZ), raw = new Float32Array(ONX * ONZ);
-    const places = [...FAR_VILLAGES.map(([z, o]) => [roadX(z) + o, z, 36]), ...FAR_FARMS.map(([z, o]) => [roadX(z) + o, z, 38])];
     for (let j = 0; j < ONZ; j++) for (let i = 0; i < ONX; i++) {
       const x = i * OC - OX, z = j * OC - OZ, range = Math.max(0, fbm(x / 1100 + 4, z / 1100 + 2) + 0.42), ridge = Math.max(0, 1 - Math.abs(fbm(x / 640 + 9, z / 640 + 3)) * 2.1);
       const high = range * 270 + ridge * ridge * 210 + fbm(x / 250, z / 250) * 46 + fbm(x / 90 + 7, z / 90) * 13;
@@ -100,7 +97,6 @@
     for (let j = 0; j < ONZ; j++) for (let i = 0; i < ONX; i++) {
       const k = j * ONX + i, x = i * OC - OX, z = j * OC - OZ, w = softStep(-320, 320, z), dr = Math.abs(x - roadX(z));
       let h = (raw[k] * w + raw[ONX * ONZ - 1 - k] * (1 - w)) * softStep(60, 640, dr) + Math.max(0, fbm(x / 130, z / 130) * (z < 0 ? -1 : 1) + 0.3) * 18 * softStep(24, 100, dr);
-      for (const [px, pz, R] of places) for (const s of [1, -1]) if (Math.abs(x - s * px) < R + 90 && Math.abs(z - s * pz) < R + 90) h *= softStep(R, R + 80, Math.hypot(x - s * px, z - s * pz));
       grid[k] = h;
     }
     const lim = 1.05 * OC;
@@ -109,7 +105,6 @@
       const lo = Math.min(grid[j * ONX + Math.max(0, i - 1)], grid[j * ONX + Math.min(ONX - 1, i + 1)], grid[Math.max(0, j - 1) * ONX + i], grid[Math.min(ONZ - 1, j + 1) * ONX + i]) + lim; if (grid[k] > lo) grid[k] = lo;
     }
     for (let k = 0, n = ONX * ONZ; k < n / 2; k++) grid[k] = grid[n - 1 - k] = (grid[k] + grid[n - 1 - k]) / 2;
-    window.PVP_BASES?.level(grid, ONX, ONZ, OC, OX, OZ, window.PVP_BASES.far, keepClear);
     const ground = (x, z) => {
       const fx = (x + OX) / OC, fz = (z + OZ) / OC; if (fx < 0 || fz < 0 || fx > ONX - 1 || fz > ONZ - 1) return 0;
       const i = Math.min(ONX - 2, Math.floor(fx)), j = Math.min(ONZ - 2, Math.floor(fz)), k = j * ONX + i;
@@ -273,8 +268,8 @@
   // far is a cheap stand-in. Either way it is one model drawn over and over (instancing): each one only stores where it stands and how big it is ──
   const TREES = [];                                                                                         // [x, y, z, size, kind]; the wooded clumps in the middle add theirs while the map is laid out
   const ROCKS = [];                                                                                         // [x, y, z, [half width, half height, half depth], kind, turn]
-  // list; near: how far out the full models reach; full: for each kind its [geometry, material] parts; far: [which kinds, geometry, material, is it worth drawing far off]
-  function field(list, { near, cap, full, far, place, shadows }) {
+  // list; near: how far out the full models reach (within: less for some); full: for each kind its [geometry, material] parts; far: [which kinds, geometry, material, is it worth drawing far off]
+  function field(list, { near, reach: within = () => near, cap, full, far, place, shadows }) {
     const o = new THREE.Object3D(), cells = new Map(), CELL_M = 64, eye = { value: new THREE.Vector3(1e9, near, 1e9) };   // (eye: where the full ones are centred, and how far out they reach)
     for (const t of list) { const c = Math.floor(t[0] / CELL_M) + ',' + Math.floor(t[2] / CELL_M); (cells.get(c) || cells.set(c, []).get(c)).push(t); }
     // the far ones, in squares. The graphics card drops any that stand inside the full-model circle
@@ -297,7 +292,7 @@
       eye.value.set(cx, near, cz);
       const n = full.map(() => 0), reach = Math.ceil(near / CELL_M), ci = Math.floor(cx / CELL_M), cj = Math.floor(cz / CELL_M);
       for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) for (const t of cells.get(i + ',' + j) || []) {
-        if (Math.hypot(t[0] - cx, t[2] - cz) >= near || n[t[4]] >= cap) continue;
+        if (Math.hypot(t[0] - cx, t[2] - cz) >= Math.min(near, within(t)) || n[t[4]] >= cap) continue;
         const m = place(o, t); for (const mesh of pool[t[4]]) mesh.setMatrixAt(n[t[4]], m); n[t[4]]++;
       }
       pool.forEach((parts, k) => { for (const mesh of parts) { mesh.count = n[k]; mesh.instanceMatrix.needsUpdate = true; } });
@@ -313,8 +308,11 @@
       place: (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; },
     });
     const R = window.PVP_ROCK, stone = R.material();
-    field(ROCKS, { near: 200, cap: 600, shadows: true,
-      full: R.KINDS.map((kind, i) => [[R.make(kind, i + 1, 6), stone]]),
+    // most of them are knee-high: those get a third of the triangles and are left out sooner (a pebble 80 m away is a dot)
+    const few = R.KINDS.length;
+    for (const t of ROCKS) if (t[3][0] < 0.6) t[4] += few;
+    field(ROCKS, { near: 200, cap: 600, shadows: true, reach: t => 60 + t[3][0] * 130,
+      full: [6, 3].flatMap(detail => R.KINDS.map((kind, i) => [[R.make(kind, i + 1, detail), stone]])),
       far: R.KINDS.map((kind, i) => [[i], R.make(kind, i + 1, 1), stone.clone(), t => t[3][0] > 1.1]),       // (pebbles are not worth drawing from far off)
       place: (o, [x, y, z, k, , turn]) => { o.position.set(x, y, z); o.scale.set(k[0], k[1], k[2]); o.rotation.set(0, turn, 0); o.updateMatrix(); return o.matrix; },
     });
@@ -325,9 +323,8 @@
   const cliffAbove = (ground, x, z) => { const y = ground(x, z); for (let k = 0; k < 8; k++) if (ground(x + Math.cos(k * 0.785) * 16, z + Math.sin(k * 0.785) * 16) - y > 9) return true; return false; };
   // loose stones, and big boulders out in the far country (those are solid: an unseen box stands in each)
   function strewRocks(ground) {
-    const r = seeded(137), places = [...FAR_VILLAGES, ...FAR_FARMS].map(([z, off]) => [roadX(z) + off, z]);
-    const built = (x, z, pad) => places.some(t => Math.hypot(x - t[0], z - t[1]) < pad || Math.hypot(x + t[0], z + t[1]) < pad);
-    const clear = (x, z) => Math.abs(x - roadX(z)) > 9 && !built(x, z, 42) && !(Math.abs(z) > HZ - 36 && Math.abs(z) < HZ + 10 && Math.abs(x) < 30);
+    const r = seeded(137);
+    const clear = (x, z) => Math.abs(x - roadX(z)) > 9 && !(Math.abs(z) > HZ - 36 && Math.abs(z) < HZ + 10 && Math.abs(x) < 30);
     const stone = (x, z, size) => {
       if (!clear(x, z) || steepness(ground, x, z) > 0.45) return;
       const half = size * (0.55 + r() * 0.25);
@@ -347,7 +344,7 @@
     lone(40, HX, HZ); lone(120, BIGX, BIGZ);
     for (let i = 0, placed = 0; i < 40000 && placed < 16; i++) {
       const x = (r() * 2 - 1) * (BIGX - 60), z = r() * (BIGZ - 60), w = 2 + Math.pow(r(), 2) * 4, d = 2 + Math.pow(r(), 2) * 4, h = 1.5 + r() * 3, turn = r() * 3.14, kind = Math.floor(r() * 3);
-      if ((Math.abs(x) < HX + 30 && Math.abs(z) < HZ + 30) || Math.abs(x - roadX(z)) < 30 || built(x, z, 90) || steepness(ground, x, z) > 0.3 || !cliffAbove(ground, x, z)) continue;
+      if ((Math.abs(x) < HX + 30 && Math.abs(z) < HZ + 30) || Math.abs(x - roadX(z)) < 30 || steepness(ground, x, z) > 0.3 || !cliffAbove(ground, x, z)) continue;
       for (const s of [1, -1]) {
         const px = s * x, pz = s * z, top = ground(px, pz) + h * 0.8, ry = h * 0.8;
         addMapBox(ID, px, top - ry, pz, (w + d) * 0.78, ry * 2 - 0.4, (w + d) * 0.78, 0xffffff).visible = false;   // (square on: a turned box costs dozens)
@@ -358,29 +355,30 @@
   }
   // the forests out there: tens of thousands of trees, pines higher up and oaks mixed in on the low ground
   function farWoods(ground) {
-    const r = seeded(91), taken = [...FAR_VILLAGES, ...FAR_FARMS].map(([z, off]) => [roadX(z) + off, z]); let n = 0;
+    const r = seeded(91); let n = 0;
     for (let i = 0; i < 60000 && n < 5000; i++) {
       const x = (r() * 2 - 1) * (BIGX + 400), z = (r() * 2 - 1) * (BIGZ + 400), k = 0.7 + r() * 0.6;
       if (Math.abs(x) < HX + 20 && Math.abs(z) < HZ + 20) continue;
       const near = Math.max(Math.abs(x), Math.abs(z)) < 900;
-      if (noise(x / (near ? 55 : 230), z / (near ? 55 : 230)) < (near ? -0.3 : 0.12) || Math.abs(x - roadX(z)) < 45 || taken.some(t => Math.abs(x - t[0]) < 48 && Math.abs(z - Math.sign(z) * t[1]) < 48 || Math.abs(x + t[0]) < 48 && Math.abs(z + t[1]) < 48)) continue;
+      if (noise(x / (near ? 55 : 230), z / (near ? 55 : 230)) < (near ? -0.3 : 0.12) || Math.abs(x - roadX(z)) < 45) continue;
       const y = ground(x, z); if (y < 0 || y > (near ? 40 : 150)) continue;
       TREES.push([x, y, z, k, y < 25 && noise(x / 140 + 9, z / 140) > 0.05 ? 2 : r() < 0.5 ? 0 : 1]); n++;
     }
   }
-  // thousands of separate boxes and tree tops would each be a draw: join the ones that share a material, square by square. The colliders are untouched
+  // thousands of separate boxes and tree tops would each be a draw: join the ones that share a material, square by square (small
+  // squares for what has a plainer stand-in: single sandbags are drawn only within some 100 m). The colliders are untouched
   function* bake() {
     const squares = new Map(), nm = new THREE.Matrix3();
     for (const o of [...group().children]) {
       if (!o.isMesh || o.isInstancedMesh || !o.visible || o.material.vertexColors || o.material.polygonOffset || Array.isArray(o.material)) continue;
       o.updateMatrixWorld(true);
-      const at = Math.floor(o.position.x / 192) + ',' + Math.floor(o.position.z / 192), key = o.material.uuid + ',' + (o.userData.lod || '') + ',' + at;
+      const side = o.userData.lod ? 96 : 192, at = Math.floor(o.position.x / side) + ',' + Math.floor(o.position.z / side), key = o.material.uuid + ',' + (o.userData.lod || '') + ',' + at;
       (squares.get(key) || squares.set(key, Object.assign([], { at, lod: o.userData.lod || '' })).get(key)).push(o);
     }
     const lods = new Map(), gone = new Set();
     const lodAt = at => lods.get(at) || lods.set(at, (() => { const [i, j] = at.split(',').map(Number), lod = new THREE.LOD(), near = new THREE.Group(), far = new THREE.Group();
-      lod.position.set((i + 0.5) * 192, 0, (j + 0.5) * 192); near.position.copy(lod.position).negate(); far.position.copy(near.position);
-      const n = new THREE.Group(), f = new THREE.Group(); n.add(near); f.add(far); lod.addLevel(n, 0); lod.addLevel(f, 320); lod.userData.themeDecor = true; group().add(lod); return { near, far }; })()).get(at);
+      lod.position.set((i + 0.5) * 96, 0, (j + 0.5) * 96); near.position.copy(lod.position).negate(); far.position.copy(near.position);
+      const n = new THREE.Group(), f = new THREE.Group(); n.add(near); f.add(far); lod.addLevel(n, 0); lod.addLevel(f, 160); lod.userData.themeDecor = true; group().add(lod); return { near, far }; })()).get(at);
     for (const list of squares.values()) {
       if (list.length < 2 && !list.lod) continue;
       let n = 0, at = 0;
@@ -518,8 +516,6 @@
           K.b((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az), 1.6, Math.max(ground(ax, az), ground(bx, bz)) + 2.2, 0, -Math.atan2(bz - az, bx - ax)); }
         claim((x0 + x1) / 2, (z0 + z1) / 2, 26);
       }
-      for (const [z, o] of FAR_VILLAGES) village(roadX(z) + o, z, 'Far village');
-      for (const [z, o] of FAR_FARMS) farm(roadX(z) + o - 6, z, 'Outlying farm');
       // woods: trunks you can hide behind, with a crown above that is only a look. Clumps of them over the whole country
       const wood = (cx, cz, rad, count) => {
         for (let i = 0; i < count; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;

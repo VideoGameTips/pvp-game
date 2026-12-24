@@ -63944,7 +63944,7 @@ socket.on('playerRespawned', p => {
       if (p.forcedReset) camera.position.set(p.x, eyeOnLand(p.x, p.z), p.z);
     } else {
       // Always teleport to the player's team side — never trust server's center-ish spawn.
-      if (p.clientSpawn && match?.type === 'br') { /* you are already where brSpawnSpot put you, on the ground */ }
+      if ((p.clientSpawn || p.forcedReset) && match?.type === 'br') { /* you are already where brSpawnSpot put you, on the ground */ }
       else if (p.forcedReset || p.clientSpawn) {
         if (inLobby && window.PVP_NEXUS) { const home = window.PVP_NEXUS.spawn; camera.position.set(home.x, home.y, home.z); }   // (the lobby's way in is upstairs; the server only knows the ground)
         else camera.position.set(p.x, eyeOnLand(p.x, p.z), p.z);
@@ -67346,7 +67346,7 @@ function updateMatchHUD() {
     R.textContent = `BEST ${Math.max(waveDash.best, score)}`;
   } else if (match.type === 'br') {
     const myLives = match.lives[myId] ?? 0;
-    const alive = Object.values(match.lives).filter(v => v > 0).length;
+    const alive = match.roundActive ? Object.values(match.lives).filter(v => v > 0).length : gameBots.length + 1;   // (the lives are handed out when the countdown ends)
     L.textContent = `❤️ ${myLives}/${match.cfg.livesPerPlayer || 3} LIVES`;
     C.textContent = `👑 KING OF THE HILL`;
     R.textContent = `${alive} PLAYERS ALIVE`;
