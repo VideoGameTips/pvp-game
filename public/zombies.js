@@ -44,6 +44,21 @@ function zombieTargetFor(bot) {
   if (match?.type === 'laststand' && !(best && bot.mine)) for (const o of gameBots) if (!o.zombie && !o.dead && o.team === 'ally') look(o.x, (o.y || 0) + 1.65, o.z, { bot: o });
   return best;
 }
+// Whom it is after stands on another floor, or on top of something. They know no stairs, and a place where they never come is a place to wait in for ever: so
+// after a moment it digs itself in and comes up out of the floor beside them, one after the other.
+let _nextUp = 0;
+function zombieDigs(bot, tgt, dt, now) {
+  const feet = tgt.y - 1.65, far = Math.hypot(tgt.x - bot.x, tgt.z - bot.z);
+  bot._below = Math.abs(feet - (bot.y || 0)) > 1.6 ? (bot._below || 0) + dt : 0;
+  if (bot._below < 1.5 || now < _nextUp || far > 14 && !(bot.y > 0.6)) return;                                  // (on the ground it walks as far as it can first)
+  for (const r of [Math.max(4, Math.min(9, far)), 4, 3, 2, 1.3]) for (let k = 0, a = Math.random() * 7; k < 8; k++, a += Math.PI / 4) {
+    const x = tgt.x + Math.cos(a) * r, z = tgt.z + Math.sin(a) * r, y = botSupportY(x, z, feet, 0.7, 0.9), [rx, rz] = resolvePosCollisions(x, z, y);
+    if (!(Math.abs(y - feet) < 1) || Math.hypot(rx - x, rz - z) > 0.05) continue;
+    Object.assign(bot, { x, z, y, risen: now + 600, _below: 0, _windup: 0 });
+    _nextUp = now + 700;
+    return;
+  }
+}
 let _clawFree = {}, _deadWait = 0;      // (when the next claw may come at whom; _deadWait: since when they stand still, in the tower, because you are looking at something else)
 function zombieThink(bot, dt, now) {
   const ls = !!(match && match.type === 'laststand');
@@ -57,6 +72,7 @@ function zombieThink(bot, dt, now) {
   if (now < (bot._chillUntil || 0)) spd *= 0.5;
   if (now < (bot._rootUntil || 0)) spd = 0;
   const me = tgt, tower = !!(match.zombie && match.zombie.tower), fy = bot.floorY || 0;
+  if (!tower) { zombieDigs(bot, tgt, dt, now); if (now < bot.risen) return; }
   const dx = me.x - bot.x, dz = me.z - bot.z, dist = Math.hypot(dx, dz) || 0.001;
   bot.rotY = Math.atan2(-dx, -dz);
   if (dist > 1.25 && spd > 0 && !bot.yVel) {                    // (not while it is flung through the air; up on a crate it walks on)
@@ -71,6 +87,10 @@ function zombieThink(bot, dt, now) {
       if (od < 0.7 && od > 0.001) { nx += ox / od * (0.7 - od) * 0.5; nz += oz / od * (0.7 - od) * 0.5; }
     }
     [nx, nz] = resolvePosCollisions(nx, nz, bot.y || 0);
+    if (!tower) {                                          // (up there: along the floor, not over its edge)
+      const y = botSupportY(nx, nz, bot.y || 0, 0.5, 0.9);
+      if (Math.abs(y - (bot.y || 0)) < 1) bot.y = y; else if (bot.y > 0.6) { nx = bot.x; nz = bot.z; }
+    }
     if (tower && botGroundYAt(nx, nz, bot.y || 0, 1.05, 2.2) < fy - 0.2) { nx = bot.x; nz = bot.z; }   // not over the hole
     if (!isBotOutOfBoundsXZ(nx, nz)) { bot.x = nx; bot.z = nz; }
   }
