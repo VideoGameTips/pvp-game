@@ -27,8 +27,8 @@ function showDeathCard(killerId, way) {
   } else if (info.weapon && window.PVP_VEHICLES?.weaponName(info.weapon)) facts.push(T(window.PVP_VEHICLES.weaponName(info.weapon)));
   if (info.cause === 'hazard' && info.label) facts.push(T(info.label));
   if (info.head) facts.push(T('Headshot'));
-  const at = other && remoteMeshes[killerId]?.position;
-  if (at) facts.push(Math.round(Math.hypot(camera.position.x - at.x, camera.position.z - at.z)) + ' m');
+  const at = other && !resolveBot(killerId)?.zombie && remoteMeshes[killerId]?.position, from = KILLER_VIEW.active ? KILLER_VIEW.savedPos : camera.position;      // (by now you may be looking through their eyes)
+  if (at) facts.push(Math.round(Math.hypot(from.x - at.x, from.z - at.z)) + ' m');
   for (const tag of (info.tags || []).slice(0, 2)) if (!/^(FELL|HEADSHOT)$/i.test(tag)) facts.push(T(tag));
   line.append(facts.join(' · '));
   // The third: what happens next.
