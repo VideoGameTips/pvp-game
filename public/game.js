@@ -67310,6 +67310,7 @@ function feel2Css() {
   .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
   .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
   body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
+  body.touch-ui:has(.intro-card) #weapon-selector { visibility: hidden; }
   body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
   .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
@@ -73157,6 +73158,7 @@ function pushKillfeed(targetId, killerId) {
     #ammo.low #ammo-count { animation: polAmmo 0.55s ease-out 1; display: inline-block; }
     @keyframes polAmmo { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
     @media (max-width:600px), (max-height:440px) { .pol-mk { top:17%; } .pol-mk b { font-size:19px; } .pol-mk-caption { min-height:45px; } }
+    @media (orientation:portrait) { body.touch-ui .pol-mk { top:212px; } }      /* (under the kills and the messages) */
     @media (hover: hover) {
       div[id$="-panel"] button, #mode-screen button, #shop-screen button, #match-over-screen button, #death-screen button, #loadout-screen button, #login-screen button, #waiting-screen button { transition: filter 0.12s ease, box-shadow 0.12s ease; }
       div[id$="-panel"] button:hover:not(:disabled), #mode-screen button:hover:not(:disabled), #shop-screen button:hover:not(:disabled), #match-over-screen button:hover:not(:disabled), #death-screen button:hover:not(:disabled), #loadout-screen button:hover:not(:disabled), #login-screen button:hover:not(:disabled), #waiting-screen button:hover:not(:disabled) { filter: brightness(1.2); box-shadow: 0 0 0 1px rgba(136,255,204,0.5), 0 0 12px rgba(136,255,204,0.22); }
