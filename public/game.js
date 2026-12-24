@@ -13817,7 +13817,7 @@ function resetCombatResources() {
   const harpoonIdx=WEAPONS.findIndex(w=>w.id==='harpoon_gun');
   weaponAmmo[harpoonIdx]={ammo:WEAPONS[harpoonIdx].mag,reserve:0};
   supportUses[selectedSupportIdx] = fixed?.throws ?? SUPPORT_ITEMS[selectedSupportIdx].uses;
-  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
+  cancelReload(); shooting = false; lowerSights(); targetFOV = baseFOV();
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   minigunBraceHeld = false; resetMinigunSpool();
   chainGunSpin = 0; chainGunLastShotAt = 0;
@@ -13847,7 +13847,7 @@ function holdFixedKit(id = selectedModeConfig?.fixedKit || match?.cfg?.fixedKit)
   weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
   weaponAmmo[selectedPrimaryIdx] = { ammo: kit.rounds, reserve: kit.rounds };
   supportUses[selectedSupportIdx] = kit.throws ?? (SUPPORT_ITEMS[selectedSupportIdx]?.uses || 2);
-  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
+  cancelReload(); shooting = false; lowerSights(); targetFOV = baseFOV();
   activeSlot = kit.hold;
   hideHeldModels();
   currentWeaponIdx = selectedPrimaryIdx;
@@ -26554,7 +26554,7 @@ function killLocalOutOfBounds(killerId = null) {
   if (me) { me.hp = 0; me.dead = true; }
   updateHealthHUD(0);
   isDead = true;
-  lowerSights(); targetFOV = baseFOV(); shooting = false; reloading = false;
+  lowerSights(); targetFOV = baseFOV(); shooting = false; cancelReload();
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   tellServerIDied(killerId, meta);
   playSoundEvent('air_launch', { volume: 1.0, minGap: 80 });
@@ -26686,7 +26686,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
     isDead = true;
     tellServerIDied(botId, { weapon: weaponId, headshot: !selfInflicted && _botHitHead });
     lowerSights(); targetFOV = baseFOV(); shooting = false;
-    reloading = false;
+    cancelReload();
     // Clear any active buffs so bots stop reacting to a dead player's lingering effects
     abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
     const scope = document.getElementById('scope-overlay');
@@ -27392,7 +27392,7 @@ socket.on('playerDied', data => {
   const echoOfMine = data.targetId === myId && isDead && (match?.type === 'br' || performance.now() - _localDeathAt < 4000);
   if (data.targetId===myId && !echoOfMine) {
     isDead=true; lowerSights(); targetFOV=baseFOV(); shooting=false;
-    reloading=false;
+    cancelReload();
     // Clear lingering buffs so bots resume normal AI
     abilityBuff=null; meleeAbilityBuff=null; pendingFanFire=null;
     document.getElementById('scope-overlay').style.display='none';

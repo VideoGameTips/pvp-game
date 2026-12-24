@@ -2401,6 +2401,19 @@ function _reloadRest(model) {                    // the gun back where it is hel
   }
 }
 
+// Broken off half way (you fire, you throw): the gun and the hands come home in a moment, they are not simply there.
+const _SETTLE_MS = 130;
+const _settlers = model => [model, model._parts?.main, model._hands?.rear, !model._hands?.single && model._hands?.front].filter(Boolean);
+function _settleFrom(model) {
+  model._settle = { from: performance.now(), pieces: _settlers(model).map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone() })) };
+}
+function _settleStep(model) {
+  const { from, pieces } = model._settle, left = 1 - (performance.now() - from) / _SETTLE_MS;
+  _reloadRest(model);
+  if (left <= 0) { model._settle = null; return; }
+  for (const { o, p, q } of pieces) { o.position.lerp(p, left * left); o.quaternion.slerp(q, left * left); }
+}
+
 function updateReloadAnim() {
   const model = weaponModels[currentWeaponIdx];
   updateActiveReloadHUD();
@@ -2415,7 +2428,11 @@ function updateReloadAnim() {
   }
   const H = model._hands;
   if (!going) {
-    if (model._wasReloading) { _reloadRest(model); model._wasReloading = false; }
+    if (model._wasReloading) {
+      model._wasReloading = false;
+      if (performance.now() - model._reloadPosed < 60 && !(_equip && _equip.model === model)) _settleFrom(model); else _reloadRest(model);
+    }
+    if (model._settle) _settleStep(model);
     return;
   }
   if (!model._homePos) model._homePos = model.position.clone();
@@ -2424,11 +2441,11 @@ function updateReloadAnim() {
     if (!model._frontHid) { model._frontHid = true; model._frontWas = H.front.visible; }
     H.front.visible = false;
   }
-  model._wasReloading = true;
+  model._wasReloading = true; model._reloadPosed = performance.now(); model._settle = null;
   const t = Math.min(1, (Date.now() - model._reloadStart) / model._reloadDur);
   if (t >= 1) {
     if (model._inspectMode) { clearSecretInspect(model, true); model._reloadStart = 0; }
-    model._inspectMode = false; _reloadRest(model); return;
+    model._inspectMode = false; model._reloadPosed = 0; _reloadRest(model); return;
   }
 
   if (donutReload) { updateDonutCoreReload(model,t); return; }
