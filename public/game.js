@@ -48407,7 +48407,7 @@ function creditWeaponKill(weaponId) {
                  || MELEE_ITEMS.find(m => m.id === weaponId)?.name
                  || SUPPORT_ITEMS.find(s => s.id === weaponId)?.name
                  || weaponId;
-      showAnnouncement(`🏆 ${tier.title.toUpperCase()}`, `${wname} · ${tier.kills} kills`, tier.color, 3500);
+      showAnnouncement(tier.title, `${wname} · ${tier.kills} kills`, tier.color, 3500);
       break;
     }
   }
@@ -72016,7 +72016,7 @@ function gunGameAdvance(killerId) {
       showAnnouncement('⚔️ FINAL TIER', 'Get a knife kill to win!', '#ff44ff', 2500);
     } else {
       forcePlayerWeapon(newWeapon);
-      showAnnouncement(`TIER ${next + 1}/${GUN_GAME_TIERS.length}`, newWeapon.toUpperCase(), '#ff44ff', 1800);
+      showAnnouncement(`TIER ${next + 1}/${GUN_GAME_TIERS.length}`, weaponDisplayName(newWeapon), '#ff44ff', 1800);
     }
   } else {
     // Bot got a kill — advance their weapon too so they keep up
@@ -72407,7 +72407,7 @@ function updateMatchHUD() {
       const t = match.gunTier[myId] || 0;
       L.textContent = `TIER ${t + 1}/${GUN_GAME_TIERS.length}`;
       C.textContent = `🔫 GUN GAME`;
-      R.textContent = GUN_GAME_TIERS[t]?.toUpperCase() || '';
+      R.textContent = GUN_GAME_TIERS[t] ? weaponDisplayName(GUN_GAME_TIERS[t]) : '';
     } else if (sub === 'speedrun') {
       const elapsed = match.speedrunStart ? (Date.now() - match.speedrunStart) / 1000 : 0;
       L.textContent = `KILLS ${match.speedrunKills}/${SPEEDRUN_KILL_GOAL}`;
