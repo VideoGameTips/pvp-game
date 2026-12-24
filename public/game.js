@@ -3772,7 +3772,7 @@ function resolveWallCollisions() {
 // got skipped and bots phased straight through them.)
 function resolvePosCollisions(px, pz, feetY = 0) {
   const RADIUS = PLAYER_RADIUS;
-  for (const box of wallColliders) {
+  for (const box of wallsAt(px, pz)) {
     if (feetY >= box.max.y - 0.08) continue;
     // A slab overhead -- a roof, a deck, a bridge -- is not in the way: only what overlaps the body is. Without this
     // every box above a bot's head pushed it sideways out to that box's NEAREST EDGE: a roof 100 m across threw every
@@ -3902,7 +3902,7 @@ function botGroundYAt(x, z, fromY = 0, stepUp = 0.95, dropReach = 1.25) {
     if (y == null) continue;
     if (y <= fromY + stepUp && fromY - y <= dropReach) ground = Math.max(ground, y);
   }
-  for (const box of wallColliders) {
+  for (const box of wallsAt(x, z)) {
     if (!_standable(box)) continue;
     if (x < box.min.x - PLAYER_RADIUS || x > box.max.x + PLAYER_RADIUS) continue;
     if (z < box.min.z - PLAYER_RADIUS || z > box.max.z + PLAYER_RADIUS) continue;
@@ -29654,7 +29654,7 @@ function hasLineOfSight(x1, z1, x2, z2, y1 = 1.0, y2 = y1) {
   if (dx === 0 && dz === 0) return true;
   const T = MAP_TERRAIN[activeMapName];
   if (T) { y1 = Math.max(y1, T(x1, z1) + 1.0); y2 = Math.max(y2, T(x2, z2) + 1.0); if (terrainHit(x1, y1, z1, x2, y2, z2) < 0.98) return false; }   // a hill in the way
-  for (const box of wallColliders) {
+  for (const box of wallsAlong(x1, z1, x2, z2)) {
     // Height counts: a roof above the line, a kerb below it, or low cover the line passes over, do not block it.
     if (box.min.y > Math.max(y1, y2) + 0.05 || box.max.y < Math.min(y1, y2) - 0.05) continue;
     let tmin = 0.08, tmax = 0.92;
@@ -29713,7 +29713,7 @@ function sightRayClear(from, to) {
   if (distance < .00001) return !wallColliders.some(b => b.containsPoint(from));
   if (terrainHit(from.x, from.y, from.z, to.x, to.y, to.z) < 0.995) return false;
   _sightRay.set(from, _sightDelta.divideScalar(distance));
-  for (const box of wallColliders) {
+  for (const box of wallsAlong(from.x, from.z, to.x, to.z)) {
     if (box.max.x < Math.min(from.x, to.x) || box.min.x > Math.max(from.x, to.x)
         || box.max.z < Math.min(from.z, to.z) || box.min.z > Math.max(from.z, to.z)
         || box.max.y < Math.min(from.y, to.y) || box.min.y > Math.max(from.y, to.y)) continue;
@@ -30419,7 +30419,7 @@ function updateBullets(dt) {
         _bulletRayDir.set(tDx / travelDist, tDy / travelDist, tDz / travelDist);
         _bulletRay.set(_bulletPrev, _bulletRayDir);
         let wallHit = false;
-        for (const box of wallColliders) {
+        for (const box of wallsAlong(px0, pz0, _bpos.x, _bpos.z)) {
           if (_bulletRay.intersectBox(box, _wallHitPt)) {
             // intersectBox gives closest entry; accept if within travel distance
             const hitDistSq = _wallHitPt.distanceToSquared(_bulletPrev);

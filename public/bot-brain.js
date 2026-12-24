@@ -695,6 +695,7 @@ function updateBotAI(dt, sim = null) {
   if (_sightDebugOn) drawSightDebug(sim?.now ?? Date.now());
   if (!gameBots.length || match?.type === 'range' || (adminCheats.freezeBots && currentUser?.isAdmin)) return;      // (the range moves its own targets)
   const now = sim?.now ?? Date.now(), live = !match || match.roundActive;
+  if (sim) lookAtWalls();
   _navFills = 0; runWays();
   if (M4_TOWER_MAP_NAMES.has(activeMapName)) {                        // closed rooms: never outside the wall, whatever the frame rate
     const { halfX, halfZ } = getMapBoundsRect();
