@@ -15,7 +15,7 @@
 //   score()              the line under the result
 //   clean()              puts away everything the mode made
 //   own                  the mode tells its own story: no bar, no death card, no countdown
-//   practice, teamMvp, liveLoadout: nothing is won here | the winners' best player is shown | the kit can be changed at the start
+//   practice, noFight, teamMvp, liveLoadout: nothing is won here | nothing to shoot at: no kills in the result, and the mouse may be loose | the winners' best player is shown | the kit can be changed at the start
 const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.death(id) }, backrooms: { own: true, holds: () => ({ melee: 'fists' }) } }, NO_RULES = {};
 function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) || NO_RULES; }
 function modeName() { return PVP_SETS.label(currentModeId()); }
@@ -306,18 +306,4 @@ MODE_RULES.range = {
     if (mesh) mesh.rotation.x = Math.PI / 2;      // the target tips over
   },
   bar: () => [`SHOTS ${rangeStats.shots}`, match.cfg.rangeTitle || 'SHOOTING RANGE', `ACC ${rangeStats.shots > 0 ? Math.round(rangeStats.hits / rangeStats.shots * 100) : 0}%`],
-};
-MODE_RULES.obby = {
-  practice: true,
-  start() { showAnnouncement('OBBY', '10 stages · double jump · lasers · floor kills', '#88ff99', 2800); grantSpawnShield(0); },
-  back: () => ({ ms: 1000, place: () => resetObbyPlayer(false) }),
-  bar: () => [`STAGE ${obbyStageIndex + 1}/${OBBY_STAGES.length || 10}`, 'OBBY', OBBY_STAGES[obbyStageIndex]?.name?.replace(/^\d+\/\d+\s+/, '') || ''],
-};
-MODE_RULES.wave_dash = {
-  practice: true,
-  init: () => resetWaveDash(),
-  start() { startWaveDash(); grantSpawnShield(0); },
-  clean: () => stopWaveDash(),
-  bar: () => [`SCORE ${match.waveScore || 0}`, 'WAVE DASH', `BEST ${Math.max(waveDash.best, match.waveScore || 0)}`],
-  score: () => `Wave Dash score: ${match.waveScore || 0}  ·  Best: ${match.waveBest || waveDash.best || 0}`,
 };

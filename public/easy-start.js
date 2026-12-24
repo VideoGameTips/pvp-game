@@ -190,7 +190,7 @@
   function tick() {
     const live = inLiveMatch() && match.active && !isDead, free = live && !busy();
     // The mouse is loose in the middle of a match: say how to go on. (Not over a window, and never on a touch screen.)
-    const loose = free && !isTouchUI() && !pointerLocked && !window.PVP_BATTLE_SIM?.active && !adminMapBuilderOpen && $('vchat-box')?.style.display !== 'block' && !document.querySelector('.ui-dialog-wrap, dialog[open]');
+    const loose = free && !modeRules().noFight && !isTouchUI() && !pointerLocked && !window.PVP_BATTLE_SIM?.active && !adminMapBuilderOpen && $('vchat-box')?.style.display !== 'block' && !document.querySelector('.ui-dialog-wrap, dialog[open]');
     if (rest.hidden === loose) rest.hidden = !loose;
     if (!inLiveMatch()) { if (now) { now = null; steps.hidden = hint.hidden = true; } return; }
     if (now?.owner !== match) { begin(); if (['race', 'ffa', 'elim'].includes(match.type) && !fixedKitModeActive()) keepHeld(); }
