@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════════════════
 // 🧟 ZOMBIE TOWER (it began as Zombie Survival's endless waves, and the wave director below is still that: it runs on any open map; the tower's
 // own mission, with a floor of the dead at a time, a horde and a radio, is THE MISSION further down). Solo, and you begin with your fists and nothing else. Every zombie has a
-// small chance to drop ammo or a new weapon, so the kit is whatever the dead give you: slot 1 stays your fists, slot 2 is
-// the latest thing you picked up (walk over it; what you were holding disappears). The kit is the same two-slot kit as Dice Duel and Weapon Roulette, held in match.roulette so every rule
+// small chance to drop ammo or a new weapon, so the kit is whatever the dead give you: slot 1 is your fists, or the latest
+// thing to hit with that you picked up, slot 2 the latest gun (what was in it disappears). The kit is the same two-slot kit as Dice Duel and Weapon Roulette, held in match.roulette so every rule
 // of it (keys 1 and 2, the HUD, getting your own loadout back at the end) is already there.
 // A zombie is a bot that skips the whole bot AI: no aim, no cover, no plan. It walks the nav route to you at its wave's
 // speed, winds up a claw swing when it is close and hits if you have not stepped away. A wave is bigger, tougher and
@@ -10,10 +10,11 @@
 // ══════════════════════════════════════════════════════════════════════════
 const ZOMBIE_CAP = 26;                  // alive at once, however big the wave
 const ZOMBIE_BREAK_MS = 4500, ZOMBIE_WAVE_MAX_MS = 55000;   // the breather, and the longest a wave can hang on before the next one comes anyway
-const ZOMBIE_DROP_WEAPON = 0.035, ZOMBIE_DROP_AMMO = 0.06, ZOMBIE_DROP_PITY = 0.0015, ZOMBIE_DROP_MAX = 0.12;   // per zombie; the weapon chance grows with every zombie that gave nothing
+const ZOMBIE_DROP_WEAPON = 0.035, ZOMBIE_DROP_AMMO = 0.06, ZOMBIE_DROP_HEAL = 0.25, ZOMBIE_DROP_PITY = 0.0015, ZOMBIE_DROP_MAX = 0.12;   // per zombie; the weapon chance grows with every zombie that gave nothing, the one for health with how hurt you are
 const ZOMBIE_PICKUP_LIFE_MS = 30000, ZOMBIE_PICKUP_RADIUS = 1.7;
-const ZOMBIE_HEAL = 25;                 // a breath between waves
+const ZOMBIE_HEAL = 25, ZOMBIE_HEALTH = 60;      // a breath between waves; a red box
 const zombiePickups = [];
+const towerName = fl => fl === 0 ? 'THE LOBBY' : fl === TOWER_FLOORS - 1 ? 'THE ROOF' : `FLOOR ${fl}`;
 const towerFloorName = fl => fl === 0 ? 'LOBBY' : fl === TOWER_FLOORS - 1 ? 'ROOF' : `FLOOR ${fl}/${TOWER_FLOORS - 2}`;
 MODE_RULES.zombie = {
   botBack: deadStayDown,
@@ -97,19 +98,19 @@ function zombieDarken(on) {
     _zombieLights = null;
   }
 }
-// What the dead may drop, by type. Not the whole armoury: no gimmick guns, no energy toys, nothing from the archive. Sidearms,
-// shotguns, SMGs, rifles, a few heavies and explosives, some melee and a handful of throwables, in four steps of rarity.
+// What the dead may drop. Not the whole armoury: no gimmick guns, no energy toys, nothing from the archive. In four steps, by how many of the dead
+// they bring down (measured: a pack of ten, fourteen seconds). A gun takes the place of your gun, something to hit with the place of your fists.
 const ZOMBIE_DROP_POOL = {
-  C: ['pistol', 'machine_pistol', 'tempest', 'snub_revolver', 'twin_burst', 'sawed_off', 'mp40', 'm:bat', 'm:knife', 'm:sabre', 'u:frag', 'u:medkit', 'u:molotov'],
-  B: ['revolver', 'mauser', 'duelist_pistol', 'auto_revolver', 'sg8', 'vector', 'bulldog', 'burst', 'ak20', 'lever', 'm:katana', 'm:combat_axe', 'u:stim', 'u:land_mine'],
-  A: ['hand_cannon', 'akimbo', 'p90', 'raptor', 'srx', 'rpd', 'grenade_launcher', 'm:chainsaw', 'm:sledge', 'u:mini_turret', 'u:smoke'],
-  S: ['minigun', 'chain_gun', 'rpg', 'railgun', 'm:chain_hammer', 'u:satchel'],
+  C: ['pistol', 'snub_revolver', 'sawed_off', 'twin_burst', 'duelist_pistol', 'auto_revolver', 'mauser', 'm:bat', 'm:sabre'],
+  B: ['machine_pistol', 'tempest', 'revolver', 'lever', 'sg8', 'bulldog', 'burst', 'srx', 'm:knife', 'm:combat_axe'],
+  A: ['mp40', 'vector', 'p90', 'raptor', 'akimbo', 'ak20', 'hand_cannon', 'grenade_launcher', 'm:katana', 'm:sledge'],
+  S: ['minigun', 'chain_gun', 'rpd', 'rpg', 'm:chainsaw', 'm:chain_hammer'],
 };
 const ZOMBIE_DROP_TIER_WEIGHT = { C: 52, B: 31, A: 13, S: 4 };
-function zombieDropRoll(avoidId, gunsOnly) {
-  let r = Math.random() * 100, tier = 'C';
-  for (const t of ['C', 'B', 'A', 'S']) { r -= ZOMBIE_DROP_TIER_WEIGHT[t]; if (r < 0) { tier = t; break; } }
-  let ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id) && id !== avoidId && (!gunsOnly || diceInfo(id).kind === 'gun'));
+function zombieDropRoll(gunsOnly, tier) {
+  let r = Math.random() * 100;
+  if (!tier) for (const t of ['C', 'B', 'A', 'S']) { r -= ZOMBIE_DROP_TIER_WEIGHT[t]; if (r < 0) { tier = t; break; } }
+  let ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id) && !rngKit()?.slots.includes(id) && (!gunsOnly || diceInfo(id).kind === 'gun'));
   if (!ids.length) ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id));
   return { tier, weaponId: ids[Math.floor(Math.random() * ids.length)] };
 }
@@ -603,11 +604,12 @@ function zombieRollDrop(bot) {
   const r = Math.random();
   if (r < wChance) {
     Z.sinceDrop = 0;
-    const roll = zombieDropRoll(kit && kit.slots[1], !haveGun);   // (with no gun yet, the first thing you are given is one)
+    const roll = zombieDropRoll(!haveGun);   // (with no gun yet, the first thing you are given is one)
     zombieDropPickup('weapon', bot.x, bot.z, roll.weaponId, roll.tier, bot.floorY || 0);
   } else {
     Z.sinceDrop++;
     if (r < wChance + ZOMBIE_DROP_AMMO && zombieHoldsAmmoUser()) zombieDropPickup('ammo', bot.x, bot.z, null, null, bot.floorY || 0);
+    else if (r > 1 - ZOMBIE_DROP_HEAL * (1 - players[myId].hp / 300)) zombieDropPickup('health', bot.x, bot.z, null, null, bot.floorY || 0);
   }
 }
 function zombieLabelSprite(text, color) {
@@ -619,18 +621,20 @@ function zombieLabelSprite(text, color) {
   return sp;
 }
 function zombieDropPickup(kind, x, z, id, tier, fromY = 0) {
-  const color = kind === 'ammo' ? '#ffd84a' : kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[tier] || '#ffffff');
+  const color = kind === 'ammo' ? '#ffd84a' : kind === 'health' ? '#ff6b6b' : kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[tier] || '#ffffff');
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(kind === 'radio' ? 0.6 : 0.42, kind === 'radio' ? 0.4 : 0.42, kind === 'radio' ? 0.3 : 0.42), new THREE.MeshBasicMaterial({ color: new THREE.Color(color) }));
   g.add(box);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.35, depthWrite: false }));
   beam.position.y = 3; g.add(beam);
-  g.add(zombieLabelSprite(I18N.t(kind === 'ammo' ? 'AMMO' : kind === 'radio' ? 'RADIO' : diceName(id)), color));
+  g.add(zombieLabelSprite(I18N.t(kind === 'ammo' ? 'AMMO' : kind === 'health' ? 'FIRST AID' : kind === 'radio' ? 'RADIO' : diceName(id)), color));
   const gy = botGroundYAt(x, z, fromY + 0.1, 1.05, 2.2);
   g.position.set(x, gy, z);
   scene.add(g);
-  zombiePickups.push({ kind, id, tier, mesh: g, box, born: Date.now(), x, z, y: gy, glow: feelPickupGlow(g, box, color) });
+  const pk = { kind, id, tier, mesh: g, box, born: Date.now(), x, z, y: gy, glow: feelPickupGlow(g, box, color) };
+  zombiePickups.push(pk);
   playSoundEvent('hitmarker', { volume: 0.6, minGap: 0, tier: kind === 'ammo' ? 'orange' : 'blue' });
+  return pk;
 }
 function zombieRemovePickup(i) {
   const pk = zombiePickups[i]; if (!pk) return;
@@ -697,7 +701,7 @@ function updateZombiePickups(dt) {
   const now = Date.now(), t = now / 1000;
   let near = null, nd = Infinity;
   for (let i = zombiePickups.length - 1; i >= 0; i--) {
-    const pk = zombiePickups[i], age = now - pk.born, forever = pk.kind === 'radio';
+    const pk = zombiePickups[i], age = now - pk.born, forever = pk.stays || pk.kind === 'radio';
     if (!forever && age > ZOMBIE_PICKUP_LIFE_MS) { zombieRemovePickup(i); continue; }
     pk.box.rotation.y += dt * 2.2; pk.box.position.y = 0.55 + Math.sin(t * 3 + i) * 0.12;
     feelPickupGlowTick(pk.glow, t, i);
@@ -705,7 +709,7 @@ function updateZombiePickups(dt) {
     if (isDead) continue;
     const d = Math.hypot(camera.position.x - pk.x, camera.position.z - pk.z);
     if (d > ZOMBIE_PICKUP_RADIUS || Math.abs(camera.position.y - 1.65 - pk.y) > 2.2) continue;
-    if (pk.kind === 'ammo') { zombieRemovePickup(i); zombieTake(pk); continue; }                    // ammo fills you up as you pass
+    if (pk.kind === 'ammo' || pk.kind === 'health') { zombieRemovePickup(i); zombieTake(pk); continue; }      // these you have as you pass
     if (d < nd) { nd = d; near = pk; }                                                              // a weapon (or the radio) waits for you to press F
   }
   _zombieNear = near; zombiePrompt(near);
@@ -713,6 +717,7 @@ function updateZombiePickups(dt) {
 function zombieTake(pk) {
   if (pk.kind === 'radio') { zombieMissionComplete(); return; }
   const kit = rngKit(); if (!kit) return;
+  if (pk.kind === 'health') { healMe(ZOMBIE_HEALTH); showAnnouncement('FIRST AID', `+${ZOMBIE_HEALTH} HP`, '#ff6b6b', 1300); return; }
   if (pk.kind === 'ammo') {
     let any = false;
     for (const id of kit.slots) {
@@ -726,9 +731,10 @@ function zombieTake(pk) {
     return;
   }
   // What you were holding is gone: it does not drop on the floor, it just disappears (a puff where it left your hands).
-  const old = kit.slots[1];
-  if (old) spawnAbilityAOEFX(camera.position.clone().setY(Math.max(0.15, camera.position.y - 1.4)), 1.0, DICE_TIER_COLOR[kit.tiers[1]] ? parseInt(DICE_TIER_COLOR[kit.tiers[1]].slice(1), 16) : 0xffffff);
-  rngRollIn(pk.id, kit, pk.tier, 1);
+  const slot = diceInfo(pk.id)?.kind === 'melee' ? 0 : 1, old = slot && kit.slots[slot];
+  if (old) spawnAbilityAOEFX(camera.position.clone().setY(Math.max(0.15, camera.position.y - 1.4)), 1.0, DICE_TIER_COLOR[kit.tiers[slot]] ? parseInt(DICE_TIER_COLOR[kit.tiers[slot]].slice(1), 16) : 0xffffff);
+  rngRollIn(pk.id, kit, pk.tier, slot);
+  if (!slot) rngSwitchHand(1);                           // (your gun stays in your hands, if you have one)
   showAnnouncement(diceName(pk.id), 'New weapon', DICE_TIER_COLOR[pk.tier] || '#fff', 1600);
   diceSound(pk.tier);
 }
