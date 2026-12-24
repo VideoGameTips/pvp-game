@@ -3913,6 +3913,7 @@ function activateMap(name) {
   activeMapGimmicks = MAP_GIMMICKS[name] || { damageZones: [], jumpPads: [], iceZones: [], oilZones: [], lowGravZones: [] };
   if (typeof MAP_MECH !== 'undefined' && MAP_MECH && MAP_MECH[name]) MAP_MECH[name].reset();
   takeDownOldMaps(name);
+  window.PVP_PARTY?.dress();                  // (party-decor.js: flags and balloons, or none)
 }
 
 function buildRangeTargetMesh() {
@@ -28568,6 +28569,7 @@ function initMatch() {
   _barSaid = {}; _diedAt.clear();
   modeRules().init?.();
   takeModeKit();
+  window.PVP_PARTY?.dress();
 }
 
 // ── Pre-round 5-second countdown, then fires callback ─────────────────────

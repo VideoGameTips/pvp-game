@@ -1065,6 +1065,11 @@ const EVENT_SOUNDS = {
     s.noise(.02, .15, .16, 'bandpass', 430, 1.2, .004, 1.8);
     s.tone(0, .07, 190, 70, .28, 'sine');
   } },
+  balloon: { db: -25, make: s => {         // one bursts (party-decor.js)
+    s.noise(0, .03, .9, 'highpass', 1400, .7, .0003, 1.6);
+    s.tone(0, .05, 560, 170, .5, 'triangle');
+    s.noise(.012, .1, .1, 'bandpass', 2400, 1);
+  } },
   vampire_slash: { db: -25, make: s => {   // Wet squelch + bloody chime
     s.noise(0, .1, .22, 'lowpass', 800, .7);
     s.tone(.04, .1, 880, 220, .1, 'sine');

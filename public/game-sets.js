@@ -53,6 +53,7 @@
     label: id => MODES[id]?.[0] || String(id || '').toUpperCase(),
     icon: id => MODES[id]?.[2] || 'play',
     groupOf: id => groups.find(g => g.modes.includes(id))?.id || groups[0].id,
+    isParty: id => GROUPS.party.modes.includes(id),
   };
 
   // The cards of the mode screen. (A mode is a button: it can be reached with the keyboard too.)

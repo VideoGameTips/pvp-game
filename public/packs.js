@@ -22,6 +22,7 @@ const PACKS = {
     'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js', 'koth-crowd.js'],
   squads: ['squad-mode.js'],
   nightmare: ['nightmare-ai.js'],
+  party: ['party-decor.js'],
   // what one weapon needs (WEAPON_PACKS, below)
   harpoon: ['tether-weapons.js'],
   swapGun: ['tether-weapons.js', 'swap-portals.js'],
@@ -98,6 +99,7 @@ const MATCH_PACKS = {
   war: () => HILL_MAPS.has(mapOfMatch()),                                       // vehicles, aircraft, manned guns, and a hundred people at once: only the big open maps have them
   squads: () => !!selectedModeConfig.squad,
   nightmare: () => selectedDifficulty === 'nightmare',
+  party: () => PVP_SETS.isParty(currentModeId()),
 };
 // Runs go() when all of it is here. When it does not come the player is told, and tries again (it does so by itself when the line is back) or goes back.
 function withMatchPacks(go) {
