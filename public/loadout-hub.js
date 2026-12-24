@@ -73,7 +73,7 @@ function showLoadoutScreen(mode) {
   page.style.display = 'flex';
   syncLiveLoadoutButton();
   drawLoadout();
-  if (dying && loadoutReady()) startAutoRespawn();
+  if (dying && mpMatch() && loadoutReady()) startAutoRespawn();
 }
 // The kit of an old save may hold something retired, locked or of one mode only: the first thing you own takes its place.
 function mendLoadout() {

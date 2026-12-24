@@ -55,7 +55,6 @@
   // The mode itself with a few numbers changed. `of` says which mode it is (currentModeId), so everything that asks gets an answer.
   function config() {
     const base = GAME_MODE_CONFIGS[QUICK.mode], cfg = { ...base, of: QUICK.mode, quick: true };
-    if (['race', 'ffa'].includes(base.type)) cfg.autoRespawn = true;                 // back in the fight by yourself; L changes the weapons
     if (isNew()) { const { matches, difficulty, ...numbers } = STARTER; Object.assign(cfg, numbers, { starter: true }); }
     return cfg;
   }
@@ -166,9 +165,9 @@
   // A key is named where it helps, once in a match and in three matches at most; using it counts as knowing it.
   const HINTS = [
     ['reload', 'reload', 'Reload', () => !GAMEPLAY_SETTINGS.autoReload && !reloading && ['primary', 'secondary'].includes(activeSlot) && !currentWeapon.noReload && weaponAmmo[currentWeaponIdx]?.reserve > 0 && weaponAmmo[currentWeaponIdx].ammo <= currentWeapon.mag * .3, () => reloading],
-    ['heal', 'slot4', 'Medkit: heals you', () => SUPPORT_ITEMS[selectedSupportIdx]?.id === 'medkit' && activeSlot !== 'support' && supportUses[selectedSupportIdx] > 0 && (players[myId]?.hp ?? 300) < matchMaxHp() * .5 && !((supportRechargeUntil.medkit || 0) > Date.now()), () => activeSlot === 'support'],
-    ['throw', 'slot4', 'Grenade: hold the button, let go to throw', () => SUPPORT_ITEMS[selectedSupportIdx]?.id === 'frag' && activeSlot !== 'support' && supportUses[selectedSupportIdx] > 0 && performance.now() - now.since > 20_000 && near(6, 26), () => activeSlot === 'support'],
-    ['melee', 'melee', 'Hit them', () => activeSlot !== 'melee' && near(0, 3), () => activeSlot === 'melee'],
+    ['heal', 'slot4', 'Medkit: heals you', () => slotOpen('support') && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'medkit' && activeSlot !== 'support' && supportUses[selectedSupportIdx] > 0 && (players[myId]?.hp ?? 300) < matchMaxHp() * .5 && !((supportRechargeUntil.medkit || 0) > Date.now()), () => activeSlot === 'support'],
+    ['throw', 'slot4', 'Grenade: hold the button, let go to throw', () => slotOpen('support') && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'frag' && activeSlot !== 'support' && supportUses[selectedSupportIdx] > 0 && performance.now() - now.since > 20_000 && near(6, 26), () => activeSlot === 'support'],
+    ['melee', 'melee', 'Hit them', () => slotOpen('melee') && activeSlot !== 'melee' && near(0, 3), () => activeSlot === 'melee'],
     ['loadout', '', 'Change your weapons', () => liveLoadoutAllowed() && match.deaths >= 2 && performance.now() - now.since > 45_000, () => isLoadoutOpen()],
   ];
   const near = (from, to) => gameBots.some(b => { if (b.dead || b.team === 'ally') return false; const d = Math.hypot(b.x - camera.position.x, b.z - camera.position.z); return d >= from && d <= to && hasLineOfSight(camera.position.x, camera.position.z, b.x, b.z); });
@@ -211,7 +210,6 @@
   // Both press the key that does it already, whatever key that is (⚙ Controls), so every weapon and every mode answers as it does to the key.
   const press = (action, type) => { const code = keyBoundTo(action); if (code && code !== 'Unbound') document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
   const ready = () => gameStarted && !inLobby && !isDead && pointerLocked && !busy() && !window.PVP_BATTLE_SIM?.active && !window.PVP_AIMLAB && !adminMapBuilderOpen;
-  const SLOTS = ['primary', 'secondary', 'melee', 'support'];
   let turnedAt = 0;
   addEventListener('wheel', e => {
     if (!ready() || Math.abs(e.deltaY) < 3) return;
@@ -220,7 +218,7 @@
     const dice = rngKit();                               // (Dice Fight: two things, the other one of them)
     if (dice) { const other = 'slot' + (2 - dice.hand); press(other, 'keydown'); press(other, 'keyup'); return; }
     const from = activeSlot, way = e.deltaY > 0 ? 1 : 3;
-    for (let i = SLOTS.indexOf(from), tries = 0; tries < 3 && activeSlot === from; tries++) { i = (i + way) % 4; press('slot' + (i + 1), 'keydown'); press('slot' + (i + 1), 'keyup'); }
+    for (let i = HELD_SLOTS.indexOf(from), tries = 0; tries < 3 && activeSlot === from; tries++) { i = (i + way) % 4; press('slot' + (i + 1), 'keydown'); press('slot' + (i + 1), 'keyup'); }
   }, { passive: true });
   let held = null;                                       // the right button: hold it to aim for as long as you hold, tap it to stay aiming
   addEventListener('mousedown', e => {

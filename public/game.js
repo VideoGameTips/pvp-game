@@ -35476,7 +35476,7 @@ function doJump(repeat) {
 }
 document.addEventListener('keydown', e => {
   if (liveLoadoutOpen() || e.target.closest?.('#loadout-screen button, #loadout-screen input, #loadout-screen select')) return;
-  if (e.code === 'KeyL' && !e.repeat && !e.target.closest?.('input,textarea,select,[contenteditable]') && openLiveLoadout()) {
+  if (e.code === 'KeyL' && !e.repeat && !e.target.closest?.('input,textarea,select,[contenteditable]') && (openLiveLoadout() || changeGearFirst())) {
     e.preventDefault();return;
   }
   keys[e.code] = true;
@@ -35591,16 +35591,7 @@ document.addEventListener('keydown', e => {
     // 🎲 Dice Duel / Weapon Roulette: 1 and 2 are the two things the dice gave you; 3 and 4 are nothing.
     if (rngKit()) { if (e.code === 'Digit1') rngSwitchHand(0); else if (e.code === 'Digit2') rngSwitchHand(1); return; }
     if (!loadoutReady()) return;
-    if ((selectedModeConfig?.fixedKit || match?.cfg?.fixedKit) === 'obby_doublejump') {
-      activeSlot = 'melee';
-      equipActiveSlot();
-      return;
-    }
-    if (e.code==='Digit1') activeSlot = 'primary';
-    if (e.code==='Digit2' && !fixedKitModeActive()) activeSlot = 'secondary';
-    if (e.code==='Digit3' && !fixedKitModeActive()) activeSlot = 'melee';
-    if (e.code==='Digit4') activeSlot = 'support';
-    equipActiveSlot();
+    takeSlot(HELD_SLOTS[e.code.slice(-1) - 1]);
   }
 });
 document.addEventListener('keyup', e => {
@@ -37036,8 +37027,7 @@ let _quickMeleeStart  = 0;
 
 function quickMelee() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
-  if (fixedKitModeActive()) return;
-  if (rngKit()) return;   // 🎲 there is no melee but the one the dice gave you
+  if (!slotOpen('melee')) return;
   if (isDead || !gameStarted || activeSlot === 'melee' || _quickMeleeReturn) return;
   const m = equippedMeleeItem();
   if (!m) return;
@@ -37096,10 +37086,7 @@ function updateQuickMelee() {
 }
 
 function equipActiveSlot() {
-  if (window.PVP_BACKROOMS?.active && window.PVP_BACKROOMS.state) {
-    activeSlot = 'melee';
-    selectedMeleeIdx = MELEE_ITEMS.findIndex(i => i.id === 'fists');
-  }
+  holdOnlyWhatFits();     // (mode-rules.js: some modes say what you hold)
   // 🎲 Dice Duel / Weapon Roulette: what is in your hands is whatever the kit says, whoever called this.
   const _kit = rngKit();
   const _kitHeld = _kit ? rngApplyKit(_kit) : true;   // 🎲 the kit decides what is in your hands (false: nothing)
@@ -37606,11 +37593,10 @@ function currentEquippedId() {
   return null;
 }
 
-// 👁 KILLER VIEW. The moment you die to somebody, your view becomes theirs: through their eyes, with the gun they are holding in their hands (their skin and
-// their wrap on it), doing whatever they do. If they play in third person you see them from behind, in second person from in front (their view mode is sent by
+// 👁 KILLER VIEW. The moment you die to somebody, your view becomes theirs: through their eyes, doing whatever they do (without a gun in the picture). If they play in third person you see them from behind, in second person from in front (their view mode is sent by
 // the 'setView' event). It ends when you respawn, when they die, or after a few seconds, and what the death held back (the loadout, the waiting screen) comes
 // up then. The death replay (KILLCAM) is archived; this is what takes its place.
-const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, gun: null, gunKey: '', kick: 0, hidden: new Set(), hid: null, pitch: 0, savedPos: null, savedQuat: null };
+const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, hidden: new Set(), hid: null, pitch: 0, savedPos: null, savedQuat: null };
 const KILLER_VIEW_MS = 7000;
 // The gun in somebody else's first-person hands: the weapon's own model (their skin if they wear one) at viewmodel size, with their wrap painted on it.
 function makeKillerViewGun(weaponId, skinId, wrapId) {
@@ -37652,7 +37638,7 @@ function startKillerView(killerId, weaponId) {
   const snap = _killerSnapshot(killerId);
   if (!snap || players[killerId]?.dead) return;
   const K = KILLER_VIEW;
-  K.active = true; K.id = killerId; K.until = performance.now() + KILLER_VIEW_MS; K.gun = null; K.gunKey = ''; K.kick = 0; K.pitch = snap.pitch;
+  K.active = true; K.id = killerId; K.until = performance.now() + KILLER_VIEW_MS; K.pitch = snap.pitch;
   K.savedPos = camera.position.clone(); K.savedQuat = camera.quaternion.clone();
   K.mode = snap.p.view === 'third' || snap.p.view === 'second' ? snap.p.view : 'first';
   K.hidden = new Set();
@@ -37663,7 +37649,6 @@ function stopKillerView() {
   const K = KILLER_VIEW;
   if (!K.active) return;
   K.active = false; window.PVP_KILLER_VIEW = false;
-  _disposeViewGun(K.gun); K.gun = null; K.gunKey = '';
   for (const c of K.hidden) c.visible = true;
   K.hidden = new Set();
   const m = remoteMeshes[K.id];
@@ -37684,23 +37669,14 @@ function updateKillerView(dt) {
   const view = snap.p.view === 'third' || snap.p.view === 'second' ? snap.p.view : 'first';
   K.mode = view;
   K.pitch += (snap.pitch - K.pitch) * Math.min(1, dt * 18);
-  for (const c of camera.children) if (c.visible && !c.isLight && c !== K.gun) { c.visible = false; K.hidden.add(c); }   // whatever the game turned back on
+  for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // whatever the game turned back on
   const f = new THREE.Vector3(-Math.sin(snap.yaw), 0, -Math.cos(snap.yaw));
   if (view === 'first') {
     if (!K.hid) K.hid = true;
     snap.mesh.visible = false;                                       // their body stays out of their own eyes
     camera.position.set(snap.x, snap.y, snap.z);
     camera.rotation.set(K.pitch, snap.yaw, 0, 'YXZ');
-    // the gun in their hands, rebuilt whenever they change weapon, skin or wrap
-    const key = [snap.p.weaponId || '', snap.p.weaponSkin || '', snap.p.wrap || ''].join('|');
-    if (key !== K.gunKey) {
-      K.gunKey = key; _disposeViewGun(K.gun); K.gun = null;
-      try { K.gun = snap.p.weaponId ? makeKillerViewGun(snap.p.weaponId, snap.p.weaponSkin || null, snap.p.wrap || null) : null; } catch (e) { K.gun = null; console.warn('[killer view] gun', e); }
-      if (K.gun) camera.add(K.gun);
-    }
-    if (K.gun) { K.kick = Math.max(0, K.kick - dt * 6); K.gun.visible = true; K.gun.position.z = -0.25 + 0.035 * K.kick; K.gun.rotation.x = 0.05 * K.kick; }
   } else {
-    if (K.gun) { _disposeViewGun(K.gun); K.gun = null; K.gunKey = ''; }
     snap.mesh.visible = true;                                        // third person: there they are, with the gun, the skin and the wrap on them
     if (view === 'third') {
       camera.position.set(snap.x - f.x * 3.0, snap.y + 0.45, snap.z - f.z * 3.0);
@@ -37782,7 +37758,7 @@ function updateKillcam(now) {
 // vignette that closes in, a heartbeat and a REC badge make it feel like a replay; SPACE, ENTER or a click skips it.
 // Everybody else is hidden while it plays: they are somewhere else now, and the clip is about the two of you.
 // Settings: Settings -> Hitmarker -> KILLCAM (replay / live view / off). The numbers are in KILLREPLAY_LOOK.
-const KILLREPLAY_DEFAULT = { mode: 'live' };                         // 'live' (you watch your killer through their eyes, their gun in view: the default) | 'replay' | 'off'
+const KILLREPLAY_DEFAULT = { mode: 'live' };                         // 'live' (you watch your killer through their eyes: the default) | 'replay' | 'off'
 let KILLREPLAY_SETTINGS = { ...KILLREPLAY_DEFAULT };
 try { const m = (JSON.parse(localStorage.getItem('pvp_killreplay') || '{}') || {}).mode; if (['replay', 'live', 'off'].includes(m)) KILLREPLAY_SETTINGS.mode = m; } catch (e) {}
 function saveKillReplaySettings() { try { localStorage.setItem('pvp_killreplay', JSON.stringify(KILLREPLAY_SETTINGS)); } catch (e) {} }
@@ -54681,8 +54657,8 @@ function updateWeaponHUD() {
   if (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
     document.getElementById('ammo-gun').textContent = displayMeleeName(MELEE_ITEMS[selectedMeleeIdx]);
     const _shieldItem = MELEE_ITEMS[selectedMeleeIdx];
-    document.getElementById('ammo-count').textContent = _shieldItem.shield ? riotShieldHp : 'MELEE';
-    document.getElementById('ammo-reserve').textContent = _shieldItem.shield ? 'SHIELD HP' : 'RANGE';
+    document.getElementById('ammo-count').textContent = _shieldItem.shield ? riotShieldHp : '';
+    document.getElementById('ammo-reserve').textContent = _shieldItem.shield ? 'SHIELD HP' : '';
     return;
   }
   if (activeSlot === 'support' && selectedSupportIdx !== null && selectedSupportIdx >= 0) {
@@ -54925,7 +54901,7 @@ function feelVictoryConfetti(won) {
 }
 
 // 10. Final-kill freeze-frame: the picture stops for a beat on the elimination that ended the match, with bars and the names. (Not a replay: just a held frame.)
-let _feelLastKill = null, _feelFreezeUntil = 0;
+let _feelLastKill = null, _feelFreezeUntil = 0, _feelFreezeDrawn = false;
 function feelNoteKill(targetId, killerId) {
   const nm = id => id ? (players[id]?.name || resolveBot(id)?.name || null) : null;
   _feelLastKill = { t: performance.now(), targetId, killerId, tn: nm(targetId), kn: nm(killerId) };
@@ -54936,7 +54912,7 @@ function feelFinalFreeze() {                         // returns how long the pic
     if (!k || !match || match.forfeit || !['elim', 'race', 'ffa', 'br', 'frontlines'].includes(match.type)) return 0;
     if (performance.now() - k.t > 900 || !k.killerId || k.killerId === k.targetId || !k.tn) return 0;
     _feelLastKill = null; feel2Css();
-    const MS = 1250; _feelFreezeUntil = performance.now() + MS;
+    const MS = 1250; _feelFreezeUntil = performance.now() + MS; _feelFreezeDrawn = false;
     const mk = (cls, extra) => { const e = document.createElement('div'); e.className = cls; if (extra) e.style.cssText = extra; document.body.appendChild(e); return e; };
     const top = mk('ff-bar', 'top:0'), bot = mk('ff-bar', 'bottom:0'), vig = mk('ff-vig');
     const cap = mk('ff-cap'); cap.innerHTML = `<div class="a">FINAL ELIMINATION</div><div class="b"></div>`; cap.lastChild.textContent = `${k.kn || 'Someone'}  ▸  ${k.tn}`;
@@ -55508,8 +55484,7 @@ function updateWeaponSelector() {
   const uSlot = document.getElementById('ws-support');
   // 🎲 Dice Duel / Weapon Roulette: two slots, whatever the dice gave you; the melee and utility slots are gone.
   const kit = rngKit();
-  if (mSlot) mSlot.style.display = kit ? 'none' : '';
-  if (uSlot) uSlot.style.display = kit ? 'none' : '';
+  [pSlot, sSlot, mSlot, uSlot].forEach((el, i) => { if (el) el.style.display = slotOpen(HELD_SLOTS[i]) ? '' : 'none'; });
   if (kit) {
     [pSlot, sSlot].forEach((slot, i) => {
       if (!slot) return;
@@ -55821,7 +55796,6 @@ socket.on('bulletFired', b => {
   if(b.weapon==='fission_disc'){window.PVP_FISSION_DISC?.receive(b);return;}
   if (b.ownerId && b.ownerId !== myId) KILLREPLAY.firedAt[b.ownerId] = performance.now();   // (the replay shows their shots)
   if (b.ownerId===myId) return;
-  if (KILLER_VIEW.active && b.ownerId === KILLER_VIEW.id) KILLER_VIEW.kick = 1;
   if (theirItem(b)) return;
   const w = projectileWeaponSpec(b.weapon) || WEAPONS[0];
   const origin = new THREE.Vector3(b.x,b.y,b.z);
@@ -58227,20 +58201,6 @@ function updateMeleeSwing(dt) {
 // ── 🎮 Arcade mode helpers ──────────────────────────────────────────────
 
 // Override a player's primary weapon (used by sniper-only, gun-game, etc.)
-function forcePlayerWeapon(weaponId, slot = 'primary') {
-  const idx = WEAPONS.findIndex(w => w.id === weaponId);
-  if (idx < 0) return;
-  if (slot === 'primary') selectedPrimaryIdx = idx;
-  else selectedSecondaryIdx = idx;
-  const w = WEAPONS[idx];
-  weaponAmmo[idx] = { ammo: w.mag, reserve: w.reserve };
-  activeSlot = slot;
-  currentWeaponIdx = idx; currentWeapon = w;
-  weaponModels.forEach(m => m.visible = false);
-  if (weaponModels[idx]) weaponModels[idx].visible = true;
-  updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
-}
-
 // ══════════════════════════════════════════════════════════════════════════
 // 🎲 DICE DUEL — you and a bot each carry a d20, and you roll it DURING the round for your weapon (it used to be
 // a screen before each round). The die picks the TIER (1 is a junk-drawer F, 20 is an SS), then a weapon from it.
@@ -58348,9 +58308,10 @@ function diceBotWantsReroll(own, opp, used) {
 }
 
 MODE_RULES.dice = {
+  dealt: true,
   back: () => ({ text: 'A new round is about to start' }),
+  init() { match.dice = { goal: DICE_GOAL, round: 0, score: { me: 0, bot: 0 }, phase: 'idle', kit: rngNewKit() }; },
   start() {
-    match.dice = { goal: DICE_GOAL, round: 0, score: { me: 0, bot: 0 }, phase: 'idle', kit: rngNewKit() };
     for (const b of gameBots) b.team = 'enemy';
     diceStartRound();
   },
@@ -58654,7 +58615,6 @@ function diceCleanup() {
   const hud = document.getElementById('dice-hud'); if (hud) hud.style.display = 'none';
   document.body.classList.remove('dice-on');
   const bot = gameBots[0]; if (bot) bot.diceHold = false;
-  rngRestore(d);
   countdownActive = false;
 }
 // G rolls (in this mode only; E is the ability key, and G stays its old alias everywhere else). Captured, so nothing
@@ -58667,14 +58627,14 @@ window.addEventListener('keydown', e => {
 }, true);
 
 MODE_RULES.roulette = { ...PARTY,
+  dealt: true,
+  init() { match.roulette = { kit: rngNewKit(), id: null }; },
   start() {
     for (const b of gameBots) b.team = 'enemy';
-    match.roulette = { kit: rngNewKit(), id: null };
     match.rouletteNext = Date.now() + ROULETTE_MS;
     showAnnouncement('WEAPON ROULETTE', `Something new for everyone every ${ROULETTE_MS / 1000} s · most kills wins`, '#66ddff', 3000);
     rouletteShuffle();
   },
-  clean: () => rngRestore(match.roulette),
   tick() { if (match.roundActive && !isDead && Date.now() >= match.rouletteNext) { match.rouletteNext = Date.now() + ROULETTE_MS; rouletteShuffle(); } },
   bar: () => [`KILLS: ${match.ffaKills[myId] || 0}`, `NEW GUNS IN ${Math.max(0, Math.ceil(((match.rouletteNext || Date.now() + ROULETTE_MS) - Date.now()) / 1000))}s`, matchClock()],
 };
@@ -58694,8 +58654,7 @@ function rouletteShuffle() {
   }
   const r = Math.random(), kind = r < 0.7 ? 'gun' : r < 0.85 ? 'melee' : 'util';
   let list = pool(kind);
-  const R = match.roulette || (match.roulette = { kit: rngNewKit(), id: null });
-  if (!R.kit) R.kit = rngNewKit();
+  const R = match.roulette;
   if (list.length > 1) list = list.filter(id => id !== R.id);
   const mine = pick(list);
   R.id = mine;
@@ -58743,6 +58702,7 @@ function initMatch() {
   window.PVP_SUSHI?.matchStart(match);
   _barSaid = {}; _diedAt.clear();
   modeRules().init?.();
+  takeModeKit();
 }
 
 // ── Pre-round 5-second countdown, then fires callback ─────────────────────
@@ -60561,7 +60521,7 @@ function endMatch(winner, reason, hostMvp) {
   // Say what PLAY AGAIN will replay, so nobody has to guess.
   const modeId = currentModeId();
   document.getElementById('play-again-sub').textContent = modeId
-    ? modeCardLabel(modeId) + (SELF_KIT_MODES.includes(modeId) ? '' : ' · same loadout')
+    ? modeCardLabel(modeId) + (SELF_KIT_MODES.includes(modeId) || rules.dealt || rules.holds ? '' : ' · same loadout')
     : '';
   hideDeathCard();
   document.getElementById('waiting-screen').style.display = 'none';
@@ -61307,7 +61267,12 @@ const towerFloorName = fl => fl === 0 ? 'LOBBY' : fl === TOWER_FLOORS - 1 ? 'ROO
 MODE_RULES.zombie = {
   botBack: () => false,
   back: () => ({ text: 'The zombies got you' }),
-  init: () => zombieDarken(true),      // dark from the first moment, countdown included
+  dealt: true,
+  init() {      // dark, and with nothing but your fists, from the first moment on
+    zombieDarken(true);
+    match.roulette = { kit: rngNewKit(), id: null };      // (the two-slot kit of the dice)
+    rngRollIn('m:fists', match.roulette.kit, null, 0);
+  },
   start: () => zombieStart(),
   kill: (id, killer) => zombieOnKill(id, killer),
   tick(dt) { if (match.roundActive) updateZombieMode(dt); },
@@ -61382,14 +61347,11 @@ function zombieDropRoll(avoidId, gunsOnly) {
   return { tier, weaponId: ids[Math.floor(Math.random() * ids.length)] };
 }
 function zombieStart() {
-  const holder = { kit: rngNewKit(), id: null };
-  match.roulette = holder;                                   // (see above: the shared two-slot kit)
   const bestKey = activeMapName === ZOMBIE_TOWER_MAP ? 'pvp_zombie_tower_best' : 'pvp_zombie_best';
   const best = parseInt((() => { try { return localStorage.getItem(bestKey) || '0'; } catch (e) { return '0'; } })(), 10) || 0;
   const tower = activeMapName === ZOMBIE_TOWER_MAP ? { floor: 0, cand: 0, candT: 0, packs: {}, hordeStarted: false, hordeLeft: 0, hordeNext: 0, radioDropped: false, topFloor: 0 } : null;
   match.zombie = { wave: 0, kills: 0, toSpawn: 0, nextWaveAt: Infinity, waveStartedAt: 0, nextSpawnAt: 0, phase: 'story',
-                   sinceDrop: 0, best, bestKey, n: 0, holder, story: null, storyLock: false, tower, outro: null };
-  rngRollIn('m:fists', holder.kit, null, 0);                  // you begin with your fists
+                   sinceDrop: 0, best, bestKey, n: 0, holder: match.roulette, story: null, storyLock: false, tower, outro: null };
   for (const b of gameBots) b.team = 'enemy';
   zombieStoryStart();                                         // the story first; the waves begin when it is over
 }
@@ -61536,29 +61498,31 @@ function storyNoiseFrame(U, strength, faceStrength) {
     c.putImageData(img, 0, 0); cv.style.opacity = String(st);
   }
 }
+// Where each of the squad walks: ahead of you, two on the left and two on the right, and the middle free to look through.
+function zombieSquadSpot(i, yaw) {
+  const row = i >> 1, a = yaw + (i % 2 ? 1 : -1) * (0.4 + row * 0.2), r = 3.6 + row;
+  return resolvePosCollisions(camera.position.x - Math.sin(a) * r, camera.position.z - Math.cos(a) * r, 0);
+}
 function zombieSpawnSquad(i) {
-  const def = ZOMBIE_SQUAD[i], id = `squad_${Date.now()}_${i}`, a = Math.PI + (i - 1.5) * 0.8, r = 2.6 + (i % 2) * 1.1;
-  let x = camera.position.x + Math.sin(euler.y + a) * r, z = camera.position.z + Math.cos(euler.y + a) * r;
-  [x, z] = resolvePosCollisions(x, z, 0);
+  const def = ZOMBIE_SQUAD[i], id = `squad_${Date.now()}_${i}`, [x, z] = zombieSquadSpot(i, euler.y);
   const pData = { id, name: def.name, isBot: true, team: 'ally', weaponId: def.weapon, ownerId: myId, skin: 'default',
                   x, y: 1, z, rotY: euler.y, rotX: 0, hp: 300, maxHp: 300, dead: false, kills: 0, deaths: 0 };
   players[id] = pData;
   spawnRemotePlayer(pData);
   const mesh = remoteMeshes[id];
   if (mesh) { mesh.position.set(x, 0, z); armRemoteMesh(mesh, def.weapon); }
-  const bot = { id, team: 'ally', weaponId: def.weapon, x, z, rotY: euler.y, hp: 300, maxHp: 300, prevHp: 300, dead: false, state: 'idle', squad: true, squadIdx: i,
+  const bot = { id, team: 'ally', weaponId: def.weapon, x, z, rotY: euler.y, hp: 300, maxHp: 300, prevHp: 300, dead: false, state: 'idle', squad: true, squadIdx: i, walkYaw: euler.y,
                 y: 0, yVel: 0, frostSlow: 100, kbVX: 0, kbVZ: 0, wanderAngle: 0, wanderTimer: 0, lastShot: 0, stuckTimer: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0, coverPt: null,
                 difficulty: aiDifficulty(selectedDifficulty), nightmare: selectedDifficulty === 'nightmare', tune: botTuning(selectedDifficulty), activeSlot: 'primary' };
   gameBots.push(bot);
   socket.emit('spawnBots', [{ id, name: def.name, team: absTeam('ally'), weaponId: def.weapon, spawnX: x, spawnZ: z, hp: 300, skin: 'default' }]);
   return bot;
 }
-// The squad walks with you: fanned out behind you, at your pace, facing where you face.
+// The squad walks with you: ahead of you, at your pace, facing where you face. When you turn they come round in a curve, not through you.
 function zombieSquadThink(bot, dt) {
   if (bot.dead || !match || !match.zombie) { return; }
-  const me = camera.position, yaw = euler.y;
-  const ang = (bot.squadIdx - 1.5) * 0.75, rad = 2.6 + (bot.squadIdx % 2) * 1.1;
-  const tx = me.x + Math.sin(yaw + ang) * rad, tz = me.z + Math.cos(yaw + ang) * rad;
+  const turn = Math.atan2(Math.sin(euler.y - bot.walkYaw), Math.cos(euler.y - bot.walkYaw)), yaw = bot.walkYaw += Math.sign(turn) * Math.min(Math.abs(turn), 1.5 * dt);
+  const [tx, tz] = zombieSquadSpot(bot.squadIdx, yaw);
   const dx = tx - bot.x, dz = tz - bot.z, d = Math.hypot(dx, dz);
   if (d > 0.5) {
     const spd = Math.min(7, 1.5 + d * 2.2);
@@ -64608,7 +64572,8 @@ function loop() {
   safeLoopStep('flashbang-blind',updateFlashBlind);
   const dt = Math.min((now-lastTime)/1000, 0.05);
   lastTime = now;
-  if (_feelFreezeUntil && now < _feelFreezeUntil) return;                    // the final-kill freeze-frame: the last picture simply stays
+  const resting = atRest();
+  if (_feelFreezeUntil && now < _feelFreezeUntil) { if (_feelFreezeDrawn) return; _feelFreezeDrawn = true; }      // the final-kill freeze-frame: one more picture, without your gun, and that stays
   if (_freeHand && (window.PVP_BATTLE_SIM?.active || window.PVP_BACKROOMS?.active)) _freeHand.g.visible = false;   // (those two skip the viewmodel updates below)
   if (window.PVP_BATTLE_SIM?.active) { safeLoopStep('battle-simulator', () => window.PVP_BATTLE_SIM.frame(dt)); return; }
   safeLoopStep('ragdoll', () => window.PVP_RAGDOLL?.tick(dt));
@@ -64843,7 +64808,7 @@ function loop() {
   safeLoopStep('lobby-case', () => { if (window.PVP_LOBBY_CASE?.tick(dt)) viewCamera = camera; });
   safeLoopStep('stealth-laser', () => window.PVE_STEALTH?.update(weaponModels[currentWeaponIdx], viewCamera === camera && !SOCIAL_VIEW.mode && !THEATER.active));
   if (!THEATER.active) {
-    const hidden = viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
+    const hidden = resting || viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
     hidden.forEach(o => { o.visible = false; });
     if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
     try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
@@ -64912,8 +64877,9 @@ function discardLiveLoadout() {
   liveLoadoutDraft=null;
   document.getElementById('loadout-screen').style.display='none';
 }
-// ── After a death in a respawn mode (#20) ─────────────────────────────────────
-// The loadout still opens, but READY counts down and respawns you with the kit you had, so a
+// ── After a death in a match against real players (#20) ───────────────────────
+// (Against bots you are back after three seconds: backInThree, mode-rules.js.)
+// The loadout opens, but READY counts down and respawns you with the kit you had, so a
 // death costs a few seconds instead of a full-screen menu and a tap. Touching the screen at all
 // (to pick something else) stops the countdown and it's the old manual READY again.
 const AUTO_RESPAWN_SECS = 8; // long enough to read the loadout and decide to change it (#20)
@@ -66682,6 +66648,7 @@ function bindTap(el, fn) {
 }
 bindTap(document.getElementById('play-again-btn'), rematchSameMode);
 bindTap(document.getElementById('change-mode-btn'), openModeMenu);
+bindTap(document.getElementById('down-change'), changeGearFirst);
 bindTap(document.getElementById('back-lobby-btn'), () => { teardownMatchWorld(); selectMode('lobby13'); });
 const _ecBtn = document.getElementById('enter-code-btn');
 if (_ecBtn) {
@@ -67096,8 +67063,7 @@ document.getElementById('btn-reload-mobile').addEventListener('touchstart', e =>
     e.stopPropagation(); e.preventDefault();
     if (!gameStarted || !loadoutReady()) return;
     if (rngKit()) { if (slotIdx < 2) rngSwitchHand(slotIdx); return; }   // 🎲 the two things the dice gave you
-    activeSlot = ['primary','secondary','melee','support'][slotIdx];
-    equipActiveSlot();
+    takeSlot(HELD_SLOTS[slotIdx]);
   };
   el.addEventListener('click', handler);
   el.addEventListener('touchstart', handler, { passive: false });

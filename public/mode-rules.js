@@ -7,14 +7,16 @@
 //   tick(dt)             every frame of the match
 //   timeUp()             the match clock ran out
 //   bar()                the words at the top: [left, middle, right, colour of the middle]
-//   back()               after your own death: { ms, place, shield, refit } back by itself | { pick: ms } the loadout first |
+//   back()               after your own death: { ms, place, shield, refit } back by itself (change: true, with a button to swap your gear first) |
+//                        { pick: ms } the loadout first |
 //                        { nextRound } wait and watch | { watch: ms } out for good | { text } the match is ending
 //   botBack(bot)         false: a fallen bot stays down until the mode says otherwise
+//   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you
 //   score()              the line under the result
 //   clean()              puts away everything the mode made
 //   own                  the mode tells its own story: no bar, no death card, no countdown
 //   practice, teamMvp, liveLoadout: nothing is won here | the winners' best player is shown | the kit can be changed at the start
-const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.death(id) }, backrooms: { own: true } }, NO_RULES = {};
+const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.death(id) }, backrooms: { own: true, holds: () => ({ melee: 'fists' }) } }, NO_RULES = {};
 function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) || NO_RULES; }
 function modeName() { return PVP_SETS.label(currentModeId()); }
 
@@ -29,11 +31,55 @@ function cleanMatch() {
   match.cleaned = true;
   clearDeployed();
   try { modeRules().clean?.(); } catch (e) { console.error('[match] tidying up', e); }
+  rngRestore(match.dice); rngRestore(match.roulette);      // your own things are back in your bag
+  if (match.broughtKit) ({ primary: selectedPrimaryIdx, secondary: selectedSecondaryIdx, melee: selectedMeleeIdx, support: selectedSupportIdx } = match.broughtKit);
 }
 function matchClock() { return formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft); }
 const countKill = (id, killer) => { if (killer && killer !== id) match.ffaKills[killer] = (match.ffaKills[killer] || 0) + 1; };
 const topBotKills = () => Math.max(0, ...gameBots.map(b => match.ffaKills[b.id] || 0));
 const teamSpawn = (spread, depth) => () => placePlayerAtTeamSpawn(localPlayerTeam(), spread, depth);
+
+// ── What you may hold ──────────────────────────────────────────────────────────────────────────────────────────────────
+// The slots on the screen, the keys 1-4, the wheel, the touch buttons, quick melee and the hints all ask slotOpen. Whatever puts something in
+// your hands (a new life, a key, the end of a quick melee) goes through equipActiveSlot, and that through holdOnlyWhatFits.
+const HELD_SLOTS = ['primary', 'secondary', 'melee', 'support'];
+const HOLDS_OF_KIT = { m4_tower: { primary: 'm4a1_arena', support: 'frag' }, obby_doublejump: { melee: 'lightsabre' } };
+function modeHolds() {      // { slot: id }, or null: whatever you brought
+  if (match?.over || match?.cleaned) return null;
+  return match && modeRules().holds?.() || HOLDS_OF_KIT[(match?.cfg || selectedModeConfig)?.fixedKit] || null;
+}
+function slotOpen(slot) {
+  const kit = rngKit(), holds = modeHolds();
+  if (kit) return !!kit.slots[HELD_SLOTS.indexOf(slot)];      // (two things, once the mode has given them to you)
+  return !holds || slot in holds;
+}
+function takeSlot(slot) {
+  if (!slotOpen(slot)) return;
+  activeSlot = slot;
+  equipActiveSlot();
+}
+function holdOnlyWhatFits() {
+  const holds = modeHolds(), at = (list, id) => list.findIndex(x => x.id === id);
+  if (!holds) return;
+  if (match) match.broughtKit ||= { primary: selectedPrimaryIdx, secondary: selectedSecondaryIdx, melee: selectedMeleeIdx, support: selectedSupportIdx };
+  if (!(activeSlot in holds)) activeSlot = Object.keys(holds)[0];
+  if (holds.primary) selectedPrimaryIdx = at(WEAPONS, holds.primary);
+  if (holds.secondary) selectedSecondaryIdx = at(WEAPONS, holds.secondary);
+  if (holds.melee) selectedMeleeIdx = at(MELEE_ITEMS, holds.melee);
+  if (holds.support) selectedSupportIdx = at(SUPPORT_ITEMS, holds.support);
+}
+// What the mode gives you, loaded and in your hand at once: when the countdown begins, and whenever it becomes something else.
+function takeModeKit() {
+  const { dealt, holds } = modeRules();
+  if (!dealt && !holds) return;
+  if (holds) holdOnlyWhatFits();
+  for (const id of holds ? Object.values(holds()) : []) {
+    const i = WEAPONS.findIndex(w => w.id === id);
+    if (i >= 0) weaponAmmo[i] = { ammo: WEAPONS[i].mag, reserve: WEAPONS[i].reserve };
+  }
+  _equipInstant = true;
+  try { equipActiveSlot(); } finally { _equipInstant = false; }
+}
 
 // While the match is about to begin, and in its first three seconds, no teammate stands right in front of your eyes: they step aside.
 function keepViewClear(dt) {
@@ -69,6 +115,16 @@ function afterMyDeath(killerId, weaponId) {
   else if (way.watch) then(way.watch, () => { stopKillerView(); enterSpectator(); });
   else if (way.nextRound) watchEliminationRound();
 }
+// The card's button, or L: choose something else first. From then on only READY brings you back.
+function changeGearFirst() {
+  if (!isDead || !match || match.over || isLoadoutOpen() || match.tiebreaker || !modeRules().back?.().change) return false;
+  deathsOfMine++;
+  stopKillcam(); stopKillerView(); hideDeathCard();
+  showLoadoutScreen('death');
+  return true;
+}
+// 5v5, 10v10 and free for all: three seconds, then in again with what you had. (Against real players: the page and its clock.)
+const backInThree = () => mpMatch() ? { pick: 2500 } : { ms: 3000, place: () => placePlayerAtTeamSpawn(), shield: 3000, change: true };
 function runAfterReplay(fn) { if (KILLCAM.active) _afterKillcam.push(fn); else fn(); }
 let cameBackAt = -1e9;
 function comeBack({ place, shield = 2000, refit }) {
@@ -166,7 +222,7 @@ MODE_RULES.race = {
   teamMvp: true, liveLoadout: true,
   back: () => match.cfg.autoRespawn
     ? { ms: 1600, place: teamSpawn(28, 40), shield: 1800, refit: () => { if (match.cfg.fixedKit === 'm4_tower') applyM4TowerKit(); } }
-    : { pick: 2500 },
+    : backInThree(),
   start() {
     const { killGoal, timeLimit } = match.cfg;
     if (isRaid()) showAnnouncement('BASE RAID', `Storm the compound · clear ${killGoal} guards`, '#55ffaa', 3200);
@@ -196,7 +252,7 @@ MODE_RULES.race = {
 // ── Everybody for themselves: the most kills when the time is up ────────────────────────────────────────────────────
 MODE_RULES.ffa = {
   liveLoadout: true,
-  back: () => ({ pick: 2500 }),
+  back: backInThree,
   start() { showAnnouncement('MATCH START', `Most kills in ${formatMatchTime(match.cfg.timeLimit)}`, '#ffffff', 2800); },
   kill(id, killer) { if (killer === myId || gameBots.some(b => b.id === killer)) countKill(id, killer); updateMatchHUD(); },
   timeUp() {

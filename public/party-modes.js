@@ -19,11 +19,11 @@ function giveBot(bot, weaponId) {
 }
 
 // ── Everybody has the same weapon ───────────────────────────────────────────────────────────────────────────────────
-const sameWeapon = (weaponId, slot, title, sub, color) => ({ ...PARTY, start() {
-  forcePlayerWeapon(weaponId, slot);
-  for (const b of gameBots) giveBot(b, weaponId);
-  showAnnouncement(title, sub, color, 3000);
-} });
+const sameWeapon = (weaponId, slot, title, sub, color) => ({ ...PARTY,
+  holds: () => ({ [slot]: weaponId }),
+  init() { for (const b of gameBots) giveBot(b, weaponId); },
+  start() { showAnnouncement(title, sub, color, 3000); },
+});
 MODE_RULES.sniper = sameWeapon('srx', 'primary', 'SNIPER ONLY', 'One rifle for everybody · keep your distance', '#aaeeff');
 MODE_RULES.piefight = sameWeapon('cream_pie', 'secondary', 'PIE FIGHT', 'Nothing but cream pies · most hits wins', '#ffcc66');
 MODE_RULES.rumble = sameWeapon('rpg', 'primary', 'ROCKET RUMBLE', 'Rockets only · jump on your own blast · most kills wins', '#ff7733');
@@ -31,11 +31,11 @@ MODE_RULES.rumble = sameWeapon('rpg', 'primary', 'ROCKET RUMBLE', 'Rockets only 
 // ── One in the Chamber: one bullet, any hit kills, and a kill gives the bullet back ─────────────────────────────────
 const oitcBullet = () => { weaponAmmo[WEAPONS.findIndex(w => w.id === 'pistol')] = { ammo: 1, reserve: 0 }; updateAmmoHUD(); };
 MODE_RULES.oitc = { ...PARTY,
+  holds: () => ({ primary: 'pistol' }),
+  init() { for (const b of gameBots) giveBot(b, 'pistol'); },
   back: () => ({ ...PARTY.back(), refit: oitcBullet }),
   start() {
     const pistol = WEAPONS.find(w => w.id === 'pistol');
-    forcePlayerWeapon('pistol');
-    for (const b of gameBots) giveBot(b, 'pistol');
     match._oitcOrigDmg = pistol.damage;
     pistol.damage = 999;
     oitcBullet();
@@ -54,19 +54,13 @@ const GUN_GAME_TIERS = [
   'minigun', 'railgun', 'boombow', 'sg8', 'hand_cannon',
   'knife',
 ];
-function gunGameHold() {      // what your step of the ladder says, in your hand
-  const id = GUN_GAME_TIERS[match.gunTier[myId] || 0];
-  if (id !== 'knife') { forcePlayerWeapon(id); return; }
-  selectedMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === 'knife');
-  activeSlot = 'melee';
-  equipActiveSlot();
-}
 MODE_RULES.gungame = { ...PARTY,
-  back: () => ({ ...PARTY.back(), refit: gunGameHold }),
+  holds() {      // what your step of the ladder says
+    const id = GUN_GAME_TIERS[match.gunTier[myId] || 0];
+    return id === 'knife' ? { melee: id } : { primary: id };
+  },
+  init() { for (const b of gameBots) { match.gunTier[b.id] = 0; giveBot(b, GUN_GAME_TIERS[0]); } },
   start() {
-    for (const b of gameBots) { match.gunTier[b.id] = 0; giveBot(b, GUN_GAME_TIERS[0]); }
-    match.gunTier[myId] = 0;
-    gunGameHold();
     showAnnouncement('GUN GAME', `${GUN_GAME_TIERS.length} weapons, a kill for each · the knife comes last`, '#ff44ff', 3000);
   },
   kill(id, killer) {
@@ -89,7 +83,7 @@ function gunGameStep(id) {
     giveBot(bot, weapon);
     if (step >= 15) showAnnouncement('CLOSE BEHIND', `${name} has reached step ${step + 1}!`, '#ff8844', 1400);
   } else {
-    if (!isDead) gunGameHold();
+    if (!isDead) takeModeKit();
     if (weapon === 'knife') showAnnouncement('LAST STEP', 'Get a kill with the knife to win!', '#ff44ff', 2500);
     else showAnnouncement(`TIER ${step + 1}/${GUN_GAME_TIERS.length}`, _itemName(weapon), '#ff44ff', 1800);
     updateMatchHUD();

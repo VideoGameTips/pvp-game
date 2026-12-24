@@ -230,7 +230,6 @@
     #spectator-info { display: block; margin-bottom: 8px; overflow-wrap: anywhere; }
     #spectator-hud button { flex: none; min-height: 44px; padding: 6px 14px; white-space: nowrap; font-size: 15px; pointer-events: auto; }
     #spectator-actions { display: flex; gap: 6px; justify-content: center; }
-    body:has(#spectator-hud[style*=block]) :is(#weapon-selector, #ammo, #ammo-hint, #health-bar, #mobile-controls > *) { visibility: hidden; }      /* (the dead have no weapons) */
 
     /* ── Pre-match countdown overlay ── */
     #countdown-overlay {
@@ -826,7 +825,7 @@
     </div>
 
     <div id="death-screen"></div>
-    <div id="down-card" role="status" data-no-i18n hidden><b></b><span></span><p id="death-msg"></p></div>
+    <div id="down-card" role="status" data-no-i18n hidden><b></b><span></span><p id="death-msg"></p><button type="button" id="down-change" hidden></button></div>
 
     <!-- Match HUD top bar -->
     <div id="match-hud">
