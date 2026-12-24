@@ -3097,34 +3097,15 @@ function getActiveCommsLines() {
 function openCommsMenu(kind = 'z') {
   commsMenuKind = kind;
   let menu = document.getElementById('comms-menu');
-  if (!menu) {
-    menu = document.createElement('div');
-    menu.id = 'comms-menu';
-    menu.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);'
-      + 'z-index:9600;background:rgba(15,15,20,0.92);border:2px solid #888;border-radius:12px;'
-      + 'padding:12px 14px;font-family:Arial,sans-serif;color:#fff;display:flex;flex-direction:column;gap:6px;'
-      + 'box-shadow:0 4px 16px rgba(0,0,0,0.6);min-width:300px;';
-    document.body.appendChild(menu);
-  }
-  const lines = getActiveCommsLines();
-  const own = keyLabel(keyBoundTo(kind === 'x' ? 'comms2' : 'comms1')), headerLabel = (kind === 'x' ? 'SECONDARY' : 'PRIMARY') + ' CHAT [' + own + ']';
-  const headerColor = kind === 'x' ? '#ffaa66' : '#66ccff';
-  const altKey = keyLabel(keyBoundTo(kind === 'x' ? 'comms1' : 'comms2'));
-  // Build the option list
-  menu.innerHTML = `<div style="font-size:11px;letter-spacing:3px;color:${headerColor};margin-bottom:6px;text-align:center;">${headerLabel} · press 1–9</div>`
-    + lines.map((l, i) =>
-        `<div data-idx="${i}" class="comms-opt" style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:rgba(40,40,50,0.7);border-radius:6px;cursor:pointer;border-left:3px solid ${l.color};">
-          <span style="color:${l.color};font-weight:bold;font-size:13px;min-width:14px;">${i+1}</span>
-          <span style="font-size:14px;">${l.emoji}</span>
-          <span style="font-size:13px;flex:1;">${l.txt}</span>
-        </div>`
-      ).join('')
-    + `<div style="font-size:10px;color:#666;margin-top:4px;text-align:center;">[${altKey}] for other wheel · [Esc] or [${own}] to close</div>`;
-  menu.style.display = 'flex';
-  // Click handlers
-  Array.from(menu.querySelectorAll('.comms-opt')).forEach(el => {
-    el.addEventListener('click', () => pickCommsLine(parseInt(el.dataset.idx)));
-  });
+  if (!menu) { menu = document.createElement('div'); menu.id = 'comms-menu'; menu.className = 'hud-menu'; document.body.appendChild(menu); }
+  const other = keyLabel(keyBoundTo(kind === 'x' ? 'comms1' : 'comms2'));
+  menu.innerHTML = `<header><b>QUICK CHAT</b><button type="button" class="round" aria-label="Close">${PVP_ICON('close')}</button></header>
+    <div class="hud-picks">${getActiveCommsLines().map((l, i) => `<button type="button" data-idx="${i}"><kbd data-no-i18n>${i + 1}</kbd><span>${l.txt}</span></button>`).join('')}</div>
+    <button type="button" class="hud-more"><kbd data-no-i18n>${other}</kbd><span>More lines</span></button>`;
+  menu.style.display = 'block';
+  menu.querySelectorAll('[data-idx]').forEach(el => bindTap(el, () => pickCommsLine(+el.dataset.idx)));
+  bindTap(menu.querySelector('.round'), closeCommsMenu);
+  bindTap(menu.querySelector('.hud-more'), () => openCommsMenu(kind === 'x' ? 'z' : 'x'));
   commsMenuOpen = true;
 }
 function closeCommsMenu() {
@@ -35903,15 +35884,12 @@ function contractProgress(c) {
   if (c.kind === 'winStreak') return Math.max(contractState.streak, contractState.done[c.id] ? c.n : 0);
   return contractRaw(c);
 }
-function contractToast(title, sub, color) {
+function contractToast(title, sub, color) {                   // something was won: over everything, for four seconds
   const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:100002;background:rgba(10,10,18,.94);'
-    + 'border:2px solid ' + color + ';border-radius:12px;padding:12px 22px;text-align:center;font-family:Arial Black,Arial,sans-serif;'
-    + 'color:#fff;box-shadow:0 0 28px ' + color + '66;pointer-events:none;transition:opacity .5s,transform .5s;max-width:90vw;';
-  const t = document.createElement('div'); t.style.cssText = 'font-size:12px;letter-spacing:.2em;color:' + color; t.textContent = title;
-  const s = document.createElement('div'); s.style.cssText = 'font-size:20px;margin-top:4px'; s.textContent = sub;
-  el.appendChild(t); el.appendChild(s); document.body.appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(-50%) translateY(-12px)'; }, 3600);
+  el.className = 'won'; el.style.setProperty('--tint', color);
+  el.append(Object.assign(document.createElement('small'), { textContent: title }), Object.assign(document.createElement('b'), { textContent: sub }));
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add('gone'), 3600);
   setTimeout(() => el.remove(), 4200);
 }
 socket.on('prestigeWrapUnlocked', id => {
@@ -35930,7 +35908,7 @@ function contractsCheck() {
     contractState.done[c.id] = true; any = true;
     const sk = WEAPON_SKINS_BY_ID[c.wrap];
     try {
-      contractToast('🎖 CONTRACT COMPLETE', (sk ? sk.name : c.wrap) + ' wrap unlocked', '#7fe0a0');
+      contractToast('CONTRACT COMPLETE', (sk ? sk.name : c.wrap) + ' wrap unlocked', '#7fe0a0');
       playSoundEvent('headshot', { volume: 1.1, minGap: 0, tier: 'blue' });
       pushFeedLine('🎖 Contract complete: ' + (sk ? sk.name : c.wrap) + ' wrap unlocked', '', '#7fe0a0', true);
     } catch (e) {}
@@ -39484,7 +39462,7 @@ socket.on('wrapSubmitResult', r => {
 });
 socket.on('wrapDecision', d => {
   if (!d) return;
-  contractToast(d.status === 'approved' ? '✅ WRAP APPROVED' : '❌ WRAP NOT APPROVED', String(d.name || 'Your wrap'), d.status === 'approved' ? '#7fe0a0' : '#ff8888');
+  contractToast(d.status === 'approved' ? 'WRAP APPROVED' : 'WRAP NOT APPROVED', String(d.name || 'Your wrap'), d.status === 'approved' ? '#7fe0a0' : '#ff8888');
   socket.emit('getWraps');
 });
 socket.on('conceptResult', r => {
@@ -39492,15 +39470,6 @@ socket.on('conceptResult', r => {
   if (m) m.textContent = r && r.ok ? 'Sent. Thank you: an admin will read it.' : ((r && r.error) || 'Could not send that.');
   if (r && r.ok) { const t = document.getElementById('idea-title'), x = document.getElementById('idea-text'); if (t) t.value = ''; if (x) x.value = ''; }
 });
-function _pxShowSubs() {
-  const el = document.getElementById('px-subs'); if (!el) return;
-  const rows = _myWrapSubs.slice(-8).reverse().map(s => {
-    const col = s.status === 'approved' ? '#7fe0a0' : s.status === 'rejected' ? '#ff8888' : '#ffcc66';
-    const label = s.status === 'approved' ? '✔ approved' : s.status === 'rejected' ? '✖ not approved' : '⏳ waiting';
-    return '<div style="display:flex;justify-content:space-between;gap:8px;"><span>' + String(s.name).replace(/[<>&]/g, '') + '</span><span style="color:' + col + ';">' + label + '</span></div>';
-  }).join('');
-  el.innerHTML = rows ? '<div style="color:#aab;margin-bottom:3px;">SENT FOR APPROVAL</div>' + rows : '';
-}
 // What wrap I have on, as the others should see it: a draft I painted does not count.
 let _sentWrapId;
 function emitMyWrap() {
@@ -39656,356 +39625,15 @@ function makeRealWorldGun(weaponId, skinId) {
 }
 
 
-// ── 💡 Weapon ideas, and the admin's queue ──────────────────────────────────────────────────────────────────
-const _uiBox = 'position:fixed;left:50%;transform:translateX(-50%);z-index:9850;background:#0d1622;border:2px solid #4a8ac0;border-radius:8px;'
-  + 'padding:16px;color:#fff;font-family:"Courier New",monospace;font-size:12px;box-shadow:0 8px 40px rgba(0,0,0,0.7);max-height:88vh;overflow:auto;';
+// The window the players paint in, and the admin's list of what they sent: pixelizer.js.
 function _uiStopKeys(el) { for (const ev of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu']) el.addEventListener(ev, e => e.stopPropagation()); }
-function _wrapQueueRender(q) {
-  const panel = document.getElementById('wrapq-panel'); if (!panel) return;
-  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const wraps = (q && q.wraps) || [], concepts = (q && q.concepts) || [];
-  panel.querySelector('#wrapq-body').innerHTML = `
-    <div style="color:#ffdd88;letter-spacing:2px;margin:4px 0 8px;">WRAPS WAITING (${wraps.length})</div>
-    ${wraps.length ? '' : '<div style="color:#778;">Nothing waiting.</div>'}
-    <div style="display:flex;flex-wrap:wrap;gap:10px;">
-      ${wraps.map(w => `<div style="width:150px;border:1px solid #556;border-radius:6px;padding:8px;background:#101a28;">
-        <canvas data-px="${esc(w.id)}" width="16" height="16" style="width:128px;height:128px;image-rendering:pixelated;border:1px solid #000;display:block;"></canvas>
-        <div style="margin-top:6px;color:#fff;">${esc(w.name)}</div>
-        <div style="color:#8fa6b8;font-size:10px;">by ${esc(w.owner)}${w.motion ? ' · ' + esc(w.motion) : ''}</div>
-        <div style="margin-top:6px;display:flex;gap:6px;">
-          <button data-ap="${esc(w.id)}" style="flex:1;padding:5px;background:#12301f;color:#9affc6;border:1px solid #44cc88;border-radius:4px;cursor:pointer;font-family:inherit;">✔ APPROVE</button>
-          <button data-rj="${esc(w.id)}" style="flex:1;padding:5px;background:#301212;color:#ff9a9a;border:1px solid #cc4444;border-radius:4px;cursor:pointer;font-family:inherit;">✖</button>
-        </div></div>`).join('')}
-    </div>
-    <div style="color:#ffdd88;letter-spacing:2px;margin:16px 0 8px;">WEAPON IDEAS (${concepts.length})</div>
-    ${concepts.length ? '' : '<div style="color:#778;">None new.</div>'}
-    ${concepts.map(c => `<div style="border:1px solid #445;border-radius:6px;padding:8px;margin-bottom:8px;background:#101a28;">
-        <div style="color:#bfe6ff;">${esc(c.title)} <span style="color:#778;font-size:10px;">by ${esc(c.owner)}</span></div>
-        <div style="color:#cfd8e0;margin-top:4px;line-height:1.5;white-space:pre-wrap;">${esc(c.text)}</div>
-        <button data-done="${esc(c.id)}" style="margin-top:6px;padding:4px 10px;background:#1a2433;color:#cfe8ff;border:1px solid #5577aa;border-radius:4px;cursor:pointer;font-family:inherit;">MARK READ</button>
-      </div>`).join('')}`;
-  panel.querySelectorAll('canvas[data-px]').forEach(cv => {
-    const w = wraps.find(x => x.id === cv.dataset.px); if (!w) return;
-    const g = cv.getContext('2d'); w.px.forEach((c, i) => { g.fillStyle = c; g.fillRect(i & 15, i >> 4, 1, 1); });
-  });
-  panel.querySelectorAll('[data-ap]').forEach(b => b.addEventListener('click', () => socket.emit('adminWrapDecision', { id: b.dataset.ap, approve: true })));
-  panel.querySelectorAll('[data-rj]').forEach(b => b.addEventListener('click', () => socket.emit('adminWrapDecision', { id: b.dataset.rj, approve: false })));
-  panel.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', () => socket.emit('adminConceptDone', { id: b.dataset.done })));
-}
-function openWrapQueue() {
-  if (!currentUser || !currentUser.isAdmin) return;
-  closeOtherDialogs('wrapq-panel'); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  let panel = document.getElementById('wrapq-panel');
-  if (!panel) {
-    panel = document.createElement('div'); panel.id = 'wrapq-panel'; panel.setAttribute('data-no-i18n', '');
-    panel.style.cssText = _uiBox + 'top:5%;width:min(760px,94vw);border-color:#ff66cc;';
-    panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #6a2a55;padding-bottom:8px;">
-      <div style="font-size:15px;letter-spacing:3px;color:#ff99dd;">📥 WRAP & IDEA QUEUE</div>
-      <button id="wrapq-close" style="background:#1a2a3a;color:#88ccff;border:1px solid #4499ff;padding:3px 9px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button></div>
-      <div id="wrapq-body"></div>`;
-    document.body.appendChild(panel); _uiStopKeys(panel);
-    panel.querySelector('#wrapq-close').addEventListener('click', () => { panel.style.display = 'none'; });
-  }
-  panel.style.display = 'block';
-  socket.emit('adminWrapQueue');
-}
 socket.on('wrapQueue', q => _wrapQueueRender(q));
 socket.on('wrapQueueDirty', () => {
   if (!currentUser || !currentUser.isAdmin) return;
   const panel = document.getElementById('wrapq-panel');
   if (panel && panel.style.display === 'block') socket.emit('adminWrapQueue');
-  else contractToast('📥 NEW IN THE QUEUE', 'A wrap or weapon idea is waiting (F2 → WRAP QUEUE)', '#ff99dd');
+  else contractToast('NEW IN THE QUEUE', 'A wrap or weapon idea is waiting (F2 → WRAP QUEUE)', '#ff99dd');
 });
-
-// ── the editor ──
-let _pxUI = null;
-function openSkinPixelizer(tab) {
-  closeOtherDialogs('pixelizer-panel'); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  let panel = document.getElementById('pixelizer-panel');
-  if (panel) { panel.style.display = 'block'; if (tab && _pxUI) { _pxUI.tab = tab; _pxUI.hist = []; } _pxDrawAll(); return; }
-  const db = _pxLoad();
-  _pxUI = { tab: tab === 'gun' ? 'gun' : 'char', db, char: db.char[0] ? JSON.parse(JSON.stringify(db.char[0])) : _pxTemplateChar('default'),
-            gun: db.gun[0] ? JSON.parse(JSON.stringify(db.gun[0])) : _pxTemplateGun('carbon'),
-            part: 'head.front', color: '#ff4fa8', tool: 'pencil', mirror: true, hist: [], recent: [], msg: '' };
-  panel = document.createElement('div');
-  panel.id = 'pixelizer-panel';
-  panel.setAttribute('data-no-i18n', '');   // an editor, not copy: the language layer must not translate its labels
-  panel.style.cssText = 'position:fixed;top:4%;left:50%;transform:translateX(-50%);width:min(900px,94vw);max-height:92vh;overflow:auto;z-index:9800;'
-    + 'background:#0d1622;border:2px solid #ff66cc;border-radius:8px;padding:16px;color:#fff;font-family:"Courier New",monospace;font-size:12px;'
-    + 'box-shadow:0 8px 40px rgba(0,0,0,0.7);';
-  document.body.appendChild(panel);
-  // nothing typed or clicked in here is the game's business
-  for (const ev of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu']) panel.addEventListener(ev, e => { e.stopPropagation(); });
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #6a2a55;padding-bottom:8px;margin-bottom:10px;">
-      <div style="font-size:16px;letter-spacing:3px;color:#ff99dd;">🎨 SKIN PIXELIZER <span style="font-size:10px;color:#8a7a90;letter-spacing:1px;">saved in this browser · other players see your character skin</span></div>
-      <div><button id="px-tab-char" class="pxb">CHARACTER</button> <button id="px-tab-gun" class="pxb">GUN</button> <button id="px-close" class="pxb" style="color:#ff8888;border-color:#ff4444;">✕</button></div>
-    </div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;">
-      <div style="flex:none;">
-        <canvas id="px-edit" width="320" height="320" style="background:#222;border:2px solid #ff66cc;cursor:crosshair;touch-action:none;display:block;image-rendering:pixelated;"></canvas>
-        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pxb" data-tool="pencil">✏️ PENCIL</button><button class="pxb" data-tool="fill">🪣 FILL</button>
-          <button class="pxb" data-tool="pick">💧 PICK</button><button class="pxb" id="px-mirror">↔ MIRROR</button>
-          <button class="pxb" id="px-undo">↶ UNDO</button><button class="pxb" id="px-clear">CLEAR</button>
-        </div>
-        <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
-          <input id="px-color" type="color" value="#ff4fa8" style="width:44px;height:30px;padding:0;border:1px solid #888;background:none;cursor:pointer;">
-          <span id="px-colorname" style="color:#aaa;">#ff4fa8</span>
-        </div>
-        <div id="px-palette" style="margin-top:8px;display:grid;grid-template-columns:repeat(16,18px);gap:2px;"></div>
-        <div id="px-recent" style="margin-top:6px;display:flex;gap:2px;min-height:18px;"></div>
-      </div>
-      <div style="flex:1;min-width:300px;">
-        <div id="px-parts" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;"></div>
-        <div style="display:flex;gap:14px;align-items:flex-start;">
-          <canvas id="px-prev" width="200" height="300" style="background:#0a0f18;border:1px solid #345;image-rendering:pixelated;flex:none;"></canvas>
-          <div style="flex:1;">
-            <div style="color:#aab;margin-bottom:4px;">NAME</div>
-            <input id="px-name" maxlength="20" style="width:100%;box-sizing:border-box;padding:6px;background:#0a1220;color:#fff;border:1px solid #556;font-family:inherit;">
-            <div id="px-extra" style="margin-top:8px;"></div>
-            <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="pxb" id="px-save" style="border-color:#44ff99;color:#88ffcc;">💾 SAVE</button>
-              <button class="pxb" id="px-wear" style="border-color:#ffd24a;color:#ffe08a;">✅ USE IT</button>
-              <button class="pxb" id="px-new">➕ NEW</button>
-              <button class="pxb" id="px-del" style="border-color:#ff4444;color:#ff8888;">🗑 DELETE</button>
-            </div>
-            <div style="margin-top:8px;color:#aab;">START A NEW ONE FROM</div>
-            <select id="px-base" style="width:100%;margin-top:4px;padding:5px;background:#0a1220;color:#fff;border:1px solid #556;font-family:inherit;"></select>
-            <div id="px-msg" style="margin-top:8px;color:#88ffcc;min-height:16px;"></div>
-            <div id="px-subs" style="margin-top:8px;font-size:11px;"></div>
-          </div>
-        </div>
-        <div style="margin-top:12px;color:#aab;">SAVED</div>
-        <div id="px-saved" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;"></div>
-        <details style="margin-top:12px;"><summary style="cursor:pointer;color:#aab;">EXPORT / IMPORT</summary>
-          <textarea id="px-json" rows="4" style="width:100%;box-sizing:border-box;margin-top:6px;background:#0a1220;color:#9fd;border:1px solid #556;font-size:10px;"></textarea>
-          <div style="margin-top:4px;"><button class="pxb" id="px-export">COPY OUT</button> <button class="pxb" id="px-import">PASTE IN</button></div>
-        </details>
-      </div>
-    </div>
-    <style>.pxb{padding:5px 8px;background:#1a2433;color:#cfe8ff;border:1px solid #5577aa;border-radius:4px;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:1px}
-    .pxb.on{background:#3a1a40;border-color:#ff66cc;color:#ffd1f0}</style>`;
-  _pxWire(panel);
-  _pxDrawAll();
-}
-function _pxCur() { const u = _pxUI; return u.tab === 'char' ? u.char : u.gun; }
-function _pxArr() { const u = _pxUI; return u.tab === 'char' ? u.char.parts[u.part] : u.gun.px; }
-function _pxMsg(t) { if (_pxUI) { _pxUI.msg = t; const m = document.getElementById('px-msg'); if (m) m.textContent = t; } }
-function _pxFill(arr, i, col) {
-  const from = arr[i]; if (from === col) return;
-  const st = [i];
-  while (st.length) {
-    const k = st.pop(); if (arr[k] !== from) continue;
-    arr[k] = col; const x = k & 15, y = k >> 4;
-    if (x > 0) st.push(k - 1); if (x < 15) st.push(k + 1); if (y > 0) st.push(k - 16); if (y < 15) st.push(k + 16);
-  }
-}
-function _pxWire(panel) {
-  const u = _pxUI, $ = id => panel.querySelector('#' + id);
-  const edit = $('px-edit');
-  let down = false;
-  const cell = e => { const r = edit.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / r.width * 16), y = Math.floor((e.clientY - r.top) / r.height * 16);
-    return (x < 0 || y < 0 || x > 15 || y > 15) ? -1 : y * 16 + x; };
-  const act = (i, first) => {
-    if (i < 0) return; const arr = _pxArr();
-    if (u.tool === 'pick') { u.color = arr[i]; _pxSyncColor(); u.tool = 'pencil'; _pxDrawTools(); return; }
-    if (first) { u.hist.push({ arr, copy: arr.slice() }); if (u.hist.length > 60) u.hist.shift(); }
-    if (u.tool === 'fill') { if (first) { _pxFill(arr, i, u.color); if (u.mirror && u.tab === 'char') {} } }
-    else { arr[i] = u.color; if (u.mirror) arr[(i >> 4) * 16 + (15 - (i & 15))] = u.color; }
-    _pxDrawAll();
-  };
-  edit.addEventListener('pointerdown', e => { down = true; edit.setPointerCapture && edit.setPointerCapture(e.pointerId); act(cell(e), true); e.preventDefault(); });
-  edit.addEventListener('pointermove', e => { if (down && u.tool === 'pencil') act(cell(e), false); });
-  const up = () => { if (down) { down = false; _pxNoteColor(); } };
-  edit.addEventListener('pointerup', up); edit.addEventListener('pointercancel', up);
-  panel.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => { u.tool = b.dataset.tool; _pxDrawTools(); }));
-  $('px-mirror').addEventListener('click', () => { u.mirror = !u.mirror; _pxDrawTools(); });
-  $('px-undo').addEventListener('click', () => { const h = u.hist.pop(); if (h) { for (let i = 0; i < 256; i++) h.arr[i] = h.copy[i]; _pxDrawAll(); } });
-  $('px-clear').addEventListener('click', () => { const arr = _pxArr(); u.hist.push({ arr, copy: arr.slice() }); arr.fill(u.color); _pxDrawAll(); });
-  $('px-color').addEventListener('input', e => { u.color = e.target.value; $('px-colorname').textContent = u.color; });
-  $('px-color').addEventListener('change', () => _pxNoteColor());
-  $('px-close').addEventListener('click', () => { panel.style.display = 'none'; });
-  $('px-tab-char').addEventListener('click', () => { u.tab = 'char'; u.hist = []; _pxDrawAll(); });
-  $('px-tab-gun').addEventListener('click', () => { u.tab = 'gun'; u.hist = []; _pxDrawAll(); });
-  $('px-name').addEventListener('input', e => { _pxCur().name = e.target.value.slice(0, 20); });
-  $('px-save').addEventListener('click', () => {
-    const d = _pxCur(), db = _pxLoad(), list = u.tab === 'char' ? db.char : db.gun;
-    d.name = (d.name || 'My Skin').slice(0, 20);
-    const i = list.findIndex(s => s.id === d.id), copy = JSON.parse(JSON.stringify(d));
-    if (i >= 0) list[i] = copy; else list.push(copy);
-    if (!_pxStore(db)) { _pxMsg('Could not save: the browser refused storage.'); return; }
-    if (u.tab === 'char') _pxRegisterChar(copy); else _pxRegisterGun(copy);
-    // a wrap that is on a gun right now should show the edit
-    if (u.tab === 'gun' && selectedWeaponSkin === d.id) { try { applySelectedWeaponSkinToAll(); } catch (e) {} }
-    u.db = db; _pxMsg('Saved "' + d.name + '".'); _pxDrawAll();
-  });
-  $('px-wear').addEventListener('click', () => {
-    const d = _pxCur();
-    $('px-save').click();
-    if (u.tab === 'char') {
-      mySkin = d.id; try { localStorage.setItem('pvp_skin', mySkin); } catch (e) {}
-      try { emitMySkin(); } catch (e) {}
-      _pxMsg('Wearing "' + d.name + '". Other players in your match see it too.');
-    } else {
-      const admin = !!(currentUser && currentUser.isAdmin);
-      const motion = d.motion && d.motion !== 'none' ? d.motion : null;
-      if (!currentUser) { _pxMsg('Sign in first: wraps are sent under your account.'); return; }
-      if (admin) {
-        // yours to wear at once; and published (approved on the spot) so that everyone else can see it on your gun
-        selectedWeaponSkin = d.id; try { localStorage.setItem('pvp_weapon_skin', d.id); } catch (e) {}
-        try { applySelectedWeaponSkinToAll(); } catch (e) {}
-        _pxWantWear = true;
-        socket.emit('submitWrap', { name: d.name, px: d.px, motion });
-        _pxMsg('"' + d.name + '" is on your guns now. Publishing it for the other players…');
-      } else {
-        socket.emit('submitWrap', { name: d.name, px: d.px, motion });
-        _pxMsg('Sending "' + d.name + '" to the admin…');
-      }
-    }
-  });
-  $('px-new').addEventListener('click', () => {
-    const base = $('px-base').value;
-    if (u.tab === 'char') u.char = _pxTemplateChar(base); else u.gun = _pxTemplateGun(base);
-    u.hist = []; _pxMsg('Started a new one.'); _pxDrawAll();
-  });
-  $('px-del').addEventListener('click', () => {
-    const d = _pxCur(), db = _pxLoad(), list = u.tab === 'char' ? db.char : db.gun, i = list.findIndex(s => s.id === d.id);
-    if (i < 0) { _pxMsg('That one is not saved.'); return; }
-    list.splice(i, 1); _pxStore(db); u.db = db;
-    if (u.tab === 'char') { delete PIXEL_SKINS[d.id]; const k = SKINS.findIndex(s => s.id === d.id); if (k >= 0) SKINS.splice(k, 1); if (mySkin === d.id) { mySkin = 'default'; try { localStorage.setItem('pvp_skin', 'default'); emitMySkin(); } catch (e) {} } }
-    else { const k = WEAPON_SKINS.findIndex(s => s.id === d.id); if (k >= 0) WEAPON_SKINS.splice(k, 1); delete WEAPON_SKINS_BY_ID[d.id]; delete WS_LOOKS[d.id];
-           if (selectedWeaponSkin === d.id) { selectedWeaponSkin = 'default'; try { localStorage.setItem('pvp_weapon_skin', 'default'); applySelectedWeaponSkinToAll(); } catch (e) {} } }
-    if (u.tab === 'char') u.char = list[0] ? JSON.parse(JSON.stringify(list[0])) : _pxTemplateChar('default');
-    else u.gun = list[0] ? JSON.parse(JSON.stringify(list[0])) : _pxTemplateGun('carbon');
-    _pxMsg('Deleted.'); _pxDrawAll();
-  });
-  $('px-export').addEventListener('click', () => {
-    const t = $('px-json'); t.value = JSON.stringify({ kind: u.tab, skin: _pxCur() }); t.select();
-    try { navigator.clipboard && navigator.clipboard.writeText(t.value); } catch (e) {}
-    _pxMsg('Copied. Paste it into another browser\'s PASTE IN.');
-  });
-  $('px-import').addEventListener('click', () => {
-    try {
-      const j = JSON.parse($('px-json').value), s = j.skin;
-      if (!s || !(s.parts || s.px)) throw new Error('not a skin');
-      s.id = (j.kind === 'gun' ? 'pxg_' : 'px_') + Math.random().toString(36).slice(2, 9);   // always a new one: never overwrites
-      if (j.kind === 'gun') { u.tab = 'gun'; u.gun = s; } else { u.tab = 'char'; u.char = s; }
-      _pxMsg('Imported. SAVE to keep it.'); _pxDrawAll();
-    } catch (e) { _pxMsg('That is not a skin.'); }
-  });
-  const pal = $('px-palette');
-  PX_PALETTE.forEach(c => { const b = document.createElement('div'); b.style.cssText = `width:18px;height:18px;background:${c};border:1px solid #000;cursor:pointer;`;
-    b.addEventListener('click', () => { u.color = c; _pxSyncColor(); }); pal.appendChild(b); });
-}
-function _pxSyncColor() { const u = _pxUI, i = document.getElementById('px-color'); if (i) { i.value = u.color; document.getElementById('px-colorname').textContent = u.color; } }
-function _pxNoteColor() {
-  const u = _pxUI; if (!u) return;
-  u.recent = [u.color, ...u.recent.filter(c => c !== u.color)].slice(0, 16);
-  const r = document.getElementById('px-recent'); if (!r) return; r.innerHTML = '';
-  u.recent.forEach(c => { const b = document.createElement('div'); b.style.cssText = `width:18px;height:18px;background:${c};border:1px solid #000;cursor:pointer;`;
-    b.addEventListener('click', () => { u.color = c; _pxSyncColor(); }); r.appendChild(b); });
-}
-function _pxDrawTools() {
-  const u = _pxUI, p = document.getElementById('pixelizer-panel'); if (!p) return;
-  p.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === u.tool));
-  p.querySelector('#px-mirror').classList.toggle('on', u.mirror);
-  p.querySelector('#px-tab-char').classList.toggle('on', u.tab === 'char');
-  p.querySelector('#px-tab-gun').classList.toggle('on', u.tab === 'gun');
-}
-function _pxDrawAll() {
-  const u = _pxUI, p = document.getElementById('pixelizer-panel'); if (!u || !p) return;
-  _pxDrawTools();
-  // the grid
-  const edit = p.querySelector('#px-edit'), g = edit.getContext('2d'), arr = _pxArr();
-  g.imageSmoothingEnabled = false;
-  for (let i = 0; i < 256; i++) { g.fillStyle = arr[i] || '#808080'; g.fillRect((i & 15) * 20, (i >> 4) * 20, 20, 20); }
-  g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 1; g.beginPath();
-  for (let k = 0; k <= 16; k++) { g.moveTo(k * 20 + 0.5, 0); g.lineTo(k * 20 + 0.5, 320); g.moveTo(0, k * 20 + 0.5); g.lineTo(320, k * 20 + 0.5); }
-  g.stroke();
-  if (u.mirror) { g.strokeStyle = 'rgba(255,102,204,0.8)'; g.beginPath(); g.moveTo(160.5, 0); g.lineTo(160.5, 320); g.stroke(); }
-  // the parts (character) or the extras (gun)
-  const parts = p.querySelector('#px-parts'); parts.innerHTML = '';
-  if (u.tab === 'char') {
-    for (const [k, label] of PX_CHAR_PARTS) {
-      const b = document.createElement('button'); b.className = 'pxb' + (k === u.part ? ' on' : ''); b.textContent = label;
-      b.addEventListener('click', () => { u.part = k; u.hist = []; _pxDrawAll(); }); parts.appendChild(b);
-    }
-  } else { const t = document.createElement('div'); t.style.color = '#aab'; t.textContent = 'One picture wraps every part of every gun.'; parts.appendChild(t); }
-  const extra = p.querySelector('#px-extra'); extra.innerHTML = '';
-  {
-    // the same button does a different job on the gun tab for someone who is not an admin
-    const wear = p.querySelector('#px-wear');
-    if (wear) wear.textContent = u.tab === 'gun' && !(currentUser && currentUser.isAdmin) ? '📨 SUBMIT FOR APPROVAL' : '✅ USE IT';
-    if (!_pxDrawAll._subsAt || Date.now() - _pxDrawAll._subsAt > 8000) { _pxDrawAll._subsAt = Date.now(); try { socket.emit('getWraps'); } catch (e) {} }
-    _pxShowSubs();
-  }
-  if (u.tab === 'gun') {
-    const mo = u.gun.motion || 'none';
-    extra.innerHTML = `<div style="color:#aab;margin-bottom:4px;">MOTION</div>
-      <select id="px-motion" style="width:100%;padding:5px;background:#0a1220;color:#fff;border:1px solid #556;font-family:inherit;">
-        ${[['none', 'still'], ['left', 'slides left'], ['right', 'slides right'], ['up', 'rises'], ['down', 'falls'], ['diag', 'drifts diagonally']].map(([v, l]) => `<option value="${v}" ${v === mo ? 'selected' : ''}>${l}</option>`).join('')}
-      </select>`;
-    extra.querySelector('#px-motion').addEventListener('change', e => { u.gun.motion = e.target.value; });
-  }
-  if (u.tab === 'char') {
-    extra.innerHTML = `<div style="color:#aab;margin-bottom:4px;">HANDS &nbsp; BOOTS</div>
-      <input id="px-hand" type="color" value="${u.char.hand}" style="width:44px;height:28px;padding:0;border:1px solid #888;background:none;"> 
-      <input id="px-foot" type="color" value="${u.char.foot.length === 7 ? u.char.foot : '#14161a'}" style="width:44px;height:28px;padding:0;border:1px solid #888;background:none;">`;
-    extra.querySelector('#px-hand').addEventListener('input', e => { u.char.hand = e.target.value; _pxDrawAll(); });
-    extra.querySelector('#px-foot').addEventListener('input', e => { u.char.foot = e.target.value; _pxDrawAll(); });
-  }
-  // base templates
-  const sel = p.querySelector('#px-base'); const want = u.tab === 'char' ? Object.keys(PIXEL_SKINS).filter(k => !k.startsWith('px_')) : ['carbon', 'woodland', 'urban', 'outlaw', 'hazard', 'candycane', 'bubblegum', 'ocean', 'sunset', 'neon', 'gold'];
-  if (sel.dataset.tab !== u.tab) { sel.dataset.tab = u.tab; sel.innerHTML = want.map(k => `<option value="${k}">${k}</option>`).join(''); }
-  p.querySelector('#px-name').value = _pxCur().name || '';
-  _pxDrawPreview();
-  // saved list
-  const saved = p.querySelector('#px-saved'); saved.innerHTML = '';
-  const list = u.tab === 'char' ? u.db.char : u.db.gun;
-  if (!list.length) saved.innerHTML = '<span style="color:#678;">nothing saved yet</span>';
-  list.forEach(s => {
-    const b = document.createElement('button'); b.className = 'pxb' + (s.id === _pxCur().id ? ' on' : ''); b.textContent = s.name || s.id;
-    b.addEventListener('click', () => { const c = JSON.parse(JSON.stringify(s)); if (u.tab === 'char') u.char = c; else u.gun = c; u.hist = []; _pxDrawAll(); });
-    saved.appendChild(b);
-  });
-  p.querySelector('#px-msg').textContent = u.msg || '';
-}
-function _pxFace(g, arr, x, y, w, h) {
-  const t = document.createElement('canvas'); t.width = t.height = 16;
-  const tg = t.getContext('2d'), id = tg.createImageData(16, 16);
-  for (let i = 0; i < 256; i++) { const c = parseInt((arr[i] || '#808080').slice(1), 16); id.data[i * 4] = c >> 16 & 255; id.data[i * 4 + 1] = c >> 8 & 255; id.data[i * 4 + 2] = c & 255; id.data[i * 4 + 3] = 255; }
-  tg.putImageData(id, 0, 0);
-  g.imageSmoothingEnabled = false; g.drawImage(t, x, y, w, h);
-}
-function _pxDrawPreview() {
-  const u = _pxUI, c = document.getElementById('px-prev'); if (!c) return;
-  const g = c.getContext('2d'); g.clearRect(0, 0, 200, 300); g.imageSmoothingEnabled = false;
-  if (u.tab === 'char') {
-    const P = u.char.parts;   // a paper doll, front on: head, chest, both arms, both legs, hands and boots
-    _pxFace(g, P['head.front'], 62, 8, 76, 76);
-    _pxFace(g, P['torso.front'], 56, 86, 88, 104);
-    for (const side of [0, 1]) {
-      const ax = side ? 146 : 30;
-      _pxFace(g, P.armU, ax, 86, 26, 54); _pxFace(g, P.armF, ax, 140, 26, 40);
-      g.fillStyle = u.char.hand; g.fillRect(ax, 180, 26, 14);
-      const lx = side ? 100 : 56;
-      _pxFace(g, P.leg, lx, 192, 44, 48); _pxFace(g, P.shin, lx, 240, 44, 40);
-      g.fillStyle = u.char.foot; g.fillRect(lx, 280, 44, 14);
-    }
-  } else {
-    // the wrap, laid over a gun silhouette so it reads at about the scale it will be seen
-    const t = document.createElement('canvas'); t.width = t.height = 16;
-    const tg = t.getContext('2d'), id = tg.createImageData(16, 16), arr = u.gun.px;
-    for (let i = 0; i < 256; i++) { const col = parseInt((arr[i] || '#808080').slice(1), 16); id.data[i * 4] = col >> 16 & 255; id.data[i * 4 + 1] = col >> 8 & 255; id.data[i * 4 + 2] = col & 255; id.data[i * 4 + 3] = 255; }
-    tg.putImageData(id, 0, 0);
-    const pat = g.createPattern(t, 'repeat'); g.save(); g.scale(3, 3); g.fillStyle = pat;
-    const shapes = [[8, 40, 60, 14], [58, 43, 18, 6], [14, 54, 10, 22], [40, 54, 8, 20], [2, 42, 8, 14]];
-    shapes.forEach(([x, y, w, h]) => g.fillRect(x, y + 10, w, h));
-    g.restore();
-  }
-}
-
 
 // 🎭 Per-character face: configurable eyes + mouth (+blush/brows) drawn on the
 // 64×64 head-front texture, so each cast member has their own expression.
@@ -45070,11 +44698,10 @@ function openEmotes() {
   if (!beginSocialView('picker')) return;
   if (!SOCIAL_VIEW.menu) {
     const menu = document.createElement('div');
-    menu.id = 'emote-picker';
-    menu.style.cssText = 'position:fixed;left:50%;bottom:10%;transform:translateX(-50%);width:min(600px,94vw);max-height:70vh;overflow:auto;z-index:9950;background:rgba(12,15,20,.94);border:1px solid #657780;border-radius:8px;padding:14px;color:white;font-family:inherit;';
-    const keyName = code => ({ Minus: '-', Equal: '=' }[code] || code.replace(/^(Digit|Key)/, ''));
-    menu.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:12px"><strong>EMOTES</strong><button type="button" data-close aria-label="Close emotes">&#215;</button></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px">'
-      + EMOTE_WHEEL.map(e => { const tint = e.rarity === 'Rare' ? '#46a6ff' : '#8d99a6'; return `<button type="button" data-emote="${e.id}" style="min-height:52px;background:#263039;color:white;border:1px solid ${tint};border-radius:6px;cursor:pointer;font-family:inherit;text-align:left;padding:6px 8px"><span style="float:right;opacity:.6">${keyName(e.key)}</span><span style="display:block">${(n => I18N.exact('Emote: ' + n).replace('Emote: ', ''))(e.name)}</span><small style="color:${tint}">${e.rarity || '&nbsp;'}</small></button>`; }).join('') + '</div>';
+    menu.id = 'emote-picker'; menu.className = 'hud-menu wide';
+    const keyName = code => ({ Minus: '-', Equal: '=' }[code] || code.replace(/^(Digit|Key)/, '')), word = n => I18N.exact('Emote: ' + n).replace('Emote: ', '');
+    menu.innerHTML = `<header><b>EMOTES</b><button type="button" class="round" data-close aria-label="Close emotes">${PVP_ICON('close')}</button></header>
+      <div class="hud-picks">${EMOTE_WHEEL.map(e => `<button type="button" data-emote="${e.id}"><kbd data-no-i18n>${keyName(e.key)}</kbd><span data-no-i18n>${word(e.name)}</span></button>`).join('')}</div>`;
     menu.querySelector('[data-close]').addEventListener('click', () => { stopSocialView(); requestPointerLockSafe(); });
     menu.querySelectorAll('[data-emote]').forEach(b => b.addEventListener('click', () => startEmote(b.dataset.emote)));
     document.body.appendChild(menu);
@@ -49608,21 +49235,12 @@ function openKillTheater(index) {
   if (!ov) {
     ov = document.createElement('div');
     ov.id = 'theater-overlay';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:9600;pointer-events:none;font-family:"Courier New",monospace;';
     document.body.appendChild(ov);
   }
   ov.style.display = 'block';
-  ov.innerHTML = `
-    <div style="position:absolute;top:8px;left:50%;transform:translateX(-50%);color:#ffcc66;font-size:14px;letter-spacing:3px;background:rgba(0,0,0,0.6);padding:6px 16px;border-radius:6px;">
-      📹 KILL LOG · ${replay.victim} · ${replay.weapon}
-    </div>
-    <button id="theater-close" style="position:absolute;top:8px;right:12px;pointer-events:all;background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;padding:6px 14px;cursor:pointer;font-family:inherit;border-radius:4px;">✕ CLOSE</button>
-    <button id="theater-rec" style="position:absolute;top:8px;right:120px;pointer-events:all;background:#1a3a1a;color:#88ff99;border:1px solid #44aa66;padding:6px 14px;cursor:pointer;font-family:inherit;border-radius:4px;">🎬 SAVE CLIP</button>
-    ${THEATER.labels.map((l,i) => {
-      const col = i % 2, row = Math.floor(i / 2);
-      return `<div style="position:absolute;left:${col*50}%;top:${row*33.33}%;width:50%;color:#fff;font-size:10px;letter-spacing:2px;padding:4px 8px;text-shadow:0 0 4px #000;">${l}</div>`;
-    }).join('')}
-  `;
+  ov.innerHTML = `<header><b data-no-i18n>${I18N.t('{who} · {weapon}', { who: escHtml(replay.victim), weapon: escHtml(replay.weapon) })}</b>
+      <button type="button" class="hud-btn" id="theater-rec">${PVP_ICON('film')}<span>SAVE CLIP</span></button><button type="button" class="hud-btn" id="theater-close">${PVP_ICON('close')}<span>CLOSE</span></button></header>
+    ${THEATER.labels.map((l, i) => `<span class="pane" style="left:${i % 2 * 50}%;top:${Math.floor(i / 2) * 33.33}%">${l}</span>`).join('')}`;
   document.getElementById('theater-close').addEventListener('click', closeKillTheater);
   document.getElementById('theater-rec').addEventListener('click', recordTheaterClip);
   // The theater drives its OWN render loop. The main game loop() only runs after
@@ -49643,14 +49261,14 @@ function recordTheaterClip() {
   if (!btn || btn._recording) return;
   if (!renderer.domElement.captureStream) { alert('Your browser does not support canvas video capture.'); return; }
   btn._recording = true;
-  btn.textContent = '● REC…';
-  btn.style.background = '#5a1a1a';
+  const label = btn.querySelector('span'), ready = () => { btn._recording = false; btn.classList.remove('rec'); label.textContent = 'SAVE CLIP'; };
+  btn.classList.add('rec'); label.textContent = 'RECORDING';
   const stream = renderer.domElement.captureStream(30);
   const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
   const chunks = [];
   let rec;
   try { rec = new MediaRecorder(stream, { mimeType: mime }); }
-  catch (e) { alert('Recording not supported: ' + e.message); btn._recording = false; btn.textContent = '🎬 SAVE CLIP'; return; }
+  catch (e) { alert('Your browser does not support canvas video capture.'); ready(); return; }
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     const blob = new Blob(chunks, { type: 'video/webm' });
@@ -49661,9 +49279,7 @@ function recordTheaterClip() {
     a.download = `killcam_${r ? r.victim.replace(/\s+/g,'_') : 'clip'}_${Date.now()}.webm`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    btn._recording = false;
-    btn.textContent = '🎬 SAVE CLIP';
-    btn.style.background = '#1a3a1a';
+    ready();
   };
   rec.start();
   setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 5000); // 5-second clip
@@ -72765,7 +72381,7 @@ function updateMatchHUD() {
     R.textContent = ls ? `TEAM ${team.filter(b => !b.dead).length + (isDead ? 0 : 1)}/${team.length + 1}` : '---';
   } else if (match.type === 'range') {
     L.textContent = `SHOTS ${rangeStats.shots}`;
-    C.textContent = match.cfg.rangeTitle || 'RANGE';
+    C.textContent = match.cfg.rangeTitle || 'SHOOTING RANGE';
     R.textContent = `ACC ${rangeStats.shots > 0 ? Math.round(rangeStats.hits / rangeStats.shots * 100) : 0}%`;
   } else if (match.type === 'obby') {
     L.textContent = `STAGE ${obbyStageIndex + 1}/${OBBY_STAGES.length || 10}`;
@@ -76655,9 +76271,12 @@ function initRange() {
   if (hud) hud.style.display = 'flex';
 }
 
+// The button at the top of the range: its window (P), or, while the test runs, how it goes.
 function updateRangeHUD() {
-  const el = document.getElementById('range-stats');
-  if (el && RANGE_DPS.state !== 'running' && RANGE_DPS.state !== 'countdown') el.textContent = rangeAccuracyText() + '  ·  P: CONTROLS';
+  const el = document.getElementById('range-text'), D = RANGE_DPS, gone = (performance.now() - D.t0) / 1000;
+  const text = D.state === 'countdown' ? I18N.t('Test in {n} s', { n: Math.max(0, D.countdownMs / 1000 - gone).toFixed(1) })
+    : D.state === 'running' ? I18N.t('{n} s · {damage} damage · {dps} a second', { n: Math.max(0, D.ms / 1000 - gone).toFixed(1), damage: Math.round(D.damage), dps: Math.round(D.damage / Math.max(1, gone)) }) : I18N.t('RANGE CONTROLS');
+  if (el && el.textContent !== text) el.textContent = text;
 }
 
 function rangeExitNearby(){return gameStarted && match?.type==='range' && !isDead && Math.hypot(camera.position.x+16,camera.position.z-41)<2.8;}
@@ -76801,10 +76420,6 @@ function rangeNoteHit(weaponId, damage, head, targetId) {
   if (RANGE_DPS.state === 'running' && rt && rt.dummy) { RANGE_DPS.damage += damage; RANGE_DPS.hits++; if (head) RANGE_DPS.heads++; }
   updateRangeHUD();
 }
-function rangeAccuracyText() {
-  const S = RANGE_SESSION, acc = S.shots ? Math.round(Math.min(1, S.hits / S.shots) * 100) : 0, hs = S.hits ? Math.round(S.heads / S.hits * 100) : 0;
-  return `SHOTS ${S.shots}  ·  HITS ${S.hits}  ·  ACC ${acc}%  ·  HS ${hs}%  ·  DMG ${Math.round(S.damage)}`;
-}
 // Which of the boards move and how fast, for the layout and the speed asked for. The dummy never moves.
 function applyRangeLayout() {
   rangeTargets.forEach((rt, i) => {
@@ -76836,61 +76451,37 @@ function updateRange2(dt) {
   const D = RANGE_DPS, now = performance.now();
   if (D.state === 'countdown' && now - D.t0 >= D.countdownMs) { D.state = 'running'; D.t0 = now; D.damage = D.hits = D.shots = D.heads = 0; showAnnouncement('GO', '', '#44ff88', 700); }
   else if (D.state === 'running' && now - D.t0 >= D.ms) rangeFinishDps(now);
-  const el = document.getElementById('range-stats');
-  if (el) {
-    let t = rangeAccuracyText();
-    if (D.state === 'countdown') t = 'DPS TEST IN ' + Math.max(0, (D.countdownMs - (now - D.t0)) / 1000).toFixed(1) + ' s';
-    else if (D.state === 'running') { const el_ = (now - D.t0) / 1000; t = 'DPS TEST ' + Math.max(0, D.ms / 1000 - el_).toFixed(1) + ' s  ·  ' + Math.round(D.damage) + ' DMG  ·  ' + Math.round(D.damage / Math.max(1, el_)) + ' DPS'; }
-    else t += '  ·  P: CONTROLS';
-    if (el.textContent !== t) el.textContent = t;
-  }
+  updateRangeHUD();
 }
 function rangePanelOpen() { const p = document.getElementById('range-panel'); return !!p && p.style.display === 'block'; }
 function rangeClosePanel() { const p = document.getElementById('range-panel'); if (p) p.style.display = 'none'; }
 function rangeOpenPanel() {
   if (match?.type !== 'range') return;
-  closeOtherDialogs('range-panel');
-  try { releasePointer(); } catch (e) {}
-  let panel = document.getElementById('range-panel');
-  if (!panel) {
-    panel = document.createElement('div'); panel.id = 'range-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#0b141a;border:2px solid #44ddff;border-radius:8px;padding:20px;color:#fff;font-family:"Courier New",monospace;min-width:340px;max-width:min(560px,94vw);max-height:90vh;overflow:auto;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const btn = (attrs, label, on) => `<button ${attrs} style="padding:6px 10px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;letter-spacing:1px;border-radius:4px;background:${on ? '#12404f' : '#0e1f27'};color:${on ? '#aaf0ff' : '#7fb6c4'};border:1px solid ${on ? '#44ddff' : '#2a5666'};">${label}</button>`;
-  const toggle = (id, label, on) => `<div style="display:flex;align-items:center;justify-content:space-between;margin:9px 0;"><div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;">${label}</div>${btn(`id="${id}"`, on ? 'ON' : 'OFF', on)}</div>`;
-  const S = RANGE_SESSION, acc = S.shots ? Math.round(Math.min(1, S.hits / S.shots) * 100) : 0, hs = S.hits ? Math.round(S.heads / S.hits * 100) : 0;
-  const rows = Object.entries(S.byWeapon).sort((a, b) => b[1].shots - a[1].shots).map(([id, w]) => `<tr><td>${weaponDisplayName(id)}</td><td>${w.shots}</td><td>${w.hits}</td><td>${w.shots ? Math.round(Math.min(1, w.hits / w.shots) * 100) : 0}%</td><td>${w.hits ? Math.round(w.heads / w.hits * 100) : 0}%</td><td>${Math.round(w.damage)}</td></tr>`).join('');
-  const best = rangeBest(), bestRows = Object.entries(best).sort((a, b) => b[1].dps - a[1].dps).slice(0, 6).map(([k, v]) => { const [id, secs] = k.split('|'); return `<tr><td>${weaponDisplayName(id)}</td><td>${secs} s</td><td>${Math.round(v.dps)}</td><td>${v.damage}</td></tr>`; }).join('');
+  releasePointer();
+  const U = PVP_UI, S = RANGE_SESSION, share = (a, b) => (b ? Math.round(Math.min(1, a / b) * 100) : 0) + '%', busy = RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown';
+  const guns = Object.entries(S.byWeapon).sort((a, b) => b[1].shots - a[1].shots).map(([id, w]) => [weaponDisplayName(id), w.shots, w.hits, share(w.hits, w.shots), share(w.heads, w.hits), Math.round(w.damage)]);
+  const best = Object.entries(rangeBest()).sort((a, b) => b[1].dps - a[1].dps).slice(0, 6).map(([k, v]) => { const [id, secs] = k.split('|'); return [weaponDisplayName(id), secs + ' s', Math.round(v.dps), v.damage]; });
   const R = RANGE_DPS.state === 'done' && RANGE_DPS.result;
-  const restockLocked = RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown';
-  const result = R ? `<div style="margin:12px 0;padding:10px;border:1px solid #44ddff;border-radius:6px;background:#0f2630;"><div style="font-size:11px;letter-spacing:2px;color:#7fd8ea;">DPS TEST · ${weaponDisplayName(R.weaponId)} · ${R.secs} s${R.best ? ' · NEW BEST' : ''}</div><div style="font-size:26px;font-weight:bold;color:#aaf0ff;">${Math.round(R.dps)} DPS</div><div style="font-size:12px;color:#bfe9f2;">${R.damage} damage · ${R.hits} hits of ${R.shots} shots (${Math.round(R.acc * 100)}%) · ${R.heads} headshots${R.ttk ? ' · 300 HP in ' + R.ttk.toFixed(2) + ' s' : ''}</div></div>` : '';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #2a5666;padding-bottom:8px;">
-      <div style="font-size:17px;letter-spacing:3px;color:#7fe0f2;">🎯 RANGE CONTROLS</div>
-      <button id="rg-close" style="background:#2a1f1f;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    ${result}
-    <div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;margin:6px 0;">TARGETS</div>
-    <div style="display:flex;gap:6px;">${btn('data-lay="static"', 'STILL', RANGE2.layout === 'static')}${btn('data-lay="mixed"', 'MIXED', RANGE2.layout === 'mixed')}${btn('data-lay="moving"', 'ALL MOVING', RANGE2.layout === 'moving')}</div>
-    <div style="margin:10px 0 4px;"><div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#bfe9f2;"><span>TARGET SPEED</span><span id="rg-speed-val" style="color:#aaf0ff;">${RANGE2.speed.toFixed(1)} m/s</span></div><input id="rg-speed" type="range" min="1" max="14" step="0.5" value="${RANGE2.speed}" style="width:100%;"></div>
-    ${toggle('rg-ins', 'INSTANT WEAPON SWITCHING', RANGE2.instant)}
-    <div style="margin:10px 0;">${btn('id="rg-restock"' + (restockLocked ? ' disabled' : ''), 'RESTOCK AMMO', false)}</div>
-    <div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;margin:12px 0 6px;">DPS TEST (THE BLUE-GREY DUMMY CANNOT DIE)</div>
-    <div style="display:flex;gap:6px;">${btn('id="rg-dps10"', '10 SECONDS', false)}${btn('id="rg-dps30"', '30 SECONDS', false)}${btn('id="rg-aim"', '🎯 AIM LAB (SENSITIVITY)', false)}</div>
-    <div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;margin:14px 0 4px;">ACCURACY TRACKER · ${S.shots} shots · ${S.hits} hits · ${acc}% · ${hs}% headshots · ${Math.round(S.damage)} damage</div>
-    ${rows ? `<table style="width:100%;font-size:11px;border-collapse:collapse;color:#cfeff6;"><tr style="color:#7fb6c4;text-align:left;"><th>WEAPON</th><th>SHOTS</th><th>HITS</th><th>ACC</th><th>HS</th><th>DMG</th></tr>${rows}</table>` : '<div style="font-size:11px;color:#7fb6c4;">Shoot something: every shot, hit, headshot and point of damage is counted here.</div>'}
-    ${bestRows ? `<div style="font-size:11px;letter-spacing:1px;color:#bfe9f2;margin:14px 0 4px;">BEST DPS</div><table style="width:100%;font-size:11px;border-collapse:collapse;color:#cfeff6;"><tr style="color:#7fb6c4;text-align:left;"><th>WEAPON</th><th>TEST</th><th>DPS</th><th>DAMAGE</th></tr>${bestRows}</table>` : ''}
-    <button id="rg-reset" style="display:block;width:100%;margin-top:14px;padding:9px;background:#2a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">RESET TRACKER</button>
-    <div style="margin-top:8px;font-size:10px;color:#6d97a4;">Press P again to close.</div>`;
-  const redo = () => rangeOpenPanel();
-  panel.querySelector('#rg-close').addEventListener('click', rangeClosePanel);
-  panel.querySelectorAll('[data-lay]').forEach(b => b.addEventListener('click', () => { RANGE2.layout = b.dataset.lay; saveRange2(); applyRangeLayout(); redo(); }));
-  panel.querySelector('#rg-speed').addEventListener('input', e => { RANGE2.speed = parseFloat(e.target.value); saveRange2(); applyRangeLayout(); const v = panel.querySelector('#rg-speed-val'); if (v) v.textContent = RANGE2.speed.toFixed(1) + ' m/s'; });
-  const restock = panel.querySelector('#rg-restock');
-  if (restockLocked) { restock.style.opacity = '0.45'; restock.style.cursor = 'default'; }
-  restock.addEventListener('click', () => {
+  const panel = U.open('range-panel', 'RANGE CONTROLS', `
+    ${R ? `<div class="case" style="--tint:var(--w-good)"><h3 data-no-i18n>${weaponDisplayName(R.weaponId)} · ${R.secs} s${R.best ? ' · ' + I18N.t('NEW BEST') : ''}</h3><p><b class="big" data-no-i18n>${Math.round(R.dps)}</b> <span>damage per second</span></p><p data-no-i18n>${I18N.t('{damage} damage · {hits} hits · {heads} headshots', { damage: R.damage, hits: R.hits, heads: R.heads })}${R.ttk ? ' · ' + I18N.t('300 HP in {n} s', { n: R.ttk.toFixed(2) }) : ''}</p></div>` : ''}
+    ${U.row('TARGETS', U.seg('lay', [['static', 'STILL'], ['mixed', 'MIXED'], ['moving', 'ALL MOVING']], RANGE2.layout))}
+    ${U.slide('speed', 'TARGET SPEED', 1, 14, .5, RANGE2.speed, v => v.toFixed(1) + ' m/s')}
+    ${U.row('INSTANT WEAPON SWITCHING', U.toggle('data-ins aria-label="INSTANT WEAPON SWITCHING"', RANGE2.instant))}
+    ${U.row('AMMO', `<button type="button" class="btn" data-restock ${busy ? 'disabled' : ''}>RESTOCK AMMO</button>`)}
+    ${U.row('DPS TEST', `<div class="seg"><button type="button" data-dps="10000">10 SECONDS</button><button type="button" data-dps="30000">30 SECONDS</button></div>`, 'Shoot the blue-grey dummy. It cannot die.')}
+    ${isTouchUI() ? '' : U.row('AIM LAB', '<button type="button" class="btn" data-aim>OPEN</button>', 'Finds the mouse speed that suits you.')}
+    <h3>ACCURACY TRACKER</h3>
+    ${guns.length ? `<p class="win-note" data-no-i18n>${I18N.t('{shots} shots · {hits} hits · {acc} · {heads} headshots · {damage} damage', { shots: S.shots, hits: S.hits, acc: share(S.hits, S.shots), heads: share(S.heads, S.hits), damage: Math.round(S.damage) })}</p>
+      ${U.table(['WEAPON', 'SHOTS', 'HITS', 'ACC', 'HS', 'DMG'], guns)}<button type="button" class="btn" data-reset>START COUNTING AGAIN</button>` : '<p class="win-note">Shoot something: every shot, hit, headshot and point of damage is counted here.</p>'}
+    ${best.length ? '<h3>BEST DPS</h3>' + U.table(['WEAPON', 'TEST', 'DPS', 'DAMAGE'], best) : ''}`);
+  const redo = () => rangeOpenPanel(), saved = () => { saveRange2(); applyRangeLayout(); };
+  U.on(panel, 'lay', v => { RANGE2.layout = v; saved(); redo(); });
+  U.slides(panel, (key, v) => { RANGE2.speed = v; saved(); });
+  U.on(panel, 'ins', () => { RANGE2.instant = !RANGE2.instant; saveRange2(); redo(); });
+  U.on(panel, 'dps', ms => { if (rangeStartDps(+ms)) rangeClosePanel(); });
+  U.on(panel, 'aim', () => { rangeClosePanel(); openAimLab(); });
+  U.on(panel, 'reset', () => { rangeSessionReset(); updateRangeHUD(); redo(); });
+  U.on(panel, 'restock', () => {
     if (RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown') return;
     cancelReload();
     resetRangeAmmo();
@@ -76898,11 +76489,6 @@ function rangeOpenPanel() {
     if (pool) { ammo = pool.ammo; reserve = pool.reserve; syncHeldAmmoModelForIndex(currentWeaponIdx); }
     updateAmmoHUD();
   });
-  panel.querySelector('#rg-ins').addEventListener('click', () => { RANGE2.instant = !RANGE2.instant; saveRange2(); redo(); });
-  panel.querySelector('#rg-dps10').addEventListener('click', () => { if (rangeStartDps(10000)) rangeClosePanel(); });
-  panel.querySelector('#rg-dps30').addEventListener('click', () => { if (rangeStartDps(30000)) rangeClosePanel(); });
-  panel.querySelector('#rg-aim').addEventListener('click', () => { rangeClosePanel(); openAimLab(); });
-  panel.querySelector('#rg-reset').addEventListener('click', () => { rangeSessionReset(); updateRangeHUD(); redo(); });
 }
 function updateRange(dt) {
   updateRange2(dt);
@@ -79481,14 +79067,14 @@ const FUN_FACTS = [
   'Fists are free. They have always been free. They will always be free.',
 ];
 function pickFunFact() { return FUN_FACTS[Math.floor(Math.random() * FUN_FACTS.length)]; }
-// 💡 Show one at the bottom of a screen you are already sitting on — loadout, waiting,
+// Show one at the bottom of a screen you are already sitting on — loadout, waiting,
 // match over — instead of across the middle of a firefight (#29).
 function showFunFact(screenId) {
   const host = document.getElementById(screenId);
   if (!host) return;
   let el = host.querySelector('.fun-fact');
   if (!el) { el = document.createElement('div'); el.className = 'fun-fact'; host.appendChild(el); }
-  el.textContent = '\ud83d\udca1 ' + pickFunFact();
+  el.textContent = pickFunFact();
 }
 
 let stagingLobbyMode = null; // mode ID we're currently waiting in, or null
@@ -80146,11 +79732,9 @@ function openVChat() {
   let box = document.getElementById('vchat-box');
   if (!box) {
     box = document.createElement('div'); box.id = 'vchat-box';
-    box.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:9600;';
     const inp = document.createElement('input');
     inp.id = 'vchat-input'; inp.type = 'text'; inp.maxLength = 80; inp.autocomplete = 'off';
-    inp.placeholder = 'Say something…  (Enter to send · Esc to cancel)';
-    inp.style.cssText = 'width:380px;padding:10px 14px;background:rgba(10,10,16,0.92);color:#fff;border:2px solid #66ccff;border-radius:8px;font-family:Arial,sans-serif;font-size:14px;outline:none;box-shadow:0 4px 18px rgba(0,0,0,0.5);';
+    inp.className = 'field'; inp.placeholder = 'Say something. Enter sends it.';
     box.appendChild(inp); document.body.appendChild(box);
     inp.addEventListener('keydown', ev => {
       ev.stopPropagation(); // don't leak typing into gameplay keybinds

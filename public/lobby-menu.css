@@ -2,6 +2,7 @@
 #lobby-top, #lobby-bar { position: fixed; z-index: 90; display: flex; gap: 8px; }
 #lobby-top[hidden], #lobby-bar[hidden] { display: none; }
 #lobby-top { z-index: 60; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); }
+body:not(.lobby-unarmed) #lobby-top :is(#lobby-duel-btn, #lobby-record-btn) { display: none; }        /* on the shooting range only the way out */
 #lobby-bar { left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); }
 #lobby-bar .hud-btn { min-width: 150px; min-height: 52px; }
 #lobby-bar #lobby-sushi-btn { min-width: 0; }
