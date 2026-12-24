@@ -60,7 +60,7 @@
   document.addEventListener('langchange', () => { for (const [map, draw] of signs) { const c = map.image; c.getContext('2d').clearRect(0, 0, c.width, c.height); draw(c.getContext('2d'), c.width, c.height); map.needsUpdate = true; } });
   const board = (title, sub, icon, color) => (g, w, h) => {
     g.fillStyle = 'rgba(10,16,34,.94)'; g.fillRect(0, 0, w, h); g.strokeStyle = color; g.lineWidth = h * .05; g.strokeRect(h * .03, h * .03, w - h * .06, h - h * .06);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${h * .3}px Arial`; if (icon) g.fillText(icon, w / 2, h * .25);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; if (icon) { g.save(); g.translate(w / 2 - h * .16, h * .09); g.scale(h * .32 / 24, h * .32 / 24); g.lineWidth = 2.2; g.lineCap = g.lineJoin = 'round'; g.stroke(PVP_ICON.path(icon)); g.restore(); }
     g.fillStyle = '#ffffff'; g.font = `900 ${h * (icon ? .23 : .36)}px "Arial Black", Arial`; g.fillText(say(title), w / 2, h * (icon ? .57 : sub ? .42 : .52), w * .9);
     if (sub) { g.fillStyle = '#b8c6e6'; g.font = `${h * .12}px Arial`; g.fillText(say(sub), w / 2, h * (icon ? .82 : .74), w * .9); }
   };
@@ -151,25 +151,26 @@
   };
 
   // 1F · the central hub
-  station(1, -16, -10.5, 'ARMORY', 'weapons · skins · style', '🔫', '#3aa8ff', 'Open the armory', () => { openSkinsPanel(); releasePointer(); });
-  station(1, 16, -10.5, 'MAP GALLERY', 'every map in play', '🗺️', '#3aa8ff', 'Browse the map gallery', () => mapGallery());
-  station(1, -16.4, .4, 'SHOP', 'bundles · skins · donuts', '🛒', '#b06aff', 'Browse the shop', () => { noteLobbyStory('shop'); openShop(); releasePointer(); });
-  station(1, 16.4, .4, 'MISSIONS', 'campaigns · bosses · arcade', '🎯', '#3aa8ff', 'Choose a mission', () => menu('Missions', 'Story and challenge modes.', [['Underworld Campaign', () => go('underworld')], ['Backrooms Expedition', () => go('backrooms')], ['Boss Fight', () => go('boss')], ['Last Stand', () => go('laststand')], ['D-Day', () => go('dday')], ['Arcade…', openLobbyArcade]]));
-  station(1, -16.5, 11, 'LOADOUT', 'pick your kit', '▦', '#3aa8ff', 'Change your loadout', () => showLoadoutScreen('swap'));
-  station(1, 16.5, 11, 'RANKINGS', 'wins · kills · streaks', '📊', '#ffc02a', 'See your record', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });
-  // PLAY: an archway just inside the entrance
-  for (const s of [-1, 1]) { solid(s * 3.4 - .35, H, 12.6, s * 3.4 + .35, H + 4.2, 13.4, 0x1c3a78); trim(s * 3.4, H + 4.32, 13, .9, .24, .9, 0x55c8ff, true); trim(s * 3.02, H + 2.1, 13, .08, 3.8, .3, 0x55c8ff, true); }
-  solid(-3.75, H + 4.2, 12.65, 3.75, H + 4.7, 13.35, 0x1c3a78);
-  for (const [yaw, off] of [[0, .37], [Math.PI, -.37]]) panel(5.6, 1.5, 0, H + 5.45, 13 + off * 0, yaw, board('▶  PLAY', '1v1 to 10v10 · ranked · private', '', '#55c8ff'));
-  { const veil = deco(new THREE.PlaneGeometry(6, 3.9), new THREE.MeshBasicMaterial({ color: 0x55c8ff, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }), 0, H + 2.15, 13); veil.userData.mapGlow = true; }
-  trim(0, H + .04, 13, 6.2, .05, 1.1, 0x2a86d8, true);
-  service(1, 0, 13, 'PLAY: choose a mode', openModeMenu, 2.8);
+  station(1, -16, -10.5, 'ARMORY', 'weapons · skins · style', 'gun', '#3aa8ff', 'Open the armory', () => { openSkinsPanel(); releasePointer(); });
+  station(1, 16, -10.5, 'MAP GALLERY', 'every map in play', 'mountain', '#3aa8ff', 'Browse the map gallery', () => mapGallery());
+  station(1, -16.4, .4, 'SHOP', 'bundles · skins · donuts', 'shop', '#b06aff', 'Browse the shop', () => { noteLobbyStory('shop'); openShop(); releasePointer(); });
+  station(1, 16.4, .4, 'MISSIONS', 'campaigns · bosses · arcade', 'target', '#3aa8ff', 'Choose a mission', () => menu('Missions', 'Story and challenge modes.', [['Underworld Campaign', () => go('underworld')], ['Backrooms Expedition', () => go('backrooms')], ['Boss Fight', () => go('boss')], ['Last Stand', () => go('laststand')], ['D-Day', () => go('dday')], ['Arcade…', openLobbyArcade]]));
+  station(1, -16.5, 11, 'LOADOUT', 'pick your kit', 'pack', '#3aa8ff', 'Change your loadout', () => showLoadoutScreen('swap'));
+  station(1, 16.5, 11, 'RANKINGS', 'wins · kills · streaks', 'stats', '#ffc02a', 'See your record', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });
+  // PLAY: an archway inside the entrance, far enough ahead that its sign is in the picture as you arrive
+  const GATE = 10.6;
+  for (const s of [-1, 1]) { solid(s * 3.4 - .35, H, GATE - .4, s * 3.4 + .35, H + 4.2, GATE + .4, 0x1c3a78); trim(s * 3.4, H + 4.32, GATE, .9, .24, .9, 0x55c8ff, true); trim(s * 3.02, H + 2.1, GATE, .08, 3.8, .3, 0x55c8ff, true); }
+  solid(-3.75, H + 4.2, GATE - .35, 3.75, H + 4.7, GATE + .35, 0x1c3a78);
+  for (const [yaw, off] of [[0, .37], [Math.PI, -.37]]) panel(5.6, 1.5, 0, H + 5.45, GATE + off, yaw, board('▶  PLAY', '1v1 to 10v10 · ranked · private', '', '#55c8ff'));
+  { const veil = deco(new THREE.PlaneGeometry(6, 3.9), new THREE.MeshBasicMaterial({ color: 0x55c8ff, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }), 0, H + 2.15, GATE); veil.userData.mapGlow = true; }
+  trim(0, H + .04, GATE, 6.2, .05, 1.1, 0x2a86d8, true);
+  service(1, 0, GATE, 'PLAY: choose a mode', openModeMenu, 2.8);
   panel(8, 1.2, 0, H + 5.2, 19.52, Math.PI, board('MAIN ENTRANCE', '', '', '#55c8ff'), 96);
   // SHOOTING RANGE: its own green gate beside PLAY, so it is in sight as you arrive
   { const x = -5.4, z = 11.8, tint = 0x2ee08a;
     for (const s of [-1, 1]) { solid(x + s * 1.15 - .18, H, z - .25, x + s * 1.15 + .18, H + 3.4, z + .25, 0x14503a); trim(x + s * 1.15, H + 3.5, z, .5, .2, .66, tint, true); trim(x + s * .95, H + 1.7, z, .06, 3, .2, tint, true); }
     solid(x - 1.33, H + 3.4, z - .25, x + 1.33, H + 3.9, z + .25, 0x14503a);
-    for (const [yaw, off] of [[0, .29], [Math.PI, -.29]]) panel(2.7, 1.35, x - .45, H + 4.65, z + off, yaw, board('SHOOTING RANGE', 'practise any gun', '🎯', '#2ee08a'));
+    for (const [yaw, off] of [[0, .29], [Math.PI, -.29]]) panel(2.7, 1.35, x - .45, H + 4.65, z + off, yaw, board('SHOOTING RANGE', 'practise any gun', 'target', '#2ee08a'));
     const veil = deco(new THREE.PlaneGeometry(1.94, 3.2), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: .14, side: THREE.DoubleSide, depthWrite: false }), x, H + 1.75, z); veil.userData.mapGlow = true;
     trim(x, H + .04, z, 2.1, .05, 1, 0x1f9a62, true);
     service(1, x, z, 'Enter the shooting range', () => go('range'), 1.7);
@@ -203,7 +204,7 @@
     for (const [pad, color, ink, who] of [[blue, 0x3a8cff, '#9cc4ff', 'BLUE'], [red, 0xff4a55, '#ffa4aa', 'RED']]) {
       const disc = deco(new THREE.CircleGeometry(radius, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: big ? .26 : .32, depthWrite: false }), pad.x, H + .03, z); disc.rotation.x = -Math.PI / 2; disc.userData.mapGlow = true;
       const ring = deco(new THREE.TorusGeometry(radius, .075, 8, 44), bright(color), pad.x, H + .07, z); ring.rotation.x = Math.PI / 2;
-      if (big) label(name + ' · ' + who, ink, pad.x, H + 2.4, z, 2.8); else label(who, ink, pad.x, H + 1.9, z, 1.5);
+      if (big) label(name + ' · ' + who, ink, pad.x, H + 3.7, z, 2.8); else label(who, ink, pad.x, H + 1.9, z, 1.5);
     }
     LOBBY_DUEL_PADS.push({ modeId, label: name, perTeam, radius, blue, red });
   };
@@ -215,10 +216,10 @@
   for (const [modeId, perTeam, z] of [['5v5', 5, 10], ['10v10', 10, -8.8]]) duelPads(modeId, perTeam, z, -9, 9, 2.7, true);
 
   // 2F · the sky deck
-  station(2, -15, -9, 'TROPHY ROOM', 'your best moments', '🏆', '#ffc02a', 'Visit the trophy room', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });
-  station(2, 15, -9, 'SPECTATE LOUNGE', 'watch a battle', '▶', '#3aa8ff', 'Sit down in the spectate lounge', () => menu('Spectate Lounge', 'Watching other players live is not built yet. You can stage an AI battle and watch that.', [['Battle Simulator', () => go('battle_simulator')]]));
-  station(2, -15, 9.5, 'ACHIEVEMENTS', 'progress and weapon records', '🎖️', '#b06aff', 'Check your achievements', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });
-  station(2, 15, 9.5, 'SOCIAL LOUNGE', 'chat · emotes', '👥', '#b06aff', 'Hang out in the social lounge', () => menu('Social Lounge', '', [['Dance: Take the L', () => { shut(); startEmote('take_l'); }], ['Quick chat', () => { shut(); openVChat(); }]]));
+  station(2, -15, -9, 'TROPHY ROOM', 'your best moments', 'medal', '#ffc02a', 'Visit the trophy room', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });
+  station(2, 15, -9, 'SPECTATE LOUNGE', 'watch a battle', 'film', '#3aa8ff', 'Sit down in the spectate lounge', () => menu('Spectate Lounge', 'Watching other players live is not built yet. You can stage an AI battle and watch that.', [['Battle Simulator', () => go('battle_simulator')]]));
+  station(2, -15, 9.5, 'ACHIEVEMENTS', 'progress and weapon records', 'star', '#b06aff', 'Check your achievements', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });
+  station(2, 15, 9.5, 'SOCIAL LOUNGE', 'chat · emotes', 'team', '#b06aff', 'Hang out in the social lounge', () => menu('Social Lounge', '', [['Dance: Take the L', () => { shut(); startEmote('take_l'); }], ['Quick chat', () => { shut(); openVChat(); }]]));
   for (const x of [-5, 0, 5]) { solid(x - 1.6, 2 * H, 14.4, x + 1.6, 2 * H + .5, 15.1, 0x8a5a30); trim(x, 2 * H + .85, 15.15, 3.2, .55, .12, 0x9a6a3a); }
   // parkour along the north side: from the start pad to the finish, against the clock
   const COURSE = [[-11.5, -15.4, .35], [-8.6, -13.6, 1.05], [-5.7, -16, 1.75], [-2.8, -13.8, 2.45], [.1, -16.2, 3.1], [3, -13.8, 2.5], [5.9, -16, 3.2], [8.8, -13.7, 3.9], [11.7, -15.4, 3.9]];
@@ -233,12 +234,12 @@
 
   // B1 · the training complex
   const FIND = '#2ee08a';
-  station(0, -16, -10.5, 'AIM RANGE', 'moving targets', '🎯', FIND, 'Start the aim trainer', () => go('aim_trainer'));
-  station(0, -16.4, .4, 'DPS TEST', 'shoot the dummies', '📊', FIND, 'DPS test: shoot the two dummies', () => { damage.length = 0; });
-  station(0, -16.5, 11, 'MOVEMENT COURSE', 'jumps and slides', '🏃', FIND, 'Run the movement course', () => go('obby'));
-  station(0, 16, -10.5, 'UTILITY TEST', 'grenades · gadgets', '🧨', FIND, 'Test utility in the shooting range', () => go('range'));
-  station(0, 16.4, .4, 'PARKOUR TRAINING', 'wave dash practice', '〰️', FIND, 'Start parkour training', () => go('wave_dash'));
-  station(0, 16.5, 11, 'CUSTOM TESTING', 'build your own fight', '⚙️', FIND, 'Set up a custom test', () => go('battle_simulator'));
+  station(0, -16, -10.5, 'AIM RANGE', 'moving targets', 'target', FIND, 'Start the aim trainer', () => go('aim_trainer'));
+  station(0, -16.4, .4, 'DPS TEST', 'shoot the dummies', 'stats', FIND, 'DPS test: shoot the two dummies', () => { damage.length = 0; });
+  station(0, -16.5, 11, 'MOVEMENT COURSE', 'jumps and slides', 'ladder', FIND, 'Run the movement course', () => go('obby'));
+  station(0, 16, -10.5, 'UTILITY TEST', 'grenades · gadgets', 'grenade', FIND, 'Test utility in the shooting range', () => go('range'));
+  station(0, 16.4, .4, 'PARKOUR TRAINING', 'wave dash practice', 'bolt', FIND, 'Start parkour training', () => go('wave_dash'));
+  station(0, 16.5, 11, 'CUSTOM TESTING', 'build your own fight', 'settings', FIND, 'Set up a custom test', () => go('battle_simulator'));
   for (const e of [-1, 1]) { trim(0, .04, e * 8.6, 18.4, .05, .18, 0xffd23a, true); trim(e * 9.2, .04, 0, .18, .05, 17.2, 0xffd23a, true); }
   for (const [x, z, w, d] of [[-5, -4.5, 3, 1], [5, 4.5, 3, 1], [-4, 5, 1, 2.6], [4, -5, 1, 2.6], [0, 0, 2, 2]]) { solid(x - w / 2, 0, z - d / 2, x + w / 2, 1.2, z + d / 2, 0x46506e); trim(x, 1.23, z, w - .1, .06, d - .1, 0xffd23a, true); }
   panel(7, 1.6, 0, 5.4, 0, 0, board('TRAINING ARENA', '', '', FIND), 96).material.side = THREE.DoubleSide;

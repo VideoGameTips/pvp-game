@@ -9300,7 +9300,9 @@ function updateTeamArrows() {
   const { x, y, z } = camera.position;
   for (const id in remoteMeshes) {
     const mesh = remoteMeshes[id], p = players[id], at = mesh.position, inMyFace = Math.hypot(at.x - x, at.z - z) < 0.6 && Math.abs(y - at.y - 1) < 1.6;      // (from inside it, the line would paint the whole screen)
-    setMeshTeamArrow(mesh, shouldShowTeamArrow(id, p)); PVP_PEOPLE.outline(mesh, inMyFace ? null : sideLine(id, p));
+    const side = sideLine(id, p), away = side === 'ally' && mesh.visible && Math.hypot(at.x - x, at.z - z) < 0.9 && Math.abs(y - at.y - 1) < 1.6;      // a teammate walking through you does not cover what you look at
+    if (away !== !!mesh._away) { mesh._away = away && mesh.children.filter(c => c.visible); (away ? mesh._away : mesh._drawn).forEach(c => { c.visible = !away; }); mesh._drawn = mesh._away; }
+    setMeshTeamArrow(mesh, shouldShowTeamArrow(id, p)); PVP_PEOPLE.outline(mesh, inMyFace || away ? null : side);
   }
 }
 
@@ -13815,12 +13817,12 @@ function _replayUI() {
     vignette: mk('position:fixed;inset:0;z-index:8999;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 38%,rgba(0,0,0,0.85) 100%);'),
     flash: mk('position:fixed;inset:0;z-index:9001;pointer-events:none;opacity:0;background:#ff2418;mix-blend-mode:screen;'),
     fade: mk('position:fixed;inset:0;z-index:9002;pointer-events:none;opacity:0;background:#000;'),
-    rec: mk('position:fixed;left:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#ff4a4a;font:700 15px "Courier New",monospace;letter-spacing:3px;text-shadow:0 1px 3px #000;', ''),
-    tag: mk('position:fixed;right:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#e8f0ff;font:700 12px "Courier New",monospace;letter-spacing:3px;text-shadow:0 1px 3px #000;text-align:right;', ''),
+    rec: mk('position:fixed;left:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#ff4a4a;font:700 15px var(--w-face);letter-spacing:3px;text-shadow:0 1px 3px #000;', ''),
+    tag: mk('position:fixed;right:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#e8f0ff;font:700 12px var(--w-face);letter-spacing:3px;text-shadow:0 1px 3px #000;text-align:right;', ''),
     banner: mk('position:fixed;left:0;right:0;bottom:' + (L.barsPct + 5) + '%;z-index:9003;pointer-events:none;text-align:center;opacity:0;transform:translateY(14px);transition:opacity .25s,transform .25s;color:#fff;font:900 34px "Arial Black",Arial,sans-serif;letter-spacing:5px;text-shadow:0 2px 6px #000,0 0 22px rgba(255,60,40,.75);'),
   };
-  ui.sub = document.createElement('div'); ui.sub.style.cssText = 'font:700 15px "Courier New",monospace;letter-spacing:4px;margin-top:8px;color:#ffd9c0;'; ui.title = document.createElement('div'); ui.banner.appendChild(ui.title); ui.banner.appendChild(ui.sub);
-  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px "Courier New",monospace;letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', 'SPACE · SKIP');
+  ui.sub = document.createElement('div'); ui.sub.style.cssText = 'font:700 15px var(--w-face);letter-spacing:4px;margin-top:8px;color:#ffd9c0;'; ui.title = document.createElement('div'); ui.banner.appendChild(ui.title); ui.banner.appendChild(ui.sub);
+  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px var(--w-face);letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', 'SPACE · SKIP');
   return ui;
 }
 function startKillReplay(killerId, weaponId) {
@@ -16324,7 +16326,7 @@ function _missileCamHud(j) {
   if (!MISSILE_CAM.active) { if (el) el.style.display = 'none'; return; }
   if (!el) {
     el = MISSILE_CAM.hudEl = document.createElement('div'); el.id = 'missile-cam-hud';
-    el.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:8990;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,0,0,0.62) 100%);font:700 13px "Courier New",monospace;letter-spacing:2px;color:#ffaa33;text-shadow:0 0 6px #000;';
+    el.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:8990;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,0,0,0.62) 100%);font:700 13px var(--w-face);letter-spacing:2px;color:#ffaa33;text-shadow:0 0 6px #000;';
     el.innerHTML = '<div class="mc-top" style="position:absolute;top:18px;left:0;right:0;text-align:center"></div>'
       + '<div style="position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #ffaa33;border-radius:50%;box-shadow:0 0 8px #ffaa33"></div>'
       + '<div style="position:absolute;bottom:26px;left:0;right:0;text-align:center;color:#ffd9a0">MOUSE steer · W faster · S slower · J back</div>';
@@ -17272,7 +17274,7 @@ fpsCounter.style.cssText = [
   'border-radius:4px',
   'background:rgba(0,0,0,0.45)',
   'color:#8dff9a',
-  'font:700 13px/1.1 monospace',
+  'font:700 13px/1.1 var(--w-face)',
   'text-shadow:0 1px 2px #000',
   'pointer-events:none',
   'user-select:none'
@@ -22437,17 +22439,18 @@ const _wallHitPt   = new THREE.Vector3();
 
 // ── Line-of-sight check (bots) — 2D segment-AABB test ────────────────────
 // Returns false if any wall box's XZ footprint intersects the segment from
-// (x1,z1) to (x2,z2). Uses parametric slab method; t ∈ [0.08, 0.92] so
-// the shooter's own position and target's own position are never counted.
+// (x1,z1) to (x2,z2). Parametric slab method, without the metre next to
+// either end: whoever leans on a wall is still seen.
 function hasLineOfSight(x1, z1, x2, z2, y1 = 1.0, y2 = y1) {
   const dx = x2 - x1, dz = z2 - z1;
   if (dx === 0 && dz === 0) return true;
   const T = MAP_TERRAIN[activeMapName];
   if (T) { y1 = Math.max(y1, T(x1, z1) + 1.0); y2 = Math.max(y2, T(x2, z2) + 1.0); if (terrainHit(x1, y1, z1, x2, y2, z2) < 0.98) return false; }   // a hill in the way
+  const skip = Math.min(0.08, 1 / Math.hypot(dx, dz));                // (only a share of the way, and a bot 80 m off saw through 6 m of walls)
   for (const box of wallsAlong(x1, z1, x2, z2)) {
     // Height counts: a roof above the line, a kerb below it, or low cover the line passes over, do not block it.
     if (box.min.y > Math.max(y1, y2) + 0.05 || box.max.y < Math.min(y1, y2) - 0.05) continue;
-    let tmin = 0.08, tmax = 0.92;
+    let tmin = skip, tmax = 1 - skip;
     // X slab
     if (Math.abs(dx) < 1e-9) {
       if (x1 < box.min.x || x1 > box.max.x) continue;
@@ -23720,7 +23723,7 @@ function gunshipHud(v) {
   if (!el) {
     el = document.createElement('div'); el.id = 'gunship-hud';
     el.style.cssText = 'position:fixed;bottom:130px;left:50%;transform:translateX(-50%);z-index:80;pointer-events:none;white-space:nowrap;'
-      + 'color:#ffcc66;font-family:"Courier New",monospace;font-size:18px;font-weight:bold;letter-spacing:2px;'
+      + 'color:#ffcc66;font-family:var(--w-face);font-size:18px;font-weight:bold;letter-spacing:2px;'
       + 'background:rgba(0,0,0,0.6);padding:6px 16px;border:2px solid #ffcc66;border-radius:6px;';
     document.body.appendChild(el);
   }
@@ -24214,7 +24217,7 @@ function updateSwitchbladeHUD() {
     hud = document.createElement('div');
     hud.id = 'switchblade-hud';
     hud.style.cssText = 'position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:80;' // under the overlays (#27)
-      + 'background:rgba(0,0,0,0.6);border:2px solid #cc66ff;color:#fff;font-family:monospace;'
+      + 'background:rgba(0,0,0,0.6);border:2px solid #cc66ff;color:#fff;font-family:var(--w-face);'
       + 'padding:8px 14px;border-radius:6px;text-align:center;pointer-events:none;font-size:13px;';
     document.body.appendChild(hud);
   }
@@ -24812,7 +24815,7 @@ function updateRadiation(){
   let hud=document.getElementById('radiation-status');
   const mine=_radVisual.get(myId);
   if(mine&&!hud){hud=document.createElement('div');hud.id='radiation-status';
-    hud.style.cssText='position:fixed;left:50%;bottom:128px;transform:translateX(-50%);color:#ccf882;font:600 13px monospace;text-shadow:0 1px 3px #000;pointer-events:none;z-index:100';
+    hud.style.cssText='position:fixed;left:50%;bottom:128px;transform:translateX(-50%);color:#ccf882;font:600 13px var(--w-face);text-shadow:0 1px 3px #000;pointer-events:none;z-index:100';
     document.body.appendChild(hud);}
   if(hud){hud.hidden=!mine;if(mine)hud.textContent='RADIATION '+mine.stacks+'/3 · '+mine.stacks*window.PVP_RADIATION.dps+' HP/s';}
 }
@@ -25070,7 +25073,7 @@ function feel2Css() {
   body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
   .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
-  .ff-cap .a { font-size: 14px; font-weight: 700; color: #ff6a6a; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; text-shadow: 0 2px 14px #000; }
+  .ff-cap .a { font-size: 16px; font-weight: 700; color: #ffb3a8; text-shadow: 0 1px 4px #000; } .ff-cap .b { font-size: clamp(20px, 4vw, 34px); font-weight: 900; text-shadow: 0 2px 14px #000; }
   .ff-vig { position: fixed; inset: 0; z-index: 119; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%); opacity: 0; }
   `;
   document.head.appendChild(s);
@@ -25200,7 +25203,7 @@ function showMatchIntroCard() {
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
         : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>`;
-      el.innerHTML = `<div class="intro-mode">${esc(mode)}</div><div class="intro-map">${esc(mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
+      el.innerHTML = `<div class="intro-mode">${esc(match.cfg?.forcedMap ? '' : mode)}</div><div class="intro-map">${esc(match.cfg?.forcedMap ? mode : mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
       document.body.appendChild(el);
       const a = el.animate([{ opacity: 0, transform: 'translate(-50%,-24px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.82 }, { opacity: 0, transform: 'translate(-50%,-10px)' }], { duration: 3400, easing: 'ease-out' });
       a.onfinish = () => el.remove(); setTimeout(() => el.remove(), 4200);
@@ -25248,6 +25251,7 @@ function feelFinalFreeze() {                         // returns how long the pic
     _feelLastKill = null; feel2Css();
     const MS = 1250; _feelFreezeUntil = performance.now() + MS; _feelFreezeDrawn = false;
     const mk = (cls, extra) => { const e = document.createElement('div'); e.className = cls; if (extra) e.style.cssText = extra; document.body.appendChild(e); return e; };
+    document.body.classList.add('replaying');      // the lists are away while it is held (match.css)
     const top = mk('ff-bar', 'top:0'), bot = mk('ff-bar', 'bottom:0'), vig = mk('ff-vig');
     const cap = mk('ff-cap'); cap.innerHTML = `<div class="a">FINAL ELIMINATION</div><div class="b"></div>`; cap.lastChild.textContent = `${k.kn || 'Someone'}  ▸  ${k.tn}`;
     const opts = { duration: MS, fill: 'forwards' };
@@ -25256,7 +25260,7 @@ function feelFinalFreeze() {                         // returns how long the pic
     cap.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none', offset: 0.22 }, { opacity: 1 }], opts);
     let zoom = null; try { zoom = renderer.domElement.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }], { duration: MS, easing: 'ease-out', fill: 'forwards' }); } catch (e) {}
     try { playSoundEvent('replay_thump', { volume: 0.9, minGap: 0 }); } catch (e) {}
-    setTimeout(() => { for (const e of [top, bot, vig, cap]) e.remove(); try { zoom && zoom.cancel(); } catch (e) {} _feelFreezeUntil = 0; }, MS);
+    setTimeout(() => { document.body.classList.remove('replaying'); for (const e of [top, bot, vig, cap]) e.remove(); try { zoom && zoom.cancel(); } catch (e) {} _feelFreezeUntil = 0; }, MS);
     return MS;
   } catch (e) { _feelFreezeUntil = 0; return 0; }
 }
@@ -25272,7 +25276,7 @@ function feelRankPromotion(u) {
     feel2Css();
     const old = document.getElementById('rank-promo'); if (old) old.remove();
     const root = document.createElement('div'); root.id = 'rank-promo';
-    root.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at center,rgba(12,14,24,.985),rgba(0,0,0,.995));color:#fff;font-family:"Courier New",monospace;cursor:pointer;';
+    root.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at center,rgba(12,14,24,.985),rgba(0,0,0,.995));color:#fff;font-family:var(--w-face);cursor:pointer;';
     const stage = document.createElement('div'); stage.style.cssText = 'position:relative;width:min(240px,60vw);height:min(240px,60vw);';
     root.appendChild(stage);
     const SIZE = 240, N = 8, shards = [];

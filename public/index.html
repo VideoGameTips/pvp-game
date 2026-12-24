@@ -130,8 +130,7 @@
     #lobby-tag { top: 14px; left: max(50%, 515px); transform: translateX(-50%); padding: 11px 16px; color: var(--w-good); font-size: 14px; line-height: 20px; font-weight: 700; }
     @media (max-width: 880px) { body:not(.touch-ui) #lobby-tag { visibility: hidden; } }      /* (no room between STATS and the level box) */
     body.touch-ui #lobby-tag { top: 56px; left: 50%; padding: 4px 12px; }
-    @media (orientation: landscape) { body.touch-ui #lobby-tag { top: 8px; left: max(50%, 474px); padding: 11px 14px; } }
-    @media (orientation: landscape) and (max-width: 800px) { body.touch-ui #lobby-tag { visibility: hidden; } }
+    @media (orientation: landscape) { body.touch-ui #lobby-tag { visibility: hidden; } }      /* (the PLAY sign is there, and the desk says where you are) */
 
     /* Level and win streak, top right: what you have been doing, at a glance. */
     #lobby-stats { top: 14px; right: 14px; width: 186px; padding: 8px 12px; color: var(--w-text); font-size: 14px; line-height: 1.4; font-weight: 700; }
@@ -240,7 +239,7 @@
       pointer-events: none; z-index: 92;
     }
     #countdown-number {
-      font-size: 130px; font-weight: 900;
+      font-size: min(130px, 23vw); font-weight: 900; white-space: nowrap;
       color: #fff; text-shadow: 0 4px 24px #000a;
       line-height: 1; animation: cdPop 0.18s ease-out;
     }
@@ -627,9 +626,7 @@
     body:not(.touch-ui) #ability-hud { bottom: 110px; }
 
     /* 🎬 A replay is on (how you died): nothing of the fight's own over it */
-    body.killcam-on #hud, body.killcam-on #mobile-controls, body.killcam-on #msg-feed,
-    body.killcam-on #match-announce, body.killcam-on #match-hud, body.killcam-on #floating-settings-btn,
-    body.killcam-on .bot-speech { visibility: hidden; }
+    body:is(.killcam-on, .theater) :is(#hud, #mobile-controls, #msg-feed, #match-announce, #match-hud, #floating-settings-btn, .bot-speech) { visibility: hidden; }
 
 
 

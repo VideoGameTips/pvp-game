@@ -15,6 +15,7 @@ const vm = require('vm');
 
 const src = require('../game-source').join();
 const THREE = require('../public/three.min.js');
+global.Path2D = class {};                             // (the lobby's signs draw their icons with it)
 global.PVP_SHOP_CATALOG = require('../public/shop-catalog.js');
 global.PVP_SHOP_CATALOG.showArchivedSkins = true;   // keep checking the archived skins' models and equips
 global.PVP_DAMAGE_SYMBOLS = require('../public/damage-symbols.js');

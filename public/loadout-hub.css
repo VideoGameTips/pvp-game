@@ -121,6 +121,7 @@
   #loadout-steps button { min-height: 44px; padding: 4px 11px; } .lh-slot-name { display: none; }
   .loadout-col > div { grid-template-columns: repeat(auto-fill, 104px); gap: 11px; padding: 8px 10px 14px; } .loadout-col .loadout-card { height: 104px; }
   .lh-footer .btn { min-height: 44px; }
+  .lh-header h2 { visibility: hidden; } #loadout-screen .lh-tools { position: absolute; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; flex-wrap: nowrap; } .lh-tools #loadout-search { flex: none; width: 180px; } .lh-tools #loadout-count { display: none; }      /* the search goes where the title was: a row more of guns */
 }
 
 #loadout-screen .lc-preview img:not([src]) { visibility: hidden; }

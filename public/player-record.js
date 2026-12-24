@@ -2,7 +2,7 @@
   'use strict';
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number = value => Number.isFinite(value) ? Number(value.toFixed(4)).toLocaleString('en-US', {maximumFractionDigits:4}) : value === Infinity ? 'Unlimited' : '\u2014';
-  const time = seconds => seconds < 60 ? `${Math.floor(seconds)}s` : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
+  const time = seconds => seconds < 60 ? I18N.t('{n} s', { n: Math.floor(seconds) }) : seconds < 3600 ? I18N.t('{n} min', { n: Math.floor(seconds / 60) }) : I18N.t('{h} h {m} min', { h: Math.floor(seconds / 3600), m: Math.floor(seconds % 3600 / 60) });
   const SIDE = ['hill','zombies','party'];      // the other games of this page (which-game.js) count their wins by themselves too: hillWins, zombiesWins, partyWins
   const totals = ['seconds','wins','losses','draws','kills',...SIDE.map(g=>g+'Wins')];      // (server.js, /profile/career, has the same list)
   const empty = () => ({since:Date.now(),streak:0,best:0,lastResult:0,weapons:{},...Object.fromEntries(totals.map(key=>[key,0]))});

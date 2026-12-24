@@ -2554,7 +2554,7 @@ const MODE_TEAM_SIZES = {
   'squad4': { ally: 1, enemy: 99 },   // 25 squads of four
   '5v5': { ally: 5, enemy: 5 },
   '10v10': { ally: 10, enemy: 10 },
-  'm4_tower': { ally: 5, enemy: 5 },
+  'm4_tower': { ally: 5, enemy: 5 }, 'm4_tower_big': { ally: 5, enemy: 5 }, 'm4_tower_super': { ally: 5, enemy: 5 },
   'ffa5':  { ally: 1, enemy: 5 },
   'ffa15': { ally: 1, enemy: 15 },
   'koth':  { ally: 1, enemy: 99 },   // 100 fighters
