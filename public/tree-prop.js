@@ -47,13 +47,33 @@
     }
   });
 
+  // Eyes inside a crown see nothing but green. So the leaves of that one tree fade away while you are in it; its trunk and limbs stay.
+  // q: 1 where the crown ends, less inside it. (h: how far the eye is from the trunk, y: how far above its foot; both for a tree of size 1)
+  const CROWN = { pine: 'y < 0.9 || y > 15.0 ? 9.0 : h / (4.3 * pow(1.0 - y / 15.0, 0.7) + 0.6)', oak: 'length(vec2(h / 5.4, (y - 7.9) / 4.2))' };
+  const clearInside = (mat, kind) => {
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying float vGone;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vGone = 0.0;
+        #ifdef USE_INSTANCING
+          mat4 stands = modelViewMatrix * instanceMatrix;
+          float size = length(instanceMatrix[1].xyz), y = dot(-stands[3].xyz, viewMatrix[1].xyz), h = length(stands[3].xyz + viewMatrix[1].xyz * y) / size;
+          y /= size;
+          vGone = 1.0 - smoothstep(1.0, 1.25, ${CROWN[kind]});
+        #endif`);
+      sh.fragmentShader = 'varying float vGone;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+        if (vGone > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`);
+    };
+    mat.customProgramCacheKey = () => 'crown ' + kind;
+    return mat;
+  };
+
   let MATS = null;
   function materials() {
     if (MATS) return MATS;
     const leafy = (map, opts) => new THREE.MeshLambertMaterial(Object.assign({ map, alphaTest: 0.38, vertexColors: true, emissive: 0x132410 }, opts));
     return (MATS = {
       bark: new THREE.MeshLambertMaterial({ map: barkTex() }),
-      pine: leafy(needleTex()), oak: leafy(leafTex()),
+      pine: clearInside(leafy(needleTex()), 'pine'), oak: clearInside(leafy(leafTex()), 'oak'),
       farPine: leafy(farTex('pine'), { vertexColors: false, alphaTest: 0.45 }), farOak: leafy(farTex('oak'), { vertexColors: false, alphaTest: 0.45 }),
     });
   }
