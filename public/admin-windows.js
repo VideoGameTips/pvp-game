@@ -110,7 +110,7 @@ const ADMIN_ACTIONS = {
   },
   endRound() {                                                                   // only the other side, so that yours wins the round
     adminStrike(gameBots.filter(b => b.team === 'enemy'), 'admin_kill');
-    showAnnouncement('🏁 ROUND WON', 'All enemies eliminated', '#ffcc44', 1500);
+    showAnnouncement('ROUND WON', 'All enemies eliminated', '#ffcc44', 1500);
   },
   heal() {
     const me = players[myId];

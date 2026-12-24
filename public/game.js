@@ -59293,9 +59293,9 @@ function damageDestructible(dest, dmg, opts = {}) {
     spawnHitParticle(dpos.clone().setY(dpos.y - 0.5));
     if (dest.propId && !opts.remote && socket?.connected) socket.emit('mapPropDestroyed', { mapName: dest.mapName, propId: dest.propId });
     if (dest.onDestroy) dest.onDestroy(opts);
-    if (dest.type === 'glass') showAnnouncement('🔨 GLASS BROKEN', '', '#88ccee', 700);
-    if (dest.type === 'airport_light') showAnnouncement('💡 LIGHT OUT', `${Math.round(airportLightLevel * 100)}% brightness`, '#888888', 700);
-    if (dest.type === 'reactor') showAnnouncement('☢️ REACTOR DESTROYED', '12 m AOE explosion!', '#ffaa22', 2400);
+    if (dest.type === 'glass') showAnnouncement('GLASS BROKEN', '', '#88ccee', 700);
+    if (dest.type === 'airport_light') showAnnouncement('LIGHT OUT', `${Math.round(airportLightLevel * 100)}% brightness`, '#888888', 700);
+    if (dest.type === 'reactor') showAnnouncement('REACTOR DESTROYED', '12 m AOE explosion!', '#ffaa22', 2400);
     if (dest.type === 'explosive_barrel') showAnnouncement('BARREL BOOM', '7 m AOE explosion!', '#ff7722', 1400);
   }
 }
@@ -59394,14 +59394,14 @@ function gunshipHud(v) {
       + 'background:rgba(0,0,0,0.6);padding:6px 16px;border:2px solid #ffcc66;border-radius:6px;';
     document.body.appendChild(el);
   }
-  const text = v.rearmAt ? '🚁 REARMING…' : `🚁 L ${v.ammo[0]} · R ${v.ammo[1]}`;
+  const text = v.rearmAt ? 'REARMING…' : `L ${v.ammo[0]} · R ${v.ammo[1]}`;
   if (el._text !== text) { el._text = text; el.textContent = text; }
   el.style.display = 'block';
 }
 function callGunship() {
   if (!currentUser?.isAdmin) return;
   if (pilotedVehicle?.type === 'gunship') { exitVehicle(); return; }
-  if (!gameStarted || isDead) { showAnnouncement('🚁 NO HELICOPTER', 'Get into a match first', '#ff8866', 1800); return; }
+  if (!gameStarted || isDead) { showAnnouncement('NO HELICOPTER', 'Get into a match first', '#ff8866', 1800); return; }
   exitVehicle();
   const mesh = buildGunshipMesh(); scene.add(mesh);
   mesh.userData.body.visible = false;
@@ -59409,7 +59409,7 @@ function callGunship() {
     rotY: euler.y, hp: 1, maxHp: 1, pilotedBy: 'player', mapName: activeMapName,
     ammo: [GUNSHIP.ammo, GUNSHIP.ammo], gun: 0, acc: 0, trigger: false, rearmAt: 0, sentAt: 0 };
   shooting = false;
-  showAnnouncement('🚁 ATTACK HELICOPTER', isTouchUI() ? 'Hold FIRE for both guns · stick to fly · JUMP up · CROUCH down · EXIT to leave'
+  showAnnouncement('ATTACK HELICOPTER', isTouchUI() ? 'Hold FIRE for both guns · stick to fly · JUMP up · CROUCH down · EXIT to leave'
     : 'Hold click for both guns · WASD fly · Space up · Ctrl down · F exit', '#ffcc66', 3200);
 }
 function dismissGunship(v) {
@@ -59628,7 +59628,7 @@ function throwFlashbang(item){
 let uavUntil = 0; // recon overlay timer
 function activateUAV(item) {
   uavUntil = Date.now() + (item.uavDur || 10000);
-  showAnnouncement('🛰️ PREDATOR UAV', `${(item.uavDur || 10000)/1000}s · enemies revealed`, '#44ff66', 1800);
+  showAnnouncement('PREDATOR UAV', `${(item.uavDur || 10000)/1000}s · enemies revealed`, '#44ff66', 1800);
   // Create or show the overhead minimap-style overlay
   let mm = document.getElementById('uav-overlay');
   if (!mm) {
@@ -59719,7 +59719,7 @@ function warnTacNuke(x, z, delay, damage = 0, ownerId = myId) {
   const radius = SUPPORT_ITEMS.find(s => s.id === 'tac_nuke')?.nukeRadius || 25;
   const ring = groundRing(x, z, radius - .9, radius, .7);
   orbitalMarkers.push({ mesh: ring, x, z, fireAt: Date.now() + delay, damage, radius, nuke: true, ownerId });
-  showAnnouncement('☢️ TACTICAL NUKE INBOUND', `${delay/1000}s · get out of the red ring`, '#ff2200', 2200);
+  showAnnouncement('TACTICAL NUKE INBOUND', `${delay/1000}s · get out of the red ring`, '#ff2200', 2200);
   flashScreen('rgba(255,30,0,0.25)', 600);
 }
 // ☢️ It goes off. Inside the ring: dead, whatever is in the way. Everyone farther out: a dose of radiation and half a flashbang.
@@ -60506,7 +60506,7 @@ function updateRadiation(){
   if(mine&&!hud){hud=document.createElement('div');hud.id='radiation-status';
     hud.style.cssText='position:fixed;left:50%;bottom:128px;transform:translateX(-50%);color:#ccf882;font:600 13px monospace;text-shadow:0 1px 3px #000;pointer-events:none;z-index:100';
     document.body.appendChild(hud);}
-  if(hud){hud.hidden=!mine;if(mine)hud.textContent='\u2622 RADIATION '+mine.stacks+'/3 · '+mine.stacks*window.PVP_RADIATION.dps+' HP/s';}
+  if(hud){hud.hidden=!mine;if(mine)hud.textContent='RADIATION '+mine.stacks+'/3 · '+mine.stacks*window.PVP_RADIATION.dps+' HP/s';}
 }
 
 function triggerPaintExplosion(pos, b) {
@@ -60691,7 +60691,7 @@ function updateWeaponHUD() {
     document.getElementById('ammo-gun').textContent = item.name;
     if (item.recharge) {
       const left=Math.max(0,(supportRechargeUntil[item.id] || 0)-Date.now());
-      document.getElementById('ammo-count').textContent=medkitHealChannel?'HEALING':left?Math.ceil(left/1000)+'s':'READY';
+      document.getElementById('ammo-count').textContent=medkitHealChannel?'HEALING':left?Math.ceil(left/1000)+'s':'READY TO USE';
       document.getElementById('ammo-reserve').textContent=left?'RECHARGING':'REUSABLE';
       return;
     }
@@ -61906,7 +61906,7 @@ socket.on('towerSkinUnlocked', data => {
   if (!currentUser || !data) return;
   if (Array.isArray(data.skinInventory)) currentUser.skinInventory = data.skinInventory;
   if (data.isNew && skinIsLive(data.skinId)) {
-    pushFeedLine('🧟 ZOMBIE TOWER ESCAPED — new skin unlocked', 'Equip it in the weapon skins panel', '#9fd07a', false);
+    pushFeedLine('ZOMBIE TOWER ESCAPED — new skin unlocked', 'Equip it in the weapon skins panel', '#9fd07a', false);
     try { playEquipSound('fireup'); } catch (e) {}
   }
 });
@@ -61915,7 +61915,7 @@ socket.on('ffaLegendUnlocked', data => {
   if (data) { currentUser.ffaDamage = data.ffaDamage; currentUser.ffaWins = data.ffaWins; }
   currentUser.ffaLegend = true;
   refreshLegendSkins();
-  pushFeedLine('🔥 FFA LEGEND UNLOCKED — the Legend skins are yours', '', '#ff5a2a', false);
+  pushFeedLine('FFA LEGEND UNLOCKED — the Legend skins are yours', '', '#ff5a2a', false);
   playEquipSound('fireup');
 });
 
@@ -63275,7 +63275,7 @@ function applyBlastImpulse(pos, opts = {}) {
       }
     }
   }
-  if (surfed) pushFeedLine('🌊 BLAST SURF', '', '#7fe8ff', false);
+  if (surfed) pushFeedLine('BLAST SURF', '', '#7fe8ff', false);
   _extVel.x += px;
   _extVel.z += pz;
   const hz = Math.hypot(_extVel.x, _extVel.z);
@@ -64175,9 +64175,6 @@ function updateMeleeSwing(dt) {
   meleeSwingT = Math.min(1, meleeSwingT + dt * 1000 / meleeSwingDur);
   const t = meleeSwingT;
   if (model._meleeSwingFrame) { model._meleeSwingFrame(t); return; }
-  const lerp = (a, b, s) => a + (b - a) * s;
-  let px, py, pz, rx, rz;
-
   const prof = MELEE_SWING[_meleeSwingId(selectedMeleeIdx)];
   if (prof) {
     // YXZ: turn about the vertical first, then tip up or down, then roll -- the order a wrist swings in.
@@ -64194,282 +64191,30 @@ function updateMeleeSwing(dt) {
   }
   model.rotation.order = 'XYZ';
 
-  if (meleeSwingType === 'punch' && MELEE_ITEMS[selectedMeleeIdx]?.dual && model._offHand) {
-    // DUAL PUNCH — two real objects, not one box sliding sideways. Whichever
-    // side threw last time's punch (decided once in tryMelee) sits back as
-    // the active hand; the other holds a guard pose with a small idle bob.
-    const left = !!model._punchLeft;
-    const side = left ? -1 : 1;
-    const active = left ? model._offHand : model;
-    const guard   = left ? model : model._offHand;
-    guard.position.set(-side * 0.115, -0.11 + Math.sin(t * Math.PI * 2) * 0.006, -0.235);
-    guard.rotation.set(0.05, 0, -side * 0.12);
-    if (t < 0.18) {
-      const s = t / 0.18, e = s * s;
-      px = lerp(side * 0.115, side * 0.05, e);
-      py = lerp(-0.11, -0.07, e);
-      pz = lerp(-0.235, -0.10, e);
-      rx = lerp(0.05, 0.10, e); rz = 0;
-    } else if (t < 0.40) {
-      const s = (t - 0.18) / 0.22, e = 1 - Math.pow(1 - s, 3); // explosive forward jab
-      px = lerp(side * 0.05, side * 0.09, e);
-      py = lerp(-0.07, -0.12, e);
-      pz = lerp(-0.10, -0.44, e);
-      rx = lerp(0.10, -0.05, e); rz = 0;
-    } else if ((MELEE_ITEMS[selectedMeleeIdx]?.baseId || MELEE_ITEMS[selectedMeleeIdx]?.id)==='fists' && t < .56 + (model._punchDelay || 0)*2) {
-      px=side*.09;py=-.12;pz=-.44;rx=-.05;rz=0;
-    } else {
-      const recovery=(MELEE_ITEMS[selectedMeleeIdx]?.baseId || MELEE_ITEMS[selectedMeleeIdx]?.id)==='fists' ? .56+(model._punchDelay || 0)*2 : .40;
-      const s = Math.max(0,(t - recovery) / (1-recovery)), e = s * (2 - s);
-      px = lerp(side * 0.09, side * 0.115, e);
-      py = lerp(-0.12, -0.11, e);
-      pz = lerp(-0.44, -0.235, e);
-      rx = lerp(-0.05, 0.05, e); rz = 0;
-    }
-    active.position.set(px, py, pz);
-    active.rotation.set(rx, 0, rz);
-    if (t >= 1) { active.position.set(side * 0.115, -0.11, -0.235); active.rotation.set(0.05, 0, 0); }
-    return; // both hands fully positioned already — skip the shared setter below
-
-  } else if (meleeSwingType === 'thrust') {
-    // THRUST — a lunge with real body weight behind it: winds up with a
-    // shoulder twist and a downward dip (loading the back leg), untwists
-    // through the strike, settles with a small counter-sway. Alternates the
-    // twist direction each swing so repeated thrusts don't look robotic.
-    const dir = model._thrustDir || 1;
-    if (t < 0.24) {
-      const s = t / 0.24;
-      const e = s * s;
-      px = lerp(0.10, 0.10 + 0.05 * dir, e);
-      py = lerp(-0.12, -0.15, e);            // dip — loading the strike
-      pz = lerp(-0.20, -0.07, e);            // pull back
-      rx = lerp(0, 0.20, e);
-      rz = lerp(0, 0.10 * dir, e);           // shoulder winds up
-    } else if (t < 0.55) {
-      const s = (t - 0.24) / 0.31;
-      const e = 1 - Math.pow(1 - s, 3); // cubic ease-out: fast lunge
-      px = lerp(0.10 + 0.05 * dir, 0.10 - 0.04 * dir, e); // body rotates through the thrust
-      py = lerp(-0.15, -0.10, e);            // rises as the body extends
-      pz = lerp(-0.07, -0.46, e);            // lunge forward
-      rx = lerp(0.20, -0.10, e);
-      rz = lerp(0.10 * dir, -0.08 * dir, e); // untwisting through the strike
-    } else {
-      const s = (t - 0.55) / 0.45;
-      const e = s * (2 - s); // ease in-out: smooth pull back to rest
-      px = lerp(0.10 - 0.04 * dir, 0.10, e);
-      py = lerp(-0.10, -0.12, e);
-      pz = lerp(-0.46, -0.20, e);
-      rx = lerp(-0.10, 0, e);
-      rz = lerp(-0.08 * dir, 0, e);
-    }
-
-  } else if (meleeSwingType === 'slam') {
-    // Raise up high, then crash straight down, then bounce back up to rest
-    if (t < 0.40) {
-      const s = t / 0.40;
-      const e = s * s; // ease-in: slow heavy raise
-      px = lerp(0.10, 0.07, e);
-      py = lerp(-0.12, 0.10, e);  // lift high
-      pz = lerp(-0.20, -0.15, e);
-      rx = lerp(0, -1.5, e);  // tilt all the way back over head
-      rz = lerp(0, 0.18, e);
-    } else if (t < 0.65) {
-      const s = (t - 0.40) / 0.25;
-      const e = 1 - Math.pow(1 - s, 2); // ease-out: fast slam
-      px = lerp(0.07, 0.10, e);
-      py = lerp(0.10, -0.22, e);  // crash down
-      pz = lerp(-0.15, -0.34, e);
-      rx = lerp(-1.5, 0.75, e);   // swing way forward
-      rz = lerp(0.18, 0, e);
-    } else {
-      const s = (t - 0.65) / 0.35;
-      const e = s * (2 - s);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.22, -0.12, e);
-      pz = lerp(-0.34, -0.20, e);
-      rx = lerp(0.75, 0, e);  rz = 0;
-    }
-
-  } else if (meleeSwingType === 'punch') {
-    // PUNCH (non-dual fallback) — fast straight jab, side alternates each
-    // swing (decided once in tryMelee, not re-toggled every frame here).
-    const side = model._punchLeft ? -1 : 1;
-    if (t < 0.18) {
-      const s = t / 0.18;
-      const e = s * s;
-      px = lerp(0.10, 0.04 * side, e);   // pull back slightly to the side
-      py = lerp(-0.12, -0.08, e);
-      pz = lerp(-0.20, -0.10, e);
-      rx = lerp(0, 0.10, e);  rz = 0;
-    } else if (t < 0.40) {
-      const s = (t - 0.18) / 0.22;
-      const e = 1 - Math.pow(1 - s, 3); // explosive forward jab
-      px = lerp(0.04 * side, 0.08, e);
-      py = lerp(-0.08, -0.12, e);
-      pz = lerp(-0.10, -0.42, e);
-      rx = lerp(0.10, -0.05, e);  rz = 0;
-    } else {
-      const s = (t - 0.40) / 0.60;
-      const e = s * (2 - s);
-      px = lerp(0.08, 0.10, e);
-      py = lerp(-0.12, -0.12, e);
-      pz = lerp(-0.42, -0.20, e);
-      rx = lerp(-0.05, 0, e);  rz = 0;
-    }
-
-  } else if (meleeSwingType === 'spin') {
-    // SPIN — full 360° rotation around the Z axis (nunchucks, yo-yo, screwdriver)
-    // No wind-up; just whip through one or two revolutions.
-    const fullRot = Math.PI * 2 * 1.5; // 1.5 spins
-    const e = t; // linear spin
-    px = 0.10 + Math.sin(t * Math.PI * 2) * 0.04;
-    py = -0.12 + Math.sin(t * Math.PI * 4) * 0.03;
-    pz = lerp(-0.20, -0.30, t * (1 - t) * 4); // push forward at mid-swing
-    rx = 0;
-    rz = fullRot * e;
-
-  } else if (meleeSwingType === 'stab') {
-    // STAB — very fast forward jab. Minimal wind-up, snap forward, snap back.
-    if (t < 0.15) {
-      const s = t / 0.15;
-      const e = s * s;
-      px = lerp(0.10, 0.12, e);
-      py = lerp(-0.12, -0.10, e);
-      pz = lerp(-0.20, -0.14, e); // tiny pull back
-      rx = lerp(0, 0.12, e);  rz = 0;
-    } else if (t < 0.45) {
-      const s = (t - 0.15) / 0.30;
-      const e = 1 - Math.pow(1 - s, 4); // very fast lunge
-      px = lerp(0.12, 0.09, e);
-      py = lerp(-0.10, -0.14, e);
-      pz = lerp(-0.14, -0.48, e); // explosive forward stab
-      rx = lerp(0.12, -0.10, e); rz = 0;
-    } else {
-      const s = (t - 0.45) / 0.55;
-      const e = s * (2 - s);
-      px = lerp(0.09, 0.10, e);
-      py = lerp(-0.14, -0.12, e);
-      pz = lerp(-0.48, -0.20, e);
-      rx = lerp(-0.10, 0, e); rz = 0;
-    }
-
-  } else if (meleeSwingType === 'bash') {
-    // BASH — shield/umbrella forward shove. Push the whole model forward without rotation.
-    if (t < 0.20) {
-      const s = t / 0.20;
-      const e = s * s;
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.12, -0.10, e);
-      pz = lerp(-0.20, -0.10, e); // pull back to wind up
-      rx = lerp(0, -0.15, e); rz = 0;
-    } else if (t < 0.50) {
-      const s = (t - 0.20) / 0.30;
-      const e = 1 - Math.pow(1 - s, 3);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.10, -0.12, e);
-      pz = lerp(-0.10, -0.42, e); // explosive shield push
-      rx = lerp(-0.15, 0.05, e); rz = 0;
-    } else {
-      const s = (t - 0.50) / 0.50;
-      const e = s * (2 - s);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.12, -0.12, e);
-      pz = lerp(-0.42, -0.20, e);
-      rx = lerp(0.05, 0, e); rz = 0;
-    }
-
-  } else if (meleeSwingType === 'chop') {
-    // CHOP — fast vertical down-strike, less wind-up than slam (for crowbar/fire axe)
-    if (t < 0.22) {
-      const s = t / 0.22;
-      const e = s * s;
-      px = lerp(0.10, 0.09, e);
-      py = lerp(-0.12, 0.04, e);    // raise modest amount
-      pz = lerp(-0.20, -0.18, e);
-      rx = lerp(0, -0.90, e);        // tilt back ~50°
-      rz = lerp(0, 0.10, e);
-    } else if (t < 0.50) {
-      const s = (t - 0.22) / 0.28;
-      const e = 1 - Math.pow(1 - s, 3);
-      px = lerp(0.09, 0.10, e);
-      py = lerp(0.04, -0.20, e);     // chop down
-      pz = lerp(-0.18, -0.32, e);
-      rx = lerp(-0.90, 0.50, e);
-      rz = lerp(0.10, 0, e);
-    } else {
-      const s = (t - 0.50) / 0.50;
-      const e = s * (2 - s);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.20, -0.12, e);
-      pz = lerp(-0.32, -0.20, e);
-      rx = lerp(0.50, 0, e); rz = 0;
-    }
-
-  } else {
-    // SLASH — the default type, so this is most of the roster (bat, sabre,
-    // katana, cricket bat, golf club, and anything else not explicitly
-    // assigned one of the other types above).
-    //
-    // A diagonal wind-up-and-whack, not a flat horizontal slice: cock the
-    // weapon UP on whichever side it's currently parked, then chop diagonally
-    // DOWN and across to the other side — and STAY there. No snap back to a
-    // neutral center between swings. So a combo reads as a continuous
-    // alternating weave (parked left -> whack -> parked right -> whack ->
-    // parked left...), the way someone actually swings a bat or blade,
-    // instead of a sawtooth that resets to dead-center every single hit.
-    const side = model._slashSide || 1; // the side THIS swing ends parked on
-    const from = -side;                  // the side it starts cocked on
-    // Bigger than the first pass on every axis — wider sweep, more raise,
-    // and a much bigger blade-angle change both mid-swing and at rest.
-    const PARK_X = 0.24, COCK_X = 0.36;
-    const PARK_Y = -0.28, COCK_Y = 0.05;
-    const PARK_Z = -0.29, COCK_Z = -0.12;
-    const PARK_RX = 0.36, COCK_RX = -0.52;
-    const PARK_RZ = 1.20, COCK_RZ = 1.60;   // ~69° parked, ~92° cocked — was 47°/60°
-    if (t < 0.22) {
-      // Wind-up: raise and cock further back on the starting side. Starts
-      // from the exact values the PREVIOUS swing's settle phase ends on
-      // so back-to-back swings connect with zero pop — on the very first
-      // swing after equipping, that's just a hair off MELEE_REST_POS, not
-      // worth special-casing.
-      const s = t / 0.22;
-      const e = s * s;
-      px = lerp(0.10 + PARK_X * from, 0.10 + COCK_X * from, e);
-      py = lerp(PARK_Y, COCK_Y, e);   // raise up high
-      pz = lerp(PARK_Z, COCK_Z, e);
-      rx = lerp(PARK_RX, COCK_RX, e); // tilt back over the shoulder
-      rz = lerp(PARK_RZ * from, COCK_RZ * from, e);
-    } else if (t < 0.58) {
-      // The whack: a real diagonal chop down and across, not a lateral pass.
-      const s = (t - 0.22) / 0.36;
-      const e = 1 - Math.pow(1 - s, 2.4); // ease-out: fast, decisive
-      px = lerp(0.10 + COCK_X * from, 0.10 + PARK_X * side, e);
-      py = lerp(COCK_Y, PARK_Y, e);   // the actual downward whack
-      pz = lerp(COCK_Z, PARK_Z, e);
-      rx = lerp(COCK_RX, PARK_RX, e);
-      rz = lerp(COCK_RZ * from, PARK_RZ * side, e);
-    } else {
-      // Settle: a small bounce, then HOLD parked on `side` — no return to
-      // center. The next swing's wind-up picks up from exactly here.
-      const s = (t - 0.58) / 0.42;
-      const bump = s < 0.3 ? Math.sin((s / 0.3) * Math.PI) * 0.06 : 0;
-      px = 0.10 + PARK_X * side;
-      py = PARK_Y + bump;
-      pz = PARK_Z + bump * 0.4;
-      rx = PARK_RX - bump * 0.6;
-      rz = PARK_RZ * side;
-    }
-    model.position.set(px, py, pz);
-    model.rotation.set(rx, 0, rz);
-    return; // parked pose is the resting pose now — skip the rest-snap below
+  const mix = (from, to, s) => from.map((v, i) => v + (to[i] - v) * s), put = (m, [x, y, z, rx, rz]) => { m.position.set(x, y, z); m.rotation.set(rx, 0, rz); };
+  if (meleeSwingType === 'punch' && model._offHand) {
+    // Two fists, two real objects. The side that throws was decided once, in tryMelee; the other holds a guard with a small bob.
+    const side = model._punchLeft ? -1 : 1, item = MELEE_ITEMS[selectedMeleeIdx], hold = (item.baseId || item.id) === 'fists' ? .56 + (model._punchDelay || 0) * 2 : .40;
+    const rest = [side * .115, -.11, -.235, .05, 0], back = [side * .05, -.07, -.10, .10, 0], out = [side * .09, -.12, -.44, -.05, 0];
+    put(side < 0 ? model : model._offHand, [-side * .115, -.11 + Math.sin(t * Math.PI * 2) * .006, -.235, .05, -side * .12]);
+    const s = Math.max(0, (t - hold) / (1 - hold));
+    put(side < 0 ? model._offHand : model, t < .18 ? mix(rest, back, (t / .18) ** 2) : t < .40 ? mix(back, out, 1 - (1 - (t - .18) / .22) ** 3) : mix(out, rest, s * (2 - s)));
+    return;
   }
-
-  model.position.set(px, py, pz);
-  model.rotation.set(rx, 0, rz);
-
-  if (t >= 1) {
-    model.position.copy(MELEE_REST_POS);
-    model.rotation.set(0, 0, 0);
+  if (meleeSwingType === 'chop') {          // the trowel: up over the shoulder, straight down, back to rest
+    const rest = [.10, -.12, -.20, 0, 0], up = [.09, .04, -.18, -.90, .10], down = [.10, -.20, -.32, .50, 0], s = Math.max(0, (t - .5) / .5);
+    put(model, t < .22 ? mix(rest, up, (t / .22) ** 2) : t < .50 ? mix(up, down, 1 - (1 - (t - .22) / .28) ** 3) : mix(down, rest, s * (2 - s)));
+    return;
+  }
+  // The baguette: cocked up on the side it is parked, whacked down and across to the other, and it stays there. The next one
+  // starts from exactly that spot: a weave from side to side, the way somebody really swings a bat.
+  const side = model._slashSide || 1;
+  const parked = s => [.10 + .24 * s, -.28, -.29, .36, 1.20 * s], cocked = s => [.10 + .36 * s, .05, -.12, -.52, 1.60 * s];
+  if (t < .22) put(model, mix(parked(-side), cocked(-side), (t / .22) ** 2));
+  else if (t < .58) put(model, mix(cocked(-side), parked(side), 1 - (1 - (t - .22) / .36) ** 2.4));
+  else {
+    const s = (t - .58) / .42, bump = s < .3 ? Math.sin(s / .3 * Math.PI) * .06 : 0, [x, y, z, rx, rz] = parked(side);
+    put(model, [x, y + bump, z + bump * .4, rx - bump * .6, rz]);
   }
 }
 
@@ -64727,7 +64472,7 @@ function diceRender() {
   hud.style.borderColor = color;
   const info = diceInfo(heldId);
   hud.querySelector('.dh-weapon').textContent = me.rolling ? 'ROLLING…' : info ? `${info.item.name}${DICE_KIND_TAG[info.kind] || ''} · ${heldTier}` : 'EMPTY HANDS · ROLL THE DICE';
-  const key = isTouchUI() ? 'TAP 🎲' : 'G';
+  const key = isTouchUI() ? 'TAP THE DIE' : 'G';
   const sub = hud.querySelector('.dh-sub');
   const note = d.note && d.note.until > Date.now() ? d.note.text : '';
   const why = diceRollBlock('me');
@@ -64784,7 +64529,7 @@ function diceRollFor(who, done) {
       if (who === 'me') {
         s.kind = rngRollIn(res.weaponId, d.kit, res.tier);
         diceSound(res.tier);
-        showAnnouncement(`🎲 ${res.v} · ${res.tier} TIER`, diceName(res.weaponId) + (DICE_KIND_TAG[s.kind] || ''), DICE_TIER_COLOR[res.tier], 1100);
+        showAnnouncement(`${res.v} · ${res.tier} TIER`, diceName(res.weaponId) + (DICE_KIND_TAG[s.kind] || ''), DICE_TIER_COLOR[res.tier], 1100);
       } else diceEquipBot(res.weaponId);
       if (done) done();
     }
@@ -64823,7 +64568,7 @@ function diceStartRound() {
   clearInterval(d._ui);
   d._ui = setInterval(() => { if (!match || !match.dice || match.over) { clearInterval(d._ui); diceRender(); return; } diceRender(); }, 300);
   diceRender();
-  showAnnouncement(`🎲 ROUND ${d.round}`, `First to ${DICE_GOAL} · roll the dice (${isTouchUI() ? '🎲 button' : 'G'}) for a weapon, and again for a second one`, '#ffffff', 1900);
+  showAnnouncement(`ROUND ${d.round}`, `First to ${DICE_GOAL} · roll the dice (${isTouchUI() ? 'the die' : 'G'}) for a weapon, and again for a second one`, '#ffffff', 1900);
   const go = () => {
     if (!match || match.over || d !== match.dice) return;
     match.roundActive = true; countdownActive = false;
@@ -64872,9 +64617,9 @@ function diceOnKill(targetId, killerId) {
   if (meWon) d.score.me++; else d.score.bot++;
   match.ffaKills[myId] = d.score.me;
   updateMatchHUD();
-  if (d.score.me >= DICE_GOAL) { endMatch('ally', `🎲 DICE DUEL WON · ${d.score.me}–${d.score.bot}`); return; }
-  if (d.score.bot >= DICE_GOAL) { endMatch('enemy', `🎲 THE DICE TURNED · ${d.score.me}–${d.score.bot}`); return; }
-  showAnnouncement(meWon ? '🎲 ROUND WON' : '🎲 ROUND LOST', `${d.score.me} – ${d.score.bot} · first to ${DICE_GOAL}`, meWon ? '#4cff4c' : '#ff5555', 1800);
+  if (d.score.me >= DICE_GOAL) { endMatch('ally', `DICE DUEL WON · ${d.score.me}–${d.score.bot}`); return; }
+  if (d.score.bot >= DICE_GOAL) { endMatch('enemy', `THE DICE TURNED · ${d.score.me}–${d.score.bot}`); return; }
+  showAnnouncement(meWon ? 'ROUND WON' : 'ROUND LOST', `${d.score.me} – ${d.score.bot} · first to ${DICE_GOAL}`, meWon ? '#4cff4c' : '#ff5555', 1800);
   d._nextT = setTimeout(diceNextRound, 2200);
 }
 function diceNextRound() {
@@ -64950,7 +64695,7 @@ function rouletteShuffle() {
   const mine = pick(list);
   R.id = mine;
   const k = rngRollIn(mine, R.kit, null);   // into your second slot, then over the one you are not holding
-  showAnnouncement('🔄 NEW ITEMS', `You: ${diceName(mine)}${DICE_KIND_TAG[k] || ''}`, '#66ddff', 2000);
+  showAnnouncement('NEW ITEMS', `You: ${diceName(mine)}${DICE_KIND_TAG[k] || ''}`, '#66ddff', 2000);
   playSoundEvent('hitmarker', { volume: 0.9, minGap: 0, tier: 'blue' });
 }
 
@@ -65119,7 +64864,7 @@ function startMatchRound() {
 // Matched on the English text, which is what callers pass before i18n translates it.
 // NB: plain 'ELIMINATED' is the banner for a kill YOU made — that stays a feed line.
 // '💀 ELIMINATED' is you being knocked out of the match, which is a moment.
-const MOMENT_RE = /^(MATCH START|🛡️ JUGGERNAUT|ROUND |🏁 ROUND|ROUND WIN|ROUND LOST|VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|⚔️ TIEBREAKER|WAVE |FINAL WAVE|👑 KING OF THE HILL|GET READY|GO!)/;
+const MOMENT_RE = /^(MATCH START|JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|KING OF THE HILL|GET READY|GO!)/;
 const plainWords = s => String(s ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s+/u, '');     // no picture of an emoji in front
 function showAnnouncement(text, sub, color, duration) {
   const big = MOMENT_RE.test(String(text || '')); text = plainWords(text);
@@ -66007,7 +65752,7 @@ function bossBarUi() {
   const B = match && match.boss; if (!B) return;
   const U = juggBossUi(), bot = B.bot, max = bot.maxHp, hp = Math.max(0, Math.min(max, bot.hp));
   U.root.style.display = bot.dead ? 'none' : 'block';
-  const label = `${B.def.icon} ${B.def.name} · PHASE ${B.phase}${B.shield ? ' · 🛡 DEFLECTING' : ''}`;
+  const label = `${B.def.name} · PHASE ${B.phase}${B.shield ? ' · DEFLECTING' : ''}`;
   if (U.name.textContent !== label) U.name.textContent = label;
   const pct = (hp / max * 100).toFixed(2) + '%';
   U.fill.style.width = pct; U.ghost.style.width = pct;
@@ -66556,7 +66301,7 @@ function updateLastStand(dt) {
     if (now >= L.nextWaveAt) {
       L.wave++; L.phase = 'fight'; L.toSpawn = lsWaveSize(L.wave); L.waveStartedAt = now; L.nextSpawnAt = now; match.zombie.wave = L.wave;
       if (L.wave > L.best) { L.best = L.wave; try { localStorage.setItem('pvp_laststand_best', String(L.best)); } catch (e) {} }
-      showAnnouncement(`🧟 WAVE ${L.wave}`, `${L.toSpawn} zombies · ${Math.round(zombieHpFor(L.wave))} HP each`, '#66dd66', 2200);
+      showAnnouncement(`WAVE ${L.wave}`, `${L.toSpawn} zombies · ${Math.round(zombieHpFor(L.wave))} HP each`, '#66dd66', 2200);
       playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'orange' });
     }
     updateMatchHUD();
@@ -66775,7 +66520,7 @@ function updateMatchTimer(dt) {
 function startTiebreaker() {
   if (match.tiebreaker != null) return;
   match.tiebreaker = false;
-  showAnnouncement('⚔️ TIEBREAKER', 'No respawn · whoever dies first loses', '#ffd700', 3200);
+  showAnnouncement('TIEBREAKER', 'No respawn · whoever dies first loses', '#ffd700', 3200);
   inMatch(3300, () => {
     // You against the best of them, both on full health; the others leave the field.
     const score = b => match.ffaKills[b.id] || match.gunTier[b.id] || matchScore[b.id] || 0;
@@ -67472,7 +67217,7 @@ function updateJuggBoss() {
   const max = match.cfg.juggHp, hp = Math.min(max, juggHpOf(J.id));
   U.root.style.display = 'block';
   const nm = J.id === myId ? 'YOU' : ((players[J.id] && players[J.id].name) || 'JUGGERNAUT');
-  const label = `🛡️ JUGGERNAUT · ${nm}`;
+  const label = `JUGGERNAUT · ${nm}`;
   if (U.name.textContent !== label) U.name.textContent = label;
   const pct = (hp / max * 100).toFixed(2) + '%';
   U.fill.style.width = pct; U.ghost.style.width = pct;
@@ -67543,7 +67288,7 @@ function juggStartRound() {
   requestPointerLockSafe();
   const who = human ? 'YOU' : ((players[J.id] && players[J.id].name) || 'A bot');
   showAnnouncement(`ROUND ${J.round}`, `First to ${cfg.winsNeeded} round wins`, '#ffffff', 2400);
-  showAnnouncement('🛡️ JUGGERNAUT', human ? `YOU are the juggernaut · ${cfg.juggHp.toLocaleString('en-US')} HP, twice the size · ten hunters are coming` : `${who} is the juggernaut · bring him down`, '#ff2222', 3200);
+  showAnnouncement('JUGGERNAUT', human ? `YOU are the juggernaut · ${cfg.juggHp.toLocaleString('en-US')} HP, twice the size · ten hunters are coming` : `${who} is the juggernaut · bring him down`, '#ff2222', 3200);
   updateMatchHUD(); updateJuggBoss();
 }
 function juggCheckRound() {
