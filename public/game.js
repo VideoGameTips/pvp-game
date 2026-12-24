@@ -50073,7 +50073,7 @@ function cancelAutoRespawn() {
 let pvpMatch = null;
 
 // ── 💡 Fun facts shown in lobby + at match start ─────────────────────
-// Short, true, and useful in the next match. (Chinese: i18n.js)
+// Short, true, and useful in the next match. (Chinese: i18n-texts.js)
 const FUN_FACTS = [
   'Aim before you shoot: every gun hits better that way.',
   'Out of bullets with somebody in front of you? Your pistol is quicker than a new magazine.',

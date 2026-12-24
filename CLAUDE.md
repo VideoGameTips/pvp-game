@@ -39,14 +39,14 @@ built with `./tools/build-itch.sh`.
    the top of `public/game.js`) for requests, and keep asset paths relative.
    `tools/build-itch.sh` fails the build if `index.html` regresses on this.
 
-7. **Verify before claiming done.** Several "bugs" were actually just a stale build still being served (pushed but not deployed), or the page loaded from `file://` instead of `http://localhost:3001`. When prod looks wrong, compare `curl -s https://sushigamelab.com/pvp/game.js | shasum -a 256` with `shasum -a 256 public/game.js`.
+7. **Verify before claiming done.** Several "bugs" were actually just a stale build still being served (pushed but not deployed), or the page loaded from `file://` instead of `http://localhost:3001`. When prod looks wrong, compare `curl -s https://sushigamelab.com/pvp/game.js | shasum -a 256` with `node game-source.js --served | shasum -a 256` (players get the scripts without their comments, so the file itself has another sum).
 
 8. **The UI is bilingual (EN / 中文, `public/i18n.js`).** English is the key: a
    MutationObserver translates text nodes and placeholder/title/aria-label as the
    game writes them, `alert/confirm/prompt` are wrapped, and `{placeholders}` match
    whole strings (`'ROUND {n}': '第 {n} 回合'`). So: write new UI text in English
-   as usual and add the Chinese to the `ZH` table — a missing entry just shows
-   English. Never branch on displayed text (`if (btn.textContent === 'READY')`):
+   as usual and add the Chinese to `i18n-words.js` (a button, a title, a short line), `i18n-names.js` (a weapon, a skin,
+   a map) or `i18n-texts.js` (a sentence) — a missing entry just shows English. Only people who read Chinese fetch these files. Never branch on displayed text (`if (btn.textContent === 'READY')`):
    in Chinese it isn't English any more. Text people type (chat) goes through
    `I18N.exact()` or lives under `data-no-i18n`. Weapon/skin/map/character names
    stay untranslated on purpose.
@@ -162,7 +162,7 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
   client gets the same map), `X.on((dt, actors, t) => ...)` runs per frame and sees the player and every living bot through
   one interface (`hurt/heal/push/lift/root/slow/boost/teleport`), `X.zone` adds to MAP_GIMMICKS lists (`avoid` = circles bots keep
   out of), `X.destructible` / `X.addCollider` for things shots can break or that come and go. It composes with the layout's own
-  `MAP_MECH`. New hazard kill-feed text goes in `GIM_LABELS`; zh strings go in `public/i18n.js`. Anything that changes
+  `MAP_MECH`. New hazard kill-feed text goes in `GIM_LABELS`; zh strings go in `public/i18n-words.js`. Anything that changes
   colliders must be deterministic (no `Math.random`) -- clients build their own copy. Headless: `scratchpad/gimsim.js`-style
   harnesses call `MAP_MECH[n].update(dt)`; `X.dbg(pts, live, poke)` says where an actor has to stand for it to do something.
 - Shop/economy: `WEAPON_COSTS`, `BUNDLES`, credits/fragments/chests/wheel/upgrades, `openShop()`, `SHOOT_FX` sliders.

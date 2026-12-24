@@ -1,5 +1,5 @@
-// Chinese for what only the guide and the weapon numbers say (wiki.html, stats.html). Everything the game says too is in i18n.js.
-window.PVP_ZH_TEXTS = Object.assign(window.PVP_ZH_TEXTS || {}, {
+// Chinese for what only the guide and the weapon numbers say (wiki.html, stats.html). Everything the game says too is in i18n-words.js.
+I18N.add({
   'GUIDE': '游戏百科', 'WEAPON NUMBERS': '武器数据', 'Weapon numbers': '武器数据', 'Contents': '目录', 'THE SHORT VERSION': '简单说', 'THE LONG VERSION': '详细说（英文）',
   'Start here': '从这里开始', 'Ways to play': '玩法', 'Weapons and prices': '武器和价钱', 'Packs': '套装', 'Pack': '套装', 'What is in it': '里面有什么', 'Weapons and items': '武器和道具',
   'Kind': '种类', 'Donuts': '甜甜圈', 'Shots a second': '每秒几发', 'Swings a second': '每秒挥几下', 'Again after {n} s': '{n} 秒后再用',

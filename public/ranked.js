@@ -87,7 +87,7 @@
     return c;
   }
 
-  // The ranks in Chinese. (The rest of this window is in i18n.js; there "Gold" would rename everything else called Gold as well.)
+  // The ranks in Chinese. (The rest of this window is in i18n-words.js; there "Gold" would rename everything else called Gold as well.)
   const ZH = ['黄铜', '青铜', '白银', '黄金', '铂金', '紫晶', '蓝宝石', '黑曜石', '钻石', '大师', '宗师', '传奇'];
   const inTheirLanguage = label => window.I18N?.lang !== 'zh' ? label : String(label).replace(/^[A-Z][a-z]+/, name => ZH[R.RANKS.indexOf(name)] || name);
 

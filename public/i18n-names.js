@@ -64,5 +64,5 @@
     'Fishing Rod': '钓鱼竿', 'Emergency Donuts': '急救甜甜圈', 'Spider': '蜘蛛', 'Eclipse Engine': '日食引擎',
   };
   const shouted = Object.fromEntries(Object.entries(NAMES).map(([en, zh]) => [en.toUpperCase(), zh]));      // (banners shout)
-  window.PVP_ZH_TEXTS = { ...SKINS, ...shouted, ...NAMES, ...MAPS, ...window.PVP_ZH_TEXTS };
+  I18N.add({ ...SKINS, ...shouted, ...NAMES, ...MAPS });
 })();

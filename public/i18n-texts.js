@@ -1,5 +1,5 @@
-// The long sentences in Chinese: what things are for, what the characters say, the story. i18n.js adds them to its own table.
-window.PVP_ZH_TEXTS = {
+// The long sentences in Chinese: what things are for, what the characters say, the story. (Short ones: i18n-words.js.)
+I18N.add({
   // WEAPONS
   "6×6 grid · 36 bullets · 20 dmg each": "6×6 一片 · 36 发 · 每发 20 伤害",
   "Next bullet at 10× speed": "下一发子弹快 10 倍",
@@ -1429,4 +1429,4 @@ window.PVP_ZH_TEXTS = {
   // put together from pieces (ranked.js, loadout-hub.js, finisher-packs.js), so a search for the whole text finds nothing
   "LOSS": "输", "WIN (forfeit)": "对方走了，算你赢", "LOSS (forfeit)": "中途离开，算输", "Next: Melee": "下一步：近战", "Next: Utility": "下一步：道具",
   "Finisher Pack: Execution Premium": "终结动作包：豪华处决", "Finisher Pack: Total Humiliation": "终结动作包：丢脸到家",
-};
+});

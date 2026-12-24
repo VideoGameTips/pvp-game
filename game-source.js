@@ -4,6 +4,7 @@
 // server.js, tools/build-itch.sh and the checks in tools/ all ask here, so nobody else has to know whether it is cut.
 //
 //   node game-source.js              prints the whole script
+//   node game-source.js --served     prints what players download: the same without comments (is it live? compare its shasum with the site's)
 //   node game-source.js 51234        says which file line 51234 of it stands in (an error in the browser names that line)
 const fs = require('fs'), path = require('path');
 const PUBLIC = path.join(__dirname, 'public');
@@ -68,6 +69,6 @@ const served = (dir = PUBLIC) => parts(dir).map(part => withoutComments(read(par
 
 module.exports = { files, join, served, whereIs, withoutComments };
 if (require.main === module) {
-  const line = Number(process.argv[2]), dir = process.argv[2] && !line ? process.argv[2] : PUBLIC;      // (a folder: tools/build-itch.sh packs another checkout)
-  process.stdout.write(line ? whereIs(line) + '\n' : join(dir));
+  const what = process.argv[2], line = Number(what);
+  process.stdout.write(line ? whereIs(line) + '\n' : what === '--served' ? served() : join(what || PUBLIC));      // (a folder: tools/build-itch.sh packs another checkout)
 }
