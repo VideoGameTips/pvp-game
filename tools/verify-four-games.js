@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One page, four games (public/which-game.js): each has its own address, name and tab, they share the arena's files, and every game
-// counts its own wins. Starts its own server on a spare port. ~4 s.
+// counts its own wins. Also: which files may be kept. Starts its own server on a spare port. ~4 s.
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), PORT = 4900 + Math.floor(Math.random() * 90), DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-four-')), URL = 'http://127.0.0.1:' + PORT, issues = [];
@@ -32,6 +32,13 @@ const post = (p, body) => fetch(URL + p, { method: 'POST', headers: { 'content-t
   }
   is(new Set(ids.map(id => pages[id].title)).size === ids.length, 'two games have the same name in the tab');
 
+  // What is asked for by today's version may be kept for good; everything else is asked about each time (keep() in server.js).
+  const page = await fetch(URL + '/').then(r => r.text()), files = [...page.matchAll(/(?:src|href)="([^":]+\.(?:js|css))(\?v=[\w-]+)?"/g)], kept = async where => (await fetch(URL + '/' + where)).headers.get('cache-control');
+  is(files.length > 60 && files.every(f => f[2]), 'files without a version: ' + files.filter(f => !f[2]).map(f => f[1]));
+  for (const [, file, v] of files) is(/immutable/.test(await kept(file + v)), `${file} is asked about each time`);
+  for (const where of ['', 'index.html', 'game.js', 'game.js?v=tomorrow', 'three.min.js', 'three.min.js?v=1', 'match.css?v=1']) is(await kept(where) === 'no-cache', `/${where} would be kept: ${await kept(where)}`);
+  is(/max-age=14400/.test(await kept('start-arena.webp')), 'pictures are asked about each time');
+
   // Wins are counted for each game and each browser; an older page that knows nothing of the four games takes nothing away.
   const me = { username: 'FourGames', password: 'a-fine-password-1' }; is((await post('/auth/register', me)).status === 200, 'no account for the test');
   const [desk, phone] = ['a', 'b'].map(c => c.repeat(32)), save = (device, record) => post('/profile/career', { ...me, device, record: { since: 1, weapons: {}, ...record } }).then(r => (is(r.status === 200, 'a record was refused: ' + r.status), r.body.others));
@@ -44,5 +51,5 @@ const post = (p, body) => fetch(URL + p, { method: 'POST', headers: { 'content-t
   others = await save(desk, { wins: 'x', hillWins: -5, partyWins: Infinity }); is(others?.wins === 3 && others.hillWins === 1 && others.partyWins === 0, 'nonsense was counted: ' + JSON.stringify(others));
 })().catch(e => issues.push(e.message)).finally(() => {
   server.kill(); fs.rmSync(DATA, { recursive: true, force: true });
-  console.log(issues.length ? 'FOUR GAMES FAILED\n  ' + issues.join('\n  ') : 'four games OK — addresses, names, shared files, and wins of their own'); process.exit(issues.length ? 1 : 0);
+  console.log(issues.length ? 'FOUR GAMES FAILED\n  ' + issues.join('\n  ') : 'four games OK — addresses, names, shared files that may be kept, and wins of their own'); process.exit(issues.length ? 1 : 0);
 });

@@ -38,7 +38,11 @@ const io = new Server(server, { cors: { origin: '*' } });
 // one file Cloudflare does not cache (.html is not in its default extension
 // list), so it is the one place a cache-buster can live: it is served from
 // here with a build token on every script that actually changes. The two
-// vendor bundles are left alone — they never change and they are large.
+// vendor bundles go by their own size: they never change and they are large.
+//
+// What was asked for by today's version never changes under that address, so it may be kept (keep(), below), also by Cloudflare's
+// computers near the player. Until 2026-12-25 those asked this server about each of the ninety files before they gave it out: about
+// a second for every one, for somebody far from it. Any other address is asked about each time, as before.
 // Every script and style of the page is versioned (#81), a hand-written ?v= is replaced: a script without one paired a new game.js with up to
 // four hours of yesterday's shop-catalog.js from the browser's own cache (max-age=14400).
 const GAME = require('./game-source');
@@ -55,7 +59,13 @@ function buildToken() {                                       // every script an
   }
   return h.toString(36);
 }
-let _indexToken = null, _indexHtml = null;
+let _indexToken = null, _indexHtml = null, _token = '', _tokenAt = 0;
+const pageToken = () => { if (Date.now() - _tokenAt > 1000) { _token = buildToken(); _tokenAt = Date.now(); } return _token; };       // (a look at 170 files: once a second is enough)
+const versionOf = file => VENDOR_JS.includes(file) ? fs.statSync(path.join(PUBLIC_DIR, file)).size.toString(36) : pageToken();
+function keep(res, file) {
+  const asked = res.req.query.v; let today = false; try { today = !!asked && asked === versionOf(file); } catch (e) { /* no such file */ }
+  res.setHeader('Cache-Control', today ? 'public, max-age=31536000, immutable' : 'no-cache');
+}
 // One page, four games (public/which-game.js). On the site /hill/, /zombies/ and /party/ come here too (ops/Caddyfile over there): the same page with
 // another head (the tab, a link shared in a chat, the search engines), and its files from /pvp/ like the arena's, so that nothing is fetched twice.
 // On your own computer there is no /pvp/: /?game=hill does the same there.
@@ -73,7 +83,7 @@ function pageOf(game, html) {
 }
 app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (req, res, next) => {
   try {
-    const tok = buildToken();
+    const tok = pageToken();
     if (tok !== _indexToken || _indexHtml === null) {
       // Build first, publish after. Claiming the token BEFORE the read meant one
       // transient failure — index.html mid-rsync, a momentary EACCES — left
@@ -81,7 +91,7 @@ app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (r
       // request skipped the rebuild and answered 200 with an empty body: a white
       // page for every visitor until a file's mtime moved or the process died.
       const page = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
-      const html = page.replace(SCRIPT_SRC, (m, a, src, b) => VENDOR_JS.includes(src) ? m : `${a}${src}?v=${tok}${b}`);
+      const html = page.replace(SCRIPT_SRC, (m, a, src, b) => `${a}${src}?v=${VENDOR_JS.includes(src) ? versionOf(src) : tok}${b}`);
       _indexHtml = html; _indexToken = tok;
     }
     res.setHeader('Cache-Control', 'no-cache');
@@ -101,15 +111,16 @@ function plainScript(name) {
 }
 app.get(/^\/[\w-]+\.js$/, (req, res, next) => {          // (not three.min.js and the other vendor files: they have a dot more)
   try {
-    res.setHeader('Cache-Control', 'no-cache');
-    res.type('js').send(plainScript(req.path.slice(1)).text);           // (express names the version of a text by itself: an unchanged one is a 304)
+    const { text } = plainScript(req.path.slice(1)); keep(res, req.path.slice(1));
+    res.type('js').send(text);           // (express names the version of a text by itself: an unchanged one is a 304)
   } catch (e) { next(); }                                  // no such file: the static handler says so
 });
 for (const f of [...fs.readdirSync(PUBLIC_DIR).filter(f => /^[\w-]+\.js$/.test(f)), 'game.js']) plainScript(f);      // now, and not while a match waits for it
 
 app.use(express.static('public', {
   setHeaders(res, filePath) {
-    if (/\.(js|css|html|json)$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+    if (/\.(js|css)$/i.test(filePath)) keep(res, path.basename(filePath));
+    else res.setHeader('Cache-Control', /\.(html|json)$/i.test(filePath) ? 'no-cache' : 'public, max-age=14400, s-maxage=3600');      // (pictures and sounds: a browser has kept them four hours all along)
   },
 }));
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));   // Stripe signs raw bytes
