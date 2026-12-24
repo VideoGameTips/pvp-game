@@ -47492,14 +47492,8 @@ function _equipStep(e, t) {
         }
         break; }
       case 'draw': {
-        // Pulled up from off-screen bottom-right into the hand. The whole
-        // weapon moves as ONE rigid object — every piece keeps its exact offset
-        // from the centre and takes the same rotation — which is what separates
-        // a draw from the assemble/unfold entrances, and why it can be this
-        // short without looking like the gun is falling apart.
-        // The throw is measured in gun-lengths rather than metres, so a pistol
-        // and an AMR swing through the same arc instead of the pistol barely
-        // moving and the AMR starting somewhere behind you.
+        // Pulled up from off-screen bottom-right into the hand, the whole weapon as one rigid object. The throw is measured in gun-lengths, so a
+        // pistol and an AMR swing through the same arc.
         const L = Math.max(0.05, e.box.max.z - e.box.min.z);
         const k = _eqEase(_eqClamp(t));
         const back = 1 - k;
@@ -48032,17 +48026,8 @@ function heldItemId() {
   return (w && w.id) || null;
 }
 
-// Tell the match what we are holding, so the bodies on everyone else's screen
-// carry it. Cosmetic only — damage has always come from the server's own table
-// on a hit.
-//
-// Polled from the render loop rather than hooked onto the swap, because there
-// is no single swap: currentWeaponIdx is written from nine places (the number
-// keys via equipActiveSlot, applying a loadout, a kit, gun game's forced
-// weapon) and the one this used to hang off — switchWeapon — turns out to have
-// no callers at all, so every body in the match wore WEAPONS[0] for the whole
-// game. A poll cannot miss a path that has not been written yet; the compare
-// below is one array index and a string compare per frame.
+// Tell the match what we are holding, for the bodies on everyone else's screen (looks only: damage comes from the server's own table).
+// Polled every frame rather than hooked onto the swap, because currentWeaponIdx is written from many places; the compare costs next to nothing.
 let _sentWeaponId = null;
 // A reconnect is a NEW player record on the server, with weaponId back to null.
 // Without this the dedupe below matches a value nobody holds any more and the
@@ -48728,11 +48713,7 @@ function lowerSights() {
 }
 function setADS(on) {
   if (isDead || (on && inLobby)) return;
-  // Aiming is a GUN action. This function ends by forcing
-  // weaponModels[currentWeaponIdx].visible = true, so calling it with a knife or
-  // a utility in hand flipped the GUN's viewmodel on over whatever you were
-  // actually holding — the knife vanished and a gun appeared. Any entry point
-  // reaching here with melee/support equipped (E, right-click) hits this guard.
+  // Aiming is a GUN action: this ends by showing the gun's model, which must not happen over a knife or a utility.
   if (activeSlot !== 'primary' && activeSlot !== 'secondary') return;
   if(currentWeapon.id==='hellfire'){
     if(on)fireHellfireCore();
@@ -49387,19 +49368,8 @@ function saveKillLogToDisk() {
 function rd(n) { return Math.round(n * 100) / 100; } // round to 2dp to shrink storage
 
 // ── Was this an explosion, or a shot? ──────────────────────────────────────
-// This used to be one substring test over the id and type glued together, which
-// meant any name containing "cannon" or "launcher" was an explosive: the Desert
-// Eagle, the Hand Cannon, the Burst Cannon, the Foam Cannon, the Prism Launcher
-// and the Portal Launcher all bragged with a blast graphic, and the Confetti
-// Cannon fired confetti explosively. Meanwhile the Airburst Projector — which
-// genuinely is an airburst — matched nothing, and neither did any land mine.
-//
-// A weapon does not need guessing at: PROJECTILE_KIND_BY_ID already records
-// what each one fires, and splashRadius says outright that it detonates. Only
-// support items have no such table, and for those the name is tested a word at
-// a time instead of as a substring, so "confetti_cannon" no longer contains a
-// cannon. The word list deliberately has no "cannon" or "launcher" in it —
-// those describe a shape of tube, not a way of dying.
+// PROJECTILE_KIND_BY_ID says what each weapon fires and splashRadius that it detonates. Support items have no such table: their names are
+// tested a word at a time. ("cannon" and "launcher" are not in the list: they are shapes of tube, and a Confetti Cannon does not explode.)
 const EXPLOSIVE_KILL_WORDS = new Set([
   'explosive', 'explosives', 'grenade', 'grenades', 'bomb', 'bombs', 'nuke',
   'dynamite', 'mine', 'rocket', 'missile', 'frag', 'c4', 'mortar', 'artillery',
@@ -49429,13 +49399,8 @@ function saveKillReplay(victimId, weaponId) {
       [id, { x: rd(e.x), y: rd(e.y), z: rd(e.z), rotY: rd(e.rotY||0), rotX: rd(e.rotX||0) }])),
   }));
   const victimName = players[victimId]?.name || 'Enemy';
-  // weaponId comes from currentEquippedId(), which for a skinned melee hands back
-  // the SKIN's id — and a skin id is in none of the three tables, so a Katana kill
-  // wearing the School Ruler used to be filed as a gun named "katana_ruler".
-  // Resolve it back to the melee it really is, keeping the skin's name for the
-  // label. A base id always wins the lookup: several skins share an id with a real
-  // melee ('hatchet' is both a melee and a skin worn on the combat axe), and
-  // matching the skin first would relabel genuine Hatchet kills as Combat Axe.
+  // A skinned melee comes with the SKIN's id, which is in none of the three tables: resolve it back to the melee it is and keep the skin's
+  // name for the label. A base id wins the lookup, because some skins share one with a real melee ('hatchet' is also worn on the combat axe).
   let melee = MELEE_ITEMS.find(m => m.id === weaponId);
   const mskin = melee ? null : BASIC_MELEE_SKINS.find(s => s.id === weaponId);
   if (mskin) melee = MELEE_ITEMS.find(m => m.id === mskin.skinFor);
@@ -50005,11 +49970,8 @@ function updateMovement(dt, socialBlocked = false) {
   // 🏃 Sprint (Shift): +50% speed.  🦆 Crouch (Ctrl/C): -45% speed.
   // Mobile mirrors via mobileSprintHeld / mobileCrouchHeld toggles.
   const crouchHeld = !!(keys['ControlLeft'] || keys['ControlRight'] || keys['KeyC'] || window._mobileCrouch);
-  // 🛹 Slide: edge-detect SHIFT (or mobile slide button) → 0.8s slide burst.
-  // No sustained sprint — SHIFT only triggers a slide while you're moving.
-  // The SLIDE button is a tap, not a held key: it latches `_mobileSlide` (with a time) and this reads it once.
-  // It used to be a 100 ms pulse that one slow frame could step right over, and it only slid if the stick
-  // was already held — but the thumb that holds the stick is not the one that reaches the button.
+  // 🛹 Slide: one press of SHIFT while moving is one 0.8 s burst; there is no sprint. The mobile button is a tap that latches `_mobileSlide`
+  // (with a time) and is read once, and works without the stick held: the thumb on the stick is not the one that reaches the button.
   const shiftHeld = !!(keys['ShiftLeft'] || keys['ShiftRight']);
   const nowMs = Date.now();
   const slideTap = !!window._mobileSlide && nowMs - (window._mobileSlideAt || 0) < 300;
@@ -50182,12 +50144,9 @@ function updateMovement(dt, socialBlocked = false) {
       if (sfc > 0.02) { const want = sfc + (window._crouchEye || PLAYER_EYE_HEIGHT), gap = camera.position.y - want;
         if (gap > 0 && gap < 1.2) { camera.position.y = want; slamState = null; playerYVel = 0; airTime = 0; } }
     } }
-  // 📐 Stay on the slope. Ground height is looked up once a frame, from where you
-  // were, so going down a ramp left you hanging in the air (a 50 m/s slide drops
-  // 0.9m a frame) and stepping off the top of one arced you over it like a cliff.
-  // A grounded or just-walked-off player within reach of the ramp surface at the
-  // new spot is put back on it, going up or down. A jump (slamState 'jump', or
-  // any upward speed) is left alone.
+  // 📐 Stay on the slope. Ground height is looked up once a frame, from where you were, so without this a slide down a ramp hangs in the air
+  // and stepping off the top arcs over it like a cliff. Whoever is on the ground, or just walked off it, within reach of the ramp at the new
+  // spot is put back on it. A jump (slamState 'jump', or any upward speed) is left alone.
   if (!_adminFly && playerYVel <= 0.01 && (!slamState || slamState.type === 'fall')) {
     for (const r of MAP_RAMPS[activeMapName] || []) {
       const sfc = rampSurfaceAt(r, camera.position.x, camera.position.z);
@@ -50233,13 +50192,8 @@ function updateMovement(dt, socialBlocked = false) {
     // dropped it back the next frame.
     const airCrouchDelta = (window._crouchEye != null) ? (window._crouchEye - PLAYER_EYE_HEIGHT) : 0;
     const groundEyeY = Math.max(getLandingEyeY(prevEyeY) + airCrouchDelta, getGroundEyeY() + airCrouchDelta);
-    // ...and only while you are on the way DOWN. Leaving the ground out of a
-    // slide starts the eye at 0.70 while this reference races back up to 1.65 at
-    // 12/s, and the eye ease runs earlier in the frame than this does. At 60 fps
-    // a slide jump cleared it by 6 mm on the first frame; at 30 fps it missed by
-    // 2 mm, got clamped, and the jump was cancelled before it had risen at all --
-    // which read as simply standing up out of the slide. Rising velocity means
-    // you are not landing, whatever the reference says this frame.
+    // ...and only on the way DOWN. A jump out of a slide starts the eye at 0.70 while this reference races back up to 1.65: without the test it
+    // can catch the jump on its first frame and cancel it.
     if (camera.position.y <= groundEyeY && slamState.vel <= 0) {
       const landingHardness = Math.min(1.2, Math.abs(slamState.vel || 0) / 12);
       touchDown(groundEyeY);
@@ -53915,14 +53869,8 @@ function tryMelee() {
   if (late < 0) return;
   lastMelee = (shooting || revving) && late <= frameGap ? now - late : now;      // (held down, it keeps time whatever the frame rate: see tryShoot)
   window.PVP_BLACKOUT?.slash(item.baseId||item.id);
-  // A skin renames the item — equippedMeleeItem() hands back the SKIN's id, with
-  // the base one under `baseId`. The sound follows the base, exactly as the swing
-  // animation below already does (it indexes MELEE_SWING_TYPES by selectedMeleeIdx
-  // and never looks at the skin), because a melee skin is a new coat of paint and
-  // not a new weapon — effectiveMeleeItem() keeps the base's reach, cooldown and
-  // ability for the same reason. Reading item.id here instead made the Pruning
-  // Chainsaw stop sounding like a chainsaw and left every skinned melee on the
-  // generic swish.
+  // The sound follows the base weapon, not the skin (whose id equippedMeleeItem() hands back): a skin is a new coat of paint, and a chainsaw
+  // painted as pruning shears still sounds like a chainsaw.
   const soundId = item.baseId || item.id;
   const sawDry = soundId === 'chainsaw' && chainsawFuel <= 0;
   if (soundId === 'chainsaw' && !sawDry) {
@@ -54769,12 +54717,8 @@ function throwSupportItem(item) {
   });
 }
 
-// A reload belongs to the weapon that began it. The number keys change
-// activeSlot directly and the slot-apply path reassigns currentWeapon with no
-// reload check, so a reload started on the primary used to finish while you
-// were holding the secondary -- and it read currentWeapon.mag at that point,
-// filling the PRIMARY's pool to the SECONDARY's magazine size. Switching now
-// cancels the reload outright, which is what every other shooter does.
+// A reload belongs to the weapon that began it, so changing weapon cancels it: otherwise it would finish on the next one and fill the wrong
+// magazine.
 let _reloadToken = 0;
 
 // ── Reload styles ──────────────────────────────────────────────────────────
@@ -54940,14 +54884,8 @@ function _shellReloadPlan(id, mag, n) {
   return { frac: total, keys, props, loadAt };
 }
 
-// A shell gun's skin that brings its own reload used to play that reload whole,
-// with however many insertions its author drew (four leaves, five souls...),
-// squeezed into the shortened time of "one shell missing". Seven of eight shells
-// still in the tube meant the five-insertion routine at five times the speed.
-// This cuts the skin's own routine at its repeating beat instead: the lead-in,
-// then exactly as many insertions as are missing (the drawn ones cycled if more
-// are needed), then the finish. A skin with no repeating beat (a comb swapped,
-// a handful of salt poured) is one motion, so it is shortened but not repeated.
+// A shell gun's skin with its own reload is cut at its repeating beat: the lead-in, then as many insertions as there are shells missing (the
+// drawn ones cycled if more are needed), then the finish. A reload with no repeating beat is one motion: shortened, not repeated.
 function _skinShellPlan(r, id, mag, n) {
   if (!r || !r.keys) return null;
   const props = r.props || [], beats = r.beats || [];
@@ -55169,27 +55107,15 @@ function playerOnIce() {
 const VM_SKIN_MAT = () => new THREE.MeshLambertMaterial({ color: 0xdcae86 });
 function _makeViewHand(mirror) {
   const h = new THREE.Group();
-  // 86 x 86 x 112 was a forearm, not a fist: on the AK it spanned 86 mm across
-  // and completely enclosed a 30 mm magazine, so the gun looked like it had no
-  // magazine at all. 70 x 74 x 90 fixed that but the hands still covered 68% of
-  // the gun's own screen area, measured across all 93 weapons that have them --
-  // near enough as wide as the weapon they hold. At 56 x 59 x 72 they take
-  // about 45%, which reads as hands ON a gun rather than hands WITH one.
-  //
-  // A block, like the body's own hands (#64) — #53 sculpted knuckles and finger
-  // grooves into it, which is the wrong detail for this game whichever model a
-  // player looks at longest. The measured envelope is the part worth keeping.
+  // The size of a fist: 56 x 59 x 72 takes about 45% of the gun's own area on the screen; anything wider hides the magazine behind it.
+  // A plain block, like the body's own hands (#64): no knuckles, no finger grooves.
   const skin = VM_SKIN_MAT();
   // Plain BoxGeometry, not the shared mcBoxGeo cache: tools/verify-weapons.js
   // evals this function on its own, and the cache is not in that sandbox.
   const fist = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.059, 0.072), skin);
   fist.castShadow = true;
   h.add(fist);
-  // And nothing on it: the old Fists melee is a single skin-tone box with no knuckles, no grooves and no thumb, and
-  // these match it exactly. The grooves and thumb that were here read as a different pair of hands to the blocky
-  // ones on the body, so a hand is one block again, everywhere.
-  // Tagged so the skin system leaves them alone: a gold weapon skin should
-  // gild the gun, not the hands holding it.
+  // Tagged so the skin system leaves them alone: a gold skin gilds the gun, not the hands holding it.
   h.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.vmHand = true; } });
   return h;
 }
@@ -55333,24 +55259,11 @@ function attachViewHands(root) {
   };
 }
 
-// Hands go on last, after the finishing pass, so the greebler never panels a
-// knuckle and the welder never drags a fist into the gun. This runs HERE and
-// not up with the finishing pass: attachViewHands reads consts declared just
-// above it, and calling it earlier would hit the temporal dead zone -- inside
-// a try/catch, which would have swallowed the ReferenceError and silently
-// shipped a game with no hands on any gun.
-// A heavy weapon held as close to your eye as a pistol simply does not fit in
-// a 75-degree view: the minigun, the GAU-19 and the bazooka were each showing
-// about two thirds of themselves with the rest hanging off the edges of the
-// screen. Rather than hand-tuning ninety-nine rest positions, each weapon is
-// pushed back until it fits -- which is also what you would physically do with
-// something that size.
-//
-// A part at camera-space y is inside the frame at depth z when |y| <= -z*TAN,
-// so the depth that part NEEDS is -(|y|/TAN) minus its own offset along the
-// barrel. Taking the distance that satisfies seven parts in eight leaves the
-// grip and the magazine floor free to sit off the bottom edge, where they
-// belong, without dragging the whole gun back to accommodate them.
+// Hands go on last, after the finishing pass, so that never panels a knuckle; and HERE, because attachViewHands reads consts declared just
+// above (earlier it would throw inside the try/catch, and no gun would have hands).
+// A heavy weapon does not fit in the view held as close as a pistol, so each one is pushed back until it does. A part at camera-space y is
+// in the frame at depth z when |y| <= -z*TAN, so the depth it needs is -(|y|/TAN) minus its own offset along the barrel. Satisfying seven
+// parts in eight leaves the grip and the magazine floor free to sit off the bottom edge.
 const _VM_TAN = Math.tan((75 / 2) * Math.PI / 180);
 const VM_MIN_Z = -0.25;   // never closer than the original rest distance
 const VM_MAX_Z = -0.42;   // and never so far it looks like someone else's gun
