@@ -17516,7 +17516,7 @@ function _hackTrace(host, kit, x, pts) {                                        
   for (let i = 1; i < pts.length; i++) { const [z0, y0] = pts[i - 1], [z1, y1] = pts[i], dz = z1 - z0, dy = y1 - y0; gpBox(host, kit.dim, 0.0012, Math.hypot(dz, dy) + 0.0014, 0.0014, x, (y0 + y1) / 2, (z0 + z1) / 2, Math.atan2(dz, dy)); }   // each leg a thin box laid along it, slanted or not
   for (const [z, y] of pts) gpBox(host, kit.green, 0.0015, 0.0034, 0.0034, x * 1.007, y, z);
 }
-function _hackFlash(flash, color = 0x55ff88) { if (flash) flash.traverse(o => { if (o.material) { o.material = o.material.clone(); if (o.material.color) o.material.color.setHex(color); } }); }
+function _hackFlash(flash, color = 0x55ff88) { if (flash) flash.traverse(o => { if (o.material) { o.material = o.material.clone(); if (o.material.color) o.material.color.setHex(color); } }); return flash; }
 
 function buildHackerPistol() {
   // 🟩 Matte black with green edges, a screen of 1s and 0s on the slide that flashes when it fires; the slide runs back.
@@ -17590,7 +17590,7 @@ function buildElectronPistol() {
   gpPart(g, 'magazine', () => { plate(M.steel, 0.022, [[0.046, -0.022], [0.074, -0.020], [0.108, -0.100], [0.080, -0.108]]); plate(night, 0.034, [[0.076, -0.098], [0.116, -0.087], [0.121, -0.102], [0.082, -0.114]]); });
   grip(-0.028, 0.020);
   g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.060, 0.062), front: new THREE.Vector3(0, 0.060, front + 0.018) };
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  gpFlatFaces(g);
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.027, front - 0.022); g.add(flash);
   g._flash = flash; g._kickZ = 0.022; g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true; g._hasDefaultAimer = true;
   // the current: a slow pulse that jumps white when it fires
@@ -17671,18 +17671,17 @@ function buildShatterpoint() {
     gpMesh(s, new THREE.CylinderGeometry(0.0015, 0.0046, 0.006, 8), new THREE.MeshPhongMaterial({ color: 0xb87333, shininess: 120 }), 0, 0, -0.011, Math.PI / 2);
     g.add(s); shells.push(s);
   }
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.176); _hackFlash(flash, 0x6ac4ff); g.add(flash);
+  gpDone(g, { muzzle: [0.034, -0.176], kick: 0.008, flash: _hackFlash(makeMuzzleFlash(), 0x6ac4ff) });
   const OUT = new THREE.Vector3(-0.085, 0.020, 0.020), CYL = new THREE.Vector3(0, 0.030, -0.010), ORBIT_C = new THREE.Vector3(0, 0.020, 0.006);
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let aim = 0, kick = 0, was = false, spinA = 0, spinTarget = 0, locked = 0, clicked = false;
+  let kick = 0, spinA = 0, spinTarget = 0, locked = 0, clicked = false;
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     fx_vis(!assembling);
     if (assembling) { for (const q of parts) q.p.position.set(0, 0, 0); return; }
-    const fired = !!(g._flash && g._flash.visible); if (fired && !was) { kick = 1; spinTarget += Math.PI / 3; } was = fired;
+    const { t0, inspecting, reloading, shot, aim } = clock.read(dt);
+    if (shot) { kick = 1; spinTarget += Math.PI / 3; }
     kick *= Math.exp(-dt * 7);
-    aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 10);
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     const loose = 1 - aim * 0.88;
     // the cylinder: always turning, and it settles on a chamber when you aim
     if (aim > 0.5) { const snap = Math.round(spinA / (Math.PI / 3)) * (Math.PI / 3); spinA += (snap - spinA) * Math.min(1, dt * 14); spinTarget = snap; }
@@ -17732,8 +17731,7 @@ function buildShatterpoint() {
   };
   const fx_vis = v => { core.visible = v; for (const b of beams) b.visible = v; };
   g._calm = () => { kick = 0; clicked = false; for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); } };
-  g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function playShatterFinisher(targetId) {                                                  // a kill with the Shatterpoint: a blue shockwave, then the glass breaks
@@ -17797,17 +17795,16 @@ function buildOverclockedPistol() {
   plate(0.004, 0.028, 0.066, 0.0165, 0.004, 0.012, 0, -0.12, [1, -0.2, 0]);
   plate(0.030, 0.030, 0.005, 0, 0.032, 0.070, 0.2, 0, [0, 0.1, 1]);
   const seam = gpMesh(g, new THREE.BoxGeometry(0.0022, 0.0022, 0.130), seamM, 0, 0.0215, -0.012); seam.userData.eqFx = true;   // the narrow seam you see when aiming
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.032, -0.136); _hackFlash(flash, 0x35e8ff); g.add(flash);
+  gpDone(g, { muzzle: [0.032, -0.136], kick: 0.008, flash: _hackFlash(makeMuzzleFlash(), 0x35e8ff) });
   const CEN = new THREE.Vector3(0, 0.020, 0.004), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let aim = 0, kick = 0, was = false, clicked = false, shuttle = 0, rpm = 0;
+  let kick = 0, clicked = false, shuttle = 0, rpm = 0;
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     seam.visible = !assembling;
     if (assembling) { for (const q of parts) q.p.position.set(0, 0, 0); return; }
-    const fired = !!(g._flash && g._flash.visible); if (fired) { kick = 1; if (!was) { shuttle = 1; rpm = Math.min(1, rpm + 0.12); } } was = fired;
+    const { t0, inspecting, reloading, fired, shot, aim } = clock.read(dt);
+    if (shot) { shuttle = 1; rpm = Math.min(1, rpm + 0.12); }
     kick = fired ? 1 : kick * Math.exp(-dt * 14); shuttle *= Math.exp(-dt * 4); rpm = Math.max(0, rpm - dt * 0.35);
-    aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 10);
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     let open = 1 - aim * 0.92;                                                              // how far the plates stand off the gun
     if (reloading) open = Math.max(open, t0 < 0.12 ? gpEase(t0 / 0.12) * 2.2 : t0 < 0.82 ? 2.2 : 2.2 - gpEase((t0 - 0.82) / 0.18) * 1.2);
     parts.forEach((q, i) => { q.p.position.copy(q.hover).multiplyScalar(open); q.p.rotation.set(0, 0, 0); });
@@ -17838,8 +17835,7 @@ function buildOverclockedPistol() {
     seamM.opacity = 0.2 + 0.7 * aim + kick * 0.3; seam.scale.y = 1 + aim * 0.4;
   };
   g._calm = () => { kick = 0; shuttle = 0; rpm = 0; clicked = false; mag.rotation.y = 0; for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); } };
-  g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildIronJudge() {
@@ -17889,16 +17885,15 @@ function buildIronJudge() {
     g.add(s); shells.push(s);
   }
   const waves = [0, 1].map(i => { const m = gpRing(g, gpLight(i ? 0xffd08a : 0xff6a10, 0), 0.030, 0.0034, [8, 32], 0, 0, 0); m.userData.eqFx = true; m.visible = false; return m; });
-  const flash = makeMuzzleFlash(); flash.position.set(0, Y, -0.340); _hackFlash(flash, 0xff8a2a); g.add(flash);
+  gpDone(g, { muzzle: [Y, -0.340], kick: 0.020, flash: _hackFlash(makeMuzzleFlash(), 0xff8a2a) });
   const MUZ = new THREE.Vector3(0, Y, -0.335), PIV = new THREE.Vector3(0, Y, -0.045), rot = new THREE.Matrix4(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let aim = 0, was = false, fireAt = -9, clicked = 0, spinA = 0, wave = -9;
+  let fireAt = -9, clicked = 0, spinA = 0, wave = -9;
+  const clock = gunClock(g, 9);
   g._tick = (dt, now, assembling) => {
     waves.forEach(w => w.visible = w.visible && !assembling);
     if (assembling) { for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); q.p.scale.set(1, 1, 1); } legs.forEach(l => l.p.visible = false); wheels.forEach(w => w.p.visible = false); return; }
-    const fired = !!(g._flash && g._flash.visible); if (fired && !was) { fireAt = now; wave = now; } was = fired;
-    aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 9);
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
+    const { t0, inspecting, reloading, shot, aim } = clock.read(dt);
+    if (shot) { fireAt = now; wave = now; }
     const sf = now - fireAt, split = sf < 0.05 ? sf / 0.05 : sf < 0.20 ? 1 - gpEase((sf - 0.05) / 0.15) : 0;     // opens fast, slams shut
     const idle = (1 - aim) * 1 + split * 2.4;
     segs.forEach((p, i) => {
@@ -17943,8 +17938,7 @@ function buildIronJudge() {
     } else g.rotation.z = 0;
   };
   g._calm = () => { fireAt = -9; wave = -9; clicked = 0; waves.forEach(w => w.visible = false); for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); } };
-  g._flash = flash; g._kickZ = 0.020; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildBroadside() {
@@ -18013,14 +18007,13 @@ function buildBroadside() {
   for (let i = 0; i < 10; i++) { const p = gpBall(g, puffM(), 0.010, 0, 0, 0); p.userData.eqFx = true; p.visible = false; puffs.push({ m: p, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
   let pi = 0;
   const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
-  const flash = makeMuzzleFlash(); flash.position.set(0, Y + 0.002, -0.262); _hackFlash(flash, 0xffa23a); g.add(flash);
-  let aim = 0, was = false, fireAt = -9, closedClick = 0, clickedN = 0, wheelA = 0, mastS = 1;
+  gpDone(g, { muzzle: [Y + 0.002, -0.262], kick: 0.016, flash: _hackFlash(makeMuzzleFlash(), 0xffa23a) });
+  let fireAt = -9, closedClick = 0, clickedN = 0, wheelA = 0, mastS = 1;
+  const clock = gunClock(g, 9);
   g._tick = (dt, now, assembling) => {
     if (assembling) { puffs.forEach(p => { p.m.visible = false; p.t = -9; }); ball.visible = false; return; }
-    const fired = !!(g._flash && g._flash.visible); if (fired && !was) { fireAt = now; puff(0, Y + 0.002, -0.250, 0, 0.004, -0.030, 1.6, now); puff(0.004, Y + 0.004, -0.245, 0.01, 0.01, -0.012, 1.1, now); ports.forEach(p => { p.fired = now; }); } was = fired;
-    aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 9);
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
+    const { t0, inspecting, reloading, shot, aim } = clock.read(dt);
+    if (shot) { fireAt = now; puff(0, Y + 0.002, -0.250, 0, 0.004, -0.030, 1.6, now); puff(0.004, Y + 0.004, -0.245, 0.01, 0.01, -0.012, 1.1, now); ports.forEach(p => { p.fired = now; }); }
     const sf = now - fireAt, kick = sf < 0.06 ? sf / 0.06 : sf < 0.42 ? 1 - gpEase((sf - 0.06) / 0.36) : 0;
     // inspect envelope: up, hold through the four broadsides, down
     const f = inspecting ? (gpHold(t0, 0.20, 0.82)) : 0;
@@ -18072,8 +18065,7 @@ function buildBroadside() {
     });
   };
   g._calm = () => { fireAt = -9; closedClick = 0; clickedN = 0; puffs.forEach(p => { p.t = -9; p.m.visible = false; }); ball.visible = false; ports.forEach(p => { p.fired = -9; p.doing = false; }); g.rotation.x = 0; g.rotation.z = 0; };
-  g._flash = flash; g._kickZ = 0.016; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildDeadlock() {
@@ -18161,21 +18153,20 @@ function buildDeadlock() {
   const puffs = []; for (let i = 0; i < 28; i++) { const m = gpBall(g, steamM(), 0.008, 0, 0, 0, 7, 5); m.userData.eqFx = true; m.visible = false; puffs.push({ m, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
   let pi = 0;
   const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
-  const flash = makeMuzzleFlash(); flash.position.set(0, Y0, -0.300); _hackFlash(flash, 0xff6a2a); g.add(flash);
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  gpDone(g, { muzzle: [Y0, -0.300], kick: 0.008, flash: _hackFlash(makeMuzzleFlash(), 0xff6a2a) });
+  gpFlatFaces(g);
   const cCold = new THREE.Color(0x2a0a08), cRed = new THREE.Color(0xff2a10), cHot = new THREE.Color(0xffa840), tmp = new THREE.Color(), orange = new THREE.Color(0xff6a10);
-  let heat = 0, ext = 0, was = false, shots = 0, pulse = 0, steamAt = 0, readyAt = -9, wasAssembling = true, tPrev = -1, ev = {}, shake = 0;
+  let heat = 0, ext = 0, shots = 0, pulse = 0, steamAt = 0, readyAt = -9, wasAssembling = true, tPrev = -1, ev = {}, shake = 0;
   const reset = () => { heat = 0; ext = 0; pulse = 0; shots = 0; ev = {}; shake = 0; puffs.forEach(p => { p.t = -9; p.m.visible = false; }); clamps.forEach(c => c.forEach(h => { h.hinge.visible = false; })); rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0); magG.position.copy(magHome); magG.rotation.set(0, 0, 0); magG.visible = true; barrelM.emissive.setHex(0x000000); };
   const alarm = () => { try { const ctx = getAudioCtx(); if (!ctx) return; for (let i = 0; i < 3; i++) playTone(ctx, ctx.currentTime + i * 0.2, 0.15, ctx.destination, 900, 640, 0.05, 'square'); } catch (e) {} };
   g._calm = reset;
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     if (assembling) { reset(); wasAssembling = true; return; }
     if (wasAssembling) { wasAssembling = false; readyAt = now; paint('DEADLOCK', '// READY', '#ff3a1a'); }
-    const fired = !!(g._flash && g._flash.visible);
-    if (fired && !was) { shots++; heat = Math.min(1, heat + 0.07); if (shots % 3 === 0) pulse = 1; }
-    was = fired; heat = Math.max(0, heat - dt * 0.30); pulse = Math.max(0, pulse - dt * 4);
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
+    const { t0, inspecting, reloading, shot } = clock.read(dt);
+    if (shot) { shots++; heat = Math.min(1, heat + 0.07); if (shots % 3 === 0) pulse = 1; }
+    heat = Math.max(0, heat - dt * 0.30); pulse = Math.max(0, pulse - dt * 4);
     // ready: the lids slide back and the housings part a touch
     const rk = now - readyAt, ready = rk >= 0 && rk < 1.4 ? Math.sin(Math.min(1, rk / 1.4) * Math.PI) : 0;
     if (rk >= 1.4 && !inspecting) paint('DEADLOCK', '', '#ff3a1a');
@@ -18222,8 +18213,7 @@ function buildDeadlock() {
     puffs.forEach(p => { const a = now - p.t; if (a < 0 || a > 0.9) { p.m.visible = false; return; } const k = a / 0.9; p.m.visible = true; p.m.position.set(p.x + p.vx * a, p.y + p.vy * a + k * 0.03, p.z + p.vz * a); p.m.scale.setScalar((0.6 + k * 2.4) * p.big); p.m.material.opacity = (1 - k) * 0.6; });
     rig.rotation.z = -roll + shake * Math.sin(now * 42) * 0.07; rig.rotation.x = -pitch + shake * Math.sin(now * 37) * 0.04;
   };
-  g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildPhantomCircuit() {
@@ -18299,23 +18289,21 @@ function buildPhantomCircuit() {
   });
   const order = solids.map((m, i) => ({ i, z: m.position.z + (m.parent !== rig ? m.parent.position.z : 0) })).sort((a, b) => b.z - a.z);      // grip first, muzzle last
   const rank = new Array(solids.length); order.forEach((o, r) => { rank[o.i] = r / Math.max(1, solids.length - 1); });
-  const flash = makeMuzzleFlash(); flash.position.set(0, BY, -0.264); _hackFlash(flash, 0x40f0ff); g.add(flash);
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  gpDone(g, { muzzle: [BY, -0.264], kick: 0.016, flash: _hackFlash(makeMuzzleFlash(), 0x40f0ff), held: HELD_PISTOL });
+  gpFlatFaces(g);
   // ── motion ──
   const tmp = new THREE.Color();
-  let wasAssembling = true, readyAt = -9, was = false, pulseAt = -9, ringAt = -9, nextRing = 0, glitchUntil = 0, ev = {}, wasVanished = false;
+  let wasAssembling = true, readyAt = -9, pulseAt = -9, ringAt = -9, nextRing = 0, glitchUntil = 0, ev = {}, wasVanished = false;
   const click = n => { playEquipSound(n); };
   const showAll = () => { solids.forEach(m => { m.visible = true; }); ghosts.forEach(l => { l.visible = false; }); wave.visible = false; };
   const reset = () => { ev = {}; wasVanished = false; showAll(); rig.rotation.set(0, 0, 0); screen.visible = false; ring.visible = false; strips.visible = true; stripList.forEach(s => { s.arm.position.set(0, 0, 0); s.plate.position.y = 0.0142; }); coreM.color.copy(cyanDim); segMats.forEach(m => m.color.setHex(0x0b5560)); };
   g._calm = reset;
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     if (assembling) { reset(); strips.visible = false; wasAssembling = true; return; }
     if (wasAssembling) { wasAssembling = false; readyAt = now; ev = {}; strips.visible = true; click('whoosh'); nextRing = now + 2.5; }
-    const fired = !!(g._flash && g._flash.visible);
-    if (fired && !was) pulseAt = now;
-    was = fired;
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
+    const { t0, inspecting, reloading, shot } = clock.read(dt);
+    if (shot) pulseAt = now;
     let open = 0, scan = -1, core2 = 0.18, roll = 0, vanish = false;
     // equip: the strips slide in from out ahead of the barrel, one after another, each clicking home
     const rk = now - readyAt;
@@ -18361,8 +18349,7 @@ function buildPhantomCircuit() {
     rig.rotation.z = -roll; rig.rotation.x = -0.12 * roll;
     if (!inspecting) { screen.visible = false; }
   };
-  g._flash = flash; g._kickZ = 0.016; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.1, -0.1, -0.22); return g;
+  return g;
 }
 
 // 🔥 A brief golden phoenix on an elimination: it rises out of the victim and fades in under a second. Small, thin and see-through, so it never hides the fight.
@@ -18445,16 +18432,15 @@ function buildDoubleTrouble() {
     gpMesh(sh, new THREE.CylinderGeometry(0.0132, 0.0132, 0.012, 12), brass, 0, 0, 0.026, Math.PI / 2);
     g.add(sh); return { sh, s };
   });
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.030, -0.185); _hackFlash(flash, 0xff8a2a); g.add(flash);
+  gpDone(g, { muzzle: [0.030, -0.185], kick: 0.020, flash: _hackFlash(makeMuzzleFlash(), 0xff8a2a) });
   const CEN = new THREE.Vector3(0, 0.020, -0.020), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let aim = 0, kick = 0, was = false, clunked = 0, snapped = false;
+  let kick = 0, clunked = 0, snapped = false;
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     if (assembling) { for (const q of parts) q.p.position.set(0, 0, 0); shells.forEach(x => x.sh.visible = false); return; }
-    const fired = !!(g._flash && g._flash.visible); if (fired && !was) kick = 1; was = fired;
+    const { t0, inspecting, reloading, shot, aim } = clock.read(dt);
+    if (shot) kick = 1;
     kick *= Math.exp(-dt * 11);
-    aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 10);
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     const loose = 1 - aim;                                                                                 // the housings float apart when idle and lock when aimed
     parts.forEach((q, i) => { q.p.rotation.set(0, 0, 0); q.rest.copy(q.hover).multiplyScalar(loose); q.rest.y += Math.sin(now * 1.3 + i * 1.7) * 0.0016 * loose; q.p.position.copy(q.rest); });
     hous.forEach(h => { h.p.position.z += 0.034 * kick; h.p.position.x -= h.s * 0.003 * kick; });              // thrown backward by the shot
@@ -18487,8 +18473,7 @@ function buildDoubleTrouble() {
     } else clunked = 0;
   };
   g._calm = () => { kick = 0; snapped = false; clunked = 0; for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); } };
-  g._flash = flash; g._kickZ = 0.020; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function spawnOrbitalBeam(pos) {
@@ -18566,15 +18551,14 @@ function buildOrbitalStrikeLauncher() {
     for (const r of [0, 1.05, -1.05]) gpRing(globe, ringM, 0.041, 0.0012, [6, 32], 0, 0, 0, Math.PI / 2, r);
     for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 6, 5), hot); const la = (i * 0.9 + 0.3) % 3 - 1.5, lo = i * 1.1; d.position.set(Math.cos(la) * Math.sin(lo) * 0.034, Math.sin(la) * 0.034, Math.cos(la) * Math.cos(lo) * 0.034); globe.add(d); } }
   globe.position.set(0, 0.160, -0.030);
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.022, -0.275); _hackFlash(flash, 0xff8a2a); g.add(flash);
-  let aim = 0, kick = 0, was = false, wing = 0, dishT = 0, drumA = 0, drumGoal = 0, locked = false;
+  gpDone(g, { muzzle: [0.022, -0.275], kick: 0.020, flash: _hackFlash(makeMuzzleFlash(), 0xff8a2a) });
+  let kick = 0, wing = 0, dishT = 0, drumA = 0, drumGoal = 0, locked = false;
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     if (assembling) { arms.forEach(x => x.a.visible = false); globe.visible = false; return; }
-    const fired = !!(g._flash && g._flash.visible); if (fired && !was) { kick = 1; drumGoal += Math.PI / 3; } was = fired;
+    const { t0, inspecting, reloading, shot, aim } = clock.read(dt);
+    if (shot) { kick = 1; drumGoal += Math.PI / 3; }
     kick *= Math.exp(-dt * 9);
-    aim += ((isADS ? 1 : 0) - aim) * Math.min(1, dt * 10);
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     const wingGoal = reloading ? 0 : aim > 0.4 ? 1 : 0;                                                    // folded at rest and on a reload, open when aiming
     wing += (wingGoal - wing) * Math.min(1, dt * 7); dishT += ((reloading ? 0 : aim > 0.4 ? 1 : 0) - dishT) * Math.min(1, dt * 8);
     wings.forEach(x => { x.w.rotation.z = -x.s * (Math.PI / 2) * (1 - gpEase(wing)) + Math.sin(now * 1.2 + x.s) * 0.012 * wing; });
@@ -18595,8 +18579,7 @@ function buildOrbitalStrikeLauncher() {
     body.position.z = 0.016 * kick;
   };
   g._calm = () => { kick = 0; locked = false; arms.forEach(x => x.a.visible = false); globe.visible = false; };
-  g._flash = flash; g._kickZ = 0.020; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildRedlineMinigun() {
@@ -19308,10 +19291,9 @@ function buildOutlawShorty() {
   gpRing(g, blued, 0.026, 0.0045, [8, 20], 0, -0.050, 0.032, 0, Math.PI / 2);
   gpBox(g, blued, 0.008, 0.024, 0.010, 0, -0.024, 0.030);              // lever to receiver
   gpBox(g, bright, 0.005, 0.014, 0.005, 0, -0.030, 0.020, 0.2);        // trigger inside it
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.022, -0.250); g.add(flash);
-  g._flash = flash; g._kickZ = 0.016; g._greebled = true; g._handDetailed = true;
+  gpDone(g, { muzzle: [0.022, -0.250], kick: 0.016 });
   g._spinPivot = new THREE.Vector3(0, -0.050, 0.032);                  // the loop
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 // ── 🔥 FFA Legend ───────────────────────────────────────────────────────────
@@ -20317,7 +20299,7 @@ function buildBreachProtocolAK() {
 
   // ── motion ──
   const REST = 0.35;
-  let open = REST, kick = 0, was = false, heat = 0, hold = 0, eqT = -1, eqSnap = false, eqLock = false, rSeat = false, rSlam = false, iSlam = false;
+  let open = REST, kick = 0, heat = 0, hold = 0, eqT = -1, eqSnap = false, eqLock = false, rSeat = false, rSlam = false, iSlam = false;
   const mag = () => g._parts && g._parts.magazine;
   const pose = o => {
     for (const q of plates) {
@@ -20338,19 +20320,18 @@ function buildBreachProtocolAK() {
   };
   pose(REST);
   g._calm = () => { reset(); eqT = 9; showFx(true); };
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     if (assembling) { eqT = -1; eqSnap = eqLock = false; showFx(false); sweep.visible = false; holo.visible = false; return; }
     if (eqT < 0) { eqT = 0; showFx(true); open = 0; pose(0); }
-    const fired = !!(g._flash && g._flash.visible);
-    if (fired && !was) kick = 1; was = fired;
+    const { t0, inspecting, reloading, fired, shot } = clock.read(dt);
+    if (shot) kick = 1;
     kick *= Math.exp(-dt * 14);
     hold = fired ? 0.2 : Math.max(0, hold - dt);
     heat = gpClamp(heat + (hold > 0 ? dt * 0.55 : -dt * 0.5));
     const pulse = 0.55 + 0.45 * Math.sin(now * (4 + 14 * heat) * 1.0);
     warn.color.setRGB(0.45 + 0.55 * pulse, 0.06 + 0.08 * pulse, 0.10 + 0.08 * pulse);
     rod.position.z = rodHome + 0.016 * kick;
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     const m = mag(), mh = m && (m._home || null);
     let target = null;                                                           // what the plates are told to do this frame (null = settle at rest)
     let shroudOut = 0;
@@ -20505,7 +20486,7 @@ function buildClockworkDragon() {
 
   // ── motion ──
   const REST_JAW = 0.32;
-  let jawA = REST_JAW, eye = 0.55, heat = 0, hold = 0, gSpin = 0, gSpeed = 0, eqT = -1, was = false, vib = 0, puffT = 0, flip1 = false, flip2 = false, flip3 = false;
+  let jawA = REST_JAW, eye = 0.55, heat = 0, hold = 0, gSpin = 0, gSpeed = 0, eqT = -1, vib = 0, puffT = 0, flip1 = false, flip2 = false, flip3 = false;
   const lift = [0, 0, 0];
   const apply = (fireAmt, now) => {
     jaw.rotation.x = -(jawA + Math.sin(now * 80) * 0.022 * fireAmt);
@@ -20518,15 +20499,14 @@ function buildClockworkDragon() {
   };
   apply(0, 0);
   g._calm = () => { jawA = REST_JAW; eye = 0.55; heat = 0; hold = 0; gSpeed = 0; lift[0] = lift[1] = lift[2] = 0; fire.visible = false; if (roar) roar.visible = false; puffs.forEach(p => { p.t = 9; p.m.visible = false; }); eqT = 9; apply(0, 0); };
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     if (assembling) { eqT = -1; flip1 = flip2 = false; jawA = 0.0; eye = 0; lift[0] = lift[1] = lift[2] = 0; fire.visible = false; if (roar) roar.visible = false; apply(0, now); return; }
     if (eqT < 0) eqT = 0;
-    const fired = !!(g._flash && g._flash.visible);
+    const { t0, inspecting, reloading, fired } = clock.read(dt);
     vib += ((fired ? 1 : 0) - vib) * Math.min(1, dt * 12);
     hold = fired ? 0.25 : Math.max(0, hold - dt);
     heat = gpClamp(heat + (hold > 0 ? dt * 0.6 : -dt * 0.4));
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     let jawGoal = REST_JAW, eyeGoal = 0.55 + 0.45 * heat, direct = false, spd = fired ? 1 : 0, fireK = 0, roarK = 0;
     const lg = [heat > 0.30 ? gpClamp((heat - 0.30) / 0.30) : 0, heat > 0.50 ? gpClamp((heat - 0.50) / 0.30) : 0, heat > 0.70 ? gpClamp((heat - 0.70) / 0.30) : 0].map(v => v * 0.8);
     if (eqT < 1.0) {                                                             // THE DRAGON AWAKENS
@@ -20816,12 +20796,11 @@ function buildFractureCrossbow() {
   const core = new THREE.Group(); core.position.set(0, 0.006, -0.122); g.add(core);
   const crystal = gpMesh(core, new THREE.OctahedronGeometry(0.011, 0), new THREE.MeshPhongMaterial({ color: 0xc08cff, emissive: 0x7a2cff, shininess: 200, specular: 0xffffff })); crystal.scale.set(0.8, 1.5, 0.8);
   const halo = gpBall(core, gpLight(0x9a52ff, 0.22), 0.020, 0, 0, 0, 12, 8);
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.262); g.add(flash);
-  g._flash = flash; g._kickZ = 0.006; g._greebled = true; g._handDetailed = true;
+  gpDone(g, { muzzle: [0.034, -0.262], kick: 0.006 });
   g._fractureCount = frags.length;
 
   // ── motion ──
-  let fireK = 0, was = false;
+  let fireK = 0;
   const place = (now, snap, spread, gap) => {
     for (const f of frags) {
       const k = 1 + gap + (f.limb ? spread : 0);
@@ -20831,17 +20810,16 @@ function buildFractureCrossbow() {
       f.g.rotation.set(Math.sin(now * 0.8 + f.ph) * 0.012 * live, Math.sin(now * 0.6 + f.ph * 1.7) * 0.012 * live, Math.sin(now * 0.7 + f.ph * 2.3) * 0.014 * live);
     }
   };
-  const calm = () => { fireK = 0; was = false; place(0, 0, 0, 0); core.scale.setScalar(1); };
+  const calm = () => { fireK = 0; place(0, 0, 0, 0); core.scale.setScalar(1); };
   g._calm = calm;
   place(0, 0, 0, 0);
+  const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
     if (assembling) return;
-    const fired = !!(g._flash && g._flash.visible);
-    if (fired && !was) fireK = 1; was = fired;
+    const { t0, inspecting, reloading, shot } = clock.read(dt);
+    if (shot) fireK = 1;
     fireK = Math.max(0, fireK - dt / 0.28);
     const snap = fireK > 0 ? Math.min(1, fireK * 2.2) : 0;                 // snapped together as the bolt leaves, then drifting apart again
-    const t0 = g._reloadStart && g._reloadDur ? (Date.now() - g._reloadStart) / g._reloadDur : -1;
-    const inspecting = !!g._inspectMode && t0 >= 0 && t0 < 1, reloading = !g._inspectMode && t0 >= 0 && t0 < 1;
     const spread = reloading ? 1.6 * Math.sin(Math.PI * t0) : 0;           // the limbs open outward and return
     const gap = inspecting ? 0.7 * Math.sin(Math.PI * Math.min(1, t0 * 1.15)) : 0;
     place(now, snap, spread, gap);
@@ -20849,7 +20827,7 @@ function buildFractureCrossbow() {
     const pulse = 1 + 0.10 * Math.sin(now * 3.2) + fireK * 0.7;
     core.scale.setScalar(pulse); halo.material.opacity = 0.20 + 0.10 * Math.sin(now * 3.2) + fireK * 0.35;
   };
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildBlueprintAK() {
@@ -21106,7 +21084,7 @@ function buildNeonAnarchy() {
   box(blkB, 0.005, 0.008, 0.006, 0, 0.007, 0.0255, skull, 0, 0, Math.PI / 4);                                       // nose
   const rings = [0.022, 0.032, 0.042].map((r, i) => { const t = gpRing(skull, addGlow(0xff2040, 0.6 - i * 0.12), r, 0.0013, [4, 12], 0, -0.012 - i * 0.010, 0, Math.PI / 2); return t; });
   gpMesh(skull, new THREE.CylinderGeometry(0.004, 0.030, 0.06, 6, 1, true), addGlow(0xff2040, 0.16), 0, -0.045);
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                // 100% low-poly: never rounded off
+  gpFlatFaces(g);                // 100% low-poly: never rounded off
   // ── Motion ──
   const S = { aim: 0, heat: 0, shot: 0, rp: 0, chase: 0, open: 0, swing: 0, kick: 0, glow: 1, flashK: 0, skull: 0, mode: 'ammo' };
   const dark = new THREE.Color(0x2a0412), hot = new THREE.Color(0xff2bb0), red = new THREE.Color(0xff1428), tmp = new THREE.Color();
@@ -21303,7 +21281,7 @@ function buildDiscoInferno() {
   for (let i = 0; i < 24; i++) { const c = gpMesh(g, new THREE.BoxGeometry(0.007, 0.007, 0.002), PAL[i % 6]); c.visible = false; confetti.push({ c, v: new THREE.Vector3(), life: 0 }); }
   const flash = gpBall(g, gpGlow(0xff2bb0), 0.038, 0, 0.014, -0.300, 6, 5); flash.visible = false;
   g._flash = flash; g._kickZ = 0.004; g._greebled = true; g._handDetailed = true;
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  gpFlatFaces(g);
   // ── Motion ──
   const S = { shot: 0, fireT: 0, sus: 0, spin: 0, rise: 0, lights: 1, floorK: 0, hop: 0, pulse: 0, ringA: 0, queued: 0 };
   const col = new THREE.Color();
@@ -21484,9 +21462,8 @@ function buildIronclad() {
   // ── The sight: the P90's own, so aiming is exactly where it was ──
   gpReflexSight(g, 0, 0.094, 0.052, 0.066);
   g._hasDefaultAimer = true;
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.006, -0.262); g.add(flash);
-  g._flash = flash; g._kickZ = 0.006; g._greebled = true; g._handDetailed = true;
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  gpDone(g, { muzzle: [0.006, -0.262], kick: 0.006 });
+  gpFlatFaces(g);
   // ── Motion ──
   const S = { shot: 0, rp: 0, open: 0, clamp: 0, boltK: 0, cassY: 0, cassZ: 0, cassOn: 1 };
   const lay = () => {
@@ -21522,7 +21499,7 @@ function buildIronclad() {
     lay();
   };
   reset();
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 // 🦑 SG-8 -> THE ABYSSAL SOVEREIGN. A shotgun made of the skull and bones of an ancient anglerfish. The barrel is a spine ending in a ring of SIX gaping, tooth-lined mouths; the body is a huge lopsided skull (a hollow
@@ -21654,7 +21631,7 @@ function buildAbyssalSovereign() {
   dorsal.position.set(0, 0.056, 0.100); dorsal.rotation.set(0, Math.PI / 2, 0); g.add(dorsal);
   const flash = gpBall(g, gpGlow(0x7ffff0), 0.030, 0, 0.020, -0.376, 6, 5); flash.visible = false;
   g._flash = flash; g._kickZ = 0.025; g._greebled = true; g._handDetailed = true;
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  gpFlatFaces(g);
   // ── Motion ──
   const S = { shot: 0, open: 0, threat: 0, lure: 0, eye: 0, look: 0, gape: 0, gulp: 0 };
   const tmp = new THREE.Vector3();
@@ -21836,8 +21813,7 @@ function buildWidowmaker() {
   gpPlate(g, blk, [[0.036,-0.028],[0.058,-0.048],[0.060,-0.096],[0.036,-0.104],[0.020,-0.056],[0.018,-0.032]], 0.028, 0);
   gpTrigger(g, dark, red, -0.032, -0.004, { r: 0.018, wire: 0.0032, h: 0.014, up: 0.008 });
   gpBox(g, blk, 0.024, 0.044, 0.030, 0, -0.026, -0.152);
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.272); g.add(flash);
-  g._flash = flash; g._kickZ = 0.006; g._greebled = true; g._handDetailed = true;
+  gpDone(g, { muzzle: [0.034, -0.272], kick: 0.006 });
   // The eight legs. Each is three segments on hinges: root (yaw + lift), j2, j3. Angles are for the right side; the left side mirrors them.
   const LEN = [0.075, 0.080, 0.072], LEN_BOW = [0.092, 0.094, 0.084], ATTACH = [-0.240, -0.214, -0.112, -0.062];     // (the front pair are longer and heavier: they are the bow's limbs)
   const legs = [];
@@ -21932,7 +21908,7 @@ function buildWidowmaker() {
       if (t >= 0.62) { bolt.visible = true; boltOut = false; }
     } else if (wasReloading) { wasReloading = false; crawler.visible = false; bolt.visible = true; boltOut = false; }
   };
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return g;
 }
 
 function buildGravitysEnd() {
@@ -22312,10 +22288,9 @@ function buildDonutRevolver() {
   gpGuard(g, M.steel, -0.024, 0.018, { r: 0.018, wire: 0.0034 });
   _donutOctPart(g, M.cream, 0.005, 0.014, 0.005, 0, -0.016, 0.018, 0.2);
   _donutOctPart(g, M.steel, 0.010, 0.014, 0.012, 0, 0.056, 0.076, -0.40);
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.021, -0.196); g.add(flash);
+  gpDone(g, { muzzle: [0.021, -0.196], kick: 0.022, held: [0.065, -0.1, -0.34] });
   _addDonutOrbit(g, 0.070, -0.040);
-  g._flash = flash; g._kickZ = 0.022; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.065, -0.1, -0.34); return g;
+  return g;
 }
 
 function buildDonutKatana() {
