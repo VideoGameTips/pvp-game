@@ -286,5 +286,5 @@
     interact, canInteract, pauseMenu, get paused() { return paused; }, get run() { return run; }, get progress() { return progress; },
     data: D };
   eachFrame('underworld pause', () => paused ? FRAME_OVER : null, 'equipment-sway-reset');
-  eachFrame('underworld', tick, 'obby');
+  eachFrame('underworld', tick, 'bot-speech');
 })();
