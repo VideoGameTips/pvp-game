@@ -8,11 +8,7 @@
   const BIGX = 560, BIGZ = 640;                          // where the map ends (it was 4000 x 4400: far too much country to find anybody in)
 
   // ── surfaces, drawn once, 4 m to a tile ──
-  const surface = (base, specks, seed, seam = 0, seamInk = 'rgba(0,0,0,.2)') => paintedTexture(256, 256, g => {
-    const r = seeded(seed); g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-    for (const [n, inks, big] of specks) paintSpecks(g, r, 256, n, inks, big);
-    if (seam) paintSeams(g, seam, seamInk);
-  }, 1);
+  const surface = speckledTile;
   const lit = tex => new THREE.MeshLambertMaterial({ map: tex });
   const flat = color => new THREE.MeshLambertMaterial({ color });
   let M = null;
@@ -23,7 +19,6 @@
     rock: lit(surface('#85817a', [[1800, ['rgba(30,30,30,.18)', 'rgba(255,255,255,.1)'], 5]], 31)),
     hill: lit(surface('#8fa65a', [[2400, ['rgba(60,80,25,.2)', 'rgba(190,200,110,.22)', 'rgba(120,140,60,.2)'], 3], [200, ['rgba(150,125,70,.28)'], 5]], 17)),
     leaf: flat(0x3f6f35), leaf2: flat(0x56853c), bark: flat(0x5a4330), hay: flat(0xd1b45a), road: flat(0x5b5e64), line: flat(0xe8e4d0),
-    track: Object.assign(lit(surface('#9a8c6d', [[1800, ['rgba(70,55,30,.2)', 'rgba(205,190,150,.2)'], 4], [120, ['rgba(110,104,92,.45)'], 6]], 23)), { vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
   });
   const group = () => MAP_GROUPS[ID];
   const decor = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.userData.themeDecor = true; m.userData.mapStatic = true; m.castShadow = true; group().add(m); return m; };
@@ -32,10 +27,7 @@
   const roadX = z => 30 * Math.sin(Math.PI * z / 110) + 260 * Math.sin(Math.PI * z / 1900) * softStep(260, 900, Math.abs(z));                                                   // (odd in z, so the road is its own twin)
   const WX = 448, WZ = 480, CELL = 4,          // the finely drawn middle (whole numbers of the far country's 16 m squares)
         NX = Math.round(2 * WX / CELL) + 1, NZ = Math.round(2 * WZ / CELL) + 1;
-  const hash = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = softStep(0, 1, x - i), v = softStep(0, 1, z - j);      // -1..1
-    return ((hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v) * 2 - 1; };
-  const fbm = (x, z) => noise(x, z) * 0.57 + noise(x * 2.13 + 31, z * 2.13 + 7) * 0.29 + noise(x * 4.4 + 5, z * 4.4 + 53) * 0.14;
+  const hash = landHash, noise = landNoise, fbm = landWaves;
   // the named mountains: [x, z, height, radius]. Each has its twin across the map
   const PEAKS = [[-138, 58, 66, 112], [142, 128, 56, 98], [128, -8, 46, 92], [-150, 185, 40, 80], [70, 70, 17, 48],
     [-330, 90, 95, 180], [300, 230, 85, 170], [40, 390, 90, 185], [-260, 330, 75, 150], [330, -60, 70, 150]];
@@ -53,7 +45,7 @@
     const sh = 1 + n2 * 0.07; return [c[0] * sh, c[1] * sh, c[2] * sh];
   };
   let landMat = null;
-  const landMaterial = () => landMat || (landMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: surface('#e6e6e6', [[2600, ['rgba(0,0,0,.14)', 'rgba(255,255,255,.35)', 'rgba(0,0,0,.08)'], 3], [220, ['rgba(0,0,0,.14)'], 6]], 17) }));
+  const landMaterial = () => landMat || (landMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: landTile() }));
   // one square of a height grid as a mesh
   function patch(grid, nx, nz, cell, ox, oz, i0, j0, i1, j1) {
     const w = i1 - i0 + 1, d = j1 - j0 + 1, pos = new Float32Array(w * d * 3), col = new Float32Array(w * d * 3), uv = new Float32Array(w * d * 2), idx = [];
@@ -233,31 +225,11 @@
     keep(route(node(-420, 385), node(420, 355)));                       // across behind the start yards
     for (const S of window.PVP_BASES?.mid || []) if (S.x !== undefined) keep(route(node(S.x, S.z)), [S.x, S.z, S.R + S.strip / 2]);   // and one up to every outpost
     for (const [list, R] of [[sites.village, 20], [sites.farm, 22], [sites.lookout, 9]]) for (const [x, z] of list) keep(route(node(x, z)), [x, z, R]);
-    // round off the corners, space the points evenly, and lay each one's twin
-    const smooth = pts => { for (let n = 0; n < 3; n++) { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; out.push([ax * .75 + bx * .25, az * .75 + bz * .25], [ax * .25 + bx * .75, az * .25 + bz * .75]); } out.push(pts[pts.length - 1]); pts = out; } return pts; };
-    const even = pts => { const out = [pts[0]]; for (const q of pts) { const l = out[out.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 2.5) out.push(q); } return out; };
+    // lay each one's twin
     branches = [];
-    for (const path of paths) { if (path.length < 3) continue; const line = even(smooth(path)); branches.push(line, line.map(([x, z]) => [-x, -z])); }
+    for (const path of paths) { if (path.length < 3) continue; const line = softLine(path); branches.push(line, line.map(([x, z]) => [-x, -z])); }
     roadHash.clear();
     for (const line of branches) for (const q of line) { const key = Math.floor(q[0] / HCELL) + ',' + Math.floor(q[1] / HCELL); (roadHash.get(key) || roadHash.set(key, []).get(key)).push(q); }
-  }
-  function layBranches(ground, width) {                                // tracks of trodden earth: their edges run out into the grass, so bends and crossings show no seams
-    const pos = [], col = [], uv = [], up = [], idx = [], ACROSS = [[-.62, 0], [-.36, 1], [.36, 1], [.62, 0]];
-    for (const line of branches) {
-      const base = pos.length / 3;
-      line.forEach(([x, z], i) => {
-        const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l, end = Math.min(1, i / 2, (line.length - 1 - i) / 2);
-        for (const [s, there] of ACROSS) {
-          const px = x + nx * s * width, pz = z + nz * s * width, slope = new THREE.Vector3(ground(px - 2, pz) - ground(px + 2, pz), 4, ground(px, pz - 2) - ground(px, pz + 2)).normalize();
-          pos.push(px, ground(px, pz) + .17, pz); col.push(1, 1, 1, there * end * softStep(3, 6, Math.abs(px - roadX(pz)))); uv.push(px / 6, pz / 6); up.push(slope.x, slope.y, slope.z);
-        }
-      });
-      for (let i = 0; i < line.length - 1; i++) if (offField(...line[i]) > 1 && offField(...line[i + 1]) > 1) for (let k = 0; k < 3; k++) { const a = base + i * 4 + k; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
-    }
-    const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
-    for (const [name, list, size] of [['position', pos, 3], ['color', col, 4], ['uv', uv, 2], ['normal', up, 3]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-    const mesh = new THREE.Mesh(geo, mats().track); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
-    cutMesh(mesh, 240);
   }
   // strips laid on the land along the road: all the pieces of one colour in one mesh
   function ribbon(ground, spans, width, lift, step, color) {
@@ -274,84 +246,7 @@
   // stands and how big it is. The nearer, the finer the model; the far ones are a cheap stand-in ──
   const TREES = [];                                                                                         // [x, y, z, size, kind]; the wooded clumps in the middle add theirs while the map is laid out
   const ROCKS = [];                                                                                         // [x, y, z, [half width, half height, half depth], kind, turn]
-  // Something that is asked before every picture what should be in it. (three.js asks its LOD objects that, ahead of everything after them in the group.)
-  const beforePicture = look => { const o = new THREE.LOD(); o.update = look; o.userData.themeDecor = o.userData.mover = true; group().add(o); };
-  // list; tiers, finest first: { reach(t): how far out, kinds: [[geometry, material] ...] for each kind, receive }; near: where the last tier ends and the
-  // stand-ins begin; far: [which kinds, geometry, material, is it worth drawing far off]. Of the tiers only what the camera looks towards is drawn.
-  function field(list, { near, cap, tiers, far, place }) {
-    const cells = new Map(), CELL_M = 64, eye = { value: new THREE.Vector3(1e9, near, 1e9) };               // (eye: where the tiers are centred, and how far out they reach)
-    const spot = t => t.matrix || (t.matrix = place(new THREE.Object3D(), t).clone());
-    for (const t of list) { const c = Math.floor(t[0] / CELL_M) + ',' + Math.floor(t[2] / CELL_M); (cells.get(c) || cells.set(c, []).get(c)).push(t); }
-    // the far ones, in squares. The graphics card drops any that stand inside the circle of the tiers
-    for (const [kinds, geo, mat, worth] of far) {
-      mat.onBeforeCompile = sh => { sh.uniforms.uEye = eye; sh.vertexShader = 'uniform vec3 uEye;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\n  if (distance(instanceMatrix[3].xz, uEye.xz) < uEye.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n#endif'); };
-      const squares = new Map();
-      for (const t of list) if (kinds.includes(t[4]) && (!worth || worth(t))) { const q = Math.floor(t[0] / 768) + ',' + Math.floor(t[2] / 768); (squares.get(q) || squares.set(q, []).get(q)).push(t); }
-      for (const spots of squares.values()) crowd(geo.clone(), mat, spots.map(spot));
-    }
-    let ax = 1e9, az = 1e9, ux = 0, uz = 0, wide = 0;                                                        // where the camera was and looked when the tiers were last filled
-    const ahead = new THREE.Vector3(), pools = tiers.map(tier => tier.kinds.map(parts => ({ n: 0, meshes: null, parts })));
-    beforePicture(cam => {
-      const cx = cam.position.x, cz = cam.position.z; cam.getWorldDirection(ahead);
-      const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1);
-      const half = flat < 0.75 ? Math.PI : Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) + 0.3;      // (looking well up or down: all round)
-      if (Math.hypot(cx - ax, cz - az) < 6 && fx * ux + fz * uz > 0.985 && Math.abs(half - wide) < 0.06) return;
-      ax = cx; az = cz; ux = fx; uz = fz; wide = half; eye.value.set(cx, near, cz);
-      for (const kinds of pools) for (const pool of kinds) pool.n = 0;
-      const reach = Math.ceil(near / CELL_M), ci = Math.floor(cx / CELL_M), cj = Math.floor(cz / CELL_M), edge = Math.cos(Math.min(Math.PI, half));
-      for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) for (const t of cells.get(i + ',' + j) || []) {
-        const dx = t[0] - cx, dz = t[2] - cz, d = Math.hypot(dx, dz);
-        if (d >= near || (d > 24 && dx * fx + dz * fz < d * edge - 5)) continue;                              // (what is close stays: its shadow may fall in front of you)
-        const k = tiers.findIndex(tier => d < tier.reach(t)), pool = pools[k]?.[t[4]];
-        if (!pool || pool.n >= cap) continue;
-        for (const mesh of pool.meshes) mesh.setMatrixAt(pool.n, spot(t));
-        pool.n++;
-      }
-      for (const kinds of pools) for (const { n, meshes } of kinds) for (const mesh of meshes) { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; }
-    });
-    tiers.forEach((tier, k) => { for (const pool of pools[k]) pool.meshes = pool.parts.map(([geo, mat]) => {
-      const m = new THREE.InstancedMesh(geo, mat, cap); m.visible = m.frustumCulled = false; m.receiveShadow = !!tier.receive; m.userData.themeDecor = m.userData.mover = true;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group().add(m); return m;
-    }); });
-  }
-  // many of one shape that stay where they are
-  function crowd(geo, mat, matrices, into = group()) {
-    const mesh = new THREE.InstancedMesh(geo, mat, matrices.length);
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.computeBoundingSphere(); mesh.userData.themeDecor = true; into.add(mesh);
-    return mesh;
-  }
-  // The sun's shadows fall in the middle of the map only (applyMapLighting), and whatever stands still there throws the same one all the time: one
-  // plain shape throws it for many things (onlyShadow)
-  const inTheSun = (x, z) => Math.hypot(x, z) < 280;
-  function plant() {
-    const P = window.PVP_TREE, M = P.materials(), KINDS = ['pine', 'spruce', 'oak'], standIns = [[[0, 1], 'pine', M.farPine], [[2], 'oak', M.farOak]];
-    // (a paint that is used with shadows and without, or for a crowd and for a single thing, is set up anew for each of them in every picture: so each has its own)
-    const trees = light => KINDS.map(kind => { const model = P.make(kind, 1, light), own = m => light ? light[m] ||= M[m].clone() : M[m]; return [[model.wood, own('bark')], [model.leaves, own(model.leaf)]]; });
-    const placeTree = (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; };
-    field(TREES, { near: 240, cap: 420, place: placeTree,
-      tiers: [{ reach: () => 48, kinds: trees(null), receive: true }, { reach: () => 240, kinds: trees({}) }],
-      far: standIns.map(([kinds, kind, mat]) => [kinds, P.far(kind), mat]) });
-    // the shadow of a tree is that of its stand-in: a blot on the grass either way, for a hundredth of the work
-    for (const [kinds, kind, mat] of standIns) {
-      const spots = TREES.filter(t => kinds.includes(t[4]) && inTheSun(t[0], t[2])).map(t => t.matrix || (t.matrix = placeTree(new THREE.Object3D(), t).clone()));
-      if (spots.length) onlyShadow(crowd(P.far(kind), new THREE.MeshLambertMaterial({ map: mat.map, alphaTest: mat.alphaTest }), spots));
-    }
-    const R = window.PVP_ROCK, stone = R.material(), rocks = (...details) => details.flatMap(detail => R.KINDS.map((kind, i) => [[R.make(kind, i + 1, detail), stone]]));
-    const placeRock = (o, [x, y, z, k, , turn]) => { o.position.set(x, y, z); o.scale.set(k[0], k[1], k[2]); o.rotation.set(0, turn, 0); o.updateMatrix(); return o.matrix; };
-    // most of them are knee-high: those are plainer and are left out sooner (a pebble 80 m away is a dot)
-    const few = R.KINDS.length;
-    for (const t of ROCKS) if (t[3][0] < 0.6) t[4] += few;
-    field(ROCKS, { near: 200, cap: 600,
-      tiers: [{ reach: t => 10 + t[3][0] * 28, kinds: rocks(6, 3), receive: true }, { reach: t => 60 + t[3][0] * 130, kinds: rocks(2, 1), receive: true }],
-      far: R.KINDS.map((kind, i) => [[i], R.make(kind, i + 1, 1), stone.clone(), t => t[3][0] > 1.1]),       // (pebbles are not worth drawing from far off)
-      place: placeRock,
-    });
-    for (let i = 0; i < few * 2; i++) {                                                                    // (a little smaller than the stone, so that it does not darken the stone)
-      const spots = ROCKS.filter(t => t[4] === i && t[3][0] > 0.3 && inTheSun(t[0], t[2])).map(t => placeRock(new THREE.Object3D(), t).clone());
-      if (spots.length) onlyShadow(crowd(R.make(R.KINDS[i % few], i % few + 1, i < few ? 1 : 0).scale(0.94, 0.94, 0.94), new THREE.MeshLambertMaterial(), spots));
-    }
-  }
+  const crowd = (geo, mat, matrices, into = group()) => crowdOf(into, geo, mat, matrices);
   // Where rocks lie in real country: they break off a cliff, roll, and stop at the foot of it. So: piles there, the odd half-sunk
   // boulder in a meadow, and nothing stuck on the cliff itself
   const steepness = (ground, x, z) => Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6;
@@ -460,6 +355,14 @@
     const whole = [...paints.values()].map(parts => joinPainted(parts, home));
     cabin.clear(); for (const mesh of whole) { mesh.userData.themeDecor = mesh.castShadow = mesh.receiveShadow = true; cabin.add(mesh); }
   }
+  // what stands up out of the ground (public/grass-prop.js): grass in the meadows, hay where it is dry, flowers in patches; nothing on a road, a cliff, the
+  // floor of a forest or the airfield. (The colours of the ground go by the same waves: colourAt.)
+  function whatGrows(x, z) {
+    const ground = MAP_TERRAIN[ID], y = ground(x, z), n = fbm(x / 27, z / 27);
+    if (y + n * 16 > 12 || Math.abs(x - roadX(z)) < 5.5 || offField(x, z) < 3 || steepness(ground, x, z) > .4 || onBranch(x, z, 3.6)) return null;
+    const { meadow, dry, daisies, poppies } = PVP_GRASS.KINDS, bloom = noise(x / 17 + 40, z / 17), thick = .95 + .5 * noise(x / 9, z / 9);
+    return n + fbm(x / 210, z / 210) > .22 ? [dry, thick, .42] : bloom > .4 ? [bloom > .66 ? poppies : daisies, thick, .38] : [meadow, thick, .33];
+  }
   let midLand = null, farLand = null;
   const DRESS = [];                                                                                      // props waiting for the finished land
   function* grow() {                                                                                       // the last step of building it: the far country, and everything that stands on the finished land
@@ -478,7 +381,7 @@
     ribbon(ground, [[-BIGZ + 1, BIGZ - 1]], 8, 0.14, 3, 0x55585e);
     for (let z = -BIGZ + 12; z < BIGZ - 8; z += 14) dashes.push([z, z + 6]);
     ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
-    layBranches(ground, 5.5);
+    layTracks(group(), branches, ground, 5.5, { there: (x, z) => softStep(3, 6, Math.abs(x - roadX(z))), open: (x, z) => offField(x, z) > 1 });      // (none over the tar of the road, none on the airfield)
     drawAirfield();
     farWoods(ground); yield .6;
     strewRocks(ground); yield .65;
@@ -493,7 +396,8 @@
       yield .78;
     }
     yield* bake(); yield .9;
-    plant();
+    yield* plantProps(group(), TREES, ROCKS, .9);
+    PVP_GRASS.grow(group(), MAP_TERRAIN[ID], whatGrows);
     window.PVP_BASES?.lazy(group(), MAP_COLLIDERS[ID], HX + 30, HZ + 30);
   }
 

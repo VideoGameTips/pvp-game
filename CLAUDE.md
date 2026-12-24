@@ -179,7 +179,7 @@ file it stands in, all of them share the same names).
 | `touch.js` | the phone's stick and buttons, and where they are |
 
 Beside them in `public/`, the parts with a file of their own: `mode-rules.js`, `party-modes.js` and `mode-*.js` (what each way to play does), `airdrop.js` (the crates of King of the Hill), `bot-*.js` and
-`nightmare-ai.js` (bots), `core-maps.js`, `v5-maps.js` and the other `*-map*.js` (maps), `map-kit.js`, `theme-kit.js`, `decor-kit.js` (what maps are built with), `looks-*.js`,
+`nightmare-ai.js` (bots), `core-maps.js`, `v5-maps.js` and the other `*-map*.js` (maps), `map-kit.js`, `theme-kit.js`, `decor-kit.js`, `tree-prop.js`, `rock-prop.js`, `grass-prop.js` (what maps are built with), `looks-*.js`,
 `reloads.js`, `finishers.js` (skins, reloads, finishers), `sound*.js`, `shop*.js`, `lobby-*.js`, `i18n*.js`, `specks.js` (sparks, dust, splats), `frame.js` (the main loop).
 
 
