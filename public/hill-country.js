@@ -51,29 +51,14 @@
     return u + v <= 1 ? H[a] + (H[b] - H[a]) * u + (H[c] - H[a]) * v : H[d] + (H[c] - H[d]) * (1 - u) + (H[b] - H[d]) * (1 - v);
   }
 
-  function drawLand(group) {
-    const pos = new Float32Array(NX * NZ * 3), col = new Float32Array(NX * NZ * 3), idx = [], shade = seeded(5), c = new THREE.Color(), d = new THREE.Color();
-    const bands = [[0, 0x6d8c46], [5, 0x7f9a4c], [10, 0x9a9a55], [16, 0x93855e], [26, 0x9b9488]];
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const k = j * NX + i, y = H[k];
-      pos.set([i * CELL - HX, y + .012, j * CELL - HZ], k * 3);
-      let b = 0; while (b < bands.length - 2 && y > bands[b + 1][0]) b++;
-      c.setHex(bands[b][1]).lerp(d.setHex(bands[b + 1][1]), Math.max(0, Math.min(1, (y - bands[b][0]) / (bands[b + 1][0] - bands[b][0]))));
-      c.multiplyScalar(.93 + shade() * .14);
-      col.set([c.r, c.g, c.b], k * 3);
-    }
-    for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, e = a + NX; idx.push(a, e, b, b, e, e + 1); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
-  }
+  const drawLand = group => terrainMesh(group, { X: HX, Z: HZ, cell: CELL, height, bright: .93, uneven: .14, bands: [[0, 0x6d8c46], [5, 0x7f9a4c], [10, 0x9a9a55], [16, 0x93855e], [26, 0x9b9488]] });
 
   sheetMap(ID, {
     name: 'Hill Country', big: true, spawn: 12, sky: 0x8fbdea, zen: 0x4a82cc, music: 'forge', wall: 1200,
     outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [300, 1500], fx: [], snd: { wind: .14 },
     desc: 'Hill Country: a second Vastlands of low hills scattered at random. Jeeps, tanks and bikes, two helicopters, no planes. King of the Hill only.',
     light: () => { mapAmbient.intensity = .58; mapSkyFill.intensity = .62; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
-    skin: g => { for (const o of g.children) if (o.isMesh && !o.userData.themeDecor && !o.isInstancedMesh) o.visible = false; },
+    skin: onlyScenery,
     draw: function* (K) {
       yield* shapeLand();
       const group = MAP_GROUPS[ID], p = seeded(77);
@@ -81,9 +66,7 @@
       MAP_TERRAIN[ID] = (x, z) => height(x, z);
       // something solid standing on the ground: from just under the lowest ground it covers to `up` above the highest
       const solid = (kind, x, z, w, d, up, turn = 0) => {
-        const hs = [height(x, z), height(x - w / 2, z - d / 2), height(x + w / 2, z - d / 2), height(x - w / 2, z + d / 2), height(x + w / 2, z + d / 2)];
-        const base = Math.min(...hs) - .3, top = Math.max(...hs) + up;
-        K.one(x, z, w, d, top, base, turn);
+        const { base, top } = onLand(K, height, x, z, w, d, up, turn);
         if (kind) L[kind].push([x, (top + base) / 2, z, w, top - base, d, turn]);
         return top;
       };

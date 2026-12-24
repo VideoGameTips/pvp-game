@@ -1294,6 +1294,7 @@
     "😂 Tennis Racket reflects bullets. We don't know how.": '😂 网球拍能把子弹打回去，我们也不知道为什么。',
     // ── p02 ──
     'Building the map…': '正在搭地图…',
+    'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
   };
 
   // ── engine ───────────────────────────────────────────────────────────────

@@ -4169,7 +4169,9 @@ function _gbBuild(id, S) {
   }
 }
 
-Object.assign(CONCEPT_ENTRY_OFFSETS, {
+const CONCEPT_ENTRY_WIDTH = 3.6, CONCEPT_ENTRY_HEIGHT = 3.2;
+// The way out of a spawn. X coordinates at the positive-Z end; mirror them unless the cover calls for different exits.
+const CONCEPT_ENTRY_OFFSETS = {
   split_plaza: [-4],
   warehouse_box: [1],
   shift_maze: [-1.75],
@@ -4177,17 +4179,63 @@ Object.assign(CONCEPT_ENTRY_OFFSETS, {
   multi_level_yard: [-3.2, 3.2],
   three_lanes: [-2.55, 2.55],
   fortress_keep: [-3.2, 3.2],
-  iron_harbor: [3.75],
-  fracture_canyon: [-9],
-  megaforge: [9],
-});
+};
 
-Object.assign(CONCEPT_ENEMY_ENTRY_OFFSETS, {
-  iron_harbor: [3.75],
-  dead_city: [-7.25],
-  fracture_canyon: [12],
-  megaforge: [.25],
-});
+function buildWhiteConcept(name, w, d, cut, layout, screenInset, options = {}) {
+  setMapBounds(name, w, d);
+  const group = MAP_GROUPS[name], hx = w / 2, hz = d / 2;
+  const outline = cut ? [[-hx+cut,-hz],[hx-cut,-hz],[hx,-hz+cut],[hx,hz-cut],[hx-cut,hz],[-hx+cut,hz],[-hx,hz-cut],[-hx,-hz+cut]]
+    : [[-hx,-hz],[hx,-hz],[hx,hz],[-hx,hz]];
+  const shape = new THREE.Shape(outline.map(([x,z]) => new THREE.Vector2(x,-z)));
+  const geo = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i=0;i<pos.count;i++) uv.setXY(i,pos.getX(i)/4,pos.getZ(i)/4);
+  const floor = new THREE.Mesh(geo, CONCEPT_WHITE); floor.receiveShadow = true; group.add(floor);
+  MAP_VOID[name] = { halfX:hx, halfZ:hz, killY:-9, far:12,
+    inside:(x,z)=>Math.abs(x)<=hx && Math.abs(z)<=hz && Math.abs(x)+Math.abs(z)<=hx+hz-cut+1e-6 };
+  const box = (x,z,width,depth,top,bottom=0,angle=0,surface=null) =>
+    addMapBox(name,x,(top+bottom)/2,z,width,top-bottom,depth,0xffffff,angle,1,surface);
+  for (let i=0;i<outline.length;i++) {
+    const [x,z]=outline[i], [u,v]=outline[(i+1)%outline.length];
+    box((x+u)/2,(z+v)/2,Math.hypot(u-x,v-z)+.75,1.2,10,0,Math.atan2(z-v,u-x));
+  }
+  const spawnX=Math.floor(w*.17), spawnZ=hz-2.15;
+  MAP_SPAWNS[name]={ ally:{x0:-spawnX,x1:spawnX,z0:spawnZ-.55,z1:spawnZ+.55},
+    enemy:{x0:-spawnX,x1:spawnX,z0:-spawnZ-.55,z1:-spawnZ+.55} };
+  const screenZ = hz-screenInset, screenHalf = spawnX+1.4;
+  const entries = group._spawnEntries = [];
+  const entryWall = (x,z,width,depth,top) => {
+    const offsets = CONCEPT_ENTRY_OFFSETS[name] || [0];
+    const centers = z>0 ? offsets : offsets.map(a=>-a).sort((a,b)=>a-b);
+    const headroom = Math.min(CONCEPT_ENTRY_HEIGHT,top-.4);
+    let start = x-width/2;
+    for (const c of centers) {
+      const end = c-CONCEPT_ENTRY_WIDTH/2;
+      box((start+end)/2,z,end-start,depth,headroom);
+      start = c+CONCEPT_ENTRY_WIDTH/2;
+    }
+    const end = x+width/2;
+    box((start+end)/2,z,end-start,depth,headroom);
+    box(x,z,width,depth,top,headroom);
+    entries.push({z,depth,centers,headroom});
+  };
+  const layoutBox = (x,z,width,depth,top,bottom=0,surface=null) => {
+    // Some blueprints already have a full-width wall here. Cut that wall instead
+    // of adding a separate screen in front of it.
+    if (options.spawnScreens!==false && !bottom && depth<=2.16 && top>=3 &&
+        Math.abs(Math.abs(z)-screenZ)<=2.2 && width/2-Math.abs(x)>=screenHalf) {
+      entryWall(x,z,width,depth,top);
+    } else box(x,z,width,depth,top,bottom,0,surface);
+  };
+
+  layout({box:layoutBox,ramp:(...at)=>gridRamp(name,...at)});
+  for (const side of options.spawnScreens===false ? [] : [-1,1]) {
+    if (!entries.some(e=>Math.sign(e.z)===side)) entryWall(0,side*screenZ,2*screenHalf,1.2,5.8);
+  }
+  _gridDress(name,CONCEPT_WHITE);
+  for(const mesh of group.children) if(mesh!==floor && mesh.visible) mesh.castShadow=mesh.receiveShadow=true;
+  Object.assign(group, CONCEPT_LOOK);
+}
 
 // The concept sheets use inclusive X/Z rectangles. Their long X axis is game Z so both
 // teams can use the existing opposite-end spawn system. A raised tile is a thin
@@ -4476,7 +4524,50 @@ for (const id of DUEL_MAP_IDS) {
   _ap(id, { fog: [90, 560], zen: L.zen, fx: ['motes_' + id], gusty: 0.1, snd: {} });
 }
 
-OLD_MAPS.iron_harbor = () => buildBlueprintMap('iron_harbor', 120, 80, {
+// 🧱 The six 10v10 maps, V2 BLUEPRINTS. Written in the sheet's own coordinates: X east, Z south, Y up, one unit one metre, a cuboid [x1..x2, y1..y2, z1..z2] fills every cell in it, and layer y
+// spans (y-1) to y metres above the ground (layer 1 sits on the floor). Buildings are hollow shells (walls, a roof, openings cut for doors and windows); nothing is filled solid.
+// Differences from the sheet, all so that the engine can play it: the engine's ground is one plane at 0, so the LOWEST walkable level of a map is 0 (on Fracture Canyon that is the cliff top and
+// the bridges are ground, on Titan Carrier it is the hangar floor with the flight deck 12 m above it); a ramp can only start on that ground; building floors are flush with the street (no 1 m
+// plinth, which bots cannot step onto); upper floors are reached by a real ramp, and the floors above 14 m that the sheet adds (tower tops, keep roof) are left out.
+const _sbRects = (rect, holes) => {                         // rect [a1,a2,b1,b2] (inclusive) minus holes -> the pieces left
+  let out = [rect];
+  for (const h of holes) {
+    const next = [];
+    for (const r of out) {
+      const a1 = Math.max(r[0], h[0]), a2 = Math.min(r[1], h[1]), b1 = Math.max(r[2], h[2]), b2 = Math.min(r[3], h[3]);
+      if (a1 > a2 || b1 > b2) { next.push(r); continue; }
+      if (r[0] < a1) next.push([r[0], a1 - 1, r[2], r[3]]);
+      if (a2 < r[1]) next.push([a2 + 1, r[1], r[2], r[3]]);
+      if (r[2] < b1) next.push([a1, a2, r[2], b1 - 1]);
+      if (b2 < r[3]) next.push([a1, a2, b2 + 1, r[3]]);
+    }
+    out = next;
+  }
+  return out;
+};
+function buildOldSheet(name, W, D, o, layout) {
+  buildBlueprintMap(name, W, D, o, ({ rects, ramp }) => {
+    const group = MAP_GROUPS[name], hx = W / 2, hz = D / 2, gx = x => x - hx, gz = z => z - hz;             // sheet X -> game x, sheet Z -> game z
+    // the primitives the layouts are written with
+    const C = (x1, x2, y1, y2, z1, z2) => addMapBox(name, gx((x1 + x2 + 1) / 2), (y1 - 1 + y2) / 2, gz((z1 + z2 + 1) / 2), x2 - x1 + 1, y2 - y1 + 1, z2 - z1 + 1, 0xffffff);
+    const vis = (x1, x2, y0, y1, z1, z2, color = 0xffffff) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1 + 1, y1 - y0, z2 - z1 + 1), new THREE.MeshLambertMaterial({ color })); m.position.set(gx((x1 + x2 + 1) / 2), (y0 + y1) / 2, gz((z1 + z2 + 1) / 2)); group.add(m); return m; };   // looks, no collision
+    const plane = (x1, x2, z1, z2, y, color, opacity = 1) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1 + 1, z2 - z1 + 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity })); m.position.set(gx((x1 + x2 + 1) / 2), y, gz((z1 + z2 + 1) / 2)); group.add(m); return m; };
+    const wallXY = (x1, x2, y1, y2, z1, z2, holes = []) => { for (const r of _sbRects([x1, x2, y1, y2], holes)) C(r[0], r[1], r[2], r[3], z1, z2); };   // a wall running along X: holes are [x1,x2,y1,y2]
+    const wallZY = (x1, x2, y1, y2, z1, z2, holes = []) => { for (const r of _sbRects([z1, z2, y1, y2], holes)) C(x1, x2, r[2], r[3], r[0], r[1]); };   // a wall running along Z: holes are [z1,z2,y1,y2]
+    const slab = (x1, x2, y, z1, z2, holes = []) => { for (const r of _sbRects([x1, x2, z1, z2], holes)) C(r[0], r[1], y, y, r[2], r[3]); };           // a floor or roof: holes are [x1,x2,z1,z2]
+    // a hollow building: four walls of thickness 1, layers y1..y2; openings [side, a, b, ya, yb] (side N S E W; a..b along that wall; ya..yb in layers)
+    const shell = (x1, x2, z1, z2, y1, y2, openings = []) => {
+      const hs = side => openings.filter(p => p[0] === side).map(p => [p[1], p[2], p[3], p[4]]);
+      wallXY(x1, x2, y1, y2, z1, z1, hs('N')); wallXY(x1, x2, y1, y2, z2, z2, hs('S'));
+      if (z2 - z1 > 1) { wallZY(x1, x1, y1, y2, z1 + 1, z2 - 1, hs('W')); wallZY(x2, x2, y1, y2, z1 + 1, z2 - 1, hs('E')); }
+    };
+    const door = (side, a, b, h = 4) => [side, a, b, 1, h];
+    layout({ C, vis, plane, wallXY, wallZY, slab, shell, door, ramp, rects, W, D });
+    // a wall round the whole map (the void maps keep their drop, the wall only stops the world ending at the sheet's edge)
+    if (o.border) { const T = 1.2, H = 12; for (const [x, z, w, d] of [[0, -hz - T / 2, W + 2 * T, T], [0, hz + T / 2, W + 2 * T, T], [-hx - T / 2, 0, T, D], [hx + T / 2, 0, T, D]]) addMapBox(name, x, H / 2 - 1, z, w, H + 1, d, 0xffffff); }
+  });
+}
+OLD_MAPS.iron_harbor = () => buildOldSheet('iron_harbor', 120, 80, {
   rects: [[0, 51, 0, 79], [68, 119, 0, 79], [52, 67, 18, 23], [52, 67, 37, 42], [52, 67, 56, 61]],     // both banks, and the three bridges across the channel (x 52..67)
   killY: -12, border: true, spawnA: [23, 4, 7, 2], spawnB: [96, 76, 7, 2],
 }, ({ C, plane, slab, shell, door, ramp }) => {
@@ -4496,7 +4587,7 @@ OLD_MAPS.iron_harbor = () => buildBlueprintMap('iron_harbor', 120, 80, {
   C(10, 35, 1, 3, 7, 9); C(84, 109, 1, 3, 70, 72);                                // the spawn shields
 });
 
-OLD_MAPS.siegebreaker = () => buildBlueprintMap('siegebreaker', 112, 88, {
+OLD_MAPS.siegebreaker = () => buildOldSheet('siegebreaker', 112, 88, {
   border: true, spawnA: [55, 4, 8, 2], spawnB: [55, 83, 8, 2],
 }, ({ C, shell, slab, wallXY, wallZY, door, ramp }) => {
   wallXY(25, 86, 1, 10, 12, 15, [[52, 59, 1, 6]]); wallXY(25, 86, 1, 10, 72, 75, [[52, 59, 1, 6]]);      // north and south walls (gates x 52..59)
@@ -4524,7 +4615,7 @@ OLD_MAPS.siegebreaker = () => buildBlueprintMap('siegebreaker', 112, 88, {
   C(31, 35, 1, 3, 39, 43); C(77, 81, 1, 3, 44, 48);                               // supply crates
 });
 
-OLD_MAPS.dead_city = () => buildBlueprintMap('dead_city', 128, 96, {
+OLD_MAPS.dead_city = () => buildOldSheet('dead_city', 128, 96, {
   border: true, spawnA: [16, 3, 10, 2], spawnB: [111, 92, 10, 2],
 }, ({ C, shell, slab, door, ramp }) => {
   // [x1, x2, z1, z2, wall top, second-floor height, roof layer]
@@ -4554,7 +4645,7 @@ OLD_MAPS.dead_city = () => buildBlueprintMap('dead_city', 128, 96, {
 
 // The cliff tops are the engine's ground (0). The canyon between them has NO floor: the only ground there is the three bridges, and the kill plane is 31 m below the cliff tops.
 // The sheet's lower ledges and the stairs cut down to them are left out (a ledge nobody could climb back from is a trap).
-OLD_MAPS.fracture_canyon = () => buildBlueprintMap('fracture_canyon', 128, 88, {
+OLD_MAPS.fracture_canyon = () => buildOldSheet('fracture_canyon', 128, 88, {
   rects: [[0, 43, 0, 87], [84, 127, 0, 87], [44, 83, 13, 19], [44, 83, 39, 47], [44, 83, 68, 74]],
   killY: -31, border: true, spawnA: [13, 43, 7, 7], spawnB: [115, 43, 6, 7],
 }, ({ C, vis, wallXY }) => {
@@ -4570,7 +4661,7 @@ OLD_MAPS.fracture_canyon = () => buildBlueprintMap('fracture_canyon', 128, 88, {
 });
 
 // The pit has no floor: it is a drop onto lava, which kills at -5.
-OLD_MAPS.megaforge = () => buildBlueprintMap('megaforge', 112, 96, {
+OLD_MAPS.megaforge = () => buildOldSheet('megaforge', 112, 96, {
   rects: [[0, 44, 0, 95], [67, 111, 0, 95], [45, 66, 0, 39], [45, 66, 56, 95]],
   killY: -5, border: true, spawnA: [55, 2.5, 6, 1.5], spawnB: [55, 93.5, 6, 1.5],
 }, ({ C, plane, wallXY, wallZY, slab, shell, door, ramp }) => {
@@ -4600,7 +4691,7 @@ OLD_MAPS.megaforge = () => buildBlueprintMap('megaforge', 112, 96, {
 
 // Nothing outside the hull is floor: step off it and you fall. The engine's ground is the hangar floor; the flight deck is 12 m above it, reached by the two stairwell ramps. Both teams start in
 // their own hangar (the sheet puts them on the deck, but the engine spawns everyone at ground level).
-OLD_MAPS.titan_carrier = () => buildBlueprintMap('titan_carrier', 144, 80, {
+OLD_MAPS.titan_carrier = () => buildOldSheet('titan_carrier', 144, 80, {
   rects: [[12, 131, 12, 67], [35, 108, 4, 11], [35, 108, 68, 75]], killY: -16, spawnA: [29, 39, 6, 6], spawnB: [114, 39, 6, 6],
 }, ({ C, vis, plane, wallXY, wallZY, slab, shell, door, ramp }) => {
   plane(-30, 173, -30, 110, -7, 0x5b8fc4, 0.8);                                   // the sea
@@ -7036,11 +7127,12 @@ const OLD_MAP_EFFECTS = {
 };
 
 // Puts one of them on the list. Its steps, when it is built (map-loader.js), are those of the game's own maps: layout, theme (houses, props, scenery), flat shading,
-// one surface over everything. What a map gets the first time it is PLAYED (_upgradeMap: gimmicks, cover, wear) comes after that, as for every map.
+// one surface over everything. What a map gets the first time it is PLAYED (upgradeOldMap: gimmicks, cover, wear) comes after that, as for every map.
 function buildOldMap(id) {
   if (MAP_GROUPS[id] || !(OLD_MAPS[id] || _BESPOKE[id])) return;
   registerMap(id);
-  planMap(id, () => OLD_MAPS[id]?.(), () => themeMap(id),
+  MAP_GROUPS[id]._old = true;
+  planMap(id, () => OLD_MAPS[id]?.(), () => themeOldMap(id),
     () => { if (DUEL_ONLY_MAPS.has(id)) _duelFinish(id); },
     () => {
       if (!OLD_MAP_EFFECTS[id]) return;

@@ -3349,7 +3349,7 @@ if (ok && process.argv.includes('--wear')) {
       const a = _thRng('urban:wear')(), b2 = _thRng('urban:wear')();
       if (a !== b2) issues.push('the wear is not seeded by the map name');
       // the atlas has a cell for everything the pass asks for
-      for (const [k, cells] of Object.entries(WEAR_CELL)) for (const c of cells) if (!(c >= 0 && c < 16)) issues.push('WEAR_CELL.' + k + ' points off the atlas');
+      for (const [k, cells] of Object.entries(WEAR_CELL)) for (const c of [].concat(cells)) if (!(c >= 0 && c < 16)) issues.push('WEAR_CELL.' + k + ' points off the atlas');
     } finally { activateMap(saved || 'blank'); }
     return { issues, notes };
   })()`);

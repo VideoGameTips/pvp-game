@@ -10,10 +10,7 @@
   const PX = 64;                                                   // pixels per metre
   const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const texture = (size, paint, seed) => {
-    const c = document.createElement('canvas'); c.width = c.height = size;
-    paint(c.getContext('2d'), seeded(seed), size);
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const t = paintedTexture(size, size, g => paint(g, seeded(seed), size), 1);
     t.userData.mapSurface = true;                                  // (lets the static boxes be merged into one draw call)
     return t;
   };
@@ -272,11 +269,7 @@
   // ───────────────────────────────────────────────── ALLEYS ────────────────────────────────────────────────
   // A night market in the rain: wet cobbles and puddles, four brick shops each its own colour, graffiti on the walls,
   // neon signs, awnings over the doors, strings of lights across the lanes, and the lit city beyond the walls.
-  const cut = (w, h, draw) => {                                     // a see-through picture (graffiti, puddles, posters)
-    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return t;
-  };
+  const cut = paintedTexture;                                       // a see-through picture (graffiti, puddles, posters)
   const decal = map => new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const FONT = '900 150px "Arial Black", "Arial Rounded MT Bold", Impact, sans-serif';
 

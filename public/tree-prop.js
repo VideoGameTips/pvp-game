@@ -2,17 +2,12 @@
 // stand-in of each for the far distance. Used by Vastlands (public/vast-maps.js). Everything is made here, no files to load.
 (() => {
   'use strict';
-  const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const HEIGHT = { pine: 14, spruce: 15, oak: 11.5 };
-  function texture(w, h, paint) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
   const stroke = (g, x0, y0, x1, y1, ink, wide) => { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   const pickOf = (r, a) => a[Math.floor(r() * a.length)];
 
   // one bough, seen from above: stem, side twigs, and needles all along them
-  const needleTex = () => texture(512, 256, g => {
+  const needleTex = () => paintedTexture(512, 256, g => {
     const r = seeded(11), inks = ['#1f4a22', '#2a5a28', '#346a2e', '#3f7a34', '#24512a'];
     g.lineCap = 'round';
     const needles = (x0, y0, x1, y1, len, n) => { const a = Math.atan2(y1 - y0, x1 - x0);
@@ -23,7 +18,7 @@
     stroke(g, 0, 128, 500, 128, '#4a3624', 8); needles(0, 128, 504, 128, 34, 60);
   });
   // a spray of broad leaves
-  const leafTex = () => texture(256, 256, g => {
+  const leafTex = () => paintedTexture(256, 256, g => {
     const r = seeded(23), inks = ['#2f5f22', '#3f7428', '#53882f', '#689a37', '#477a2a'];
     for (let i = 0; i < 9; i++) { const a = r() * 6.28; stroke(g, 128, 128, 128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92, '#4d3b28', 3); }
     for (let i = 0; i < 520; i++) {
@@ -32,12 +27,12 @@
       stroke(g, -8, 0, 8, 0, 'rgba(20,40,10,.35)', 1); g.restore();
     }
   });
-  const barkTex = () => { const t = texture(128, 256, (g, w, h) => {
+  const barkTex = () => { const t = paintedTexture(128, 256, (g, w, h) => {
     const r = seeded(5); g.fillStyle = '#5c4532'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 520; i++) { const x = r() * w, y = r() * h, l = 8 + r() * 36; stroke(g, x, y, x + (r() - 0.5) * 5, y + l, pickOf(r, ['#32251a', '#6f563f', '#4a3727', '#81684e']), 1 + r() * 3); }
   }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   // the far stand-ins: the whole tree seen from the side
-  const farTex = kind => texture(256, 512, (g, w, h) => {
+  const farTex = kind => paintedTexture(256, 512, (g, w, h) => {
     const r = seeded(kind === 'oak' ? 41 : 37); g.lineCap = 'round';
     stroke(g, w / 2, h, w / 2, h * (kind === 'oak' ? 0.5 : 0.08), '#4a3626', kind === 'oak' ? 22 : 14);
     if (kind === 'oak') {

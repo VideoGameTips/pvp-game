@@ -25,63 +25,37 @@
   let lava = null, lavaTex = null;
   const S = { t: 0, lava: SEA, tick: 0, said: 0 };
 
-  function lavaTexture() {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'), r = seeded(99);
+  const lavaTexture = () => paintedTexture(256, 256, g => {
+    const r = seeded(99);
     g.fillStyle = '#ff5a12'; g.fillRect(0, 0, 256, 256);
     for (const [n, colour, size] of [[90, '#ffa21f', 22], [40, '#ffd84a', 9], [120, '#5a1608', 24], [70, '#2a0d08', 15]]) {
       g.fillStyle = colour;
       for (let i = 0; i < n; i++) { const x = r() * 256, y = r() * 256, w = size * (.4 + r()); for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { g.beginPath(); g.ellipse(x + dx, y + dy, w, w * .6, r() * 3.14, 0, 7); g.fill(); } }
     }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(36, 36); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
+  }, 36);
 
   // pale gravel, 9 m to a tile: it only darkens and speckles the colours underneath
-  function gravelTexture() {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'), r = seeded(31);
-    g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 256, 256);
-    for (const [n, ink, size] of [[2600, ['#ffffff', '#b4b4b4', '#c8c8c8'], 4], [260, ['#8c8c8c', '#a2a2a2'], 8]]) for (let i = 0; i < n; i++) { g.fillStyle = ink[Math.floor(r() * ink.length)]; g.fillRect(r() * 256, r() * 256, 1 + r() * size, 1 + r() * size * .7); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
+  const gravelTexture = () => paintedTexture(256, 256, g => {
+    const r = seeded(31); g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 256, 256);
+    paintSpecks(g, r, 256, 2600, ['#ffffff', '#b4b4b4', '#c8c8c8'], 4); paintSpecks(g, r, 256, 260, ['#8c8c8c', '#a2a2a2'], 8);
+  }, 1);
 
-  function drawLand(group) {
-    const n = Math.round(HALF * 2 / CELL) + 1, pos = [], col = [], uv = [], idx = [], r = seeded(5), c = new THREE.Color();
-    const bands = [[0, 0x2b2320], [2.5, 0x6b5a45], [7, 0x4d6b34], [18, 0x5b6236], [26, 0x574a41], [40, 0x3b332f], [50, 0x4a2a22]];
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = -HALF + i * CELL, z = -HALF + j * CELL, y = height(x, z);
-      pos.push(x, y + .012, z); uv.push(x / 9, z / 9);
-      let k = 0; while (k < bands.length - 2 && y > bands[k + 1][0]) k++;
-      c.setHex(bands[k][1]).lerp(new THREE.Color(bands[k + 1][1]), Math.max(0, Math.min(1, (y - bands[k][0]) / (bands[k + 1][0] - bands[k][0]))));
-      if (Math.hypot(x, z) < 17) c.setHex(0x8a3418);                              // the crater floor still glows
-      c.multiplyScalar(1.15 + r() * .2);
-      col.push(c.r, c.g, c.b);
-    }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, d = a + n; idx.push(a, d, b, b, d, d + 1); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: gravelTexture() })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
-  }
+  const drawLand = group => terrainMesh(group, { X: HALF, Z: HALF, cell: CELL, height, bright: 1.15, uneven: .2, map: gravelTexture(),
+    bands: [[0, 0x2b2320], [2.5, 0x6b5a45], [7, 0x4d6b34], [18, 0x5b6236], [26, 0x574a41], [40, 0x3b332f], [50, 0x4a2a22]],
+    paint: (c, x, z) => { if (Math.hypot(x, z) < 17) c.setHex(0x8a3418); } });                              // the crater floor still glows
 
   sheetMap(ID, {
     name: 'Volcano Island', big: true, spawn: 12, sky: 0xc9785a, zen: 0x4a2b46, music: 'forge', wall: 220,
     outline: [[-HALF, HALF], [HALF, HALF], [HALF, -HALF], [-HALF, -HALF]], fog: [180, 800], fx: [], snd: { wind: .12 },
     desc: 'Volcano Island: one great volcano in a sea of lava that slowly rises. King of the Hill only.',
     light: () => { mapAmbient.intensity = .6; mapSkyFill.intensity = .6; mapSkyFill.color.setHex(0xffd9c0); mapSkyFill.groundColor.setHex(0xaa4422); sun.intensity = 1.35; sun.color.setHex(0xffd0a0); },
-    skin: g => { for (const o of g.children) if (o.isMesh && !o.userData.themeDecor && !o.isInstancedMesh) o.visible = false; },   // the land and the rocks below are what you see
+    skin: onlyScenery,   // the land and the rocks below are what you see
     draw: K => {
       const group = MAP_GROUPS[ID], r = seeded(777), rocks = [], trunks = [], fronds = [], pillars = [];
       MAP_TERRAIN[ID] = (x, z) => height(x, z);
       MAP_TERRAIN[ID].unsafe = (x, z) => height(x, z) < S.lava + 2.5;           // (nobody is put down in the lava: brSpawnSpot)
       // something solid standing on the slope: from just under the lowest ground it covers to `up` above the highest
-      const solid = (x, z, w, d, up, turn = 0) => {
-        const hs = [height(x, z), height(x - w / 2, z - d / 2), height(x + w / 2, z - d / 2), height(x - w / 2, z + d / 2), height(x + w / 2, z + d / 2)];
-        const base = Math.min(...hs) - .3, top = Math.max(...hs) + up;
-        K.one(x, z, w, d, top, base, turn);
-        return { base, top };
-      };
+      const solid = (x, z, w, d, up, turn) => onLand(K, height, x, z, w, d, up, turn);
       // boulders: the cover
       for (let i = 0, placed = 0; i < 4000 && placed < 330; i++) {
         const a = r() * 6.283, d = 20 + Math.sqrt(r()) * 148, x = Math.cos(a) * d, z = Math.sin(a) * d;

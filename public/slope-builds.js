@@ -6,11 +6,8 @@ window.PVP_SLOPES = (() => {
 const PI = Math.PI;
 
 function canvas(draw, rx = 1, ry = 1) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d'); let s = 977;
-  draw(x, () => ((s = (s * 16807) % 2147483647) / 2147483647));
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  let s = 977;
+  return paintedTexture(128, 128, g => draw(g, () => ((s = (s * 16807) % 2147483647) / 2147483647)), [rx, ry]);
 }
 const speckle = (x, R, base, n) => { x.fillStyle = base; x.fillRect(0, 0, 128, 128); for (let i = 0; i < n; i++) { x.fillStyle = R() < .5 ? `rgba(0,0,0,${R() * .18})` : `rgba(255,255,255,${R() * .12})`; x.fillRect(R() * 128, R() * 128, 1 + R() * 3, 1 + R() * 3); } };
 let M = null;

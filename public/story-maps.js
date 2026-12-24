@@ -6,16 +6,14 @@
   const { poly, rect, circle } = SHEET, map = sheetMap;
 
   // ── surfaces, drawn once, 4 m to a tile ──
-  function surface(base, { speck = 0, cracks = 0, crack = 'rgba(30,32,40,.55)', seam = 0, seamInk = 'rgba(0,0,0,.18)', seed = 7 } = {}) {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = seeded(seed);
+  const surface = (base, { speck = 0, cracks = 0, crack = 'rgba(30,32,40,.55)', seam = 0, seamInk = 'rgba(0,0,0,.18)', seed = 7 } = {}) => paintedTexture(256, 256, g => {
+    const r = seeded(seed);
     g.fillStyle = base; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < speck; i++) { const v = r(); g.fillStyle = v < 0.5 ? 'rgba(20,22,30,' + (0.05 + r() * 0.12) + ')' : 'rgba(255,255,255,' + (0.04 + r() * 0.08) + ')'; const w = 1 + r() * (v > 0.9 ? 12 : 3); g.fillRect(r() * 256, r() * 256, w, w * (0.4 + r())); }
     g.strokeStyle = crack; g.lineWidth = 1.4;
     for (let i = 0; i < cracks; i++) { let x = r() * 256, y = r() * 256, a = r() * 6.28; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { a += (r() - 0.5) * 1.5; x += Math.cos(a) * (8 + r() * 14); y += Math.sin(a) * (8 + r() * 14); g.lineTo(x, y); } g.stroke(); }
-    if (seam) { g.strokeStyle = seamInk; g.lineWidth = 3; for (let k = 0; k <= 256; k += seam) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); } }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
+    if (seam) paintSeams(g, seam, seamInk);
+  }, 1);
   const lit = map => new THREE.MeshLambertMaterial({ map });
   const flat = color => new THREE.MeshLambertMaterial({ color });
   const glow = color => new THREE.MeshBasicMaterial({ color });
