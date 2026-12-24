@@ -13,12 +13,13 @@ const LETTERS = 'BCDFGHJKMNPQRSTVWXYZ';                      // no O I L, which 
 const MOST_PEOPLE = 10, MOST_ROOMS = 3000, EMPTY_MS = 30 * 60000, START_AGAIN_MS = 4000, MAP_WAIT_MS = 15000;
 const ROOMS_EACH = 60, WRONG_CODES = 60;                     // by one address, in ten minutes (a whole class may share one)
 
-// What a room can play: the mode, for how many people, who is with whom, and how many bots fill it up ([with the first side, against it]).
+// What a room can play: the mode (and its map, when it has only one), for how many people, who is with whom, and how many bots fill it up ([with the first side, against it]).
 const each = i => 'solo' + i, two = i => i % 2 ? 'enemy' : 'ally', upTo = most => n => [0, Math.max(0, most - n)];
 const PLAYS = {
   duel: { mode: '1v1', from: 2, to: 2, team: two, bots: () => [0, 0] },
   team: { mode: '5v5', from: 2, to: 5, team: () => 'ally', bots: n => [5 - n, 5] },
   sides: { mode: '5v5', from: 2, to: 10, team: two, bots: n => [5 - Math.ceil(n / 2), 5 - Math.floor(n / 2)] },
+  farm: { mode: 'laststand', map: 'battlefield', from: 2, to: 4, team: () => 'ally', bots: n => [4 - n, 0] },
   // everybody for themselves: each a side of their own, and bots until there are enough of them
   ffa: { mode: 'ffa5', from: 2, to: 10, team: each, bots: upTo(8) },
   pies: { mode: 'piefight', from: 2, to: 10, team: each, bots: upTo(8) },
@@ -144,7 +145,7 @@ module.exports = function friendRooms({ io, players, start, isIdle, addressOf, t
       for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
       const [allyBots, enemyBots] = play.bots(n);
       begin(room, [id, ...rest]);
-      start(play.mode, [id, ...rest].map((sid, i) => ({ socketId: sid, team: play.team(i) })), { room: room.code, play: room.play, allyBots, enemyBots });
+      start(play, [id, ...rest].map((sid, i) => ({ socketId: sid, team: play.team(i) })), { room: room.code, play: room.play, allyBots, enemyBots });
     }));
     on('roomReady', () => { if (roomOf.has(id)) ready(roomOf.get(id), id); });
   }

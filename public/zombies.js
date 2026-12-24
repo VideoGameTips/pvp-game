@@ -34,20 +34,17 @@ function zombieSpawn(o = {}) {
     hp: o.hp || zombieHpFor(Z.wave), floor: o.floor || 0, floorY: y, zombie: true, risen: Date.now() + 600, think: zombieThink, zSpeed: o.speed || zombieSpeedFor(Z.wave), lastAtk: 0, activeSlot: 'melee' });
 }
 
-// The nearest living thing a zombie can go for: you, and in Last Stand your teammates too (every other one is after you alone: three good shots left you nothing to do).
+// The nearest living thing a zombie can go for: you, a friend who holds the farm with you, and there your teammates too (every other one is after you and
+// your friends alone: three good shots left you nothing to do).
 function zombieTargetFor(bot) {
   let best = null, bd = Infinity;
-  if (!isDead) { bd = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z); best = { x: camera.position.x, y: camera.position.y, z: camera.position.z, isPlayer: true, bot: null }; }
-  if (match && match.type === 'laststand' && !(best && bot.mine)) {
-    for (const o of gameBots) {
-      if (o.zombie || o.dead || o.team !== 'ally') continue;
-      const d = Math.hypot(o.x - bot.x, o.z - bot.z);
-      if (d < bd) { bd = d; best = { x: o.x, y: (o.y || 0) + 1.65, z: o.z, isPlayer: false, bot: o }; }
-    }
-  }
+  const look = (x, y, z, who) => { const d = Math.hypot(x - bot.x, z - bot.z); if (d < bd) { bd = d; best = { x, y, z, isPlayer: false, bot: null, ...who }; } };
+  if (!isDead) look(camera.position.x, camera.position.y, camera.position.z, { isPlayer: true });
+  for (const h of remoteHumanTargets()) look(h.x, h.y, h.z, { friend: h.id });
+  if (match?.type === 'laststand' && !(best && bot.mine)) for (const o of gameBots) if (!o.zombie && !o.dead && o.team === 'ally') look(o.x, (o.y || 0) + 1.65, o.z, { bot: o });
   return best;
 }
-let _clawFree = 0, _deadWait = 0;      // (_deadWait: since when they stand still, in the tower, because you are looking at something else)
+let _clawFree = {}, _deadWait = 0;      // (when the next claw may come at whom; _deadWait: since when they stand still, in the tower, because you are looking at something else)
 function zombieThink(bot, dt, now) {
   const ls = !!(match && match.type === 'laststand');
   if (!match || match.over || _deadWait || (isDead && !ls)) { syncBotMesh(bot); return; }
@@ -78,15 +75,15 @@ function zombieThink(bot, dt, now) {
     if (!isBotOutOfBoundsXZ(nx, nz)) { bot.x = nx; bot.z = nz; }
   }
   // a claw: it winds up, and lands only if you are still there
-  const sameLevel = Math.abs((me.y - 1.65) - (bot.y || 0)) < 1.6;
-  if (!bot._windup && dist < (bot.reach || 1.75) && sameLevel && now - (bot.lastAtk || 0) > 900 && (!tgt.isPlayer || now >= _clawFree)) {
+  const sameLevel = Math.abs((me.y - 1.65) - (bot.y || 0)) < 1.6, whom = tgt.isPlayer ? myId : tgt.friend;
+  if (!bot._windup && dist < (bot.reach || 1.75) && sameLevel && now - (bot.lastAtk || 0) > 900 && !(now < _clawFree[whom])) {
     bot._windup = now + 320;
-    if (tgt.isPlayer) _clawFree = now + 420;      // (a crowd round you takes turns: nine at once were a whole life in a second)
+    if (whom) _clawFree[whom] = now + 420;      // (a crowd round you takes turns: nine at once were a whole life in a second)
   }
   if (bot._windup && now >= bot._windup) {
     bot._windup = 0; bot.lastAtk = now;
     if (dist < (bot.big ? 2.8 : 2.2) && sameLevel) {
-      if (tgt.isPlayer) botHitsMe(bot.id, 'zombie_claw'); else zombieClawsBot(bot, tgt.bot);
+      if (tgt.isPlayer) botHitsMe(bot.id, 'zombie_claw'); else if (tgt.friend) mpSend({ t: 'claw', to: tgt.friend, by: bot.id }); else zombieClawsBot(bot, tgt.bot);
       spawnHitParticle(new THREE.Vector3(bot.x + dx / dist * 0.9, 1.3, bot.z + dz / dist * 0.9));
     }
   }

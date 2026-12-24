@@ -870,7 +870,7 @@ function onEntityDied(targetId, killerId) {
   if (targetId===myId) resetFragWindup();
   ragdollDeath(targetId);
   if (!match || match.over) return;
-  if (!resolveBot(targetId)?.zombie) pushKillfeed(targetId, killerId);      // (the dead fall by the hundred)
+  if (!(players[targetId]?.isBot && ZOMBIE_SKIN_IDS.includes(players[targetId].skin))) pushKillfeed(targetId, killerId);      // (the dead fall by the hundred)
   feelNoteKill(targetId, killerId);
   if (modeRules().own) { modeRules().kill?.(targetId, killerId); return; }
   if (killerId === myId && targetId !== myId) {

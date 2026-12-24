@@ -3108,14 +3108,14 @@ function respawnBot(bot) {
 // The people of a room go straight into a match of their own: no search, no vote, and never a ranked one.
 const FRIENDS = createFriendRooms({ io, players, addressOf, triesOf, countTry,
   isIdle: p => !p || p.matchId === 'lobby' || p.matchId === HUB_MATCH,
-  start(mode, people, extra) {
+  start({ mode, map = null }, people, extra) {
     for (const { socketId } of people) {
       const left = removeSocketFromLobbies(socketId);
       if (left) broadcastLobbyState(left);
       leaveMapPick(socketId); endDuelInvitesOf(socketId, 'gone');
     }
-    startLobbyMatch({ id: `room-${++_lobbySeq}`, mode, createdAt: Date.now(), players: people.map(p => ({ ...p, ready: true, fillBots: false, map: null })) },
-      { duel: true, pickedMap: randomMapFor(mode), ...extra });
+    startLobbyMatch({ id: `room-${++_lobbySeq}`, mode, createdAt: Date.now(), players: people.map(p => ({ ...p, ready: true, fillBots: false, map })) },
+      { duel: true, pickedMap: map || randomMapFor(mode), ...extra });
   },
 });
 

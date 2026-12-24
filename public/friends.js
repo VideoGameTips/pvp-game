@@ -8,7 +8,7 @@
     'SEND THE LINK': '把链接发给朋友', 'COPY THE LINK': '复制链接', 'Copied. Send it to your friends!': '复制好了，发给朋友吧！', 'Copy this link:': '复制这个链接：', 'Come and play with me!': '来和我一起玩！',
     'Waiting for friends…': '等朋友来…', 'Play a match while you wait': '先打一局，边打边等', 'HOST': '房主', 'YOU': '你', 'in a match': '正在打', 'Send away': '请出去',
     'WHAT DO YOU PLAY?': '玩什么？', 'ONE AGAINST ONE': '一对一', 'Just the two of you': '就你们两个打', 'ONE TEAM': '一队', 'All of you together against 5 bots': '你们一队，打 5 个机器人',
-    'EVERYONE FOR THEMSELVES': '混战', 'The most kills wins': '各打各的，打倒最多的赢', 'You': '你', 'PLACE {n}': '第 {n} 名', 'TIME UP · {name} had the most kills': '时间到 · {name} 打倒的最多',
+    'All of you against waves of zombies': '一起挡住一波一波的丧尸', 'EVERYONE FOR THEMSELVES': '混战', 'The most kills wins': '各打各的，打倒最多的赢', 'You': '你', 'PLACE {n}': '第 {n} 名', 'TIME UP · {name} had the most kills': '时间到 · {name} 打倒的最多',
     'TWO TEAMS': '分两队', 'Friends against friends. Bots fill up the teams': '朋友打朋友，人不够机器人补',
     'Only for two': '两个人才能玩', 'For {n} people at most': '最多 {n} 个人',
     'START': '开始', 'Waiting for {name} to start': '等 {name} 点开始', 'LEAVE THE ROOM': '离开房间', 'BACK TO THE ROOM': '回房间', 'The host starts the next one': '等房主开下一局',
@@ -24,12 +24,13 @@
     duel: ['ONE AGAINST ONE', 'Just the two of you', 'duel', 2, 2],
     team: ['ONE TEAM', 'All of you together against 5 bots', 'team', 2, 5],
     sides: ['TWO TEAMS', 'Friends against friends. Bots fill up the teams', 'flag', 2, 10],
+    farm: ['HOLD THE FARM', 'All of you against waves of zombies', 'farm', 2, 4],
     ffa: ['EVERYONE FOR THEMSELVES', 'The most kills wins', 'ffa', 2, 10],
     pies: ['PIE FIGHT', 'Nothing but cream pies', 'pie', 2, 10],
     rockets: ['ROCKET RUMBLE', 'Rockets only. Fly on your own blast', 'rocket', 2, 8],
     snipers: ['SNIPER ONLY', 'Everyone has the same sniper rifle', 'scope', 2, 10],
   };
-  const FIRST = { party: ['pies', 'rockets', 'snipers', 'ffa'], hill: ['ffa', 'sides'] }[window.PVP_GAME] || [], ORDER = [...new Set([...FIRST, ...Object.keys(PLAYS)])];      // (what this game is about comes first)
+  const FIRST = { zombies: ['farm', 'team'], party: ['pies', 'rockets', 'snipers', 'ffa'], hill: ['ffa', 'sides'] }[window.PVP_GAME] || [], ORDER = [...new Set([...FIRST, ...Object.keys(PLAYS)])];      // (what this game is about comes first)
   const WHY = { gone: 'This room is gone. Open a new one', full: 'This room is full', out: 'The host sent you away', often: 'Too many tries. Wait a few minutes',
     few: 'Wait until a friend is here', many: 'Too many people for this one', host: 'Only the host can do that', soon: 'It is only just beginning', line: 'No connection. Try again' };
   const NEWS = { came: '{name} is here', went: '{name} left', cut: '{name} lost the connection', out: '{name} was sent away', host: '{gone} left. {name} is the host now' };
@@ -162,6 +163,9 @@
     const base = GAME_MODE_CONFIGS[data.mode], solo = base.type === 'ffa' || base.arcade;
     selectedModeConfig = { ...base, of: data.mode, friends: data.play, label: PLAYS[data.play][0], ...(solo && { subtype: 'friends' }) };
     if (solo) SOLO.of = base.subtype || base.type;
+    withMode(data.mode, () => onItsMap(data));
+  }
+  function onItsMap(data) {
     applyJumpTuning(false);
     pvpMatch = matchFrom(data);
     selectedMap = data.mapId;
