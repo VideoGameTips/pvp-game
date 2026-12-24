@@ -42588,9 +42588,9 @@ function spawnExplosion(pos, boom = null) {
   if (boom && boom.eclipse) spawnEclipseFlash(pos);
   if (boom && boom.splash) spawnWaterSplash(pos);
 
-  // Fourteen bits fly out, fall, and bounce once or twice on the floor under the blast.
+  // Fourteen bits fly out, fall, and bounce once or twice on the floor under the blast. (Far away nobody sees them, and a hundred fighters throw a lot.)
   const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
-  const chunks = Array.from({ length: 14 }, (_, i) => {
+  const chunks = Array.from({ length: pos.distanceTo(camera.position) < 60 ? 14 : 0 }, (_, i) => {
     const m = new THREE.Mesh(_boomBitGeo(boom?.bit), new THREE.MeshBasicMaterial({ color: boom?.bits ? boom.bits[i % boom.bits.length] : [0xff4400, 0xffaa22, 0x888888][i % 3] }));
     m.position.copy(pos); m.userData.sharedGeo = true;
     m.userData.v = new THREE.Vector3((Math.random() - 0.5) * 18, Math.random() * 12 + 4, (Math.random() - 0.5) * 18);
