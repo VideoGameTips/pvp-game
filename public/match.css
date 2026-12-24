@@ -26,6 +26,7 @@ body.at-rest :is(#crosshair, #scope-overlay, #ammo, #ammo-hint, #reload-flash, #
 
 /* Zombie Tower: the opening (dark, snow, the radio at the top), what to do next, and what you can pick up. */
 #story-overlay { position: fixed; inset: 0; z-index: 9800; pointer-events: none; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+body:has(#story-overlay:not([hidden])) :is(#spawn-shield, #match-hud) { visibility: hidden; }      /* (they lay under "Click to skip" and the radio, and nothing can hurt you yet) */
 #story-overlay[hidden], #tower-goal[hidden], #zombie-prompt[hidden] { display: none; }
 #story-overlay > .dark { position: absolute; inset: 0; background: #000; opacity: 0; }
 #story-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }

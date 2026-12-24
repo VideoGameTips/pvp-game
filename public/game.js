@@ -62224,29 +62224,31 @@ function storyNoiseFrame(U, strength, faceStrength) {
     c.putImageData(img, 0, 0); cv.style.opacity = String(st);
   }
 }
+// Where each of the squad walks: ahead of you, two on the left and two on the right, and the middle free to look through.
+function zombieSquadSpot(i, yaw) {
+  const row = i >> 1, a = yaw + (i % 2 ? 1 : -1) * (0.4 + row * 0.2), r = 3.6 + row;
+  return resolvePosCollisions(camera.position.x - Math.sin(a) * r, camera.position.z - Math.cos(a) * r, 0);
+}
 function zombieSpawnSquad(i) {
-  const def = ZOMBIE_SQUAD[i], id = `squad_${Date.now()}_${i}`, a = Math.PI + (i - 1.5) * 0.8, r = 2.6 + (i % 2) * 1.1;
-  let x = camera.position.x + Math.sin(euler.y + a) * r, z = camera.position.z + Math.cos(euler.y + a) * r;
-  [x, z] = resolvePosCollisions(x, z, 0);
+  const def = ZOMBIE_SQUAD[i], id = `squad_${Date.now()}_${i}`, [x, z] = zombieSquadSpot(i, euler.y);
   const pData = { id, name: def.name, isBot: true, team: 'ally', weaponId: def.weapon, ownerId: myId, skin: 'default',
                   x, y: 1, z, rotY: euler.y, rotX: 0, hp: 300, maxHp: 300, dead: false, kills: 0, deaths: 0 };
   players[id] = pData;
   spawnRemotePlayer(pData);
   const mesh = remoteMeshes[id];
   if (mesh) { mesh.position.set(x, 0, z); armRemoteMesh(mesh, def.weapon); }
-  const bot = { id, team: 'ally', weaponId: def.weapon, x, z, rotY: euler.y, hp: 300, maxHp: 300, prevHp: 300, dead: false, state: 'idle', squad: true, squadIdx: i,
+  const bot = { id, team: 'ally', weaponId: def.weapon, x, z, rotY: euler.y, hp: 300, maxHp: 300, prevHp: 300, dead: false, state: 'idle', squad: true, squadIdx: i, walkYaw: euler.y,
                 y: 0, yVel: 0, frostSlow: 100, kbVX: 0, kbVZ: 0, wanderAngle: 0, wanderTimer: 0, lastShot: 0, stuckTimer: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0, coverPt: null,
                 difficulty: aiDifficulty(selectedDifficulty), nightmare: selectedDifficulty === 'nightmare', tune: botTuning(selectedDifficulty), activeSlot: 'primary' };
   gameBots.push(bot);
   socket.emit('spawnBots', [{ id, name: def.name, team: absTeam('ally'), weaponId: def.weapon, spawnX: x, spawnZ: z, hp: 300, skin: 'default' }]);
   return bot;
 }
-// The squad walks with you: fanned out behind you, at your pace, facing where you face.
+// The squad walks with you: ahead of you, at your pace, facing where you face. When you turn they come round in a curve, not through you.
 function zombieSquadThink(bot, dt) {
   if (bot.dead || !match || !match.zombie) { return; }
-  const me = camera.position, yaw = euler.y;
-  const ang = (bot.squadIdx - 1.5) * 0.75, rad = 2.6 + (bot.squadIdx % 2) * 1.1;
-  const tx = me.x + Math.sin(yaw + ang) * rad, tz = me.z + Math.cos(yaw + ang) * rad;
+  const turn = Math.atan2(Math.sin(euler.y - bot.walkYaw), Math.cos(euler.y - bot.walkYaw)), yaw = bot.walkYaw += Math.sign(turn) * Math.min(Math.abs(turn), 1.5 * dt);
+  const [tx, tz] = zombieSquadSpot(bot.squadIdx, yaw);
   const dx = tx - bot.x, dz = tz - bot.z, d = Math.hypot(dx, dz);
   if (d > 0.5) {
     const spd = Math.min(7, 1.5 + d * 2.2);
