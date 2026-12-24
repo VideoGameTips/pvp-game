@@ -785,7 +785,7 @@ function enter(v) {
     : K.ground ? (touch ? 'Stick to drive · FIRE shoots' : `WASD drive · click fire · ${alt} · 9 camera · F out`)
     : jetKind(v.kind) ? (touch ? 'Stick up for throttle · look up to take off' : 'W throttle · look to steer · look up to take off · 9 camera · F out')
     : (touch ? 'Stick to fly · JUMP up · CROUCH down' : 'WASD fly · Space up · Ctrl down · click and right click fire · F out');
-  showAnnouncement(`${K.icon} ${K.name.toUpperCase()}`, how, '#88ccff', K.how ? 4600 : 3400);
+  showAnnouncement(K.name, how, '#88ccff', K.how ? 4600 : 3400);
 }
 // Put the player back on the ground beside it (or under it, out of the air)
 function leave() {
@@ -981,7 +981,7 @@ function crash(v, vel, wild = 1) {
     for (let i = 0; i < 14; i++) chunk(at, vel.x * .4 + rnd(-12, 12), rnd(2, 16), vel.z * .4 + rnd(-12, 12), rnd(.3, 1.1), i < 4);
     puff(at, { glow: true, add: true, color: 0xffc060, size: 4, grow: 12, life: .3 });
     spawnExplosion(at);
-    if (mine === v) showAnnouncement('💥 CRASHING', isTouchUI() ? 'Tap PILOT to eject' : 'Press F to eject!', '#ff8866', 2400);
+    if (mine === v) showAnnouncement('💥 CRASHING', isTouchUI() ? 'Tap EXIT to eject' : 'Press F to eject!', '#ff8866', 2400);
   }
 }
 function explode(v) {
@@ -1491,8 +1491,7 @@ function box(id, css) {
   let el = document.getElementById(id);
   if (!el) {
     el = document.createElement('div'); el.id = id; el.setAttribute('data-no-i18n', '');
-    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:80;color:#cfe8ff;font-family:"Courier New",monospace;font-weight:bold;'
-      + 'background:rgba(6,12,20,.72);border:2px solid #88ccff;border-radius:8px;white-space:nowrap;text-align:center;' + css;
+    el.className = 'vh-box'; el.style.cssText = css;                      // (public/vehicle-hud.css)
     document.body.appendChild(el);
   }
   return el;
@@ -1501,17 +1500,17 @@ const t = s => (window.I18N?.t ? window.I18N.t(s) : s);
 const stat = def => `${def.dmg}${def.splash ? '+' + def.splash[1] : ''} ${t('DMG')} · ${(1000 / def.ms).toFixed(def.ms < 500 ? 0 : 1)}/s`;
 function hud(v) {
   const el = document.getElementById('vh-hud');
+  document.body.classList.toggle('vh-driving', !!v);                      // what is in your hands is not on the screen meanwhile
   if (!v) { if (el) el.style.display = 'none'; const lock = document.getElementById('vh-lock'); if (lock) lock.style.display = 'none'; hpShown = ''; return; }
-  const K = KINDS[v.kind], box_ = box('vh-hud', (isTouchUI() ? '' : 'left:auto;right:16px;transform:none;') + 'bottom:118px;padding:7px 18px;font-size:13px;pointer-events:none;line-height:1.55;max-width:calc(100vw - 24px);width:max-content;white-space:normal;box-sizing:border-box;');
+  const K = KINDS[v.kind], box_ = box('vh-hud', ''), touch = isTouchUI();
   const hp = Math.max(0, Math.ceil(v.hp)), frac = hp / K.hp, col = frac > .5 ? '#66dd77' : frac > .25 ? '#ffcc44' : '#ff5544';
-  const rows = v.guns.map((gun, i) => {
-    const def = GUNS[gun.id], key = isTouchUI() ? (i ? 'ALT' : 'FIRE') : (i ? 'RMB' : 'LMB');
-    return `<div><span style="color:#88ccff">${key}</span> ${t(def.name)} · ${stat(def)} · <span style="color:#fff">${gun.reloadAt ? t('RELOADING') : gun.ammo + '/' + def.mag}</span></div>`;
-  }).join('');
-  const speed = KINDS[v.kind].ground ? Math.abs(v.speed) : fixedWing(v) ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z));
-  const html = `<div>${K.icon} ${t(K.name)} <span style="display:inline-block;width:150px;height:9px;background:#1b2430;margin:0 8px;vertical-align:middle">`
-    + `<span style="display:block;height:100%;width:${(frac * 100).toFixed(0)}%;background:${col}"></span></span><span style="color:${col}">${hp}/${K.hp} HP</span></div>`
-    + rows + `<div style="opacity:.75">${foot(v, speed, alt)}</div>`;
+  const guns = v.guns.map((gun, i) => {
+    const def = GUNS[gun.id], left = `<b>${gun.reloadAt ? t('RELOADING') : gun.ammo + '/' + def.mag}</b>`;
+    return touch ? `${t(def.name)} ${left}` : `<div><i>${t(i ? 'Right click' : 'Left click')}</i> ${t(def.name)} · ${stat(def)} · ${left}</div>`;
+  });
+  const speed = KINDS[v.kind].ground ? Math.abs(v.speed) : fixedWing(v) ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z)), state = foot(v, speed, alt);
+  const html = `<div>${t(K.name)} <span class="vh-bar"><span style="width:${(frac * 100).toFixed(0)}%;background:${col}"></span></span> <span style="color:${col}">${hp}/${K.hp}</span></div>`
+    + (touch ? `<div>${[...guns, state].join(' · ')}</div>` : guns.join('') + `<div class="vh-dim">${state}</div>`);
   if (html !== hpShown) { hpShown = html; box_.innerHTML = html; }
   box_.style.display = 'block';
   touchButtons(v);
@@ -1519,41 +1518,38 @@ function hud(v) {
 function foot(v, speed, alt) {
   const K = KINDS[v.kind];
   if (v.guns[0] && GUNS[v.guns[0].id].indirect) return `${t('RANGE')} ${Math.round(range)} m · ${v.high ? t('HIGH ARC') : t('LOW ARC')}`;
-  if (K.fixed) return t(isTouchUI() ? 'Tap PILOT to get out' : 'F to get out · 9 camera');
+  if (K.fixed) return t(isTouchUI() ? 'Tap EXIT to get out' : 'F to get out · 9 camera');
   const extra = K.foot?.(v);
-  return (extra ? t(extra) + ' · ' : '') + `${Math.round(speed * 3.6)} km/h${K.ground ? '' : v.kind === 'sub' ? ' · ' + t('DEPTH') + ' ' + Math.max(0, Math.round(sea() + K.floats - v.y)) + ' m' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}${v.kind === 'osprey' ? ' · ' + (v.cruise ? (v.tilt < .95 ? 'TRANSITION' : 'CRUISE') : 'HOVER') : ''}`;
+  return (extra ? t(extra) + ' · ' : '') + `${Math.round(speed * 3.6)} km/h${K.ground ? '' : v.kind === 'sub' ? ' · ' + t('DEPTH') + ' ' + Math.max(0, Math.round(sea() + K.floats - v.y)) + ' m' : ' · ' + t('ALT') + ' ' + Math.round(alt) + ' m'}${v.kind === 'osprey' ? ' · ' + t(v.cruise ? (v.tilt < .95 ? 'TRANSITION' : 'CRUISE') : 'HOVER') : ''}`;
 }
-// phones: a second trigger and the camera button
+// phones: the second trigger and the camera stand where your aim and reload buttons are (wherever you have put them); what only this machine does is at the top
 function touchButtons(v) {
   if (!isTouchUI()) return;
-  const make = (id, text, right, on, off) => {
+  const K = KINDS[v.kind];
+  const make = (id, text, over, on, off) => {
     let b = document.getElementById(id);
     if (!b) {
-      b = document.createElement('button'); b.id = id; b.textContent = text;
-      b.style.cssText = `position:fixed;right:${right}px;top:110px;z-index:81;padding:12px 16px;font:bold 13px "Courier New",monospace;color:#cfe8ff;background:rgba(6,12,20,.75);border:2px solid #88ccff;border-radius:8px;touch-action:none;`;
+      b = document.createElement('button'); b.id = id; b.className = 'vh-btn' + (over ? '' : ' wide');
       b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); on(); }, { passive: false });
       if (off) for (const ev of ['touchend', 'touchcancel']) b.addEventListener(ev, e => { e.preventDefault(); off(); });
       document.body.appendChild(b);
     }
-    b.style.display = mine ? 'block' : 'none';
+    b.style.display = text ? 'flex' : 'none';
+    if (text && b._says !== text) b.textContent = b._says = text;
+    const at = innerWidth + 'x' + innerHeight;
+    if (over && b._at !== at) { b._at = at; const r = document.getElementById(over).getBoundingClientRect(); Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px' }); }
   };
-  make('vh-alt', 'ALT FIRE', 12, () => alt(true), () => alt(false));
-  const K = KINDS[v.kind], label = { arc: 'ARC', zoom: 'ZOOM', gun: 'ALT FIRE', mode: 'SWITCH' }[K.alt], b = document.getElementById('vh-alt');
-  if (b && label && b.textContent !== label) b.textContent = label;
-  if (b) b.style.display = K.alt === 'none' ? 'none' : 'block';
-  make('vh-view', 'VIEW', 122, () => toggleView());
-  make('vh-special', 'SPECIAL', 210, () => { const S = mine && KINDS[mine.kind]; if (S?.special) S.keys[S.special.code](mine, API); });
-  const sp = document.getElementById('vh-special');
-  if (sp) { sp.style.display = K.special ? 'block' : 'none'; if (K.special && sp.textContent !== K.special.label) sp.textContent = K.special.label; }
-  make('vh-mode', 'SWITCH', 210, () => toggleFlightMode());
-  document.getElementById('vh-mode').style.display = v.kind === 'osprey' ? 'block' : 'none';
+  make('vh-alt', { none: '', arc: 'ARC', zoom: 'ZOOM', mode: 'SWITCH' }[K.alt] ?? 'ALT FIRE', 'btn-ads', () => alt(true), () => alt(false));
+  make('vh-view', 'VIEW', 'btn-reload-mobile', () => toggleView());
+  make('vh-special', K.special?.label || '', null, () => { const S = mine && KINDS[mine.kind]; if (S?.special) S.keys[S.special.code](mine, API); });
+  make('vh-mode', v.kind === 'osprey' ? 'SWITCH' : '', null, () => toggleFlightMode());
 }
 function prompt_(v) {
   const el = document.getElementById('vh-prompt');
   if (!v) { if (el) el.style.display = 'none'; return; }
-  const K = KINDS[v.kind], b = box('vh-prompt', 'bottom:200px;padding:8px 18px;font-size:14px;pointer-events:none;line-height:1.5;');
-  const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F').replace('F', keyLabel(keyBoundTo('interact')))} · ${K.icon} ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp} HP</div>`
-    + `<div style="font-size:12px;opacity:.8">${v.guns.map(g => `${t(GUNS[g.id].name)} (${stat(GUNS[g.id])})`).join(' + ') || t('No guns')}</div>`;
+  const K = KINDS[v.kind], b = box('vh-prompt', 'bottom:200px;');
+  const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F').replace('F', keyLabel(keyBoundTo('interact')))} · ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp}</div>`
+    + `<div class="vh-dim">${v.guns.map(g => `${t(GUNS[g.id].name)} (${stat(GUNS[g.id])})`).join(' + ') || t('No guns')}</div>`;
   if (b._html !== html) { b._html = html; b.innerHTML = html; }
   b.style.display = 'block';
 }
@@ -1615,7 +1611,7 @@ function tick(dt) {
     }
   }
   botCrews(dt, now);
-  if (!mine) { hud(null); for (const id of ['vh-special', 'vh-alt', 'vh-view', 'vh-mode']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; } }
+  if (!mine) { hud(null); for (const id of ['vh-special', 'vh-alt', 'vh-view', 'vh-mode']) { const b = document.getElementById(id); if (b) { b.style.display = 'none'; b._at = ''; } } }
   prompt_(nearest());
 }
 

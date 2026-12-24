@@ -1444,4 +1444,8 @@ window.PVP_ZH_TEXTS = {
   "Apprentice": "学徒", "Adept": "熟手", "Veteran": "老兵", "Master": "大师", "Legend": "传奇", "Mythic": "神话",
   "Quacks & chaos": "嘎嘎乱来", "Support": "支援", "Definitely-not-aimbot": "绝对没开挂",
   "FIRST PERSON": "第一人称", "THIRD PERSON": "第三人称", "FRONT PERSON": "正面视角", "PREP": "准备", "FINAL": "最后一波", "KNIFE": "刀", "RED": "红队", "BLUE": "蓝队",
+  "Left click": "左键", "Right click": "右键", "JET": "喷气飞行",
+  "Fighter Jet": "战斗机", "Howitzer": "榴弹炮",
+  "died": "倒下了", "Hovercraft": "气垫船", "1 life left": "还剩 1 条命", "2 lives left": "还剩 2 条命",
+  "Respawning in 4s": "4 秒后复活",
 };

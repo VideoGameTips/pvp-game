@@ -173,6 +173,7 @@ textarea.field { padding: 10px 12px; resize: vertical; }
 /* What lies on what: the bots' speech, the list of kills and "what finished you" belong to the fight. They stay behind a
    window, and behind the weapons you choose from after a death. */
 .bot-speech { z-index: 80 !important; }
+body.touch-ui #radiation-status { bottom: calc(50% + 56px) !important; }        /* above the crosshair: lower down it lay on the aim button */
 #killfeed { z-index: 90 !important; }
 .pol-recap { z-index: 90 !important; }
 /* On a computer there is room for it in the corner above the weapons. */

@@ -479,7 +479,7 @@
     // Vehicles and manned guns (public/vehicles.js)
     '💥 CRASHING': '💥 正在坠毁',
     'Press F to eject!': '快按 F 弹射！',
-    'Tap PILOT to eject': '点「驾驶」弹射',
+    'Tap EXIT to eject': '点「离开」弹射',
     'RELOADING': '装弹中',
     'Press F': '按 F',
     'Tap PILOT': '点「驾驶」',
@@ -487,7 +487,7 @@
     'HIGH ARC': '高抛',
     'LOW ARC': '平射',
     'F to get out · 9 camera': '按 F 下车 · 9 切换视角',
-    'Tap PILOT to get out': '点「驾驶」下车',
+    'Tap EXIT to get out': '点「离开」下车',
     '💥 VEHICLE DESTROYED': '💥 载具被摧毁',
     'It comes back in 25 seconds': '25 秒后重新出现',
     '🪂 EJECTED': '🪂 已弹射',

@@ -73025,7 +73025,7 @@ function ensureKillfeedStyles() {
     @media (max-width:700px){#killfeed{right:8px;top:76px}.kf-row{gap:5px;padding:5px 7px}.kf-name{max-width:86px}.kf-icon{width:48px;height:22px}}
     /* On a phone the weapon icons and ammo live down the top-right, so the feed goes on the left, under the Loadout button. */
     body.touch-ui #killfeed{left:max(8px,env(safe-area-inset-left));right:auto;top:96px;align-items:flex-start;gap:4px;transform:scale(.88);transform-origin:0 0}
-    body.touch-ui .kf-row{justify-content:flex-start;gap:5px;padding:4px 7px;min-height:28px;max-width:min(330px,calc(100vw - 60px))}
+    body.touch-ui .kf-row{justify-content:flex-start;gap:5px;padding:4px 7px;min-height:28px;max-width:min(330px,calc(100vw - 60px))} body.touch-ui .kf-logo{width:20px;height:20px;flex-basis:20px}
     body.touch-ui .kf-name{max-width:84px}
     body.touch-ui .kf-icon{width:46px;height:20px}
     @media (orientation:landscape){body.touch-ui #killfeed{top:56px}}
