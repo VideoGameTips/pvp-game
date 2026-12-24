@@ -39,10 +39,10 @@ MODE_RULES.zombie = {
     return [towerFloorName(T.floor), Z.phase === 'outro' ? 'CALLING FOR HELP' : T.radioDropped ? 'TAKE THE RADIO' : T.lid ? `HOLD ON: ${Math.max(0, Math.ceil((T.holdUntil - Date.now()) / 1000))}` : Z.phase === 'horde' ? (T.floor ? 'RUN!' : `${T.hordeLeft + zombiesUp()} LEFT`) : here ? `${here} LEFT` : 'CLIMB THE LADDER', kills];
   },
   tallies: true,
-  title: won => { const Z = match.zombie, T = Z?.tower; return won || !T ? '' : Z.best > Math.max(1, Z.before) ? 'NEW BEST!' : towerName(T.topFloor); },
+  title: won => { const Z = match.zombie, T = Z?.tower; return won || !T?.topFloor ? '' : Z.best > Math.max(1, Z.before) ? 'NEW BEST!' : towerName(T.topFloor); },
   score() {
     const Z = match.zombie, T = Z?.tower;
-    return !Z ? '' : T ? `Highest: ${towerName(T.topFloor)} · Zombies killed: ${Z.kills} · Best: ${towerName(Math.max(1, Z.best) - 1)}`
+    return !Z ? '' : T ? `Highest: ${towerName(T.topFloor)} · Zombies killed: ${Z.kills}${Z.best - 1 > T.topFloor ? ` · Best: ${towerName(Z.best - 1)}` : ''}`
       : `Waves survived: ${Math.max(0, Z.wave - 1)}  ·  Zombies killed: ${Z.kills}  ·  Best: wave ${Z.best}`;
   },
 };
@@ -572,8 +572,19 @@ function towerStepOff(ladder) {
   const p = mapLadderPose(ladder), to = Math.atan2(Math.sign(p.x), 0.18 * Math.sign(p.z));      // along the wall, past the hole
   T.turn = { t: 0, by: Math.atan2(Math.sin(to - euler.y), Math.cos(to - euler.y)) };
 }
+// You are alone in the tower: with the settings open, or the page put away, everything waits, and afterwards every clock goes on from where it was.
+function towerWaits(T, now) {
+  if (document.hidden || anyDialogOpen()) { _deadWait ||= now; return true; }
+  if (!_deadWait) return false;
+  const gone = now - _deadWait; _deadWait = 0;
+  for (const k of ['holdUntil', 'supplyAt', 'hordeNext']) if (T[k]) T[k] += gone;
+  for (const p of Object.values(T.packs)) for (const k of ['next', 'late', 'sinceAt']) if (p[k]) p[k] += gone;
+  for (const b of gameBots) if (b._windup) b._windup += gone;
+  return false;
+}
 function updateZombieTower(dt, now) {
   const Z = match.zombie, T = Z.tower;
+  if (towerWaits(T, now)) return;
   towerTurn(dt);
   // which floor are you on? the one you have been standing on for a moment (not one you fall or climb past)
   if (isPlayerGrounded() && !window._mapLadder) {
@@ -716,6 +727,7 @@ function zombieRemovePickup(i) {
 }
 function zombieClearPickups() { while (zombiePickups.length) zombieRemovePickup(zombiePickups.length - 1); }
 function zombieCleanup() {
+  _deadWait = 0;
   _zombieNear = null; zombiePrompt(null);
   if (match.zombie.tower?.lid) towerOpenRoof();
   towerSyncLocks(true);                                  // every hatch open again for whoever uses the map next
