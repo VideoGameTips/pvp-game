@@ -17,6 +17,15 @@
   'use strict';
 
   const ZH = {
+    // did you know (game.js FUN_FACTS)
+    'Aim before you shoot: every gun hits better that way.': '先瞄准再开枪，什么枪都会更准。', 'Out of bullets with somebody in front of you? Your pistol is quicker than a new magazine.': '面前有人又没子弹了？换手枪比换弹快。', 'A hit on the head does more damage.': '打中头，伤害更高。',
+    'Hurt? Get behind a wall, take the medkit, then fight on.': '受伤了先躲到墙后面，用医疗包回血，再接着打。', 'The ones with a blue arrow are on your team. Stay near them.': '头上有蓝箭头的是队友，跟着他们走。', 'You can try most weapons in the Shooting Range. Nobody shoots back there.': '大部分武器都能在靶场试，那里没人打你。',
+    'A Trial costs 1/20 of the price: one match with a weapon before you buy it.': '试用只要二十分之一的价钱：先用一局，再决定买不买。', 'You get donuts for every match, and more when you win.': '打完每一局都有甜甜圈，赢了更多。', 'The wheel in the shop is free once a day.': '商店里的转盘每天免费转一次。', 'Upgrades cost fragments. Chests have them.': '升级要用碎片，宝箱里有。',
+    'Standing still makes you easy to hit. Keep moving, even while you reload.': '站着不动很容易被打中。一直动，换弹的时候也动。', 'A shotgun is best right in front of somebody. From far away it does very little.': '霰弹枪要贴近了打，离远了几乎没用。', 'Every key can be changed: Settings, then Controls.': '按键都能改：设置 → 按键设置。',
+    'The Frying Pan does not stop bullets. Many have tried.': '平底锅挡不了子弹。很多人试过了。', 'Fists are free. They have always been free. They will always be free.': '拳头不要钱。一直不要钱，以后也不要钱。',
+    'every one for themselves': '没有队友，见谁打谁', '{n} fighters': '{n} 个人', 'Loadout': '装备', 'Emote: Bow': '鞠躬', 'Emote: Wave': '挥手', 'Emote: Nod': '点头', 'Emote: Shake Head': '摇头', 'Emote: Salute': '敬礼', 'Emote: Point': '指一下', 'Emote: Shrug': '耸肩', 'Emote: Clap': '鼓掌', 'Emote: Sit': '坐下', 'Emote: Lie Down': '躺下', 'Emote: Cheer': '欢呼', 'Emote: Laugh': '大笑', 'Emote: Thumbs Up': '竖大拇指',
+    'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开打」。',
+    'No connection. Trying again…': '断线了，正在重新连……', 'Something went wrong. If the game is stuck, load the page again.': '出了点小问题。要是卡住了，刷新一下页面。', 'The game did not load all the way. Load the page again.': '游戏没载入完整。刷新一下页面。', 'The game server is not running on this computer.': '这台电脑上的游戏服务器没开。',
     // the first screen, the ways to play, the ready kits, the first matches (game-sets.js, easy-start.js)
     'Modes': '换玩法', 'Weapons': '换武器', 'Shop': '商店', 'Nickname (or leave it empty)': '昵称（不填也行）',
     'LOBBY': '大厅', 'Back to The Nexus (Esc)': '回大厅（Esc）', 'Level {n}': '{n} 级', 'ADMIN': '管理员', 'ADMIN PANEL': '管理面板', 'Admin Pass: {n} min': '管理员通行证：还剩 {n} 分钟',
@@ -230,7 +239,6 @@
     'SUSHI': '寿司',
     'BACK TO SUSHI GAMES, RANKINGS, ACCOUNT': '回寿司游戏 · 排行榜 · 账号',
     'You are signed in with your Sushi ID. Change its password on sushigamelab.com.': '你是用寿司账号登录的，要改密码请到 sushigamelab.com。',
-    'cannot reach server — is it running on port 3001?': '连不上服务器——它在 3001 端口运行了吗？',
     'cannot reach the server right now — check your connection and try again': '暂时连不上服务器——检查一下网络再试',
     // server errors shown to players
     'user not found': '找不到这个用户',
@@ -255,7 +263,6 @@
         '🛒 OPEN SHOP': '🛒 商店',
     '📖 WIKI': '📖 百科',
     '🔊 SHOOT FX': '🔊 枪声',
-    '🎯 AIM ASSIST': '🎯 瞄准辅助',
     '🎨 GUN SKINS': '🎨 枪械皮肤',
     '📹 KILL LOG': '📹 击杀记录',
     '💬 CHARACTER CHAT': '💬 角色聊天',
@@ -264,7 +271,6 @@
         // vehicles and mortars on a phone (#23), and their announcements (never translated before)
     'PILOT': '驾驶', 'EXIT': '离开',
     '{icon} Tap PILOT to get in the {what} · HP {hp}': '{icon} 点「驾驶」上{what} · 生命 {hp}',
-    '🎯 Tap PILOT to use the mortar · {a}/{b} shells · HP {hp}': '🎯 点「驾驶」操作迫击炮 · {a}/{b} 发炮弹 · 生命 {hp}',
     '{a}/{b} shells · FIRE to fire · EXIT to leave': '{a}/{b} 发炮弹 · 点开火发射 · 点离开下来',
     '🚙 ENTERED JEEP': '🚙 上车了', '🚁 ENTERED HELI': '🚁 上直升机了',
     'WASD drive · LMB fire · F exit': 'WASD 驾驶 · 左键开火 · F 下车',
@@ -466,7 +472,6 @@
     'Skybridge: mid to long range. Girder platforms over a drop: a risky middle, two outer walkways and a raised centre.': 'Skybridge：中远距离。深渊上的钢梁平台：危险的中路、两条外侧走道和高架中心。',
     'Vertex: mid to long range. A construction site with a two-storey tower in the middle and scaffolds at the sides.': 'Vertex：中远距离。建筑工地：中央两层塔楼，两侧脚手架。',
     'Trainyard: mid range. Lanes between stopped trains, a footbridge across the middle.': 'Trainyard：中距离。停靠列车之间的通道，中间横跨一座天桥。',
-    'Ruins: an open jungle temple: a raised sanctuary in a ringed court, broken arches and wide flanking wings.': 'Ruins：中距离。残墙、石柱和拱门环绕的高台祭坛。',
     'Factory Core: mid range. A symmetric works around a furnace you can fight over from four sides.': 'Factory Core：中距离。对称厂区，四面都能争夺中央熔炉。',
     'Desert Depot: mid range. Storage silos, two sheds and loose cargo on open ground.': 'Desert Depot：中距离。开阔地上的储罐、两间仓棚和散落货物。',
     'Data Center: mid range. Rows of server racks around a raised control floor.': 'Data Center：中距离。成排服务器机架围绕着高架控制台。',
@@ -790,7 +795,6 @@
     // lobby / interact prompts
     '{icon} Press F to pilot {what} · HP {hp}': '{icon} 按 F 驾驶{what} · 生命 {hp}',
     'helicopter': '直升机', 'jeep': '吉普车',
-    '🎯 Press F to pilot mortar · {a}/{b} shells · HP {hp}': '🎯 按 F 操作迫击炮 · {a}/{b} 发炮弹 · 生命 {hp}',
 
     // ── Loadout ──────────────────────────────────────────────────────────────
     'SELECT LOADOUT': '选择装备',
@@ -898,7 +902,6 @@
     'Defend the hill! Enemies incoming!': '守住山头！敌人来了！',
     'Hit the targets · No enemies!': '打靶 · 没有敌人！',
     '{n} players · 3 lives each · last alive wins': '{n} 名玩家 · 每人 3 条命 · 活到最后的赢',
-    '💡 DID YOU KNOW?': '💡 你知道吗？',
     'ELIMINATED': '已淘汰',
     'FROZEN': '冻住了', 'You turned to ice': '你变成了冰块',
     'Killed by {name}': '被 {name} 击杀',
@@ -1261,50 +1264,11 @@
     'GG!': 'GG！', 'Distract them!': '吸引火力！',
 
     // ── Fun facts ────────────────────────────────────────────────────────────
-    '💡 The default loadout is more versatile than it looks.': '💡 默认装备其实比看上去好用。',
-    '💡 Aiming down sights tightens spread on every gun.': '💡 开镜瞄准能让每把枪都打得更准。',
-    '💡 Reloading early loses your reserve bullets — finish the mag.': '💡 提前换弹会浪费备弹——把弹匣打空再换。',
-    '💡 You can buy a Trial for 1/20 the price to test a weapon for one match.': '💡 花 1/20 的价格就能试用一把武器一局。',
-    '💡 Match wins award more donuts than losses — try to live.': '💡 赢一局拿的甜甜圈比输多——尽量活下来。',
-    '💡 Upgrades cost fragments — open chests to stack them.': '💡 升级要花碎片——多开宝箱攒碎片。',
-    '💡 Free spin resets daily at midnight UTC.': '💡 免费转盘每天 UTC 零点（北京时间早上 8 点）刷新。',
-    '💡 The shop is open between matches from the mode-select screen.': '💡 两局之间可以在模式选择页打开商店。',
-    '💡 Tap G to use your weapon ability; cooldown shown bottom-right.': '💡 按 G 使用武器技能，冷却时间显示在右下角。',
-    '💡 Free starter loadout: AK20 + SG-8 + Pistol + Flare + Fists + Pan + Frag + Medkit.': '💡 免费初始装备：AK20 + SG-8 + Pistol + Flare + 拳头 + 平底锅 + 破片手雷 + 医疗包。',
-    '🎯 Cycler never reloads — perfect for finishing weak enemies.': '🎯 Cycler 从不换弹——补刀残血敌人最合适。',
-    '🎯 SR-X one-shots headshots — aim for the dome.': '🎯 SR-X 爆头一枪毙命——瞄准脑袋。',
-    '🎯 SG100 hits like a truck up close, useless at range.': '🎯 SG100 近距离像卡车撞过来，远了就没用。',
-    '🎯 Stim Shot is faster than Medkit — use it mid-fight.': '🎯 兴奋剂比医疗包快——打架中途就能用。',
-    '🎯 Smoke bombs break enemy line-of-sight even with wallhacks.': '🎯 烟雾弹能挡住敌人视线，开了透视也看不见。',
-    '🎯 Vampire Blade heals you per hit — duel multiple enemies.': '🎯 吸血刃每砍一下都回血——一挑多也不怕。',
-    '🎯 RPD has no reload — perfect for prolonged firefights.': '🎯 RPD 不用换弹——最适合持久战。',
-    '🎯 Knife users move 2× as fast — close gaps fast.': '🎯 拿刀跑得快一倍——迅速贴近敌人。',
-    '🎯 Boombow charges up — a fully-drawn shot ignores armor.': '🎯 爆破弓要蓄力——拉满的一箭无视护甲。',
-    '🎯 Throwing a frag at your feet during a finisher kills you and them.': '🎯 绝境时往脚下扔手雷，能和对方同归于尽。',
     "🎯 KOTH gives 3 lives — don't waste them rushing the center first.": '🎯 山丘之王有 3 条命——别一开局就冲中间送掉。',
-    '🤫 Electric weapons hit harder on ice and water.': '🤫 电系武器在冰面和水里伤害更高。',
-    '🤫 Fire weapons burn hotter in the forest.': '🤫 火系武器在森林里烧得更旺。',
-    '🤫 Gravity weapons amplify in low-gravity zones.': '🤫 重力武器在低重力区威力更大。',
-    '🤫 Frost weapons are extra brutal in the tundra.': '🤫 冰系武器在冻原格外凶残。',
-    '🤫 Some sci-fi weapons grant you a double jump while equipped.': '🤫 有些科幻武器拿在手上能二段跳。',
-    '🤫 You can climb the skyscraper in URBAN.': '🤫 在 URBAN 地图可以爬上摩天楼。',
     "🤫 Chernobyl's 4 reactors can be destroyed for an XP bonus.": '🤫 切尔诺贝利的 4 座反应堆炸掉有额外奖励。',
-    '🤫 Airport glass + lights are breakable.': '🤫 机场的玻璃和灯都能打碎。',
-    '🤫 Mortars in Trenches can be piloted by holding E.': '🤫 壕沟地图的迫击炮按住 E 就能操作。',
-    '🤫 Helicopters in KOTH can be hijacked mid-air.': '🤫 山丘之王里的直升机能在半空中被劫走。',
     "🤫 The admin password is `(redacted)` — but it's patched now anyway.": '🤫 管理员密码是 `(已删除)`——反正已经修掉了。',
-    '🤫 Type the right unlock code and get free admin weapons.': '🤫 输对兑换码就能免费拿管理员武器。',
-    '🤫 0.3% wheel jackpot drops a random rare weapon ≥40,000 donuts.': '🤫 转盘有 0.3% 的大奖，送一把价值 40,000 甜甜圈以上的稀有武器。',
-    '😂 Chainsaw users are legally required to scream while charging.': '😂 拿电锯冲锋的人按规定必须边冲边喊。',
-    '😂 Frying Pan does NOT in fact deflect bullets. Stop trying.': '😂 平底锅真的挡不住子弹，别试了。',
     "😂 Confetti Cannon is everyone's favorite useless weapon.": '😂 彩纸炮是大家最爱的没用武器。',
-    '😂 Trash123 has every admin item. Suspicious.': '😂 Trash123 拥有所有管理员物品，很可疑。',
     "😂 Tennis Racket reflects bullets. We don't know how.": '😂 网球拍能把子弹打回去，我们也不知道为什么。',
-    '😂 Baguette ability "Eat" heals you. Carbs.': '😂 法棍的技能「吃」能回血。碳水的力量。',
-    '😂 Royal Minigun costs 3500. The "Royalty Bundle" includes 4 of those-tier items for 4500. Math.': '😂 皇家机枪要 3500。「皇家礼包」里有 4 件同级别的东西只要 4500。自己算吧。',
-    '😂 If you punch the wall, the wall punches back. Not really.': '😂 你打墙，墙会打回来。开玩笑的。',
-    '😂 Tac Nuke is balanced because it costs 250 of your fragile feelings.': '😂 战术核弹很平衡，因为它要花掉你 250 点脆弱的感情。',
-    '😂 Fists are free. They have always been free. They will always be free.': '😂 拳头免费。一直免费。永远免费。',
   };
 
   // ── engine ───────────────────────────────────────────────────────────────
@@ -1320,6 +1284,7 @@
 
   const isPattern = k => /\{\w+\}/.test(k);
   const norm = k => k.replace(/\s+/g, ' ').trim(); // "Open chests…\n      Use 100…" ↔ one spaced line
+  Object.assign(ZH, window.PVP_ZH_TEXTS);      // i18n-texts.js: the long sentences
   // '🥧 PIE FIGHT' is there, 'PIE FIGHT' is not: the words without the picture in front mean the same.
   for (const [k, v] of Object.entries(ZH)) {
     const pic = /^[\p{Extended_Pictographic}\uFE0F\u200D]+ +/u.exec(k)?.[0], bare = pic && k.slice(pic.length);
@@ -1387,8 +1352,8 @@
 
   // ── the DOM side ─────────────────────────────────────────────────────────
   // input stays in: only its placeholder/title are touched, never its value
-  const SKIP = '[data-no-i18n], script, style, textarea, select, #err, #cc-msgs';   // chat lines carry data-no-i18n now (#29)
-  const ATTRS = ['placeholder', 'title', 'aria-label'];
+  const SKIP = '[data-no-i18n], script, style, textarea, option:not([value]), #cc-msgs';   // chat lines carry data-no-i18n now (#29)
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'label'];
   const textSrc = new WeakMap();   // text node → { src: English, out: what we wrote }
   const attrSrc = new WeakMap();   // element → { [attr]: { src, out } }
 

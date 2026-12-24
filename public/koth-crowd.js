@@ -30,9 +30,9 @@ function figure() {                                     // legs, body, head and 
 function step(bot, dt) {
   if (!crowded()) return dt;
   const d = Math.hypot(bot.x - camera.position.x, bot.z - camera.position.z), every = d < 50 ? 1 : d < 120 ? 3 : 6;
-  bot._owed = Math.min(0.1, (bot._owed || 0) + dt);
-  if ((frame + (bot._turn ??= Math.floor(Math.random() * 4))) % every) return 0;
-  const owed = bot._owed; bot._owed = 0;
+  bot._owed = (bot._owed || 0) + dt;
+  if ((frame + (bot._turn ??= Math.floor(Math.random() * 4))) % every && bot._owed < 0.1) return 0;   // on a slow computer nobody loses time by waiting
+  const owed = Math.min(0.1, bot._owed); bot._owed = 0;
   return owed;
 }
 const tick = () => { frame++; };

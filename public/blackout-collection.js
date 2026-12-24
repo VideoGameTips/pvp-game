@@ -127,21 +127,26 @@
     if(!dialog){dialog=document.createElement('dialog');dialog.id='blackout-collection';document.body.appendChild(dialog);}
     dialog.className='blackout-collection';
     let tab=definitions.find(s=>s.targetItem===focusId)?.slot||'primary',query='',busy=false;
+    // Only the cards: the box you type in stays the same one.
+    const items=()=>{
+      const rows=definitions.filter(s=>s.slot===tab&&(!s.restricted||currentUser?.isAdmin)&&(!query||(s.name+' '+s.itemName).toLowerCase().includes(query.toLowerCase())));
+      dialog.querySelector('.bo-items').innerHTML=`${rows.map(s=>{const own=wrapUnlocked(s.id),on=equippedWraps[s.targetItem]===s.id;return `<article><img data-blackout-preview="${s.id}" alt="${escHtml(s.itemName)}"><span>${escHtml(s.itemName)}</span><h3>${escHtml(s.name)}</h3><button type="button" data-item="${s.id}" ${busy||on?'disabled':''}>${on?'Equipped':own?'Equip':'Unlock · '+money(ITEM_PRICE)}</button></article>`;}).join('')||'<p>No matching items.</p>'}`;
+      hydrate(dialog);
+      dialog.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{const s=definitions.find(s=>s.id===b.dataset.item);if(wrapUnlocked(s.id)){equip(s);render();}else buy(s.targetItem,s);});
+    };
+    const buy=async(id,skin)=>{if(busy)return;busy=true;render();try{if(await purchase(id)){if(skin)equip(skin);}}finally{busy=false;render();}};
     const render=()=>{
       const admin=!!currentUser?.isAdmin,missing=definitions.filter(s=>!wrapUnlocked(s.id));
-      const rows=definitions.filter(s=>s.slot===tab&&(!s.restricted||admin)&&(!query||(s.name+' '+s.itemName).toLowerCase().includes(query.toLowerCase())));
       dialog.innerHTML=`<header><div><h2>BLACKOUT</h2><span class="bo-legend">LEGENDARY COLLECTION</span></div><button type="button" data-close aria-label="Close collection" title="Close">&#215;</button></header>
         <div class="bo-controls"><div role="tablist">${['primary','secondary','melee','support'].map(t=>`<button role="tab" type="button" aria-selected="${t===tab}" data-tab="${t}">${t==='support'?'Utilities':t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><input type="search" placeholder="Search collection" aria-label="Search collection" value="${escHtml(query)}"></div>
         <div class="bo-summary"><span>${definitions.length-missing.length} / ${definitions.length} owned</span><button type="button" data-bundle ${busy||!missing.length?'disabled':''}>${missing.length?'Unlock Collection · '+money(missing.length*BUNDLE_UNIT):'Collection Owned'}</button><button type="button" data-equip-all>Equip Owned</button></div>
-        <div class="bo-items">${rows.map(s=>{const own=wrapUnlocked(s.id),on=equippedWraps[s.targetItem]===s.id;return `<article><img data-blackout-preview="${s.id}" alt="${escHtml(s.itemName)}"><span>${escHtml(s.itemName)}</span><h3>${escHtml(s.name)}</h3><button type="button" data-item="${s.id}" ${busy||on?'disabled':''}>${on?'Equipped':own?'Equip':'Unlock · '+money(ITEM_PRICE)}</button></article>`;}).join('')||'<p>No matching items.</p>'}</div><p role="status" class="bo-status"></p>`;
-      hydrate(dialog);
+        <div class="bo-items"></div><p role="status" class="bo-status"></p>`;
+      items();
       dialog.querySelector('[data-close]').onclick=()=>dialog.close();
       dialog.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
-      dialog.querySelector('input').oninput=e=>{const input=e.target,at=input.selectionStart;query=input.value;render();const n=dialog.querySelector('input');n.focus();try{n.setSelectionRange(at,at);}catch{}};
-      const buy=async(id,skin)=>{if(busy)return;busy=true;render();try{if(await purchase(id)){if(skin)equip(skin);}}finally{busy=false;render();}};
+      dialog.querySelector('input').oninput=e=>{query=e.target.value;items();};
       dialog.querySelector('[data-bundle]').onclick=()=>buy('all');
       dialog.querySelector('[data-equip-all]').onclick=()=>{let count=0;for(const s of definitions)if((!s.restricted||admin)&&wrapUnlocked(s.id)){equip(s);count++;}render();dialog.querySelector('[role="status"]').textContent=count+' finishes equipped.';};
-      dialog.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{const s=definitions.find(s=>s.id===b.dataset.item);if(wrapUnlocked(s.id)){equip(s);render();}else buy(s.targetItem,s);});
     };
     render();if(!dialog.open)dialog.showModal();
   }

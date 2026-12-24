@@ -1044,6 +1044,7 @@
 </head>
 <body class="login-open">
   <script src="icons.js"></script>   <!-- the line icons: PVP_ICON(name), <i data-ico="name"></i> -->
+  <script src="i18n-texts.js"></script>
   <script src="i18n.js"></script>   <!-- first, so that no screen shows English before it shows Chinese -->
   <!-- A nickname is enough to play (#11): a guest gets a real account behind the scenes, with a
        random secret kept on this device. The password only matters for playing elsewhere. -->
@@ -1398,39 +1399,29 @@
         console.warn('Ignored opaque script error event with no source location.');
         return true;
       }
-      var el = document.getElementById('err');
-      el.style.display = 'block';
-      el.textContent = 'JS ERROR:\n' + msg + '\n' + src + ':' + line + (col ? ':' + col : '') + (err && err.stack ? '\n' + err.stack : '');
-      // The banner never takes a touch (the look pad and buttons sit under it) and goes away by itself once the game has had time to show it.
-      clearTimeout(window.__errHide); window.__errHide = setTimeout(function () { el.style.display = 'none'; }, 12000);
+      console.error('[game]', msg, src + ':' + line + (col ? ':' + col : ''));
+      trouble();
       return false;
     };
+    // One plain sentence for the player; what exactly happened is in the console. It never takes a touch (the look pad and buttons sit under it) and goes away by itself.
+    function trouble(text, stay) {
+      var el = document.getElementById('err');
+      el.style.display = 'block';
+      el.textContent = I18N.t(text || 'Something went wrong. If the game is stuck, load the page again.');
+      clearTimeout(window.__errHide); if (!stay) window.__errHide = setTimeout(function () { el.style.display = 'none'; }, 12000);
+    }
     window.addEventListener('unhandledrejection', function(e) {
       var msg = String(e.reason), nm = e.reason && e.reason.name;
       if (msg.indexOf('pointer lock') !== -1 || msg.indexOf('pointerlock') !== -1) return;
       // Browser refusals nobody can act on (a blocked autoplay or fullscreen, an interrupted play(), a locked screen orientation) are not game errors.
       if (nm === 'NotAllowedError' || nm === 'AbortError' || nm === 'NotSupportedError' || nm === 'SecurityError' || /play\(\) request|fullscreen|orientation|user gesture|AudioContext/i.test(msg)) { console.warn('Ignored browser refusal:', msg); return; }
-      var el = document.getElementById('err');
-      el.style.display = 'block';
-      el.textContent += '\nPromise: ' + e.reason;
-      clearTimeout(window.__errHide); window.__errHide = setTimeout(function () { el.style.display = 'none'; }, 12000);
+      trouble();
     });
   </script>
 
   <script src="three.min.js"></script>
-  <script>
-    if (typeof THREE === 'undefined') {
-      document.getElementById('err').style.display='block';
-      document.getElementById('err').textContent='Failed to load three.min.js';
-    }
-  </script>
   <script src="socket.io.min.js"></script>
-  <script>
-    if (typeof io === 'undefined') {
-      document.getElementById('err').style.display='block';
-      document.getElementById('err').textContent='Failed to load socket.io.min.js';
-    }
-  </script>
+  <script>if (typeof THREE === 'undefined' || typeof io === 'undefined') trouble('The game did not load all the way. Load the page again.', true);</script>
   <script src="game-sets.js"></script>   <!-- the modes, their groups, what PLAY starts, the ready kits; makes the mode cards -->
   <script src="equipment-models.js"></script>
   <script src="shop-catalog.js?v=37860d43dc30"></script>

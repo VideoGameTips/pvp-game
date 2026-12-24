@@ -3107,11 +3107,11 @@ function openCommsMenu(kind = 'z') {
     document.body.appendChild(menu);
   }
   const lines = getActiveCommsLines();
-  const headerLabel = kind === 'x' ? 'SECONDARY CHAT [X]' : 'PRIMARY CHAT [Z]';
+  const own = keyLabel(keyBoundTo(kind === 'x' ? 'comms2' : 'comms1')), headerLabel = (kind === 'x' ? 'SECONDARY' : 'PRIMARY') + ' CHAT [' + own + ']';
   const headerColor = kind === 'x' ? '#ffaa66' : '#66ccff';
-  const altKey = kind === 'x' ? 'Z' : 'X';
+  const altKey = keyLabel(keyBoundTo(kind === 'x' ? 'comms1' : 'comms2'));
   // Build the option list
-  menu.innerHTML = `<div style="font-size:11px;letter-spacing:3px;color:${headerColor};margin-bottom:6px;text-align:center;">${headerLabel} — press 1–9</div>`
+  menu.innerHTML = `<div style="font-size:11px;letter-spacing:3px;color:${headerColor};margin-bottom:6px;text-align:center;">${headerLabel} · press 1–9</div>`
     + lines.map((l, i) =>
         `<div data-idx="${i}" class="comms-opt" style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:rgba(40,40,50,0.7);border-radius:6px;cursor:pointer;border-left:3px solid ${l.color};">
           <span style="color:${l.color};font-weight:bold;font-size:13px;min-width:14px;">${i+1}</span>
@@ -3119,7 +3119,7 @@ function openCommsMenu(kind = 'z') {
           <span style="font-size:13px;flex:1;">${l.txt}</span>
         </div>`
       ).join('')
-    + `<div style="font-size:10px;color:#666;margin-top:4px;text-align:center;">[${altKey}] for other wheel · [Esc] or [${kind.toUpperCase()}] to close</div>`;
+    + `<div style="font-size:10px;color:#666;margin-top:4px;text-align:center;">[${altKey}] for other wheel · [Esc] or [${own}] to close</div>`;
   menu.style.display = 'flex';
   // Click handlers
   Array.from(menu.querySelectorAll('.comms-opt')).forEach(el => {
@@ -45290,7 +45290,7 @@ function openEmotes() {
     menu.style.cssText = 'position:fixed;left:50%;bottom:10%;transform:translateX(-50%);width:min(600px,94vw);max-height:70vh;overflow:auto;z-index:9950;background:rgba(12,15,20,.94);border:1px solid #657780;border-radius:8px;padding:14px;color:white;font-family:inherit;';
     const keyName = code => ({ Minus: '-', Equal: '=' }[code] || code.replace(/^(Digit|Key)/, ''));
     menu.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:12px"><strong>EMOTES</strong><button type="button" data-close aria-label="Close emotes">&#215;</button></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px">'
-      + EMOTE_WHEEL.map(e => { const tint = e.rarity === 'Rare' ? '#46a6ff' : '#8d99a6'; return `<button type="button" data-emote="${e.id}" style="min-height:52px;background:#263039;color:white;border:1px solid ${tint};border-radius:6px;cursor:pointer;font-family:inherit;text-align:left;padding:6px 8px"><span style="float:right;opacity:.6">${keyName(e.key)}</span><span style="display:block">${e.name}</span><small style="color:${tint}">${e.rarity || '&nbsp;'}</small></button>`; }).join('') + '</div>';
+      + EMOTE_WHEEL.map(e => { const tint = e.rarity === 'Rare' ? '#46a6ff' : '#8d99a6'; return `<button type="button" data-emote="${e.id}" style="min-height:52px;background:#263039;color:white;border:1px solid ${tint};border-radius:6px;cursor:pointer;font-family:inherit;text-align:left;padding:6px 8px"><span style="float:right;opacity:.6">${keyName(e.key)}</span><span style="display:block">${(n => I18N.exact('Emote: ' + n).replace('Emote: ', ''))(e.name)}</span><small style="color:${tint}">${e.rarity || '&nbsp;'}</small></button>`; }).join('') + '</div>';
     menu.querySelector('[data-close]').addEventListener('click', () => { stopSocialView(); requestPointerLockSafe(); });
     menu.querySelectorAll('[data-emote]').forEach(b => b.addEventListener('click', () => startEmote(b.dataset.emote)));
     document.body.appendChild(menu);
@@ -49596,7 +49596,7 @@ function _replayKill(now) {
   R.killed = true; R.punch = 1;
   showHitmarker('kill'); try { playHitConfirmSound('kill'); playSoundEvent('replay_boom', { volume: 1.0, minGap: 0 }); } catch (e) {}
   const fl = R.ui.flash; fl.style.transition = 'none'; fl.style.opacity = '0.55'; requestAnimationFrame(() => { fl.style.transition = 'opacity .6s'; fl.style.opacity = '0'; });
-  R.ui.title.textContent = 'ELIMINATED BY ' + R.killerName;
+  R.ui.title.textContent = I18N.t('ELIMINATED BY {who}', { who: R.killerName });
   R.ui.sub.textContent = [R.weaponName, Math.round(R.dist) + ' m', R.head ? 'HEADSHOT' : ''].filter(Boolean).join('  ·  ').toUpperCase();
   R.ui.banner.style.opacity = '1'; R.ui.banner.style.transform = 'translateY(0)';
 }
@@ -68903,9 +68903,7 @@ socket.on('init', data => {
 socket.on('connect_error', () => {
   const el = document.getElementById('err');
   el.style.display = 'block';
-  el.textContent = IS_LOCAL_DEV
-    ? 'Cannot reach the game server. Start it, then open http://localhost:3001'
-    : 'Lost connection to the game server. Reconnecting…';
+  el.textContent = IS_LOCAL_DEV ? 'Cannot reach the game server. Start it, then open http://localhost:3001' : 'No connection. Trying again…';
 });
 socket.on('connect', () => {
   const el = document.getElementById('err');
@@ -80772,55 +80770,23 @@ let pvpMatch = null;
 
 // ── 🏛️ Staging-lobby state ───────────────────────────────────────────────
 // ── 💡 Fun facts shown in lobby + at match start ─────────────────────
+// Short, true, and useful in the next match. (Chinese: i18n.js)
 const FUN_FACTS = [
-  // 🧠 Useful
-  '💡 The default loadout is more versatile than it looks.',
-  '💡 Aiming down sights tightens spread on every gun.',
-  '💡 Reloading early loses your reserve bullets — finish the mag.',
-  '💡 You can buy a Trial for 1/20 the price to test a weapon for one match.',
-  '💡 Match wins award more donuts than losses — try to live.',
-  '💡 Upgrades cost fragments — open chests to stack them.',
-  '💡 Free spin resets daily at midnight UTC.',
-  '💡 The shop is open between matches from the mode-select screen.',
-  '💡 Tap G to use your weapon ability; cooldown shown bottom-right.',
-  '💡 Free starter loadout: AK20 + SG-8 + Pistol + Flare + Fists + Pan + Frag + Medkit.',
-  // 🎯 Strategic
-  '🎯 Cycler never reloads — perfect for finishing weak enemies.',
-  '🎯 SR-X one-shots headshots — aim for the dome.',
-  '🎯 SG100 hits like a truck up close, useless at range.',
-  '🎯 Stim Shot is faster than Medkit — use it mid-fight.',
-  '🎯 Smoke bombs break enemy line-of-sight even with wallhacks.',
-  '🎯 Vampire Blade heals you per hit — duel multiple enemies.',
-  '🎯 RPD has no reload — perfect for prolonged firefights.',
-  '🎯 Knife users move 2× as fast — close gaps fast.',
-  '🎯 Bow charges up — a fully-drawn shot ignores armor.',
-  '🎯 Throwing a frag at your feet during a finisher kills you and them.',
-  '🎯 KOTH gives 3 lives — don\'t waste them rushing the center first.',
-  // 🤫 Secretive
-  '🤫 Electric weapons hit harder on ice and water.',
-  '🤫 Fire weapons burn hotter in the forest.',
-  '🤫 Gravity weapons amplify in low-gravity zones.',
-  '🤫 Frost weapons are extra brutal in the tundra.',
-  '🤫 Some sci-fi weapons grant you a double jump while equipped.',
-  '🤫 You can climb the skyscraper in URBAN.',
-  '🤫 Chernobyl\'s 4 reactors can be destroyed for an XP bonus.',
-  '🤫 Airport glass + lights are breakable.',
-  '🤫 Mortars in Trenches can be piloted by holding E.',
-  '🤫 Helicopters in KOTH can be hijacked mid-air.',
-  '🤫 The admin password is `(redacted)` — but it\'s patched now anyway.',
-  '🤫 Type the right unlock code and get free admin weapons.',
-  '🤫 0.3% wheel jackpot drops a random rare weapon ≥40,000 donuts.',
-  // 😂 Funny
-  '😂 Chainsaw users are legally required to scream while charging.',
-  '😂 Frying Pan does NOT in fact deflect bullets. Stop trying.',
-  '😂 Confetti Cannon is everyone\'s favorite useless weapon.',
-  '😂 Trash123 has every admin item. Suspicious.',
-  '😂 Tennis Racket reflects bullets. We don\'t know how.',
-  '😂 Baguette ability "Eat" heals you. Carbs.',
-  '😂 Royal Minigun costs 3500. The "Royalty Bundle" includes 4 of those-tier items for 4500. Math.',
-  '😂 If you punch the wall, the wall punches back. Not really.',
-  '😂 Tac Nuke is balanced because it costs 250 of your fragile feelings.',
-  '😂 Fists are free. They have always been free. They will always be free.',
+  'Aim before you shoot: every gun hits better that way.',
+  'Out of bullets with somebody in front of you? Your pistol is quicker than a new magazine.',
+  'A hit on the head does more damage.',
+  'Hurt? Get behind a wall, take the medkit, then fight on.',
+  'The ones with a blue arrow are on your team. Stay near them.',
+  'You can try most weapons in the Shooting Range. Nobody shoots back there.',
+  'A Trial costs 1/20 of the price: one match with a weapon before you buy it.',
+  'You get donuts for every match, and more when you win.',
+  'The wheel in the shop is free once a day.',
+  'Upgrades cost fragments. Chests have them.',
+  'Standing still makes you easy to hit. Keep moving, even while you reload.',
+  'A shotgun is best right in front of somebody. From far away it does very little.',
+  'Every key can be changed: Settings, then Controls.',
+  'The Frying Pan does not stop bullets. Many have tried.',
+  'Fists are free. They have always been free. They will always be free.',
 ];
 function pickFunFact() { return FUN_FACTS[Math.floor(Math.random() * FUN_FACTS.length)]; }
 // 💡 Show one at the bottom of a screen you are already sitting on — loadout, waiting,
@@ -81568,7 +81534,7 @@ async function authRequest(url, body, method = 'POST', options = {}) {
   } catch (e) {
     console.warn('[auth] network error:', e?.message || e, '(base:', AUTH_BASE + ')');
     return { error: IS_LOCAL_DEV
-      ? 'cannot reach server — is it running on port 3001?'
+      ? 'The game server is not running on this computer.'
       : 'cannot reach the server right now — check your connection and try again' };
   }
 }
@@ -82114,7 +82080,7 @@ function openDuelPicker() {
   const chip = id => `<button data-duel="${escHtml(id)}" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);color:#fff;border-radius:8px;min-height:34px;padding:5px 10px;font-family:inherit;font-size:12.5px;cursor:pointer;">${escHtml(castName(id))}</button>`;
   const all = Object.keys(window.CHAT_CAST || {});
   // The real people in The Nexus with you (#46) — the hub is one room now, so they're in `players`.
-  const humans = inLobby ? Object.values(players).filter(p => p && !p.isBot && p.id !== myId && remoteMeshes[p.id]) : [];
+  const humans = inLobby ? Object.values(players).filter(p => p && !p.isBot && !p.isDummy && p.id !== myId && remoteMeshes[p.id]) : [];
   panel.style.display = 'block';
   panel.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #4a3a1c;padding-bottom:10px;">
