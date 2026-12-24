@@ -10423,6 +10423,21 @@ function _atmoMakeFx(key) {
   }
   return f;
 }
+// How high the roofs and blocks reach over each square metre of the map, so rain and snow stop there instead of falling into the rooms below.
+let _roofs = null;
+function _roofAt(x, z) {
+  if (_roofs?.map !== ATMO.name) {
+    const b = MAP_BOUNDS[ATMO.name] || { halfX: 60, halfZ: 60 }, hx = Math.min(200, Math.ceil(b.halfX)), hz = Math.min(200, Math.ceil(b.halfZ || b.halfX)), W = hx * 2, top = new Float32Array(W * hz * 2);
+    for (const c of wallColliders) {
+      if (c.max.y > 30) continue;                                   // (the unseen walls round a map go up for ever)
+      for (let j = Math.max(0, Math.round(c.min.z + hz)); j < Math.min(hz * 2, Math.round(c.max.z + hz)); j++)
+        for (let i = Math.max(0, Math.round(c.min.x + hx)); i < Math.min(W, Math.round(c.max.x + hx)); i++) top[j * W + i] = Math.max(top[j * W + i], c.max.y);
+    }
+    _roofs = { map: ATMO.name, hx, hz, W, top };
+  }
+  const { hx, hz, W, top } = _roofs, i = Math.floor(x + hx), j = Math.floor(z + hz);
+  return i >= 0 && j >= 0 && i < W && j < hz * 2 ? top[j * W + i] : 0;
+}
 function _atmoUpdateFx(dt, on) {
   const t = ATMO.t, A = ATMO.windA, gust = ATMO.gust, cx = camera.position.x, cz = camera.position.z;
   for (const f of ATMO.fx) {
@@ -10434,7 +10449,7 @@ function _atmoUpdateFx(dt, on) {
       for (let i = 0; i < f.n; i++) {
         const s = sf[i], vx = Math.cos(A) * 6 * lean * s, vz = Math.sin(A) * 6 * lean * s, vy = sp.vy * s;
         let x = hd[i * 3] + vx * dt, y = hd[i * 3 + 1] + vy * dt, z = hd[i * 3 + 2] + vz * dt;
-        if (y < 0) { y += sp.h; x = cx + (Math.random() * 2 - 1) * B; z = cz + (Math.random() * 2 - 1) * B; }
+        if (y < _roofAt(x, z)) { y = sp.h * (0.9 + Math.random() * 0.1); x = cx + (Math.random() * 2 - 1) * B; z = cz + (Math.random() * 2 - 1) * B; }
         let dx = x - cx, dz = z - cz; if (dx > B) x -= 2 * B; else if (dx < -B) x += 2 * B; if (dz > B) z -= 2 * B; else if (dz < -B) z += 2 * B;
         hd[i * 3] = x; hd[i * 3 + 1] = y; hd[i * 3 + 2] = z;
         pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z; pos[i * 6 + 3] = x - vx * 0.045; pos[i * 6 + 4] = y - vy * 0.045; pos[i * 6 + 5] = z - vz * 0.045;
@@ -10447,7 +10462,7 @@ function _atmoUpdateFx(dt, on) {
         let x = pos[i * 3] + (wx * s + Math.sin(t * 0.9 + p) * turb * 0.5) * dt, y = pos[i * 3 + 1] + (vy0 * s + Math.sin(t * 1.3 + p * 1.7) * turb * 0.25) * dt, z = pos[i * 3 + 2] + (wz * s + Math.cos(t * 0.8 + p * 1.3) * turb * 0.5) * dt;
         const dx = x - cx, dz = z - cz;
         if (dx > B) x -= 2 * B; else if (dx < -B) x += 2 * B; if (dz > B) z -= 2 * B; else if (dz < -B) z += 2 * B;
-        if (y < 0.05) y = vy0 < -0.3 ? H : 0.05; else if (y > H) y = vy0 > 0.3 ? 0.1 : H * 0.9;
+        if (y < 0.05 || (vy0 < -0.3 && y < _roofAt(x, z))) y = vy0 < -0.3 ? H : 0.05; else if (y > H) y = vy0 > 0.3 ? 0.1 : H * 0.9;
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
       }
       f.obj.geometry.attributes.position.needsUpdate = true;
