@@ -154,8 +154,8 @@ async function browserChecks() {
         return [pose.rear,pose.front].map(v=>v.clone().applyQuaternion(q).add(m.position).toArray());
       });
       assert.ok(aiming.every(p=>Math.abs(p[0])<.001&&Math.abs(p[1])<.001),'Misaligned optic');
-      await page.evaluate(()=>{
-        selectMode('battle_simulator');
+      await page.evaluate(async()=>{
+        await needPack('battle_simulator'); selectMode('battle_simulator');
         const map=document.getElementById('bs-map');map.value='duel_grid';map.onchange();
         const sim=PVP_BATTLE_SIM,s=sim.state;
         s.weapon='lever';s.utility='';s.hp=3000;
