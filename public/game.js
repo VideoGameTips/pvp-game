@@ -16232,99 +16232,6 @@ function phoenixKillFlare(targetId, killerId) {
   requestAnimationFrame(step);
 }
 
-function buildDoubleTrouble() {
-  // 💥 Two massive barrel housings float apart from the frame, with four plates off them: fourteen pieces.
-  // Aiming locks the housings; a shot throws them back; a reload floats two shells in; a look takes it apart.
-  const g = new THREE.Group();
-  const black = gpPaint(0x0e0f11, 22, 0x30343a);
-  const steel = gpPaint(0x9aa2ab, 70, 0xdfe6ee);
-  const orange = gpPaint(0xff7a14, 90, 0xffd0a0, { emissive: 0x3a1600 });
-  const glowM = gpGlow(0xff8a2a);
-  const brass = gpPaint(0xd2a24a, 160, 0xfff0b0);
-  const parts = [];
-  const piece = (cx, cy, cz, hover) => { const p = new THREE.Group(); g.add(p); const q = { p, c: new THREE.Vector3(cx, cy, cz), hover: new THREE.Vector3(...hover), rest: new THREE.Vector3() }; parts.push(q); return { p, q }; };
-  const frame = piece(0, 0.012, 0.030, [0, 0, 0]).p;
-  gpBox(frame, black, 0.034, 0.046, 0.090, 0, 0.012, 0.030);
-  for (let i = 0; i < 4; i++) gpBox(frame, steel, 0.0356, 0.004, 0.012, 0, 0.026 - i * 0.012, 0.062);     // ridges across the rear of the frame
-  const spine = piece(0, 0.014, -0.012, [0, 0, -0.004]).p;                                                // the orange centre joint the housings lock onto
-  gpBox(spine, orange, 0.012, 0.052, 0.034, 0, 0.014, -0.012); gpBox(spine, steel, 0.016, 0.008, 0.010, 0, 0.044, -0.012);
-  const strap = piece(0, 0.040, 0.040, [0, 0.004, 0]).p; gpBox(strap, steel, 0.036, 0.008, 0.062, 0, 0.040, 0.040); gpBox(strap, black, 0.012, 0.006, 0.040, 0, 0.0455, 0.040);
-  const grip = piece(0, -0.050, 0.050, [0, -0.004, 0.004]).p;
-  gpPlate(grip, black, [[0.070, -0.010], [0.082, -0.090], [0.052, -0.108], [0.026, -0.092], [0.034, -0.010]], 0.030, -0.012);
-  for (let i = 0; i < 4; i++) gpBox(grip, steel, 0.0322, 0.003, 0.034, 0, -0.030 - i * 0.016, 0.054, 0.2);
-  const butt = piece(0, -0.108, 0.056, [0, -0.008, 0.006]).p; gpBox(butt, steel, 0.034, 0.012, 0.044, 0, -0.108, 0.056, 0.2); gpBox(butt, orange, 0.034, 0.003, 0.044, 0, -0.1015, 0.056, 0.2);
-  const trig = piece(0, -0.002, 0.018, [0, -0.004, 0]).p; gpBox(trig, orange, 0.006, 0.018, 0.006, 0, -0.002, 0.018, 0.25);
-  const guard = piece(0, -0.012, 0.028, [0, -0.006, 0]).p;
-  gpRing(guard, steel, 0.019, 0.0034, [6, 14, Math.PI * 1.05], 0, -0.014, 0.028, 0, Math.PI / 2, -0.4);
-  const latch = piece(0, 0.050, 0.010, [0, 0.006, 0]).p; gpBox(latch, steel, 0.010, 0.008, 0.050, 0, 0.050, 0.010, -0.05); gpBox(latch, orange, 0.012, 0.010, 0.010, 0, 0.050, -0.012);
-  const hous = [-1, 1].map(s => {                                                                         // the two barrel housings: big ridged rectangular blocks
-    const { p, q } = piece(s * 0.0225, 0.030, -0.095, [s * 0.012, 0.003, -0.010]);
-    gpBox(p, black, 0.030, 0.040, 0.150, s * 0.0225, 0.030, -0.095);
-    for (let i = 0; i < 7; i++) gpBox(p, steel, 0.0322, 0.0422, 0.006, s * 0.0225, 0.030, -0.040 - i * 0.021);   // the ribs
-    gpBox(p, black, 0.020, 0.028, 0.004, s * 0.0225, 0.030, -0.1715); gpBox(p, glowM, 0.010, 0.014, 0.0016, s * 0.0225, 0.030, -0.1736);   // the muzzle face, a hot bore
-    for (const [x, y] of [[s * 0.0388, 0.030], [s * 0.0225, 0.0518], [s * 0.0225, 0.0082]]) gpBox(p, orange, x === s * 0.0388 ? 0.004 : 0.012, x === s * 0.0388 ? 0.014 : 0.004, 0.014, x, y, -0.060);   // orange joints on the outside faces
-    return { p, q, s };
-  });
-  const plates = [];                                                                                      // four armour plates; each lies over a face of the barrels
-  const plate = (w, h, d, x, y, z, out) => {
-    const { p } = piece(x, y, z, out.map(v => v * 0.006)); gpBox(p, steel, w, h, d, x, y, z);
-    for (let k = 0; k < 3; k++) { const wide = w > h; gpBox(p, black, wide ? w * 0.9 : w + 0.0008, wide ? h + 0.0008 : h * 0.9, 0.006, x, y, z - 0.04 + k * 0.04); }       // ridges across the plate
-    plates.push({ p, out: new THREE.Vector3(...out) }); return p;
-  };
-  plate(0.082, 0.006, 0.126, 0, 0.0545, -0.082, [0, 1, 0]);
-  plate(0.082, 0.006, 0.126, 0, 0.0055, -0.082, [0, -1, 0]);
-  plate(0.006, 0.044, 0.126, -0.0435, 0.030, -0.082, [-1, 0, 0]);
-  plate(0.006, 0.044, 0.126, 0.0435, 0.030, -0.082, [1, 0, 0]);
-  const shells = [-1, 1].map(s => {
-    const sh = new THREE.Group(); sh.userData.eqFx = true; sh.visible = false;
-    gpMesh(sh, new THREE.CylinderGeometry(0.0125, 0.0125, 0.046, 12), new THREE.MeshPhongMaterial({ color: 0xd8321c, shininess: 60 }), 0, 0, 0, Math.PI / 2);
-    gpMesh(sh, new THREE.CylinderGeometry(0.0132, 0.0132, 0.012, 12), brass, 0, 0, 0.026, Math.PI / 2);
-    g.add(sh); return { sh, s };
-  });
-  gpDone(g, { muzzle: [0.030, -0.185], kick: 0.020, flash: _hackFlash(makeMuzzleFlash(), 0xff8a2a) });
-  const CEN = new THREE.Vector3(0, 0.020, -0.020), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let kick = 0, clunked = 0, snapped = false;
-  const clock = gunClock(g);
-  g._tick = (dt, now, assembling) => {
-    if (assembling) { for (const q of parts) q.p.position.set(0, 0, 0); shells.forEach(x => x.sh.visible = false); return; }
-    const { t0, inspecting, reloading, shot, aim } = clock.read(dt);
-    if (shot) kick = 1;
-    kick *= Math.exp(-dt * 11);
-    const loose = 1 - aim;                                                                                 // the housings float apart when idle and lock when aimed
-    parts.forEach((q, i) => { q.p.rotation.set(0, 0, 0); q.rest.copy(q.hover).multiplyScalar(loose); q.rest.y += Math.sin(now * 1.3 + i * 1.7) * 0.0016 * loose; q.p.position.copy(q.rest); });
-    hous.forEach(h => { h.p.position.z += 0.034 * kick; h.p.position.x -= h.s * 0.003 * kick; });              // thrown backward by the shot
-    plates.forEach(x => {                                                                                  // idle: just off the barrels. Aim: pushed out to show the joints. Fire: flung out and back.
-      x.p.position.copy(x.out).multiplyScalar(0.006 * loose * 0.5 + 0.014 * aim + 0.028 * kick);
-    });
-    shells.forEach(x => x.sh.visible = false);
-    if (reloading) {                                                                                        // the barrels split right apart, shells float in, the front snaps shut
-      const u = t0, sep = u < 0.18 ? gpEase(u / 0.18) : u < 0.66 ? 1 : 1 - gpClamp((u - 0.66) / 0.14) * gpClamp((u - 0.66) / 0.14);
-      hous.forEach(h => { h.p.position.x += h.s * 0.050 * sep; h.p.position.z -= 0.040 * sep; h.p.position.y += 0.010 * sep; });
-      plates.forEach(x => x.p.position.addScaledVector(x.out, 0.020 * sep));
-      shells.forEach(x => {
-        const k = gpEase(gpClamp((u - 0.20) / 0.42)), start = tmp.set(x.s * 0.030, 0.140, -0.020), end = tmp2.set(x.s * (0.0225 + 0.050), 0.030, -0.060 + 0.040);
-        x.sh.position.set(start.x + (end.x - start.x) * k, start.y + (end.y - start.y) * k + Math.sin(k * Math.PI) * 0.015, start.z + (end.z - start.z) * k);
-        x.sh.rotation.set(Math.sin(now * 5 + x.s) * 0.1 * (1 - k), 0, Math.sin(now * 4 + x.s) * 0.15 * (1 - k));
-        x.sh.scale.setScalar(Math.max(0.001, 1 - gpClamp((u - 0.56) / 0.10)));
-        x.sh.visible = u > 0.18 && u < 0.66;
-      });
-      if (u >= 0.80 && !snapped) { snapped = true; playEquipSound('snapin'); }
-    } else snapped = false;
-    if (inspecting) {                                                                                       // controlled demolition: fourteen pieces turning round an axis, then a clunk
-      const f = gpHold(t0, 0.14, 0.80);
-      const turn = Math.PI * 2 * gpEase(gpClamp((t0 - 0.14) / 0.66));
-      parts.forEach((q, i) => {
-        tmp.copy(q.c).sub(CEN).multiplyScalar(2.3).add(new THREE.Vector3(Math.sin(i * 2.4) * 0.02, Math.cos(i * 1.9) * 0.025, Math.sin(i * 1.3) * 0.02));
-        tmp2.copy(tmp).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).add(CEN).sub(q.c);
-        q.p.position.lerp(tmp2, f); q.p.rotation.y = turn * f;
-      });
-      if (t0 >= 0.90 && !clunked) { clunked = 1; playEquipSound('snapin'); playEquipSound('snapin'); }
-    } else clunked = 0;
-  };
-  g._calm = () => { kick = 0; snapped = false; clunked = 0; for (const q of parts) { q.p.position.set(0, 0, 0); q.p.rotation.set(0, 0, 0); } };
-  return g;
-}
-
 function spawnOrbitalBeam(pos) {
   // 🛰️ Where the grenade lands: a beam from the sky for 0.2 s and a targeting circle. Only for show; the damage is the launcher's own.
   const epoch = matchEpoch, t0 = performance.now();
@@ -46063,9 +45970,10 @@ function activateMeleeAbility() {
 }
 // Health back from something you did yourself: the server is told, and the bar moves at once.
 function healMe(amount) {
-  socket.emit('healSelf', { amount });
-  const me = players[myId];
-  if (me) { me.hp = Math.min(matchMaxHp(), (me.hp || 0) + amount); updateHealthHUD(me.hp); }
+  const me = players[myId], gain = me ? Math.min(amount, matchMaxHp() - me.hp) : 0;
+  if (gain <= 0 || isDead) return;
+  me.hp += gain; updateHealthHUD(me.hp);
+  socket.emit('healSelf', { amount: gain });
 }
 // The Spear is five throws a life, and each one stays where it lands. The Hatchet and the Tomahawk keep what they had: one
 // throw, then gone until the cooldown ends.
@@ -60459,7 +60367,7 @@ function updateBurnZones(dt) {
     if (z.theirs) continue;
     for (const foe of foesNear(z, z.radius, z.ownerId || myId)) {
       if (foe.id === myId) continue;
-      strikeFoe(foe.id, tickWeapon, { damageOverride: z.dps, periodic: true });
+      strikeById(foe.id, tickWeapon, { damageOverride: z.dps, periodic: true });
       const bot = z.molotov && resolveBot(foe.id);
       if (bot) bot._fireUntil = now + (z.igniteDur || 10000);
     }
@@ -60471,7 +60379,7 @@ function updateBurnZones(dt) {
     if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'molotov_fire');
     for (const bot of gameBots) {
       if (bot.dead || !(bot._fireUntil > now) || burnZones.some(z => z.molotov && Math.hypot(bot.x - z.x, bot.z - z.z) < z.radius)) continue;
-      strikeFoe(bot.id, 'molotov_fire', { periodic: true });
+      strikeById(bot.id, 'molotov_fire', { periodic: true });
     }
   }
 }
@@ -62913,7 +62821,7 @@ function explodeSupport(g) {
     if (g.isOwn) for (const foe of foesNear(pos, item.stunRadius || 8)) {
       const bot = resolveBot(foe.id);
       if (bot) bot._stunUntil = Date.now() + (item.stunDur || 4000);
-      strikeFoe(foe.id, 'stun_grenade');
+      strikeById(foe.id, 'stun_grenade');
     }
     return;
   }

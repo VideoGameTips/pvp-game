@@ -103,7 +103,7 @@ function blastReaches(pos, mesh) {
   return [1, 1.6].some(up => openLine(pos.x, pos.y + .3, pos.z, x, y + up, z));
 }
 // One hit of mine that is not a bullet, on whoever it is (a training dummy too).
-function strikeFoe(id, weaponId, opts) {
+function strikeById(id, weaponId, opts) {
   const mesh = remoteMeshes[id];
   if (!mesh) return null;
   const at = chestOf(mesh), dummy = TRAINING_DUMMIES.find(d => d.id === id);
@@ -133,7 +133,7 @@ function setOff(d) {
   if (camera.position.distanceTo(at) < 14) flashScreen('rgba(255,80,0,0.3)', 340);
   if (d.ownerId !== myId) return;
   near.forEach((f, i) => {
-    if (!i || !s.one) strikeFoe(f.id, d.item.id);          // (a land mine hurts the one who stepped on it and throws everybody up)
+    if (!i || !s.one) strikeById(f.id, d.item.id);          // (a land mine hurts the one who stepped on it and throws everybody up)
     const bot = d.item.launchVel && resolveBot(f.id);
     if (bot) { bot.yVel = d.item.launchVel; bot.y = bot.y || 0; }
   });
@@ -143,7 +143,7 @@ function shootAtFoe(d, now) {
   if (!foe) return;
   d.lastShot = now;
   const from = new THREE.Vector3(d.x, d.y + s.muzzle, d.z), to = new THREE.Vector3(foe.x, foe.y + 1, foe.z), [speed, color, size] = s.bolt;
-  if (d.ownerId === myId) strikeFoe(foe.id, s.hit);
+  if (d.ownerId === myId) strikeById(foe.id, s.hit);
   spawnLocalBullet(from, to.clone().sub(from).normalize(), `${s.hit}_b_${now}`, false, speed, color, size, s.hit, { visualOnly: true });
   spawnHitParticle(to);
   playSoundEvent('emp_zap', { position: from, volume: .6, minGap: 100 });
@@ -173,12 +173,6 @@ function bendBullets(d, dt, now) {
     if (b.isOwn || far > (d.item.magnetRadius || 5) || far < .1) continue;
     b.dir.x += dx / far * .06; b.dir.z += dz / far * .06; b.dir.normalize();
   }
-}
-function healMe(amount) {
-  const me = players[myId], gain = me ? Math.min(amount, matchMaxHp() - me.hp) : 0;
-  if (gain <= 0 || isDead) return;
-  me.hp += gain; updateHealthHUD(me.hp);
-  socket.emit('healSelf', { amount: gain });
 }
 const PACKAGE_GIFTS = [
   ['Full Heal', () => healMe(999)],
@@ -262,7 +256,7 @@ function updateBeeSwarms(dt) {
     }
     if (foe && foe.d < 1.8 && now - s.lastSting >= s.item.fireRate && openLine(p.x, p.y, p.z, foe.x, foe.y + 1, foe.z)) {
       s.lastSting = now;
-      const at = strikeFoe(foe.id, 'bee_sting');
+      const at = strikeById(foe.id, 'bee_sting');
       if (at) spawnHitParticle(at);
     }
   }
@@ -283,7 +277,7 @@ function updateDrones(dt, now) {
     p.set(camera.position.x + Math.cos(d.turn) * 1.4, camera.position.y + .25 + Math.sin(now * .005) * .1, camera.position.z + Math.sin(d.turn) * 1.4);
     d.mesh.rotation.y = d.turn;
     if (now - d.lastShot < d.every) continue;
-    const foe = foesNear({ x: p.x, y: p.y - 1.9, z: p.z }, 20, myId, { eye: 1.9 })[0], at = foe && strikeFoe(foe.id, 'guardian_drone');
+    const foe = foesNear({ x: p.x, y: p.y - 1.9, z: p.z }, 20, myId, { eye: 1.9 })[0], at = foe && strikeById(foe.id, 'guardian_drone');
     if (!at) continue;
     d.lastShot = now;
     spawnLocalBullet(p.clone(), at.sub(p).normalize(), `drone_b_${now}`, false, 200, 0xffcc66, .04, 'guardian_drone', { visualOnly: true });
@@ -322,7 +316,7 @@ function updateCalledIn(dt) {
     window.PVP_TROWEL?.blast(new THREE.Vector3(o.x, 1, o.z), o.radius);
     spawnAbilityAOEFX(new THREE.Vector3(o.x, .2, o.z), o.radius, 0xff2200);
     flashScreen('rgba(255,34,0,0.4)', 500);
-    for (const foe of foesNear({ x: o.x, y: 0, z: o.z }, o.radius, myId, { blind: true })) strikeFoe(foe.id, 'orbital_strike');
+    for (const foe of foesNear({ x: o.x, y: 0, z: o.z }, o.radius, myId, { blind: true })) strikeById(foe.id, 'orbital_strike');
     if (Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < o.radius) applyBotDamageToPlayer('orbital_strike', null);     // (yes, you too)
   }
 }
