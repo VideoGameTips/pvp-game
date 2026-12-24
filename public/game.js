@@ -61087,7 +61087,7 @@ function spawnGameBots() {
       const body=remoteMeshes[b.id];if(!body)continue;
       const cv=document.createElement('canvas');cv.width=512;cv.height=96;
       const ctx=cv.getContext('2d');ctx.textAlign='center';ctx.font='bold 32px Arial';ctx.fillStyle='#f2fffa';ctx.fillText(players[b.id].name,256,37);
-      ctx.font='20px Arial';ctx.fillStyle='#82c9b5';ctx.fillText('NPC VISITOR',256,72);
+      ctx.font='20px Arial';ctx.fillStyle='#82c9b5';ctx.fillText(I18N.t('NPC VISITOR'),256,72);
       const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:true}));
       tag.scale.set(3,.56,1);tag.position.y=2.4;body.add(tag);
     }
