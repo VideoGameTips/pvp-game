@@ -22517,7 +22517,7 @@ function updateAmmoHint() {
     const pool = weaponAmmo[currentWeaponIdx];
     if (pool && pool.ammo < 900000) {                      // lobby / range: bottomless, nothing to say
       if (pool.ammo <= 0) state = currentWeapon.id==='harpoon_gun' ? 'empty' : pool.reserve > 0 ? 'empty' : 'out';
-      else if (currentWeapon.id!=='harpoon_gun' && pool.ammo <= Math.max(1, Math.ceil((currentWeapon.mag || 30) * 0.25))) state = 'low';
+      else if ((currentWeapon.mag || 30) > 3 && currentWeapon.id!=='harpoon_gun' && pool.ammo <= Math.max(1, Math.ceil((currentWeapon.mag || 30) * 0.25))) state = 'low';
     }
   }
   hint.className = state;
