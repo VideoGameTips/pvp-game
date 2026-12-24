@@ -47402,12 +47402,14 @@ function _beginEquip(model, spec, melee, support = false) {
   _equipStep(_equip, 0);
 }
 
+// The second hand of something held in one: it stays away while the thing is drawn.
+const _handPutAway = (model, part) => !!model._hands?.hideFront && part === model._hands.front;
 function finishEquip() {
   const e = _equip;
   if (!e) return;
   _equip = null;
   for (const p of e.ps) {
-    p.c.position.copy(p.h.p); p.c.quaternion.copy(p.h.q); p.c.scale.copy(p.h.s); p.c.visible = true;
+    p.c.position.copy(p.h.p); p.c.quaternion.copy(p.h.q); p.c.scale.copy(p.h.s); p.c.visible = !_handPutAway(e.model, p.c);
   }
   if(e.type==='donutfold' && e.model._hands) {
     const H=e.model._hands;
@@ -47456,7 +47458,7 @@ function _equipStep(e, t) {
   const now = performance.now() / 1000;
   for (const p of e.ps) {
     const { c, h } = p;
-    c.visible = true;
+    c.visible = !_handPutAway(e.model, c);
     c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);      // where it rests; each way of arriving says what is different on the way
     switch (e.type) {
       case 'tenpiece': {
@@ -48801,9 +48803,9 @@ function drawScope() {
 
 window.addEventListener('resize', () => {
   if (isADS && isScopedWeapon(currentWeapon)) drawScope();
+  setWeaponADSPos(isADS);
 });
 
-  setWeaponADSPos(isADS);
 function weaponSightPose(model) {
   if (model._adsSightPose) return model._adsSightPose;
   let line = model._sightLine;
@@ -48845,9 +48847,9 @@ function setWeaponADSPos(ads) {
   const position = ads ? weaponSightPose(model).position : model._hipPosition;
   if (!model._homePos) model._homePos = position.clone();
   else model._homePos.copy(position);
+  if (!ads) model._homePos.x = Math.min(position.x, -position.z * camera.aspect * 0.42);     // a phone held upright is narrow: the gun comes in from the side
 }
 
-  if (!ads) model._homePos.x = Math.min(position.x, -position.z * camera.aspect * 0.42);     // a phone held upright is narrow: the gun comes in from the side
 // ── Movement ───────────────────────────────────────────────────────────────
 const SPEED = 11.25; // base movement speed (5 -> 7.5 -> 11.25, each a 1.5x bump)
 
@@ -55585,13 +55587,29 @@ function addViewArms(root) {
     pivot.userData.vmHand = true;
     pivot.position.set(0, 0, 0.034);        // the back face of the fist: the wrist
     pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(root._equipmentHands ? 0.055 : 0.080, root._equipmentHands ? 0.052 : 0.076, 0.40), M.f); arm.position.z = 0.20;   // wrist to off-screen
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(root._equipmentHands ? 0.055 : 0.080, root._equipmentHands ? 0.052 : 0.076, 0.62), M.f); arm.position.z = 0.31;   // wrist to off-screen
     arm.userData.vmHand = true; arm.castShadow = false;
     pivot.add(arm); hand.add(pivot);
+    hand._arm = { pivot, dir: new THREE.Vector3(dir[0], dir[1], dir[2]).normalize(), rest: pivot.quaternion.clone() };
   };
   one(H.rear, [0.30, -0.55, 0.78]);
   if (H.front && H.front !== H.rear) one(H.front, [-0.50, -0.40, 0.77]);
   refreshViewArms();
+}
+// While a gun is turned about (a reload, a look at it) the hands turn with it, but the elbows stay where they are, off the screen: turned
+// along with the gun, a sleeve swung across the view and showed its cut end.
+const _elbowTurn = new THREE.Quaternion(), _elbowTo = new THREE.Vector3(), _elbowZ = new THREE.Vector3(0, 0, 1);
+function keepElbows(dt) {
+  const model = weaponModels[currentWeaponIdx], H = model?._hands, busy = !!model?._wasReloading;
+  if (!H || (!busy && !model._elbowsKept)) return;
+  const k = model._elbowsKept = busy ? 1 - (1 - (model._elbowsKept || 0)) * (1 - easeBy(20, dt)) : Math.max(0, model._elbowsKept - dt * 8);
+  for (const hand of H.front === H.rear ? [H.rear] : [H.rear, H.front]) {
+    if (!hand?._arm || !hand.visible) continue;
+    _elbowTurn.identity();
+    for (let o = hand; o && o !== camera; o = o.parent) _elbowTurn.premultiply(o.quaternion);
+    _elbowTo.copy(hand._arm.dir).applyQuaternion(_elbowTurn.invert()).divide(hand.scale).normalize();
+    hand._arm.pivot.quaternion.copy(hand._arm.rest).slerp(_elbowTurn.setFromUnitVectors(_elbowZ, _elbowTo), k);
+  }
 }
 // ── ✋ The free hand ────────────────────────────────────────────────────────
 // Something carried in one hand (a pistol, a knife, a bat, most utilities) leaves the other one off it. In your own view that
@@ -55652,6 +55670,7 @@ function _freeHandMesh() {
 }
 const _freeElbow = new THREE.Vector3(), _freeZ = new THREE.Vector3(0, 0, 1);
 function updateFreeHand(dt) {
+  keepElbows(Math.min(0.1, dt || 0));
   const m = freeHandItem(), want = freeHandWanted(m);
   if (!want && !_freeHand) return;
   const F = _freeHandMesh();
