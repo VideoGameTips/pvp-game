@@ -5,7 +5,7 @@
 const _halves = sw => `linear-gradient(90deg, ${sw[0]} 0 50%, ${sw[1]} 50% 100%)`;
 const _wrapLook = s => s.wrap ? `url('${getWeaponWrapSurface(s.wrap).canvas.toDataURL()}') center / 128px 128px` : _wsSwatchURL(s.id) ? `url('${_wsSwatchURL(s.id)}') center / 64px 64px` : _halves(s.sw);
 // One thing to pick. o: name, sub, note, bg (or skinId: hydrateSkinPicker draws the model), rarity, on, locked, run, bar (0…1)
-const _tile = (o, attrs) => `<button type="button" class="tile${o.on ? ' on' : ''}${o.locked ? ' locked' : ''} ${o.cls || ''}" ${attrs} aria-pressed="${!!o.on}">
+const _tile = (o, attrs) => `<button type="button" class="tile is-cell${o.on ? ' on' : ''}${o.locked ? ' locked' : ''} ${o.cls || ''}" ${attrs} aria-pressed="${!!o.on}">
     <i class="look"${o.bg ? ` style="background:${o.bg}"` : ''}></i>${o.locked ? PVP_ICON('lock', 'mark') : o.on ? PVP_ICON('check', 'mark') : ''}
     <b data-no-i18n>${o.words ? I18N.t(o.name) : escHtml(o.name)}</b>${o.rarity ? `<span class="rare" style="color:${rarityCss(o.rarity)}">${o.rarity.toUpperCase()}</span>` : ''}${o.sub ? `<small>${escHtml(o.sub)}</small>` : ''}${o.note ? `<small class="need">${escHtml(o.note)}</small>` : ''}${o.bar == null ? '' : `<meter value="${o.bar}"></meter>`}
   </button>`;

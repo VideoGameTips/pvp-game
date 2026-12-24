@@ -378,202 +378,12 @@
     .ws-slot .ws-name { font-size: 14px; font-weight: bold; }
     .ws-slot .ws-type { font-size: 13px; color: #c3c8d0; }
 
-    /* ── Loadout screen ── */
-    #loadout-screen {
-      position: fixed; top:0; left:0; width:100%; height:100%;
-      background: rgba(0,0,0,0.92); display: none; flex-direction: column;
-      align-items: center; justify-content: flex-start; z-index: 95; color: #fff;
-      font-family: 'Courier New', monospace; padding: 28px 18px 22px; overflow: hidden;
-    }
-    #loadout-screen h2 { font-size: 28px; letter-spacing: 4px; color: #e74c3c; margin-bottom: 16px; flex: 0 0 auto; }
-    #loadout-cols { display: flex; gap: 18px; min-height: 0; flex: 1 1 auto; max-width: 1040px; width: 100%; }
-    .loadout-col { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; }
-    .loadout-col-title { font-size: 13px; letter-spacing: 1px; color: #a9b0bb; margin-bottom: 8px; text-align: center; }
-    #loadout-primary-list, #loadout-secondary-list,
-    #loadout-melee-list, #loadout-support-list {
-      display: flex; flex-direction: column; gap: 6px;
-      overflow-y: auto; padding-right: 4px; min-height: 0; overscroll-behavior: contain;
-    }
-    .loadout-card {
-      background: rgba(255,255,255,0.05); border: 1px solid #333; border-radius: 6px;
-      padding: 7px 10px; cursor: pointer; transition: all 0.1s;
-      display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 9px; align-items: center;
-      min-height: 78px; flex-shrink: 0; box-sizing: border-box;
-    }
-    .loadout-card:hover  { background: rgba(255,255,255,0.1); border-color: #666; }
-    .loadout-card.selected { background: rgba(231,76,60,0.25); border-color: #e74c3c; }
-    .lc-skins-btn { display: none; margin-top: 6px; padding: 4px 10px; font-family: inherit; font-size: 13px; letter-spacing: 0;
-      background: #2a2410; color: #ffdd55; border: 1px solid #ccaa44; border-radius: 4px; cursor: pointer; }
-    .loadout-card.selected .lc-skins-btn { display: inline-block; }
-    .lc-preview {
-      height: 42px; border-radius: 5px; overflow: hidden; display: flex; align-items: center; justify-content: center;
-      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
-      border: 1px solid rgba(255,255,255,0.08);
-    }
-    .lc-preview img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.6)); }
-    .lc-preview.empty::after { content: "?"; color: #777; font-size: 18px; font-weight: bold; }
-    .lc-copy { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
-    .loadout-card > :nth-child(n+3) { grid-column: 1 / -1; }
-    .lc-name  { font-size: 15px; font-weight: bold; }
-    .lc-type  { font-size: 13px; color: #a9b0bb; margin: 1px 0; }
-    .lc-stats { font-size: 13px; color: #c3c8d0; }
-    #loadout-ready-btn {
-      margin-top: 16px; background: #e74c3c; color: #fff; border: none;
-      padding: 12px 48px; font-size: 18px; border-radius: 4px; cursor: pointer;
-      letter-spacing: 2px; transition: background 0.15s; flex: 0 0 auto;
-    }
-    #loadout-ready-btn:disabled { background: #555; cursor: default; }
-    /* "Auto in 8s · tap any item to stay" under READY while the death countdown runs (#20) */
-    #loadout-ready-btn .auto-respawn-sub { display: block; margin-top: 3px; font-size: 13px; letter-spacing: 0; opacity: 0.9; }
-    #loadout-ready-btn:not(:disabled):hover { background: #c0392b; }
-
-    @media (max-width: 620px) {
-      #loadout-screen { padding: 18px 12px 16px; }
-      #loadout-screen h2 { font-size: 22px; margin-bottom: 8px; }
-      #best-loadouts-btn { position: static !important; margin: 0 0 10px; }
-      #loadout-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-      .lc-name { font-size: 13px; }
-      .loadout-card { grid-template-columns: 52px minmax(0, 1fr); gap: 7px; min-height: 74px; padding: 6px 7px; }
-      .lc-preview { height: 34px; }
-      #loadout-ready-btn { width: min(280px, 100%); padding: 11px 24px; }
-    }
-
-    #scope-overlay {
-      position: absolute; top:0; left:0; width:100%; height:100%;
-      display: none; pointer-events: none;
-    }
-    #scope-canvas { width: 100%; height: 100%; }
-
-    #controls-hint {
-      position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%);
-      font-size: 11px; color: #555; text-align: center; letter-spacing: 1px;
-    }
-    /* Below ~900px the one-line key list wraps upward into the weapon slots and health bar. */
-    @media (max-width: 900px) { #controls-hint { display: none; } }
-
-    #ability-hud {
-      position: absolute; bottom: 130px; right: 30px;
-      background: rgba(0,0,0,0.6); border: 1px solid #444; border-radius: 8px;
-      padding: 6px 12px; min-width: 130px; text-align: center;
-      pointer-events: none;
-    }
-    #ability-key-hint { font-size: 13px; color: #ffd700; letter-spacing: 1px; margin-bottom: 2px; }
-    #ability-name { font-size: 13px; font-weight: bold; color: #fff; letter-spacing: 1px; margin-bottom: 4px; }
-    #ability-cd-track {
-      width: 100%; height: 4px; background: #333; border-radius: 2px; overflow: hidden;
-    }
-    #ability-cd-fill { height: 100%; width: 0%; background: #4caf50; transition: width 0.1s, background 0.3s; border-radius: 2px; }
-    /* ── Mobile controls ── */
-    #mobile-controls {
-      display: none;
-      position: fixed; top:0; left:0; width:100%; height:100%;
-      z-index: 50; pointer-events: none;
-    }
-    #mobile-controls.active { display: block; }
-
-    #joystick-base {
-      position: absolute; width:calc(110px * var(--tjs, 1)); height:calc(110px * var(--tjs, 1)); border-radius:50%;
-      background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.3);
-      display: none; transform: translate(-50%,-50%); pointer-events: none;
-    }
-    #joystick-thumb {
-      position: absolute; width:calc(48px * var(--tjs, 1)); height:calc(48px * var(--tjs, 1)); border-radius:50%;
-      background: rgba(255,255,255,0.5); border: 2px solid rgba(255,255,255,0.8);
-      transform: translate(-50%,-50%); top:50%; left:50%;
-    }
-
-    /* All buttons sit above everything */
-    #btn-fire, #btn-ads, #btn-reload-mobile, #btn-prev-weapon, #btn-next-weapon {
-      position: absolute; pointer-events: all; z-index: 60;
-      display: flex; align-items: center; justify-content: center;
-      user-select: none; -webkit-user-select: none; touch-action: none;
-      font-weight: bold; color: #fff;
-    }
-
-    #btn-fire {
-      right:22px; bottom:60px; width:82px; height:82px; border-radius:50%;
-      background: rgba(220,50,50,0.8); border: 3px solid rgba(255,90,90,0.9);
-      font-size:12px; letter-spacing:1px;
-    }
-    #btn-fire.pressed { background: rgba(255,80,80,0.95); transform: scale(0.92); }
-
-    #btn-ads {
-      right:120px; bottom:75px; width:58px; height:58px; border-radius:50%;
-      background: rgba(255,200,0,0.7); border: 2px solid rgba(255,230,60,0.9);
-      font-size:11px;
-    }
-    #btn-ads.active-ads { background: rgba(255,220,0,0.95); }
-
-    #btn-reload-mobile {
-      right:28px; bottom:160px; width:52px; height:52px; border-radius:50%;
-      background: rgba(60,140,255,0.7); border: 2px solid rgba(100,180,255,0.9);
-      font-size:11px;
-    }
-
-    #btn-prev-weapon, #btn-next-weapon {
-      bottom:168px; width:46px; height:46px; border-radius:8px;
-      background: rgba(0,0,0,0.55); border: 1px solid #666; font-size:22px;
-    }
-    #btn-prev-weapon { right:188px; }
-    #btn-next-weapon { right:136px; }
-
-    #reload-flash {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      font-size: 14px; color: #ffd700; display: none; margin-top: 52px;   /* the ammo-hint line; +30 is the kill confirm (#34) */
-    }
-    #frag-fuse {
-      position:absolute; top:calc(50% + 42px); left:50%; transform:translateX(-50%);
-      width:72px; height:7px; border:1px solid #151515; border-radius:2px;
-      appearance:none; background:#222; accent-color:#ffc04d; pointer-events:none;
-    }
-    #frag-fuse::-webkit-progress-bar { background:#222; }
-    #frag-fuse::-webkit-progress-value { background:#ffc04d; }
-    #frag-fuse::-moz-progress-bar { background:#ffc04d; }
-    #frag-fuse.urgent::-webkit-progress-value { background:#ff4b36; }
-    #frag-fuse.urgent::-moz-progress-bar { background:#ff4b36; }
-
-    #interact-hint {
-      position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%);
-      background: rgba(0,0,0,0.72); border: 1px solid #4caf50; border-radius: 20px;
-      padding: 6px 18px; font-size: 13px; color: #4caf50; letter-spacing: 1px;
-      display: none; white-space: nowrap;
-      animation: hint-pulse 1s ease-in-out infinite alternate;
-    }
-    @keyframes hint-pulse {
-      from { opacity: 0.7; } to { opacity: 1; box-shadow: 0 0 8px rgba(76,175,80,0.6); }
-    }
-
-    #btn-interact {
-      position: absolute; pointer-events: all; z-index: 60;
-      display: none; align-items: center; justify-content: center;
-      user-select: none; -webkit-user-select: none; touch-action: none;
-      font-weight: bold; color: #fff; font-size: 11px; letter-spacing: 1px;
-      right: 200px; bottom: 60px; width: 60px; height: 60px; border-radius: 50%;
-      background: rgba(60,180,60,0.8); border: 2px solid rgba(100,220,100,0.9);
-    }
-    #btn-slide, #btn-crouch, #btn-jump {
-      position: absolute; pointer-events: all; z-index: 60;
-      display: none; align-items: center; justify-content: center;
-      user-select: none; -webkit-user-select: none; touch-action: none;
-      font-weight: bold; color: #fff; font-size: 11px; letter-spacing: 1px;
-      width: 60px; height: 60px; border-radius: 50%;
-    }
-    #btn-slide  { left: 200px; bottom: 60px;  background: rgba(100,170,255,0.7); border: 2px solid rgba(150,210,255,0.9); }
-    #btn-slide.pressed  { background: rgba(120,200,255,0.95); transform: scale(0.92); }
-    #btn-crouch { left: 200px; bottom: 130px; background: rgba(170,140,80,0.7);  border: 2px solid rgba(220,180,120,0.9); }
-    #btn-crouch.pressed { background: rgba(220,180,120,0.95); transform: scale(0.92); }
-    #btn-jump   { left: 280px; bottom: 60px;  background: rgba(120,220,120,0.7); border: 2px solid rgba(160,255,160,0.9); }
-    #btn-jump.pressed   { background: rgba(160,255,160,0.95); transform: scale(0.92); }
-    #mobile-controls.active #btn-slide, #mobile-controls.active #btn-crouch, #mobile-controls.active #btn-jump { display: flex; }
-
-    /* One frame for the windows that are not built by PVP_UI (windows.js) yet. */
     #char-chat-panel {
       top: max(8px, 6vh) !important; left: 50% !important; transform: translateX(-50%) !important;
       width: min(640px, calc(100vw - 16px)) !important; min-width: 0 !important; max-width: none !important;
       max-height: calc(100vh - max(8px, 6vh) - 8px) !important; max-height: calc(100dvh - max(8px, 6vh) - 8px) !important;
       box-sizing: border-box !important;
     }
-    @media (max-width: 460px) { #best-loadouts-panel { width: 100vw !important; } }
 
     /* ── Touch layout: body.touch-ui (set together with #mobile-controls.active) ──
        #14 fixed the overlaps; #29 makes it small: every button is an icon, translucent
@@ -889,12 +699,6 @@
     body.killcam-on .bot-speech { visibility: hidden; }
 
 
-    .catalog-locked { position: relative; background: #d0ded5 !important; }
-    .catalog-locked img { filter: brightness(0); opacity: .8; }
-    .catalog-lock { position: absolute; right: 10px; bottom: 10px; width: 16px; height: 12px; background: #264b39; border: 2px solid #eaf3ed; border-radius: 3px; box-sizing: content-box; }
-    .catalog-lock::before { content: ''; position: absolute; width: 8px; height: 8px; border: 2px solid #264b39; border-bottom: 0; left: 2px; top: -10px; border-radius: 6px 6px 0 0; }
-    .catalog-card-locked { cursor: pointer !important; border-style: dashed !important; }
-    .catalog-card-locked .catalog-status { color: #c8d7ca; }
 
     /* ── Frontlines HUD ── */
     #frontline-hud {
@@ -1295,33 +1099,31 @@
 
   <!-- Loadout selection screen -->
   <div id="loadout-screen">
-    <header class="lh-header"><h2>SELECT LOADOUT</h2>
-    <!-- ← BACK / 🚪 LEAVE MATCH, set in showLoadoutScreen (#26) -->
-    <button id="loadout-exit-btn" style="position:absolute; top:20px; left:20px; min-height:40px; padding:8px 14px; background:#222; color:#ffb3a8; border:1px solid #7a3a34; cursor:pointer; font-family:'Courier New',monospace; font-size:12px; letter-spacing:1px; border-radius:6px;">← BACK</button>
-    <button id="best-loadouts-btn" style="position:absolute; top:20px; right:20px; padding:8px 16px; background:#1a2a3a; color:#ffcc66; border:1px solid #ffcc66; cursor:pointer; font-family:'Courier New',monospace; font-size:12px; letter-spacing:2px; border-radius:4px;">📋 BEST LOADOUTS</button>
-    <span id="live-loadout-status" aria-live="polite" hidden></span>
+    <header class="lh-header">
+      <button type="button" class="btn" id="loadout-exit-btn">BACK</button>
+      <h2>SELECT LOADOUT</h2>
+      <span id="live-loadout-status" aria-live="polite" hidden></span>
+      <button type="button" class="btn" id="best-loadouts-btn">Saved kits</button>
     </header>
-    <nav id="loadout-steps" aria-label="Loadout slots"></nav>
-    <div class="lh-tools"><input id="loadout-search" type="search" placeholder="Search weapons" aria-label="Search this slot" autocomplete="off"><span id="loadout-count"></span></div>
-    <div id="loadout-cols">
-      <div class="loadout-col">
-        <div class="loadout-col-title">PRIMARY</div>
-        <div id="loadout-primary-list"></div>
-      </div>
-      <div class="loadout-col">
-        <div class="loadout-col-title">SECONDARY</div>
-        <div id="loadout-secondary-list"></div>
-      </div>
-      <div class="loadout-col">
-        <div class="loadout-col-title">MELEE</div>
-        <div id="loadout-melee-list"></div>
-      </div>
-      <div class="loadout-col">
-        <div class="loadout-col-title">SUPPORT</div>
-        <div id="loadout-support-list"></div>
-      </div>
+    <nav id="loadout-steps" role="tablist" aria-label="Loadout slots"></nav>
+    <div class="lh-tools">
+      <input id="loadout-search" class="field" type="search" placeholder="Search weapons" aria-label="Search this slot" autocomplete="off">
+      <select id="loadout-tier" class="field" aria-label="Weapon category"></select>
+      <button type="button" id="loadout-favorites" title="Favorites only" aria-label="Favorites only" aria-pressed="false"><i data-ico="star"></i></button>
+      <span id="loadout-count"></span>
     </div>
-    <footer class="lh-footer"><button id="loadout-prev" type="button" aria-label="Previous slot">&#8592;</button><button id="loadout-ready-btn" disabled>READY</button><button id="loadout-next" type="button">Next: Secondary &#8594;</button></footer>
+    <div id="loadout-cols">
+      <div class="loadout-col"><div id="loadout-primary-list" role="tabpanel" aria-label="Primary"></div></div>
+      <div class="loadout-col"><div id="loadout-secondary-list" role="tabpanel" aria-label="Secondary"></div></div>
+      <div class="loadout-col"><div id="loadout-melee-list" role="tabpanel" aria-label="Melee"></div></div>
+      <div class="loadout-col"><div id="loadout-support-list" role="tabpanel" aria-label="Utility"></div></div>
+      <p class="lh-empty" hidden></p>
+    </div>
+    <footer class="lh-footer">
+      <button type="button" class="btn" id="loadout-prev" aria-label="Previous slot"><i data-ico="back"></i></button>
+      <button type="button" class="btn main" id="loadout-ready-btn" disabled>READY</button>
+      <button type="button" class="btn" id="loadout-next">Next: Secondary</button>
+    </footer>
   </div>
 
   <div id="err" style="display:none;position:fixed;top:0;left:0;width:100%;background:#c00;color:#fff;padding:10px 12px;font-size:12px;z-index:9999;word-break:break-all;white-space:pre-wrap;pointer-events:none;max-height:24vh;overflow:hidden;"></div>
@@ -1363,7 +1165,6 @@
   <script src="weapon-finish.js?v=39f750e0a4ec"></script>
   <script src="stealth-series.js?v=63f3f99bd95c"></script>
   <script src="stealth-showroom.js?v=c602f701ccb1"></script>
-  <script src="loadout-hub.js?v=saved-kits-1"></script>
   <script src="player-record.js?v=d4d03c911b26"></script>
   <script src="lobby-case.js?v=wrap-box-1"></script>
   <script src="map-shapes.js"></script>
@@ -1399,6 +1200,7 @@
   <script src="game.js?v=ce9d8408b835"></script>
   <!-- The windows of the game: how they are built is windows.js, how they look is windows.css. -->
   <script src="shop.js"></script>
+  <script src="loadout-hub.js"></script>
   <script src="settings-windows.js"></script>
   <script src="aim-lab.js"></script>
   <script src="lobby-windows.js"></script>

@@ -26,6 +26,11 @@
     'every one for themselves': '没有队友，见谁打谁', '{n} fighters': '{n} 个人', 'Loadout': '装备', 'Emote: Bow': '鞠躬', 'Emote: Wave': '挥手', 'Emote: Nod': '点头', 'Emote: Shake Head': '摇头', 'Emote: Salute': '敬礼', 'Emote: Point': '指一下', 'Emote: Shrug': '耸肩', 'Emote: Clap': '鼓掌', 'Emote: Sit': '坐下', 'Emote: Lie Down': '躺下', 'Emote: Cheer': '欢呼', 'Emote: Laugh': '大笑', 'Emote: Thumbs Up': '竖大拇指',
     'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开打」。',
     'No connection. Trying again…': '断线了，正在重新连……', 'Something went wrong. If the game is stuck, load the page again.': '出了点小问题。要是卡住了，刷新一下页面。', 'The game did not load all the way. Load the page again.': '游戏没载入完整。刷新一下页面。', 'The game server is not running on this computer.': '这台电脑上的游戏服务器没开。',
+    // loadout-hub.js
+    'Saved Kits': '存好的装备', 'Kit name': '起个名字', 'Save Current Kit': '存下现在这套', 'Recommended Kits': '推荐搭配', 'Weapon Rankings': '哪把最强', 'PRIMARY WEAPONS': '主武器', 'SECONDARIES': '副武器', 'MELEES': '近战', 'UTILITIES': '道具', 'No saved kits yet.': '还没有存过。', 'Delete kit': '删掉',
+    'Next: Secondary': '下一步：副武器', 'Next: Melee': '下一步：近战', 'Next: Utility': '下一步：道具', 'Enter a kit name.': '先起个名字。', 'That kit name is already in use.': '这个名字用过了。', 'Delete a saved kit to make room.': '满了，先删掉一套。', 'Could not save this kit on this device.': '在这台设备上存不了。', 'Could not delete this kit.': '删不掉。', 'Choose a valid item for each slot first.': '先把四样都选好。', 'Kits can only be equipped before a match.': '开打前才能换整套。',
+    'The Lockdown': '守得住', 'Caffeine Crash': '跑得飞快', 'Headhunter': '一枪爆头', 'For The Realm': '骑士', 'No Brakes': '刹不住', 'Permafrost': '冻住他们', 'Steady Hand': '手很稳', 'Recipe for Disaster': '厨房大乱', 'Clown Convention': '小丑聚会', 'Bread & Butter': '百搭', 'Boots on Ground': '步兵',
+    'NOT YOURS YET. TAP ONE TO LOOK AT IT.': '还不是你的。点一个看看。', 'LEAVE MATCH': '离开比赛', 'Unavailable: {list}': '用不了：{list}', 'Deleted {name}.': '删掉了：{name}', 'Saved {name}.': '存好了：{name}', 'Free starter': '一开始就有', 'Restricted unlock': '特别解锁',
     // shop.js
     'BACK': '返回', 'PACKS': '套装', 'CHESTS': '宝箱', 'WHEEL': '转盘', 'UPGRADES': '升级', 'ABILITIES': '技能', 'UTILITY': '道具', 'GET DONUTS': '买甜甜圈', 'OWNED': '已有', 'BUY': '买', 'TRY IT FOR ONE MATCH': '试一局', 'WITH FRAGMENTS': '用碎片换',
     'Magazine': '弹匣', 'Damage': '伤害', 'Fire': '开火', 'keeps firing': '按住连发', 'one shot a click': '点一下打一发', 'Reach': '够到', 'Heals': '回血', 'Comes back after': '多久回来', 'Uses': '能用几次', 'Reload time': '换弹时间', '{n} m': '{n} 米', '{n} s': '{n} 秒',
@@ -839,8 +844,7 @@
     'Heal': '治疗', 'Quick Heal': '快速治疗', 'Auto Heal': '自动治疗', 'Heal Drone': '治疗无人机', 'Utility': '道具', 'Teleport': '传送',
     'Resupply': '补给', 'Buff': '增益', 'Trap': '陷阱', 'Decoy': '诱饵', 'Magnet': '磁铁', 'Mobility': '机动', 'Drone': '无人机',
     'Stun': '眩晕', 'Launch': '弹射', 'Auto Turret': '自动炮塔', 'Admin': '管理员',
-    'PRIMARY WEAPONS': '主武器', 'SECONDARIES': '副武器', 'MELEES': '近战武器', 'UTILITIES': '道具',
-    'Curated meta builds - tap to equip. Missing items show in the shop.': '精选强势搭配——点一下就装备。缺的物品会在商店里显示。',
+        'Curated meta builds - tap to equip. Missing items show in the shop.': '精选强势搭配——点一下就装备。缺的物品会在商店里显示。',
     '⚠ unowned items': '⚠ 有未拥有的物品',
     "Can't equip \"{name}\" — missing/unowned items:\n\n• {items}\n\nBuy or trial them in the shop first.": '装备不了「{name}」——缺少这些物品：\n\n• {items}\n\n先去商店购买或试用。',
     'CHANGE LOADOUT': '更换装备',
