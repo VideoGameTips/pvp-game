@@ -50466,7 +50466,7 @@ function foesInReach(radius, { fwd = null, arc = null, up = 2.4, down = 3.4, hig
   const me = camera.position, found = [];
   for (const pid in remoteMeshes) {
     const mesh = remoteMeshes[pid], size = mesh._bodyScale || 1;
-    if (pid === myId || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    if (!mayStrike(pid, mesh)) continue;
     const dx = mesh.position.x - me.x, dz = mesh.position.z - me.z, d = Math.hypot(dx, dz), dy = mesh.position.y + 1 - me.y;
     if (d > radius + (size - 1) * 0.7 || dy > up || dy < -down - (size - 1) * 2) continue;
     if (arc !== null && d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < arc) continue;
@@ -50478,7 +50478,7 @@ function foesInReach(radius, { fwd = null, arc = null, up = 2.4, down = 3.4, hig
 // ...and landing it. `practice` is what a training dummy takes, `damage` what anyone else does (left out: the weapon's own).
 function strikeFoe({ pid, mesh, at }, id, weaponId, practice, damage) {
   const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-  if (dummy) handleDummyHit(dummy, mesh, { damage: practice }, at);
+  if (dummy) handleDummyHit(dummy, mesh, { damage: practice, weaponId }, at);
   else emitHit(pid, `${id}_${pid}`, weaponId, at, false, damage != null ? { damageOverride: damage } : {});
   spawnHitParticle(at);
 }
@@ -50551,6 +50551,16 @@ function updateScytheDash(dt) {
 }
 // 🌠 The weight goes out along the look direction. A person in the way is hit, wrapped and reeled in; a surface
 // takes the hook and the chain pulls you along it (the same ride the Grapple Hook uses).
+// A hook or a chain drags them to you: a bot at once (it is returned), a person through the server.
+function reelIn(pid, mesh, force, up) {
+  const dx = camera.position.x - mesh.position.x, dz = camera.position.z - mesh.position.z, d = Math.hypot(dx, dz);
+  if (d < 0.1 || TRAINING_DUMMIES.some(x => x.id === pid)) return null;
+  const bot = resolveBot(pid);
+  if (!bot || bot.dead) { socket.emit('grapplePull', { targetId: pid, weapon: 'chain_hammer', x: dx / d, z: dz / d, force: Math.min(26, force) }); return null; }
+  bot.kbVX = dx / d * force; bot.kbVZ = dz / d * force;
+  bot.yVel = Math.max(bot.yVel || 0, up);
+  return bot;
+}
 function doMeteorHammer(item, ab, now) {
   const origin = camera.position.clone();
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
@@ -50573,22 +50583,9 @@ function doMeteorHammer(item, ab, now) {
   _fovPunch = Math.max(_fovPunch, 4);
   if (hitEnemy) {
     const pid = enemyHit.pid, mesh = enemyHit.mesh;
-    const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: ab.damage }, body);
-    else emitHit(pid, `meteor_${myId}_${now}`, item.id, body, false, { damageOverride: ab.damage });
-    spawnHitParticle(body);
-    if (!dummy) {                                              // reeled in, and held a moment
-      const toMe = origin.clone().sub(body); toMe.y = 0;
-      if (toMe.lengthSq() > 0.001) {
-        toMe.normalize();
-        const bot = resolveBot(pid);
-        if (bot && !bot.dead) {
-          bot.kbVX = toMe.x * (ab.pull || 24); bot.kbVZ = toMe.z * (ab.pull || 24);
-          bot.yVel = Math.max(bot.yVel || 0, 2.5);
-          bot._rootUntil = Math.max(bot._rootUntil || 0, Date.now() + (ab.root || 900));
-        } else socket.emit('grapplePull', { targetId: pid, weapon: 'chain_hammer', x: toMe.x, z: toMe.z, force: Math.min(26, ab.pull || 24) });
-      }
-    }
+    strikeFoe({ pid, mesh, at: body }, `meteor_${myId}_${now}`, item.id, ab.damage, ab.damage);
+    const bot = reelIn(pid, mesh, ab.pull || 24, 2.5);         // reeled in, and held a moment
+    if (bot) bot._rootUntil = Math.max(bot._rootUntil || 0, Date.now() + (ab.root || 900));
     showAnnouncement('METEOR HAMMER', 'Reeled in', '#ffcc66', 650);
   } else {
     startPlayerGrappleRide(target, dir, surfaceHit.kind || 'wall');
@@ -50670,11 +50667,23 @@ function doMeleePulseAbility(item, ab, now) {
 
 let batCrowdCharge = null;
 
-function finishBatCrowdClear() {
-  if (!batCrowdCharge) return;
-  const m = batCrowdCharge.model;
-  m.position.copy(MELEE_REST_POS); m.rotation.set(0,0,0);
+// The weapon back where it is held, as if nothing had happened.
+function restMeleeModel(m) {
+  m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ';
   meleeSwingT = 1;
+}
+// A move in progress ends when you die, the round stops, or that weapon is no longer the one in your hands.
+function meleeMoveOver(move) {
+  return isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || move.epoch !== matchEpoch
+      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== move.model;
+}
+// Somebody a blow of yours may land on: there to be seen, alive, and not on your side.
+function mayStrike(pid, mesh) {
+  return pid !== myId && mesh.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId);
+}
+
+function finishBatCrowdClear() {
+  if (batCrowdCharge) restMeleeModel(batCrowdCharge.model);
   batCrowdCharge = null;
 }
 
@@ -50694,8 +50703,7 @@ function startBatCrowdClear(item, ab) {
 function updateBatCrowdClear(dt) {
   const s = batCrowdCharge;
   if (!s) return;
-  if (isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) { finishBatCrowdClear(); return; }
+  if (meleeMoveOver(s)) { finishBatCrowdClear(); return; }
   const steps = Math.max(1, Math.ceil(dt / .01)), step = dt / steps;
   for (let i = 0; i < steps; i++) {
     s.elapsed += step;
@@ -50707,7 +50715,7 @@ function updateBatCrowdClear(dt) {
       if (isOutOfBoundsXZ(camera.position.x, camera.position.z)) { killLocalOutOfBounds(); finishBatCrowdClear(); return; }
     }
     for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      if (pid === myId || s.hit.has(pid) || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid,myId)) continue;
+      if (s.hit.has(pid) || !mayStrike(pid, mesh)) continue;
       const body = mesh.position.clone(); body.y += .95;
       const offset = body.clone().sub(camera.position), along = offset.dot(s.direction);
       const lateral = Math.abs(offset.x * s.direction.z - offset.z * s.direction.x);
@@ -50752,10 +50760,7 @@ let meleeSlam = null;
 let _slamShakeT = 0, _slamShakeAmp = 0;
 
 function finishMeleeSlam() {
-  if (!meleeSlam) return;
-  const m = meleeSlam.model;
-  m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ';
-  meleeSwingT = 1;
+  if (meleeSlam) restMeleeModel(meleeSlam.model);
   meleeSlam = null;
 }
 
@@ -50777,8 +50782,7 @@ function startMeleeSlam(item, ab, opts = {}) {
 function updateMeleeSlam(dt) {
   const s = meleeSlam;
   if (!s) return;
-  if (isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) { finishMeleeSlam(); return; }
+  if (meleeMoveOver(s)) { finishMeleeSlam(); return; }
   s.t += dt;
   const ab = s.ab, LEAP = ab.leap ?? 16.5, FWD = ab.leapForward ?? 4.5, DIVE = ab.dive ?? 30;
   // forward drift: through moveWithWalls, so a wall stops it, and a void ends the run like it does anywhere else
@@ -50842,7 +50846,7 @@ function updateMeleeSlam(dt) {
 function poseMeleeSlam() {
   const s = meleeSlam;
   if (!s) return;
-  const ease = (a) => { a = Math.max(0, Math.min(1, a)); return a * a * (3 - 2 * a); };
+  const ease = _easeK;
   const HI = { py: 0.16, pz: -0.10, rx: 1.38 }, LO = { py: -0.22, pz: -0.38, rx: -0.95 };
   let py = 0, pz = 0, rx = 0;
   if (s.phase === 'crouch') { const k = ease(s.t / 0.13); py = -0.07 * k; pz = 0.05 * k; rx = 0.55 * k; }
@@ -51004,10 +51008,7 @@ function updateActionWind(dt) {
 let meleeDash = null;
 
 function finishMeleeDash() {
-  if (!meleeDash) return;
-  const m = meleeDash.model;
-  m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ';
-  meleeSwingT = 1;
+  if (meleeDash) restMeleeModel(meleeDash.model);
   meleeDash = null;
 }
 
@@ -51029,8 +51030,7 @@ function startMeleeDash(item, ab, weaponId, now, skip, dirOverride) {
 function updateMeleeDash(dt) {
   const s = meleeDash;
   if (!s) return;
-  if (isDead || !gameStarted || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) { finishMeleeDash(); return; }
+  if (meleeMoveOver(s)) { finishMeleeDash(); return; }
   s.elapsed += dt;
   if (s.left > 0 && !s.stopped) {
     const step = Math.min(s.left, s.speed * dt), before = camera.position.clone();
@@ -51041,7 +51041,7 @@ function updateMeleeDash(dt) {
     const charge = s.ab.type === 'melee_charge';
     for (const pid of s.carried) { const cb = resolveBot(pid); if (cb && !cb.dead) { cb.kbVX = s.dir.x * s.speed; cb.kbVZ = s.dir.z * s.speed; } }       // skewered: they are carried along with you
     if (!s.ab.noHit) for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      if (pid === myId || s.hit.has(pid) || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+      if (s.hit.has(pid) || !mayStrike(pid, mesh)) continue;
       const body = mesh.position.clone(); body.y += 0.95;
       const off = body.clone().sub(camera.position);
       if (Math.hypot(off.x, off.z) > (s.ab.reach || 2.1) || Math.abs(off.y) > 1.7) continue;
@@ -51078,7 +51078,7 @@ function poseMeleeDash() {
   const s = meleeDash;
   if (!s) return;
   const run = (s.ab.distance || 6) / s.speed;
-  const ease = (a) => { a = Math.max(0, Math.min(1, a)); return a * a * (3 - 2 * a); };
+  const ease = _easeK;
   const into = ease(s.elapsed / 0.07), out = ease((s.elapsed - run) / 0.2), w = into * (1 - out);
   const shield = !!s.item.shield;
   const m = s.model;
@@ -51129,7 +51129,7 @@ function updateAutoLunge(dt) {
   if (!s) return;
   if (isDead || !gameStarted || SOCIAL_VIEW.mode || s.epoch !== matchEpoch || meleeAbilityBuff?.type !== 'revup' || activeSlot !== 'melee') { autoLunge = null; return; }
   for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (pid === myId || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    if (!mayStrike(pid, mesh)) continue;
     const off = mesh.position.clone().sub(camera.position); off.y = 0;
     const along = off.dot(s.dir), lateral = Math.abs(off.x * s.dir.z - off.z * s.dir.x);
     if (along > 0 && along < 1.15 && lateral < 0.9) { autoLunge = null; return; }
@@ -51199,20 +51199,7 @@ function playAbilitySwing(item) {
   if (activeSlot !== 'melee' || selectedMeleeIdx === null || batCrowdCharge || meleeSlam || meleeDash) return;
   const model = meleeModels[selectedMeleeIdx];
   if (!model || !model.visible) return;
-  meleeSwingType = MELEE_SWING_TYPES[selectedMeleeIdx] || 'slash';
-  const prof = MELEE_SWING[_meleeSwingId(selectedMeleeIdx)];
-  const cd = item.cooldown;
-  meleeSwingDur = prof ? Math.min(prof.ms, cd * 0.95) : Math.min(cd * 0.7, 460);
-  meleeSwingT = 0;
-  if (meleeSwingType === 'punch') model._punchLeft = !model._punchLeft;
-  else if (prof && prof.alt) model._swingSide = (model._swingSide || 1) * -1;
-  else if (meleeSwingType === 'slash') model._slashSide = (model._slashSide || 1) * -1;
-  if (prof && prof.park) {
-    const sd = model._swingSide || 1, m = model;
-    model._swingKeys = [_MS(.001, [(m.position.x - MELEE_REST_POS.x) * sd, m.position.y - MELEE_REST_POS.y, m.position.z - MELEE_REST_POS.z],
-                                  [m.rotation.x, m.rotation.y * sd, m.rotation.z * sd]), ...prof.keys];
-    model._park = null;
-  }
+  beginSwingAnim(model, MELEE_SWING[_meleeSwingId(selectedMeleeIdx)], item.cooldown, 0.7, 460);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -51227,7 +51214,7 @@ let meleeCombo = null;      // { itemId, step, lockUntil, windowUntil, final, qu
 function comboAnim(kind, ms) { if (meleeCombo) meleeCombo.anim = { kind, t: 0, ms: Math.max(0.1, ms / 1000) }; }
 function comboRestModel() {
   const m = (selectedMeleeIdx !== null && selectedMeleeIdx >= 0) ? meleeModels[selectedMeleeIdx] : null;
-  if (m && !meleeSlam && !meleeDash) { m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ'; meleeSwingT = 1; }
+  if (m && !meleeSlam && !meleeDash) restMeleeModel(m);
 }
 // Everything within reach takes a hit and is shoved: o = { id, radius, damage, knock, launch, arc (cos of the half-cone; leave out for all round), color }
 // 💢 How hard a blow FEELS. A step may carry: power (1 = the old feel; the big finishers are ~2), whip (the view turns along the swing, radians, signed),
@@ -51508,6 +51495,10 @@ function updateMeleeCombo(dt) {
 // The viewmodel sits ~0.2 m from the eye, so offsets stay small and the weapon is TURNED instead: +rx lifts the tip, -rx drives it
 // forward into the view, ry swings the tip across the screen (about ±0.9 is edge to edge). Eased between frames.
 const COMBO_POSES = {
+  raise:   [[0, 0,0,0, 0,0,0], [0.45, 0,0.16,-0.10, 1.3,0,0], [0.55, 0,0.16,-0.10, 1.3,0,0], [1, 0,0,0, 0,0,0]],
+  upper:   [[0, 0,0,0, 0,0,0], [0.3, 0,-0.22,-0.38, -0.95,0,0], [0.55, 0,0.16,-0.10, 1.35,0,0], [1, 0,0,0, 0,0,0]],
+  chop:    [[0, 0,0,0, 0,0,0], [0.4, 0,0.16,-0.10, 1.38,0,0], [0.55, 0,-0.22,-0.38, -0.95,0,0], [0.8, 0,-0.22,-0.38, -0.95,0,0], [1, 0,0,0, 0,0,0]],
+  cross:   [[0, 0,0,0, 0,0,0], [0.35, 0,0.03,-0.36, -0.2,0,0], [1, 0,0,0, 0,0,0]],
   sweep:   [[0, 0,0,0, 0,0,0], [0.2, 0.10,0.10,0, 0.8,-0.9,0], [0.38, 0,0.12,0, 0.75,0,0], [0.55, -0.10,0.10,-0.06, 0.55,0.95,0], [0.75, -0.10,0.10,-0.06, 0.55,0.95,0], [1, 0,0,0, 0,0,0]],
   sweepL:  [[0, 0,0,0, 0,0,0], [0.2, -0.10,0.10,0, 0.8,0.9,0], [0.38, 0,0.12,0, 0.75,0,0], [0.55, 0.10,0.10,-0.06, 0.55,-0.95,0], [0.75, 0.10,0.10,-0.06, 0.55,-0.95,0], [1, 0,0,0, 0,0,0]],
   homerun: [[0, 0,0,0, 0,0,0], [0.35, 0.12,0.10,0, 0.9,-0.9,0], [0.46, 0.12,0.10,0, 0.9,-0.9,0], [0.53, 0,0.12,0, 0.85,0,0], [0.62, -0.14,0.20,-0.10, 1.0,1.1,0.3], [0.80, -0.14,0.20,-0.10, 1.0,1.1,0.3], [1, 0,0,0, 0,0,0]],
@@ -51534,30 +51525,14 @@ function poseMeleeComboAnim() {
   const C = meleeCombo, a = C && C.anim;
   const m = (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) ? meleeModels[selectedMeleeIdx] : null;
   if (!a || !m) return;
-  const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const p = Math.min(1, a.t / a.ms), R = MELEE_REST_POS;
-  const seg = (lo, hi) => ease((p - lo) / (hi - lo)), lerp = (u, v, t) => u + (v - u) * t;
   let px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0;
   m.rotation.order = 'YXZ';
-  if (a.kind === 'raise') { const k = p < 0.45 ? ease(p / 0.45) : 1 - ease((p - 0.55) / 0.45); py = 0.16 * k; pz = -0.10 * k; rx = 1.3 * k; }
-  else if (a.kind === 'spin') {                // the weapon circles you once, blade out, like the axe's whirlwind
-    const w = Math.sqrt(Math.sin(p * Math.PI)), th = 1.05 - ease(p) * Math.PI * 2, r = 0.42, cy = -0.17, cz = -0.12;
+  if (a.kind === 'spin') {                     // the weapon circles you once, blade out, like the axe's whirlwind
+    const w = Math.sqrt(Math.sin(p * Math.PI)), th = 1.05 - _easeK(p) * Math.PI * 2, r = 0.42, cy = -0.17, cz = -0.12;
     px = (r * Math.sin(th) - R.x) * w; py = (cy - R.y) * w; pz = (cz - r * Math.cos(th) - R.z) * w;
     ry = -th * w; rx = 0.15 * w; rz = 1.15 * w;
-  }
-  else if (a.kind === 'upper') {
-    if (p < 0.3) { const k = ease(p / 0.3); py = -0.22 * k; pz = -0.38 * k; rx = -0.95 * k; }
-    else if (p < 0.55) { const k = ease((p - 0.3) / 0.25); py = -0.22 + 0.38 * k; pz = -0.38 + 0.28 * k; rx = -0.95 + 2.3 * k; }
-    else { const k = 1 - ease((p - 0.55) / 0.45); py = 0.16 * k; pz = -0.10 * k; rx = 1.35 * k; }
-  }
-  else if (a.kind === 'chop') {
-    if (p < 0.4) { const k = ease(p / 0.4); py = 0.16 * k; pz = -0.10 * k; rx = 1.38 * k; }
-    else if (p < 0.55) { const k = ease((p - 0.4) / 0.15); py = 0.16 - 0.38 * k; pz = -0.10 - 0.28 * k; rx = 1.38 - 2.33 * k; }
-    else if (p < 0.8) { py = -0.22; pz = -0.38; rx = -0.95; }
-    else { const k = 1 - ease((p - 0.8) / 0.2); py = -0.22 * k; pz = -0.38 * k; rx = -0.95 * k; }
-  }
-  else if (COMBO_POSES[a.kind]) { [px, py, pz, rx, ry, rz] = _comboPoseAt(COMBO_POSES[a.kind], p); }
-  else if (a.kind === 'cross') { const k = p < 0.35 ? ease(p / 0.35) : 1 - ease((p - 0.35) / 0.65); pz = -0.36 * k; py = 0.03 * k; rx = -0.2 * k; }
+  } else if (COMBO_POSES[a.kind]) [px, py, pz, rx, ry, rz] = _comboPoseAt(COMBO_POSES[a.kind], p);
   m.position.set(R.x + px, R.y + py, R.z + pz); m.rotation.set(rx, ry, rz);
 }
 
@@ -53834,10 +53809,7 @@ function chainMaulHitZone(start, head, previousHead, target) {
 function updateChainMaulSwing(dt) {
   const s = chainMaulSwing;
   if (!s) return;
-  if (isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) {
-    finishChainMaulSwing(); return;
-  }
+  if (meleeMoveOver(s)) { finishChainMaulSwing(); return; }
   const oldTime = s.elapsed;
   s.elapsed = Math.min(s.duration, s.elapsed + dt);
   camera.updateMatrixWorld(true);
@@ -53860,32 +53832,19 @@ function updateChainMaulSwing(dt) {
     head.copy(ray.at(distance, new THREE.Vector3()));
     if (progress >= 0.20 && progress <= 0.72) {
       for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-        if (!mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
-        if (mesh.position.distanceToSquared(camera.position) > (s.item.range + 2) ** 2) continue;
+        if (!mayStrike(pid, mesh) || mesh.position.distanceToSquared(camera.position) > (s.item.range + 2) ** 2) continue;
         const zone = chainMaulHitZone(start, head, previous || head, mesh.position);
         if (!zone) continue;
         const body = mesh.position.clone(); body.y += 0.95;
         if (!hasLineOfSight(start.x, start.z, body.x, body.z, start.y, body.y)) continue;
         if (zone === 'head' && !s.damaged.has(pid)) {
           s.damaged.add(pid);
-          const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-          if (dummy) handleDummyHit(dummy, mesh, { weaponId: s.item.id }, body);
-          else emitHit(pid, `${s.id}_${pid}`, s.item.id, body, false, { damageOverride: s.item.damage });
-          spawnHitParticle(body);
+          strikeFoe({ pid, mesh, at: body }, s.id, s.item.id, undefined, s.item.damage);
           playSoundEvent('melee_impact', { material: 'heavy', volume: 1, minGap: 60 });
-        } else if (zone === 'chain' && !s.pulled.has(pid) && !s.damaged.has(pid) && !inLobby
-            && !TRAINING_DUMMIES.some(d => d.id === pid)) {
+        } else if (zone === 'chain' && !s.pulled.has(pid) && !s.damaged.has(pid) && !inLobby) {
           s.pulled.add(pid);
-          const direction = camera.position.clone().sub(mesh.position); direction.y = 0;
-          if (direction.lengthSq() > 0.01) {
-            direction.normalize();
-            const bot = resolveBot(pid);
-            if (bot && !bot.dead) {
-              bot.kbVX = direction.x * 26; bot.kbVZ = direction.z * 26;
-              bot.yVel = Math.max(bot.yVel || 0, 2);
-            } else socket.emit('grapplePull', { targetId: pid, weapon: 'chain_hammer', x: direction.x, z: direction.z, force: 26 });
-            playSoundEvent('deflect_ping', { volume: 0.65, minGap: 120 });
-          }
+          reelIn(pid, mesh, 26, 2);
+          playSoundEvent('deflect_ping', { volume: 0.65, minGap: 120 });
         }
       }
     }
@@ -53912,7 +53871,7 @@ function updateFistStrike(dt) {
   const reach=new THREE.Line3(origin,origin.clone().addScaledVector(forward,s.item.range));
   let best=null,bestDistance=Infinity;
   for(const [pid,mesh]of Object.entries(remoteMeshes)) {
-    if(pid===myId || !mesh.visible || players[pid]?.dead || resolveBot(pid)?.dead || friendlyFireBlocked(pid,myId))continue;
+    if (!mayStrike(pid, mesh) || resolveBot(pid)?.dead) continue;
     const scale=mesh._bodyScale || 1;
     const target=mesh.position.clone().add(new THREE.Vector3(0,scale,0));
     const closest=reach.closestPointToPoint(target,true,new THREE.Vector3());
@@ -53922,12 +53881,29 @@ function updateFistStrike(dt) {
   }
   if(best) {
     fistStrike=null;
-    const dummy=TRAINING_DUMMIES.find(d=>d.id===best.pid);
-    if(dummy)handleDummyHit(dummy,best.mesh,{weaponId:'fists'},best.target);
-    else emitHit(best.pid,`fist_${myId}_${Date.now()}`,'fists',best.target);
-    playSoundEvent('melee_impact',{material:'fist',volume:.95,minGap:60});spawnHitParticle(best.target);
+    strikeFoe({ pid: best.pid, mesh: best.mesh, at: best.target }, `fist_${myId}_${Date.now()}`, 'fists');
+    playSoundEvent('melee_impact',{material:'fist',volume:.95,minGap:60});
     gojoOnFistHit(meleeModels[s.idx], best.target);
   } else if(s.elapsed>=s.end)fistStrike=null;
+}
+// How long a stroke of each kind takes: this share of its cooldown, and never longer than so many milliseconds.
+const SWING_TIME = {
+  slam: [0.78, 600], chop: [0.62, 380], bash: [0.70, 440], thrust: [0.58, 380], stab: [0.42, 260], punch: [0.40, 220], spin: [0.85, 500], slash: [0.65, 440],
+};
+// The stroke itself, and which side it comes from: decided once, here, not frame by frame.
+function beginSwingAnim(model, prof, cd, share, longest) {
+  meleeSwingType = MELEE_SWING_TYPES[selectedMeleeIdx] || 'slash';
+  meleeSwingDur = prof ? Math.min(prof.ms, cd * 0.95) : Math.min(cd * share, longest);
+  meleeSwingT = 0;
+  if (!model) return;
+  if (meleeSwingType === 'punch') model._punchLeft = !model._punchLeft;
+  else if (prof?.alt) model._swingSide = (model._swingSide || 1) * -1;
+  else if (meleeSwingType === 'slash') model._slashSide = (model._slashSide || 1) * -1;
+  else if (meleeSwingType === 'thrust') model._thrustDir = (model._thrustDir || 1) * -1;
+  if (!prof?.park) return;
+  const sd = model._swingSide || 1, { position: at, rotation: turn } = model;
+  model._swingKeys = [_MS(.001, [(at.x - MELEE_REST_POS.x) * sd, at.y - MELEE_REST_POS.y, at.z - MELEE_REST_POS.z], [turn.x, turn.y * sd, turn.z * sd]), ...prof.keys];
+  model._park = null;
 }
 function tryMelee() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
@@ -53978,39 +53954,12 @@ function tryMelee() {
   }
 
   // Trigger swing animation — each swing type has its own characteristic duration
-  meleeSwingType = MELEE_SWING_TYPES[selectedMeleeIdx] || 'slash';
   const cd = (revving && !isSaw) ? effectiveCooldown : item.cooldown;   // a stroke that is over before the next one starts
-  const _prof = MELEE_SWING[_meleeSwingId(selectedMeleeIdx)];
-  meleeSwingDur = _prof ? Math.min(_prof.ms, cd * 0.95)
-                : meleeSwingType === 'slam'   ? Math.min(cd * 0.78, 600)   // slow, weighty overhead
-                : meleeSwingType === 'chop'   ? Math.min(cd * 0.62, 380)   // faster than slam, less wind-up
-                : meleeSwingType === 'bash'   ? Math.min(cd * 0.70, 440)   // medium shove
-                : meleeSwingType === 'thrust' ? Math.min(cd * 0.58, 380)   // lunge + recover
-                : meleeSwingType === 'stab'   ? Math.min(cd * 0.42, 260)   // very fast snap
-                : meleeSwingType === 'punch'  ? Math.min(cd * 0.40, 220)   // very fast jab
-                : meleeSwingType === 'spin'   ? Math.min(cd * 0.85, 500)   // full rotation needs more time
-                : Math.min(cd * 0.65, 440);                                // slash default
-  meleeSwingT = 0;
+  const swingModel = meleeModels[selectedMeleeIdx];
+  beginSwingAnim(swingModel, MELEE_SWING[_meleeSwingId(selectedMeleeIdx)], cd, ...(SWING_TIME[MELEE_SWING_TYPES[selectedMeleeIdx]] || SWING_TIME.slash));
   if (soundId === 'fists') meleeSwingDur = item.cooldown * .95;
   if (revving && item.ability?.lunge) startAutoLunge(item.ability.lunge);   // swing forward, and go with it
-  // Which side/direction this swing uses — decided ONCE here, at swing
-  // start, not per-frame in updateMeleeSwing(). It used to toggle
-  // _punchLeft on every frame the swing played, so the "active" hand
-  // flickered mid-punch instead of picking one side for the whole swing.
-  const swingModel = meleeModels[selectedMeleeIdx];
-  if (swingModel) {
-    swingModel._onSwing?.({revving,sawDry});                             // cosmetic swing response, separate from the hit test
-    if (meleeSwingType === 'punch') swingModel._punchLeft = !swingModel._punchLeft;
-    else if (_prof && _prof.alt) swingModel._swingSide = (swingModel._swingSide || 1) * -1;
-    else if (meleeSwingType === 'slash') swingModel._slashSide = (swingModel._slashSide || 1) * -1;
-    else if (meleeSwingType === 'thrust') swingModel._thrustDir = (swingModel._thrustDir || 1) * -1;
-    if (_prof && _prof.park) {
-      const sd = swingModel._swingSide || 1, m = swingModel;
-      swingModel._swingKeys = [_MS(.001, [(m.position.x - MELEE_REST_POS.x) * sd, m.position.y - MELEE_REST_POS.y, m.position.z - MELEE_REST_POS.z],
-                                        [m.rotation.x, m.rotation.y * sd, m.rotation.z * sd]), ..._prof.keys];
-      swingModel._park = null;
-    }
-  }
+  swingModel?._onSwing?.({revving,sawDry});                             // cosmetic swing response, separate from the hit test
 
   window.PVP_TROWEL?.struck(soundId, item.range);   // 🧱 the Trowel knocks a brick wall loose; any swing freezes a moving one
   if (soundId === 'chain_hammer') { startChainMaulSwing(item); return; }
@@ -54024,8 +53973,7 @@ function tryMelee() {
     meleeStrike = { item, soundId, sawDry, at: now + item.windupMs, until: now + item.windupMs + (item.lingerMs || 0) };
     return;
   }
-  const struck = meleeStrikeScan(item, soundId, sawDry, now);
-  if (struck) spawnHitParticle(struck);   // a miss leaves no flash at the end of your reach
+  meleeStrikeScan(item, soundId, sawDry, now);
 }
 
 // Who a swing lands on: of everybody within its reach, in front of you, on your storey and not behind a wall, the one nearest the crosshair.
@@ -54045,113 +53993,54 @@ function meleeTarget(range) {
   }
   return best;
 }
-// The part of a melee swing that finds and hurts the target. Returns where it landed, or null for a miss.
+// The part of a melee swing that finds and hurts the target. Returns where it landed, or null for a miss (which leaves no flash).
 function meleeStrikeScan(item, soundId, sawDry, now) {
-  let hitPos = null;
   const target = meleeTarget(item.range);
-  for (const { pid, mesh, dir } of target ? [target] : []) {
-    hitPos = mesh.position.clone(); hitPos.y += 1.0 * (mesh._bodyScale || 1);
-    meleeModels[selectedMeleeIdx]?._onFoundryContact?.(hitPos);
-    if (soundId !== 'chainsaw' || sawDry) {
-      playSoundEvent('melee_impact', { material: MELEE_SWING_SOUND[soundId], volume: 0.95, minGap: 60 });
-    }
+  if (!target) return null;
+  const { pid, mesh, dir } = target, model = meleeModels[selectedMeleeIdx], bot = resolveBot(pid);
+  const hitPos = mesh.position.clone(); hitPos.y += 1.0 * (mesh._bodyScale || 1);
+  const foe = { pid, mesh, at: hitPos }, revving = meleeAbilityBuff?.type === 'revup', saws = soundId === 'chainsaw' && !sawDry;
+  const spent = type => meleeAbilityBuff?.type === type && meleeAbilityBuff.usesLeft > 0;           // a blow made ready beforehand...
+  const spend = () => { if (--meleeAbilityBuff.usesLeft <= 0) meleeAbilityBuff = null; };           // ...is used up by landing
+  model?._onFoundryContact?.(hitPos);
+  if (!saws) playSoundEvent('melee_impact', { material: MELEE_SWING_SOUND[soundId], volume: 0.95, minGap: 60 });
+  else if (model?._onSawContact) model._onSawContact();
+  else playSoundEvent('chainsaw_hit', { volume: 1.35, minGap: 80 });
 
-    // Determine effective weapon ID and handle buffs
-    let effectiveWeaponId = soundId === 'knife' ? 'knife' : item.id;
-    if ((soundId === 'knife' || meleeAbilityBuff?.type === 'instakill' && meleeAbilityBuff.usesLeft > 0) && isKnifeBackstabTarget(mesh)) {
-      effectiveWeaponId = 'knife_instakill';
-      if (soundId !== 'knife') {
-        meleeAbilityBuff.usesLeft--;
-        if (meleeAbilityBuff.usesLeft <= 0) meleeAbilityBuff = null;
-      }
-      flashScreen('rgba(255,0,0,0.35)', 250);
-    } else if (meleeAbilityBuff?.type === 'heavy' && meleeAbilityBuff.usesLeft > 0) {
-      // Double damage: emit hit twice
-      meleeAbilityBuff.usesLeft--;
-      if (meleeAbilityBuff.usesLeft <= 0) meleeAbilityBuff = null;
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) { handleDummyHit(dummy, mesh, { weaponId: item.id }, hitPos.clone()); handleDummyHit(dummy, mesh, { weaponId: item.id }, hitPos.clone()); }
-      else { emitHit(pid, `melee_${myId}_${now}_a`, item.id, hitPos.clone()); emitHit(pid, `melee_${myId}_${now}_b`, item.id, hitPos.clone()); }
-      spawnHitParticle(hitPos);
-      break;
-    }
+  const heavy = spent('heavy');
+  let weaponId = soundId === 'knife' ? 'knife' : item.id;
+  if ((soundId === 'knife' || spent('instakill')) && isKnifeBackstabTarget(mesh)) {
+    weaponId = 'knife_instakill';
+    if (soundId !== 'knife') spend();
+    flashScreen('rgba(255,0,0,0.35)', 250);
+  } else if (heavy) {                                       // twice the damage: it lands twice
+    spend();
+    for (const n of ['a', 'b']) strikeFoe(foe, `melee_${myId}_${now}_${n}`, item.id);
+    return hitPos;
+  }
+  const weak = sawDry ? Math.round(item.damage * 0.25) : undefined;      // a saw with no fuel is a lump of iron
+  strikeFoe(foe, `melee_${myId}_${now}`, weaponId, weak, weak);
 
-    const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-    if (soundId === 'chainsaw' && !sawDry) {
-      const model=meleeModels[selectedMeleeIdx];
-      if (model?._onSawContact) model._onSawContact();
-      else playSoundEvent('chainsaw_hit', { volume: 1.35, minGap: 80 });
-    }
-    const sawOpts = sawDry ? { damageOverride: Math.round(item.damage * 0.25) } : undefined;
-    if (dummy) handleDummyHit(dummy, mesh, sawDry ? { weaponId: effectiveWeaponId, damage: sawOpts.damageOverride } : { weaponId: effectiveWeaponId }, hitPos.clone());
-    else emitHit(pid, `melee_${myId}_${now}`, effectiveWeaponId, hitPos.clone(), false, sawOpts || {});
-    // Vampire Blade / Meat Cleaver: heal on hit
-    const healPerHit = item.healOnHit || (item.lifestealOnHit && meleeAbilityBuff?.type === 'revup' ? item.lifestealOnHit : 0);
-    if (healPerHit) {
-      const mult = meleeAbilityBuff?.lifestealMult || 1;
-      const healAmt = healPerHit * mult;
-      healMe(healAmt);
-      flashScreen('rgba(136,0,34,0.18)', 200);
-    }
-    // 🔥 Burn DOT (fire_poker) — drop a small burn zone at target
-    if (item.burnOnHit) {
-      const b = item.burnOnHit;
-      spawnBurnZone(mesh.position.clone(), b.radius, b.dps, b.dur);
-    }
-    // 🩸 Bleed DOT (machete) — only applies while Slash Combo is active
-    if (item.bleedOnHit && meleeAbilityBuff?.type === 'revup') {
-      const b = item.bleedOnHit;
-      spawnBurnZone(mesh.position.clone(), b.radius, b.dps, b.dur);
-    }
-    // ⬆️ Launch (cricket_bat / golf_club) — pop the target up
-    if (item.launchOnHit) {
-      const mult = (meleeAbilityBuff?.type === 'heavy' && item.ability?.launchMult) ? item.ability.launchMult : 1;
-      const launchVel = item.launchOnHit * mult;
-      const bot = resolveBot(pid);
-      if (bot) { bot.yVel = launchVel; bot.y = bot.y || 0; }
-    }
-    // 💨 Knockback (bat) — shove the target back along the swing direction.
-    // Bots only: there's no client authority to displace another real
-    // player's position, so a hit on a remote player just deals damage.
-    if (item.knockbackOnHit) {
-      const bot = resolveBot(pid);
-      if (bot) {
-        bot.kbVX = (bot.kbVX || 0) + dir.x * item.knockbackOnHit;
-        bot.kbVZ = (bot.kbVZ || 0) + dir.z * item.knockbackOnHit;
-      }
-    }
-    // 🔗 Chain (pipe) — splash to nearby enemies in radius at reduced damage
-    if (item.chainOnHit) {
-      const { radius, mult } = item.chainOnHit;
-      for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
-        if (!splashes(pid2, mesh2, mesh, radius)) continue;
-        const hp2 = mesh2.position.clone(); hp2.y += 1.0;
-        const d2 = TRAINING_DUMMIES.find(d => d.id === pid2);
-        if (d2) handleDummyHit(d2, mesh2, { weaponId: item.id, dmgMult: mult }, hp2);
-        else emitHit(pid2, `chain_${myId}_${now}_${pid2}`, item.id, hp2);
-        spawnHitParticle(hp2);
-      }
-    }
-    // Titan Hammer: AOE on every swing — hit ALL enemies in radius around contact
-    if (item.aoeOnSwing) {
-      const radius = item.aoeOnSwing;
-      for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
-        if (!splashes(pid2, mesh2, mesh, radius)) continue;
-        const hp2 = mesh2.position.clone(); hp2.y += 1.0;
-        const d2 = TRAINING_DUMMIES.find(d => d.id === pid2);
-        if (d2) handleDummyHit(d2, mesh2, { weaponId: item.id }, hp2);
-        else emitHit(pid2, `melee_aoe_${myId}_${now}_${pid2}`, item.id, hp2);
-        spawnHitParticle(hp2);
-      }
-    }
-    break;
+  const heal = item.healOnHit || (revving && item.lifestealOnHit) || 0;  // Vampire Blade, Meat Cleaver
+  if (heal) { healMe(heal * (meleeAbilityBuff?.lifestealMult || 1)); flashScreen('rgba(136,0,34,0.18)', 200); }
+  for (const pool of [item.burnOnHit, revving && item.bleedOnHit])       // 🔥 the poker's fire, 🩸 the machete's cuts
+    if (pool) spawnBurnZone(mesh.position.clone(), pool.radius, pool.dps, pool.dur);
+  if (bot && item.launchOnHit) { bot.yVel = item.launchOnHit; bot.y = bot.y || 0; }     // ⬆️ up they go (cricket bat, golf club)
+  if (bot && item.knockbackOnHit) {                         // 💨 shoved along the swing (bots only: nobody moves another person's body from here)
+    bot.kbVX = (bot.kbVX || 0) + dir.x * item.knockbackOnHit;
+    bot.kbVZ = (bot.kbVZ || 0) + dir.z * item.knockbackOnHit;
+  }
+  // 🔗 The pipe's splash, and the Titan Hammer's: everybody beside whoever was struck
+  const radius = item.chainOnHit?.radius || item.aoeOnSwing;
+  if (radius) for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
+    if (splashes(pid2, mesh2, mesh, radius)) strikeFoe({ pid: pid2, mesh: mesh2, at: mesh2.position.clone().setY(mesh2.position.y + 1) }, `splash_${myId}_${now}`, item.id);
   }
   return hitPos;
 }
 
 // Does a blow on `struck` carry over to this one beside them?
 function splashes(pid, mesh, struck, radius) {
-  return mesh !== struck && mesh.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId) && struck.position.distanceTo(mesh.position) <= radius;
+  return mesh !== struck && mayStrike(pid, mesh) && struck.position.distanceTo(mesh.position) <= radius;
 }
 let meleeStrike = null;   // { item, soundId, sawDry, at, until }: a blow still on its way down (the Frying Pan)
 function updateMeleeStrike() {
@@ -54160,9 +54049,7 @@ function updateMeleeStrike() {
   const now = Date.now();
   if (isDead || activeSlot !== 'melee' || equippedMeleeItem()?.id !== st.item.id) { meleeStrike = null; return; }   // put away, or you died: it never lands
   if (now < st.at) return;
-  const hit = meleeStrikeScan(st.item, st.soundId, st.sawDry, now);
-  if (hit) { spawnHitParticle(hit); meleeStrike = null; }
-  else if (now >= st.until) meleeStrike = null;   // nothing was struck: no flash marking the reach
+  if (meleeStrikeScan(st.item, st.soundId, st.sawDry, now) || now >= st.until) meleeStrike = null;
 }
 
 // Map every utility ID to the right sound event name (or null if it has its own already)
