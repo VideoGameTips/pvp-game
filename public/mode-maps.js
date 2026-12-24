@@ -121,6 +121,7 @@ function buildM4TowerMap(m, stories, scale) {
   each(CORNERS, (sx, sz) => box(sx * 16, 0.9, sz * 16, 7, 1.8, 2.2, cover, sx * sz * Math.PI / 4));
   addMapBox(m, 0, 0.06, 0, 13 * scale, 0.04, 13 * scale, 0x24282b, 0, 0.9);
   MAP_GROUPS[m]._skyColor = 0x070809;
+  MAP_GROUPS[m].userData.relight = () => { mapAmbient.intensity = 1.1; mapSkyFill.intensity = 1.1; mapSkyFill.color.setHex(0xffe9c8); mapSkyFill.groundColor.setHex(0x8a90a0); };      // all those lamps light the hall
 }
 function buildBaseRaidMap() {
   const m = 'base_raid';

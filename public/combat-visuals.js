@@ -106,10 +106,9 @@
     const hb = $('health-bar'), hn = $('health-num'), am = $('ammo'), ac = $('ammo-count'), rf = $('reload-flash'), kf = () => $('killfeed');
     if (!hb || !hn || !am || !ac) return false;
     // health: colour by how much is left, a red flash when it drops, a green one when it rises
-    let hp = num(hn), maxHp = 100;
-    const hpLook = () => { const v = num(hn); if (v == null) return; maxHp = Math.max(maxHp, v); hb.dataset.hp = v <= maxHp * 0.2 ? 'crit' : v <= maxHp * 0.4 ? 'low' : 'ok'; };
+    let hp = num(hn);
+    const hpLook = () => { const v = num(hn), most = matchMaxHp(); if (v != null) hb.dataset.hp = v <= most * 0.2 ? 'crit' : v <= most * 0.4 ? 'low' : 'ok'; };
     new MutationObserver(() => { const v = num(hn); if (v == null) return; if (hp != null) { if (v < hp) flash(hb, 'cv-hit', 220); else if (v > hp) flash(hb, 'cv-heal', 240); } hp = v; hpLook(); }).observe(hn, { childList: true, characterData: true, subtree: true });
-    hpLook();
     // ammo: a tiny tick on every change (at most once per 80 ms, so a full-auto gun does not strobe it)
     let ammo = num(ac), tickAt = 0;
     new MutationObserver(() => { const v = num(ac); if (v == null) return; const now = performance.now(); if (v !== ammo && now - tickAt > 80) { tickAt = now; flash(am, 'cv-tick', 90); } ammo = v; }).observe(ac, { childList: true, characterData: true, subtree: true });

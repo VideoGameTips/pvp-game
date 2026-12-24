@@ -22422,17 +22422,18 @@ const _wallHitPt   = new THREE.Vector3();
 
 // ── Line-of-sight check (bots) — 2D segment-AABB test ────────────────────
 // Returns false if any wall box's XZ footprint intersects the segment from
-// (x1,z1) to (x2,z2). Uses parametric slab method; t ∈ [0.08, 0.92] so
-// the shooter's own position and target's own position are never counted.
+// (x1,z1) to (x2,z2). Parametric slab method, without the metre next to
+// either end: whoever leans on a wall is still seen.
 function hasLineOfSight(x1, z1, x2, z2, y1 = 1.0, y2 = y1) {
   const dx = x2 - x1, dz = z2 - z1;
   if (dx === 0 && dz === 0) return true;
   const T = MAP_TERRAIN[activeMapName];
   if (T) { y1 = Math.max(y1, T(x1, z1) + 1.0); y2 = Math.max(y2, T(x2, z2) + 1.0); if (terrainHit(x1, y1, z1, x2, y2, z2) < 0.98) return false; }   // a hill in the way
+  const skip = Math.min(0.08, 1 / Math.hypot(dx, dz));                // (only a share of the way, and a bot 80 m off saw through 6 m of walls)
   for (const box of wallsAlong(x1, z1, x2, z2)) {
     // Height counts: a roof above the line, a kerb below it, or low cover the line passes over, do not block it.
     if (box.min.y > Math.max(y1, y2) + 0.05 || box.max.y < Math.min(y1, y2) - 0.05) continue;
-    let tmin = 0.08, tmax = 0.92;
+    let tmin = skip, tmax = 1 - skip;
     // X slab
     if (Math.abs(dx) < 1e-9) {
       if (x1 < box.min.x || x1 > box.max.x) continue;
@@ -25182,7 +25183,7 @@ function showMatchIntroCard() {
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
         : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>`;
-      el.innerHTML = `<div class="intro-mode">${esc(mode)}</div><div class="intro-map">${esc(mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
+      el.innerHTML = `<div class="intro-mode">${esc(match.cfg?.forcedMap ? '' : mode)}</div><div class="intro-map">${esc(match.cfg?.forcedMap ? mode : mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
       document.body.appendChild(el);
       const a = el.animate([{ opacity: 0, transform: 'translate(-50%,-24px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.82 }, { opacity: 0, transform: 'translate(-50%,-10px)' }], { duration: 3400, easing: 'ease-out' });
       a.onfinish = () => el.remove(); setTimeout(() => el.remove(), 4200);

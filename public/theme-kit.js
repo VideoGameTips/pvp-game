@@ -345,11 +345,12 @@ function protectThemedMapSpawns(name) {
   }));
   if (!exposed) return;
   for (const r of [spawns.ally, spawns.enemy]) {
-    const centerZ = (r.z0 + r.z1) / 2, side = Math.sign(centerZ), width = Math.min(MAP_BOUNDS[name].halfX * 2 - 12, r.x1 - r.x0 + 8);
+    const tower = MAP_THEMES[name]?.tower, tall = tower ? 3 : 8;      // (in a tower as much as hides you from the other side: you start looking at it)
+    const centerZ = (r.z0 + r.z1) / 2, side = Math.sign(centerZ), width = Math.min(MAP_BOUNDS[name].halfX * 2 - 12, r.x1 - r.x0 + (tower ? 2 : 8));
     if (width < 4) continue;
     const z = (side > 0 ? r.z0 : r.z1) - side * 5, x = (r.x0 + r.x1) / 2;
-    K.box(x, 0, z, width, 8, 1.4, color);
-    K.box(x, 8, z, width, 0.4, 1.6, _thShade(color, 0.85));
+    K.box(x, 0, z, width, tall, 1.4, color);
+    K.box(x, tall, z, width, 0.4, 1.6, _thShade(color, 0.85));
   }
 }
 function mapSpawnSightlineSamples(r) {
