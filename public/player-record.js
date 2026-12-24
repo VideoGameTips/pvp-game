@@ -83,7 +83,7 @@
   }
   function result(matchObject, won, draw) {
     sync();
-    if (!profile || !matchObject || results.has(matchObject) || ['range','aim_trainer','obby','wave_dash'].includes(matchObject.type)) return;
+    if (!profile || !matchObject || results.has(matchObject) || ['range','aim_trainer','obby','wave_dash'].includes(matchObject.type) || matchObject.cfg?.friendly) return;      // (friends against each other: friends.js)
     results.add(matchObject);
     if (draw) record.draws++;
     else if (won) { record.wins++; if (SIDE.includes(window.PVP_GAME)) record[window.PVP_GAME+'Wins']++; record.streak++; record.best = Math.max(record.best, record.streak); }

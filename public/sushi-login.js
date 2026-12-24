@@ -119,7 +119,7 @@
     arena: fights, hill: fights, party: () => ({ wins: wins() }),
     zombies: m => m.cfg.forcedMap === 'zombie_tower' ? { floor: m.zombie?.tower?.topFloor || 0 } : m.type === 'laststand' ? { waves: Math.max(0, (lastStandState?.wave || 0) - 1) } : null,
   };
-  const worth = (m, kills = 0) => PRACTICE.includes(m.type) || m.cfg.starter ? null : WORTH[GAME](m, kills);      // (somebody's first, easier matches are no ranking matches)
+  const worth = (m, kills = 0) => PRACTICE.includes(m.type) || m.cfg.starter || m.cfg.friendly ? null : WORTH[GAME](m, kills);      // (somebody's first, easier matches are no ranking matches, nor are those of friends against each other: one could stand still for the other)
   window.PVP_SUSHI = {
     play: () => { if (screen.dataset.step !== 'card') return false; first.click(); return true; },
     // After a password sign-in on this screen: connect it if that is what it was for. Returns what to play with.

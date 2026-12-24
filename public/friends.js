@@ -11,7 +11,7 @@
     'All of you against waves of zombies': '一起挡住一波一波的丧尸', 'EVERYONE FOR THEMSELVES': '混战', 'The most kills wins': '各打各的，打倒最多的赢', 'You': '你', 'PLACE {n}': '第 {n} 名', 'TIME UP · {name} had the most kills': '时间到 · {name} 打倒的最多',
     'TWO TEAMS': '分两队', 'Friends against friends. Bots fill up the teams': '朋友打朋友，人不够机器人补',
     'Only for two': '两个人才能玩', 'For {n} people at most': '最多 {n} 个人',
-    'START': '开始', 'Waiting for {name} to start': '等 {name} 点开始', 'LEAVE THE ROOM': '离开房间', 'BACK TO THE ROOM': '回房间', 'The host starts the next one': '等房主开下一局',
+    'Friends against friends: this one is not on the rankings.': '朋友之间对打，不算排行榜。', 'START': '开始', 'Waiting for {name} to start': '等 {name} 点开始', 'LEAVE THE ROOM': '离开房间', 'BACK TO THE ROOM': '回房间', 'The host starts the next one': '等房主开下一局',
     '{name} is here': '{name} 来了', '{name} left': '{name} 走了', '{name} lost the connection': '{name} 断线了', '{name} was sent away': '{name} 被请出去了',
     '{gone} left. {name} is the host now': '{gone} 走了，现在 {name} 是房主', '{gone} left. You are the host now': '{gone} 走了，现在你是房主',
     'Waiting for your friends…': '等朋友准备好…', 'Somebody is missing. Try again': '少了一个人，再开一次',
@@ -179,7 +179,7 @@
     closeOtherDialogs(); chip();
     for (const id of ['overlay', 'mode-screen', 'loadout-screen', 'shop-screen']) { const el = $(id); if (el) el.style.display = 'none'; }
     const base = GAME_MODE_CONFIGS[data.mode], solo = base.type === 'ffa' || base.arcade;
-    selectedModeConfig = { ...base, of: data.mode, friends: data.play, label: PLAYS[data.play][0], ...(solo && { subtype: 'friends' }) };
+    selectedModeConfig = { ...base, of: data.mode, friends: data.play, friendly: !['team', 'farm'].includes(data.play), label: PLAYS[data.play][0], ...(solo && { subtype: 'friends' }) };
     if (solo) SOLO.of = base.subtype || base.type;
     withMode(data.mode, () => onItsMap(data));
   }
@@ -255,6 +255,7 @@
   function over() {
     const mine = ofRoom(), b = $('play-again-btn').querySelector('b');
     b.textContent = mine && !hosting() ? 'BACK TO THE ROOM' : 'PLAY AGAIN';
+    if (match?.cfg.friendly && window.Sushi) $('match-over-sushi').textContent = 'Friends against friends: this one is not on the rankings.';
     if (match?.cfg.friends) $('play-again-sub').textContent = !mine ? '' : hosting() ? PLAYS[match.cfg.friends][0] : 'The host starts the next one';
   }
   function again() {
