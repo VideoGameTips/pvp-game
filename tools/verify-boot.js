@@ -64,6 +64,7 @@ const G = global;
 G.document = doc; G.localStorage = storage; G.sessionStorage = storage;
 G.navigator = { userAgent: 'node', platform: 'node', language: 'en', maxTouchPoints: 0,
                 clipboard: { writeText: () => Promise.resolve() }, mediaDevices: {} };
+G.document.baseURI = 'http://localhost:3001/';
 G.location = { href: 'http://localhost:3001/', origin: 'http://localhost:3001',
                protocol: 'http:', host: 'localhost:3001', hostname: 'localhost',
                port: '3001', pathname: '/', search: '', hash: '', reload: noop, assign: noop };

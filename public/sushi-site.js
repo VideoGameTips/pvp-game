@@ -3,7 +3,7 @@
 // and tells it what this game is doing. Anywhere else (itch.io, the zip, a server with the game at its root) it does nothing.
 (() => {
   'use strict';
-  if (!location.pathname.startsWith('/pvp/') || /[?&]vxplay=/.test(location.search)) return;
+  if (!new URL(document.baseURI).pathname.startsWith('/pvp/') || /[?&]vxplay=/.test(location.search)) return;      // (/hill/ and the others say <base href="/pvp/">)
   const page = document.documentElement;
   page.classList.add('sushi-asking');                // the first screen waits a moment for who is there (sushi-login.js)
   page.style.setProperty('--sushi-bar', '48px');     // the room the bar is going to take, so that nothing moves when it comes
@@ -18,7 +18,7 @@
   const bar = document.createElement('script');
   bar.src = '/sushi.js';
   bar.fetchPriority = 'high';                        // small, and at the top of the first screen: before the game's own files
-  bar.dataset.game = 'pvp';
+  bar.dataset.game = window.PVP_GAMES[window.PVP_GAME || 'arena'].slug;
   bar.dataset.corner = 'none';                       // in the game its button is on the lobby's bar and in ⚙
   bar.onload = () => { page.classList.add('on-sushi'); follow(true); };
   document.head.appendChild(bar);

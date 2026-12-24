@@ -15,6 +15,7 @@
   <meta property="og:description" content="Free 3D multiplayer FPS in the browser. Guns, melee, a shop and room chat — no download." />
   <meta property="og:url" content="https://sushigamelab.com/pvp/" />
   <meta property="og:image" content="https://sushigamelab.com/og-cover.png" />
+  <script src="which-game.js"></script>   <!-- /pvp/, /hill/, /zombies/ or /party/: one page, four games -->
   <script src="sushi-site.js"></script>   <!-- the bar of sushigamelab.com, there only -->
   <link rel="stylesheet" href="start-screen.css?v=3" />
   <link rel="stylesheet" href="underworld.css" />
@@ -1058,6 +1059,7 @@
       <h2>OR CHOOSE ANOTHER WAY TO PLAY</h2>
       <div id="mode-tabs" role="tablist"></div>
       <div id="mode-lists"></div>
+      <nav id="other-games" hidden></nav>   <!-- on the site: the other three games of this page (game-sets.js) -->
     </div>
     <!-- BOT DIFFICULTY, one tap away (#24) -->
     <div id="diff-dialog" class="win" role="dialog" aria-label="Bots" style="display:none;">

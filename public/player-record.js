@@ -3,10 +3,11 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number = value => Number.isFinite(value) ? Number(value.toFixed(4)).toLocaleString('en-US', {maximumFractionDigits:4}) : value === Infinity ? 'Unlimited' : '\u2014';
   const time = seconds => seconds < 60 ? `${Math.floor(seconds)}s` : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
-  const empty = () => ({since:Date.now(),seconds:0,wins:0,losses:0,draws:0,streak:0,best:0,kills:0,lastResult:0,weapons:{}});
+  const SIDE = ['hill','zombies','party'];      // the other games of this page (which-game.js) count their wins by themselves too: hillWins, zombiesWins, partyWins
+  const totals = ['seconds','wins','losses','draws','kills',...SIDE.map(g=>g+'Wins')];      // (server.js, /profile/career, has the same list)
+  const empty = () => ({since:Date.now(),streak:0,best:0,lastResult:0,weapons:{},...Object.fromEntries(totals.map(key=>[key,0]))});
   let profile = null, record = empty(), lastTick = performance.now(), dirty = false, saveAt = 0, lastFocus = null;
   let device = null, others = null, uploaded = '', uploadAt = 0, pending = null;
-  const totals = ['seconds','wins','losses','draws','kills'];
   const results = new WeakSet();
   function baseWeapon(id) {
     if(typeof resolveMeleeLoadoutId==='function')id=resolveMeleeLoadoutId(id).id;
@@ -20,7 +21,7 @@
   function combined() {
     const out=JSON.parse(JSON.stringify(record));
     if (!others) return out;
-    for (const key of totals) out[key]+=others[key];
+    for (const key of totals) out[key]+=others[key] || 0;
     out.since=Math.min(out.since,others.since);out.best=Math.max(out.best,others.best);
     if (others.lastResult>out.lastResult) out.streak=others.streak;
     for (const [id,use] of Object.entries(others.weapons)) {
@@ -85,7 +86,7 @@
     if (!profile || !matchObject || results.has(matchObject) || ['range','aim_trainer','obby','wave_dash'].includes(matchObject.type)) return;
     results.add(matchObject);
     if (draw) record.draws++;
-    else if (won) { record.wins++; record.streak++; record.best = Math.max(record.best, record.streak); }
+    else if (won) { record.wins++; if (SIDE.includes(window.PVP_GAME)) record[window.PVP_GAME+'Wins']++; record.streak++; record.best = Math.max(record.best, record.streak); }
     else { record.losses++; record.streak = 0; }
     record.lastResult=Date.now();dirty = true; save();upload();
   }
@@ -215,7 +216,8 @@
     button.hidden=!show;
   }
   function flush(){sync();save();return upload(true);}
-  window.PVP_PLAYER_RECORD={open,showLobbyButton,result,kill,tick,flush,get snapshot(){sync();return combined();},weaponDetails};
+  window.PVP_PLAYER_RECORD={open,showLobbyButton,result,kill,tick,flush,get snapshot(){sync();return combined();},weaponDetails,
+    winsOf(game){sync();const r=combined();return SIDE.includes(game)?r[game+'Wins']:Math.max(0,r.wins-SIDE.reduce((n,g)=>n+r[g+'Wins'],0));}};
   window.addEventListener('DOMContentLoaded',()=>{
     const button=document.createElement('button');button.id='player-record-btn';button.innerHTML=PVP_ICON('stats')+'<span>STATS</span>';button.onclick=()=>open();
     document.getElementById('mode-tools')?.appendChild(button);

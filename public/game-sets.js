@@ -1,6 +1,5 @@
 // Which ways to play there are, in which group, what PLAY starts and which kits are ready to use: all of it is this one table.
-// The arena is to become four games (PVP Arena, King of the Hill, Zombies, Party). Each of them is this same page with
-// window.PVP_GAME = 'arena' | 'hill' | 'zombies' | 'party' set before this file; without it, everything is in one game, as now.
+// The page is four games on the site: which one it is now says window.PVP_GAME (which-game.js); without it, everything is in one.
 // The rules of a mode are in GAME_MODE_CONFIGS (game.js). This file is there before game.js, which wires the cards.
 (() => {
   'use strict';
@@ -14,7 +13,7 @@
     koth_islands: ['ISLAND WAR', 'Planes and bases. 100 players', 'island'], koth_hills: ['HILL COUNTRY', 'Rolling hills, tanks and jeeps', 'hills'],
     squad3: ['SQUAD HILL · 3s', 'Squads of 3. Back in while a mate lives', 'crown'], squad4: ['SQUAD HILL · 4s', 'Squads of 4. Back in while a mate lives', 'crown'],
     frontlines: ['FRONTLINES', 'Push the enemy back, line by line', 'flag'], base_raid: ['BASE RAID', 'Storm a guarded base with your team', 'castle'], dday: ['D-DAY', 'Hold the hill for 3 waves', 'boat'],
-    zombies: ['ZOMBIE TOWER', 'Climb 24 floors, starting with your fists', 'zombie'], laststand: ['LAST STAND', 'Hold the farmhouse with 3 teammates', 'farm'], infection: ['INFECTION', 'One bite and you are one of them', 'virus'],
+    zombies: ['ZOMBIE TOWER', 'Climb 24 floors, starting with your fists', 'zombie'], laststand: ['HOLD THE FARM', 'Zombies from all sides, 3 teammates beside you', 'farm'], infection: ['INFECTION', 'One bite and you are one of them', 'virus'],
     boss: ['BOSS FIGHT', 'You against a giant robot', 'robot'], boss_core: ['THE CORE', 'Rings, shockwaves and beams', 'core'], boss_arsenal: ['THE ARSENAL', 'A boss with every weapon there is', 'rocket'],
     underworld: ['UNDERWORLD', 'A story in 16 missions', 'book'], backrooms: ['BACKROOMS', 'Find the way out, level by level', 'door'],
     gungame: ['GUN GAME', 'Every kill gives you the next gun', 'gun'], piefight: ['PIE FIGHT', 'Nothing but cream pies', 'pie'], roulette: ['WEAPON ROULETTE', 'A new random gun every 20 s', 'swap'],
@@ -27,17 +26,17 @@
   const GROUPS = {
     fight: { name: 'BATTLE', icon: 'duel', modes: ['5v5', '1v1', 'ffa5', '3v3', '2v2', '10v10', 'ffa15', 'm4_tower', 'm4_tower_big', 'm4_tower_super'] },
     big: { name: 'BIG MAPS', icon: 'mountain', modes: ['koth', 'koth_hills', 'koth_islands', 'koth_volcano', 'squad3', 'squad4', 'frontlines', 'base_raid', 'dday'] },
-    zombies: { name: 'ZOMBIES', icon: 'zombie', modes: ['laststand', 'zombies', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
+    zombies: { name: 'ZOMBIES', icon: 'zombie', modes: ['zombies', 'laststand', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
     party: { name: 'PARTY', icon: 'pie', modes: ['piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
     practice: { name: 'PRACTICE', icon: 'target', modes: ['range', 'aim_trainer', 'battle_simulator', 'lobby13'] },
   };
   // What PLAY starts. starter: the same mode for somebody's first matches, with fewer and weaker bots and a goal within reach.
   const STARTER = { matches: 3, allies: 3, enemies: 3, killGoal: 30, timeLimit: 240, botHp: 200, difficulty: 'easy' };
   const GAMES = {
-    arena: { name: 'PVP ARENA', groups: ['fight', 'practice'], quick: { mode: '5v5', starter: STARTER, starterMaps: ['rail_yard', 'forge', 'citadel', 'alleys'] } },
-    hill: { name: 'KING OF THE HILL', groups: ['big'], quick: { mode: 'koth' } },
-    zombies: { name: 'ZOMBIES', groups: ['zombies'], quick: { mode: 'laststand' } },
-    party: { name: 'PARTY', groups: ['party'], quick: { mode: 'piefight' } },
+    arena: { groups: ['fight', 'practice'], quick: { mode: '5v5', starter: STARTER, starterMaps: ['rail_yard', 'forge', 'citadel', 'alleys'] } },
+    hill: { groups: ['big'], quick: { mode: 'koth' } },
+    zombies: { groups: ['zombies'], quick: { mode: 'zombies' } },
+    party: { groups: ['party'], quick: { mode: 'piefight' } },
   };
   GAMES.all = { ...GAMES.arena, groups: Object.keys(GROUPS) };
   // Ready kits: in every slot the first thing of the list that the player owns. The last of each list everybody has from the start.
@@ -66,4 +65,11 @@
     const [name, about, ico] = MODES[id];
     return `<button type="button" class="mode-card" data-mode="${id}">${icon(ico)}<b>${name}</b><span>${about}</span></button>`;
   }).join('') + '</div>').join('');
+
+  // On the site the other three games are one click away: their pictures, under the modes.
+  const more = document.getElementById('other-games'), onSite = new URL(document.baseURI).pathname.startsWith('/pvp/');
+  if (!more || !window.PVP_GAME) return;
+  more.hidden = false;
+  more.innerHTML = '<h2>MORE GAMES</h2><div>' + Object.entries(window.PVP_GAMES).filter(([id]) => id !== window.PVP_GAME).map(([id, g]) =>
+    `<a href="${onSite ? `/${g.slug}/` : `?game=${id}`}"><img src="start-${id}.webp" alt="" loading="lazy"><b>${g.name}</b><span>${g.line}</span></a>`).join('') + '</div>';
 })();

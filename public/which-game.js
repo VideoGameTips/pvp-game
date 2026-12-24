@@ -1,0 +1,18 @@
+// One page, four games. On sushigamelab.com /pvp/ is the arena, and /hill/, /zombies/ and /party/ are games of their own: each has its ways to
+// play and what PLAY starts (game-sets.js), its name and picture on the first screen, its boards on the site. They share this page, its files (the
+// server says <base href="/pvp/"> in them, so nothing is fetched twice) and the accounts. Anywhere else, or with ?game=all, everything is in one game.
+// ?game=hill does the same as the address /hill/: for trying it on your own computer.  Read before everything else.
+(() => {
+  'use strict';
+  const GAMES = {                     // slug: what the site calls it (its address, its boards)
+    arena: { slug: 'pvp', name: 'PVP ARENA', line: 'Free 3D arena shooter · no download' },
+    hill: { slug: 'hill', name: 'KING OF THE HILL', line: '100 players on one island: tanks, planes, one hill' },
+    zombies: { slug: 'zombies', name: 'ZOMBIE TOWER', line: '24 floors full of zombies. How high do you get?' },
+    party: { slug: 'party', name: 'PARTY BRAWL', line: 'Pies, rockets, dice: silly fights with friends' },
+  };
+  const path = location.pathname.split('/')[1], asked = new URLSearchParams(location.search).get('game');
+  const id = GAMES[asked] ? asked : asked ? null : path === 'pvp' ? 'arena' : path !== 'arena' && GAMES[path] ? path : null;
+  if (id) document.documentElement.dataset.game = id;      // (its picture: start-screen.css)
+  window.PVP_GAME = id;
+  window.PVP_GAMES = GAMES;
+})();

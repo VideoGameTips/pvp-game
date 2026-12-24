@@ -13,7 +13,7 @@
 const PUBLIC_ORIGIN = 'https://sushigamelab.com';
 const PUBLIC_PREFIX = '/pvp';
 const SERVER = (() => {
-  const { protocol, hostname, pathname, origin } = window.location;
+  const { protocol, hostname, origin } = window.location;
   if (protocol === 'file:') {
     return { base: 'http://localhost:3001', socketUrl: 'http://localhost:3001', socketPath: '/socket.io' };
   }
@@ -22,9 +22,8 @@ const SERVER = (() => {
   if (!ownHost) {
     return { base: PUBLIC_ORIGIN + PUBLIC_PREFIX, socketUrl: PUBLIC_ORIGIN, socketPath: PUBLIC_PREFIX + '/socket.io' };
   }
-  // Strip a trailing filename ('/pvp/index.html') and any trailing slash, so
-  // '/' → '' and '/pvp/' → '/pvp'.
-  const dir = pathname.replace(/\/[^/]*\.[^/]*$/, '').replace(/\/$/, '');
+  // The folder the page's files come from: '/' → '', '/pvp/index.html' → '/pvp', and '/pvp' for /hill/ too (which-game.js: <base>).
+  const dir = new URL('.', document.baseURI).pathname.replace(/\/$/, '');
   return { base: origin + dir, socketUrl: origin, socketPath: dir + '/socket.io' };
 })();
 // chat.js loads after this file and reads the base off the window.
@@ -6561,6 +6560,8 @@ function beneathFloor(eyeY) { return !!MAP_VOID[activeMapName] && eyeY < UNDER_E
 // stairs that run up to 0.125 m above and below the drawn slope; walking on those, the view froze on each stair and jolted up to the
 // next (and coming down it kept dropping into a fall). Feet within reach of the wedge stand on the wedge, and its own stairs are ignored.
 const RAMP_SKIN = 0.2;                 // (whatever tops out within this of the slope is the slope's own stairs)
+// Your eyes when you stand on the land at x, z. (Not 1.65: on the big maps that is inside the hill.)
+const eyeOnLand = (x, z) => Math.max(0, MAP_TERRAIN[activeMapName]?.(x, z) || 0) + PLAYER_EYE_HEIGHT;
 function rampFloorAt(x, z, feetY) {
   // { y: the slope here, over, lip }: the ramp's own stairs, boxes that top out no higher than `over`, and boxes level with `lip`
   // (the platform at the top, whose edge reaches a body's width down the slope and used to hoist you the last bit early) are neither
@@ -45218,7 +45219,7 @@ function teamSideSpawn(team = 'ally', spread = 36, depth = 38) {
 
 function placePlayerAtTeamSpawn(team = localPlayerTeam(), spread = 36, depth = 38) {
   const sp = teamSideSpawn(team, spread, depth);
-  camera.position.set(sp.x, PLAYER_EYE_HEIGHT, sp.z);
+  camera.position.set(sp.x, eyeOnLand(sp.x, sp.z), sp.z);
   faceToward(0, 0);
   euler.y += (Math.random() - 0.5) * 0.4;   // a little variety, never enough to lose the fight
   camera.quaternion.setFromEuler(euler);
@@ -66334,13 +66335,13 @@ socket.on('playerRespawned', p => {
     resetCombatResources();
     if (match && holdMode()) {
       // D-Day / Last Stand: position already set by the respawn timer, just refresh HP
-      if (p.forcedReset) camera.position.set(p.x, 1.65, p.z);
+      if (p.forcedReset) camera.position.set(p.x, eyeOnLand(p.x, p.z), p.z);
     } else {
       // Always teleport to the player's team side — never trust server's center-ish spawn.
       if (p.clientSpawn && match?.type === 'br') { /* you are already where brSpawnSpot put you, on the ground */ }
       else if (p.forcedReset || p.clientSpawn) {
         if (inLobby && window.PVP_NEXUS) { const home = window.PVP_NEXUS.spawn; camera.position.set(home.x, home.y, home.z); }   // (the lobby's way in is upstairs; the server only knows the ground)
-        else camera.position.set(p.x, PLAYER_EYE_HEIGHT, p.z);
+        else camera.position.set(p.x, eyeOnLand(p.x, p.z), p.z);
         faceToward(0, 0);
       } else {
         placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);

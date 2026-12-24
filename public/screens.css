@@ -45,6 +45,12 @@
 .mode-card b { align-self: end; font-size: 17px; line-height: 1.3; }
 .mode-card span { color: var(--w-dim); font-size: 14px; line-height: 1.4; }
 .mode-card:hover { border-color: var(--w-accent); background: var(--w-raise); }
+#other-games > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#other-games a { display: grid; overflow: hidden; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); color: var(--w-text); text-decoration: none; }
+#other-games a:hover { border-color: var(--w-accent); background: var(--w-raise); }
+#other-games img { width: 100%; aspect-ratio: 16 / 7; object-fit: cover; background: #000; }
+#other-games b { padding: 10px 16px 0; font-size: 17px; line-height: 1.3; }
+#other-games span { padding: 2px 16px 12px; color: var(--w-dim); font-size: 14px; line-height: 1.4; }
 :is(#mode-screen, .win) :is(button, a):focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
 
 #diff-dialog { width: min(440px, calc(100vw - 24px)); }

@@ -47,9 +47,9 @@ const VERSIONED = ['game.js', 'i18n.js', 'chat.js', 'equipment-models.js', 'soun
 // paired a new game.js with up to four hours of yesterday's backrooms.js or shop-catalog.js from the browser's own
 // cache (max-age=14400). The list is read from index.html on every rebuild, so a script added tomorrow is covered;
 // a hand-written ?v= is replaced. VERSIONED is the seed for the first request.
-const VENDOR_JS = ['three.min.js', 'socket.io.min.js'];
+const VENDOR_JS = ['three.min.js', 'socket.io.min.js'];      // (and the styles: a new page with yesterday's look is as broken as with yesterday's script)
 const LATE_JS = ['volcano-map.js', 'old-maps.js'];   // not in index.html: game.js fetches them when somebody asks for an old map (needMap), with the page's version
-const SCRIPT_SRC = /(<script\s+src=")([^"?:]+\.js)(?:\?v=[^"]*)?(")/g;
+const SCRIPT_SRC = /(<(?:script\s+src|link\s+rel="stylesheet"\s+href)=")([^"?:]+\.(?:js|css))(?:\?v=[^"]*)?(")/g;
 let _scriptInputs = VERSIONED.concat(LATE_JS);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 function buildToken(files = _scriptInputs) {
@@ -63,7 +63,22 @@ function buildToken(files = _scriptInputs) {
   return h.toString(36);
 }
 let _indexToken = null, _indexHtml = null;
-app.get(['/', '/index.html'], (req, res, next) => {
+// One page, four games (public/which-game.js). On the site /hill/, /zombies/ and /party/ come here too (ops/Caddyfile over there): the same page with
+// another head (the tab, a link shared in a chat, the search engines), and its files from /pvp/ like the arena's, so that nothing is fetched twice.
+// On your own computer there is no /pvp/: /?game=hill does the same there.
+const PAGES = {
+  hill: ['King of the Hill — free 3D battle for 100 players in your browser', 'A free 3D battle in the browser: 100 players, three lives, tanks, planes and one hill to hold. No download, no install.'],
+  zombies: ['Zombie Tower — free 3D zombie shooter in your browser', 'A free 3D zombie game in the browser: climb 24 floors starting with your fists, or hold a farmhouse with your team. No download, no install.'],
+  party: ['Party Brawl — free 3D party shooter in your browser', 'Silly 3D fights in the browser: cream pies, rockets, dice and one giant against ten hunters. No download, no install.'],
+};
+function pageOf(game, html) {
+  if (!Object.hasOwn(PAGES, game)) return html;
+  const [title, about] = PAGES[game], put = (text, what, now) => { const next = text.replace(what, now); if (next === text) console.warn('[page] nothing to replace for', game, what); return next; };
+  html = put(html, /<title>[^<]*/, `<title>${title}`);
+  for (const [name, text] of [['name="description"', about], ['property="og:title"', title], ['property="og:description"', about], ['property="og:url"', `https://sushigamelab.com/${game}/`]]) html = put(html, new RegExp(`(<meta ${name} content=")[^"]*`), `$1${text}`);
+  return put(html, /(<link rel="canonical" href=")[^"]*/, `$1https://sushigamelab.com/${game}/`);
+}
+app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (req, res, next) => {
   try {
     let tok = buildToken();
     if (tok !== _indexToken || _indexHtml === null) {
@@ -79,7 +94,8 @@ app.get(['/', '/index.html'], (req, res, next) => {
       _indexHtml = html; _indexToken = tok; _scriptInputs = files;
     }
     res.setHeader('Cache-Control', 'no-cache');
-    res.type('html').send(_indexHtml);
+    const own = req.path.length > 1 && req.path.slice(1, -1), html = pageOf(own in PAGES ? own : req.query.game, _indexHtml);
+    res.type('html').send(own in PAGES ? html.replace('<head>', '<head>\n  <base href="/pvp/" />') : html);
   } catch (e) { next(); }      // fall through to the static handler
 });
 
@@ -1106,7 +1122,7 @@ app.post('/profile/career', (req, res) => {
   const { device, record } = req.body;
   if (typeof device !== 'string' || !/^[a-f0-9]{32}$/.test(device) || !record || typeof record !== 'object') return res.status(400).json({error:'invalid career record'});
   const count = value => Number.isFinite(value) ? Math.max(0, Math.min(1e10, value)) : 0;
-  const totals = ['seconds','wins','losses','draws','kills'];
+  const totals = ['seconds','wins','losses','draws','kills','hillWins','zombiesWins','partyWins'];      // (public/player-record.js has the same list)
   const devices = u.careerDevices ||= {};
   if (!devices[device] && Object.keys(devices).length >= 64) return res.status(400).json({error:'too many career devices'});
   const previous = devices[device], now = Date.now();
@@ -1117,7 +1133,7 @@ app.post('/profile/career', (req, res) => {
     if (/^[a-z0-9_]{1,48}$/.test(id) && !['constructor','prototype','__proto__'].includes(id) && use) incoming.weapons[id]={seconds:count(use.seconds),kills:count(use.kills)};
   }
   if (previous) {
-    for (const key of [...totals,'best']) incoming[key]=Math.max(incoming[key],previous[key]);
+    for (const key of [...totals,'best']) incoming[key]=Math.max(incoming[key],previous[key]||0);
     incoming.since=Math.min(incoming.since,previous.since);
     if (previous.lastResult>incoming.lastResult) { incoming.lastResult=previous.lastResult;incoming.streak=previous.streak; }
     for (const [id,use] of Object.entries(previous.weapons)) {
@@ -1127,10 +1143,11 @@ app.post('/profile/career', (req, res) => {
     }
   }
   if (JSON.stringify(previous)!==JSON.stringify(incoming)) { devices[device]=incoming;saveUsers(); }
-  const others={since:now,seconds:0,wins:0,losses:0,draws:0,kills:0,best:0,streak:0,lastResult:0,weapons:{}};
+  const others={since:now,best:0,streak:0,lastResult:0,weapons:{}};
+  for (const field of totals) others[field]=0;
   for (const [key, other] of Object.entries(devices)) {
     if (key===device) continue;
-    for (const field of totals) others[field]+=other[field];
+    for (const field of totals) others[field]+=other[field]||0;
     others.since=Math.min(others.since,other.since);others.best=Math.max(others.best,other.best);
     if (other.lastResult>=others.lastResult) { others.lastResult=other.lastResult;others.streak=other.streak; }
     for (const [id,use] of Object.entries(other.weapons)) {

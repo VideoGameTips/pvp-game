@@ -12,7 +12,11 @@
   const ready = new Promise(done => { if (document.readyState !== 'loading') done(); else document.addEventListener('DOMContentLoaded', done); });
   const inTheGame = () => !document.body.classList.contains('login-open') || typeof startGame === 'function' && !!startGame.busy;
   const say = (text, color) => { $('auth-status').textContent = text; $('auth-status').style.color = color || ''; };
-  const OPENING = 'Opening the arena…';
+  const OPENING = 'Opening the game…';
+
+  // Which of the four games this is (which-game.js).
+  const GAME = window.PVP_GAME || 'arena', { name: TITLE, line: LINE } = window.PVP_GAMES[GAME];
+  screen.querySelector('h1').textContent = TITLE; $('tagline').textContent = LINE;
 
   let who;                         // the name on sushigamelab.com the screen was drawn for; null: nobody, undefined: not known yet
   let connecting = false;          // "I played here before": the next password sign-in is connected
@@ -107,8 +111,15 @@
     }, 250);
   });
 
-  // Matches against waves of zombies are another game: hundreds of kills there, ten in a duel.
+  // The site's rankings: every game has boards of its own (api/config.js over there). What a match is worth on them; null: nothing.
+  // Matches against waves of soldiers or zombies have no place on the board of kills: hundreds of them there, ten in a duel.
   const HORDES = ['laststand', 'dday', 'boss'], PRACTICE = ['range', 'aim_trainer', 'obby', 'wave_dash', 'lobby'];
+  const wins = () => window.PVP_PLAYER_RECORD?.winsOf(GAME) || 0, fights = (m, kills) => HORDES.includes(m.type) || m.arcade === 'zombie' ? { wins: wins() } : { wins: wins(), kills };
+  const WORTH = {
+    arena: fights, hill: fights, party: () => ({ wins: wins() }),
+    zombies: m => m.cfg.forcedMap === 'zombie_tower' ? { floor: m.zombie?.tower?.topFloor || 0 } : m.type === 'laststand' ? { waves: Math.max(0, (lastStandState?.wave || 0) - 1) } : null,
+  };
+  const worth = (m, kills = 0) => PRACTICE.includes(m.type) || m.cfg.starter ? null : WORTH[GAME](m, kills);      // (somebody's first, easier matches are no ranking matches)
   window.PVP_SUSHI = {
     play: () => { if (screen.dataset.step !== 'card') return false; first.click(); return true; },
     // After a password sign-in on this screen: connect it if that is what it was for. Returns what to play with.
@@ -120,13 +131,11 @@
       try { localStorage.removeItem('pvp_user'); } catch (e) {}
       return { result: r, creds: { username: r.username, password: r.key, sushi: true } };
     },
-    // The site's rankings: matches won, and the most kills in one match.
-    matchStart(m) { $('match-over-sushi').textContent = ''; if (!PRACTICE.includes(m.type) && !m.cfg.starter) window.Sushi?.play('wins', 'kills'); },
+    matchStart(m) { $('match-over-sushi').textContent = ''; const scores = worth(m); if (scores) window.Sushi?.play(...Object.keys(scores)); },
     matchOver(m, kills) {
-      if (!window.Sushi || PRACTICE.includes(m.type) || m.cfg.starter) return;      // (somebody's first, easier matches are no ranking matches)
+      const scores = window.Sushi && worth(m, kills); if (!scores) return;
       if (currentUser?.isAdmin) { $('match-over-sushi').textContent = 'Admins are not on the rankings.'; return; }
-      const wins = window.PVP_PLAYER_RECORD?.snapshot.wins || 0;
-      window.Sushi.over(HORDES.includes(m.type) || m.arcade === 'zombie' ? { wins } : { wins, kills }, { into: '#match-over-sushi' });
+      window.Sushi.over(scores, { into: '#match-over-sushi' });
     },
   };
   if (window.PVP_SITE) start(); else form(false);
