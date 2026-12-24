@@ -20875,8 +20875,32 @@ function updateMeleeGripPose() {
   }
 }
 
+// A phone held upright is narrow: what lies at your right hand on a wide screen is outside it. So a melee weapon or a utility, whatever it is
+// doing just then, is drawn nearer to the middle and a little farther off; its own place is given back before the next frame.
+const _tallHands = [];
+function giveBackTallHands() {
+  for (const h of _tallHands.splice(0)) {
+    if (h.m.position.x === h.shownX) h.m.position.x = h.x;
+    if (h.m.position.y === h.shownY) h.m.position.y = h.y;
+    if (h.m.position.z === h.shownZ) h.m.position.z = h.z;
+  }
+}
+function drawTallHands() {
+  if (camera.aspect >= 1 || (activeSlot !== 'melee' && activeSlot !== 'support')) return;
+  const model = activeSlot === 'melee' ? meleeModels[selectedMeleeIdx] : supportModels[selectedSupportIdx];
+  const across = Math.max(.3, camera.aspect * .84), back = (1 - camera.aspect) * .16;
+  for (const m of [model, model?._offHand]) {
+    if (!m?.visible) continue;
+    const { x, y, z } = m.position, low = y - back * .5;                                    // (farther off is nearer the middle: as much lower)
+    m.position.x = x * across; m.position.z = z - back;
+    if (activeSlot === 'support') m.position.y = Math.min(low, -.17 + (low + .17) * .35);      // held out to be used, it stays under the crosshair
+    _tallHands.push({ m, x, y, z, shownX: m.position.x, shownY: m.position.y, shownZ: m.position.z });
+  }
+}
+
 const equipmentSwayModels = [];
 function resetEquipmentSway() {
+  giveBackTallHands();
   for (const model of equipmentSwayModels) {
     const state = model._equipmentSway;
     if (!state) continue;
@@ -31271,6 +31295,7 @@ eachFrame('melee-swing', updateMeleeSwing);
 eachFrame('chain-maul', updateChainMaulSwing);
 eachFrame('melee-grip', () => updateMeleeGripPose());
 eachFrame('equipment-sway', () => updateEquipmentSway());
+eachFrame('tall-hands', drawTallHands);
 eachFrame('enemy-footsteps', updateEnemyFootsteps);
 eachFrame('muzzle-fx', updateMuzzleFx);
 eachFrame('equip-bar', () => updateEquipBar());
