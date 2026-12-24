@@ -124,7 +124,7 @@ try {
     if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
   }
   if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'archive', 'old-skins.js'), 'utf8'), { filename: 'archive/old-skins.js' });   // the archived skins are still checked
+  if (ok) for (const file of ['old-guns.js', 'old-skins.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'archive', file), 'utf8'), { filename: 'archive/' + file });   // the archived skins are still checked
   if (ok) { for (const f of ['volcano-map.js', 'old-maps.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f }); vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);'); }   // and so are the old maps
 } catch (e) {
   ok = false;
