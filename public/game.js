@@ -34645,12 +34645,12 @@ socket.on('approvedWraps', list => {
     selectedWeaponSkin = _pxLastSubmitted; try { localStorage.setItem('pvp_weapon_skin', selectedWeaponSkin); } catch (e) {}
     _pxWantWear = false;
     try { applySelectedWeaponSkinToAll(); } catch (e) {}
-    try { _pxMsg('"' + (WEAPON_SKINS_BY_ID[selectedWeaponSkin]?.name || 'Wrap') + '" is on your guns, and everyone can see it.'); } catch (e) {}
+    if (havePack('paint')) _pxMsg('"' + (WEAPON_SKINS_BY_ID[selectedWeaponSkin]?.name || 'Wrap') + '" is on your guns, and everyone can see it.');
   }
   // a wrap I was wearing that turned out to be one I may not wear
   try { if (!wrapUnlocked(selectedWeaponSkin)) { selectedWeaponSkin = 'default'; applySelectedWeaponSkinToAll(); } } catch (e) {}
 });
-socket.on('myWraps', list => { _myWrapSubs = Array.isArray(list) ? list : []; _pxShowSubs(); });
+socket.on('myWraps', list => { _myWrapSubs = Array.isArray(list) ? list : []; if (havePack('paint')) _pxShowSubs(); });
 let _pxLastSubmitted = null;
 socket.on('wrapSubmitResult', r => {
   if (r && r.ok) {
@@ -34815,7 +34815,7 @@ function ownPaint(src) {
 
 // The window the players paint in, and the admin's list of what they sent: pixelizer.js.
 function _uiStopKeys(el) { for (const ev of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu']) el.addEventListener(ev, e => e.stopPropagation()); }
-socket.on('wrapQueue', q => _wrapQueueRender(q));
+socket.on('wrapQueue', q => { if (havePack('paint')) _wrapQueueRender(q); });
 socket.on('wrapQueueDirty', () => {
   if (!currentUser || !currentUser.isAdmin) return;
   const panel = document.getElementById('wrapq-panel');
@@ -40800,7 +40800,7 @@ document.addEventListener('keydown', e => {
   // ── Admin panel shortcut (cheats are typed in V chat: ;help) ─────────────
   if (currentUser?.isAdmin && !e.repeat && !commsMenuOpen) {
     if (document.activeElement?.tagName !== 'INPUT') {
-      if (e.code === 'F2') { e.preventDefault(); toggleAdminPanel(); return; }
+      if (e.code === 'F2') { e.preventDefault(); withPack('admin', () => toggleAdminPanel()); return; }
     }
   }
   // ── Z key: primary comms wheel ───────────────────────────────────────────
@@ -68431,7 +68431,7 @@ function rangeOpenPanel() {
   U.slides(panel, (key, v) => { RANGE2.speed = v; saved(); });
   U.on(panel, 'ins', () => { RANGE2.instant = !RANGE2.instant; saveRange2(); redo(); });
   U.on(panel, 'dps', ms => { if (rangeStartDps(+ms)) rangeClosePanel(); });
-  U.on(panel, 'aim', () => { rangeClosePanel(); openAimLab(); });
+  U.on(panel, 'aim', () => { rangeClosePanel(); withPack('aimLab', () => openAimLab()); });
   U.on(panel, 'reset', () => { rangeSessionReset(); updateRangeHUD(); redo(); });
   U.on(panel, 'restock', () => {
     if (RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown') return;
@@ -70725,8 +70725,7 @@ function loop() {
   if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) safeLoopStep('support-recharge', updateWeaponHUD);
   safeLoopStep('lobby-tag', syncLobbyTag);
   safeLoopStep('edge-warning', syncEdgeWarning);             // "LOBBY 13 · CHILL ZONE · NO DAMAGE" (#35)
-  safeLoopStep('admin-cheats', () => updateAdminCheats(dt));// admin cheat tick (fly, kill aura, etc.)
-  safeLoopStep('admin-map-preview', () => updateAdminMapPreview()); // green ghost where PLACE IN FRONT will drop
+  if (havePack('admin')) safeLoopStep('admin', () => { updateAdminCheats(dt); updateAdminMapPreview(); });      // (fly, kill aura; the green ghost where PLACE IN FRONT will drop)
   safeLoopStep('phasevision', () => updatePhaseVision(dt));
   safeLoopStep('uav', () => updateUAV(dt));        // Predator UAV overlay tick
   safeLoopStep('wrap-anim', () => updateWrapScroll(dt));      // the wraps that keep moving
@@ -71644,13 +71643,17 @@ function handleClaimAdminCommand(raw) {
     currentUser.skinInventory = r.skinInventory || currentUser.skinInventory;
     try { updateUserInfoBar(); } catch (e) {}
     pushChatLine('Admin: you are an admin now.', '#ff8888');
-    openAdminPanel();
+    withPack('admin', () => openAdminPanel());
   });
   return true;
 }
 function sendVChat(raw) {
   if (handleClaimAdminCommand(raw)) return;
-  if (handleAdminChatCommand(raw)) return;
+  if (String(raw || '').trim()[0] === ';') {      // an admin's command
+    if (currentUser?.isAdmin) withPack('admin', () => handleAdminChatCommand(raw));
+    else pushChatLine('Admin: semicolon commands are admin-only.', '#ff7777');
+    return;
+  }
   const msg = filterVChat(raw);
   if (!msg) return;
   pushChatLine(`You: 💬 ${msg}`, '#66ccff');                 // local echo (escaped on render)
@@ -72687,7 +72690,6 @@ function selectMode(modeId) {
   const cfg = GAME_MODE_CONFIGS[modeId], itsMap = modeId === 'dday' ? 'battlefield' : cfg?.type === 'range' ? 'range' : modeId === 'obby' || cfg?.fixedKit === 'm4_tower' ? cfg.forcedMap : null;
   if (itsMap && !mapIsReady(itsMap)) { withMap(itsMap, () => selectMode(modeId)); return; }      // (these begin at once, without a loadout)
   applyJumpTuning(modeId === 'obby');   // the obstacle course keeps its original, longer jump
-  if (modeId === 'battle_simulator' && window.PVP_BATTLE_SIM) { window.PVP_BATTLE_SIM.open(); return; }
   if (ARCHIVED_MODES.has(modeId)) { try { showAnnouncement('ARCHIVED', 'That mode has been retired · here is FFA instead', '#ffcc66', 2600); } catch (e) {} modeId = 'ffa5'; }
   if (EXTRA_MODES[modeId]) { openExtraMode(modeId); return; }      // (public/map-loader.js)
   selectedModeConfig = GAME_MODE_CONFIGS[modeId] || GAME_MODE_CONFIGS['ffa5'];
@@ -72855,7 +72857,8 @@ function updateUserInfoBar() {
     adminBtn = document.createElement('button');
     adminBtn.id = 'admin-panel-btn';
     adminBtn.innerHTML = PVP_ICON('shield') + 'ADMIN PANEL';
-    adminBtn.addEventListener('click', toggleAdminPanel);
+    adminBtn.addEventListener('click', () => withPack('admin', () => toggleAdminPanel()));
+    needPack('admin').catch(() => {});      // (soon: the button asks again)
     const menu = document.getElementById('more-menu');
     if (menu) menu.appendChild(adminBtn);
   }

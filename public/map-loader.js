@@ -138,6 +138,7 @@ function withMap(id, go) {
 const EXTRA_MODES = {
   backrooms: { name: 'The Backrooms', page: () => window.PVP_BACKROOMS },
   underworld: { name: 'Underworld Campaign', page: () => window.PVP_UNDERWORLD },
+  battle_simulator: { name: 'Battle Simulator', page: () => window.PVP_BATTLE_SIM },
 };
 async function openExtraMode(id) {
   const mode = EXTRA_MODES[id];

@@ -6,6 +6,7 @@
 //                                       line is down, and can simply be asked for again.
 //   havePack('oldMaps')                 is all of it here?
 //   needFiles([…], fill)                the same for files that are not a pack of their own (a map's, for one)
+//   withPack('aimLab', () => openAimLab())   for a button: fetch, then do it; when the line is down, say so
 //
 // A file fetched later shares the page's global names like any other, so what stays in the page may only name them inside a function that runs
 // after the pack is here. tools/page-files.js reads PACKS: the itch bundle and the checks know every file from it.
@@ -13,6 +14,10 @@ const PACKS = {
   oldMaps: ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // needMap in game.js
   backrooms: ['backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: ['underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
+  battle_simulator: ['battle-simulator.css', 'battle-simulator.js'],
+  admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
+  paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
+  aimLab: ['aim-lab.js'],
 };
 const fetchedFiles = new Map();                 // file -> true, or the promise while it is on its way
 // (The version of this page goes behind the name, so that a new game.js never meets an old file out of the browser's cache.)
@@ -45,3 +50,7 @@ async function needFiles(files, fill) {
 }
 const needPack = (name, fill) => needFiles(PACKS[name], fill);
 const havePack = name => PACKS[name].every(f => fetchedFiles.get(f) === true);
+function withPack(name, go) {
+  if (havePack(name)) { go(); return; }
+  needPack(name).then(go, e => { console.warn('[pack]', name, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); });
+}
