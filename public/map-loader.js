@@ -133,34 +133,23 @@ function withMap(id, go) {
   }, 0));
 }
 
-// ── what is not part of the page ──
-// tools/page-files.js reads the file names here: a list for the itch bundle and the checks.
-const OLD_MAP_FILES = ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'];      // (needMap in game.js)
-// Their code and their look are fetched the first time somebody opens one.
+// ── modes that are not part of the page ──
+// Their code and their look are fetched the first time somebody opens one (packs.js).
 const EXTRA_MODES = {
-  backrooms: { name: 'The Backrooms', look: 'backrooms.css', files: ['story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'], page: () => window.PVP_BACKROOMS },
-  underworld: { name: 'Underworld Campaign', look: 'underworld.css', files: ['story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'], page: () => window.PVP_UNDERWORLD },
+  backrooms: { name: 'The Backrooms', page: () => window.PVP_BACKROOMS },
+  underworld: { name: 'Underworld Campaign', page: () => window.PVP_UNDERWORLD },
 };
 async function openExtraMode(id) {
   const mode = EXTRA_MODES[id];
-  if (mode.ready) { mode.page().open(); return; }
   if (mode.coming) return;
-  mode.coming = true;
-  const cover = coverPage(mode.name, 'Loading…');
-  try {
-    await new Promise((done, fail) => {
-      const link = document.createElement('link');
-      Object.assign(link, { rel: 'stylesheet', href: mode.look, onload: done, onerror: () => { link.remove(); fail(new Error('could not load ' + mode.look)); } });
-      document.head.append(link);
-    });
-    for (const [i, file] of mode.files.entries()) { await loadScript(file); cover.fill((i + 1) / mode.files.length); }
-    mode.ready = true;
-  } catch (e) {
-    console.warn('[mode]', id, e);
-    showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600);
+  if (!havePack(id)) {
+    mode.coming = true;
+    const cover = coverPage(mode.name, 'Loading…');
+    try { await needPack(id, cover.fill); }
+    catch (e) { console.warn('[mode]', id, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); return; }
+    finally { cover.close(); mode.coming = false; }
   }
-  cover.close(); mode.coming = false;
-  if (mode.ready) mode.page().open();
+  mode.page().open();
 }
 
 // ── taking a map down ──

@@ -7,10 +7,9 @@ function pageFiles(dir = PUBLIC) {
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"?]+\.js)/g)].map(m => m[1]), at = scripts.indexOf('game.js');
   const others = [...html.matchAll(/<link[^>]*\shref="([^"?:]+\.css)/g)].map(m => m[1]);
-  // Fetched by the game itself, when they are needed: old maps and the modes that are not part of the page (map-loader.js says which), the
-  // ragdolls' physics, music. And the pages beside the game.
-  const loader = fs.readFileSync(path.join(dir, 'map-loader.js'), 'utf8'), named = loader.slice(loader.indexOf('const OLD_MAP_FILES'), loader.indexOf('async function openExtraMode'));
-  const later = [...named.matchAll(/'([\w-]+\.(?:js|css))'/g)].map(m => m[1]).concat(['vendor/cannon-es.js', 'vendor/cannon-es.LICENSE', 'music/deathmatch-bed.mp3', 'music/deathmatch-finale.mp3', 'start-arena.webp', 'start-hill.webp', 'start-zombies.webp', 'start-party.webp',
+  // Fetched by the game itself, when they are needed: the packs (public/packs.js names them), the ragdolls' physics, music. And the pages beside the game.
+  const packs = fs.readFileSync(path.join(dir, 'packs.js'), 'utf8'), table = packs.slice(packs.indexOf('const PACKS = {'), packs.indexOf('\n};') + 3);
+  const later = Object.values(new Function(table + 'return PACKS;')()).flat().concat(['vendor/cannon-es.js', 'vendor/cannon-es.LICENSE', 'music/deathmatch-bed.mp3', 'music/deathmatch-finale.mp3', 'start-arena.webp', 'start-hill.webp', 'start-zombies.webp', 'start-party.webp',
     'map-maker.html', 'map-maker.js', 'wiki.html', 'stats.html', 'weapon-stats.json']);
   return { before: scripts.slice(0, at), after: scripts.slice(at + 1), all: [...new Set(['index.html', ...scripts, ...others, ...later])] };
 }

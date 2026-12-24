@@ -116,7 +116,7 @@ try {
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
-  for (const f of vm.runInThisContext('OLD_MAP_FILES')) if (f !== 'map-shapes.js') run('public/' + f);
+  for (const f of vm.runInThisContext('PACKS.oldMaps')) run('public/' + f);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
 } catch (e) {
   ok = false;

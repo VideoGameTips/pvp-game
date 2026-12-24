@@ -1,4 +1,4 @@
-// The Chinese of the Underworld campaign and the Backrooms. Fetched with either of them (EXTRA_MODES in map-loader.js), so the page itself does not
+// The Chinese of the Underworld campaign and the Backrooms. Fetched with either of them (packs.js), so the page itself does not
 // carry it. What the screens show is looked up here by i18n.js; {n} and the like are filled in by I18N.t().
 I18N.add({
   // ── people and places ──

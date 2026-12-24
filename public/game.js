@@ -7105,21 +7105,8 @@ const obbyMapColliders        = MAP_COLLIDERS.obby;
 
 // 🗺️ The maps from before the remake (ARCHIVED_MAP_IDS) are in old-maps.js, which is not part of the page: only the story campaign, the Battle
 // Simulator, an old replay and the admin's map builder still ask for one. needMap(id).then(() => activateMap(id)): it is fetched the first time.
-let _oldMaps = null;
-function listMap(id) {                           // on the list, without building it
-  if (MAP_GROUPS[id] || !ARCHIVED_MAP_IDS.has(id)) return Promise.resolve();
-  _oldMaps ||= OLD_MAP_FILES.reduce((before, file) => before.then(() => loadScript(file)), Promise.resolve()).catch(e => { _oldMaps = null; throw e; });
-  return _oldMaps.then(() => buildOldMap(id));
-}
+const listMap = id => MAP_GROUPS[id] || !ARCHIVED_MAP_IDS.has(id) ? Promise.resolve() : needPack('oldMaps').then(() => buildOldMap(id));      // on the list, without building it
 const needMap = id => listMap(id).then(() => buildMapSlowly(id));
-// (with the version of this page behind it, so that a new game.js never meets an old file out of the browser's cache)
-function loadScript(file) {
-  return new Promise((done, fail) => {
-    const s = document.createElement('script'), v = (document.querySelector('script[src^="game.js"]')?.getAttribute('src') || '').split('?')[1];
-    s.src = file + (v ? '?' + v : ''); s.onload = done; s.onerror = () => { s.remove(); fail(new Error('could not load ' + file)); };
-    document.head.appendChild(s);
-  });
-}
 
 function activateMap(name) {
   if (!MAP_GROUPS[name] && typeof buildOldMap === 'function') buildOldMap(name);
