@@ -379,25 +379,38 @@ function zombieStoryCleanup() {
   if (Z) Z.storyLock = false;
   for (const b of gameBots.slice()) if (b.squad) dropBot(b);
 }
-// Where a zombie on this floor should head to reach (tx, tz): null when it can see it (go straight), or a cell a few steps along the route.
+// Is there room for a body all the way from here to there? (Seeing you is not enough: you are seen across the hole, and past the corner of a box.)
+function towerStraight(g, x, z, tx, tz, near = 0) {
+  const d = Math.hypot(tx - x, tz - z);
+  for (let s = 0.5; s < d - near; s += 0.5) if (g.blocked[navCell(g, x + (tx - x) * s / d, z + (tz - z) * s / d)]) return false;
+  return true;
+}
+// Where a zombie on this floor should head to reach (tx, tz): null when it can go straight, or a cell some steps along the route.
 function towerNavPoint(bot, tx, tz) {
   const g = towerGrid(bot.floor || 0); if (!g) return null;
   const nowMs = performance.now();
-  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = hasLineOfSight(bot.x, bot.z, tx, tz, (bot.y || 0) + 0.5); }
+  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = towerStraight(g, bot.x, bot.z, tx, tz, 1.2); }
   if (bot._los) return null;
-  const goal = navCell(g, tx, tz), here = navCell(g, bot.x, bot.z);
+  const goal = navFree(g, navCell(g, tx, tz), 4), here = navCell(g, bot.x, bot.z);      // (free: you may stand against a wall, or at the edge of the hole)
   if (goal < 0 || here < 0) return null;
   if (g.goal !== goal || !g.dist) _botNavFill(g, goal);      // (the walls of a floor never move)
   const dist = g.dist;
-  if (dist[here] < 0) { const free = navFree(g, here, 3, k => dist[k] >= 0); return free < 0 ? null : navSpot(g, free); }      // pressed against a wall (the margin shuts the cells beside it)
-  let cur = here;
-  for (let step = 0; step < 3; step++) {                 // down the numbers, a few cells at a time
+  if (dist[here] < 0) {                                  // pressed against something (the margin shuts the cells beside it): the open cell near it that is furthest along
+    let best = -1;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const k = navCell(g, bot.x + di, bot.z + dj); if (k >= 0 && dist[k] >= 0 && (best < 0 || dist[k] < dist[best])) best = k; }
+    return best < 0 ? null : navSpot(g, best);
+  }
+  let cur = here, spot = null;
+  for (let step = 0; step < 6; step++) {                 // down the numbers, as far as it can walk in one line
     let best = cur;
     navNext(g, cur, m => { if (dist[m] >= 0 && dist[m] < dist[best]) best = m; });
     if (best === cur) break;
     cur = best;
+    const at = navSpot(g, cur);
+    if (step && !towerStraight(g, bot.x, bot.z, at.x, at.z)) break;
+    spot = at;
   }
-  return cur === here ? null : navSpot(g, cur);
+  return spot;
 }
 
 // The wave director: counts down to a wave, trickles its zombies in (never more than ZOMBIE_CAP at once), and when the last
