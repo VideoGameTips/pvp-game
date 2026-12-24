@@ -89,21 +89,23 @@
   }
   const unit = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
   // a pine or spruce: whorls of boughs, longer and more drooping toward the foot
-  function conifer(kind, seed) {
+  // light: for the trees across the field, with half of the leaves, each of them wider
+  function conifer(kind, seed, light) {
     const r = seeded(seed), H = HEIGHT[kind], wood = builder(), leaves = builder(), spruce = kind === 'spruce';
     const lean = [(r() - 0.5) * 0.3, (r() - 0.5) * 0.3], axis = y => [lean[0] * (y / H), y, lean[1] * (y / H)];
     wood.limb([0, -0.6, 0], axis(0.5), 0.56, 0.36, 9);
-    for (let i = 0; i < 5; i++) { const y0 = 0.5 + (H - 0.9) * i / 5, y1 = 0.5 + (H - 0.9) * (i + 1) / 5; wood.limb(axis(y0), axis(y1), 0.36 * (1 - y0 / H) + 0.02, 0.36 * (1 - y1 / H) + 0.02, 9); }
-    const foot = spruce ? 1.5 : 3.4, levels = spruce ? 21 : 17;
+    const parts = light ? 2 : 5;
+    for (let i = 0; i < parts; i++) { const y0 = 0.5 + (H - 0.9) * i / parts, y1 = 0.5 + (H - 0.9) * (i + 1) / parts; wood.limb(axis(y0), axis(y1), 0.36 * (1 - y0 / H) + 0.02, 0.36 * (1 - y1 / H) + 0.02, light ? 5 : 9); }
+    const foot = spruce ? 1.5 : 3.4, levels = light ? 15 : spruce ? 21 : 17;
     for (let l = 0; l < levels; l++) {
       const t = l / levels, y = foot + (H - 0.7 - foot) * t, count = 6, spin = r() * 6.28;
       for (let b = 0; b < count; b++) {
         const a = spin + b / count * 6.28 + (r() - 0.5) * 0.5, long = (Math.pow(1 - t, spruce ? 0.9 : 0.7) * (spruce ? 3.3 : 3.7) + 0.55) * (0.75 + r() * 0.4);
         const dx = Math.cos(a), dz = Math.sin(a), at = axis(y + (r() - 0.5) * 0.45), droop = (spruce ? 0.34 : 0.2) * (1 - t * 0.6);
         const spine = [[0, 0], [0.55, -droop * 0.7], [1, -droop * 0.75 + 0.04]].map(([u, dy]) => [u, [at[0] + dx * long * u, at[1] + long * dy, at[2] + dz * long * u]]);
-        if (long > 1.4) wood.limb(spine[0][1], spine[1][1], 0.06, 0.02, 4);
-        for (const roll of [0.5 + r() * 0.3, -0.6 - r() * 0.3]) {          // two blades at different tilts, so it is not paper-thin from any side
-          const half = long * 0.33, sx = -dz * Math.cos(roll), sz = dx * Math.cos(roll), sy = Math.sin(roll);
+        if (long > 1.4 && !light) wood.limb(spine[0][1], spine[1][1], 0.06, 0.02, 4);
+        for (const roll of light ? [b % 2 ? 0.5 : -0.5] : [0.5 + r() * 0.3, -0.6 - r() * 0.3]) {          // two blades at different tilts, so it is not paper-thin from any side
+          const half = long * (light ? 0.5 : 0.33), sx = -dz * Math.cos(roll), sz = dx * Math.cos(roll), sy = Math.sin(roll);
           leaves.strip(spine.map(([u, p]) => { const w = half * (u === 1 ? 0.45 : 1); return [[p[0] - sx * w, p[1] - sy * w, p[2] - sz * w], [p[0] + sx * w, p[1] + sy * w, p[2] + sz * w], u]; }),
             unit(dx * 0.6, 0.8, dz * 0.6), 0.62 + t * 0.42 + r() * 0.12);
         }
@@ -113,7 +115,7 @@
     return { wood: wood.done(), leaves: leaves.done(), height: H, leaf: 'pine' };
   }
   // an oak: a stout trunk that splits into limbs, under a broad crown of leaf sprays
-  function oak(seed) {
+  function oak(seed, light) {
     const r = seeded(seed), wood = builder(), leaves = builder(), crown = [0, 7.9, 0];
     wood.limb([0, -0.6, 0], [0, 0.6, 0], 0.72, 0.46, 10); wood.limb([0, 0.6, 0], [0.12, 3.6, -0.08], 0.46, 0.33, 10);
     const tips = [];
@@ -124,23 +126,23 @@
     wood.limb([0.12, 3.6, -0.08], [0, 8.6, 0], 0.3, 0.05, 7);
     const spray = (c, size) => {
       const n = unit(c[0] - crown[0], (c[1] - crown[1]) * 1.2 + 1.4, c[2] - crown[2]), shade = 0.6 + Math.max(0, Math.min(0.55, (c[1] - 5) / 10)) + r() * 0.12;
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < (light ? 2 : 3); k++) {
         const u = unit(r() - 0.5, (r() - 0.5) * (k ? 1.6 : 0.4), r() - 0.5), v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(new THREE.Vector3(...u)).normalize(), h = size / 2;
         leaves.strip([-1, 1].map((s, i) => [[c[0] + u[0] * h * s - v.x * h, c[1] + u[1] * h * s - v.y * h, c[2] + u[2] * h * s - v.z * h], [c[0] + u[0] * h * s + v.x * h, c[1] + u[1] * h * s + v.y * h, c[2] + u[2] * h * s + v.z * h], i]), n, shade);
       }
     };
     for (const t of tips) spray(t, 2.5 + r() * 0.6);
-    for (let i = 0; i < 70; i++) { const a = r() * 6.28, q = Math.acos(2 * r() - 1), d = 0.45 + Math.pow(r(), 0.4) * 0.55; spray([Math.sin(q) * Math.cos(a) * 4.2 * d, crown[1] + Math.cos(q) * 2.9 * d, Math.sin(q) * Math.sin(a) * 4.2 * d], 1.9 + r() * 0.9); }
+    for (let i = 0; i < (light ? 34 : 70); i++) { const a = r() * 6.28, q = Math.acos(2 * r() - 1), d = 0.45 + Math.pow(r(), 0.4) * 0.55; spray([Math.sin(q) * Math.cos(a) * 4.2 * d, crown[1] + Math.cos(q) * 2.9 * d, Math.sin(q) * Math.sin(a) * 4.2 * d], (1.9 + r() * 0.9) * (light ? 1.4 : 1)); }
     return { wood: wood.done(), leaves: leaves.done(), height: HEIGHT.oak, leaf: 'oak' };
   }
   // two crossed flats for the far distance, lit from above like the crown of the real one
   function far(kind) {
     const H = kind === 'oak' ? HEIGHT.oak : HEIGHT.pine + 0.4, half = H * (kind === 'oak' ? 0.42 : 0.3), b = builder();
     for (const a of [0.3, 1.87]) { const x = Math.cos(a) * half, z = Math.sin(a) * half;
-      for (const flip of [1, -1]) b.strip([[[-x * flip, 0, -z * flip], [-x * flip, H, -z * flip], 0], [[x * flip, 0, z * flip], [x * flip, H, z * flip], 1]], unit(0, 1, 0.2), 1); }
+      b.strip([[[-x, 0, -z], [-x, H, -z], 0], [[x, 0, z], [x, H, z], 1]], unit(0, 1, 0.2), 1); }
     return b.done();
   }
-  const make = (kind, seed = 1) => kind === 'oak' ? oak(100 + seed) : conifer(kind, (kind === 'spruce' ? 300 : 200) + seed);
+  const make = (kind, seed = 1, light = false) => kind === 'oak' ? oak(100 + seed, light) : conifer(kind, (kind === 'spruce' ? 300 : 200) + seed, light);
 
   window.PVP_TREE = { make, far, materials, HEIGHT };
 })();

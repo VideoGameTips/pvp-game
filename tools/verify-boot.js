@@ -144,6 +144,7 @@ function loadPageMaps() {
   global._pageMapsLoaded = true;
   for (const f of PAGE.after.filter(f => /(-maps?|map-decor|grid-pack|hex-pillars|nexus-lobby)\.js$/.test(f)))
     if (!(f === 'core-maps.js' && vm.runInThisContext('!!MAP_GROUPS.foundry_core'))) run('public/' + f);
+  vm.runInThisContext('drawEveryMap()');                 // (in the game a map is only built when somebody goes there)
 }
 
 if (ok && process.argv.includes('--environment-health')) {

@@ -662,7 +662,7 @@ function lowPoly(v) {
       const mat = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g.attributes.position, N = g.attributes.normal, C = mat.vertexColors && g.attributes.color;
       if (!P || !N) return;
       if (!g.boundingSphere) g.computeBoundingSphere();
-      if (g.boundingSphere.radius * matrix.getMaxScaleOnAxis() < .42) return;            // bolts, links and knobs: nothing at this range
+      if (g.boundingSphere.radius * matrix.getMaxScaleOnAxis() < (KINDS[v.kind].small ? .1 : .42)) return;            // bolts, links and knobs: nothing at this range
       if (mat.userData.avg !== undefined) c.set(mat.userData.avg); else { c.copy(mat.color || c.setScalar(.5)); if (mat.map?.image) c.multiply(averageOf(mat.map)); }
       nm.getNormalMatrix(matrix);
       for (let i = 0; i < P.count; i++) {
@@ -683,15 +683,23 @@ function lowPoly(v) {
     for (const k of v.g.children) walk(k);
     geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    loCache.set(key, geo);
+    geo = thinOut(geo, KINDS[v.kind].small ? .06 : .16); loCache.set(key, geo);
   }
   loMat = loMat || new THREE.MeshLambertMaterial({ vertexColors: true });
   return new THREE.Mesh(geo, loMat);
+}
+// Nobody in it: the plain model throws its shadow, in one stroke in place of up to eighty
+function plainShadow(v, on) {
+  if (!on) { v.g.remove(v.shade); v.shade = null; for (const o of v.sunny) o.castShadow = true; return; }
+  v.lo = v.lo || lowPoly(v); v.shade = onlyShadow(new THREE.Mesh(v.lo.geometry, loMat)); v.sunny = [];
+  v.g.traverse(o => { if (o.isMesh && o.castShadow) { v.sunny.push(o); o.castShadow = false; } });
+  v.g.add(v.shade);
 }
 // Swap between the real model and the plain one. The real parts leave the scene altogether, so nothing walks through them.
 function detail(v, full) {
   if (full === !v.parts) return;
   if (full) { v.g.remove(v.lo); v.g.add(...v.parts); v.parts = null; return; }
+  if (v.shade) plainShadow(v, false);
   v.lo = v.lo || lowPoly(v);
   v.parts = v.g.children.slice(); v.g.remove(...v.parts); v.g.add(v.lo);
 }
@@ -1597,7 +1605,8 @@ function tick(dt) {
     const zoom = Math.tan(camera.fov * PI / 360) / Math.tan(75 * PI / 360);                  // (through a scope, far is near)
     const dist = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom, far = v !== mine && dist > 600;
     v.g.visible = !far;
-    if (!far) detail(v, !!KINDS[v.kind].small || v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
+    if (!far) detail(v, v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
+    if (!far && !v.parts && !v.shade !== !!(v === mine || v.driver || v.bot || v.tumble)) plainShadow(v, !v.shade);
     if (!far) KINDS[v.kind].anim?.(v, dt, v === mine || !!v.driver || !!v.bot, v === mine);
     if (v.kind === 'heli' || v.kind === 'gunheli') {
       if (v !== mine && !v.driver && !v.bot) v.rotor = Math.max(0, v.rotor - dt * 4);

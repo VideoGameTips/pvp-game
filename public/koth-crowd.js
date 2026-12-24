@@ -1,11 +1,12 @@
 // 👑 King of the Hill puts a hundred fighters on one map, and drawing and thinking for all of them every frame is what
 // made it crawl. Nobody can tell a soldier 200 m off from a simple figure, or that it thinks a little less often, so:
 //  - drawing: the nearest few are drawn in full; the rest are one simple figure each, all drawn together in one go
+//  - shadows: only the three next to you throw their own; for the others the simple figures throw it, in one go as well
 //  - thinking: bots near you think every frame, farther ones every third or sixth frame (and then move that much more)
 // Only the drawing is swapped, and only while the picture is taken: every bot is still where it is, to be seen, shot and hit.
 window.PVP_CROWD = (() => {
-const FULL = 14, FULL_DIST = 60, MAX = 128;
-let frame = 0, figures = null;
+const FULL = 14, FULL_DIST = 60, MAX = 128, OWN_SHADOW = 3;
+let frame = 0, figures = null, shades = null;
 const hidden = [], near = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 const crowded = () => !!match && match.type === 'br';
 
@@ -37,9 +38,15 @@ function step(bot, dt) {
 }
 const tick = () => { frame++; };
 
+// whether the parts of a fighter throw shadows of their own (looked at again now and then: a gun they have just picked up is a new part)
+function sunFor(mesh, own) {
+  if (!mesh || (mesh._ownShadow ?? true) === own && (own || frame % 30)) return;
+  mesh._ownShadow = own;
+  mesh.traverse(o => { if (o.isMesh) { o._casts ??= o.castShadow; o.castShadow = own && o._casts; } });
+}
 function beforeRender(view = camera) {
-  if (!crowded()) { if (figures) figures.visible = false; return; }
-  figures = figures || figure();
+  if (!crowded()) { if (figures) { figures.visible = shades.visible = false; for (const bot of gameBots) sunFor(remoteMeshes[bot.id], true); } return; }
+  if (!figures) { figures = figure(); shades = onlyShadow(figure()); }
   const zoom = Math.tan((view.fov || 75) * Math.PI / 360) / Math.tan(75 * Math.PI / 360);   // through a scope a far bot is big: draw it in full
   near.length = 0;
   for (const bot of gameBots) {
@@ -47,13 +54,18 @@ function beforeRender(view = camera) {
     if (mesh && mesh.visible && !mesh._ragdoll) near.push({ mesh, d: mesh.position.distanceTo(view.position) * zoom });
   }
   near.sort((a, b) => a.d - b.d);
-  let n = 0;
+  let n = 0, s = 0;
   near.forEach((o, i) => {
-    if (i < FULL && o.d < FULL_DIST) return;
+    if (i < FULL && o.d < FULL_DIST) {
+      sunFor(o.mesh, i < OWN_SHADOW);
+      if (i >= OWN_SHADOW) shades.setMatrixAt(s++, M.compose(o.mesh.position, Q.setFromAxisAngle(UP, o.mesh.rotation.y), ONE));
+      return;
+    }
     o.mesh.visible = false; o.mesh.matrixWorldAutoUpdate = false; hidden.push(o.mesh);   // (not drawn: its eighty parts need no working out either)
     if (n < MAX) figures.setMatrixAt(n++, M.compose(o.mesh.position, Q.setFromAxisAngle(UP, o.mesh.rotation.y), ONE));
   });
   figures.count = n; figures.visible = n > 0; figures.instanceMatrix.needsUpdate = true;
+  shades.count = s; shades.visible = s > 0; shades.instanceMatrix.needsUpdate = true;
 }
 function afterRender() { for (const mesh of hidden) { mesh.visible = true; mesh.matrixWorldAutoUpdate = true; } hidden.length = 0; }
 
