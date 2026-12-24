@@ -150,7 +150,7 @@ function openSkinsPanel() {
   $('#finisher-preview').addEventListener('click', () => {
     if (finisher.value === 'auto') return say('Automatic depends on the weapon you kill with: pick one finisher to preview it.');
     if (!gameStarted) return say('Previews play on a dummy in front of you once you are in the game (The Nexus is fine).');
-    closeDialog('skins-panel'); previewFinisher(finisher.value);
+    closeDialog('skins-panel'); whenLooks('skins', () => previewFinisher(finisher.value));
   });
   drawHairPreview($('#hair-preview')); $('#hair-turn').addEventListener('input', e => drawHairPreview($('#hair-preview'), Number(e.target.value) * Math.PI / 180));
   const paint = c => { setMyHair({ style: myHair?.style || (mySkin === 'spiky' ? 'spiky' : me.style), color: c }); openSkinsPanel(); };

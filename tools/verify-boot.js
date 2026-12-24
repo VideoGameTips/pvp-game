@@ -4985,6 +4985,7 @@ if (ok && process.argv.includes('--oblivion')) {
     const drop = key => { scene.remove(remoteMeshes[key]); delete remoteMeshes[key]; delete players[key]; };
     try {
       // a hit: a ball and a ring and specks, all gone again
+      for (const shape of ['chip', 'puff', 'ring']) PVP_SPECKS.add(shape, { at: new THREE.Vector3() });      // (each shape is one mesh, made the first time and kept)
       { PVP_SPECKS.clear(); skinHitFX('void', new THREE.Vector3(1, 1, 1), true);
         if (PVP_SPECKS.count() < 5) issues.push('a hit should show a ball, a ring and specks');
         PVP_SPECKS.tick(0.7); if (PVP_SPECKS.count()) issues.push('the hit left ' + PVP_SPECKS.count() + ' specks behind'); }
@@ -5667,11 +5668,11 @@ if (ok && process.argv.includes('--hacker')) {
       // the crash belongs to the skin: it is a move, but not a pickable finisher; a kill with the pistol wearing it calls it, any other does not
       if (typeof FINISHER_MOVES.glitch !== 'function') issues.push('there is no glitch move');
       if (FINISHER_IDS.includes('glitch')) issues.push('the glitch should belong to the skin, not be a finisher anybody can pick');
-      const calls = [], keepPlay = playGlitchFinisher;
-      playGlitchFinisher = (id) => { calls.push(id); return true; };
+      const calls = [], keepPlay = _playSkinFinisher;
+      _playSkinFinisher = (kind, id) => { calls.push(kind); return true; };
       try {
         _modelSkinLook.pistol = look; triggerFinisher('victim', 'pistol', myId); triggerFinisher('victim', 'ak20', myId); delete _modelSkinLook.pistol; triggerFinisher('victim', 'pistol', myId);
-      } finally { playGlitchFinisher = keepPlay; }
+      } finally { _playSkinFinisher = keepPlay; }
       if (calls.length !== 1) issues.push('only a kill with the Hacker Pistol should crash the body (called ' + calls.length + ' times)');
     } finally { if (keep) _modelSkinLook.pistol = keep; else delete _modelSkinLook.pistol; }
     return issues;
@@ -5768,12 +5769,12 @@ if (ok && process.argv.includes('--hacker')) {
         if (bursts) issues.push('a stock blade hit should not burst');
       } finally { FLOATDMG.on = floatOn; spawnHitNumber = keepNum; trackTotalDamage = keepTrack; playSoundEvent = keepSnd; _hackDigits = keepD; }
       // and a kill with any of them crashes the body; a kill with the stock ones does not
-      const calls = [], keepPlay = playGlitchFinisher;
-      playGlitchFinisher = (id) => { calls.push(id); return true; };
+      const calls = [], keepPlay = _playSkinFinisher;
+      _playSkinFinisher = (kind, id) => { calls.push(kind); return true; };
       try {
         triggerFinisher('v', 'frag', myId); triggerFinisher('v', 'combat_axe', myId); triggerFinisher('v', 'axe_chop', myId); triggerFinisher('v', 'knife', myId);
         delete _modelSkinLook.frag; delete _modelSkinLook.combat_axe; triggerFinisher('v', 'frag', myId); triggerFinisher('v', 'combat_axe', myId);
-      } finally { playGlitchFinisher = keepPlay; }
+      } finally { _playSkinFinisher = keepPlay; }
       if (calls.length !== 3) issues.push('a kill with the Hacker Grenade or the Hacker Axe should crash the body, and only then (called ' + calls.length + ' times, wanted 3)');
     } finally { for (const k of Object.keys(keep)) { if (keep[k]) _modelSkinLook[k] = keep[k]; else delete _modelSkinLook[k]; } }
     return issues;
@@ -5833,14 +5834,14 @@ if (ok && process.argv.includes('--hacker')) {
       if (at.length || flashes.length !== 1) issues.push('when it is you they hit, you get a green blink and nothing is drawn in the world (flashes ' + flashes.length + ', draws ' + at.length + ')');
     } finally { [skinHitFX, flashScreen] = spied; delete remoteMeshes.vic; myId = keepMe; }
     // the crash on somebody else's kill: only for a hacker skin id, and the server's id decides (their weapon is whatever it was)
-    const calls = [], keepPlay = playGlitchFinisher;
-    playGlitchFinisher = (id) => { calls.push(id); return true; };
+    const calls = [], keepPlay = _playSkinFinisher;
+    _playSkinFinisher = (kind, id) => { calls.push(kind); return true; };
     try {
       triggerFinisher('v', 'ak20', 'someone', 'ak20_hacker'); triggerFinisher('v', 'combat_axe', 'someone', 'combat_axe_hacker'); triggerFinisher('v', 'frag', 'someone', 'frag_hacker');
       if (calls.length !== 3) issues.push('a kill by somebody else with a hacker skin should crash the body (called ' + calls.length + ' times, wanted 3)');
       calls.length = 0; triggerFinisher('v', 'ak20', 'someone', 'pistol_m9'); triggerFinisher('v', 'ak20', 'someone', null); triggerFinisher('v', 'ak20', 'someone', 'nonsense');
       if (calls.length) issues.push('a kill with a stock skin or no skin should not crash the body');
-    } finally { playGlitchFinisher = keepPlay; }
+    } finally { _playSkinFinisher = keepPlay; }
     // somebody else's Hacker Grenade throws its code when it bursts, and their rounds puff on a wall; yours does neither twice
     const spied2 = [spawnExplosion, skinHitFX, _hackDigits, spawnAbilityAOEFX, playSoundEvent], got = { boom: 0, digits: 0, fx: 0 };
     spawnExplosion = () => {}; skinHitFX = () => { got.fx++; }; _hackDigits = () => { got.digits++; }; spawnAbilityAOEFX = () => {}; playSoundEvent = () => {};
@@ -5925,12 +5926,12 @@ if (ok && process.argv.includes('--epic')) {
   // ...and what those styles do. Each style flashes its own colour, scrambles its own counter, and ends a kill its own way, on the shooter's screen and on everybody else's.
   const issues = vm.runInThisContext(`(() => {
     const issues = [], keep = { revolver: _modelSkinLook.revolver, ak20: _modelSkinLook.ak20 }, keepMe = myId; myId = 'me_test';
-    const spied = [spawnHitNumber, trackTotalDamage, playSoundEvent, skinHitFX, flashScreen, _hackDigits, _coinBurst, playGlitchFinisher, playGoldFinisher];
+    const spied = [spawnHitNumber, trackTotalDamage, playSoundEvent, skinHitFX, flashScreen, _hackDigits, _coinBurst, _playSkinFinisher];
     const fx = [], digits = [], coins = [], nums = [], flashes = [], crashes = [];
     spawnHitNumber = (a, b, c, d, e, kind) => { nums.push(kind); }; trackTotalDamage = () => {}; playSoundEvent = () => {};
     skinHitFX = (kind, pos, on) => { fx.push(kind); }; flashScreen = (c) => { flashes.push(c); };
     _hackDigits = (pos, n, a, b, c, d, style) => { digits.push(style); }; _coinBurst = () => { coins.push(1); };
-    playGlitchFinisher = (id, style) => { crashes.push(['glitch', style || 'hack']); return true; }; playGoldFinisher = (id) => { crashes.push(['gold']); return true; };
+    _playSkinFinisher = (kind) => { crashes.push(kind); return true; };
     try {
       // your own hit: the style of what you hold decides the number and the flash
       _modelSkinLook.revolver = Object.assign({ skinId: 'revolver_midas' }, MODEL_SKINS.find(m => m.id === 'revolver_midas').look);
@@ -5957,9 +5958,9 @@ if (ok && process.argv.includes('--epic')) {
       delete remoteMeshes.vic;
       // the kill: gold turns to a statue, X!@&!@ crashes in red, the hacker in green; yours and theirs
       triggerFinisher('v', 'revolver', myId); triggerFinisher('v', 'ak20', myId); triggerFinisher('v', 'ak20', 'someone', 'ak20_hacker'); triggerFinisher('v', 'ak20', 'someone', 'ak20_xerror'); triggerFinisher('v', 'revolver', 'someone', 'revolver_midas');
-      if (JSON.stringify(crashes) !== JSON.stringify([['gold'], ['glitch', 'error'], ['glitch', 'hack'], ['glitch', 'error'], ['gold']])) issues.push('each kill should end in its own style: ' + JSON.stringify(crashes));
+      if (JSON.stringify(crashes) !== JSON.stringify(['gold', 'error', 'hack', 'error', 'gold'])) issues.push('each kill should end in its own style: ' + JSON.stringify(crashes));
       crashes.length = 0; triggerFinisher('v', 'ak20', 'someone', 'pistol_m9'); if (crashes.length) issues.push('a stock skin crashes nothing');
-    } finally { [spawnHitNumber, trackTotalDamage, playSoundEvent, skinHitFX, flashScreen, _hackDigits, _coinBurst, playGlitchFinisher, playGoldFinisher] = spied; myId = keepMe; for (const k of Object.keys(keep)) { if (keep[k]) _modelSkinLook[k] = keep[k]; else delete _modelSkinLook[k]; } delete remoteMeshes.vic; }
+    } finally { [spawnHitNumber, trackTotalDamage, playSoundEvent, skinHitFX, flashScreen, _hackDigits, _coinBurst, _playSkinFinisher] = spied; myId = keepMe; for (const k of Object.keys(keep)) { if (keep[k]) _modelSkinLook[k] = keep[k]; else delete _modelSkinLook[k]; } delete remoteMeshes.vic; }
     // the real flash of each style (not stubbed): gold spills coins, the others glyphs; one burst per hit
     { const sp = [_hackDigits, _coinBurst]; const got = { coins: 0, digits: [] }; _coinBurst = () => { got.coins++; }; _hackDigits = (a, b, c, d, e, f, st) => { got.digits.push(st); };
       try { _hackFxAt = 0; skinHitFX('gold', new THREE.Vector3(1, 1, 1), true); _hackFxAt = 0; skinHitFX('error', new THREE.Vector3(8, 1, 1), true); _hackFxAt = 0; skinHitFX('hack', new THREE.Vector3(16, 1, 1), true); _hackFxAt = 0; skinHitFX('nonsense', new THREE.Vector3(24, 1, 1), true); }
@@ -6036,12 +6037,12 @@ if (ok && process.argv.includes('--epic')) {
     { const el = { style: {}, textContent: '25', isConnected: true }; _hackFlicker(el, '25', 'frost');
       if (el.style.color !== HIT_STYLES.frost.num || el.textContent !== '25') issues.push('the frost counter keeps its number and takes the ice colour: ' + JSON.stringify(el.style.color) + ' ' + el.textContent); }
     // the kill: ice, for yours and for somebody else's
-    { const calls = [], keep = playGlassFinisher; playGlassFinisher = (id) => { calls.push(id); return true; };
+    { const calls = [], keep = _playSkinFinisher; _playSkinFinisher = (kind, id) => { calls.push(kind); return true; };
       const keepLook = _modelSkinLook.pistol; _modelSkinLook.pistol = skinLookFor(sk);
       try {
         triggerFinisher('v', 'pistol', myId); triggerFinisher('v', 'ak20', 'someone', 'pistol_frost'); triggerFinisher('v', 'ak20', 'someone', 'pistol_m9');
         if (calls.length !== 2) issues.push('a kill with the Frost Pistol shatters the body, whoever made it, and a stock skin does not (called ' + calls.length + ' times, wanted 2)');
-      } finally { playGlassFinisher = keep; if (keepLook) _modelSkinLook.pistol = keepLook; else delete _modelSkinLook.pistol; } }
+      } finally { _playSkinFinisher = keep; if (keepLook) _modelSkinLook.pistol = keepLook; else delete _modelSkinLook.pistol; } }
     if (typeof FINISHER_MOVES.glass !== 'function' || FINISHER_IDS.includes('glass')) issues.push('the glass kill is a move of the skin, not a finisher anybody can pick');
     return issues;
   })()`);
