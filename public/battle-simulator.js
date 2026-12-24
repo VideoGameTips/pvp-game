@@ -261,6 +261,7 @@
     ghost.instanceMatrix.needsUpdate=true;ghost.instanceColor.needsUpdate=true;ghost.visible=true;
   }
   function hitAt(e){
+    if(!mapIsReady(state.map))return null;      // (still on its way)
     ray.far=Infinity;
     const rect=renderer.domElement.getBoundingClientRect();cursor.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(cursor,view);
     const units=ray.intersectObjects(gameBots.map(b=>remoteMeshes[b.id]).filter(Boolean),true);
