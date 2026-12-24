@@ -127,9 +127,11 @@
 
     /* 🛋️ The Nexus's own tag, where the score strip sits in a match (#35) */
     #lobby-tag, #lobby-stats { display: none; position: absolute; box-sizing: border-box; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); white-space: nowrap; pointer-events: none; }
-    #lobby-tag { top: 14px; left: 50%; transform: translateX(-50%); padding: 11px 16px; color: var(--w-good); font-size: 14px; line-height: 20px; font-weight: 700; }
-    body.touch-ui #lobby-tag { top: 56px; padding: 4px 12px; }
-    @media (orientation: landscape) { body.touch-ui #lobby-tag { top: 8px; padding: 11px 14px; } }
+    #lobby-tag { top: 14px; left: max(50%, 515px); transform: translateX(-50%); padding: 11px 16px; color: var(--w-good); font-size: 14px; line-height: 20px; font-weight: 700; }
+    @media (max-width: 880px) { body:not(.touch-ui) #lobby-tag { visibility: hidden; } }      /* (no room between STATS and the level box) */
+    body.touch-ui #lobby-tag { top: 56px; left: 50%; padding: 4px 12px; }
+    @media (orientation: landscape) { body.touch-ui #lobby-tag { top: 8px; left: max(50%, 474px); padding: 11px 14px; } }
+    @media (orientation: landscape) and (max-width: 800px) { body.touch-ui #lobby-tag { visibility: hidden; } }
 
     /* Level and win streak, top right: what you have been doing, at a glance. */
     #lobby-stats { top: 14px; right: 14px; width: 186px; padding: 8px 12px; color: var(--w-text); font-size: 14px; line-height: 1.4; font-weight: 700; }
