@@ -19192,7 +19192,7 @@ function _legendize(g, o) {
     // Big pieces go to obsidian; the small hardware -- pins, levers, rivets,
     // sights -- glows, which is what makes it read as lit from inside.
     m.material = Math.max(sz.x, sz.y, sz.z) < 0.022 ? M.ember : M.obsidian;
-    parts.push({ b, sz });
+    parts.push({ b, sz, m });
   });
   const B = new THREE.Box3();
   parts.forEach(p => B.union(p.b));
@@ -19201,6 +19201,17 @@ function _legendize(g, o) {
   const over = (z, f, init) => { let v = init; for (const p of big) if (z >= p.b.min.z && z <= p.b.max.z) v = f(v, p); return v; };
   const topAt  = z => over(z, (v, p) => Math.max(v, p.b.max.y), -Infinity);
   const botAt  = z => over(z, (v, p) => Math.min(v, p.b.min.y), Infinity);
+  // Where the gun itself is under that spot: a box says a slanted stock is there when it is not.
+  const ray = new THREE.Raycaster();
+  const touch = (z, up) => {
+    const from = new THREE.Vector3(0, up ? B.max.y + 0.05 : B.min.y - 0.05, z);
+    ray.set(from, new THREE.Vector3(0, up ? -1 : 1, 0));
+    const hit = ray.intersectObjects(big.filter(p => z >= p.b.min.z && z <= p.b.max.z).map(p => p.m), false)[0];
+    return hit ? hit.point.y : NaN;
+  };
+  // What would stand in the way when you aim leans out to one side, then the other.
+  const eye = g._sightLine ? g._sightLine.rear.y - 0.006 : Infinity;
+  const lean = (top, i) => top > eye ? (i % 2 ? 1 : -1) : 0;
   const sideAt = z => over(z, (v, p) => Math.min(v, p.b.min.x), Infinity);
   const zAt = f => B.max.z - f * len;          // f runs from the back (0) to the front (1)
   const S = o.scale || 1, from = o.from ?? 0.12, to = o.to ?? 0.88;
@@ -19218,9 +19229,10 @@ function _legendize(g, o) {
   // Down the spine, swept back like fins, long and short in turn.
   const nTop = o.top ?? 5;
   for (let i = 0; i < nTop; i++) {
-    const z = zAt(from + (to - from) * (nTop > 1 ? i / (nTop - 1) : 0.5)), y = topAt(z);
+    const z = zAt(from + (to - from) * (nTop > 1 ? i / (nTop - 1) : 0.5)), y = touch(z, true), l = (0.026 + (i % 2) * 0.012) * S;
     if (!Number.isFinite(y)) continue;
-    spike(0, y - 0.003, z, 0, 1, 0.45, (0.026 + (i % 2) * 0.012) * S, 0.0075 * S);
+    const side = lean(y + l, i);
+    spike(side * 0.010, y - 0.003, z, side * 1.6, 1, 0.45, l, 0.0075 * S);
   }
   // Out of both flanks.
   const nSide = o.side ?? 3;
@@ -19234,7 +19246,7 @@ function _legendize(g, o) {
   // Under the back of the stock, well clear of the hand on the grip.
   const nBot = o.bottom ?? 0;
   for (let i = 0; i < nBot; i++) {
-    const z = zAt(0.03 + i * 0.07), y = botAt(z);
+    const z = zAt(0.03 + i * 0.07), y = touch(z, false);
     if (Number.isFinite(y)) spike(0, y + 0.003, z, 0, -1, 0.45, 0.024 * S, 0.0065 * S);
   }
   // A crown of small spikes round the muzzle.
@@ -19253,13 +19265,14 @@ function _legendize(g, o) {
   for (let i = 0; i < nFire; i++) {
     const z = zAt(from + (to - from) * ((i + 0.5) / nFire)), y = topAt(z);
     if (!Number.isFinite(y)) continue;
+    const side = lean(y + 0.080 * FS, i);
     [[M.black, 0.017, 0.080], [M.red, 0.012, 0.062], [M.core, 0.0065, 0.034]].forEach(([mat, r, h], li) => {
-      const m = gpMesh(g, cone(r * FS, h * FS), mat, (li - 1) * 0.002, y - 0.004, z); m.renderOrder = 2 + li; m.userData.legendFx = true;
+      const m = gpMesh(g, cone(r * FS, h * FS), mat, side * 0.018 + (li - 1) * 0.002, y - 0.004, z, 0, 0, -side * 0.75); m.renderOrder = 2 + li; m.userData.legendFx = true;
       flames.push({ mesh: m, s: m.scale.clone(), phase: Math.random() * 6.283, speed: 9 + Math.random() * 7 + li * 3 });
     });
     for (let k = 0; k < 3; k++) {
       const e = gpMesh(g, new THREE.BoxGeometry(0.004 * FS, 0.004 * FS, 0.004 * FS), M.core); e.userData.legendFx = true;
-      embers.push({ mesh: e, x: 0, y, z, t: Math.random(), speed: 0.8 + Math.random() * 0.8,
+      embers.push({ mesh: e, x: side * 0.050, y, z, t: Math.random(), speed: 0.8 + Math.random() * 0.8,
                     phase: Math.random() * 6.283, h: 0.10 * FS });
     }
   }
