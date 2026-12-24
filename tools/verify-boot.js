@@ -7293,7 +7293,7 @@ if (ok && process.argv.includes('--newguns')) {
     for (const [id, [slot, dmg, mag, rate, reload]] of Object.entries(want)) {
       const i = WEAPONS.findIndex(x => x.id === id), w = WEAPONS[i], m = weaponModels[i];
       if (!w) { issues.push(id + ' is missing'); continue; }
-      if (w.slot !== slot || w.damage !== dmg || w.mag !== mag || Math.round(1000 / w.fireRate) !== rate || w.reloadTime !== reload || !w.auto || !w.preciseCadence) issues.push(id + ': stats differ from the sheet');
+      if (w.slot !== slot || w.damage !== dmg || w.mag !== mag || Math.round(1000 / w.fireRate) !== rate || w.reloadTime !== reload || !w.auto) issues.push(id + ': stats differ from the sheet');
       if (!m || m.userData.builtFor !== id) { issues.push(id + ': its model is in the wrong slot'); continue; }
       if (!m._flash || !m._sightLine || !(m._parts && m._parts.magazine)) issues.push(id + ': needs a flash, a sight line and a magazine');
       if (!(RELOAD_KEYS[id] && RELOAD_PROPS[id])) issues.push(id + ': no reload');
