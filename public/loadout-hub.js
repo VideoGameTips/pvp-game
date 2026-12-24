@@ -51,7 +51,7 @@ window.PVP_LOADOUT_HUB = { saveKit, deleteKit, kits: () => loadoutProfile().kits
 function showLoadoutScreen(mode) {
   if (mode === 'death' && match?.type === 'br' && !match.over) return;       // King of the Hill brings people back itself
   if (fixedKitModeActive()) {
-    applyM4TowerKit(); showAnnouncement('FIXED KIT', 'M4 Tower locks M4A1 + grenades', '#ffcc88', 1200); requestPointerLockSafe();
+    holdFixedKit(); if (m4TowerModeActive()) showAnnouncement('FIXED KIT', 'M4 Tower locks M4A1 + grenades', '#ffcc88', 1200); requestPointerLockSafe();
     return;
   }
   if (mode !== 'live') discardLiveLoadout();

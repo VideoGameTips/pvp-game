@@ -6231,6 +6231,18 @@ function _playSoundEvent(name, opts = {}) {
   }
   // 🪤 Mine / trap arm — beep beep
   // 🔫 Dry fire — the click of a trigger on an empty gun (#34)
+  else if (name === 'hurt') {                                        // a round lands on you: a dull knock, with a little cloth in it
+    playTone(ctx, start, 0.10, out, 190 * (opts.pitch || 1), 62, 0.42 * mult, 'sine');
+    playFilteredNoise(ctx, start, 0.055, out, 0.34 * mult, 'lowpass', 900, 0.7, 0.0008, 1.6);
+  }
+  else if (name === 'slide') {                                       // soles skidding, slower and slower
+    playSweptNoise(ctx, start, 0.50, out, 0.26 * mult, 'bandpass', 1500, 380, 0.8, 1.3);
+    playFilteredNoise(ctx, start, 0.06, out, 0.24 * mult, 'lowpass', 420, 0.7);
+  }
+  else if (name === 'draw') {                                        // whatever you reach for coming up into your hands
+    playSweptNoise(ctx, start, 0.11, out, 0.20 * mult, 'bandpass', 700, 2100, 0.9, 1.2);
+    metalClack(ctx, start + 0.075, out, 0.20 * mult, 1150, 0.028);
+  }
   else if (name === 'dry_fire') {
     playTone(ctx, start, 0.025, out, 2200, 1600, 0.16 * mult, 'square');
   }
@@ -38942,7 +38954,6 @@ function registerNearMiss(pos, speed = 120) {
   _lastNearMissAt = now;
   const loudness = Math.min(1.2, 0.55 + speed / 280);
   playSoundEvent('bullet_whiz', { position: pos, volume: loudness, minGap: 80 });
-  flashScreen('rgba(255,255,255,0.055)', 80);
 }
 
 // What a shot knocks out of a wall: sparks, and crumbs of the wall.
@@ -40940,6 +40951,7 @@ document.addEventListener('keydown', e => {
       else activateAbility();
       return;
     }
+    if (e.repeat) return;   // held down, the key goes on repeating: what follows goes back and forth
     // Switchblade Gun: in split state, E toggles pistol ↔ knife instead of ADS
     if (activeSlot === 'primary' && currentWeapon?.id === 'switchblade_gun' && !switchbladeCharged) {
       switchbladeMode = (switchbladeMode === 'pistol') ? 'knife' : 'pistol';
@@ -41000,7 +41012,17 @@ document.addEventListener('keyup', e => {
     setADS(false);
   }
 });
-window.addEventListener('blur', () => { keys.KeyE = false; keys.KeyG = false; _touchAbilityDown = false; releaseHeldAbility(); releaseFragCook(true); if (_bowShot?.hold && !_bowShot.loosedAt) { shooting = false; endBowDraw(); } });   // a key that comes up while the window is not looking never says so
+// A key or button that comes up while the window is not looking never says so: leaving lets go of all of them. (You used to come back
+// to find yourself still running, still firing.)
+function letGoOfEverything() {
+  for (const code in keys) keys[code] = false;
+  shooting = false; crossbowCharging = false; _touchAbilityDown = false; minigunBraceHeld = false;
+  resetMinigunSpool(); releaseHeldAbility(); releaseFragCook(true);
+  if (_bowShot?.hold && !_bowShot.loosedAt) endBowDraw();
+  if (isADS && GAMEPLAY_SETTINGS.adsMode === 'hold') setADS(false);
+}
+window.addEventListener('blur', letGoOfEverything);
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGoOfEverything(); });
 document.addEventListener('mousedown', e => {
   if(liveLoadoutOpen())return;
   if (SOCIAL_VIEW.mode) {
@@ -41724,6 +41746,7 @@ function startEquipAnim(idx, ms) {
   try {
     const model = weaponModels[idx], w = WEAPONS[idx];
     if (!model || !w) return;
+    if (camera.aspect < 1 && model === weaponModels[currentWeaponIdx]) setWeaponADSPos(false);
     const fx = _skinFxFor(w.id);
     // Skin entrances keep their choreography; stock draws share the gameplay deadline.
     if (fx && fx.equip) _beginEquip(model, fx, false);
@@ -41907,12 +41930,14 @@ function _beginEquip(model, spec, melee, support = false) {
   _equipStep(_equip, 0);
 }
 
+// The second hand of something held in one: it stays away while the thing is drawn.
+const _handPutAway = (model, part) => !!model._hands?.hideFront && part === model._hands.front;
 function finishEquip() {
   const e = _equip;
   if (!e) return;
   _equip = null;
   for (const p of e.ps) {
-    p.c.position.copy(p.h.p); p.c.quaternion.copy(p.h.q); p.c.scale.copy(p.h.s); p.c.visible = true;
+    p.c.position.copy(p.h.p); p.c.quaternion.copy(p.h.q); p.c.scale.copy(p.h.s); p.c.visible = !_handPutAway(e.model, p.c);
   }
   if(e.type==='donutfold' && e.model._hands) {
     const H=e.model._hands;
@@ -41952,11 +41977,17 @@ function updateEquipAnim() {
   _equipStep(e, t);
 }
 
+// A turn about an axis, or a tip by three angles, for this moment only (four of them go round and round).
+const _eqTurns = Array.from({ length: 4 }, () => new THREE.Quaternion()), _eqEuler = new THREE.Euler();
+let _eqTurnAt = 0;
+const _eqTurn = (axis, angle) => _eqTurns[_eqTurnAt++ & 3].setFromAxisAngle(axis, angle);
+const _eqTip = (x, y, z) => _eqTurns[_eqTurnAt++ & 3].setFromEuler(_eqEuler.set(x, y, z));
 function _equipStep(e, t) {
   const now = performance.now() / 1000;
   for (const p of e.ps) {
     const { c, h } = p;
-    c.visible = true;
+    c.visible = !_handPutAway(e.model, c);
+    c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);      // where it rests; each way of arriving says what is different on the way
     switch (e.type) {
       case 'tenpiece': {
         // One piece at a time: nothing until its turn, then it flies in tumbling, speeding up, and slams home. Every landing
@@ -41966,11 +41997,11 @@ function _equipStep(e, t) {
         const k = _eqClamp(u), away = 1 - k * k;
         const from = _eqV.fromArray(T.from[i]);
         const mid = e.ten[i].c;
-        const turn = new THREE.Quaternion().setFromAxisAngle(_eqAxis.fromArray(T.axis[i]).normalize(), away * 2.6);
-        c.position.copy(h.p).sub(mid);
+        const turn = _eqTurn(_eqAxis.fromArray(T.axis[i]).normalize(), away * 2.6);
+        c.position.sub(mid);
         if (i === 9) c.position.multiplyScalar(1 + away * 2.2);          // the sprinkles close in from a cloud
         c.position.applyQuaternion(turn).add(mid).addScaledVector(from, away);
-        c.quaternion.copy(turn).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(turn).multiply(h.q);
         for (let j = i + (u >= 1 ? 1 : 0); j < T.from.length; j++) {
           const since = t - (T.first + j * T.gap + T.flight);
           if (since > 0 && since < 0.07) c.position.addScaledVector(_eqAxis.fromArray(T.from[j]).normalize(), -0.012 * Math.sin(Math.PI * since / 0.07));
@@ -41981,37 +42012,28 @@ function _equipStep(e, t) {
         const check = Math.sin(Math.PI * _eqClamp((t - .18) / .64));
         const a = DEFAULT_EQUIP_POSES[e.profile] || DEFAULT_EQUIP_POSES.rack;
         const compact = e.melee || e.support ? .35 : 1;
-        const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-          (-.42 * back + a[0] * check) * compact, (.18 * back + a[1] * check) * compact, (.25 * back + a[2] * check) * compact));
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(rot).add(e.ctr);
+        const rot = _eqTip((-.42 * back + a[0] * check) * compact, (.18 * back + a[1] * check) * compact, (.25 * back + a[2] * check) * compact);
+        c.position.sub(e.ctr).applyQuaternion(rot).add(e.ctr);
         c.position.y -= .20 * back * compact;
         c.position.z += .10 * back * compact + (e.profile === 'pump' ? .045 * check : 0);
-        c.quaternion.copy(rot).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(rot).multiply(h.q);
         if (e.action && e.action.g === c) {
           const pull = Math.sin(Math.PI * _eqClamp((t - .20) / .50));
           c.position.add(new THREE.Vector3(0, 0, .038 * pull).applyQuaternion(rot));
         }
         break; }
       case 'draw': {
-        // Pulled up from off-screen bottom-right into the hand. The whole
-        // weapon moves as ONE rigid object — every piece keeps its exact offset
-        // from the centre and takes the same rotation — which is what separates
-        // a draw from the assemble/unfold entrances, and why it can be this
-        // short without looking like the gun is falling apart.
-        // The throw is measured in gun-lengths rather than metres, so a pistol
-        // and an AMR swing through the same arc instead of the pistol barely
-        // moving and the AMR starting somewhere behind you.
+        // Pulled up from off-screen bottom-right into the hand, the whole weapon as one rigid object. The throw is measured in gun-lengths, so a
+        // pistol and an AMR swing through the same arc.
         const L = Math.max(0.05, e.box.max.z - e.box.min.z);
         const k = _eqEase(_eqClamp(t));
         const back = 1 - k;
-        const rot = new THREE.Quaternion().setFromEuler(
-          new THREE.Euler(-0.85 * back, 0.45 * back, 0.60 * back));
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(rot).add(e.ctr);
+        const rot = _eqTip(-0.85 * back, 0.45 * back, 0.60 * back);
+        c.position.sub(e.ctr).applyQuaternion(rot).add(e.ctr);
         c.position.x += 0.34 * L * back;
         c.position.y -= 1.15 * L * back;
         c.position.z += 0.20 * L * back;
         c.quaternion.copy(rot).multiply(h.q);
-        c.scale.copy(h.s);
         break; }
       case 'assemble': {
         // Drift, then fuse: every shard hangs in space around where the weapon
@@ -42020,9 +42042,9 @@ function _equipStep(e, t) {
         far.y += Math.sin(now * 3 + p.phase) * 0.008;
         const k = _eqEase(_eqClamp((t - 0.30 - p.delay * 0.35) / 0.35));
         c.position.copy(far).lerp(h.p, k);
-        const drift = new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * (now * 1.6 + p.phase));
+        const drift = _eqTurn(p.spin, (1 - k) * (now * 1.6 + p.phase));
         c.quaternion.copy(p.rq).multiply(drift).slerp(h.q, k);
-        c.scale.copy(h.s).multiplyScalar(0.55 + 0.45 * k);
+        c.scale.multiplyScalar(0.55 + 0.45 * k);
         break; }
       case 'donutbuild': {
         // The Glazer / Ring King. Beat 1: the plain pieces slam in from every
@@ -42038,23 +42060,23 @@ function _equipStep(e, t) {
           const k = _eqEase(_eqClamp((t - D.ringStart) / D.ringLen));
           const pop = _eqBack(_eqClamp((t - D.ringPop) / 0.10));
           const seat = 1 + 0.16 * Math.sin(_eqClamp((t - 0.80) / 0.14) * Math.PI);   // a little thump as it lands
-          const spin = new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * Math.PI * 2 * 2.5);
-          const wob = new THREE.Quaternion().setFromAxisAngle(_EQ_X, Math.sin(k * Math.PI * 3) * (1 - k) * 0.7);
+          const spin = _eqTurn(_EQ_Z, (1 - k) * Math.PI * 2 * 2.5);
+          const wob = _eqTurn(_EQ_X, Math.sin(k * Math.PI * 3) * (1 - k) * 0.7);
           c.quaternion.copy(tiltQ).multiply(wob).multiply(spin).multiply(h.q);
-          c.scale.copy(h.s).multiplyScalar(Math.max(0.001, pop) * seat);
+          c.scale.multiplyScalar(Math.max(0.001, pop) * seat);
         } else {
           const k = _eqClamp((t - p.t0) / D.coreLen);
           const since = t - p.land;
           // Tumbling hard the whole way in, and only snapping true at the hit.
-          const drift = new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * (7 + p.phase));
+          const drift = _eqTurn(p.spin, (1 - k) * (7 + p.phase));
           c.quaternion.copy(p.rq).multiply(drift).slerp(tiltQ.clone().multiply(h.q), k * k);
           // A squash on impact: swells past size and snaps back.
-          c.scale.copy(h.s).multiplyScalar((0.55 + 0.45 * k) * (since >= 0 ? 1 + 0.35 * Math.exp(-since / 0.045) : 1));
+          c.scale.multiplyScalar((0.55 + 0.45 * k) * (since >= 0 ? 1 + 0.35 * Math.exp(-since / 0.045) : 1));
         }
         break; }
       case 'donutfold': {
         const k = _eqEase(_eqClamp((t - p.foldStart) / .48));
-        const rotation = new THREE.Quaternion().setFromAxisAngle(p.foldAxis, p.foldAngle * (1-k));
+        const rotation = _eqTurn(p.foldAxis, p.foldAngle * (1-k));
         c.position.copy(p.packedPosition).lerp(h.p,k);
         c.quaternion.copy(rotation).multiply(h.q);
         c.scale.copy(p.packedScale).lerp(new THREE.Vector3(1,1,1),k).multiply(h.s);
@@ -42063,42 +42085,36 @@ function _equipStep(e, t) {
       case 'unfold': {
         // Folded flat, then opened out a panel at a time, back to front.
         const k = _eqEase(_eqClamp((t - p.delay * 0.6) / 0.4));
-        c.position.copy(h.p);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, (1 - k) * Math.PI * 0.5));
+        c.quaternion.multiply(_eqTurn(_EQ_X, (1 - k) * Math.PI * 0.5));
         c.scale.set(h.s.x, h.s.y * Math.max(0.02, k), h.s.z);
         break; }
       case 'build': {
         // Dropped in from above and stacked, bottom first, each one bouncing.
         const k = _eqClamp((t - p.delay * 0.7) / 0.3);
         c.visible = k > 0;
-        c.position.copy(h.p);
         c.position.y += (1 - _eqBounce(k)) * 0.22;
-        c.quaternion.copy(h.q); c.scale.copy(h.s);
         break; }
       case 'pixelate': {
         // Pixels popping in, in no order at all.
         const k = _eqClamp((t - p.delay * 0.75) / 0.2);
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, _eqBack(k)));
+        c.scale.multiplyScalar(Math.max(0.001, _eqBack(k)));
         break; }
       case 'warp': {
         // Out of a portal: collapsed into the ring's centre, then unfolding
         // outward with a twist while the ring spins down behind it.
         const k = _eqEase(_eqClamp((t - 0.15 - p.delay * 0.2) / 0.55));
         c.position.copy(e.ctr).lerp(h.p, k);
-        c.quaternion.copy(h.q).premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * 3.0));
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.quaternion.premultiply(_eqTurn(_EQ_Z, (1 - k) * 3.0));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'flip': {
         // Tossed up out of the hand, two turns end over end, and caught. Two
         // whole turns so it lands the right way round.
         const k = _eqOut(t), arc = Math.sin(Math.PI * t);
-        c.position.copy(h.p);
         c.position.y += arc * 0.11;
         c.position.z -= arc * 0.03;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, -k * Math.PI * 4));
-        c.scale.copy(h.s);
+        c.quaternion.multiply(_eqTurn(_EQ_X, -k * Math.PI * 4));
         break; }
       case 'balisong': {
         if (c === e.model._pivot) {
@@ -42110,11 +42126,9 @@ function _equipStep(e, t) {
           const roll  = Math.sin(t * Math.PI * 3.0) * 0.95 * env;
           const yaw   = Math.sin(t * Math.PI * 2.0 + 0.6) * 0.55 * env;
           const pitch = Math.sin(t * Math.PI * 4.0) * 0.40 * env;
-          c.position.copy(h.p);
           c.position.x += Math.sin(t * Math.PI * 3.0) * 0.022 * env;
           c.position.y += Math.abs(Math.sin(t * Math.PI * 3.0)) * 0.028 * env;
-          c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll)));
-          c.scale.copy(h.s);
+          c.quaternion.multiply(_eqTip(pitch, yaw, roll));
           break;
         }
         // The two handles flip round the blade on their pins, the second
@@ -42123,16 +42137,13 @@ function _equipStep(e, t) {
         const lag = p.i ? 0.14 : 0;
         const k = _eqOut(_eqClamp((t - lag) / (1 - lag)));
         const ang = (1 - k) * Math.PI + k * Math.PI * 4 * (p.i ? -1 : 1);
-        c.position.copy(h.p);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, ang));
-        c.scale.copy(h.s);
+        c.quaternion.multiply(_eqTurn(_EQ_X, ang));
         break; }
       case 'ignite': {
         // The blade runs out of the hilt, overshoots a hair, settles, and
         // then hums -- a flicker in its width.
         const k = _eqClamp(t / 0.55);
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
         c.scale.set(h.s.x * (t > 0.55 ? 1 + Math.sin(now * 90) * 0.05 : 1), h.s.y,
                     h.s.z * Math.max(0.01, _eqBack(k)));
         break; }
@@ -42140,8 +42151,8 @@ function _equipStep(e, t) {
         // FFA Legend AK: it rises out of an eruption of fire, back to front,
         // each piece overshooting a hair as it arrives.
         const k = _eqBack(_eqClamp((t - p.delay * 0.45) / 0.45));
-        c.position.copy(h.p); c.position.y -= (1 - k) * 0.28;
-        c.quaternion.copy(p.rq).slerp(h.q, _eqClamp(k)); c.scale.copy(h.s);
+        c.position.y -= (1 - k) * 0.28;
+        c.quaternion.copy(p.rq).slerp(h.q, _eqClamp(k));
         break; }
       case 'cube': {
         // FFA Legend Pistol: packed inside a black cube until its faces fold
@@ -42150,15 +42161,14 @@ function _equipStep(e, t) {
         c.visible = t > 0.38;
         c.position.copy(e.ctr).lerp(h.p, k);
         c.quaternion.copy(p.rq).slerp(h.q, k);
-        c.scale.copy(h.s).multiplyScalar(0.05 + 0.95 * k);
+        c.scale.multiplyScalar(0.05 + 0.95 * k);
         break; }
       case 'forge': {
         // FFA Legend SG8: forged. It is all there from the start, red hot,
         // jumping under three hammer blows, and cools to black.
         let jolt = 0;
         for (const tb of [0.2, 0.4, 0.6]) jolt += Math.exp(-Math.pow((t - tb) / 0.025, 2));
-        c.position.copy(h.p); c.position.y -= jolt * 0.010;
-        c.quaternion.copy(h.q); c.scale.copy(h.s);
+        c.position.y -= jolt * 0.010;
         break; }
       case 'meteor': {
         // FFA Legend SR-X: the pieces rain down from far out in front,
@@ -42167,8 +42177,7 @@ function _equipStep(e, t) {
         c.visible = k > 0;
         const from = h.p.clone().add(new THREE.Vector3((p.dir.x) * 0.05, 0.45, -0.35));
         c.position.copy(from).lerp(h.p, k * k);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * 5));
-        c.scale.copy(h.s);
+        c.quaternion.multiply(_eqTurn(p.spin, (1 - k) * 5));
         break; }
       case 'vortex': {
         // FFA Legend Vector: a fiery vortex -- every piece spirals in round the
@@ -42176,33 +42185,32 @@ function _equipStep(e, t) {
         const k = _eqEase(_eqClamp((t - p.delay * 0.35) / 0.6));
         const r = (1 - k) * 0.18, a = (1 - k) * Math.PI * 4 + p.phase;
         c.position.set(h.p.x + Math.cos(a) * r, h.p.y + Math.sin(a) * r, h.p.z + (1 - k) * 0.05);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * 6));
-        c.scale.copy(h.s).multiplyScalar(0.4 + 0.6 * k);
+        c.quaternion.multiply(_eqTurn(_EQ_Z, (1 - k) * 6));
+        c.scale.multiplyScalar(0.4 + 0.6 * k);
         break; }
       case 'hellflip': {
         // FFA Legend Knife: thrown up and drilled round three times about its
         // own length, then back into the hand.
-        const q = new THREE.Quaternion().setFromAxisAngle(_EQ_Z, _eqOut(t) * Math.PI * 6);
+        const q = _eqTurn(_EQ_Z, _eqOut(t) * Math.PI * 6);
         const arc = Math.sin(Math.PI * _eqClamp(t / 0.9));   // lands at 90%, so the end never snaps
-        q.premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, arc * 0.5));
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(q).add(e.ctr);
+        q.premultiply(_eqTurn(_EQ_X, arc * 0.5));
+        c.position.sub(e.ctr).applyQuaternion(q).add(e.ctr);
         c.position.y += arc * 0.12;
-        c.quaternion.copy(q).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(q).multiply(h.q);
         break; }
       case 'bowform': {
         // FFA Legend Bow: it starts as the riser alone, one dark piece. Two strings fold out of
         // it, then the wings snap open and settle into the limbs, and the arrow lights last.
         const role = c.userData.bowRole, sd = c.userData.bowSide || 1;
-        c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);
         if (role === 'string') {
           const k = _eqEase(_eqClamp((t - 0.18) / 0.26));
           c.visible = k > 0.001;
-          c.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, -sd * (1 - k) * 1.5));
+          c.quaternion.multiply(_eqTurn(_EQ_X, -sd * (1 - k) * 1.5));
           c.scale.multiplyScalar(Math.max(0.001, k));
         } else if (role === 'limb') {
           const k = _eqBack(_eqClamp((t - 0.44) / 0.30));
           c.visible = k > 0.001;
-          c.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, sd * (1 - k) * 1.7));
+          c.quaternion.multiply(_eqTurn(_EQ_Z, sd * (1 - k) * 1.7));
           c.scale.multiplyScalar(Math.max(0.001, 0.15 + 0.85 * Math.max(0, k)));
         } else if (role === 'arrow') {
           const k = _eqEase(_eqClamp((t - 0.78) / 0.16));
@@ -42215,9 +42223,9 @@ function _equipStep(e, t) {
         // coming together from a little way off and turning into place.
         const k = _eqEase(_eqClamp((t - 0.16 - p.delay * 0.44) / 0.26));
         c.visible = k > 0.001;
-        c.position.copy(h.p).addScaledVector(p.dir, (1 - k) * 0.05);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * 1.2));
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.position.addScaledVector(p.dir, (1 - k) * 0.05);
+        c.quaternion.multiply(_eqTurn(p.spin, (1 - k) * 1.2));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'foldout': {
         // FFA Legend SG8: every piece starts laid out flat on a glowing sheet (side-on, three
@@ -42232,7 +42240,7 @@ function _equipStep(e, t) {
         c.position.copy(flat).lerp(h.p, k);
         c.position.z += Math.sin(Math.PI * k) * 0.07;
         c.quaternion.slerpQuaternions(R.clone().multiply(h.q), h.q, k);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, appear));
+        c.scale.multiplyScalar(Math.max(0.001, appear));
         break; }
       case 'leafstorm': {
         // FFA Legend Katana: there is no blade while the black leaf-tornado builds. It forms
@@ -42240,23 +42248,22 @@ function _equipStep(e, t) {
         const k = _eqEase(_eqClamp((t - 0.24 - p.delay * 0.36) / 0.24));
         c.visible = k > 0.001;
         c.position.set(e.ctr.x, e.ctr.y, h.p.z).lerp(h.p, k);
-        c.quaternion.copy(h.q).premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * 4));
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.quaternion.premultiply(_eqTurn(_EQ_Z, (1 - k) * 4));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'unsheathe': {
         // FFA Legend Katana: drawn from a black scabbard; the blade itself
         // does not move -- the scabbard is what leaves.
-        c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);
         break; }
       case 'slam': {
         // FFA Legend Bat: dropped from above, tipped back, and slammed down --
         // a small bounce, and a ring of fire running out from the impact.
         const fall = _eqClamp(t / 0.55);
         const y = t < 0.55 ? (1 - fall * fall) * 0.30 : Math.exp(-(t - 0.55) * 14) * Math.abs(Math.sin((t - 0.55) * 30)) * 0.03;
-        const q = new THREE.Quaternion().setFromAxisAngle(_EQ_X, t < 0.55 ? (1 - fall) * 0.9 : 0);
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(q).add(e.ctr);
+        const q = _eqTurn(_EQ_X, t < 0.55 ? (1 - fall) * 0.9 : 0);
+        c.position.sub(e.ctr).applyQuaternion(q).add(e.ctr);
         c.position.y += y;
-        c.quaternion.copy(q).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(q).multiply(h.q);
         break; }
       case 'blackhole': {
         // Singularity Knife: pulled out of a black hole -- every piece stretched
@@ -42264,7 +42271,7 @@ function _equipStep(e, t) {
         const k = _eqEase(_eqClamp((t - 0.2 - p.delay * 0.25) / 0.38)), st = 1 - k, sc = Math.max(0.001, k);
         c.visible = t > 0.18;
         c.position.copy(e.ctr).lerp(h.p, k);
-        c.quaternion.copy(h.q).premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, st * 6));
+        c.quaternion.premultiply(_eqTurn(_EQ_Z, st * 6));
         c.scale.set(h.s.x * sc * (1 - 0.6 * st), h.s.y * sc * (1 - 0.6 * st), h.s.z * sc * (1 + 2.5 * st));
         break; }
       case 'petals': {
@@ -42272,16 +42279,14 @@ function _equipStep(e, t) {
         // from the hilt to the tip.
         const k = _eqBack(_eqClamp((t - 0.25 - p.delay * 0.45) / 0.3));
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'strike': {
         // Thunder Spear: nothing, then the bolt, then the spear is simply there,
         // a hair too big for an instant.
         const k = _eqClamp((t - 0.25) / 0.12);
         c.visible = t >= 0.25;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(1 + (1 - k) * 0.15);
+        c.scale.multiplyScalar(1 + (1 - k) * 0.15);
         break; }
       case 'scan': {
         // Blueprint AK: a scan line runs down it from the back, and each piece
@@ -42290,7 +42295,6 @@ function _equipStep(e, t) {
         const scanZ = e.box.max.z - span * _eqClamp((t - 0.1) / 0.75);
         const since = (h.p.z - scanZ) / span;
         c.visible = since >= 0 && (since > 0.08 || Math.sin(now * 90 + p.phase) > 0);
-        c.position.copy(h.p); c.quaternion.copy(h.q);
         c.scale.set(h.s.x, h.s.y * Math.max(0.001, _eqClamp(since * 12)), h.s.z);
         break; }
       case 'glitch': {
@@ -42299,46 +42303,41 @@ function _equipStep(e, t) {
         const step = Math.floor(t * 16), amt = t < 0.8 ? 1 - t / 0.8 : 0;
         const hsh = x => { const v = Math.sin(x * 12.9898 + p.phase * 78.233) * 43758.5453; return v - Math.floor(v); };
         c.visible = amt === 0 || hsh(step + 7) > 0.3;
-        c.position.copy(h.p);
         c.position.x += (hsh(step) - 0.5) * 0.08 * amt;
         c.position.y += (hsh(step + 1) - 0.5) * 0.08 * amt;
         c.position.z += (hsh(step + 2) - 0.5) * 0.10 * amt;
-        c.quaternion.copy(h.q);
         c.scale.set(h.s.x, h.s.y * (1 + (hsh(step + 3) - 0.5) * 0.8 * amt), h.s.z);
         break; }
       case 'fill': {
         // Fishbowl Carbine: the tank and its fittings pop in, then the water
         // rises in it from the bottom up.
-        c.position.copy(h.p); c.quaternion.copy(h.q);
         if (c === e.model._water) {
           const k = _eqEase(_eqClamp((t - 0.3) / 0.5));
           c.visible = k > 0;
           c.scale.set(h.s.x, h.s.y * Math.max(0.001, k), h.s.z);
         } else {
-          c.scale.copy(h.s).multiplyScalar(Math.max(0.001, _eqBack(_eqClamp((t - p.delay * 0.2) / 0.3))));
+          c.scale.multiplyScalar(Math.max(0.001, _eqBack(_eqClamp((t - p.delay * 0.2) / 0.3))));
         }
         break; }
       case 'midas': {
         // Midas Revolver: every piece drops in from above as a bar of gold, back to front, tipped forward, and lands with a bounce.
         const k = _eqClamp((t - p.delay * 0.55) / 0.22), fall = 1 - k * k, bounce = k >= 1 ? Math.exp(-(t - p.delay * 0.55 - 0.22) * 18) * Math.abs(Math.sin((t - p.delay * 0.55 - 0.22) * 34)) * 0.012 : 0;
         c.visible = k > 0;
-        c.position.copy(h.p); c.position.y += fall * 0.10 + bounce;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, fall * 0.8));
-        c.scale.copy(h.s).multiplyScalar(0.85 + 0.15 * k);
+        c.position.y += fall * 0.10 + bounce;
+        c.quaternion.multiply(_eqTurn(_EQ_X, fall * 0.8));
+        c.scale.multiplyScalar(0.85 + 0.15 * k);
         break; }
       case 'windup': {
         // Clockwork Coilgun: each piece clicks into place in turn, back to
         // front, turned a quarter too far and snapping round.
         const k = _eqClamp((t - p.delay * 0.7) / 0.12), snap = 1 - k;
         c.visible = k > 0;
-        c.position.copy(h.p); c.position.y += snap * 0.02;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, snap * Math.PI / 2));
-        c.scale.copy(h.s);
+        c.position.y += snap * 0.02;
+        c.quaternion.multiply(_eqTurn(_EQ_Z, snap * Math.PI / 2));
         break; }
       case 'neon': {
         // Neon SMG: the body is simply there; the tubes warm up one at a
         // time, stuttering the way a neon sign does.
-        c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);
         if (c.userData.neon) {
           const t0 = 0.15 + p.delay * 0.6;
           c.visible = t > t0 + 0.12 || (t > t0 && Math.sin(now * 70 + p.phase * 10) > 0.2);
@@ -42349,16 +42348,13 @@ function _equipStep(e, t) {
         // then the launcher, filling in behind its own constellation.
         const k = _eqEase(_eqClamp((t - 0.55 - p.delay * 0.15) / 0.3));
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, 0.6 + 0.4 * k));
+        c.scale.multiplyScalar(Math.max(0.001, 0.6 + 0.4 * k));
         break; }
       case 'haunt': {
         // Phantom Cannon: fading up out of nothing, wavering as it comes.
         const w = (1 - t) * 0.02;
-        c.position.copy(h.p);
         c.position.x += Math.sin(now * 14 + p.phase) * w;
         c.position.y += Math.sin(now * 11 + p.phase * 2) * w;
-        c.quaternion.copy(h.q); c.scale.copy(h.s);
         break; }
       case 'inflate': {
         // Balloon Sword: blown up hilt to tip, each twist stretching a little
@@ -42366,8 +42362,7 @@ function _equipStep(e, t) {
         const k = _eqClamp((t - p.delay * 0.6) / 0.35);
         const el = k <= 0 ? 0 : k >= 1 ? 1 : Math.pow(2, -8 * k) * Math.sin((k * 10 - 0.75) * 2.094) + 1;
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, 0.15 + 0.85 * el));
+        c.scale.multiplyScalar(Math.max(0.001, 0.15 + 0.85 * el));
         break; }
       case 'prism': {
         // Rainbow AK: every piece comes out of the prism along its own colour's
@@ -42377,8 +42372,8 @@ function _equipStep(e, t) {
         c.visible = k > 0;
         c.position.copy(e.prismPos).lerp(h.p, k);
         c.position.y += Math.sin(Math.PI * k) * 0.03;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * 4));
-        c.scale.copy(h.s).multiplyScalar(0.3 + 0.7 * k);
+        c.quaternion.multiply(_eqTurn(p.spin, (1 - k) * 4));
+        c.scale.multiplyScalar(0.3 + 0.7 * k);
         const landed = k >= 1 ? _eqClamp((t - (0.50 + p.band * 0.055)) / 0.15) : 0;
         const burst = t > 0.84 ? 1 - _eqClamp((t - 0.84) / 0.16) : 0;   // the whole gun flashes at the end
         c.traverse(o => { const m = o.isMesh && o.material; if (m && m.userData && m.userData.rb)
@@ -42388,10 +42383,9 @@ function _equipStep(e, t) {
         // A spin-cock or a gunslinger's twirl: the gun turns about the point
         // the finger holds -- the lever loop, the trigger guard -- while the
         // hands stay exactly where they are.
-        const q = new THREE.Quaternion().setFromAxisAngle(_EQ_X, -_eqOut(t) * Math.PI * 2 * e.turns);
-        c.position.copy(h.p).sub(e.pivot).applyQuaternion(q).add(e.pivot);
+        const q = _eqTurn(_EQ_X, -_eqOut(t) * Math.PI * 2 * e.turns);
+        c.position.sub(e.pivot).applyQuaternion(q).add(e.pivot);
         c.quaternion.copy(q).multiply(h.q);
-        c.scale.copy(h.s);
         break; }
     }
   }
@@ -42429,14 +42423,18 @@ function _equipStep(e, t) {
 // lift off and die out. Only what is in your hands is animated. Drawing one
 // flares the fire up with a whoomph -- including picking one from the skins
 // panel, which is the best way to see it.
-var _legendLit = new Set();
+var _legendLit = new Set(), _heldNow = [];
+// The models in your hands that have `part` (one list, filled again on every call: read it at once).
+function heldWith(part) {
+  _heldNow.length = 0;
+  const gun = weaponModels[currentWeaponIdx], melee = meleeModels[selectedMeleeIdx], support = supportModels[selectedSupportIdx];
+  if (gun?.visible && gun[part]) _heldNow.push(gun);
+  if (melee?.visible && melee[part]) _heldNow.push(melee);
+  if (support?.visible && support[part]) _heldNow.push(support);
+  return _heldNow;
+}
 function updateLegendFire(dt) {
-  const now = performance.now() / 1000;
-  const held = [];
-  const gm = weaponModels[currentWeaponIdx];
-  if (gm && gm.visible && gm._flames) held.push(gm);
-  const mm = selectedMeleeIdx != null && selectedMeleeIdx >= 0 ? meleeModels[selectedMeleeIdx] : null;
-  if (mm && mm.visible && mm._flames) held.push(mm);
+  const now = performance.now() / 1000, held = heldWith('_flames');
   for (const m of _legendLit) if (!held.includes(m)) _legendLit.delete(m);
   for (const m of held) {
     // While the weapon is still making its entrance the fire belongs to the
@@ -42528,14 +42526,7 @@ function updateSkinReloadFx() {
 // entrance, so an effect can wait until the weapon is whole.
 var _ambientHeld = new Set();
 function updateSkinAmbient(dt) {
-  const now = performance.now() / 1000;
-  const held = [];
-  const gm = weaponModels[currentWeaponIdx];
-  if (gm && gm.visible && gm._tick) held.push(gm);
-  const mm = selectedMeleeIdx != null && selectedMeleeIdx >= 0 ? meleeModels[selectedMeleeIdx] : null;
-  if (mm && mm.visible && mm._tick) held.push(mm);
-  const sm = selectedSupportIdx != null && selectedSupportIdx >= 0 ? supportModels[selectedSupportIdx] : null;
-  if (sm && sm.visible && sm._tick) held.push(sm);
+  const now = performance.now() / 1000, held = heldWith('_tick');
   for (const m of _ambientHeld) if (!held.includes(m)) { _ambientHeld.delete(m); if (m._calm) m._calm(); }
   for (const m of held) {
     _ambientHeld.add(m);
@@ -42548,31 +42539,6 @@ function _eqSegment(m, a, b) {
   m.position.copy(a).add(b).multiplyScalar(0.5);
   m.scale.set(1, 1, Math.max(0.0001, len));
   if (len > 1e-6) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.multiplyScalar(1 / len));
-}
-
-function switchWeapon(idx) {
-  // Upper bound too: WEAPONS / weaponModels are parallel arrays (tools/verify-weapons.js checks
-  // their lengths), and a stray index used to crash on weaponModels[idx].visible (#4).
-  if (idx === null || idx === undefined || idx < 0 || idx >= WEAPONS.length || !weaponModels[idx]) return;
-  if (WEAPONS[idx].prototype && !currentUser?.isAdmin) return;
-  if (idx === currentWeaponIdx) return;
-  minigunBraceHeld = false; resetMinigunSpool();
-  chainGunSpin = 0; chainGunLastShotAt = 0;
-  cancelInspect();
-  cancelReload();                      // you can always swap out of a reload
-  meleeModels.forEach(m => m.visible = false);
-  supportModels.forEach(m => m.visible = false);
-  weaponModels[currentWeaponIdx].visible = false;
-  currentWeaponIdx = idx;
-  currentWeapon = applyUpgrades(WEAPONS[idx]);
-  weaponModels[idx].visible = true;
-  startEquipAnim(idx);
-  ammo    = weaponAmmo[idx].ammo;
-  reserve = weaponAmmo[idx].reserve;
-  syncHeldAmmoModelForIndex(idx);
-  if (isADS) { isADS=false; targetFOV=baseFOV(); setWeaponADSPos(false); }
-  updateAmmoHUD();
-  updateWeaponHUD();
 }
 
 // What is actually in our hands right now. currentWeaponIdx only tracks the two
@@ -42591,17 +42557,8 @@ function heldItemId() {
   return (w && w.id) || null;
 }
 
-// Tell the match what we are holding, so the bodies on everyone else's screen
-// carry it. Cosmetic only — damage has always come from the server's own table
-// on a hit.
-//
-// Polled from the render loop rather than hooked onto the swap, because there
-// is no single swap: currentWeaponIdx is written from nine places (the number
-// keys via equipActiveSlot, applying a loadout, a kit, gun game's forced
-// weapon) and the one this used to hang off — switchWeapon — turns out to have
-// no callers at all, so every body in the match wore WEAPONS[0] for the whole
-// game. A poll cannot miss a path that has not been written yet; the compare
-// below is one array index and a string compare per frame.
+// Tell the match what we are holding, for the bodies on everyone else's screen (looks only: damage comes from the server's own table).
+// Polled every frame rather than hooked onto the swap, because currentWeaponIdx is written from many places; the compare costs next to nothing.
 let _sentWeaponId = null;
 // A reconnect is a NEW player record on the server, with weaponId back to null.
 // Without this the dedupe below matches a value nobody holds any more and the
@@ -42719,33 +42676,24 @@ function resetCombatResources() {
   localBullets.length = 0;
   for (const g of activeGrenades) scene.remove(g.mesh);
   activeGrenades.length = 0;
-  const isRange = match?.type === 'range';
-  const isDDay = match?.type === 'dday';
-  const isM4Tower = match?.cfg?.fixedKit === 'm4_tower';
-  const isObby = match?.cfg?.fixedKit === 'obby_doublejump';
-  if (isRange) {
-    resetRangeAmmo();
-  } else if (isDDay) {
+  const fixed = FIXED_KITS[match?.cfg?.fixedKit];
+  if (match?.type === 'range') resetRangeAmmo();
+  else if (match?.type === 'dday') {
     weaponAmmo[selectedPrimaryIdx] = { ammo: 5000, reserve: 0 };
     weaponAmmo[selectedSecondaryIdx] = { ammo: 30, reserve: 999999 };
-  } else if (isM4Tower) {
-    weaponAmmo[selectedPrimaryIdx] = { ammo: 250, reserve: 250 };
+  } else if (fixed) {
+    weaponAmmo[selectedPrimaryIdx] = { ammo: fixed.rounds, reserve: fixed.rounds };
     weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  } else if (isObby) {
-    weaponAmmo[selectedPrimaryIdx] = { ammo: 0, reserve: 0 };
-    weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  } else {
-    const pw = applyUpgrades(WEAPONS[selectedPrimaryIdx]);
-    const sw = applyUpgrades(WEAPONS[selectedSecondaryIdx]);
-    weaponAmmo[selectedPrimaryIdx]   = { ammo: pw.mag, reserve: pw.reserve };
-    weaponAmmo[selectedSecondaryIdx] = { ammo: sw.mag, reserve: sw.reserve };
+  } else for (const idx of [selectedPrimaryIdx, selectedSecondaryIdx]) {
+    const gun = applyUpgrades(WEAPONS[idx]);
+    weaponAmmo[idx] = { ammo: gun.mag, reserve: gun.reserve };
   }
   const omegaIdx=WEAPONS.findIndex(w=>w.id==='omega_pistol');
   if(omegaIdx>=0)weaponAmmo[omegaIdx]={ammo:1,reserve:0};
   const harpoonIdx=WEAPONS.findIndex(w=>w.id==='harpoon_gun');
   weaponAmmo[harpoonIdx]={ammo:WEAPONS[harpoonIdx].mag,reserve:0};
-  supportUses[selectedSupportIdx] = isObby ? 0 : SUPPORT_ITEMS[selectedSupportIdx].uses;
-  reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
+  supportUses[selectedSupportIdx] = fixed?.throws ?? SUPPORT_ITEMS[selectedSupportIdx].uses;
+  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   minigunBraceHeld = false; resetMinigunSpool();
   chainGunSpin = 0; chainGunLastShotAt = 0;
@@ -42756,54 +42704,37 @@ function resetCombatResources() {
   meleeSwingT = 1;
   const reloadEl = document.getElementById('reload-flash');
   if (reloadEl) reloadEl.style.display = 'none';
-  activeSlot = isObby ? 'melee' : 'primary';
+  activeSlot = fixed?.hold || 'primary';
   equipActiveSlot();
 }
 
-function applyM4TowerKit() {
-  const m4Idx = WEAPONS.findIndex(w => w.id === 'm4a1_arena');
-  const pistolIdx = WEAPONS.findIndex(w => w.id === 'pistol');
-  const fistsIdx = MELEE_ITEMS.findIndex(m => m.id === 'fists');
-  const fragIdx = SUPPORT_ITEMS.findIndex(s => s.id === 'frag');
-  selectedPrimaryIdx = m4Idx >= 0 ? m4Idx : 0;
-  selectedSecondaryIdx = pistolIdx >= 0 ? pistolIdx : 1;
-  selectedMeleeIdx = fistsIdx >= 0 ? fistsIdx : 0;
-  selectedSupportIdx = fragIdx >= 0 ? fragIdx : 0;
-  weaponAmmo[selectedPrimaryIdx] = { ammo: 250, reserve: 250 };
+// Modes that say what you hold. rounds: what is in each magazine and as much again beside it.
+const FIXED_KITS = {
+  m4_tower: { primary: 'm4a1_arena', melee: 'fists', support: 'frag', rounds: 250, hold: 'primary' },
+  obby_doublejump: { primary: 'pistol', melee: 'lightsabre', support: 'frag', rounds: 0, throws: 0, hold: 'melee' },
+};
+function holdFixedKit(id = selectedModeConfig?.fixedKit || match?.cfg?.fixedKit) {
+  const kit = FIXED_KITS[id], at = (list, item) => Math.max(0, list.findIndex(x => x.id === item));
+  if (!kit) return;
+  selectedPrimaryIdx = at(WEAPONS, kit.primary);
+  selectedSecondaryIdx = at(WEAPONS, 'pistol');
+  selectedMeleeIdx = at(MELEE_ITEMS, kit.melee);
+  selectedSupportIdx = at(SUPPORT_ITEMS, kit.support);
   weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  supportUses[selectedSupportIdx] = SUPPORT_ITEMS[selectedSupportIdx]?.uses || 2;
-  reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
-  activeSlot = 'primary';
+  weaponAmmo[selectedPrimaryIdx] = { ammo: kit.rounds, reserve: kit.rounds };
+  supportUses[selectedSupportIdx] = kit.throws ?? (SUPPORT_ITEMS[selectedSupportIdx]?.uses || 2);
+  reloading = false; shooting = false; lowerSights(); targetFOV = baseFOV();
+  activeSlot = kit.hold;
   hideHeldModels();
   currentWeaponIdx = selectedPrimaryIdx;
   currentWeapon = WEAPONS[selectedPrimaryIdx];
-  if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
-  ammo = weaponAmmo[selectedPrimaryIdx].ammo;
-  reserve = weaponAmmo[selectedPrimaryIdx].reserve;
+  const model = kit.hold === 'melee' ? meleeModels[selectedMeleeIdx] : weaponModels[selectedPrimaryIdx];
+  if (model) model.visible = true;
+  ammo = reserve = kit.rounds;
   updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector(); updateAbilityHUD();
 }
-
-function applyObbyKit() {
-  const pistolIdx = WEAPONS.findIndex(w => w.id === 'pistol');
-  const obbyMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === 'lightsabre');
-  const fragIdx = SUPPORT_ITEMS.findIndex(s => s.id === 'frag');
-  selectedPrimaryIdx = pistolIdx >= 0 ? pistolIdx : 0;
-  selectedSecondaryIdx = pistolIdx >= 0 ? pistolIdx : 1;
-  selectedMeleeIdx = obbyMeleeIdx >= 0 ? obbyMeleeIdx : 0;
-  selectedSupportIdx = fragIdx >= 0 ? fragIdx : 0;
-  weaponAmmo[selectedPrimaryIdx] = { ammo: 0, reserve: 0 };
-  weaponAmmo[selectedSecondaryIdx] = { ammo: 0, reserve: 0 };
-  supportUses[selectedSupportIdx] = 0;
-  reloading = false; shooting = false; isADS = false; targetFOV = baseFOV();
-  activeSlot = 'melee';
-  hideHeldModels();
-  currentWeaponIdx = selectedPrimaryIdx;
-  currentWeapon = WEAPONS[selectedPrimaryIdx];
-  if (meleeModels[selectedMeleeIdx]) meleeModels[selectedMeleeIdx].visible = true;
-  ammo = 0;
-  reserve = 0;
-  updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector(); updateAbilityHUD();
-}
+function applyM4TowerKit() { holdFixedKit('m4_tower'); }
+function applyObbyKit() { holdFixedKit('obby_doublejump'); }
 
 function adminHpSetting() { try { return currentUser?.isAdmin && adminSettings.hp > 0 ? adminSettings.hp : 0; } catch (e) { return 0; } }   // (the admin panel's health slider; 0 = off)
 function matchMaxHp() {
@@ -43010,12 +42941,11 @@ function equipActiveSlot() {
   const _kitHeld = _kit ? rngApplyKit(_kit) : true;   // 🎲 the kit decides what is in your hands (false: nothing)
   // ⏱️ Equip time: only a CHANGE of item costs any (pressing the key for what is already in your hand costs nothing), and
   // quick melee and the dice take no time of their own.
-  const _eqSlot = activeSlot;
-  const _eqItem = _eqSlot === 'primary' ? WEAPONS[selectedPrimaryIdx] : _eqSlot === 'secondary' ? WEAPONS[selectedSecondaryIdx]
-                : _eqSlot === 'melee' ? MELEE_ITEMS[selectedMeleeIdx] : SUPPORT_ITEMS[selectedSupportIdx];
-  const _eqKey = _eqSlot === 'primary' ? 'w' + selectedPrimaryIdx : _eqSlot === 'secondary' ? 'w' + selectedSecondaryIdx
-               : _eqSlot === 'melee' ? 'm' + selectedMeleeIdx : 's' + selectedSupportIdx;
-  const _eqMs = (_eqKey !== _heldEquipKey && !_equipInstant && gameStarted && _eqItem) ? equipMsFor(_eqItem, _eqSlot) : 0;
+  const _eqMelee = activeSlot === 'melee', _eqGun = activeSlot === 'primary' || activeSlot === 'secondary';
+  const _eqIdx = activeSlot === 'primary' ? selectedPrimaryIdx : _eqGun ? selectedSecondaryIdx : _eqMelee ? selectedMeleeIdx : selectedSupportIdx;
+  const _eqItem = (_eqGun ? WEAPONS : _eqMelee ? MELEE_ITEMS : SUPPORT_ITEMS)[_eqIdx];
+  const _eqKey = (_eqGun ? 'w' : _eqMelee ? 'm' : 's') + _eqIdx;
+  const _eqMs = (_eqKey !== _heldEquipKey && !_equipInstant && gameStarted && _eqItem) ? equipMsFor(_eqItem, activeSlot) : 0;
   _heldEquipKey = _eqKey;
   equipReadyAt = performance.now() + _eqMs; _equipDur = _eqMs;
   if (!_kitHeld) { equipReadyAt = Infinity; _equipDur = 0; }   // empty hands cannot shoot, swing or throw anything
@@ -43035,37 +42965,23 @@ function equipActiveSlot() {
   cancelReload();   // the number keys land here; a reload never follows you across
   // Hide all guns, melee, support first
   hideHeldModels();
-  if (isADS) { isADS = false; targetFOV = baseFOV(); setWeaponADSPos(false); }
+  lowerSights();
 
   if (!_kitHeld) {
     // nothing in the hands: every model is already hidden
-  } else if (activeSlot === 'primary') {
-    currentWeaponIdx = selectedPrimaryIdx;
-    currentWeapon = applyUpgrades(WEAPONS[selectedPrimaryIdx]);
-    weaponModels[selectedPrimaryIdx].visible = true;
-    startEquipAnim(selectedPrimaryIdx, _eqMs);
-    ammo = weaponAmmo[selectedPrimaryIdx].ammo;
-    reserve = weaponAmmo[selectedPrimaryIdx].reserve;
-  } else if (activeSlot === 'secondary') {
-    currentWeaponIdx = selectedSecondaryIdx;
-    currentWeapon = applyUpgrades(WEAPONS[selectedSecondaryIdx]);
-    weaponModels[selectedSecondaryIdx].visible = true;
-    startEquipAnim(selectedSecondaryIdx, _eqMs);
-    ammo = weaponAmmo[selectedSecondaryIdx].ammo;
-    reserve = weaponAmmo[selectedSecondaryIdx].reserve;
-  } else if (activeSlot === 'melee') {
-    if (selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
-      meleeModels[selectedMeleeIdx].visible = !spearSpent(MELEE_ITEMS[selectedMeleeIdx]);   // a thrown-out spear is not in your hands
-      ensureHeldWrap(meleeModels[selectedMeleeIdx]);
-      startMeleeEquipAnim(selectedMeleeIdx, _eqMs);
-    }
-  } else if (activeSlot === 'support') {
-    if (selectedSupportIdx !== null && selectedSupportIdx >= 0) {
-      supportModels[selectedSupportIdx].visible = true;
-      ensureHeldWrap(supportModels[selectedSupportIdx]);
-      startSupportEquipAnim(selectedSupportIdx, _eqMs);
-    }
+  } else if (_eqGun) {
+    currentWeaponIdx = _eqIdx;
+    currentWeapon = applyUpgrades(_eqItem);
+    weaponModels[_eqIdx].visible = true;
+    startEquipAnim(_eqIdx, _eqMs);
+    ({ ammo, reserve } = weaponAmmo[_eqIdx]);
+  } else if (_eqItem) {
+    const model = (_eqMelee ? meleeModels : supportModels)[_eqIdx];
+    model.visible = !(_eqMelee && spearSpent(_eqItem));       // a thrown-out spear is not in your hands
+    ensureHeldWrap(model);
+    (_eqMelee ? startMeleeEquipAnim : startSupportEquipAnim)(_eqIdx, _eqMs);
   }
+  if (_eqMs && !_equip?.sfx) playSoundEvent('draw', { volume: 0.6, minGap: 60 });   // (a skin with an entrance brings its own sound)
   syncHeldAmmoModelForIndex(currentWeaponIdx);
   updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
   try { prewarmKillfeedIcons(); } catch (e) {}
@@ -43182,9 +43098,10 @@ function _tellSprite({ color = 0xffffff, rot = 0, k = 1, am = 1, spin = 1, add =
 function _removeTell(fx) {
   for (const s of fx.sprites) { if (s.parent) s.parent.remove(s); if (s.material) s.material.dispose(); }
 }
-// Where somebody's weapon is, in the world: the gun in their hands, else a body's chest height.
+// Where somebody's weapon is, in the world: the gun in their hands, else a body's chest height. (One vector for every call: copy it to keep it.)
+const _tellSpot = new THREE.Vector3();
 function _tellAnchor(mesh) {
-  const v = new THREE.Vector3();
+  const v = _tellSpot;
   if (mesh && mesh._gun && mesh._gun.parent) { mesh._gun.updateWorldMatrix(true, false); mesh._gun.getWorldPosition(v); return v; }
   if (mesh) return v.copy(mesh.position).setY(mesh.position.y + 1.35);
   return null;
@@ -43318,13 +43235,16 @@ function syncScopeState(now = performance.now()) {
   _scopeOn = on; _scopeSentAt = now;
   try { socket.emit('scopeState', { on }); } catch (e) {}
 }
+// The sights come down whatever is in your hands by now: the lens goes away, the crosshair is back.
+function lowerSights() {
+  if (!isADS) return;
+  isADS = false; targetFOV = baseFOV(); setWeaponADSPos(false); syncScopeState();
+  document.getElementById('scope-overlay').style.display = 'none';
+  document.getElementById('crosshair').style.display = 'block';
+}
 function setADS(on) {
   if (isDead || (on && inLobby)) return;
-  // Aiming is a GUN action. This function ends by forcing
-  // weaponModels[currentWeaponIdx].visible = true, so calling it with a knife or
-  // a utility in hand flipped the GUN's viewmodel on over whatever you were
-  // actually holding — the knife vanished and a gun appeared. Any entry point
-  // reaching here with melee/support equipped (E, right-click) hits this guard.
+  // Aiming is a GUN action: this ends by showing the gun's model, which must not happen over a knife or a utility.
   if (activeSlot !== 'primary' && activeSlot !== 'secondary') return;
   if(currentWeapon.id==='hellfire'){
     if(on)fireHellfireCore();
@@ -43411,6 +43331,7 @@ function drawScope() {
 
 window.addEventListener('resize', () => {
   if (isADS && isScopedWeapon(currentWeapon)) drawScope();
+  setWeaponADSPos(isADS);
 });
 
 function weaponSightPose(model) {
@@ -43454,6 +43375,7 @@ function setWeaponADSPos(ads) {
   const position = ads ? weaponSightPose(model).position : model._hipPosition;
   if (!model._homePos) model._homePos = position.clone();
   else model._homePos.copy(position);
+  if (!ads) model._homePos.x = Math.min(position.x, -position.z * camera.aspect * 0.42);     // a phone held upright is narrow: the gun comes in from the side
 }
 
 // ── Movement ───────────────────────────────────────────────────────────────
@@ -43626,36 +43548,18 @@ function updateKillerView(dt) {
   }
 }
 
-// ── 🎬 KILLCAM — record positions of all entities, play back your death (#42) ──
-// It used to squeeze the last 3 s into 2.2 s at 10 frames a second from one camera behind the
-// killer, with everyone left where they stand NOW — and the death loadout covered it after 1.5 s
-// (in elimination the waiting screen and the spectator camera took over at once). Now: the last
-// 3 s play over 5 s from three angles, the killer and you as replay actors moving through the
-// (interpolated) recording, who and with what big enough to read, SKIP — and nothing else opens on
-// top of it until it ends (afterDeath / runAfterKillcam wait).
+// ── 🎬 Watching how you died: the state the replay below plays with, and a ring of where everybody was (the kill log's theatre reads it).
+// `active` is what the rest of the game asks: nothing else opens on top of a replay until it ends (afterDeath / runAfterKillcam wait).
 const KILLCAM = {
-  archived: true,          // death replay archived; match-final cinematics remain separate
   buf: [],                // ring of frames { t, entities: { id: {x,y,z,rotY} } }
-  capacity: 100,          // 100 frames × 100 ms = 10 s (the kill log keeps all of it)
+  capacity: 100,          // 100 frames × 100 ms = 10 s
   lastSampleAt: 0,
   active: false,
   startedAt: 0,
-  durationMs: 5000,
   killerId: null,
-  frames: null,           // the last 3 s, frozen when the killcam starts
-  deathPos: null,
   savedCamPos: null,
   savedCamQuat: null,
-  ghosts: null,
-  ui: null,
-  lastT: 0,
 };
-// Playback share [from, to) → the part of the recording it shows (0 = 3 s before the kill, 1 = the kill).
-const KILLCAM_SHOTS = [
-  { from: 0,    to: 0.44, r0: 0,   r1: 0.6,  label: "KILLER'S VIEW" },
-  { from: 0.44, to: 0.76, r0: 0.5, r1: 0.85, label: 'SIDE VIEW' },
-  { from: 0.76, to: 1.01, r0: 0.8, r1: 1,    label: 'SLOW MOTION' },
-];
 const _afterKillcam = [];
 function runAfterKillcam(fn) { if (KILLCAM.active || KILLER_VIEW.active) _afterKillcam.push(fn); else fn(); }
 
@@ -43676,17 +43580,6 @@ function killcamSample(now) {
   KILLCAM.buf.push({ t: now, entities: ents });
   if (KILLCAM.buf.length > KILLCAM.capacity) KILLCAM.buf.shift();
 }
-// Where `id` was at share r of the frozen clip, between two samples.
-function killcamAt(id, r) {
-  const fr = KILLCAM.frames, n = fr.length;
-  const f = Math.max(0, Math.min(n - 1, r * (n - 1)));
-  const i0 = Math.floor(f), i1 = Math.min(n - 1, i0 + 1), a = f - i0;
-  const e0 = fr[i0].entities[id], e1 = fr[i1].entities[id] || e0;
-  if (!e0) return null;
-  const mix = (x, y) => x + (y - x) * a;
-  const dy = Math.atan2(Math.sin(e1.rotY - e0.rotY), Math.cos(e1.rotY - e0.rotY));
-  return { x: mix(e0.x, e1.x), y: mix(e0.y, e1.y), z: mix(e0.z, e1.z), rotY: e0.rotY + dy * a };
-}
 function makeKillcamActor(name, team, skin, armed, hair=null) {
   const body = makePlayerMesh(name, false, team, skin || 'default', {hair});
   if (armed) {
@@ -43705,73 +43598,16 @@ function makeKillcamActor(name, team, skin, armed, hair=null) {
   scene.add(body);
   return body;
 }
-function killcamUI() {
-  if (KILLCAM.ui) return KILLCAM.ui;
-  const ui = document.createElement('div');
-  ui.id = 'killcam-ui';
-  ui.innerHTML = `<div class="kc-top"><div class="kc-title"></div><div class="kc-shot"></div></div>
-    <div class="kc-bottom"><div class="kc-bar"><div class="kc-fill"></div></div><button type="button" class="kc-skip">SKIP ▶▶</button></div>`;
-  document.body.appendChild(ui);
-  bindTap(ui.querySelector('.kc-skip'), () => stopKillcam());
-  return (KILLCAM.ui = ui);
-}
 function startKillcam(killerId, weaponId) {
-  if (KILLCAM.archived) {                                                  // (the three-camera replay is archived; these two take its place)
-    if (KILLREPLAY_SETTINGS.mode === 'off') return;
-    try { if (startKillReplay(killerId, weaponId)) return; } catch (e) { console.warn('[replay]', e); try { stopKillcam(); } catch (e2) {} }   // the dramatic replay from their eyes; if there is nothing to replay, ...
-    try { startKillerView(killerId, weaponId); } catch (e) { console.warn('[killer view]', e); }                                        // ... you watch your killer live instead
-    return;
-  }
-  if (KILLCAM.active) return;
-  if (!killerId || killerId === myId) return; // no self-kill killcam
-  if (match && match.over) return;             // the end screen is already up
-  if (KILLCAM.buf.length < 4) return;          // not enough recorded frames
-  KILLCAM.frames = KILLCAM.buf.slice(-30);     // freeze: the buffer keeps recording behind us
-  if (!KILLCAM.frames[KILLCAM.frames.length - 1].entities[killerId]) return;
-  KILLCAM.active = true;
-  KILLCAM.startedAt = KILLCAM.lastT = performance.now();
-  KILLCAM.killerId = killerId;
-  KILLCAM.deathPos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-  KILLCAM.savedCamPos = camera.position.clone();
-  KILLCAM.savedCamQuat = camera.quaternion.clone();
-  const killerName = players[killerId]?.name || 'an enemy';
-  const killerBot = gameBots.find(b => b.id === killerId);
-  const wname = weaponDisplayName(weaponId || killerBot?.weaponId);
-  KILLCAM.ghosts = {
-    killer: makeKillcamActor(killerName, 'enemy', players[killerId] ? renderedSkinForPlayer(players[killerId]) : undefined, true, players[killerId]?.hair),
-    victim: makeKillcamActor(currentUser?.username || 'You', 'ally', mySkin, false, myHair),
-  };
-  if (remoteMeshes[killerId]) remoteMeshes[killerId].visible = false;   // the actor plays them
-  // Through the killer's eyes only if they could see you from there; a wall or crate right by
-  // their head would fill the shot — then watch from behind them instead.
-  KILLCAM.povBlocked = false;
-  const K1 = killcamAt(killerId, 1), V1 = killcamAt(myId, 1);
-  const mapGroup = MAP_GROUPS[activeMapName];
-  if (K1 && V1 && mapGroup) {
-    const eye = new THREE.Vector3(K1.x, K1.y + 0.6, K1.z), chest = new THREE.Vector3(V1.x, Math.max(0.9, V1.y - 0.4), V1.z);
-    const d = chest.clone().sub(eye), len = d.length();
-    const hit = new THREE.Raycaster(eye, d.normalize(), 0.1, Math.max(0.2, len - 0.5)).intersectObject(mapGroup, true)[0];
-    KILLCAM.povBlocked = !!hit;
-  }
-  const ui = killcamUI();
-  ui.querySelector('.kc-title').textContent = wname ? `Killed by ${killerName} · ${wname}` : `Killed by ${killerName}`;
-  ui.style.display = 'flex';
-  document.body.classList.add('killcam-on');   // no crosshair / buttons over the replay
-  // Your first-person gun and its lights ride on the camera — they would sit in every shot
-  KILLCAM.hiddenKids = camera.children.filter(c => c.visible);
-  for (const c of KILLCAM.hiddenKids) c.visible = false;
-  releasePointer();   // SKIP needs the cursor (#25)
-  for (const id of ['death-screen', 'waiting-screen']) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+  if (KILLREPLAY_SETTINGS.mode === 'off') return;
+  try { if (startKillReplay(killerId, weaponId)) return; } catch (e) { console.warn('[replay]', e); try { stopKillcam(); } catch (e2) {} }   // the dramatic replay from their eyes; if there is nothing to replay, ...
+  try { startKillerView(killerId, weaponId); } catch (e) { console.warn('[killer view]', e); }                                        // ... you watch your killer live instead
 }
 function stopKillcam() {
   if (KILLREPLAY.active) endKillReplay();
   if (!KILLCAM.active) return;
   KILLCAM.active = false;
-  if (KILLCAM.ui) KILLCAM.ui.style.display = 'none';
   document.body.classList.remove('killcam-on');
-  for (const c of KILLCAM.hiddenKids || []) c.visible = true;
-  KILLCAM.hiddenKids = null;
-  if (KILLCAM.ghosts) { for (const g of Object.values(KILLCAM.ghosts)) scene.remove(g); KILLCAM.ghosts = null; }
   const km = remoteMeshes[KILLCAM.killerId];
   if (km && players[KILLCAM.killerId]?.dead !== true) km.visible = true;
   if (KILLCAM.savedCamPos) camera.position.copy(KILLCAM.savedCamPos);
@@ -43788,72 +43624,7 @@ function stopKillcam() {
 function updateKillcam(now) {
   if (KILLREPLAY.active) { updateKillReplay(now); return; }
   if (!KILLCAM.active) return;
-  if (!isDead) { stopKillcam(); return; }   // a new round (or a respawn) brought you back: you're playing again
-  const t = (now - KILLCAM.startedAt) / KILLCAM.durationMs;
-  if (t >= 1) { stopKillcam(); return; }
-  const dt = Math.min(0.05, (now - KILLCAM.lastT) / 1000);
-  KILLCAM.lastT = now;
-  const shot = KILLCAM_SHOTS.find(sh => t < sh.to) || KILLCAM_SHOTS[KILLCAM_SHOTS.length - 1];
-  const r = shot.r0 + (shot.r1 - shot.r0) * Math.min(1, (t - shot.from) / (shot.to - shot.from));
-  const K = killcamAt(KILLCAM.killerId, r);
-  const V = killcamAt(myId, r) || KILLCAM.deathPos;
-  if (!K) return;
-  const put = (mesh, e) => {
-    mesh.position.set(e.x, Math.max(0, (e.y || 1) - 1.6), e.z);
-    mesh.rotation.y = (e.rotY || 0) + Math.PI;
-    animateCharacterMesh(mesh, dt, 0);
-  };
-  put(KILLCAM.ghosts.killer, K);
-  put(KILLCAM.ghosts.victim, V);
-  // The killer keeps firing: a muzzle flash every ~130 ms
-  const fl = KILLCAM.ghosts.killer._flash;
-  if (fl) fl.visible = Math.floor(now / 65) % 2 === 0;
-  const killerEye = new THREE.Vector3(K.x, K.y + 0.6, K.z);
-  const victimChest = new THREE.Vector3(V.x, Math.max(0.9, V.y - 0.4), V.z);
-  const dir = victimChest.clone().sub(killerEye); dir.y = 0;
-  const dist = Math.max(1, dir.length()); dir.normalize();
-  // Zoom with distance, like looking down their sights: at 40 m a body is a speck at a normal field
-  // of view — as the first phone test showed (#42).
-  const zoom = (near, min) => Math.max(min, Math.min(75, 75 * near / dist));
-  const side = new THREE.Vector3(-dir.z, 0, dir.x);
-  let fov = 75;
-  if (shot === KILLCAM_SHOTS[0] && !KILLCAM.povBlocked) {
-    // Through the killer's eyes: how they saw you
-    KILLCAM.ghosts.killer.visible = false;
-    camera.position.copy(killerEye);
-    camera.lookAt(victimChest);
-    fov = zoom(9, 14);
-  } else if (shot === KILLCAM_SHOTS[0]) {
-    // Their eyes were against cover: just behind them instead
-    KILLCAM.ghosts.killer.visible = true;
-    camera.position.copy(killerEye).addScaledVector(dir, -2.5).add(new THREE.Vector3(0, 0.5, 0));
-    camera.lookAt(victimChest);
-    fov = zoom(12, 18);
-  } else if (shot === KILLCAM_SHOTS[1] && dist <= 15) {
-    // From the side, both of you in frame
-    KILLCAM.ghosts.killer.visible = true;
-    const mid = killerEye.clone().add(victimChest).multiplyScalar(0.5);
-    camera.position.copy(mid).addScaledVector(side, Math.max(4.5, dist * 0.7)).add(new THREE.Vector3(0, 2.2, 0));
-    camera.lookAt(mid);
-  } else if (shot === KILLCAM_SHOTS[1]) {
-    // Too far apart to frame both: the shooter from the side, firing your way
-    KILLCAM.ghosts.killer.visible = true;
-    camera.position.copy(killerEye).addScaledVector(side, 3.2).addScaledVector(dir, 1.2).add(new THREE.Vector3(0, 0.4, 0));
-    camera.lookAt(killerEye.clone().addScaledVector(dir, 6));
-    fov = 60;
-  } else {
-    // Over your shoulder, slowed down: the moment they got you
-    KILLCAM.ghosts.killer.visible = true;
-    camera.position.copy(victimChest).addScaledVector(dir, -2.4).add(new THREE.Vector3(0, 0.9, 0));
-    camera.lookAt(killerEye);
-    fov = zoom(8, 12);
-  }
-  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  const ui = KILLCAM.ui;
-  const lbl = ui.querySelector('.kc-shot');
-  const label = (shot === KILLCAM_SHOTS[0] && KILLCAM.povBlocked) ? 'BEHIND THE KILLER' : shot.label;
-  if (lbl._label !== label) { lbl._label = label; lbl.textContent = label; }
-  ui.querySelector('.kc-fill').style.width = (t * 100).toFixed(1) + '%';
+  if (!isDead) stopKillcam();   // a new round (or a respawn) brought you back: you're playing again
 }
 
 // ── 🎞 THE DRAMATIC REPLAY: how you were killed, through your killer's eyes ───────────────────────────────────────────
@@ -43976,11 +43747,11 @@ function startKillReplay(killerId, weaponId) {
   try { R.gun = wid ? makeKillerViewGun(wid, kp.weaponSkin || null, kp.wrap || null) : null; } catch (e) { R.gun = null; }
   if (R.gun) camera.add(R.gun);
   R.ui = _replayUI();
-  R.killerName = String(kp.name || (kb && kb.name) || 'AN ENEMY').toUpperCase(); R.weaponName = wid ? weaponDisplayName(wid) : '';
+  R.killerName = String(kp.name || (kb && kb.name) || I18N.t('AN ENEMY')).toUpperCase(); R.weaponName = wid ? weaponDisplayName(wid) : '';
   const last = R.clip.frames[R.clip.frames.length - 1], ki = last.ids.indexOf(killerId) * 6, vi = last.ids.indexOf(myId) * 6;
   R.dist = Math.hypot(last.d[ki] - last.d[vi], last.d[ki + 2] - last.d[vi + 2]);
   R.head = !!(_killInfo[myId] && _killInfo[myId].head);
-  R.ui.rec.textContent = '● REC'; R.ui.tag.textContent = 'REPLAY · HOW YOU DIED';
+  R.ui.rec.textContent = I18N.t('● REC'); R.ui.tag.textContent = I18N.t('REPLAY · HOW YOU DIED');
   R.onKey = e => { if (['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); stopKillcam(); } };
   R.onClick = e => { e.stopImmediatePropagation(); stopKillcam(); };
   window.addEventListener('keydown', R.onKey, true); window.addEventListener('mousedown', R.onClick, true); window.addEventListener('touchstart', R.onClick, true);
@@ -44062,6 +43833,7 @@ function updateKillReplay(now) {
   if (slow > 0.4 && now - R.beat > 640) { R.beat = now; try { playSoundEvent('replay_thump', { volume: 0.7, minGap: 0 }); } catch (e) {} }
 }
 // A thin tracer from the muzzle along their line of sight, and a flash at the muzzle.
+const _replayTracer = new THREE.BoxGeometry(0.02, 0.02, 3.2);
 function _replayShot(K, tc) {
   const R = KILLREPLAY;
   R.kick = 1;
@@ -44070,7 +43842,7 @@ function _replayShot(K, tc) {
   const muzzle = eye.clone().addScaledVector(f, 0.9).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(-0.1)).add(new THREE.Vector3(0, -0.1, 0));
   try { spawnTellFlash(muzzle, { size: 0.42, ms: 110, color: 0xffd28a, far: false }); } catch (e) {}
   if (R.tracers.length > 8) { const t = R.tracers.shift(); if (t.mesh.parent) t.mesh.parent.remove(t.mesh); t.mesh.material.dispose(); }
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 3.2), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const m = new THREE.Mesh(_replayTracer, new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   m.position.copy(muzzle).addScaledVector(f, 2.2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), f);
   scene.add(m); R.tracers.push({ mesh: m, dir: f, life: 0.22, max: 0.22 });
 }
@@ -44090,7 +43862,7 @@ function _replayKill(now) {
   showHitmarker('kill'); try { playHitConfirmSound('kill'); playSoundEvent('replay_boom', { volume: 1.0, minGap: 0 }); } catch (e) {}
   const fl = R.ui.flash; fl.style.transition = 'none'; fl.style.opacity = '0.55'; requestAnimationFrame(() => { fl.style.transition = 'opacity .6s'; fl.style.opacity = '0'; });
   R.ui.title.textContent = I18N.t('ELIMINATED BY {who}', { who: R.killerName });
-  R.ui.sub.textContent = [R.weaponName, Math.round(R.dist) + ' m', R.head ? 'HEADSHOT' : ''].filter(Boolean).join('  ·  ').toUpperCase();
+  R.ui.sub.textContent = [R.weaponName, Math.round(R.dist) + ' m', R.head ? I18N.t('HEADSHOT') : ''].filter(Boolean).join('  ·  ').toUpperCase();
   R.ui.banner.style.opacity = '1'; R.ui.banner.style.transform = 'translateY(0)';
 }
 
@@ -44112,19 +43884,8 @@ function saveKillLogToDisk() {
 function rd(n) { return Math.round(n * 100) / 100; } // round to 2dp to shrink storage
 
 // ── Was this an explosion, or a shot? ──────────────────────────────────────
-// This used to be one substring test over the id and type glued together, which
-// meant any name containing "cannon" or "launcher" was an explosive: the Desert
-// Eagle, the Hand Cannon, the Burst Cannon, the Foam Cannon, the Prism Launcher
-// and the Portal Launcher all bragged with a blast graphic, and the Confetti
-// Cannon fired confetti explosively. Meanwhile the Airburst Projector — which
-// genuinely is an airburst — matched nothing, and neither did any land mine.
-//
-// A weapon does not need guessing at: PROJECTILE_KIND_BY_ID already records
-// what each one fires, and splashRadius says outright that it detonates. Only
-// support items have no such table, and for those the name is tested a word at
-// a time instead of as a substring, so "confetti_cannon" no longer contains a
-// cannon. The word list deliberately has no "cannon" or "launcher" in it —
-// those describe a shape of tube, not a way of dying.
+// PROJECTILE_KIND_BY_ID says what each weapon fires and splashRadius that it detonates. Support items have no such table: their names are
+// tested a word at a time. ("cannon" and "launcher" are not in the list: they are shapes of tube, and a Confetti Cannon does not explode.)
 const EXPLOSIVE_KILL_WORDS = new Set([
   'explosive', 'explosives', 'grenade', 'grenades', 'bomb', 'bombs', 'nuke',
   'dynamite', 'mine', 'rocket', 'missile', 'frag', 'c4', 'mortar', 'artillery',
@@ -44154,13 +43915,8 @@ function saveKillReplay(victimId, weaponId) {
       [id, { x: rd(e.x), y: rd(e.y), z: rd(e.z), rotY: rd(e.rotY||0), rotX: rd(e.rotX||0) }])),
   }));
   const victimName = players[victimId]?.name || 'Enemy';
-  // weaponId comes from currentEquippedId(), which for a skinned melee hands back
-  // the SKIN's id — and a skin id is in none of the three tables, so a Katana kill
-  // wearing the School Ruler used to be filed as a gun named "katana_ruler".
-  // Resolve it back to the melee it really is, keeping the skin's name for the
-  // label. A base id always wins the lookup: several skins share an id with a real
-  // melee ('hatchet' is both a melee and a skin worn on the combat axe), and
-  // matching the skin first would relabel genuine Hatchet kills as Combat Axe.
+  // A skinned melee comes with the SKIN's id, which is in none of the three tables: resolve it back to the melee it is and keep the skin's
+  // name for the label. A base id wins the lookup, because some skins share one with a real melee ('hatchet' is also worn on the combat axe).
   let melee = MELEE_ITEMS.find(m => m.id === weaponId);
   const mskin = melee ? null : BASIC_MELEE_SKINS.find(s => s.id === weaponId);
   if (mskin) melee = MELEE_ITEMS.find(m => m.id === mskin.skinFor);
@@ -44494,24 +44250,23 @@ function renderTheater() {
 // 0 = no penalty (fast), 1 = -100% (frozen). Floor of 0.15 enforced.
 // Override per-weapon by adding `weight: 0.x` in the item definition.
 // Defaults are heuristic from type / damage / mag size:
+const FIXED_WEIGHTS = {                                         // set by hand
+  fists: 0.00, knife: 0.05, baguette: 0.02, screwdriver: 0.05,
+  minigun: 0.40, m134: 0.55, gau19: 0.50, mk44: 0.45,
+  barrett: 0.45, amr: 0.45, rpd: 0.30,
+  flamethrower: 0.35, mortar_rifle: 0.40, gravity_launcher: 0.35,
+  grenade_launcher: 0.30, sledge: 0.30, titan_hammer: 0.45, gravity_hammer: 0.30,
+  fire_axe: 0.20, combat_axe: 0.18, chainsaw: 0.25, lightsabre: 0.05,
+  riot_shield: 0.20, vampire_blade: 0.10, katana: 0.08, sabre: 0.06,
+  spear: 0.10, bat: 0.05, crowbar: 0.05, hatchet: 0.07, machete: 0.06,
+  shovel: 0.15, fire_poker: 0.06, meat_cleaver: 0.10,
+  void_harvester: 0.55, nebula_mortar: 0.50, storm_core: 0.40, prism_engine: 0.30,
+  pinball_launcher: 0.40, seismic_hammer: 0.45, harpoon_gun: 0.30,
+};
 function getDefaultWeaponWeight(item) {
   if (!item) return 0;
   const id = item.id;
-  // Fixed targets requested by design:
-  const FIXED = {
-    fists: 0.00, knife: 0.05, baguette: 0.02, screwdriver: 0.05,
-    minigun: 0.40, m134: 0.55, gau19: 0.50, mk44: 0.45,
-    barrett: 0.45, amr: 0.45, rpd: 0.30,
-    flamethrower: 0.35, mortar_rifle: 0.40, gravity_launcher: 0.35,
-    grenade_launcher: 0.30, sledge: 0.30, titan_hammer: 0.45, gravity_hammer: 0.30,
-    fire_axe: 0.20, combat_axe: 0.18, chainsaw: 0.25, lightsabre: 0.05,
-    riot_shield: 0.20, vampire_blade: 0.10, katana: 0.08, sabre: 0.06,
-    spear: 0.10, bat: 0.05, crowbar: 0.05, hatchet: 0.07, machete: 0.06,
-    shovel: 0.15, fire_poker: 0.06, meat_cleaver: 0.10,
-    void_harvester: 0.55, nebula_mortar: 0.50, storm_core: 0.40, prism_engine: 0.30,
-    pinball_launcher: 0.40, seismic_hammer: 0.45, harpoon_gun: 0.30,
-  };
-  if (FIXED[id] != null) return FIXED[id];
+  if (FIXED_WEIGHTS[id] != null) return FIXED_WEIGHTS[id];
   // Secondaries: light by default
   if (item.slot === 'secondary') return 0.05;
   // Melees: tiny default
@@ -44525,7 +44280,7 @@ function getDefaultWeaponWeight(item) {
   const raw = (dmg * mag) / 5000;
   return Math.max(0.05, Math.min(0.40, raw));
 }
-const dir = new THREE.Vector3();
+const dir = new THREE.Vector3(), moveFwd = new THREE.Vector3(), moveRight = new THREE.Vector3();
 const BOUNDS = 48;
 function getMapBounds() {
   const b = MAP_BOUNDS[activeMapName];
@@ -44633,7 +44388,25 @@ function equippedMeleeMoveMult(item) {
   return normal * (chainsawFuel > 0 ? (item?.ability?.moveBoost ?? 1) : 1);
 }
 
+// ── ⏱️ The same game at 30, 60 and 144 frames a second ──
+const underfoot = h => camera.position.clone().setY(playerFeetY() + h);        // a spot on the floor you stand on (or are over), h above it
+// How far to ease toward a target in a frame `dt` long, `rate` being the share of the gap closed per second of 60 frames.
+function easeBy(rate, dt) { return rate >= 60 ? 1 : 1 - Math.pow(1 - rate / 60, dt * 60); }
+// How far something falls in a frame that took its speed from `was` to `now`. The jumps were tuned at 60 frames a second by adding
+// the speed at the END of each frame; this gives that same arc whatever the frame is (a 144 Hz screen used to jump 7% higher than a 30 fps one).
+function fallStep(was, now, dt) { return now * dt + (was - now) * (dt - 1 / 60) / 2; }
+// Out of the air and onto the floor: the fall is over, and so is a slide or most of a shove that carried you here.
+function touchDown(eyeY) {
+  camera.position.y = eyeY;
+  playerYVel = airTime = 0;
+  window._slideUntil = 0;
+  _extVel.x *= 0.2; _extVel.z *= 0.2;
+  wallRunLand();
+  window._blastCarry = false;
+}
+let frameGap = 17;               // how long the last frame was, in ms, and a little over: see tryShoot
 function updateMovement(dt, socialBlocked = false) {
+  frameGap = dt * 1000 + 2;
   if (window.PVP_LOBBY_CASE?.active) return;
   if (window.PVP_RAGDOLL?.controlling) return;
   if ((SOCIAL_VIEW.mode || liveLoadoutOpen() || MISSILE_CAM.active) && !socialBlocked) {
@@ -44656,10 +44429,13 @@ function updateMovement(dt, socialBlocked = false) {
   if (window.PVP_VEHICLES?.chuteStep(dt)) return; // 🪂 coming down under a parachute (public/vehicles.js)
 
   // Arrow key look
-  if (keys['ArrowLeft'])  { euler.y += ARROW_SENS; camera.quaternion.setFromEuler(euler); }
-  if (keys['ArrowRight']) { euler.y -= ARROW_SENS; camera.quaternion.setFromEuler(euler); }
-  if (keys['ArrowUp'])    { euler.x = Math.min(Math.PI/2.2, euler.x + ARROW_SENS); camera.quaternion.setFromEuler(euler); }
-  if (keys['ArrowDown'])  { euler.x = Math.max(-Math.PI/2.2, euler.x - ARROW_SENS); camera.quaternion.setFromEuler(euler); }
+  const turn = (keys['ArrowLeft'] ? 1 : 0) - (keys['ArrowRight'] ? 1 : 0), tilt = (keys['ArrowUp'] ? 1 : 0) - (keys['ArrowDown'] ? 1 : 0);
+  if (turn || tilt) {
+    const by = ARROW_SENS * dt * 60;
+    euler.y += turn * by;
+    euler.x = Math.max(-Math.PI/2.2, Math.min(Math.PI/2.2, euler.x + tilt * by));
+    camera.quaternion.setFromEuler(euler);
+  }
 
   if (adminMapBuilderOpen && selectedModeConfig?.type === 'builder') {
     updateAdminBuilderFreeCam(dt);
@@ -44668,8 +44444,8 @@ function updateMovement(dt, socialBlocked = false) {
   if (updateGrappleRide(dt)) return;
 
   // WASD movement
-  const fwd   = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
-  const right = new THREE.Vector3( Math.cos(euler.y), 0, -Math.sin(euler.y));
+  const fwd   = moveFwd.set(-Math.sin(euler.y), 0, -Math.cos(euler.y));
+  const right = moveRight.set(Math.cos(euler.y), 0, -Math.sin(euler.y));
   dir.set(0,0,0);
   if (keys['KeyW'] || joyDir.y < -0.15) dir.add(fwd);
   if (keys['KeyS'] || joyDir.y >  0.15) dir.sub(fwd);
@@ -44699,11 +44475,8 @@ function updateMovement(dt, socialBlocked = false) {
   // 🏃 Sprint (Shift): +50% speed.  🦆 Crouch (Ctrl/C): -45% speed.
   // Mobile mirrors via mobileSprintHeld / mobileCrouchHeld toggles.
   const crouchHeld = !!(keys['ControlLeft'] || keys['ControlRight'] || keys['KeyC'] || window._mobileCrouch);
-  // 🛹 Slide: edge-detect SHIFT (or mobile slide button) → 0.8s slide burst.
-  // No sustained sprint — SHIFT only triggers a slide while you're moving.
-  // The SLIDE button is a tap, not a held key: it latches `_mobileSlide` (with a time) and this reads it once.
-  // It used to be a 100 ms pulse that one slow frame could step right over, and it only slid if the stick
-  // was already held — but the thumb that holds the stick is not the one that reaches the button.
+  // 🛹 Slide: one press of SHIFT while moving is one 0.8 s burst; there is no sprint. The mobile button is a tap that latches `_mobileSlide`
+  // (with a time) and is read once, and works without the stick held: the thumb on the stick is not the one that reaches the button.
   const shiftHeld = !!(keys['ShiftLeft'] || keys['ShiftRight']);
   const nowMs = Date.now();
   const slideTap = !!window._mobileSlide && nowMs - (window._mobileSlideAt || 0) < 300;
@@ -44727,6 +44500,7 @@ function updateMovement(dt, socialBlocked = false) {
   const slideEdge = shiftEdge || (crouchEdge && dir.lengthSq() > 0.001);
   if (slideEdge && groundedNow && dir.lengthSq() > 0.001 && !window._slideUntil) {
     window._slideUntil = nowMs + SLIDE_MS;
+    playSoundEvent('slide', { volume: 0.7, minGap: 200 });
     const stride = Math.hypot(playerVelocity.x, playerVelocity.z);
     const along = Math.max(0, dir.x * playerVelocity.x + dir.z * playerVelocity.z);
     const runSpeed = Math.max(1, SPEED * DEFAULT_MOVE_MULT * baseSpeedMult * frostMult);
@@ -44793,7 +44567,7 @@ function updateMovement(dt, socialBlocked = false) {
   const targetEye = Math.min(playerBodyScale * (sliding ? 0.70 : (crouchHeld ? 1.10 : 1.65)), playerHeadroomEye());   // (no standing up into a ceiling)
   // Slide transitions faster (~25/sec rate) so the drop is snappy at start of slide
   const easeRate = sliding ? 25 : 12;
-  window._crouchEye += (targetEye - window._crouchEye) * Math.min(1, dt * easeRate);
+  window._crouchEye += (targetEye - window._crouchEye) * easeBy(easeRate, dt);
   // 🦘 Jump physics — Space (or mobile button). Skip in slam/heli/mortar states.
   // ✨ Some weapons grant a mid-air double jump (sci-fi / gravity / jedi).
   // 🪂 Admin fly: no gravity (not the growing air pull, a slam, a launch or a well either); the panel's sliders say how fast you go
@@ -44803,17 +44577,6 @@ function updateMovement(dt, socialBlocked = false) {
     const groundEyeY = getGroundEyeY() + (window._crouchEye - PLAYER_EYE_HEIGHT);
     const isGrounded = camera.position.y <= groundEyeY + 0.05 && playerYVel <= 0;
     window._pvpGrounded = isGrounded;   // (the portal speed boost reads this: it ends if you are back on the ground)
-    // Edge-detect Space so a held key doesn't auto-trigger the air jump
-    const spaceDown = (keys['Space'] || window._mobileJump) && !crouchHeld && !thornRooted();
-    const spaceEdge = spaceDown && !window._prevSpaceDown;
-    window._prevSpaceDown = spaceDown;
-    // Does the currently equipped item grant a double jump?
-    const equipped = activeSlot === 'primary'   ? effectiveGunStats(currentWeapon)
-                   : activeSlot === 'secondary' ? effectiveGunStats(currentWeapon)
-                   : activeSlot === 'melee'     ? equippedMeleeItem()
-                   : activeSlot === 'support'   ? SUPPORT_ITEMS[selectedSupportIdx]
-                   : null;
-    const grantsDouble = !!(equipped && equipped.doubleJump);
     if (isGrounded) {
       wallKickUsed = false;
       window._airJumpsLeft = loadoutAirJumps();
@@ -44822,40 +44585,26 @@ function updateMovement(dt, socialBlocked = false) {
       wallRunLand();
       window._climbing = false;
     }
-    if (spaceEdge && isGrounded) {
-      playerYVel = 9;
-      window._climbArmed = true;    // a real jump arms the wall-climb
-      window._mobileJump = false;
-    } else if (spaceEdge && !isGrounded && (window._airJumpsLeft || 0) > 0) {
-      // ✨ Double jump in mid-air — reset velocity to full jump, brief sparkle FX
-      playerYVel = 9;
-      window._airJumpsLeft--;
-      boostBlastCarryOnAirJump();
-      window._climbArmed = true;    // an air jump re-arms the climb too
-      window._mobileJump = false;
-      spawnAbilityAOEFX(camera.position.clone().setY(0.3), 1.2, 0xaaccff);
-    }
+    // Space still held as you touch down: up you go again, the same jump every time. (It used to wait for the keyboard's own
+    // key repeat, which stops the moment any other key is pressed, so hopping along died as soon as you turned with A or D.)
+    if (isGrounded && keys['Space'] && !crouchHeld) doJump(true);
     // 🧗 Wall-climb — airborne, you jumped (armed), you're pressing into a tall
     // wall, and you still have climb stamina. Negates gravity and scrambles up.
     let climbing = false;          // (now: wall running: gravity all but lets go of you)
     if (!isGrounded && !thornRooted() && wallRunStep(dt, dir)) {
       climbing = true;
-      playerYVel += (WALLRUN_SINK - playerYVel) * Math.min(1, dt * 6);
+      playerYVel += (WALLRUN_SINK - playerYVel) * easeBy(6, dt);
     }
     if (!climbing) window._climbing = false;
-    if (!isGrounded) {
-      const prevEyeY = camera.position.y;
+    if (slamState) { /* that jump: the airborne step further down carries it */ }
+    else if (!isGrounded) {
+      const prevEyeY = camera.position.y, was = playerYVel;
       if (!climbing) playerYVel -= GRAVITY * dt * airPull(dt); // gravity (suspended while climbing), harder the longer you are up
-      camera.position.y += playerYVel * dt;
+      camera.position.y += climbing ? playerYVel * dt : fallStep(was, playerYVel, dt);
       resolvePlayerCeiling(prevEyeY);
       const landingEyeY = getLandingEyeY(prevEyeY) + (window._crouchEye - PLAYER_EYE_HEIGHT);
       if (playerYVel <= 0 && camera.position.y <= Math.max(groundEyeY, landingEyeY)) {
-        camera.position.y = Math.max(groundEyeY, landingEyeY);
-        playerYVel = 0;
-        airTime = 0;
-        window._slideUntil = 0;
-        _extVel.x *= 0.2; _extVel.z *= 0.2; wallRunLand();
-        window._blastCarry = false;
+        touchDown(Math.max(groundEyeY, landingEyeY));
       }
     } else {
       // glue to ground when not jumping
@@ -44867,7 +44616,7 @@ function updateMovement(dt, socialBlocked = false) {
   // Ice: blend current input direction with last frame's direction for a slide feel
   if (typeof playerOnIce !== 'undefined' && playerOnIce()) {
     if (!window._iceDir) window._iceDir = new THREE.Vector3();
-    window._iceDir.lerp(dir, 0.10); // very slow to change direction
+    window._iceDir.lerp(dir, easeBy(6, dt)); // very slow to change direction
     dir.copy(window._iceDir);
   } else if (window._iceDir) {
     window._iceDir.copy(dir); // off ice = instant follow
@@ -44883,12 +44632,13 @@ function updateMovement(dt, socialBlocked = false) {
   if (dt > 0.001) {
     const vx = (camera.position.x - lastPlayerPos.x) / dt;
     const vz = (camera.position.z - lastPlayerPos.z) / dt;
-    playerVelocity.x = playerVelocity.x * 0.7 + vx * 0.3;
-    playerVelocity.z = playerVelocity.z * 0.7 + vz * 0.3;
+    const k = easeBy(18, dt);
+    playerVelocity.x += (vx - playerVelocity.x) * k;
+    playerVelocity.z += (vz - playerVelocity.z) * k;
   }
   // EXPERT: keep a rolling history of player positions for trajectory prediction
-  playerPosHistory.push({ x: camera.position.x, z: camera.position.z, t: Date.now() });
-  if (playerPosHistory.length > 8) playerPosHistory.shift();
+  const spot = playerPosHistory.length >= 8 ? playerPosHistory.shift() : {};
+  spot.x = camera.position.x; spot.z = camera.position.z; spot.t = Date.now(); playerPosHistory.push(spot);
   lastPlayerPos.copy(camera.position);
   const moveDist = SPEED * DEFAULT_MOVE_MULT * speedMult * joyMag * dt;
   if (!window._wallRun) moveWithWalls(dir, moveDist);                  // (a wall run moves you itself, along the wall)
@@ -44899,12 +44649,9 @@ function updateMovement(dt, socialBlocked = false) {
       if (sfc > 0.02) { const want = sfc + (window._crouchEye || PLAYER_EYE_HEIGHT), gap = camera.position.y - want;
         if (gap > 0 && gap < 1.2) { camera.position.y = want; slamState = null; playerYVel = 0; airTime = 0; } }
     } }
-  // 📐 Stay on the slope. Ground height is looked up once a frame, from where you
-  // were, so going down a ramp left you hanging in the air (a 50 m/s slide drops
-  // 0.9m a frame) and stepping off the top of one arced you over it like a cliff.
-  // A grounded or just-walked-off player within reach of the ramp surface at the
-  // new spot is put back on it, going up or down. A jump (slamState 'jump', or
-  // any upward speed) is left alone.
+  // 📐 Stay on the slope. Ground height is looked up once a frame, from where you were, so without this a slide down a ramp hangs in the air
+  // and stepping off the top arcs over it like a cliff. Whoever is on the ground, or just walked off it, within reach of the ramp at the new
+  // spot is put back on it. A jump (slamState 'jump', or any upward speed) is left alone.
   if (!_adminFly && playerYVel <= 0.01 && (!slamState || slamState.type === 'fall')) {
     for (const r of MAP_RAMPS[activeMapName] || []) {
       const sfc = rampSurfaceAt(r, camera.position.x, camera.position.z);
@@ -44938,10 +44685,10 @@ function updateMovement(dt, socialBlocked = false) {
     const _velBeforeGravity = slamState.vel;
     slamState.vel -= GRAVITY * dt * (slamState.type==='pad'?1:gravMult) * (slamState.type === 'slam'||slamState.type==='pad' ? 1 : airPull(dt));
     if (slamState.type !== 'slam' && slamState.type!=='pad' && wallRunStep(dt, dir)) {
-      slamState.vel = _velBeforeGravity + (WALLRUN_SINK - _velBeforeGravity) * Math.min(1, dt * 6);        // (gravity is taken back: it only sinks)
+      slamState.vel = _velBeforeGravity + (WALLRUN_SINK - _velBeforeGravity) * easeBy(6, dt);        // (gravity is taken back: it only sinks)
       slamState.type = 'jump';
     }
-    camera.position.y += slamState.vel * dt + (slamState.type==='pad'?GRAVITY*dt*dt*.5:0);
+    camera.position.y += slamState.type==='pad' ? (_velBeforeGravity + slamState.vel) * .5 * dt : window._wallRun ? slamState.vel * dt : fallStep(_velBeforeGravity, slamState.vel, dt);
     if (slamState.type === 'slam') slamState.peakY = Math.max(slamState.peakY ?? camera.position.y, camera.position.y);   // how far up it started from: the slam hits harder the further it falls
     resolvePlayerCeiling(prevEyeY);
     // Land at the eye height you are actually going to stand at. This branch
@@ -44950,21 +44697,11 @@ function updateMovement(dt, socialBlocked = false) {
     // dropped it back the next frame.
     const airCrouchDelta = (window._crouchEye != null) ? (window._crouchEye - PLAYER_EYE_HEIGHT) : 0;
     const groundEyeY = Math.max(getLandingEyeY(prevEyeY) + airCrouchDelta, getGroundEyeY() + airCrouchDelta);
-    // ...and only while you are on the way DOWN. Leaving the ground out of a
-    // slide starts the eye at 0.70 while this reference races back up to 1.65 at
-    // 12/s, and the eye ease runs earlier in the frame than this does. At 60 fps
-    // a slide jump cleared it by 6 mm on the first frame; at 30 fps it missed by
-    // 2 mm, got clamped, and the jump was cancelled before it had risen at all --
-    // which read as simply standing up out of the slide. Rising velocity means
-    // you are not landing, whatever the reference says this frame.
+    // ...and only on the way DOWN. A jump out of a slide starts the eye at 0.70 while this reference races back up to 1.65: without the test it
+    // can catch the jump on its first frame and cancel it.
     if (camera.position.y <= groundEyeY && slamState.vel <= 0) {
       const landingHardness = Math.min(1.2, Math.abs(slamState.vel || 0) / 12);
-      camera.position.y = groundEyeY;
-      playerYVel = 0;
-      airTime = 0;
-      window._slideUntil = 0;
-      _extVel.x *= 0.2; _extVel.z *= 0.2; wallRunLand();
-      window._blastCarry = false;
+      touchDown(groundEyeY);
       if (landingHardness > 0.18) {
         _realismLandKick = Math.max(_realismLandKick, landingHardness);
         playSoundEvent('footstep', { volume: Math.min(1, 0.35 + landingHardness * 0.45), pitch: 0.72, minGap: 80 });
@@ -44988,19 +44725,12 @@ function updateMovement(dt, socialBlocked = false) {
         // has an id the server does not know, which would have clipped this hit to the 25-damage default.
         const slamWeaponId = slamItem?.baseId || slamItem?.id || 'sledge';
         if (slamAb?.heightScale && Math.abs(slamMult - 1) >= 0.1) flashAbilityName(`${slamMult > 1 ? 'HEIGHT SLAM' : 'LOW SLAM'} ×${slamMult.toFixed(1)} · ${Math.round(slamDrop)} m`);
-        spawnAbilityAOEFX(slamOrigin.clone().setY(0.15), slamRadius, slamColor);
+        spawnAbilityAOEFX(underfoot(0.15), slamRadius, slamColor);
         meleeSlamImpact(slamOrigin, slamRadius, slamColor, slamState.vel);
         flashScreen('rgba(255,100,0,0.30)', 350);
-        for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-          const d = slamOrigin.distanceTo(mesh.position.clone().setY(1.0));
-          if (d < slamRadius) {
-            const hp = mesh.position.clone().setY(1.0);
-            const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-            if (dummy) handleDummyHit(dummy, mesh, { damage: slamDummyDamage }, hp);
-            else emitHit(pid, `slam_${myId}_${Date.now()}_${pid}`, slamWeaponId, hp, false, slamHitDamage != null ? { damageOverride: slamHitDamage } : {});
-            _nudgeBotFromPoint(pid, mesh, slamOrigin, slamAb?.knockback || 0, slamAb?.launchVel || 0);
-            spawnHitParticle(hp);
-          }
+        for (const foe of foesInReach(slamRadius)) {
+          strikeFoe(foe, `slam_${myId}_${Date.now()}`, slamWeaponId, slamDummyDamage, slamHitDamage);
+          _nudgeBotFromPoint(foe.pid, foe.mesh, slamOrigin, slamAb?.knockback || 0, slamAb?.launchVel || 0);
         }
       }
       slamState = null;
@@ -45028,8 +44758,10 @@ function updateMovement(dt, socialBlocked = false) {
     // sub-steps of at most ~0.35 m and resolve walls after each one, so you get
     // slammed *against* the geometry instead of through it.
     const speed = Math.hypot(_extVel.x, _extVel.z);
-    const steps = Math.min(16, Math.max(1, Math.ceil(speed * dt / 0.35)));
-    const sdt = dt / steps;
+    // The shove dies away as it goes, so a long frame carries you less far than its length says (one at 60 fps is the measure).
+    const span = window._blastCarry ? dt : (1 - Math.pow(BLAST_DECAY, dt)) / (1 - Math.pow(BLAST_DECAY, 1 / 60)) / 60;
+    const steps = Math.min(16, Math.max(1, Math.ceil(speed * span / 0.35)));
+    const sdt = span / steps;
     for (let i = 0; i < steps; i++) {
       camera.position.x += _extVel.x * sdt;
       camera.position.z += _extVel.z * sdt;
@@ -45072,7 +44804,7 @@ function updateMovement(dt, socialBlocked = false) {
   if (fpControl) {
     // Camera lean (roll about the view axis) — doesn't affect aim direction.
     const rollTarget = (sliding ? 0.14 : 0) + _gimRollNow() + wallRunRoll();
-    window._viewRoll = (window._viewRoll || 0) + (rollTarget - (window._viewRoll || 0)) * Math.min(1, dt * 10);
+    window._viewRoll = (window._viewRoll || 0) + (rollTarget - (window._viewRoll || 0)) * easeBy(10, dt);
     if (Math.abs(window._viewRoll) > 0.0005 || euler.z !== 0) {
       euler.z = Math.abs(window._viewRoll) < 0.0005 ? 0 : window._viewRoll;
       camera.quaternion.setFromEuler(euler);
@@ -45106,11 +44838,10 @@ function abilityCooldownFor(item, ab = equippedAbility(item) || item?.ability) {
   if (ab.hold) return 0;                                   // a held ability (the chainsaw's rev) lasts as long as the key does: nothing to wait for
   if (ab.comboCd) return ab.comboCd;                       // a combo: the full cooldown after the finishing blow
   if (item?.id === 'baguette') return 10000;
-  const isMelee = MELEE_ITEMS.some(m => m.id === item?.id);
   if (item?.id === 'chainsaw') return 10000;
   if (item?.id === 'katana') return ab.cd || 4000;
   if (item?.id === 'lightsabre') return 6200;
-  if (isMelee) return 1500;
+  if (MELEE_ITEMS.some(m => m.id === item?.id)) return 1500;
   if (item?.id === 'riftmaker') return ab.cd || 18000;
   if (item?.id === 'paintball') return ab.cd || 5000;
   if (item?.id === 'storm_bloom') return ab.cd || 15000;
@@ -45177,13 +44908,41 @@ function minigunReadyToFire(now = Date.now()) {
   return ready;
 }
 
-function _meleeForwardXZ() {
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  fwd.y = 0;
-  if (fwd.lengthSq() < 0.0001) fwd.set(0, 0, -1);
-  return fwd.normalize();
-}
+function _meleeForwardXZ() { return new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y)); }
 
+// Is there a clear line from your chest to theirs? (Heights count: a crate between you does, a crate below you does not.)
+function canSeeBody(mesh) {
+  const at = mesh.position;
+  return hasLineOfSight(camera.position.x, camera.position.z, at.x, at.z, camera.position.y - 0.4, at.y + (mesh._bodyScale || 1));
+}
+// Everybody a blow of yours may land on within `radius` of you, nearest first: alive, not on your side, in front of you if there is an
+// `arc` (the least cosine with `fwd`), on your own storey, and with no wall in between. Each comes as { pid, mesh, at, d, dx, dz }.
+function foesInReach(radius, { fwd = null, arc = null, up = 2.4, down = 3.4, high = 1, walls = true } = {}) {
+  const me = camera.position, found = [];
+  for (const pid in remoteMeshes) {
+    const mesh = remoteMeshes[pid], size = mesh._bodyScale || 1;
+    if (!mayStrike(pid, mesh)) continue;
+    const dx = mesh.position.x - me.x, dz = mesh.position.z - me.z, d = Math.hypot(dx, dz), dy = mesh.position.y + 1 - me.y;
+    if (d > radius + (size - 1) * 0.7 || dy > up || dy < -down - (size - 1) * 2) continue;
+    if (arc !== null && d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < arc) continue;
+    if (walls && !canSeeBody(mesh)) continue;
+    found.push({ pid, mesh, d, dx, dz, at: new THREE.Vector3(mesh.position.x, mesh.position.y + high * size, mesh.position.z) });
+  }
+  return found.sort((a, b) => a.d - b.d);
+}
+// ...and landing it. `practice` is what a training dummy takes, `damage` what anyone else does (left out: the weapon's own).
+function strikeFoe({ pid, mesh, at }, id, weaponId, practice, damage) {
+  hurtFoe(pid, mesh, `${id}_${pid}`, weaponId, at, practice, damage);
+  spawnHitParticle(at);
+}
+// The bare hit, dummy or not. `head` is { headshot, miss } from a ray that found them. True if it was somebody real.
+function hurtFoe(pid, mesh, id, weaponId, at, practice, damage, head = null) {
+  const dummy = TRAINING_DUMMIES.find(d => d.id === pid), extra = damage != null ? { damageOverride: damage } : {};
+  if (head) extra.headMiss = head.miss;
+  if (dummy) handleDummyHit(dummy, mesh, { damage: practice, weaponId, headshot: !!head?.headshot, headMiss: head?.miss }, at);
+  else emitHit(pid, id, weaponId, at, !!head?.headshot, extra);
+  return !dummy;
+}
 function _nudgeBotFromPoint(pid, mesh, origin, knockback = 0, launchVel = 0) {
   const bot = resolveBot(pid);
   if (!bot) return;
@@ -45253,6 +45012,16 @@ function updateScytheDash(dt) {
 }
 // 🌠 The weight goes out along the look direction. A person in the way is hit, wrapped and reeled in; a surface
 // takes the hook and the chain pulls you along it (the same ride the Grapple Hook uses).
+// A hook or a chain drags them to you: a bot at once (it is returned), a person through the server.
+function reelIn(pid, mesh, force, up) {
+  const dx = camera.position.x - mesh.position.x, dz = camera.position.z - mesh.position.z, d = Math.hypot(dx, dz);
+  if (d < 0.1 || TRAINING_DUMMIES.some(x => x.id === pid)) return null;
+  const bot = resolveBot(pid);
+  if (!bot || bot.dead) { socket.emit('grapplePull', { targetId: pid, weapon: 'chain_hammer', x: dx / d, z: dz / d, force: Math.min(26, force) }); return null; }
+  bot.kbVX = dx / d * force; bot.kbVZ = dz / d * force;
+  bot.yVel = Math.max(bot.yVel || 0, up);
+  return bot;
+}
 function doMeteorHammer(item, ab, now) {
   const origin = camera.position.clone();
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
@@ -45275,22 +45044,9 @@ function doMeteorHammer(item, ab, now) {
   _fovPunch = Math.max(_fovPunch, 4);
   if (hitEnemy) {
     const pid = enemyHit.pid, mesh = enemyHit.mesh;
-    const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: ab.damage }, body);
-    else emitHit(pid, `meteor_${myId}_${now}`, item.id, body, false, { damageOverride: ab.damage });
-    spawnHitParticle(body);
-    if (!dummy) {                                              // reeled in, and held a moment
-      const toMe = origin.clone().sub(body); toMe.y = 0;
-      if (toMe.lengthSq() > 0.001) {
-        toMe.normalize();
-        const bot = resolveBot(pid);
-        if (bot && !bot.dead) {
-          bot.kbVX = toMe.x * (ab.pull || 24); bot.kbVZ = toMe.z * (ab.pull || 24);
-          bot.yVel = Math.max(bot.yVel || 0, 2.5);
-          bot._rootUntil = Math.max(bot._rootUntil || 0, Date.now() + (ab.root || 900));
-        } else socket.emit('grapplePull', { targetId: pid, weapon: 'chain_hammer', x: toMe.x, z: toMe.z, force: Math.min(26, ab.pull || 24) });
-      }
-    }
+    strikeFoe({ pid, mesh, at: body }, `meteor_${myId}_${now}`, item.id, ab.damage, ab.damage);
+    const bot = reelIn(pid, mesh, ab.pull || 24, 2.5);         // reeled in, and held a moment
+    if (bot) bot._rootUntil = Math.max(bot._rootUntil || 0, Date.now() + (ab.root || 900));
     showAnnouncement('METEOR HAMMER', 'Reeled in', '#ffcc66', 650);
   } else {
     startPlayerGrappleRide(target, dir, surfaceHit.kind || 'wall');
@@ -45323,7 +45079,7 @@ function doMeleeMovementAbility(item, ab) {
     if (slamState) { slamState.vel = lift; slamState.type = 'jump'; }
     else slamState = { vel: lift, type: 'jump' };
   }
-  spawnAbilityAOEFX(camera.position.clone().setY(0.15), 1.2, ab.color || 0xaaccff);
+  spawnAbilityAOEFX(underfoot(0.15), 1.2, ab.color || 0xaaccff);
   flashScreen('rgba(180,230,255,0.18)', 180);
   playSoundEvent(item.id === 'knife' ? 'instakill_zip' : 'footstep', { volume: 0.75, pitch: 1.55, minGap: 40 });
 }
@@ -45341,23 +45097,12 @@ function doUppercutAbility(item, ab, now) {
   const reach = ab.reach || 2.6;
   let landed = 0;
   if (window.PVP_BACKROOMS?.active) landed = window.PVP_BACKROOMS.melee({ ...item, damage: ab.damage, range: reach }, fwd) ? 1 : 0;
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (!mesh.visible) continue;
-    const dx = mesh.position.x - origin.x, dz = mesh.position.z - origin.z, d = Math.hypot(dx, dz);
-    if (d > reach) continue;
-    if (d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < 0.35) continue;              // in front of you, not behind
-    const dy = mesh.position.y + 1.0 - origin.y;
-    if (dy < -2.2 || dy > 2.0) continue;
-    const p = players[pid];
-    const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-    if (!dummy && p && p.team && players[myId]?.team && p.team === players[myId].team) continue;
-    const hp = mesh.position.clone().setY(1.2);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: ab.damage }, hp);
-    else emitHit(pid, `uppercut_${myId}_${now}_${pid}`, ab.id || 'fists_uppercut', hp, false, { damageOverride: ab.damage });
-    if (ab.shove) comboShove(pid, mesh, ab.shove.mode === 'radial' ? dx : fwd.x, ab.shove.mode === 'radial' ? dz : fwd.z, ab.shove.force || 0, ab.shove.up ?? (ab.popVel || 9));
-    else _nudgeBotFromPoint(pid, mesh, origin, 1.2, ab.popVel || 9);
-    if (meleeCombo) meleeCombo.victim = pid;
-    spawnHitParticle(hp);
+  for (const foe of foesInReach(reach, { fwd, arc: 0.35, up: 2, down: 2.2, high: 1.2 })) {          // in front of you, not behind
+    strikeFoe(foe, `uppercut_${myId}_${now}`, ab.id || 'fists_uppercut', ab.damage, ab.damage);
+    const radial = ab.shove?.mode === 'radial';
+    if (ab.shove) comboShove(foe.pid, foe.mesh, radial ? foe.dx : fwd.x, radial ? foe.dz : fwd.z, ab.shove.force || 0, ab.shove.up ?? (ab.popVel || 9));
+    else _nudgeBotFromPoint(foe.pid, foe.mesh, origin, 1.2, ab.popVel || 9);
+    if (meleeCombo && !landed) meleeCombo.victim = foe.pid;
     landed++;
   }
   spawnAbilityAOEFX(origin.clone().setY(Math.max(0.15, origin.y - 1.5)), landed ? 1.8 : 1.1, ab.color || 0xffd9a0);
@@ -45372,31 +45117,34 @@ function doMeleePulseAbility(item, ab, now) {
   const radius = ab.radius || 3.5;
   const damage = ab.damage ?? item.damage;
   const color = ab.color || 0xffcc66;
-  spawnAbilityAOEFX(origin.clone().setY(0.15), radius, color);
+  spawnAbilityAOEFX(underfoot(0.15), radius, color);
   flashScreen('rgba(255,220,120,0.24)', 240);
   playSoundEvent(item.id === 'shock_baton' ? 'deflect_ping' : item.id === 'frying_pan' ? 'parry_deflect' : 'melee_heavy', { volume: 1.0 });
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    const targetPos = mesh.position.clone().setY(camera.position.y);
-    const d = origin.distanceTo(targetPos);
-    if (d > radius) continue;
-    const p = players[pid];
-    const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-    if (!dummy && p && p.team && players[myId]?.team && p.team === players[myId].team) continue;
-    const hp = mesh.position.clone().setY(1.0);
-    if (dummy) handleDummyHit(dummy, mesh, { damage }, hp);
-    else emitHit(pid, `mpulse_${myId}_${now}_${pid}`, item.id, hp);
-    _nudgeBotFromPoint(pid, mesh, origin, ab.knockback || 0, ab.launchVel || 0);
-    spawnHitParticle(hp);
+  for (const foe of foesInReach(radius)) {
+    strikeFoe(foe, `mpulse_${myId}_${now}`, item.id, damage);
+    _nudgeBotFromPoint(foe.pid, foe.mesh, origin, ab.knockback || 0, ab.launchVel || 0);
   }
 }
 
 let batCrowdCharge = null;
 
-function finishBatCrowdClear() {
-  if (!batCrowdCharge) return;
-  const m = batCrowdCharge.model;
-  m.position.copy(MELEE_REST_POS); m.rotation.set(0,0,0);
+// The weapon back where it is held, as if nothing had happened.
+function restMeleeModel(m) {
+  m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ';
   meleeSwingT = 1;
+}
+// A move in progress ends when you die, the round stops, or that weapon is no longer the one in your hands.
+function meleeMoveOver(move) {
+  return isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || move.epoch !== matchEpoch
+      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== move.model;
+}
+// Somebody a blow of yours may land on: there to be seen, alive, and not on your side.
+function mayStrike(pid, mesh) {
+  return pid !== myId && mesh.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId);
+}
+
+function finishBatCrowdClear() {
+  if (batCrowdCharge) restMeleeModel(batCrowdCharge.model);
   batCrowdCharge = null;
 }
 
@@ -45416,8 +45164,7 @@ function startBatCrowdClear(item, ab) {
 function updateBatCrowdClear(dt) {
   const s = batCrowdCharge;
   if (!s) return;
-  if (isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) { finishBatCrowdClear(); return; }
+  if (meleeMoveOver(s)) { finishBatCrowdClear(); return; }
   const steps = Math.max(1, Math.ceil(dt / .01)), step = dt / steps;
   for (let i = 0; i < steps; i++) {
     s.elapsed += step;
@@ -45429,17 +45176,14 @@ function updateBatCrowdClear(dt) {
       if (isOutOfBoundsXZ(camera.position.x, camera.position.z)) { killLocalOutOfBounds(); finishBatCrowdClear(); return; }
     }
     for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      if (pid === myId || s.hit.has(pid) || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid,myId)) continue;
+      if (s.hit.has(pid) || !mayStrike(pid, mesh)) continue;
       const body = mesh.position.clone(); body.y += .95;
       const offset = body.clone().sub(camera.position), along = offset.dot(s.direction);
       const lateral = Math.abs(offset.x * s.direction.z - offset.z * s.direction.x);
       if (along < 0 || along > 2.3 || lateral > 1.15 || Math.abs(offset.y) > 1.5) continue;
       if (!hasLineOfSight(camera.position.x,camera.position.z,body.x,body.z,camera.position.y,body.y)) continue;
       s.hit.add(pid);
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) handleDummyHit(dummy, mesh, { weaponId:'bat_crowd_clear', damage:100 }, body);
-      else {
-        emitHit(pid, `${s.id}_${pid}`, 'bat_crowd_clear', body, false, { damageOverride:100 });
+      if (hurtFoe(pid, mesh, `${s.id}_${pid}`, 'bat_crowd_clear', body, 100, 100)) {
         const bot = resolveBot(pid);
         if (bot && !bot.dead) {
           bot.kbVX = s.direction.x * 34; bot.kbVZ = s.direction.z * 34;
@@ -45474,10 +45218,7 @@ let meleeSlam = null;
 let _slamShakeT = 0, _slamShakeAmp = 0;
 
 function finishMeleeSlam() {
-  if (!meleeSlam) return;
-  const m = meleeSlam.model;
-  m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ';
-  meleeSwingT = 1;
+  if (meleeSlam) restMeleeModel(meleeSlam.model);
   meleeSlam = null;
 }
 
@@ -45499,8 +45240,7 @@ function startMeleeSlam(item, ab, opts = {}) {
 function updateMeleeSlam(dt) {
   const s = meleeSlam;
   if (!s) return;
-  if (isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) { finishMeleeSlam(); return; }
+  if (meleeMoveOver(s)) { finishMeleeSlam(); return; }
   s.t += dt;
   const ab = s.ab, LEAP = ab.leap ?? 16.5, FWD = ab.leapForward ?? 4.5, DIVE = ab.dive ?? 30;
   // forward drift: through moveWithWalls, so a wall stops it, and a void ends the run like it does anywhere else
@@ -45510,6 +45250,13 @@ function updateMeleeSlam(dt) {
     return false;
   };
   const stillSlam = () => !!slamState && slamState.type === 'slam';
+  const dive = (volume, pitch, fov) => {
+    s.phase = 'dive'; s.t = 0;
+    slamState.vel = -DIVE;
+    if (s.home) comboSpike();
+    playSoundEvent('air_launch', { volume, pitch, minGap: 0 });
+    _fovPunch = Math.max(_fovPunch, fov);
+  };
   if (s.phase === 'crouch') {
     if (s.t >= 0.13) {
       s.phase = 'rise'; s.t = 0;
@@ -45529,10 +45276,7 @@ function updateMeleeSlam(dt) {
         playSoundEvent('air_launch', { volume: 0.8, pitch: 1.3, minGap: 0 });
         _fovPunch = Math.max(_fovPunch, 6);
       } else {
-        s.phase = 'dive'; s.t = 0;
-        slamState.vel = -DIVE; if (s.home) comboSpike();
-        playSoundEvent('air_launch', { volume: 0.9, pitch: 0.55, minGap: 0 });
-        _fovPunch = Math.max(_fovPunch, 5);
+        dive(0.9, 0.55, 5);
       }
     }
   } else if (s.phase === 'flip') {
@@ -45542,10 +45286,7 @@ function updateMeleeSlam(dt) {
     s.prevOff = off;
     euler.x = Math.min(Math.PI / 2.2, euler.x + dp); camera.quaternion.setFromEuler(euler); _shakePitch += dp;   // the view tips back and settles
     if (s.t >= 0.36) {
-      s.phase = 'dive'; s.t = 0;
-      slamState.vel = -DIVE; if (s.home) comboSpike();
-      playSoundEvent('air_launch', { volume: 0.95, pitch: 0.5, minGap: 0 });
-      _fovPunch = Math.max(_fovPunch, 7);
+      dive(0.95, 0.5, 7);
     }
   } else if (s.phase === 'dive') {
     if (!slamState) { s.phase = 'recover'; s.t = 0; return; } // the landing code has run: it hit, it boomed, it cleared slamState
@@ -45564,7 +45305,7 @@ function updateMeleeSlam(dt) {
 function poseMeleeSlam() {
   const s = meleeSlam;
   if (!s) return;
-  const ease = (a) => { a = Math.max(0, Math.min(1, a)); return a * a * (3 - 2 * a); };
+  const ease = _easeK;
   const HI = { py: 0.16, pz: -0.10, rx: 1.38 }, LO = { py: -0.22, pz: -0.38, rx: -0.95 };
   let py = 0, pz = 0, rx = 0;
   if (s.phase === 'crouch') { const k = ease(s.t / 0.13); py = -0.07 * k; pz = 0.05 * k; rx = 0.55 * k; }
@@ -45585,21 +45326,12 @@ function meleeSlamImpact(origin, radius, color, speed) {
   if(activeSlot==='melee')meleeModels[selectedMeleeIdx]?._onFoundryImpact?.(origin);
   const power = Math.min(1.4, 0.65 + Math.abs(speed || 0) / 40);
   playSoundEvent('slam_boom', { volume: Math.min(1.3, 0.85 + power * 0.3), minGap: 0 });
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.95, 40), mat);
-  ring.rotation.x = -Math.PI / 2; ring.position.set(origin.x, 0.1, origin.z); scene.add(ring);
-  const t0 = performance.now();
-  const tick = () => {
-    const k = (performance.now() - t0) / 420;
-    if (k >= 1) { scene.remove(ring); mat.dispose(); ring.geometry.dispose(); return; }
-    ring.scale.setScalar(1 + k * (radius * 1.1));
-    mat.opacity = 0.85 * (1 - k) * (1 - k);
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-  for (let k = 0; k < 10; k++) {                                // dust and chips off the floor
-    const a = k / 10 * Math.PI * 2 + 0.3, r = radius * (0.35 + 0.35 * ((k * 7) % 5) / 4);
-    spawnHitParticle(new THREE.Vector3(origin.x + Math.cos(a) * r, 0.35, origin.z + Math.sin(a) * r));
+  spawnAbilityAOEFX(new THREE.Vector3(origin.x, 0.1, origin.z), 0.95 * (1 + radius * 1.1), color);
+  for (let k = 0; k < 24; k++) {                                // dust and chips off the floor
+    const a = k / 24 * Math.PI * 2 + Math.random() * 0.2, r = radius * (0.2 + Math.random() * 0.3), dust = k % 2 === 0, out = (dust ? 2 : 3.2) * power;
+    PVP_SPECKS.add(dust ? 'puff' : 'chip', { at: { x: origin.x + Math.cos(a) * r, y: 0.12, z: origin.z + Math.sin(a) * r },
+      v: { x: Math.cos(a) * out, y: dust ? 0.5 : 2.5 + Math.random() * 2.5, z: Math.sin(a) * out },
+      ...(dust ? { size: 0.2, color: 0xb9ad98, alpha: 0.4, life: 0.8, grow: 3 } : { size: 0.025 + Math.random() * 0.035, color: 0x8a7861, life: 0.6, fall: 13, spin: 12, hold: 0.6 }) });
   }
   _slamShakeT = 0.6; _slamShakeAmp = 0.045 * power;
   _realismLandKick = Math.max(_realismLandKick, 1.2);
@@ -45622,11 +45354,12 @@ function clearActionWind() {
   actionWind.points.length = 0; actionWind.model = null; actionWind.speed = 0; actionWind.broken = true;
   if (actionWind.canvas) actionWind.canvas.style.display = 'none';
 }
+const lessMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 function updateActionWind(dt) {
   if (!gameStarted || isDead || SOCIAL_VIEW.mode || match?.type === 'wave_dash' || pilotedVehicle?.vv) {
     clearActionWind(); return;
   }
-  const now = performance.now(), reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const now = performance.now(), reduced = lessMotion?.matches;
   const model = activeSlot === 'melee' ? meleeModels[selectedMeleeIdx] : null;
   const swinging = PLAYER_VIEW.mode === 'first' && model?.visible && (meleeDash || batCrowdCharge || meleeSlam || chainMaulSwing
     || (meleeSwingT < 1 && ['revup', 'spin'].includes(meleeAbilityBuff?.type)));
@@ -45649,10 +45382,10 @@ function updateActionWind(dt) {
       } else actionWind.broken = true;
     }
   } else actionWind.broken = true;
-  actionWind.points = actionWind.points.filter(p => now-p.t < 260).slice(-48);
+  while (actionWind.points.length && (now-actionWind.points[0].t >= 260 || actionWind.points.length > 48)) actionWind.points.shift();
   const speed = Math.hypot(playerVelocity.x, playerVelocity.z);
   const target = THREE.MathUtils.clamp((speed-Math.max(9,SPEED*DEFAULT_MOVE_MULT*1.25))/10,0,1);
-  actionWind.speed += (target-actionWind.speed)*Math.min(1,dt*10);
+  actionWind.speed += (target-actionWind.speed)*easeBy(10,dt);
   if (actionWind.points.length < 2 && actionWind.speed < 0.01) {
     if (actionWind.canvas) actionWind.canvas.style.display = 'none';
     return;
@@ -45725,10 +45458,7 @@ function updateActionWind(dt) {
 let meleeDash = null;
 
 function finishMeleeDash() {
-  if (!meleeDash) return;
-  const m = meleeDash.model;
-  m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ';
-  meleeSwingT = 1;
+  if (meleeDash) restMeleeModel(meleeDash.model);
   meleeDash = null;
 }
 
@@ -45750,8 +45480,7 @@ function startMeleeDash(item, ab, weaponId, now, skip, dirOverride) {
 function updateMeleeDash(dt) {
   const s = meleeDash;
   if (!s) return;
-  if (isDead || !gameStarted || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) { finishMeleeDash(); return; }
+  if (meleeMoveOver(s)) { finishMeleeDash(); return; }
   s.elapsed += dt;
   if (s.left > 0 && !s.stopped) {
     const step = Math.min(s.left, s.speed * dt), before = camera.position.clone();
@@ -45762,17 +45491,14 @@ function updateMeleeDash(dt) {
     const charge = s.ab.type === 'melee_charge';
     for (const pid of s.carried) { const cb = resolveBot(pid); if (cb && !cb.dead) { cb.kbVX = s.dir.x * s.speed; cb.kbVZ = s.dir.z * s.speed; } }       // skewered: they are carried along with you
     if (!s.ab.noHit) for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      if (pid === myId || s.hit.has(pid) || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+      if (s.hit.has(pid) || !mayStrike(pid, mesh)) continue;
       const body = mesh.position.clone(); body.y += 0.95;
       const off = body.clone().sub(camera.position);
       if (Math.hypot(off.x, off.z) > (s.ab.reach || 2.1) || Math.abs(off.y) > 1.7) continue;
       s.hit.add(pid);
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) handleDummyHit(dummy, mesh, { damage: s.ab.damage || s.item.damage }, body);
-      else {
-        // The spin-slash has its own number (the axe's own table value is the plain swing's).
-        const spinOpts = (s.ab.type === 'melee_spinslash' || s.ab.override) ? { damageOverride: s.ab.damage } : {};
-        emitHit(pid, `lunge_${myId}_${s.now}_${pid}`, s.weaponId, body, false, spinOpts);
+      // The spin-slash has its own number (the axe's own table value is the plain swing's).
+      const own = s.ab.type === 'melee_spinslash' || s.ab.override ? s.ab.damage : undefined;
+      if (hurtFoe(pid, mesh, `lunge_${myId}_${s.now}_${pid}`, s.weaponId, body, s.ab.damage || s.item.damage, own)) {
         if (s.ab.shove) comboShove(pid, mesh, s.dir.x, s.dir.z, s.ab.shove.force || 0, s.ab.shove.up || 0);
         if (s.ab.carry) s.carried.push(pid);
         if (meleeCombo) meleeCombo.victim = pid;
@@ -45799,7 +45525,7 @@ function poseMeleeDash() {
   const s = meleeDash;
   if (!s) return;
   const run = (s.ab.distance || 6) / s.speed;
-  const ease = (a) => { a = Math.max(0, Math.min(1, a)); return a * a * (3 - 2 * a); };
+  const ease = _easeK;
   const into = ease(s.elapsed / 0.07), out = ease((s.elapsed - run) / 0.2), w = into * (1 - out);
   const shield = !!s.item.shield;
   const m = s.model;
@@ -45850,7 +45576,7 @@ function updateAutoLunge(dt) {
   if (!s) return;
   if (isDead || !gameStarted || SOCIAL_VIEW.mode || s.epoch !== matchEpoch || meleeAbilityBuff?.type !== 'revup' || activeSlot !== 'melee') { autoLunge = null; return; }
   for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (pid === myId || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    if (!mayStrike(pid, mesh)) continue;
     const off = mesh.position.clone().sub(camera.position); off.y = 0;
     const along = off.dot(s.dir), lateral = Math.abs(off.x * s.dir.z - off.z * s.dir.x);
     if (along > 0 && along < 1.15 && lateral < 0.9) { autoLunge = null; return; }
@@ -45872,7 +45598,7 @@ function chainsawSputter(pressed) {
   const now = performance.now();
   if (now - _chainsawDryAt < 2200) return;
   _chainsawDryAt = now;
-  playSoundEvent('dryfire', { volume: 0.8, minGap: 0 });
+  playSoundEvent('dry_fire', { volume: 0.8, minGap: 0 });
   flashAbilityName(pressed ? 'OUT OF FUEL — RESPAWN TO REFILL' : 'OUT OF FUEL');
 }
 
@@ -45885,13 +45611,15 @@ function updateChainsawFuel(dt) {
     chainsawFuel = Math.max(0, chainsawFuel - (it.ability?.fuelDrain || 12) * dt);
     if (chainsawFuel <= 0) {
       meleeAbilityBuff = null;                                    // it coughs, and it is just a lump of iron now
-      playSoundEvent('dryfire', { volume: 0.9, minGap: 0 });
+      playSoundEvent('dry_fire', { volume: 0.9, minGap: 0 });
       showAnnouncement('OUT OF FUEL', 'The saw is dead until you respawn', '#ff9a2a', 1600);
       updateAbilityHUD();
     }
   }
+  if (!saw && !_fuelHud.shown) return;
   let row = document.getElementById('fuel-row');
-  if (!saw) { if (row && row.style.display !== 'none') row.style.display = 'none'; return; }
+  _fuelHud.shown = saw;
+  if (!saw) { if (row) row.style.display = 'none'; return; }
   const hud = document.getElementById('ability-hud');
   if (!row) {
     if (!hud) return;
@@ -45918,20 +45646,7 @@ function playAbilitySwing(item) {
   if (activeSlot !== 'melee' || selectedMeleeIdx === null || batCrowdCharge || meleeSlam || meleeDash) return;
   const model = meleeModels[selectedMeleeIdx];
   if (!model || !model.visible) return;
-  meleeSwingType = MELEE_SWING_TYPES[selectedMeleeIdx] || 'slash';
-  const prof = MELEE_SWING[_meleeSwingId(selectedMeleeIdx)];
-  const cd = item.cooldown;
-  meleeSwingDur = prof ? Math.min(prof.ms, cd * 0.95) : Math.min(cd * 0.7, 460);
-  meleeSwingT = 0;
-  if (meleeSwingType === 'punch') model._punchLeft = !model._punchLeft;
-  else if (prof && prof.alt) model._swingSide = (model._swingSide || 1) * -1;
-  else if (meleeSwingType === 'slash') model._slashSide = (model._slashSide || 1) * -1;
-  if (prof && prof.park) {
-    const sd = model._swingSide || 1, m = model;
-    model._swingKeys = [_MS(.001, [(m.position.x - MELEE_REST_POS.x) * sd, m.position.y - MELEE_REST_POS.y, m.position.z - MELEE_REST_POS.z],
-                                  [m.rotation.x, m.rotation.y * sd, m.rotation.z * sd]), ...prof.keys];
-    model._park = null;
-  }
+  beginSwingAnim(model, MELEE_SWING[_meleeSwingId(selectedMeleeIdx)], item.cooldown, 0.7, 460);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -45946,7 +45661,7 @@ let meleeCombo = null;      // { itemId, step, lockUntil, windowUntil, final, qu
 function comboAnim(kind, ms) { if (meleeCombo) meleeCombo.anim = { kind, t: 0, ms: Math.max(0.1, ms / 1000) }; }
 function comboRestModel() {
   const m = (selectedMeleeIdx !== null && selectedMeleeIdx >= 0) ? meleeModels[selectedMeleeIdx] : null;
-  if (m && !meleeSlam && !meleeDash) { m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.rotation.order = 'XYZ'; meleeSwingT = 1; }
+  if (m && !meleeSlam && !meleeDash) restMeleeModel(m);
 }
 // Everything within reach takes a hit and is shoved: o = { id, radius, damage, knock, launch, arc (cos of the half-cone; leave out for all round), color }
 // 💢 How hard a blow FEELS. A step may carry: power (1 = the old feel; the big finishers are ~2), whip (the view turns along the swing, radians, signed),
@@ -46008,20 +45723,10 @@ function comboFlair(st) {                                       // the parts of 
 }
 function comboAoe(item, now, o) {
   const origin = camera.position.clone(), fwd = _meleeForwardXZ(), r = o.radius || 3, pw = o.power || 1;
-  let landed = 0; const hits = [];
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (pid === myId || !mesh.visible || players[pid]?.dead) continue;
-    const dx = mesh.position.x - origin.x, dz = mesh.position.z - origin.z, d = Math.hypot(dx, dz);
-    if (d > r) continue;
-    if (o.arc != null && d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < o.arc) continue;
-    const dy = mesh.position.y + 1.0 - origin.y;
-    if (dy < -3.4 || dy > 2.4) continue;
-    const p = players[pid], dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-    if (!dummy && p && p.team && players[myId]?.team && p.team === players[myId].team) continue;
-    if (!dummy && friendlyFireBlocked(pid, myId)) continue;
-    const hp = mesh.position.clone().setY(1.2);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: o.damage }, hp);
-    else emitHit(pid, `combo_${o.id}_${myId}_${now}_${pid}`, o.id, hp, false, { damageOverride: o.damage });
+  const foes = foesInReach(r, { fwd, arc: o.arc ?? null, high: 1.2 }), landed = foes.length;
+  for (const foe of foes) {
+    const { pid, mesh, dx, dz } = foe;
+    strikeFoe(foe, `combo_${o.id}_${myId}_${now}`, o.id, o.damage, o.damage);
     if (o.shove) {
       const S = o.shove, mode = S.mode || 'radial', og = meleeCombo && meleeCombo.origin;
       let ux = dx, uz = dz;
@@ -46030,12 +45735,9 @@ function comboAoe(item, now, o) {
       else if (mode === 'origin' && og) { ux = og.x - mesh.position.x; uz = og.z - mesh.position.z; }
       comboShove(pid, mesh, ux, uz, S.force || 0, S.up || 0);
     } else _nudgeBotFromPoint(pid, mesh, origin, o.knock || 0, o.launch || 0);
-    spawnHitParticle(hp);
-    if (pw > 1) comboHitSparks(hp, o.color, pw, fwd);
-    hits.push([pid, d]);
-    landed++;
+    if (pw > 1) comboHitSparks(foe.at, o.color, pw, fwd);
   }
-  if (meleeCombo && hits.length) meleeCombo.victim = hits.sort((a, b) => a[1] - b[1])[0][0];     // the next press goes after the nearest one
+  if (meleeCombo && landed) meleeCombo.victim = foes[0].pid;     // the next press goes after the nearest one
   if(landed&&activeSlot==='melee')meleeModels[selectedMeleeIdx]?._onFoundryImpact?.(origin.clone().addScaledVector(fwd,.8));
   spawnAbilityAOEFX(origin.clone().setY(Math.max(0.15, origin.y - 1.5)), Math.min(r, 4.6), o.color || 0xffcc66);
   flashScreen(landed ? 'rgba(255,220,150,' + Math.min(0.5, 0.26 * pw).toFixed(2) + ')' : 'rgba(255,230,190,0.10)', landed ? 220 + 60 * (pw - 1) : 120);
@@ -46240,6 +45942,10 @@ function updateMeleeCombo(dt) {
 // The viewmodel sits ~0.2 m from the eye, so offsets stay small and the weapon is TURNED instead: +rx lifts the tip, -rx drives it
 // forward into the view, ry swings the tip across the screen (about ±0.9 is edge to edge). Eased between frames.
 const COMBO_POSES = {
+  raise:   [[0, 0,0,0, 0,0,0], [0.45, 0,0.16,-0.10, 1.3,0,0], [0.55, 0,0.16,-0.10, 1.3,0,0], [1, 0,0,0, 0,0,0]],
+  upper:   [[0, 0,0,0, 0,0,0], [0.3, 0,-0.22,-0.38, -0.95,0,0], [0.55, 0,0.16,-0.10, 1.35,0,0], [1, 0,0,0, 0,0,0]],
+  chop:    [[0, 0,0,0, 0,0,0], [0.4, 0,0.16,-0.10, 1.38,0,0], [0.55, 0,-0.22,-0.38, -0.95,0,0], [0.8, 0,-0.22,-0.38, -0.95,0,0], [1, 0,0,0, 0,0,0]],
+  cross:   [[0, 0,0,0, 0,0,0], [0.35, 0,0.03,-0.36, -0.2,0,0], [1, 0,0,0, 0,0,0]],
   sweep:   [[0, 0,0,0, 0,0,0], [0.2, 0.10,0.10,0, 0.8,-0.9,0], [0.38, 0,0.12,0, 0.75,0,0], [0.55, -0.10,0.10,-0.06, 0.55,0.95,0], [0.75, -0.10,0.10,-0.06, 0.55,0.95,0], [1, 0,0,0, 0,0,0]],
   sweepL:  [[0, 0,0,0, 0,0,0], [0.2, -0.10,0.10,0, 0.8,0.9,0], [0.38, 0,0.12,0, 0.75,0,0], [0.55, 0.10,0.10,-0.06, 0.55,-0.95,0], [0.75, 0.10,0.10,-0.06, 0.55,-0.95,0], [1, 0,0,0, 0,0,0]],
   homerun: [[0, 0,0,0, 0,0,0], [0.35, 0.12,0.10,0, 0.9,-0.9,0], [0.46, 0.12,0.10,0, 0.9,-0.9,0], [0.53, 0,0.12,0, 0.85,0,0], [0.62, -0.14,0.20,-0.10, 1.0,1.1,0.3], [0.80, -0.14,0.20,-0.10, 1.0,1.1,0.3], [1, 0,0,0, 0,0,0]],
@@ -46266,147 +45972,51 @@ function poseMeleeComboAnim() {
   const C = meleeCombo, a = C && C.anim;
   const m = (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) ? meleeModels[selectedMeleeIdx] : null;
   if (!a || !m) return;
-  const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const p = Math.min(1, a.t / a.ms), R = MELEE_REST_POS;
-  const seg = (lo, hi) => ease((p - lo) / (hi - lo)), lerp = (u, v, t) => u + (v - u) * t;
   let px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0;
   m.rotation.order = 'YXZ';
-  if (a.kind === 'raise') { const k = p < 0.45 ? ease(p / 0.45) : 1 - ease((p - 0.55) / 0.45); py = 0.16 * k; pz = -0.10 * k; rx = 1.3 * k; }
-  else if (a.kind === 'spin') {                // the weapon circles you once, blade out, like the axe's whirlwind
-    const w = Math.sqrt(Math.sin(p * Math.PI)), th = 1.05 - ease(p) * Math.PI * 2, r = 0.42, cy = -0.17, cz = -0.12;
+  if (a.kind === 'spin') {                     // the weapon circles you once, blade out, like the axe's whirlwind
+    const w = Math.sqrt(Math.sin(p * Math.PI)), th = 1.05 - _easeK(p) * Math.PI * 2, r = 0.42, cy = -0.17, cz = -0.12;
     px = (r * Math.sin(th) - R.x) * w; py = (cy - R.y) * w; pz = (cz - r * Math.cos(th) - R.z) * w;
     ry = -th * w; rx = 0.15 * w; rz = 1.15 * w;
-  }
-  else if (a.kind === 'upper') {
-    if (p < 0.3) { const k = ease(p / 0.3); py = -0.22 * k; pz = -0.38 * k; rx = -0.95 * k; }
-    else if (p < 0.55) { const k = ease((p - 0.3) / 0.25); py = -0.22 + 0.38 * k; pz = -0.38 + 0.28 * k; rx = -0.95 + 2.3 * k; }
-    else { const k = 1 - ease((p - 0.55) / 0.45); py = 0.16 * k; pz = -0.10 * k; rx = 1.35 * k; }
-  }
-  else if (a.kind === 'chop') {
-    if (p < 0.4) { const k = ease(p / 0.4); py = 0.16 * k; pz = -0.10 * k; rx = 1.38 * k; }
-    else if (p < 0.55) { const k = ease((p - 0.4) / 0.15); py = 0.16 - 0.38 * k; pz = -0.10 - 0.28 * k; rx = 1.38 - 2.33 * k; }
-    else if (p < 0.8) { py = -0.22; pz = -0.38; rx = -0.95; }
-    else { const k = 1 - ease((p - 0.8) / 0.2); py = -0.22 * k; pz = -0.38 * k; rx = -0.95 * k; }
-  }
-  else if (COMBO_POSES[a.kind]) { [px, py, pz, rx, ry, rz] = _comboPoseAt(COMBO_POSES[a.kind], p); }
-  else if (a.kind === 'cross') { const k = p < 0.35 ? ease(p / 0.35) : 1 - ease((p - 0.35) / 0.65); pz = -0.36 * k; py = 0.03 * k; rx = -0.2 * k; }
+  } else if (COMBO_POSES[a.kind]) [px, py, pz, rx, ry, rz] = _comboPoseAt(COMBO_POSES[a.kind], p);
   m.position.set(R.x + px, R.y + py, R.z + pz); m.rotation.set(rx, ry, rz);
 }
 
-function activateMeleeAbility() {
-  const item = equippedMeleeItem();
-  if (!item?.ability) return;
-  if (countdownActive) return;
-  const ab = item.ability;
-  const now = Date.now();
-  if (spearSpent(item)) { flashAbilityName('NO SPEARS LEFT'); return; }
-  if (ab.combo) { activateMeleeCombo(item, ab, now); return; }   // a chain of presses, not one move
-  if (now - (abilityCDs[item.id] || 0) < abilityCooldownFor(item, ab)) return; // on cooldown
-  abilityCDs[item.id] = now;
-
-  // One sequence at a time: a leap in progress, a dash in progress, the bat's charge.
-  if (batCrowdCharge || meleeSlam || meleeDash) { abilityCDs[item.id] = 0; return; }
-  if (ab.type === 'bat_crowd_clear') {
-    startBatCrowdClear(item, ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_heavy') {
+// 🗡️ What each kind of melee ability does. A move that finds nothing to do returns false and costs nothing; true means it has said
+// its own piece; a string is shown in place of the ability's name; nothing at all shows the name.
+const MELEE_ABILITIES = {
+  bat_crowd_clear: startBatCrowdClear,
+  melee_heavy(item) {
     playAbilitySwing(item);
     meleeAbilityBuff = { type: 'heavy', usesLeft: 1 };
-    flashAbilityName(ab.name);
     playSoundEvent('heavy_buff', { volume: 0.9 });
-  }
-  else if (ab.type === 'melee_lunge' || ab.type === 'melee_charge') {
-    const weaponId = ab.type === 'melee_charge' ? 'shield_charge' : item.id;
-    if (!startMeleeDash(item, ab, weaponId, now)) abilityCDs[item.id] = 0;
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_wall') {
-    // 🧱 Trowel: no room for a wall means nothing spent.
-    if (!window.PVP_TROWEL?.build()) abilityCDs[item.id] = 0;
-    else { playAbilitySwing(item); flashAbilityName(ab.name); }
-  }
-  else if (ab.type === 'melee_meteor') {
-    // 🌠 Meteor Hammer: nothing to hook means nothing spent.
-    if (!doMeteorHammer(item, ab, now)) abilityCDs[item.id] = 0;
-    else { playAbilitySwing(item); flashAbilityName(ab.name); }
-  }
-  else if (ab.type === 'melee_spinslash') {
-    // 🌀 Battle Axe: the whole axe goes round once while you rush forward. It is a dash that hits in a full circle.
-    if (!startMeleeDash(item, ab, item.id, now)) abilityCDs[item.id] = 0;
-    else playSoundEvent('melee_heavy', { volume: 0.9, pitch: 1.35, minGap: 0 });
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_pickle') {
-    // Throw 3 pickles
-    const origin = new THREE.Vector3();
-    camera.getWorldPosition(origin);
-    origin.add(new THREE.Vector3(0.10, -0.10, -0.35).applyQuaternion(camera.quaternion));
-    const spreads = [-0.06, 0, 0.06];
-    spreads.forEach((offset, i) => {
-      const dir = new THREE.Vector3(offset, 0.04, -1).applyQuaternion(camera.quaternion).normalize();
-      const pid = `pickle_${myId}_${now}_${i}`;
-      socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'pickle' });
-      spawnLocalBullet(origin.clone(), dir, pid, true, 55, 0x88cc44, 0.10, 'pickle');
-    });
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_mobility') {
-    playAbilitySwing(item);                       // Reap Dash slashes through the space, Slip Step throws a punch
+  },
+  melee_lunge: (item, ab, now) => startMeleeDash(item, ab, item.id, now) && undefined,
+  melee_charge: (item, ab, now) => startMeleeDash(item, ab, 'shield_charge', now) && undefined,
+  // 🌀 Battle Axe: the whole axe goes round once while you rush forward. It is a dash that hits in a full circle.
+  melee_spinslash(item, ab, now) {
+    if (!startMeleeDash(item, ab, item.id, now)) return false;
+    playSoundEvent('melee_heavy', { volume: 0.9, pitch: 1.35, minGap: 0 });
+  },
+  melee_wall(item) {                                       // 🧱 Trowel: no room for a wall means nothing spent
+    if (!window.PVP_TROWEL?.build()) return false;
+    playAbilitySwing(item);
+  },
+  melee_meteor(item, ab, now) {                            // 🌠 Meteor Hammer: nothing to hook means nothing spent
+    if (!doMeteorHammer(item, ab, now)) return false;
+    playAbilitySwing(item);
+  },
+  melee_mobility(item, ab) {
+    playAbilitySwing(item);                                // Reap Dash slashes through the space, Slip Step throws a punch
     _fovPunch = Math.max(_fovPunch, 4);
     doMeleeMovementAbility(item, ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_uppercut') {
-    playAbilitySwing(item);
-    doUppercutAbility(item, ab, now);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_pulse') {
-    playAbilitySwing(item);
-    doMeleePulseAbility(item, ab, now);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_slam') {
-    startMeleeSlam(item, ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_throw') {
-    // The Spear is five throws a life, and each one stays where it lands. The Hatchet and the Tomahawk keep what they had: one
-    // throw, then gone until the cooldown ends.
-    const isSpear = (item.baseId || item.id) === 'spear';
-    if (isSpear ? spearsLeft <= 0 : !!axeThrown) {
-      if (isSpear) { abilityCDs[item.id] = 0; flashAbilityName('NO SPEARS LEFT'); }
-      return;
-    }
-    playSoundEvent('grenade_throw', { volume: 0.9 });
-    const origin = new THREE.Vector3();
-    camera.getWorldPosition(origin);
-    origin.add(new THREE.Vector3(0.10, -0.10, -0.35).applyQuaternion(camera.quaternion));
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-    const sid = `spear_${myId}_${now}`;
-    socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'spear_throw', spear: isSpear });
-    spawnLocalBullet(origin, dir, sid, true, 110, 0xccaa66, 0.09, 'spear_throw', isSpear ? { plantsSpear: true, trident: equippedMeleeModelSkins.spear === 'spear_trident' } : {});
-    // The throw: the arm draws back and drives forward, the weapon stays in hand through the release, then goes.
-    startUseAnim('melee', item, 'throw');
-    const thrownModel = meleeModels[selectedMeleeIdx], ep = matchEpoch;
-    setTimeout(() => { if (thrownModel && ep === matchEpoch) thrownModel.visible = false; }, 240);
-    if (!isSpear) {
-      axeThrown = { idx: selectedMeleeIdx, key: item.id, cd: ab.cd };
-      flashAbilityName(ab.name);
-    } else {
-      // With spears left, the next one is in hand a beat later; after the fifth the spear is gone, and you are handed your gun.
-      spearsLeft--;
-      if (spearsLeft <= 0) spearThrown = true;
-      if (spearsLeft > 0) setTimeout(() => { if (thrownModel && ep === matchEpoch && !spearThrown && activeSlot === 'melee' && meleeModels[selectedMeleeIdx] === thrownModel) thrownModel.visible = true; }, 560);
-      else setTimeout(() => {
-        if (ep !== matchEpoch || isDead || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== thrownModel) return;
-        activeSlot = 'primary'; equipActiveSlot();
-      }, 520);
-      flashAbilityName(spearsLeft > 0 ? `${ab.name} · ${spearsLeft} left` : `${ab.name} · that was the last`);
-    }
-  }
-  else if (ab.type === 'melee_deflect') {
+  },
+  melee_uppercut(item, ab, now) { playAbilitySwing(item); doUppercutAbility(item, ab, now); },
+  melee_pulse(item, ab, now) { playAbilitySwing(item); doMeleePulseAbility(item, ab, now); },
+  melee_slam(item, ab) { startMeleeSlam(item, ab); },
+  melee_throw: throwMeleeWeapon,
+  melee_deflect(item, ab, now) {
     meleeAbilityBuff = { type: 'deflect', endTime: now + (ab.duration || 2000), extendPer: ab.extendPerHit || 0, extendLeft: ab.maxExtend || 0 };
     broadcastHeldWeapon();
     socket.emit('deflectGuard', { weapon: item.id });
@@ -46414,122 +46024,169 @@ function activateMeleeAbility() {
     meleeDeflectKick = null;
     meleeDeflectPulseAt = performance.now() - 220;
     meleeSwingT = 1;
-    if (activeSlot === 'melee' && meleeModels[selectedMeleeIdx]) {
-      const model=meleeModels[selectedMeleeIdx];
-      applyMeleeDeflectPose(model);
-      model._fangDeflect?.(false);
-    }
-    flashAbilityName(ab.name);
+    const model = meleeModels[selectedMeleeIdx];
+    if (model) { applyMeleeDeflectPose(model); model._fangDeflect?.(false); }
     flashScreen('rgba(200,220,255,0.18)', 300);
-    // Katana / Tennis-Racket: bright metallic "shiing"; Riot-shield: heavier parry
-    playSoundEvent(item.id === 'riot_shield' ? 'parry_deflect' : 'katana_deflect', { volume: 1.0 });
-  }
-  else if (ab.type === 'melee_eat') {
-    socket.emit('healSelf', { amount: ab.heal || 40 });
-    const me = players[myId];
-    if (me) { me.hp = Math.min(Math.max(300, adminHpSetting()), (me.hp || 0) + (ab.heal || 40)); updateHealthHUD(me.hp); }
-    spawnHitParticle(camera.position.clone().setY(1.3));
-    startUseAnim('melee', item, 'eat');             // lifted to the mouth, bitten down
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_instakill') {
-    if ((item.baseId || item.id) === 'knife') {
-      cancelInspect();
-      tryMelee();
-    } else {
-      meleeAbilityBuff = { type: 'instakill', usesLeft: 1 };
-      startUseAnim('melee', item, 'stab');
-    }
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'melee_revup') {
-    const isSaw = (item.baseId || item.id) === 'chainsaw';
-    if (ab.hold) {
-      // 🪚 Hold E: the saw revs for exactly as long as the key is down (releaseHeldAbility, and the per-frame check beside the buff updates),
-      // swinging by itself at the item's autoMs and burning fuel the whole time (updateChainsawFuel). No fuel, no rev: the pull-cord and nothing else.
-      if (chainsawFuel <= 0) { chainsawSputter(true); return; }
-      if (!meleeAbilityBuff?.hold) {
-        meleeAbilityBuff = { type: 'revup', hold: true };
-        playSoundEvent('chainsaw_rev', { volume: 1.1, minGap: 0 });
-        updateAbilityHUD();
-      }
-      return;
-    }
-    if (isSaw) {
-      // No fuel, no rev: the pull-cord and nothing else. (The cooldown is not spent on a saw that would not start.)
-      if (chainsawFuel < (ab.fuelCost || 12)) { chainsawSputter(true); abilityCDs[item.id] = 0; return; }
-      chainsawFuel = Math.max(0, chainsawFuel - (ab.fuelCost || 12));
-      // The rev is a charge: the saw drags you five metres forward and cuts whatever it goes through.
-      startMeleeDash(item, { type: 'melee_lunge', distance: ab.dash || 5, dashTime: 0.22, quiet: true }, item.id, now);
-    }
-    meleeAbilityBuff = { type: 'revup', endTime: now + (ab.duration || 2000) };
-    flashAbilityName(ab.name);
-    flashScreen('rgba(255,150,0,0.18)', 300);
-    // Item-specific cue: vampire-blade is wet, garrote silent, others are spin-revup
-    playSoundEvent(
-      item.id === 'vampire_blade' ? 'vampire_slash'
-      : item.id === 'garrote'     ? 'silent_kill'
-      : 'spin_revup',
-      { volume: 0.9 }
-    );
-  }
-  else if (ab.type === 'melee_parry') {
+    playSoundEvent(item.id === 'riot_shield' ? 'parry_deflect' : 'katana_deflect', { volume: 1.0 });   // a bright "shiing", or a heavy parry
+  },
+  melee_eat(item, ab) {
+    healMe(ab.heal || 40);
+    spawnHitParticle(underfoot(1.3));
+    startUseAnim('melee', item, 'eat');                    // lifted to the mouth, bitten down
+  },
+  melee_instakill(item) {
+    if ((item.baseId || item.id) === 'knife') { cancelInspect(); tryMelee(); return; }
+    meleeAbilityBuff = { type: 'instakill', usesLeft: 1 };
+    startUseAnim('melee', item, 'stab');
+  },
+  melee_revup: revUp,
+  melee_parry(item, ab, now) {
     meleeAbilityBuff = { type: 'parry', endTime: now + (ab.duration || 1500) };
-    flashAbilityName(ab.name);
     flashScreen('rgba(0,200,255,0.20)', 300);
-  }
-  else if (ab.type === 'melee_spin') {
+  },
+  melee_spin(item, ab, now) {
     meleeAbilityBuff = { type: 'spin', endTime: now + (ab.duration || 3000), lastSpinHits: {} };
-    flashAbilityName(ab.name);
     flashScreen('rgba(255,255,0,0.15)', 300);
-  }
-  else if (ab.type === 'melee_pull') {
+  },
+  // Walking Cane "Yank": the nearest enemy in front is pulled to almost touching, and then the cane lands.
+  melee_pull(item, ab, now) {
     playAbilitySwing(item);
     playSoundEvent('pull_yank', { volume: 1.0 });
-    // Walking Cane "Yank" — pull the closest enemy in melee range toward us.
-    const pullDist = ab.distance || 4;
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-    fwd.y = 0; fwd.normalize();
-    let bestPid = null, bestDist = Infinity;
-    for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      const toT = mesh.position.clone().sub(camera.position); toT.y = 0;
-      const d = toT.length();
-      if (d > item.range * 2.5 || d < 0.05) continue;
-      if (fwd.dot(toT.clone().normalize()) < 0.5) continue;
-      if (d < bestDist) { bestDist = d; bestPid = pid; }
-    }
-    if (bestPid) {
-      const bot = resolveBot(bestPid);
-      if (bot) {
-        // Move the bot toward the player by pullDist (clamped to "almost touching")
-        const dx = camera.position.x - bot.x;
-        const dz = camera.position.z - bot.z;
-        const d  = Math.hypot(dx, dz) || 1;
-        const step = Math.min(pullDist, d - 0.6);
-        bot.x += (dx / d) * step;
-        bot.z += (dz / d) * step;
-        const mesh = remoteMeshes[bestPid];
-        if (mesh) mesh.position.set(bot.x, mesh.position.y, bot.z);
-        // Yank them in, then the cane actually lands — it wasn't dealing any
-        // damage at all before, just repositioning the target.
-        if (ab.damage) {
-          const hitPos = (mesh || { position: camera.position }).position.clone().setY(1.0);
-          const dummy = TRAINING_DUMMIES.find(d => d.id === bestPid);
-          if (dummy) handleDummyHit(dummy, mesh, { damage: ab.damage }, hitPos);
-          else emitHit(bestPid, `pull_${myId}_${now}`, item.id, hitPos);
-        }
-        spawnHitParticle(camera.position.clone().setY(1.0));
-      } else {
-        // Remote player — tell server to teleport them via emitHit hack (skip; no-op)
-      }
-    }
     flashScreen('rgba(220,200,140,0.18)', 250);
-    flashAbilityName(ab.name);
-  }
-
+    const foe = foesInReach(item.range * 2.5, { fwd: _meleeForwardXZ(), arc: 0.5 }).find(f => resolveBot(f.pid));
+    if (!foe) return;                                      // (only the server moves another person)
+    const bot = resolveBot(foe.pid), d = Math.hypot(foe.dx, foe.dz) || 1, step = Math.max(0, Math.min(ab.distance || 4, d - 0.6));
+    bot.x -= foe.dx / d * step;
+    bot.z -= foe.dz / d * step;
+    foe.mesh.position.set(bot.x, foe.mesh.position.y, bot.z);
+    foe.at.set(bot.x, foe.at.y, bot.z);
+    if (ab.damage) strikeFoe(foe, `pull_${myId}_${now}`, item.id, ab.damage);
+  },
+};
+function activateMeleeAbility() {
+  const item = equippedMeleeItem(), ab = item?.ability;
+  if (!ab || countdownActive) return;
+  const now = Date.now();
+  if (spearSpent(item)) { flashAbilityName('NO SPEARS LEFT'); return; }
+  if (ab.combo) { activateMeleeCombo(item, ab, now); return; }   // a chain of presses, not one move
+  if (now - (abilityCDs[item.id] || 0) < abilityCooldownFor(item, ab)) return;
+  if (batCrowdCharge || meleeSlam || meleeDash) return;          // one sequence at a time
+  abilityCDs[item.id] = now;
+  const said = MELEE_ABILITIES[ab.type]?.(item, ab, now);
+  if (said === false) abilityCDs[item.id] = 0;
+  else if (said !== true) flashAbilityName(said || ab.name);
   updateAbilityHUD();
 }
+// Health back from something you did yourself: the server is told, and the bar moves at once.
+function healMe(amount) {
+  socket.emit('healSelf', { amount });
+  const me = players[myId];
+  if (me) { me.hp = Math.min(matchMaxHp(), (me.hp || 0) + amount); updateHealthHUD(me.hp); }
+}
+// The Spear is five throws a life, and each one stays where it lands. The Hatchet and the Tomahawk keep what they had: one
+// throw, then gone until the cooldown ends.
+function throwMeleeWeapon(item, ab, now) {
+  const isSpear = (item.baseId || item.id) === 'spear';
+  if (isSpear && spearsLeft <= 0) { flashAbilityName('NO SPEARS LEFT'); return false; }
+  if (!isSpear && axeThrown) return true;
+  playSoundEvent('grenade_throw', { volume: 0.9 });
+  const origin = camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.10, -0.10, -0.35).applyQuaternion(camera.quaternion));
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'spear_throw', spear: isSpear });
+  spawnLocalBullet(origin, dir, `spear_${myId}_${now}`, true, 110, 0xccaa66, 0.09, 'spear_throw', isSpear ? { plantsSpear: true, trident: equippedMeleeModelSkins.spear === 'spear_trident' } : {});
+  // The arm draws back and drives forward; the weapon stays in hand through the release, then goes.
+  startUseAnim('melee', item, 'throw');
+  const thrown = meleeModels[selectedMeleeIdx], ep = matchEpoch;
+  const later = (ms, fn) => setTimeout(() => { if (thrown && ep === matchEpoch) fn(activeSlot === 'melee' && meleeModels[selectedMeleeIdx] === thrown); }, ms);
+  later(240, () => { thrown.visible = false; });
+  if (!isSpear) { axeThrown = { idx: selectedMeleeIdx, key: item.id, cd: ab.cd }; return; }
+  // With spears left, the next one is in hand a beat later; after the fifth the spear is gone, and you are handed your gun.
+  spearsLeft--;
+  if (spearsLeft > 0) {
+    later(560, held => { if (held && !spearThrown) thrown.visible = true; });
+    return `${ab.name} · ${spearsLeft} left`;
+  }
+  spearThrown = true;
+  later(520, held => { if (held && !isDead) { activeSlot = 'primary'; equipActiveSlot(); } });
+  return `${ab.name} · that was the last`;
+}
+const REV_SOUND = { vampire_blade: 'vampire_slash', garrote: 'silent_kill' };
+function revUp(item, ab, now) {
+  if (ab.hold) {
+    // 🪚 Hold E: the saw revs for exactly as long as the key is down (releaseHeldAbility, and the per-frame check beside the buff updates),
+    // swinging by itself at the item's autoMs and burning fuel the whole time (updateChainsawFuel). No fuel, no rev: the pull-cord and nothing else.
+    if (chainsawFuel <= 0) chainsawSputter(true);
+    else if (!meleeAbilityBuff?.hold) {
+      meleeAbilityBuff = { type: 'revup', hold: true };
+      playSoundEvent('chainsaw_rev', { volume: 1.1, minGap: 0 });
+    }
+    return true;
+  }
+  meleeAbilityBuff = { type: 'revup', endTime: now + (ab.duration || 2000) };
+  flashScreen('rgba(255,150,0,0.18)', 300);
+  playSoundEvent(REV_SOUND[item.id] || 'spin_revup', { volume: 0.9 });
+}
 
+// 🔫 ...and each kind of gun ability. true: it has said its own piece (or could not be done), so its name is not shown.
+const fanFire = all => (w, ab) => {
+  const count = all ? weaponAmmo[currentWeaponIdx].ammo : ab.count;
+  if (count > 0) pendingFanFire = { count, total: count, delay: ab.delay || (all ? 80 : 60), timer: 0, w, spread: ab.fanSpread || 0 };
+};
+const GUN_ABILITIES = {
+  buff(w, ab) {
+    abilityBuff = {
+      weaponId: w.id,
+      endTime:  Date.now() + (ab.duration || 3000),
+      spreadMult: ab.spreadMult ?? 1,
+      dmgMult:    ab.dmgMult    ?? 1,
+      rateMult:   ab.rateMult   ?? 1,
+      speedMult:  ab.speedMult  ?? 1,
+      spinBoost:  ab.spinBoost  || false,
+      ...(ab.shotsFromMag ? { shotsLeft: weaponAmmo[currentWeaponIdx].ammo } : {}),
+      ...(ab.weaponAbId ? { weaponAbId: ab.weaponAbId } : {}),
+      ...(ab.bulletColor != null ? { bulletColor: ab.bulletColor } : {}),
+      ...(ab.vision ? { vision: true } : {}),
+    };
+    if (ab.vision) { flashScreen('rgba(196,123,255,0.16)', 320); playSoundEvent('blink', { volume: 0.55 }); }
+    if (ab.spinBoost && weaponModels[currentWeaponIdx]?._barrelCluster) weaponModels[currentWeaponIdx]._spinRate = 22;
+  },
+  powershot(w, ab) {
+    abilityBuff = {
+      weaponId:     w.id,
+      endTime:      Date.now() + 8000,
+      shotsLeft:    1,
+      pellets:      ab.pellets      ?? w.pellets,
+      spreadMult:   ab.spreadMult   ?? 1,
+      dmgMult:      ab.dmgMult      ?? 1,
+      speedMult:    ab.speedMult    ?? 1,
+      weaponAbId:   ab.weaponAbId   || null,
+      explodeOnHit: ab.explodeOnHit || false,
+    };
+  },
+  fanfire: fanFire(false),
+  fanfire_all: fanFire(true),                    // everything left in the gun, as fast as the hammer goes
+  rewind: (w, ab) => !doRewind(w, ab),
+  bulletwave(w) { doBulletWave(w); },
+  throwbomb(w, ab) { doThrowBomb(w, ab); },
+  multishot(w, ab) { doMultishot(w, ab); },
+  aoe(w, ab) {
+    doAbilityAOE(ab);
+    if (ab.reveal) { revealActive = true; revealEndTime = Date.now() + (ab.revealDur || 3000); }
+  },
+  cyro_laser(w, ab) { doCyroclasmLaser(w, ab); },
+  ball_lightning(w, ab) { doBallLightning(w, ab); },
+  hellfire_core() { fireHellfireCore(); return true; },
+  rift_zone() { throwRiftCore(); },
+  javelin_launch(w) { tryLaunchJavelin(w); return true; },
+  flame_airblast(w, ab) { flameAirBlast(ab); },
+  blade_charge(w, ab) { doBladeCharge(ab); },
+  switchblade_reset() {                          // Switchblade Gun: back to its charged form
+    switchbladeCharged = true;
+    switchbladeMode = 'pistol';
+    showAnnouncement('RECOMBINED', 'Next shot: 100 dmg', '#cc66ff', 1200);
+    updateSwitchbladeHUD();
+  },
+};
 function activateAbility() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_RAGDOLL?.controlling) return;
@@ -46560,112 +46217,9 @@ function activateAbility() {
   // hand -- the same spin the legend skins use -- and the dash kicks the view. The ones that shoot already kick.
   { const fm = weaponModels[currentWeaponIdx];
     if (fm && !isADS && !reloading && (ab.type === 'buff' || ab.type === 'powershot')) fm._spinFx = { t0: performance.now(), dur: 400 };
-    if (ab.type === 'dash') { _fovPunch = Math.max(_fovPunch, 5); _gunKick.rz += 0.18; _gunKick.x -= 0.03; } }
-
-  if (ab.type === 'buff') {
-    const pool = weaponAmmo[currentWeaponIdx];
-    abilityBuff = {
-      weaponId: w.id,
-      endTime:  Date.now() + (ab.duration || 3000),
-      spreadMult: ab.spreadMult ?? 1,
-      dmgMult:    ab.dmgMult    ?? 1,
-      rateMult:   ab.rateMult   ?? 1,
-      speedMult:  ab.speedMult  ?? 1,
-      spinBoost:  ab.spinBoost  || false,
-      ...(ab.shotsFromMag ? { shotsLeft: pool.ammo } : {}),
-      ...(ab.weaponAbId ? { weaponAbId: ab.weaponAbId } : {}),
-      ...(ab.bulletColor != null ? { bulletColor: ab.bulletColor } : {}),
-      ...(ab.vision ? { vision: true } : {}),
-    };
-    if (ab.vision) { flashScreen('rgba(196,123,255,0.16)', 320); playSoundEvent('blink', { volume: 0.55 }); }
-    if (ab.spinBoost && weaponModels[currentWeaponIdx]?._barrelCluster)
-      weaponModels[currentWeaponIdx]._spinRate = 22;
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'powershot') {
-    abilityBuff = {
-      weaponId:     w.id,
-      endTime:      Date.now() + 8000,
-      shotsLeft:    1,
-      pellets:      ab.pellets      ?? w.pellets,
-      spreadMult:   ab.spreadMult   ?? 1,
-      dmgMult:      ab.dmgMult      ?? 1,
-      speedMult:    ab.speedMult    ?? 1,
-      weaponAbId:   ab.weaponAbId   || null,
-      explodeOnHit: ab.explodeOnHit || false,
-    };
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'rewind') {
-    if (doRewind(w, ab)) flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'fanfire') {
-    pendingFanFire = { count: ab.count, total: ab.count, delay: ab.delay || 60, timer: 0, w, spread: ab.fanSpread || 0 };
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'fanfire_all') {
-    // Fire all remaining shots rapidly (SG100 Fan Hammer)
-    const pool = weaponAmmo[currentWeaponIdx];
-    if (pool.ammo > 0)
-      pendingFanFire = { count: pool.ammo, total: pool.ammo, delay: ab.delay || 80, timer: 0, w, spread: ab.fanSpread || 0 };
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'bulletwave') {
-    doBulletWave(w);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'throwbomb') {
-    doThrowBomb(w, ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'multishot') {
-    doMultishot(w, ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'aoe') {
-    doAbilityAOE(ab);
-    if (ab.reveal) { revealActive = true; revealEndTime = Date.now() + (ab.revealDur || 3000); }
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'cyro_laser') {
-    doCyroclasmLaser(w, ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'ball_lightning') {
-    doBallLightning(w, ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'hellfire_core') { fireHellfireCore(); }
-  else if (ab.type === 'rift_zone') { throwRiftCore(); flashAbilityName(ab.name); }
-  else if (ab.type === 'javelin_launch') {
-    tryLaunchJavelin(w);
-  }
-  else if (ab.type === 'flame_airblast') {
-    flameAirBlast(ab);
-    flashAbilityName(ab.name);
-  }
-  else if (ab.type === 'dash') {
-    const right = new THREE.Vector3(Math.cos(euler.y), 0, -Math.sin(euler.y));
-    const side = (Math.random() > 0.5 ? 1 : -1);
-    moveWithWalls(right.clone().multiplyScalar(side), ab.distance || 5);
-    if (isOutOfBoundsXZ(camera.position.x, camera.position.z)) { killLocalOutOfBounds(); return; }
-    resolveWallCollisions();
-    flashAbilityName(ab.name);
-    spawnHitParticle(camera.position.clone().setY(1.65));
-  }
-  else if (ab.type === 'blade_charge') {
-    doBladeCharge(ab);
-    flashAbilityName(ab.name);
-  }
-  // Switchblade Gun: force back to charged form
-  else if (ab.type === 'switchblade_reset') {
-    switchbladeCharged = true;
-    switchbladeMode = 'pistol';
-    flashAbilityName(ab.name);
-    showAnnouncement('RECOMBINED', 'Next shot: 100 dmg', '#cc66ff', 1200);
-    updateSwitchbladeHUD();
   }
 
+  if (GUN_ABILITIES[ab.type]?.(w, ab) !== true) flashAbilityName(ab.name);
   updateAbilityHUD();
 }
 
@@ -46684,35 +46238,33 @@ function _applyRootToTarget(pid, ms, color = 0x9fe8ff) {
   if (mesh) spawnAbilityAOEFX(mesh.position.clone().setY(mesh.position.y + 0.9), 0.75, color);
 }
 
+// Who a straight beam strikes first (a head and a body each), unless a wall, the floor or a hill is struck before them.
+const _rayRel = new THREE.Vector3();
 function _nearestAbilityRayHit(origin, dir, range, radius = 0.65) {
-  let best = null;
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (!mesh.visible || players[pid]?.dead) continue;
-    if (friendlyFireBlocked(pid, myId)) continue;
-    const sc = mesh._bodyScale || 1;                                          // (a giant's spheres are as big as it is)
-    const hm = mesh._hitMul || 1;
-    const r2Body = (radius * sc * hm) * (radius * sc * hm), r2Head = (0.32 * sc * hm) * (0.32 * sc * hm);
-    if (sc === 1 && !hasLineOfSight(origin.x, origin.z, mesh.position.x, mesh.position.z)) continue;
-    const pts = [
-      { p: new THREE.Vector3(mesh.position.x, mesh.position.y + 1.55 * sc, mesh.position.z), r2: r2Head, head: true },
-      { p: new THREE.Vector3(mesh.position.x, mesh.position.y + 0.95 * sc, mesh.position.z), r2: r2Body, head: false },
-    ];
-    for (const s of pts) {
-      const rel = s.p.clone().sub(origin);
-      const t = rel.dot(dir);
-      if (t < 0 || t > range) continue;
-      const closest = origin.clone().addScaledVector(dir, t);
-      if (closest.distanceToSquared(s.p) <= s.r2 && (!best || t < best.t)) {
-        best = { pid, mesh, t, pos: closest, headshot: s.head, miss: s.head ? Math.sqrt(closest.distanceToSquared(s.p)) : null };
-      }
+  let best = null, wall = -1;
+  for (const pid in remoteMeshes) {
+    const mesh = remoteMeshes[pid];
+    if (!mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    const sc = mesh._bodyScale || 1, hm = mesh._hitMul || 1;                    // (a giant's spheres are as big as it is)
+    const rig = mesh._rig, sin = Math.sin(mesh.rotation.y), cos = Math.cos(mesh.rotation.y);
+    for (const head of [true, false]) {                                        // (where they are drawn: crouched, sliding, lying down)
+      const r = (head ? 0.32 : radius) * sc * hm, up = (head ? rig?.hitHeadOff ?? 1.55 : rig?.hitBodyOff ?? 0.95) * sc, fwd = ((head ? rig?.hitHeadZ : rig?.hitBodyZ) || 0) * sc;
+      _rayRel.set(mesh.position.x + sin * fwd, mesh.position.y + up, mesh.position.z + cos * fwd).sub(origin);
+      const t = _rayRel.dot(dir), off2 = _rayRel.lengthSq() - t * t;
+      if (t < 0 || t > range || off2 > r * r || best && t >= best.t) continue;
+      if (wall < 0) wall = surfaceDistance(origin, dir, range);
+      if (sc === 1 && t - Math.sqrt(r * r - off2) > wall) continue;
+      best = { pid, mesh, t, pos: origin.clone().addScaledVector(dir, t), headshot: head, miss: head ? Math.sqrt(Math.max(0, off2)) : null };
     }
   }
   return best;
 }
 
+let _crossLocked = false;
 function syncGunslingerCrosshair() {
-  const cross = document.getElementById('crosshair');
-  if (cross) cross.classList.toggle('locked', !!gunslingerLockTargetId);
+  if (_crossLocked === !!gunslingerLockTargetId) return;
+  _crossLocked = !!gunslingerLockTargetId;
+  document.getElementById('crosshair')?.classList.toggle('locked', _crossLocked);
 }
 function updateGunslingerLock() {
   if (!(currentWeapon?.trickShot && activeSlot === 'secondary')) {
@@ -46969,6 +46521,29 @@ function javelinWallDistance(origin, dir, limit) {
   }
   return nearest;
 }
+// How far along a ray the level itself is: a wall, the floor or a hillside. Infinity if nothing is within `limit`.
+function surfaceDistance(origin, dir, limit) {
+  let d = javelinWallDistance(origin, dir, limit);
+  const end = Math.min(d, limit), hill = terrainHit(origin.x, origin.y, origin.z, origin.x + dir.x * end, origin.y + dir.y * end, origin.z + dir.z * end);
+  if (hill <= 1) d = hill * end;
+  if (dir.y < 0 && origin.y > GROUND_PLANE_Y) {
+    const floor = (GROUND_PLANE_Y - origin.y) / dir.y;
+    if (floor < d && floor <= limit && floorExistsAt(origin.x + dir.x * floor, origin.z + dir.z * floor)) d = floor;
+  }
+  return d;
+}
+// 🎯 A round leaves the muzzle, a hand's width below and to the right of your eye. Fired straight ahead from there it always landed that
+// far off the crosshair. This turns `dir` so the round crosses the crosshair at whatever is under it. With somebody (or a wall) closer
+// than the end of the barrel, the round starts at the eye instead: a muzzle poking through a wall or a body neither shoots through the
+// one nor misses the other.
+const _aimLine = new THREE.Vector3();
+function aimFromMuzzle(muzzle, dir) {
+  const eye = camera.position, reach = _aimLine.copy(muzzle).sub(eye).length();
+  const wall = surfaceDistance(eye, dir, 90), body = _nearestAbilityRayHit(eye, dir, Math.min(90, wall), 0.65);
+  const at = Math.min(90, wall, body ? body.t : Infinity);
+  if (at < reach + 0.35 || reach > 0.01 && javelinWallDistance(eye, _aimLine.divideScalar(reach), reach) <= reach) muzzle.copy(eye);
+  else dir.multiplyScalar(at).add(eye).sub(muzzle).normalize();
+}
 function javelinEnemyPosition(pid, mesh, out) {
   if (pid === myId || !mesh?.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) return null;
   if (inLobby && !players[pid]?.isDummy) return null;
@@ -47023,24 +46598,11 @@ function _javelinHome(j, dt, spec) {
   j.omega.set(0, 0, 0);
   return Math.max(.35, Math.cos(angle));
 }
-// tiny exhaust puffs from one shared pool: they outlive the missile, so a flight leaves a trail you can read
-const _jvPuffs = []; let _jvPuffI = 0, _jvPuffGeo = null;
-function _javelinPuff(x, y, z, now) {
-  if (!_jvPuffGeo) _jvPuffGeo = new THREE.SphereGeometry(1, 6, 5);
-  if (_jvPuffs.length < 260) {
-    const m = new THREE.Mesh(_jvPuffGeo, new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    m.visible = false; scene.add(m); _jvPuffs.push({ m, t: -9 });
-  }
-  const p = _jvPuffs[_jvPuffI++ % _jvPuffs.length]; p.t = now; p.m.position.set(x, y, z); p.m.visible = true;
-}
-function _javelinTrailTick(now) {
-  for (const p of _jvPuffs) {
-    if (!p.m.visible) continue;
-    const a = (now - p.t) / 650;
-    if (a >= 1) { p.m.visible = false; continue; }
-    p.m.scale.setScalar(0.07 + a * 0.28); p.m.material.opacity = (1 - a) * (1 - a) * 0.75;
-    p.m.material.color.setHex(a < 0.25 ? 0xffd070 : a < 0.55 ? 0xff7a20 : 0x7a5a44);
-  }
+// A lick of flame and the smoke it leaves: they outlive the missile, so a flight leaves a trail you can read.
+function _javelinPuff(x, y, z) {
+  const at = { x, y, z }, drift = () => (Math.random() - 0.5) * 0.4;
+  PVP_SPECKS.add('puff', { at, size: 0.14, color: 0xff9a3a, alpha: 0.9, life: 0.24, grow: 1.8, glow: true });
+  PVP_SPECKS.add('puff', { at, v: { x: drift(), y: 0.15, z: drift() }, size: 0.13, color: 0xc8beb4, alpha: 0.5, life: 0.9, grow: 3.2 });
 }
 // 🎥 Missile cam: J rides a Javelin you have in the air. The mouse points it, W flies it faster and S slower; J again (or the missile hitting something) brings you back.
 // It uses its own camera (the loop already renders whichever camera the view asks for), so your body, your aim and your position are untouched underneath.
@@ -47087,11 +46649,11 @@ function _missileCamPick(now) {                                         // which
 }
 function _missileCamFollow(j, dt) {
   const want = keys['KeyW'] ? 1.7 : keys['KeyS'] ? 0.45 : 1;
-  MISSILE_CAM.speed += (want - MISSILE_CAM.speed) * Math.min(1, dt * 3);
+  MISSILE_CAM.speed += (want - MISSILE_CAM.speed) * easeBy(3, dt);
   MISSILE_CAM.pos.copy(j.pos).addScaledVector(j.dir, 0.4);
   const ty = Math.atan2(-j.dir.x, -j.dir.z), tp = Math.asin(Math.max(-1, Math.min(1, j.dir.y)));
   let dy = ty - MISSILE_CAM.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  const k = Math.min(1, dt * 14);
+  const k = easeBy(14, dt);
   MISSILE_CAM.yaw += dy * k; MISSILE_CAM.pitch += (tp - MISSILE_CAM.pitch) * k;
   _mcE.set(Math.max(-1.52, Math.min(1.52, MISSILE_CAM.pitch)), MISSILE_CAM.yaw, 0, 'YXZ');
   const c = MISSILE_CAM.camera;
@@ -47123,7 +46685,7 @@ document.addEventListener('keydown', e => {
 });
 function updateJavelins(dt) {
   const now = Date.now();
-  if (!javelins.length) { _missileCamPick(now); _missileCamHud(null); _javelinTrailTick(now); return; }
+  if (!javelins.length) { _missileCamPick(now); _missileCamHud(null); return; }
   const spec = projectileWeaponSpec('javelin_launcher').lockOn;
   dt = Math.min(dt, 0.05);
   const camJ = _missileCamPick(now);
@@ -47197,13 +46759,12 @@ function updateJavelins(dt) {
       }
     }
     j.mesh.position.copy(pos);
-    _jvQ.setFromUnitVectors(_jvFwd, j.dir); j.mesh.quaternion.slerp(_jvQ, Math.min(1, dt * 18));     // the body follows the flight path smoothly
+    _jvQ.setFromUnitVectors(_jvFwd, j.dir); j.mesh.quaternion.slerp(_jvQ, easeBy(18, dt));     // the body follows the flight path smoothly
     if (camMine) _missileCamFollow(j, dt);
     j.puffAcc = (j.puffAcc || 0) + dt;
-    if (j.puffAcc >= 0.02) { j.puffAcc = 0; _javelinPuff(pos.x - j.dir.x * 0.3, pos.y - j.dir.y * 0.3, pos.z - j.dir.z * 0.3, now); }
+    if (j.puffAcc >= 0.02) { j.puffAcc = 0; _javelinPuff(pos.x - j.dir.x * 0.3, pos.y - j.dir.y * 0.3, pos.z - j.dir.z * 0.3); }
   }
   _missileCamHud(camJ && javelins.includes(camJ) ? camJ : null);
-  _javelinTrailTick(now);
 }
 function detonateJavelin(j, direct) {
   const weaponId = 'javelin_launcher';
@@ -47236,14 +46797,9 @@ function _spawnVoidBeam(from, to, radius = 0.05) {
   requestAnimationFrame(tick);
 }
 function _spawnAbilityBeam(from, to, color = 0x9fe8ff, radius = 0.04, life = 160) {
-  const dir = to.clone().sub(from);
-  const len = Math.max(0.1, dir.length());
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 10), mat);
-  beam.position.copy(from).add(to).multiplyScalar(0.5);
-  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  scene.add(beam);
-  setTimeout(() => { scene.remove(beam); _disposeFinisherObject(beam); }, life);
+  const way = to.clone().sub(from), long = Math.max(0.1, way.length());
+  PVP_SPECKS.add('chip', { at: from.clone().add(to).multiplyScalar(0.5), turn: new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, way.normalize()),
+    size: [radius * 1.8, radius * 1.8, long], color, alpha: 0.9, life: life / 1000, hold: 0.45, glow: true });
 }
 function spawnCrimsonRailBeam(origin, dir, range, charge = .5) {
   const ray = new THREE.Ray(origin,dir), point = new THREE.Vector3();
@@ -47281,9 +46837,7 @@ function fireHellfireBeam(origin,dir,damage=false) {
       if(t>=0&&t<trace.range&&closest.distanceTo(center)<=radius){body=closest;break;}
     }
     if(!body)continue;
-    const dummy=TRAINING_DUMMIES.find(d=>d.id===pid);
-    if(dummy)handleDummyHit(dummy,mesh,{damage:8},body);
-    else {emitHit(pid,`hellfire_${myId}_${Date.now()}_${pid}`,'hellfire',body,false,{damageOverride:8});applyDotOnHit('hellfire',pid);}
+    if (hurtFoe(pid, mesh, `hellfire_${myId}_${Date.now()}_${pid}`, 'hellfire', body, 8, 8)) applyDotOnHit('hellfire', pid);
   }
   const dest=trace.wall&&mapDestructibles.find(d=>d.hp>0&&(d.colliderRef===trace.wall||d.colliderRefs?.includes(trace.wall)));
   if(dest)damageDestructible(dest,8,{ownerId:myId,weaponId:'hellfire'});
@@ -47618,9 +47172,8 @@ function fireVoltArc(muzzle, dir, arc, mine) {                 // one discharge;
   _VOLT.plan = null; _VOLT.show = paths; _VOLT.showAt = performance.now();
   const n = _VOLT.ticks++, hits = voltHits(paths, voltTargets());
   for (const hit of hits) {
-    const dummy = TRAINING_DUMMIES.find(d => d.id === hit.pid);
-    if (dummy) handleDummyHit(dummy, hit.mesh, { weaponId: 'volt_arc', headshot: false, ...(hit.branch ? { damage: VOLT.branchDamage } : {}) }, hit.at.clone());
-    else emitHit(hit.pid, `volt_${myId}_${Date.now()}_${n}_${hit.pid}`, 'volt_arc', hit.at.clone(), false, hit.branch ? { damageOverride: VOLT.branchDamage } : {});
+    const damage = hit.branch ? VOLT.branchDamage : undefined;
+    hurtFoe(hit.pid, hit.mesh, `volt_${myId}_${Date.now()}_${n}_${hit.pid}`, 'volt_arc', hit.at.clone(), damage, damage);
     if (n % 2 === 0) voltSparks(hit.at, 7);
   }
   const end = paths[0][paths[0].length - 1];
@@ -47722,21 +47275,22 @@ function updateMosquito(dt) {
   euler.y += yaw * step; euler.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, euler.x + pitch * step));
   camera.quaternion.setFromEuler(euler);
 }
+// Where a beam stops: in whoever it struck, on the wall behind, or at the end of its reach.
+function beamEnd(hit, origin, dir, range) {
+  return hit ? hit.pos.clone() : origin.clone().addScaledVector(dir, Math.min(range, surfaceDistance(origin, dir, range)));
+}
 function fireHitscanShot(origin, dir, weaponId, wStats) {
   if(weaponId==='hellfire'){fireHellfireBeam(origin,dir,true);return;}
   if (weaponId === 'volt_arc') { fireVoltArc(origin, dir, null, true); return; }
   const range = wStats.hitscanRange || 70;
   const hit = _nearestAbilityRayHit(origin, dir, range, 0.6);
-  const end = hit ? hit.pos.clone() : origin.clone().addScaledVector(dir, range);
+  const end = beamEnd(hit, origin, dir, range);
   if (weaponId === 'frost_blaster') {                           // the Freeze Ray: a wide pale bolt, it only fires once
     _spawnAbilityBeam(origin, end, 0x9fe8ff, 0.06, 260);
     _spawnAbilityBeam(origin, end, 0xffffff, 0.020, 200);
   } else _spawnAbilityBeam(origin, end, wStats.bulletColor || 0xff3333, 0.016, 90);
   if (hit) {
-    const mesh = remoteMeshes[hit.pid];
-    const dummy = TRAINING_DUMMIES.find(d => d.id === hit.pid);
-    if (dummy) handleDummyHit(dummy, mesh, { weaponId, headshot: hit.headshot, headMiss: hit.miss }, hit.pos.clone());
-    else emitHit(hit.pid, `hitscan_${myId}_${Date.now()}`, weaponId, hit.pos.clone(), hit.headshot, { headMiss: hit.miss });
+    hurtFoe(hit.pid, hit.mesh, `hitscan_${myId}_${Date.now()}`, weaponId, hit.pos.clone(), undefined, undefined, hit);
     spawnHitParticle(hit.pos.clone());
   }
 }
@@ -47748,7 +47302,7 @@ function fireTaserWire(origin, dir) {
   const spec = currentWeapon.wireOnHit || { dur: 2000, tickMs: 200, tickDmg: 10, stun: true };
   const hit = _nearestAbilityRayHit(origin, dir, 55, 0.7);
   if (!hit) {
-    _spawnAbilityBeam(origin, origin.clone().addScaledVector(dir, 55), 0xffff55, 0.010, 140);
+    _spawnAbilityBeam(origin, beamEnd(null, origin, dir, 55), 0xffff55, 0.010, 140);
     return;
   }
   taserWire = { targetId: hit.pid, until: Date.now() + spec.dur, lastTickAt: 0, tickMs: spec.tickMs, tickDmg: spec.tickDmg };
@@ -47775,11 +47329,34 @@ function updateTaserWire() {
   _spawnAbilityBeam(muz, targetPos, 0xffff55, 0.013, 90);
   if (now - taserWire.lastTickAt >= taserWire.tickMs) {
     taserWire.lastTickAt = now;
-    const dummy = TRAINING_DUMMIES.find(d => d.id === taserWire.targetId);
-    if (dummy) handleDummyHit(dummy, mesh, { weaponId:'taser', damage: taserWire.tickDmg }, targetPos);
-    else emitHit(taserWire.targetId, `taser_tick_${myId}_${now}`, 'taser', targetPos, false, { damageOverride: taserWire.tickDmg });
+    hurtFoe(taserWire.targetId, mesh, `taser_tick_${myId}_${now}`, 'taser', targetPos, taserWire.tickDmg, taserWire.tickDmg);
     spawnHitParticle(targetPos);
   }
+}
+// The magazine is empty: the next one goes in, or the gun clicks.
+function reloadOrClick(pool, weapon) {
+  if (pool.reserve > 0 && !weapon.noReload) startReload(); else dryFire();
+}
+// ...and a moment after the last round without being asked, if the player wants that.
+function autoReloadSoon(pool, weapon) {
+  if (!GAMEPLAY_SETTINGS.autoReload || pool.ammo > 0 || pool.reserve <= 0 || weapon.noReload) return;
+  setTimeout(() => {
+    const latest = weaponAmmo[currentWeaponIdx];
+    if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
+  }, 120);
+}
+// A charged shot let go (railgun, crossbow): one round out of the gun, and the time it went; 0 if it cannot fire now.
+function spendChargedRound() {
+  if (!gameStarted || isDead || activeSlot !== 'primary' || equippedAbility(currentWeapon)?.type !== 'charge') return 0;
+  const pool = weaponAmmo[currentWeaponIdx], now = Date.now();
+  if (pool.ammo <= 0) { reloadOrClick(pool, currentWeapon); return 0; }
+  if (reloading || now - lastShot < currentWeapon.fireRate) return 0;
+  lastShot = now;
+  ammo = --pool.ammo;
+  syncHeldAmmoModelForIndex(currentWeaponIdx);
+  updateAmmoHUD();
+  autoReloadSoon(pool, currentWeapon);
+  return now;
 }
 // ⚡ Railgun release: fires an instant beam, damage scaling continuously from
 // chargeDamage.min (tap) to chargeDamage.max (held chargeDamage.maxChargeMs or
@@ -47787,27 +47364,12 @@ function updateTaserWire() {
 // otherwise bypasses emitHit's own headshot math entirely, so that has to be
 // applied here explicitly.
 function fireRailgunCharge() {
-  if (!gameStarted || isDead) return;
-  if (activeSlot !== 'primary' || currentWeapon.id !== 'railgun') return;
-  if (equippedAbility(currentWeapon)?.type !== 'charge') return;
-  const pool = weaponAmmo[currentWeaponIdx];
-  if (pool.ammo <= 0) { if (pool.reserve > 0 && !currentWeapon.noReload) startReload(); else dryFire(); return; }
-  if (reloading) return;
-  const now = Date.now();
-  if (now - lastShot < currentWeapon.fireRate) return;
-  lastShot = now;
+  if (currentWeapon.id !== 'railgun') return;
+  const now = spendChargedRound();
+  if (!now) return;
   const spec = currentWeapon.chargeDamage || { min: 100, max: 299, maxChargeMs: 1500 };
   const t = Math.min(1, (now - crossbowChargeStart) / spec.maxChargeMs);
   const chargeDmg = Math.round(spec.min + (spec.max - spec.min) * t);
-  pool.ammo--; ammo = pool.ammo;
-  syncHeldAmmoModelForIndex(currentWeaponIdx);
-  updateAmmoHUD();
-  if (GAMEPLAY_SETTINGS.autoReload && pool.ammo <= 0 && pool.reserve > 0 && !currentWeapon.noReload) {
-    setTimeout(() => {
-      const latest = weaponAmmo[currentWeaponIdx];
-      if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
-    }, 120);
-  }
   const model = weaponModels[currentWeaponIdx];
   const crimson = _modelSkinLook.railgun?.beam === 'crimson';
   triggerMuzzleBlast(model, { duration: 120 + t * 80, scale: 1.4 + t * 1.6, weapon: currentWeapon, color:crimson?0xff2646:undefined });
@@ -47815,11 +47377,12 @@ function fireRailgunCharge() {
   const muzzleWorld = new THREE.Vector3();
   model._flash.getWorldPosition(muzzleWorld);
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  aimFromMuzzle(muzzleWorld, dir);
   socket.emit('shoot', { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'railgun' });
   playWeaponSound('railgun', { baseWeapon: currentWeapon, volume: 1.1 + t * 0.4 });
   const range = 90;
   const hit = _nearestAbilityRayHit(muzzleWorld, dir, range, 0.65);
-  const end = hit ? hit.pos.clone() : muzzleWorld.clone().addScaledVector(dir, range);
+  const end = beamEnd(hit, muzzleWorld, dir, range);
   if (_modelSkinLook.railgun && _modelSkinLook.railgun.beam === 'void') _spawnVoidBeam(muzzleWorld, end, 0.025 + t * 0.05);
   else if (crimson) spawnCrimsonRailBeam(muzzleWorld, dir, muzzleWorld.distanceTo(end), t);
   else {
@@ -47828,10 +47391,7 @@ function fireRailgunCharge() {
   }
   if (hit) {
     const finalDmg = (hit.headshot && INSTAKILL_HS_WEAPONS.has('railgun')) ? 999 : chargeDmg;
-    const mesh = remoteMeshes[hit.pid];
-    const dummy = TRAINING_DUMMIES.find(d => d.id === hit.pid);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: finalDmg, headshot: hit.headshot, headMiss: hit.miss }, hit.pos.clone());
-    else emitHit(hit.pid, `railgun_${myId}_${now}`, 'railgun', hit.pos.clone(), hit.headshot, { damageOverride: finalDmg, headMiss: hit.miss });
+    hurtFoe(hit.pid, hit.mesh, `railgun_${myId}_${now}`, 'railgun', hit.pos.clone(), finalDmg, finalDmg, hit);
     spawnHitParticle(hit.pos.clone());
   }
   flashAbilityName(`${Math.round(t * 100)}% CHARGE · ${chargeDmg} DMG`);
@@ -47846,9 +47406,10 @@ function doCyroclasmLaser(w, ab) {
   pool.ammo = 0; ammo = 0; updateAmmoHUD();
   const origin = _abilityMuzzleOrigin(new THREE.Vector3(0, -0.08, -0.42));
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  aimFromMuzzle(origin, dir);
   const range = 72;
   const hit = _nearestAbilityRayHit(origin, dir, range, 0.72);
-  const end = hit ? hit.pos.clone() : origin.clone().addScaledVector(dir, range);
+  const end = beamEnd(hit, origin, dir, range);
   _spawnAbilityBeam(origin, end, 0xbdf3ff, 0.055, 220);
   _spawnAbilityBeam(origin, end, 0xffffff, 0.018, 180);
   spawnAbilityAOEFX(end.clone(), hit ? 1.2 : 0.55, 0xbdf3ff);
@@ -47867,6 +47428,7 @@ function doBallLightning(w, ab) {
   if (reloading) return;
   const origin = _abilityMuzzleOrigin(new THREE.Vector3(0, -0.05, -0.55));
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  aimFromMuzzle(origin, dir);
   const id = `ball_lightning_${myId}_${Date.now()}`;
   playWeaponSound('storm_bloom_ball', { baseWeapon: w, volume: 1.22 });
   spawnElectricDischarge(origin,0x75dfff,.73);
@@ -47879,36 +47441,19 @@ function doBallLightning(w, ab) {
 function doBladeCharge(ab) {
   const dist = ab.distance || 8;
   const fwd = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y)).normalize();
-  // Nearest opponent roughly ahead, within charge reach.
-  let best = null, bestPid = null, bestD = Infinity;
-  const consider = (x, z, pid, ref) => {
-    const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz) || 0.001;
-    if (d > dist + 2) return;
-    if ((dx / d) * fwd.x + (dz / d) * fwd.z < 0.45) return; // must be in front (~63° cone)
-    if (d < bestD) { bestD = d; best = ref; bestPid = pid; }
-  };
-  for (const bot of gameBots) if (!bot.dead && bot.team !== 'ally') consider(bot.x, bot.z, bot.id, bot);
-  const myTeam = players[myId] && players[myId].team;
-  for (const id in players) { const p = players[id]; if (id !== myId && !p.isBot && !p.dead && !(myTeam && p.team === myTeam)) consider(p.x, p.z, id, p); }
+  const foe = foesInReach(dist + 2, { fwd, arc: 0.45 })[0];                 // the nearest one ahead
 
   // Lunge: stop just short of the target, else charge the full distance.
-  const moveDist = best ? Math.max(0, Math.min(dist, bestD - 1.1)) : dist;
+  const moveDist = foe ? Math.max(0, Math.min(dist, foe.d - 1.1)) : dist;
   moveWithWalls(fwd, moveDist);
   if (isOutOfBoundsXZ(camera.position.x, camera.position.z)) { killLocalOutOfBounds(); return; }
   resolveWallCollisions();
   flashScreen('rgba(200,60,60,0.16)', 200);
   playSoundEvent('melee_blade', { volume: 1.0 });
 
-  // Blade contact → damage.
-  if (best) {
-    const dx = best.x - camera.position.x, dz = best.z - camera.position.z;
-    if (Math.hypot(dx, dz) < 2.6) {
-      const mesh = remoteMeshes[bestPid];
-      const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(best.x, 1, best.z);
-      emitHit(bestPid, `blade_${myId}_${Date.now()}`, 'lancer_blade', hp);
-      spawnHitParticle(hp);
-      showAnnouncement('⚔️ SKEWERED', '', '#ff7755', 700);
-    }
+  if (foe && Math.hypot(foe.mesh.position.x - camera.position.x, foe.mesh.position.z - camera.position.z) < 2.6) {
+    strikeFoe(foe, `blade_${myId}_${Date.now()}`, 'lancer_blade', ab.bladeDamage || 50);
+    showAnnouncement('⚔️ SKEWERED', '', '#ff7755', 700);
   }
 }
 
@@ -47948,54 +47493,28 @@ function doThrowBomb(w, ab) {
     { isPaintBomb: true, paintRadius: ab.radius || 4, paintColor: color });
 }
 
+const CROSSBOW_TIERS = [{ from: 1200, id: '_ab', speed: 2.5, name: 'FULL CHARGE!' }, { from: 400, id: '_c1', speed: 1.6, name: 'MEDIUM CHARGE' }, { from: -Infinity, id: '', speed: 1, name: 'TAP' }];
 function fireCrossbowCharge() {
-  if (!gameStarted || isDead) return;
-  if (activeSlot !== 'primary') return;
-  if (equippedAbility(currentWeapon)?.type !== 'charge') return;
-  const pool = weaponAmmo[currentWeaponIdx];
-  if (pool.ammo <= 0) { if (pool.reserve > 0 && !currentWeapon.noReload) startReload(); return; }
-  if (reloading) return;
-  const chargeMs = Math.min(Date.now() - crossbowChargeStart, 2000);
-  // Tier: tap (<400ms) = base, medium (400-1200ms) = c1, full (>=1200ms) = ab
-  let weaponId = currentWeapon.id;
-  if (chargeMs >= 1200) weaponId = currentWeapon.id + '_ab';
-  else if (chargeMs >= 400) weaponId = currentWeapon.id + '_c1';
-
-  const now = Date.now();
-  if (now - lastShot < currentWeapon.fireRate) return;
-  lastShot = now;
-  pool.ammo--; ammo = pool.ammo; updateAmmoHUD();
-  if (GAMEPLAY_SETTINGS.autoReload && pool.ammo <= 0 && pool.reserve > 0 && !currentWeapon.noReload) {
-    setTimeout(() => {
-      const latest = weaponAmmo[currentWeaponIdx];
-      if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
-    }, 120);
-  }
-
+  const now = spendChargedRound();
+  if (!now) return;
+  const chargeMs = Math.min(now - crossbowChargeStart, 2000);
+  const tier = CROSSBOW_TIERS.find(x => chargeMs >= x.from), weaponId = currentWeapon.id + tier.id;
   const model = weaponModels[currentWeaponIdx];
   triggerMuzzleBlast(model, { weapon: currentWeapon });
   kickWeaponVisual(currentWeapon, 1 + chargeMs / 900);
-
-  const muzzleWorld = new THREE.Vector3();
-  model._flash.getWorldPosition(muzzleWorld);
+  const muzzleWorld = model._flash.getWorldPosition(new THREE.Vector3());
   const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-
+  aimFromMuzzle(muzzleWorld, d);
   socket.emit('shoot', { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z, dx: d.x, dy: d.y, dz: d.z, weapon: weaponId });
   playWeaponSound(weaponId, { baseWeapon: currentWeapon, volume: 1 + chargeMs / 3500 });
-  // Speed also scales with charge
-  const speedScale = chargeMs >= 1200 ? 2.5 : chargeMs >= 400 ? 1.6 : 1.0;
-  spawnLocalBullet(muzzleWorld, d, `cb_${myId}_${now}`, true, currentWeapon.bulletSpeed * speedScale, currentWeapon.bulletColor, currentWeapon.bulletSize * (1 + chargeMs / 2000 * 0.6), weaponId);
-
-  // Flash charge tier
-  const tierName = chargeMs >= 1200 ? 'FULL CHARGE!' : chargeMs >= 400 ? 'MEDIUM CHARGE' : 'TAP';
-  flashAbilityName(tierName);
+  spawnLocalBullet(muzzleWorld, d, `cb_${myId}_${now}`, true, currentWeapon.bulletSpeed * tier.speed, currentWeapon.bulletColor, currentWeapon.bulletSize * (1 + chargeMs / 2000 * 0.6), weaponId);
+  flashAbilityName(tier.name);
   crossbowChargeStart = 0;
 }
 
 function doAbilityAOE(ab) {
-  const origin = camera.position.clone();
   // Place the visual at ground level so it's visible from first-person
-  const groundPos = origin.clone().setY(0.15);
+  const groundPos = underfoot(0.15);
   spawnAbilityAOEFX(groundPos, ab.radius, ab.color || 0xff8800);
 
   // Paintball Splat Bomb: extra paint burst FX + screen flash
@@ -48004,57 +47523,36 @@ function doAbilityAOE(ab) {
     flashScreen('rgba(255,68,255,0.30)', 350);
   }
 
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    const dist = origin.distanceTo(mesh.position.clone().setY(1.0));
-    if (dist < (ab.radius || 3)) {
-      const target = mesh.position.clone().setY(1.0);
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) {
-        handleDummyHit(dummy, mesh, { damage: ab.damage || currentWeapon.damage }, target);
-      } else {
-        emitHit(pid, `aoe_${myId}_${Date.now()}_${pid}`, currentWeapon.id, target);
-      }
-      spawnHitParticle(target);
-    }
-  }
+  for (const foe of foesInReach(ab.radius || 3)) strikeFoe(foe, `aoe_${myId}_${Date.now()}`, currentWeapon.id, ab.damage || currentWeapon.damage);
 }
 
 function spawnSplatBombFX(origin) {
-  const count = 16;
-  for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2;
-    const upward = 0.15 + Math.random() * 0.35;
-    const dir = new THREE.Vector3(Math.cos(angle), upward, Math.sin(angle)).normalize();
-    const color = PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)];
-    const mat  = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
-    const blob = new THREE.Mesh(new THREE.SphereGeometry(0.075 + Math.random() * 0.05, 5, 4), mat);
-    blob.position.copy(origin);
-    scene.add(blob);
-    const speed = 9 + Math.random() * 5;
-    let elapsed = 0;
-    const tick = () => {
-      elapsed += 16;
-      const dt = 0.016;
-      blob.position.addScaledVector(dir, speed * dt);
-      dir.y -= 6 * dt; // gravity drag
-      const frac = elapsed / 700;
-      mat.opacity = Math.max(0, 1 - frac);
-      if (frac < 1) requestAnimationFrame(tick);
-      else scene.remove(blob);
-    };
-    requestAnimationFrame(tick);
+  const paint = () => PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)];
+  for (let i = 0; i < 28; i++) {                             // drops thrown outward, and a cloud of the finest of them
+    const angle = i / 28 * Math.PI * 2, speed = 5 + Math.random() * 8, drop = i % 4 !== 0;
+    const v = new THREE.Vector3(Math.cos(angle), 0.25 + Math.random() * 0.6, Math.sin(angle)).normalize().multiplyScalar(drop ? speed : speed * 0.35);
+    PVP_SPECKS.add(drop ? 'chip' : 'puff', { at: origin, v, color: paint(), ...(drop ? { size: 0.05 + Math.random() * 0.06, life: 0.7, fall: 14, spin: 9, hold: 0.7 }
+      : { size: 0.35, alpha: 0.5, life: 0.6, grow: 2.2 }) });
   }
 }
 
+// 🎨 Colour washed over the screen for a moment. It gathers at the edges, so whoever you are fighting stays as clear as before; only what
+// is meant to blind you (0.6 and up: a nuke, a warp) still covers everything. There is one sheet for all of them, and a faint wash never
+// cuts a stronger one short.
+const _wash = { el: null, run: null, alpha: 0, at: 0, ms: 1 };
 function flashScreen(cssColor, durationMs) {
   cssColor = scaleCssAlpha(cssColor, gameplaySettingMult('screenFx'));
   if (!cssColor) return;
-  const div = document.createElement('div');
-  div.style.cssText = `position:fixed;inset:0;background:${cssColor};pointer-events:none;z-index:999;transition:opacity ${durationMs}ms ease-out`;
-  div.style.opacity = '1';
-  document.body.appendChild(div);
-  requestAnimationFrame(() => requestAnimationFrame(() => { div.style.opacity = '0'; }));
-  setTimeout(() => div.remove(), durationMs + 60);
+  const now = performance.now(), alpha = parseFloat(cssColor.split(',')[3] ?? 1);
+  if (alpha < _wash.alpha * (1 - (now - _wash.at) / _wash.ms)) return;
+  if (!_wash.el) {
+    _wash.el = document.createElement('div'); _wash.el.id = 'screen-wash';
+    document.body.appendChild(_wash.el);
+  }
+  _wash.el.style.background = alpha >= 0.6 ? cssColor : `radial-gradient(ellipse at center, transparent 46%, ${cssColor} 100%)`;
+  _wash.run?.cancel();
+  _wash.run = _wash.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: durationMs, easing: 'ease-out' });
+  _wash.alpha = alpha; _wash.at = now; _wash.ms = durationMs;
 }
 
 // 🎨 Getting hit by paint (any weapon with a `visionHit: {duration}` field) leaves a splotch on your screen: its own shape, colour, size and place each time.
@@ -48100,22 +47598,8 @@ function applyVisionHitEffect(vfx) {
 function flashDamageScreen(amount = 20) {
   const fx = gameplaySettingMult('screenFx');
   if (fx <= 0) return;
-  const strength = Math.max(0.10, Math.min(0.46, (0.12 + amount / 170) * fx));
-  const dur = Math.max(120, Math.min(360, 130 + amount * 3.2));
-  const div = document.createElement('div');
-  div.style.cssText = [
-    'position:fixed',
-    'inset:0',
-    'pointer-events:none',
-    'z-index:1000',
-    `background:radial-gradient(circle at 50% 50%, rgba(255,0,0,${strength * 0.25}) 0%, rgba(255,0,0,${strength * 0.08}) 42%, rgba(110,0,0,${strength}) 100%)`,
-    `box-shadow:inset 0 0 ${Math.round(120 + amount * 2)}px rgba(120,0,0,${strength})`,
-    `transition:opacity ${dur}ms ease-out`,
-  ].join(';');
-  div.style.opacity = '1';
-  document.body.appendChild(div);
-  requestAnimationFrame(() => requestAnimationFrame(() => { div.style.opacity = '0'; }));
-  setTimeout(() => div.remove(), dur + 80);
+  edgePulse('damage', Math.min(1, (0.55 + amount / 100) * fx), 220 + Math.min(260, amount * 3));
+  playSoundEvent('hurt', { volume: Math.min(1, 0.55 + amount / 120), pitch: 0.94 + Math.random() * 0.12, minGap: 70 });
 }
 
 const fpsCounter = document.createElement('div');
@@ -48150,19 +47634,20 @@ function updateFPSCounter(now) {
   fpsLastSample = now;
 }
 
+// How far something reached: a soft ring that runs out along the floor to exactly that far, over a low bank of haze in its colour.
+const _FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 function spawnAbilityAOEFX(pos, radius, color) {
-  if(window.PVP_BATTLE_SIM?.lowEffects)return;
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 });
-  const ring = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat);
-  ring.position.copy(pos); scene.add(ring);
-  let t = 0;
-  const tick = () => {
-    t += 0.03;
-    ring.scale.setScalar(1 + t * (radius / 0.2) * 0.9);
-    mat.opacity = 0.7 * (1 - t);
-    if (t < 1) requestAnimationFrame(tick); else scene.remove(ring);
-  };
-  requestAnimationFrame(tick);
+  if (radius < 0.5) { PVP_SPECKS.add('puff', { at: pos, size: radius, color, alpha: 0.5, life: 0.4, grow: 0.3, glow: true }); return; }      // (a trail, a small pop)
+  const start = radius * 0.2;
+  PVP_SPECKS.add('ring', { at: pos, turn: _FLAT, size: start, color, alpha: 0.95, life: 0.45, grow: radius / start, hold: 0.35, glow: true });
+  PVP_SPECKS.add('ring', { at: pos, turn: _FLAT, size: start, color, alpha: 0.35, life: 0.6, grow: radius * 0.8 / start, glow: true });
+  const near = pos.distanceTo(camera.position) < radius + 0.5, puffs = Math.min(14, Math.round(5 + radius * 1.5));
+  for (let i = 0; i < puffs; i++) {
+    const a = (i + Math.random() * 0.6) / puffs * Math.PI * 2, out = radius * (1.1 + Math.random() * 0.5);
+    PVP_SPECKS.add('puff', { at: { x: pos.x + Math.cos(a) * start, y: pos.y + 0.05, z: pos.z + Math.sin(a) * start }, v: { x: Math.cos(a) * out, y: 0.25, z: Math.sin(a) * out },
+      size: Math.min(0.5, 0.1 + radius * 0.06), color, alpha: near ? 0.16 : 0.3, life: 0.5, grow: 1.8 });
+  }
+  if (!near) PVP_SPECKS.add('puff', { at: pos, size: Math.min(1.2, radius * 0.35), color, alpha: 0.7, life: 0.18, grow: 1.6, glow: true });     // the pop itself (from inside it would only be a veil over your eyes)
 }
 
 function doMultishot(w, ab) {
@@ -48254,102 +47739,57 @@ function flashAbilityName(name) {
   pushFeedLine(I18N.lang === 'zh' ? I18N.ability(String(name || '')) : String(name || '').toUpperCase(), '', '#c9a4ff', false);
 }
 
-// The [E] box only when there is something to press E for (#37); it used to sit there as "[E] —".
+// The [E] box, there only when there is something to press E for (#37). abilityBox() says what it should show: the name, what it does,
+// the key, how full the bar is (0..1) and its colour, and whether pressing would do anything; updateAbilityHUD runs every frame and
+// writes only what is different. (Writing the same words again each time had them laid out, and translated, again each time.)
+const _abilityBoxNow = {};
 function updateAbilityHUD() {
-  _updateAbilityHUD();
-  const box = document.getElementById('ability-hud'), name = document.getElementById('ability-name');
-  if (box && name) {
-    const want = name.textContent === '—' ? 'none' : '';
-    if (box.style.display !== want) box.style.display = want;
-  }
+  const want = abilityBox(), was = _abilityBoxNow, $ = id => document.getElementById(id);
+  if (!!want !== was.on) { was.on = !!want; const box = $('ability-hud'); if (box) box.style.display = want ? '' : 'none'; }
+  if (!want) return;
+  const { name, desc = '', key = '[E]', full = 1, ready = true, color = ready ? '#4caf50' : '#e74c3c' } = want;
+  if (was.name !== name) $('ability-name').textContent = was.name = name;
+  if (was.desc !== desc) $('ability-desc').textContent = was.desc = desc;
+  if (was.key !== key) $('ability-key-hint').textContent = was.key = key;
+  if (was.full !== full) { was.full = full; $('ability-cd-fill').style.width = full * 100 + '%'; }
+  if (was.color !== color) $('ability-cd-fill').style.background = was.color = color;
+  if (was.ready !== ready) { was.ready = ready; $('ability-key-hint').style.opacity = ready ? '1' : '0.4'; }
 }
-function _updateAbilityHUD() {
-  const nameEl = document.getElementById('ability-name');
-  const fillEl = document.getElementById('ability-cd-fill');
-  const descEl = document.getElementById('ability-desc');
-  const keyEl  = document.getElementById('ability-key-hint');
-  if (!nameEl || !fillEl) return;
-  if(activeSlot==='primary'&&currentWeapon?.id==='harpoon_gun'){
-    const ready=window.PVP_TETHER_WEAPONS?.latched;
-    nameEl.textContent='Reel';fillEl.style.width='100%';fillEl.style.background=ready?'#4caf50':'#555';
-    if(descEl)descEl.textContent='R winches the line all the way in: walls pull you right up to the bolt (jump lets go), enemies get dragged to you · Right-click recalls all bolts';
-    if(keyEl){keyEl.textContent='[R]';keyEl.style.opacity=ready?'1':'.4';}
-    return;
+function abilityBox() {
+  const grey = '#555', share = (part, whole) => Math.max(0, Math.min(1, part / whole));
+  const cooling = (item, ab) => { const cd = abilityCooldownFor(item, ab), full = cd <= 0 ? 1 : share(Date.now() - (abilityCDs[item.id] || 0), cd); return { name: ab.name, desc: ab.desc, full, ready: full >= 1 }; };
+  if (activeSlot === 'primary' && currentWeapon?.id === 'harpoon_gun') {
+    const ready = !!window.PVP_TETHER_WEAPONS?.latched;
+    return { name: 'Reel', desc: 'R winches the line all the way in: walls pull you right up to the bolt (jump lets go), enemies get dragged to you · Right-click recalls all bolts', key: '[R]', ready, color: ready ? undefined : grey };
   }
-  if(activeSlot==='primary'&&currentWeapon?.id==='hellfire'){
-    nameEl.textContent=`Hellfire Core · ${hellfireCores}/3`;fillEl.style.width=(hellfireCores/3*100)+'%';
-    fillEl.style.background=hellfireCores?'#ff7527':'#555';
-    if(descEl)descEl.textContent='Three cores per life · no cooldown';
-    if(keyEl)keyEl.textContent='[AIM / E]';return;
-  }
+  if (activeSlot === 'primary' && currentWeapon?.id === 'hellfire')
+    return { name: `Hellfire Core · ${hellfireCores}/3`, desc: 'Three cores per life · no cooldown', key: '[AIM / E]', full: hellfireCores / 3, color: hellfireCores ? '#ff7527' : grey };
   if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'satchel') {
-    const count = activeSatchels.filter(s => s.ownerId === myId).length;
-    nameEl.textContent = 'Detonate'; fillEl.style.width = '100%';
-    fillEl.style.background = count ? '#4caf50' : '#555';
-    if (keyEl) { keyEl.textContent = '[E]'; keyEl.style.opacity = count ? '1' : '0.4'; }
-    if (descEl) descEl.textContent = `${count} deployed`;
-    return;
+    let count = 0; for (const s of activeSatchels) if (s.ownerId === myId) count++;
+    return { name: 'Detonate', desc: `${count} deployed`, ready: count > 0, color: count ? undefined : grey };
   }
-
-  // Show melee ability when melee slot is active
   if (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
-    const item = equippedMeleeItem();
-    const ab = item?.ability;
-    if (!ab) { nameEl.textContent = '—'; fillEl.style.width = '100%'; fillEl.style.background='#555'; return; }
-    nameEl.textContent = ab.name;
-    if (descEl) descEl.textContent = ab.desc || '';
-    if (keyEl) { keyEl.textContent = '[E]'; keyEl.style.opacity = '1'; }
+    const item = equippedMeleeItem(), ab = item?.ability;
+    if (!ab) return null;
     if (ab.hold) {                                         // the chainsaw: hold the key, the saw revs; the fuel gauge is the row under this box
-      const on = !!meleeAbilityBuff?.hold;
-      nameEl.textContent = on ? ab.name + ' · REVVING' : ab.name;
-      fillEl.style.width = '100%'; fillEl.style.background = on ? '#ff9a2a' : (chainsawFuel > 0 ? '#4caf50' : '#555');
-      if (keyEl) { keyEl.textContent = '[HOLD E]'; keyEl.style.opacity = chainsawFuel > 0 ? '1' : '0.4'; }
-      return;
+      const on = !!meleeAbilityBuff?.hold, fuel = chainsawFuel > 0;
+      return { name: on ? ab.name + ' · REVVING' : ab.name, desc: ab.desc, key: '[HOLD E]', ready: fuel, color: on ? '#ff9a2a' : fuel ? undefined : grey };
     }
+    const box = cooling(item, ab);
     if (ab.type === 'melee_throw' && (item.baseId || item.id) === 'spear') {   // Throw Spear: the spears you have left
-      nameEl.textContent = `${ab.name} · ${spearsLeft}/${SPEAR_THROWS}`;
-      if (!spearsLeft) { if (descEl) descEl.textContent = 'No spears left this life'; fillEl.style.width = '100%'; fillEl.style.background = '#555'; if (keyEl) keyEl.style.opacity = '0.4'; return; }
+      box.name = `${ab.name} · ${spearsLeft}/${SPEAR_THROWS}`;
+      if (!spearsLeft) return { name: box.name, desc: 'No spears left this life', ready: false, color: grey };
     }
     if (ab.combo) {                                        // a combo: the pips of the chain, and the window left to press E again
-      const C = meleeCombo && meleeCombo.itemId === item.id ? meleeCombo : null, nowH = Date.now();
-      nameEl.textContent = `${ab.name}  ${ab.combo.map((s, i) => (C && i <= C.step) ? '●' : '○').join(' ')}`;
-      if (C && !C.final && nowH < C.windowUntil) {
-        if (descEl) descEl.textContent = `NEXT [E]: ${ab.combo[C.step + 1].name}`;
-        fillEl.style.width = (Math.max(0, Math.min(1, (C.windowUntil - nowH) / (ab.comboWindow || 1200))) * 100) + '%';
-        fillEl.style.background = '#ffcc33'; if (keyEl) keyEl.style.opacity = '1';
-        return;
-      }
+      const C = meleeCombo && meleeCombo.itemId === item.id ? meleeCombo : null, left = C ? C.windowUntil - Date.now() : 0;
+      box.name = `${ab.name}  ${ab.combo.map((s, i) => (C && i <= C.step) ? '●' : '○').join(' ')}`;
+      if (C && !C.final && left > 0) return { name: box.name, desc: `NEXT [E]: ${ab.combo[C.step + 1].name}`, full: share(left, ab.comboWindow || 1200), color: '#ffcc33' };
     }
-    const elapsed = Date.now() - (abilityCDs[item.id] || 0);
-    const cd = abilityCooldownFor(item, ab);
-    const pct = cd <= 0 ? 1 : Math.min(1, elapsed / cd);
-    fillEl.style.width = (pct * 100) + '%';
-    fillEl.style.background = pct >= 1 ? '#4caf50' : '#e74c3c';
-    if (keyEl) keyEl.style.opacity = pct >= 1 ? '1' : '0.4';
-    return;
+    return box;
   }
-
-  // Default: show gun weapon ability
-  const w = currentWeapon;
-  const _hudAb = equippedAbility(w);
-  if (!_hudAb) { nameEl.textContent = '—'; fillEl.style.width = '100%'; fillEl.style.background='#555'; if (keyEl) keyEl.textContent='[E]'; if (descEl) descEl.textContent=''; return; }
-  if (_hudAb.type === 'charge') {
-    nameEl.textContent = _hudAb.name;
-    if (descEl) descEl.textContent = _hudAb.desc || '';
-    fillEl.style.width = '100%';
-    fillEl.style.background = '#4caf50';
-    if (keyEl) { keyEl.textContent = '[HOLD]'; keyEl.style.opacity = '1'; }
-    return;
-  }
-  nameEl.textContent = _hudAb.name;
-  if (descEl) descEl.textContent = _hudAb.desc || '';
-  if (keyEl) keyEl.textContent = '[E]';
-  const elapsed = Date.now() - (abilityCDs[w.id] || 0);
-  const cd = abilityCooldownFor(w, _hudAb);
-  const pct = cd <= 0 ? 1 : Math.min(1, elapsed / cd);
-  fillEl.style.width = (pct * 100) + '%';
-  fillEl.style.background = pct >= 1 ? '#4caf50' : '#e74c3c';
-  if (keyEl) keyEl.style.opacity = pct >= 1 ? '1' : '0.4';
+  const ab = equippedAbility(currentWeapon);
+  if (!ab) return null;
+  return ab.type === 'charge' ? { name: ab.name, desc: ab.desc, key: '[HOLD]' } : cooling(currentWeapon, ab);
 }
 
 function startCycleBurst(wStats) {
@@ -48470,6 +47910,7 @@ function updateBowDraw() {
   H.rear.position.z = H.rearHome.z + hand; shot.handMoved = true;
 }
 
+let _shotStampAt = 0;
 function tryShoot() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_LOBBY_CASE?.active) return;
@@ -48548,13 +47989,16 @@ function tryShoot() {
   }
   const pool = weaponAmmo[currentWeaponIdx];
   const adminInfAmmo = (adminInfiniteAmmoActive() && currentWeapon.id!=='omega_pistol') || !!currentWeapon.endless;   // (an endless gun spends nothing)
-  if (pool.ammo <= 0 && !adminInfAmmo) { if (pool.reserve > 0 && !wStats.noReload) startReload(); else dryFire(); return; }
+  if (pool.ammo <= 0 && !adminInfAmmo) { reloadOrClick(pool, wStats); return; }
   if (wStats.drawMs && !forcedShot && !_bowShot?.loose) { startBowDraw(wStats.drawMs, shooting && !!currentWeapon.holdDraw); return; }   // 🏹 pull first; the draw calls back to loose
   const preShotAmmo = pool.ammo;
 
-  // Preserve fractional cadence during sustained fire without queuing missed shots.
-  const interval=effectiveFireRate*activeRateMult;
-  lastShot = wStats.preciseCadence && shooting && now-lastShot < interval*2 ? lastShot+interval : now;
+  const shotStamp = now === _shotStampAt ? `${now}b` : String(now);     // (two rounds in one frame are still two rounds)
+  _shotStampAt = now;
+  const interval=effectiveFireRate*activeRateMult, late=now-lastShot-interval;
+  // With the trigger held, a shot that came due part of the way through a frame counts from when it was due: 60 or 144 frames, the same
+  // rounds a minute. (Anything later than one frame was a fresh pull, and counts from now.)
+  lastShot = shooting && late >= 0 && late <= frameGap ? now - late : now;
   if (wStats.id === 'chain_gun') chainGunAdvanceSpin();
   // Sustained-fire spread bloom: a weapon can get a little less precise the
   // longer the trigger stays down, on top of its fixed recoil climb. Applies
@@ -48580,8 +48024,8 @@ function tryShoot() {
     } else {
       // Auto-continue the burst: one tap or one auto-fire tick fires all N
       // shots on its own, whether or not the trigger is still held.
-      const burstIdx = currentWeaponIdx;
-      setTimeout(() => { if (currentWeaponIdx === burstIdx) { if (wStats.quietBurst) lastShot = 0; tryShoot(); } }, wStats.fireRate);   // (a committed burst: the rate gate must not eat its second bullet)
+      const burstIdx = currentWeaponIdx, burstSlot = activeSlot;
+      setTimeout(() => { if (currentWeaponIdx === burstIdx && activeSlot === burstSlot && !isDead) { if (wStats.quietBurst) lastShot = 0; tryShoot(); } }, wStats.fireRate);   // (a committed burst: the rate gate must not eat its second bullet)
     }
   } else if (heat && wStats.heatWindow) {
     heat.lastFireAt = now;
@@ -48591,12 +48035,7 @@ function tryShoot() {
   ammo = pool.ammo;
   syncHeldAmmoModelForIndex(currentWeaponIdx);
   updateAmmoHUD();
-  if (GAMEPLAY_SETTINGS.autoReload && pool.ammo <= 0 && pool.reserve > 0 && !wStats.noReload) {
-    setTimeout(() => {
-      const latest = weaponAmmo[currentWeaponIdx];
-      if (!reloading && latest && latest.ammo <= 0 && latest.reserve > 0) startReload();
-    }, 120);
-  }
+  autoReloadSoon(pool, wStats);
   expireSpawnShield(); // firing breaks the spawn shield
   try { afterPlayerShot(currentWeapon.id, now); } catch (e) { console.warn('[shot fx]', e); }   // flame jet, water spray
   // the revolver shotgun's kick throws the shooter back from where they aim: a weaker Air Blast, once a pull
@@ -48620,6 +48059,7 @@ function tryShoot() {
     const lock = adminAimbotTarget();
     if (lock) baseDir = lock.pos.clone().sub(camera.position).normalize();
   }
+  aimFromMuzzle(muzzleWorld, baseDir);
   let trickShotTarget = null;
 
   // Apply ability buff for this shot
@@ -48636,8 +48076,7 @@ function tryShoot() {
     const spec = wStats.trickShot;
     const lockedPid = gunslingerLocked ? gunslingerLockTargetId : null;
     const mesh = lockedPid && remoteMeshes[lockedPid];
-    if (mesh && mesh.visible && !players[lockedPid]?.dead && !friendlyFireBlocked(lockedPid, myId)
-        && hasLineOfSight(camera.position.x, camera.position.z, mesh.position.x, mesh.position.z)) {
+    if (mesh && mesh.visible && !players[lockedPid]?.dead && !friendlyFireBlocked(lockedPid, myId) && canSeeBody(mesh)) {
       const hitPos = mesh.position.clone().setY(mesh.position.y + 1.05);
       const direct = hitPos.clone().sub(muzzleWorld);
       if (direct.lengthSq() > 0.0001) {
@@ -48714,7 +48153,7 @@ function tryShoot() {
         const mesh = remoteMeshes[T.pid];
         if (!mesh || !mesh.visible || players[T.pid]?.dead || friendlyFireBlocked(T.pid, myId)) return;
         const hitPos = mesh.position.clone().setY(mesh.position.y + 1.05);
-        if (!hasLineOfSight(camera.position.x, camera.position.z, mesh.position.x, mesh.position.z)) return;
+        if (!canSeeBody(mesh)) return;
         spawnHitParticle(hitPos);
         emitHit(T.pid, id, shotWeaponId, hitPos, false);
       }, wait);
@@ -48733,8 +48172,8 @@ function tryShoot() {
       socket.emit('shoot', {
         x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z,
         dx: spreadDir.x, dy: spreadDir.y, dz: spreadDir.z,
-        weapon: shotWeaponId, projectileId: `local_${myId}_${now}_${p}`,
-        ...(wStats.ammoPerShot ? { volley: `${myId}_${now}` } : {}),                  // (a volley: the server lets all of it through)
+        weapon: shotWeaponId, projectileId: `local_${myId}_${shotStamp}_${p}`,
+        ...(wStats.ammoPerShot ? { volley: `${myId}_${shotStamp}` } : {}),                  // (a volley: the server lets all of it through)
         ...(wStats.voltArc ? { arc: voltPlan(spreadDir) } : {}),                       // (the Volt Arc: the bolt itself, so everybody sees the same one)
       });
       if (wStats.hitscan) {
@@ -48744,8 +48183,8 @@ function tryShoot() {
       const bColor = wStats.randomBulletColor
         ? PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)]
         : (forcedShot?.bulletColor ?? ab?.bulletColor ?? wStats.bulletColor);
-      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, (forcedShot?.bulletSize ?? wStats.bulletSize) * drawSize, shotWeaponId);
-      if (wStats.echo) _queueEcho(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, wStats.bulletSize, shotWeaponId, {}, wStats.echo.ms);
+      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${shotStamp}_${p}`, true, shotSpeed, bColor, (forcedShot?.bulletSize ?? wStats.bulletSize) * drawSize, shotWeaponId);
+      if (wStats.echo) _queueEcho(muzzleWorld, spreadDir, `local_${myId}_${shotStamp}_${p}`, true, shotSpeed, bColor, wStats.bulletSize, shotWeaponId, {}, wStats.echo.ms);
     }
   }
 }
@@ -48798,10 +48237,7 @@ function chainMaulHitZone(start, head, previousHead, target) {
 function updateChainMaulSwing(dt) {
   const s = chainMaulSwing;
   if (!s) return;
-  if (isDead || !gameStarted || countdownActive || SOCIAL_VIEW.mode || s.epoch !== matchEpoch
-      || activeSlot !== 'melee' || meleeModels[selectedMeleeIdx] !== s.model) {
-    finishChainMaulSwing(); return;
-  }
+  if (meleeMoveOver(s)) { finishChainMaulSwing(); return; }
   const oldTime = s.elapsed;
   s.elapsed = Math.min(s.duration, s.elapsed + dt);
   camera.updateMatrixWorld(true);
@@ -48824,32 +48260,19 @@ function updateChainMaulSwing(dt) {
     head.copy(ray.at(distance, new THREE.Vector3()));
     if (progress >= 0.20 && progress <= 0.72) {
       for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-        if (!mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
-        if (mesh.position.distanceToSquared(camera.position) > (s.item.range + 2) ** 2) continue;
+        if (!mayStrike(pid, mesh) || mesh.position.distanceToSquared(camera.position) > (s.item.range + 2) ** 2) continue;
         const zone = chainMaulHitZone(start, head, previous || head, mesh.position);
         if (!zone) continue;
         const body = mesh.position.clone(); body.y += 0.95;
         if (!hasLineOfSight(start.x, start.z, body.x, body.z, start.y, body.y)) continue;
         if (zone === 'head' && !s.damaged.has(pid)) {
           s.damaged.add(pid);
-          const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-          if (dummy) handleDummyHit(dummy, mesh, { weaponId: s.item.id }, body);
-          else emitHit(pid, `${s.id}_${pid}`, s.item.id, body, false, { damageOverride: s.item.damage });
-          spawnHitParticle(body);
+          strikeFoe({ pid, mesh, at: body }, s.id, s.item.id, undefined, s.item.damage);
           playSoundEvent('melee_impact', { material: 'heavy', volume: 1, minGap: 60 });
-        } else if (zone === 'chain' && !s.pulled.has(pid) && !s.damaged.has(pid) && !inLobby
-            && !TRAINING_DUMMIES.some(d => d.id === pid)) {
+        } else if (zone === 'chain' && !s.pulled.has(pid) && !s.damaged.has(pid) && !inLobby) {
           s.pulled.add(pid);
-          const direction = camera.position.clone().sub(mesh.position); direction.y = 0;
-          if (direction.lengthSq() > 0.01) {
-            direction.normalize();
-            const bot = resolveBot(pid);
-            if (bot && !bot.dead) {
-              bot.kbVX = direction.x * 26; bot.kbVZ = direction.z * 26;
-              bot.yVel = Math.max(bot.yVel || 0, 2);
-            } else socket.emit('grapplePull', { targetId: pid, weapon: 'chain_hammer', x: direction.x, z: direction.z, force: 26 });
-            playSoundEvent('deflect_ping', { volume: 0.65, minGap: 120 });
-          }
+          reelIn(pid, mesh, 26, 2);
+          playSoundEvent('deflect_ping', { volume: 0.65, minGap: 120 });
         }
       }
     }
@@ -48876,7 +48299,7 @@ function updateFistStrike(dt) {
   const reach=new THREE.Line3(origin,origin.clone().addScaledVector(forward,s.item.range));
   let best=null,bestDistance=Infinity;
   for(const [pid,mesh]of Object.entries(remoteMeshes)) {
-    if(pid===myId || !mesh.visible || players[pid]?.dead || resolveBot(pid)?.dead || friendlyFireBlocked(pid,myId))continue;
+    if (!mayStrike(pid, mesh) || resolveBot(pid)?.dead) continue;
     const scale=mesh._bodyScale || 1;
     const target=mesh.position.clone().add(new THREE.Vector3(0,scale,0));
     const closest=reach.closestPointToPoint(target,true,new THREE.Vector3());
@@ -48886,12 +48309,29 @@ function updateFistStrike(dt) {
   }
   if(best) {
     fistStrike=null;
-    const dummy=TRAINING_DUMMIES.find(d=>d.id===best.pid);
-    if(dummy)handleDummyHit(dummy,best.mesh,{weaponId:'fists'},best.target);
-    else emitHit(best.pid,`fist_${myId}_${Date.now()}`,'fists',best.target);
-    playSoundEvent('melee_impact',{material:'fist',volume:.95,minGap:60});spawnHitParticle(best.target);
+    strikeFoe({ pid: best.pid, mesh: best.mesh, at: best.target }, `fist_${myId}_${Date.now()}`, 'fists');
+    playSoundEvent('melee_impact',{material:'fist',volume:.95,minGap:60});
     gojoOnFistHit(meleeModels[s.idx], best.target);
   } else if(s.elapsed>=s.end)fistStrike=null;
+}
+// How long a stroke of each kind takes: this share of its cooldown, and never longer than so many milliseconds.
+const SWING_TIME = {
+  slam: [0.78, 600], chop: [0.62, 380], bash: [0.70, 440], thrust: [0.58, 380], stab: [0.42, 260], punch: [0.40, 220], spin: [0.85, 500], slash: [0.65, 440],
+};
+// The stroke itself, and which side it comes from: decided once, here, not frame by frame.
+function beginSwingAnim(model, prof, cd, share, longest) {
+  meleeSwingType = MELEE_SWING_TYPES[selectedMeleeIdx] || 'slash';
+  meleeSwingDur = prof ? Math.min(prof.ms, cd * 0.95) : Math.min(cd * share, longest);
+  meleeSwingT = 0;
+  if (!model) return;
+  if (meleeSwingType === 'punch') model._punchLeft = !model._punchLeft;
+  else if (prof?.alt) model._swingSide = (model._swingSide || 1) * -1;
+  else if (meleeSwingType === 'slash') model._slashSide = (model._slashSide || 1) * -1;
+  else if (meleeSwingType === 'thrust') model._thrustDir = (model._thrustDir || 1) * -1;
+  if (!prof?.park) return;
+  const sd = model._swingSide || 1, { position: at, rotation: turn } = model;
+  model._swingKeys = [_MS(.001, [(at.x - MELEE_REST_POS.x) * sd, at.y - MELEE_REST_POS.y, at.z - MELEE_REST_POS.z], [turn.x, turn.y * sd, turn.z * sd]), ...prof.keys];
+  model._park = null;
 }
 function tryMelee() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
@@ -48912,17 +48352,12 @@ function tryMelee() {
   const revving = meleeAbilityBuff?.type === 'revup';
   const isSaw = (item.baseId || item.id) === 'chainsaw';
   const effectiveCooldown = !revving ? item.cooldown : isSaw ? (item.ability?.autoMs || 15) : (item.ability?.autoMs || 150);
-  if (now - lastMelee < effectiveCooldown) return;
-  lastMelee = now;
+  const late = now - lastMelee - effectiveCooldown;
+  if (late < 0) return;
+  lastMelee = (shooting || revving) && late <= frameGap ? now - late : now;      // (held down, it keeps time whatever the frame rate: see tryShoot)
   window.PVP_BLACKOUT?.slash(item.baseId||item.id);
-  // A skin renames the item — equippedMeleeItem() hands back the SKIN's id, with
-  // the base one under `baseId`. The sound follows the base, exactly as the swing
-  // animation below already does (it indexes MELEE_SWING_TYPES by selectedMeleeIdx
-  // and never looks at the skin), because a melee skin is a new coat of paint and
-  // not a new weapon — effectiveMeleeItem() keeps the base's reach, cooldown and
-  // ability for the same reason. Reading item.id here instead made the Pruning
-  // Chainsaw stop sounding like a chainsaw and left every skinned melee on the
-  // generic swish.
+  // The sound follows the base weapon, not the skin (whose id equippedMeleeItem() hands back): a skin is a new coat of paint, and a chainsaw
+  // painted as pruning shears still sounds like a chainsaw.
   const soundId = item.baseId || item.id;
   const sawDry = soundId === 'chainsaw' && chainsawFuel <= 0;
   if (soundId === 'chainsaw' && !sawDry) {
@@ -48941,39 +48376,12 @@ function tryMelee() {
   }
 
   // Trigger swing animation — each swing type has its own characteristic duration
-  meleeSwingType = MELEE_SWING_TYPES[selectedMeleeIdx] || 'slash';
   const cd = (revving && !isSaw) ? effectiveCooldown : item.cooldown;   // a stroke that is over before the next one starts
-  const _prof = MELEE_SWING[_meleeSwingId(selectedMeleeIdx)];
-  meleeSwingDur = _prof ? Math.min(_prof.ms, cd * 0.95)
-                : meleeSwingType === 'slam'   ? Math.min(cd * 0.78, 600)   // slow, weighty overhead
-                : meleeSwingType === 'chop'   ? Math.min(cd * 0.62, 380)   // faster than slam, less wind-up
-                : meleeSwingType === 'bash'   ? Math.min(cd * 0.70, 440)   // medium shove
-                : meleeSwingType === 'thrust' ? Math.min(cd * 0.58, 380)   // lunge + recover
-                : meleeSwingType === 'stab'   ? Math.min(cd * 0.42, 260)   // very fast snap
-                : meleeSwingType === 'punch'  ? Math.min(cd * 0.40, 220)   // very fast jab
-                : meleeSwingType === 'spin'   ? Math.min(cd * 0.85, 500)   // full rotation needs more time
-                : Math.min(cd * 0.65, 440);                                // slash default
-  meleeSwingT = 0;
+  const swingModel = meleeModels[selectedMeleeIdx];
+  beginSwingAnim(swingModel, MELEE_SWING[_meleeSwingId(selectedMeleeIdx)], cd, ...(SWING_TIME[MELEE_SWING_TYPES[selectedMeleeIdx]] || SWING_TIME.slash));
   if (soundId === 'fists') meleeSwingDur = item.cooldown * .95;
   if (revving && item.ability?.lunge) startAutoLunge(item.ability.lunge);   // swing forward, and go with it
-  // Which side/direction this swing uses — decided ONCE here, at swing
-  // start, not per-frame in updateMeleeSwing(). It used to toggle
-  // _punchLeft on every frame the swing played, so the "active" hand
-  // flickered mid-punch instead of picking one side for the whole swing.
-  const swingModel = meleeModels[selectedMeleeIdx];
-  if (swingModel) {
-    swingModel._onSwing?.({revving,sawDry});                             // cosmetic swing response, separate from the hit test
-    if (meleeSwingType === 'punch') swingModel._punchLeft = !swingModel._punchLeft;
-    else if (_prof && _prof.alt) swingModel._swingSide = (swingModel._swingSide || 1) * -1;
-    else if (meleeSwingType === 'slash') swingModel._slashSide = (swingModel._slashSide || 1) * -1;
-    else if (meleeSwingType === 'thrust') swingModel._thrustDir = (swingModel._thrustDir || 1) * -1;
-    if (_prof && _prof.park) {
-      const sd = swingModel._swingSide || 1, m = swingModel;
-      swingModel._swingKeys = [_MS(.001, [(m.position.x - MELEE_REST_POS.x) * sd, m.position.y - MELEE_REST_POS.y, m.position.z - MELEE_REST_POS.z],
-                                        [m.rotation.x, m.rotation.y * sd, m.rotation.z * sd]), ..._prof.keys];
-      swingModel._park = null;
-    }
-  }
+  swingModel?._onSwing?.({revving,sawDry});                             // cosmetic swing response, separate from the hit test
 
   window.PVP_TROWEL?.struck(soundId, item.range);   // 🧱 the Trowel knocks a brick wall loose; any swing freezes a moving one
   if (soundId === 'chain_hammer') { startChainMaulSwing(item); return; }
@@ -48987,126 +48395,75 @@ function tryMelee() {
     meleeStrike = { item, soundId, sawDry, at: now + item.windupMs, until: now + item.windupMs + (item.lingerMs || 0) };
     return;
   }
-  const struck = meleeStrikeScan(item, soundId, sawDry, now);
-  if (struck) spawnHitParticle(struck);   // a miss leaves no flash at the end of your reach
+  meleeStrikeScan(item, soundId, sawDry, now);
 }
 
-// The part of a melee swing that finds and hurts the target. Returns where it landed, or null for a miss.
-function meleeStrikeScan(item, soundId, sawDry, now) {
-  const forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  let hitPos = null;
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
+// Who a swing lands on: of everybody within its reach, in front of you, on your storey and not behind a wall, the one nearest the crosshair.
+function meleeTarget(range) {
+  const me = camera.position, forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
+  let best = null, bestDot = 0.55;
+  for (const pid in remoteMeshes) {
+    const mesh = remoteMeshes[pid], size = mesh._bodyScale || 1;
     if ((!mesh.visible && !mesh._ragdoll) || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
-    const toTarget = mesh.position.clone().sub(camera.position);
-    toTarget.y = 0;
-    const dist = toTarget.length();
-    if (dist > item.range + ((mesh._bodyScale || 1) - 1) * 0.7 * (mesh._hitMul || 1) || dist < 0.05) continue;
-    const dir = toTarget.normalize();
-    if (forward.dot(dir) < 0.55) continue;
-    if (soundId === 'knife' && !hasLineOfSight(camera.position.x,camera.position.z,mesh.position.x,mesh.position.z,camera.position.y-.4,mesh.position.y+1)) continue;
-    hitPos = mesh.position.clone(); hitPos.y += 1.0 * (mesh._bodyScale || 1);
-    meleeModels[selectedMeleeIdx]?._onFoundryContact?.(hitPos);
-    if (soundId !== 'chainsaw' || sawDry) {
-      playSoundEvent('melee_impact', { material: MELEE_SWING_SOUND[soundId], volume: 0.95, minGap: 60 });
-    }
+    const dir = mesh.position.clone().sub(me).setY(0), dist = dir.length();
+    if (dist > range + (size - 1) * 0.7 * (mesh._hitMul || 1)) continue;
+    const under = me.y - 1.65 - (mesh.position.y + 1.8 * size), over = mesh.position.y - (me.y + 0.15);   // the gap between your feet and their head, their feet and yours
+    if (under > 1 || over > 1) continue;
+    const dot = dist < 0.05 ? 1 : forward.dot(dir.divideScalar(dist));
+    if (dot < bestDot || !canSeeBody(mesh)) continue;
+    best = { pid, mesh, dir }; bestDot = dot;
+  }
+  return best;
+}
+// The part of a melee swing that finds and hurts the target. Returns where it landed, or null for a miss (which leaves no flash).
+function meleeStrikeScan(item, soundId, sawDry, now) {
+  const target = meleeTarget(item.range);
+  if (!target) return null;
+  const { pid, mesh, dir } = target, model = meleeModels[selectedMeleeIdx], bot = resolveBot(pid);
+  const hitPos = mesh.position.clone(); hitPos.y += 1.0 * (mesh._bodyScale || 1);
+  const foe = { pid, mesh, at: hitPos }, revving = meleeAbilityBuff?.type === 'revup', saws = soundId === 'chainsaw' && !sawDry;
+  const spent = type => meleeAbilityBuff?.type === type && meleeAbilityBuff.usesLeft > 0;           // a blow made ready beforehand...
+  const spend = () => { if (--meleeAbilityBuff.usesLeft <= 0) meleeAbilityBuff = null; };           // ...is used up by landing
+  model?._onFoundryContact?.(hitPos);
+  if (!saws) playSoundEvent('melee_impact', { material: MELEE_SWING_SOUND[soundId], volume: 0.95, minGap: 60 });
+  else if (model?._onSawContact) model._onSawContact();
+  else playSoundEvent('chainsaw_hit', { volume: 1.35, minGap: 80 });
 
-    // Determine effective weapon ID and handle buffs
-    let effectiveWeaponId = soundId === 'knife' ? 'knife' : item.id;
-    if ((soundId === 'knife' || meleeAbilityBuff?.type === 'instakill' && meleeAbilityBuff.usesLeft > 0) && isKnifeBackstabTarget(mesh)) {
-      effectiveWeaponId = 'knife_instakill';
-      if (soundId !== 'knife') {
-        meleeAbilityBuff.usesLeft--;
-        if (meleeAbilityBuff.usesLeft <= 0) meleeAbilityBuff = null;
-      }
-      flashScreen('rgba(255,0,0,0.35)', 250);
-    } else if (meleeAbilityBuff?.type === 'heavy' && meleeAbilityBuff.usesLeft > 0) {
-      // Double damage: emit hit twice
-      meleeAbilityBuff.usesLeft--;
-      if (meleeAbilityBuff.usesLeft <= 0) meleeAbilityBuff = null;
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) { handleDummyHit(dummy, mesh, { weaponId: item.id }, hitPos.clone()); handleDummyHit(dummy, mesh, { weaponId: item.id }, hitPos.clone()); }
-      else { emitHit(pid, `melee_${myId}_${now}_a`, item.id, hitPos.clone()); emitHit(pid, `melee_${myId}_${now}_b`, item.id, hitPos.clone()); }
-      spawnHitParticle(hitPos);
-      break;
-    }
+  const heavy = spent('heavy');
+  let weaponId = soundId === 'knife' ? 'knife' : item.id;
+  if ((soundId === 'knife' || spent('instakill')) && isKnifeBackstabTarget(mesh)) {
+    weaponId = 'knife_instakill';
+    if (soundId !== 'knife') spend();
+    flashScreen('rgba(255,0,0,0.35)', 250);
+  } else if (heavy) {                                       // twice the damage: it lands twice
+    spend();
+    for (const n of ['a', 'b']) strikeFoe(foe, `melee_${myId}_${now}_${n}`, item.id);
+    return hitPos;
+  }
+  const weak = sawDry ? Math.round(item.damage * 0.25) : undefined;      // a saw with no fuel is a lump of iron
+  strikeFoe(foe, `melee_${myId}_${now}`, weaponId, weak, weak);
 
-    const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-    if (soundId === 'chainsaw' && !sawDry) {
-      const model=meleeModels[selectedMeleeIdx];
-      if (model?._onSawContact) model._onSawContact();
-      else playSoundEvent('chainsaw_hit', { volume: 1.35, minGap: 80 });
-    }
-    const sawOpts = sawDry ? { damageOverride: Math.round(item.damage * 0.25) } : undefined;
-    if (dummy) handleDummyHit(dummy, mesh, sawDry ? { weaponId: effectiveWeaponId, damage: sawOpts.damageOverride } : { weaponId: effectiveWeaponId }, hitPos.clone());
-    else emitHit(pid, `melee_${myId}_${now}`, effectiveWeaponId, hitPos.clone(), false, sawOpts || {});
-    // Vampire Blade / Meat Cleaver: heal on hit
-    const healPerHit = item.healOnHit || (item.lifestealOnHit && meleeAbilityBuff?.type === 'revup' ? item.lifestealOnHit : 0);
-    if (healPerHit) {
-      const mult = meleeAbilityBuff?.lifestealMult || 1;
-      const healAmt = healPerHit * mult;
-      socket.emit('healSelf', { amount: healAmt });
-      const me = players[myId];
-      if (me) { me.hp = Math.min(Math.max(300, adminHpSetting()), (me.hp || 300) + healAmt); updateHealthHUD(me.hp); }
-      flashScreen('rgba(136,0,34,0.18)', 200);
-    }
-    // 🔥 Burn DOT (fire_poker) — drop a small burn zone at target
-    if (item.burnOnHit) {
-      const b = item.burnOnHit;
-      spawnBurnZone(mesh.position.clone(), b.radius, b.dps, b.dur);
-    }
-    // 🩸 Bleed DOT (machete) — only applies while Slash Combo is active
-    if (item.bleedOnHit && meleeAbilityBuff?.type === 'revup') {
-      const b = item.bleedOnHit;
-      spawnBurnZone(mesh.position.clone(), b.radius, b.dps, b.dur);
-    }
-    // ⬆️ Launch (cricket_bat / golf_club) — pop the target up
-    if (item.launchOnHit) {
-      const mult = (meleeAbilityBuff?.type === 'heavy' && item.ability?.launchMult) ? item.ability.launchMult : 1;
-      const launchVel = item.launchOnHit * mult;
-      const bot = resolveBot(pid);
-      if (bot) { bot.yVel = launchVel; bot.y = bot.y || 0; }
-    }
-    // 💨 Knockback (bat) — shove the target back along the swing direction.
-    // Bots only: there's no client authority to displace another real
-    // player's position, so a hit on a remote player just deals damage.
-    if (item.knockbackOnHit) {
-      const bot = resolveBot(pid);
-      if (bot) {
-        bot.kbVX = (bot.kbVX || 0) + dir.x * item.knockbackOnHit;
-        bot.kbVZ = (bot.kbVZ || 0) + dir.z * item.knockbackOnHit;
-      }
-    }
-    // 🔗 Chain (pipe) — splash to nearby enemies in radius at reduced damage
-    if (item.chainOnHit) {
-      const { radius, mult } = item.chainOnHit;
-      for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
-        if (pid2 === pid) continue;
-        if (mesh.position.distanceTo(mesh2.position) > radius) continue;
-        const hp2 = mesh2.position.clone().setY(1.0);
-        const d2 = TRAINING_DUMMIES.find(d => d.id === pid2);
-        if (d2) handleDummyHit(d2, mesh2, { weaponId: item.id, dmgMult: mult }, hp2);
-        else emitHit(pid2, `chain_${myId}_${now}_${pid2}`, item.id, hp2);
-        spawnHitParticle(hp2);
-      }
-    }
-    // Titan Hammer: AOE on every swing — hit ALL enemies in radius around contact
-    if (item.aoeOnSwing) {
-      const radius = item.aoeOnSwing;
-      for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
-        if (pid2 === pid) continue;
-        if (mesh.position.distanceTo(mesh2.position) > radius) continue;
-        const hp2 = mesh2.position.clone().setY(1.0);
-        const d2 = TRAINING_DUMMIES.find(d => d.id === pid2);
-        if (d2) handleDummyHit(d2, mesh2, { weaponId: item.id }, hp2);
-        else emitHit(pid2, `melee_aoe_${myId}_${now}_${pid2}`, item.id, hp2);
-        spawnHitParticle(hp2);
-      }
-    }
-    break;
+  const heal = item.healOnHit || (revving && item.lifestealOnHit) || 0;  // Vampire Blade, Meat Cleaver
+  if (heal) { healMe(heal * (meleeAbilityBuff?.lifestealMult || 1)); flashScreen('rgba(136,0,34,0.18)', 200); }
+  for (const pool of [item.burnOnHit, revving && item.bleedOnHit])       // 🔥 the poker's fire, 🩸 the machete's cuts
+    if (pool) spawnBurnZone(mesh.position.clone(), pool.radius, pool.dps, pool.dur);
+  if (bot && item.launchOnHit) { bot.yVel = item.launchOnHit; bot.y = bot.y || 0; }     // ⬆️ up they go (cricket bat, golf club)
+  if (bot && item.knockbackOnHit) {                         // 💨 shoved along the swing (bots only: nobody moves another person's body from here)
+    bot.kbVX = (bot.kbVX || 0) + dir.x * item.knockbackOnHit;
+    bot.kbVZ = (bot.kbVZ || 0) + dir.z * item.knockbackOnHit;
+  }
+  // 🔗 The pipe's splash, and the Titan Hammer's: everybody beside whoever was struck
+  const radius = item.chainOnHit?.radius || item.aoeOnSwing;
+  if (radius) for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
+    if (splashes(pid2, mesh2, mesh, radius)) strikeFoe({ pid: pid2, mesh: mesh2, at: mesh2.position.clone().setY(mesh2.position.y + 1) }, `splash_${myId}_${now}`, item.id);
   }
   return hitPos;
 }
 
+// Does a blow on `struck` carry over to this one beside them?
+function splashes(pid, mesh, struck, radius) {
+  return mesh !== struck && mayStrike(pid, mesh) && struck.position.distanceTo(mesh.position) <= radius;
+}
 let meleeStrike = null;   // { item, soundId, sawDry, at, until }: a blow still on its way down (the Frying Pan)
 function updateMeleeStrike() {
   const st = meleeStrike;
@@ -49114,13 +48471,8 @@ function updateMeleeStrike() {
   const now = Date.now();
   if (isDead || activeSlot !== 'melee' || equippedMeleeItem()?.id !== st.item.id) { meleeStrike = null; return; }   // put away, or you died: it never lands
   if (now < st.at) return;
-  const hit = meleeStrikeScan(st.item, st.soundId, st.sawDry, now);
-  if (hit) { spawnHitParticle(hit); meleeStrike = null; }
-  else if (now >= st.until) meleeStrike = null;   // nothing was struck: no flash marking the reach
+  if (meleeStrikeScan(st.item, st.soundId, st.sawDry, now) || now >= st.until) meleeStrike = null;
 }
-
-// Items that use arc (grenade) physics instead of straight bullets
-const THROWABLE_SUPPORT_IDS = new Set(['frag','smoke','confetti_cannon','moon_mine','rubber_duck','black_hole_seed','glitch_cube']);
 
 // Map every utility ID to the right sound event name (or null if it has its own already)
 const SUPPORT_SOUND = {
@@ -49174,7 +48526,7 @@ function startMedkitHeal(item) {
       me.hp = Math.max(1, Math.min(maxHp, me.hp + amount));
       updateHealthHUD(me.hp);
     }
-    spawnHitParticle(camera.position.clone().setY(1.4));
+    spawnHitParticle(underfoot(1.4));
     flashScreen('rgba(68,255,136,0.18)', 220);
     pushFeedLine('MEDKIT COMPLETE', `+${amount} HP`, '#66ddaa', false);
   }, duration);
@@ -49260,7 +48612,7 @@ function doGrappleHook(item) {
   if (!target) {
     showAnnouncement('GRAPPLE', 'No hook point', '#aaccff', 650);
     supportRechargeUntil[item.id] = Date.now() + 400;   // nothing was hooked: only a short fumble, not the full recharge
-    playSoundEvent('dryfire', { volume: 0.55, pitch: 1.25, minGap: 80 });
+    playSoundEvent('dry_fire', { volume: 0.55, pitch: 1.25, minGap: 80 });
     return;
   }
 
@@ -49297,12 +48649,8 @@ function doGrappleHook(item) {
 function doAirBlaster(item) {
   const now = Date.now();
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-  const flatForward = forward.clone(); flatForward.y = 0;
-  if (flatForward.lengthSq() < 0.001) flatForward.set(-Math.sin(euler.y), 0, -Math.cos(euler.y));
-  flatForward.normalize();
-  const origin = camera.position.clone();
-  const range = item.range || 13;
-  const cone = item.cone || 0.74;
+  const flat = _meleeForwardXZ(), origin = camera.position.clone();
+  const range = item.range || 13, cone = item.cone || 0.74, up = item.launchVel || 11;
   let hitSomething = false;
 
   const puffAt = origin.clone().addScaledVector(forward, 1.4);
@@ -49320,43 +48668,23 @@ function doAirBlaster(item) {
     hitSomething = true;
   }
 
-  const pushTarget = (pid, pos, isBot, ref) => {
-    const to = pos.clone().sub(origin);
-    to.y = 0;
-    const dist = to.length();
-    if (dist < 0.05 || dist > range) return;
-    const dirTo = to.clone().normalize();
-    const dot = flatForward.dot(dirTo);
-    if (dot < cone) return;
-    if (hasLineOfSight && !hasLineOfSight(origin.x, origin.z, pos.x, pos.z)) return;
-    const straightBonus = Math.max(0, (dot - cone) / (1 - cone));
-    const distanceFalloff = Math.max(0, 1 - dist / range);
-    const strength = (item.pushVel || 24) * (0.18 + 0.82 * distanceFalloff) * (0.35 + 0.65 * straightBonus);
-    if (strength < 3.2) return;
+  for (const { pid, at, d, dx, dz } of foesInReach(range, { fwd: flat, arc: cone, up: 6, down: 8 })) {
+    if (d < 0.05 || TRAINING_DUMMIES.some(x => x.id === pid)) continue;
+    const x = dx / d, z = dz / d, dot = flat.x * x + flat.z * z;
+    const aimed = Math.max(0, (dot - cone) / (1 - cone)), near = Math.max(0, 1 - d / range);
+    const strength = (item.pushVel || 24) * (0.18 + 0.82 * near) * (0.35 + 0.65 * aimed), lift = up * (0.25 + 0.75 * near);
+    if (strength < 3.2) continue;
     hitSomething = true;
-    spawnAbilityAOEFX(pos.clone().setY(1.0), 0.9 + strength * 0.035, 0xbfefff);
-    playSoundEvent('air_launch', { position: pos, remote: true, volume: 0.85, minGap: 80 });
-    if (isBot && ref) {
-      ref.kbVX = (ref.kbVX || 0) + dirTo.x * strength;
-      ref.kbVZ = (ref.kbVZ || 0) + dirTo.z * strength;
-      ref.yVel = Math.max(ref.yVel || 0, (item.launchVel || 11) * (0.25 + 0.75 * distanceFalloff));
-      ref.y = ref.y || 0;
-      ref._ringoutKiller = myId;
-      ref._ringoutKillerUntil = Date.now() + 4500;
-    } else {
-      socket.emit('airBlast', { targetId: pid, x: dirTo.x, z: dirTo.z, y: (item.launchVel || 11) * (0.25 + 0.75 * distanceFalloff), force: strength });
-    }
-  };
-
-  for (const bot of gameBots) {
-    if (bot.dead || bot.team === 'ally') continue;
-    pushTarget(bot.id, new THREE.Vector3(bot.x, 1.0, bot.z), true, bot);
-  }
-  const myTeam = players[myId] && players[myId].team;
-  for (const [pid, p] of Object.entries(players)) {
-    if (pid === myId || p.isBot || p.dead) continue;
-    if (myTeam && p.team === myTeam) continue;
-    pushTarget(pid, new THREE.Vector3(p.x, p.y || 1, p.z), false, p);
+    spawnAbilityAOEFX(at, 0.9 + strength * 0.035, 0xbfefff);
+    playSoundEvent('air_launch', { position: at, remote: true, volume: 0.85, minGap: 80 });
+    const bot = resolveBot(pid);
+    if (!bot) { socket.emit('airBlast', { targetId: pid, x, z, y: lift, force: strength }); continue; }
+    bot.kbVX = (bot.kbVX || 0) + x * strength;
+    bot.kbVZ = (bot.kbVZ || 0) + z * strength;
+    bot.yVel = Math.max(bot.yVel || 0, lift);
+    bot.y = bot.y || 0;
+    bot._ringoutKiller = myId;
+    bot._ringoutKillerUntil = now + 4500;
   }
   if (!hitSomething) showAnnouncement('AIR BLASTER', 'Too far or not lined up', '#aaccff', 650);
   else showAnnouncement('AIR BLASTER', 'WHOOSH', '#aaccff', 650);
@@ -49402,26 +48730,31 @@ function trySupport() {
   if (delay > 0) { const epoch = matchEpoch; setTimeout(() => { if (epoch !== matchEpoch || isDead) return; _trySupportEffect(item, now); }, delay); }
   else _trySupportEffect(item, now);
 }
+// 🧰 What using each item does. Anything not here heals, refills or blinks if its entry in SUPPORT_ITEMS says so.
+const deployField = item => { if (window.PVP_FIELD_UTILITIES?.deploy(item.id) === false) lastSupport = 0; };   // nothing to stick it to: no cooldown spent
+const SUPPORT_USES = {
+  bounce_pad: deployField, bear_trap: deployField,
+  smoke: throwSupportItem, moon_mine: throwSupportItem, rubber_duck: throwSupportItem, black_hole_seed: throwSupportItem,
+  confetti_cannon: throwSupportItem, glitch_cube: throwSupportItem,
+  flashbang_basic: throwFlashbang, stun_grenade: throwStunGrenade, air_grenade: throwAirGrenade,
+  molotov: throwThermite, acid_grenade: throwThermite, thermite: throwThermite,        // one bottle, three liquids
+  medkit: startMedkitHeal, adrenaline: applyAdrenaline, nano_shield: activateNanoShield,
+  land_mine: placeLandMine, claymore: placeClaymore, c4: placeC4, tripwire: placeTripwire, magnet_mine: placeMagnetMine,
+  tesla_coil: deployTeslaCoil, mini_turret: deployMiniTurret, guardian_drone: deployGuardianDrone, bee_jar: releaseBeeSwarm, hologram: spawnHologramDecoy,
+  air_blaster: doAirBlaster, grapple_hook: doGrappleHook, freeze_ray: fireFreezeRay,
+  orbital_strike: callOrbitalStrike, predator_uav: activateUAV, care_package: dropCarePackage, tac_nuke: dropTacNuke,
+};
 function _trySupportEffect(item, now) {
-  if(item.id==='flashbang_basic'){throwFlashbang(item);return;}
-  if(item.id==='bounce_pad'||item.id==='bear_trap'){
-    if (window.PVP_FIELD_UTILITIES?.deploy(item.id) === false) lastSupport = 0;              // nothing to stick it to: no cooldown spent
-    return;
-  }
-  const unlimited = adminInfiniteAmmoActive();
-  // ── Instant-use consumables ────────────────────────────────────────────────
-  if (item.id === 'medkit' && item.healTime) {
-    startMedkitHeal(item);
-    return;
-  }
+  const use = SUPPORT_USES[item.id];
+  if (use) { use(item); return; }
   if (item.heal) {
     socket.emit('healSelf', { amount: item.heal });
     const me = players[myId];
     if (me) {
-      me.hp = Math.max(1, Math.min(Math.max(300, adminHpSetting()), me.hp + item.heal - (item.selfDamage || 0)));
+      me.hp = Math.max(1, Math.min(matchMaxHp(), me.hp + item.heal - (item.selfDamage || 0)));
       updateHealthHUD(me.hp);
     }
-    spawnHitParticle(camera.position.clone().setY(1.4));
+    spawnHitParticle(underfoot(1.4));
     // 💚 Heal Gun: also mend nearby ally bots
     if (item.allyHeal) {
       const r = item.allyHealRadius || 12;
@@ -49432,7 +48765,7 @@ function _trySupportEffect(item, now) {
         bot.hp = Math.min(bot.maxHp || 300, bot.hp + item.allyHeal);
         if (players[bot.id]) players[bot.id].hp = bot.hp;
         const mesh = remoteMeshes[bot.id];
-        if (mesh) spawnAbilityAOEFX(mesh.position.clone().setY(1.2), 0.7, 0x44ff88);
+        if (mesh) spawnAbilityAOEFX(mesh.position.clone().setY(mesh.position.y + 1.2), 0.7, 0x44ff88);
         mended++;
       }
       flashScreen('rgba(68,255,136,0.14)', 220);
@@ -49450,7 +48783,7 @@ function _trySupportEffect(item, now) {
       pool.reserve = Math.min(w.reserve, pool.reserve + Math.ceil(w.reserve * item.refill));
     });
     updateAmmoHUD();
-    spawnHitParticle(camera.position.clone().setY(1.4));
+    spawnHitParticle(underfoot(1.4));
     return;
   }
 
@@ -49458,94 +48791,6 @@ function _trySupportEffect(item, now) {
     throwBlinkPearl(item);   // thrown now, not a fixed hop: you go where it lands
     return;
   }
-
-  // ── Throwable support items — arc physics ─────────────────────────────────
-  if (THROWABLE_SUPPORT_IDS.has(item.id)) {
-    throwSupportItem(item);
-    return;
-  }
-
-  // ── New supports ──────────────────────────────────────────────────────────
-  if (item.id === 'adrenaline') {
-    applyAdrenaline(item);
-    return;
-  }
-  if (item.id === 'tripwire') {
-    placeTripwire(item);
-    return;
-  }
-  if (item.id === 'hologram') {
-    spawnHologramDecoy(item);
-    return;
-  }
-  if (item.id === 'magnet_mine') {
-    placeMagnetMine(item);
-    return;
-  }
-  if (item.id === 'bounce_pad') {
-    placeBouncePad(item);
-    return;
-  }
-  if (item.id === 'orbital_strike') {
-    callOrbitalStrike(item);
-    return;
-  }
-  if (item.id === 'guardian_drone') {
-    deployGuardianDrone(item);
-    return;
-  }
-  if (item.id === 'nano_shield') {
-    activateNanoShield(item);
-    return;
-  }
-  if (item.id === 'air_grenade') {
-    throwAirGrenade(item);
-    return;
-  }
-  if (item.id === 'air_blaster') {
-    doAirBlaster(item);
-    return;
-  }
-  if (item.id === 'grapple_hook') {
-    doGrappleHook(item);
-    return;
-  }
-  if (item.id === 'freeze_ray') {          // ❄️ the old secondary's one shot, as a utility
-    fireFreezeRay(item);
-    return;
-  }
-  if (item.id === 'land_mine') {
-    placeLandMine(item);
-    return;
-  }
-  if (item.id === 'molotov') {            // 🔥 thrown bottle → fire pool on impact
-    throwThermite(item);
-    return;
-  }
-  if (item.id === 'tesla_coil') {         // ⚡ deploy a stationary zapping coil
-    deployTeslaCoil(item);
-    return;
-  }
-  if (item.id === 'mini_turret') {         // 🔧 place a destructible auto-turret
-    deployMiniTurret(item);
-    return;
-  }
-  if (item.id === 'acid_grenade') {       // 🧪 thrown vial → green slow pool
-    throwThermite(item);
-    return;
-  }
-  if (item.id === 'bee_jar') {            // 🐝 release a homing sting swarm
-    releaseBeeSwarm(item);
-    return;
-  }
-  // ── 🪖 ADMIN utilities ────────────────────────────────────────────────────
-  if (item.id === 'c4')            { placeC4(item); return; }
-  if (item.id === 'claymore')      { placeClaymore(item); return; }
-  if (item.id === 'stun_grenade')  { throwStunGrenade(item); return; }
-  if (item.id === 'thermite')      { throwThermite(item); return; }
-  if (item.id === 'predator_uav')  { activateUAV(item); return; }
-  if (item.id === 'care_package')  { dropCarePackage(item); return; }
-  if (item.id === 'tac_nuke')      { dropTacNuke(item); return; }
 
   // ── Fallback: straight bullet (shouldn't reach here for defined items) ─────
   const origin = new THREE.Vector3();
@@ -49750,9 +48995,7 @@ function explodeSatchel(s, dealDamage) {
       const distance = target.distanceTo(pos);
       if (distance >= item.radius || !hasLineOfSight(pos.x,pos.z,target.x,target.z,pos.y,target.y)) continue;
       const damage = Math.max(1, Math.round(item.damage * (1 - distance / item.radius)));
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) handleDummyHit(dummy, mesh, { weaponId:'satchel', damage }, target);
-      else emitHit(pid, `${s.id}_blast_${pid}`, 'satchel', target, false, { damageOverride:damage });
+      hurtFoe(pid, mesh, `${s.id}_blast_${pid}`, 'satchel', target, damage, damage);
     }
   }
   scene.remove(s.mesh); disposeBody(s.mesh);
@@ -49860,14 +49103,15 @@ function updateBlinkPearls(dt) {
   for (let i = activePearls.length - 1; i >= 0; i--) {
     const pl = activePearls[i];
     if (isDead || !gameStarted) { scene.remove(pl.mesh); activePearls.splice(i, 1); continue; }
-    pl.vy -= PEARL_GRAVITY * dt;
+    const vyWas = pl.vy; pl.vy -= PEARL_GRAVITY * dt;
+    const drop = fallStep(vyWas, pl.vy, dt) / dt;                  // how fast it comes down through this frame
     // Small sub-steps so a fast pearl cannot skip through a thin wall.
-    const steps = Math.max(1, Math.ceil(Math.hypot(pl.vx, pl.vy, pl.vz) * dt / 0.25));
+    const steps = Math.max(1, Math.ceil(Math.hypot(pl.vx, drop, pl.vz) * dt / 0.25));
     const sdt = dt / steps;
     let px = pl.mesh.position.x, py = pl.mesh.position.y, pz = pl.mesh.position.z;
     let land = null;
     for (let s = 0; s < steps && !land; s++) {
-      let nx = px + pl.vx * sdt, ny = py + pl.vy * sdt, nz = pz + pl.vz * sdt;
+      let nx = px + pl.vx * sdt, ny = py + drop * sdt, nz = pz + pl.vz * sdt;
       const lim = pearlLimits();
       if (lim) {   // the edge of the map: the pearl slides down it instead of flying over
         if (Math.abs(nx) > lim.x) { nx = Math.sign(nx) * lim.x; pl.vx = 0; }
@@ -49913,6 +49157,7 @@ function throwSupportItem(item) {
   camera.getWorldPosition(origin);
   origin.add(new THREE.Vector3(0.12, -0.18, -0.30).applyQuaternion(camera.quaternion));
   playSoundEvent('grenade_throw', { volume: 0.85, minGap: 0 });
+  if (javelinWallDistance(camera.position, origin.clone().sub(camera.position).normalize(), 0.5) < 0.5) origin.copy(camera.position);   // nose to a wall: not from the far side of it
   if (item.id === 'black_hole_seed') playSoundEvent('blackhole_activate', { volume: 1.05 });
 
   // Arc: slightly upward from aim direction
@@ -49959,12 +49204,8 @@ function throwSupportItem(item) {
   });
 }
 
-// A reload belongs to the weapon that began it. The number keys change
-// activeSlot directly and the slot-apply path reassigns currentWeapon with no
-// reload check, so a reload started on the primary used to finish while you
-// were holding the secondary -- and it read currentWeapon.mag at that point,
-// filling the PRIMARY's pool to the SECONDARY's magazine size. Switching now
-// cancels the reload outright, which is what every other shooter does.
+// A reload belongs to the weapon that began it, so changing weapon cancels it: otherwise it would finish on the next one and fill the wrong
+// magazine.
 let _reloadToken = 0;
 
 // ── Reload styles ──────────────────────────────────────────────────────────
@@ -50130,14 +49371,8 @@ function _shellReloadPlan(id, mag, n) {
   return { frac: total, keys, props, loadAt };
 }
 
-// A shell gun's skin that brings its own reload used to play that reload whole,
-// with however many insertions its author drew (four leaves, five souls...),
-// squeezed into the shortened time of "one shell missing". Seven of eight shells
-// still in the tube meant the five-insertion routine at five times the speed.
-// This cuts the skin's own routine at its repeating beat instead: the lead-in,
-// then exactly as many insertions as are missing (the drawn ones cycled if more
-// are needed), then the finish. A skin with no repeating beat (a comb swapped,
-// a handful of salt poured) is one motion, so it is shortened but not repeated.
+// A shell gun's skin with its own reload is cut at its repeating beat: the lead-in, then as many insertions as there are shells missing (the
+// drawn ones cycled if more are needed), then the finish. A reload with no repeating beat is one motion: shortened, not repeated.
 function _skinShellPlan(r, id, mag, n) {
   if (!r || !r.keys) return null;
   const props = r.props || [], beats = r.beats || [];
@@ -50195,10 +49430,10 @@ function cancelReload() {
   if (!reloading) return;
   _reloadToken++;                       // any timer still pending is now stale
   reloading = false;
+  const m = _reloadSt?.model || weaponModels[currentWeaponIdx];       // the gun being loaded, which may not be the one in hand by now
   if (_reloadSt) { clearTimeout(_reloadSt.timer); _reloadSt.done = true; _reloadSt = null; }
   const flash = document.getElementById('reload-flash');
   if (flash) flash.style.display = 'none';
-  const m = weaponModels[currentWeaponIdx];
   if (m) {resetDonutCoreReload(m);m._reloadStart = 0;}
 }
 
@@ -50214,6 +49449,7 @@ function startReload() {
   reloading = true;
   updateAmmoHint();   // RELOADING... takes the hint's line (#34)
   document.getElementById('reload-flash').style.display = 'block';
+  playSoundEvent('draw', { volume: 0.35, pitch: 0.9, minGap: 60 });   // the press is heard at once, the magazine a moment later
   const speed = Date.now() < adrenalineUntil ? 0.5 : 1;
   const shellStyle = reloadWeapon.reloadStyle === 'shell';
   const missing = Math.min(reloadWeapon.mag - pool.ammo, pool.reserve);
@@ -50308,6 +49544,7 @@ function updateMapGimmicks(dt) {
       const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
       if (dx*dx + dz*dz < p.r * p.r && camera.position.y < 2.2) {
         slamState = { vel: p.vel || 14 };
+        camera.position.y = 2.2;                    // off the pad at once, so it is one push, the same at any frame rate
         flashScreen('rgba(255,204,34,0.18)', 200);
         break;
       }
@@ -50338,14 +49575,8 @@ function updateMapGimmicks(dt) {
 function playerOnIce() {
   const g = activeMapGimmicks;
   if (!g) return false;
-  const slicks = [];
-  if (g.iceZones && g.iceZones.length) slicks.push(...g.iceZones);
-  if (g.oilZones && g.oilZones.length) slicks.push(...g.oilZones);
-  for (const z of slicks) {
-    const dx = camera.position.x - z.x, dz = camera.position.z - z.z;
-    if (dx*dx + dz*dz < z.r * z.r && (z.yMax==null || playerFeetY()<z.yMax)) return true;
-  }
-  return false;
+  const on = z => Math.hypot(camera.position.x - z.x, camera.position.z - z.z) < z.r && (z.yMax == null || playerFeetY() < z.yMax);
+  return !!(g.iceZones?.some(on) || g.oilZones?.some(on));
 }
 
 // ── 🤚 View hands ────────────────────────────────────────────────────────────
@@ -50363,27 +49594,15 @@ function playerOnIce() {
 const VM_SKIN_MAT = () => new THREE.MeshLambertMaterial({ color: 0xdcae86 });
 function _makeViewHand(mirror) {
   const h = new THREE.Group();
-  // 86 x 86 x 112 was a forearm, not a fist: on the AK it spanned 86 mm across
-  // and completely enclosed a 30 mm magazine, so the gun looked like it had no
-  // magazine at all. 70 x 74 x 90 fixed that but the hands still covered 68% of
-  // the gun's own screen area, measured across all 93 weapons that have them --
-  // near enough as wide as the weapon they hold. At 56 x 59 x 72 they take
-  // about 45%, which reads as hands ON a gun rather than hands WITH one.
-  //
-  // A block, like the body's own hands (#64) — #53 sculpted knuckles and finger
-  // grooves into it, which is the wrong detail for this game whichever model a
-  // player looks at longest. The measured envelope is the part worth keeping.
+  // The size of a fist: 56 x 59 x 72 takes about 45% of the gun's own area on the screen; anything wider hides the magazine behind it.
+  // A plain block, like the body's own hands (#64): no knuckles, no finger grooves.
   const skin = VM_SKIN_MAT();
   // Plain BoxGeometry, not the shared mcBoxGeo cache: tools/verify-weapons.js
   // evals this function on its own, and the cache is not in that sandbox.
   const fist = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.059, 0.072), skin);
   fist.castShadow = true;
   h.add(fist);
-  // And nothing on it: the old Fists melee is a single skin-tone box with no knuckles, no grooves and no thumb, and
-  // these match it exactly. The grooves and thumb that were here read as a different pair of hands to the blocky
-  // ones on the body, so a hand is one block again, everywhere.
-  // Tagged so the skin system leaves them alone: a gold weapon skin should
-  // gild the gun, not the hands holding it.
+  // Tagged so the skin system leaves them alone: a gold skin gilds the gun, not the hands holding it.
   h.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.vmHand = true; } });
   return h;
 }
@@ -50391,7 +49610,7 @@ function _makeViewHand(mirror) {
 // The viewmodel guns were covering 39% of the screen's width, which is small
 // for a first-person weapon. They are scaled up as a group, and the hands are
 // counter-scaled in attachViewHands so this lever moves the GUN only.
-const VM_GUN_SCALE = 1.10;
+const VM_GUN_SCALE = 1.10, VM_SHORT = 0.34;     // shorter than this, muzzle to back, it is held like a pistol
 
 // Every mesh's box, expressed in the ROOT's own space. Built by walking the
 // tree with an accumulated matrix rather than Box3.setFromObject, which would
@@ -50492,7 +49711,7 @@ function attachViewHands(root) {
   // Support hand. A short gun is fired one-handed, so its off hand cups under
   // the grip; a long gun gets a hand on the forend, resting on whatever the
   // underside actually is at that point rather than at a guessed height.
-  const pistolish = size.z < 0.34;
+  const pistolish = size.z < VM_SHORT;
   const front = _makeViewHand(-1);
   front.scale.setScalar(handScale);
   if (pistolish) {
@@ -50528,32 +49747,30 @@ function attachViewHands(root) {
   };
 }
 
-// Hands go on last, after the finishing pass, so the greebler never panels a
-// knuckle and the welder never drags a fist into the gun. This runs HERE and
-// not up with the finishing pass: attachViewHands reads consts declared just
-// above it, and calling it earlier would hit the temporal dead zone -- inside
-// a try/catch, which would have swallowed the ReferenceError and silently
-// shipped a game with no hands on any gun.
-// A heavy weapon held as close to your eye as a pistol simply does not fit in
-// a 75-degree view: the minigun, the GAU-19 and the bazooka were each showing
-// about two thirds of themselves with the rest hanging off the edges of the
-// screen. Rather than hand-tuning ninety-nine rest positions, each weapon is
-// pushed back until it fits -- which is also what you would physically do with
-// something that size.
-//
-// A part at camera-space y is inside the frame at depth z when |y| <= -z*TAN,
-// so the depth that part NEEDS is -(|y|/TAN) minus its own offset along the
-// barrel. Taking the distance that satisfies seven parts in eight leaves the
-// grip and the magazine floor free to sit off the bottom edge, where they
-// belong, without dragging the whole gun back to accommodate them.
+// Hands go on last, after the finishing pass, so that never panels a knuckle; and HERE, because attachViewHands reads consts declared just
+// above (earlier it would throw inside the try/catch, and no gun would have hands).
+// A heavy weapon does not fit in the view held as close as a pistol, so each one is pushed back until it does. A part at camera-space y is
+// in the frame at depth z when |y| <= -z*TAN, so the depth it needs is -(|y|/TAN) minus its own offset along the barrel. Satisfying seven
+// parts in eight leaves the grip and the magazine floor free to sit off the bottom edge.
 const _VM_TAN = Math.tan((75 / 2) * Math.PI / 180);
 const VM_MIN_Z = -0.25;   // never closer than the original rest distance
 const VM_MAX_Z = -0.42;   // and never so far it looks like someone else's gun
+// Then every gun goes this much to the right, down and away, so it keeps to the bottom right corner and leaves the crosshair and whoever is
+// near it clear (it used to cover a third of the right half). Mostly DOWN: a gun lies along your line of sight, so a low one leaves by the
+// bottom of the picture before its stock ends, and one that is only pushed away shows the flat end of the stock hanging in the air.
+const VM_ASIDE = new THREE.Vector3(0.07, -0.12, -0.10);
+const VM_ASIDE_SHORT = new THREE.Vector3(0.06, -0.06, -0.04);   // a pistol has no stock to hide, and is small enough already
 
+// The stock guns are all held at the far end. (They were once measured from the floor instead of from the eye; every hand, sight and inspect
+// has been set to it since.)
 function fitRestDistance(m, stock) {
   if(m._disc)return; // A held disc has a face-on silhouette, not a barrel to fit vertically.
-  // The stock guns are all held at the far end. (They were once measured from the floor instead of from the eye; every hand, sight and inspect has been set to it since.)
-  if (stock) { m.position.z = VM_MAX_Z; return; }
+  m.position.z = stock ? VM_MAX_Z : fittingDistance(m);
+  const { min, max } = _localPartBoxes(m).reduce((all, part) => all.union(part.box), new THREE.Box3()), aside = max.z - min.z < VM_SHORT ? VM_ASIDE_SHORT : VM_ASIDE;
+  m.position.add(aside);
+  if (m._akimbo) m.position.x -= aside.x;     // a pair stays in the middle
+}
+function fittingDistance(m) {
   const b = new THREE.Box3(), c = new THREE.Vector3();
   const need = [];
   m.updateMatrixWorld(true);
@@ -50563,10 +49780,9 @@ function fitRestDistance(m, stock) {
     if (-c.z <= 0.05) return;                 // behind the eye: a stock lives there
     need.push(-(Math.abs(c.y) / _VM_TAN) - (c.z - m.position.z));
   });
-  if (need.length < 4) return;
+  if (need.length < 4) return m.position.z;
   need.sort((a, z) => a - z);
-  const want = need[Math.floor(need.length * 0.125)];
-  m.position.z = Math.max(VM_MAX_Z, Math.min(VM_MIN_Z, want));
+  return Math.max(VM_MAX_Z, Math.min(VM_MIN_Z, need[Math.floor(need.length * 0.125)]));
 }
 
 // ── ⚙️ Gun mechanics ─────────────────────────────────────────────────────────
@@ -50751,12 +49967,11 @@ function updateGunMech(model, id, tR, evs, durMs) {
   const idx = weaponModels.indexOf(model);
   const ammo = idx >= 0 && weaponAmmo[idx] ? weaponAmmo[idx].ammo : 1;
   const magSize = idx >= 0 ? WEAPONS[idx].mag : 1;
-  const beat = (kind, mode) => (evs || []).filter(e => e.k === kind && e.m === mode);
   // magazine
   if (M.mag) {
     let vis = true, pull = 0, pouch = 0;
     if (tR != null) {
-      const out = beat('mag', 'eject')[0], inn = beat('mag', 'arrive')[0];
+      const out = evs?.find(e => e.k === 'mag' && e.m === 'eject'), inn = evs?.find(e => e.k === 'mag' && e.m === 'arrive');
       if (out) {
         const release = Math.max(0, out.t - .13);
         pull = _eqSm((tR - release) / Math.max(.001, out.t - release));
@@ -50804,11 +50019,11 @@ function updateGunMech(model, id, tR, evs, durMs) {
     const objs = M.loaded.objs, n = objs.length;
     let shown;
     if (tR != null && M.loadedKind.length) {
-      const landed = M.loadedKind.filter(t => tR >= t + 300 / durMs).length;
+      let landed = 0; for (const t of M.loadedKind) if (tR >= t + 300 / durMs) landed++;
       shown = M.loadedKind.length > 1 ? landed / M.loadedKind.length : (landed ? 1 : 0);
     } else shown = Math.max(0, Math.min(1, ammo / Math.max(1, magSize)));
-    if (M.loaded.stacked) { const c = Math.round(shown * n); objs.forEach((o, i) => { o.visible = i < c; }); }
-    else objs.forEach(o => { o.visible = shown > 0.001; });
+    if (M.loaded.stacked) { const c = Math.round(shown * n); for (let i = 0; i < n; i++) objs[i].visible = i < c; }
+    else for (const o of objs) o.visible = shown > 0.001;
   }
 }
 
@@ -50855,13 +50070,29 @@ function addViewArms(root) {
     pivot.userData.vmHand = true;
     pivot.position.set(0, 0, 0.034);        // the back face of the fist: the wrist
     pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(root._equipmentHands ? 0.055 : 0.080, root._equipmentHands ? 0.052 : 0.076, 0.40), M.f); arm.position.z = 0.20;   // wrist to off-screen
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(root._equipmentHands ? 0.055 : 0.080, root._equipmentHands ? 0.052 : 0.076, 0.62), M.f); arm.position.z = 0.31;   // wrist to off-screen
     arm.userData.vmHand = true; arm.castShadow = false;
     pivot.add(arm); hand.add(pivot);
+    hand._arm = { pivot, dir: new THREE.Vector3(dir[0], dir[1], dir[2]).normalize(), rest: pivot.quaternion.clone() };
   };
   one(H.rear, [0.30, -0.55, 0.78]);
   if (H.front && H.front !== H.rear) one(H.front, [-0.50, -0.40, 0.77]);
   refreshViewArms();
+}
+// While a gun is turned about (a reload, a look at it) the hands turn with it, but the elbows stay where they are, off the screen: turned
+// along with the gun, a sleeve swung across the view and showed its cut end.
+const _elbowTurn = new THREE.Quaternion(), _elbowTo = new THREE.Vector3(), _elbowZ = new THREE.Vector3(0, 0, 1);
+function keepElbows(dt) {
+  const model = weaponModels[currentWeaponIdx], H = model?._hands, busy = !!model?._wasReloading;
+  if (!H || (!busy && !model._elbowsKept)) return;
+  const k = model._elbowsKept = busy ? 1 - (1 - (model._elbowsKept || 0)) * (1 - easeBy(20, dt)) : Math.max(0, model._elbowsKept - dt * 8);
+  for (const hand of H.front === H.rear ? [H.rear] : [H.rear, H.front]) {
+    if (!hand?._arm || !hand.visible) continue;
+    _elbowTurn.identity();
+    for (let o = hand; o && o !== camera; o = o.parent) _elbowTurn.premultiply(o.quaternion);
+    _elbowTo.copy(hand._arm.dir).applyQuaternion(_elbowTurn.invert()).divide(hand.scale).normalize();
+    hand._arm.pivot.quaternion.copy(hand._arm.rest).slerp(_elbowTurn.setFromUnitVectors(_elbowZ, _elbowTo), k);
+  }
 }
 // ── ✋ The free hand ────────────────────────────────────────────────────────
 // Something carried in one hand (a pistol, a knife, a bat, most utilities) leaves the other one off it. In your own view that
@@ -50922,12 +50153,13 @@ function _freeHandMesh() {
 }
 const _freeElbow = new THREE.Vector3(), _freeZ = new THREE.Vector3(0, 0, 1);
 function updateFreeHand(dt) {
+  keepElbows(Math.min(0.1, dt || 0));
   const m = freeHandItem(), want = freeHandWanted(m);
   if (!want && !_freeHand) return;
   const F = _freeHandMesh();
   dt = Math.max(0, Math.min(0.1, dt || 0));
   if (m && _secondHandOut(m)) F.present = 0;                                             // never two left hands at once
-  else F.present += ((want ? 1 : 0) - F.present) * Math.min(1, dt * (want ? 9 : 18));
+  else F.present += ((want ? 1 : 0) - F.present) * easeBy(want ? 9 : 18, dt);
   if (!want && F.present < 0.03) { F.present = 0; F.g.visible = false; return; }
   const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
   const amp = Math.min(1, armSwing.move) * crouch * (1 - armSwing.air) * (1 - armSwing.slide);
@@ -51043,10 +50275,10 @@ const HAND_PLACES = {
   laser_pointer: { front: [-0.034, -0.056, 0.036] },
   nail_gun: { front: [-0.034, -0.060, 0.040] },
   machine_revolver: { front: [-0.034, -0.062, 0.048] },
-  m134:         { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
-  chain_gun:    { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
-  minigun:      { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },    // the spade grip and the carry handle
-  gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
+  m134:         { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
+  chain_gun:    { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
+  minigun:      { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },    // the spade grip, and under the left side of the housing (on the carry handle the arm lay across the whole gun)
+  gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
   amr:          { front: [-0.004, -0.036, -0.160] },
   railgun:      { front: [-0.004, -0.050, -0.238] },
   flamethrower: { front: [-0.004, -0.052, -0.150] },     // the front grip of the wand
@@ -51213,7 +50445,8 @@ function updateEquipmentSway() {
   const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
   const amp = 0.0035 * crouch;
   const pose = (m, phase) => {
-    const baseP = m.position.clone(), baseR = m.rotation.clone();
+    const kept = m._swayKept ||= { baseP: new THREE.Vector3(), baseR: new THREE.Euler(), shownP: new THREE.Vector3(), shownR: new THREE.Euler() };
+    kept.baseP.copy(m.position); kept.baseR.copy(m.rotation);
     const walk = heldWalkPose(t, phase, freeHandItem() === m);
     m.position.x += Math.sin(t * 1.8 + phase) * amp + walk.x * crouch;
     m.position.y += Math.cos(t * 2.2 + phase) * amp * 0.65 + walk.y * crouch;
@@ -51221,7 +50454,7 @@ function updateEquipmentSway() {
     m.rotation.x += walk.rx * crouch;
     m.rotation.y += walk.ry * crouch;
     m.rotation.z += Math.sin(t * 1.8 + phase) * 0.004 + walk.rz * crouch;
-    m._equipmentSway = { baseP, baseR, shownP: m.position.clone(), shownR: m.rotation.clone() };
+    kept.shownP.copy(m.position); kept.shownR.copy(m.rotation); m._equipmentSway = kept;
     equipmentSwayModels.push(m);
   };
   pose(model, 0);
@@ -62255,12 +61488,15 @@ function updateWeaponHUD() {
 // screen edge. The ring that used to flash here sat on the crosshair, where a shooter looks for
 // their OWN hits — the hitmarker lives there now (#34, #36).
 function flashHitIndicator(kind = 'damage') {
+  edgePulse(kind, 0.8, 370);
+}
+// The rim of the screen lights up and dies away: red when you are hurt, blue when something was turned aside.
+function edgePulse(kind, strength, ms) {
   const el = document.getElementById('dmg-edge');
   if (!el) return;
   el.classList.toggle('guard', kind === 'guard');
-  el.style.transition = 'none'; el.style.opacity = '1';
-  clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.transition = 'opacity 0.25s'; el.style.opacity = '0'; }, 120);
+  el._pulse?.cancel();
+  el._pulse = el.animate([{ opacity: strength }, { opacity: strength * .8, offset: .25 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
 }
 // An arc around the crosshair, turned toward whoever hit you: up = in front, down = behind (#36).
 const damageDirectionEntries = [];
@@ -62916,7 +62152,7 @@ function killLocalOutOfBounds(killerId = null) {
   if (me) { me.hp = 0; me.dead = true; }
   updateHealthHUD(0);
   isDead = true;
-  isADS = false; targetFOV = baseFOV(); shooting = false; reloading = false;
+  lowerSights(); targetFOV = baseFOV(); shooting = false; reloading = false;
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   tellServerIDied(killerId, meta);
   playSoundEvent('air_launch', { volume: 1.0, minGap: 80 });
@@ -63015,7 +62251,6 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
       else if (weaponId === 'cyroclasm' || weaponId === 'cyroclasm_laser') chillPlayer();   // a chill, not a stack
       else playerFrostSlow = Math.max(0, playerFrostSlow - 8);
     }
-    if ((k === 'energy' || k === 'energy_beam') && !isDead) flashScreen('rgba(255,255,255,0.55)', 260);
   }
   // 🎨 Weapon-specific vision effect (paintball splatter, etc.) on top of the normal flash.
   {
@@ -63078,7 +62313,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   if (me.hp <= 0 && !isDead) {
     isDead = true;
     tellServerIDied(botId, { weapon: weaponId, headshot: !selfInflicted && _botHitHead });
-    isADS = false; targetFOV = baseFOV(); shooting = false;
+    lowerSights(); targetFOV = baseFOV(); shooting = false;
     reloading = false;
     // Clear any active buffs so bots stop reacting to a dead player's lingering effects
     abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
@@ -63866,7 +63101,7 @@ socket.on('playerDied', data => {
   if (echoOfMine && match && !match.over) match.deaths++;
   if (data.targetId===myId && !echoOfMine) {
     if (match && !match.over) match.deaths++;
-    isDead=true; isADS=false; targetFOV=baseFOV(); shooting=false;
+    isDead=true; lowerSights(); targetFOV=baseFOV(); shooting=false;
     reloading=false;
     // Clear lingering buffs so bots resume normal AI
     abilityBuff=null; meleeAbilityBuff=null; pendingFanFire=null;
@@ -68179,7 +67414,8 @@ function polishMyDeath(killerId) {
   if (info.head) parts.push(I18N.t('HEADSHOT'));
   if (killerId && killerId !== myId) {
     const km = remoteMeshes[killerId], b = resolveBot(killerId), kx = km ? km.position.x : b && b.x, kz = km ? km.position.z : b && b.z;
-    if (Number.isFinite(kx) && Number.isFinite(kz)) parts.push(Math.round(Math.hypot(camera.position.x - kx, camera.position.z - kz)) + ' m');
+    const me = KILLCAM.active ? KILLCAM.savedCamPos : KILLER_VIEW.active ? KILLER_VIEW.savedPos : camera.position;      // (the view may be in your killer's eyes already)
+    if (Number.isFinite(kx) && Number.isFinite(kz)) parts.push(Math.round(Math.hypot(me.x - kx, me.z - kz)) + ' m');
   }
   for (const tg of (info.tags || []).slice(0, 3)) { const s = String(tg).toUpperCase(); if (s && !parts.includes(I18N.t(s)) && s !== 'HEADSHOT') parts.push(I18N.t(s)); }
   const old = document.querySelector('.pol-recap'); if (old) old.remove();
@@ -73693,7 +72929,10 @@ function loop() {
   // already self-limits per weapon via wStats.fireRate, so polling every
   // frame here is just removing an artificial second ceiling underneath it.
   safeLoopStep('auto-fire', () => {
-    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) tryShoot();
+    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) {
+      tryShoot();
+      if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
+    }
     else if (shooting && activeSlot === 'melee' && (equippedMeleeItem()?.baseId || equippedMeleeItem()?.id)==='fists') tryMelee();
   });
   safeLoopStep('recoil', () => updateRecoil(dt));   // the muzzle settles back between shots

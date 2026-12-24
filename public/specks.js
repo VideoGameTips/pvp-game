@@ -2,8 +2,8 @@
 // Everything small that flies about and is gone in a moment: sparks, chips of wall, dust, the marks shots leave. Each used to be a mesh of its own with a
 // timer of its own, 400 of them in a busy fight. Here they are entries in a list and each shape is drawn once, however many there are.
 //   PVP_SPECKS.add(shape, { at, v, size, color, alpha, life, fall, spin, turn, grow, glow, hold, streak })
-//     shape  'chip' a box | 'puff' smoke, dust or a glow, soft at the edge and always facing you | 'hole' what a shot leaves in a wall, facing its +Z
-//     size   a number (for 'puff' and 'hole' the radius) or [x, y, z], in metres
+//     shape  'chip' a box | 'puff' smoke, dust or a glow, soft at the edge and always facing you | 'hole' what a shot leaves in a wall | 'ring' a soft band (both flat, facing the +Z of `turn`)
+//     size   a number (for 'puff', 'ring' and 'hole' the radius) or [x, y, z], in metres
 //     v      metres a second         fall  how much of that it loses to the ground every second          spin  turns, in radians a second, about x and z
 //     grow   its size at the end (1: stays)   glow  lights up what is behind it      hold  the share of its life before it starts to fade
 //     streak it lies along its flight and is as long as the way it makes in so many seconds (a spark)
@@ -14,6 +14,7 @@ window.PVP_SPECKS = (() => {
   const SHAPES = {
     chip: { shape: () => new THREE.BoxGeometry(1, 1, 1) },
     puff: { shape: () => new THREE.PlaneGeometry(2.6, 2.6), faces: true, look: () => picture((g, m) => fading(g, [m, m], m, [[0, '#fff'], [.35, 'rgba(255,255,255,.8)'], [.7, 'rgba(255,255,255,.25)'], [1, 'rgba(255,255,255,0)']])) },
+    ring: { shape: () => new THREE.PlaneGeometry(2.5, 2.5), look: () => picture((g, m) => fading(g, [m, m], m, [[0, 'rgba(255,255,255,0)'], [.5, 'rgba(255,255,255,.05)'], [.74, 'rgba(255,255,255,.4)'], [.8, '#fff'], [.86, 'rgba(255,255,255,.4)'], [1, 'rgba(255,255,255,0)']])) },
     hole: { shape: () => new THREE.PlaneGeometry(3, 3), flat: true, look: () => picture((g, m) => {       // soot, the pale rim where the paint broke off, the hole with a few cracks
       fading(g, [m, m], m, [[0, 'rgba(20,17,15,.85)'], [.45, 'rgba(24,21,18,.4)'], [1, 'rgba(24,21,18,0)']]);
       const ragged = (r, color) => { g.fillStyle = color; g.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, k = r * (.8 + .4 * ((i * 7 % 5) / 4)); g.lineTo(m + Math.cos(a) * k, m + Math.sin(a) * k); } g.fill(); };

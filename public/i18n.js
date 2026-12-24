@@ -1372,6 +1372,15 @@
     'MAP MAKER': '地图编辑器', 'BACK TO GAME': '回到游戏', 'TEST YOUR MAP': '试玩你的地图', 'free-for-all against bots · click to start': '和机器人混战，点一下开始',
     'MAP NOT FOUND': '找不到地图', 'That map is not saved in this browser': '这个浏览器里没有这张地图', 'COULD NOT START': '开始不了', 'Something in this map does not work': '这张地图有地方坏了',
     'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
+    '😂 Baguette ability "Eat" heals you. Carbs.': '😂 法棍的技能「吃」能回血。碳水的力量。',
+    '😂 Royal Minigun costs 3500. The "Royalty Bundle" includes 4 of those-tier items for 4500. Math.': '😂 皇家机枪要 3500。「皇家礼包」里有 4 件同级别的东西只要 4500。自己算吧。',
+    '😂 If you punch the wall, the wall punches back. Not really.': '😂 你打墙，墙会打回来。开玩笑的。',
+    '😂 Tac Nuke is balanced because it costs 250 of your fragile feelings.': '😂 战术核弹很平衡，因为它要花掉你 250 点脆弱的感情。',
+    '😂 Fists are free. They have always been free. They will always be free.': '😂 拳头免费。一直免费。永远免费。',
+    // ── p06 ──
+    'an enemy': '一个敌人', 'AN ENEMY': '一个敌人',
+    'REPLAY · HOW YOU DIED': '回放 · 你是怎么被打倒的', '● REC': '● 录像', 'LAST HIT': '最后一击',
+    'ELIMINATED BY {who}': '被 {who} 击倒', 'YOUR OWN DOING': '自己把自己打倒了',
   };
 
   // ── engine ───────────────────────────────────────────────────────────────

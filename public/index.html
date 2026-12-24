@@ -153,10 +153,9 @@
     .dmg-arc {
       position: absolute; top: 50%; left: 50%; width: min(58vw, 58vh); height: min(58vw, 58vh);
       margin: calc(min(58vw, 58vh) / -2) 0 0 calc(min(58vw, 58vh) / -2); border-radius: 50%;
-      background: conic-gradient(from -32deg, rgba(255,40,40,0.9) 0deg 64deg, transparent 64deg);
-      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-              mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-      filter: drop-shadow(0 0 4px rgba(255,0,0,0.6));
+      background: conic-gradient(from -34deg, transparent 0deg, rgba(255,45,45,0.95) 24deg 44deg, transparent 68deg);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 17px), #000 calc(100% - 15px));
+              mask: radial-gradient(farthest-side, transparent calc(100% - 17px), #000 calc(100% - 15px));
     }
     #low-hp {
       opacity: 0; transition: opacity 0.4s;
@@ -164,9 +163,10 @@
     }
     #low-hp.on { opacity: 1; animation: lowHp 1.4s ease-in-out infinite; }
     @keyframes lowHp { 50% { opacity: 0.6; } }
+    #screen-wash { position: fixed; inset: 0; pointer-events: none; z-index: 78; opacity: 0; }
     #dmg-edge {
-      opacity: 0; transition: opacity 0.25s;
-      background: radial-gradient(ellipse at center, transparent 62%, rgba(255,30,30,0.35) 100%);
+      opacity: 0;
+      background: radial-gradient(ellipse at center, transparent 60%, rgba(235,20,20,0.55) 100%);
     }
     #dmg-edge.guard {
       background: radial-gradient(ellipse at center, transparent 68%, rgba(100,220,255,0.40) 100%);
@@ -175,7 +175,7 @@
 
     #death-screen {
       position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; box-sizing: border-box; padding: 0 16px;
-      background: radial-gradient(ellipse at center, rgba(70, 8, 8, .25), rgba(70, 8, 8, .7)); color: #fff; font-size: clamp(28px, 8vw, 42px); font-weight: 800; text-align: center; text-shadow: 0 2px 10px #000a;
+      background: radial-gradient(ellipse at center, rgba(20, 0, 0, .12) 40%, rgba(120, 0, 0, .42)); color: #fff; font-size: clamp(28px, 8vw, 42px); font-weight: 800; text-align: center; text-shadow: 0 2px 10px #000a;
     }
     #death-screen p { margin-top: 8px; color: var(--w-text); font-size: 17px; font-weight: 600; }
 
@@ -629,24 +629,7 @@
     body:not(.touch-ui) .ws-slot.active::before { background: #fff; }
     body:not(.touch-ui) #ability-hud { bottom: 110px; }
 
-    /* 🎬 Killcam (#42): who and with what at the top, the angle under it, progress + SKIP at the bottom */
-    #killcam-ui {
-      position: fixed; inset: 0; z-index: 9700; display: none; flex-direction: column;
-      justify-content: space-between; align-items: center; pointer-events: none;
-      padding: 14px 16px 18px; box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    }
-    #killcam-ui .kc-top { text-align: center; background: rgba(0,0,0,0.55); border-radius: 10px; padding: 8px 18px; max-width: calc(100vw - 32px); }
-    #killcam-ui .kc-title { color: #fff; font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
-    #killcam-ui .kc-shot { color: #ffcc55; font-size: 14px; font-weight: 700; letter-spacing: 1px; margin-top: 2px; }
-    #killcam-ui .kc-bottom { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
-    #killcam-ui .kc-bar { width: min(260px, 50vw); height: 4px; background: rgba(255,255,255,0.22); border-radius: 2px; overflow: hidden; }
-    #killcam-ui .kc-fill { height: 100%; width: 0; background: #ff5b5b; }
-    #killcam-ui .kc-skip {
-      min-height: 44px; padding: 0 18px; border-radius: 8px; cursor: pointer; color: #fff;
-      border: 1px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.55);
-      font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 1px;
-    }
+    /* 🎬 A replay is on (how you died): nothing of the fight's own over it */
     body.killcam-on #hud, body.killcam-on #mobile-controls, body.killcam-on #msg-feed,
     body.killcam-on #match-announce, body.killcam-on #match-hud, body.killcam-on #floating-settings-btn,
     body.killcam-on .bot-speech { visibility: hidden; }
