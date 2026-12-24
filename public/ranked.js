@@ -107,7 +107,7 @@
     const loading = PVP_UI.open('rk-panel', 'RANKED', '<p class="win-note">Loading…</p>', { wide: true });
     const [me, top] = await Promise.all([logged() ? loadMe() : null, loadTop()]);
     if (!loading.isConnected || loading.style.display === 'none') return;                               // closed before the answer came
-    const t = me ? R.tierOf(me.points) : null, esc = escapeHTML, name = label => esc(inTheirLanguage(label));
+    const t = me ? R.tierOf(me.points) : null, esc = escHtml, name = label => esc(inTheirLanguage(label));
     const panel = PVP_UI.open('rk-panel', 'RANKED', `<p class="win-note">1v1 and 2v2 against real players are ranked. Every point you win is a point the other side loses: beat someone better than you and you gain more, someone worse and you gain less. Leave a ranked match early and it counts as a loss. Meeting the same people again and again pays less.</p>
       ${me ? `<div class="rk-me"><span id="rk-badge"></span><div><b>${name(t.label)}</b><div class="rk-bar"><i style="width:${t.division == null ? 100 : t.rr}%"></i></div>
         <span>${t.division == null ? 'Legend: the top of the ladder' : t.toNext + ' RR to the next division'}</span><br><span>${me.wins} wins · ${me.losses} losses · ${me.draws} draws · best ${name(me.peakLabel)}</span></div></div>` : '<p class="win-say">Sign in to get a rank.</p>'}

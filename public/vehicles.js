@@ -66,7 +66,7 @@ const KINDS = {
   a10:     { name: 'A-10 Thunderbolt II', icon: '✈️', hp: 1800, top: 145, takeoff: 42, stall: 38, turn: .72, accel: 24, eye: [0, 3.6, -5.1], cam: [29, 8], camo: [0x6d7468, 0x3c4438, 0x9aa096, .7], half: [8.8, 8.8, 5.2], alt: 'gun', shots: [[-.18, 1.82, -8.9], [3.5, 1.05, -1.4]],
              slots: [['vh_avenger'], ['vh_missile']] },
   osprey:  { name: 'V-22 Osprey', icon: '✈️', hp: 1600, top: 50, cruiseTop: 125, climb: 15, stall: 38, turn: .65, accel: 22, eye: [0, 3.55, -5.3], cam: [32, 10], camo: [0x7b868c, 0x485258, 0xaab2b6, .65],
-             how: 'WASD fly · Space up · Ctrl down · V switches to plane flight · F out', howTouch: 'Stick to fly · JUMP up · CROUCH down · MODE switches flight', half: [8, 6.8, 5.7], alt: 'gun', shots: [[0, 1.2, -6.4]],
+             how: 'WASD fly · Space up · Ctrl down · V switches to plane flight · F out', howTouch: 'Stick to fly · JUMP up · CROUCH down · SWITCH changes how it flies', half: [8, 6.8, 5.7], alt: 'gun', shots: [[0, 1.2, -6.4]],
              slots: [['vh_mg']] },
   howitzer:{ name: 'Howitzer',             icon: '💥', hp: 700,  eye: [-1.05, 1.75, .9], cam: [11, 4.5], half: [1.6, 2.6, 1.8], alt: 'arc', fixed: true, stand: [-1.05, -.34, .9],
              mount: { traverse: .7, elev: [0, 1.25] }, slots: [['vh_howitzer']] },
@@ -1538,14 +1538,14 @@ function touchButtons(v) {
     b.style.display = mine ? 'block' : 'none';
   };
   make('vh-alt', 'ALT FIRE', 12, () => alt(true), () => alt(false));
-  const K = KINDS[v.kind], label = { arc: 'ARC', zoom: 'ZOOM', gun: 'ALT FIRE', mode: 'MODE' }[K.alt], b = document.getElementById('vh-alt');
+  const K = KINDS[v.kind], label = { arc: 'ARC', zoom: 'ZOOM', gun: 'ALT FIRE', mode: 'SWITCH' }[K.alt], b = document.getElementById('vh-alt');
   if (b && label && b.textContent !== label) b.textContent = label;
   if (b) b.style.display = K.alt === 'none' ? 'none' : 'block';
   make('vh-view', 'VIEW', 122, () => toggleView());
   make('vh-special', 'SPECIAL', 210, () => { const S = mine && KINDS[mine.kind]; if (S?.special) S.keys[S.special.code](mine, API); });
   const sp = document.getElementById('vh-special');
   if (sp) { sp.style.display = K.special ? 'block' : 'none'; if (K.special && sp.textContent !== K.special.label) sp.textContent = K.special.label; }
-  make('vh-mode', 'MODE', 210, () => toggleFlightMode());
+  make('vh-mode', 'SWITCH', 210, () => toggleFlightMode());
   document.getElementById('vh-mode').style.display = v.kind === 'osprey' ? 'block' : 'none';
 }
 function prompt_(v) {
