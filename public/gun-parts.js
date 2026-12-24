@@ -536,3 +536,14 @@ function gpPuffs(g, count, { color, r, sides = [8, 6], rise, from, grow, opacity
     clear() { for (const p of puffs) { p.born = -9; p.m.visible = false; } },
   };
 }
+
+// ── ⏱ Before you need it ────────────────────────────────────────────────────
+// What every gun shares, and what takes a moment to make the first time: the grain of steel, polymer and wood, and the room a barrel reflects.
+// Made one at a time while the first screen is up and nothing else is going on, so that drawing your first gun does not make the game stutter.
+function warmGunBench() {
+  const steps = [gunSurf, () => PVE_WEAPON_FINISH.environment(renderer), () => _baseWeaponModels[0]];   // (and the AK-20, which is what you start with)
+  const whenIdle = window.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 4000 }) : fn => setTimeout(fn, 200);
+  const step = () => { try { steps.shift()(); } catch (e) { console.warn('[guns] warm up', e); } if (steps.length) whenIdle(step); };
+  whenIdle(step);
+}
+window.addEventListener('load', () => setTimeout(warmGunBench, 600));
