@@ -3,45 +3,46 @@
 // The land is seeded, so everybody sees the same country.
 (() => {
   'use strict';
-  if (!window.PVP_CORE_KIT) return;
-  const { map } = window.PVP_CORE_KIT;
   const ID = 'hill_country', HX = 560, HZ = 640, CELL = 8, PI = Math.PI;      // (Vastlands' size)
   const NX = HX * 2 / CELL + 1, NZ = HZ * 2 / CELL + 1;
 
-  const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  const ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const r = seeded(2026);
+  let H = null, PADS = null, PARKS = null;               // the land's heights, where the vehicles wait and the parks they wait in: worked out when the map is built
+  function* shapeLand() {
+    const r = seeded(2026);
 
-  // ── the hills: one somewhere in every 112 m square (so none of it is left bare and flat), and some more anywhere ──
-  const HILLS = [];
-  const hill = (x, z) => { const rad = 34 + r() * 52; HILLS.push([x, z, rad, Math.min(3 + r() * r() * 15 + r() * 4, rad * .28)]); };
-  for (let x = -HX; x < HX; x += 112) for (let z = -HZ; z < HZ; z += 107) hill(x + r() * 112, z + r() * 107);
-  for (let i = 0; i < 60; i++) hill((r() * 2 - 1) * HX, (r() * 2 - 1) * HZ);
+    // ── the hills: one somewhere in every 112 m square (so none of it is left bare and flat), and some more anywhere ──
+    const HILLS = [];
+    const hill = (x, z) => { const rad = 34 + r() * 52; HILLS.push([x, z, rad, Math.min(3 + r() * r() * 15 + r() * 4, rad * .28)]); };
+    for (let x = -HX; x < HX; x += 112) for (let z = -HZ; z < HZ; z += 107) hill(x + r() * 112, z + r() * 107);
+    for (let i = 0; i < 60; i++) hill((r() * 2 - 1) * HX, (r() * 2 - 1) * HZ);
 
-  // ── where the vehicles wait: a park somewhere in every part of the map, on levelled ground ──
-  const PARKS = [], PADS = [];
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) PARKS.push([-420 + i * 280 + (r() - .5) * 130, -480 + j * 240 + (r() - .5) * 120]);
-  const LOADS = [['jeep', 'bike'], ['tank', 'jeep'], ['hatch', 'bike'], ['jeep', 'jeep'], ['tank', 'bike'], ['howitzer', 'jeep'], ['aagun', 'hatch'], ['mgnest', 'bike'], ['cannon', 'jeep'], ['tank', 'hatch']];
-  PARKS.forEach(([x, z], i) => LOADS[i % LOADS.length].forEach((kind, k) => PADS.push([kind, x + (k ? 7 : -7), z, r() * PI * 2])));
-  for (const i of [6, 13]) PADS.push(['heli', PARKS[i][0], PARKS[i][1] + 12, r() * PI * 2]);      // (the only two things that fly)
+    // ── where the vehicles wait: a park somewhere in every part of the map, on levelled ground ──
+    PARKS = []; PADS = [];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) PARKS.push([-420 + i * 280 + (r() - .5) * 130, -480 + j * 240 + (r() - .5) * 120]);
+    const LOADS = [['jeep', 'bike'], ['tank', 'jeep'], ['hatch', 'bike'], ['jeep', 'jeep'], ['tank', 'bike'], ['howitzer', 'jeep'], ['aagun', 'hatch'], ['mgnest', 'bike'], ['cannon', 'jeep'], ['tank', 'hatch']];
+    PARKS.forEach(([x, z], i) => LOADS[i % LOADS.length].forEach((kind, k) => PADS.push([kind, x + (k ? 7 : -7), z, r() * PI * 2])));
+    for (const i of [6, 13]) PADS.push(['heli', PARKS[i][0], PARKS[i][1] + 12, r() * PI * 2]);      // (the only two things that fly)
 
-  // ── the land, worked out once on a grid; feet and the drawn mesh use the same triangles ──
-  const H = new Float32Array(NX * NZ);
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-    const x = i * CELL - HX, z = j * CELL - HZ;
-    let h = 0;
-    for (const [hx, hz, rad, high] of HILLS) {
-      const d = Math.hypot(x - hx, z - hz) / rad;
-      if (d < 1) h = Math.hypot(h, high * (1 - d * d) ** 2);                  // (hills that meet join, without piling up)
-    }
-    h += .7 * (1 + Math.sin(x * .061 + z * .023) * Math.sin(z * .057 - x * .019));
-    H[j * NX + i] = h;
-  }
-  for (const [px, pz] of PARKS) {
-    const at = (Math.round((pz + HZ) / CELL)) * NX + Math.round((px + HX) / CELL), level = H[at];
+    // ── the land, worked out once on a grid; feet and the drawn mesh use the same triangles ──
+    H = new Float32Array(NX * NZ);
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const k = j * NX + i, keep = ease(18, 46, Math.hypot(i * CELL - HX - px, j * CELL - HZ - pz));
-      if (keep < 1) H[k] = level + (H[k] - level) * keep;
+      if (!i && j % 40 === 39) yield .5 * j / NZ;
+      const x = i * CELL - HX, z = j * CELL - HZ;
+      let h = 0;
+      for (const [hx, hz, rad, high] of HILLS) {
+        const d = Math.hypot(x - hx, z - hz) / rad;
+        if (d < 1) h = Math.hypot(h, high * (1 - d * d) ** 2);                  // (hills that meet join, without piling up)
+      }
+      h += .7 * (1 + Math.sin(x * .061 + z * .023) * Math.sin(z * .057 - x * .019));
+      H[j * NX + i] = h;
+    }
+    yield .5;
+    for (const [px, pz] of PARKS) {
+      const at = (Math.round((pz + HZ) / CELL)) * NX + Math.round((px + HX) / CELL), level = H[at];
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+        const k = j * NX + i, keep = softStep(18, 46, Math.hypot(i * CELL - HX - px, j * CELL - HZ - pz));
+        if (keep < 1) H[k] = level + (H[k] - level) * keep;
+      }
     }
   }
   function height(x, z) {
@@ -67,21 +68,14 @@
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
   }
 
-  // many copies of one shape, drawn in one go: list of [x, y, z, sx, sy, sz, turn]
-  function crowd(group, geo, colour, list) {
-    if (!list.length) return;
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: colour, flatShading: true }), list.length), o = new THREE.Object3D();
-    list.forEach(([x, y, z, sx, sy, sz, ry = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, 0); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
-    mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-  }
-
-  map(ID, {
+  sheetMap(ID, {
     name: 'Hill Country', big: true, spawn: 12, sky: 0x8fbdea, zen: 0x4a82cc, music: 'forge', wall: 1200,
     outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [300, 1500], fx: [], snd: { wind: .14 },
     desc: 'Hill Country: a second Vastlands of low hills scattered at random. Jeeps, tanks and bikes, two helicopters, no planes. King of the Hill only.',
     light: () => { mapAmbient.intensity = .58; mapSkyFill.intensity = .62; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
     skin: g => { for (const o of g.children) if (o.isMesh && !o.userData.themeDecor && !o.isInstancedMesh) o.visible = false; },
-    draw: K => {
+    draw: function* (K) {
+      yield* shapeLand();
       const group = MAP_GROUPS[ID], p = seeded(77);
       const L = { wall: [], wood: [], roof: [], rock: [], trunk: [], pine: [] };
       MAP_TERRAIN[ID] = (x, z) => height(x, z);
@@ -138,17 +132,19 @@
       }
 
       const cube = new THREE.BoxGeometry(1, 1, 1);
-      crowd(group, cube, 0xb3a892, L.wall);
-      crowd(group, cube, 0x8d4f3d, L.roof);
-      crowd(group, new THREE.DodecahedronGeometry(1), 0x8b8782, L.rock);
-      crowd(group, new THREE.CylinderGeometry(.2, .34, 1, 7), 0x7a5a38, L.trunk);
-      crowd(group, new THREE.ConeGeometry(1, 1, 7), 0x39703a, L.pine);
+      drawCrowd(group, cube, flatLook(0xb3a892), L.wall);
+      drawCrowd(group, cube, flatLook(0x8d4f3d), L.roof);
+      drawCrowd(group, new THREE.DodecahedronGeometry(1), flatLook(0x8b8782), L.rock);
+      drawCrowd(group, new THREE.CylinderGeometry(.2, .34, 1, 7), flatLook(0x7a5a38), L.trunk);
+      drawCrowd(group, new THREE.ConeGeometry(1, 1, 7), flatLook(0x39703a), L.pine);
+      yield .8;
       drawLand(group);
       for (const col of MAP_COLLIDERS[ID]) col.tall = true;                       // up a hill a floor is still a floor
     },
+    then: (K, g) => {
+      g.userData.viewFar = 3000; g.userData.viewNear = .12; g.userData.vast = true;
+      g.userData.vehiclePads = kinds => PADS.filter(q => kinds[q[0]]).map(([kind, x, z, yaw]) => [kind, x, z, yaw]);   // (public/vehicles.js)
+      MAP_BOT_BOUNDS[ID] = { halfX: 400, halfZ: 470 };
+    },
   });
-  const g = MAP_GROUPS[ID];
-  g.userData.viewFar = 3000; g.userData.viewNear = .12; g.userData.vast = true;
-  g.userData.vehiclePads = kinds => PADS.filter(q => kinds[q[0]]).map(([kind, x, z, yaw]) => [kind, x, z, yaw]);   // (public/vehicles.js)
-  MAP_BOT_BOUNDS[ID] = { halfX: 400, halfZ: 470 };
 })();

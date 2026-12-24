@@ -123,9 +123,10 @@ try {
   for (const file of ['flame-rules.js','flame-effects.js','blackout-collection.js','fission-disc.js','radiation.js','chronos-engine.js', 'arsenal-remodels.js', 'collection-wraps.js', 'impossible-round4.js', 'impossible-round5.js', 'clockwork-requiem.js', 'hungry-garden.js', 'impossible-skins.js', 'match-mvp.js']) {
     if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
   }
+  if (ok) for (const f of ['map-loader.js', 'map-kit.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'archive', 'old-skins.js'), 'utf8'), { filename: 'archive/old-skins.js' });   // the archived skins are still checked
-  if (ok) { for (const f of ['volcano-map.js', 'old-maps.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f }); vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);'); }   // and so are the old maps
+  if (ok) { for (const f of ['volcano-map.js', 'old-maps.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f }); vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id); drawEveryMap();'); }   // and so are the old maps
 } catch (e) {
   ok = false;
   const stack = (e.stack || '').split('\n');
@@ -155,6 +156,7 @@ function loadPageMaps() {
     .filter(f => /(-maps?|map-decor|grid-pack|hex-pillars|nexus-lobby)\.js$/.test(f));
   for (const f of files) if (!(f === 'core-maps.js' && vm.runInThisContext('!!MAP_GROUPS.foundry_core')))
     vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
+  vm.runInThisContext('drawEveryMap()');                 // (in the game a map is only built when somebody goes there)
 }
 
 if (ok && process.argv.includes('--environment-health')) {
@@ -3648,6 +3650,12 @@ if (ok && process.argv.includes('--mappick')) {
       for (const k of Object.keys(f)) if (!(f[k] >= 0 && f[k] <= 1)) issues.push(id + ': feel ' + k + ' = ' + f[k]);
       info.push(id + ' ' + Object.entries(f).map(([k, v]) => k + ' ' + v.toFixed(2)).join(' '));
     }
+    // the numbers written down for the vote cards (MAP_FEELS) are still what the picture says
+    for (const id of Object.keys(MAP_FEELS)) {
+      const g = mapPictureGrid(id); if (!g) continue;
+      const f = mapPictureFeel(g), known = mapFeel(id);
+      for (const k of Object.keys(f)) if (Math.abs(f[k] - known[k]) > 0.002) issues.push(id + ': MAP_FEELS says ' + k + ' ' + known[k] + ', the map says ' + f[k].toFixed(3));
+    }
     const ids = Object.keys(grids);
     for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
       if (grids[ids[a]].cells.join() === grids[ids[b]].cells.join()) issues.push(ids[a] + ' and ' + ids[b] + ' look identical');
@@ -6973,6 +6981,7 @@ if (ok && process.argv.includes('--supportprune')) {
 if (ok && process.argv.includes('--octagon')) {
   const dir = path.join(__dirname, '..', 'public');
   for (const [have, file] of [['!!MAP_GROUPS.foundry_core', 'core-maps.js'], ['!!MAP_GROUPS.octagon', 'octagon-maps.js']]) if (!vm.runInThisContext(have)) vm.runInThisContext(fs.readFileSync(path.join(dir, file), 'utf8'), { filename: file });
+  vm.runInThisContext('drawEveryMap()');
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const issues = vm.runInThisContext(`(() => {
@@ -7044,6 +7053,7 @@ if (ok && process.argv.includes('--coremaps')) {
   const dir = path.join(__dirname, '..', 'public');
   if (!vm.runInThisContext("!!MAP_GROUPS.foundry_core")) vm.runInThisContext(fs.readFileSync(path.join(dir, 'core-maps.js'), 'utf8'), { filename: 'core-maps.js' });
   if (!vm.runInThisContext("!!MAP_GROUPS.aftermath")) vm.runInThisContext(fs.readFileSync(path.join(dir, 'story-maps.js'), 'utf8'), { filename: 'story-maps.js' });
+  vm.runInThisContext('drawEveryMap()');
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const issues = vm.runInThisContext(`(() => {

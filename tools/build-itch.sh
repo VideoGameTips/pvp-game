@@ -76,6 +76,7 @@ FILES+=(bunker-prop.js)   # and the bunkers
 FILES+=(octagon-maps.js)   # Octagon + Octagon Fort
 FILES+=(crossshift-maps.js)   # Crossshift v2 + S2
 FILES+=(map-decor.js)   # map textures and props
+FILES+=(map-loader.js map-kit.js)   # maps are built when somebody goes there; the building tools the map files share
 FILES+=(nexus-lobby.js)   # The Nexus lobby
 FILES+=(finisher-catalog.js finisher-packs.js)   # the finisher packs
 FILES+=(music/deathmatch-bed.mp3 music/deathmatch-finale.mp3)   # deathmatch music

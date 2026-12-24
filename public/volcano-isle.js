@@ -3,26 +3,22 @@
 // hover over the lava for ever.
 (() => {
   'use strict';
-  if (!window.PVP_CORE_KIT) return;
-  const { map } = window.PVP_CORE_KIT;
   const ID = 'volcano_isle', HALF = 210, CELL = 3.5;
   const SEA = .6, TOP = 36, WAIT = 60, RISE = 420;          // lava height at the start and at the end (m), quiet time and climbing time (s)
 
-  const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  const ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // ── the land, from the middle out: [distance, height] ──
   const PROFILE = [[0, 40], [15, 40], [27, 48], [40, 46.5], [60, 36], [95, 20], [122, 10], [158, 5], [174, 0], [400, 0]];
   function height(x, z) {
     const r = Math.hypot(x, z), a = Math.atan2(z, x);
-    const coast = (9 * Math.sin(3 * a + 1) + 5 * Math.sin(7 * a + 2)) * ease(30, 90, r);      // (no mountain is round)
+    const coast = (9 * Math.sin(3 * a + 1) + 5 * Math.sin(7 * a + 2)) * softStep(30, 90, r);      // (no mountain is round)
     const d = r + coast;
     let i = 0;
     while (i < PROFILE.length - 2 && d > PROFILE[i + 1][0]) i++;
     const [r0, h0] = PROFILE[i], [r1, h1] = PROFILE[i + 1];
     let h = h0 + (h1 - h0) * Math.max(0, Math.min(1, (d - r0) / (r1 - r0)));
-    const slopes = ease(34, 55, r) * (1 - ease(120, 150, r));
-    h += Math.sin(a * 9 + r * .03) * 2.1 * slopes + Math.sin(x * .11) * Math.sin(z * .13) * 1.1 * ease(20, 45, r) * (1 - ease(150, 168, r));
+    const slopes = softStep(34, 55, r) * (1 - softStep(120, 150, r));
+    h += Math.sin(a * 9 + r * .03) * 2.1 * slopes + Math.sin(x * .11) * Math.sin(z * .13) * 1.1 * softStep(20, 45, r) * (1 - softStep(150, 168, r));
     return Math.max(0, h);
   }
 
@@ -69,14 +65,7 @@
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: gravelTexture() })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
   }
 
-  // many copies of one shape, drawn in one go
-  function crowd(group, geo, mat, list) {
-    const mesh = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D();
-    list.forEach(([x, y, z, sx, sy, sz, ry = 0, rz = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, rz); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
-    mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-  }
-
-  map(ID, {
+  sheetMap(ID, {
     name: 'Volcano Island', big: true, spawn: 12, sky: 0xc9785a, zen: 0x4a2b46, music: 'forge', wall: 220,
     outline: [[-HALF, HALF], [HALF, HALF], [HALF, -HALF], [-HALF, -HALF]], fog: [180, 800], fx: [], snd: { wind: .12 },
     desc: 'Volcano Island: one great volcano in a sea of lava that slowly rises. King of the Hill only.',
@@ -123,11 +112,10 @@
         for (let k = 0; k < 6; k++) { const b = k / 6 * 6.283 + r() * .4; fronds.push([x + Math.cos(b) * 1.5, y + h - .25, z - Math.sin(b) * 1.5, 3.2, .12, .8, b, -.32]); }
         placed++;
       }
-      const flat = colour => new THREE.MeshLambertMaterial({ color: colour, flatShading: true });
-      crowd(group, new THREE.DodecahedronGeometry(1), flat(0x4b423d), rocks);
-      crowd(group, new THREE.BoxGeometry(1.8, 1, 1.8), flat(0x8d7f70), pillars);
-      crowd(group, new THREE.CylinderGeometry(.2, .32, 1, 7), flat(0x6a4b30), trunks);
-      crowd(group, new THREE.BoxGeometry(1, 1, 1), flat(0x3f7a32), fronds);
+      drawCrowd(group, new THREE.DodecahedronGeometry(1), flatLook(0x4b423d), rocks);
+      drawCrowd(group, new THREE.BoxGeometry(1.8, 1, 1.8), flatLook(0x8d7f70), pillars);
+      drawCrowd(group, new THREE.CylinderGeometry(.2, .32, 1, 7), flatLook(0x6a4b30), trunks);
+      drawCrowd(group, new THREE.BoxGeometry(1, 1, 1), flatLook(0x3f7a32), fronds);
       drawLand(group);
       lavaTex = lavaTexture();
       lava = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial({ map: lavaTex }));
@@ -135,10 +123,11 @@
       for (const col of MAP_COLLIDERS[ID]) col.tall = true;                       // up a mountain a floor is still a floor
       K.mark('Crater', 0, 0, height(0, 0));
     },
+    then: (K, g) => {
+      g.userData.viewFar = 1800; g.userData.vast = true;
+      MAP_BOT_BOUNDS[ID] = { halfX: 180, halfZ: 180 };
+    },
   });
-  const g = MAP_GROUPS[ID];
-  g.userData.viewFar = 1800; g.userData.vast = true;
-  MAP_BOT_BOUNDS[ID] = { halfX: 180, halfZ: 180 };
 
   // ── the rising lava ──
   const SAYS = [

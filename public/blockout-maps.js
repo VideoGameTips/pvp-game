@@ -5,12 +5,11 @@
 // Nothing here is random at run time (the scrapyard's clutter is seeded), so every player builds the same map.
 (() => {
   'use strict';
-  if (typeof registerMap !== 'function') return;
   const S = 0.85, L1 = 3, L2 = 6;
 
   function kit(ID, HU, HV) {
     const W = HV * 2 * S, D = HU * 2 * S;
-    registerMap(ID); setMapBounds(ID, W, D);
+    setMapBounds(ID, W, D);
     const G = MAP_GROUPS[ID];
     const X = v => v * S, Z = u => -u * S;
     const gtex = (floor, fine, bold, rx, ry) => { const t = _duelGridTexture(floor, fine, bold); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
@@ -87,7 +86,7 @@
     const lamp = (u, v, y, wide = 0.7) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wide, 0.22, wide), mats.lamp); m.position.set(X(v), y, Z(u)); G.add(m); };
     // the outer wall, along an outline
     const rim = (pts, h) => pts.forEach((a, i) => seg(a, pts[(i + 1) % pts.length], 3, 0, h));
-    const finish = (spawnU, spawnV, desc, navCell) => {
+    const finish = (spawnU, spawnV) => {
       MAP_SPAWNS[ID] = {
         ally: { x0: X(-spawnV), x1: X(spawnV), z0: Z(-spawnU[1]), z1: Z(-spawnU[0]) },
         enemy: { x0: X(-spawnV), x1: X(spawnV), z0: Z(spawnU[0]), z1: Z(spawnU[1]) },
@@ -96,16 +95,12 @@
         const r = MAP_SPAWNS[ID][team], pad = new THREE.Mesh(new THREE.BoxGeometry(4, 0.03, 4), new THREE.MeshBasicMaterial({ color }));
         pad.position.set((r.x0 + r.x1) / 2, 0.02, (r.z0 + r.z1) / 2); G.add(pad);
       }
-      G._skyColor = 0xbfd4ea; G._gridMap = true; G._navCell = navCell;
-      MAP_DESCS[ID] = desc;
-      NEW_MAP_IDS.push(ID); MAP_IDS.push(ID); GRID_MAP_IDS.push(ID);
-      _ap(ID, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });
     };
     return { G, mats, prism, box, seg, ramp, lamp, rim, finish };
   }
 
   // ═══ HIGHLAND RIDGE · 192 x 96 · three heights: ground channels, the +3 ridge and walks, the +6 summit ═══
-  {
+  addMap('highland_ridge', { sky: 0xbfd4ea, grid: 'map', cell: 1.0, desc: 'Highland Ridge: 10v10 on three heights — the central ridge, the high walk and the low channels.' }, () => {
     const K = kit('highland_ridge', 98, 50);
     K.rim([[-96, -32], [-82, -48], [-30, -48], [-18, -48], [18, -48], [30, -48], [82, -48], [96, -32], [96, 32], [82, 48], [30, 48], [-30, 48], [-82, 48], [-96, 32]], 5);
     const both = f => { f(1); f(-1); };                      // s = 1 builds the blue half, -1 the red (a mirror)
@@ -166,11 +161,11 @@
     K.prism([[-11, 36], [-6, 33], [6, 33], [11, 36], [11, 47], [-11, 47]], 0, L1);        // the near platform
     K.box(-3.5, 3.5, 37, 43, L1, L1 + 2.2);
     for (const u of [-72, -50, -28, 28, 50, 72]) { K.lamp(u, -47, 2.4); K.lamp(u, 47, 2.4); }
-    K.finish([-92, -78], 12, 'Highland Ridge: 10v10 on three heights — the central ridge, the high walk and the low channels.', 1.0);
-  }
+    K.finish([-92, -78], 12);
+  });
 
   // ═══ SCRAPYARD · 208 x 112 · no lanes: a web of broken walkways over a yard full of junk, a tower in the middle ═══
-  {
+  addMap('scrapyard', { sky: 0xbfd4ea, grid: 'map', cell: 0.9, desc: 'Scrapyard: 10v10 chaos — a web of broken walkways over a yard of junk, and a tower in the middle. No safe spot.' }, () => {
     const K = kit('scrapyard', 106, 58);
     K.rim([[-104, -40], [-88, -56], [-30, -56], [30, -56], [88, -56], [104, -40], [104, 40], [88, 56], [30, 56], [-30, 56], [-88, 56], [-104, 40]], 7);
     let seed = 4721; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -265,6 +260,6 @@
       }
     }
     for (const u of [-90, -64, -40, -14, 14, 40, 64, 90]) { K.lamp(u, -54, 2.6); K.lamp(u, 54, 2.6); }
-    K.finish([-101, -93], 12, 'Scrapyard: 10v10 chaos — a web of broken walkways over a yard of junk, and a tower in the middle. No safe spot.', 0.9);
-  }
+    K.finish([-101, -93], 12);
+  });
 })();

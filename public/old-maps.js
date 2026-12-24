@@ -7035,17 +7035,17 @@ const OLD_MAP_EFFECTS = {
   },
 };
 
-// One map, start to finish, in the order in which the game draws its own when it starts: layout, theme (houses, props, scenery), flat shading,
+// Puts one of them on the list. Its steps, when it is built (map-loader.js), are those of the game's own maps: layout, theme (houses, props, scenery), flat shading,
 // one surface over everything. What a map gets the first time it is PLAYED (_upgradeMap: gimmicks, cover, wear) comes after that, as for every map.
 function buildOldMap(id) {
   if (MAP_GROUPS[id] || !(OLD_MAPS[id] || _BESPOKE[id])) return;
-  if (OLD_MAPS[id]) OLD_MAPS[id](); else registerMap(id);
-  themeMap(id);
-  if (DUEL_ONLY_MAPS.has(id)) _duelFinish(id);
-  if (OLD_MAP_EFFECTS[id]) {
-    const before = MAP_MECH[id], own = OLD_MAP_EFFECTS[id]();
-    MAP_MECH[id] = { reset() { before?.reset(); own.reset(); }, update(dt) { before?.update(dt); own.update(dt); } };
-  }
-  flatShadeMap(MAP_GROUPS[id]);
-  weatherMapGroup(MAP_GROUPS[id]);
+  registerMap(id);
+  planMap(id, () => OLD_MAPS[id]?.(), () => themeMap(id),
+    () => { if (DUEL_ONLY_MAPS.has(id)) _duelFinish(id); },
+    () => {
+      if (!OLD_MAP_EFFECTS[id]) return;
+      const before = MAP_MECH[id], own = OLD_MAP_EFFECTS[id]();
+      MAP_MECH[id] = { reset() { before?.reset(); own.reset(); }, update(dt) { before?.update(dt); own.update(dt); } };
+    },
+    () => { flatShadeMap(MAP_GROUPS[id]); weatherMapGroup(MAP_GROUPS[id]); });
 }

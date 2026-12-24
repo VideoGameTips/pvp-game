@@ -267,8 +267,6 @@
       sun.color.setHex(0xffd0a4); sun.intensity = 1.35;
     };
     _ap('forge', { fog: [45, 135], zen: 0x2c2234, gusty: 0.05, fx: ['embers', 'sparks'], snd: { rumble: 0.2, hiss: 0.04, hissF: 4000, hum: [60, 0.035], ev: [['hammer', 5, 12, 0.35], ['crackle', 3, 8, 0.3]] } });
-    if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP.forge = 'forge';
-    MAP_DESCS.forge = 'Forge: close-range foundry with a furnace tower, molten channels, four ramps and a connected upper ring.';
   }
 
   // ───────────────────────────────────────────────── ALLEYS ────────────────────────────────────────────────
@@ -523,8 +521,6 @@
       sun.color.setHex(0xd8e2ff); sun.intensity = 1.2;
     };
     _ap('alleys', { fog: [32, 120], zen: 0x0b0b1e, gusty: 0.15, fx: ['rain'], snd: { rain: 0.18, city: 0.08, hum: [60, 0.02], ev: [['thunder', 18, 40, 0.22], ['honk', 28, 55, 0.1]] } });
-    if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP.alleys = 'neon';
-    MAP_DESCS.alleys = 'Alleys: close-range rainy night market with graffiti, neon signs, walk-through shops and four connected rooftop bridges.';
   }
 
   // ───────────────────────────────────────── EVERY OTHER MAP ─────────────────────────────────────────
@@ -622,17 +618,6 @@
   };
 
   const slopes = mesh => { const n = mesh.geometry.attributes.normal; if (!n) return false; const v = new THREE.Vector3(), m = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld); for (let i = 0; i < n.count; i += 3) { const y = Math.abs(v.fromBufferAttribute(n, i).applyMatrix3(m).normalize().y); if (y > .2 && y < .96) return true; } return false; };
-  const worldWrap = mesh => {                                       // 4 m of texture per 4 m of world, on every face, however the part was made
-    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(); const p = g.attributes.position, uv = new Float32Array(p.count * 2);
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector3();
-    for (let i = 0; i + 2 < p.count; i += 3) {
-      a.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); b.fromBufferAttribute(p, i + 1).applyMatrix4(mesh.matrixWorld); c.fromBufferAttribute(p, i + 2).applyMatrix4(mesh.matrixWorld);
-      n.subVectors(b, a).cross(u.subVectors(c, a)); const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
-      [a, b, c].forEach((v, k) => { uv[(i + k) * 2] = (y >= x && y >= z ? v.x : x >= z ? v.z : v.x) / 4; uv[(i + k) * 2 + 1] = (y >= x && y >= z ? v.z : v.y) / 4; });
-    }
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.clearGroups(); mesh.geometry = g;
-  };
-
   function dressMap(id) {
     const T = THEMES[id], G = MAP_GROUPS[id], bound = MAP_BOUNDS[id];
     if (!T || !G || !bound || G.userData.decorated) return;
@@ -644,13 +629,6 @@
     for (const m of parts) {
       if (T.square && !m.visible) continue;                          // (unseen collision pieces: no trim on them)
       const mat = Array.isArray(m.material) ? m.material[0] : m.material;
-      if (mat && m.userData.mapMerged && !mat.isMeshBasicMaterial && !(mat.transparent && mat.opacity < .95)) {   // already baked into one piece (the map loaded at start-up): take it apart again, floor from walls
-        const from = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, at = from.attributes.position, bins = { floor: [], wall: [] }, v = new THREE.Vector3();
-        for (let i = 0; i + 2 < at.count; i += 3) { const tri = [0, 1, 2].map(k => v.fromBufferAttribute(at, i + k).applyMatrix4(m.matrixWorld).toArray()); (tri.every(q => q[1] <= .16) ? bins.floor : bins.wall).push(...tri.flat()); }
-        for (const kind in bins) { if (!bins[kind].length) continue; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(bins[kind], 3)); geo.computeVertexNormals();
-          const piece = new THREE.Mesh(geo); piece.receiveShadow = true; G.add(piece); piece.updateMatrixWorld(true); worldWrap(piece); piece.material = skin(T[kind]); }
-        m.parent.remove(m); continue;
-      }
       if (!mat || mat.isMeshBasicMaterial || (mat.transparent && mat.opacity < .95)) continue;                         // lamps, team pads, glass stay
       box3.setFromObject(m); box3.getSize(size); box3.getCenter(mid);
       const flat = Math.min(size.x, size.z), wide = Math.max(size.x, size.z), top = box3.max.y, low = box3.min.y;
@@ -712,12 +690,14 @@
     _ap(id, { fog: [Math.max(45, span * 1.3), Math.max(170, span * 4)], zen: T.zen, gusty: .1, fx: T.fx || [], snd: T.snd || {} });
   }
 
-  // dressed the first time each is played (a big map has thousands of parts), described from the start
-  for (const id in THEMES) { if (THEMES[id].desc) MAP_DESCS[id] = THEMES[id].desc; if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP[id] = THEMES[id].music; }
-  const baseActivate = activateMap;
-  activateMap = function (name) { if (THEMES[name]) { try { dressMap(name); } catch (e) { console.warn('[decor]', name, e); } } return baseActivate.apply(this, arguments); };
-  window.PVP_MAP_THEMES = THEMES;
-
-  try { dressForge(); } catch (e) { console.warn('[decor] forge', e); }
-  try { dressAlleys(); } catch (e) { console.warn('[decor] alleys', e); }
+  // ── dressed when each is built, described from the start ──
+  for (const id in THEMES) {
+    if (THEMES[id].desc) MAP_DESCS[id] = THEMES[id].desc;
+    MUSIC_FOR_MAP[id] = THEMES[id].music;
+    planMap(id, () => dressMap(id));
+  }
+  planMap('forge', dressForge); MUSIC_FOR_MAP.forge = 'forge';
+  MAP_DESCS.forge = 'Forge: close-range foundry with a furnace tower, molten channels, four ramps and a connected upper ring.';
+  planMap('alleys', dressAlleys); MUSIC_FOR_MAP.alleys = 'neon';
+  MAP_DESCS.alleys = 'Alleys: close-range rainy night market with graffiti, neon signs, walk-through shops and four connected rooftop bridges.';
 })();
