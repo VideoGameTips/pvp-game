@@ -2132,19 +2132,15 @@ const cycleBurstLocks = {};      // weaponId -> timestamp while a burst sequence
 let revealActive   = false;
 let revealEndTime  = 0;
 const burnZones    = [];          // { x, z, radius, dps, until, mesh, lastTick }
-const traps        = [];          // { type:'tripwire'|'magnet'|'bounce', x, z, radius, mesh, ... }
-const decoys       = [];          // { mesh, until }
 let adrenalineUntil = 0;          // timestamp player adrenaline buff expires
 let nanoShieldUntil = 0;          // timestamp Nano Shield expires (heal-over-time)
 const guardianDrones = [];        // {mesh, until, lastShot}
-const teslaCoils     = [];        // ⚡ {mesh, x, z, until, lastShot, fireRate, damage, range, orb}
 let gunslingerLockTargetId = null;
 let gunslingerLockStartedAt = 0;
 let gunslingerLocked = false;
 const javelins = [];
-const miniTurrets    = [];        // 🔧 {mesh, lens, x, z, until, lastShot, fireRate, damage, range, hp, maxHp}
-const beeSwarms      = [];        // 🐝 {mesh, x, y, z, until, lastSting, fireRate, damage, range, targetId}
-const orbitalMarkers = [];        // {mesh, x, z, fireAt, damage, radius}
+const beeSwarms      = [];        // (deployables.js)
+const orbitalMarkers = [];        // {mesh, x, z, fireAt, radius}
 let playerFrostSlow = 100;        // 100 = full speed, 0 = frozen + dead. Frost Blaster reduces this on hit.
 let playerRootedUntil = 0;        // timestamp: movement locked, shooting/look still allowed
 let thornRootedUntil = 0;
@@ -40946,7 +40942,7 @@ document.addEventListener('keydown', e => {
     const _held = heldItem();
     if (hasAbility(_held) && !isDead) {
       // C4 keeps its special case: if charges are out, E blows them.
-      if (placedC4s.length > 0 && activeSlot === 'support'
+      if (myC4s().length > 0 && activeSlot === 'support'
           && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4') detonateAllC4();
       else activateAbility();
       return;
@@ -40973,7 +40969,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyG') {
     // Legacy alias — E is the documented key now, but G still works.
     // C4: if any are placed, G detonates them all instead of triggering ability
-    if (placedC4s.length > 0 && activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4') {
+    if (myC4s().length > 0 && activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4') {
       detonateAllC4();
     } else {
       activateAbility();
@@ -48721,17 +48717,13 @@ function trySupport() {
 // 🧰 What using each item does. Anything not here heals, refills or blinks if its entry in SUPPORT_ITEMS says so.
 const deployField = item => { if (window.PVP_FIELD_UTILITIES?.deploy(item.id) === false) lastSupport = 0; };   // nothing to stick it to: no cooldown spent
 const SUPPORT_USES = {
-  bounce_pad: deployField, bear_trap: deployField,
-  smoke: throwSupportItem, moon_mine: throwSupportItem, rubber_duck: throwSupportItem, black_hole_seed: throwSupportItem,
-  confetti_cannon: throwSupportItem, glitch_cube: throwSupportItem,
-  flashbang_basic: throwFlashbang, stun_grenade: throwStunGrenade, air_grenade: throwAirGrenade,
-  molotov: throwThermite, acid_grenade: throwThermite, thermite: throwThermite,        // one bottle, three liquids
+  bounce_pad: deployField, bear_trap: deployField, flashbang_basic: throwFlashbang,
   medkit: startMedkitHeal, adrenaline: applyAdrenaline, nano_shield: activateNanoShield,
-  land_mine: placeLandMine, claymore: placeClaymore, c4: placeC4, tripwire: placeTripwire, magnet_mine: placeMagnetMine,
-  tesla_coil: deployTeslaCoil, mini_turret: deployMiniTurret, guardian_drone: deployGuardianDrone, bee_jar: releaseBeeSwarm, hologram: spawnHologramDecoy,
-  air_blaster: doAirBlaster, grapple_hook: doGrappleHook, freeze_ray: fireFreezeRay,
-  orbital_strike: callOrbitalStrike, predator_uav: activateUAV, care_package: dropCarePackage, tac_nuke: dropTacNuke,
+  guardian_drone: deployGuardianDrone, bee_jar: releaseBeeSwarm, air_blaster: doAirBlaster, grapple_hook: doGrappleHook, freeze_ray: fireFreezeRay,
+  orbital_strike: callOrbitalStrike, predator_uav: activateUAV, tac_nuke: dropTacNuke,
 };
+for (const id in DEPLOY) SUPPORT_USES[id] = deployItem;                                      // put down, or thrown: deployables.js
+for (const id in LOB) SUPPORT_USES[id] = LOB[id].up ? lobItem : throwSupportItem;
 function _trySupportEffect(item, now) {
   const use = SUPPORT_USES[item.id];
   if (use) { use(item); return; }
@@ -59352,268 +59344,6 @@ function applyAdrenaline(item) {
   showAnnouncement('ADRENALINE', `${(item.speedBuff||1.6).toFixed(1)}× speed · faster reload`, '#ee2244', 1400);
   flashScreen('rgba(255,40,80,0.18)', 240);
 }
-function placeTripwire(item) {
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  fwd.y = 0; fwd.normalize();
-  const pos = camera.position.clone().addScaledVector(fwd, 1.6); pos.y = 0;
-  const g = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.16), new THREE.MeshLambertMaterial({ color: 0x222222 }));
-  box.position.y = 0.04; g.add(box);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.01,0.01,3,4), new THREE.MeshBasicMaterial({ color: 0xff3344, transparent:true, opacity:0.5 }));
-  beam.rotation.z = Math.PI/2; beam.position.y = 0.3; g.add(beam);
-  g.position.set(pos.x, 0, pos.z);
-  scene.add(g);
-  traps.push({ type:'tripwire', x: pos.x, z: pos.z, radius: 1.8, damage: item.damage || 60, mesh: g, ownerId: myId });
-  showAnnouncement('TRIPWIRE SET', '', '#ff3344', 700);
-}
-function spawnHologramDecoy(item) {
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  fwd.y = 0; fwd.normalize();
-  const pos = camera.position.clone().addScaledVector(fwd, 2);
-  // Crude humanoid: blue translucent
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: 0x44ccff, transparent:true, opacity:0.6 });
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.9,0.35), mat); torso.position.y = 1.05; g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), mat); head.position.y = 1.78; g.add(head);
-  g.position.set(pos.x, 0, pos.z);
-  scene.add(g);
-  decoys.push({ mesh: g, until: Date.now() + (item.decoyDur || 8000) });
-  showAnnouncement('DECOY DEPLOYED', `${(item.decoyDur||8000)/1000}s`, '#44ccff', 900);
-}
-function placeMagnetMine(item) {
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  fwd.y = 0; fwd.normalize();
-  const pos = camera.position.clone().addScaledVector(fwd, 1.6); pos.y = 0;
-  const g = new THREE.Group();
-  const red = new THREE.MeshLambertMaterial({ color: 0xff4444 });
-  const horseshoe = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 14, Math.PI), red);
-  horseshoe.position.y = 0.18; g.add(horseshoe);
-  g.position.set(pos.x, 0, pos.z);
-  scene.add(g);
-  traps.push({ type:'magnet', x: pos.x, z: pos.z, radius: item.magnetRadius || 5, damage: item.damage || 40, mesh: g, lastPulse: 0, until: Date.now() + 12000 });
-  showAnnouncement('MAGNET MINE', `${item.magnetRadius || 5}m pull radius`, '#ff8844', 900);
-}
-function callOrbitalStrike(item) {
-  // Drop a targeted strike where the player is aiming (ray-to-ground)
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  const t = -camera.position.y / (fwd.y || -1); // intersect y=0 plane
-  const tx = camera.position.x + fwd.x * Math.max(2, Math.min(40, t));
-  const tz = camera.position.z + fwd.z * Math.max(2, Math.min(40, t));
-  // Place a marker ring on the ground
-  const ringGeo = new THREE.RingGeometry(item.radius * 0.9, item.radius, 24);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
-  const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(tx, 0.05, tz);
-  scene.add(ring);
-  orbitalMarkers.push({ mesh: ring, x: tx, z: tz, fireAt: Date.now() + (item.delay || 2000), damage: item.damage || 250, radius: item.radius || 8 });
-  showAnnouncement('ORBITAL STRIKE INCOMING', `${(item.delay||2000)/1000}s · ${item.damage} dmg`, '#ff2200', 1500);
-}
-function deployGuardianDrone(item) {
-  // Spawn an orbiting drone mesh that auto-shoots nearby enemies
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: 0xddcc66 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat); g.add(body);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff2200 }));
-  eye.position.set(0, 0, -0.16); g.add(eye);
-  g.position.set(camera.position.x, 1.6, camera.position.z + 1);
-  scene.add(g);
-  guardianDrones.push({ mesh: g, until: Date.now() + (item.droneDur || 10000), lastShot: 0, fireRate: item.fireRate || 100, damage: item.damage || 14, orbitAngle: 0 });
-  showAnnouncement('GUARDIAN DRONE', `${(item.droneDur||10000)/1000}s`, '#ddcc66', 1200);
-}
-// ⚡ Deploy a stationary Tesla Coil at the player's feet — auto-zaps nearest enemy.
-function deployTeslaCoil(item) {
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
-  const px = camera.position.x + fwd.x * 1.2, pz = camera.position.z + fwd.z * 1.2;
-  const g = buildTeslaCoil ? buildTeslaCoil() : new THREE.Group();
-  g.scale.set(1.4, 1.4, 1.4);
-  g.position.set(px, 0.06, pz);
-  scene.add(g);
-  const orb = g.children.find(c => c.material && c.material.color && c.material.color.getHex() === 0x66ccff) || null;
-  teslaCoils.push({ mesh: g, x: px, z: pz, until: Date.now() + (item.coilDur || 10000),
-    lastShot: 0, fireRate: item.fireRate || 450, damage: item.damage || 16, range: item.coilRange || 8, orb });
-  showAnnouncement('⚡ TESLA COIL', `${(item.coilDur || 10000) / 1000}s · zaps nearby enemies`, '#66ccff', 1200);
-}
-// 🔧 Deploy a stationary Mini Turret at the player's feet — auto-zaps the nearest
-// enemy in range, and can be shot down (see updateMiniTurrets).
-function deployMiniTurret(item) {
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
-  const px = camera.position.x + fwd.x * 1.5, pz = camera.position.z + fwd.z * 1.5;
-  const g = buildMiniTurret ? buildMiniTurret() : new THREE.Group();
-  g.scale.set(2.2, 2.2, 2.2);
-  g.position.set(px, 0.10, pz);
-  window.PVP_BLACKOUT?.deployed(g,item.id);
-  scene.add(g);
-  miniTurrets.push({ mesh: g, lens: g._lens || null, x: px, z: pz, until: Date.now() + (item.turretDur || 30000),
-    lastShot: 0, fireRate: item.fireRate || 500, damage: item.damage || 15, range: item.turretRange || 7,
-    hp: item.turretHp || 100, maxHp: item.turretHp || 100 });
-  showAnnouncement('🔧 MINI TURRET', `${item.turretHp || 100} HP · zaps nearby enemies`, '#ffaa44', 1200);
-}
-function updateMiniTurrets(dt) {
-  const now = Date.now();
-  for (let i = miniTurrets.length - 1; i >= 0; i--) {
-    const t = miniTurrets[i];
-    // Incoming fire: the player's own bullets passing close by chip its HP — a
-    // simple, self-contained check rather than wiring into the shared bot/player
-    // hit-detection pipeline, which knows nothing about placed objects.
-    for (let j = localBullets.length - 1; j >= 0; j--) {
-      const b = localBullets[j];
-      if (!b.isOwn) continue;
-      if (Math.hypot(b.mesh.position.x - t.x, b.mesh.position.z - t.z) > 0.9) continue;
-      if (Math.abs(b.mesh.position.y - t.mesh.position.y) > 0.9) continue;
-      t.hp -= getClientWeaponDamage(b.weaponId) || 10;
-      spawnHitParticle(b.mesh.position.clone());
-      scene.remove(b.mesh);
-      localBullets.splice(j, 1);
-      break;
-    }
-    if (t.hp <= 0) {
-      spawnAbilityAOEFX(t.mesh.position.clone(), 1.2, 0xff6622);
-      playSoundEvent('explosion', { position: t.mesh.position, volume: 0.7 });
-      scene.remove(t.mesh);
-      miniTurrets.splice(i, 1);
-      continue;
-    }
-    if (now >= t.until) { scene.remove(t.mesh); miniTurrets.splice(i, 1); continue; }
-    if (t.lens) t.lens.material.color.setHex((Math.sin(now * 0.01) > 0) ? 0xff3322 : 0x991a11);
-    if (now - t.lastShot < t.fireRate) continue;
-    let nearest = null, nd = Infinity;
-    for (const bot of gameBots) {
-      if (bot.dead || bot.team !== 'enemy') continue;
-      const d = Math.hypot(bot.x - t.x, bot.z - t.z);
-      if (d < nd && d < t.range) { nd = d; nearest = bot; }
-    }
-    if (!nearest) continue;
-    t.lastShot = now;
-    const mesh = remoteMeshes[nearest.id];
-    const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(nearest.x, 1, nearest.z);
-    emitHit(nearest.id, `turret_${myId}_${now}`, 'mini_turret', hp);
-    const origin = new THREE.Vector3(t.x, 0.5, t.z);
-    spawnLocalBullet(origin, hp.clone().sub(origin).normalize(), `turret_b_${now}`, false, 220, 0xff5533, 0.045, 'mini_turret');
-    spawnHitParticle(hp);
-    playSoundEvent('emp_zap', { position: origin, volume: 0.55, minGap: 100 });
-  }
-}
-function updateTeslaCoils(dt) {
-  const now = Date.now();
-  for (let i = teslaCoils.length - 1; i >= 0; i--) {
-    const c = teslaCoils[i];
-    if (now >= c.until) { scene.remove(c.mesh); teslaCoils.splice(i, 1); continue; }
-    if (c.orb) c.orb.material.color.setHex((Math.sin(now * 0.02) > 0) ? 0x99e6ff : 0x3399ff); // crackle
-    if (now - c.lastShot < c.fireRate) continue;
-    let nearest = null, nd = Infinity;
-    for (const bot of gameBots) {
-      if (bot.dead || bot.team !== 'enemy') continue;
-      const d = Math.hypot(bot.x - c.x, bot.z - c.z);
-      if (d < nd && d < c.range) { nd = d; nearest = bot; }
-    }
-    if (!nearest) continue;
-    c.lastShot = now;
-    const mesh = remoteMeshes[nearest.id];
-    const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(nearest.x, 1, nearest.z);
-    emitHit(nearest.id, `tesla_${myId}_${now}`, 'tesla_coil', hp);
-    // Visual: a quick lightning bolt from the coil orb to the target
-    const origin = new THREE.Vector3(c.x, 1.0, c.z);
-    spawnLocalBullet(origin, hp.clone().sub(origin).normalize(), `tesla_b_${now}`, false, 260, 0x99e6ff, 0.05, 'tesla_coil');
-    spawnHitParticle(hp);
-    playSoundEvent('emp_zap', { position: origin, volume: 0.7, minGap: 120 });
-  }
-}
-// 🐝 Release a bee swarm that homes the nearest enemy and stings repeatedly.
-function releaseBeeSwarm(item) {
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
-  const g = new THREE.Group();
-  const beeMat = new THREE.MeshBasicMaterial({ color: 0xffcc22 });
-  g._bees = [];
-  for (let i = 0; i < 12; i++) {
-    const bee = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), beeMat);
-    bee.userData.ph = Math.random() * Math.PI * 2;
-    g.add(bee); g._bees.push(bee);
-  }
-  const sx = camera.position.x + fwd.x * 1.0, sz = camera.position.z + fwd.z * 1.0;
-  g.position.set(sx, 1.4, sz); scene.add(g);
-  beeSwarms.push({ mesh: g, x: sx, y: 1.4, z: sz, until: Date.now() + (item.swarmDur || 8000),
-    lastSting: 0, fireRate: item.fireRate || 320, damage: item.damage || 5, range: item.swarmRange || 30, targetId: null });
-  showAnnouncement('🐝 BEE JAR', `${(item.swarmDur || 8000) / 1000}s · the bees are angry`, '#ffcc22', 1200);
-  playSoundEvent('blackhole_activate', { volume: 0.5 });
-}
-function updateBeeSwarms(dt) {
-  const now = Date.now();
-  for (let i = beeSwarms.length - 1; i >= 0; i--) {
-    const s = beeSwarms[i];
-    if (now >= s.until) { scene.remove(s.mesh); beeSwarms.splice(i, 1); continue; }
-    // Pick / keep nearest enemy bot
-    let nearest = null, nd = Infinity;
-    for (const bot of gameBots) {
-      if (bot.dead || bot.team !== 'enemy') continue;
-      const d = Math.hypot(bot.x - s.x, bot.z - s.z);
-      if (d < nd && d < s.range) { nd = d; nearest = bot; }
-    }
-    // Home toward the target (or hover near the player if none)
-    let tx, ty, tz;
-    if (nearest) { tx = nearest.x; ty = 1.2; tz = nearest.z; s.targetId = nearest.id; }
-    else { tx = camera.position.x; ty = 1.6; tz = camera.position.z; s.targetId = null; }
-    const dx = tx - s.x, dy = ty - s.y, dz = tz - s.z;
-    const dist = Math.hypot(dx, dy, dz) || 0.001;
-    const sp = Math.min(7 * dt, dist);
-    s.x += (dx / dist) * sp; s.y += (dy / dist) * sp; s.z += (dz / dist) * sp;
-    s.mesh.position.set(s.x, s.y, s.z);
-    // Jitter individual bees so the cloud "buzzes"
-    for (const bee of s.mesh._bees) {
-      bee.userData.ph += dt * 14;
-      bee.position.set(Math.sin(bee.userData.ph) * 0.18, Math.cos(bee.userData.ph * 1.3) * 0.16, Math.sin(bee.userData.ph * 0.7) * 0.18);
-    }
-    // Sting when close enough
-    if (nearest && nd < 1.8 && now - s.lastSting >= s.fireRate) {
-      s.lastSting = now;
-      const mesh = remoteMeshes[nearest.id];
-      const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(nearest.x, 1, nearest.z);
-      emitHit(nearest.id, `bee_${myId}_${now}`, 'bee_sting', hp);
-      spawnHitParticle(hp);
-    }
-  }
-}
-function throwAirGrenade(item) {
-  // Throw forward with arc, explodes on contact and launches everyone in radius upward
-  const origin = new THREE.Vector3();
-  camera.getWorldPosition(origin);
-  origin.add(new THREE.Vector3(0.12, -0.18, -0.30).applyQuaternion(camera.quaternion));
-  playSoundEvent('grenade_throw', { volume: 0.85 });
-  playSoundEvent('air_burst', { volume: 0.65 });
-  const aimDir = new THREE.Vector3(0, 0.20, -1).applyQuaternion(camera.quaternion).normalize();
-  const speed = item.bulletSpeed || 50;
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(item.bulletSize || 0.11, 8, 6),
-    new THREE.MeshBasicMaterial({ color: item.bulletColor || 0xaaccff }));
-  mesh.position.copy(origin);
-  scene.add(mesh);
-  activeGrenades.push({
-    mesh, id: `air_${Date.now()}`, isOwn: true, isSupport: true, itemRef: item,
-    velX: aimDir.x * speed, velY: aimDir.y * speed, velZ: aimDir.z * speed,
-    gravMult: 1.0, explodeOnImpact: true, maxBounces: 0, bounceCount: 0,
-    explodeAt: null, _isAirGrenade: true,
-  });
-}
-function placeLandMine(item) {
-  // Drop at player's feet, lies in wait for an enemy bot to step on it
-  const pos = camera.position.clone().setY(0.05);
-  const g = new THREE.Group();
-  const matBody = new THREE.MeshLambertMaterial({ color: 0x553322 });
-  const matStud = new THREE.MeshLambertMaterial({ color: 0xff2222 });
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.05, 12), matBody);
-  disc.position.y = 0.03; g.add(disc);
-  const stud = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), matStud);
-  stud.position.y = 0.075; g.add(stud);
-  window.PVP_BLACKOUT?.deployed(g,item.id);
-  g.position.set(pos.x, 0, pos.z);
-  scene.add(g);
-  traps.push({
-    type: 'landmine', x: pos.x, z: pos.z, radius: item.mineRadius || 1.8,
-    damage: item.damage || 298, launchVel: item.launchVel || 16,
-    mesh: g, until: Date.now() + 60000, // 1 min lifespan
-    ownerId: myId,
-  });
-  showAnnouncement('LAND MINE ARMED', `${item.damage} dmg + launch`, '#ff2200', 900);
-}
 // ── Destructible map objects (glass, lights, reactors) ───────────────────
 function damageDestructible(dest, dmg, opts = {}) {
   if (!Number.isFinite(dmg) || dmg<=0) return;
@@ -59865,59 +59595,6 @@ function updateRemoteGunships(dt) {
   }
 }
 
-let placedC4s = []; // {mesh, x, z, damage, ownerId}
-function placeC4(item) {
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  fwd.y = 0; fwd.normalize();
-  const pos = camera.position.clone().addScaledVector(fwd, 1.6); pos.y = 0;
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.2), new THREE.MeshLambertMaterial({ color: 0xbbaa66 }));
-  body.position.y = 0.06; g.add(body);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
-  led.position.set(0.1, 0.14, 0); g.add(led);
-  window.PVP_BLACKOUT?.deployed(g,item.id);
-  g.position.set(pos.x, 0, pos.z); scene.add(g);
-  placedC4s.push({ mesh: g, led, x: pos.x, z: pos.z, damage: item.damage || 200, ownerId: myId });
-  showAnnouncement('💣 C4 PLACED', 'Press E to detonate', '#ff4444', 1400);
-}
-function detonateAllC4() {
-  if (placedC4s.length === 0) return false;
-  for (const c4 of placedC4s) {
-    spawnAbilityAOEFX(new THREE.Vector3(c4.x, 0.3, c4.z), 5, 0xff5500);
-    flashScreen('rgba(255,100,0,0.4)', 500);
-    for (const bot of gameBots) {
-      if (bot.dead) continue;
-      const dx = bot.x - c4.x, dz = bot.z - c4.z;
-      if (dx*dx + dz*dz < 25) {
-        const mesh = remoteMeshes[bot.id];
-        const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-        emitHit(bot.id, `c4_${myId}_${Date.now()}_${bot.id}`, 'c4', hp);
-      }
-    }
-    scene.remove(c4.mesh);
-  }
-  placedC4s = [];
-  return true;
-}
-function placeClaymore(item) {
-  // Place a directional mine; goes off when an enemy is in the arc
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  fwd.y = 0; fwd.normalize();
-  const pos = camera.position.clone().addScaledVector(fwd, 1.2); pos.y = 0;
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.07), new THREE.MeshLambertMaterial({ color: 0x2a3a26 }));
-  body.position.y = 0.10; g.add(body);
-  const yaw = Math.atan2(-fwd.x, -fwd.z);
-  g.rotation.y = yaw;
-  window.PVP_BLACKOUT?.deployed(g,item.id);
-  g.position.set(pos.x, 0, pos.z); scene.add(g);
-  traps.push({
-    type: 'claymore', x: pos.x, z: pos.z, fx: fwd.x, fz: fwd.z,
-    radius: item.claymoreRadius || 4, damage: item.damage || 250,
-    mesh: g, until: Date.now() + 120000, ownerId: myId,
-  });
-  showAnnouncement('💣 CLAYMORE ARMED', 'Front-facing trap', '#ff4444', 1200);
-}
 let flashBlindUntil=0,flashBlindStarted=0,flashBlindElement=null;
 // Caught by a flash: every other sound is cut (no gunfire, no footsteps) and only a ring is left. `peak` is before the volume setting.
 // It hurt at 6300 Hz, so the pitch came down; 2000 Hz is Andy's pick, with the peak trimmed because the ear hears it louder than the old 1200.
@@ -60027,34 +59704,6 @@ function throwFlashbang(item){
   socket.emit('shoot',{x:origin.x,y:origin.y,z:origin.z,dx:dir.x,dy:dir.y,dz:dir.z,weapon:item.id});
   playSoundEvent('grenade_throw',{volume:.75,minGap:0});
 }
-function throwStunGrenade(item) {
-  const origin = new THREE.Vector3();
-  camera.getWorldPosition(origin);
-  origin.add(new THREE.Vector3(0.12, -0.18, -0.30).applyQuaternion(camera.quaternion));
-  const aimDir = new THREE.Vector3(0, 0.20, -1).applyQuaternion(camera.quaternion).normalize();
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  mesh.position.copy(origin); scene.add(mesh);
-  activeGrenades.push({
-    mesh, id: `stun_${Date.now()}`, isOwn: true, isSupport: true, itemRef: item,
-    velX: aimDir.x * 56, velY: aimDir.y * 56, velZ: aimDir.z * 56,
-    gravMult: 1.0, explodeOnImpact: false, maxBounces: 2, bounceCount: 0,
-    explodeAt: Date.now() + 1500, _isStun: true,
-  });
-}
-function throwThermite(item) {
-  const origin = new THREE.Vector3();
-  camera.getWorldPosition(origin);
-  origin.add(new THREE.Vector3(0.12, -0.18, -0.30).applyQuaternion(camera.quaternion));
-  const aimDir = new THREE.Vector3(0, 0.15, -1).applyQuaternion(camera.quaternion).normalize();
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), new THREE.MeshBasicMaterial({ color: item.bulletColor || 0xff6622 }));
-  mesh.position.copy(origin); scene.add(mesh);
-  activeGrenades.push({
-    mesh, id: `therm_${Date.now()}`, isOwn: true, isSupport: true, itemRef: item,
-    velX: aimDir.x * 36, velY: aimDir.y * 36, velZ: aimDir.z * 36,
-    gravMult: 1.0, explodeOnImpact: true, maxBounces: 0, bounceCount: 0,
-    explodeAt: null, _isThermite: true,
-  });
-}
 let uavUntil = 0; // recon overlay timer
 function activateUAV(item) {
   uavUntil = Date.now() + (item.uavDur || 10000);
@@ -60138,30 +59787,8 @@ function updateUAV(dt) {
   }
   mm.innerHTML = html;
 }
-function dropCarePackage(item) {
-  // Drop a crate that grants a random P2W item when player walks over it
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  fwd.y = 0; fwd.normalize();
-  const pos = camera.position.clone().addScaledVector(fwd, 2); pos.y = 0;
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshLambertMaterial({ color: 0x336622 }));
-  body.position.y = 0.3; g.add(body);
-  const tag = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.10, 0.62), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
-  tag.position.y = 0.55; g.add(tag);
-  g.position.set(pos.x, 0, pos.z); scene.add(g);
-  traps.push({
-    type: 'care_package', x: pos.x, z: pos.z, mesh: g, until: Date.now() + 60000,
-  });
-  showAnnouncement('📦 CARE PACKAGE', 'Walk to the box for a random buff', '#88ff88', 1400);
-}
 function dropTacNuke(item) {
-  // It lands where you are looking (that decides who is caught in it), kept inside the map. Aim at the sky and it goes a fair way ahead.
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
-  const flat = Math.hypot(fwd.x, fwd.z) || 1;
-  const away = fwd.y < -0.02 ? Math.max(12, Math.min(90, camera.position.y * flat / -fwd.y)) : 45;
-  const bounds = getMapBoundsRect(), inMap = (v, half) => Math.max(-half, Math.min(half, v));
-  const tx = inMap(camera.position.x + fwd.x / flat * away, bounds.halfX);
-  const tz = inMap(camera.position.z + fwd.z / flat * away, bounds.halfZ);
+  const { x: tx, z: tz } = groundAimedAt(12, 90, 45);                    // where you are looking: that decides who is caught in it
   const delay = item.nukeDelay || 5000;
   warnTacNuke(tx, tz, delay, item.damage || 500);
   if (!inLobby) socket.emit('tacNuke', { x: tx, z: tz, delay });           // everybody in the match sees it coming, and sees it go up
@@ -60169,9 +59796,7 @@ function dropTacNuke(item) {
 // The marker (its ring is the kill zone), the warning and the countdown. `damage` is only given on the screen of whoever dropped it: that one deals the hits.
 function warnTacNuke(x, z, delay, damage = 0, ownerId = myId) {
   const radius = SUPPORT_ITEMS.find(s => s.id === 'tac_nuke')?.nukeRadius || 25;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.9, radius, 96), new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
-  ring.rotation.x = -Math.PI/2; ring.position.set(x, 0.05, z);
-  scene.add(ring);
+  const ring = groundRing(x, z, radius - .9, radius, .7);
   orbitalMarkers.push({ mesh: ring, x, z, fireAt: Date.now() + delay, damage, radius, nuke: true, ownerId });
   showAnnouncement('☢️ TACTICAL NUKE INBOUND', `${delay/1000}s · get out of the red ring`, '#ff2200', 2200);
   flashScreen('rgba(255,30,0,0.25)', 600);
@@ -60301,258 +59926,6 @@ function activateNanoShield(item) {
   showAnnouncement('NANO SHIELD', `+${item.healPerSec} HP/s · ${(item.shieldDur||6000)/1000}s`, '#66ddaa', 1400);
   flashScreen('rgba(102,221,170,0.2)', 320);
 }
-function placeBouncePad(item) {
-  const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  fwd.y = 0; fwd.normalize();
-  const pos = camera.position.clone().addScaledVector(fwd, 1.6); pos.y = 0;
-  const g = new THREE.Group();
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 16), new THREE.MeshLambertMaterial({ color: 0xffcc22 }));
-  pad.position.y = 0.06; g.add(pad);
-  g.position.set(pos.x, 0, pos.z);
-  scene.add(g);
-  traps.push({ type:'bounce', x: pos.x, z: pos.z, radius: 0.9, bounceVel: item.bounceVel || 14, mesh: g, until: Date.now() + 30000 });
-  showAnnouncement('BOUNCE PAD', `Launches up at ${item.bounceVel||14} m/s`, '#ffcc22', 900);
-}
-// 😈 P2W per-frame: orbital strikes, guardian drones, nano shield heal-over-time
-function updateP2WSystems(dt) {
-  const now = Date.now();
-  // Nano Shield: tick HP regen every 250ms while active
-  if (now < nanoShieldUntil) {
-    const me = players[myId];
-    if (me && !isDead && (me.hp || 0) < 300) {
-      // Heal 20/sec → ~5 HP every 250ms
-      if (!_nanoTickAt || now >= _nanoTickAt) {
-        _nanoTickAt = now + 250;
-        const heal = 5;
-        me.hp = Math.min(Math.max(300, adminHpSetting()), me.hp + heal);
-        updateHealthHUD(me.hp);
-        socket.emit('healSelf', { amount: heal });
-      }
-    }
-  }
-  // Orbital strikes: fire when their countdown ends
-  for (let i = orbitalMarkers.length - 1; i >= 0; i--) {
-    const o = orbitalMarkers[i];
-    // Pulse the ring opacity for warning
-    if (o.mesh.material) o.mesh.material.opacity = 0.4 + 0.4 * Math.sin(now * 0.012);
-    if (now >= o.fireAt) {
-      if (o.nuke) { detonateTacNuke(o); scene.remove(o.mesh); orbitalMarkers.splice(i, 1); continue; }
-      // Big visual flash + damage everyone in radius
-      window.PVP_TROWEL?.blast(new THREE.Vector3(o.x, 1, o.z), o.radius);
-      spawnAbilityAOEFX(new THREE.Vector3(o.x, 0.2, o.z), o.radius, 0xff2200);
-      flashScreen('rgba(255,34,0,0.4)', 500);
-      // Damage all bots in radius
-      for (const bot of gameBots) {
-        if (bot.dead) continue;
-        const dx = bot.x - o.x, dz = bot.z - o.z;
-        if (dx*dx + dz*dz < o.radius * o.radius) {
-          const mesh = remoteMeshes[bot.id];
-          const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-          emitHit(bot.id, `orbital_${myId}_${now}_${bot.id}`, 'orbital_strike', hp);
-        }
-      }
-      // Damage player if standing on it (yes, you can orbital yourself)
-      const pdx = camera.position.x - o.x, pdz = camera.position.z - o.z;
-      if (pdx*pdx + pdz*pdz < o.radius * o.radius) {
-        applyBotDamageToPlayer('orbital_strike', null);
-      }
-      scene.remove(o.mesh);
-      orbitalMarkers.splice(i, 1);
-    }
-  }
-  // Guardian drones: orbit the player, shoot nearby enemies
-  for (let i = guardianDrones.length - 1; i >= 0; i--) {
-    const d = guardianDrones[i];
-    if (now >= d.until) { scene.remove(d.mesh); guardianDrones.splice(i, 1); continue; }
-    // Orbit around player
-    d.orbitAngle += dt * 1.8;
-    d.mesh.position.set(
-      camera.position.x + Math.cos(d.orbitAngle) * 1.4,
-      1.9 + Math.sin(now * 0.005) * 0.1,
-      camera.position.z + Math.sin(d.orbitAngle) * 1.4
-    );
-    d.mesh.rotation.y = d.orbitAngle;
-    // Find nearest enemy bot and shoot
-    if (now - d.lastShot >= d.fireRate) {
-      let nearest = null, nearDist = Infinity;
-      for (const bot of gameBots) {
-        if (bot.dead || bot.team !== 'enemy') continue;
-        const dx = bot.x - d.mesh.position.x, dz = bot.z - d.mesh.position.z;
-        const dd = Math.hypot(dx, dz);
-        if (dd < nearDist && dd < 20) { nearDist = dd; nearest = bot; }
-      }
-      if (nearest) {
-        d.lastShot = now;
-        const mesh = remoteMeshes[nearest.id];
-        const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(nearest.x, 1, nearest.z);
-        emitHit(nearest.id, `drone_${myId}_${now}`, 'guardian_drone', hp);
-        // Visual: small bullet from drone to target
-        const origin = d.mesh.position.clone();
-        const dir = new THREE.Vector3(nearest.x - d.mesh.position.x, 0, nearest.z - d.mesh.position.z).normalize();
-        spawnLocalBullet(origin, dir, `drone_b_${now}`, false, 200, 0xffcc66, 0.04, 'guardian_drone');
-      }
-    }
-  }
-}
-let _nanoTickAt = 0;
-function updateTraps(dt) {
-  const now = Date.now();
-  // Decoys
-  for (let i = decoys.length - 1; i >= 0; i--) {
-    const d = decoys[i];
-    if (now >= d.until) { scene.remove(d.mesh); decoys.splice(i, 1); }
-  }
-  // Traps
-  for (let i = traps.length - 1; i >= 0; i--) {
-    const t = traps[i];
-    if (t.until && now >= t.until) { scene.remove(t.mesh); traps.splice(i, 1); continue; }
-    if (t.type === 'tripwire') {
-      // Detonate on bot proximity
-      for (const bot of gameBots) {
-        if (bot.dead) continue;
-        const dx = bot.x - t.x, dz = bot.z - t.z;
-        if (dx*dx + dz*dz < t.radius * t.radius) {
-          const mesh = remoteMeshes[bot.id];
-          const hitPos = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(t.x, 1, t.z);
-          // AOE damage
-          for (const bot2 of gameBots) {
-            if (bot2.dead) continue;
-            const ddx = bot2.x - t.x, ddz = bot2.z - t.z;
-            if (ddx*ddx + ddz*ddz < (t.radius*1.5)*(t.radius*1.5)) {
-              const m2 = remoteMeshes[bot2.id];
-              const hp2 = m2 ? m2.position.clone().setY(1.0) : new THREE.Vector3(bot2.x, 1, bot2.z);
-              emitHit(bot2.id, `trip_${myId}_${now}_${bot2.id}`, 'tripwire', hp2);
-            }
-          }
-          spawnAbilityAOEFX(new THREE.Vector3(t.x, 0.2, t.z), t.radius*1.5, 0xff3344);
-          scene.remove(t.mesh); traps.splice(i, 1); break;
-        }
-      }
-    }
-    else if (t.type === 'magnet') {
-      // Pull nearby bullets (other-owned) toward the mine
-      if (now - (t.lastPulse || 0) > 50) {
-        t.lastPulse = now;
-        for (const b of localBullets) {
-          if (b.isOwn) continue; // only attract enemy fire
-          const dx = t.x - b.mesh.position.x, dz = t.z - b.mesh.position.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist > t.radius || dist < 0.1) continue;
-          const pull = 0.06; // small per-tick bend
-          b.dir.x += (dx / dist) * pull;
-          b.dir.z += (dz / dist) * pull;
-          b.dir.normalize();
-        }
-        // Pulse visual
-        t.mesh.rotation.y += dt * 4;
-      }
-      // Explode on bot proximity
-      for (const bot of gameBots) {
-        if (bot.dead) continue;
-        const dx = bot.x - t.x, dz = bot.z - t.z;
-        if (dx*dx + dz*dz < 1.0) {
-          for (const bot2 of gameBots) {
-            if (bot2.dead) continue;
-            const ddx = bot2.x - t.x, ddz = bot2.z - t.z;
-            if (ddx*ddx + ddz*ddz < 9) {
-              const m2 = remoteMeshes[bot2.id];
-              const hp2 = m2 ? m2.position.clone().setY(1.0) : new THREE.Vector3(bot2.x, 1, bot2.z);
-              emitHit(bot2.id, `mag_${myId}_${now}_${bot2.id}`, 'magnet_mine', hp2);
-            }
-          }
-          spawnAbilityAOEFX(new THREE.Vector3(t.x, 0.2, t.z), 3, 0xff8844);
-          scene.remove(t.mesh); traps.splice(i, 1); break;
-        }
-      }
-    }
-    else if (t.type === 'landmine') {
-      // Detonate when an enemy bot (or player) walks within radius
-      for (const bot of gameBots) {
-        if (bot.dead) continue;
-        const dx = bot.x - t.x, dz = bot.z - t.z;
-        if (dx*dx + dz*dz < t.radius * t.radius) {
-          // Big AOE damage + launch
-          const mesh = remoteMeshes[bot.id];
-          const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-          emitHit(bot.id, `mine_${myId}_${now}_${bot.id}`, 'land_mine', hp);
-          // Launch any bot in the radius upward
-          for (const bot2 of gameBots) {
-            if (bot2.dead) continue;
-            const ddx = bot2.x - t.x, ddz = bot2.z - t.z;
-            if (ddx*ddx + ddz*ddz < (t.radius * 1.6) * (t.radius * 1.6)) {
-              bot2.yVel = t.launchVel || 16; bot2.y = bot2.y || 0;
-            }
-          }
-          spawnAbilityAOEFX(new THREE.Vector3(t.x, 0.2, t.z), t.radius * 1.6, 0xff2200);
-          flashScreen('rgba(255,80,0,0.30)', 350);
-          scene.remove(t.mesh); traps.splice(i, 1); break;
-        }
-      }
-    }
-    else if (t.type === 'claymore') {
-      // Detonate when an enemy bot is in front (within the forward arc)
-      for (const bot of gameBots) {
-        if (bot.dead) continue;
-        const dx = bot.x - t.x, dz = bot.z - t.z;
-        const dd = Math.hypot(dx, dz);
-        if (dd > t.radius || dd < 0.1) continue;
-        // Check the bot is in front (dot product with claymore forward)
-        const dot = (dx / dd) * t.fx + (dz / dd) * t.fz;
-        if (dot < 0.2) continue; // behind or to the side
-        // Detonate — damage all in front of the claymore
-        for (const bot2 of gameBots) {
-          if (bot2.dead) continue;
-          const ex = bot2.x - t.x, ez = bot2.z - t.z;
-          const ed = Math.hypot(ex, ez);
-          if (ed > t.radius + 1.5) continue;
-          if (((ex/ed) * t.fx + (ez/ed) * t.fz) < 0.0) continue;
-          const m2 = remoteMeshes[bot2.id];
-          const hp2 = m2 ? m2.position.clone().setY(1.0) : new THREE.Vector3(bot2.x, 1, bot2.z);
-          emitHit(bot2.id, `cmy_${myId}_${now}_${bot2.id}`, 'claymore', hp2);
-        }
-        spawnAbilityAOEFX(new THREE.Vector3(t.x, 0.2, t.z), t.radius, 0xff2200);
-        flashScreen('rgba(255,60,0,0.35)', 320);
-        scene.remove(t.mesh); traps.splice(i, 1); break;
-      }
-    }
-    else if (t.type === 'care_package') {
-      // Player walks over it → grants a random temporary buff
-      const pdx = camera.position.x - t.x, pdz = camera.position.z - t.z;
-      if (pdx*pdx + pdz*pdz < 1.2 * 1.2) {
-        // Pick a random buff
-        const buffs = [
-          { name: '💉 Full Heal',        apply: () => { const me = players[myId]; if (me) { me.hp = 300; updateHealthHUD(300); } } },
-          { name: '⚡ Adrenaline 10s',   apply: () => { adrenalineUntil = Date.now() + 10000; } },
-          { name: '🛡️ Nano Shield 8s',  apply: () => { nanoShieldUntil = Date.now() + 8000; } },
-          { name: '📦 Full Ammo',         apply: () => {
-              weaponAmmo.forEach((_, idx) => {
-                const w = WEAPONS[idx];
-                if (w) weaponAmmo[idx] = { ammo: w.mag, reserve: w.reserve === 0 ? 99999 : w.reserve };
-              });
-              supportUses.forEach((_, i2) => { supportUses[i2] = SUPPORT_ITEMS[i2]?.uses || 1; });
-              updateAmmoHUD();
-            } },
-          { name: '❄️ Mass Frost',       apply: () => {
-              for (const bot of gameBots) { if (!bot.dead) bot.frostSlow = 30; }
-            } },
-        ];
-        const pick = buffs[Math.floor(Math.random() * buffs.length)];
-        pick.apply();
-        showAnnouncement('📦 CARE PACKAGE', pick.name, '#88ff88', 2000);
-        scene.remove(t.mesh); traps.splice(i, 1);
-      }
-    }
-    else if (t.type === 'bounce') {
-      // If player walks on it, launch upward
-      const dx = camera.position.x - t.x, dz = camera.position.z - t.z;
-      if (dx*dx + dz*dz < t.radius * t.radius && camera.position.y < 2.2) {
-        // Set vertical velocity using existing slamState pattern (reuse for upward jump)
-        slamState = { vel: t.bounceVel }; // positive vel = up; existing camera.y code handles gravity
-        flashScreen('rgba(255,204,34,0.18)', 200);
-      }
-    }
-  }
-}
 // ── Switchblade Gun: knife-mode melee swing ───────────────────────────────
 function doSwitchbladeKnifeSwing() {
   // Range ≈ 2 m close-range melee. Hit nearest enemy in front.
@@ -60612,19 +59985,15 @@ function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
   const ring = opts.acid ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
   if(!opts.acid){ringGeo.dispose();ringMat.dispose();}
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(pos.x, 0.04, pos.z);
-  if (opts.molotov) {                     // the fire lies on the floor the bottle broke on, upstairs too
-    const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT;
-    if (floor > -1000) ring.position.y = floor + 0.04;
-  }
+  const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, y = floor > -1000 ? floor : pos.y;      // it lies on the floor it fell on, upstairs too
+  ring.position.set(pos.x, y + 0.04, pos.z);
   scene.add(ring);
   if (!opts.silent) playSoundEvent('fire_sizzle', { position: pos, volume: 0.85, minGap: 180 });
   burnZones.push({ x: pos.x, z: pos.z, radius, dps, until: Date.now() + durationMs, mesh: ring, lastTick: 0,
     tickMs: opts.tickMs || 1000, molotov: !!opts.molotov, igniteDur: opts.igniteDur || 0,
     acid: !!opts.acid, slowFloor: opts.slowFloor || 40, acidRate: opts.acidRate || 70, tickWeapon: opts.tickWeapon || null,
-    hellfire:!!opts.hellfire,ownerId:opts.ownerId,y:pos.y });
+    hellfire:!!opts.hellfire,ownerId:opts.ownerId,theirs:!!opts.theirs,y });
   if(opts.hellfire){
-    ring.position.y=pos.y+.04;
     for(let i=0;i<10;i++){
       const angle=i*Math.PI/5,r=radius*(i%2?.7:.35);
       const flame=new THREE.Mesh(new THREE.ConeGeometry(.13,.65,5),new THREE.MeshBasicMaterial({color:i%2?0xff6b16:0xffba37,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -60914,7 +60283,7 @@ function extinguishAt(x, z, r) {
     const bz = burnZones[i];
     if (bz.acid) continue;
     const d = Math.hypot(bz.x - x, bz.z - z);
-    if (d < bz.radius + r) { scene.remove(bz.mesh); burnZones.splice(i, 1); n++; }
+    if (d < bz.radius + r) { scene.remove(bz.mesh); disposeBody(bz.mesh); burnZones.splice(i, 1); n++; }
   }
   if (n) playSoundEvent('fire_sizzle', { position: new THREE.Vector3(x, 0, z), volume: 0.9, pitch: 1.6, minGap: 120 });
   return n;
@@ -61068,39 +60437,31 @@ function updateBurnZones(dt) {
       }
       continue;
     }
-    const pdx = camera.position.x - z.x, pdz = camera.position.z - z.z;
-    const pInside = (pdx*pdx + pdz*pdz < z.radius * z.radius);
+    const inside = (x, y, zz) => Math.hypot(x - z.x, zz - z.z) < z.radius && y > z.y - 1 && y < z.y + 2.2;      // (not the people a floor above it)
+    const pInside = inside(camera.position.x, playerFeetY(), camera.position.z) && !(z.theirs && friendlyFireBlocked(myId, z.ownerId));
     if (z.molotov && pInside) playerInMolotov = true;
     // 🧪 Acid pool: continuously slow everyone standing in the goo (floored so it
     // slows but never freeze-kills; the frost system regens it once they leave).
     if (z.acid) {
       if (pInside) playerFrostSlow = Math.max(z.slowFloor, playerFrostSlow - dt * z.acidRate);
-      for (const bot of gameBots) {
-        if (bot.dead || bot.frostSlow == null) continue;
-        const bdx = bot.x - z.x, bdz = bot.z - z.z;
-        if (bdx*bdx + bdz*bdz < z.radius * z.radius) bot.frostSlow = Math.max(z.slowFloor, bot.frostSlow - dt * z.acidRate);
-      }
+      for (const bot of gameBots) if (!bot.dead && bot.frostSlow != null && inside(bot.x, bot.y || 0, bot.z)) bot.frostSlow = Math.max(z.slowFloor, bot.frostSlow - dt * z.acidRate);
     }
     // Inside-the-pool damage tick (Molotov: every 200ms; thermite/firework/acid: 1s)
-    if (now - z.lastTick >= (z.tickMs || 1000)) {
-      z.lastTick = now;
-      if (!z.acid) playSoundEvent('fire_sizzle', { position: new THREE.Vector3(z.x, 0, z.z), remote: true, volume: 0.55, minGap: 260 });
-      const botTickWeapon = z.tickWeapon || (z.molotov ? 'molotov_burn' : 'firework_launcher');
-      if (pInside) {
-        const wet = now < playerWetUntil && !z.acid;             // wet: a third of the heat, and nothing to catch
-        damagePlayerDOT(wet ? z.dps / 3 : z.dps, botTickWeapon);
-        if (z.molotov && !wet) playerFireUntil = now + (z.igniteDur || 10000); // catch fire
-      }
-      for (const bot of gameBots) {
-        if (bot.dead || z.ownerId === bot.id) continue;
-        const bdx = bot.x - z.x, bdz = bot.z - z.z;
-        if (bdx*bdx + bdz*bdz < z.radius * z.radius) {
-          const mesh = remoteMeshes[bot.id];
-          const hitPos = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-          emitHit(bot.id, `burn_${myId}_${now}_${bot.id}`, botTickWeapon, hitPos, false, {damageOverride:z.dps,periodic:true});
-          if (z.molotov) bot._fireUntil = now + (z.igniteDur || 10000);
-        }
-      }
+    if (now - z.lastTick < z.tickMs) continue;
+    z.lastTick = now;
+    if (!z.acid) playSoundEvent('fire_sizzle', { position: new THREE.Vector3(z.x, z.y, z.z), remote: true, volume: 0.55, minGap: 260 });
+    const tickWeapon = z.tickWeapon || (z.molotov ? 'molotov_burn' : 'firework_launcher');
+    if (pInside) {
+      const wet = now < playerWetUntil && !z.acid;             // wet: a third of the heat, and nothing to catch
+      if (!z.theirs) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon);      // (whoever threw it deals the hits: theirs arrive as theirs)
+      if (z.molotov && !wet) playerFireUntil = now + (z.igniteDur || 10000); // catch fire
+    }
+    if (z.theirs) continue;
+    for (const foe of foesNear(z, z.radius, z.ownerId || myId)) {
+      if (foe.id === myId) continue;
+      strikeFoe(foe.id, tickWeapon, { damageOverride: z.dps, periodic: true });
+      const bot = z.molotov && resolveBot(foe.id);
+      if (bot) bot._fireUntil = now + (z.igniteDur || 10000);
     }
   }
   // 🔥 Lingering fire DOT — 5/sec while "on fire" and OUTSIDE the flames (so it
@@ -61109,13 +60470,8 @@ function updateBurnZones(dt) {
     _lastFireTick = now;
     if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'molotov_fire');
     for (const bot of gameBots) {
-      if (bot.dead || !bot._fireUntil || bot._fireUntil <= now) continue;
-      let inZone = false;
-      for (const z of burnZones) { if (!z.molotov) continue; const dx = bot.x - z.x, dz = bot.z - z.z; if (dx*dx + dz*dz < z.radius*z.radius) { inZone = true; break; } }
-      if (inZone) continue;
-      const mesh = remoteMeshes[bot.id];
-      const hitPos = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-      emitHit(bot.id, `fire_${myId}_${now}_${bot.id}`, 'molotov_fire', hitPos);
+      if (bot.dead || !(bot._fireUntil > now) || burnZones.some(z => z.molotov && Math.hypot(bot.x - z.x, bot.z - z.z) < z.radius)) continue;
+      strikeFoe(bot.id, 'molotov_fire', { periodic: true });
     }
   }
 }
@@ -61159,7 +60515,7 @@ function updateDots() {
     if (d.until <= now) { delete _dotTargets[pid]; continue; }
     const mesh = remoteMeshes[pid];
     if (!mesh) { delete _dotTargets[pid]; continue; }
-    emitHit(pid, `dot_${myId}_${now}_${pid}`, d.weaponId, mesh.position.clone().setY(1.0));
+    emitHit(pid, `dot_${myId}_${now}_${pid}`, d.weaponId, chestOf(mesh));
   }
   if (_playerDot) {
     if (_playerDot.until <= now) _playerDot = null;
@@ -61327,14 +60683,8 @@ function _katanaDeflectFx(at, sector, violet = false) {
   for (const [len, wid, a, op] of [[1.7, 0.07, ang, 1], [0.7, 0.045, ang + Math.PI / 2, 0.8]]) {
     const mat = new THREE.MeshBasicMaterial({ color: violet?0xb477ff:0xe8f6ff, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(len, wid), mat);
-    m.position.copy(at); m.quaternion.copy(camera.quaternion); m.rotateZ(a); m.renderOrder = 1003; scene.add(m);
-    const born = performance.now(), epoch = matchEpoch;
-    const tick = () => {
-      const t = Math.min(1, (performance.now() - born) / 190);
-      m.scale.set(1 + t * 0.9, 1 + (1 - t) * 1.5, 1); mat.opacity = op * (1 - t) * (1 - t);
-      if (t < 1 && epoch === matchEpoch) requestAnimationFrame(tick); else { scene.remove(m); m.geometry.dispose(); mat.dispose(); }
-    };
-    requestAnimationFrame(tick);
+    m.position.copy(at); m.quaternion.copy(camera.quaternion); m.rotateZ(a); m.renderOrder = 1003;
+    playFor(190, t => { m.scale.set(1 + t * 0.9, 1 + (1 - t) * 1.5, 1); mat.opacity = op * (1 - t) * (1 - t); }, m);
   }
   for (let i = 0; i < 18; i++) {
     const sp = (i % 2 ? 1 : -1) * (3 + Math.random() * 8);
@@ -61374,34 +60724,9 @@ function triggerDeflectImpact(pos, opts = {}) {
     }
   }
 
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: violet ? 0x9753ff : opts.shield ? 0xaaccff : 0xf5fbff,
-    transparent: true,
-    opacity: 0.92,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide
-  });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.135, 0.16, 24), ringMat);
-  ring.position.copy(at);
-  ring.quaternion.copy(camera.quaternion);
-  ring.renderOrder=1000;
-  scene.add(ring);
-
-  const sparkMat = new THREE.MeshBasicMaterial({
-    color: violet ? 0xd4a4ff : opts.shield ? 0x99ddff : 0xffffff,
-    transparent: true,
-    opacity: 0.95,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.AdditiveBlending
-  });
-  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), sparkMat);
-  spark.position.copy(at);
-  spark.renderOrder=1001;
-  scene.add(spark);
-
+  const lit = color => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.135, 0.16, 24), lit(violet ? 0x9753ff : opts.shield ? 0xaaccff : 0xf5fbff));
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), lit(violet ? 0xd4a4ff : opts.shield ? 0x99ddff : 0xffffff));
   const shape=new THREE.Shape();
   for(let i=0;i<16;i++){
     const angle=i*Math.PI/8,r=i%2?0.035:(i%4===0?0.27:0.15);
@@ -61409,27 +60734,13 @@ function triggerDeflectImpact(pos, opts = {}) {
     else shape.lineTo(Math.cos(angle)*r,Math.sin(angle)*r);
   }
   shape.closePath();
-  const flare=new THREE.Mesh(new THREE.ShapeGeometry(shape),sparkMat.clone());
-  flare.position.copy(at);flare.quaternion.copy(camera.quaternion);flare.renderOrder=1002;scene.add(flare);
-  const born=performance.now(),epoch=matchEpoch;
-  const tick = () => {
-    const t=Math.min(1,(performance.now()-born)/180);
-    const fade = Math.max(0, 1 - t);
-    ring.scale.setScalar(1 + t * (katana ? 5.4 : 2.6));
-    ring.rotation.z += 0.34;
-    ringMat.opacity = 0.92 * fade;
-    spark.scale.setScalar(1 + t * 3.2);
-    sparkMat.opacity = 0.95 * fade;
-    flare.scale.setScalar(1+t*(katana ? 3.2 : 1.4));flare.material.opacity=fade*fade;
-    if (t < 1 && epoch===matchEpoch) requestAnimationFrame(tick);
-    else {
-      scene.remove(ring); scene.remove(spark);scene.remove(flare);
-      ring.geometry.dispose(); ringMat.dispose();
-      spark.geometry.dispose(); sparkMat.dispose();
-      flare.geometry.dispose();flare.material.dispose();
-    }
-  };
-  requestAnimationFrame(tick);
+  const flare = new THREE.Mesh(new THREE.ShapeGeometry(shape), spark.material.clone());
+  [ring, spark, flare].forEach((m, i) => { m.position.copy(at); m.quaternion.copy(camera.quaternion); m.renderOrder = 1000 + i; });
+  playFor(180, t => {
+    ring.scale.setScalar(1 + t * (katana ? 5.4 : 2.6)); ring.rotation.z += 0.34; ring.material.opacity = 0.92 * (1 - t);
+    spark.scale.setScalar(1 + t * 3.2); spark.material.opacity = 0.95 * (1 - t);
+    flare.scale.setScalar(1 + t * (katana ? 3.2 : 1.4)); flare.material.opacity = (1 - t) ** 2;
+  }, ring, spark, flare);
 }
 
 // ── HUD ────────────────────────────────────────────────────────────────────
@@ -62583,6 +61894,7 @@ socket.on('bulletFired', b => {
   if (b.ownerId && b.ownerId !== myId) KILLREPLAY.firedAt[b.ownerId] = performance.now();   // (the replay shows their shots)
   if (b.ownerId===myId) return;
   if (KILLER_VIEW.active && b.ownerId === KILLER_VIEW.id) KILLER_VIEW.kick = 1;
+  if (theirItem(b)) return;
   const w = projectileWeaponSpec(b.weapon) || WEAPONS[0];
   const origin = new THREE.Vector3(b.x,b.y,b.z);
   if (b.weapon==='frag') {
@@ -63281,7 +62593,7 @@ function syncInteractButton() {
 function syncAbilityButton() {
   const btn = document.getElementById('btn-ability');
   if (!btn) return;
-  const c4Ready = placedC4s.length > 0 && activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4';
+  const c4Ready = myC4s().length > 0 && activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4';
   const held = heldItem();
   const on = isTouchUI() && gameStarted && !isDead && (c4Ready || hasAbility(held) || held?.id==='harpoon_gun'&&window.PVP_TETHER_WEAPONS?.latched);
   btn.classList.toggle('ready', !!on);
@@ -63427,6 +62739,7 @@ function sweepGrenadeContact(start, delta, radius) {
   if(hill && (!best || hill.t<best.t))best=hill;
   return best;
 }
+const burstsNow = g => g.maxBounces ? g.bounceCount > g.maxBounces : g.explodeOnImpact;
 function moveGrenadeWithCollision(g, dt) {
   const radius=Math.max(.06,Math.min(.35,g.itemRef?.bulletSize || .10));
   let remaining=Math.min(dt,.1);
@@ -63434,7 +62747,7 @@ function moveGrenadeWithCollision(g, dt) {
   if(T){ const x=g.mesh.position.x,z=g.mesh.position.z,floor=T(x,z)+radius;
     if(floor>radius+.02 && g.mesh.position.y<floor){                        // a grenade on a hillside: it bounces off the slope and rolls
       g.mesh.position.y=floor; g.bounceCount=(g.bounceCount || 0)+1;
-      if(g.explodeOnImpact || (g.maxBounces && g.bounceCount>g.maxBounces))return true;
+      if(burstsNow(g))return true;
       const n=new THREE.Vector3(T(x-1,z)-T(x+1,z),2,T(x,z-1)-T(x,z+1)).normalize(),v=new THREE.Vector3(g.velX,g.velY,g.velZ),into=v.dot(n);
       if(into<0)v.addScaledVector(n,-1.38*into); v.multiplyScalar(.8); g.velX=v.x;g.velY=v.y;g.velZ=v.z;
     } }
@@ -63444,7 +62757,7 @@ function moveGrenadeWithCollision(g, dt) {
     if(!contact){g.mesh.position.add(delta);return false;}
     g.mesh.position.copy(contact.point).addScaledVector(contact.normal,.002);
     g.bounceCount=(g.bounceCount || 0)+1;
-    if(g.explodeOnImpact || (g.maxBounces && g.bounceCount>g.maxBounces))return true;
+    if(burstsNow(g))return true;
     const incoming=velocity.dot(contact.normal);
     if(incoming<0)velocity.addScaledVector(contact.normal,-1.38*incoming);
     // Lose tangential energy too, so a grenade comes to rest on roofs/ledges.
@@ -63453,37 +62766,16 @@ function moveGrenadeWithCollision(g, dt) {
     if(contact.normal.y>.5 && Math.abs(velocity.y)<.6){velocity.y=0;if(velocity.length()<.35)velocity.set(0,0,0);}
     g.velX=velocity.x;g.velY=velocity.y;g.velZ=velocity.z;
     remaining*=1-contact.t;
-    if(velocity.lengthSq()<1e-6)return false;
+    if(velocity.lengthSq()<1e-6)return !!(g.explodeOnImpact && g.maxBounces);      // (a duck that lies still has bounced enough)
   }
   return false;
-}
-function moonMineEnemyNearby(g, previousPosition) {
-  if (!g.isOwn || g.itemRef?.id !== 'moon_mine' || inLobby) return null;
-  const owner = g.ownerId || myId, radius = g.itemRef.proximityRadius || 4;
-  // Sense along the entire frame's flight, not just its endpoint.
-  const path = new THREE.Line3(previousPosition, g.mesh.position), nearest = new THREE.Vector3();
-  for (const [id, mesh] of Object.entries(remoteMeshes)) {
-    const player = players[id];
-    if (id === owner || !player || player.dead || player.isDummy || player.hp <= 0 || !mesh.visible || friendlyFireBlocked(id, owner)) continue;
-    const target = mesh.position.clone();target.y += (mesh._rig?.hitBodyOff ?? 1) * (mesh._bodyScale || 1);
-    if (previousPosition.distanceToSquared(g.mesh.position) < 1e-10) nearest.copy(g.mesh.position);
-    else path.closestPointToPoint(target, true, nearest);
-    const distanceSq = nearest.distanceToSquared(target);
-    if (distanceSq > radius * radius) continue;
-    if (distanceSq > 1e-10) {
-      const ray = new THREE.Ray(nearest, target.clone().sub(nearest).normalize()), hit = new THREE.Vector3();
-      if (wallColliders.some(box => ray.intersectBox(box, hit) && nearest.distanceToSquared(hit) < distanceSq)) continue;
-    }
-    return nearest.clone();
-  }
-  return null;
 }
 function updateGrenades(dt) {
   dt=Math.min(dt,.1);
   const now = Date.now();
   for (let i = activeGrenades.length - 1; i >= 0; i--) {
     const g = activeGrenades[i];
-    const previousPosition = g.itemRef?.id === 'moon_mine' ? g.mesh.position.clone() : null;
+    const bounced = g.bounceCount, sense = g.itemRef?.proximityRadius, was = sense && g.mesh.position.clone();
     const grav = GRENADE_GRAVITY * (g.gravMult ?? 1);
     const flightDt = !g.isSupport && g.explodeAt ? Math.max(0, Math.min(dt, dt+(g.explodeAt-now)/1000)) : dt;
     // Gravity
@@ -63492,9 +62784,11 @@ function updateGrenades(dt) {
       explodeSupport(g);scene.remove(g.mesh);activeGrenades.splice(i,1);continue;
     }
     if(g.mesh.position.y < -100){scene.remove(g.mesh);activeGrenades.splice(i,1);continue;}
-    const proximityHit = previousPosition && moonMineEnemyNearby(g, previousPosition);
-    if (proximityHit) {
-      g.mesh.position.copy(proximityHit);
+    // A Moon Mine goes off beside somebody; a rubber duck when it lands beside one (else it bounces on).
+    const p = g.mesh.position, near = sense || (g.maxBounces && g.bounceCount > bounced ? 2.2 : 0);
+    const beside = at => foesNear({ x: at.x, y: at.y - 1, z: at.z }, near, g.ownerId || myId, { eye: 1 }).some(f => !players[f.id]?.isDummy);
+    const half = was && was.distanceTo(p) > near ? was.lerp(p, .5) : null;      // (a fast one: nobody it passed between two frames is missed)
+    if (near && (half && beside(half) && p.copy(half) || beside(p))) {
       explodeSupport(g);scene.remove(g.mesh);activeGrenades.splice(i,1);continue;
     }
 
@@ -63556,8 +62850,7 @@ function explodeGrenade(g) {
     damageStructuresInBlast(pos,'frag',RADIUS);
     for (const [pid, mesh] of Object.entries(remoteMeshes)) {
       const target = mesh.position.clone(); target.y += 1.0;
-      const dist = pos.distanceTo(target);
-      if (dist < RADIUS) {
+      if (pos.distanceTo(target) < RADIUS && blastReaches(pos, mesh)) {
         // Route through emitHit so damage applies locally + shows numbers + handles death
         emitHit(pid, g.id + '_x', 'frag', target);
         spawnHitParticle(target);
@@ -63581,11 +62874,7 @@ function spawnBottleBreak(pos) {            // green glass flung outward, fallin
     bit.position.copy(pos); bit.scale.setScalar(0.5 + Math.random() * 0.8); group.add(bit);
     bits.push({ bit, vx: Math.cos(a) * out, vy: 1.2 + Math.random() * 2.4, vz: Math.sin(a) * out });
   }
-  scene.add(group);
-  const from = performance.now(); let last = from;
-  const tick = now => {
-    const age = (now - from) / 800, step = Math.min(0.05, (now - last) / 1000); last = now;
-    if (age >= 1) { scene.remove(group); geo.dispose(); mat.dispose(); return; }
+  playFor(800, (age, t, step) => {
     for (const b of bits) {
       b.vy -= 12 * step;
       b.bit.position.x += b.vx * step; b.bit.position.z += b.vz * step;
@@ -63593,9 +62882,7 @@ function spawnBottleBreak(pos) {            // green glass flung outward, fallin
       b.bit.rotation.x += step * 9; b.bit.rotation.y += step * 7;
     }
     mat.opacity = 0.9 * (1 - age * age);
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  }, group);
 }
 function explodeSupport(g) {
   if (!g.isSupport) { explodeGrenade(g); return; }
@@ -63616,23 +62903,17 @@ function explodeSupport(g) {
     spawnAbilityAOEFX(pos,3.2,0xff5a18);
     spawnBurnZone(pos,3.2,10,5000,{hellfire:true,ownerId:g.ownerId,tickMs:200});return;
   }
-  if (item.blackHole) { openBlackHole(pos, g.isOwn); return; }   // the seed does not explode: it opens (see BLACK HOLE SEED)
+  if (item.blackHole) { if (!g.visualOnly) openBlackHole(pos, g.isOwn); return; }   // the seed does not explode: it opens (see BLACK HOLE SEED)
   if(g.isOwn && item.damage>0)damageStructuresInBlast(pos,item.id,item.explosionRadius || item.radius || 5.5);
 
   // 🪖 Admin stun grenade — flash + temporarily stop bot AI in radius
   if (item.id === 'stun_grenade') {
     spawnAbilityAOEFX(pos, item.stunRadius || 8, 0xffffff);
-    flashScreen('rgba(255,255,255,0.75)', 600);
-    const r2 = (item.stunRadius || 8) * (item.stunRadius || 8);
-    for (const bot of gameBots) {
-      if (bot.dead) continue;
-      const dx = bot.x - pos.x, dz = bot.z - pos.z;
-      if (dx*dx + dz*dz < r2) {
-        bot._stunUntil = Date.now() + (item.stunDur || 4000);
-        const mesh = remoteMeshes[bot.id];
-        const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-        emitHit(bot.id, `stun_${myId}_${Date.now()}_${bot.id}`, 'stun_grenade', hp);
-      }
+    if (camera.position.distanceTo(pos) < (item.stunRadius || 8) * 1.5) flashScreen('rgba(255,255,255,0.75)', 600);
+    if (g.isOwn) for (const foe of foesNear(pos, item.stunRadius || 8)) {
+      const bot = resolveBot(foe.id);
+      if (bot) bot._stunUntil = Date.now() + (item.stunDur || 4000);
+      strikeFoe(foe.id, 'stun_grenade');
     }
     return;
   }
@@ -63644,10 +62925,10 @@ function explodeSupport(g) {
       playSoundEvent('glass_shatter', { position: pos, volume: 0.9, minGap: 80 });
       playSoundEvent('fire_sizzle', { position: pos, volume: 1.0 });
       // Inside the flames: 10 dmg every 0.2s. Touch them → "on fire" 5/sec for 10s after leaving.
-      spawnBurnZone(pos, item.burnRadius || 3.2, 10, item.burnDur || 5000, { tickMs: 200, molotov: true, igniteDur: 10000, ownerId: g.ownerId });
+      spawnBurnZone(pos, item.burnRadius || 3.2, 10, item.burnDur || 5000, { tickMs: 200, molotov: true, igniteDur: 10000, ownerId: g.ownerId, theirs: g.visualOnly });
     } else {
       spawnAbilityAOEFX(pos, item.burnRadius || 3.5, 0xff6622);
-      spawnBurnZone(pos, item.burnRadius || 3.5, item.burnDps || 8, item.burnDur || 12000);
+      spawnBurnZone(pos, item.burnRadius || 3.5, item.burnDps || 8, item.burnDur || 12000, { tickWeapon: 'thermite', ownerId: g.ownerId, theirs: g.visualOnly });
     }
     return;
   }
@@ -63656,7 +62937,7 @@ function explodeSupport(g) {
     spawnAbilityAOEFX(pos, item.burnRadius || 3.2, 0x88dd33);
     playSoundEvent('blackhole_collapse', { position: pos, volume: 0.7, minGap: 120 });
     spawnBurnZone(pos, item.burnRadius || 3.2, 6, item.burnDur || 6000,
-      { color: 0x88dd33, acid: true, slowFloor: 40, acidRate: 70, tickWeapon: 'acid_pool', silent: true });
+      { color: 0x88dd33, acid: true, slowFloor: 40, acidRate: 70, tickWeapon: 'acid_pool', silent: true, ownerId: g.ownerId, theirs: g.visualOnly });
     return;
   }
 
@@ -63682,7 +62963,7 @@ function explodeSupport(g) {
         playSoundEvent('air_launch', { volume: 1.0, minGap: 90 });
         flashScreen('rgba(170,204,255,0.2)', 250);
       }
-      applyBotDamageToPlayer(item.id, null);
+      if (!g.visualOnly) applyBotDamageToPlayer(item.id, null);
     }
     return;
   }
@@ -63710,7 +62991,7 @@ function explodeSupport(g) {
   // Damage players in radius (route through emitHit for client-side damage + UI)
   for (const [pid, mesh] of Object.entries(remoteMeshes)) {
     const target = mesh.position.clone(); target.y += 1.0;
-    if (pos.distanceTo(target) < radius) {
+    if (pos.distanceTo(target) < radius && blastReaches(pos, mesh)) {
       emitHit(pid, g.id + '_x', item.id, target);
       // Air Grenade: launch each hit bot upward
       if (item.id === 'air_grenade') {
@@ -63885,9 +63166,8 @@ function _blackHoleFinale(h) {
   applyBlastImpulse(c, { radius: BH.finaleR + 1 });
   spawnAbilityAOEFX(c, BH.finaleR, 0xb78cff); spawnAbilityAOEFX(c, BH.finaleR * 0.55, 0xffffff);
   const flash = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
-  flash.position.copy(c); scene.add(flash);
-  let k = 0; const tick = () => { k += 0.045; flash.scale.setScalar(1 + k * 9); flash.material.opacity = 0.95 * (1 - k); if (k < 1) requestAnimationFrame(tick); else { scene.remove(flash); flash.geometry.dispose(); flash.material.dispose(); } };
-  requestAnimationFrame(tick);
+  flash.position.copy(c);
+  playFor(370, k => { flash.scale.setScalar(1 + k * 9); flash.material.opacity = 0.95 * (1 - k); }, flash);
   if (camera.position.distanceTo(c) < BH.finaleR + 3) flashScreen('rgba(190,150,255,0.35)', 350);
   if (!h.own) return;
   damageStructuresInBlast(c, 'black_hole_seed', BH.finaleR);
@@ -63954,74 +63234,40 @@ function getSupportRadius(item) {
 
 function spawnSmokeCloud(pos,color=0xb0b0b0) {
   smokeClouds.push({ x: pos.x, z: pos.z, r: 4.5, until: Date.now() + 1400 + 7000 });   // fire cannot live in it (updateSmokeDouse)
-  // Round 1 took 5 thin see-through puffs to 18 on a spiral (~15x volume).
-  // Still read as small, so round 2 scales that same spiral up another 3x by
-  // volume (radius/spread × cbrt(3) ≈ 1.44) — ~45x the original puff volume.
-  const GROW_MS   = 1400;  // expand phase
-  const HOLD_MS   = 7000;  // linger phase
-  const FADE_MS   = 2000;  // fade-out phase
-  const TOTAL_MS  = GROW_MS + HOLD_MS + FADE_MS;
-
-  const PUFF_COUNT = 18;
-  const GOLDEN_ANGLE = 2.3999632; // radians — spaces puffs evenly with no RNG
-  const puffs = [];
-  for (let i = 0; i < PUFF_COUNT; i++) {
-    const t = i / PUFF_COUNT;
-    const ang = i * GOLDEN_ANGLE;
-    const spread = 1.73 + t * 3.46; // inner puffs tight, outer puffs wider
-    puffs.push({
-      ox: Math.cos(ang) * spread,
-      oz: Math.sin(ang) * spread,
-      oy: 0.4 + (i % 5) * 0.65,
-      r: [3.2, 3.75, 4.3, 4.9][i % 4],
-      maxOp: 0.58 + (i % 3) * 0.06,
-    });
-  }
-
-  const meshes = puffs.map(p => {
-    const mat  = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0 });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(p.r, 8, 6), mat);
-    mesh.position.set(pos.x + p.ox, pos.y + p.oy, pos.z + p.oz);
-    scene.add(mesh);
-    return { mesh, mat, maxOp: p.maxOp };
+  // Eighteen puffs on a spiral, evenly spaced without a die: tight in the middle, wider outside. They swell for 1.4 s, hang and drift for 7, and are gone 2 s later.
+  const puffs = Array.from({ length: 18 }, (_, i) => {
+    const turn = i * 2.3999632, out = 1.73 + i / 18 * 3.46;
+    const puff = new THREE.Mesh(new THREE.SphereGeometry([3.2, 3.75, 4.3, 4.9][i % 4], 8, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0 }));
+    puff.position.set(pos.x + Math.cos(turn) * out, pos.y + 0.4 + (i % 5) * 0.65, pos.z + Math.sin(turn) * out);
+    puff.userData.thick = 0.58 + (i % 3) * 0.06;
+    return puff;
   });
-
-  const volume = { meshes };
+  const volume = { meshes: puffs.map(mesh => ({ mesh, mat: mesh.material, maxOp: mesh.userData.thick })) };
   smokeVolumes.push(volume);
-  const start = performance.now();
-  const tick = () => {
-    const elapsed = performance.now() - start;
-    if (elapsed > TOTAL_MS) {
-      meshes.forEach(({ mesh }) => scene.remove(mesh));
-      const vi = smokeVolumes.indexOf(volume);
-      if (vi >= 0) smokeVolumes.splice(vi, 1);
-      return;
+  playFor(10400, (p, t) => {
+    const grow = Math.min(1, t / 1.4), hang = Math.max(0, Math.min(1, (t - 1.4) / 7)), fade = Math.max(0, (t - 8.4) / 2);
+    for (const puff of puffs) {
+      puff.scale.setScalar(0.3 + grow * 0.7 + hang * 0.18 + fade * 0.10);
+      puff.material.opacity = puff.userData.thick * grow * (1 - fade);
     }
+  }, ...puffs).then(() => smokeVolumes.splice(smokeVolumes.indexOf(volume), 1));
+}
 
-    meshes.forEach(({ mesh, mat, maxOp }) => {
-      let opacity, scale;
-      if (elapsed < GROW_MS) {
-        // Grow: scale 0.3→1, opacity 0→maxOp
-        const k = elapsed / GROW_MS;
-        scale   = 0.3 + k * 0.7;
-        opacity = k * maxOp;
-      } else if (elapsed < GROW_MS + HOLD_MS) {
-        // Hold: slight gentle drift upward, full opacity
-        scale   = 1.0 + ((elapsed - GROW_MS) / HOLD_MS) * 0.18;
-        opacity = maxOp;
-      } else {
-        // Fade out
-        const k = (elapsed - GROW_MS - HOLD_MS) / FADE_MS;
-        scale   = 1.18 + k * 0.10;
-        opacity = maxOp * (1 - k);
-      }
-      mesh.scale.setScalar(scale);
-      mat.opacity = opacity;
-    });
-
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+// Draws something for `ms`, then takes it away and gives its memory back. A match that ends takes it along.
+// draw(how far 0..1, seconds so far, seconds since the last time). The promise is kept when it is gone.
+function playFor(ms, draw, ...things) {
+  const born = performance.now(), epoch = matchEpoch;
+  let last = born;
+  for (const o of things) scene.add(o);
+  return new Promise(gone => {
+    const tick = () => {
+      const now = performance.now(), p = (now - born) / ms;
+      if (p >= 1 || epoch !== matchEpoch) { for (const o of things) { scene.remove(o); disposeBody(o); } gone(); return; }
+      draw(p, (now - born) / 1000, Math.min(0.05, (now - last) / 1000)); last = now;
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
 }
 
 // 💥 Every explosion shoves the player. Under your feet that's a rocket jump;
@@ -64130,16 +63376,16 @@ function _boomBitGeo(kind) {                                                  //
 // ☢️ The Nuke Launcher's blast (a skin's look only: the same radius and damage as any rocket). A stem climbs, a cap swells on top of it and
 // rolls out into a skirt, and the whole thing goes from orange to ash and fades. About two seconds.
 function spawnMushroomCloud(pos) {
-  const g = new THREE.Group(); g.position.copy(pos); scene.add(g);
+  const g = new THREE.Group(); g.position.copy(pos);
   const mk = (geo, color, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); g.add(m); return m; };
   const stem = mk(new THREE.CylinderGeometry(0.55, 1.0, 1, 14, 1, true), 0xa86a30, 0.8);
   const cap = mk(new THREE.SphereGeometry(1, 16, 12), 0xff7a1a, 0.9); cap.scale.y = 0.62;
   const crown = mk(new THREE.SphereGeometry(0.72, 12, 8), 0x5a524a, 0.75);
   const core = mk(new THREE.SphereGeometry(0.6, 10, 8), 0xfff0b0, 0.9);
   const skirt = mk(new THREE.TorusGeometry(1, 0.26, 8, 20), 0xc8d0d8, 0.55); skirt.rotation.x = Math.PI / 2;
-  const hot = new THREE.Color(0xff7a1a), ash = new THREE.Color(0x5a5650), t0 = performance.now(), T = 2300;
-  const tick = () => {
-    const p = Math.min(1, (performance.now() - t0) / T), e = 1 - Math.pow(1 - p, 2), grow = 1 - Math.pow(1 - Math.min(1, p * 1.5), 3);
+  const hot = new THREE.Color(0xff7a1a), ash = new THREE.Color(0x5a5650);
+  playFor(2300, p => {
+    const e = 1 - Math.pow(1 - p, 2), grow = 1 - Math.pow(1 - Math.min(1, p * 1.5), 3);
     const H = 8 * e, R = 1.1 + 3.6 * grow;
     stem.scale.set(1 + 0.5 * grow, Math.max(0.01, H), 1 + 0.5 * grow); stem.position.y = H / 2;
     cap.position.y = H + R * 0.25; cap.scale.set(R, R * 0.62, R);
@@ -64149,15 +63395,12 @@ function spawnMushroomCloud(pos) {
     cap.material.color.copy(hot).lerp(ash, Math.min(1, p * 1.3));
     const fade = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
     stem.material.opacity = 0.8 * fade; cap.material.opacity = 0.9 * fade; crown.material.opacity = 0.75 * fade; skirt.material.opacity = 0.55 * fade; core.material.opacity = 0.9 * fade;
-    if (p < 1) requestAnimationFrame(tick);
-    else { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
-  };
-  requestAnimationFrame(tick);
+  }, g);
 }
 // 💦 The Water Balloon Launchers' blast (a skin's look only): a dome of water thrown up with a column in the middle that rises and falls, a crown of
 // droplets flung out in arcs, and a ring and a puddle spreading across the floor. About a second and a half.
 function spawnWaterSplash(pos) {
-  const g = new THREE.Group(); g.position.copy(pos); scene.add(g);
+  const g = new THREE.Group(); g.position.copy(pos);
   const mat = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7ad0ff, 0.5)); g.add(dome);
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 1, 14, 1, true), mat(0xaee4ff, 0.6)); g.add(col);
@@ -64168,18 +63411,14 @@ function spawnWaterSplash(pos) {
     const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 6, m = new THREE.Mesh(new THREE.SphereGeometry(0.07 + Math.random() * 0.07, 6, 5), mat(0xdff4ff, 0.9));
     g.add(m); drops.push({ m, vx: Math.cos(a) * sp, vy: 6 + Math.random() * 7, vz: Math.sin(a) * sp });
   }
-  const t0 = performance.now(), T = 1500;
-  const tick = () => {
-    const t = (performance.now() - t0) / 1000, p = Math.min(1, t * 1000 / T), e = 1 - Math.pow(1 - Math.min(1, t / 0.5), 3);
+  playFor(1500, (p, t, dt) => {
+    const e = 1 - Math.pow(1 - Math.min(1, t / 0.5), 3);
     dome.scale.setScalar(0.3 + 4.2 * e); dome.material.opacity = Math.max(0, 0.5 * (1 - Math.max(0, t - 0.25) / 0.55));
     const H = 7 * Math.sin(Math.min(1, t / 0.8) * Math.PI); col.scale.set(1 + 0.6 * e, Math.max(0.01, H), 1 + 0.6 * e); col.position.y = H / 2; col.material.opacity = 0.6 * Math.max(0, 1 - p * 1.3);
     ring.scale.setScalar(0.5 + 8 * (1 - Math.pow(1 - Math.min(1, t / 0.9), 2))); ring.material.opacity = 0.8 * Math.max(0, 1 - t / 0.9);
     puddle.scale.setScalar(0.5 + 4.5 * e); puddle.material.opacity = 0.35 * (t < 1.0 ? 1 : Math.max(0, 1 - (t - 1.0) / 0.5));
-    for (const d of drops) { d.vy -= 22 * 0.016; d.m.position.x += d.vx * 0.016; d.m.position.y = Math.max(0.05, d.m.position.y + d.vy * 0.016); d.m.position.z += d.vz * 0.016; if (d.m.position.y <= 0.05) { d.vx *= 0.5; d.vz *= 0.5; d.vy = 0; d.m.material.opacity *= 0.93; } }
-    if (p < 1) requestAnimationFrame(tick);
-    else { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
-  };
-  requestAnimationFrame(tick);
+    for (const d of drops) { d.vy -= 22 * dt; d.m.position.x += d.vx * dt; d.m.position.y = Math.max(0.05, d.m.position.y + d.vy * dt); d.m.position.z += d.vz * dt; if (d.m.position.y <= 0.05) { d.vx *= 0.5; d.vz *= 0.5; d.vy = 0; d.m.material.opacity *= 0.93; } }
+  }, g);
 }
 const _stopwatchBlastTextures=new Map();
 function stopwatchBlastTexture(glyph) {
@@ -64220,8 +63459,8 @@ function spawnStopwatchBlast(pos) {
   });
   const glint=new THREE.Sprite(new THREE.SpriteMaterial({map:_getGlowPuffTex(),color:0xb5e5ff,transparent:true,
     blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
-  glint.scale.setScalar(.67);dial.add(glint);
-  root.quaternion.copy(camera.quaternion);scene.add(root);
+  glint.scale.setScalar(.67);glint.userData.sharedGeo=true;dial.add(glint);
+  root.quaternion.copy(camera.quaternion);
   const inverse=root.quaternion.clone().invert(),symbols=[];
   for(let i=0;i<30;i++){
     const glyph=i<12?String(i+1):[':','+','*','-'][i%4];
@@ -64229,17 +63468,10 @@ function spawnStopwatchBlast(pos) {
     const angle=i*Math.PI/15,r=1.52+(i%3)*.24;
     const start=new THREE.Vector3(Math.sin(angle)*r,Math.cos(angle)*r,.08).applyQuaternion(root.quaternion);
     const vel=start.clone().normalize().multiplyScalar(3+Math.random()*5);vel.y+=2;vel.z+=(Math.random()-.5)*4;
-    sprite.scale.setScalar(.30+Math.random()*.26);sprite.visible=false;root.add(sprite);
+    sprite.scale.setScalar(.30+Math.random()*.26);sprite.visible=false;sprite.userData.sharedGeo=true;root.add(sprite);
     symbols.push({sprite,start,vel,delay:.10+(i%5)*.021,spin:(Math.random()-.5)*7});
   }
-  const started=performance.now(),epoch=matchEpoch;
-  const tick=()=>{
-    const t=(performance.now()-started)/1000;
-    if(t>=1.02||epoch!==matchEpoch){
-      root.removeFromParent();dial.geometry.dispose();for(const hand of hands)hand.children[0].geometry.dispose();
-      dialMat.dispose();handMat.dispose();glint.material.dispose();for(const {sprite} of symbols)sprite.material.dispose();
-      return;
-    }
+  playFor(1020,(p,t)=>{
     const alpha=Math.min(1,Math.max(0,(.72-t)/.39)),sweep=1+t*16;
     dial.quaternion.copy(inverse).multiply(camera.quaternion);
     dial.scale.setScalar(.12+.88*(1-Math.exp(-t*22))+.22*t);
@@ -64253,9 +63485,7 @@ function spawnStopwatchBlast(pos) {
       sprite.position.copy(start).addScaledVector(vel,age);sprite.position.y-=5*age*age;sprite.position.applyQuaternion(inverse);
       sprite.material.opacity=Math.min(1,(1.02-t)*2.7);sprite.material.rotation=age*spin;
     }
-    requestAnimationFrame(tick);
-  };
-  tick();
+  },root);
 }
 let _industrialBlastTexture;
 function spawnIndustrialGearBlast(pos) {
@@ -64280,17 +63510,11 @@ function spawnIndustrialGearBlast(pos) {
   const gear=new THREE.Mesh(new THREE.PlaneGeometry(7,7),mat);gear.name='industrial-gear-blast';
   const toward=camera.position.clone().sub(pos).normalize();
   gear.position.copy(pos).addScaledVector(toward,.14);gear.position.y+=.32;
-  scene.add(gear);
-  const born=performance.now(),epoch=matchEpoch;
-  const tick=()=>{
-    const t=(performance.now()-born)/630;
-    if(t>=1||epoch!==matchEpoch){gear.removeFromParent();gear.geometry.dispose();mat.dispose();return;}
+  playFor(630,t=>{
     gear.quaternion.copy(camera.quaternion);gear.rotateZ(-t*2.25);
     gear.scale.setScalar(.12+1.05*(1-Math.exp(-t*5.5)));
     mat.opacity=(1-t)**1.25;
-    requestAnimationFrame(tick);
-  };
-  tick();
+  },gear);
 }
 function spawnExplosion(pos, boom = null) {
   // 💥 Boom — positional volume based on distance from camera. `boom` (BOOM_THEMES, or a tint of a skin) changes only the colours and what the bits are:
@@ -64301,85 +63525,41 @@ function spawnExplosion(pos, boom = null) {
   window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
   if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
   if(boom?.gear){spawnIndustrialGearBlast(pos);return;}
-  // ── Fireball (grows + fades) ──
-  const fbMat = new THREE.MeshBasicMaterial({ color: boom ? boom.fire : 0xff7700, transparent: true, opacity: 0.92 });
-  const fb = new THREE.Mesh(new THREE.SphereGeometry(0.30, 8, 6), fbMat);
-  fb.position.copy(pos); scene.add(fb);
-
-  // ── White inner flash ──
-  const coreMat = new THREE.MeshBasicMaterial({ color: boom ? boom.core : 0xffffff, transparent: true, opacity: 1 });
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 5), coreMat);
-  core.position.copy(pos); scene.add(core);
-
-  // ── Smoke ring ──
-  const smokeMat = new THREE.MeshBasicMaterial({ color: boom ? boom.smoke : 0x444444, transparent: true, opacity: 0.55 });
-  const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), smokeMat);
-  smoke.position.copy(pos).setY(pos.y + 0.3); scene.add(smoke);
-
-  // Animate over ~700ms
-  let elapsed = 0;
-  const DURATION = 700;
-  const tick = () => {
-    elapsed += 16;
-    const t = Math.min(1, elapsed / DURATION);
-    const easeOut = 1 - Math.pow(1 - t, 2);
-
-    // Fireball grows 0→5 units, fades out
-    fb.scale.setScalar(1 + easeOut * 14);
-    fbMat.opacity = 0.92 * (1 - t);
-    // White core pops and fades quickly
-    core.scale.setScalar(1 + easeOut * 8);
-    coreMat.opacity = Math.max(0, 1 - t * 4);
-    // Smoke drifts up and expands
-    smoke.position.y = pos.y + 0.3 + easeOut * 2.5;
-    smoke.scale.setScalar(1 + easeOut * 6);
-    smokeMat.opacity = 0.55 * (1 - t * 0.8);
-
-    if (t < 1) {
-      requestAnimationFrame(tick);
-    } else {
-      scene.remove(fb); scene.remove(core); scene.remove(smoke);
-    }
-  };
-  requestAnimationFrame(tick);
+  // The fireball swells and fades, a white core pops inside it, smoke drifts up.
+  const ball = (r, color, opacity) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity })); m.position.copy(pos); return m; };
+  const fire = ball(0.30, boom ? boom.fire : 0xff7700, 0.92), core = ball(0.18, boom ? boom.core : 0xffffff, 1), smoke = ball(0.22, boom ? boom.smoke : 0x444444, 0.55);
+  playFor(700, t => {
+    const out = 1 - (1 - t) ** 2;
+    fire.scale.setScalar(1 + out * 14); fire.material.opacity = 0.92 * (1 - t);
+    core.scale.setScalar(1 + out * 8); core.material.opacity = Math.max(0, 1 - t * 4);
+    smoke.position.y = pos.y + 0.3 + out * 2.5; smoke.scale.setScalar(1 + out * 6); smoke.material.opacity = 0.55 * (1 - t * 0.8);
+  }, fire, core, smoke);
   if (boom && boom.mushroom) spawnMushroomCloud(pos);
   if (boom && boom.orbital) spawnOrbitalBeam(pos);
   if (boom && boom.eclipse) spawnEclipseFlash(pos);
   if (boom && boom.splash) spawnWaterSplash(pos);
 
-  // ── Debris chunks ──
-  const bits = boom ? boom.bits : null;
-  for (let i = 0; i < 14; i++) {
-    const hue = bits ? bits[i % bits.length] : (i % 3 === 0 ? 0xff4400 : (i % 3 === 1 ? 0xffaa22 : 0x888888));
-    const dMat = new THREE.MeshBasicMaterial({ color: hue });
-    const chunk = new THREE.Mesh(boom ? _boomBitGeo(boom.bit) : new THREE.BoxGeometry(0.055, 0.055, 0.055), dMat);
-    chunk.position.copy(pos);
-    scene.add(chunk);
-    const vx = (Math.random() - 0.5) * 18, vy = Math.random() * 12 + 4, vz = (Math.random() - 0.5) * 18;
-    let dvx = vx, dvy = vy, dvz = vz;
-    let dt2 = 0;
-    const debrisTick = () => {
-      dt2 += 0.016;
-      dvy -= 18 * 0.016;
-      chunk.position.x += dvx * 0.016;
-      chunk.position.y += dvy * 0.016;
-      chunk.position.z += dvz * 0.016;
-      if (chunk.position.y < 0.05) { chunk.position.y = 0.05; dvy *= -0.25; dvx *= 0.5; dvz *= 0.5; }
-      chunk.rotation.x += 0.18; chunk.rotation.z += 0.13;
-      if (dt2 < 1.2) requestAnimationFrame(debrisTick);
-      else scene.remove(chunk);
-    };
-    requestAnimationFrame(debrisTick);
-  }
+  // Fourteen bits fly out, fall, and bounce once or twice on the floor under the blast.
+  const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
+  const chunks = Array.from({ length: 14 }, (_, i) => {
+    const m = new THREE.Mesh(_boomBitGeo(boom?.bit), new THREE.MeshBasicMaterial({ color: boom?.bits ? boom.bits[i % boom.bits.length] : [0xff4400, 0xffaa22, 0x888888][i % 3] }));
+    m.position.copy(pos); m.userData.sharedGeo = true;
+    m.userData.v = new THREE.Vector3((Math.random() - 0.5) * 18, Math.random() * 12 + 4, (Math.random() - 0.5) * 18);
+    return m;
+  });
+  playFor(1200, (p, t, dt) => {
+    for (const m of chunks) {
+      const v = m.userData.v; v.y -= 18 * dt; m.position.addScaledVector(v, dt);
+      if (m.position.y < floor + 0.05) { m.position.y = floor + 0.05; v.y *= -0.25; v.x *= 0.5; v.z *= 0.5; }
+      m.rotation.x += 0.18; m.rotation.z += 0.13;
+    }
+  }, ...chunks);
 
   // ── A themed burst also throws a flat ring across the floor, in its own colour ──
   if (boom) {
-    const ringMat = new THREE.MeshBasicMaterial({ color: boom.ring, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.0, 36), ringMat);
-    ring.rotation.x = -Math.PI / 2; ring.position.copy(pos).setY(Math.max(0.06, pos.y * 0.1 + 0.06)); scene.add(ring);
-    let t0 = 0;
-    const ringTick = () => { t0 += 16; const t = Math.min(1, t0 / 480); ring.scale.setScalar(0.4 + t * 6.5); ringMat.opacity = 0.8 * (1 - t); if (t < 1) requestAnimationFrame(ringTick); else scene.remove(ring); };
-    requestAnimationFrame(ringTick);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.0, 36), new THREE.MeshBasicMaterial({ color: boom.ring, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(pos).setY(Math.max(floor, pos.y - 2) + 0.06);
+    playFor(480, t => { ring.scale.setScalar(0.4 + t * 6.5); ring.material.opacity = 0.8 * (1 - t); }, ring);
   }
   // ── Screen flash if close ──
   if (camera.position.distanceTo(pos) < 9) {
@@ -71869,11 +71049,9 @@ function loop() {
   safeLoopStep('king-crown', () => updateKingCrown(dt));   // crown the current top fragger
   safeLoopStep('burn-zones', () => updateBurnZones(dt));
   safeLoopStep('black-holes', () => updateBlackHoles(dt)); // firework launcher DOT fields
-  safeLoopStep('traps', () => updateTraps(dt)); // tripwires, magnet mines, bounce pads, hologram decoys
+  safeLoopStep('deployed', () => updateDeployed(dt));        // mines, turrets, decoys (deployables.js)
   safeLoopStep('field utilities', () => window.PVP_FIELD_UTILITIES?.step(dt));
-  safeLoopStep('p2w-systems', () => updateP2WSystems(dt)); // orbital strikes, guardian drones, nano shield
-  safeLoopStep('tesla-coils', () => updateTeslaCoils(dt)); // deployed tesla coils zap nearby enemies
-  safeLoopStep('mini-turrets', () => updateMiniTurrets(dt)); // deployed mini turrets zap nearby enemies + take fire
+  safeLoopStep('called in', () => updateCalledIn(dt));       // strikes, drones, the nano shield
   safeLoopStep('gunslinger-lock', () => updateGunslingerLock()); // red reticle + target for Gunslinger trick shots
   safeLoopStep('taser-wire', () => updateTaserWire()); // redraws the wire + ticks damage while a Taser hit is channeling
   safeLoopStep('javelins', () => updateJavelins(dt));      // in-flight guided javelins: steer, wall-stop, hit
@@ -74338,7 +73516,7 @@ const btnAbility = document.getElementById('btn-ability');
 if (btnAbility) {
   const useAbility = () => {
     if (!gameStarted || isDead) return;
-    if (placedC4s.length > 0 && activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4') detonateAllC4();
+    if (myC4s().length > 0 && activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'c4') detonateAllC4();
     else activateAbility();
   };
   btnAbility.addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); _touchAbilityDown = true; useAbility(); }, { passive: false });

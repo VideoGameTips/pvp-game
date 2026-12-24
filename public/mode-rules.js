@@ -27,6 +27,7 @@ function inMatch(ms, fn) {
 function cleanMatch() {
   if (!match || match.cleaned) return;
   match.cleaned = true;
+  clearDeployed();
   try { modeRules().clean?.(); } catch (e) { console.error('[match] tidying up', e); }
 }
 function matchClock() { return formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft); }
