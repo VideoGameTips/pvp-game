@@ -1,4 +1,4 @@
-// Throw Spear (five a life, each landing stays) and the Satchel cap (two out at a time), as server.js enforces them: the same
+// Throw Spear (five a life, each landing stays) and the Satchel cap (three out at a time), as server.js enforces them: the same
 // slice-the-handlers-into-a-vm trick as verify-hellfire-server.js.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
@@ -11,10 +11,12 @@ const context = {
   emitToMatch: (room, event, data) => events.push({ room, event, data, to: 'all' }),
   emitToMatchExcept: (room, except, event, data) => events.push({ room, event, data, to: 'others' }),
   hellfireWeapon: () => false, canUseHellfire: () => false, blocksFriendlyFire: () => false,
+  radiation: { clear() {}, apply() {} }, flames: { clear() {}, contact: () => true }, fieldUtilities: { reset() {}, resetPlayer() {} }, validJavelinHit: () => true, validFissionHit: () => true, tryDeflectPlayerHit: () => false,      // (other checks look at these)
   nextSpawn: () => ({ x: 0, y: 1, z: 0 }), maxHpFor: () => 300, SPAWN_SHIELD_MS: 1500,
   serverHitDamage: (d) => d._dmg || 30, shielded: () => false, creditFfaDamage: () => {}, freezeRayHit: () => {}, setTimeout: () => 0, RESPAWN_DELAY: 1e9, respawnBot: () => {},
 };
 vm.createContext(context);
+vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'), context);
 for (const name of ['shoot', 'satchelEvent', 'spearPlant', 'readyRespawn', 'resetSelf', 'hit', 'hitBot']) {
   const start = source.indexOf(`socket.on('${name}',`), end = source.indexOf('\n  });', start) + 7;
   assert(start > 0 && end > start, `handler ${name} not found`);
@@ -55,15 +57,15 @@ events.length = 0; p._spearPlantedAt = 0; handlers.spearPlant(land); handlers.sp
 p.matchId = 'hub'; p._spearPlantedAt = 0; events.length = 0; handlers.spearPlant(land); assert.equal(count('spearPlant'), 0, 'not in the hub'); p.matchId = 'test';
 console.log('Spear server: five a life (respawn / reset refills), landings relayed to the others and validated');
 
-// satchels: two out at a time, not five
+// satchels: three out at a time, not five
 const sat = (n) => ({ action: 'throw', id: `satchel_self_${n}`, x: 0, y: 1.6, z: 0, dx: 0, dy: 0, dz: -1 });
 events.length = 0; p.dead = false;
 for (let i = 0; i < 5; i++) { p._satchelThrownAt = 0; handlers.satchelEvent(sat(i)); }
-assert.equal(count('satchelEvent'), 2, 'only two satchels may be out');
-assert.equal(p._satchelIds.size, 2);
+assert.equal(count('satchelEvent'), 3, 'only three satchels may be out');
+assert.equal(p._satchelIds.size, 3);
 handlers.satchelEvent({ action: 'detonate' }); assert.equal(p._satchelIds.size, 0);
 events.length = 0; p._satchelThrownAt = 0; handlers.satchelEvent(sat(9)); assert.equal(count('satchelEvent'), 1, 'after a detonation there is room again');
-console.log('Satchel server: capped at two out at a time');
+console.log('Satchel server: capped at three out at a time');
 
 // the skin on a gun rides on its shot, so everybody sees the same round: passed on only if it is a plain id (it is cosmetic, but it is still a string a client sent)
 p.dead = false; p._spearsLeft = 5;

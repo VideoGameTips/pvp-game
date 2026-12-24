@@ -8,13 +8,14 @@ function verifyServer() {
   let now = 10000;
   const coneOwner = { id: 'self', account: 'regular', matchId: 'duel', lastShot: 0 };
   const rocketOwner = { id: 'enemy', account: 'regular', matchId: 'duel', lastShot: 0 };
-  const context = { players: { self: coneOwner, enemy: rocketOwner }, users: {}, HUB_MATCH: 'hub',
+  const context = { fs, path, __dirname: path.join(__dirname, '..'), Set, Map, players: { self: coneOwner, enemy: rocketOwner }, users: {}, HUB_MATCH: 'hub',
     socket: { id: 'self', on: (name, handler) => { handlers[name] = handler; } },
     Date: { now: () => now }, Math, Number, String,
     emitToMatch: (room, event, data) => events.push({ room, event, data }),
     WEAPON_DAMAGE: { gatecrasher: 5, gatecrasher_beam: 40, pistol: 25 }, WEAPON_HS_MULT: {}, DAMAGE_OVERRIDE_CAPS: {},
     falloffMultiplier: () => 1, dist3: () => 0 };
   vm.createContext(context);
+  vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'), context);
   const start = source.indexOf('function canUseHellfire(');
   vm.runInContext(source.slice(start, source.indexOf('// Damage drop-off', start)), context);
   for (const name of ['shoot', 'projectileIntercept']) {

@@ -7,10 +7,12 @@ const ctx = {fs,path,__dirname:root,players,Math,Number,String,Set,Map,Object,In
   socket:{id:'defender',on:(name,fn)=>handlers[name]=fn},HUB_MATCH:'lobby',
   emitToMatch:(room,event,data)=>events.push({room,event,data}),emitToMatchExcept:(room,except,event,data)=>events.push({room,event,data,except}),shielded:p=>!!p.shield,
   blocksFriendlyFire:(a,b)=>a.team===b.team,creditFfaDamage:()=>{},cleanKillTags:()=>[],cleanSkinId:()=>undefined,
+  radiation:{clear(){},apply(){}},flames:{clear(){},contact:()=>true},fieldUtilities:{reset(){},resetPlayer(){}},validJavelinHit:()=>true,validFissionHit:()=>true,SEASON_SKIN_IDS:[],
   hellfireWeapon:()=>false,canUseHellfire:()=>false,isFrozen:()=>false,freezeRayHit:()=>{},
   WEAPON_DAMAGE:Object.fromEntries([...stats.guns,...stats.melees].map(w=>[w.id,w.damage])),WEAPON_HS_MULT:{},DAMAGE_OVERRIDE_CAPS:{},
   falloffMultiplier:()=>1,dist3:()=>10};
 vm.createContext(ctx);
+vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'),ctx);
 vm.runInContext(source.slice(source.indexOf('const DEFLECT_GUARDS'),source.indexOf('// Damage drop-off by range')),ctx);
 for(const name of ['setWeapon','deflectGuard','scopeState','hit','botHitMe']){
   const start=source.indexOf(`socket.on('${name}',`),end=source.indexOf('\n  });',start)+7;
@@ -49,7 +51,7 @@ reset();ctx.socket.id='defender';players.defender._deflectGuard=null;players.def
 assert.equal(players.defender._deflectGuard.until-clock,2000);ctx.socket.id='shooter';hit('racket');assert.equal(players.shooter.hp,260);
 clock+=2100;hit('expired_racket');assert.equal(players.defender.hp,260);
 reset();players.bot={id:'bot',isBot:true,hp:7500,team:'enemy',matchId:'duel'};players.defender._deflectGuard=null;ctx.socket.id='defender';
-handlers.botHitMe({botId:'bot',weapon:'srx',headshot:true});assert.equal(players.defender.hp,110,'Bot headshot lost its multiplier');
+handlers.botHitMe({botId:'bot',weapon:'srx',headshot:true});assert.equal(players.defender.hp,300-2*ctx.WEAPON_DAMAGE.srx,'Bot headshot lost its multiplier');
 players.bot.ownerId='defender';players.defender.hp=300;players.defender.shield=true;
 handlers.botHitMe({botId:'bot',weapon:'ak20',reflectedDamage:190});assert.equal(players.defender.hp,110,'Full return was reduced to gun base damage');
 assert(events.some(e=>e.event==='playerHit'&&e.data.reflected&&e.data.damage===190));

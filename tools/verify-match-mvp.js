@@ -42,7 +42,7 @@ const ctx = {
   io: { to: sid => ({ emit: (event, data) => packets.push({ sid, event, data }) }) },
 };
 vm.createContext(ctx);
-vm.runInContext(get('rankEmblemOfSocket') + '\n' + get('sendMatchRoster') + "\nfor (const id of ['ranked','guest','fresh']) sendMatchRoster(id);", ctx);
+vm.runInContext(server.match(/^const shown = .*$/m)[0] + '\n' + get('rankEmblemOfSocket') + '\n' + get('sendMatchRoster') + "\nfor (const id of ['ranked','guest','fresh']) sendMatchRoster(id);", ctx);
 assert.deepEqual(packets.map(p => p.data.mvpRank), [6, null, null]);
 assert.deepEqual(Object.keys(packets[0].data.players), ['guest']);
 console.log('MVP: 20-player selection, stable ties, bots, draws, K/D, and saved-rank roster metadata');

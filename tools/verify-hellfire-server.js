@@ -2,13 +2,15 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../server.js'),'utf8');
 const handlers={},events=[],p={id:'self',account:'regular',matchId:'test',hp:300,kills:0,deaths:0};
-const context={users:{regular:{isAdmin:false},admin:{isAdmin:true}},players:{self:p},
+const context={fs,path,__dirname:path.join(__dirname,'..'),Set,Map,users:{regular:{isAdmin:false},admin:{isAdmin:true}},players:{self:p},
   socket:{id:'self',on:(name,fn)=>handlers[name]=fn},Date,Math,Number,String,
   emitToMatch:(room,event,data)=>events.push({room,event,data}),shielded:()=>false,blocksFriendlyFire:()=>false,
   creditFfaDamage:()=>{},cleanKillTags:()=>[],cleanSkinId:()=>undefined,nextSpawn:()=>({x:0,y:1,z:0}),maxHpForMode:()=>300,maxHpFor:()=>300,SPAWN_SHIELD_MS:1500,
+  radiation:{clear(){},apply(){}},flames:{clear(){},contact:()=>true},fieldUtilities:{reset(){},resetPlayer(){}},validJavelinHit:()=>true,validFissionHit:()=>true,SEASON_SKIN_IDS:[],
   WEAPON_DAMAGE:{hellfire:8,hellfire_burn:7,hellfire_pool:10},WEAPON_HS_MULT:{},DAMAGE_OVERRIDE_CAPS:{},
   falloffMultiplier:()=>1,dist3:()=>5};
 vm.createContext(context);
+vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'),context);
 const fnStart=source.indexOf('function canUseHellfire('),fnEnd=source.indexOf('// Damage drop-off',fnStart);
 vm.runInContext(source.slice(fnStart,fnEnd),context);
 for(const name of ['setWeapon','shoot','hellfireCore','hit','hitBot','readyRespawn']){

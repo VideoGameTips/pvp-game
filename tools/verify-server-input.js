@@ -6,10 +6,13 @@ const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict');
 const io = require('../public/socket.io.min.js');      // the game's own copy: it runs in Node 22 as well
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-const PORT = 4300 + Math.floor(Math.random() * 90), URL = `http://127.0.0.1:${PORT}`, DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-input-'));
+let PORT, URL;
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-input-'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let server, log = '';
+const freePort = () => new Promise(r => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 async function boot() {
+  PORT ||= await freePort(); URL = `http://127.0.0.1:${PORT}`;
   server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_MASTER_PASS: 'test-admin-pass' }, stdio: ['ignore', 'pipe', 'pipe'] });
   for (const out of [server.stdout, server.stderr]) out.on('data', d => { log += d; });
   for (let i = 0; i < 100; i++) { try { await fetch(URL + '/status'); return; } catch (e) { await sleep(100); } }
@@ -24,7 +27,7 @@ async function post(where, body, headers = {}) {
 }
 const people = [];
 const join = who => new Promise(done => {
-  const s = io(URL, { transports: ['websocket'], forceNew: true }); people.push(s);
+  const s = io(URL, { transports: ['websocket'], forceNew: true, reconnection: false }); people.push(s);
   s.got = {}; s.onAny((name, d) => { (s.got[name] ||= []).push(d); if (s.got[name].length > 2000) s.got[name].shift(); });
   s.on('init', () => { s.emit('setName', who); setTimeout(done, 250, s); });
 });
@@ -83,6 +86,7 @@ const ODD = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', 'x'.r
   a.emit('move', { x: 'NaN', y: null, z: 1e300, rotY: {}, rotX: [] }); a.emit('move', { x: 3, y: 1, z: 4, rotY: .5, rotX: 0 }); a.emit('move', { x: 9, y: 1 }); await sleep(150);
   const at = b.got.posUpdate.at(-1)[a.id];
   assert.deepEqual([at.x, at.y, at.z, at.rotY], [3, 1, 4, .5], 'the last move that made sense is where they are');
+  a.emit('enterMatch', {}); b.emit('enterMatch', null); await sleep(150); assert.equal((b.got.matchRoster || []).at(-1)?.players?.[a.id], undefined, 'without a name of a room: one of their own');
   assert.ok(!/\[fatal\]/.test(log), log.split('\n').filter(l => /fatal/.test(l)).slice(0, 3).join('\n'));
   assert.equal((await post('/auth/login', B)).isAdmin, false);
   assert.equal((await post('/auth/login', C)).ok, true);
@@ -103,8 +107,9 @@ const ODD = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', 'x'.r
   // told to stop: what was going to be written "soon" is written
   const c = await join(A), d = await join(B); for (const s of [c, d]) { s.emit('enterMatch', { matchId: 'room-2', mode: 'ffa5' }); } await sleep(200); for (const s of [c, d]) s.emit('readyRespawn', { x: 0, z: 0 });
   await sleep(300); const was = JSON.stringify(disk().TesterOne);
-  await sleep(1200); c.emit('shoot', { x: 0, y: 1, z: 0, dx: 0, dy: 0, dz: 1, weapon: 'ak20' }); c.emit('hit', { targetId: d.id, weapon: 'ak20', bulletId: 'one' }); await sleep(250);
-  assert.ok((d.got.playerHit || []).some(h => h.hp < 300), 'a shot that counts');
+  const hurt = () => (d.got.playerHit || []).some(h => h.hp < 300);
+  for (let i = 0; i < 40 && !hurt(); i++) { c.emit('hit', { targetId: d.id, weapon: 'ak20', bulletId: 'shot' + i }); await sleep(150); }      // (nobody can be hurt for a moment after coming back)
+  assert.ok(hurt(), 'a shot that counts');
   assert.equal(JSON.stringify(disk().TesterOne), was, 'not written yet');
   await stop(); assert.notEqual(JSON.stringify(disk().TesterOne), was, 'written on the way out');
   console.log('PASS  server input');

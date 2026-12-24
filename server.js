@@ -4245,7 +4245,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p) return;
     if (data?.mode === 'underworld') p.team = 'ally';
-    const matchId = /^[\w:.-]+$/.test(data?.matchId) ? String(data.matchId).slice(0, 64) : `match-${socket.id}`;
+    const matchId = typeof data?.matchId === 'string' && /^[\w:.-]+$/.test(data.matchId) ? data.matchId.slice(0, 64) : `match-${socket.id}`;
     // Announces the move in both directions and hands this socket a fresh
     // roster; see movePlayerToMatch.
     movePlayerToMatch(socket.id, matchId);

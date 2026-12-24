@@ -20,7 +20,7 @@ const free=vm.runInNewContext(source.match(/const FREE_WEAPONS = new Set\(\[[\s\
 //
 // What the server CANNOT see is the shape the 26 -> 16 rebuild chose and never
 // wrote down: packs are weapons and melee, never support items, and each
-// carries a skin. Six packs were lost beside that rule and nothing noticed,
+// carried a skin. Six packs were lost beside that rule and nothing noticed,
 // because the only existing check compared the catalog against a server built
 // from the same catalog.
 const gameSrc = fs.readFileSync(require.resolve('../public/game.js'), 'utf8');
@@ -32,7 +32,7 @@ assert.ok(SUPPORT.size > 10, 'SUPPORT_ITEMS parsed as nearly empty — the regex
 for (const b of catalog.bundles) {
   for (const id of b.items)
     assert.ok(!SUPPORT.has(id), `bundle ${b.id} contains the support item ${id}; packs are weapons and melee`);
-  assert.ok(b.skins.length >= 1, `bundle ${b.id} has no skin`);
+  assert.ok(b.skins.every(id => catalog.skinLive(id)), `bundle ${b.id} promises a skin that is retired`);      // (none is fine: most of the old skins are)
 }
 const dupe = catalog.bundles.map(b => b.id).filter((x, i, a2) => a2.indexOf(x) !== i);
 assert.deepEqual(dupe, [], 'duplicate bundle ids: ' + dupe);

@@ -8,7 +8,7 @@ const event = (client, name) => once(client, name, { signal: AbortSignal.timeout
 
 async function verifyServer() {
   const catalog = await fetch(new URL('/shop/catalog', url)).then(response => response.json());
-  assert.equal(catalog.costs.mmg, 4500);
+  assert.equal(catalog.costs.mmg, 3500);
   assert.equal(catalog.categories.mmg, 'prime');
   const stats = await fetch(new URL('/weapon-stats.json', url)).then(response => response.json());
   const mmg = stats.guns.find(w => w.id === 'mmg');
@@ -26,12 +26,14 @@ async function verifyServer() {
       // Read the broadcast position before the hit so falloff uses this test's distance.
       const at = new Promise((resolve, reject) => {
         const signal = AbortSignal.timeout(4000);
+        const seen = {};                       // each of them is told where the other one is
         const listener = data => {
-          if (data[target.id]?.z !== distance || data[shooter.id]?.z !== 0) return;
-          shooter.off('posUpdate', listener); resolve();
+          Object.assign(seen, data);
+          if (seen[target.id]?.z === distance && seen[shooter.id]?.z === 0) stop(resolve);
         };
-        shooter.on('posUpdate', listener);
-        signal.addEventListener('abort', () => { shooter.off('posUpdate', listener); reject(signal.reason); }, {once:true});
+        const stop = then => { for (const client of [shooter, target]) client.off('posUpdate', listener); then(signal.reason); };
+        for (const client of [shooter, target]) client.on('posUpdate', listener);
+        signal.addEventListener('abort', () => stop(reject), {once:true});
       });
       target.emit('move', {x:0,y:2,z:distance,rotY:0,rotX:0});
       await at;

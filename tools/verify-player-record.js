@@ -8,7 +8,7 @@ const context = {
   localStorage: {getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
   currentUser: {username:'Alpha'}, gameStarted:true,inLobby:false,isDead:false,
   match:{type:'ffa',roundActive:true,over:false},currentEquippedId:()=> 'vector',
-  performance:{now:()=>0},setInterval(){},console,
+  performance:{now:()=>0},setInterval(){},console,crypto:globalThis.crypto,
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/player-record.js'),'utf8'),context);
