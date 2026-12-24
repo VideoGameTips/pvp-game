@@ -15038,21 +15038,11 @@ let _smokeIdx = 0;
 // edge as at its middle, which is a grey ball, not smoke. The edge has to fall
 // off to nothing, and the shape has to be lopsided — so this is three offset
 // blobs of falloff rather than one clean circle.
-let _puffTex = null;
-function _getPuffTexture() {
-  if (_puffTex) return _puffTex;
-  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const x = c.getContext('2d');
+const _getPuffTexture = gpOnce(() => gpPicture(64, 64, x => {
   for (const [cx, cy, r, a] of [[32, 32, 30, 0.85], [24, 27, 20, 0.50], [41, 38, 17, 0.45]]) {
-    const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
-    gr.addColorStop(0, 'rgba(255,255,255,' + a + ')');
-    gr.addColorStop(0.55, 'rgba(255,255,255,' + (a * 0.35) + ')');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+    gpSpotOn(x, 64, cx, cy, 0, r, [[0, 'rgba(255,255,255,' + a + ')'], [0.55, 'rgba(255,255,255,' + (a * 0.35) + ')'], [1, 'rgba(255,255,255,0)']]);
   }
-  _puffTex = new THREE.CanvasTexture(c);
-  return _puffTex;
-}
+}));
 function _getSmokePuff() {
   // Pool is bigger than it was because each puff now lives longer; at a
   // minigun's fire rate the old ten were being stolen back mid-fade.
@@ -15149,29 +15139,8 @@ function muzzleStyleFor(w) {
 }
 // Sparks and shock rings are pooled sprites in world space, advanced by one shared updater (no animation loop per
 // shot: an automatic gun fires twenty a second).
-let _sparkTex = null, _ringTex = null;
-function _getSparkTexture() {
-  if (_sparkTex) return _sparkTex;
-  const c = document.createElement('canvas'); c.width = 32; c.height = 32;
-  const x = c.getContext('2d');
-  const gr = x.createRadialGradient(16, 16, 0, 16, 16, 15);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.85)');
-  gr.addColorStop(0.6, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-  _sparkTex = new THREE.CanvasTexture(c);
-  return _sparkTex;
-}
-function _getRingTexture() {
-  if (_ringTex) return _ringTex;
-  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const x = c.getContext('2d');
-  const gr = x.createRadialGradient(32, 32, 18, 32, 32, 31);
-  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.9)');
-  gr.addColorStop(0.8, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-  _ringTex = new THREE.CanvasTexture(c);
-  return _ringTex;
-}
+const _getSparkTexture = gpOnce(() => gpSpot(32, 0, 15, [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.85)'], [0.6, 'rgba(255,255,255,0.25)'], [1, 'rgba(255,255,255,0)']]));
+const _getRingTexture = gpOnce(() => gpSpot(64, 18, 31, [[0, 'rgba(255,255,255,0)'], [0.55, 'rgba(255,255,255,0.9)'], [0.8, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]));
 const _muzzleFx = [];                  // live sparks and rings: { sprite, kind, age, life, v: Vector3, size0, size1, op }
 const _sparkPool = [], _ringPool = [], _dischargePool = [];
 function _fxSprite(pool, max, tex) {
@@ -17260,11 +17229,12 @@ function _milMats() {
   };
 }
 function _milPlaque(g, line1, line2, w, h, x, y, z) {                 // the maker's stamp, on both sides of the receiver
-  const c = document.createElement('canvas'); c.width = 512; c.height = Math.max(32, Math.round(512 * h / w));
-  const k = c.getContext('2d'); k.fillStyle = '#23282c'; k.fillRect(0, 0, c.width, c.height);
-  k.fillStyle = '#b7c2c4'; k.font = 'bold ' + Math.round(c.height * 0.40) + 'px monospace'; k.fillText(line1, 16, c.height * 0.50, c.width - 32);
-  k.font = Math.round(c.height * 0.22) + 'px monospace'; k.fillStyle = '#7f9092'; k.fillText(line2, 16, c.height * 0.84, c.width - 32);
-  const mat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), metalness: .6, roughness: .45 });
+  const map = gpPicture(512, Math.max(32, Math.round(512 * h / w)), (k, c) => {
+    k.fillStyle = '#23282c'; k.fillRect(0, 0, c.width, c.height);
+    k.fillStyle = '#b7c2c4'; k.font = 'bold ' + Math.round(c.height * 0.40) + 'px monospace'; k.fillText(line1, 16, c.height * 0.50, c.width - 32);
+    k.font = Math.round(c.height * 0.22) + 'px monospace'; k.fillStyle = '#7f9092'; k.fillText(line2, 16, c.height * 0.84, c.width - 32);
+  });
+  const mat = new THREE.MeshStandardMaterial({ map, metalness: .6, roughness: .45 });
   mat.userData.metalDone = true; mat.userData.weaponMaterial = 'steel';
   for (const s of [-1, 1]) gpMesh(g, new THREE.PlaneGeometry(w, h), mat, s * x, y, z, 0, s * Math.PI / 2);
 }
@@ -18002,16 +17972,12 @@ function buildBroadside() {
   // two hull wings that unfold on the inspect
   const wings = [-1, 1].map(s => { const w = new THREE.Group(); w.position.set(s * 0.0200, Y - 0.0190, -0.020); g.add(w); gpBox(w, wood, 0.012, 0.004, 0.140, s * 0.0060, 0, 0); gpBox(w, gold, 0.012, 0.0016, 0.142, s * 0.0060, -0.0028, 0); return { w, s }; });
   // smoke puffs and the glow of each little gun, all pooled
-  const puffM = () => gpGlow(0xcfcfd2, 0, { depthWrite: false });
-  const puffs = [];
-  for (let i = 0; i < 10; i++) { const p = gpBall(g, puffM(), 0.010, 0, 0, 0); p.userData.eqFx = true; p.visible = false; puffs.push({ m: p, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
-  let pi = 0;
-  const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
+  const smoke = gpPuffs(g, 10, { color: 0xcfcfd2, r: 0.010, rise: 0.02, from: 0.5, grow: 1.7, opacity: 0.7 }), { puff } = smoke;
   gpDone(g, { muzzle: [Y + 0.002, -0.262], kick: 0.016, flash: _hackFlash(makeMuzzleFlash(), 0xffa23a) });
   let fireAt = -9, closedClick = 0, clickedN = 0, wheelA = 0, mastS = 1;
   const clock = gunClock(g, 9);
   g._tick = (dt, now, assembling) => {
-    if (assembling) { puffs.forEach(p => { p.m.visible = false; p.t = -9; }); ball.visible = false; return; }
+    if (assembling) { smoke.clear(); ball.visible = false; return; }
     const { t0, inspecting, reloading, shot, aim } = clock.read(dt);
     if (shot) { fireAt = now; puff(0, Y + 0.002, -0.250, 0, 0.004, -0.030, 1.6, now); puff(0.004, Y + 0.004, -0.245, 0.01, 0.01, -0.012, 1.1, now); ports.forEach(p => { p.fired = now; }); }
     const sf = now - fireAt, kick = sf < 0.06 ? sf / 0.06 : sf < 0.42 ? 1 - gpEase((sf - 0.06) / 0.36) : 0;
@@ -18056,15 +18022,9 @@ function buildBroadside() {
       const nClick = t0 < 0.45 ? 0 : Math.min(4, Math.floor((t0 - 0.45) / 0.07) + 1);                                // the covers close with a row of clicks
       if (nClick > clickedN) { clickedN = nClick; playEquipSound('snapin'); }
     } else { closedClick = 0; clickedN = 0; }
-    // smoke
-    puffs.forEach(p => {
-      const a = now - p.t;
-      if (a < 0 || a > 0.9) { p.m.visible = false; return; }
-      const k = a / 0.9; p.m.visible = true;
-      p.m.position.set(p.x + p.vx * a, p.y + p.vy * a + k * 0.02, p.z + p.vz * a); p.m.scale.setScalar((0.5 + k * 1.7) * p.big); p.m.material.opacity = (1 - k) * 0.7;
-    });
+    smoke.tick(now);
   };
-  g._calm = () => { fireAt = -9; closedClick = 0; clickedN = 0; puffs.forEach(p => { p.t = -9; p.m.visible = false; }); ball.visible = false; ports.forEach(p => { p.fired = -9; p.doing = false; }); g.rotation.x = 0; g.rotation.z = 0; };
+  g._calm = () => { fireAt = -9; closedClick = 0; clickedN = 0; smoke.clear(); ball.visible = false; ports.forEach(p => { p.fired = -9; p.doing = false; }); g.rotation.x = 0; g.rotation.z = 0; };
   return g;
 }
 
@@ -18132,32 +18092,23 @@ function buildDeadlock() {
     clamps.push(pair);
   }
   // the readout on the receiver
-  const DW = 160, DH = 48; let dc = null, dx = null, dtex = null;
-  try { dc = document.createElement('canvas'); dc.width = DW; dc.height = DH; dx = dc.getContext('2d'); if (dx) { dtex = new THREE.CanvasTexture(dc); dtex.minFilter = THREE.LinearFilter; dtex.generateMipmaps = false; } } catch (e) {}
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.0168), new THREE.MeshBasicMaterial({ map: dtex || null, color: dtex ? 0xffffff : 0xff3a1a, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  screen.rotation.order = 'YXZ'; screen.rotation.set(-0.35, 0, 0); screen.position.set(0, 0.0545, 0.040); rig.add(screen);
+  const readout = gpReadout(160, 48, 0.056, 0.0168), { screen } = readout;
+  screen.rotation.set(-0.35, 0, 0); screen.position.set(0, 0.0545, 0.040); rig.add(screen);
   let shown = '';
-  const paint = (l1, l2, col, bg) => {
-    if (!dx || shown === l1 + l2 + col) return; shown = l1 + l2 + col;
-    dx.clearRect(0, 0, DW, DH); dx.fillStyle = bg || 'rgba(20,0,0,0.78)'; dx.fillRect(0, 0, DW, DH);
-    dx.strokeStyle = col; dx.lineWidth = 2; dx.strokeRect(1, 1, DW - 2, DH - 2);
-    dx.fillStyle = col; dx.textAlign = 'center'; dx.textBaseline = 'middle';
-    dx.font = 'bold 18px monospace'; dx.fillText(l1, DW / 2, l2 ? 15 : 24); if (l2) dx.fillText(l2, DW / 2, 35);
-    dtex.needsUpdate = true;
+  const paint = (l1, l2, col) => {
+    if (shown === l1 + l2 + col) return; shown = l1 + l2 + col;
+    gpPaintLines(readout, 160, 48, l2 ? [[l1, 15], [l2, 35]] : [[l1, 24]], 'bold 18px monospace', col, 'rgba(20,0,0,0.78)');
   };
   paint('DEADLOCK', '', '#ff3a1a');
   // receiver covers that slide back at the equip
   const lids = [-1, 1].map(s => { const l = new THREE.Group(); rig.add(l); box(warn, 0.003, 0.020, 0.070, s * 0.0185, 0.018, -0.040, l); box(blk, 0.0034, 0.004, 0.070, s * 0.0185, 0.030, -0.040, l); return l; });
   // steam, pooled
-  const steamM = () => gpGlow(0xe4e8ee, 0, { depthWrite: false });
-  const puffs = []; for (let i = 0; i < 28; i++) { const m = gpBall(g, steamM(), 0.008, 0, 0, 0, 7, 5); m.userData.eqFx = true; m.visible = false; puffs.push({ m, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
-  let pi = 0;
-  const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
+  const steam = gpPuffs(g, 28, { color: 0xe4e8ee, r: 0.008, sides: [7, 5], rise: 0.03, from: 0.6, grow: 2.4, opacity: 0.6 }), { puff } = steam;
   gpDone(g, { muzzle: [Y0, -0.300], kick: 0.008, flash: _hackFlash(makeMuzzleFlash(), 0xff6a2a) });
   gpFlatFaces(g);
   const cCold = new THREE.Color(0x2a0a08), cRed = new THREE.Color(0xff2a10), cHot = new THREE.Color(0xffa840), tmp = new THREE.Color(), orange = new THREE.Color(0xff6a10);
   let heat = 0, ext = 0, shots = 0, pulse = 0, steamAt = 0, readyAt = -9, wasAssembling = true, tPrev = -1, ev = {}, shake = 0;
-  const reset = () => { heat = 0; ext = 0; pulse = 0; shots = 0; ev = {}; shake = 0; puffs.forEach(p => { p.t = -9; p.m.visible = false; }); clamps.forEach(c => c.forEach(h => { h.hinge.visible = false; })); rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0); magG.position.copy(magHome); magG.rotation.set(0, 0, 0); magG.visible = true; barrelM.emissive.setHex(0x000000); };
+  const reset = () => { heat = 0; ext = 0; pulse = 0; shots = 0; ev = {}; shake = 0; steam.clear(); clamps.forEach(c => c.forEach(h => { h.hinge.visible = false; })); rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0); magG.position.copy(magHome); magG.rotation.set(0, 0, 0); magG.visible = true; barrelM.emissive.setHex(0x000000); };
   const alarm = () => { try { const ctx = getAudioCtx(); if (!ctx) return; for (let i = 0; i < 3; i++) playTone(ctx, ctx.currentTime + i * 0.2, 0.15, ctx.destination, 900, 640, 0.05, 'square'); } catch (e) {} };
   g._calm = reset;
   const clock = gunClock(g);
@@ -18210,7 +18161,7 @@ function buildDeadlock() {
     tmp.copy(orange).multiplyScalar(gpClamp(barrelHeat)); barrelM.emissive.copy(tmp);
     // steam when it is running hot
     if (!inspecting && !reloading && heat > 0.5 && now > steamAt) { steamAt = now + 0.11; const sd = Math.random() < 0.5 ? -1 : 1; puff(sd * 0.020, Y0 + (Math.random() - 0.5) * 0.04, -0.140 - Math.random() * 0.05, sd * 0.05, 0.02, -0.01, 0.9, now); }
-    puffs.forEach(p => { const a = now - p.t; if (a < 0 || a > 0.9) { p.m.visible = false; return; } const k = a / 0.9; p.m.visible = true; p.m.position.set(p.x + p.vx * a, p.y + p.vy * a + k * 0.03, p.z + p.vz * a); p.m.scale.setScalar((0.6 + k * 2.4) * p.big); p.m.material.opacity = (1 - k) * 0.6; });
+    steam.tick(now);
     rig.rotation.z = -roll + shake * Math.sin(now * 42) * 0.07; rig.rotation.x = -pitch + shake * Math.sin(now * 37) * 0.04;
   };
   return g;
@@ -18267,16 +18218,12 @@ function buildPhantomCircuit() {
     stripList.push({ arm, plate, k });
   }
   // ── the readout, a ring that carries the idle distortion, and the scan wave ──
-  const DW = 192, DH = 40; let dc = null, dx = null, dtex = null;
-  try { dc = document.createElement('canvas'); dc.width = DW; dc.height = DH; dx = dc.getContext('2d'); if (dx) { dtex = new THREE.CanvasTexture(dc); dtex.minFilter = THREE.LinearFilter; dtex.generateMipmaps = false; } } catch (e) {}
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.060, 0.0125), new THREE.MeshBasicMaterial({ map: dtex || null, color: dtex ? 0xffffff : 0x40f0ff, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-  screen.rotation.order = 'YXZ'; screen.rotation.set(-0.45, 0, 0); screen.position.set(0, 0.083, 0.010); screen.visible = false; screen.userData.eqFx = true; g.add(screen);
+  const readout = gpReadout(192, 40, 0.060, 0.0125, { toneMapped: false }), { screen } = readout;
+  screen.rotation.set(-0.45, 0, 0); screen.position.set(0, 0.083, 0.010); screen.visible = false; screen.userData.eqFx = true; g.add(screen);
   let shown = '';
   const paint = (text, col) => {
-    if (!dx || shown === text + col) return; shown = text + col;
-    dx.clearRect(0, 0, DW, DH); dx.fillStyle = 'rgba(0,18,24,0.80)'; dx.fillRect(0, 0, DW, DH);
-    dx.strokeStyle = col; dx.lineWidth = 2; dx.strokeRect(1, 1, DW - 2, DH - 2);
-    dx.fillStyle = col; dx.textAlign = 'center'; dx.textBaseline = 'middle'; dx.font = 'bold 15px monospace'; dx.fillText(text, DW / 2, DH / 2 + 1); dtex.needsUpdate = true;
+    if (shown === text + col) return; shown = text + col;
+    gpPaintLines(readout, 192, 40, [[text, 21]], 'bold 15px monospace', col, 'rgba(0,18,24,0.80)');
   };
   const ring = gpRing(g, gpGlow(0x70f6ff, 0, { depthWrite: false, toneMapped: false }), 0.0158, 0.0007, [5, 18], 0, BY, -0.10); ring.userData.eqFx = true; ring.visible = false;
   const wave = gpMesh(g, new THREE.BoxGeometry(0.060, 0.070, 0.0022), gpLight(0x70f6ff, 0.5, { toneMapped: false, side: THREE.DoubleSide })); wave.userData.eqFx = true; wave.visible = false;
@@ -18354,24 +18301,21 @@ function buildPhantomCircuit() {
 
 // 🔥 A brief golden phoenix on an elimination: it rises out of the victim and fades in under a second. Small, thin and see-through, so it never hides the fight.
 // Shown to everyone who can see the kill, when the killer's AK-20 wears PHOENIX REIGN.
-let _phoenixTex = null;
+const _phoenixTexture = gpOnce(() => gpPicture(128, 128, x => {
+  const grad = x.createLinearGradient(0, 128, 0, 0); grad.addColorStop(0, '#ff3a2a'); grad.addColorStop(0.5, '#ffb62e'); grad.addColorStop(1, '#fff0a8');
+  x.fillStyle = grad; x.shadowColor = '#ffb62e'; x.shadowBlur = 10;
+  x.beginPath();                                                       // wings up, head high, a fan of tail feathers below
+  x.moveTo(64, 14); x.lineTo(72, 34); x.lineTo(94, 12); x.lineTo(88, 44); x.lineTo(120, 40); x.lineTo(92, 62); x.lineTo(100, 78); x.lineTo(76, 74);
+  x.lineTo(84, 118); x.lineTo(64, 96); x.lineTo(44, 118); x.lineTo(52, 74); x.lineTo(28, 78); x.lineTo(36, 62); x.lineTo(8, 40); x.lineTo(40, 44); x.lineTo(34, 12); x.lineTo(56, 34);
+  x.closePath(); x.fill();
+}));
 function phoenixKillFlare(targetId, killerId) {
   const skin = killerId === myId ? (equippedModelSkins && equippedModelSkins.ak20) : (players[killerId] && players[killerId].weaponSkin);
   if (skin !== 'ak20_phoenix_reign') return;
   const mesh = remoteMeshes[targetId];
   const at = mesh ? mesh.position.clone() : (targetId === myId ? camera.position.clone().setY(0) : null);
   if (!at) return;
-  if (!_phoenixTex) {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    const grad = x.createLinearGradient(0, 128, 0, 0); grad.addColorStop(0, '#ff3a2a'); grad.addColorStop(0.5, '#ffb62e'); grad.addColorStop(1, '#fff0a8');
-    x.fillStyle = grad; x.shadowColor = '#ffb62e'; x.shadowBlur = 10;
-    x.beginPath();                                                       // wings up, head high, a fan of tail feathers below
-    x.moveTo(64, 14); x.lineTo(72, 34); x.lineTo(94, 12); x.lineTo(88, 44); x.lineTo(120, 40); x.lineTo(92, 62); x.lineTo(100, 78); x.lineTo(76, 74);
-    x.lineTo(84, 118); x.lineTo(64, 96); x.lineTo(44, 118); x.lineTo(52, 74); x.lineTo(28, 78); x.lineTo(36, 62); x.lineTo(8, 40); x.lineTo(40, 44); x.lineTo(34, 12); x.lineTo(56, 34);
-    x.closePath(); x.fill();
-    _phoenixTex = new THREE.CanvasTexture(c);
-  }
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _phoenixTex, transparent: true, opacity: 0, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, color: 0xffffff }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _phoenixTexture(), transparent: true, opacity: 0, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, color: 0xffffff }));
   sp.position.copy(at).y += 1.1; sp.scale.set(1.25, 1.25, 1); scene.add(sp);
   const t0 = performance.now(), life = 900;
   const step = () => {
@@ -18508,8 +18452,11 @@ function buildOrbitalStrikeLauncher() {
   const black = gpPaint(0x14161a, 120, 0x8a94a0);
   const grey = gpPaint(0x8c949c, 200, 0xffffff);
   const orange = gpGlow(0xff7a1a), hot = gpGlow(0xffd08a);
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64; { const x = cv.getContext('2d'); x.fillStyle = '#1b3f94'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#6fa8ff'; x.lineWidth = 2; for (let i = 0; i <= 64; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); } }
-  const tex = new THREE.CanvasTexture(cv); const solar = new THREE.MeshPhongMaterial({ map: tex, color: 0xffffff, shininess: 300, specular: 0xaad0ff, emissive: 0x081840 });
+  const cells = gpPicture(64, 64, x => {
+    x.fillStyle = '#1b3f94'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#6fa8ff'; x.lineWidth = 2;
+    for (let i = 0; i <= 64; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); }
+  });
+  const solar = new THREE.MeshPhongMaterial({ map: cells, color: 0xffffff, shininess: 300, specular: 0xaad0ff, emissive: 0x081840 });
   const body = new THREE.Group(); g.add(body);
   gpBox(body, white, 0.062, 0.072, 0.190, 0, 0.012, 0.050); gpBox(body, black, 0.064, 0.020, 0.120, 0, 0.040, 0.060); gpBox(body, black, 0.050, 0.014, 0.100, 0, -0.026, 0.050);
   gpBox(body, orange, 0.0016, 0.044, 0.0016, 0.0318, 0.012, 0.100); gpBox(body, orange, 0.0016, 0.044, 0.0016, -0.0318, 0.012, 0.100);
@@ -18702,24 +18649,8 @@ function buildRedlineMinigun() {
 //   · and when it goes the rings snap in, the crust breaks apart and a black disc and a red corona flash out across the blast.
 // TOTALITY (the inspect): it cracks open in your palm, the rings unfold, a tiny sun appears behind it and the moon slides across until it blocks the sun completely. For a
 // second everything goes dark except the red corona. Then it snaps shut.
-let _eclipseCoronaTex = null;
-function _eclipseCorona() {
-  if (_eclipseCoronaTex) return _eclipseCoronaTex;
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  const gr = x.createRadialGradient(64, 64, 20, 64, 64, 63);
-  gr.addColorStop(0, 'rgba(255,40,50,0)'); gr.addColorStop(0.50, 'rgba(255,60,70,0.95)'); gr.addColorStop(0.72, 'rgba(255,40,60,0.35)'); gr.addColorStop(1, 'rgba(255,30,50,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-  return _eclipseCoronaTex = new THREE.CanvasTexture(c);
-}
-let _eclipseSunTex = null;
-function _eclipseSun() {
-  if (_eclipseSunTex) return _eclipseSunTex;
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  const gr = x.createRadialGradient(64, 64, 4, 64, 64, 63);
-  gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.3, 'rgba(255,190,70,0.8)'); gr.addColorStop(1, 'rgba(255,120,30,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-  return _eclipseSunTex = new THREE.CanvasTexture(c);
-}
+const _eclipseCorona = gpOnce(() => gpSpot(128, 20, 63, [[0, 'rgba(255,40,50,0)'], [0.50, 'rgba(255,60,70,0.95)'], [0.72, 'rgba(255,40,60,0.35)'], [1, 'rgba(255,30,50,0)']]));
+const _eclipseSun = gpOnce(() => gpSpot(128, 4, 63, [[0, 'rgba(255,250,220,1)'], [0.3, 'rgba(255,190,70,0.8)'], [1, 'rgba(255,120,30,0)']]));
 function _eclipseParts(host) {
   const nm = o => { o.userData.noSmooth = true; return o; };
   const crustM = gpPaint(0x8c9096, 25, 0x333333, { flatShading: true, side: THREE.DoubleSide });
@@ -18920,14 +18851,7 @@ function buildHackerAxe() {
   return g;
 }
 
-let _mistTex = null;
-function _mistTexture() {                                                                // a soft puff of cold vapour
-  if (_mistTex) return _mistTex;
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(230,248,255,0.75)'); g.addColorStop(0.5, 'rgba(190,232,255,0.3)'); g.addColorStop(1, 'rgba(180,225,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  return _mistTex = new THREE.CanvasTexture(c);
-}
+const _mistTexture = gpOnce(() => gpSpot(64, 0, 32, [[0, 'rgba(230,248,255,0.75)'], [0.5, 'rgba(190,232,255,0.3)'], [1, 'rgba(180,225,255,0)']]));   // a soft puff of cold vapour
 function buildFrostPistol() {
   // ❄️ The pistol frozen solid: ice crystals round the muzzle, cold vapour off the top. Drawn, its pieces hang round your hand and fuse.
   const g = buildPistolDefault();
@@ -18995,15 +18919,10 @@ function buildFrostPistol() {
   return g;
 }
 
-let _glintTex = null;
-function _glintTexture() {                                                                // a four-point star of light
-  if (_glintTex) return _glintTex;
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(0.18, 'rgba(255,225,130,0.7)'); g.addColorStop(1, 'rgba(255,200,60,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+const _glintTexture = gpOnce(() => gpPicture(64, 64, x => {                                 // a four-point star of light
+  gpSpotOn(x, 64, 32, 32, 0, 32, [[0, 'rgba(255,250,220,1)'], [0.18, 'rgba(255,225,130,0.7)'], [1, 'rgba(255,200,60,0)']]);
   x.fillStyle = 'rgba(255,248,210,0.9)'; x.beginPath(); x.moveTo(32, 2); x.lineTo(35, 29); x.lineTo(62, 32); x.lineTo(35, 35); x.lineTo(32, 62); x.lineTo(29, 35); x.lineTo(2, 32); x.lineTo(29, 29); x.closePath(); x.fill();
-  return _glintTex = new THREE.CanvasTexture(c);
-}
+}));
 
 function buildMidasRevolver() {
   // 👑 The revolver in solid gold: a ruby and a coin in each grip, a crown for a front sight, glints that wink.
@@ -19040,9 +18959,9 @@ function buildErrorAK() {
   // 💀 The AK as an error: red outlines, a missing-texture checker that crawls and flips, a screen that says its own name,
   // shards that did not load, a NULL cube turning under the barrel. Everything snaps in on a shot.
   const kit = _hackKit({ main: 0xff2a3d, dim: 0xa3141f, faint: 0x5c0b12 }), g = _hackerize(buildAK20(), kit);
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d');
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { cx.fillStyle = (x + y) % 2 ? '#ff1a2e' : '#0a0000'; cx.fillRect(x * 8, y * 8, 8, 8); }
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const tex = gpPicture(64, 64, cx => {
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { cx.fillStyle = (x + y) % 2 ? '#ff1a2e' : '#0a0000'; cx.fillRect(x * 8, y * 8, 8, 8); }
+  }, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
   const checker = new THREE.MeshBasicMaterial({ map: tex });
   let n = 0;
   g.traverse(m => {
@@ -20204,17 +20123,12 @@ function buildBreachProtocolAK() {
   const additive = (c, a) => gpLight(c, a, { side: THREE.DoubleSide });
   // a line of lettering as a thin plane
   const lettering = (text, w, h, px, col, bg) => {
-    let tex = null;
-    try {
-      const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
-      const x = c.getContext('2d');
+    const map = gpPicture(512, Math.round(512 * h / w), (x, c) => {
       if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = col; x.lineWidth = 3; x.strokeRect(2, 2, c.width - 4, c.height - 4); }
       x.fillStyle = col; x.font = 'bold ' + px + 'px "Courier New", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText(text, c.width / 2, c.height / 2 + 1);
-      tex = new THREE.CanvasTexture(c);
-    } catch (e) { tex = null; }
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: tex ? 0xffffff : 0xff1e30, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    return m;
+    });
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   };
 
   // ── identification: crimson stripes down both flanks, and the unit marking ──
@@ -20471,14 +20385,11 @@ function buildClockworkDragon() {
   const fire = new THREE.Group(); fire.position.set(0, 0.006, -0.325); fire.visible = false; fire.userData.eqFx = true; g.add(fire);
   { gpMesh(fire, new THREE.ConeGeometry(0.034, 0.34, 10, 1, true), flameOut, 0, 0, -0.17, -Math.PI / 2);
     gpMesh(fire, new THREE.ConeGeometry(0.017, 0.22, 8, 1, true), flameIn, 0, 0, -0.11, -Math.PI / 2); }
-  let roar = null;
-  try {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
+  const roar = gpMesh(g, new THREE.PlaneGeometry(0.17, 0.032), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, map: gpPicture(512, 96, x => {
     x.fillStyle = '#ffb02e'; x.strokeStyle = '#4a1a00'; x.lineWidth = 8; x.font = 'bold 64px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.strokeText('ROOOOAR!', 256, 50); x.fillText('ROOOOAR!', 256, 50);
-    roar = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.032), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    roar.position.set(0, 0.125, -0.26); roar.visible = false; roar.userData.eqFx = true; g.add(roar);
-  } catch (e) { roar = null; }
+  }) }), 0, 0.125, -0.26);
+  roar.visible = false; roar.userData.eqFx = true;
   const puffs = [];
   for (let i = 0; i < 10; i++) {
     const m = gpBall(g, gpGlow(0x8a8580, 0.5, { depthWrite: false }), 0.010, 0, 0, 0, 6, 5); m.visible = false; m.userData.eqFx = true; puffs.push({ m, t: 9 });
@@ -20498,10 +20409,10 @@ function buildClockworkDragon() {
     }
   };
   apply(0, 0);
-  g._calm = () => { jawA = REST_JAW; eye = 0.55; heat = 0; hold = 0; gSpeed = 0; lift[0] = lift[1] = lift[2] = 0; fire.visible = false; if (roar) roar.visible = false; puffs.forEach(p => { p.t = 9; p.m.visible = false; }); eqT = 9; apply(0, 0); };
+  g._calm = () => { jawA = REST_JAW; eye = 0.55; heat = 0; hold = 0; gSpeed = 0; lift[0] = lift[1] = lift[2] = 0; fire.visible = false; roar.visible = false; puffs.forEach(p => { p.t = 9; p.m.visible = false; }); eqT = 9; apply(0, 0); };
   const clock = gunClock(g);
   g._tick = (dt, now, assembling) => {
-    if (assembling) { eqT = -1; flip1 = flip2 = false; jawA = 0.0; eye = 0; lift[0] = lift[1] = lift[2] = 0; fire.visible = false; if (roar) roar.visible = false; apply(0, now); return; }
+    if (assembling) { eqT = -1; flip1 = flip2 = false; jawA = 0.0; eye = 0; lift[0] = lift[1] = lift[2] = 0; fire.visible = false; roar.visible = false; apply(0, now); return; }
     if (eqT < 0) eqT = 0;
     const { t0, inspecting, reloading, fired } = clock.read(dt);
     vib += ((fired ? 1 : 0) - vib) * Math.min(1, dt * 12);
@@ -20925,31 +20836,22 @@ function buildGlitchVector() {
 // SYSTEM ERROR). Neon pulses race along the deck, faster when you fire. Reload: the panels open, the magazine drops, a new one locks in and the circuits boot back up. Inspect is SYSTEM HIJACK:
 // it malfunctions, the panels split, a red skull rises over the receiver ("UNAUTHORIZED USER DETECTED"), glitches, the display flips to "ACCESS GRANTED", the whole gun snaps shut and every strip flashes crimson.
 const _naTexs = {};
-function _naLabelTex(kind) {                                                   // a hazard label (kind 'a' WARNING, 'b' HIGH VOLTAGE); null where there is no canvas
-  if (kind in _naTexs) return _naTexs[kind];
-  let t = null;
-  try {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-    const x = c.getContext('2d');
-    if (x) {
-      x.fillStyle = '#0a0a0e'; x.fillRect(0, 0, 128, 64);
-      x.fillStyle = '#ffd21a';
-      for (let i = -1; i < 14; i++) for (const y0 of [0, 54]) { x.beginPath(); x.moveTo(i * 12, y0); x.lineTo(i * 12 + 7, y0); x.lineTo(i * 12 - 3, y0 + 10); x.lineTo(i * 12 - 10, y0 + 10); x.closePath(); x.fill(); }
-      x.textAlign = 'center'; x.textBaseline = 'middle';
-      if (kind === 'a') {
-        x.fillStyle = '#ff2040'; x.font = 'bold 20px monospace'; x.fillText('WARNING', 64, 24);
-        x.fillStyle = '#f2f2f2'; x.font = 'bold 9px monospace'; x.fillText('UNAUTHORIZED USERS', 64, 38); x.fillText('WILL BE TERMINATED', 64, 47);
-      } else {
-        x.fillStyle = '#ff2bd6'; x.font = 'bold 12px monospace'; x.fillText('HIGH VOLTAGE', 64, 20);
-        x.fillStyle = '#f2f2f2'; for (let i = 0; i < 30; i++) x.fillRect(14 + i * 3.4, 27, (i * 7 % 3) + 1, 12);
-        x.font = 'bold 8px monospace'; x.fillText('NO SAFETY // NO LAW', 64, 47);
-      }
-      x.strokeStyle = '#ff2040'; x.lineWidth = 2; x.strokeRect(1, 1, 126, 62);
-      t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
-      if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+function _naLabelTex(kind) {                                                   // a hazard label: kind 'a' WARNING, 'b' HIGH VOLTAGE
+  return _naTexs[kind] ||= gpPicture(128, 64, x => {
+    x.fillStyle = '#0a0a0e'; x.fillRect(0, 0, 128, 64);
+    x.fillStyle = '#ffd21a';
+    for (let i = -1; i < 14; i++) for (const y0 of [0, 54]) { x.beginPath(); x.moveTo(i * 12, y0); x.lineTo(i * 12 + 7, y0); x.lineTo(i * 12 - 3, y0 + 10); x.lineTo(i * 12 - 10, y0 + 10); x.closePath(); x.fill(); }
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (kind === 'a') {
+      x.fillStyle = '#ff2040'; x.font = 'bold 20px monospace'; x.fillText('WARNING', 64, 24);
+      x.fillStyle = '#f2f2f2'; x.font = 'bold 9px monospace'; x.fillText('UNAUTHORIZED USERS', 64, 38); x.fillText('WILL BE TERMINATED', 64, 47);
+    } else {
+      x.fillStyle = '#ff2bd6'; x.font = 'bold 12px monospace'; x.fillText('HIGH VOLTAGE', 64, 20);
+      x.fillStyle = '#f2f2f2'; for (let i = 0; i < 30; i++) x.fillRect(14 + i * 3.4, 27, (i * 7 % 3) + 1, 12);
+      x.font = 'bold 8px monospace'; x.fillText('NO SAFETY // NO LAW', 64, 47);
     }
-  } catch (e) { t = null; }
-  return _naTexs[kind] = t;
+    x.strokeStyle = '#ff2040'; x.lineWidth = 2; x.strokeRect(1, 1, 126, 62);
+  }, { magFilter: THREE.NearestFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.SRGBColorSpace });
 }
 
 function buildNeonAnarchy() {
@@ -21043,14 +20945,12 @@ function buildNeonAnarchy() {
   // ── The hologram counter: a screen on a stalk, left of the sight line, turned to face you ──
   box(blk, 0.003, 0.020, 0.003, -0.030, 0.060, 0.034); box(cr, 0.012, 0.003, 0.012, -0.030, 0.0485, 0.034);
   const DW = 192, DH = 72;
-  let dc = null, dx = null, dtex = null;
-  try { dc = document.createElement('canvas'); dc.width = DW; dc.height = DH; dx = dc.getContext('2d'); if (dx) { dtex = new THREE.CanvasTexture(dc); dtex.minFilter = THREE.LinearFilter; dtex.generateMipmaps = false; if (THREE.SRGBColorSpace) dtex.colorSpace = THREE.SRGBColorSpace; } } catch (e) { dx = null; dtex = null; }
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.074, 0.0278), new THREE.MeshBasicMaterial({ map: dtex || null, color: dtex ? 0xffffff : 0xff2bd6, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
-  screen.rotation.order = 'YXZ'; screen.rotation.set(-0.33, -0.44, 0); screen._home = new THREE.Vector3(-0.042, 0.076, 0.036); screen.position.copy(screen._home); rig.add(screen);
+  const { screen, dx, show } = gpReadout(DW, DH, 0.074, 0.0278, { opacity: 0.95 }), dc = dx.canvas;
+  screen.material.map.colorSpace = THREE.SRGBColorSpace;
+  screen.rotation.set(-0.33, -0.44, 0); screen._home = new THREE.Vector3(-0.042, 0.076, 0.036); screen.position.copy(screen._home); rig.add(screen);
   const frame = (col, a) => { dx.strokeStyle = col; dx.lineWidth = 3; dx.strokeRect(2, 2, DW - 4, DH - 4); dx.fillStyle = col; for (const [px, py] of [[0, 0], [DW - 10, 0], [0, DH - 4], [DW - 10, DH - 4]]) dx.fillRect(px, py, 10, 4); };
   let shown = '', lastPaint = -9;
   const paint = (label, big, bar, col, glitch) => {                               // label, a big line, a 0..1 bar (or -1), a colour, and how torn it is
-    if (!dx) return;
     dx.clearRect(0, 0, DW, DH);
     dx.fillStyle = 'rgba(46,0,30,0.62)'; dx.fillRect(0, 0, DW, DH);
     frame(col);
@@ -21060,10 +20960,9 @@ function buildNeonAnarchy() {
     if (bar >= 0) { for (let i = 0; i < 16; i++) { dx.fillStyle = i < Math.round(bar * 16) ? col : 'rgba(255,255,255,0.14)'; dx.fillRect(10 + i * 10.5, 62 - 6, 8, 6); } }
     dx.fillStyle = 'rgba(0,0,0,0.28)'; for (let y = 0; y < DH; y += 4) dx.fillRect(0, y, DW, 1);
     if (glitch > 0) for (let k = 0; k < 2 + Math.floor(glitch * 4); k++) { const y = Math.floor(Math.random() * (DH - 8)), h = 3 + Math.floor(Math.random() * 10), off = (Math.random() - 0.5) * 36 * glitch; dx.drawImage(dc, 0, y, DW, h, off, y, DW, h); }
-    dtex.needsUpdate = true;
+    show();
   };
   const paintText = (l1, l2, col, tear) => {                                      // two centred lines (the inspect's messages)
-    if (!dx) return;
     dx.clearRect(0, 0, DW, DH);
     dx.fillStyle = 'rgba(46,0,18,0.7)'; dx.fillRect(0, 0, DW, DH);
     frame(col);
@@ -21071,7 +20970,7 @@ function buildNeonAnarchy() {
     dx.fillText(l1, DW / 2, 24); dx.fillText(l2, DW / 2, 48);
     dx.fillStyle = 'rgba(0,0,0,0.28)'; for (let y = 0; y < DH; y += 4) dx.fillRect(0, y, DW, 1);
     if (tear > 0) for (let k = 0; k < 3 + Math.floor(tear * 4); k++) { const y = Math.floor(Math.random() * (DH - 8)), h = 3 + Math.floor(Math.random() * 12); dx.drawImage(dc, 0, y, DW, h, (Math.random() - 0.5) * 50 * tear, y, DW, h); }
-    dtex.needsUpdate = true;
+    show();
   };
   paintText('NEON//', 'ANARCHY', '#ff2bd6', 0);                                    // what a copy of the model (an opponent's) keeps showing
   // ── The skull: red, low-poly, facing you, rising on a beam over the receiver ──
@@ -21167,7 +21066,6 @@ function buildNeonAnarchy() {
     // the screen
     screen.scale.setScalar(uiScale); screen.position.set(screen._home.x - 0.018 * (uiScale - 1), screen._home.y + 0.050 * (uiScale - 1), screen._home.z);
     screen.material.opacity = 0.95 * (1 - 0.55 * S.aim);
-    if (!dx) return;
     if (line) {
       const key = line[0] + line[2] + (line[3] > 0 ? Math.floor(now * 20) : '');
       if (key !== shown) { shown = key; paintText(line[0], line[1], line[2], line[3]); }
@@ -22048,12 +21946,8 @@ function buildGravitysEnd() {
 // Each throw riffles the rest into new places like a deck being worked. The inspect is the Impossible Shuffle: the whole deck is thrown up, splits into two streams that spiral round each other and
 // interleave, four cards fly out and stop in the air as the four aces, snap together into one throwing knife, and the knife drops into your hand. CLACK.
 const _cardTexs = {};
-function _cardTex(kind) {                                                      // kind: 'back' or a suit letter S H C D; null where there is no canvas (the card is then plain steel)
-  if (_cardTexs[kind] !== undefined) return _cardTexs[kind];
-  let tex = null;
-  try {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 192;
-    const x = c.getContext('2d');
+function _cardTex(kind) {                                                      // kind: 'back' or a suit letter S H C D
+  return _cardTexs[kind] ||= gpPicture(128, 192, x => {
     const g = x.createLinearGradient(0, 0, 128, 192); g.addColorStop(0, '#1a1a24'); g.addColorStop(1, '#07070b');
     x.fillStyle = g; x.fillRect(0, 0, 128, 192);
     x.strokeStyle = '#b8bec8'; x.lineWidth = 7; x.strokeRect(5, 5, 118, 182);
@@ -22070,16 +21964,14 @@ function _cardTex(kind) {                                                      /
       x.font = 'bold 30px serif'; x.fillText('A', 26, 34); x.fillText(sym, 26, 62);
       x.save(); x.translate(102, 158); x.rotate(Math.PI); x.fillText('A', 0, 0); x.fillText(sym, 0, 28); x.restore();
     }
-    tex = new THREE.CanvasTexture(c);
-  } catch (e) { tex = null; }
-  return (_cardTexs[kind] = tex);
+  });
 }
 const _cardMats = {};
 function _cardMaterials(kind) {                                                // +x -x +y(front) -y(back) +z -z
   if (_cardMats[kind]) return _cardMats[kind];
   const edge = gpPaint(0xc4cad4, 160, 0xffffff);
-  const face = new THREE.MeshPhongMaterial(_cardTex(kind) ? { map: _cardTex(kind), shininess: 110, specular: 0x886666 } : { color: 0x14141c, shininess: 110, specular: 0x886666 });
-  const back = new THREE.MeshPhongMaterial(_cardTex('back') ? { map: _cardTex('back'), shininess: 90 } : { color: 0x14141c, shininess: 90 });
+  const face = new THREE.MeshPhongMaterial({ map: _cardTex(kind), shininess: 110, specular: 0x886666 });
+  const back = new THREE.MeshPhongMaterial({ map: _cardTex('back'), shininess: 90 });
   return (_cardMats[kind] = [edge, edge, face, back, edge, edge]);
 }
 const _cardGeo = () => _cardGeo.g || (_cardGeo.g = new THREE.BoxGeometry(0.040, 0.0018, 0.064));

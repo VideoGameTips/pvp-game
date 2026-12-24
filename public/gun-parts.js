@@ -475,3 +475,58 @@ function gunBusy(g, lookMs, reloadMs) {
   const inspecting = !!(g._inspectMode && g._reloadStart), reloading = !!(g._reloadStart && !g._inspectMode);
   return { inspecting, reloading, t: g._reloadStart ? gpClamp((Date.now() - g._reloadStart) / (g._reloadDur || (inspecting ? lookMs : reloadMs))) : 0 };
 }
+
+// ── 🖼 Pictures drawn by code ───────────────────────────────────────────────
+// A texture `w` by `h` pixels; draw(x, canvas) paints it. `look`: anything to set on the texture.
+function gpPicture(w, h, draw, look) {
+  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+  draw(canvas.getContext('2d'), canvas);
+  return Object.assign(new THREE.CanvasTexture(canvas), look);
+}
+// A soft round spot, `size` pixels square, from radius r0 to r1; stops: [[how far along, colour], …]
+const gpSpot = (size, r0, r1, stops) => gpPicture(size, size, x => gpSpotOn(x, size, size / 2, size / 2, r0, r1, stops));
+function gpSpotOn(x, size, cx, cy, r0, r1, stops) {
+  x.fillStyle = x.createRadialGradient(cx, cy, r0, cx, cy, r1);
+  for (const [at, color] of stops) x.fillStyle.addColorStop(at, color);
+  x.fillRect(0, 0, size, size);
+}
+// Made the first time it is asked for, and the same one after that.
+const gpOnce = make => { let made; return () => made ??= make(); };
+// A small screen on a gun: { screen, dx, show }. Paint with dx, then show().
+function gpReadout(W, H, w, h, more) {
+  let dx; const map = gpPicture(W, H, x => { dx = x; }, { minFilter: THREE.LinearFilter, generateMipmaps: false });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...more }));
+  screen.rotation.order = 'YXZ';
+  return { screen, dx, show() { map.needsUpdate = true; } };
+}
+// Lines of text in a thin frame, in one colour. rows: [[text, middle height in pixels], …]
+function gpPaintLines({ dx, show }, W, H, rows, font, color, back) {
+  dx.clearRect(0, 0, W, H); dx.fillStyle = back; dx.fillRect(0, 0, W, H);
+  dx.strokeStyle = color; dx.lineWidth = 2; dx.strokeRect(1, 1, W - 2, H - 2);
+  dx.fillStyle = color; dx.textAlign = 'center'; dx.textBaseline = 'middle'; dx.font = font;
+  for (const [text, y] of rows) dx.fillText(text, W / 2, y);
+  show();
+}
+// ── 💨 A handful of puffs of smoke, used over and over ──────────────────────
+//   const smoke = gpPuffs(g, 10, { color, r, sides, rise, from, grow, opacity });   smoke.puff(x, y, z, vx, vy, vz, size, now)   smoke.tick(now)   smoke.clear()
+function gpPuffs(g, count, { color, r, sides = [8, 6], rise, from, grow, opacity, life = 0.9 }) {
+  const puffs = Array.from({ length: count }, () => {
+    const m = gpBall(g, gpGlow(color, 0, { depthWrite: false }), r, 0, 0, 0, ...sides);
+    m.userData.eqFx = true; m.visible = false;
+    return { m, born: -9, at: new THREE.Vector3(), v: new THREE.Vector3(), size: 1 };
+  });
+  let next = 0;
+  return {
+    puff(x, y, z, vx, vy, vz, size, now) { const p = puffs[next++ % count]; p.born = now; p.at.set(x, y, z); p.v.set(vx, vy, vz); p.size = size; },
+    tick(now) {
+      for (const p of puffs) {
+        const age = now - p.born, k = age / life;
+        p.m.visible = age >= 0 && age <= life;
+        if (!p.m.visible) continue;
+        p.m.position.copy(p.at).addScaledVector(p.v, age).y += k * rise;
+        p.m.scale.setScalar((from + k * grow) * p.size); p.m.material.opacity = (1 - k) * opacity;
+      }
+    },
+    clear() { for (const p of puffs) { p.born = -9; p.m.visible = false; } },
+  };
+}
