@@ -22224,7 +22224,7 @@ function buildDonutRPG() {
   const sprinkles = [0xff4fa8, 0x5fd8ff, 0xffffff, 0x8dff8a, 0xb48cff].map(c => gpGlow(c));
   const sleeve = [[0.078, 0.0282], [0.100, 0.0312], [0.122, 0.0310], [0.152, 0.0256], [0.186, 0.0252], [0.230, 0.0256]];
   for (let i = 0; i < 48; i++) {
-    const a = (i * 2.39996) % (Math.PI * 2), z = 0.090 + ((i * 0.618034) % 1) * 0.132;
+    const a = (i * 2.39996) % (Math.PI * 2), z = 0.090 + ((i * 0.754878) % 1) * 0.132;
     if (z > 0.178 && z < 0.194) continue;                                                           // the clamp
     const k = Math.max(1, sleeve.findIndex(p => p[0] >= z)), [z0, r0] = sleeve[k - 1], [z1, r1] = sleeve[k];
     const r = r0 + (r1 - r0) * (z - z0) / (z1 - z0) + 0.0006;
@@ -22281,29 +22281,35 @@ function buildDonutMP40() {
   const paint = (color, rough = .34, metal = .30) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; return m; };
   const frost = paint(0xf0559c), cream = paint(0xffe3c4), choc = paint(0x5a3220, .55, .05), vanilla = paint(0xfff0dc, .50, .05),
     icing = paint(0xff8cc0), mint = paint(0x74dcc0);
-  const swap = { 0x343c43: frost, 0x475159: cream, 0x22292f: choc, 0x765039: vanilla, 0x4b3429: icing };
+  // By the metal each part was: dark, middle and pale steel, then plain steel and black by where the part sits.
+  g.updateMatrixWorld(true);
+  const mid = new THREE.Vector3(), box = new THREE.Box3(), where = o => box.setFromObject(o).getCenter(mid).sub(g.position);
+  const inMagazine = o => o.parent === g._parts.magazine;
+  const coat = {
+    0x42464c: () => frost, 0x83868b: () => cream, 0xc9cacc: () => icing,
+    0x61656b: o => inMagazine(o) ? choc : where(o).z < -0.15 ? mint : frost,
+    0x161719: o => inMagazine(o) ? cream : where(o).y < -0.05 || mid.z < -0.10 ? vanilla : choc,
+  };
   g.traverse(o => {
     if (!o.isMesh || !o.material?.color || o.material.visible === false) return;
-    o.material = o.name === 'mp40-photo-barrel' ? mint : swap[o.material.color.getHex()] || o.material;
+    o.material = coat[o.material.color.getHex()]?.(o) || o.material;
   });
   const sprinkles = [0xfff4a8, 0x5fd8ff, 0xffffff, 0x8dff8a, 0xb48cff].map(c => gpGlow(c));
   for (let i = 0; i < 40; i++) {
-    const a = (i * 2.39996) % (Math.PI * 2), z = -0.222 + ((i * 0.618034) % 1) * 0.196, r = 0.0187;
+    const a = (i * 2.39996) % (Math.PI * 2), z = -0.135 + ((i * 0.754878) % 1) * 0.195;
+    const face = Math.round(a / (Math.PI / 4)) * Math.PI / 4, r = 0.0212 / Math.cos(a - face);      // the tube has eight flat sides
     const s = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0014, 0.0060), sprinkles[i % sprinkles.length]);
-    s.position.set(Math.cos(a) * r, 0.012 + Math.sin(a) * r, z); s.rotation.set(0, 0, a - Math.PI / 2); s.rotateY((i * 1.7) % Math.PI);
+    s.position.set(Math.cos(a) * r, 0.012 + Math.sin(a) * r, z); s.rotation.set(0, 0, face - Math.PI / 2); s.rotateY((i * 1.7) % Math.PI);
     s.userData.sprinkle = true; g.add(s);
   }
   // Ten pieces for the entrance: 0 tube, 1 barrel, 2 lower frame, 3 magazine well, 4 magazine, 5 charging handle, 6 grip,
   // 7 trigger, 8 stock, 9 the sprinkles.
-  g.updateMatrixWorld(true);
-  const mid = new THREE.Vector3(), box = new THREE.Box3();
   for (const c of g.children) {
     if (c === g._flash) continue;
-    box.setFromObject(c).getCenter(mid).sub(g.position);
-    c.userData.eqGroup = c.userData.sprinkle ? 9 : c === g._parts?.magazine ? 4 : c === g._parts?.main ? 5
-      : mid.x < -0.018 && Math.abs(mid.y - 0.011) < 0.005 ? 5 : mid.z < -0.225 ? 1 : mid.z > 0.1 ? 8
-      : mid.y < -0.108 || c.name === 'mp40-photo-grip' ? 6 : mid.z > 0.012 && mid.y < 0 ? 8 : mid.y > -0.002 ? 0
-      : mid.z < -0.16 ? 3 : mid.y < -0.072 ? 7 : 2;
+    where(c);
+    c.userData.eqGroup = c.userData.sprinkle ? 9 : c === g._parts.magazine ? 4 : c === g._parts.main ? 5
+      : mid.z < -0.155 ? 1 : mid.z > 0.11 ? 8 : mid.y > -0.003 ? 0
+      : mid.z < -0.02 ? 3 : mid.y < -0.05 ? 6 : mid.y < -0.03 ? 7 : 2;
   }
   return g;
 }
