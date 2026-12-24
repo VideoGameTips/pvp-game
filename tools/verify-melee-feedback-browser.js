@@ -13,26 +13,31 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
     await page.waitForTimeout(100);
 
+    // Each sound as it leaves the mixing desk (sound.js). A made-up sound is made first and played a moment later, so everything is asked for once before it is weighed.
     const audio = await page.evaluate(async () => {
-      const saved = { getAudioCtx, unlockAudio }, results = [];
-      try {
-        unlockAudio = () => {};
-        for (const name of ['melee_swing', 'melee_blade', 'melee_heavy', 'melee_fist', 'melee_chain', 'melee_whirlwind', 'melee_impact']) {
-          const context = new OfflineAudioContext(1, 44100, 44100);
-          getAudioCtx = () => context;
-          playSoundEvent(name, { minGap: 0, material: 'heavy' });
-          const samples = (await context.startRendering()).getChannelData(0);
-          let energy = 0, peak = 0, secondPass = 0;
-          for (let i = 0; i < samples.length; i++) {
-            if (!Number.isFinite(samples[i])) throw Error(name + ' has invalid samples');
-            energy += samples[i] ** 2; peak = Math.max(peak, Math.abs(samples[i]));
-            if (i > 44100 * .19 && i < 44100 * .30) secondPass += samples[i] ** 2;
-          }
-          if (energy < .01 || peak > 1) throw Error(name + ' is silent or clipping');
-          if (name === 'melee_whirlwind' && secondPass < .01) throw Error('Missing second blade pass');
-          results.push({ name, rms: Math.sqrt(energy / samples.length), peak });
+      const names = ['melee_swing', 'melee_blade', 'melee_heavy', 'melee_fist', 'melee_chain', 'melee_whirlwind', 'melee_impact'], results = [], real = audioCtx;
+      const forget = () => { for (const t of [soundEventLastAt, _eventSampleState, _solo]) for (const k in t) delete t[k]; for (const k in playing) playing[k].length = 0; };
+      const render = name => {
+        const context = new OfflineAudioContext(1, 44100 * 1.4, 44100);
+        Object.defineProperty(context, 'state', { get: () => 'running' });
+        installMasterVolume(context);
+        context.suspend(.4).then(() => { forget(); audioCtx = context; try { playSoundEvent(name, { minGap: 0, material: 'heavy' }); } finally { audioCtx = real; forget(); context.resume(); } });
+        return context.startRendering();
+      };
+      for (const name of names) await render(name);
+      await Promise.all([...clips.values()].map(clip => clip.coming));
+      for (const name of names) {
+        const samples = (await render(name)).getChannelData(0).subarray(44100 * .4);
+        let energy = 0, peak = 0, secondPass = 0;
+        for (let i = 0; i < samples.length; i++) {
+          if (!Number.isFinite(samples[i])) throw Error(name + ' has invalid samples');
+          energy += samples[i] ** 2; peak = Math.max(peak, Math.abs(samples[i]));
+          if (i > 44100 * .19 && i < 44100 * .30) secondPass += samples[i] ** 2;
         }
-      } finally { getAudioCtx = saved.getAudioCtx; unlockAudio = saved.unlockAudio; }
+        if (energy < .5 || peak > .99) throw Error(name + ' is silent or clipping: ' + [energy, peak]);
+        if (name === 'melee_whirlwind' && secondPass < .5) throw Error('Missing second blade pass: ' + secondPass);
+        results.push({ name, energy, rms: Math.sqrt(energy / samples.length), peak });
+      }
       return results;
     });
     console.log('Offline Web Audio:', audio);
