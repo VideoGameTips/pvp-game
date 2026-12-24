@@ -30,9 +30,10 @@ MODE_RULES.dday = {
   },
   score: () => `Waves survived: ${ddayState.wavesSent}/3  ·  Enemies killed: ${ddayState.totalKills}`,
 };
-const ddayTroopsUp = () => gameBots.reduce((n, b) => n + (b.team === 'enemy' && !b.dead ? 1 : 0), 0);
+const ddayTroopsUp = () => gameBots.reduce((n, b) => n + (b.team === 'enemy' && !b.dead ? 1 : 0), ddayState.landing);
 function initDDay() {
-  ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0 };
+  ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0, landing: 0, guns: DDAY_WAVES.map(n => Array.from({ length: n }, () => randomPrimaryId())) };
+  makeBotGuns(ddayState.guns.flat());
   for (const bot of gameBots) if (bot.team === 'ally') { bot.state = 'turret'; bot.weaponId = 'mg42'; }
   updateMatchHUD();
 }
@@ -66,13 +67,12 @@ function startDDayPhase(phase) {
 const TROOPER_LOOKS = ['swat', 'shadow', 'recruit', 'cc_sweat', 'cc_ragebaiter', 'cc_sharpshooter'];
 function spawnDDayWave(count, waveNum) {
   if (!match || match.over) return;
-  const now = Date.now(), troop = [];
-  for (let i = 0; i < count; i++) {
+  const now = Date.now(), D = ddayState; D.landing = count;
+  for (let i = 0; i < count; i++) inMatch(i * 50, () => {              // (one after the other: the whole wave at once stopped the picture)
     const x = (i / Math.max(count - 1, 1) - 0.5) * DDAY_SPREAD + (Math.random() - 0.5) * 3, z = DDAY_SPAWN_Z - Math.random() * 4;
-    troop.push(newBot({ id: `dday_w${waveNum}_${i}_${now}`, name: `Trooper ${waveNum}-${i + 1}`, skin: TROOPER_LOOKS[(i + waveNum) % TROOPER_LOOKS.length], team: 'enemy', weaponId: randomPrimaryId(),
-      x, z, marchTo: DDAY_BUNKER_Z - 8, lastShot: now + Math.random() * 1500, tell: false }));
-  }
-  tellOfBots(troop);
+    D.landing--; tellOfBots([newBot({ id: `dday_w${waveNum}_${i}_${now}`, name: `Trooper ${waveNum}-${i + 1}`, skin: TROOPER_LOOKS[(i + waveNum) % TROOPER_LOOKS.length], team: 'enemy', weaponId: D.guns[waveNum - 1][i],
+      x, z, marchTo: DDAY_BUNKER_Z - 8, lastShot: now + Math.random() * 1500, tell: false })]);
+  });
 }
 
 function onDDayKill(targetId) {

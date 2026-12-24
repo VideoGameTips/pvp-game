@@ -434,7 +434,8 @@ function botShoots(bot, T, move) {
   const guarded = target.isPlayer && !weaponPiercesDefenses(w.id) && ['parry', 'deflect'].includes(meleeAbilityBuff?.type);
   const back = target.isPlayer && manners.behind && now - (bot._lastHitAt || 0) > 4000 && botIsBehindMe(bot) ? manners.behind : 0;
   if (!sees || seen < (bot.reactionMs || 0) + back || (target.isPlayer && !cross.settled) || guarded || bot.diceHold || bot._regularMelee || (bot.reloadUntil && now < bot.reloadUntil)) return;
-  if (target.isPlayer && !sim && !myTurnFree(bot, now, true)) return;
+  const far = dist >= ({ expert: 46, hard: 40 }[bot.difficulty] || 35);                 // (too far to shoot: nor does it take the turn of one who stands before you)
+  if (target.isPlayer && !sim && (far || !myTurnFree(bot, now, true))) return;
   if (!sim && !inLobby) { const use = botAbilityDecision(bot, w, target, dist, now, true); if (use) botUsesAbility(bot, w, target, dist, now, use); }
   const buff = bot._gunAbilityBuff?.weapon === w.id && now < bot._gunAbilityBuff.until ? bot._gunAbilityBuff : null;
   const power = bot._gunAbilityPower?.weapon === w.id ? bot._gunAbilityPower : null, volley = bot._gunAbilityVolley?.weapon === w.id ? bot._gunAbilityVolley : null;
@@ -444,7 +445,7 @@ function botShoots(bot, T, move) {
     : bot._kiting ? Math.max(w.fireRate, Math.min(520, tune.fireMin)) + Math.random() * Math.min(260, tune.fireRand)
     : w.auto ? bot.burstLeft > 0 ? Math.max(55, w.fireRate) : pause : Math.max(w.fireRate, pause)) * (buff?.rate || 1);
   const shotId = power?.id || volley?.id || w.id;
-  if (dist >= ({ expert: 46, hard: 40 }[bot.difficulty] || 35) || now - bot.lastShot <= every || !botShotClear(bot, target, shotId)) return;
+  if (far || now - bot.lastShot <= every || !botShotClear(bot, target, shotId)) return;
   const from = botWeaponOrigin(bot), to = target._shotPoint.clone();
   if (target.isPlayer) {
     const drift = botAimProfile(bot.nightmare ? 'nightmare' : bot.difficulty).drift * (0.55 + Math.min(1.25, dist / 34));
