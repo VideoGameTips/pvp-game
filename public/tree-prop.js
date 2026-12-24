@@ -105,7 +105,7 @@
         const spine = [[0, 0], [0.55, -droop * 0.7], [1, -droop * 0.75 + 0.04]].map(([u, dy]) => [u, [at[0] + dx * long * u, at[1] + long * dy, at[2] + dz * long * u]]);
         if (long > 1.4 && !light) wood.limb(spine[0][1], spine[1][1], 0.06, 0.02, 4);
         for (const roll of light ? [b % 2 ? 0.5 : -0.5] : [0.5 + r() * 0.3, -0.6 - r() * 0.3]) {          // two blades at different tilts, so it is not paper-thin from any side
-          const half = long * (light ? 0.5 : 0.33), sx = -dz * Math.cos(roll), sz = dx * Math.cos(roll), sy = Math.sin(roll);
+          const half = long * (light ? 0.56 : 0.33), sx = -dz * Math.cos(roll), sz = dx * Math.cos(roll), sy = Math.sin(roll);
           leaves.strip(spine.map(([u, p]) => { const w = half * (u === 1 ? 0.45 : 1); return [[p[0] - sx * w, p[1] - sy * w, p[2] - sz * w], [p[0] + sx * w, p[1] + sy * w, p[2] + sz * w], u]; }),
             unit(dx * 0.6, 0.8, dz * 0.6), 0.62 + t * 0.42 + r() * 0.12);
         }
