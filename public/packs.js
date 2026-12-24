@@ -16,7 +16,7 @@ const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'reloads.js', 'sheet
 const PACKS = {
   guns: IN_HAND,                                                                                                               // looks.js: right after the first screen
   skins: [...IN_HAND, 'looks-skins.js', 'looks-melee-skins.js', 'finishers.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
-    'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'finisher-packs.js'],                                    // looks.js: and these after them
+    'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'emotes.js', 'finisher-packs.js'],                                    // looks.js: and these after them
   // what one kind of match needs (MATCH_PACKS, below)
   war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
     'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js'],
@@ -47,6 +47,7 @@ const PACKS = {
   adminMaps: ['admin-maps.js'],                                                                                                // the maps somebody built on this computer (map-list.js)
   admin: ['admin-maps.js', 'admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['wrap-drawings.js', 'pixelizer.js'],                                                                                                     // painting your own skin or wrap
+  emotes: ['emotes.js'],                                                                                                       // the wheel on Q, somebody else's dance (game.js)
   aimLab: ['aim-lab.js'],
   theater: ['kill-theater.js'],                                                                                                // watching one of your kills again
   sounds: ['sound-data.js'],                                                                                                   // the recordings, where the page may not fetch sounds/*.mp3 (sound.js)
