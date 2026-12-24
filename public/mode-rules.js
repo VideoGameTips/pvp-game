@@ -72,7 +72,7 @@ function afterMyDeath(killerId, weaponId) {
 function runAfterReplay(fn) { if (KILLCAM.active) _afterKillcam.push(fn); else fn(); }
 let cameBackAt = -1e9;
 function comeBack({ place, shield = 2000, refit }) {
-  isDead = false;
+  isDead = false; _diedAt.delete(myId);
   stopKillerView(); exitSpectator(); hideDeathCard();
   const me = players[myId], hp = matchMaxHp();
   if (me) { me.hp = hp; me.dead = false; }
@@ -90,6 +90,7 @@ function comeBack({ place, shield = 2000, refit }) {
 function botUp(bot, at, hp = 300) {
   Object.assign(bot, { x: at.x, z: at.z, hp, prevHp: hp, dead: false, stuckTimer: 0, weaponId: bot.weaponId });
   if (at.y != null) bot.y = at.y;
+  _diedAt.delete(bot.id);
   if (players[bot.id]) Object.assign(players[bot.id], { hp, dead: false, weaponId: bot.weaponId });
   syncBotMesh(bot, { visible: true, resetPose: true });
   socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, hp, weaponId: bot.weaponId });

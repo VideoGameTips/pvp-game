@@ -56583,7 +56583,7 @@ function syncLobbyStats(on) {
 let _edgeWarnEl = null;
 function syncEdgeWarning() {
   let near = false;
-  if (MAP_BOT_BOUNDS[activeMapName] && gameStarted && !inLobby && !isDead) {
+  if (MAP_BOT_BOUNDS[activeMapName] && gameStarted && !inLobby && !isDead && !match?.zombie?.story) {
     const b = MAP_BOUNDS[activeMapName];
     near = Math.min(b.halfX - Math.abs(camera.position.x), b.halfZ - Math.abs(camera.position.z)) < 7;
   }
@@ -62908,11 +62908,9 @@ socket.on('playerDied', data => {
   const _alreadyDead = gameBots.find(b => b.id === data.targetId)?.dead;
   if (data.killerId===myId && !_alreadyDead) { const killWeapon = data.weapon || currentEquippedId(); myKills++; creditWeaponKill(killWeapon); saveKillReplay(data.targetId, killWeapon); const kc=document.getElementById('kill-count'); if(kc) kc.textContent=`Kills: ${myKills}`; }
   // Our own death, already played out here (a bot, a hazard — tellServerIDied, #48): the
-  // server's echo only has to count it, not run the death screens a second time.
+  // server's echo must not run the death screens a second time.
   const echoOfMine = data.targetId === myId && isDead && (match?.type === 'br' || performance.now() - _localDeathAt < 4000);
-  if (echoOfMine && match && !match.over) match.deaths++;
   if (data.targetId===myId && !echoOfMine) {
-    if (match && !match.over) match.deaths++;
     isDead=true; isADS=false; targetFOV=baseFOV(); shooting=false;
     reloading=false;
     // Clear lingering buffs so bots resume normal AI
@@ -62938,6 +62936,7 @@ socket.on('playerDied', data => {
 });
 socket.on('playerRespawned', p => {
   p = fromWire(p);
+  _diedAt.delete(p.id);   // (alive again: the next death counts, however soon)
   _radLocal.delete(p.id);
   const exposure=_radVisual.get(p.id);if(exposure)exposure.until=0;
   if (p.autoRespawn && match?.type === 'campaign' && resolveBot(p.id)?.campaignActor) return;
@@ -65486,7 +65485,7 @@ function initMatch() {
     stats: newMatchStats(),                // shots, hits, headshots, damage, kills, per weapon
   };
   window.PVP_SUSHI?.matchStart(match);
-  _barSaid = {};
+  _barSaid = {}; _diedAt.clear();
   modeRules().init?.();
 }
 
@@ -66291,18 +66290,18 @@ function polishCountdownGo(overlay, generation) {
   setTimeout(() => { if (countdownGeneration === generation) overlay.style.display = 'none'; }, 700);
 }
 
+// A death can reach us twice: played out here, then as the server's echo of it. Once is a death; twice would be two kills.
+const _diedAt = new Map();
+function diedJustNow(id) {
+  const now = performance.now(), before = _diedAt.get(id);
+  if (before !== undefined && now - before < 2500) return true;
+  _diedAt.set(id, now); return false;
+}
 function onEntityDied(targetId, killerId) {
+  if (match && !match.over && diedJustNow(targetId)) return;
   if (targetId===myId) resetFragWindup();
   ragdollDeath(targetId);
   if (!match || match.over) return;
-  if (mpMatch() || match.lives[targetId] != null) {
-    // (King of the Hill too: a death played out here is echoed back by the server, and counted twice it cost two lives)
-    // With other real players a death can reach us twice — played out here, then the
-    // server's echo of it (#48). Once is a death; twice would be two kills.
-    const now = performance.now(), seen = match._diedAt || (match._diedAt = {});
-    if (seen[targetId] && now - seen[targetId] < 2500) return;
-    seen[targetId] = now;
-  }
   pushKillfeed(targetId, killerId);
   feelNoteKill(targetId, killerId);
   if (modeRules().own) { modeRules().kill?.(targetId, killerId); return; }
@@ -66310,7 +66309,7 @@ function onEntityDied(targetId, killerId) {
     confirmKill(targetId, players[targetId]?.name || resolveBot(targetId)?.name);
     contractsOnKill(targetId);
   }
-  if (targetId === myId) contractsOnDeath();
+  if (targetId === myId) { match.deaths++; contractsOnDeath(); }
   if (killerId && killerId !== targetId) matchScore[killerId] = (matchScore[killerId] || 0) + 1;
   if (targetId) matchDeaths[targetId] = (matchDeaths[targetId] || 0) + 1;
   if (match.tiebreaker) {
