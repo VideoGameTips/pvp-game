@@ -983,6 +983,7 @@ function endMatch(winner, reason, hostMvp) {
   document.getElementById('play-again-sub').textContent = modeId
     ? modeCardLabel(modeId) + (SELF_KIT_MODES.includes(modeId) || rules.dealt || rules.holds ? '' : ' · same loadout')
     : '';
+  window.PVP_FRIENDS?.over();
   hideDeathCard();
   document.getElementById('waiting-screen').style.display = 'none';
   { const freezeMs = feelFinalFreeze(), owner = match;                         // the match's last elimination holds the picture for a beat before the results

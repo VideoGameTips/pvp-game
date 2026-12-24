@@ -12,7 +12,7 @@
   const ready = new Promise(done => { if (document.readyState !== 'loading') done(); else document.addEventListener('DOMContentLoaded', done); });
   const inTheGame = () => !document.body.classList.contains('login-open') || typeof startGame === 'function' && !!startGame.busy;
   const say = (text, color) => { $('auth-status').textContent = text; $('auth-status').style.color = color || ''; };
-  const OPENING = 'Opening the game…';
+  const OPENING = 'Opening the game…', go_ = () => window.PVP_GO || 'PLAY';      // (JOIN for somebody with a friend's link: friends-door.js)
 
   // Which of the four games this is (which-game.js).
   const GAME = window.PVP_GAME || 'arena', { name: TITLE, line: LINE } = window.PVP_GAMES[GAME];
@@ -68,12 +68,12 @@
     who = r && r.signedIn ? r.displayName : null;
     if (!who) return form(!!r && !!r.up);
     const play = () => go({ create: true });
-    if (r.account) card({ name: r.account.username, under: `Level ${r.account.level}`, yes: 'PLAY', onYes: play, no: 'Use another account', onNo: another });
+    if (r.account) card({ name: r.account.username, under: `Level ${r.account.level}`, yes: go_(), onYes: play, no: 'Use another account', onNo: another });
     else if (r.offer) {
       card({ question: 'Is this save yours?', name: r.offer.username, under: `Level ${r.offer.level} · saved in this browser`, letter: /^\w/.test(r.offer.username) ? r.offer.username[0].toUpperCase() : '★', text: 'If it is, you never need its password again.',
         yes: 'Yes, play on', onYes: () => go({ link: mine }), no: 'No, start a new one', onNo: play });
     } else {
-      card({ name: who, under: 'Signed in', yes: 'PLAY', onYes: play,
+      card({ name: who, under: 'Signed in', yes: go_(), onYes: play,
         no: 'I played here before, with a password', onNo: () => { connecting = true; another(); say('Sign in once with that nickname and password. After that you never need them again.', '#9fe0bd'); } });
     }
   }
@@ -90,7 +90,7 @@
     e.preventDefault(); const play = e.currentTarget;
     if (play.disabled) return;
     play.disabled = true; play.textContent = OPENING;
-    ready.then(() => { play.disabled = false; play.textContent = 'PLAY'; startGame(); });
+    ready.then(() => { play.disabled = false; play.textContent = go_(); startGame(); });
   };
   for (const type of ['click', 'touchstart']) $('play-btn').addEventListener(type, early, { passive: false });
 

@@ -7,6 +7,7 @@ const { Server } = require('socket.io');
 const createRadiation = require('./radiation-authority');
 const createFlames = require('./flame-authority');
 const createFieldUtilities = require('./field-utilities-server');
+const createFriendRooms = require('./friend-rooms');
 const WRAP_BOX = require('./public/wrap-box');
 const BLACKOUT = require('./public/blackout-collection');
 
@@ -3073,6 +3074,7 @@ function movePlayerToMatch(socketId, newMatchId) {
   sendMatchRoster(socketId);
   broadcastAdminMatchTime(prev);
   broadcastAdminMatchTime(newMatchId);
+  FRIENDS.moved(socketId);
 }
 
 
@@ -3101,6 +3103,21 @@ function respawnBot(bot) {
   const s = nextSpawn();
   Object.assign(bot, { x: s.x, y: s.y, z: s.z, hp: bot.maxHp || maxHpForMode(bot.matchMode), dead: false });
 }
+
+// ── Rooms for friends (friend-rooms.js) ────────────────────────────────────
+// The people of a room go straight into a match of their own: no search, no vote, and never a ranked one.
+const FRIENDS = createFriendRooms({ io, players, addressOf, triesOf, countTry,
+  isIdle: p => !p || p.matchId === 'lobby' || p.matchId === HUB_MATCH,
+  start(mode, people, extra) {
+    for (const { socketId } of people) {
+      const left = removeSocketFromLobbies(socketId);
+      if (left) broadcastLobbyState(left);
+      leaveMapPick(socketId); endDuelInvitesOf(socketId, 'gone');
+    }
+    startLobbyMatch({ id: `room-${++_lobbySeq}`, mode, createdAt: Date.now(), players: people.map(p => ({ ...p, ready: true, fillBots: false, map: null })) },
+      { duel: true, pickedMap: randomMapFor(mode), ...extra });
+  },
+});
 
 // ── Socket connections ─────────────────────────────────────────────────────
 const radiation=createRadiation({players,emit:emitToMatch,credit:creditFfaDamage,blocked:blocksFriendlyFire,hub:HUB_MATCH,
@@ -3163,6 +3180,7 @@ io.on('connection', (socket) => {
   socket.emit('init', { id: socket.id, players: sameMatchPlayers });
   // Tell others in the lobby that a new player arrived
   emitToMatch('lobby', 'playerJoined', shown(players[socket.id]));
+  FRIENDS.attach(socket);
 
   // The in-game name is the account's, proven with the credentials the client already holds — it
   // used to be any string the client sent, so one account on two devices (or anyone with a console)
@@ -4466,6 +4484,7 @@ io.on('connection', (socket) => {
     if (_leftLobby) broadcastLobbyState(_leftLobby);
     endDuelInvitesOf(socket.id, 'gone');
     forgetDuelNos(socket.id);
+    FRIENDS.gone(socket.id);
     delete players[socket.id];
     clearEmptyStructureRoom(leavingMatch);
     broadcastAdminMatchTime(leavingMatch);

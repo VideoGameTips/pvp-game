@@ -71,6 +71,11 @@
 #start-more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #overlay #start-more button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 4px; border: 1px solid #4a3f36; background: #2a231e; color: #f4eee4; font-size: 14.5px; font-weight: 700; }
 #overlay #start-more button:hover { border-color: #ff7a59; }
+#overlay #start-more [data-want="friends"] { grid-column: 1 / -1; min-height: 52px; font-size: 16.5px; }
+#start-invite { padding: 13px 15px; border-radius: 13px; background: #2f231b; color: #fff; font-size: 19px; line-height: 1.35; }      /* somebody opened a friend's link (friends-door.js) */
+#start-invite b { color: #ffc861; overflow-wrap: anywhere; }
+#start-card:has(#start-invite b) [data-want="friends"] { display: none; }
+#start-invite small { display: block; margin-top: 2px; color: #d8cabb; font-size: 14px; }
 #start-more .ico { width: 19px; height: 19px; color: #d8cabb; }
 #start-card:has(#sushi-ask:not(:empty)) #start-more { display: none; }
 

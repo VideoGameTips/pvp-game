@@ -668,6 +668,7 @@
       <button id="play-btn">PLAY</button>
       <!-- The same way in, to somewhere else (easy-start.js). -->
       <div id="start-more">
+        <button type="button" data-want="friends"><i data-ico="team"></i><span>Play with friends</span></button>
         <button type="button" data-want="modes"><i data-ico="modes"></i><span>Modes</span></button>
         <button type="button" data-want="kits"><i data-ico="gun"></i><span>Weapons</span></button>
         <button type="button" data-want="shop"><i data-ico="shop"></i><span>Shop</span></button>
@@ -680,6 +681,7 @@
     <div id="welcome-back" style="color:#88ccff;display:none;"></div>
   </div>
   <!-- Signed in on sushigamelab.com = signed in here. Before the game itself, so that this screen is right from the first moment. -->
+  <script src="friends-door.js"></script>   <!-- the way to your friends: its buttons, and a friend's link -->
   <script src="sushi-login.js" onerror="document.documentElement.classList.remove('sushi-asking')"></script>
 
   <!-- Choosing a way to play. PLAY, the kit and the bots on top, then the modes in groups: the groups and their cards come from

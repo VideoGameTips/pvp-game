@@ -1,0 +1,189 @@
+// WITH FRIENDS: a room of four letters and a link that leads into it. The host chooses what is played and starts; everybody goes into the same match, and
+// afterwards they are all still in the room. The server's side, and what its messages mean: friend-rooms.js.
+// Fetched when somebody presses the button or comes in by a link (easy-start.js).
+(() => {
+  'use strict';
+  I18N.add({
+    'WITH FRIENDS': '和朋友玩', 'ROOM': '房间', 'Whoever opens the link is in. Nobody has to sign up.': '朋友点开链接就进来了，不用注册。',
+    'SEND THE LINK': '把链接发给朋友', 'COPY THE LINK': '复制链接', 'Copied. Send it to your friends!': '复制好了，发给朋友吧！', 'Copy this link:': '复制这个链接：', 'Come and play with me!': '来和我一起玩！',
+    'Waiting for friends…': '等朋友来…', 'Play a match while you wait': '先打一局，边打边等', 'HOST': '房主', 'YOU': '你', 'in a match': '正在打', 'Send away': '请出去',
+    'WHAT DO YOU PLAY?': '玩什么？', 'ONE AGAINST ONE': '一对一', 'Just the two of you': '就你们两个打', 'ONE TEAM': '一队', 'All of you together against 5 bots': '你们一队，打 5 个机器人',
+    'TWO TEAMS': '分两队', 'Friends against friends. Bots fill up the teams': '朋友打朋友，人不够机器人补',
+    'Only for two': '两个人才能玩', 'For {n} people at most': '最多 {n} 个人',
+    'START': '开始', 'Waiting for {name} to start': '等 {name} 点开始', 'LEAVE THE ROOM': '离开房间', 'BACK TO THE ROOM': '回房间', 'The host starts the next one': '等房主开下一局',
+    '{name} is here': '{name} 来了', '{name} left': '{name} 走了', '{name} lost the connection': '{name} 断线了', '{name} was sent away': '{name} 被请出去了',
+    '{gone} left. {name} is the host now': '{gone} 走了，现在 {name} 是房主', '{gone} left. You are the host now': '{gone} 走了，现在你是房主',
+    'Waiting for your friends…': '等朋友准备好…', 'Somebody is missing. Try again': '少了一个人，再开一次',
+    'This room is gone. Open a new one': '这个房间没有了，再开一个吧', 'This room is full': '房间满了', 'The host sent you away': '房主请你离开了', 'Too many tries. Wait a few minutes': '试得太多了，过几分钟再来',
+    'Wait until a friend is here': '等朋友来了再开始', 'It is only just beginning': '马上就开始了', 'No connection. Try again': '没连上，再试一次', 'Open a new room': '再开一个房间',
+    'invites you to play': '请你一起玩', 'Your room is still there': '你的房间还在', '{n} inside': '里面有 {n} 个人',
+  });
+  const $ = id => document.getElementById(id), UI = window.PVP_UI, icon = window.PVP_ICON, T = I18N.t, PANEL = 'friends-panel';
+  const PLAYS = {      // (which there are, and for how many: PLAYS in friend-rooms.js)
+    duel: ['ONE AGAINST ONE', 'Just the two of you', 'duel', 2, 2],
+    team: ['ONE TEAM', 'All of you together against 5 bots', 'team', 2, 5],
+    sides: ['TWO TEAMS', 'Friends against friends. Bots fill up the teams', 'flag', 2, 10],
+  };
+  const WHY = { gone: 'This room is gone. Open a new one', full: 'This room is full', out: 'The host sent you away', often: 'Too many tries. Wait a few minutes',
+    few: 'Wait until a friend is here', many: 'Too many people for this one', host: 'Only the host can do that', soon: 'It is only just beginning', line: 'No connection. Try again' };
+  const NEWS = { came: '{name} is here', went: '{name} left', cut: '{name} lost the connection', out: '{name} was sent away', host: '{gone} left. {name} is the host now' };
+  let room = null, says = '';                           // what the server said last (null: in no room), and the line under it
+  const hosting = () => room?.host === myId, visible = el => !!el && getComputedStyle(el).display !== 'none', open = () => visible($(PANEL));
+  // A question to the server, and its answer: { ok, … } or { why }.
+  const ask = (name, data = {}) => new Promise(done => { const late = setTimeout(done, 7000, { why: 'line' }); socket.emit(name, data, r => { clearTimeout(late); done(r || {}); }); });
+
+  // ── The link ──
+  // The address of this page with ?room=. (On itch.io and in a file: the page on the site.)
+  function linkOf(code) {
+    const { protocol, origin, pathname, search } = location, home = SERVER.socketUrl === origin && protocol !== 'file:', game = new URLSearchParams(search).get('game');
+    return (home ? origin + pathname : `${PUBLIC_ORIGIN}/${window.PVP_GAMES[window.PVP_GAME || 'arena'].slug}/`) + '?' + (home && game ? `game=${game}&` : '') + 'room=' + code;
+  }
+  // While you are in a room its link is the address of the page, so that a page loaded again finds its way back.
+  function address(code) {
+    const q = new URLSearchParams(location.search);
+    if (code) q.set('room', code); else q.delete('room');
+    try { history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '')); } catch (e) {}
+  }
+  async function send() {
+    const url = linkOf(room.code);
+    if (isTouchUI() && navigator.share) { try { await navigator.share({ title: document.title, text: T('Come and play with me!'), url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); say('Copied. Send it to your friends!'); }
+    catch (e) { await uiDialog({ message: 'Copy this link:', input: url }); }      // (a browser that does not let a page copy)
+  }
+
+  // ── In and out ──
+  function say(words, vars) { says = words ? T(words, vars) : ''; const line = $('fr-say'); if (line) line.textContent = says; }
+  const sayWhy = why => say(WHY[why] || WHY.line);
+  async function make() {
+    const r = await ask('roomMake', { play: 'duel' });
+    if (r.why) sayWhy(r.why);
+    draw();
+  }
+  async function join(code) {
+    const r = await ask('roomJoin', { code });
+    if (r.why) { room = null; address(null); sayWhy(r.why); }
+    draw();
+  }
+  function leave() { socket.emit('roomLeave'); out(''); closeDialog(PANEL); }
+  function out(why) { room = null; address(null); says = why ? T(WHY[why]) : ''; chip(); }
+  // From the button, or from the first screen of somebody who came by a link.
+  function enter(code) {
+    say('');
+    if (room) draw(); else if (code) join(code); else make();
+  }
+  socket.on('roomState', data => {
+    const first = !room, { what, name, gone } = data.news || {};
+    room = data;
+    address(room.code);
+    if (what && !(what === 'came' && first)) {
+      const words = what === 'host' && hosting() ? '{gone} left. You are the host now' : NEWS[what];
+      say(words, { name, gone });
+      if (!open()) showAnnouncement(T(words, { name, gone }), '', '#8fe3ae', 2600);
+    }
+    if (open()) draw(); else chip();
+  });
+  socket.on('roomOver', ({ why } = {}) => { out(why); if (open()) draw(); else showAnnouncement(T(WHY[why] || WHY.gone), '', '#ffb29d', 2600); });
+  // The line was cut and is back: the server knows this page as somebody new (line-cut.js signs in again first).
+  socket.on('init', () => { if (room) setTimeout(() => join(room.code), 400); });
+
+  // ── The room ──
+  function person(p) {
+    const tags = [p.id === room.host && 'HOST', p.id === myId && 'YOU', p.busy && 'in a match'].filter(Boolean);
+    return `<li><b data-no-i18n>${escHtml(p.name)}</b>${tags.map(t => `<small>${t}</small>`).join('')}${hosting() && p.id !== myId ? `<button type="button" class="win-x" data-out="${escHtml(p.id)}" aria-label="Send away" title="Send away">${icon('close')}</button>` : ''}</li>`;
+  }
+  function wrong(id, n = room.people.length) {            // why this cannot be played now, or ''
+    const [, , , from, to] = PLAYS[id];
+    return n > to ? to === 2 ? 'Only for two' : T('For {n} people at most', { n: to }) : n < from ? 'Wait until a friend is here' : '';
+  }
+  function card(id) {
+    const [name, about, ico] = PLAYS[id], no = wrong(id), many = room.people.length > PLAYS[id][4];
+    return `<button type="button" class="mode-card" data-play="${id}" aria-pressed="${room.play === id}" ${hosting() ? '' : 'disabled'}>${icon(ico)}<b>${name}</b><span>${many ? no : about}</span></button>`;
+  }
+  function draw() {
+    if (!room) {
+      const el = UI.open(PANEL, 'WITH FRIENDS', `<p class="win-say" id="fr-say" data-no-i18n></p><footer class="win-foot"><button type="button" class="btn main" data-do="make">Open a new room</button></footer>`);
+      el.querySelector('#fr-say').textContent = says;
+      UI.on(el, 'do', make);
+      return;
+    }
+    const alone = room.people.length < 2, host = room.people.find(p => p.id === room.host)?.name || '', no = wrong(room.play), share = isTouchUI() && navigator.share;
+    const el = UI.open(PANEL, 'WITH FRIENDS', `<div class="fr">
+      <section><div class="fr-code"><small>ROOM</small><b data-no-i18n>${room.code}</b></div>
+        <button type="button" class="btn ${alone ? 'main' : ''} wide" data-do="send">${icon('link')}<span>${share ? 'SEND THE LINK' : 'COPY THE LINK'}</span></button>
+        <p class="win-note">Whoever opens the link is in. Nobody has to sign up.</p>
+        <ul class="fr-people">${room.people.map(person).join('')}${alone ? '<li class="fr-empty">Waiting for friends…</li>' : ''}</ul></section>
+      <section><h3>WHAT DO YOU PLAY?</h3><div class="fr-plays">${Object.keys(PLAYS).map(card).join('')}</div></section></div>
+      <p class="win-say" id="fr-say" data-no-i18n></p>
+      <footer class="win-foot">${alone ? `<button type="button" class="btn" data-do="wait">${icon('robot')}<span>Play a match while you wait</span></button>`
+        : hosting() ? `<button type="button" class="btn main" data-do="start" ${no ? 'disabled' : ''}>${icon('play')}<span>START</span></button>`
+        : `<p class="fr-wait" data-no-i18n>${escHtml(T('Waiting for {name} to start', { name: host }))}</p>`}
+        <button type="button" class="btn" data-do="kit">${icon('gun')}<span>WEAPONS</span></button><button type="button" class="btn" data-do="leave">${icon('leave')}<span>LEAVE THE ROOM</span></button></footer>`, { wide: true, closing: () => setTimeout(chip) });
+    el.querySelector('#fr-say').textContent = says;
+    UI.on(el, 'do', what => ({ send, start, leave, kit: () => PVP_EASY.openKits(draw), wait: () => PVP_EASY.play() })[what]());
+    UI.on(el, 'play', play => { say(''); room.play = play; draw(); socket.emit('roomPlay', { play }); });
+    UI.on(el, 'out', id => socket.emit('roomOut', { id }));
+    chip();
+  }
+  // In a room, but the window is closed: one button leads back to it. (Not in a match.)
+  function chip() {
+    let el = $('friends-chip');
+    if (!el) {
+      el = document.createElement('button'); el.id = 'friends-chip'; el.type = 'button'; el.className = 'hud-btn'; el.hidden = true;
+      document.body.append(el); bindTap(el, draw);
+    }
+    el.hidden = !room || open() || !visible($('mode-screen')) && !inLobby;
+    if (!el.hidden) el.innerHTML = `${icon('team')}<span>${T('ROOM')} <b data-no-i18n>${room.code}</b> · ${room.people.length}</span>`;
+  }
+  setInterval(() => { if (room || $('friends-chip')?.hidden === false) chip(); }, 500);
+  document.addEventListener('langchange', () => { if (open()) draw(); });
+
+  // ── The match ──
+  async function start() {
+    const r = await ask('roomStart');
+    if (r.why) { if (!open()) show(); sayWhy(r.why); }
+    return !r.why;
+  }
+  let go = null;                                        // what happens when the server says that everybody is ready
+  socket.on('roomGo', said => go?.(said));
+  // Everybody's page hears it at the same time (lobbyStart, online.js), whatever they are doing: the map first, then together.
+  function begin(data) {
+    if (!gunsReady()) { withGuns(() => begin(data)); return; }
+    say('');
+    if (match || gameStarted || inLobby) teardownMatchWorld();
+    closeOtherDialogs(); chip();
+    for (const id of ['overlay', 'mode-screen', 'loadout-screen', 'shop-screen']) { const el = $(id); if (el) el.style.display = 'none'; }
+    selectedModeConfig = { ...GAME_MODE_CONFIGS[data.mode], of: data.mode, forcedMap: data.mapId, friends: data.play };
+    applyJumpTuning(false);
+    pvpMatch = matchFrom(data);
+    selectedMap = data.mapId;
+    PVP_EASY.holdMine();
+    startOnMap(() => {
+      const cover = coverPage(T(PLAYS[data.play][0]), T('Waiting for your friends…')), late = setTimeout(() => go?.({}), 20000);
+      go = ({ off, people }) => {
+        go = null; clearTimeout(late); cover.close();
+        if (off) { pvpMatch = null; openModeMenu(); say('Somebody is missing. Try again'); return; }
+        if (people) pvpMatch.opponents = pvpMatch.opponents.filter(o => people.includes(o.socketId));
+        gameStarted = true;
+        spawnGameBots();
+        requestPointerLockSafe();
+        startLoop();
+        showFloatingSettingsButton(true);
+      };
+      socket.emit('roomReady');
+    });
+  }
+  const ofRoom = () => !!match?.cfg.friends && !!room;
+  // The end of a match of the room: the host starts the next one with the big button, everybody else goes back and waits there.
+  function over() {
+    const mine = ofRoom(), b = $('play-again-btn').querySelector('b');
+    b.textContent = mine && !hosting() ? 'BACK TO THE ROOM' : 'PLAY AGAIN';
+    if (mine) $('play-again-sub').textContent = hosting() ? PLAYS[match.cfg.friends][0] : 'The host starts the next one';
+  }
+  function again() {
+    if (!ofRoom()) return false;
+    if (hosting()) start(); else show();
+    return true;
+  }
+  function show() { if (match || gameStarted || inLobby) teardownMatchWorld(); openModeMenu(); }
+  window.PVP_FRIENDS = { enter, begin, over, again, shown: () => { if (room) draw(); }, get code() { return room?.code; } };
+})();

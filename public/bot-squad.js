@@ -288,7 +288,7 @@ function draftOf(key, saved, oneBefore) {
 // A private match on the server, so that nobody else's bots stand in it. The lobby is one room for everybody (#46).
 function enterMatchRoom() {
   const others = pvpMatch?.mode && (pvpMatch.opponents || []).map(o => o.socketId);
-  const matchId = selectedModeConfig.type === 'lobby' ? 'hub' : others ? 'pvp-' + [myId, ...others].sort().join('-') : `match-${myId}-${Date.now()}`;
+  const matchId = selectedModeConfig.type === 'lobby' ? 'hub' : others ? pvpMatch.matchId || 'pvp-' + [myId, ...others].sort().join('-') : `match-${myId}-${Date.now()}`;
   if (pvpMatch) pvpMatch.room = matchId.slice(0, 64);      // (the server keeps 64 characters of it; see opponentLeft)
   socket.emit('enterMatch', { matchId, mode: currentModeId() });
 }

@@ -137,8 +137,8 @@ function changeGearFirst() {
   showLoadoutScreen('death');
   return true;
 }
-// 5v5, 10v10 and free for all: three seconds, then in again with what you had. (Against real players: the page and its clock.)
-const backInThree = () => mpMatch() ? { pick: 2500 } : { ms: 3000, place: () => placePlayerAtTeamSpawn(), shield: 3000, change: true };
+// 5v5, 10v10 and free for all: three seconds, then in again with what you had. (Against strangers: the page and its clock.)
+const backInThree = () => mpMatch() && !match.cfg.friends ? { pick: 2500 } : { ms: 3000, place: () => placePlayerAtTeamSpawn(), shield: 3000, change: true };
 function runAfterReplay(fn) { if (KILLCAM.active) _afterKillcam.push(fn); else fn(); }
 let cameBackAt = -1e9;
 function comeBack({ place, shield = 2000, refit }) {

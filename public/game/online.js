@@ -31,22 +31,26 @@ socket.on('lobbyState', data => {
   data._searchEnd = data.searchLeft ? performance.now() + data.searchLeft : 0;   // 1v1 search (#46)
   if (stagingLobbyMode === data.mode) renderStagingLobby();
 });
+// What lobbyStart says about the match, as the game keeps it (pvpMatch).
+const matchFrom = data => ({
+  mode: data.mode,
+  team: data.team,
+  mvpRank: data.mvpRank,
+  opponents: data.opponents || [],
+  isHost: !!data.isHost,
+  allyBotsToSpawn: data.allyBots || 0,
+  enemyBotsToSpawn: data.enemyBots || 0,
+  mapId: data.mapId || null, // 🗺️ server-picked map; overrides client's random pick
+  hostId: data.hostId || (data.isHost ? myId : null),   // whose word the match is (#48)
+  matchId: data.room ? data.matchId : null,             // (friends in a room of their own: friends.js)
+});
 socket.on('lobbyStart', data => {
+  if (data.room) { withPack('friends', () => PVP_FRIENDS.begin(data)); return; }
   // Server says: time to start the match. Set up pvpMatch + spawn flow.
   hideStagingLobby();
   stagingLobbyMode = null;
   stagingLobbyState = null;
-  pvpMatch = {
-    mode: data.mode,
-    team: data.team,
-    mvpRank: data.mvpRank,
-    opponents: data.opponents || [],
-    isHost: !!data.isHost,
-    allyBotsToSpawn: data.allyBots || 0,
-    enemyBotsToSpawn: data.enemyBots || 0,
-    mapId: data.mapId || null, // 🗺️ server-picked map; overrides client's random pick
-    hostId: data.hostId || (data.isHost ? myId : null),   // whose word the match is (#48)
-  };
+  pvpMatch = matchFrom(data);
   // Force every paired client to use the same map
   if (data.mapId) selectedMap = data.mapId;
   endDuelUi();
