@@ -268,7 +268,7 @@ MODE_RULES.ffa = {
 MODE_RULES.br = {
   botBack: () => false,
   back: () => match.cfg.squad ? null : match.lives[myId] > 0
-    ? { ms: 4000, lives: match.lives[myId], shield: 3000, place() { const at = brSpawnSpot(); camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z); faceToward(0, 0); } }
+    ? { ms: 4000, lives: match.lives[myId], shield: 3000, place() { standInTheOpen(brSpawnSpot()); } }
     : { watch: 3000 },
   init() { match.lives[myId] = match.cfg.livesPerPlayer || 3; },
   start() {

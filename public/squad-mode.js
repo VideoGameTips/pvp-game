@@ -85,7 +85,7 @@ window.PVP_SQUAD = (() => {
       if (players[myId]) Object.assign(players[myId], { hp: 300, dead: false });
       updateHealthHUD(300);
       resetCombatResources();
-      camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
+      standInTheOpen(at);
       for (const screen of ['death-screen', 'waiting-screen']) document.getElementById(screen).style.display = 'none';
       grantSpawnShield(3000);
       socket.emit('readyRespawn', { x: at.x, z: at.z, mode: currentModeId() });
