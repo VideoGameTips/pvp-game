@@ -8,18 +8,7 @@
 
   // ── the fists (first person only; nothing here ever hits) ──
   function buildFistPair() {
-    const M = _vmArmMats();
-    const one = () => {
-      const g = new THREE.Group();
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.068, 0.082), M.hand);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.082, 0.62), M.f);
-      arm.position.z = 0.04 + 0.31;
-      g.add(hand, arm);
-      g.traverse(o => { o.userData.vmHand = true; o.castShadow = false; });
-      camera.add(g);
-      return g;
-    };
-    fists = [one(), one()];
+    fists = [-1, 1].map(side => { const g = _makeViewHand(side, 'fist'); addSleeve(g, zAxis); camera.add(g); return g; });
     refreshViewArms();
   }
   const elbow = new THREE.Vector3(), zAxis = new THREE.Vector3(0, 0, 1);

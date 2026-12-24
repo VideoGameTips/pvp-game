@@ -21424,7 +21424,7 @@ function buildGrenadeDefault() {
   g._anchorOverride = { mag: { x: 0, y: AXIS + 0.030, z: Z(840) }, breech: { x: 0, y: AXIS, z: Z(850) } };
   finish(Y(500), Z(30), 0.030);
   g.position.y = -0.118;                                                                        // a tall gun: it rides a little lower
-  g.userData.hands = { front: [-0.004, -0.052, -0.204] };                                      // the other hand takes the foregrip
+  g.userData.hands = { front: [-0.004, -0.052, -0.204], foregrip: true };                                      // the other hand takes the foregrip
   return g;
 }
 
@@ -22207,7 +22207,7 @@ function buildFlamethrowerDefault() {
   g._anchorOverride = { mag: { x: 0, y: Y(757), z: Z(360) } };
   g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.052, 0.050), front: new THREE.Vector3(0, 0.052, -0.300) };
   finish(Y(757), Z(1210), 0.004);
-  g.userData.hands = { front: [-0.004, -0.052, -0.150] };                                      // the other hand takes the front grip
+  g.userData.hands = { front: [-0.004, -0.052, -0.150], foregrip: true };                                      // the other hand takes the front grip
   g.userData.hoseEnd = [0, Y(757), Z(334)];                                                     // where a body's hose from the tanks joins on
   return g;
 }
@@ -31475,7 +31475,7 @@ function applyWeaponSkin(model, skin) {
   const activeEntries = [];
   for (const e of model._skinMats) {
     if(e.mesh.userData?.vmFist&&!skin?.blackout){
-      e.mat.color.copy(_vmArmM.hand.color);_wsApplyLook(null,[e.mat]);continue;
+      e.mat.color.setHex(0xffffff);_wsApplyLook(null,[e.mat]);continue;
     }
     const eligible = skin?.blackout || skin?.wrap || skin?.glassFinish || e.paintable || e.tone;
     const tint = e.tone === 'accent' ? skin?.accent : skin?.body;
@@ -34411,7 +34411,7 @@ function syncOffHand(m) {
   const a = [], b = [];
   m.traverse(o => a.push(o)); off.traverse(o => b.push(o));
   if (a.length !== b.length) return;
-  for (let i = 0; i < a.length; i++) if (a[i].isMesh && b[i].isMesh) { b[i].geometry = a[i].geometry; b[i].material = a[i].material; }
+  for (let i = 0; i < a.length; i++) if (a[i].isMesh && b[i].isMesh && !a[i].userData.vmHand) { b[i].geometry = a[i].geometry; b[i].material = a[i].material; }
 }
 
 const SKIN_IDS = SKINS.map(s => s.id);
@@ -49455,8 +49455,8 @@ function playerOnIce() {
 }
 
 // ── 🤚 View hands ────────────────────────────────────────────────────────────
-// Every gun gets two blocky fists in the same skin tone as the Fists melee, so
-// the weapon reads as being HELD rather than floating in front of the camera.
+// Every gun gets two hands (arms.js), so the weapon reads as being HELD rather
+// than floating in front of the camera.
 //
 // The anchors are derived from each model's own geometry rather than being
 // hand-placed 99 times. The trigger hand is found from the trigger-guard torus
@@ -49464,24 +49464,6 @@ function playerOnIce() {
 // support hand is placed under the forend, at the model's actual underside for
 // that slice of z. Pistols get a cupped support hand under the grip instead,
 // because nobody puts their off hand on a Glock's muzzle.
-// One line on purpose: tools/verify-weapons.js lifts this out of the file with
-// a single-line regex, and wrapping it broke the whole weapon verifier.
-const VM_SKIN_MAT = () => new THREE.MeshLambertMaterial({ color: 0xdcae86 });
-function _makeViewHand(mirror) {
-  const h = new THREE.Group();
-  // The size of a fist: 56 x 59 x 72 takes about 45% of the gun's own area on the screen; anything wider hides the magazine behind it.
-  // A plain block, like the body's own hands (#64): no knuckles, no finger grooves.
-  const skin = VM_SKIN_MAT();
-  // Plain BoxGeometry, not the shared mcBoxGeo cache: tools/verify-weapons.js
-  // evals this function on its own, and the cache is not in that sandbox.
-  const fist = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.059, 0.072), skin);
-  fist.castShadow = true;
-  h.add(fist);
-  // Tagged so the skin system leaves them alone: a gold skin gilds the gun, not the hands holding it.
-  h.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.vmHand = true; } });
-  return h;
-}
-
 // The viewmodel guns were covering 39% of the screen's width, which is small
 // for a first-person weapon. They are scaled up as a group, and the hands are
 // counter-scaled in attachViewHands so this lever moves the GUN only.
@@ -49560,10 +49542,10 @@ function attachViewHands(root) {
   root._homePos = root.position.clone();
 
   // A throwable IS the thing in the hand — a fan of knives, a cone, a pie.
-  // Bolting fists onto it would double up the hand.
+  // It has a hand of its own (holdThrowable, arms.js), and nothing to reload.
   if (root._throwable) return;
 
-  const rear = _makeViewHand(1);
+  const rear = _makeViewHand(1, 'grip');
   rear.scale.setScalar(handScale);
   // Sit the trigger hand ON the grip and a little behind it, so its front face
   // clears the magwell instead of covering it.
@@ -49587,7 +49569,8 @@ function attachViewHands(root) {
   // the grip; a long gun gets a hand on the forend, resting on whatever the
   // underside actually is at that point rather than at a guessed height.
   const pistolish = size.z < VM_SHORT;
-  const front = _makeViewHand(-1);
+  const places = root.userData.hands, cupped = pistolish || !!places?.foregrip || places?.front?.[2] > 0;     // (behind the trigger: the second hand on a pistol grip)
+  const front = _makeViewHand(-1, cupped ? 'grip' : 'under');
   front.scale.setScalar(handScale);
   if (pistolish) {
     front.position.set(-0.052, gripAt.y - 0.050, gripAt.z + 0.030);
@@ -49613,6 +49596,7 @@ function attachViewHands(root) {
   // A model that says where it is held (HAND_PLACES): the spots worked out above are guesses, and on these they landed on magazines, bipods or thin air.
   const held = root.userData.hands;
   if (held) { if (held.rear) rear.position.fromArray(held.rear); if (held.front) front.position.fromArray(held.front); }
+  if (!cupped) handUnderForend(front);
   root._hands = {
     hideFront: pistolish && !held?.both,
     rear, front,
@@ -49902,164 +49886,6 @@ function updateGunMech(model, id, tR, evs, durMs) {
   }
 }
 
-// ── 💪 View arms ──────────────────────────────────────────────────────────────────────────────────────────────────────
-// The viewmodel was two fists and nothing behind them: no wrist, no forearm, hands hanging in the air. Each hand now has
-// the arm it belongs to, running back and out of the bottom of the screen -- the trigger arm down to the right, the
-// support arm down to the left, each leaving the fist's back face so it does not cross the gun. An arm is one plain block,
-// like the fist -- no elbow, no detail -- wearing the sleeve picture that skin has for it (the same 16x16 face the body is
-// painted with), and the fist is the skin's hand colour, so a red-and-black skin shows red-and-black sleeves in your hands.
-// One set of materials is shared by every gun, so a change of skin recolours them all at once (refreshViewArms).
-const _vmArmM = { f: null, hand: null };
-function _vmArmMats() {
-  if (!_vmArmM.f) {
-    _vmArmM.f = new THREE.MeshLambertMaterial({ color: 0x23262c });
-    _vmArmM.hand = new THREE.MeshLambertMaterial({ color: 0xdcae86 });
-  }
-  return _vmArmM;
-}
-function refreshViewArms() {
-  const M = _vmArmMats();
-  let id = 'default';
-  try { id = mySkin; } catch (e) {}          // mySkin is declared much later; at load there is only the default
-  const art = PIXEL_SKINS[id] || PIXEL_SKINS.default;   // comic-cast and seeded skins have no drawn art: the operator's sleeves
-  if (!art) return;
-  const set = (m, painter, key) => { m.map = charTex(key, painter); m.color.setHex(0xffffff); m.needsUpdate = true; };
-  if (art.armF) set(M.f, art.armF, 'vmf:' + art._id);
-  M.hand.color.setHex(typeof art.hand === 'number' ? art.hand : 0xdcae86);
-}
-function addViewArms(root) {
-  const H = root && root._hands;
-  if (!H || root._throwable || root._armsDone) return;
-  root._armsDone = true;
-  const M = _vmArmMats();
-  const one = (hand, dir) => {
-    if (!hand || hand._armed) return;
-    hand._armed = true;
-    const fist = hand.children[0];
-    if (fist && fist.isMesh) fist.material = M.hand;
-    // the way the arm runs, in the weapon's own frame (-z is the muzzle), taken into the hand's: it is turned to sit on the gun
-    const d = new THREE.Vector3(dir[0], dir[1], dir[2]).normalize().applyQuaternion(hand.quaternion.clone().invert());
-    // Mirrored dual-wield hands also reflect the sleeve's local direction.
-    d.divide(hand.scale).normalize();
-    const pivot = new THREE.Group();
-    pivot.userData.vmHand = true;
-    pivot.position.set(0, 0, 0.034);        // the back face of the fist: the wrist
-    pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(root._equipmentHands ? 0.055 : 0.080, root._equipmentHands ? 0.052 : 0.076, 0.62), M.f); arm.position.z = 0.31;   // wrist to off-screen
-    arm.userData.vmHand = true; arm.castShadow = false;
-    pivot.add(arm); hand.add(pivot);
-    hand._arm = { pivot, dir: new THREE.Vector3(dir[0], dir[1], dir[2]).normalize(), rest: pivot.quaternion.clone() };
-  };
-  one(H.rear, [0.30, -0.55, 0.78]);
-  if (H.front && H.front !== H.rear) one(H.front, [-0.50, -0.40, 0.77]);
-  refreshViewArms();
-}
-// While a gun is turned about (a reload, a look at it) the hands turn with it, but the elbows stay where they are, off the screen: turned
-// along with the gun, a sleeve swung across the view and showed its cut end.
-const _elbowTurn = new THREE.Quaternion(), _elbowTo = new THREE.Vector3(), _elbowZ = new THREE.Vector3(0, 0, 1);
-function keepElbows(dt) {
-  const model = weaponModels[currentWeaponIdx], H = model?._hands, busy = !!model?._wasReloading;
-  if (!H || (!busy && !model._elbowsKept)) return;
-  const k = model._elbowsKept = busy ? 1 - (1 - (model._elbowsKept || 0)) * (1 - easeBy(20, dt)) : Math.max(0, model._elbowsKept - dt * 8);
-  for (const hand of H.front === H.rear ? [H.rear] : [H.rear, H.front]) {
-    if (!hand?._arm || !hand.visible) continue;
-    _elbowTurn.identity();
-    for (let o = hand; o && o !== camera; o = o.parent) _elbowTurn.premultiply(o.quaternion);
-    _elbowTo.copy(hand._arm.dir).applyQuaternion(_elbowTurn.invert()).divide(hand.scale).normalize();
-    hand._arm.pivot.quaternion.copy(hand._arm.rest).slerp(_elbowTurn.setFromUnitVectors(_elbowZ, _elbowTo), k);
-  }
-}
-// ── ✋ The free hand ────────────────────────────────────────────────────────
-// Something carried in one hand (a pistol, a knife, a bat, most utilities) leaves the other one off it. In your own view that
-// arm hangs low on the left and swings with your stride: forward and up, back and down; it floats up in a jump and holds out in a
-// slide. It goes away when that hand has work to do (aiming, reloading, inspecting, using something, bringing a weapon out).
-// Places are given on the screen (x, y from -1 to 1 about the middle, then metres ahead), so it stays in the picture whatever the
-// window's shape or the field of view.
-const FREE_HAND = {
-  rest: [-0.60, -0.76, 0.52], fore: [-0.40, -0.40, 0.66], back: [-0.74, -0.86, 0.45], air: [-0.62, -0.30, 0.56], slide: [-0.76, -0.52, 0.50],
-  max: [-0.28, -0.22], size: 0.047,                      // how close to the middle it may come, and how far the fist reaches from its own centre
-  elbow: [-1.10, -1.95, 0.34],
-};
-var _freeHand = null;
-function holdInOneHand(model, weaponId) {
-  const H = model && model._hands;
-  if (!H || !weaponId || H.front === H.rear || (model.userData.hands && model.userData.hands.both)) return;
-  const w = WEAPONS.find(x => x.id === weaponId);
-  if (!w || w.slot !== 'secondary' || handsNeeded(weaponId) !== 'one') return;
-  H.hideFront = true; H.front.visible = false;            // (a reload still brings the second hand in, and puts it away again)
-}
-// What you hold, if it leaves a hand free; null if it takes both.
-function freeHandItem() {
-  if (activeSlot === 'primary' || activeSlot === 'secondary') {
-    const w = currentWeapon, m = weaponModels[currentWeaponIdx];
-    if (!w || !m || handsNeeded(w.id) !== 'one') return null;
-    if (m._throwable) return m;
-    const H = m._hands;
-    return H && (H.front === H.rear || H.hideFront) ? m : null;
-  }
-  const melee = activeSlot === 'melee';
-  if (!melee && activeSlot !== 'support') return null;
-  const idx = melee ? selectedMeleeIdx : selectedSupportIdx;
-  const item = (melee ? MELEE_ITEMS : SUPPORT_ITEMS)[idx], m = (melee ? meleeModels : supportModels)[idx];
-  if (!item || !m || m._offHand || !m._hands || !m._hands.single) return null;
-  return handsNeeded(item.id) === 'one' ? m : null;
-}
-// Is the second hand of this model out on it right now (a reload, an inspect)?
-function _secondHandOut(m) { const H = m && m._hands; return !!(H && H.front !== H.rear && H.front.visible); }
-function freeHandWanted(m) {
-  if (!m || !m.visible || !gameStarted || isDead || SOCIAL_VIEW.mode || KILLCAM.active || pilotedVehicle) return false;
-  if (isADS || reloading || _equip || itemInspect || useAnim || medkitHealChannel) return false;
-  return !_secondHandOut(m);
-}
-function _freeHandMesh() {
-  if (_freeHand) return _freeHand;
-  const M = _vmArmMats(), g = new THREE.Group();
-  g.name = 'free-hand';
-  const fist = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.059, 0.072), M.hand);       // the same block hand and sleeve as on the weapons
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.080, 0.076, 0.62), M.f);
-  arm.position.z = 0.034 + 0.31;                                                         // wrist to well off the screen
-  g.add(fist, arm);
-  g.traverse(o => { o.userData.vmHand = true; o.castShadow = false; });
-  g.visible = false;
-  camera.add(g);
-  _freeHand = { g, fist, arm, present: 0, at: [0, 0, 0] };
-  refreshViewArms();
-  return _freeHand;
-}
-const _freeElbow = new THREE.Vector3(), _freeZ = new THREE.Vector3(0, 0, 1);
-function updateFreeHand(dt) {
-  keepElbows(Math.min(0.1, dt || 0));
-  const m = freeHandItem(), want = freeHandWanted(m);
-  if (!want && !_freeHand) return;
-  const F = _freeHandMesh();
-  dt = Math.max(0, Math.min(0.1, dt || 0));
-  if (m && _secondHandOut(m)) F.present = 0;                                             // never two left hands at once
-  else F.present += ((want ? 1 : 0) - F.present) * easeBy(want ? 9 : 18, dt);
-  if (!want && F.present < 0.03) { F.present = 0; F.g.visible = false; return; }
-  const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
-  const amp = Math.min(1, armSwing.move) * crouch * (1 - armSwing.air) * (1 - armSwing.slide);
-  const s = Math.sin(armSwing.phase), k = Math.abs(s) * amp, R = FREE_HAND.rest, to = s >= 0 ? FREE_HAND.fore : FREE_HAND.back;
-  const at = F.at;
-  for (let i = 0; i < 3; i++) {
-    at[i] = R[i] + (to[i] - R[i]) * k;
-    at[i] += (FREE_HAND.air[i] - at[i]) * armSwing.air;
-    at[i] += (FREE_HAND.slide[i] - at[i]) * armSwing.slide;
-  }
-  const t = performance.now() * 0.001;
-  at[1] += Math.abs(Math.cos(armSwing.phase)) * 0.08 * amp + Math.sin(t * 1.8 + 1.3) * 0.012 * (1 - amp);    // the bounce of a step; breathing when still
-  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov || 75) / 2), aspect = camera.aspect || 1.6;
-  const reach = FREE_HAND.size / at[2], edge = reach / tan;                              // how far the fist reaches: toward you, and across the picture
-  at[0] = Math.max(-(1 - reach - edge / aspect), Math.min(FREE_HAND.max[0], at[0]));     // it never swings out of the picture
-  at[1] = Math.max(-(1 - reach - edge), Math.min(FREE_HAND.max[1], at[1]));
-  const rise = 1 - (1 - F.present) * (1 - F.present);
-  const place = (v, x, y, d) => v.set(x * d * tan * aspect, y * d * tan, -d);
-  place(F.g.position, at[0], at[1] - (1 - rise) * 0.9, at[2]);                            // (coming in, it rises from below the screen)
-  const E = FREE_HAND.elbow;
-  place(_freeElbow, E[0] - s * amp * 0.10, E[1] - (1 - rise) * 0.9, E[2]);
-  F.g.quaternion.setFromUnitVectors(_freeZ, _freeElbow.sub(F.g.position).normalize());
-  F.g.visible = true;
-}
-
 function weaponNeedsAimingSight(w, model) {
   return !!w && !w.archived && !w.skinOnly && !w.adminItem && !w.modeOnly && !w.ddayOnly
     && !isScopedWeapon(w) && !model._akimbo && !model._throwable
@@ -50085,6 +49911,7 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId, stock = false) {
   fitRestDistance(m, stock);                   // before hands: attachViewHands captures _homePos
   m._hipPosition = m.position.clone();
   try { attachViewHands(m); } catch (e) { console.warn('[hands]', e); }
+  if (m._throwable) holdThrowable(m, sightWeaponId);
   holdInOneHand(m, sightWeaponId);
   if (m.userData.verticalLaunchCells && m._hands) {
     const H=m._hands;
@@ -50104,12 +49931,13 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId, stock = false) {
   return m;
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
+// foregrip: there is an upright grip there, for the whole hand to close on.
 const HAND_PLACES = {
   riftmaker: { front: [-0.004, -0.032, -0.150] },  resonator: { front: [-0.004, -0.036, -0.138] },
   vanguard: { front: [-0.004, -0.032, -0.150] },  sentinel: { front: [-0.004, -0.032, -0.168] },  enforcer: { front: [-0.004, -0.034, -0.145] },
   warden:   { front: [-0.004, -0.034, -0.178] },  longbow:  { front: [-0.004, -0.032, -0.172] },  spectre:  { front: [-0.004, -0.032, -0.120] },
   outlaw:   { front: [-0.004, -0.022, -0.155] },  breach:   { front: [-0.004, -0.036, -0.165] },
-  raptor:  { front: [-0.004, -0.044, -0.098] },     // the stubby angled foregrip
+  raptor:  { front: [-0.004, -0.044, -0.098], foregrip: true },     // the stubby angled foregrip
   bulldog: { front: [-0.004, -0.044, -0.140] },     // round the forend, well ahead of the grip
   mosquito: { front: [-0.004, -0.044, -0.104] },     // under the ribbed forend
   ak20:         { rear: [0.004, -0.092, 0.112], front: [-0.004, -0.036, -0.190] },
@@ -50123,13 +49951,13 @@ const HAND_PLACES = {
   rpd:          { front: [-0.004, -0.032, -0.168] },     // the handguard, ahead of the drum
   mp40:         { front: [-0.004, -0.034, -0.118] },     // the ribbed forend, ahead of the magazine
   p90:          { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
-  vector:       { front: [-0.004, -0.056, -0.108] },     // the angled foregrip
+  vector:       { front: [-0.004, -0.056, -0.108], foregrip: true },     // the angled foregrip
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
   burst:        { front: [-0.004, -0.016, -0.188] },
   twin_burst:   { front: [-0.034, -0.062, 0.048] },
   gunslinger:   { front: [-0.004, -0.042, -0.118] },     // under the wood forend
   gravity_cannon: { front: [-0.004, -0.058, -0.096] },
-  boombow:      { rear: [0.004, -0.004, -0.001], front: [-0.004, -0.032, -0.047] },   // one on the string (at rest), one on the grip
+  boombow:      { rear: [0.004, -0.004, -0.001], front: [-0.004, -0.032, -0.047], foregrip: true },   // one on the string (at rest), one on the grip
   p90_spec: { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
   phase_rifle: { front: [-0.004, -0.028, -0.160] },
   hellfire: { front: [-0.004, -0.030, -0.150] },
@@ -50156,11 +49984,11 @@ const HAND_PLACES = {
   gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
   amr:          { front: [-0.004, -0.036, -0.160] },
   railgun:      { front: [-0.004, -0.050, -0.238] },
-  flamethrower: { front: [-0.004, -0.052, -0.150] },     // the front grip of the wand
-  freeze_gun:   { rear: [0.004, -0.048, 0.026], front: [-0.004, -0.052, -0.084] },   // the pistol grip, and the vertical grip under the rail
-  mortar_rifle: { rear: [0.004, -0.080, 0.022], front: [-0.004, -0.066, -0.142] },   // through the loop, and on the stubby fore grip
+  flamethrower: { front: [-0.004, -0.052, -0.150], foregrip: true },     // the front grip of the wand
+  freeze_gun:   { rear: [0.004, -0.048, 0.026], front: [-0.004, -0.052, -0.084], foregrip: true },   // the pistol grip, and the vertical grip under the rail
+  mortar_rifle: { rear: [0.004, -0.080, 0.022], front: [-0.004, -0.066, -0.142], foregrip: true },   // through the loop, and on the stubby fore grip
   gravity_launcher: { front: [-0.004, -0.058, -0.096] },
-  potato_cannon: { front: [-0.004, -0.060, -0.150] },    // the foregrip
+  potato_cannon: { front: [-0.004, -0.060, -0.150], foregrip: true },    // the foregrip
   foam_cannon:  { front: [-0.004, -0.044, -0.120] },
   bazooka:      { rear: [0.004, -0.078, 0.040], front: [-0.004, -0.062, 0.100] },
   mk44:         { rear: [0.004, -0.070, 0.092], front: [-0.004, -0.038, -0.160] },
@@ -50171,7 +49999,7 @@ const HAND_PLACES = {
   duelist_pistol: { front: [-0.034, -0.062, 0.048] },
   auto_revolver: { front: [-0.034, -0.062, 0.048] },
   continuum:    { front: [-0.004, -0.032, -0.140] },
-  hkmp7:        { front: [-0.004, -0.052, -0.110] },     // the foregrip
+  hkmp7:        { front: [-0.004, -0.052, -0.110], foregrip: true },     // the foregrip
   xm7:          { front: [-0.004, -0.028, -0.200] },
   barrett:      { front: [-0.004, -0.040, -0.160] },     // the receiver, behind the bipod
   mg42:         { front: [-0.004, -0.028, -0.180] },     // the jacket
@@ -50183,14 +50011,14 @@ const HAND_PLACES = {
   mauser:       { front: [-0.030, -0.082, 0.052] },      // cupped under the grip
   hand_cannon:  { front: [-0.004, -0.040, -0.128] },     // under the barrel lug
   lever:        { front: [-0.004, -0.022, -0.148] },     // the wooden forend
-  grenade_launcher: { front: [-0.004, -0.052, -0.204] }, // the foregrip
-  rpg:          { rear: [0.004, -0.064, -0.022], front: [-0.004, -0.052, 0.066] },   // both hands on its two grips
+  grenade_launcher: { front: [-0.004, -0.052, -0.204], foregrip: true }, // the foregrip
+  rpg:          { rear: [0.004, -0.064, -0.022], front: [-0.004, -0.052, 0.066], foregrip: true },   // both hands on its two grips
 };
 
 // Melee and utility builders use their own handle coordinates, not gun trigger
 // guards. Keep those coordinates intact inside a held assembly so procedural
 // chains, orbiting parts and their animation hooks still share the same space.
-function attachEquipmentHands(model, item, support = false) {
+function attachEquipmentHands(model, item, support = false, left = false) {      // left: it is the other one of a pair
   if (!model || !item || model._equipmentHands) return;
   model._equipmentHands = true;
   const id = item.id;
@@ -50214,7 +50042,7 @@ function attachEquipmentHands(model, item, support = false) {
     const grips = {
       bat: [0,0,0.17], sabre: [0,0,0.112], frying_pan: [0,0,0.16],
       sledge: [0,0,0.23], spear: [0,0,0.19], katana: [0,0,0.16],
-      baguette: [0,-0.012,0.18], knife: [0,0,0.108],
+      baguette: [0,-0.048,0.17], knife: [0,0,0.108],
       chainsaw: [0,0,0.195], lightsabre: [0,0,0.125], riot_shield: [0.055,0,0.025],
       screwdriver: [0,0,0.128], crowbar: [0,0,0.025], fire_axe: [0,0,0.08],
       ots04: [0,0,0.110], shock_baton: [0,0,0.115], tennis_racket: [0,0,0.134], fire_poker: [0,0,0.117], meat_cleaver: [0,0,0.112], phase_blade: [0,0,0.118], vampire_blade: [0,0,0.114], karambit: [0,0,0.104], bayonet: [0,0,0.115], tomahawk: [0,0,0.083], titan_hammer: [0,0,0.23],
@@ -50223,7 +50051,7 @@ function attachEquipmentHands(model, item, support = false) {
       combat_axe: [0,0,0.07], brass_knuckles: [0,-0.01,0.025],
       hatchet: [0,0,0.08], machete: [0,0,0.11], gravity_hammer: [0,0,0.15],
       volt_whip: [0,0,0.13], garrote: [0.06,0,-0.04],
-      scythe: [0,0,0.175], chain_hammer: [0,0,0.11],
+      scythe: [0,0,0.175], chain_hammer: [0,-0.052,0.11],
     };
     if (grips[id]) grip.fromArray(grips[id]);
     if (id === 'riot_shield') {
@@ -50254,15 +50082,19 @@ function attachEquipmentHands(model, item, support = false) {
   model.add(held);
   model._heldItem = held;
   // The weapon keeps its original transform. Only the hand is fitted to it.
+  const pose = id === 'fists' || id === 'brass_knuckles' ? 'fist' : ['riot_shield', 'nunchucks', 'air_blaster', 'grapple_hook', 'heal_gun', 'confetti_cannon', 'freeze_ray'].includes(id) ? 'grip'
+    : (!support && !['baguette', 'chain_hammer'].includes(id)) || ['stim', 'vampire_syringe', 'berserker_serum', 'adrenaline'].includes(id) ? 'wrap' : 'under';
   const handAt = (at, left) => {
-    const hand = _makeViewHand(left ? -1 : 1);
+    const hand = _makeViewHand(left ? -1 : 1, pose);
+    if (pose === 'under') hand.children[0].position.y = -0.016;      // (it lies in the palm, not in the wrist)
     hand.position.copy(at);
     hand.rotation.set(0.12, 0, left ? -0.12 : 0.12);
     if (id === 'katana') hand.rotation.set(0.18, 0.90, 0.22);
+    if (id === 'riot_shield') hand.rotation.set(0.12, 0, Math.PI / 2);      // (its handle lies across)
     model.add(hand);
     return hand;
   };
-  const rear = handAt(grip, false);
+  const rear = handAt(grip, left);
   const front = second ? handAt(second, true) : rear;
   model._hands = { rear, front, rearHome: rear.position.clone(), frontHome: front.position.clone(),
     rearRot: rear.rotation.clone(), frontRot: front.rotation.clone(),
@@ -52529,7 +52361,7 @@ function finishStockModel(kind, m, i) {
   } else {
     syncOffHand(m);
     attachEquipmentHands(m, item, kind === 'support');
-    if (m._offHand) attachEquipmentHands(m._offHand, item);
+    if (m._offHand) attachEquipmentHands(m._offHand, item, false, true);
   }
   metalizeModel(m); syncOffHand(m);
   camera.add(m); if (m._offHand) camera.add(m._offHand);
