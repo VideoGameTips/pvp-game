@@ -8693,9 +8693,11 @@ function characterShapeGeo(w,h,d,radius=.025) {
   }
   return geo;
 }
+const movedOnly = (a, b, by) => { for (let i = 0; i < a.count; i += 3) for (let k = 0; k < 3; k++) if (Math.abs(a.getComponent(i, k) - b.getComponent(i, k) - by[k]) > 1e-4) return false; return true; };
 function _smoothGeometry(g, grow = 0) {
   const p = g.parameters; if (!p) return null;
-  const key = g.type + JSON.stringify(p) + '|' + grow;
+  const at = g.attributes.position, corner = i => [at.getX(i), at.getY(i), at.getZ(i)], first = corner(0), last = corner(at.count - 1);
+  const key = g.type + JSON.stringify(p) + '|' + grow + '|' + [...first, ...last].map(v => v.toFixed(5));
   if (_smoothGeoCache.has(key)) return _smoothGeoCache.get(key);
   let out = null;
   const round = (radius, has, most = 32) => Math.max(has, radius < 0.004 ? 12 : radius < 0.010 ? 20 : most);      // as many facets as can be told apart from a circle at arm's length
@@ -8725,6 +8727,12 @@ function _smoothGeometry(g, grow = 0) {
     case 'IcosahedronGeometry': case 'DodecahedronGeometry': case 'OctahedronGeometry':
       if ((p.detail || 0) < 2) out = new THREE[g.type](p.radius, 2);
       break;
+  }
+  // The new shape is made from the numbers alone. One that was moved after it was made (geometry.translate) is moved as well; one that was turned, bent or squeezed stays as it was.
+  if (out) {
+    const as = THREE[g.type].fromJSON(p).attributes.position, by = first.map((v, k) => v - as.getComponent(0, k));
+    if (as.count !== at.count || last.some((v, k) => Math.abs(v - as.getComponent(as.count - 1, k) - by[k]) > 1e-4) || !movedOnly(at, as, by)) out = null;
+    else if (by.some(v => Math.abs(v) > 1e-5)) out.translate(...by);
   }
   _smoothGeoCache.set(key, out);
   return out;

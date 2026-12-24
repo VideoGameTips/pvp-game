@@ -658,7 +658,8 @@ function thinkBot(bot, dt, now, live, sim) {
   if (bot.think) { bot.think(bot, dt, now); return; }                             // one with a mind of its own: a zombie, the squad on its way in
   if (bot.state === 'turret') { botTurret(bot, sensed, now); syncBotMesh(bot); return; }
   botGun(bot);
-  let target = bot.nightmare && window.NM ? NM.perceive(bot, sensed, now) : sensed;      // (a Nightmare bot remembers and foresees more)
+  if (bot.nightmare && window.NM) NM.watch(bot, sensed, now);
+  let target = sensed;
   if (!target && (!inLobby || simulated)) target = botQuest(bot, now); else if (target && !target.quest) bot._quest = null;
   bot._looksAt = target && !target._phantom && !target.quest ? target : null;                     // (animateCharacters: up at the roof, down the stairs)
   tickBotMeleeAbility(bot, target, dt, now, live);

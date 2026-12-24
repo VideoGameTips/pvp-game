@@ -4,7 +4,7 @@
 // What it adds, and where game.js calls it (every call is guarded: no NM, or a non-Nightmare bot, and the old behaviour runs):
 //   NM.kit()                   at spawn: a primary picked from the strongest legal guns (not always the Crossbow), the best sidearm, a Katana, a Frag.
 //   NM.chooseSlot(bot, ...)    every frame: primary or sidearm by expected damage per second at the real distance, with hysteresis (no flip-flopping).
-//   NM.perceive(bot, target)   what the bot KNOWS. In line of sight it is the real target; out of it, a remembered / predicted / searched point (never a wall-hack).
+//   NM.watch(bot, target)      with somebody in sight: where they are going, and how they play (never through a wall).
 //   NM.think(bot, ...)         unpredictable strafing, relentless pursuit, never getting stuck, never peeking the same angle twice, anti-oscillation.
 //   NM.deflect(bot, now)       predicts incoming rounds and raises the Katana guard in time, when that is physically possible.
 //   NM.fleeDecision(bot, ...)  finish a weak enemy instead of running; do not run just because it is reloading (it swaps).
@@ -15,8 +15,7 @@
   const NM = window.NM = { version: 1 };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const T = () => (typeof BOT_DIFFICULTY_TUNING !== 'undefined' && BOT_DIFFICULTY_TUNING.nightmare) || { fireMin: 330, fireRand: 170, reloadMin: 650, reloadRand: 200 };
-  const A = bot => bot._nm2 || (bot._nm2 = { mem: null, search: null, plan: null, hist: [], spots: [], flips: 0, flipAt: 0, last: { x: bot.x, z: bot.z, t: Date.now() }, style: {}, slotAt: 0, utilAt: 0, seen: {} });
-  const realOf = t => t?._real || t;
+  const A = bot => bot._nm2 || (bot._nm2 = { mem: null, plan: null, hist: [], spots: [], flips: 0, flipAt: 0, last: { x: bot.x, z: bot.z, t: Date.now() }, style: {}, slotAt: 0, utilAt: 0, seen: {} });
   const posOf = t => ({ x: t.x, z: t.z });
 
   // ── 1. weapons: what is this gun worth, here, against someone who moves? ──
@@ -86,53 +85,14 @@
     const away = ((a.x - bot.x) * vx + (a.z - bot.z) * vz) / (Math.hypot(a.x - bot.x, a.z - bot.z) || 1);
     S.style = { retreat: away > 2.2 && sp > 2.4, rush: away < -3.2, camp: path / span < 1.1 };
   }
-  NM.perceive = function (bot, real, now) {
-    if (!real || (!real.isPlayer && !real.botRef)) return real;
-    const S = A(bot), p = posOf(real), d = Math.hypot(p.x - bot.x, p.z - bot.z);
-    if (real._sight?.visible && !real._phantom) {
-      const m = S.mem;
-      if (m && now - m.t < 900 && now > m.t) { const dt = (now - m.t) / 1000; m.vx = (p.x - m.x) / dt * 0.6 + m.vx * 0.4; m.vz = (p.z - m.z) / dt * 0.6 + m.vz * 0.4; }
-      S.mem = Object.assign(S.mem || { vx: 0, vz: 0 }, { x: p.x, z: p.z, t: now }); S.search = null;
-      sample(bot, real, now); observe(bot, real, now);
-      return real;
-    }
-    if (!S.mem) return null;
-    const m = S.mem;
-    if (typeof lastShot === 'number' && now - lastShot < 350 && d < 42 && real.isPlayer && now - (S.heardAt || 0) > 700) {   // a shot within earshot: roughly where
-      S.heardAt = now; m.x = p.x + (Math.random() - 0.5) * 9; m.z = p.z + (Math.random() - 0.5) * 9; m.t = now - 400; m.vx *= 0.3; m.vz *= 0.3; S.search = null;
-    }
-    if (real.isPlayer && typeof playerVelocity !== 'undefined' && d < 24 && Math.hypot(playerVelocity.x, playerVelocity.z) > 3.2 && now - (S.stepAt || 0) > 600) {   // footsteps: a runner within earshot, roughly where
-      S.stepAt = now; m.x = p.x + (Math.random() - 0.5) * 8; m.z = p.z + (Math.random() - 0.5) * 8; m.t = now - 600; m.vx = playerVelocity.x * 0.5; m.vz = playerVelocity.z * 0.5; S.search = null;
-    }
-    const age = (now - m.t) / 1000;
-    let goal;
-    if (age < 1.6) {                                                                  // just lost them: run to where they are heading (a runner does not stop at the corner)
-      const k = Math.min(age, 1.1);
-      goal = { x: m.x + m.vx * (0.8 + k), z: m.z + m.vz * (0.8 + k) };
-    } else goal = searchGoal(bot, S, m, now);
-    return { x: goal.x, z: goal.z, y: real.y, isPlayer: real.isPlayer, botRef: real.botRef, _phantom: true, _real: real, _age: age };
+  // Every frame, with whoever it has in sight or the place it remembers (_phantom: botPerceivedTarget in game.js): it watches how they move and how they play.
+  NM.watch = function (bot, real, now) {
+    if (!real?._sight?.visible || real._phantom || (!real.isPlayer && !real.botRef)) return;
+    const S = A(bot), m = S.mem;
+    if (m && now - m.t < 900 && now > m.t) { const dt = (now - m.t) / 1000; m.vx = (real.x - m.x) / dt * 0.6 + m.vx * 0.4; m.vz = (real.z - m.z) / dt * 0.6 + m.vz * 0.4; }
+    S.mem = Object.assign(S.mem || { vx: 0, vz: 0 }, { x: real.x, z: real.z, t: now });
+    sample(bot, real, now); observe(bot, real, now);
   };
-  // a systematic search: the last place seen, then along the way they were going, then rings round it, nearest first, a short look at each, widening as it fails
-  function searchGoal(bot, S, m, now) {
-    const build = (ring, since) => {
-      const sp = Math.hypot(m.vx, m.vz), ux = sp > 0.5 ? m.vx / sp : 0, uz = sp > 0.5 ? m.vz / sp : 0, r = 6 + ring * 7, pts = ring === 1 ? [{ x: m.x, z: m.z }] : [];
-      if (sp > 0.5) for (const k of [0.8, 1.6]) pts.push({ x: m.x + ux * r * k, z: m.z + uz * r * k });
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + (ring % 2) * 0.5; pts.push({ x: m.x + Math.cos(a) * r, z: m.z + Math.sin(a) * r }); }
-      const ok = pts.filter(q => hasLineOfSight(m.x, m.z, q.x, q.z));                // only places that could actually hold them (no walls)
-      return { pts: ok.length ? ok : pts, ring, until: 0, cur: null, dwell: 0, since };
-    };
-    let s = S.search; if (!s) s = S.search = build(1, now);
-    const arrived = s.cur && Math.hypot(s.cur.x - bot.x, s.cur.z - bot.z) < 2.4;
-    if (!s.cur || now > s.until || arrived) {
-      if (arrived && !s.dwell) s.dwell = now + 650;                                  // arrived: a short look
-      if (s.dwell && now < s.dwell) return s.cur;
-      s.dwell = 0; s.cur = null;
-      if (!s.pts.length) s = S.search = build(Math.min(4, s.ring + 1), s.since);       // that ring is clear: a wider one
-      let bi = 0, bd = 1e9; for (let i = 0; i < s.pts.length; i++) { const dd = Math.hypot(s.pts[i].x - bot.x, s.pts[i].z - bot.z); if (dd < bd) { bd = dd; bi = i; } }
-      s.cur = s.pts.splice(bi, 1)[0]; s.until = now + 4500;
-    }
-    return s.cur;
-  }
 
   // ── Nightmare playstyles per weapon: the spacing it wants, and how it fights with it ──
   //   band: the range it fights at · close: it closes in on its own · shot: relocate after each shot · peek: expose / hide cycle (ms) · burst: cover between bursts · hold: suppress, less strafing
@@ -183,12 +143,12 @@
   }
 
   // ── 3. movement: relentless, unpredictable, never stuck ──
-  // moves in / out as {x, z} in metres this frame. `ctx`: { dt, now, onGround, wasHit, real, blind }.
+  // moves in / out as {x, z} in metres this frame. `ctx`: { dt, now, onGround, wasHit }.
   NM.think = function (bot, target, mv, ctx) {
-    const S = A(bot), now = ctx.now, dt = ctx.dt, real = realOf(target); if (!real) return mv;
+    const S = A(bot), now = ctx.now, dt = ctx.dt;
     let { x: mx, z: mz } = mv;
-    const rp = posOf(real), dxr = rp.x - bot.x, dzr = rp.z - bot.z, dist = Math.hypot(dxr, dzr) || 1, ux = dxr / dist, uz = dzr / dist;
-    const hasLOS = !target._phantom && !!target._sight?.visible;
+    const dxr = target.x - bot.x, dzr = target.z - bot.z, dist = Math.hypot(dxr, dzr) || 1, ux = dxr / dist, uz = dzr / dist;
+    const hasLOS = !!target._sight?.visible;
     // never stuck: under half a metre in 1.3 s while it wants to move
     if (now - S.last.t > 1300) {
       const moved = Math.hypot(bot.x - S.last.x, bot.z - S.last.z);
@@ -200,15 +160,6 @@
       S.last = { x: bot.x, z: bot.z, t: now };
     }
     if (S.unstick && now < S.unstick.until) return { x: S.unstick.x * 9 * dt, z: S.unstick.z * 9 * dt };
-    // blind: search the way a good player does, round corners by the route and sprint
-    if (target._phantom) {
-      const wp = typeof botNavPoint === 'function' ? botNavPoint(bot, target) : null;
-      const tx = (wp ? wp.x : target.x) - bot.x, tz = (wp ? wp.z : target.z) - bot.z, tl = Math.hypot(tx, tz);
-      if (tl < 0.6) { S.last = { x: bot.x, z: bot.z, t: now }; return { x: 0, z: 0 }; }      // looking (standing still on purpose is not being stuck)
-      const sp = 9.5 * dt * (now < (bot._slideUntil || 0) ? 1.0 : 1);
-      if (ctx.onGround && tl > 14 && now >= (bot._slideUntil || 0) && now >= (bot._nextSlideAt || 0)) { bot._slideUntil = now + 850; bot._nextSlideAt = now + 1500; }
-      return { x: tx / tl * sp, z: tz / tl * sp };
-    }
     if (bot.state === 'cover' || bot.state === 'melee_charge') return mv;           // those states move for their own reasons
     // sighted. Three things on top of the stock movement: (a) a strafe that is not a pattern, (b) a hard pursuit of anyone who keeps running, (c) a new angle when the old one stopped working
     const st = S.style, spd = Math.max(Math.hypot(mx, mz), 8 * dt);
@@ -234,23 +185,23 @@
     }
     if (S.shotSeen !== bot.lastShot) {
       S.shotSeen = bot.lastShot;
-      if (P.shot && hasLOS) planRelocate(bot, S, real, rp, now);
+      if (P.shot && hasLOS) planRelocate(bot, S, target, now);
       if (P.retreatAfterShot && dist < 11) S.retreatUntil = now + 1100;
     }
     if (S.retreatUntil && now < S.retreatUntil) f = -spd * 1.1;
     if (P.jumpy && S.jumpAt2 !== bot.lastShot && now - (bot.lastShot || 0) < 250 && ctx.onGround && dist > 4) { S.jumpAt2 = bot.lastShot; bot.yVel = 12.5; bot.y = bot.y || 0; bot._airJumpUsed = false; }   // a shot, then up (the second jump is the bot's usual double jump)
     if (P.peek && hasLOS) {
       if (!S.peek || now > S.peek.until) S.peek = { hide: !(S.peek && S.peek.hide), until: now + (S.peek && !S.peek.hide ? P.peek[1] : P.peek[0]) * (0.8 + Math.random() * 0.4) };
-      if (S.peek.hide) { const cp = coverPoint(bot, S, real, now); if (cp) { const cx = cp.x - bot.x, cz = cp.z - bot.z, cl = Math.hypot(cx, cz); if (cl > 1.2) return { x: cx / cl * 9 * dt, z: cz / cl * 9 * dt }; } f = Math.min(f, -spd * 0.5); }
+      if (S.peek.hide) { const cp = coverPoint(bot, S, target, now); if (cp) { const cx = cp.x - bot.x, cz = cp.z - bot.z, cl = Math.hypot(cx, cz); if (cl > 1.2) return { x: cx / cl * 9 * dt, z: cz / cl * 9 * dt }; } f = Math.min(f, -spd * 0.5); }
     } else if (P.burst && hasLOS && (bot.burstLeft || 0) <= 0 && now - (bot.lastShot || 0) > 280 && now - (bot.lastShot || 0) < 900) {
-      const cp = coverPoint(bot, S, real, now); if (cp) { const cx = cp.x - bot.x, cz = cp.z - bot.z, cl = Math.hypot(cx, cz); if (cl > 1.2 && cl < 9) return { x: cx / cl * 8 * dt, z: cz / cl * 8 * dt }; }
+      const cp = coverPoint(bot, S, target, now); if (cp) { const cx = cp.x - bot.x, cz = cp.z - bot.z, cl = Math.hypot(cx, cz); if (cl > 1.2 && cl < 9) return { x: cx / cl * 8 * dt, z: cz / cl * 8 * dt }; }
     }
     if (P.hold) l *= 0.45;                                                           // a suppressor does not dance
     if (P.press) l *= 1.25;                                                          // a pressure gun strafes harder
-    if (S.healUntil && now < S.healUntil) { const cp = coverPoint(bot, S, real, now); if (cp) { const cx = cp.x - bot.x, cz = cp.z - bot.z, cl = Math.hypot(cx, cz) || 1; return { x: cl > 1.2 ? cx / cl * 8 * dt : 0, z: cl > 1.2 ? cz / cl * 8 * dt : 0 }; } f = -spd * 0.9; }
+    if (S.healUntil && now < S.healUntil) { const cp = coverPoint(bot, S, target, now); if (cp) { const cx = cp.x - bot.x, cz = cp.z - bot.z, cl = Math.hypot(cx, cz) || 1; return { x: cl > 1.2 ? cx / cl * 8 * dt : 0, z: cl > 1.2 ? cz / cl * 8 * dt : 0 }; } f = -spd * 0.9; }
     // a fresh angle: the engagement spot repeats, or the position barely changes over several seconds -> relocate
     const spot = (bot.state === 'chase' || bot.state === 'flank') && hasLOS;
-    if (spot && !S.inFight) { S.inFight = true; const here = { x: bot.x, z: bot.z }; if (S.spots.some(p => Math.hypot(p.x - here.x, p.z - here.z) < 3.6)) S.spotsHit = (S.spotsHit || 0) + 1, planRelocate(bot, S, real, rp, now); S.spots.push(here); if (S.spots.length > 3) S.spots.shift(); }
+    if (spot && !S.inFight) { S.inFight = true; const here = { x: bot.x, z: bot.z }; if (S.spots.some(p => Math.hypot(p.x - here.x, p.z - here.z) < 3.6)) S.spotsHit = (S.spotsHit || 0) + 1, planRelocate(bot, S, target, now); S.spots.push(here); if (S.spots.length > 3) S.spots.shift(); }
     else if (!hasLOS) S.inFight = false;
     if (S.reloc && now < S.reloc.until && Math.hypot(S.reloc.x - bot.x, S.reloc.z - bot.z) > 1.8) {
       const rx = S.reloc.x - bot.x, rz = S.reloc.z - bot.z, rl = Math.hypot(rx, rz);
@@ -260,12 +211,12 @@
     if (S.stateWas !== bot.state) { S.stateWas = bot.state; if (now - S.flipAt > 2000) { S.flips = 0; S.flipAt = now; } S.flips++; if (S.flips > 4) { bot.state = 'chase'; bot.tacTimer = 1.4; S.flips = 0; S.flipAt = now; } }
     return { x: ux * f + (-uz) * l, z: uz * f + ux * l };
   };
-  function planRelocate(bot, S, real, rp, now) {
-    const base = Math.atan2(bot.z - rp.z, bot.x - rp.x), dist = clamp(Math.hypot(bot.x - rp.x, bot.z - rp.z), 9, profileFor(bot).band[1]);
+  function planRelocate(bot, S, foe, now) {
+    const base = Math.atan2(bot.z - foe.z, bot.x - foe.x), dist = clamp(Math.hypot(bot.x - foe.x, bot.z - foe.z), 9, profileFor(bot).band[1]);
     const dir = Math.random() < 0.5 ? 1 : -1;
     for (const off of [1.0, 1.5, 0.7, 2.0, 1.2]) {
-      const a = base + dir * off, c = { x: rp.x + Math.cos(a) * dist, z: rp.z + Math.sin(a) * dist };
-      if (hasLineOfSight(bot.x, bot.z, c.x, c.z) && hasLineOfSight(c.x, c.z, rp.x, rp.z)) { S.reloc = { x: c.x, z: c.z, until: now + 2600 }; return; }
+      const a = base + dir * off, c = { x: foe.x + Math.cos(a) * dist, z: foe.z + Math.sin(a) * dist };
+      if (hasLineOfSight(bot.x, bot.z, c.x, c.z) && hasLineOfSight(c.x, c.z, foe.x, foe.z)) { S.reloc = { x: c.x, z: c.z, until: now + 2600 }; return; }
     }
   }
 
@@ -338,7 +289,7 @@
   const mines = [], MINE = [new THREE.CylinderGeometry(0.55, 0.55, 0.08, 14), new THREE.MeshBasicMaterial({ color: 0xff3a2a })];
   NM.clear = () => { for (const m of mines) scene.remove(m.mesh); mines.length = 0; };
   NM.utility = function (bot, target, now, ctx) {
-    const S = A(bot), real = realOf(target), blind = !!(target && target._phantom), onGround = ctx ? ctx.onGround : true;
+    const S = A(bot), blind = !!target?._phantom, onGround = ctx ? ctx.onGround : true;
     // mines already laid by this bot: they go off when an enemy walks onto them (and fade after 40 s)
     for (let i = mines.length - 1; i >= 0; i--) {
       const m = mines[i]; if (m.owner !== bot.id) continue;
@@ -350,12 +301,12 @@
     }
     if (!bot.utilityId || isDead || bot.dead) return;
     const util = SUPPORT_ITEMS.find(u => u.id === bot.utilityId); if (!util || uses(bot, util) <= 0 || now < (S.utilAt || 0)) return;
-    const maxHp = bot.maxHp || 300, rp = real ? posOf(real) : null, dist = rp ? Math.hypot(bot.x - rp.x, bot.z - rp.z) : 999;
+    const maxHp = bot.maxHp || 300, rp = target, dist = rp ? Math.hypot(bot.x - rp.x, bot.z - rp.z) : 999;
     const hasLOS = !!rp && !blind && !!target._sight?.visible;
     const use = (cd) => { S.uses[util.id]--; S.utilAt = now + cd; bot.utilityUsesLeft = Math.max(0, S.uses[util.id]); };
     // 💣 explosives
     if (EXPLOSIVE.has(util.id)) {
-      const g = bot._hgGoal, ty = rp && real && real.isPlayer ? camera.position.y - 1.65 : ((real && real.y) || 0);
+      const g = bot._hgGoal, ty = target?.isPlayer ? camera.position.y - 1.65 : target?.y || 0;
       const wantHeight = (g && g.y > (bot.y || 0) + 1.5 && Math.hypot(g.x - bot.x, g.z - bot.z) < 20) || (rp && ty > (bot.y || 0) + 2 && dist < 32);
       const wantClose = rp && dist > 24 && (S.style.retreat || (S.mem && now - S.mem.t < 3000)) && bot.hp > maxHp * 0.45;
       if (onGround && (wantHeight || wantClose) && bot.hp > maxHp * 0.3) {           // the grenade jump: throw it at the feet, ride the blast
@@ -386,7 +337,7 @@
     if (util.id === 'blink_pearl') {
       const reach = util.blink || 10; let dir = null;
       if (hasLOS && ctx && ctx.wasHit && bot.hp < maxHp * 0.45) dir = Math.atan2(bot.z - rp.z, bot.x - rp.x) + (Math.random() - 0.5) * 1.2;          // away
-      else if (blind && S.search && S.search.cur && now - (S.mem ? S.mem.t : now) > 3000 && Math.hypot(S.search.cur.x - bot.x, S.search.cur.z - bot.z) > reach + 4) dir = Math.atan2(S.search.cur.z - bot.z, S.search.cur.x - bot.x);   // closer
+      else if (blind && now - (S.mem ? S.mem.t : now) > 3000 && Math.hypot(target.x - bot.x, target.z - bot.z) > reach + 4) dir = Math.atan2(target.z - bot.z, target.x - bot.x);   // closer
       else if (hasLOS && S.reloc && now < S.reloc.until && Math.hypot(S.reloc.x - bot.x, S.reloc.z - bot.z) > reach) dir = Math.atan2(S.reloc.z - bot.z, S.reloc.x - bot.x);       // a flank
       if (dir == null) return;
       const nx = bot.x + Math.cos(dir) * reach, nz = bot.z + Math.sin(dir) * reach;

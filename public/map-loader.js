@@ -254,9 +254,17 @@ async function fetchedBehindCover(pack, name) {
   if (_onItsWay.has(pack)) return false;
   _onItsWay.add(pack);
   let cover = null; const slow = setTimeout(() => { cover = coverPage(name, 'Loading…'); }, 150);
-  try { await needPack(pack, at => cover?.fill(at)); return true; }
-  catch (e) { console.warn('[mode]', pack, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); return false; }
-  finally { clearTimeout(slow); cover?.close(); _onItsWay.delete(pack); }
+  const again = () => new Promise(say => {                                  // it did not come: once more (by itself when the line is back), or leave it
+    clearTimeout(slow); cover ||= coverPage(name, 'Loading…');
+    const answer = cover.ask('It did not come. Check the connection.', [['TRY AGAIN', () => say(true)], ['BACK', () => say(false)]]);
+    window.addEventListener('online', () => answer(() => say(true)), { once: true });
+  });
+  try {
+    for (;;) {
+      try { await needPack(pack, at => cover?.fill(at)); return true; }
+      catch (e) { console.warn('[mode]', pack, e.message); if (!await again()) return false; }
+    }
+  } finally { clearTimeout(slow); cover?.close(); _onItsWay.delete(pack); }
 }
 
 // ── taking a map down ──
