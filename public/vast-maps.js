@@ -320,10 +320,11 @@
   const inTheSun = (x, z) => Math.hypot(x, z) < 280;
   function plant() {
     const P = window.PVP_TREE, M = P.materials(), KINDS = ['pine', 'spruce', 'oak'], standIns = [[[0, 1], 'pine', M.farPine], [[2], 'oak', M.farOak]];
-    const trees = light => KINDS.map(kind => { const model = P.make(kind, 1, light); return [[model.wood, M.bark], [model.leaves, M[model.leaf]]]; });
+    // (a paint that is used with shadows and without, or for a crowd and for a single thing, is set up anew for each of them in every picture: so each has its own)
+    const trees = light => KINDS.map(kind => { const model = P.make(kind, 1, light), own = m => light ? light[m] ||= M[m].clone() : M[m]; return [[model.wood, own('bark')], [model.leaves, own(model.leaf)]]; });
     const placeTree = (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; };
     field(TREES, { near: 240, cap: 420, place: placeTree,
-      tiers: [{ reach: () => 48, kinds: trees(false), receive: true }, { reach: () => 240, kinds: trees(true) }],
+      tiers: [{ reach: () => 48, kinds: trees(null), receive: true }, { reach: () => 240, kinds: trees({}) }],
       far: standIns.map(([kinds, kind, mat]) => [kinds, P.far(kind), mat]) });
     // the shadow of a tree is that of its stand-in: a blot on the grass either way, for a hundredth of the work
     for (const [kinds, kind, mat] of standIns) {
@@ -342,7 +343,7 @@
     });
     for (let i = 0; i < few * 2; i++) {                                                                    // (a little smaller than the stone, so that it does not darken the stone)
       const spots = ROCKS.filter(t => t[4] === i && t[3][0] > 0.3 && inTheSun(t[0], t[2])).map(t => placeRock(new THREE.Object3D(), t).clone());
-      if (spots.length) onlyShadow(crowd(R.make(R.KINDS[i % few], i % few + 1, i < few ? 1 : 0).scale(0.94, 0.94, 0.94), stone, spots));
+      if (spots.length) onlyShadow(crowd(R.make(R.KINDS[i % few], i % few + 1, i < few ? 1 : 0).scale(0.94, 0.94, 0.94), new THREE.MeshLambertMaterial(), spots));
     }
   }
   // Where rocks lie in real country: they break off a cliff, roll, and stop at the foot of it. So: piles there, the odd half-sunk
@@ -403,7 +404,7 @@
     return new THREE.Mesh(PVP_DRAW.join(list.map(o => ({ geometry: o.geometry, matrix: home ? home.clone().multiply(o.matrixWorld) : o.matrixWorld, tint: o.material.color })), { uv: !!m.map, color: plain }), plain ? plainPaint(m.side) : m);
   };
   function* bake() {
-    const squares = new Map(), gone = new Set(), kids = [...group().children], sack = window.PVP_BUNKER.sack, sackcloth = window.PVP_BUNKER.materials().bag;
+    const squares = new Map(), gone = new Set(), kids = [...group().children], sack = window.PVP_BUNKER.sack, sackcloth = window.PVP_BUNKER.materials().bag.clone();
     for (const o of kids) {
       if (o.isGroup && o.children.length) { joinCabin(o); continue; }
       const m = o.material, lod = o.userData.lod;
@@ -432,7 +433,7 @@
       for (const o of list) gone.add(o);                               // (not just hidden: twenty thousand hidden meshes were still walked every frame)
       yield .8 + .1 * gone.size / kids.length;
     }
-    const shade = new THREE.Mesh(PVP_DRAW.join(blockers.map(o => ({ geometry: o.geometry, matrix: o.matrixWorld }))), plainPaint(THREE.FrontSide));
+    const shade = new THREE.Mesh(PVP_DRAW.join(blockers.map(o => ({ geometry: o.geometry, matrix: o.matrixWorld }))), new THREE.MeshLambertMaterial());
     shade.name = 'shadows of what stands still'; shade.userData.themeDecor = true; awayFromSun(shade.geometry); onlyShadow(shade); group().add(shade);
     const g = group(); g.children = g.children.filter(o => { if (!gone.has(o) && !(o.isMesh && !o.visible && !o.children.length && !o.userData.mover)) return true; o.parent = null; return false; });
   }

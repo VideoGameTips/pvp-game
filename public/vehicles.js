@@ -423,6 +423,24 @@ function buildPandaCar() {
   return { group: root, refs };
 }
 function buildMesh(kind) {
+  const at = stock.findIndex(made => made.kind === kind);
+  return at < 0 ? makeMesh(kind) : stock.splice(at, 1)[0];
+}
+// The models a map wants are made while the map itself is, behind its bar: sixty in one go, on the way in, stopped the page for two seconds.
+const stock = [];
+function* stockUp(id) {
+  const custom = MAP_GROUPS[id]?.userData.vehiclePads, twice = list => [...list, ...list].map(pad => pad[0]);
+  if (stock.length || mapFleets.has(id) || (built && MAP === id) || !(custom || id === 'vastlands')) return;
+  const kinds = (custom ? custom(KINDS).map(pad => pad[0]) : [...twice(PADS), ...twice(AIR_PADS), ...(window.PVP_BASES?.pads() || []).map(pad => pad[0])]).filter(kind => KINDS[kind]);
+  for (const [i, kind] of kinds.entries()) {
+    const { g, refs } = makeMesh(kind), scheme = custom ? i % CAMOS.length : schemeOf(kind, i), coat = KINDS[kind].camo || CAMOS[scheme];
+    if (coat) camoUp(g, coat);
+    stock.push({ kind, g, refs }); yield (i + .5) / kinds.length;
+    lowPoly({ kind, scheme, g }); yield (i + 1) / kinds.length;
+  }
+}
+const schemeOf = (kind, i) => KINDS[kind].camo ? 0 : (i * 5 + (i >> 3) + 1) % CAMOS.length;   // no two alike: picked by their number, so that everybody sees the same one
+function makeMesh(kind) {
   let made;
   const custom = KINDS[kind].build;
   if (custom) made = custom();
@@ -747,8 +765,7 @@ function build() {
     const v = { i: fleet.length, kind, type: 'veh', vv: true, mapName: MAP, g, refs, home: { x: spot.x, z: spot.z, yaw, y }, pilotedBy: null, sentAt: 0, seen: 0 };
     scene.add(g); fleet.push(v); home(v);
   }
-  // no two alike: most get a coat of camouflage, picked by their number so that everybody sees the same one
-  for (const v of fleet) { const own = KINDS[v.kind].camo; v.scheme = own ? 0 : (v.i * 5 + (v.i >> 3) + 1) % CAMOS.length; const wrap = own || CAMOS[v.scheme]; if (wrap) camoUp(v.g, wrap); }
+  for (const v of fleet) { v.scheme = schemeOf(v.kind, v.i); const wrap = KINDS[v.kind].camo || CAMOS[v.scheme]; if (wrap) camoUp(v.g, wrap); }
   // a dirt bike beside every third outpost vehicle; on the high ground it is a snowmobile instead
   fleet.filter(f => f.home.y === undefined && (f.kind === 'jeep' || f.kind === 'tank') && Math.abs(f.home.z) > 280).forEach((f, n) => {
     if (n % 2) return;
@@ -2145,7 +2162,7 @@ for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e =>
 
 const API = { T, near, blocked, floorAt, treeAt, slopeAt, bound, crash, explode, velocityOf, say: showAnnouncement };
 window.PVP_VEHICLES = {
-  addAircraft, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
+  addAircraft, stockUp, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
   near: () => !!nearest(),
   fire: () => { trig[0] = true; },
   viewCamera: () => (third || mine?.tumble ? viewCam : camera),

@@ -97,7 +97,14 @@ function buildSomeOfMap(id, ms) {
 }
 function buildMapSlowly(id, onProgress) {
   return new Promise(done => {
-    const turn = () => { const at = buildSomeOfMap(id, 24); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
+    const land = HILL_MAPS.has(id) ? .6 : 1; let cars = null;           // (the rest of the bar is for what is parked there)
+    const park = () => {
+      cars ||= window.PVP_VEHICLES?.stockUp(id) || [].values();
+      const end = performance.now() + 24; let next;
+      do { next = cars.next(); if (next.done) return 1; } while (performance.now() < end);
+      return land + (1 - land) * next.value;
+    };
+    const turn = () => { let at = buildSomeOfMap(id, 24) * land; if (at >= land && land < 1) at = park(); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
     turn();
   });
 }
@@ -124,12 +131,21 @@ function coverPage(name, line, picture) {
   document.body.append(cover);
   return { fill: at => { cover.querySelector('u').style.width = Math.round(at * 100) + '%'; }, close: () => cover.remove() };
 }
+// The first pictures of a map take longest, everything in them is new to the graphics card: the cover stays until three came quickly.
+function closeWhenSmooth(cover) {
+  const end = performance.now() + 2500; let last = 0, quick = 0;
+  const look = () => {
+    const now = performance.now(); quick = now - last < 70 ? quick + 1 : 0; last = now;
+    if (quick >= 3 || now > end) cover.close(); else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
 // Runs go() when the map is there. A map that takes a blink is built on the spot; for a longer one the player sees its picture and a bar.
 function withMap(id, go) {
-  if (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1) { go(); return; }
+  if (!HILL_MAPS.has(id) && (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1)) { go(); return; }   // (on a hill map a hundred fighters come in as well, and that is never a blink)
   const cover = coverPage(mapCardLabel(id), 'Building the map…', MAP_FEELS[id] || HILL_MAPS.has(id) ? MAP_PREVIEW_DIR + id + '.jpg' : '');   // (those of the vote and of King of the Hill have one)
   requestAnimationFrame(() => setTimeout(() => {                                    // (after the screen has been drawn once)
-    buildMapSlowly(id, cover.fill).then(() => { try { go(); } finally { cover.close(); } });
+    buildMapSlowly(id, cover.fill).then(() => { try { go(); } finally { closeWhenSmooth(cover); } });
   }, 0));
 }
 
