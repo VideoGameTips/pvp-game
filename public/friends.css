@@ -12,6 +12,10 @@
 .fr-people small { flex: none; padding: 2px 9px; border-radius: 99px; background: var(--w-line); font-size: 13px; font-weight: 700; }
 .fr-people .win-x { margin: 0 0 0 auto; }
 .fr-people .fr-empty { border: 1px dashed var(--w-line); background: none; color: var(--w-dim); animation: fr-wait 1.6s ease-in-out infinite alternate; }
+.fr-in { display: flex; gap: 8px; margin-top: 12px; }
+.fr-in input { flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 13px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-page); color: var(--w-text); font: 700 16px/1 var(--w-face); text-transform: uppercase; }
+.fr-in input::placeholder { color: var(--w-dim); font-weight: 500; text-transform: none; }
+.fr-in input:focus { border-color: var(--w-accent); outline: 0; }
 @keyframes fr-wait { from { opacity: .45; } }
 .fr-plays { display: grid; gap: 8px; }
 .fr-plays .mode-card { min-height: 66px; padding: 9px 14px; background: var(--w-raise); }

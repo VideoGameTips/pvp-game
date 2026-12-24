@@ -6,7 +6,7 @@
   I18N.add({
     'WITH FRIENDS': '和朋友玩', 'ROOM': '房间', 'Whoever opens the link is in. Nobody has to sign up.': '朋友点开链接就进来了，不用注册。',
     'SEND THE LINK': '把链接发给朋友', 'COPY THE LINK': '复制链接', 'Copied. Send it to your friends!': '复制好了，发给朋友吧！', 'Copy this link:': '复制这个链接：', 'Come and play with me!': '来和我一起玩！',
-    'Waiting for friends…': '等朋友来…', 'Play a match while you wait': '先打一局，边打边等', 'HOST': '房主', 'YOU': '你', 'in a match': '正在打', 'Send away': '请出去',
+    "A friend's letters": '朋友的房号', 'GO IN': '进去', 'There is no such room. Look at the letters again': '没有这个房间，再看看字母对不对', 'Waiting for friends…': '等朋友来…', 'Play a match while you wait': '边打边等', 'PLAY ON': '接着打', 'HOST': '房主', 'YOU': '你', 'in a match': '正在打', 'Send away': '请出去',
     'WHAT DO YOU PLAY?': '玩什么？', 'ONE AGAINST ONE': '一对一', 'Just the two of you': '就你们两个打', 'ONE TEAM': '一队', 'All of you together against 5 bots': '你们一队，打 5 个机器人',
     'All of you against waves of zombies': '一起挡住一波一波的丧尸', 'EVERYONE FOR THEMSELVES': '混战', 'The most kills wins': '各打各的，打倒最多的赢', 'You': '你', 'PLACE {n}': '第 {n} 名', 'TIME UP · {name} had the most kills': '时间到 · {name} 打倒的最多',
     'TWO TEAMS': '分两队', 'Friends against friends. Bots fill up the teams': '朋友打朋友，人不够机器人补',
@@ -35,6 +35,7 @@
     few: 'Wait until a friend is here', many: 'Too many people for this one', host: 'Only the host can do that', soon: 'It is only just beginning', line: 'No connection. Try again' };
   const NEWS = { came: '{name} is here', went: '{name} left', cut: '{name} lost the connection', out: '{name} was sent away', host: '{gone} left. {name} is the host now' };
   let room = null, says = '', saidAt = -1e9;            // what the server said last (null: in no room), and the line under it
+  let title = null; document.addEventListener('visibilitychange', () => { if (!document.hidden && title !== null) { document.title = title; title = null; } });
   const hosting = () => room?.host === myId, visible = el => !!el && getComputedStyle(el).display !== 'none', open = () => visible($(PANEL));
   // A question to the server, and its answer: { ok, … } or { why }.
   const ask = (name, data = {}) => new Promise(done => { const late = setTimeout(done, 7000, { why: 'line' }); socket.emit(name, data, r => { clearTimeout(late); done(r || {}); }); });
@@ -71,6 +72,11 @@
     if (r.why) { room = null; address(null); sayWhy(r.why); }
     draw();
   }
+  async function joinTyped(code) {                      // (somebody read them out to you; you stay in your own room when they are wrong)
+    if (code.length !== 4 || code.toUpperCase() === room?.code) return;
+    const r = await ask('roomJoin', { code });
+    if (r.why === 'gone') say('There is no such room. Look at the letters again'); else if (r.why) sayWhy(r.why); else say('');
+  }
   function leave() { socket.emit('roomLeave'); out(''); closeDialog(PANEL); }
   function out(why) { room = null; address(null); says = why ? T(WHY[why]) : ''; chip(); }
   // From the button, or from the first screen of somebody who came by a link.
@@ -85,10 +91,20 @@
     if (what && !(what === 'came' && first)) {
       const words = what === 'host' && hosting() ? '{gone} left. You are the host now' : NEWS[what];
       say(words, { name, gone });
-      if (!open()) showAnnouncement(T(words, { name, gone }), '', '#8fe3ae', 2600);
+      if (what === 'came' && hosting() && inLiveMatch() && !match.cfg.friends) friendWaits(name); else if (!open()) showAnnouncement(T(words, { name, gone }), '', '#8fe3ae', 2600);
+      if (document.hidden) { title ??= document.title; document.title = says; }      // (you are looking at another page while you wait)
     }
     if (open()) draw(); else chip();
   });
+  // You were playing against bots while you waited, and now somebody is waiting for you.
+  let asked = false;
+  async function friendWaits(name) {
+    if (asked) return;
+    asked = true;
+    const yes = await uiDialog({ message: T('{name} is here', { name }), okText: 'BACK TO THE ROOM', cancelText: 'PLAY ON' });
+    asked = false;
+    if (yes && room && !match?.cfg.friends) show();
+  }
   socket.on('roomOver', ({ why } = {}) => { out(why); if (open()) draw(); else showAnnouncement(T(WHY[why] || WHY.gone), '', '#ffb29d', 2600); });
   // The line was cut and is back: the server knows this page as somebody new (line-cut.js signs in again first).
   socket.on('init', () => { if (room) setTimeout(() => join(room.code), 400); });
@@ -118,7 +134,8 @@
       <section><div class="fr-code"><small>ROOM</small><b data-no-i18n>${room.code}</b></div>
         <button type="button" class="btn ${alone ? 'main' : ''} wide" data-do="send">${icon('link')}<span>${share ? 'SEND THE LINK' : 'COPY THE LINK'}</span></button>
         <p class="win-note">Whoever opens the link is in. Nobody has to sign up.</p>
-        <ul class="fr-people${room.people.length > 4 ? ' many' : ''}">${room.people.map(person).join('')}${alone ? '<li class="fr-empty">Waiting for friends…</li>' : ''}</ul></section>
+        <ul class="fr-people${room.people.length > 4 ? ' many' : ''}">${room.people.map(person).join('')}${alone ? '<li class="fr-empty">Waiting for friends…</li>' : ''}</ul>
+        ${alone ? `<form class="fr-in"><input maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="A friend's letters" aria-label="A friend's letters"><button class="btn">GO IN</button></form>` : ''}</section>
       <section><h3>WHAT DO YOU PLAY?</h3><div class="fr-plays">${ORDER.map(card).join('')}</div></section></div>
       <p class="win-say" id="fr-say" data-no-i18n></p>
       <footer class="win-foot">${alone ? `<button type="button" class="btn" data-do="wait">${icon('robot')}<span>Play a match while you wait</span></button>`
@@ -127,6 +144,7 @@
         <button type="button" class="btn" data-do="kit">${icon('gun')}<span>WEAPONS</span></button><button type="button" class="btn" data-do="leave">${icon('leave')}<span>LEAVE THE ROOM</span></button></footer>`, { wide: true, closing: () => setTimeout(chip) });
     el.querySelector('#fr-say').textContent = says;
     UI.on(el, 'do', what => ({ send, start, leave, kit: () => PVP_EASY.openKits(draw), wait: () => PVP_EASY.play() })[what]());
+    const typed = el.querySelector('.fr-in'); if (typed) typed.onsubmit = e => { e.preventDefault(); joinTyped(typed.firstChild.value.trim()); };
     UI.on(el, 'play', play => { say(''); room.play = play; draw(); socket.emit('roomPlay', { play }); });
     UI.on(el, 'out', id => socket.emit('roomOut', { id }));
     chip();

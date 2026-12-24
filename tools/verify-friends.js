@@ -74,6 +74,10 @@ const names = s => s.room.people.map(p => p.name).join(), hostOf = s => s.room.p
     const sides = Array.from({ length: n }, (_, i) => p.team(i)), bots = p.bots(n); assert.ok(bots.every(x => Number.isInteger(x) && x >= 0 && x < 16), `${id} with ${n}: ${bots}`);
     if (p.mode === '5v5') assert.deepEqual([sides.filter(t => t === 'ally').length + bots[0], sides.filter(t => t === 'enemy').length + bots[1]], [5, 5], `${id} with ${n}: five on each side`);
   }
+  // the page knows the same plays, for as many people
+  const page = Object.fromEntries([...fs.readFileSync(path.join(__dirname, '..', 'public', 'friends.js'), 'utf8').matchAll(/^    (\w+): \['[^']+', '[^']+', '\w+', (\d+), (\d+)\],$/gm)].map(m => [m[1], [+m[2], +m[3]]]));
+  assert.deepEqual(page, Object.fromEntries(Object.entries(PLAYS).map(([id, p]) => [id, [p.from, p.to]])), 'friends.js and friend-rooms.js speak of the same plays');
+  const shared = await (await fetch(`${URL}/zombies/?room=${code}`)).text(); assert.match(shared, /og:title" content="[^"]*Come and play with me! · Zombie Tower/); assert.doesNotMatch(await (await fetch(`${URL}/?room=%22%3E%3Cb%3E`)).text(), /Come and play/);
   const crowd = await Promise.all(Array.from({ length: 10 }, (_, i) => come('Guest' + i))), into = []; for (const s of crowd) into.push(await s.say('roomJoin', { code }));
   assert.equal(into.filter(r => r.ok).length, 9); assert.equal(into.at(-1).why, 'full');
 

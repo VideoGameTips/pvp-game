@@ -85,7 +85,8 @@ app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (r
       _indexHtml = html; _indexToken = tok;
     }
     res.setHeader('Cache-Control', 'no-cache');
-    const own = req.path.length > 1 && req.path.slice(1, -1), html = pageOf(own in PAGES ? own : req.query.game, _indexHtml);
+    const own = req.path.length > 1 && req.path.slice(1, -1); let html = pageOf(own in PAGES ? own : req.query.game, _indexHtml);
+    if (/^[A-Za-z]{4}$/.test(req.query.room)) html = html.replace(/(<meta property="og:title" content=")/, '$1来和我一起玩！Come and play with me! · ');      // (a friend's link, as a chat shows it)
     res.type('html').send(own in PAGES ? html.replace('<head>', '<head>\n  <base href="/pvp/" />') : html);
   } catch (e) { next(); }      // fall through to the static handler
 });

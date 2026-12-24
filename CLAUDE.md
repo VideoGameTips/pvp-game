@@ -131,6 +131,12 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
 - **Changing room drops your bots** (`movePlayerToMatch`): the client re-sends `spawnBots` for every match, and `teardownMatchWorld()` sends `leaveMatch`. A real opponent who leaves an elim match ends it (`opponentLeft`, scoped to `currentRoom` — `playerLeft` only means "left the room you're in").
 - **Several real players in one match (#48): the host runs it.** The host (first in the match lobby, `pvpMatch.hostId`) simulates the bots and decides rounds, timeouts, team kills and the end, sending them as `matchEvent`; guests play them out (`mpApplyRound`) instead of deciding (`mpGuest()` gates every decision point). Bot shots are relayed (`botShots`) and flown through each target's own hitbox test. Local deaths are told to the server (`iDied`), local bot kills go as `fatal` — client and server damage differ, so without that a death stays on one screen. Every such path is gated on `mpMatch()` (another real player in this match): single-player is untouched.
 - **Teams are absolute on the wire, relative in the client.** `fromWire()` turns an incoming player's `team` into my side (`'ally'`) / theirs; `absTeam()` turns a local label back for anything sent (bots in `spawnBots`) and for spawn sides. Don't compare a received `team` with `pvpMatch.team` — it's already relative. FFA / KOTH / arcade with several real players are still decided per client.
+- **Friends play in a room of their own** (`friend-rooms.js` on the server, `public/friends.js` on the page, `public/friends-door.js` for the buttons and the
+  invitation on the first screen). `/pvp/?room=ABCD` (all four games) leads into it. A match of a room is a lobby match without search or vote
+  (`startLobbyMatch(…, { room, duel: true })`, never ranked); `match.cfg.friends` says which play it is. There **the host decides everything**, free for all and the
+  party modes too: it counts for all and sends `matchEvent` `solo`; in Hold the Farm it moves the dead and sends `farm` (how the wave stands) and `claw`.
+  What a room can play stands in `PLAYS`, once on each side (`node tools/verify-friends.js` compares them). A restart of the server ends every room.
+  Not in it: King of the Hill (99 bots, thirty times a second, to everybody) and Zombie Tower (floors, locks and drops exist only on one page).
 - Main render loop: `function loop()`. Single `renderer.render(scene, camera)` (the Kill Log theater intercepts this for 6-viewport rendering).
 
 ## Where things live
