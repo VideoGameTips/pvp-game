@@ -4291,6 +4291,7 @@ io.on('connection', (socket) => {
     if (!p) return;
     if (data?.mode === 'underworld') p.team = 'ally';
     const matchId = typeof data?.matchId === 'string' && /^[\w:.-]+$/.test(data.matchId) ? data.matchId.slice(0, 64) : `match-${socket.id}`;
+    if (/^match-/.test(matchId)) p.team = null;      // alone against bots: the side of the last match among people is over (its bots could not be hurt by whoever had been on theirs)
     // Announces the move in both directions and hands this socket a fresh
     // roster; see movePlayerToMatch.
     movePlayerToMatch(socket.id, matchId);
