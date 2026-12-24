@@ -44,7 +44,7 @@ function botFoes(bot) {
     if (window.PVP_SQUAD?.same(bot.id, myId)) foes.length = 0;
     return add(o => Math.abs(o.x - bot.x) < 140 && Math.abs(o.z - bot.z) < 140 && !window.PVP_SQUAD?.same(bot.id, o.id));
   }
-  if (match?.arcade === 'infect') {                                // the turned go for the others, who keep out of their way (botGoal there)
+  if (match?.arcade === 'infect') {                                // the turned go for the others, who keep out of their way (their botGoal, in party-modes.js)
     if (!match.infectedIds[bot.id]) return [];
     return add(o => !match.infectedIds[o.id]);
   }

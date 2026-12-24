@@ -92,6 +92,7 @@ function gunGameStep(id) {
 
 // ── Infection: one of them is a zombie with a knife; whoever it gets is one too. Beat them all or outlast the clock ──────
 MODE_RULES.infect = { ...PARTY,
+  botSpot: () => ffaPickSpawn(),         // all over the map: in one heap the first bite was over in a second
   start() {
     const first = gameBots[Math.floor(Math.random() * gameBots.length)];
     if (first) infect(first);
@@ -109,6 +110,13 @@ MODE_RULES.infect = { ...PARTY,
     if (up.every(b => !match.infectedIds[b.id])) { endMatch('ally', 'All the zombies are gone'); return; }
     partyBotBack(id);
     updateMatchHUD();
+  },
+  botGoal(bot) {                         // whoever has not turned keeps away: of eight ways to run, the one that ends farthest from all who have
+    const turned = gameBots.filter(b => !b.dead && match.infectedIds[b.id]), bb = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), edge = (v, half) => THREE.MathUtils.clamp(v, 3 - half, half - 3);
+    if (!turned.length || match.infectedIds[bot.id]) return null;
+    const ways = [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ x: edge(bot.x + 18 * Math.sin(k * Math.PI / 4), bb.halfX), z: edge(bot.z + 18 * Math.cos(k * Math.PI / 4), bb.halfZ) }));
+    for (const w of ways) w.safe = Math.min(...turned.map(b => Math.hypot(b.x - w.x, b.z - w.z))) + (hasLineOfSight(bot.x, bot.z, w.x, w.z, 0.6) ? 4 : 0);
+    return ways.reduce((a, b) => b.safe > a.safe ? b : a);
   },
   timeUp: () => endMatch('ally', 'TIME UP · They never got you'),
   score: () => `${Object.keys(match.infectedIds).length} INFECTED`,
