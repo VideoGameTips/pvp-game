@@ -1,4 +1,4 @@
-// 🧗 OBBY: ten courses over a floor you may not touch, with lasers that turn. Fetched when somebody opens it (MODE_PACKS in packs.js).
+// 🧗 OBBY: ten courses over a floor you may not touch, with lasers that turn. Fetched when somebody opens it (mode_obby in packs.js).
 // All ten stand in one map and only the one you are on is shown. A stage: its group, the boxes you can stand on, its lasers and its finish.
 (() => {
   const NAMES = ['HOPSCOTCH', 'S-CURVE', 'TINY TILES', 'LASER LANES', 'CLOCKWORK', 'DOUBLE GAP', 'RIVAL RINGS', 'NEEDLE BRIDGE', 'SPIN TOWER', 'FINAL MIX'];
@@ -6,7 +6,6 @@
   const obby = window.PVP_OBBY = { stages: [], at: 0, clock: 0, since: 0, best: Number(localStorage.getItem('pvp_obby_best') || 0) };
   let safeUntil = 0;                                    // (just put back: nothing counts for a moment)
 
-  registerMap('obby');
   planOwnMap('obby', () => {
     const G = MAP_GROUPS.obby;
     G._glowBuilt = true;                                // no halos: those of all ten stages would hang over the one you are on
@@ -110,7 +109,8 @@
 
   MODE_RULES.obby = {
     practice: true, noFight: true,
-    init() { goTo(0); obby.clock = obby.since = 0; },
+    enter: () => goTo(0),
+    init() { obby.clock = obby.since = 0; },
     start() {                                           // (the countdown held you at the height of the floor)
       backToStart(); grantSpawnShield(0);
       showAnnouncement('OBBY', '10 stages · double jump · lasers · floor kills', '#88ff99', 2800);

@@ -151,7 +151,6 @@ I18N.add({
 
   '👑 SQUAD HILL · 3s': '👑 小队占山 · 三人队', '👑 SQUAD HILL · 4s': '👑 小队占山 · 四人队', '33 squads of 3 · Vastlands · respawn while a mate lives': '33 支三人队 · 荒原 · 有队友活着就能复活', '25 squads of 4 · Vastlands · respawn while a mate lives': '25 支四人队 · 荒原 · 有队友活着就能复活',
   '🏢 M4 TOWER': '🏢 M4 大楼', '🏢 BIG TOWER': '🏢 大高楼', '🏢 SUPER TOWER': '🏢 超级高楼', '100 HP · M4A1 250/250 · grenades · first to 99': '100 血 · M4A1 250/250 · 手雷 · 先到 99', '3-story · 100 HP · M4A1 · first to 99': '3 层 · 100 血 · M4A1 · 先到 99', '4-story · 100 HP · M4A1 · first to 99': '4 层 · 100 血 · M4A1 · 先到 99',     'Saved kits': '存好的装备', 'Primary': '主武器', '{n} weapons': '{n} 把武器', 'Next: Secondary →': '下一步：副武器 →',
-  '{who} INCOMING': '{who} 来了', '{who} JOINED': '{who} 加入我方', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
   '🟣 +1 Rare': '🟣 +1 稀有宝箱', '📦 +1 Common': '📦 +1 普通宝箱', '⭐ LEVEL {n}!': '⭐ 升到 {n} 级！', '🔥 {n} win streak': '🔥 {n} 连胜',
   // how a match can end
   'Wave Dash score: {n} · Best: {b}': '波浪冲刺：{n} 分 · 最好 {b} 分', '🎲 DICE DUEL WON · {n}': '🎲 骰子对决赢了 · {n}', '🎲 THE DICE TURNED · {n}': '🎲 骰子翻脸了 · {n}',
@@ -463,7 +462,7 @@ I18N.add({
   '🧱 NO ROOM': '🧱 没有空位',
   'Look at open ground': '请对准空地',
   // Vehicles and manned guns (public/vehicles.js)
-  '💥 CRASHING': '💥 正在坠毁',
+  'CRASHING': '正在坠毁',
   'Press F to eject!': '快按 F 弹射！',
   'Tap EXIT to eject': '点「离开」弹射',
   'RELOADING': '装弹中',
@@ -474,9 +473,9 @@ I18N.add({
   'LOW ARC': '平射',
   'F to get out · 9 camera': '按 F 下车 · 9 切换视角',
   'Tap EXIT to get out': '点「离开」下车',
-  '💥 VEHICLE DESTROYED': '💥 载具被摧毁',
+  'VEHICLE DESTROYED': '载具被摧毁',
   'It comes back in 25 seconds': '25 秒后重新出现',
-  '🪂 EJECTED': '🪂 已弹射',
+  'EJECTED': '已弹射',
   'You parachute to the ground': '你跳伞落到地面',
   'WASD steer · Shift drop faster · Space slow down': 'WASD 转向 · Shift 加速下落 · 空格减速',
   'Stick to steer': '用摇杆控制方向',
@@ -498,9 +497,9 @@ I18N.add({
   'W throttle · look up to take off · click drops bombs · right click changes the pattern': 'W 油门 · 抬头起飞 · 左键投弹 · 右键换投弹方式',
   'Stick up for throttle · FIRE drops bombs · SWITCH changes the pattern': '上推摇杆加油门 · 开火投弹 · 点「切换」换投弹方式',
   'TAKE OFF FIRST': '请先起飞', 'Bombs are dropped from the air': '炸弹只能在空中投放',
-  '🎯 GUNS LIVE': '🎯 火炮就绪', 'Aim out of the left side · the plane circles by itself': '从左侧瞄准 · 飞机会自己盘旋',
+  'GUNS LIVE': '火炮就绪', 'Aim out of the left side · the plane circles by itself': '从左侧瞄准 · 飞机会自己盘旋',
   'HOVER': '悬停', 'JET FLIGHT': '喷气飞行', 'Space up · Ctrl down · WASD move': '空格上升 · Ctrl 下降 · WASD 移动', 'W throttle · look to steer': 'W 油门 · 视线控制方向',
-  '🐍 COBRA': '🐍 眼镜蛇机动', 'COBRA': '眼镜蛇', 'HOVER / JET': '悬停/喷气',
+  'COBRA': '眼镜蛇', 'HOVER / JET': '悬停/喷气',
   'SINGLE BOMB': '单发投弹', 'STICK OF BOMBS': '连续投弹', 'CARPET BOMBING': '地毯式轰炸',
   'G: HOVER': 'G：悬停中', 'G: JET': 'G：喷气中', 'GUNS ON THE LEFT': '火炮在左侧',
   'BOMBS: SINGLE': '投弹：单发', 'BOMBS: STICK': '投弹：连投', 'BOMBS: CARPET': '投弹：地毯',
@@ -872,7 +871,6 @@ I18N.add({
   'Push the battle line to their base!': '把战线推到对方基地！',
   'Defend the hill! Enemies incoming!': '守住山头！敌人来了！',
   'Hit the targets · No enemies!': '打靶 · 没有敌人！',
-  '{n} players · 3 lives each · last alive wins': '{n} 名玩家 · 每人 3 条命 · 活到最后的赢',
   'ELIMINATED': '已淘汰',
   'FROZEN': '冻住了', 'You turned to ice': '你变成了冰块',
   'Killed by {name}': '被 {name} 击杀',
@@ -1206,7 +1204,7 @@ I18N.add({
 
   "😂 Tennis Racket reflects bullets. We don't know how.": '😂 网球拍能把子弹打回去，我们也不知道为什么。',
   // ── p02 ──
-  'Building the map…': '正在搭地图…',
+  'Building the map…': '正在搭地图…', 'The map did not come. Check the connection.': '地图没下载下来，看看网络。', 'TRY AGAIN': '再试一次',
   '{n} fighters · every one for themselves': '{n} 个人 · 各打各的',
   // the lobby: signs, what you can walk up to, its panels
   'B1 · TRAINING COMPLEX': '地下一层 · 训练区', '1F · CENTRAL HUB': '一层 · 大厅', '2F · SKY DECK': '二层 · 天台', 'MAIN ENTRANCE': '正门', 'ELEVATOR': '电梯', 'Elevator': '电梯', 'Take the elevator': '坐电梯', 'You are on {floor}.': '你在{floor}。',
@@ -1291,7 +1289,7 @@ I18N.add({
   '{n} kills as fast as you can · the clock starts with the first': '越快越好，打倒 {n} 个 · 打倒第一个开始计时', 'You got {a} of {b}': '你打倒了 {a}/{b} 个',
   '{n} s · your best time yet!': '{n} 秒 · 你最快的一次！', '{a} s · your best is {b} s': '{a} 秒 · 你最快是 {b} 秒', 'Kills {a}/{b}': '打倒 {a}/{b}',
   'Something new for everyone every {n} s · most kills wins': '每 {n} 秒大家都换新武器 · 打倒最多的赢', 'Your kills: {n}': '你打倒了 {n} 个',
-  '{n} players · {l} lives each · last alive wins': '{n} 个人 · 每人 {l} 条命 · 最后一个站着的赢',
+  '{n} players · {l} lives each · last alive wins': '{n} 人 · 每人 {l} 条命 · 活到最后就赢',
   'Reyes': '雷耶斯', 'Brandt': '布兰特', 'Kim': '小金', 'Command': '指挥部', 'This is the place. Stay close, everybody.': '就是这里。大家跟紧我。', 'Nobody here. It is too quiet.': '一个人也没有，太安静了。',
   'Wait. Is the floor shaking?': '等等，地板是不是在晃？', 'Hello? ...Nobody answers.': '喂？……没人回答。', 'The floor broke, and my team is down.': '地板塌了，队友都倒下了。', 'Something is moving in the dark.': '黑暗里有东西在动。',
   'The radio only works on the roof. I have to climb.': '到楼顶才能呼叫救援，我得爬上去。', 'Hello, Command? I made it out.': '喂，指挥部吗？我逃出来了！', 'We see you! The helicopter is on its way.': '看到你了！直升机马上就到。',
@@ -1308,4 +1306,12 @@ I18N.add({
   'This figure has hair of its own.': '这个角色有自己的头发。',
   // ── p04 ── weapons
   'Getting your weapons ready…': '正在拿武器…',
+  // ── p10 ── what is fetched before a match, vehicles
+  'GETTING READY': '准备中', 'Fetching what this match needs…': '正在拿这一局要用的东西…', 'It did not come. Check the connection.': '没下载下来，看看网络。', 'TRY AGAIN': '再试一次',
+  'locked': '没解锁', 'The shop did not answer. Try again.': '商店没回应，再试一次。', 'NO ROOM': '没有空位',
+  'NOT YOURS YET': '你还没有这个', 'Get it in the shop first': '先去商店拿到它',
+  'SOMEBODY ELSE GOT IT': '被别人先开走了', 'They were in first': '对方先上的车',
+  'FIRST MATCHES': '新手局', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
+  // ── p09 ── bots
+  'Grenade!': '手雷！', 'Enemy · {style}': '敌方 · {style}',
 });

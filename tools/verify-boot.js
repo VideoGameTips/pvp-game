@@ -114,10 +114,12 @@ try {
   globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
-  // What is fetched later: how weapons and skins look, and the modes and maps with a file of their own.
-  for (const f of vm.runInThisContext("[...new Set(['guns', 'skins', ...Object.values(MODE_PACKS), 'adminMaps', 'theater'].flatMap(name => PACKS[name]))]")) { run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); }
+  const fetched = f => { if (vm.runInThisContext(`fetchedFiles.get('${f}') === true`)) return; run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); };
+  vm.runInThisContext("['skins', 'theater', 'adminMaps', ...Object.keys(PACKS).filter(name => name.startsWith('mode_'))].flatMap(name => PACKS[name])").forEach(fetched);                                                                                             // how weapons and skins look, and the modes
+  run('public/map-list.js');
+  vm.runInThisContext('[...Object.values(MAP_LIST), ...Object.values(MODE_MAPS)].flatMap(m => m.files)').forEach(fetched);                          // every map, as if somebody had been to all of them
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
-  for (const f of vm.runInThisContext('PACKS.oldMaps')) run('public/' + f);
+  vm.runInThisContext('PACKS.oldMaps').forEach(fetched);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
 } catch (e) {
   ok = false;
@@ -136,15 +138,14 @@ try {
 function primeBotSight() {
   vm.runInThisContext(`globalThis._botSeesNow = function (bot) {
   const walls = wallColliders.splice(0, wallColliders.length);
-  try { delete bot._vision; getBotTarget(bot); if (bot._vision) bot._vision.next = 0; return getBotTarget(bot); }
+  try { delete bot._vision; bot._lastHitAt = Date.now(); getBotTarget(bot); if (bot._vision) bot._vision.next = 0; return getBotTarget(bot); }
   finally { wallColliders.push(...walls); }
 };`);
 }
 function loadPageMaps() {
   if (global._pageMapsLoaded) return;
   global._pageMapsLoaded = true;
-  for (const f of PAGE.after.filter(f => /(-maps?|map-decor|grid-pack|hex-pillars|nexus-lobby)\.js$/.test(f)))
-    if (!(f === 'core-maps.js' && vm.runInThisContext('!!MAP_GROUPS.foundry_core'))) run('public/' + f);
+  for (const f of PAGE.after.filter(f => /(-maps|nexus-lobby)\.js$/.test(f))) run('public/' + f);
   vm.runInThisContext('drawEveryMap()');                 // (in the game a map is only built when somebody goes there)
 }
 
@@ -734,12 +735,12 @@ if (ok && process.argv.includes('--range2')) {
 }
 
 if (ok && process.argv.includes('--analysis')) {
-  if (vm.runInThisContext('typeof openMatchAnalysis') === 'undefined') for (const f of ['windows.js', 'settings-windows.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
+  if (vm.runInThisContext('typeof _ui') === 'undefined') for (const f of ['windows.js', 'settings-windows.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   // Match analysis: the tally of a match (pellets, hits, headshots, damage dealt and taken, kills, per weapon), what is worth keeping, the comparison with
   // the last ten, what counts as better, the sensitivity answer, the saved history, and the report itself.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    const saved = { match, myId, hp: players[myId], hist: localStorage.getItem(MATCH_HISTORY_KEY), kills: myKills, sound: playSoundEvent, spies: [spawnHitNumber, trackTotalDamage, skinHitFX], emit: socket.emit, last: _lastMatchSummary, bots: gameBots.slice(), lobby: inLobby, sens: GAMEPLAY_SETTINGS.lookSens };
+    const saved = { match, myId, hp: players[myId], hist: localStorage.getItem(MATCH_HISTORY_KEY), kills: myKills, sound: playSoundEvent, spies: [spawnHitNumber, trackTotalDamage, skinHitFX], emit: socket.emit, bots: gameBots.slice(), lobby: inLobby, sens: GAMEPLAY_SETTINGS.lookSens };
     playSoundEvent = () => {}; spawnHitNumber = () => {}; trackTotalDamage = () => {}; skinHitFX = () => {}; socket.emit = () => {};
     const mk = (o) => Object.assign({ t: Date.now(), mode: 'ffa5', map: 'urban', secs: 180, win: 1, shots: 100, hits: 25, heads: 5, damage: 900, taken: 600, kills: 6, deaths: 4, sens: 1, fov: 90, top: [['ak20', 100, 25, 5, 900, 6]] }, o);
     try {
@@ -801,9 +802,10 @@ if (ok && process.argv.includes('--analysis')) {
       if (matchHistory().length !== MATCH_HISTORY_CAP || matchHistory()[0].t !== 10) issues.push('the history keeps the last ' + MATCH_HISTORY_CAP + ': ' + matchHistory().length);
       localStorage.setItem(MATCH_HISTORY_KEY, '{not json'); if (matchHistory().length) issues.push('a corrupt history is empty, not a crash'); localStorage.setItem(MATCH_HISTORY_KEY, JSON.stringify([1, null, mk({})])); if (matchHistory().length !== 1) issues.push('junk entries in the history are dropped');
       localStorage.removeItem(MATCH_HISTORY_KEY);
-      const before = matchHistory().length; const out = matchAnalysisOnEnd('ally'); if (!out || matchHistory().length !== before + 1) issues.push('a finished match should be saved');
-      match.type = 'range'; if (matchAnalysisOnEnd('ally') !== null) issues.push('a range session is not a match to analyse'); match.type = 'ffa';
-      const tiny = match.stats.shots; match.stats = newMatchStats(); if (matchAnalysisOnEnd('ally') !== null || matchHistory().length !== before + 1) issues.push('a match with no shooting is not saved');
+      const before = matchHistory().length; const ended = [], keepNeed = needFiles, done = w => { const n = ended.length; noteMatchEnd(w); return ended.length > n; }; needFiles = files => (ended.push(files), { then: fn => fn() });
+      if (!done('ally') || matchHistory().length !== before + 1) issues.push('a finished match should be saved');
+      match.type = 'range'; if (done('ally')) issues.push('a range session is not a match to analyse'); match.type = 'ffa';
+      const tiny = match.stats.shots; match.stats = newMatchStats(); if (done('ally') || matchHistory().length !== before + 1) issues.push('a match with no shooting is not saved'); needFiles = keepNeed;
       // ── the report
       const panel = document.createElement('div'); const keepGet = document.getElementById; document.getElementById = id => id === 'match-analysis-panel' ? panel : keepGet.call(document, id);
       try {
@@ -818,7 +820,7 @@ if (ok && process.argv.includes('--analysis')) {
       issues.push('threw: ' + (e && e.stack ? e.stack.split('\\n').slice(0, 4).join(' | ') : e));
     } finally {
       match = saved.match; myId = saved.myId; if (saved.hp) players[saved.myId] = saved.hp; else delete players.an_me; if (saved.hist == null) localStorage.removeItem(MATCH_HISTORY_KEY); else localStorage.setItem(MATCH_HISTORY_KEY, saved.hist);
-      playSoundEvent = saved.sound; [spawnHitNumber, trackTotalDamage, skinHitFX] = saved.spies; socket.emit = saved.emit; _lastMatchSummary = saved.last; inLobby = saved.lobby; GAMEPLAY_SETTINGS.lookSens = saved.sens;
+      playSoundEvent = saved.sound; [spawnHitNumber, trackTotalDamage, skinHitFX] = saved.spies; socket.emit = saved.emit; inLobby = saved.lobby; GAMEPLAY_SETTINGS.lookSens = saved.sens;
       gameBots.length = 0; gameBots.push(...saved.bots); delete _killInfo.an_v;
     }
     return issues;
@@ -4239,7 +4241,7 @@ if (ok && process.argv.includes('--jugg')) {
         if (!friendlyFireBlocked(myId, hs[0].id)) issues.push('a hunter should not hurt you');
         // his bar: a boss's health across the screen
         updateJuggBoss();
-        const U = juggBossUi();
+        const U = bossBar();
         if (U.root.style.display !== 'block' || !/15,000 [/] 15,000/.test(U.num.textContent)) issues.push('the boss bar should show 15,000 / 15,000, shows: ' + U.num.textContent);
         jb.hp = 7500; updateJuggBoss();
         if (!/7,500 [/] 15,000/.test(U.num.textContent) || Math.abs(parseFloat(U.fill.style.width) - 50) > 0.1) issues.push('the boss bar should follow his health: ' + U.num.textContent + ' ' + U.fill.style.width);
@@ -4282,7 +4284,7 @@ if (ok && process.argv.includes('--jugg')) {
         for (const b of gameBots) { const t = _botSeesNow(b); if (!t || !t.isPlayer) issues.push('every hunter should go for you'); }
         if (friendlyFireBlocked(gameBots[0].id, myId) || friendlyFireBlocked(myId, gameBots[0].id)) issues.push('you and the hunters can hurt each other');
         if (!friendlyFireBlocked(gameBots[1].id, gameBots[0].id)) issues.push('the hunters should not hurt each other');
-        updateJuggBoss(); if (!/15,000 [/] 15,000/.test(juggBossUi().num.textContent)) issues.push('the bar should show you: ' + juggBossUi().num.textContent);
+        updateJuggBoss(); if (!/15,000 [/] 15,000/.test(bossBar().num.textContent)) issues.push('the bar should show you: ' + bossBar().num.textContent);
         // the bots' shots land on a body twice the size: a shot aimed over an ordinary head can still hit
         { let hit = 0, N = 400; const r0 = Math.random; try { for (let i = 0; i < N; i++) { if (botShotHitsPlayer({ x: 0, z: 0, aimSkill: 0.4 }, 60).hit) hit++; } } finally { Math.random = r0; }
           playerBodyScale = 1; PLAYER_EYE_HEIGHT = 1.65; PLAYER_RADIUS = 0.38; camera.position.y = 1.65; window._crouchEye = 1.65;
@@ -4336,7 +4338,7 @@ if (ok && process.argv.includes('--jugg')) {
           if (!/HUNTERS 4[/]4/.test(L) || !/0[/]4 JUGGERNAUT/.test(R)) issues.push('the strip should show the round score, shows ' + L + ' | ' + R); } finally { document.getElementById = saved.doc; } }
       // cleaning up gives you your own size back
       startAs(myId); juggCleanup();
-      if (playerBodyScale !== 1 || PLAYER_EYE_HEIGHT !== 1.65 || juggBossUi().root.style.display !== 'none') issues.push('the end of the match should give you your size back and hide the bar');
+      if (playerBodyScale !== 1 || PLAYER_EYE_HEIGHT !== 1.65 || bossBar().root.style.display !== 'none') issues.push('the end of the match should give you your size back and hide the bar');
     } finally {
       globalThis.setTimeout = saved.st; socket.emit = saved.emit; emitHit = saved.hit; inLobby = saved.lobby; document.getElementById = saved.doc; delete players[myId]; myId = saved.id;
       playSoundEvent = saved.sound; showAnnouncement = saved.anim; spawnAbilityAOEFX = saved.fx; getAudioCtx = saved.audio; endMatch = saved.end; runCountdown = saved.cd; resetMapStructures = saved.rm;
@@ -4423,9 +4425,9 @@ if (ok && process.argv.includes('--zombietower')) {
         zz.x = h.x0 - 0.7; zz.z = (h.z0 + h.z1) / 2; const myx = camera.position.x, myz = camera.position.z; camera.position.x = (h.x0 + h.x1) / 2 + 3; camera.position.z = (h.z0 + h.z1) / 2;   // (you stand across the hole)
         // (a body's width over the lip is standing on the edge, as it is for you: the margin below)
         for (let f = 0; f < 200; f++) { T += 1000 / 60; updateBotAI(1 / 60); if (zz.x > h.x0 + 0.5 && zz.x < h.x1 - 0.5 && zz.z > h.z0 + 0.5 && zz.z < h.z1 - 0.5) { issues.push('a zombie walked into the hole'); break; } }
-        if (zz.y < towerFloorTop(3) - 0.5) issues.push('a zombie fell down the hole'); zombieRemove(zz); camera.position.x = myx; camera.position.z = myz; }
+        if (zz.y < towerFloorTop(3) - 0.5) issues.push('a zombie fell down the hole'); dropBot(zz); camera.position.x = myx; camera.position.z = myz; }
       // ── a weapon waits for F, and only for the floor you are on; ammo does not wait
-      for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b); zombieClearPickups(); Tw.packs[3] = { toSpawn: 99, next: 1e15, cleared: false };
+      for (const b of gameBots.slice()) if (b.zombie) dropBot(b); zombieClearPickups(); Tw.packs[3] = { toSpawn: 99, next: 1e15, cleared: false };
       { const px = camera.position.x + 1, pz = camera.position.z;
         zombieDropPickup('weapon', px, pz, 'ak20', 'A', towerFloorTop(3));
         if (Math.abs(zombiePickups[0].y - towerFloorTop(3)) > 0.05) issues.push('a drop on floor 3 lies on floor 3 (' + zombiePickups[0].y + ')');
@@ -4451,7 +4453,7 @@ if (ok && process.argv.includes('--zombietower')) {
         if (pk5.cleared) issues.push('a floor with a zombie alive is not clear');
         const t0 = T; for (let i = 0; i < 520 && Math.hypot(zz.x - 28, zz.z + 28) < 1; i++) step(1, 0.1);
         if (Math.hypot(zz.x - 28, zz.z + 28) < 1) issues.push('after a while the last zombie of a floor should be brought to you');
-        zombieRemove(zz); step(3); if (!pk5.cleared) issues.push('and when it is gone the floor is clear'); }
+        dropBot(zz); step(3); if (!pk5.cleared) issues.push('and when it is gone the floor is clear'); }
       // ── the roof: the horde, the way down, the swarm follows, the radio
       on(TOWER_FLOORS - 1, towerP(23)[0] + 2, towerP(23)[1] - 2); step(8);
       if (Z.phase !== 'horde' || !Tw.hordeStarted) issues.push('reaching the roof should start the horde: ' + Z.phase);
@@ -4469,7 +4471,7 @@ if (ok && process.argv.includes('--zombietower')) {
       if (total2 !== total) issues.push('the swarm follows you down: nothing of it is lost (' + total + ' then ' + total2 + ')');
       step(60); if (!gameBots.some(b => b.zombie && !b.dead && b.floor === TOWER_FLOORS - 2)) issues.push('the horde should pour in on the floor you went down to');
       // the last of them: a radio
-      for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b);
+      for (const b of gameBots.slice()) if (b.zombie) dropBot(b);
       Tw.hordeLeft = 1; Tw.hordeNext = 0; step(12); const last = gameBots.filter(b => b.zombie && !b.dead);
       if (last.length !== 1 || Tw.hordeLeft !== 0) issues.push('one left to come, one on the floor: ' + last.length + ' / ' + Tw.hordeLeft);
       if (zombiePickups.some(p => p.kind === 'radio')) issues.push('no radio while the swarm still stands');
@@ -4497,7 +4499,7 @@ if (ok && process.argv.includes('--zombietower')) {
       if (_zombiePromptEl && !_zombiePromptEl.hidden) issues.push('the prompt should be gone');
     } finally {
       Math.random = saved.rnd; endMatch = saved.end; zombieClearPickups(); Date.now = saved.now; botHitsMe = saved.bhm; myId = saved.id; inLobby = saved.lobby;
-      for (const b of gameBots.slice()) if (b.zombie || b.squad) zombieRemove(b);
+      for (const b of gameBots.slice()) if (b.zombie || b.squad) dropBot(b);
       selectedModeConfig = saved.cfg; match = saved.match; gameStarted = saved.started; isDead = saved.dead;
       playSoundEvent = saved.sound; showAnnouncement = saved.anim; spawnAbilityAOEFX = saved.fx; getAudioCtx = saved.audio; playWeaponSound = saved.ws; flashScreen = saved.flash;
       gameBots.length = 0; gameBots.push(...saved.bots); if (saved.me) players[myId] = saved.me;
@@ -4827,13 +4829,13 @@ if (ok && process.argv.includes('--zombie')) {
       for (let i = 0; i < 40; i++) zombieSpawn();
       Z.toSpawn = 10; Z.nextSpawnAt = 0; const before = gameBots.filter(b => b.zombie && !b.dead).length; updateZombieMode(0.016);
       if (before > ZOMBIE_CAP && gameBots.filter(b => b.zombie && !b.dead).length > before) issues.push('spawned past the cap');
-      for (const b of gameBots.slice()) zombieRemove(b);
+      for (const b of gameBots.slice()) dropBot(b);
       Z.toSpawn = 0;
       // its own skin, and a claw that hurts
       if (!ZOMBIE_SKIN_IDS.every(id => PIXEL_SKINS[id] && !SKIN_IDS.includes(id))) issues.push('the zombies need skins of their own that nobody can wear');
       const zz = gameBots.find(b => b.zombie) || zombieSpawn();
       if (!ZOMBIE_SKIN_IDS.includes(players[zz.id].skin) || renderedSkinForPlayer(players[zz.id]) !== players[zz.id].skin) issues.push('a zombie should be drawn in a zombie skin');
-      { const kinds = new Set(); for (let i = 0; i < 40; i++) { const zq = zombieSpawn(); kinds.add(players[zq.id].skin); zombieRemove(zq); } if (kinds.size < 3) issues.push('a crowd of zombies should not all wear one shirt: ' + [...kinds]); }
+      { const kinds = new Set(); for (let i = 0; i < 40; i++) { const zq = zombieSpawn(); kinds.add(players[zq.id].skin); dropBot(zq); } if (kinds.size < 3) issues.push('a crowd of zombies should not all wear one shirt: ' + [...kinds]); }
       if (getClientWeaponDamage('zombie_claw') < 30) issues.push('the claw should hit for 30, got ' + getClientWeaponDamage('zombie_claw'));
       // a zombie walks to you ...
       const z1 = zombieSpawn(); z1.x = 8; z1.z = 0; z1.zSpeed = 3; remoteMeshes[z1.id].position.set(8, 0, 0);
@@ -4899,7 +4901,7 @@ if (ok && process.argv.includes('--zombie')) {
       if (w < 4000 * 0.02 || w > 4000 * 0.055) issues.push('weapon drops should be a few percent, got ' + (w / 40).toFixed(1) + '%');
       if (a < 4000 * 0.04 || a > 4000 * 0.085) issues.push('ammo drops should be about 6%, got ' + (a / 40).toFixed(1) + '%');
       // a cleared wave: a breather and a little health
-      for (const b of gameBots.slice()) zombieRemove(b);
+      for (const b of gameBots.slice()) dropBot(b);
       Z.phase = 'fight'; Z.toSpawn = 0; players[myId].hp = 200; updateZombieMode(0.016);
       if (Z.phase !== 'break' || players[myId].hp !== 225) issues.push('clearing a wave should start a breather and heal 25: ' + Z.phase + ' ' + players[myId].hp);
       // dying ends it
@@ -4911,7 +4913,7 @@ if (ok && process.argv.includes('--zombie')) {
       if (!(Math.abs(mapAmbient.intensity - lightBefore.amb) < 0.01 && Math.abs(sun.intensity - lightBefore.sun) < 0.01 && scene.background.getHex() === lightBefore.bg)) issues.push('the light should come back when it ends: ambient ' + mapAmbient.intensity + ' sun ' + sun.intensity);
     } finally {
       Math.random = saved.rnd; endMatch = saved.end; zombieClearPickups();
-      for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b);
+      for (const b of gameBots.slice()) if (b.zombie) dropBot(b);
       selectedModeConfig = saved.cfg; match = saved.match; gameStarted = saved.started; isDead = saved.dead;
       playSoundEvent = saved.sound; showAnnouncement = saved.anim; spawnAbilityAOEFX = saved.fx; getAudioCtx = saved.audio; playWeaponSound = saved.ws;
       gameBots.length = 0; gameBots.push(...saved.bots); if (saved.me) players[myId] = saved.me; else delete players[myId];
@@ -5033,7 +5035,7 @@ if (ok && process.argv.includes('--oblivion')) {
 
 if (ok && process.argv.includes('--finisher')) {
   if (vm.runInThisContext('typeof openSkinsPanel') === 'undefined') for (const f of ['windows.js', 'skins-windows.js', 'shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
-  for (const f of ['finisher-catalog.js', 'finisher-packs.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
+  for (const f of ['finisher-catalog.js', 'finisher-packs.js', 'finisher-shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
   // a way of its own, ends with the body put back and gone, and aborts cleanly if the body comes back to life. "Automatic" is the old
@@ -6960,7 +6962,7 @@ if (ok && process.argv.includes('--octagon')) {
     return issues;
   })()`);
   if (!/NEW_MAP_IDS\.push\('octagon', 'octagon_fort'\)/.test(serverSrc)) issues.push('server.js does not list the two maps');
-  if (!/octagon-maps\.js/.test(html)) issues.push('index.html does not load the map file');
+  if (!PAGE.all.includes('octagon-maps.js')) issues.push('map-list.js does not name the map file');
   console.log('OCTAGON checks: pools, clear pads, no pad-to-pad sight, mirrored sides, every named spot reachable, upper floor by stairs or ramps, no way out');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
@@ -7036,7 +7038,7 @@ if (ok && process.argv.includes('--coremaps')) {
     return issues;
   })()`);
   if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc) || !/'alpha', 'big_alpha', 'ascend', 'siege'/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('big_alpha'\)/.test(serverSrc) || !/'wasteland', 'big_alpha'/.test(serverSrc)) issues.push('server.js does not list the maps and their pools');
-  if (!/core-maps\.js/.test(html) || !/story-maps\.js/.test(html)) issues.push('index.html does not load the map files');
+  if (!PAGE.all.includes('core-maps.js') || !PAGE.all.includes('story-maps.js')) issues.push('map-list.js does not name the map files');
   if (!/'aftermath', 'infinity'\); MAP_IDS/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('aftermath', 'infinity'\)/.test(serverSrc) || !/'big_alpha', 'aftermath', 'infinity'\]/.test(serverSrc)) issues.push('server.js does not list Aftermath and Infinity in their pools');
   console.log('CORE MAPS checks: pools, clear pads, no pad-to-pad sight, half-turn symmetry, every named spot reachable on foot, real drops');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }

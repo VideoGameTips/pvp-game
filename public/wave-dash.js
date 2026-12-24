@@ -1,5 +1,5 @@
 // 〰️ WAVE DASH: hold to rise, let go to dive, and stay between the spikes for as long as you can.
-// Fetched when somebody opens it (MODE_PACKS in packs.js). It is drawn in a canvas of its own over the whole page, so the 3D world is not
+// Fetched when somebody opens it (mode_wave_dash in packs.js). It is drawn in a canvas of its own over the whole page, so the 3D world is not
 // drawn meanwhile. Lengths are pixels of the page, times are seconds; everything runs on wave.t, which stands still under an open window.
 (() => {
   const wave = window.PVP_WAVE = {

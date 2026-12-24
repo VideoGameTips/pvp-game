@@ -26,7 +26,7 @@
   const melee=id=>meleeById.get(id);
   const utilities=()=>SUPPORT_ITEMS.filter(w=>!w.archived);
   const utility=id=>{const u=utilityById.get(id);return u&&!u.archived?u:null;};
-  const maps=()=>[...new Set([...MAP_IDS,...M4_TOWER_MAP_NAMES])].filter(id=>MAP_GROUPS[id]||ARCHIVED_MAP_IDS.has(id)||MODE_MAPS.has(id));
+  const maps=()=>[...new Set([...MAP_IDS,...M4_TOWER_MAP_NAMES])].filter(id=>MAP_GROUPS[id]||ARCHIVED_MAP_IDS.has(id));
   const $=id=>host.querySelector('#'+id);
   function status(message){if(message!==lastStatus){lastStatus=message;$('bs-status').textContent=message;}}
   function save(){try{localStorage.setItem(KEY,JSON.stringify({map:state.map,units:state.units,difficulty:state.difficulty,unitCap:state.unitCap,lowEffects:state.lowEffects,grounded:state.grounded,speed:state.speed,formation:state.formation,spacing:state.spacing,rotation:state.rotation}));}catch(e){}}
@@ -563,4 +563,5 @@
     renderer.render(scene,view);
   }
   window.PVP_BATTLE_SIM={open,stop,frame,target,place,deploy,undo,formationPoints,start,edit,damage,shotDamage,plannedMove,navigationPoint,allowSound:()=>{if(clock-lastSound<80)return false;lastSound=clock;return true;},canFire:bot=>!bot._simHeal&&!bot._simVolley&&!(bot._stunUntil>now()),get now(){return now();},get time(){return clock;},get lowEffects(){return state.active&&state.lowEffects;},get grounded(){return state.active&&state.grounded;},get active(){return state.active;},get state(){return state;},get camera(){return view;}};
+  eachFrame('battle-simulator',dt=>{if(!state.active)return;if(_freeHand)_freeHand.g.visible=false;frame(dt);return FRAME_OVER;},'ragdoll');
 })();

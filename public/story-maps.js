@@ -42,9 +42,7 @@
     return city;
   }
   map(A, {
-    name: 'Aftermath', big: true, spawn: 10, screenZ: 56, screenW: 27, outline: [[-52, 66], [52, 66], [52, -66], [-52, -66]], wall: 11, sky: 0x151d3a, zen: 0x0d1330, music: 'forge',
-    fog: [70, 230], fx: ['dust'], snd: { wind: 0.12, ev: [['thunder', 22, 48, 0.12]] },
-    desc: 'Aftermath: a ruined city. Two broken streets, gutted buildings with upper floors, a collapsed overpass, wrecks, barriers and rubble. Large: 5v5 and 10v10.',
+    spawn: 10, screenZ: 56, screenW: 27, outline: [[-52, 66], [52, 66], [52, -66], [-52, -66]], wall: 11,
     light: () => { mapAmbient.intensity = 0.74; mapSkyFill.intensity = 0.7; mapSkyFill.color.setHex(0xaebcea); mapSkyFill.groundColor.setHex(0x55536a); sun.intensity = 1.22; sun.color.setHex(0xdde4ff); },
     skin: group => { const M = cityMats(); dress(group, M.stone, M.road); },
     draw: K => {
@@ -200,8 +198,7 @@
   const sector = (a0, a1, r0, r1, n = 14) => { const p = [], rad = Math.PI / 180; for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * rad; p.push([+(Math.cos(a) * r1).toFixed(3), +(Math.sin(a) * r1).toFixed(3)]); } for (let i = n; i >= 0; i--) { const a = (a0 + (a1 - a0) * i / n) * rad; p.push([+(Math.cos(a) * r0).toFixed(3), +(Math.sin(a) * r0).toFixed(3)]); } return poly(p); };
   const octagon = R => Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) * Math.PI / 4; return [+(Math.cos(a) * R).toFixed(3), +(Math.sin(a) * R).toFixed(3)]; });
   map(N, {
-    name: 'Infinity', big: true, spawn: 8, screenZ: 52.4, screenW: 18.4, sky: 0x160d3a, zen: 0x0b0724, music: 'neon', fog: [110, 330], snd: { hum: [52, 0.03], wind: 0.05 },
-    desc: 'Infinity: a structure adrift in space. A portal core inside an eight-sided ring, four arms, curved flanking walkways and bridges above the middle. Large: 5v5 and 10v10. A fall is instant death.',
+    spawn: 8, screenZ: 52.4, screenW: 18.4,
     light: () => { mapAmbient.intensity = 0.7; mapSkyFill.intensity = 0.66; mapSkyFill.color.setHex(0xe2dcff); mapSkyFill.groundColor.setHex(0x7650c0); sun.intensity = 0.92; sun.color.setHex(0xefe8ff); },
     skin: group => { const M = spaceMats(); dress(group, M.stone, M.floor); },
     mid: [poly(octagon(23), [octagon(15.5)]), rect(-8.5, 8.5, -8.5, 8.5)],

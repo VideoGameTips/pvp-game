@@ -1,7 +1,7 @@
 /* Jointed bodies use the vendored MIT-licensed cannon-es 0.20.0 engine. */
 (function () {
   'use strict';
-  let C=null,physics=null,map=null,lastBlast=null,accumulator=0;
+  let C=null,physics=null,map=null,lastBlast=null,accumulator=0,ticks=0;
   const active=[],resting=[],statics=new Map();
   const ready=import('./vendor/cannon-es.js').then(module=>{C=module;}).catch(error=>console.warn('[ragdoll] physics unavailable',error));
   const vec=p=>new C.Vec3(p.x,p.y,p.z);
@@ -138,7 +138,7 @@
   }
   function tick(dt){
     if(!physics||!active.length||window.PVP_UNDERWORLD?.paused||window.PVP_BACKROOMS?.paused)return;
-    const colliders=new Set(wallColliders);for(const [box,body] of statics)if(!body._terrain&&!colliders.has(box)){physics.removeBody(body);statics.delete(box);}
+    if(++ticks%15===0){const colliders=new Set(wallColliders);for(const [box,body] of statics)if(!body._terrain&&!colliders.has(box)){physics.removeBody(body);statics.delete(box);}}      // (walls that are gone, four times a second)
     accumulator+=Math.min(.05,dt);let steps=0;while(accumulator>=1/60&&steps++<3){physics.step(1/60);accumulator-=1/60;}
     const q=new THREE.Quaternion(),p=new THREE.Vector3(),offset=new THREE.Vector3(),parentQ=new THREE.Quaternion();
     for(const entry of [...active]){
@@ -189,4 +189,5 @@
     entry.life=1.35;entry.owned=id===myId;return true;
   }
   window.PVP_RAGDOLL={ready,death,knockdown,blast,tick,clear,viewCamera,hit,reset:mesh=>{if(mesh?._ragdoll)release(mesh._ragdoll,false);},resetLocal:()=>{for(const e of [...active])if(e.id===myId)release(e,false);},get entries(){return [...active,...resting];},get controlling(){return !!localCameraEntry();}};
+  eachFrame('ragdoll',tick,'equipment-sway-reset');
 })();

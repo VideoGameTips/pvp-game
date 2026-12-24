@@ -58,7 +58,14 @@
     if (isNew()) { const { matches, difficulty, ...numbers } = STARTER; Object.assign(cfg, numbers, { starter: true }); }
     return cfg;
   }
-  let lastMap = '';
+  const label = cfg => cfg.starter ? `${I18N.t('FIRST MATCHES')} · ${cfg.allies + 1}v${cfg.enemies}` : SETS.label(cfg.of);
+  let lastMap = '', nextMap = '';
+  const myMaps = cfg => (cfg.starter ? QUICK.starterMaps : mapPoolForMode(QUICK.mode)).filter(m => MAP_GROUPS[m]);
+  function drawNext() {                                   // the map of the next PLAY, not the one before; its files are fetched ahead of it
+    const maps = myMaps(config()), fresh = maps.filter(m => m !== lastMap), from = fresh.length ? fresh : maps;
+    nextMap = from[Math.floor(Math.random() * from.length)] || 'auto';
+    if (nextMap !== 'auto') fetchSoon(nextMap);
+  }
   function play() {
     if (!gunsReady()) { withGuns(play); return; }                                   // (looks.js: they are a moment behind the page)
     if (match || gameStarted || inLobby) teardownMatchWorld();
@@ -66,18 +73,21 @@
     for (const id of ['overlay', 'mode-screen', 'loadout-screen', 'shop-screen']) { const el = $(id); if (el) el.style.display = 'none'; }
     const cfg = selectedModeConfig = config();
     applyJumpTuning(false);
-    const maps = (cfg.starter ? QUICK.starterMaps : mapPoolForMode(QUICK.mode)).filter(m => MAP_GROUPS[m]), fresh = maps.filter(m => m !== lastMap);
     pvpMatch = null;
-    selectedMap = lastMap = (fresh.length ? fresh : maps)[Math.floor(Math.random() * (fresh.length || maps.length))] || 'auto';
+    if (!myMaps(cfg).includes(nextMap)) drawNext();                                 // (the first matches are over: other maps now)
+    selectedMap = lastMap = nextMap;
     hold(chosen()); sanitizeLoadoutSlots(); resetCombatResources();
     activeSlot = 'primary'; equipActiveSlot(); warmKit();
-    gameStarted = true;
-    const picked = selectedDifficulty;
-    if (cfg.starter) selectedDifficulty = STARTER.difficulty;                       // (the bots keep what they are made with)
-    try { spawnGameBots(); } finally { selectedDifficulty = picked; }
-    requestPointerLockSafe();
-    startLoop();
-    showFloatingSettingsButton(true);
+    startOnMap(() => {
+      gameStarted = true;
+      const picked = selectedDifficulty;
+      if (cfg.starter) selectedDifficulty = STARTER.difficulty;                     // (the bots keep what they are made with)
+      try { spawnGameBots(); } finally { selectedDifficulty = picked; }
+      requestPointerLockSafe();
+      startLoop();
+      showFloatingSettingsButton(true);
+      drawNext();
+    });
   }
 
   // Where the first screen leads to. window.PVP_WANT is what was pressed there (sushi-login.js); nothing: the lobby.
@@ -139,6 +149,7 @@
       mine.games++; if (won) mine.wins++; save();
       const last = mine.games >= STARTER.matches;
       if (line) line.textContent = last ? 'You know how it works now. From here on it is 5 against 5.' : won ? (mine.wins === 1 ? 'Your first win!' : 'Won again. You are getting good at this.') : draw ? '' : advice(m);
+      $('play-again-sub').textContent = label(config()) + ' · same loadout';      // (what the next one is, now that this one counts)
     }
   }
 
@@ -234,6 +245,7 @@
   });
 
   bindTap($('quick-play'), play);
+  addEventListener('load', () => setTimeout(() => { if (!nextMap) drawNext(); }, 1500));      // (after the first screen and the weapons)
   $('kit-btn')?.addEventListener('click', openKits);
-  window.PVP_EASY = { arrive, play, over, openKits, paint, keepHeld, get newcomer() { return isNew(); } };
+  window.PVP_EASY = { label, arrive, play, over, openKits, paint, keepHeld, get newcomer() { return isNew(); } };
 })();

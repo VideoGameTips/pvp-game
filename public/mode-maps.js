@@ -1,18 +1,16 @@
-// 🗺️ THE MAPS OF ONE MODE EACH: the practice range, the three M4 towers and Base Raid. Fetched with their mode (MODE_PACKS in packs.js, MODE_MAPS in
-// game.js); nobody else is ever sent there.
-
-registerMap('range');
-planOwnMap('range', () => {
-  const G = MAP_GROUPS.range;
+// The places one mode is played on, and nobody votes for: the shooting range, the M4 towers, Base Raid, the Zombie Tower and the
+// Warden's pit. Fetched when somebody opens the mode (map-list.js); what goes on in them stands with the modes, in game.js.
+const rangeMapColliders       = MAP_COLLIDERS.range;
+function buildRangeMap() {
   setMapBounds('range', 40, 90);
-  G._skyColor = 0xb3d4df;
+  rangeMapGroup._skyColor = 0xb3d4df;
   const shell=0xc9d2d2,steel=0x354449,teal=0x267b79,rubber=0x293632;
   const part=(x,y,z,w,h,d,color,collide=false)=>{
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
       new THREE.MeshPhongMaterial({color,shininess:color===steel?45:12}));
     mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;mesh.userData.mapStatic=true;
-    G.add(mesh);
-    if(collide){mesh.updateMatrixWorld(true);pushMeshColliders(MAP_COLLIDERS.range,mesh);}
+    rangeMapGroup.add(mesh);
+    if(collide){mesh.updateMatrixWorld(true);pushMeshColliders(rangeMapColliders,mesh);}
     return mesh;
   };
   const label=(text,sub,x,y,z,width,turn=0)=>{
@@ -23,7 +21,7 @@ planOwnMap('range', () => {
     ctx.fillStyle='#b9d5d1';ctx.font='32px Arial';ctx.fillText(sub,64,193,900);
     const texture=new THREE.CanvasTexture(cv);texture.colorSpace=THREE.SRGBColorSpace;
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,width/4),new THREE.MeshBasicMaterial({map:texture}));
-    mesh.position.set(x,y,z);mesh.rotation.y=turn;G.add(mesh);
+    mesh.position.set(x,y,z);mesh.rotation.y=turn;rangeMapGroup.add(mesh);
   };
   const cv=document.createElement('canvas');cv.width=cv.height=256;
   const ctx=cv.getContext('2d');ctx.fillStyle='#d1d7d6';ctx.fillRect(0,0,256,256);
@@ -35,7 +33,7 @@ planOwnMap('range', () => {
   texture.colorSpace=THREE.SRGBColorSpace;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,90),
     new THREE.MeshPhongMaterial({color:0xffffff,map:texture,bumpMap:texture,bumpScale:.025,shininess:14}));
-  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;G.add(floor);
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;rangeMapGroup.add(floor);
 
   // An outdoor downrange with a shaded firing house, never dividers through target paths.
   for(const x of [-20,20]){
@@ -80,54 +78,8 @@ planOwnMap('range', () => {
   part(-16,2,44.25,3.1,3.4,.08,teal);
   label('LOBBY','RETURN TO THE CLUBHOUSE',-16,4.4,44.12,5.5,Math.PI);
   label('SHOOTING RANGE','PVP ARENA / TRAINING DIVISION',5,4.5,44.12,18,Math.PI);
-  G.userData.trainingBays=5;
-});
-
-// What you shoot at there: a board on a pole.
-function buildRangeTargetMesh() {
-  const group = new THREE.Group();
-
-  // Pole
-  const poleMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), poleMat);
-  pole.position.set(0, 1.1, 0);
-  group.add(pole);
-
-  // Base
-  const baseMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.5), baseMat);
-  base.position.set(0, 0.04, 0);
-  group.add(base);
-
-  // Board (white backing)
-  const boardMat = new THREE.MeshLambertMaterial({ color: 0xf5f5f5 });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.05), boardMat);
-  board.position.set(0, 2.0, 0);
-  group.add(board);
-
-  // Bullseye rings — using flat discs (CylinderGeometry rotated x=PI/2)
-  const rings = [
-    { r: 0.30, color: 0x242e32, z: 0.035 },
-    { r: 0.20, color: 0xf5f2e6, z: 0.075 },
-    { r: 0.09, color: 0xe2ac42, z: 0.115 },
-  ];
-  rings.forEach(({ r, color, z }) => {
-    const rm = new THREE.Mesh(
-      new THREE.CylinderGeometry(r, r, 0.06, 16),
-      new THREE.MeshLambertMaterial({ color })
-    );
-    rm.rotation.x = Math.PI / 2;
-    rm.position.set(0, 2.0, z);
-    group.add(rm);
-  });
-
-  return group;
+  rangeMapGroup.userData.trainingBays=5;
 }
-
-// ──────────────────────────────────────────────────────────────────────────
-// M4 TOWERS: dark, tight, roofed kill-race arenas of two, three and four storeys (the taller, the wider). Every corner is a climb of
-// small steps from floor to floor; every upper floor is four decks round an open middle, so downstairs can shoot up.
-// ──────────────────────────────────────────────────────────────────────────
 function buildM4TowerMap(m, stories, scale) {
   const STORY_H = 4.15, half = 50 * scale, roofY = stories * STORY_H + 0.05, wallH = Math.max(12, roofY + 0.35);
   const deck = 0x747b80, wall = 0x454a50, trim = 0xa98d55, cover = 0x5b635f;
@@ -170,16 +122,6 @@ function buildM4TowerMap(m, stories, scale) {
   addMapBox(m, 0, 0.06, 0, 13 * scale, 0.04, 13 * scale, 0x24282b, 0, 0.9);
   MAP_GROUPS[m]._skyColor = 0x070809;
 }
-for (const [id, stories, scale] of [['m4_tower', 2, 1], ['m4_tower_big', 3, 1.15], ['m4_tower_super', 4, 1.30]]) {
-  registerMap(id);
-  planOwnMap(id, () => buildM4TowerMap(id, stories, scale));
-}
-
-// ──────────────────────────────────────────────────────────────────────────
-// BASE RAID — PvE compound assault. Player and allies start outside the south
-// breach; guards fill the courtyard, towers, barracks and command building.
-// ──────────────────────────────────────────────────────────────────────────
-registerMap('base_raid');
 function buildBaseRaidMap() {
   const m = 'base_raid';
   addMapGround(m, 0x4b5146, 0x30382f);
@@ -229,3 +171,155 @@ function buildBaseRaidMap() {
   MAP_GROUPS[m]._skyColor = 0x5c6670;
 }
 planOwnMap('base_raid', buildBaseRaidMap);
+planOwnMap('range', buildRangeMap);
+const TOWER_TH = 0.6, TOWER_HOLE = 1.5;                             // how thick a slab is, and half the hole a ladder comes up through
+const towerP = (k) => (k % 2 === 0 ? [-24, -24] : [24, 24]);        // where the ladder up from floor k stands (the hole is in the slab above): opposite corners
+function buildZombieTower() {
+  const name = ZOMBIE_TOWER_MAP, K = _bkBegin(name, TOWER_HALF * 2, TOWER_HALF * 2, 0x2a2e34), G = MAP_GROUPS[name];
+  G.remove(G.children[G.children.length - 1]);                        // the one sheet of ground _bkBegin laid: this floor has a texture
+  const rnd = _thRng(name + ':layout'), R = (a, b) => a + rnd() * (b - a), pickOf = (arr) => arr[Math.floor(rnd() * arr.length)];
+  const C = { wall: 0x262a2f, cover: 0x3a3f46, tall: 0x2f343b, rust: 0x4a3426, hi: 0x64583f, dark: 0x101214, slab: 0x1d2025, yellow: 0xe0b020, green: 0x39ff88, red: 0xff3a2a, pale: 0x6a6f78 };
+  const HF = TOWER_FH, TH = TOWER_TH, HALF = TOWER_HALF, CEIL = HF - TH;
+  const glow = _thBuf(), detail = _thBuf();
+  const deco = (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c);
+  MAP_TOWER.floors.length = 0; MAP_TOWER.lamps.length = 0; for (const k of Object.keys(_towerGrids)) delete _towerGrids[k];
+  const tex = _duelGridTexture('#16181b', '#1f2226', '#2c3036'); tex.repeat.set(HALF / 2, HALF / 2);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), new THREE.MeshLambertMaterial({ map: tex })); ground.rotation.x = -Math.PI / 2; G.add(ground);
+  const hall = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 - 4, HALF * 2 - 4), new THREE.MeshLambertMaterial({ color: 0x3a3f46 })); hall.rotation.x = -Math.PI / 2; hall.position.y = 0.012; G.add(hall);   // the lobby floor is lighter: it is the part that still holds
+  // the shell: four walls the whole height of the tower (open to the sky above the roof)
+  const SH = HF * (TOWER_FLOORS - 1) + 4, T2 = HALF * 2 + 3.2;
+  K.box(0, 0, -HALF - 0.8, T2, SH, 1.6, C.wall); K.box(0, 0, HALF + 0.8, T2, SH, 1.6, C.wall); K.box(-HALF - 0.8, 0, 0, 1.6, SH, T2, C.wall); K.box(HALF + 0.8, 0, 0, 1.6, SH, T2, C.wall);
+  const numTex = (txt) => surfTex('tower-num-' + txt, 256, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, s * 0.2, s, s * 0.6);
+    ctx.fillStyle = '#ffc828'; ctx.font = 'bold ' + Math.floor(s * (txt.length > 5 ? 0.2 : 0.3)) + 'px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, s / 2, s * 0.51);
+    ctx.strokeStyle = '#ffc828'; ctx.lineWidth = 5; ctx.strokeRect(5, s * 0.2 + 5, s - 10, s * 0.6 - 10);
+  });
+  const KINDS = ['pillars', 'barricade', 'rubble', 'containers', 'alcoves', 'open'];
+  let prev = '';
+  for (let k = 0; k < TOWER_FLOORS; k++) {
+    const y0 = k * HF, boxes = [], F = { boxes, hole: null, kind: '' }; MAP_TOWER.floors.push(F);
+    const arrive = k > 0 ? towerP(k - 1) : null, depart = k < TOWER_FLOORS - 1 ? towerP(k) : null;
+    const keepClear = (x, z, w, d, pad = 0) => [arrive, depart].some(p => p && Math.abs(x - p[0]) < w / 2 + 6.5 + pad && Math.abs(z - p[1]) < d / 2 + 6.5 + pad);
+    // a thing on this floor: it stops a body (the dead's routes read it from F.boxes); nothing is put on a ladder or on the spot where you arrive
+    const fb = (x, z, w, h, d, c, e = 0, rot = 0) => {
+      if (keepClear(x, z, w, d)) return null;
+      const m = K.box(x, y0 + e, z, w, h, d, c, rot);
+      if (e < 1.5 && h >= 0.4) { const ex = rot ? (Math.abs(Math.cos(rot)) * w + Math.abs(Math.sin(rot)) * d) / 2 : w / 2, ez = rot ? (Math.abs(Math.sin(rot)) * w + Math.abs(Math.cos(rot)) * d) / 2 : d / 2; boxes.push([x - ex, x + ex, z - ez, z + ez]); }
+      return m;
+    };
+    // the slab under this floor, with the hole you arrive by
+    if (k > 0) {
+      const h = { x0: arrive[0] - TOWER_HOLE, x1: arrive[0] + TOWER_HOLE, z0: arrive[1] - TOWER_HOLE, z1: arrive[1] + TOWER_HOLE }; F.hole = h;
+      _bkSlabHole(K, -HALF, HALF, -HALF, HALF, y0, TH, C.slab, h);
+      for (let i = 0; i < 12; i++) {                                    // hazard stripes round the lip of the hole, so it reads in the dark
+        const a = h.x0 - 0.7 + i * 0.5, c = i % 2 ? C.dark : C.yellow;
+        deco(a, a + 0.5, y0, y0 + 0.04, h.z0 - 0.7, h.z0 - 0.2, c); deco(a, a + 0.5, y0, y0 + 0.04, h.z1 + 0.2, h.z1 + 0.7, c);
+        deco(h.x0 - 0.7, h.x0 - 0.2, y0, y0 + 0.04, a, a + 0.5, c); deco(h.x1 + 0.2, h.x1 + 0.7, y0, y0 + 0.04, a, a + 0.5, c);
+      }
+    }
+    // the ladder up from here, through the slab above: on the face of the hole that looks towards the middle of the floor
+    if (depart) {
+      const [px, pz] = depart, north = pz < 0, zf = north ? pz - TOWER_HOLE : pz + TOWER_HOLE;
+      F.ladder = addGridLadder(name, px, zf + (north ? -0.07 : 0.07), north ? 0 : Math.PI, y0, y0 + HF, 1.25);
+      deco(px - 1.9, px + 1.9, y0, y0 + 0.03, pz - 1.9, pz + 1.9, C.yellow);                      // a painted square on the floor under it
+      // a light round the hole in the ceiling (green: open, red: the hatch is shut) and the hatch itself, which is there while the floor is not clear
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x39ff88 }), ringG = new THREE.Group();
+      for (const [x0, x1, z0, z1] of [[px - 1.5, px + 1.5, pz - 1.5, pz - 1.35], [px - 1.5, px + 1.5, pz + 1.35, pz + 1.5], [px - 1.5, px - 1.35, pz - 1.35, pz + 1.35], [px + 1.35, px + 1.5, pz - 1.35, pz + 1.35]]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.1, z1 - z0), ringMat); m.position.set((x0 + x1) / 2, y0 + CEIL - 0.05, (z0 + z1) / 2); m.userData.mapGlow = true; ringG.add(m);   // (mapGlow: the halo pass leaves it out: its colour changes)
+      }
+      G.add(ringG); F.ring = ringMat;
+      const hatch = new THREE.Group(); hatch.position.set(px, y0 + HF - 0.12, pz);
+      hatch.add(new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.14, 2.96), new THREE.MeshLambertMaterial({ color: 0x2a2d32 })));
+      for (const dz of [-0.9, 0, 0.9]) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.03, 0.16), new THREE.MeshBasicMaterial({ color: 0xff3a2a })); b.position.set(0, -0.08, dz); b.userData.mapGlow = true; hatch.add(b); }
+      hatch.visible = false; G.add(hatch); F.hatch = hatch;
+    }
+    // the walls of this floor: a baseboard, a stripe at the height of a hand, pilasters between the lamps
+    for (const [x0, x1, z0, z1] of [[-HALF, HALF, -HALF, -HALF + 0.2], [-HALF, HALF, HALF - 0.2, HALF], [-HALF, -HALF + 0.2, -HALF, HALF], [HALF - 0.2, HALF, -HALF, HALF]]) {
+      deco(x0, x1, y0, y0 + 0.4, z0, z1, 0x32373e); deco(x0, x1, y0 + 1.1, y0 + 1.2, z0, z1, k === TOWER_FLOORS - 1 ? 0x3a3f46 : 0x4a3426);
+    }
+    for (let a = -24; a <= 24; a += 12) for (const [x, z, w, d] of [[a, -HALF + 0.35, 1.2, 0.5], [a, HALF - 0.35, 1.2, 0.5], [-HALF + 0.35, a, 0.5, 1.2], [HALF - 0.35, a, 0.5, 1.2]]) deco(x - w / 2, x + w / 2, y0, y0 + CEIL, z - d / 2, z + d / 2, 0x2f343b);
+    // lamps on the ceiling (the only light a floor has of its own: a few real lights follow you from lamp to lamp)
+    if (k < TOWER_FLOORS - 1) for (const [x, z] of [[-16, -16], [16, -16], [-16, 16], [16, 16], [0, 0]]) {
+      deco(x - 0.6, x + 0.6, y0 + CEIL - 0.3, y0 + CEIL, z - 3.5, z + 3.5, 0xffc46a, true); MAP_TOWER.lamps.push([x, y0 + CEIL - 0.9, z, k]);
+    }
+    for (let i = 0; i < 8; i++) { const x = R(-29, 29), z = R(-29, 29), w = R(0.8, 3.2), d = R(0.8, 3.2); deco(x - w / 2, x + w / 2, y0 + 0.02, y0 + 0.028, z - d / 2, z + d / 2, i % 3 === 0 ? 0x2a0c0c : 0x0b0c0e); }     // stains
+    // what is on the floor
+    const kind = k === 0 ? 'hall' : k === TOWER_FLOORS - 1 ? 'roof' : (() => { let q; do { q = pickOf(KINDS); } while (q === prev); return q; })();
+    F.kind = kind; prev = kind;
+    const PIL = CEIL - 0.02;
+    const SECTION = {
+      hall() {                                                         // the lobby: pillars, benches along the walls, a reception desk, the lifts (out of order)
+        for (const x of [-20, -8, 8, 20]) for (const z of [-14, 8]) fb(x, z, 2.4, PIL, 2.4, C.tall);
+        for (const s of [-1, 1]) for (const z of [-12, 4, 18]) fb(s * 29.4, z, 2.4, 0.9, 7, C.cover);
+        fb(0, -17, 12, 1.2, 2.2, C.hi); fb(-8, -17, 1.2, 0.5, 0.5, C.rust, 1.2); fb(4, -9, 3, 0.8, 1.2, C.cover); fb(-12, 4, 2.6, 0.8, 1.2, C.cover);
+        for (const z of [-10, 0, 10]) { deco(HALF - 0.45, HALF - 0.05, y0, y0 + 3.6, z - 1.5, z + 1.5, C.dark); deco(HALF - 0.5, HALF - 0.3, y0 + 3.0, y0 + 3.2, z - 1.1, z + 1.1, C.red, true); }
+        deco(-9, 9, y0 + 4.6, y0 + 5.4, -HALF + 0.02, -HALF + 0.3, 0x101214); deco(-8.6, 8.6, y0 + 4.7, y0 + 5.3, -HALF + 0.3, -HALF + 0.34, C.yellow, true);   // a sign over the desk
+      },
+      pillars() {
+        for (const x of [-21, -7, 7, 21]) for (const z of [-21, -7, 7, 21]) if (rnd() > 0.2) fb(x, z, 2.4, PIL, 2.4, C.tall);
+        for (let i = 0; i < 4; i++) fb(R(-16, 16), R(-16, 16), R(2.4, 5), 1.2, R(1.2, 2.4), C.cover);
+      },
+      barricade() {
+        for (const [z, off] of [[-20, 4], [-7, -6], [7, 6], [20, -4]]) { fb(off - 8, z, 22, 1.3, 1.4, C.cover); fb(off + 14, z + (z < 0 ? 1 : -1) * 2, 8, 1.3, 1.4, C.cover); fb(off - 20, z, 3.4, 2.2, 3.4, rnd() < 0.5 ? C.rust : C.hi); }
+      },
+      rubble() {
+        const n = 16 + Math.floor(rnd() * 6);
+        for (let i = 0; i < n; i++) fb(R(-29, 29), R(-29, 29), R(2, 6), R(0.8, 2.6), R(2, 5.5), pickOf([C.cover, C.rust, C.tall]), 0, rnd() < 0.25 ? R(-0.7, 0.7) : 0);
+      },
+      containers() {
+        for (const z of [-20, -7, 7, 20]) for (const [x0, x1] of [[-29, -8], [8, 29]]) { let x = x0; while (x + 9 < x1 + 1) { if (rnd() > 0.3) fb(x + 4.5, z, 9, 2.6, 3.2, pickOf([C.rust, C.hi, C.cover])); x += 10.5; } }
+      },
+      alcoves() {                                                      // four partitions in turn from the east wall and the west wall: a zig-zag of corridors
+        const wall = (x0, x1, z) => { fb((x0 + x1) / 2, z, x1 - x0, 3.2, 1.2, C.tall); };
+        wall(6, HALF, -18); wall(-HALF, -6, -6); wall(6, HALF, 6); wall(-HALF, -6, 18);
+        for (const [x, z] of [[-12, -12], [14, 0], [-14, 12], [12, 24]]) fb(x, z, 3, 1.4, 3, C.rust);
+      },
+      open() {
+        for (const x of [-12, 12]) for (const z of [-12, 12]) fb(x, z, 3.2, PIL, 3.2, C.tall);
+        for (let i = 0; i < 7; i++) fb(R(-26, 26), R(-26, 26), R(2, 5), 1.3, R(1.2, 2.2), C.cover);
+      },
+      roof() {                                                         // the open roof: a helipad, generators, the radio mast, crates
+        for (const [x, z] of [[-14, 6], [14, -6], [0, 22], [0, -22]]) { fb(x, z, 4.4, 2.2, 2.4, C.cover); deco(x - 1.6, x + 1.6, y0 + 2.2, y0 + 2.35, z - 0.7, z + 0.7, C.green, true); }
+        for (const x of [-26, 26]) for (const z of [-26, 26]) { fb(x, z, 1.2, 9, 1.2, C.tall); deco(x - 0.7, x + 0.7, y0 + 9, y0 + 9.4, z - 0.7, z + 0.7, 0xffe0a0, true); MAP_TOWER.lamps.push([x, y0 + 8.4, z, k]); }       // floodlight poles
+        MAP_TOWER.lamps.push([0, y0 + 15.5, 0, k]);
+        fb(0, 0, 0.9, 16, 0.9, C.cover); for (let a = 2; a < 16; a += 3) deco(-1.2, 1.2, y0 + a, y0 + a + 0.15, -0.1, 0.1, C.pale); deco(-0.3, 0.3, y0 + 16, y0 + 16.5, -0.3, 0.3, C.red, true);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(9, 10, 36), new THREE.MeshBasicMaterial({ color: C.yellow, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = y0 + 0.05; G.add(ring);
+        for (let i = 0; i < 6; i++) fb(R(-24, 24), R(-24, 24), R(1.6, 2.4), R(0.9, 1.6), R(1.6, 2.4), pickOf([C.rust, C.hi, C.cover]));
+      },
+    };
+    SECTION[kind]();
+    // a big number on the wall by the hole you arrive at
+    if (arrive || k === 0) {
+      const label = k === 0 ? 'GROUND' : k === TOWER_FLOORS - 1 ? 'ROOF' : 'FLOOR ' + k;
+      const near = arrive ? arrive : [-24, -24], north = near[1] < 0;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: numTex(label), transparent: true }));
+      sign.position.set(near[0] + 5, y0 + 3.3, north ? -HALF + 0.12 : HALF - 0.12); sign.rotation.y = north ? 0 : Math.PI; G.add(sign);
+    }
+  }
+  for (const c of MAP_COLLIDERS[name]) if (c.max.y > 14) c.tall = true;     // a floor above 14 m is still a floor
+  MAP_SPAWNS[name] = { ally: { x0: -6, x1: 6, z0: 22, z1: 28 }, enemy: { x0: -6, x1: 6, z0: -28, z1: -22 } };
+  MAP_BOT_BOUNDS[name] = { halfX: HALF - 1, halfZ: HALF - 1 };
+  MAP_TOWER.wake = { x: 0, z: 2 }; MAP_ZOMBIE_WAKE[name] = MAP_TOWER.wake;
+  K.poi('lobby', 0, 0, 0);
+  _thMesh(G, detail, false); _thMesh(G, glow, true);
+  G.userData.identityRefined = true;
+  G._skyColor = 0x020309;
+}
+_BESPOKE.zombie_tower = buildZombieTower;
+planOwnMap('zombie_tower');
+function buildBossArenaLayout() {
+  const name = 'boss_arena', R = 62, K = _bkBegin(name, R * 2 + 16, R * 2 + 16, 0x2a2d34), G = MAP_GROUPS[name];
+  const flat = (geo, color, op, y) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: op < 1, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = y; G.add(m); return m; };
+  flat(new THREE.CircleGeometry(R, 72), 0x30343c, 1, 0.02);                                              // the round floor
+  for (const [r, col] of [[10, 0xff8a1a], [22, 0x4a5362], [34, 0x4a5362], [46, 0x4a5362], [58, 0xff8a1a]]) flat(new THREE.RingGeometry(r - 0.25, r + 0.25, 96), col, 0.9, 0.04);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, m = flat(new THREE.PlaneGeometry(0.4, 12), 0x4a5362, 0.8, 0.05); m.rotation.z = -a; m.position.set(Math.sin(a) * 28, 0.05, Math.cos(a) * 28); }   // spokes
+  const N = 56, seg = 2 * Math.PI * R / N + 0.8;                                                           // the wall: tangent boxes round a circle
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; K.box(Math.sin(a) * R, 0, Math.cos(a) * R, seg, 11, 2.4, i % 2 ? 0x2e323a : 0x353a43, a); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.5236; K.box(Math.sin(a) * 27, 0, Math.cos(a) * 27, 3.4, 7, 3.4, 0x3d424c, a); }                    // pillars
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; K.box(Math.sin(a) * 44, 0, Math.cos(a) * 44, 7, 1.7, 1.6, 0x4a505b, a); }                         // low blocks
+  K.box(0, 0, 0, 7, 2.6, 7, 0x1c2027);                                                                     // under the boss: solid, so you cannot walk through it (low, so nothing it fires starts inside it)
+  G._skyColor = 0x07080c;
+}
+_BESPOKE.boss_arena = buildBossArenaLayout;
+planOwnMap('boss_arena');
+for (const [id, stories, scale] of [['m4_tower', 2, 1], ['m4_tower_big', 3, 1.15], ['m4_tower_super', 4, 1.30]]) planOwnMap(id, () => buildM4TowerMap(id, stories, scale));

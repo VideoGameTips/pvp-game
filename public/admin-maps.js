@@ -84,6 +84,7 @@ function planAdminCustomMap(docLike) {
   const doc = safeAdminMapDoc(docLike), here = activeMapName === doc.id;
   registerMap(doc.id);
   MAP_GROUPS[doc.id]._customLabel = doc.name;
+  MODE_MAPS[doc.id] = { files: doc.baseMap === 'empty' ? ['map-kit.js'] : mapFiles(doc.baseMap) };      // (a copy of a map is drawn by the files of that map)
   remakeMap(doc.id, () => buildAdminCustomMap(doc), () => { flatShadeMap(MAP_GROUPS[doc.id]); weatherMapGroup(MAP_GROUPS[doc.id]); });
   if (here) finishMap(doc.id);
   return doc;

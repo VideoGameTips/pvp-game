@@ -285,7 +285,7 @@
     S.reachAt = now + (item.cooldown || 800) * 1.1;
     try { botHitsMe(bot.id, item.id); } catch (e) { return false; }
     try {
-      armRemoteMesh(remoteMeshes[bot.id], item.id); setTimeout(() => { try { if (!bot.dead) armRemoteMesh(remoteMeshes[bot.id], bot.weaponId); } catch (e) {} }, 420);
+      armRemoteMesh(remoteMeshes[bot.id], item.id); inMatch(420, () => { if (!bot.dead && remoteMeshes[bot.id]) armRemoteMesh(remoteMeshes[bot.id], bot.weaponId); });
       playSoundEvent('melee_heavy', { position: new THREE.Vector3(bot.x, (bot.y || 0) + 1, bot.z), remote: true, volume: 0.7, minGap: 80 });
       spawnHitParticle(new THREE.Vector3(px, 1.3, pz));
     } catch (e) {}
@@ -334,7 +334,9 @@
     bot.yVel = Math.max(bot.yVel || 0, up); bot.y = Math.max(bot.y || 0, (bot.y || 0) + 0.05);
     bot._airCarryX = dirx * carry; bot._airCarryZ = dirz * carry; bot._airCarryUntil = now + 900; bot._slideUntil = 0;
   }
-  const mines = [];
+  // (one drawing for every mine; they go when the match does)
+  const mines = [], MINE = [new THREE.CylinderGeometry(0.55, 0.55, 0.08, 14), new THREE.MeshBasicMaterial({ color: 0xff3a2a })];
+  NM.clear = () => { for (const m of mines) scene.remove(m.mesh); mines.length = 0; };
   NM.utility = function (bot, target, now, ctx) {
     const S = A(bot), real = realOf(target), blind = !!(target && target._phantom), onGround = ctx ? ctx.onGround : true;
     // mines already laid by this bot: they go off when an enemy walks onto them (and fade after 40 s)
@@ -397,12 +399,12 @@
     }
     // 💣 land mine: on the route it predicts for a runner (visible, and it fades)
     if (util.id === 'land_mine') {
-      if (mines.filter(m => m.owner === bot.id).length >= 2 || !S.mem) return;
+      if (!S.mem || mines.filter(m => m.owner === bot.id).length >= 2) return;
       const age = (now - S.mem.t) / 1000;
       if (!(blind ? (age > 1.2 && age < 6) : (S.style.retreat && dist > 10 && dist < 22 && hasLOS))) return;
       const px = S.mem.x + S.mem.vx * 1.6, pz = S.mem.z + S.mem.vz * 1.6;
       if (!hasLineOfSight(bot.x, bot.z, px, pz) && Math.hypot(px - bot.x, pz - bot.z) > 14) return;
-      let mesh = null; try { mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 14), new THREE.MeshBasicMaterial({ color: 0xff3a2a })); mesh.position.set(px, 0.05, pz); scene.add(mesh); } catch (e) {}
+      const mesh = new THREE.Mesh(...MINE); mesh.position.set(px, 0.05, pz); scene.add(mesh);
       mines.push({ id: util.id, owner: bot.id, x: px, z: pz, y: 0, mesh, until: now + 40000 });
       use(7000); return;
     }

@@ -216,7 +216,7 @@
     const floor = [...right.map(([x, z]) => [x, z]), ...right.slice().reverse().filter(p => p[1] > 0).map(([x, z]) => [x, -z]),
       ...right.map(([x, z]) => [-x, -z]), ...right.slice().reverse().filter(p => p[1] > 0).map(([x, z]) => [-x, z])];
     sheetMap(id, {
-      name: spec.name, desc: spec.desc, mid: [poly(floor)], spawn: half - 1.2, sky: 0x9ccbf6, zen: 0x3f78d6, music: spec.music, light: spec.light || light, skin: dress,
+      mid: [poly(floor)], spawn: half - 1.2, light: spec.light || light, skin: dress,
       draw: K => {
         const T = tools(id, K);
         const apron = K.lookOne(0, 0, 2 * q[q.length - 1][0] + 40, 2 * (wallZ + deep) + 36, -0.06, -1.3); apron.userData.floor = true; apron.userData.apron = true;
@@ -262,8 +262,7 @@
 
   // ═══════════════ CROSSSHIFT v2 ═══════════════
   arena('crossshift_v2', {
-    name: 'Crossshift v2', music: 'neon', half: 3.6, deep: 4.5, height: 6, banner: 7.6,
-    desc: 'Crossshift v2: close quarters on three levels. A high platform over a lit underpass, four ramps up to it, catwalks to the side arches, two-storey corner houses and long stairs down the sides.',
+    half: 3.6, deep: 4.5, height: 6, banner: 7.6,
     q: [[3.6, 23], [15, 23], [24, 14], [24, 0]],
     draw: T => {
       // ── the middle ──
@@ -337,8 +336,7 @@
   // ═══════════════ CROSSSHIFT S2: the compact one ═══════════════
   const JUMPS = [];
   arena('crossshift_s2', {
-    name: 'Crossshift S2', music: 'storm', half: 3.4, deep: 4.5, height: 5.5, banner: 6.8,
-    desc: 'Crossshift S2: compact and fast. A platform over a centre tunnel, catwalks to the side walkways, and two yellow jump ramps that throw you high into the air.',
+    half: 3.4, deep: 4.5, height: 5.5, banner: 6.8,
     q: [[3.4, 17], [11.5, 17], [18, 10.5], [18, 0]],
     draw: T => {
       // ── the middle: a longer platform, the tunnel under it ──
@@ -426,8 +424,7 @@
   // a walkway over each spawn exit with stairs down, catwalks from it to the side towers, and bridges from those onto the lane roofs.
   const FLANK_JUMPS = [];
   arena('super_flank', {
-    name: 'Super Flank', music: 'neon', half: 3.6, deep: 4.5, height: 6, banner: 8,
-    desc: 'Super Flank: the centre is bare and deadly. Win it round the sides: purple flank lanes with covered tunnels, four launch ramps, catwalks and bridges overhead.',
+    half: 3.6, deep: 4.5, height: 6, banner: 8,
     q: [[3.6, 24], [12, 24], [19.5, 20.5], [23.8, 12.5], [25, 4], [25, 0]],
     light: () => { mapAmbient.intensity = 0.7; mapSkyFill.intensity = 0.78; mapSkyFill.color.setHex(0xd6d0ff); mapSkyFill.groundColor.setHex(0x8f58d8); sun.intensity = 0.85; sun.color.setHex(0xffeee8); },
     draw: T => {

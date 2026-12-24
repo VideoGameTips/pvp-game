@@ -45,9 +45,8 @@
     paint: (c, x, z) => { if (Math.hypot(x, z) < 17) c.setHex(0x8a3418); } });                              // the crater floor still glows
 
   sheetMap(ID, {
-    name: 'Volcano Island', big: true, spawn: 12, sky: 0xc9785a, zen: 0x4a2b46, music: 'forge', wall: 220,
-    outline: [[-HALF, HALF], [HALF, HALF], [HALF, -HALF], [-HALF, -HALF]], fog: [180, 800], fx: [], snd: { wind: .12 },
-    desc: 'Volcano Island: one great volcano in a sea of lava that slowly rises. King of the Hill only.',
+    spawn: 12, wall: 220,
+    outline: [[-HALF, HALF], [HALF, HALF], [HALF, -HALF], [-HALF, -HALF]],
     light: () => { mapAmbient.intensity = .6; mapSkyFill.intensity = .6; mapSkyFill.color.setHex(0xffd9c0); mapSkyFill.groundColor.setHex(0xaa4422); sun.intensity = 1.35; sun.color.setHex(0xffd0a0); },
     skin: onlyScenery,   // the land and the rocks below are what you see
     draw: K => {

@@ -1658,6 +1658,9 @@ const GAME_MODE_CONFIGS = {
   'koth_volcano': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'volcano_isle' },   // rising lava (public/volcano-isle.js)
   'koth_islands': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'island_war' },   // islands, planes, bases (public/island-war.js)
   'koth_hills':   { type: 'br',         allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'hill_country' },   // Vastlands 2 (public/hill-country.js)
+  // the same in squads: public/squad-mode.js (a pack) deals them out and brings you back while a mate lives
+  'squad3':     { type: 'br', squad: 3, squads: 33, allies: 2, enemies: 96, mapSize: 440 },
+  'squad4':     { type: 'br', squad: 4, squads: 25, allies: 3, enemies: 96, mapSize: 440 },
   // 🎮 ARCADE MODES — fast & gimmicky FFA variants
   'gungame':    { type: 'arcade', subtype: 'gungame',  allies: 0, enemies: 7, timeLimit: 300, arcade: true },
   'oitc':       { type: 'arcade', subtype: 'oitc',     allies: 0, enemies: 5, timeLimit: 240, arcade: true }, // One in the Chamber
@@ -1674,8 +1677,6 @@ const GAME_MODE_CONFIGS = {
 let selectedModeConfig = null;
 const gameBots = [];       // {id, team, weaponId, x, z, rotY, hp, dead, state, wanderAngle, wanderTimer, lastShot, lastBotMove}
 let botMoveTimer = 0;
-let rangeTargets = []; // { id, baseX, z, moving, dir, speed, respawnAt }
-let rangeStats   = { shots: 0, hits: 0 };
 const BOT_MOVE_INTERVAL = 0.033; // send position updates every 33ms (30 Hz, like the players' own)
 
 // ── 🛒 Shop: weapon cost table (mirrors server.js WEAPON_COSTS) ────────────
@@ -1852,10 +1853,6 @@ function chooseBotSupportId(id) {
 }
 
 let match = null; // active match state (see initMatch)
-let frontlineState = null;
-let lastStandState = null;
-let ddayState = null;
-let ddayGrenades = []; // falling grenade meshes for the opening barrage
 
 function formatMatchTime(secs) {
   if (secs === Infinity) return 'UNLIMITED';
@@ -3685,7 +3682,7 @@ function resolveWallCollisions() {
 // feetY: how high the feet of whoever moves are. 0 for bots, who stand on the floor.
 function resolvePosCollisions(px, pz, feetY = 0) {
   const RADIUS = PLAYER_RADIUS;
-  for (const box of wallColliders) {
+  for (const box of wallsAt(px, pz)) {
     if (feetY >= box.max.y - 0.08) continue;
     // A slab overhead (a roof, a deck, a bridge) is not in the way, only what overlaps the body is: or every bot under it is pushed out to its edge.
     if (box.min.y >= feetY + 1.8) continue;
@@ -3731,12 +3728,14 @@ MAP_IDS.push(...CONCEPT_MAP_IDS);
 const TEN_MAP_IDS = ['iron_harbor', 'siegebreaker', 'dead_city', 'fracture_canyon', 'megaforge', 'titan_carrier'];   // the six 10v10 block maps (buildTenMap)
 MAP_IDS.push(...TEN_MAP_IDS);
 // 🆕 The maps are being remade: every map made before this is ARCHIVED (still built, never dealt), and every normal mode plays the new ones.
-// Add each rebuilt map here (and in server.js); archived layouts stay out of rotation.
-const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard'];
-MAP_IDS.push(...NEW_MAP_IDS);
-const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, NEW_MAP_IDS);
-const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
-// What a picked map means in a mode: a duel map is 1v1's, anywhere else the pick counts as random. It must keep the duel map the VOTE chose.
+// Each stands in map-list.js (and in server.js); archived layouts stay out of rotation.
+const NEW_MAP_IDS = [];                                                        // (map-list.js fills it: addMap)
+const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS);
+const ARCHIVED_MAP_IDS = new Set(MAP_IDS);
+// A picked map only counts in the mode it was made for: a duel map left over from a 1v1 is 'auto' anywhere else.
+// Which map a pick means in a mode: a duel map is 1v1's (anywhere else the pick counts as random). It is what
+// spawnGameBots resolves the map from, so it has to keep the duel map the VOTE chose (lobbyStart puts it in
+// selectedMap); returning 'auto' for it here re-rolled a random duel map and ignored the vote.
 function effectivePickedMap(modeId, map) {
   if (map !== 'auto' && !MAP_IDS.includes(map) && !MAP_GROUPS[map]) return 'auto';
   if (DUEL_ONLY_MAPS.has(map) && modeId !== '1v1' && modeId !== '2v2') return 'auto';
@@ -3744,8 +3743,7 @@ function effectivePickedMap(modeId, map) {
   if ((CONCEPT_MAP_IDS.includes(map) || TEN_MAP_IDS.includes(map) || NEW_MAP_IDS.includes(map)) && !mapPoolForMode(modeId).includes(map)) return 'auto';
   return map;
 }
-const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];   // 10v10's own maps
-const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps, filled by public/grid-pack.js
+const BIG_NEW_MAP_IDS = [], FIVE_NEW_MAP_IDS = [];                              // 10v10's own maps and 5v5's (map-list.js: pools)
 function mapPoolForMode(modeId) {
   // Only the new maps are dealt; large-team layouts stay in 10v10. Mirrors server.js.
   const koth = m => m === 'vastlands' || m === 'volcano_isle' || m === 'island_war' || m === 'hill_country';                    // far too big for a team fight: King of the Hill's alone
@@ -3791,44 +3789,6 @@ function registerRamp(mapName, r) {
   const len = Math.hypot(r.ux, r.uz) || 1;
   (MAP_RAMPS[mapName] ||= []).push({ ...r, ux: r.ux / len, uz: r.uz / len, tan: r.rise / r.run });
 }
-// 📐 A 45-degree ramp with a landing on top. (x0, z0) is the middle of its foot, (ux, uz) the way it climbs: (0,1) (0,-1) (1,0) or (-1,0). What you
-// see is a wedge, what you walk on are hidden 0.25 m steps. Returns the box round all of it.
-function addRamp(mapName, x0, z0, ux, uz, o = {}) {
-  const RW = o.width || 5, RISE = o.rise || 3, RUN = o.run || RISE, LAND = o.landing == null ? 2.5 : o.landing, STEP = 0.25;
-  const cMain = o.color != null ? o.color : 0xff9933, cLand = o.landColor != null ? o.landColor : 0xffb866, cLip = o.lipColor != null ? o.lipColor : 0xffee88;
-  const th = Math.atan2(-uz, ux);                                   // turns shape-x onto (ux, uz)
-  const zx = Math.sin(th), zz = Math.cos(th);                       // the extrusion's own direction
-  const wedge = new THREE.Shape();
-  wedge.moveTo(0, 0); wedge.lineTo(RUN, 0); wedge.lineTo(RUN, RISE); wedge.closePath();
-  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(wedge, { depth: RW, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color: cMain }));
-  mesh.rotation.y = th;
-  mesh.position.set(x0 - zx * RW / 2, 0, z0 - zz * RW / 2);
-  MAP_GROUPS[mapName].add(mesh);
-  const alongX = Math.abs(ux) > 0.5;
-  const at = (dist) => [x0 + ux * dist, z0 + uz * dist];
-  const box = (dist0, len, y, h, color) => {                        // a slab from dist0, len long along the ramp
-    const [cx, cz] = at(dist0 + len / 2);
-    return addMapBox(mapName, cx, y, cz, alongX ? len : RW, h, alongX ? RW : len, color);
-  };
-  // The ground under you is the highest box within your radius, so the step half a body AHEAD: the hidden steps sit one radius on and half a step lower.
-  const n = Math.round(RISE / STEP), d = RUN / n;
-  for (let i = 0; i < n; i++) {
-    const h = (i + 0.5) * STEP;
-    const had = MAP_COLLIDERS[mapName].length;
-    box(PLAYER_RADIUS + i * d, d, h / 2, h, cMain).visible = false;   // collision only
-    for (const c of MAP_COLLIDERS[mapName].slice(had)) c.rampStair = true;
-  }
-  registerRamp(mapName, { x0, z0, ux, uz, run: RUN, rise: RISE, halfW: RW / 2 });
-  if (LAND > 0) {
-    box(RUN, LAND, RISE / 2, RISE, cLand);                          // the landing on top
-    box(RUN + LAND - 0.1, 0.1, RISE + 0.05, 0.1, cLip);             // lip stripe
-  }
-  const [ex, ez] = at(RUN + Math.max(0, LAND));
-  const half = RW / 2;
-  return alongX
-    ? { minX: Math.min(x0, ex), maxX: Math.max(x0, ex), minZ: z0 - half, maxZ: z0 + half }
-    : { minX: x0 - half, maxX: x0 + half, minZ: Math.min(z0, ez), maxZ: Math.max(z0, ez) };
-}
 // Height of a ramp's surface at (x, z), or null when that point is off the ramp.
 function rampSurfaceAt(r, x, z) {
   const along = (x - r.x0) * r.ux + (z - r.z0) * r.uz;
@@ -3843,7 +3803,7 @@ function botGroundYAt(x, z, fromY = 0, stepUp = 0.95, dropReach = 1.25) {
     if (y == null) continue;
     if (y <= fromY + stepUp && fromY - y <= dropReach) ground = Math.max(ground, y);
   }
-  for (const box of wallColliders) {
+  for (const box of wallsAt(x, z)) {
     if (!_standable(box)) continue;
     if (x < box.min.x - PLAYER_RADIUS || x > box.max.x + PLAYER_RADIUS) continue;
     if (z < box.min.z - PLAYER_RADIUS || z > box.max.z + PLAYER_RADIUS) continue;
@@ -3904,36 +3864,33 @@ function registerMap(name) {
 function setMapBounds(mapName, width, depth = width) {
   MAP_BOUNDS[mapName] = { halfX: width / 2, halfZ: depth / 2 };
 }
-// Empties a map so a layout can be built on top of it: every child of the group, every collider and gimmick.
-function resetMapContents(name) {
-  if (isArchivedLobbyMap(name)) return;
-  const group = MAP_GROUPS[name];
-  if (!group) return;
-  while (group.children.length) {
-    const child = group.children.pop();
-    if (child.parent) child.parent.remove(child);
-  }
-  MAP_COLLIDERS[name] = [];
-  MAP_LADDERS[name] = [];
-  MAP_GIMMICKS[name] = { damageZones: [], jumpPads: [], iceZones: [], oilZones: [], lowGravZones: [] };
-}
 
 registerMap('battlefield');
-const battlefieldMapGroup = MAP_GROUPS.battlefield;
-const battlefieldMapColliders = MAP_COLLIDERS.battlefield;
+registerMap('range');
+registerMap('obby');
+const rangeMapGroup       = MAP_GROUPS.range;
 
 // 🗺️ The maps from before the remake (ARCHIVED_MAP_IDS) are in old-maps.js, which is not part of the page: only the story campaign, the Battle
 // Simulator, an old replay and the admin's map builder still ask for one. needMap(id).then(() => activateMap(id)): it is fetched the first time.
-// The practice range, the three M4 towers and Base Raid belong to one mode each: they are in mode-maps.js, which selectMode fetches (MODE_PACKS).
-const M4_TOWER_MAP_NAMES = new Set(['m4_tower', 'm4_tower_big', 'm4_tower_super']), MODE_MAPS = new Set([...M4_TOWER_MAP_NAMES, 'range', 'base_raid']);
-const listMap = id => MAP_GROUPS[id] ? Promise.resolve() : MODE_MAPS.has(id) ? needPack('modeMaps') : ARCHIVED_MAP_IDS.has(id) ? needPack('oldMaps').then(() => buildOldMap(id)) : Promise.resolve();      // on the list, without building it
-const needMap = id => listMap(id).then(() => buildMapSlowly(id));
+// How a map is fetched and built (listMap, needMap, withMap): map-loader.js.
 
 function activateMap(name) {
   if (!MAP_GROUPS[name] && typeof buildOldMap === 'function') buildOldMap(name);
   finishMap(name);                              // built and dressed, all of it (map-loader.js)
-  // ⚡ The other maps leave the scene, they are not merely hidden: three.js walks through every hidden thing once a frame (it cost 4.5 ms).
-  // Nothing needs them there: colliders live in MAP_COLLIDERS, and the killcam looks at MAP_GROUPS[activeMapName] itself.
+  if (!mapHere(name)) comeWhenItIsHere(name);
+  // ⚡ DETACH the other maps, do not merely hide them (#73). three.js skips an
+  // invisible subtree when it builds the render list, but updateMatrixWorld
+  // recurses unconditionally and renderer.render calls it once a frame — so
+  // sixty-three maps sitting in the scene cost 23,287 nodes of matrix walk
+  // every frame whether or not anyone can see them. Measured on blank, same
+  // camera, identical 171 draw calls either way: 8.0 ms attached, 3.5 ms
+  // detached, and scene.updateMatrixWorld alone 5.56 ms → 1.01 ms.
+  //
+  // Nothing here depends on a map group being in the scene: colliders live in
+  // MAP_COLLIDERS and are built at addMapBox time, the killcam raycasts
+  // MAP_GROUPS[activeMapName] directly, and nothing iterates scene.children.
+  // (matrixWorldAutoUpdate = false on the inactive groups was measured and does
+  // nothing — 9.40 → 9.60 ms. Don't.)
   const _target = MAP_GROUPS[name];
   for (const [n, g] of Object.entries(MAP_GROUPS)) {
     const on = (n === name);
@@ -3965,131 +3922,45 @@ function activateMap(name) {
 }
 
 
-// ── The battlefield: four bunkers at z 24 for you and yours, wire at z 0 and 4, and they come from z -38 ──
-function buildBattlefieldMap() {
-  setMapBounds('battlefield', 100, 100);
-  const addBF = (x, y, z, w, h, d, mat, collide, rotY) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    if (rotY) m.rotation.y = rotY;
-    battlefieldMapGroup.add(m);
-    if (collide) { m.updateMatrixWorld(true); pushMeshColliders(battlefieldMapColliders, m); }
-  };
+function buildRangeTargetMesh() {
+  const group = new THREE.Group();
 
-  // Ground (muddy green)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 100),
-    new THREE.MeshLambertMaterial({ color: 0x5e7a3a }));
-  ground.rotation.x = -Math.PI / 2;
-  battlefieldMapGroup.add(ground);
+  // Pole
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), poleMat);
+  pole.position.set(0, 1.1, 0);
+  group.add(pole);
 
-  // Hill platform (visual: raised ground behind barbed wire)
-  const hillMat = new THREE.MeshLambertMaterial({ color: 0x6a8a40 });
-  addBF(0, 0.3, 22, 100, 0.6, 36, hillMat, false); // z=4 to z=40
+  // Base
+  const baseMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.5), baseMat);
+  base.position.set(0, 0.04, 0);
+  group.add(base);
 
-  // Grid helper
-  const grid = new THREE.GridHelper(100, 50, 0x3a5a22, 0x3a5a22);
-  grid.position.y = 0.01;
-  battlefieldMapGroup.add(grid);
+  // Board (white backing)
+  const boardMat = new THREE.MeshLambertMaterial({ color: 0xf5f5f5 });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.05), boardMat);
+  board.position.set(0, 2.0, 0);
+  group.add(board);
 
-  // Boundary walls (same footprint as blank map)
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a3a20 });
-  [
-    [100,4,1, 0,2,-50], [100,4,1, 0,2,50],
-    [1,4,100,-50,2,0],  [1,4,100, 50,2,0],
-  ].forEach(([w,h,d,x,y,z]) => {
-    addBF(x, y, z, w, h, d, wallMat, true);
-  });
-
-  // Hill front cliff wall at z=6 — with 3 ramp gaps at x=-20, 0, +20
-  // Segments: x=-50 to -24, x=-16 to -4, x=+4 to +16, x=+24 to +50
-  const cliffMat = new THREE.MeshLambertMaterial({ color: 0x4a3c24 });
-  [
-    [-37, 2.5, 6, 26, 5, 1],  // far left
-    [-10, 2.5, 6, 12, 5, 1],  // center-left
-    [+10, 2.5, 6, 12, 5, 1],  // center-right
-    [+37, 2.5, 6, 26, 5, 1],  // far right
-  ].forEach(([x,y,z,w,h,d]) => addBF(x, y, z, w, h, d, cliffMat, true));
-
-  // Barbed wire — 2 rows before the hill
-  const wireMat  = new THREE.MeshLambertMaterial({ color: 0x777777 });
-  const postMat  = new THREE.MeshLambertMaterial({ color: 0x555555 });
-  for (const wireZ of [-1, 3]) {
-    for (let x = -48; x < 50; x += 4) {
-      // Vertical post (with collider to slow bots)
-      addBF(x, 0.7, wireZ, 0.14, 1.4, 0.14, postMat, true);
-      // Upper wire (visual)
-      addBF(x+2, 0.95, wireZ, 4, 0.04, 0.04, wireMat, false);
-      // Lower wire (visual)
-      addBF(x+2, 0.55, wireZ, 4, 0.04, 0.04, wireMat, false);
-    }
-  }
-
-  // Bunker materials
-  const concreteMat  = new THREE.MeshLambertMaterial({ color: 0x7a7a6a });
-  const concreteRoof = new THREE.MeshLambertMaterial({ color: 0x5a5a52 });
-  const sandbagMat   = new THREE.MeshLambertMaterial({ color: 0x8B7340 });
-  const metalMat     = new THREE.MeshLambertMaterial({ color: 0x333333 });
-  const woodMat2     = new THREE.MeshLambertMaterial({ color: 0x5a3010 });
-
-  // ── four bunkers: 7 x 7 inside, 2.6 high, a slit in front at eye level (1.25-1.65), a door 2 wide behind ──
-  const BUNKER_XS = [-22, -7, 7, 22];
-  const BZ = 24;
-  BUNKER_XS.forEach(cx => {
-    const fz = BZ - 3.75; // front wall centre z
-    const bkz = BZ + 3.75; // back wall centre z
-
-    // ── Front wall  (split into lower + upper to leave shooting slit) ──────
-    addBF(cx, 0.625, fz, 8, 1.25, 0.5, concreteMat, true); // lower  y=0–1.25
-    addBF(cx, 2.175, fz, 8, 0.95, 0.5, concreteMat, true); // upper  y=1.65–2.60
-
-    // ── Side walls (full height, span front-to-back wall) ──────────────────
-    addBF(cx - 4, 1.3, BZ, 0.5, 2.6, 8.5, concreteMat, true); // left
-    addBF(cx + 4, 1.3, BZ, 0.5, 2.6, 8.5, concreteMat, true); // right
-
-    // ── Back wall with door (door: 2 wide × 2.2 tall, centred) ────────────
-    addBF(cx - 2.5, 1.3,  bkz, 3, 2.6, 0.5, concreteMat, true);  // left of door
-    addBF(cx + 2.5, 1.3,  bkz, 3, 2.6, 0.5, concreteMat, true);  // right of door
-    addBF(cx,       2.45, bkz, 2, 0.3, 0.5, concreteMat, false); // lintel — no collider (2D physics would block door)
-
-    // ── Roof ────────────────────────────────────────────────────────────────
-    addBF(cx, 2.775, BZ, 9, 0.35, 8.5, concreteRoof, false);
-
-    // ── MG42 turret prop inside, aimed through slit ─────────────────────────
-    const tg = new THREE.Group();
-    for (let i = 0; i < 3; i++) {
-      const ang = (i / 3) * Math.PI * 2;
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.06), metalMat);
-      leg.position.set(Math.cos(ang)*0.32, 0.42, Math.sin(ang)*0.32);
-      tg.add(leg);
-    }
-    const tbody   = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.20, 0.68), metalMat);
-    tbody.position.set(0, 0.98, 0);   tg.add(tbody);
-    const tbarrel = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.75), metalMat);
-    tbarrel.position.set(0, 0.98, -0.68); tg.add(tbarrel);
-    const tjacket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.45),
-                     new THREE.MeshLambertMaterial({ color: 0x444444 }));
-    tjacket.position.set(0, 0.98, -0.46); tg.add(tjacket);
-    const tstock  = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 0.28), woodMat2);
-    tstock.position.set(0, 0.97, 0.38);   tg.add(tstock);
-    const tdrum   = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 0.26), metalMat);
-    tdrum.position.set(0.24, 1.02, 0.04); tg.add(tdrum);
-    tg.position.set(cx, 0, fz + 1.2); // inside bunker, behind slit
-    tg.rotation.y = Math.PI;
-    battlefieldMapGroup.add(tg);
-  });
-
-  // Scattered sandbag cover in the open field (enemy approach zone)
-  const coverPositions = [
-    [-18,-22], [-5,-28], [12,-18], [25,-30],
-    [-30,-15], [8,-10], [-12,-32], [20,-12],
+  // Bullseye rings — using flat discs (CylinderGeometry rotated x=PI/2)
+  const rings = [
+    { r: 0.30, color: 0x242e32, z: 0.035 },
+    { r: 0.20, color: 0xf5f2e6, z: 0.075 },
+    { r: 0.09, color: 0xe2ac42, z: 0.115 },
   ];
-  coverPositions.forEach(([x, z]) => {
-    // small L-shaped sandbag cover
-    addBF(x,      0.5, z,   3, 1, 0.5, sandbagMat, true);
-    addBF(x-1.75, 0.5, z+1, 0.5, 1, 2, sandbagMat, true);
+  rings.forEach(({ r, color, z }) => {
+    const rm = new THREE.Mesh(
+      new THREE.CylinderGeometry(r, r, 0.06, 16),
+      new THREE.MeshLambertMaterial({ color })
+    );
+    rm.rotation.x = Math.PI / 2;
+    rm.position.set(0, 2.0, z);
+    group.add(rm);
   });
-}
 
+  return group;
+}
 
 
 // Shared helper: add a wall/prop to a map and register its collider
@@ -4105,36 +3976,7 @@ function addMapBox(mapName, x, y, z, w, h, d, color, rotY = 0, opacity = 1, surf
   pushMeshColliders(MAP_COLLIDERS[mapName], m);
   return m;
 }
-// ── 🧱 Cover that refuses to be placed inside something else ────────────────
-// If the new box would share more than 45% of the smaller of the two, it is not placed at all, and this returns null: cover that cannot go where the
-// layout wants it is better absent than moved somewhere nobody designed.
-function addClearBox(mapName, x, y, z, w, h, d, color, rotY = 0) {
-  const cols = MAP_COLLIDERS[mapName] || [];
-  // A turned box's axis-aligned extent is wider than the box; test with that.
-  const sn = rotY ? Math.abs(Math.sin(rotY)) : 0, cs = rotY ? Math.abs(Math.cos(rotY)) : 1;
-  const ex = (w / 2) * cs + (d / 2) * sn, ez = (w / 2) * sn + (d / 2) * cs, ey = h / 2;
-  const nx0 = x - ex, nx1 = x + ex, ny0 = y - ey, ny1 = y + ey, nz0 = z - ez, nz1 = z + ez;
-  const vol = (nx1 - nx0) * (ny1 - ny0) * (nz1 - nz0);
-  for (const b of cols) {
-    const ox = Math.min(nx1, b.max.x) - Math.max(nx0, b.min.x);
-    if (ox <= 0) continue;
-    const oy = Math.min(ny1, b.max.y) - Math.max(ny0, b.min.y);
-    if (oy <= 0) continue;
-    const oz = Math.min(nz1, b.max.z) - Math.max(nz0, b.min.z);
-    if (oz <= 0) continue;
-    const bv = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
-    if (ox * oy * oz > 0.45 * Math.min(vol, bv)) return null;
-  }
-  return addMapBox(mapName, x, y, z, w, h, d, color, rotY);
-}
 
-function addMapMesh(mapName, mesh, collide = false) {
-  MAP_GROUPS[mapName].add(mesh);
-  if (collide) {
-    mesh.updateMatrixWorld(true);
-    pushMeshColliders(MAP_COLLIDERS[mapName], mesh);
-  }
-}
 function addMapGround(mapName, color, gridColor) {
   setMapBounds(mapName, 100, 100);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshLambertMaterial({ color }));
@@ -4150,84 +3992,6 @@ function addOuterWalls(mapName, color) {
   [[100,12,1,0,6,-50],[100,12,1,0,6,50],[1,12,100,-50,6,0],[1,12,100,50,6,0]].forEach(([w,h,d,x,y,z]) => {
     addMapBox(mapName, x, y, z, w, h, d, color);
   });
-}
-
-// ── ⚔️ Arenas from a short list ─────────────────────────────────────────────
-// buildDuelMap makes a walled arena out of a list of boxes and ramps, in metres. `cover` and `ramps` are ONE 72 x 112 arena, laid in each quarter of
-// the map (two side by side, the second turned over, then the whole turned half a circle); `macro` and `macroRamps` are pieces of the whole map.
-// Everything is there twice, turned half a circle about the middle, so neither spawn has the better side. The eight old duel maps (old-maps.js)
-// and FRESH GRID are made with it.
-const DUEL_W = 144, DUEL_D = 224, DUEL_SPAWN_Z = 100;
-const DUEL_HIGH_WALL = 5.5;   // a long wall is tall enough that nothing is seen over it from the floor (they were 3.2 to 3.6 m)
-const DUEL_TILES = [{ ox: 36, oz: 56, fx: 1 }, { ox: -36, oz: 56, fx: -1 }];   // one old arena's centre, in the new map (the other two are these turned half a circle)
-function _duelGridTexture(floor, fine, bold) {
-  const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
-  const g = c.getContext('2d');
-  g.fillStyle = floor; g.fillRect(0, 0, N, N);
-  g.strokeStyle = fine; g.lineWidth = 2;                      // a 4 m tile cut into 1 m squares
-  for (let i = 0; i <= N; i += N / 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, N); g.moveTo(0, i); g.lineTo(N, i); g.stroke(); }
-  g.strokeStyle = bold; g.lineWidth = 6;                      // the tile edge, heavier
-  g.strokeRect(0, 0, N, N);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if ('colorSpace' in t && THREE.SRGBColorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
-  else if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
-  return t;
-}
-function buildDuelMap(name, o) {
-  const W = o.w || DUEL_W, D = o.d || DUEL_D, SZ = o.spawnZ || DUEL_SPAWN_Z;   // (the small 1v1 arenas say their own size)
-  registerMap(name);
-  setMapBounds(name, W, D);
-  const G = MAP_GROUPS[name];
-  G._duelSize = { w: W, d: D, spawnZ: SZ };
-  const tex = _duelGridTexture(o.floor, o.fine, o.bold);
-  tex.repeat.set(W / 4, D / 4);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex }));
-  ground.rotation.x = -Math.PI / 2;
-  G.add(ground);
-  // The border: a wall too tall to be anything but a wall.
-  const T = 1, H = 10;
-  addMapBox(name, 0, H / 2, -D / 2 - T / 2, W + 2 * T, H, T, o.wall);
-  addMapBox(name, 0, H / 2,  D / 2 + T / 2, W + 2 * T, H, T, o.wall);
-  addMapBox(name, -W / 2 - T / 2, H / 2, 0, T, H, D, o.wall);
-  addMapBox(name,  W / 2 + T / 2, H / 2, 0, T, H, D, o.wall);
-  // [x, z, width, height, depth, tone, elevation]: elevation is how far off the floor its bottom is (a lintel, a crate on a crate).
-  const quarterCover = [], seen = new Set();
-  for (const t of DUEL_TILES) for (const rot of [1, -1]) for (const [x, z, w, h, d, tone, e = 0] of o.cover) {
-    const nx = rot * t.fx * x + t.ox, nz = rot * z + t.oz;
-    const long = Math.max(w, d), thin = Math.min(w, d);
-    const hh = (tone === 'tall' && e === 0 && long >= 8 && thin <= 1.8 && h >= 3) ? Math.max(h, DUEL_HIGH_WALL) : h;   // a long wall is a high wall
-    const key = [nx, nz, w, hh, d, tone, e].join();
-    if (seen.has(key)) continue;
-    seen.add(key); quarterCover.push([nx, nz, w, hh, d, tone, e]);
-  }
-  for (const [x, z, w, h, d, tone, e = 0] of [...quarterCover, ...(o.macro || [])]) {
-    const col = tone === 'hi' ? o.accent : tone === 'tall' ? o.tall : o.cover_;
-    addMapBox(name, x, e + h / 2, z, w, h, d, col);
-    if (x !== 0 || z !== 0) addMapBox(name, -x, e + h / 2, -z, w, h, d, col);
-  }
-  // Ramps likewise: a foot edge, the way it climbs, and the same turned half a circle. A ramp with no landing runs
-  // straight onto whatever block it was built against (the same height by construction: rise = that block's top).
-  const quarterRamps = [];
-  for (const t of DUEL_TILES) for (const rot of [1, -1]) for (const r of o.ramps || []) {
-    quarterRamps.push({ ...r, x: rot * t.fx * r.x + t.ox, z: rot * r.z + t.oz, ux: rot * t.fx * r.ux, uz: rot * r.uz });
-  }
-  for (const r of [...quarterRamps, ...(o.macroRamps || [])]) {
-    const opt = { width: r.w, rise: r.rise, run: r.run, landing: r.land || 0, color: o.cover_, landColor: o.tall, lipColor: o.accent };
-    addRamp(name, r.x, r.z, r.ux, r.uz, opt);
-    addRamp(name, -r.x, -r.z, -r.ux, -r.uz, opt);
-  }
-  // Where each of you starts: a flat pad, blue and red.
-  for (const [z, col] of [[SZ, 0x3a6aff], [-SZ, 0xff4a4a]]) {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(14, 0.04, 5), new THREE.MeshLambertMaterial({ color: col, transparent: true, opacity: 0.55 }));
-    pad.position.set(0, 0.03, z); G.add(pad);
-  }
-  MAP_SPAWNS[name] = { ally: { x0: -6, x1: 6, z0: SZ - 2, z1: SZ + 2 }, enemy: { x0: -6, x1: 6, z0: -SZ - 2, z1: -SZ + 2 } };
-  G._skyColor = o.sky;
-  G._duelOpts = o;      // _duelFinish (below, once the decoration kit exists) dresses the arena from this
-  // the palette the map-vote picture is drawn in (mapPictureGrid / drawMapPicture)
-  const css = n => '#' + n.toString(16).padStart(6, '0');
-  G._duelLook = { floor: o.floor, fine: o.fine, bold: o.bold, low: css(o.cover_), tall: css(o.tall), accent: css(o.accent), wall: css(o.wall) };
 }
 
 
@@ -4287,35 +4051,19 @@ function mergeMapOnActivate(name) {
   catch (e) { console.warn('[merge]', name, e); }
 }
 
+// ──────────────────────────────────────────────────────────────────────────
+// M4 TOWERS: dark, tight, roofed kill-race arenas of two, three and four storeys (the taller, the wider). Every corner is a climb of
+// small steps from floor to floor; every upper floor is four decks round an open middle, so downstairs can shoot up.
+// ──────────────────────────────────────────────────────────────────────────
+const M4_TOWER_MAP_NAMES = new Set(['m4_tower', 'm4_tower_big', 'm4_tower_super']);
+for (const id of M4_TOWER_MAP_NAMES) registerMap(id);
 
-function addExplosiveBarrel(mapName, x, z, color = 0xb52b20, kind = 'barrel') {
-  const barrel = new THREE.Group();
-  const body = new THREE.Mesh(kind === 'crate' ? new THREE.BoxGeometry(1.4, 1.4, 1.4) : new THREE.CylinderGeometry(0.62, 0.62, 1.25, 14), new THREE.MeshLambertMaterial({ color }));
-  body.position.y = 0.72;
-  barrel.add(body);
-  const bandMat = new THREE.MeshBasicMaterial({ color: 0xffcc33 });
-  [-0.34, 0.34].forEach(y => {
-    const band = new THREE.Mesh(kind === 'crate' ? new THREE.BoxGeometry(1.44, 0.1, 1.44) : new THREE.TorusGeometry(0.63, 0.035, 5, 14), bandMat);
-    if (kind !== 'crate') band.rotation.x = Math.PI / 2;
-    band.position.y = 0.72 + y;
-    barrel.add(band);
-  });
-  const label = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.025), bandMat);
-  label.position.set(0, 0.74, kind === 'crate' ? 0.715 : 0.63);
-  label.rotation.z = Math.PI / 4; barrel.add(label);
-  barrel.position.set(x, 0, z);
-  MAP_GROUPS[mapName].add(barrel);
-  barrel.updateMatrixWorld(true);
-  const collider=new THREE.Box3().setFromObject(barrel);
-  collider.surfaceKind=kind==='crate'?'wood':'metal';
-  MAP_COLLIDERS[mapName].push(collider);
-  mapDestructibles.push({
-    mesh: barrel, hp: 60, maxHp: 60, type: 'explosive_barrel', mapName,
-    propId: `${mapName}:${x}:${z}`, kind,
-    colliderRef: MAP_COLLIDERS[mapName][MAP_COLLIDERS[mapName].length - 1],
-    onDestroy: opts => detonateMapProp(mapName, new THREE.Vector3(x, 0.8, z), opts),
-  });
-}
+// ──────────────────────────────────────────────────────────────────────────
+// BASE RAID — PvE compound assault. Player and allies start outside the south
+// breach; guards fill the courtyard, towers, barracks and command building.
+// ──────────────────────────────────────────────────────────────────────────
+registerMap('base_raid');
+
 
 function mapBlastDamage(origin, target, ignoredCollider) {
   const delta = target.clone().sub(origin), distance = delta.length();
@@ -4325,30 +4073,6 @@ function mapBlastDamage(origin, target, ignoredCollider) {
   return Math.round(100 * (1 - distance / 7));
 }
 
-function detonateMapProp(mapName, origin, opts = {}) {
-  if (mapName !== activeMapName) return;
-  spawnExplosion(origin);
-  spawnAbilityAOEFX(origin, 7, 0xff7722);
-  playSoundEvent('explosion', { position: origin, volume: 1, minGap: 60 });
-  if (!opts.remote) {
-    for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      const target = mesh.position.clone(); target.y += 1;
-      const damage = mapBlastDamage(origin, target);
-      if (damage) emitHit(pid, `barrel_${myId}_${Date.now()}_${origin.x}_${origin.z}_${pid}`, 'explosive_barrel', target, false, { damageOverride: damage });
-    }
-  }
-  // PvP victims receive the shooter's normal hit event; never subtract twice on the relay.
-  if (!opts.remote && opts.ownerId !== myId) {
-    const damage = mapBlastDamage(origin, camera.position);
-    if (damage) applyBotDamageToPlayer('explosive_barrel', opts.ownerId || null, damage);
-  }
-  for (const dest of mapDestructibles) {
-    if (dest.mapName !== mapName || dest.hp <= 0 || (!dest.structureKind && dest.type !== 'explosive_barrel')) continue;
-    const target = dest.colliderRef ? dest.colliderRef.clampPoint(origin,new THREE.Vector3()) : dest.mesh.position.clone().add(new THREE.Vector3(0,.8,0));
-    const damage = mapBlastDamage(origin, target, dest.colliderRef);
-    if (damage) damageDestructible(dest, damage, {...opts,weaponId:'explosive_barrel'});
-  }
-}
 
 // 🛋️ LOBBY 13: a place to hang out, with a marked pit for a 1v1 at the side.
 registerMap('lobby13');
@@ -4362,20 +4086,6 @@ function updateMapMechanics(dt) {
   const M = MAP_MECH[activeMapName];
   if (M) M.update(Math.min(dt, 0.1));
 }
-function _mechCanHurt() { return !isDead && !inLobby && match?.type !== 'range' && !countdownActive && !isShielded(); }
-const _mechFeetY = () => camera.position.y - (window._crouchEye || PLAYER_EYE_HEIGHT);
-// A map hazard that hurts the player: tick damage with the normal death path.
-function _mechHurtPlayer(dmg, id) {
-  if (!_mechCanHurt()) return false;
-  if (adminCheats.godMode && currentUser?.isAdmin) { flashHitIndicator(); return false; }
-  const me = players[myId];
-  if (!me) return false;
-  applyEnvironmentDamage(dmg, id);
-  updateHealthHUD(me.hp);
-  flashHitIndicator();
-  if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(id, null);
-  return true;
-}
 function _mechHurtBot(bot, dmg, hazardId) {
   if (!bot || bot.dead) return;
   bot.hp -= dmg;
@@ -4386,46 +4096,8 @@ function _mechHurtBot(bot, dmg, hazardId) {
 
 // ── the maps drawn in this file ──
 
-planOwnMap('battlefield', buildBattlefieldMap);
 // buildLobby13Map();   (the old Lobby 13, kept: the home lobby is now The Nexus, built by public/nexus-lobby.js)
-if (localStorage.getItem('pvpArena.adminCustomMaps.v1')) needPack('adminMaps').catch(e => console.warn('[admin maps]', e));      // (somebody built maps on this computer)
 
-// Nothing taller than a curb anywhere inside the rectangle r (for whatever places things on the old maps).
-function _gridSpotFree(name, r) {
-  return !MAP_COLLIDERS[name].some(b => b.max.y > 0.2 && b.max.x > r.minX && b.min.x < r.maxX && b.max.z > r.minZ && b.min.z < r.maxZ);
-}
-// 🪜 A ladder on a wall: a yellow climb strip (the collider) with dark rungs, which says WHERE to climb. x, z, fromY, toY in the map's own units.
-function addGridLadder(name, x, z, rotY, fromY, toY, width = 1.15) {
-  const height = toY - fromY;
-  if (height <= 0.5) return;
-  const anchor = new THREE.Mesh(new THREE.BoxGeometry(width,height,.14),new THREE.MeshBasicMaterial({ visible:false }));
-  anchor.visible = false;
-  anchor.userData.mapStatic = true;
-  anchor.position.set(x,fromY+height/2,z); anchor.rotation.y = rotY;
-  addMapMesh(name,anchor,false);
-  const ladder = { anchor, width };
-  (MAP_LADDERS[name] ||= []).push(ladder);
-  const sinR = Math.sin(rotY), cosR = Math.cos(rotY);
-  for (const side of [-1,1]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(.08,height+.65,.09),new THREE.MeshLambertMaterial({ color:0xffcc33 }));
-    rail.position.set(x+side*cosR*width/2,fromY+(height+.65)/2,z-side*sinR*width/2);
-    rail.userData.mapStatic = true;
-    rail.rotation.y = rotY; addMapMesh(name,rail,false);
-  }
-  const rungCount = Math.max(3, Math.floor(height / 0.5));
-  for (let i = 1; i < rungCount; i++) {
-    const ry = fromY + i * (height / rungCount);
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(width * 0.82, 0.06, 0.05),
-      new THREE.MeshLambertMaterial({ color: 0x2a2a2a })
-    );
-    mesh.position.set(x + sinR * 0.1, ry, z + cosR * 0.1);
-    mesh.userData.mapStatic = true;
-    mesh.rotation.y = rotY;
-    addMapMesh(name, mesh, false);
-  }
-  return ladder;
-}
 
 function mapLadderPose(ladder) {
   ladder.anchor.updateWorldMatrix(true,false);
@@ -4509,160 +4181,9 @@ const MAP_THEMES = {
   m4_tower_super: Object.assign(_T(0x51585c, 0x3c4246, 0x454a50, 0x25282d, 0x5b635f, 0x747b80, 0xa98d55, 0xd8962a, 0x070809, 'neon', [], 0xffc870), { keep: true, tower: true }),
 };
 const _thShade = (hex, f) => { const r = Math.min(255, ((hex >> 16) & 255) * f), g = Math.min(255, ((hex >> 8) & 255) * f), b = Math.min(255, (hex & 255) * f); return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b); };
-const _thMix = (a, b, f) => {
-  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255, br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
-  return (Math.round(ar + (br - ar) * f) << 16) | (Math.round(ag + (bg - ag) * f) << 8) | Math.round(bb * f + ab * (1 - f));
-};
 function _thRng(name) {
   let h = 2166136261; for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 16777619); }
   return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-// What a box in a grid map is, from its size and where it sits.
-function _thClass(m) {
-  const g = m.geometry, p = g && g.parameters;
-  if (!g || g.type !== 'BoxGeometry' || !p) return null;
-  const w = p.width, h = p.height, d = p.depth, len = Math.max(w, d), y = m.position.y;
-  if (len >= 90 && h >= 3) return 'perimeter';
-  if (len >= 60 && h < 1.2 && y > 6) return 'roof';
-  if (h < 0.7 && y < 1) return 'floor';
-  if (h < 0.7) return 'deck';
-  if (h >= 5.5) return 'wall';
-  if (h < 0.06 || (w < 0.4 && d < 0.4)) return null;
-  return 'cover';
-}
-// What each box of a themed map is, noted before the surface pass rebuilds every geometry: a rebuilt one no longer remembers its own size.
-function noteMapBoxes(name) {
-  for (const m of MAP_GROUPS[name].children) {
-    const p = m.geometry?.type === 'BoxGeometry' && m.isMesh && m.geometry.parameters;
-    if (!p) continue;
-    m.userData.thDims = { w: p.width, h: p.height, d: p.depth };
-    m.userData.thCls = _thClass(m);
-  }
-  if (MAP_THEMES[name].sky != null) MAP_GROUPS[name]._skyColor = MAP_THEMES[name].sky;
-}
-// Detail, built the first time a map is played.
-const _TH_FACES = [
-  [[1, 0, 0], [[.5, -.5, .5], [.5, -.5, -.5], [.5, .5, -.5], [.5, .5, .5]]],
-  [[-1, 0, 0], [[-.5, -.5, -.5], [-.5, -.5, .5], [-.5, .5, .5], [-.5, .5, -.5]]],
-  [[0, 1, 0], [[-.5, .5, .5], [.5, .5, .5], [.5, .5, -.5], [-.5, .5, -.5]]],
-  [[0, -1, 0], [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, -.5, .5], [-.5, -.5, .5]]],
-  [[0, 0, 1], [[-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]]],
-  [[0, 0, -1], [[.5, -.5, -.5], [-.5, -.5, -.5], [-.5, .5, -.5], [.5, .5, -.5]]],
-];
-const _TH_WORLD = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } };
-function _thBuf() { return { p: [], n: [], c: [], boxes: 0 }; }
-function _thBox(buf, host, lx, ly, lz, sx, sy, sz, hex) {
-  const cs = Math.cos(host.rotation.y), sn = Math.sin(host.rotation.y);
-  const r = ((hex >> 16) & 255) / 255, g = ((hex >> 8) & 255) / 255, bl = (hex & 255) / 255;
-  const hx = host.position.x, hy = host.position.y, hz = host.position.z;
-  const tx = (x, z) => x * cs + z * sn, tz = (x, z) => -x * sn + z * cs;
-  const over = 0.008 + (buf.boxes++ % 4) * 0.004;              // a trim lies flush with what it is on: a few millimetres larger, so that the two do not flicker
-  sx += over; sy += over; sz += over;
-  for (const [nrm, quad] of _TH_FACES) {
-    const nx = tx(nrm[0], nrm[2]), nz = tz(nrm[0], nrm[2]), ny = nrm[1];
-    const V = quad.map(([cx, cy, cz]) => {
-      const px = cx * sx + lx, py = cy * sy + ly, pz = cz * sz + lz;
-      return [hx + tx(px, pz), hy + py, hz + tz(px, pz)];
-    });
-    for (const i of [0, 1, 2, 0, 2, 3]) { buf.p.push(V[i][0], V[i][1], V[i][2]); buf.n.push(nx, ny, nz); buf.c.push(r, g, bl); }
-  }
-}
-function _thMesh(group, buf, glow) {
-  if (!buf.p.length) return;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.p, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.n, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.c, 3));
-  const mat = glow ? new THREE.MeshBasicMaterial({ vertexColors: true })
-                   : new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 14, specular: 0x2e3033 });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.userData.themeDecor = true; mesh.castShadow = false;
-  group.add(mesh);
-}
-// What a theme puts on its walls (old-map-dressing.js adds those of the old maps).
-const TH_WALL_MOTIFS = {
-  nature({ at, len, h, thick, th, rnd }) {
-    const n = Math.min(10, Math.floor(len / 3));
-    for (let i = 0; i < n; i++) {
-      const u = -len / 2 + len * (i + 0.5) / n, f = rnd() < 0.5 ? -1 : 1, vh = h * (0.25 + rnd() * 0.4);
-      at(u, h / 2 - vh / 2, f * (thick / 2 + 0.07), 0.3, vh, 0.14, _thMix(0x3f7a30, th.g, 0.2));
-      at(u + (rnd() - 0.5) * len / n, h / 2 + 0.45, (rnd() - 0.5) * thick * 0.6, 1.1 + rnd() * 1.4, 0.9 + rnd() * 0.8, 1.1 + rnd(), _thMix(0x4a8a38, th.g, 0.2));
-    }
-  },
-  neon({ at, len, h, thick, th }) {
-    for (const su of [-1, 1]) for (const sv of [-1, 1]) at(su * len / 2, 0, sv * thick / 2, 0.16, h - 0.3, 0.16, th.t, true);
-    for (const f of [-1, 1]) at(0, -h / 2 + h * 0.22, f * (thick / 2 + 0.05), len * 0.92, 0.12, 0.1, th.a, true);
-  },
-};
-function _thDecorBox(S, G, m, cls, th, rnd) {
-  const p = m.userData.thDims, w = p.w, h = p.h, d = p.d;
-  const alongX = w >= d, len = alongX ? w : d, thick = alongX ? d : w;
-  // A box addressed along its own length: u runs along the long axis, v across it.
-  const at = (u, y, v, su, sy, sv, hex, glow) => {
-    const lx = alongX ? u : v, lz = alongX ? v : u, sx = alongX ? su : sv, sz = alongX ? sv : su;
-    _thBox(glow ? G : S, m, lx, y, lz, sx, sy, sz, hex);
-  };
-  const wallCol = m.material.color.getHex(), dark = _thShade(wallCol, 0.55), light = _thShade(wallCol, 1.18);
-  const motif = th.motif;
-  if (cls === 'wall' || cls === 'perimeter') {
-    const big = cls === 'perimeter';
-    at(0, -h / 2 + 0.3, 0, len + 0.12, 0.6, thick + 0.12, dark);                       // base band
-    at(0, h / 2 + 0.15, 0, len + 0.3, 0.3, thick + 0.3, big ? _thShade(th.t, 0.85) : th.t);   // cap
-    if (big) at(0, h * 0.08, 0, len + 0.08, 0.45, thick + 0.08, th.a);                 // accent stripe
-    const pil = Math.min(big ? 14 : 8, Math.floor(len / (big ? 12 : 6)));
-    for (let i = 1; i <= pil; i++) {
-      const u = -len / 2 + len * i / (pil + 1);
-      at(u, 0, 0, big ? 1.6 : 0.8, h - 0.7, thick + (big ? 0.7 : 0.24), _thShade(wallCol, 0.86));
-    }
-    if (len >= 8 && !big) {                                                              // windows, both long faces
-      const rows = h >= 9 ? [0.36, 0.68] : [0.62], cols = Math.min(9, Math.floor(len / 3.2));
-      for (const f of [-1, 1]) for (const rr of rows) for (let i = 0; i < cols; i++) {
-        const u = -len / 2 + len * (i + 0.5) / cols, lit = rnd() < 0.34;
-        at(u, -h / 2 + h * rr, f * (thick / 2 + 0.04), 1.4, 1.15, 0.1, lit ? th.wl : 0x1c232b, lit);
-      }
-    }
-    if (big) {                                                                           // lamps along the top
-      const n = Math.floor(len / 11);
-      for (let i = 0; i <= n; i++) at(-len / 2 + 5 + i * (len - 10) / Math.max(1, n), h / 2 + 0.8, 0, 0.8, 0.7, 0.8, th.wl, true);
-    }
-    TH_WALL_MOTIFS[motif]?.({ at, len, h, thick, light, th, rnd });
-  } else if (cls === 'cover') {
-    at(0, h / 2 + 0.12, 0, len + 0.1, 0.24, thick + 0.1, th.t);
-    at(0, -h / 2 + h * 0.34, 0, len + 0.06, Math.min(0.5, h * 0.18), thick + 0.06, th.a);
-    if (motif === 'industrial' || motif === 'urban') at(0, h / 2 + 0.5, 0, len * 0.5, 0.5, thick * 0.4, 0x5a5f66);
-    else if (motif === 'nature') at((rnd() - 0.5) * len * 0.4, h / 2 + 0.55, 0, 1.2, 0.9, 1.2, _thMix(0x4a8a38, th.g, 0.2));
-    else if (motif === 'ice') at(0, h / 2 + 0.3, 0, len + 0.3, 0.5, thick + 0.3, 0xffffff);
-    else if (motif === 'neon' || motif === 'space') at(0, h / 2 + 0.28, 0, len * 0.8, 0.06, thick * 0.3, th.t, true);
-    else if (motif === 'fire') at(0, h / 2 + 0.26, 0, len * 0.8, 0.08, thick * 0.4, th.a, true);
-  } else if (cls === 'deck') {
-    for (const f of [-1, 1]) at(0, -h / 2 - 0.05, f * (thick / 2 - 0.5), len * 0.92, 0.08, 0.3, th.t, true);   // lit strips under the edges
-    for (const f of [-1, 1]) at(0, h / 2 + 0.55, f * (thick / 2 - 0.08), len, 0.1, 0.1, th.t);   // rails
-    for (const f of [-1, 1]) at(0, h / 2 + 0.2, f * (thick / 2 - 0.08), len, 0.1, 0.1, th.t);
-    for (const f of [-1, 1]) at(f * (len / 2 - 0.08), h / 2 + 0.4, 0, 0.1, 0.8, thick, _thShade(th.t, 0.8));
-    const n = Math.floor(len / 3);
-    for (let i = 0; i <= n; i++) for (const f of [-1, 1]) at(-len / 2 + i * len / Math.max(1, n), h / 2 + 0.4, f * (thick / 2 - 0.08), 0.12, 0.8, 0.12, _thShade(th.t, 0.8));
-  } else if (cls === 'roof') {
-    const n = Math.floor(len / 8);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const u = -len / 2 + len * (i + 0.5) / n, v = -len / 2 + len * (j + 0.5) / n;
-      at(u, -h / 2 - 0.04, v, 3.2, 0.06, 1.1, th.wl, true);
-    }
-  }
-}
-function dressThemeMap(name) {
-  const group = MAP_GROUPS[name], th = MAP_THEMES[name];
-  if (!group || !th || group._themeDressed || th.customDetail) return;
-  group._themeDressed = true;
-  const S = _thBuf(), G = _thBuf(), rnd = _thRng(name + ':dress');
-  const hosts = group.children.filter(m => m.isMesh && !m.userData.themeDecor && !m.userData.mapStructure && m.visible !== false && m.userData.thCls);
-  for (const m of hosts) {
-    const cls = m.userData.thCls;
-    if (cls === 'floor') continue;
-    if (S.boxes + G.boxes > 9000) break;
-    _thDecorBox(S, G, m, cls, th, rnd);
-  }
-  if (!th.keep) _thFloorDecals(S, G, name, th);                      // (an old map)
-  _thMesh(group, S, false); _thMesh(group, G, true);
 }
 // ═══ 🌬️ MAP ATMOSPHERE ═══════════════════════════════════════════════════════════════════════════════════════════
 // The layouts are built; this makes them feel like places. Per map (profiles at the bottom of this block):
@@ -5270,152 +4791,11 @@ function updateAtmosphere(dt) {
   _atmoAudio(dt);
 }
 
-// 🧱 HAND-BUILT LAYOUTS. The archetype maps share a dozen layouts. These are built for the place they are: real
-// structures with an outside and an inside -- decks and corridors, rooms and halls, stairs between floors -- so a
-// match has close quarters and long sight lines in the same map. They replace the archetype layout outright.
-// Teams spawn at the two ends along z (allies +z, enemies -z), in the rectangles MAP_SPAWNS names.
-// MAP_SPAWNS / MAP_POIS are declared up with MAP_GROUPS: the map builders run
-// long before this point and fill them in, and a `var ... = {}` here would both
-// throw on the way up (TDZ-like: hoisted but undefined) and reset the table.
-function _bkit(name) {
-  const K = { name };
-  K.box = (x, y0, z, w, h, d, c, rot) => addMapBox(name, x, y0 + h / 2, z, w, h, d, c, rot || 0);
-  // A slab whose TOP is at `top`.
-  K.slab = (x0, x1, z0, z1, top, th, c) => K.box((x0 + x1) / 2, top - th, (z0 + z1) / 2, x1 - x0, th, z1 - z0, c);
-  // A wall along x (at z) or along z (at x), with openings [{at, w, sill, top}] cut through it.
-  const run = (a0, a1, t, y0, h, c, open, put) => {
-    const piece = (p, q, b0, b1) => { if (q - p > 0.05 && b1 - b0 > 0.05) put((p + q) / 2, q - p, b0, b1 - b0); };
-    let cur = a0;
-    for (const o of (open || []).slice().sort((u, v) => u.at - v.at)) {
-      const lo = o.at - o.w / 2, hi = o.at + o.w / 2, sill = o.sill || 0, top = o.top ?? 3.6;
-      piece(cur, lo, y0, y0 + h); piece(lo, hi, y0, y0 + sill); piece(lo, hi, y0 + top, y0 + h); cur = hi;
-    }
-    piece(cur, a1, y0, y0 + h);
-  };
-  K.wx = (x0, x1, z, t, y0, h, c, open) => run(x0, x1, t, y0, h, c, open, (mid, len, b0, bh) => K.box(mid, b0, z, len, bh, t, c));
-  K.wz = (z0, z1, x, t, y0, h, c, open) => run(z0, z1, t, y0, h, c, open, (mid, len, b0, bh) => K.box(x, b0, mid, t, bh, len, c));
-  K.door = (at, w = 3.4, top = 3.6) => ({ at, w, sill: 0, top });
-  K.win = (at, w = 2.4, sill = 1.3, top = 2.7) => ({ at, w, sill, top });
-  // Four walls round a room; doors: { n: [...], s: [...], w: [...], e: [...] } (n is the -z side, w the -x side).
-  K.room = (x0, x1, z0, z1, y0, h, c, d = {}, t = 0.8) => {
-    K.wx(x0, x1, z0 + t / 2, t, y0, h, c, d.n); K.wx(x0, x1, z1 - t / 2, t, y0, h, c, d.s);
-    K.wz(z0 + t, z1 - t, x0 + t / 2, t, y0, h, c, d.w); K.wz(z0 + t, z1 - t, x1 - t / 2, t, y0, h, c, d.e);
-  };
-  // Stairs: (x, z) is the foot, the middle of the first step. dir is the way you climb: N = -z, S = +z, E = +x, W = -x.
-  K.stairs = (x, z, dir, rise, width, c, y0 = 0, depth = 1.1, stepH = 0.4) => {
-    const n = Math.max(2, Math.round(rise / stepH)), sh = rise / n;
-    const dx = dir === 'E' ? 1 : dir === 'W' ? -1 : 0, dz = dir === 'S' ? 1 : dir === 'N' ? -1 : 0;
-    for (let i = 0; i < n; i++) {
-      const top = (i + 1) * sh, cx = x + dx * i * depth, cz = z + dz * i * depth;
-      K.box(cx, y0, cz, dx ? depth : width, top, dz ? depth : width, c);
-    }
-    return { run: n * depth, n };
-  };
-  K.ground = (w, d, color) => {
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ color }));
-    g.rotation.x = -Math.PI / 2; MAP_GROUPS[name].add(g); setMapBounds(name, w, d);
-    K.hx = w / 2; K.hz = d / 2;
-  };
-  K.perim = (h, c, t = 0.8) => { K.wx(-K.hx, K.hx, -K.hz + t / 2, t, 0, h, c); K.wx(-K.hx, K.hx, K.hz - t / 2, t, 0, h, c); K.wz(-K.hz, K.hz, -K.hx + t / 2, t, 0, h, c); K.wz(-K.hz, K.hz, K.hx - t / 2, t, 0, h, c); };
-  // Spots every map must let you reach, noted for the walkability check (and the foot-of-the-stairs ones automatically).
-  K.poi = (label, x, z, h = 0) => { (MAP_POIS[name] = MAP_POIS[name] || []).push([label, x, z, h]); };
-  const rawStairs = K.stairs;
-  K.stairs = (x, z, dir, rise, width, c, y0 = 0, depth = 1.1, stepH = 0.4) => {
-    const r = rawStairs(x, z, dir, rise, width, c, y0, depth, stepH);
-    const dx = dir === 'E' ? 1 : dir === 'W' ? -1 : 0, dz = dir === 'S' ? 1 : dir === 'N' ? -1 : 0;
-    K.poi('stairs top', x + dx * (r.n - 1) * depth, z + dz * (r.n - 1) * depth, y0 + rise);
-    return r;
-  };
-  // A solid raised block with a stair up each side asked for ('n' -z, 's' +z, 'w' -x, 'e' +x).
-  K.mound = (x0, x1, z0, z1, top, c, sides = [], stepH = 0.4, depth = 1.0, width = 3) => {
-    K.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, top, z1 - z0, c);
-    const n = Math.max(2, Math.round(top / stepH)), L = (n - 1) * depth + depth / 2, sh = top / n;
-    for (const s of sides) {
-      if (s === 's') K.stairs((x0 + x1) / 2, z1 + L, 'N', top, width, c, 0, depth, sh);
-      else if (s === 'n') K.stairs((x0 + x1) / 2, z0 - L, 'S', top, width, c, 0, depth, sh);
-      else if (s === 'e') K.stairs(x1 + L, (z0 + z1) / 2, 'W', top, width, c, 0, depth, sh);
-      else if (s === 'w') K.stairs(x0 - L, (z0 + z1) / 2, 'E', top, width, c, 0, depth, sh);
-    }
-  };
-  // A one-room hut with a roof slab; `door` is the sides that get a door ('ew' = both), the others get a window.
-  K.hut = (x0, x1, z0, z1, c, door = 's', h = 3.4, roof = 0x6a5a48) => {
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, o = { n: [], s: [], e: [], w: [] };
-    for (const side of ['n', 's', 'e', 'w']) { const along = side === 'n' || side === 's' ? cx : cz; o[side] = door.includes(side) ? [K.door(along, 3, h - 0.5)] : [K.win(along)]; }
-    K.room(x0, x1, z0, z1, 0, h, c, o);
-    K.slab(x0, x1, z0, z1, h + 0.4, 0.4, roof);
-    K.poi('hut', cx, cz, 0);
-  };
-  K.sandbags = (x, z, w, rot = 0) => { K.box(x, 0, z, w, 1.3, 1.2, 0xb9a57a, rot); };
-  K.crate = (x, z, c = 0x8a6a3a, rot = 0) => { K.box(x, 0, z, 2.2, 2.0, 2.2, c, rot); };
-  // A pool of lava, acid or the like: lit on the floor, and it hurts.
-  K.pool = (x, z, r, type = 'lava', color = 0xff5a12) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(r * 1.9, 0.06, r * 1.9), new THREE.MeshBasicMaterial({ color }));
-    m.position.set(x, 0.05, z); m.rotation.y = 0.5; MAP_GROUPS[name].add(m);
-    const m2 = new THREE.Mesh(new THREE.BoxGeometry(r * 1.9, 0.06, r * 1.9), new THREE.MeshBasicMaterial({ color })); m2.position.set(x, 0.05, z); MAP_GROUPS[name].add(m2);
-    MAP_GIMMICKS[name].damageZones.push({ x, z, r, dps: type === 'lava' ? 18 : 4, type });
-  };
-  K.lavaPaint = (x, z, w, d, color = 0xff5a12, rot = 0, opacity = 1) => {
-    const a = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), new THREE.MeshBasicMaterial({ color }));
-    a.position.set(x, 0.045, z); a.rotation.y = rot; a.material.transparent = opacity < 1; a.material.opacity = opacity; MAP_GROUPS[name].add(a);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.065, d * 0.96), new THREE.MeshBasicMaterial({ color: 0xff8a1a, transparent: true, opacity: Math.min(0.72, opacity * 0.62) }));
-    b.position.set(x, 0.055, z); b.rotation.y = rot + 0.03; MAP_GROUPS[name].add(b);
-  };
-  K.lavaRect = (x, z, w, d, dps = 22, color = 0xff5a12, rot = 0) => {
-    K.lavaPaint(x, z, w, d, color, rot);
-    MAP_GIMMICKS[name].damageZones.push({ x, z, w, d, rot, dps, type: 'lava' });
-  };
-  K.lavaSheet = (x, z, w, d, dps = 26, safeRects = [], color = 0xff4a12) => {
-    K.lavaPaint(x, z, w, d, color, 0, 0.92);
-    MAP_GIMMICKS[name].damageZones.push({ x, z, w, d, rot: 0, dps, type: 'lava', safeRects });
-  };
-  K.spawn = (ally, enemy) => { MAP_SPAWNS[name] = { ally, enemy }; };
-  return K;
-}
-function _bkBegin(name, w, d, groundColor) {
-  resetMapContents(name);
-  const K = _bkit(name); K.ground(w, d, groundColor); return K;
-}
 function _pointInRotRect(x, z, r, pad = 0) {
   const a = r.rot || 0, cs = Math.cos(a), sn = Math.sin(a);
   const dx = x - r.x, dz = z - r.z;
   const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
   return Math.abs(lx) < r.w * 0.5 + pad && Math.abs(lz) < r.d * 0.5 + pad;
-}
-var _BESPOKE = { };
-
-// A slab with a rectangular hole in it (a stairwell): four pieces round the hole.
-function _bkSlabHole(K, x0, x1, z0, z1, top, th, c, h) {
-  K.slab(x0, h.x0, z0, z1, top, th, c); K.slab(h.x1, x1, z0, z1, top, th, c);
-  K.slab(h.x0, h.x1, z0, h.z0, top, th, c); K.slab(h.x0, h.x1, h.z1, z1, top, th, c);
-}
-// A building: walls with a door (ground floor, on the sides asked for) and windows, floors and a roof of slabs, a
-// staircase between each pair of levels (alternating sides) up to the roof, a parapet, a little furniture.
-//   o.base   lifts the whole building (on a ship's deck, say)       o.gaps  { n: [x..], s: [x..], w: [z..], e: [z..] }
-//   leaves the parapet open there (where a bridge comes in)
-function _bkBuilding(K, x0, x1, z0, z1, o = {}) {
-  const floors = o.floors || 1, TOPH = 4.6, WH = 4.2, c = o.color || 0xd8d0bc, rc = o.roof || 0x8a8478, doors = o.doors || ['s'], B = o.base || 0, gaps = o.gaps || {};
-  const W = x1 - x0, D = z1 - z0, steps = 12, d = Math.min(1.1, (D - 4) / steps);
-  // The stairs go on the west wall, or the east one when the door is on the west: a stair in front of a door is a wall.
-  const west0 = !(doors.includes('w') && !doors.includes('e'));
-  for (let f = 0; f < floors; f++) {
-    const y0 = B + f * TOPH;
-    const along = (len, lo, door) => door ? [K.door(lo + len / 2, 3.4, 3.4), K.win(lo + len * 0.2), K.win(lo + len * 0.8)] : [K.win(lo + len * 0.25), K.win(lo + len * 0.75)];
-    K.wx(x0, x1, z0 + 0.4, 0.8, y0, WH, c, along(W, x0, f === 0 && doors.includes('n')));
-    K.wx(x0, x1, z1 - 0.4, 0.8, y0, WH, c, along(W, x0, f === 0 && doors.includes('s')));
-    K.wz(z0 + 0.8, z1 - 0.8, x0 + 0.4, 0.8, y0, WH, c, along(D - 1.6, z0 + 0.8, f === 0 && doors.includes('w') && !west0));
-    K.wz(z0 + 0.8, z1 - 0.8, x1 - 0.4, 0.8, y0, WH, c, along(D - 1.6, z0 + 0.8, f === 0 && doors.includes('e')));
-    // the stairs up from this level
-    const west = (f % 2 === 0) === west0, sx = west ? x0 + 2.6 : x1 - 2.6, foot = west ? z0 + 3.2 : z1 - 3.2, dir = west ? 'S' : 'N';
-    K.stairs(sx, foot, dir, TOPH, 3.2, 0x6a5a48, y0, d, TOPH / steps);
-    const run = (steps - 1) * d + 0.6;
-    const hole = { x0: sx - 1.7, x1: sx + 1.7, z0: west ? foot - 0.55 : foot - run, z1: west ? foot + run : foot + 0.55 };
-    _bkSlabHole(K, x0, x1, z0, z1, B + (f + 1) * TOPH, 0.4, f === floors - 1 ? rc : 0x9a8a72, hole);
-    K.box(x0 + W * 0.6, y0, (z0 + z1) / 2, 2.6, 1.0, 1.2, 0x7a5a38);
-    K.box(x0 + W * 0.45, y0, z0 + D * 0.3, 1.4, 1.4, 1.4, 0x8a6a3a, 0.3);
-  }
-  const top = B + floors * TOPH, gap = (list) => (list || []).map(v => ({ at: v, w: 4, sill: 0, top: 9 }));
-  K.wx(x0, x1, z0 + 0.15, 0.3, top, 1.0, rc, gap(gaps.n)); K.wx(x0, x1, z1 - 0.15, 0.3, top, 1.0, rc, gap(gaps.s));
-  K.wz(z0, z1, x0 + 0.15, 0.3, top, 1.0, rc, gap(gaps.w)); K.wz(z0, z1, x1 - 0.15, 0.3, top, 1.0, rc, gap(gaps.e));
 }
 
 
@@ -5431,161 +4811,14 @@ function _bkBuilding(K, x0, x1, z0, z1, o = {}) {
 registerMap('zombie_tower');
 MAP_THEMES.zombie_tower = Object.assign(_T(0x2a2e34, 0x262a2f, 0x3a3f46, 0x2f343b, 0x4a3426, 0x64583f, 0xffc46a, 0xffc46a, 0x020309, 'industrial', []), { keep: true, customDetail: true });
 const ZOMBIE_TOWER_MAP = 'zombie_tower';
-const TOWER_FLOORS = 25, TOWER_FH = 6.5, TOWER_TH = 0.6, TOWER_HALF = 32, TOWER_HOLE = 1.5;     // 25 floors, 6.5 m apart, slabs 0.6 m thick, a 64 m square, a hole 3 m across
-const towerP = (k) => (k % 2 === 0 ? [-24, -24] : [24, 24]);        // where the ladder up from floor k stands (the hole is in the slab above): opposite corners
 const MAP_TOWER = { floors: [], lamps: [], wake: { x: 0, z: 2 } };   // per floor: the boxes that stop a body and the hole; every lamp: [x, y, z, floor]
+const TOWER_FLOORS = 25, TOWER_FH = 6.5, TOWER_HALF = 32;     // 25 floors, 6.5 m apart, slabs 0.6 m thick, a 64 m square, a hole 3 m across
 const towerFloorTop = (k) => k * TOWER_FH;
 const towerFloorOfY = (feetY) => Math.max(0, Math.min(TOWER_FLOORS - 1, Math.floor((feetY + 0.6) / TOWER_FH)));
-function buildZombieTower() {
-  const name = ZOMBIE_TOWER_MAP, K = _bkBegin(name, TOWER_HALF * 2, TOWER_HALF * 2, 0x2a2e34), G = MAP_GROUPS[name];
-  G.remove(G.children[G.children.length - 1]);                        // the one sheet of ground _bkBegin laid: this floor has a texture
-  const rnd = _thRng(name + ':layout'), R = (a, b) => a + rnd() * (b - a), pickOf = (arr) => arr[Math.floor(rnd() * arr.length)];
-  const C = { wall: 0x262a2f, cover: 0x3a3f46, tall: 0x2f343b, rust: 0x4a3426, hi: 0x64583f, dark: 0x101214, slab: 0x1d2025, yellow: 0xe0b020, green: 0x39ff88, red: 0xff3a2a, pale: 0x6a6f78 };
-  const HF = TOWER_FH, TH = TOWER_TH, HALF = TOWER_HALF, CEIL = HF - TH;
-  const glow = _thBuf(), detail = _thBuf();
-  const deco = (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c);
-  MAP_TOWER.floors.length = 0; MAP_TOWER.lamps.length = 0; for (const k of Object.keys(_towerGrids)) delete _towerGrids[k];
-  const tex = _duelGridTexture('#16181b', '#1f2226', '#2c3036'); tex.repeat.set(HALF / 2, HALF / 2);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), new THREE.MeshLambertMaterial({ map: tex })); ground.rotation.x = -Math.PI / 2; G.add(ground);
-  const hall = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 - 4, HALF * 2 - 4), new THREE.MeshLambertMaterial({ color: 0x3a3f46 })); hall.rotation.x = -Math.PI / 2; hall.position.y = 0.012; G.add(hall);   // the lobby floor is lighter: it is the part that still holds
-  // the shell: four walls the whole height of the tower (open to the sky above the roof)
-  const SH = HF * (TOWER_FLOORS - 1) + 4, T2 = HALF * 2 + 3.2;
-  K.box(0, 0, -HALF - 0.8, T2, SH, 1.6, C.wall); K.box(0, 0, HALF + 0.8, T2, SH, 1.6, C.wall); K.box(-HALF - 0.8, 0, 0, 1.6, SH, T2, C.wall); K.box(HALF + 0.8, 0, 0, 1.6, SH, T2, C.wall);
-  const numTex = (txt) => surfTex('tower-num-' + txt, 256, (ctx, s) => {
-    ctx.clearRect(0, 0, s, s); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, s * 0.2, s, s * 0.6);
-    ctx.fillStyle = '#ffc828'; ctx.font = 'bold ' + Math.floor(s * (txt.length > 5 ? 0.2 : 0.3)) + 'px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, s / 2, s * 0.51);
-    ctx.strokeStyle = '#ffc828'; ctx.lineWidth = 5; ctx.strokeRect(5, s * 0.2 + 5, s - 10, s * 0.6 - 10);
-  });
-  const KINDS = ['pillars', 'barricade', 'rubble', 'containers', 'alcoves', 'open'];
-  let prev = '';
-  for (let k = 0; k < TOWER_FLOORS; k++) {
-    const y0 = k * HF, boxes = [], F = { boxes, hole: null, kind: '' }; MAP_TOWER.floors.push(F);
-    const arrive = k > 0 ? towerP(k - 1) : null, depart = k < TOWER_FLOORS - 1 ? towerP(k) : null;
-    const keepClear = (x, z, w, d, pad = 0) => [arrive, depart].some(p => p && Math.abs(x - p[0]) < w / 2 + 6.5 + pad && Math.abs(z - p[1]) < d / 2 + 6.5 + pad);
-    // a thing on this floor: it stops a body (the dead's routes read it from F.boxes); nothing is put on a ladder or on the spot where you arrive
-    const fb = (x, z, w, h, d, c, e = 0, rot = 0) => {
-      if (keepClear(x, z, w, d)) return null;
-      const m = K.box(x, y0 + e, z, w, h, d, c, rot);
-      if (e < 1.5 && h >= 0.4) { const ex = rot ? (Math.abs(Math.cos(rot)) * w + Math.abs(Math.sin(rot)) * d) / 2 : w / 2, ez = rot ? (Math.abs(Math.sin(rot)) * w + Math.abs(Math.cos(rot)) * d) / 2 : d / 2; boxes.push([x - ex, x + ex, z - ez, z + ez]); }
-      return m;
-    };
-    // the slab under this floor, with the hole you arrive by
-    if (k > 0) {
-      const h = { x0: arrive[0] - TOWER_HOLE, x1: arrive[0] + TOWER_HOLE, z0: arrive[1] - TOWER_HOLE, z1: arrive[1] + TOWER_HOLE }; F.hole = h;
-      _bkSlabHole(K, -HALF, HALF, -HALF, HALF, y0, TH, C.slab, h);
-      for (let i = 0; i < 12; i++) {                                    // hazard stripes round the lip of the hole, so it reads in the dark
-        const a = h.x0 - 0.7 + i * 0.5, c = i % 2 ? C.dark : C.yellow;
-        deco(a, a + 0.5, y0, y0 + 0.04, h.z0 - 0.7, h.z0 - 0.2, c); deco(a, a + 0.5, y0, y0 + 0.04, h.z1 + 0.2, h.z1 + 0.7, c);
-        deco(h.x0 - 0.7, h.x0 - 0.2, y0, y0 + 0.04, a, a + 0.5, c); deco(h.x1 + 0.2, h.x1 + 0.7, y0, y0 + 0.04, a, a + 0.5, c);
-      }
-    }
-    // the ladder up from here, through the slab above: on the face of the hole that looks towards the middle of the floor
-    if (depart) {
-      const [px, pz] = depart, north = pz < 0, zf = north ? pz - TOWER_HOLE : pz + TOWER_HOLE;
-      F.ladder = addGridLadder(name, px, zf + (north ? -0.07 : 0.07), north ? 0 : Math.PI, y0, y0 + HF, 1.25);
-      deco(px - 1.9, px + 1.9, y0, y0 + 0.03, pz - 1.9, pz + 1.9, C.yellow);                      // a painted square on the floor under it
-      // a light round the hole in the ceiling (green: open, red: the hatch is shut) and the hatch itself, which is there while the floor is not clear
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0x39ff88 }), ringG = new THREE.Group();
-      for (const [x0, x1, z0, z1] of [[px - 1.5, px + 1.5, pz - 1.5, pz - 1.35], [px - 1.5, px + 1.5, pz + 1.35, pz + 1.5], [px - 1.5, px - 1.35, pz - 1.35, pz + 1.35], [px + 1.35, px + 1.5, pz - 1.35, pz + 1.35]]) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.1, z1 - z0), ringMat); m.position.set((x0 + x1) / 2, y0 + CEIL - 0.05, (z0 + z1) / 2); m.userData.mapGlow = true; ringG.add(m);   // (mapGlow: the halo pass leaves it out: its colour changes)
-      }
-      G.add(ringG); F.ring = ringMat;
-      const hatch = new THREE.Group(); hatch.position.set(px, y0 + HF - 0.12, pz);
-      hatch.add(new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.14, 2.96), new THREE.MeshLambertMaterial({ color: 0x2a2d32 })));
-      for (const dz of [-0.9, 0, 0.9]) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.03, 0.16), new THREE.MeshBasicMaterial({ color: 0xff3a2a })); b.position.set(0, -0.08, dz); b.userData.mapGlow = true; hatch.add(b); }
-      hatch.visible = false; G.add(hatch); F.hatch = hatch;
-    }
-    // the walls of this floor: a baseboard, a stripe at the height of a hand, pilasters between the lamps
-    for (const [x0, x1, z0, z1] of [[-HALF, HALF, -HALF, -HALF + 0.2], [-HALF, HALF, HALF - 0.2, HALF], [-HALF, -HALF + 0.2, -HALF, HALF], [HALF - 0.2, HALF, -HALF, HALF]]) {
-      deco(x0, x1, y0, y0 + 0.4, z0, z1, 0x32373e); deco(x0, x1, y0 + 1.1, y0 + 1.2, z0, z1, k === TOWER_FLOORS - 1 ? 0x3a3f46 : 0x4a3426);
-    }
-    for (let a = -24; a <= 24; a += 12) for (const [x, z, w, d] of [[a, -HALF + 0.35, 1.2, 0.5], [a, HALF - 0.35, 1.2, 0.5], [-HALF + 0.35, a, 0.5, 1.2], [HALF - 0.35, a, 0.5, 1.2]]) deco(x - w / 2, x + w / 2, y0, y0 + CEIL, z - d / 2, z + d / 2, 0x2f343b);
-    // lamps on the ceiling (the only light a floor has of its own: a few real lights follow you from lamp to lamp)
-    if (k < TOWER_FLOORS - 1) for (const [x, z] of [[-16, -16], [16, -16], [-16, 16], [16, 16], [0, 0]]) {
-      deco(x - 0.6, x + 0.6, y0 + CEIL - 0.3, y0 + CEIL, z - 3.5, z + 3.5, 0xffc46a, true); MAP_TOWER.lamps.push([x, y0 + CEIL - 0.9, z, k]);
-    }
-    for (let i = 0; i < 8; i++) { const x = R(-29, 29), z = R(-29, 29), w = R(0.8, 3.2), d = R(0.8, 3.2); deco(x - w / 2, x + w / 2, y0 + 0.02, y0 + 0.028, z - d / 2, z + d / 2, i % 3 === 0 ? 0x2a0c0c : 0x0b0c0e); }     // stains
-    // what is on the floor
-    const kind = k === 0 ? 'hall' : k === TOWER_FLOORS - 1 ? 'roof' : (() => { let q; do { q = pickOf(KINDS); } while (q === prev); return q; })();
-    F.kind = kind; prev = kind;
-    const PIL = CEIL - 0.02;
-    const SECTION = {
-      hall() {                                                         // the lobby: pillars, benches along the walls, a reception desk, the lifts (out of order)
-        for (const x of [-20, -8, 8, 20]) for (const z of [-14, 8]) fb(x, z, 2.4, PIL, 2.4, C.tall);
-        for (const s of [-1, 1]) for (const z of [-12, 4, 18]) fb(s * 29.4, z, 2.4, 0.9, 7, C.cover);
-        fb(0, -17, 12, 1.2, 2.2, C.hi); fb(-8, -17, 1.2, 0.5, 0.5, C.rust, 1.2); fb(4, -9, 3, 0.8, 1.2, C.cover); fb(-12, 4, 2.6, 0.8, 1.2, C.cover);
-        for (const z of [-10, 0, 10]) { deco(HALF - 0.45, HALF - 0.05, y0, y0 + 3.6, z - 1.5, z + 1.5, C.dark); deco(HALF - 0.5, HALF - 0.3, y0 + 3.0, y0 + 3.2, z - 1.1, z + 1.1, C.red, true); }
-        deco(-9, 9, y0 + 4.6, y0 + 5.4, -HALF + 0.02, -HALF + 0.3, 0x101214); deco(-8.6, 8.6, y0 + 4.7, y0 + 5.3, -HALF + 0.3, -HALF + 0.34, C.yellow, true);   // a sign over the desk
-      },
-      pillars() {
-        for (const x of [-21, -7, 7, 21]) for (const z of [-21, -7, 7, 21]) if (rnd() > 0.2) fb(x, z, 2.4, PIL, 2.4, C.tall);
-        for (let i = 0; i < 4; i++) fb(R(-16, 16), R(-16, 16), R(2.4, 5), 1.2, R(1.2, 2.4), C.cover);
-      },
-      barricade() {
-        for (const [z, off] of [[-20, 4], [-7, -6], [7, 6], [20, -4]]) { fb(off - 8, z, 22, 1.3, 1.4, C.cover); fb(off + 14, z + (z < 0 ? 1 : -1) * 2, 8, 1.3, 1.4, C.cover); fb(off - 20, z, 3.4, 2.2, 3.4, rnd() < 0.5 ? C.rust : C.hi); }
-      },
-      rubble() {
-        const n = 16 + Math.floor(rnd() * 6);
-        for (let i = 0; i < n; i++) fb(R(-29, 29), R(-29, 29), R(2, 6), R(0.8, 2.6), R(2, 5.5), pickOf([C.cover, C.rust, C.tall]), 0, rnd() < 0.25 ? R(-0.7, 0.7) : 0);
-      },
-      containers() {
-        for (const z of [-20, -7, 7, 20]) for (const [x0, x1] of [[-29, -8], [8, 29]]) { let x = x0; while (x + 9 < x1 + 1) { if (rnd() > 0.3) fb(x + 4.5, z, 9, 2.6, 3.2, pickOf([C.rust, C.hi, C.cover])); x += 10.5; } }
-      },
-      alcoves() {                                                      // four partitions in turn from the east wall and the west wall: a zig-zag of corridors
-        const wall = (x0, x1, z) => { fb((x0 + x1) / 2, z, x1 - x0, 3.2, 1.2, C.tall); };
-        wall(6, HALF, -18); wall(-HALF, -6, -6); wall(6, HALF, 6); wall(-HALF, -6, 18);
-        for (const [x, z] of [[-12, -12], [14, 0], [-14, 12], [12, 24]]) fb(x, z, 3, 1.4, 3, C.rust);
-      },
-      open() {
-        for (const x of [-12, 12]) for (const z of [-12, 12]) fb(x, z, 3.2, PIL, 3.2, C.tall);
-        for (let i = 0; i < 7; i++) fb(R(-26, 26), R(-26, 26), R(2, 5), 1.3, R(1.2, 2.2), C.cover);
-      },
-      roof() {                                                         // the open roof: a helipad, generators, the radio mast, crates
-        for (const [x, z] of [[-14, 6], [14, -6], [0, 22], [0, -22]]) { fb(x, z, 4.4, 2.2, 2.4, C.cover); deco(x - 1.6, x + 1.6, y0 + 2.2, y0 + 2.35, z - 0.7, z + 0.7, C.green, true); }
-        for (const x of [-26, 26]) for (const z of [-26, 26]) { fb(x, z, 1.2, 9, 1.2, C.tall); deco(x - 0.7, x + 0.7, y0 + 9, y0 + 9.4, z - 0.7, z + 0.7, 0xffe0a0, true); MAP_TOWER.lamps.push([x, y0 + 8.4, z, k]); }       // floodlight poles
-        MAP_TOWER.lamps.push([0, y0 + 15.5, 0, k]);
-        fb(0, 0, 0.9, 16, 0.9, C.cover); for (let a = 2; a < 16; a += 3) deco(-1.2, 1.2, y0 + a, y0 + a + 0.15, -0.1, 0.1, C.pale); deco(-0.3, 0.3, y0 + 16, y0 + 16.5, -0.3, 0.3, C.red, true);
-        const ring = new THREE.Mesh(new THREE.RingGeometry(9, 10, 36), new THREE.MeshBasicMaterial({ color: C.yellow, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = y0 + 0.05; G.add(ring);
-        for (let i = 0; i < 6; i++) fb(R(-24, 24), R(-24, 24), R(1.6, 2.4), R(0.9, 1.6), R(1.6, 2.4), pickOf([C.rust, C.hi, C.cover]));
-      },
-    };
-    SECTION[kind]();
-    // a big number on the wall by the hole you arrive at
-    if (arrive || k === 0) {
-      const label = k === 0 ? 'GROUND' : k === TOWER_FLOORS - 1 ? 'ROOF' : 'FLOOR ' + k;
-      const near = arrive ? arrive : [-24, -24], north = near[1] < 0;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: numTex(label), transparent: true }));
-      sign.position.set(near[0] + 5, y0 + 3.3, north ? -HALF + 0.12 : HALF - 0.12); sign.rotation.y = north ? 0 : Math.PI; G.add(sign);
-    }
-  }
-  for (const c of MAP_COLLIDERS[name]) if (c.max.y > 14) c.tall = true;     // a floor above 14 m is still a floor
-  MAP_SPAWNS[name] = { ally: { x0: -6, x1: 6, z0: 22, z1: 28 }, enemy: { x0: -6, x1: 6, z0: -28, z1: -22 } };
-  MAP_BOT_BOUNDS[name] = { halfX: HALF - 1, halfZ: HALF - 1 };
-  MAP_TOWER.wake = { x: 0, z: 2 }; MAP_ZOMBIE_WAKE[name] = MAP_TOWER.wake;
-  K.poi('lobby', 0, 0, 0);
-  _thMesh(G, detail, false); _thMesh(G, glow, true);
-  G.userData.identityRefined = true;
-  G._skyColor = 0x020309;
-}
-_BESPOKE.zombie_tower = buildZombieTower; planOwnMap('zombie_tower');
 // ⭕ BOSS ARENA: a plain round pit, 62 m across the middle to the wall, with the Warden standing at the exact centre. Six pillars to hide behind,
 // six low blocks further out, rings painted on the floor. Like the Zombie Tower it is not in MAP_IDS: only the Boss Fight is ever dealt it.
 registerMap('boss_arena');
 MAP_THEMES.boss_arena = Object.assign(_T(0x2a2d34, 0x23262c, 0x3a3e46, 0x2b2f36, 0x3a2f2a, 0x54483a, 0xffb060, 0xffb060, 0x07080c, 'industrial', []), { keep: true, customDetail: true });
-function buildBossArenaLayout() {
-  const name = 'boss_arena', R = 62, K = _bkBegin(name, R * 2 + 16, R * 2 + 16, 0x2a2d34), G = MAP_GROUPS[name];
-  const flat = (geo, color, op, y) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: op < 1, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = y; G.add(m); return m; };
-  flat(new THREE.CircleGeometry(R, 72), 0x30343c, 1, 0.02);                                              // the round floor
-  for (const [r, col] of [[10, 0xff8a1a], [22, 0x4a5362], [34, 0x4a5362], [46, 0x4a5362], [58, 0xff8a1a]]) flat(new THREE.RingGeometry(r - 0.25, r + 0.25, 96), col, 0.9, 0.04);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, m = flat(new THREE.PlaneGeometry(0.4, 12), 0x4a5362, 0.8, 0.05); m.rotation.z = -a; m.position.set(Math.sin(a) * 28, 0.05, Math.cos(a) * 28); }   // spokes
-  const N = 56, seg = 2 * Math.PI * R / N + 0.8;                                                           // the wall: tangent boxes round a circle
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; K.box(Math.sin(a) * R, 0, Math.cos(a) * R, seg, 11, 2.4, i % 2 ? 0x2e323a : 0x353a43, a); }
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.5236; K.box(Math.sin(a) * 27, 0, Math.cos(a) * 27, 3.4, 7, 3.4, 0x3d424c, a); }                    // pillars
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; K.box(Math.sin(a) * 44, 0, Math.cos(a) * 44, 7, 1.7, 1.6, 0x4a505b, a); }                         // low blocks
-  K.box(0, 0, 0, 7, 2.6, 7, 0x1c2027);                                                                     // under the boss: solid, so you cannot walk through it (low, so nothing it fires starts inside it)
-  G._skyColor = 0x07080c;
-}
-_BESPOKE.boss_arena = buildBossArenaLayout; planOwnMap('boss_arena');
 // What the dead route over: one grid per floor (1 m cells), made when a floor is first needed. A cell is shut where a thing of that floor
 // stands (and a body's width round it), round the hole, and along the walls.
 const _towerGrids = {};
@@ -5995,203 +5228,6 @@ function updateMusic(dt) {
 }
 
 
-// ── Batch A: the open-air maps ────────────────────────────────────────────────────────────────
-// A scatter helper: places `fn(x, z, i)` up to `count` times at seeded random spots in the rect, clear of keep-out rects.
-function _bkScatter(name, count, rect, keep, fn) {
-  const rnd = _thRng(name + ':scatter' + (rect.salt || 0));
-  let placed = 0;
-  for (let i = 0; i < count * 12 && placed < count; i++) {
-    const x = rect.x0 + rnd() * (rect.x1 - rect.x0), z = rect.z0 + rnd() * (rect.z1 - rect.z0);
-    if (keep.some(k => x > k[0] && x < k[1] && z > k[2] && z < k[3])) continue;
-    keep.push([x - (rect.gap || 5), x + (rect.gap || 5), z - (rect.gap || 5), z + (rect.gap || 5)]);
-    fn(x, z, placed++, rnd);
-  }
-}
-// 🪖 Battlefield: two trench lines, a cratered no-man's-land, a ruined farmhouse in the middle, a barn and a
-// bunker on the flanks, hedgerows and a wrecked tank.
-function buildBattlefieldLayout() {
-  const name = 'battlefield', K = _bkBegin(name, 120, 160, 0x5f7a45);
-  const berm = 0x6a5a3c, stone = 0x8a8478, wood = 0x7a5a3a;
-  K.perim(12, berm);
-  for (const sz of [1, -1]) {                                          // a trench line per side: two staggered rows of sandbag walls
-    for (const [x0, x1] of [[-52, -34], [-26, -8], [0, 18], [26, 44]]) K.box((x0 + x1) / 2, 0, sz * 50, x1 - x0, 1.4, 1.2, 0xb9a57a);
-    for (const [x0, x1] of [[-44, -28], [-16, 2], [10, 28], [36, 52]]) K.box((x0 + x1) / 2, 0, sz * 42, x1 - x0, 1.4, 1.2, 0xb9a57a);
-    for (const x of [-40, -12, 8, 40]) K.sandbags(x, sz * 46, 3.2, 0);
-    for (const dx of [-38, 38]) K.hut(dx - 6, dx + 6, Math.min(sz * 60, sz * 68), Math.max(sz * 60, sz * 68), 0x6a5a48, sz > 0 ? 'n' : 's', 3.2, 0x4a3a28);   // dugouts behind each line
-  }
-  // no man's land: craters, hedgerows, a wrecked tank
-  const keep = [[-60, 60, -4, 4], [-60, -40, -14, 14]];
-  _bkScatter(name, 14, { x0: -52, x1: 52, z0: -34, z1: 34, gap: 6 }, [[-16, 16, -14, 14]], (x, z, i) => { K.box(x, 0, z, 6, 0.5, 6, 0x4a4030, i * 0.5); K.box(x, 0.5, z, 3.2, 0.45, 3.2, 0x4a4030, i * 0.5); });
-  for (const [x0, x1, z] of [[-56, -30, 26], [30, 56, -26], [-56, -34, -22], [34, 56, 22]]) K.box((x0 + x1) / 2, 0, z, x1 - x0, 2.2, 1.5, 0x4a6a34);   // hedgerows
-  K.box(26, 0, 6, 7, 2.2, 3.4, 0x5a6048); K.box(24.5, 2.2, 6, 3.2, 1.2, 3, 0x4a5038); K.box(31, 1.6, 6, 5, 0.5, 0.6, 0x3a3a34);   // tank
-  // the farmhouse and its yard
-  _bkBuilding(K, -13, 13, -9, 9, { floors: 2, color: stone, roof: 0x5a4a38, doors: ['n', 's', 'e', 'w'] });
-  for (const [x0, x1, z] of [[-20, -8, -14], [8, 20, -14], [-20, -8, 14], [8, 20, 14]]) K.box((x0 + x1) / 2, 0, z, x1 - x0, 2.2, 0.9, stone);
-  K.poi('farmhouse', 0, 0, 0);
-  // the barn (west) with a hayloft
-  K.room(-54, -32, -12, 12, 0, 5, wood, { n: [K.door(-43, 6, 4)], s: [K.door(-43, 6, 4)], e: [K.door(0, 4, 3.4)] });
-  K.slab(-54, -32, -12, 12, 5.4, 0.4, 0x4a3a28);
-  K.box(-43, 0, 0, 3, 1.4, 3, 0x9a8a4a);
-  // the bunker (east)
-  K.hut(34, 46, -6, 6, 0x6a6a60, 'w', 3.4, 0x4a4a42); K.sandbags(31, -9, 6); K.sandbags(31, 9, 6);
-  K.spawn({ x0: -24, x1: 24, z0: 65, z1: 76 }, { x0: -24, x1: 24, z0: -76, z1: -65 });
-  MAP_GROUPS[name]._skyColor = 0x9cc4e4;
-}
-_BESPOKE.battlefield = buildBattlefieldLayout;
-// Seams and fasteners on the long walls, and wire on posts across the field.
-function trimBattlefield() {
-  const group = MAP_GROUPS.battlefield, detail = _thBuf(), box = (x, y, z, w, h, d, c) => _thBox(detail, _TH_WORLD, x, y + h / 2, z, w, h, d, c);
-  for (const m of group.children) {
-    const p = m.geometry?.parameters;
-    if (!m.isMesh || m.geometry.type !== 'BoxGeometry' || !p) continue;
-    const { width: w, height: h, depth: d } = p, long = Math.max(w, d), alongX = w > d;
-    if (Math.min(w, d) >= 2 || long <= 5 || h < 3) continue;
-    for (let a = -long / 2 + 0.5; a < long / 2; a += 4) for (const y of [-h / 2 + 0.35, h / 2 - 0.35]) {
-      _thBox(detail, m, alongX ? a : 0, y, alongX ? 0 : a, alongX ? 0.09 : w + 0.045, 0.09, alongX ? d + 0.045 : 0.09, _thShade(m.material?.color?.getHex(), 1.32));
-    }
-  }
-  for (const side of [-1, 1]) {
-    for (const x of [-44, -22, 22, 44]) { box(x, 0, side * 35, 0.3, 2, 0.3, 0x403e36); box(x, 1.5, side * 35, 5, 0.12, 0.12, 0x55534d); }
-    box(0, 0.015, side * 49, 100, 0.025, 5, 0x4d4130);
-  }
-  _thMesh(group, detail, false);
-  group.userData.identityRefined = true;
-}
-
-
-function protectThemedMapSpawns(name) {
-  const spawns = MAP_SPAWNS[name];
-  if ((!_BESPOKE[name] && !MAP_THEMES[name]?.tower) || !spawns) return;
-  const K = _bkit(name), color = name === 'volcano' ? 0x111010 : MAP_THEMES[name].w;
-  const samples = mapSpawnSightlineSamples;
-  const allies = samples(spawns.ally), enemies = samples(spawns.enemy);
-  const exposed = allies.some(a => enemies.some(b => {
-    const dir = b.clone().sub(a), distance = dir.length(), ray = new THREE.Ray(a, dir.normalize()), hit = new THREE.Vector3();
-    return !MAP_COLLIDERS[name].some(c => ray.intersectBox(c, hit) && hit.distanceTo(a) < distance);
-  }));
-  if (!exposed) return;
-  for (const r of [spawns.ally, spawns.enemy]) {
-    const centerZ = (r.z0 + r.z1) / 2, side = Math.sign(centerZ), width = Math.min(MAP_BOUNDS[name].halfX * 2 - 12, r.x1 - r.x0 + 8);
-    if (width < 4) continue;
-    const z = (side > 0 ? r.z0 : r.z1) - side * 5, x = (r.x0 + r.x1) / 2;
-    K.box(x, 0, z, width, 8, 1.4, color);
-    K.box(x, 8, z, width, 0.4, 1.6, _thShade(color, 0.85));
-  }
-}
-
-function mapSpawnSightlineSamples(r) {
-  const result = [];
-  for (const fx of [0.01, 0.25, 0.5, 0.75, 0.99]) for (const fz of [0.01, 0.5, 0.99]) {
-    result.push(new THREE.Vector3(r.x0 + (r.x1 - r.x0) * fx, 1.65, r.z0 + (r.z1 - r.z0) * fz));
-  }
-  return result;
-}
-
-
-
-// A frame of reference for one landmark: u runs from its middle toward the middle of the map, v is 90 degrees round,
-// both axis-aligned so every piece is an ordinary box. box() is solid, deco() is for the eye only.
-function _osFrame(K, X, Z, ux, uz) {
-  const vx = -uz, vz = ux, name = K.name, alongX = Math.abs(ux) > 0.5;
-  const W = (u, v) => [X + ux * u + vx * v, Z + uz * u + vz * v];
-  const dirOf = (a) => {
-    const s = a[1] === '+' ? 1 : -1, wx = a[0] === 'u' ? ux * s : vx * s, wz = a[0] === 'u' ? uz * s : vz * s;
-    return wx > 0.5 ? 'E' : wx < -0.5 ? 'W' : wz > 0.5 ? 'S' : 'N';
-  };
-  const vec = (a) => { const s = a[1] === '+' ? 1 : -1; return a[0] === 'u' ? [ux * s, uz * s] : [vx * s, vz * s]; };
-  const dims = (u0, u1, v0, v1) => { const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, [cx, cz] = W(cu, cv); return alongX ? [cx, cz, u1 - u0, v1 - v0] : [cx, cz, v1 - v0, u1 - u0]; };
-  const F = {
-    W, vec, X, Z, ux, uz, name,
-    box(u0, u1, v0, v1, y0, h, c) { const [cx, cz, w, d] = dims(u0, u1, v0, v1); return K.box(cx, y0, cz, w, h, d, c); },
-    deco(u0, u1, v0, v1, y0, h, c) {
-      const [cx, cz, w, d] = dims(u0, u1, v0, v1);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c }));
-      m.position.set(cx, y0 + h / 2, cz); m.userData.mapStatic = true; MAP_GROUPS[name].add(m); return m;
-    },
-    // a thin bar from (u0, y0) to (u1, y1) at v, turned in the plane of u and up: a cable or a brace
-    bar(u0, y0, u1, y1, v, t, c) {
-      const L = Math.hypot(u1 - u0, y1 - y0), [cx, cz] = W((u0 + u1) / 2, v);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(alongX ? L : t, t, alongX ? t : L), new THREE.MeshLambertMaterial({ color: c }));
-      m.position.set(cx, (y0 + y1) / 2, cz); m.userData.mapStatic = true;
-      const a = Math.atan2(y1 - y0, u1 - u0);
-      m.rotation.order = 'YXZ';
-      if (alongX) m.rotation.z = ux > 0 ? a : -a; else m.rotation.x = uz > 0 ? -a : a;
-      MAP_GROUPS[name].add(m); return m;
-    },
-    stairs(u, v, a, rise, width, c, y0, depth, step) { const [x, z] = W(u, v); return K.stairs(x, z, dirOf(a), rise, width, c, y0, depth, step); },
-  };
-  return F;
-}
-// One direct ladder replaces the winding flights; each landing still connects to its original floor.
-function _osClimb(F, o) {
-  const lane = o.lane || 2.2;
-  const landings = [];
-  const u = o.u0, outerV = o.v0 + 2*lane, ladderV = outerV+.6;
-  const height = o.levels*o.rise;
-  for (const edge of [u-1.4,u+1.4]) {
-    for (const v of [o.v0,outerV-.18]) {
-      F.deco(edge-.09,edge+.09,v-.09,v+.09,0,height-.4,o.c);
-      F.deco(edge-.22,edge+.22,v-.22,v+.22,0,.16,o.lc);
-    }
-  }
-  for (let k = 0; k < o.levels; k++) {
-    const level = (k+1)*o.rise, a = u-1.5, b = u+1.5;
-    const at = o.attach ? o.attach(k) : null;
-    const lv0 = at ? at.vEdge - 1.6 : o.v0 - 0.3, lv1 = o.v0 + 2 * lane;
-    F.box(a, b, lv0, lv1, level - 0.4, 0.4, o.lc);
-    // Braced side frames support the landings without crossing the ladder opening.
-    for (const v of [o.v0,outerV-.18]) {
-      F.bar(a+.1,k*o.rise+.2,b-.1,level-.45,v,.1,o.c);
-      F.deco(a,b,v-.1,v+.1,level-.55,.15,o.c);
-    }
-    if (at) {
-      if (b < at.u0) F.box(b - 0.1, at.u0 + 0.3, lv0, at.vEdge + 0.2, level - 0.4, 0.4, o.lc);
-      else if (a > at.u1) F.box(at.u1 - 0.3, a + 0.1, lv0, at.vEdge + 0.2, level - 0.4, 0.4, o.lc);
-    }
-    landings.push({ u0: a, u1: b, v0: lv0, v1: lv1, y: level });
-  }
-  const [x,z] = F.W(u,ladderV), [nx,nz] = F.vec('v+');
-  addGridLadder(F.name,x,z,Math.atan2(nx,nz),0,o.levels*o.rise,1.25);
-  return { landings, top: landings[landings.length - 1], foot: { u, v:ladderV } };
-}
-function themeMap(name) {
-  if (!MAP_GROUPS[name] || !MAP_THEMES[name]) return;
-  if (MAP_THEMES[name].tower) {
-    const b = MAP_BOUNDS[name], scale = (b.halfX + 1.5) / 50;
-    MAP_SPAWNS[name] = {
-      ally: { x0: -14 * scale, x1: -4 * scale, z0: b.halfZ - 7, z1: b.halfZ - 3 },
-      enemy: { x0: -14 * scale, x1: -4 * scale, z0: -b.halfZ + 3, z1: -b.halfZ + 7 },
-    };
-  }
-  _BESPOKE[name]?.();
-  if (name === 'battlefield') trimBattlefield();
-  protectThemedMapSpawns(name);
-  noteMapBoxes(name);
-}
-
-// ⬜ The WHITE GRID maps. Every lobby map from before them is archived (see ARCHIVED_MAP_IDS): the only modes that still deal the old maps are
-// 5v5 and 10v10. These four are plain rooms: white walls and a white floor, a grid on every surface, nothing outside but a clear blue sky.
-// They are built by buildDuelMap (so the layout is a short list, the same turned half a circle, with a screen across the middle that
-// keeps the two starts from seeing each other), then every wall is given the grid, and no skyline or lit trim is added.
-let _gridWallTex = null;
-const _gridWallMats = {};
-function _gridDress(name, gridMaterial = null) {
-  const G = MAP_GROUPS[name];
-  if (!gridMaterial && !_gridWallTex) _gridWallTex = _duelGridTexture('#ffffff', '#c6d0dc', '#9db0c6');
-  for (const m of G.children) {
-    const gp = m.isMesh && m.geometry && m.geometry.type === 'BoxGeometry' && m.geometry.parameters;
-    if (!gp || !m.visible || (m.material && m.material.transparent) || m.userData.themeDecor) continue;     // (the spawn pads are see-through: left alone)
-    const { width: w, height: h, depth: d } = gp, geo = m.geometry.clone(), uv = geo.attributes.uv;
-    const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];                                             // +x -x +y -y +z -z: one grid tile per 4 m, whatever the size
-    for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / 4, uv.getY(i) * dims[f][1] / 4); }
-    uv.needsUpdate = true; m.geometry = geo;
-    const hex = m.material && m.material.color ? m.material.color.getHex() : 0xffffff;
-    m.material = (gridMaterial && m.userData.surfaceKind==='metal' ? CONCEPT_METAL : gridMaterial) || _gridWallMats[hex] || (_gridWallMats[hex] = new THREE.MeshLambertMaterial({ map: _gridWallTex, color: hex }));
-  }
-  G._gridMap = true;
-}
-const GRID_LOOK = { floor: '#ffffff', fine: '#cdd6e0', bold: '#a3b4c8', wall: 0xffffff, cover_: 0xeef2f6, tall: 0xffffff, accent: 0xd6e6fa, sky: 0xa9d6f8 };
-
 // A ramp that starts up on a block rather than on the floor: the same wedge and hidden 0.25 m steps as addRamp, lifted y0 (it has no entry in MAP_RAMPS).
 function _gbRampUp(name, x0, z0, ux, uz, w, y0, rise, run, color) {
   const th = Math.atan2(-uz, ux), zx = Math.sin(th), zz = Math.cos(th);
@@ -6205,160 +5241,6 @@ function _gbRampUp(name, x0, z0, ux, uz, w, y0, rise, run, color) {
   }
 }
 
-// White-grid concepts: every visible piece is either floor, cover, a ramp, or a supported deck.
-const CONCEPT_LOOK = { _gridConcept: true, _skyColor: 0xc4d6e5, _duelLook: { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' } };
-const CONCEPT_WHITE = new THREE.MeshLambertMaterial({ map: _duelGridTexture('#ffffff', '#d0d0d0', '#ababab'), flatShading: true });
-const CONCEPT_METAL = new THREE.MeshStandardMaterial({ map: CONCEPT_WHITE.map, color:0xa4b9ca, metalness:.43, roughness:.43 });
-// A map drawn on a 1 m sheet W across and D deep: rects are its floor, as rows of squares [x0, x1, z0, z1], and past them you fall. layout() puts
-// everything on it; its ramp(x, z, dir, run, rise, width) has the foot's middle at sheet (x, z) and climbs toward N, S, E or W.
-function buildBlueprintMap(name, W, D, o, layout) {
-  setMapBounds(name, W, D);
-  const group = MAP_GROUPS[name], hx = W / 2, hz = D / 2, rects = o.rects || [[0, W - 1, 0, D - 1]];
-  for (const [a, b, c, d] of rects) {                        // the ground: one grid-textured plane per patch
-    const w = b - a + 1, dd = d - c + 1, x = a + w / 2 - hx, z = c + dd / 2 - hz, geo = new THREE.PlaneGeometry(w, dd).rotateX(-Math.PI / 2);
-    const { position, uv } = geo.attributes, m = new THREE.Mesh(geo, CONCEPT_WHITE);
-    for (let i = 0; i < position.count; i++) uv.setXY(i, (position.getX(i) + x) / 4, (position.getZ(i) + z) / 4);
-    m.position.set(x, 0, z); m.receiveShadow = true; group.add(m);
-  }
-  MAP_VOID[name] = { halfX: hx, halfZ: hz, killY: o.killY == null ? -9 : o.killY, far: 12, rects: rects.map(([a, b, c, d]) => ({ x0: a - hx, x1: b + 1 - hx, z0: c - hz, z1: d + 1 - hz })) };
-  const toward = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
-  layout({ rects, ramp: (x, z, dir, run, rise, width) => gridRamp(name, x - hx, z - hz, ...toward[dir], run, rise, width) });
-  const pad = ([x, z, hw, hd]) => ({ x0: x - hw - hx, x1: x + hw - hx, z0: z - hd - hz, z1: z + hd - hz });
-  MAP_SPAWNS[name] = { ally: pad(o.spawnB), enemy: pad(o.spawnA) };                      // team A is the low-coordinate end, B the high
-  _gridDress(name, CONCEPT_WHITE);
-  for (const mesh of group.children) if (mesh.isMesh && mesh.visible) mesh.castShadow = mesh.receiveShadow = true;
-  Object.assign(group, CONCEPT_LOOK);
-}
-
-// 🆕 FRESH GRID: an open proving ground. It was a blank floor while the maps were being remade: nowhere to hide and nothing to climb.
-// Now rows of containers, four platforms with ramps and a low stand in the middle; [x, z, width, height, depth, tone], each with its twin across the middle.
-registerMap('fresh_grid');
-planOwnMap('fresh_grid', () => {
-  const both = list => list.flatMap(([x, ...rest]) => [[x, ...rest], [-x, ...rest]]);
-  buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [],
-    macro: [
-      [0, 58, 18, 3.4, 1.2, 'tall'], ...both([[20, 58, 6, 2.4, 2.4, 'low'], [38, 60, 2.4, 2.4, 6, 'low']]),       // what hides the pads
-      [0, 0, 12, 1.4, 12, 'tall'], [0, 13, 6, 1.4, 2, 'low'], [13, 0, 2, 1.4, 6, 'low'],                          // the stand in the middle
-      ...both([[27, 30, 12, 2.7, 12, 'tall'], [27, 30, 2.4, 2.4, 2.4, 'low', 2.7]]),                              // the four platforms, a crate on each
-      ...both([[9, 27, 6, 2.4, 2.4, 'low'], [9, 42, 2.4, 2.4, 6, 'low'], [42, 40, 6, 2.4, 2.4, 'low'], [42, 16, 2.4, 2.4, 6, 'low'], [17, 47, 2.4, 1.4, 2.4, 'low']]),
-      [27, 0, 2.4, 2.4, 6, 'low'], [40, 0, 6, 1.4, 2.4, 'low'], ...both([[18, 12, 1.2, 4, 8, 'tall']]),
-    ],
-    macroRamps: [27, -27].flatMap(x => [{ x, z: 16.5, ux: 0, uz: 1, w: 5, rise: 2.7, run: 7.5 }, { x, z: 43.5, ux: 0, uz: -1, w: 5, rise: 2.7, run: 7.5 }]) });
-  _gridDress('fresh_grid');
-});
-
-// ── FORGE, ALLEYS, CITADEL, RAIL YARD ── four walled halls on a 1 m grid, W across and D long, drawn from the middle (x across, z from
-// spawn to spawn). corners: the outline from the middle of the north side to the middle of the east side; the other three quarters mirror it.
-// ground: the floor, as rows of squares [x0, x1, z0, z1]. draw() gets block(x, z, w, d, top, base), deck (a floor at `up`, with `under` of
-// headroom below it), wall(x, z, span, axis, gap) with a doorway in its middle, and ramp(x, z, dir, run, width) up to the decks.
-function hallMap(id, W, D, { corners, ground, wallTop, up, under, spawnHalf = 2, pois, note }, draw) {
-  registerMap(id);
-  planOwnMap(id, () => {
-    const quarter = (sx, sz) => corners.map(([x, z]) => [sx * x, sz * z]), doors = [];
-    const outline = [...quarter(1, 1), ...quarter(1, -1).reverse(), ...quarter(-1, -1), ...quarter(-1, 1).reverse()];
-    outline.unshift(outline.pop());
-    buildBlueprintMap(id, W, D, { rects: ground, spawnA: [W / 2, 2, spawnHalf, 0.6], spawnB: [W / 2, D - 2, spawnHalf, 0.6] }, sheet => {
-      const block = (x, z, w, d, top, base = 0) => addMapBox(id, x, (top + base) / 2, z, w, top - base, d, 0xffffff);
-      outline.forEach(([x, z], i) => {
-        const [u, v] = outline[(i + 1) % outline.length];
-        block((x + u) / 2, (z + v) / 2, Math.abs(u - x) + 0.5, Math.abs(v - z) + 0.5, wallTop);
-      });
-      draw({ block, deck: (x, z, w, d) => block(x, z, w, d, up, under),
-        wall: (x, z, span, axis, gap) => doors.push(openWall(block, x, z, span, axis, { gap, thick: 1, top: under, headroom: under > 4 ? 3.5 : 3 })),
-        ramp: (x, z, dir, run, width) => sheet.ramp(W / 2 + x, D / 2 + z, dir, run, up, width) });
-    });
-    MAP_POIS[id] = pois;
-    MAP_GROUPS[id].userData[note] = { grid: 1, outline, doors, upperY: up, underpass: under };
-  });
-}
-const BOTH = [-1, 1];
-
-hallMap('forge', 32, 32, {
-  corners: [[3, -16], [3, -13], [7, -13], [7, -12], [10, -12], [10, -10], [12, -10], [12, -7], [13, -7], [13, -3], [16, -3]],
-  ground: [[13, 18, 0, 2], [9, 22, 3, 3], [6, 25, 4, 5], [4, 27, 6, 8], [3, 28, 9, 12], [0, 31, 13, 18], [3, 28, 19, 22], [4, 27, 23, 25], [6, 25, 26, 27], [9, 22, 28, 28], [13, 18, 29, 31]],
-  wallTop: 6, up: 4, under: 3.5, note: 'forge',
-  pois: [['Central platform', 0, 3, 4], ['West ring', -9.5, 0, 4], ['East ring', 9.5, 0, 4], ['North approach', 0, -10, 0], ['South approach', 0, 10, 0]],
-}, ({ block, deck, ramp }) => {
-  deck(0, 0, 8, 8);
-  block(0, 0, 3, 3, 3.5);
-  for (const x of [-1.5, 1.5]) block(x, 0, 1, 4, 12, 4);               // a hollow tower on a central platform you can walk on
-  block(0, 0, 2, 4, 6, 4); block(0, 0, 2, 4, 12, 10);
-  for (const side of BOTH) {
-    deck(0, side * 9.5, 16, 3); deck(side * 9.5, 0, 3, 16);
-    deck(0, side * 6, 3, 4); deck(side * 6, 0, 4, 3);
-    block(side * 2, -side * 7, 2, 1, 2);
-    for (const end of BOTH) {
-      deck(side * 9, end * 9, 2, 2);
-      block(side * 9, end * 9, 1, 1, 3.5);
-      block(side * 4.5, end * 10, 2, 2, 1.5);
-      ramp(side * 6, end, end > 0 ? 'S' : 'N', 7, 3);
-    }
-  }
-});
-
-hallMap('alleys', 28, 40, {
-  corners: [[4, -20], [4, -17], [14, -17]],
-  ground: [[10, 17, 0, 2], [0, 27, 3, 36], [10, 17, 37, 39]],
-  wallTop: 6, up: 4, under: 3.5, note: 'alleys',
-  pois: [['West outer lane', -12, 0, 0], ['East outer lane', 12, 0, 0], ['West roof crossing', -6.5, 0, 4], ['East roof crossing', 6.5, 0, 4], ['North bridge', 0, -8, 4], ['South bridge', 0, 8, 4]],
-}, ({ block, deck, wall, ramp }) => {
-  for (const side of BOTH) for (const end of BOTH) {
-    const x = side * 6.5, z = end * 8;
-    for (const edge of BOTH) { wall(x, z + edge * 5, 7, 'x', 3); wall(x + edge * 3.5, z, 10, 'z', 3); }
-    deck(x, z, 7.5, 10.5);
-    block(side * 10, -end * 15, 1.5, 1, 1.5);
-    ramp(-side * 1.25, end * (side === end ? 11 : 5), side > 0 ? 'E' : 'W', 4, 2);      // (offset: opposite ramps must not meet in the main alley)
-  }
-  for (const side of BOTH) { deck(0, side * 8, 6.5, 3.5); deck(side * 6.5, 0, 3.5, 6.5); }
-  block(0, 0, 4, 3, 2.5);
-});
-
-hallMap('citadel', 40, 48, {
-  corners: [[4, -24], [4, -21], [8, -21], [8, -19], [12, -19], [12, -17], [17, -17], [17, -4], [20, -4]],
-  ground: [[16, 23, 0, 2], [12, 27, 3, 4], [8, 31, 5, 6], [3, 36, 7, 19], [0, 39, 20, 27], [3, 36, 28, 40], [8, 31, 41, 42], [12, 27, 43, 44], [16, 23, 45, 47]],
-  wallTop: 7, up: 5, under: 4.5, note: 'citadel',
-  pois: [['Keep roof', 0, 3, 5], ['West battlement', -11, 0, 5], ['East battlement', 11, 0, 5], ['North approach', 0, -17, 0], ['South approach', 0, 17, 0]],
-}, ({ block, deck, wall, ramp }) => {
-  for (const side of BOTH) {
-    wall(0, side * 5, 12, 'x', 4); wall(side * 6, 0, 10, 'z', 4);
-    ramp(side * 11.25, side * 3.5, side > 0 ? 'W' : 'E', 5, 2);         // (the climb to the keep's roof passes below the side catwalk)
-    deck(side * 11, 0, 3, 18.5);
-    for (const end of BOTH) {
-      const x = side * 11, z = end * 12;
-      wall(x, z - 3, 6, 'x', 3); wall(x, z + 3, 6, 'x', 3); wall(x + side * 3, z, 6, 'z', 3);
-      block(x - side * 3, z, 1, 6, 4.5);                                // no door on this face: it carries the tower's ramp
-      deck(x, z, 6.5, 6.5);
-      ramp(side * 0.75, z, side > 0 ? 'E' : 'W', 7, 2.5);
-      for (const dx of [-2, 2]) for (const dz of [-2, 2]) block(x + dx, z + dz, 1, 1, 6.5, 5);
-      block(side * 6, end * 17, 2, 2, 1.5);
-    }
-  }
-  deck(0, 0, 12.5, 10.5);
-  block(0, 0, 4, 2, 2.5);
-  for (const x of [-4, 4]) for (const z of [-3, 3]) block(x, z, 1, 1, 7, 5);
-});
-
-hallMap('rail_yard', 32, 56, {
-  corners: [[6, -28], [6, -25], [13, -25], [13, -7], [16, -7]],
-  ground: [[10, 21, 0, 2], [3, 28, 3, 20], [0, 31, 21, 34], [3, 28, 35, 52], [10, 21, 53, 55]],
-  wallTop: 7, up: 4.5, under: 4, spawnHalf: 2.5, note: 'railYard',
-  pois: [['Gantry crossing', 0, 0, 4.5], ['West loading platform', -9.5, 0, 4.5], ['East loading platform', 9.5, 0, 4.5], ['West track lane', -6.75, 0, 0], ['East track lane', 6.75, 0, 0]],
-}, ({ block, deck, ramp }) => {
-  for (const x of [-8, 0, 8]) for (const edge of BOTH) block(x + edge * 0.75, 0, 0.25, 44, 0.25);          // three tracks
-  for (const side of BOTH) {
-    deck(side * 9.5, 0, 4, 32);
-    for (const end of BOTH) {
-      block(side * 4.5, end * 9.5, 3, 7, 2);
-      block(side * 11, end * 12, 0.75, 0.75, 4);
-      ramp(side * 9.5, end * 23, end > 0 ? 'N' : 'S', 7, 3);
-    }
-    block(side * 11, -side * 6, 1.5, 2, 1);
-    block(side * 12, 0, 1, 1, 8);
-  }
-  block(0, 0, 5, 3, 2);                                                 // (low enough to stand on below the crossings)
-  for (const z of [-10, 0, 10]) deck(0, z, 23, 3);
-  block(0, 0, 25, 1.5, 8.5, 8);
-});
 
 for (const id of GRID_MAP_IDS) _ap(id, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });   // a clear blue sky: no clouds, no weather, no sun disc
 
@@ -6503,623 +5385,6 @@ function weatherMapGroup(group) {
     o.material = weathered;
   });
 }
-// ═══ 🥚 EASTER EGGS ═══════════════════════════════════════════════════════════════════════════════════════════════
-// Things to find, as dressing on finished maps (nothing here moves a spawn or a route; skipped where it does not fit;
-// seeded from the map's name so it is the same on every machine). Three kinds:
-//   • marks -- a line of someone's handwriting, or a small drawing -- put where nobody is sent: low on a wall that
-//     faces away from both spawns, in a nook between cover, behind a pillar. Small, low contrast, and every map has
-//     its own (EGG_LINES), so there is nothing to recognise from one map to the next;
-//   • a SLIDE-JUMP ROUTE: four blocks in a line 15 m apart, rising 0.6 m each. A run-up jump carries about 8 m and a
-//     double jump about 14, a slide jump 16-21, so only sliding into the jump crosses the gaps. The only hint is a
-//     pair of skid marks on the floor leading up to the first block; the last block has a drawing on its top;
-//   • a FLOATING CHAIN, in a few old maps instead (old-map-dressing.js).
-// '@name' in a list is a drawing (tally, arrow, smile, star, heart, cat, x, crown, stick, cone), anything else is text.
-const EGG_LINES = {
-  battlefield: ['day 41. still no relief', '@tally', 'dig here (do not)'],
-};
-const EGG_CRANE = ['nice view', "don't look down", 'rope: 4 left', 'ahoy', 'tired of climbing', 'hi', 'shift ends at 5', 'hard hat: lost'];
-const EGG_SKIP = new Set(['blank', 'range', 'obby', 'm4_tower', 'm4_tower_big', 'm4_tower_super', 'big_harbor', 'storm_pier', 'pinball_arcade',
-  'laser_vault', 'cargo_belts', 'gale_peaks', 'magma_rise', 'base_raid', 'neon_tokyo', 'sky_arena', 'shipyard', 'battleground', 'atoll', 'zombie_tower', 'boss_arena']);
-// Hand-drawn glyphs: a few wobbly strokes in a 256 square.
-function _eggGlyph(g, kind, rnd) {
-  const w = (a) => a + (rnd() - 0.5) * 7;   // wobble
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  const L = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(w(x0), w(y0)); g.lineTo(w(x1), w(y1)); g.stroke(); };
-  const C = (x, y, r) => { g.beginPath(); g.arc(w(x), w(y), r, 0, 6.3); g.stroke(); };
-  if (kind === 'tally') { const n = 7 + ((rnd() * 8) | 0); for (let k = 0; k < n; k++) { const gx = 30 + (k % 5 === 4 ? 0 : 0) + Math.floor(k / 5) * 100, i = k % 5; if (i < 4) L(gx + i * 18, 70, gx + i * 18 + 2, 170); else L(gx - 6, 160, gx + 66, 80); } }
-  else if (kind === 'arrow') { g.beginPath(); g.moveTo(30, 170); g.quadraticCurveTo(120, 60, 215, 128); g.stroke(); L(215, 128, 178, 100); L(215, 128, 170, 150); }
-  else if (kind === 'smile') { C(128, 128, 86); C(98, 104, 6); C(158, 104, 6); g.beginPath(); g.arc(128, 138, 44, 0.25, 2.9); g.stroke(); }
-  else if (kind === 'star') { g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 40 : 92; const x = 128 + Math.cos(a) * r, y = 132 + Math.sin(a) * r; k ? g.lineTo(w(x), w(y)) : g.moveTo(w(x), w(y)); } g.closePath(); g.stroke(); }
-  else if (kind === 'heart') { g.beginPath(); g.moveTo(128, 200); g.bezierCurveTo(10, 120, 60, 30, 128, 90); g.bezierCurveTo(196, 30, 246, 120, 128, 200); g.stroke(); }
-  else if (kind === 'cat') { C(128, 140, 70); L(66, 110, 62, 44); L(62, 44, 104, 78); L(190, 110, 194, 44); L(194, 44, 152, 78); C(104, 132, 5); C(152, 132, 5); L(128, 146, 128, 156); L(40, 140, 88, 148); L(40, 168, 88, 156); L(216, 140, 168, 148); L(216, 168, 168, 156); }
-  else if (kind === 'x') { C(128, 128, 90); L(70, 70, 186, 186); L(186, 70, 70, 186); }
-  else if (kind === 'crown') { g.beginPath(); g.moveTo(40, 190); g.lineTo(30, 80); g.lineTo(84, 130); g.lineTo(128, 50); g.lineTo(172, 130); g.lineTo(226, 80); g.lineTo(216, 190); g.closePath(); g.stroke(); }
-  else if (kind === 'stick') { C(128, 60, 28); L(128, 88, 128, 160); L(128, 110, 84, 140); L(128, 110, 172, 90); L(128, 160, 96, 220); L(128, 160, 164, 220); }
-  else if (kind === 'cone') { g.beginPath(); g.moveTo(128, 30); g.lineTo(196, 200); g.lineTo(60, 200); g.closePath(); g.stroke(); L(100, 110, 156, 110); L(84, 156, 172, 156); L(36, 214, 220, 214); }
-  else { C(128, 128, 80); }
-}
-// A mark: text or a drawing, small, in whatever a person would have had to hand. `flat` lays it on a surface that faces up.
-function _eggMark(name, spec, x, y, z, ry, o = {}) {
-  const rnd = _thRng(name + ':mark:' + spec + ':' + x.toFixed(1));
-  const isGlyph = spec[0] === '@', th = MAP_THEMES[name];
-  const wallLum = th ? (((th.w >> 16) & 255) * 0.3 + ((th.w >> 8) & 255) * 0.59 + (th.w & 255) * 0.11) / 255 : 0.5;
-  const dark = o.surfaceLum != null ? o.surfaceLum < 0.5 : wallLum < 0.5;
-  const ink = rnd() < 0.25 ? ['rgba(206,86,80,0.8)', 'rgba(96,142,210,0.8)', 'rgba(224,190,84,0.8)'][(rnd() * 3) | 0]
-                           : dark ? 'rgba(236,236,226,0.72)' : 'rgba(26,26,26,0.78)';
-  const c = document.createElement('canvas'), g = (c.width = isGlyph ? 256 : 512, c.height = isGlyph ? 256 : 128, c.getContext('2d'));
-  g.strokeStyle = ink; g.fillStyle = ink;
-  if (isGlyph) { g.lineWidth = 11; _eggGlyph(g, spec.slice(1), rnd); }
-  else {
-    g.font = (rnd() < 0.5 ? 'italic ' : '') + 'bold 64px "Marker Felt","Bradley Hand","Chalkboard SE","Comic Sans MS",cursive';
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(256, 64); g.rotate((rnd() - 0.5) * 0.09); g.fillText(spec, 0, 0, 480); g.restore();
-  }
-  const width = o.width || (isGlyph ? 0.42 + rnd() * 0.2 : 0.62 + rnd() * 0.3), height = isGlyph ? width : width / 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
-  m.position.set(x, y, z);
-  if (o.flat) { m.rotation.x = -Math.PI / 2; m.rotation.z = ry; } else m.rotation.y = ry;
-  m.raycast = () => {}; m.userData.eggSign = true;
-  MAP_GROUPS[name].add(m);
-  return m;
-}
-// Is this box of space empty of every collider (to within `pad`), inside the map, and clear of the spawn rectangles?
-function _eggFree(name, x0, x1, z0, z1, y0, y1, pad = 0.6) {
-  const b = MAP_BOUNDS[name], sp = MAP_SPAWNS[name];
-  if (!b || x0 < -b.halfX + 2.5 || x1 > b.halfX - 2.5 || z0 < -b.halfZ + 2.5 || z1 > b.halfZ - 2.5) return false;
-  if (sp) for (const r of [sp.ally, sp.enemy]) if (r && x1 > r.x0 - 5 && x0 < r.x1 + 5 && z1 > r.z0 - 5 && z0 < r.z1 + 5) return false;
-  for (const c of MAP_COLLIDERS[name] || []) {
-    if (c.max.x > x0 - pad && c.min.x < x1 + pad && c.max.z > z0 - pad && c.min.z < z1 + pad && c.max.y > y0 && c.min.y < y1) return false;
-  }
-  return true;
-}
-// Where a mark would be seen least: faces turned away from both spawns, with something beside them, a long way from the
-// middle, low down. Ranked, not random, so the good hiding places are the ones used.
-function _eggMessages(name, rnd) {
-  const boxes = MAP_COLLIDERS[name] || [], b = MAP_BOUNDS[name], sp = MAP_SPAWNS[name];
-  const centres = sp ? [sp.ally, sp.enemy].filter(Boolean).map(r => [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]) : [[0, b.halfZ], [0, -b.halfZ]];
-  const lines = (EGG_LINES[name] || ['was here']).slice();
-  const blocked = (x, z, y0, y1) => boxes.some(c => x > c.min.x && x < c.max.x && z > c.min.z && z < c.max.z && c.max.y > y0 && c.min.y < y1);
-  const cands = [];
-  for (const c of boxes) {
-    const h = c.max.y - c.min.y; if (c.min.y > 0.6 || h < 1.3) continue;
-    const cx = (c.min.x + c.max.x) / 2, cz = (c.min.z + c.max.z) / 2, lx = c.max.x - c.min.x, lz = c.max.z - c.min.z;
-    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const len = nx ? lz : lx; if (len < 1.4) continue;
-      const fx = cx + nx * (lx / 2), fz = cz + nz * (lz / 2);
-      const px = fx + nx * 0.9, pz = fz + nz * 0.9;
-      if (Math.abs(px) > b.halfX - 3 || Math.abs(pz) > b.halfZ - 3 || blocked(px, pz, 0.3, 1.7)) continue;
-      let score = rnd() * 0.5;
-      if (centres.every(([sx, sz]) => nx * (sx - fx) + nz * (sz - fz) < 0)) score += 1.5;          // faces away from both spawns
-      const tx = nz, tz = nx;                                                                        // along the face
-      if (blocked(px + tx * 1.5, pz + tz * 1.5, 0.3, 1.7) || blocked(px - tx * 1.5, pz - tz * 1.5, 0.3, 1.7)) score += 1.0;   // a nook
-      if (Math.min(...centres.map(([sx, sz]) => Math.hypot(sx - fx, sz - fz))) > 40) score += 0.8;
-      if (Math.hypot(fx, fz) > Math.min(b.halfX, b.halfZ) * 0.6) score += 0.6;
-      if (Math.hypot(fx, fz) < 8) score -= 1.0;
-      cands.push({ x: fx + nx * 0.04, z: fz + nz * 0.04, y: Math.min(0.55 + rnd() * 0.95, c.max.y - 0.35), ry: Math.atan2(nx, nz), score, w: Math.min(1.0, len - 0.3), tall: h });
-    }
-  }
-  cands.sort((p, q) => q.score - p.score);
-  const placed = []; let n = 0;
-  // the top of anything crane-shaped gets a line of its own
-  const cranes = boxes.filter(c => c.min.y < 0.5 && c.max.y - c.min.y >= 8 && c.max.x - c.min.x <= 2.4 && c.max.z - c.min.z <= 2.4);
-  if (cranes.length) {
-    const c = cranes[Math.floor(rnd() * cranes.length)], cx = (c.min.x + c.max.x) / 2, cz = (c.min.z + c.max.z) / 2;
-    const l = Math.hypot(cx, cz) || 1, nx = -cx / l, nz = -cz / l;
-    _eggMark(name, EGG_CRANE[Math.floor(rnd() * EGG_CRANE.length)], cx + nx * 0.8, c.max.y - 0.8, cz + nz * 0.8, Math.atan2(nx, nz), { width: 0.9 });
-    placed.push([cx, cz]);
-  }
-  for (const c of cands) {
-    if (n >= Math.min(3, lines.length)) break;
-    if (placed.some(p => Math.hypot(p[0] - c.x, p[1] - c.z) < 16)) continue;
-    _eggMark(name, lines[n], c.x, c.y, c.z, c.ry, { width: lines[n][0] === '@' ? 0.5 : Math.max(0.5, c.w) });
-    placed.push([c.x, c.z]); n++;
-  }
-}
-// Four blocks 15 m apart in a straight line, rising 0.6 m each: the slide-jump line. Edges first, where a route like
-// this belongs, then anywhere the map has a free corridor.
-function _eggSlideRoute(name, rnd) {
-  const b = MAP_BOUNDS[name], PITCH = 19, SZ = 4, tops = [3.0, 3.6, 4.2, 4.8], span = 3 * PITCH + SZ;
-  const th = MAP_THEMES[name], color = th ? th.c : 0x8a8f94;
-  for (let tr = 0; tr < 120; tr++) {
-    const alongX = rnd() < 0.5, longH = alongX ? b.halfX : b.halfZ, crossH = alongX ? b.halfZ : b.halfX;
-    if (longH * 2 - 10 < span) continue;
-    const cross = tr < 40 ? (rnd() < 0.5 ? 1 : -1) * (crossH - 6.5 - rnd() * 4) : (rnd() * 2 - 1) * (crossH - 7);
-    const start = -longH + 5 + rnd() * (longH * 2 - 10 - span), dir = rnd() < 0.5 ? 1 : -1;
-    const pads = []; let ok = true;
-    for (let k = 0; k < 4 && ok; k++) {
-      const along = dir > 0 ? start + k * PITCH + SZ / 2 : -(start + k * PITCH + SZ / 2);
-      const cx = alongX ? along : cross, cz = alongX ? cross : along;
-      if (!_eggFree(name, cx - SZ / 2, cx + SZ / 2, cz - SZ / 2, cz + SZ / 2, 0, tops[k] + 2.2, 0.8)) ok = false;
-      pads.push([cx, cz]);
-    }
-    if (!ok) continue;
-    pads.forEach(([cx, cz], k) => { addMapBox(name, cx, tops[k] / 2, cz, SZ, tops[k], SZ, color).userData.egg = 'route'; });
-    // the only hint: two skid marks on the floor, running up to the first block
-    const [sx, sz] = pads[0], fx = alongX ? -dir : 0, fz = alongX ? 0 : -dir;
-    for (const off of [-0.45, 0.45]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 4.5), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      m.rotation.x = -Math.PI / 2; m.rotation.z = alongX ? Math.PI / 2 : 0;
-      m.position.set(sx + fx * (SZ / 2 + 3.2) + (alongX ? 0 : off), 0.03, sz + fz * (SZ / 2 + 3.2) + (alongX ? off : 0));
-      m.raycast = () => {}; MAP_GROUPS[name].add(m);
-    }
-    // the prize: a little drawing on the top of the last block
-    const [ex, ez] = pads[3];
-    _eggMark(name, ['@crown', '@star', '@cat', '@smile'][(rnd() * 4) | 0], ex, tops[3] + 0.02, ez, rnd() * 6, { flat: true, width: 0.9, surfaceLum: 0.7 });
-    return true;
-  }
-  return false;
-}
-function _eggsMap(name) {
-  if (EGG_SKIP.has(name) || !MAP_GROUPS[name] || !MAP_BOUNDS[name] || !MAP_COLLIDERS[name]) return;
-  const rnd = _thRng(name + ':eggs');
-  try { _eggMessages(name, rnd); } catch (e) { console.warn('[eggs]', name, e); }
-  try { (typeof EGG_FLOATING !== 'undefined' && EGG_FLOATING.has(name) ? _eggFloatingChain : _eggSlideRoute)(name, rnd); } catch (e) { console.warn('[eggs]', name, e); }
-}
-// ═══ 🏛️ MAP DEPTH ═════════════════════════════════════════════════════════════════════════════════════════════════
-// Three complaints about the arenas, one pass each. Run once per map, the first time it is played (_upgradeMap), before
-// the easter eggs and the outskirts, on the finished layout of every map that is not a mechanic or a closed set.
-//
-//   1. THE CEILINGS WERE LOW. A two-storey building was 4.2 m floor to floor, which is 3.8 m of air under a roof you
-//      can jump into at 3 m. A building is whatever is joined together -- walls, stair, roof, what stands on the roof --
-//      so each one is stretched upward as a whole (never past 1.55x: the 0.4 m steps have to stay under the 0.65 m
-//      auto-step), enough to give any low ceiling at least 5.9 m. Matching buildings on opposite sides of the map get the
-//      same stretch, so nobody's side is taller than the other's; the rest are all different.
-//   2. IT WAS ALL ONE FLOOR. Open maps get raised decks: 18 m long, 5-6 m up, a stair to each, cover along the edge,
-//      room underneath -- set down in opposite pairs where the ground is free.
-//   3. SIXTEEN OF THE SAME THING. Where a map repeats one block (or one tree, or one cone) six or more times, no two
-//      stay alike: some go, the rest change height, width and turn, a few become a two-step stack, none the same shade.
-//
-// Standing above 14 m only works for colliders marked .tall, so anything that was standable and ends up higher is.
-const MD_SKIP = new Set([...EGG_SKIP, 'labyrinth', 'titanic', 'carrier', 'flying_moai']);
-function _mdBox(m) { m.updateMatrixWorld(true); return new THREE.Box3().setFromObject(m); }
-function _mdSpawnRects(name, pad) {
-  const sp = MAP_SPAWNS[name], out = [];
-  for (const side of ['ally', 'enemy']) { const r = sp && sp[side]; if (r) out.push({ x0: r.x0 - pad, x1: r.x1 + pad, z0: r.z0 - pad, z1: r.z1 + pad }); }
-  return out;
-}
-const _mdHits = (b, r) => b.max.x > r.x0 && b.min.x < r.x1 && b.max.z > r.z0 && b.min.z < r.z1;
-
-// What a person can WALK to from the spawns, as the cells (1.5 m) that have a reachable surface 2 m or more up. The
-// stretching and the changes below are only kept if they do not lose any of it: a roof that moved 1.4 m up while its
-// stair stayed put is the one thing this whole pass must not do.
-function _mdReach(name) {
-  const b = MAP_BOUNDS[name], R = 0.38, CELL = 1.5, STEP = 0.65, HEAD = 1.8, cols = MAP_COLLIDERS[name].filter(c => !(c.max.y - c.min.y > 11 && Math.max(c.max.x - c.min.x, c.max.z - c.min.z) > 100));
-  const nx = Math.ceil(2 * b.halfX / CELL), nz = Math.ceil(2 * b.halfZ / CELL), x0 = -b.halfX, z0 = -b.halfZ;
-  const surf = new Array(nx * nz), idx = new Array(nx * nz);
-  for (let i = 0; i < nx * nz; i++) { surf[i] = [0]; idx[i] = []; }
-  for (const c of cols) {
-    const i0 = Math.max(0, Math.floor((c.min.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((c.max.x + R - x0) / CELL));
-    const j0 = Math.max(0, Math.floor((c.min.z - R - z0) / CELL)), j1 = Math.min(nz - 1, Math.floor((c.max.z + R - z0) / CELL));
-    const stand = c.max.y > 0.05 && (c.max.y <= 14 || c.tall === true);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { idx[i * nz + j].push(c); if (stand) surf[i * nz + j].push(c.max.y); }
-  }
-  const clear = (i, j, y) => {
-    const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL;
-    for (const c of idx[i * nz + j]) { if (x < c.min.x - R || x > c.max.x + R || z < c.min.z - R || z > c.max.z + R) continue; if (c.max.y > y + 0.05 && c.min.y < y + HEAD) return false; }
-    return true;
-  };
-  const seen = new Set(), q = [], up = new Set(), all = new Set(), sp = MAP_SPAWNS[name];
-  for (const side of ['ally', 'enemy']) { const r = sp && sp[side]; if (!r) continue;
-    for (let x = r.x0; x <= r.x1; x += CELL) for (let z = r.z0; z <= r.z1; z += CELL) {
-      const i = Math.floor((x - x0) / CELL), j = Math.floor((z - z0) / CELL);
-      if (i >= 0 && j >= 0 && i < nx && j < nz && clear(i, j, 0)) { const k = (i * nz + j) * 1000; if (!seen.has(k)) { seen.add(k); q.push([i, j, 0]); } }
-    } }
-  if (!q.length) {            // a map that names no way in: any open ground will do
-    for (let i = 0; i < nx; i += 4) for (let j = 0; j < nz; j += 4) if (clear(i, j, 0)) { const k = (i * nz + j) * 1000; seen.add(k); q.push([i, j, 0]); }
-  }
-  while (q.length) {
-    const [i, j, y] = q.pop();
-    all.add(i * 1000 + j);
-    if (y >= 2) up.add(i * 1000 + j);
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
-      for (const sf of surf[ni * nz + nj]) {
-        if (sf > y + STEP + 1e-6) continue;
-        const k = (ni * nz + nj) * 1000 + Math.round(sf * 10); if (seen.has(k)) continue;
-        if (!clear(ni, nj, sf)) continue;
-        seen.add(k); q.push([ni, nj, sf]);
-      }
-    }
-  }
-  return { up, all, x0, z0, CELL, nz };
-}
-// How many of the straight lines from one team's spawn to the other's have nothing in the way. Took away cover that was
-// hiding the spawns from each other, and the first thing anyone does is stand there and shoot.
-function _mdExposed(name) {
-  const sp = MAP_SPAWNS[name]; if (!sp || !sp.ally || !sp.enemy) return 0;
-  const cols = MAP_COLLIDERS[name], A = mapSpawnSightlineSamples(sp.ally), B = mapSpawnSightlineSamples(sp.enemy), hit = new THREE.Vector3();
-  let n = 0;
-  for (const a of A) for (const e of B) {
-    const d = e.clone().sub(a), len = d.length(), ray = new THREE.Ray(a, d.normalize());
-    let blocked = false;
-    for (const c of cols) if (c.max.y > 0.3 && ray.intersectBox(c, hit) && hit.distanceTo(a) < len) { blocked = true; break; }
-    if (!blocked) n++;
-  }
-  return n;
-}
-// Lost, in cells: ways up that went, and ground that can no longer be reached (a prop grown across a passage).
-const _mdLost = (before, after) => { let n = 0; for (const k of before.up) if (!after.up.has(k)) n++; return n; };
-const _mdBroke = (before, after) => _mdLost(before, after) > before.up.size * 0.02 || after.all.size < before.all.size * 0.97;
-
-// Union-find over boxes that touch (within E metres), found through an 8 m grid rather than every pair against every pair.
-function _mdUnion(items, E) {
-  const par = items.map((_, i) => i), find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
-  const G = 8, grid = new Map(), key = (i, j) => i * 100003 + j;
-  items.forEach((it, n) => {
-    const b = it.b, i0 = Math.floor((b.min.x - E) / G), i1 = Math.floor((b.max.x + E) / G), j0 = Math.floor((b.min.z - E) / G), j1 = Math.floor((b.max.z + E) / G);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); (grid.get(k) || grid.set(k, []).get(k)).push(n); }
-  });
-  for (const list of grid.values()) {
-    for (let x = 0; x < list.length; x++) for (let y = x + 1; y < list.length; y++) {
-      const a = items[list[x]].b, c = items[list[y]].b;
-      if (a.min.x > c.max.x + E || c.min.x > a.max.x + E || a.min.z > c.max.z + E || c.min.z > a.max.z + E || a.min.y > c.max.y + E || c.min.y > a.max.y + E) continue;
-      const ra = find(list[x]), rc = find(list[y]); if (ra !== rc) par[ra] = rc;
-    }
-  }
-  return find;
-}
-
-// 1) buildings, stretched
-// What rests on what, in one map: every solid binned by the height of its top and of its bottom (5 cm bins), so a
-// pass can ask "what is under this underside" or "what sits on this top" without testing every pair (#80).
-function _mdSolids(group) {
-  const byTop = new Map(), byBot = new Map(), bin = y => Math.round(y * 20);
-  const shown = o => { for (let p = o; p && p !== group; p = p.parent) if (p.visible === false) return false; return true; };
-  group.traverse(o => {
-    if (!o.isMesh || !o.geometry || o.geometry.type === 'PlaneGeometry' || !shown(o)) return;
-    // the theme pass's trim and window lights are one mesh for the whole map: its box tops out at the highest roof
-    // by accident and holds nothing up (it is left out of the buildings for the same reason)
-    if (o.userData && (o.userData.themeDecor || o.userData.eggSign)) return;
-    const b = _mdBox(o); if (b.isEmpty()) return;
-    const e = { m: o, b: b.clone() };
-    for (const [map, y] of [[byTop, b.max.y], [byBot, b.min.y]]) { const k = bin(y); (map.get(k) || map.set(k, []).get(k)).push(e); }
-  });
-  const near = (map, y) => { const k = bin(y), out = []; for (let d = -2; d <= 2; d++) { const l = map.get(k + d); if (l) out.push(...l); } return out; };
-  return { under: y => near(byTop, y), over: y => near(byBot, y) };
-}
-const _mdOverXZ = (a, b) => Math.max(0, Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x)) * Math.max(0, Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z));
-// A piece of a building that rests on something the stretch leaves where it is stays on it. The 76 m wall round
-// super_arena is too long to count as a building, but the coping along its top is thin and off the ground, so it
-// counted as a roof, joined the building beside the wall and went up with it: 4.4 m over the wall it caps. The same
-// for rails along a long quay and roofs whose walls are theme decor (#80). A member resting more on things outside the
-// building than on the building stays put, and so does anything that then rests only on what stayed.
-function _mdKeepSupported(group, comps) {
-  const S = _mdSolids(group);
-  // what moves is any member of ANY building being stretched -- a piece resting on the building next door goes up with
-  // its own building as before; only something resting on what no stretch touches is held back
-  const moving = new Set(); for (const c of comps) for (const it of c.members) moving.add(it.m);
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const c of comps) for (const it of c.members) {
-      if (!moving.has(it.m) || it.b.min.y <= 0.4) continue;
-      let aIn = 0, aOut = 0;
-      for (const q of S.under(it.b.min.y)) {
-        if (q.m === it.m || Math.abs(q.b.max.y - it.b.min.y) > 0.06) continue;
-        const a = _mdOverXZ(q.b, it.b); if (a <= 0.01) continue;
-        if (moving.has(q.m)) aIn += a; else aOut += a;
-      }
-      if (aOut > aIn) { moving.delete(it.m); changed = true; }
-    }
-  }
-  for (const c of comps) if (c.members.some(it => !moving.has(it.m))) c.members = c.members.filter(it => moving.has(it.m));
-}
-function _mdStructures(name, rnd) {
-  const group = MAP_GROUPS[name], cols = MAP_COLLIDERS[name], v = new THREE.Vector3();
-  const spawns = _mdSpawnRects(name, 2.5), dest = new Set();
-  try { for (const d of mapDestructibles) if (d.mapName === name && d.mesh) dest.add(d.mesh); } catch (e) {}
-  const items = [];
-  for (const m of group.children) {
-    if (!m.isMesh || !m.geometry || (m.userData && (m.userData.themeDecor || m.userData.eggSign)) || dest.has(m)) continue;
-    if (m.geometry.type === 'PlaneGeometry') continue;
-    const b = _mdBox(m); if (b.isEmpty()) continue;
-    const s = b.getSize(v);
-    // floors and kerbs are not part of a building -- but the first step of its stair is low and long, and is
-    if (s.y < 0.25 || (b.max.y < 0.6 && Math.min(s.x, s.z) > 12)) continue;
-    const roof = s.y <= 1.6 && b.min.y >= 3.0;                      // a slab in the air: a roof, or a floor above
-    if (!roof && Math.max(s.x, s.z) > 45) continue;
-    if (roof && Math.max(s.x, s.z) > 170) continue;
-    if (s.y < 0.3 && s.x * s.z > 120) continue;
-    items.push({ m, b: b.clone(), roof });
-  }
-  const find = _mdUnion(items, 0.9);
-  const comps = new Map();
-  items.forEach((it, i) => { const r = find(i); (comps.get(r) || comps.set(r, []).get(r)).push(it); });
-  const ramps = MAP_RAMPS[name] || [], list = [];
-  for (const members of comps.values()) {
-    const bb = new THREE.Box3(); members.forEach(it => bb.union(it.b));
-    const s = bb.getSize(v), top = bb.max.y, area = s.x * s.z;
-    if (!(top >= 3.0 && area >= 12 && (members.length >= 2 || (top >= 4 && area >= 20)))) continue;
-    if (bb.min.y > 0.4) continue;                                   // a bridge or a floating piece: it is hung off its neighbours' heights
-    if (spawns.some(r => _mdHits(bb, r))) continue;
-    if (ramps.some(r => r.x0 > bb.min.x - 3 && r.x0 < bb.max.x + 3 && r.z0 > bb.min.z - 3 && r.z0 < bb.max.z + 3)) continue;
-    const lows = members.filter(it => it.roof && it.b.min.y >= 2.0 && it.b.min.y <= 5.4).map(it => it.b.min.y);
-    if (s.x > 60 && s.z > 60 && !lows.length) continue;           // a whole map held together by one lid: leave it
-    list.push({ members, bb, top, w: s.x, d: s.z, cx: (bb.min.x + bb.max.x) / 2, cz: (bb.min.z + bb.max.z) / 2, low: lows.length ? Math.min(...lows) : 0, f: 1 });
-  }
-  // a factor for each: the same one for the building on the far side of the map, different ones among its own kind
-  const FS = [1.0, 1.35, 1.1, 1.2, 1.5, 1.05, 1.45];
-  const sig = c => Math.round(c.w / 3) + 'x' + Math.round(c.d / 3) + 'x' + Math.round(c.top / 2);
-  const bySig = new Map();
-  for (const c of list) (bySig.get(sig(c)) || bySig.set(sig(c), []).get(sig(c))).push(c);
-  for (const g of bySig.values()) {
-    const done = new Set(); let k = Math.floor(rnd() * FS.length);
-    for (const c of g) {
-      if (done.has(c)) continue;
-      const mate = g.find(o => o !== c && !done.has(o) && Math.hypot(o.cx + c.cx, o.cz + c.cz) < 2.5);
-      c.f = FS[k++ % FS.length]; done.add(c);
-      if (mate) { mate.f = c.f; done.add(mate); }
-    }
-  }
-  // what a stair in it asks of the stretch: its steps get taller by the same factor, and 0.65 m is as far as a step goes
-  const own = (b, cs) => { for (const c of cs) for (const it of c.members) {
-    const q = it.b; if (b.min.x >= q.min.x - 0.06 && b.max.x <= q.max.x + 0.06 && b.min.z >= q.min.z - 0.06 && b.max.z <= q.max.z + 0.06 && b.min.y >= q.min.y - 0.06 && b.max.y <= q.max.y + 0.06) return c; } return null; };
-  const groupsOf = new Map();                                     // comp -> { min.y rounded -> [tops] }
-  for (const col of cols) {
-    const c = own(col, list); if (!c) continue;
-    const g = groupsOf.get(c) || groupsOf.set(c, new Map()).get(c), k = Math.round(col.min.y * 10);
-    (g.get(k) || g.set(k, []).get(k)).push(col.max.y);
-  }
-  for (const c of list) {
-    let riser = 0;
-    const g = groupsOf.get(c);
-    if (g) for (const [k, tops] of g) {
-      const t = [...new Set(tops.map(v => Math.round(v * 20) / 20))].sort((p, q) => p - q), base = k / 10;
-      if (base < 0.15 && t[0] - base < 1.0) riser = Math.max(riser, t[0] - base);        // the first step off the ground
-      for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] <= 1.0) riser = Math.max(riser, t[i] - t[i - 1]);
-    }
-    c.fmax = riser > 0.05 ? Math.min(1.55, 0.62 / riser) : 2.1;
-  }
-  const done = [];
-  for (const c of list) {
-    if (c.low) c.f = Math.max(c.f, Math.min(c.fmax, 5.9 / c.low));
-    c.f = Math.max(1, Math.min(c.fmax, c.f));              // never shrunk: that takes headroom away
-    if (c.top * c.f > 24) c.f = Math.max(1, 24 / c.top);
-    if (Math.abs(c.f - 1) < 0.04) continue;
-    done.push(c);
-  }
-  if (!done.length) return 0;
-  _mdKeepSupported(group, done);
-  const owner = (b) => own(b, done);
-  const before = _mdReach(name);
-  for (const c of done) c.undo = [];
-  // colliders first (the boxes below still carry their old sizes)
-  for (const col of cols) {
-    const c = owner(col); if (!c) continue;
-    const was = [col.min.y, col.max.y, col.tall];
-    col.min.y *= c.f; col.max.y *= c.f;
-    if (was[1] <= 14 && col.max.y > 14) col.tall = true;
-    c.undo.push(() => { col.min.y = was[0]; col.max.y = was[1]; if (was[2] === undefined) delete col.tall; else col.tall = was[2]; });
-  }
-  for (const c of done) for (const it of c.members) {
-    const m = it.m, py = m.position.y, sy = m.scale.y, dh = m.userData.thDims ? m.userData.thDims.h : null;
-    m.position.y *= c.f; m.scale.y *= c.f;
-    if (m.userData.thDims) m.userData.thDims.h *= c.f;
-    m.updateMatrixWorld(true);
-    c.undo.push(() => { m.position.y = py; m.scale.y = sy; if (dh !== null) m.userData.thDims.h = dh; m.updateMatrixWorld(true); });
-  }
-  // what the theme pass had already merged onto them (trim, window lights) goes up with them
-  for (const dm of group.children) {
-    if (!dm.isMesh || !dm.userData || !dm.userData.themeDecor || !dm.geometry || !dm.geometry.attributes.position) continue;
-    const pos = dm.geometry.attributes.position, orig = new Float32Array(pos.array);
-    const owned = new Map();                                          // vertex -> comp
-    for (let k = 0; k < pos.count; k++) {
-      const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
-      for (const c of done) {
-        if (x < c.bb.min.x - 0.5 || x > c.bb.max.x + 0.5 || z < c.bb.min.z - 0.5 || z > c.bb.max.z + 0.5 || y < -0.1 || y > c.top + 1.6) continue;
-        if (c.members.some(it => x >= it.b.min.x - 0.5 && x <= it.b.max.x + 0.5 && z >= it.b.min.z - 0.5 && z <= it.b.max.z + 0.5)) { pos.setY(k, y * c.f); owned.set(k, c); break; }
-      }
-    }
-    pos.needsUpdate = true; dm.geometry.computeBoundingSphere(); dm.geometry.computeBoundingBox();
-    const byComp = new Map();
-    for (const [k, c] of owned) (byComp.get(c) || byComp.set(c, []).get(c)).push(k);
-    for (const [c, ks] of byComp) c.undo.push(() => { for (const k of ks) pos.setY(k, orig[k * 3 + 1]); pos.needsUpdate = true; dm.geometry.computeBoundingSphere(); dm.geometry.computeBoundingBox(); });
-  }
-  // keep what keeps the ways up: any building whose stretch lost some of what could be walked to is put back
-  let kept = done.slice();
-  const dbg = group.userData.structDbg = { base: before.up.size, passes: [] };
-  for (let pass = 0; pass < 3; pass++) {
-    const now = _mdReach(name), lost = [...before.up].filter(k => !now.up.has(k));
-    dbg.passes.push({ now: now.up.size, lost: lost.length, kept: kept.length, ground: now.all.size, was: before.all.size });
-    if (!_mdBroke(before, now)) break;
-    const bad = new Set();
-    for (const k of lost) {
-      const x = before.x0 + (Math.floor(k / 1000) + 0.5) * before.CELL, z = before.z0 + (k % 1000 + 0.5) * before.CELL;
-      for (const c of kept) if (x > c.bb.min.x - 3 && x < c.bb.max.x + 3 && z > c.bb.min.z - 3 && z < c.bb.max.z + 3) bad.add(c);
-    }
-    if (!bad.size) { for (const c of kept) for (const u of c.undo.reverse()) u(); kept = []; break; }    // (it lost ground, not a way up: all of it goes back)
-    for (const c of bad) for (const u of c.undo.reverse()) u();
-    kept = kept.filter(c => !bad.has(c));
-  }
-  group.userData.stretched = kept.map(c => ({ x: Math.round(c.cx), z: Math.round(c.cz), w: Math.round(c.w), d: Math.round(c.d), top: +c.top.toFixed(1), f: +c.f.toFixed(2), low: c.low }));
-  return kept.length;
-}
-
-// 3) sixteen of the same, no longer. A "prop" is a small joined-up thing standing on the ground: a crate, a tree
-// (trunk and the cones on it, which are a group), a pillar, a cone. Where five or more of one rough size stand about,
-// no two stay alike: some go, the rest change height, width and turn, and none keeps the same shade.
-function _mdVariety(name, rnd) {
-  const group = MAP_GROUPS[name], cols = MAP_COLLIDERS[name], v = new THREE.Vector3(), spawns = _mdSpawnRects(name, 3);
-  const dest = new Set(); try { for (const d of mapDestructibles) if (d.mapName === name && d.mesh) dest.add(d.mesh); } catch (e) {}
-  const meshesOf = (o) => { const out = []; o.traverse(c => { if (c.isMesh && c.geometry && c.geometry.type !== 'PlaneGeometry') out.push(c); }); return out; };
-  const items = [];
-  for (const o of group.children) {
-    if (!(o.isMesh || o.isGroup) || !o.visible || (o.userData && (o.userData.themeDecor || o.userData.eggSign)) || dest.has(o)) continue;
-    if (o.isMesh && (!o.geometry || o.geometry.type === 'PlaneGeometry')) continue;
-    const ms = meshesOf(o); if (!ms.length || ms.some(m => dest.has(m) || (m.userData && m.userData.themeDecor))) continue;
-    const b = _mdBox(o); if (b.isEmpty()) continue;
-    const s = b.getSize(v);
-    if (s.y < 0.25 || Math.max(s.x, s.z) > 16 || b.max.y > 15) continue;
-    items.push({ o, b: b.clone(), parts: ms.map(m => ({ m, box: _mdBox(m).clone() })) });
-  }
-  const find = _mdUnion(items, 0.2);
-  const comps = new Map();
-  items.forEach((it, i) => { const r = find(i); (comps.get(r) || comps.set(r, []).get(r)).push(it); });
-  const props = [], S = _mdSolids(group);
-  for (const members of comps.values()) {
-    const bb = new THREE.Box3(); members.forEach(it => bb.union(it.b));
-    const s = bb.getSize(v);
-    if (members.length > 9 || bb.min.y > 0.3 || s.y < 0.9 || s.y > 14 || Math.max(s.x, s.z) > 14 || Math.min(s.x, s.z) < 0.5) continue;
-    if (spawns.some(r => _mdHits(bb, r))) continue;
-    // load-bearing: something that is not part of it sits on one of its tops (the temple's columns under its roof)
-    const mine = new Set(); members.forEach(it => it.parts.forEach(pt => mine.add(pt.m)));
-    const carries = members.some(it => it.parts.some(pt => S.over(pt.box.max.y).some(q =>
-      !mine.has(q.m) && Math.abs(q.b.min.y - pt.box.max.y) <= 0.06 && _mdOverXZ(q.b, pt.box) > 0.01)));
-    props.push({ carries, members, bb, w: s.x, d: s.z, h: s.y, cx: (bb.min.x + bb.max.x) / 2, cz: (bb.min.z + bb.max.z) / 2,
-                 key: Math.round(s.x) + 'x' + Math.round(s.z) + 'x' + Math.round(s.y / 1.5) });
-  }
-  const groups = new Map();
-  for (const p of props) (groups.get(p.key) || groups.set(p.key, []).get(p.key)).push(p);
-  const before = _mdReach(name), undo = [], exposed0 = _mdExposed(name);
-  let changed = 0;
-  const inBox = (c, b) => c.min.x >= b.min.x - 0.06 && c.max.x <= b.max.x + 0.06 && c.min.z >= b.min.z - 0.06 && c.max.z <= b.max.z + 0.06 && c.min.y >= b.min.y - 0.06 && c.max.y <= b.max.y + 0.06;
-  for (const g of groups.values()) {
-    if (g.length < 5) continue;
-    let removed = 0;
-    for (const p of g) {
-      const r = rnd();
-      const parts = [].concat(...p.members.map(it => it.parts));
-      const own = cols.filter(c => parts.some(pt => inBox(c, pt.box)));
-      const ownedParts = parts.filter(pt => cols.some(c => inBox(c, pt.box)));
-      const dropCols = () => { for (const c of own) { const i = cols.indexOf(c); if (i >= 0) cols.splice(i, 1); } };
-      if (r < 0.16 && removed < g.length * 0.3) {
-        if (p.carries) { removed++; continue; }     // (it keeps its turn at being removed, so the count after it is as it was)
-        for (const it of p.members) group.remove(it.o);
-        dropCols(); removed++; changed++;
-        undo.push(() => { for (const it of p.members) group.add(it.o); for (const c of own) cols.push(c); });
-        continue;
-      }
-      const sx = 0.8 + rnd() * 0.55, sz = 0.8 + rnd() * 0.55, sy = Math.min(0.7 + rnd() * 0.85, 8 / p.h);
-      const yaw = rnd() < 0.4 ? (rnd() < 0.5 ? -1 : 1) * (0.15 + rnd() * 0.55) : 0, cs = Math.cos(yaw), sn = Math.sin(yaw);
-      const k = 0.88 + rnd() * 0.26;
-      if (p.carries) continue;                     // load-bearing: every draw made, nothing changed (#80)
-      // each object about the middle of the prop's footprint, and up from the ground
-      const saved = p.members.map(it => { const o = it.o; return { o, px: o.position.x, py: o.position.y, pz: o.position.z, sx: o.scale.x, sy: o.scale.y, sz: o.scale.z, ry: o.rotation.y }; });
-      for (const it of p.members) {
-        const o = it.o, dx = (o.position.x - p.cx) * sx, dz = (o.position.z - p.cz) * sz;
-        o.position.x = p.cx + dx * cs + dz * sn; o.position.z = p.cz - dx * sn + dz * cs;
-        o.position.y = p.bb.min.y + (o.position.y - p.bb.min.y) * sy;
-        o.scale.set(o.scale.x * sx, o.scale.y * sy, o.scale.z * sz);
-        o.rotation.y += yaw;
-        if (o.userData.thDims) { o.userData.thDims.w *= sx; o.userData.thDims.d *= sz; o.userData.thDims.h *= sy; }
-        o.updateMatrixWorld(true);
-      }
-      const nb = new THREE.Box3(); p.members.forEach(it => nb.union(_mdBox(it.o)));
-      // it may not grow into anything else
-      const blocked = cols.some(c => c.max.y > 0.35 && !own.includes(c) && nb.min.x < c.max.x - 0.2 && nb.max.x > c.min.x + 0.2 && nb.min.z < c.max.z - 0.2 && nb.max.z > c.min.z + 0.2 && nb.min.y < c.max.y - 0.2 && nb.max.y > c.min.y + 0.2);
-      const dims = p.members.map(it => (it.o.userData.thDims ? { ...it.o.userData.thDims } : null));
-      const restore = () => { saved.forEach((o, i) => { o.o.position.set(o.px, o.py, o.pz); o.o.scale.set(o.sx, o.sy, o.sz); o.o.rotation.y = o.ry; o.o.updateMatrixWorld(true); });
-        p.members.forEach((it, i) => { if (dims[i] && it.o.userData.thDims) Object.assign(it.o.userData.thDims, dims[i]); }); };
-      if (blocked || spawns.some(sp => _mdHits(nb, sp))) { restore(); continue; }
-      dropCols();
-      const n0 = cols.length, mats = [];
-      for (const pt of ownedParts) cols.push(new THREE.Box3().setFromObject(pt.m));
-      const added = cols.slice(n0);
-      for (const pt of parts) {
-        const m = pt.m;
-        if (m.material && m.material.color) {
-          mats.push([m, m.material]);
-          m.material = m.material.clone();
-          m.material.color.setRGB(Math.min(1, m.material.color.r * k), Math.min(1, m.material.color.g * k), Math.min(1, m.material.color.b * k));
-        }
-      }
-      undo.push(() => { for (const c of added) { const i = cols.indexOf(c); if (i >= 0) cols.splice(i, 1); } for (const c of own) cols.push(c); restore(); for (const [m, mat] of mats) m.material = mat; });
-      changed++;
-    }
-  }
-  // and if it cost a way up anywhere, none of it is kept
-  const after = changed ? _mdReach(name) : before, lostN = _mdLost(before, after);
-  group.userData.varietyDbg = { base: before.up.size, lost: lostN, ground: [before.all.size, after.all.size], changed, props: props.length, loadBearing: props.filter(p => p.carries).length, groups: [...groups.values()].filter(g => g.length >= 5).length };
-  if (changed && (_mdBroke(before, after) || _mdExposed(name) > exposed0)) { for (const u of undo.reverse()) u(); return 0; }
-  return changed;
-}
-
-// 2) a second floor, where there is room for one
-function _mdDeck(K, X, Z, ux, uz, H, P, L = 9) {
-  const W = 3.6, F = _osFrame(K, X, Z, ux, uz), F2 = _osFrame(K, X, Z, -ux, -uz);
-  F.box(-L, L, -W, W, H - 0.5, 0.5, P.conc);
-  for (const a of [-L + 1, 0, L - 1]) for (const b of [-W + 0.8, W - 0.8]) F.box(a - 0.45, a + 0.45, b - 0.45, b + 0.45, 0, H - 0.5, P.dark);
-  const o = { u0: -L + 0.5, v0: W + 0.3, levels: 2, rise: H / 2, c: P.dark, lc: P.main, attach: k => (k === 1 ? { u0: -L, u1: L, vEdge: W } : null) };
-  const a = _osClimb(F, o), b = _osClimb(F2, o);
-  // cover along the long edges, with a gap where each stair comes up
-  const gap = (side) => side > 0 ? [-L, -L + 3.6] : [L - 3.6, L];
-  for (const side of [-1, 1]) {
-    const g = gap(side), segs = [[-L, g[0]], [g[1], L]].filter(s => s[1] - s[0] > 1.2);
-    for (const [u0, u1] of segs) {
-      const m = (u0 + u1) / 2, half = (u1 - u0) / 2;
-      // a gap in the middle of each run, so the edge is cover and not a wall
-      const cut = (u0 + u1) / 2;
-      F.box(u0, cut - 1.6, side * (W - 0.3), side * W, H, 1.1, P.acc);
-      F.box(cut + 1.6, u1, side * (W - 0.3), side * W, H, 1.1, P.acc);
-    }
-  }
-  F.box(-L, -L + 0.3, -W, W, H, 1.1, P.acc);   // the closed ends: the stairs come up the sides
-  F.box(L - 0.3, L, -W, W, H, 1.1, P.acc);
-  return { pois: [{ u: 0, v: 0, y: H }, { u: 6, v: 2, y: H }, { u: -6, v: -2, y: H }], F };
-}
-function _mdDecks(name, rnd) {
-  const cols = MAP_COLLIDERS[name], b = MAP_BOUNDS[name], K = _bkit(name), th = MAP_THEMES[name];
-  const P = th ? { main: th.t, acc: th.a, conc: _thShade(th.d, 0.95), dark: _thShade(th.w2, 0.55), rock: th.c }
-               : { main: 0x8a8f98, acc: 0xb0b4ba, conc: 0x9a9ea6, dark: 0x4a4e56, rock: 0x7a7e86 };
-  const spawns = _mdSpawnRects(name, 6), area = 4 * b.halfX * b.halfZ;
-  const zones = (MAP_GIMMICKS[name] && [].concat(...Object.values(MAP_GIMMICKS[name]))) || [];
-  // anything solid between the floor and a deck's ceiling clearance, on a 2 m grid
-  const GC = 2, gx = Math.ceil(2 * b.halfX / GC) + 2, gz = Math.ceil(2 * b.halfZ / GC) + 2, occ = new Uint8Array(gx * gz);
-  for (const c of cols) {
-    if (!(c.max.y > 0.35 && c.min.y < 11)) continue;
-    const i0 = Math.max(0, Math.floor((c.min.x + b.halfX) / GC)), i1 = Math.min(gx - 1, Math.floor((c.max.x + b.halfX) / GC));
-    const j0 = Math.max(0, Math.floor((c.min.z + b.halfZ) / GC)), j1 = Math.min(gz - 1, Math.floor((c.max.z + b.halfZ) / GC));
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) occ[i * gz + j] = 1;
-  }
-  const free = (cx, cz, ux, H, L) => {
-    // the deck, both stairs and a metre round them
-    const along = ux !== 0, hu = L + 1.6, hv = 9.2;
-    const r = along ? { x0: cx - hu, x1: cx + hu, z0: cz - hv, z1: cz + hv } : { x0: cx - hv, x1: cx + hv, z0: cz - hu, z1: cz + hu };
-    if (r.x0 < -b.halfX + 4 || r.x1 > b.halfX - 4 || r.z0 < -b.halfZ + 4 || r.z1 > b.halfZ - 4) return false;
-    if (spawns.some(s => r.x1 > s.x0 && r.x0 < s.x1 && r.z1 > s.z0 && r.z0 < s.z1)) return false;
-    for (const z of zones) { const zx = z.x, zz = z.z, rad = z.r || Math.max(z.w || 0, z.d || 0) / 2 + 2; if (zx > r.x0 - rad && zx < r.x1 + rad && zz > r.z0 - rad && zz < r.z1 + rad) return false; }
-    const i0 = Math.max(0, Math.floor((r.x0 + b.halfX) / GC)), i1 = Math.min(gx - 1, Math.floor((r.x1 + b.halfX) / GC));
-    const j0 = Math.max(0, Math.floor((r.z0 + b.halfZ) / GC)), j1 = Math.min(gz - 1, Math.floor((r.z1 + b.halfZ) / GC));
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (occ[i * gz + j]) return false;
-    return true;
-  };
-  const want = area > 40000 ? 3 : area > 15000 ? 2 : 1, placed = [];
-  const heights = [5.2, 6.2, 5.6];
-  for (let pair = 0; pair < want; pair++) {
-    const H = heights[pair % heights.length];
-    let best = null, bestScore = Infinity;
-    for (const L of [9, 6]) {
-      for (let x = -b.halfX + 12; x <= b.halfX - 12; x += 4) for (let z = 0; z <= b.halfZ - 12; z += 4) {
-        for (const ux of [1, 0]) {
-          if (Math.hypot(x, z) < 12) continue;
-          if (placed.some(p => Math.hypot(p.x - x, p.z - z) < 24 || Math.hypot(p.x + x, p.z + z) < 24)) continue;
-          if (!free(x, z, ux, H, L) || !free(-x, -z, ux, H, L)) continue;
-          // not hard against the middle and not hard against the edge: a third of the way out
-          const score = Math.abs(Math.hypot(x, z) - 0.34 * Math.min(b.halfX, b.halfZ) * 1.6) + rnd() * 6;
-          if (score < bestScore) { bestScore = score; best = { x, z, ux, L }; }
-        }
-      }
-      if (best) break;
-    }
-    if (!best) continue;
-    for (const s of [1, -1]) {
-      const X = best.x * s, Z = best.z * s, ux = best.ux ? s : 0, uz = best.ux ? 0 : s;
-      const r = _mdDeck(K, X, Z, ux, uz, H, P, best.L);
-      const F = _osFrame(K, X, Z, ux, uz);
-      for (const p of r.pois) { const [wx, wz] = F.W(p.u, p.v); K.poi('deck', wx, wz, p.y); (MAP_GROUPS[name].userData.deckPois = MAP_GROUPS[name].userData.deckPois || []).push({ wx, wz, y: p.y }); }
-    }
-    placed.push(best);
-  }
-  return placed.length * 2;
-}
-function _depthMap(name) {
-  if (MD_SKIP.has(name) || !MAP_GROUPS[name] || !MAP_BOUNDS[name] || !MAP_COLLIDERS[name]) return;
-  const rnd = _thRng(name + ':depth'), got = {};
-  try { got.structures = _mdStructures(name, rnd); } catch (e) { console.warn('[depth]', name, 'structures', e); }
-  try { got.varied = _mdVariety(name, rnd); } catch (e) { console.warn('[depth]', name, 'variety', e); }
-  try { got.decks = _mdDecks(name, rnd); } catch (e) { console.warn('[depth]', name, 'decks', e); }
-  MAP_GROUPS[name].userData.depth = got;
-}
-
 
 
 // ═══ 🎲 MOVING PARTS OF A MAP ═══
@@ -7134,49 +5399,6 @@ const GIM_LABELS = {
 var _gimSlowState = { map: null, v: 1 }, _gimRollState = { map: null, v: 0 }, _gimBoostUntil = 0;
 function _gimSlowNow() { return (_gimSlowState.map === activeMapName ? _gimSlowState.v : 1) * (Date.now() < _gimBoostUntil ? 1.4 : 1); }
 function _gimRollNow() { return _gimRollState.map === activeMapName ? _gimRollState.v : 0; }
-const _gimV = new THREE.Vector3(), _gimActorCache = new WeakMap();
-const _gimMe = {
-  me: true, bot: null,
-  get x() { return camera.position.x; }, get z() { return camera.position.z; }, get y() { return _mechFeetY(); },
-  get id() { return myId; },
-  hurt(d, id) { return _mechHurtPlayer(d, id); },
-  heal(h) { const p = players[myId]; if (!p || isDead) return; const mx = matchMaxHp(); if (p.hp < mx) { p.hp = Math.min(mx, p.hp + h); updateHealthHUD(p.hp); } },
-  push(dx, dz) { const l = Math.hypot(dx, dz); if (l > 1e-6 && !pilotedVehicle) moveWithWalls(_gimV.set(dx / l, 0, dz / l), l); },
-  lift(v) { if (pilotedVehicle) return; if (!slamState || slamState.vel < v) slamState = { vel: v }; },
-  root(ms) { playerRootedUntil = Math.max(playerRootedUntil, Date.now() + ms); },
-  slow(f) { if (f < _gimSlowState.v) _gimSlowState.v = f; },
-  boost(ms) { _gimBoostUntil = Math.max(_gimBoostUntil, Date.now() + ms); },
-  teleport(x, z) { camera.position.x = x; camera.position.z = z; },
-  refill(frac) {
-    [selectedPrimaryIdx, selectedSecondaryIdx].forEach(idx => {
-      const w = WEAPONS[idx], pool = weaponAmmo[idx];
-      if (!w || !pool || w.noReload) return;
-      pool.ammo = w.mag; pool.reserve = Math.min(w.reserve, pool.reserve + Math.ceil(w.reserve * frac));
-    });
-    updateAmmoHUD();
-  },
-  get airborne() { return !!slamState || playerYVel > 0.5; },
-};
-function _gimBot(b) {
-  let a = _gimActorCache.get(b);
-  if (a) return a;
-  a = {
-    me: false, bot: b,
-    get x() { return b.x; }, get z() { return b.z; }, get y() { return b.y || 0; }, get id() { return b.id; },
-    hurt(d, id) { _mechHurtBot(b, d, id); return true; },
-    heal(h) { b.hp = Math.min(b.maxHp || 300, b.hp + h); },
-    push(dx, dz) { const r = resolvePosCollisions(b.x + dx, b.z + dz, b.y || 0); b.x = r[0]; b.z = r[1]; },
-    lift(v) { if (!(b.yVel > v)) b.yVel = v; b.y = b.y || 0; },
-    root(ms) { b._gimRootT = Math.max(b._gimRootT || 0, ms / 1000); },
-    slow(f) { b._gimSlow = Math.min(b._gimSlow == null ? 1 : b._gimSlow, f); },
-    boost() {},
-    teleport(x, z) { b.x = x; b.z = z; },
-    refill() {},
-    get airborne() { return (b.y || 0) > 0.4 || (b.yVel || 0) > 0.5; },
-  };
-  _gimActorCache.set(b, a);
-  return a;
-}
 
 // many flat boxes, one draw call: paint, stripes, marks. parts = [[w, h, d, x, y, z], ...]
 function _lkFlat(g, parts, mat) {
@@ -7195,337 +5417,6 @@ function resetMapStructures(name) {
   }
 }
 
-// ═══ 🧱 WEAR ═══════════════════════════════════════════════════════════════════════════════════════════════════════
-// The maps were too perfect: every surface one flat colour. This is the pass that wears them down, done to a map the first time it
-// is played (after its dressing, with the other upgrades): stains, cracks, scorch marks, scuffs and big faint blotches on the ground and
-// on raised floors, dirt along the foot of the walls, and loose rubble. (The marks on the walls themselves were too much detail.)
-// All of it is visual only: no collider, nothing you can stand on or shoot, no change to any route. The decals are
-// one batch per map (one draw call, drawn before everything else that is see-through) and the rubble another, from
-// the map's own name as the seed, so everybody's copy is worn the same way. How much, and in what dirt, depends on
-// the place: a trench is filthy, a space station is scuffed, a duel arena (plain grid, flat colours) is left alone.
-var _wearAtlasTex = null;
-function _wearAtlas() {
-  if (_wearAtlasTex) return _wearAtlasTex;
-  const S = 256, N = 4, cv = document.createElement('canvas');
-  cv.width = cv.height = S * N;
-  const g = cv.getContext('2d'), rnd = _thRng('wear-atlas');
-  const R = (a, b) => a + rnd() * (b - a);
-  const W = a => 'rgba(255,255,255,' + a + ')';
-  const cell = (i, fn) => { g.save(); g.beginPath(); g.rect((i % N) * S, Math.floor(i / N) * S, S, S); g.clip(); g.translate((i % N) * S, Math.floor(i / N) * S); fn(); g.restore(); };
-  const blob = (x, y, r, a) => {
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, W(a)); gr.addColorStop(0.55, W(a * 0.55)); gr.addColorStop(1, W(0));
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
-  };
-  const dot = (x, y, r, a) => { g.fillStyle = W(a); g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
-  // 0-2 cracks: a hairline that wanders and forks, with a soft lip either side of it
-  for (let k = 0; k < 3; k++) cell(k, () => {
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    const branch = (x, y, ang, len, w, depth) => {
-      let px = x, py = y;
-      const steps = Math.max(3, Math.floor(len / 9));
-      for (let s = 0; s < steps; s++) {
-        ang += R(-0.5, 0.5);
-        const nx = px + Math.cos(ang) * R(5, 12), ny = py + Math.sin(ang) * R(5, 12);
-        g.strokeStyle = W(0.28); g.lineWidth = w * 2.6; g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
-        g.strokeStyle = W(0.95); g.lineWidth = Math.max(0.8, w); g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
-        px = nx; py = ny;
-        if (depth < 2 && rnd() < 0.2) branch(px, py, ang + R(0.5, 1.2) * (rnd() < 0.5 ? -1 : 1), len * R(0.3, 0.55), w * 0.7, depth + 1);
-        if (px < 8 || px > S - 8 || py < 8 || py > S - 8) break;
-      }
-    };
-    for (let i = 0; i < 1 + (k % 2); i++) branch(R(40, 215), R(40, 215), R(0, 6.28), R(90, 150), R(1.6, 2.6), 0);
-  });
-  // 3-4 scorch: a soot bloom with a ragged edge and a spatter of flecks
-  for (let k = 0; k < 2; k++) cell(3 + k, () => {
-    blob(128, 128, 112, 0.5);
-    for (let i = 0; i < 70; i++) { const a = R(0, 6.28), d = R(10, 85); blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, R(10, 34), R(0.1, 0.34)); }
-    blob(128, 128, 54, 0.62);
-    for (let i = 0; i < 40; i++) { const a = R(0, 6.28), d = R(80, 118); dot(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, R(1.2, 3.2), R(0.3, 0.8)); }
-  });
-  // 5-7 stains: several soft lobes and a dried edge
-  for (let k = 0; k < 3; k++) cell(5 + k, () => {
-    for (let i = 0; i < 5 + k * 2; i++) { const a = R(0, 6.28), d = R(0, 60); blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, R(26, 62), R(0.35, 0.65)); }
-    g.strokeStyle = W(0.3); g.lineWidth = 2; g.beginPath(); g.ellipse(128 + R(-12, 12), 128 + R(-12, 12), R(46, 64), R(36, 54), R(0, 3), 0, 6.28); g.stroke();
-  });
-  // 10 a patch where the paint or plaster has come away: ragged edge, mottled inside, a few flakes round it
-  cell(10, () => {
-    const pts = [], n = Math.floor(R(10, 15));
-    for (let i = 0; i < n; i++) { const a = (i / n) * 6.28, r = R(52, 112); pts.push([128 + Math.cos(a) * r * R(0.9, 1.2), 128 + Math.sin(a) * r * R(0.7, 1)]); }
-    g.fillStyle = W(0.92); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill();
-    g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 60; i++) dot(R(30, 226), R(30, 226), R(1.5, 7), R(0.25, 0.8));
-    g.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < 12; i++) { const a = R(0, 6.28); dot(128 + Math.cos(a) * R(95, 120), 128 + Math.sin(a) * R(80, 108), R(3, 9), 0.85); }
-  });
-  // 11 a repair: a square-ish patch of different material, rough at the edges
-  cell(11, () => {
-    const x0 = R(22, 40), y0 = R(26, 46), x1 = R(216, 234), y1 = R(210, 230);
-    g.fillStyle = W(0.9); g.beginPath(); g.moveTo(x0, y0);
-    const edge = (xa, ya, xb, yb) => { for (let i = 0; i <= 12; i++) { const t = i / 12; g.lineTo(xa + (xb - xa) * t + R(-4, 4), ya + (yb - ya) * t + R(-4, 4)); } };
-    edge(x0, y0, x1, y0); edge(x1, y0, x1, y1); edge(x1, y1, x0, y1); edge(x0, y1, x0, y0);
-    g.closePath(); g.fill();
-    g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 40; i++) dot(R(30, 226), R(30, 226), R(1, 5), R(0.15, 0.55));
-    g.globalCompositeOperation = 'source-over';
-  });
-  // 14 scuffs and scratches, all running one way
-  cell(14, () => {
-    g.lineCap = 'round';
-    for (let i = 0; i < 18; i++) {
-      const x = R(20, 236), y = R(20, 236), a = -0.5 + R(-0.18, 0.18), l = R(25, 120);
-      g.strokeStyle = W(R(0.25, 0.7)); g.lineWidth = R(0.8, 3); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
-    }
-  });
-  // 15 a long soft smear (dust, a damp patch, a faint blotch of a different shade)
-  cell(15, () => {
-    g.save(); g.translate(128, 128); g.scale(1, 0.42);
-    const gr = g.createRadialGradient(0, 0, 0, 0, 0, 120);
-    gr.addColorStop(0, W(0.85)); gr.addColorStop(0.6, W(0.42)); gr.addColorStop(1, W(0));
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 120, 0, 6.28); g.fill(); g.restore();
-    for (let i = 0; i < 40; i++) blob(R(20, 236), R(88, 168), R(6, 16), R(0.05, 0.15));
-  });
-  const tex = new THREE.CanvasTexture(cv);
-  tex.anisotropy = Math.min(4, (typeof renderer !== 'undefined' && renderer.capabilities.getMaxAnisotropy) ? renderer.capabilities.getMaxAnisotropy() : 1);
-  if ('colorSpace' in tex && THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  _wearAtlasTex = tex;
-  return tex;
-}
-const WEAR_CELL = { crack: [0, 1, 2], scorch: [3, 4], stain: [5, 6, 7], chip: 10, patch: 11, scuff: 14, smear: 15 };      // (where each is on the atlas)
-// How worn, and in what dirt, by the kind of place (MAP_THEMES motif), then adjusted for the war-torn and the sterile.
-// grime: dirt along the foot of walls · crack · stain · scorch: blast marks · rubble: loose chunks · tint: what the dirt is
-const WEAR_PROFILE = {
-  urban:      { grime: .8,  crack: .8,   stain: .85, scorch: .35, rubble: .8,  tint: 'soot' },
-  industrial: { grime: .85, crack: .65,  stain: .95, scorch: .2,  rubble: .65, tint: 'rust' },
-  nature:     { grime: .6,  crack: .4,   stain: .65, scorch: .2,  rubble: .55, tint: 'moss' },
-  desert:     { grime: .55, crack: .75,  stain: .45, scorch: .15, rubble: .85, tint: 'dust' },
-  fire:       { grime: .95, crack: .75,  stain: .75, scorch: .55, rubble: .75, tint: 'soot' },
-  ice:        { grime: .4,  crack: .55,  stain: .35, scorch: .05, rubble: .4,  tint: 'slush' },
-};
-const WEAR_MAP_TWEAK = { battlefield: { scorch: 2, rubble: 1.3 } };
-const WEAR_TINT = {
-  soot:  { dirt: 0x14110e, run: 0x2a241d, light: 0xcfc6b4 },
-  rust:  { dirt: 0x1c1712, run: 0x6a3a1c, light: 0xcdc6b6 },
-  moss:  { dirt: 0x233420, run: 0x3a5a2b, light: 0xc4bea6 },
-  dust:  { dirt: 0x8a7550, run: 0x9c8660, light: 0xe6d8b0 },
-  slush: { dirt: 0x55595c, run: 0x6a7074, light: 0xf2f6f8 },
-  grey:  { dirt: 0x15171b, run: 0x2a2e36, light: 0xc8ccd4 },
-};
-function _wearProfileFor(name, th) {
-  const base = WEAR_PROFILE[th.motif] || WEAR_PROFILE.industrial, tw = WEAR_MAP_TWEAK[name] || {};
-  const p = { ...base, tint: tw.tint || base.tint };
-  for (const k of ['grime', 'crack', 'stain', 'scorch', 'rubble']) p[k] = Math.max(0, Math.min(1.6, base[k] * (tw[k] != null ? tw[k] : 1)));
-  return p;
-}
-var WEAR_GAIN = 1.5;   // how strong every mark is, overall: the knob to turn if the maps come out too clean or too grubby
-const WEAR_MAX_QUADS = 17000;      // for a whole map
-// The maps built since the theme table that have none of their own: how worn they are, and the colour of their floor
-const WEAR_UNTHEMED = { };
-// Places that are not meant to look used: the neon and sci-fi maps (Cyber City, the station, the labs), the fairground
-// ones, an opera house and a shop. Rust, soot and grime on a hard-light city read as a different map; they get no wear.
-const WEAR_CLEAN_MOTIFS = new Set(['space', 'neon', 'carnival']);
-const WEAR_CLEAN_MAPS = new Set(['opera', 'supermarket', 'sky_arena', 'battleground', 'atoll', 'zombie_tower', 'boss_arena']);   // (the tower dresses itself: stains, numbers, hazard stripes)
-function wearIsClean(name) {
-  const th = MAP_THEMES[name];
-  return WEAR_CLEAN_MAPS.has(name) || WEAR_CLEAN_MOTIFS.has(th ? th.motif : WEAR_UNTHEMED[name]);
-}
-function addMapWear(name) {
-  const G = MAP_GROUPS[name];
-  if (!G || G.userData.mapWear || DUEL_ONLY_MAPS.has(name) || wearIsClean(name) || ['range', 'lobby13', 'obby', 'pinball_arcade', 'neon_tokyo'].includes(name)) return;
-  let th = MAP_THEMES[name];
-  if (!th) {
-    if (!WEAR_UNTHEMED[name]) return;
-    let floorCol = 0x585d63, best = 0;
-    G.updateMatrixWorld(true);
-    G.traverse(m => {   // the biggest flat slab is the floor
-      if (!m.isMesh || !m.geometry || !m.material || Array.isArray(m.material) || !m.material.color || m.material.transparent) return;
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      const sz = m.geometry.boundingBox.getSize(new THREE.Vector3());
-      if (sz.y < 0.8 && sz.x * sz.z > best && m.geometry.attributes.position.count <= 36) { best = sz.x * sz.z; floorCol = m.material.color.getHex(); }
-    });
-    th = { g: floorCol, motif: WEAR_UNTHEMED[name] };
-  }
-  const prof = _wearProfileFor(name, th);
-  const bounds = MAP_BOUNDS[name]; if (!bounds) return;
-  const rnd = _thRng(name + ':wear'), R = (a, b) => a + rnd() * (b - a), pick = arr => arr[Math.floor(rnd() * arr.length)];
-  const tint = WEAR_TINT[prof.tint] || WEAR_TINT.soot;
-  const rgb = hex => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
-  const D = { p: [], n: [], uv: [], c: [], q: 0 };
-  const cellUV = i => { const col = i % 4, row = Math.floor(i / 4), e = 0.006; return [col / 4 + e, 1 - (row + 1) / 4 + e, (col + 1) / 4 - e, 1 - row / 4 - e]; };
-  // One quad: centre, the two axes it spans (u across, v up the face), half sizes, the face normal, which cell of the atlas,
-  // a colour and an alpha, and whether to mirror it (so one picture is not obviously the same picture).
-  const emit = (cx, cy, cz, ux, uy, uz, vx, vy, vz, hu, hv, nx, ny, nz, cellId, col, a, fu, fv) => {
-    if (D.q >= WEAR_MAX_QUADS || a < 0.02) return false;
-    a = Math.min(0.95, a * WEAR_GAIN);
-    const [u0, v0, u1, v1] = cellUV(cellId), ua = fu ? u1 : u0, ub = fu ? u0 : u1, va = fv ? v1 : v0, vb = fv ? v0 : v1;
-    const K = [[-1, -1, ua, va], [1, -1, ub, va], [1, 1, ub, vb], [-1, 1, ua, vb]];
-    const P = K.map(([su, sv, tu, tv]) => [cx + ux * hu * su + vx * hv * sv, cy + uy * hu * su + vy * hv * sv, cz + uz * hu * su + vz * hv * sv, tu, tv]);
-    for (const i of [0, 1, 2, 0, 2, 3]) { D.p.push(P[i][0], P[i][1], P[i][2]); D.n.push(nx, ny, nz); D.uv.push(P[i][3], P[i][4]); D.c.push(col[0], col[1], col[2], a); }
-    D.q++;
-    return true;
-  };
-  const shade = (hex, f) => rgb(_thShade(hex, f)), mix = (a, b, f) => rgb(_thMix(a, b, f));
-  const lum = hex => (((hex >> 16) & 255) * 0.299 + ((hex >> 8) & 255) * 0.587 + (hex & 255) * 0.114) / 255;
-  // dirt on a dark surface does not show: there the wear is the pale kind (dust, lime, scuffed paint)
-  const dirtOn = (hex, f) => lum(hex) < 0.4 ? mix(hex, 0xc4bcad, 0.6 * f + 0.2) : mix(_thShade(hex, 0.3), tint.dirt, 0.55);
-  // ── every box that is a real, opaque, upright surface
-  G.updateMatrixWorld(true);
-  const boxes = [];
-  G.traverse(m => {
-    if (!m.isMesh || !m.geometry || m.userData.themeDecor || m.userData.mapWear || m.userData.mapGlow || m.visible === false) return;
-    // a box's size is its geometry's bounds (times its scale): the sizes the theme pass noted (thDims) go stale when a later pass
-    // resizes the geometry and scales the mesh to make up the difference, and a decal sized from them floats off the face
-    let P = null;
-    const pc = m.geometry.attributes && m.geometry.attributes.position ? m.geometry.attributes.position.count : 0;
-    if (m.geometry.type === 'BoxGeometry' || pc === 24 || pc === 36) {
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      const bb = m.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3());
-      // only a box about its own centre: the face positions assume it
-      if (Math.abs((bb.max.x + bb.min.x) / 2) < 0.01 && Math.abs((bb.max.y + bb.min.y) / 2) < 0.01 && Math.abs((bb.max.z + bb.min.z) / 2) < 0.01) P = { width: sz.x, height: sz.y, depth: sz.z };
-    }
-    const mat = m.material;
-    // nothing you cannot see: a box can be invisible through its material (the height limits, the walls round the edge of the sky),
-    // and a decal laid on one would float in mid-air
-    if (!P || !mat || Array.isArray(mat) || mat.transparent || mat.visible === false || mat.colorWrite === false || mat.alphaTest > 0 || (mat.opacity != null && mat.opacity < 0.98)) return;
-    if (mat.isMeshBasicMaterial || (mat.emissive && mat.emissive.getHex()) || !mat.color) return;
-    const e = m.matrixWorld.elements;
-    if (Math.abs(e[5]) < 0.99) return;
-    const sx = Math.hypot(e[0], e[1], e[2]) || 1, sy = Math.hypot(e[4], e[5], e[6]) || 1, sz = Math.hypot(e[8], e[9], e[10]) || 1;
-    // scenery is not a wall: the clouds and floating islands high above the map, and the mountains and far buildings beyond its edge
-    if (e[13] - P.height * sy / 2 > 28 || Math.abs(e[12]) > bounds.halfX + 2 || Math.abs(e[14]) > bounds.halfZ + 2) return;
-    boxes.push({ x: e[12], y: e[13], z: e[14], w: P.width * sx, h: P.height * sy, d: P.depth * sz, ax: [e[0] / sx, e[2] / sx], az: [e[8] / sz, e[10] / sz], col: mat.color.getHex(), cls: m.userData.thCls || null });
-  });
-  const inside = (x, z, m = 0) => Math.abs(x) <= bounds.halfX - m && Math.abs(z) <= bounds.halfZ - m;
-  // ── 1. WALLS: the four sides of everything that stands up
-  const faces = [];
-  for (const b of boxes) {
-    if (b.h < 1.3) continue;
-    for (const [axis, sgn] of [['x', 1], ['x', -1], ['z', 1], ['z', -1]]) {
-      const dir = axis === 'x' ? b.ax : b.az, half = (axis === 'x' ? b.w : b.d) / 2, len = axis === 'x' ? b.d : b.w;
-      const nx = dir[0] * sgn, nz = dir[1] * sgn;
-      const fx = b.x + nx * half, fz = b.z + nz * half;
-      if (!inside(fx + nx * 0.6, fz + nz * 0.6, -0.5)) continue;          // the outside of a perimeter wall
-      if (len < 0.9) continue;
-      faces.push({ b, nx, nz, fx, fz, len, ux: nz, uz: -nx });              // u runs along the face: cross(up, n), so u x up = n and the quad faces out
-    }
-  }
-  // ── 2. FLOORS: the open ground, and the tops of decks and roofs you can see from the ground
-  const colliders = (MAP_COLLIDERS[name] || []).filter(c => c.max.y > 0.18 && c.min.y < 1.9 && (c.max.x - c.min.x) * (c.max.z - c.min.z) > 0.04);
-  const inVoid = (x, z) => {
-    const v = MAP_VOID[name];
-    if (v && (v.rects ? v.rects.some(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) : Math.abs(x) <= v.halfX && Math.abs(z) <= v.halfZ)) return true;
-    const gz = MAP_GIMMICKS[name] && MAP_GIMMICKS[name].damageZones;
-    return !!(gz && gz.some(r => r.w ? _pointInRotRect(x, z, r, 1) : Math.hypot(x - r.x, z - r.z) < r.r + 1));
-  };
-  // the ground's height at a point: the thin floor slabs a map lays over y = 0 raise it
-  const slabs = (MAP_COLLIDERS[name] || []).filter(c => c.max.y > 0.01 && c.max.y < 0.8 && c.min.y < 0.25 && (c.max.x - c.min.x) >= 3 && (c.max.z - c.min.z) >= 3);
-  const groundAt = (x, z) => { let y = 0; for (const c of slabs) if (x > c.min.x && x < c.max.x && z > c.min.z && z < c.max.z && c.max.y > y) y = c.max.y; return y; };
-  const clear = (x, z, r) => {
-    const gy = groundAt(x, z) + 0.3;
-    for (const c of colliders) if (c.max.y > gy && x > c.min.x - r && x < c.max.x + r && z > c.min.z - r && z < c.max.z + r) return false;
-    return true;
-  };
-  const floor = (x, y, z, size, cellId, col, a, layer = 0, yaw = null) => {
-    const t = yaw == null ? R(0, 6.28) : yaw, c = Math.cos(t), s = Math.sin(t);
-    return emit(x, y + 0.012 + layer * 0.003, z, c, 0, s, s, 0, -c, size / 2, size / 2 * R(0.75, 1), 0, 1, 0, cellId, col, a, rnd() < 0.5, rnd() < 0.5);
-  };
-  const groundCol = th.g;
-  const area = bounds.halfX * bounds.halfZ * 4;
-  // Spread over the whole floor on a jittered grid (about one cell in 6.5 m), a mark or two in every cell, so no big stretch of
-  // ground is left clean and none is heaped: random points leave bald patches and clumps.
-  const cellS = Math.max(5.5, Math.min(9, 6.5 / Math.sqrt(0.55 + prof.stain * 0.5)));
-  for (let gx = -bounds.halfX + 2; gx < bounds.halfX - 2 && D.q < WEAR_MAX_QUADS - 700; gx += cellS) for (let gz = -bounds.halfZ + 2; gz < bounds.halfZ - 2 && D.q < WEAR_MAX_QUADS - 700; gz += cellS) {
-    for (let k = rnd() < 0.55 ? 2 : 1; k > 0; k--) {
-      const x = gx + R(0, cellS), z = gz + R(0, cellS);
-      if (Math.abs(x) > bounds.halfX - 2.5 || Math.abs(z) > bounds.halfZ - 2.5 || inVoid(x, z)) continue;
-      const roll = rnd(), size0 = R(1.2, 3.8);
-      if (!clear(x, z, size0 * 0.3)) continue;
-      const y = groundAt(x, z);
-      if (roll < 0.24)      floor(x, y, z, size0, pick(WEAR_CELL.stain), rnd() < 0.25 ? rgb(tint.run) : dirtOn(groundCol, 0.9), R(0.38, 0.62) * Math.min(1, 0.5 + prof.stain));
-      else if (roll < 0.42) floor(x, y, z, size0 * 1.4, pick(WEAR_CELL.crack), rgb(_thShade(groundCol, 0.1)), R(0.7, 0.92) * Math.min(1, 0.5 + prof.crack));
-      else if (roll < 0.58) floor(x, y, z, R(6, 14), WEAR_CELL.smear, rnd() < 0.55 ? shade(groundCol, 0.55) : mix(groundCol, tint.light, 0.3), R(0.2, 0.36));    // a big blotch
-      else if (roll < 0.68) floor(x, y, z, size0 * 1.2, WEAR_CELL.scuff, dirtOn(groundCol, 0.8), R(0.4, 0.65));                                                      // scuffs, all one way
-      else if (roll < 0.8)  floor(x, y, z, size0 * 1.3, rnd() < 0.55 ? WEAR_CELL.patch : WEAR_CELL.chip, shade(groundCol, rnd() < 0.5 ? R(0.6, 0.85) : R(1.2, 1.5)), R(0.6, 0.9));        // a patched bit of floor
-      else if (roll < 0.92) floor(x, y, z, size0 * 1.1, WEAR_CELL.smear, mix(groundCol, 0x20262c, 0.6), R(0.4, 0.65));                                               // damp
-      else if (prof.scorch > 0.1) floor(x, y, z, size0 * 0.9, pick(WEAR_CELL.scorch), rgb(0x0e0c0a), R(0.4, 0.65) * Math.min(1, prof.scorch + 0.3));
-    }
-  }
-  // dirt against the foot of a wall on the floor side too, and the odd crack running along it
-  for (const f of faces.slice().sort(() => rnd() - 0.5).slice(0, 160)) {
-    if (D.q >= WEAR_MAX_QUADS) break;
-    if (f.b.h < 2 || f.len < 3 || rnd() > 0.6 * prof.grime + 0.15) continue;
-    const gy = groundAt(f.fx + f.nx * 0.4, f.fz + f.nz * 0.4), u = R(-f.len / 2 + 1, f.len / 2 - 1);
-    if (!clear(f.fx + f.nx * 0.7 + f.ux * u, f.fz + f.nz * 0.7 + f.uz * u, 0.2)) continue;
-    const ang = Math.atan2(f.uz, f.ux);
-    floor(f.fx + f.nx * 0.55 + f.ux * u, gy, f.fz + f.nz * 0.55 + f.uz * u, R(2, 4.5), WEAR_CELL.smear, prof.tint === 'dust' ? mix(groundCol, tint.light, 0.5) : shade(groundCol, 0.5), R(0.25, 0.5), 1, ang);
-  }
-  // raised floors that can be seen from the ground: decks, platforms, flat roofs below five metres
-  for (const b of boxes) {
-    if (D.q >= WEAR_MAX_QUADS) break;
-    const top = b.y + b.h / 2;
-    if (b.h > 1.6 || top > 5 || top < 0.5 || b.w * b.d < 10 || Math.min(b.w, b.d) < 2.4 || rnd() > 0.7) continue;
-    for (let i = 0; i < Math.min(5, Math.floor(b.w * b.d / 40) + 1); i++) {
-      const lu = R(-b.w / 2 + 0.8, b.w / 2 - 0.8), lv = R(-b.d / 2 + 0.8, b.d / 2 - 0.8);
-      const px = b.x + b.ax[0] * lu + b.az[0] * lv, pz = b.z + b.ax[1] * lu + b.az[1] * lv;
-      const roll = rnd();
-      floor(px, top, pz, R(1.2, 3), roll < 0.4 ? pick(WEAR_CELL.stain) : roll < 0.75 ? pick(WEAR_CELL.crack) : WEAR_CELL.scuff, shade(b.col, roll < 0.75 ? 0.25 : 0.4), R(0.3, 0.6), 2);
-    }
-  }
-  // ── 3. RUBBLE: loose chunks heaped at the foot of walls and scattered about (small boxes, no colliders)
-  const rub = _thBuf(), nRub = Math.round(Math.min(760, 140 + area / 40) * prof.rubble);
-  const piece = (x, y, z, hex) => {
-    const sx = R(0.03, 0.13), sz = R(0.03, 0.13), sy = R(0.02, 0.08);
-    _thBox(rub, { position: { x, y: y + sy / 2, z }, rotation: { y: R(0, 6.28) } }, 0, 0, 0, sx, sy, sz, _thShade(hex, R(0.7, 1.2)));
-  };
-  let heaps = 0;
-  for (const f of faces.slice().sort(() => rnd() - 0.5)) {
-    if (heaps * 5 > nRub * 0.7) break;
-    if (f.b.h < 1.8 || f.len < 2.5 || rnd() > 0.5) continue;
-    const u = R(-f.len / 2 + 0.4, f.len / 2 - 0.4), cx = f.fx + f.nx * 0.2 + f.ux * u, cz = f.fz + f.nz * 0.2 + f.uz * u;
-    if (!clear(cx + f.nx * 0.4, cz + f.nz * 0.4, 0.15)) continue;
-    const gy = groundAt(cx, cz), n = 4 + Math.floor(rnd() * 5);
-    for (let i = 0; i < n; i++) piece(cx + f.nx * R(0, 0.55) + f.ux * R(-0.4, 0.4), gy, cz + f.nz * R(0, 0.55) + f.uz * R(-0.4, 0.4), rnd() < 0.55 ? f.b.col : groundCol);
-    heaps++;
-  }
-  for (let i = 0, t = 0; i < nRub * 0.3 && t < nRub * 4; t++) {
-    const x = R(-bounds.halfX + 2, bounds.halfX - 2), z = R(-bounds.halfZ + 2, bounds.halfZ - 2);
-    if (inVoid(x, z) || !clear(x, z, 0.2)) continue;
-    piece(x, groundAt(x, z), z, rnd() < 0.5 ? groundCol : tint.run);
-    i++;
-  }
-  // ── build
-  G.userData.mapWear = { quads: D.q, rubble: rub.boxes, faces: faces.length };
-  if (D.q) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(D.p, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(D.n, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(D.uv, 2));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(D.c, 4));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: _wearAtlas(), vertexColors: true, transparent: true, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    mesh.renderOrder = -1; mesh.receiveShadow = true; mesh.castShadow = false;
-    mesh.userData.themeDecor = true; mesh.userData.mapWear = true;
-    mesh.raycast = () => {};            // a stain is not a wall: nothing aims at, or is blocked by, a decal
-    G.add(mesh);
-  }
-  _thMesh(G, rub, false);
-  const last = G.children[G.children.length - 1];
-  if (rub.p.length && last) { last.userData.mapWear = true; last.raycast = () => {}; }
-}
-
-// Taller buildings, raised decks, the easter eggs and the wear are done to a themed map the first time it is played, in this order (the
-// stretching has to see the layout as it was built), always from the map's own name as the seed: every player's copy comes out the same.
-function _upgradeMap(name) {
-  const g = MAP_GROUPS[name];
-  if (g?._old) { upgradeOldMap(name); return; }                                // (old-map-dressing.js)
-  if (name === 'range' || !g || g._upgraded || !MAP_THEMES[name]) return;      // (training lanes stay clear)
-  g._upgraded = true;
-  _depthMap(name);
-  _eggsMap(name);
-  addMapWear(name);
-  g._weathered = false; weatherMapGroup(g);                                    // what was just added gets the same surface as the rest
-}
 
 // ── 💡 Light glow ───────────────────────────────────────────────────────────────────────────────────────
 // Lamps, lit windows, neon strips and signs were flat bright boxes: nothing in the picture said they were light.
@@ -8609,9 +6500,6 @@ function updateAkimboHands(dt) {
 }
 
 
-
-
-
 // ── Trashcan model ────────────────────────────────────────────────────────
 function buildTrashcan() {
   const g = new THREE.Group();
@@ -8671,7 +6559,6 @@ function placeTrashcans() {
   });
 }
 placeTrashcans();
-
 
 
 // ── 🧰 Models are built when somebody needs one ─────────────────────────────
@@ -10171,7 +8058,6 @@ Object.assign(WS_PATTERNS, {
     g.fillStyle = fade; g.fillRect(0, N * 0.82, N, N * 0.18);
   },
 });
-Object.assign(WS_PATTERNS, window.PVP_COLLECTION_WRAPS?.patterns);
 // 🩸 CRIMSON FRACTURE (a shop wrap): deep matte black with sharp, irregular crimson cracks running diagonally, like shattered glass. The pattern is drawn with its cracks in colour 1 and a dark-red metallic edge in
 // colour 2, so the glow layer (colour 1 only, on black) lights just the cracks. Drawn nine times over (the tile's neighbours too) so the cracks run across the texture's seams.
 WS_PATTERNS.crimsonFracture = (g, n, c, rnd) => {
@@ -10445,7 +8331,8 @@ function _wsSwatchURL(id) {
   u = '';
   try {
     const look = WS_LOOKS[id];
-    if (look && WS_PATTERNS[look.pat]) {
+    if (look && !WS_PATTERNS[look.pat]) return '';            // still on its way (wrap-drawings.js): two colours stand in for it
+    if (look) {
       const N = 256, big = document.createElement('canvas'); big.width = big.height = N;
       WS_PATTERNS[look.pat](big.getContext('2d'), N, look.c.map(_wsCss), _wsRng(id + ':0'), look);
       const small = document.createElement('canvas'); small.width = small.height = 128;
@@ -12137,6 +10024,7 @@ function wrapInHand(mesh) {
 // Everybody holds the weapon's own model, hands removed, at world size, its hundred parts joined into two or three (draw-less.js).
 // The model somebody else holds: the thing itself, or their skin of it. Bare fists are no model.
 function modelSeen(weaponId, skinId) {
+  fetchForWeapon(weaponId);                                   // (a harpoon in somebody's hands will soon be a harpoon in the air)
   const at = heldItemOf(weaponId); if (!at) return null;
   const K = HELD[at.kind], skin = skinId && K.skins.find(s => s.id === skinId && s[K.of] === weaponId);
   return (skin && skinModel(at.kind, skin)) || (weaponId === 'fists' ? null : K.stock[at.i]);
@@ -15539,7 +13427,7 @@ document.addEventListener('keydown', e => {
   if (!gameStarted) return;
   if (window.PVP_VEHICLES?.key(e)) return;   // F in and out of a vehicle or gun; the foot soldier's keys rest while you're in one
   if (e.code === 'KeyN' && !e.repeat && !commsMenuOpen && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); useBait(); return; }   // a sound thrown to where you look
-  if (e.code === 'KeyP' && !e.repeat && match?.type === 'range' && !isDead && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); if (rangePanelOpen()) rangeClosePanel(); else rangeOpenPanel(); return; }   // the range controls
+  if (e.code === 'KeyP' && !e.repeat && modeRules().panel && !isDead && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); modeRules().panel(); return; }   // the mode's own controls (the range)
   // Spectator cycling while dead
   if (spectatorState) {
     if (e.code === 'ArrowLeft')  { spectatorCycle(-1); e.preventDefault(); return; }
@@ -15622,9 +13510,8 @@ document.addEventListener('keydown', e => {
   }
   // 🛋️ F in the lobby: start the duel pad you're on, or challenge the nearest cast
   // member to a 1V1 — BUT the trashcan (weapon swap) always takes priority when near it.
-  if (e.code==='KeyF' && !e.repeat && !isDead && match && match.zombie && zombieTakeNearby()) { e.preventDefault(); return; }   // 🧟 a weapon the dead dropped (or the radio) is yours when you press F
+  if (e.code==='KeyF' && !e.repeat && !isDead && modeRules().use?.()) { e.preventDefault(); return; }   // what the mode has lying or standing there
   if (e.code==='KeyF' && inLobby && !nearTrashcan && !e.repeat) { e.preventDefault(); lobbyInteract(); return; }
-  if(e.code==='KeyF' && rangeExitNearby() && !e.repeat){e.preventDefault();returnFromRange();return;}
   if (e.code==='KeyF' && nearTrashcan && !isDead && !fixedKitModeActive()) { showLoadoutScreen('swap'); }   // (a bin in the range: never in a match)
   // F = leave the admin's gunship
   if (e.code === 'KeyF' && !nearTrashcan && !isDead && pilotedVehicle?.type === 'gunship' && !e.repeat) { e.preventDefault(); exitVehicle(); }
@@ -15940,7 +13827,7 @@ const EQUIP_MS = {
 };
 const EQUIP_MS_DEFAULT = { primary: 800, secondary: 400, melee: 220, support: 250 };
 function equipMsFor(item, slot) {
-  if (match?.type === 'range' && RANGE2.instant) return 60;                                  // the range: switching is instant (the controls turn it off)
+  const atOnce = modeRules().swapMs?.(); if (atOnce) return atOnce;                          // (the range)
   const id = item && (item.baseId || item.id);
   const ms = (id && EQUIP_MS[id] != null) ? EQUIP_MS[id] : (EQUIP_MS_DEFAULT[slot] || 300);
   return Math.max(60, Math.min(EQUIP_MS_MAX, ms));
@@ -16795,6 +14682,7 @@ function broadcastHeldWeapon() {
   const key = id + '|' + (skin || '');
   if (key === _sentWeaponId) return;
   _sentWeaponId = key;
+  fetchForWeapon(id);                             // (packs.js)
   try { socket.emit('setWeapon', { weaponId: id, skin }); } catch (e) {}
 }
 
@@ -17899,6 +15787,7 @@ function startKillReplay(killerId, weaponId) {
   window.PVP_KILLER_VIEW = true;                                                    // the ragdoll's falling-head camera gives way to this one
   document.body.classList.add('killcam-on');
   for (const id of ['death-screen', 'waiting-screen']) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+  document.body.classList.add('replaying');      // the lists are away while it runs (match.css)
   R.hiddenKids = camera.children.filter(c => c.visible && !c.isLight); for (const c of R.hiddenKids) c.visible = false;   // my own gun rides on the camera
   R.hiddenBodies = []; for (const id in remoteMeshes) { const m = remoteMeshes[id]; if (m && m.visible) { R.hiddenBodies.push(m); m.visible = false; } }
   R.ghost = makeKillcamActor(currentUser?.username || 'You', 'ally', mySkin, myHair); scene.add(R.ghost);
@@ -17926,6 +15815,7 @@ function endKillReplay() {
   if (R.ui) { for (const k of Object.keys(R.ui)) { const e = R.ui[k]; if (e && e.parentNode) e.parentNode.removeChild(e); } R.ui = null; }
   if (R.ghost) { scene.remove(R.ghost); try { disposeBody(R.ghost); } catch (e) {} R.ghost = null; }
   _disposeViewGun(R.gun); R.gun = null;
+  document.body.classList.remove('replaying');
   for (const c of R.hiddenKids) c.visible = true; R.hiddenKids = [];
   for (const m of R.hiddenBodies) { const id = Object.keys(remoteMeshes).find(k => remoteMeshes[k] === m); if (!id || players[id]?.dead !== true) m.visible = true; } R.hiddenBodies = [];
   for (const t of R.tracers) { if (t.mesh.parent) t.mesh.parent.remove(t.mesh); t.mesh.material.dispose(); } R.tracers.length = 0;
@@ -18113,9 +16003,7 @@ function autoCleanupKillLog() {
   }
 }
 
-// 🎬 A kill again, from six cameras at once: kill-theater.js, fetched when somebody opens one.
-const THEATER = { active: false };
-function openKillTheater(index) { withPack('theater', () => THEATER.open(index)); }
+const THEATER = { active: false };           // the replay from six cameras: kill-theater.js, fetched when somebody watches one
 
 // 🏋️ Weapon weights — how much the equipped item slows your move speed.
 // 0 = no penalty (fast), 1 = -100% (frozen). Floor of 0.15 enforced.
@@ -19874,7 +17762,8 @@ const MELEE_ABILITIES = {
     playSoundEvent('melee_heavy', { volume: 0.9, pitch: 1.35, minGap: 0 });
   },
   melee_wall(item) {                                       // 🧱 Trowel: no room for a wall means nothing spent
-    if (!window.PVP_TROWEL?.build()) return false;
+    if (!window.PVP_TROWEL) { fetchedOrSaid('trowel'); return false; }
+    if (!window.PVP_TROWEL.build()) return false;
     playAbilitySwing(item);
   },
   melee_meteor(item, ab, now) {                            // 🌠 Meteor Hammer: nothing to hook means nothing spent
@@ -21638,7 +19527,7 @@ function tryShoot() {
   if (SOCIAL_VIEW.mode) return;
   if (MISSILE_CAM.active) return;                                                // your hands are on the missile
   if ((!pointerLocked && !gameStarted) || isDead) return;
-  if (currentWeapon?.id==='fission_disc') {window.PVP_FISSION_DISC?.fire();return;}
+  if (currentWeapon?.id==='fission_disc') { withPack('disc', () => window.PVP_FISSION_DISC.fire()); return; }
   if (currentWeapon?.id==='harpoon_gun' && window.PVP_TETHER_WEAPONS?.full) { dryFire();return; }
   weaponReadyUntil = performance.now()+220;
   if (reloading) {
@@ -21757,7 +19646,7 @@ function tryShoot() {
   // the revolver shotgun's kick throws the shooter back from where they aim: a weaker Air Blast, once a pull
   if (wStats.shotBoost && !pilotedVehicle) applyFlameAirImpulse(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(-wStats.shotBoost));
   matchNoteShot(currentWeapon.id, wStats.pellets || 1);            // (the match analysis)
-  if (match?.type === 'range') { rangeNoteShot(currentWeapon.id, wStats.pellets || 1); updateMatchHUD(); }
+  modeRules().shot?.(currentWeapon.id, wStats.pellets || 1);
 
   const shotViolence = weaponKickStrength(wStats, wStats.pellets || 1);
   const model = weaponModels[currentWeaponIdx];
@@ -24013,7 +21902,6 @@ function noveltySphere(g,mat,r,x,y,z,sx=1,sy=1,sz=1) {
   const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,7),mat);
   m.position.set(x,y,z);m.scale.set(sx,sy,sz);g.add(m);return m;
 }
-
 
 
 const eclipseFinishMaps = new Map();
@@ -30803,7 +28691,7 @@ function _playSkinFinisher(kind, targetId, killerId = null) {
 function playChosenFinisher(targetId, id, killerId) {
   const mesh = remoteMeshes[targetId];
   const fin = FINISHERS.find(f => f.id === id);
-  if (!mesh || !mesh.visible || !fin) return false;
+  if (!mesh || !mesh.visible || !fin || (fin.extra && !FINISHER_MOVES[id])) return false;      // (a pack's moves come with the skins)
   if (mesh._finisher && performance.now() < mesh._finisher.until) return true;           // already being finished
   const color = fin.color || 0xffffff, pos = mesh.position.clone().add(new THREE.Vector3(0, 1.05, 0));
   mesh._finisher = { id, until: performance.now() + 4200 };                               // owns the body: the ragdoll keeps off it
@@ -30829,6 +28717,7 @@ function playChosenFinisher(targetId, id, killerId) {
 // A dummy in front of you, finished the way you picked, so you can see it (🎭 SKINS → FINISHER → PREVIEW).
 function previewFinisher(id) {
   if (!gameStarted) return false;
+  if (!havePack('skins')) { whenLooks('skins', () => previewFinisher(id)); return true; }
   const key = 'finisher_preview';
   removeBody(key);
   const fwd = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
@@ -31263,7 +29152,7 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
     (headshot ? baseDmg * headshotMultFor(weaponId) : baseDmg) * synergy * falloff * plasmaGrow * (opts.wallPenetrated && gatecrasherPiercesWalls(weaponId) ? .5 : 1) * (Number.isFinite(opts.damageScale) ? opts.damageScale : 1));
   const symbolMeta = damageSymbolMeta(weaponId, pid, mesh, {...opts,headshot,periodic:opts.periodic || String(bulletId).startsWith('dot_')}, dmg, falloff);
   if (!opts.reflectedDamage) {
-    if (match?.boss && pid === match.boss.bot.id && bossOnHit(hitWorldPos, weaponId, {...opts,damageOverride:dmg})) return;
+    if (modeRules().blocks?.(pid, hitWorldPos, weaponId, {...opts,damageOverride:dmg})) return;
     const guardingBot = resolveBot(pid);
     if (!window.PVP_BATTLE_SIM?.active && guardingBot && !guardingBot.dead && (guardingBot._deflectUntil > Date.now()) && !opts.periodic && projectileWeaponSpec(weaponId) && !EXPLOSIVE_KINDS.has(projectileKind(weaponId))) {
       reflectBotShotAtPlayer(pid,weaponId,hitWorldPos||new THREE.Vector3(guardingBot.x,1,guardingBot.z),dmg);
@@ -31358,7 +29247,7 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
       if(firstCount&&dealtToBot>0)flashDamagedCharacter(mesh);
       if(weaponId==='rad_pulse'&&firstCount&&dealtToBot>0&&!bot.dead&&!socket.connected)applyLocalRadiation(pid);
       if (firstCount) matchNoteHit(weaponId, dealtToBot, headshot);
-      if (match?.type === 'range' && firstCount) rangeNoteHit(weaponId, dealtToBot, headshot, pid);   // the range's accuracy tracker and DPS test count every real hit
+      if (firstCount) modeRules().hit?.(weaponId, dealtToBot, headshot, pid);   // the range's accuracy tracker and DPS test count every real hit
       // Flee-trigger metrics: track recent damage + consecutive hits
       const nowT = Date.now();
       if (!bot._lastBigHit || nowT - bot._lastBigHit > 1500) bot._recentDmg = 0;
@@ -31397,15 +29286,16 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
 }
 
 // A bot brought down another bot on this screen. fatal: the server works damage out differently, and a bot it thinks alive is never brought
-// back: it lay there for the rest of the match. If the server says nothing for a second (a flame's last tick), it is settled here.
+// back: it lay there for the rest of the match. If the server says nothing for a second (a flame's last tick, a bot it has dead already), the
+// fall is settled here, in every mode: on the hill one that nobody had counted kept its lives, and the match had no end.
 function botFellsBot(victim, killer, weaponId, bulletId) {
   victim.dead = true;
   socket.emit('hitBot', { botId: victim.id, weapon: weaponId, bulletId, killerId: killer.id, instakill: true, fatal: true });
-  if (victim.zombie || match?.jugg || ['br', 'elim', 'laststand', 'boss', 'campaign'].includes(match?.type)) return;   // (there the fallen stay down)
   const m = match, fell = performance.now();
   setTimeout(() => {
-    if (match !== m || !victim.dead || _diedAt.get(victim.id) >= fell) return;
+    if (match !== m || !victim.dead || _diedAt.get(victim.id) >= fell || resolveBot(victim.id) !== victim) return;
     dropBody(victim.id); onEntityDied(victim.id, killer.id);
+    if (victim.zombie || m?.jugg || modeRules().botBack?.(victim) === false) return;      // (the mode brings its bots back itself, or not at all)
     setTimeout(() => { if (match === m && victim.dead) socket.emit('forceRespawnBot', { id: victim.id, hp: victim.maxHp || 300 }); }, 2000);
   }, 1000);
 }
@@ -31414,7 +29304,6 @@ function clientRespawnBot(botId) {
   const bot = resolveBot(botId);
   if (!bot || !bot.dead) return;
   if (bot.campaignActor) return;
-  if (bot.zombie) { zombieRemove(bot); return; }   // the wave director makes new ones
   if (modeRules().botBack?.(bot) === false) return;      // (the mode brings its bots back itself, or not at all)
   const teamBots = gameBots.filter(b => b.team === bot.team);
   const idx = teamBots.indexOf(bot);
@@ -31615,7 +29504,7 @@ function flashDamagedCharacter(mesh){
         if(clones.has(material))return clones.get(material);
         const m=material.clone();
         m.color?.setHex(0xff3333);
-        if(m.emissive){m.emissive.setHex(0xff1515);m.emissiveIntensity=.8;}
+        if(m.emissive){m.emissive.setHex(0xff1515);m.emissiveIntensity=.4;}
         clones.set(material,m);state.materials.add(m);state.originalByTint.set(m,material);return m;
       };
       const original=o.material,red=Array.isArray(original)?original.map(tint):tint(original);
@@ -31645,7 +29534,7 @@ function hasLineOfSight(x1, z1, x2, z2, y1 = 1.0, y2 = y1) {
   if (dx === 0 && dz === 0) return true;
   const T = MAP_TERRAIN[activeMapName];
   if (T) { y1 = Math.max(y1, T(x1, z1) + 1.0); y2 = Math.max(y2, T(x2, z2) + 1.0); if (terrainHit(x1, y1, z1, x2, y2, z2) < 0.98) return false; }   // a hill in the way
-  for (const box of wallColliders) {
+  for (const box of wallsAlong(x1, z1, x2, z2)) {
     // Height counts: a roof above the line, a kerb below it, or low cover the line passes over, do not block it.
     if (box.min.y > Math.max(y1, y2) + 0.05 || box.max.y < Math.min(y1, y2) - 0.05) continue;
     let tmin = 0.08, tmax = 0.92;
@@ -31704,7 +29593,7 @@ function sightRayClear(from, to) {
   if (distance < .00001) return !wallColliders.some(b => b.containsPoint(from));
   if (terrainHit(from.x, from.y, from.z, to.x, to.y, to.z) < 0.995) return false;
   _sightRay.set(from, _sightDelta.divideScalar(distance));
-  for (const box of wallColliders) {
+  for (const box of wallsAlong(from.x, from.z, to.x, to.z)) {
     if (box.max.x < Math.min(from.x, to.x) || box.min.x > Math.max(from.x, to.x)
         || box.max.z < Math.min(from.z, to.z) || box.min.z > Math.max(from.z, to.z)
         || box.max.y < Math.min(from.y, to.y) || box.min.y > Math.max(from.y, to.y)) continue;
@@ -31912,6 +29801,8 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   const splashId = weaponId + '_splash';
   const damageRemotes = opts.damageRemotes !== false;
   const damagePlayer = !!opts.damagePlayer;
+  // Not through a wall, as with grenades: the chest or the head has to be in the open.
+  const reaches = (x, chest, z) => openLine(pos.x, pos.y, pos.z, x, chest, z) || openLine(pos.x, pos.y, pos.z, x, chest + .6, z);
   if (damageRemotes) for (const dest of mapDestructibles) {
     if (dest.mapName !== activeMapName || dest.hp <= 0 || (!dest.structureKind && dest.type !== 'explosive_barrel')) continue;
     const target = dest.colliderRef ? dest.colliderRef.clampPoint(pos,new THREE.Vector3()) : dest.mesh.position.clone().add(new THREE.Vector3(0,.8,0));
@@ -31935,13 +29826,13 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
         continue;
       }
       target.y += 1.0;
-      if (pos.distanceTo(target) <= radius) {
+      if (pos.distanceTo(target) <= radius && reaches(target.x, target.y, target.z)) {
         emitHit(pid, `rocket_${myId}_${Date.now()}_${pid}`, splashId, target);
         spawnHitParticle(target);
       }
     }
   }
-  if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius) {
+  if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius && reaches(camera.position.x, camera.position.y - .6, camera.position.z)) {
     if(opts.bossOwner)botHitsMe(opts.bossOwner,splashId,false);
     else applyBotDamageToPlayer(splashId, null);
   }
@@ -32408,7 +30299,7 @@ function updateBullets(dt) {
         _bulletRayDir.set(tDx / travelDist, tDy / travelDist, tDz / travelDist);
         _bulletRay.set(_bulletPrev, _bulletRayDir);
         let wallHit = false;
-        for (const box of wallColliders) {
+        for (const box of wallsAlong(px0, pz0, _bpos.x, _bpos.z)) {
           if (_bulletRay.intersectBox(box, _wallHitPt)) {
             // intersectBox gives closest entry; accept if within travel distance
             const hitDistSq = _wallHitPt.distanceToSquared(_bulletPrev);
@@ -32532,7 +30423,7 @@ function updateBullets(dt) {
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
           spawnHitParticle(wallHitPt);
           if (b._booms) {
-            rocketExplode(wallHitPt, b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
+            rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
           } else {
             spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
           }
@@ -32650,7 +30541,7 @@ function updateBullets(dt) {
         // projectile kind rather than two hardcoded ids, so every launcher in
         // the roster explodes instead of only the two rockets.
         if (b._booms || adminExplosiveShot(b)) {
-          rocketExplode(wallHitPt, adminBoomId(b), null, { damagePlayer: false, skinLook: b.skinLook });
+          rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), adminBoomId(b), null, { damagePlayer: false, skinLook: b.skinLook });      // (off the wall: this side of it is what it reaches)
           removeBullet(); continue;
         }
         // Bouncing weapons (prism, pulse disc, pinball): reflect off wall and speed up
@@ -33429,7 +31320,7 @@ function updateSwitchbladeHUD() {
 function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
   const ringGeo = new THREE.RingGeometry(radius * 0.85, radius, 24);
   const ringMat = new THREE.MeshBasicMaterial({ color: opts.color || 0xff5522, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
-  const ring = opts.acid ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
+  const ring = opts.acid || !window.PVP_FLAMES ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
   if(!opts.acid){ringGeo.dispose();ringMat.dispose();}
   ring.rotation.x = -Math.PI / 2;
   const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, y = floor > -1000 ? floor : pos.y;      // it lies on the floor it fell on, upstairs too
@@ -34263,6 +32154,7 @@ function feel2Css() {
   .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
   .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
   body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
+  body.touch-ui:has(.intro-card) #weapon-selector { visibility: hidden; }
   body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
   .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
@@ -34390,7 +32282,7 @@ function showMatchIntroCard() {
         (localEntityTeam(id) === localEntityTeam(myId) ? mine : theirs).push(p.name);
       }
       const list = a => a.length ? a.slice(0, 5).join(' · ') + (a.length > 5 ? ` · +${a.length - 5}` : '') : '—';
-      const modeId = currentModeId(), mode = modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
+      const modeId = currentModeId(), mode = match.cfg?.quick ? window.PVP_EASY.label(match.cfg) : modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
       const el = document.createElement('div'); el.className = 'intro-card';
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
@@ -35088,12 +32980,13 @@ socket.on('lobbyStart', data => {
     `${data.opponents.length + 1} player(s) · You are ${data.team.toUpperCase()}${pvpMatch.isHost ? ' (HOST)' : ''}`,
     '#44ff66', 2200);
   // Now spawn the game (will use pvpMatch.isHost to decide bot spawning)
-  if (!gameStarted) {
+  if (!gameStarted) startOnMap(() => {          // (you come into the room in spawnGameBots: nothing happens to you there before your map is here)
+    if (gameStarted) return;
     gameStarted = true;
     spawnGameBots();
     requestPointerLockSafe();
     startLoop();
-  }
+  });
 });
 socket.on('chatLine', data => {
   // From another player
@@ -35103,24 +32996,10 @@ socket.on('chatLine', data => {
   showPlayerSpeech(data.id, `${data.emoji || '💬'} ${I18N.exact(data.text)}`, data.color || '#fff');
 });
 socket.on('playerJoined', p => {
-  if (p.id === myId) return;            // (the server's word that you came in: 'init' said more)
+  if (p.id === myId || p.ownerId === myId) return;            // (the server's word that you came in: 'init' said more; or that your bots did, some of which may be gone again)
   p = fromWire(p);
   players[p.id] = p;
-  // Skip mesh creation for bots we already spawned locally (avoid duplicates)
   if (!remoteMeshes[p.id]) spawnRemotePlayer(p);
-  // If it's our bot and not yet in gameBots (edge-case fallback), add it
-  if (p.isBot && p.ownerId === myId && !gameBots.find(b => b.id === p.id)) {
-    gameBots.push({
-      id: p.id, team: p.team, weaponId: p.weaponId,
-      x: p.x, z: p.z, rotY: 0, hp: p.hp || 300,
-      dead: false, state: 'chase',
-      wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0,
-      lastShot: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0,
-      prevHp: p.hp || 300, coverPt: null,
-    });
-    const mesh = remoteMeshes[p.id];
-    if (mesh) mesh.position.set(p.x, 0, p.z);
-  }
 });
 socket.on('playerLeft',   id => {
   delete players[id];
@@ -35224,14 +33103,14 @@ socket.on('matchRoster', ({ matchId, players: roster, mvpRank }) => {
   roster = roster || {};
   currentRoom = matchId || null;
   matchMvpRank = mvpRank ?? null;
-  // A real opponent who dropped before we got here never arrives: after 10 s, count them gone (#46)
+  // A real opponent who dropped before we got here never arrives: after 20 s, count them gone (#46). (Their map may still be on its way to them.)
   const pm = pvpMatch;
   if (pm && pm.room && pm.room === currentRoom) {
     clearTimeout(pm._arriveT);
     pm._arriveT = setTimeout(() => {
       if (pvpMatch !== pm || currentRoom !== pm.room) return;
       for (const o of pm.opponents.slice()) if (!players[o.socketId]) opponentLeft(o.socketId);
-    }, 10000);
+    }, 20000);
   }
   // Client-side-only entities are not in the server's player table and must
   // survive this pass: training dummies are purely local, and the host's own
@@ -36003,10 +33882,9 @@ function syncInteractButton() {
   const pilot = pilotableHere();
   const service=inLobby && !nearTrashcan && lobbyServiceHere;
   const duel = !pilot && inLobby && !nearTrashcan && !!lobbyPadHere;
-  const rangeExit=rangeExitNearby();
-  const take = !!(match && match.zombie && _zombieNear);
-  const label = I18N.t(take ? 'TAKE' : pilot === 'exit' || rangeExit ? 'EXIT' : (pilot && !nearTrashcan) ? 'PILOT' : service ? 'OPEN' : duel ? 'START' : 'SWAP');
-  const display = (nearTrashcan || duel || pilot || service || rangeExit || take) ? 'flex' : 'none';
+  const word = modeRules().useWord?.();
+  const label = I18N.t(word ? word : pilot === 'exit' ? 'EXIT' : (pilot && !nearTrashcan) ? 'PILOT' : service ? 'OPEN' : duel ? 'START' : 'SWAP');
+  const display = (nearTrashcan || duel || pilot || service || word) ? 'flex' : 'none';
   if (btn.textContent !== label) btn.textContent = label;
   if (btn.style.display !== display) btn.style.display = display;
 }
@@ -36282,8 +34160,8 @@ function explodeGrenade(g) {
     return;
   }
   // A locally simulated enemy grenade can hurt you.
-  if (camera.position.distanceTo(pos.clone().setY(camera.position.y)) < RADIUS) {
-    applyBotDamageToPlayer('frag', null);
+  if (camera.position.distanceTo(pos.clone().setY(camera.position.y)) < RADIUS && hasLineOfSight(pos.x, pos.z, camera.position.x, camera.position.z, pos.y + 0.3, camera.position.y)) {
+    applyBotDamageToPlayer('frag', g.ownerId || null);
   }
 }
 
@@ -37719,476 +35597,11 @@ function updateMeleeSwing(dt) {
 // ── 🎮 Arcade mode helpers ──────────────────────────────────────────────
 
 // Override a player's primary weapon (used by sniper-only, gun-game, etc.)
-// ══════════════════════════════════════════════════════════════════════════
-// 🎲 DICE DUEL — you and a bot each carry a d20, and you roll it DURING the round for your weapon (it used to be
-// a screen before each round). The die picks the TIER (1 is a junk-drawer F, 20 is an SS), then a weapon from it.
-// Each round starts with empty hands and the dice. Rolling costs nothing, but you cannot shoot while the dice rattle
-// (0.7 s) and they need 5 s before they can be rolled again, so when to gamble is the game. You can hold TWO things
-// (any mix of guns, melees and utilities, and nothing from your loadout): a roll replaces the one you are not holding,
-// so a bad one is thrown away by switching to the good one and rolling. The bot has the same dice, with a gun at a
-// time: it weighs what it holds against a fresh roll, how far behind it is against what you hold, and whether
-// anyone has just hit it.
-// First to DICE_GOAL kills wins; every kill sends both of you back to a fresh round and a fresh dice.
-//
-// 🔄 WEAPON ROULETTE and 💥 ROCKET RUMBLE are the cheap relatives: the whole lobby is re-dealt
-// a random gun every ROULETTE_MS, or everyone has a rocket launcher and the map does the rest.
-// ══════════════════════════════════════════════════════════════════════════
-// 🎲 THE RNG POOL. Dice Duel and Weapon Roulette deal from this, by tier, and it holds three kinds of thing: guns (a plain
-// id), melees ('m:' + id) and utilities ('u:' + id). The retired GIMMICK weapons live here: items taken out of the shop and
-// the loadout (archived) because they are too odd, too strong or too silly for a normal match are exactly what a dice
-// roll is for, so a Portal Launcher, a Potato Cannon, a Lightsabre or an Orbital Strike can turn up in these modes and
-// nowhere else. Tiers are how good the thing is in a duel against a gun, so melees and most utilities sit low: rolling
-// a Frying Pan is a bad day, which is the point.
-const DICE_POOL = {
-  SS: ['gunslinger', 'ak20', 'event_horizon', 'omega_pistol', 'm:lightsabre', 'u:orbital_strike'],
-  S:  ['vanguard', 'warden', 'raptor', 'air_rifle', 'vector', 'minigun', 'revolver', 'lever', 'p90', 'storm_core', 'quantum_repeater', 'abs_zero', 'prism_engine',
-       'solar_lance', 'm:titan_hammer', 'u:specter_drone', 'u:hunter_drone'],
-  A:  ['enforcer', 'spectre', 'sentinel', 'bulldog', 'burst', 'energy_rifle', 'gravity_cannon', 'thorncaster', 'corkscrew', 'rpd', 'slingshot', 'mauser', 'chain_gun', 'hand_cannon', 'nail_gun', 'grenade_launcher', 'mp40', 'akimbo',
-       'flechette', 'magnetar', 'void_harvester', 'boomstick', 'pinball_launcher', 'seismic_hammer',
-       'm:chainsaw', 'm:katana', 'm:gravity_hammer',
-       'u:black_hole_seed', 'u:satchel', 'u:mini_turret', 'u:drone_strike', 'u:guardian_drone', 'u:tesla_coil'],
-  B:  ['ironclad', 'longbow', 'breach', 'outlaw', 'sidewinder', 'tempest', 'amr', 'auto_revolver', 'continuum', 'freeze_gun', 'snub_revolver', 'paintball', 'throwing_knives', 'srx',
-       'machine_pistol', 'pistol', 'dart_gun', 'cream_pie', 'crossbow',
-       'rad_pulse', 'plasma_carbine', 'arc_rifle', 'switchblade_gun', 'burst_cannon', 'coilgun', 'smart_smg', 'storm_cannon', 'glassmaker', 'nebula_mortar',
-       'm:scythe', 'm:sledge', 'm:combat_axe', 'm:vampire_blade', 'm:phase_blade', 'm:fire_axe', 'm:sabre', 'm:chain_hammer',
-       'u:frag', 'u:dynamite', 'u:sticky_charge', 'u:bee_jar', 'u:land_mine', 'u:glitch_cube', 'u:moon_mine'],
-  C:  ['cycler', 'boombow', 'traffic_cone', 'duelist_pistol', 'cyroclasm', 'rpg', 'mortar_rifle',
-       'railgun', 'sg8', 'flare',
-       'gravity_launcher', 'harpoon_gun', 'firework_launcher', 'shockwave_launcher', 'prism_launcher', 'airburst_projector',
-       'throwing_axes', 'pulse_needle', 'lancer',
-       'm:spear', 'm:knife', 'm:riot_shield', 'm:nunchucks', 'm:volt_whip', 'm:bat', 'm:shock_baton',
-       'u:molotov', 'u:acid_grenade', 'u:emp_grenade', 'u:taser_grenade', 'u:magnet_mine', 'u:proximity_mine', 'u:stasis_mine',
-       'u:tripwire', 'u:grapple_hook', 'u:blink_pearl'],
-  D:  ['storm_bloom', 'flamethrower', 'javelin_launcher', 'sawed_off', 'gatecrasher',
-       'potato_cannon', 'sticker_blaster', 'arc_torrent', 'foam_cannon', 'portal_launcher', 'signal_pistol', 'boomerang',
-       'm:frying_pan', 'm:baguette', 'm:screwdriver', 'm:yoyo', 'm:crowbar',
-       'u:caltrops', 'u:air_grenade', 'u:air_blaster', 'u:flashbang_basic', 'u:ink_bomb',
-       'u:bounce_pad', 'u:medkit'],
-  F:  ['mosquito', 'laser_pointer', 'taser', 'painter_beam', 'gravity_paint', 'traffic_controller',
-       'm:fists', 'm:umbrella',
-       'u:smoke', 'u:stim', 'u:ammo_fountain', 'u:adrenaline', 'u:cloak', 'u:berserker_serum', 'u:hologram', 'u:siren', 'u:hamburger',
-       'u:freeze_ray', 'u:healing_pulse', 'u:nano_swarm', 'u:vampire_syringe', 'u:nano_shield', 'u:quantum_barrier', 'u:teleport_beacon', 'u:warp_beacon', 'u:heal_gun'],
-};
-// The admin one-shot is in the pool (a roll is the one way anybody but an admin gets to fire it: one bullet, any hit kills),
-// but it is YOURS: a bot dealt a 9999-damage hitscan with a bot's endless reserve would not be a roll, it would be a loss.
-const DICE_PLAYER_ONLY = new Set(['omega_pistol']);
-// Retired (archived) items are the odd leftovers, so they turn up a quarter as often as everything else in their tier.
-const DICE_ARCHIVED_WEIGHT = 0.25;
-function diceWeight(id) { const i = diceInfo(id); return i && i.item.archived ? DICE_ARCHIVED_WEIGHT : 1; }
-function dicePickWeighted(ids) {
-  let total = 0; for (const id of ids) total += diceWeight(id);
-  let r = Math.random() * total;
-  for (const id of ids) { r -= diceWeight(id); if (r < 0) return id; }
-  return ids[ids.length - 1];
-}
-const DICE_TIER_COLOR = { SS: '#f0566e', S: '#f29a52', A: '#e8c547', B: '#8bcf5a', C: '#4fbfa8', D: '#5b86e8', F: '#8a919c' };
-const DICE_TIER_VALUE = { F: 0, D: 1, C: 2, B: 3, A: 4, S: 5, SS: 6 };
-const DICE_COOLDOWN_MS = 5000;    // a roll costs nothing, but the dice need this long to be rolled again (or it would be rolled until SS)
-const DICE_GOAL = 5;
-const DICE_ROLL_MS = 700;
-const DICE_BOT_FIRST_MS = [600, 1500];   // how long the bot takes to reach for the dice at GO
-const DICE_AVG_TIER = 2.9;        // what a fresh d20 is worth on average, in tier steps (F 0 ... SS 6)
-const ROULETTE_MS = 20000;
-function diceTierOf(v) { return v >= 20 ? 'SS' : v >= 18 ? 'S' : v >= 15 ? 'A' : v >= 9 ? 'B' : v >= 4 ? 'C' : v >= 2 ? 'D' : 'F'; }
-// What a pool id is: { kind: 'gun' | 'melee' | 'util', item } (null if the item is gone from the game).
-function diceInfo(id) {
-  if (typeof id !== 'string') return null;
-  if (id.startsWith('m:')) { const m = MELEE_ITEMS.find(x => x.id === id.slice(2)); return m ? { kind: 'melee', item: m } : null; }
-  if (id.startsWith('u:')) { const u = SUPPORT_ITEMS.find(x => x.id === id.slice(2)); return u ? { kind: 'util', item: u } : null; }
-  const w = WEAPONS.find(x => x.id === id);
-  return w ? { kind: 'gun', item: w } : null;
-}
-// `gunsOnly`: a bot can only fight with a gun, so for it the pool is the guns in it.
-function dicePoolIds(tier, gunsOnly) { return (DICE_POOL[tier] || []).filter(id => { const i = diceInfo(id); return i && (!gunsOnly || i.kind === 'gun' && !DICE_PLAYER_ONLY.has(id)); }); }
-function diceName(id) { const i = diceInfo(id); return i ? i.item.name : String(id); }
-const DICE_KIND_TAG = { gun: '', melee: ' (melee)', util: ' (utility)' };
-function diceRollOnce(avoidId, gunsOnly) {
-  const v = 1 + Math.floor(Math.random() * 20);
-  const tier = diceTierOf(v);
-  let ids = dicePoolIds(tier, gunsOnly);
-  if (ids.length > 1) ids = ids.filter(id => id !== avoidId);
-  const weaponId = ids.length ? dicePickWeighted(ids) : 'pistol';
-  return { v, tier, weaponId };
-}
-// Would the bot roll again? A re-roll costs nothing but a second of not shooting and a wait for the dice, so it
-// rolls again whenever what it holds is worth less than a fresh roll (DICE_AVG_TIER on average), and a little less
-// keenly each time. If you rolled far above it, it gambles harder (it is losing anyway); if it rolled far above
-// you, it holds.
-function diceBotWantsReroll(own, opp, used) {
-  const v = DICE_TIER_VALUE[own.tier];
-  const ov = opp && opp.tier ? DICE_TIER_VALUE[opp.tier] : DICE_AVG_TIER;
-  const cost = 0.35 + 0.1 * used;
-  const behind = Math.max(0, ov - v);                  // how much worse than yours it is holding
-  const ahead  = Math.max(0, v - ov);
-  const need = DICE_AVG_TIER - cost + behind * 0.5 - ahead * 0.5;   // keep it if it is worth at least this
-  const wobble = (Math.random() - 0.5) * 0.7;          // a little personality
-  return v + wobble < need;
-}
-
-MODE_RULES.dice = {
-  dealt: true,
-  back: () => ({ text: 'A new round is about to start' }),
-  init() { match.dice = { goal: DICE_GOAL, round: 0, score: { me: 0, bot: 0 }, phase: 'idle', kit: rngNewKit() }; },
-  start() {
-    for (const b of gameBots) b.team = 'enemy';
-    diceStartRound();
-  },
-  kill: (id, killer) => diceOnKill(id, killer),
-  clean: () => diceCleanup(),
-  bar() { const s = match.dice?.score || { me: 0, bot: 0 }; return [`YOU ${s.me} – ${s.bot} BOT`, modeName(), `FIRST TO ${DICE_GOAL}`]; },
-  score: () => `YOU ${match.dice.score.me} – ${match.dice.score.bot} BOT`,
-};
-function diceEnsureUi() {
-  if (document.getElementById('dice-hud')) return;
-  const st = document.createElement('style');
-  st.id = 'dice-style';
-  st.textContent = `
-  #dice-hud{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;display:none;align-items:center;gap:10px;
-    min-width:236px;box-sizing:border-box;padding:8px 14px 8px 10px;background:rgba(10,12,18,.84);border:2px solid #556;
-    border-radius:12px;color:#fff;font-family:Arial Black,Arial,sans-serif;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.5)}
-  #dice-hud .dh-die{width:52px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px;
-    background:#1d2230;border:3px solid #667;border-radius:12px;transition:border-color .15s,color .15s}
-  #dice-hud .dh-die.rolling{animation:diceShake .12s infinite}
-  @keyframes diceShake{0%{transform:rotate(-8deg)}50%{transform:rotate(8deg) translateY(-3px)}100%{transform:rotate(-8deg)}}
-  #dice-hud .dh-weapon{font-size:14px;letter-spacing:.06em}
-  #dice-hud .dh-sub{font:700 11px Arial,sans-serif;opacity:.8;margin-top:3px}
-  #dice-hud .dh-sub.note{color:#ffcc44;opacity:1}
-  #dice-hud .dh-kit{font:700 11px Arial,sans-serif;margin-top:3px}
-  #dice-hud .dh-bot{font:700 11px Arial,sans-serif;opacity:.65;margin-top:2px}
-  body.touch-ui #dice-hud{bottom:auto;top:56px;min-width:0}
-  @media (orientation: portrait){ body.touch-ui #dice-hud{top:214px} }
-  body.touch-ui #btn-dice{display:none}
-  body.touch-ui.dice-on #btn-dice{display:flex}`;
-  document.head.appendChild(st);
-  const el = document.createElement('div');
-  el.id = 'dice-hud';
-  el.innerHTML = `<div class="dh-die">?</div><div><div class="dh-weapon"></div><div class="dh-sub"></div><div class="dh-kit"></div><div class="dh-bot"></div></div>`;
-  document.body.appendChild(el);
-}
-// A short message in place of the hint line ("Too hurt to re-roll").
-function diceNote(text) { const d = match && match.dice; if (d) { d.note = { text, until: Date.now() + 1600 }; diceRender(); } }
-// Why this side cannot roll right now, or '' if it can. Pure on the match state, so the bot asks the same question.
-function diceRollBlock(who) {
-  const d = match && match.dice; if (!d || match.over) return 'over';
-  if (d.phase !== 'fight' || !match.roundActive) return 'wait';
-  const s = d[who]; if (!s) return 'over';
-  if (s.rolling) return 'busy';
-  if (who === 'me' && isDead) return 'dead';
-  if (Date.now() < (s.readyAt || 0)) return 'cool';
-  return '';
-}
-// ── 🎲 The RNG kit ─────────────────────────────────────────────────────────────────────────────────────────────────
-// In Dice Duel and Weapon Roulette your WHOLE kit is what the dice dealt you: two items, any mix of guns, melees and
-// utilities, and nothing from your loadout (it used to leave your own melee and utility in your hands on top of the roll).
-// A roll goes in an empty slot first, otherwise it REPLACES THE ONE YOU ARE NOT HOLDING and goes straight into your
-// hand, so to throw away a bad weapon, switch to the good one and roll. Keys 1 and 2 are the two slots; 3 and 4 do
-// nothing. The kit lives on the mode's state (match.dice.kit / match.roulette.kit) and equipActiveSlot always equips
-// what it says, so no other code path can put a loadout item back in your hands.
-function rngNewKit(orig) { return { slots: [null, null], tiers: [null, null], hand: 0, orig: orig || null }; }
-function rngKit() {
-  const d = match && match.dice; if (d && d.kit) return d.kit;
-  const r = match && match.roulette; if (r && r.kit) return r.kit;
-  return null;
-}
-// Make the selection indices and the active slot say what is in the hand. false: the hands are empty.
-function rngApplyKit(kit) {
-  if (!kit.orig) kit.orig = { primary: selectedPrimaryIdx, secondary: selectedSecondaryIdx, melee: selectedMeleeIdx, support: selectedSupportIdx };
-  const info = diceInfo(kit.slots[kit.hand]);
-  if (!info) { activeSlot = 'melee'; return false; }
-  if (info.kind === 'gun') {
-    const idx = WEAPONS.indexOf(info.item);
-    selectedPrimaryIdx = idx; selectedSecondaryIdx = idx;
-    activeSlot = info.item.slot === 'secondary' ? 'secondary' : 'primary';
-  } else if (info.kind === 'melee') {
-    selectedMeleeIdx = MELEE_ITEMS.indexOf(info.item); activeSlot = 'melee';
-  } else {
-    selectedSupportIdx = SUPPORT_ITEMS.indexOf(info.item); activeSlot = 'support';
-  }
-  return true;
-}
-// A roll arrives: into an empty slot, else over the one you are not holding, and into your hand (no equip time: the
-// roll was the wait). Returns the kind it was.
-function rngRollIn(id, kit, tier, forceSlot) {
-  const info = diceInfo(id);
-  if (!info) return null;
-  if (!kit.orig) kit.orig = { primary: selectedPrimaryIdx, secondary: selectedSecondaryIdx, melee: selectedMeleeIdx, support: selectedSupportIdx };
-  let target = kit.slots.findIndex(x => !x);
-  if (target < 0) target = 1 - kit.hand;
-  if (forceSlot != null) target = forceSlot;   // Zombie Survival: your fists keep slot 1, whatever you find goes in slot 2
-  kit.slots[target] = id; kit.tiers[target] = tier || null; kit.hand = target;
-  if (info.kind === 'gun') weaponAmmo[WEAPONS.indexOf(info.item)] = { ammo: info.item.mag, reserve: info.item.reserve };
-  else if (info.kind === 'util') supportUses[SUPPORT_ITEMS.indexOf(info.item)] = info.item.uses || 1;
-  _equipInstant = true;
-  try { equipActiveSlot(); } finally { _equipInstant = false; }
-  return info.kind;
-}
-// Take the other slot out (keys 1 and 2, the slot icons, the prev/next buttons). It takes the usual equip time.
-function rngSwitchHand(i) {
-  const kit = rngKit();
-  if (!kit || i === kit.hand || !kit.slots[i]) return;
-  kit.hand = i;
-  equipActiveSlot();
-}
-// Your own kit back when the mode is over. `holder` is match.dice or match.roulette.
-function rngRestore(holder) {
-  const kit = holder && holder.kit;
-  if (!kit) return;
-  const o = kit.orig;
-  if (o) {
-    selectedPrimaryIdx = o.primary; selectedSecondaryIdx = o.secondary;
-    if (o.melee != null) selectedMeleeIdx = o.melee;
-    if (o.support != null) selectedSupportIdx = o.support;
-  }
-  holder.kit = null;
-}
-function diceRender() {
-  const hud = document.getElementById('dice-hud'); if (!hud) return;
-  const d = match && match.dice;
-  if (!d || match.over || d.phase === 'idle') { hud.style.display = 'none'; document.body.classList.remove('dice-on'); return; }
-  hud.style.display = 'flex'; document.body.classList.add('dice-on');
-  const me = d.me, bot = d.bot, kit = d.kit || rngNewKit();
-  const heldId = kit.slots[kit.hand], heldTier = kit.tiers[kit.hand];
-  const color = heldTier && !me.rolling ? DICE_TIER_COLOR[heldTier] : '#667';
-  const die = hud.querySelector('.dh-die');
-  die.classList.toggle('rolling', !!me.rolling);
-  die.textContent = me.shown != null ? me.shown : '?';
-  die.style.borderColor = color; die.style.color = me.rolling ? '#fff' : color;
-  hud.style.borderColor = color;
-  const info = diceInfo(heldId);
-  hud.querySelector('.dh-weapon').textContent = me.rolling ? 'ROLLING…' : info ? `${info.item.name}${DICE_KIND_TAG[info.kind] || ''} · ${heldTier}` : 'EMPTY HANDS · ROLL THE DICE';
-  const key = isTouchUI() ? 'TAP THE DIE' : 'G';
-  const sub = hud.querySelector('.dh-sub');
-  const note = d.note && d.note.until > Date.now() ? d.note.text : '';
-  const why = diceRollBlock('me');
-  sub.classList.toggle('note', !!note);
-  const wait = Math.max(0, Math.ceil(((me.readyAt || 0) - Date.now()) / 1000));
-  sub.textContent = note ? note
-    : !match.roundActive ? 'Get ready…'
-    : me.rolling ? ''
-    : why === 'cool' ? `Dice recharging · ${wait}s`
-    : !kit.slots[0] ? `${key} · roll for a weapon`
-    : !kit.slots[1] ? `${key} · roll for a second one`
-    : `${key} · roll: replaces the weapon you are NOT holding`;
-  // Both of your weapons, the one in your hand lit.
-  hud.querySelector('.dh-kit').innerHTML = [0, 1].map(i => {
-    const it = diceInfo(kit.slots[i]);
-    const c = kit.tiers[i] ? DICE_TIER_COLOR[kit.tiers[i]] : '#667';
-    return `<span style="color:${c};${i === kit.hand ? 'font-weight:900;text-decoration:underline' : 'opacity:.7'}">${i + 1}: ${it ? it.item.name : '—'}</span>`;
-  }).join('&nbsp;&nbsp;');
-  hud.querySelector('.dh-bot').textContent = 'BOT: ' + (bot.rolling ? 'rolling…' : bot.weaponId ? `${diceName(bot.weaponId)} · ${bot.tier}` : 'no gun yet');
-}
-// Rattles for the dice, a ring for a good roll, a dull click for a bad one.
-function diceSound(tier) {
-  const v = DICE_TIER_VALUE[tier] ?? 2;
-  playSoundEvent(v >= 4 ? 'headshot' : v <= 1 ? 'dry_fire' : 'hitmarker', { volume: 0.9, minGap: 0, tier: v >= 6 ? 'blue' : v >= 5 ? 'red' : 'orange' });
-}
-function diceEquipBot(id) {
-  const bot = gameBots[0], w = WEAPONS.find(x => x.id === id);
-  if (!bot) return;
-  bot.weaponId = id; bot.primaryId = bot.secondaryId = id; bot.activeSlot = 'primary'; bot.team = 'enemy';
-  if (w) { bot.botMag = w.mag; bot.botAmmo = w.mag; bot.botReserve = w.reserve || 90; }
-  bot.reloadUntil = 0; bot.burstLeft = 0; bot.diceHold = false;
-  if (players[bot.id]) players[bot.id].weaponId = id;
-}
-// Roll for one side. A roll costs nothing: the dice rattle for DICE_ROLL_MS (no shooting meanwhile), the thing arrives,
-// and the dice need DICE_COOLDOWN_MS before they can be rolled again.
-function diceRollFor(who, done) {
-  const d = match && match.dice; if (!d) return;
-  const s = d[who];
-  s.rolls++;
-  s.rolling = true;
-  if (who === 'me') { cancelReload(); weaponModels.forEach(m => { m.visible = false; }); }   // what is in your hand is put away while the dice are
-  const res = diceRollOnce(s.weaponId, who === 'bot');   // a bot can only fight with a gun
-  const t0 = performance.now();
-  clearInterval(s._tick);
-  s._tick = setInterval(() => {
-    if (!match || !match.dice || match.over || d.phase !== 'fight') { clearInterval(s._tick); s.rolling = false; return; }
-    if (performance.now() - t0 < DICE_ROLL_MS) {
-      s.shown = 1 + Math.floor(Math.random() * 20);
-      playSoundEvent('hitmarker', { volume: who === 'me' ? 0.35 : 0.15, minGap: 0, tier: 'white' });
-    } else {
-      clearInterval(s._tick);
-      s.rolling = false; s.shown = res.v; s.v = res.v; s.tier = res.tier; s.weaponId = res.weaponId;
-      s.readyAt = Date.now() + DICE_COOLDOWN_MS;
-      if (who === 'me') {
-        s.kind = rngRollIn(res.weaponId, d.kit, res.tier);
-        diceSound(res.tier);
-        showAnnouncement(`${res.v} · ${res.tier} TIER`, diceName(res.weaponId) + (DICE_KIND_TAG[s.kind] || ''), DICE_TIER_COLOR[res.tier], 1100);
-      } else diceEquipBot(res.weaponId);
-      if (done) done();
-    }
-    diceRender();
-  }, 75);
-  diceRender();
-}
-// G (or the 🎲 button): roll your dice.
-function diceRollMe() {
-  const d = match && match.dice; if (!d) return;
-  const why = diceRollBlock('me');
-  if (why === 'wait') { diceNote('Wait for GO'); return; }
-  if (why === 'cool') { diceNote(`Dice recharging · ${Math.max(1, Math.ceil((d.me.readyAt - Date.now()) / 1000))}s`); return; }
-  if (why) return;
-  diceRollFor('me');
-}
-function diceStartRound() {
-  const d = match && match.dice; if (!d || match.over) return;
-  d.round++;
-  d.phase = 'fight'; d.note = null;
-  clearTimeout(d._botT);
-  for (const who of ['me', 'bot']) { clearInterval(d[who] && d[who]._tick); d[who] = { rolls: 0, rolling: false, shown: null, v: 0, tier: null, weaponId: null, kind: null, readyAt: 0 }; }
-  d.kit = rngNewKit(d.kit && d.kit.orig);   // a fresh round: empty hands and a fresh dice
-  match.roundActive = false; countdownActive = true;
-  // Everyone starts the round on 300 and with nothing: you have empty hands and the dice, the bot holds fire until it rolls.
-  const me = players[myId]; if (me) { me.hp = 300; me.dead = false; }
-  updateHealthHUD(300);
-  const bot = gameBots[0];
-  if (bot) {
-    bot.diceHold = true; bot.weaponId = 'pistol'; bot.primaryId = bot.secondaryId = 'pistol'; bot.activeSlot = 'primary';
-    bot.hp = 300; bot.maxHp = 300; bot.prevHp = 300; bot.reloadUntil = 0; bot.burstLeft = 0;
-    if (players[bot.id]) { players[bot.id].weaponId = 'pistol'; players[bot.id].hp = 300; }
-  }
-  equipActiveSlot();   // the kit is empty: nothing in your hands
-  diceEnsureUi();
-  clearInterval(d._ui);
-  d._ui = setInterval(() => { if (!match || !match.dice || match.over) { clearInterval(d._ui); diceRender(); return; } diceRender(); }, 300);
-  diceRender();
-  showAnnouncement(`ROUND ${d.round}`, `First to ${DICE_GOAL} · roll the dice (${isTouchUI() ? 'the die' : 'G'}) for a weapon, and again for a second one`, '#ffffff', 1900);
-  const go = () => {
-    if (!match || match.over || d !== match.dice) return;
-    match.roundActive = true; countdownActive = false;
-    grantSpawnShield(1500);
-    updateMatchHUD();
-    diceBotSoon(DICE_BOT_FIRST_MS[0] + Math.random() * (DICE_BOT_FIRST_MS[1] - DICE_BOT_FIRST_MS[0]));
-    diceRender();
-  };
-  // The first round comes straight out of the match's own countdown; later ones get a short one of their own.
-  if (d.round === 1) go(); else runCountdown(3, go);
-}
-function diceBotSoon(ms) {
-  const d = match && match.dice; if (!d) return;
-  clearTimeout(d._botT);
-  d._botT = setTimeout(diceBotThink, ms);
-}
-// The bot's turn at the dice. It rolls right away; after that it rolls again if what it holds is worth less than a
-// fresh roll (diceBotWantsReroll, judged against what you are holding), when the dice are ready and nobody has hit it
-// in the last two seconds (a roll is a second of not shooting). Once it keeps its gun it stops thinking.
-function diceBotThink() {
-  const d = match && match.dice; if (!d || match.over || d.phase !== 'fight' || !match.roundActive) return;
-  const b = d.bot, bot = gameBots[0];
-  if (!bot || bot.dead) return;
-  if (b.rolling) { diceBotSoon(400); return; }
-  if (bot.hp < (b._lastHp != null ? b._lastHp : bot.hp)) b._hitAt = Date.now();
-  b._lastHp = bot.hp;
-  if (!b.weaponId) { diceRollFor('bot', () => diceBotSoon(1000)); return; }
-  const kit = d.kit, mine = kit ? { tier: kit.tiers[kit.hand] } : null;
-  if (diceBotWantsReroll(b, mine, b.rolls - 1)) {
-    const why = diceRollBlock('bot');
-    if (why === 'cool') { diceBotSoon(Math.max(300, (b.readyAt || 0) - Date.now() + 100)); return; }
-    if (why) return;
-    if (Date.now() - (b._hitAt || 0) < 2000 && (b._waits = (b._waits || 0) + 1) < 6) { diceBotSoon(600); return; }
-    b._waits = 0;
-    diceRollFor('bot', () => diceBotSoon(1000));
-  }
-}
-// A kill ends the round: score it, and if nobody is at the goal, back to a fresh round.
-function diceOnKill(targetId, killerId) {
-  const d = match && match.dice; if (!d || match.over) return;
-  if (d.phase !== 'fight') return;
-  d.phase = 'between';
-  clearTimeout(d._botT);
-  for (const who of ['me', 'bot']) { clearInterval(d[who] && d[who]._tick); if (d[who]) d[who].rolling = false; }
-  const meWon = targetId !== myId;      // whoever is still standing took the round
-  if (meWon) d.score.me++; else d.score.bot++;
-  match.ffaKills[myId] = d.score.me;
-  updateMatchHUD();
-  if (d.score.me >= DICE_GOAL) { endMatch('ally', `DICE DUEL WON · ${d.score.me}–${d.score.bot}`); return; }
-  if (d.score.bot >= DICE_GOAL) { endMatch('enemy', `THE DICE TURNED · ${d.score.me}–${d.score.bot}`); return; }
-  showAnnouncement(meWon ? 'ROUND WON' : 'ROUND LOST', `${d.score.me} – ${d.score.bot} · first to ${DICE_GOAL}`, meWon ? '#4cff4c' : '#ff5555', 1800);
-  d._nextT = setTimeout(diceNextRound, 2200);
-}
-function diceNextRound() {
-  const d = match && match.dice; if (!d || match.over) return;
-  // Everyone back on their feet, then a fresh round (diceStartRound resets health and takes the guns away).
-  if (isDead) {
-    isDead = false;
-    hideDeathCard();
-    const ws = document.getElementById('waiting-screen'); if (ws) ws.style.display = 'none';
-  }
-  placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
-  socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-  const bot = gameBots[0];
-  if (bot) {
-    const ang = Math.random() * Math.PI * 2, r = 30 + Math.random() * 15;
-    bot.x = Math.cos(ang) * r; bot.z = Math.sin(ang) * r;
-    bot.dead = false; bot.stuckTimer = 0;
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { botId: bot.id, x: bot.x, z: bot.z });
-  }
-  diceStartRound();
-}
-function diceCleanup() {
-  const d = match && match.dice; if (!d) return;
-  clearInterval(d._ui); clearTimeout(d._botT); clearTimeout(d._nextT);
-  for (const who of ['me', 'bot']) if (d[who]) clearInterval(d[who]._tick);
-  const hud = document.getElementById('dice-hud'); if (hud) hud.style.display = 'none';
-  document.body.classList.remove('dice-on');
-  const bot = gameBots[0]; if (bot) bot.diceHold = false;
-  countdownActive = false;
-}
-// G rolls (in this mode only; E is the ability key, and G stays its old alias everywhere else). Captured, so nothing
-// else sees the key while the dice are in play.
-window.addEventListener('keydown', e => {
-  const d = match && match.dice;
-  if (!d || e.repeat || e.code !== 'KeyG' || document.activeElement?.tagName === 'INPUT') return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  diceRollMe();
-}, true);
-
-MODE_RULES.roulette = { ...PARTY,
-  dealt: true,
-  init() { match.roulette = { kit: rngNewKit(), id: null }; },
-  start() {
-    for (const b of gameBots) b.team = 'enemy';
-    match.rouletteNext = Date.now() + ROULETTE_MS;
-    showAnnouncement('WEAPON ROULETTE', `Something new for everyone every ${ROULETTE_MS / 1000} s · most kills wins`, '#66ddff', 3000);
-    rouletteShuffle();
-  },
-  tick() { if (match.roundActive && !isDead && Date.now() >= match.rouletteNext) { match.rouletteNext = Date.now() + ROULETTE_MS; rouletteShuffle(); } },
-  bar: () => [`KILLS: ${match.ffaKills[myId] || 0}`, `NEW GUNS IN ${Math.max(0, Math.ceil(((match.rouletteNext || Date.now() + ROULETTE_MS) - Date.now()) / 1000))}s`, matchClock()],
-};
-// 🔄 Roulette: everyone is dealt a random item, again every ROULETTE_MS. The bots get a gun from the pool (a bot can only
-// fight with one); you get a gun 70% of the time, a melee 15% and a utility 15%, from the same pool as the dice, gimmicks
-// included, into the same two-slot kit (it replaces the item you are not holding).
-function rouletteShuffle() {
-  const pool = (kind, forBot) => { const all = []; for (const t of Object.keys(DICE_POOL)) all.push(...dicePoolIds(t, forBot).filter(id => diceInfo(id).kind === kind)); return all; };
-  const guns = pool('gun', true);   // what a bot may carry
-  const pick = dicePickWeighted;
-  for (const b of gameBots) {
-    const id = pick(guns), w = WEAPONS.find(x => x.id === id);
-    b.weaponId = id; b.primaryId = b.secondaryId = id; b.activeSlot = 'primary';
-    if (w) { b.botMag = w.mag; b.botAmmo = w.mag; b.botReserve = w.reserve || 90; }
-    b.reloadUntil = 0; b.burstLeft = 0;
-    if (players[b.id]) players[b.id].weaponId = id;
-  }
-  const r = Math.random(), kind = r < 0.7 ? 'gun' : r < 0.85 ? 'melee' : 'util';
-  let list = pool(kind);
-  const R = match.roulette;
-  if (list.length > 1) list = list.filter(id => id !== R.id);
-  const mine = pick(list);
-  R.id = mine;
-  const k = rngRollIn(mine, R.kit, null);   // into your second slot, then over the one you are not holding
-  showAnnouncement('NEW ITEMS', `You: ${diceName(mine)}${DICE_KIND_TAG[k] || ''}`, '#66ddff', 2000);
-  playSoundEvent('hitmarker', { volume: 0.9, minGap: 0, tier: 'blue' });
-}
-
 function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
-  myKills = 0; _diedAt.clear();
-  Object.assign(document.getElementById('kill-count'), { textContent: 'Kills: 0', hidden: !!MODE_RULES[cfg.arcade || cfg.type]?.noFight });
-  frontlineState = null;
-  lastStandState = null;
+  myKills = 0; document.getElementById('kill-count').textContent = 'Kills: 0'; _diedAt.clear();
   match = {
     type: cfg.type,                        // 'elim' | 'race' | 'ffa' | 'frontlines' | 'laststand' | 'br'
     cfg,
@@ -38340,7 +35753,8 @@ function startMatchRound() {
     // where nobody has time to read it. It now shows on the screens where you are
     // waiting anyway — loadout, waiting, end (#29, showFunFact).
   };
-  runCountdown(liveLoadoutAllowed()?3:5, doStart);
+  if (modeRules().practice) { countdownActive = false; doStart(); }      // nobody to wait for
+  else runCountdown(liveLoadoutAllowed()?3:5, doStart);
 }
 
 // The handful of announcements that still flash over the world. Everything else —
@@ -38962,7 +36376,8 @@ function pushKillfeed(targetId, killerId) {
     #ammo.low #ammo-count { animation: polAmmo 0.55s ease-out 1; display: inline-block; }
     @keyframes polAmmo { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
     @media (max-width:600px), (max-height:440px) { .pol-mk { top:17%; } .pol-mk b { font-size:19px; } .pol-mk-caption { min-height:45px; } }
-    @media (max-width:600px) and (orientation:portrait) { body.touch-ui .pol-mk { top:224px; } }      /* under the kills and the messages */
+    @media (orientation:portrait) { body.touch-ui .pol-mk { top:212px; } }      /* (under the kills and the messages) */
+    @media (orientation:portrait) { body.touch-ui:has(.pol-mk) #easy-steps { visibility:hidden; } }      /* (the first steps are right there: they wait) */
     @media (hover: hover) {
       div[id$="-panel"] button, #mode-screen button, #shop-screen button, #match-over-screen button, #death-screen button, #loadout-screen button, #login-screen button, #waiting-screen button { transition: filter 0.12s ease, box-shadow 0.12s ease; }
       div[id$="-panel"] button:hover:not(:disabled), #mode-screen button:hover:not(:disabled), #shop-screen button:hover:not(:disabled), #match-over-screen button:hover:not(:disabled), #death-screen button:hover:not(:disabled), #loadout-screen button:hover:not(:disabled), #login-screen button:hover:not(:disabled), #waiting-screen button:hover:not(:disabled) { filter: brightness(1.2); box-shadow: 0 0 0 1px rgba(136,255,204,0.5), 0 0 12px rgba(136,255,204,0.22); }
@@ -39061,898 +36476,6 @@ function onEntityDied(targetId, killerId) {
   modeRules().kill?.(targetId, killerId);
 }
 
-// ── Frontlines mode ───────────────────────────────────────────────────────
-// frontlineState.z tracks the current battle-line position (-38…+38).
-// Ally kills push it negative (toward enemy base); enemy kills push it positive.
-const FL_WIN  = -36;  // ally wins when frontlineZ <= this
-const FL_LOSE =  36;  // enemy wins when frontlineZ >= this
-const FL_PUSH =  2.5; // units per kill
-const flBotSpot = bot => { const side = gameBots.filter(b => b.team === bot.team); return botSideSpawn(side.indexOf(bot), Math.max(side.length, 3), bot.team); };
-MODE_RULES.frontlines = {
-  teamMvp: true,
-  botBack: () => false,
-  back: () => ({ ms: 3000, place: teamSpawn(24, 38), shield: 3000 }),
-  init: () => initFrontlines(),
-  start() { showAnnouncement('FRONTLINES', 'Push the battle line to their base!', '#4cff4c', 2800); },
-  kill: (id, killer) => onFrontlinesKill(id, killer),
-  clean() { document.getElementById('frontline-hud').style.display = 'none'; },
-  bar: () => [`ALLY ${flOurs()}%`, modeName(), `${100 - flOurs()}% ENEMY`],
-  score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
-};
-
-function initFrontlines() {
-  frontlineState = { z: 0 };
-  document.getElementById('frontline-hud').style.display = 'block';
-  updateFrontlineHUD();
-}
-
-const flOurs = () => Math.max(0, Math.min(100, Math.round((FL_LOSE - frontlineState.z) / (FL_LOSE - FL_WIN) * 100)));      // how much of the ground is ours, in %: 100 wins
-function updateFrontlineHUD() { document.getElementById('frontline-hud').style.setProperty('--ours', flOurs() + '%'); }
-
-function onFrontlinesKill(targetId) {
-  const F = frontlineState; if (!F || F.done) return;
-  // The line moves against the side of whoever fell (a fall off the map too).
-  const ours = targetId === myId || (resolveBot(targetId) || players[targetId])?.team === 'ally';
-  F.z = Math.max(-38, Math.min(38, F.z + (ours ? FL_PUSH : -FL_PUSH)));
-  updateMatchHUD(); updateFrontlineHUD();
-  F.done = F.z <= FL_WIN ? 'ally' : F.z >= FL_LOSE ? 'enemy' : null;
-  if (F.done === 'ally') showAnnouncement('BASE CAPTURED!', 'Your team pushed to the enemy base!', '#4cff4c', 3000);
-  else if (F.done) showAnnouncement('BASE LOST!', 'Enemy pushed through to your base!', '#ff5555', 3000);
-  if (F.done) inMatch(3100, () => endMatch(F.done, F.done === 'ally' ? 'FRONTLINE REACHED ENEMY BASE' : 'FRONTLINE REACHED YOUR BASE'));
-  else if (targetId !== myId) botUpIn(3000, targetId, flBotSpot);
-}
-
-// ═════════════════════════════════════════════════════════════════════
-// 🤖 BOSS FIGHT: THE WARDEN. One against one: you, and a giant stationary robot that is every weapon at once. It cannot move, so the fight is
-// about where YOU stand: a minigun arm (a long stream you can strafe), a missile pod (arcing salvos that land where you were), a mortar (red
-// circles on the floor, then shells) and a chest laser (a line, then a sweep). Three phases by its health: the first is the minigun and the
-// missiles, the second adds the mortar and the laser, the third does it all with hardly a pause. Each phase change refills your ammo and gives
-// back some health. It is simulated on this machine like every bot, and it is a bot to the server (a flag keeps it from being one-shot).
-// ═════════════════════════════════════════════════════════════════════
-const BOSS = { pos: [0, 0], player: [0, 52] };     // the arena's middle, and where you start (the far side of the ring)
-// ── what each boss is: its body, its size, its attacks by phase, and how it moves ─────────────────────────────────────────────────
-const BOSS_DEFS = {};
-function bossDef() { return BOSS_DEFS[(match && match.cfg && match.cfg.bossId) || 'warden']; }
-function buildWarden() {
-  const g = new THREE.Group();
-  const steel = new THREE.MeshPhongMaterial({ color: 0x3d4450, shininess: 60, specular: 0x8a94a4 });
-  const dark  = new THREE.MeshPhongMaterial({ color: 0x1c2027, shininess: 40, specular: 0x505866 });
-  const orange = new THREE.MeshPhongMaterial({ color: 0xff8a1a, shininess: 80, specular: 0xffd090 });
-  const redGlow = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
-  const box = (w, h, d, x, y, z, m, par) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); (par || g).add(o); return o; };
-  const cyl = (r0, r1, h, x, y, z, m, par, rx = 0, rz = 0, seg = 14) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); (par || g).add(o); return o; };
-  cyl(1.2, 1.3, 0.14, 0, 0.07, 0, dark);                                                           // the pedestal it is bolted to
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.05, 6, 32), orange); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15; g.add(ring);
-  for (const sx of [-1, 1]) { box(0.62, 0.22, 0.72, sx * 0.55, 0.25, 0, steel); box(0.66, 0.08, 0.76, sx * 0.55, 0.37, 0, orange); }   // stubby legs, with guards
-  box(1.55, 0.22, 1.05, 0, 0.44, 0, dark);                                                          // pelvis
-  const T = new THREE.Group(); T.position.y = 0.52; g.add(T);                                       // the torso: the part that turns (its middle is at 1.0, where the hit sphere is)
-  box(1.5, 1.05, 1.0, 0, 0.5, 0, steel, T);
-  box(1.2, 0.7, 0.06, 0, 0.5, 0.52, dark, T);
-  for (let i = 0; i < 4; i++) box(0.9, 0.05, 0.04, 0, 0.25 + i * 0.14, 0.56, orange, T);          // chest vents
-  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), redGlow); lens.position.set(0, 0.62, 0.58); T.add(lens);   // the laser
-  const lensRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 8, 24), dark); lensRing.position.set(0, 0.62, 0.55); T.add(lensRing);
-  box(0.58, 0.42, 0.5, 0, 1.15, 0.04, dark, T);                                                     // the head (its middle at 1.67)
-  const eye = box(0.5, 0.1, 0.05, 0, 1.18, 0.3, redGlow, T);
-  cyl(0.02, 0.02, 0.5, 0.2, 1.5, 0, steel, T); cyl(0.02, 0.02, 0.35, -0.2, 1.45, 0, steel, T);       // antennae
-  for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), orange); sh.position.set(sx * 0.98, 0.88, 0); T.add(sh); }
-  // left arm: the minigun
-  box(0.32, 0.6, 0.32, -1.0, 0.45, 0.05, steel, T);
-  const MG = new THREE.Group(); MG.position.set(-1.05, 0.2, 0.45); T.add(MG);
-  cyl(0.17, 0.17, 0.55, 0, 0, 0, dark, MG, Math.PI / 2);
-  const barrels = new THREE.Group(); barrels.position.z = 0.5; MG.add(barrels);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; cyl(0.035, 0.035, 1.0, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.1, steel, barrels, Math.PI / 2, 0, 8); }
-  const mgMuzzle = new THREE.Object3D(); mgMuzzle.position.set(0, 0, 1.15); MG.add(mgMuzzle);
-  // right arm: the missile pod
-  box(0.32, 0.6, 0.32, 1.0, 0.45, 0.05, steel, T);
-  const POD = new THREE.Group(); POD.position.set(1.08, 0.25, 0.5); T.add(POD);
-  box(0.62, 0.58, 0.9, 0, 0, 0, orange, POD);
-  const podMuzzles = [];
-  for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 0.18, y = (i < 3 ? 0.14 : -0.14); cyl(0.085, 0.085, 0.2, x, y, 0.46, dark, POD, Math.PI / 2, 0, 10); const m = new THREE.Object3D(); m.position.set(x, y, 0.58); POD.add(m); podMuzzles.push(m); }
-  // on the shoulder: the mortar, tilted up and back
-  cyl(0.15, 0.17, 0.85, 0.55, 1.2, -0.3, dark, T, -0.5, 0);
-  const mortarMuzzle = new THREE.Object3D(); mortarMuzzle.position.set(0.55, 1.6, -0.45); T.add(mortarMuzzle);
-  g.userData = { torso: T, lens, eye, barrels, mgMuzzle, podMuzzles, mortarMuzzle, redGlow };
-  return g;
-}
-
-function buildCore() {
-  // 🔷 THE CORE: a caged star. A white-hot heart inside a lattice shell, three gimbal rings turning round it, four pylons in orbit, on a round plinth.
-  const g = new THREE.Group();
-  const dark = new THREE.MeshPhongMaterial({ color: 0x1c2027, shininess: 50, specular: 0x505866 });
-  const add = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending });
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.22, 24), dark); plinth.position.y = 0.11; g.add(plinth);
-  const mid = new THREE.Group(); mid.position.y = 1.05; g.add(mid);
-  const heart = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), add(0xb77aff, 0.95)); mid.add(heart);
-  const hot = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), add(0xffffff, 0.95)); mid.add(hot);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 14), add(0x7a3aff, 0.2)); mid.add(halo);
-  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.86, 1), new THREE.MeshBasicMaterial({ color: 0x9ad8ff, wireframe: true, transparent: true, opacity: 0.7 })); mid.add(shell);
-  const rings = [];
-  for (const [r, rx, rz] of [[1.15, 0, 0], [1.35, 1.0, 0.4], [1.55, -0.7, 1.1]]) { const holder = new THREE.Group(); holder.rotation.set(rx, 0, rz); mid.add(holder); const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.045, 8, 48), dark); holder.add(ring); const bead = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), add(0x4ad8ff, 1)); bead.position.x = r; holder.add(bead); rings.push(holder); }
-  const pylons = new THREE.Group(); mid.add(pylons);
-  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, py = new THREE.Group(); py.position.set(Math.cos(a) * 1.75, 0, Math.sin(a) * 1.75); const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.7, 0.2), dark); py.add(b); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), add(0xff4ad8, 1)); tip.position.y = 0.42; py.add(tip); pylons.add(py); }
-  const muzzle = new THREE.Object3D(); mid.add(muzzle);
-  g.userData = { mid, heart, hot, halo, shell, rings, pylons, muzzle, color: heart.material };
-  return g;
-}
-function buildHydra() {
-  // 🐍 THE HYDRA: a squat armoured body with three heads on curving necks. The left head spits acid, the middle one breathes ice, the right one calls lightning.
-  const g = new THREE.Group();
-  const hide = new THREE.MeshPhongMaterial({ color: 0x2f4a36, shininess: 40, specular: 0x6a8a70 });
-  const belly = new THREE.MeshPhongMaterial({ color: 0x6a7a4a, shininess: 20 });
-  const bone = new THREE.MeshPhongMaterial({ color: 0xe8e0c8, shininess: 60 });
-  const glow = c => new THREE.MeshBasicMaterial({ color: c });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), hide); body.scale.set(1.5, 0.75, 1.25); body.position.y = 0.62; g.add(body);
-  const under = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), belly); under.scale.set(1.2, 0.5, 1.05); under.position.set(0, 0.42, 0.18); g.add(under);
-  for (let i = 0; i < 7; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 6), bone); sp.position.set((i - 3) * 0.32, 1.28 - Math.abs(i - 3) * 0.06, -0.3); g.add(sp); }   // spines
-  const heads = [];
-  for (const [x, y, z, col, kind] of [[-0.85, 1.5, 0.35, 0x66ff44, 'acid'], [0, 1.72, 0.5, 0x66ddff, 'ice'], [0.85, 1.5, 0.35, 0xffee44, 'bolt']]) {
-    const H = new THREE.Group(); H.position.set(x, y, z); g.add(H);
-    const neckSteps = 5;                                                                                    // the neck: spheres from the body up to the head
-    for (let k = 0; k < neckSteps; k++) { const t = k / neckSteps, n = new THREE.Mesh(new THREE.SphereGeometry(0.22 - 0.02 * k, 10, 8), hide); n.position.set(-x * (1 - t) * 0.0 + x * -0.0, -(1 - t) * 0.75, -(1 - t) * 0.3); H.add(n); }
-    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.3, 0.6), hide); skull.position.set(0, 0.06, 0.2); H.add(skull);
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.5), belly); jaw.position.set(0, -0.12, 0.24); H.add(jaw);
-    for (const sx of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), glow(col)); eye.position.set(sx * 0.15, 0.13, 0.35); H.add(eye); const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 6), bone); horn.position.set(sx * 0.18, 0.28, 0.0); horn.rotation.x = -0.4; H.add(horn); }
-    const mouth = new THREE.Object3D(); mouth.position.set(0, -0.02, 0.55); H.add(mouth);
-    heads.push({ group: H, mouth, kind, color: col, baseY: y });
-  }
-  g.userData = { heads };
-  return g;
-}
-
-function bossBarUi() {
-  const B = match && match.boss; if (!B) return;
-  const U = juggBossUi(), bot = B.bot, max = bot.maxHp, hp = Math.max(0, Math.min(max, bot.hp));
-  U.root.style.display = bot.dead ? 'none' : 'block';
-  const label = `${B.def.name} · PHASE ${B.phase}${B.shield ? ' · DEFLECTING' : ''}`;
-  if (U.name.textContent !== label) U.name.textContent = label;
-  const pct = (hp / max * 100).toFixed(2) + '%';
-  U.fill.style.width = pct; U.ghost.style.width = pct;
-  U.num.textContent = Math.ceil(hp).toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US'); U.num.style.textAlign = 'center';
-}
-MODE_RULES.boss = {
-  botBack: () => false,
-  back: () => ({ text: 'The boss still stands' }),
-  start: () => startBossFight(),
-  kill: (id, killer) => onBossKill(killer, id),
-  tick(dt) { if (match.roundActive) updateBoss(dt); },
-  clean: () => bossCleanup(),
-  bar() {
-    const B = match.boss;
-    return B ? [`PHASE ${B.phase}/3`, `${B.def.name} · ${bossLeft(B)}%`, `HP ${Math.max(0, Math.ceil(players[myId]?.hp || 0))}`] : ['', bossDef().name, ''];
-  },
-  score: () => match.boss ? `${match.boss.def.name}: ${bossLeft(match.boss)}% left  ·  Phase ${match.boss.phase}/3` : '',
-};
-const bossLeft = B => Math.max(0, Math.ceil(B.bot.hp / B.bot.maxHp * 100));
-function startBossFight() {
-  const D = bossDef(), hp = D.hp, id = `boss_${D.id}_${Date.now()}`;
-  const pData = { id, name: D.name, isBot: true, team: 'enemy', weaponId: null, ownerId: myId, skin: 'default', x: BOSS.pos[0], y: 1, z: BOSS.pos[1], rotY: 0, rotX: 0, hp, maxHp: hp, dead: false, kills: 0, deaths: 0 };
-  players[id] = pData;
-  spawnRemotePlayer(pData);
-  const mesh = remoteMeshes[id];
-  mesh.position.set(BOSS.pos[0], 0, BOSS.pos[1]); mesh.rotation.y = 0;      // (a bot's body faces -z at 0; the robot is built facing +z, and turns its own torso)
-  mesh.traverse(o => { if (o !== mesh) o.visible = false; });                    // the human body it was made with: gone
-  const robot = D.build(); mesh.add(robot);
-  mesh.scale.setScalar(D.scale); mesh._bodyScale = D.scale; mesh._hitMul = D.hitMul;   // (the hit spheres follow the scale, as the juggernaut's do, and a little more: it is wide)
-  const bot = { id, team: 'enemy', weaponId: null, x: BOSS.pos[0], z: BOSS.pos[1], rotY: 0, hp, maxHp: hp, prevHp: hp, dead: false, state: 'boss', boss: true, floor: 0, floorY: 0,
-                y: 0, yVel: 0, frostSlow: 100, kbVX: 0, kbVZ: 0, wanderAngle: 0, wanderTimer: 0, lastShot: 0, stuckTimer: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0, coverPt: null,
-                difficulty: aiDifficulty(selectedDifficulty), nightmare: selectedDifficulty === 'nightmare', tune: botTuning(selectedDifficulty), activeSlot: 'primary' };
-  gameBots.push(bot);
-  socket.emit('spawnBots', [{ id, name: D.name, team: absTeam('enemy'), weaponId: null, spawnX: BOSS.pos[0], spawnZ: BOSS.pos[1], hp, skin: 'default', boss: true }]);
-  match.boss = { def: D, bot, robot, mesh, phase: 1, atk: null, nextAt: Date.now() + 3500, nextShield: Date.now() + 8000, shield: false, shieldUntil: 0, rate: 1, lastReflect: 0, proj: [], marks: [], waves: [], pools: [], beam: null, yaw: 0, spin: 0, t: 0, started: Date.now(), done: false };
-  showAnnouncement(D.name, D.intro, D.color, 3200);
-  bossBarUi();
-}
-// Everything it has in the air and on the floor.
-function bossPutAway(B) {
-  B.def.cleanup?.(B);
-  const beam = B.beam;
-  for (const o of [...B.proj, ...B.marks, ...B.waves, ...B.pools, ...(beam ? [beam] : [])]) scene.remove(o.mesh);
-  for (const m of beam ? [beam.core, ...(beam.extra || [])] : []) if (m) scene.remove(m);
-  for (const list of [B.proj, B.marks, B.waves, B.pools]) list.length = 0;
-  B.beam = null;
-}
-function bossCleanup() {
-  const B = match && match.boss; if (!B) return;
-  bossPutAway(B);
-  juggBossUi().root.style.display = 'none';
-  zombieRemove(B.bot);
-  match.boss = null;
-}
-const _bossBulletGeo = new THREE.SphereGeometry(0.13, 8, 6), _bossBulletMat = new THREE.MeshBasicMaterial({ color: 0xffb23a });
-function _bossSegHitsWall(a, b) {
-  const d = b.clone().sub(a), len = d.length(); if (len < 1e-4) return false;
-  const ray = new THREE.Ray(a, d.multiplyScalar(1 / len)), hit = new THREE.Vector3();
-  for (const box of wallColliders) { if (ray.intersectBox(box, hit) && hit.distanceTo(a) <= len) return true; }
-  return false;
-}
-function _bossBoom(pos, radius, dmg, weapon) {
-  spawnExplosion(pos);
-  const c = camera.position, d = Math.hypot(c.x - pos.x, c.z - pos.z, (c.y - 0.8) - pos.y);
-  if (d < radius && !isDead) applyBotDamageToPlayer(weapon, match.boss.bot.id, Math.round(dmg * (1 - 0.6 * d / radius)));
-}
-// A shot: kind 'bullet' | 'missile' | 'acid' (lands as a pool of acid). opts: g, life, color, size, weapon (the damage table key), chill.
-function bossShoot(kind, origin, vel, opts = {}) {
-  const B = match.boss, col = opts.color != null ? opts.color : 0xffb23a;
-  let mesh;
-  if (kind === 'missile') { mesh = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xffd8a0 })); b.rotation.x = Math.PI / 2; mesh.add(b);
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0xff5a1a })); f.rotation.x = -Math.PI / 2; f.position.z = -0.7; mesh.add(f); }
-  else if (opts.size || opts.color != null) { mesh = new THREE.Mesh(new THREE.SphereGeometry(opts.size || 0.13, 10, 8), new THREE.MeshBasicMaterial({ color: col })); }
-  else mesh = new THREE.Mesh(_bossBulletGeo, _bossBulletMat);
-  mesh.position.copy(origin); scene.add(mesh);
-  B.proj.push({ kind, mesh, pos: origin.clone(), vel: vel.clone(), g: opts.g || 0, life: opts.life || 4, weapon: opts.weapon || 'boss_minigun', chill: !!opts.chill, hr: opts.hr || 0.55 });
-}
-function _bossAcidPool(B, x, z) {
-  const mesh = new THREE.Mesh(new THREE.CircleGeometry(3.2, 28), new THREE.MeshBasicMaterial({ color: 0x66ff33, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-  mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, 0.08, z); scene.add(mesh);
-  B.pools.push({ mesh, x, z, r: 3.2, t: 0, life: 5, tick: 0 });
-}
-function _bossUpdateProj(B, dt) {
-  const c = camera.position;
-  for (let i = B.proj.length - 1; i >= 0; i--) {
-    const q = B.proj[i]; q.life -= dt;
-    const prev = q.pos.clone(); q.vel.y -= q.g * dt; q.pos.addScaledVector(q.vel, dt); q.mesh.position.copy(q.pos);
-    if (q.kind === 'missile') q.mesh.lookAt(q.pos.clone().add(q.vel));
-    let dead = q.life <= 0, boom = false;
-    if (!dead && (q.pos.y <= 0.15 || _bossSegHitsWall(prev, q.pos))) { dead = true; boom = true; }
-    let hitMe = false;
-    if (!dead && !isDead) {
-      const dx = c.x - q.pos.x, dz = c.z - q.pos.z, dy = (c.y - 0.7) - q.pos.y, near = Math.hypot(dx, dz);
-      if (q.kind === 'missile') { if (Math.hypot(dx, dy, dz) < 1.6) { dead = true; boom = true; } }
-      else if (near < q.hr && dy > -1.0 && dy < 1.1) { dead = true; hitMe = true; }
-    }
-    if (dead) {
-      if (q.kind === 'missile') { if (boom) _bossBoom(q.pos, 4.6, 55, 'boss_missile'); }
-      else if (q.kind === 'acid') { if (boom) _bossAcidPool(B, q.pos.x, q.pos.z); }
-      else if (hitMe && !isDead) { applyBotDamageToPlayer(q.weapon, B.bot.id); if (q.chill) chillPlayer(1400); }
-      scene.remove(q.mesh); B.proj.splice(i, 1);
-    }
-  }
-  for (let i = B.pools.length - 1; i >= 0; i--) {                                                // acid on the floor: it eats whoever stands in it
-    const w = B.pools[i]; w.t += dt; w.tick += dt; w.mesh.material.opacity = 0.45 * Math.min(1, (w.life - w.t) / 1.2 + 0.05);
-    if (w.tick >= 0.3 && !isDead && Math.hypot(c.x - w.x, c.z - w.z) < w.r && c.y < 2.3) { w.tick = 0; applyBotDamageToPlayer('boss_acid', B.bot.id); }
-    if (w.t >= w.life) { scene.remove(w.mesh); B.pools.splice(i, 1); }
-  }
-  for (let i = B.waves.length - 1; i >= 0; i--) {                                                // a ring along the floor: jump it
-    const w = B.waves[i]; w.r += w.speed * dt; w.mesh.scale.setScalar(w.r); w.mesh.material.opacity = Math.max(0, 0.9 - w.r / 90);
-    if (!w.hit && !isDead && c.y < 2.15 && Math.abs(Math.hypot(c.x - BOSS.pos[0], c.z - BOSS.pos[1]) - w.r) < 1.5) { w.hit = true; applyBotDamageToPlayer('boss_shock', B.bot.id); flashScreen('rgba(180,120,255,0.35)', 260); }
-    if (w.r > 70) { scene.remove(w.mesh); B.waves.splice(i, 1); }
-  }
-}
-// ── the attacks: each is { name, tick(dt) -> true when finished } ──────────────────────────────────────────────────────────────────
-function _bossWorld(obj) { const v = new THREE.Vector3(); obj.getWorldPosition(v); return v; }
-function bossAtkMinigun(B) {
-  const U = B.robot.userData, dur = 2.2 + 0.4 * B.phase; let t = 0, next = 0.7;
-  return { name: 'minigun', tick(dt) {
-    t += dt; B.spin = Math.min(1, t / 0.7);
-    while (t >= next && t < dur) {
-      next += 0.075;
-      const o = _bossWorld(U.mgMuzzle), target = camera.position.clone(); target.y -= 0.4;
-      const dir = target.sub(o).normalize(); dir.x += (Math.random() - 0.5) * 0.07; dir.y += (Math.random() - 0.5) * 0.05; dir.z += (Math.random() - 0.5) * 0.07; dir.normalize();
-      bossShoot('bullet', o, dir.multiplyScalar(78), { life: 2.6 });
-    }
-    if (Math.floor(t * 13) !== Math.floor((t - dt) * 13) && t > 0.7 && t < dur) { try { playWeaponSound('minigun', { remote: true, position: _bossWorld(U.mgMuzzle), volume: 0.8, minGap: 30 }); } catch (e) {} }
-    if (t >= dur) { B.spin = 0; return true; }
-    return false;
-  } };
-}
-function bossAtkMissiles(B) {
-  const U = B.robot.userData, n = B.phase === 3 ? 8 : 6; let t = 0, fired = 0;
-  return { name: 'missiles', tick(dt) {
-    t += dt;
-    while (fired < n && t >= 0.5 + fired * 0.22) {
-      const o = _bossWorld(U.podMuzzles[fired % 6]), T = 1.55, g = 16;
-      const tg = camera.position.clone(); tg.x += (Math.random() - 0.5) * 7; tg.z += (Math.random() - 0.5) * 7; tg.y = 0.3;
-      const v = new THREE.Vector3((tg.x - o.x) / T, (tg.y - o.y + 0.5 * g * T * T) / T, (tg.z - o.z) / T);
-      bossShoot('missile', o, v, { g, life: 4, weapon: 'boss_missile' });
-      try { playSoundEvent('air_burst', { position: o, remote: true, volume: 0.8, minGap: 60 }); } catch (e) {}
-      fired++;
-    }
-    return fired >= n && t > 0.5 + n * 0.22 + 1.9;
-  } };
-}
-// Marks on the floor: circles that fill, then something lands. o: { n, color, radius, fuse, spread, dmg, weapon, bolt }
-function bossAtkMarks(B, o) {
-  let t = 0, made = 0;
-  return { name: o.name, tick(dt) {
-    t += dt;
-    while (made < o.n && t >= 0.3 + made * o.gap) {
-      const a = Math.random() * Math.PI * 2, r = made === 0 ? 0 : 3 + Math.random() * o.spread;
-      const x = camera.position.x + Math.cos(a) * r, z = camera.position.z + Math.sin(a) * r;
-      const mesh = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.RingGeometry(o.radius - 0.5, o.radius + 0.1, 40), new THREE.MeshBasicMaterial({ color: o.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; mesh.add(ring);
-      const fill = new THREE.Mesh(new THREE.CircleGeometry(o.radius - 0.5, 40), new THREE.MeshBasicMaterial({ color: o.color, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false })); fill.rotation.x = -Math.PI / 2; fill.scale.setScalar(0.05); mesh.add(fill);
-      mesh.position.set(x, 0.12, z); scene.add(mesh);
-      B.marks.push({ mesh, fill, x, z, t: 0, fuse: o.fuse, radius: o.radius, dmg: o.dmg, weapon: o.weapon, bolt: !!o.bolt });
-      try { playSoundEvent('air_burst', { position: new THREE.Vector3(BOSS.pos[0], 6, BOSS.pos[1]), remote: true, volume: 0.9, minGap: 0 }); } catch (e) {}
-      made++;
-    }
-    return made >= o.n && t > 0.3 + o.n * o.gap + o.fuse + 0.1;
-  } };
-}
-function bossAtkMortar(B) { return bossAtkMarks(B, { name: 'mortar', n: B.phase === 3 ? 7 : 5, gap: 0.28, color: 0xff3a2a, radius: 3.8, fuse: 1.5, spread: 8, dmg: 70, weapon: 'boss_mortar' }); }
-function bossAtkBolts(B) { return bossAtkMarks(B, { name: 'bolts', n: B.phase === 3 ? 9 : 6, gap: 0.22, color: 0xffee44, radius: 2.7, fuse: 0.9, spread: 9, dmg: 55, weapon: 'boss_mortar', bolt: true }); }
-function bossAtkLaser(B) {
-  const U = B.robot.userData, bot = B.bot, o0 = _bossWorld(U.lens);
-  const dx = camera.position.x - bot.x, dz = camera.position.z - bot.z, R = Math.max(25, Math.min(100, Math.hypot(dx, dz)));
-  const a0 = Math.atan2(dx, dz), side = Math.random() < 0.5 ? -1 : 1, span = 24 / R;               // a 24 m sweep, however far away you are
-  let t = 0, tick = 0; const charge = B.phase === 3 ? 0.8 : 1.1, sweep = B.phase === 3 ? 1.9 : 2.4;
-  const mk = (color, op, w) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(w, w, 1, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; };
-  const beam = mk(0xff4a3a, 0.35, 0.12), core = mk(0xffffff, 0.9, 0.05); core.visible = false;
-  B.beam = { mesh: beam, core };
-  const aim = (ang) => { const gx = bot.x + Math.sin(ang) * R, gz = bot.z + Math.cos(ang) * R, a = new THREE.Vector3(gx, 0.4, gz), mid = a.clone().add(o0).multiplyScalar(0.5), len = o0.distanceTo(a);
-    for (const m of [beam, core]) { m.position.copy(mid); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(o0).normalize()); } return a; };
-  return { name: 'laser', tick(dt) {
-    t += dt;
-    if (t < charge) { aim(a0 - side * span / 2); beam.material.opacity = 0.18 + 0.3 * (t / charge); beam.scale.x = 0.4; }       // a thin line first: where it will start
-    else {
-      const k = Math.min(1, (t - charge) / sweep), ang = a0 + side * (-span / 2 + span * k), end = aim(ang);
-      core.visible = true; beam.material.opacity = 0.55; beam.scale.x = 1; B.yaw = ang;
-      tick += dt;
-      if (tick >= 0.12 && !isDead) {
-        tick = 0;
-        const c = camera.position, ab = end.clone().sub(o0), ap = new THREE.Vector3(c.x, c.y - 0.7, c.z).sub(o0), tt = Math.max(0, Math.min(1, ap.dot(ab) / ab.lengthSq()));
-        if (o0.clone().addScaledVector(ab, tt).distanceTo(new THREE.Vector3(c.x, c.y - 0.7, c.z)) < 1.3) applyBotDamageToPlayer('boss_laser', bot.id);
-      }
-      if (k >= 1) { scene.remove(beam); scene.remove(core); B.beam = null; return true; }
-    }
-    return false;
-  } };
-}
-// ── THE CORE's attacks ──
-function bossAtkRing(B) {                                                                                  // a ring of orbs with one gap, at chest height: step through the gap, or jump it
-  let t = 0, fired = 0; const rings = B.phase === 3 ? 4 : 3;
-  return { name: 'ring', tick(dt) {
-    t += dt;
-    while (fired < rings && t >= 0.6 + fired * 1.0) {
-      const o = _bossWorld(B.robot.userData.muzzle), n = 34, gap = Math.random() * Math.PI * 2, y = camera.position.y - 0.7;
-      for (let i = 0; i < n; i++) {
-        const a = i / n * Math.PI * 2 + fired * 0.07; let d = Math.abs(Math.atan2(Math.sin(a - gap), Math.cos(a - gap))); if (d < 0.22) continue;
-        bossShoot('bullet', new THREE.Vector3(o.x, y, o.z), new THREE.Vector3(Math.sin(a) * 25, 0, Math.cos(a) * 25), { life: 4, color: 0xd88aff, size: 0.34, weapon: 'boss_orb', hr: 0.75 });
-      }
-      try { playSoundEvent('air_burst', { position: o, remote: true, volume: 0.9, minGap: 0 }); } catch (e) {}
-      fired++;
-    }
-    return fired >= rings && t > 0.6 + rings + 2.2;
-  } };
-}
-function bossAtkShock(B) {                                                                                  // expanding rings along the floor: jump each one
-  let t = 0, fired = 0; const n = B.phase === 3 ? 4 : 3;
-  return { name: 'shock', tick(dt) {
-    t += dt;
-    while (fired < n && t >= 0.7 + fired * 1.1) {
-      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.93, 1.0, 72), new THREE.MeshBasicMaterial({ color: 0xcc88ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-      mesh.rotation.x = -Math.PI / 2; mesh.position.set(BOSS.pos[0], 0.15, BOSS.pos[1]); mesh.scale.setScalar(4); scene.add(mesh);
-      B.waves.push({ mesh, r: 4, speed: 21, hit: false });
-      try { playSoundEvent('slam_boom', { position: new THREE.Vector3(BOSS.pos[0], 0, BOSS.pos[1]), remote: true, volume: 1.0, minGap: 0 }); } catch (e) {}
-      fired++;
-    }
-    return fired >= n && t > 0.7 + n * 1.1 + 2.6;
-  } };
-}
-function bossAtkSpokes(B) {                                                                                 // four beams along the floor, turning: step over them, or jump
-  let t = 0, tick = 0; const charge = 1.1, dur = charge + (B.phase === 3 ? 4.2 : 3.6), spd = (B.phase === 3 ? 0.95 : 0.75) * (Math.random() < 0.5 ? -1 : 1), a0 = Math.random() * 6.28;
-  const beams = [];
-  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 62), new THREE.MeshBasicMaterial({ color: 0xff44ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.y = 0.9; scene.add(m); beams.push(m); }
-  B.beam = { mesh: beams[0], extra: beams.slice(1) };
-  return { name: 'spokes', tick(dt) {
-    t += dt; const live = t >= charge, ang = a0 + (live ? (t - charge) * spd : 0);
-    beams.forEach((m, i) => { const a = ang + i * Math.PI / 2; m.position.set(BOSS.pos[0] + Math.sin(a) * 31, 0.9, BOSS.pos[1] + Math.cos(a) * 31); m.rotation.y = a; m.material.opacity = live ? 0.75 : 0.15 + 0.3 * (t / charge); m.scale.x = live ? 1 : 0.3; });
-    tick += dt;
-    if (live && tick >= 0.12 && !isDead && camera.position.y < 2.3) {
-      tick = 0;
-      const dx = camera.position.x - BOSS.pos[0], dz = camera.position.z - BOSS.pos[1];
-      for (let i = 0; i < 4; i++) { const a = ang + i * Math.PI / 2, ux = Math.sin(a), uz = Math.cos(a), along = dx * ux + dz * uz, perp = Math.abs(dx * uz - dz * ux); if (along > 3 && along < 62 && perp < 1.3) { applyBotDamageToPlayer('boss_laser', B.bot.id); break; } }
-    }
-    if (t >= dur) { for (const m of beams) scene.remove(m); B.beam = null; return true; }
-    return false;
-  } };
-}
-// ── THE HYDRA's attacks ──
-function bossHeadOf(B, kind) { return B.robot.userData.heads.find(h => h.kind === kind); }
-function bossAtkAcid(B) {
-  const H = bossHeadOf(B, 'acid'); let t = 0, fired = 0; const n = B.phase === 3 ? 6 : 4;
-  return { name: 'acid', tick(dt) {
-    t += dt; H.open = Math.min(1, t * 3);
-    while (fired < n && t >= 0.5 + fired * 0.35) {
-      const o = _bossWorld(H.mouth), T = 1.7, g = 16, tg = camera.position.clone(); tg.x += (Math.random() - 0.5) * 6; tg.z += (Math.random() - 0.5) * 6; tg.y = 0.3;
-      bossShoot('acid', o, new THREE.Vector3((tg.x - o.x) / T, (tg.y - o.y + 0.5 * g * T * T) / T, (tg.z - o.z) / T), { g, life: 4, color: 0x66ff33, size: 0.4 });
-      fired++;
-    }
-    if (t > 0.5 + n * 0.35 + 1.6) { H.open = 0; return true; }
-    return false;
-  } };
-}
-function bossAtkIce(B) {
-  const H = bossHeadOf(B, 'ice'); let t = 0, fired = 0; const volleys = B.phase === 3 ? 4 : 3;
-  return { name: 'ice', tick(dt) {
-    t += dt; H.open = 1;
-    while (fired < volleys && t >= 0.7 + fired * 0.7) {
-      const o = _bossWorld(H.mouth), aim = camera.position.clone(); aim.y -= 0.4; const base = aim.sub(o).normalize();
-      for (let k = -3; k <= 3; k++) { const d = base.clone(); const yaw = k * 0.075, cs = Math.cos(yaw), sn = Math.sin(yaw); const x = d.x * cs - d.z * sn, z = d.x * sn + d.z * cs; d.x = x; d.z = z; bossShoot('bullet', o, d.multiplyScalar(58), { life: 2.4, color: 0x9ae8ff, size: 0.2, weapon: 'boss_minigun', chill: true }); }
-      try { playSoundEvent('air_burst', { position: o, remote: true, volume: 0.8, minGap: 0 }); } catch (e) {}
-      fired++;
-    }
-    if (t > 0.7 + volleys * 0.7 + 1.5) { H.open = 0; return true; }
-    return false;
-  } };
-}
-// ── the extra weapons: an uzi (short, fast bursts that lead you) and a railgun (a line, a held breath, then one hit) ──────────────────
-function bossAtkSpray(B, muzzleOf, color) {
-  let t = 0, fired = 0, burst = 0; const bursts = B.phase === 3 ? 4 : 3, per = 9, gap = 0.06, pause = 0.55;
-  return { name: 'spray', tick(dt) {
-    t += dt;
-    while (burst < bursts && t >= 0.4 + burst * (per * gap + pause) + fired * gap) {
-      const o = muzzleOf(B), lead = camera.position.clone().addScaledVector(B.pv || new THREE.Vector3(), 0.25); lead.y -= 0.4;      // aimed a little ahead of where you are going
-      const dir = lead.sub(o).normalize(); dir.x += (Math.random() - 0.5) * 0.1; dir.y += (Math.random() - 0.5) * 0.06; dir.z += (Math.random() - 0.5) * 0.1; dir.normalize();
-      bossShoot('bullet', o, dir.multiplyScalar(95), { life: 2.2, color, size: 0.17, weapon: 'boss_uzi' });
-      if (fired % 3 === 0) { try { playWeaponSound('mp40', { remote: true, position: o, volume: 0.7, minGap: 40 }); } catch (e) {} }
-      if (++fired >= per) { fired = 0; burst++; }
-    }
-    return burst >= bursts && t > 0.4 + bursts * (per * gap + pause) + 0.8;
-  } };
-}
-function bossAtkRail(B, originOf, color) {
-  const o0 = originOf(B); let t = 0, fired = false, lock = null; const charge = B.phase === 3 ? 1.0 : 1.3;
-  const mk = (c, op, w) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(w, w, 1, 8), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; };
-  const tele = mk(color, 0.3, 0.07); B.beam = { mesh: tele, track: true };
-  const line = (a, b, m) => { const d = b.clone().sub(a), len = d.length(); m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); };
-  return { name: 'rail', tick(dt) {
-    t += dt;
-    const me = new THREE.Vector3(camera.position.x, camera.position.y - 0.6, camera.position.z);
-    if (t < charge) {
-      if (t < charge - 0.35) lock = me.clone();                                                            // it tracks you, then holds the last place it saw you
-      const end = lock.clone().sub(o0).normalize().multiplyScalar(130).add(o0);
-      line(o0, end, tele); tele.material.opacity = 0.15 + 0.5 * (t / charge);
-    } else if (!fired) {
-      fired = true;
-      const dir = lock.clone().sub(o0).normalize(), end = o0.clone().addScaledVector(dir, 130);
-      const bolt = mk(0xffffff, 0.95, 0.22), glow = mk(color, 0.6, 0.6); line(o0, end, bolt); line(o0, end, glow);
-      setTimeout(() => { scene.remove(bolt); scene.remove(glow); }, 200);
-      const ab = end.clone().sub(o0), ap = me.clone().sub(o0), tt = Math.max(0, Math.min(1, ap.dot(ab) / ab.lengthSq()));
-      const near = o0.clone().addScaledVector(ab, tt);
-      if (!isDead && near.distanceTo(me) < 1.1 && !_bossSegHitsWall(o0.clone().add(me.clone().sub(o0).setLength(7)), me)) { applyBotDamageToPlayer('boss_rail', B.bot.id); flashScreen('rgba(255,255,255,0.4)', 220); }
-      try { playSoundEvent('explosion', { position: o0, remote: true, volume: 1.0, minGap: 0 }); } catch (e) {}
-      scene.remove(tele); B.beam = null;
-    }
-    return fired && t > charge + 0.5;
-  } };
-}
-BOSS_DEFS.warden = { id: 'warden', name: 'THE WARDEN', icon: '🤖', color: '#ff6a2a', hp: 6000, scale: 4.5, hitMul: 1.85, build: () => buildWarden(), win: 'THE WARDEN HAS FALLEN',
-  intro: 'A giant robot, and every weapon it owns · 3 phases',
-  phaseText: { 2: 'The Warden opens the mortar and the laser', 3: 'The Warden is enraged' },
-  pools: { 1: [['minigun', 3], ['missiles', 2], ['spray', 2]], 2: [['minigun', 2], ['missiles', 2], ['spray', 2], ['mortar', 2], ['laser', 1.5], ['rail', 1.5]], 3: [['minigun', 2], ['missiles', 2], ['spray', 2], ['mortar', 2], ['laser', 2], ['rail', 2]] },
-  attacks: { minigun: bossAtkMinigun, missiles: bossAtkMissiles, mortar: bossAtkMortar, laser: bossAtkLaser,
-    spray: B => bossAtkSpray(B, b => _bossWorld(b.robot.userData.podMuzzles[Math.floor(Math.random() * 6)]), 0xffc24a),          // the uzi, out of the missile pod's tubes
-    rail: B => bossAtkRail(B, b => _bossWorld(b.robot.userData.lens), 0xff5a3a) },                                                      // the railgun, out of the chest lens
-  onPhase(B, ph) { B.robot.userData.redGlow.color.setHex(ph === 2 ? 0xffa21a : 0xff00aa); },
-  anim(B, dt, now) {
-    const U = B.robot.userData, bot = B.bot;
-    U.barrels.rotation.z += dt * 30 * B.spin; U.lens.scale.setScalar(1 + 0.15 * Math.sin(now / 120));
-    if (!B.beam || B.beam.track) { const want = Math.atan2(camera.position.x - bot.x, camera.position.z - bot.z); let d = want - B.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); B.yaw += d * Math.min(1, dt * (B.phase === 3 ? 3.2 : 2)); }
-    U.torso.rotation.y = B.yaw;
-  } };
-BOSS_DEFS.core = { id: 'core', name: 'THE CORE', icon: '🔷', color: '#b77aff', hp: 5000, scale: 4, hitMul: 1.45, build: () => buildCore(), win: 'THE CORE HAS GONE DARK',
-  intro: 'A caged star · rings to jump, gaps to find, beams to step over',
-  phaseText: { 2: 'The Core spins up its beams', 3: 'The Core goes critical' },
-  pools: { 1: [['ring', 3], ['shock', 2], ['spray', 2]], 2: [['ring', 2], ['shock', 2], ['spray', 2], ['spokes', 2], ['mortar', 1.5], ['rail', 1.5]], 3: [['ring', 2], ['shock', 2], ['spray', 2], ['spokes', 2], ['mortar', 2], ['rail', 2]] },
-  attacks: { ring: bossAtkRing, shock: bossAtkShock, spokes: bossAtkSpokes, mortar: bossAtkMortar,
-    spray: B => bossAtkSpray(B, b => _bossWorld(b.robot.userData.muzzle), 0xff7ae8),                                                    // an uzi of violet bolts out of the heart
-    rail: B => bossAtkRail(B, b => _bossWorld(b.robot.userData.muzzle), 0xb77aff) },
-  onPhase(B, ph) { B.robot.userData.color.color.setHex(ph === 2 ? 0xff7ac8 : 0xff4a4a); },
-  anim(B, dt, now) {
-    const U = B.robot.userData, k = B.phase;
-    U.rings.forEach((r, i) => { r.rotation.y += dt * (0.8 + i * 0.5) * (1 + 0.4 * k); r.rotation.z += dt * 0.3 * (i + 1); });
-    U.pylons.rotation.y += dt * (0.5 + 0.3 * k); U.shell.rotation.y -= dt * 0.4; U.shell.rotation.x += dt * 0.2;
-    const pulse = 1 + 0.08 * Math.sin(now / (200 - 40 * k)); U.heart.scale.setScalar(pulse); U.halo.scale.setScalar(1 + 0.1 * Math.sin(now / 300));
-  } };
-BOSS_DEFS.hydra = { id: 'hydra', name: 'THE HYDRA', icon: '🐍', color: '#66ff66', hp: 5500, scale: 4.5, hitMul: 1.7, build: () => buildHydra(), win: 'THE HYDRA IS SLAIN',
-  intro: 'Three heads: acid, ice and lightning',
-  phaseText: { 2: 'The Hydra rears up: lightning joins the fight', 3: 'All three heads strike at once' },
-  pools: { 1: [['acid', 3], ['ice', 2], ['spray', 2]], 2: [['acid', 2], ['ice', 2], ['spray', 2], ['bolts', 2.5]], 3: [['acid', 2], ['ice', 2], ['spray', 2.5], ['bolts', 2.5]] },
-  attacks: { acid: bossAtkAcid, ice: bossAtkIce, bolts: bossAtkBolts,
-    spray: B => bossAtkSpray(B, b => _bossWorld(bossHeadOf(b, 'bolt').mouth), 0xfff04a) },                                               // an uzi of sparks out of the lightning head
-  onPhase() {},
-  anim(B, dt, now) {
-    const U = B.robot.userData;
-    for (const H of U.heads) {                                                                              // each head turns to look at you, and breathes
-      const g = H.group, w = _bossWorld(g), want = Math.atan2(camera.position.x - w.x, camera.position.z - w.z);
-      let d = want - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * Math.min(1, dt * 4);
-      g.position.y = H.baseY + 0.05 * Math.sin(now / 400 + H.baseY * 7) + (H.open || 0) * 0.08;
-    }
-  } };
-// 🛡️ DEFLECT (the katana's idea): now and then the boss throws up a shield. While it is up shots bounce off (and some are sent back at you) and
-// almost no damage lands: the server cuts it to 5%. It comes rarely in the second phase and often, and for long, in the third.
-const BOSS_SHIELD = { 1: { gap: [9000, 12000], ms: 2200 }, 2: { gap: [15000, 19000], ms: 1500 }, 3: { gap: [4500, 6500], ms: 3200 } };
-function bossShieldOn(B, now) {
-  const S = BOSS_SHIELD[B.phase] || BOSS_SHIELD[3];
-  const ms = B.def.shieldMs || S.ms;
-  B.shield = true; B.shieldUntil = now + ms;
-  // Reactive katana hits are rejected before emitHit sends damage. Do not
-  // also suppress explosions/burn damage with the old all-purpose shield.
-  if (!B.def.reactiveShield) try { socket.emit('bossShield', { id: B.bot.id, ms: ms + 150 }); } catch (e) {}
-  if (!B.def.reactiveShield && !B.shieldMesh) {
-    B.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(2.0, 24, 18), new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
-    B.shieldMesh.position.y = 1.0; B.mesh.add(B.shieldMesh);
-  }
-  if (B.shieldMesh) B.shieldMesh.visible = true;
-  showAnnouncement('DEFLECT', 'Shots bounce back: wait it out', '#9ad8ff', 1100);
-  try { playSoundEvent('katana_deflect', { volume: 1.0, minGap: 0 }); } catch (e) {}
-}
-function bossShieldOff(B, now) {
-  B.shield = false; if (B.shieldMesh) B.shieldMesh.visible = false;
-  const S = BOSS_SHIELD[B.phase] || BOSS_SHIELD[3];
-  B.nextShield = now + S.gap[0] + Math.random() * (S.gap[1] - S.gap[0]);
-}
-function bossOnHit(pos, weaponId, opts = {}) {                                                        // called for every hit you land on the boss (see emitHit)
-  const B = match && match.boss; if (!B || !B.shield || !pos) return;
-  if (B.def.blockHit) return B.def.blockHit(B, pos, weaponId, opts);
-  const now = performance.now(); if (now - B.lastReflect < 140) return; B.lastReflect = now;
-  const o = pos.clone(), dir = camera.position.clone(); dir.y -= 0.5; dir.sub(o).normalize();
-  bossShoot('bullet', o, dir.multiplyScalar(70), { life: 2, color: 0x9ad8ff, size: 0.2, weapon: 'boss_uzi' });   // a little of it is sent back
-  spawnAbilityAOEFX(o, 1.0, 0x9ad8ff);
-}
-function bossPickAttack(B) {
-  const pool = B.def.pools[B.phase] || B.def.pools[3];
-  let r = Math.random() * pool.reduce((a, x) => a + x[1], 0);
-  for (const [n, w] of pool) { r -= w; if (r < 0) { if (n === B.last && Math.random() < 0.7) return bossPickAttack(B); return n; } }
-  return pool[0][0];
-}
-function bossPhaseUp(B, phase) {
-  B.phase = phase;
-  showAnnouncement(`PHASE ${phase}`, B.def.phaseText[phase] || '', B.def.color, 2600);
-  flashScreen('rgba(255,120,40,0.4)', 500); try { viewKick(0, 0.05, 500); } catch (e) {}
-  try { B.def.onPhase(B, phase); } catch (e) {}
-  const me = players[myId];
-  if (me && !isDead) {
-    if (B.def.healOnPhase !== false) {
-      const to = Math.min(matchMaxHp(), me.hp + 100); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to);
-    }
-    try { if (B.def.refillAmmo) B.def.refillAmmo(); else resetCombatResources(); } catch (e) {}
-  }
-  B.nextAt = Date.now() + 2200; B.atk = null; B.nextShield = Date.now() + 3500;
-}
-function updateBoss(dt) {
-  const B = match.boss; if (!B || match.over || B.done) return;
-  const bot = B.bot, now = Date.now();
-  B.t += dt;
-  { const c = camera.position; if (B.lastPos && dt > 0) { B.pv = c.clone().sub(B.lastPos).multiplyScalar(1 / dt); B.pv.y = 0; } B.lastPos = c.clone(); }     // where you are going, for the uzi
-  _bossUpdateProj(B, dt);
-  for (let i = B.marks.length - 1; i >= 0; i--) {                                                // the circles fill, then it lands
-    const m = B.marks[i]; m.t += dt; const k = Math.min(1, m.t / m.fuse);
-    m.fill.scale.setScalar(Math.max(0.05, k)); m.fill.material.opacity = 0.2 + 0.4 * k; m.mesh.children[0].material.opacity = 0.5 + 0.5 * Math.abs(Math.sin(m.t * 12));
-    if (m.t >= m.fuse) {
-      if (m.bolt) {                                                                               // lightning: a column of light, and a hit if you are in the circle
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(m.radius * 0.45, m.radius * 0.45, 40, 10), new THREE.MeshBasicMaterial({ color: 0xfff6a0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
-        col.position.set(m.x, 20, m.z); scene.add(col); setTimeout(() => scene.remove(col), 180);
-        const c = camera.position; if (!isDead && Math.hypot(c.x - m.x, c.z - m.z) < m.radius) applyBotDamageToPlayer(m.weapon, bot.id, 55);
-        try { playSoundEvent('explosion', { position: new THREE.Vector3(m.x, 1, m.z), remote: true, volume: 0.8, minGap: 30 }); } catch (e) {}
-      } else _bossBoom(new THREE.Vector3(m.x, 0.3, m.z), m.radius, m.dmg, m.weapon);
-      scene.remove(m.mesh); B.marks.splice(i, 1);
-    }
-  }
-  if (bot.dead) return;
-  const frac = bot.hp / bot.maxHp, ph = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
-  if (ph > B.phase) bossPhaseUp(B, ph);
-  B.rate = B.def.nativeWeapons ? 1 : 1 + 2.2 * (1 - frac);
-  if (B.def.updateDefense) B.def.updateDefense(B, now);
-  else if (!B.shield && now >= B.nextShield && !isDead) bossShieldOn(B, now);
-  else if (B.shield) { if (now >= B.shieldUntil) bossShieldOff(B, now); else if (B.shieldMesh) B.shieldMesh.material.opacity = 0.22 + 0.12 * Math.sin(now / 90); }
-  B.def.anim(B, dt, now);
-  if (B.def.updateWeapons) { if (!isDead) B.def.updateWeapons(B,dt); }
-  else if (B.atk) {
-    const calm = B.atk.name === 'laser' || B.atk.name === 'rail' || B.atk.name === 'spokes' || B.atk.name === 'shock';   // (a warning line or a ring does not get faster: it must stay readable)
-    if (B.atk.tick(dt * (calm ? Math.min(1.5, B.rate) : B.rate))) { B.last = B.atk.name; B.atk = null; B.nextAt = now + (B.phase === 1 ? 1700 : B.phase === 2 ? 1200 : 700) / B.rate; }
-  }
-  else if (now >= B.nextAt && !isDead) B.atk = B.def.attacks[bossPickAttack(B)](B);
-  bossBarUi();
-  updateMatchHUD();
-}
-function onBossKill(killerId, targetId) {
-  const B = match && match.boss; if (!B || B.done) return;
-  const { def } = B, won = targetId === B.bot.id;
-  if (!won && targetId !== myId) return;
-  B.done = true;
-  if (!won) {
-    def.cleanup?.(B);
-    showAnnouncement('DEFEAT', `${def.name} stands`, '#ff4444', 2600);
-    inMatch(1800, () => endMatch('enemy', `${def.name} stands · it was down to ${bossLeft(B)}%`));
-    return;
-  }
-  const at = _bossWorld(B.mesh), secs = Math.round((Date.now() - B.started) / 1000);
-  bossPutAway(B);
-  showAnnouncement('VICTORY', def.win, '#4cff4c', 3200);
-  for (let i = 0; i < 9; i++) inMatch(i * 260, () => spawnExplosion(new THREE.Vector3(at.x + (Math.random() - 0.5) * 8, 2 + Math.random() * 9, at.z + (Math.random() - 0.5) * 6)));
-  inMatch(3400, () => endMatch('ally', `${def.win} · ${formatMatchTime(secs)}`));
-}
-
-// ═════════════════════════════════════════════════════════════════════
-// 🧟 LAST STAND. Endless waves of the dead (the same zombies as Zombie Tower: they skip the bot AI, walk the route to whatever is
-// nearest and claw it) against you and three teammates, who are bots with ordinary guns and fight back. You hold the Battlefield's
-// farmhouse. The dead go for whichever of you is closest, so the team is a wall, not a crowd of targets. A teammate who falls stays
-// down until the wave is over, then comes back ("reinforcements"), and you come back 6 s after you fall as long as one of them is
-// still up; the match is lost when you are down and nobody is left to stand. Between waves: a little health, and a full magazine.
-// ═════════════════════════════════════════════════════════════════════
-const LS_PLAYER = [0, 0], LS_ALLIES = [[-6, -3], [6, -3], [0, 5]];
-const LS_FIRST_MS = 5000, LS_BREAK_MS = 7000, LS_CAP = 30, LS_HEAL = 60, LS_RESPAWN_MS = 6000, LS_MAX_MS = 75000;
-MODE_RULES.laststand = {
-  botBack: () => false,      // (the fallen come back when the wave is over)
-  back: () => lsAlliesUp() ? { ms: LS_RESPAWN_MS, place() { camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30); }, shield: 3000 } : { text: 'Your whole team is down' },
-  init: () => initLastStand(),
-  kill: (id, killer) => onLastStandKill(killer, id),
-  tick(dt) { if (match.roundActive) updateLastStand(dt); },
-  clean: () => lsCleanup(),
-  bar() {
-    const L = lastStandState, team = gameBots.filter(b => !b.zombie && b.team === 'ally'), next = Math.max(0, Math.ceil((L.nextWaveAt - Date.now()) / 1000));
-    return [L.wave ? `WAVE ${L.wave}` : modeName(), L.phase === 'fight' ? `${zombiesUp() + L.toSpawn} LEFT` : L.started ? `NEXT WAVE ${next}s` : 'GET READY', `TEAM ${team.filter(b => !b.dead).length + (isDead ? 0 : 1)}/${team.length + 1}`];
-  },
-  score: () => `Waves survived: ${Math.max(0, lastStandState.wave - 1)}  ·  Zombies killed: ${lastStandState.kills}  ·  Best: wave ${lastStandState.best}`,
-};
-const zombiesUp = () => gameBots.reduce((n, b) => n + (b.zombie && !b.dead ? 1 : 0), 0);
-function lsWaveSize(w) { return Math.round(zombieWaveSize(w) * 1.5); }       // four of you: more of them
-function initLastStand() {
-  let best = 0; try { best = parseInt(localStorage.getItem('pvp_laststand_best') || '0', 10) || 0; } catch (e) {}
-  lastStandState = { wave: 0, phase: 'break', started: false, nextWaveAt: 0, toSpawn: 0, nextSpawnAt: 0, waveStartedAt: 0, kills: 0, best };
-  match.zombie = { wave: 0, kills: 0, n: 0, tower: null, storyLock: false };   // (zombieSpawn counts its zombies on this)
-}
-function lsAlliesUp() { return gameBots.some(b => !b.zombie && b.team === 'ally' && !b.dead); }
-function lsCleanup() { for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b); }      // (the state stays: the rankings read the wave from it after the match)
-function lsWipeCheck() {
-  const L = lastStandState;
-  if (!L || !match || match.over || L.wiped || !isDead || lsAlliesUp()) return;
-  L.wiped = true;
-  inMatch(900, () => {
-    showAnnouncement('OVERRUN', `Your team is down · wave ${L.wave}`, '#ff2222', 3000);
-    inMatch(1600, () => endMatch('enemy', `OVERRUN on wave ${L.wave} · ${L.kills} zombies killed`));
-  });
-}
-function onLastStandKill(killerId, targetId) {
-  const L = lastStandState; if (!L || !match) return;
-  const bot = gameBots.find(b => b.id === targetId);
-  if (bot && bot.zombie) {
-    L.kills++; match.zombie.kills = L.kills;
-    if (killerId === myId) match.ffaKills[myId] = (match.ffaKills[myId] || 0) + 1;
-    inMatch(2600, () => zombieRemove(bot));                  // the body lies there a moment
-    updateMatchHUD();
-    return;
-  }
-  lsWipeCheck();
-}
-function zombieClawsBot(z, a) {
-  if (!a || a.dead) return;
-  a.hp = Math.max(0, a.hp - 30);
-  if (a.hp <= 0) {
-    a.dead = true;
-    socket.emit('hitBot', { botId: a.id, weapon: 'zombie_claw', bulletId: `zc_${Date.now()}`, killerId: z.id, headshot: true, instakill: true });
-  }
-}
-function lsRevive() {                                                  // reinforcements: the fallen come back at the farmhouse
-  let i = 0;
-  for (const bot of gameBots) {
-    if (bot.zombie || bot.team !== 'ally') continue;
-    const sp = LS_ALLIES[(i++) % LS_ALLIES.length];
-    const was = bot.dead;
-    bot.hp = Math.min(bot.maxHp || 300, was ? (bot.maxHp || 300) : bot.hp + LS_HEAL * 2);
-    if (!was) { if (players[bot.id]) players[bot.id].hp = bot.hp; continue; }
-    bot.dead = false; bot.prevHp = bot.hp; bot.stuckTimer = 0; bot.state = 'chase'; bot.x = sp[0]; bot.z = sp[1];
-    if (players[bot.id]) { players[bot.id].hp = bot.hp; players[bot.id].dead = false; }
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, weaponId: bot.weaponId });
-  }
-}
-function updateLastStand(dt) {
-  const L = lastStandState; if (!L || !match || match.over) return;
-  const now = Date.now();
-  if (!L.started) {
-    L.started = true; L.nextWaveAt = now + LS_FIRST_MS;
-    showAnnouncement('LAST STAND', 'Hold the farmhouse · your team is with you', '#ff9944', 2800);
-  }
-  lsWipeCheck();
-  const alive = zombiesUp();
-  if (L.phase === 'break') {
-    if (now >= L.nextWaveAt) {
-      L.wave++; L.phase = 'fight'; L.toSpawn = lsWaveSize(L.wave); L.waveStartedAt = now; L.nextSpawnAt = now; match.zombie.wave = L.wave;
-      if (L.wave > L.best) { L.best = L.wave; try { localStorage.setItem('pvp_laststand_best', String(L.best)); } catch (e) {} }
-      showAnnouncement(`WAVE ${L.wave}`, `${L.toSpawn} zombies · ${Math.round(zombieHpFor(L.wave))} HP each`, '#66dd66', 2200);
-      playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'orange' });
-    }
-    updateMatchHUD();
-    return;
-  }
-  if (L.toSpawn > 0 && alive < LS_CAP && now >= L.nextSpawnAt) {
-    zombieSpawn(); L.toSpawn--;
-    L.nextSpawnAt = now + Math.max(300, 900 - L.wave * 35);
-  }
-  const waveOver = L.toSpawn === 0 && alive === 0;
-  if (waveOver || (L.toSpawn === 0 && now - L.waveStartedAt > LS_MAX_MS)) {
-    L.phase = 'break'; L.nextWaveAt = now + (waveOver ? LS_BREAK_MS : 800);
-    if (waveOver) {
-      const me = players[myId];
-      if (me && me.hp > 0 && !isDead) { const to = Math.min(matchMaxHp(), me.hp + LS_HEAL); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to); }
-      lsRevive();
-      if (!isDead) { try { resetCombatResources(); } catch (e) {} }                        // a full magazine, and the pockets filled
-      showAnnouncement(`WAVE ${L.wave} CLEARED`, `+${LS_HEAL} HP · full ammo · teammates back on their feet`, '#aaffaa', 2200);
-    }
-  }
-  updateMatchHUD();
-}
-
-// ── D-Day mode ──────────────────────────────────────────────────────────────
-// The Battlefield is 120 x 160: the defenders now hold the south trench line and the attackers start from the far north
-// edge, so they cross the whole of no man's land (farmhouse, craters, hedgerows) instead of a 60 m strip of it. Fewer
-// troopers, more ground: 12 + 12 + 26 where it used to be 20 + 20 + 50.
-const DDAY_BUNKER_XS = [-22, -7, 7, 22];
-const DDAY_BUNKER_Z  = 44;       // between the two sandbag rows of the south trench line
-const DDAY_SPAWN_Z   = -70;      // the attackers' start (inside the north spawn zone)
-const DDAY_SPREAD    = 96;       // how wide they line up
-const DDAY_WAVES     = [12, 12, 26];
-
-MODE_RULES.dday = {
-  teamMvp: true,
-  botBack: bot => bot.team === 'ally',      // the gunners come back, the troops they stop do not
-  back: () => ({ ms: 3000, place() { camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); }, shield: 3000 }),
-  init: () => initDDay(),
-  start() { showAnnouncement('D-DAY', 'Defend the hill! Enemies incoming!', '#ff9944', 2800); inMatch(3000, () => startDDayPhase('grenades')); },
-  kill: (id, killer) => onDDayKill(id, killer),
-  tick(dt) { if (ddayGrenades.length) updateDDayGrenades(dt); },
-  clean() {
-    for (const g of ddayGrenades) scene.remove(g.mesh);
-    ddayGrenades.length = 0;
-  },
-  bar() {
-    const D = ddayState, left = ddayTroopsUp(), coming = DDAY_WAVES.slice(D.wavesSent).reduce((a, n) => a + n, 0);
-    return [`WAVE ${D.wavesSent}/3`, D.wavesSent ? `${left} ENEMIES` : 'GET READY', coming ? `${coming} MORE COMING` : left ? 'LAST WAVE' : 'CLEAR!'];
-  },
-  score: () => `Waves survived: ${ddayState.wavesSent}/3  ·  Enemies killed: ${ddayState.totalKills}`,
-};
-const ddayTroopsUp = () => gameBots.reduce((n, b) => n + (b.team === 'enemy' && !b.dead ? 1 : 0), 0);
-function initDDay() {
-  ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0 };
-  activateMap('battlefield');
-  for (const bot of gameBots) if (bot.team === 'ally') { bot.state = 'turret'; bot.weaponId = 'mg42'; }
-  updateMatchHUD();
-}
-
-function startDDayPhase(phase) {
-  if (!ddayState || !match || match.over) return;
-  ddayState.phase = phase;
-  if (phase === 'grenades') {
-    spawnDDayGrenadeRain();
-    showAnnouncement('INCOMING FIRE!', 'Grenade barrage — take cover!', '#ff4444', 3000);
-    inMatch(5000, () => startDDayPhase('wave1'));
-  } else if (phase === 'wave1') {
-    ddayState.wavesSent = 1;
-    showAnnouncement('WAVE 1', `${DDAY_WAVES[0]} troops charging the hill!`, '#ff9944', 2800);
-    spawnDDayWave(DDAY_WAVES[0], 1);
-    inMatch(10000, () => startDDayPhase('wave2'));
-  } else if (phase === 'wave2') {
-    ddayState.wavesSent = 2;
-    showAnnouncement('WAVE 2', `${DDAY_WAVES[1]} more troops incoming!`, '#ff7722', 2800);
-    spawnDDayWave(DDAY_WAVES[1], 2);
-    inMatch(30000, () => startDDayPhase('wave3'));
-  } else if (phase === 'wave3') {
-    ddayState.wavesSent = 3;
-    showAnnouncement('FINAL WAVE', `${DDAY_WAVES[2]} troops — HOLD THE LINE!`, '#ff2222', 3000);
-    spawnDDayWave(DDAY_WAVES[2], 3);
-    ddayState.phase = 'final';
-  }
-  updateMatchHUD();
-}
-
-const TROOPER_LOOKS = ['swat', 'shadow', 'recruit', 'cc_sweat', 'cc_ragebaiter', 'cc_sharpshooter'];
-function spawnDDayWave(count, waveNum) {
-  if (!match || match.over) return;
-  const now = Date.now();
-  const botList = [];
-  const spread  = DDAY_SPREAD;
-  for (let i = 0; i < count; i++) {
-    const id = `dday_w${waveNum}_${i}_${now}`;
-    const xPos = ((i / Math.max(count-1, 1)) - 0.5) * spread + (Math.random()-0.5) * 3;
-    const zPos = DDAY_SPAWN_Z - Math.random() * 4;
-    const weaponId = randomPrimaryId();
-    const pData = {
-      id, name: `Trooper ${waveNum}-${i+1}`, isBot: true, team: 'enemy',
-      weaponId, ownerId: myId, skin: TROOPER_LOOKS[(i + waveNum) % TROOPER_LOOKS.length],
-      x: xPos, y: 1, z: zPos, rotY: 0, rotX: 0,
-      hp: 300, dead: false, kills: 0, deaths: 0,
-    };
-    players[id] = pData;
-    spawnRemotePlayer(pData);
-    remoteMeshes[id].position.set(xPos, 0, zPos);
-    const mesh = remoteMeshes[id];
-    if (mesh) {
-      armRemoteMesh(mesh, weaponId);
-    }
-    gameBots.push({
-      id, team: 'enemy', weaponId,
-      x: xPos, z: zPos, rotY: 0, hp: 300,
-      dead: false, state: 'dday_attacker',
-      wanderAngle: Math.random() * Math.PI * 2,
-      wanderTimer: 0, lastShot: Date.now() + Math.random() * 1500,
-      stuckTimer: 0,
-    });
-    // skin was missing here while pData has one, so other clients rendered
-    // Troopers as Recruits — now visibly so, with seeded hair and a kit (#50).
-    botList.push({ id, name: pData.name, team: 'enemy', weaponId, spawnX: xPos, spawnZ: zPos, skin: pData.skin });
-  }
-  socket.emit('spawnBots', botList);
-}
-
-function onDDayKill(targetId) {
-  const D = ddayState; if (!D || D.phase === 'done') return;
-  if (resolveBot(targetId)?.team === 'enemy') { D.totalKills++; updateMatchHUD(); }
-  const held = D.phase === 'final' && !ddayTroopsUp(), lost = !gameBots.some(b => b.team === 'ally' && !b.dead);
-  if (!held && !lost) return;
-  D.phase = 'done';
-  inMatch(1500, () => {
-    if (held) showAnnouncement('VICTORY!', 'The hill is defended! Operation successful!', '#4cff4c', 3000);
-    else showAnnouncement('BUNKERS LOST', 'All gunners eliminated!', '#ff2222', 3000);
-    inMatch(3100, () => endMatch(held ? 'ally' : 'enemy', held ? 'All enemy waves repelled' : 'All defenders eliminated'));
-  });
-}
-
-function spawnDDayGrenadeRain() {
-  const mat = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
-  ddayGrenades.length = 0;
-  for (let i = 0; i < 45; i++) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), mat);
-    const x  = (Math.random()-0.5) * 100;
-    const gz = Math.random() * 130 - 66; // from the attackers' start to the defenders' line
-    mesh.position.set(x, 22 + Math.random() * 12, gz);
-    scene.add(mesh);
-    ddayGrenades.push({
-      mesh,
-      vy: -(16 + Math.random() * 12),
-      delay: Math.random() * 3.0,
-    });
-  }
-}
-
-function updateDDayGrenades(dt) {
-  for (let i = ddayGrenades.length - 1; i >= 0; i--) {
-    const g = ddayGrenades[i], at = g.mesh.position;
-    if (g.delay > 0) { g.delay -= dt; continue; }
-    at.y += g.vy * dt;
-    if (at.y > 0.08) continue;
-    scene.remove(g.mesh); ddayGrenades.splice(i, 1);
-    spawnAbilityAOEFX(at.clone().setY(0.1), 1.6, 0xff6600);
-  }
-}
-
-function restartElimRound(lastWinner) {
-  if (!match || match.over) return;   // the match can end while this waits (an opponent left, #46)
-  if (lastWinner !== null) match.round++;
-  clearRadiation();
-  resetMapStructures(activeMapName);
-  resetPlayerForRound();
-  holdForRoundStart();
-  grantSpawnShield(3000);
-  requestPointerLockSafe();
-  // Respawn all bots back to their team edges with full health and fresh weapons
-  const allyCount   = gameBots.filter(b => b.team === 'ally').length;
-  const enemyCount  = gameBots.filter(b => b.team === 'enemy').length;
-  const allyIdx     = { i: 0 }, enemyIdx = { i: 0 };
-  for (const bot of gameBots) {
-    const isAlly = bot.team === 'ally';
-    const count  = isAlly ? allyCount : enemyCount;
-    const idx    = isAlly ? allyIdx.i++ : enemyIdx.i++;
-    const sp     = botSideSpawn(idx, count, bot.team);
-    bot.dead = false; bot.hp = 300; bot.prevHp = 300; bot.stuckTimer = 0;
-    bot.state = bot.team === 'ally' ? 'chase' : 'chase';
-    bot.weaponId = bot.spawnWeaponId || bot.weaponId;
-    bot.lastShot = Date.now() + Math.random() * 1500;
-    if (players[bot.id]) {
-      players[bot.id].hp = 300;
-      players[bot.id].dead = false;
-      players[bot.id].weaponId = bot.weaponId;
-    }
-    bot.x = sp.x; bot.z = sp.z;
-    bot.wanderAngle = Math.random() * Math.PI * 2;
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, weaponId: bot.weaponId });
-  }
-  inMatch(1200, startMatchRound);
-}
-
 function updateMatchTimer(dt) {
   if (match && !match.over && (countdownActive || performance.now() < match.viewClearUntil)) keepViewClear(dt);
   if (!match || !match.active || match.over) return;
@@ -40024,7 +36547,7 @@ function endMatch(winner, reason, hostMvp) {
   socket.emit('leaveMatch');
   cleanMatch();
   const isWin  = winner === 'ally';
-  try { matchAnalysisOnEnd(winner); } catch (e) { console.warn('[analysis]', e); }
+  noteMatchEnd(winner);
   releasePointer(); // PLAY AGAIN / CHANGE MODE / BACK TO LOBBY need the cursor
   const el     = document.getElementById('match-over-screen');
   clearFeed();                                      // the fight's messages stop here (#29)
@@ -40084,1609 +36607,9 @@ function endMatch(winner, reason, hostMvp) {
   }
 }
 
-// ── Bot AI ─────────────────────────────────────────────────────────────────
-// 👑 King of the Hill: a hundred fighters, so nobody has a side. Each spawn tries thirty open spots anywhere in the
-// valley and takes the one farthest from everybody already standing.
-let _brTaken = [];
-function brSpawnSpot() {
-  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), land = MAP_TERRAIN[activeMapName];
-  const now = Date.now(); _brTaken = _brTaken.filter(t => now - t.at < 8000);
-  const others = _brTaken.concat(gameBots.filter(o => !o.dead));
-  if (!isDead && match?.type === 'br') others.push(camera.position);
-  let best = null, far = -1;
-  for (let tries = 0, found = 0; tries < 400 && found < 30; tries++) {
-    const x = (Math.random() * 2 - 1) * (b.halfX - 12), z = (Math.random() * 2 - 1) * (b.halfZ - 12), y = land ? land(x, z) : 0;
-    if (!floorExistsAt(x, z) || land?.unsafe?.(x, z) || wallColliders.some(c => x > c.min.x - 0.8 && x < c.max.x + 0.8 && z > c.min.z - 0.8 && z < c.max.z + 0.8 && c.max.y > y + 0.6 && c.min.y < y + 2.2)) continue;
-    found++;
-    let near = Infinity;
-    for (const o of others) near = Math.min(near, Math.hypot(x - o.x, z - o.z));
-    if (near > far) { far = near; best = { x, z, y }; }
-  }
-  best = best || { x: 0, z: 0, y: land ? land(0, 0) : 0 };
-  _brTaken.push({ x: best.x, z: best.z, at: now });
-  return best;
-}
-function botSideSpawn(idx, count, team) {
-  if(selectedModeConfig?.type==='lobby')return lobbySpawnPoint(idx);
-  if (selectedModeConfig?.type === 'br') return brSpawnSpot();
-  if (ffaMode()) { const s = ffaPickSpawn(); if (s) return s; }                      // free for all: everybody scatters (see ffaPickSpawn)
-  // Last Stand: the teammates stand in the farmhouse with you
-  if (selectedModeConfig && selectedModeConfig.type === 'laststand' && team === 'ally') {
-    const sp = LS_ALLIES[idx % LS_ALLIES.length];
-    return { x: sp[0], z: sp[1] };
-  }
-  { const S = MAP_SPAWNS[activeMapName]; if (S) {   // a hand-built map names where each side starts
-    const r = absTeam(team) === 'ally' ? S.ally : S.enemy, f = count <= 1 ? Math.random() : idx / (count - 1);
-    return { x: r.x0 + (r.x1 - r.x0) * (0.1 + 0.8 * f) + (Math.random() - 0.5) * 2, z: r.z0 + Math.random() * (r.z1 - r.z0) }; } }
-  if (selectedModeConfig && selectedModeConfig.forcedMap === 'base_raid') {
-    if (absTeam(team) === 'ally') {
-      const xs = [-16, -8, 8, 16, 0, -22, 22];
-      return { x: xs[idx % xs.length] + (Math.random() - 0.5) * 3, z: 50 + Math.random() * 10 };
-    }
-    const guardPosts = [
-      [-32,-34], [-18,-34], [0,-34], [18,-34], [32,-34],
-      [-34,-12], [34,-12], [-33,18], [33,18],
-      [-20,10], [20,10], [-14,28], [14,28],
-      [-8,-20], [8,-20], [0,-8], [0,22], [-36,35], [36,35],
-    ];
-    const p = guardPosts[idx % guardPosts.length];
-    return { x: p[0] + (Math.random() - 0.5) * 4, z: p[1] + (Math.random() - 0.5) * 4 };
-  }
-  // D-Day ally bots: place in bunkers 1, 2, 3 (player is in bunker 0)
-  if (selectedModeConfig && selectedModeConfig.type === 'dday' && team === 'ally') {
-    const bunkerXs = DDAY_BUNKER_XS.slice(1); // bunkers 1, 2, 3
-    return { x: bunkerXs[idx] || 0, z: DDAY_BUNKER_Z }; // near slit, inside bunker
-  }
-  // Allies at z≈+32 (behind player); enemies at z≈-20 (close enough to navigate quickly)
-  const isAlly = absTeam(team) === 'ally';   // sides are absolute: my side spawns where my team does (#48)
-  // Use a wider spread floor so 1v1 / 1v2 don't stack everyone on x=0
-  const spread = Math.min(36, Math.max(14, count * 4));
-  const baseX  = count <= 1
-    ? (Math.random() - 0.5) * spread * 2          // lone bot: fully random across the spread
-    : ((idx / (count - 1)) - 0.5) * 2 * spread;
-  const xJit   = (Math.random() - 0.5) * 6;
-  const zJit   = (Math.random() - 0.5) * 6;
-  return { x: baseX + xJit, z: (isAlly ? 32 : -20) + zJit };
-}
-
-// 🎭 Per-character teammate PLAY STYLES. When you draft a comic-cast character via
-// the Character Chat, their ally bot fights in their signature style. Every
-// character shares the SAME default stat block (hp/speed/aim from
-// DEFAULT_TEAMMATE_PLAYSTYLE) — they are balanced, NOT stronger/weaker. The only
-// difference is PLAY STYLE: preferred weapons (primary/secondary/melee) + behavior
-// (personality ∈ aggressor|camper|sniper|tactician). Add only those fields here;
-// stats are inherited from the default so no character is objectively OP.
-const TEAMMATE_PLAYSTYLES = {
-  // — Main heroes —
-  kingchaos:   { primary:'minigun',     personality:'aggressor', style:'Chaotic spray-and-pray' },
-  luckylarry:  { primary:'auto_revolver',     personality:'tactician', style:'Accidental clutch' },
-  grandmaster: { primary:'srx',               personality:'sniper',    style:'Calculated picks' },
-  mirage:      { primary:'smart_smg', melee:'katana', personality:'aggressor', style:'Fast hit-and-run' },
-  // — Fan favorites —
-  bot47:       { primary:'arc_rifle',         personality:'tactician', style:'Cold precision' },
-  rager:       { primary:'sg8',      personality:'aggressor', style:'Reckless rusher' },
-  duckguy:     { primary:'potato_cannon',     personality:'aggressor', style:'Quacks & chaos' },
-  combatmedic: { primary:'glassmaker', secondary:'pistol', personality:'tactician', style:'Support' },
-  // — Girls squad —
-  sharpshooter:{ primary:'railgun',           personality:'sniper',    style:'One-shot sniper' },
-  ladymayhem:  { primary:'firework_launcher', personality:'aggressor', style:'Explosive comedian' },
-  jinx:        { primary:'pinball_launcher',  personality:'tactician', style:'Unpredictable bounce' },
-  pandora:     { primary:'grenade_launcher',  personality:'aggressor', style:'Press every button' },
-  wildfire:    { primary:'sg8',personality:'aggressor', style:'Burn it down' },
-  anarchy:     { primary:'storm_cannon',      personality:'aggressor', style:'Burn the meta' },
-  // — Specialists —
-  professional:{ primary:'srx',               personality:'sniper',    style:'Executes, never plays' },
-  afkguy:      { primary:'smart_smg',         personality:'camper',    style:'AFK but somehow cracked' },
-  ragebaiter:  { primary:'sawed_off',         personality:'camper',    style:'Says no, holds angle' },
-  noskill:     { primary:'minigun',           personality:'aggressor', style:'More bullets = more skill' },
-  pyromaniac:  { primary:'flamethrower',      personality:'aggressor', style:'MORE FIRE' },
-  engineer:    { primary:'foam_cannon',       personality:'tactician', style:'Fix it or break it' },
-  // — Bots —
-  bot604:      { primary:'arc_rifle',         personality:'sniper',    style:'Probability engine' },
-  juicebox:    { primary:'glassmaker', secondary:'pistol', personality:'tactician', style:'Hydration support' },
-  // — Weird department —
-  ghost:       { primary:'glassmaker', melee:'knife', personality:'tactician', style:'Silent flanker' },
-  nucleardave: { primary:'mortar_rifle',      personality:'aggressor', style:'Watch this' },
-  lorekeeper:  { primary:'freeze_gun',      personality:'camper',    style:'Prophesied control' },
-  tankturtle:  { primary:'rpd',       personality:'camper',    style:'Slow but unstoppable' },
-  casualbob:   { primary:'ak20',              personality:'tactician', style:'Just here for fun' },
-  goat:        { primary:'lever', melee:'katana', personality:'aggressor', style:'Actual GOAT' },
-  mrsuspicious:{ primary:'auto_revolver',     personality:'sniper',    style:'Definitely-not-aimbot' },
-  thesweat:    { primary:'ak20',              personality:'aggressor', style:'Tryhard sweat' },
-  // — Miscellaneous —
-  janitor:     { primary:'foam_cannon', melee:'bat', personality:'tactician', style:'Cleans up messes' },
-  timekeeper:  { primary:'railgun',           personality:'sniper',    style:'Never-miss timing' },
-  wildcard:    { primary:'portal_launcher',   personality:'aggressor', style:'Total chaos' },
-  panicpanda:  { primary:'sg8',      personality:'aggressor', style:'Panic-clutch sprint' },
-  dramaqueen:  { primary:'firework_launcher', personality:'aggressor', style:'Dramatic flair' },
-  shadow:      { primary:'glassmaker', melee:'knife', personality:'tactician', style:'Menacing lurker' },
-  pixelboy:    { primary:'smart_smg',         personality:'aggressor', style:'Retro tryhard' },
-};
-// Shared default stat block — every drafted teammate uses these numbers; only the
-// play-style fields above differ. (aim 0..1; speedMult scales movement; hp = health.)
-const DEFAULT_TEAMMATE_PLAYSTYLE = { personality:'tactician', speedMult:1.0, aim:0.7, hp:300, style:'Balanced' };
-
-// 🎭 Which skin each drafted comic-cast character wears. Marquee AIs get a unique
-// signature skin (cc_*); the rest map to a fitting stock skin. Keeps every teammate
-// visually distinct and recognizable as their character.
-const TEAMMATE_SKINS = {
-  kingchaos:'cc_kingchaos', luckylarry:'cc_lucky', grandmaster:'cc_grandmaster', mirage:'cc_mirage',
-  bot47:'cc_bot', bot604:'cc_bot604', rager:'cc_rager', duckguy:'cc_duck',
-  combatmedic:'cc_medic', juicebox:'cc_juicebox', sharpshooter:'cc_sharpshooter', ladymayhem:'cc_ladymayhem',
-  jinx:'cc_jinx', pandora:'cc_pandora', wildfire:'cc_wildfire', anarchy:'cc_anarchy',
-  professional:'cc_professional', afkguy:'cc_afk', ragebaiter:'cc_ragebaiter', noskill:'cc_noskill',
-  pyromaniac:'cc_pyro', engineer:'cc_engineer', ghost:'cc_ghost', nucleardave:'cc_nucleardave',
-  lorekeeper:'cc_lorekeeper', tankturtle:'cc_turtle', casualbob:'cc_casual', goat:'cc_goat',
-  mrsuspicious:'cc_suspicious', thesweat:'cc_sweat', janitor:'cc_janitor', timekeeper:'cc_timekeeper',
-  wildcard:'cc_wildcard', panicpanda:'cc_panic', dramaqueen:'cc_drama', shadow:'shadow', pixelboy:'cc_pixel',
-};
-const DRAWN_LOOKS = Object.keys(SHEET_CHARACTER_ART).filter(id => PIXEL_SKINS[id]);      // Nova, Ember, Raven and the rest: for whoever has no name of the cast
-
-
-// ── 🧠 Character match-memory ───────────────────────────────────────────────
-// After a real match, each comic-cast bot (one with a `charId`) remembers how the
-// fight went: what they killed YOU with, what YOU killed THEM with, and whether
-// their team won. chat.js reads `localStorage['pvp_char_memory']` so the character
-// can bring it up when you talk to them ("still salty you railgunned me last game").
-const CHAR_MEMORY_KEY = 'pvp_char_memory';
-function loadCharMemory() {
-  try { return JSON.parse(localStorage.getItem(CHAR_MEMORY_KEY) || '{}') || {}; } catch (e) { return {}; }
-}
-function recordCharMemory(charId, patch) {
-  if (!charId) return;
-  try {
-    const m = loadCharMemory();
-    m[charId] = { ...(m[charId] || {}), ...patch, ts: Date.now() };
-    localStorage.setItem(CHAR_MEMORY_KEY, JSON.stringify(m));
-  } catch (e) {}
-}
-// ── ⚔️ Rivalries (#31) ───────────────────────────────────────────────────────
-// Who you traded kills with this match, and who did best in it — the end screen
-// turns both into "刚才交过手 / 本局最强" rows you can challenge in one tap.
-let matchRivals = {};   // charId → { charId, name, youKilled, killedYou }
-let matchScore  = {};   // entityId → kills this match (every mode; ffaKills only counts FFA)
-let matchDeaths = {};   // entityId → deaths this match
-function resetMatchRivals() { matchRivals = {}; matchScore = {}; matchDeaths = {}; KILLCAM.buf.length = 0; }
-function noteRival(bot, field) {
-  if (!bot || !bot.charId) return;
-  const r = matchRivals[bot.charId]
-    || (matchRivals[bot.charId] = { charId: bot.charId, name: players[bot.id]?.name || bot.charId, youKilled: 0, killedYou: 0 });
-  r.name = players[bot.id]?.name || r.name;
-  r[field]++;
-}
-// Best of the match, whichever side they were on.
-function matchTopBot() {
-  let best = null;
-  for (const b of gameBots) {
-    if (!b.charId || !(matchScore[b.id] > 0)) continue;
-    if (!best || matchScore[b.id] > matchScore[best.id]) best = b;
-  }
-  return best;
-}
-
-// Friendly weapon name for the memory blurb (falls back to the id).
-function weaponDisplayName(id) {
-  const w = WEAPONS.find(ww => ww.id === id) || MELEE_ITEMS.find(mm => mm.id === id);
-  return (w && w.name) || _itemName(hitBy(id)) || window.PVP_VEHICLES?.weaponName(id) || 'something';
-}
-
-// The map the match about to start is played on. A random one is drawn once: startOnMap asks first, spawnGameBots plays it.
-// (Mirrors server.js: a pick that the mode does not deal counts as random.)
-let _drawnMap = null;
-function mapOfMatch() {
-  const { type, brMap, forcedMap } = selectedModeConfig;
-  if (type === 'br') return brMap || 'vastlands';
-  if (type === 'lobby') return 'lobby13';
-  if (forcedMap && MAP_GROUPS[forcedMap]) return forcedMap;
-  if (type === 'dday') return 'battlefield';
-  if (type === 'range') return 'range';
-  if (_drawnMap) return _drawnMap;
-  const picked = effectivePickedMap(currentModeId(), selectedMap);
-  return _drawnMap = picked === 'auto' || !MAP_GROUPS[picked] ? randomMapForMode(currentModeId()) : picked;
-}
-// Begins a match that waits for nobody else: its map is built first, behind a screen if that takes a moment.
-function startOnMap(begin) { _drawnMap = null; withMap(mapOfMatch(), begin); }
-
-function spawnGameBots() {
-  if (!selectedModeConfig) return;
-  resetMatchRivals();          // this match's kill exchanges start empty (#31)
-  matchMvpRank = null;
-  clearFeed();                 // and the lobby's messages don't follow you into it (#29)
-  // 🌐 Enter a private match BEFORE spawning bots — server will isolate this player's bots
-  // from other players who aren't in the same match. Lobby 13 is the exception: one room
-  // for everybody in it, so real players can find each other there (#46).
-  const matchId = selectedModeConfig.type === 'lobby' ? 'hub'
-    : (pvpMatch && pvpMatch.mode)
-    ? `pvp-${[myId, ...(pvpMatch.opponents || []).map(o => o.socketId)].sort().join('-')}` // shared ID for PvP-paired players
-    : `match-${myId}-${Date.now()}`;
-  // see opponentLeft — and the server keeps only the first 64 characters of a match id
-  // (enterMatch), which three or more players' ids run past; compare what it will send back
-  if (pvpMatch) pvpMatch.room = matchId.slice(0, 64);
-  socket.emit('enterMatch', { matchId, mode: currentModeId() });   // the mode counts toward FFA Legend
-
-  // ── Clean up bots/meshes/bubbles from any previous mode session ──────────
-  // 🧹 Tell the server too. It creates a player entry per bot on spawnBots and
-  // only ever reclaimed them on leaveMatch/disconnect, so every round left its
-  // bots behind server-side for the rest of the session — bodies the client had
-  // stopped simulating, which is how they end up frozen and undamageable.
-  if (gameBots.length && socket && socket.connected) {
-    socket.emit('despawnBots', gameBots.map(b => b.id));
-  }
-  for (const bot of gameBots) {
-    removeBody(bot.id);
-    if (bot._bubble) { bot._bubble.remove(); bot._bubble = null; }
-    delete players[bot.id];
-  }
-  gameBots.length = 0;
-  zombieClearPickups();
-  rangeTargets = [];
-  const rangeHud = document.getElementById('range-hud');
-  if (rangeHud && selectedModeConfig.type !== 'range') rangeHud.style.display = 'none';
-  // Reset destructibles (heal back all glass/lights/reactors)
-  for (const d of mapDestructibles) {
-    d.hp = d.maxHp;
-    if (d.mesh) d.mesh.visible = true;
-    if (d.colliderRef && !wallColliders.includes(d.colliderRef) && d.mapName === activeMapName) {
-      // collider will be re-added when activateMap runs below
-    }
-  }
-  if (pilotedVehicle) exitVehicle();
-  // ──────────────────────────────────────────────────────────────────────────
-
-  // ── The map (D-Day and the range put up their own, further down) ──
-  const mapId = mapOfMatch(); _drawnMap = null;
-  if (selectedModeConfig.type !== 'dday' && selectedModeConfig.type !== 'range') {
-    activateMap(mapId);
-    const sky = MAP_GROUPS[mapId]?._skyColor;
-    if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
-  }
-
-  let { allies, enemies } = selectedModeConfig;
-  // ── 🏛️ Lobby-driven bot counts: server already computed how many bots to fill ─
-  if (pvpMatch && (pvpMatch.allyBotsToSpawn != null || pvpMatch.enemyBotsToSpawn != null)) {
-    if (!pvpMatch.isHost) {
-      // Guest: don't spawn any bots, host will broadcast them via networking
-      allies = 0; enemies = 0;
-    } else {
-      // Host spawns exactly what the server told us to
-      allies = pvpMatch.allyBotsToSpawn || 0;
-      enemies = pvpMatch.enemyBotsToSpawn || 0;
-      // If the player is on the enemy team, swap allies↔enemies in our local model
-      // (the existing code treats the player as 'ally' team by convention)
-      if (pvpMatch.team === 'enemy') {
-        const tmp = allies; allies = enemies; enemies = tmp;
-      }
-    }
-  }
-  const now = Date.now();
-  const botList = [];
-  _ffaTaken = [];                                                                   // a fresh free-for-all: nobody is placed yet
-
-  // Move the player to their team side before the round begins
-  if (selectedModeConfig && selectedModeConfig.type === 'boss') {
-    camera.position.set(BOSS.player[0], 1.65, BOSS.player[1]); faceToward(BOSS.pos[0], BOSS.pos[1]);   // Boss fight: the far end, facing it
-  } else if (selectedModeConfig && selectedModeConfig.type === 'laststand') {
-    camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30);   // Last Stand: in the farmhouse
-  } else if (selectedModeConfig && selectedModeConfig.type === 'dday') {
-    camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); // D-Day: inside bunker 0, facing enemies
-  } else if (selectedModeConfig && selectedModeConfig.type === 'range') {
-    camera.position.set(0, 1.65, 38); faceToward(0, 0); // Shooting range: down the range at the targets
-  } else if (selectedModeConfig && selectedModeConfig.type === 'lobby') {
-    { const home = window.PVP_NEXUS?.spawn || { x: 0, y: 1.65, z: 18 }; camera.position.set(home.x, home.y, home.z); faceToward(0, -31); }   // arrive at the main entrance
-  } else if (selectedModeConfig && selectedModeConfig.type === 'br') {
-    // BR: somewhere out in the valley, on its own
-    _brTaken = [];
-    const at = brSpawnSpot();
-    camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
-    faceToward(0, 0); // face toward center
-  } else {
-    placePlayerAtTeamSpawn();
-  }
-  socket.emit('resetSelf', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-  if (selectedModeConfig.playerHp && players[myId]) {
-    players[myId].hp = selectedModeConfig.playerHp;
-    players[myId].dead = false;
-    updateHealthHUD(selectedModeConfig.playerHp);
-  }
-
-  // 🎭 Drafted comic-cast rosters: you can pick MULTIPLE teammates AND MULTIPLE
-  // opponents in Character Chat. They fill the first slots of their team (ally
-  // slots for teammates, enemy slots for opponents).
-  const readDraft = (winKey, lsKey, legacyLsKey) => {
-    let arr = window[winKey];
-    if (!Array.isArray(arr)) {
-      try { arr = JSON.parse(localStorage.getItem(lsKey) || '[]'); } catch (e) { arr = []; }
-    }
-    if (!Array.isArray(arr)) arr = [];
-    // backward-compat: promote a single legacy id if no array is stored
-    if (!arr.length && legacyLsKey) {
-      const single = window.PVP_TEAMMATE || (() => { try { return localStorage.getItem(legacyLsKey); } catch (e) { return null; } })();
-      if (single) arr = [single];
-    }
-    return arr.filter(Boolean);
-  };
-  let   draftedAllies  = readDraft('PVP_TEAMMATES', 'pvp_teammates', 'pvp_teammate');
-  const draftedEnemies = readDraft('PVP_OPPONENTS', 'pvp_opponents', null);
-
-  // 🛋️ Lobby 13: the ENTIRE chat cast hangs out as chill ally NPCs (no draft needed).
-  // They become ally-team bots so they never attack you — with no enemies present
-  // they just wander/idle around the lounge while you organize 1v1s in the duel pit.
-  if (selectedModeConfig.type === 'lobby') {
-    draftedAllies = LOBBY_CAST ? Object.keys(window.CHAT_CAST || {}) : [];
-    allies  = draftedAllies.length + LOBBY_VISITOR_NAMES.length;
-    enemies = 0;
-  }
-
-  // ⚔️ Ordinary matches used to field "Enemy 1" and "Ally 2", so nobody in them had a
-  // name worth challenging afterwards. Any slot you did not draft now borrows an
-  // identity from the Lobby 13 cast — name, emoji and skin only. The playstyle block
-  // (aim, personality, signature loadout) stays with drafted characters, so bot
-  // difficulty is exactly what the difficulty setting says it is (#31).
-  const castPool = (selectedModeConfig.type === 'lobby' || !window.CHAT_CAST) ? []
-    : Object.keys(window.CHAT_CAST)
-        .filter(id => !draftedAllies.includes(id) && !draftedEnemies.includes(id))
-        .sort(() => Math.random() - 0.5);
-
-  const looks = []; let lap = 0;                             // the drawn characters nobody wears yet
-  const makeBot = (idx, team) => {
-    const isAlly   = team === 'ally';
-    const count    = isAlly ? allies : enemies;
-    const sp       = botSideSpawn(idx, count, team);
-    const sx = sp.x, sz = sp.z;
-    const id       = `bot_${team}_${now}_${idx}`;
-    // 💬 Drafted-character hook: the first ally slots become your drafted TEAMMATES
-    // and the first enemy slots become your drafted OPPONENTS (name + emoji + skin
-    // + playstyle), set via Character Chat. Each fills one slot, in order.
-    let name = isAlly ? `Ally ${idx+1}` : `Enemy ${idx+1}`;
-    let _teammateChar = null;
-    let _playstyle = null;
-    const _draftList = isAlly ? draftedAllies : draftedEnemies;
-    const drafted = idx < _draftList.length;
-    const lobbyPick=window.PVP_LOBBY_DRAFT?.[team]?.[idx];
-    const tmId = lobbyPick ? (lobbyPick.charId || null) : drafted ? _draftList[idx] : (castPool.pop() || null);
-    const visitorIndex=selectedModeConfig.type==='lobby'?idx-draftedAllies.length:-1;
-    const isLobbyVisitor=visitorIndex>=0;
-    {
-      const tmChar = tmId && window.CHAT_CAST && window.CHAT_CAST[tmId];
-      if (tmChar) {
-        name = tmChar.name; _teammateChar = tmChar;
-        // Every character shares the same DEFAULT stat block (hp/speed/aim); their
-        // entry only overrides PLAY STYLE (personality + signature loadout + label) —
-        // and only when you actually drafted them (#31).
-        if (drafted) _playstyle = { ...DEFAULT_TEAMMATE_PLAYSTYLE, ...(TEAMMATE_PLAYSTYLES[tmId] || {}) };
-      }
-    }
-    if(isLobbyVisitor)name=LOBBY_VISITOR_NAMES[visitorIndex];
-    else if(lobbyPick?.isVisitor)name=lobbyPick.name;
-    // 🆕 Full bot loadout — only public, normal picks. Drafted character
-    // signatures are sanitized too, so archived/admin toys never leak into bots.
-    // 🎭 Drafted teammate uses their signature loadout; everyone else rolls random.
-    const fixedM4Tower = selectedModeConfig.fixedKit === 'm4_tower';
-    const _nmLoad = selectedDifficulty === 'nightmare' && !fixedM4Tower && !_playstyle;       // 😈 a Nightmare bot's own kit: Crossbow, Revolver, Scythe
-    let weaponId = chooseBotPrimaryId(_playstyle?.primary);
-    if (fixedM4Tower) weaponId = 'm4a1_arena';
-    const _nmKit = _nmLoad && window.NM ? NM.kit() : null;                                   // 😈 nightmare-ai.js: the strongest legal guns, a Katana and a Frag (it used to be the Crossbow every time)
-    if (_nmLoad) weaponId = _nmKit ? _nmKit.primary : 'crossbow';
-    const botSecondaryId = fixedM4Tower ? null : _nmLoad ? (_nmKit ? _nmKit.secondary : 'revolver') : chooseBotSecondaryId(_playstyle?.secondary);
-    const botMeleeId     = fixedM4Tower ? null : _nmLoad ? (_nmKit ? _nmKit.melee : 'scythe') : chooseBotMeleeId(_playstyle?.melee);
-    const botUtilityId   = fixedM4Tower ? 'frag' : _nmKit ? _nmKit.utility : chooseBotSupportId(_playstyle?.utility);
-
-    // ── Create locally RIGHT NOW (no network round-trip needed) ──────────
-    // Everybody comes as themselves: a name of the cast in its own clothes, the rest as one of the drawn characters, nobody twice.
-    let botSkin;
-    if (_teammateChar && TEAMMATE_SKINS[tmId]) botSkin = TEAMMATE_SKINS[tmId];
-    else { if (!looks.length) { looks.push(...DRAWN_LOOKS); lap++; } botSkin = looks.splice(Math.random() * looks.length | 0, 1)[0]; if (selectedModeConfig.type !== 'lobby' && !lobbyPick) name = SKINS.find(s => s.id === botSkin).name + (lap > 1 ? ' ' + lap : ''); }
-    const startHp = selectedModeConfig.botHp || (_playstyle && _playstyle.hp) || 300;
-    const pData = { id, name, isBot: true, team, weaponId, ownerId: myId, skin: botSkin,
-                    x: sx, y: 1, z: sz, rotY: 0, rotX: 0,
-                    hp: startHp, maxHp: startHp, dead: false, kills: 0, deaths: 0 };
-    players[id] = pData;
-    spawnRemotePlayer(pData);                    // adds mesh to scene immediately
-    remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
-    if (_teammateChar) {
-      const _tc = _teammateChar;
-      const _ps = _playstyle || DEFAULT_TEAMMATE_PLAYSTYLE;
-      const _sub = isAlly ? (_ps.style || 'Your teammate') : `Enemy · ${_ps.style || ''}`.trim();
-      const _col = isAlly ? (_tc.color || '#88ddaa') : '#ff6677';
-      const _tag = isAlly ? 'JOINED' : 'INCOMING';
-      // Skip the staggered per-bot announcement in The Nexus — 37 of them would spam the screen.
-      if (selectedModeConfig.type !== 'lobby' && selectedModeConfig.type !== 'br') {
-        setTimeout(() => { try { showAnnouncement(`${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
-      }
-    }
-
-    // ── Attach weapon prop to bot mesh ────────────────────────────────────
-    const mesh = remoteMeshes[id];
-    if (mesh) {
-      armRemoteMesh(mesh, weaponId);
-    }
-
-    // Per-bot difficulty rolls
-    const w = WEAPONS.find(ww => ww.id === weaponId) || WEAPONS[0];
-    const diff = selectedDifficulty;
-    const tune = botTuning(diff);
-    let aimSkill   = tune.aimMin + Math.random() * tune.aimRand;
-    const reactionMs = tune.reactMin + Math.random() * tune.reactRand;
-    // Personality: weapon-matched mostly (70% hard / 80% expert), with off-roll variance for unpredictability
-    let personality = rollPersonality(weaponId, aiDifficulty(diff));
-    // 🎭 Drafted teammate overrides: signature aim + personality (clamped, never below rolled)
-    if (_playstyle) {
-      if (_playstyle.aim != null) aimSkill = Math.max(aimSkill, _playstyle.aim);
-      if (_playstyle.personality) personality = _playstyle.personality;
-    }
-    const botDPS = WEAPON_DPS_CACHE[weaponId] || 150;
-    gameBots.push({ id, team, weaponId, spawnWeaponId: weaponId, x: sx, z: sz, rotY: 0, hp: startHp, maxHp: startHp,
-                    // 🎭 Teammate playstyle flavor + which drafted character (if any) this bot is
-                    speedMult: (_playstyle && _playstyle.speedMult) || 1, playstyle: _playstyle, charId: tmId || null, skin: botSkin,
-                    // Every lobby regular can join a pad, including a full 10v10 roster.
-                    _lobbyVisitor: isLobbyVisitor,
-                    _wantsDuel: selectedModeConfig.type === 'lobby',
-                    // 🆕 Full loadout — bot will switch between these based on engagement range
-                    primaryId: weaponId, secondaryId: botSecondaryId,
-                    meleeId: botMeleeId, utilityId: botUtilityId,
-                    activeSlot: 'primary',          // 'primary' | 'secondary' | 'melee'
-                    nextUtilityAt: Date.now() + 6000 + Math.random() * 6000,
-                    utilityUsesLeft: 2,
-                    dead: false, state: 'chase',
-                    wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0,
-                    lastShot: Date.now() + Math.random() * tune.initialShotDelay, stuckTimer: 0,
-                    strafeDir: Math.random() < 0.5 ? 1 : -1,
-                    strafeFlipTimer: 0, tacTimer: 0, prevHp: 300, coverPt: null,
-                    // Difficulty fields
-                    difficulty: aiDifficulty(diff), nightmare: diff === 'nightmare', aimSkill, reactionMs, personality, dps: botDPS, tune,
-                    botAmmo: w.mag || 30, botMag: w.mag || 30, botReserve: (w.reserve === 0 ? 99999 : w.reserve) || 90,
-                    reloadUntil: 0,
-                    firstSeenAt: 0, lastSeenPos: null, lastSeenAt: 0,
-                    nextAbilityAt: Date.now() + 5000 + Math.random() * 8000,
-                    meleeChargeAbandonDist: 18,
-                    // EXPERT fields
-                    hitAndRunUntil: 0,        // timestamp: bot is in hit-and-run reposition
-                    hitAndRunTarget: null,    // {x, z} — destination for hit-and-run
-                    nextRunCheck: 0,          // throttle hit-and-run decisions
-                    currentTargetId: null,
-                    // Lazy-weapon fields
-                    y: selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, yVel: 0,   // vertical position + velocity (for air grenades)
-                    frostSlow: 100,           // 100 = full speed, 0 = frozen → instakill
-                    onLandMine: null });      // tracks which mine was triggering (prevents double-hit)
-
-    // Tell server so hit-detection events work and other players see bots
-    botList.push({ id, name, team: absTeam(team), weaponId, spawnX: sx, spawnZ: sz, hp: startHp, skin: botSkin });   // #48
-  };
-
-  for (let i = 0; i < allies;   i++) makeBot(i, 'ally');
-  for (let i = 0; i < enemies;  i++) makeBot(i, 'enemy');
-
-  // Lobby 13's cast stays on this client (#46): the hub is shared now, and every player
-  // sending their 37 would fill it with N×37 bodies. It's no-damage, so nobody else needs them.
-  if (selectedModeConfig.type !== 'lobby') for (let i = 0; i < botList.length; i += 60) socket.emit('spawnBots', botList.slice(i, i + 60));   // (the server takes 64 at a time)
-
-  // 🛋️ Lobby 13 is NOT a match — skip the entire match system (no initMatch /
-  // startMatchRound, no `match` object, no scoring/rounds/win logic). It's a
-  // standalone social hub; the cast just wanders and you organize your own duels.
-  if (selectedModeConfig.type === 'lobby') {
-    match = null;
-    inLobby = true;
-    const hud = document.getElementById('match-hud'); if (hud) hud.style.display = 'none';
-    updateLobbyServices();
-    for(const b of gameBots)if(b._lobbyVisitor){
-      const body=remoteMeshes[b.id];if(!body)continue;
-      const cv=document.createElement('canvas');cv.width=512;cv.height=96;
-      const ctx=cv.getContext('2d');ctx.textAlign='center';ctx.font='bold 32px Arial';ctx.fillStyle='#f2fffa';ctx.fillText(players[b.id].name,256,37);
-      ctx.font='20px Arial';ctx.fillStyle='#82c9b5';ctx.fillText(I18N.t('NPC VISITOR'),256,72);
-      const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:true}));
-      tag.scale.set(3,.56,1);tag.position.y=2.4;body.add(tag);
-    }
-    setTimeout(() => { try { showAnnouncement('THE NEXUS', 'Elevators on both sides · Training downstairs · Sky Deck upstairs', '#55c8ff', 3200); } catch (e) {} }, 600);
-    grantSpawnShield(0);
-    return;
-  }
-
-  inLobby = false;
-  initMatch();
-  const spawnedMatch=match;
-  holdForRoundStart();
-  setTimeout(() => {if(match===spawnedMatch)startMatchRound();}, 400 + (allies + enemies) * 40);
-}
-
-// ══════════════════════════════════════════════════════════════════════════
-// 🛡️ JUGGERNAUT. Eleven fighters, and each round ONE of them is the juggernaut: a bot, or you. He is twice the size, has
-// 15,000 health and his own ordinary weapons; the other ten are the hunters, 300 health each, no respawns inside a round.
-// The hunters win the round when he falls; he wins it when the last hunter does, or when the clock runs out. First side to
-// four rounds takes the match. Everybody's turn comes round (the juggernaut is dealt from a shuffled bag of all eleven), and
-// his health is a boss bar across the top of everyone's screen.
-// You are always the 'ally' team in the code; the hunters are your team when the juggernaut is a bot, and the enemy when it
-// is you. The match type stays 'arcade' so the lobby, the server and the rest of the arcade plumbing are untouched.
-// ══════════════════════════════════════════════════════════════════════════
-MODE_RULES.jugg = {
-  botBack: () => false,
-  back: () => ({ nextRound: true }),
-  init() { match.jugg = { id: null, round: 0, wins: { hunters: 0, jugg: 0 }, bag: [], phase: 'wait', left: 0 }; },
-  start: () => juggStartRound(),
-  kill: (id, killer) => juggOnKill(id, killer),
-  tick: dt => updateJugg(dt),
-  clean: () => juggCleanup(),
-  bar() {
-    const J = match.jugg, goal = match.cfg.winsNeeded;
-    return [`HUNTERS ${J.wins.hunters}/${goal}`, J.phase === 'fight' ? `ROUND ${J.round} · ${formatMatchTime(matchTimeUnlimited() ? Infinity : J.left)}` : modeName(), `${J.wins.jugg}/${goal} JUGGERNAUT`];
-  },
-  score: () => `Rounds  Hunters ${match.jugg.wins.hunters} – ${match.jugg.wins.jugg} Juggernaut`,
-};
-let _juggUi = null;
-function juggBossUi() {
-  if (_juggUi) return _juggUi;
-  const root = document.createElement('div');
-  root.id = 'jugg-boss';
-  root.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(560px,86vw);z-index:60;pointer-events:none;display:none;font-family:"Courier New",monospace;text-align:center';
-  const name = document.createElement('div');
-  name.style.cssText = 'font:700 13px "Courier New",monospace;letter-spacing:4px;color:#ff6a5a;text-shadow:0 0 10px rgba(255,40,20,.7),0 1px 2px #000;margin-bottom:3px';
-  const track = document.createElement('div');
-  track.style.cssText = 'position:relative;height:16px;background:rgba(10,4,4,.82);border:2px solid #7a1f18;border-radius:3px;box-shadow:0 0 14px rgba(255,40,20,.35),inset 0 0 8px #000;overflow:hidden';
-  const fill = document.createElement('div');
-  fill.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(#ff5a46,#a81a12);transition:width .12s linear';
-  const ghost = document.createElement('div');
-  ghost.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:100%;background:rgba(255,220,200,.55);transition:width .9s ease-out .25s';
-  const num = document.createElement('div');
-  num.style.cssText = 'position:absolute;inset:0;font:700 11px/16px "Courier New",monospace;color:#fff;letter-spacing:1px;text-shadow:0 1px 2px #000';
-  track.appendChild(ghost); track.appendChild(fill); track.appendChild(num);
-  root.appendChild(name); root.appendChild(track);
-  document.body.appendChild(root);
-  return (_juggUi = { root, name, fill, ghost, num });
-}
-function juggHpOf(id) {
-  if (id === myId) return isDead ? 0 : (players[myId] ? players[myId].hp : 0);
-  const b = gameBots.find(x => x.id === id);
-  return b && !b.dead ? Math.max(0, b.hp) : 0;
-}
-function updateJuggBoss() {
-  const J = match && match.jugg;
-  const U = juggBossUi();
-  if (!J || !J.id || match.over) { U.root.style.display = 'none'; return; }
-  const max = match.cfg.juggHp, hp = Math.min(max, juggHpOf(J.id));
-  U.root.style.display = 'block';
-  const nm = J.id === myId ? 'YOU' : ((players[J.id] && players[J.id].name) || 'JUGGERNAUT');
-  const label = `JUGGERNAUT · ${nm}`;
-  if (U.name.textContent !== label) U.name.textContent = label;
-  const pct = (hp / max * 100).toFixed(2) + '%';
-  U.fill.style.width = pct; U.ghost.style.width = pct;
-  U.num.textContent = Math.ceil(hp).toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US');
-  U.num.style.textAlign = 'center';
-}
-function juggDressBot(bot, isJugg) {            // his plate and his size, or an ordinary hunter's body: the mesh is rebuilt each round
-  const p = players[bot.id]; if (!p) return;
-  p.skin = isJugg ? 'jugger' : bot.skin || 'default';
-  const old = remoteMeshes[bot.id];
-  if (old) { scene.remove(old); try { disposeBody(old); } catch (e) {} }
-  spawnRemotePlayer({ ...p, team: bot.team, x: bot.x, z: bot.z });
-  const mesh = remoteMeshes[bot.id];
-  if (!mesh) return;
-  armRemoteMesh(mesh, bot.weaponId);
-  const s = isJugg ? match.cfg.juggScale : 1;
-  mesh.scale.setScalar(s); mesh._bodyScale = s;
-}
-function juggAliveHunters() {
-  const J = match.jugg; let n = (J.id !== myId && !isDead) ? 1 : 0;
-  for (const b of gameBots) if (b.id !== J.id && !b.dead) n++;
-  return n;
-}
-function juggAlive() { const id = match.jugg.id; if (id === myId) return !isDead; const b = gameBots.find(x => x.id === id); return !!b && !b.dead; }
-function juggPick() {
-  const J = match.jugg;
-  if (!J.bag.length) {
-    const ids = [myId, ...gameBots.map(b => b.id)];
-    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    if (ids.length > 1 && ids[ids.length - 1] === J.id) { [ids[0], ids[ids.length - 1]] = [ids[ids.length - 1], ids[0]]; }   // never the same one twice running (the bag is dealt from its end)
-    J.bag = ids;
-  }
-  return J.bag.pop();
-}
-function juggStartRound() {
-  const J = match.jugg, cfg = match.cfg; if (!J || match.over) return;
-  J.round++; J.id = juggPick(); J.phase = 'fight';
-  const human = J.id === myId;
-  clearPlayerStatusEffects();
-  for (const b of gameBots) clearBotStatusEffects(b);
-  const hunterTeam = human ? 'enemy' : 'ally', juggTeam = human ? 'ally' : 'enemy';
-  const hunters = gameBots.filter(b => b.id !== J.id);
-  let hi = 0;
-  const t0 = Date.now();
-  for (const bot of gameBots) {
-    const isJ = bot.id === J.id, hp = isJ ? cfg.juggHp : 300;
-    bot.team = isJ ? juggTeam : hunterTeam;
-    const p = players[bot.id]; if (p) p.team = bot.team;
-    bot.weaponId = bot.spawnWeaponId || bot.weaponId; bot.activeSlot = 'primary';
-    const w = WEAPONS.find(ww => ww.id === bot.weaponId) || WEAPONS[0];
-    bot.dead = false; bot.hp = hp; bot.maxHp = hp; bot.prevHp = hp; bot.stuckTimer = 0; bot.state = 'chase';
-    bot.botAmmo = w.mag || 30; bot.botMag = w.mag || 30; bot.botReserve = (w.reserve === 0 ? 99999 : w.reserve) || 90; bot.reloadUntil = 0;
-    bot.lastShot = t0 + Math.random() * 1500; bot.currentTargetId = null;
-    const sp = botSideSpawn(isJ ? 0 : hi++, isJ ? 1 : hunters.length, bot.team);
-    bot.x = sp.x; bot.z = sp.z; bot.wanderAngle = Math.random() * Math.PI * 2;
-    if (p) { p.hp = hp; p.maxHp = hp; p.dead = false; p.weaponId = bot.weaponId; }
-    juggDressBot(bot, isJ);
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, hp, weaponId: bot.weaponId });
-  }
-  setPlayerBodyScale(human ? cfg.juggScale : 1);
-  resetPlayerForRound();                         // health (15,000 if it is you), place, loadout, the server told
-  socket.emit('setBossHp', { hp: human ? cfg.juggHp : 0 });
-  camera.position.y = PLAYER_EYE_HEIGHT; window._crouchEye = PLAYER_EYE_HEIGHT; playerYVel = 0; slamState = null;
-  match.roundActive = true; match.active = true;
-  J.left = cfg.roundTimeLimit;
-  grantSpawnShield(3000);
-  requestPointerLockSafe();
-  const who = human ? 'YOU' : ((players[J.id] && players[J.id].name) || 'A bot');
-  showAnnouncement(`ROUND ${J.round}`, `First to ${cfg.winsNeeded} round wins`, '#ffffff', 2400);
-  showAnnouncement('JUGGERNAUT', human ? `YOU are the juggernaut · ${cfg.juggHp.toLocaleString('en-US')} HP, twice the size · ten hunters are coming` : `${who} is the juggernaut · bring him down`, '#ff2222', 3200);
-  updateMatchHUD(); updateJuggBoss();
-}
-function juggCheckRound() {
-  const J = match && match.jugg; if (!J || J.phase !== 'fight' || !match.roundActive || match.over) return;
-  if (!juggAlive()) juggEndRound('hunters', 'The juggernaut is down');
-  else if (juggAliveHunters() === 0) juggEndRound('jugg', 'No hunters left');
-}
-function juggEndRound(winner, why) {
-  const J = match.jugg, cfg = match.cfg;
-  if (J.phase !== 'fight') return;
-  J.phase = 'between'; match.roundActive = false; J.wins[winner]++;
-  const humanIsJ = J.id === myId, humanWon = (winner === 'jugg') === humanIsJ;
-  const score = `HUNTERS ${J.wins.hunters} – ${J.wins.jugg} JUGGERNAUT`;
-  updateMatchHUD();
-  if (J.wins[winner] >= cfg.winsNeeded) {
-    showAnnouncement(humanWon ? 'VICTORY' : 'DEFEAT', `${why} · ${score}`, humanWon ? '#4cff4c' : '#ff5555', 3000);
-    const m = match;
-    setTimeout(() => { if (match === m && !m.over) endMatch(humanWon ? 'ally' : 'enemy', `${winner === 'hunters' ? 'THE HUNTERS' : 'THE JUGGERNAUT'} TAKE IT ${J.wins.hunters} – ${J.wins.jugg}`); }, 3100);
-    return;
-  }
-  showAnnouncement(humanWon ? 'ROUND WIN!' : 'ROUND LOST', `${why} · ${score}`, humanWon ? '#4cff4c' : '#ff5555', 2500);
-  const m = match, ep = matchEpoch;
-  setTimeout(() => { if (match === m && matchEpoch === ep && !m.over) juggNextRound(); }, 4200);
-}
-function juggNextRound() {
-  resetMapStructures(activeMapName);
-  socket.emit('mapStructureSync', { mapName: activeMapName, round: match.jugg.round + 1 });
-  runCountdown(3, () => { if (match && match.jugg && !match.over) juggStartRound(); });
-}
-function juggOnKill(targetId, killerId) {
-  if (killerId && killerId !== targetId) match.ffaKills[killerId] = (match.ffaKills[killerId] || 0) + 1;
-  updateMatchHUD(); juggCheckRound();
-}
-function updateJugg(dt) {
-  const J = match.jugg; if (!J) return;
-  updateJuggBoss();
-  if (J.phase !== 'fight' || !match.roundActive) return;
-  if (!matchTimeUnlimited()) { J.left -= dt; if (J.left <= 0) { J.left = 0; juggEndRound('jugg', 'Time ran out'); return; } }
-  juggCheckRound();
-  const sec = Math.ceil(J.left);
-  if (sec !== J._hudSec) { J._hudSec = sec; updateMatchHUD(); }
-}
-function juggCleanup() {
-  setPlayerBodyScale(1);
-  if (_juggUi) _juggUi.root.style.display = 'none';
-  try { socket.emit('setBossHp', { hp: 0 }); } catch (e) {}
-}
-
-// ══════════════════════════════════════════════════════════════════════════
-// 🧟 ZOMBIE TOWER (it began as Zombie Survival's endless waves, and the wave director below is still that: it runs on any open map; the tower's
-// own mission, with a floor of the dead at a time, a horde and a radio, is THE MISSION further down). Solo, and you begin with your fists and nothing else. Every zombie has a
-// small chance to drop ammo or a new weapon, so the kit is whatever the dead give you: slot 1 stays your fists, slot 2 is
-// the latest thing you picked up (walk over it; what you were holding disappears). The kit is the same two-slot kit as Dice Duel and Weapon Roulette, held in match.roulette so every rule
-// of it (keys 1 and 2, the HUD, getting your own loadout back at the end) is already there.
-// A zombie is a bot that skips the whole bot AI: no aim, no cover, no plan. It walks the nav route to you at its wave's
-// speed, winds up a claw swing when it is close and hits if you have not stepped away. A wave is bigger, tougher and
-// quicker than the last; there is no last one.
-// ══════════════════════════════════════════════════════════════════════════
-const ZOMBIE_CAP = 26;                  // alive at once, however big the wave
-const ZOMBIE_BREAK_MS = 4500, ZOMBIE_WAVE_MAX_MS = 55000;   // the breather, and the longest a wave can hang on before the next one comes anyway
-const ZOMBIE_DROP_WEAPON = 0.035, ZOMBIE_DROP_AMMO = 0.06, ZOMBIE_DROP_PITY = 0.0015, ZOMBIE_DROP_MAX = 0.12;   // per zombie; the weapon chance grows with every zombie that gave nothing
-const ZOMBIE_PICKUP_LIFE_MS = 30000, ZOMBIE_PICKUP_RADIUS = 1.7;
-const ZOMBIE_HEAL = 25;                 // a breath between waves
-function zombieWaveSize(w) { return 5 + Math.floor(w * 2.2); }
-function zombieHpFor(w) { return Math.min(420, 55 + w * 13); }
-function zombieSpeedFor(w) { return Math.min(6.0, 2.9 + w * 0.2) * (0.9 + Math.random() * 0.2); }
-const zombiePickups = [];
-const towerFloorName = fl => fl === 0 ? 'LOBBY' : fl === TOWER_FLOORS - 1 ? 'ROOF' : `FLOOR ${fl}/${TOWER_FLOORS - 2}`;
-MODE_RULES.zombie = {
-  botBack: () => false,
-  back: () => ({ text: 'The zombies got you' }),
-  dealt: true,
-  init() {      // dark, and with nothing but your fists, from the first moment on
-    zombieDarken(true);
-    match.roulette = { kit: rngNewKit(), id: null };      // (the two-slot kit of the dice)
-    rngRollIn('m:fists', match.roulette.kit, null, 0);
-  },
-  start: () => zombieStart(),
-  kill: (id, killer) => zombieOnKill(id, killer),
-  tick(dt) { if (match.roundActive) updateZombieMode(dt); },
-  clean: () => zombieCleanup(),
-  bar() {
-    const Z = match.zombie, T = Z?.tower, kills = `KILLS ${Z?.kills || 0}`;
-    if (!Z || Z.phase === 'story') return ['', modeName(), ''];
-    if (!T) return [Z.wave ? `WAVE ${Z.wave}` : 'GET READY', `${zombiesUp() + (Z.toSpawn || 0)} LEFT`, kills];
-    const here = zombiesUp() + (T.packs[T.floor]?.toSpawn || 0);
-    return [towerFloorName(T.floor), Z.phase === 'outro' ? 'CALLING FOR HELP' : Z.phase === 'horde' ? (T.radioDropped ? 'TAKE THE RADIO' : `${T.hordeLeft + zombiesUp()} LEFT`) : here ? `${here} LEFT` : 'CLIMB THE LADDER', kills];
-  },
-  score() {
-    const Z = match.zombie, T = Z?.tower;
-    return !Z ? '' : T ? `Highest floor: ${T.topFloor === 0 ? 'the lobby' : T.topFloor === TOWER_FLOORS - 1 ? 'the roof' : T.topFloor}  ·  Zombies killed: ${Z.kills}`
-      : `Waves survived: ${Math.max(0, Z.wave - 1)}  ·  Zombies killed: ${Z.kills}  ·  Best: wave ${Z.best}`;
-  },
-};
-// The whole map goes dark: a night with a thin moon, and a small headlamp of your own for what is right in front of you.
-let _zombieLights = null, _zombieLamp = null, _zombiePool = null;
-// A tunnel kilometres long cannot have a real light for every lamp, so four are moved along with you: each frame they hang on
-// the four lamps nearest to where you are (two ahead, two behind), and everything else is the dark.
-function zombieUpdateLamps() {
-  if (_zombiePool && activeMapName === ZOMBIE_TOWER_MAP) {         // a tower: the lamps nearest to you, a floor up or down counting three times as far (a light does not need to leak through a slab)
-    const p = camera.position, near = MAP_TOWER.lamps.map(l => [Math.hypot(l[0] - p.x, (l[1] - p.y) * 3, l[2] - p.z), l]).sort((a, b) => a[0] - b[0]).slice(0, _zombiePool.length);
-    for (let i = 0; i < _zombiePool.length; i++) { const l = _zombiePool[i], n = near[i]; if (n) { l.position.set(n[1][0], n[1][1], n[1][2]); l.intensity = 34; } else l.intensity = 0; }
-    return;
-  }
-  const zs = MAP_ZOMBIE_LAMPS[activeMapName];
-  if (!_zombiePool || !zs) return;
-  const z = camera.position.z, near = zs.map(v => [Math.abs(v - z), v]).sort((a, b) => a[0] - b[0]).slice(0, _zombiePool.length);
-  for (let i = 0; i < _zombiePool.length; i++) { const l = _zombiePool[i], n = near[i]; if (n) { l.position.set(0, 13.5, n[1]); l.intensity = 42; } else l.intensity = 0; }
-}
-function zombieDarken(on) {
-  if (on) {
-    if (!_zombieLights) _zombieLights = { bg: scene.background && scene.background.getHex ? scene.background.getHex() : null,
-      fog: scene.fog && scene.fog.isFog ? { c: scene.fog.color.getHex(), n: scene.fog.near, f: scene.fog.far } : null, ambCol: mapAmbient.color.getHex(), fog0: typeof ATMO !== 'undefined' && ATMO.fog0 ? ATMO.fog0.slice() : null };
-    mapAmbient.intensity = 0.07; mapAmbient.color.setHex(0x8fa0d8);
-    mapSkyFill.intensity = 0.03;
-    sun.intensity = 0.11; sun.color.setHex(0x8095d0);
-    if (scene.background && scene.background.setHex) scene.background.setHex(0x020309);
-    if (scene.fog && scene.fog.isFog) { scene.fog.color.setHex(0x020309); scene.fog.near = 6; scene.fog.far = 48; if (typeof ATMO !== 'undefined') ATMO.fog0 = [6, 48]; }
-    if (typeof ATMO !== 'undefined' && ATMO.dome) ATMO.dome.visible = false;
-    if (!_zombieLamp) { _zombieLamp = new THREE.PointLight(0xdfe8ff, 0, 17, 1.5); _zombieLamp.position.set(0.05, 0.1, -0.6); camera.add(_zombieLamp); }
-    _zombieLamp.intensity = 1.25;
-    if (!_zombiePool) { _zombiePool = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffc27a, 0, 58, 1.3); scene.add(l); return l; }); }
-    zombieUpdateLamps();
-  } else if (_zombieLights) {
-    try { applyMapLighting(activeMapName); } catch (e) {}
-    mapAmbient.color.setHex(_zombieLights.ambCol);
-    if (_zombieLights.bg != null && scene.background && scene.background.setHex) scene.background.setHex(_zombieLights.bg);
-    if (_zombieLights.fog && scene.fog) { scene.fog.color.setHex(_zombieLights.fog.c); scene.fog.near = _zombieLights.fog.n; scene.fog.far = _zombieLights.fog.f; }
-    if (_zombieLights.fog0 && typeof ATMO !== 'undefined') ATMO.fog0 = _zombieLights.fog0;
-    if (_zombieLamp) _zombieLamp.intensity = 0;
-    if (_zombiePool) for (const l of _zombiePool) l.intensity = 0;
-    _zombieLights = null;
-  }
-}
-// What the dead may drop, by type. Not the whole armoury: no gimmick guns, no energy toys, nothing from the archive. Sidearms,
-// shotguns, SMGs, rifles, a few heavies and explosives, some melee and a handful of throwables, in four steps of rarity.
-const ZOMBIE_DROP_POOL = {
-  C: ['pistol', 'machine_pistol', 'tempest', 'snub_revolver', 'twin_burst', 'sawed_off', 'mp40', 'm:bat', 'm:knife', 'm:sabre', 'u:frag', 'u:medkit', 'u:molotov'],
-  B: ['revolver', 'mauser', 'duelist_pistol', 'auto_revolver', 'sg8', 'vector', 'bulldog', 'burst', 'ak20', 'lever', 'm:katana', 'm:combat_axe', 'u:stim', 'u:land_mine'],
-  A: ['hand_cannon', 'akimbo', 'p90', 'raptor', 'srx', 'rpd', 'grenade_launcher', 'm:chainsaw', 'm:sledge', 'u:mini_turret', 'u:smoke'],
-  S: ['minigun', 'chain_gun', 'rpg', 'railgun', 'm:chain_hammer', 'u:satchel'],
-};
-const ZOMBIE_DROP_TIER_WEIGHT = { C: 52, B: 31, A: 13, S: 4 };
-function zombieDropRoll(avoidId, gunsOnly) {
-  let r = Math.random() * 100, tier = 'C';
-  for (const t of ['C', 'B', 'A', 'S']) { r -= ZOMBIE_DROP_TIER_WEIGHT[t]; if (r < 0) { tier = t; break; } }
-  let ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id) && id !== avoidId && (!gunsOnly || diceInfo(id).kind === 'gun'));
-  if (!ids.length) ids = ZOMBIE_DROP_POOL[tier].filter(id => diceInfo(id));
-  return { tier, weaponId: ids[Math.floor(Math.random() * ids.length)] };
-}
-function zombieStart() {
-  const bestKey = activeMapName === ZOMBIE_TOWER_MAP ? 'pvp_zombie_tower_best' : 'pvp_zombie_best';
-  const best = parseInt((() => { try { return localStorage.getItem(bestKey) || '0'; } catch (e) { return '0'; } })(), 10) || 0;
-  const tower = activeMapName === ZOMBIE_TOWER_MAP ? { floor: 0, cand: 0, candT: 0, packs: {}, hordeStarted: false, hordeLeft: 0, hordeNext: 0, radioDropped: false, topFloor: 0 } : null;
-  match.zombie = { wave: 0, kills: 0, toSpawn: 0, nextWaveAt: Infinity, waveStartedAt: 0, nextSpawnAt: 0, phase: 'story',
-                   sinceDrop: 0, best, bestKey, n: 0, holder: match.roulette, story: null, storyLock: false, tower, outro: null };
-  for (const b of gameBots) b.team = 'enemy';
-  zombieStoryStart();                                         // the story first; the waves begin when it is over
-}
-// A place on the floor you are on, a long way from you but a short walk by the route the dead take (so never behind a wall they cannot get round).
-function towerSpawnPoint(minFar = 16) {
-  const T = match.zombie.tower, fl = T.floor, g = towerGrid(fl), fy = towerFloorTop(fl);
-  if (!g) return { x: 0, z: 0 };
-  const at = (x, z) => Math.floor((z - g.z0) / g.cell) * g.W + Math.floor((x - g.x0) / g.cell);
-  _botNavFill(g, at(camera.position.x, camera.position.z));
-  let best = null, bestScore = -1;
-  for (let i = 0; i < 80; i++) {
-    const x = g.x0 + (Math.random() * g.W | 0) + 0.5, z = g.z0 + (Math.random() * g.H | 0) + 0.5, k = at(x, z);
-    if (g.blocked[k] || g.dist[k] < 0) continue;
-    const d = Math.hypot(x - camera.position.x, z - camera.position.z);
-    if (d < minFar) continue;
-    const score = 1 / (1 + Math.abs(d - 26)) + Math.random() * 0.15;                 // somewhere around 26 m is about right
-    if (score > bestScore) { bestScore = score; best = { x, z }; }
-  }
-  if (!best) { for (let k = 0; k < g.W * g.H; k++) if (!g.blocked[k] && g.dist[k] > 12) { best = { x: g.x0 + (k % g.W) + 0.5, z: g.z0 + Math.floor(k / g.W) + 0.5 }; break; } }
-  return { ...(best || { x: 0, z: 0 }), y: fy };
-}
-function zombieSpawnPoint() {
-  if (match && match.zombie && match.zombie.tower) return towerSpawnPoint();
-  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();
-  const hx = Math.max(6, b.halfX - 4), hz = Math.max(6, b.halfZ - 4);
-  const long = Math.max(b.halfX, b.halfZ) > 300;         // a tunnel kilometres long: they come out of the dark ahead of you and behind you, never from the far end
-  const minFar = long ? 34 : Math.min(26, Math.min(hx, hz) * 0.5);
-  for (let i = 0; i < 60; i++) {
-    let x, zz;
-    if (long) { x = (Math.random() * 2 - 1) * hx; zz = camera.position.z + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 56); zz = Math.max(-hz, Math.min(hz, zz)); }
-    else { x = (Math.random() * 2 - 1) * hx; zz = (Math.random() * 2 - 1) * hz; }
-    if (Math.hypot(x - camera.position.x, zz - camera.position.z) < minFar) continue;
-    if (!floorExistsAt(x, zz)) continue;
-    const [rx, rz] = resolvePosCollisions(x, zz, 0);
-    if (Math.hypot(rx - x, rz - zz) > 0.05) continue;       // inside a wall
-    if (botGroundYAt(x, zz, 0, 1.05, 2.2) > 0.6) continue;  // on top of something
-    return { x, z: zz };
-  }
-  const sp = botSideSpawn(0, 1, 'enemy');
-  return { x: sp.x, z: sp.z };
-}
-// o: { floor, floorY, hp, speed, at } for a tower (the dead stand on one floor and cannot leave it); nothing for the open ground
-function zombieSpawn(o = {}) {
-  const Z = match.zombie, sp = o.at || zombieSpawnPoint(), id = `zombie_${Date.now()}_${Z.n++}`, fy = o.floorY != null ? o.floorY : (sp.y || 0);
-  const hp = o.hp || zombieHpFor(Z.wave);
-  const pData = { id, name: 'Zombie', isBot: true, team: 'enemy', weaponId: null, ownerId: myId, skin: ZOMBIE_SKIN_IDS[Math.floor(Math.random() * ZOMBIE_SKIN_IDS.length)],
-                  x: sp.x, y: fy + 1, z: sp.z, rotY: 0, rotX: 0, hp, maxHp: hp, dead: false, kills: 0, deaths: 0 };
-  players[id] = pData;
-  spawnRemotePlayer(pData);
-  if (remoteMeshes[id]) remoteMeshes[id].position.set(sp.x, fy, sp.z);
-  const bot = { id, team: 'enemy', weaponId: null, x: sp.x, z: sp.z, rotY: 0, hp, maxHp: hp, prevHp: hp, dead: false, state: 'chase', floor: o.floor || 0, floorY: fy,
-                zombie: true, zSpeed: o.speed || zombieSpeedFor(Z.wave), lastAtk: 0, y: fy, yVel: 0, frostSlow: 100, kbVX: 0, kbVZ: 0,
-                wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0, lastShot: 0, stuckTimer: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0, coverPt: null,
-                difficulty: aiDifficulty(selectedDifficulty), nightmare: selectedDifficulty === 'nightmare', tune: botTuning(selectedDifficulty), activeSlot: 'melee' };
-  gameBots.push(bot);
-  socket.emit('spawnBots', [{ id, name: 'Zombie', team: absTeam('enemy'), weaponId: null, spawnX: sp.x, spawnZ: sp.z, hp, skin: 'default' }]);   // (the server has no use for the skin)
-  return bot;
-}
-// ══════════════════════════════════════════════════════════════════════════
-// 📻 THE STORY. Zombie Survival does not start with zombies. You start with a squad, walking into the place you were sent to
-// raid; a few seconds in the floor caves in, the screen goes black, and when the radio crackles on you are the one talking:
-// the squad is lying dead around you, something is wrong with this place, and you are the only one left. Then the lights
-// come back and the first wave comes. 
-// ══════════════════════════════════════════════════════════════════════════
-const ZOMBIE_SQUAD = [
-  { name: 'Reyes', weapon: 'ak20', skin: 'cc_sharpshooter' }, { name: 'Okafor', weapon: 'mp40', skin: 'cc_engineer' }, { name: 'Brandt', weapon: 'sg8', skin: 'recruit' }, { name: 'Kim', weapon: 'p90', skin: 'cc_medic' },
-];
-// Under 25 seconds from the first word to your feet, and a click (or Enter, Space, a tap) ends it at any moment.
-const ZOMBIE_APPROACH_LINES = [      // [ms into the walk-in, who, what]
-  [500,  'Reyes',  'This is the place. Stay close, everybody.'],
-  [3200, 'Brandt', 'Nobody here. It is too quiet.'],
-  [5900, 'Kim',    'Wait. Is the floor shaking?'],
-];
-const ZOMBIE_RADIO_LINES = [         // [how long it stays up in ms, what you say]
-  [2700, 'Hello? ...Nobody answers.'],
-  [2900, 'The floor broke, and my team is down.'],
-  [2800, 'Something is moving in the dark.'],
-  [3000, 'The radio only works on the roof. I have to climb.'],
-];
-const ZOMBIE_STORY_WALK_MS = 8500, ZOMBIE_STORY_RUMBLE_MS = 2600, ZOMBIE_STORY_FALL_MS = 1300, ZOMBIE_STORY_WAKE_MS = 1800;
-let _storyUi = null, _storyNoiseBuf = null;
-function storyAudio(o) {                       // a burst of filtered noise: static, a rumble, a crack, a thud
-  const ctx = getAudioCtx(); if (!ctx) return;
-  try {
-    if (!_storyNoiseBuf || _storyNoiseBuf.sampleRate !== ctx.sampleRate) {
-      const len = ctx.sampleRate * 2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      _storyNoiseBuf = b;
-    }
-    const src = ctx.createBufferSource(); src.buffer = _storyNoiseBuf; src.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.value = o.freq || 1800; f.Q.value = o.q || 0.8;
-    const g = ctx.createGain(), t0 = ctx.currentTime, t1 = t0 + o.ms / 1000, at = o.attack || 0.02, peak = o.gain || 0.2;
-    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + at);
-    if (o.crackle) for (let t = t0 + at + 0.03; t < t1; t += 0.03 + Math.random() * 0.07) g.gain.setValueAtTime(peak * (Math.random() < o.crackle ? 0.15 + Math.random() * 1.5 : 0.3), t);
-    g.gain.linearRampToValueAtTime(0.0001, t1 + (o.release || 0.1));
-    src.connect(f); f.connect(g); g.connect(ctx.destination);
-    src.start(t0, Math.random()); src.stop(t1 + (o.release || 0.1) + 0.05);
-  } catch (e) {}
-}
-function storyUi() {
-  if (_storyUi) return _storyUi;
-  const el = (tag, cls, into, size) => { const e = document.createElement(tag); e.className = cls; if (size) [e.width, e.height] = size; into.appendChild(e); return e; };
-  const root = el('div', '', document.body);
-  root.id = 'story-overlay'; root.hidden = true; root.setAttribute('data-no-i18n', '');
-  const dark = el('div', 'dark', root), noise = el('canvas', 'snow', root, [96, 54]);
-  // The radio: a panel across the top with the face of whoever is talking, and the words beside it.
-  const comm = el('div', 'radio', root), frame = el('div', 'face', comm), words = el('div', '', comm);
-  _storyUi = { root, dark, noise, comm, face: el('canvas', '', frame, [64, 64]), faceNoise: el('canvas', 'snow', frame, [24, 24]), who: el('b', '', words), text: el('p', '', words), skip: el('small', '', root) };
-  // A click skips it wherever it lands. On a phone it has to be a tap: a thumb on the stick is walking.
-  let down = 0;
-  addEventListener('mousedown', () => zombieStorySkip(), true);
-  addEventListener('touchstart', () => { down = performance.now(); }, { capture: true, passive: true });
-  addEventListener('touchend', () => { if (performance.now() - down < 220) zombieStorySkip(); }, { capture: true, passive: true });
-  return _storyUi;
-}
-function storyScreen(on) {      // up and empty, or away
-  const U = storyUi();
-  U.root.hidden = !on;
-  U.dark.style.transition = '';
-  for (const el of [U.dark, U.noise, U.comm]) el.style.opacity = '0';
-  U.text.textContent = ''; U.shownWho = null;
-  return U;
-}
-// A line comes over the radio. The face is the front of the speaker's head (16 x 16 texels); yours is your own skin's.
-function storySay(who, text) {
-  const U = storyUi();
-  if (U.shownWho !== who) {
-    U.shownWho = who;
-    U.who.textContent = I18N.t(who);
-    const c = U.face.getContext('2d'), art = PIXEL_SKINS[who === 'You' ? resolveSkinId(mySkin) : ZOMBIE_SQUAD.find(s => s.name === who)?.skin] || PIXEL_SKINS.default;
-    if (c) {
-      c.fillStyle = '#16301b'; c.fillRect(0, 0, 64, 64);
-      PVP_PEOPLE.painted(art, () => { if (U.shownWho === who) art.head.front((col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(x * 4, y * 4, w * 4, h * 4); }); });
-    }
-  }
-  U.text.textContent = I18N.t(text);
-  U.comm.style.opacity = '1';
-}
-function storyNoiseFrame(U, strength, faceStrength) {
-  for (const [cv, w, h, st] of [[U.noise, 96, 54, strength], [U.faceNoise, 24, 24, faceStrength]]) {
-    const c = cv.getContext && cv.getContext('2d'); if (!c || !c.createImageData) continue;
-    const img = c.createImageData(w, h), d = img.data;
-    for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = v * 0.6; d[i + 1] = v; d[i + 2] = v * 0.7; d[i + 3] = 255; }
-    c.putImageData(img, 0, 0); cv.style.opacity = String(st);
-  }
-}
-// Where each of the squad walks: ahead of you, two on the left and two on the right, and the middle free to look through.
-function zombieSquadSpot(i, yaw) {
-  const row = i >> 1, a = yaw + (i % 2 ? 1 : -1) * (0.4 + row * 0.2), r = 3.6 + row;
-  return resolvePosCollisions(camera.position.x - Math.sin(a) * r, camera.position.z - Math.cos(a) * r, 0);
-}
-function zombieSpawnSquad(i) {
-  const def = ZOMBIE_SQUAD[i], id = `squad_${Date.now()}_${i}`, [x, z] = zombieSquadSpot(i, euler.y);
-  const pData = { id, name: def.name, isBot: true, team: 'ally', weaponId: def.weapon, ownerId: myId, skin: def.skin,
-                  x, y: 1, z, rotY: euler.y, rotX: 0, hp: 300, maxHp: 300, dead: false, kills: 0, deaths: 0 };
-  players[id] = pData;
-  spawnRemotePlayer(pData);
-  const mesh = remoteMeshes[id];
-  if (mesh) { mesh.position.set(x, 0, z); armRemoteMesh(mesh, def.weapon); }
-  const bot = { id, team: 'ally', weaponId: def.weapon, x, z, rotY: euler.y, hp: 300, maxHp: 300, prevHp: 300, dead: false, state: 'idle', squad: true, squadIdx: i, walkYaw: euler.y,
-                y: 0, yVel: 0, frostSlow: 100, kbVX: 0, kbVZ: 0, wanderAngle: 0, wanderTimer: 0, lastShot: 0, stuckTimer: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0, coverPt: null,
-                difficulty: aiDifficulty(selectedDifficulty), nightmare: selectedDifficulty === 'nightmare', tune: botTuning(selectedDifficulty), activeSlot: 'primary' };
-  gameBots.push(bot);
-  socket.emit('spawnBots', [{ id, name: def.name, team: absTeam('ally'), weaponId: def.weapon, spawnX: x, spawnZ: z, hp: 300, skin: def.skin }]);
-  return bot;
-}
-// The squad walks with you: ahead of you, at your pace, facing where you face. When you turn they come round in a curve, not through you.
-function zombieSquadThink(bot, dt) {
-  if (bot.dead || !match || !match.zombie) { return; }
-  const turn = Math.atan2(Math.sin(euler.y - bot.walkYaw), Math.cos(euler.y - bot.walkYaw)), yaw = bot.walkYaw += Math.sign(turn) * Math.min(Math.abs(turn), 1.5 * dt);
-  const [tx, tz] = zombieSquadSpot(bot.squadIdx, yaw);
-  const dx = tx - bot.x, dz = tz - bot.z, d = Math.hypot(dx, dz);
-  if (d > 0.5) {
-    const spd = Math.min(7, 1.5 + d * 2.2);
-    let nx = bot.x + dx / d * spd * dt, nz = bot.z + dz / d * spd * dt;
-    [nx, nz] = resolvePosCollisions(nx, nz, bot.y || 0);
-    bot.x = nx; bot.z = nz;
-    bot.rotY = d > 1.6 ? Math.atan2(-dx, -dz) : yaw;
-  } else bot.rotY = yaw;
-  syncBotMesh(bot);
-}
-function zombieStoryStart() {
-  const Z = match.zombie;
-  for (let i = 0; i < ZOMBIE_SQUAD.length; i++) zombieSpawnSquad(i);
-  Z.story = { phase: 'approach', t: 0, t0: 0, line: 0, props: [], at: null, lineAt: 0, nextCrackle: 0, keyPrev: true, fallV: 0, rumble: false };
-  storyScreen(true).skip.textContent = I18N.t(isTouchUI() ? 'Tap to skip' : 'Click to skip');
-}
-// The nearest spot to (x, z) with nothing solid on it, searched outward.
-function zombieFreeSpot(x, z) {
-  for (let r = 0; r < 30; r += 1.5) for (let a = 0; a < (r ? 12 : 1); a++) {
-    const px = x + Math.cos(a * Math.PI / 6) * r, pz = z + Math.sin(a * Math.PI / 6) * r, [rx, rz] = resolvePosCollisions(px, pz, 0);
-    if (Math.hypot(rx - px, rz - pz) < 0.02 && floorExistsAt(px, pz) && botGroundYAt(px, pz, 0, 1.05, 2.2) < 0.4) {
-      // and room for a squad around it
-      let ok = true; for (let q = 0; q < 8 && ok; q++) { const bx = px + Math.cos(q * Math.PI / 4) * 3, bz = pz + Math.sin(q * Math.PI / 4) * 3, [cx, cz] = resolvePosCollisions(bx, bz, 0); if (Math.hypot(cx - bx, cz - bz) > 0.3) ok = false; }
-      if (ok || r > 20) return { x: px, z: pz };
-    }
-  }
-  return { x, z };
-}
-function zombieStoryBodies() {                   // the squad, on the ground around where you are
-  const Z = match.zombie, S = Z.story;
-  const at = S.at || { x: camera.position.x, z: camera.position.z };
-  gameBots.filter(b => b.squad).forEach((bot, i) => {
-    const a = i * (Math.PI * 2 / ZOMBIE_SQUAD.length) + 0.6, r = 2.3 + (i % 2) * 0.8;
-    let x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
-    [x, z] = resolvePosCollisions(x, z, 0);
-    bot.x = x; bot.z = z; bot.dead = true; bot.hp = 0;
-    if (players[bot.id]) { players[bot.id].dead = true; players[bot.id].hp = 0; }
-    const m = remoteMeshes[bot.id];
-    if (m) {
-      m.visible = true; m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.2); m.position.set(x, 0.2, z);
-      m.traverse(o => { if (o.isSprite) o.visible = false; });   // no floating name over a body
-      try { setMeshTeamArrow(m, false); } catch (e) {}              // and no blue arrow either
-    }
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.75 + Math.random() * 0.25, 14), new THREE.MeshBasicMaterial({ color: 0x4a0a0a, transparent: true, opacity: 0.6, depthWrite: false }));
-    pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.035, z); scene.add(pool); S.props.push(pool);
-  });
-  for (let i = 0; i < 2; i++) { const g = new THREE.Mesh(new THREE.CircleGeometry(0.4, 10), new THREE.MeshBasicMaterial({ color: 0x090909 })); g.rotation.x = -Math.PI / 2; g.position.set(at.x + (Math.random() - 0.5) * 6, 0.03, at.z + (Math.random() - 0.5) * 6); scene.add(g); S.props.push(g); }
-}
-function zombieStoryEnterBlack() {
-  const Z = match.zombie, S = Z.story, U = storyUi();
-  S.phase = 'black'; S.t0 = S.t; S.line = 0; S.lineAt = S.t; S.nextCrackle = S.t + 900;
-  Z.storyLock = true;
-  for (const p of S.props) if (p.userData && p.userData.crack) scene.remove(p);
-  S.props = S.props.filter(p => !(p.userData && p.userData.crack));
-  if (MAP_ZOMBIE_WAKE[activeMapName]) S.at = zombieFreeSpot(MAP_ZOMBIE_WAKE[activeMapName].x, MAP_ZOMBIE_WAKE[activeMapName].z);   // the fall takes you down into the tunnel
-  zombieStoryBodies();
-  camera.position.set((S.at || camera.position).x, PLAYER_EYE_HEIGHT, (S.at || camera.position).z);
-  window._crouchEye = PLAYER_EYE_HEIGHT; slamState = null; playerYVel = 0; _extVel.x = 0; _extVel.z = 0;
-  U.dark.style.opacity = '1'; U.comm.style.opacity = '0'; U.text.textContent = '';
-  storyAudio({ ms: 700, freq: 60, type: 'lowpass', gain: 0.7, attack: 0.01, release: 0.4 });          // the landing
-}
-function zombieStoryFinish() {
-  const Z = match.zombie;
-  Z.storyLock = false; Z.story = null; Z.phase = Z.tower ? 'climb' : 'break'; Z.nextWaveAt = Date.now() + 2800;
-  if (Z.tower) { Z.tower.floor = 0; Z.tower.packs = {}; }
-  storyScreen(false);
-  const me = players[myId]; if (me && me.hp > 0 && me.hp < 300) { socket.emit('healSelf', { amount: 300 - me.hp }); me.hp = 300; updateHealthHUD(300); }
-  if (Z.tower) showAnnouncement('GET TO THE ROOF', 'Clear a floor and its ladder opens', '#ff6666', 3200);
-  else showAnnouncement('SURVIVE', 'Fists only. The dead drop the rest.', '#ff6666', 3200);
-}
-function zombieStorySkip() {
-  const S = match?.zombie?.story; if (!S || S.phase === 'wake' || match.over) return;
-  if (S.phase !== 'black') { S.at ||= { x: camera.position.x, z: camera.position.z }; zombieStoryEnterBlack(); }
-  zombieStoryWake();
-}
-function zombieStoryWake() {
-  const S = match.zombie.story, U = storyUi();
-  S.phase = 'wake'; S.t0 = S.t;
-  U.skip.textContent = ''; U.comm.style.opacity = '0'; U.noise.style.opacity = '0';
-  U.dark.style.transition = `opacity ${ZOMBIE_STORY_WAKE_MS}ms`; U.dark.style.opacity = '0';
-}
-function updateZombieStory(dt) {
-  const Z = match.zombie, S = Z && Z.story; if (!S) { if (Z) { Z.phase = 'break'; Z.nextWaveAt = Date.now() + 1000; } return; }
-  const U = storyUi();
-  S.t += dt * 1000;
-  if (keys['Enter'] || keys['Space']) { if (!S.keyPrev) { S.keyPrev = true; zombieStorySkip(); return; } } else S.keyPrev = false;
-  if (S.phase === 'approach') {
-    const next = ZOMBIE_APPROACH_LINES[S.line];
-    if (next && S.t >= next[0]) { storySay(next[1], next[2]); S.line++; playSoundEvent('hitmarker', { volume: 0.35, minGap: 0, tier: 'white' }); }
-    if (S.t >= ZOMBIE_STORY_WALK_MS - ZOMBIE_STORY_RUMBLE_MS && !S.rumble) {                      // the ground starts to shake
-      S.rumble = true; S.at = { x: camera.position.x, z: camera.position.z };
-      storyAudio({ ms: 2900, freq: 85, type: 'lowpass', gain: 0.55, attack: 1.2, release: 0.5 });
-    }
-    if (S.rumble) {
-      const k = Math.min(1, (S.t - (ZOMBIE_STORY_WALK_MS - ZOMBIE_STORY_RUMBLE_MS)) / ZOMBIE_STORY_RUMBLE_MS);
-      _slamShakeT = 0.6; _slamShakeAmp = 0.006 + 0.02 * k;
-      if (Math.random() < dt * (2 + k * 8)) {                                    // cracks run out from under your feet
-        const len = 1.5 + Math.random() * 3 * (0.5 + k), ang = Math.random() * Math.PI * 2;
-        const cr = new THREE.Mesh(new THREE.BoxGeometry(0.07 + k * 0.12, 0.02, len), new THREE.MeshBasicMaterial({ color: 0x050505 }));
-        cr.position.set(S.at.x + Math.cos(ang) * len * 0.5, 0.045, S.at.z + Math.sin(ang) * len * 0.5); cr.rotation.y = -ang + Math.PI / 2; cr.userData.crack = true;
-        scene.add(cr); S.props.push(cr);
-        storyAudio({ ms: 140, freq: 900, q: 1.4, gain: 0.35, release: 0.08 });
-        spawnAbilityAOEFX(new THREE.Vector3(S.at.x + Math.cos(ang) * len, 0.2, S.at.z + Math.sin(ang) * len), 0.8 + k, 0x6a5a48);
-      }
-    }
-    if (S.t >= ZOMBIE_STORY_WALK_MS) { S.phase = 'fall'; S.t0 = S.t; S.fallV = 0; Z.storyLock = true; }
-    return;
-  }
-  if (S.phase === 'fall') {
-    const f = (S.t - S.t0) / ZOMBIE_STORY_FALL_MS;
-    S.fallV += 26 * dt; camera.position.y -= S.fallV * dt;
-    _slamShakeT = 0.6; _slamShakeAmp = 0.03;
-    U.dark.style.transition = 'opacity 1.2s'; U.dark.style.opacity = String(Math.min(1, f * 1.1));
-    if (f >= 1) { U.dark.style.transition = ''; zombieStoryEnterBlack(); }
-    return;
-  }
-  if (S.phase === 'black') {
-    const ln = ZOMBIE_RADIO_LINES[S.line];
-    if (!ln) { zombieStoryWake(); return; }
-    const lt = S.t - S.lineAt;
-    if (S.lastLine !== S.line) {                                                 // a new line: a crackle and snow, and then the words
-      S.lastLine = S.line; storySay('You', ln[1]);
-      storyAudio({ ms: 500, freq: 2300, q: 0.6, gain: 0.22, crackle: 0.5, release: 0.15 });
-    }
-    storyNoiseFrame(U, lt < 350 ? 0.2 : 0.05 + Math.random() * 0.05, lt < 350 ? 0.8 : (Math.random() < 0.06 ? 0.5 : 0));   // snow on the screen and over the face while it crackles
-    if (S.t >= S.nextCrackle) { S.nextCrackle = S.t + 900 + Math.random() * 1700; storyAudio({ ms: 120 + Math.random() * 260, freq: 1500 + Math.random() * 1800, q: 0.7, gain: 0.1 + Math.random() * 0.1, crackle: 0.6, release: 0.05 }); }
-    if (lt >= ln[0]) { S.line++; S.lineAt = S.t; }
-    return;
-  }
-  if (S.phase === 'wake' && S.t - S.t0 >= ZOMBIE_STORY_WAKE_MS) zombieStoryFinish();
-}
-function zombieStoryCleanup() {
-  const Z = match && match.zombie;
-  if (_storyUi) storyScreen(false);
-  if (Z && Z.story) { for (const p of Z.story.props) scene.remove(p); Z.story = null; }
-  if (Z) Z.storyLock = false;
-  for (const b of gameBots.slice()) if (b.squad) zombieRemove(b);
-}
-function zombieRemove(bot) {
-  if (!bot) return;
-  const i = gameBots.indexOf(bot); if (i >= 0) gameBots.splice(i, 1);
-  removeBody(bot.id);
-  delete players[bot.id];
-  if (socket && socket.connected) socket.emit('despawnBots', [bot.id]);
-}
-// The nearest living thing a zombie can go for: you, and in Last Stand your teammates too.
-function zombieTargetFor(bot) {
-  let best = null, bd = Infinity;
-  if (!isDead) { bd = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z); best = { x: camera.position.x, y: camera.position.y, z: camera.position.z, isPlayer: true, bot: null }; }
-  if (match && match.type === 'laststand') {
-    for (const o of gameBots) {
-      if (o.zombie || o.dead || o.team !== 'ally') continue;
-      const d = Math.hypot(o.x - bot.x, o.z - bot.z);
-      if (d < bd) { bd = d; best = { x: o.x, y: (o.y || 0) + 1.65, z: o.z, isPlayer: false, bot: o }; }
-    }
-  }
-  return best;
-}
-function zombieThink(bot, dt, now) {
-  const ls = !!(match && match.type === 'laststand');
-  if (!match || match.over || (isDead && !ls)) { syncBotMesh(bot); return; }
-  const tgt = zombieTargetFor(bot);
-  if (!tgt) { syncBotMesh(bot); return; }
-  let spd = bot.zSpeed || 3.4;
-  if (bot.frostSlow != null) spd *= Math.max(0.15, bot.frostSlow / 100);
-  if (now < (bot._chillUntil || 0)) spd *= 0.5;
-  if (now < (bot._rootUntil || 0)) spd = 0;
-  const me = tgt, tower = !!(match.zombie && match.zombie.tower), fy = bot.floorY || 0;
-  const dx = me.x - bot.x, dz = me.z - bot.z, dist = Math.hypot(dx, dz) || 0.001;
-  bot.rotY = Math.atan2(-dx, -dz);
-  if (dist > 1.25 && spd > 0 && (bot.y || 0) - fy < 0.6) {
-    let tx = me.x, tz = me.z;
-    const wp = tower ? towerNavPoint(bot, me.x, me.z) : botNavPoint(bot, { x: me.x, z: me.z, isPlayer: tgt.isPlayer });
-    if (wp) { tx = wp.x; tz = wp.z; }
-    const ddx = tx - bot.x, ddz = tz - bot.z, dd = Math.hypot(ddx, ddz) || 1;
-    let nx = bot.x + ddx / dd * spd * dt, nz = bot.z + ddz / dd * spd * dt;
-    for (const o of gameBots) {                              // bodies do not stack: lean off the one in front
-      if (o === bot || o.dead || !o.zombie) continue;
-      const ox = nx - o.x, oz = nz - o.z, od = Math.hypot(ox, oz);
-      if (od < 0.7 && od > 0.001) { nx += ox / od * (0.7 - od) * 0.5; nz += oz / od * (0.7 - od) * 0.5; }
-    }
-    [nx, nz] = resolvePosCollisions(nx, nz, bot.y || 0);
-    if (tower && botGroundYAt(nx, nz, bot.y || 0, 1.05, 2.2) < fy - 0.2) { nx = bot.x; nz = bot.z; }   // not over the hole
-    if (!isBotOutOfBoundsXZ(nx, nz)) { bot.x = nx; bot.z = nz; }
-  }
-  // a claw: it winds up, and lands only if you are still there
-  const sameLevel = Math.abs((me.y - 1.65) - (bot.y || 0)) < 1.6;
-  if (!bot._windup && dist < 1.75 && sameLevel && now - (bot.lastAtk || 0) > 900) bot._windup = now + 320;
-  if (bot._windup && now >= bot._windup) {
-    bot._windup = 0; bot.lastAtk = now;
-    if (dist < 2.2 && sameLevel) {
-      if (tgt.isPlayer) botHitsMe(bot.id, 'zombie_claw'); else zombieClawsBot(bot, tgt.bot);
-      spawnHitParticle(new THREE.Vector3(bot.x + dx / dist * 0.9, 1.3, bot.z + dz / dist * 0.9));
-    }
-  }
-  syncBotMesh(bot);
-}
-// Where a zombie on this floor should head to reach (tx, tz): null when it can see it (go straight), or a cell a few steps along the route.
-function towerNavPoint(bot, tx, tz) {
-  const g = towerGrid(bot.floor || 0); if (!g) return null;
-  const nowMs = performance.now();
-  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = hasLineOfSight(bot.x, bot.z, tx, tz, (bot.y || 0) + 0.5); }
-  if (bot._los) return null;
-  const at = (x, z) => { const i = Math.floor((x - g.x0) / g.cell), j = Math.floor((z - g.z0) / g.cell); return (i < 0 || j < 0 || i >= g.W || j >= g.H) ? -1 : j * g.W + i; };
-  const goal = at(tx, tz), here = at(bot.x, bot.z);
-  if (goal < 0 || here < 0) return null;
-  if (g.goal !== goal || !g.dist || nowMs - g.goalAt > 450) _botNavFill(g, goal);
-  const dist = g.dist, W = g.W;
-  const cellXZ = (k) => ({ x: g.x0 + ((k % W) + 0.5) * g.cell, z: g.z0 + (Math.floor(k / W) + 0.5) * g.cell });
-  let cur = here;
-  if (dist[cur] < 0) {                                   // pressed against a wall (the margin shuts the cells beside it): to the nearest open cell
-    let found = -1, fd = 1e9; const i0 = here % W, j0 = Math.floor(here / W);
-    for (let r = 1; r <= 3 && found < 0; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-      const x = i0 + di, y = j0 + dj; if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-      const m = y * W + x; if (dist[m] < 0) continue; const d = di * di + dj * dj; if (d < fd) { fd = d; found = m; }
-    }
-    return found < 0 ? null : cellXZ(found);
-  }
-  for (let step = 0; step < 3; step++) {                 // down the gradient, a few cells at a time
-    let best = cur, bd = dist[cur]; const i = cur % W, j = Math.floor(cur / W);
-    for (const [di, dj] of _NAV_STEPS) {
-      const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-      const m = y * W + x; if (dist[m] < 0 || dist[m] >= bd) continue;
-      if (di && dj && (g.blocked[j * W + x] || g.blocked[y * W + i])) continue;
-      bd = dist[m]; best = m;
-    }
-    if (best === cur) break; cur = best;
-  }
-  return cur === here ? null : cellXZ(cur);
-}
-
-// The wave director: counts down to a wave, trickles its zombies in (never more than ZOMBIE_CAP at once), and when the last
-// one is down gives you a breather and a little health.
-function updateZombieMode(dt) {
-  const Z = match.zombie; if (!Z) return;
-  const now = Date.now();
-  zombieUpdateLamps();
-  updateZombiePickups(dt);
-  if (Z.phase === 'story') { updateZombieStory(dt); return; }
-  if (Z.phase === 'outro') { updateZombieOutro(dt); return; }
-  if (isDead) return;
-  if (Z.tower) { updateZombieTower(dt, now); towerGoal(); return; }
-  if (Math.max(getMapBoundsRect().halfX, getMapBoundsRect().halfZ) > 300) {                  // the ones you have left far behind are let go
-    for (const b of gameBots.slice()) if (b.zombie && !b.dead && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > 170) zombieRemove(b);
-  }
-  const alive = gameBots.filter(b => b.zombie && !b.dead).length;
-  if (Z.phase === 'break') {
-    if (now >= Z.nextWaveAt) {
-      Z.wave++; Z.phase = 'fight'; Z.toSpawn = zombieWaveSize(Z.wave); Z.waveStartedAt = now; Z.nextSpawnAt = now;
-      if (Z.wave > Z.best) { Z.best = Z.wave; try { localStorage.setItem('pvp_zombie_best', String(Z.best)); } catch (e) {} }
-      showAnnouncement(`WAVE ${Z.wave}`, `${Z.toSpawn} zombies · ${Math.round(zombieHpFor(Z.wave))} HP each`, '#66dd66', 2200);
-      playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'orange' });
-    }
-    return;
-  }
-  if (Z.toSpawn > 0 && alive < ZOMBIE_CAP && now >= Z.nextSpawnAt) {
-    zombieSpawn(); Z.toSpawn--;
-    Z.nextSpawnAt = now + Math.max(350, 1000 - Z.wave * 40);
-  }
-  const waveOver = Z.toSpawn === 0 && alive === 0;
-  if (waveOver || (Z.toSpawn === 0 && now - Z.waveStartedAt > ZOMBIE_WAVE_MAX_MS)) {
-    Z.phase = 'break'; Z.nextWaveAt = now + (waveOver ? ZOMBIE_BREAK_MS : 800);
-    if (waveOver) {
-      const me = players[myId];
-      if (me && me.hp > 0) { const to = Math.min(matchMaxHp(), me.hp + ZOMBIE_HEAL); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to); }
-      showAnnouncement(`WAVE ${Z.wave} CLEARED`, `+${ZOMBIE_HEAL} HP · next wave coming`, '#aaffaa', 1800);
-    }
-  }
-  updateMatchHUD();
-}
-// ══════════════════════════════════════════════════════════════════════════
-// 🏢 THE MISSION. Twenty-four ladders up to the roof, a pack of the dead on every floor (bigger and tougher the higher you go: they come in
-// a trickle, and you may climb at any time, but the dead on a floor cannot climb after you), and on the roof a HORDE: a swarm a hundred and
-// thirty strong that comes for you wherever you are. You have to get out, all the way back down; the swarm follows you floor by floor and
-// the dead you left behind are put back in it. Kill the very last one and a radio drops from it: take it (F) and call for the way out.
-// ══════════════════════════════════════════════════════════════════════════
-const TOWER_HORDE = 130, TOWER_HORDE_CAP = 34;
-const TOWER_EASY = [2, 2, 3];                                                 // the first floors are for finding your feet: a few at a time, slower and softer
-function towerPackSize(fl) { return 3 + Math.floor(fl * 0.85); }              // 3 in the lobby, 22 on the 23rd floor
-function towerCap(fl) { return TOWER_EASY[fl] || 8 + Math.floor(fl / 3); }   // alive at once on a floor (up to 15)
-function towerStats(fl) { const w = 1 + fl * 0.4; return TOWER_EASY[fl] ? { hp: 45 + fl * 8, speed: 2.3 + fl * 0.25 } : { hp: zombieHpFor(w), speed: zombieSpeedFor(w) }; }
-function towerHere(fl) { return gameBots.filter(b => b.zombie && !b.dead && b.floor === fl); }
-function towerEnterFloor(fl) {
-  const Z = match.zombie, T = Z.tower, before = T.floor;
-  T.floor = fl; T.topFloor = Math.max(T.topFloor, fl);
-  let sent = 0;
-  for (const b of gameBots.slice()) if (b.zombie && b.floor !== fl) { if (!b.dead) sent++; zombieRemove(b); }      // the dead cannot climb after you...
-  if (Z.phase === 'horde') T.hordeLeft += sent;                                                                    // ...but the swarm does: whoever was left behind rejoins it, on your floor
-  if (T.topFloor + 1 > Z.best) { Z.best = T.topFloor + 1; try { localStorage.setItem(Z.bestKey, String(Z.best)); } catch (e) {} }
-  if (fl !== before) {
-    const tag = fl === 0 ? 'THE LOBBY' : fl === TOWER_FLOORS - 1 ? 'THE ROOF' : `FLOOR ${fl}`;
-    showAnnouncement(tag, Z.phase === 'horde' ? 'Keep going down' : '', '#aaccff', 1200);
-  }
-}
-// The hatches: while the climb is on, a floor's ladder is shut (a hatch over the hole, a red light round it, and the ladder will not take hold of you)
-// until every one of that floor's dead is down. Once the horde is loose they are all open: the way out is down.
-function towerSyncLocks(unlockAll) {
-  const Z = match && match.zombie, T = Z && Z.tower;
-  for (let k = 0; k < TOWER_FLOORS - 1; k++) {
-    const F = MAP_TOWER.floors[k]; if (!F || !F.ladder) continue;
-    const locked = !unlockAll && !!T && Z.phase === 'climb' && !(T.packs[k] && T.packs[k].cleared);
-    if (F.ladder.locked === locked && F.ladder.onBlocked === (locked ? towerLadderBlocked : null)) continue;
-    F.ladder.locked = locked; F.ladder.onBlocked = locked ? towerLadderBlocked : null;
-    if (F.ring) F.ring.color.setHex(locked ? 0xff3a2a : 0x39ff88);
-    if (F.hatch) F.hatch.visible = locked;
-  }
-}
-function towerLadderBlocked() {
-  const now = performance.now(); if (now - (towerLadderBlocked._t || 0) < 2200) return; towerLadderBlocked._t = now;
-  const Z = match && match.zombie, T = Z && Z.tower; if (!T) return;
-  const left = towerHere(T.floor).length + ((T.packs[T.floor] && T.packs[T.floor].toSpawn) || 0);
-  showAnnouncement('THE LADDER IS SHUT', left ? `Beat the zombies here first · ${left} LEFT` : 'Beat the zombies here first', '#ff7766', 1800);
-  playSoundEvent('hitmarker', { volume: 0.5, minGap: 0, tier: 'white' });
-}
-function towerFloorCleared() {
-  const T = match.zombie.tower, me = players[myId];
-  if (me && me.hp > 0) { const to = Math.min(matchMaxHp(), me.hp + ZOMBIE_HEAL); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to); }
-  showAnnouncement(T.floor === 0 ? 'LOBBY CLEAR' : `FLOOR ${T.floor} CLEAR`, `+${ZOMBIE_HEAL} HP · the ladder is open`, '#aaffaa', 2200);
-  playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'blue' });
-}
-function towerStartHorde() {
-  const Z = match.zombie, T = Z.tower;
-  T.hordeStarted = true; Z.phase = 'horde'; T.hordeLeft = TOWER_HORDE; T.hordeNext = Date.now() + 2600;
-  showAnnouncement('THE HORDE', `${TOWER_HORDE} zombies! Run back down · the last one drops the radio`, '#ff5555', 3600);
-  playSoundEvent('hitmarker', { volume: 1, minGap: 0, tier: 'orange' });
-  flashScreen('rgba(255,40,40,0.25)', 500);
-}
-function updateZombieTower(dt, now) {
-  const Z = match.zombie, T = Z.tower;
-  // which floor are you on? the one you have been standing on for a moment (not one you fall or climb past)
-  if (isPlayerGrounded() && !window._mapLadder) {
-    const c = towerFloorOfY(playerFeetY());
-    if (c !== T.floor) { T.candT = (T.cand === c ? T.candT : 0) + dt; T.cand = c; if (T.candT > 0.25) { towerEnterFloor(c); T.candT = 0; } }
-    else { T.candT = 0; T.cand = c; }
-  }
-  towerSyncLocks();
-  const here = towerHere(T.floor), fy = towerFloorTop(T.floor);
-  if (Z.phase === 'climb') {
-    let pack = T.packs[T.floor];
-    if (!pack) pack = T.packs[T.floor] = { toSpawn: towerPackSize(T.floor), next: now + (T.floor === 0 ? 2400 : 1400), cleared: false };
-    if (!pack.cleared) {
-      if (pack.toSpawn > 0 && here.length < towerCap(T.floor) && now >= pack.next) {
-        const st = towerStats(T.floor);
-        zombieSpawn({ floor: T.floor, floorY: fy, hp: st.hp, speed: st.speed, at: towerSpawnPoint() }); pack.toSpawn--;
-        pack.next = now + Math.max(350, 1100 - T.floor * 28);
-      }
-      if (pack.toSpawn === 0 && here.length === 0) { pack.cleared = true; towerFloorCleared(); towerSyncLocks(); }
-      // the hatch only opens when they are all down, so a straggler that cannot get to you must not hold the floor shut: after a while the last few are brought to you
-      if (pack.toSpawn === 0 && here.length > 0 && here.length <= 3) {
-        if (pack.lastCount !== here.length) { pack.lastCount = here.length; pack.sinceAt = now; }
-        else if (now - pack.sinceAt > 45000) { for (const b of here) { const sp = towerSpawnPoint(10); b.x = sp.x; b.z = sp.z; syncBotMesh(b); } pack.sinceAt = now; showAnnouncement('THE LAST ONES', 'They are coming for you', '#ffaa66', 1400); }
-      } else pack.lastCount = -1;
-    }
-    if (T.floor === TOWER_FLOORS - 1 && !T.hordeStarted) towerStartHorde();
-  } else if (Z.phase === 'horde') {
-    if (T.hordeLeft > 0 && here.length < TOWER_HORDE_CAP && now >= T.hordeNext) {
-      zombieSpawn({ floor: T.floor, floorY: fy, hp: 95 + Math.random() * 40, speed: 3.3 + Math.random() * 1.5, at: towerSpawnPoint() }); T.hordeLeft--;
-      T.hordeNext = now + 420;
-    }
-  }
-}
-// the last of the horde falls: a radio drops from it
-function towerAfterKill(bot) {
-  const Z = match.zombie, T = Z.tower;
-  if (!T || Z.phase !== 'horde' || T.radioDropped || T.hordeLeft > 0) return;
-  if (gameBots.some(b => b.zombie && !b.dead && b !== bot)) return;
-  T.radioDropped = true;
-  zombieDropPickup('radio', bot.x, bot.z, null, null, bot.floorY || 0);
-  showAnnouncement('THE RADIO', 'The last one dropped it: take it', '#7affb0', 3200);
-}
-const ZOMBIE_OUTRO = [   // [ms, who, what]
-  [0,    'You',     'Hello, Command? I made it out.'],
-  [3200, 'Command', 'We see you! The helicopter is on its way.'],
-  [6400, 'You',     'Reyes, Okafor, Brandt, Kim: this one is for you.'],
-];
-const ZOMBIE_OUTRO_MS = 9600;
-function zombieMissionComplete() {
-  const Z = match.zombie; if (!Z || Z.phase === 'outro') return;
-  Z.phase = 'outro'; Z.outro = { t: 0, line: 0 }; Z.storyLock = true;
-  for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b);
-  storyScreen(true).skip.textContent = '';
-  playSoundEvent('hitmarker', { volume: 0.9, minGap: 0, tier: 'blue' });
-}
-function updateZombieOutro(dt) {
-  const Z = match.zombie, O = Z.outro; if (!O) return;
-  O.t += dt * 1000;
-  while (O.line < ZOMBIE_OUTRO.length && O.t >= ZOMBIE_OUTRO[O.line][0]) {
-    const [, who, text] = ZOMBIE_OUTRO[O.line++];
-    storySay(who, text); storyAudio({ ms: 500, freq: 2300, q: 0.6, gain: 0.2, crackle: 0.5, release: 0.1 });
-  }
-  if (O.t < ZOMBIE_OUTRO_MS || match.over) return;
-  Z.outro = null;
-  if (currentUser && !currentUser.isAdmin) socket.emit('zombieTowerWin');
-  endMatch('ally', 'You made it out of the tower!');
-}
-function zombieHoldsAmmoUser() {
-  const kit = rngKit(); if (!kit) return false;
-  return kit.slots.some(id => { const i = diceInfo(id); return i && (i.kind === 'util' || (i.kind === 'gun' && !i.item.noReload && i.item.mag)); });
-}
-function zombieOnKill(targetId, killerId) {
-  const Z = match.zombie;
-  if (targetId === myId) {                                   // you are the one who fell
-    endMatch('enemy', 'The zombies got you');
-    return;
-  }
-  const bot = gameBots.find(b => b.id === targetId);
-  if (!bot || !bot.zombie) return;
-  if (killerId === myId) { Z.kills++; match.ffaKills[myId] = Z.kills; zombieRollDrop(bot); }
-  if (Z.tower) towerAfterKill(bot);
-  inMatch(2600, () => zombieRemove(bot));                  // the body lies there a moment
-  updateMatchHUD();
-}
-// Per zombie: a small chance for a new weapon (it grows with every zombie that gave nothing), a smaller one for ammo.
-function zombieRollDrop(bot) {
-  const Z = match.zombie;
-  const kit = rngKit(), haveGun = kit?.slots.some(id => diceInfo(id)?.kind === 'gun'), lying = zombiePickups.some(p => p.kind === 'weapon');
-  // In the tower the first one down always leaves you a gun, and so does the next while you have none.
-  const wChance = Z.tower && !haveGun && !lying ? 1 : Math.min(ZOMBIE_DROP_MAX, ZOMBIE_DROP_WEAPON + ZOMBIE_DROP_PITY * Z.sinceDrop);
-  const r = Math.random();
-  if (r < wChance) {
-    Z.sinceDrop = 0;
-    const roll = zombieDropRoll(kit && kit.slots[1], !haveGun);   // (with no gun yet, the first thing you are given is one)
-    zombieDropPickup('weapon', bot.x, bot.z, roll.weaponId, roll.tier, bot.floorY || 0);
-  } else {
-    Z.sinceDrop++;
-    if (r < wChance + ZOMBIE_DROP_AMMO && zombieHoldsAmmoUser()) zombieDropPickup('ammo', bot.x, bot.z, null, null, bot.floorY || 0);
-  }
-}
-function zombieLabelSprite(text, color) {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
-  const c = cv.getContext('2d');
-  c.font = 'bold 30px Arial, "PingFang SC", "Microsoft YaHei", sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(text, 128, 42); c.fillStyle = color; c.fillText(text, 128, 42);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
-  sp.scale.set(2.2, 0.55, 1); sp.position.y = 0.85;
-  return sp;
-}
-function zombieDropPickup(kind, x, z, id, tier, fromY = 0) {
-  const color = kind === 'ammo' ? '#ffd84a' : kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[tier] || '#ffffff');
-  const g = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(kind === 'radio' ? 0.6 : 0.42, kind === 'radio' ? 0.4 : 0.42, kind === 'radio' ? 0.3 : 0.42), new THREE.MeshBasicMaterial({ color: new THREE.Color(color) }));
-  g.add(box);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.35, depthWrite: false }));
-  beam.position.y = 3; g.add(beam);
-  g.add(zombieLabelSprite(I18N.t(kind === 'ammo' ? 'AMMO' : kind === 'radio' ? 'RADIO' : diceName(id)), color));
-  const gy = botGroundYAt(x, z, fromY + 0.1, 1.05, 2.2);
-  g.position.set(x, gy, z);
-  scene.add(g);
-  zombiePickups.push({ kind, id, tier, mesh: g, box, born: Date.now(), x, z, y: gy, glow: feelPickupGlow(g, box, color) });
-  playSoundEvent('hitmarker', { volume: 0.6, minGap: 0, tier: kind === 'ammo' ? 'orange' : 'blue' });
-}
-function zombieRemovePickup(i) {
-  const pk = zombiePickups[i]; if (!pk) return;
-  scene.remove(pk.mesh);
-  pk.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-  zombiePickups.splice(i, 1);
-}
-function zombieClearPickups() { while (zombiePickups.length) zombieRemovePickup(zombiePickups.length - 1); }
-function zombieCleanup() {
-  _zombieNear = null; zombiePrompt(null);
-  towerSyncLocks(true);                                  // every hatch open again for whoever uses the map next
-  zombieStoryCleanup();
-  zombieDarken(false);
-  zombieClearPickups();
-  for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b);
-  if (_towerGoal) _towerGoal.hidden = true;
-}
-// The one you could take right now (F), or null. Set every frame by updateZombiePickups; drawn as a prompt under the crosshair.
-let _zombieNear = null, _zombiePromptEl = null;
-function zombiePrompt(pk) {
-  const el = _zombiePromptEl ||= towerLine('zombie-prompt', document.body);
-  el.hidden = !pk;
-  if (!pk) return;
-  const text = I18N.t(isTouchUI() ? 'Take {name}' : 'Press F: {name}', { name: I18N.t(pk.kind === 'radio' ? 'RADIO' : diceName(pk.id)) });
-  if (el.textContent !== text) { el.textContent = text; el.style.color = pk.kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[pk.tier] || '#ffffff'); }
-}
-function towerLine(id, into) {
-  const el = document.createElement('div');
-  el.id = id; el.hidden = true; el.setAttribute('data-no-i18n', '');
-  into.appendChild(el);
-  return el;
-}
-// What to do now, in one line under the bar, with an arrow to where it is.
-let _towerGoal = null, _towerGoalAt = 0;
-function towerGoal() {
-  const Z = match.zombie, T = Z.tower, now = performance.now();
-  _towerGoal ||= towerLine('tower-goal', document.getElementById('hud'));
-  if (now - _towerGoalAt < 150) return;
-  _towerGoalAt = now;
-  const holds = rngKit()?.slots.some(id => diceInfo(id)?.kind === 'gun'), gun = !holds && zombiePickups.find(p => p.kind === 'weapon'), radio = zombiePickups.find(p => p.kind === 'radio');
-  const ladder = fl => { const l = MAP_TOWER.floors[fl]?.ladder; return l && mapLadderPose(l); };
-  let say = '', to = null;
-  if (radio) { say = 'Take the radio'; to = radio; }
-  else if (gun) { say = isTouchUI() ? 'A weapon! Walk there and tap it' : 'A weapon! Walk there and press F'; to = gun; }
-  else if (Z.phase === 'horde') { say = T.floor ? 'Run! Down the ladder' : 'Beat them all: the last one drops a radio'; to = T.floor && ladder(T.floor - 1); }
-  else if (T.packs[T.floor]?.cleared) { say = 'The ladder is open: climb up'; to = ladder(T.floor); }
-  else if (!holds) say = 'Punch the zombies: they drop weapons';
-  _towerGoal.hidden = !say || isDead;
-  if (!say) return;
-  _towerGoal.textContent = I18N.t(say);
-  if (!to) return;
-  const dx = to.x - camera.position.x, dz = to.z - camera.position.z, arrow = document.createElement('i');
-  arrow.textContent = '⬆'; arrow.style.transform = `rotate(${euler.y - Math.atan2(-dx, -dz)}rad)`;
-  _towerGoal.append(arrow, ` ${Math.round(Math.hypot(dx, dz))} m`);
-}
-function zombieTakeNearby() {
-  const pk = _zombieNear; if (!pk || isDead) return false;
-  const i = zombiePickups.indexOf(pk); if (i < 0) { _zombieNear = null; return false; }
-  zombieRemovePickup(i); _zombieNear = null; zombiePrompt(null);
-  zombieTake(pk);
-  return true;
-}
-function updateZombiePickups(dt) {
-  const now = Date.now(), t = now / 1000;
-  let near = null, nd = Infinity;
-  for (let i = zombiePickups.length - 1; i >= 0; i--) {
-    const pk = zombiePickups[i], age = now - pk.born, forever = pk.kind === 'radio';
-    if (!forever && age > ZOMBIE_PICKUP_LIFE_MS) { zombieRemovePickup(i); continue; }
-    pk.box.rotation.y += dt * 2.2; pk.box.position.y = 0.55 + Math.sin(t * 3 + i) * 0.12;
-    feelPickupGlowTick(pk.glow, t, i);
-    pk.mesh.visible = forever || age < ZOMBIE_PICKUP_LIFE_MS - 6000 || Math.floor(age / 220) % 2 === 0;   // blinks out in its last seconds
-    if (isDead) continue;
-    const d = Math.hypot(camera.position.x - pk.x, camera.position.z - pk.z);
-    if (d > ZOMBIE_PICKUP_RADIUS || Math.abs(camera.position.y - 1.65 - pk.y) > 2.2) continue;
-    if (pk.kind === 'ammo') { zombieRemovePickup(i); zombieTake(pk); continue; }                    // ammo fills you up as you pass
-    if (d < nd) { nd = d; near = pk; }                                                              // a weapon (or the radio) waits for you to press F
-  }
-  _zombieNear = near; zombiePrompt(near);
-}
-function zombieTake(pk) {
-  if (pk.kind === 'radio') { zombieMissionComplete(); return; }
-  const kit = rngKit(); if (!kit) return;
-  if (pk.kind === 'ammo') {
-    let any = false;
-    for (const id of kit.slots) {
-      const info = diceInfo(id); if (!info) continue;
-      if (info.kind === 'gun' && info.item.mag) { weaponAmmo[WEAPONS.indexOf(info.item)] = { ammo: info.item.mag, reserve: info.item.reserve }; any = true; }
-      else if (info.kind === 'util') { supportUses[SUPPORT_ITEMS.indexOf(info.item)] = info.item.uses || 1; any = true; }
-    }
-    updateAmmoHUD();
-    showAnnouncement('AMMO', any ? 'Everything you carry is full again' : 'Nothing to reload', '#ffd84a', 1300);
-    playSoundEvent('reload_finish', { volume: 0.7, minGap: 0 });
-    return;
-  }
-  // What you were holding is gone: it does not drop on the floor, it just disappears (a puff where it left your hands).
-  const old = kit.slots[1];
-  if (old) spawnAbilityAOEFX(camera.position.clone().setY(Math.max(0.15, camera.position.y - 1.4)), 1.0, DICE_TIER_COLOR[kit.tiers[1]] ? parseInt(DICE_TIER_COLOR[kit.tiers[1]].slice(1), 16) : 0xffffff);
-  rngRollIn(pk.id, kit, pk.tier, 1);
-  showAnnouncement(diceName(pk.id), 'New weapon', DICE_TIER_COLOR[pk.tier] || '#fff', 1600);
-  diceSound(pk.tier);
-}
-
-// ── Shooting Range: target spawning ────────────────────────────────────────
-function spawnRangeTargets() {
-  rangeTargets = [];
-  const now = Date.now();
-  const botList = [];
-
-  const targetDefs = [
-    // Close row (z=26): 5 static targets
-    { tx: -14, tz: 26, moving: false },
-    { tx:  -7, tz: 26, moving: false },
-    { tx:   0, tz: 26, moving: false },
-    { tx:   7, tz: 26, moving: false },
-    { tx:  14, tz: 26, moving: false },
-    // Mid row (z=14): 3 static targets
-    { tx: -10, tz: 14, moving: false },
-    { tx:   0, tz: 14, moving: false },
-    { tx:  10, tz: 14, moving: false },
-    // Moving targets at z=10
-    { tx:  -8, tz: 10, moving: true },
-    { tx:   8, tz: 10, moving: true },
-    { tx: -15, tz: -10, moving: false },
-    { tx:   6, tz: -22, moving: false },
-    { tx:  15, tz: -32, moving: false },
-    // the DPS dummy: it cannot die
-    { tx:   0, tz:  20, moving: false, dummy: true },
-  ];
-
-  targetDefs.forEach(({ tx, tz, moving, dummy }, i) => {
-    const id = `range_target_${now}_${i}`;
-    const pData = {
-      id, name: dummy ? 'DPS DUMMY' : `Target ${i+1}`, isBot: true, team: 'enemy',
-      weaponId: 'ak20', ownerId: myId,
-      x: tx, y: 0, z: tz, rotY: Math.PI, rotX: 0,
-      hp: dummy ? 9999999 : 100, dead: false, kills: 0, deaths: 0,
-    };
-    players[id] = pData;
-
-    const mesh = buildRangeTargetMesh();
-    if (dummy) mesh.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0xf5f5f5) { o.material = o.material.clone(); o.material.color.setHex(0x7fb6c4); } });   // (a blue-grey board)
-    mesh.position.set(tx, 0, tz);
-    scene.add(mesh);
-    remoteMeshes[id] = mesh;
-
-    gameBots.push({
-      id, team: 'enemy', weaponId: 'ak20',
-      x: tx, z: tz, rotY: Math.PI, hp: dummy ? 9999999 : 100, dead: false,
-      state: 'target',
-      wanderAngle: 0, wanderTimer: 0, lastShot: 0,
-      stuckTimer: 0, strafeDir: 1, strafeFlipTimer: 0,
-      tacTimer: 0, prevHp: dummy ? 9999999 : 100, coverPt: null,
-    });
-
-    botList.push({ id, name: dummy ? 'DPS DUMMY' : `Target ${i+1}`, team: 'enemy', weaponId: 'ak20', spawnX: tx, spawnZ: tz, hp: dummy ? 9999 : 100 });
-
-    rangeTargets.push({ id, baseX: tx, z: tz, moving, mixedMoving: moving, dummy: !!dummy, dir: (i % 2) ? 1 : -1, speed: 3, respawnAt: 0 });
-  });
-  applyRangeLayout();
-
-  socket.emit('spawnBots', botList);
-}
-
-function initRange() {
-  rangeTargets = [];
-  rangeStats = { shots: 0, hits: 0 };
-  rangeSessionReset(); RANGE_DPS.state = 'idle';
-  activateMap('range');
-  scene.background.setHex(MAP_GROUPS.range._skyColor);
-  spawnRangeTargets();
-  updateRangeHUD();
-  const hud = document.getElementById('range-hud');
-  if (hud) hud.style.display = 'flex';
-}
-
-// The button at the top of the range: its window (P), or, while the test runs, how it goes.
-function updateRangeHUD() {
-  const el = document.getElementById('range-text'), D = RANGE_DPS, gone = (performance.now() - D.t0) / 1000;
-  const text = D.state === 'countdown' ? I18N.t('Test in {n} s', { n: Math.max(0, D.countdownMs / 1000 - gone).toFixed(1) })
-    : D.state === 'running' ? I18N.t('{n} s · {damage} damage · {dps} a second', { n: Math.max(0, D.ms / 1000 - gone).toFixed(1), damage: Math.round(D.damage), dps: Math.round(D.damage / Math.max(1, gone)) }) : I18N.t('RANGE CONTROLS');
-  if (el && el.textContent !== text) el.textContent = text;
-}
-
-function rangeExitNearby(){return gameStarted && match?.type==='range' && !isDead && Math.hypot(camera.position.x+16,camera.position.z-41)<2.8;}
-function returnFromRange(){teardownMatchWorld();selectMode('lobby13');}
-function enterShootingRange(){teardownMatchWorld();selectMode('range');}
-
-// ── 📊 MATCH ANALYSIS ────────────────────────────────────────────────────────────────────────────────────────────────
-// Every match keeps its own tally (on match.stats): shots (a shotgun blast is its pellets), real hits, headshots, damage
-// dealt and taken, kills, and all of it per weapon. When the match ends it is boiled down to one line, saved with your
-// sensitivity and field of view (the last 60 matches, on this device), and an ANALYSIS button on the results screen opens
-// the report: this match against your average of the last ten, what changed and in which direction, your weapons, and the
-// answer to "did the new sensitivity actually help": your results grouped by sensitivity. Settings -> Match analysis opens
-// the latest report any time. Nothing here touches your account or ranked points, and nothing is sent anywhere.
-const MATCH_HISTORY_KEY = 'pvp_match_history', MATCH_HISTORY_CAP = 60, MATCH_BASELINE = 10;
+// ── The tally of a match ─────────────────────────────────────────────────────────────────────────────────────────────
+// On match.stats: shots (a shotgun blast is its pellets), real hits, headshots, damage dealt and taken, kills, and all of it per weapon.
+// When the match is over it is boiled down to one line; match-analysis.js (fetched then) keeps it and draws the report.
 const MATCH_NO_ANALYSIS = new Set(['range', 'lobby', 'obby', 'wave_dash', 'builder']);
 function newMatchStats() { return { shots: 0, hits: 0, heads: 0, damage: 0, taken: 0, kills: 0, byWeapon: {}, lastHp: null }; }
 const _mw = (S, id) => S.byWeapon[id] || (S.byWeapon[id] = { shots: 0, hits: 0, heads: 0, damage: 0, kills: 0 });
@@ -41707,2257 +36630,27 @@ function matchSampleHealth() {
   if (hp != null && S.lastHp != null && hp < S.lastHp) S.taken += S.lastHp - hp;
   S.lastHp = hp;
 }
+// Is this match worth keeping? A few seconds of nothing, or a mode with nothing to aim at, is not.
+function matchWorthKeeping(m) { return !!m && m.secs >= 15 && (m.shots >= 5 || m.hits >= 2); }
 function matchSummary(winner) {
   const S = match.stats, secs = Math.max(1, Math.round((Date.now() - (match.startedAt || Date.now())) / 1000));
   const top = Object.entries(S.byWeapon).sort((a, b) => b[1].damage - a[1].damage || b[1].shots - a[1].shots).slice(0, 6).map(([id, w]) => [id, w.shots, w.hits, w.heads, Math.round(w.damage), w.kills]);
-  return { t: Date.now(), mode: (typeof currentModeId === 'function' && currentModeId()) || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
+  return { t: Date.now(), mode: match.cfg?.starter ? 'first matches' : currentModeId() || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
     shots: S.shots, hits: S.hits, heads: S.heads, damage: Math.round(S.damage), taken: Math.round(S.taken), kills: Math.max(S.kills, Math.max(0, myKills - (match.killsAtStart || 0))), deaths: match.deaths || 0,
-    sens: Number(GAMEPLAY_SETTINGS.lookSens) || 1, fov: Math.round(typeof baseFOV === 'function' ? baseFOV() : 75), top };
+    sens: Number(GAMEPLAY_SETTINGS.lookSens) || 1, fov: Math.round(baseFOV()), top };
 }
-function matchHistory() { try { const v = JSON.parse(localStorage.getItem(MATCH_HISTORY_KEY) || '[]'); return Array.isArray(v) ? v.filter(m => m && typeof m === 'object') : []; } catch (e) { return []; } }
-function saveMatchHistory(list) { while (list.length > MATCH_HISTORY_CAP) list.shift(); try { localStorage.setItem(MATCH_HISTORY_KEY, JSON.stringify(list)); } catch (e) {} }
-// Is this match worth keeping? A few seconds of nothing, or a mode with nothing to aim at, is not.
-function matchWorthKeeping(m) { return !!m && m.secs >= 15 && (m.shots >= 5 || m.hits >= 2); }
-function matchMetrics(m) {
-  return { acc: m.shots > 0 ? Math.min(1, m.hits / m.shots) : null, hs: m.hits > 0 ? m.heads / m.hits : null, dpm: m.secs > 0 ? m.damage / (m.secs / 60) : null,
-    kd: m.kills / Math.max(1, m.deaths), taken: m.taken, kills: m.kills, deaths: m.deaths, damage: m.damage };
-}
-// metric -> [label, format, higher is better?]
-const MATCH_METRICS = { acc: ['ACCURACY', v => Math.round(v * 100) + '%', true, 0.02], hs: ['HEADSHOTS', v => Math.round(v * 100) + '%', true, 0.02], dpm: ['DAMAGE / MIN', v => Math.round(v), true, 5],
-  kd: ['K/D', v => v.toFixed(2), true, 0.1], damage: ['DAMAGE DEALT', v => Math.round(v), true, 20], taken: ['DAMAGE TAKEN', v => Math.round(v), false, 20], kills: ['KILLS', v => Math.round(v), true, 0.5], deaths: ['DEATHS', v => Math.round(v), false, 0.5] };
-const _avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-// This match against the average of the (up to) ten before it; the result of each metric says how much it moved, and whether that is good.
-function analyzeMatch(cur, past, window = MATCH_BASELINE) {
-  const base = past.slice(-window), cm = matchMetrics(cur), bm = base.map(matchMetrics), rows = [];
-  for (const [key, [label, fmt, higherBetter, eps]] of Object.entries(MATCH_METRICS)) {
-    const v = cm[key], vals = bm.map(m => m[key]).filter(x => x != null), b = _avg(vals);
-    const diff = v != null && b != null ? v - b : null;
-    rows.push({ key, label, value: v, base: b, diff, fmt, better: diff == null || Math.abs(diff) < eps ? null : (diff > 0) === higherBetter });
-  }
-  const notes = [], R = k => rows.find(r => r.key === k);
-  if (!base.length) notes.push('This is the first match on record here. From the next one on, each report compares it with your average.');
-  else {
-    const a = R('acc'); if (a.diff != null && a.better !== null) notes.push(`Accuracy ${Math.round(a.value * 100)}%: ${Math.round(Math.abs(a.diff) * 100)} points ${a.diff > 0 ? 'above' : 'below'} your average of ${Math.round(a.base * 100)}% over ${base.length} match${base.length > 1 ? 'es' : ''}.`);
-    const h = R('hs'); if (h.diff != null && h.better !== null) notes.push(`Headshot rate ${Math.round(h.value * 100)}%, ${h.diff > 0 ? 'up' : 'down'} ${Math.round(Math.abs(h.diff) * 100)} points on your average.`);
-    const d = R('dpm'); if (d.diff != null && d.better !== null) notes.push(`You dealt ${Math.round(d.value)} damage a minute, ${d.diff > 0 ? 'more' : 'less'} than your usual ${Math.round(d.base)}.`);
-    const t = R('taken'); if (t.diff != null && t.better !== null && t.base > 0) notes.push(`You took ${t.diff > 0 ? 'more' : 'less'} damage than usual (${Math.round(t.value)} against ${Math.round(t.base)}).`);
-  }
-  const used = cur.top.filter(w => w[1] >= 15 && w[2] > 0).sort((x, y) => y[2] / y[1] - x[2] / x[1])[0];
-  if (used) notes.push(`Most accurate weapon: ${weaponDisplayName(used[0])} (${Math.round(used[2] / used[1] * 100)}% over ${used[1]} shots).`);
-  const dmg = cur.top[0]; if (dmg && dmg[4] > 0) notes.push(`Most damage: ${weaponDisplayName(dmg[0])} with ${dmg[4]}${dmg[5] ? ' and ' + dmg[5] + ' kill' + (dmg[5] > 1 ? 's' : '') : ''}.`);
-  const sens = sensitivityGroups([...past, cur]), me = sens.find(g => g.sens === Math.round(cur.sens * 20) / 20), others = sens.filter(g => g !== me && g.n >= 2).sort((x, y) => y.n - x.n)[0];
-  let sensNote = null;
-  if (me && me.n >= 2 && others && me.acc != null && others.acc != null) {
-    const d = me.acc - others.acc, few = Math.min(me.n, others.n) < 4;
-    sensNote = Math.abs(d) < 0.02 ? `At ${me.sens.toFixed(2)}× (${me.n} matches) your accuracy is about the same as at ${others.sens.toFixed(2)}× (${others.n} matches): ${Math.round(me.acc * 100)}% against ${Math.round(others.acc * 100)}%.`
-      : `At ${me.sens.toFixed(2)}× (${me.n} matches) your accuracy averages ${Math.round(me.acc * 100)}%, ${d > 0 ? 'better' : 'worse'} than ${Math.round(others.acc * 100)}% at ${others.sens.toFixed(2)}× (${others.n} matches).` + (few ? ' Only a few matches so far: take it as a hint, not an answer.' : '');
-  } else if (me && me.n < 2) sensNote = `This is your first match at ${me.sens.toFixed(2)}×. Play a few more and the report can say whether it helped.`;
-  if (sensNote) notes.push(sensNote);
-  return { rows, notes, base: base.length, sens };
-}
-// Matches grouped by sensitivity (to the nearest 0.05): how many, and the averages.
-function sensitivityGroups(list) {
-  const g = {};
-  for (const m of list) { const k = Math.round((m.sens || 1) * 20) / 20, o = g[k] || (g[k] = { sens: k, n: 0, acc: [], hs: [], dpm: [] }), mm = matchMetrics(m); o.n++; if (mm.acc != null) o.acc.push(mm.acc); if (mm.hs != null) o.hs.push(mm.hs); if (mm.dpm != null) o.dpm.push(mm.dpm); }
-  return Object.values(g).map(o => ({ sens: o.sens, n: o.n, acc: _avg(o.acc), hs: _avg(o.hs), dpm: _avg(o.dpm) })).sort((a, b) => a.sens - b.sens);
-}
-let _lastMatchSummary = null;
-function matchAnalysisOnEnd(winner) {
-  if (!match || !match.stats || MATCH_NO_ANALYSIS.has(match.type)) { _lastMatchSummary = null; return null; }
-  const m = matchSummary(winner);
-  if (!matchWorthKeeping(m)) { _lastMatchSummary = null; return null; }
-  const list = matchHistory(); list.push(m); saveMatchHistory(list); _lastMatchSummary = m;
-  const host = document.getElementById('match-over-stats');
-  if (host && host.parentNode && !document.getElementById('match-analysis-btn')) {
-    const b = document.createElement('button'); b.id = 'match-analysis-btn'; b.className = 'btn'; b.textContent = 'MATCH ANALYSIS';
-    b.addEventListener('click', () => openMatchAnalysis());
-    document.getElementById('match-over-actions').after(b);
-  }
-  return m;
+function noteMatchEnd(winner) {
+  const m = match?.stats && !MATCH_NO_ANALYSIS.has(match.type) && matchSummary(winner);
+  if (matchWorthKeeping(m)) needPack('analysis').then(() => keepMatch(m), e => console.warn('[analysis]', e));
 }
 
-// ── 🎯 PRACTICE RANGE 2.0 ────────────────────────────────────────────────────────────────────────────────────────────
-// The range was thirteen boards, two of them sliding, and a counter that scored KILLS as hits. Now: P opens the range
-// controls. Targets can be still, a mix, or all moving, at a speed you set; ammo uses normal magazines and reserves, with manual
-// restocking, and weapon switching can be instant; a DPS TEST aims everything at a dummy that cannot die for 10 or 30 seconds and tells you damage, DPS,
-// accuracy, headshots and how long that weapon takes to kill 300 health, keeping your best per weapon; and an accuracy tracker
-// counts every real hit (every pellet), headshot and point of damage, in total and per weapon. Nothing here is ranked or
-// touches your account. (Mouse sensitivity: the AIM LAB button opens the calibration room.)
-const RANGE2_DEFAULT = { layout: 'mixed', speed: 4, instant: true };
-function sanitizeRange2(o) {
-  o = o || {};
-  const sp = Number(o.speed);
-  return { layout: ['static', 'mixed', 'moving'].includes(o.layout) ? o.layout : RANGE2_DEFAULT.layout, speed: Number.isFinite(sp) ? Math.min(14, Math.max(1, sp)) : RANGE2_DEFAULT.speed,
-    instant: o.instant === undefined ? RANGE2_DEFAULT.instant : !!o.instant };
-}
-let RANGE2 = { ...RANGE2_DEFAULT };
-try { RANGE2 = sanitizeRange2(JSON.parse(localStorage.getItem('pvp_range2') || '{}')); } catch (e) {}
-function saveRange2() { RANGE2 = sanitizeRange2(RANGE2); try { localStorage.setItem('pvp_range2', JSON.stringify(RANGE2)); } catch (e) {} }
-const RANGE_BEST_KEY = 'pvp_range_best';
-function rangeBest() { try { const v = JSON.parse(localStorage.getItem(RANGE_BEST_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
-const RANGE_SESSION = { shots: 0, hits: 0, heads: 0, damage: 0, kills: 0, t0: 0, byWeapon: {} };
-const RANGE_DPS = { state: 'idle', t0: 0, ms: 10000, countdownMs: 3000, damage: 0, hits: 0, shots: 0, heads: 0, weaponId: null, result: null };
-function rangeSessionReset() { Object.assign(RANGE_SESSION, { shots: 0, hits: 0, heads: 0, damage: 0, kills: 0, t0: Date.now(), byWeapon: {} }); rangeStats.shots = 0; rangeStats.hits = 0; }
-const _rw = id => RANGE_SESSION.byWeapon[id] || (RANGE_SESSION.byWeapon[id] = { shots: 0, hits: 0, heads: 0, damage: 0 });
-function rangeNoteShot(weaponId, pellets = 1) {
-  if (!weaponId) return;
-  const n = Math.max(1, Math.round(pellets));
-  RANGE_SESSION.shots += n; _rw(weaponId).shots += n; rangeStats.shots = RANGE_SESSION.shots;
-  if (RANGE_DPS.state === 'running') RANGE_DPS.shots += n;
-  updateRangeHUD();
-}
-function rangeNoteHit(weaponId, damage, head, targetId) {
-  if (!weaponId || !(damage > 0)) return;
-  RANGE_SESSION.hits++; RANGE_SESSION.damage += damage; if (head) RANGE_SESSION.heads++;
-  const w = _rw(weaponId); w.hits++; w.damage += damage; if (head) w.heads++;
-  rangeStats.hits = RANGE_SESSION.hits;
-  const rt = rangeTargets.find(r => r.id === targetId);
-  if (RANGE_DPS.state === 'running' && rt && rt.dummy) { RANGE_DPS.damage += damage; RANGE_DPS.hits++; if (head) RANGE_DPS.heads++; }
-  updateRangeHUD();
-}
-// Which of the boards move and how fast, for the layout and the speed asked for. The dummy never moves.
-function applyRangeLayout() {
-  rangeTargets.forEach((rt, i) => {
-    if (rt.dummy) { rt.moving = false; return; }
-    rt.moving = RANGE2.layout === 'moving' ? true : RANGE2.layout === 'static' ? false : rt.mixedMoving;
-    rt.speed = RANGE2.speed * (RANGE2.layout === 'moving' ? 0.75 + (i % 4) * 0.17 : 1);          // (a few speeds at once, so tracking is not one rhythm)
-    if (!rt.moving) { const bot = gameBots.find(b => b.id === rt.id), mesh = remoteMeshes[rt.id]; if (bot) bot.x = rt.baseX; if (mesh) mesh.position.x = rt.baseX; }
-  });
-}
-function rangeStartDps(ms) {
-  const D = RANGE_DPS;
-  if (match?.type !== 'range' || !rangeTargets.some(r => r.dummy)) return false;
-  Object.assign(D, { state: 'countdown', t0: performance.now(), ms, damage: 0, hits: 0, shots: 0, heads: 0, weaponId: heldItemId(), result: null });
-  showAnnouncement('DPS TEST', 'Get ready: ' + Math.round(ms / 1000) + ' s on the dummy', '#ffcc44', 2200);
-  return true;
-}
-function rangeFinishDps(now) {
-  const D = RANGE_DPS, secs = D.ms / 1000, dps = D.damage / secs;
-  const r = D.result = { weaponId: D.weaponId, secs, damage: Math.round(D.damage), dps, hits: D.hits, shots: D.shots, heads: D.heads, acc: D.shots ? Math.min(1, D.hits / D.shots) : 0, ttk: dps > 0 ? 300 / dps : null, best: false };
-  const best = rangeBest(), key = D.weaponId + '|' + secs;
-  if (!best[key] || dps > best[key].dps) { best[key] = { dps, damage: r.damage, t: Date.now() }; r.best = true; try { localStorage.setItem(RANGE_BEST_KEY, JSON.stringify(best)); } catch (e) {} }
-  D.state = 'done';
-  showAnnouncement('DPS ' + Math.round(dps), (r.best ? 'NEW BEST · ' : '') + weaponDisplayName(D.weaponId) + ' · ' + r.damage + ' damage', '#44ddff', 3200);
-  try { playSoundEvent('hm_kill', { volume: 0.8, minGap: 0 }); } catch (e) {}
-  rangeOpenPanel();
-}
-// Range drills and DPS tests share the same finite ammo pools and reload rules.
-function updateRange2(dt) {
-  const D = RANGE_DPS, now = performance.now();
-  if (D.state === 'countdown' && now - D.t0 >= D.countdownMs) { D.state = 'running'; D.t0 = now; D.damage = D.hits = D.shots = D.heads = 0; showAnnouncement('GO', '', '#44ff88', 700); }
-  else if (D.state === 'running' && now - D.t0 >= D.ms) rangeFinishDps(now);
-  updateRangeHUD();
-}
-function rangePanelOpen() { const p = document.getElementById('range-panel'); return !!p && p.style.display === 'block'; }
-function rangeClosePanel() { const p = document.getElementById('range-panel'); if (p) p.style.display = 'none'; }
-function rangeOpenPanel() {
-  if (match?.type !== 'range') return;
-  releasePointer();
-  const U = PVP_UI, S = RANGE_SESSION, share = (a, b) => (b ? Math.round(Math.min(1, a / b) * 100) : 0) + '%', busy = RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown';
-  const guns = Object.entries(S.byWeapon).sort((a, b) => b[1].shots - a[1].shots).map(([id, w]) => [weaponDisplayName(id), w.shots, w.hits, share(w.hits, w.shots), share(w.heads, w.hits), Math.round(w.damage)]);
-  const best = Object.entries(rangeBest()).sort((a, b) => b[1].dps - a[1].dps).slice(0, 6).map(([k, v]) => { const [id, secs] = k.split('|'); return [weaponDisplayName(id), secs + ' s', Math.round(v.dps), v.damage]; });
-  const R = RANGE_DPS.state === 'done' && RANGE_DPS.result;
-  const panel = U.open('range-panel', 'RANGE CONTROLS', `
-    ${R ? `<div class="case" style="--tint:var(--w-good)"><h3 data-no-i18n>${I18N.t(weaponDisplayName(R.weaponId))} · ${R.secs} s${R.best ? ' · ' + I18N.t('NEW BEST') : ''}</h3><p><b class="big" data-no-i18n>${Math.round(R.dps)}</b> <span>damage per second</span></p><p data-no-i18n>${I18N.t('{damage} damage · {hits} hits · {heads} headshots', { damage: R.damage, hits: R.hits, heads: R.heads })}${R.ttk ? ' · ' + I18N.t('300 HP in {n} s', { n: R.ttk.toFixed(2) }) : ''}</p></div>` : ''}
-    ${U.row('TARGETS', U.seg('lay', [['static', 'STILL'], ['mixed', 'MIXED'], ['moving', 'ALL MOVING']], RANGE2.layout))}
-    ${U.slide('speed', 'TARGET SPEED', 1, 14, .5, RANGE2.speed, v => v.toFixed(1) + ' m/s')}
-    ${U.row('INSTANT WEAPON SWITCHING', U.toggle('data-ins aria-label="INSTANT WEAPON SWITCHING"', RANGE2.instant))}
-    ${U.row('AMMO', `<button type="button" class="btn" data-restock ${busy ? 'disabled' : ''}>RESTOCK AMMO</button>`)}
-    ${U.row('DPS TEST', `<div class="seg"><button type="button" data-dps="10000">10 SECONDS</button><button type="button" data-dps="30000">30 SECONDS</button></div>`, 'Shoot the blue-grey dummy. It cannot die.')}
-    ${isTouchUI() ? '' : U.row('AIM LAB', '<button type="button" class="btn" data-aim>OPEN</button>', 'Finds the mouse speed that suits you.')}
-    <h3>ACCURACY TRACKER</h3>
-    ${guns.length ? `<p class="win-note" data-no-i18n>${I18N.t('{shots} shots · {hits} hits · {acc} · {heads} headshots · {damage} damage', { shots: S.shots, hits: S.hits, acc: share(S.hits, S.shots), heads: share(S.heads, S.hits), damage: Math.round(S.damage) })}</p>
-      ${U.table(['WEAPON', 'SHOTS', 'HITS', 'ACC', 'HS', 'DMG'], guns)}<button type="button" class="btn" data-reset>START COUNTING AGAIN</button>` : '<p class="win-note">Shoot something: every shot, hit, headshot and point of damage is counted here.</p>'}
-    ${best.length ? '<h3>BEST DPS</h3>' + U.table(['WEAPON', 'TEST', 'DPS', 'DAMAGE'], best) : ''}`);
-  const redo = () => rangeOpenPanel(), saved = () => { saveRange2(); applyRangeLayout(); };
-  U.on(panel, 'lay', v => { RANGE2.layout = v; saved(); redo(); });
-  U.slides(panel, (key, v) => { RANGE2.speed = v; saved(); });
-  U.on(panel, 'ins', () => { RANGE2.instant = !RANGE2.instant; saveRange2(); redo(); });
-  U.on(panel, 'dps', ms => { if (rangeStartDps(+ms)) rangeClosePanel(); });
-  U.on(panel, 'aim', () => { rangeClosePanel(); withPack('aimLab', () => openAimLab()); });
-  U.on(panel, 'reset', () => { rangeSessionReset(); updateRangeHUD(); redo(); });
-  U.on(panel, 'restock', () => {
-    if (RANGE_DPS.state === 'running' || RANGE_DPS.state === 'countdown') return;
-    cancelReload();
-    resetRangeAmmo();
-    const pool = weaponAmmo[currentWeaponIdx];
-    if (pool) { ammo = pool.ammo; reserve = pool.reserve; syncHeldAmmoModelForIndex(currentWeaponIdx); }
-    updateAmmoHUD();
-  });
-}
-function updateRange(dt) {
-  updateRange2(dt);
-  showLobbyPrompt(rangeExitNearby()?'Return to lobby / '+fKeyHint(false):null);
-  const now = Date.now();
-  for (const rt of rangeTargets) {
-    const pData = players[rt.id];
-    const bot   = gameBots.find(b => b.id === rt.id);
-    const mesh  = remoteMeshes[rt.id];
-
-    // Respawn check
-    if (pData && pData.dead && rt.respawnAt > 0 && now >= rt.respawnAt) {
-      pData.dead = false;
-      _diedAt.delete(rt.id);
-      pData.hp   = 100;
-      if (bot)  { bot.dead = false; bot.hp = 100; bot.prevHp = 100; }
-      if (mesh) { resetDeathPose(mesh); mesh.visible = true; }
-      rt.respawnAt = 0;
-      socket.emit('forceRespawnBot', { botId: rt.id, x: bot ? bot.x : rt.baseX, z: rt.z, hp: 100 });
-    }
-
-    // Moving target animation
-    if (rt.moving && pData && !pData.dead) {
-      const newX = (bot ? bot.x : rt.baseX) + rt.dir * rt.speed * dt;
-      if (newX > rt.baseX + 10 || newX < rt.baseX - 10) rt.dir *= -1;
-      const cx = Math.max(rt.baseX - 10, Math.min(rt.baseX + 10, newX));
-      if (bot)  bot.x = cx;
-      if (mesh) mesh.position.x = cx;
-    }
-  }
-}
-
-// The other real players, alive and in this match, as bot targets (#48). Only the host
-// simulates bots; everywhere else — and in any match without them — this is empty.
-function remoteHumanTargets() {
-  if (!mpHost()) return [];
-  const out = [];
-  for (const [pid, p] of Object.entries(players)) {
-    if (pid === myId || !p || p.isBot || p.dead || !remoteMeshes[pid] || !remoteMeshes[pid].visible) continue;
-    out.push({ id: pid, x: p.x, y: p.y, z: p.z, team: p.team });
-  }
-  return out;
-}
-function _getBotTargetBase(bot) {
-  if (window.PVP_BATTLE_SIM?.active) return window.PVP_BATTLE_SIM.target(bot);
-  // 🛋️ Lobby 13: nobody fights. The team-agnostic fallback below would otherwise
-  // make the all-ally cast target (and shoot) each other — so bail out entirely.
-  if (inLobby) return null;
-  // D-Day turrets: target nearest attacking enemy bot
-  if (bot.state === 'turret') {
-    let best = null, bestDist = Infinity;
-    for (const ob of gameBots) {
-      if (ob.dead || ob.state !== 'dday_attacker') continue;
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; best = ob; }
-    }
-    return best ? { x: best.x, z: best.z, isPlayer: false, botRef: best } : null;
-  }
-
-  // D-Day attackers: advance toward bunker line, target nearest defender
-  if (bot.state === 'dday_attacker') {
-    let best = null, bestDist = 55; // only attack if within 55 units (the field is bigger now)
-    // Player
-    if (!isDead) {
-      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
-      if (d < bestDist) { bestDist = d; best = { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-    }
-    // Ally turret bots
-    for (const ob of gameBots) {
-      if (ob.dead || ob.team !== 'ally') continue;
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; best = { x: ob.x, z: ob.z, isPlayer: false, botRef: ob }; }
-    }
-    // If no target in range, just advance up the map toward the defenders' line
-    if (!best) return { x: bot.x + (Math.random()-0.5)*4, z: DDAY_BUNKER_Z - 8, isPlayer: false };
-    return best;
-  }
-
-  const oppositeTeam = bot.team === 'enemy' ? 'ally' : 'enemy';
-  // ── FFA-style modes: bots treat the player as just another entity (no gang-up) ──
-  // Picks the nearest valid target by distance — could be the player or another bot.
-  if (match && match.jugg && match.jugg.id) {
-    const J = match.jugg;
-    if (bot.id === J.id) {                                   // the juggernaut: the nearest hunter, you among them
-      let best = null, bestDist = Infinity, bestIsPlayer = false;
-      if (!isDead) { bestDist = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }); bestIsPlayer = Number.isFinite(bestDist); }
-      for (const ob of gameBots) {
-        if (ob.dead || ob.id === bot.id) continue;
-        const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-        if (d < bestDist) { bestDist = d; bestIsPlayer = false; best = ob; }
-      }
-      if (bestIsPlayer) { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-      if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-      bot.currentTargetId = null; return null;
-    }
-    if (J.id === myId) {                                     // a hunter: him, and nobody else
-      if (isDead || !Number.isFinite(botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }))) { bot.currentTargetId = null; return null; }
-      bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true };
-    }
-    const jb = gameBots.find(b => b.id === J.id);
-    if (jb && !jb.dead && Number.isFinite(botTargetDistance(bot, { x: jb.x, z: jb.z, botRef: jb }))) { bot.currentTargetId = jb.id; return { x: jb.x, z: jb.z, isPlayer: false, botRef: jb }; }
-    bot.currentTargetId = null; return null;
-  }
-  const isFFAMode = match && (match.type === 'ffa' || match.type === 'arcade' || match.type === 'br');
-  if (match?.type === 'br') {   // 👑 a hundred fighters: only as far as a fight reaches, the nearest first, and stop at the first one in sight
-    const near = [], add = (x, z, t) => { const d = Math.hypot(x - bot.x, z - bot.z); if (d < 140) near.push({ d, t }); };
-    if (!isDead && !window.PVP_SQUAD?.same(bot.id, myId)) add(camera.position.x, camera.position.z, { x: camera.position.x, z: camera.position.z, isPlayer: true });
-    for (const ob of gameBots) if (!ob.dead && ob !== bot && !window.PVP_SQUAD?.same(bot.id, ob.id)) add(ob.x, ob.z, { x: ob.x, z: ob.z, isPlayer: false, botRef: ob });
-    near.sort((a, b) => a.d - b.d);
-    for (let i = 0; i < near.length && i < 6; i++) {
-      const t = near[i].t;
-      if (botCandidateSight(bot, t)?.visible) { bot.currentTargetId = t.isPlayer ? myId : t.botRef.id; return t; }
-    }
-    bot.currentTargetId = null;
-    return null;
-  }
-  if (isFFAMode) {
-    let best = null, bestDist = Infinity, bestIsPlayer = false;
-    // Consider the player as a candidate (just like a bot)
-    if (!isDead) {
-      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
-      if (d < bestDist) { bestDist = d; bestIsPlayer = true; best = null; }
-    }
-    // Consider other bots
-    for (const ob of gameBots) {
-      if (ob.dead || ob.id === bot.id) continue;
-      // In Infection mode, zombies hunt humans (anyone not infected), humans avoid zombies
-      if (match.arcade === 'infect') {
-        const meIsZombie = match.infectedIds[bot.id];
-        const targetIsZombie = match.infectedIds[ob.id];
-        if (meIsZombie && targetIsZombie) continue; // zombies don't fight each other
-        if (!meIsZombie && targetIsZombie) continue; // humans don't preemptively attack zombies (treat them like obstacles)
-      }
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; bestIsPlayer = false; best = ob; }
-    }
-    if (bestIsPlayer) {
-      bot.currentTargetId = myId;
-      return { x: camera.position.x, z: camera.position.z, isPlayer: true };
-    }
-    if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-    return null;
-  }
-  // M4 Tower is a team kill-race, not "protect/ignore the human" mode. Enemy
-  // bots used to hard-prioritize the player, which meant they could ignore allied
-  // bots while allied bots farmed them. Here every opponent is just a target.
-  // Every team fight is a fair fight now, not only the towers: 5v5, 10v10, 1v1/2v2/3v3 rounds and Frontlines. Enemy
-  // bots used to be hard-wired to go for the player whenever he was alive (below), so ALL of them walked past his
-  // allies to shoot at him while those allies, whose bot-vs-bot shots land instantly, shot them in the back for free:
-  // the player's side won almost every match, by a lot. Now each bot picks the nearest opponent, you included.
-  // (Base Raid stays as it was: its guards are there for you.)
-  const teamFight = !!match && (match.type === 'race' || match.type === 'elim' || match.type === 'frontlines' || match.type === 'campaign')
-                    && match.cfg?.forcedMap !== 'base_raid';
-  const fairTeamTargeting = teamFight || selectedModeConfig?.fixedKit === 'm4_tower' || match?.cfg?.fixedKit === 'm4_tower';
-  if (fairTeamTargeting) {
-    let best = null, bestDist = Infinity, bestKind = null;
-    if (bot.team === 'enemy' && !isDead) {
-      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
-      if (d < bestDist) { bestDist = d; best = null; bestKind = 'player'; }
-    }
-    for (const h of remoteHumanTargets().filter(h => h.team === oppositeTeam)) {
-      const d = botTargetDistance(bot, { x: h.x, z: h.z, humanRef: h }, bestDist);
-      if (d < bestDist) { bestDist = d; best = h; bestKind = 'human'; }
-    }
-    for (const ob of gameBots) {
-      if (ob.dead || ob.id === bot.id || ob.team !== oppositeTeam) continue;
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; best = ob; bestKind = 'bot'; }
-    }
-    if (bestKind === 'player') { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-    if (bestKind === 'human' && best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, humanRef: best }; }
-    if (bestKind === 'bot' && best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-    bot.currentTargetId = null;
-    return null;
-  }
-  // 👥 With other real players in the match (#48), bots go for the nearest real player on
-  // the other side — me or one of them — before any bot. Without them `foes` is empty and
-  // everything below runs exactly as it always has.
-  const foes = remoteHumanTargets().filter(h => h.team === oppositeTeam);
-  if (foes.length) {
-    let pick = null, pickD = Infinity;
-    if (bot.team === 'enemy' && !isDead) { pickD = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }); if (Number.isFinite(pickD)) pick = 'me'; }
-    for (const h of foes) { const d = botTargetDistance(bot, { x: h.x, z: h.z, humanRef: h }, pickD); if (d < pickD) { pickD = d; pick = h; } }
-    if (pick === 'me') { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-    if (pick) { bot.currentTargetId = pick.id; return { x: pick.x, z: pick.z, isPlayer: false, humanRef: pick }; }
-  }
-  // Enemy bots always prioritise the player when alive (team-based modes only)
-  if (bot.team === 'enemy' && !isDead && Number.isFinite(botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }))) {
-    bot.currentTargetId = myId;
-    return { x: camera.position.x, z: camera.position.z, isPlayer: true };
-  }
-  // HARD: focus fire — prefer the target most allies are already shooting at
-  // Skip in FFA-style modes (no "allies" — would just gang up on player)
-  if (bot.difficulty === 'hard' && !isFFAMode) {
-    const focusCounts = new Map(); // botId → count of allies targeting it
-    for (const ally of gameBots) {
-      if (ally.dead || ally.team !== bot.team || ally.id === bot.id) continue;
-      if (!ally.currentTargetId) continue;
-      focusCounts.set(ally.currentTargetId, (focusCounts.get(ally.currentTargetId) || 0) + 1);
-    }
-    if (focusCounts.size > 0) {
-      let bestId = null, bestVotes = 0;
-      for (const [tid, votes] of focusCounts) {
-        if (votes > bestVotes) { bestVotes = votes; bestId = tid; }
-      }
-      if (bestId && bestVotes >= 2) {
-        const focusBot = gameBots.find(b => b.id === bestId && !b.dead && b.team === oppositeTeam);
-        if (focusBot && Number.isFinite(botTargetDistance(bot, { x: focusBot.x, z: focusBot.z, botRef: focusBot }))) { bot.currentTargetId = focusBot.id; return { x: focusBot.x, z: focusBot.z, isPlayer: false, botRef: focusBot }; }
-      }
-    }
-  }
-  // Target nearest bot on the opposing team
-  let best = null, bestDist = Infinity;
-  for (const ob of gameBots) {
-    if (ob.dead || ob.id === bot.id || ob.team !== oppositeTeam) continue;
-    const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-    if (d < bestDist) { bestDist = d; best = ob; }
-  }
-  if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-  bot.currentTargetId = null;
-  return null;
-}
-
-// Tactical destinations must fit this map, including rectangular arenas and water gaps.
-function botMapRepositionPoint(bot, wantedX, wantedZ) {
-  const bounds = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();
-  const x = THREE.MathUtils.clamp(wantedX,-bounds.halfX+.9,bounds.halfX-.9);
-  const z = THREE.MathUtils.clamp(wantedZ,-bounds.halfZ+.9,bounds.halfZ-.9);
-  const distance = Math.hypot(x-bot.x,z-bot.z);
-  if (distance > Math.hypot(wantedX-bot.x,wantedZ-bot.z) + .01) return null;
-  if (MAP_VOID[activeMapName]) {
-    const steps = Math.max(1,Math.ceil(distance));
-    let y = bot.y || 0;
-    for (let i = 1; i <= steps; i++) {
-      const px = bot.x+(x-bot.x)*i/steps, pz = bot.z+(z-bot.z)*i/steps;
-      y = botGroundYAt(px,pz,y,1.05,2.2);
-      if (!floorExistsAt(px,pz) && y < .4) return null;
-    }
-  }
-  return { x,z };
-}
-
-// ── Cover-point finder ────────────────────────────────────────────────────
-// Returns a world position behind the nearest suitable wall, relative to target
-// ── 🧭 Bot routing ─────────────────────────────────────────────────────────────────────────────────────────
-// Bots steer straight at their target and feel their way round whatever is in the way, which is enough for a pillar
-// and not for a wall wider than the sideways shuffle they do: in the new 72 x 112 m duel maps a bot ran back and
-// forth along a 16 m divider for a whole minute and never went round it (found by running bots on all four maps:
-// two of them never reached the player). When the straight line to the target is blocked a bot now follows a
-// route over a coarse grid of what can be walked: one breadth-first fill from the target, shared by every bot
-// that wants to get there, rebuilt when the target changes cell or the colliders change (destructible cover).
-// Anything it does not know how to route (the bot is up on a deck, the target cannot be reached on the flat) it
-// hands straight back to the old steering, which is why this only ever adds a way round, never takes one away.
-const _botNav = { map: null, sig: '', cell: 1.5, W: 0, H: 0, x0: 0, z0: 0, blocked: null, builtAt: 0, goal: -1, goalAt: 0, dist: null };
-function _botNavGrid() {
-  const now = performance.now();
-  const sig = activeMapName + ':' + wallColliders.length;
-  if (_botNav.blocked && _botNav.sig === sig) return _botNav;
-  if (_botNav.blocked && _botNav.map === activeMapName && now - _botNav.builtAt < 1500) return _botNav;
-  const b = getMapBoundsRect();
-  // 1.5 m cells wherever that is affordable (up to about 300 x 300 m: 40,000 cells), coarser beyond. Urban is 218 m
-  // across and had 2.4 m cells: a 0.8 m wall plus its margin (1.9 m) can sit wholly between two cell centres, and
-  // then it is not in the grid at all and the route goes straight through it (that is the urban stall).
-  let cell = MAP_GROUPS[activeMapName]?._navCell || 1.5;   // (a map of narrow winding trenches asks for finer cells)
-  while ((b.halfX * 2 / cell) * (b.halfZ * 2 / cell) > 40000 && cell < 6) cell += 0.25;
-  const W = Math.ceil(b.halfX * 2 / cell), H = Math.ceil(b.halfZ * 2 / cell);
-  if (W < 4 || H < 4 || W * H > 45000) return null;
-  // R: how far off a wall the middle of a cell has to be. A body is 0.38 and the route is followed through the
-  // middles of cells (corners are cut only where a body-wide line is clear), so 0.55 keeps a 2 m corridor open;
-  // the first version used 0.95 and closed the narrow ones of the older maps.
-  const blocked = new Uint8Array(W * H), x0 = -b.halfX, z0 = -b.halfZ, R = 0.55;
-  const mark = c => {
-    if (c.max.x < x0 - R || c.min.x > b.halfX + R || c.max.z < z0 - R || c.min.z > b.halfZ + R) return;
-    const i0 = Math.max(0, Math.floor((c.min.x - R - x0) / cell)), i1 = Math.min(W - 1, Math.floor((c.max.x + R - x0) / cell));
-    const j0 = Math.max(0, Math.floor((c.min.z - R - z0) / cell)), j1 = Math.min(H - 1, Math.floor((c.max.z + R - z0) / cell));
-    for (let j = j0; j <= j1; j++) {
-      const cz = z0 + (j + 0.5) * cell;
-      if (cz <= c.min.z - R || cz >= c.max.z + R) continue;
-      for (let i = i0; i <= i1; i++) {
-        const cx = x0 + (i + 0.5) * cell;
-        if (cx > c.min.x - R && cx < c.max.x + R) blocked[j * W + i] = 1;
-      }
-    }
-    // and every cell the wall itself stands in, whatever its margin does at the cell centres: a thin wall can never
-    // fall between them
-    const wi0 = Math.max(0, Math.floor((c.min.x - x0) / cell)), wi1 = Math.min(W - 1, Math.floor((c.max.x - x0) / cell));
-    const wj0 = Math.max(0, Math.floor((c.min.z - z0) / cell)), wj1 = Math.min(H - 1, Math.floor((c.max.z - z0) / cell));
-    for (let j = wj0; j <= wj1; j++) for (let i = wi0; i <= wi1; i++) blocked[j * W + i] = 1;
-  };
-  // What stops a bot is anything taller than a kerb that is at body height: resolvePosCollisions lets a body pass only
-  // what is under its feet (or over its head), and a bot does not step up onto things, so a 0.4 m kerb, a 1 m sill
-  // or a ramp's own steps are all walls to it. (A first version let it walk over anything under 1.15 m and routed a
-  // bot over the foot of a ramp, where it stuck.) What is overhead -- a lintel, an arch, a bridge deck -- is not.
-  for (const c of wallColliders) {
-    if (c.max.y > 0.3 && c.min.y < 1.7) mark(c);
-  }
-  if (MAP_GROUPS[activeMapName]?._gridConcept) {
-    for(let j=0;j<H;j++) for(let i=0;i<W;i++) {
-      if(!floorExistsAt(x0+(i+.5)*cell,z0+(j+.5)*cell))blocked[j*W+i]=1;
-    }
-  }
-  // And what the bots will not walk into: damage zones (lava, acid, fire, traffic). The steering pushes a medium or
-  // better bot out of them, so a route through one is a route it stalls at the edge of (urban: a bot stood at a hazard
-  // for thirty-five seconds with nothing at all in the grid).
-  const gz = activeMapGimmicks || {};
-  for (const z of [...(gz.damageZones || []), ...(gz.avoid || [])]) {
-    if (z.safeRects && z.safeRects.length) continue;
-    const pad = 1.2;
-    if (z.w && z.d) {
-      const a = -(z.rot || 0), cs = Math.cos(a), sn = Math.sin(a), hx = z.w * 0.5 + pad, hz = z.d * 0.5 + pad;
-      const reach = Math.hypot(hx, hz);
-      const i0 = Math.max(0, Math.floor((z.x - reach - x0) / cell)), i1 = Math.min(W - 1, Math.floor((z.x + reach - x0) / cell));
-      const j0 = Math.max(0, Math.floor((z.z - reach - z0) / cell)), j1 = Math.min(H - 1, Math.floor((z.z + reach - z0) / cell));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const dx = x0 + (i + 0.5) * cell - z.x, dz = z0 + (j + 0.5) * cell - z.z;
-        const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
-        if (Math.abs(lx) < hx && Math.abs(lz) < hz) blocked[j * W + i] = 1;
-      }
-    } else {
-      const r = (z.r || z.radius || 2) + pad;
-      const i0 = Math.max(0, Math.floor((z.x - r - x0) / cell)), i1 = Math.min(W - 1, Math.floor((z.x + r - x0) / cell));
-      const j0 = Math.max(0, Math.floor((z.z - r - z0) / cell)), j1 = Math.min(H - 1, Math.floor((z.z + r - z0) / cell));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        if (Math.hypot(x0 + (i + 0.5) * cell - z.x, z0 + (j + 0.5) * cell - z.z) < r) blocked[j * W + i] = 1;
-      }
-    }
-  }
-  if (MAP_GROUPS[activeMapName]?.userData.authoredVolcano && window.PVP_VOLCANO) {
-    for (let j=0;j<H;j++) for (let i=0;i<W;i++) {
-      if (!PVP_VOLCANO.safeAt(x0+(i+.5)*cell,z0+(j+.5)*cell,.85)) blocked[j*W+i]=1;
-    }
-  }
-  Object.assign(_botNav, { map: activeMapName, sig, cell, W, H, x0, z0, blocked, builtAt: now, goal: -1, dist: null });
-  return _botNav;
-}
-const _NAV_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-function _botNavFill(g, goal) {
-  const { W, H, blocked } = g;
-  const dist = new Int16Array(W * H).fill(-1), q = new Int32Array(W * H);
-  let qh = 0, qt = 0;
-  dist[goal] = 0; q[qt++] = goal;
-  while (qh < qt) {
-    const k = q[qh++], i = k % W, j = (k - i) / W;
-    for (const [di, dj] of _NAV_STEPS) {
-      const x = i + di, y = j + dj;
-      if (x < 0 || y < 0 || x >= W || y >= H) continue;
-      const m = y * W + x;
-      if (dist[m] >= 0 || blocked[m]) continue;
-      if (di && dj && (blocked[j * W + x] || blocked[y * W + i])) continue;   // no cutting a corner
-      dist[m] = dist[k] + 1; q[qt++] = m;
-    }
-  }
-  g.dist = dist; g.goal = goal; g.goalAt = performance.now();
-}
-// Where a bot that cannot see its target should be heading: a point along the route (null: just use the old steering).
-let BOT_NAV_ON = true;      // (a switch for tools/verify-boot.js, which compares routed bots with the old steering)
-function botNavPoint(bot, target) {
-  if (!BOT_NAV_ON || (bot.y || 0) > 0.6 || !target) return null;
-  const volcanic = MAP_GROUPS[activeMapName]?.userData.authoredVolcano && window.PVP_VOLCANO;
-  const navClear = (ax,az,bx,bz,h) => hasLineOfSight(ax,az,bx,bz,h) && (!volcanic || PVP_VOLCANO.lineSafe(ax,az,bx,bz));
-  const nowMs = performance.now();
-  // Is the route working? A bot that has covered under 2 m in three seconds of following it is caught on something the
-  // grid did not know about: for the next four seconds it goes cell by cell (no cutting corners, no long looks ahead).
-  if (!bot._navPosT) { bot._navPosT = nowMs; bot._navPosX = bot.x; bot._navPosZ = bot.z; }
-  else if (nowMs - bot._navPosT > 3000) {
-    if (Math.hypot(bot.x - bot._navPosX, bot.z - bot._navPosZ) < 2 && bot._navWp) { bot._navCareful = nowMs + 4000; bot._navWp = null; }
-    bot._navPosT = nowMs; bot._navPosX = bot.x; bot._navPosZ = bot.z;
-  }
-  const careful = nowMs < (bot._navCareful || 0);
-  if (bot._navWp && nowMs - bot._navWp.t < 140 && Math.hypot(bot._navWp.x - bot.x, bot._navWp.z - bot.z) > 0.9) return bot._navWp;
-  // (at kerb height, not eye height: a bot is stopped by a 0.6 m crate that it can see over, so the route has to be
-  // judged against what stops a body, which is the same 0.3 m the grid blocks at)
-  if (navClear(bot.x, bot.z, target.x, target.z, 0.4)) { bot._navWp = null; return null; }
-  const g = _botNavGrid();
-  if (!g) return null;
-  const at = (x, z) => { const i = Math.floor((x - g.x0) / g.cell), j = Math.floor((z - g.z0) / g.cell); return (i < 0 || j < 0 || i >= g.W || j >= g.H) ? -1 : j * g.W + i; };
-  const goal = at(target.x, target.z), here = at(bot.x, bot.z);
-  if (goal < 0 || here < 0) return null;
-  if (g.goal !== goal || !g.dist || nowMs - g.goalAt > 700) _botNavFill(g, goal);
-  const dist = g.dist, W = g.W;
-  // A bot that is in a cell the grid calls blocked (spawned against a shelf, pressed into a wall: the margin makes the
-  // cell beside a wall blocked) is led to the nearest routable cell it can actually WALK to: close by, and in line of
-  // sight at kerb height, so it is never sent through the wall it is standing at (that was the first version: the
-  // nearest cell by the grid was on the far side of an 8 m wall, and the bot pushed on it for a minute).
-  let k = here;
-  if (dist[here] < 0) {
-    const i0 = here % W, j0 = (here - i0) / W;
-    let found = -1, foundD = 1e9;
-    for (let r = 1; r <= 4 && found < 0; r++) {
-      for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-        if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
-        const x = i0 + di, y = j0 + dj;
-        if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-        const m = y * W + x;
-        if (dist[m] < 0) continue;
-        const ex = g.x0 + (x + 0.5) * g.cell, ez = g.z0 + (y + 0.5) * g.cell;
-        const dd = Math.hypot(ex - bot.x, ez - bot.z);
-        if (dd < foundD && navClear(bot.x, bot.z, ex, ez, 0.4)) { found = m; foundD = dd; }
-      }
-    }
-    if (found < 0) return null;
-    const ex = g.x0 + ((found % W) + 0.5) * g.cell, ez = g.z0 + (Math.floor(found / W) + 0.5) * g.cell;
-    bot._navWp = { x: ex, z: ez, t: nowMs };
-    return bot._navWp;
-  }
-  // down the gradient, as far as the bot can still see: so it cuts across open floor and only turns at corners
-  let best = null;
-  for (let step = 0; step < 10; step++) {
-    const i = k % W, j = (k - i) / W;
-    let nk = -1, nd = dist[k] >= 0 ? dist[k] : 1e9;
-    for (const [di, dj] of _NAV_STEPS) {
-      const x = i + di, y = j + dj;
-      if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-      const m = y * W + x;
-      if (dist[m] < 0 || dist[m] >= nd) continue;
-      if (di && dj && (g.blocked[j * W + x] || g.blocked[y * W + i])) continue;
-      nd = dist[m]; nk = m;
-    }
-    if (nk < 0) break;
-    k = nk;
-    const px = g.x0 + ((k % W) + 0.5) * g.cell, pz = g.z0 + (Math.floor(k / W) + 0.5) * g.cell;
-    // seen along a body's width, not a hair: a corner that a line just misses still catches a shoulder
-    let clear = step === 0;
-    if (!clear) {
-      const ex = px - bot.x, ez = pz - bot.z, el = Math.hypot(ex, ez) || 1, nx = -ez / el * 0.45, nz = ex / el * 0.45;
-      clear = navClear(bot.x, bot.z, px, pz, 0.4) && navClear(bot.x + nx, bot.z + nz, px + nx, pz + nz, 0.4)
-        && navClear(bot.x - nx, bot.z - nz, px - nx, pz - nz, 0.4);
-    }
-    if (careful) { best = { x: px, z: pz, t: nowMs }; break; }       // one cell at a time
-    if (clear) best = { x: px, z: pz, t: nowMs };
-    else break;
-    if (dist[k] === 0) break;
-  }
-  bot._navWp = best;
-  return best;
-}
-function findBotCover(bot, target) {
-  const tx = target ? (target.isPlayer ? camera.position.x : target.x) : bot.x;
-  const tz = target ? (target.isPlayer ? camera.position.z : target.z) : bot.z;
-  let bestScore = Infinity, bestPt = null;
-  for (const box of wallColliders) {
-    const bw = box.max.x - box.min.x, bd = box.max.z - box.min.z;
-    if (bw < 1.5 && bd < 1.5) continue; // skip tiny colliders
-    // The outer walls are 100+ m boxes: their "far side" is the other side of the world. A bot sent to take
-    // cover behind one ran out through the wall -- in the Towers it came out of the match start outside them.
-    if (bw > 40 || bd > 40) continue;
-    const cx = (box.min.x + box.max.x) / 2;
-    const cz = (box.min.z + box.max.z) / 2;
-    const distToBot = Math.hypot(cx - bot.x, cz - bot.z);
-    if (distToBot > 20 || distToBot < 0.5) continue;
-    // Find point on the bot-facing side of the box (away from target)
-    const toTX = tx - cx, toTZ = tz - cz;
-    const toTLen = Math.hypot(toTX, toTZ) || 1;
-    const pt = {
-      x: cx - (toTX / toTLen) * (bw * 0.5 + 1.0),
-      z: cz - (toTZ / toTLen) * (bd * 0.5 + 1.0),
-    };
-    { const bb = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(); pt.x = Math.max(-bb.halfX + 2, Math.min(bb.halfX - 2, pt.x)); pt.z = Math.max(-bb.halfZ + 2, Math.min(bb.halfZ - 2, pt.z)); }   // never outside the arena
-    // Prefer close walls that are actually between bot and target
-    const score = distToBot * 0.7 + Math.hypot(pt.x - bot.x, pt.z - bot.z) * 0.3;
-    if (score < bestScore) { bestScore = score; bestPt = pt; }
-  }
-  return bestPt;
-}
-
-// ── 🩺 Bot lifecycle diagnostics ────────────────────────────────────────────
-// The freeze bug was invisible because THREE structures can disagree and none of
-// them reported it: gameBots (the simulated entity), remoteMeshes (the body you
-// see) and the server's players table (network identity). A bot with a body but
-// no gameBots entry gets no AI, no gravity — bot physics lives inside the AI
-// loop — and cannot be damaged, because every damage path resolves through
-// gameBots.find(). That is all three freeze symptoms from one inconsistency.
-const _botDiag = { counts: {}, seen: new Set(), lastError: null };
-function botDiag(kind, detail) {
-  _botDiag.counts[kind] = (_botDiag.counts[kind] || 0) + 1;
-  const key = kind + '|' + detail;
-  if (_botDiag.seen.has(key)) return;   // report each distinct problem once, not every frame
-  _botDiag.seen.add(key);
-  console.warn('[bot] ' + kind + ' — ' + detail);
-}
-window._botDiag = _botDiag;   // inspect in the console after a match
-
-// Damage, death and killfeed all resolve a bot id through here. A hit landing on
-// an id that has a BODY but no simulated entity used to do nothing at all and say
-// nothing — exactly the "bot stopped taking damage" symptom.
-function resolveBot(pid) {
-  const bot = gameBots.find(b => b.id === pid);
-  if (!bot && remoteMeshes[pid] && players[pid] && players[pid].isBot && players[pid].ownerId === myId) {
-    botDiag('orphaned-body', pid + ' has a mesh but no gameBots entry: not simulated, cannot take damage');
-  }
-  return bot;
-}
-
-// Bodies whose owning entity is gone, and bots we are supposed to be simulating
-// but aren't. Cheap, so it runs on a timer rather than every frame.
-function reconcileBotEntities() {
-  for (const pid of Object.keys(remoteMeshes)) {
-    if (pid === myId) continue;
-    if (gameBots.some(b => b.id === pid)) continue;                       // simulated here
-    if (typeof TRAINING_DUMMIES !== 'undefined'
-        && TRAINING_DUMMIES.some(d => d.id === pid)) continue;            // purely local
-    const p = players[pid];
-    if (!p) {
-      botDiag('stale-body', pid + ' has no player entry; removing the body');
-      removeBody(pid);
-      continue;
-    }
-    // Someone else's bot is legitimately un-simulated here — the host drives it
-    // and we just receive positions. Only OUR OWN orphans are a fault.
-    if (p.isBot && p.ownerId === myId) {
-      botDiag('unsimulated-bot', pid + ' is our bot but missing from gameBots; removing and despawning');
-      removeBody(pid);
-      delete players[pid];
-      if (socket && socket.connected) socket.emit('despawnBots', [pid]);
-    }
-  }
-}
-
-let _botShotsOut = [];   // see botShots
-// ═══ 🧠 BOT STRATEGY ═══════════════════════════════════════════════════════════════════════════════════════════════════
-// A bot used to have one idea at any moment: shoot whoever is nearest and drift toward or away from them. It never went
-// anywhere on purpose. This gives it a PLAN that lasts many seconds:
-//
-//   perch   climb to high ground that can see the enemy: a deck, a roof, a ledge, reached the way a person would reach it
-//           (up the stairs and ramps, not through the wall under it), and hold it for a while, shooting down
-//   flank   where there is no high ground worth taking, walk round to the side of the enemy, to ground that sees them
-//
-// The map is read as LAYERS: every 1.5 m cell has the surfaces a person can stand on (the floor, a deck, a roof), and
-// two neighbouring surfaces join if one is at most a step (0.65 m) above the other, or at most 2 m below it, with room for
-// a head. That is the same walkability test _mdReach uses to prove a map still has its ways up. A search from where the bot
-// stands finds every perch it can walk to and the route to each; the best one is chosen by height over the enemy, a
-// clear line to them, a sensible range for the gun, and not being where a team-mate is already going.
-// A plan is dropped the moment it stops being a good idea: hurt badly, the enemy upon you, or no progress for 3 s.
-let BOT_STRATEGY_ON = true;       // (a switch for tools/verify-boot.js)
-const _bhNav = { map: null, ok: false };
-const _bhClaims = [];             // { x, z, y, until, id }: perches somebody is going to or holding
-function botHighNav() {
-  const name = activeMapName;
-  if (_bhNav.map === name) return _bhNav.ok ? _bhNav : null;
-  _bhNav.map = name; _bhNav.ok = false;
-  const b = MAP_BOUNDS[name], all = MAP_COLLIDERS[name];
-  if (!b || !all || !all.length) return null;
-  const R = 0.38, HEAD = 1.8;      // R: the body's radius, which is how far from a box a bot still counts as standing on it (botGroundYAt)
-  let CELL = 0.75;                 // fine enough that a stair tread (0.4 m deep, 1.16 m to a body) is under a cell centre every time
-  while (CELL < 1.5 && (2 * b.halfX / CELL) * (2 * b.halfZ / CELL) > 160000) CELL += 0.25;
-  const cols = all.filter(c => !(c.max.y - c.min.y > 11 && Math.max(c.max.x - c.min.x, c.max.z - c.min.z) > 100));
-  const nx = Math.ceil(2 * b.halfX / CELL), nz = Math.ceil(2 * b.halfZ / CELL), x0 = -b.halfX, z0 = -b.halfZ;
-  if (nx * nz > 170000) return null;
-  const idx = new Array(nx * nz);
-  for (let i = 0; i < nx * nz; i++) idx[i] = [];
-  for (const c of cols) {
-    const i0 = Math.max(0, Math.floor((c.min.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((c.max.x + R - x0) / CELL));
-    const j0 = Math.max(0, Math.floor((c.min.z - R - z0) / CELL)), j1 = Math.min(nz - 1, Math.floor((c.max.z + R - z0) / CELL));
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) idx[i * nz + j].push(c);
-  }
-  const ramps = MAP_RAMPS[name] || [];
-  // What the bot's own physics would put under its feet at this cell's centre, arriving from height fromY. This is
-  // botGroundYAt, read through the per-cell lists instead of every box in the map, so a route is only ever made of steps
-  // the bot loop will actually let it take (an earlier version read box tops and sent bots at a deck from a ramp that
-  // ended 1.8 m short of it).
-  const groundAt = (i, j, fromY) => {
-    const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL;
-    let g = 0;
-    for (const r of ramps) { const y = rampSurfaceAt(r, x, z); if (y == null) continue; if (y <= fromY + 1.05 && fromY - y <= 2.0) g = Math.max(g, y); }
-    for (const c of idx[i * nz + j]) {
-      if (!_standable(c)) continue;
-      if (x < c.min.x - R || x > c.max.x + R || z < c.min.z - R || z > c.max.z + R) continue;
-      const top = c.max.y;
-      if (top <= fromY + 1.05 && fromY - top <= 2.0) g = Math.max(g, top);
-    }
-    return g;
-  };
-  const clear = (i, j, y) => {
-    const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL;
-    if (y < 0.05 && typeof floorExistsAt === 'function' && !floorExistsAt(x, z)) return false;      // no floor there: the void
-    for (const c of idx[i * nz + j]) { if (x < c.min.x - R || x > c.max.x + R || z < c.min.z - R || z > c.max.z + R) continue; if (c.max.y > y + 0.05 && c.min.y < y + HEAD) return false; }
-    return true;
-  };
-  Object.assign(_bhNav, { ok: true, nx, nz, x0, z0, CELL, groundAt, clear });
-  return _bhNav;
-}
-// Search outward from where the bot stands: every surface it can walk to within `cap` steps.
-function _bhSearch(nav, bx, bz, by, cap) {
-  const { nx, nz, x0, z0, CELL, groundAt, clear } = nav;
-  const si = Math.floor((bx - x0) / CELL), sj = Math.floor((bz - z0) / CELL);
-  if (si < 0 || sj < 0 || si >= nx || sj >= nz) return null;
-  const sy = Math.max(0, by);
-  const key = (i, j, y) => (i * nz + j) * 1000 + Math.round(y * 10);
-  const startK = key(si, sj, sy), prev = new Map([[startK, -1]]), info = new Map([[startK, [si, sj, sy, 0]]]);
-  const q = [startK];
-  for (let h = 0; h < q.length && q.length < cap; h++) {
-    const k = q[h], [i, j, y, d] = info.get(k);
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
-      const ny = groundAt(ni, nj, y);
-      const nk = key(ni, nj, ny); if (prev.has(nk)) continue;
-      if (!clear(ni, nj, ny)) continue;
-      if (di && dj && (!clear(i + di, j, y) || !clear(i, j + dj, y))) continue;      // no cutting a corner
-      prev.set(nk, k); info.set(nk, [ni, nj, ny, d + (di && dj ? 1.41 : 1)]); q.push(nk);
-    }
-  }
-  return { prev, info, q, startK };
-}
-function _bhPath(nav, res, k) {
-  const out = [];
-  for (let c = k; c !== -1; c = res.prev.get(c)) {
-    const [i, j, y] = res.info.get(c);
-    out.push({ x: nav.x0 + (i + 0.5) * nav.CELL, z: nav.z0 + (j + 0.5) * nav.CELL, y });
-  }
-  return out.reverse();
-}
-let _bhBudgetAt = 0;
-function botPlanFor(bot, target, now) {
-  const nav = botHighNav(); if (!nav) return null;
-  const res = _bhSearch(nav, bot.x, bot.z, bot.y || 0, 26000); if (!res) return null;
-  const w = WEAPONS.find(x => x.id === bot.weaponId) || {};
-  const sniperish = /Sniper|Marksman/i.test(w.type || '') || bot.personality === 'sniper';
-  const lo = sniperish ? 22 : /SMG|Secondary|Shotgun/i.test(w.type || '') ? 8 : 12, hi = sniperish ? 52 : /SMG|Secondary|Shotgun/i.test(w.type || '') ? 22 : 38;
-  const ty = target.isPlayer ? camera.position.y - 0.4 : (target.y || 0);
-  const eyeT = ty + 1.3;
-  const cands = [];
-  for (const k of res.q) {
-    const [i, j, y, d0] = res.info.get(k), d = d0 * nav.CELL;                  // d: the walk to it, in metres
-    if (d < 5) continue;
-    const x = nav.x0 + (i + 0.5) * nav.CELL, z = nav.z0 + (j + 0.5) * nav.CELL;
-    const range = Math.hypot(x - target.x, z - target.z);
-    if (range < lo * 0.7 || range > hi * 1.25) continue;
-    const high = y - ty;
-    let kind = null, pre;
-    if (y >= 2.4 && high >= 1.6) { kind = 'perch'; pre = Math.min(high, 8) * 2.2 - Math.abs(range - (lo + hi) / 2) * 0.12 - d * 0.05; }
-    else if (y < 1 && (bot.y || 0) < 1 && d > 8) {            // a flank: well off to the side of the line from the bot to the enemy
-      const ax = target.x - bot.x, az = target.z - bot.z, bx = x - target.x, bz = z - target.z;
-      const cos = (ax * bx + az * bz) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
-      if (cos > 0.2 || cos < -0.8) continue;                      // 0.2 or less: at least 78 degrees round, but not right behind us
-      kind = 'flank'; pre = -Math.abs(range - (lo + hi) / 2) * 0.12 - d * 0.04 - Math.abs(cos + 0.3) * 3;
-    }
-    if (!kind) continue;
-    let crowded = false;
-    for (const c of _bhClaims) if (c.id !== bot.id && now < c.until && Math.hypot(c.x - x, c.z - z) < 5 && Math.abs(c.y - y) < 2) { crowded = true; break; }
-    if (crowded) continue;
-    cands.push({ k, x, z, y, d, range, kind, pre: pre + Math.random() * 2.5 });
-  }
-  cands.sort((a, b) => b.pre - a.pre);
-  let pick = null, pickPath = null;
-  const failed = []; let looks = 0;
-  for (const c of cands) {                                      // the best first; each gets the (dearer) look at whether it sees the enemy
-    if (looks >= 16) break;
-    if (failed.some(f => Math.hypot(f.x - c.x, f.z - c.z) < 3.5 && Math.abs(f.y - c.y) < 1.5)) continue;   // beside a spot that could not see: so can't this
-    looks++;
-    if (!hasLineOfSight(c.x, c.z, target.x, target.z, c.y + 1.5, eyeT)) { failed.push(c); continue; }
-    const route = _bhPath(nav, res, c.k);                         // and a route that does not run past the enemy's feet: it would be dropped at 7 m
-    if (route.some(p => Math.hypot(p.x - target.x, p.z - target.z) < 9)) { failed.push(c); continue; }
-    pick = c; pickPath = route; break;
-  }
-  if (!pick) return null;
-  const path = pickPath;
-  const long = sniperish || bot.personality === 'camper';
-  const plan = { kind: pick.kind, path, i: 1, reach: nav.CELL * 0.6, goal: pick, holding: false, giveUp: now + 9000 + pick.d * 450, holdFor: pick.kind === 'perch' ? (long ? 14000 + Math.random() * 10000 : 7000 + Math.random() * 6000) : 3500 + Math.random() * 2500, progAt: now, progX: bot.x, progZ: bot.z, started: now };
-  _bhClaims.push({ x: pick.x, z: pick.z, y: pick.y, until: now + plan.giveUp - now + plan.holdFor, id: bot.id });
-  return plan;
-}
-function botDropPlan(bot, cool) {
-  bot.plan = null; bot._planAt = Math.max(bot._planAt || 0, Date.now() + cool);
-  for (let i = _bhClaims.length - 1; i >= 0; i--) if (_bhClaims[i].id === bot.id) _bhClaims.splice(i, 1);
-}
-// One call per bot per frame, from the bot loop. Returns the step to take this frame ({x, z}, already scaled by dt), or
-// null when the plan has nothing to say and the ordinary fighting code should drive.
-function botStrategy(bot, target, dt, now) {
-  if (!BOT_STRATEGY_ON || !target || bot.zombie || bot._lobbyVisitor || bot._duelGoto || bot.state === 'turret' || bot.state === 'dday_attacker' ||
-      bot.state === 'cover' || bot.state === 'melee_charge' || bot._holdPosActive || bot._regroupActive || bot._scatterActive || bot._distractActive || bot._coverPlayerActive ||
-      match?.type === 'range' || inLobby) {
-    if (bot.plan) botDropPlan(bot, 2500);
-    return null;
-  }
-  const diff = bot.difficulty || 'medium';
-  if (diff === 'easy') return null;
-  const dist = Math.hypot(target.x - bot.x, target.z - bot.z);
-  let P = bot.plan;
-  if (P) {
-    const hurt = bot.hp < (bot.maxHp || 300) * 0.28;
-    if (hurt || now > P.giveUp && !P.holding) { botDropPlan(bot, 6000); return null; }
-    if (!P.holding && dist < 7) { botDropPlan(bot, 5000); return null; }
-  } else {
-    if (now < (bot._planAt || 0)) return null;
-    bot._planAt = now + 3500 + Math.random() * 4500;
-    const eager = diff === 'expert' ? 0.8 : diff === 'hard' ? 0.65 : 0.4;
-    const pers = bot.personality === 'sniper' || bot.personality === 'camper' ? 1.5 : bot.personality === 'tactician' ? 1.15 : bot.personality === 'aggressor' ? 0.45 : 1;
-    if (Math.random() > eager * pers) return null;
-    if (dist < 11 || bot.hp < (bot.maxHp || 300) * 0.45) return null;
-    if (_bhBudgetAt === now) return null;                            // one search per frame across all the bots
-    _bhBudgetAt = now;
-    P = botPlanFor(bot, target, now);
-    if (!P) return null;
-    bot.plan = P;
-  }
-  if (P.holding) {
-    if (now > P.holdUntil || dist < 5) { botDropPlan(bot, 3000); return null; }
-    return { x: 0, z: 0, hold: true };
-  }
-  // follow the route: the next point not yet reached
-  while (P.i < P.path.length - 1 && Math.hypot(P.path[P.i].x - bot.x, P.path[P.i].z - bot.z) < P.reach && Math.abs(P.path[P.i].y - (bot.y || 0)) < 1.1) P.i++;
-  const wp = P.path[P.i];
-  if (P.i >= P.path.length - 1 && Math.hypot(wp.x - bot.x, wp.z - bot.z) < 1.0 && Math.abs(wp.y - (bot.y || 0)) < 1.1) { P.holding = true; P.holdUntil = now + P.holdFor; return { x: 0, z: 0, hold: true }; }
-  if (now - P.progAt > 2500) {                                      // moving? two seconds' walk should be 8 m or so
-    if (Math.hypot(bot.x - P.progX, bot.z - P.progZ) < 2) { botDropPlan(bot, 7000); return null; }
-    P.progAt = now; P.progX = bot.x; P.progZ = bot.z;
-  }
-  const dx = wp.x - bot.x, dz = wp.z - bot.z, l = Math.hypot(dx, dz) || 1, spd = 8.5 * dt;
-  return { x: dx / l * spd, z: dz / l * spd };
-}
-
-function botAbilityDecision(bot,w,target,dist,now,ready) {
-  const ab=w?.ability;
-  if(now<(bot._flashBlindUntil||0))return null;
-  if(!ready||!ab||bot.dead||bot.difficulty==='easy'||now<(bot.nextAbilityAt||0)||bot.reloadUntil>now||bot._regularMelee)return null;
-  if(target.isPlayer&&(isShielded()||['parry','deflect'].includes(meleeAbilityBuff?.type)))return null;
-  if(dist>Math.min(36,w.auto?34:42))return null;
-  if(ab.type==='flame_airblast'&&dist<ab.range)return {kind:'airblast',ab};
-  if(ab.type==='buff')return {kind:'buff',ab};
-  if(ab.type==='powershot')return {kind:'power',ab};
-  if(/^(fanfire|fanfire_all|multishot|bulletwave)$/.test(ab.type)&&bot.botAmmo>0)return {kind:'volley',ab};
-  return null;
-}
-function tickBotMeleeAbility(bot,target,dt,now,live) {
-  if(now<(bot._flashBlindUntil||0))return false;
-  if(window.PVP_BATTLE_SIM?.active||inLobby||!live||bot.dead)return false;
-  let a=bot._regularMelee;
-  if(a&&now-a.start>=a.duration){
-    bot._regularMelee=null;armRemoteMesh(remoteMeshes[bot.id],bot.weaponId);a=null;
-  }
-  if(!a&&target&&bot.difficulty!=='easy'&&now>=(bot._meleeAbilityAt||0)){
-    const item=MELEE_ITEMS.find(m=>m.id===bot.meleeId&&!m.archived),ab=item?.ability;
-    const dist=Math.hypot(target.x-bot.x,target.z-bot.z);
-    const guarded=target.isPlayer&&(isShielded()||['parry','deflect'].includes(meleeAbilityBuff?.type));
-    if(item&&ab&&!guarded&&!target._phantom&&target._sight?.visible){
-      const maxHp=bot.maxHp||300;
-      if(ab.type==='melee_deflect'&&now-(bot._lastHitAt||0)<1500){
-        bot._deflectUntil=now+(ab.duration||1000);bot._meleeAbilityAt=now+(ab.cd||4000);
-        a=bot._regularMelee={guard:true,item:item.id,start:now,duration:ab.duration||1000,delay:Infinity};
-        armRemoteMesh(remoteMeshes[bot.id],item.id);
-        startDeflectGlow(remoteMeshes[bot.id],ab.duration||1000);
-        playSoundEvent('katana_deflect',{position:new THREE.Vector3(bot.x,(bot.y||0)+1,bot.z),remote:true,minGap:50});
-      }
-      else if(ab.heal&&bot.hp<maxHp*.55){bot.hp=Math.min(maxHp,bot.hp+ab.heal);bot._meleeAbilityAt=now+Math.max(1500,ab.cd||8000);}
-      else if(dist<Math.min(8,(ab.distance||0)+(ab.reach||item.range||2.5))&&/spinslash|combo|charge|lunge|pulse|slam/.test(ab.type)){
-        const combo=ab.combo,index=bot._meleeCombo||0,spec=combo?.[index]||ab,aoe=spec.aoe||spec;
-        const dx=target.x-bot.x,dz=target.z-bot.z,len=Math.hypot(dx,dz)||1;
-        a=bot._regularMelee={item:item.id,id:aoe.id||spec.id||(spec.type==='melee_charge'?'shield_charge':item.id),start:now,
-          duration:spec.ms||spec.lock||(spec.dashTime?spec.dashTime*1000:500),delay:spec.delay??120,
-          radius:aoe.radius||spec.reach||item.range||2.5,dx:dx/len,dz:dz/len,dash:spec.distance||0,
-          spin:['whirl','spin'].includes(spec.kind)||spec.type==='melee_spinslash',spins:spec.spins||1,hits:new Set()};
-        bot._meleeCombo=combo?(index+1)%combo.length:0;
-        bot._meleeAbilityAt=now+(bot._meleeCombo?Math.max(400,spec.lock||500):Math.max(1500,ab.comboCd||ab.cd||8000));
-        armRemoteMesh(remoteMeshes[bot.id],item.id);
-        if(spec.hop||spec.leap)bot.yVel=Math.min(15,spec.hop||spec.leap);
-        playSoundEvent(a.spin?'melee_whirlwind':'melee_heavy',{volume:.65,minGap:100});
-        if(a.spin)spawnAbilityAOEFX(new THREE.Vector3(bot.x,(bot.y||0)+.6,bot.z),a.radius,0xeefaff);
-      }
-    }
-  }
-  if(!a)return false;
-  if(now-a.start<a.delay)return true;
-  const candidates=gameBots.filter(b=>!b.dead&&b.id!==bot.id&&b.team!==bot.team).map(b=>({id:b.id,x:b.x,y:b.y||0,z:b.z,bot:b}));
-  if(bot.team==='enemy'&&!isDead)candidates.push({id:myId,x:camera.position.x,y:camera.position.y-(window._crouchEye||1.65),z:camera.position.z,player:true});
-  for(const victim of candidates){
-    if(a.hits.has(victim.id)||Math.hypot(victim.x-bot.x,victim.z-bot.z)>a.radius||Math.abs(victim.y-(bot.y||0))>2.5||!hasLineOfSight(bot.x,bot.z,victim.x,victim.z))continue;
-    a.hits.add(victim.id);
-    if(victim.player)botHitsMe(bot.id,a.id,false);
-    else{
-      victim.bot.hp=Math.max(0,victim.bot.hp-getClientWeaponDamage(a.id));
-      if(victim.bot.hp<=0&&!victim.bot.dead){noteKillInfo(victim.id,bot.id,a.id,false);botFellsBot(victim.bot,bot,a.id,'botmelee_'+bot.id+'_'+a.start);}
-    }
-  }
-  return true;
-}
-function updateBotAI(dt,simulation=null) {
-  resolveBotHitsInFlight();   // land any bot bullets whose tracer has arrived
-  if (_sightDebugOn) drawSightDebug(simulation?.now ?? Date.now());
-  if (!gameBots.length) return;
-  if (M4_TOWER_MAP_NAMES.has(activeMapName)) {   // the Towers are closed rooms: a bot is never outside the wall, whatever the frame rate
-    const tb = getMapBoundsRect();
-    for (const b of gameBots) { b.x = Math.max(-tb.halfX, Math.min(tb.halfX, b.x)); b.z = Math.max(-tb.halfZ, Math.min(tb.halfZ, b.z)); }
-  }
-  if (match?.type === 'range') return; // range targets are handled by updateRange()
-  // ⚡ Admin freeze: stop all bot AI entirely
-  if (adminCheats.freezeBots && currentUser?.isAdmin) return;
-  // Stun grenade: per-bot AI freeze
-  const __nowS = simulation?.now??Date.now();
-  for (const b of gameBots) { if (b._stunUntil && __nowS < b._stunUntil) b._stunActive = true; else b._stunActive = false; }
-  // Sweep for bodies with no owning entity roughly once a second.
-  if (!window._botReconcileAt || __nowS > window._botReconcileAt) {
-    window._botReconcileAt = __nowS + 1000;
-    reconcileBotEntities();
-  }
-  const roundLive = !match || match.roundActive; // false only during countdown
-  const now = simulation?.now??Date.now();
-  const playerHp = players[myId]?.hp ?? 300; // used for melee-charge trigger
-  const frameDt = dt;
-  window.PVP_CROWD?.tick();
-  for (const bot of gameBots) {
-    // One bot must never be able to freeze the other nineteen. The loop body
-    // is ~1000 lines with no isolation: a single throw used to abort the whole
-    // pass, and since bot gravity lives in here too, every bot after the culprit
-    // lost AI AND physics for that frame — permanently, if the throw repeats.
-    try {
-    if (bot.dead) continue;
-    if (remoteMeshes[bot.id]?._ragdoll) continue;
-    if (bot.state === 'target') continue; // range targets don't move or shoot
-    if (bot._campaignCompanion) continue;
-    if (bot._driving) continue; // at the wheel of a vehicle: public/vehicles.js moves it
-    dt = window.PVP_CROWD ? window.PVP_CROWD.step(bot, frameDt) : frameDt;   // 👑 100 bots: far ones take turns (public/koth-crowd.js)
-    if (!dt) continue;
-    const sensedTarget = roundLive ? getBotTarget(bot) : null;
-
-    // 🎒 Auto loadout-swap based on engagement distance (NEW)
-    // < 4 m → secondary if it's a pistol/shotgun
-    // 4-30 m → primary (default)
-    // No melee swap yet (different fire path)
-    if (bot.primaryId) {
-      const tgtDist = sensedTarget ? Math.hypot(bot.x - sensedTarget.x, bot.z - sensedTarget.z) : 999;
-      const desired = (bot.nightmare && window.NM && bot.secondaryId) ? NM.chooseSlot(bot, tgtDist, Date.now())   // 😈 whichever gun is worth more damage here, right now
-                    : (tgtDist < 4 && bot.secondaryId) ? 'secondary' : 'primary';
-      if (desired !== bot.activeSlot) {
-        bot.activeSlot = desired;
-        const newWeaponId = desired === 'secondary' ? bot.secondaryId : bot.primaryId;
-        if (newWeaponId !== bot.weaponId) {
-          bot.weaponId = newWeaponId;
-          if (players[bot.id]) players[bot.id].weaponId = newWeaponId;
-          const newW = WEAPONS.find(w => w.id === newWeaponId);
-          if (newW) { bot.botMag = newW.mag; bot.botAmmo = newW.mag; bot.botReserve = newW.reserve || 90; }
-        }
-      }
-    }
-
-    // 💣 Utility usage — throw a grenade-style utility occasionally if hostile + in range
-    if (bot.utilityId && bot.utilityUsesLeft > 0 && now >= (bot.nextUtilityAt || 0) && !(bot.nightmare && window.NM)) {   // (a Nightmare bot's Frag is NM.utility's: tactical, not random)
-      const myMe2 = sensedTarget?.isPlayer && !sensedTarget._phantom ? sensedTarget : null;
-      if (myMe2 && !isDead && bot.team === 'enemy' && botShotClear(bot, myMe2, bot.utilityId)) {
-        const d2 = Math.hypot(bot.x - myMe2.x, bot.z - myMe2.z);
-        if (d2 < 14 && d2 > 4) {
-          // Use frag-like (explosive) utilities — others are silently consumed
-          const util = SUPPORT_ITEMS.find(s => s.id === bot.utilityId);
-          if(util?.id==='flashbang_basic'){
-            const direction=new THREE.Vector3(myMe2.x-bot.x,.2*d2,myMe2.z-bot.z).normalize();
-            spawnFlashbang(new THREE.Vector3(bot.x,(bot.y||0)+1.3,bot.z),direction,'botflash_'+bot.id+'_'+now,bot.id);
-          }else if(util&&(util.id==='bounce_pad'||util.id==='bear_trap')){
-            window.PVP_FIELD_UTILITIES?.deployForBot(bot,util);
-          }else if (util && (util.damage >= 60 || util.id === 'frag')) {
-            // Apply damage directly (simplest; no projectile sim for bots)
-            applyBotDamageToPlayer && applyBotDamageToPlayer(util.id, bot.id);
-            // Show a brief AOE FX at the player's feet for visual feedback
-            spawnAbilityAOEFX(new THREE.Vector3(myMe2.x || camera.position.x, 0.1, myMe2.z || camera.position.z),
-              util.radius || 4, util.bulletColor || 0xff8844);
-          }
-        }
-      }
-      bot.utilityUsesLeft--;
-      bot.nextUtilityAt = now + 10000 + Math.random() * 8000;
-    }
-
-    // ── Vertical physics: bots can be launched, slide-jump, and climb ramp/landing heights.
-    {
-      const curY = bot.y || 0;
-      const holds = bot._lobbyVisitor ? botGroundYAt : botSupportY;
-      const groundY = holds(bot.x, bot.z, curY, 1.05, 2.2);
-      const airborne = (bot.yVel || 0) !== 0 || curY > groundY + 0.05;
-      if (airborne) {
-        bot.yVel = (bot.yVel || 0) - GRAVITY * dt;
-        bot.y = curY + bot.yVel * dt;
-        const landY = holds(bot.x, bot.z, bot.y || 0, (bot.y || 0) < -0.05 ? 0.35 : 1.2, 6.0);   // (once below the floor there is no clambering back up)
-        if ((bot.y || 0) <= landY && bot.yVel <= 0) { bot.y = landY; bot.yVel = 0; bot._airCarryX = 0; bot._airCarryZ = 0; bot._padFlight=false; }
-      } else {
-        bot.y = groundY; bot.yVel = 0;
-      }
-      if (MAP_VOID[activeMapName] && (bot.y || 0) < MAP_VOID[activeMapName].killY) {                // fell through a gap
-        killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
-        continue;
-      }
-    }
-
-    // ── Horizontal knockback (bat): a decaying push, applied here so it
-    // composes with the bot's own chase movement below instead of fighting
-    // it — the AI's `nx = bot.x + moveX` picks up wherever this leaves off ──
-    if (bot.kbVX || bot.kbVZ) {
-      bot.x += bot.kbVX * dt;
-      bot.z += bot.kbVZ * dt;
-      if (isBotOutOfBoundsXZ(bot.x, bot.z)) {
-        killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
-        continue;
-      }
-      const kbFriction = bot._padFlight?1:Math.max(0, 1 - dt * 6);
-      bot.kbVX *= kbFriction; bot.kbVZ *= kbFriction;
-      if (Math.abs(bot.kbVX) < 0.05) bot.kbVX = 0;
-      if (Math.abs(bot.kbVZ) < 0.05) bot.kbVZ = 0;
-    }
-
-    // ── Frost slow: regen +2/sec, lethal at 0 ────────────────────────────────
-    if (bot.frostSlow != null) {
-      bot.frostSlow = Math.min(100, bot.frostSlow + dt * 2);
-      if (bot.frostSlow <= 0 && !bot.dead) {
-        bot.dead = true;
-        if (players[bot.id]) players[bot.id].dead = true;
-        const mesh = remoteMeshes[bot.id];
-        if (mesh) {
-          mesh.visible = false;
-          // Visual icicle: leave a frozen sprite briefly
-          const ice = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.6, 6), new THREE.MeshLambertMaterial({ color: 0x99eeff, transparent: true, opacity: 0.8 }));
-          ice.position.set(bot.x, 0.8, bot.z);
-          scene.add(ice);
-          setTimeout(() => scene.remove(ice), 1500);
-        }
-        myKills++;
-        creditWeaponKill(currentEquippedId());
-        saveKillReplay(bot.id, currentEquippedId());
-        const kc = document.getElementById('kill-count');
-        if (kc) kc.textContent = `Kills: ${myKills}`;
-        showAnnouncement('FROZEN', players[bot.id]?.name || 'Bot', '#99eeff', 1400);
-        onEntityDied(bot.id, myId);
-        setTimeout(() => clientRespawnBot(bot.id), 3000);
-        continue;
-      }
-    }
-
-    if (bot._stunActive) {
-      syncBotMesh(bot);
-      continue; // stunned bots skip decisions/shooting, but physics above still runs
-    }
-
-    // During countdown: bots walk toward the centre so they're in position when it ends
-    if (!roundLive) continue; // frozen during countdown
-    if (bot.squad) { zombieSquadThink(bot, dt); continue; }    // 🪖 the squad in Zombie Survival's opening: they walk with you
-    if (bot.boss) continue;                                      // 🤖 the Warden is driven by updateBoss (and does not move)
-    if (bot.zombie) { zombieThink(bot, dt, now); continue; }   // 🧟 a zombie has no aim, no cover and no plan: it comes for you
-    try {
-
-    // ── Turret mode: stationary, rotates and fires only ──────────────────────
-    if (bot.state === 'turret') {
-      const target = sensedTarget;
-      if (target) {
-        bot.rotY = Math.atan2(-(target.x - bot.x), -(target.z - bot.z));
-        const dist = Math.hypot(target.x - bot.x, target.z - bot.z);
-        const targetZ = target.z;
-        // Turret fires through its slit — only needs target to be in front (not through back wall)
-        if (dist < 50 && targetZ < bot.z - 1.5 && now - bot.lastShot > 55 && botShotClear(bot, target, 'mg42')) {
-          const tx = target.x, tz = target.z;
-          {
-            bot.lastShot = now;
-            if (target.isPlayer) {
-              const _mpType = meleeAbilityBuff?.type;
-              const _turretHits = botShotHitsPlayer(bot, dist).hit; // duck below the slit to dodge
-              if (_turretHits && !isShielded() && !isRiotShieldBlocking() && _mpType !== 'parry' && _mpType !== 'deflect') {
-                scheduleBotHitOnPlayer(bot.id, 'mg42', dist, 145);
-              } else if (_turretHits && !isShielded() && _mpType === 'deflect') {
-                triggerDeflectImpact(_fallbackDeflectWorldPos());
-                const _defPos1 = remoteMeshes[bot.id] ? remoteMeshes[bot.id].position.clone().setY(1.0) : camera.position.clone().setY(1.0);
-                emitHit(bot.id, `deflect_${myId}_${Date.now()}`, 'katana', _defPos1);
-              }
-            } else if (target.botRef && !friendlyFireBlocked(target.botRef.id, bot.id)) {
-              const dmg = 15;
-              target.botRef.hp = Math.max(0, target.botRef.hp - dmg);
-              if (target.botRef.hp <= 0 && !target.botRef.dead) {
-                botFellsBot(target.botRef, bot, 'mg42', `trt_${now}`);
-              } else {
-                socket.emit('hitBot', { botId: target.botRef.id, weapon: 'mg42',
-                                        bulletId: `trt_${now}`, killerId: bot.id, headshot: false });
-              }
-            }
-            // Visual tracer
-            const origin = botWeaponOrigin(bot);
-            const dir = target._shotPoint.clone().sub(origin).normalize();
-            spawnLocalBullet(origin, dir, `trt_${bot.id}_${now}`, false, 145, 0xffcc55, 0.055, 'mg42');
-          }
-        }
-      }
-      // +PI so the face (+Z side of the head) points along forward, matching the
-      // remote-player convention. Without this, bot heads render backwards.
-      syncBotMesh(bot);
-      continue; // skip movement block
-    }
-
-    const _realTarget = sensedTarget;
-    const target = (bot.nightmare && window.NM) ? NM.perceive(bot, _realTarget, now) : _realTarget;   // 😈 what it knows: the real target in line of sight, otherwise a remembered / searched point
-    let moveX = 0, moveZ = 0;
-    tickBotMeleeAbility(bot,target,dt,now,roundLive);
-
-    // ── Detect HP drop (bot was just hit) ─────────────────────────────────
-    const wasHit = (bot.prevHp !== undefined && bot.hp < bot.prevHp);
-    bot.prevHp = bot.hp;
-
-    // ── Tick tactical timer ───────────────────────────────────────────────
-    bot.tacTimer  = (bot.tacTimer  || 0) - dt;
-    bot.strafeFlipTimer = (bot.strafeFlipTimer || 0) - dt;
-
-    if (!target) {
-      // 🛋️ Lobby duel staging: a willing bot assigned to a slot walks there, then idles.
-      if(inLobby){
-        if(!bot._duelGoto && (!bot._lobbyGoal || Math.hypot(bot.x-bot._lobbyGoal.x,bot.z-bot._lobbyGoal.z)<.5)){
-          if(!bot._lobbyIdleUntil)bot._lobbyIdleUntil=now+2000+Math.random()*4000;
-          if(now>bot._lobbyIdleUntil){
-            const points=lobbyNavigation().nodes;
-            bot._lobbyGoal=points[Math.floor(Math.random()*points.length)];bot._lobbyIdleUntil=0;
-            if(bot._lobbyVisitor && Math.random()<.12)showBotSpeech(bot,['Checking the squad hall.','The Admin knows something.','One more match, probably.','Saving up for a new skin.'][Math.floor(Math.random()*4)],2600,'#ade6d2');
-          }
-        }
-        const goal=bot._duelGoto || bot._lobbyGoal;
-        const step=goal?lobbyWalk(bot,goal,dt):{x:0,z:0};
-        moveX=step.x;moveZ=step.z;
-        if(moveX||moveZ)bot.rotY=Math.atan2(-moveX,-moveZ);
-        bot.state=bot._duelGoto?'duel_stage':'wander';
-      } else {
-        // Wander
-        bot.state = 'wander';
-        bot.wanderTimer -= dt;
-        if (bot.wanderTimer <= 0) { bot.wanderAngle += (Math.random()-0.5)*1.8; bot.wanderTimer = 1.5 + Math.random()*2; }
-        moveX = Math.sin(bot.wanderAngle) * 4 * dt;
-        moveZ = Math.cos(bot.wanderAngle) * 4 * dt;
-        bot.rotY = Math.atan2(-moveX, -moveZ);
-      }
-    } else {
-      const dx = target.x - bot.x, dz = target.z - bot.z;
-      const dist = Math.sqrt(dx*dx + dz*dz);
-      bot.rotY = Math.atan2(-dx, -dz);
-
-      // ── State transitions ───────────────────────────────────────────────
-
-      // Melee charge: enemy bot + player is critically low HP
-      const playerLow = playerHp < 80 && !isDead;
-      // MEDIUM/HARD: only initiate melee charge if player is within reasonable range (don't sprint across the map)
-      const meleeChargeMaxStart = bot.difficulty && bot.difficulty !== 'easy' ? 12 : 999;
-      // HARD/EXPERT: NEVER charge into someone with a close-range demolition weapon — keep distance instead
-      const skipMeleeCharge = (bot.difficulty === 'hard' || bot.difficulty === 'expert') && playerHasScaryCloseWeapon();
-      if (bot.state === 'melee_charge') bot.state = 'chase';
-      // HARD/EXPERT: if already charging and player has a scary weapon, abort immediately
-      if ((bot.difficulty === 'hard' || bot.difficulty === 'expert') && bot.state === 'melee_charge' && playerHasScaryCloseWeapon()) {
-        bot.state = 'flank'; bot.tacTimer = 0;
-        bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-      }
-      // Cancel melee charge if player recovered or died
-      if (bot.state === 'melee_charge' && (!playerLow || isDead)) {
-        bot.state = 'chase'; bot.tacTimer = 0;
-      }
-      // MEDIUM/HARD: abandon charge if player gets far away (no infinite sprint)
-      if (bot.state === 'melee_charge' && bot.difficulty && bot.difficulty !== 'easy'
-          && dist > (bot.meleeChargeAbandonDist || 18)) {
-        bot.state = 'chase'; bot.tacTimer = 0;
-      }
-      // Melee charge expires
-      if (bot.state === 'melee_charge' && bot.tacTimer <= 0) {
-        bot.state = 'chase';
-      }
-
-      // Cover: just took a hit → duck behind nearest wall
-      if (wasHit && bot.hp > 0 && bot.state !== 'melee_charge' && bot.state !== 'cover') {
-        const cp = findBotCover(bot, target);
-        if (cp) { bot.state = 'cover'; bot.coverPt = cp; bot.tacTimer = 2.5 + Math.random() * 2; }
-      }
-      // Exit cover after timer
-      if (bot.state === 'cover' && bot.tacTimer <= 0) {
-        bot.state = 'flank'; bot.tacTimer = 2 + Math.random() * 2;
-        bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        bot.strafeFlipTimer = 1.5 + Math.random() * 2;
-      }
-
-      // ── Player command override: react physically to quick-chat (Z key) ───
-      const cmdOv = bot._commandOverride;
-      const cmdActive = cmdOv && now < cmdOv.until && bot.team === 'ally';
-      if (cmdActive) {
-        switch (cmdOv.type) {
-          case 'run':
-          case 'fallback': {
-            // Go to nearest cover, regardless of personal flee logic
-            if (bot.state !== 'cover') {
-              const cp = findBotCover(bot, target) || { x: bot.team === 'ally' ? bot.x : 0, z: 35 }; // fallback toward ally side
-              bot.state = 'cover';
-              bot.coverPt = cp;
-              bot.tacTimer = (cmdOv.until - now) / 1000;
-            }
-            break;
-          }
-          case 'charge':
-          case 'group_push': {
-            // Force chase, cancel hit-and-run + cover
-            bot.state = 'chase';
-            bot.coverPt = null;
-            bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-            break;
-          }
-          case 'cover_player': {
-            // Move TOWARD the player position to defend them
-            const pdx = cmdOv.coverPos.x - bot.x, pdz = cmdOv.coverPos.z - bot.z;
-            const pdist = Math.hypot(pdx, pdz);
-            if (pdist > 4) {
-              // Head toward player as a chase target
-              bot.state = 'chase';
-              bot._coverPlayerActive = true;
-              // Override the move vector this frame
-              bot._coverMoveX = (pdx / pdist) * 9 * dt;
-              bot._coverMoveZ = (pdz / pdist) * 9 * dt;
-            } else {
-              bot._coverPlayerActive = true;
-              bot._coverMoveX = 0; bot._coverMoveZ = 0;
-              bot.state = 'flank';
-            }
-            break;
-          }
-          case 'spotted': {
-            // Add the player's current position to team sightings so all expert bots know
-            teamSightings[bot.team] = { x: camera.position.x, z: camera.position.z, t: now };
-            // Push toward player
-            bot.state = 'chase';
-            bot.hitAndRunUntil = 0;
-            break;
-          }
-          case 'flank': {
-            // Move wide perpendicular to the line bot→target
-            const dx = target.x - bot.x, dz = target.z - bot.z;
-            const len = Math.max(0.01, Math.hypot(dx, dz));
-            const perpX = -dz / len, perpZ = dx / len;
-            const side = (bot.id.charCodeAt(bot.id.length - 1) & 1) ? 1 : -1;
-            bot.hitAndRunTarget = botMapRepositionPoint(bot,
-              bot.x + perpX * side * 12 + dx / len * 4,
-              bot.z + perpZ * side * 12 + dz / len * 4);
-            bot.hitAndRunUntil = bot.hitAndRunTarget ? Math.min(cmdOv.until, now + 2500) : 0;
-            bot.state = 'flank';
-            break;
-          }
-          case 'hold': {
-            // Stay in place, just shoot. Cancel movement, hold current position.
-            bot.state = 'flank'; // flank still allows shooting; movement gets overridden
-            bot._holdPosActive = true;
-            bot.hitAndRunUntil = 0;
-            break;
-          }
-          case 'regroup': {
-            // Sprint toward the player's position (cmdOv.coverPos was set at command time)
-            const rdx = cmdOv.coverPos.x - bot.x, rdz = cmdOv.coverPos.z - bot.z;
-            const rdist = Math.hypot(rdx, rdz);
-            if (rdist > 3) {
-              bot.state = 'chase';
-              bot._regroupMoveX = (rdx / rdist) * 12 * dt;
-              bot._regroupMoveZ = (rdz / rdist) * 12 * dt;
-              bot._regroupActive = true;
-            } else {
-              bot._regroupActive = false;
-              bot.state = 'flank';
-            }
-            break;
-          }
-          case 'cover_sniper': {
-            // Heads down — go to nearest cover, low profile
-            if (bot.state !== 'cover') {
-              const cp = findBotCover(bot, target);
-              if (cp) {
-                bot.state = 'cover';
-                bot.coverPt = cp;
-                bot.tacTimer = (cmdOv.until - now) / 1000;
-              }
-            }
-            break;
-          }
-          case 'watch_flank': {
-            // Just look around — random direction jiggle this frame
-            bot.rotY = (bot.rotY || 0) + (Math.random() - 0.5) * 0.5;
-            // No movement override; bot still does normal behavior otherwise
-            break;
-          }
-          case 'scatter': {
-            // Pick a scatter direction once and stick to it (perpendicular to player + away)
-            if (!bot._scatterAngle) {
-              const px = cmdOv.coverPos.x, pz = cmdOv.coverPos.z;
-              const away = Math.atan2(bot.z - pz, bot.x - px);
-              // Random offset ±90° so each ally goes a different direction
-              bot._scatterAngle = away + (Math.random() - 0.5) * Math.PI;
-            }
-            const sa = bot._scatterAngle;
-            bot._scatterMoveX = Math.cos(sa) * 11 * dt;
-            bot._scatterMoveZ = Math.sin(sa) * 11 * dt;
-            bot.state = 'flank';
-            bot.hitAndRunUntil = 0;
-            bot._scatterActive = true;
-            break;
-          }
-          case 'distract': {
-            // Push out into LOS of nearest enemy and shoot loudly to draw aggro
-            // Find nearest enemy bot to "show off" to
-            let nearestEnemy = null, nDist = Infinity;
-            for (const ob of gameBots) {
-              if (ob.dead || ob.team === bot.team || ob.id === bot.id) continue;
-              if (!bot._vision?.samples.get(ob.id)?.visible) continue;
-              const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
-              if (d < nDist) { nDist = d; nearestEnemy = ob; }
-            }
-            if (nearestEnemy) {
-              // Move toward an exposed spot — straight toward enemy minus a bit
-              bot.state = 'chase';
-              bot.coverPt = null;
-              bot.hitAndRunUntil = 0;
-              const edx = nearestEnemy.x - bot.x, edz = nearestEnemy.z - bot.z;
-              const ed = Math.max(0.01, Math.hypot(edx, edz));
-              bot._distractMoveX = (edx / ed) * 9 * dt;
-              bot._distractMoveZ = (edz / ed) * 9 * dt;
-              bot._distractActive = true;
-            }
-            break;
-          }
-        }
-      } else if (bot._commandOverride && now >= bot._commandOverride.until) {
-        bot._commandOverride = null;
-        bot._coverPlayerActive = false;
-        bot._holdPosActive = false;
-        bot._regroupActive = false;
-        bot._scatterActive = false;
-        bot._distractActive = false;
-        bot._scatterAngle = 0;
-      }
-
-      // HARD/EXPERT: comprehensive flee check — many situations make bots want to disengage
-      const isExpert = bot.difficulty === 'expert';
-      // Suppress flee while complying with a charge/push order (committed to attack)
-      const fleeSuppressed = cmdActive && (cmdOv.type === 'charge' || cmdOv.type === 'group_push' || cmdOv.type === 'cover_player');
-      const fleeReason = fleeSuppressed ? null : botShouldFlee(bot, dist);
-      const URGENT_FLEE = new Set(['low_hp','panic','frosted','scary_close','reloading']);
-      if (fleeReason && bot.state !== 'cover' && bot.state !== 'melee_charge') {
-        const cp = findBotCover(bot, target);
-        if (cp) {
-          bot.state = 'cover';
-          bot.coverPt = cp;
-          // Longer cover commit for more urgent reasons
-          const urgentTime = (fleeReason === 'low_hp' || fleeReason === 'panic' || fleeReason === 'frosted') ? 5 : 3;
-          bot.tacTimer = urgentTime + Math.random() * 1.5;
-          // Speech bubble: react to the flee trigger
-          if (bot._fleeReason !== fleeReason) {
-            const line = pickThought(fleeReason);
-            if (line) showBotSpeech(bot, line, 2400, '#ff8888');
-          }
-          bot._fleeReason = fleeReason; // store for HUD/debug
-        } else {
-          // No cover available → at least force a flank away
-          bot.state = 'flank';
-          bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-          bot.strafeFlipTimer = 1.5;
-        }
-      }
-      // HARD/EXPERT: aggressive charge check — only fires when no URGENT flee reason
-      // Charges have priority over non-urgent flee (e.g., outmatched, losing_trade) when bot has clear advantage.
-      const chargeReason = (!fleeReason || !URGENT_FLEE.has(fleeReason)) ? botShouldCharge(bot, dist) : null;
-      if (chargeReason && bot.state !== 'melee_charge') {
-        // Speech bubble on new charge reason
-        if (bot._chargeReason !== chargeReason) {
-          const line = pickThought(chargeReason);
-          if (line) showBotSpeech(bot, line, 2200, '#ffaa44');
-        }
-        bot._chargeReason = chargeReason;
-        // Override prior flee state set above (if non-urgent) → push close
-        bot.state = 'chase';
-        bot.coverPt = null;
-        bot.tacTimer = 0;
-      }
-
-      // EXPERT: hit-and-run — after firing, periodically reposition to a new flanking spot
-      if (isExpert && now >= bot.nextRunCheck) {
-        const tune = bot.tune || botTuning(bot.difficulty);
-        bot.nextRunCheck = now + 3200 + Math.random() * 1200;
-        // Reposition occasionally, but never so often that Expert stops applying pressure.
-        if (now > bot.hitAndRunUntil && bot.state !== 'cover' && bot.state !== 'melee_charge' && dist < 24 && Math.random() < tune.hitRunChance) {
-          // Pick a perpendicular reposition point relative to target
-          const dx = target.x - bot.x, dz = target.z - bot.z;
-          const len = Math.max(0.01, Math.hypot(dx, dz));
-          const perpX = -dz / len, perpZ = dx / len;
-          const side = Math.random() < 0.5 ? 1 : -1;
-          const moveDist = 5 + Math.random() * 4;
-          bot.hitAndRunTarget = botMapRepositionPoint(bot,
-            bot.x + perpX * side * moveDist + dx / len * 2,
-            bot.z + perpZ * side * moveDist + dz / len * 2);
-          bot.hitAndRunUntil = bot.hitAndRunTarget ? now + 1500 + Math.random() * 800 : 0;
-        }
-      }
-
-      // EXPERT: player is reloading → push hard, UNLESS they have a scary close weapon (reload ends fast)
-      const playerReloading = target.isPlayer && (typeof reloading !== 'undefined' && reloading);
-      if (isExpert && playerReloading && bot.state !== 'melee_charge' && dist < 18 && !playerHasScaryCloseWeapon()) {
-        bot.state = 'chase'; // sprint toward
-        bot.hitAndRunUntil = 0; // cancel hit-and-run if running
-      }
-
-      // EXPERT: weapon-aware engagement — counter the player's current weapon
-      let preferDist = null;
-      if (isExpert && target.isPlayer && typeof currentWeapon !== 'undefined' && currentWeapon) {
-        const cls = classifyWeapon(currentWeapon.id);
-        // If player has a close-range weapon → bot stays far. If player has long-range → bot closes in.
-        if (cls === 'close')      preferDist = 18;   // outrange shotguns/flamethrower
-        else if (cls === 'long')  preferDist = 6;    // get in their face vs snipers
-        else                       preferDist = 12;
-        // DPS-aware: if player's weapon out-DPSes ours, prefer more cover/distance
-        const playerDPS = WEAPON_DPS_CACHE[currentWeapon.id] || 150;
-        if (playerDPS > bot.dps * 1.2 && bot.hp < 200) {
-          // Outgunned → seek cover instead of brawling
-          if (bot.state !== 'cover') {
-            const cp = findBotCover(bot, target);
-            if (cp) { bot.state = 'cover'; bot.coverPt = cp; bot.tacTimer = 2.0 + Math.random() * 1.5; }
-          }
-          preferDist = Math.max(preferDist, 16);
-        }
-      }
-      // HARD: personality-based engagement preferences
-      if (preferDist == null) {
-        if (bot.personality === 'sniper')    preferDist = 22;
-        else if (bot.personality === 'camper')  preferDist = 14;
-        else if (bot.personality === 'aggressor') preferDist = 5;
-        else if (bot.personality === 'tactician') preferDist = 11;
-      }
-      // HARD/EXPERT: hard cap — if player wields a demolition close-range weapon, force >=20m engagement
-      if ((bot.difficulty === 'hard' || bot.difficulty === 'expert') && target.isPlayer && playerHasScaryCloseWeapon()) {
-        preferDist = Math.max(preferDist || 20, 20);
-        // Cancel any active hit-and-run if it would put us closer to the player
-        if (bot.hitAndRunTarget && Math.hypot(bot.hitAndRunTarget.x - camera.position.x, bot.hitAndRunTarget.z - camera.position.z) < dist) {
-          bot.hitAndRunUntil = 0;
-          bot.hitAndRunTarget = null;
-        }
-      }
-      // HARD/EXPERT: any flee reason → push preferred distance up significantly
-      if (fleeReason) {
-        const fleeDist = fleeReason === 'low_hp' || fleeReason === 'panic' ? 24
-                       : fleeReason === 'frosted' || fleeReason === 'reloading' ? 22
-                       : fleeReason === 'outnumbered' || fleeReason === 'last_one' ? 20
-                       : 16;
-        preferDist = Math.max(preferDist || fleeDist, fleeDist);
-        // Cancel any hit-and-run that would put us in danger
-        bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-      }
-      // HARD/EXPERT: charging → push preferred distance way DOWN (rush in)
-      if (chargeReason) {
-        // Finishers want point-blank; others just want close range
-        const chargeDist = chargeReason === 'finisher' || chargeReason === 'airborne' ? 3 : 5;
-        preferDist = Math.min(preferDist == null ? chargeDist : preferDist, chargeDist);
-        // Cancel hit-and-run while charging — go straight in
-        bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-      }
-
-      // ── Close-combat avoidance: back away unless we have absolute advantage ─
-      // Applies to ALL difficulties (including easy) when fighting the player.
-      // Bot only commits to close range if its weapon out-DPSes the player or it's a close-range class AND HP is healthy.
-      const isPlayerTarget = target.isPlayer && bot.team === 'enemy' && !isDead;
-      if (isPlayerTarget && dist < 6 && bot.state !== 'cover' && bot.state !== 'melee_charge') {
-        if (!hasCloseRangeAdvantage(bot)) {
-          // Force a back-away flank at ~10m
-          bot.state = 'flank';
-          preferDist = Math.max(preferDist || 10, 10);
-          if (!bot.strafeFlipTimer || bot.strafeFlipTimer <= 0) {
-            bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-            bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-          }
-        }
-      }
-
-      // Distance-based state selection (only when not in special states)
-      if (bot.state !== 'cover' && bot.state !== 'melee_charge') {
-        // Personality-modified thresholds
-        const chaseThresh = preferDist != null ? preferDist + 6 : 20;
-        const closeThresh = preferDist != null ? Math.max(3, preferDist - 3) : 5;
-        if (dist > chaseThresh) {
-          bot.state = 'chase';
-        } else if (dist > closeThresh) {
-          if (bot.state === 'chase' || bot.state === 'wander') {
-            bot.state = 'flank';
-            bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-            bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-            bot.tacTimer = 3 + Math.random() * 3;
-          }
-        } else {
-          // HARD/EXPERT: if player has a scary close-range weapon, ALWAYS flank (back away), never rush
-          if ((bot.difficulty === 'hard' || bot.difficulty === 'expert') && isPlayerTarget && playerHasScaryCloseWeapon()) {
-            bot.state = 'flank';
-          }
-          // Close range: only rush if we have the advantage; otherwise hold flank for back-away
-          else if (isPlayerTarget && !hasCloseRangeAdvantage(bot)) {
-            bot.state = 'flank';
-          } else {
-            bot.state = (bot.personality === 'sniper') ? 'flank' : 'chase';
-          }
-        }
-      }
-
-      // Flip strafe direction periodically
-      if (bot.strafeFlipTimer <= 0) {
-        bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-      }
-
-      const simMelee=window.PVP_BATTLE_SIM?.active && bot._simUnit!=null && MELEE_ITEMS.some(m=>m.id===bot.weaponId);
-      if(simMelee)bot.state='chase';
-      const _strat = simMelee && dist<6 ? null : simulation ? window.PVP_BATTLE_SIM.plannedMove(bot,target,dt,now,()=>botStrategy(bot,target,dt,now)) : botStrategy(bot,target,dt,now);
-      // ── Movement by state ───────────────────────────────────────────────
-      if (bot.state === 'melee_charge') {
-        // Sprint straight at player, ignoring walls; swing when close
-        const spd = 13 * dt;
-        if (dist > 1.8) {
-          moveX = (dx / dist) * spd;
-          moveZ = (dz / dist) * spd;
-        } else if (target.isPlayer && !target._phantom && botShotClear(bot, target, 'bat') && now - bot.lastShot > 750) {
-          bot.lastShot = now;
-          if (bot.team === 'enemy' && !isShielded() && !isRiotShieldBlocking()) {
-            const _mp = meleeAbilityBuff?.type;
-            if (_mp === 'parry' || _mp === 'deflect') {
-              if (_mp === 'deflect') {
-                triggerDeflectImpact(_fallbackDeflectWorldPos());
-                const _defPos2 = remoteMeshes[bot.id] ? remoteMeshes[bot.id].position.clone().setY(1.0) : camera.position.clone().setY(1.0);
-                emitHit(bot.id, `deflect_${myId}_${Date.now()}`, 'katana', _defPos2);
-              }
-            } else {
-              botHitsMe(bot.id, 'bat');
-            }
-          }
-          const hitPos = new THREE.Vector3(bot.x + dx * 0.5, 1.3, bot.z + dz * 0.5);
-          spawnHitParticle(hitPos);
-        }
-      } else if (bot.state === 'cover') {
-        // Sprint to cover point; once there, peek-shoot briefly before timer expires
-        const cpDx = bot.coverPt.x - bot.x, cpDz = bot.coverPt.z - bot.z;
-        const cpDist = Math.hypot(cpDx, cpDz);
-        if (cpDist > 0.7) {
-          const spd = 10 * dt;
-          moveX = (cpDx / cpDist) * spd;
-          moveZ = (cpDz / cpDist) * spd;
-        } else if (bot.tacTimer < 0.8) {
-          // Peek: sidestep out of cover to shoot
-          const perpX = -dz / Math.max(dist, 0.01);
-          const perpZ =  dx / Math.max(dist, 0.01);
-          moveX = perpX * bot.strafeDir * 6 * dt;
-          moveZ = perpZ * bot.strafeDir * 6 * dt;
-        }
-      } else if (_strat) {
-        moveX = _strat.x; moveZ = _strat.z;
-      } else if (bot.state === 'flank') {
-        // HOLD POSITION override: don't move, just shoot
-        if (bot._holdPosActive) {
-          moveX = 0; moveZ = 0;
-        } else
-        // SCATTER override: sprint in pre-chosen scatter direction
-        if (bot._scatterActive && bot._scatterMoveX != null) {
-          moveX = bot._scatterMoveX;
-          moveZ = bot._scatterMoveZ;
-        } else
-        // EXPERT: hit-and-run takes priority — sprint to repositioning target
-        if (isExpert && now < bot.hitAndRunUntil && bot.hitAndRunTarget) {
-          const hdx = bot.hitAndRunTarget.x - bot.x, hdz = bot.hitAndRunTarget.z - bot.z;
-          const hdist = Math.hypot(hdx, hdz);
-          if (hdist > 0.5) {
-            const spd = 11 * dt;
-            moveX = (hdx / hdist) * spd;
-            moveZ = (hdz / hdist) * spd;
-          } else {
-            bot.hitAndRunUntil = 0; // arrived
-          }
-        } else {
-          // ── KITE-RETREAT: if player has a scary close weapon and we're too close ──
-          // Run mostly AWAY from the player and pick the open path (no wall-hugging)
-          const scaryClose = target.isPlayer && bot.team === 'enemy' && !isDead
-                          && typeof playerHasScaryCloseWeapon === 'function' && playerHasScaryCloseWeapon()
-                          && dist < (preferDist || 16);
-          if (scaryClose) {
-            const spd = 12 * dt; // even faster — sprint to escape
-            // Sample 16 candidate angles around the FULL 360° (not just back-facing)
-            // so bots can escape sideways or even briefly toward the player if their back is to a wall.
-            let bestAngle = 0, bestScore = -Infinity, bestCandX = 0, bestCandZ = 0;
-            const playerAngle = Math.atan2(-dz, -dx); // points away from player
-            for (let i = 0; i < 16; i++) {
-              const a = (i / 16) * Math.PI * 2; // 0..360°
-              const candX = Math.cos(a), candZ = Math.sin(a);
-              // Probe 4m ahead — longer probe to find truly open paths
-              const probeX = bot.x + candX * 4;
-              const probeZ = bot.z + candZ * 4;
-              const clearAhead = hasLineOfSight(bot.x, bot.z, probeX, probeZ);
-              // Distance from probe to player (higher = better — we want to be farther)
-              const newDist = Math.hypot(probeX - target.x, probeZ - target.z);   // was tx/tz: never defined, so this threw every frame
-              // Penalize directions that point TOWARD the player (cosine of angle vs away-vector)
-              const awayAlignment = Math.cos(a - playerAngle); // 1 = perfectly away, -1 = straight at player
-              // Score: huge bonus for clear path, bonus for distance gained, bonus for not facing player
-              const score = (clearAhead ? 20 : -10) + (newDist - dist) * 2 + awayAlignment * 3;
-              if (score > bestScore) {
-                bestScore = score;
-                bestAngle = a;
-                bestCandX = candX; bestCandZ = candZ;
-              }
-            }
-            // Move primarily along the chosen escape vector
-            moveX = bestCandX * spd;
-            moveZ = bestCandZ * spd;
-            bot._kiting = true; // flag for shooting block: prioritize firing while retreating
-            bot._lastKiteAngle = bestAngle;
-          } else {
-            // Normal flank — strafe around target while shooting
-            const perpX = -dz / Math.max(dist, 0.01);
-            const perpZ =  dx / Math.max(dist, 0.01);
-            const spd = 8 * dt;
-            const targetD = (isExpert && preferDist != null) ? preferDist : 10;
-            const leanIn  = dist > targetD + 3 ?  0.4 : (dist < targetD - 3 ? -0.35 : 0);
-            moveX = (perpX * bot.strafeDir * 0.75 + (dx / Math.max(dist,0.01)) * leanIn) * spd;
-            moveZ = (perpZ * bot.strafeDir * 0.75 + (dz / Math.max(dist,0.01)) * leanIn) * spd;
-            bot._kiting = false;
-          }
-        }
-      } else {
-        // chase / rush — direct approach (OR "cover me!" / "regroup" / "distract" override)
-        if (bot._distractActive && bot._distractMoveX != null) {
-          moveX = bot._distractMoveX;
-          moveZ = bot._distractMoveZ;
-        } else if (bot._regroupActive && bot._regroupMoveX != null) {
-          moveX = bot._regroupMoveX;
-          moveZ = bot._regroupMoveZ;
-        } else if (bot._coverPlayerActive && (bot._coverMoveX != null)) {
-          moveX = bot._coverMoveX;
-          moveZ = bot._coverMoveZ;
-        } else if ((bot.stuckTimer || 0) > 0) {
-          bot.stuckTimer -= dt;
-          moveX = Math.sin(bot.wanderAngle) * 7 * dt;
-          moveZ = Math.cos(bot.wanderAngle) * 7 * dt;
-        } else if (dist > (simMelee ? Math.max(.8,(MELEE_ITEMS.find(m=>m.id===bot.weaponId)?.range||2)*.75) : 4)) {
-          const spd = 9 * dt;
-          // Round the wall, not along it: with no line to the target, go to the next point of the route.
-          const wp = simulation ? window.PVP_BATTLE_SIM.navigationPoint(bot,target,()=>botNavPoint(bot,target)) : botNavPoint(bot,target);
-          if (wp) {
-            const wx = wp.x - bot.x, wz = wp.z - bot.z, wl = Math.hypot(wx, wz) || 1;
-            moveX = (wx / wl) * spd; moveZ = (wz / wl) * spd;
-            bot._navUsedAt = now;
-          } else {
-            moveX = (dx / dist) * spd;
-            moveZ = (dz / dist) * spd;
-          }
-        }
-      }
-
-      // ── Shooting (all states except melee_charge which uses swings) ─────
-      if (bot.state !== 'melee_charge' && !simMelee && !(now<(bot._flashBlindUntil||0)) && (!window.PVP_BATTLE_SIM?.active || window.PVP_BATTLE_SIM.canFire(bot))) {
-        const w = WEAPONS.find(w => w.id === bot.weaponId) || WEAPONS[0];
-        const tune = bot.tune || botTuning(bot.difficulty);
-        const isDDayAttacker = bot.state === 'dday_attacker';
-        // MEDIUM/HARD: bot is currently reloading? skip
-        const isReloading = bot.reloadUntil && now < bot.reloadUntil;
-        const guardingTarget=target.isPlayer&&!weaponPiercesDefenses(w.id)&&['parry','deflect'].includes(meleeAbilityBuff?.type);
-        const canShoot = !isReloading && !bot.diceHold && !bot._regularMelee && !guardingTarget;
-        // 🔫 Burst-aware fire interval. Auto weapons fire a rapid burst at
-        // their REAL fireRate, then pause between bursts. Semi weapons keep
-        // the old one-shot-per-interval pacing.
-        let fireInterval;
-        if (isDDayAttacker) {
-          fireInterval = Math.max(w.fireRate, 500) + Math.random() * 400;
-        } else if (w.auto) {
-          fireInterval = (bot.burstLeft || 0) > 0
-            ? Math.max(55, w.fireRate)                          // mid-burst: real auto cadence
-            : tune.fireMin + Math.random() * tune.fireRand;     // between bursts: long pause
-        } else {
-          fireInterval = Math.max(w.fireRate, tune.fireMin) + Math.random() * tune.fireRand;
-        }
-        const tx = target.x;
-        const tz = target.z;
-        const hasLOS = !target._phantom && !!target._sight?.visible;
-
-        // MEDIUM/HARD: reaction time — only "see" the target after a delay
-        if (hasLOS) {
-          if (!bot.firstSeenAt) {
-            bot.firstSeenAt = now;
-            // Speech bubble: spotted the player (only ~25% chance to avoid spam)
-            if (target.isPlayer && bot.team === 'enemy' && Math.random() < 0.25) {
-              const line = pickThought('spotted');
-              if (line) showBotSpeech(bot, line, 1600, '#ffff88');
-            }
-          }
-          // Track last-seen position for hard mode memory
-          bot.lastSeenPos = { x: tx, z: tz };
-          bot.lastSeenAt = now;
-          // EXPERT: telepathic team comms — share sightings of the player with all allies
-          if (bot.difficulty === 'expert' && target.isPlayer) {
-            teamSightings[bot.team] = { x: tx, z: tz, t: now };
-          }
-        } else {
-          bot.firstSeenAt = 0; // reset reaction timer on LOS break
-        }
-        const reactionDone = !bot.reactionMs || (hasLOS && now - bot.firstSeenAt >= bot.reactionMs);
-        const skill = bot.aimSkill || 1;
-        const aimCross = updateBotAimCrosshair(bot, target, tx, tz, dist, w, dt, hasLOS);
-        const aimReady = !target.isPlayer || (aimCross && aimCross.settled);
-        if (hasLOS && aimCross) bot.rotY = Math.atan2(-(aimCross.x - bot.x), -(aimCross.z - bot.z));
-        botScopeTell(bot, w, hasLOS && dist > 14, now);                      // a sniper bot glints as it takes aim
-
-        if(!window.PVP_BATTLE_SIM?.active&&!inLobby){
-          const decision=botAbilityDecision(bot,w,target,dist,now,hasLOS&&reactionDone&&aimReady&&roundLive&&canShoot);
-          if(decision){
-            const ab=decision.ab;
-            bot.nextAbilityAt=now+Math.max(1000,ab.cd||8000)*(bot.difficulty==='medium'?1.2:1);
-            if(decision.kind==='buff')bot._gunAbilityBuff={weapon:w.id,until:now+(ab.duration||3000),rate:ab.rateMult||1,spread:ab.spreadMult??1,speed:ab.speedMult||1};
-            if(decision.kind==='power')bot._gunAbilityPower={weapon:w.id,id:ab.weaponAbId||w.id,speed:ab.speedMult||1,spread:ab.spreadMult??1};
-            if(decision.kind==='volley')bot._gunAbilityVolley={weapon:w.id,left:Math.min(bot.botAmmo,ab.count||w.mag||6),delay:Math.max(30,ab.delay||w.fireRate||80),id:ab.weaponAbId||w.id};
-            if(decision.kind==='airblast'){
-              const dx=target.x-bot.x,dz=target.z-bot.z,length=Math.hypot(dx,dz)||1;
-              const forward=new THREE.Vector3(dx/length,0,dz/length);
-              applyFlameAirImpulse(forward.clone().multiplyScalar(-ab.impulse),bot);
-              const force=forward.clone().multiplyScalar(ab.push*(.4+.6*(1-dist/ab.range)));
-              if(target.isPlayer)applyFlameAirImpulse(force,null,bot.id);
-              else if(target.botRef)applyFlameAirImpulse(force,target.botRef,bot.id);
-            }
-          }
-        }
-        const abilityBuff=bot._gunAbilityBuff?.weapon===w.id&&now<bot._gunAbilityBuff.until?bot._gunAbilityBuff:null;
-        const abilityPower=bot._gunAbilityPower?.weapon===w.id?bot._gunAbilityPower:null;
-        const abilityVolley=bot._gunAbilityVolley?.weapon===w.id?bot._gunAbilityVolley:null;
-        const shotWeaponId=abilityPower?.id||abilityVolley?.id||w.id;
-        const shotSpeed=(w.bulletSpeed||120)*(abilityPower?.speed||abilityBuff?.speed||1);
-        // While kiting (retreating from scary close weapon), reduce fire interval so they shoot while running
-        const kiteFireInterval = bot._kiting ? Math.max(w.fireRate, Math.min(520, tune.fireMin)) + Math.random() * Math.min(260, tune.fireRand) : fireInterval;
-        const shootRange = bot.difficulty === 'expert' ? 46 : bot.difficulty === 'hard' ? 40 : 35;
-        const abilityInterval=abilityVolley?abilityVolley.delay:kiteFireInterval*(abilityBuff?.rate||1);
-        if (canShoot && reactionDone && aimReady && roundLive && dist < shootRange && now - bot.lastShot > abilityInterval) {
-          if (hasLOS && botShotClear(bot, target, shotWeaponId)) {
-            bot.lastShot = now;
-            if(abilityPower)bot._gunAbilityPower=null;
-            if(abilityVolley&&--abilityVolley.left<=0)bot._gunAbilityVolley=null;
-            // 🔫 Burst bookkeeping: start a new 4-8 round burst when empty
-            if (w.auto) {
-              if ((bot.burstLeft || 0) <= 0) bot.burstLeft = 8 + Math.floor(Math.random() * 9);
-              bot.burstLeft--;
-            }
-            // 🛹 Raycast the shot against the player's (crouch-adjusted) hitbox
-            // so ducking/sliding lets shots sail overhead. Auto weapons add an
-            // extra spray-inaccuracy roll on top since they fire fast.
-            // Whether this shot connects is no longer decided here. A real
-            // bullet is spawned below and collided against your hitbox in
-            // updateBullets, so the thing you can see IS the thing that hurts
-            // you. Bot-vs-bot is still resolved instantly; those shots are not
-            // yours to dodge and flying them would cost for no gain.
-            // MEDIUM/HARD: consume ammo, trigger reload when empty
-            if (bot.difficulty && bot.difficulty !== 'easy') {
-              bot.botAmmo--;
-              if (bot.botAmmo <= 0) {
-                const reloadMs = tune.reloadMin + Math.random() * tune.reloadRand;
-                bot.reloadUntil = now + reloadMs;
-                bot.reloadFrom = now;      // so the third-person reload action can read its progress (#53)
-                bot.botAmmo = bot.botMag;
-                bot.burstLeft = 0; // reload interrupts the burst
-                bot._gunAbilityVolley=null;
-                if(w.ability?.shotsFromMag)bot._gunAbilityBuff=null;
-              }
-            }
-            if (target.isPlayer) {
-              /* damage happens when the bullet arrives — see updateBullets */
-            } else if (target.botRef && !friendlyFireBlocked(target.botRef.id, bot.id)) {
-              if(window.PVP_BATTLE_SIM?.active)window.PVP_BATTLE_SIM.damage(target.botRef,bot,window.PVP_BATTLE_SIM.shotDamage(bot,w,(w.damage||25)*falloffMultiplier(w.id,dist)),w.id);
-              else target.botRef.hp = Math.max(0, target.botRef.hp - getClientWeaponDamage(shotWeaponId)*falloffMultiplier(w.id,dist)*(match?.type === 'br' ? 0.2 : 1));   // (King of the Hill: bots wear each other down slowly, or the hundred are gone in two minutes)
-              if (target.botRef.hp <= 0 && !target.botRef.dead) {
-                if(window.PVP_BATTLE_SIM?.active){target.botRef.dead=true;target.botRef._simKillingWeapon=bot.weaponId;}
-                else botFellsBot(target.botRef, bot, shotWeaponId, `bb_${now}`);
-              }
-            }
-            const origin = botWeaponOrigin(bot);
-            // MEDIUM/HARD: skill-based spread reduction (higher aimSkill = tighter shots)
-            // This is the bot's real accuracy now, not decoration on a tracer
-            // nobody measured. It was 0.06 + (dist-8)/100, which comes to 0.18
-            // at 20 m -- the round landing 1.8 m wide of a target 0.8 m across,
-            // missing 91% of the time. It never showed because a dice roll
-            // applied the damage regardless of where the bullet went.
-            // A near-constant angular spread gives the falloff for free: close
-            // range is lethal, long range is survivable, and crossing the bot's
-            // line of fire beats it because the lead is only half-compensated.
-            const botMoving = Math.hypot(moveX, moveZ) > 0.015;
-            const spreadBase = bot.state === 'cover' ? 0.072 : 0.050;
-            const movementSpread = botMoving ? 0.018 : 0;
-            const jumpSpread = (bot.y || 0) > 0.08 ? 0.060 : 0;
-            const slideSpread = now < (bot._slideUntil || 0) ? 0.035 : 0;
-            const spread = w.movementSpread ? 0 : (spreadBase + movementSpread + jumpSpread + slideSpread + Math.max(0, dist - 28) / 1200) / Math.max(0.55, skill)*Math.max(.15,abilityPower?.spread??abilityBuff?.spread??1);
-            // MEDIUM/HARD: bullet leading for player targets
-            let aimX = (target.isPlayer && aimCross ? aimCross.x : tx) + target._shotPoint.x - tx;
-            let aimZ = (target.isPlayer && aimCross ? aimCross.z : tz) + target._shotPoint.z - tz;
-            if (target.isPlayer) {
-              const drift = botAimProfile(bot.nightmare ? 'nightmare' : bot.difficulty).drift * (0.55 + Math.min(1.25, dist / 34));
-              aimX += (Math.random() - 0.5) * drift;
-              aimZ += (Math.random() - 0.5) * drift;
-            }
-            const aimDx = aimX - origin.x, aimDz = aimZ - origin.z;
-            const aimLen = Math.max(Math.hypot(aimDx, aimDz), 0.01);
-            // Aim at a real height instead of firing flat. The shot used to
-            // leave at y 1.5 with a token +/-0.015 of vertical wobble and no
-            // idea where you actually were, because a separate dice roll
-            // decided whether it hit. Now the bullet IS the hit, so it has to
-            // be aimed: at STANDING chest height above your feet, which is why
-            // ducking still works -- crouch and the shot passes over you.
-            let aimUpY = target._shotPoint.y - origin.y;
-            if (target.isPlayer && target._shotPoint === target._sight.points[1]) {
-              const pEye = window._crouchEye || 1.65;
-              const pFeet = camera.position.y - pEye;
-              // It follows your duck, but only partly, and better bots follow it
-              // further. Aiming at standing chest and nothing else made crouching
-              // a total dodge at every range; tracking it perfectly would make
-              // ducking pointless. Half-tracked, crouching makes you a smaller
-              // target rather than an invisible one.
-              const pCrouch = Math.max(0, Math.min(1, (1.65 - pEye) / 0.95));
-              const track = Math.min(0.62, 0.20 + skill * 0.26);
-              aimUpY = (pFeet + 1.25 - pCrouch * 0.55 * track) - origin.y;
-            }
-            const vErr = (Math.random() - 0.5) * spread * 0.9;
-            if (w.holdDraw) aimUpY += arrowDrop(shotWeaponId, aimLen);                     // 🏹 the arrow is heavy: aim over, as you have to
-            const dir = new THREE.Vector3(
-              aimDx / aimLen + (Math.random()-0.5)*spread,
-              aimUpY / Math.max(aimLen, 0.01) + vErr,
-              aimDz / aimLen + (Math.random()-0.5)*spread
-            ).normalize();
-            if (w.movementSpread) applyMovementWeaponSpread(dir,movementWeaponSpread(w,{
-              grounded:Math.abs((bot.y||0)-botGroundYAt(bot.x,bot.z,bot.y||0,1.05,2.2))<=.08 && (bot.yVel||0)===0,
-              speed:Math.hypot(moveX,moveZ)/Math.max(dt,.001),
-              sprinting:now<(bot._slideUntil||0),
-            }));
-            playWeaponSound(w.id, { baseWeapon: w, remote: true, position: origin, source: bot.id });
-            kickCharacter(remoteMeshes[bot.id]);
-            spawnLocalBullet(origin, dir, `bot_${bot.id}_${now}`, false, shotSpeed,
-                             w.bulletColor, w.bulletSize, shotWeaponId, { botId: bot.id, botTeam: bot.team });
-            if (mpHost() && mpTeamMatch()) _botShotsOut.push({ id: bot.id, o: [origin.x, origin.y, origin.z].map(v => +v.toFixed(2)),
-                                              d: [dir.x, dir.y, dir.z].map(v => +v.toFixed(4)), w: shotWeaponId, s: shotSpeed });
-          }
-        }
-      }
-    }
-
-    if(!window.PVP_BATTLE_SIM?.active&&bot._regularMelee){
-      const a=bot._regularMelee;
-      if(a.dash){moveX=a.dx*a.dash/(a.duration/1000)*dt;moveZ=a.dz*a.dash/(a.duration/1000)*dt;}
-    }else if(target&&bot.difficulty!=='easy'){
-      const threat=target.botRef?._regularMelee;
-      const playerSwing=target.isPlayer&&(meleeDash||meleeSlam||meleeSwingT<1&&meleeAbilityBuff);
-      if(threat||playerSwing){
-        const dx=bot.x-target.x,dz=bot.z-target.z,d=Math.hypot(dx,dz);
-        if(d>0&&d<(threat?.radius||4)+2){moveX=dx/d*10*dt;moveZ=dz/d*10*dt;bot.state='flank';}
-      }
-    }
-    // ☣️ Hazard avoidance — steer around damage zones (lava, acid, toxic, fire).
-    // Easy bots are oblivious; medium/hard/expert dodge with rising urgency.
-    if (bot.difficulty && bot.difficulty !== 'easy') {
-      const avoidStrength = bot.difficulty === 'expert' ? 1.6 : bot.difficulty === 'hard' ? 1.2 : 0.8;
-      let pushX = 0, pushZ = 0;
-      const checkZone = (z, pad) => {
-        if (z.safeRects?.some(r => _pointInRotRect(bot.x, bot.z, r, 0.4))) return;
-        if (z.w && z.d) {
-          if (z.safeRects?.length && _pointInRotRect(bot.x, bot.z, z, pad)) {
-            let best = z.safeRects[0], bestD = Infinity;
-            for (const r of z.safeRects) {
-              const d = Math.hypot(bot.x - r.x, bot.z - r.z);
-              if (d < bestD) { best = r; bestD = d; }
-            }
-            const dx = best.x - bot.x, dz = best.z - bot.z, d = Math.hypot(dx, dz) || 1;
-            pushX += dx / d;
-            pushZ += dz / d;
-          } else {
-            const a = -(z.rot || 0), cs = Math.cos(a), sn = Math.sin(a);
-            const dx = bot.x - z.x, dz = bot.z - z.z;
-            const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
-            const hx = z.w * 0.5 + pad, hz = z.d * 0.5 + pad;
-            if (Math.abs(lx) < hx && Math.abs(lz) < hz) {
-              const ox = hx - Math.abs(lx), oz = hz - Math.abs(lz);
-              const localX = ox < oz ? Math.sign(lx || 1) : 0;
-              const localZ = ox < oz ? 0 : Math.sign(lz || 1);
-              pushX += localX * cs + localZ * sn;
-              pushZ += -localX * sn + localZ * cs;
-            }
-          }
-          return;
-        }
-        const ddx = bot.x - z.x, ddz = bot.z - z.z;
-        const d = Math.hypot(ddx, ddz);
-        const danger = (z.r || z.radius || 2) + pad; // react before touching
-        if (d < danger && d > 0.01) {
-          const force = (danger - d) / danger; // 0..1, stronger when closer
-          pushX += (ddx / d) * force;
-          pushZ += (ddz / d) * force;
-        }
-      };
-      const g = activeMapGimmicks;
-      if (g.damageZones) for (const z of g.damageZones) checkZone(z, 2.5);
-      if (g.avoid) for (const z of g.avoid) checkZone(z, 2.0);   // map gimmicks that hurt by their own rules (fire, traffic)
-      // Active burn zones (thermite, fire poker, firework) too
-      for (const z of burnZones) checkZone(z, 2.0);
-      if (pushX || pushZ) {
-        const plen = Math.hypot(pushX, pushZ) || 1;
-        // Blend the repulsion into the planned movement
-        moveX += (pushX / plen) * Math.abs(moveX || 0.08) * avoidStrength * 2;
-        moveZ += (pushZ / plen) * Math.abs(moveZ || 0.08) * avoidStrength * 2;
-      }
-    }
-
-    // 🏋️ Weapon weight slows the bot (same rule as the player). Floor at 0.15.
-    const botEquipped = WEAPONS.find(w => w.id === bot.weaponId);
-    if (botEquipped) {
-      const wgt = (botEquipped.weight != null) ? botEquipped.weight : getDefaultWeaponWeight(botEquipped);
-      const wMult = Math.max(0.15, 1 - wgt);
-      moveX *= wMult;
-      moveZ *= wMult;
-    }
-    // 🎭 Drafted-teammate playstyle: per-character movement speed flavor
-    if (bot.speedMult && bot.speedMult !== 1) { moveX *= bot.speedMult; moveZ *= bot.speedMult; }
-    if (bot._gimSlow != null && bot._gimSlow < 1) { moveX *= bot._gimSlow; moveZ *= bot._gimSlow; }   // map gimmicks: quicksand, vines, flood
-    if (now < (bot._airCarryUntil || 0)) {
-      moveX += (bot._airCarryX || 0) * dt;
-      moveZ += (bot._airCarryZ || 0) * dt;
-    }
-
-    // 🧭 Wall feeler: if the planned step points into a collider, bias toward the
-    // clearer side before collision clamps it. This makes bots round corners
-    // instead of running face-first into the same wall until the stuck timer fires.
-    if (target && Math.hypot(moveX, moveZ) > 0.001 && bot._navUsedAt !== now) {      // (a routed step is already round it)
-      const mLen = Math.hypot(moveX, moveZ) || 1;
-      const fX = moveX / mLen, fZ = moveZ / mLen;
-      const probe = 3.2;
-      if (!hasLineOfSight(bot.x, bot.z, bot.x + fX * probe, bot.z + fZ * probe)) {
-        const lX = -fZ, lZ = fX;
-        const rX = fZ, rZ = -fX;
-        const leftClear = hasLineOfSight(bot.x, bot.z, bot.x + lX * probe, bot.z + lZ * probe);
-        const rightClear = hasLineOfSight(bot.x, bot.z, bot.x + rX * probe, bot.z + rZ * probe);
-        const side = leftClear && !rightClear ? 1 : rightClear && !leftClear ? -1 : (bot.strafeDir || 1);
-        const sX = side > 0 ? lX : rX;
-        const sZ = side > 0 ? lZ : rZ;
-        moveX = (fX * 0.25 + sX * 0.95) * mLen;
-        moveZ = (fZ * 0.25 + sZ * 0.95) * mLen;
-        bot.strafeDir = side;
-        bot.strafeFlipTimer = Math.max(bot.strafeFlipTimer || 0, 0.65);
-      }
-    }
-
-    // 🦘🛹 Bots use JUMP + SLIDE like players, flavored by personality. Only when
-    // alive, grounded, and actively engaging — aggressors juke constantly, snipers/
-    // campers almost never (they'd lose their aim).
-    if(!window.PVP_BATTLE_SIM?.grounded) {
-      // NOTE: `dist` from the target-exists branch is out of scope here (that block
-      // already closed), so recompute it locally. Referencing the old `dist` threw a
-      // ReferenceError that the per-bot try/catch swallowed → bots froze like statues.
-      const engDist = target ? Math.hypot(target.x - bot.x, target.z - bot.z) : Infinity;
-      const engaging = target && !isDead && engDist < 38;
-      const groundY = botGroundYAt(bot.x, bot.z, bot.y || 0, 1.05, 2.2);
-      const onGround = Math.abs((bot.y || 0) - groundY) <= 0.08 && (bot.yVel || 0) === 0;
-      // — Slide: a short low-profile speed burst (boosts this frame's move).
-      if (now < (bot._slideUntil || 0)) {
-        moveX *= 2.05; moveZ *= 2.05;
-      } else if (engaging && onGround && now >= (bot._nextSlideAt || 0)) {
-        const wantSlide = wasHit || bot._kiting
-          || engDist < 20
-          || (bot.personality === 'aggressor' && engDist < 28)
-          || (bot.personality === 'tactician' && engDist < 22 && Math.random() < 0.75);
-        if (wantSlide && Math.random() < (wasHit ? 0.95 : 0.78)) {
-          bot._slideUntil  = now + 850;
-          bot._nextSlideAt = now + 1000 + Math.random() * 1400;
-        } else {
-          bot._nextSlideAt = now + 450 + Math.random() * 700; // re-check soon
-        }
-      }
-      // — Slide jump: if a bot is sliding into an uphill ramp / route, pop up and
-      // carry horizontal speed so it can reach ramps, landings and second floors.
-      if (engaging && onGround && now < (bot._slideUntil || 0) && now >= (bot._nextSlideJumpAt || 0)) {
-        const mLen = Math.hypot(moveX, moveZ);
-        let rampUp = 0;
-        const r = (MAP_RAMPS[activeMapName] || []).find(rr => rampSurfaceAt(rr, bot.x, bot.z) != null);
-        if (r && mLen > 0.001) rampUp = (moveX / mLen) * r.ux + (moveZ / mLen) * r.uz;
-        const wantsHeight = rampUp > 0.15 || engDist < 24 || wasHit;
-        if (wantsHeight && Math.random() < (bot.nightmare ? 0.92 : 0.42)) {      // 😈 no grenade to jump on: a Nightmare bot slides into the ramp and jumps off it, nearly every time
-          const hx = mLen > 0.001 ? moveX / mLen : Math.sin(bot.rotY || 0);
-          const hz = mLen > 0.001 ? moveZ / mLen : Math.cos(bot.rotY || 0);
-          bot.yVel = 10.8 + Math.max(0, rampUp) * 3.2;
-          bot.y = Math.max(bot.y || 0, groundY + 0.03);
-          bot._airCarryX = hx * 7.5;
-          bot._airCarryZ = hz * 7.5;
-          bot._airCarryUntil = now + 620;
-          bot._slideUntil = 0;
-          bot._nextSlideJumpAt = now + 1700 + Math.random() * 1800;
-        } else {
-          bot._nextSlideJumpAt = now + 550 + Math.random() * 900;
-        }
-      }
-      // — Jump: hop mid-fight to dodge/juke. Same impulse as the player's jump.
-      if (engaging && onGround && now >= (bot._nextJumpAt || 0)) {
-        const jumpChance = wasHit ? 0.65
-                         : bot.personality === 'aggressor' ? 0.7
-                         : bot.personality === 'tactician' ? 0.4
-                         : 0.12; // sniper / camper
-        if (Math.random() < jumpChance) { bot.yVel = 13; bot.y = bot.y || 0; }
-        const gap = bot.personality === 'aggressor' ? 1100 : 2200;
-        bot._nextJumpAt = now + gap + Math.random() * 2000;
-      }
-      if (bot.nightmare && target) {                                   // 😈 the extra movement
-        nightmareThink(bot, target, dt, now);
-        if (onGround) bot._airJumpUsed = false;
-        else if (engaging && !bot._airJumpUsed && (bot.yVel || 0) < 1.5 && (bot.y || 0) > groundY + 0.8 && Math.random() < dt * 6) {     // a double jump at the top of the first
-          bot.yVel = AIR_JUMP_VEL; bot._airJumpUsed = true;
-          const ml = Math.hypot(moveX, moveZ); if (ml > 0.001) { bot._airCarryX = (moveX / ml) * 6; bot._airCarryZ = (moveZ / ml) * 6; bot._airCarryUntil = now + 500; }
-        }
-        if (engaging && onGround) bot._nextJumpAt = Math.min(bot._nextJumpAt || 0, now + 600 + Math.random() * 900);                    // it keeps moving
-        if (engaging && onGround && !(now < (bot._slideUntil || 0))) bot._nextSlideAt = Math.min(bot._nextSlideAt || 0, now + 300 + Math.random() * 500);
-        nightmareDash(bot, target, wasHit, now);
-        if (window.NM) {                                                // 😈 nightmare-ai.js: pursuit / search, an unpredictable strafe, a Katana guard in time, a Frag that matters
-          const mv = NM.think(bot, target, { x: moveX, z: moveZ }, { dt, now, onGround, wasHit });
-          moveX = mv.x; moveZ = mv.z;
-          NM.deflect(bot, now);
-          NM.reachStrike(bot, target, now);                               // (Spear / Chain Maul: a strike from their reach)
-          NM.utility(bot, target, now, { onGround, wasHit, dt });                 // (explosive: the grenade jump first; also the medkit, blink pearl, land mine, grapple)
-        }
-        const g = bot._hgGoal;
-        if (g) {                                                        // head for the high ground, sliding into the ramp
-          const gx = g.x - bot.x, gz = g.z - bot.z, gd = Math.hypot(gx, gz) || 1, sp = Math.max(Math.hypot(moveX, moveZ), 8 * dt);
-          moveX = (gx / gd) * sp; moveZ = (gz / gd) * sp;
-          if (gd < 9 && onGround && now >= (bot._slideUntil || 0)) { bot._slideUntil = now + 850; bot._nextSlideJumpAt = Math.min(bot._nextSlideJumpAt || 0, now); }
-        }
-      }
-    }
-    // Apply movement + wall collision
-    const prevBotX = bot.x, prevBotZ = bot.z;
-    let nx = bot.x + moveX, nz = bot.z + moveZ;
-    const mapHalf = getMapBounds();
-    if (M4_TOWER_MAP_NAMES.has(activeMapName)) {   // a walled room: bots are kept inside it instead of dying on the wall
-      const tb = getMapBoundsRect();
-      nx = Math.max(-tb.halfX + 0.9, Math.min(tb.halfX - 0.9, nx));
-      nz = Math.max(-tb.halfZ + 0.9, Math.min(tb.halfZ - 0.9, nz));
-    }
-    { const bl = MAP_BOT_BOUNDS[activeMapName];   // a map with no wall: the outskirts are for players, bots stay in the arena
-      if (bl) { nx = Math.max(-bl.halfX + 0.9, Math.min(bl.halfX - 0.9, nx)); nz = Math.max(-bl.halfZ + 0.9, Math.min(bl.halfZ - 0.9, nz)); } }
-    if (isBotOutOfBoundsXZ(nx, nz)) {
-      killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
-      continue;
-    }
-    [nx, nz] = botFooting(bot, nx, nz, prevBotX, prevBotZ);
-    const nextGroundY = botSupportY(nx, nz, bot.y || 0, 1.05, 2.2);
-    if ((bot.yVel || 0) === 0 && nextGroundY >= (bot.y || 0) - 0.35) bot.y = nextGroundY;
-    [nx, nz] = resolvePosCollisions(nx, nz, bot.y || 0);
-    [nx, nz] = botFooting(bot, nx, nz, prevBotX, prevBotZ);
-    bot.x = nx; bot.z = nz;
-    if ((bot.yVel || 0) === 0) { const under = botSupportY(bot.x, bot.z, bot.y || 0, 1.05, 2.2); if (under > BOT_NOTHING) bot.y = under; }   // (over nothing: left where it is, and it falls)
-
-    // ── Stuck detection: if chasing but collision ate all movement, trigger detour ─
-    // A routed bot's detour is aimed at its WAYPOINT with a little jitter (a quarter turn off the straight line to the
-    // target, as an unrouted bot's is, walked it away from the route for the best part of a second every time it
-    // brushed a corner), and is shorter.
-    if (target && (bot.stuckTimer || 0) <= 0) {
-      const actualMoved = Math.hypot(bot.x - prevBotX, bot.z - prevBotZ);
-      const intendedMoved = Math.hypot(moveX, moveZ);
-      if (intendedMoved > 0.001 && actualMoved < intendedMoved * 0.2) {
-        const routed = bot._navWp && bot._navUsedAt && now - bot._navUsedAt < 400;
-        if (routed) {
-          bot.wanderAngle = Math.atan2(bot._navWp.x - bot.x, bot._navWp.z - bot.z) + (Math.random() - 0.5) * 1.6;
-          bot.stuckTimer = 0.3;
-        } else {
-          // Blocked by wall — detour sideways for 0.5s
-          const dx2 = target.x - bot.x, dz2 = target.z - bot.z;
-          bot.wanderAngle = Math.atan2(dx2, dz2) + (Math.PI / 2) * (Math.random() < 0.5 ? 1 : -1) + (Math.random()-0.5) * 0.6;
-          bot.stuckTimer = 0.5;
-        }
-      }
-    }
-
-    // ── Kite safety: if kiting and barely moving (pinned to a wall), force a sideways break ─
-    if (bot._kiting && Math.hypot(bot.x - prevBotX, bot.z - prevBotZ) < 0.04) {
-      // Try BOTH perpendicular directions and pick whichever moves us more
-      const lastA = bot._lastKiteAngle || 0;
-      const sideA = lastA + Math.PI / 2;
-      const sideB = lastA - Math.PI / 2;
-      const probeDist = 3;
-      const aClear = hasLineOfSight(bot.x, bot.z, bot.x + Math.cos(sideA) * probeDist, bot.z + Math.sin(sideA) * probeDist);
-      const bClear = hasLineOfSight(bot.x, bot.z, bot.x + Math.cos(sideB) * probeDist, bot.z + Math.sin(sideB) * probeDist);
-      const chosen = aClear ? sideA : (bClear ? sideB : sideA);
-      // Apply an immediate forced step along the perpendicular
-      const stepX = Math.cos(chosen) * 0.30;
-      const stepZ = Math.sin(chosen) * 0.30;
-      const [fx, fz] = resolvePosCollisions(bot.x + stepX,bot.z + stepZ,bot.y || 0);
-      const escape = botMapRepositionPoint(bot,fx,fz);
-      if (escape) { bot.x = escape.x; bot.z = escape.z; }
-      bot.strafeDir = -bot.strafeDir;
-      bot.strafeFlipTimer = 0.8;
-    }
-    // ── Anti-freeze safety net: bots must NEVER stand still "like a statue". ──
-    // The old version re-rolled a RANDOM direction with a tiny 0.15 step — if it
-    // faced a wall the step got collision-eaten and the bot just twitched in a
-    // corner forever. Now we probe 8 directions, pick the most OPEN one (longest
-    // clear line of sight, biased toward the target), and take a decisive step.
-    // Intentional holds (Hold-position command) are exempt so they can camp.
-    const holdingStill = bot._holdPosActive
-      || (bot._commandOverride && bot._commandOverride.type === 'hold' && now < bot._commandOverride.until);
-    const movedThisFrame = Math.hypot(bot.x - prevBotX, bot.z - prevBotZ);
-    if (movedThisFrame < 0.015) bot.freezeTimer = (bot.freezeTimer || 0) + dt;
-    else bot.freezeTimer = 0;
-    // Long-window check: catches the "slow wiggle" statue that nudges a hair each
-    // frame (so freezeTimer never accrues) yet never actually goes anywhere.
-    bot._slowCheckT = (bot._slowCheckT || 0) + dt;
-    let slowStuck = false;
-    if (bot._slowCheckT >= 1.5) {
-      const disp = Math.hypot(bot.x - (bot._slowX ?? bot.x), bot.z - (bot._slowZ ?? bot.z));
-      slowStuck = disp < 1.0;
-      bot._slowCheckT = 0; bot._slowX = bot.x; bot._slowZ = bot.z;
-    }
-    if ((bot.freezeTimer >= 0.35 || slowStuck) && !holdingStill) {
-      const towardA = target ? Math.atan2(target.x - bot.x, target.z - bot.z) : null;
-      let bestA = bot.wanderAngle || 0, bestScore = -Infinity;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const clear = hasLineOfSight(bot.x, bot.z, bot.x + Math.sin(a) * 5, bot.z + Math.cos(a) * 5);
-        let score = (clear ? 10 : -5) + Math.random();
-        if (MAP_VOID[activeMapName] && botSupportY(bot.x + Math.sin(a) * 1.5, bot.z + Math.cos(a) * 1.5, bot.y || 0, 1.05, 8) <= BOT_NOTHING) score -= 20;   // not toward a gap
-        if (towardA != null) score += Math.cos(a - towardA) * 2; // prefer heading at the target
-        if (score > bestScore) { bestScore = score; bestA = a; }
-      }
-      // Snap fully out of any stuck state and commit to the open heading
-      bot.state = 'wander';
-      bot.coverPt = null;
-      bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-      bot.tacTimer = 0;
-      bot.wanderAngle = bestA;
-      bot.wanderTimer = 1.2;       // commit so it doesn't instantly re-pick
-      bot.stuckTimer = 0.8;
-      bot.freezeTimer = 0;
-      // Decisive step in the chosen OPEN direction (won't be wall-eaten).
-      const stepX = Math.sin(bestA) * 0.5, stepZ = Math.cos(bestA) * 0.5;
-      let fx = Math.max(-mapHalf, Math.min(mapHalf, bot.x + stepX));
-      let fz = Math.max(-mapHalf, Math.min(mapHalf, bot.z + stepZ));
-      [fx, fz] = resolvePosCollisions(fx, fz, bot.y || 0);
-      bot.x = fx; bot.z = fz;
-    }
-
-    // Apply frost-slow to movement (bots get slower as they freeze)
-    // 🏃 Bot speed is scaled here, on the frame's NET movement, rather than at the
-    // dozen literal step speeds scattered through the AI (13*dt, 10*dt, 0.30,
-    // 0.5 …). One place to change, and it cannot drift out of step with itself.
-    // Frost slow folds into the same multiply. Note the AI's own distance checks
-    // above run on the UNSCALED movement, which is what we want: they measure
-    // intent (am I stuck, am I kiting), not ground actually covered.
-    const frostMult = (bot.frostSlow || 100) / 100 * (Date.now() < (bot._chillUntil || 0) ? CHILL_MULT : 1);
-    const rootMult = Date.now() < (bot._rootUntil || 0) ? 0 : 1;
-    const moveScale = BOT_SPEED_MULT * frostMult * rootMult;
-    if (moveScale !== 1) {
-      bot.x = prevBotX + (bot.x - prevBotX) * moveScale;
-      bot.z = prevBotZ + (bot.z - prevBotZ) * moveScale;
-    }
-    {                                                                 // the footing again, on where all of that really ended up (sidesteps, unsticking, the speed scale)
-      const [fx, fz] = botFooting(bot, bot.x, bot.z, prevBotX, prevBotZ);
-      if (fx !== bot.x || fz !== bot.z) { bot.x = fx; bot.z = fz; }
-      if (MAP_VOID[activeMapName] && !bot._lobbyVisitor && (bot.yVel || 0) === 0) { const under = botSupportY(bot.x, bot.z, bot.y || 0, 1.05, 2.2); if (under > BOT_NOTHING) bot.y = under; }
-    }
-
-    // Sync remote mesh position (with vertical lift from air grenade)
-    // +PI so the face points forward (see note above; matches remote players).
-    syncBotMesh(bot);
-    } catch(e) { console.error('[botAI] error for bot', bot.id, ':', e.message, e.stack); }
-    } catch (err) {
-      // This handler runs when a bot is ALREADY in a bad state, so it must not
-      // be able to throw itself — read nothing off the bot unguarded.
-      let id = '?', st = '?';
-      try { id = String(bot && bot.id); } catch (_) {}
-      try { st = String(bot && bot.state); } catch (_) {}
-      const msg = (err && err.message) || String(err);
-      _botDiag.lastError = { id, state: st, msg,
-                             stack: String((err && err.stack) || '').split('\n').slice(1, 4) };
-      botDiag('ai-threw', id + ' in state ' + st + ': ' + msg);
-    }
-  }
-  // Batch-send bot positions to server
-  dt = frameDt;
-  botMoveTimer += dt;
-  if (botMoveTimer >= BOT_MOVE_INTERVAL) {
-    botMoveTimer = 0;
-    const moves = gameBots.filter(b => !b.dead).map(b => ({ id: b.id, x: b.x, y: (b.y || 0) + 1.65, z: b.z, rotY: b.rotY }));
-    if (moves.length && !inLobby && !window.PVP_BATTLE_SIM?.active) socket.emit('botMove', moves);   // local sandboxes never broadcast fighters
-  }
-  // This frame's bot shots, for the other real players' hitbox tests (#48)
-  if (_botShotsOut.length) {
-    if (mpHost()) socket.emit('botShots', _botShotsOut);
-    _botShotsOut = [];
-  }
-}
+// (How a bot thinks: bot-brain.js; where it walks: bot-ways.js.)
 
 // ── Per-frame character animation pass ──────────────────────────────────────
-// Bots drop into a low slide pose while mid-slide; remote human players' crouch/
-// slide is inferred from their camera eye-height (synced via `move` into players[id].y).
+// Bots drop into a low slide pose while mid-slide; the crouch or slide of another real player
+// is read off the height of their eyes (`move` puts it in players[id].y).
 function animateCharacters(dt) {
+  const bots = new Map(gameBots.map(b => [b.id, b]));
   for (const id in remoteMeshes) {
     const mesh = remoteMeshes[id];
     if (!mesh || !mesh.visible || !mesh._rig) continue;
@@ -43969,7 +36662,7 @@ function animateCharacters(dt) {
     // Where this character is LOOKING. Positive is down, matching the rig.
     let aimPitch = 0;
     let reloadT = -1;        // -1 = not reloading
-    const b = gameBots.find(bb => bb.id === id);
+    const b = bots.get(id);
     const hp=b?.hp??players[id]?.hp;
     if(Number.isFinite(hp)){
       if(hp<mesh._damageFlashHp&&!damagedCharacterFlashes.has(mesh))flashDamagedCharacter(mesh);
@@ -43999,20 +36692,15 @@ function animateCharacters(dt) {
         slideTarget = 1;
       }
       jumpTarget = (Math.abs((b.y || 0) - groundY) > 0.12 || Math.abs(b.yVel || 0) > 0.1) ? 1 : 0;
-      // A bot that is engaging looks at you, including up and down. Bots carry
-      // no pitch of their own, so it comes from where you actually are relative
-      // to its chest; disengaged, it eases back to level.
-      const engaged = b.state === 'chase' || b.state === 'attack' || b.state === 'dday_attacker'
-                      || (b.lastShot && now - b.lastShot < 2500);
       if (b.reloadUntil && now < b.reloadUntil) {
         const from = b.reloadFrom || (b.reloadUntil - 2000);
         reloadT = Math.max(0, Math.min(1, (now - from) / Math.max(1, b.reloadUntil - from)));
       }
-      if (engaged) {
-        const dxp = camera.position.x - (b.x || 0), dzp = camera.position.z - (b.z || 0);
-        const dyp = camera.position.y - ((b.y || 0) + 1.35);
-        const horiz = Math.hypot(dxp, dzp);
-        if (horiz < 60) aimPitch = -Math.atan2(dyp, Math.max(0.5, horiz));
+      // It looks up or down at whom it fights: at your eyes, at the chest of another bot. (Those with a mind of their own are after you.)
+      const foe = b.think || b._looksAt?.isPlayer ? camera.position : b._looksAt && (b._looksAt.botRef || b._looksAt.humanRef);
+      if (foe) {
+        const flat = Math.hypot(foe.x - (b.x || 0), foe.z - (b.z || 0));
+        if (flat < 60) aimPitch = -Math.atan2((foe.y || 0) + (b._looksAt?.botRef ? 1.35 : 0) - (b.y || 0) - 1.35, Math.max(0.5, flat));
       }
     }
     restoreEmotePose(mesh);
@@ -44038,19 +36726,12 @@ function updateKingCrown(dt) {
   _kingTimer += dt;
   if (_kingTimer < 0.33) return;
   _kingTimer = 0;
-  const killsOf = (id) => {
-    if (id === myId) return myKills || 0;
-    const b = gameBots.find(b => b.id === id);
-    if (b && typeof b.kills === 'number') return b.kills;
-    return (players[id] && players[id].kills) || 0;
-  };
-  let bestId = null, bestK = 0;
-  if ((myKills || 0) > bestK) { bestK = myKills; bestId = myId; }
+  const bots = new Map(gameBots.map(b => [b.id, b]));
+  let bestId = (myKills || 0) > 0 ? myId : null, bestK = myKills || 0;
   for (const id in remoteMeshes) {
-    const k = killsOf(id);
+    const k = bots.get(id)?.kills ?? players[id]?.kills ?? 0;
     if (k > bestK) { bestK = k; bestId = id; }
   }
-  if (bestK < 1) bestId = null; // nobody is "strongest" until a kill happens
   if (bestId === _kingId) return;
   // Un-crown the previous king (unless they're an admin — admins always wear it)
   if (_kingId && _kingId !== myId && remoteMeshes[_kingId] && !(players[_kingId] && players[_kingId].isAdmin)) {
@@ -44060,25 +36741,12 @@ function updateKingCrown(dt) {
   if (_kingId && _kingId !== myId && remoteMeshes[_kingId]) setMeshCrown(remoteMeshes[_kingId], true);
 }
 
-// ── Game loop ──────────────────────────────────────────────────────────────
+// ── Every frame ────────────────────────────────────────────────────────────
+// frame.js holds the table and does the steps. One loop for as long as the page is open, the lobby and every match: startLoop() a second time does
+// nothing (two would run the game at twice its speed).
 let lastTime = performance.now();
-// Single RAF chain guard: once the render loop is running it stays running for
-// the page's lifetime (modes/lobby reuse it). startLoop() makes the initial kick
-// idempotent so re-entering a mode (e.g. Lobby 13 → menu → real match) never
-// spawns a second RAF chain (which would double game speed).
 let loopStarted = false;
 function startLoop() { if (loopStarted) return; loopStarted = true; loop(); }
-const _loopErrors = {};
-function safeLoopStep(name, fn) {
-  try { fn(); }
-  catch (e) {
-    const now = performance.now();
-    if (!_loopErrors[name] || now - _loopErrors[name] > 2000) {
-      _loopErrors[name] = now;
-      console.error('[loop] ' + name + ' failed:', e?.message || e, e?.stack || '');
-    }
-  }
-}
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now();
@@ -44086,254 +36754,212 @@ function loop() {
     if (now < _lastCapFrame - 0.5) return;
     _lastCapFrame = (now - _lastCapFrame > _fpsCapMs) ? now + _fpsCapMs : _lastCapFrame + _fpsCapMs;
   }
-  updateFPSCounter(now);
-  updatePerfOverlay(now);
-  safeLoopStep('smoke-blind', () => updateSmokeBlind(Math.min((now - lastTime) / 1000, 0.05)));   // ahead of the early returns below, so entering a finale or dying clears it
-  safeLoopStep('flashbang-blind',updateFlashBlind);
-  const dt = Math.min((now-lastTime)/1000, 0.05);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
-  const resting = atRest();
-  if (_feelFreezeUntil && now < _feelFreezeUntil) { if (_feelFreezeDrawn) return; _feelFreezeDrawn = true; }      // the final-kill freeze-frame: one more picture, without your gun, and that stays
-  if (_freeHand && (window.PVP_BATTLE_SIM?.active || window.PVP_BACKROOMS?.active)) _freeHand.g.visible = false;   // (those two skip the viewmodel updates below)
-  if (window.PVP_BATTLE_SIM?.active) { safeLoopStep('battle-simulator', () => window.PVP_BATTLE_SIM.frame(dt)); return; }
-  safeLoopStep('ragdoll', () => window.PVP_RAGDOLL?.tick(dt));
-  if (window.PVP_BACKROOMS?.active) { safeLoopStep('backrooms', () => window.PVP_BACKROOMS.tick(dt)); return; }
-  if (window.PVP_UNDERWORLD?.paused) return;
-  safeLoopStep('equipment-sway-reset', resetEquipmentSway);
-  safeLoopStep('movement', () => {
-    const x=camera.position.x,z=camera.position.z;
-    updateMovement(dt);
-    weaponMovementSpeed=dt>0 ? Math.hypot(camera.position.x-x,camera.position.z-z)/dt : 0;
-  });
-  safeLoopStep('player-vel', () => updatePlayerVel(dt)); // measured speed, read by applyBlastImpulse's blast surf
-  safeLoopStep('walk-lean', () => updateHeldWalkLean(dt));
-  safeLoopStep('melee-strike', () => updateMeleeStrike());   // a Frying Pan blow coming down
-  safeLoopStep('quick-melee', () => updateQuickMelee());  // and back to what you were holding
-  safeLoopStep('held-item', () => broadcastHeldWeapon());   // no-op unless it actually changed
-  // Auto-fire used to poll on a fixed 50ms setInterval, independent of the
-  // render loop. Fine for anything fireRate >= 50, but P90 (20ms), Minigun
-  // (32ms) and Burst Rifle (47ms) were all capped at the interval's ~20
-  // shots/sec instead of their real rate — visibly under-firing, and (since
-  // recoil accumulates per actual shot) under-recoiling too. tryShoot()
-  // already self-limits per weapon via wStats.fireRate, so polling every
-  // frame here is just removing an artificial second ceiling underneath it.
-  safeLoopStep('auto-fire', () => {
-    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) {
-      tryShoot();
-      if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
-    }
-    else if (shooting && activeSlot === 'melee' && (equippedMeleeItem()?.baseId || equippedMeleeItem()?.id)==='fists') tryMelee();
-  });
-  safeLoopStep('recoil', () => updateRecoil(dt));   // the muzzle settles back between shots
-  safeLoopStep('fire-shake', () => updateFireShake(dt)); // camera punch on every shot, snaps back fast
-  safeLoopStep('slam-shake', () => updateSlamShake(dt));  // the floor taking a hammer
-  safeLoopStep('view-kick', () => updateViewKick(dt));    // the view turning with a swing
-  safeLoopStep('music', () => updateMusic(dt));           // the lobby's theme, and the maps that have one
-  safeLoopStep('realism-feedback', () => updateRealismFeedback(dt));
-  safeLoopStep('status-reset', () => watchStatusReset());
-  safeLoopStep('limitless-fx', () => updateGojoFx(dt));   // the Limitless portals
-  safeLoopStep('hammer-sickle', () => updateHammerSickle(dt));   // the Hammer & Sickle changing form
-  safeLoopStep('wrap-sync', () => emitMyWrap());   // a changed wrap reaches the other players
-  safeLoopStep('dots', () => updateDots());       // anything set alight keeps taking damage
-  safeLoopStep('bullets', () => updateBullets(dt));
-  safeLoopStep('tether weapons', () => window.PVP_TETHER_WEAPONS?.step(dt));
-  safeLoopStep('fission discs', () => window.PVP_FISSION_DISC?.step(dt));
-  safeLoopStep('flame effects', () => window.PVP_FLAMES?.update());
-  safeLoopStep('swap portals', () => window.PVP_SWAP_PORTALS?.step(dt));
-  safeLoopStep('donut-trails', () => updateDonutMotionTrails(dt));
-  safeLoopStep('scythe-afterimages', () => updateScytheGhosts(dt));
-  safeLoopStep('specks', () => PVP_SPECKS.tick(dt));
-  safeLoopStep('bot-ai', () => updateBotAI(dt));
-  safeLoopStep('remote-interp', () => updateRemoteInterp()); // remote bodies play back the last packets smoothly
-  safeLoopStep('characters', () => animateCharacters(dt)); // walk-cycle + slide pose for bots & remote players
-  safeLoopStep('team-arrows', () => updateTeamArrows());    // blue arrows over teammates only
-  safeLoopStep('king-crown', () => updateKingCrown(dt));   // crown the current top fragger
-  safeLoopStep('burn-zones', () => updateBurnZones(dt));
-  safeLoopStep('black-holes', () => updateBlackHoles(dt)); // firework launcher DOT fields
-  safeLoopStep('deployed', () => updateDeployed(dt));        // mines, turrets, decoys (deployables.js)
-  safeLoopStep('field utilities', () => window.PVP_FIELD_UTILITIES?.step(dt));
-  safeLoopStep('called in', () => updateCalledIn(dt));       // strikes, drones, the nano shield
-  safeLoopStep('gunslinger-lock', () => updateGunslingerLock()); // red reticle + target for Gunslinger trick shots
-  safeLoopStep('taser-wire', () => updateTaserWire()); // redraws the wire + ticks damage while a Taser hit is channeling
-  safeLoopStep('javelins', () => updateJavelins(dt));      // in-flight guided javelins: steer, wall-stop, hit
-  safeLoopStep('chain-gun-spin', () => updateChainGunSpin(dt)); // spins back down in real time once you let off the trigger
-  safeLoopStep('bee-swarms', () => updateBeeSwarms(dt));  // bee swarms home + sting the nearest enemy
-  safeLoopStep('map-mechanics', () => updateMapMechanics(dt)); // moving map hazards (lightning, lasers, belts, wind, lava)
-  safeLoopStep('map-gimmicks', () => updateMapGimmicks(dt)); // lava DOT, jump pads, low-grav zones, ice friction
-  safeLoopStep('underworld', () => window.PVP_UNDERWORLD?.tick(dt));
-  safeLoopStep('bot-speech', () => updateBotSpeech(dt));  // bot speech bubbles follow their heads
-  safeLoopStep('weapon-skin-fx', () => updateWeaponSkinFX(dt)); // gun-skin particles/streaks
-  safeLoopStep('aim-assist', () => updateAimAssist(dt));  // auto-shoot / aim assist / aimbot / AI-aim dot
-  if (inLobby) safeLoopStep('lobby-interactions', () => updateLobbyInteractions()); // duel-pad / challenge prompt
-  safeLoopStep('lobby-menu', () => window.PVP_LOBBY_MENU?.tick());
-  safeLoopStep('interact-button', syncInteractButton); // every frame, so DUEL clears once you leave the lobby
-  safeLoopStep('ability-button', syncAbilityButton);   // shows only while what you hold has an ability (#30)
-  if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) safeLoopStep('support-recharge', updateWeaponHUD);
-  safeLoopStep('lobby-tag', syncLobbyTag);
-  safeLoopStep('edge-warning', syncEdgeWarning);             // "LOBBY 13 · CHILL ZONE · NO DAMAGE" (#35)
-  if (havePack('admin')) safeLoopStep('admin', () => { updateAdminCheats(dt); updateAdminMapPreview(); });      // (fly, kill aura; the green ghost where PLACE IN FRONT will drop)
-  safeLoopStep('phasevision', () => updatePhaseVision(dt));
-  safeLoopStep('uav', () => updateUAV(dt));        // Predator UAV overlay tick
-  safeLoopStep('wrap-anim', () => updateWrapScroll(dt));      // the wraps that keep moving
-  safeLoopStep('atmosphere', () => updateAtmosphere(dt));  // wind, weather in the air, the sky, the sound of the place
-  safeLoopStep('killcam-sample', () => killcamSample(performance.now()));
-  safeLoopStep('replay-sample', () => replaySample(performance.now()));
-  safeLoopStep('match-stats', matchSampleHealth);
-  safeLoopStep('bait', () => updateBait(performance.now()));
-  safeLoopStep('trowel-walls', () => window.PVP_TROWEL?.tick(dt));
-  safeLoopStep('killcam', () => updateKillcam(performance.now()));
-  safeLoopStep('vehicle-piloting', () => updateVehiclePiloting(dt)); // move + sync vehicle while piloted
-  safeLoopStep('drivable-vehicles', () => window.PVP_VEHICLES?.tick(dt));
-  safeLoopStep('remote-gunships', () => updateRemoteGunships(dt));
-  safeLoopStep('shock', () => updateShock());                     // a shocked crosshair jitters
-  safeLoopStep('mosquito', () => updateMosquito(dt));
-  safeLoopStep('volt', () => updateVolt());                       // the Volt Arc's bolts and its lock ring
-  safeLoopStep('reload-anim', () => updateReloadAnim());       // the gun and the hands work the action
-  safeLoopStep('reload-props', () => updateReloadProps(dt));    // and the parts they moved go on moving
-  safeLoopStep('equip-anim', () => updateEquipAnim());          // a skin making its entrance
-  safeLoopStep('legend-fire', () => updateLegendFire(dt));      // FFA Legend skins burning
-  safeLoopStep('reload-fx', () => updateSkinReloadFx());        // and reloading with light
-  safeLoopStep('skin-ambient', () => updateSkinAmbient(dt));    // sparks, petals, arcs, glitches
-  safeLoopStep('cylinders', () => updateCylinders(dt));      // revolving cylinders index round as they fire
-  safeLoopStep('switchblade-hud', () => updateSwitchbladeHUD()); // shows only when switchblade is active
-  safeLoopStep('spectator-camera', () => updateSpectatorCamera(dt)); // follow teammates while dead
-  safeLoopStep('killer-view', () => updateKillerView(dt));           // ...or, first of all, whoever just killed you
-  safeLoopStep('view-sync', () => emitMyView());                      // and how I am looking, for whoever I kill
-  if (spectatorState) safeLoopStep('spectator-hud', () => updateSpectatorHUD()); // refresh HUD
-  if (match?.type === 'range') safeLoopStep('range', () => updateRange(dt));
-
-  // A held ability ends with the key, whatever else happens: the key comes up while the window is not looking, the saw goes back in the pocket, you die.
-  if (meleeAbilityBuff && meleeAbilityBuff.hold && (isDead || activeSlot !== 'melee' || !(keys.KeyE || keys.KeyG || _touchAbilityDown))) releaseHeldAbility();
-  // ── Melee ability buff updates ─────────────────────────────────────────────
-  if (meleeAbilityBuff) {
-    const mab = meleeAbilityBuff;
-    const nowMs = Date.now();
-
-    // Expiry for timed buffs
-    if (mab.endTime && nowMs > mab.endTime) {
-      // Reset spin rotation on the actually-equipped melee (any model that was spinning)
-      if (mab.type === 'spin') {
-        for (const m of meleeModels) m.rotation.z = 0;
-      }
-      if (mab.type === 'deflect' && activeSlot === 'melee' && meleeModels[selectedMeleeIdx]) {
-        meleeModels[selectedMeleeIdx].position.copy(MELEE_REST_POS);
-        meleeModels[selectedMeleeIdx].rotation.set(0, 0, 0);
-      }
-      meleeAbilityBuff = null;
-      updateAbilityHUD();
-    }
-
-    // Melee spin (screwdriver, yo-yo, etc): auto-damage nearby enemies + spin the model
-    else if (mab.type === 'spin') {
-      if (!mab.lastSpinHits) mab.lastSpinHits = {};
-      // Spin the currently-equipped melee model visually
-      if (activeSlot === 'melee' && meleeModels[selectedMeleeIdx])
-        meleeModels[selectedMeleeIdx].rotation.z += 25 * dt;
-      const item = MELEE_ITEMS[selectedMeleeIdx];
-      const spinRange = (item?.id === 'yoyo') ? 3.5 : 5.0;
-      const spinDmg   = (item?.id === 'yoyo') ? 15 : 18;
-      const spinInterval = 100;
-      for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-        const d = camera.position.distanceTo(mesh.position.clone().setY(camera.position.y));
-        if (d > spinRange) continue;
-        const p = players[pid];
-        if (!p || p.team !== 'enemy') continue;
-        const lastHit = mab.lastSpinHits[pid] || 0;
-        if (nowMs - lastHit < spinInterval) continue;
-        mab.lastSpinHits[pid] = nowMs;
-        const hitPos = mesh.position.clone().setY(1.0);
-        const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-        if (dummy) handleDummyHit(dummy, mesh, { damage: spinDmg }, hitPos);
-        else emitHit(pid, `spin_${myId}_${nowMs}_${pid}`, item?.id || 'screwdriver', hitPos);
-        spawnHitParticle(hitPos);
-      }
-    }
-    // Rev Up auto-swing (chainsaw, nunchucks, etc with melee_revup ability)
-    else if (mab.type === 'revup' && activeSlot === 'melee' && MELEE_ITEMS[selectedMeleeIdx]?.ability?.type === 'melee_revup') {
-      if (!isDead) tryMelee();
-    }
-  }
-
-  // Hatchet / Tomahawk: back in hand when the throw's cooldown has ended
-  if (axeThrown && Date.now() - (abilityCDs[axeThrown.key] || 0) >= axeThrown.cd) {
-    const back = axeThrown; axeThrown = null;
-    if (activeSlot === 'melee' && selectedMeleeIdx === back.idx && meleeModels[back.idx]) meleeModels[back.idx].visible = true;
-  }
-
-  updateMatchTimer(dt);
-  updateGrenades(dt);
-  safeLoopStep('grenade-preview', updateGrenadePreview);
-  updateBlinkPearls(dt);
-  updateSatchels(dt);
-  updateGrenadeWindup(dt);
-  updateUseAnim(dt);
-  updateItemInspect();
-  updateAbilityBuff(dt);
-  updateBatCrowdClear(dt);
-  updateMeleeSlam(dt);
-  updateMeleeDash(dt);
-  updateMeleeCombo(dt);
-  updateScytheDash(dt);
-  updateChainsawFuel(dt);
-  updateAutoLunge(dt);
-  updatePendingFanFire(dt);
-  updateAbilityHUD();
-  updateFistStrike(dt);
-  updateMeleeSwing(dt);
-  updateChainMaulSwing(dt);
-  updateMeleeGripPose();
-  safeLoopStep('equipment-sway', updateEquipmentSway);
-  safeLoopStep('enemy-footsteps', () => updateEnemyFootsteps(dt));
-  safeLoopStep('muzzle-fx', () => updateMuzzleFx(dt));
-  safeLoopStep('equip-bar', updateEquipBar);
-  safeLoopStep('akimbo-hands', () => updateAkimboHands(dt));
-  safeLoopStep('free-hand', () => updateFreeHand(dt));       // the hand that is not holding anything
-  safeLoopStep('bow-draw', updateBowDraw);                    // 🏹 pull and loose
-  safeLoopStep('action-wind', () => updateActionWind(dt));
-  updateWeaponSelector();
-  updateTrashcanProximity();
-  updateDamageNumbers();
-  syncScopeState();
-  updateWorldTells();
-  updateDamageDirections();
-  // Spin barrel clusters around the forward (Z) axis. The minigun now visibly
-  // spools before it fires, and E-bracing holds it at full speed.
-  if (currentWeaponIdx !== null && weaponModels[currentWeaponIdx]?._barrelCluster) {
-    const model = weaponModels[currentWeaponIdx];
-    if (currentWeapon?.id === 'minigun') {
-      const spooling = shooting || minigunBraced();
-      if (spooling) {
-        const warm = minigunWarmth();
-        model._barrelCluster.rotation.z += (4 + (model._spinRate || 10) * 1.8 * warm) * dt;
-      }
-    } else if (currentWeapon?.id === 'chain_gun') {
-      if (shooting) model._barrelCluster.rotation.z += (1.5 + (model._spinRate || 10) * chainGunSpin) * dt;
-    } else if (shooting) {
-      model._barrelCluster.rotation.z += (model._spinRate || 10) * dt;
-    }
-  }
-  // While the theater is active, theaterTick() owns rendering (it runs even when
-  // loop() isn't, e.g. opened from the cold menu). Don't double-render here.
-  safeLoopStep('social-camera', () => updateSocialView(dt));
-  let viewCamera = camera;
-  safeLoopStep('player-camera', () => {
-    if (!window.PVP_RAGDOLL?.controlling) viewCamera = updatePlayerView(dt);
-    else if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
-  });
-  viewCamera = window.PVP_RAGDOLL?.viewCamera() || viewCamera;
-  if (SOCIAL_VIEW.mode) viewCamera = SOCIAL_VIEW.camera;
-  if (MISSILE_CAM.active) viewCamera = MISSILE_CAM.camera;                       // riding a Javelin
-  safeLoopStep('lobby-case', () => { if (window.PVP_LOBBY_CASE?.tick(dt)) viewCamera = camera; });
-  safeLoopStep('stealth-laser', () => window.PVE_STEALTH?.update(weaponModels[currentWeaponIdx], viewCamera === camera && !SOCIAL_VIEW.mode && !THEATER.active));
-  if (!THEATER.active) {
-    const hidden = resting || viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
-    hidden.forEach(o => { o.visible = false; });
-    if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
-    try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
-    try { window.PVP_CROWD?.beforeRender(viewCamera); if (!match?.covered) renderer.render(scene, viewCamera); }
-    finally { hidden.forEach(o => { o.visible = true; }); window.PVP_CROWD?.afterRender(); }
-  }
+  runFrame(dt, now, GAMEPLAY_SETTINGS.perfOverlay);
 }
+
+// The trigger held down: a gun that fires by itself, or bare fists. Asked every frame, because tryShoot() keeps each gun's own rate.
+function updateAutoFire() {
+  if (!shooting) return;
+  if (activeSlot === 'melee') { if ((equippedMeleeItem()?.baseId || equippedMeleeItem()?.id) === 'fists') tryMelee(); return; }
+  if ((activeSlot !== 'primary' && activeSlot !== 'secondary') || !currentWeapon.auto) return;
+  tryShoot();
+  if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
+}
+// What a melee ability goes on doing while it lasts: the spin, the revved saw. (deflect, parry and the next heavy blow only wait for something to happen.)
+function updateMeleeAbility(dt) {
+  // One that you hold ends with the key, whatever else happens: the key comes up while the window is not looking, the saw goes back in the pocket, you die.
+  if (meleeAbilityBuff?.hold && (isDead || activeSlot !== 'melee' || !(keys.KeyE || keys.KeyG || _touchAbilityDown))) releaseHeldAbility();
+  const mab = meleeAbilityBuff;
+  if (!mab) return;
+  const now = Date.now(), item = MELEE_ITEMS[selectedMeleeIdx], model = activeSlot === 'melee' && meleeModels[selectedMeleeIdx];
+  if (mab.endTime && now > mab.endTime) {
+    if (mab.type === 'spin') for (const m of meleeModels) m.rotation.z = 0;
+    if (mab.type === 'deflect' && model) { model.position.copy(MELEE_REST_POS); model.rotation.set(0, 0, 0); }
+    meleeAbilityBuff = null;
+    updateAbilityHUD();
+  } else if (mab.type === 'spin') {
+    if (model) model.rotation.z += 25 * dt;
+    const yoyo = item?.id === 'yoyo';
+    for (const foe of foesInReach(yoyo ? 3.5 : 5)) {
+      if (now - (mab.lastSpinHits[foe.pid] || 0) < 100) continue;
+      mab.lastSpinHits[foe.pid] = now;
+      strikeFoe(foe, `spin_${myId}_${now}`, item?.id || 'screwdriver', yoyo ? 15 : 18);
+    }
+  } else if (mab.type === 'revup' && !isDead && activeSlot === 'melee' && item?.ability?.type === 'melee_revup') tryMelee();
+}
+// The Hatchet and the Tomahawk are back in your hand when the throw's cooldown has ended.
+function updateThrownAxe() {
+  if (!axeThrown || Date.now() - (abilityCDs[axeThrown.key] || 0) < axeThrown.cd) return;
+  const back = axeThrown; axeThrown = null;
+  if (activeSlot === 'melee' && selectedMeleeIdx === back.idx && meleeModels[back.idx]) meleeModels[back.idx].visible = true;
+}
+// Barrels that turn: the minigun's before it fires (held at speed by E), the others' while they do.
+function updateBarrels(dt) {
+  const model = weaponModels[currentWeaponIdx], gun = currentWeapon?.id;
+  if (!model?._barrelCluster || !(shooting || (gun === 'minigun' && minigunBraced()))) return;
+  const rate = model._spinRate || 10;
+  model._barrelCluster.rotation.z += dt * (gun === 'minigun' ? 4 + rate * 1.8 * minigunWarmth() : gun === 'chain_gun' ? 1.5 + rate * chainGunSpin : rate);
+}
+// Whose eyes this frame is seen with.
+let _viewCamera = camera;
+function chooseView(dt) {
+  _viewCamera = camera;
+  if (!window.PVP_RAGDOLL?.controlling) _viewCamera = updatePlayerView(dt);
+  else if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
+  _viewCamera = window.PVP_RAGDOLL?.viewCamera() || _viewCamera;
+  if (SOCIAL_VIEW.mode) _viewCamera = SOCIAL_VIEW.camera;
+  if (MISSILE_CAM.active) _viewCamera = MISSILE_CAM.camera;                   // riding a Javelin
+}
+// The picture. (While the theater is open theaterTick() draws, also where this loop is not running yet.)
+function drawFrame() {
+  if (THEATER.active) return;
+  const hidden = _atRest || _viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
+  hidden.forEach(o => { o.visible = false; });
+  if (_viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
+  try { window.PVP_SWAP_PORTALS?.renderViews(_viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
+  try { window.PVP_CROWD?.beforeRender(_viewCamera); if (!match?.covered) renderer.render(scene, _viewCamera); }      // (covered: a mode draws over the whole page)
+  finally { hidden.forEach(o => { o.visible = true; }); window.PVP_CROWD?.afterRender(); }
+}
+
+// The steps of the game itself, in their order. (Those of a mode, an event or a weapon in its own file stand there and name the step they come before.)
+eachFrame('fps', (dt, now) => updateFPSCounter(now));
+eachFrame('costs', (dt, now) => updatePerfOverlay(now));
+eachFrame('smoke-blind', updateSmokeBlind);               // ahead of whatever may end the frame, so entering a finale or dying clears it
+eachFrame('flashbang-blind', updateFlashBlind);
+eachFrame('at-rest', () => atRest());
+eachFrame('freeze', (dt, now) => {                        // the final kill: one more picture, without your gun, and that stays
+  if (!_feelFreezeUntil || now >= _feelFreezeUntil) return;
+  if (_feelFreezeDrawn) return FRAME_OVER;
+  _feelFreezeDrawn = true;
+});
+// you
+eachFrame('equipment-sway-reset', resetEquipmentSway);
+eachFrame('movement', dt => {
+  const { x, z } = camera.position;
+  updateMovement(dt);
+  weaponMovementSpeed = dt > 0 ? Math.hypot(camera.position.x - x, camera.position.z - z) / dt : 0;
+});
+eachFrame('player-vel', updatePlayerVel);                 // measured speed, read by applyBlastImpulse's blast surf
+eachFrame('walk-lean', updateHeldWalkLean);
+eachFrame('melee-strike', updateMeleeStrike);             // a Frying Pan blow coming down
+eachFrame('quick-melee', updateQuickMelee);               // and back to what you were holding
+eachFrame('held-item', () => broadcastHeldWeapon());
+eachFrame('auto-fire', updateAutoFire);
+eachFrame('recoil', updateRecoil);                        // the muzzle settles back between shots
+eachFrame('fire-shake', updateFireShake);
+eachFrame('slam-shake', updateSlamShake);
+eachFrame('view-kick', updateViewKick);
+eachFrame('music', updateMusic);
+eachFrame('realism-feedback', updateRealismFeedback);
+eachFrame('status-reset', watchStatusReset);
+// what flies and burns
+eachFrame('limitless-fx', updateGojoFx);
+eachFrame('hammer-sickle', updateHammerSickle);
+eachFrame('wrap-sync', () => emitMyWrap());
+eachFrame('dots', updateDots);                            // anything set alight keeps taking damage
+eachFrame('bullets', updateBullets);
+eachFrame('donut-trails', updateDonutMotionTrails);
+eachFrame('scythe-afterimages', updateScytheGhosts);
+eachFrame('specks', dt => PVP_SPECKS.tick(dt));
+// the others
+eachFrame('bot-ai', dt => updateBotAI(dt));
+eachFrame('remote-interp', updateRemoteInterp);
+eachFrame('characters', dt => animateCharacters(dt));          // (finisher-packs.js adds to it)
+eachFrame('team-arrows', updateTeamArrows);
+eachFrame('king-crown', updateKingCrown);
+eachFrame('burn-zones', updateBurnZones);
+eachFrame('black-holes', updateBlackHoles);
+eachFrame('deployed', dt => updateDeployed(dt));          // mines, turrets, decoys (deployables.js)
+eachFrame('called in', updateCalledIn);                   // strikes, drones, the nano shield
+eachFrame('gunslinger-lock', updateGunslingerLock);
+eachFrame('taser-wire', updateTaserWire);
+eachFrame('javelins', updateJavelins);
+eachFrame('chain-gun-spin', updateChainGunSpin);
+eachFrame('bee-swarms', updateBeeSwarms);
+// the place
+eachFrame('map-mechanics', updateMapMechanics);           // lightning, lasers, belts, wind, lava
+eachFrame('map-gimmicks', updateMapGimmicks);             // jump pads, low gravity, ice
+eachFrame('bot-speech', updateBotSpeech);
+eachFrame('weapon-skin-fx', updateWeaponSkinFX);
+eachFrame('aim-assist', updateAimAssist);
+eachFrame('lobby-interactions', () => { if (inLobby) updateLobbyInteractions(); });
+eachFrame('interact-button', syncInteractButton);         // also outside the lobby, so that DUEL goes when you leave it
+eachFrame('ability-button', syncAbilityButton);
+eachFrame('support-recharge', () => { if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) updateWeaponHUD(); });
+eachFrame('lobby-tag', syncLobbyTag);
+eachFrame('edge-warning', syncEdgeWarning);
+eachFrame('phasevision', updatePhaseVision);
+eachFrame('uav', updateUAV);
+eachFrame('wrap-anim', updateWrapScroll);
+eachFrame('atmosphere', dt => updateAtmosphere(dt));      // wind, weather in the air, the sky, the sound of the place
+eachFrame('killcam-sample', (dt, now) => killcamSample(now));
+eachFrame('replay-sample', (dt, now) => replaySample(now));
+eachFrame('match-stats', matchSampleHealth);
+eachFrame('bait', (dt, now) => updateBait(now));
+eachFrame('killcam', (dt, now) => updateKillcam(now));
+eachFrame('vehicle-piloting', updateVehiclePiloting);
+eachFrame('remote-gunships', updateRemoteGunships);
+// what you hold
+eachFrame('shock', updateShock);                          // a shocked crosshair jitters
+eachFrame('mosquito', updateMosquito);
+eachFrame('volt', updateVolt);
+eachFrame('reload-anim', updateReloadAnim);
+eachFrame('reload-props', updateReloadProps);             // the parts the hands moved go on moving
+eachFrame('equip-anim', updateEquipAnim);
+eachFrame('legend-fire', updateLegendFire);
+eachFrame('reload-fx', updateSkinReloadFx);
+eachFrame('skin-ambient', updateSkinAmbient);
+eachFrame('cylinders', updateCylinders);
+eachFrame('switchblade-hud', updateSwitchbladeHUD);
+eachFrame('spectator-camera', updateSpectatorCamera);     // follow teammates while down
+eachFrame('killer-view', updateKillerView);               // or, first of all, whoever just got you
+eachFrame('view-sync', () => emitMyView());
+eachFrame('spectator-hud', () => { if (spectatorState) updateSpectatorHUD(); });
+eachFrame('melee-ability', updateMeleeAbility);
+eachFrame('thrown-axe', updateThrownAxe);
+eachFrame('match', updateMatchTimer);
+eachFrame('grenades', updateGrenades);
+eachFrame('grenade-preview', updateGrenadePreview);
+eachFrame('blink-pearls', updateBlinkPearls);
+eachFrame('satchels', updateSatchels);
+eachFrame('grenade-windup', updateGrenadeWindup);
+eachFrame('use-anim', updateUseAnim);
+eachFrame('item-inspect', () => updateItemInspect());
+eachFrame('ability-buff', updateAbilityBuff);
+eachFrame('bat-crowd', updateBatCrowdClear);
+eachFrame('melee-slam', updateMeleeSlam);
+eachFrame('melee-dash', updateMeleeDash);
+eachFrame('melee-combo', updateMeleeCombo);
+eachFrame('scythe-dash', updateScytheDash);
+eachFrame('chainsaw', updateChainsawFuel);
+eachFrame('auto-lunge', updateAutoLunge);
+eachFrame('fan-fire', updatePendingFanFire);
+eachFrame('ability-hud', () => updateAbilityHUD());
+eachFrame('fist-strike', updateFistStrike);
+eachFrame('melee-swing', updateMeleeSwing);
+eachFrame('chain-maul', updateChainMaulSwing);
+eachFrame('melee-grip', () => updateMeleeGripPose());
+eachFrame('equipment-sway', () => updateEquipmentSway());
+eachFrame('enemy-footsteps', updateEnemyFootsteps);
+eachFrame('muzzle-fx', updateMuzzleFx);
+eachFrame('equip-bar', () => updateEquipBar());
+eachFrame('akimbo-hands', updateAkimboHands);
+eachFrame('free-hand', dt => updateFreeHand(dt));
+eachFrame('bow-draw', updateBowDraw);
+eachFrame('action-wind', updateActionWind);
+eachFrame('weapon-selector', () => updateWeaponSelector());
+eachFrame('trash-can', updateTrashcanProximity);
+eachFrame('damage-numbers', updateDamageNumbers);
+eachFrame('scope', (dt, now) => syncScopeState(now));
+eachFrame('world-tells', (dt, now) => updateWorldTells(now));
+eachFrame('damage-directions', (dt, now) => updateDamageDirections(now));
+eachFrame('barrels', updateBarrels);
+// and the picture
+eachFrame('social-camera', updateSocialView);
+eachFrame('view', chooseView);
+eachFrame('draw', drawFrame);
 
 // ── Loadout screen ─────────────────────────────────────────────────────────
 function catalogSkin(id){return MODEL_SKINS.find(s=>s.id===id)||MELEE_MODEL_SKINS.find(s=>s.id===id)||SUPPORT_MODEL_SKINS.find(s=>s.id===id);}
@@ -44607,7 +37233,7 @@ const MAP_FEELS = {
 function mapFeel(id) {
   const known = MAP_FEELS[id];
   if (known) { const [cover, tall, lanes, exposure, platform] = known; return { cover, tall, lanes, exposure, platform }; }
-  const plan = MAP_PLANS[id], grid = !plan || plan.ready || plan.drawn ? mapPictureGrid(id) : null;   // (an old map, or one made in the map maker)
+  const plan = MAP_PLANS[id], grid = mapHere(id) && (!plan || plan.ready || plan.drawn) ? mapPictureGrid(id) : null;   // (an old map, or one made in the map maker)
   return grid ? mapPictureFeel(grid) : null;
 }
 // Four tastes a bot can have, as weights on the features above.
@@ -45189,6 +37815,7 @@ function teardownMatchWorld() {
   { const mb=document.getElementById('match-loadout-btn'); if(mb)mb.hidden=true; }
   window.PVP_BATTLE_SIM?.stop();
   window.PVP_RAGDOLL?.clear();
+  window.NM?.clear();
   window.PVP_BACKROOMS?.stop();
   window.PVP_UNDERWORLD?.stop();
   clearCombatFeedback();
@@ -45517,7 +38144,8 @@ function updatePerfOverlay(now) {
   const pingTxt = !supported ? 'n/a' : _perf.ping == null ? '...' : Math.round(_perf.ping) + ' ms';
   const say = (label, ok, bad) => `<span style="color:${ok ? '#7dffb0' : '#ff8a7a'}">${I18N.t(label)} ${I18N.t(ok ? 'OK' : bad)}</span>`;
   _perf.txt.innerHTML = Math.round(1000 / Math.max(1, avg)) + ' FPS · ' + avg.toFixed(1) + ' ms · ' + I18N.t('PING') + ' ' + pingTxt + (supported ? ' · ' + I18N.t('PACKET LOSS') + ' ' + loss + '% · ' + I18N.t('JITTER') + ' ' + jit + ' ms' : '')
-    + '<br>' + say('YOUR DEVICE:', pcOk, 'SLOW (lower the settings)') + ' · ' + say('NETWORK:', netOk, 'POOR (not your settings)');
+    + '<br>' + say('YOUR DEVICE:', pcOk, 'SLOW (lower the settings)') + ' · ' + say('NETWORK:', netOk, 'POOR (not your settings)')
+    + '<br><small>' + frameCosts(4).map(s => s.name + ' ' + s.ms.toFixed(1)).join(' · ') + ' ms</small>';      // what the frame goes on (frame.js)
   const cv = _perf.cv, g = cv.getContext('2d'); g.clearRect(0, 0, 120, 30);
   g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 30 - 30 * 16.7 / 50, 120, 1);   // the 60 fps line
   for (let i = 0; i < k; i++) { const v = _perf.ft[(_perf.n - k + i + 120) % 120]; g.fillStyle = v < 20 ? '#4fe3a0' : v < 34 ? '#ffd24a' : '#ff6a5a'; g.fillRect(i, 30 - Math.min(30, 30 * v / 50), 1, Math.min(30, 30 * v / 50)); }
@@ -45659,6 +38287,7 @@ const LOBBY_SERVICES = [
 ];
 // 🗄️ Archived (Andy): the comic characters (the chat cast) who used to wander Lobby 13 beside the visitors. Only the twelve
 // NPC visitors are left. Set true to bring the whole cast back.
+function enterShootingRange() { teardownMatchWorld(); selectMode('range'); }
 const LOBBY_CAST = false;
 const LOBBY_VISITOR_NAMES = ['PRogame567','ToastOnWifi','xXPixelRushXx','NotAFryingPan','CloudyAim42','CtrlAltYeet',
   'MintyReload','LaggyLegend07','BeanWithAK','NeonNoodle','RamenRunner9','tinyBoss300'];
@@ -45868,6 +38497,8 @@ function lobbyInteract() {
 function startDuel(modeId, picks, opts = {}) {
   const cfg = GAME_MODE_CONFIGS[modeId];
   if (!cfg) return;
+  const map = opts.map || randomMapForMode(modeId);
+  if (!mapIsReady(map)) { withMap(map, () => startDuel(modeId, picks, { ...opts, map })); return; }      // (you stay where you are until it is here)
   inLobby = false;
   gameStarted = true;      // also reached from the end screen, where the world was just torn down (#31)
   closeOtherDialogs();
@@ -45884,7 +38515,7 @@ function startDuel(modeId, picks, opts = {}) {
   if (picks.enemies && picks.enemies.length) window.PVP_OPPONENTS = picks.enemies.slice();
   if (picks.allies  && picks.allies.length)  window.PVP_TEAMMATES = picks.allies.slice();
   selectedModeConfig = cfg;
-  selectedMap = opts.map || 'auto'; // random combat arena (NOT the lobby map)
+  selectedMap = map;       // (NOT the lobby map)
   resetCombatResources(); // normal mags/reserves (lobby gave infinite ammo)
   const oppNames = opts.vs && opts.vs.length ? opts.vs
     : (picks.enemies || []).map(id => window.CHAT_CAST?.[id]?.name).filter(Boolean);
@@ -45925,7 +38556,6 @@ async function promptUnlockCode() {
 }
 
 // ── 🛒 Shop actions: buy / trial / award ─────────────────────────────────
-
 
 
 // 🗄️ A skin belongs to its weapon: when the gun, melee or item is archived (out of the shop, the loadouts and the chests),
@@ -46111,13 +38741,13 @@ function holdPrimary(show = true) {
   updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
 }
 function selectMode(modeId) {
-  if (MODE_PACKS[modeId] && !havePack(MODE_PACKS[modeId])) { withPack(MODE_PACKS[modeId], () => selectMode(modeId)); return; }
   const cfg = GAME_MODE_CONFIGS[modeId], itsMap = modeId === 'dday' ? 'battlefield' : cfg?.type === 'range' ? 'range' : modeId === 'obby' || cfg?.fixedKit === 'm4_tower' ? cfg.forcedMap : null;
   if (itsMap && !mapIsReady(itsMap)) { withMap(itsMap, () => selectMode(modeId)); return; }      // (these begin at once, without a loadout)
   applyJumpTuning(modeId === 'obby');   // the obstacle course keeps its original, longer jump
   if (ARCHIVED_MODES.has(modeId)) { try { showAnnouncement('ARCHIVED', 'That mode has been retired · here is FFA instead', '#ffcc66', 2600); } catch (e) {} modeId = 'ffa5'; }
   if (modeId !== 'lobby13' && !EXTRA_MODES[modeId] && !gunsReady()) { withGuns(() => selectMode(modeId)); return; }
   if (EXTRA_MODES[modeId]) { openExtraMode(modeId); return; }      // (public/map-loader.js)
+  if (!modeIsHere(modeId)) { withMode(modeId, () => selectMode(modeId)); return; }
   selectedModeConfig = GAME_MODE_CONFIGS[modeId] || GAME_MODE_CONFIGS['ffa5'];
   sanitizeLoadoutSlots();       // (D-Day sets its own forced kit below)
   document.getElementById('mode-screen').style.display = 'none';
@@ -46125,11 +38755,14 @@ function selectMode(modeId) {
   if (kit) {
     kit();
     warmKit();
-    gameStarted = true;
-    spawnGameBots();
-    if (modeId === 'wave_dash') releasePointer(); else requestPointerLockSafe();
-    startLoop();
-    if (modeId === 'lobby13') showLobbyModesButton(true);
+    const begin = () => {
+      gameStarted = true;
+      spawnGameBots();
+      if (modeId === 'wave_dash') releasePointer(); else requestPointerLockSafe();
+      startLoop();
+      if (modeId === 'lobby13') showLobbyModesButton(true);
+    };
+    if (modeId === 'lobby13') begin(); else startOnMap(begin);      // (the lobby is part of the page, and does not wait for the weapons either)
   }
   showFloatingSettingsButton(true);
   if (!kit) showLoadoutScreen('death');
@@ -46164,7 +38797,6 @@ if (_ecBtn) {
 }
 // Tick the user-info bar each 15s so the Admin Pass timer counts down live
 setInterval(() => { if (adminPassActive() && !currentUser?.isAdmin) updateUserInfoBar(); }, 15000);
-
 
 
 // 🎨 GUN SKINS picker — pick one skin that applies to every weapon.
@@ -46347,6 +38979,7 @@ document.addEventListener('keydown', e => {
 });
 function selectDifficulty(diff) {
   selectedDifficulty = diff;
+  if (diff === 'nightmare') needPack('nightmare').catch(() => {});      // (asked for again when the match begins; without it they fight like Expert ones)
   document.querySelectorAll('.diff-card').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.diff === diff)));
   document.getElementById('diff-pick-value').textContent = diff.toUpperCase();
 }
@@ -46356,11 +38989,6 @@ document.querySelectorAll('.diff-card').forEach(card => {
 
 // Map selector
 const MAP_DESCS = {
-  rail_yard: 'Rail Yard: medium-range white-grid track lanes, cargo cover, loading platforms and a raised gantry crossing.',
-  citadel: 'Citadel: medium-range white-grid courtyard, four towers and a central keep with open gates and rooftop routes.',
-  alleys: 'Alleys: close-range white-grid lanes, walk-through buildings and four connected rooftop bridges.',
-  forge: 'Forge: close-range white-grid arena with a hollow central tower, four ramps and a connected upper ring.',
-  fresh_grid: 'Fresh Grid: an open proving ground in teal and orange.',
   auto:       'Random — game picks one for you each match',
   m4_tower:   'M4 Tower — tight two-story arena with climbable corners and upper catwalks',
   base_raid:  'Base Raid — storm a guarded compound with allied bots',
@@ -46584,12 +39212,11 @@ if (btnInteract) {
   // Same two jobs as the F key: swap loadout at a trashcan, or start / accept a lobby duel.
   const interact = () => {
     if (window.PVP_BACKROOMS?.active) { window.PVP_BACKROOMS.interact(); return; }
-    if (match && match.zombie && zombieTakeNearby()) return;
+    if (modeRules().use?.()) return;
     const pilot = pilotableHere();
     if (pilot === 'exit') exitVehicle();
     else if (nearTrashcan && !isDead && gameStarted && !fixedKitModeActive()) showLoadoutScreen('swap');
     else if (pilot === 'veh') window.PVP_VEHICLES.interact();
-    else if (rangeExitNearby()) returnFromRange();
     else if (inLobby && (lobbyPadHere || lobbyServiceHere)) lobbyInteract();
   };
   btnInteract.addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); interact(); }, { passive: false });

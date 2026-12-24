@@ -122,7 +122,9 @@
     }
     // kill feed: at most five rows on screen
     const trim = () => { const box = kf(); if (!box) return; const rows = box.querySelectorAll('.kf-row:not(.out)'); for (let i = 0; i < rows.length - 5; i++) rows[i].classList.add('out'); };
-    new MutationObserver(trim).observe(document.body, { childList: true, subtree: true });
+    // (the feed is made with its first line: wait for that at the top of the page, then look nowhere else)
+    const wait = new MutationObserver(() => { if (!kf()) return; wait.disconnect(); new MutationObserver(trim).observe(kf(), { childList: true }); });
+    wait.observe(document.body, { childList: true });
     return true;
   }
   if (!wireHud()) { document.addEventListener('DOMContentLoaded', wireHud); window.addEventListener('load', wireHud); }

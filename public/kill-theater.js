@@ -1,8 +1,8 @@
-// 🎬 A KILL AGAIN, FROM SIX CAMERAS AT ONCE. Fetched when somebody opens one in the list of kills (openKillTheater in game.js).
+// 🎬 A KILL AGAIN, FROM SIX CAMERAS AT ONCE. Fetched when somebody opens one in the list of kills (lobby-windows.js).
 // A replay keeps where everybody was ten times a second, never what they wore. It plays once, half as fast again as it happened, and stays on the last moment.
 // It draws by itself: the list can be opened from the menu, where the game's own loop is not running (and while it is, that loop leaves the picture alone).
 (() => {
-  const VIEWS = ['TOP', '1ST PERSON', 'LEFT', 'RIGHT', '3RD PERSON', 'OPPONENT'], EYE = 1.6;
+  const VIEWS = ['TOP', 'FIRST PERSON', 'LEFT', 'RIGHT', 'THIRD PERSON', 'OPPONENT'], EYE = 1.6;
   const MENUS = ['mode-screen', 'shop-screen', 'loadout-screen', 'login-screen', 'overlay'];      // they lie over the picture: hidden meanwhile
   const cams = VIEWS.map(() => new THREE.PerspectiveCamera(60, 1, 0.1, 1000)), size = new THREE.Vector2();
   const bulletShape = new THREE.CylinderGeometry(0.025, 0.025, 0.8, 6), bulletPaint = new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), UP = new THREE.Vector3(0, 1, 0);
@@ -13,7 +13,7 @@
   THEATER.open = index => {
     const replay = killLog[index];
     if (!replay?.frames?.length) return;
-    if (replay.mapId && !MAP_GROUPS[replay.mapId] && (ARCHIVED_MAP_IDS.has(replay.mapId) || MODE_MAPS.has(replay.mapId))) {   // on a map that is not here yet (without it: the plain stage)
+    if ((MAP_GROUPS[replay.mapId] || ARCHIVED_MAP_IDS.has(replay.mapId)) && !mapIsReady(replay.mapId)) {      // (when it does not come: the plain stage)
       needMap(replay.mapId).catch(() => { replay.mapId = null; }).then(() => THEATER.open(index)); return;
     }
     if (show) close();
@@ -38,7 +38,7 @@
     show.flash = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffdd66, transparent: true, opacity: 0 }));
     group.add(show.flash);
     showFrame(replay);
-    THEATER.active = true;
+    THEATER.active = true; document.body.classList.add('theater');       // (health, ammo and the crosshair are away: match.css)
     requestAnimationFrame(tick);
   };
 
@@ -69,7 +69,7 @@
   function close() {
     if (!show) return;
     const { group, people, before, sky, hidden } = show;
-    THEATER.active = false; show = null;
+    THEATER.active = false; show = null; document.body.classList.remove('theater');
     scene.remove(group);
     for (const { body } of Object.values(people)) { group.remove(body); disposeBody(body); }
     group.traverse(o => { if (o.geometry && o.geometry !== bulletShape) { o.geometry.dispose(); o.material.dispose(); } });
@@ -92,9 +92,7 @@
     }
     const killer = frame.entities[replay.killerId], victim = frame.entities[replay.victimId];
     if (killer && victim) shots(killer, victim, dt, at < 1);
-    const some = killer && victim ? [(killer.x + victim.x) / 2, (killer.z + victim.z) / 2] : [killer?.x || 0, killer?.z || 0];
-    show.stage?.position.set(some[0], 0, some[1]);
-    draw(killer, victim, new THREE.Vector3(some[0], 1.2, some[1]));
+    draw(killer, victim);
     requestAnimationFrame(tick);
   }
 
@@ -117,12 +115,33 @@
     });
   }
 
-  function draw(killer, victim, middle) {
-    const { x, z } = middle, put = (i, px, py, pz, at) => { cams[i].position.set(px, py, pz); cams[i].lookAt(at); };
-    const eyes = (i, e) => put(i, e.x, (e.y || 1) + 0.6, e.z, facing(e).add(new THREE.Vector3(e.x, (e.y || 1) + 0.6, e.z)));
-    put(0, x, 24, z, middle); put(2, x - 10, 3, z, middle); put(3, x + 10, 3, z, middle);
-    if (killer) { const f = facing(killer); eyes(1, killer); put(4, killer.x - f.x * 4, (killer.y || 1) + 2.5, killer.z - f.z * 4, middle); }
-    if (victim) eyes(5, victim);
+  // A camera that would stand behind a wall comes in front of it.
+  const ray = new THREE.Raycaster();
+  function clearOfWalls(from, x, y, z) {
+    const way = new THREE.Vector3(x, y, z).sub(from), far = way.length(), map = show.stage ? null : MAP_GROUPS[activeMapName];
+    if (!map || !far) return new THREE.Vector3(x, y, z);
+    ray.set(from, way.divideScalar(far)); ray.far = far;
+    const hit = ray.intersectObject(map, true).find(h => h.object.visible && !h.object.material?.transparent);
+    return from.clone().addScaledVector(way, hit ? Math.max(.6, hit.distance - .3) : far);
+  }
+  function draw(killer, victim) {
+    // From above and from both sides: the one who is hit, square to the line of fire. The other one is in the picture too when they are near each other.
+    const k = killer || victim || { x: 0, y: EYE, z: 0 }, v = victim || k, floor = Math.min(feet(k), feet(v));
+    const apart = Math.hypot(k.x - v.x, k.z - v.z), share = apart < 12 ? .5 : 0, off = Math.max(5, apart * share);
+    const middle = new THREE.Vector3(v.x + (k.x - v.x) * share, floor + 1.2, v.z + (k.z - v.z) * share);
+    const across = apart > .5 ? new THREE.Vector3((v.z - k.z) / apart, 0, (k.x - v.x) / apart) : new THREE.Vector3(1, 0, 0);
+    show.stage?.position.set(middle.x, 0, middle.z);
+    const look = (i, x, y, z) => { cams[i].position.copy(clearOfWalls(middle, x, y, z)); cams[i].lookAt(middle); };
+    cams[0].up.copy(across); look(0, middle.x, floor + Math.max(8, apart * share * 1.4), middle.z);
+    look(2, middle.x + across.x * off, floor + 3, middle.z + across.z * off);
+    look(3, middle.x - across.x * off, floor + 3, middle.z - across.z * off);
+    for (const [i, who] of [[1, killer], [5, victim]]) if (who) { cams[i].position.set(who.x, who.y || EYE, who.z); cams[i].lookAt(cams[i].position.clone().add(facing(who))); }
+    if (killer) {                                            // over the shoulder
+      const f = facing(killer), eye = killer.y || EYE;
+      cams[4].position.copy(clearOfWalls(new THREE.Vector3(killer.x, eye + .3, killer.z), killer.x - f.x * 3.2 - f.z * .7, eye + 1, killer.z - f.z * 3.2 + f.x * .7));
+      if (Math.hypot(cams[4].position.x - killer.x, cams[4].position.z - killer.z) < 1.6) cams[4].position.y = eye + .8;      // (a wall right behind: over the head)
+      cams[4].lookAt(killer.x + f.x * 6, eye, killer.z + f.z * 6);
+    }
     renderer.getSize(size);                                  // (in the page's pixels: the renderer makes them the screen's)
     const w = size.x / 2, h = size.y / 3;
     renderer.setScissorTest(true);

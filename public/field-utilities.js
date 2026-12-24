@@ -109,7 +109,7 @@
   function deploy(kind,bot){
     if(!specs[kind])return;
     if(kind==='bounce_pad')return stick(kind,bot);
-    const yaw=bot?.rotY??camera.rotation.y,dist=kind==='bounce_pad'?3:1.1;
+    const yaw=bot?.rotY??camera.rotation.y,dist=1.1;
     const start=new THREE.Vector3(bot?.x??camera.position.x,bot?bot.y+.7:camera.position.y-.35,bot?.z??camera.position.z);
     const end=start.clone().add(new THREE.Vector3(-Math.sin(yaw)*dist,0,-Math.cos(yaw)*dist));
     const ray=new THREE.Ray(start,end.clone().sub(start).normalize());
@@ -147,7 +147,7 @@
     for(let i=flights.length-1;i>=0;i--){
       const f=flights[i];f.t+=dt;
       if(f.epoch!==matchEpoch){dispose(f.mesh);flights.splice(i,1);continue;}
-      const t=Math.min(1,f.t/(f.kind==='bounce_pad'?.45:.18));
+      const t=Math.min(1,f.t/.18);
       f.mesh.position.lerpVectors(f.start,f.end,t);f.mesh.position.y+=Math.sin(t*Math.PI)*.8;
       f.mesh.rotation.y=t*Math.PI*2;
       if(t<1)continue;
@@ -220,6 +220,7 @@
   socket.on('fieldUtility',d=>{
     if(d.action==='place')place(d.field);
     else if(d.action==='remove')remove(d.id,d.snap);
+    else if(d.action==='notYours')showAnnouncement('NOT YOURS YET','Get it in the shop first','#ffd24a',1400);
     else if(d.action==='trigger'){
       const e=entries.get(d.id);if(e){e.field.remaining=d.remaining;e.cooldown=Date.now()+800;}
       effect(d);
@@ -233,4 +234,5 @@
     if(online())socket.emit('getFieldUtilities');
   }
   window.PVP_FIELD_UTILITIES={deploy,deployForBot:(bot,item)=>deploy(item.id,bot),step,hitBullet,clear};
+  eachFrame('field utilities',step,'called in');
 })();

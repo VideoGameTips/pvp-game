@@ -10,25 +10,49 @@
 //
 // A file fetched later shares the page's global names like any other, so what stays in the page may only name them inside a function that runs
 // after the pack is here. tools/page-files.js reads PACKS: the itch bundle and the checks know every file from it.
+// What a hand needs in any match: the utilities, the guns, and what shooting them does to people and to the ground.
+const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'looks-guns.js', 'radiation.js', 'flame-rules.js', 'flame-effects.js',
+  'field-utility-rules.js', 'field-utilities.js', 'ragdoll.js'];
 const PACKS = {
-  guns: ['equipment-models.js', 'looks-guns.js', 'tether-weapons.js', 'swap-portals.js'],      // looks.js: both of them right after the first screen
-  skins: ['equipment-models.js', 'looks-guns.js', 'looks-skins.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
-    'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js'],
-  oldMaps: ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // needMap in game.js
-  backrooms: ['equipment-models.js', 'looks-guns.js', 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
-  underworld: ['equipment-models.js', 'looks-guns.js', 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
-  battle_simulator: ['equipment-models.js', 'looks-guns.js', 'battle-simulator.css', 'battle-simulator.js'],
-  adminMaps: ['admin-maps.js'],                                                                                                // the maps somebody built on this computer (game.js)
-  admin: ['admin-maps.js', 'admin-windows.js'],                                                                                // when somebody signs in who is one
+  guns: IN_HAND,                                                                                                               // looks.js: right after the first screen
+  skins: [...IN_HAND, 'looks-skins.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
+    'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'finisher-packs.js'],                                    // looks.js: and these after them
+  // what one kind of match needs (MATCH_PACKS, below)
+  war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
+    'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js'],
+  squads: ['squad-mode.js'],
+  nightmare: ['nightmare-ai.js'],
+  // what one weapon needs (WEAPON_PACKS, below)
+  harpoon: ['tether-weapons.js'],
+  swapGun: ['tether-weapons.js', 'swap-portals.js'],
+  disc: ['fission-disc.js'],
+  trowel: ['trowel-wall.js'],
+  oldMaps: ['map-kit.js', 'theme-kit.js', 'volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // listMap in map-loader.js
+  backrooms: [...IN_HAND, 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
+  underworld: [...IN_HAND, 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
+  battle_simulator: [...IN_HAND, 'battle-simulator.css', 'battle-simulator.js'],
+  // a mode, by its kind: withMode in map-loader.js fetches it when you pick it
+  mode_boss: ['boss-bar.js', 'mode-boss.js', 'boss-arsenal.js'],
+  mode_jugg: ['boss-bar.js', 'mode-jugg.js'],
+  mode_zombie: ['mode-dice.js', 'zombies.js', 'mode-zombies.js'],
+  mode_dice: ['mode-dice.js'],
+  mode_roulette: ['mode-dice.js'],
+  mode_laststand: ['zombies.js', 'mode-laststand.js'],
+  mode_dday: ['mode-dday.js'],
+  mode_frontlines: ['mode-frontlines.js'],
+  mode_range: ['mode-range.js'],
+  mode_obby: ['obby.js'],
+  mode_wave_dash: ['wave-dash.js'],
+  analysis: ['match-analysis.js'],                                                                                             // at the end of a match, or from the settings
+  adminMaps: ['admin-maps.js'],                                                                                                // the maps somebody built on this computer (map-list.js)
+  admin: ['admin-maps.js', 'admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
-  waveDash: ['wave-dash.js'], obby: ['obby.js'], modeMaps: ['mode-maps.js'],      // MODE_PACKS, below
-  theater: ['kill-theater.js'],      // openKillTheater in game.js
+  theater: ['kill-theater.js'],                                                                                                // watching one of your kills again
   sounds: ['sound-data.js'],                                                                                                   // the recordings, where the page may not fetch sounds/*.mp3 (sound.js)
   // the pictures of the ten drawn characters, each when somebody wears it (game.js)
   ...Object.fromEntries(['vesper', 'nova', 'ember', 'raven', 'pixel', 'cipher', 'frost', 'atlas', 'ace', 'nomad'].map(id => ['face_' + id, [id + '-textures.js']])),
 };
-const MODE_PACKS = { wave_dash: 'waveDash', obby: 'obby', range: 'modeMaps', aim_trainer: 'modeMaps', m4_tower: 'modeMaps', m4_tower_big: 'modeMaps', m4_tower_super: 'modeMaps', base_raid: 'modeMaps' };      // the modes with a file of their own: selectMode fetches it first
 const fetchedFiles = new Map();                 // file -> true, or the promise while it is on its way
 // (The version of this page goes behind the name, so that a new game.js never meets an old file out of the browser's cache.)
 function laterURL(file) {
@@ -66,4 +90,31 @@ async function fetchedOrSaid(name) {              // true when it is here; false
 }
 function withPack(name, go) {
   if (havePack(name)) go(); else fetchedOrSaid(name).then(here => { if (here) go(); });
+}
+
+// ── what a match needs before it begins ──
+const MATCH_PACKS = {
+  war: () => HILL_MAPS.has(mapOfMatch()),                                       // vehicles, aircraft and manned guns: only the big open maps have them
+  squads: () => !!selectedModeConfig.squad,
+  nightmare: () => selectedDifficulty === 'nightmare',
+};
+// Runs go() when all of it is here. When it does not come the player is told, and tries again (it does so by itself when the line is back) or goes back.
+function withMatchPacks(go) {
+  const missing = Object.keys(MATCH_PACKS).filter(name => MATCH_PACKS[name]() && !havePack(name));
+  if (!missing.length) { go(); return; }
+  const files = [...new Set(missing.flatMap(name => PACKS[name]))], cover = coverPage('GETTING READY', 'Fetching what this match needs…');
+  const fetchAll = () => needFiles(files, cover.fill).then(() => { cover.close(); go(); }, e => {
+    console.warn('[pack]', e.message);
+    const answer = cover.ask('It did not come. Check the connection.', [['TRY AGAIN', fetchAll], ['BACK', () => { cover.close(); openModeMenu(); }]]);
+    window.addEventListener('online', () => answer(fetchAll), { once: true });
+  });
+  fetchAll();
+}
+
+// ── weapons with a working part of their own ──
+// Asked for as soon as one is picked, or seen in somebody's hands: it is here long before the first shot, and until then it is held like any other.
+const WEAPON_PACKS = { harpoon_gun: 'harpoon', swap_gun: 'swapGun', fission_disc: 'disc', trowel: 'trowel' };
+function fetchForWeapon(id) {
+  const pack = WEAPON_PACKS[id];
+  if (pack && !havePack(pack)) needPack(pack).catch(e => console.warn('[pack]', pack, e.message));      // (using it asks again, and then says so)
 }

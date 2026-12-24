@@ -116,7 +116,7 @@
     const whole = spec.ring.concat(spec.ring.slice(1, -1).reverse().map(([x, z]) => [-x, z]));
     const floor = whole.map(([sx, sz]) => [sz + shift, sx]);
     sheetMap(id, {
-      name: spec.name, desc: spec.desc, mid: [poly(floor)], spawn: 3, sky: 0x0d1128, zen: 0x090c22, music: spec.music,
+      mid: [poly(floor)], spawn: 3,
       draw: K => {
         const S = tools(id, K, shift);
         const xs = floor.map(p => Math.abs(p[0])), zs = floor.map(p => Math.abs(p[1]));
@@ -134,8 +134,7 @@
 
   // ═══════════════ OCTAGON: the plain one ═══════════════
   arena('octagon', {
-    name: 'Octagon', music: 'storm', front: 25.2, back: -40.6, pad: [-22.5, -18, -3, 3.5],
-    desc: 'Octagon: an eight-sided arena. A block in a low ring in the middle, a deck round the back and sides with a tunnel under it, ramps and stairs up, and a hall under each side deck.',
+    front: 25.2, back: -40.6, pad: [-22.5, -18, -3, 3.5],
     ring: [[0, 24.6], [-5.6, 24.6], [-14.2, 24.5], [-21.6, 24.5], [-23.9, 22.3], [-23.4, 17.8], [-25.9, 12.2], [-26.8, 8], [-28.4, 7.2], [-28.7, 6], [-28, -3.9], [-28, -7.4], [-26, -12.6], [-23.7, -15.6], [-21.4, -19.6], [-21.4, -23], [-18, -23], [-18, -25.4], [-10.6, -25.4], [-10.4, -37.4], [-4.8, -37.4], [-3.6, -40.2], [0, -40.2]],
     draw: S => {
       // ── the front wall: low runs, tall runs, and the two posts at the opening ──
@@ -183,8 +182,7 @@
 
   // ═══════════════ OCTAGON FORT: the built-up one ═══════════════
   arena('octagon_fort', {
-    name: 'Octagon Fort', music: 'forge', front: 25, back: -43.6, pad: [-22.5, -18, -3.5, 3],
-    desc: 'Octagon Fort: the eight-sided arena built up. Stairs to a balcony over the tunnel, bridges on pillars round the back corners, corner gatehouses, windows, railings and cover everywhere.',
+    front: 25, back: -43.6, pad: [-22.5, -18, -3.5, 3],
     ring: [[0, 24.4], [-7.8, 24.4], [-14.9, 24.4], [-21.2, 24.4], [-24.9, 18.6], [-26, 14.3], [-26.2, 9.8], [-28, 7], [-29.5, 5.4], [-29.7, -4], [-28.6, -10], [-26.5, -13], [-28.5, -17.5], [-29.7, -19.5], [-29.5, -25], [-27.7, -30.6], [-24.5, -37.5], [-22.1, -39.7], [-14.7, -38.1], [-13.9, -37.7], [-10.9, -41.4], [-5, -41.4], [-3.6, -43.6], [0, -43.6]],
     draw: S => {
       // ── the front wall ──

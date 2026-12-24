@@ -1383,6 +1383,7 @@ Object.assign(_BESPOKE, {
   trenches: buildTrenchesLayout, overgrowth: buildOvergrowthLayout, holiday: buildHolidayLayout, labyrinth: buildLabyrinthLayout,
 });
 
+function _bkCar(K, x, z, rot, c) { K.box(x, 0, z, 2.3, 1.2, 4.6, c, rot); K.box(x, 1.2, z, 2.0, 0.9, 2.6, 0x2a3038, rot); }
 function _bkTruck(K, x, z, rot, c) {                                                       // a delivery truck / bus: cab and body
   const cs = Math.cos(rot), sn = Math.sin(rot), at = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
   let p = at(0, 2.2); K.box(p[0], 0.5, p[1], 2.6, 3.0, 6.4, c, rot); p = at(0, -2.6); K.box(p[0], 0.5, p[1], 2.4, 1.8, 2.2, 0x2a3038, rot);
@@ -1515,12 +1516,21 @@ _ap('shipyard', { ground: 'concrete', amp: 0.03, mottle: [0.92, 0.92, 0.9], fog:
 _ap('battleground', { ground: 'concrete', amp: 0, fog: [60, 240], zen: 0x14161c, sun: [0.35, 0.5, 0xc8d0ff], cloud: _CL(0, 0x303640), fx: ['dust'], gusty: 0,
   snd: { crowd: 0.12, hum: [60, 0.04], ev: [['cheer', 18, 40, 0.45], ['applause', 40, 80, 0.3], ['horn', 30, 70, 0.3]] } });
 
+// What the four open-air maps below share: decoration that is only looked at goes into two buffers, plain and lit, and is baked at the end.
+function _trimKit(G) {
+  const detail = _thBuf(), glow = _thBuf();
+  return {
+    detail, glow,
+    deco: (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c),
+    light(x, y, z, c, power, reach, fade = 1.6) { const l = new THREE.PointLight(c, power, reach, fade); l.position.set(x, y, z); G.add(l); },
+    done(sky) { _thMesh(G, detail, false); _thMesh(G, glow, true); G.userData.identityRefined = true; G._skyColor = sky; },
+  };
+}
 function buildSkyArenaLayout() {
   const name = 'sky_arena', K = _bkBegin(name, 140, 200, 0xf3f0e8), G = MAP_GROUPS[name];
   G.remove(G.children[G.children.length - 1]);                       // the one sheet of ground _bkBegin laid: this floor is a cross
   const C = { marble: 0xffffff, marble2: 0xf2f5fb, cream: 0xffffff, gold: 0xf0c24a, goldD: 0xc9971f, blue: 0x58c8ff, blueD: 0x2f86d6, shade: 0xe4eaf4 };
-  const floor = [], detail = _thBuf(), glow = _thBuf();
-  const deco = (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c);
+  const floor = [], { deco, light, done } = _trimKit(G);
   const tile = surfTex('sky-marble', 256, (ctx, s) => {
     ctx.fillStyle = '#f5f2ea'; ctx.fillRect(0, 0, s, s);
     const r = _rng(7);
@@ -1607,16 +1617,12 @@ function buildSkyArenaLayout() {
     for (const sx of [-1, 1]) K.box(sx * 13, 0, sz * 84, 1.4, 5, 1.4, C.marble2);                  // two pillars to mark the way out of the spawn
   }
   // light: cool blue round the hub, warm gold at the ends
-  for (const [x, y, z, c, i, r] of [[8, 5, 8, 0x66ccff, 1.4, 22], [-8, 5, -8, 0x66ccff, 1.4, 22], [8, 5, -8, 0x66ccff, 1.4, 22], [-8, 5, 8, 0x66ccff, 1.4, 22], [0, 7, 88, 0xffd27a, 1.3, 26], [0, 7, -88, 0xffd27a, 1.3, 26]]) {
-    const l = new THREE.PointLight(c, i, r, 1.6); l.position.set(x, y, z); G.add(l);
-  }
-  _thMesh(G, detail, false); _thMesh(G, glow, true);
+  for (const [x, y, z, c, i, r] of [[8, 5, 8, 0x66ccff, 1.4, 22], [-8, 5, -8, 0x66ccff, 1.4, 22], [8, 5, -8, 0x66ccff, 1.4, 22], [-8, 5, 8, 0x66ccff, 1.4, 22], [0, 7, 88, 0xffd27a, 1.3, 26], [0, 7, -88, 0xffd27a, 1.3, 26]]) light(x, y, z, c, i, r);
   K.spawn({ x0: -9, x1: 9, z0: 86, z1: 94 }, { x0: -9, x1: 9, z0: -94, z1: -86 });
   K.poi('hub dais', 0, 0, 2.4);
   MAP_BOT_BOUNDS[name] = { halfX: 64, halfZ: 96 };
   MAP_VOID[name] = { halfX: 70, halfZ: 100, rects: floor, killY: -36, far: 140 };
-  G.userData.identityRefined = true;
-  G._skyColor = 0xdcecff;
+  done(0xdcecff);
 }
 
 _BESPOKE.sky_arena = buildSkyArenaLayout;
@@ -1656,8 +1662,7 @@ function buildShipyardLayout() {
   const rnd = _thRng(name + ':layout');
   const C = { conc: 0x8c8f91, conc2: 0x7a7e82, wet: 0x565c61, steel: 0x4a5560, dark: 0x2a2f35, yellow: 0xe0a82a, hull: 0x3a4650, red: 0x8a2a22, white: 0xe2e0d6, rust: 0x8a5a3a, rail: 0xb8c0c4 };
   const BOX = [0xb5382a, 0x2a5a9a, 0x3a7a4a, 0xd8a02a, 0x7a7e84, 0xd8d2c0, 0x2a8a8a, 0xc8602a, 0x6a3a7a];
-  const floor = [], detail = _thBuf(), glow = _thBuf();
-  const deco = (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c);
+  const floor = [], { deco, done } = _trimKit(G);
   const slabTex = surfTex('shipyard-concrete', 256, (ctx, s) => {
     ctx.fillStyle = '#6f7275'; ctx.fillRect(0, 0, s, s);
     const r = _rng(11);
@@ -1775,9 +1780,7 @@ function buildShipyardLayout() {
   K.spawn({ x0: 38, x1: 70, z0: 88, z1: 96 }, { x0: -70, x1: -38, z0: -96, z1: -88 });
   MAP_BOT_BOUNDS[name] = { halfX: 84, halfZ: 100 };
   MAP_VOID[name] = { halfX: 90, halfZ: 106, rects: floor, killY: -8, far: 120 };
-  _thMesh(G, detail, false); _thMesh(G, glow, true);
-  G.userData.identityRefined = true;
-  G._skyColor = 0x9fb4c4;
+  done(0x9fb4c4);
 }
 
 _BESPOKE.shipyard = buildShipyardLayout;
@@ -1874,8 +1877,7 @@ function _bgDrawHero(g, w, h) {
 function buildBattlegroundLayout() {
   const name = 'battleground', K = _bkBegin(name, 140, 190, 0x5a5f68), G = MAP_GROUPS[name];
   const C = { floor: 0x3b3e44, wall: 0x4a4e55, dark: 0x2a2d32, grey: 0x7a7f87, white: 0xe8eaee, red: 0xff2a2a, redD: 0x8a1a1a };
-  const detail = _thBuf(), glow = _thBuf();
-  const deco = (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c);
+  const { deco, light, done } = _trimKit(G);
   K.perim(16, C.wall, 0.8);
   // markings: white lines, a centre circle, red light let into the floor
   deco(-52, 52, 0.02, 0.05, -0.25, 0.25, C.white); deco(-52, 52, 0.02, 0.05, 59.8, 60.2, C.white); deco(-52, 52, 0.02, 0.05, -60.2, -59.8, C.white);
@@ -2050,14 +2052,10 @@ function buildBattlegroundLayout() {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = sx * 66, z = sz * 66; deco(x - 1.4, x + 1.4, 13, 17, z - 1.0, z + 1.0, 0x15171b); for (const y of [13.9, 15.3, 16.6]) deco(x - 1.1, x + 1.1, y, y + 0.6, z - 1.02 * 1, z + 1.02, 0x2c3037); deco(x - 0.05, x + 0.05, 17, 18, z - 0.05, z + 0.05, 0x2c3037); }
     for (const sz of [-1, 1]) { const z = sz * 78; deco(-0.25, 0.25, 0, 3.4, z - 0.25, z + 0.25, 0x2c3037); deco(-1.6, 1.6, 3.4, 3.6, z - 0.12, z + 0.12, 0x2c3037); deco(-0.5, 0.5, 3.0, 3.6, z - 0.4, z + 0.4, 0x15171b); deco(-0.2, 0.2, 3.1, 3.5, z - sz * 0.46, z - sz * 0.4, C.red, true); }
   }
-  for (const [x, y, z, i, r] of [[0, 12, 0, 2.2, 40], [-30, 9, -40, 1.8, 34], [30, 9, -40, 1.8, 34], [-30, 9, 40, 1.8, 34], [30, 9, 40, 1.8, 34], [0, 5.5, 84, 1.6, 22], [0, 5.5, -84, 1.6, 22]]) {
-    const l = new THREE.PointLight(x === 0 && y === 12 ? 0xfff0f0 : 0xff2a2a, i, r, 1.5); l.position.set(x, y, z); G.add(l);
-  }
-  _thMesh(G, detail, false); _thMesh(G, glow, true);
+  for (const [x, y, z, i, r] of [[0, 12, 0, 2.2, 40], [-30, 9, -40, 1.8, 34], [30, 9, -40, 1.8, 34], [-30, 9, 40, 1.8, 34], [30, 9, 40, 1.8, 34], [0, 5.5, 84, 1.6, 22], [0, 5.5, -84, 1.6, 22]]) light(x, y, z, x === 0 && y === 12 ? 0xfff0f0 : 0xff2a2a, i, r, 1.5);
   K.spawn({ x0: -10, x1: 10, z0: 78, z1: 86 }, { x0: -10, x1: 10, z0: -86, z1: -78 });
   K.poi('centre stage', 5, 5, 3.0);                                  // (the trophy's pedestal stands in the very middle)
-  G.userData.identityRefined = true;
-  G._skyColor = 0x0e0f13;
+  done(0x0e0f13);
 }
 
 _BESPOKE.battleground = buildBattlegroundLayout;
@@ -2146,8 +2144,7 @@ function buildAtollLayout() {
   const C = { sand: 0xe9d6a2, sand2: 0xd9c08a, wet: 0xb89c68, foam: 0xe6faf6, wood: 0x9a6a3c, wood2: 0x7a4e2a, wood3: 0xb98450, thatch: 0xcfa84c, thatch2: 0xa8832e, bamboo: 0xd9c47c, bamboo2: 0xb59a4e,
               palm: 0x2f9a45, palm2: 0x1f7a38, palm3: 0x48b858, trunk: 0xa07848, rock: 0x6c7076, rock2: 0x585d62, white: 0xf4f0e6, red: 0xd8402e, blue: 0x2a78c8, teal: 0x20b8b0,
               yellow: 0xf2c030, dark: 0x2a2e33, coral: 0xff7a6a, lantern: 0xffc860, grass: 0x58a848, pink: 0xff6fa8, rope: 0xc8b078, grey: 0xcfd6dc };
-  const floor = [], detail = _thBuf(), glow = _thBuf();
-  const deco = (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c);
+  const floor = [], { detail, glow, deco, light, done } = _trimKit(G);
   const dbox = (h, lx, ly, lz, sx, sy, sz, c, lit = false) => _thBox(lit ? glow : detail, h, lx, ly, lz, sx, sy, sz, c);   // a decor box on a host that is turned about the vertical
   const hostAt = (x, y, z, yaw) => ({ position: { x, y, z }, rotation: { y: yaw || 0 } });
   const rectAt = (x, z) => ATOLL_LAND.find(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
@@ -2495,13 +2492,11 @@ function buildAtollLayout() {
     deco(rx - 3, rx + 3, -1.6, -0.9, rz - 3, rz + 3, C.blue); deco(rx - 3.2, rx + 3.2, -0.9, -0.75, rz - 3.2, rz + 3.2, C.wood3); deco(rx + 3.2, rx + 3.4, -1.6, 0.3, rz - 0.6, rz - 0.4, C.grey); deco(rx + 3.2, rx + 3.4, -1.6, 0.3, rz + 0.4, rz + 0.6, C.grey); deco(rx + 3.2, rx + 3.4, 0.1, 0.3, rz - 0.6, rz + 0.6, C.grey);
   }
   for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, rr = 128 + rnd() * 40, x = Math.cos(a) * rr * 1.1, z = Math.sin(a) * rr * 0.8; deco(x - 2, x + 2, -1.6, -1.1 + rnd() * 0.4, z - 2, z + 2, i % 2 ? 0xd8a070 : 0xc8e0e0); }   // a reef round the outside, just under the surface
-  for (const [x, y, z, c, i, r] of lights) { const l = new THREE.PointLight(c, i, r, 1.6); l.position.set(x, y, z); G.add(l); }
+  for (const [x, y, z, c, i, r] of lights) light(x, y, z, c, i, r);
   K.spawn(ATOLL_SPAWN.ally, ATOLL_SPAWN.enemy);
   MAP_BOT_BOUNDS[name] = { halfX: 110, halfZ: 84 };
   MAP_VOID[name] = { halfX: 116, halfZ: 90, rects: floor, killY: -6, far: 160 };
-  _thMesh(G, detail, false); _thMesh(G, glow, true);
-  G.userData.identityRefined = true;
-  G._skyColor = 0x7fc4f0;
+  done(0x7fc4f0);
 }
 
 _BESPOKE.atoll = buildAtollLayout;
@@ -2607,7 +2602,7 @@ function buildUrbanLayout() {
   for (const [x, z] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) K.box(x, 0, z, 3, 1.1, 3, 0x5a6a3a);
   K.room(-4, 4, 10.5, 15, 0, 3.2, 0xd8a050, { n: [K.door(0, 2.6, 2.8)], s: [K.win(0, 2.4, 1.1, 2.2)] });
   // cars and barricades along the roads
-  const car = (x, z, r, c) => { K.box(x, 0, z, 2.3, 1.2, 4.6, c, r); K.box(x, 1.2, z, 2.0, 0.9, 2.6, 0x2a3038, r); };
+  const car = (x, z, r, c) => _bkCar(K, x, z, r, c);
   [[-5, -30, 0, 0xb83a2a], [5, 38, 0, 0x2a5aa8], [-4, 24, 0.2, 0xd8c8a0], [4, -42, -0.2, 0x3a8a4a], [-40, 4, 1.57, 0xb83a2a], [44, -5, 1.57, 0xd88a2a], [-28, -4, 1.4, 0x2a5aa8], [30, 5, 1.7, 0x5a5f66]].forEach(([x, z, r, c]) => car(x, z, r, c));
   for (const [x, z, r] of [[-8, 52, 0], [8, 52, 0], [-8, -52, 0], [8, -52, 0]]) K.box(x, 0, z, 9, 1.2, 1.2, 0xc8a850, r);   // jersey barriers
   for (const z of [64, -64]) for (const x of [-26, 26]) K.box(x, 0, z, 6, 1.6, 2, 0x6a7a5a);
@@ -2728,7 +2723,7 @@ function buildSupermarketLayout() {
   K.stairs(32.7, -33.2, 'S', TOP, 3, 0x6a5a48, 0, 0.95, TOP / 12);                                           // up to the office mezzanine
   K.wx(30, 44, -14.15, 0.3, TOP, 1.1, 0x6a6a6a); K.box(40, TOP, -18, 2.4, 1.0, 1.2, 0x7a5a38);
   // outside: cars and carts in front, docks behind
-  const car = (x, z, r, c) => { K.box(x, 0, z, 2.3, 1.2, 4.6, c, r); K.box(x, 1.2, z, 2.0, 0.9, 2.6, 0x2a3038, r); };
+  const car = (x, z, r, c) => _bkCar(K, x, z, r, c);
   [[-30, 48, 0, 0xb83a2a], [-8, 48.5, 0, 0x2a5aa8], [10, 46, 0.2, 0xd8c8a0], [32, 50, 0, 0x3a8a4a], [-36, 60, 0, 0x5a5f66], [36, 61, 0, 0xd88a2a]].forEach(([x, z, r, c]) => car(x, z, r, c));
   for (const x of [-40, -16, 16, 40]) K.box(x, 0, 43, 3.2, 1.1, 8, 0x8a8f94);                            // trolley bays
   for (const [x, z] of [[-40, -57], [-28, -59], [28, -57], [40, -59]]) { K.box(x, 0, z, 2.6, 2.6, 6.2, [0xb83a2a, 0x2a5aa8, 0xd88a2a, 0x3a8a4a][Math.abs(x / 6 | 0) % 4]); }
@@ -3356,7 +3351,7 @@ function buildCarrierLayout() {
 function buildPearlHarborLayout() {
   const name = 'pearl_harbor', K = _bkBegin(name, 160, 170, 0x8a8a7a);
   K.perim(7, 0x7a8a96);
-  const hull = 0x5a6a76, deckC = 0x8a8a7a;
+  const hull = 0x5a6a76;
   // the battleship, moored along the east side
   K.box(26, 0, 0, 20, 3.2, 100, hull);                                                      // hull and main deck, y = 3.2
   K.box(26, 3.2, -20, 6, 1.6, 6, 0x4a5a66); K.box(26, 3.2, 20, 6, 1.6, 6, 0x4a5a66); K.box(26, 3.2, 38, 6, 1.6, 6, 0x4a5a66);   // turrets (the barrels: the long boxes)
@@ -3763,7 +3758,7 @@ function buildSuperArenaLayout() {
     }
   }
   // cars and barriers along the streets
-  const car = (x, z, r, c) => { K.box(x, 0, z, 2.3, 1.2, 4.6, c, r); K.box(x, 1.2, z, 2.0, 0.9, 2.6, 0x2a3038, r); };
+  const car = (x, z, r, c) => _bkCar(K, x, z, r, c);
   [[-45, -85, 1.57, 0xb83a2a], [45, 85, 1.57, 0x2a5aa8], [-85, 45, 0, 0xd88a2a], [85, -45, 0, 0x3a8a4a], [-45, 0, 1.57, 0x5a5f66], [45, 0, 1.57, 0xd8c8a0], [0, -45, 0, 0xb83a2a], [0, 45, 0, 0x2a5aa8], [-45, -40, 0.4, 0x3a8a4a], [45, 40, -0.4, 0xd88a2a]].forEach(([x, z, r, c]) => car(x, z, r, c));
   for (const [x, z] of [[-28, 112], [28, 112], [-28, -112], [28, -112]]) K.box(x, 0, z, 10, 1.4, 1.4, 0xc8a850);
   K.spawn({ x0: -34, x1: 34, z0: 116, z1: 124 }, { x0: -34, x1: 34, z0: -124, z1: -116 });
@@ -3870,7 +3865,7 @@ function buildBigHarborLayout() {
       for (const a of [-14, 14]) F.box(a - 1.2, a + 1.2, -6, 6, top - 0.6, 0.6, C.yellow);
       F.deco(-4, 4, -1.2, 1.2, top, 2.0, C.orange);                                                 // the trolley
       F.deco(-0.2, 0.2, -0.2, 0.2, top - 8, 7.6, C.dark); F.deco(-1.2, 1.2, -1.2, 1.2, top - 9.6, 1.6, C.red);   // hook line and block
-      const cl = _osClimb(F, { u0: -17, v0: 8.0, levels: 3, rise: top / 3, c: C.dark, lc: C.yellow,
+      _osClimb(F, { u0: -17, v0: 8.0, levels: 3, rise: top / 3, c: C.dark, lc: C.yellow,
         attach: k => (k === 2 ? { u0: -15.6, u1: 15.6, vEdge: 7.2 } : null) });
       { const [px, pz] = F.W(0, -6); K.poi('gantry', px, pz, top); }
     }
@@ -3927,7 +3922,6 @@ function buildBigHarborLayout() {
   side(1); side(-1);
 
   // ── the ship in the channel: the same at both ends, a house amidships ──
-  const hullBox = (x, w) => K.box(x, -1.6, 0, w, 5.6, 18, C.hull);
   K.box(0, -1.6, 0, 126, 2.4, 18.4, C.red); K.box(0, 0.8, 0, 126, 3.2, 18, C.hull);
   for (const s of [-1, 1]) { K.box(s * 67, -1.6, 0, 8, 5.6, 11, C.hull); K.box(s * 73.5, -1.6, 0, 5, 5.6, 5, C.hull); }
   const rampXs = [-26, 26];
@@ -5912,7 +5906,7 @@ GIM.carnival = (X) => {
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); spin.add(m); return m; };
   const deck = add(new THREE.CylinderGeometry(R, R, 0.2, 28), _gimLam(0xd8a0c8), 0, 0.12, 0);
   add(new THREE.CylinderGeometry(0.4, 0.4, 5, 10), _gimLam(0xe8d8a0), 0, 2.6, 0);
-  const cano = add(new THREE.ConeGeometry(R + 0.9, 1.8, 16), _gimLam(0xc83a3a), 0, 5.9, 0);
+  add(new THREE.ConeGeometry(R + 0.9, 1.8, 16), _gimLam(0xc83a3a), 0, 5.9, 0);
   for (let k = 0; k < 8; k++) {
     const a = k / 8 * Math.PI * 2, x = Math.cos(a) * (R - 1.4), z = Math.sin(a) * (R - 1.4);
     add(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 6), _gimLam(0xe8d8a0), x, 2.5, z);
@@ -7090,6 +7084,7 @@ OLD_MAPS.blank = () => {
 const OLD_MAP_EFFECTS = {
   // DOOMSDAY: every couple of seconds a block comes down somewhere. Within three metres it takes 120 off a bot, and you are dead.
   doomsday() {
+    const shape = [new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshLambertMaterial({ color: 0x6a4a3a })];
     let wait = 2; const blocks = [], drop = b => { b.mesh.removeFromParent(); blocks.splice(blocks.indexOf(b), 1); };
     return {
       reset() { while (blocks.length) drop(blocks[0]); wait = 2; },
@@ -7097,7 +7092,7 @@ const OLD_MAP_EFFECTS = {
         wait -= dt;
         if (wait <= 0) {
           wait = 1.5 + Math.random() * 1.5;
-          const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshLambertMaterial({ color: 0x6a4a3a }));
+          const mesh = new THREE.Mesh(...shape);
           mesh.position.set((Math.random() - 0.5) * 60, 25, (Math.random() - 0.5) * 60);
           MAP_GROUPS.doomsday.add(mesh); blocks.push({ mesh, vy: 0, lies: 0 });
         }
@@ -7140,4 +7135,100 @@ function buildOldMap(id) {
       MAP_MECH[id] = { reset() { before?.reset(); own.reset(); }, update(dt) { before?.update(dt); own.update(dt); } };
     },
     () => { flatShadeMap(MAP_GROUPS[id]); weatherMapGroup(MAP_GROUPS[id]); });
+}
+
+// ── 🧱 Cover that refuses to be placed inside something else (#66) ──────────
+// Every one of the mechanic maps grew by hand, and hand-picked coordinates
+// checked against hand-picked neighbours is exactly how a 1.2 m wall ends up
+// showing 0.3 m of itself, a container swallows a crate whole, and a staircase
+// gets sealed by the cover added three lines later. All three happened.
+//
+// MAP_COLLIDERS already holds everything placed so far on this map, so the
+// check is cheap and it is the same test an audit would run afterwards: if the
+// new box would lose (or take) more than 45% of the smaller volume, it is not
+// placed at all. Returning null rather than nudging is deliberate — a piece of
+// cover that cannot go where the layout wants it is better absent than moved
+// somewhere nobody designed.
+function addClearBox(mapName, x, y, z, w, h, d, color, rotY = 0) {
+  const cols = MAP_COLLIDERS[mapName] || [];
+  // A turned box's axis-aligned extent is wider than the box; test with that.
+  const sn = rotY ? Math.abs(Math.sin(rotY)) : 0, cs = rotY ? Math.abs(Math.cos(rotY)) : 1;
+  const ex = (w / 2) * cs + (d / 2) * sn, ez = (w / 2) * sn + (d / 2) * cs, ey = h / 2;
+  const nx0 = x - ex, nx1 = x + ex, ny0 = y - ey, ny1 = y + ey, nz0 = z - ez, nz1 = z + ez;
+  const vol = (nx1 - nx0) * (ny1 - ny0) * (nz1 - nz0);
+  for (const b of cols) {
+    const ox = Math.min(nx1, b.max.x) - Math.max(nx0, b.min.x);
+    if (ox <= 0) continue;
+    const oy = Math.min(ny1, b.max.y) - Math.max(ny0, b.min.y);
+    if (oy <= 0) continue;
+    const oz = Math.min(nz1, b.max.z) - Math.max(nz0, b.min.z);
+    if (oz <= 0) continue;
+    const bv = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
+    if (ox * oy * oz > 0.45 * Math.min(vol, bv)) return null;
+  }
+  return addMapBox(mapName, x, y, z, w, h, d, color, rotY);
+}
+function addExplosiveBarrel(mapName, x, z, color = 0xb52b20, kind = 'barrel') {
+  const barrel = new THREE.Group();
+  const body = new THREE.Mesh(kind === 'crate' ? new THREE.BoxGeometry(1.4, 1.4, 1.4) : new THREE.CylinderGeometry(0.62, 0.62, 1.25, 14), new THREE.MeshLambertMaterial({ color }));
+  body.position.y = 0.72;
+  barrel.add(body);
+  const bandMat = new THREE.MeshBasicMaterial({ color: 0xffcc33 });
+  [-0.34, 0.34].forEach(y => {
+    const band = new THREE.Mesh(kind === 'crate' ? new THREE.BoxGeometry(1.44, 0.1, 1.44) : new THREE.TorusGeometry(0.63, 0.035, 5, 14), bandMat);
+    if (kind !== 'crate') band.rotation.x = Math.PI / 2;
+    band.position.y = 0.72 + y;
+    barrel.add(band);
+  });
+  const label = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.025), bandMat);
+  label.position.set(0, 0.74, kind === 'crate' ? 0.715 : 0.63);
+  label.rotation.z = Math.PI / 4; barrel.add(label);
+  barrel.position.set(x, 0, z);
+  MAP_GROUPS[mapName].add(barrel);
+  barrel.updateMatrixWorld(true);
+  const collider=new THREE.Box3().setFromObject(barrel);
+  collider.surfaceKind=kind==='crate'?'wood':'metal';
+  MAP_COLLIDERS[mapName].push(collider);
+  mapDestructibles.push({
+    mesh: barrel, hp: 60, maxHp: 60, type: 'explosive_barrel', mapName,
+    propId: `${mapName}:${x}:${z}`, kind,
+    colliderRef: MAP_COLLIDERS[mapName][MAP_COLLIDERS[mapName].length - 1],
+    onDestroy: opts => detonateMapProp(mapName, new THREE.Vector3(x, 0.8, z), opts),
+  });
+}
+function detonateMapProp(mapName, origin, opts = {}) {
+  if (mapName !== activeMapName) return;
+  spawnExplosion(origin);
+  spawnAbilityAOEFX(origin, 7, 0xff7722);
+  playSoundEvent('explosion', { position: origin, volume: 1, minGap: 60 });
+  if (!opts.remote) {
+    for (const [pid, mesh] of Object.entries(remoteMeshes)) {
+      const target = mesh.position.clone(); target.y += 1;
+      const damage = mapBlastDamage(origin, target);
+      if (damage) emitHit(pid, `barrel_${myId}_${Date.now()}_${origin.x}_${origin.z}_${pid}`, 'explosive_barrel', target, false, { damageOverride: damage });
+    }
+  }
+  // PvP victims receive the shooter's normal hit event; never subtract twice on the relay.
+  if (!opts.remote && opts.ownerId !== myId) {
+    const damage = mapBlastDamage(origin, camera.position);
+    if (damage) applyBotDamageToPlayer('explosive_barrel', opts.ownerId || null, damage);
+  }
+  for (const dest of mapDestructibles) {
+    if (dest.mapName !== mapName || dest.hp <= 0 || (!dest.structureKind && dest.type !== 'explosive_barrel')) continue;
+    const target = dest.colliderRef ? dest.colliderRef.clampPoint(origin,new THREE.Vector3()) : dest.mesh.position.clone().add(new THREE.Vector3(0,.8,0));
+    const damage = mapBlastDamage(origin, target, dest.colliderRef);
+    if (damage) damageDestructible(dest, damage, {...opts,weaponId:'explosive_barrel'});
+  }
+}
+
+// ── Generated layouts (white grid concepts) ───────────────────────────────
+// 🛝 Every grid map gets a pair of 45-degree ramps, 180 degrees apart so neither
+// team has the better one. Each archetype fills its middle differently, so the
+// spot is searched for rather than fixed: the first place in a fixed order of
+// candidates where the ramp, its landing and a body's width around them are
+// clear of every wall, and the mirrored twin is too.
+// A rectangle clear check shared by the ramp and ledge placers below: no
+// collider taller than a curb anywhere inside it.
+function _gridSpotFree(name, r) {
+  return !MAP_COLLIDERS[name].some(b => b.max.y > 0.2 && b.max.x > r.minX && b.min.x < r.maxX && b.max.z > r.minZ && b.min.z < r.maxZ);
 }

@@ -25,9 +25,7 @@
   // ── one map ──
   // spec: name, w, l (or outline), spawn (half width), floors (rectangles [x0,x1,z0,z1] instead of a solid floor: the rest is a drop),
   // wall (height), screen (distance of the spawn screen in front of the pads), desc, zh, draw(kit)
-  function map(id, spec) {
-    addMap(id, { name: spec.name, desc: spec.desc, sky: 0xc4d6e5, grid: 'concept', pools: [BIG_NEW_MAP_IDS] }, () => layOut(id, spec));
-  }
+  const map = (id, spec) => planMap(id, () => layOut(id, spec));
   function layOut(id, spec) {
     const group = MAP_GROUPS[id], outline = spec.outline;
     const hx = Math.max(...outline.map(p => Math.abs(p[0]))), hz = Math.max(...outline.map(p => Math.abs(p[1])));
@@ -69,8 +67,7 @@
   }
 
   // ═════════════════════════════════════════════ THE FOUR MAPS ═════════════════════════════════════════════
-  map('dockyard', { name: 'Dockyard', outline: box(100, 150, 6, { ew: [56, 5] }), spawn: 12, screen: 11,
-    desc: 'Dockyard: a three-lane industrial harbor with walk-through warehouses, container yards and a central crane.',
+  map('dockyard', { outline: box(100, 150, 6, { ew: [56, 5] }), spawn: 12, screen: 11,
     draw: K => {
       for (const x of [19, -19]) { K.room(x, 38, 16, 22, { h: 5, doors: 'NSEW' }); K.b(x, 38, 1.4, 8, 3); }   // three blocks along, two across
       K.ramp(19, 59.6, 'S', 5, 10, 4.5);
@@ -82,9 +79,8 @@
       K.b(-40, 62, 7, 3, 1.4); K.b(-12, 23, 3, 3, 1.4);
       K.poi('Crane', 0, 0); K.poi('Warehouse roof', 19, 38, 5); K.poi('Outer lane', 44, 20); K.poi('Containers', 22, 8, 3);
     } });
-  map('summit', { name: 'Summit', outline: box(100, 148, 10), spawn: 12, screen: 12,
+  map('summit', { outline: box(100, 148, 10), spawn: 12, screen: 12,
     floors: [[-44, 44, 40, 74], [-22, 22, -17, 17], [-5, 5, 17, 40], [30, 46, -40, 40], [22, 30, -4, 4]],
-    desc: 'Summit: a mountain research base on cliffs: an indoor facility in the middle, bridges, ledges and a long drop.',
     draw: K => {
       K.room(0, 0, 28, 20, { h: 5, doors: 'NSEW' }); K.wall(7, 0, 12, 'z', 4.5, 3.4); K.b(0, 4, 5, 1.4, 1.4);
       K.ramp(18, 15, 'S', 5, 10, 3.6); K.deck(16.2, 2.6, 4, 5, 5);   // up onto the facility roof
@@ -97,8 +93,7 @@
       K.b(0, 28, 2.4, 2.4, 1.4); K.b(6, 47, 5, 2, 2.6); K.b(-8, 44, 3, 3, 1.4); K.b(43, 30, 3, 3, 2.6); K.b(34, -30, 4, 2, 1.4); K.b(14, 12.5, 2, 2, 1.4);
       K.poi('Facility', 0, -7.5); K.poi('Facility roof', -10, 0, 5); K.poi('Dome', 0, 0, 8.5); K.poi('East ledge', 38, -28); K.poi('Lookout', 38, 0, 4.5);
     } });
-  map('ruins', { name: 'Ruins', outline: cross(96, 138, 60, 52, 8), spawn: 12, screen: 11,
-    desc: 'Ruins: an open jungle temple: a raised sanctuary in a ringed court, broken arches and wide flanking wings.',
+  map('ruins', { outline: cross(96, 138, 60, 52, 8), spawn: 12, screen: 11,
     draw: K => {
       K.one(0, 0, 18, 14, 2.5); K.ramp(0, 13, 'S', 2.5, 6, 7); K.ramp(15, 0, 'W', 2.5, 6, 6);
       K.arch(0, 4.5, 'x', 8, 7.5); K.b(7.6, 5.8, 1.6, 1.6, 6.5);
@@ -109,9 +104,8 @@
       K.b(-8, 30, 5, 2, 1.4); K.b(10, 31, 2, 2, 3); K.b(42, -14, 3, 3, 1.4); K.b(-41, 21, 3, 4, 2.6); K.b(0, 47, 6, 1.6, 1.4); K.b(-5, 59, 2, 2, 5); K.b(33, 6, 3, 2, 1.4); K.b(22, 60, 4, 3, 2.6);
       K.poi('Sanctuary', 5, -3, 2.5); K.poi('Court', 0, 19); K.poi('East wing', 42, 4); K.poi('West gallery', -37, 0, 4);
     } });
-  map('wasteland', { name: 'Wasteland', spawn: 14, screen: 12, wall: 10,
+  map('wasteland', { spawn: 14, screen: 12, wall: 10,
     outline: turned([[62, -20], [66, 6], [56, 22], [64, 44], [50, 58], [48, 76], [30, 86], [22, 92], [-22, 92], [-34, 80], [-54, 72], [-50, 52], [-66, 36], [-58, 14]]),
-    desc: 'Wasteland: a large desert outpost with long sightlines: a great rock arch, shanty outposts and natural cover.',
     draw: K => {
       K.b(15, 0, 7, 8, 12, 0, 0.25); K.b(10, 0, 4, 6, 12, 8, 0.25); K.one(0, 0, 18, 5, 14, 11);       // the arch
       K.room(36, 28, 12, 10, { h: 4.5, doors: 'SWNE' }); K.ramp(36, 42.4, 'S', 4.5, 9, 4);

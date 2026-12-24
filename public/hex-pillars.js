@@ -8,11 +8,7 @@
   'use strict';
   const ID = 'gridlocked';
 
-  addMap(ID, {
-    name: 'GRIDLOCKED', sky: 0x090b17, music: 'drift', air: { fog: [90, 420], zen: 0x05060f, gusty: 0.02, snd: {} }, grid: 'concept',
-    look: { floor: '#090b17', fine: '#15172a', bold: '#262842', low: '#aeabc8', tall: '#706e96', accent: '#8d8aad', wall: '#41415f' },
-    desc: 'Gridlocked: smooth hexagon pillars over a black void. A round centre platform with a raised cap, sloped bridges out to the corner clusters, and a long platform at each end. A fall is instant death.',
-  }, () => {
+  planMap(ID, () => {
     // ── the sheet, measured on an enlarged crop of its top-down layout: [px, py, radius, height in metres] for the top-left quarter ──
     const CX = 1337, CY = 1230, S = 0.0227, SWELL = 1.06;                       // the middle of the layout; metres per pixel; pillars swell a little so neighbours meet
     const PILLARS = [

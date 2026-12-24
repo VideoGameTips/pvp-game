@@ -127,9 +127,11 @@
 
     /* 🛋️ The Nexus's own tag, where the score strip sits in a match (#35) */
     #lobby-tag, #lobby-stats { display: none; position: absolute; box-sizing: border-box; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); white-space: nowrap; pointer-events: none; }
-    #lobby-tag { top: 14px; left: 50%; transform: translateX(-50%); padding: 11px 16px; color: var(--w-good); font-size: 14px; line-height: 20px; font-weight: 700; }
-    body.touch-ui #lobby-tag { top: 56px; padding: 4px 12px; }
-    @media (orientation: landscape) { body.touch-ui #lobby-tag { top: 8px; padding: 11px 14px; } }
+    #lobby-tag { top: 14px; left: max(50%, 515px); transform: translateX(-50%); padding: 11px 16px; color: var(--w-good); font-size: 14px; line-height: 20px; font-weight: 700; }
+    @media (max-width: 880px) { body:not(.touch-ui) #lobby-tag { visibility: hidden; } }      /* (no room between STATS and the level box) */
+    body.touch-ui #lobby-tag { top: 56px; left: 50%; padding: 4px 12px; }
+    @media (orientation: landscape) { body.touch-ui #lobby-tag { top: 8px; left: max(50%, 474px); padding: 11px 14px; } }
+    @media (orientation: landscape) and (max-width: 800px) { body.touch-ui #lobby-tag { visibility: hidden; } }
 
     /* Level and win streak, top right: what you have been doing, at a glance. */
     #lobby-stats { top: 14px; right: 14px; width: 186px; padding: 8px 12px; color: var(--w-text); font-size: 14px; line-height: 1.4; font-weight: 700; }
@@ -218,7 +220,7 @@
       display: flex; flex-direction: column; gap: 4px; pointer-events: none;
     }
     .mf {
-      width: fit-content; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-left: 3px solid #fff; border-radius: 6px; background: var(--h-bg); color: #fff; font-size: 14px; line-height: 1.35;
+      width: fit-content; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-left: 3px solid #fff; border-radius: 6px; background: var(--h-bg); color: #fff; font-size: 14px; line-height: 1.35; text-wrap: pretty;      /* (never one character alone on a line) */
       animation: mfIn 0.22s ease-out; transition: opacity 0.6s;
     }
     .mf-big { font-weight: 700; }
@@ -522,7 +524,7 @@
     }
     /* Ammo sits with the gun, right above ↻ — where the eye and the thumb already are. Up in the
        corner under the weapon icons it was, in the playtester's words, basically invisible. */
-    body.touch-ui #ammo              { top: auto; bottom: calc(190px * var(--tbs, 1)); right: 18px; }
+    body.touch-ui #ammo              { top: auto; bottom: calc(190px * var(--tbs, 1)); right: 12px; padding: 4px 9px 5px; border-radius: 10px; background: rgba(16, 11, 10, .62); }      /* (dark behind it: the gun is right there) */
     body.touch-ui #ammo-gun          { font-size: 13px; }
     body.touch-ui #ammo-count        { font-size: 26px; letter-spacing: 1px; line-height: 1; }
     body.touch-ui #ammo-reserve      { font-size: 13px; }
@@ -533,7 +535,7 @@
     body.touch-ui #msg-feed          { left: 8px; top: 164px; width: min(240px, calc(100vw - 72px)); gap: 3px; }
     body.touch-ui .mf                { font-size: 13px; line-height: 1.3; padding: 2px 7px; }
     body.touch-ui :is(#msg-feed > :nth-child(n+3), #killfeed > :nth-child(n+3)) { display: none; }
-    body.lobby-unarmed.touch-ui #msg-feed { top: 96px; }
+    body.lobby-unarmed.touch-ui #msg-feed { top: 96px; } @media (orientation: portrait) { body.lobby-unarmed.touch-ui #msg-feed { top: 186px; } }      /* (under the level box) */
     body.touch-ui #match-announce    { top: 236px; } body.touch-ui #frontline-hud { top: 94px; left: calc(50% - 8px); }
     body.touch-ui:has(#frontline-hud[style*=block]) #killfeed { top: 138px; } body.touch-ui:has(#frontline-hud[style*=block]) #msg-feed { top: 204px; }
     /* Narrow phones (Galaxy S9+ class, 320px): the same layout, one size down. */
@@ -635,7 +637,6 @@
   <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
   <link rel="stylesheet" href="screens.css">   <!-- choosing a mode, the ready kits, the hints of the first matches -->
   <link rel="stylesheet" href="match.css">
-  <link rel="stylesheet" href="vehicle-hud.css">
   <link rel="stylesheet" href="windows.css">   <!-- the least size of a word and of a button in every window -->
 </head>
 <body class="login-open">
@@ -992,6 +993,8 @@
   <script src="three.min.js"></script>
   <script src="socket.io.min.js"></script>
   <script>if (typeof THREE === 'undefined' || typeof io === 'undefined') trouble('The game did not load all the way. Load the page again.', true);</script>
+  <script src="frame.js"></script>   <!-- the table of what is done every frame -->
+  <script src="walls-near.js"></script>   <!-- the walls near a place or a line, so that nobody looks at all of them -->
   <script src="game-sets.js"></script>   <!-- the modes, their groups, what PLAY starts, the ready kits; makes the mode cards -->
   <script src="shop-catalog.js?v=37860d43dc30"></script>
   <script src="weapon-finish.js?v=39f750e0a4ec"></script>
@@ -1013,7 +1016,6 @@
   <script src="combat-visuals.js?v=1"></script>
   <link rel="stylesheet" href="damage-symbols.css?v=1" />
   <script src="damage-symbols.js?v=1"></script>
-  <script src="nightmare-ai.js?v=1"></script>
   <link rel="stylesheet" href="blackout-collection.css?v=1" />
   <script src="blackout-collection.js?v=1"></script>
   <script src="collection-wraps.js?v=prestige-1"></script>
@@ -1021,18 +1023,17 @@
   <link rel="stylesheet" href="lobby-menu.css?v=2" />
   <script src="lobby-menu.js?v=2"></script>
   <script src="match-mvp.js?v=1"></script>
-  <script src="radiation.js"></script>
-  <script src="fission-disc.js?v=1"></script>
-  <script src="flame-rules.js?v=1"></script>
-  <script src="flame-effects.js?v=1"></script>
   <script src="packs.js"></script>   <!-- what is fetched when somebody needs it -->
   <script src="map-loader.js"></script>   <!-- maps are built when somebody goes there -->
   <script src="looks.js"></script>   <!-- weapons and skins: how they look comes after the first screen -->
-  <script src="map-kit.js"></script>   <!-- the building tools the map files share -->
   <script src="gun-parts.js"></script>   <!-- the parts guns are drawn with -->
   <script src="sound-recipes.js"></script>   <!-- what every sound is made of, and how loud it is meant to be -->
   <script src="sound.js"></script>   <!-- the desk they all go through: volumes, left and right, near and far -->
   <script src="game.js?v=ce9d8408b835"></script>
+  <script src="bot-squad.js"></script>  <!-- who the bots are: names, clothes, places, the start of a match -->
+  <script src="bot-ways.js"></script>   <!-- where bots walk: round walls, up stairs, behind cover, to look for somebody -->
+  <script src="bot-brain.js"></script>   <!-- how they think, aim and shoot -->
+  <script src="map-list.js"></script>   <!-- every map: its card, its pool and the files it is drawn by (fetched when somebody goes there) -->
   <!-- The windows of the game: how they are built is windows.js, how they look is windows.css. -->
   <script src="shop.js"></script>
   <script src="loadout-hub.js"></script>
@@ -1040,44 +1041,11 @@
   <script src="lobby-windows.js"></script>
   <script src="skins-windows.js"></script>
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
-  <script src="squad-mode.js?v=2"></script>   <!-- King of the Hill in squads: timed respawns while a squadmate lives -->
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->
-  <script src="trench-map.js"></script>   <!-- Trench Network, the 10v10 map -->
-  <script src="blockout-maps.js"></script>   <!-- Highland Ridge and Scrapyard (10v10) -->
-  <script src="v5-maps.js"></script>   <!-- V5 large-team blockouts -->
-  <script src="nexus-map.js"></script>   <!-- Nexus (10v10) -->
-  <script src="legion-map.js"></script>   <!-- Legion (10v10) -->
-  <script src="grid-pack.js"></script>   <!-- six map concepts and their shared blockout kit -->
-  <script src="hex-pillars.js"></script>   <!-- Gridlocked, the hexagon pillar map -->
-  <script src="core-maps.js"></script>   <!-- Foundry (industrial core) and Skydock (aerial dockyard) -->
-  <script src="octagon-maps.js"></script>   <!-- Octagon and Octagon Fort, the walled eight-sided arenas -->
-  <script src="tree-prop.js"></script>
-<script src="rock-prop.js"></script>
-<script src="bunker-prop.js"></script>
-<script src="mountain-bases.js"></script>   <!-- outposts on the summits of Vastlands (before vast-maps.js, which levels the summits) -->
-  <script src="slope-builds.js"></script>   <!-- cable cars, stairways and cabins on the Vastlands slopes -->
-<script src="vast-maps.js"></script>   <!-- Vastlands: a huge open country, nearly a minute end to end -->
-<script src="volcano-isle.js"></script>   <!-- King of the Hill: a volcano in a rising sea of lava -->
-<script src="island-war.js"></script>   <!-- King of the Hill: islands in the open ocean -->
-<script src="hill-country.js"></script>   <!-- King of the Hill: the second Vastlands, low scattered hills -->
-  <script src="story-maps.js"></script>   <!-- Aftermath (ruined city) and Infinity: maps with a look of their own -->
-  <script src="crossshift-maps.js"></script>   <!-- Crossshift v2 and S2 -->
-  <script src="map-decor.js"></script>   <!-- textures and props for the maps (looks only) -->
-  <script src="vehicle-models.js"></script>
-  <script src="aircraft-models.js"></script>
-<script src="emplacement-models.js"></script>
-<script src="artillery-cannon.js"></script>
-<script src="vehicles.js"></script>   <!-- drivable vehicles and manned guns (Vastlands) -->
-<script src="air-wing.js"></script>   <!-- eight more aircraft: they add themselves to the vehicles -->
   <script src="koth-crowd.js"></script>   <!-- King of the Hill: cheap far bots -->
-  <script src="trowel-wall.js"></script>   <!-- the Trowel's brick wall -->
 <script src="nexus-lobby.js"></script>   <!-- The Nexus: the three-floor home lobby -->
   <script src="finisher-catalog.js"></script>   <!-- the two finisher packs (server.js reads this file too) -->
-  <script src="finisher-packs.js"></script>     <!-- their 48 moves, picker entries and shop cards -->
-  <script src="field-utility-rules.js"></script>
-  <script src="field-utilities.js"></script>
-  <script src="boss-arsenal.js"></script>
-  <script src="ragdoll.js"></script>
+  <script src="finisher-shop.js"></script>   <!-- their place in the picker and their cards in the shop -->
   <script src="chat.js"></script>
   <script src="rank-core.js"></script>
   <script src="ranked.js?v=rank-badges-2"></script>   <!-- ranked 1v1 / 2v2: the badges, the ladder panel, the result report -->

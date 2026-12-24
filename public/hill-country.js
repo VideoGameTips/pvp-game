@@ -54,9 +54,8 @@
   const drawLand = group => terrainMesh(group, { X: HX, Z: HZ, cell: CELL, height, bright: .93, uneven: .14, bands: [[0, 0x6d8c46], [5, 0x7f9a4c], [10, 0x9a9a55], [16, 0x93855e], [26, 0x9b9488]] });
 
   sheetMap(ID, {
-    name: 'Hill Country', big: true, spawn: 12, sky: 0x8fbdea, zen: 0x4a82cc, music: 'forge', wall: 1200,
-    outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [300, 1500], fx: [], snd: { wind: .14 },
-    desc: 'Hill Country: a second Vastlands of low hills scattered at random. Jeeps, tanks and bikes, two helicopters, no planes. King of the Hill only.',
+    spawn: 12, wall: 1200,
+    outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]],
     light: () => { mapAmbient.intensity = .58; mapSkyFill.intensity = .62; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
     skin: onlyScenery,
     draw: function* (K) {

@@ -1,6 +1,7 @@
 // What each mode does at the moments of a match. game.js runs the match (countdown, every frame, a death, the end) and asks this table:
 // it knows no mode by name. A mode's row stands beside the mode's own code; here are the rounds, the races and King of the Hill,
-// party-modes.js has the small ones, and dice, zombies, juggernaut, frontlines, bosses, Hold the Farm and D-Day are in game.js.
+// party-modes.js has the small ones, dice is in game.js, and the big ones (mode-*.js) are fetched when somebody picks them (packs.js).
+//   map, enter(), botSpot(i, team)   its own map; puts you in your place; where bot number i of a side begins ({ x, z })
 //   init()               the match has just been made, the countdown is still to come
 //   start()              the countdown is over
 //   kill(id, killer)     somebody died
@@ -10,6 +11,8 @@
 //   back()               after your own death: { ms, place, shield, refit } back by itself (change: true, with a button to swap your gear first) |
 //                        { pick: ms } the loadout first |
 //                        { nextRound } wait and watch | { watch: ms } out for good | { text } the match is ending
+//   use(), useWord()     what F does here (true: it did something), and the word on the button | panel()  what P opens
+//   shot, hit, blocks    you fired; you hit somebody; true: that hit is turned away | swapMs()  how long a change of weapon takes
 //   botBack(bot)         false: a fallen bot stays down until the mode says otherwise
 //   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you
 //   score()              the line under the result
@@ -18,6 +21,9 @@
 //   practice, noFight, teamMvp, liveLoadout: nothing is won here | nothing to shoot at: no kills in the result, and the mouse may be loose | the winners' best player is shown | the kit can be changed at the start
 const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.death(id) }, backrooms: { own: true, holds: () => ({ melee: 'fists' }) } }, NO_RULES = {};
 function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) || NO_RULES; }
+// What the dice (or the tower) dealt you: two things, and nothing from your own bag. null: your own bag. (Dice Fight, Weapon Roulette: mode-dice.js)
+const rngKit = () => match?.dice?.kit || match?.roulette?.kit || null;
+const rulesOf = cfg => MODE_RULES[cfg?.subtype || cfg?.type] || NO_RULES;      // (before there is a match)
 function modeName() { return PVP_SETS.label(currentModeId()); }
 
 // A timer that belongs to this match: once it is over, left or played again, nothing happens.
@@ -31,7 +37,7 @@ function cleanMatch() {
   match.cleaned = true;
   clearDeployed();
   try { modeRules().clean?.(); } catch (e) { console.error('[match] tidying up', e); }
-  rngRestore(match.dice); rngRestore(match.roulette);      // your own things are back in your bag
+  if (rngKit()) { rngRestore(match.dice); rngRestore(match.roulette); }      // your own things are back in your bag (mode-dice.js)
   if (match.broughtKit) ({ primary: selectedPrimaryIdx, secondary: selectedSecondaryIdx, melee: selectedMeleeIdx, support: selectedSupportIdx } = match.broughtKit);
 }
 function matchClock() { return formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft); }
@@ -266,9 +272,10 @@ MODE_RULES.ffa = {
 
 // ── King of the Hill: a few lives each, the last one standing wins. (Squads count their own dead: squad-mode.js) ────
 MODE_RULES.br = {
+  enter() { standInTheOpen(brSpawnSpot()); },
   botBack: () => false,
   back: () => match.cfg.squad ? null : match.lives[myId] > 0
-    ? { ms: 4000, lives: match.lives[myId], shield: 3000, place() { const at = brSpawnSpot(); camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z); faceToward(0, 0); } }
+    ? { ms: 4000, lives: match.lives[myId], shield: 3000, place: MODE_RULES.br.enter }
     : { watch: 3000 },
   init() { match.lives[myId] = match.cfg.livesPerPlayer || 3; },
   start() {
@@ -286,24 +293,4 @@ MODE_RULES.br = {
   },
   bar: () => [`${match.lives[myId] ?? 0}/${match.cfg.livesPerPlayer || 3} LIVES`, modeName(), `${match.roundActive ? Object.values(match.lives).filter(n => n > 0).length : gameBots.length + 1} PLAYERS ALIVE`],      // (the lives are handed out when the countdown ends)
   score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
-};
-
-// ── Places to practise ──────────────────────────────────────────────────────────────────────────────────────────────
-MODE_RULES.range = {
-  practice: true,
-  init: () => initRange(),
-  start() { showAnnouncement(match.cfg.rangeTitle || 'SHOOTING RANGE', match.cfg.rangeSub || 'Hit the targets · No enemies!', '#44ddff', 2800); grantSpawnShield(0); },
-  back: () => ({ ms: 1, place() { camera.position.set(0, 1.65, 38); faceToward(0, 0); } }),
-  kill(id) {
-    if (id === myId) return;
-    RANGE_SESSION.kills++;
-    updateRangeHUD(); updateMatchHUD();
-    const target = rangeTargets.find(r => r.id === id), bot = resolveBot(id), mesh = remoteMeshes[id];
-    if (!target) return;
-    target.respawnAt = Date.now() + 2000;
-    if (bot) bot.dead = true;
-    if (players[id]) players[id].dead = true;
-    if (mesh) mesh.rotation.x = Math.PI / 2;      // the target tips over
-  },
-  bar: () => [`SHOTS ${rangeStats.shots}`, match.cfg.rangeTitle || 'SHOOTING RANGE', `ACC ${rangeStats.shots > 0 ? Math.round(rangeStats.hits / rangeStats.shots * 100) : 0}%`],
 };

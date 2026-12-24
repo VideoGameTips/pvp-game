@@ -494,9 +494,7 @@
 
   const WALL = 1200;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn
   sheetMap(ID, {
-    name: 'Vastlands', big: true, spawn: 12, screenZ: 198, screenW: 34, outline: [[-BIGX, BIGZ], [BIGX, BIGZ], [BIGX, -BIGZ], [-BIGX, -BIGZ]], wall: WALL, sky: 0x86b6ea, zen: 0x4a82cc, music: 'forge',
-    fog: [300, 1500], fx: [], snd: { wind: 0.14 },
-    desc: 'Vastlands: a mountain valley about 1 km across. Teams start in the middle; roads wind out to villages, farms, lookouts and mountain outposts. King of the Hill only.',
+    spawn: 12, screenZ: 198, screenW: 34, outline: [[-BIGX, BIGZ], [BIGX, BIGZ], [BIGX, -BIGZ], [-BIGX, -BIGZ]], wall: WALL,
     last: grow,
     light: () => { mapAmbient.intensity = 0.55; mapSkyFill.intensity = 0.6; mapSkyFill.color.setHex(0xdcecff); mapSkyFill.groundColor.setHex(0x78885a); sun.intensity = 1.5; sun.color.setHex(0xfff0d4); },
     skin: g => {                                                                                           // everything solid in stone, wood or rock; the floor and the edge walls are not drawn (the land is)
@@ -519,7 +517,8 @@
       midLand = land;
       MAP_TERRAIN[ID] = (x, z) => Math.abs(x) <= WX && Math.abs(z) <= WZ ? ground(x, z) : farLand ? farLand.ground(x, z) : 0;
       MAP_TERRAIN[ID].sites = sites;
-      MAP_TERRAIN[ID].trees = TREES;   // (aircraft crash into these: public/vehicles.js)
+      MAP_TERRAIN[ID].trees = TREES;   // (aircraft crash into these: public/vehicles.js; nobody starts among them: brSpawnSpot)
+      MAP_TERRAIN[ID].rocks = ROCKS;
       const top = (x, z, w, d) => Math.max(ground(x, z), ground(x - w / 2, z - d / 2), ground(x + w / 2, z - d / 2), ground(x - w / 2, z + d / 2), ground(x + w / 2, z + d / 2));
       // the bunker prop (public/bunker-prop.js). The plain boxes are still what you touch; they are just not drawn
       const unseen = make => { const had = group().children.length; make(); for (const o of group().children.slice(had)) o.visible = false; };
@@ -585,7 +584,7 @@
         const gy = top(x, z, w, d), had = group().children.length, turn = r() * 3.14; K.b(x, z, w, d, gy + h, 0, turn); for (const o of group().children.slice(had)) o.visible = false;   // the box is what you touch; a rock is what you see
         const ry = h * 0.65 + (gy - ground(x, z)) * 0.5, shape = h > 2.6 ? 2 : Math.max(w, d) > 4 ? 1 : 0;
         for (const s of [1, -1]) ROCKS.push([s * x, gy + h - ry, s * z, [w * 0.6, ry * 1.12, d * 0.6], shape, turn + (s < 0 ? 3.14159 : 0)]);
-        
+
         taken.push([x, z, 5], [-x, -z, 5]); placed++;
       }
       // the camps beside the pads, so the first stretch has something to run between

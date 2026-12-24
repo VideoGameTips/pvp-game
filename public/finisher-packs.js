@@ -1,10 +1,8 @@
-// 🎬 FINISHER PACKS: the 48 moves of Andy's two sheets (names, rarity and price in finisher-catalog.js), their place in the
-// 🎭 Skins finisher picker and their cards in the shop. Built on the finisher engine in game.js: a move owns the dead body
+// 🎬 FINISHER PACKS: the 48 moves of Andy's two sheets. (Names, rarity and price are in finisher-catalog.js, their place in the Skins
+// picker and their cards in the shop in finisher-shop.js; this file comes with the skins, see packs.js.) Built on the finisher engine in game.js: a move owns the dead body
 // (_finisherDrive), may add things to the scene, and everything it added goes when the body is handed back.
 (() => {
   'use strict';
-  const CAT = window.PVP_FINISHER_PACKS;
-  if (!CAT || typeof FINISHERS === 'undefined' || typeof FINISHER_MOVES === 'undefined') return;
   const TAU = Math.PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
   const clamp = t => Math.max(0, Math.min(1, t)), span = (T, a, b) => clamp((T - a) / (b - a));
   const out = t => 1 - (1 - t) * (1 - t), back = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2), pick = a => a[(Math.random() * a.length) | 0];
@@ -455,7 +453,7 @@
   });
   move('fp2_gacha', 3100, K => {
     const m = K.group(K.base); K.part(m, new THREE.CylinderGeometry(.9, 1.15, .75, 20), 0xe83a8a, 0, .38, 0); K.part(m, new THREE.BoxGeometry(.6, .5, .2), 0xffd23a, 0, .35, 1.05); K.part(m, new THREE.CylinderGeometry(.16, .16, .06, 14), 0x3a1420, 0, .35, 1.17).rotation.x = Math.PI / 2;
-    const globe = K.part(m, new THREE.SphereGeometry(1.25, 24, 18), 0xd8f0ff, 0, 1.85, 0, { opacity: .22 }); K.part(m, new THREE.CylinderGeometry(.5, .6, .2, 18), 0xe83a8a, 0, 3.12, 0);
+    K.part(m, new THREE.SphereGeometry(1.25, 24, 18), 0xd8f0ff, 0, 1.85, 0, { opacity: .22 }); K.part(m, new THREE.CylinderGeometry(.5, .6, .2, 18), 0xe83a8a, 0, 3.12, 0);
     const caps = Array.from({ length: 14 }, (_, i) => K.part(m, new THREE.SphereGeometry(.2, 10, 8), RAINBOW[i % 5], 0, 1.1, 0));
     const prize = K.ball(.34, 0xbfc6d0, K.at(0, .35, 1.4)); prize.visible = false; const tag = K.word('COMMON', '#dfe6f0', K.at(0, 1.25, 1.7), 1.5, { back: '#3a404c', size: 74 }); tag.visible = false;
     K.cue(.5, () => { K.sound('shield_up', .6); }); K.cue(2.2, () => { K.hide(); prize.visible = true; K.sound('deflect_ping'); }); K.cue(2.45, () => { tag.visible = true; });
@@ -546,65 +544,4 @@
     for (const [mesh, fn] of posing) if (mesh.visible) { try { fn(); } catch (e) { posing.delete(mesh); } }
     return r;
   };
-
-  // ── on the list of finishers, owned with their pack ──
-  const owns = id => { const pack = CAT.packOf(id); return !pack || ownsSkin(pack.id); };
-  for (const pack of CAT.PACKS) for (const [id, name, rarity, title, color, desc] of pack.list) { FINISHERS.push({ id, name, title, color, desc, extra: true, pack: pack.id, rarity }); FINISHER_IDS.push(id); }
-  try { const saved = localStorage.getItem('pvp_finisher'); if (CAT.ids.includes(saved)) myFinisher = saved; } catch (e) {}     // (the server checks it is owned)
-  const baseSet = setMyFinisher;
-  setMyFinisher = function (id) { if (!owns(id)) return; return baseSet.apply(this, arguments); };
-  const baseChoice = finisherChoiceOf;
-  finisherChoiceOf = function (killerId) { const v = baseChoice.apply(this, arguments); return v && killerId === myId && !owns(v) ? null : v; };
-  const label = f => `${f.name} · ${f.rarity.toUpperCase()}${owns(f.id) ? '' : ' 🔒'}`;
-  const baseSkins = openSkinsPanel;
-  openSkinsPanel = function () {
-    const r = baseSkins.apply(this, arguments), select = document.getElementById('finisher-select');
-    if (select && !select.dataset.packs) {
-      select.dataset.packs = '1';
-      for (const pack of CAT.PACKS) {
-        const group = document.createElement('optgroup'); group.label = pack.name + (ownsSkin(pack.id) ? '' : ' (locked)');
-        for (const [id] of pack.list) { const o = select.querySelector(`option[value="${id}"]`); if (o) { o.textContent = label(FINISHERS.find(f => f.id === id)); group.appendChild(o); } }
-        select.appendChild(group);
-      }
-      select.addEventListener('change', () => {
-        const pack = CAT.packOf(select.value), desc = document.getElementById('finisher-desc');
-        if (pack && desc && !owns(select.value)) desc.textContent = `${FINISHERS.find(f => f.id === select.value).desc} Locked: buy ${pack.name} in the shop (Bundles) to equip it. PREVIEW works.`;
-      });
-    }
-    return r;
-  };
-  async function buyFinisherPack(packId) {
-    const pack = CAT.PACKS.find(p => p.id === packId);
-    if (!currentUser) { alert('Log in first.'); return false; }
-    if (!pack || ownsSkin(pack.id)) return false;
-    if ((currentUser.credits ?? 0) < pack.price) { alert(`Not enough donuts.\nThe pack costs ${money(pack.price)} · You have ${currentUser.credits ?? 0}`); return false; }
-    if (!await uiConfirm(`Unlock ${pack.name} for ${money(pack.price)}?\n\n24 finishers to equip in Skins → Finisher.`)) return false;
-    const r = await authRequest('/shop/finisher-pack', { username: currentUser.username, password: currentUser.password, packId });
-    if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-    currentUser.skinInventory = r.skinInventory || currentUser.skinInventory; currentUser.credits = r.credits ?? currentUser.credits;
-    updateUserInfoBar(); alert(`Unlocked ${pack.name}. Equip one in Skins → Finisher.`);
-    return true;
-  }
-  const TINT = { rare: '#55b8ff', epic: '#c479ff', legendary: '#ffc83a' };
-  const baseBundles = renderShopBundles;
-  renderShopBundles = function (body) {
-    const r = baseBundles.apply(this, arguments);
-    for (const pack of [...CAT.PACKS].reverse()) {
-      const card = document.createElement('div'); card.className = 'shop-bundle'; card.dataset.finisherPack = pack.id;
-      const count = k => pack.list.filter(f => f[2] === k).length;
-      card.innerHTML = `<h3>Finisher Pack: ${pack.name}</h3><p class="catalog-status">24 ELIMINATION EFFECTS · ${count('rare')} RARE · ${count('epic')} EPIC · ${count('legendary')} LEGENDARY</p>`
-        + `<div class="bundle-contents">${pack.list.map(f => `<button type="button" data-finisher-try="${f[0]}" style="border-color:${TINT[f[2]]}" title="${f[5]}">${f[1]}</button>`).join('')}</div>`
-        + `<p class="catalog-status">Tap one to preview it when you are in the game.</p>`
-        + (ownsSkin(pack.id) ? '<div class="catalog-status">OWNED</div>' : `<button class="shop-buy-bundle">UNLOCK / ${catalogPrice(pack.price)}</button>`);
-      card.querySelector('.shop-buy-bundle')?.addEventListener('click', async () => { if (await buyFinisherPack(pack.id)) renderShop(); });
-      card.querySelectorAll('[data-finisher-try]').forEach(b => b.addEventListener('click', () => {
-        if (!gameStarted) { alert('Previews play on a dummy in front of you once you are in the game.'); return; }
-        const screen = document.getElementById('shop-screen'); if (screen) screen.style.display = 'none';
-        previewFinisher(b.dataset.finisherTry);
-      }));
-      body.prepend(card);
-    }
-    return r;
-  };
-  window.PVP_FINISHER_SHOP = { buy: buyFinisherPack, owns };
 })();
