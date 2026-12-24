@@ -49689,25 +49689,12 @@ function updateKingCrown(dt) {
   if (_kingId && _kingId !== myId && remoteMeshes[_kingId]) setMeshCrown(remoteMeshes[_kingId], true);
 }
 
-// ── Game loop ──────────────────────────────────────────────────────────────
+// ── Every frame ────────────────────────────────────────────────────────────
+// frame.js holds the table and does the steps. One loop for as long as the page is open, the lobby and every match: startLoop() a second time does
+// nothing (two would run the game at twice its speed).
 let lastTime = performance.now();
-// Single RAF chain guard: once the render loop is running it stays running for
-// the page's lifetime (modes/lobby reuse it). startLoop() makes the initial kick
-// idempotent so re-entering a mode (e.g. Lobby 13 → menu → real match) never
-// spawns a second RAF chain (which would double game speed).
 let loopStarted = false;
 function startLoop() { if (loopStarted) return; loopStarted = true; loop(); }
-const _loopErrors = {};
-function safeLoopStep(name, fn) {
-  try { fn(); }
-  catch (e) {
-    const now = performance.now();
-    if (!_loopErrors[name] || now - _loopErrors[name] > 2000) {
-      _loopErrors[name] = now;
-      console.error('[loop] ' + name + ' failed:', e?.message || e, e?.stack || '');
-    }
-  }
-}
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now();
@@ -49715,256 +49702,215 @@ function loop() {
     if (now < _lastCapFrame - 0.5) return;
     _lastCapFrame = (now - _lastCapFrame > _fpsCapMs) ? now + _fpsCapMs : _lastCapFrame + _fpsCapMs;
   }
-  updateFPSCounter(now);
-  updatePerfOverlay(now);
-  safeLoopStep('smoke-blind', () => updateSmokeBlind(Math.min((now - lastTime) / 1000, 0.05)));   // ahead of the early returns below, so entering a finale or dying clears it
-  safeLoopStep('flashbang-blind',updateFlashBlind);
-  const dt = Math.min((now-lastTime)/1000, 0.05);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
-  const resting = atRest();
-  if (_feelFreezeUntil && now < _feelFreezeUntil) { if (_feelFreezeDrawn) return; _feelFreezeDrawn = true; }      // the final-kill freeze-frame: one more picture, without your gun, and that stays
-  if (_freeHand && (window.PVP_BATTLE_SIM?.active || window.PVP_BACKROOMS?.active)) _freeHand.g.visible = false;   // (those two skip the viewmodel updates below)
-  if (window.PVP_BATTLE_SIM?.active) { safeLoopStep('battle-simulator', () => window.PVP_BATTLE_SIM.frame(dt)); return; }
-  safeLoopStep('ragdoll', () => window.PVP_RAGDOLL?.tick(dt));
-  if (window.PVP_BACKROOMS?.active) { safeLoopStep('backrooms', () => window.PVP_BACKROOMS.tick(dt)); return; }
-  if (window.PVP_UNDERWORLD?.paused) return;
-  safeLoopStep('equipment-sway-reset', resetEquipmentSway);
-  safeLoopStep('movement', () => {
-    const x=camera.position.x,z=camera.position.z;
-    updateMovement(dt);
-    weaponMovementSpeed=dt>0 ? Math.hypot(camera.position.x-x,camera.position.z-z)/dt : 0;
-  });
-  safeLoopStep('player-vel', () => updatePlayerVel(dt)); // measured speed, read by applyBlastImpulse's blast surf
-  safeLoopStep('walk-lean', () => updateHeldWalkLean(dt));
-  safeLoopStep('melee-strike', () => updateMeleeStrike());   // a Frying Pan blow coming down
-  safeLoopStep('quick-melee', () => updateQuickMelee());  // and back to what you were holding
-  safeLoopStep('held-item', () => broadcastHeldWeapon());   // no-op unless it actually changed
-  // Auto-fire used to poll on a fixed 50ms setInterval, independent of the
-  // render loop. Fine for anything fireRate >= 50, but P90 (20ms), Minigun
-  // (32ms) and Burst Rifle (47ms) were all capped at the interval's ~20
-  // shots/sec instead of their real rate — visibly under-firing, and (since
-  // recoil accumulates per actual shot) under-recoiling too. tryShoot()
-  // already self-limits per weapon via wStats.fireRate, so polling every
-  // frame here is just removing an artificial second ceiling underneath it.
-  safeLoopStep('auto-fire', () => {
-    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) {
-      tryShoot();
-      if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
-    }
-    else if (shooting && activeSlot === 'melee' && (equippedMeleeItem()?.baseId || equippedMeleeItem()?.id)==='fists') tryMelee();
-  });
-  safeLoopStep('recoil', () => updateRecoil(dt));   // the muzzle settles back between shots
-  safeLoopStep('fire-shake', () => updateFireShake(dt)); // camera punch on every shot, snaps back fast
-  safeLoopStep('slam-shake', () => updateSlamShake(dt));  // the floor taking a hammer
-  safeLoopStep('view-kick', () => updateViewKick(dt));    // the view turning with a swing
-  safeLoopStep('music', () => updateMusic(dt));           // the lobby's theme, and the maps that have one
-  safeLoopStep('realism-feedback', () => updateRealismFeedback(dt));
-  safeLoopStep('status-reset', () => watchStatusReset());
-  safeLoopStep('limitless-fx', () => updateGojoFx(dt));   // the Limitless portals
-  safeLoopStep('hammer-sickle', () => updateHammerSickle(dt));   // the Hammer & Sickle changing form
-  safeLoopStep('wrap-sync', () => emitMyWrap());   // a changed wrap reaches the other players
-  safeLoopStep('dots', () => updateDots());       // anything set alight keeps taking damage
-  safeLoopStep('bullets', () => updateBullets(dt));
-  safeLoopStep('tether weapons', () => window.PVP_TETHER_WEAPONS?.step(dt));
-  safeLoopStep('fission discs', () => window.PVP_FISSION_DISC?.step(dt));
-  safeLoopStep('flame effects', () => window.PVP_FLAMES?.update());
-  safeLoopStep('swap portals', () => window.PVP_SWAP_PORTALS?.step(dt));
-  safeLoopStep('donut-trails', () => updateDonutMotionTrails(dt));
-  safeLoopStep('scythe-afterimages', () => updateScytheGhosts(dt));
-  safeLoopStep('specks', () => PVP_SPECKS.tick(dt));
-  safeLoopStep('bot-ai', () => updateBotAI(dt));
-  safeLoopStep('remote-interp', () => updateRemoteInterp()); // remote bodies play back the last packets smoothly
-  safeLoopStep('characters', () => animateCharacters(dt)); // walk-cycle + slide pose for bots & remote players
-  safeLoopStep('team-arrows', () => updateTeamArrows());    // blue arrows over teammates only
-  safeLoopStep('king-crown', () => updateKingCrown(dt));   // crown the current top fragger
-  safeLoopStep('burn-zones', () => updateBurnZones(dt));
-  safeLoopStep('black-holes', () => updateBlackHoles(dt)); // firework launcher DOT fields
-  safeLoopStep('deployed', () => updateDeployed(dt));        // mines, turrets, decoys (deployables.js)
-  safeLoopStep('field utilities', () => window.PVP_FIELD_UTILITIES?.step(dt));
-  safeLoopStep('called in', () => updateCalledIn(dt));       // strikes, drones, the nano shield
-  safeLoopStep('gunslinger-lock', () => updateGunslingerLock()); // red reticle + target for Gunslinger trick shots
-  safeLoopStep('taser-wire', () => updateTaserWire()); // redraws the wire + ticks damage while a Taser hit is channeling
-  safeLoopStep('javelins', () => updateJavelins(dt));      // in-flight guided javelins: steer, wall-stop, hit
-  safeLoopStep('chain-gun-spin', () => updateChainGunSpin(dt)); // spins back down in real time once you let off the trigger
-  safeLoopStep('bee-swarms', () => updateBeeSwarms(dt));  // bee swarms home + sting the nearest enemy
-  safeLoopStep('map-mechanics', () => updateMapMechanics(dt)); // moving map hazards (lightning, lasers, belts, wind, lava)
-  safeLoopStep('map-gimmicks', () => updateMapGimmicks(dt)); // lava DOT, jump pads, low-grav zones, ice friction
-  safeLoopStep('underworld', () => window.PVP_UNDERWORLD?.tick(dt));
-  safeLoopStep('obby', () => updateObby(dt));              // floor reset + finish pads for Obby stages
-  safeLoopStep('wave-dash', () => updateWaveDash(dt));     // endless hold/release spike runner
-  safeLoopStep('bot-speech', () => updateBotSpeech(dt));  // bot speech bubbles follow their heads
-  safeLoopStep('weapon-skin-fx', () => updateWeaponSkinFX(dt)); // gun-skin particles/streaks
-  safeLoopStep('aim-assist', () => updateAimAssist(dt));  // auto-shoot / aim assist / aimbot / AI-aim dot
-  if (inLobby) safeLoopStep('lobby-interactions', () => updateLobbyInteractions()); // duel-pad / challenge prompt
-  safeLoopStep('lobby-menu', () => window.PVP_LOBBY_MENU?.tick());
-  safeLoopStep('interact-button', syncInteractButton); // every frame, so DUEL clears once you leave the lobby
-  safeLoopStep('ability-button', syncAbilityButton);   // shows only while what you hold has an ability (#30)
-  if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) safeLoopStep('support-recharge', updateWeaponHUD);
-  safeLoopStep('lobby-tag', syncLobbyTag);
-  safeLoopStep('edge-warning', syncEdgeWarning);             // "LOBBY 13 · CHILL ZONE · NO DAMAGE" (#35)
-  if (havePack('admin')) safeLoopStep('admin', () => { updateAdminCheats(dt); updateAdminMapPreview(); });      // (fly, kill aura; the green ghost where PLACE IN FRONT will drop)
-  safeLoopStep('phasevision', () => updatePhaseVision(dt));
-  safeLoopStep('uav', () => updateUAV(dt));        // Predator UAV overlay tick
-  safeLoopStep('wrap-anim', () => updateWrapScroll(dt));      // the wraps that keep moving
-  safeLoopStep('atmosphere', () => updateAtmosphere(dt));  // wind, weather in the air, the sky, the sound of the place
-  safeLoopStep('killcam-sample', () => killcamSample(performance.now()));
-  safeLoopStep('replay-sample', () => replaySample(performance.now()));
-  safeLoopStep('match-stats', matchSampleHealth);
-  safeLoopStep('bait', () => updateBait(performance.now()));
-  safeLoopStep('trowel-walls', () => window.PVP_TROWEL?.tick(dt));
-  safeLoopStep('killcam', () => updateKillcam(performance.now()));
-  safeLoopStep('vehicle-piloting', () => updateVehiclePiloting(dt)); // move + sync vehicle while piloted
-  safeLoopStep('drivable-vehicles', () => window.PVP_VEHICLES?.tick(dt));
-  safeLoopStep('remote-gunships', () => updateRemoteGunships(dt));
-  safeLoopStep('shock', () => updateShock());                     // a shocked crosshair jitters
-  safeLoopStep('mosquito', () => updateMosquito(dt));
-  safeLoopStep('volt', () => updateVolt());                       // the Volt Arc's bolts and its lock ring
-  safeLoopStep('reload-anim', () => updateReloadAnim());       // the gun and the hands work the action
-  safeLoopStep('reload-props', () => updateReloadProps(dt));    // and the parts they moved go on moving
-  safeLoopStep('equip-anim', () => updateEquipAnim());          // a skin making its entrance
-  safeLoopStep('legend-fire', () => updateLegendFire(dt));      // FFA Legend skins burning
-  safeLoopStep('reload-fx', () => updateSkinReloadFx());        // and reloading with light
-  safeLoopStep('skin-ambient', () => updateSkinAmbient(dt));    // sparks, petals, arcs, glitches
-  safeLoopStep('cylinders', () => updateCylinders(dt));      // revolving cylinders index round as they fire
-  safeLoopStep('switchblade-hud', () => updateSwitchbladeHUD()); // shows only when switchblade is active
-  safeLoopStep('spectator-camera', () => updateSpectatorCamera(dt)); // follow teammates while dead
-  safeLoopStep('killer-view', () => updateKillerView(dt));           // ...or, first of all, whoever just killed you
-  safeLoopStep('view-sync', () => emitMyView());                      // and how I am looking, for whoever I kill
-  if (spectatorState) safeLoopStep('spectator-hud', () => updateSpectatorHUD()); // refresh HUD
-  if (match?.type === 'range') safeLoopStep('range', () => updateRange(dt));
-
-  // A held ability ends with the key, whatever else happens: the key comes up while the window is not looking, the saw goes back in the pocket, you die.
-  if (meleeAbilityBuff && meleeAbilityBuff.hold && (isDead || activeSlot !== 'melee' || !(keys.KeyE || keys.KeyG || _touchAbilityDown))) releaseHeldAbility();
-  // ── Melee ability buff updates ─────────────────────────────────────────────
-  if (meleeAbilityBuff) {
-    const mab = meleeAbilityBuff;
-    const nowMs = Date.now();
-
-    // Expiry for timed buffs
-    if (mab.endTime && nowMs > mab.endTime) {
-      // Reset spin rotation on the actually-equipped melee (any model that was spinning)
-      if (mab.type === 'spin') {
-        for (const m of meleeModels) m.rotation.z = 0;
-      }
-      if (mab.type === 'deflect' && activeSlot === 'melee' && meleeModels[selectedMeleeIdx]) {
-        meleeModels[selectedMeleeIdx].position.copy(MELEE_REST_POS);
-        meleeModels[selectedMeleeIdx].rotation.set(0, 0, 0);
-      }
-      meleeAbilityBuff = null;
-      updateAbilityHUD();
-    }
-
-    // Melee spin (screwdriver, yo-yo, etc): auto-damage nearby enemies + spin the model
-    else if (mab.type === 'spin') {
-      if (!mab.lastSpinHits) mab.lastSpinHits = {};
-      // Spin the currently-equipped melee model visually
-      if (activeSlot === 'melee' && meleeModels[selectedMeleeIdx])
-        meleeModels[selectedMeleeIdx].rotation.z += 25 * dt;
-      const item = MELEE_ITEMS[selectedMeleeIdx];
-      const spinRange = (item?.id === 'yoyo') ? 3.5 : 5.0;
-      const spinDmg   = (item?.id === 'yoyo') ? 15 : 18;
-      const spinInterval = 100;
-      for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-        const d = camera.position.distanceTo(mesh.position.clone().setY(camera.position.y));
-        if (d > spinRange) continue;
-        const p = players[pid];
-        if (!p || p.team !== 'enemy') continue;
-        const lastHit = mab.lastSpinHits[pid] || 0;
-        if (nowMs - lastHit < spinInterval) continue;
-        mab.lastSpinHits[pid] = nowMs;
-        const hitPos = mesh.position.clone().setY(1.0);
-        const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-        if (dummy) handleDummyHit(dummy, mesh, { damage: spinDmg }, hitPos);
-        else emitHit(pid, `spin_${myId}_${nowMs}_${pid}`, item?.id || 'screwdriver', hitPos);
-        spawnHitParticle(hitPos);
-      }
-    }
-    // Rev Up auto-swing (chainsaw, nunchucks, etc with melee_revup ability)
-    else if (mab.type === 'revup' && activeSlot === 'melee' && MELEE_ITEMS[selectedMeleeIdx]?.ability?.type === 'melee_revup') {
-      if (!isDead) tryMelee();
-    }
-  }
-
-  // Hatchet / Tomahawk: back in hand when the throw's cooldown has ended
-  if (axeThrown && Date.now() - (abilityCDs[axeThrown.key] || 0) >= axeThrown.cd) {
-    const back = axeThrown; axeThrown = null;
-    if (activeSlot === 'melee' && selectedMeleeIdx === back.idx && meleeModels[back.idx]) meleeModels[back.idx].visible = true;
-  }
-
-  updateMatchTimer(dt);
-  updateGrenades(dt);
-  safeLoopStep('grenade-preview', updateGrenadePreview);
-  updateBlinkPearls(dt);
-  updateSatchels(dt);
-  updateGrenadeWindup(dt);
-  updateUseAnim(dt);
-  updateItemInspect();
-  updateAbilityBuff(dt);
-  updateBatCrowdClear(dt);
-  updateMeleeSlam(dt);
-  updateMeleeDash(dt);
-  updateMeleeCombo(dt);
-  updateScytheDash(dt);
-  updateChainsawFuel(dt);
-  updateAutoLunge(dt);
-  updatePendingFanFire(dt);
-  updateAbilityHUD();
-  updateFistStrike(dt);
-  updateMeleeSwing(dt);
-  updateChainMaulSwing(dt);
-  updateMeleeGripPose();
-  safeLoopStep('equipment-sway', updateEquipmentSway);
-  safeLoopStep('enemy-footsteps', () => updateEnemyFootsteps(dt));
-  safeLoopStep('muzzle-fx', () => updateMuzzleFx(dt));
-  safeLoopStep('equip-bar', updateEquipBar);
-  safeLoopStep('akimbo-hands', () => updateAkimboHands(dt));
-  safeLoopStep('free-hand', () => updateFreeHand(dt));       // the hand that is not holding anything
-  safeLoopStep('bow-draw', updateBowDraw);                    // 🏹 pull and loose
-  safeLoopStep('action-wind', () => updateActionWind(dt));
-  updateWeaponSelector();
-  updateTrashcanProximity();
-  updateDamageNumbers();
-  syncScopeState();
-  updateWorldTells();
-  updateDamageDirections();
-  // Spin barrel clusters around the forward (Z) axis. The minigun now visibly
-  // spools before it fires, and E-bracing holds it at full speed.
-  if (currentWeaponIdx !== null && weaponModels[currentWeaponIdx]?._barrelCluster) {
-    const model = weaponModels[currentWeaponIdx];
-    if (currentWeapon?.id === 'minigun') {
-      const spooling = shooting || minigunBraced();
-      if (spooling) {
-        const warm = minigunWarmth();
-        model._barrelCluster.rotation.z += (4 + (model._spinRate || 10) * 1.8 * warm) * dt;
-      }
-    } else if (currentWeapon?.id === 'chain_gun') {
-      if (shooting) model._barrelCluster.rotation.z += (1.5 + (model._spinRate || 10) * chainGunSpin) * dt;
-    } else if (shooting) {
-      model._barrelCluster.rotation.z += (model._spinRate || 10) * dt;
-    }
-  }
-  // While the theater is active, theaterTick() owns rendering (it runs even when
-  // loop() isn't, e.g. opened from the cold menu). Don't double-render here.
-  safeLoopStep('social-camera', () => updateSocialView(dt));
-  let viewCamera = camera;
-  safeLoopStep('player-camera', () => {
-    if (!window.PVP_RAGDOLL?.controlling) viewCamera = updatePlayerView(dt);
-    else if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
-  });
-  viewCamera = window.PVP_RAGDOLL?.viewCamera() || viewCamera;
-  if (SOCIAL_VIEW.mode) viewCamera = SOCIAL_VIEW.camera;
-  if (MISSILE_CAM.active) viewCamera = MISSILE_CAM.camera;                       // riding a Javelin
-  safeLoopStep('lobby-case', () => { if (window.PVP_LOBBY_CASE?.tick(dt)) viewCamera = camera; });
-  safeLoopStep('stealth-laser', () => window.PVE_STEALTH?.update(weaponModels[currentWeaponIdx], viewCamera === camera && !SOCIAL_VIEW.mode && !THEATER.active));
-  if (!THEATER.active) {
-    const hidden = resting || viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
-    hidden.forEach(o => { o.visible = false; });
-    if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
-    try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
-    try { window.PVP_CROWD?.beforeRender(viewCamera); renderer.render(scene, viewCamera); }
-    finally { hidden.forEach(o => { o.visible = true; }); window.PVP_CROWD?.afterRender(); }
-  }
+  runFrame(dt, now, GAMEPLAY_SETTINGS.perfOverlay);
 }
+
+// The trigger held down: a gun that fires by itself, or bare fists. Asked every frame, because tryShoot() keeps each gun's own rate.
+function updateAutoFire() {
+  if (!shooting) return;
+  if (activeSlot === 'melee') { if ((equippedMeleeItem()?.baseId || equippedMeleeItem()?.id) === 'fists') tryMelee(); return; }
+  if ((activeSlot !== 'primary' && activeSlot !== 'secondary') || !currentWeapon.auto) return;
+  tryShoot();
+  if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
+}
+// What a melee ability goes on doing while it lasts: the spin, the revved saw. (deflect, parry and the next heavy blow only wait for something to happen.)
+function updateMeleeAbility(dt) {
+  // One that you hold ends with the key, whatever else happens: the key comes up while the window is not looking, the saw goes back in the pocket, you die.
+  if (meleeAbilityBuff?.hold && (isDead || activeSlot !== 'melee' || !(keys.KeyE || keys.KeyG || _touchAbilityDown))) releaseHeldAbility();
+  const mab = meleeAbilityBuff;
+  if (!mab) return;
+  const now = Date.now(), item = MELEE_ITEMS[selectedMeleeIdx], model = activeSlot === 'melee' && meleeModels[selectedMeleeIdx];
+  if (mab.endTime && now > mab.endTime) {
+    if (mab.type === 'spin') for (const m of meleeModels) m.rotation.z = 0;
+    if (mab.type === 'deflect' && model) { model.position.copy(MELEE_REST_POS); model.rotation.set(0, 0, 0); }
+    meleeAbilityBuff = null;
+    updateAbilityHUD();
+  } else if (mab.type === 'spin') {
+    if (model) model.rotation.z += 25 * dt;
+    const yoyo = item?.id === 'yoyo';
+    for (const foe of foesInReach(yoyo ? 3.5 : 5)) {
+      if (now - (mab.lastSpinHits[foe.pid] || 0) < 100) continue;
+      mab.lastSpinHits[foe.pid] = now;
+      strikeFoe(foe, `spin_${myId}_${now}`, item?.id || 'screwdriver', yoyo ? 15 : 18);
+    }
+  } else if (mab.type === 'revup' && !isDead && activeSlot === 'melee' && item?.ability?.type === 'melee_revup') tryMelee();
+}
+// The Hatchet and the Tomahawk are back in your hand when the throw's cooldown has ended.
+function updateThrownAxe() {
+  if (!axeThrown || Date.now() - (abilityCDs[axeThrown.key] || 0) < axeThrown.cd) return;
+  const back = axeThrown; axeThrown = null;
+  if (activeSlot === 'melee' && selectedMeleeIdx === back.idx && meleeModels[back.idx]) meleeModels[back.idx].visible = true;
+}
+// Barrels that turn: the minigun's before it fires (held at speed by E), the others' while they do.
+function updateBarrels(dt) {
+  const model = weaponModels[currentWeaponIdx], gun = currentWeapon?.id;
+  if (!model?._barrelCluster || !(shooting || (gun === 'minigun' && minigunBraced()))) return;
+  const rate = model._spinRate || 10;
+  model._barrelCluster.rotation.z += dt * (gun === 'minigun' ? 4 + rate * 1.8 * minigunWarmth() : gun === 'chain_gun' ? 1.5 + rate * chainGunSpin : rate);
+}
+// Whose eyes this frame is seen with.
+let _viewCamera = camera;
+function chooseView(dt) {
+  _viewCamera = camera;
+  if (!window.PVP_RAGDOLL?.controlling) _viewCamera = updatePlayerView(dt);
+  else if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
+  _viewCamera = window.PVP_RAGDOLL?.viewCamera() || _viewCamera;
+  if (SOCIAL_VIEW.mode) _viewCamera = SOCIAL_VIEW.camera;
+  if (MISSILE_CAM.active) _viewCamera = MISSILE_CAM.camera;                   // riding a Javelin
+}
+// The picture. (While the theater is open theaterTick() draws, also where this loop is not running yet.)
+function drawFrame() {
+  if (THEATER.active) return;
+  const hidden = _atRest || _viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
+  hidden.forEach(o => { o.visible = false; });
+  if (_viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
+  try { window.PVP_SWAP_PORTALS?.renderViews(_viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
+  try { window.PVP_CROWD?.beforeRender(_viewCamera); renderer.render(scene, _viewCamera); }
+  finally { hidden.forEach(o => { o.visible = true; }); window.PVP_CROWD?.afterRender(); }
+}
+
+// The steps of the game itself, in their order. (Those of a mode, an event or a weapon in its own file stand there and name the step they come before.)
+eachFrame('fps', (dt, now) => updateFPSCounter(now));
+eachFrame('costs', (dt, now) => updatePerfOverlay(now));
+eachFrame('smoke-blind', updateSmokeBlind);               // ahead of whatever may end the frame, so entering a finale or dying clears it
+eachFrame('flashbang-blind', updateFlashBlind);
+eachFrame('at-rest', () => atRest());
+eachFrame('freeze', (dt, now) => {                        // the final kill: one more picture, without your gun, and that stays
+  if (!_feelFreezeUntil || now >= _feelFreezeUntil) return;
+  if (_feelFreezeDrawn) return FRAME_OVER;
+  _feelFreezeDrawn = true;
+});
+// you
+eachFrame('equipment-sway-reset', resetEquipmentSway);
+eachFrame('movement', dt => {
+  const { x, z } = camera.position;
+  updateMovement(dt);
+  weaponMovementSpeed = dt > 0 ? Math.hypot(camera.position.x - x, camera.position.z - z) / dt : 0;
+});
+eachFrame('player-vel', updatePlayerVel);                 // measured speed, read by applyBlastImpulse's blast surf
+eachFrame('walk-lean', updateHeldWalkLean);
+eachFrame('melee-strike', updateMeleeStrike);             // a Frying Pan blow coming down
+eachFrame('quick-melee', updateQuickMelee);               // and back to what you were holding
+eachFrame('held-item', () => broadcastHeldWeapon());
+eachFrame('auto-fire', updateAutoFire);
+eachFrame('recoil', updateRecoil);                        // the muzzle settles back between shots
+eachFrame('fire-shake', updateFireShake);
+eachFrame('slam-shake', updateSlamShake);
+eachFrame('view-kick', updateViewKick);
+eachFrame('music', updateMusic);
+eachFrame('realism-feedback', updateRealismFeedback);
+eachFrame('status-reset', watchStatusReset);
+// what flies and burns
+eachFrame('limitless-fx', updateGojoFx);
+eachFrame('hammer-sickle', updateHammerSickle);
+eachFrame('wrap-sync', () => emitMyWrap());
+eachFrame('dots', updateDots);                            // anything set alight keeps taking damage
+eachFrame('bullets', updateBullets);
+eachFrame('donut-trails', updateDonutMotionTrails);
+eachFrame('scythe-afterimages', updateScytheGhosts);
+eachFrame('specks', dt => PVP_SPECKS.tick(dt));
+// the others
+eachFrame('bot-ai', dt => updateBotAI(dt));
+eachFrame('remote-interp', updateRemoteInterp);
+eachFrame('characters', dt => animateCharacters(dt));          // (finisher-packs.js adds to it)
+eachFrame('team-arrows', updateTeamArrows);
+eachFrame('king-crown', updateKingCrown);
+eachFrame('burn-zones', updateBurnZones);
+eachFrame('black-holes', updateBlackHoles);
+eachFrame('deployed', dt => updateDeployed(dt));          // mines, turrets, decoys (deployables.js)
+eachFrame('called in', updateCalledIn);                   // strikes, drones, the nano shield
+eachFrame('gunslinger-lock', updateGunslingerLock);
+eachFrame('taser-wire', updateTaserWire);
+eachFrame('javelins', updateJavelins);
+eachFrame('chain-gun-spin', updateChainGunSpin);
+eachFrame('bee-swarms', updateBeeSwarms);
+// the place
+eachFrame('map-mechanics', updateMapMechanics);           // lightning, lasers, belts, wind, lava
+eachFrame('map-gimmicks', updateMapGimmicks);             // jump pads, low gravity, ice
+eachFrame('obby', updateObby);
+eachFrame('wave-dash', updateWaveDash);
+eachFrame('bot-speech', updateBotSpeech);
+eachFrame('weapon-skin-fx', updateWeaponSkinFX);
+eachFrame('aim-assist', updateAimAssist);
+eachFrame('lobby-interactions', () => { if (inLobby) updateLobbyInteractions(); });
+eachFrame('interact-button', syncInteractButton);         // also outside the lobby, so that DUEL goes when you leave it
+eachFrame('ability-button', syncAbilityButton);
+eachFrame('support-recharge', () => { if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) updateWeaponHUD(); });
+eachFrame('lobby-tag', syncLobbyTag);
+eachFrame('edge-warning', syncEdgeWarning);
+eachFrame('phasevision', updatePhaseVision);
+eachFrame('uav', updateUAV);
+eachFrame('wrap-anim', updateWrapScroll);
+eachFrame('atmosphere', dt => updateAtmosphere(dt));      // wind, weather in the air, the sky, the sound of the place
+eachFrame('killcam-sample', (dt, now) => killcamSample(now));
+eachFrame('replay-sample', (dt, now) => replaySample(now));
+eachFrame('match-stats', matchSampleHealth);
+eachFrame('bait', (dt, now) => updateBait(now));
+eachFrame('killcam', (dt, now) => updateKillcam(now));
+eachFrame('vehicle-piloting', updateVehiclePiloting);
+eachFrame('remote-gunships', updateRemoteGunships);
+// what you hold
+eachFrame('shock', updateShock);                          // a shocked crosshair jitters
+eachFrame('mosquito', updateMosquito);
+eachFrame('volt', updateVolt);
+eachFrame('reload-anim', updateReloadAnim);
+eachFrame('reload-props', updateReloadProps);             // the parts the hands moved go on moving
+eachFrame('equip-anim', updateEquipAnim);
+eachFrame('legend-fire', updateLegendFire);
+eachFrame('reload-fx', updateSkinReloadFx);
+eachFrame('skin-ambient', updateSkinAmbient);
+eachFrame('cylinders', updateCylinders);
+eachFrame('switchblade-hud', updateSwitchbladeHUD);
+eachFrame('spectator-camera', updateSpectatorCamera);     // follow teammates while down
+eachFrame('killer-view', updateKillerView);               // or, first of all, whoever just got you
+eachFrame('view-sync', () => emitMyView());
+eachFrame('spectator-hud', () => { if (spectatorState) updateSpectatorHUD(); });
+eachFrame('range', dt => { if (match?.type === 'range') updateRange(dt); });
+eachFrame('melee-ability', updateMeleeAbility);
+eachFrame('thrown-axe', updateThrownAxe);
+eachFrame('match', updateMatchTimer);
+eachFrame('grenades', updateGrenades);
+eachFrame('grenade-preview', updateGrenadePreview);
+eachFrame('blink-pearls', updateBlinkPearls);
+eachFrame('satchels', updateSatchels);
+eachFrame('grenade-windup', updateGrenadeWindup);
+eachFrame('use-anim', updateUseAnim);
+eachFrame('item-inspect', () => updateItemInspect());
+eachFrame('ability-buff', updateAbilityBuff);
+eachFrame('bat-crowd', updateBatCrowdClear);
+eachFrame('melee-slam', updateMeleeSlam);
+eachFrame('melee-dash', updateMeleeDash);
+eachFrame('melee-combo', updateMeleeCombo);
+eachFrame('scythe-dash', updateScytheDash);
+eachFrame('chainsaw', updateChainsawFuel);
+eachFrame('auto-lunge', updateAutoLunge);
+eachFrame('fan-fire', updatePendingFanFire);
+eachFrame('ability-hud', () => updateAbilityHUD());
+eachFrame('fist-strike', updateFistStrike);
+eachFrame('melee-swing', updateMeleeSwing);
+eachFrame('chain-maul', updateChainMaulSwing);
+eachFrame('melee-grip', () => updateMeleeGripPose());
+eachFrame('equipment-sway', () => updateEquipmentSway());
+eachFrame('enemy-footsteps', updateEnemyFootsteps);
+eachFrame('muzzle-fx', updateMuzzleFx);
+eachFrame('equip-bar', () => updateEquipBar());
+eachFrame('akimbo-hands', updateAkimboHands);
+eachFrame('free-hand', dt => updateFreeHand(dt));
+eachFrame('bow-draw', updateBowDraw);
+eachFrame('action-wind', updateActionWind);
+eachFrame('weapon-selector', () => updateWeaponSelector());
+eachFrame('trash-can', updateTrashcanProximity);
+eachFrame('damage-numbers', updateDamageNumbers);
+eachFrame('scope', (dt, now) => syncScopeState(now));
+eachFrame('world-tells', (dt, now) => updateWorldTells(now));
+eachFrame('damage-directions', (dt, now) => updateDamageDirections(now));
+eachFrame('barrels', updateBarrels);
+// and the picture
+eachFrame('social-camera', updateSocialView);
+eachFrame('view', chooseView);
+eachFrame('draw', drawFrame);
 
 // ── Loadout screen ─────────────────────────────────────────────────────────
 function catalogSkin(id){return MODEL_SKINS.find(s=>s.id===id)||MELEE_MODEL_SKINS.find(s=>s.id===id)||SUPPORT_MODEL_SKINS.find(s=>s.id===id);}
@@ -51164,7 +51110,8 @@ function updatePerfOverlay(now) {
   const pingTxt = !supported ? 'n/a' : _perf.ping == null ? '...' : Math.round(_perf.ping) + ' ms';
   const say = (label, ok, bad) => `<span style="color:${ok ? '#7dffb0' : '#ff8a7a'}">${I18N.t(label)} ${I18N.t(ok ? 'OK' : bad)}</span>`;
   _perf.txt.innerHTML = Math.round(1000 / Math.max(1, avg)) + ' FPS · ' + avg.toFixed(1) + ' ms · ' + I18N.t('PING') + ' ' + pingTxt + (supported ? ' · ' + I18N.t('PACKET LOSS') + ' ' + loss + '% · ' + I18N.t('JITTER') + ' ' + jit + ' ms' : '')
-    + '<br>' + say('YOUR DEVICE:', pcOk, 'SLOW (lower the settings)') + ' · ' + say('NETWORK:', netOk, 'POOR (not your settings)');
+    + '<br>' + say('YOUR DEVICE:', pcOk, 'SLOW (lower the settings)') + ' · ' + say('NETWORK:', netOk, 'POOR (not your settings)')
+    + '<br><small>' + frameCosts(4).map(s => s.name + ' ' + s.ms.toFixed(1)).join(' · ') + ' ms</small>';      // what the frame goes on (frame.js)
   const cv = _perf.cv, g = cv.getContext('2d'); g.clearRect(0, 0, 120, 30);
   g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 30 - 30 * 16.7 / 50, 120, 1);   // the 60 fps line
   for (let i = 0; i < k; i++) { const v = _perf.ft[(_perf.n - k + i + 120) % 120]; g.fillStyle = v < 20 ? '#4fe3a0' : v < 34 ? '#ffd24a' : '#ff6a5a'; g.fillRect(i, 30 - Math.min(30, 30 * v / 50), 1, Math.min(30, 30 * v / 50)); }

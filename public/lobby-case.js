@@ -134,4 +134,5 @@
     return true;
   }
   window.PVP_LOBBY_CASE={show,tick,close:finish,get active(){return !!state;}};
+  eachFrame('lobby-case',dt=>{if(tick(dt))_viewCamera=camera;},'draw');
 })();

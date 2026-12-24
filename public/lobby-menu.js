@@ -162,4 +162,5 @@
   }
 
   window.PVP_LOBBY_MENU = { tick, key, beforeRender, openBackpack: open.backpack, get unarmed() { return !!unarmed(); } };
+  eachFrame('lobby-menu', tick, 'interact-button');
 })();

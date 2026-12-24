@@ -189,4 +189,5 @@
     entry.life=1.35;entry.owned=id===myId;return true;
   }
   window.PVP_RAGDOLL={ready,death,knockdown,blast,tick,clear,viewCamera,hit,reset:mesh=>{if(mesh?._ragdoll)release(mesh._ragdoll,false);},resetLocal:()=>{for(const e of [...active])if(e.id===myId)release(e,false);},get entries(){return [...active,...resting];},get controlling(){return !!localCameraEntry();}};
+  eachFrame('ragdoll',tick,'equipment-sway-reset');
 })();

@@ -396,4 +396,5 @@
   });
   socket.on('playerLeft', id => drop(id));
   window.PVP_SWAP_PORTALS = { place, step, clear, speedMult, renderViews };
+  eachFrame('swap portals', step, 'donut-trails');
 })();

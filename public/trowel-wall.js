@@ -272,5 +272,6 @@ socket.on('trowelHit', d => {
   else if (d.op === 'freeze') { loosen(wall, 1); freeze(wall, d.t); }
 });
 
+eachFrame('trowel-walls', tick, 'killcam');
 return { build, hit, blast, tick, collide, struck, walls };
 })();

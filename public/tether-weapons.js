@@ -248,4 +248,5 @@
     if(positions[0]?.id===myId)paradoxEngineEvent('swap-complete');
   });
   window.PVP_TETHER_WEAPONS={fired,latch,recall,reel,reelHold,step,swap,clear,get winching(){return winch;},get deployed(){return bolts.size>0;},get full(){return bolts.size>=capacity();},get latched(){return [...bolts.values()].some(b=>b.phase==='latched');}};
+  eachFrame('tether weapons',step,'fission discs');
 })();

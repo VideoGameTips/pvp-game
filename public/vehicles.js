@@ -2167,4 +2167,5 @@ window.PVP_VEHICLES = {
   get chuting() { return !!chute; },
   get fleet() { return fleet; },
 };
+eachFrame('drivable-vehicles', tick, 'remote-gunships');
 })();
