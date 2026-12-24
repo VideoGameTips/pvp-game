@@ -1389,8 +1389,13 @@
     'Sustained Fire': '持续开火', 'Target Link': '锁定目标', 'Throw Hatchet': '掷斧', 'Throw Tomahawk': '掷战斧', 'Throw Spear': '掷矛', 'Thunder Lash': '雷鞭', 'Thunderstorm': '雷雨', 'Timeline Break': '打破时间', 'Trick Shot': '花式射击',
     'Triple Toss': '三连投', 'Vault Pry': '撬保险箱', 'Wild Spin': '乱转', 'Yank': '拽过来', 'Crowd Clear': '清场', 'Lunge': '突刺', 'Pan Clang': '敲锅', 'Shield Charge': '举盾冲撞', 'Uppercut': '上勾拳',
     'Boxing': '拳击', 'Whirlwind': '旋风斩', 'Reel': '收线', 'REVVING': '转动中',
+    // the blows of a melee combo
+    'SWING': '挥棒', 'BACKSWING': '反手挥', 'HOME RUN': '全垒打', 'CROSS SLASH': '十字斩', 'RISING SLASH': '上挑', 'CLANG': '当！', 'DONG': '咚！', 'HOP': '小跳', 'BACKFLIP SLAM': '后空翻重砸',
+    'THRUST': '直刺', 'SWEEP': '横扫', 'SKEWER': '穿刺', 'BASH': '撞击', 'CHARGE': '冲锋', 'SHIELD SLAM': '盾牌重砸', 'UPPER CUT': '上勾拳', 'HOP & WHIRL': '跳起旋斩', 'FINAL SLASH': '最后一斩',
+    'RISING CROSS': '十字上挑', 'GROUND POUND': '砸地', 'AIR SLAM': '空中重砸',
   };
-  const abilityName = s => lang !== 'zh' || !s ? s : s.split(' · ').map(part => ABILITY[part.trim()] || t(part)).join(' · ');
+  const ABILITY_CAPS = Object.fromEntries(Object.entries(ABILITY).map(([k, v]) => [k.toUpperCase(), v]));     // (the feed shouts them)
+  const abilityName = s => lang !== 'zh' || !s ? s : s.split(' · ').map(part => ABILITY[part.trim()] || ABILITY_CAPS[part.trim().toUpperCase()] || t(part)).join(' · ');
   function translateString(s) {
     if (lang !== 'zh' || !s || !/[A-Za-z]/.test(s)) return s;
     const lead = /^\s*/.exec(s)[0], trail = /\s*$/.exec(s)[0];

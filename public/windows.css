@@ -125,7 +125,7 @@ i[data-ico] { display: contents; font-style: normal; }
 .case h3 { color: var(--w-text); font-size: 17px; margin-top: 10px; } .case p { margin: 0 0 8px; }
 .win-links small { color: var(--w-dim); font-size: 14px; font-weight: 400; text-align: right; }
 #ws-find-q { width: 100%; margin: 12px 0 0; }
-.hair .swatches button { width: 34px; height: 34px; }
+.hair .swatches button { width: 40px; height: 40px; }
 .hair { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 18px; align-items: center; }
 .hair h3:first-child { margin-top: 0; } #hair-preview { min-height: 190px; } #hair-turn, .hair select { width: 100%; box-sizing: border-box; accent-color: var(--w-accent); }
 .field-row { display: flex; gap: 10px; } .field-row > select { flex: 1; min-width: 0; }
