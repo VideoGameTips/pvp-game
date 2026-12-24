@@ -145,6 +145,12 @@ function limbTime(mesh, dt) {
   if (!often && (mesh._limbTurn = (mesh._limbTurn + 1) % 3)) return 0;
   const t = mesh._limbDt; mesh._limbDt = 0; return t;
 }
+// A bot makes up its mind in an instant; its body takes a moment to come round (half a turn in about a third of a second).
+function turnBody(mesh, dt) {
+  if (mesh._turnTo === undefined || mesh._ragdoll || mesh._finisher) return;
+  const d = mesh._turnTo - mesh.rotation.y, left = Math.atan2(Math.sin(d), Math.cos(d)), most = Math.min(14, Math.abs(left) * 12 + 2) * dt;
+  mesh.rotation.y += Math.max(-most, Math.min(most, left));
+}
 // A zombie's claw: the arms go up while it winds up (the 0.32 s before it lands) and come down hard after. -1 is up, + is down.
 function zombieClaw(mesh, bot, now) { mesh._rig.claw = bot._windup ? -Math.min(1, Math.max(0, 1 - (bot._windup - now) / 320)) : Math.max(0, 1 - (now - (bot.lastAtk || 0)) / 300); }
 

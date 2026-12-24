@@ -5935,7 +5935,7 @@ if (ok && process.argv.includes('--epic')) {
       const fx = SKIN_FX[id]; if (!fx || fx.equip !== equip || !(fx.equipMs > 0)) issues.push(id + ' needs an entrance (' + equip + ')'); else if (fx.sound) issues.push(id + ' should not carry a sound profile: its shot is its own');
     }
     if (!/case 'midas':/.test(gameSrc)) issues.push('the midas entrance has no animation (case \\'midas\\' in the equip switch)');
-    if (!/type === 'midas'\\) ps\\.sort/.test(gameSrc) && !/type === 'inflate' \\|\\| type === 'midas'/.test(gameSrc)) issues.push('the midas entrance should order its pieces back to front');
+    if (!/'midas'\\]\\.includes\\(type\\) \\? \\(a, b\\) => b\\.h\\.p\\.z/.test(gameSrc)) issues.push('the midas entrance should order its pieces back to front');
     // rounds
     const Tm = SKIN_SHOT.revolver_midas, Tx = SKIN_SHOT.ak20_xerror;
     if (!Tm || Tm.shot.shape !== 'goldbullet' || !SKIN_SHAPES.goldbullet) issues.push('the Midas round should be the goldbullet shape');
