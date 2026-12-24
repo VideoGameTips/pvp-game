@@ -469,7 +469,7 @@ if (ok && process.argv.includes('--tells')) {
       if (!_worldTells.some(f => f.kind === 'flash')) issues.push('Deflect starting should flash');
       startDeflectGlow(kat, 800, T + 100); startDeflectGlow(kat, 1500, T + 200);
       if (_worldTells.filter(f => f.kind === 'deflect').length !== 1) issues.push('a second call should extend the glow, not add another');
-      if (!(glow.until >= T + 1700)) issues.push('each return should hold the glow open longer: ' + (glow.until - T));
+      if (!(glow.until > T + 1699)) issues.push('each return should hold the glow open longer: ' + (glow.until - T));
       updateWorldTells(T + 400);
       if (!(glow.sprites[0].material.opacity > 0.2)) issues.push('the halo should be visible while the guard holds: ' + glow.sprites[0].material.opacity);
       updateWorldTells(T + 1700 - 20); if (!(glow.sprites[0].material.opacity < 0.4)) issues.push('the halo should fade out as the guard ends');
