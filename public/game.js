@@ -18683,19 +18683,36 @@ function _eclipseGrenadeTick(g, dt, now) {
   E.pose({ legs: sm((p - 0.06) / 0.12), open: sm((p - 0.22) / 0.16), rings: sm((p - 0.40) / 0.26), align: sm((p - 0.78) / 0.14), dark: sm((p - 0.80) / 0.12), corona: sm((p - 0.82) / 0.12), spin: now / 1000 * 3.2, dim: 0, sun: 0, moonX: 0 });
   E.moon.rotation.y += dt * 0.9;
 }
-function _eclipseBurst(pos) {                                                                      // the crust breaks apart and the rings snap in
-  const mats = [new THREE.MeshLambertMaterial({ color: 0x8c9096 }), new THREE.MeshLambertMaterial({ color: 0x0c0c0e }), gpGlow(0xff2030)];
-  const geo = new THREE.BoxGeometry(0.22, 0.05, 0.12), fr = [], epoch = matchEpoch;
-  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, m = new THREE.Mesh(geo, mats[0]); m.position.copy(pos); scene.add(m); fr.push({ m, v: new THREE.Vector3(Math.cos(a) * 6, 3 + Math.random() * 3, Math.sin(a) * 6), s: new THREE.Vector3((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18) }); }
-  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, m = new THREE.Mesh(geo, mats[k % 3 ? 1 : 2]); m.scale.set(0.6, 0.3, 0.3); m.position.copy(pos).add(new THREE.Vector3(Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35)); scene.add(m); fr.push({ m, v: new THREE.Vector3(-Math.cos(a) * 4, 2 + Math.random() * 2, -Math.sin(a) * 4), s: new THREE.Vector3((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 22, (Math.random() - 0.5) * 22) }); }   // the rings snap inward
-  const t0 = performance.now();
+// Pieces of something that blew up fly apart, tumble, bounce on the ground and are gone. `fill` puts them in, with add(material, at, speed, tumble).
+function throwPieces(size, mats, fill) {
+  const geo = new THREE.BoxGeometry(...size), list = [], epoch = matchEpoch, any = n => (Math.random() - 0.5) * n;
+  fill((mat, at, speed, tumble) => {
+    const m = new THREE.Mesh(geo, mat); m.position.copy(at); scene.add(m);
+    list.push({ m, v: new THREE.Vector3(...speed), s: new THREE.Vector3(any(tumble), any(tumble), any(tumble)) }); return m;
+  });
+  const t0 = performance.now(); let last = t0;
   const tick = () => {
-    const t = (performance.now() - t0) / 1000;
-    for (const f of fr) { f.v.y -= 16 * 0.016; f.m.position.addScaledVector(f.v, 0.016); if (f.m.position.y < 0.03) { f.m.position.y = 0.03; f.v.y *= -0.3; f.v.x *= 0.7; f.v.z *= 0.7; f.s.multiplyScalar(0.6); } f.m.rotation.x += f.s.x * 0.016; f.m.rotation.y += f.s.y * 0.016; f.m.rotation.z += f.s.z * 0.016; }
-    if (t > 1.6 || epoch !== matchEpoch) { for (const f of fr) scene.remove(f.m); geo.dispose(); mats.forEach(m => m.dispose()); return; }
-    requestAnimationFrame(tick);
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    for (const { m, v, s } of list) {
+      v.y -= 16 * dt; m.position.addScaledVector(v, dt);
+      if (m.position.y < 0.03) { m.position.y = 0.03; v.y *= -0.3; v.x *= 0.7; v.z *= 0.7; s.multiplyScalar(0.6); }
+      m.rotation.x += s.x * dt; m.rotation.y += s.y * dt; m.rotation.z += s.z * dt;
+    }
+    if (now - t0 < 1600 && epoch === matchEpoch) { requestAnimationFrame(tick); return; }
+    for (const { m } of list) scene.remove(m);
+    geo.dispose(); mats.forEach(m => m.dispose());
   };
   requestAnimationFrame(tick);
+}
+function _eclipseBurst(pos) {                                                                      // the crust breaks apart and the rings snap in
+  const mats = [new THREE.MeshLambertMaterial({ color: 0x8c9096 }), new THREE.MeshLambertMaterial({ color: 0x0c0c0e }), gpGlow(0xff2030)];
+  throwPieces([0.22, 0.05, 0.12], mats, add => {
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(mats[0], pos, [Math.cos(a) * 6, 3 + Math.random() * 3, Math.sin(a) * 6], 18); }
+    for (let k = 0; k < 10; k++) {                                                                 // the rings snap inward
+      const a = k / 10 * Math.PI * 2, x = Math.cos(a), z = Math.sin(a);
+      add(mats[k % 3 ? 1 : 2], new THREE.Vector3(x * 0.35, 0, z * 0.35).add(pos), [-x * 4, 2 + Math.random() * 2, -z * 4], 22).scale.set(0.6, 0.3, 0.3);
+    }
+  });
 }
 function spawnEclipseFlash(pos) {                                                                  // the blast: a black disc with a crimson corona and rays, and a red flash over the screen
   const root = new THREE.Group(); root.position.copy(pos).add(new THREE.Vector3(0, 1.2, 0)); scene.add(root);
@@ -19376,7 +19393,6 @@ function buildLegendKatana() {
     b.userData.home = new THREE.Vector3([-0.15, 0, 0.15][i], i === 1 ? 0.0 : -0.02, i === 1 ? 0 : 0.03);
     b.visible = false; shield.add(b); blades.push(b);
   }
-  if (typeof camera !== 'undefined' && camera) camera.add(shield);
   let up = 0;
   const from = new THREE.Vector3(0.04, 0.0, 0.2);     // where the sword is, relative to the shield
   g._tick = (dt, now) => {
@@ -19384,7 +19400,8 @@ function buildLegendKatana() {
     const on = !!(buff && buff.type === 'deflect' && Date.now() < buff.endTime && activeSlot === 'melee');
     up = Math.max(0, Math.min(1, up + (on ? 1 : -1) * dt / 0.24));
     shield.visible = up > 0;
-    if (!shield.visible) return;
+    if (!shield.visible) { if (shield.parent) shield.removeFromParent(); return; }
+    if (!shield.parent) camera.add(shield);
     const k = up * up * (3 - 2 * up);
     blades.forEach((b, i) => {
       b.visible = true;
@@ -19395,7 +19412,7 @@ function buildLegendKatana() {
       b.userData.halo.material.opacity = 0.16 + 0.07 * Math.sin(now * 14 + i * 1.9);
     });
   };
-  g._calm = () => { up = 0; shield.visible = false; };
+  g._calm = () => { up = 0; shield.removeFromParent(); };
   g._legendKatanaSkin = true;
   return g;
 }
@@ -19892,22 +19909,10 @@ function _spiderGrenadeTick(g, dt, now) {
 }
 // The blast: the legs spring outward and fall.
 function _spiderBurst(pos) {
-  const geo = new THREE.BoxGeometry(0.17, 0.014, 0.014), mats = [new THREE.MeshLambertMaterial({ color: 0x15181c }), new THREE.MeshLambertMaterial({ color: 0xff7a1a })];
-  const fr = [];
-  for (let k = 0; k < 8; k++) {
-    const a = k / 8 * Math.PI * 2 + 0.3, m = new THREE.Mesh(geo, mats[k % 2]); m.position.copy(pos); scene.add(m);
-    fr.push({ m, v: new THREE.Vector3(Math.cos(a) * 5.5, 4 + Math.random() * 3, Math.sin(a) * 5.5), s: new THREE.Vector3((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24) });
-  }
-  const t0 = performance.now();
-  const iv = setInterval(() => {
-    const t = (performance.now() - t0) / 1000;
-    for (const f of fr) {
-      f.v.y -= 16 * 0.016; f.m.position.addScaledVector(f.v, 0.016);
-      if (f.m.position.y < 0.02) { f.m.position.y = 0.02; f.v.y *= -0.3; f.v.x *= 0.7; f.v.z *= 0.7; f.s.multiplyScalar(0.6); }
-      f.m.rotation.x += f.s.x * 0.016; f.m.rotation.y += f.s.y * 0.016; f.m.rotation.z += f.s.z * 0.016;
-    }
-    if (t > 1.6) { clearInterval(iv); for (const f of fr) scene.remove(f.m); geo.dispose(); mats.forEach(m => m.dispose()); }
-  }, 16);
+  const mats = [new THREE.MeshLambertMaterial({ color: 0x15181c }), new THREE.MeshLambertMaterial({ color: 0xff7a1a })];
+  throwPieces([0.17, 0.014, 0.014], mats, add => {
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.3; add(mats[k % 2], pos, [Math.cos(a) * 5.5, 4 + Math.random() * 3, Math.sin(a) * 5.5], 24); }
+  });
 }
 
 // 🪽 Minigun -> Stormwing. Grey metal and blue light, and two folded wings. Aiming opens them and four more barrels fire along; fire a lot and flames come out of the back.
