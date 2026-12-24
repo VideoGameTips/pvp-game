@@ -43312,7 +43312,7 @@ function creditWeaponKill(weaponId) {
                  || MELEE_ITEMS.find(m => m.id === weaponId)?.name
                  || SUPPORT_ITEMS.find(s => s.id === weaponId)?.name
                  || weaponId;
-      showAnnouncement(`🏆 ${tier.title.toUpperCase()}`, `${wname} · ${tier.kills} kills`, tier.color, 3500);
+      showAnnouncement(tier.title, `${wname} · ${tier.kills} kills`, tier.color, 3500);
       break;
     }
   }
@@ -57299,6 +57299,15 @@ function dryFire() {
   _lastDryFire = now;
   playSoundEvent('dry_fire', { volume: 0.9, minGap: 200 });
   updateAmmoHint();
+  leaveEmptyGun();
+}
+// Not a round left for this gun, and the trigger pulled again: the other gun comes to hand, or else the melee. (You get your first gun back when you respawn.)
+function leaveEmptyGun() {
+  const has = i => (weaponAmmo[i]?.ammo || 0) + (weaponAmmo[i]?.reserve || 0) > 0;
+  if (document.getElementById('ammo-hint')?.className !== 'out' || fixedKitModeActive() || rngKit() || ['arcade', 'range', 'campaign'].includes(match?.type)) return;
+  const other = activeSlot === 'primary' ? ['secondary', selectedSecondaryIdx] : ['primary', selectedPrimaryIdx];
+  activeSlot = has(other[1]) ? other[0] : 'melee';
+  equipActiveSlot(); updateAmmoHint();
 }
 
 // A floating number for things with no running total (destructibles). Players, bots and dummies
@@ -62137,6 +62146,7 @@ socket.on('playerRespawned', p => {
   if (p.autoRespawn && match?.type === 'campaign' && resolveBot(p.id)?.campaignActor) return;
   if (p.autoRespawn && p.isBot && modeRules().botBack?.(resolveBot(p.id) || p) === false) return;   // (this mode brings its bots back itself, or not at all)
   if (players[p.id]?.dead) _killConfirms.delete(p.id);
+  _diedAt.delete(p.id);   // (alive again: the next death counts, however soon)
   players[p.id]=p;
   if (p.id===myId) {
     updateHealthHUD(p.hp || 300);

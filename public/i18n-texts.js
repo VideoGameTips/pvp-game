@@ -1421,4 +1421,5 @@ window.PVP_ZH_TEXTS = {
   // What you are called for your kills with one weapon
   "Apprentice": "学徒", "Adept": "熟手", "Veteran": "老兵", "Master": "大师", "Legend": "传奇", "Mythic": "神话",
   "Quacks & chaos": "嘎嘎乱来", "Support": "支援", "Definitely-not-aimbot": "绝对没开挂",
+  "FIRST PERSON": "第一人称", "THIRD PERSON": "第三人称", "FRONT PERSON": "正面视角", "PREP": "准备", "FINAL": "最后一波", "KNIFE": "刀", "RED": "红队", "BLUE": "蓝队",
 };
