@@ -28002,7 +28002,7 @@ function _updateSkinParticles(dt) {
   }
 }
 function _clearModelParticles(model) {
-  for (let i = _skinParticles.length - 1; i >= 0; i--) if (_skinParticles[i].model === model) { try { model.remove(_skinParticles[i].spr); } catch (e) {} _skinParticles.splice(i, 1); }
+  for (let i = _skinParticles.length - 1; i >= 0; i--) if (_skinParticles[i].model === model) { const { spr } = _skinParticles[i]; model.remove(spr); spr.material.dispose(); _skinParticles.splice(i, 1); }
 }
 function _buildSkinExtra(model, fx) {
   const grp = new THREE.Group();
@@ -28037,8 +28037,11 @@ function updateWeaponSkinFX(dt) {
     const gap = fx === 'gold_money' ? 0.11 : 0.18;
     if (_skinFXTimer >= gap) { _skinFXTimer = 0; _spawnSkinParticle(model, fx === 'gold_money' ? 'money' : 'smoke'); }
   } else if (fx === 'data' && model._skinExtra) {
-    const flash = Math.random() < 0.12;
-    for (const s of model._skinExtra.children) s.material.opacity = flash ? 1 : 0.2 + Math.random() * 0.6;
+    const beat = performance.now() / 90 | 0;                        // the streaks change eleven times a second, however fast the screen is
+    if (beat !== model._skinExtra._beat) {
+      const flash = Math.random() < 0.12; model._skinExtra._beat = beat;
+      for (const s of model._skinExtra.children) s.material.opacity = flash ? 1 : 0.2 + Math.random() * 0.6;
+    }
   } else if (fx === 'crystal' && model._skinExtra) {
     const o = 0.45 + 0.25 * Math.sin(performance.now() * 0.005);
     for (const s of model._skinExtra.children) s.material.opacity = o;
@@ -29156,7 +29159,7 @@ function contractsCheck() {
     try {
       contractToast('CONTRACT COMPLETE', (sk ? sk.name : c.wrap) + ' wrap unlocked', '#7fe0a0');
       playSoundEvent('headshot', { volume: 1.1, minGap: 0, tier: 'blue' });
-      pushFeedLine('🎖 Contract complete: ' + (sk ? sk.name : c.wrap) + ' wrap unlocked', '', '#7fe0a0', true);
+      pushFeedLine('Contract complete: ' + (sk ? sk.name : c.wrap) + ' wrap unlocked', '', '#7fe0a0', true);
     } catch (e) {}
   }
   if (any) contractsSave();
@@ -30358,14 +30361,9 @@ function spawnWebShot(from, to) {
     for (const r of [.14, .26, .40]) { const a = tip(i, r), b = tip(i + 1, r), mid = a.clone().add(b).multiplyScalar(.5).lerp(hub, .12); splat.push(a, mid, mid, b); }
   }
   const put = (pts, ms, fade) => {
-    const geo = new THREE.BufferGeometry().setFromPoints(pts), mat = new THREE.LineBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: .95, depthWrite: false });
-    const mesh = new THREE.LineSegments(geo, mat); mesh.name = 'webShot'; scene.add(mesh);
-    const born = Date.now();
-    const timer = setInterval(() => {
-      const age = Date.now() - born;
-      mat.opacity = .95 * Math.min(1, Math.max(0, (ms - age) / fade));
-      if (age >= ms) { clearInterval(timer); scene.remove(mesh); geo.dispose?.(); mat.dispose?.(); }
-    }, 40);
+    const mat = new THREE.LineBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: .95, depthWrite: false });
+    const mesh = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat); mesh.name = 'webShot';
+    playFor(ms, p => { mat.opacity = .95 * Math.min(1, (1 - p) * ms / fade); }, mesh);
   };
   put(line, 900, 350);
   put(splat, 2600, 900);
