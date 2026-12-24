@@ -64,7 +64,9 @@
     const seg = (a, b, width, y0, y1, mat) => {
       const du = b[0] - a[0], dv = b[1] - a[1], len = Math.hypot(du, dv); if (len < 0.1) return;
       const nu = -dv / len * width / 2, nv = du / len * width / 2;
-      prism([[a[0] + nu, a[1] + nv], [b[0] + nu, b[1] + nv], [b[0] - nu, b[1] - nv], [a[0] - nu, a[1] - nv]], y0, y1, mat);
+      const strip = [[a[0] + nu, a[1] + nv], [b[0] + nu, b[1] + nv], [b[0] - nu, b[1] - nv], [a[0] - nu, a[1] - nv]];
+      prism(strip, y0, y1, mat);
+      return strip.map(([u, v]) => [X(v), Z(u)]);
     };
     // a ramp or stair: foot at (u, v), climbing toward 'u+', 'u-', 'v+' or 'v-', `run` and `width` in studs, from height y0 up by `rise` metres
     const ramp = (u, v, dir, run, rise, width, y0 = 0, stairs = false) => {
@@ -84,8 +86,10 @@
       if (y0 === 0) registerRamp(ID, { x0: x, z0: z, ux, uz, run: r, rise, halfW: w / 2 });
     };
     const lamp = (u, v, y, wide = 0.7) => { const m = new THREE.Mesh(new THREE.BoxGeometry(wide, 0.22, wide), mats.lamp); m.position.set(X(v), y, Z(u)); G.add(m); };
-    // the outer wall, along an outline
-    const rim = (pts, h) => pts.forEach((a, i) => seg(a, pts[(i + 1) % pts.length], 3, 0, h));
+    // the outer wall, along an outline; the fence nobody sees goes on above it, so a high jump stays inside
+    const rim = (pts, h) => pts.forEach((a, i) => {
+      for (const [x0, z0, x1, z1] of rects(seg(a, pts[(i + 1) % pts.length], 3, 0, h))) solid(x0, h, z0, x1, 14, z1);
+    });
     const finish = (spawnU, spawnV) => {
       MAP_SPAWNS[ID] = {
         ally: { x0: X(-spawnV), x1: X(spawnV), z0: Z(-spawnU[1]), z1: Z(-spawnU[0]) },
