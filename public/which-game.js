@@ -11,7 +11,7 @@
     party: { slug: 'party', name: 'PARTY BRAWL', line: 'Pies, rockets, dice: silly fights with friends' },
   };
   const path = location.pathname.split('/')[1], asked = new URLSearchParams(location.search).get('game');
-  const id = GAMES[asked] ? asked : asked ? null : path === 'pvp' ? 'arena' : path !== 'arena' && GAMES[path] ? path : null;
+  const is = id => Object.hasOwn(GAMES, id), id = is(asked) ? asked : asked ? null : path === 'pvp' ? 'arena' : path !== 'arena' && is(path) ? path : null;
   if (id) document.documentElement.dataset.game = id;      // (its picture: start-screen.css)
   window.PVP_GAME = id;
   window.PVP_GAMES = GAMES;

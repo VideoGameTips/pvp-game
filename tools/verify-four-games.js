@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+// One page, four games (public/which-game.js): each has its own address, name and tab, they share the arena's files, and every game
+// counts its own wins. Starts its own server on a spare port. ~4 s.
+const { spawn } = require('child_process');
+const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
+const root = path.join(__dirname, '..'), PORT = 4900 + Math.floor(Math.random() * 90), DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-four-')), URL = 'http://127.0.0.1:' + PORT, issues = [];
+const is = (ok, what) => { if (!ok) issues.push(what); };
+const read = file => fs.readFileSync(path.join(root, 'public', file), 'utf8');
+
+// Which game an address means, as the page itself decides it.
+function gameAt(pathname, search = '') {
+  const html = { dataset: {} }, window = {}, location = { pathname, search }, box = { window, location, document: { documentElement: html }, URLSearchParams };
+  vm.runInNewContext(read('which-game.js'), box); return [window.PVP_GAME, html.dataset.game, window.PVP_GAMES];
+}
+const GAMES = gameAt('/pvp/')[2], ids = Object.keys(GAMES);
+is(ids.join() === 'arena,hill,zombies,party', 'the four games are ' + ids.join());
+for (const [at, search, want] of [['/pvp/', '', 'arena'], ['/hill/', '', 'hill'], ['/zombies/', '', 'zombies'], ['/party/', '', 'party'], ['/arena/', '', null], ['/', '?game=hill', 'hill'], ['/', '', null], ['/pvp/', '?game=all', null], ['/pvp/', '?game=__proto__', null], ['/constructor/', '', null]]) {      // null: everything in one game
+  const [id, mark = null] = gameAt(at, search); is(id === want && mark === want, `${at}${search} should be ${want}, it is ${id} / ${mark}`);
+}
+for (const id of ids) is(fs.existsSync(path.join(root, 'public', `start-${id}.webp`)), `the first screen of ${id} has no picture`);
+
+const server = spawn(process.execPath, [path.join(root, 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA }, stdio: 'ignore' });
+const post = (p, body) => fetch(URL + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+(async () => {
+  for (let i = 0; i < 60; i++) { if (await fetch(URL + '/health').then(() => true, () => false)) break; await new Promise(r => setTimeout(r, 150)); }
+  const head = html => ({ title: html.match(/<title>([^<]*)/)?.[1], canonical: html.match(/rel="canonical" href="([^"]*)/)?.[1], base: html.match(/<base href="([^"]*)/)?.[1], og: html.match(/property="og:title" content="([^"]*)/)?.[1] });
+  const pages = {}; for (const id of ids) pages[id] = head(await fetch(URL + (id === 'arena' ? '/' : `/${id}/`)).then(r => r.text()));
+  for (const id of ids) {
+    const p = pages[id]; is(p.title && p.og, `${id} has no name in its tab or its shared link`);
+    is(p.canonical === `https://sushigamelab.com/${GAMES[id].slug}/`, `${id} says its address is ${p.canonical}`);
+    is(id === 'arena' ? !p.base : p.base === '/pvp/', `${id} takes its files from ${p.base || 'its own folder'}`);
+  }
+  is(new Set(ids.map(id => pages[id].title)).size === ids.length, 'two games have the same name in the tab');
+
+  // Wins are counted for each game and each browser; an older page that knows nothing of the four games takes nothing away.
+  const me = { username: 'FourGames', password: 'a-fine-password-1' }; is((await post('/auth/register', me)).status === 200, 'no account for the test');
+  const [desk, phone] = ['a', 'b'].map(c => c.repeat(32)), save = (device, record) => post('/profile/career', { ...me, device, record: { since: 1, weapons: {}, ...record } }).then(r => (is(r.status === 200, 'a record was refused: ' + r.status), r.body.others));
+  await save(desk, { wins: 9, hillWins: 4, zombiesWins: 2, partyWins: 1, kills: 50 });
+  let others = await save(phone, { wins: 3, hillWins: 1 });
+  is(others?.wins === 9 && others.hillWins === 4 && others.zombiesWins === 2 && others.partyWins === 1, 'the phone does not see what was won at the desk: ' + JSON.stringify(others));
+  await save(desk, { wins: 10, kills: 51 });
+  others = await save(phone, { wins: 3, hillWins: 1 });
+  is(others?.wins === 10 && others.hillWins === 4 && others.partyWins === 1, 'an older page took wins away: ' + JSON.stringify(others));
+  others = await save(desk, { wins: 'x', hillWins: -5, partyWins: Infinity }); is(others?.wins === 3 && others.hillWins === 1 && others.partyWins === 0, 'nonsense was counted: ' + JSON.stringify(others));
+})().catch(e => issues.push(e.message)).finally(() => {
+  server.kill(); fs.rmSync(DATA, { recursive: true, force: true });
+  console.log(issues.length ? 'FOUR GAMES FAILED\n  ' + issues.join('\n  ') : 'four games OK — addresses, names, shared files, and wins of their own'); process.exit(issues.length ? 1 : 0);
+});
