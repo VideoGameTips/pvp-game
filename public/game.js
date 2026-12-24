@@ -15372,33 +15372,24 @@ function buildChainGun() {
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     const bx = Math.cos(a) * 0.026, by = Math.sin(a) * 0.026;
-    const b = new THREE.Mesh(bGeo, blued);
-    b.rotation.x = Math.PI / 2; b.position.set(bx, by, 0);
-    b.castShadow = true; barrelCluster.add(b);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.024, 12), steel);
-    m.rotation.x = Math.PI / 2; m.position.set(bx, by, -0.119); barrelCluster.add(m);
+    gpMesh(barrelCluster, bGeo, blued, bx, by, 0, Math.PI / 2).castShadow = true;
+    gpMesh(barrelCluster, new THREE.CylinderGeometry(0.0155, 0.0155, 0.024, 12), steel, bx, by, -0.119, Math.PI / 2);
   }
   [-0.066, 0.048, 0.110].forEach(z => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.040, 0.015, 10), steel);
-    c.rotation.x = Math.PI / 2; c.position.set(0, 0, z); barrelCluster.add(c);
+    gpMesh(barrelCluster, new THREE.CylinderGeometry(0.040, 0.040, 0.015, 10), steel, 0, 0, z, Math.PI / 2);
   });
   g._barrelCluster = barrelCluster;
   g._spinRate = 10;
   // Chain drive: a toothed sprocket on the trunnion and a smaller idler gear further
   // back, linked by a visible chain loop — the mechanism the gun is named for.
-  const sprocket = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.010, 16), steel);
-  sprocket.rotation.z = Math.PI / 2; sprocket.position.set(0.052, 0.006, -0.030); g.add(sprocket);
+  gpMesh(g, new THREE.CylinderGeometry(0.030, 0.030, 0.010, 16), steel, 0.052, 0.006, -0.030, 0, 0, Math.PI / 2);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.010, 0.006), steel);
-    tooth.position.set(0.052, 0.006 + Math.sin(a) * 0.033, -0.030 + Math.cos(a) * 0.033);
-    g.add(tooth);
+    gpMesh(g, new THREE.BoxGeometry(0.006, 0.010, 0.006), steel, 0.052, 0.006 + Math.sin(a) * 0.033, -0.030 + Math.cos(a) * 0.033);
   }
-  const idler = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.009, 12), blued);
-  idler.rotation.z = Math.PI / 2; idler.position.set(0.052, 0.006, -0.110); g.add(idler);
+  gpMesh(g, new THREE.CylinderGeometry(0.014, 0.014, 0.009, 12), blued, 0.052, 0.006, -0.110, 0, 0, Math.PI / 2);
   [-0.020, 0.020].forEach(off => {
-    const link = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, 0.084), bright);
-    link.position.set(0.052 + off, 0.006, -0.070); g.add(link);
+    gpMesh(g, new THREE.BoxGeometry(0.006, 0.004, 0.084), bright, 0.052 + off, 0.006, -0.070);
   });
   // Feed chute and ammo can.
   gpBox(g, steel, 0.040, 0.048, 0.072, -0.058, 0.006, 0.045);
@@ -15504,8 +15495,7 @@ function buildSignalPistol() {
 function weaponMachineDisplay(parent,w,h,x,y,z,ink='#ff766b',panel=true) {
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
   const ctx=canvas.getContext('2d'),texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false}));
-  mesh.position.set(x,y,z);parent.add(mesh);
+  const mesh = gpMesh(parent, new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false}), x, y, z);
   let last='';
   return {mesh,draw(lines,centered=false){
     const key=centered+'|'+lines.join('\n');if(key===last)return;last=key;
@@ -15629,8 +15619,7 @@ function buildArcRifle() {
   // Wound transformer coil in place of a barrel.
   gpCyl(g, ceramic, 0.020, 0.020, 0.200, 14, 0, 0.010, -0.150);
   for (let i = 0; i < 16; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0034, 5, 12), copper);
-    r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.010, -0.244 + i * 0.0125); g.add(r);
+    gpRing(g, copper, 0.023, 0.0034, [5, 12], 0, 0.010, -0.244 + i * 0.0125, 0, Math.PI / 2);
   }
   [-0.052, -0.246].forEach(z => gpCyl(g, ceramic, 0.030, 0.030, 0.014, 16, 0, 0.010, z));
   gpCyl(g, copper, 0.0060, 0.0060, 0.150, 8, 0.024, 0.032, -0.150);   // primary lead
@@ -15677,8 +15666,7 @@ function buildCoilgun() {
   for (let i = 0; i < 6; i++) {
     const z = -0.030 - i * 0.056;
     for (let t = 0; t < 4; t++) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0038, 5, 12), copper);
-      r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.012, z - 0.012 + t * 0.008); g.add(r);
+      gpRing(g, copper, 0.020, 0.0038, [5, 12], 0, 0.012, z - 0.012 + t * 0.008, 0, Math.PI / 2);
     }
     gpCyl(g, steel, 0.012, 0.012, 0.040, 12, 0, -0.020, z, 0, 0);
     gpCyl(g, inner, 0.0125, 0.0125, 0.006, 12, 0, -0.038, z, 0, 0);
@@ -15725,8 +15713,7 @@ function buildBurstCannon() {
   });
   // Recoil spring over the receiver.
   for (let i = 0; i < 9; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0036, 5, 12), bright);
-    r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.056, -0.012 + i * 0.016); g.add(r);
+    gpRing(g, bright, 0.014, 0.0036, [5, 12], 0, 0.056, -0.012 + i * 0.016, 0, Math.PI / 2);
   }
   gpCyl(g, steel, 0.008, 0.008, 0.170, 10, 0, 0.056, 0.056);
   // Drum of linked rounds under the receiver.
@@ -15857,8 +15844,7 @@ function buildStickerBlaster() {
   for (let i = 0; i < 5; i++) gpCyl(g, paper, 0.0345, 0.0345, 0.004, 18, 0, 0.020, 0.076, 0, Math.PI/2);
   [-1, 1].forEach(sd => gpCyl(g, shellB, 0.038, 0.038, 0.006, 18, sd * 0.023, 0.020, 0.076, 0, Math.PI/2));
   for (let i = 0; i < 4; i++) {
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 10), dots[i]);
-    d.rotation.z = Math.PI / 2; d.position.set(0.026, 0.020 + (i - 1.5) * 0.014, 0.076); g.add(d);
+    gpMesh(g, new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 10), dots[i], 0.026, 0.020 + (i - 1.5) * 0.014, 0.076, 0, 0, Math.PI / 2);
   }
   // Feed roller with a hand crank.
   gpCyl(g, rubber, 0.016, 0.016, 0.040, 14, 0, 0.006, 0.010, 0, Math.PI/2);
@@ -15870,13 +15856,11 @@ function buildStickerBlaster() {
   gpBox(g, shellA, 0.050, 0.030, 0.120, 0, 0.014, -0.100);
   gpBox(g, inner, 0.040, 0.008, 0.014, 0, 0.014, -0.158);
   gpBox(g, paper, 0.032, 0.003, 0.026, 0, 0.014, -0.170, 0.20);
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.003, 12), dots[0]);
-  stick.rotation.set(Math.PI / 2 + 0.20, 0, 0); stick.position.set(0, 0.016, -0.176); g.add(stick);
+  gpMesh(g, new THREE.CylinderGeometry(0.0095, 0.0095, 0.003, 12), dots[0], 0, 0.016, -0.176, Math.PI / 2 + 0.20);
   for (let i = 0; i < 4; i++) gpBox(g, shellB, 0.052, 0.006, 0.012, 0, 0.030, -0.062 - i * 0.024);
   // Stack of loose stickers clipped to the side.
   for (let i = 0; i < 4; i++) {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.0025, 12), dots[i]);
-    s.rotation.z = Math.PI / 2; s.position.set(0.024, -0.004, -0.030 + i * 0.014); g.add(s);
+    gpMesh(g, new THREE.CylinderGeometry(0.010, 0.010, 0.0025, 12), dots[i], 0.024, -0.004, -0.030 + i * 0.014, 0, 0, Math.PI / 2);
   }
   gpBox(g, shellB, 0.004, 0.028, 0.062, 0.024, -0.004, 0.000);
   // Chunky toy grip and trigger.
@@ -15955,13 +15939,10 @@ function buildSwitchbladeGun() {
   gpBox(g, inner, 0.012, 0.008, 0.110, 0, -0.014, -0.048);
   gpBox(g, edge, 0.010, 0.011, 0.096, 0, -0.020, -0.056);           // the blade, stowed
   gpBox(g, bright, 0.011, 0.006, 0.096, 0, -0.026, -0.056);         // its bright edge
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.030, 4), edge);
-  tip.rotation.set(-Math.PI / 2, 0, Math.PI / 4); tip.scale.set(1, 1, 0.5);
-  tip.position.set(0, -0.020, -0.118); g.add(tip);
+  gpMesh(g, new THREE.ConeGeometry(0.007, 0.030, 4), edge, 0, -0.020, -0.118, -Math.PI / 2, 0, Math.PI / 4).scale.set(1, 1, 0.5);
   gpCyl(g, bright, 0.0060, 0.0060, 0.024, 10, 0, -0.020, 0.006, 0, Math.PI/2);  // hinge pin
   for (let i = 0; i < 5; i++) {
-    const c = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0018, 4, 10), bright);
-    c.rotation.set(0, Math.PI / 2, 0); c.position.set(-0.004 + i * 0.002, -0.020, 0.006); g.add(c);
+    gpRing(g, bright, 0.0085, 0.0018, [4, 10], -0.004 + i * 0.002, -0.020, 0.006, 0, Math.PI / 2);
   }
   gpBox(g, bright, 0.008, 0.010, 0.014, 0.018, -0.014, -0.010);     // release button
   gpBox(g, inner, 0.014, 0.006, 0.008, 0, -0.028, -0.006);          // locking notch
@@ -16018,8 +15999,7 @@ function buildStormCannon() {
   gpCyl(g, steel, 0.038, 0.038, 0.014, 18, 0, 0.010, -0.020);
   gpCyl(g, glass, 0.034, 0.034, 0.120, 18, 0, 0.010, -0.086);
   for (let i = 0; i < 4; i++) {
-    const c = new THREE.Mesh(new THREE.TorusGeometry(0.020 + (i % 2) * 0.006, 0.0075, 5, 14), cloud);
-    c.rotation.set(Math.PI / 2, 0, i * 0.7); c.position.set(0, 0.010, -0.046 - i * 0.028); g.add(c);
+    gpRing(g, cloud, 0.020 + (i % 2) * 0.006, 0.0075, [5, 14], 0, 0.010, -0.046 - i * 0.028, Math.PI / 2, 0, i * 0.7);
   }
   gpBox(g, spark, 0.003, 0.003, 0.070, 0.008, 0.014, -0.086, 0, 0, 0.3);
   gpCyl(g, steel, 0.038, 0.038, 0.014, 18, 0, 0.010, -0.152);
@@ -16034,8 +16014,7 @@ function buildStormCannon() {
   // Barrel with condenser coils and a drip rail.
   gpCyl(g, shell, 0.020, 0.020, 0.140, 14, 0, 0.010, -0.226);
   for (let i = 0; i < 10; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0032, 5, 12), bright);
-    r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.010, -0.176 - i * 0.011); g.add(r);
+    gpRing(g, bright, 0.024, 0.0032, [5, 12], 0, 0.010, -0.176 - i * 0.011, 0, Math.PI / 2);
   }
   gpBox(g, steel, 0.010, 0.008, 0.130, 0, -0.014, -0.226);          // drip rail
   for (let i = 0; i < 4; i++) gpCyl(g, glass, 0.0035, 0.0035, 0.010, 6, 0, -0.022, -0.190 - i * 0.030);
@@ -16071,8 +16050,7 @@ function buildPrismLauncher() {
   [-1, 1].forEach(sd => gpBox(g, steel, 0.008, 0.010, 0.250, sd * 0.026, 0.036, -0.086));
   for (let i = 0; i < 3; i++) {
     const pz = -0.040 - i * 0.070;
-    const pr = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.034, 3), glassM);
-    pr.rotation.set(0, 0, i % 2 ? 0.4 : -0.4); pr.position.set(0, 0.012, pz); g.add(pr);
+    gpMesh(g, new THREE.CylinderGeometry(0.020, 0.020, 0.034, 3), glassM, 0, 0.012, pz, 0, 0, i % 2 ? 0.4 : -0.4);
     gpCyl(g, steel, 0.010, 0.010, 0.012, 10, 0, -0.012, pz);        // prism post
     gpBox(g, steel, 0.026, 0.006, 0.016, 0, -0.018, pz);            // its clamp
     gpBox(g, beams[i], 0.003, 0.003, 0.056, 0, 0.012, pz + 0.036, 0, 0, i % 2 ? 0.2 : -0.2);
@@ -16161,8 +16139,7 @@ function buildGlassmaker() {
   gpBox(g, steel, 0.052, 0.046, 0.070, 0, 0.062, 0.020);
   gpBox(g, sand, 0.044, 0.026, 0.062, 0, 0.058, 0.020);
   for (let i = 0; i < 6; i++) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 6, 5), sand);
-    s.position.set(-0.016 + (i % 3) * 0.016, 0.076, 0.002 + Math.floor(i / 3) * 0.028); g.add(s);
+    gpBall(g, sand, 0.0045, -0.016 + (i % 3) * 0.016, 0.076, 0.002 + Math.floor(i / 3) * 0.028, 6, 5);
   }
   gpCyl(g, steel, 0.024, 0.014, 0.030, 14, 0, 0.030, 0.020, 0, 0);
   gpBox(g, inner, 0.054, 0.006, 0.072, 0, 0.086, 0.020);
@@ -16178,11 +16155,9 @@ function buildGlassmaker() {
   // Nozzle with a drip of set glass.
   gpCyl(g, steel, 0.020, 0.014, 0.040, 14, 0, 0.006, -0.212);
   gpCyl(g, hot, 0.0090, 0.0090, 0.008, 12, 0, 0.006, -0.230);
-  const drip = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 7), glassM);
-  drip.scale.set(1, 1.7, 1); drip.position.set(0, -0.010, -0.222); g.add(drip);
+  gpBall(g, glassM, 0.010, 0, -0.010, -0.222, 8, 7).scale.set(1, 1.7, 1);
   for (let i = 0; i < 3; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.006 - i * 0.001, 7, 6), glassM);
-    b.position.set(0.008 - i * 0.008, -0.004 - i * 0.006, -0.204 + i * 0.006); g.add(b);
+    gpBall(g, glassM, 0.006 - i * 0.001, 0.008 - i * 0.008, -0.004 - i * 0.006, -0.204 + i * 0.006, 7, 6);
   }
   // Grip, trigger, heat shield, stock.
   gpGrip(g, grip, 0.056, -0.02);
@@ -16217,8 +16192,7 @@ function buildSeismicHammer() {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     const sx = Math.cos(a) * 0.030, sy = 0.010 + Math.sin(a) * 0.030;
     for (let t = 0; t < 7; t++) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.0080, 0.0022, 4, 10), bright);
-      r.rotation.set(0, Math.PI / 2, 0); r.position.set(sx, sy, -0.030 - t * 0.016); g.add(r);
+      gpRing(g, bright, 0.0080, 0.0022, [4, 10], sx, sy, -0.030 - t * 0.016, 0, Math.PI / 2);
     }
     gpCyl(g, steel, 0.010, 0.010, 0.012, 10, sx, sy, -0.020);
     gpCyl(g, steel, 0.010, 0.010, 0.012, 10, sx, sy, -0.148);
@@ -16297,10 +16271,8 @@ function buildPortalLauncher() {
   // Two aperture rings, splayed apart at the muzzle.
   [[-1, orange], [1, blue]].forEach(([sd, col]) => {
     const rx = sd * 0.028;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0060, 6, 20), bright);
-    ring.rotation.set(0, sd * 0.30, 0); ring.position.set(rx, 0.010, -0.220); g.add(ring);
-    const inn = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0040, 5, 18), col);
-    inn.rotation.set(0, sd * 0.30, 0); inn.position.set(rx, 0.010, -0.220); g.add(inn);
+    gpRing(g, bright, 0.026, 0.0060, [6, 20], rx, 0.010, -0.220, 0, sd * 0.30);
+    gpRing(g, col, 0.018, 0.0040, [5, 18], rx, 0.010, -0.220, 0, sd * 0.30);
     gpBox(g, shell, 0.016, 0.016, 0.070, rx * 0.6, 0.010, -0.190, 0, sd * 0.30);
     // Charge cell and indicator for this aperture.
     gpCyl(g, steel, 0.014, 0.014, 0.056, 12, sd * 0.030, -0.016, -0.060, 0.10, 0);
@@ -16346,8 +16318,7 @@ function buildGravityPaint() {
   gpBox(g, steel, 0.036, 0.014, 0.028, 0, 0.008, -0.176);           // fan nozzle
   gpBox(g, inner, 0.028, 0.005, 0.008, 0, 0.008, -0.188);
   gpCyl(g, bright, 0.014, 0.014, 0.010, 14, 0, 0.008, -0.160);      // nozzle nut
-  const drip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 7), paint);
-  drip.scale.set(1, 1.6, 1); drip.position.set(0, -0.006, -0.184); g.add(drip);
+  gpBall(g, paint, 0.008, 0, -0.006, -0.184, 8, 7).scale.set(1, 1.6, 1);
   // Rack of colour-coded spare tips.
   tips.forEach((m, i) => {
     gpCyl(g, m, 0.0090, 0.0090, 0.020, 10, 0.022, -0.014, -0.040 + i * 0.026);
@@ -16379,8 +16350,7 @@ function buildTrafficController() {
   [[0.086, red], [0.036, amber], [-0.014, green]].forEach(([ly, col]) => {
     gpCyl(g, inner, 0.019, 0.019, 0.014, 16, 0, ly, -0.086);
     gpCyl(g, col, 0.015, 0.015, 0.006, 16, 0, ly, -0.094);
-    const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.026, 14, 1, true), muni);
-    hood.rotation.x = Math.PI / 2; hood.position.set(0, ly + 0.006, -0.100); g.add(hood);
+    gpMesh(g, new THREE.CylinderGeometry(0.023, 0.023, 0.026, 14, 1, true), muni, 0, ly + 0.006, -0.100, Math.PI / 2);
     gpBox(g, muni, 0.046, 0.008, 0.026, 0, ly + 0.020, -0.100, 0.30);   // visor
   });
   gpBox(g, inner, 0.050, 0.008, 0.050, 0, 0.104, -0.060);
@@ -16433,13 +16403,11 @@ function buildLancer() {
   gpCyl(g, inner, 0.0032, 0.0032, 0.030, 6, -0.022, -0.030, -0.052);               // starter cord
   gpBox(g, steel, 0.014, 0.030, 0.170, 0, -0.038, -0.176);          // the bar
   gpBox(g, inner, 0.008, 0.016, 0.150, 0, -0.038, -0.176);          // bar groove
-  const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.014, 12), steel);
-  nose.rotation.z = Math.PI / 2; nose.position.set(0, -0.038, -0.258); g.add(nose);
+  gpMesh(g, new THREE.CylinderGeometry(0.015, 0.015, 0.014, 12), steel, 0, -0.038, -0.258, 0, 0, Math.PI / 2);
   for (let i = 0; i < 9; i++) {                                     // cutting teeth
     const z = -0.106 - i * 0.018;
     [-1, 1].forEach(sd => {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.009, 0.010), edge);
-      t.position.set(0, -0.038 + sd * 0.019, z); t.rotation.x = sd * 0.5; g.add(t);
+      gpMesh(g, new THREE.BoxGeometry(0.016, 0.009, 0.010), edge, 0, -0.038 + sd * 0.019, z, sd * 0.5);
     });
   }
   [-1, 1].forEach(sd => gpBox(g, bright, 0.010, 0.006, 0.160, 0, -0.038 + sd * 0.018, -0.176));
@@ -16466,20 +16434,17 @@ function buildPinballLauncher() {
   // Plunger: shaft, spring, stop, ball knob.
   gpCyl(g, chrome, 0.0075, 0.0075, 0.190, 12, 0, 0.010, 0.120);
   for (let i = 0; i < 11; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.0130, 0.0028, 5, 12), chrome);
-    r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.010, 0.076 + i * 0.011); g.add(r);
+    gpRing(g, chrome, 0.0130, 0.0028, [5, 12], 0, 0.010, 0.076 + i * 0.011, 0, Math.PI / 2);
   }
   gpCyl(g, steel, 0.019, 0.019, 0.012, 14, 0, 0.010, 0.068);        // spring stop
   gpCyl(g, steel, 0.016, 0.016, 0.010, 14, 0, 0.010, 0.200);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.019, 12, 10), red);
-  knob.position.set(0, 0.010, 0.220); g.add(knob);
+  gpBall(g, red, 0.019, 0, 0.010, 0.220, 12, 10);
   gpCyl(g, inner, 0.0195, 0.0195, 0.005, 12, 0, 0.010, 0.212);
   // Shooter lane, curving up and away, with a rail.
   gpBox(g, cab, 0.036, 0.010, 0.190, 0, -0.008, -0.052, -0.16);
   [-1, 1].forEach(sd => gpCyl(g, chrome, 0.0042, 0.0042, 0.190, 6, sd * 0.017, 0.002, -0.052, -0.16, 0));
   gpBox(g, inner, 0.030, 0.005, 0.170, 0, -0.004, -0.052, -0.16);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 12, 10), chrome);
-  ball.position.set(0, 0.008, -0.020); g.add(ball);
+  gpBall(g, chrome, 0.0135, 0, 0.008, -0.020, 12, 10);
   // Scoring bumper with a lit skirt.
   gpCyl(g, red, 0.026, 0.026, 0.014, 16, 0, 0.026, -0.150);
   gpCyl(g, lamp, 0.022, 0.022, 0.008, 16, 0, 0.026, -0.160);
@@ -16516,15 +16481,12 @@ function buildFrostBlaster() {
   gpBox(g, steel, 0.040, 0.024, 0.016, 0, 0.020, -0.152);           // muzzle ring
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
-    const ic = new THREE.Mesh(new THREE.ConeGeometry(0.005 + (i % 2) * 0.002, 0.016 + (i % 3) * 0.006, 5), rime);
-    ic.position.set(Math.cos(a) * 0.021, 0.020 + Math.sin(a) * 0.015, -0.156);
-    ic.rotation.set(Math.PI / 2 + (i % 3 - 1) * 0.4, 0, a); g.add(ic);
+    gpMesh(g, new THREE.ConeGeometry(0.005 + (i % 2) * 0.002, 0.016 + (i % 3) * 0.006, 5), rime, Math.cos(a) * 0.021, 0.020 + Math.sin(a) * 0.015, -0.156, Math.PI / 2 + (i % 3 - 1) * 0.4, 0, a);
   }
   // Bleed valve venting vapour off the top.
   gpCyl(g, bright, 0.0080, 0.0080, 0.018, 10, 0, 0.048, -0.046, 0, 0);
   for (let i = 0; i < 3; i++) {
-    const v = new THREE.Mesh(new THREE.SphereGeometry(0.006 + i * 0.003, 7, 6), rime);
-    v.position.set(0.004 * i, 0.062 + i * 0.010, -0.046 + i * 0.006); g.add(v);
+    gpBall(g, rime, 0.006 + i * 0.003, 0.004 * i, 0.062 + i * 0.010, -0.046 + i * 0.006, 7, 6);
   }
   // Cryo cartridge in the grip well, frost creeping up it.
   gpPlate(g, grip, [[0.014,-0.014],[0.046,-0.026],[0.052,-0.104],[0.022,-0.118],[-0.004,-0.054],[-0.006,-0.018]], 0.036, 0);
@@ -16551,10 +16513,8 @@ function buildPulseNeedle() {
   // Open frame with three accelerator rings.
   [-1, 1].forEach(sd => gpBox(g, shell, 0.006, 0.020, 0.110, sd * 0.012, 0.022, -0.116));
   for (let i = 0; i < 3; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0038, 5, 14), bright);
-    r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.022, -0.086 - i * 0.032); g.add(r);
-    const c = new THREE.Mesh(new THREE.TorusGeometry(0.0090, 0.0022, 4, 12), glow);
-    c.rotation.set(0, Math.PI / 2, 0); c.position.set(0, 0.022, -0.086 - i * 0.032); g.add(c);
+    gpRing(g, bright, 0.014, 0.0038, [5, 14], 0, 0.022, -0.086 - i * 0.032, 0, Math.PI / 2);
+    gpRing(g, glow, 0.0090, 0.0022, [4, 12], 0, 0.022, -0.086 - i * 0.032, 0, Math.PI / 2);
   }
   gpCyl(g, bright, 0.0032, 0.0032, 0.100, 6, 0, 0.022, -0.116);     // the needle in flight path
   gpCyl(g, steel, 0.017, 0.017, 0.014, 14, 0, 0.022, -0.174);
@@ -16590,15 +16550,11 @@ function buildEventHorizon() {
   gpBox(g, inner, 0.047, 0.008, 0.160, 0, 0.040, 0.080);
   gpBox(g, shell, 0.038, 0.040, 0.080, 0, 0.010, -0.010);           // neck
   // Core, lensing shell, and two counter-rotating rings.
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 12), voidM);
-  core.position.set(0, 0.010, -0.116); g.add(core);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), lens);
-  halo.position.set(0, 0.010, -0.116); g.add(halo);
+  gpBall(g, voidM, 0.022, 0, 0.010, -0.116, 14, 12);
+  gpBall(g, lens, 0.036, 0, 0.010, -0.116, 14, 12);
   [[0.35, 0.052], [-0.35, 0.062]].forEach(([tilt, rad]) => {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.0055, 6, 24), bright);
-    r.rotation.set(tilt, 0.4, tilt * 0.5); r.position.set(0, 0.010, -0.116); g.add(r);
-    const t = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.0022, 4, 24), glow);
-    t.rotation.set(tilt, 0.4, tilt * 0.5); t.position.set(0, 0.010, -0.116); g.add(t);
+    gpRing(g, bright, rad, 0.0055, [6, 24], 0, 0.010, -0.116, tilt, 0.4, tilt * 0.5);
+    gpRing(g, glow, rad, 0.0022, [4, 24], 0, 0.010, -0.116, tilt, 0.4, tilt * 0.5);
   });
   // Four field claws reaching round it.
   for (let i = 0; i < 4; i++) {
@@ -16633,13 +16589,10 @@ function buildStormCore() {
   gpBox(g, shell, 0.044, 0.054, 0.170, 0, 0.010, 0.080);
   gpBox(g, inner, 0.045, 0.008, 0.150, 0, 0.038, 0.080);
   // Open cage with the plasma core inside.
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 12), core);
-  ball.position.set(0, 0.010, -0.076); g.add(ball);
-  const shellS = new THREE.Mesh(new THREE.SphereGeometry(0.040, 14, 12), glass);
-  shellS.position.set(0, 0.010, -0.076); g.add(shellS);
+  gpBall(g, core, 0.026, 0, 0.010, -0.076, 14, 12);
+  gpBall(g, glass, 0.040, 0, 0.010, -0.076, 14, 12);
   for (let i = 0; i < 6; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0038, 5, 20, Math.PI), bright);
-    r.rotation.set(Math.PI / 2, 0, (i / 6) * Math.PI); r.position.set(0, 0.010, -0.076); g.add(r);
+    gpRing(g, bright, 0.042, 0.0038, [5, 20, Math.PI], 0, 0.010, -0.076, Math.PI / 2, 0, (i / 6) * Math.PI);
   }
   [-0.036, -0.116].forEach(z => gpCyl(g, steel, 0.026, 0.026, 0.014, 16, 0, 0.010, z));
   for (let i = 0; i < 4; i++) gpBox(g, core, 0.003, 0.003, 0.024, Math.cos(i * 1.6) * 0.014, 0.010 + Math.sin(i * 1.6) * 0.014, -0.076, 0, 0, i * 0.8);
@@ -16686,9 +16639,7 @@ function buildAbsZero() {
     for (let f = 0; f < 4; f++) gpCyl(g, bright, r + 0.008, r + 0.008, 0.005, 16, 0, 0.010, z - 0.016 + f * 0.011);
     for (let k = 0; k < 4 + i * 3; k++) {                            // frost, worse further forward
       const a = (k / (4 + i * 3)) * Math.PI * 2;
-      const ic = new THREE.Mesh(new THREE.ConeGeometry(0.004 + (k % 2) * 0.002, 0.012 + i * 0.006, 5), rime);
-      ic.position.set(Math.cos(a) * (r + 0.009), 0.010 + Math.sin(a) * (r + 0.009), z + (k % 2) * 0.010);
-      ic.rotation.set(Math.PI / 2, 0, a); g.add(ic);
+      gpMesh(g, new THREE.ConeGeometry(0.004 + (k % 2) * 0.002, 0.012 + i * 0.006, 5), rime, Math.cos(a) * (r + 0.009), 0.010 + Math.sin(a) * (r + 0.009), z + (k % 2) * 0.010, Math.PI / 2, 0, a);
     }
   });
   gpCyl(g, cold, 0.0100, 0.0100, 0.010, 12, 0, 0.010, -0.240);
@@ -16714,8 +16665,7 @@ function buildSolarLance() {
   gpBox(g, shell, 0.042, 0.052, 0.170, 0, 0.010, 0.080);
   gpBox(g, inner, 0.043, 0.008, 0.150, 0, 0.036, 0.080);
   // Collector dish, folded back over the receiver.
-  const dish = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.6), gold);
-  dish.rotation.x = Math.PI / 2 + 0.35; dish.position.set(0, 0.062, 0.100); g.add(dish);
+  gpMesh(g, new THREE.SphereGeometry(0.062, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.6), gold, 0, 0.062, 0.100, Math.PI / 2 + 0.35);
   for (let i = 0; i < 8; i++) gpBox(g, inner, 0.004, 0.058, 0.004, 0, 0.062, 0.100, 0.35, 0, i * 0.4);
   gpCyl(g, steel, 0.010, 0.010, 0.070, 10, 0, 0.048, 0.058, 0.5, 0);   // dish arm
   gpCyl(g, bright, 0.0075, 0.0075, 0.020, 10, 0, 0.062, 0.062);        // focal pickup
@@ -16807,8 +16757,7 @@ function buildMagnetar() {
     gpBox(g, col, 0.036, 0.024, 0.036, 0, y, -0.166);               // pole face
     gpBox(g, inner, 0.038, 0.006, 0.038, 0, y - sd * 0.013, -0.166);
     for (let i = 0; i < 9; i++) {                                   // field windings
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0038, 5, 14), copper);
-      r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, y, -0.032 - i * 0.012); g.add(r);
+      gpRing(g, copper, 0.023, 0.0038, [5, 14], 0, y, -0.032 - i * 0.012, 0, Math.PI / 2);
     }
     gpBox(g, shell, 0.034, 0.030, 0.040, 0, y, 0.014);              // yoke corner
   });
@@ -16825,9 +16774,7 @@ function buildMagnetar() {
   // The keeper bar, pulled off its rest and hanging on a chain.
   gpBox(g, steel, 0.030, 0.010, 0.014, 0.030, -0.030, -0.100, 0.3, 0, 0.4);
   for (let i = 0; i < 5; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.0042, 0.0014, 4, 8), bright);
-    r.rotation.set(0, i % 2 ? Math.PI / 2 : 0, 0.5);
-    r.position.set(0.026 - i * 0.002, -0.014 + i * 0.008, -0.078 - i * 0.004); g.add(r);
+    gpRing(g, bright, 0.0042, 0.0014, [4, 8], 0.026 - i * 0.002, -0.014 + i * 0.008, -0.078 - i * 0.004, 0, i % 2 ? Math.PI / 2 : 0, 0.5);
   }
   gpCyl(g, bright, 0.0050, 0.0050, 0.008, 8, 0.022, 0.014, -0.062, 0, Math.PI/2);
   // Grip, trigger, stock.
@@ -16854,8 +16801,7 @@ function buildNebulaMortar() {
   gpCyl(g, shell, 0.030, 0.050, 0.080, 18, 0, 0.010, -0.132);
   gpCyl(g, inner, 0.044, 0.044, 0.010, 18, 0, 0.010, -0.166);
   for (let i = 0; i < 3; i++) {
-    const c = new THREE.Mesh(new THREE.TorusGeometry(0.018 + i * 0.008, 0.0090, 5, 14), neb);
-    c.rotation.set(Math.PI / 2, 0, i * 0.9); c.position.set(0, 0.010, -0.100 - i * 0.020); g.add(c);
+    gpRing(g, neb, 0.018 + i * 0.008, 0.0090, [5, 14], 0, 0.010, -0.100 - i * 0.020, Math.PI / 2, 0, i * 0.9);
   }
   gpCyl(g, glow, 0.0075, 0.0075, 0.070, 10, 0, 0.010, -0.110);
   for (let i = 0; i < 4; i++) gpCyl(g, bright, 0.0325, 0.0325, 0.008, 16, 0, 0.010, -0.076 + i * 0.028);
@@ -16874,8 +16820,7 @@ function buildNebulaMortar() {
   gpCyl(g, bright, 0.0075, 0.0075, 0.076, 10, 0, 0.010, 0.028);     // axis pin
   gpCyl(g, steel, 0.038, 0.038, 0.010, 16, 0, 0.010, 0.066);
   // Curved elevation arm and gas manifold underneath.
-  const arm = new THREE.Mesh(new THREE.TorusGeometry(0.070, 0.0055, 6, 16, Math.PI * 0.55), steel);
-  arm.rotation.set(0, Math.PI / 2, 1.9); arm.position.set(0, 0.010, -0.010); g.add(arm);
+  gpRing(g, steel, 0.070, 0.0055, [6, 16, Math.PI * 0.55], 0, 0.010, -0.010, 0, Math.PI / 2, 1.9);
   for (let i = 0; i < 5; i++) gpBox(g, inner, 0.010, 0.006, 0.006, 0, -0.048 - i * 0.004, -0.056 + i * 0.024, 0, 0, 0.3);
   gpBox(g, shell, 0.032, 0.020, 0.100, 0, -0.048, 0.026);
   for (let i = 0; i < 3; i++) gpCyl(g, bright, 0.0075, 0.0075, 0.022, 10, 0, -0.062, -0.004 + i * 0.030);
@@ -16884,9 +16829,7 @@ function buildNebulaMortar() {
   gpTrigger(g, shell, bright, -0.036, 0.072, { r: 0.021, w: 0.006 });
   gpBox(g, shell, 0.040, 0.048, 0.080, 0, 0.008, 0.198);
   gpBox(g, inner, 0.042, 0.050, 0.012, 0, 0.008, 0.242, 0.08);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 7),
-    gpGlow(0xd0a8ff));
-  flash.visible = false; flash.position.set(0, 0.010, -0.184); g.add(flash);
+  const flash = gpBall(g, gpGlow(0xd0a8ff), 0.038, 0, 0.010, -0.184, 8, 7); flash.visible = false;
   g._flash = flash; g._kickZ = 0.030; g._greebled = true; g._handDetailed = true;
   g._parts.main._chambers = 3;   // indexes one chamber a shot
   g.position.set(0.12, -0.1, -0.25); return g;
@@ -17009,8 +16952,7 @@ function buildAK20Default() {
   const along = (mat, px0, px1, w, py0, py1, cut, hole) => {
     const shape = eight(new THREE.Shape(), w, Y(py1), Y(py0), cut);
     if (hole) shape.holes.push(eight(new THREE.Path(), hole[0], Y(hole[2]), Y(hole[1]), hole[3]));
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: (px1 - px0) * K, bevelEnabled: false }), mat);
-    m.position.z = Z(px0); m.castShadow = true; g.add(m); return m;
+    const m = gpMesh(g, new THREE.ExtrudeGeometry(shape, { depth: (px1 - px0) * K, bevelEnabled: false }), mat, 0, 0, Z(px0)); m.castShadow = true; return m;
   };
   // ── muzzle brake and barrel
   along(slate, 28, 214, 0.021, 262, 348, 0.006, [0.0095, 282, 330, 0.002]);
@@ -17076,14 +17018,10 @@ function buildAK20Default() {
   }
   plate(slate, 0.042, [[1276, 15], [1398, 13], [1404, 33], [1270, 35]]);                                // the roof
   const sightY = Y(62);
-  const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.033), new THREE.MeshBasicMaterial({ color: 0xff9a1f, side: THREE.FrontSide }));
-  lens.rotation.y = Math.PI; lens.position.set(0, Y(64), Z(1276)); g.add(lens);                         // orange from the front, clear from behind
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.004), gpGlow(0xff6a14));
-  glow.rotation.x = -Math.PI / 2; glow.position.set(0, Y(99), Z(1266)); g.add(glow);                    // and its spill on the deck
-  const tint = new THREE.Mesh(new THREE.PlaneGeometry(0.033, 0.033), gpGlow(0xffc070, 0.07, { depthWrite: false, side: THREE.DoubleSide }));
-  tint.position.set(0, Y(64), Z(1282)); g.add(tint);
-  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.00125, 10), new THREE.MeshBasicMaterial({ color: 0xff2a22, transparent: true, depthWrite: false }));
-  dot.position.set(0, sightY, Z(1286)); dot.renderOrder = 6; g.add(dot);
+  gpMesh(g, new THREE.PlaneGeometry(0.033, 0.033), new THREE.MeshBasicMaterial({ color: 0xff9a1f, side: THREE.FrontSide }), 0, Y(64), Z(1276), 0, Math.PI);                         // orange from the front, clear from behind
+  gpMesh(g, new THREE.PlaneGeometry(0.033, 0.004), gpGlow(0xff6a14), 0, Y(99), Z(1266), -Math.PI / 2);                    // and its spill on the deck
+  gpMesh(g, new THREE.PlaneGeometry(0.033, 0.033), gpGlow(0xffc070, 0.07, { depthWrite: false, side: THREE.DoubleSide }), 0, Y(64), Z(1282));
+  gpMesh(g, new THREE.CircleGeometry(0.00125, 10), new THREE.MeshBasicMaterial({ color: 0xff2a22, transparent: true, depthWrite: false }), 0, sightY, Z(1286)).renderOrder = 6;
   g._sightLine = { space: g, rear: new THREE.Vector3(0, sightY, 0.100), front: new THREE.Vector3(0, sightY, -0.450) };
   // ── the magazine, ribbed, with a shoe: its own part, so the reload drops it
   gpPart(g, 'magazine', () => {
@@ -17137,20 +17075,14 @@ function buildAK20(stockDetail = false) {
     geo.rotateY(-Math.PI / 2);
     geo.translate(x + width / 2, 0, 0);
     smoothManufacturedBevels(geo);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    g.add(mesh);
+    const mesh = gpMesh(g, geo, mat); mesh.castShadow = true; mesh.receiveShadow = true;
     return mesh;
   }
   const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
-    m.castShadow = true; g.add(m); return m;
+    const m = gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz); return m;
   };
   const cyl = (mat, r1, r2, h, seg, x, y, z, rx = Math.PI / 2, rz = 0) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
-    m.position.set(x, y, z); m.rotation.set(rx, 0, rz);
-    m.castShadow = true; g.add(m); return m;
+    const m = gpCyl(g, mat, r1, r2, h, seg, x, y, z, rx, rz); return m;
   };
 
   const sideStripe = (x, y, z, d) => box(stripe, 0.0032, 0.006, d, x, y, z);
@@ -17176,9 +17108,7 @@ function buildAK20(stockDetail = false) {
   // Rear aperture and hooded front sight. The ring gives the starter rifle a
   // clear aiming shape instead of a tiny notch lost on the dark receiver.
   box(steel, 0.032, 0.016, 0.026, 0, 0.070, -0.082);
-  const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0026, 7, 16), bright);
-  rearRing.userData.stockSight = true;
-  rearRing.position.set(0, 0.083, -0.082); rearRing.castShadow = true; g.add(rearRing);
+  const rearRing = gpRing(g, bright, 0.013, 0.0026, [7, 16], 0, 0.083, -0.082); rearRing.castShadow = true; rearRing.userData.stockSight = true;
   g._sightLine = { space: g, rear: new THREE.Vector3(0, .083, -.082), front: new THREE.Vector3(0, .083, -.505) };
 
   gpPart(g, 'main', () => { box(bright, 0.014, 0.011, 0.030, 0.030, 0.046, -0.030); });
@@ -17235,9 +17165,7 @@ function buildAK20(stockDetail = false) {
   cyl(steel, 0.016, 0.016, 0.038, 16, 0, 0.018, -0.344);             // barrel trunnion collar
   cyl(blued, 0.0064, 0.0064, 0.330, 20, 0, 0.018, -0.396);
   box(steel, 0.022, 0.040, 0.024, 0, 0.040, -0.505);                 // front sight block
-  const frontHood = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0024, 7, 14), steel);
-  frontHood.userData.stockSight = true;
-  frontHood.position.set(0, 0.083, -0.505); frontHood.castShadow = true; g.add(frontHood);
+  const frontHood = gpRing(g, steel, 0.013, 0.0024, [7, 14], 0, 0.083, -0.505); frontHood.castShadow = true; frontHood.userData.stockSight = true;
   box(steel, .018, .022, .018, 0, .065, -.505);                    // connected hood pedestal
   box(bright, 0.0035, 0.024, 0.0035, 0, 0.071, -0.505).userData.stockSight = true; // post on rear aperture axis
   const brake = gpOpenMuzzle(g,.0118,.0056,.046,0,.018,-.556,blued,inner,true);
@@ -17280,8 +17208,7 @@ function buildFishingRod() {
   for (let i = 0; i < 6; i++) {
     const t = i / 5, r = 0.014 - t * 0.0085;
     gpCyl(g, rod, r, r * 0.86, 0.095, 10, 0, 0.004, -0.058 - i * 0.092);
-    const gr = new THREE.Mesh(new THREE.TorusGeometry(r + 0.008, 0.0016, 5, 10), bright);
-    gr.rotation.set(0, Math.PI / 2, 0); gr.position.set(0, 0.004 - r - 0.008, -0.100 - i * 0.092); g.add(gr);
+    gpRing(g, bright, r + 0.008, 0.0016, [5, 10], 0, 0.004 - r - 0.008, -0.100 - i * 0.092, 0, Math.PI / 2);
   }
   gpCyl(g, bright, 0.004, 0.004, 0.010, 8, 0, 0.004, -0.606);          // tip ring
   // Line running out to a float, slack and hanging.
@@ -17310,16 +17237,16 @@ function buildNukeLauncher() {
   // the trefoil, three yellow sectors round a disc, one on each side of the tube
   for (const sd of [-1, 1]) {
     const f = new THREE.Group(); f.position.set(sd * 0.0345, 0.030, 0.045); f.rotation.y = sd * Math.PI / 2; g.add(f);
-    const plate = new THREE.Mesh(new THREE.CircleGeometry(0.026, 20), gpGlow(0x14170c)); f.add(plate);
-    for (let i = 0; i < 3; i++) { const a = new THREE.Mesh(new THREE.CircleGeometry(0.0235, 10, i * 2.0944 + 0.52, 1.0472), gpGlow(0xf2c418)); a.position.z = 0.0006; f.add(a); }
-    const hub = new THREE.Mesh(new THREE.CircleGeometry(0.0046, 10), gpGlow(0xf2c418)); hub.position.z = 0.0012; f.add(hub);
+    gpMesh(f, new THREE.CircleGeometry(0.026, 20), gpGlow(0x14170c));
+    for (let i = 0; i < 3; i++) gpMesh(f, new THREE.CircleGeometry(0.0235, 10, i * 2.0944 + 0.52, 1.0472), gpGlow(0xf2c418), 0, 0, 0.0006);
+    gpMesh(f, new THREE.CircleGeometry(0.0046, 10), gpGlow(0xf2c418), 0, 0, 0.0012);
   }
   // the warhead: a stalk, and a cap that glows, with a skirt of ash round it
   gpCyl(g, stalk, 0.010, 0.017, 0.070, 12, 0, 0.030, -0.205, -Math.PI / 2);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 12), glow); cap.scale.set(1, 1, 0.62); cap.position.set(0, 0.030, -0.262); g.add(cap);
-  const capHot = new THREE.Mesh(new THREE.SphereGeometry(0.030, 12, 8), hot); capHot.scale.set(1, 1, 0.6); capHot.position.set(0, 0.030, -0.272); g.add(capHot);
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), ash); crown.position.set(0, 0.030, -0.292); g.add(crown);
-  const skirt = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.010, 8, 20), ash); skirt.position.set(0, 0.030, -0.236); g.add(skirt);
+  gpBall(g, glow, 0.046, 0, 0.030, -0.262, 16, 12).scale.set(1, 1, 0.62);
+  gpBall(g, hot, 0.030, 0, 0.030, -0.272, 12, 8).scale.set(1, 1, 0.6);
+  gpBall(g, ash, 0.026, 0, 0.030, -0.292, 10, 8);
+  gpRing(g, ash, 0.044, 0.010, [8, 20], 0, 0.030, -0.236);
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, p = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 5), ash); p.position.set(Math.cos(a) * 0.050, 0.030 + Math.sin(a) * 0.050, -0.250); g.add(p); }
   gpBox(g, tube, 0.024, 0.030, 0.080, 0, 0.074, 0.020);                    // sight block
   gpBox(g, yellow, 0.004, 0.018, 0.004, 0, 0.098, -0.010);
@@ -17338,7 +17265,7 @@ function buildHackerGrenadeLauncher() {
   _hackTrace(g, kit, -0.0252, [[0.034, -0.010], [0.056, -0.010], [0.066, -0.000], [0.088, -0.000]]);        // under the screen
   _hackTrace(g, kit, -0.0252, [[0.110, 0.030], [0.130, 0.030], [0.138, 0.022], [0.150, 0.022]]);
   _hackTrace(g, kit, -0.0626, [[-0.060, 0.010], [-0.040, 0.034], [-0.010, 0.040], [0.010, 0.020]]);        // and across the drum
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0606, 0.0011, 5, 28), kit.green); ring.position.set(0, 0.010, -0.020); ring.userData.noSmooth = true; g.add(ring);
+  gpRing(g, kit.green, 0.0606, 0.0011, [5, 28], 0, 0.010, -0.020).userData.noSmooth = true;
   gpBox(g, kit.green, 0.0040, 0.0040, 0.0040, 0, 0.0905, -0.078);                                            // tritium on the front sight
   if (g._flash) _hackFlash(g._flash);
   _hackScreenTick(g, draw);
@@ -17457,7 +17384,7 @@ function _milPlaque(g, line1, line2, w, h, x, y, z) {                 // the mak
   k.font = Math.round(c.height * 0.22) + 'px monospace'; k.fillStyle = '#7f9092'; k.fillText(line2, 16, c.height * 0.84, c.width - 32);
   const mat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), metalness: .6, roughness: .45 });
   mat.userData.metalDone = true; mat.userData.weaponMaterial = 'steel';
-  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(s * x, y, z); p.rotation.y = s * Math.PI / 2; g.add(p); }
+  for (const s of [-1, 1]) gpMesh(g, new THREE.PlaneGeometry(w, h), mat, s * x, y, z, 0, s * Math.PI / 2);
 }
 function _milRecoil(g, part, travel) {                                // `part` travels back by `travel` on every shot, and while the rifle is being inspected
   const rest = part.position.z; let kick = 0;
@@ -17474,8 +17401,7 @@ function _milFinish(g, muzzleY, muzzleZ, kick) {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 function _milTrigger(g, M, y, z) {                                   // trigger guard and trigger
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0038, 6, 12, Math.PI * 1.1), M.steel);
-  guard.rotation.set(0, Math.PI / 2, -0.45); guard.position.set(0, y, z); g.add(guard);
+  gpRing(g, M.steel, 0.021, 0.0038, [6, 12, Math.PI * 1.1], 0, y, z, 0, Math.PI / 2, -0.45);
   gpBox(g, M.bright, 0.005, 0.017, 0.006, 0, y + 0.010, z, 0.22);
 }
 
@@ -17496,11 +17422,11 @@ function buildAUGA1() {
     const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
     draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2 + x, 0, 0);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
   };
   const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(x, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
-  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(0, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
+  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat, x, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
+  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat, 0, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
   const oval = (cx, cy, rx, ry, n = 10) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; };
   // ── the shell: forward housing, the stock, the grip and the great oval guard, all one moulding, with the sling slot cut through it
   shaped(poly, 0.0400, [[515, 246], [640, 250], [830, 240], [832, 198], [842, 174], [866, 162], [900, 159], [1655, 166], [1692, 174], [1716, 190], [1730, 218], [1735, 262], [1712, 400], [1696, 500], [1678, 540], [1650, 560], [1620, 564], [1530, 558], [1508, 528], [1452, 472], [1360, 420], [1322, 378], [1170, 372], [1020, 372], [1018, 470], [1004, 535], [960, 562], [850, 560], [812, 538], [790, 500], [700, 420], [650, 345], [640, 316], [520, 300]],
@@ -17520,11 +17446,11 @@ function buildAUGA1() {
   tube(blued, 0.0098, 325, 462, 224); tube(steel, 0.0108, 322, 332, 224); tube(steel, 0.0104, 378, 390, 224); tube(steel, 0.0104, 430, 442, 224); tube(steelDark, 0.0062, 232, 266, 224, 0, 10); tube(blued, 0.0046, 66, 330, 224, 0, 10); tube(steelDark, 0.0064, 176, 196, 224, 0, 10);
   tube(steel, 0.0094, 8, 70, 224, 0, 10);
   for (const s of [-1, 1]) for (const px of [24, 44]) box(hole, 0.0016, 0.0070, 0.0090, s * 0.0090, Y(224), Z(px));
-  box(hole, 0.0090, 0.0016, 0.0090, 0, Y(224) + 0.0090, Z(34)); { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 10), hole); m.position.set(0, Y(224), Z(7.5)); m.rotation.y = Math.PI; g.add(m); }
+  box(hole, 0.0090, 0.0016, 0.0090, 0, Y(224) + 0.0090, Z(34)); gpMesh(g, new THREE.CircleGeometry(0.0062, 10), hole, 0, Y(224), Z(7.5), 0, Math.PI);
   bar(steel, 0.0070, 196, 238, 196, 216, 0);                                                                                                  // the front sight base
   // ── the trigger
   shaped(steelDark, 0.0070, [[782, 318], [808, 318], [812, 372], [796, 394], [780, 380]]);
-  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, Y(425), Z(830)); g.add(ring); }   // hidden: the guard's middle
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, Y(425), Z(830), 0, Math.PI / 2);   // hidden: the guard's middle
   // ── the vertical foregrip, on its bracket
   bar(steel, 0.0220, 400, 470, 250, 304); box(steelDark, 0.0270, 0.0050, 0.0200, 0, Y(250), Z(436));
   shaped(rubber, 0.0250, [[404, 304], [466, 300], [472, 382], [452, 472], [447, 538], [406, 552], [382, 530], [396, 430]]);
@@ -17537,11 +17463,11 @@ function buildAUGA1() {
   bar(steelDark, 0.0180, 748, 800, 76, 100); tube(steelDark, 0.0165, 738, 790, 50, 0, 12, true);
   tube(blued, 0.0132, 618, 1108, 50, 0, 14, true); cone(blued, 0.0132, 0.0150, 604, 660, 50, 14, true); cone(blued, 0.0150, 0.0132, 1070, 1114, 50, 14, true);
   tube(steel, 0.0158, 598, 612, 50, 0, 14, true); tube(steel, 0.0150, 1112, 1124, 50, 0, 14, true);
-  for (const [r0, r1, px0, px1] of [[0.0121, 0.0121, 618, 1108], [0.0136, 0.0121, 604, 660], [0.0121, 0.0136, 1070, 1114]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore); m.rotation.x = Math.PI / 2; m.position.set(0, SY, Z((px0 + px1) / 2)); g.add(m); }   // black inside: you look down it
-  { const glass = new THREE.Mesh(new THREE.CircleGeometry(0.0128, 14), gpGlow(0x2d4560, 0.16, { depthWrite: false, side: THREE.DoubleSide })); glass.position.set(0, SY, Z(612)); g.add(glass); }   // a little tint on the front glass
+  for (const [r0, r1, px0, px1] of [[0.0121, 0.0121, 618, 1108], [0.0136, 0.0121, 604, 660], [0.0121, 0.0136, 1070, 1114]]) gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore, 0, SY, Z((px0 + px1) / 2), Math.PI / 2);   // black inside: you look down it
+  gpMesh(g, new THREE.CircleGeometry(0.0128, 14), gpGlow(0x2d4560, 0.16, { depthWrite: false, side: THREE.DoubleSide }), 0, SY, Z(612));   // a little tint on the front glass
   oct(steelDark, 0.0058, 0.0058, 0.0190, 0, SY + 0.0185, Z(768), 0, 0); bar(steel, 0.0100, 748, 790, 6, 24);                                  // the elevation turret
   oct(steelDark, 0.0060, 0.0060, 0.0120, -0.0160, SY - 0.001, Z(768), 0, Math.PI / 2);                                                         // the windage turret
-  { const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0016, 0), gpGlow(0xd8302a)); dot.position.set(0, SY, Z(860)); g.add(dot); }
+  gpMesh(g, new THREE.OctahedronGeometry(0.0016, 0), gpGlow(0xd8302a), 0, SY, Z(860));
   g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, Z(1124)), front: new THREE.Vector3(0, SY, Z(598)) };
   // ── the charging handle, on the left of the beam: it runs back with every shot
   const cocking = gpPart(g, 'main', () => { box(steel, 0.0080, 0.0070, 0.0300, -0.0190, Y(206), Z(690)); oct(steel, 0.0060, 0.0060, 0.0100, -0.0262, Y(206), Z(690), 0, Math.PI / 2); });
@@ -17553,7 +17479,7 @@ function buildAUGA1() {
     const q = (u, v) => { const xa = 1172 + (1098 - 1172) * v, xb = 1320 + (1230 - 1320) * v; return [xa + (xb - xa) * u, 394 + 250 * v]; };
     for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) {
       const [px, py] = q((c + 0.5) / 5, (r + 0.5) / 8.4);
-      for (const s of [-1, 1]) { const sq = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.0086, 0.0104), tanDark); sq.position.set(s * 0.0163, Y(py), Z(px)); sq.rotation.x = 0.08; sq.userData.noSmooth = true; g.add(sq); }
+      for (const s of [-1, 1]) gpMesh(g, new THREE.BoxGeometry(0.0012, 0.0086, 0.0104), tanDark, s * 0.0163, Y(py), Z(px), 0.08).userData.noSmooth = true;
     }
     bar(rubber, 0.0330, 1098, 1272, 640, 660);
   }, { x: 0, y: Y(380), z: Z(1240) });
@@ -17581,11 +17507,11 @@ function buildG11() {
     const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
     draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2 + x, 0, 0);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
   };
   const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(x, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
-  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat); m.rotation.x = Math.PI / 2; m.position.set(0, Y(py), Z((px0 + px1) / 2)); m.castShadow = true; g.add(m); return m; };
+  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat, x, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
+  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat, 0, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
   // ── the housing: one long box, the nose sloping in to a thin barrel, the stock end stepped up underneath
   shaped(poly, 0.0460, [[150, 226], [214, 196], [1040, 190], [1500, 190], [1850, 200], [1890, 230], [1900, 330], [1886, 376], [1760, 386], [1610, 394], [1520, 432], [1360, 442], [1000, 446], [700, 446], [340, 446], [176, 424], [142, 330]]);
   shaped(polyLight, 0.0400, [[1040, 190], [1500, 190], [1850, 200], [1862, 222], [1862, 230], [1040, 230]], [], 0);                      // the raised lid over the rear half
@@ -17601,7 +17527,7 @@ function buildG11() {
   shaped(rubber, 0.0480, [[1862, 204], [1894, 232], [1904, 330], [1890, 380], [1866, 380], [1876, 332], [1868, 236]]);                          // the butt pad
   // ── the barrel stub with its front sight, and the bump under the nose
   tube(blued, 0.0082, 8, 160, 340, 0, 10); tube(steel, 0.0096, 8, 26, 340, 0, 10); tube(steelDark, 0.0050, 8, 140, 340, 0, 8);
-  { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0054, 10), hole); m.position.set(0, Y(340), Z(7.5)); m.rotation.y = Math.PI; g.add(m); }
+  gpMesh(g, new THREE.CircleGeometry(0.0054, 10), hole, 0, Y(340), Z(7.5), 0, Math.PI);
   bar(steelDark, 0.0044, 40, 62, 296, 324);
   bar(steelDark, 0.0180, 190, 290, 446, 470);
   // ── the pistol grip and its guard, halfway along
@@ -17609,17 +17535,17 @@ function buildG11() {
   for (let i = 0; i < 7; i++) for (const s of [-1, 1]) bar(poly, 0.0010, 842 + i * 3, 992 + i * 9, 530 + i * 30, 540 + i * 30, s * 0.0152);
   shaped(steelDark, 0.0100, [[860, 446], [640, 446], [640, 545], [690, 590], [790, 600], [836, 590], [850, 560]], [[[690, 470], [800, 470], [808, 530], [782, 566], [712, 566], [690, 540]]]);
   shaped(steel, 0.0050, [[752, 470], [778, 470], [790, 540], [766, 552]]);
-  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, Y(560), Z(930)); g.add(ring); }   // hidden: where the rear hand takes hold
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, Y(560), Z(930), 0, Math.PI / 2);   // hidden: where the rear hand takes hold
   // ── the sight on its tall frame: two posts and a bridge, and a short 1x telescope you look through
   const SY = Y(50);
   shaped(steelDark, 0.0190, [[790, 196], [850, 196], [850, 76], [790, 76]]);
   shaped(steelDark, 0.0190, [[1050, 196], [1112, 196], [1112, 76], [1050, 76]]);
   bar(steelDark, 0.0190, 790, 1112, 70, 100);
   tube(blued, 0.0116, 754, 1196, 50, 0, 14, true); tube(steel, 0.0130, 738, 764, 50, 0, 14, true); cone(blued, 0.0116, 0.0150, 1196, 1250, 50, 14, true); tube(rubber, 0.0156, 1246, 1262, 50, 0, 14, true);
-  for (const [r0, r1, px0, px1] of [[0.0104, 0.0104, 754, 1196], [0.0104, 0.0138, 1196, 1250]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore); m.rotation.x = Math.PI / 2; m.position.set(0, SY, Z((px0 + px1) / 2)); g.add(m); }
-  { const glass = new THREE.Mesh(new THREE.CircleGeometry(0.0118, 14), gpGlow(0x2d4560, 0.16, { depthWrite: false, side: THREE.DoubleSide })); glass.position.set(0, SY, Z(742)); g.add(glass); }
+  for (const [r0, r1, px0, px1] of [[0.0104, 0.0104, 754, 1196], [0.0104, 0.0138, 1196, 1250]]) gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore, 0, SY, Z((px0 + px1) / 2), Math.PI / 2);
+  gpMesh(g, new THREE.CircleGeometry(0.0118, 14), gpGlow(0x2d4560, 0.16, { depthWrite: false, side: THREE.DoubleSide }), 0, SY, Z(742));
   oct(steelDark, 0.0050, 0.0050, 0.0150, 0, SY + 0.0160, Z(960), 0, 0);                                                                       // the elevation knob
-  { const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0016, 0), gpGlow(0xd8302a)); dot.position.set(0, SY, Z(960)); g.add(dot); }
+  gpMesh(g, new THREE.OctahedronGeometry(0.0016, 0), gpGlow(0xd8302a), 0, SY, Z(960));
   g._sightLine = { space: g, rear: new THREE.Vector3(0, SY, Z(1262)), front: new THREE.Vector3(0, SY, Z(738)) };
   // ── the charging handle, high on the left of the rear half: it jerks back with every burst
   const cocking = gpPart(g, 'main', () => { box(steel, 0.0080, 0.0070, 0.0300, -0.0270, Y(250), Z(1320)); oct(steel, 0.0060, 0.0060, 0.0100, -0.0338, Y(250), Z(1320), 0, Math.PI / 2); });
@@ -17757,7 +17683,7 @@ function buildHackerPistol() {
   // the screen: random 1s and 0s on the slide, bright when it fires
   const { mesh: screen, draw } = _hackScreen(0.056, 0.014, 14, 3); screen.position.set(-0.0148, 0.0355, 0.022); screen.rotation.y = -Math.PI / 2; slide.add(screen);
   { const bar = gpCyl(g, dark, 0.0068, 0.0068, 0.016, 14, 0, 0.034, -0.086); const e = new THREE.LineSegments(new THREE.EdgesGeometry(bar.geometry, 30), edge); e.position.copy(bar.position); e.rotation.copy(bar.rotation); e.userData.noSmooth = true; g.add(e); }   // the muzzle end of the barrel, outlined
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0072, 0.0009, 5, 16), green); ring.position.set(0, 0.034, -0.0945); ring.userData.noSmooth = true; g.add(ring);
+  gpRing(g, green, 0.0072, 0.0009, [5, 16], 0, 0.034, -0.0945).userData.noSmooth = true;
   const frame = gpBox(g, black, 0.026, 0.058, 0.130, 0, 0.006, -0.006); outline(g, frame);                          // the frame
   const grip = gpPlate(g, black, [[0.048, -0.020], [0.048, -0.108], [0.026, -0.122], [-0.006, -0.110], [-0.006, -0.018]], 0.028, -0.010);
   { const e = new THREE.LineSegments(new THREE.EdgesGeometry(grip.geometry, 40), edge); e.userData.noSmooth = true; g.add(e); }   // the grip's outline
@@ -17851,14 +17777,14 @@ function buildShatterpoint() {
   const sight = piece(0, 0.047, -0.158, [0, 0.016, -0.014]);
   gpBox(sight, plate, 0.004, 0.008, 0.006, 0, 0.047, -0.158); gpBox(sight, blue, 0.002, 0.002, 0.002, 0, 0.052, -0.158);
   const muzzle = piece(0, 0.034, -0.166, [0, 0.002, -0.030]);
-  { const r = new THREE.Mesh(new THREE.TorusGeometry(0.0108, 0.0016, 6, 20), blue); r.position.set(0, 0.034, -0.166); r.userData.noSmooth = true; muzzle.add(r); }
+  { gpRing(muzzle, blue, 0.0108, 0.0016, [6, 20], 0, 0.034, -0.166).userData.noSmooth = true; }
   const cyl = piece(0, 0.030, -0.010, [0, 0.018, 0.002]);                              // the cylinder: its own floating piece, and it turns
   const spin = new THREE.Group(); spin.position.set(0, 0.030, -0.010); cyl.add(spin);
-  { const body = new THREE.Mesh(new THREE.CylinderGeometry(0.0225, 0.0225, 0.052, 18), metal); body.rotation.x = Math.PI / 2; spin.add(body);
+  { gpMesh(spin, new THREE.CylinderGeometry(0.0225, 0.0225, 0.052, 18), metal, 0, 0, 0, Math.PI / 2);
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2;
-      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.054, 10), gpGlow(0x02040a)); hole.rotation.x = Math.PI / 2; hole.position.set(Math.cos(a) * 0.0135, Math.sin(a) * 0.0135, 0); spin.add(hole);
-      const flute = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.0035, 0.044), blue); flute.position.set(Math.cos(a + 0.52) * 0.0228, Math.sin(a + 0.52) * 0.0228, 0); flute.rotation.z = a + 0.52; spin.add(flute);
+      gpMesh(spin, new THREE.CylinderGeometry(0.0052, 0.0052, 0.054, 10), gpGlow(0x02040a), Math.cos(a) * 0.0135, Math.sin(a) * 0.0135, 0, Math.PI / 2);
+      gpMesh(spin, new THREE.BoxGeometry(0.003, 0.0035, 0.044), blue, Math.cos(a + 0.52) * 0.0228, Math.sin(a + 0.52) * 0.0228, 0, 0, 0, a + 0.52);
     } }
   const strap = piece(0, 0.056, -0.010, [0, 0.020, -0.004]);
   gpBox(strap, plate, 0.020, 0.008, 0.088, 0, 0.056, -0.010);
@@ -17871,7 +17797,7 @@ function buildShatterpoint() {
   const trig = piece(0, -0.004, 0.012, [0, -0.018, 0.004]);
   gpBox(trig, pale, 0.005, 0.016, 0.005, 0, -0.004, 0.012, 0.25);
   const guard = piece(0, -0.006, 0.020, [0, -0.026, 0.006]);
-  { const t = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0028, 6, 14, Math.PI * 1.05), metal); t.rotation.set(0, Math.PI / 2, -0.4); t.position.set(0, -0.004, 0.020); guard.add(t); }
+  gpRing(guard, metal, 0.016, 0.0028, [6, 14, Math.PI * 1.05], 0, -0.004, 0.020, 0, Math.PI / 2, -0.4);
   const gl = piece(-0.011, -0.040, 0.050, [-0.020, -0.012, 0.010]);
   gpBox(gl, plate, 0.006, 0.074, 0.040, -0.011, -0.040, 0.050, 0.22);
   const gr = piece(0.011, -0.040, 0.050, [0.020, -0.012, 0.010]);
@@ -17894,8 +17820,8 @@ function buildShatterpoint() {
   const shells = [];                                                                  // six cartridges, only seen on a reload
   for (let i = 0; i < 6; i++) {
     const s = new THREE.Group(); s.userData.eqFx = true; s.visible = false;
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.016, 8), brass); c.rotation.x = Math.PI / 2; s.add(c);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0046, 0.006, 8), new THREE.MeshPhongMaterial({ color: 0xb87333, shininess: 120 })); tip.rotation.x = Math.PI / 2; tip.position.z = -0.011; s.add(tip);
+    gpMesh(s, new THREE.CylinderGeometry(0.0046, 0.0046, 0.016, 8), brass, 0, 0, 0, Math.PI / 2);
+    gpMesh(s, new THREE.CylinderGeometry(0.0015, 0.0046, 0.006, 8), new THREE.MeshPhongMaterial({ color: 0xb87333, shininess: 120 }), 0, 0, -0.011, Math.PI / 2);
     g.add(s); shells.push(s);
   }
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.176); _hackFlash(flash, 0x6ac4ff); g.add(flash);
@@ -17994,9 +17920,9 @@ function buildOverclockedPistol() {
   gpCyl(barrel, gun, 0.0112, 0.0112, 0.032, 16, 0, 0.032, -0.108);
   for (let i = 0; i < 3; i++) gpCyl(barrel, dark, 0.0124, 0.0124, 0.0034, 16, 0, 0.032, -0.116 - i * 0.0075);
   const rotor = piece(-0.017, 0.040, 0.010, [-0.002, 0, 0]);                              // the tachometer on the left of the slide
-  { const bez = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.0018, 8, 24), silver); bez.rotation.y = Math.PI / 2; bez.position.set(-0.0166, 0.040, 0.010); rotor.add(bez);
-    const face = new THREE.Mesh(new THREE.CylinderGeometry(0.0122, 0.0122, 0.002, 20), dark); face.rotation.z = Math.PI / 2; face.position.set(-0.0156, 0.040, 0.010); rotor.add(face); }
-  const needle = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.0100, 0.0012), cyan); needle.geometry.translate(0, 0.0045, 0); needle.position.set(-0.0176, 0.040, 0.010); rotor.add(needle);
+  { gpRing(rotor, silver, 0.0125, 0.0018, [8, 24], -0.0166, 0.040, 0.010, 0, Math.PI / 2);
+    gpMesh(rotor, new THREE.CylinderGeometry(0.0122, 0.0122, 0.002, 20), dark, -0.0156, 0.040, 0.010, 0, 0, Math.PI / 2); }
+  const needle = gpMesh(rotor, new THREE.BoxGeometry(0.0012, 0.0100, 0.0012), cyan, -0.0176, 0.040, 0.010); needle.geometry.translate(0, 0.0045, 0);
   const frame = piece(0, 0.004, 0.000, [0, 0, 0]);
   gpBox(frame, gun, 0.025, 0.038, 0.116, 0, 0.004, 0.000); gpBox(frame, dark, 0.0262, 0.010, 0.040, 0, -0.008, -0.030);
   const grip = piece(0, -0.050, 0.030, [0, 0, 0]);
@@ -18007,13 +17933,13 @@ function buildOverclockedPistol() {
   const mag = magP;
   const trig = piece(0, -0.004, -0.004, [0, 0, 0]); gpBox(trig, silver, 0.005, 0.016, 0.005, 0, -0.004, -0.004, 0.25);
   const guard = piece(0, -0.004, 0.004, [0, 0, 0]);
-  { const t = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0028, 6, 14, Math.PI * 1.05), gun); t.rotation.set(0, Math.PI / 2, -0.4); t.position.set(0, -0.012, 0.004); guard.add(t); }
+  gpRing(guard, gun, 0.018, 0.0028, [6, 14, Math.PI * 1.05], 0, -0.012, 0.004, 0, Math.PI / 2, -0.4);
   const coreP = piece(0, 0.060, 0.034, [0, 0.003, 0]);                                    // the reactor: a glass tube standing up behind the slide, a cyan core inside, coils round it
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.0088, 0.0088, 0.046, 16), glass); tube.position.set(0, 0.066, 0.034); coreP.add(tube);
-  const coreBall = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.036, 12), cyan); coreBall.position.set(0, 0.066, 0.034); coreP.add(coreBall);
-  for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.0102, 0.0017, 6, 18), gun); c.rotation.x = Math.PI / 2; c.position.set(0, 0.054 + i * 0.012, 0.034); coreP.add(c); }
+  gpMesh(coreP, new THREE.CylinderGeometry(0.0088, 0.0088, 0.046, 16), glass, 0, 0.066, 0.034);
+  const coreBall = gpMesh(coreP, new THREE.CylinderGeometry(0.0046, 0.0046, 0.036, 12), cyan, 0, 0.066, 0.034);
+  for (let i = 0; i < 3; i++) gpRing(coreP, gun, 0.0102, 0.0017, [6, 18], 0, 0.054 + i * 0.012, 0.034, Math.PI / 2);
   gpCyl(coreP, dark, 0.0095, 0.0095, 0.004, 14, 0, 0.0425, 0.034, 0); gpCyl(coreP, dark, 0.0095, 0.0095, 0.004, 14, 0, 0.0895, 0.034, 0);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), gpLight(0x35e8ff, 0.30)); halo.position.set(0, 0.066, 0.034); coreP.add(halo);
+  const halo = gpBall(coreP, gpLight(0x35e8ff, 0.30), 0.022, 0, 0.066, 0.034, 12, 10);
   const plates = [];                                                                       // six floating plates; `out` is the way each one stands off the body
   const plate = (w, h, d, x, y, z, rx, rz, out) => {
     const p = piece(x, y, z, out.map(v => v * 0.014)); gpBox(p, silver, w, h, d, x, y, z, rx, 0, rz);
@@ -18029,7 +17955,7 @@ function buildOverclockedPistol() {
   plate(0.004, 0.028, 0.066, -0.0165, 0.004, 0.012, 0, 0.12, [-1, -0.2, 0]);
   plate(0.004, 0.028, 0.066, 0.0165, 0.004, 0.012, 0, -0.12, [1, -0.2, 0]);
   plate(0.030, 0.030, 0.005, 0, 0.032, 0.070, 0.2, 0, [0, 0.1, 1]);
-  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0022, 0.130), seamM); seam.position.set(0, 0.0215, -0.012); seam.userData.eqFx = true; g.add(seam);   // the narrow seam you see when aiming
+  const seam = gpMesh(g, new THREE.BoxGeometry(0.0022, 0.0022, 0.130), seamM, 0, 0.0215, -0.012); seam.userData.eqFx = true;   // the narrow seam you see when aiming
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.032, -0.136); _hackFlash(flash, 0x35e8ff); g.add(flash);
   const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const CEN = new THREE.Vector3(0, 0.020, 0.004), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -18101,11 +18027,11 @@ function buildIronJudge() {
   gpBox(grip, steel, 0.034, 0.010, 0.040, 0, -0.116, 0.062, 0.2);
   const hammer = piece(0, 0.058, 0.080); gpBox(hammer, steel, 0.010, 0.022, 0.012, 0, 0.058, 0.080, -0.45);
   const trig = piece(0, -0.002, 0.020); gpBox(trig, hot, 0.006, 0.018, 0.006, 0, -0.002, 0.020, 0.25);
-  { const t = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0034, 6, 14, Math.PI * 1.05), steel); t.rotation.set(0, Math.PI / 2, -0.4); t.position.set(0, -0.014, 0.030); trig.add(t); }
+  gpRing(trig, steel, 0.020, 0.0034, [6, 14, Math.PI * 1.05], 0, -0.014, 0.030, 0, Math.PI / 2, -0.4);
   const cylP = piece(0, Y, -0.040);                                                         // the cylinder: five chambers
   const spin = new THREE.Group(); spin.position.set(0, Y, -0.040); cylP.add(spin);
-  { const body = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.050, 20), steel); body.rotation.x = Math.PI / 2; spin.add(body);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + Math.PI / 2; const h = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.052, 10), gpGlow(0x050403)); h.rotation.x = Math.PI / 2; h.position.set(Math.cos(a) * 0.0165, Math.sin(a) * 0.0165, 0); spin.add(h); } }
+  { gpMesh(spin, new THREE.CylinderGeometry(0.028, 0.028, 0.050, 20), steel, 0, 0, 0, Math.PI / 2);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + Math.PI / 2; gpMesh(spin, new THREE.CylinderGeometry(0.0072, 0.0072, 0.052, 10), gpGlow(0x050403), Math.cos(a) * 0.0165, Math.sin(a) * 0.0165, 0, Math.PI / 2); } }
   const segs = [];
   for (let i = 0; i < 4; i++) {                                                             // four barrel blocks
     const z = -0.100 - i * 0.054, p = piece(0, Y, z); segs.push(p);
@@ -18115,19 +18041,19 @@ function buildIronJudge() {
   gpBox(segs[3], orange, 0.036, 0.038, 0.004, 0, Y, -0.100 - 3 * 0.054 - 0.027); gpBox(segs[3], black, 0.012, 0.012, 0.005, 0, Y, -0.100 - 3 * 0.054 - 0.0295);   // the muzzle face and its bore
   gpBox(segs[3], steel, 0.005, 0.012, 0.006, 0, Y + 0.030, -0.100 - 3 * 0.054 + 0.010);                                                                    // the front sight
   const coreP = piece(0, Y, -0.190);                                                        // the energy bar through the barrel
-  const coreBar = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.010, 0.250), glow); coreBar.position.set(0, Y, -0.195); coreP.add(coreBar);
+  const coreBar = gpMesh(coreP, new THREE.BoxGeometry(0.010, 0.010, 0.250), glow, 0, Y, -0.195);
   const coreIn = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.250), hot); coreIn.position.copy(coreBar.position); coreP.add(coreIn);
   // the artillery bits, folded away inside the gun until the inspect: two trail legs and two wheels
   const legs = [-1, 1].map(s => { const p = piece(s * 0.012, 0.000, 0.080); gpBox(p, steel, 0.008, 0.008, 0.120, s * 0.012, 0.000, 0.140); gpBox(p, black, 0.014, 0.004, 0.020, s * 0.012, -0.004, 0.204); return { p, s }; });
-  const wheels = [-1, 1].map(s => { const p = piece(s * 0.030, -0.010, 0.010); const w = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.008, 18), black); w.rotation.z = Math.PI / 2; w.position.set(s * 0.034, -0.010, 0.010); p.add(w); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.010, 10), orange); hub.rotation.z = Math.PI / 2; hub.position.copy(w.position); hub.position.x += s * 0.002; p.add(hub); return { p, s }; });
+  const wheels = [-1, 1].map(s => { const p = piece(s * 0.030, -0.010, 0.010); const w = gpMesh(p, new THREE.CylinderGeometry(0.030, 0.030, 0.008, 18), black, s * 0.034, -0.010, 0.010, 0, 0, Math.PI / 2); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.010, 10), orange); hub.rotation.z = Math.PI / 2; hub.position.copy(w.position); hub.position.x += s * 0.002; p.add(hub); return { p, s }; });
   const shells = [];
   for (let i = 0; i < 5; i++) {
     const s = new THREE.Group(); s.userData.eqFx = true; s.visible = false;
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0066, 0.0066, 0.030, 10), brass); c.rotation.x = Math.PI / 2; s.add(c);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0066, 0.010, 10), new THREE.MeshPhongMaterial({ color: 0xb87333, shininess: 120 })); tip.rotation.x = Math.PI / 2; tip.position.z = -0.019; s.add(tip);
+    gpMesh(s, new THREE.CylinderGeometry(0.0066, 0.0066, 0.030, 10), brass, 0, 0, 0, Math.PI / 2);
+    gpMesh(s, new THREE.CylinderGeometry(0.0022, 0.0066, 0.010, 10), new THREE.MeshPhongMaterial({ color: 0xb87333, shininess: 120 }), 0, 0, -0.019, Math.PI / 2);
     g.add(s); shells.push(s);
   }
-  const waves = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.0034, 8, 32), gpLight(i ? 0xffd08a : 0xff6a10, 0)); m.userData.eqFx = true; m.visible = false; g.add(m); return m; });
+  const waves = [0, 1].map(i => { const m = gpRing(g, gpLight(i ? 0xffd08a : 0xff6a10, 0), 0.030, 0.0034, [8, 32], 0, 0, 0); m.userData.eqFx = true; m.visible = false; return m; });
   const flash = makeMuzzleFlash(); flash.position.set(0, Y, -0.340); _hackFlash(flash, 0xff8a2a); g.add(flash);
   const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const MUZ = new THREE.Vector3(0, Y, -0.335), PIV = new THREE.Vector3(0, Y, -0.045), rot = new THREE.Matrix4(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -18215,30 +18141,30 @@ function buildBroadside() {
   const grip = new THREE.Group(); g.add(grip);
   gpPlate(grip, wood, [[0.060, -0.004], [0.072, -0.090], [0.044, -0.108], [0.020, -0.094], [0.026, -0.004]], 0.030, -0.011);
   gpBox(grip, gold, 0.032, 0.004, 0.044, 0, -0.106, 0.044, 0.2);
-  { const t = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0032, 6, 14, Math.PI * 1.1), gold); t.rotation.set(0, Math.PI / 2, -0.4); t.position.set(0, -0.006, 0.010); g.add(t); }
+  gpRing(g, gold, 0.018, 0.0032, [6, 14, Math.PI * 1.1], 0, -0.006, 0.010, 0, Math.PI / 2, -0.4);
   gpBox(g, gold, 0.006, 0.020, 0.006, 0, -0.012, 0.000, 0.25);                                                           // the trigger
   const wheel = new THREE.Group(); wheel.position.set(0.0, Y + 0.004, 0.070); g.add(wheel);                              // the ship's wheel, turning at the back
-  { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0030, 6, 18), wood); rim.rotation.y = Math.PI / 2; wheel.add(rim);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.0060, 0.0060, 0.010, 10), gold); hub.rotation.z = Math.PI / 2; wheel.add(hub);
+  { gpRing(wheel, wood, 0.020, 0.0030, [6, 18], 0, 0, 0, 0, Math.PI / 2);
+    gpMesh(wheel, new THREE.CylinderGeometry(0.0060, 0.0060, 0.010, 10), gold, 0, 0, 0, 0, 0, Math.PI / 2);
     for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.0030, 0.0030), gold); const a = i / 8 * Math.PI * 2; sp.position.set(0, Math.sin(a) * 0.024, Math.cos(a) * 0.024); sp.rotation.x = -a; sp.scale.set(1, 1, 8.5); wheel.add(sp); } }
   // the main gun: a fat bronze barrel with rings, a muzzle swell, a cascabel at the back and a little front sight
   gpCyl(g, bronze, 0.0140, 0.0160, 0.150, 16, 0, Y + 0.002, -0.140);
   for (const z of [-0.075, -0.120, -0.165, -0.205]) gpCyl(g, gold, 0.0178, 0.0178, 0.005, 16, 0, Y + 0.002, z);
   gpCyl(g, bronze, 0.0185, 0.0150, 0.020, 16, 0, Y + 0.002, -0.222);
   gpCyl(g, gpGlow(0x050403), 0.0100, 0.0100, 0.004, 12, 0, Y + 0.002, -0.2325);
-  const casc = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), bronze); casc.position.set(0, Y + 0.002, -0.058); g.add(casc);
+  gpBall(g, bronze, 0.0085, 0, Y + 0.002, -0.058, 10, 8);
   gpBox(g, iron, 0.004, 0.010, 0.006, 0, Y + 0.025, -0.215);
   // the reload ramp, a little cannonball and the dock it rolls into
   const ramp = gpBox(g, dark, 0.016, 0.003, 0.060, 0, Y + 0.0250, -0.040, -0.42);                                          // a short wooden chute sloping down toward the barrel
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 10, 8), iron); ball.userData.eqFx = true; ball.visible = false; g.add(ball);
+  const ball = gpBall(g, iron, 0.0072, 0, 0, 0, 10, 8); ball.userData.eqFx = true; ball.visible = false;
   // the mast: a pole, a yard across it, a furled sail and the flag at the top; it lowers as you aim so it is not in your way
   const mast = new THREE.Group(); mast.position.set(0, Y + 0.0225, 0.020); g.add(mast);
   const pole = gpBox(mast, wood, 0.005, 0.040, 0.005, 0, 0.020, 0), yard = gpBox(mast, wood, 0.034, 0.003, 0.003, 0, 0.030, 0), sail = gpBox(mast, sailM, 0.030, 0.012, 0.0016, 0, 0.0235, 0.0016);
   const flagG = new THREE.Group(); mast.add(flagG);
   const flagGeo = new THREE.PlaneGeometry(0.030, 0.019, 6, 1), flagBase = Array.from(flagGeo.attributes.position.array);
-  { const f = new THREE.Mesh(flagGeo, flagRed); f.position.set(0.0155, 0, 0); flagG.add(f);
-    const skull = new THREE.Mesh(new THREE.PlaneGeometry(0.0075, 0.0075), flagBlk); skull.position.set(0.0155, 0.0014, 0.0007); flagG.add(skull);
-    const bone = new THREE.Mesh(new THREE.PlaneGeometry(0.014, 0.0022), flagBlk); bone.position.set(0.0155, -0.0044, 0.0007); bone.rotation.z = 0.5; flagG.add(bone); flagG.userData.skull = skull; flagG.userData.bone = bone; }
+  { gpMesh(flagG, flagGeo, flagRed, 0.0155);
+    const skull = gpMesh(flagG, new THREE.PlaneGeometry(0.0075, 0.0075), flagBlk, 0.0155, 0.0014, 0.0007);
+    const bone = gpMesh(flagG, new THREE.PlaneGeometry(0.014, 0.0022), flagBlk, 0.0155, -0.0044, 0.0007, 0, 0, 0.5); flagG.userData.skull = skull; flagG.userData.bone = bone; }
   // four ports: a hinged cover and a tiny gun behind each (two a side)
   const ports = [];
   for (const s of [-1, 1]) for (const z of [-0.062, -0.0]) {
@@ -18255,7 +18181,7 @@ function buildBroadside() {
   // smoke puffs and the glow of each little gun, all pooled
   const puffM = () => gpGlow(0xcfcfd2, 0, { depthWrite: false });
   const puffs = [];
-  for (let i = 0; i < 10; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), puffM()); p.userData.eqFx = true; p.visible = false; g.add(p); puffs.push({ m: p, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
+  for (let i = 0; i < 10; i++) { const p = gpBall(g, puffM(), 0.010, 0, 0, 0); p.userData.eqFx = true; p.visible = false; puffs.push({ m: p, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
   let pi = 0;
   const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
   const flash = makeMuzzleFlash(); flash.position.set(0, Y + 0.002, -0.262); _hackFlash(flash, 0xffa23a); g.add(flash);
@@ -18351,7 +18277,7 @@ function buildDeadlock() {
   gpPlate(rig, gun, [[-0.130, 0.030], [0.060, 0.034], [0.108, 0.020], [0.108, -0.010], [0.050, -0.016], [-0.130, -0.002]], 0.004, -0.0172);
   gpPlate(rig, blk, [[0.078, -0.020], [0.100, -0.042], [0.102, -0.098], [0.078, -0.108], [0.058, -0.056], [0.056, -0.024]], 0.028, 0);
   for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) box(gun, 0.002, 0.006, 0.014, sd * 0.0148, -0.050 - i * 0.016, 0.082 + i * 0.002);
-  { const gd = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 8, Math.PI * 1.05), gun); gd.rotation.set(0, Math.PI / 2, -0.4); gd.position.set(0, -0.032, 0.030); rig.add(gd); }
+  gpRing(rig, gun, 0.019, 0.0034, [4, 8, Math.PI * 1.05], 0, -0.032, 0.030, 0, Math.PI / 2, -0.4);
   box(warn, 0.005, 0.015, 0.005, 0, -0.024, 0.030, rig, 0.2);
   box(blk, 0.026, 0.024, 0.038, 0, -0.026, -0.006);
   const magG = new THREE.Group(); const magHome = new THREE.Vector3(0, -0.086, -0.006); magG.position.copy(magHome); rig.add(magG);
@@ -18408,7 +18334,7 @@ function buildDeadlock() {
   const lids = [-1, 1].map(s => { const l = new THREE.Group(); rig.add(l); box(warn, 0.003, 0.020, 0.070, s * 0.0185, 0.018, -0.040, l); box(blk, 0.0034, 0.004, 0.070, s * 0.0185, 0.030, -0.040, l); return l; });
   // steam, pooled
   const steamM = () => gpGlow(0xe4e8ee, 0, { depthWrite: false });
-  const puffs = []; for (let i = 0; i < 28; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.008, 7, 5), steamM()); m.userData.eqFx = true; m.visible = false; g.add(m); puffs.push({ m, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
+  const puffs = []; for (let i = 0; i < 28; i++) { const m = gpBall(g, steamM(), 0.008, 0, 0, 0, 7, 5); m.userData.eqFx = true; m.visible = false; puffs.push({ m, t: -9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, big: 1 }); }
   let pi = 0;
   const puff = (x, y, z, vx, vy, vz, big, now) => { const q = puffs[pi++ % puffs.length]; q.t = now; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.big = big; };
   const flash = makeMuzzleFlash(); flash.position.set(0, Y0, -0.300); _hackFlash(flash, 0xff6a2a); g.add(flash);
@@ -18517,13 +18443,13 @@ function buildPhantomCircuit() {
   gpBox(rig, inlayM, 0.0385, 0.0025, 0.018, 0, -0.092, 0.044, 0.28);                                // a cyan inlay in the grip
   gpBox(rig, gr, 0.024, 0.012, 0.028, 0, -0.104, 0.058, 0.24);
   gpBox(rig, bright, 0.012, 0.020, 0.014, 0, 0.048, 0.086, -0.40);
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0032, 6, 12, Math.PI * 1.05), gr); guard.rotation.set(0, Math.PI / 2, -0.4); guard.position.set(0, -0.016, 0.006); rig.add(guard);
+  gpRing(rig, gr, 0.017, 0.0032, [6, 12, Math.PI * 1.05], 0, -0.016, 0.006, 0, Math.PI / 2, -0.4);
   gpBox(rig, bright, 0.005, 0.014, 0.005, 0, -0.008, 0.006, 0.2);
   // ── the interlocking graphite plates over the upper receiver ──
   for (let i = 0; i < 4; i++) gpBox(rig, gr, 0.035, 0.0045, 0.030, 0, 0.0425 + (i % 2) * 0.0016, 0.014 + i * 0.026, 0.05 * (i % 2 ? 1 : -1));
   for (const s of [-1, 1]) { gpBox(rig, gr, 0.0035, 0.030, 0.052, s * 0.0178, 0.024, 0.026); gpBox(rig, gr, 0.0035, 0.026, 0.040, s * 0.0178, 0.022, 0.070, 0, 0, s * 0.06); gpBox(rig, inlayM, 0.0038, 0.0025, 0.030, s * 0.0180, 0.034, 0.048); }
   // ── the cloaking core inside the strips, and the six strips round it ──
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.0108, 0.0108, 0.104, 12), coreM); core.rotation.x = Math.PI / 2; core.position.set(0, BY, BZ); rig.add(core);
+  const core = gpMesh(rig, new THREE.CylinderGeometry(0.0108, 0.0108, 0.104, 12), coreM, 0, BY, BZ, Math.PI / 2);
   const strips = new THREE.Group(); strips.position.set(0, BY, BZ); rig.add(strips);
   const stripList = [];
   for (let k = 0; k < 6; k++) {
@@ -18545,10 +18471,8 @@ function buildPhantomCircuit() {
     dx.strokeStyle = col; dx.lineWidth = 2; dx.strokeRect(1, 1, DW - 2, DH - 2);
     dx.fillStyle = col; dx.textAlign = 'center'; dx.textBaseline = 'middle'; dx.font = 'bold 15px monospace'; dx.fillText(text, DW / 2, DH / 2 + 1); dtex.needsUpdate = true;
   };
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0158, 0.0007, 5, 18), gpGlow(0x70f6ff, 0, { depthWrite: false, toneMapped: false }));
-  ring.position.set(0, BY, -0.10); ring.userData.eqFx = true; ring.visible = false; g.add(ring);
-  const wave = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.070, 0.0022), gpLight(0x70f6ff, 0.5, { toneMapped: false, side: THREE.DoubleSide }));
-  wave.userData.eqFx = true; wave.visible = false; g.add(wave);
+  const ring = gpRing(g, gpGlow(0x70f6ff, 0, { depthWrite: false, toneMapped: false }), 0.0158, 0.0007, [5, 18], 0, BY, -0.10); ring.userData.eqFx = true; ring.visible = false;
+  const wave = gpMesh(g, new THREE.BoxGeometry(0.060, 0.070, 0.0022), gpLight(0x70f6ff, 0.5, { toneMapped: false, side: THREE.DoubleSide })); wave.userData.eqFx = true; wave.visible = false;
   // ── the ghost: every solid piece gets a faint cyan outline for the moment it is not there ──
   const solids = [];
   rig.traverse(o => { if (o.isMesh && o !== core) solids.push(o); });
@@ -18684,7 +18608,7 @@ function buildDoubleTrouble() {
   const butt = piece(0, -0.108, 0.056, [0, -0.008, 0.006]).p; gpBox(butt, steel, 0.034, 0.012, 0.044, 0, -0.108, 0.056, 0.2); gpBox(butt, orange, 0.034, 0.003, 0.044, 0, -0.1015, 0.056, 0.2);
   const trig = piece(0, -0.002, 0.018, [0, -0.004, 0]).p; gpBox(trig, orange, 0.006, 0.018, 0.006, 0, -0.002, 0.018, 0.25);
   const guard = piece(0, -0.012, 0.028, [0, -0.006, 0]).p;
-  { const t = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 6, 14, Math.PI * 1.05), steel); t.rotation.set(0, Math.PI / 2, -0.4); t.position.set(0, -0.014, 0.028); guard.add(t); }
+  gpRing(guard, steel, 0.019, 0.0034, [6, 14, Math.PI * 1.05], 0, -0.014, 0.028, 0, Math.PI / 2, -0.4);
   const latch = piece(0, 0.050, 0.010, [0, 0.006, 0]).p; gpBox(latch, steel, 0.010, 0.008, 0.050, 0, 0.050, 0.010, -0.05); gpBox(latch, orange, 0.012, 0.010, 0.010, 0, 0.050, -0.012);
   const hous = [-1, 1].map(s => {                                                                         // the two barrel housings: big ridged rectangular blocks
     const { p, q } = piece(s * 0.0225, 0.030, -0.095, [s * 0.012, 0.003, -0.010]);
@@ -18706,8 +18630,8 @@ function buildDoubleTrouble() {
   plate(0.006, 0.044, 0.126, 0.0435, 0.030, -0.082, [1, 0, 0]);
   const shells = [-1, 1].map(s => {
     const sh = new THREE.Group(); sh.userData.eqFx = true; sh.visible = false;
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.046, 12), new THREE.MeshPhongMaterial({ color: 0xd8321c, shininess: 60 })); body.rotation.x = Math.PI / 2; sh.add(body);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.0132, 0.0132, 0.012, 12), brass); base.rotation.x = Math.PI / 2; base.position.z = 0.026; sh.add(base);
+    gpMesh(sh, new THREE.CylinderGeometry(0.0125, 0.0125, 0.046, 12), new THREE.MeshPhongMaterial({ color: 0xd8321c, shininess: 60 }), 0, 0, 0, Math.PI / 2);
+    gpMesh(sh, new THREE.CylinderGeometry(0.0132, 0.0132, 0.012, 12), brass, 0, 0, 0.026, Math.PI / 2);
     g.add(sh); return { sh, s };
   });
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.030, -0.185); _hackFlash(flash, 0xff8a2a); g.add(flash);
@@ -18767,8 +18691,8 @@ function spawnOrbitalBeam(pos) {
   const core = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 80, 10, 1, true), white); core.position.copy(beam.position);
   const holo = new THREE.Group(); holo.position.set(pos.x, Math.max(0.06, pos.y - 0.4), pos.z);
   const holoM = gpLight(0xff8a2a, 0.85, { side: THREE.DoubleSide });
-  for (const [a, b] of [[2.6, 2.75], [1.4, 1.48], [0.5, 0.58]]) { const r = new THREE.Mesh(new THREE.RingGeometry(a, b, 48, 1), holoM); r.rotation.x = -Math.PI / 2; holo.add(r); }
-  for (let i = 0; i < 4; i++) { const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1.9), holoM); bar.rotation.x = -Math.PI / 2; bar.rotation.z = i * Math.PI / 2; bar.position.set(Math.sin(i * Math.PI / 2) * -1.85, 0, Math.cos(i * Math.PI / 2) * -1.85); bar.position.set(0, 0, 0); bar.scale.set(1, 1, 1); holo.add(bar); }
+  for (const [a, b] of [[2.6, 2.75], [1.4, 1.48], [0.5, 0.58]]) gpMesh(holo, new THREE.RingGeometry(a, b, 48, 1), holoM, 0, 0, 0, -Math.PI / 2);
+  for (let i = 0; i < 4; i++) gpMesh(holo, new THREE.PlaneGeometry(0.07, 1.9), holoM, 0, 0, 0, -Math.PI / 2, 0, i * Math.PI / 2).scale.set(1, 1, 1);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, tk = new THREE.Mesh(new THREE.PlaneGeometry(0.09, i % 4 ? 0.28 : 0.5), holoM); tk.rotation.x = -Math.PI / 2; tk.rotation.z = -a; tk.position.set(Math.sin(a) * 3.0, 0, Math.cos(a) * 3.0); holo.add(tk); }
   scene.add(beam, core, holo);
   const tick = () => {
@@ -18807,35 +18731,35 @@ function buildOrbitalStrikeLauncher() {
   for (const z of [-0.080, -0.140, -0.200]) gpCyl(barrel, white, 0.0235, 0.0235, 0.016, 18, 0, 0.022, z);
   gpCyl(barrel, grey, 0.026, 0.026, 0.010, 18, 0, 0.022, -0.252);
   const drum = new THREE.Group(); drum.position.set(0, 0.010, -0.010); g.add(drum);
-  { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.064, 24), grey); d.rotation.x = Math.PI / 2; drum.add(d);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const h = new THREE.Mesh(new THREE.CylinderGeometry(0.0118, 0.0118, 0.066, 12), gpGlow(0x050607)); h.rotation.x = Math.PI / 2; h.position.set(Math.cos(a) * 0.030, Math.sin(a) * 0.030, 0); drum.add(h); const m = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.066), orange); m.position.set(Math.cos(a + 0.52) * 0.0505, Math.sin(a + 0.52) * 0.0505, 0); drum.add(m); } }
+  { gpMesh(drum, new THREE.CylinderGeometry(0.050, 0.050, 0.064, 24), grey, 0, 0, 0, Math.PI / 2);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; gpMesh(drum, new THREE.CylinderGeometry(0.0118, 0.0118, 0.066, 12), gpGlow(0x050607), Math.cos(a) * 0.030, Math.sin(a) * 0.030, 0, Math.PI / 2); gpMesh(drum, new THREE.BoxGeometry(0.006, 0.006, 0.066), orange, Math.cos(a + 0.52) * 0.0505, Math.sin(a + 0.52) * 0.0505); } }
   const reactor = new THREE.Group(); reactor.position.set(0, 0.062, 0.075); g.add(reactor);                // the orange reactor, in a glass jar on top
-  { const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.032, 16), new THREE.MeshPhongMaterial({ color: 0xffb070, transparent: true, opacity: 0.35, shininess: 600, specular: 0xffffff, depthWrite: false })); reactor.add(jar);
-    const rc = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 12, 10), orange); reactor.add(rc); reactor.userData.core = rc;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 16), black); cap.position.y = 0.019; reactor.add(cap); const cap2 = cap.clone(); cap2.position.y = -0.019; reactor.add(cap2); }
+  { gpMesh(reactor, new THREE.CylinderGeometry(0.0165, 0.0165, 0.032, 16), new THREE.MeshPhongMaterial({ color: 0xffb070, transparent: true, opacity: 0.35, shininess: 600, specular: 0xffffff, depthWrite: false }));
+    const rc = gpBall(reactor, orange, 0.0105, 0, 0, 0, 12, 10); reactor.userData.core = rc;
+    const cap = gpMesh(reactor, new THREE.CylinderGeometry(0.018, 0.018, 0.006, 16), black, 0, 0.019); const cap2 = cap.clone(); cap2.position.y = -0.019; reactor.add(cap2); }
   const wings = [-1, 1].map(s => {                                                                          // the solar wings, hinged at the top corners of the body
     const w = new THREE.Group(); w.position.set(s * 0.033, 0.040, 0.060); g.add(w);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.100, 0.003, 0.088), solar); panel.position.set(s * 0.052, 0, 0); w.add(panel);
-    const spar = new THREE.Mesh(new THREE.BoxGeometry(0.104, 0.005, 0.006), grey); spar.position.set(s * 0.052, 0.002, -0.046); w.add(spar);
+    gpMesh(w, new THREE.BoxGeometry(0.100, 0.003, 0.088), solar, s * 0.052);
+    gpMesh(w, new THREE.BoxGeometry(0.104, 0.005, 0.006), grey, s * 0.052, 0.002, -0.046);
     return { w, s };
   });
   const dish = new THREE.Group(); dish.position.set(0, 0.040, -0.110); g.add(dish);                          // the targeting dish
-  { const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.012, 0.010, 20), white); bowl.position.y = 0.018; dish.add(bowl);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0022, 6, 28), grey); rim.rotation.x = Math.PI / 2; rim.position.y = 0.023; dish.add(rim);
-    const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.030, 6), grey); horn.position.y = 0.036; dish.add(horn);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), orange); tip.position.y = 0.052; dish.add(tip);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 8), grey); mast.position.y = 0.004; dish.add(mast); }
+  { gpMesh(dish, new THREE.CylinderGeometry(0.034, 0.012, 0.010, 20), white, 0, 0.018);
+    gpRing(dish, grey, 0.034, 0.0022, [6, 28], 0, 0.023, 0, Math.PI / 2);
+    gpMesh(dish, new THREE.CylinderGeometry(0.0016, 0.0016, 0.030, 6), grey, 0, 0.036);
+    gpBall(dish, orange, 0.004, 0, 0.052, 0);
+    gpMesh(dish, new THREE.CylinderGeometry(0.004, 0.004, 0.026, 8), grey, 0, 0.004); }
   const arms = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => {                                    // four stabiliser arms, folded in until the inspect
     const a = new THREE.Group(); a.position.set(sx * 0.030, -0.012, sz > 0 ? 0.120 : -0.030); a.visible = false; g.add(a);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.060), grey); bar.position.z = sz * 0.030; a.add(bar);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.004, 0.020), black); foot.position.z = sz * 0.062; a.add(foot);
+    gpMesh(a, new THREE.BoxGeometry(0.006, 0.006, 0.060), grey, 0, 0, sz * 0.030);
+    gpMesh(a, new THREE.BoxGeometry(0.020, 0.004, 0.020), black, 0, 0, sz * 0.062);
     return { a, sx, sz };
   });
   const globe = new THREE.Group(); globe.userData.eqFx = true; globe.visible = false; g.add(globe);            // the holographic globe over the gun
   { const wire = gpLight(0xff9a3a, 0.8, { wireframe: true });
     globe.add(new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), wire));
     const ringM = gpLight(0xffd08a, 0.9);
-    for (const r of [0, 1.05, -1.05]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.0012, 6, 32), ringM); t.rotation.x = Math.PI / 2; t.rotation.y = r; globe.add(t); }
+    for (const r of [0, 1.05, -1.05]) gpRing(globe, ringM, 0.041, 0.0012, [6, 32], 0, 0, 0, Math.PI / 2, r);
     for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 6, 5), hot); const la = (i * 0.9 + 0.3) % 3 - 1.5, lo = i * 1.1; d.position.set(Math.cos(la) * Math.sin(lo) * 0.034, Math.sin(la) * 0.034, Math.cos(la) * Math.cos(lo) * 0.034); globe.add(d); } }
   globe.position.set(0, 0.160, -0.030);
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.022, -0.275); _hackFlash(flash, 0xff8a2a); g.add(flash);
@@ -18900,28 +18824,28 @@ function buildRedlineMinigun() {
   const segs = [];
   for (let b = 0; b < 6; b++) {
     const a = b / 6 * Math.PI * 2, bx = Math.cos(a) * 0.024, by = Math.sin(a) * 0.024;
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.0088, 0.0088, 0.300, 10), metal); bar.rotation.x = Math.PI / 2; bar.position.set(bx, by, 0); cluster.add(bar);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0106, 0.0106, 0.020, 10), black); tip.rotation.x = Math.PI / 2; tip.position.set(bx, by, -0.146); cluster.add(tip);
-    for (let s = 0; s < 4; s++) { const m = gpGlow(0x3a0610); const seg = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0036, 0.030), m); seg.position.set(bx + Math.cos(a) * 0.0090, by + Math.sin(a) * 0.0090, 0.095 - s * 0.062); seg.rotation.z = a; cluster.add(seg); segs.push({ m, b, s }); }
+    gpMesh(cluster, new THREE.CylinderGeometry(0.0088, 0.0088, 0.300, 10), metal, bx, by, 0, Math.PI / 2);
+    gpMesh(cluster, new THREE.CylinderGeometry(0.0106, 0.0106, 0.020, 10), black, bx, by, -0.146, Math.PI / 2);
+    for (let s = 0; s < 4; s++) { const m = gpGlow(0x3a0610); gpMesh(cluster, new THREE.BoxGeometry(0.0036, 0.0036, 0.030), m, bx + Math.cos(a) * 0.0090, by + Math.sin(a) * 0.0090, 0.095 - s * 0.062, 0, 0, a); segs.push({ m, b, s }); }
   }
-  for (const z of [-0.090, 0.040, 0.130]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.014, 12), black); c.rotation.x = Math.PI / 2; c.position.z = z; cluster.add(c); }
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.270, 12), reactorM); rod.rotation.x = Math.PI / 2; cluster.add(rod);        // the reactor: a red rod down the middle of the barrels
+  for (const z of [-0.090, 0.040, 0.130]) gpMesh(cluster, new THREE.CylinderGeometry(0.036, 0.036, 0.014, 12), black, 0, 0, z, Math.PI / 2);
+  gpMesh(cluster, new THREE.CylinderGeometry(0.0115, 0.0115, 0.270, 12), reactorM, 0, 0, 0, Math.PI / 2);        // the reactor: a red rod down the middle of the barrels
   g._barrelCluster = cluster; g._spinRate = 10;
-  const reactorFace = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.004, 18), reactorM); reactorFace.rotation.x = Math.PI / 2; reactorFace.position.set(0, 0.004, -0.0775); g.add(reactorFace);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), gpLight(0xff2a2a, 0.28)); halo.position.set(0, 0.004, -0.10); g.add(halo);
+  const reactorFace = gpMesh(g, new THREE.CylinderGeometry(0.026, 0.026, 0.004, 18), reactorM, 0, 0.004, -0.0775, Math.PI / 2);
+  const halo = gpBall(g, gpLight(0xff2a2a, 0.28), 0.034, 0, 0.004, -0.10, 12, 10);
   // six armour plates, round the barrels
   const plates = [];
   for (let i = 0; i < 6; i++) {
     const a = i / 6 * Math.PI * 2, p = new THREE.Group(); p.rotation.z = a; g.add(p);
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.006, 0.180), plateM); slab.position.set(0, 0, 0); p.add(slab);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.007, 0.006), black); edge.position.set(0, 0, -0.090); p.add(edge);
-    const lt = new THREE.Mesh(new THREE.BoxGeometry(0.0018, 0.0016, 0.150), stripM); lt.position.set(0.011, 0.0035, 0); p.add(lt);
+    gpMesh(p, new THREE.BoxGeometry(0.030, 0.006, 0.180), plateM);
+    gpMesh(p, new THREE.BoxGeometry(0.030, 0.007, 0.006), black, 0, 0, -0.090);
+    gpMesh(p, new THREE.BoxGeometry(0.0018, 0.0016, 0.150), stripM, 0.011, 0.0035);
     for (const [x, z, w, d] of [[-0.006, -0.050, 0.012, 0.0016], [-0.012, -0.040, 0.0016, 0.020], [0.004, 0.010, 0.0016, 0.060], [0.010, 0.040, 0.014, 0.0016], [-0.006, 0.060, 0.0016, 0.030]]) {   // circuit traces, lit on overload
-      const c = new THREE.Mesh(new THREE.BoxGeometry(w, 0.0012, d), circuitM); c.position.set(x, 0.0036, z); p.add(c);
+      gpMesh(p, new THREE.BoxGeometry(w, 0.0012, d), circuitM, x, 0.0036, z);
     }
     plates.push({ p, a });
   }
-  const rings = [-0.115, -0.205, -0.295].map((z, i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.0016, 6, 40), gpLight(i % 2 ? 0xff6a6a : 0xff2030, 0)); r.position.set(0, 0.004, z); r.userData.eqFx = true; r.visible = false; g.add(r); return r; });
+  const rings = [-0.115, -0.205, -0.295].map((z, i) => { const r = gpRing(g, gpLight(i % 2 ? 0xff6a6a : 0xff2030, 0), 0.058, 0.0016, [6, 40], 0, 0.004, z); r.userData.eqFx = true; r.visible = false; return r; });
   // motor, delinker, chute, spade grips and the belt
   gpCyl(g, poly, 0.026, 0.026, 0.070, 12, -0.050, 0.010, 0.030, Math.PI / 2, Math.PI / 2);
   gpBox(g, black, 0.030, 0.036, 0.046, 0, -0.046, 0.030); gpBox(g, poly, 0.026, 0.030, 0.090, 0, -0.070, 0.076, 0.25);
@@ -18929,11 +18853,11 @@ function buildRedlineMinigun() {
   gpBox(g, metal, 0.070, 0.010, 0.014, 0, 0.010, 0.184); gpBox(g, bright, 0.006, 0.014, 0.006, 0, -0.008, 0.176, 0.2);
   try { addBeltAndCover(g, { topY: 0.040, trayZ: 0.040, coverW: 0.060, coverLen: 0.085, beltZ: 0.070, drop: 0.140, side: 1 }); } catch (e) {}
   const door = new THREE.Group(); door.position.set(0.0405, 0.004, 0.084); g.add(door);                                  // the ammunition compartment door, hinged at its back edge
-  { const d = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.050, 0.074), plateM); d.position.set(0, 0, -0.037); door.add(d); }
-  const inside = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.044, 0.068), gpGlow(0xff2a2a, 0)); inside.position.set(0.0392, 0.004, 0.047); g.add(inside);
+  gpMesh(door, new THREE.BoxGeometry(0.004, 0.050, 0.074), plateM, 0, 0, -0.037);
+  const inside = gpMesh(g, new THREE.BoxGeometry(0.002, 0.044, 0.068), gpGlow(0xff2a2a, 0), 0.0392, 0.004, 0.047);
   const ARC = 6, arcs = [];
   for (let i = 0; i < 5; i++) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ARC * 3), 3)); const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: i % 2 ? 0xffffff : 0xff4a4a, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending })); ln.frustumCulled = false; ln.userData.eqFx = true; ln.visible = false; g.add(ln); arcs.push({ ln, next: 0 }); }
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), gpGlow(0xff5a40)); flash.visible = false; flash.position.set(0, 0.004, -0.352); g.add(flash);
+  const flash = gpBall(g, gpGlow(0xff5a40), 0.026, 0, 0.004, -0.352, 8, 7); flash.visible = false;
   const ease = u => u * u * (3 - 2 * u), clamp01 = u => Math.max(0, Math.min(1, u));
   const R0 = 0.0400, R1 = 0.0740;
   let open = 0, spin = 0, kick = 0, was = false, ringK = 0, shots = 0, lastShot = -9, over = 0, powerHold = 1;
@@ -19144,10 +19068,10 @@ function spawnEclipseFlash(pos) {                                               
   const root = new THREE.Group(); root.position.copy(pos).add(new THREE.Vector3(0, 1.2, 0)); scene.add(root);
   const add = (color, op) => gpLight(color, op, { depthTest: false, side: THREE.DoubleSide });
   const discM = gpGlow(0x000000, 1, { depthWrite: false, depthTest: false });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 28), discM); disc.renderOrder = 998; root.add(disc);
+  const disc = gpMesh(root, new THREE.CircleGeometry(1, 28), discM); disc.renderOrder = 998;
   const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: _eclipseCorona(), color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false })); corona.renderOrder = 997; root.add(corona);
   const rayM = add(0xff3040, 0.9), rays = [];
-  for (let i = 0; i < 12; i++) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 1), rayM); r.renderOrder = 997; root.add(r); rays.push(r); }
+  for (let i = 0; i < 12; i++) { const r = gpMesh(root, new THREE.PlaneGeometry(0.22, 1), rayM); r.renderOrder = 997; rays.push(r); }
   try { const d = camera.position.distanceTo(root.position); if (d < 40) flashScreen('rgba(255,30,50,0.30)', 320); } catch (e) {}
   const t0 = performance.now(), epoch = matchEpoch;
   const tick = () => {
@@ -19187,8 +19111,8 @@ function buildHackerGrenade() {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32; const cx = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter; tex.wrapS = THREE.RepeatWrapping;
   const draw = () => { cx.fillStyle = '#000'; cx.fillRect(0, 0, 256, 32); cx.font = 'bold 22px monospace'; cx.fillStyle = '#2dff6a'; let t = ''; for (let i = 0; i < 22; i++) t += Math.random() < 0.5 ? '0' : '1'; cx.fillText(t, 2, 24); tex.needsUpdate = true; };
   draw();
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0462, 0.0462, 0.020, 28, 1, true), new THREE.MeshBasicMaterial({ map: tex })); band.userData.noSmooth = true; g.add(band);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.0062, 8, 6), kit.green); lamp.position.set(0, 0.0705, 0); lamp.userData.noSmooth = true; g.add(lamp);
+  const band = gpMesh(g, new THREE.CylinderGeometry(0.0462, 0.0462, 0.020, 28, 1, true), new THREE.MeshBasicMaterial({ map: tex })); band.userData.noSmooth = true;
+  const lamp = gpBall(g, kit.green, 0.0062, 0, 0.0705, 0); lamp.userData.noSmooth = true;
   let acc = 0;
   g._tick = (dt, now) => { acc += dt; if (acc > 0.12) { acc = 0; draw(); } band.rotation.y += dt * 0.9; lamp.scale.setScalar(0.8 + 0.5 * (Math.sin(now * 9) > 0 ? 1 : 0)); };
   return g;
@@ -19203,9 +19127,9 @@ function buildHackerAxe() {
   const E = [[-0.205, 0.106], [-0.238, 0.090], [-0.262, 0.050], [-0.272, 0.000], [-0.262, -0.050], [-0.238, -0.090], [-0.198, -0.128]];   // the blade's edge, top horn to the beard's tip: [z, y]
   gpContouredPart(g, kit.black, [[-0.150, 0.020], [-0.172, 0.040], [-0.192, 0.070], ...E, [-0.186, -0.092], [-0.168, -0.050], [-0.150, -0.020]], 0.010, 0, 0.001);   // the head: narrow at the socket, flaring to the edge, a hooked beard under it
   _hackerize(g, kit);
-  for (const z of [0.088, 0.118, 0.148]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.0138, 0.0016, 5, 14), kit.green); r.position.z = z; r.userData.noSmooth = true; g.add(r); }   // grip rings
+  for (const z of [0.088, 0.118, 0.148]) gpRing(g, kit.green, 0.0138, 0.0016, [5, 14], 0, 0, z).userData.noSmooth = true;   // grip rings
   gpBox(g, kit.green, 0.0040, 0.0040, 0.0040, 0, 0, 0.219);                                              // a light in the pommel
-  const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(E.map(([z, y]) => new THREE.Vector3(0, y, z))), 28, 0.0024, 6), kit.green); edge.userData.noSmooth = true; g.add(edge);   // the cutting edge, lit
+  gpMesh(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(E.map(([z, y]) => new THREE.Vector3(0, y, z))), 28, 0.0024, 6), kit.green).userData.noSmooth = true;   // the cutting edge, lit
   const { mesh: screen, draw } = _hackScreen(0.056, 0.040, 14, 4, { px: 128, font: 13, line: 21 });     // a screen on each face of the blade (the head is 1 cm thick, so the faces are 6.5 mm out with its bevel)
   screen.position.set(-0.0075, 0.0, -0.218); screen.rotation.y = -Math.PI / 2; g.add(screen);
   const back = screen.clone(); back.position.x = 0.0075; back.rotation.y = Math.PI / 2; g.add(back);
@@ -19321,11 +19245,11 @@ function buildMidasRevolver() {
   });
   const coin = new THREE.MeshBasicMaterial({ map: _coinTexture() });
   for (const sd of [-1, 1]) {
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0072), ruby); gem.scale.set(0.45, 1, 0.8); gem.position.set(sd * 0.0188, -0.034, 0.0556); gem.rotation.x = 0.28; g.add(gem);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.0105, 20), coin); disc.position.set(sd * 0.0178, -0.060, 0.063); disc.rotation.set(0.28, sd * Math.PI / 2, 0); g.add(disc);
+    const gem = gpMesh(g, new THREE.OctahedronGeometry(0.0072), ruby, sd * 0.0188, -0.034, 0.0556, 0.28); gem.scale.set(0.45, 1, 0.8);
+    const disc = gpMesh(g, new THREE.CircleGeometry(0.0105, 20), coin, sd * 0.0178, -0.060, 0.063, 0.28, sd * Math.PI / 2);
     gem.userData.noSmooth = disc.userData.noSmooth = true;
   }
-  for (let i = -1; i <= 1; i++) { const pt = new THREE.Mesh(new THREE.ConeGeometry(0.0024, 0.009, 6), gold); pt.position.set(i * 0.0042, 0.0458 - (i ? 0.0016 : 0), -0.156); pt.userData.noSmooth = true; g.add(pt); }   // the crown on the front sight
+  for (let i = -1; i <= 1; i++) gpMesh(g, new THREE.ConeGeometry(0.0024, 0.009, 6), gold, i * 0.0042, 0.0458 - (i ? 0.0016 : 0), -0.156).userData.noSmooth = true;   // the crown on the front sight
   _hackFlash(flash, 0xffd24a);
   const glints = new THREE.Group(); glints.userData.eqFx = true; g.add(glints);
   const spots = [[0, 0.033, -0.10], [0, 0.012, -0.008], [0, 0.048, 0.058], [0.0, -0.040, 0.066], [0, 0.014, -0.17]];
@@ -19493,9 +19417,7 @@ function buildPixelGunModel(SPRITE, COL, opts = {}) {
       const ch = row[col];
       if (!mats[ch]) continue;
       const up = filled(r - 1, col), down = filled(r + 1, col);
-      const m = new THREE.Mesh(SECTION[up && down ? 'full' : up ? 'bot' : down ? 'top' : 'thin'], mats[ch]);
-      m.position.set(0, 0.110 - r * V, 0.110 - col * V);
-      g.add(m);
+      gpMesh(g, SECTION[up && down ? 'full' : up ? 'bot' : down ? 'top' : 'thin'], mats[ch], 0, 0.110 - r * V, 0.110 - col * V);
     }
   });
   const flash = makeMuzzleFlash();
@@ -19606,8 +19528,7 @@ function buildOutlawShorty() {
     [0.058,-0.010],[0.086,-0.026],[0.094,-0.118],[0.066,-0.132],[0.038,-0.050],[0.034,-0.014],
   ], 0.034, 0);
   // The loop lever: a ring big enough to spin the gun on.
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0045, 8, 20), blued);
-  loop.rotation.y = Math.PI / 2; loop.position.set(0, -0.050, 0.032); g.add(loop);
+  gpRing(g, blued, 0.026, 0.0045, [8, 20], 0, -0.050, 0.032, 0, Math.PI / 2);
   gpBox(g, blued, 0.008, 0.024, 0.010, 0, -0.024, 0.030);              // lever to receiver
   gpBox(g, bright, 0.005, 0.014, 0.005, 0, -0.030, 0.020, 0.2);        // trigger inside it
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.022, -0.250); g.add(flash);
@@ -19719,17 +19640,11 @@ function _legendize(g, o) {
     const z = zAt(from + (to - from) * ((i + 0.5) / nFire)), y = topAt(z);
     if (!Number.isFinite(y)) continue;
     [[M.black, 0.017, 0.080], [M.red, 0.012, 0.062], [M.core, 0.0065, 0.034]].forEach(([mat, r, h], li) => {
-      const m = new THREE.Mesh(cone(r * FS, h * FS), mat);
-      m.position.set((li - 1) * 0.002, y - 0.004, z);
-      m.renderOrder = 2 + li;
-      m.userData.legendFx = true;
-      g.add(m);
+      const m = gpMesh(g, cone(r * FS, h * FS), mat, (li - 1) * 0.002, y - 0.004, z); m.renderOrder = 2 + li; m.userData.legendFx = true;
       flames.push({ mesh: m, s: m.scale.clone(), phase: Math.random() * 6.283, speed: 9 + Math.random() * 7 + li * 3 });
     });
     for (let k = 0; k < 3; k++) {
-      const e = new THREE.Mesh(new THREE.BoxGeometry(0.004 * FS, 0.004 * FS, 0.004 * FS), M.core);
-      e.userData.legendFx = true;
-      g.add(e);
+      const e = gpMesh(g, new THREE.BoxGeometry(0.004 * FS, 0.004 * FS, 0.004 * FS), M.core); e.userData.legendFx = true;
       embers.push({ mesh: e, x: 0, y, z, t: Math.random(), speed: 0.8 + Math.random() * 0.8,
                     phase: Math.random() * 6.283, h: 0.10 * FS });
     }
@@ -19759,8 +19674,8 @@ function buildLegendAK() {
   orbit.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2 + 0.01, box.min.z + (box.max.z - box.min.z) * 0.22);
   for (let i = 0; i < 3; i++) {
     const a = i / 3 * Math.PI * 2, sp = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.010, 0.056, 5), M.obsidian); body.rotation.x = -Math.PI / 2; sp.add(body);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.020, 5), M.tip); tip.rotation.x = -Math.PI / 2; tip.position.z = -0.034; sp.add(tip);
+    gpMesh(sp, new THREE.ConeGeometry(0.010, 0.056, 5), M.obsidian, 0, 0, 0, -Math.PI / 2);
+    gpMesh(sp, new THREE.ConeGeometry(0.0045, 0.020, 5), M.tip, 0, 0, -0.034, -Math.PI / 2);
     sp.position.set(Math.cos(a) * 0.085, Math.sin(a) * 0.085, 0);
     sp.userData.a = a; orbit.add(sp);
   }
@@ -19843,13 +19758,13 @@ function buildLegendKatana() {
   const halo = gpLight(0xff1a10, 0.2, { side: THREE.DoubleSide });
   for (let i = 0; i < 3; i++) {
     const b = new THREE.Group();                      // upright: hilt at the bottom, tip up
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.30, 0.006), hot); blade.position.y = 0.19; b.add(blade);
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.29, 0.008), bladeCore); core.position.y = 0.19; b.add(core);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0155, 0.04, 4), hot); tip.position.y = 0.36; tip.rotation.y = Math.PI / 4; tip.scale.z = 0.3; b.add(tip);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.38, 0.02), halo); glow.position.y = 0.2; b.add(glow);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.016), dark); guard.position.y = 0.032; b.add(guard);
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.10, 0.016), dark); grip.position.y = -0.03; b.add(grip);
-    const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.014, 0.022), hot); pommel.position.y = -0.088; b.add(pommel);
+    gpMesh(b, new THREE.BoxGeometry(0.030, 0.30, 0.006), hot, 0, 0.19);
+    gpMesh(b, new THREE.BoxGeometry(0.008, 0.29, 0.008), bladeCore, 0, 0.19);
+    gpMesh(b, new THREE.ConeGeometry(0.0155, 0.04, 4), hot, 0, 0.36, 0, 0, Math.PI / 4).scale.z = 0.3;
+    const glow = gpMesh(b, new THREE.BoxGeometry(0.048, 0.38, 0.02), halo, 0, 0.2);
+    gpMesh(b, new THREE.BoxGeometry(0.075, 0.012, 0.016), dark, 0, 0.032);
+    gpMesh(b, new THREE.BoxGeometry(0.016, 0.10, 0.016), dark, 0, -0.03);
+    gpMesh(b, new THREE.BoxGeometry(0.022, 0.014, 0.022), hot, 0, -0.088);
     b.userData.halo = glow;
     b.userData.fan = [0.34, 0, -0.34][i];             // the tips splay out, left and right
     b.userData.home = new THREE.Vector3([-0.15, 0, 0.15][i], i === 1 ? 0.0 : -0.02, i === 1 ? 0 : 0.03);
@@ -19887,10 +19802,8 @@ function buildLegendDaggers() {
   const edgeMat = new THREE.LineBasicMaterial({ color: 0xff3328, transparent: true, opacity: 0.88 });
   const bloodMat = gpLight(0x9d0808, 0.62);
   const addAura = (kn, spectral) => {
-    const bladeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.006, 0.155), glowMat);
-    bladeGlow.position.set(0, 0.001, -0.082); bladeGlow.userData.legendFx = true; kn.add(bladeGlow);
-    const drip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 7, 5), bloodMat);
-    drip.scale.set(0.65, 0.35, 1.8); drip.position.set(0.011, 0.004, -0.120); drip.userData.legendFx = true; kn.add(drip);
+    gpMesh(kn, new THREE.BoxGeometry(0.045, 0.006, 0.155), glowMat, 0, 0.001, -0.082).userData.legendFx = true;
+    const drip = gpBall(kn, bloodMat, 0.008, 0.011, 0.004, -0.120, 7, 5); drip.scale.set(0.65, 0.35, 1.8); drip.userData.legendFx = true;
     kn.traverse(m => {
       if (!m.isMesh || m.userData.legendFx) return;
       const ed = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 25), edgeMat);
@@ -19949,14 +19862,12 @@ function buildLegendBow() {
     gpPlate(blade, M.obsidian, sd > 0 ? pts : pts.slice().reverse(), 0.014, 0);
     gpBox(blade, hot, 0.0045, 0.100, 0.0045, 0.0075, sd * 0.130, 0.080, sd * 0.44);
     gpBox(blade, hot, 0.0045, 0.100, 0.0045, -0.0075, sd * 0.130, 0.080, sd * 0.44);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.030, 5), M.tip);
-    tip.position.set(0, sd * 0.203, 0.117); tip.rotation.x = sd * 0.44 + (sd > 0 ? 0 : Math.PI); blade.add(tip);
+    gpMesh(blade, new THREE.ConeGeometry(0.0075, 0.030, 5), M.tip, 0, sd * 0.203, 0.117, sd * 0.44 + (sd > 0 ? 0 : Math.PI));
     // Its string, from the limb tip back to the nock.
     const str = role('string', sd); str.position.copy(NOCK);
     const tipPos = new THREE.Vector3(0, sd * 0.198, 0.114);
     const dy = tipPos.y - NOCK.y, dz = tipPos.z - NOCK.z, len = Math.hypot(dy, dz);
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.0045, len, 0.0045), stringMat);
-    line.position.set(0, dy / 2, dz / 2); line.rotation.x = Math.atan2(dz, dy); str.add(line);
+    gpMesh(str, new THREE.BoxGeometry(0.0045, len, 0.0045), stringMat, 0, dy / 2, dz / 2, Math.atan2(dz, dy));
   });
   // The arrow, nocked: dark shaft, a red head, red fletching.
   const arrow = role('arrow');
@@ -19969,8 +19880,7 @@ function buildLegendBow() {
     gpBox(arrow, hot, 0.003, 0.024, 0.026, Math.cos(a) * 0.010, Math.sin(a) * 0.010, 0.140, 0, 0, a);
   }
   gpCyl(arrow, bright, 0.0075, 0.0075, 0.012, 8, 0, 0.000, 0.158);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), gpGlow(0xff4422));
-  flash.visible = false; flash.position.set(0, 0, -0.222); g.add(flash);
+  const flash = gpBall(g, gpGlow(0xff4422), 0.026, 0, 0, -0.222, 8, 7); flash.visible = false;
   g._flash = flash; g._kickZ = 0.012; g._legendMats = M; g._greebled = true; g._handDetailed = true;
   g._tick = (dt, now, assembling) => { if (!assembling) stringMat.color.setHSL(0.02, 1, 0.6 + 0.12 * Math.sin(now * 5)); };
   g.position.set(0.12, -0.1, -0.25);
@@ -19984,12 +19894,10 @@ function _buildLegendArrow(tint, r) {
     fletch:new THREE.BoxGeometry(r * 0.05, r * 1.3, r * 1.0),       fletchM: gpGlow(0xff4a30),
   }));
   const g = new THREE.Group();
-  const h = new THREE.Mesh(P.head, P.headM); h.position.y = -r * 0.9; g.add(h);
-  const sh = new THREE.Mesh(P.shaft, P.shaftM); sh.position.y = -r * 6.3; g.add(sh);
+  gpMesh(g, P.head, P.headM, 0, -r * 0.9);
+  gpMesh(g, P.shaft, P.shaftM, 0, -r * 6.3);
   [0, Math.PI * 2 / 3, Math.PI * 4 / 3].forEach(a => {
-    const f = new THREE.Mesh(P.fletch, P.fletchM);
-    f.position.set(Math.cos(a) * r * 0.3, -r * 10.2, Math.sin(a) * r * 0.3);
-    f.rotation.y = -a; g.add(f);
+    gpMesh(g, P.fletch, P.fletchM, Math.cos(a) * r * 0.3, -r * 10.2, Math.sin(a) * r * 0.3, 0, -a);
   });
   g._alignToDir = true;
   g._bloodTrail = { tint: 0xff1a12, r: Math.min(r, 0.05) * 0.8 };
@@ -20011,7 +19919,7 @@ function buildNightWatch() {
   const torch = gpGlow(0xfff6cf);
   const spark = gpLight(0x9fd8ff, 0.95);
   red.emissive = new THREE.Color(0x360400);
-  const mesh = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  const mesh = (geo, mat, x, y, z) => { const m = gpMesh(g, geo, mat, x, y, z); m.castShadow = true; return m; };
   const slab = (mat, w, outline) => {                                                       // cut square-edged, so the strips and ridges sit proud of it
     const shape = new THREE.Shape(); outline.forEach(([z, y], i) => (i ? shape.lineTo(z, y) : shape.moveTo(z, y))); shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0); return mesh(geo, mat, 0, 0, 0);
@@ -20051,7 +19959,7 @@ function buildNightWatch() {
   // ── the crackle between the teeth
   const arcs = new THREE.Group(); arcs.position.set(0, -0.003, -0.1525); arcs.userData.noWorld = true; g.add(arcs);
   const legs = [];
-  for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.0013, 0.0013), spark); m.userData.noSmooth = true; m.userData.noWorld = true; arcs.add(m); legs.push(m); }
+  for (let i = 0; i < 7; i++) { const m = gpMesh(arcs, new THREE.BoxGeometry(1, 0.0013, 0.0013), spark); m.userData.noSmooth = true; m.userData.noWorld = true; legs.push(m); }
   const strike = big => {
     let px = -0.0150, py = 0;
     legs.forEach((m, i) => {
@@ -20094,9 +20002,9 @@ function _sputnikBody() {
   const ants = [];
   for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
     const piv = new THREE.Group(); piv.position.set(sx * 0.019, sy * 0.019, 0.024); g.add(piv);
-    const base = new THREE.Mesh(new THREE.SphereGeometry(0.0036, 6, 5), seam); piv.add(base);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0011, 0.0016, 0.17, 6), silver); rod.rotation.x = Math.PI / 2; rod.position.z = 0.085; piv.add(rod);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 6, 5), redM); tip.position.z = 0.172; piv.add(tip);
+    gpBall(piv, seam, 0.0036, 0, 0, 0, 6, 5);
+    gpMesh(piv, new THREE.CylinderGeometry(0.0011, 0.0016, 0.17, 6), silver, 0, 0, 0.085, Math.PI / 2);
+    gpBall(piv, redM, 0.0032, 0, 0, 0.172, 6, 5);
     ants.push({ piv, sx, sy });
   }
   const Z = new THREE.Vector3(0, 0, 1), d = new THREE.Vector3();
@@ -20142,18 +20050,18 @@ function buildSiegebreaker() {
   _skGrip(g, wood, -0.040);
   // the rail and the rocket: both slide forward when it deploys
   const rail = new THREE.Group(); g.add(rail);
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.300), bronze); r.position.set(s * 0.016, 0.058, -0.150); rail.add(r); }
+  for (const s of [-1, 1]) gpMesh(rail, new THREE.BoxGeometry(0.008, 0.008, 0.300), bronze, s * 0.016, 0.058, -0.150);
   gpBox(rail, iron2, 0.044, 0.004, 0.300, 0, 0.0535, -0.150);
   const rocket = new THREE.Group(); g.add(rocket);
-  const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.200, 12), rkM); rb.rotation.x = Math.PI / 2; rb.position.z = -0.100; rocket.add(rb);
-  const rn = new THREE.Mesh(new THREE.ConeGeometry(0.0165, 0.052, 12), red); rn.rotation.x = -Math.PI / 2; rn.position.z = -0.226; rocket.add(rn);
-  const rband = new THREE.Mesh(new THREE.CylinderGeometry(0.0170, 0.0170, 0.012, 12), red); rband.rotation.x = Math.PI / 2; rband.position.z = -0.165; rocket.add(rband);
-  for (const [w, h] of [[0.040, 0.003], [0.003, 0.040]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.026), iron2); f.position.z = -0.012; rocket.add(f); }
+  gpMesh(rocket, new THREE.CylinderGeometry(0.0165, 0.0165, 0.200, 12), rkM, 0, 0, -0.100, Math.PI / 2);
+  gpMesh(rocket, new THREE.ConeGeometry(0.0165, 0.052, 12), red, 0, 0, -0.226, -Math.PI / 2);
+  gpMesh(rocket, new THREE.CylinderGeometry(0.0170, 0.0170, 0.012, 12), red, 0, 0, -0.165, Math.PI / 2);
+  for (const [w, h] of [[0.040, 0.003], [0.003, 0.040]]) gpMesh(rocket, new THREE.BoxGeometry(w, h, 0.026), iron2, 0, 0, -0.012);
   // the two ballista arms: wood and iron, bronze tips; pivoted at the front shoulders, folded back along the body
   const arms = [];
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.036, 0.040, -0.100); pivot.rotation.order = 'YXZ'; g.add(pivot);
-    const part = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(s * x, y, z); m.rotation.y = s * ry; pivot.add(m); return m; };
+    const part = (geo, mat, x, y, z, ry = 0) => { const m = gpMesh(pivot, geo, mat, s * x, y, z, 0, s * ry); return m; };
     part(new THREE.CylinderGeometry(0.016, 0.016, 0.034, 12), bronze, 0, 0, 0);                         // the torsion bundle at the root
     part(new THREE.BoxGeometry(0.190, 0.012, 0.020), wood, 0.100, 0, 0);                               // the limb
     part(new THREE.BoxGeometry(0.050, 0.012, 0.016), wood, 0.205, 0, -0.010, -0.45);                   // its tip, bent forward
@@ -20165,19 +20073,19 @@ function buildSiegebreaker() {
   const struts = [];
   for (const [z, fz] of [[-0.080, 1], [0.090, -1]]) for (const s of [-1, 1]) {
     const sg = new THREE.Group(); sg.position.set(s * 0.032, -0.026, z); sg.rotation.order = 'ZXY'; g.add(sg);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.110, 0.008), iron2); leg.position.y = -0.055; sg.add(leg);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.006, 0.022), bronze); foot.position.y = -0.112; sg.add(foot);
+    gpMesh(sg, new THREE.BoxGeometry(0.008, 0.110, 0.008), iron2, 0, -0.055);
+    gpMesh(sg, new THREE.BoxGeometry(0.026, 0.006, 0.022), bronze, 0, -0.112);
     struts.push({ sg, s, fz });
   }
   // the crank on the right side
   const crank = new THREE.Group(); crank.position.set(0.034, 0.000, 0.060); g.add(crank);
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.040, 8), bronze); axle.rotation.z = Math.PI / 2; axle.position.x = 0.012; crank.add(axle);
-  const cArm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.044, 0.008), bronze); cArm.position.set(0.030, 0.022, 0); crank.add(cArm);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 6), wood); knob.position.set(0.034, 0.044, 0); crank.add(knob);
+  gpMesh(crank, new THREE.CylinderGeometry(0.006, 0.006, 0.040, 8), bronze, 0.012, 0, 0, 0, 0, Math.PI / 2);
+  gpMesh(crank, new THREE.BoxGeometry(0.008, 0.044, 0.008), bronze, 0.030, 0.022);
+  gpBall(crank, wood, 0.0095, 0.034, 0.044, 0);
   // the bowstring: two cords from the arm tips to the nock, which rides back and forth along the rail
-  const cord = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 1), rope); m.userData.eqFx = true; g.add(m); return m; };
+  const cord = () => { const m = gpMesh(g, new THREE.BoxGeometry(0.007, 0.007, 1), rope); m.userData.eqFx = true; return m; };
   const cordA = cord(), cordB = cord();
-  const nock = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 6), bronze); nock.userData.eqFx = true; g.add(nock);
+  const nock = gpBall(g, bronze, 0.0085, 0, 0, 0); nock.userData.eqFx = true;
   const seg = (m, a, b) => { const d = b.clone().sub(a), len = d.length(); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(1, 1, Math.max(0.0001, len)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.multiplyScalar(1 / Math.max(len, 1e-6))); };
   // dust
   const puffs = [];
@@ -20187,7 +20095,7 @@ function buildSiegebreaker() {
   const holo = new THREE.Group(); holo.userData.eqFx = true; holo.position.set(0, 0.020, -0.640); holo.visible = false; g.add(holo);
   const holoM = gpLight(0x66e8ff, 0.6);
   const C = 0.016, cubeGeo = new THREE.BoxGeometry(C * 0.94, C * 0.94, C * 0.94), cubes = [];
-  const addCube = (i, j, k) => { const m = new THREE.Mesh(cubeGeo, holoM); m.position.set(i * C, k * C + C / 2, j * C); holo.add(m); cubes.push({ m, home: m.position.clone(), v: new THREE.Vector3(), sp: new THREE.Vector3() }); };
+  const addCube = (i, j, k) => { const m = gpMesh(holo, cubeGeo, holoM, i * C, k * C + C / 2, j * C); cubes.push({ m, home: m.position.clone(), v: new THREE.Vector3(), sp: new THREE.Vector3() }); };
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
     if (Math.abs(i) !== 3 && Math.abs(j) !== 3) continue;
     const corner = Math.abs(i) === 3 && Math.abs(j) === 3, h = corner ? 5 : 2;
@@ -20196,10 +20104,10 @@ function buildSiegebreaker() {
   }
   for (let k = 0; k < 5; k++) addCube(0, 0, k);
   for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < 2; k++) addCube(i, j, k);   // the keep
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.0016, 6, 40), holoM); ring.rotation.x = Math.PI / 2; ring.position.y = -0.004; holo.add(ring);
+  const ring = gpRing(holo, holoM, 0.075, 0.0016, [6, 40], 0, -0.004, 0, Math.PI / 2);
   const mini = new THREE.Group(); mini.userData.eqFx = true; mini.visible = false; g.add(mini);
-  const mb = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.040, 8), bronze); mb.rotation.x = Math.PI / 2; mini.add(mb);
-  const mt = new THREE.Mesh(new THREE.ConeGeometry(0.0055, 0.016, 8), red); mt.rotation.x = -Math.PI / 2; mt.position.z = -0.028; mini.add(mt);
+  gpMesh(mini, new THREE.CylinderGeometry(0.0045, 0.0045, 0.040, 8), bronze, 0, 0, 0, Math.PI / 2);
+  gpMesh(mini, new THREE.ConeGeometry(0.0055, 0.016, 8), red, 0, 0, -0.028, -Math.PI / 2);
   // ── the machine ────────────────────────────────────────────────────────────────
   const A_OPEN = 0.25, RAIL = new THREE.Vector3(), tipL = new THREE.Vector3(), tipR = new THREE.Vector3(), nk = new THREE.Vector3(), tmp = new THREE.Vector3();
   let dep = 0, draw = 0, rec = 0, was = false, wi = -1, wasReload = false, clunked = false, collapsed = false, impact = -1, shot = -1, hitFlash = 0;
@@ -20303,11 +20211,11 @@ function _spiderParts(host) {
     const th = k / 8 * Math.PI * 2 + Math.PI / 8;
     const lg = new THREE.Group(); lg.position.set(Math.cos(th) * R0, -0.005, Math.sin(th) * R0); lg.rotation.y = -th; add(lg, true);
     const up = new THREE.Group(); lg.add(up);
-    const ub = new THREE.Mesh(new THREE.BoxGeometry(Lu, 0.013, 0.015), k % 2 ? orange : blk); ub.position.x = Lu / 2; up.add(ub);
+    gpMesh(up, new THREE.BoxGeometry(Lu, 0.013, 0.015), k % 2 ? orange : blk, Lu / 2);
     const lo = new THREE.Group(); lo.position.x = Lu; up.add(lo);
-    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 6), steel); up.add(knee); knee.position.x = Lu;
-    const lb = new THREE.Mesh(new THREE.BoxGeometry(Ll, 0.011, 0.013), blk); lb.position.x = Ll / 2; lo.add(lb);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.012, 0.020), orange); foot.position.x = Ll; lo.add(foot);
+    const knee = gpBall(up, steel, 0.0095, 0, 0, 0); knee.position.x = Lu;
+    gpMesh(lo, new THREE.BoxGeometry(Ll, 0.011, 0.013), blk, Ll / 2);
+    gpMesh(lo, new THREE.BoxGeometry(0.020, 0.012, 0.020), orange, Ll);
     legs.push({ lg, up, lo, k });
   }
   const clamp01 = u => Math.max(0, Math.min(1, u)), ease = u => u * u * (3 - 2 * u);
@@ -20420,19 +20328,19 @@ function buildStormwing() {
   for (const s of [-1, 1]) gpBox(g, blue, 0.0025, 0.010, 0.120, s * 0.0390, 0.010, 0.040);   // light strips down both sides
   gpBox(g, blue, 0.040, 0.0025, 0.080, 0, 0.0415, 0.040);                // and one across the top
   gpCyl(g, mid, 0.040, 0.040, 0.040, 16, 0, 0.004, -0.058);              // the front trunnion
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0025, 6, 24), blue); ring.position.set(0, 0.004, -0.080); g.add(ring);
+  gpRing(g, blue, 0.038, 0.0025, [6, 24], 0, 0.004, -0.080);
   gpCyl(g, dark, 0.034, 0.034, 0.026, 16, 0, 0.004, -0.036);             // the rotor face
   // the spinning cluster: the render loop turns THIS on z while the trigger is held
   const cluster = new THREE.Group(); cluster.position.set(0, 0.004, -0.190); g.add(cluster);
   const bGeo = new THREE.CylinderGeometry(0.0088, 0.0088, 0.300, 10);
   for (let i = 0; i < 6; i++) {
     const a = i / 6 * Math.PI * 2, bx = Math.cos(a) * 0.024, by = Math.sin(a) * 0.024;
-    const b = new THREE.Mesh(bGeo, mid); b.rotation.x = Math.PI / 2; b.position.set(bx, by, 0); cluster.add(b);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0104, 0.0104, 0.020, 10), gray); m.rotation.x = Math.PI / 2; m.position.set(bx, by, -0.146); cluster.add(m);
+    gpMesh(cluster, bGeo, mid, bx, by, 0, Math.PI / 2);
+    gpMesh(cluster, new THREE.CylinderGeometry(0.0104, 0.0104, 0.020, 10), gray, bx, by, -0.146, Math.PI / 2);
   }
   [-0.090, 0.040, 0.130].forEach((z, i) => {
-    const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.014, 12), gray); clamp.rotation.x = Math.PI / 2; clamp.position.z = z; cluster.add(clamp);
-    if (i < 2) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.0022, 6, 20), blue); r.position.z = z - 0.010; cluster.add(r); }   // a blue ring at each clamp
+    gpMesh(cluster, new THREE.CylinderGeometry(0.036, 0.036, 0.014, 12), gray, 0, 0, z, Math.PI / 2);
+    if (i < 2) gpRing(cluster, blue, 0.037, 0.0022, [6, 20], 0, 0, z - 0.010);   // a blue ring at each clamp
   });
   g._barrelCluster = cluster; g._spinRate = 10;
   gpBox(g, dark, 0.030, 0.036, 0.046, 0, -0.046, 0.030);                 // the delinker
@@ -20443,7 +20351,7 @@ function buildStormwing() {
   const tips = [];
   for (const side of [-1, 1]) {
     const wing = new THREE.Group(); wing.position.set(side * 0.040, -0.010, 0.055); wing.rotation.order = 'YXZ'; g.add(wing);
-    const wpart = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(side * x, y, z); wing.add(m); return m; };
+    const wpart = (geo, mat, x, y, z) => { const m = gpMesh(wing, geo, mat, side * x, y, z); return m; };
     wpart(new THREE.BoxGeometry(0.170, 0.006, 0.066), gray, 0.085, 0, 0);                         // the main plate
     wpart(new THREE.BoxGeometry(0.050, 0.006, 0.040), gray, 0.195, 0, -0.012);                    // the tip
     wpart(new THREE.BoxGeometry(0.170, 0.0035, 0.004), blue, 0.085, 0.0045, -0.033);              // a light along the leading edge
@@ -20451,10 +20359,10 @@ function buildStormwing() {
     const barrels = [];
     for (const r of [0.070, 0.130]) {
       const bg = new THREE.Group(); bg.position.set(side * r, 0.0, -0.010); wing.add(bg);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.300, 10), mid); bar.rotation.x = Math.PI / 2; bar.position.z = -0.150; bg.add(bar);
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.0098, 0.0098, 0.030, 10), gray); sleeve.rotation.x = Math.PI / 2; sleeve.position.z = -0.012; bg.add(sleeve);
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0016, 6, 14), blue); band.position.z = -0.200; bg.add(band);
-      const flash = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), flashM); flash.position.z = -0.312; flash.visible = false; flash.userData.eqFx = true; bg.add(flash);
+      gpMesh(bg, new THREE.CylinderGeometry(0.0072, 0.0072, 0.300, 10), mid, 0, 0, -0.150, Math.PI / 2);
+      gpMesh(bg, new THREE.CylinderGeometry(0.0098, 0.0098, 0.030, 10), gray, 0, 0, -0.012, Math.PI / 2);
+      gpRing(bg, blue, 0.0085, 0.0016, [6, 14], 0, 0, -0.200);
+      const flash = gpBall(bg, flashM, 0.016, 0, 0, -0.312); flash.visible = false; flash.userData.eqFx = true;
       bg.visible = false; bg.scale.z = 0.001; barrels.push(bg); tips.push(flash);
     }
     wing.rotation.y = -side * Math.PI / 2;                                                       // folded back along the body
@@ -20472,8 +20380,8 @@ function buildStormwing() {
   for (const s of [-1, 1]) {
     gpCyl(g, hotM, 0.017, 0.012, 0.024, 12, s * 0.022, 0.050, 0.100);   // a flared dorsal nozzle (on top, where you can see the flame)
     const f = new THREE.Group(); f.position.set(s * 0.022, 0.050, 0.113); f.rotation.y = s * 0.10; f.userData.eqFx = true; g.add(f);
-    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.075, 10, 1, true), flameOut); outer.rotation.x = Math.PI / 2; outer.position.z = 0.0375; f.add(outer);
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.045, 8, 1, true), flameIn); inner.rotation.x = Math.PI / 2; inner.position.z = 0.0225; f.add(inner);
+    gpMesh(f, new THREE.ConeGeometry(0.016, 0.075, 10, 1, true), flameOut, 0, 0, 0.0375, Math.PI / 2);
+    gpMesh(f, new THREE.ConeGeometry(0.008, 0.045, 8, 1, true), flameIn, 0, 0, 0.0225, Math.PI / 2);
     f.visible = false; flames.push(f);
   }
   let heat = 0, hold = 0;
@@ -20572,19 +20480,19 @@ function buildBreachProtocolAK() {
   for (const sd of [-1, 1]) {
     gpCyl(g, dark, 0.0068, 0.0068, 0.056, 12, sd * 0.029, 0.010, 0.186);
     gpCyl(g, steel, 0.0036, 0.0036, 0.080, 10, sd * 0.029, 0.010, 0.238);
-    for (const z of [0.150, 0.280]) { const j = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 10, 8), steel); j.position.set(sd * 0.029, 0.010, z); g.add(j); }
+    for (const z of [0.150, 0.280]) gpBall(g, steel, 0.0068, sd * 0.029, 0.010, z, 10, 8);
   }
   // hydraulic piston under the barrel: the housing is fixed, the rod is driven back by every shot
   gpCyl(g, dark, 0.0070, 0.0070, 0.074, 12, 0, -0.019, -0.272);
   gpBox(g, armor, 0.014, 0.012, 0.020, 0, -0.011, -0.250);       // its bracket
   const rodHome = -0.330;
   const rod = new THREE.Group(); rod.position.set(0, -0.019, rodHome); g.add(rod);
-  { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.060, 10), steel); r.rotation.x = Math.PI / 2; rod.add(r);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0056, 0.0056, 0.008, 10), crimson); cap.rotation.x = Math.PI / 2; cap.position.z = -0.032; rod.add(cap); }
+  { gpMesh(rod, new THREE.CylinderGeometry(0.0036, 0.0036, 0.060, 10), steel, 0, 0, 0, Math.PI / 2);
+    gpMesh(rod, new THREE.CylinderGeometry(0.0056, 0.0056, 0.008, 10), crimson, 0, 0, -0.032, Math.PI / 2); }
   // muzzle shroud: a squared sleeve round the brake, a warning light inside it; it slides forward in the inspect
   const shroud = new THREE.Group(); const shroudHome = -0.553; shroud.position.set(0, 0.018, shroudHome); g.add(shroud);
   { const L = 0.056, W = 0.040, H = 0.034, T = 0.0045;
-    const b = (mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); shroud.add(m); return m; };
+    const b = (mat, w, h, d, x, y, z) => { const m = gpMesh(shroud, new THREE.BoxGeometry(w, h, d), mat, x, y, z); return m; };
     b(armor, W, T, L, 0, H / 2 - T / 2, 0); b(armor, W, T, L, 0, -H / 2 + T / 2, 0);
     b(armor, T, H, L, W / 2 - T / 2, 0, 0); b(armor, T, H, L, -W / 2 + T / 2, 0, 0);
     b(hi, W + 0.004, 0.004, 0.008, 0, H / 2 - 0.002, L / 2 - 0.004);                       // a lip at the front
@@ -20597,7 +20505,7 @@ function buildBreachProtocolAK() {
   const plates = [];
   for (const sx of [-1, 1]) for (const z of [-0.208, -0.290]) {
     const p = new THREE.Group(); armorRig.add(p);
-    const add = (mat, w, h, d, x, y, zz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, zz); m.castShadow = true; p.add(m); };
+    const add = (mat, w, h, d, x, y, zz) => { gpBox(p, mat, w, h, d, x, y, zz); };
     add(armor, 0.0075, 0.056, 0.074, 0, 0, 0);
     add(hi, 0.009, 0.007, 0.074, 0, 0.0305, 0);
     add(hi, 0.009, 0.007, 0.074, 0, -0.0305, 0);
@@ -20609,10 +20517,10 @@ function buildBreachProtocolAK() {
   const rails = new THREE.Group(); rails.userData.eqFx = true; g.add(rails);
   const feeders = [];
   for (const sx of [-1, 1]) {
-    for (const y of [0.034, 0.002]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.0034, 0.0042, 0.150), railM); r.position.set(sx * 0.0262, y, -0.250); rails.add(r); }
-    const f = new THREE.Mesh(new THREE.BoxGeometry(0.0046, 0.014, 0.020), crimson); f.position.set(sx * 0.0262, 0.018, -0.215); rails.add(f); feeders.push(f);
+    for (const y of [0.034, 0.002]) gpMesh(rails, new THREE.BoxGeometry(0.0034, 0.0042, 0.150), railM, sx * 0.0262, y, -0.250);
+    const f = gpMesh(rails, new THREE.BoxGeometry(0.0046, 0.014, 0.020), crimson, sx * 0.0262, 0.018, -0.215); feeders.push(f);
   }
-  const sweep = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.090, 0.004), additive(0xff2a3a, 0.30)); sweep.userData.eqFx = true; sweep.visible = false; sweep.position.y = 0.018; g.add(sweep);
+  const sweep = gpMesh(g, new THREE.BoxGeometry(0.064, 0.090, 0.004), additive(0xff2a3a, 0.30), 0, 0.018); sweep.userData.eqFx = true; sweep.visible = false;
 
   // ── the breach hologram, out in front of the muzzle ──
   const DW = 0.130, DH = 0.210, QW = DW / 2, QH = DH / 2;
@@ -20626,10 +20534,10 @@ function buildBreachProtocolAK() {
     quarters.push({ q, qx, qy, fill, line });
   }
   const hinges = [];
-  for (const y of [-0.075, 0, 0.075]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.014, 0.006), additive(0xff6a70, 0.9)); h.position.set(-DW / 2 - 0.004, y, 0); holo.add(h); hinges.push(h); }
-  { const k = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.006, 0.006), additive(0xff6a70, 0.9)); k.position.set(DW / 2 - 0.014, -0.004, 0); holo.add(k); }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.0035, DH, 0.0035), additive(0xffd0d4, 1)); beam.position.set(-DW / 2, DH / 2, 0.002); beam.visible = false; holo.add(beam);
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 6), additive(0xffffff, 1)); dot.visible = false; holo.add(dot);
+  for (const y of [-0.075, 0, 0.075]) { const h = gpMesh(holo, new THREE.BoxGeometry(0.008, 0.014, 0.006), additive(0xff6a70, 0.9), -DW / 2 - 0.004, y); hinges.push(h); }
+  gpMesh(holo, new THREE.BoxGeometry(0.014, 0.006, 0.006), additive(0xff6a70, 0.9), DW / 2 - 0.014, -0.004);
+  const beam = gpMesh(holo, new THREE.BoxGeometry(0.0035, DH, 0.0035), additive(0xffd0d4, 1), -DW / 2, DH / 2, 0.002); beam.visible = false;
+  const dot = gpBall(holo, additive(0xffffff, 1), 0.0065, 0, 0, 0); dot.visible = false;
   const lab1 = lettering('SIMULATING BREACH...', 0.170, 0.030, 40, '#ff4a58', 'rgba(30,0,4,0.55)');
   const lab2 = lettering('BREACH POINT IDENTIFIED', 0.170, 0.030, 36, '#ff4a58', 'rgba(30,0,4,0.55)');
   const label = lab1; label.position.set(0, DH / 2 + 0.032, 0.004); holo.add(label); lab2.position.copy(label.position); lab2.visible = false; holo.add(lab2);
@@ -20750,7 +20658,7 @@ function buildClockworkDragon() {
   const amber = gpGlow(0xffa81c);
   const eyeGlow = gpLight(0xffa81c, 0.25);
   const clamp01 = u => Math.max(0, Math.min(1, u)), ease = u => u * u * (3 - 2 * u);
-  const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; parent.add(m); return m; };
+  const add = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = gpMesh(parent, geo, mat, x, y, z, rx, ry, rz); m.castShadow = true; return m; };
   const box = (parent, mat, w, h, d, x, y, z, rx, ry, rz) => add(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz);
   const cone = (parent, mat, r, h, seg, x, y, z, rx, ry, rz) => add(parent, new THREE.ConeGeometry(r, h, seg), mat, x, y, z, rx, ry, rz);
 
@@ -20766,7 +20674,7 @@ function buildClockworkDragon() {
     cone(head, dbronze, 0.011, 0.070, 6, sd * 0.034, 0.088, -0.118, 0.95, 0, sd * 0.16);   // horns, swept back
     cone(head, dbronze, 0.007, 0.040, 6, sd * 0.044, 0.070, -0.100, 1.2, 0, sd * 0.45);    // and a small one below it
     const eye = box(head, amber, 0.008, 0.008, 0.016, sd * 0.0525, 0.058, -0.140);        // the eyes
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), eyeGlow); glow.position.set(sd * 0.054, 0.058, -0.140); glow.userData.eqFx = true; head.add(glow);
+    gpBall(head, eyeGlow, 0.014, sd * 0.054, 0.058, -0.140).userData.eqFx = true;
     for (let i = 0; i < 5; i++) cone(head, bronze, 0.0042, 0.015, 4, sd * 0.037, 0.0515, -0.185 - i * 0.034, Math.PI);   // upper teeth, pointing down
   }
   const jaw = new THREE.Group(); jaw.position.set(0, -0.046, -0.118); head.add(jaw);          // the one hinge
@@ -20792,8 +20700,8 @@ function buildClockworkDragon() {
   // ── two brass gears by the ammunition feed (the left side), turning against each other ──
   const gearMk = (z, teeth) => {
     const gr = new THREE.Group(); gr.position.set(-0.0835, 0.014, z); g.add(gr);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.006, 20), brass); body.rotation.z = Math.PI / 2; gr.add(body);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.010, 10), iron); hub.rotation.z = Math.PI / 2; hub.position.x = -0.002; gr.add(hub);
+    gpMesh(gr, new THREE.CylinderGeometry(0.0155, 0.0155, 0.006, 20), brass, 0, 0, 0, 0, 0, Math.PI / 2);
+    gpMesh(gr, new THREE.CylinderGeometry(0.0052, 0.0052, 0.010, 10), iron, -0.002, 0, 0, 0, 0, Math.PI / 2);
     for (let i = 0; i < teeth; i++) { const a = i / teeth * Math.PI * 2; const t = box(gr, brass, 0.006, 0.0058, 0.0064, 0, Math.sin(a) * 0.0172, Math.cos(a) * 0.0172, -a); }
     return gr;
   };
@@ -20810,8 +20718,8 @@ function buildClockworkDragon() {
   const flameOut = gpLight(0xff5a14, 0.75, { side: THREE.DoubleSide });
   const flameIn = gpLight(0xffd25a, 0.9, { side: THREE.DoubleSide });
   const fire = new THREE.Group(); fire.position.set(0, 0.006, -0.325); fire.visible = false; fire.userData.eqFx = true; g.add(fire);
-  { const o = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.34, 10, 1, true), flameOut); o.rotation.x = -Math.PI / 2; o.position.z = -0.17; fire.add(o);
-    const n = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.22, 8, 1, true), flameIn); n.rotation.x = -Math.PI / 2; n.position.z = -0.11; fire.add(n); }
+  { gpMesh(fire, new THREE.ConeGeometry(0.034, 0.34, 10, 1, true), flameOut, 0, 0, -0.17, -Math.PI / 2);
+    gpMesh(fire, new THREE.ConeGeometry(0.017, 0.22, 8, 1, true), flameIn, 0, 0, -0.11, -Math.PI / 2); }
   let roar = null;
   try {
     const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
@@ -20822,8 +20730,7 @@ function buildClockworkDragon() {
   } catch (e) { roar = null; }
   const puffs = [];
   for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 5), gpGlow(0x8a8580, 0.5, { depthWrite: false }));
-    m.visible = false; m.userData.eqFx = true; g.add(m); puffs.push({ m, t: 9 });
+    const m = gpBall(g, gpGlow(0x8a8580, 0.5, { depthWrite: false }), 0.010, 0, 0, 0, 6, 5); m.visible = false; m.userData.eqFx = true; puffs.push({ m, t: 9 });
   }
 
   // ── motion ──
@@ -21106,7 +21013,7 @@ function buildFractureCrossbow() {
   addFrag(piece(rail(-0.255, -0.095)), V(0, 0.002, -0.006), { a: 0.0014 });
   const railB = piece(rail(-0.078, 0.075));
   { const lens = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.060), obsidian); lens.position.set(0, 0.044, 0.010); railB.add(edges(lens));
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.004, 10), violet); glass.rotation.x = Math.PI / 2; glass.position.set(0, 0.044, -0.022); railB.add(glass); }
+    gpMesh(railB, new THREE.CylinderGeometry(0.0055, 0.0055, 0.004, 10), violet, 0, 0.044, -0.022, Math.PI / 2); }
   addFrag(railB, V(0, 0.004, 0.006), { a: 0.0014 });
   // the stock: four disconnected pieces of a shattered frame
   [
@@ -21118,8 +21025,8 @@ function buildFractureCrossbow() {
   // the grip (with its guard and trigger) and the foregrip: where the hands are, so they hardly drift
   {
     const grip = piece(side([[0.062,-0.030],[0.030,-0.086],[-0.004,-0.088],[0.004,-0.030],[0.030,-0.040]], 0.028));
-    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0032, 6, 12, Math.PI * 1.05), obsidian); guard.rotation.set(0, Math.PI / 2, -0.4); guard.position.set(0, -0.032, -0.004); grip.add(guard);
-    const trig = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.014, 0.005), violet); trig.position.set(0, -0.024, -0.004); trig.rotation.x = 0.2; grip.add(trig);
+    gpRing(grip, obsidian, 0.018, 0.0032, [6, 12, Math.PI * 1.05], 0, -0.032, -0.004, 0, Math.PI / 2, -0.4);
+    gpMesh(grip, new THREE.BoxGeometry(0.005, 0.014, 0.005), violet, 0, -0.024, -0.004, 0.2);
     addFrag(grip, V(0, -0.004, 0), { a: 0.0007 });
     const fore = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.044, 0.030), [obsidian, obsidian, obsidian, obsidian, obsidian, obsidian]); fore.position.set(0, -0.026, -0.152);
     addFrag(piece(edges(fore)), V(0, -0.008, 0), { a: 0.0007 });
@@ -21132,15 +21039,13 @@ function buildFractureCrossbow() {
   }
   // the bolt, lying in the groove across the gap in the rail
   const bolt = new THREE.Group(); bolt.position.set(0, 0.039, -0.126); g.add(bolt);
-  { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.180, 8), obsidian); sh.rotation.x = Math.PI / 2; bolt.add(sh);
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.026, 6), violet); head.rotation.x = -Math.PI / 2; head.position.z = -0.100; bolt.add(head);
-    for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.012, 0.020), inside); f.position.z = 0.084; f.rotation.z = i * Math.PI * 2 / 3; bolt.add(f); } }
+  { gpMesh(bolt, new THREE.CylinderGeometry(0.0034, 0.0034, 0.180, 8), obsidian, 0, 0, 0, Math.PI / 2);
+    gpMesh(bolt, new THREE.ConeGeometry(0.0075, 0.026, 6), violet, 0, 0, -0.100, -Math.PI / 2);
+    for (let i = 0; i < 3; i++) gpMesh(bolt, new THREE.BoxGeometry(0.0035, 0.012, 0.020), inside, 0, 0, 0.084, 0, 0, i * Math.PI * 2 / 3); }
   // the core: a violet crystal hanging in the gap between R3 and R4, with a soft halo
   const core = new THREE.Group(); core.position.set(0, 0.006, -0.122); g.add(core);
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.011, 0), new THREE.MeshPhongMaterial({ color: 0xc08cff, emissive: 0x7a2cff, shininess: 200, specular: 0xffffff }));
-  crystal.scale.set(0.8, 1.5, 0.8); core.add(crystal);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.020, 12, 8), gpLight(0x9a52ff, 0.22));
-  core.add(halo);
+  const crystal = gpMesh(core, new THREE.OctahedronGeometry(0.011, 0), new THREE.MeshPhongMaterial({ color: 0xc08cff, emissive: 0x7a2cff, shininess: 200, specular: 0xffffff })); crystal.scale.set(0.8, 1.5, 0.8);
+  const halo = gpBall(core, gpLight(0x9a52ff, 0.22), 0.020, 0, 0, 0, 12, 8);
   const flash = makeMuzzleFlash(); flash.position.set(0, 0.034, -0.262); g.add(flash);
   g._flash = flash; g._kickZ = 0.006; g._greebled = true; g._handDetailed = true;
   g._fractureCount = frags.length;
@@ -21197,14 +21102,12 @@ function buildBlueprintAK() {
   // The dimension line over the top, with its end ticks.
   const dim = gpGlow(0x8aeaff);
   const top = B.max.y + 0.022, len = B.max.z - B.min.z;
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.0015, 0.0015, len), dim);
-  bar.position.set(0, top, (B.max.z + B.min.z) / 2); g.add(bar);
+  gpMesh(g, new THREE.BoxGeometry(0.0015, 0.0015, len), dim, 0, top, (B.max.z + B.min.z) / 2);
   for (const z of [B.min.z, B.max.z]) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.0015, 0.016, 0.0015), dim); t.position.set(0, top, z); g.add(t);
+    gpMesh(g, new THREE.BoxGeometry(0.0015, 0.016, 0.0015), dim, 0, top, z);
   }
   // Held: a faint scan line roaming it, and a hologram's flicker.
-  const scan = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.14), gpLight(0x8aeaff, 0.16, { side: THREE.DoubleSide }));
-  scan.userData.eqFx = true; g.add(scan);
+  const scan = gpMesh(g, new THREE.PlaneGeometry(0.09, 0.14), gpLight(0x8aeaff, 0.16, { side: THREE.DoubleSide })); scan.userData.eqFx = true;
   g._tick = (dt, now, assembling) => {
     scan.visible = !assembling;
     const u = (Math.sin(now * 0.9) + 1) / 2;
@@ -21236,9 +21139,7 @@ function buildGlitchVector() {
   g.position.copy(at);
   const loose = [];
   for (let i = 0; i < 9; i++) {
-    const px = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.008), i % 2 ? mag : cyan);
-    px.position.set((i % 3 - 1) * 0.014, B.max.y + 0.006 + (i % 3) * 0.012, B.max.z - 0.02 - i * 0.02);
-    g.add(px); loose.push(px);
+    const px = gpMesh(g, new THREE.BoxGeometry(0.008, 0.008, 0.008), i % 2 ? mag : cyan, (i % 3 - 1) * 0.014, B.max.y + 0.006 + (i % 3) * 0.012, B.max.z - 0.02 - i * 0.02); loose.push(px);
   }
   // Held: a burst every second or so. Whole top-level pieces jump somewhere wrong, a few blink out, and the loose pixels shuffle; never the hands,
   // the flash or an assembly the reload drives, and all of it is put back exactly -- by the burst ending, a reload starting, or _calm.
@@ -21356,8 +21257,7 @@ function buildNeonAnarchy() {
   gpPlate(rig, blk, [[-0.050, 0.022], [0.050, 0.026], [0.092, 0.014], [0.090, -0.008], [-0.010, -0.010]], 0.005, 0.0275);
   const labA = _naLabelTex('a'), labB = _naLabelTex('b');
   const decal = (parent, tex, w, h, x, y, z, fallback) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex || null, color: tex ? 0xdddddd : fallback, side: THREE.DoubleSide }));
-    m.position.set(x, y, z); m.rotation.y = Math.PI / 2; parent.add(m); return m;
+    const m = gpMesh(parent, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex || null, color: tex ? 0xdddddd : fallback, side: THREE.DoubleSide }), x, y, z, 0, Math.PI / 2); return m;
   };
   decal(rig, labB, 0.060, 0.026, 0.0266, 0.007, -0.062, 0xff2bd6);
   // ── The two sliding panels, hinged at their rear edge so the inspect can swing them open like doors ──
@@ -21395,8 +21295,7 @@ function buildNeonAnarchy() {
   gpCyl(rig, blk, 0.0118, 0.0118, 0.020, 8, 0, 0.010, -0.238);
   gpCyl(rig, accent, 0.0123, 0.0123, 0.003, 8, 0, 0.010, -0.222);
   for (const sd of [-1, 1]) box(cr, 0.003, 0.012, 0.014, sd * 0.0130, 0.010, -0.240);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.018, 5, 4), gpGlow(0xff2a6a));
-  flash.visible = false; flash.position.set(0, 0.010, -0.262); rig.add(flash);
+  const flash = gpBall(rig, gpGlow(0xff2a6a), 0.018, 0, 0.010, -0.262, 5, 4); flash.visible = false;
   g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
   // ── The hologram counter: a screen on a stalk, left of the sight line, turned to face you ──
   box(blk, 0.003, 0.020, 0.003, -0.030, 0.060, 0.034); box(cr, 0.012, 0.003, 0.012, -0.030, 0.0485, 0.034);
@@ -21435,13 +21334,13 @@ function buildNeonAnarchy() {
   // ── The skull: red, low-poly, facing you, rising on a beam over the receiver ──
   const skull = new THREE.Group(); skull.visible = false; skull.position.set(0, 0.06, 0.010); rig.add(skull);
   const skM = gpGlow(0xff1030, 0.88), blkB = gpGlow(0x000000);
-  const cran = new THREE.Mesh(new THREE.IcosahedronGeometry(0.026, 0), skM); cran.scale.set(1, 0.92, 1.05); cran.position.y = 0.020; skull.add(cran);
+  gpMesh(skull, new THREE.IcosahedronGeometry(0.026, 0), skM, 0, 0.020).scale.set(1, 0.92, 1.05);
   box(skM, 0.030, 0.014, 0.026, 0, -0.006, 0.004, skull);
   for (let i = -2; i <= 2; i++) box(blkB, 0.0022, 0.007, 0.002, i * 0.0058, -0.012, 0.0175, skull);                  // teeth gaps
   for (const sd of [-1, 1]) box(blkB, 0.010, 0.011, 0.008, sd * 0.0112, 0.018, 0.0225, skull);                        // eye sockets
   box(blkB, 0.005, 0.008, 0.006, 0, 0.007, 0.0255, skull, 0, 0, Math.PI / 4);                                       // nose
-  const rings = [0.022, 0.032, 0.042].map((r, i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0013, 4, 12), addGlow(0xff2040, 0.6 - i * 0.12)); t.rotation.x = Math.PI / 2; t.position.y = -0.012 - i * 0.010; skull.add(t); return t; });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.030, 0.06, 6, 1, true), addGlow(0xff2040, 0.16)); beam.position.y = -0.045; skull.add(beam);
+  const rings = [0.022, 0.032, 0.042].map((r, i) => { const t = gpRing(skull, addGlow(0xff2040, 0.6 - i * 0.12), r, 0.0013, [4, 12], 0, -0.012 - i * 0.010, 0, Math.PI / 2); return t; });
+  gpMesh(skull, new THREE.CylinderGeometry(0.004, 0.030, 0.06, 6, 1, true), addGlow(0xff2040, 0.16), 0, -0.045);
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                // 100% low-poly: never rounded off
   // ── Motion ──
   const S = { aim: 0, heat: 0, shot: 0, rp: 0, chase: 0, open: 0, swing: 0, kick: 0, glow: 1, flashK: 0, skull: 0, mode: 'ammo' };
@@ -21572,7 +21471,7 @@ function buildDiscoInferno() {
   gpCyl(g, chrome, 0.020, 0.020, 0.012, 10, 0, 0.014, -0.272);
   gpCyl(g, blk, 0.0145, 0.0145, 0.014, 8, 0, 0.014, -0.276);
   const pilotMat = gpGlow(0xff7ad8, 0.9);
-  const pilot = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.030, 6), pilotMat); pilot.rotation.x = -Math.PI / 2; pilot.position.set(0.020, 0.030, -0.286); g.add(pilot);
+  const pilot = gpMesh(g, new THREE.ConeGeometry(0.007, 0.030, 6), pilotMat, 0.020, 0.030, -0.286, -Math.PI / 2);
   gpCyl(g, chromeD, 0.0032, 0.0032, 0.100, 5, 0.020, 0.030, -0.230);
   gpPlate(g, blk, [[0.040, -0.008], [0.070, -0.022], [0.074, -0.096], [0.044, -0.110], [0.020, -0.048], [0.018, -0.012]], 0.036, 0);   // pistol grip
   for (let i = 0; i < 3; i++) gpBox(g, pink, 0.038, 0.004, 0.030, 0, -0.050 - i * 0.015, 0.058 + i * 0.002 , 0.0, 0, 0);
@@ -21616,7 +21515,7 @@ function buildDiscoInferno() {
   for (const z of [-0.066, 0.066]) gpCyl(tank, chrome, 0.021, 0.021, 0.012, 8, 0, 0, z);
   for (const z of [-0.030, 0.030]) gpCyl(tank, purple, 0.0205, 0.0205, 0.006, 8, 0, 0, z);
   gpCyl(tank, pink, 0.006, 0.006, 0.010, 6, 0, 0.0225, 0.040, 0, 0);               // the filler cap
-  const bubbles = [0, 1, 2, 3, 4].map(i => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), PAL[4]); b.position.set((i % 2 - 0.5) * 0.008, 0, -0.045 + i * 0.022); tank.add(b); return b; });
+  const bubbles = [0, 1, 2, 3, 4].map(i => { const b = gpMesh(tank, new THREE.BoxGeometry(0.004, 0.004, 0.004), PAL[4], (i % 2 - 0.5) * 0.008, 0, -0.045 + i * 0.022); return b; });
   gpBox(g, chromeD, 0.020, 0.006, 0.018, 0.031, 0.012, 0.060);                      // bracket
   gpBox(g, chromeD, 0.018, 0.006, 0.012, 0.030, 0.026, -0.010); gpCyl(g, chromeD, 0.0045, 0.0045, 0.020, 5, 0.026, 0.020, -0.010, 0, Math.PI / 2);   // feed line to the wand
   // ── Four spotlights round the nozzle ──
@@ -21626,8 +21525,7 @@ function buildDiscoInferno() {
     const arm = new THREE.Group(); hinge.add(arm);
     gpCyl(arm, chromeD, 0.0035, 0.0085, 0.024, 6, 0, 0, -0.012);
     gpCyl(arm, PAL[i + 1], 0.0075, 0.0075, 0.002, 6, 0, 0, -0.0245);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.020, 0.13, 8, 1, true), addGlow([0xff2bb0, 0x2bf0ff, 0xffe24a, 0x4aff9a][i], 0.24));
-    beam.rotation.x = Math.PI / 2; beam.position.z = -0.0245 - 0.065; beam.visible = false; arm.add(beam);
+    const beam = gpMesh(arm, new THREE.CylinderGeometry(0.003, 0.020, 0.13, 8, 1, true), addGlow([0xff2bb0, 0x2bf0ff, 0xffe24a, 0x4aff9a][i], 0.24), 0, 0, -0.0245 - 0.065, Math.PI / 2); beam.visible = false;
     return { hinge, arm, beam };
   });
   // ── The dance floor the inspect throws down ──
@@ -21635,13 +21533,12 @@ function buildDiscoInferno() {
   const fl = [];
   for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
     const m = gpGlow(0xff2bb0, 0.9);
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.043, 0.002, 0.043), m); t.position.set((i - 2.5) * 0.048, 0, (j - 2.5) * 0.048); floor.add(t); fl.push({ t, m, i, j });
+    const t = gpMesh(floor, new THREE.BoxGeometry(0.043, 0.002, 0.043), m, (i - 2.5) * 0.048, 0, (j - 2.5) * 0.048); fl.push({ t, m, i, j });
   }
   // ── Confetti the muzzle throws ──
   const confetti = [];
-  for (let i = 0; i < 24; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 0.002), PAL[i % 6]); c.visible = false; g.add(c); confetti.push({ c, v: new THREE.Vector3(), life: 0 }); }
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.038, 6, 5), gpGlow(0xff2bb0));
-  flash.visible = false; flash.position.set(0, 0.014, -0.300); g.add(flash);
+  for (let i = 0; i < 24; i++) { const c = gpMesh(g, new THREE.BoxGeometry(0.007, 0.007, 0.002), PAL[i % 6]); c.visible = false; confetti.push({ c, v: new THREE.Vector3(), life: 0 }); }
+  const flash = gpBall(g, gpGlow(0xff2bb0), 0.038, 0, 0.014, -0.300, 6, 5); flash.visible = false;
   g._flash = flash; g._kickZ = 0.004; g._greebled = true; g._handDetailed = true;
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
   // ── Motion ──
@@ -21916,12 +21813,12 @@ function buildAbyssalSovereign() {
   for (let i = 0; i < 7; i++) gpCyl(g, bone, 0.0026, 0.0003, 0.015, 4, 0, -0.058, -0.040 + i * 0.012, Math.PI, 0);                              // its teeth, pointing up
   // the hollow eye socket on the side you see; on the far side, cracks and a half-closed socket
   gpCyl(g, abyss, 0.0175, 0.0175, 0.004, 10, -0.0295, 0.028, 0.040, 0, Math.PI / 2);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0042, 5, 10), bone); rim.rotation.y = Math.PI / 2; rim.position.set(-0.0305, 0.028, 0.040); g.add(rim);
+  gpRing(g, bone, 0.0195, 0.0042, [5, 10], -0.0305, 0.028, 0.040, 0, Math.PI / 2);
   box(glowC, 0.002, 0.003, 0.003, -0.0262, 0.030, 0.044);                                                                                      // a pinprick of light, far back in the dark
   gpCyl(g, abyss, 0.0095, 0.0095, 0.004, 8, 0.0295, 0.026, 0.050, 0, Math.PI / 2);
   box(boneD, 0.003, 0.010, 0.020, 0.0305, 0.034, 0.050, g, 0, 0, 0.5);
   [[0.040, 0.030, 0.04, 0.6], [0.040, -0.004, 0.05, -0.4], [0.075, 0.014, 0.04, 0.2]].forEach(([z, y, l, r]) => box(abyss, 0.002, 0.003, l, 0.0298, y, z, g, 0, 0, r));
-  const coral = (x, y, z, n, m) => { for (let i = 0; i < n; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.004 + (i % 3) * 0.0012, 0.014 + (i % 4) * 0.005, 4), m); c.position.set(x + (i % 3 - 1) * 0.005, y + (i % 2) * 0.003, z + (i % 4 - 1.5) * 0.005); c.rotation.set((i % 3 - 1) * 0.5, 0, (i % 2 ? 1 : -1) * 0.6); g.add(c); } };
+  const coral = (x, y, z, n, m) => { for (let i = 0; i < n; i++) gpMesh(g, new THREE.ConeGeometry(0.004 + (i % 3) * 0.0012, 0.014 + (i % 4) * 0.005, 4), m, x + (i % 3 - 1) * 0.005, y + (i % 2) * 0.003, z + (i % 4 - 1.5) * 0.005, (i % 3 - 1) * 0.5, 0, (i % 2 ? 1 : -1) * 0.6); };
   coral(0.026, 0.040, 0.082, 6, coralA); coral(0.024, 0.008, 0.100, 4, coralB); coral(-0.018, 0.050, 0.098, 4, coralA); coral(0.020, 0.054, 0.020, 3, coralB);
   // ── The spine that is the magazine tube, and the barrel it carries ──
   for (let i = 0; i < 10; i++) { gpCyl(g, i % 2 ? boneD : bone, 0.0105, 0.0105, 0.016, 8, 0, -0.008, -0.060 - i * 0.024); gpBox(g, boneD, 0.004, 0.012, 0.008, 0, 0.006, -0.060 - i * 0.024); }
@@ -21938,7 +21835,7 @@ function buildAbyssalSovereign() {
     const m = { g: mg, a, teeth: [] };
     for (let k = 0; k < 6; k++) {
       const b = k * Math.PI / 3, pv = new THREE.Group(); pv.position.set(Math.cos(b) * 0.0118, Math.sin(b) * 0.0118, -0.0155); mg.add(pv);
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0030, 0.0125, 4), bone); tooth.rotation.x = -Math.PI / 2; tooth.position.z = -0.0062; pv.add(tooth);
+      gpMesh(pv, new THREE.ConeGeometry(0.0030, 0.0125, 4), bone, 0, 0, -0.0062, -Math.PI / 2);
       m.teeth.push({ pv, r: new THREE.Vector3(Math.cos(b), Math.sin(b), 0), ph: i * 6 + k }); teeth.push(m.teeth[k]);
     }
     mouths.push(m);
@@ -21946,8 +21843,8 @@ function buildAbyssalSovereign() {
   // the eye that waits in the top mouth, behind two lids
   const eyeG = new THREE.Group(); eyeG.position.set(0, 0, -0.003); eyeG.scale.setScalar(0.01); eyeG.visible = false; mouths[0].g.add(eyeG);
   eyeG.add(new THREE.Mesh(new THREE.SphereGeometry(0.0082, 8, 6), eyeM));
-  const iris = new THREE.Mesh(new THREE.TorusGeometry(0.0046, 0.0012, 4, 10), glowC); iris.position.z = -0.0074; eyeG.add(iris);
-  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0030, 6, 5), pupilM); pupil.position.z = -0.0078; pupil.scale.set(1, 1, 0.5); eyeG.add(pupil);
+  gpRing(eyeG, glowC, 0.0046, 0.0012, [4, 10], 0, 0, -0.0074);
+  const pupil = gpBall(eyeG, pupilM, 0.0030, 0, 0, -0.0078, 6, 5); pupil.scale.set(1, 1, 0.5);
   const lidU = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.0075, 0.004), bone), lidL = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.0075, 0.004), bone);
   lidU.position.set(0, 0.0042, -0.0165); lidL.position.set(0, -0.0042, -0.0165); mouths[0].g.add(lidU, lidL);
   // ── Lure tendrils: a chain of jointed segments with a bright bulb at the tip ──
@@ -21956,12 +21853,12 @@ function buildAbyssalSovereign() {
     const joints = []; let parent = root;
     for (let i = 0; i < segs; i++) {
       const j = new THREE.Group(); j.position.y = i ? len : 0; parent.add(j);
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(th * (1 - i / (segs + 2)), th * (1 - (i + 1) / (segs + 2)), len, 5), i % 2 ? boneD : abyss); seg.position.y = len / 2; j.add(seg);
+      gpMesh(j, new THREE.CylinderGeometry(th * (1 - i / (segs + 2)), th * (1 - (i + 1) / (segs + 2)), len, 5), i % 2 ? boneD : abyss, 0, len / 2);
       joints.push(j); parent = j;
     }
     const tip = new THREE.Group(); tip.position.y = len; parent.add(tip);
-    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(bulb, 0), bulbM); tip.add(b);
-    const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(bulb * 2.2, 0), addGlow(0x4af0d8, 0.28)); tip.add(halo);
+    const b = gpMesh(tip, new THREE.IcosahedronGeometry(bulb, 0), bulbM);
+    const halo = gpMesh(tip, new THREE.IcosahedronGeometry(bulb * 2.2, 0), addGlow(0x4af0d8, 0.28));
     return { root, joints, bulb: b, halo, curl };
   };
   const tends = [tendril(-0.010, 0.050, 0.010, 5, 0.020, 0.0030, 0.0055, -0.20), tendril(0.014, 0.052, 0.038, 4, 0.018, 0.0027, 0.0048, -0.26), tendril(-0.016, 0.048, 0.064, 4, 0.016, 0.0024, 0.0042, -0.30)];
@@ -21987,17 +21884,16 @@ function buildAbyssalSovereign() {
   const jawU = new THREE.Group(), jawL = new THREE.Group(); gul.add(jawU, jawL);
   box(bone, 0.034, 0.005, 0.030, -0.017, 0.002, 0, jawU); box(bone, 0.034, 0.005, 0.030, -0.017, -0.002, 0, jawL);
   for (let i = 0; i < 4; i++) { gpCyl(jawU, bone, 0.0026, 0.0003, 0.011, 4, -0.006 - i * 0.008, -0.005, -0.009 + (i % 2) * 0.018, 0, 0); gpCyl(jawL, bone, 0.0026, 0.0003, 0.011, 4, -0.006 - i * 0.008, 0.005, 0.009 - (i % 2) * 0.018, Math.PI, 0); }
-  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), glowC); throat.position.set(0.001, 0, 0); throat.scale.setScalar(0.01); gul.add(throat);
+  const throat = gpBall(gul, glowC, 0.008, 0.001, 0, 0, 6, 5); throat.scale.setScalar(0.01);
   const shell = new THREE.Group(); shell.visible = false; g.add(shell);
   gpCyl(shell, new THREE.MeshPhongMaterial({ color: 0xb02a2a, shininess: 50, flatShading: true }), 0.0082, 0.0082, 0.030, 8, 0, 0, 0, 0, Math.PI / 2);
   gpCyl(shell, new THREE.MeshPhongMaterial({ color: 0xc89a3c, shininess: 120, flatShading: true }), 0.0086, 0.0086, 0.010, 8, 0.016, 0, 0, 0, Math.PI / 2);
   // ── Fins: thin, translucent, waving ──
   const finShape = new THREE.Shape(); finShape.moveTo(0, 0); finShape.lineTo(0.052, 0.030); finShape.lineTo(0.066, 0.000); finShape.lineTo(0.050, -0.034); finShape.closePath();
-  const fins = [-1, 1].map(sd => { const f = new THREE.Mesh(new THREE.ShapeGeometry(finShape), addGlow(0x6af0ff, 0.26)); f.position.set(sd * 0.030, 0.006, 0.090); f.rotation.set(0, sd * Math.PI / 2 + sd * 0.3, 0); f._sd = sd; g.add(f); return f; });
+  const fins = [-1, 1].map(sd => { const f = gpMesh(g, new THREE.ShapeGeometry(finShape), addGlow(0x6af0ff, 0.26), sd * 0.030, 0.006, 0.090, 0, sd * Math.PI / 2 + sd * 0.3); f._sd = sd; return f; });
   const dorsal = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.040, 0.034), new THREE.Vector2(0.050, 0), new THREE.Vector2(0.026, -0.006)])), addGlow(0x6af0ff, 0.22));
   dorsal.position.set(0, 0.056, 0.100); dorsal.rotation.set(0, Math.PI / 2, 0); g.add(dorsal);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.030, 6, 5), gpGlow(0x7ffff0));
-  flash.visible = false; flash.position.set(0, 0.020, -0.376); g.add(flash);
+  const flash = gpBall(g, gpGlow(0x7ffff0), 0.030, 0, 0.020, -0.376, 6, 5); flash.visible = false;
   g._flash = flash; g._kickZ = 0.025; g._greebled = true; g._handDetailed = true;
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
   // ── Motion ──
@@ -22079,7 +21975,7 @@ function _anglerFish() {
   const fill = gpLight(0x2ad8c8, 0, { side: THREE.DoubleSide, toneMapped: false });
   const wire = new THREE.LineBasicMaterial({ color: 0x9ffff0, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
   const add = (geo, parent, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(geo, fill); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); parent.add(m);
+    const m = gpMesh(parent, geo, fill, x, y, z, rx, ry, rz); m.scale.set(sx, sy, sz);
     m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), wire)); parts.push(m); return m;
   };
   const body = add(new THREE.SphereGeometry(1, 9, 7), root, 0, 0, -0.4, 1.25, 1.1, 1.9);
@@ -22100,7 +21996,7 @@ function _anglerFish() {
   const stalk = new THREE.Group(); stalk.position.set(0, 1.0, 1.3); root.add(stalk);
   add(new THREE.CylinderGeometry(0.05, 0.08, 1.7, 5), stalk, 0, 0.8, 0.4, 1, 1, 1, 0.7);
   const bulbFill = gpLight(0xfff2a0, 0, { toneMapped: false });
-  const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 1), bulbFill); bulb.position.set(0, 1.55, 1.2); stalk.add(bulb);
+  const bulb = gpMesh(stalk, new THREE.IcosahedronGeometry(0.34, 1), bulbFill, 0, 1.55, 1.2);
   const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 1), gpLight(0x4af0d8, 0, { toneMapped: false })); halo.position.copy(bulb.position); stalk.add(halo);
   return { root, jawU, jawL, fill, wire, bulbFill, halo, stalk, dispose() { root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); fill.dispose(); wire.dispose(); bulbFill.dispose(); halo.material.dispose(); } };
 }
@@ -22189,8 +22085,8 @@ function buildWidowmaker() {
   // The eight legs. Each is three segments on hinges: root (yaw + lift), j2, j3. Angles are for the right side; the left side mirrors them.
   const LEN = [0.075, 0.080, 0.072], LEN_BOW = [0.092, 0.094, 0.084], ATTACH = [-0.240, -0.214, -0.112, -0.062];     // (the front pair are longer and heavier: they are the bow's limbs)
   const legs = [];
-  const seg = (parent, len, w) => { const m = new THREE.Mesh(new THREE.BoxGeometry(len, w, w), blk); m.position.x = len / 2; parent.add(m); return m; };
-  const knob = (parent, r) => { const k = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), red); parent.add(k); return k; };
+  const seg = (parent, len, w) => { const m = gpMesh(parent, new THREE.BoxGeometry(len, w, w), blk, len / 2); return m; };
+  const knob = (parent, r) => { const k = gpBall(parent, red, r, 0, 0, 0); return k; };
   for (const sd of [1, -1]) for (let row = 0; row < 4; row++) {
     const root = new THREE.Group(), j2 = new THREE.Group(), j3 = new THREE.Group();
     root.position.set(sd * 0.030, 0.016, ATTACH[row]);
@@ -22198,7 +22094,7 @@ function buildWidowmaker() {
     seg(root, LR[0], 0.013 * thick); knob(root, 0.0105);
     j2.position.x = LR[0]; root.add(j2); seg(j2, LR[1], 0.011 * thick); knob(j2, 0.0085);
     j3.position.x = LR[1]; j2.add(j3); seg(j3, LR[2], 0.0085 * thick); knob(j3, 0.007);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0055, 0.022, 6), red); tip.rotation.z = -Math.PI / 2; tip.position.x = LR[2] + 0.008; j3.add(tip);
+    gpMesh(j3, new THREE.ConeGeometry(0.0055, 0.022, 6), red, LR[2] + 0.008, 0, 0, 0, 0, -Math.PI / 2);
     g.add(root); legs.push({ root, j2, j3, sd, row, LR, p: null });
   }
   //            yaw    turn2  turn3  lift1  lift2  lift3
@@ -22216,7 +22112,7 @@ function buildWidowmaker() {
   legs.forEach(L => apply(L, FOLD[L.row]));
   // The string: from the tip of each front limb back to the latch -- a V that goes straight, snapping forward, when the bolt leaves. This and the limbs are what make it a crossbow.
   const stringMat = gpGlow(0xff3a3a);
-  const strings = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.0035, 1), stringMat); g.add(m); return m; });
+  const strings = [0, 1].map(() => { const m = gpMesh(g, new THREE.BoxGeometry(0.0035, 0.0035, 1), stringMat); return m; });
   const NOCK = new THREE.Vector3(0, 0.034, -0.045);
   const tipOf = L => {
     const p = L.p, lr = L.LR, a1 = p[0], a2 = p[0] + p[1], a3 = a2 + p[2];
@@ -22235,12 +22131,11 @@ function buildWidowmaker() {
   placeString(0);
   // The little spider that brings the next bolt.
   const crawler = new THREE.Group(); crawler.visible = false; g.add(crawler);
-  const cBody = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), blk); cBody.scale.set(1, 0.7, 1.4); crawler.add(cBody);
-  const cDot = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 6, 5), glow); cDot.position.set(0, 0.004, -0.012); crawler.add(cDot);
+  gpBall(crawler, blk, 0.010, 0, 0, 0).scale.set(1, 0.7, 1.4);
+  gpBall(crawler, glow, 0.0035, 0, 0.004, -0.012, 6, 5);
   const cLegs = [];
   for (const sd of [1, -1]) for (let i = 0; i < 3; i++) {
-    const l = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.0025, 0.0025), red);
-    l.position.set(sd * 0.012, -0.002, (i - 1) * 0.008); crawler.add(l); cLegs.push({ l, sd, i });
+    const l = gpMesh(crawler, new THREE.BoxGeometry(0.022, 0.0025, 0.0025), red, sd * 0.012, -0.002, (i - 1) * 0.008); cLegs.push({ l, sd, i });
   }
   const cBolt = new THREE.Group(); cBolt.position.y = 0.012; crawler.add(cBolt);
   gpCyl(cBolt, dark, 0.0030, 0.0030, 0.130, 6, 0, 0, 0); gpCyl(cBolt, red, 0.0055, 0.0022, 0.020, 6, 0, 0, -0.075);
@@ -22306,7 +22201,7 @@ function buildGravitysEnd() {
   const arrow = new THREE.Group(); g.add(arrow);
   gpCyl(arrow, metal, 0.0045, 0.0045, 0.300, 6, 0, 0, -0.056);
   gpCyl(arrow, edge, 0.0150, 0.0020, 0.036, 6, 0, 0, -0.222);
-  for (const z of [-0.080, -0.120, -0.160]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0016, 4, 10), addGlow(0x9a4aff, 0.85)); r.position.z = z; arrow.add(r); }
+  for (const z of [-0.080, -0.120, -0.160]) gpRing(arrow, addGlow(0x9a4aff, 0.85), 0.014, 0.0016, [4, 10], 0, 0, z);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; gpBox(arrow, violet, 0.003, 0.022, 0.026, Math.cos(a) * 0.010, Math.sin(a) * 0.010, 0.084, 0, 0, a); }
   const pullables = g.children.slice();                                            // everything above is what the hole swallows in the inspect
   // The two arms, as segments laid on a ring that stands in the plane of the bow (turned to face you when you aim).
@@ -22314,10 +22209,10 @@ function buildGravitysEnd() {
   const N = 6, arms = [0, 1].map(a => {
     const segs = [];
     for (let i = 0; i < N; i++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), i % 2 ? metal : edge); ring.add(m);
+      const m = gpMesh(ring, new THREE.BoxGeometry(1, 1, 1), i % 2 ? metal : edge);
       segs.push({ m, u: -1 + (2 * i + 1) / N });
     }
-    const rune = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.012, 0.012), violet); ring.add(rune);
+    const rune = gpMesh(ring, new THREE.BoxGeometry(0.004, 0.012, 0.012), violet);
     return { segs, rune };
   });
   // The black hole: a low-poly core, a faint shell, rings at different tilts, three flat lensing rings facing you, a flash.
@@ -22325,15 +22220,14 @@ function buildGravitysEnd() {
   bh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.026, 1), gpGlow(0x000000)));
   bh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.038, 0), addGlow(0x7a3aff, 0.20)));
   const orbit = [[0.052, 0x9a4aff, 0.2, 0.0], [0.068, 0xd05aff, -0.9, 1.1], [0.086, 0x6a3aff, 0.7, 2.0]].map(([r, c, tilt, ph]) => {
-    const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0024, 4, 16), addGlow(c, 0.9)); t.userData = { tilt, ph, spd: 1.4 + r * 8 }; bh.add(t); return t;
+    const t = gpRing(bh, addGlow(c, 0.9), r, 0.0024, [4, 16], 0, 0, 0); t.userData = { tilt, ph, spd: 1.4 + r * 8 }; return t;
   });
   const lens = [0.09, 0.125, 0.165].map(r => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.003, 20), addGlow(0x9a4aff, 0.22)); m.position.copy(C); g.add(m); return m; });
   const flare = new THREE.Mesh(new THREE.IcosahedronGeometry(0.02, 1), gpGlow(0xffffff, 0, { depthWrite: false }));
   flare.position.copy(C); flare.visible = false; g.add(flare);
   const shock = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.004, 4, 18), addGlow(0xe8d0ff, 0)); shock.position.copy(C); shock.visible = false; g.add(shock);
-  const tether = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0036, 1), addGlow(0xb06aff, 0.85)); g.add(tether);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), gpGlow(0xb06aff));
-  flash.visible = false; flash.position.set(0, 0, -0.230); g.add(flash);
+  const tether = gpMesh(g, new THREE.BoxGeometry(0.0036, 0.0036, 1), addGlow(0xb06aff, 0.85));
+  const flash = gpBall(g, gpGlow(0xb06aff), 0.026, 0, 0, -0.230, 6, 5); flash.visible = false;
   g._flash = flash; g._kickZ = 0.012; g._greebled = true; g._handDetailed = true;
   // ── Motion ───────────────────────────────────────────────────────────────
   const S = { aimK: 0, half: 0.85, R: 0.15, tilt: 0, spin: 0, pull: 0, bhz: 1, bhxy: 1, rc: 0, tether: 0.12 };
@@ -22473,10 +22367,10 @@ function buildHouseOfCards() {
     for (let i = 0; i < 12; i++) deck.add(_makeCard(i < 4 ? 'SHCD'[i] : 'back'));
     knife = new THREE.Group(); knife.visible = false; gg.add(knife);            // what the four aces become
     const steel = gpPaint(0xc4cad4, 160, 0xffffff), cord = new THREE.MeshPhongMaterial({ color: 0x23242a, shininess: 26 });
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.004, 0.130), steel); blade.position.z = -0.075; knife.add(blade);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.052, 4), steel); tip.rotation.x = -Math.PI / 2; tip.rotation.z = Math.PI / 4; tip.scale.set(1, 1, 0.25); tip.position.z = -0.164; knife.add(tip);
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.080), cord); handle.position.z = 0.038; knife.add(handle);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.0056, 0.100), gpGlow(0xff2a3a)); stripe.position.z = -0.075; knife.add(stripe);
+    gpMesh(knife, new THREE.BoxGeometry(0.030, 0.004, 0.130), steel, 0, 0, -0.075);
+    gpMesh(knife, new THREE.ConeGeometry(0.016, 0.052, 4), steel, 0, 0, -0.164, -Math.PI / 2, 0, Math.PI / 4).scale.set(1, 1, 0.25);
+    gpMesh(knife, new THREE.BoxGeometry(0.018, 0.014, 0.080), cord, 0, 0, 0.038);
+    gpMesh(knife, new THREE.BoxGeometry(0.006, 0.0056, 0.100), gpGlow(0xff2a3a), 0, 0, -0.075);
   });
   g._parts = Object.assign(g._parts || {}, { ammo });
   g._greebled = true; g._handDetailed = true;
@@ -22605,30 +22499,19 @@ function _donutOctPart(g, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) {
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: d - 2 * bevel, steps: 1,
     bevelEnabled: true, bevelSegments: 1, bevelSize: bevel, bevelThickness: bevel, curveSegments: 1 });
   geometry.translate(0, 0, -d / 2 + bevel);
-  const part = new THREE.Mesh(geometry, mat);
-  part.userData.donutOctagonal = true;
-  part.position.set(x, y, z); part.rotation.set(rx, ry, rz);
-  part.castShadow = true; g.add(part); return part;
+  const part = gpMesh(g, geometry, mat, x, y, z, rx, ry, rz); part.castShadow = true; part.userData.donutOctagonal = true; return part;
 }
 
 function _buildDonutRing(radius = 0.038, tube = 0.010, glazeScale = 0.92, flavor = 'strawberry') {
   tube *= .52;
   const mats = _donutMats(flavor);
   const ring = new THREE.Group();
-  const dough = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 32), mats.dough);
-  dough.castShadow = true; ring.add(dough);
-  const glaze = new THREE.Mesh(new THREE.TorusGeometry(radius, tube * 0.42, 8, 32, Math.PI * 2), mats.glaze);
-  glaze.scale.set(glazeScale, glazeScale, 1.03);
-  glaze.position.z = tube * 0.36;
-  glaze.castShadow = true; ring.add(glaze);
+  gpRing(ring, mats.dough, radius, tube, [8, 32], 0, 0, 0).castShadow = true;
+  const glaze = gpRing(ring, mats.glaze, radius, tube * 0.42, [8, 32, Math.PI * 2], 0, 0, tube * 0.36); glaze.castShadow = true; glaze.scale.set(glazeScale, glazeScale, 1.03);
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * Math.PI * 2;
     const r = radius + (i % 3 - 1) * tube * 0.26;
-    const s = new THREE.Mesh(new THREE.BoxGeometry(tube * 0.62, tube * 0.16, tube * 0.18), _donutSprinkleMat(i));
-    s.position.set(Math.cos(a) * r, Math.sin(a) * r, tube * 0.84);
-    s.rotation.z = a + (i % 2 ? 0.9 : -0.45);
-    s.userData.eqFx = true;
-    ring.add(s);
+    gpMesh(ring, new THREE.BoxGeometry(tube * 0.62, tube * 0.16, tube * 0.18), _donutSprinkleMat(i), Math.cos(a) * r, Math.sin(a) * r, tube * 0.84, 0, 0, a + (i % 2 ? 0.9 : -0.45)).userData.eqFx = true;
   }
   return ring;
 }
@@ -22636,10 +22519,7 @@ function _buildDonutRing(radius = 0.038, tube = 0.010, glazeScale = 0.92, flavor
 function _addDonutOrbit(g, radius = 0.075, z = -0.060) {
   const rails = [];
   for (let i = 0; i < 2; i++) {
-    const rail = new THREE.Mesh(new THREE.TorusGeometry(radius * .64, .0009, 4, 32, Math.PI * .72),
-      gpGlow(0xffd36a));
-    rail.position.set(0,.018,z); rail.rotation.z = i * Math.PI;
-    rail.userData.eqFx = true; g.add(rail); rails.push(rail);
+    const rail = gpRing(g, gpGlow(0xffd36a), radius * .64, .0009, [4, 32, Math.PI * .72], 0, .018, z, 0, 0, i * Math.PI); rail.userData.eqFx = true; rails.push(rail);
   }
   g._donutSleek = true;
   g._calm = () => { rails.forEach(s => { s.visible = false; }); };
@@ -22703,13 +22583,9 @@ function buildDonutKatana() {
   _donutOctPart(g, M.cream, 0.013, 0.002, 0.350, 0, 0.043, -0.185, -0.06);
   _donutOctPart(g, M.dark, 0.002, 0.014, 0.370, -0.007, 0.037, -0.175, -0.06);
   for (let i = 0; i < 14; i++) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.001, 0.010), M.glaze);
-    s.position.set((i % 2 ? 0.003 : -0.003), 0.046, -0.025 - i * 0.023);
-    s.rotation.z = (i % 3 - 1) * 0.7;
-    g.add(s);   // an ordinary piece (no eqFx) so it flies in with the blade instead of hanging in mid-air
+    gpMesh(g, new THREE.BoxGeometry(0.005, 0.001, 0.010), M.glaze, i % 2 ? 0.003 : -0.003, 0.046, -0.025 - i * 0.023, 0, 0, (i % 3 - 1) * 0.7);   // an ordinary piece (no eqFx) so it flies in with the blade instead of hanging in mid-air
   }
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.046, 8), M.steel);
-  tip.rotation.x = -Math.PI / 2 - 0.06; tip.position.set(0, 0.036, -0.392); g.add(tip);
+  gpMesh(g, new THREE.ConeGeometry(0.015, 0.046, 8), M.steel, 0, 0.036, -0.392, -Math.PI / 2 - 0.06);
   }, {x:0,y:.006,z:.050});
   g._parts.foldBlade.userData.donutFold = 'blade';
   _addDonutOrbit(g, 0.082, -0.135);
@@ -22787,8 +22663,7 @@ function buildDonutClassicGun(kind = 'rifle', flavor = 'strawberry') {
     }, {x:0,y:-.012,z:bz+bd*.04});
     g._parts.magazine.userData.donutFold = 'grip';
   }
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0038, 6, 12, Math.PI * 1.05), M.steel);
-  guard.rotation.set(0, Math.PI/2, -0.4); guard.position.set(0, -0.032, bz + bd * 0.22); g.add(guard);
+  gpRing(g, M.steel, 0.019, 0.0038, [6, 12, Math.PI * 1.05], 0, -0.032, bz + bd * 0.22, 0, Math.PI/2, -0.4);
   _donutOctPart(g, M.steel, 0.006, 0.018, 0.006, 0, -0.023, bz + bd * 0.22, 0.2);
   const ring = _buildDonutRing(cfg.ring[0] * .85, cfg.ring[1], 0.94, flavor);
   ring.position.set(cfg.ring[2], cfg.ring[3], cfg.ring[4]);
@@ -22913,8 +22788,7 @@ function buildDonutFragGrenade() {
   _donutOctPart(g, M.steel, 0.030, 0.006, 0.014, 0.012, 0.061, 0);
   _donutOctPart(g, M.steel, 0.007, 0.066, 0.014, 0.031, 0.026, 0, 0, 0, 0.24);
   gpCyl(g, M.steel, 0.0022, 0.0022, 0.036, 6, -0.010, 0.059, 0, 0, Math.PI / 2);
-  const pull = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0025, 6, 14), M.steel);
-  pull.rotation.y = Math.PI / 2; pull.position.set(-0.030, 0.059, 0); g.add(pull);
+  gpRing(g, M.steel, 0.014, 0.0025, [6, 14], -0.030, 0.059, 0, 0, Math.PI / 2);
   _addDonutOrbit(g, 0.064, 0);
   g._supportEquip = 'donutbuild';
   g.position.set(0.10, -0.12, -0.20);
@@ -22934,8 +22808,7 @@ function buildSG8Default() {
   const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
   // An eight-sided prism, a flat face on top and on each side (never a smooth tube).
   const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 8, 1, false, Math.PI / 8), mat);
-    m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m;
+    const m = gpMesh(g, new THREE.CylinderGeometry(r1, r2, h, 8, 1, false, Math.PI / 8), mat, x, y, z, rx); m.castShadow = true; return m;
   };
   const rod = (mat, r, z0, z1, y, x = 0) => oct(mat, r, r, z1 - z0, x, y, (z0 + z1) / 2);        // one lying along the gun
   const bits = lpBits(g, { pale, mid, steel, dark, black, brass });
@@ -22978,8 +22851,7 @@ function buildSG8Default() {
   plate(mid, 0.035, [[0.060, -0.102], [0.096, -0.092], [0.100, -0.102], [0.064, -0.113]]);
   plate(pale, 0.008, [[-0.014, -0.026], [-0.006, -0.026], [-0.002, -0.048], [0.008, -0.052], [0.036, -0.052], [0.044, -0.044], [0.050, -0.048], [0.040, -0.059], [0.004, -0.059], [-0.010, -0.050]]);
   plate(mid, 0.006, [[0.012, -0.026], [0.020, -0.026], [0.014, -0.046], [0.007, -0.044]]);
-  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
-  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, -0.030, 0.008); g.add(anchor);
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.030, 0.008, 0, Math.PI / 2);   // hidden: the hand is placed by it
   // ── the stock and its pad
   plate(black, 0.036, [[0.114, -0.020], [0.114, 0.026], [0.150, 0.016], [0.286, 0.014], [0.292, -0.062], [0.262, -0.068], [0.156, -0.030]]);
   plate(mid, 0.0395, [[0.170, 0.014], [0.272, 0.014], [0.268, 0.026], [0.178, 0.026]]);       // cheek rest
@@ -23244,7 +23116,7 @@ function buildSRXDefault() {
     shape.holes.push(draw(new THREE.Path(), thumb), draw(new THREE.Path(), [[396, 255], [431, 255], [437, 262], [432, 277], [423, 282], [401, 282], [394, 273]]));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.040, bevelEnabled: true, bevelThickness: 0.0016, bevelSize: 0.0016, bevelOffset: -0.0016, bevelSegments: 1 });
     geo.rotateY(-Math.PI / 2); geo.translate(0.020, 0, 0);
-    const m = new THREE.Mesh(geo, olive); m.castShadow = true; m.receiveShadow = true; g.add(m);
+    const m = gpMesh(g, geo, olive); m.castShadow = true; m.receiveShadow = true;
   }
   plate(olive, 0.045, at([[545, 227], [746, 227], [752, 232], [752, 246], [744, 254], [545, 256]]));      // the forend, a little fatter than the rest
   for (const s of [-1, 1]) { stick(shade, 0.0016, [s * 0.0222, Y(305), Z(348)], [s * 0.0222, Y(297), Z(386)]);      // the seam across the foot of the grip
@@ -23278,7 +23150,7 @@ function buildSRXDefault() {
   gpPart(g, 'main', () => {
     stick(gun, 0.0048, [0.014, Y(213), Z(446)], [0.031, Y(222), Z(436)]);
     stick(gun, 0.0040, [0.031, Y(222), Z(436)], [0.039, Y(244), Z(417)]);
-    const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.0102, 1), M.black); ball.position.set(0.040, Y(248), Z(414)); ball.castShadow = true; g.add(ball);
+    gpMesh(g, new THREE.IcosahedronGeometry(0.0102, 1), M.black, 0.040, Y(248), Z(414)).castShadow = true;
   });
   g._parts.main.userData.chargingHandle = true;
   // ── the magazine: nearly flush, only its floor plate shows; the reload pulls the whole box out
@@ -23291,8 +23163,7 @@ function buildSRXDefault() {
   // ── the trigger
   plate(M.black, 0.006, at([[411, 255], [420, 255], [416, 265], [418, 272], [425, 279], [419, 280], [410, 272], [408, 264]]));
   bar(M.black, 0.012, 401, 426, 282, 284);
-  const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));   // hidden: the hand is placed by it
-  anchor.rotation.y = Math.PI / 2; anchor.position.set(0, -0.038, 0.016); g.add(anchor);
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.038, 0.016, 0, Math.PI / 2);   // hidden: the hand is placed by it
   // ── the barrel: long and plain, a collar just past the receiver, a dark crown
   tube(gun, 0.0122, 598, 652, 213); tube(M.black, 0.0132, 650, 668, 213); tube(gun, 0.0102, 666, 1006, 213);
   bar(M.black, 0.006, 652, 666, 197, 202);
@@ -23309,8 +23180,7 @@ function buildSRXDefault() {
   taper(scope, 0.0128, 0.0224, 546, 566, S); tube(scope, 0.0224, 565, 601, S); tube(M.black, 0.0250, 600, 655, S);
   for (let px = 608; px <= 648; px += 8) tube(scope, 0.0260, px, px + 3.5, S);
   for (const [r, px, turn, color] of [[0.0205, 656, Math.PI, 0x24465a], [0.0145, 349.4, 0, 0x151b22]]) {
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color }));
-    lens.position.set(0, Y(S), Z(px)); lens.rotation.y = turn; g.add(lens);
+    gpMesh(g, new THREE.CircleGeometry(r, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color }), 0, Y(S), Z(px), 0, turn);
   }
   // the mount: two rings on a base that reaches forward off the rail
   for (const px of [442, 518]) { tube(M.black, 0.0152, px - 7, px + 7, S); bits.screws(0.0156, [[Y(S), Z(px)]], 0.0030); }
@@ -23354,8 +23224,7 @@ function buildSRX(stockDetail = false) {
   gpCyl(g, gold,  0.0080, 0.0080, 0.014, 16, 0, 0.016, -0.360);         // gold band
   if (stockDetail) {
     gpOpenMuzzle(g,.0092,.0045,.041,0,.016,-.473,steel,inner,true);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.009,.0008,8,32),gold);
-    rim.position.set(0,.016,-.4935);g.add(rim);
+    gpRing(g, gold, .009, .0008, [8, 32], 0, .016, -.4935);
   } else {
     gpCyl(g, steel, 0.0092, 0.0092, 0.040, 16, 0, 0.016, -0.470);
     gpCyl(g, gold,  0.0096, 0.0096, 0.005, 16, 0, 0.016, -0.492);
@@ -23395,8 +23264,7 @@ function buildSRX(stockDetail = false) {
   if (stockDetail) {
     // Ocular grip rings leave the lens and the sight axis open.
     for(const z of [.062,.067,.072]) {
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.019,.0011,8,32),inner);
-      ring.position.z=z;optic.add(ring);
+      gpRing(optic, inner, .019, .0011, [8, 32], 0, 0, z);
     }
   }
 
@@ -23424,8 +23292,8 @@ function buildFactoryOverride() {
   const nailGeo=new THREE.CylinderGeometry(.0018,.0018,.026,5),capGeo=new THREE.BoxGeometry(.010,.003,.009);
   for(let i=0;i<10;i++){
     const nail=new THREE.Group();nail.name='assembly-nail-'+i;belt.add(nail);
-    const shaft=new THREE.Mesh(nailGeo,steel);shaft.position.y=.018;nail.add(shaft);
-    const cap=new THREE.Mesh(capGeo,steel);cap.position.y=.032;nail.add(cap);nails.push(nail);
+    gpMesh(nail, nailGeo, steel, 0, .018);
+    gpMesh(nail, capGeo, steel, 0, .032);nails.push(nail);
   }
   const lid=new THREE.Group();lid.position.set(.029,.035,-.060);g.add(lid);
   gpBox(lid,iron,.059,.009,.096,-.028,0,0);
@@ -23526,7 +23394,7 @@ function buildGuillotineAxe() {
     const part=new THREE.Group();part.name='guillotine-blade-'+i;
     const z=-.232+i*.054;part.position.set(0,0,z);g.add(part);
     part.add(new THREE.Mesh(bladeGeo,edge));
-    const armor=new THREE.Mesh(bladeGeo,iron);armor.scale.set(.76,1.04,1.01);part.add(armor);
+    gpMesh(part, bladeGeo, iron).scale.set(.76,1.04,1.01);
     gpBox(part,red,.148,.003,.003,0,.014,-.018);
     blades.push({part,home:part.position.clone(),i});
   }
@@ -23575,8 +23443,7 @@ function buildIronCentipede() {
   gpContouredPart(g,iron,[[.124,.013],[.292,.027],[.318,.007],[.301,-.054],[.213,-.056],[.163,-.034],[.128,-.021]],.045);
   gpBox(g,grip,.050,.061,.013,0,-.012,.309,.13);
   gpBox(g,red,.046,.008,.112,0,.021,.226);
-  const guard=new THREE.Mesh(new THREE.TorusGeometry(.020,.0035,6,12,Math.PI*1.12),edge);
-  guard.position.set(0,-.039,.025);guard.rotation.y=Math.PI/2;g.add(guard);
+  gpRing(g, edge, .020, .0035, [6, 12, Math.PI*1.12], 0, -.039, .025, 0, Math.PI/2);
   gpBox(g,edge,.005,.018,.006,0,-.030,.025,.25);
   gpCyl(g,dark,.010,.010,.360,8,0,.011,-.249);
   gpBox(g,iron,.044,.011,.257,0,.035,-.220);
@@ -23802,8 +23669,7 @@ function buildP90Default() {
   rod(M.steel, 0.0076, -0.250, -0.178, 0.006);
   rod(M.pale, 0.0112, -0.262, -0.240, 0.006); rod(M.black, 0.0056, -0.2635, -0.2615, 0.006);
   plate(M.mid, 0.008, [[-0.036, -0.030], [-0.028, -0.030], [-0.032, -0.048], [-0.040, -0.046]]);    // trigger
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));
-  ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.038, -0.028); g.add(ring);
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.020, 0.0034, [4, 10], 0, -0.038, -0.028, 0, Math.PI / 2);
   plate(M.black, 0.048, [[0.132, 0.028], [0.146, 0.026], [0.150, -0.012], [0.136, -0.016]]);        // shoulder pad
   // ── a cocking tab and vent slots each side, seams between the shell's panels
   for (const s of [-1, 1]) {
@@ -23822,7 +23688,7 @@ function buildP90Default() {
   for (const z of [-0.136, -0.126, -0.116]) box(M.mid, 0.0532, 0.009, 0.0028, 0, -0.042, z);
   for (const y of [0.018, 0.006, -0.006]) box(M.mid, 0.0524, 0.0028, 0.008, 0, y, 0.143);
   box(M.black, 0.019, 0.016, 0.034, 0, -0.012, -0.202); box(M.pale, 0.0195, 0.003, 0.006, 0, -0.0045, -0.196);
-  { const eye = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 8, Math.PI / 8), gpGlow(0xff3a2e)); eye.position.set(0, -0.013, -0.2195); eye.rotation.y = Math.PI; g.add(eye); }
+  gpMesh(g, new THREE.CircleGeometry(0.0055, 8, Math.PI / 8), gpGlow(0xff3a2e), 0, -0.013, -0.2195, 0, Math.PI);
   for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; box(M.pale, 0.0044, 0.0040, 0.018, Math.cos(a) * 0.0092, 0.006 + Math.sin(a) * 0.0092, -0.270, 0, 0, a - Math.PI / 2); }
   bits.loop(-0.030, 0.106);
   return finish(0.006, -0.284, 0.006);
@@ -24028,7 +23894,7 @@ function buildBurstDefault() {
   for (const x of [-0.0172, 0.0172]) for (let i = 0; i < 6; i++) box(pad, 0.0012, 0.0022, 0.022, x, Y(292 + i * 12), Z(486 - i * 7.5), -0.46);
   bar(lower, 0.012, 548, 645, 268, 275); plate(lower, 0.012, at([[532, 252], [540, 250], [556, 268], [548, 275]]));
   plate(M.steel, 0.006, at([[590, 232], [600, 232], [596, 248], [606, 261], [599, 264], [587, 250]]));
-  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.030, 0.012); g.add(ring); }   // hidden: the hand is placed by it
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.030, 0.012, 0, Math.PI / 2);   // hidden: the hand is placed by it
   // ── the long solid stock, its butt plate and sling loop
   bar(M.dark, 0.032, 456, 470, 128, 210);
   plate(poly, 0.034, at([[44, 138], [300, 127], [458, 127], [458, 204], [430, 212], [300, 256], [90, 328], [48, 332]]));
@@ -24061,7 +23927,7 @@ function buildLeverDefault() {
     const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
     draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
   };
   // ── the stock: a straight wrist, a rising comb, the crescent butt plate
   plate(walnut, 0.031, at([[62, 338], [150, 322], [298, 303], [322, 312], [346, 316], [400, 298], [468, 270], [478, 276], [478, 316], [468, 328], [396, 352], [330, 381], [298, 391], [76, 463], [72, 440], [78, 405], [70, 372]]));
@@ -24093,7 +23959,7 @@ function buildLeverDefault() {
     });
   }, hinge);
   plate(band, 0.006, at([[487, 318], [497, 318], [492, 336], [497, 348], [491, 352], [483, 338]]));
-  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.034, 0.026); g.add(ring); }   // hidden: the hand is placed by it
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.034, 0.026, 0, Math.PI / 2);   // hidden: the hand is placed by it
   // ── the forend, its chequering and two bands
   plate(walnut, 0.032, at([[637, 266], [844, 266], [844, 301], [796, 303], [637, 306]]));
   plate(walnut, 0.029, at([[856, 266], [913, 266], [916, 271], [916, 297], [910, 300], [856, 300]]));
@@ -24148,13 +24014,13 @@ function buildGrenadeDefault() {
   const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
   const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
   const tube = (mat, r, px0, px1, py, x = 0) => rod(mat, r, Z(px0), Z(px1), Y(py), x);
-  const round = (mat, r, len, x, y, z, sides = 12) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, sides), mat); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  const hoop = (mat, r, t, x, y, z, sides = 12) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 5, sides), mat); m.position.set(x, y, z); g.add(m); return m; };
+  const round = (mat, r, len, x, y, z, sides = 12) => { const m = gpCyl(g, mat, r, r, len, sides, x, y, z); return m; };
+  const hoop = (mat, r, t, x, y, z, sides = 12) => { const m = gpRing(g, mat, r, t, [5, sides], x, y, z); return m; };
   const shaped = (mat, w, outline, holes = []) => {                                            // a flat part with windows cut through it
     const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
     draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
   };
   // ── the barrel and its railed handguard
   tube(M.black, 0.0236, 45, 82, 500); tube(iron, 0.0150, 42, 46, 500);
@@ -24213,7 +24079,7 @@ function buildGrenadeDefault() {
   shaped(iron, 0.010, [[844, 628], [858, 628], [858, 710], [962, 712], [978, 696], [986, 640], [1000, 640], [992, 704], [968, 726], [850, 726], [844, 712]]);
   plate(M.pale, 0.006, at([[900, 640], [915, 640], [912, 686], [884, 712], [879, 705], [900, 686]]));
   plate(M.black, 0.030, at([[996, 650], [1072, 652], [1086, 702], [1130, 790], [1170, 846], [1163, 858], [1072, 872], [1056, 856], [1040, 790], [1012, 722], [978, 712], [992, 682]]));
-  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 4, 10), new THREE.MeshBasicMaterial({ visible: false })); ring.rotation.y = Math.PI / 2; ring.position.set(0, -0.040, 0.066); g.add(ring); }   // hidden: the hand is placed by it
+  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.040, 0.066, 0, Math.PI / 2);   // hidden: the hand is placed by it
   // ── the stock: the black hinge and tube, then the tan body with its row of holes and the ridged butt pad
   plate(iron, 0.028, at([[846, 466], [884, 462], [932, 478], [930, 510], [890, 502], [846, 492]]));
   plate(M.black, 0.026, at([[924, 478], [1000, 456], [1072, 452], [1072, 512], [1000, 522], [928, 516]]));
@@ -24234,7 +24100,7 @@ function buildGrenadeDefault() {
   for (const s of [-1, 1]) { box(iron, 0.0060, 0.0340, deepZ, s * 0.0190, SY, mid); for (let i = 0; i < 6; i++) box(ridge, 0.0030, 0.026, 0.0075, s * 0.0228, SY + 0.002, z0 + 0.016 + i * 0.0138); }
   bits.teeth(ridge, 0.026, SY + 0.0246, z0 + 0.008, z1 - 0.006, 0.0125);
   hoop(M.black, 0.0192, 0.0046, 0, SY, z1 + 0.003, 14); hoop(M.black, 0.0194, 0.0040, 0, SY, z0 - 0.002, 14);
-  { const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.0013, 0), dot); d.position.set(0, SY, z0 + 0.004); g.add(d); }
+  gpMesh(g, new THREE.OctahedronGeometry(0.0013, 0), dot, 0, SY, z0 + 0.004);
   box(iron, 0.0008, 0.0140, 0.0008, 0, SY - 0.0100, z0 + 0.004);
   plate(iron, 0.024, at([[578, 372], [602, 348], [604, 322], [664, 316], [776, 316], [774, 392], [578, 392]]));
   bar(iron, 0.028, 570, 772, 378, 400);
