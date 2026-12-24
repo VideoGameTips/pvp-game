@@ -37833,87 +37833,6 @@ function _eqBounce(x) {
   return n1 * (x -= 2.625 / d1) * x + 0.984375;
 }
 const _eqClamp = v => Math.max(0, Math.min(1, v));
-// The donut entrance ('donutbuild'): two beats, in this order.
-//   1. The plain pieces come screaming in from every direction at once, each
-//      on its own curved path with its own comet trail, ACCELERATING the whole
-//      way so they hit the core at full speed. Every hit rings, kicks the
-//      whole assembly and throws a spark; the weapon hangs tilted down.
-//   2. The weapon tilts up into the ready pose while the donut -- the ring --
-//      is threaded on: it appears out past the muzzle/tip, circles the
-//      weapon's own axis and slides back down it to its seat, trailing glow.
-// Every position below is a pure function of (piece, t), shared by the motion
-// and by its trail, so a trail always traces exactly the path the piece took.
-//
-// Depth matters more than it looks: a piece flung sideways from the weapon's
-// own ~0.2 units in front of the lens is instantly off screen or on top of the
-// near-clip plane (checked per piece with camera.project() on an earlier
-// version of this entrance -- ndcX in the tens). So every piece is thrown from
-// out AHEAD as well as from the side: the same lateral spread is a much
-// smaller angle out there, which is what keeps "from all directions" on screen.
-const _EQ_DONUT = {
-  tiltDown: 0.5,      // radians the weapon hangs tilted down at the start
-  tiltStart: 0.42,    // when it starts tilting up (fraction of the entrance)
-  tiltLen: 0.48,
-  ringPop: 0.28,      // the ring pops into being out past the tip...
-  ringStart: 0.36,    // ...and starts its flight here
-  ringLen: 0.52,
-  coreStart: 0.03,    // the plain pieces start at random times in
-  coreStagger: 0.24,  //   [coreStart, coreStart + coreStagger]...
-  coreLen: 0.24,      //   ...and each takes this long to arrive
-  hit: 2.3,           // ease-IN power: they arrive at full speed, not settling
-  kick: 0.006,        // how hard each hit shoves the assembly
-};
-function _eqDonutTiltQuat(t) {
-  const D = _EQ_DONUT;
-  const k = _eqEase(_eqClamp((t - D.tiltStart) / D.tiltLen));
-  // Negative about X = the muzzle/tip points down; the tilt-up brings it level.
-  return new THREE.Quaternion().setFromAxisAngle(_EQ_X, -D.tiltDown * (1 - k));
-}
-// A piece's resting spot while the weapon is tilted: home swung about the grip.
-function _eqDonutHome(e, h, tiltQ) {
-  return h.p.clone().sub(e.grip).applyQuaternion(tiltQ).add(e.grip);
-}
-// The ring's centre on its way on: out past the tip, circling the weapon's
-// axis (radius shrinking to nothing) and sliding back down it. The offset is
-// turned by the same tilt as the weapon, so it slides along the weapon as it
-// actually points at that moment.
-function _eqDonutRingPos(e, h, t) {
-  const D = _EQ_DONUT;
-  const tiltQ = _eqDonutTiltQuat(t);
-  const r = 1 - _eqEase(_eqClamp((t - D.ringStart) / D.ringLen));
-  const ang = r * Math.PI * 2 * 1.5 + 0.6;
-  const off = new THREE.Vector3(Math.cos(ang) * 0.11 * r, Math.sin(ang) * 0.09 * r, -0.5 * r).applyQuaternion(tiltQ);
-  return _eqDonutHome(e, h, tiltQ).add(off);
-}
-// The whole assembly's recoil: every plain piece that has landed shoves it
-// along the way that piece was travelling, and the shove dies away fast; the
-// ring's seating is one heavier thump back toward the hand.
-function _eqDonutJolt(e, t) {
-  const D = _EQ_DONUT, out = new THREE.Vector3();
-  for (const q of e.ps) {
-    if (q.ring) continue;
-    const since = t - q.land;
-    if (since < 0 || since > 0.25) continue;
-    out.addScaledVector(q.kickV, Math.exp(-since / 0.035));
-  }
-  const rs = t - (D.ringStart + D.ringLen);
-  if (rs >= 0 && rs < 0.25) out.z += 0.014 * Math.exp(-rs / 0.05);
-  // Fully gone by t=1, so the entrance ends on the exact resting pose instead
-  // of leaving a hair of recoil for finishEquip to snap away.
-  return out.multiplyScalar(1 - _eqClamp((t - 0.92) / 0.08));
-}
-// Where a piece is at t, jolt included.
-function _eqDonutPiecePos(e, p, t) {
-  const D = _EQ_DONUT;
-  if (p.ring) return _eqDonutRingPos(e, p.h, t).add(_eqDonutJolt(e, t));
-  const home = _eqDonutHome(e, p.h, _eqDonutTiltQuat(t));
-  const k = _eqClamp((t - p.t0) / D.coreLen);
-  // Curved, not straight: the offset swings round in the screen plane as it
-  // closes, and shrinks on an ease-IN curve so speed peaks at the impact.
-  const off = p.fly.clone().applyAxisAngle(_EQ_Z, (1 - k) * 0.9 * p.swirl).multiplyScalar(1 - Math.pow(k, D.hit));
-  return home.add(off).add(_eqDonutJolt(e, t));
-}
-
 // The pieces are the model's own top-level parts -- never the hands (they wait
 // where the gun will be) and never the muzzle flash. Each one's resting
 // transform is taken once and kept, so an animation cut short can always be put
@@ -37965,415 +37884,119 @@ function _eqLocalBox(model, pieces) {
   });
   return B;
 }
-// Things an entrance brings with it and takes away again: the cube the pistol
-// comes out of, the katana's scabbard, the bat's shockwave. They are children
-// of the model while they last and are disposed of when it finishes.
-function _eqMakeProps(model, type, ctr, box, targets) {
-  const out = [];
-  const red = () => new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.9,
-    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  if (type === 'cube') {
-    const cube = new THREE.Group(); cube.position.copy(ctr);
-    const S = 0.09;
-    const dirs = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]];
-    cube.userData.faces = dirs.map(([x, y, z]) => {
-      const f = new THREE.Group();
-      const n = new THREE.Vector3(x, y, z);
-      f.position.copy(n).multiplyScalar(S / 2);
+// Things an entrance brings with it and takes away again: the cube the pistol comes out of, the storm of leaves, the bat's shockwave. Each hangs what it
+// needs on the weapon with `put` (finishEquip takes it off again) and gives back how it all looks at time t.
+const _eqSheet = (color, opacity, light) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, ...(light && { blending: THREE.AdditiveBlending, depthWrite: false }) });
+const _eqLine = (color, points, Kind = THREE.LineSegments) => new Kind(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0 }));
+const EQ_PROPS = {
+  cube(put, ctr) {                             // spins, then unfolds
+    const cube = put(new THREE.Group(), ctr), S = 0.09;
+    const faces = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]].map(at => {
+      const f = new THREE.Group(), n = new THREE.Vector3(...at), home = n.clone().multiplyScalar(S / 2);
       f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(S, S),
-        new THREE.MeshBasicMaterial({ color: 0x0c0608, side: THREE.DoubleSide, transparent: true, opacity: 1 }));
-      f.add(face);
-      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(S, S)), new THREE.LineBasicMaterial({ color: 0xff2a1a, transparent: true }));
-      edge.position.z = 0.0005; f.add(edge);
-      f.userData.n = n; f.userData.home = f.position.clone();
-      cube.add(f); return f;
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(S, S)), new THREE.LineBasicMaterial({ color: 0xff2a1a, transparent: true })); edge.position.z = 0.0005;
+      f.add(new THREE.Mesh(new THREE.PlaneGeometry(S, S), _eqSheet(0x0c0608, 1)), edge); cube.add(f);
+      return { f, n, home };
     });
-    model.add(cube); out.push(cube);
-  }
-  if (type === 'unsheathe') {
-    const len = box.max.z - box.min.z, cz = box.min.z + len * 0.36;
-    const sc = new THREE.Group(); sc.position.set(ctr.x, ctr.y, cz);
-    const sheath = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.036, len * 0.72),
-      new THREE.MeshPhongMaterial({ color: 0x17121a, shininess: 190, specular: 0x9a3a3a, transparent: true, opacity: 1 }));
-    sc.add(sheath);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.039, 0.014), red());
-    band.position.z = len * 0.36 - 0.007; sc.add(band);                         // the mouth
-    sc.userData.from = sc.position.clone(); sc.userData.len = len;
-    model.add(sc); out.push(sc);
-  }
-  if (type === 'ashform') {                    // FFA Legend AK: a cloud of grey ash that gathers into the rifle
-    const ash = new THREE.Group(); ash.position.copy(ctr);
-    const geo = new THREE.PlaneGeometry(0.0052, 0.0052);
-    const mats = [0xb4b4bc, 0x8a8a92, 0x5e5e66, 0xd4d4dc].map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: 1 }));
-    const len = Math.max(0.1, box.max.z - box.min.z), hh = Math.max(0.05, box.max.y - box.min.y), ww = Math.max(0.04, box.max.x - box.min.x);
-    const flakes = [];
-    for (let i = 0; i < 90; i++) {
-      const m = new THREE.Mesh(geo, mats[i % 4]);
-      m.userData.fl = { tx: (Math.random() - 0.5) * ww, ty: (Math.random() - 0.5) * hh, tz: (Math.random() - 0.5) * len,
-        a0: Math.random() * 6.283, r0: 0.05 + Math.random() * 0.12, h0: (Math.random() - 0.5) * len * 1.4,
-        sp: 0.6 + Math.random() * 0.9, rise: 0.05 + Math.random() * 0.12, rot: [Math.random() * 6, Math.random() * 6, Math.random() * 6] };
-      ash.add(m); flakes.push(m);
-    }
-    ash.userData.ashform = { flakes };
-    model.add(ash); out.push(ash);
-  }
-  if (type === 'foldout') {                    // FFA Legend SG8: the glowing sheet the net is laid out on
-    const len = box.max.z - box.min.z;
-    const sheet = new THREE.Group(); sheet.position.set(ctr.x, ctr.y, ctr.z - 0.085);
-    const pw = len * 1.3 + 0.07, ph = 0.25;
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true,
-      opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    sheet.add(plane);
-    const pts = [];
-    for (let i = 1; i < 6; i++) { const x = -pw / 2 + pw * i / 6; pts.push(new THREE.Vector3(x, -ph / 2, 0), new THREE.Vector3(x, ph / 2, 0)); }
-    pts.push(new THREE.Vector3(-pw / 2, 0, 0), new THREE.Vector3(pw / 2, 0, 0));
-    const creases = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: 0xff7a55, transparent: true, opacity: 0 }));
-    sheet.add(creases);
-    const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-pw / 2, -ph / 2, 0), new THREE.Vector3(pw / 2, -ph / 2, 0), new THREE.Vector3(pw / 2, ph / 2, 0), new THREE.Vector3(-pw / 2, ph / 2, 0)]),
-      new THREE.LineBasicMaterial({ color: 0xffb08a, transparent: true, opacity: 0 }));
-    sheet.add(rim);
-    sheet.userData.foldsheet = { plane, creases, rim };
-    model.add(sheet); out.push(sheet);
-  }
-  if (type === 'leafstorm') {                  // FFA Legend Katana: a black tornado of leaves round the blade
-    const storm = new THREE.Group(); storm.position.copy(ctr);
-    const shp = new THREE.Shape();
-    shp.moveTo(0, -1); shp.quadraticCurveTo(0.95, -0.15, 0, 1); shp.quadraticCurveTo(-0.95, -0.15, 0, -1);
-    const lg = new THREE.ShapeGeometry(shp); lg.scale(0.0115, 0.0115, 0.0115);
-    const mats = [0x050306, 0x120609, 0x2a0508].map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: 1 }));
-    const leaves = [];
-    for (let i = 0; i < 64; i++) {
-      const m = new THREE.Mesh(lg, mats[i % 3]);
-      m.userData.lf = { a0: Math.random() * 6.283, h: Math.random(), r: 0.6 + Math.random() * 0.7, sp: 0.8 + Math.random() * 0.8,
-                        sx: Math.random() * 6, sy: Math.random() * 6, big: 0.7 + Math.random() * 0.9 };
-      storm.add(m); leaves.push(m);
-    }
-    const cones = [];
-    for (let i = 0; i < 3; i++) {
-      const cm = new THREE.Mesh(new THREE.CylinderGeometry(0.05 + i * 0.012, 0.012, Math.max(0.2, box.max.z - box.min.z), 14, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
-      cm.rotation.x = Math.PI / 2; cm.position.z = ((box.max.z + box.min.z) / 2) - ctr.z; storm.add(cm); cones.push(cm);
-    }
-    storm.userData.leafstorm = { leaves, cones, z0: box.max.z - ctr.z, z1: box.min.z - ctr.z };
-    model.add(storm); out.push(storm);
-  }
-  if (type === 'blackhole') {                  // the black hole: core, accretion disk, photon ring
-    const bh = new THREE.Group(); bh.position.copy(ctr);
-    bh.add(new THREE.Mesh(new THREE.SphereGeometry(0.020, 20, 14), new THREE.MeshBasicMaterial({ color: 0x000000 })));
-    const disk = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.060, 48), new THREE.MeshBasicMaterial({ color: 0xffffff,
-      transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    disk.rotation.x = 1.25; bh.add(disk);
-    bh.add(new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0018, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff })));
-    bh.userData.bh = { disk }; bh.scale.setScalar(0.001);
-    model.add(bh); out.push(bh);
-  }
-  if (type === 'petals') {                     // thirty-six petals, spiralling in
-    const pet = new THREE.Group();
-    const geo = new THREE.CircleGeometry(0.006, 6);
-    const mats = [0xffb7d5, 0xffc9e0, 0xff9ec4].map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
-    const list = [];
-    for (let i = 0; i < 36; i++) {
-      const m = new THREE.Mesh(geo, mats[i % 3]);
-      m.userData.pt = { a0: Math.random() * 6.283, r0: 0.14 + Math.random() * 0.09,
-                        z: box.min.z + Math.random() * (box.max.z - box.min.z), spin: Math.random() * 6 };
-      pet.add(m); list.push(m);
-    }
-    pet.userData.petals = list; model.add(pet); out.push(pet);
-  }
-  if (type === 'strike') {                     // the bolt, a core and a glow, and the flash it makes
-    const bolt = new THREE.Group(), segG = new THREE.BoxGeometry(0.004, 0.004, 1), glowG = new THREE.BoxGeometry(0.012, 0.012, 1);
-    const coreM = new THREE.MeshBasicMaterial({ color: 0xeaf8ff, transparent: true, opacity: 1 });
-    const glowM = new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
-    coreM.userData.base = 1; glowM.userData.base = 0.5;
-    const segs = [], glow = [];
-    for (let i = 0; i < 8; i++) {
-      const a = new THREE.Mesh(segG, coreM), b = new THREE.Mesh(glowG, glowM);
-      bolt.add(a); bolt.add(b); segs.push(a); glow.push(b);
-    }
-    bolt.userData.bolt = { segs, glow, mats: [coreM, glowM],
-      top: new THREE.Vector3(ctr.x + 0.04, ctr.y + 0.55, ctr.z - 0.10), bottom: ctr.clone() };
-    model.add(bolt); out.push(bolt);
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), new THREE.MeshBasicMaterial({ color: 0xcfefff,
-      transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-    fl.position.copy(ctr); fl.visible = false; fl.userData.flash = true;
-    model.add(fl); out.push(fl);
-  }
-  if (type === 'scan') {                       // the scan line itself
-    const size = box.getSize(new THREE.Vector3());
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(size.x, 0.05) * 2.2, size.y * 1.4),
-      new THREE.MeshBasicMaterial({ color: 0x3ad8ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending, depthWrite: false }));
-    pl.position.set(ctr.x, (box.min.y + box.max.y) / 2, box.max.z);
-    pl.userData.scan = true; model.add(pl); out.push(pl);
-  }
-  if (type === 'constellation') {              // a star at each piece, a line to the next
-    const cons = new THREE.Group();
-    const starM = new THREE.MeshBasicMaterial({ color: 0xffffff }), lineM = new THREE.MeshBasicMaterial({ color: 0xe8c050 });
-    const src = targets || [], step = Math.max(1, Math.floor(src.length / 12));
-    const pts = src.filter((_, i) => i % step === 0).slice(0, 12).map(c => c.userData.eqHome.p.clone());
-    const stars = pts.map(pt => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.005, 0), starM); m.position.copy(pt); cons.add(m); return m; });
-    const lines = pts.slice(1).map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0014, 0.0014, 1), lineM); cons.add(m); return m; });
-    cons.userData.cons = { pts, stars, lines };
-    model.add(cons); out.push(cons);
-  }
-  if (type === 'prism') {
-    const G = new THREE.Group();
-    const size = box.getSize(new THREE.Vector3());
-    const pos = new THREE.Vector3(ctr.x - 0.05, box.max.y + 0.07, ctr.z + size.z * 0.15);
-    const add = (mesh) => { G.add(mesh); return mesh; };
-    const body = add(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.048, 3),
-      new THREE.MeshPhongMaterial({ color: 0xeef6ff, shininess: 250, specular: 0xffffff, transparent: true, opacity: 0.55 })));
-    body.add(new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color: 0xffffff })));
-    body.position.copy(pos);
-    const glow = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9,
-      blending: THREE.AdditiveBlending, depthWrite: false });
-    const beamG = new THREE.BoxGeometry(0.005, 0.005, 1);
-    const white = add(new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 1), glow(0xffffff)));
-    const hues = [0, 0.08, 0.16, 0.33, 0.55, 0.67, 0.8];
-    const cols = hues.map(h => new THREE.Color().setHSL(h, 1, 0.55));
-    const beams = cols.map(c => add(new THREE.Mesh(beamG, glow(c.getHex()))));
-    const targets7 = hues.map((_, i) => new THREE.Vector3(ctr.x, ctr.y, box.max.z - (i + 0.5) / 7 * size.z));
-    const sparkG = new THREE.OctahedronGeometry(0.004, 0);
-    const sparks = [];
-    for (let i = 0; i < 28; i++) {
-      const m = add(new THREE.Mesh(sparkG, glow(cols[i % 7].getHex())));
-      const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize();
-      sparks.push({ m, v: d.multiplyScalar(0.18 + Math.random() * 0.2) });
-    }
-    const rings = cols.map((c, i) => {
-      const r = add(new THREE.Mesh(new THREE.TorusGeometry(0.05 + i * 0.006, 0.0025, 6, 48), glow(c.getHex())));
-      r.position.copy(ctr); r.visible = false; return r;
-    });
-    G.userData.prism = { pos, src: pos.clone().add(new THREE.Vector3(-0.40, 0.14, 0.06)), body, white, beams, targets: targets7, sparks, rings };
-    model.add(G); out.push(G);
-  }
-  if (type === 'slam') {
-    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 6, 32), red());
-    ringM.rotation.x = Math.PI / 2;
-    ringM.position.set(ctr.x, box.min.y, ctr.z); ringM.visible = false;
-    model.add(ringM); out.push(ringM);
-  }
-  if (type === 'donutbuild') {                 // a comet trail behind every piece
-    const glow = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o,
-      blending: THREE.AdditiveBlending, depthWrite: false });
-    const outerM = glow(0xff8fcf, 0.85), innerM = glow(0xffffff, 0.95);
-    const outerG = new THREE.BoxGeometry(0.014, 0.014, 1), innerG = new THREE.BoxGeometry(0.0055, 0.0055, 1);
-    (targets || []).forEach((_, i) => {
-      // The ring's trail is longer -- it's the slow, showy one; the plain
-      // pieces' trails are short and hard, since they're moving far faster.
-      const look = (targets[i].userData && targets[i].userData.donutMain) ? 0.075 : 0.05;
-      const outer = new THREE.Mesh(outerG, outerM), inner = new THREE.Mesh(innerG, innerM);
-      outer.userData.dtrail = { i, look }; inner.userData.dtrail = { i, look };
-      model.add(outer); model.add(inner); out.push(outer); out.push(inner);
-    });
-  }
-  return out;
-}
-function _eqStepProps(e, t) {
-  const m = e.model, lm = m._legendMats;
-  // How much of the fire shows while it arrives: most entrances keep it back
-  // until the very end; the eruption and the forge are made of it.
-  if (e.type === 'haunt' && m._ghostMats) for (const [gm, v] of m._ghostMats) gm.opacity = v * _eqEase(t);
-  if (e.type === 'eruption') { m._fireGate = 1; m._fireBoost = (1 - t) * 1.6; }
-  else if (e.type === 'forge') { m._fireGate = 1; m._fireBoost = 0.4; }
-  else { m._fireGate = t < 0.85 ? 0 : (t - 0.85) / 0.15; m._fireBoost = 0; }
-  if (lm && e.type === 'forge') {
-    lm.obsidian.emissive.setHex(0xff3a10);
-    lm.obsidian.emissiveIntensity = 2.2 * Math.pow(1 - t, 1.5) + Math.sin(t * 60) * 0.05;
-  }
-  if (lm && e.type === 'bowform') {                  // the riser smoulders; the wings are white-hot as they open, and cool to black
-    const open = _eqClamp((t - 0.44) / 0.5);
-    lm.obsidian.emissive.setHex(0xff4a22);
-    lm.obsidian.emissiveIntensity = (t < 0.44 ? 0.7 : 0.7 + 2.6 * Math.pow(1 - open, 1.5)) + (t > 0.8 ? 0.0 : 0);
-  }
-  if (lm && e.type === 'ashform') {                 // ash grey while it forms, then the heat catches
-    const heat = _eqClamp((t - 0.62) / 0.2);
-    lm.obsidian.emissive.setHex(0x77777f).lerp(new THREE.Color(0xff3314), heat);
-    lm.obsidian.emissiveIntensity = 1.0 + (t > 0.7 ? 2.6 * Math.pow(1 - _eqClamp((t - 0.7) / 0.3), 1.4) : 0);
-  }
-  if (lm && e.type === 'foldout') {
-    const hold = t < 0.8 ? 1.5 + 0.5 * Math.sin(t * 44) : 0;
-    const flare = t > 0.72 ? 3.4 * Math.pow(1 - _eqClamp((t - 0.72) / 0.28), 1.6) : 0;
-    lm.obsidian.emissive.setHex(0xff5a28); lm.obsidian.emissiveIntensity = hold + flare;
-  }
-  if (lm && (e.type === 'unsheathe' || e.type === 'leafstorm')) {
-    const f = t > 0.5 && t < 0.9 ? Math.sin((t - 0.5) / 0.4 * Math.PI) : 0;
-    lm.obsidian.emissive.setHex(0xff2010); lm.obsidian.emissiveIntensity = 1.6 * f;
-  }
-  for (const o of e.temp || []) {
-    if (o.userData.faces) {                      // the cube: spin, then unfold
-      o.rotation.set(t * 5, t * 7, 0);
+    return t => {
       const k = _eqEase(_eqClamp((t - 0.30) / 0.25));
-      for (const f of o.userData.faces) {
-        f.position.copy(f.userData.home).addScaledVector(f.userData.n, k * 0.05);
-        f.children.forEach(x => { x.material.opacity = 1 - k; });
-        f.rotation.x = k * 1.4;
-      }
-      o.visible = k < 1;
-    }
-    if (o.userData.ashform) {                    // the ash swirls in, settles into the gun's shape, and the rest blows away
+      cube.rotation.set(t * 5, t * 7, 0); cube.visible = k < 1;
+      for (const { f, n, home } of faces) { f.position.copy(home).addScaledVector(n, k * 0.05); f.rotation.x = k * 1.4; for (const x of f.children) x.material.opacity = 1 - k; }
+    };
+  },
+  ashform(put, ctr, box) {                     // FFA Legend AK: grey ash swirls in and settles into the rifle's shape; the rest blows away
+    const ash = put(new THREE.Group(), ctr), geo = new THREE.PlaneGeometry(0.0052, 0.0052), mats = [0xb4b4bc, 0x8a8a92, 0x5e5e66, 0xd4d4dc].map(c => _eqSheet(c, 1));
+    const len = Math.max(0.1, box.max.z - box.min.z), hh = Math.max(0.05, box.max.y - box.min.y), ww = Math.max(0.04, box.max.x - box.min.x);
+    const flakes = Array.from({ length: 90 }, (_, i) => {
+      const f = new THREE.Mesh(geo, mats[i % 4]); ash.add(f);
+      return { f, tx: (Math.random() - 0.5) * ww, ty: (Math.random() - 0.5) * hh, tz: (Math.random() - 0.5) * len, a0: Math.random() * 6.283, r0: 0.05 + Math.random() * 0.12, h0: (Math.random() - 0.5) * len * 1.4,
+        sp: 0.6 + Math.random() * 0.9, rise: 0.05 + Math.random() * 0.12, rot: [Math.random() * 6, Math.random() * 6, Math.random() * 6] };
+    });
+    return t => {
       const conv = _eqEase(_eqClamp(t / 0.62)), out = _eqClamp((t - 0.6) / 0.4);
-      for (const f of o.userData.ashform.flakes) {
-        const L = f.userData.fl, r = L.r0 * (1 - conv) + 0.006, a = L.a0 + t * 8 * L.sp * (1 - conv * 0.6);
-        f.position.set(L.tx * conv + Math.cos(a) * r, L.ty * conv + Math.sin(a) * r + out * out * L.rise, L.tz * conv + L.h0 * (1 - conv));
-        f.rotation.set(L.rot[0] + t * 6, L.rot[1] + t * 4, L.rot[2]);
-        f.scale.setScalar(Math.max(0.001, 1 - out * out * 0.9));
-        f.material.opacity = 1 - out;
+      for (const L of flakes) {
+        const r = L.r0 * (1 - conv) + 0.006, a = L.a0 + t * 8 * L.sp * (1 - conv * 0.6);
+        L.f.position.set(L.tx * conv + Math.cos(a) * r, L.ty * conv + Math.sin(a) * r + out * out * L.rise, L.tz * conv + L.h0 * (1 - conv));
+        L.f.rotation.set(L.rot[0] + t * 6, L.rot[1] + t * 4, L.rot[2]); L.f.scale.setScalar(Math.max(0.001, 1 - out * out * 0.9));
       }
-      o.visible = out < 1;
-    }
-    if (o.userData.foldsheet) {                  // the sheet appears, glows, and folds away as the gun closes up
-      const F = o.userData.foldsheet;
-      const appear = _eqOut(_eqClamp(t / 0.14)), fold = _eqClamp((t - 0.38) / 0.4), fade = 1 - _eqClamp((t - 0.4) / 0.3);
-      const pulse = 0.85 + 0.15 * Math.sin(t * 46);
-      F.plane.material.opacity = 0.2 * appear * fade * pulse;
-      F.creases.material.opacity = 0.75 * appear * fade;
-      F.rim.material.opacity = 0.95 * appear * fade;
-      o.scale.set(Math.max(0.001, 1 - 0.7 * fold), Math.max(0.001, 0.25 + 0.75 * appear), 1);
-      o.visible = fade > 0.001;
-    }
-    if (o.userData.leafstorm) {                  // the black leaf tornado: builds, holds, blows away
-      const S = o.userData.leafstorm;
+      for (const m of mats) m.opacity = 1 - out;
+      ash.visible = out < 1;
+    };
+  },
+  foldout(put, ctr, box) {                     // FFA Legend SG8: the glowing sheet the net is laid out on; it folds away as the gun closes up
+    const w = (box.max.z - box.min.z) * 1.3 + 0.07, x = w / 2, y = 0.125, at = (a, b) => new THREE.Vector3(a, b, 0), sheet = put(new THREE.Group(), at(ctr.x, ctr.y).setZ(ctr.z - 0.085));
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, y * 2), _eqSheet(0xff2a1a, 0, true));
+    const creases = _eqLine(0xff7a55, [1, 2, 3, 4, 5].flatMap(i => [at(w * i / 6 - x, -y), at(w * i / 6 - x, y)]).concat(at(-x, 0), at(x, 0)));
+    const rim = _eqLine(0xffb08a, [at(-x, -y), at(x, -y), at(x, y), at(-x, y)], THREE.LineLoop);
+    sheet.add(plane, creases, rim);
+    return t => {
+      const appear = _eqOut(_eqClamp(t / 0.14)), fold = _eqClamp((t - 0.38) / 0.4), fade = 1 - _eqClamp((t - 0.4) / 0.3), shown = appear * fade;
+      plane.material.opacity = 0.2 * shown * (0.85 + 0.15 * Math.sin(t * 46)); creases.material.opacity = 0.75 * shown; rim.material.opacity = 0.95 * shown;
+      sheet.scale.set(Math.max(0.001, 1 - 0.7 * fold), Math.max(0.001, 0.25 + 0.75 * appear), 1); sheet.visible = fade > 0.001;
+    };
+  },
+  leafstorm(put, ctr, box) {                   // FFA Legend Katana: a black tornado of leaves round the blade: builds, holds, blows away
+    const storm = put(new THREE.Group(), ctr), shape = new THREE.Shape(), z0 = box.max.z - ctr.z, z1 = box.min.z - ctr.z;
+    shape.moveTo(0, -1); shape.quadraticCurveTo(0.95, -0.15, 0, 1); shape.quadraticCurveTo(-0.95, -0.15, 0, -1);
+    const geo = new THREE.ShapeGeometry(shape).scale(0.0115, 0.0115, 0.0115), mats = [0x050306, 0x120609, 0x2a0508].map(c => _eqSheet(c, 1));
+    const leaves = Array.from({ length: 64 }, (_, i) => {
+      const m = new THREE.Mesh(geo, mats[i % 3]); storm.add(m);
+      return { m, a0: Math.random() * 6.283, h: Math.random(), r: 0.6 + Math.random() * 0.7, sp: 0.8 + Math.random() * 0.8, sx: Math.random() * 6, sy: Math.random() * 6, big: 0.7 + Math.random() * 0.9 };
+    });
+    const cones = [0, 1, 2].map(i => {
+      const m = _eqSheet(0x000000, 0), c = new THREE.Mesh(new THREE.CylinderGeometry(0.05 + i * 0.012, 0.012, Math.max(0.2, z0 - z1), 14, 1, true), m); m.depthWrite = false;
+      c.rotation.x = Math.PI / 2; c.position.z = (z0 + z1) / 2; storm.add(c); return c;
+    });
+    return t => {
       const grow = _eqOut(_eqClamp(t / 0.22)), out = _eqClamp((t - 0.7) / 0.3), env = grow * (1 - out * out);
-      for (const lf of S.leaves) {
-        const L = lf.userData.lf;
-        const z = S.z0 + (S.z1 - S.z0) * (L.h * (0.2 + 0.8 * grow)) - out * out * 0.35 * L.sp;
-        const r = (0.016 + 0.07 * L.h * L.r) * (0.3 + 0.7 * grow) * (1 + out * 3.2);
-        const a = L.a0 + t * (9 + 7 * L.h) * L.sp + out * 5;
-        lf.position.set(Math.cos(a) * r, Math.sin(a) * r, z);
-        lf.rotation.set(L.sx + t * 7 * L.sp, L.sy + t * 5, a);
-        lf.scale.setScalar(Math.max(0.001, env * L.big));
-        lf.material.opacity = 1 - out;
+      for (const L of leaves) {
+        const r = (0.016 + 0.07 * L.h * L.r) * (0.3 + 0.7 * grow) * (1 + out * 3.2), a = L.a0 + t * (9 + 7 * L.h) * L.sp + out * 5;
+        L.m.position.set(Math.cos(a) * r, Math.sin(a) * r, z0 + (z1 - z0) * (L.h * (0.2 + 0.8 * grow)) - out * out * 0.35 * L.sp);
+        L.m.rotation.set(L.sx + t * 7 * L.sp, L.sy + t * 5, a); L.m.scale.setScalar(Math.max(0.001, env * L.big));
       }
-      S.cones.forEach((cm, i) => {
-        cm.rotation.z = t * (6 + i * 2) * (i % 2 ? -1 : 1);
-        cm.material.opacity = 0.34 * env * (1 - out);
-        cm.scale.set(env * (1 + out * 1.5), 1, env * (1 + out * 1.5));
-      });
-      o.visible = out < 1;
-    }
-    if (o.userData.len) {                        // the scabbard: slides off the blade
-      const k = _eqClamp((t - 0.12) / 0.45);
-      o.position.copy(o.userData.from); o.position.z -= k * k * o.userData.len * 0.85;
-      o.position.y -= _eqClamp((t - 0.45) / 0.3) * 0.06;
-      o.children.forEach(x => { x.material.opacity = 1 - _eqClamp((t - 0.45) / 0.25); });
-    }
-    if (o.userData.bh) {                         // grows, spins, and collapses in a flash
-      const grow = _eqOut(_eqClamp(t / 0.2)), shrink = _eqClamp((t - 0.78) / 0.2);
-      o.scale.setScalar(Math.max(0.001, grow * (1 - shrink)));
-      o.userData.bh.disk.rotation.z = t * 14;
-      o.visible = shrink < 1;
-    }
-    if (o.userData.petals) {                     // the swirl tightens onto the blade
+      for (const m of mats) m.opacity = 1 - out;
+      cones.forEach((c, i) => { c.rotation.z = t * (6 + i * 2) * (i % 2 ? -1 : 1); c.material.opacity = 0.34 * env * (1 - out); c.scale.set(env * (1 + out * 1.5), 1, env * (1 + out * 1.5)); });
+      storm.visible = out < 1;
+    };
+  },
+  blackhole(put, ctr) {                        // a core, a disk and a ring of light: grows, spins, and collapses in a flash
+    const hole = put(new THREE.Group(), ctr), disk = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.060, 48), _eqSheet(0xffffff, 0.8, true)); disk.rotation.x = 1.25;
+    hole.add(new THREE.Mesh(new THREE.SphereGeometry(0.020, 20, 14), new THREE.MeshBasicMaterial({ color: 0x000000 })), disk, new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0018, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+    return t => { const gone = _eqClamp((t - 0.78) / 0.2); hole.scale.setScalar(Math.max(0.001, _eqOut(_eqClamp(t / 0.2)) * (1 - gone))); disk.rotation.z = t * 14; hole.visible = gone < 1; };
+  },
+  petals(put, ctr, box) {                      // thirty-six petals, spiralling in onto the blade
+    const all = put(new THREE.Group()), geo = new THREE.CircleGeometry(0.006, 6), mats = [0xffb7d5, 0xffc9e0, 0xff9ec4].map(color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    const petals = Array.from({ length: 36 }, (_, i) => {
+      const m = new THREE.Mesh(geo, mats[i % 3]); all.add(m);
+      return { m, a0: Math.random() * 6.283, r0: 0.14 + Math.random() * 0.09, z: box.min.z + Math.random() * (box.max.z - box.min.z), spin: Math.random() * 6 };
+    });
+    return t => {
       const k = _eqEase(_eqClamp(t / 0.75));
-      for (const m of o.userData.petals) {
-        const q = m.userData.pt, r = q.r0 * (1 - k), a = q.a0 + t * 8;
-        m.position.set(e.ctr.x + Math.cos(a) * r, e.ctr.y + Math.sin(a) * r * 0.7, q.z);
-        m.rotation.set(t * q.spin, t * q.spin * 0.7, a);
-        m.scale.set(1, 0.6, 1).multiplyScalar(Math.max(0.001, 1 - _eqClamp((t - 0.6) / 0.25)));
+      for (const { m, a0, r0, z, spin } of petals) {
+        const r = r0 * (1 - k), a = a0 + t * 8;
+        m.position.set(ctr.x + Math.cos(a) * r, ctr.y + Math.sin(a) * r * 0.7, z); m.rotation.set(t * spin, t * spin * 0.7, a); m.scale.set(1, 0.6, 1).multiplyScalar(Math.max(0.001, 1 - _eqClamp((t - 0.6) / 0.25)));
       }
-    }
-    if (o.userData.bolt) {                       // a new jagged path every frame, flickering
-      const B = o.userData.bolt, fade = t < 0.25 ? 1 : 1 - _eqClamp((t - 0.25) / 0.17);
-      const pts = [];
-      for (let i = 0; i <= B.segs.length; i++) {
-        const pt = B.top.clone().lerp(B.bottom, i / B.segs.length);
-        if (i > 0 && i < B.segs.length) { pt.x += (Math.random() - 0.5) * 0.05; pt.z += (Math.random() - 0.5) * 0.05; }
-        pts.push(pt);
-      }
-      B.segs.forEach((m, i) => _eqSegment(m, pts[i], pts[i + 1]));
-      B.glow.forEach((m, i) => _eqSegment(m, pts[i], pts[i + 1]));
-      B.mats.forEach(m => { m.opacity = m.userData.base * fade; });
-      o.visible = fade > 0.01 && (t >= 0.25 || Math.sin(t * 120) > -0.3);
-    }
-    if (o.userData.flash) {
-      const f = _eqClamp((t - 0.25) / 0.2);
-      o.visible = t >= 0.25 && f < 1;
-      o.scale.setScalar(Math.max(0.001, 0.4 + f * 1.8));
-      o.material.opacity = 0.9 * (1 - f);
-    }
-    if (o.userData.prism) {
-      const P = o.userData.prism, gone = t >= 0.8;
-      // The prism itself: grows in, spins, and is gone when it shatters.
-      P.body.visible = !gone;
-      P.body.scale.setScalar(Math.max(0.001, _eqOut(_eqClamp(t / 0.12))));
-      P.body.rotation.set(0.5, t * 9, 0.3);
-      // White light arriving...
-      const w = _eqClamp(t / 0.15);
-      P.white.visible = !gone && w > 0;
-      if (P.white.visible) _eqSegment(P.white, P.src, P.src.clone().lerp(P.pos, w));
-      // ...split into seven, fanning out down the gun, then drawn back in.
-      const back = _eqClamp((t - 0.70) / 0.10);
-      P.beams.forEach((b, i) => {
-        const k = _eqEase(_eqClamp((t - 0.12 - i * 0.02) / 0.15)) * (1 - back);
-        b.visible = k > 0.001 && !gone;
-        if (b.visible) _eqSegment(b, P.pos, P.pos.clone().lerp(P.targets[i], k));
-        b.material.opacity = 0.9 * (0.75 + 0.25 * Math.sin(t * 60 + i));
-      });
-      // The prism shatters into rainbow sparks...
-      const st = _eqClamp((t - 0.8) / 0.2);
-      for (const S of P.sparks) {
-        S.m.visible = gone && st < 1;
-        if (S.m.visible) { S.m.position.copy(P.pos).addScaledVector(S.v, st); S.m.scale.setScalar(Math.max(0.001, 1.6 * (1 - st))); }
-      }
-      // ...and seven rings of rainbow blast out from the gun.
-      const rt = _eqClamp((t - 0.84) / 0.16);
-      P.rings.forEach((r, i) => {
-        r.visible = t >= 0.84 && rt < 1;
-        r.scale.setScalar(1 + rt * (3 + i * 0.4));
-        r.material.opacity = 0.9 * (1 - rt);
-      });
-    }
-    if (o.userData.cons) {                       // stars pop in, lines draw between them, all fade
-      const C = o.userData.cons, n = C.stars.length, gone = _eqClamp((t - 0.75) / 0.25);
-      C.stars.forEach((m, i) => {
-        const k = _eqBack(_eqClamp((t - (i / Math.max(1, n)) * 0.35) / 0.08));
-        m.visible = k > 0; m.scale.setScalar(Math.max(0.001, k * (1 - gone)));
-      });
-      C.lines.forEach((m, i) => {
-        const k = _eqClamp((t - 0.30 - (i / Math.max(1, n)) * 0.25) / 0.08);
-        m.visible = k > 0 && gone < 1;
-        if (m.visible) _eqSegment(m, C.pts[i], C.pts[i].clone().lerp(C.pts[i + 1], k));
-      });
-    }
-    if (o.userData.dtrail) {                     // a comet trail behind every piece
-      // A real velocity trail: where the piece is now, back to where it was a
-      // beat earlier -- long while it's screaming in, and pinching to nothing
-      // as it stops. Where a plain piece lands the trail becomes a short,
-      // fat, bright spark thrown back out along the way it came, then dies.
-      const T = o.userData.dtrail, p = e.ps[T.i];
-      if (!p) { o.visible = false; }
-      else {
-        const head = _eqDonutPiecePos(e, p, t);
-        const tail = _eqDonutPiecePos(e, p, Math.max(0, t - T.look));
-        let thick = 1, len = head.distanceTo(tail);
-        if (!p.ring && t >= p.land) {
-          const since = t - p.land, flare = since < 0.12 ? Math.exp(-since / 0.03) : 0;
-          tail.copy(head).addScaledVector(p.fly.clone().normalize(), 0.05 * flare);
-          len = 0.05 * flare; thick = 1 + 1.8 * flare;
-        }
-        if (p.ring && t < _EQ_DONUT.ringPop) len = 0;
-        _eqSegment(o, tail, head);
-        const w = Math.min(1, len * 12) * thick;
-        o.scale.x = o.scale.y = w;
-        o.visible = w > 0.03;
-      }
-    }
-    if (o.userData.scan) {
-      const k = _eqClamp((t - 0.1) / 0.75);
-      o.position.z = e.box.max.z + (e.box.min.z - e.box.max.z) * k;
-      o.visible = t > 0.08 && k < 1;
-    }
-    if (o.geometry && o.geometry.type === 'TorusGeometry') {   // the shockwave
-      const k = _eqClamp((t - 0.55) / 0.45);
-      o.visible = t >= 0.55;
-      o.scale.setScalar(1 + k * 4);
-      o.material.opacity = 0.9 * (1 - k);
-    }
+    };
+  },
+  scan(put, ctr, box) {                        // the scan line itself
+    const size = box.getSize(new THREE.Vector3()), line = put(new THREE.Mesh(new THREE.PlaneGeometry(Math.max(size.x, 0.05) * 2.2, size.y * 1.4), _eqSheet(0x3ad8ff, 0.35, true)), new THREE.Vector3(ctr.x, (box.min.y + box.max.y) / 2, box.max.z));
+    return t => { const k = _eqClamp((t - 0.1) / 0.75); line.position.z = box.max.z - size.z * k; line.visible = t > 0.08 && k < 1; };
+  },
+  slam(put, ctr, box) {                        // the shockwave
+    const ring = put(new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 6, 32), _eqSheet(0xff2a1a, 0.9, true)), new THREE.Vector3(ctr.x, box.min.y, ctr.z)); ring.rotation.x = Math.PI / 2;
+    return t => { const k = _eqClamp((t - 0.55) / 0.45); ring.visible = t >= 0.55; ring.scale.setScalar(1 + k * 4); ring.material.opacity = 0.9 * (1 - k); };
+  },
+};
+function _eqStepProps(e, t) {
+  const m = e.model, obsidian = m._legendMats?.obsidian, heat = (color, much) => { obsidian.emissive.setHex(color); obsidian.emissiveIntensity = much; };
+  m._fireGate = t < 0.85 ? 0 : (t - 0.85) / 0.15; m._fireBoost = 0;                            // the fire is kept back until the very end
+  if (obsidian && e.type === 'bowform') heat(0xff4a22, t < 0.44 ? 0.7 : 0.7 + 2.6 * Math.pow(1 - _eqClamp((t - 0.44) / 0.5), 1.5));      // the riser smoulders; the wings are white-hot as they open, and cool to black
+  if (obsidian && e.type === 'ashform') {                                                      // ash grey while it forms, then the heat catches
+    heat(0x77777f, 1.0 + (t > 0.7 ? 2.6 * Math.pow(1 - _eqClamp((t - 0.7) / 0.3), 1.4) : 0)); obsidian.emissive.lerp(new THREE.Color(0xff3314), _eqClamp((t - 0.62) / 0.2));
   }
+  if (obsidian && e.type === 'foldout') heat(0xff5a28, (t < 0.8 ? 1.5 + 0.5 * Math.sin(t * 44) : 0) + (t > 0.72 ? 3.4 * Math.pow(1 - _eqClamp((t - 0.72) / 0.28), 1.6) : 0));
+  if (obsidian && e.type === 'leafstorm') heat(0xff2010, t > 0.5 && t < 0.9 ? 1.6 * Math.sin((t - 0.5) / 0.4 * Math.PI) : 0);
+  e.prop?.(t);
 }
 
 
@@ -38568,31 +38191,9 @@ function _beginEquip(model, spec, melee, support = false) {
     for (const q of ps) { q.g = q.c.userData.eqGroup ?? 0; ten[q.g].c.add(q.h.p); ten[q.g].n++; }
     for (const piece of ten) if (piece.n) piece.c.multiplyScalar(1 / piece.n);
   }
-  // The donut entrance throws every plain piece in from a different angle:
-  // golden-ratio spacing round the screen plane so no direction is left
-  // empty, thrown from out ahead too (see _EQ_DONUT for why).
-  if (type === 'donutbuild') {
-    const D = _EQ_DONUT;
-    ps.forEach((q, i) => {
-      const a = ((i * 0.618034) % 1) * Math.PI * 2 + Math.random() * 0.4;
-      const rr = 0.6 + Math.random() * 0.4;
-      q.fly = new THREE.Vector3(Math.cos(a) * rr * 0.30, Math.sin(a) * rr * 0.20 + 0.02, -(0.36 + Math.random() * 0.34));
-      q.swirl = Math.random() < 0.5 ? -1 : 1;
-      q.t0 = D.coreStart + q.delay * D.coreStagger;
-      q.land = q.t0 + D.coreLen;
-      q.kickV = q.fly.clone().normalize().multiplyScalar(-D.kick);   // shoves the core the way the piece was travelling
-    });
-  }
-  // The orderly ones need an order: paper opens back to front, bricks stack
-  // from the bottom up.
-  if (type === 'unfold') ps.sort((a, b) => b.h.p.z - a.h.p.z);
-  if (type === 'build')  ps.sort((a, b) => a.h.p.y - b.h.p.y);
-  if (type === 'eruption') ps.sort((a, b) => b.h.p.z - a.h.p.z);   // rising back to front
-  if (type === 'petals' || type === 'leafstorm' || type === 'foldout') ps.sort((a, b) => b.h.p.z - a.h.p.z);   // blooming hilt to tip
-  if (type === 'windup' || type === 'inflate' || type === 'midas') ps.sort((a, b) => b.h.p.z - a.h.p.z);   // back to front
-  if (type === 'meteor')   ps.sort((a, b) => a.h.p.z - b.h.p.z);   // raining front to back
-  if (type === 'unfold' || type === 'build' || type === 'eruption' || type === 'meteor' || type === 'petals' || type === 'leafstorm' || type === 'foldout' || type === 'windup' || type === 'inflate' || type === 'midas')
-    ps.forEach((p, i) => { p.delay = i / Math.max(1, ps.length - 1); });
+  // The orderly ones need an order: paper opens back to front, bricks stack from the bottom up, a storm of pieces rains front to back.
+  const order = ['unfold', 'petals', 'leafstorm', 'foldout', 'windup', 'midas'].includes(type) ? (a, b) => b.h.p.z - a.h.p.z : type === 'build' ? (a, b) => a.h.p.y - b.h.p.y : type === 'meteor' ? (a, b) => a.h.p.z - b.h.p.z : null;
+  if (order) ps.sort(order).forEach((p, i) => { p.delay = i / Math.max(1, ps.length - 1); });
   let ring = null;
   if (type === 'warp') {
     ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.008, 8, 32),
@@ -38620,12 +38221,7 @@ function _beginEquip(model, spec, melee, support = false) {
       p.trailTip = bounds.isEmpty() ? new THREE.Vector3() : new THREE.Vector3(bounds.max.x, bounds.max.y, front ? bounds.min.z : bounds.max.z);
     }
   }
-  const temp = _eqMakeProps(piecesRoot, type, ctr, box, targets);
-  // The prism entrance sends each piece along its own colour's beam: bands of
-  // seven by where the piece sits, red at the back to violet at the front.
-  const span = Math.max(0.001, box.max.z - box.min.z);
-  for (const q of ps) q.band = Math.max(0, Math.min(6, Math.floor((box.max.z - q.h.p.z) / span * 7)));
-  const prismProp = temp.find(o => o.userData.prism);
+  const temp = [], put = (o, at) => { if (at) o.position.copy(at); piecesRoot.add(o); temp.push(o); return o; }, prop = EQ_PROPS[type]?.(put, ctr, box);
   // A draw also has a floor set by how long the weapon actually is. The shared
   // weight table is damage x magazine, which is about movement penalty, not
   // heft — by it a sniper is lighter than an AK and an RPG is lighter than a
@@ -38641,23 +38237,11 @@ function _beginEquip(model, spec, melee, support = false) {
   if (spec.defaultEquip) dur = Math.max(0, Math.min(dur, spec.deadline - t0));
   _equip = { model, melee, support, type, t0, dur, profile: spec.profile, magic: !!spec.magic,
              action: action && { g: action.g, p: action.g.position.clone(), q: action.g.quaternion.clone() },
-             ps, ctr, ring, glow, ten, sfx: spec.equipSfx || null, box, temp,
-             prismPos: prismProp ? prismProp.userData.prism.pos.clone() : ctr.clone(),
+             ps, ctr, ring, glow, ten, sfx: spec.equipSfx || null, box, temp, prop,
              beats: (spec.equipBeats || []).map(([t, name]) => ({ t, name, done: false })),
-             turns: spec.spinTurns || 1, pivot: (model._spinPivot || ctr).clone(),
-             grip: new THREE.Vector3(ctr.x, ctr.y - 0.02, ctr.z + (box.max.z - ctr.z) * 0.65) };
+             turns: spec.spinTurns || 1, pivot: (model._spinPivot || ctr).clone() };
   if (spec.defaultEquip && !dur) { finishEquip(); return; }
   if (ten) for (let i = 0; i < _EQ_TEN.from.length; i++) _equip.beats.push({ t: _EQ_TEN.first + i * _EQ_TEN.gap + _EQ_TEN.flight, name: i === 9 ? 'cling' : 'snapin', done: false });
-  // One metallic cling per landing -- thinned to no more than one every ~18ms
-  // so a fast cascade still reads as individual hits, not a smear.
-  if (type === 'donutbuild') {
-    let last = -1;
-    for (const q of [..._equip.ps].filter(x => !x.ring).sort((a, b) => a.land - b.land)) {
-      if (q.land - last < 0.011) continue;
-      last = q.land;
-      _equip.beats.push({ t: q.land, name: 'cling', done: false });
-    }
-  }
   playEquipSound(_equip.sfx && _equip.sfx[0]);
   _equipStep(_equip, 0);
 }
@@ -38686,8 +38270,6 @@ function finishEquip() {
     o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); });
   }
   e.model._fireGate = 1; e.model._fireBoost = 0;
-  if (e.model._ghostMats) for (const [m, v] of e.model._ghostMats) m.opacity = v;
-  if (e.model._rbMats) for (const m of e.model._rbMats) m.emissiveIntensity = m.userData.baseEI;
   const lm = e.model._legendMats;
   if (lm) { lm.obsidian.emissive.setHex(0x000000); lm.obsidian.emissiveIntensity = 1; }
 }
