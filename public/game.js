@@ -25084,8 +25084,9 @@ function feel2Css() {
   s.textContent = `
   .k-ring { position: fixed; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid rgba(255,90,70,.95);
     box-shadow: 0 0 10px rgba(255,60,40,.7), inset 0 0 8px rgba(255,60,40,.5); pointer-events: none; z-index: 80; }
-  .hp-cracks { position: fixed; inset: 0; pointer-events: none; z-index: 79; opacity: 0; transition: opacity .6s; background-size: 100% 100%; background-repeat: no-repeat; mix-blend-mode: screen; }
-  .hp-cracks.on { opacity: .72; }
+  .hp-cracks { position: fixed; width: 44vmin; height: 44vmin; pointer-events: none; z-index: 79; opacity: 0; transition: opacity .5s; background-size: 100% 100%;
+    -webkit-mask: radial-gradient(circle at var(--from), #000 30%, transparent 92%); mask: radial-gradient(circle at var(--from), #000 30%, transparent 92%); }
+  .hp-cracks.on { opacity: .85; }
   .intro-card { position: fixed; left: 50%; top: 62px; z-index: 81; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 24px)); padding: 12px 18px 14px; border: 1px solid var(--h-line); border-radius: var(--w-R); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
   .intro-mode { color: var(--w-gold); font-weight: 700; } .intro-map { margin: 0 0 6px; font-size: clamp(24px, 5vw, 34px); line-height: 1.2; font-weight: 800; }
   .intro-aim { margin: 0 0 8px; font-size: 17px; font-weight: 700; } .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
@@ -25113,40 +25114,34 @@ function feelKillPulse() {
   } catch (e) {}
 }
 
-// 7. Low-health screen cracks: glass that breaks outward from the edges. Under 30% a few; under 15% many more. Drawn once, procedurally.
-const _hpCracks = { a: null, b: null };
-function feelCrackSVG(seed, count, long) {
-  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const lines = [];
-  for (let i = 0; i < count; i++) {
-    const side = Math.floor(rnd() * 4), t = rnd() * 100;
-    let x = side === 0 ? t : side === 1 ? 100 : side === 2 ? t : 0, y = side === 0 ? 0 : side === 1 ? t : side === 2 ? 100 : t;
-    const ix = side === 1 ? -1 : side === 3 ? 1 : 0, iy = side === 0 ? 1 : side === 2 ? -1 : 0;
-    const branches = 3 + Math.floor(rnd() * 3);
-    for (let b = 0; b < branches; b++) {
-      let px = x, py = y, ang = Math.atan2(iy || (rnd() - .5), ix || (rnd() - .5)) + (rnd() - .5) * 1.6;
-      let d = `M${px.toFixed(1)} ${py.toFixed(1)}`; const segs = 4 + Math.floor(rnd() * 4), L = (long ? 7 : 5) + rnd() * (long ? 9 : 6);
-      for (let k = 0; k < segs; k++) { ang += (rnd() - .5) * .9; px += Math.cos(ang) * L * (1 - k / (segs + 2)); py += Math.sin(ang) * L * (1 - k / (segs + 2)); d += ` L${px.toFixed(1)} ${py.toFixed(1)}`; }
-      lines.push(d);
+// 7. Low health: the glass breaks from the corners. Under 30% two of them, under 15% all four. Drawn once.
+let _hpCracks = null;
+function crackedCorner(seed, right, bottom) {
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, path = points => 'M' + points.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L');
+  const rays = Array.from({ length: 9 }, (_, i) => {                       // splinters that run out from the corner …
+    const turn = (3 + i * 10.5 + rnd() * 6) * Math.PI / 180;
+    return [9, 20, 34, 51, 72, 96].slice(0, 3 + Math.floor(rnd() * 4)).map(r => { const a = turn + (rnd() - .5) * .12, d = r * (.88 + rnd() * .24); return [d * Math.cos(a), d * Math.sin(a)]; });
+  });
+  let lines = '', panes = '';
+  rays.forEach((ray, i) => {
+    lines += path([[0, 0], ...ray]);
+    for (let k = 0; k < Math.min(ray.length, rays[i + 1]?.length || 0); k++) {      // … and cracks across, from one to the next
+      if (rnd() < .6) lines += path([ray[k], rays[i + 1][k]]);
+      if (k && rnd() < .45) panes += path([ray[k - 1], ray[k], rays[i + 1][k], rays[i + 1][k - 1]]) + 'Z';
     }
-    lines.push(`M${(x + ix * 5).toFixed(1)} ${(y + iy * 5).toFixed(1)} q${(rnd() * 8 - 4).toFixed(1)} ${(rnd() * 8 - 4).toFixed(1)} ${(rnd() * 12 - 6).toFixed(1)} ${(rnd() * 12 - 6).toFixed(1)}`);
-  }
-  const p = lines.map(d => `<path d='${d}'/>`).join('');
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><g fill='none' stroke='white' stroke-width='.22' stroke-linecap='round' opacity='.85'>${p}</g><g fill='none' stroke='#ff5050' stroke-width='.5' opacity='.25'>${p}</g></svg>`)}")`;
+  });
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g transform='translate(${right ? 100 : 0} ${bottom ? 100 : 0}) scale(${right ? -1 : 1} ${bottom ? -1 : 1})' fill='none' stroke-linejoin='round'><path d='${panes}' fill='white' opacity='.13'/><path d='${lines}' stroke='black' stroke-width='.9' opacity='.28'/><path d='${lines}' stroke='white' stroke-width='.38' opacity='.8'/></g></svg>`;
+  const el = document.createElement('div'), x = right ? 'right' : 'left', y = bottom ? 'bottom' : 'top';
+  el.className = 'hp-cracks'; el.style.cssText = `${x}: 0; ${y}: 0; --from: ${x} ${y}; background-image: url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+  document.body.append(el);
+  return el;
 }
 function feelHpCracks(hp, maxHp) {
-  try {
-    feel2Css();
-    if (!_hpCracks.a) {
-      for (const k of ['a', 'b']) {
-        const el = document.createElement('div'); el.className = 'hp-cracks'; el.style.backgroundImage = feelCrackSVG(k === 'a' ? 7321 : 90211, k === 'a' ? 4 : 7, k === 'b');
-        document.body.appendChild(el); _hpCracks[k] = el;
-      }
-    }
-    const frac = maxHp > 0 ? hp / maxHp : 1, live = hp > 0 && !inLobby;
-    _hpCracks.a.classList.toggle('on', live && frac <= 0.3);
-    _hpCracks.b.classList.toggle('on', live && frac <= 0.15);
-  } catch (e) {}
+  feel2Css();
+  const left = maxHp > 0 && hp > 0 && !inLobby ? hp / maxHp : 1;
+  if (!_hpCracks && left > .3) return;
+  _hpCracks ||= [crackedCorner(7321, false, false), crackedCorner(90211, true, true), crackedCorner(4412, true, false), crackedCorner(55173, false, true)];
+  _hpCracks.forEach((el, i) => el.classList.toggle('on', left <= (i < 2 ? .3 : .15)));
 }
 
 // 4. Grenade trajectory preview: a dotted arc, drawn with the grenade's own physics, while you hold a frag (the cook)
