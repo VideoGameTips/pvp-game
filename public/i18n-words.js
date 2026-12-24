@@ -1303,6 +1303,7 @@ I18N.add({
   'A weapon! Walk there and press F': '有武器！走过去，按 F 捡起来', 'A weapon! Walk there and tap it': '有武器！走过去，点一下捡起来', 'Press F: {name}': '按 F 捡起：{name}', 'Take {name}': '捡起：{name}',
   'Take the radio': '去拿电台', 'Run! Down the ladder': '快跑！顺着梯子下楼', 'Beat them all: the last one drops a radio': '全部打倒，最后一个会掉电台', 'The ladder is open: climb up': '梯子开了，爬上去',
   'THE LADDER IS SHUT': '梯子还没开', 'Beat the zombies here first': '先打完这一层的丧尸', 'THE LOBBY': '大厅', 'THE ROOF': '楼顶', 'FLOOR {n}': '第 {n} 层', 'Keep going down': '继续往下跑',
+  'BLUE SPAWN': '蓝队大门', 'RED SPAWN': '红队大门', 'CENTER': '中心', '(HIGH RISK)': '（小心）',
   'LOBBY CLEAR': '大厅打完了', 'FLOOR {n} CLEAR': '第 {n} 层打完了', '+{n} HP': '+{n} 血', 'the ladder is open': '梯子开了', 'THE HORDE': '尸潮来了', '{n} zombies! Run back down': '{n} 个丧尸！快往楼下跑', 'the last one drops the radio': '最后一个会掉电台',
   'THE RADIO': '电台', 'RADIO': '电台', 'The last one dropped it: take it': '最后一个掉出来的，快去拿', 'THE LAST ONES': '最后几个', 'They are coming for you': '朝你来了', 'New weapon': '新武器', 'Everything you carry is full again': '弹药都装满了', 'Nothing to reload': '没有要装的弹药',
   '{n} zombies': '{n} 个丧尸', '{n} HP each': '每个 {n} 血', 'WAVE {n} CLEARED': '第 {n} 波打完了', 'next wave coming': '下一波快来了', 'You made it out of the tower!': '你从塔里逃出来了！',

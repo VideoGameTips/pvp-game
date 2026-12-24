@@ -77,7 +77,7 @@
     // one of each sign, shared
     const emblemTex = canvas(256, 256, g => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(128, 24); g.lineTo(240, 220); g.lineTo(170, 220); g.lineTo(128, 142); g.lineTo(86, 220); g.lineTo(16, 220); g.closePath(); g.fill(); g.fillRect(96, 178, 64, 16); });
     const chevronTex = color => canvas(256, 128, g => { g.strokeStyle = color; g.lineWidth = 22; g.lineJoin = 'miter'; g.shadowColor = color; g.shadowBlur = 14; for (const x of [50, 112, 174]) { g.beginPath(); g.moveTo(x, 22); g.lineTo(x + 42, 64); g.lineTo(x, 106); g.stroke(); } });
-    const signTex = text => canvas(512, 128, g => { g.fillStyle = '#fff'; g.font = 'bold 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#fff'; g.shadowBlur = 8; g.fillText(text, 256, 68, 490); });
+    const signTex = text => canvas(512, 128, g => { g.fillStyle = '#fff'; g.font = 'bold 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#fff'; g.shadowBlur = 8; g.fillText(I18N.t(text), 256, 68, 490); });
     const bannerTex = cloth => canvas(128, 256, g => { g.fillStyle = cloth; g.beginPath(); g.moveTo(0, 0); g.lineTo(128, 0); g.lineTo(128, 214); g.lineTo(64, 254); g.lineTo(0, 214); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 6; g.strokeRect(8, 8, 112, 190); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 62); g.lineTo(106, 136); g.lineTo(80, 136); g.lineTo(64, 108); g.lineTo(48, 136); g.lineTo(22, 136); g.closePath(); g.fill(); });
     const hazardTex = canvas(256, 64, g => { g.fillStyle = '#3a3a46'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#e8ac2a'; for (let x = -64; x < 256; x += 48) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 24, 64); g.lineTo(x + 88, 0); g.lineTo(x + 64, 0); g.fill(); } });
     const CHEV = chevronTex('#f4d8ff'), CHEV_Y = chevronTex('#fff0b0');
@@ -438,7 +438,7 @@
       risk.forEach((a, i) => { const b = risk[(i + 1) % risk.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(len / 1.3));
         for (let k = 0; k < n; k++) { const u = (k + 0.18) / n, v = (k + 0.76) / n; T.glowLine([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v], 0.02, 0xff4a6e, 0.2, 0.012); } });
       const warn = canvas(256, 224, g => { g.fillStyle = '#ffd0da'; g.beginPath(); g.moveTo(128, 8); g.lineTo(248, 214); g.lineTo(8, 214); g.closePath(); g.fill(); g.fillStyle = '#c22a50'; g.fillRect(114, 76, 28, 80); g.beginPath(); g.arc(128, 184, 17, 0, 7); g.fill(); });
-      const words = canvas(512, 192, g => { g.fillStyle = '#ffd0da'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 88px Arial, sans-serif'; g.fillText('CENTER', 256, 52, 490); g.font = 'bold 68px Arial, sans-serif'; g.fillText('(HIGH RISK)', 256, 144, 490); });
+      const words = canvas(512, 192, g => { g.fillStyle = '#ffd0da'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 88px Arial, sans-serif'; g.fillText(I18N.t('CENTER'), 256, 52, 490); g.font = 'bold 68px Arial, sans-serif'; g.fillText(I18N.t('(HIGH RISK)'), 256, 144, 490); });
       T.sheet(warn, 3.0, 2.6, 0, 0.03, 0.2, 'up').rotation.z = Math.PI;
       T.sheet(words, 5.0, 1.9, 0, 0.03, -2.6, 'up').rotation.z = Math.PI;                    // each end reads its own
       T.sheet(words, 5.0, 1.9, 0, 0.03, 2.8, 'up');
