@@ -935,18 +935,16 @@ if (ok && process.argv.includes('--action-wind')) {
 
 if (ok && process.argv.includes('--melee-feedback')) {
   const issues = vm.runInThisContext(`(() => {
-    const issues=[], saved={getAudioCtx,unlockAudio,playFilteredNoise,playTone,meleeDash};
-    const noise=[],tones=[], node={connect(){return this;}};
+    const issues=[], saved={meleeDash};
+    // [seconds] of every layer of noise, and how many notes there are
+    const layers=(event,o)=>{const all=sketchSound(s=>EVENT_SOUNDS[event].make(s,o||{})).layers;return {noise:all.filter(l=>l[0]!==playTone).map(l=>l[2]),tones:all.filter(l=>l[0]===playTone).length};};
     try {
-      getAudioCtx=()=>({currentTime:0,createGain:()=>node,createDynamicsCompressor:()=>node,destination:node});
-      unlockAudio=()=>{};playFilteredNoise=(...args)=>noise.push(args);playTone=(...args)=>tones.push(args);
       for(const event of ['melee_swing','melee_blade','melee_heavy','melee_fist','melee_chain','melee_whirlwind']) {
-        noise.length=0;tones.length=0;playSoundEvent(event,{minGap:0});
-        if(noise.length<2||tones.length)issues.push(event+' lacks layered noise or still has a tonal bleep');
-        if(event==='melee_whirlwind' && !noise.some(args=>args[1]>.16))issues.push('second spin has no sound');
+        const {noise,tones}=layers(event);
+        if(noise.length<2||tones)issues.push(event+' lacks layered noise or still has a tonal bleep');
+        if(event==='melee_whirlwind' && !noise.some(secs=>secs>.16))issues.push('second spin has no sound');
       }
-      noise.length=0;playSoundEvent('melee_impact',{material:'heavy',minGap:0});
-      if(noise.length<2)issues.push('impact has no crack/thump layers');
+      if(layers('melee_impact',{material:'heavy'}).noise.length<2)issues.push('impact has no crack/thump layers');
       const item=MELEE_ITEMS.find(x=>x.id==='combat_axe'),ab=item.plainAbility||item.ability;   // the regular Whirlwind (default mode); the combo's own whirl step is checked below
       if(ab.spins!==2||ab.distance<=6.5||ab.dashTime>=.45||ab.damage!==85)issues.push('axe ability not upgraded or damage changed');
       const model=new THREE.Group();
@@ -958,7 +956,7 @@ if (ok && process.argv.includes('--melee-feedback')) {
       if(!whirl||whirl.kind!=='whirl'||whirl.spins!==1)issues.push('the combo should open with a one-spin whirlwind');
       else{const m2=new THREE.Group();meleeDash={item,ab:{type:'melee_spinslash',distance:whirl.distance,dashTime:whirl.dashTime,damage:whirl.damage,reach:whirl.reach,spins:whirl.spins},model:m2,speed:whirl.distance/whirl.dashTime,elapsed:whirl.dashTime};poseMeleeDash();
         if(Math.abs(m2.rotation.y-(Math.PI*2-1.05))>.001)issues.push('the combo whirlwind does not complete one turn');}
-    } finally {getAudioCtx=saved.getAudioCtx;unlockAudio=saved.unlockAudio;playFilteredNoise=saved.playFilteredNoise;playTone=saved.playTone;meleeDash=saved.meleeDash;}
+    } finally {meleeDash=saved.meleeDash;}
     return issues;
   })()`);
   if(issues.length){ok=false;console.log('melee feedback failures:\\n'+issues.join('\\n'));}
@@ -4528,12 +4526,13 @@ if (ok && process.argv.includes('--sample')) {
     if (/^[/]/.test(u) || /^https?:/.test(u)) more.push(u + ': the sample path has to be relative (the game is not served from a root)');
     if (!LENGTH[k]) more.push('add the length of the "' + k + '" file to LENGTH in this test');
   }
-  // The recordings reach the player as DATA in sound-data.js, not as files to fetch: a page opened as a file (double-click) may not fetch() anything, which is exactly how the
-  // recordings silently never played for Andy. So: the data is what the mp3s say, index.html loads it, the server versions it (Cloudflare caches .js), the itch zip carries it.
+  // A website fetches the single files, each when somebody needs it. A page opened as a file (double-click) may not fetch() anything, which is exactly how the recordings silently
+  // never played for Andy: there they come as DATA, sound-data.js. So: the data is what the mp3s say, a pack brings it, the first screen does not wait for it, the itch zip carries it.
   const SD = path.join(__dirname, '..', 'public', 'sound-data.js'), soundFiles = {};
   try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'embed-sounds.js'), '--check'], { stdio: 'pipe' }); }
   catch (e) { more.push(String(e.stderr || e.message).trim().split('\n')[0]); }
-  if (!/<script src="sound-data\.js"><\/script>/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'))) more.push('index.html should load sound-data.js (<script src="sound-data.js">)');
+  if (/<script[^>]*sound-data\.js/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'))) more.push('index.html should not load sound-data.js: 2 MB ahead of the first screen');
+  if (vm.runInThisContext('PACKS.sounds + ""') !== 'sound-data.js') more.push('packs.js should have a pack `sounds` that brings sound-data.js');
   if (!PAGE.all.includes('sound-data.js')) more.push('the itch bundle should carry sound-data.js (tools/page-files.js)');
   if (!/embed-sounds\.js"? --check/.test(itch)) more.push('tools/build-itch.sh should refuse a stale sound-data.js (embed-sounds.js --check)');
   const soundWin = {}; try { new Function('window', fs.readFileSync(SD, 'utf8'))(soundWin); } catch (e) { more.push('public/sound-data.js does not run: ' + e.message); }
@@ -4553,7 +4552,7 @@ if (ok && process.argv.includes('--sample')) {
   for (const [id, d] of cuts) {
     if (!tbl.files[d.file]) more.push(id + ' names a file that is not in SAMPLE_FILES: ' + d.file);
     else if (LENGTH[d.file] && d.from + d.len * d.rate[1] > LENGTH[d.file] + 0.01) more.push(id + ' plays past the end of its file (from ' + d.from + ' + ' + d.len + ' x ' + d.rate[1] + ' > ' + LENGTH[d.file] + ')');
-    if (!(d.gain > 0) || !(d.len > 0.2) || !(d.fade > 0 && d.fade <= d.len) || !(d.rate[0] > 0.5 && d.rate[1] <= 2 && d.rate[0] <= d.rate[1])) more.push(id + ' has a setting that makes no sense: ' + JSON.stringify(d));
+    if (!(d.len > 0.2) || !(d.fade > 0 && d.fade <= d.len) || !(d.rate[0] > 0.5 && d.rate[1] <= 2 && d.rate[0] <= d.rate[1])) more.push(id + ' has a setting that makes no sense: ' + JSON.stringify(d));
   }
   // One recording, one gun, unless they are really alike (Andy's rule). Two guns you can get may share a recording only if it is tweaked enough to be two sounds: pitch at least 12 % apart,
   // and no pitch outside 0.8 to 1.25 (less sounds identical, more distorts). A gun that can not be got (admin, or out of the shop) may play the very same sound as one you can get; two of
@@ -4573,118 +4572,69 @@ if (ok && process.argv.includes('--sample')) {
         if (r < MIN_RATIO) more.push('one recording, one gun: ' + group[i] + ' and ' + group[j] + ' both play ' + file + ' at pitches ' + pitch(group[i]) + ' and ' + pitch(group[j]) + ' (' + r.toFixed(2) + ' apart): too alike, make them at least ' + MIN_RATIO + ' apart or give one another sound' + (group === cant ? ' (both can not be got: only a gun you can get may share a sound untouched)' : ''));
       } } }
   const out = vm.runInThisContext(`(() => {
-    const issues = [];
-    const node = () => { const t = { connect: x => x, disconnect() {}, start() {}, stop() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, value: 0, playbackRate: { value: 1 } };
-      return new Proxy(t, { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' ? node() : undefined)), set: (o, k, v) => { o[k] = v; return true; } }); };
-    let sources = 0, lastSrc = null, sampleHits = 0; const seen = []; const SAMPLE = { duration: 3, numberOfChannels: 2 };
-    const ctx = new Proxy({ currentTime: 1, sampleRate: 48000, state: 'running', destination: node(), createBufferSource() { sources++; const n = node(); lastSrc = new Proxy(n, { get: (o, k) => o[k], set: (o, k, v) => { if (k === 'buffer') { if (v === SAMPLE) sampleHits++; if (v && v.tag) seen.push(v.tag); } o[k] = v; return true; } }); return lastSrc; }, createBuffer(ch, len) { return { numberOfChannels: ch, length: len, duration: len / 48000, getChannelData: () => new Float32Array(len) }; } },
-                          { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' && k.startsWith('create') ? (() => node()) : undefined)) });
-    const saved = { ctx: getAudioCtx, blast: playMuzzleBlast, st: { ..._sampleState }, voices: _sampleVoices, last: { ...weaponSoundLastAt }, fetch: globalThis.fetch, data: window.SOUND_DATA };
-    let blasts = 0; getAudioCtx = () => ctx; playMuzzleBlast = () => { blasts++; };
-    const clear = () => { for (const k of Object.keys(weaponSoundLastAt)) delete weaponSoundLastAt[k]; for (const k of Object.keys(_burstClipAt)) delete _burstClipAt[k]; };
-    const setAll = (st) => { for (const k of Object.keys(SAMPLE_FILES)) _sampleState[k] = st(); };
-    const ids = Object.keys(WEAPON_SAMPLES);
+    const issues = [], ids = Object.keys(WEAPON_SAMPLES), files = Object.keys(SAMPLE_FILES), heard = [];
+    // which recordings have come (the names of their files); what is played goes into the list, as the file or as 'made'
+    let here = new Set();
+    const param = () => ({ value: 0, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {} });
+    const real = { recording, playClip, playCooked, getAudioCtx, _skinFxFor, fetch: globalThis.fetch, data: window.SOUND_DATA };
+    recording = def => here.has(def.file) ? { name: def.file, loud: -10, peak: .5, secs: 1 } : null;
+    playClip = (clip, how) => { heard.push(clip.name); heard.how = how; };
+    playCooked = (name, make, options, how) => { heard.push('made'); heard.how = how; };
+    getAudioCtx = () => ({ currentTime: 1, sampleRate: 48000, state: 'running', __desk: { own: { dip: param() }, world: { dip: param() } } });
+    const forget = () => { for (const t of [weaponSoundLastAt, soundEventLastAt, _burstClipAt]) for (const k of Object.keys(t)) delete t[k]; };
+    const shot = (id, o) => { forget(); heard.length = 0; playWeaponSound(id, o || {}); return heard.join(); };
+    const event = (name, o, keep) => { forget(); if (!keep) delete _eventSampleState[name]; heard.length = 0; playSoundEvent(name, o || {}); return heard.join(); };
+    const want = (what, got, ...ok) => { if (!ok.includes(got)) issues.push(what + ': should be ' + ok.join(' or ') + ', is ' + (got || 'nothing')); };
+    const far = { remote: true, position: new THREE.Vector3(30, 1, 0) };
     try {
       if (!WEAPON_SAMPLES.vector) issues.push('the Vector should have a sample');
       { const D = WEAPON_SAMPLES.vector; if (D.rate[0] !== 1 || D.rate[1] !== 1) issues.push('the Vector recording should play at its own pitch (rate 1): it is the sound that was sent'); if (D.from !== 0 || D.len < 1) issues.push('the Vector recording should play from its start, and all of its audible length'); }
       for (const id of ids) if (id !== 'cyroclasm_laser' && !WEAPONS.some(w => w.id === id)) issues.push(id + ' has a recording but is not a weapon');   // (the Cyroclasm's freeze blast was given one)
-      // a big shot's own ability keeps its own sound
-      for (const ab of ['hand_cannon_ab', 'barrett_ab', 'desert_eagle_ab']) { if (WEAPON_SAMPLES[ab]) issues.push(ab + ' is a powershot: it keeps its own sound'); }
-      // not loaded yet: the made-up shot, for each of them
-      setAll(() => ({ buf: null, loading: true, failed: false }));
-      for (const id of ids) { clear(); blasts = 0; sampleHits = 0; playWeaponSound(id, {}); if (sampleHits) issues.push(id + ': until the file is there the made-up shot plays (samples ' + sampleHits + ')'); }
-      // failed to load: the same
-      setAll(() => ({ buf: null, loading: false, failed: true }));
-      for (const id of ids) { clear(); sampleHits = 0; playWeaponSound(id, {}); if (sampleHits) issues.push(id + ': if the file never comes the made-up shot plays'); }
-      // loaded: the sample, none of the made-up layers
-      setAll(() => ({ buf: SAMPLE, loading: false, failed: false }));
-      for (const id of ids) { clear(); blasts = 0; sampleHits = 0; _sampleVoices = 0; playWeaponSound(id, {}); if (sampleHits !== 1) issues.push(id + ': once loaded it should play its recording (samples ' + sampleHits + ')'); }
-      clear(); blasts = 0; _sampleVoices = 0; playWeaponSound('vector', {}); if (blasts) issues.push('once loaded the Vector should not play the made-up shot as well (blasts ' + blasts + ')');
-      // someone else's gun in the distance is the sample too
-      for (const id of ids) { clear(); sampleHits = 0; _sampleVoices = 0; playWeaponSound(id, { remote: true, position: new THREE.Vector3(30, 1, 0) }); if (sampleHits !== 1) issues.push('a distant ' + id + ' is the recording too'); }
-      // a powershot plays its own sound, not the recording
-      for (const ab of ['hand_cannon_ab', 'barrett_ab']) { clear(); sampleHits = 0; playWeaponSound(ab, {}); if (sampleHits) issues.push(ab + ' must not play the recording of the plain shot'); }
-      // a burst does not pile up without end
-      clear(); sampleHits = 0; _sampleVoices = 0; for (let i = 0; i < 40; i++) { clear(); playWeaponSound('vector', {}); } if (sampleHits !== 40) issues.push('every shot of a burst should play the recording, played ' + sampleHits + ' of 40');
-      clear(); sampleHits = 0; _sampleVoices = 0; for (let i = 0; i < 90; i++) { clear(); playWeaponSound('vector', {}); } if (sampleHits > 52 || sampleHits < 44) issues.push('a runaway burst should be capped near fifty voices, played ' + sampleHits);
-      _sampleVoices = 0;
-      // other guns are untouched
-      for (const id of ['flamethrower', 'freeze_gun', 'crossbow', 'dart_gun', 'taser', 'paintball']) { clear(); sampleHits = 0; _sampleVoices = 0; playWeaponSound(id, {}); if (sampleHits) issues.push('the ' + id + ' must keep its own sound'); }
-      { const clip = EVENT_SAMPLES.hm_body.clips[0];
-        seen.length = 0; _sampleVoices = 49;
-        _sampleState[clip.file] = { buf: { duration: 0.24, numberOfChannels: 2, tag: clip.file }, loading: false, failed: false };
-        for (let i = 0; i < 12; i++) playHitConfirmSound('hit');
-        if (seen.length !== 12 || seen.some(tag => tag !== 'bodyshot') || _sampleVoices !== 61) issues.push('rapid body hits should start overlapping first-burst recordings even with crowded weapon audio');
-        _sampleVoices = 0;
+      for (const ab of ['hand_cannon_ab', 'barrett_ab', 'desert_eagle_ab']) if (WEAPON_SAMPLES[ab]) issues.push(ab + ' is a powershot: it keeps its own sound');
+      // not there yet, or it never comes: the made-up shot. There: the recording, near and far
+      for (const id of ids) want(id + ' before its recording has come', shot(id), 'made');
+      here = new Set(files);
+      for (const id of ids) { want(id + ' with its recording', shot(id), WEAPON_SAMPLES[id].file); want('a distant ' + id, shot(id, far), WEAPON_SAMPLES[id].file); }
+      for (const id of ['hand_cannon_ab', 'barrett_ab', 'flamethrower', 'freeze_gun', 'crossbow', 'dart_gun', 'taser', 'paintball']) want(id + ' has no recording', shot(id), 'made');
+      // every kind of shot is meant to be about as loud as the others, whatever its recording was made at
+      for (const id of WEAPONS.map(w => w.id)) { shot(id, { baseWeapon: WEAPONS.find(w => w.id === id) }); if (heard.length && !(heard.how.db <= -14 && heard.how.db >= -34)) issues.push(id + ' would be played at ' + heard.how.db + ' dB: outside -34 to -14'); }
+      // hits and kills have a way of their own past the guns; the elimination climbs with the streak
+      for (let i = 0; i < 12; i++) { heard.length = 0; delete _eventSampleState.hm_body; playHitConfirmSound('hit'); want('a fast body hit', heard.join(), 'bodyshot'); if (heard.how?.on !== 'cue') issues.push('a body hit should not be held back by the guns'); }
+      want('an elimination', event('hm_kill', { minGap: 0, pitch: 1.25 }), 'elimination');
+      if (heard.how.pitch !== 1.25 || heard.how.on !== 'cue') issues.push('the elimination should play at its streak pitch, past the guns: ' + JSON.stringify(heard.how));
+      // the big explosions are recordings (one of several, never the same twice running; one roar per rocket), the little pops of a map keep the made-up boom
+      { const E = EVENT_SAMPLES.explosion, all = E.clips.map(c => c.file);
+        if (all.length < 2) issues.push('the explosion should have several recordings to pick from');
+        want('a rocket', event('explosion', { volume: 1.1 }), ...all); want('an explosion at the minimum volume', event('explosion', { volume: E.min }), ...all);
+        want('one just under it', event('explosion', { volume: E.min - .01 }), 'made'); want('the pop of a map gimmick', event('explosion', { volume: .5 }), 'made');
+        want('a far one', event('explosion', { volume: 1.1, ...far }), ...all);
+        event('explosion', { volume: 1.1 }); want('the same explosion announced twice (spawnExplosion and rocketExplode)', event('explosion', { volume: 1.1 }, true), '');
+        const order = []; for (let i = 0; i < 60; i++) { _eventSampleState.explosion.at = -1e9; order.push(event('explosion', { volume: 1.1 }, true)); }
+        if (order.some((c, i) => c === order[i - 1])) issues.push('the same explosion clip played twice running'); for (const c of all) if (!order.includes(c)) issues.push('the explosion clip ' + c + ' never played in 60 explosions');
+        here = new Set([all[1]]); want('with one clip there, that one', event('explosion', { volume: 1.1 }), all[1]);
+        here = new Set(); want('with none there', event('explosion', { volume: 1.1 }), 'made'); here = new Set(files); }
+      // a skin that is only another real gun plays the gun's recording; one with a voice of its own keeps that. Somebody else's shot has no skin known.
+      for (const who of ['vector', 'srx', 'hand_cannon']) for (const [kind, recorded] of [['auto_blast', true], ['zip', false], ['chip', false]]) {
+        _skinFxFor = id => id === who ? { sound: { kind, vol: .2, dur: .07, f1: 420, f2: 980 } } : real._skinFxFor(id); _activeModelSkin[who] = { id: 'x' };
+        want('your ' + who + ' with a ' + kind + ' skin', shot(who), recorded ? WEAPON_SAMPLES[who].file : 'made'); want('their ' + who, shot(who, far), WEAPON_SAMPLES[who].file);
+        delete _activeModelSkin[who]; _skinFxFor = real._skinFxFor;
       }
-      { const clip = EVENT_SAMPLES.hm_kill.clips[0];
-        seen.length = 0; _sampleVoices = 49;
-        _sampleState[clip.file] = { buf: { duration: 1.104, numberOfChannels: 2, tag: clip.file }, loading: false, failed: false };
-        playSoundEvent('hm_kill', { minGap: 0, pitch: 1.25 });
-        if (seen.length !== 1 || seen[0] !== 'elimination' || lastSrc.playbackRate.value !== 1.25) issues.push('the elimination recording should play at its streak pitch even with crowded weapon audio');
-        if (!ctx._eliminationBus || ctx._eliminationBus === ctx._sampleBus || clip.gain <= 1) issues.push('the elimination recording should have a boosted mix independent of gunfire');
-        _sampleVoices = 0;
+      for (const [skinId, d] of Object.entries(SKIN_SAMPLES)) {
+        const gun = (MODEL_SKINS.find(m => m.id === skinId) || {}).weapon; if (!gun) continue;            // (a skin that does not exist is reported above)
+        const own = WEAPON_SAMPLES[gun] ? WEAPON_SAMPLES[gun].file : 'made';
+        want(gun + ' without its skin', shot(gun), own); _activeModelSkin[gun] = { id: skinId };
+        want('your ' + gun + ' wearing ' + skinId, shot(gun), d.file); want('their ' + gun, shot(gun, far), own); delete _activeModelSkin[gun];
       }
-      // 💥 events: the big explosions are recordings (one of several, never the same one twice running; one roar per rocket), the little pops of a map keep the made-up boom
-      { const E = EVENT_SAMPLES.explosion;
-        if (!E || E.clips.length < 2) issues.push('the explosion should have several recordings to pick from');
-        else {
-          const tagged = {}; for (const c of E.clips) tagged[c.file] = { duration: 3, numberOfChannels: 2, tag: c.file };
-          const load = (only) => { setAll(() => ({ buf: SAMPLE, loading: false, failed: false })); for (const c of E.clips) _sampleState[c.file] = (!only || only === c.file) ? { buf: tagged[c.file], loading: false, failed: false } : { buf: null, loading: true, failed: false }; };
-          const boom = (vol, o, keepState) => { for (const k of Object.keys(soundEventLastAt)) delete soundEventLastAt[k]; if (!keepState) delete _eventSampleState.explosion; seen.length = 0; _sampleVoices = 0; playSoundEvent('explosion', Object.assign({ volume: vol }, o || {})); return seen.slice(); };
-          load();
-          if (boom(1.1).length !== 1) issues.push('a rocket-sized explosion should play one recording, played ' + seen.length);
-          if (boom(E.min).length !== 1) issues.push('an explosion at exactly the minimum volume (' + E.min + ') should be a recording');
-          if (boom(E.min - 0.01).length) issues.push('an explosion just under the minimum volume is a little pop: it keeps the made-up boom');
-          if (boom(0.5).length) issues.push('the little pops of a map gimmick (volume 0.5) keep the made-up boom');
-          if (boom(1.1, { remote: true, position: new THREE.Vector3(40, 1, 0) }).length !== 1) issues.push('a far explosion is the recording too');
-          // one roar per rocket: spawnExplosion and rocketExplode both announce it
-          boom(1.1); { const again = boom(1.1, null, true); if (again.length) issues.push('the same explosion announced twice (spawnExplosion and rocketExplode) should roar once, played ' + again.length + ' more'); }
-          if (_eventSampleState.explosion) _eventSampleState.explosion.at = -1e9; if (boom(1.1, null, true).length !== 1) issues.push('a second explosion, after the dedupe window, should play');
-          // never the same clip twice running, and every clip gets its turn
-          { delete _eventSampleState.explosion; const order = []; for (let i = 0; i < 60; i++) { if (_eventSampleState.explosion) _eventSampleState.explosion.at = -1e9; const t = boom(1.1, null, true); if (t.length === 1) order.push(t[0]); }
-            let twice = 0; for (let i = 1; i < order.length; i++) if (order[i] === order[i - 1]) twice++;
-            if (order.length !== 60) issues.push('60 explosions should play 60 recordings, played ' + order.length);
-            if (twice) issues.push('the same explosion clip played twice running ' + twice + ' times in 60');
-            for (const c of E.clips) if (!order.includes(c.file)) issues.push('the explosion clip ' + c.file + ' never played in 60 explosions'); }
-          // only one clip decoded so far: that one plays; none decoded (or failed): the made-up boom
-          load(E.clips[1].file); { const t = boom(1.1); if (t.length !== 1 || t[0] !== E.clips[1].file) issues.push('with one clip decoded, that clip should play, got ' + t.join(',')); }
-          setAll(() => ({ buf: null, loading: true, failed: false })); if (boom(1.1).length) issues.push('until a clip is decoded the made-up boom plays');
-          setAll(() => ({ buf: null, loading: false, failed: true })); if (boom(1.1).length) issues.push('if the files never load the made-up boom plays');
-          setAll(() => ({ buf: SAMPLE, loading: false, failed: false })); } }
-      // a skin that is only another real gun (the MP5 Vector) plays the recording; a skin with a voice of its own (a zip, a bubble gun, a laser...) keeps it, whatever
-      // gun it sits on (checked on a rifle, a pistol and the Vector). A remote shot has no skin known and is always the gun recording.
-      const keepFx = _skinFxFor;
-      for (const who of ['vector', 'srx', 'hand_cannon']) for (const [snd, recorded] of [[{ kind: 'auto_blast', vol: 0.18, dur: 0.07, f1: 0, f2: 0, action: 'slide' }, true], [{ kind: 'zip', vol: 0.22, dur: 0.06, f1: 1800, f2: 3400 }, false], [{ kind: 'bubblegun', vol: 0.2, dur: 0.07, f1: 420, f2: 980 }, false]]) {
-        _skinFxFor = (i) => i === who ? { sound: snd } : keepFx(i);
-        clear(); sampleHits = 0; _sampleVoices = 0; playWeaponSound(who, {});
-        if (recorded && sampleHits !== 1) issues.push('a ' + who + ' skin that is only a real gun (' + snd.kind + ') should play the recording');
-        if (!recorded && sampleHits) issues.push('a ' + who + ' skin with a voice of its own (' + snd.kind + ') should keep it, not play the recording');
-        clear(); sampleHits = 0; _sampleVoices = 0; playWeaponSound(who, { remote: true }); if (sampleHits !== 1) issues.push('another player ' + who + ' is the gun recording whatever skin it wears');
-      }
-      _skinFxFor = keepFx;
-      // the realistic skins that have a recording of their own (SKIN_SAMPLES): YOUR shot with the skin on plays it, someone else's shot (no skin known) and a skin without one play the gun's own
-      { const tag = {}; for (const k of Object.keys(SAMPLE_FILES)) tag[k] = { duration: 3, numberOfChannels: 2, tag: k };
-        const withTags = () => { for (const k of Object.keys(SAMPLE_FILES)) _sampleState[k] = { buf: tag[k], loading: false, failed: false }; };
-        const played = (id, o) => { clear(); seen.length = 0; _sampleVoices = 0; playWeaponSound(id, o || {}); return seen.slice(); };
-        const weaponOf = (skinId) => (MODEL_SKINS.find(m => m.id === skinId) || {}).weapon;
-        withTags();
-        for (const [skinId, d] of Object.entries(SKIN_SAMPLES)) {
-          const gun = weaponOf(skinId); if (!gun) continue; delete _activeModelSkin[gun];            // (a skin that does not exist is reported above)
-          const own = WEAPON_SAMPLES[gun] ? WEAPON_SAMPLES[gun].file : '';                          // (a gun with no recording of its own: the skin still has one, the gun without it is the made-up sound)
-          const plain = played(gun); if (plain.join() !== own) issues.push(gun + ' without its skin should play its own recording, played ' + plain.join());
-          _activeModelSkin[gun] = { id: skinId };
-          const mine = played(gun); if (mine.join() !== d.file) issues.push('your ' + gun + ' wearing the ' + skinId + ' skin should play the skin recording (' + d.file + '), played ' + mine.join());
-          const theirs = played(gun, { remote: true, position: new THREE.Vector3(20, 1, 0) }); if (theirs.join() !== own) issues.push('someone else shot with a ' + skinId + ' has no skin you can know of: it is the gun, ' + own + ', played ' + theirs.join());
-          // the skin recording is not loaded yet (never silence): a skin that is only another real gun plays the gun own recording; a skin with a voice of its own (the neon lasers) plays that made-up voice, which is no sample at all
-          const fxv = SKIN_FX[skinId], ownVoice = !!(fxv && fxv.sound && !REAL_GUN_VOICES.has(fxv.sound.kind)), wantEarly = ownVoice ? '' : own;
-          _sampleState[d.file] = { buf: null, loading: true, failed: false }; const early = played(gun); if ((own !== d.file || ownVoice) && early.join() !== wantEarly) issues.push('until the ' + skinId + ' recording is there ' + (ownVoice ? 'its own made-up voice' : 'the gun own recording') + ' plays, played ' + early.join());
-          withTags(); delete _activeModelSkin[gun];
-        }
-        // a realistic skin with no recording of its own: the gun's
-        { const other = MODEL_SKINS.find(m => !SKIN_SAMPLES[m.id] && WEAPON_SAMPLES[m.weapon]); if (other) { _activeModelSkin[other.weapon] = { id: other.id }; const got = played(other.weapon); if (got.join() !== WEAPON_SAMPLES[other.weapon].file) issues.push('the ' + other.id + ' skin has no recording of its own: ' + other.weapon + ' should play its own, played ' + got.join()); delete _activeModelSkin[other.weapon]; } }
-        for (const w of Object.keys(_activeModelSkin)) delete _activeModelSkin[w];
-        setAll(() => ({ buf: SAMPLE, loading: false, failed: false })); }
+      { const other = MODEL_SKINS.find(m => !SKIN_SAMPLES[m.id] && !SKIN_VOICE[m.id] && m.series !== 'stealth' && WEAPON_SAMPLES[m.weapon] && !SKIN_FX[m.id]?.sound); _activeModelSkin[other.weapon] = { id: other.id }; want('the ' + other.id + ' skin has no recording of its own', shot(other.weapon), WEAPON_SAMPLES[other.weapon].file); delete _activeModelSkin[other.weapon]; }
+      // voices: never more than VOICES of a kind; the quietest makes way, a hit is never refused; everything is let go when it ends
+      { playClip = real.playClip; const node = () => new Proxy({ connect: x => x, disconnect() { gone++; }, start() { started++; }, stop() {} }, { get: (o, k) => o[k] ?? (o[k] = param()), set: (o, k, v) => { o[k] = v; return true; } });
+        let started = 0, gone = 0; const made = [];
+        const ctx = new Proxy({ currentTime: 1, sampleRate: 48000, state: 'running', destination: node() }, { get: (o, k) => k in o ? o[k] : String(k).startsWith('create') ? () => { const n = node(); made.push(n); return n; } : undefined });
+        getAudioCtx = () => ctx; const clip = { loud: -10, peak: .5, secs: 1, buffer: {} };
+        for (const kind of Object.keys(VOICES)) { for (let i = 0; i < 60; i++) playClip(clip, { db: -20, on: kind }); if (playing[kind].length !== VOICES[kind]) issues.push('60 sounds of the kind ' + kind + ': ' + playing[kind].length + ' at once, not ' + VOICES[kind]); }
+        started = 0; playClip(clip, { db: -50, on: 'world' }); if (started) issues.push('a sound quieter than all that are playing should not take the place of one'); playClip(clip, { db: -50, on: 'cue' }); if (!started) issues.push('a hit is never refused');
+        for (const kind of Object.keys(playing)) { for (const v of [...playing[kind]]) v.src.onended(); if (playing[kind].length) issues.push('sounds of the kind ' + kind + ' that have ended are still counted'); }
+        if (!gone) issues.push('a sound that has ended should be disconnected'); ctx.state = 'suspended'; if (playClip(clip, {})) issues.push('nothing plays while the sound is not running (before the first tap, or away from the page)'); }
       // the page carries the recordings as data (sound-data.js): decoded from that, byte for byte, and nothing is fetched
       { const keepData = window.SOUND_DATA, urls = []; globalThis.fetch = (u) => { urls.push(u); return new Promise(() => {}); };
         window.SOUND_DATA = globalThis.__soundData;
@@ -4694,20 +4644,17 @@ if (ok && process.argv.includes('--sample')) {
           const got = new Uint8Array(ab); let same = true; for (let i = 0; i < got.length; i++) if (got[i] !== src[i]) { same = false; break; }
           if (!same) issues.push('the embedded data for ' + u + ' is not the start of the file, byte for byte');
         }
-        for (const k of Object.keys(_sampleState)) delete _sampleState[k];
-        weaponSamplesPreload(ctx); if (urls.length) issues.push('with the data in the page nothing should be fetched, fetched: ' + urls.join(', '));
         if (embeddedSound('sounds/not-a-sound.mp3') !== null) issues.push('an unknown file is not embedded');
-        // no data (or broken data): the file is fetched instead, one fetch per file however many weapons use it
-        for (const bad of [undefined, { 'sounds/vector-shot.mp3': 'not base64 !!' }]) {
-          window.SOUND_DATA = bad; for (const k of Object.keys(_sampleState)) delete _sampleState[k]; urls.length = 0;
-          weaponSamplesPreload(ctx); const want = new Set([SAMPLE_FILES.stealth, ...[...Object.values(WEAPON_SAMPLES), ...Object.values(SKIN_SAMPLES), ...Object.values(EVENT_SAMPLES).flatMap(E => E.clips)].map(d => SAMPLE_FILES[d.file])]);   // (a clip nobody plays yet is not fetched; the Stealth shot is always loaded)
-          if (urls.length !== want.size || new Set(urls).size !== want.size) issues.push('without usable data each file should be fetched once, however many weapons use it: ' + urls.length + ' fetches for ' + want.size + ' files (' + (bad ? 'broken data' : 'no data') + ')');
-        }
-        window.SOUND_DATA = keepData; }
-    } finally { getAudioCtx = saved.ctx; playMuzzleBlast = saved.blast; globalThis.fetch = saved.fetch; window.SOUND_DATA = saved.data; for (const k of Object.keys(_eventSampleState)) delete _eventSampleState[k]; for (const k of Object.keys(soundEventLastAt)) delete soundEventLastAt[k]; for (const k of Object.keys(_sampleState)) delete _sampleState[k]; Object.assign(_sampleState, saved.st); _sampleVoices = saved.voices; for (const k of Object.keys(weaponSoundLastAt)) delete weaponSoundLastAt[k]; Object.assign(weaponSoundLastAt, saved.last); }
+        // no data in the page: a file is fetched, once however many weapons use it; with the data nothing is
+        getAudioCtx = () => ({ decodeAudioData() {} });
+        const all = [STEALTH_SHOT, ...Object.values(WEAPON_SAMPLES), ...Object.values(SKIN_SAMPLES), ...Object.values(EVENT_SAMPLES).flatMap(E => E.clips)], ask = () => { wholeRecordings.clear(); urls.length = 0; for (const d of all) wholeRecording(d.file).catch(() => {}); return urls.length; };
+        if (ask()) issues.push('with the data in the page nothing should be fetched, fetched: ' + urls.join(', '));
+        window.SOUND_DATA = undefined; soundFilesHere = true; const files1 = new Set(all.map(d => d.file)).size; if (ask() !== files1) issues.push('each file should be fetched once, however many weapons use it: ' + urls.length + ' fetches for ' + files1 + ' files');
+        wholeRecordings.clear(); window.SOUND_DATA = keepData; }
+    } finally { ({ recording, playClip, playCooked, getAudioCtx, _skinFxFor } = real); globalThis.fetch = real.fetch; window.SOUND_DATA = real.data; forget(); for (const k of Object.keys(_eventSampleState)) delete _eventSampleState[k]; for (const k of Object.keys(playing)) playing[k].length = 0; for (const w of Object.keys(_activeModelSkin)) if (_activeModelSkin[w]?.id === 'x') delete _activeModelSkin[w]; }
     return issues;
   })()`);
-  console.log('sample checks: every recording plays when it is loaded (and for someone far away), the big explosions are recordings (the small ones are not, one roar per rocket, never the same clip twice running), the made-up shot before that or if it never comes, guns without one keep theirs, powershots keep their own, no skin changes it, one recording per gun (guns that share one differ in pitch by 12 % or more; an admin gun may match one gun you can get), bursts are capped, each file is fetched once (never, when the page carries it), the page carries the played start of every file as data (the file bytes themselves, long enough for every cut), the zip carries that, every cut fits its clip');
+  console.log('sample checks: every recording plays once it has come (and for someone far away), the made-up shot before that; all shots within 20 dB; the big explosions are recordings (one roar per rocket, never the same clip twice running), the small ones are not; skins with a voice keep it; one recording per gun (guns that share one differ in pitch by 12 % or more); no more voices than allowed, a hit is never refused; each file is fetched once (never, when the page carries it); the data is the played start of every file; every cut fits its clip');
   if (out.length || more.length) { ok = false; console.log([...more, ...out].join('\n')); }
 }
 
@@ -5087,7 +5034,7 @@ if (ok && process.argv.includes('--oblivion')) {
 
 if (ok && process.argv.includes('--finisher')) {
   if (vm.runInThisContext('typeof openSkinsPanel') === 'undefined') for (const f of ['windows.js', 'skins-windows.js', 'shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
-  for (const f of ['finisher-catalog.js', 'finisher-packs.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
+  for (const f of ['finisher-catalog.js', 'finisher-packs.js', 'finisher-shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
   // a way of its own, ends with the body put back and gone, and aborts cleanly if the body comes back to life. "Automatic" is the old
@@ -5595,32 +5542,28 @@ if (ok && process.argv.includes('--dry')) {
   // people who hear it; and the guns that are loud keep theirs (a sniper rifle still sends to the room and rolls away).
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    const param = (k) => ({ set value(v) {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
-    const node = () => new Proxy({ connect(x) { return x; }, disconnect() {}, start() {}, stop() {}, type: '', buffer: null },
-      { get(t, k) { return k in t ? t[k] : (typeof k === 'string' ? param(k) : undefined); }, set(t, k, v) { t[k] = v; return true; } });
-    const ctx = new Proxy({ currentTime: 5, sampleRate: 4000, state: 'running', destination: node(), resume() {}, createBuffer(ch, len) { return { getChannelData() { return new Float32Array(len); } }; } },
-      { get(t, k) { return k in t ? t[k] : (typeof k === 'string' && k.startsWith('create') ? node : undefined); }, set(t, k, v) { t[k] = v; return true; } });
-    const keep = { ctx: getAudioCtx, rev: getReverbBus, long: longReport, noise: playFilteredNoise, last: weaponSoundLastAt };
-    const shot = (id, opts) => {
-      const seen = { reverb: 0, report: 0, tails: 0 };
-      getAudioCtx = () => ctx; getReverbBus = () => { seen.reverb++; return node(); }; longReport = () => { seen.report++; };
-      playFilteredNoise = (c, start, dur, out, vol, type) => { if (type === 'lowpass' && dur >= 0.25) seen.tails++; };
+    const real = { getAudioCtx, playClip, recording };
+    // what is sent to the room, and how many long low layers (the tail, the report rolling away) the shot is made with
+    const shot = (id, opts, recorded) => {
+      const seen = { room: 0, tails: 0 };
+      getAudioCtx = () => ({ currentTime: 5, sampleRate: 48000, state: 'running' });
+      recording = def => recorded ? { name: def.file, loud: -10, peak: .5, secs: 1 } : null;
+      playClip = (clip, how) => { seen.room = how.room; };
       for (const k of Object.keys(weaponSoundLastAt)) delete weaponSoundLastAt[k];
-      try { playWeaponSound(id, Object.assign({ minGap: 0 }, opts || {})); } finally { getAudioCtx = keep.ctx; getReverbBus = keep.rev; longReport = keep.long; playFilteredNoise = keep.noise; }
+      try {
+        const w = WEAPONS.find(x => x.id === id), s = shotOf(id, w, !!opts.remote);
+        if (s.make) seen.tails = sketchSound(s.make).layers.filter(l => l[0] === playFilteredNoise && l[2] >= .25 && l[3][1] === 'lowpass').length;
+        const keep = playCooked; playCooked = (name, make, o, how) => playClip(null, how);
+        try { playWeaponSound(id, { minGap: 0, baseWeapon: w, ...opts }); } finally { playCooked = keep; }
+      } finally { ({ getAudioCtx, playClip, recording } = real); }
       return seen;
     };
-    try {
-      const loud = shot('srx');
-      if (!(loud.reverb > 0 && loud.report > 0)) issues.push('a sniper rifle should still send to the room and roll away: ' + JSON.stringify(loud));
-      for (const [label, opts] of [['own shot', {}], ['somebody else', { remote: true }]]) {
-        const dry = shot('air_rifle', opts);
-        if (dry.reverb || dry.report || dry.tails) issues.push('the air rifle (' + label + ') should have no echo: ' + JSON.stringify(dry));
-      }
-      const skin = MODEL_SKINS.find(m => m.weapon === 'air_rifle'), save = _activeModelSkin.air_rifle;
-      if (skin) { _activeModelSkin.air_rifle = skin; const d = shot('air_rifle'); if (d.reverb || d.report || d.tails) issues.push('the air rifle wearing ' + skin.id + ' should have no echo: ' + JSON.stringify(d)); if (save) _activeModelSkin.air_rifle = save; else delete _activeModelSkin.air_rifle; }
-      if (_wpnDry) issues.push('a shot left the dry flag set');
-      if (weaponAudioProfile('air_rifle').tail) issues.push('the air rifle profile should have no tail of its own');
-    } finally { getAudioCtx = keep.ctx; getReverbBus = keep.rev; longReport = keep.long; playFilteredNoise = keep.noise; }
+    const loud = shot('srx', {}), dryOf = (what, opts, recorded) => { const d = shot('air_rifle', opts, recorded); if (d.room || d.tails) issues.push('the air rifle (' + what + ') should have no echo: ' + JSON.stringify(d)); };
+    if (!(loud.room > 0 && loud.tails > 3)) issues.push('a sniper rifle should still send to the room and roll away: ' + JSON.stringify(loud));
+    for (const recorded of [false, true]) { dryOf('own shot', {}, recorded); dryOf('somebody else', { remote: true }, recorded); }
+    const skin = MODEL_SKINS.find(m => m.weapon === 'air_rifle'), save = _activeModelSkin.air_rifle;
+    if (skin) { _activeModelSkin.air_rifle = skin; dryOf('wearing ' + skin.id, {}); if (save) _activeModelSkin.air_rifle = save; else delete _activeModelSkin.air_rifle; }
+    if (weaponAudioProfile('air_rifle').tail) issues.push('the air rifle profile should have no tail of its own');
     return issues;
   })()`);
   console.log('dry shot checks: the compressed air rifle has no echo (no reverb send, no long report, no tail layer) for anyone and with any skin, and a sniper rifle still does');
@@ -6150,7 +6093,7 @@ if (ok && process.argv.includes('--saw')) {
 if (ok && process.argv.includes('--skinpitch')) {
   // Every gun skin has a pitch of its own (Andy: "modify every gun skin's shooting sound's frequency by a bit; the AUG, more low-pitched"): each model skin that does not
   // have a recording of its own is a few percent off the gun's pitch, never so far that it distorts; the AUG is the low one; only YOUR shot wears it (not somebody else's, not the
-  // stock gun); a shot puts the pitch back to 1 whatever happens; and the four sound primitives and the clip player really apply it.
+  // stock gun); a shot puts the pitch back to 1 whatever happens; and a recording and a made-up shot both carry it.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
     const LO = 0.85, HI = 1.15, MIN_OFF = 0.04;
@@ -6181,31 +6124,19 @@ if (ok && process.argv.includes('--skinpitch')) {
       _activeModelSkin.ak20 = { id: 'ak20_ak47_wood' }; seen.length = 0; _playWeaponSound = function () { seen.push(_wpnPitch); }; playWeaponSound('ak20', {});
       if (seen[0] !== 1) issues.push('a skin with a recording of its own is left to its own pitch, got ' + seen[0]);
     } finally { _playWeaponSound = keep; if (saveSkin) _activeModelSkin.ak20 = saveSkin; else delete _activeModelSkin.ak20; _wpnPitch = 1; }
-    // the primitives apply it, and only while it is set
-    const log = [];
-    const param = (k) => ({ set value(v) { log.push([k + '.value', v]); }, setValueAtTime(v) { log.push([k, v]); }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime(v) { log.push([k + '->', v]); }, setTargetAtTime() {} });
-    const node = () => new Proxy({ connect(x) { return x; }, disconnect() {}, start() {}, stop() {}, frequency: param('f'), gain: param('g'), Q: param('q'), playbackRate: param('rate'), type: '', buffer: null },
-      { get(t, k) { return k in t ? t[k] : (typeof k === 'string' ? param(k) : undefined); }, set(t, k, v) { t[k] = v; return true; } });   // (anything else a bus asks of a node is a parameter)
-    const ctx = new Proxy({ currentTime: 1, sampleRate: 4000, destination: node(), createBuffer(ch, len) { return { getChannelData() { return new Float32Array(len); } }; } },
-      { get(t, k) { return k in t ? t[k] : (typeof k === 'string' && k.startsWith('create') ? node : undefined); }, set(t, k, v) { t[k] = v; return true; } });
-    const freqs = (fn) => { log.length = 0; fn(); return log.filter(e => e[0] === 'f' || e[0] === 'f->').map(e => e[1]); };
-    const run = () => { playTone(ctx, 1, 0.1, node(), 400, 200, 1); playNoise(ctx, 1, 0.1, node(), 1, 0.5); playFilteredNoise(ctx, 1, 0.1, node(), 1, 'bandpass', 1000, 0.7); playSweptNoise(ctx, 1, 0.1, node(), 1, 'lowpass', 3000, 500); };
-    const base = freqs(run); _wpnPitch = 0.5; const low = freqs(run); _wpnPitch = 1;
-    if (!base.length || base.length !== low.length || !base.every((f, i) => Math.abs(low[i] - f * 0.5) < 1e-6)) issues.push('playTone / playNoise / playFilteredNoise / playSweptNoise should all halve their frequencies at pitch 0.5: ' + JSON.stringify([base, low]));
-    log.length = 0; const S = { def: { rate: [1, 1], gain: 1, len: 0.3, fade: 0.1, from: 0 }, buf: {} };
-    _wpnPitch = 0.8; playWeaponSample(ctx, 1, S, 1, 1, false); _wpnPitch = 1;
-    const rate = log.find(e => e[0] === 'rate.value');
-    if (!rate || Math.abs(rate[1] - 0.8) > 1e-9) issues.push('a recorded clip should play at the skin pitch (rate 0.8), got ' + JSON.stringify(rate));
-    // the MMG's shots do not stack: a new one stops the one before it, per shooter
-    { const stops = [], voice = () => { const v = { n: stops.length }; stops.push([]); const src = node(); return new Proxy(src, { get: (o, k) => k === 'stop' ? (t) => stops[v.n].push(t) : o[k] }); };
-      const c2 = new Proxy(ctx, { get: (o, k) => k === 'createBufferSource' ? voice : o[k] }), mine = oneShotKey('mmg', {}), theirs = oneShotKey('mmg', { remote: true, source: 'p2' });
-      playWeaponSample(c2, 1, S, 1, 1, false, 1, mine); playWeaponSample(c2, 1.02, S, 1, 1, true, 1, theirs); playWeaponSample(c2, 1.05, S, 1, 1, false, 1, mine);
-      if (!mine || mine === theirs || oneShotKey('ak20', {}) !== null) issues.push('the MMG should have one voice per shooter, and other guns none: ' + mine + ' / ' + theirs);
-      if (stops[0].length !== 2 || Math.abs(stops[0][1] - 1.058) > 1e-9) issues.push('a new MMG shot should stop the one before it: ' + JSON.stringify(stops[0]));
-      if (stops[1].length !== 1 || stops[2].length !== 1) issues.push('the other shooter MMG and the newest shot should be left to play: ' + JSON.stringify(stops)); }
+    // what is played carries it: a recording, a made-up shot, and a swing of a melee skin; the MMG has one voice per shooter
+    { const real = { getAudioCtx, playClip, playCooked, recording }, heard = []; let come = true;
+      const ask = (id, o) => { for (const t of [weaponSoundLastAt, soundEventLastAt]) for (const k of Object.keys(t)) delete t[k]; heard.length = 0; _playWeaponSound(id, o || {}); return heard[0]; };
+      try {
+        getAudioCtx = () => ({ currentTime: 1, sampleRate: 48000, state: 'running' }); recording = def => come ? { name: def.file, loud: -10, peak: .5, secs: 1 } : null;
+        playClip = (clip, how) => { heard.push(how); }; playCooked = (name, make, o, how) => { heard.push(how); };
+        for (const recorded of [true, false]) { come = recorded; _wpnPitch = .5; const low = ask('ak20').pitch; _wpnPitch = 1; if (!(low > .45 && low < .55)) issues.push((recorded ? 'a recorded' : 'a made-up') + ' shot should play at the skin pitch (.5), got ' + low); }
+        come = true; const mine = ask('mmg').solo, theirs = ask('mmg', { remote: true, source: 'p2' }).solo;
+        if (!mine || mine === theirs || ask('ak20').solo) issues.push('the MMG should have one voice per shooter, and other guns none: ' + mine + ' / ' + theirs);
+      } finally { _wpnPitch = 1; ({ getAudioCtx, playClip, playCooked, recording } = real); } }
     return issues;
   })()`);
-  console.log('skin pitch checks: every gun skin has a pitch of its own (' + vm.runInThisContext('MODEL_SKINS.length') + ' skins, 4 % to 15 % off the gun), the AUG is low, only your own shot wears it and puts it back, the primitives and the clip player apply it');
+  console.log('skin pitch checks: every gun skin has a pitch of its own (' + vm.runInThisContext('MODEL_SKINS.length') + ' skins, 4 % to 15 % off the gun), the AUG is low, only your own shot wears it and puts it back, a recording and a made-up shot carry it');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 

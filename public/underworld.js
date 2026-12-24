@@ -285,4 +285,6 @@
   window.PVP_UNDERWORLD = { bind(value) { api = value; initUI(); }, open, launch, tick, death, stop,
     interact, canInteract, pauseMenu, get paused() { return paused; }, get run() { return run; }, get progress() { return progress; },
     data: D };
+  eachFrame('underworld pause', () => paused ? FRAME_OVER : null, 'equipment-sway-reset');
+  eachFrame('underworld', tick, 'obby');
 })();

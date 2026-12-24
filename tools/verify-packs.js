@@ -10,7 +10,7 @@ const page = { URL, console, setTimeout, document: {
   head: { append(el) { if (el.rel === 'preload') return; const url = el.src || el.href; asked.push(url); setImmediate(() => down.has(url.split('?')[0]) ? el.onerror() : el.onload()); } },
 } };
 vm.createContext(page);
-vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'packs.js'), 'utf8') + ';Object.assign(globalThis, { PACKS, needPack, havePack, needFiles });', page);
+vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'packs.js'), 'utf8') + ';Object.assign(globalThis, { PACKS, MATCH_PACKS, WEAPON_PACKS, needPack, havePack, needFiles });', page);
 // The maps these files know how to draw. They are run in a world where every other name is a thing that can be called, read and gone through, and does nothing.
 function plannedBy(source) {
   const drawn = new Set(), note = id => { drawn.add(id); };
@@ -49,6 +49,9 @@ function maps() {
     assert(fs.existsSync(path.join(PUBLIC, f)), `${name}: there is no public/${f}`);
     assert(!new RegExp(`(src|href)="${f.replace(/[.]/g, '\\.')}["?]`).test(html), `${name}: ${f} is part of the page already`);
   }
+  for (const name of [...Object.keys(page.MATCH_PACKS), ...Object.values(page.WEAPON_PACKS)]) assert(page.PACKS[name], `a match or a weapon asks for the pack ${name}, and there is none`);
+  const items = require('../game-source').join();
+  for (const id of Object.keys(page.WEAPON_PACKS)) assert(new RegExp(`\\bid: ?'${id}'`).test(items), `WEAPON_PACKS: there is no weapon ${id}`);
   maps();
   const bar = [];
   await Promise.all([page.needPack('oldMaps', at => bar.push(at)), page.needPack('oldMaps')]);

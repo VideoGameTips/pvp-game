@@ -404,4 +404,5 @@
     return !!target;
   }
   window.PVP_BACKROOMS={open,stop,launch,tick,interact,journal,resume,melee,get active(){return active;},get paused(){return paused;},get swimming(){return swimming();},get state(){return state;},get camera(){return cam;},get renderer(){return view;},get entities(){return entities;},get items(){return items;},get hazards(){return hazards;},data:D};
+  eachFrame('backrooms',dt=>{if(!active)return;if(_freeHand)_freeHand.g.visible=false;tick(dt);return FRAME_OVER;},'equipment-sway-reset');
 })();

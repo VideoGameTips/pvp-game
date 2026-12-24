@@ -233,4 +233,5 @@
     if(online())socket.emit('getFieldUtilities');
   }
   window.PVP_FIELD_UTILITIES={deploy,deployForBot:(bot,item)=>deploy(item.id,bot),step,hitBullet,clear};
+  eachFrame('field utilities',step,'called in');
 })();

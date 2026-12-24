@@ -11,6 +11,8 @@ body.vh-driving :is(#ammo, #ammo-hint, #weapon-selector, #btn-ads, #btn-reload-m
 .vh-bar { display: inline-block; width: 150px; height: 8px; margin: 0 6px; border-radius: 4px; overflow: hidden; vertical-align: middle; background: rgba(255, 255, 255, .18); }
 .vh-bar span { display: block; height: 100%; }
 #vh-hud { left: auto; right: 16px; bottom: 20px; transform: none; text-align: right; }
+#vh-hud.hit { animation: vh-hit .22s; }
+@keyframes vh-hit { from { border-color: #ff5544; } }
 
 /* Phones: two short lines between the thumbs */
 body.touch-ui #vh-hud { left: 12px; right: 12px; bottom: 236px; padding: 5px 10px; font-size: 13px; line-height: 1.45; text-align: center; }

@@ -58,6 +58,7 @@
     if (isNew()) { const { matches, difficulty, ...numbers } = STARTER; Object.assign(cfg, numbers, { starter: true }); }
     return cfg;
   }
+  const label = cfg => cfg.starter ? `${I18N.t('FIRST MATCHES')} · ${cfg.allies + 1}v${cfg.enemies}` : SETS.label(cfg.of);
   let lastMap = '', nextMap = '';
   const myMaps = cfg => (cfg.starter ? QUICK.starterMaps : mapPoolForMode(QUICK.mode)).filter(m => MAP_GROUPS[m]);
   function drawNext() {                                   // the map of the next PLAY, not the one before; its files are fetched ahead of it
@@ -148,6 +149,7 @@
       mine.games++; if (won) mine.wins++; save();
       const last = mine.games >= STARTER.matches;
       if (line) line.textContent = last ? 'You know how it works now. From here on it is 5 against 5.' : won ? (mine.wins === 1 ? 'Your first win!' : 'Won again. You are getting good at this.') : draw ? '' : advice(m);
+      $('play-again-sub').textContent = label(config()) + ' · same loadout';      // (what the next one is, now that this one counts)
     }
   }
 
@@ -245,5 +247,5 @@
   bindTap($('quick-play'), play);
   addEventListener('load', () => setTimeout(() => { if (!nextMap) drawNext(); }, 1500));      // (after the first screen and the weapons)
   $('kit-btn')?.addEventListener('click', openKits);
-  window.PVP_EASY = { arrive, play, over, openKits, paint, keepHeld, get newcomer() { return isNew(); } };
+  window.PVP_EASY = { label, arrive, play, over, openKits, paint, keepHeld, get newcomer() { return isNew(); } };
 })();

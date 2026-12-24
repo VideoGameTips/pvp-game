@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   try{
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/');
-    await page.waitForFunction(()=>myId&&typeof reflectBotShotAtPlayer==='function'&&typeof BOSS_DEFS!=='undefined'&&BOSS_DEFS.arsenal);
+    await page.waitForFunction(()=>myId&&typeof reflectBotShotAtPlayer==='function'&&typeof BOSS_DEFS!=='undefined'&&gunsReady());await page.evaluate(()=>needPack('arsenalBoss'));
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
       const check=(ok,msg)=>{if(!ok)throw Error(msg);},events=[],emit=socket.emit,shield=isShielded,walls=wallColliders.splice(0);
@@ -26,7 +26,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         const bot={id:'guard_test',x:5,y:0,z:5,hp:300,maxHp:300,team:'enemy',dead:false,weaponId:'ak20',meleeId:'katana',difficulty:'hard',_lastHitAt:Date.now(),_meleeAbilityAt:0};
         players[bot.id]={...bot,isBot:true};gameBots.push(bot);
         const model=makePlayerMesh('Guard',true,'enemy','default');model.position.set(5,0,5);scene.add(model);remoteMeshes[bot.id]=model;
-        tickBotMeleeAbility(bot,{isPlayer:true,x:camera.position.x,z:camera.position.z},1/60,Date.now(),true);
+        tickBotMeleeAbility(bot,{isPlayer:true,x:camera.position.x,z:camera.position.z,_sight:{visible:true}},1/60,Date.now(),true);
         check(bot._deflectUntil>Date.now()&&bot._regularMelee?.guard,'Regular bot did not activate katana');
         players[myId].hp=400;emitHit(bot.id,'bot_reflect_test','ak20',new THREE.Vector3(5,1,5));
         const botReturn=Math.round(getClientWeaponDamage('ak20')*falloffMultiplier('ak20',camera.position.distanceTo(new THREE.Vector3(5,1,5))));

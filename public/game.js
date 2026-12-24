@@ -607,7 +607,7 @@ const WEAPONS = [
     mag: 1, reserve: 8, damage: 90, fireRate: 350, reloadTime: 1600,
     auto: false, pellets: 1, spread: 0.001, adsZoom: 44, bulletSpeed: 200, noReload: false,
     bulletColor: 0xddccaa,
-    ability: { name: 'Honor Shot', cd: 12000, desc: 'Next shot 1-hit kill on under-50 HP', type: 'powershot', pellets: 1, spreadMult: 0, dmgMult: 2.0 } },
+    ability: { name: 'Honor Shot', cd: 12000, desc: 'Next shot · 180 dmg', type: 'powershot', pellets: 1, spreadMult: 0, dmgMult: 2.0 } },
   { id: 'mauser', name: 'Mauser C96', type: 'Secondary', slot: 'secondary',
     mag: 10, reserve: 30, damage: 36, fireRate: 150, reloadTime: 1800,
     auto: false, pellets: 1, spread: 0.006, adsZoom: 50, bulletSpeed: 150, noReload: false,
@@ -1650,7 +1650,7 @@ let reloading = false, lastShot = 0, shooting = false;
 let minigunTriggerStartedAt = 0, minigunBraceHeld = false, minigunLastSpoolNotice = 0, minigunBraceStartedAt = 0;
 // 🔫 Minigun: 18 damage at 31 a second = 563 DPS once warm, and warm takes 2 s from the trigger. Hold E to brace: warm-up drops to 0.75 s (from the moment you press E), at the price of moving at half speed.
 const MINIGUN_WARMUP_MS = 2000, MINIGUN_BRACE_WARMUP_MS = 750, MINIGUN_BRACE_MOVE = 0.5;
-let chainGunSpin = 0, chainGunLastShotAt = 0;   // 0 = cold (1/s), 1 = fully spun (10/s, unstable)
+let chainGunSpin = 0, chainGunLastShotAt = 0;   // 0 = cold (1/s), 1 = fully spun (14/s, unstable)
 const weaponHeatState = {}; // per-weapon-id { shotCount, cooldownUntil } for heatShots, or { windowStart, lastFireAt, cooldownUntil } for heatWindow weapons
 const spreadBloomState = {}; // per-weapon-id { amount, lastShotAt } for spreadBloom weapons
 let isADS = false, targetFOV = 75;
@@ -1746,6 +1746,9 @@ const GAME_MODE_CONFIGS = {
   'koth_volcano': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'volcano_isle' },   // rising lava (public/volcano-isle.js)
   'koth_islands': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'island_war' },   // islands, planes, bases (public/island-war.js)
   'koth_hills':   { type: 'br',         allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'hill_country' },   // Vastlands 2 (public/hill-country.js)
+  // the same in squads: public/squad-mode.js (a pack) deals them out and brings you back while a mate lives
+  'squad3':     { type: 'br', squad: 3, squads: 33, allies: 2, enemies: 96, mapSize: 440 },
+  'squad4':     { type: 'br', squad: 4, squads: 25, allies: 3, enemies: 96, mapSize: 440 },
   // 🎮 ARCADE MODES — fast & gimmicky FFA variants
   'gungame':    { type: 'arcade', subtype: 'gungame',  allies: 0, enemies: 7, timeLimit: 300, arcade: true },
   'oitc':       { type: 'arcade', subtype: 'oitc',     allies: 0, enemies: 5, timeLimit: 240, arcade: true }, // One in the Chamber
@@ -2303,459 +2306,177 @@ const BLAST_UP_BIAS   = 0.55; // minimum upward share (was 0.32): the push goes 
 //   fanfire    burst of N shots
 //   multishot  N projectiles in a spread
 //   aoe        area burst around you
-const ABILITY_OPTIONS = {
-  crossbow: [
-    { id:'crossbow_charge',    name:'Charge Shot',    price:220, type:'charge',
-      desc:'Hold to draw · longer hold = faster arrow + more damage' },
-    { id:'crossbow_quickdraw', name:'Quick Draw',     price:180, type:'buff', cd:9000,
-      duration:4000, rateMult:0.45, dmgMult:0.7,
-      desc:'4 s · fire twice as fast for 70% damage' },
-    { id:'crossbow_firework',  name:'Firework Arrow', price:300, type:'powershot', cd:12000,
-      pellets:1, spreadMult:0, dmgMult:1.3, explodeOnHit:true,
-      desc:'Next arrow detonates on impact · 1.3x damage' },
-  ],
-  boombow: [
-    { id:'boombow_quickdraw',  name:'Quick Draw',     price:200, type:'buff', cd:9000,
-      duration:4000, rateMult:0.45, dmgMult:0.7,
-      desc:'4 s · fire twice as fast for 70% damage' },
-    { id:'boombow_cluster',    name:'Cluster Arrow',  price:340, type:'multishot', cd:13000,
-      count:3, spread:0.10,
-      desc:'Three arrows in a spread' },
-  ],
-  ak20: [
-    { id:'ak20_focus',   name:'Focus Fire', price:200, type:'buff', cd:10000,
-      duration:4000, spreadMult:0.25, dmgMult:1.15,
-      desc:'4 s · near-zero spread · +15% damage' },
-    { id:'ak20_slug',    name:'Slug Round', price:260, type:'powershot', cd:11000,
-      pellets:1, spreadMult:0, dmgMult:2.4,
-      desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  sg8: [
-    { id:'sg8_dragon',   name:"Dragon's Breath", price:280, type:'powershot', cd:12000,
-      pellets:8, spreadMult:1.2, dmgMult:1.4, explodeOnHit:true,
-      desc:'Next shell burns and bursts on impact' },
-    { id:'sg8_slug',     name:'Slug Shell',      price:220, type:'powershot', cd:10000,
-      pellets:1, spreadMult:0, dmgMult:3.5,
-      desc:'Next shell · one heavy slug instead of pellets' },
-  ],
-  srx: [
-    { id:'srx_hold',     name:'Hold Breath', price:240, type:'buff', cd:12000,
-      duration:5000, spreadMult:0.1, dmgMult:1.2,
-      desc:'5 s · steadied aim · +20% damage' },
-    { id:'srx_pierce',   name:'Piercing Shot', price:320, type:'powershot', cd:13000,
-      pellets:1, spreadMult:0, dmgMult:2.0, speedMult:1.8,
-      desc:'Next shot · 2x damage at 1.8x velocity' },
-  ],
-  pistol: [
-    { id:'pistol_akimbo', name:'Rapid Fan', price:120, type:'fanfire', cd:8000,
-      count:5, delay:70,
-      desc:'Five shots as fast as the hammer falls' },
-    { id:'pistol_quick',  name:'Quick Draw', price:100, type:'buff', cd:8000,
-      duration:4000, rateMult:0.5, dmgMult:0.85,
-      desc:'4 s · double fire rate for 85% damage' },
-  ],
-  minigun: [
-    { id:'minigun_spin',  name:'Spin Up', price:300, type:'buff', cd:14000,
-      duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true,
-      desc:'5 s · barrels wound up · faster and tighter' },
-  ],
-  // ── Assault rifles & marksman ───────────────────────────
-  burst: [
-      { id:'burst_focus', name:'Focus Fire', price:150, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'burst_slug', name:'Slug Round', price:200, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  lever: [
-      { id:'lever_focus', name:'Focus Fire', price:200, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'lever_slug', name:'Slug Round', price:250, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  railgun: [
-      { id:'railgun_focus', name:'Focus Fire', price:330, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'railgun_slug', name:'Slug Round', price:420, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  m1_garand: [
-      { id:'m1_garand_focus', name:'Focus Fire', price:210, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'m1_garand_slug', name:'Slug Round', price:270, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  switchblade_gun: [
-      { id:'switchblade_gun_focus', name:'Focus Fire', price:230, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'switchblade_gun_slug', name:'Slug Round', price:290, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  flechette: [
-      { id:'flechette_focus', name:'Focus Fire', price:210, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'flechette_slug', name:'Slug Round', price:270, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  coilgun: [
-      { id:'coilgun_focus', name:'Focus Fire', price:250, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'coilgun_slug', name:'Slug Round', price:320, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  air_rifle: [
-      { id:'air_rifle_focus', name:'Focus Fire', price:180, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'air_rifle_slug', name:'Slug Round', price:220, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  twin_ar: [
-      { id:'twin_ar_focus', name:'Focus Fire', price:240, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'twin_ar_slug', name:'Slug Round', price:310, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  swarm_rifle: [
-      { id:'swarm_rifle_focus', name:'Focus Fire', price:250, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'swarm_rifle_slug', name:'Slug Round', price:320, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  airburst_projector: [
-      { id:'airburst_projector_focus', name:'Focus Fire', price:200, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'airburst_projector_slug', name:'Slug Round', price:250, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  seismic_hammer: [
-      { id:'seismic_hammer_focus', name:'Focus Fire', price:260, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'seismic_hammer_slug', name:'Slug Round', price:340, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  event_horizon: [
-      { id:'event_horizon_focus', name:'Focus Fire', price:900, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'event_horizon_slug', name:'Slug Round', price:900, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  quantum_repeater: [
-      { id:'quantum_repeater_focus', name:'Focus Fire', price:900, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'quantum_repeater_slug', name:'Slug Round', price:900, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  xm7: [
-      { id:'xm7_focus', name:'Focus Fire', price:140, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'xm7_slug', name:'Slug Round', price:180, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-  lancer: [
-      { id:'lancer_focus', name:'Focus Fire', price:250, ...{ type:'buff', cd:10000, duration:4000, spreadMult:0.25, dmgMult:1.15 }, desc:'4 s · near-zero spread · +15% damage' },
-      { id:'lancer_slug', name:'Slug Round', price:320, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:2.4 }, desc:'Next shot · 2.4x damage, pinpoint' },
-  ],
-
-  // ── SMGs ────────────────────────────────────────────────
-  mp40: [
-      { id:'mp40_trigger', name:'Hair Trigger', price:110, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'mp40_control', name:'Spray Control', price:120, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  p90: [
-      { id:'p90_trigger', name:'Hair Trigger', price:190, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'p90_control', name:'Spray Control', price:210, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  vector: [
-      { id:'vector_trigger', name:'Hair Trigger', price:170, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'vector_control', name:'Spray Control', price:180, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  smart_smg: [
-      { id:'smart_smg_trigger', name:'Hair Trigger', price:210, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'smart_smg_control', name:'Spray Control', price:230, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  hkmp7: [
-      { id:'hkmp7_trigger', name:'Hair Trigger', price:140, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'hkmp7_control', name:'Spray Control', price:150, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-  p90_spec: [
-      { id:'p90_spec_trigger', name:'Hair Trigger', price:140, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'p90_spec_control', name:'Spray Control', price:150, ...{ type:'buff', cd:10000, duration:5000, spreadMult:0.2, dmgMult:1.1 }, desc:'5 s · tight spray · +10% damage' },
-  ],
-
-  // ── Snipers ─────────────────────────────────────────────
-  amr: [
-      { id:'amr_hold', name:'Hold Breath', price:900, ...{ type:'buff', cd:12000, duration:5000, spreadMult:0.1, dmgMult:1.2 }, desc:'5 s · steadied aim · +20% damage' },
-      { id:'amr_pierce', name:'Piercing Shot', price:900, ...{ type:'powershot', cd:13000, pellets:1, spreadMult:0, dmgMult:2.0, speedMult:1.8 }, desc:'Next shot · 2x damage at 1.8x velocity' },
-  ],
-  barrett: [
-      { id:'barrett_hold', name:'Hold Breath', price:130, ...{ type:'buff', cd:12000, duration:5000, spreadMult:0.1, dmgMult:1.2 }, desc:'5 s · steadied aim · +20% damage' },
-      { id:'barrett_pierce', name:'Piercing Shot', price:180, ...{ type:'powershot', cd:13000, pellets:1, spreadMult:0, dmgMult:2.0, speedMult:1.8 }, desc:'Next shot · 2x damage at 1.8x velocity' },
-  ],
-
-  // ── Machine guns ────────────────────────────────────────
-  rpd: [
-      { id:'rpd_suppress', name:'Suppressing Fire', price:250, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'rpd_spin', name:'Spin Up', price:320, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  burst_cannon: [
-      { id:'burst_cannon_suppress', name:'Suppressing Fire', price:260, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'burst_cannon_spin', name:'Spin Up', price:340, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  magnetar: [
-      { id:'magnetar_suppress', name:'Suppressing Fire', price:900, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'magnetar_spin', name:'Spin Up', price:900, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  gau19: [
-      { id:'gau19_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'gau19_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  mk44: [
-      { id:'mk44_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'mk44_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  m134: [
-      { id:'m134_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'m134_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-  mg42: [
-      { id:'mg42_suppress', name:'Suppressing Fire', price:140, ...{ type:'buff', cd:12000, duration:5000, rateMult:0.7, spreadMult:0.5 }, desc:'5 s · faster and tighter sustained fire' },
-      { id:'mg42_spin', name:'Spin Up', price:180, ...{ type:'buff', cd:14000, duration:5000, rateMult:0.6, spreadMult:0.6, spinBoost:true }, desc:'5 s · barrels wound up' },
-  ],
-
-  // ── Grenade launchers ───────────────────────────────────
-  grenade_launcher: [
-      { id:'grenade_launcher_cluster', name:'Cluster Shot', price:350, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'grenade_launcher_airburst', name:'Airburst', price:380, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  gravity_launcher: [
-      { id:'gravity_launcher_cluster', name:'Cluster Shot', price:340, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'gravity_launcher_airburst', name:'Airburst', price:360, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  potato_cannon: [
-      { id:'potato_cannon_cluster', name:'Cluster Shot', price:150, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'potato_cannon_airburst', name:'Airburst', price:170, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  mortar_rifle: [
-      { id:'mortar_rifle_cluster', name:'Cluster Shot', price:340, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'mortar_rifle_airburst', name:'Airburst', price:360, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  firework_launcher: [
-      { id:'firework_launcher_cluster', name:'Cluster Shot', price:250, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'firework_launcher_airburst', name:'Airburst', price:270, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  shockwave_launcher: [
-      { id:'shockwave_launcher_cluster', name:'Cluster Shot', price:320, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'shockwave_launcher_airburst', name:'Airburst', price:350, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  storm_cannon: [
-      { id:'storm_cannon_cluster', name:'Cluster Shot', price:380, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'storm_cannon_airburst', name:'Airburst', price:410, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  pinball_launcher: [
-      { id:'pinball_launcher_cluster', name:'Cluster Shot', price:310, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'pinball_launcher_airburst', name:'Airburst', price:330, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-  nebula_mortar: [
-      { id:'nebula_mortar_cluster', name:'Cluster Shot', price:900, ...{ type:'multishot', cd:13000, count:3, spread:0.12 }, desc:'Three rounds in a spread' },
-      { id:'nebula_mortar_airburst', name:'Airburst', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:1.6, explodeOnHit:true }, desc:'Next round · 1.6x damage, bursts on contact' },
-  ],
-
-  // ── Rocket launchers ────────────────────────────────────
-  rpg: [
-      { id:'rpg_salvo', name:'Salvo', price:360, ...{ type:'multishot', cd:15000, count:2, spread:0.08 }, desc:'Two rockets at once' },
-      { id:'rpg_shaped', name:'Shaped Charge', price:390, ...{ type:'powershot', cd:14000, pellets:1, spreadMult:0, dmgMult:2.0, explodeOnHit:true }, desc:'Next rocket · 2x damage' },
-  ],
-  bazooka: [
-      { id:'bazooka_salvo', name:'Salvo', price:430, ...{ type:'multishot', cd:15000, count:2, spread:0.08 }, desc:'Two rockets at once' },
-      { id:'bazooka_shaped', name:'Shaped Charge', price:470, ...{ type:'powershot', cd:14000, pellets:1, spreadMult:0, dmgMult:2.0, explodeOnHit:true }, desc:'Next rocket · 2x damage' },
-  ],
-
-  // ── Sidearms ────────────────────────────────────────────
-  revolver: [
-      { id:'revolver_fan', name:'Rapid Fan', price:90, ...{ type:'fanfire', cd:8000, count:5, delay:70, fanSpread:0.09 }, desc:'Five shots as fast as the hammer falls · wild' },
-      { id:'revolver_quick', name:'Quick Draw', price:80, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  flare: [
-      { id:'flare_fan', name:'Rapid Fan', price:80, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'flare_quick', name:'Quick Draw', price:80, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  hand_cannon: [
-      { id:'hand_cannon_fan', name:'Rapid Fan', price:160, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'hand_cannon_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  snub_revolver: [
-      { id:'snub_revolver_fan', name:'Rapid Fan', price:80, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'snub_revolver_quick', name:'Quick Draw', price:80, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  duelist_pistol: [
-      { id:'duelist_pistol_fan', name:'Rapid Fan', price:170, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'duelist_pistol_quick', name:'Quick Draw', price:140, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  mauser: [
-      { id:'mauser_fan', name:'Rapid Fan', price:120, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'mauser_quick', name:'Quick Draw', price:100, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  signal_pistol: [
-      { id:'signal_pistol_fan', name:'Rapid Fan', price:120, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'signal_pistol_quick', name:'Quick Draw', price:100, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  desert_eagle: [
-      { id:'desert_eagle_fan', name:'Rapid Fan', price:150, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'desert_eagle_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  m1911: [
-      { id:'m1911_fan', name:'Rapid Fan', price:150, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'m1911_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-  five_seven: [
-      { id:'five_seven_fan', name:'Rapid Fan', price:150, ...{ type:'fanfire', cd:8000, count:5, delay:70 }, desc:'Five shots as fast as the hammer falls' },
-      { id:'five_seven_quick', name:'Quick Draw', price:130, ...{ type:'buff', cd:8000, duration:4000, rateMult:0.5, dmgMult:0.85 }, desc:'4 s · double fire rate for 85% damage' },
-  ],
-
-  // ── Automatic sidearms ──────────────────────────────────
-  cycler: [
-      { id:'cycler_trigger', name:'Hair Trigger', price:80, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'cycler_dump', name:'Mag Dump', price:80, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  machine_pistol: [
-      { id:'machine_pistol_trigger', name:'Hair Trigger', price:120, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'machine_pistol_dump', name:'Mag Dump', price:130, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  laser_pointer: [
-      { id:'laser_pointer_trigger', name:'Hair Trigger', price:80, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'laser_pointer_dump', name:'Mag Dump', price:80, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  auto_revolver: [
-      { ...WEAPONS.find(w=>w.id==='machine_revolver').ability, id:'auto_revolver_wild_spin',price:0 },
-      { id:'auto_revolver_trigger', name:'Hair Trigger', price:120, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'auto_revolver_dump', name:'Mag Dump', price:130, ...{ type:'fanfire_all', cd:11000, delay:60, fanSpread:0.09 }, desc:'Empty the magazine as fast as it will go · wild' },
-  ],
-  nail_gun: [
-      { id:'nail_gun_trigger', name:'Hair Trigger', price:100, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'nail_gun_dump', name:'Mag Dump', price:110, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  pulse_needle: [
-      { id:'pulse_needle_trigger', name:'Hair Trigger', price:900, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'pulse_needle_dump', name:'Mag Dump', price:900, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-  glock18: [
-      { id:'glock18_trigger', name:'Hair Trigger', price:140, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.55, dmgMult:0.9 }, desc:'4 s · much faster fire for 90% damage' },
-      { id:'glock18_dump', name:'Mag Dump', price:150, ...{ type:'fanfire_all', cd:11000, delay:60 }, desc:'Empty the magazine as fast as it will go' },
-  ],
-
-  // ── Pellet sidearms ─────────────────────────────────────
-  shorty: [
-      { id:'shorty_double', name:'Double Tap', price:100, ...{ type:'fanfire', cd:8000, count:2, delay:110 }, desc:'Both barrels, back to back' },
-      { id:'shorty_slug', name:'Slug Shell', price:120, ...{ type:'powershot', cd:10000, pellets:1, spreadMult:0, dmgMult:3.0 }, desc:'Next shell · one heavy slug' },
-  ],
-  sawed_off: [
-      { id:'sawed_off_double', name:'Double Tap', price:140, ...{ type:'fanfire', cd:8000, count:2, delay:110 }, desc:'Both barrels, back to back' },
-      { id:'sawed_off_slug', name:'Slug Shell', price:170, ...{ type:'powershot', cd:10000, pellets:1, spreadMult:0, dmgMult:3.0 }, desc:'Next shell · one heavy slug' },
-  ],
-  boomstick: [
-      { id:'boomstick_double', name:'Double Tap', price:120, ...{ type:'fanfire', cd:8000, count:2, delay:110 }, desc:'Both barrels, back to back' },
-      { id:'boomstick_slug', name:'Slug Shell', price:140, ...{ type:'powershot', cd:10000, pellets:1, spreadMult:0, dmgMult:3.0 }, desc:'Next shell · one heavy slug' },
-  ],
-
-  // ── Thrown weapons ──────────────────────────────────────
-  throwing_knives: [
-      { id:'throwing_knives_triple', name:'Triple Throw', price:80, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'throwing_knives_heavy', name:'Heavy Throw', price:80, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  throwing_axes: [
-      { id:'throwing_axes_triple', name:'Triple Throw', price:140, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'throwing_axes_heavy', name:'Heavy Throw', price:130, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  boomerang: [
-      { id:'boomerang_triple', name:'Triple Throw', price:110, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'boomerang_heavy', name:'Heavy Throw', price:100, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  traffic_cone: [
-      { id:'traffic_cone_triple', name:'Triple Throw', price:100, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'traffic_cone_heavy', name:'Heavy Throw', price:90, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-  cream_pie: [
-      { id:'cream_pie_triple', name:'Triple Throw', price:80, ...{ type:'multishot', cd:9000, count:3, spread:0.14 }, desc:'Three at once, fanned out' },
-      { id:'cream_pie_heavy', name:'Heavy Throw', price:80, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.4 }, desc:'Next throw · 2.2x damage, thrown harder' },
-  ],
-
-  // ── Bows & bolt throwers ────────────────────────────────
-  dart_gun: [
-      { id:'dart_gun_charge', name:'Charge Shot', price:110, ...{ type:'charge' }, desc:'Hold to draw · longer hold = faster bolt + more damage' },
-      { id:'dart_gun_quick', name:'Quick Draw', price:90, ...{ type:'buff', cd:9000, duration:4000, rateMult:0.45, dmgMult:0.7 }, desc:'4 s · fire twice as fast for 70% damage' },
-  ],
-
-  // ── Energy weapons ──────────────────────────────────────
-  plasma_carbine: [
-      { id:'plasma_carbine_over', name:'Overcharge', price:250, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'plasma_carbine_lens', name:'Focus Lens', price:290, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  prism_launcher: [
-      { id:'prism_launcher_over', name:'Overcharge', price:250, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'prism_launcher_lens', name:'Focus Lens', price:290, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  painter_beam: [
-      { id:'painter_beam_over', name:'Overcharge', price:180, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'painter_beam_lens', name:'Focus Lens', price:210, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  portal_launcher: [
-      { id:'portal_launcher_over', name:'Overcharge', price:280, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'portal_launcher_lens', name:'Focus Lens', price:320, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  traffic_controller: [
-      { id:'traffic_controller_over', name:'Overcharge', price:190, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'traffic_controller_lens', name:'Focus Lens', price:220, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  solar_lance: [
-      { id:'solar_lance_over', name:'Overcharge', price:900, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'solar_lance_lens', name:'Focus Lens', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  prism_engine: [
-      { id:'prism_engine_over', name:'Overcharge', price:900, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'prism_engine_lens', name:'Focus Lens', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-  void_harvester: [
-      { id:'void_harvester_over', name:'Overcharge', price:900, ...{ type:'buff', cd:11000, duration:4500, dmgMult:1.5, rateMult:0.85 }, desc:'4.5 s · +50% damage' },
-      { id:'void_harvester_lens', name:'Focus Lens', price:900, ...{ type:'powershot', cd:12000, pellets:1, spreadMult:0, dmgMult:2.2, speedMult:1.6 }, desc:'Next shot · 2.2x damage at 1.6x velocity' },
-  ],
-
-  // ── Electric weapons ────────────────────────────────────
-  taser: [
-      { id:'taser_overload', name:'Overload', price:130, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'taser_chain', name:'Chain Bolt', price:120, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-  arc_rifle: [
-      { id:'arc_rifle_overload', name:'Overload', price:260, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'arc_rifle_chain', name:'Chain Bolt', price:240, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-  arc_torrent: [
-      { id:'arc_torrent_overload', name:'Overload', price:300, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'arc_torrent_chain', name:'Chain Bolt', price:280, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-  storm_core: [
-      { id:'storm_core_overload', name:'Overload', price:900, ...{ type:'aoe', cd:13000, radius:5, damage:55, color:0x99eaff }, desc:'5 m discharge around you' },
-      { id:'storm_core_chain', name:'Chain Bolt', price:900, ...{ type:'multishot', cd:10000, count:3, spread:0.16 }, desc:'Three forking bolts' },
-  ],
-
-  // ── Paint & goo ─────────────────────────────────────────
-  sticker_blaster: [
-      { id:'sticker_blaster_splatter', name:'Splatter', price:150, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'sticker_blaster_sticky', name:'Sticky Shot', price:180, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-  foam_cannon: [
-      { id:'foam_cannon_splatter', name:'Splatter', price:150, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'foam_cannon_sticky', name:'Sticky Shot', price:180, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-  glassmaker: [
-      { id:'glassmaker_splatter', name:'Splatter', price:210, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'glassmaker_sticky', name:'Sticky Shot', price:250, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-  gravity_paint: [
-      { id:'gravity_paint_splatter', name:'Splatter', price:220, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four blobs in a wide arc' },
-      { id:'gravity_paint_sticky', name:'Sticky Shot', price:260, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next blob · 1.8x damage, bursts on contact' },
-  ],
-
-  // ── Cryo weapons ────────────────────────────────────────
-  freeze_gun: [
-      { id:'freeze_gun_deep', name:'Deep Freeze', price:210, ...{ type:'buff', cd:12000, duration:5000, dmgMult:1.4, rateMult:0.8 }, desc:'5 s · +40% damage, faster' },
-      { id:'freeze_gun_nova', name:'Frost Nova', price:240, ...{ type:'aoe', cd:14000, radius:6, damage:40, color:0x9fe8ff }, desc:'6 m freezing burst around you' },
-  ],
-  frost_blaster: [
-      { id:'frost_blaster_deep', name:'Deep Freeze', price:140, ...{ type:'buff', cd:12000, duration:5000, dmgMult:1.4, rateMult:0.8 }, desc:'5 s · +40% damage, faster' },
-      { id:'frost_blaster_nova', name:'Frost Nova', price:170, ...{ type:'aoe', cd:14000, radius:6, damage:40, color:0x9fe8ff }, desc:'6 m freezing burst around you' },
-  ],
-  abs_zero: [
-      { id:'abs_zero_deep', name:'Deep Freeze', price:900, ...{ type:'buff', cd:12000, duration:5000, dmgMult:1.4, rateMult:0.8 }, desc:'5 s · +40% damage, faster' },
-      { id:'abs_zero_nova', name:'Frost Nova', price:900, ...{ type:'aoe', cd:14000, radius:6, damage:40, color:0x9fe8ff }, desc:'6 m freezing burst around you' },
-  ],
-
-  // ── Flame weapons ───────────────────────────────────────
-  flamethrower: [
-      { id:'flamethrower_backdraft', name:'Backdraft', price:270, ...{ type:'aoe', cd:13000, radius:5, damage:60, color:0xff7722 }, desc:'5 m ignition around you' },
-      { id:'flamethrower_pressure', name:'Pressure Tank', price:250, ...{ type:'buff', cd:11000, duration:5000, dmgMult:1.5, rateMult:0.8 }, desc:'5 s · +50% damage' },
-  ],
-
-  // ── Slings ──────────────────────────────────────────────
-  slingshot: [
-      { id:'slingshot_heavy', name:'Heavy Stone', price:80, ...{ type:'powershot', cd:9000, pellets:1, spreadMult:0, dmgMult:2.5, speedMult:1.4 }, desc:'Next stone · 2.5x damage' },
-      { id:'slingshot_triple', name:'Triple Shot', price:80, ...{ type:'multishot', cd:10000, count:3, spread:0.14 }, desc:'Three stones at once' },
-  ],
-
-  // ── Markers ─────────────────────────────────────────────
-  paintball: [
-      { id:'paintball_splatter', name:'Splatter', price:80, ...{ type:'multishot', cd:9000, count:4, spread:0.18 }, desc:'Four shells in a wide arc' },
-      { id:'paintball_sticky', name:'Sticky Shot', price:80, ...{ type:'powershot', cd:11000, pellets:1, spreadMult:0, dmgMult:1.8, explodeOnHit:true }, desc:'Next shell · 1.8x damage, bursts on contact' },
-  ],
+// What each ability is, once. The id a player owns is <gun>_<ability> (up to the dot).
+const ABILITIES = {
+  charge: { name: 'Charge Shot', type: 'charge', desc: 'Hold to draw · longer hold = faster arrow + more damage' },
+  quickdraw: { name: 'Quick Draw', type: 'buff', cd: 9000, duration: 4000, rateMult: .45, dmgMult: .7, desc: '4 s · fire twice as fast for 70% damage' },
+  firework: { name: 'Firework Arrow', type: 'powershot', cd: 12000, pellets: 1, spreadMult: 0, dmgMult: 1.3, explodeOnHit: true, desc: 'Next arrow detonates on impact · 1.3x damage' },
+  'cluster.boombow': { name: 'Cluster Arrow', type: 'multishot', cd: 13000, count: 3, spread: .1, desc: 'Three arrows in a spread' },
+  focus: { name: 'Focus Fire', type: 'buff', cd: 10000, duration: 4000, spreadMult: .25, dmgMult: 1.15, desc: '4 s · near-zero spread · +15% damage' },
+  slug: { name: 'Slug Round', type: 'powershot', cd: 11000, pellets: 1, spreadMult: 0, dmgMult: 2.4, desc: 'Next shot · 2.4x damage, pinpoint' },
+  dragon: { name: 'Dragon\'s Breath', type: 'powershot', cd: 12000, pellets: 8, spreadMult: 1.2, dmgMult: 1.4, explodeOnHit: true, desc: 'Next shell burns and bursts on impact' },
+  'slug.sg8': { name: 'Slug Shell', type: 'powershot', cd: 10000, pellets: 1, spreadMult: 0, dmgMult: 3.5, desc: 'Next shell · one heavy slug instead of pellets' },
+  hold: { name: 'Hold Breath', type: 'buff', cd: 12000, duration: 5000, spreadMult: .1, dmgMult: 1.2, desc: '5 s · steadied aim · +20% damage' },
+  pierce: { name: 'Piercing Shot', type: 'powershot', cd: 13000, pellets: 1, spreadMult: 0, dmgMult: 2, speedMult: 1.8, desc: 'Next shot · 2x damage at 1.8x velocity' },
+  akimbo: { name: 'Rapid Fan', type: 'fanfire', cd: 8000, count: 5, delay: 70, desc: 'Five shots as fast as the hammer falls' },
+  quick: { name: 'Quick Draw', type: 'buff', cd: 8000, duration: 4000, rateMult: .5, dmgMult: .85, desc: '4 s · double fire rate for 85% damage' },
+  'spin.minigun': { name: 'Spin Up', type: 'buff', cd: 14000, duration: 5000, rateMult: .6, spreadMult: .6, spinBoost: true, desc: '5 s · barrels wound up · faster and tighter' },
+  trigger: { name: 'Hair Trigger', type: 'buff', cd: 9000, duration: 4000, rateMult: .55, dmgMult: .9, desc: '4 s · much faster fire for 90% damage' },
+  control: { name: 'Spray Control', type: 'buff', cd: 10000, duration: 5000, spreadMult: .2, dmgMult: 1.1, desc: '5 s · tight spray · +10% damage' },
+  suppress: { name: 'Suppressing Fire', type: 'buff', cd: 12000, duration: 5000, rateMult: .7, spreadMult: .5, desc: '5 s · faster and tighter sustained fire' },
+  spin: { name: 'Spin Up', type: 'buff', cd: 14000, duration: 5000, rateMult: .6, spreadMult: .6, spinBoost: true, desc: '5 s · barrels wound up' },
+  cluster: { name: 'Cluster Shot', type: 'multishot', cd: 13000, count: 3, spread: .12, desc: 'Three rounds in a spread' },
+  airburst: { name: 'Airburst', type: 'powershot', cd: 12000, pellets: 1, spreadMult: 0, dmgMult: 1.6, explodeOnHit: true, desc: 'Next round · 1.6x damage, bursts on contact' },
+  salvo: { name: 'Salvo', type: 'multishot', cd: 15000, count: 2, spread: .08, desc: 'Two rockets at once' },
+  shaped: { name: 'Shaped Charge', type: 'powershot', cd: 14000, pellets: 1, spreadMult: 0, dmgMult: 2, explodeOnHit: true, desc: 'Next rocket · 2x damage' },
+  'fan.revolver': { name: 'Rapid Fan', type: 'fanfire', cd: 8000, count: 5, delay: 70, fanSpread: .09, desc: 'Five shots as fast as the hammer falls · wild' },
+  fan: { name: 'Rapid Fan', type: 'fanfire', cd: 8000, count: 5, delay: 70, desc: 'Five shots as fast as the hammer falls' },
+  dump: { name: 'Mag Dump', type: 'fanfire_all', cd: 11000, delay: 60, desc: 'Empty the magazine as fast as it will go' },
+  wild_spin: { name: 'Wild Spin', cd: 11000, desc: 'Fan-fire all rounds instantly · wild', type: 'fanfire_all', delay: 35, fanSpread: .1 },
+  'dump.auto_revolver': { name: 'Mag Dump', type: 'fanfire_all', cd: 11000, delay: 60, fanSpread: .09, desc: 'Empty the magazine as fast as it will go · wild' },
+  double: { name: 'Double Tap', type: 'fanfire', cd: 8000, count: 2, delay: 110, desc: 'Both barrels, back to back' },
+  'slug.shorty': { name: 'Slug Shell', type: 'powershot', cd: 10000, pellets: 1, spreadMult: 0, dmgMult: 3, desc: 'Next shell · one heavy slug' },
+  triple: { name: 'Triple Throw', type: 'multishot', cd: 9000, count: 3, spread: .14, desc: 'Three at once, fanned out' },
+  heavy: { name: 'Heavy Throw', type: 'powershot', cd: 9000, pellets: 1, spreadMult: 0, dmgMult: 2.2, speedMult: 1.4, desc: 'Next throw · 2.2x damage, thrown harder' },
+  'charge.dart_gun': { name: 'Charge Shot', type: 'charge', desc: 'Hold to draw · longer hold = faster bolt + more damage' },
+  'quick.dart_gun': { name: 'Quick Draw', type: 'buff', cd: 9000, duration: 4000, rateMult: .45, dmgMult: .7, desc: '4 s · fire twice as fast for 70% damage' },
+  over: { name: 'Overcharge', type: 'buff', cd: 11000, duration: 4500, dmgMult: 1.5, rateMult: .85, desc: '4.5 s · +50% damage' },
+  lens: { name: 'Focus Lens', type: 'powershot', cd: 12000, pellets: 1, spreadMult: 0, dmgMult: 2.2, speedMult: 1.6, desc: 'Next shot · 2.2x damage at 1.6x velocity' },
+  overload: { name: 'Overload', type: 'aoe', cd: 13000, radius: 5, damage: 55, color: 0x99eaff, desc: '5 m discharge around you' },
+  chain: { name: 'Chain Bolt', type: 'multishot', cd: 10000, count: 3, spread: .16, desc: 'Three forking bolts' },
+  splatter: { name: 'Splatter', type: 'multishot', cd: 9000, count: 4, spread: .18, desc: 'Four blobs in a wide arc' },
+  sticky: { name: 'Sticky Shot', type: 'powershot', cd: 11000, pellets: 1, spreadMult: 0, dmgMult: 1.8, explodeOnHit: true, desc: 'Next blob · 1.8x damage, bursts on contact' },
+  deep: { name: 'Deep Freeze', type: 'buff', cd: 12000, duration: 5000, dmgMult: 1.4, rateMult: .8, desc: '5 s · +40% damage, faster' },
+  nova: { name: 'Frost Nova', type: 'aoe', cd: 14000, radius: 6, damage: 40, color: 0x9fe8ff, desc: '6 m freezing burst around you' },
+  backdraft: { name: 'Backdraft', type: 'aoe', cd: 13000, radius: 5, damage: 60, color: 0xff7722, desc: '5 m ignition around you' },
+  pressure: { name: 'Pressure Tank', type: 'buff', cd: 11000, duration: 5000, dmgMult: 1.5, rateMult: .8, desc: '5 s · +50% damage' },
+  'heavy.slingshot': { name: 'Heavy Stone', type: 'powershot', cd: 9000, pellets: 1, spreadMult: 0, dmgMult: 2.5, speedMult: 1.4, desc: 'Next stone · 2.5x damage' },
+  'triple.slingshot': { name: 'Triple Shot', type: 'multishot', cd: 10000, count: 3, spread: .14, desc: 'Three stones at once' },
+  'splatter.paintball': { name: 'Splatter', type: 'multishot', cd: 9000, count: 4, spread: .18, desc: 'Four shells in a wide arc' },
+  'sticky.paintball': { name: 'Sticky Shot', type: 'powershot', cd: 11000, pellets: 1, spreadMult: 0, dmgMult: 1.8, explodeOnHit: true, desc: 'Next shell · 1.8x damage, bursts on contact' },
 };
+// Which gun can have which, and for how many credits. (server.js ABILITY_COSTS has the same prices: tools/verify-tables.js)
+const ABILITY_PRICES = {
+  crossbow: { charge: 220, quickdraw: 180, firework: 300 },
+  boombow: { quickdraw: 200, 'cluster.boombow': 340 },
+  ak20: { focus: 200, slug: 260 },
+  sg8: { dragon: 280, 'slug.sg8': 220 },
+  srx: { hold: 240, pierce: 320 },
+  pistol: { akimbo: 120, quick: 100 },
+  minigun: { 'spin.minigun': 300 },
+  // Assault rifles & marksman
+  burst: { focus: 150, slug: 200 },
+  lever: { focus: 200, slug: 250 },
+  railgun: { focus: 330, slug: 420 },
+  m1_garand: { focus: 210, slug: 270 },
+  switchblade_gun: { focus: 230, slug: 290 },
+  flechette: { focus: 210, slug: 270 },
+  coilgun: { focus: 250, slug: 320 },
+  air_rifle: { focus: 180, slug: 220 },
+  twin_ar: { focus: 240, slug: 310 },
+  swarm_rifle: { focus: 250, slug: 320 },
+  airburst_projector: { focus: 200, slug: 250 },
+  seismic_hammer: { focus: 260, slug: 340 },
+  event_horizon: { focus: 900, slug: 900 },
+  quantum_repeater: { focus: 900, slug: 900 },
+  xm7: { focus: 140, slug: 180 },
+  lancer: { focus: 250, slug: 320 },
+  // SMGs
+  mp40: { trigger: 110, control: 120 },
+  p90: { trigger: 190, control: 210 },
+  vector: { trigger: 170, control: 180 },
+  smart_smg: { trigger: 210, control: 230 },
+  hkmp7: { trigger: 140, control: 150 },
+  p90_spec: { trigger: 140, control: 150 },
+  // Snipers
+  amr: { hold: 900, pierce: 900 },
+  barrett: { hold: 130, pierce: 180 },
+  // Machine guns
+  rpd: { suppress: 250, spin: 320 },
+  burst_cannon: { suppress: 260, spin: 340 },
+  magnetar: { suppress: 900, spin: 900 },
+  gau19: { suppress: 140, spin: 180 },
+  mk44: { suppress: 140, spin: 180 },
+  m134: { suppress: 140, spin: 180 },
+  mg42: { suppress: 140, spin: 180 },
+  // Grenade launchers
+  grenade_launcher: { cluster: 350, airburst: 380 },
+  gravity_launcher: { cluster: 340, airburst: 360 },
+  potato_cannon: { cluster: 150, airburst: 170 },
+  mortar_rifle: { cluster: 340, airburst: 360 },
+  firework_launcher: { cluster: 250, airburst: 270 },
+  shockwave_launcher: { cluster: 320, airburst: 350 },
+  storm_cannon: { cluster: 380, airburst: 410 },
+  pinball_launcher: { cluster: 310, airburst: 330 },
+  nebula_mortar: { cluster: 900, airburst: 900 },
+  // Rocket launchers
+  rpg: { salvo: 360, shaped: 390 },
+  bazooka: { salvo: 430, shaped: 470 },
+  // Sidearms
+  revolver: { 'fan.revolver': 90, quick: 80 },
+  flare: { fan: 80, quick: 80 },
+  hand_cannon: { fan: 160, quick: 130 },
+  snub_revolver: { fan: 80, quick: 80 },
+  duelist_pistol: { fan: 170, quick: 140 },
+  mauser: { fan: 120, quick: 100 },
+  signal_pistol: { fan: 120, quick: 100 },
+  desert_eagle: { fan: 150, quick: 130 },
+  m1911: { fan: 150, quick: 130 },
+  five_seven: { fan: 150, quick: 130 },
+  // Automatic sidearms
+  cycler: { trigger: 80, dump: 80 },
+  machine_pistol: { trigger: 120, dump: 130 },
+  laser_pointer: { trigger: 80, dump: 80 },
+  auto_revolver: { wild_spin: 0, trigger: 120, 'dump.auto_revolver': 130 },
+  nail_gun: { trigger: 100, dump: 110 },
+  pulse_needle: { trigger: 900, dump: 900 },
+  glock18: { trigger: 140, dump: 150 },
+  // Pellet sidearms
+  shorty: { double: 100, 'slug.shorty': 120 },
+  sawed_off: { double: 140, 'slug.shorty': 170 },
+  boomstick: { double: 120, 'slug.shorty': 140 },
+  // Thrown weapons
+  throwing_knives: { triple: 80, heavy: 80 },
+  throwing_axes: { triple: 140, heavy: 130 },
+  boomerang: { triple: 110, heavy: 100 },
+  traffic_cone: { triple: 100, heavy: 90 },
+  cream_pie: { triple: 80, heavy: 80 },
+  // Bows & bolt throwers
+  dart_gun: { 'charge.dart_gun': 110, 'quick.dart_gun': 90 },
+  // Energy weapons
+  plasma_carbine: { over: 250, lens: 290 },
+  prism_launcher: { over: 250, lens: 290 },
+  painter_beam: { over: 180, lens: 210 },
+  portal_launcher: { over: 280, lens: 320 },
+  traffic_controller: { over: 190, lens: 220 },
+  solar_lance: { over: 900, lens: 900 },
+  prism_engine: { over: 900, lens: 900 },
+  void_harvester: { over: 900, lens: 900 },
+  // Electric weapons
+  taser: { overload: 130, chain: 120 },
+  arc_rifle: { overload: 260, chain: 240 },
+  arc_torrent: { overload: 300, chain: 280 },
+  storm_core: { overload: 900, chain: 900 },
+  // Paint & goo
+  sticker_blaster: { splatter: 150, sticky: 180 },
+  foam_cannon: { splatter: 150, sticky: 180 },
+  glassmaker: { splatter: 210, sticky: 250 },
+  gravity_paint: { splatter: 220, sticky: 260 },
+  // Cryo weapons
+  freeze_gun: { deep: 210, nova: 240 },
+  frost_blaster: { deep: 140, nova: 170 },
+  abs_zero: { deep: 900, nova: 900 },
+  // Flame weapons
+  flamethrower: { backdraft: 270, pressure: 250 },
+  // Slings
+  slingshot: { 'heavy.slingshot': 80, 'triple.slingshot': 80 },
+  // Markers
+  paintball: { 'splatter.paintball': 80, 'sticky.paintball': 80 },
+};
+const ABILITY_OPTIONS = Object.fromEntries(Object.entries(ABILITY_PRICES).map(([gun, prices]) => [gun, Object.entries(prices).map(([ability, price]) => {
+  const { name, ...does } = ABILITIES[ability];
+  return { id: gun + '_' + ability.split('.')[0], name, price, ...does };
+})]));
 
 // The player's equipped choice per weapon, persisted locally. Ownership itself
 // lives on the server in u.purchased, alongside weapons.
@@ -3620,17 +3341,6 @@ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerH
 camera.position.set(0, 1.65, 0);
 
 const _mHSL = { h: 0, s: 0, l: 0 }, _mSpec = { h: 0, s: 0, l: 0 };
-// Gun surfaces, built on first use. Weapons are the thing a player stares at
-// for the whole match, so they get their own set rather than sharing the body's.
-let _gunSurf = null;
-function gunSurf() {
-  return _gunSurf || (_gunSurf = {
-    steel: SURF.steel(0xffffff, 71),
-    poly:  SURF.polymer(0xffffff, 83),
-    wood:  SURF.wood(0xffffff, 97),
-    rub:   SURF.leather(0xffffff, 61),
-  });
-}
 // ── 🔩 The metal pass, as PBR (#53) ─────────────────────────────────────────
 // Phong gives a surface exactly one highlight, and a highlight with nothing to
 // reflect reads as glossy plastic — which is why this pass used to bolt an
@@ -3817,24 +3527,9 @@ function _pbrEnv() {
 scene.environment = _pbrEnv();
 
 
-// ── 🧵 Procedural surface textures ──────────────────────────────────────────
-// Everything a realistic body and a realistic gun are made of, painted into
-// canvases at build time. Three maps come out of each surface:
-//   map          — the colour
-//   roughnessMap — where it is glossy and where it is dusty (this is what tells
-//                  cordura from a visor lens; a single roughness number cannot)
-//   bumpMap      — relief, so a weave or a knurl catches the light per-pixel
-// bumpMap rather than a normal map on purpose: a normal map means computing
-// gradients over every canvas at load, and at the sizes a character is actually
-// seen from, bump is indistinguishable and free.
-// ── 📱 Art scale ────────────────────────────────────────────────────────────
-// A character's torso is about 40 px tall on a phone, so the 320 px kit art is
-// roughly eight times oversampled there. At full size the six tactical skins
-// cost about 40 MB of canvas backing store and 75 ms of synchronous painting
-// for the first character wearing each of them — which on a mid-range phone is
-// a two-to-four-tenths-of-a-second stall in the middle of a match. Everything
-// here scales with the square of the size, so 0.4 is a 6x cut for no visible
-// loss at phone sizes.
+// ── 🧵 Surfaces painted in a canvas ─────────────────────────────────────────
+// A picture that is painted once and kept by name. A phone gets it at 0.4 of the size: a sixth of the memory and of the time to paint it,
+// and nothing that can be seen at the size things are there.
 const ART_SCALE = (() => {
   try {
     const touch = (navigator.maxTouchPoints || 0) > 0 ||
@@ -3885,340 +3580,69 @@ function _grain(x, size, rnd, { n = 9000, a = 0.05, dark = true, r = 1 } = {}) {
     x.fillRect(rnd() * size, rnd() * size, r, r);
   }
 }
-// Fabric weave: warp and weft as alternating 2 px runs. At character distance
-// this is sub-pixel and only shows up as a texture in the roughness; up close
-// it is what makes a sleeve read as woven cloth and not as painted plastic.
-function _weave(x, size, rnd, pitch = 4, a = 0.09) {
-  for (let yy = 0; yy < size; yy += pitch) {
-    x.fillStyle = 'rgba(255,255,255,' + a + ')'; x.fillRect(0, yy, size, pitch / 2);
-    x.fillStyle = 'rgba(0,0,0,' + a + ')';       x.fillRect(0, yy + pitch / 2, size, pitch / 2);
-  }
-  for (let xx = 0; xx < size; xx += pitch) {
-    x.fillStyle = 'rgba(0,0,0,' + (a * 0.7) + ')'; x.fillRect(xx, 0, pitch / 2, size);
-    x.fillStyle = 'rgba(255,255,255,' + (a * 0.7) + ')'; x.fillRect(xx + pitch / 2, 0, pitch / 2, size);
-  }
-  _grain(x, size, rnd, { n: size * size * 0.12, a: 0.06 });
-}
-// Multicam-style blotching: three tones of irregular overlapping blobs. Drawn
-// with many small circles per blob rather than one big one, which is what keeps
-// the edges ragged instead of reading as polka dots.
-function _blotches(x, size, rnd, cols, { count = 16, r0 = 14, r1 = 48 } = {}) {
-  for (const col of cols) {
-    x.fillStyle = col;
-    for (let i = 0; i < count; i++) {
-      const cx = rnd() * size, cy = rnd() * size, R = r0 + rnd() * (r1 - r0);
+// What a gun is made of, painted the first time a gun is drawn: { map, roughnessMap, bumpMap }, ready to spread into a material.
+//   map          the colour (white: the gun's own colour is laid over it)
+//   roughnessMap where it is glossy and where it is dusty: this is what tells steel from plastic
+//   bumpMap      relief, so that the grain catches the light
+let _gunSurf = null;
+function gunSurf() {
+  if (_gunSurf) return _gunSurf;
+  // `back` first, then whatever the surface has on it; the same numbers every time, so a gun looks the same tomorrow
+  const paint = (name, size, seed, back, on) => surfTex('gun-' + name, size, (x, s) => {
+    x.fillStyle = back; x.fillRect(0, 0, s, s);
+    on(x, s, _rng(seed));
+  }, back !== '#ffffff');
+  const lines = (x, s, rnd, n, light, dark) => {
+    for (let i = 0; i < n; i++) { x.fillStyle = rnd() < 0.5 ? light : dark; x.fillRect(0, rnd() * s, s, 1); }
+  };
+  const marks = (x, s, rnd, n, color, long, more, high = 0) => {
+    x.fillStyle = color;
+    for (let i = 0; i < n; i++) x.fillRect(rnd() * s, rnd() * s, long + rnd() * more, 1 + (high && rnd() * high));
+  };
+  const steel = {   // lengthwise machining marks, and the odd bright scratch where the finish has been knocked off
+    map: paint('steel', 256, 71 * 2246822519, '#ffffff', (x, s, rnd) => {
+      lines(x, s, rnd, 260, 'rgba(255,255,255,0.045)', 'rgba(0,0,0,0.06)');
+      marks(x, s, rnd, 30, 'rgba(206,212,220,0.3)', 4, 30);
+      _grain(x, s, rnd, { n: 9000, a: 0.05 });
+    }),
+    roughnessMap: paint('steelR', 128, 71 * 16777619, '#4e4e4e', (x, s, rnd) => {
+      x.fillStyle = 'rgba(150,150,150,0.3)';
+      for (let i = 0; i < 150; i++) x.fillRect(0, rnd() * s, s, 1);
+      marks(x, s, rnd, 26, 'rgba(16,16,16,0.6)', 6, 34, 2);      // worn until it shines
+    }),
+    bumpMap: paint('steelB', 256, 71 * 69069, '#808080', (x, s, rnd) =>
+      lines(x, s, rnd, 300, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0.22)')),
+  };
+  const poly = {    // grips and magazines: a fine stipple, matte
+    map: paint('poly', 256, 83 * 2654435761, '#ffffff', (x, s, rnd) => {
+      _grain(x, s, rnd, { n: 22000, a: 0.06, r: 2 });
+      x.fillStyle = 'rgba(190,190,196,0.055)';                   // glass fibre
+      for (let i = 0; i < 1100; i++) x.fillRect(rnd() * s, rnd() * s, 2, 1);
+    }),
+    roughnessMap: paint('polyR', 128, 83 * 40503, '#b0b0b0', (x, s, rnd) => _grain(x, s, rnd, { n: 5000, a: 0.22, r: 2 })),
+    bumpMap: steel.bumpMap,                                      // (at a strength of 0: it is here so that steel and plastic are drawn by one program)
+  };
+  const grain = (x, s, rnd, light, dark, more, width, wide) => {
+    for (let i = 0; i < 70; i++) {
+      const y0 = rnd() * s, amp = 2 + rnd() * 7;
+      x.strokeStyle = rnd() < more ? dark : light;
+      x.lineWidth = width + rnd() * wide;
       x.beginPath();
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2, rr = R * (0.55 + rnd() * 0.6);
-        // Wrapped four ways so the pattern tiles without a visible seam.
-        for (const [ox, oy] of [[0, 0], [size, 0], [0, size], [-size, 0], [0, -size]]) {
-          x.moveTo(cx + ox, cy + oy);
-          x.arc(cx + ox, cy + oy, rr, a, a + Math.PI / 4.2);
-        }
-      }
-      x.fill();
+      for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
+      x.stroke();
     }
-  }
+  };
+  const wood = {    // walnut: grain lines that follow one way
+    map: paint('wood', 256, 97 * 2166136261, '#ffffff', (x, s, rnd) => {
+      grain(x, s, rnd, 'rgba(216,170,120,0.17)', 'rgba(42,22,10,0.24)', 0.6, 0.6, 2.2);
+      _grain(x, s, rnd, { n: 7000, a: 0.05 });
+    }),
+    roughnessMap: paint('woodR', 128, 97 * 16777619, '#6a6a6a', (x, s, rnd) => _grain(x, s, rnd, { n: 4000, a: 0.22, r: 2 })),
+    bumpMap: paint('woodB', 256, 97 * 69069, '#808080', (x, s, rnd) =>
+      grain(x, s, rnd, 'rgba(255,255,255,0.3)', 'rgba(0,0,0,0.3)', 0.5, 1, 2)),
+  };
+  return (_gunSurf = { steel, poly, wood });
 }
-const _hx = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
-
-// ── The surfaces ────────────────────────────────────────────────────────────
-// Each returns { map, roughnessMap, bumpMap } ready to spread into a material.
-const SURF = {
-  // Ripstop / NYCO uniform cloth.
-  fabric(color, seed = 7) {
-    const key = 'fab' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _weave(x, s, rnd, 2, 0.065);
-        // Ripstop grid. Every 8 px, not every 24: a torso texture covers 0.36 m,
-        // so 24 px was a heavy thread every 3.4 cm and it read as pinstripes.
-        x.fillStyle = 'rgba(0,0,0,0.055)';
-        for (let i = 0; i < s; i += 8) { x.fillRect(i, 0, 1, s); x.fillRect(0, i, s, 1); }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#d2d2d2'; x.fillRect(0, 0, s, s);   // cloth: rough
-        _grain(x, s, rnd, { n: 5200, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _weave(x, s, rnd, 2, 0.26);
-      }, true),
-    };
-  },
-  // Camouflaged cloth — the same weave under a blotch pattern.
-  camo(base, tones, seed = 11) {
-    const key = 'cam' + base + tones.join('') + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(base); x.fillRect(0, 0, s, s);
-        _blotches(x, s, rnd, tones.map(_hx), { count: 13, r0: 16, r1: 44 });
-        _weave(x, s, rnd, 4, 0.07);
-      }),
-      // One call, destructured — two calls painted the colour map twice and
-      // threw one of them away.
-      ...(() => { const f = SURF.fabric(base, seed); return { roughnessMap: f.roughnessMap, bumpMap: f.bumpMap }; })(),
-    };
-  },
-  // Cordura / nylon pack cloth: a coarse basket weave with a faint sheen, so
-  // it separates from the matte uniform it is worn over.
-  cordura(color, seed = 23) {
-    const key = 'cor' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 8) for (let xx = 0; xx < s; xx += 8) {
-          const up = ((xx / 8 + yy / 8) & 1) === 0;
-          x.fillStyle = up ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.13)';
-          x.fillRect(xx, yy, 8, 4); x.fillRect(xx + 4, yy + 4, 4, 4);
-        }
-        _grain(x, s, rnd, { n: 6000, a: 0.07 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, s, s);   // coated: semi-gloss
-        _grain(x, s, rnd, { n: 4200, a: 0.3, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 8) for (let xx = 0; xx < s; xx += 8) {
-          const up = ((xx / 8 + yy / 8) & 1) === 0;
-          x.fillStyle = up ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)';
-          x.fillRect(xx, yy, 8, 4); x.fillRect(xx + 4, yy + 4, 4, 4);
-        }
-      }, true),
-    };
-  },
-  // Rigid armour plate / helmet shell: textured paint with rubbed-through edges.
-  plate(color, seed = 31) {
-    const key = 'plt' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 14000, a: 0.085, r: 2 });      // textured paint
-        x.fillStyle = 'rgba(190,196,204,0.16)';                // scuffs to bare shell
-        for (let i = 0; i < 26; i++) {
-          const cx = rnd() * s, cy = rnd() * s;
-          x.fillRect(cx, cy, 2 + rnd() * 16, 1 + rnd() * 2);
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#b4b4b4'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 40; i++) {                          // polished rub marks
-          x.fillStyle = 'rgba(70,70,70,0.5)';
-          x.fillRect(rnd() * s, rnd() * s, 3 + rnd() * 22, 1 + rnd() * 3);
-        }
-        _grain(x, s, rnd, { n: 3600, a: 0.2, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 16000, a: 0.3, r: 2 });
-      }, true),
-    };
-  },
-  // Nylon webbing / straps: woven edge binding down both sides.
-  webbing(color, seed = 41) {
-    const key = 'web' + color + seed;
-    return {
-      map: surfTex(key, 128, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 3) {
-          x.fillStyle = yy % 6 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.10)';
-          x.fillRect(0, yy, s, 2);
-        }
-        x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, 0, 4, s); x.fillRect(s - 4, 0, 4, s);
-        _grain(x, s, rnd, { n: 2200, a: 0.07 });
-      }),
-      // Coated nylon, same as cordura's — painted here rather than built by
-      // calling SURF.cordura(), which would paint two 256² colour and bump
-      // canvases nobody then references.
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 4200, a: 0.3, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 128, (x, s) => {
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let yy = 0; yy < s; yy += 3) {
-          x.fillStyle = yy % 6 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)';
-          x.fillRect(0, yy, s, 2);
-        }
-      }, true),
-    };
-  },
-  // Skin. Mottling at two scales plus pores — a flat fill reads as a mannequin
-  // no matter how good the head geometry is.
-  skin(tone, seed = 53) {
-    const key = 'skn' + tone + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(tone); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 90; i++) {                          // broad colour drift
-          const cx = rnd() * s, cy = rnd() * s, R = 10 + rnd() * 40;
-          const g = x.createRadialGradient(cx, cy, 0, cx, cy, R);
-          const warm = rnd() < 0.55;
-          g.addColorStop(0, warm ? 'rgba(196,96,78,0.085)' : 'rgba(228,206,186,0.085)');
-          g.addColorStop(1, 'rgba(0,0,0,0)');
-          x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
-        }
-        _grain(x, s, rnd, { n: 16000, a: 0.045 });               // pores
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#7e7e7e'; x.fillRect(0, 0, s, s);         // skin is semi-matte
-        _grain(x, s, rnd, { n: 6000, a: 0.25, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 18000, a: 0.16 });
-      }, true),
-    };
-  },
-  // Leather: pebbled grain, glossier in the valleys where it is worn smooth.
-  leather(color, seed = 61) {
-    const key = 'lth' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 2600; i++) {
-          const cx = rnd() * s, cy = rnd() * s, R = 1.5 + rnd() * 3.5;
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.075)';
-          x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#8c8c8c'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 900; i++) {
-          x.fillStyle = 'rgba(40,40,40,0.35)';
-          x.beginPath(); x.arc(rnd() * s, rnd() * s, 1 + rnd() * 3, 0, Math.PI * 2); x.fill();
-        }
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 2600; i++) {
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.3)';
-          x.beginPath(); x.arc(rnd() * s, rnd() * s, 1.5 + rnd() * 3.5, 0, Math.PI * 2); x.fill();
-        }
-      }, true),
-    };
-  },
-  // Parkerized / phosphated gun steel: directional machining marks plus the
-  // odd bright scratch where the finish has been knocked off.
-  steel(color = 0x3a3d42, seed = 71) {
-    const key = 'stl' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2246822519);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 260; i++) {                          // lengthwise tooling
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-        for (let i = 0; i < 30; i++) {                           // worn-through edges
-          x.fillStyle = 'rgba(206,212,220,0.3)';
-          x.fillRect(rnd() * s, rnd() * s, 4 + rnd() * 30, 1);
-        }
-        _grain(x, s, rnd, { n: 9000, a: 0.05 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#4e4e4e'; x.fillRect(0, 0, s, s);         // fairly glossy steel
-        for (let i = 0; i < 150; i++) {
-          x.fillStyle = 'rgba(150,150,150,0.3)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-        for (let i = 0; i < 26; i++) {                           // polished wear: mirror
-          x.fillStyle = 'rgba(16,16,16,0.6)';
-          x.fillRect(rnd() * s, rnd() * s, 6 + rnd() * 34, 1 + rnd() * 2);
-        }
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 300; i++) {
-          x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)';
-          x.fillRect(0, rnd() * s, s, 1);
-        }
-      }, true),
-    };
-  },
-  // Glass-filled polymer: furniture, grips, magazines. Fine stipple, matte.
-  polymer(color = 0x22242a, seed = 83) {
-    const key = 'ply' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2654435761);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 22000, a: 0.06, r: 2 });          // mould stipple
-        for (let i = 0; i < 1100; i++) {                         // glass fibre flecks
-          x.fillStyle = 'rgba(190,190,196,0.055)';
-          x.fillRect(rnd() * s, rnd() * s, 2, 1);
-        }
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 40503);
-        x.fillStyle = '#b0b0b0'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 5000, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 374761393);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        _grain(x, s, rnd, { n: 24000, a: 0.28, r: 2 });
-      }, true),
-    };
-  },
-  // Walnut / birch gun furniture: grain lines that follow one axis.
-  wood(color = 0x6b4426, seed = 97) {
-    const key = 'wod' + color + seed;
-    return {
-      map: surfTex(key, 256, (x, s) => {
-        const rnd = _rng(seed * 2166136261);
-        x.fillStyle = _hx(color); x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 70; i++) {
-          const y0 = rnd() * s, amp = 2 + rnd() * 7, dark = rnd() < 0.6;
-          x.strokeStyle = dark ? 'rgba(42,22,10,0.24)' : 'rgba(216,170,120,0.17)';
-          x.lineWidth = 0.6 + rnd() * 2.2;
-          x.beginPath();
-          for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
-          x.stroke();
-        }
-        _grain(x, s, rnd, { n: 7000, a: 0.05 });
-      }),
-      roughnessMap: surfTex(key + 'R', 128, (x, s) => {
-        const rnd = _rng(seed * 16777619);
-        x.fillStyle = '#6a6a6a'; x.fillRect(0, 0, s, s);         // oiled: fairly glossy
-        _grain(x, s, rnd, { n: 4000, a: 0.22, r: 2 });
-      }, true),
-      bumpMap: surfTex(key + 'B', 256, (x, s) => {
-        const rnd = _rng(seed * 69069);
-        x.fillStyle = '#808080'; x.fillRect(0, 0, s, s);
-        for (let i = 0; i < 70; i++) {
-          const y0 = rnd() * s, amp = 2 + rnd() * 7;
-          x.strokeStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.3)';
-          x.lineWidth = 1 + rnd() * 2;
-          x.beginPath();
-          for (let xx = 0; xx <= s; xx += 8) x.lineTo(xx, y0 + Math.sin(xx / 34 + i) * amp);
-          x.stroke();
-        }
-      }, true),
-    };
-  },
-};
 
 // A PBR material in one call. `surface` is a SURF.* result (or nothing, for a
 // plain painted part); everything else is a MeshStandardMaterial parameter.
@@ -4247,2126 +3671,7 @@ function pbrMat(opts = {}) {
 }
 
 // Procedural weapon audio: no asset files needed, unlocked by the first player gesture.
-let audioCtx = null;
-let weaponSoundLastAt = {};
-let soundEventLastAt = {};
-// Master mix scale — bumped to 1.15 for a fuller mix
-const SOUND_MIX = 1.15;
-
-// 🎛️ Player-tweakable shoot-sound modulator (sliders in settings panel).
-// Each axis multiplies the corresponding aspect of the muzzle blast.
-let SHOOT_FX = { pitch: 1.0, vol: 1.0, attack: 1.0, body: 1.0, dur: 1.0 };
-try {
-  const s = JSON.parse(localStorage.getItem('pvp_shoot_fx') || 'null');
-  if (s) SHOOT_FX = { ...SHOOT_FX, ...s };
-} catch (e) {}
-function saveShootFx() { try { localStorage.setItem('pvp_shoot_fx', JSON.stringify(SHOOT_FX)); } catch(e) {} }
-function getAudioCtx() {
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return null;
-  if (!audioCtx) { audioCtx = new Ctx(); installMasterVolume(audioCtx); }       // (the master volume sits in front of the output)
-  return audioCtx;
-}
-function unlockAudio() {
-  const ctx = getAudioCtx();
-  // iPhones play web audio on the "ringer" channel, which the silent switch mutes: ask for the "playback" one (Safari 17+).
-  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
-  if (ctx && ctx.state !== 'running') {                       // 'suspended' before the first tap, 'interrupted' after a call or a lock screen
-    const resume = ctx.resume();
-    if (resume && resume.catch) resume.catch(() => {});
-  }
-  // iOS only counts a sound that is STARTED inside a tap: play one silent sample once.
-  try {
-    if (ctx && !unlockAudio._primed) {
-      const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
-      unlockAudio._primed = true;
-    }
-  } catch (e) {}
-}
-// Every kind of tap, press and key, for as long as the sound is not running. This used to be `touchstart` / `pointerdown` once: iOS does not
-// treat a touchstart as a gesture that may start audio (only touchend / click do), so the first one was used up for nothing, the context
-// stayed suspended and the whole game was silent on a phone. Capture phase, so the touch buttons that stopPropagation still count.
-['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt => {
-  window.addEventListener(evt, () => { if (!audioCtx || audioCtx.state !== 'running' || !unlockAudio._primed) unlockAudio(); }, { passive: true, capture: true });
-});
-const GUNFIRE_EARSHOT = 65;   // metres: further off than this, somebody else's gun is silent
-function soundDistanceGain(pos, remote) {
-  if (!remote) return 1;
-  if (!pos) return 0.45;
-  const d = camera.position.distanceTo(pos);
-  return Math.max(0.05, Math.min(0.55, 1 - d / 55));
-}
-function weaponAudioProfile(id, baseWeapon) {
-  const w = baseWeapon || WEAPONS.find(x => x.id === id) || {};
-  const type = (w.type || '').toLowerCase();
-  const lowerId = String(id || w.id || '').toLowerCase();
-  // ── Explicit per-weapon profiles (each unique-ish) ─────────────────────
-  if (lowerId === 'ak20') return { kind:'ak_metal', vol:0.24, dur:0.075, f1:260, f2:90, action:'ak_rifle' };
-  if (lowerId === 'p90' || lowerId === 'p90_spec') return { kind:'p90_metal', vol:0.20, dur:0.06, f1:760, f2:240, action:'p90_metal' };
-  if (lowerId === 'firework_launcher') return { kind:'firework', vol:0.36, dur:0.26, f1:130, f2:55 };
-  if (lowerId === 'arc_torrent') return { kind:'arc', vol:0.26, dur:0.11, f1:980, f2:320 };
-  if (lowerId === 'arc_rifle')   return { kind:'arc', vol:0.30, dur:0.13, f1:1240, f2:380 };
-  if (lowerId === 'freeze_gun' || lowerId === 'frost_blaster') return { kind:'freeze', vol:0.24, dur:0.16, f1:680, f2:420 };
-  if (lowerId === 'gunslinger') return { kind:'pistol', vol:0.34, dur:0.12, f1:540, f2:120, action:'revolver' };
-  if (lowerId === 'akimbo') return { kind:'pistol', vol:0.30, dur:0.10, f1:620, f2:170 };
-  if (lowerId === 'twin_burst') return { kind:'pistol', vol:0.40, dur:0.12, f1:430, f2:110 };
-  if (lowerId === 'javelin_launcher') return { kind:'thump', vol:0.46, dur:0.30, f1:100, f2:40, action:'single' };
-  if (lowerId === 'hellfire') return { kind:'flamethrower', vol:0.42, dur:0.17, f1:72, f2:40 };
-  if (lowerId === 'omega_pistol') return { kind:'crack', vol:.50, dur:.22, f1:110, f2:35, action:'single' };
-  if (lowerId === 'flamethrower') return { kind:'flamethrower', vol:0.24, dur:0.18, f1:95, f2:58 };
-  if (lowerId === 'plasma_carbine') return { kind:'energy', vol:0.30, dur:0.14, f1:880, f2:540 };
-  if (lowerId === 'energy_rifle')   return { kind:'energy', vol:0.34, dur:0.22, f1:760, f2:260 };
-  if (lowerId === 'mosquito')       return { kind:'p90_metal', vol:0.13, dur:0.05, f1:700, f2:230 };   // a quiet, suppressed tick
-  if (lowerId === 'volt_arc')       return { kind:'arc', vol:0.20, dur:0.12, f1:1500, f2:720 };   // (ten a second while it is held)
-  if (lowerId === 'longbow')        return { kind:'crack', vol:0.82, dur:0.20, f1:560, f2:70, action:'bolt', tail:1.35 };     // (a heavy sniper, whatever its name has in it)
-  if (lowerId === 'spectre')        return { kind:'pfft', vol:0.20, dur:0.06, f1:820, f2:280 };
-  if (lowerId === 'phantom')        return { kind:'pfft', vol:0.24, dur:0.07, f1:900, f2:300 };
-  if (lowerId === 'warden')         return { kind:'auto_blast_heavy', vol:0.29, dur:0.10, f1:240, f2:85, action:'water_belt', tail:0.30 };
-  if (lowerId === 'ironclad')       return { kind:'pistol', vol:0.46, dur:0.15, f1:420, f2:90, action:'revolver' };
-  if (lowerId === 'riftmaker')      return { kind:'energy', vol:0.32, dur:0.14, f1:260, f2:880 };
-  if (lowerId === 'resonator')      return { kind:'energy', vol:0.42, dur:0.28, f1:190, f2:85 };
-  if (lowerId === 'afterimage')     return { kind:'pistol', vol:0.34, dur:0.09, f1:620, f2:180 };
-  if (lowerId === 'corkscrew')      return { kind:'energy', vol:0.30, dur:0.13, f1:420, f2:1040 };
-  if (lowerId === 'thorncaster')    return { kind:'pop', vol:0.30, dur:0.08, f1:960, f2:300 };
-  if (lowerId === 'gravity_cannon') return { kind:'energy', vol:0.40, dur:0.30, f1:420, f2:130 };
-  if (lowerId === 'railgun')        return { kind:'energy', vol:0.42, dur:0.32, f1:1620, f2:120 };
-  if (lowerId === 'coilgun')        return { kind:'energy', vol:0.36, dur:0.24, f1:1320, f2:160 };
-  if (lowerId === 'arc_rifle')      return { kind:'arc',    vol:0.30, dur:0.13, f1:1240, f2:380 };
-  if (lowerId === 'cycler')         return { kind:'energy', vol:0.26, dur:0.10, f1:1080, f2:520 };
-  if (lowerId === 'paintball')      return { kind:'pop',    vol:0.32, dur:0.11, f1:480, f2:160 };
-  if (lowerId === 'sticker_blaster')return { kind:'pop',    vol:0.26, dur:0.10, f1:680, f2:240 };
-  if (lowerId === 'potato_cannon')  return { kind:'thump',  vol:0.36, dur:0.18, f1:140, f2:60, action:'single' };
-  if (lowerId === 'foam_cannon')    return { kind:'flame',  vol:0.20, dur:0.14, f1:160, f2:90 };
-  if (lowerId === 'taser')          return { kind:'arc',    vol:0.22, dur:0.20, f1:880, f2:1180 };
-  if (lowerId === 'glassmaker')     return { kind:'energy', vol:0.30, dur:0.16, f1:1480, f2:680 };
-  if (lowerId === 'shockwave_launcher') return { kind:'thump', vol:0.46, dur:0.30, f1:80, f2:30, action:'single' };
-  if (lowerId === 'seismic_hammer') return { kind:'thump', vol:0.50, dur:0.34, f1:55, f2:22, action:'single' };
-  if (lowerId === 'mortar_rifle' || lowerId === 'grenade_launcher') return { kind:'thump', vol:0.44, dur:0.28, f1:120, f2:48, action:'single' };
-  // Sci-fi P2W primaries — each gets a distinctive synth blip
-  if (lowerId === 'event_horizon')   return { kind:'energy', vol:0.32, dur:0.18, f1:380, f2:120 };
-  if (lowerId === 'storm_core')      return { kind:'arc',    vol:0.34, dur:0.16, f1:1080, f2:540 };
-  if (lowerId === 'abs_zero')        return { kind:'freeze', vol:0.28, dur:0.18, f1:980, f2:380 };
-  if (lowerId === 'solar_lance')     return { kind:'energy', vol:0.36, dur:0.22, f1:1480, f2:880 };
-  if (lowerId === 'quantum_repeater')return { kind:'energy', vol:0.28, dur:0.10, f1:920, f2:1320 };
-  if (lowerId === 'magnetar')        return { kind:'energy', vol:0.40, dur:0.26, f1:580, f2:120 };
-  if (lowerId === 'nebula_mortar')   return { kind:'thump',  vol:0.48, dur:0.32, f1:90, f2:32, action:'single' };
-  if (lowerId === 'prism_engine')    return { kind:'energy', vol:0.28, dur:0.14, f1:1380, f2:980 };
-  if (lowerId === 'void_harvester')  return { kind:'energy', vol:0.44, dur:0.30, f1:280, f2:60 };
-  if (lowerId === 'pulse_needle')    return { kind:'energy', vol:0.22, dur:0.08, f1:1880, f2:780 };
-  // Throwables
-  if (lowerId.includes('crossbow') || lowerId.includes('bow') || lowerId.includes('harpoon') || lowerId === 'slingshot') return { kind:'twang', vol:0.34, dur:0.18, f1:420, f2:130 };
-  if (lowerId === 'boomerang')      return { kind:'twang', vol:0.20, dur:0.16, f1:380, f2:180 };
-  if (lowerId === 'throwing_axes' || lowerId === 'throwing_knives' || lowerId === 'spear_throw') return { kind:'throw', vol:0.23, dur:0.12, f1:780, f2:260 };
-  // Pattern fallbacks
-  if (lowerId.includes('rail') || lowerId.includes('coil') || lowerId.includes('laser')) return { kind:'energy', vol:0.32, dur:0.20, f1:920, f2:170 };
-  if (lowerId.includes('freeze') || lowerId.includes('cryo')) return { kind:'energy', vol:0.26, dur:0.22, f1:740, f2:260 };
-  if (lowerId.includes('flame') || lowerId.includes('firework')) return { kind:'flame', vol:0.22, dur:0.16, f1:120, f2:70 };
-  if (lowerId.includes('grenade') || lowerId.includes('boombow') || lowerId.includes('rocket') || lowerId.includes('flare')) return { kind:'thump', vol:0.42, dur:0.28, f1:110, f2:45, action:'single' };
-  if (lowerId.includes('paint')) return { kind:'pop', vol:0.28, dur:0.13, f1:520, f2:190 };
-  if (lowerId.includes('knife') || lowerId.includes('throwing')) return { kind:'throw', vol:0.23, dur:0.12, f1:780, f2:260 };
-  if (type.includes('shotgun') || lowerId.includes('shotgun') || lowerId.includes('sg8') || lowerId.includes('sg8') || lowerId.includes('shorty') || lowerId.includes('sawed') || lowerId === 'boomstick' || lowerId.includes('spas')) return { kind:'boom', vol:0.56, dur:0.22, f1:150, f2:55, action:'shotgun', tail:0.55 };
-  if (type.includes('sniper') || type.includes('marksman') || lowerId.includes('srx') || lowerId.includes('lever') || lowerId === 'amr' || lowerId === 'm1_garand' || lowerId === 'air_rifle' || lowerId === 'duelist_pistol') return { kind:'crack', vol:0.66, dur:0.18, f1:680, f2:95, action:'bolt', tail: lowerId === 'amr' ? 1.35 : lowerId === 'air_rifle' ? 0 : 1.0 };
-  if (type.includes('smg') || lowerId.includes('vector') || lowerId.includes('mp40') || lowerId === 'machine_pistol' || lowerId === 'tempest' || lowerId === 'hkmp7' || lowerId === 'smart_smg') return { kind:'smg_metal', vol:0.20, dur:0.06, f1:430, f2:160, action:'smg_metal' };
-  if (type.includes('lmg') || type.includes('heavy') || lowerId.includes('minigun') || lowerId.includes('rpd') || lowerId === 'gau19' || lowerId === 'm134') return { kind:'auto_blast_heavy', vol:0.30, dur:0.11, f1:230, f2:80, action:'water_belt', tail:0.30 };
-  if (type.includes('secondary') || lowerId.includes('pistol') || lowerId.includes('revolver') || lowerId.includes('hand_cannon') || lowerId === 'mauser' || lowerId === 'nail_gun') return { kind:'pistol', vol:0.34, dur:0.12, f1:540, f2:120, action: lowerId.includes('revolver') ? 'revolver' : 'slide' };
-  return w.auto ? { kind:'auto_blast', vol:0.23, dur:0.080, f1:145, f2:52, action:'water_rifle' }
-                : { kind:'rifle', vol:0.38, dur:0.10, f1:145, f2:52, action:'rifle' };
-}
-// 🎚️ The pitch of the shot being made right now. Your own gun skin has a pitch of its own (SKIN_PITCH, skinPitchFor), and a shot is made by
-// the four primitives below plus the recorded-clip player, all inside one synchronous call to playWeaponSound, which sets this for the length of
-// that call and puts it back to 1. Everything else in the game (a footstep, a pickup, a grenade) is made with it at 1.
-let _wpnPitch = 1;
-// 🔇 A dry shot has no echo: no room send to the reverb, no long report rolling away, no tail layer in the muzzle blast. The compressed air rifle is one (Andy: "it should not have
-// echo"): it is a silent rifle, a puff of air in a barrel, and nothing in it carries across a valley. Same scheme as the pitch: playWeaponSound sets it for the call and clears it.
-const DRY_WEAPONS = new Set(['air_rifle']);
-let _wpnDry = false;
-function playNoise(ctx, start, dur, outNode, volume, tone = 0.5) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len) * tone;
-  const src = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-  src.buffer = buffer;
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime((900 + tone * 2200) * _wpnPitch, start);
-  filter.Q.value = 0.7;
-  src.connect(filter).connect(gain).connect(outNode);
-  gain.gain.setValueAtTime(Math.max(0.001, volume), start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  src.start(start);
-  src.stop(start + dur + 0.02);
-}
-// 🔊 Shared echo bus. A gunshot outdoors is the report plus the map answering
-// it back: a couple of hard slaps off nearby buildings, then a wash rolling
-// away. Every shot was bone dry, which is most of why they sounded like they
-// happened inside a cupboard rather than on a street.
-// Two of them, because they are not the same sound. Indoors the walls are
-// close: a dense cluster of early reflections, bright, and gone quickly. Out on
-// a street the nearest hard surface is tens of metres away, so you get silence,
-// then a few distinct slaps off buildings, then a long thin decay rolling across
-// open ground. One reverb cannot be both, and most of these maps are outdoors.
-const INDOOR_MAPS = new Set([
-  'warehouse', 'supermarket', 'space', 'orbital_station', 'sewer', 'gravity_lab',
-  'glassworks', 'airport', 'foundry', 'lockdown', 'studio', 'opera', 'labyrinth',
-  'temple', 'biosphere', 'lobby13', 'range',
-]);   // everything else -- urban, forest, trenches, desert, tundra, the rest -- is outside
-// 'train' moved out here — it's an open-air terminal yard now, not a row of
-// train-car interiors, so it gets the outdoor reverb bus.
-const _revBus = { indoor: null, outdoor: null };
-function getReverbBus(ctx, indoor) {
-  const key = indoor ? 'indoor' : 'outdoor';
-  if (_revBus[key]) return _revBus[key];
-  const input = ctx.createGain();
-  const secs = indoor ? 2.0 : 3.6;
-  const len = Math.floor(ctx.sampleRate * secs);
-  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = ir.getChannelData(ch);
-    for (let i = 0; i < len; i++) {
-      const t = i / len;
-      if (indoor) {
-        // Close walls: energy piles up in the first 80 ms, then a longer
-        // flatter decay -- was gone in about a second, now rings for ~2s.
-        const early = t < 0.07 ? (1 + Math.random() * 2.2) : 1;
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.7) * early * 0.55;
-      } else {
-        // Open ground: almost nothing early -- there is no wall to reflect off
-        // for the first 40 ms -- then a long, thin, sparse decay that now
-        // actually reaches out across the map instead of dying in ~2s.
-        const gap = t < 0.02 ? t / 0.02 : 1;
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.0) * gap * 0.22;
-      }
-    }
-  }
-  const conv = ctx.createConvolver();
-  conv.buffer = ir;
-  const wash = ctx.createGain(); wash.gain.value = indoor ? 0.9 : 0.62;
-  const washCut = ctx.createBiquadFilter();
-  washCut.type = 'lowpass';
-  // Distance eats the top, and outdoors there is much more distance.
-  washCut.frequency.value = indoor ? 2600 : 1250;
-  input.connect(conv).connect(washCut).connect(wash).connect(ctx.destination);
-  // The discrete slaps. Indoors they come back almost immediately off near
-  // walls; outdoors they are the crack returning off buildings across the map,
-  // later, darker and further apart. These are what actually place the shot.
-  const slaps = indoor
-    ? [[0.085, 0.34, 1700], [0.185, 0.17, 1100], [0.340, 0.09, 800]]
-    : [[0.165, 0.30, 1150], [0.315, 0.20, 820], [0.520, 0.13, 620], [0.820, 0.075, 480]];
-  slaps.forEach(([time, gain, cut]) => {
-    const dl = ctx.createDelay(1.0); dl.delayTime.value = time;
-    const g = ctx.createGain(); g.gain.value = gain;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = cut; f.Q.value = 0.6;
-    input.connect(dl).connect(f).connect(g).connect(ctx.destination);
-  });
-  _revBus[key] = input;
-  return input;
-}
-
-// Noise whose filter FALLS while it plays. A blast's spectrum collapses
-// downward as the gas expands, and every filter in here was static, which is
-// why the loud layers read as "a burst of noise" rather than as an explosion.
-function playSweptNoise(ctx, start, dur, outNode, volume, type, fromF, toF, q = 0.8, shape = 1.4) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, shape);
-  const src = ctx.createBufferSource(); src.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = type; filter.Q.value = q;
-  filter.frequency.setValueAtTime(fromF * _wpnPitch, start);
-  filter.frequency.exponentialRampToValueAtTime(Math.max(40, toF * _wpnPitch), start + dur);
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(Math.max(0.001, volume), start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  src.connect(filter).connect(gain).connect(outNode);
-  src.start(start); src.stop(start + dur + 0.02);
-}
-
-function playFilteredNoise(ctx, start, dur, outNode, volume, filterType, freq, q = 0.7, attack = 0.001, shape = 1.8) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) {
-    const t = i / len;
-    // shape 0 leaves the noise flat so the gain envelope alone shapes it --
-    // needed for a real transient, which must be at full amplitude instantly.
-    data[i] = (Math.random() * 2 - 1) * (shape ? Math.pow(1 - t, shape) : 1);
-  }
-  const src = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-  src.buffer = buffer;
-  filter.type = filterType;
-  filter.frequency.setValueAtTime(freq * _wpnPitch, start);
-  filter.Q.value = q;
-  src.connect(filter).connect(gain).connect(outNode);
-  gain.gain.setValueAtTime(0.001, start);
-  gain.gain.linearRampToValueAtTime(Math.max(0.001, volume), start + attack);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  src.start(start);
-  src.stop(start + dur + 0.02);
-}
-function playTone(ctx, start, dur, outNode, freqA, freqB, volume, type = 'square') {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freqA * _wpnPitch, start);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqB * _wpnPitch), start + dur);
-  osc.connect(gain).connect(outNode);
-  gain.gain.setValueAtTime(Math.max(0.001, volume), start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  osc.start(start);
-  osc.stop(start + dur + 0.02);
-}
-function playMuzzleBlast(ctx, start, outNode, kind, volume) {
-  // A gunshot is four things at once, and the old synthesis had one of them.
-  // Every layer was filtered under about 2 kHz -- lowpass 1200, bandpass 760,
-  // bandpass 1550 -- sitting on a 92 Hz sine, so every weapon in the game came
-  // out as low-mid thud with no top end at all. That is "toomh". A "BANG" needs:
-  //
-  //   crack   3-7 ms of wideband noise above 3 kHz, at full amplitude within a
-  //           fraction of a millisecond. This is the B, and it did not exist.
-  //   body    30-70 ms around 500-1100 Hz -- the A, the part with a pitch.
-  //   punch   a tone falling fast from ~190 Hz -- felt more than heard.
-  //   tail    250-500 ms of quiet low noise, the report rolling away across the
-  //           map. Nothing had one, which is why every shot stopped dead.
-  const FX = SHOOT_FX;
-  volume *= FX.vol;
-  // A little variation per shot, or a held trigger sounds like a photocopier.
-  const vary = 0.94 + Math.random() * 0.12;
-
-  const PFN = (s, dur, gain, type, freq, q, shape) =>
-    playFilteredNoise(ctx, s, dur * FX.dur, outNode, gain * FX.attack, type,
-                      freq * FX.pitch * vary, q, 0.001, shape);
-  const PT = (s, dur, freq1, freq2, gain, wave) =>
-    playTone(ctx, s, dur * FX.dur, outNode, freq1 * FX.pitch, freq2 * FX.pitch, gain * FX.body, wave);
-  // The transient. Flat buffer so it is at full amplitude within 0.2 ms.
-  // Bandpass rather than highpass: a highpass ran 26% of the shot's energy out
-  // above 16 kHz, which is inaudible on most speakers and reads as hiss on the
-  // ones where it isn't. Band-limited, that energy lands at 1-4 kHz instead --
-  // where a rifle's crack actually is, and where hearing is most sensitive.
-  const CRACK = (gain, freq, dur) =>
-    playFilteredNoise(ctx, start, (dur || 0.006) * FX.dur, outNode, gain * FX.attack,
-                      'bandpass', freq * FX.pitch * vary, 0.45, 0.0002, 0);
-  // The report rolling away. Quiet, long, and the reason it sounds like it
-  // happened somewhere rather than inside a box.
-  const TAIL = (gain, dur, freq) => _wpnDry ? undefined :
-    playFilteredNoise(ctx, start + 0.012, dur * FX.dur, outNode, gain * FX.attack,
-                      'lowpass', freq * FX.pitch, 0.5, 0.004, 1.1);
-
-  // BLAST: the swept layer that makes it an explosion rather than a noise
-  // burst. Starts wide open and collapses, the way expanding gas does.
-  const BLAST = (gain, fromF, toF, dur, q) =>
-    playSweptNoise(ctx, start, dur * FX.dur, outNode, gain * FX.attack,
-                   'lowpass', fromF * FX.pitch, toF * FX.pitch, q || 0.9, 1.3);
-
-  if (kind === 'boom') {                       // shotguns
-    CRACK(volume * 1.15, 2700, 0.008);
-    BLAST(volume * 1.25, 5192, 378, 0.110);
-    PFN(start, 0.055, volume * 0.88, 'bandpass', 700, 0.6);
-    PT(start, 0.082, 230, 67, volume * 0.72, 'triangle');
-    TAIL(volume * 0.32, 0.44, 620);
-  } else if (kind === 'crack') {               // rifles, snipers
-    CRACK(volume * 1.50, 3500, 0.005);
-    BLAST(volume * 1.05, 7080, 555, 0.062);
-    PT(start, 0.075, 150, 92, volume * 0.30, 'sine');  // chest thump: a felt low note, not sub-bass rumble
-    PFN(start, 0.038, volume * 0.78, 'bandpass', 1120, 0.7);
-    PT(start, 0.056, 276, 83, volume * 0.50, 'triangle');
-    TAIL(volume * 0.34, 0.52, 760);
-  } else if (kind === 'pistol') {
-    CRACK(volume * 1.28, 3200, 0.005);
-    BLAST(volume * 0.95, 6372, 637, 0.047);
-    PT(start, 0.075, 150, 92, volume * 0.20, 'sine');  // chest thump: a felt low note, not sub-bass rumble
-    PFN(start, 0.032, volume * 0.76, 'bandpass', 1300, 0.7);
-    PT(start, 0.044, 264, 85, volume * 0.44, 'triangle');
-    TAIL(volume * 0.26, 0.30, 880);
-  } else if (kind === 'auto_blast') {          // SMGs and autos
-    CRACK(volume * 1.32, 3100, 0.004);
-    BLAST(volume * 1.00, 6490, 590, 0.042);
-    PT(start, 0.075, 150, 92, volume * 0.27, 'sine');  // chest thump: a felt low note, not sub-bass rumble
-    PFN(start, 0.028, volume * 0.72, 'bandpass', 1220, 0.5);
-    PT(start, 0.040, 259, 80, volume * 0.40, 'triangle');
-    TAIL(volume * 0.21, 0.24, 800);
-  } else if (kind === 'auto_blast_heavy') {    // LMGs, miniguns
-    CRACK(volume * 1.28, 2750, 0.006);
-    BLAST(volume * 1.10, 5546, 448, 0.068);
-    PT(start, 0.075, 150, 92, volume * 0.34, 'sine');  // chest thump: a felt low note, not sub-bass rumble
-    PFN(start, 0.038, volume * 0.76, 'bandpass', 960, 0.55);
-    PT(start, 0.060, 239, 71, volume * 0.58, 'triangle');
-    TAIL(volume * 0.28, 0.36, 600);
-  } else if (kind === 'ak_metal') {            // AK-20: high and steel, not a plastic tap
-    // The generic auto_blast sat at a 1.2 kHz body with a 150 Hz sine under it —
-    // a hollow, toy-like "tok". This one moves everything up (crack 4.7k, body
-    // 1.9k, triangle 380 Hz), drops the sine to a hint, and adds two short
-    // high-Q partials where a steel receiver rings.
-    CRACK(volume * 1.45, 4700, 0.0045);
-    BLAST(volume * 0.95, 8600, 900, 0.040);
-    PT(start, 0.050, 120, 85, volume * 0.14, 'sine');
-    PFN(start, 0.026, volume * 0.70, 'bandpass', 1900, 0.6);
-    PT(start, 0.034, 380, 140, volume * 0.36, 'triangle');
-    PFN(start + 0.003, 0.030, volume * 0.30, 'bandpass', 2650, 7.0, 2.2);   // steel ring
-    PFN(start + 0.003, 0.022, volume * 0.20, 'bandpass', 4300, 9.0, 2.2);   // higher partial
-    TAIL(volume * 0.20, 0.20, 1100);
-  } else if (kind === 'smg_metal') {           // SMGs: tighter and brighter than the AK
-    // Same fix as ak_metal for the same complaint (hollow, plastic "tok" from the
-    // generic auto_blast + water_smg action), pitched higher and cut shorter
-    // because these fire two to five times as fast and a long tail turns to mush.
-    CRACK(volume * 1.40, 5200, 0.0035);
-    BLAST(volume * 0.80, 9200, 1100, 0.030);
-    PT(start, 0.040, 130, 95, volume * 0.10, 'sine');
-    PFN(start, 0.020, volume * 0.62, 'bandpass', 2100, 0.6);
-    PT(start, 0.026, 430, 170, volume * 0.30, 'triangle');
-    PFN(start + 0.002, 0.022, volume * 0.26, 'bandpass', 3000, 8.0, 2.2);   // steel ring
-    PFN(start + 0.002, 0.016, volume * 0.16, 'bandpass', 4800, 10.0, 2.2);
-    TAIL(volume * 0.15, 0.14, 1300);
-  } else if (kind === 'p90_metal') {           // P90: the highest and tightest of them
-    CRACK(volume * 1.35, 6200, 0.003);
-    BLAST(volume * 0.70, 9800, 1400, 0.024);
-    PT(start, 0.030, 140, 100, volume * 0.07, 'sine');
-    PFN(start, 0.016, volume * 0.58, 'bandpass', 2600, 0.6);
-    PT(start, 0.020, 520, 220, volume * 0.26, 'triangle');
-    PFN(start + 0.002, 0.018, volume * 0.24, 'bandpass', 3600, 9.0, 2.2);
-    PFN(start + 0.002, 0.012, volume * 0.14, 'bandpass', 5600, 11.0, 2.2);
-    TAIL(volume * 0.11, 0.11, 1500);
-  } else if (kind === 'tick' || kind === 'p90') {
-    CRACK(volume * 1.35, kind === 'p90' ? 4200 : 3700, 0.004);
-    BLAST(volume * 0.70, 8024, 1062, 0.026);
-    PFN(start, 0.022, volume * 0.60, 'bandpass', kind === 'p90' ? 2100 : 1700, 0.55);
-    TAIL(volume * 0.13, 0.16, 1100);
-  } else if (kind === 'heavy') {
-    CRACK(volume * 1.24, 2550, 0.007);
-    BLAST(volume * 1.15, 4956, 401, 0.078);
-    PFN(start, 0.046, volume * 0.80, 'bandpass', 880, 0.65);
-    PT(start, 0.070, 244, 71, volume * 0.62, 'triangle');
-    TAIL(volume * 0.32, 0.42, 580);
-  } else if (kind === 'thump') {
-    CRACK(volume * 0.70, 2300, 0.006);
-    BLAST(volume * 1.00, 4248, 354, 0.100);
-    PFN(start, 0.080, volume * 0.55, 'lowpass', 820, 0.7);
-    PT(start, 0.095, 207, 60, volume * 0.40, 'triangle');
-    TAIL(volume * 0.28, 0.45, 460);
-  } else {                                     // the default rifle
-    CRACK(volume * 1.40, 3400, 0.005);
-    BLAST(volume * 1.05, 6608, 519, 0.057);
-    PT(start, 0.075, 150, 92, volume * 0.28, 'sine');  // chest thump: a felt low note, not sub-bass rumble
-    PFN(start, 0.034, volume * 0.75, 'bandpass', 1180, 0.6);
-    PT(start, 0.052, 270, 80, volume * 0.48, 'triangle');
-    TAIL(volume * 0.32, 0.40, 780);
-  }
-}
-
-function playGunViolenceLayer(ctx, start, outNode, profile, mult, opts = {}) {
-  if (!ctx || !outNode || !profile) return;
-  const local = !opts.remote;
-  const violence = Math.max(0.75, Math.min(2.2, opts.violence || 1));
-  const vol = (profile.vol || 1) * mult * (local ? 1 : 0.55);
-  // A close gunshot needs a pressure snap before the musical/body layers.
-  // This is deliberately short so autos get bite without turning into mush.
-  playFilteredNoise(ctx, start - 0.001, 0.004, outNode, vol * 0.42 * violence,
-                    'bandpass', 4200, 0.38, 0.0001, 0);
-  playSweptNoise(ctx, start, 0.026, outNode, vol * 0.28 * violence,
-                 'lowpass', 7800, 420, 0.85, 1.05);
-  playTone(ctx, start + 0.001, 0.030, outNode, 92, 42, vol * 0.18 * violence, 'triangle');
-}
-// 🔧 The gun working. Every action in here was a couple of soft bandpassed
-// noise blips at a fifth of the shot's volume, which is not a mechanism -- it
-// is a tap. Steel moving under spring pressure rings, so these are built from
-// high-Q resonances: a dead impact plus two ringing partials, which is what
-// separates "metal" from "click".
-function metalClack(ctx, at, outNode, vol, freq, ringDur = 0.055) {
-  // This used to drip. The two ring layers were bandpasses at Q 11 and Q 14,
-  // and a high-Q bandpass excited by noise IS a damped sinusoid at one
-  // frequency — which is exactly the physics of a falling water droplet. It was
-  // not a bad metal sound, it was a good water sound.
-  //
-  // A chunk is broadband and it STOPS. Spelled out: "ch" is a wide noisy edge,
-  // "u" is the mass behind it, "nk" is a short mid body that cuts off rather
-  // than rings, and then the part seats a few milliseconds later, which is the
-  // second contact that makes it chunk-chunk instead of one clack.
-  playFilteredNoise(ctx, at, 0.006, outNode, vol * 0.85, 'bandpass', freq * 2.4, 0.8, 0.0002, 0);   // ch
-  playFilteredNoise(ctx, at, 0.030, outNode, vol * 1.00, 'lowpass',  freq * 0.72, 0.9, 0.0004, 1.9); // u
-  playFilteredNoise(ctx, at, ringDur * 0.40, outNode, vol * 0.55, 'bandpass', freq, 2.6, 0.0004, 2.4); // nk
-  playFilteredNoise(ctx, at + 0.012, 0.018, outNode, vol * 0.48, 'lowpass', freq * 0.58, 1.0, 0.0004, 2.2); // seats
-}
-// The case landing, well after everything else. Nobody notices it consciously;
-// its absence is part of why the old shots felt like they came from nothing.
-function brassDrop(ctx, at, outNode, vol) {
-  // This used to be a bandpass at Q 13 on noise, which is a damped sine at 3-5 kHz --
-  // the same physics as a falling water droplet (see metalClack), and it played after
-  // every shot, so every gun ended in a "plink". A casing on the floor is a wide, dry
-  // tick with a little thud behind it, and it bounces: three hits, each quieter and
-  // sooner than the last, none of them ringing.
-  let t = at + 0.30 + Math.random() * 0.2, gap = 0.07 + Math.random() * 0.03, v = 1;
-  const f = 2300 + Math.random() * 900;
-  for (let i = 0; i < 3; i++) {
-    playFilteredNoise(ctx, t, 0.006, outNode, vol * v * 0.9, 'highpass', 1800, 0.7, 0.0002, 0);                  // the edge
-    playFilteredNoise(ctx, t, 0.016, outNode, vol * v * 0.7, 'bandpass', f * (1 + i * 0.07), 2.0, 0.0003, 2.2); // short body, cut off
-    if (i === 0) playFilteredNoise(ctx, t, 0.022, outNode, vol * 0.5, 'lowpass', 800, 0.9, 0.0004, 2.0);         // brass on concrete
-    t += gap; gap *= 0.55; v *= 0.5;
-  }
-}
-// ⛓️ The feed. A chain gun is a mechanism you can HEAR working: a hard chunk as
-// the bolt slams, then a run of small metal links knocking together, each a touch
-// brighter and shorter than the one before. Three or four ticks inside the first
-// 50 ms, on top of the bang, is what turns a shot into a machine.
-function chainRattle(ctx, at, outNode, vol, links) {
-  playTone(ctx, at + 0.002, 0.055, outNode, 98, 50, vol * 0.60, 'sine');            // the chunk
-  for (let i = 0; i < links; i++) {
-    const t = at + 0.011 + i * 0.0105 + Math.random() * 0.0015;
-    const f = 2200 + i * 430 + Math.random() * 220;
-    playFilteredNoise(ctx, t, 0.0075, outNode, vol * (0.85 - i * 0.10), 'bandpass', f, 3.0, 0.0002, 0);
-    playFilteredNoise(ctx, t + 0.0008, 0.014, outNode, vol * 0.32, 'bandpass', f * 0.5, 2.0, 0.0003, 1.8);
-  }
-}
-function playGunAction(ctx, start, outNode, action, volume) {
-  if (!action) return;
-  const waterAction = action === 'water_smg' || action === 'water_rifle' || action === 'water_belt';
-  // Loud. The mechanism is half the character of a gun and it was mixed at a
-  // fifth of the shot's level. Measured by energy rather than by peak -- the
-  // thud under each clack spreads its energy instead of spiking it, so peak
-  // badly understates how much louder this is -- 2.9 comes out 3.3x the old
-  // level and peaks at 39% of the shot. 3.6 was tried and starts competing with
-  // the bang rather than sitting with it. Left at the old, quieter level for
-  // water_smg/water_rifle/water_belt on purpose -- this is XM7's default
-  // action, and it is the one everybody preferred; a metalClack-family rebuild
-  // of it read as more blast/thump and less "machine," so it stays as it was.
-  const V = volume * (waterAction ? 0.40 : 2.9);
-  // And it starts with the shot, not after it. These used to wait 28-115 ms,
-  // which reads as a separate event happening later; the steel actually begins
-  // moving while the muzzle is still flashing. Everything here is pulled to
-  // within a few milliseconds of the blast, with only the return stroke behind.
-  if (action === 'shotgun') {
-    metalClack(ctx, start + 0.006, outNode, V * 1.00, 520, 0.085);   // action unlocks
-    metalClack(ctx, start + 0.052, outNode, V * 0.52, 900, 0.045);   // shell out
-    metalClack(ctx, start + 0.100, outNode, V * 0.95, 420, 0.095);   // forward, locked
-    brassDrop(ctx, start + 0.10, outNode, V * 0.22);
-  } else if (action === 'bolt') {
-    metalClack(ctx, start + 0.008, outNode, V * 0.95, 760, 0.080);   // lift and pull
-    metalClack(ctx, start + 0.058, outNode, V * 0.48, 1200, 0.040);  // extract
-    metalClack(ctx, start + 0.118, outNode, V * 0.90, 560, 0.090);   // push and lock
-    brassDrop(ctx, start + 0.09, outNode, V * 0.24);
-  } else if (action === 'revolver') {
-    metalClack(ctx, start + 0.005, outNode, V * 0.85, 900, 0.050);   // cylinder indexes
-    metalClack(ctx, start + 0.030, outNode, V * 0.55, 640, 0.040);   // hand and bolt
-  } else if (action === 'belt') {
-    metalClack(ctx, start + 0.003, outNode, V * 0.95, 540, 0.055);   // bolt back
-    metalClack(ctx, start + 0.024, outNode, V * 0.65, 760, 0.040);   // feed pawl
-    chainRattle(ctx, start, outNode, V * 0.42, 5);                   // the belt running through
-    brassDrop(ctx, start + 0.03, outNode, V * 0.18);
-  } else if (waterAction) {
-    const delay = action === 'water_smg' ? 0.030 : action === 'water_belt' ? 0.040 : 0.052;
-    playTone(ctx, start + 0.006, 0.070, outNode, 155, 190, V * 0.75, 'triangle');
-    playFilteredNoise(ctx, start + delay, 0.026, outNode, V, 'bandpass', 980, 0.75);
-    playFilteredNoise(ctx, start + delay + 0.030, 0.018, outNode, V * 0.52, 'bandpass', 1450, 0.55);
-    // A hair more "machine," not more blast: one quiet, tight metal tick right
-    // on the shot, under everything above rather than added on top of it in
-    // volume. High-Q, gone in under 10ms -- a small steel part clicking, not a
-    // clack -- so it reads as an extra edge of mechanism, never as more bang.
-    playFilteredNoise(ctx, start + 0.004, 0.006, outNode, V * 0.30, 'bandpass', 3400, 4.0, 0.0002, 0.6);
-  } else if (action === 'ak_rifle') {                                 // AK-20: bright, fast steel
-    metalClack(ctx, start + 0.003, outNode, V * 0.62, 1250, 0.040);  // bolt back
-    metalClack(ctx, start + 0.024, outNode, V * 0.72, 880, 0.050);   // into battery
-    chainRattle(ctx, start, outNode, V * 0.24, 3);
-    brassDrop(ctx, start + 0.03, outNode, V * 0.20);
-  } else if (action === 'smg_metal') {                                // SMGs: light, bright steel
-    metalClack(ctx, start + 0.002, outNode, V * 0.50, 1350, 0.030);
-    metalClack(ctx, start + 0.016, outNode, V * 0.55, 980, 0.036);
-    chainRattle(ctx, start, outNode, V * 0.16, 2);
-    brassDrop(ctx, start + 0.03, outNode, V * 0.14);
-  } else if (action === 'p90_metal') {                                // P90: one tick, it fires ~50/s
-    metalClack(ctx, start + 0.002, outNode, V * 0.45, 1500, 0.028);
-    chainRattle(ctx, start, outNode, V * 0.14, 2);
-    brassDrop(ctx, start + 0.03, outNode, V * 0.12);
-  } else if (action === 'slide') {                                    // pistols
-    metalClack(ctx, start + 0.004, outNode, V * 0.90, 980, 0.048);   // slide to the rear
-    metalClack(ctx, start + 0.030, outNode, V * 1.05, 680, 0.062);   // slide slams shut
-    chainRattle(ctx, start + 0.004, outNode, V * 0.20, 2);
-    brassDrop(ctx, start + 0.04, outNode, V * 0.26);
-  } else {                                                            // rifle, smg
-    const fast = action === 'smg';
-    metalClack(ctx, start + 0.003, outNode, V * 0.85, 870, 0.044);   // bolt back
-    metalClack(ctx, start + (fast ? 0.022 : 0.030), outNode, V * 1.00, 600, 0.060); // into battery
-    chainRattle(ctx, start, outNode, V * 0.34, fast ? 3 : 4);        // links knocking down the feed
-    brassDrop(ctx, start + 0.03, outNode, V * 0.24);
-  }
-}
-// 🏔️ The long report. A rifle crack does not stop when the muzzle does — it
-// runs off across the map and comes back off whatever is out there, later and
-// darker each time. The shared reverb bus handles the room; this is the part
-// that travels, and it is what makes a sniper sound like a sniper rather than a
-// loud pistol. Returns are scheduled individually so they can get progressively
-// duller, which a single reverb tail cannot do.
-function longReport(ctx, start, outNode, volume, scale) {
-  if (!scale) return;
-  // Used to be gone by 1.7s and fading fast even by the second tap. Two more
-  // distant returns added, each tap runs longer, and the far ones don't drop
-  // off nearly as hard -- the report now audibly rolls on for 3+ seconds
-  // instead of reading as two claps and done.
-  //      delay      level   how dark it has gone by then
-  // Weak on purpose -- same timing as before, levels cut hard so this reads as
-  // a faint trailing detail, not another bang.
-  const R = [[0.30, 0.055, 1500],
-             [0.62, 0.037,  980],
-             [1.05, 0.026,  680],
-             [1.60, 0.018,  480],
-             [2.25, 0.012, 350],
-             [3.05, 0.008,  260]];
-  for (const [t, g, cut] of R) {
-    const at = start + t * (0.7 + scale * 0.5);
-    playFilteredNoise(ctx, at, 0.34 + t * 0.42, outNode, volume * g * scale,
-                      'lowpass', cut, 0.6, 0.02, 1.0);
-  }
-}
-
-// 🔊 The gun bus. Measured against a compilation of gunfire from major games (329
-// shots), a real shot peaks at about -5 dBFS with its loudest 20 ms at about -12 dB
-// and its first 300 ms averaging about -18 dB -- a compressed, mastered sound, only
-// ~7 dB between peak and level. This game's guns were peaking at -14 and averaging
-// -38: 17-20 dB quieter, and spiky. So every real gun goes through one shared bus
-// (shared across shots, so overlapping full-auto fire is limited as a whole, not per
-// shot): makeup gain up to that level, a glue compressor, then a soft clipper that
-// holds the ceiling at the reference peak. Whole-shot level only -- the sounds
-// themselves are unchanged. GUN_BUS_GAIN is the one number that sets the level.
-const GUN_BUS_KINDS = new Set(['rifle', 'auto_blast', 'auto_blast_heavy', 'pistol', 'crack', 'boom', 'ak_metal', 'smg_metal', 'p90_metal']);
-const GUN_BUS_GAIN = 25, GUN_BUS_CEIL = 0.36;   // was 0.56: with the volume high enough to hear a footstep, a shot hurt
-function gunBus(ctx, level = 1) {                                        // level < 1: somebody else's, further off (quieter after the mastering)
-  const buses = ctx._gunBuses || (ctx._gunBuses = {});
-  if (buses[level]) return buses[level];
-  const input = ctx.createGain(); input.gain.value = GUN_BUS_GAIN;
-  const glue = ctx.createDynamicsCompressor();
-  glue.threshold.value = -22; glue.knee.value = 8; glue.ratio.value = 6; glue.attack.value = 0.002; glue.release.value = 0.09;
-  const clip = ctx.createWaveShaper(), n = 2048, curve = new Float32Array(n), knee = 0.34;
-  for (let i = 0; i < n; i++) {
-    const x = i / (n - 1) * 2 - 1, ax = Math.abs(x);
-    const y = ax < knee ? ax : knee + (GUN_BUS_CEIL - knee) * Math.tanh((ax - knee) / (GUN_BUS_CEIL - knee));
-    curve[i] = x < 0 ? -y : y;
-  }
-  clip.curve = curve; clip.oversample = '2x';
-  const out = ctx.createGain(); out.gain.value = level;
-  input.connect(glue).connect(clip).connect(out).connect(ctx.destination);
-  return (buses[level] = input);
-}
-
-// 🎙️ A shot that is a recording. A weapon listed in WEAPON_SAMPLES plays a real sample instead of the made-up one: the file is fetched and decoded
-// once the audio is running, and until it is there (or if it never comes: the page opened from disk, a browser that cannot decode it) the made-up
-// sound plays exactly as it always did. Several weapons can share one file (it is decoded once). Per weapon: `from` and `len` cut the useful part out
-// of the file (these are 3-4 s clips and the end of every one is nearly silence; `from` also skips the quiet before the bang so the sound lands with
-// the muzzle flash), `fade` rounds the cut off, `rate` is a range of playback speeds (1 to 1 leaves the recording exactly as it is; a heavier gun
-// sharing a file with a lighter one plays it a little lower), `gain` is the level against the others (solved by rendering each through the game's own sound code and matching the loudness of the first 0.3 s to a target for that kind of gun: snipers loudest, then rockets and big pistols, then the launcher; the arc rifle fires too fast to be loud).
-// A name in an ability's own id (hand_cannon_ab, barrett_ab ...) is not listed on purpose: the big shots keep their own sound, so you can hear them coming.
-const SAMPLE_FILES = {
-  itemThrow: 'sounds/item-throw.mp3',            // "A single short, punchy..." #3 (ElevenLabs): anything you throw
-  elimination: 'sounds/elimination-first.mp3',
-  bodyshot:  'sounds/bodyshot-first.mp3',
-  headshot:  'sounds/headshot-ding.mp3',    // a short bright ding (ElevenLabs), played as it was recorded, as the headshot sound; the 2.6 s of silence after it is cut off
-  stealth: 'sounds/stealth-shot.mp3',
-  vector:    'sounds/vector-shot.mp3',      // a sharp crack, over in a third of a second
-  thump:     'sounds/thump-shot.mp3',       // a big dull thud, nearly all low end: a large-bore pistol
-  ring:      'sounds/ring-shot.mp3',        // a heavy mid-range shot that rings out for a second and a half: a rifle in open ground
-  cryo:      'sounds/cryo-shot.mp3',        // a short, bright futuristic shot ("A single futuristic ...", ElevenLabs): Cyroclasm, and the Freeze Ray lower
-  radPulse:  'sounds/rad-pulse.mp3',        // another take of the same prompt ("A single futuristic... #1"), half a second, loud from the first frame: the Rad Pulse
-  thornCast: 'sounds/thorncaster.mp3',      // two seconds of something organic firing ("A single fantasy bio... #1", ElevenLabs): the Thorncaster, which only plays the first third
-  gunslinger: 'sounds/gunslinger.mp3',     // "Exactly one stylized... #2" (ElevenLabs), three seconds with a long ring: the Gunslinger
-  twinBurst:  'sounds/twin-burst.mp3',     // "Exactly ONE futuristic..." (ElevenLabs), one shot: the Twin Burst plays it once for each of its two bullets
-  retroRail:      'sounds/retro-rail.mp3',      // three takes of "A single retro-futur..." (ElevenLabs): the Railgun,
-  retroEnergy:    'sounds/retro-energy.mp3',    // the Energy Rifle,
-  retroContinuum: 'sounds/retro-continuum.mp3', // and the Continuum
-  harpoon:    'sounds/harpoon-shot.wav',    // "Exactly one stylized... #2" (ElevenLabs, sent as a WAV: kept here as the first second, mono 32 kHz): the Harpoon Gun
-  mmg:        'sounds/mmg-shot.mp3',        // "Exactly ONE isolated... #1" (ElevenLabs), half a second: the MMG
-  cryoFreeze: 'sounds/cryo-freeze.mp3',     // a two-second freezing hiss ("A futuristic cryogen...", ElevenLabs): Cryo Dump
-  blast:     'sounds/rocket-blast.mp3',     // a roar that holds full level for the first second and dies away over four: something launched
-  lightning: 'sounds/lightning-bolt.mp3',   // a crackle that builds, a crack, then the thunder
-  isolated:  'sounds/isolated-shot.mp3',    // one thick low boom, loud for 0.4 s and then gone (a faint click at 1 s that is not played). Its file name is cut off ("A single, isolated s..."): judged from the sound to be a shotgun, so it is on the shotguns
-  heavy:     'sounds/heavy-shot.mp3',       // a thick mid-heavy bang with its echo behind it, then a hiss of room that is not played. File name "A single heavy shot...": judged to be a big rifle, so it is on the lever and the garand
-  rocket:    'sounds/rpg-rocket.mp3',       // a deep roar, 95% of it below 250 Hz, holding for four seconds: a rocket motor
-  // "A singular, ultra-short ..." (half a second, over almost at once): the rapid-fire guns
-  quick1:    'sounds/quick-shot-1.mp3',     // onset at once, 0.12 s to fall 20 dB: the SMGs
-  quick2:    'sounds/quick-shot-2.mp3',     // 90 ms of nothing, then a thud with a little more mid in it: the machine guns
-  // "An ultra-short, dry ..." (they are 3 s long, with a boomy tail: cut short)
-  dry1:      'sounds/dry-shot-1.mp3',
-  dry4:      'sounds/dry-shot-4.mp3',
-  // "A short, sharp single ..."
-  sharp1:    'sounds/sharp-shot-1.mp3',     // a thick thump that falls away quickly: the revolvers
-  sharp3:    'sounds/sharp-shot-3.mp3',     // the sharpest of them all (a very sudden start): the pistols
-  single:    'sounds/single-shot.mp3',      // "One single isolated ...": the most mid-range of the guns (a third of it is above 250 Hz): an assault rifle
-  heavy3:    'sounds/heavy-shot-3.mp3',     // "One singular heavy s...": a big low boom
-  isolatedB: 'sounds/isolated-shot-b.mp3',  // "A single, isolated s..." again, a tighter take than the first
-  // "A crisp, loud AK-47 ..." (3 s each; the shot starts 95 ms and 60 ms in, a lead-in that is not played: it would be a lag on every shot; each has a second, quieter bang near 0.45 s that is cut off too)
-  // "A single stylized vi..." (1 s each): three lasers (the Railgun and the laser skins) and one more of the same prompt that Andy wanted for an SMG
-  laser1:    'sounds/laser-shot-1.mp3',     // the brightest laser: half of its first 150 ms is above 250 Hz, a third of it from 250 Hz to 2 kHz: pistols
-  laser2:    'sounds/laser-shot-2.mp3',     // the low, slow one (94 % of its first 150 ms below 250 Hz, takes 0.42 s to fall 20 dB): the sniper and the shotgun skins
-  laser4:    'sounds/laser-shot-4.mp3',     // the short one (down 20 dB after 0.24 s): the rapid-fire skins
-  smgV3:     'sounds/smg-shot-v3.mp3',      // "A single stylized vi... #3": a low zap, nearly nothing above 250 Hz
-  // "A snappy single gun..." (2 s) and "A single stylized ac..." (3 s each): the SMGs. The ac ones have a long room tail: only the first 0.3 s is played
-  snappy2:   'sounds/smg-snappy-2.mp3',     // starts at once, most of it above 250 Hz after the first 100 ms: the machine pistol
-  smgA1:     'sounds/smg-shot-a1.mp3',      // starts at once, falls fastest of the three: the P90 (29 ms between shots)
-  smgA3:     'sounds/smg-shot-a3.mp3',      // the shot starts 70 ms in (a lead-in that is not played): the MP-40
-  smgA4:     'sounds/smg-shot-a4.mp3',      // the longest tail, 91 % below 250 Hz: the HK-MP7
-  ak1:       'sounds/ak-shot-1.mp3',        // the realistic skins' (AK-47, M4A1): starts at once (10 ms in), 88 % of its first 150 ms below 250 Hz; a slapback echo at 0.3 s that is cut off
-  ak2:       'sounds/ak-shot-2.mp3',        // the crack: nearly three quarters of its first 150 ms is between 250 Hz and 2 kHz: the twin-barrel rifle
-  ak4:       'sounds/ak-shot-4.mp3',        // the boom: almost all of its first 150 ms is below 250 Hz: the AK20
-  // "The exact moment of ..." (8 s each: they start at the bang, so there is no lead-in to skip)
-  boomRoll:  'sounds/boom-roll.mp3',        // holds full level for 3.4 s, a long rolling blast
-  boomTwin:  'sounds/boom-twin.mp3',        // a blast, a lull, and a second blast at 2.7 s (that one is not played)
-  boomCrack: 'sounds/boom-crack.mp3',       // a very sudden start with a real crack in it
-};
-// One recording, one gun, unless they are really alike. Two guns you can get may share a recording only if it is tweaked enough to sound like two sounds: the pitch (`rate`) at least 12 % apart, and
-// nowhere outside 0.8 to 1.25 (less than that sounds identical, more distorts: Andy). An admin gun can not be obtained, so it may play the very same sound as one gun you can get; two admin guns
-// follow the rule of two guns you can get. Where there is no recording a gun keeps its made-up sound. Who got which was decided from what the clips sound like, and Andy moves them in
-// dist/sound-organizer.html (tools/make-sound-organizer.js); `verify-boot --sample` fails if the rule is broken. The `lightning` clip is on nobody: it is the katana's (melee swings do not play recordings yet).
-// Where a clip has a lead-in the start (`from`) is moved a little too, the "delay": the ring, the heavy shot, the second quick shot.
-const WEAPON_SAMPLES = {
-  vector:           { file: 'vector',    gain: 0.20, from: 0.00, len: 1.2, fade: 0.4, rate: [1, 1] },   // (the clip as it was made: the same sound every shot, at its own pitch; only the last 1.8 s of silence is not played)
-  // snipers: the ring. The bigger the gun the lower it plays
-  srx:              { file: 'ring',      gain: 1.16, from: 0.10, len: 2.0, fade: 0.7, rate: [1, 1] },
-  amr:              { file: 'ring',      gain: 1.11, from: 0.12, len: 2.0, fade: 0.7, rate: [1, 1] },
-  barrett:          { file: 'ring',      gain: 1.18, from: 0.10, len: 2.0, fade: 0.7, rate: [0.85, 0.85] },
-  // big-bore pistols: the thud
-  hand_cannon:      { file: 'thump',     gain: 0.43, from: 0.02, len: 1.6, fade: 0.6, rate: [1, 1] },
-  desert_eagle:     { file: 'thump',     gain: 0.62, from: 0.02, len: 1.6, fade: 0.6, rate: [1.08, 1.08] },
-  // things that are launched: the blast (the Bazooka at its own pitch, the grenade launcher high), and the RPG-7's rocket (a recording of its own: "A heavy RPG rocket...")
-  rpg:              { file: 'rocket',    gain: 0.19, from: 0.00, len: 2.6, fade: 1.2, rate: [1, 1] },
-  bazooka:          { file: 'rocket',    gain: 0.243, from: 0.00, len: 2.6, fade: 1.2, rate: [0.88, 0.88] },       // (the RPG-7's rocket, lower: the launcher is the same kind of gun; the blast clip is Storm Bloom's alone, Andy)
-  grenade_launcher: { file: 'heavy3',    gain: 0.21, from: 0.00, len: 1.20, fade: 0.50, rate: [1.19, 1.19] },
-  // shotguns: the boom, cut before the faint click that follows it at 1 s (a bigger bore plays it lower, a smaller one higher)
-  sg8:              { file: 'isolated',  gain: 0.24, from: 0.00, len: 0.95, fade: 0.35, rate: [1, 1] },
-  sawed_off:        { file: 'isolated',  gain: 0.22, from: 0.00, len: 0.95, fade: 0.35, rate: [0.87, 0.87] },
-  shorty:           { file: 'isolated',  gain: 0.21, from: 0.00, len: 0.95, fade: 0.35, rate: [1.14, 1.14] },
-  // big rifles: the heavy shot, cut before the hiss of room that sits under it from 1.8 s (the chain gun plays a short piece of it)
-  lever:            { file: 'heavy',     gain: 0.31, from: 0.04, len: 1.7, fade: 0.7, rate: [0.95, 0.95] },
-  m1_garand:        { file: 'heavy',     gain: 0.31, from: 0.06, len: 1.7, fade: 0.7, rate: [1.12, 1.12] },
-  mk44:             { file: 'heavy',     gain: 0.31, from: 0.04, len: 0.50, fade: 0.25, rate: [0.9, 0.9] },
-  // the rapid-fire guns get the shortest clips, cut to half a second or less (the heavier the gun, the lower it plays): SMGs
-  machine_pistol:   { file: 'snappy2',   gain: 0.278, from: 0.00, len: 0.30, fade: 0.15, rate: [1.0, 1.0] },     // (Andy: the machine pistol first)
-  mp40:             { file: 'smgA3',     gain: 0.189, from: 0.06, len: 0.32, fade: 0.15, rate: [1.0, 1.0] },
-  p90:              { file: 'smgA1',     gain: 0.187, from: 0.00, len: 0.25, fade: 0.12, rate: [1.0, 1.0] },
-  hkmp7:            { file: 'smgA4',     gain: 0.194, from: 0.01, len: 0.30, fade: 0.14, rate: [1.0, 1.0] },
-  p90_spec:         { file: 'smgV3',     gain: 0.315, from: 0.00, len: 0.30, fade: 0.14, rate: [1.0, 1.0] },
-  // machine guns
-  rpd:              { file: 'quick2',    gain: 0.85, from: 0.08, len: 0.36, fade: 0.20, rate: [1.14, 1.14] },
-  mg42:             { file: 'quick2',    gain: 0.81, from: 0.09, len: 0.38, fade: 0.20, rate: [1.0, 1.0] },
-  minigun:          { file: 'quick2',    gain: 0.75, from: 0.10, len: 0.38, fade: 0.20, rate: [0.87, 0.87] },
-  m134:             { file: 'quick2',    gain: 0.68, from: 0.08, len: 0.38, fade: 0.20, rate: [0.85, 0.85] },
-  // assault rifles: a take each (the dry ones: the burst rifle and the XM7 share the first, the arena rifle and the full-auto pistol the second), the AK20's own
-  burst:            { file: 'dry1',      gain: 0.27, from: 0.01, len: 0.70, fade: 0.35, rate: [0.95, 0.95] },
-  xm7:              { file: 'dry1',      gain: 0.27, from: 0.01, len: 0.70, fade: 0.35, rate: [1.02, 1.02] },
-  m4a1_arena:       { file: 'dry4',      gain: 0.25, from: 0.02, len: 0.70, fade: 0.35, rate: [1.0, 1.0] },
-  glock18:          { file: 'dry4',      gain: 0.25, from: 0.02, len: 0.50, fade: 0.25, rate: [1.1, 1.1] },
-  ak20:             { file: 'ak4',       gain: 1.105, from: 0.05, len: 0.33, fade: 0.12, rate: [1.0, 1.0] },    // ("A crisp, loud AK-47 ... #4": cut before its second bang at 0.45 s)
-  twin_ar:          { file: 'ak2',       gain: 0.50, from: 0.085, len: 0.36, fade: 0.15, rate: [1.0, 1.0] },
-  swarm_rifle:      { file: 'single',    gain: 0.338, from: 0.00, len: 0.70, fade: 0.35, rate: [1.0, 1.0] },    // (the clip the AK20 had before the AK-47 ones)
-  // pistols, then revolvers (the clips start with the shot itself: nothing at the start can be moved without cutting into it, so these differ in pitch only)
-  pistol:           { file: 'sharp3',    gain: 0.86, from: 0.00, len: 0.80, fade: 0.40, rate: [1.0, 1.0] },
-  mauser:           { file: 'sharp3',    gain: 0.83, from: 0.00, len: 0.80, fade: 0.40, rate: [0.88, 0.88] },
-  akimbo:           { file: 'sharp3',    gain: 0.90, from: 0.00, len: 0.70, fade: 0.40, rate: [1.14, 1.14] },
-  m1911:            { file: 'sharp3',    gain: 0.92, from: 0.00, len: 0.70, fade: 0.40, rate: [1.06, 1.06] },
-  auto_revolver:    { file: 'sharp1',    gain: 0.35, from: 0.00, len: 0.60, fade: 0.45, rate: [0.82, 0.82] },
-  revolver:         { file: 'sharp1',    gain: 0.35, from: 0.00, len: 1.00, fade: 0.45, rate: [0.93, 0.93] },
-  duelist_pistol:   { file: 'sharp1',    gain: 0.38, from: 0.00, len: 1.00, fade: 0.45, rate: [1.05, 1.05] },
-  snub_revolver:    { file: 'sharp1',    gain: 0.36, from: 0.00, len: 0.90, fade: 0.45, rate: [1.19, 1.19] },
-  five_seven:       { file: 'sharp1',    gain: 0.34, from: 0.00, len: 0.70, fade: 0.45, rate: [1.1, 1.1] },
-  // the heavy launchers: a big low boom (the mounted MG plays a short piece of it)
-  mortar_rifle:     { file: 'heavy3',    gain: 0.17, from: 0.00, len: 1.80, fade: 0.70, rate: [0.9, 0.9] },
-  javelin_launcher: { file: 'heavy3',    gain: 0.18, from: 0.00, len: 1.60, fade: 0.70, rate: [1.05, 1.05] },
-  gau19:            { file: 'heavy3',    gain: 0.17, from: 0.00, len: 0.50, fade: 0.25, rate: [0.85, 0.85] },
-  // the Gunslinger: a recording of its own, played once a pull (every 700 ms), so the long ring is cut at 0.80 s. Gain 0.184 plays it
-  // as loud as the take it replaced (-28 dBFS over the cut).
-  gunslinger:       { file: 'gunslinger', gain: 0.184, from: 0.00, len: 0.80, fade: 0.35, rate: [1.0, 1.0] },
-  // the Twin Burst: one shot in the clip, so each bullet of the pair plays it (80 ms apart). Half as loud as usual (-29 dBFS)
-  // because the two copies stack.
-  twin_burst:       { file: 'twinBurst', gain: 0.178, from: 0.00, len: 0.55, fade: 0.25, rate: [1.0, 1.0] },
-  // the blast ("A single blast from ..." #4) is Storm Bloom's sound, and nobody's else but the hyper-elemental guns (Andy): the Storm Cannon, a slow lightning gun that is out of the shop, plays it lower. The fast elemental
-  // guns (Freeze Gun, Frost Blaster, Flamethrower, Hellfire) fire every 35-110 ms: a 2 s blast on each shot would pile up, so they keep their own sound until a short cut of it is wanted.
-  cyroclasm:        { file: 'cryo',      gain: 0.178, from: 0.00, len: 0.30, fade: 0.15, rate: [1.0, 1.0] },   // (a shot every 60 ms, so a short cut: as loud as the SMGs)
-  cyroclasm_laser:  { file: 'cryoFreeze', gain: 1.4, from: 0.02, len: 1.40, fade: 0.80, rate: [1.0, 1.0] },   // Cryo Dump, the freeze blast: Andy gave it a recording of its own
-  frost_blaster:    { file: 'cryo',      gain: 0.33, from: 0.00, len: 0.45, fade: 0.18, rate: [0.87, 0.87] },  // the Freeze Ray (it hits as 'frost_blaster'): the Cyroclasm's shot, lower
-  storm_bloom:      { file: 'blast',     gain: 0.221, from: 0.00, len: 1.80, fade: 0.80, rate: [1.0, 1.0] },
-  storm_cannon:     { file: 'blast',     gain: 0.192, from: 0.00, len: 2.00, fade: 0.90, rate: [0.88, 0.88] },
-  // the three retro-futuristic shots, one each (the laser skins have the three lasers, see SKIN_SAMPLES)
-  railgun:          { file: 'retroRail',      gain: 0.33,  from: 0.00, len: 1.20, fade: 0.60, rate: [1.0, 1.0] },
-  energy_rifle:     { file: 'retroEnergy',    gain: 0.22,  from: 0.00, len: 0.60, fade: 0.30, rate: [1.0, 1.0] },
-  continuum:        { file: 'retroContinuum', gain: 0.45,  from: 0.04, len: 0.45, fade: 0.22, rate: [1.0, 1.0] },
-  // the Rad Pulse. Its own take, so it plays at its own pitch. The clip is loud from the first frame (no lead-in to skip) and
-  // is down 20 dB by 0.32 s, so 0.40 s takes all of it. It fires six a second, faster than the three above, so the tails
-  // overlap: gain 0.26 puts its played level at -27 dBFS, the quiet end of the band the other energy guns sit in.
-  rad_pulse:        { file: 'radPulse',       gain: 0.26,  from: 0.00, len: 0.40, fade: 0.18, rate: [1.0, 1.0] },
-  // the Thorncaster. The clip runs two seconds but the gun fires nine a second, so only the launch is any use: the body is
-  // loud to 0.30 s and the rest would be eight copies of a tail piling up on each other. 0.38 s, faded over the last 0.18.
-  // It fires faster than the Rad Pulse, so it sits a shade under it at -27.3 dBFS.
-  thorncaster:      { file: 'thornCast',      gain: 0.24,  from: 0.00, len: 0.38, fade: 0.18, rate: [1.0, 1.0] },
-  harpoon_gun:      { file: 'harpoon',        gain: 0.41,  from: 0.00, len: 0.95, fade: 0.40, rate: [1.0, 1.0] },
-  mmg:              { file: 'mmg',            gain: 0.29,  from: 0.00, len: 0.30, fade: 0.14, rate: [1.0, 1.0] },   // (a rapid-fire gun: a short cut, as loud as the SMGs)
-};
-// The realistic skins (the military set, "AK-47 through M2 Flamethrower") play a recording of their own when YOU hold them, by skin id: the AK-47 and the M4A1 get the AK-47 one ("A crisp, loud AK-47 ... #1"),
-// the M4A1 pitched up. Someone else's shot has no skin (what they hold is not yours to know), so it is the gun's own recording. The other realistic skins (pistol, shotgun, revolver, MG...) are other
-// guns: they keep the gun's recording until there is one that fits them. Same rule as the guns for two on one clip: pitch 12 % apart.
-// The skins whose made-up sound was a laser (SKIN_FX kind 'laser': Neon Rift, the Blaster, the Ray Gun, the Neon P90) play the three laser recordings, four to a clip at most, every one 12 % or
-// more apart in pitch: the rapid-fire ones the short laser, the pistols the bright one, the sniper and the shotgun the low one (the Railgun itself plays that one at pitch 1). The Neon SMG is the skin of
-// a gun that is out of the shop: it keeps its made-up laser.
-const SKIN_SAMPLES = {
-  pistol_blaster:     { file: 'laser1', gain: 0.478, from: 0.00, len: 0.50, fade: 0.25, rate: [1.19, 1.19] },
-};
-const _sampleState = {};                                            // by file (so the Vector's is _sampleState.vector), not by weapon
-let _sampleVoices = 0, _voiceFullAt = 0;
-// The bytes of a recording. They ride inside sound-data.js (window.SOUND_DATA, written by tools/embed-sounds.js, loaded by index.html) because a page opened as
-// a file (double-clicking index.html) is not allowed to fetch() anything: there every load failed and the made-up shots played. A script loads from a file, a
-// server and itch alike. null if the data is not there (then the file is fetched, which works from any server).
-function embeddedSound(url) {
-  try {
-    const b64 = typeof window !== 'undefined' && window.SOUND_DATA && window.SOUND_DATA[url]; if (!b64) return null;
-    const bin = atob(b64), u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    return u8.buffer;
-  } catch (e) { return null; }
-}
-function sampleFor(ctx, def) {                                      // the decoded file behind a table entry (a weapon's, or one clip of an event's), or null while it is not there yet
-  const url = SAMPLE_FILES[def.file], st = _sampleState[def.file] || (_sampleState[def.file] = { buf: null, loading: false, failed: false });
-  if (st.buf) return { def, buf: st.buf };
-  if (!st.loading && !st.failed) {
-    const bytes = embeddedSound(url);
-    if (bytes || typeof fetch === 'function') {
-      st.loading = true;
-      (bytes ? Promise.resolve(bytes) : fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
-        .then(ab => new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }))
-        .then(b => { st.buf = b; st.loading = false; })
-        .catch((e) => { st.failed = true; st.loading = false; try { console.warn('[sample] ' + url + ' did not load, the made-up sound plays instead:', e && e.message); } catch (x) {} });
-    }
-  }
-  return null;
-}
-function weaponSampleFor(ctx, id) { const def = WEAPON_SAMPLES[id]; return def ? sampleFor(ctx, def) : null; }
-function skinSampleFor(ctx, id) {                                   // the recording of the realistic skin this gun wears, if it has one (null while it is still loading: the gun's own plays)
-  try { const sk = _activeModelSkin[id], def = sk && SKIN_SAMPLES[sk.id]; return def ? sampleFor(ctx, def) : null; }   // (_activeModelSkin is declared far below: a sound before the script has loaded must not throw)
-  catch (e) { return null; }
-}
-// 🎚️ Every gun skin sounds a little different from the gun under it, to its wearer: one pitch each, a few percent up or down, never so much that it distorts
-// (Andy: "modify every gun skin's shooting sound's frequency by a bit; the AUG, more low-pitched"). Bigger, heavier, longer-barrelled things sit lower and short,
-// light, silly ones higher; unnamed skins get a deterministic pitch 7% to 12% off, including future skins.
-// A skin with a recording of its own (SKIN_SAMPLES) already sounds like itself, with a pitch tuned in that table, so it is left alone. Only your own shots: see playWeaponSound.
-const SKIN_PITCH = {
-  m1_garand_paradox: 1,
-  
-  minigun_iron_tempest: 1, revolver_blackbox: 1, p90_zero_recoil: 1,
-  revolver_deadeye:1, 
-  
-  revolver_relic_six: 1,
-  
-  grenade_launcher_sandstorm:.92,
-  javelin_thunderbird:1.08,
-  sg8_iron_maiden:.90,
-  nail_gun_factory_override:.89, freeze_ray_absolute_zero:1.10,
-  combat_axe_guillotine:.88, 
-  revolver_sheriff: 1.12,
-  srx_light50: 0.85, 
-  burst_scar_h: 0.94, ak20_aug: 0.93, burst_g11: 1.20, 
-  
-};
-function _skinPitchHash(id) {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
-  h >>>= 0;
-  return Math.round((1 + ((h & 1) ? 1 : -1) * (0.07 + 0.05 * (((h >>> 1) % 1000) / 1000))) * 1000) / 1000;
-}
-function skinPitchOf(skinId) { return SKIN_PITCH[skinId] || _skinPitchHash(skinId); }
-function skinPitchFor(weaponId) {                                   // the pitch of the skin this gun wears (1 for the stock gun, or a skin that has its own recording)
-  try { const sk = _activeModelSkin[weaponId]; return !sk || SKIN_SAMPLES[sk.id] || SKIN_VOICE[sk.id] ? 1 : skinPitchOf(sk.id); }
-  catch (e) { return 1; }                                           // (_activeModelSkin is declared far below: a sound before the script has loaded must not throw)
-}
-function weaponSamplesPreload(ctx) {                                // (one fetch per file: the rest find it loading)
-  sampleFor(ctx, { file: 'stealth' });
-  for (const id of Object.keys(WEAPON_SAMPLES)) weaponSampleFor(ctx, id);
-  for (const d of Object.values(SKIN_SAMPLES)) sampleFor(ctx, d);
-  for (const E of Object.values(EVENT_SAMPLES)) for (const c of E.clips) sampleFor(ctx, c);
-}
-// 💥 Events that are recordings too: the big explosions (rockets, grenades, the heavy blasts of a map). `min` is the loudness a blast has to ask for to get a recording: the little
-// pops of a map gimmick (volume 0.4 to 0.8) keep the made-up boom, a 3 s roll under every one of them would be a lot. One of the clips, never the same one twice running.
-// `dedupe`: spawnExplosion and rocketExplode both announce the same rocket, one roar is enough.
-const EVENT_SAMPLES = {
-  // 🤾 Throwing something: grenades and utilities, thrown weapons, hurled axes and spears (Andy's recording)
-  grenade_throw: { min: 0, dedupe: 0, clips: [
-    { file: 'itemThrow', gain: 0.3, from: 0.04, len: 0.36, fade: 0.1, rate: [0.96, 1.04] },
-  ] },
-  hm_kill: { min: 0, dedupe: 0, clips: [
-    { file: 'elimination', gain: 2.4, from: 0, len: 1.05, fade: 0.15, rate: [1, 1] },
-  ] },
-  hm_body: { min: 0, dedupe: 0, clips: [
-    { file: 'bodyshot', gain: 0.8, from: 0, len: 0.21, fade: 0.04, rate: [1, 1] },
-  ] },
-  // 🎯 What a headshot HIT sounds like (the hitmarker's head click): the ding at its normal pitch. Same clip as the 'headshot' event below.
-  hm_head: { min: 0, dedupe: 0, clips: [
-    { file: 'headshot', gain: 0.6, from: 0.10, len: 0.35, fade: 0.12, rate: [1, 1] },
-  ] },
-  // 🎯 The headshot: the ding at its normal pitch. No tier changes it, the click that goes with every hit is the hitmarker's.
-  headshot: { min: 0, dedupe: 0, clips: [
-    { file: 'headshot', gain: 0.6, from: 0.10, len: 0.35, fade: 0.12, rate: [1, 1] },   // the ding as it was recorded: normal pitch, about the loudness of a gun shot (gain 0.6)
-  ] },
-  explosion: { min: 0.85, dedupe: 150, clips: [
-    { file: 'boomCrack', gain: 0.124, from: 0.03, len: 2.8, fade: 1.2, rate: [1, 1] },
-    { file: 'boomRoll',  gain: 0.129, from: 0.00, len: 2.6, fade: 1.2, rate: [1, 1] },
-    { file: 'boomTwin',  gain: 0.116, from: 0.00, len: 2.4, fade: 1.0, rate: [1, 1] },
-  ] },
-};
-const _eventSampleState = {};
-function eventSample(ctx, name, volume) {                           // a clip to play (decoded), null (the made-up sound), or false (this one is already covered)
-  const E = EVENT_SAMPLES[name]; if (!E || volume < E.min) return null;
-  const ready = E.clips.map(c => sampleFor(ctx, c)).filter(Boolean);   // (this is also what starts the loading)
-  if (!ready.length) return null;
-  const st = _eventSampleState[name] || (_eventSampleState[name] = { last: null, at: -1e9 }), now = performance.now();
-  if (now - st.at < E.dedupe) return false;
-  let k = Math.floor(Math.random() * ready.length);
-  if (ready.length > 1 && ready[k].def === st.last) k = (k + 1) % ready.length;
-  st.last = ready[k].def; st.at = now;
-  return ready[k];
-}
-function sampleBus(ctx, elimination = false) {
-  // Gunfire should not trigger gain reduction on the elimination cue.
-  const key = elimination === 'ding' ? '_dingBus' : elimination ? '_eliminationBus' : '_sampleBus';   // (the headshot ding has a bus of its own too: a burst of gunfire must not squash it)
-  if (ctx[key]) return ctx[key];
-  const input = ctx.createGain(), lim = ctx.createDynamicsCompressor();
-  lim.threshold.value = elimination === 'ding' ? -6 : elimination ? -8 : -12; lim.knee.value = 6; lim.ratio.value = 10; lim.attack.value = 0.002; lim.release.value = 0.08;
-  input.connect(lim).connect(ctx.destination);
-  return (ctx[key] = input);
-}
-// One shot at a time: these guns' recordings do not pile up. Each new shot cuts off the one before it (a few milliseconds of fade, so the cut does not click) and only the
-// last one of a burst rings out. Per shooter: someone else's MMG does not cut yours. No whisper of the room either: its tail would pile up just the same.
-const ONE_SHOT_AT_A_TIME = new Set(['mmg']);
-const SHOT_CUT_S = 0.008;
-const _lastShotVoice = {};
-function oneShotKey(id, opts) { return ONE_SHOT_AT_A_TIME.has(id) ? id + ':' + (opts.remote ? (opts.source || 'r') : 'me') : null; }
-function playWeaponSample(ctx, start, S, level, distGain, remote, pitch = 1, solo = null) {
-  const elimination = S.def.file === 'elimination', ding = S.def.file === 'headshot';
-  if (_sampleVoices > 48 && S.def.file !== 'bodyshot' && !elimination && !ding) {          // (the cues you are playing for are never dropped: a headshot ding is as important as a body click)
-    const t = performance.now();
-    if (!_voiceFullAt) _voiceFullAt = t; else if (t - _voiceFullAt > 4000) { _sampleVoices = 0; _voiceFullAt = 0; }     // a count stuck high (a voice whose end never came, e.g. while the tab slept) must not silence every gun for good
-    return;
-  }
-  if (_sampleVoices <= 48) _voiceFullAt = 0;
-  const d = S.def, src = ctx.createBufferSource(), g = ctx.createGain(), r = (d.rate[0] + Math.random() * (d.rate[1] - d.rate[0])) * (elimination || ding ? 1 : _wpnPitch), t1 = start + d.len / pitch;
-  src.buffer = S.buf; src.playbackRate.value = r * pitch;
-  g.gain.setValueAtTime(level * d.gain, start); g.gain.setValueAtTime(level * d.gain, Math.max(start, t1 - d.fade / pitch)); g.gain.linearRampToValueAtTime(0.0001, t1);
-  const cut = solo ? ctx.createGain() : null;                              // (a gain of its own for the cut, so it never fights the clip's own fade)
-  src.connect(g); if (cut) g.connect(cut); (cut || g).connect(sampleBus(ctx, elimination ? true : ding ? 'ding' : false));
-  if (!_wpnDry && !elimination && !solo) try {                               // and a whisper of the room, as the made-up shots get (someone else's, across the map, gets more of it)
-    const indoor = INDOOR_MAPS.has(typeof activeMapName !== 'undefined' ? activeMapName : ''), send = ctx.createGain();
-    send.gain.value = (remote ? 0.070 : 0.037) * distGain * (indoor ? 1 : 1.15); g.connect(send).connect(getReverbBus(ctx, indoor));
-  } catch (e) {}
-  _sampleVoices++; src.onended = () => { _sampleVoices = Math.max(0, _sampleVoices - 1); };
-  src.start(start, d.from, d.len * r + 0.02); src.stop(t1 + 0.03);
-  if (solo) {
-    const was = _lastShotVoice[solo];
-    if (was) try { was.cut.gain.setValueAtTime(1, start); was.cut.gain.linearRampToValueAtTime(0, start + SHOT_CUT_S); was.src.stop(start + SHOT_CUT_S); } catch (e) {}
-    _lastShotVoice[solo] = { src, cut };
-  }
-}
-
-// A recording that already IS a whole burst. The Burst Rifle's clip has its three shots in it, and the gun asks for a sound
-// once per bullet -- so a three-round burst played the three-shot clip three times: nine bangs for three bullets. Such a clip
-// plays once per burst instead: while it is still sounding (about this many seconds) the burst's other bullets stay quiet.
-// (Per shooter: someone else's burst does not swallow yours.)
-const BURST_CLIP_S = { burst: 0.6 };
-const _burstClipAt = {};
-function burstClipStillSounding(id, opts) {
-  const len = BURST_CLIP_S[id];
-  if (!len) return false;
-  const key = id + ':' + (opts.remote ? (opts.source || 'r') : 'me'), now = performance.now();
-  if (_burstClipAt[key] && now - _burstClipAt[key] < len * 1000) return true;
-  _burstClipAt[key] = now;
-  return false;
-}
-// The synthesised kinds that are a real gun's report (the realistic skins: AUG, M4A1, AKS-74U, M9, Python...). A skin voiced with one of these is only another
-// real gun and plays the recording; any other kind is the skin's own sound and plays instead of it.
-const REAL_GUN_VOICES = new Set(['auto_blast', 'auto_blast_heavy', 'rifle', 'crack', 'heavy', 'boom', 'thump', 'pistol']);
-// Weapons that are thrown rather than fired: their "shot" is the throw.
-const THROWN_SOUND_IDS = new Set(['throwing_knives', 'throwing_axes', 'boomerang', 'cream_pie']);
-function playWeaponSound(idOrWeapon, opts = {}) {
-  if(window.PVP_BATTLE_SIM?.lowEffects&&!window.PVP_BATTLE_SIM.allowSound())return;
-  const wid = typeof idOrWeapon === 'object' ? idOrWeapon && idOrWeapon.id : idOrWeapon;
-  if (THROWN_SOUND_IDS.has(wid)) return playSoundEvent('grenade_throw', { volume: opts.volume ?? 0.85, remote: opts.remote, position: opts.position, minGap: 40 });
-  _wpnPitch = opts.remote ? (opts.skinId ? skinPitchOf(opts.skinId) : 1) : (wid ? skinPitchFor(wid) : 1);
-  _wpnDry = DRY_WEAPONS.has(wid);                                         // (the gun, whatever it wears, and for everybody who hears it)
-  try {
-    const r = _playWeaponSound(idOrWeapon, opts);
-    if (!opts.remote && wid) { const chime = skinChimeFor(wid), ctx = chime && getAudioCtx(); if (ctx) chime(ctx, ctx.currentTime + 0.03, 1); }     // a skin that rings after its shot (the Midas Revolver)
-    return r;
-  } finally { _wpnPitch = 1; _wpnDry = false; }
-}
-// 🟩 A skin's own shot, made on the spot instead of the gun's recording (SKIN_VOICE: skin id -> a function of (ctx, start, level)). The Hacker Pistol is a laser blaster, not a pistol (Andy:
-// "it should sound more like a laser blaster, scrap the default shooting sound"): a click, a saw sweeping down through the whole range, a square one an octave under it for the digital edge,
-// a bright ping on top, and three little square pulses stuttering after it, as if the shot were glitching. Nothing in it is a gunshot: no blast, no casing, no echo. Your own shot only (like every
-// skin's sound); it is built from the same sound primitives as the rest, so a skin pitch, if one is ever given to it, applies.
-function playHackerBlaster(ctx, start, level, o = {}) {
-  // Its own gentle compressor straight to the output, not the gun bus: the gun bus levels everything to one gunfire loudness (a quarter of the level it was given or ten times that came out within half a dB), which made it 3 dB louder than the Laser Blaster skin's recording.
-  const out = ctx.createGain(), comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.knee.value = 8; out.connect(comp).connect(ctx.destination);
-  const v = (o.v || 0.9) * level, k = o.k || 1;                             // k < 1: a shorter zap (a rifle fires it ten times a second). Level-matched offline: its peak is -5.4 dB, the Laser Blaster skin's recording peaks at -6.6 (this one is short, so its 0.3 s RMS sits 2 dB under)
-  playFilteredNoise(ctx, start, 0.010, out, v * 0.9, 'highpass', 5200, 0.7, 0.0002, 0);                        // the click it starts with
-  playTone(ctx, start, 0.20 * k, out, 2800, 230, v, 'sawtooth');                                                   // the zap
-  playTone(ctx, start + 0.004, 0.17 * k, out, 1400, 115, v * 0.65, 'square');                                      // an octave under it, digital
-  playTone(ctx, start + 0.010, 0.11 * k, out, 5600, 880, v * 0.30, 'sine');                                        // a bright ping on top
-  if (!o.noStutter) [0.105, 0.145, 0.182].forEach((d, i) => playTone(ctx, start + d, 0.018, out, 980 - i * 230, 760 - i * 230, v * 0.38, 'square'));   // the glitch stutter
-}
-// ☠️ X!@&!@'s shot: a corrupted signal. A click, a seven-step modem scream (two tones swapping every 14 ms, falling), a saw dropping through the range, a square thud under it, and three buzzing
-// repeats, as if the shot were being read back wrong. Own compressor, like the hacker blaster, so it sits at the loudness of the other laser shots.
-function playErrorShot(ctx, start, level) {
-  const out = ctx.createGain(), comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.knee.value = 8; out.connect(comp).connect(ctx.destination);
-  const v = 0.85 * level;
-  playFilteredNoise(ctx, start, 0.012, out, v * 0.9, 'highpass', 3800, 0.7, 0.0002, 0);
-  for (let i = 0; i < 7; i++) { const f = i % 2 ? 2300 - i * 130 : 1150 - i * 40; playTone(ctx, start + i * 0.014, 0.016, out, f, f * 0.96, v * 0.42, 'square'); }
-  playTone(ctx, start, 0.22, out, 3200, 90, v * 0.8, 'sawtooth');
-  playTone(ctx, start + 0.01, 0.20, out, 170, 40, v * 0.9, 'square');
-  [0.12, 0.165, 0.21].forEach((d, i) => playTone(ctx, start + d, 0.03, out, 420 - i * 90, 150, v * 0.4, 'sawtooth'));
-}
-// 👑 The Midas Revolver keeps the revolver's own recording and adds the ring of a coin after it (SKIN_CHIME: skin id -> a function of (ctx, start, level)): your own shot only, like every skin's sound.
-function playMidasChime(ctx, start, level) {
-  const out = ctx.createGain(); out.connect(ctx.destination);
-  const v = 0.20 * level;
-  playTone(ctx, start, 0.60, out, 2400, 2390, v, 'sine');                                // the ring
-  playTone(ctx, start, 0.34, out, 2400 * 2.76, 2400 * 2.7, v * 0.28, 'sine');           // its inharmonic partial: a coin, not a bell
-  playTone(ctx, start + 0.06, 0.40, out, 3250, 3235, v * 0.4, 'sine');                  // a second coin, a beat after
-  playFilteredNoise(ctx, start, 0.006, out, v * 0.5, 'highpass', 6000, 0.6, 0.0002, 0);
-}
-// ❄️ The Frost Pistol keeps the pistol's recording and adds the ring of struck glass and a crackle of frost after it.
-function playFrostChime(ctx, start, level) {
-  const out = ctx.createGain(); out.connect(ctx.destination);
-  const v = 0.16 * level;
-  playTone(ctx, start, 0.42, out, 3700, 3680, v, 'sine');
-  playTone(ctx, start, 0.28, out, 5550, 5540, v * 0.45, 'sine');
-  playTone(ctx, start + 0.03, 0.30, out, 5400, 5380, v * 0.32, 'sine');
-  for (let i = 0; i < 4; i++) playFilteredNoise(ctx, start + 0.02 + i * 0.022, 0.012, out, v * 0.5, 'highpass', 7000 + Math.random() * 1500, 0.8, 0.0002, 0);
-}
-const SKIN_CHIME = { revolver_midas: playMidasChime, pistol_frost: playFrostChime };
-function skinChimeFor(id) { try { const sk = _activeModelSkin[id]; return sk ? SKIN_CHIME[sk.id] || null : null; } catch (e) { return null; } }
-const SKIN_VOICE = { pistol_hacker: playHackerBlaster, ak20_xerror: playErrorShot, ak20_hacker: (ctx, start, level) => playHackerBlaster(ctx, start, level, { v: 0.62, k: 0.5, noStutter: true }),
-  grenade_launcher_hacker: (ctx, start, level) => playHackerBlaster(ctx, start, level, { v: 0.85, k: 1.5 }) };   // the launcher's: the same zap, longer and fatter   // the AK's: the same zap, half as long, no stutter, under it
-function skinVoiceFor(id) { try { const sk = _activeModelSkin[id]; return sk ? SKIN_VOICE[sk.id] || null : null; } catch (e) { return null; } }
-function _playWeaponSound(idOrWeapon, opts = {}) {
-  const ctx = getAudioCtx();
-  if (!ctx) return;
-  const base = opts.baseWeapon || (typeof idOrWeapon === 'object' ? idOrWeapon : null);
-  const id = typeof idOrWeapon === 'object' ? idOrWeapon.id : idOrWeapon;
-  const key = `${id || base?.id || 'weapon'}_${opts.remote ? 'r' : 'l'}`;
-  // Other people's gunfire carries only so far: past GUNFIRE_EARSHOT it is not played at all (and does not count against the gap below, so it
-  // never swallows a near shot). Inside it, it fades in steps: the gun bus evens out whatever goes into it, so the fade is on the way out of it
-  const away = opts.remote && opts.position ? camera.position.distanceTo(opts.position) : 0;
-  if (away >= GUNFIRE_EARSHOT) return;
-  const band = away < 20 ? 1 : away < 35 ? .55 : away < 50 ? .3 : .15;
-  const nowMs = performance.now();
-  const minGap = opts.minGap ?? (opts.remote ? 55 : 18);
-  if (weaponSoundLastAt[key] && nowMs - weaponSoundLastAt[key] < minGap) return;
-  weaponSoundLastAt[key] = nowMs;
-  unlockAudio();
-
-  // Your own shots sound like whatever you are holding: a barcode scanner that
-  // goes BANG is only a gun in a costume. Other people's shots keep the gun's
-  // voice, because what they have equipped is not yours to know.
-  const fx = opts.remote ? null : _skinFxFor(id);
-  const p = (fx && fx.sound) || weaponAudioProfile(id, base);
-  const distGain = soundDistanceGain(opts.position, opts.remote);
-  const mult = (opts.volume ?? 1) * distGain * (opts.remote ? 0.75 : 1) * SOUND_MIX;
-  const start = ctx.currentTime + 0.002;
-  const voice = !opts.remote && id ? skinVoiceFor(id) : null;                     // a skin that makes its own shot (SKIN_VOICE): that, and nothing of the gun's
-  if (voice) { voice(ctx, start, mult); return; }
-  // A recorded shot (see WEAPON_SAMPLES): the gun is the gun whatever skin is on it, so a skin that is only another real gun plays the recording too.
-  // A skin with a voice of its own (a hair dryer, a laser, a cap gun, a donut...) keeps it: that voice is the whole point of the skin, and a recording
-  // laid over it made every costume sound like the gun underneath. Its own path, none of the made-up layers
-  if (id) {
-    const stealth = !opts.remote && _activeModelSkin[id]?.series === 'stealth';
-    const ownVoice = !!(fx && fx.sound && !REAL_GUN_VOICES.has(fx.sound.kind));
-    const smp = stealth ? sampleFor(ctx, { file: 'stealth', gain: .6, from: .085, len: 1.75, fade: .04, rate: [1, 1] }) : ((!opts.remote && skinSampleFor(ctx, id)) || (ownVoice ? null : weaponSampleFor(ctx, id)));
-    if (smp) { if (burstClipStillSounding(id, opts)) return; playWeaponSample(ctx, start, smp, mult, distGain, !!opts.remote, 1, oneShotKey(id, opts)); return; }
-  }
-  const mainGain = ctx.createGain();
-  // Real guns go through the shared gun bus (see gunBus): mastered to the level of
-  // real game gunfire. Everything else keeps its own compressor and level.
-  if (GUN_BUS_KINDS.has(p.kind)) mainGain.connect(gunBus(ctx, band));
-  else { const comp = ctx.createDynamicsCompressor(); mainGain.connect(comp).connect(ctx.destination); }
-  // Send to the shared echo bus. Someone else's shot across the map gets more
-  // of it than your own does, because that is what distance sounds like.
-  if (!_wpnDry) try {
-    const indoor = INDOOR_MAPS.has(typeof activeMapName !== 'undefined' ? activeMapName : '');
-    const send = ctx.createGain();
-    // A gun with a long report also puts far more into the room.
-    const tailBoost = 1 + (p.tail || 0) * 1.1;
-    // Weak on purpose -- a whisper of the room, not a second copy of the shot.
-    send.gain.value = (opts.remote ? 0.070 : 0.037) * distGain * (indoor ? 1 : 1.15) * tailBoost;
-    mainGain.connect(send).connect(getReverbBus(ctx, indoor));
-  } catch (e) {}
-  // Outdoors the crack keeps going. Indoors there is nowhere for it to go.
-  if (p.tail && !_wpnDry) {
-    const indoorNow = INDOOR_MAPS.has(typeof activeMapName !== 'undefined' ? activeMapName : '');
-    longReport(ctx, start, mainGain, p.vol * mult, p.tail * (indoorNow ? 0.35 : 1));
-  }
-  playGunViolenceLayer(ctx, start, mainGain, p, mult, {
-    remote: opts.remote,
-    violence: (opts.violence || (base ? weaponKickStrength(base, base.pellets || 1) : 1)) * hyperrealismFactor('audio')
-  });
-
-  if (playObjectShot(ctx, start, mainGain, p, mult)) {
-    // an object's own voice -- see playObjectShot
-  } else if (p.kind === 'auto_blast' || p.kind === 'auto_blast_heavy') {
-    playMuzzleBlast(ctx, start, mainGain, p.kind, p.vol * mult);
-    playGunAction(ctx, start, mainGain, p.action, p.vol * mult);
-  } else if (p.kind === 'firework') {
-    playTone(ctx, start, 0.10, mainGain, p.f1, p.f2, p.vol * mult, 'sine');
-    playTone(ctx, start + 0.055, 0.20, mainGain, 620, 1080, p.vol * 0.22 * mult, 'triangle');
-    playNoise(ctx, start + 0.09, 0.13, mainGain, p.vol * 0.42 * mult, 0.9);
-  } else if (p.kind === 'arc') {
-    // Sharp attack transient + sustained arc tone + crackling noise tail
-    playFilteredNoise(ctx, start, 0.022, mainGain, p.vol * 0.9 * mult, 'highpass', 2400, 0.4);
-    playTone(ctx, start, p.dur, mainGain, p.f1, p.f2, p.vol * mult, 'sawtooth');
-    playNoise(ctx, start, p.dur, mainGain, p.vol * 0.55 * mult, 1.0);
-  } else if (p.kind === 'freeze') {
-    playNoise(ctx, start, p.dur, mainGain, p.vol * mult, 0.52);
-    playTone(ctx, start + 0.035, 0.08, mainGain, p.f1, p.f2, p.vol * 0.36 * mult, 'triangle');
-  } else if (p.kind === 'flamethrower') {
-    playNoise(ctx, start, p.dur, mainGain, p.vol * mult, 0.22);
-    playTone(ctx, start, p.dur * 0.8, mainGain, p.f1, p.f2, p.vol * 0.20 * mult, 'sawtooth');
-  } else if (p.kind === 'rifle') {
-    playMuzzleBlast(ctx, start, mainGain, p.kind, p.vol * mult);
-    playGunAction(ctx, start, mainGain, p.action, p.vol * mult);
-  } else if (p.kind === 'energy') {
-    // Click-attack transient so it feels like the gun fired, then the energy tone
-    playFilteredNoise(ctx, start, 0.018, mainGain, p.vol * 0.7 * mult, 'highpass', 2800, 0.5);
-    playTone(ctx, start, p.dur, mainGain, p.f1, p.f2, p.vol * mult, 'sawtooth');
-    playTone(ctx, start + 0.01, p.dur * 0.65, mainGain, p.f1 * 1.7, p.f2 * 1.2, p.vol * 0.30 * mult, 'sine');
-  } else if (p.kind === 'twang') {
-    playTone(ctx, start, p.dur, mainGain, p.f1, p.f2, p.vol * mult, 'triangle');
-    playNoise(ctx, start + 0.015, 0.08, mainGain, p.vol * 0.25 * mult, 0.3);
-  } else if (p.kind === 'flame') {
-    playNoise(ctx, start, p.dur, mainGain, p.vol * mult, 0.25);
-    playTone(ctx, start, p.dur * 0.7, mainGain, p.f1, p.f2, p.vol * 0.25 * mult, 'sawtooth');
-  } else if (p.kind === 'pop' || p.kind === 'throw') {
-    playTone(ctx, start, p.dur, mainGain, p.f1, p.f2, p.vol * mult, 'triangle');
-    playNoise(ctx, start, p.dur * 0.55, mainGain, p.vol * 0.18 * mult, 0.35);
-  } else if (['boom', 'crack', 'tick', 'heavy', 'pistol', 'thump', 'ak_metal', 'smg_metal', 'p90_metal'].includes(p.kind)) {
-    playMuzzleBlast(ctx, start, mainGain, p.kind, p.vol * mult);
-    playGunAction(ctx, start, mainGain, p.action, p.vol * mult);
-  } else {
-    playMuzzleBlast(ctx, start, mainGain, 'rifle', p.vol * mult);
-    playGunAction(ctx, start, mainGain, p.action || 'rifle', p.vol * mult);
-  }
-  // Two barrels, two reports, a hair apart.
-  if (p.double) playMuzzleBlast(ctx, start + 0.028, mainGain,
-    p.kind === 'auto_blast' ? 'auto_blast' : 'rifle', p.vol * mult * 0.85);
-}
-// ── 🔔 What an object sounds like when it fires ─────────────────────────────
-// A model skin turns the gun into a barcode scanner, and a barcode scanner that
-// goes BANG is still a gun in a costume. These are the object's own voices. A
-// profile uses the same fields a gun's does (kind, vol, dur, f1, f2), so a skin
-// entry reads exactly like the weapon table's sound entries. Returns false for
-// a kind it does not know, and the gun synthesis below takes over.
-function playObjectShot(ctx, start, out, p, m) {
-  const v = p.vol * m, d = p.dur || 0.1, f1 = p.f1 || 800, f2 = p.f2 || f1;
-  switch (p.kind) {
-    case 'beep':     // a scanner, a detector
-      playTone(ctx, start, d, out, f1, f2, v, 'square');
-      playFilteredNoise(ctx, start, 0.005, out, v * 0.5, 'highpass', 4200, 0.5, 0.0002, 1.4); return true;
-    case 'squirt':   // water, soap, slush
-      playSweptNoise(ctx, start, d, out, v, 'bandpass', f1, f2, 1.6);
-      playTone(ctx, start, d * 0.6, out, f1 * 0.4, f2 * 0.3, v * 0.20, 'sine'); return true;
-    case 'boing':    // a spring
-      playTone(ctx, start, d * 0.35, out, f1, f2, v, 'triangle');
-      playTone(ctx, start + d * 0.35, d * 0.65, out, f2, (f1 + f2) / 2, v * 0.7, 'triangle'); return true;
-    case 'honk':
-      playTone(ctx, start, d, out, f1, f2, v, 'sawtooth');
-      playTone(ctx, start, d, out, f1 * 1.5, f2 * 1.5, v * 0.35, 'square'); return true;
-    case 'cork':     // the pop, then the fizz running on after it
-      playTone(ctx, start, 0.035, out, f1, f2, v, 'sine');
-      playFilteredNoise(ctx, start, 0.012, out, v * 0.8, 'highpass', 3000, 0.6, 0.0002, 1.4);
-      playFilteredNoise(ctx, start + 0.03, 0.5, out, v * 0.14, 'highpass', 5200, 0.5, 0.01, 1.0); return true;
-    case 'whirr':    // a motor
-      playTone(ctx, start, d, out, f1, f2, v, 'sawtooth');
-      playNoise(ctx, start, d, out, v * 0.35, 0.4); return true;
-    case 'flick':    // a bill snapped off a stack: a dry paper crack, a quick riffle of flutter, a swish of air. No tone in it at all.
-      playFilteredNoise(ctx, start, 0.010, out, v * 0.95, 'highpass', 3600, 0.6, 0.0002, 1.4);
-      for (let i = 0; i < 4; i++)
-        playFilteredNoise(ctx, start + 0.010 + i * 0.013, 0.016, out, v * (0.55 - i * 0.1), 'bandpass', f1 + Math.random() * f2, 1.8, 0.0003, 1.6);
-      playSweptNoise(ctx, start + 0.004, d * 0.8, out, v * 0.45, 'highpass', 2800, 6200, 0.8); return true;
-    case 'swish':    // air past something long
-      playSweptNoise(ctx, start, d, out, v, 'bandpass', f1, f2, 1.0); return true;
-    case 'ding':     // a bell: the fundamental and its inharmonic partial
-      playTone(ctx, start, d, out, f1, f1 * 0.995, v, 'sine');
-      playTone(ctx, start, d * 0.6, out, f1 * 2.76, f1 * 2.7, v * 0.25, 'sine');
-      playFilteredNoise(ctx, start, 0.004, out, v * 0.4, 'highpass', 4000, 0.6, 0.0002, 1.4); return true;
-    case 'reed':     // accordion: two reeds a hair apart, which is the wobble
-      playTone(ctx, start, d, out, f1, f1, v * 0.6, 'sawtooth');
-      playTone(ctx, start, d, out, f1 * 1.006, f1 * 1.006, v * 0.5, 'square');
-      playTone(ctx, start, d, out, f2, f2, v * 0.3, 'sawtooth'); return true;
-    case 'organ':    // a stopped pipe and its harmonics
-      [1, 2, 3, 4].forEach((h, i) => playTone(ctx, start, d, out, f1 * h, f1 * h, v / (i + 1.4), 'sine'));
-      playTone(ctx, start, d, out, f2, f2, v * 0.4, 'sine'); return true;
-    case 'synth':    // keytar lead: a blip down onto the note
-      playTone(ctx, start, d, out, f1 * 2, f1, v * 0.7, 'square');
-      playTone(ctx, start, d, out, f2, f2, v * 0.5, 'sawtooth'); return true;
-    case 'toot':     // brass: buzz of the lips, then the horn
-      playTone(ctx, start, d, out, f1, f2, v, 'sawtooth');
-      playTone(ctx, start, d, out, f1 * 2, f2 * 2, v * 0.35, 'square');
-      playFilteredNoise(ctx, start, 0.03, out, v * 0.3, 'lowpass', 400, 0.8, 0.002, 1.6); return true;
-    case 'pluck':    // a plucked string
-      playTone(ctx, start, d, out, f1, f1 * 0.998, v, 'triangle');
-      playTone(ctx, start, d * 0.5, out, f2, f2, v * 0.35, 'sine');
-      playFilteredNoise(ctx, start, 0.006, out, v * 0.3, 'highpass', 3200, 0.6, 0.0002, 1.4); return true;
-    case 'zip':
-    case 'rip':      // tape off a roll, a label out of a slot
-      playSweptNoise(ctx, start, d, out, v, 'highpass', f1, f2, 0.8); return true;
-    case 'hiss':     // pressure let go
-      playFilteredNoise(ctx, start, d, out, v, 'highpass', f1, 0.5, 0.003, 1.0);
-      playFilteredNoise(ctx, start, 0.01, out, v * 0.6, 'bandpass', f1 * 0.6, 1.0, 0.0003, 1.4); return true;
-    case 'crunch':
-      for (let i = 0; i < 5; i++)
-        playFilteredNoise(ctx, start + i * d / 5, d / 5, out, v * (1 - i * 0.12), 'bandpass', f1 + Math.random() * f2, 1.6, 0.0003, 1.6);
-      return true;
-    case 'grind':    // a pepper mill: teeth, fast
-      for (let i = 0; i < 7; i++)
-        playFilteredNoise(ctx, start + i * d / 7, d / 8, out, v * 0.8, 'bandpass', f1 + (i % 2) * f2 * 0.3, 2.0, 0.0003, 1.6);
-      return true;
-    case 'thwack':   // something flat hitting something hard
-      playTone(ctx, start, d, out, f1, f2, v, 'sine');
-      playFilteredNoise(ctx, start, 0.014, out, v * 0.9, 'highpass', 2600, 0.6, 0.0002, 1.4); return true;
-    case 'buzz':
-      playTone(ctx, start, d, out, f1, f2, v, 'square');
-      playTone(ctx, start, d, out, f1 * 1.5, f2 * 1.5, v * 0.3, 'square'); return true;
-    case 'type':     // a typewriter key; the sniper rings the carriage bell
-      metalClack(ctx, start, out, v, f1, 0.022);
-      playFilteredNoise(ctx, start, 0.005, out, v * 0.8, 'highpass', 4400, 0.6, 0.0002, 1.4);
-      if (p.n) for (let i = 1; i < p.n; i++) metalClack(ctx, start + i * 0.018, out, v * 0.7, f1 * (1 + i * 0.08), 0.018);
-      if (p.bell) playTone(ctx, start + 0.02, 0.6, out, 2400, 2390, v * 0.35, 'sine');
-      return true;
-    case 'ring':     // a telephone bell: the hammer between two gongs
-      for (let i = 0; i < 6; i++)
-        playTone(ctx, start + i * d / 6, d / 6, out, i % 2 ? f2 : f1, i % 2 ? f2 : f1, v, 'triangle');
-      return true;
-    case 'splat':
-      playFilteredNoise(ctx, start, d, out, v, 'lowpass', f1 * 3, 0.8, 0.001, 1.6);
-      playTone(ctx, start, d * 0.7, out, f1, f2, v * 0.6, 'sine'); return true;
-    case 'fart':
-      playFilteredNoise(ctx, start, d * 1.25, out, v * 0.78, 'lowpass', 260, 1.8, 0.010, 2.8);
-      playFilteredNoise(ctx, start + d * 0.12, d * 0.72, out, v * 0.42, 'bandpass', 92, 2.6, 0.006, 3.0);
-      for (let i = 0; i < 3; i++) {
-        const t = start + i * d * 0.22;
-        playTone(ctx, t, d * (0.34 - i * 0.045), out, f1 * (1 - i * 0.16), f2 * (1 + i * 0.10), v * (0.48 - i * 0.08), 'sawtooth');
-        playTone(ctx, t + 0.018, d * 0.18, out, f1 * 0.48, f2 * 0.42, v * 0.20, 'triangle');
-      }
-      return true;
-    case 'splash':
-      playFilteredNoise(ctx, start, d, out, v, 'bandpass', f1 * 3, 0.7, 0.002, 1.2);
-      playFilteredNoise(ctx, start + 0.02, d * 1.5, out, v * 0.4, 'highpass', 3000, 0.5, 0.01, 1.2); return true;
-    case 'snap':     // a cap going off, a clicky switch
-      playFilteredNoise(ctx, start, d, out, v, 'highpass', f1, 0.6, 0.0002, 1.5);
-      playTone(ctx, start, 0.02, out, f2, f2 * 0.6, v * 0.3, 'square'); return true;
-    case 'pfft':     // a suppressed pistol: the gas, then the slide
-      playFilteredNoise(ctx, start, d, out, v, 'lowpass', f1, 0.7, 0.0005, 1.6);
-      metalClack(ctx, start + 0.004, out, v * 0.8, 700, 0.030); return true;
-    case 'popper':   // the snap, then the paper coming down
-      playFilteredNoise(ctx, start, 0.012, out, v, 'highpass', f1 * 2.5, 0.6, 0.0002, 1.4);
-      playTone(ctx, start, 0.03, out, f1, f2, v * 0.5, 'sine');
-      for (let i = 0; i < 6; i++)
-        playFilteredNoise(ctx, start + 0.03 + i * 0.03, 0.03, out, v * 0.12, 'bandpass', 3000 + Math.random() * 2000, 2, 0.0003, 1.6);
-      return true;
-    case 'shutter':  // a camera: the blades open, then shut
-      playFilteredNoise(ctx, start, 0.010, out, v, 'highpass', f1, 0.6, 0.0002, 1.5);
-      playFilteredNoise(ctx, start + 0.06, 0.012, out, v * 0.8, 'highpass', f2, 0.6, 0.0002, 1.5); return true;
-    case 'siren':
-      playTone(ctx, start, d * 0.5, out, f1, f2, v, 'sawtooth');
-      playTone(ctx, start + d * 0.5, d * 0.5, out, f2, f1, v, 'sawtooth'); return true;
-    case 'pthew':    // a spitball down a straw
-      playSweptNoise(ctx, start, d, out, v, 'bandpass', f1, f2, 2.0);
-      playTone(ctx, start, d * 0.4, out, 700, 300, v * 0.3, 'sine'); return true;
-    case 'whistle':  // two sines a hair apart: the pea rattling in the chamber
-      playTone(ctx, start, d, out, f1, f2, v, 'sine');
-      playTone(ctx, start, d, out, f1 * 1.03, f2 * 1.03, v * 0.5, 'sine'); return true;
-    case 'squeak':   // rubber on glass
-      playTone(ctx, start, d, out, f1, f2, v, 'triangle');
-      playTone(ctx, start, d, out, f1 * 2.01, f2 * 2.01, v * 0.3, 'sine'); return true;
-    case 'shing':    // a blade out of its handle
-      playFilteredNoise(ctx, start, d, out, v, 'highpass', f1, 1.0, 0.001, 1.4);
-      playTone(ctx, start, d, out, f2, f2 * 1.02, v * 0.25, 'sine'); return true;
-    case 'sparkle':  // a rising arpeggio: a shooting star, for a telescope
-      [1, 1.26, 1.5, 2].forEach((r, i) => playTone(ctx, start + i * 0.04, d, out, f1 * r, f1 * r, v * (1 - i * 0.2), 'sine'));
-      return true;
-    case 'sprinkle': // an impact sprinkler: its arm ticking round, and the spray
-      for (let i = 0; i < 3; i++)
-        playFilteredNoise(ctx, start + i * 0.02, 0.006, out, v, 'highpass', f1, 0.6, 0.0002, 1.4);
-      playFilteredNoise(ctx, start, d, out, v * 0.4, 'highpass', f2, 0.5, 0.005, 1.2); return true;
-    case 'clatter':  // a mechanism, several parts at once
-      for (let i = 0; i < 3; i++) metalClack(ctx, start + i * 0.02, out, v * (1 - i * 0.25), f1 + i * f2 * 0.2, 0.02);
-      return true;
-    case 'rattle':   // gumballs down a chute
-      for (let i = 0; i < 4; i++)
-        playFilteredNoise(ctx, start + i * 0.025, 0.02, out, v * (1 - i * 0.15), 'bandpass', f1 + Math.random() * f2, 2.4, 0.0003, 1.6);
-      playTone(ctx, start, 0.05, out, 300, 180, v * 0.4, 'sine'); return true;
-    case 'crystal':  // a rifle made of glass: the report, and the whole gun ringing
-      playMuzzleBlast(ctx, start, out, 'auto_blast', v * 0.85);
-      playTone(ctx, start, d, out, f1, f1 * 0.99, v * 0.30, 'sine');
-      playTone(ctx, start, d * 0.7, out, f1 * 1.5, f1 * 1.49, v * 0.16, 'sine'); return true;
-    case 'paper':    // a flick of folded paper
-      playFilteredNoise(ctx, start, d, out, v, 'bandpass', f1, 1.2, 0.0005, 1.4);
-      playFilteredNoise(ctx, start + 0.01, d * 0.8, out, v * 0.5, 'highpass', f2, 0.7, 0.0005, 1.6); return true;
-    case 'chip':     // 8-bit: a square wave falling off a cliff, and a burst of noise
-      playTone(ctx, start, d, out, f1, f2, v, 'square');
-      playNoise(ctx, start, d * 0.4, out, v * 0.3, 0.9); return true;
-    case 'warp':     // through a portal: rising, and the air rushing the other way
-      playTone(ctx, start, d, out, f1, f2, v, 'sine');
-      playSweptNoise(ctx, start, d, out, v * 0.4, 'bandpass', f2, f1, 1.2); return true;
-    case 'hellfire': // an FFA Legend: the gun's own report, and fire roaring out behind it
-      playMuzzleBlast(ctx, start, out, p.base || 'rifle', v);
-      if (p.action) playGunAction(ctx, start, out, p.action, v);
-      playFilteredNoise(ctx, start, d * 2.2, out, v * 0.40, 'lowpass', 520, 0.8, 0.004, 1.1);
-      for (let i = 0; i < 4; i++)
-        playFilteredNoise(ctx, start + 0.02 + i * 0.03 + Math.random() * 0.02, 0.012, out, v * 0.25,
-                          'highpass', 2600 + Math.random() * 2000, 0.8, 0.0003, 1.5);
-      return true;
-    case 'holo':     // a hologram firing: the report, thinned, and a digital chirp
-      playMuzzleBlast(ctx, start, out, 'auto_blast', v * 0.7);
-      playTone(ctx, start, d, out, f1, f2, v * 0.35, 'square'); return true;
-    case 'glitch':   // one shot, stuttered three times, and a burst of digital noise
-      for (let i = 0; i < 3; i++) playMuzzleBlast(ctx, start + i * 0.018, out, 'pistol', v * (1 - i * 0.3));
-      playFilteredNoise(ctx, start + 0.01, 0.05, out, v * 0.3, 'highpass', 5000, 0.5, 0.0003, 1.4);
-      playTone(ctx, start, 0.04, out, 1200, 3200, v * 0.2, 'square'); return true;
-    case 'bubblegun':// a fishbowl firing: a bloop and a splash
-      playTone(ctx, start, d, out, f1, f2, v, 'sine');
-      playFilteredNoise(ctx, start + 0.02, d, out, v * 0.4, 'bandpass', 1400, 0.8, 0.002, 1.3); return true;
-    case 'clockwork':// steam through brass: a clack and a hiss
-      metalClack(ctx, start, out, v, f1, 0.05);
-      playFilteredNoise(ctx, start + 0.01, d, out, v * 0.5, 'highpass', f2, 0.5, 0.003, 1.1); return true;
-    case 'laser':    // neon: a falling zap and a bright blip
-      playTone(ctx, start, d, out, f1, f2, v, 'sawtooth');
-      playTone(ctx, start, 0.03, out, f1 * 2, f1 * 2, v * 0.3, 'square'); return true;
-    case 'cosmic':   // stars: a falling arpeggio over a low swell
-      [1, 0.8, 0.66, 0.5].forEach((r, i) => playTone(ctx, start + i * 0.035, d, out, f1 * r, f1 * r, v * (1 - i * 0.18), 'sine'));
-      playTone(ctx, start, d * 1.5, out, f2, f2 * 0.7, v * 0.4, 'sine'); return true;
-    case 'phantom':  // a ghost's shot: a wavering wail over a muffled report
-      playMuzzleBlast(ctx, start, out, 'heavy', v * 0.5);
-      for (let i = 0; i < 4; i++) playTone(ctx, start + i * d / 4, d / 4, out, f1 * (1 + (i % 2) * 0.06), f2, v * 0.3, 'sine');
-      return true;
-    case 'rainbow':  // the AK's report, and a bright major chord ringing off it
-      playMuzzleBlast(ctx, start, out, 'auto_blast', v);
-      [1, 1.26, 1.5].forEach((r, i) => playTone(ctx, start + i * 0.012, d, out, f1 * r, f1 * r, v * 0.16, 'sine'));
-      return true;
-    case 'glazeshot':// a donut gun: the real gun's report, then the steel ringing on after it
-      playMuzzleBlast(ctx, start, out, p.base || 'rifle', v);
-      if (p.action) playGunAction(ctx, start, out, p.action, v);
-      metalClack(ctx, start + 0.003, out, v * 0.6, f1, 0.06);
-      playTone(ctx, start + 0.004, d * 1.8, out, f2, f2 * 0.996, v * 0.16, 'sine');            // the ring
-      playTone(ctx, start + 0.004, d * 1.1, out, f2 * 2.76, f2 * 2.72, v * 0.07, 'sine');      // its inharmonic partial: a bell, not a whistle
-      return true;
-    case 'aircon':   // air, and the compressor humming under it
-      playFilteredNoise(ctx, start, d, out, v, 'highpass', f1, 0.5, 0.01, 1.0);
-      playTone(ctx, start, d, out, 60, 60, v * 0.6, 'sine');
-      playTone(ctx, start, d, out, f2, f2, v * 0.2, 'sawtooth'); return true;
-  }
-  return false;
-}
-
-// ── 🔧 What an object sounds like while it is being reloaded ────────────────
-// Used three ways: by each reload part as it comes off or goes on, by the
-// sound-only beats a skin's reload lists, and by the one it finishes on.
-function playObjectSfx(ctx, out, name, t, v) {
-  switch (name) {
-    case 'click':
-      playFilteredNoise(ctx, t, 0.010, out, v * 0.55, 'highpass', 2600, 0.6, 0.0002, 1.6);
-      playFilteredNoise(ctx, t + 0.004, 0.018, out, v * 0.30, 'bandpass', 1400, 1.2, 0.0003, 2.0); break;
-    case 'snapin':   metalClack(ctx, t, out, v * 0.55, 900, 0.030);
-      playFilteredNoise(ctx, t, 0.012, out, v * 0.5, 'highpass', 3000, 0.6, 0.0002, 1.6); break;
-    case 'slideout': playSweptNoise(ctx, t, 0.10, out, v * 0.30, 'bandpass', 900, 1600, 1.0); break;
-    case 'rattle':
-      for (let i = 0; i < 4; i++)
-        playFilteredNoise(ctx, t + i * 0.03 + Math.random() * 0.02, 0.020, out, v * 0.22, 'bandpass', 2000 + Math.random() * 1500, 2.5, 0.0003, 1.8);
-      break;
-    case 'rustle':
-      for (let i = 0; i < 3; i++)
-        playFilteredNoise(ctx, t + i * 0.04, 0.05, out, v * 0.14, 'bandpass', 3200 + Math.random() * 1400, 1.2, 0.002, 1.3);
-      break;
-    case 'brush':    playSweptNoise(ctx, t, 0.16, out, v * 0.22, 'bandpass', 3800, 1600, 1.4); break;
-    case 'clink':    playTone(ctx, t, 0.16, out, 2600, 2590, v * 0.20, 'sine');
-      playTone(ctx, t, 0.10, out, 2600 * 2.7, 2600 * 2.7, v * 0.06, 'sine'); break;
-    case 'cling': {  // a hard metal-on-metal strike that rings: a piece slamming into the core
-      const f = 1500 + Math.random() * 1500;      // a different pitch every hit, so a cascade sounds like real metal
-      playFilteredNoise(ctx, t, 0.012, out, v * 0.55, 'highpass', 3200, 0.6, 0.0002, 1.6);   // the strike
-      metalClack(ctx, t, out, v * 0.45, f * 0.6, 0.030);                                     // the body knock
-      // inharmonic partials: it rings like struck metal rather than a sine ping
-      [1, 2.76, 5.4, 8.93].forEach((m, i) => playTone(ctx, t, 0.30 - i * 0.05, out, f * m, f * m * 0.998, v * (0.20 / (1 + i * 0.9)), 'sine'));
-      break; }
-    case 'plop':     playTone(ctx, t, 0.07, out, 520, 180, v * 0.40, 'sine'); break;
-    case 'bloop':    playTone(ctx, t, 0.08, out, 300, 900, v * 0.35, 'sine'); break;
-    case 'glug':
-      for (let i = 0; i < 3; i++) playTone(ctx, t + i * 0.09, 0.06, out, 360 - i * 50, 220 - i * 30, v * 0.30, 'sine');
-      break;
-    case 'fizz':     playFilteredNoise(ctx, t, 0.45, out, v * 0.18, 'highpass', 5200, 0.5, 0.01, 1.0); break;
-    case 'hiss':     playFilteredNoise(ctx, t, 0.30, out, v * 0.26, 'highpass', 3400, 0.5, 0.01, 1.2); break;
-    case 'squeak':   playTone(ctx, t, 0.07, out, 1400, 1900, v * 0.18, 'triangle'); break;
-    case 'pump':
-      playSweptNoise(ctx, t, 0.16, out, v * 0.30, 'bandpass', 700, 1800, 1.2);
-      playFilteredNoise(ctx, t + 0.15, 0.02, out, v * 0.3, 'highpass', 2400, 0.6, 0.0002, 1.6); break;
-    case 'wheeze':
-      playSweptNoise(ctx, t, 0.22, out, v * 0.22, 'bandpass', 500, 900, 2.0);
-      playTone(ctx, t, 0.22, out, 196, 196, v * 0.10, 'sawtooth'); break;
-    case 'tick':     playFilteredNoise(ctx, t, 0.006, out, v * 0.45, 'highpass', 4200, 0.6, 0.0002, 1.4); break;
-    case 'ticking':  for (let i = 0; i < 6; i++) playObjectSfx(ctx, out, 'tick', t + i * 0.11, v * (i % 2 ? 0.7 : 1)); break;
-    case 'dial':     for (let i = 0; i < 7; i++) playObjectSfx(ctx, out, 'tick', t + i * 0.055, v * 0.8); break;
-    case 'ding':
-      playTone(ctx, t, 0.9, out, 2100, 2080, v * 0.30, 'sine');
-      playTone(ctx, t, 0.5, out, 2100 * 2.76, 2100 * 2.7, v * 0.08, 'sine'); break;
-    case 'beep':
-      playTone(ctx, t, 0.07, out, 1760, 1760, v * 0.22, 'square');
-      playTone(ctx, t + 0.10, 0.09, out, 2349, 2349, v * 0.22, 'square'); break;
-    case 'chord':    [262, 330, 392].forEach((f, i) => playTone(ctx, t + i * 0.02, 0.5, out, f, f, v * 0.14, 'triangle')); break;
-    case 'lowchord': [87, 110, 131].forEach((f, i) => playTone(ctx, t + i * 0.02, 0.6, out, f, f, v * 0.20, 'sawtooth')); break;
-    case 'pluck':    playTone(ctx, t, 0.35, out, 440, 438, v * 0.26, 'triangle'); break;
-    case 'gliss':
-      [392, 440, 494, 523, 587, 659, 698, 784].forEach((f, i) => playTone(ctx, t + i * 0.05, 0.30, out, f, f, v * 0.16, 'triangle'));
-      break;
-    case 'boing':
-      playTone(ctx, t, 0.10, out, 180, 420, v * 0.30, 'triangle');
-      playTone(ctx, t + 0.10, 0.14, out, 420, 260, v * 0.22, 'triangle'); break;
-    case 'honk':
-      playTone(ctx, t, 0.14, out, 370, 360, v * 0.26, 'sawtooth');
-      playTone(ctx, t, 0.14, out, 555, 540, v * 0.10, 'square'); break;
-    case 'whistle':  playTone(ctx, t, 0.18, out, 2800, 2700, v * 0.20, 'sine'); break;
-    case 'whirr':
-      playTone(ctx, t, 0.35, out, 140, 520, v * 0.18, 'sawtooth');
-      playNoise(ctx, t, 0.35, out, v * 0.10, 0.4); break;
-    case 'buzz':     playTone(ctx, t, 0.30, out, 120, 120, v * 0.16, 'square'); break;
-    case 'hum':
-      playTone(ctx, t, 0.40, out, 60, 60, v * 0.22, 'sine');
-      playTone(ctx, t, 0.40, out, 120, 120, v * 0.10, 'sine'); break;
-    case 'rip':      playSweptNoise(ctx, t, 0.14, out, v * 0.32, 'highpass', 1800, 5200, 0.7); break;
-    case 'splat':
-      playFilteredNoise(ctx, t, 0.08, out, v * 0.40, 'lowpass', 700, 0.8, 0.001, 1.6);
-      playTone(ctx, t, 0.06, out, 160, 70, v * 0.3, 'sine'); break;
-    case 'crunch':
-      for (let i = 0; i < 4; i++)
-        playFilteredNoise(ctx, t + i * 0.025, 0.02, out, v * 0.30, 'bandpass', 2400 + Math.random() * 1800, 1.8, 0.0003, 1.6);
-      break;
-    case 'slurp':    playSweptNoise(ctx, t, 0.22, out, v * 0.22, 'bandpass', 600, 1400, 3.0); break;
-    case 'shutter':  playObjectSfx(ctx, out, 'click', t, v); playObjectSfx(ctx, out, 'click', t + 0.07, v * 0.8); break;
-    case 'strike':   // a match
-      playSweptNoise(ctx, t, 0.12, out, v * 0.30, 'bandpass', 2400, 900, 1.0);
-      playFilteredNoise(ctx, t + 0.10, 0.25, out, v * 0.14, 'lowpass', 900, 0.7, 0.01, 1.2); break;
-    case 'type':
-      metalClack(ctx, t, out, v * 0.40, 1500, 0.020);
-      playFilteredNoise(ctx, t, 0.006, out, v * 0.40, 'highpass', 4000, 0.6, 0.0002, 1.4); break;
-    case 'typing':   for (let i = 0; i < 5; i++) playObjectSfx(ctx, out, 'type', t + i * 0.075 + Math.random() * 0.02, v * 0.8); break;
-    case 'sprinkle':
-      for (let i = 0; i < 5; i++) playObjectSfx(ctx, out, 'tick', t + i * 0.07, v);
-      playFilteredNoise(ctx, t, 0.35, out, v * 0.12, 'highpass', 3000, 0.5, 0.01, 1.2); break;
-    case 'tap':      playFilteredNoise(ctx, t, 0.025, out, v * 0.40, 'bandpass', 900, 1.2, 0.0004, 1.8); break;
-    case 'crystal':  // shards gathering: a shimmer that climbs
-      for (let i = 0; i < 7; i++) playTone(ctx, t + i * 0.07, 0.30, out, 1200 + i * 330, 1200 + i * 330, v * 0.10, 'sine');
-      playFilteredNoise(ctx, t, 0.6, out, v * 0.08, 'highpass', 6000, 0.5, 0.05, 1.0); break;
-    case 'chime':    // ...and locking into one piece
-      playTone(ctx, t, 0.8, out, 1760, 1755, v * 0.22, 'sine');
-      playTone(ctx, t, 0.6, out, 2637, 2630, v * 0.12, 'sine');
-      playObjectSfx(ctx, out, 'click', t, v * 0.7); break;
-    case 'fold':
-      for (let i = 0; i < 4; i++)
-        playFilteredNoise(ctx, t + i * 0.09, 0.04, out, v * 0.20, 'bandpass', 2600 + i * 300, 1.4, 0.001, 1.4);
-      break;
-    case 'brick':    // snapped together, one after another
-      for (let i = 0; i < 5; i++) playObjectSfx(ctx, out, 'snapin', t + i * 0.12, v * 0.6); break;
-    case 'bleep':    // the soft version for the 8-bit skins: two quick triangle notes, quiet. (The arpeggio below was played on the draw, on every pixel of a reload, and again at the end.)
-      playTone(ctx, t, 0.05, out, 784, 784, v * 0.09, 'triangle');
-      playTone(ctx, t + 0.055, 0.07, out, 1175, 1175, v * 0.09, 'triangle'); break;
-    case 'blip':     // a chiptune arpeggio
-      [523, 659, 784, 1047].forEach((f, i) => playTone(ctx, t + i * 0.06, 0.06, out, f, f, v * 0.14, 'square')); break;
-    case 'warp':
-      playTone(ctx, t, 0.5, out, 180, 900, v * 0.22, 'sine');
-      playSweptNoise(ctx, t, 0.5, out, v * 0.16, 'bandpass', 3000, 400, 1.2); break;
-    case 'fireup':   // an FFA Legend drawn: the fire catching, all at once
-      playFilteredNoise(ctx, t, 0.55, out, v * 0.40, 'lowpass', 700, 0.8, 0.06, 1.1);
-      playTone(ctx, t, 0.45, out, 60, 110, v * 0.30, 'sine');
-      for (let i = 0; i < 6; i++)
-        playFilteredNoise(ctx, t + 0.05 + i * 0.06 + Math.random() * 0.03, 0.012, out, v * 0.18,
-                          'highpass', 2600 + Math.random() * 2400, 0.8, 0.0003, 1.5);
-      break;
-    case 'shing':    // steel leaving a scabbard, and ringing
-      playSweptNoise(ctx, t, 0.35, out, v * 0.30, 'highpass', 2400, 6800, 1.2);
-      playTone(ctx, t + 0.25, 0.5, out, 3400, 3380, v * 0.12, 'sine'); break;
-    case 'slam':     // something heavy hitting the floor, and the fire running out from it
-      playTone(ctx, t, 0.25, out, 90, 40, v * 0.5, 'sine');
-      playFilteredNoise(ctx, t, 0.4, out, v * 0.35, 'lowpass', 500, 0.8, 0.002, 1.2); break;
-    case 'singularity':  // a black hole opening: a sub-bass drop, and everything pulled in
-      playTone(ctx, t, 0.9, out, 120, 28, v * 0.45, 'sine');
-      playFilteredNoise(ctx, t, 0.9, out, v * 0.22, 'lowpass', 800, 0.8, 0.5, 0.6);
-      playTone(ctx, t + 0.2, 0.6, out, 3000, 5200, v * 0.05, 'sine'); break;
-    case 'bloom':    // petals gathering: soft rising chimes over a breath of air
-      [523, 587, 659, 784, 880].forEach((f, i) => playTone(ctx, t + i * 0.09, 0.5, out, f, f, v * 0.09, 'sine'));
-      playFilteredNoise(ctx, t, 0.6, out, v * 0.06, 'highpass', 4000, 0.5, 0.1, 1.0); break;
-    case 'thunder':  // the crack, then the rumble rolling away
-      playFilteredNoise(ctx, t, 0.05, out, v * 0.8, 'highpass', 2500, 0.5, 0.0003, 1.4);
-      playFilteredNoise(ctx, t + 0.03, 1.2, out, v * 0.45, 'lowpass', 300, 0.8, 0.02, 1.0);
-      playTone(ctx, t, 0.6, out, 70, 35, v * 0.35, 'sine'); break;
-    case 'scan':     // a scanner sweeping up, ticking as it goes
-      playTone(ctx, t, 0.5, out, 400, 2400, v * 0.12, 'square');
-      for (let i = 0; i < 6; i++) playObjectSfx(ctx, out, 'tick', t + i * 0.08, v * 0.6); break;
-    case 'glitchsfx':// digital garbage: random blips and bursts
-      for (let i = 0; i < 8; i++) {
-        const tt = t + i * 0.05 + Math.random() * 0.02;
-        playTone(ctx, tt, 0.03, out, 200 + Math.random() * 3000, 200 + Math.random() * 3000, v * 0.12, 'square');
-        if (i % 2) playFilteredNoise(ctx, tt, 0.02, out, v * 0.15, 'highpass', 3000, 0.5, 0.0003, 1.4);
-      }
-      break;
-    case 'pour':     // water poured into a tank, and bubbling
-      playFilteredNoise(ctx, t, 0.7, out, v * 0.25, 'bandpass', 900, 0.8, 0.05, 1.0);
-      for (let i = 0; i < 5; i++) playTone(ctx, t + 0.1 + i * 0.1, 0.06, out, 300 + i * 60, 700 + i * 90, v * 0.14, 'sine');
-      break;
-    case 'windup':   // a key wound: ratchet clicks, quickening
-      for (let i = 0; i < 9; i++) metalClack(ctx, t + i * 0.1 - i * i * 0.004, out, v * 0.3, 1800 + i * 80, 0.015);
-      break;
-    case 'neonbuzz': // a neon sign warming up: hum and stuttering clicks
-      playTone(ctx, t, 0.8, out, 120, 120, v * 0.12, 'sawtooth');
-      for (let i = 0; i < 6; i++) playObjectSfx(ctx, out, 'tick', t + 0.1 + i * 0.1 + Math.random() * 0.04, v * 0.8);
-      break;
-    case 'starfall': // stars appearing one at a time
-      for (let i = 0; i < 8; i++) playTone(ctx, t + i * 0.05, 0.4, out, 1760 + i * 220, 1760 + i * 220, v * 0.07, 'sine');
-      break;
-    case 'boo':      // a ghost's moan, rising and wavering
-      for (let i = 0; i < 6; i++) playTone(ctx, t + i * 0.12, 0.14, out, 220 + i * 25 + (i % 2) * 18, 240 + i * 25, v * 0.14, 'sine');
-      break;
-    case 'inflate':  // a balloon blown up: squeaky, rising
-      playTone(ctx, t, 0.6, out, 300, 900, v * 0.14, 'triangle');
-      playFilteredNoise(ctx, t, 0.6, out, v * 0.1, 'bandpass', 1600, 2.0, 0.05, 1.0); break;
-    case 'prismbeam':// light arriving: a rising hum and a shimmer over it
-      playTone(ctx, t, 0.5, out, 220, 880, v * 0.16, 'sawtooth');
-      playTone(ctx, t, 0.5, out, 440, 1760, v * 0.08, 'sine');
-      playFilteredNoise(ctx, t, 0.5, out, v * 0.08, 'highpass', 6000, 0.5, 0.1, 1.0); break;
-    case 'shatter':  // glass breaking: a crack and a shower of small bright pieces
-      playFilteredNoise(ctx, t, 0.04, out, v * 0.5, 'highpass', 3500, 0.6, 0.0003, 1.4);
-      for (let i = 0; i < 10; i++) playTone(ctx, t + 0.02 + Math.random() * 0.25, 0.08, out,
-        2500 + Math.random() * 3500, 2500 + Math.random() * 3500, v * 0.06, 'sine');
-      break;
-    case 'rainbowburst': // the rings going out: a sweep up and a big bright chord
-      playSweptNoise(ctx, t, 0.4, out, v * 0.2, 'bandpass', 800, 5000, 1.0);
-      [523, 659, 784, 1047, 1319].forEach((f, i) => playTone(ctx, t + i * 0.03, 0.8, out, f, f, v * 0.09, 'triangle'));
-      break;
-    case 'flicks':   // a butterfly knife's pins, clacking as the handles go round
-      for (let i = 0; i < 6; i++)
-        metalClack(ctx, t + i * 0.085 + Math.random() * 0.02, out, v * 0.35, 2200 + Math.random() * 800, 0.02);
-      break;
-    case 'ignite':   // a blade of light running out: a rising hum and a crackle
-      playTone(ctx, t, 0.35, out, 90, 180, v * 0.24, 'sawtooth');
-      playTone(ctx, t, 0.40, out, 180, 360, v * 0.14, 'sine');
-      playFilteredNoise(ctx, t, 0.20, out, v * 0.12, 'highpass', 4200, 0.6, 0.002, 1.2); break;
-    case 'whoosh':   // something spun or thrown past the ear
-      playSweptNoise(ctx, t, 0.25, out, v * 0.30, 'bandpass', 500, 2400, 1.0); break;
-    case 'rack':     // a lever worked: out, and home
-      metalClack(ctx, t, out, v * 0.80, 420, 0.060);
-      metalClack(ctx, t + 0.12, out, v * 0.90, 360, 0.070); break;
-    case 'cock':     // a hammer drawn back
-      metalClack(ctx, t, out, v * 0.60, 900, 0.040);
-      playObjectSfx(ctx, out, 'click', t + 0.03, v * 0.6); break;
-    default:         playObjectSfx(ctx, out, 'click', t, v);
-  }
-}
-// What each reload part sounds like: [taken off / thrown clear, put on / fitted].
-const PROP_SFX = {
-  battery: ['slideout', 'snapin'], cell: ['rattle', 'snapin'], drum: ['slideout', 'snapin'],
-  balloon: ['plop', 'plop'], leaf: ['rustle', 'rustle'], ice: ['clink', 'clink'],
-  lettuce: ['rustle', 'rustle'], bobber: ['plop', 'plop'], staples: ['slideout', 'snapin'],
-  caps: ['rustle', 'click'], plug: ['click', 'snapin'], tape: ['rip', 'snapin'],
-  lenscap: ['click', 'click'], cork: ['squeak', 'squeak'], gluestick: ['squeak', 'squeak'],
-  spool: ['rattle', 'click'], peel: ['rip', 'rip'], banana: ['tap', 'tap'],
-  drop: ['plop', 'plop'], hairball: ['brush', 'brush'], note: ['pluck', 'pluck'],
-  carrot: ['crunch', 'tap'], coupling: ['click', 'snapin'], grain: ['rattle', 'rattle'],
-  band: ['boing', 'boing'], dust: ['brush', 'brush'], popper: ['rustle', 'click'],
-  beater: ['click', 'snapin'], refill: ['glug', 'glug'], bubble: ['bloop', 'bloop'],
-  puck: ['tap', 'tap'], crisp: ['crunch', 'crunch'], pin: ['click', 'click'],
-  coin: ['clink', 'clink'], cash: ['rustle', 'rustle'], gumball: ['rattle', 'rattle'], comb: ['click', 'snapin'], bit: ['glitchsfx', 'snapin'],
-  candle: ['tap', 'tap'], reel: ['rattle', 'click'], paint: ['splat', 'splat'],
-  filter: ['slideout', 'snapin'], canister: ['hiss', 'snapin'], dash: ['type', 'type'],
-  shard: ['clink', 'clink'], paper: ['fold', 'fold'], brick: ['click', 'snapin'], pixel: ['tick', 'tick'],
-  soul: ['whoosh', 'fireup'], ash: ['brush', 'brush'], coal: ['crunch', 'hiss'], magma: ['hiss', 'snapin'],
-  holomag: ['slideout', 'beep'], rainbowmag: ['slideout', 'snapin'], bloodoutline: ['whoosh', 'ignite'], blooddagger: ['ignite', 'clink'],
-};
-
-// ── 🔁 Reload audio ─────────────────────────────────────────────────────────
-// Every reload in the game used to be the same two beeps: a 360 -> 210 Hz
-// square and a 180 -> 320 triangle. Meanwhile the animation knew, per weapon and
-// to the millisecond, when the magazine leaves, when the fresh one seats, when
-// six grenades go into a drum one at a time and when it snaps shut. The picture
-// and the sound were unrelated systems.
-//
-// They are one system now. The audio is scheduled off RELOAD_PROPS -- the same
-// table that spawns the magazines and shells you see -- and off the assembly
-// channels in RELOAD_KEYS, so a cylinder craning out, a pump racking, a barrel
-// breaking and a feed cover lifting each get their sound at the frame it
-// happens. Nothing here is hand-timed; it is read from the animation.
-
-// Where a weapon's moving assembly opens and shuts, as fractions of the reload.
-const _asmBeatCache = {};
-function assemblyBeats(id, trackOverride) {
-  if (!trackOverride && id in _asmBeatCache) return _asmBeatCache[id];
-  const tr = trackOverride || RELOAD_KEYS[id];
-  const keep = (v) => trackOverride ? v : (_asmBeatCache[id] = v);
-  const mag = k => Math.abs(k.ax) + Math.abs(k.ay) + Math.abs(k.az)
-                 + Math.abs(k.arx) + Math.abs(k.ary) + Math.abs(k.arz);
-  let peak = 0;
-  if (tr) for (const k of tr) peak = Math.max(peak, mag(k));
-  if (!tr || peak < 0.005) return keep(null);
-  let open = null, shut = null;
-  for (const k of tr) if (open === null && mag(k) > peak * 0.5) open = k.t;
-  for (let i = tr.length - 1; i >= 0; i--) {
-    if (shut === null && mag(tr[i]) > peak * 0.5) shut = Math.min(0.99, tr[i].t + 0.06);
-  }
-  return keep({ open, shut });
-}
-
-function playReloadSound(w, durMs, plan) {
-  try { if (_activeModelSkin[w?.id]?.rarity === 'donut') return; } catch (e) {}
-  const ctx = getAudioCtx();
-  if (!ctx) return;
-  unlockAudio();
-  const id = w?.id || '';
-  const dur = Math.max(0.2, (durMs || w?.reloadTime || 1500) / 1000);
-  const t0 = ctx.currentTime + 0.002;
-  const g = ctx.createGain();
-  const comp = ctx.createDynamicsCompressor();
-  g.connect(comp).connect(ctx.destination);
-  // Reloads live in the same room as everything else.
-  try {
-    const indoor = INDOOR_MAPS.has(typeof activeMapName !== 'undefined' ? activeMapName : '');
-    const send = ctx.createGain(); send.gain.value = indoor ? 0.16 : 0.12;
-    g.connect(send).connect(getReverbBus(ctx, indoor));
-  } catch (e) {}
-
-  const V = 0.62;
-  const at = frac => t0 + dur * frac;
-
-  // A box magazine dropping free: the catch, then the magazine itself hitting
-  // the floor a good while later, which is the part that sells the weight.
-  const magOut = (t) => {
-    // The catch used to be a bare high-Q noise ping -- all edge, no body,
-    // which is what reads as plastic rather than steel. metalClack's chunk
-    // has an impact and a ring under the edge; pitched up and quieted, it is
-    // the small click of a catch rather than the big one of a bolt.
-    metalClack(ctx, t, g, V * 0.40, 1900, 0.026);                                     // catch
-    metalClack(ctx, t + 0.02, g, V * 0.50, 430, 0.070);                               // mag free
-    const land = t + 0.34 + Math.random() * 0.12;
-    playFilteredNoise(ctx, land, 0.060, g, V * 0.34, 'bandpass', 320, 3.5, 0.0005, 1.7);
-    playFilteredNoise(ctx, land + 0.045, 0.040, g, V * 0.18, 'bandpass', 520, 4, 0.0005, 1.8);
-    metalClack(ctx, land + 0.006, g, V * 0.22, 240, 0.05);                            // the mag's OWN metal, not just a thud
-  };
-  const magIn  = (t) => {                       // seated, and it is a solid hit
-    playFilteredNoise(ctx, t, 0.030, g, V * 0.40, 'lowpass', 700, 0.9, 0.0004, 1.5);
-    metalClack(ctx, t + 0.012, g, V * 0.95, 380, 0.090);
-  };
-  const shellIn = (t) => {                      // a shell thumbed into a tube
-    playFilteredNoise(ctx, t, 0.022, g, V * 0.42, 'bandpass', 900, 3.0, 0.0004, 1.6);
-    playFilteredNoise(ctx, t + 0.018, 0.030, g, V * 0.30, 'bandpass', 460, 5, 0.0005, 1.5);
-  };
-  const roundIn = (t) => {                      // a cartridge into a chamber
-    playFilteredNoise(ctx, t, 0.016, g, V * 0.38, 'bandpass', 1700, 7, 0.0003, 1.5);
-    metalClack(ctx, t + 0.010, g, V * 0.30, 620, 0.038);
-  };
-  const heavyIn = (t) => metalClack(ctx, t, g, V * 0.85, 300, 0.110);   // a grenade
-  // Cases, links and clips landing: was pure high-Q noise (a glassy ping,
-  // the plastic complaint's other half) with nothing under it. Each one now
-  // gets a small metalClack -- a real, if tiny, piece of brass or steel
-  // hitting something, not a synth chime.
-  const tinkle  = (t, n) => { for (let i = 0; i < n; i++)
-    metalClack(ctx, t + i * 0.045 + Math.random() * 0.05, g,
-               V * 0.30, 2400 + Math.random() * 1400, 0.022); };
-
-  // ── Everything the reload actually does, in the order it does it ──────────
-  const fx = _skinFxFor(id);
-  const skinReload = (plan && plan.skin) ? plan : (fx && fx.reload);
-  const evs = (skinReload && skinReload.props) || (plan && plan.props) || RELOAD_PROPS[id] || [];
-  let sawMagOut = false, sawAnything = false;
-  for (const e of evs) {
-    const t = at(e.t);
-    sawAnything = true;
-    const arriving = e.m === 'arrive';
-    if (PROP_SFX[e.k])          playObjectSfx(ctx, g, PROP_SFX[e.k][arriving ? 1 : 0], t, V);
-    else if (e.k === 'mag' && e.dust) { playObjectSfx(ctx, g, PROP_SFX.ash[0], t, V); sawMagOut = true; }   // a mag that turns to ash makes no clatter
-    else if (e.k === 'mag')          { arriving ? magIn(t) : (magOut(t), sawMagOut = true); }
-    else if (e.k === 'shell')   { arriving ? shellIn(t) : tinkle(t, Math.min(4, e.n)); }
-    else if (e.k === 'round' || e.k === 'dart') { arriving ? roundIn(t) : tinkle(t, Math.min(4, e.n)); }
-    else if (e.k === 'grenade') { arriving ? heavyIn(t) : tinkle(t, Math.min(4, e.n)); }
-    else if (e.k === 'clip')    { arriving ? magIn(t)   : tinkle(t, 2); }
-    else                        { tinkle(t, Math.min(5, e.n)); }   // cases, links
-  }
-
-  // An object's reload is the object's: its own beats, the sound it finishes
-  // on, and none of the gun's -- no bolt to rack, no magazine to fall back on.
-  if (skinReload) {
-    for (const b of skinReload.beats) playObjectSfx(ctx, g, b.s, at(b.t), V);
-    if (skinReload.finish) playObjectSfx(ctx, g, skinReload.finish, at(0.94), V);
-    return;
-  }
-
-  // The assembly, at the frames it actually moves.
-  const beats = assemblyBeats(id, plan && plan.keys);
-  if (beats) {
-    if (beats.open !== null) metalClack(ctx, at(beats.open), g, V * 0.75, 500, 0.085);
-    if (beats.shut !== null) metalClack(ctx, at(beats.shut), g, V * 0.95, 400, 0.100);
-  }
-
-  // Charging handle at the end for anything that runs a bolt, and a fallback
-  // pair for weapons with no prop table at all so nothing is ever silent.
-  if (!sawAnything) { magOut(at(0.22)); magIn(at(0.62)); }
-  if (sawMagOut || !sawAnything) metalClack(ctx, at(0.93), g, V * 0.80, 560, 0.075);
-}
-const REVERB_EVENTS = new Set(['explosion', 'freeze_shatter', 'fire_sizzle', 'slam_boom']);
-function playSoundEvent(name, opts = {}) {
-  const previous=_wpnPitch;
-  try {
-    if(!opts.remote&&(/^(melee_|chainsaw_)/.test(name)||name==='katana_deflect'||name==='air_launch')){
-      let skin;
-      if(activeSlot==='melee'){
-        const base=MELEE_ITEMS[selectedMeleeIdx]?.id,id=equippedMeleeModelSkins[base];
-        skin=MELEE_MODEL_SKINS.find(s=>s.id===id&&s._model===meleeModels[selectedMeleeIdx]);
-      }else if(activeSlot==='support'){
-        const base=SUPPORT_ITEMS[selectedSupportIdx]?.id,id=equippedSupportModelSkins[base];
-        skin=SUPPORT_MODEL_SKINS.find(s=>s.id===id&&s._model===supportModels[selectedSupportIdx]);
-      }
-      if(skin)_wpnPitch=skinPitchOf(skin.id);
-    }
-    return _playSoundEvent(name,opts);
-  } finally {_wpnPitch=previous;}
-}
-function _playSoundEvent(name, opts = {}) {
-  const ctx = getAudioCtx();
-  if (!ctx) return;
-  const nowMs = performance.now();
-  const key = `${name}_${opts.remote ? 'r' : 'l'}`;
-  const minGap = opts.minGap ?? 80;
-  if (soundEventLastAt[key] && nowMs - soundEventLastAt[key] < minGap) return;
-  soundEventLastAt[key] = nowMs;
-  unlockAudio();
-
-  const posGain = soundDistanceGain(opts.position, opts.remote);
-  const mult = (opts.volume ?? 1) * posGain * (opts.remote ? 0.8 : 1) * SOUND_MIX;
-  const start = ctx.currentTime + 0.002;
-  // A recorded event (EVENT_SAMPLES): its own path, none of the made-up layers
-  if (EVENT_SAMPLES[name]) { const smp = eventSample(ctx, name, opts.volume ?? 1); if (smp === false) return; if (smp) { playWeaponSample(ctx, start, smp, mult, posGain, !!opts.remote, name === 'hm_kill' ? opts.pitch : 1); return; } }
-  const out = ctx.createGain();
-  const comp = ctx.createDynamicsCompressor();
-  out.connect(comp).connect(ctx.destination);
-  // The loud events belong in the map's echo too. A blast that does not come
-  // back off anything sounds like it happened in a padded cell.
-  if (REVERB_EVENTS.has(name)) {
-    try {
-      const indoor = INDOOR_MAPS.has(typeof activeMapName !== 'undefined' ? activeMapName : '');
-      const send = ctx.createGain();
-      send.gain.value = 0.40 * posGain * (indoor ? 1 : 1.25);
-      out.connect(send).connect(getReverbBus(ctx, indoor));
-    } catch (e) {}
-  }
-
-  if (name === 'wood_break') {
-    playFilteredNoise(ctx,start,.11,out,.5*mult,'bandpass',1300,.8);
-    playFilteredNoise(ctx,start+.04,.38,out,.32*mult,'lowpass',850,.7);
-    for(let i=0;i<3;i++) playTone(ctx,start+i*.035,.07,out,210+i*65,65,.12*mult,'triangle');
-  } else if (name === 'replay_whoosh') {
-    // the rewind: a rising sweep of air and a falling tone under it
-    playFilteredNoise(ctx, start, 0.5, out, 0.26 * mult, 'bandpass', 700, 0.8, 0.12, 1.4);
-    playTone(ctx, start, 0.42, out, 160, 720, 0.10 * mult, 'sine');
-  } else if (name === 'replay_thump') {
-    // a heartbeat: two soft low thumps
-    playTone(ctx, start, 0.13, out, 72, 44, 0.34 * mult, 'sine');
-    playTone(ctx, start + 0.17, 0.11, out, 66, 42, 0.26 * mult, 'sine');
-  } else if (name === 'replay_boom') {
-    // the kill: a deep boom and a breath of noise
-    playTone(ctx, start, 0.55, out, 95, 32, 0.45 * mult, 'sine');
-    playFilteredNoise(ctx, start, 0.18, out, 0.22 * mult, 'lowpass', 900, 0.7, 0.002, 1.8);
-  } else if (name === 'hm_body') {
-    // The click of a hit that took health: soft, short, a little thock under it. `tier` nudges the pitch (a far, weak hit is duller).
-    const k = (HIT_TIERS[opts.tier] || HIT_TIERS.yellow).click;
-    playFilteredNoise(ctx, start, 0.005, out, 0.13 * mult, 'highpass', 3200 * k, 0.5, 0.0002, 0);
-    playTone(ctx, start, 0.024, out, 1750 * k, 1150 * k, 0.11 * mult, 'sine');
-    playTone(ctx, start, 0.034, out, 250, 130, 0.08 * mult, 'sine');
-  } else if (name === 'hm_head') {
-    // A headshot: the same hard edge, sharper and higher, three ringing partials that die in under a tenth of a second.
-    const k = (HIT_TIERS[opts.tier] || HIT_TIERS.orange).click;
-    playFilteredNoise(ctx, start, 0.004, out, 0.20 * mult, 'highpass', 5200, 0.5, 0.0002, 0);
-    playTone(ctx, start, 0.085, out, 3000 * k, 2960 * k, 0.13 * mult, 'sine');
-    playTone(ctx, start, 0.060, out, 4500 * k, 4440 * k, 0.085 * mult, 'sine');
-    playTone(ctx, start, 0.042, out, 6200 * k, 6100 * k, 0.045 * mult, 'sine');
-    playTone(ctx, start, 0.040, out, 300, 140, 0.09 * mult, 'sine');
-  } else if (name === 'hm_kill') {
-    // An elimination: two quick rising notes (A5, E6) and a soft low thump, about a fifth of a second all told.
-    const p = opts.pitch ?? 1;
-    playTone(ctx, start, 0.075, out, 880 * p, 880 * p, 0.12 * mult, 'triangle');
-    playTone(ctx, start + 0.06, 0.13, out, 1318.5 * p, 1318.5 * p, 0.13 * mult, 'triangle');
-    playTone(ctx, start + 0.06, 0.09, out, 2637 * p, 2637 * p, 0.04 * mult, 'sine');
-    playTone(ctx, start, 0.09, out, 170, 70, 0.10 * mult, 'sine');
-  } else if (name === 'hitmarker') {
-    // A click, not a beep: a hard 3 ms edge, a short pitched tick that falls away, and a small
-    // wooden thock underneath so it lands with some weight. `tier` nudges the pitch (a far,
-    // weak hit is duller than a point-blank one).
-    const k = (HIT_TIERS[opts.tier] || HIT_TIERS.yellow).click;
-    playFilteredNoise(ctx, start, 0.006, out, 0.20 * mult, 'highpass', 3600 * k, 0.5, 0.0002, 0);
-    playTone(ctx, start, 0.030, out, 2100 * k, 1250 * k, 0.15 * mult, 'sine');
-    playTone(ctx, start, 0.040, out, 290, 130, 0.11 * mult, 'sine');
-    playFilteredNoise(ctx, start, 0.018, out, 0.08 * mult, 'bandpass', 1700 * k, 1.2, 0.0004, 2.0);
-  } else if (name === 'headshot') {
-    // The metallic click of a critical: the same hard edge, then three inharmonic partials
-    // (ratios 1 : 1.49 : 2.14, the way a struck bar rings) that die off in about a tenth of a
-    // second. A dead-on hit (blue) rings an octave-ish higher and gets a second, brighter ting.
-    const k = (HIT_TIERS[opts.tier] || HIT_TIERS.orange).click;
-    playFilteredNoise(ctx, start, 0.005, out, 0.24 * mult, 'highpass', 4600, 0.5, 0.0002, 0);
-    playTone(ctx, start, 0.115, out, 2480 * k, 2440 * k, 0.15 * mult, 'sine');
-    playTone(ctx, start, 0.085, out, 3700 * k, 3640 * k, 0.10 * mult, 'sine');
-    playTone(ctx, start, 0.060, out, 5310 * k, 5200 * k, 0.065 * mult, 'sine');
-    playTone(ctx, start, 0.050, out, 310, 120, 0.13 * mult, 'sine');   // the thunk it was hit with
-    if (opts.tier === 'blue') {
-      playTone(ctx, start + 0.055, 0.14, out, 3720 * k, 3680 * k, 0.12 * mult, 'sine');
-      playTone(ctx, start + 0.055, 0.10, out, 5560 * k, 5500 * k, 0.07 * mult, 'sine');
-      playTone(ctx, start + 0.055, 0.07, out, 7900, 7600, 0.04 * mult, 'sine');
-    }
-  } else if (name === 'kill') {
-    playTone(ctx, start, 0.18, out, 125, 48, 0.22 * mult, 'sine');
-    playNoise(ctx, start, 0.07, out, 0.08 * mult, 0.45);
-  } else if (name === 'low_hp') {
-    playTone(ctx, start, 0.13, out, 82, 68, 0.16 * mult, 'sine');
-    playTone(ctx, start + 0.18, 0.10, out, 92, 74, 0.12 * mult, 'sine');
-    playTone(ctx, start + 0.03, 0.42, out, 1850, 1580, 0.035 * mult, 'triangle');
-  } else if (name === 'glass_shatter') {
-    playFilteredNoise(ctx, start, 0.16, out, 0.34 * mult, 'highpass', 3200, 0.7);
-    playTone(ctx, start, 0.07, out, 3600, 2900, 0.10 * mult, 'triangle');
-    playTone(ctx, start + 0.035, 0.09, out, 4700, 3800, 0.07 * mult, 'triangle');
-    playTone(ctx, start + 0.08, 0.12, out, 2500, 2100, 0.06 * mult, 'triangle');
-  } else if (name === 'freeze_shatter') {
-    playNoise(ctx, start, 0.35, out, 0.32 * mult, 1.0);
-    playTone(ctx, start, 0.22, out, 240, 72, 0.24 * mult, 'sawtooth');
-    playTone(ctx, start + 0.04, 0.16, out, 1260, 420, 0.14 * mult, 'triangle');
-  } else if (name === 'chainsaw_idle') {
-    // 2-stroke engine: 3 quick pulses simulating piston firing + steady saw raspChainsaw
-    for (let i = 0; i < 3; i++) {
-      const t = start + i * 0.04;
-      playTone(ctx, t, 0.035, out, 88, 82, 0.20 * mult, 'sawtooth');
-      playFilteredNoise(ctx, t, 0.035, out, 0.22 * mult, 'highpass', 1800, 0.4);
-    }
-    playTone(ctx, start, 0.16, out, 58, 60, 0.16 * mult, 'sawtooth'); // steady idle drone
-    playTone(ctx, start, 0.16, out, 32, 34, 0.14 * mult, 'sine');     // sub
-  } else if (name === 'chainsaw_rev') {
-    // Full throttle — 4 rapid pulses (higher RPM) + screaming top end
-    for (let i = 0; i < 4; i++) {
-      const t = start + i * 0.025;
-      playTone(ctx, t, 0.022, out, 135, 128, 0.26 * mult, 'sawtooth');
-      playFilteredNoise(ctx, t, 0.022, out, 0.28 * mult, 'highpass', 2200, 0.35);
-    }
-    playTone(ctx, start, 0.13, out, 78, 82, 0.20 * mult, 'sawtooth'); // rev drone
-    playTone(ctx, start, 0.13, out, 240, 280, 0.10 * mult, 'square'); // shrieky harmonic
-  } else if (name === 'foundry_clang') {
-    metalClack(ctx,start,out,.52*mult,245,.17);
-    metalClack(ctx,start+.012,out,.24*mult,1230,.12);
-    playFilteredNoise(ctx,start,.065,out,.30*mult,'bandpass',2400,.7);
-    playTone(ctx,start,.14,out,95,42,.21*mult,'triangle');
-  } else if (name === 'hypercube_lock') {
-    playTone(ctx,start,.11,out,1480,360,.15*mult,'triangle');
-    playTone(ctx,start+.015,.18,out,740,370,.11*mult,'sine');
-    playFilteredNoise(ctx,start,.025,out,.18*mult,'highpass',3300,.7);
-    metalClack(ctx,start+.018,out,.25*mult,860,.055);
-  } else if (name === 'iron_express_whistle') {
-    const short=opts.short;
-    const dur=short?.22:.63;
-    playFilteredNoise(ctx,start,dur,out,.18*mult,'bandpass',1650,.85,.025);
-    for(const [hz,gain] of [[495,.20],[620,.13],[742,.09]]) {
-      playTone(ctx,start,dur,out,hz,hz*1.045,gain*mult,'sine');
-      playTone(ctx,start+.01,dur*.84,out,hz*2,hz*2.02,gain*.20*mult,'triangle');
-    }
-  } else if (name === 'iron_express_steam') {
-    playFilteredNoise(ctx,start,.21,out,.23*mult,'highpass',1900,.65);
-    metalClack(ctx,start,out,.13*mult,610,.045);
-  } else if (name === 'chainsaw_hit') {
-    // Crunching wood/flesh impact
-    playFilteredNoise(ctx, start, 0.14, out, 0.42 * mult, 'lowpass', 1400, 0.6);
-    playTone(ctx, start, 0.10, out, 165, 65, 0.26 * mult, 'sawtooth');
-    playNoise(ctx, start + 0.02, 0.12, out, 0.30 * mult, 0.85);
-  } else if (name === 'iron_jaws_clamp' || name === 'iron_jaws_clang') {
-    const slam = name === 'iron_jaws_clang';
-    metalClack(ctx,start,out,(slam?.55:.38)*mult,slam?285:510,slam?.16:.075);
-    metalClack(ctx,start+.014,out,.23*mult,slam?1260:980,.085);
-    playFilteredNoise(ctx,start,.056,out,.32*mult,'bandpass',slam?2100:3100,.85);
-    playTone(ctx,start,.088,out,slam?105:170,54,.23*mult,'triangle');
-  } else if (name === 'blink') {
-    playTone(ctx, start, 0.18, out, 180, 720, 0.18 * mult, 'triangle');
-    playNoise(ctx, start + 0.03, 0.20, out, 0.18 * mult, 0.7);
-    playTone(ctx, start + 0.18, 0.11, out, 90, 48, 0.16 * mult, 'sine');
-  } else if (name === 'drone_fly') {
-    playTone(ctx, start, 0.26, out, 390, 430, 0.10 * mult, 'sawtooth');
-    playNoise(ctx, start, 0.20, out, 0.04 * mult, 0.25);
-  } else if (name === 'drone_lock') {
-    playTone(ctx, start, 0.05, out, 980, 980, 0.11 * mult, 'square');
-    playTone(ctx, start + 0.12, 0.04, out, 1180, 1180, 0.13 * mult, 'square');
-  } else if (name === 'drone_dive') {
-    playTone(ctx, start, 0.55, out, 520, 1260, 0.18 * mult, 'sawtooth');
-    playTone(ctx, start + 0.45, 0.22, out, 110, 42, 0.22 * mult, 'sine');
-  } else if (name === 'air_burst') {
-    playTone(ctx, start, 0.35, out, 95, 38, 0.28 * mult, 'sine');
-    playNoise(ctx, start, 0.26, out, 0.16 * mult, 0.22);
-  } else if (name === 'air_launch') {
-    playTone(ctx, start, 0.38, out, 260, 920, 0.12 * mult, 'triangle');
-  } else if (name === 'blackhole_activate') {
-    playTone(ctx, start, 0.45, out, 62, 38, 0.30 * mult, 'sine');
-    playNoise(ctx, start, 0.30, out, 0.12 * mult, 0.18);
-  } else if (name === 'blackhole_collapse') {
-    playNoise(ctx, start, 0.24, out, 0.26 * mult, 0.9);
-    playTone(ctx, start + 0.08, 0.36, out, 72, 28, 0.34 * mult, 'sawtooth');
-  } else if (name === 'fire_sizzle') {
-    playNoise(ctx, start, 0.32, out, 0.10 * mult, 0.75);
-    playTone(ctx, start + 0.04, 0.08, out, 720, 980, 0.035 * mult, 'triangle');
-  } else if (name === 'melee_swing') {
-    playFilteredNoise(ctx, start, 0.19, out, 0.42 * mult, 'bandpass', 950, 0.55, 0.025, 0);
-    playFilteredNoise(ctx, start + 0.025, 0.12, out, 0.20 * mult, 'highpass', 2600, 0.5, 0.012, 0);
-  } else if (name === 'melee_fist') {
-    playFilteredNoise(ctx, start, 0.13, out, 0.46 * mult, 'lowpass', 850, 0.6, 0.018, 0);
-    playFilteredNoise(ctx, start + 0.015, 0.07, out, 0.18 * mult, 'bandpass', 1900, 0.5, 0.008, 0);
-  } else if (name === 'melee_chain') {
-    playFilteredNoise(ctx, start, 0.24, out, 0.48 * mult, 'bandpass', 700, 0.6, 0.025, 0);
-    for (let i = 0; i < 5; i++) {
-      playFilteredNoise(ctx, start + i * 0.027, 0.038, out, 0.22 * mult, 'bandpass', 2600 + i * 430, 2.1, 0.001, 1);
-    }
-  } else if (name === 'melee_whirlwind') {
-    // Two blade passes, scheduled on the audio clock to match the two rotations.
-    for (let i = 0; i < 2; i++) {
-      playFilteredNoise(ctx, start + i * 0.17, 0.17, out, 0.65 * mult, 'bandpass', 780, 0.5, 0.016, 0);
-      playFilteredNoise(ctx, start + i * 0.17 + 0.025, 0.13, out, 0.35 * mult, 'highpass', 2200, 0.5, 0.01, 0);
-    }
-  } else if (name === 'melee_impact') {
-    const heavy = opts.material === 'heavy', blade = opts.material === 'blade';
-    playFilteredNoise(ctx, start, 0.025, out, 0.62 * mult, 'bandpass', blade ? 2300 : 1250, 0.65, 0.0005, 0);
-    playFilteredNoise(ctx, start + 0.005, heavy ? 0.22 : 0.13, out, 0.60 * mult, 'lowpass', heavy ? 520 : 900, 0.6, 0.001, 1);
-    playTone(ctx, start, 0.085, out, heavy ? 105 : 150, 42, 0.20 * mult, 'sine');
-  } else if (name === 'slam_boom') {
-    // A hammer meeting the floor from five metres up: the crack of the strike, then the floor itself taking it --
-    // a sub-bass drop that is mostly felt, a thick low body, and a rumble that rolls away behind it.
-    const V = mult;
-    playFilteredNoise(ctx, start, 0.012, out, 0.80 * V, 'bandpass', 1500, 0.5, 0.0002, 0);
-    playTone(ctx, start, 0.60, out, 92, 24, 0.55 * V, 'sine');
-    playTone(ctx, start + 0.01, 0.24, out, 190, 58, 0.26 * V, 'triangle');
-    playFilteredNoise(ctx, start + 0.01, 0.50, out, 0.55 * V, 'lowpass', 260, 0.7, 0.002, 1.4);
-    playFilteredNoise(ctx, start + 0.06, 1.05, out, 0.20 * V, 'lowpass', 140, 0.6, 0.02, 1.1);
-  } else if (name === 'melee_heavy') {
-    playFilteredNoise(ctx, start, 0.27, out, 0.66 * mult, 'lowpass', 650, 0.6, 0.035, 0);
-    playFilteredNoise(ctx, start + 0.025, 0.19, out, 0.42 * mult, 'bandpass', 1350, 0.5, 0.025, 0);
-  } else if (name === 'melee_blade') {
-    playFilteredNoise(ctx, start, 0.18, out, 0.48 * mult, 'bandpass', 1750, 0.5, 0.018, 0);
-    playFilteredNoise(ctx, start + 0.025, 0.13, out, 0.30 * mult, 'highpass', 3800, 0.5, 0.012, 0);
-  }
-  // 🦶 Footsteps — short low thud, alternates pitch for L/R variation
-  else if (name === 'footstep') {
-    // Three times the level it had, and a brighter shoe-on-floor edge on top of the thud: at the old
-    // 0.10 / 0.06 a step sat ~25 dB under a gunshot, so it could only be heard with the volume pinned,
-    // which then made every shot painful. The gun bus ceiling came down at the same time (GUN_BUS_CEIL).
-    const f = opts.pitch || 1.0;
-    playFilteredNoise(ctx, start, 0.07, out, 0.30 * mult, 'lowpass', 420 * f, 0.7);
-    playFilteredNoise(ctx, start, 0.025, out, 0.10 * mult, 'bandpass', 1500 * f, 0.9, 0.001, 0);
-    playTone(ctx, start, 0.05, out, 130 * f, 60 * f, 0.18 * mult, 'sine');
-  }
-  // ⚔️ Specific weapon ability sounds
-  else if (name === 'katana_deflect') {
-    // Metallic "shiing" — bright sustained ring + sharp attack
-    playFilteredNoise(ctx, start, 0.022, out, 0.18 * mult, 'highpass', 3600, 0.4);
-    playTone(ctx, start, 0.32, out, 2200, 1640, 0.16 * mult, 'triangle');
-    playTone(ctx, start + 0.02, 0.26, out, 3400, 2400, 0.10 * mult, 'sine');
-  }
-  else if (name === 'deflect_ping') {
-    // Short, bright blade-on-bullet ping for each successful deflect.
-    playFilteredNoise(ctx, start, 0.012, out, 0.16 * mult, 'highpass', 5200, 0.45);
-    playTone(ctx, start, 0.18, out, 3150, 2350, 0.18 * mult, 'triangle');
-    playTone(ctx, start + 0.012, 0.12, out, 5600, 3800, 0.07 * mult, 'sine');
-  }
-  else if (name === 'parry_deflect') {
-    // Similar but heavier/lower for shield bash deflect
-    playFilteredNoise(ctx, start, 0.030, out, 0.22 * mult, 'highpass', 2400, 0.4);
-    playTone(ctx, start, 0.30, out, 1480, 920, 0.18 * mult, 'triangle');
-  }
-  else if (name === 'vampire_slash') {
-    // Wet squelch + bloody chime
-    playFilteredNoise(ctx, start, 0.10, out, 0.22 * mult, 'lowpass', 800, 0.7);
-    playTone(ctx, start + 0.04, 0.10, out, 880, 220, 0.10 * mult, 'sine');
-  }
-  else if (name === 'instakill_zip') {
-    // Quick zip for knife stealth stab
-    playFilteredNoise(ctx, start, 0.04, out, 0.20 * mult, 'highpass', 3000, 0.5);
-    playTone(ctx, start, 0.07, out, 1980, 380, 0.10 * mult, 'sawtooth');
-  }
-  else if (name === 'silent_kill') {
-    // Garrote — barely audible thud + breath
-    playFilteredNoise(ctx, start, 0.18, out, 0.06 * mult, 'lowpass', 300, 0.6);
-  }
-  else if (name === 'spin_revup') {
-    // Chainsaw revup-style for spin abilities (yoyo, screwdriver, nunchucks)
-    playTone(ctx, start, 0.20, out, 320, 540, 0.12 * mult, 'sawtooth');
-    playFilteredNoise(ctx, start, 0.20, out, 0.10 * mult, 'bandpass', 760, 0.9);
-  }
-  else if (name === 'heavy_buff') {
-    // Generic "heavy swing buff active" cue — low resonant pulse
-    playTone(ctx, start, 0.18, out, 88, 132, 0.20 * mult, 'sine');
-    playTone(ctx, start + 0.04, 0.12, out, 220, 110, 0.10 * mult, 'triangle');
-  }
-  else if (name === 'pull_yank') {
-    // Cane yank — whoosh + thud
-    playFilteredNoise(ctx, start, 0.18, out, 0.20 * mult, 'bandpass', 480, 1.2);
-    playTone(ctx, start + 0.06, 0.10, out, 220, 80, 0.16 * mult, 'sine');
-  }
-  // 💉 Heal — soft chime + bubble (medkit, stim, healing_pulse, nano_swarm)
-  else if (name === 'heal') {
-    playTone(ctx, start, 0.22, out, 660, 990, 0.18 * mult, 'sine');
-    playTone(ctx, start + 0.06, 0.16, out, 1320, 1760, 0.12 * mult, 'triangle');
-    playFilteredNoise(ctx, start, 0.18, out, 0.08 * mult, 'lowpass', 380, 0.5);
-  }
-  // 💉 Inject — short syringe push (adrenaline, berserker, cloak)
-  else if (name === 'inject') {
-    playFilteredNoise(ctx, start, 0.10, out, 0.18 * mult, 'highpass', 1800, 0.6);
-    playTone(ctx, start + 0.04, 0.10, out, 520, 200, 0.12 * mult, 'sawtooth');
-  }
-  // 🔫 Ammo refill clack (ammo_fountain)
-  else if (name === 'ammo_refill') {
-    playFilteredNoise(ctx, start, 0.06, out, 0.20 * mult, 'highpass', 2200, 0.4);
-    playTone(ctx, start, 0.10, out, 420, 240, 0.14 * mult, 'triangle');
-    playTone(ctx, start + 0.10, 0.08, out, 320, 180, 0.10 * mult, 'square');
-  }
-  // 💨 Smoke / ink release — pressurized hiss
-  else if (name === 'smoke_hiss') {
-    playFilteredNoise(ctx, start, 0.40, out, 0.26 * mult, 'bandpass', 2400, 0.8);
-    playFilteredNoise(ctx, start, 0.40, out, 0.10 * mult, 'lowpass', 600, 0.5);
-  }
-  // 🪤 Mine / trap arm — beep beep
-  // 🔫 Dry fire — the click of a trigger on an empty gun (#34)
-  else if (name === 'hurt') {                                        // a round lands on you: a dull knock, with a little cloth in it
-    playTone(ctx, start, 0.10, out, 190 * (opts.pitch || 1), 62, 0.42 * mult, 'sine');
-    playFilteredNoise(ctx, start, 0.055, out, 0.34 * mult, 'lowpass', 900, 0.7, 0.0008, 1.6);
-  }
-  else if (name === 'slide') {                                       // soles skidding, slower and slower
-    playSweptNoise(ctx, start, 0.50, out, 0.26 * mult, 'bandpass', 1500, 380, 0.8, 1.3);
-    playFilteredNoise(ctx, start, 0.06, out, 0.24 * mult, 'lowpass', 420, 0.7);
-  }
-  else if (name === 'draw') {                                        // whatever you reach for coming up into your hands
-    playSweptNoise(ctx, start, 0.11, out, 0.20 * mult, 'bandpass', 700, 2100, 0.9, 1.2);
-    metalClack(ctx, start + 0.075, out, 0.20 * mult, 1150, 0.028);
-  }
-  else if (name === 'dry_fire') {
-    playTone(ctx, start, 0.025, out, 2200, 1600, 0.16 * mult, 'square');
-  }
-  else if (name === 'mine_arm') {
-    playTone(ctx, start,        0.04, out, 1320, 1320, 0.12 * mult, 'square');
-    playTone(ctx, start + 0.12, 0.04, out, 1320, 1320, 0.12 * mult, 'square');
-  }
-  // 🪁 Bounce pad — boing
-  else if (name === 'bounce') {
-    playTone(ctx, start, 0.18, out, 220, 880, 0.22 * mult, 'sine');
-  }
-  // 🤖 Drone launch — fan whirr ramp
-  else if (name === 'drone_launch') {
-    playFilteredNoise(ctx, start, 0.50, out, 0.20 * mult, 'bandpass', 1800, 0.9);
-    playTone(ctx, start, 0.50, out, 240, 540, 0.10 * mult, 'sawtooth');
-  }
-  // ⚡ EMP / taser zap — buzzing burst
-  else if (name === 'emp_zap') {
-    playTone(ctx, start, 0.16, out, 80, 110, 0.22 * mult, 'square');
-    playFilteredNoise(ctx, start, 0.16, out, 0.30 * mult, 'highpass', 2400, 0.5);
-  }
-  // 🛡️ Shield activate — energy hum (nano_shield, quantum_barrier)
-  else if (name === 'shield_up') {
-    playTone(ctx, start, 0.32, out, 220, 440, 0.20 * mult, 'sine');
-    playTone(ctx, start + 0.04, 0.28, out, 660, 880, 0.10 * mult, 'triangle');
-  }
-  // ⚠️ Incoming strike siren (orbital_strike / drone_strike — pre-explosion)
-  else if (name === 'incoming_siren') {
-    playTone(ctx, start,        0.18, out, 1200, 1800, 0.16 * mult, 'triangle');
-    playTone(ctx, start + 0.22, 0.18, out, 1200, 1800, 0.16 * mult, 'triangle');
-    playTone(ctx, start + 0.44, 0.18, out, 1200, 1800, 0.16 * mult, 'triangle');
-  }
-  // ⚪ Flashbang — bright pop + ringing whine
-  else if (name === 'flashbang') {
-    playFilteredNoise(ctx, start, 0.08, out, 0.40 * mult, 'highpass', 3200, 0.5);
-    playTone(ctx, start, 0.05, out, 2200, 1200, 0.20 * mult, 'sine');      // no ring here: only whoever is caught hears one (flashDeafen)
-  }
-  // 🔥 Thermite ignite — fire whoosh
-  else if (name === 'thermite_ignite') {
-    playFilteredNoise(ctx, start, 0.40, out, 0.30 * mult, 'bandpass', 1200, 0.7);
-    playTone(ctx, start, 0.25, out, 180, 360, 0.14 * mult, 'sawtooth');
-  }
-  // 🛰️ Radar / UAV ping
-  else if (name === 'radar_ping') {
-    playTone(ctx, start, 0.32, out, 1480, 980, 0.16 * mult, 'sine');
-    playTone(ctx, start + 0.05, 0.22, out, 2480, 1980, 0.08 * mult, 'triangle');
-  }
-  // 📦 Care package drop — distant horn
-  else if (name === 'air_drop') {
-    playTone(ctx, start, 0.40, out, 320, 240, 0.22 * mult, 'sawtooth');
-    playTone(ctx, start, 0.40, out, 160, 120, 0.18 * mult, 'sine');
-  }
-  // ☢️ Tac-nuke siren — long descending warble
-  else if (name === 'nuke_siren') {
-    playTone(ctx, start, 1.2, out, 220, 880, 0.32 * mult, 'sawtooth');
-    playTone(ctx, start, 1.2, out, 110, 440, 0.22 * mult, 'sine');
-  }
-  // 💣 C4 / claymore place — double click
-  else if (name === 'c4_place') {
-    playTone(ctx, start,        0.03, out, 1200, 800, 0.16 * mult, 'square');
-    playTone(ctx, start + 0.08, 0.03, out, 1200, 800, 0.16 * mult, 'square');
-  }
-  // 🦆 Quack — rubber duck
-  else if (name === 'quack') {
-    playTone(ctx, start, 0.12, out, 480, 320, 0.24 * mult, 'sawtooth');
-    playTone(ctx, start + 0.10, 0.10, out, 420, 280, 0.20 * mult, 'sawtooth');
-  }
-  // 🚨 Siren utility — short klaxon
-  else if (name === 'siren_loop') {
-    playTone(ctx, start,        0.18, out, 480, 880, 0.22 * mult, 'sawtooth');
-    playTone(ctx, start + 0.20, 0.18, out, 480, 880, 0.22 * mult, 'sawtooth');
-  }
-  // 🎉 Confetti / firework burst (confetti cannon, sticker blaster)
-  else if (name === 'confetti_blast') {
-    for (let i = 0; i < 6; i++) {
-      const t = start + i * 0.04;
-      playTone(ctx, t, 0.05, out, 600 + Math.random() * 1200, 200, 0.10 * mult, 'square');
-    }
-    playFilteredNoise(ctx, start, 0.12, out, 0.20 * mult, 'highpass', 2400, 0.5);
-  }
-  // 💣 Grenade throw — quick whoosh
-  else if (name === 'grenade_throw') {
-    playFilteredNoise(ctx, start, 0.18, out, 0.28 * mult, 'bandpass', 620, 0.9);
-    playTone(ctx, start, 0.10, out, 360, 180, 0.10 * mult, 'sine');
-  }
-  // 💥 Explosion — sub-bass thump + cracking noise + low-pass smoke rumble
-  else if (name === 'explosion') {
-    // Third pass. The oscillators went first (it was playing a musical note),
-    // then the debris and the sweeps turned out to be wrong in two more ways.
-    //
-    // 1. The rubble was bandpassed at Q 9 — the same high-Q resonance that made
-    //    every bolt and slide in the game sound like a dripping tap. Seven
-    //    pitched pings after each blast. Q 1.8 now: clatter, not chimes.
-    // 2. Both loud layers were SWEPT, one over 340 ms and one over 750. A slow
-    //    smooth filter glide does not read as an explosion, it reads as a
-    //    whoosh — it is a synth effect, and a long one. Real gas is done
-    //    expanding almost immediately. The sweep is 140 ms now and everything
-    //    behind it is static, so nothing glides.
-    const V = mult;
-    // Detonation: instant and wide.
-    playFilteredNoise(ctx, start, 0.010, out, 0.70 * V, 'bandpass', 1800, 0.5, 0.0002, 0);
-    // The fireball, collapsing fast.
-    playSweptNoise(ctx, start, 0.14, out, 0.95 * V, 'lowpass', 5000, 240, 0.8, 1.1);
-    // The body. Static — this is where the weight is, and it must not glide.
-    playFilteredNoise(ctx, start + 0.010, 0.30, out, 0.62 * V, 'lowpass', 420, 0.7, 0.002, 1.5);
-    // A brief punch for the chest. Quiet, or the whole thing turns into a note.
-    playTone(ctx, start, 0.10, out, 120, 44, 0.16 * V, 'triangle');
-    // Rumble rolling away.
-    playFilteredNoise(ctx, start + 0.05, 1.10, out, 0.22 * V, 'lowpass', 260, 0.6, 0.02, 1.1);
-    // Rubble. Nine discrete bursts read as nine separate taps after the bang —
-    // measured, they dragged the brightness back up to 1800 Hz half a second in,
-    // which is the blast being followed by somebody knocking on a door. Real
-    // debris is a WASH with a few real impacts in it, so that is what this is.
-    playFilteredNoise(ctx, start + 0.06, 0.45, out, 0.13 * V, 'bandpass', 1100, 0.7, 0.01, 2.0);
-    for (let i = 0; i < 4; i++) {
-      const t = start + 0.09 + Math.random() * 0.34;
-      const f = 800 + Math.random() * 1800;
-      playFilteredNoise(ctx, t, 0.010 + Math.random() * 0.016, out,
-                        (0.045 + Math.random() * 0.04) * V, 'bandpass', f, 1.6, 0.0003, 2.4);
-    }
-  }
-
-  else {
-    // Sub-bass thud (not a beep) for any unhandled event
-    playFilteredNoise(ctx, start, 0.10, out, 0.10 * mult, 'lowpass', 400, 0.6);
-    playTone(ctx, start, 0.08, out, 110, 60, 0.08 * mult, 'sine');
-  }
-}
+// 🔊 Sound: sound.js plays it, sound-recipes.js says what each one is made of.
 
 // ── Lighting ───────────────────────────────────────────────────────────────
 const mapAmbient = new THREE.AmbientLight(0xffffff, 0.6);
@@ -9588,7 +6893,7 @@ function _aBuild(ctx, name) {
     setTimeout(() => { for (const n of nodes) { try { n.stop && n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} } try { old.disconnect(); } catch (e) {} }, 2600);
   }
   A.ctx = ctx; A.map = name; A.nodes = []; A.wind = null; A.ev = [];
-  if (!A.master || A.masterCtx !== ctx) { A.master = ctx.createGain(); A.master.gain.value = 0; A.master.connect(ctx.destination); A.masterCtx = ctx; }
+  if (!A.master || A.masterCtx !== ctx) { A.master = ctx.createGain(); A.master.gain.value = 0; A.master.connect(musicOut(ctx)); A.masterCtx = ctx; }
   A.bus = ctx.createGain(); A.bus.gain.value = 0; A.bus.connect(A.master); A.bus.gain.setTargetAtTime(1, ctx.currentTime + 0.1, 0.8);
   if (!snd) return;
   const N = (kind, ftype, freq, q, gain) => {
@@ -10014,7 +7319,7 @@ function _musicSwitch(ctx, id) {
   if (old) { old.gain.cancelScheduledValues(ctx.currentTime); old.gain.setTargetAtTime(0, ctx.currentTime, 0.35); setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 2600); }
   M.track = id; M.bus = null; M.out = null; M.bar = 0;
   if (!id || !MUSIC_TRACKS[id]) { M.track = null; return; }
-  if (!M.master || M.masterCtx !== ctx) { M.master = ctx.createGain(); M.master.gain.value = 0; M.master.connect(ctx.destination); M.masterCtx = ctx; }
+  if (!M.master || M.masterCtx !== ctx) { M.master = ctx.createGain(); M.master.gain.value = 0; M.master.connect(musicOut(ctx)); M.masterCtx = ctx; }
   const T = MUSIC_TRACKS[id], bus = ctx.createGain(), rev = _musicReverb(ctx), revGain = ctx.createGain();
   bus.gain.value = 0; bus.connect(M.master); rev.connect(revGain); revGain.gain.value = 0.55; revGain.connect(bus);
   bus.gain.setTargetAtTime(1, ctx.currentTime + 0.6, 0.8);                // fades in as the old one fades out
@@ -10063,7 +7368,7 @@ function dmStart(ctx, C, pos) {
   const V = { owner: match, from: pos, began: ctx.currentTime, fade: 0, level: 1, over: false };
   if (C.buffer) {
     V.src = ctx.createBufferSource(); V.src.buffer = C.buffer; if (C.loop) { V.src.loop = true; V.src.loopStart = 0; V.src.loopEnd = C.loop; }
-    V.gain = ctx.createGain(); V.gain.gain.value = 0; V.src.connect(V.gain); V.gain.connect(ctx.destination); V.src.onended = () => { V.over = true; }; V.src.start(0, pos);
+    V.gain = ctx.createGain(); V.gain.gain.value = 0; V.src.connect(V.gain); V.gain.connect(musicOut(ctx)); V.src.onended = () => { V.over = true; }; V.src.start(0, pos);
   } else if (C.tag) {
     V.tag = C.tag; V.tag.loop = !!C.loop; V.tag.volume = 0; V.tag.currentTime = pos; V.tag.onended = () => { V.over = true; };
     V.tag.play()?.catch(() => { V.over = true; });
@@ -10111,7 +7416,7 @@ function updateDeathmatchMusic(ctx, vol, dt) {
 function updateMusic(dt) {
   const ctx = (typeof audioCtx !== 'undefined') ? audioCtx : null, M = MUSIC;
   if (!ctx || ctx.state !== 'running') return;
-  weaponSamplesPreload(ctx);                                          // (the recorded shots: fetched once, here, as soon as sound is running)
+  warmSounds();                                                      // (the shots around you, fetched or made ahead of time)
   const vol = (typeof GAMEPLAY_SETTINGS !== 'undefined' && GAMEPLAY_SETTINGS.music != null) ? GAMEPLAY_SETTINGS.music : 0.5;
   const deathmatch = updateDeathmatchMusic(ctx, vol, dt);
   const want = vol > 0.01 && !deathmatch ? musicWanted() : null;
@@ -13241,7 +10546,7 @@ function _wsSwatchURL(id) {
   return u;
 }
 const _wsFlickers = [];   // wraps that repaint themselves: { id, every, t, n, repaint(n) }
-const _wsMovers = [];    // wraps with motion beyond a straight scroll: { look, maps, bump }
+const _wsMovers = [];    // wraps with motion beyond a straight scroll: { id, look, maps, bump }
 const _wsPulseMats = new Set();   // materials whose light is currently breathing (see look.pulse)
 function _wsGrey(css) { const n = parseInt(css.slice(1), 16), y = Math.round(0.3 * (n >> 16 & 255) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)); return '#' + (y * 0x10101).toString(16).padStart(6, '0'); }
 function _wsTextures(id, variant) {
@@ -13274,10 +10579,12 @@ function _wsTextures(id, variant) {
   t._cols = v;
   if (look.bump) t.bump = draw(v.map(_wsGrey), true);   // the same picture in greys: bright is high, dark is low
   _wsCache.set(key, t);
+  const kept = new Set(Array.from(_wsCache.keys(), k => k.split(':')[0]));   // (oldest first)
+  if (kept.size > 8) dropWrap([...kept].find(old => old !== id && old !== selectedWeaponSkin));   // you can try a hundred wraps on: the last few are kept
   if (look.bump || look.sway || look.spin) {
     const maps = [t.map, t.glow].filter(Boolean);
     if (look.spin) for (const m of maps) m.center.set(0.5, 0.5);
-    _wsMovers.push({ look, maps, bump: t.bump || null });
+    _wsMovers.push({ id, look, maps, bump: t.bump || null });
   }
   if (look.scroll) _wsScrollers.push({ id, du: look.scroll[0], dv: look.scroll[1], maps: [t.map, t.glow].filter(Boolean) });
   if (look.flicker) _wsFlickers.push({ id, every: look.flicker, t: 0, n: 0, repaint: (n) => {
@@ -13285,6 +10592,15 @@ function _wsTextures(id, variant) {
     if (t.glow) { paint(t.glow.image, t._glowCols, n); t.glow.needsUpdate = true; }
   } });
   return t;
+}
+// Forget a wrap's pictures, and stop moving them. A gun that still wears it only needs them sent to the graphics card again.
+function dropWrap(id) {
+  for (const [key, t] of _wsCache) if (key.startsWith(id + ':')) {
+    for (const map of [t.map, t.glow, t.bump]) map?.dispose();
+    _wsCache.delete(key);
+  }
+  for (const moving of [_wsScrollers, _wsMovers, _wsFlickers])
+    for (let i = moving.length - 1; i >= 0; i--) if (moving[i].id === id) moving.splice(i, 1);
 }
 // The wraps that move: every frame their textures slide along by their own speed. A texture is shared by every gun
 // wearing that wrap, so one nudge moves them all; the offset wraps at 1 so it never grows.
@@ -14108,7 +11424,7 @@ const SKINS = [
 //      term at all, so guns read as flat paper whatever colour they were.
 //      shinifyModel swaps them for Phong. Materials are shared between models,
 //      so conversions are memoised — one swap covers every gun using it.
-const _shinyCache = new Map();
+const _shinyCache = new WeakMap();   // (the dull material -> its shiny one, for as long as somebody has the dull one)
 function shinifyModel(root) {
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
@@ -14812,8 +12128,7 @@ function _pxRegisterGun(def) {
   WEAPON_SKINS_BY_ID[id] = e;
   const sp = 0.16, mv = { left: [-sp, 0], right: [sp, 0], up: [0, sp], down: [0, -sp], diag: [sp * 0.7, sp * 0.7] }[def.motion];
   WS_LOOKS[id] = { pat: 'pixels', px: def.px, c: [hexN(c1), hexN(c2)], metal: 0.25, rough: 0.55, scroll: mv || null };
-  for (const k of Array.from(_wsCache.keys())) if (k.startsWith(id + ':')) _wsCache.delete(k);
-  for (let i = _wsScrollers.length - 1; i >= 0; i--) if (_wsScrollers[i].id === id) _wsScrollers.splice(i, 1);
+  dropWrap(id);   // it may have been repainted
 }
 (function loadCustomSkins() {
   const db = _pxLoad();
@@ -14911,6 +12226,7 @@ function wrapInHand(mesh) {
 // Everybody holds the weapon's own model, hands removed, at world size, its hundred parts joined into two or three (draw-less.js).
 // The model somebody else holds: the thing itself, or their skin of it. Bare fists are no model.
 function modelSeen(weaponId, skinId) {
+  fetchForWeapon(weaponId);                                   // (a harpoon in somebody's hands will soon be a harpoon in the air)
   const at = heldItemOf(weaponId); if (!at) return null;
   const K = HELD[at.kind], skin = skinId && K.skins.find(s => s.id === skinId && s[K.of] === weaponId);
   return (skin && skinModel(at.kind, skin)) || (weaponId === 'fists' ? null : K.stock[at.i]);
@@ -16670,7 +13986,7 @@ let GAMEPLAY_SETTINGS = {
   customSkins: false, // ⚙ → PLAYER-MADE SKINS: see the skins other players have painted (OFF unless you turn it on: everyone is in the standard skins)
   music: 0.5,      // ⚙ → MUSIC: the lobby's theme and a few maps' own (0 = off)
   enemyFootsteps: true, // ⚙ → ENEMY FOOTSTEPS: hear other people's steps, from the side they are on
-  fov: 75, resScale: 1, fpsCap: 0, brightness: 1, shadows: true, masterVol: 1, perfOverlay: false, settingsPreset: 'custom',   // ⚙ → 🎛 PRESETS & DISPLAY (see DISPLAY_DEFAULTS)
+  fov: 75, resScale: 1, fpsCap: 0, brightness: 1, shadows: true, masterVol: 1, sfxVol: 1, perfOverlay: false, settingsPreset: 'custom',   // ⚙ → 🎛 PRESETS & DISPLAY (see DISPLAY_DEFAULTS)
 };
 try {
   const saved = keptObject('pvp_gameplay_settings');
@@ -18542,17 +15858,6 @@ function _equipPieces(model) {
   return out;
 }
 
-function playEquipSound(name) {
-  if (!name) return;
-  try {
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    unlockAudio();
-    const g = ctx.createGain();
-    g.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
-    playObjectSfx(ctx, g, name, ctx.currentTime + 0.002, 0.62 * SOUND_MIX);
-  } catch (e) {}
-}
 
 var _EQ_X = new THREE.Vector3(1, 0, 0), _EQ_Y = new THREE.Vector3(0, 1, 0), _EQ_Z = new THREE.Vector3(0, 0, 1);
 var _EQ_FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);   // side-on, for a laid-out net
@@ -19580,6 +16885,7 @@ function broadcastHeldWeapon() {
   const key = id + '|' + (skin || '');
   if (key === _sentWeaponId) return;
   _sentWeaponId = key;
+  fetchForWeapon(id);                             // (packs.js)
   try { socket.emit('setWeapon', { weaponId: id, skin }); } catch (e) {}
 }
 
@@ -20684,6 +17990,7 @@ function startKillReplay(killerId, weaponId) {
   window.PVP_KILLER_VIEW = true;                                                    // the ragdoll's falling-head camera gives way to this one
   document.body.classList.add('killcam-on');
   for (const id of ['death-screen', 'waiting-screen']) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+  document.body.classList.add('replaying');      // the lists are away while it runs (match.css)
   R.hiddenKids = camera.children.filter(c => c.visible && !c.isLight); for (const c of R.hiddenKids) c.visible = false;   // my own gun rides on the camera
   R.hiddenBodies = []; for (const id in remoteMeshes) { const m = remoteMeshes[id]; if (m && m.visible) { R.hiddenBodies.push(m); m.visible = false; } }
   R.ghost = makeKillcamActor(currentUser?.username || 'You', 'ally', mySkin, myHair); scene.add(R.ghost);
@@ -20711,6 +18018,7 @@ function endKillReplay() {
   if (R.ui) { for (const k of Object.keys(R.ui)) { const e = R.ui[k]; if (e && e.parentNode) e.parentNode.removeChild(e); } R.ui = null; }
   if (R.ghost) { scene.remove(R.ghost); try { disposeBody(R.ghost); } catch (e) {} R.ghost = null; }
   _disposeViewGun(R.gun); R.gun = null;
+  document.body.classList.remove('replaying');
   for (const c of R.hiddenKids) c.visible = true; R.hiddenKids = [];
   for (const m of R.hiddenBodies) { const id = Object.keys(remoteMeshes).find(k => remoteMeshes[k] === m); if (!id || players[id]?.dead !== true) m.visible = true; } R.hiddenBodies = [];
   for (const t of R.tracers) { if (t.mesh.parent) t.mesh.parent.remove(t.mesh); t.mesh.material.dispose(); } R.tracers.length = 0;
@@ -20898,288 +18206,7 @@ function autoCleanupKillLog() {
   }
 }
 
-// ── 6-camera replay theater ──────────────────────────────────────────────
-const THEATER = {
-  active: false,
-  replay: null,
-  startedAt: 0,
-  durationMs: 4000,    // slow-mo: 3 s of action stretched to 4 s
-  ghosts: {},          // id -> { mesh } temporary actor meshes
-  ghostGroup: null,
-  cams: [],            // 6 THREE.PerspectiveCamera
-  labels: ['TOP','1ST PERSON','LEFT','RIGHT','3RD PERSON','OPPONENT'],
-};
-function buildTheaterCams() {
-  if (THEATER.cams.length) return;
-  for (let i = 0; i < 6; i++) {
-    const c = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
-    THEATER.cams.push(c);
-  }
-}
-function openKillTheater(index) {
-  const replay = killLog[index];
-  if (!replay) return;
-  if ((MAP_GROUPS[replay.mapId] || ARCHIVED_MAP_IDS.has(replay.mapId)) && !mapIsReady(replay.mapId)) {   // (when it does not come: the plain stage)
-    needMap(replay.mapId).catch(() => { replay.mapId = null; }).then(() => openKillTheater(index)); return;
-  }
-  buildTheaterCams();
-  THEATER.active = true;
-  THEATER.replay = replay;
-  THEATER.startedAt = performance.now();
-  // Play at 1.5× the real event speed. Frames were sampled every ~100 ms, so the
-  // real clip length is frames*100 ms; divide by 1.5 to compress the playback.
-  THEATER.durationMs = Math.max(700, (replay.frames.length * 100) / 1.5);
-  // The 6-cam theater renders to the WebGL canvas (low z-index). Any full-screen
-  // menu (e.g. #mode-screen, ~93% opaque black) would cover it, so hide them
-  // while the theater is open and restore them on close.
-  THEATER._hidden = [];
-  for (const sel of ['mode-screen', 'shop-screen', 'loadout-screen', 'login-screen', 'overlay']) {
-    const el = document.getElementById(sel);
-    if (el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none') {
-      THEATER._hidden.push([el, el.style.display]);
-      el.style.display = 'none';
-    }
-  }
-  // Build ghost actor meshes for every entity in the replay
-  THEATER.ghostGroup = new THREE.Group();
-  scene.add(THEATER.ghostGroup);
-  THEATER.ghosts = {};
-  // Show the ACTUAL map the kill happened on. Maps are persistent groups toggled
-  // by activateMap(); we record the kill's map in the replay (mapId) and switch
-  // to it here, restoring the previous map on close. Old replays without a mapId
-  // (or an unknown map) fall back to a generic lit stage so they're still visible.
-  THEATER._prevMap = activeMapName;
-  THEATER._prevBg = scene.background;
-  const realMap = replay.mapId && MAP_GROUPS[replay.mapId] ? replay.mapId : null;
-  THEATER.stageGround = THEATER.stageGrid = THEATER.stageLight = null;
-  if (realMap) {
-    activateMap(realMap);
-    const sky = MAP_GROUPS[realMap]._skyColor;
-    scene.background = new THREE.Color(sky != null ? sky : 0x87ceeb);
-  } else {
-    // Fallback generic stage: a big lit ground plane + bright light follow the action.
-    const stageGround = new THREE.Mesh(
-      new THREE.PlaneGeometry(200, 200),
-      new THREE.MeshLambertMaterial({ color: 0x2a3340 }));
-    stageGround.rotation.x = -Math.PI / 2;
-    THEATER.ghostGroup.add(stageGround);
-    THEATER.stageGround = stageGround;
-    const stageGrid = new THREE.GridHelper(200, 80, 0x4a5a6a, 0x33414f);
-    THEATER.ghostGroup.add(stageGrid);
-    THEATER.stageGrid = stageGrid;
-    const stageLight = new THREE.PointLight(0xffffff, 1.1, 0, 1.2);
-    THEATER.ghostGroup.add(stageLight);
-    THEATER.stageLight = stageLight;
-    scene.background = new THREE.Color(0x10141c);
-  }
-  THEATER._lastT = performance.now();
-  const f0 = replay.frames[0];
-  for (const id of Object.keys(f0.entities)) {
-    const isKiller = id === replay.killerId;
-    const isVictim = id === replay.victimId;
-    // A replay keeps no skins, only names: you wear yours, a name of the cast wears its own, anybody else stays plain.
-    const name = isKiller ? (id === replay.killerId && replay.killer ? replay.killer : (id === myId ? (currentUser?.username || 'You') : 'Killer'))
-               : isVictim ? (replay.victim || 'Victim') : 'Player';
-    const team = isKiller ? 'ally' : 'enemy';
-    const body = makePlayerMesh(name, false, team, id === myId || isKiller ? resolveSkinId(mySkin) : lookOfName(name));
-    // Tint shirt + arms to the team color for at-a-glance identification.
-    const tint = isKiller ? 0x3a72d6 : isVictim ? 0xd63a3a : 0x9a9a9a;
-    if (body._rig) {
-      PVP_PEOPLE.outline(body, isKiller ? 'ally' : isVictim ? 'enemy' : null);
-      body._rig.holdsGun = isKiller; // killer keeps the weapon arm raised
-    }
-    if (isKiller) armRemoteMesh(body, [...WEAPONS, ...MELEE_ITEMS, ...SUPPORT_ITEMS].find(w => w.name === replay.weapon)?.id || 'ak20');   // what it was done with (a recording keeps its name)
-    THEATER.ghostGroup.add(body);
-    THEATER.ghosts[id] = { mesh: body, isKiller, isVictim };
-  }
-  // Bullet/muzzle-flash FX layer for the replay.
-  THEATER.fxGroup = new THREE.Group();
-  THEATER.ghostGroup.add(THEATER.fxGroup);
-  THEATER.tracers = [];
-  THEATER.fireTimer = 0;
-  const flash = new THREE.Mesh(
-    new THREE.SphereGeometry(0.12, 8, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffdd66, transparent: true, opacity: 0 }));
-  THEATER.fxGroup.add(flash);
-  THEATER.muzzleFlash = flash;
-  // Overlay frame with 6 labeled panes + close button
-  let ov = document.getElementById('theater-overlay');
-  if (!ov) {
-    ov = document.createElement('div');
-    ov.id = 'theater-overlay';
-    document.body.appendChild(ov);
-  }
-  ov.style.display = 'block';
-  ov.innerHTML = `<header><b data-no-i18n>${I18N.t('{who} · {weapon}', { who: escHtml(replay.victim), weapon: escHtml(I18N.t(replay.weapon)) })}</b>
-      <button type="button" class="hud-btn" id="theater-rec">${PVP_ICON('film')}<span>SAVE CLIP</span></button><button type="button" class="hud-btn" id="theater-close">${PVP_ICON('close')}<span>CLOSE</span></button></header>
-    ${THEATER.labels.map((l, i) => `<span class="pane" style="left:${i % 2 * 50}%;top:${Math.floor(i / 2) * 33.33}%">${l}</span>`).join('')}`;
-  document.getElementById('theater-close').addEventListener('click', closeKillTheater);
-  document.getElementById('theater-rec').addEventListener('click', recordTheaterClip);
-  // The theater drives its OWN render loop. The main game loop() only runs after
-  // a match has started, but the kill log is opened from the cold menu/lobby —
-  // so without this the viewports never get drawn (pure black). theaterTick()
-  // owns rendering while active; loop() defers to it (see loop()).
-  requestAnimationFrame(theaterTick);
-}
-function theaterTick() {
-  if (!THEATER.active) return;
-  renderTheater();
-  requestAnimationFrame(theaterTick);
-}
-
-// 🎬 Record the 6-cam theater canvas to a downloadable webm video (~5 s)
-function recordTheaterClip() {
-  const btn = document.getElementById('theater-rec');
-  if (!btn || btn._recording) return;
-  if (!renderer.domElement.captureStream) { alert('Your browser does not support canvas video capture.'); return; }
-  btn._recording = true;
-  const label = btn.querySelector('span'), ready = () => { btn._recording = false; btn.classList.remove('rec'); label.textContent = 'SAVE CLIP'; };
-  btn.classList.add('rec'); label.textContent = 'RECORDING';
-  const stream = renderer.domElement.captureStream(30);
-  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-  const chunks = [];
-  let rec;
-  try { rec = new MediaRecorder(stream, { mimeType: mime }); }
-  catch (e) { alert('Your browser does not support canvas video capture.'); ready(); return; }
-  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  rec.onstop = () => {
-    const blob = new Blob(chunks, { type: 'video/webm' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const r = THEATER.replay;
-    a.href = url;
-    a.download = `killcam_${r ? r.victim.replace(/\s+/g,'_') : 'clip'}_${Date.now()}.webm`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    ready();
-  };
-  rec.start();
-  setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 5000); // 5-second clip
-}
-function closeKillTheater() {
-  THEATER.active = false;
-  if (THEATER.ghostGroup) { scene.remove(THEATER.ghostGroup); THEATER.ghostGroup = null; }
-  THEATER.ghosts = {};
-  THEATER.stageGround = THEATER.stageGrid = THEATER.stageLight = null;
-  THEATER.fxGroup = null; THEATER.tracers = null; THEATER.muzzleFlash = null;
-  // Restore the map that was active before the theater swapped to the replay's map.
-  if (THEATER._prevMap && MAP_GROUPS[THEATER._prevMap]) { activateMap(THEATER._prevMap); THEATER._prevMap = null; }
-  if (THEATER._prevBg !== undefined) { scene.background = THEATER._prevBg; THEATER._prevBg = undefined; }
-  const ov = document.getElementById('theater-overlay');
-  if (ov) ov.style.display = 'none';
-  // Restore any menu screens we hid when the theater opened.
-  if (THEATER._hidden) {
-    for (const [el, disp] of THEATER._hidden) { el.style.display = disp || 'flex'; }
-    THEATER._hidden = null;
-  }
-}
-function renderTheater() {
-  const replay = THEATER.replay;
-  if (!replay || !replay.frames.length) { closeKillTheater(); return; }
-  const t = (performance.now() - THEATER.startedAt) / THEATER.durationMs;
-  // Play ONCE (no loop): clamp progress to the last frame and freeze on the
-  // kill moment when finished. `done` stops the gunfire FX after the kill.
-  const done = t >= 1;
-  const clampT = Math.min(0.99999, t);
-  const i = Math.min(replay.frames.length - 1, Math.floor(clampT * replay.frames.length));
-  const frame = replay.frames[i];
-  // dt for the walk animation (clamped). theaterTick/loop both call us per frame.
-  const nowMs = performance.now();
-  const dt = Math.min(0.05, Math.max(0, (nowMs - (THEATER._lastT || nowMs)) / 1000));
-  THEATER._lastT = nowMs;
-  // Position ghosts. Models have their origin at the feet; recorded e.y is the
-  // eye/upper-body height, so drop ~1.6 m to stand them on the ground.
-  for (const [id, e] of Object.entries(frame.entities)) {
-    const g = THEATER.ghosts[id];
-    if (g) {
-      g.mesh.position.set(e.x, Math.max(0, (e.y || 1) - 1.6), e.z);
-      // +PI so the face (+Z side) points along forward, matching makePlayerMesh /
-      // the remote-player convention. Without it killcam heads render backwards.
-      g.mesh.rotation.y = (e.rotY || 0) + Math.PI;
-      animateCharacterMesh(g.mesh, dt, 0); // walk-cycle from distance moved
-    }
-  }
-  const killer = frame.entities[replay.killerId];
-  const victim = frame.entities[replay.victimId];
-  // ── Bullets + muzzle flash: fire tracers from the killer's gun at the victim ──
-  if (THEATER.fxGroup && killer && victim) {
-    const kFeet = Math.max(0, (killer.y || 1) - 1.6);
-    const fwd = new THREE.Vector3(-Math.sin(killer.rotY || 0), 0, -Math.cos(killer.rotY || 0));
-    const muzzle = new THREE.Vector3(killer.x + fwd.x * 0.7, kFeet + 1.34, killer.z + fwd.z * 0.7);
-    const target = new THREE.Vector3(victim.x, Math.max(0, (victim.y || 1) - 1.6) + 1.2, victim.z);
-    THEATER.fireTimer -= dt;
-    if (!done && THEATER.fireTimer <= 0) {
-      THEATER.fireTimer = 0.11; // cyclic fire while replaying
-      // Tracer: a thin bright cylinder that flies muzzle -> victim chest.
-      const dir = target.clone().sub(muzzle); const len = Math.max(0.4, dir.length());
-      const geo = new THREE.CylinderGeometry(0.025, 0.025, 0.8, 6);
-      const mat = new THREE.MeshBasicMaterial({ color: 0xfff0a0 });
-      const tr = new THREE.Mesh(geo, mat);
-      tr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-      tr.userData = { from: muzzle.clone(), to: target.clone(), t: 0, speed: 9 };
-      THEATER.fxGroup.add(tr);
-      THEATER.tracers.push(tr);
-      // Muzzle flash blip
-      if (THEATER.muzzleFlash) { THEATER.muzzleFlash.position.copy(muzzle); THEATER.muzzleFlash.material.opacity = 1; }
-    }
-    if (THEATER.muzzleFlash) THEATER.muzzleFlash.material.opacity = Math.max(0, THEATER.muzzleFlash.material.opacity - dt * 14);
-    // Advance existing tracers along their path; remove on arrival.
-    for (let k = THEATER.tracers.length - 1; k >= 0; k--) {
-      const tr = THEATER.tracers[k], u = tr.userData;
-      u.t += dt * u.speed;
-      if (u.t >= 1) { THEATER.fxGroup.remove(tr); tr.geometry.dispose(); tr.material.dispose(); THEATER.tracers.splice(k, 1); continue; }
-      tr.position.lerpVectors(u.from, u.to, u.t);
-    }
-  }
-  const cx = killer && victim ? (killer.x + victim.x) / 2 : (killer?.x || 0);
-  const cz = killer && victim ? (killer.z + victim.z) / 2 : (killer?.z || 0);
-  const center = new THREE.Vector3(cx, 1.2, cz);
-  // Keep the stage ground/grid/light centered on the action so it's always in view.
-  if (THEATER.stageGround) THEATER.stageGround.position.set(cx, 0, cz);
-  if (THEATER.stageGrid) THEATER.stageGrid.position.set(cx, 0.02, cz);
-  if (THEATER.stageLight) THEATER.stageLight.position.set(cx, 12, cz);
-  const cams = THEATER.cams;
-  // 0 TOP
-  cams[0].position.set(cx, 24, cz); cams[0].lookAt(center);
-  // 1 FIRST PERSON (killer eyes)
-  if (killer) {
-    const f = new THREE.Vector3(-Math.sin(killer.rotY), 0, -Math.cos(killer.rotY));
-    cams[1].position.set(killer.x, (killer.y || 1) + 0.6, killer.z);
-    cams[1].lookAt(cams[1].position.clone().add(f));
-  }
-  // 2 LEFT
-  cams[2].position.set(cx - 10, 3, cz); cams[2].lookAt(center);
-  // 3 RIGHT
-  cams[3].position.set(cx + 10, 3, cz); cams[3].lookAt(center);
-  // 4 THIRD PERSON (behind killer)
-  if (killer) {
-    const f = new THREE.Vector3(-Math.sin(killer.rotY), 0, -Math.cos(killer.rotY));
-    cams[4].position.set(killer.x - f.x*4, (killer.y||1)+2.5, killer.z - f.z*4);
-    cams[4].lookAt(center);
-  }
-  // 5 OPPONENT POV (victim eyes)
-  if (victim) {
-    const f = new THREE.Vector3(-Math.sin(victim.rotY), 0, -Math.cos(victim.rotY));
-    cams[5].position.set(victim.x, (victim.y||1)+0.6, victim.z);
-    cams[5].lookAt(cams[5].position.clone().add(f));
-  }
-  // Render the 6 viewports in a 2-col × 3-row grid
-  const W = renderer.domElement.width, H = renderer.domElement.height;
-  const cw = W / 2, ch = H / 3;
-  renderer.setScissorTest(true);
-  for (let k = 0; k < 6; k++) {
-    const col = k % 2, rowFromTop = Math.floor(k / 2);
-    const x = col * cw;
-    const y = H - (rowFromTop + 1) * ch; // GL origin is bottom-left
-    renderer.setViewport(x, y, cw, ch);
-    renderer.setScissor(x, y, cw, ch);
-    for (const id in THEATER.ghosts) { const G = THEATER.ghosts[id]; G.mesh.visible = !(k === 1 && G.isKiller || k === 5 && G.isVictim); }      // nobody sees the inside of their own head
-    cams[k].aspect = cw / ch; cams[k].updateProjectionMatrix();
-    renderer.render(scene, cams[k]);
-  }
-  renderer.setScissorTest(false);
-  renderer.setViewport(0, 0, W, H);
-}
+const THEATER = { active: false };           // the replay from six cameras: kill-theater.js, fetched when somebody watches one
 
 // 🏋️ Weapon weights — how much the equipped item slows your move speed.
 // 0 = no penalty (fast), 1 = -100% (frozen). Floor of 0.15 enforced.
@@ -22938,7 +19965,8 @@ const MELEE_ABILITIES = {
     playSoundEvent('melee_heavy', { volume: 0.9, pitch: 1.35, minGap: 0 });
   },
   melee_wall(item) {                                       // 🧱 Trowel: no room for a wall means nothing spent
-    if (!window.PVP_TROWEL?.build()) return false;
+    if (!window.PVP_TROWEL) { fetchedOrSaid('trowel'); return false; }
+    if (!window.PVP_TROWEL.build()) return false;
     playAbilitySwing(item);
   },
   melee_meteor(item, ab, now) {                            // 🌠 Meteor Hammer: nothing to hook means nothing spent
@@ -24702,7 +21730,7 @@ function tryShoot() {
   if (SOCIAL_VIEW.mode) return;
   if (MISSILE_CAM.active) return;                                                // your hands are on the missile
   if ((!pointerLocked && !gameStarted) || isDead) return;
-  if (currentWeapon?.id==='fission_disc') {window.PVP_FISSION_DISC?.fire();return;}
+  if (currentWeapon?.id==='fission_disc') { withPack('disc', () => window.PVP_FISSION_DISC.fire()); return; }
   if (currentWeapon?.id==='harpoon_gun' && window.PVP_TETHER_WEAPONS?.full) { dryFire();return; }
   weaponReadyUntil = performance.now()+220;
   if (reloading) {
@@ -26206,6 +23234,7 @@ function cancelReload() {
   if (!reloading) return;
   _reloadToken++;                       // any timer still pending is now stale
   reloading = false;
+  stopReloadSound();
   const m = _reloadSt?.model || weaponModels[currentWeaponIdx];       // the gun being loaded, which may not be the one in hand by now
   if (_reloadSt) { clearTimeout(_reloadSt.timer); _reloadSt.done = true; _reloadSt = null; }
   const flash = document.getElementById('reload-flash');
@@ -33865,7 +30894,7 @@ function _playSkinFinisher(kind, targetId, killerId = null) {
 function playChosenFinisher(targetId, id, killerId) {
   const mesh = remoteMeshes[targetId];
   const fin = FINISHERS.find(f => f.id === id);
-  if (!mesh || !mesh.visible || !fin) return false;
+  if (!mesh || !mesh.visible || !fin || (fin.extra && !FINISHER_MOVES[id])) return false;      // (a pack's moves come with the skins)
   if (mesh._finisher && performance.now() < mesh._finisher.until) return true;           // already being finished
   const color = fin.color || 0xffffff, pos = mesh.position.clone().add(new THREE.Vector3(0, 1.05, 0));
   mesh._finisher = { id, until: performance.now() + 4200 };                               // owns the body: the ragdoll keeps off it
@@ -33891,6 +30920,7 @@ function playChosenFinisher(targetId, id, killerId) {
 // A dummy in front of you, finished the way you picked, so you can see it (🎭 SKINS → FINISHER → PREVIEW).
 function previewFinisher(id) {
   if (!gameStarted) return false;
+  if (!havePack('skins')) { whenLooks('skins', () => previewFinisher(id)); return true; }
   const key = 'finisher_preview';
   removeBody(key);
   const fwd = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
@@ -34677,7 +31707,7 @@ function flashDamagedCharacter(mesh){
         if(clones.has(material))return clones.get(material);
         const m=material.clone();
         m.color?.setHex(0xff3333);
-        if(m.emissive){m.emissive.setHex(0xff1515);m.emissiveIntensity=.8;}
+        if(m.emissive){m.emissive.setHex(0xff1515);m.emissiveIntensity=.4;}
         clones.set(material,m);state.materials.add(m);state.originalByTint.set(m,material);return m;
       };
       const original=o.material,red=Array.isArray(original)?original.map(tint):tint(original);
@@ -34974,6 +32004,8 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   const splashId = weaponId + '_splash';
   const damageRemotes = opts.damageRemotes !== false;
   const damagePlayer = !!opts.damagePlayer;
+  // Not through a wall, as with grenades: the chest or the head has to be in the open.
+  const reaches = (x, chest, z) => openLine(pos.x, pos.y, pos.z, x, chest, z) || openLine(pos.x, pos.y, pos.z, x, chest + .6, z);
   if (damageRemotes) for (const dest of mapDestructibles) {
     if (dest.mapName !== activeMapName || dest.hp <= 0 || (!dest.structureKind && dest.type !== 'explosive_barrel')) continue;
     const target = dest.colliderRef ? dest.colliderRef.clampPoint(pos,new THREE.Vector3()) : dest.mesh.position.clone().add(new THREE.Vector3(0,.8,0));
@@ -34997,13 +32029,13 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
         continue;
       }
       target.y += 1.0;
-      if (pos.distanceTo(target) <= radius) {
+      if (pos.distanceTo(target) <= radius && reaches(target.x, target.y, target.z)) {
         emitHit(pid, `rocket_${myId}_${Date.now()}_${pid}`, splashId, target);
         spawnHitParticle(target);
       }
     }
   }
-  if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius) {
+  if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius && reaches(camera.position.x, camera.position.y - .6, camera.position.z)) {
     if(opts.bossOwner)botHitsMe(opts.bossOwner,splashId,false);
     else applyBotDamageToPlayer(splashId, null);
   }
@@ -35594,7 +32626,7 @@ function updateBullets(dt) {
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
           spawnHitParticle(wallHitPt);
           if (b._booms) {
-            rocketExplode(wallHitPt, b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
+            rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
           } else {
             spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
           }
@@ -35712,7 +32744,7 @@ function updateBullets(dt) {
         // projectile kind rather than two hardcoded ids, so every launcher in
         // the roster explodes instead of only the two rockets.
         if (b._booms || adminExplosiveShot(b)) {
-          rocketExplode(wallHitPt, adminBoomId(b), null, { damagePlayer: false, skinLook: b.skinLook });
+          rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), adminBoomId(b), null, { damagePlayer: false, skinLook: b.skinLook });      // (off the wall: this side of it is what it reaches)
           removeBullet(); continue;
         }
         // Bouncing weapons (prism, pulse disc, pinball): reflect off wall and speed up
@@ -36491,7 +33523,7 @@ function updateSwitchbladeHUD() {
 function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
   const ringGeo = new THREE.RingGeometry(radius * 0.85, radius, 24);
   const ringMat = new THREE.MeshBasicMaterial({ color: opts.color || 0xff5522, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
-  const ring = opts.acid ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
+  const ring = opts.acid || !window.PVP_FLAMES ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
   if(!opts.acid){ringGeo.dispose();ringMat.dispose();}
   ring.rotation.x = -Math.PI / 2;
   const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, y = floor > -1000 ? floor : pos.y;      // it lies on the floor it fell on, upstairs too
@@ -36539,28 +33571,7 @@ function enemyStepSound(x, z, opts = {}) {
   if (d < 1.2) gain = Math.max(gain, 0.8);
   return { gain, pan: Math.max(-0.9, Math.min(0.9, right)), lowpass: occluded ? 650 : ahead < -0.25 ? 2600 : 9000, dist: d, occluded };
 }
-function playEnemyFootstep(x, y, z, snd, vol = 1, pitch = 1) {
-  const ctx = getAudioCtx();
-  if (!ctx || !snd || snd.gain <= 0.005) return;
-  unlockAudio();
-  const out = ctx.createGain();
-  out.gain.value = 1;
-  let tail = out;
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass'; lp.frequency.value = snd.lowpass; lp.Q.value = 0.7;
-  tail.connect(lp); tail = lp;
-  if (ctx.createStereoPanner) {
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = snd.pan;
-    tail.connect(pan); tail = pan;
-  }
-  tail.connect(ctx.destination);
-  const start = ctx.currentTime + 0.002;
-  const m = snd.gain * vol * ENEMY_STEPS.base * SOUND_MIX;
-  playFilteredNoise(ctx, start, 0.07, out, 0.30 * m, 'lowpass', 420 * pitch, 0.7);
-  playFilteredNoise(ctx, start, 0.025, out, 0.10 * m, 'bandpass', 1500 * pitch, 0.9, 0.001, 0);
-  playTone(ctx, start, 0.05, out, 130 * pitch, 60 * pitch, 0.18 * m, 'sine');
-}
+function playEnemyFootstep(x, y, z, snd, vol = 1, pitch = 1) { playStepSound(snd, vol, pitch); }
 function updateEnemyFootsteps(dt) {
   if (!(dt > 0) || GAMEPLAY_SETTINGS.enemyFootsteps === false) return;
   if (inLobby || isDead || !gameStarted || SOCIAL_VIEW.mode) { _stepState.clear(); return; }
@@ -37346,6 +34357,7 @@ function feel2Css() {
   .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
   .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
   body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
+  body.touch-ui:has(.intro-card) #weapon-selector { visibility: hidden; }
   body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
   .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
@@ -37473,7 +34485,7 @@ function showMatchIntroCard() {
         (localEntityTeam(id) === localEntityTeam(myId) ? mine : theirs).push(p.name);
       }
       const list = a => a.length ? a.slice(0, 5).join(' · ') + (a.length > 5 ? ` · +${a.length - 5}` : '') : '—';
-      const modeId = currentModeId(), mode = modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
+      const modeId = currentModeId(), mode = match.cfg?.quick ? window.PVP_EASY.label(match.cfg) : modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
       const el = document.createElement('div'); el.className = 'intro-card';
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
@@ -37707,20 +34719,18 @@ function updateSpectatorHUD() {
 const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['flamethrower_burn',3],
   ...WEAPONS.map(w => [w.id, w.damage]),
-  ...MELEE_ITEMS.map(m => [m.id, m.damage]),
+  ...MELEE_ITEMS.map(m => [m.id, m.damage]),      // (what is an item is not named again below: the item's own number is the server's too)
   ['ak20_skin_twin', 20], ['ak20_skin_tracking', 25], ['ak20_skin_swarm', 17],
   ['pistol_skin_darker', 21], ['pistol_skin_bluish', 20], ['revolver_skin_rusty', 57],
   ['ak20_skin_cardboard', 29], ['ak20_skin_midnight', 31], ['sg8_skin_duck_tape', 17],
   ['sg8_skin_confetti', 16], ['srx_skin_taped_laser', 92], ['paintball_skin_moldy', 39],
   ['flamethrower_skin_water', 9], ['crossbow_skin_noodle', 76], ['minigun_skin_arcade', 7],
   ['rpg_skin_soda', 118],
-  ['mg42', 15], ['bat', 38], ['sabre', 45], ['frying_pan', 32], ['sledge', 70],
-  ['spear', 50], ['spear_throw', 85], ['pickle', 22], ['shield_charge', 60], ['bat_crowd_clear', 100], ['fists_uppercut', 50], ['zombie_claw', 30], ['sledge_hop', 20], ['sledge_spin', 40], ['fists_cross', 35], ['axe_upper', 45], ['axe_airwhirl', 50], ['axe_chop', 70], ['sabre_slash', 40], ['sabre_rise', 55], ['bat_swing', 32], ['bat_back', 38], ['bat_homerun', 70], ['pan_clang', 22], ['pan_dong', 50], ['shield_bash', 25], ['spear_thrust', 40], ['spear_sweep', 38], ['spear_skewer', 65],
+  ['spear_throw', 85], ['pickle', 22], ['shield_charge', 60], ['bat_crowd_clear', 100], ['fists_uppercut', 50], ['zombie_claw', 30], ['sledge_hop', 20], ['sledge_spin', 40], ['fists_cross', 35], ['axe_upper', 45], ['axe_airwhirl', 50], ['axe_chop', 70], ['sabre_slash', 40], ['sabre_rise', 55], ['bat_swing', 32], ['bat_back', 38], ['bat_homerun', 70], ['pan_clang', 22], ['pan_dong', 50], ['shield_bash', 25], ['spear_thrust', 40], ['spear_sweep', 38], ['spear_skewer', 65],
   // Opera/Doomsday map hazards — without these, applyBotDamageToPlayer's own
   // ||25 fallback silently underdealt them too (#51).
   ['chandelier', 200], ['debris', 120], ['lightning_strike', 70],
-  ['knife_instakill', 999], ['chainsaw', 45], ['katana', 65], ['knife', 80],
-  ['lightsabre', 72], ['riot_shield', 18], ['baguette', 16], ['screwdriver', 20],
+  ['knife_instakill', 999],
   // New ability-shot weapon ids
   ['m1_garand_ab', 150], ['plasma_storm', 35], ['arc_overload', 70],
   ['singularity', 90], ['rotten_potato', 40], ['sticker_bomb', 35],
@@ -37728,55 +34738,41 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['gatecrasher_slug', 40], ['gatecrasher_beam', 40],
   ['cyroclasm_laser', 10], ['storm_bloom_ball', 100], ['storm_bloom_aura', 10],
   ['hellfire_burn',7],['hellfire_pool',10],
-  ['arc_torrent', 5], ['firework_launcher', 50], ['switchblade_gun', 50], ['switchblade_charged', 100],
+  ['switchblade_charged', 100],
   ['lancer_blade', 50],   // ⚔️ Lancer bayonet-charge hit (main shot uses the WEAPONS 'lancer' damage)
   ['molotov_burn', 10], ['molotov_fire', 5],  // 🔥 inside-the-flames tick / lingering on-fire DOT
   ['rpg_splash', 70], ['bazooka_splash', 85], ['gravity_cannon_splash', 20], ['gravity_cannon_c1', 7], ['javelin_launcher_splash', 70], // rocket area splash
   ['grenade_launcher_splash', 54], ['gravity_launcher_splash', 45], ['potato_cannon_splash', 36], ['mortar_rifle_splash', 51], ['firework_launcher_splash', 30], ['shockwave_launcher_splash', 29], ['storm_cannon_splash', 42], ['pinball_launcher_splash', 36], ['nebula_mortar_splash', 66],  // 💣 launcher area splash (60% of the direct hit)
   // 3rd-batch primaries + abilities
-  ['flechette', 16], ['rpd'], ['burst_cannon', 40], ['sg8'],
-  ['coilgun', 92], ['smart_smg', 9], ['amr', 180], ['air_rifle', 34],
-  ['shockwave_launcher', 48], ['twin_ar', 20],
   ['coilgun_ab', 220], ['needle_storm', 16], ['vent_burst', 30], ['dragon_breath', 4],
   // 3rd-batch secondaries
-  ['machine_revolver', 24], ['pistol'], ['emp_burst', 25],
+  ['emp_burst', 25],
   // 3rd-batch melees
-  ['combat_axe', 78], ['combat_axe_throw', 120], ['shock_baton', 32],
+  ['combat_axe_throw', 120],
   // 3rd-batch supports
   ['hunter_drone', 100], ['emp_grenade', 25], ['sticky_charge', 120], ['satchel', 140],
   // 😈 P2W batch
-  ['swarm_rifle', 11], ['painter_beam'], ['storm_cannon', 70], ['minigun'],
-  ['throwing_axes'], ['auto_revolver', 42],
-  ['titan_hammer', 95], ['vampire_blade', 52],
   ['orbital_strike', 250], ['guardian_drone', 14], ['nano_shield', 0], ['tesla_coil', 16],
   ['acid_pool', 8], ['bee_sting', 5],   // 🧪 acid tick / 🐝 bee sting
   ['thunderstorm', 60],
   // Lazy weapons batch
-  ['frost_blaster', 3], ['boss_minigun', 11], ['boss_missile', 55], ['boss_mortar', 70], ['boss_laser', 16], ['boss_orb', 24], ['boss_shock', 45], ['boss_acid', 12], ['boss_uzi', 8], ['boss_rail', 65], ['air_grenade', 15], ['land_mine', 298], ['frost_freeze', 9999],
+  ['boss_minigun', 11], ['boss_missile', 55], ['boss_mortar', 70], ['boss_laser', 16], ['boss_orb', 24], ['boss_shock', 45], ['boss_acid', 12], ['boss_uzi', 8], ['boss_rail', 65], ['air_grenade', 15], ['land_mine', 298], ['frost_freeze', 9999],
   // 🔬 Tech / Physics batch
-  ['prism_launcher', 38], ['foam_cannon', 18], ['airburst_projector', 22], ['glassmaker', 28],
-  ['freeze_gun'], ['seismic_hammer', 70], ['painter_beam', 6], ['portal_launcher', 10],
-  ['glassmaker'], ['gravity_paint', 4], ['traffic_controller', 4], ['pinball_launcher', 60],
   ['hyper_disc', 80],
   // Map hazards
   ['lava', 4],
   ['acid', 6],
   ['explosive_barrel', 100],
   // The classic
-  ['fists', 50],
   // 👑 BR vehicle guns
   ['jeep_gun', 22],
   // 🪖 ADMIN weapons + ability shots
-  ['gau19', 50], ['mk44', 25], ['xm7', 60], ['barrett', 250], ['barrett_ab', 600],
-  ['m134', 15], ['hkmp7', 30], ['p90_spec', 22],
-  ['desert_eagle', 65], ['desert_eagle_ab', 195], ['m1911', 50], ['m1911'], ['ppk_ab', 135],
-  ['glock18', 30], ['five_seven', 40],
-  ['karambit', 80], ['bayonet', 100], ['tomahawk', 120], ['tomahawk_throw', 180],
-  ['ots04', 90], ['garrote', 9999],
+  ['barrett_ab', 600],
+  ['desert_eagle_ab', 195], ['ppk_ab', 135],
+  ['tomahawk_throw', 180],
   ['c4', 200], ['claymore', 250], ['stun_grenade', 10], ['thermite', 8],
   ['predator_uav', 0], ['care_package', 0], ['tac_nuke', 500],
   // New melees
-  ['crowbar', 32], ['fire_axe', 85], ['nunchucks', 22], ['umbrella', 18], ['yoyo', 30],
 ]);
 // 🛹 Does a bot's shot actually connect with the player's hitbox this frame?
 // Models the bot firing from gun height toward a "standing center-mass" aim
@@ -38203,24 +35199,10 @@ socket.on('chatLine', data => {
   showPlayerSpeech(data.id, `${data.emoji || '💬'} ${I18N.exact(data.text)}`, data.color || '#fff');
 });
 socket.on('playerJoined', p => {
-  if (p.id === myId) return;            // (the server's word that you came in: 'init' said more)
+  if (p.id === myId || p.ownerId === myId) return;            // (the server's word that you came in: 'init' said more; or that your bots did, some of which may be gone again)
   p = fromWire(p);
   players[p.id] = p;
-  // Skip mesh creation for bots we already spawned locally (avoid duplicates)
   if (!remoteMeshes[p.id]) spawnRemotePlayer(p);
-  // If it's our bot and not yet in gameBots (edge-case fallback), add it
-  if (p.isBot && p.ownerId === myId && !gameBots.find(b => b.id === p.id)) {
-    gameBots.push({
-      id: p.id, team: p.team, weaponId: p.weaponId,
-      x: p.x, z: p.z, rotY: 0, hp: p.hp || 300,
-      dead: false, state: 'chase',
-      wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0,
-      lastShot: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0,
-      prevHp: p.hp || 300, coverPt: null,
-    });
-    const mesh = remoteMeshes[p.id];
-    if (mesh) mesh.position.set(p.x, 0, p.z);
-  }
 });
 socket.on('playerLeft',   id => {
   delete players[id];
@@ -39382,8 +36364,8 @@ function explodeGrenade(g) {
     return;
   }
   // A locally simulated enemy grenade can hurt you.
-  if (camera.position.distanceTo(pos.clone().setY(camera.position.y)) < RADIUS) {
-    applyBotDamageToPlayer('frag', null);
+  if (camera.position.distanceTo(pos.clone().setY(camera.position.y)) < RADIUS && hasLineOfSight(pos.x, pos.z, camera.position.x, camera.position.z, pos.y + 0.3, camera.position.y)) {
+    applyBotDamageToPlayer('frag', g.ownerId || null);
   }
 }
 
@@ -42061,7 +39043,8 @@ function pushKillfeed(targetId, killerId) {
     #ammo.low #ammo-count { animation: polAmmo 0.55s ease-out 1; display: inline-block; }
     @keyframes polAmmo { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
     @media (max-width:600px), (max-height:440px) { .pol-mk { top:17%; } .pol-mk b { font-size:19px; } .pol-mk-caption { min-height:45px; } }
-    @media (max-width:600px) and (orientation:portrait) { body.touch-ui .pol-mk { top:224px; } }      /* under the kills and the messages */
+    @media (orientation:portrait) { body.touch-ui .pol-mk { top:212px; } }      /* (under the kills and the messages) */
+    @media (orientation:portrait) { body.touch-ui:has(.pol-mk) #easy-steps { visibility:hidden; } }      /* (the first steps are right there: they wait) */
     @media (hover: hover) {
       div[id$="-panel"] button, #mode-screen button, #shop-screen button, #match-over-screen button, #death-screen button, #loadout-screen button, #login-screen button, #waiting-screen button { transition: filter 0.12s ease, box-shadow 0.12s ease; }
       div[id$="-panel"] button:hover:not(:disabled), #mode-screen button:hover:not(:disabled), #shop-screen button:hover:not(:disabled), #match-over-screen button:hover:not(:disabled), #death-screen button:hover:not(:disabled), #loadout-screen button:hover:not(:disabled), #login-screen button:hover:not(:disabled), #waiting-screen button:hover:not(:disabled) { filter: brightness(1.2); box-shadow: 0 0 0 1px rgba(136,255,204,0.5), 0 0 12px rgba(136,255,204,0.22); }
@@ -42309,6 +39292,7 @@ function bossBarUi() {
   U.num.textContent = Math.ceil(hp).toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US'); U.num.style.textAlign = 'center';
 }
 MODE_RULES.boss = {
+  enter() { camera.position.set(BOSS.player[0], 1.65, BOSS.player[1]); faceToward(BOSS.pos[0], BOSS.pos[1]); },      // the far end, facing it
   botBack: () => false,
   back: () => ({ text: 'The boss still stands' }),
   start: () => startBossFight(),
@@ -42775,7 +39759,9 @@ const LS_PLAYER = [0, 0], LS_ALLIES = [[-6, -3], [6, -3], [0, 5]];
 const LS_FIRST_MS = 5000, LS_BREAK_MS = 7000, LS_CAP = 30, LS_HEAL = 60, LS_RESPAWN_MS = 6000, LS_MAX_MS = 75000;
 MODE_RULES.laststand = {
   botBack: () => false,      // (the fallen come back when the wave is over)
-  back: () => lsAlliesUp() ? { ms: LS_RESPAWN_MS, place() { camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30); }, shield: 3000 } : { text: 'Your whole team is down' },
+  back: () => lsAlliesUp() ? { ms: LS_RESPAWN_MS, place: MODE_RULES.laststand.enter, shield: 3000 } : { text: 'Your whole team is down' },
+  enter() { camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30); },      // in the farmhouse
+  botSpot(i, team) { const [x, z] = LS_ALLIES[i % LS_ALLIES.length]; return team === 'ally' && { x, z }; },
   init: () => initLastStand(),
   kill: (id, killer) => onLastStandKill(killer, id),
   tick(dt) { if (match.roundActive) updateLastStand(dt); },
@@ -42888,7 +39874,10 @@ const DDAY_WAVES     = [12, 12, 26];
 MODE_RULES.dday = {
   teamMvp: true,
   botBack: bot => bot.team === 'ally',      // the gunners come back, the troops they stop do not
-  back: () => ({ ms: 3000, place() { camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); }, shield: 3000 }),
+  back: () => ({ ms: 3000, place: MODE_RULES.dday.enter, shield: 3000 }),
+  map: 'battlefield',
+  enter() { camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); },      // the first bunker is yours,
+  botSpot: (i, team) => team === 'ally' && { x: DDAY_BUNKER_XS[i + 1] || 0, z: DDAY_BUNKER_Z },                          // the others are theirs
   init: () => initDDay(),
   start() { showAnnouncement('D-DAY', 'Defend the hill! Enemies incoming!', '#ff9944', 2800); inMatch(3000, () => startDDayPhase('grenades')); },
   kill: (id, killer) => onDDayKill(id, killer),
@@ -42906,7 +39895,6 @@ MODE_RULES.dday = {
 const ddayTroopsUp = () => gameBots.reduce((n, b) => n + (b.team === 'enemy' && !b.dead ? 1 : 0), 0);
 function initDDay() {
   ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0 };
-  activateMap('battlefield');
   for (const bot of gameBots) if (bot.team === 'ally') { bot.state = 'turret'; bot.weaponId = 'mg42'; }
   updateMatchHUD();
 }
@@ -43015,41 +40003,6 @@ function updateDDayGrenades(dt) {
     scene.remove(g.mesh); ddayGrenades.splice(i, 1);
     spawnAbilityAOEFX(at.clone().setY(0.1), 1.6, 0xff6600);
   }
-}
-
-function restartElimRound(lastWinner) {
-  if (!match || match.over) return;   // the match can end while this waits (an opponent left, #46)
-  if (lastWinner !== null) match.round++;
-  clearRadiation();
-  resetMapStructures(activeMapName);
-  resetPlayerForRound();
-  holdForRoundStart();
-  grantSpawnShield(3000);
-  requestPointerLockSafe();
-  // Respawn all bots back to their team edges with full health and fresh weapons
-  const allyCount   = gameBots.filter(b => b.team === 'ally').length;
-  const enemyCount  = gameBots.filter(b => b.team === 'enemy').length;
-  const allyIdx     = { i: 0 }, enemyIdx = { i: 0 };
-  for (const bot of gameBots) {
-    const isAlly = bot.team === 'ally';
-    const count  = isAlly ? allyCount : enemyCount;
-    const idx    = isAlly ? allyIdx.i++ : enemyIdx.i++;
-    const sp     = botSideSpawn(idx, count, bot.team);
-    bot.dead = false; bot.hp = 300; bot.prevHp = 300; bot.stuckTimer = 0;
-    bot.state = bot.team === 'ally' ? 'chase' : 'chase';
-    bot.weaponId = bot.spawnWeaponId || bot.weaponId;
-    bot.lastShot = Date.now() + Math.random() * 1500;
-    if (players[bot.id]) {
-      players[bot.id].hp = 300;
-      players[bot.id].dead = false;
-      players[bot.id].weaponId = bot.weaponId;
-    }
-    bot.x = sp.x; bot.z = sp.z;
-    bot.wanderAngle = Math.random() * Math.PI * 2;
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, weaponId: bot.weaponId });
-  }
-  inMatch(1200, startMatchRound);
 }
 
 function updateMatchTimer(dt) {
@@ -43181,538 +40134,6 @@ function endMatch(winner, reason, hostMvp) {
     matchEpoch++; cancelAutoRespawn(); _pendingDeathJobs.clear(); _afterKillcam.length = 0;
     stopKillcam(); try { stopKillerView(); } catch (e) {} exitSpectator(); resetPlayerView(); stopSocialView();
   }
-}
-
-// ── Bot AI ─────────────────────────────────────────────────────────────────
-// 👑 King of the Hill: a hundred fighters, so nobody has a side. Each spawn tries thirty open spots anywhere in the
-// valley and takes the one farthest from everybody already standing. Open means: no trunk, rock or wall within four metres, nothing overhead.
-let _brTaken = [];
-const TREE_CROWN = 4.8;                                               // metres round the trunk of a tree of size 1 (public/tree-prop.js)
-// the trees and rocks of a map that nobody bumps into, so they are not among the wallColliders: [x, z, how far they reach]
-function looseThings(land, b) {
-  return (land?.trees || []).map(t => [t[0], t[2], t[3] * TREE_CROWN]).concat((land?.rocks || []).filter(t => t[3][1] > 0.6).map(t => [t[0], t[2], Math.max(t[3][0], t[3][2])]))
-    .filter(([x, z]) => Math.abs(x) < b.halfX + 60 && Math.abs(z) < b.halfZ + 60);
-}
-function brSpawnSpot() {
-  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), land = MAP_TERRAIN[activeMapName];
-  const now = Date.now(); _brTaken = _brTaken.filter(t => now - t.at < 8000);
-  const others = _brTaken.concat(gameBots.filter(o => !o.dead));
-  if (!isDead && match?.type === 'br') others.push(camera.position);
-  let best = null, far = -1;
-  const loose = land ? land.loose ||= looseThings(land, b) : [];
-  for (let tries = 0, found = 0; tries < 600 && found < 30; tries++) {
-    const room = tries < 400 ? 4 : 0.8;                               // (a map with hardly any open ground)
-    const x = (Math.random() * 2 - 1) * (b.halfX - 12), z = (Math.random() * 2 - 1) * (b.halfZ - 12), y = land ? land(x, z) : 0;
-    if (!floorExistsAt(x, z) || land?.unsafe?.(x, z) || wallColliders.some(c => x > c.min.x - room && x < c.max.x + room && z > c.min.z - room && z < c.max.z + room && c.max.y > y + 0.6 && c.min.y < y + 12)) continue;
-    if (loose.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 2)) continue;
-    found++;
-    let near = Infinity;
-    for (const o of others) near = Math.min(near, Math.hypot(x - o.x, z - o.z));
-    if (near > far) { far = near; best = { x, z, y }; }
-  }
-  best = best || { x: 0, z: 0, y: land ? land(0, 0) : 0 };
-  _brTaken.push({ x: best.x, z: best.z, at: now });
-  return best;
-}
-// You stand on such a spot and look where there is most open ground (the sea does not count); of several such ways, the one nearest to the middle of the map.
-function standInTheOpen(at) {
-  camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
-  const land = MAP_TERRAIN[activeMapName] || (() => 0), eye = camera.position.y, WAYS = 24, REACH = 60, turn = i => i / WAYS * Math.PI * 2;
-  const loose = (land.loose || []).filter(([x, z, r]) => Math.hypot(x - at.x, z - at.z) < REACH + r);
-  const walls = wallColliders.filter(c => c.max.y > eye && c.min.y < eye && c.max.x > at.x - REACH && c.min.x < at.x + REACH && c.max.z > at.z - REACH && c.min.z < at.z + REACH);
-  const open = Array.from({ length: WAYS }, (_, i) => {
-    for (let d = 2; d < REACH; d += 2) {
-      const x = at.x + Math.sin(turn(i)) * d, z = at.z + Math.cos(turn(i)) * d;
-      if (land(x, z) > eye || land.unsafe?.(x, z) || loose.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r) || walls.some(c => x > c.min.x && x < c.max.x && z > c.min.z && z < c.max.z)) return d;
-    }
-    return REACH;
-  });
-  const middle = Math.atan2(-at.x, -at.z), side = (i, k) => open[(i + k + WAYS) % WAYS];
-  const good = i => side(i, 0) + side(i, 1) + side(i, -1) + (side(i, 2) + side(i, -2)) / 2 + 20 * Math.cos(turn(i) - middle);
-  const best = open.map((_, i) => i).sort((a, b) => good(b) - good(a))[0];
-  faceToward(at.x + Math.sin(turn(best)), at.z + Math.cos(turn(best)));
-}
-function botSideSpawn(idx, count, team) {
-  if(selectedModeConfig?.type==='lobby')return lobbySpawnPoint(idx);
-  if (selectedModeConfig?.type === 'br') return brSpawnSpot();
-  if (ffaMode()) { const s = ffaPickSpawn(); if (s) return s; }                      // free for all: everybody scatters (see ffaPickSpawn)
-  // Last Stand: the teammates stand in the farmhouse with you
-  if (selectedModeConfig && selectedModeConfig.type === 'laststand' && team === 'ally') {
-    const sp = LS_ALLIES[idx % LS_ALLIES.length];
-    return { x: sp[0], z: sp[1] };
-  }
-  { const S = MAP_SPAWNS[activeMapName]; if (S) {   // a hand-built map names where each side starts
-    const r = absTeam(team) === 'ally' ? S.ally : S.enemy, f = count <= 1 ? Math.random() : idx / (count - 1);
-    return { x: r.x0 + (r.x1 - r.x0) * (0.1 + 0.8 * f) + (Math.random() - 0.5) * 2, z: r.z0 + Math.random() * (r.z1 - r.z0) }; } }
-  if (selectedModeConfig && selectedModeConfig.forcedMap === 'base_raid') {
-    if (absTeam(team) === 'ally') {
-      const xs = [-16, -8, 8, 16, 0, -22, 22];
-      return { x: xs[idx % xs.length] + (Math.random() - 0.5) * 3, z: 50 + Math.random() * 10 };
-    }
-    const guardPosts = [
-      [-32,-34], [-18,-34], [0,-34], [18,-34], [32,-34],
-      [-34,-12], [34,-12], [-33,18], [33,18],
-      [-20,10], [20,10], [-14,28], [14,28],
-      [-8,-20], [8,-20], [0,-8], [0,22], [-36,35], [36,35],
-    ];
-    const p = guardPosts[idx % guardPosts.length];
-    return { x: p[0] + (Math.random() - 0.5) * 4, z: p[1] + (Math.random() - 0.5) * 4 };
-  }
-  // D-Day ally bots: place in bunkers 1, 2, 3 (player is in bunker 0)
-  if (selectedModeConfig && selectedModeConfig.type === 'dday' && team === 'ally') {
-    const bunkerXs = DDAY_BUNKER_XS.slice(1); // bunkers 1, 2, 3
-    return { x: bunkerXs[idx] || 0, z: DDAY_BUNKER_Z }; // near slit, inside bunker
-  }
-  // Allies at z≈+32 (behind player); enemies at z≈-20 (close enough to navigate quickly)
-  const isAlly = absTeam(team) === 'ally';   // sides are absolute: my side spawns where my team does (#48)
-  // Use a wider spread floor so 1v1 / 1v2 don't stack everyone on x=0
-  const spread = Math.min(36, Math.max(14, count * 4));
-  const baseX  = count <= 1
-    ? (Math.random() - 0.5) * spread * 2          // lone bot: fully random across the spread
-    : ((idx / (count - 1)) - 0.5) * 2 * spread;
-  const xJit   = (Math.random() - 0.5) * 6;
-  const zJit   = (Math.random() - 0.5) * 6;
-  return { x: baseX + xJit, z: (isAlly ? 32 : -20) + zJit };
-}
-
-// 🎭 Per-character teammate PLAY STYLES. When you draft a comic-cast character via
-// the Character Chat, their ally bot fights in their signature style. Every
-// character shares the SAME default stat block (hp/speed/aim from
-// DEFAULT_TEAMMATE_PLAYSTYLE) — they are balanced, NOT stronger/weaker. The only
-// difference is PLAY STYLE: preferred weapons (primary/secondary/melee) + behavior
-// (personality ∈ aggressor|camper|sniper|tactician). Add only those fields here;
-// stats are inherited from the default so no character is objectively OP.
-const TEAMMATE_PLAYSTYLES = {
-  // — Main heroes —
-  kingchaos:   { primary:'minigun',     personality:'aggressor', style:'Chaotic spray-and-pray' },
-  luckylarry:  { primary:'auto_revolver',     personality:'tactician', style:'Accidental clutch' },
-  grandmaster: { primary:'srx',               personality:'sniper',    style:'Calculated picks' },
-  mirage:      { primary:'smart_smg', melee:'katana', personality:'aggressor', style:'Fast hit-and-run' },
-  // — Fan favorites —
-  bot47:       { primary:'arc_rifle',         personality:'tactician', style:'Cold precision' },
-  rager:       { primary:'sg8',      personality:'aggressor', style:'Reckless rusher' },
-  duckguy:     { primary:'potato_cannon',     personality:'aggressor', style:'Quacks & chaos' },
-  combatmedic: { primary:'glassmaker', secondary:'pistol', personality:'tactician', style:'Support' },
-  // — Girls squad —
-  sharpshooter:{ primary:'railgun',           personality:'sniper',    style:'One-shot sniper' },
-  ladymayhem:  { primary:'firework_launcher', personality:'aggressor', style:'Explosive comedian' },
-  jinx:        { primary:'pinball_launcher',  personality:'tactician', style:'Unpredictable bounce' },
-  pandora:     { primary:'grenade_launcher',  personality:'aggressor', style:'Press every button' },
-  wildfire:    { primary:'sg8',personality:'aggressor', style:'Burn it down' },
-  anarchy:     { primary:'storm_cannon',      personality:'aggressor', style:'Burn the meta' },
-  // — Specialists —
-  professional:{ primary:'srx',               personality:'sniper',    style:'Executes, never plays' },
-  afkguy:      { primary:'smart_smg',         personality:'camper',    style:'AFK but somehow cracked' },
-  ragebaiter:  { primary:'sawed_off',         personality:'camper',    style:'Says no, holds angle' },
-  noskill:     { primary:'minigun',           personality:'aggressor', style:'More bullets = more skill' },
-  pyromaniac:  { primary:'flamethrower',      personality:'aggressor', style:'MORE FIRE' },
-  engineer:    { primary:'foam_cannon',       personality:'tactician', style:'Fix it or break it' },
-  // — Bots —
-  bot604:      { primary:'arc_rifle',         personality:'sniper',    style:'Probability engine' },
-  juicebox:    { primary:'glassmaker', secondary:'pistol', personality:'tactician', style:'Hydration support' },
-  // — Weird department —
-  ghost:       { primary:'glassmaker', melee:'knife', personality:'tactician', style:'Silent flanker' },
-  nucleardave: { primary:'mortar_rifle',      personality:'aggressor', style:'Watch this' },
-  lorekeeper:  { primary:'freeze_gun',      personality:'camper',    style:'Prophesied control' },
-  tankturtle:  { primary:'rpd',       personality:'camper',    style:'Slow but unstoppable' },
-  casualbob:   { primary:'ak20',              personality:'tactician', style:'Just here for fun' },
-  goat:        { primary:'lever', melee:'katana', personality:'aggressor', style:'Actual GOAT' },
-  mrsuspicious:{ primary:'auto_revolver',     personality:'sniper',    style:'Definitely-not-aimbot' },
-  thesweat:    { primary:'ak20',              personality:'aggressor', style:'Tryhard sweat' },
-  // — Miscellaneous —
-  janitor:     { primary:'foam_cannon', melee:'bat', personality:'tactician', style:'Cleans up messes' },
-  timekeeper:  { primary:'railgun',           personality:'sniper',    style:'Never-miss timing' },
-  wildcard:    { primary:'portal_launcher',   personality:'aggressor', style:'Total chaos' },
-  panicpanda:  { primary:'sg8',      personality:'aggressor', style:'Panic-clutch sprint' },
-  dramaqueen:  { primary:'firework_launcher', personality:'aggressor', style:'Dramatic flair' },
-  shadow:      { primary:'glassmaker', melee:'knife', personality:'tactician', style:'Menacing lurker' },
-  pixelboy:    { primary:'smart_smg',         personality:'aggressor', style:'Retro tryhard' },
-};
-// Shared default stat block — every drafted teammate uses these numbers; only the
-// play-style fields above differ. (aim 0..1; speedMult scales movement; hp = health.)
-const DEFAULT_TEAMMATE_PLAYSTYLE = { personality:'tactician', speedMult:1.0, aim:0.7, hp:300, style:'Balanced' };
-
-// 🎭 Which skin each drafted comic-cast character wears. Marquee AIs get a unique
-// signature skin (cc_*); the rest map to a fitting stock skin. Keeps every teammate
-// visually distinct and recognizable as their character.
-const TEAMMATE_SKINS = {
-  kingchaos:'cc_kingchaos', luckylarry:'cc_lucky', grandmaster:'cc_grandmaster', mirage:'cc_mirage',
-  bot47:'cc_bot', bot604:'cc_bot604', rager:'cc_rager', duckguy:'cc_duck',
-  combatmedic:'cc_medic', juicebox:'cc_juicebox', sharpshooter:'cc_sharpshooter', ladymayhem:'cc_ladymayhem',
-  jinx:'cc_jinx', pandora:'cc_pandora', wildfire:'cc_wildfire', anarchy:'cc_anarchy',
-  professional:'cc_professional', afkguy:'cc_afk', ragebaiter:'cc_ragebaiter', noskill:'cc_noskill',
-  pyromaniac:'cc_pyro', engineer:'cc_engineer', ghost:'cc_ghost', nucleardave:'cc_nucleardave',
-  lorekeeper:'cc_lorekeeper', tankturtle:'cc_turtle', casualbob:'cc_casual', goat:'cc_goat',
-  mrsuspicious:'cc_suspicious', thesweat:'cc_sweat', janitor:'cc_janitor', timekeeper:'cc_timekeeper',
-  wildcard:'cc_wildcard', panicpanda:'cc_panic', dramaqueen:'cc_drama', shadow:'shadow', pixelboy:'cc_pixel',
-};
-const DRAWN_LOOKS = Object.keys(SHEET_CHARACTER_ART).filter(id => PIXEL_SKINS[id]);      // Nova, Ember, Raven and the rest: for whoever has no name of the cast
-
-
-// ── 🧠 Character match-memory ───────────────────────────────────────────────
-// After a real match, each comic-cast bot (one with a `charId`) remembers how the
-// fight went: what they killed YOU with, what YOU killed THEM with, and whether
-// their team won. chat.js reads `localStorage['pvp_char_memory']` so the character
-// can bring it up when you talk to them ("still salty you railgunned me last game").
-const CHAR_MEMORY_KEY = 'pvp_char_memory';
-function loadCharMemory() {
-  try { return JSON.parse(localStorage.getItem(CHAR_MEMORY_KEY) || '{}') || {}; } catch (e) { return {}; }
-}
-function recordCharMemory(charId, patch) {
-  if (!charId) return;
-  try {
-    const m = loadCharMemory();
-    m[charId] = { ...(m[charId] || {}), ...patch, ts: Date.now() };
-    localStorage.setItem(CHAR_MEMORY_KEY, JSON.stringify(m));
-  } catch (e) {}
-}
-// ── ⚔️ Rivalries (#31) ───────────────────────────────────────────────────────
-// Who you traded kills with this match, and who did best in it — the end screen
-// turns both into "刚才交过手 / 本局最强" rows you can challenge in one tap.
-let matchRivals = {};   // charId → { charId, name, youKilled, killedYou }
-let matchScore  = {};   // entityId → kills this match (every mode; ffaKills only counts FFA)
-let matchDeaths = {};   // entityId → deaths this match
-function resetMatchRivals() { matchRivals = {}; matchScore = {}; matchDeaths = {}; KILLCAM.buf.length = 0; }
-function noteRival(bot, field) {
-  if (!bot || !bot.charId) return;
-  const r = matchRivals[bot.charId]
-    || (matchRivals[bot.charId] = { charId: bot.charId, name: players[bot.id]?.name || bot.charId, youKilled: 0, killedYou: 0 });
-  r.name = players[bot.id]?.name || r.name;
-  r[field]++;
-}
-// Best of the match, whichever side they were on.
-function matchTopBot() {
-  let best = null;
-  for (const b of gameBots) {
-    if (!b.charId || !(matchScore[b.id] > 0)) continue;
-    if (!best || matchScore[b.id] > matchScore[best.id]) best = b;
-  }
-  return best;
-}
-
-// Friendly weapon name for the memory blurb (falls back to the id).
-function weaponDisplayName(id) {
-  const w = WEAPONS.find(ww => ww.id === id) || MELEE_ITEMS.find(mm => mm.id === id);
-  return (w && w.name) || _itemName(hitBy(id)) || window.PVP_VEHICLES?.weaponName(id) || 'something';
-}
-
-// The map the match about to start is played on. A random one is drawn once: startOnMap asks first, spawnGameBots plays it.
-// (Mirrors server.js: a pick that the mode does not deal counts as random.)
-let _drawnMap = null;
-function mapOfMatch() {
-  const { type, brMap, forcedMap } = selectedModeConfig;
-  if (type === 'br') return brMap || 'vastlands';
-  if (type === 'lobby') return 'lobby13';
-  if (forcedMap && MAP_GROUPS[forcedMap]) return forcedMap;
-  if (type === 'dday') return 'battlefield';
-  if (type === 'range') return 'range';
-  if (_drawnMap) return _drawnMap;
-  const picked = effectivePickedMap(currentModeId(), selectedMap);
-  return _drawnMap = picked === 'auto' || !MAP_GROUPS[picked] ? randomMapForMode(currentModeId()) : picked;
-}
-// Begins a match that waits for nobody else: its map is built first, behind a screen if that takes a moment.
-function startOnMap(begin) { _drawnMap = null; withMap(mapOfMatch(), begin); }
-
-function spawnGameBots() {
-  if (!selectedModeConfig) return;
-  resetMatchRivals();          // this match's kill exchanges start empty (#31)
-  matchMvpRank = null;
-  clearFeed();                 // and the lobby's messages don't follow you into it (#29)
-  // 🌐 Enter a private match BEFORE spawning bots — server will isolate this player's bots
-  // from other players who aren't in the same match. Lobby 13 is the exception: one room
-  // for everybody in it, so real players can find each other there (#46).
-  const matchId = selectedModeConfig.type === 'lobby' ? 'hub'
-    : (pvpMatch && pvpMatch.mode)
-    ? `pvp-${[myId, ...(pvpMatch.opponents || []).map(o => o.socketId)].sort().join('-')}` // shared ID for PvP-paired players
-    : `match-${myId}-${Date.now()}`;
-  // see opponentLeft — and the server keeps only the first 64 characters of a match id
-  // (enterMatch), which three or more players' ids run past; compare what it will send back
-  if (pvpMatch) pvpMatch.room = matchId.slice(0, 64);
-  socket.emit('enterMatch', { matchId, mode: currentModeId() });   // the mode counts toward FFA Legend
-
-  // ── Clean up bots/meshes/bubbles from any previous mode session ──────────
-  // 🧹 Tell the server too. It creates a player entry per bot on spawnBots and
-  // only ever reclaimed them on leaveMatch/disconnect, so every round left its
-  // bots behind server-side for the rest of the session — bodies the client had
-  // stopped simulating, which is how they end up frozen and undamageable.
-  if (gameBots.length && socket && socket.connected) {
-    socket.emit('despawnBots', gameBots.map(b => b.id));
-  }
-  for (const bot of gameBots) {
-    removeBody(bot.id);
-    if (bot._bubble) { bot._bubble.remove(); bot._bubble = null; }
-    delete players[bot.id];
-  }
-  gameBots.length = 0;
-  zombieClearPickups();
-  rangeTargets = [];
-  const rangeHud = document.getElementById('range-hud');
-  if (rangeHud && selectedModeConfig.type !== 'range') rangeHud.style.display = 'none';
-  // Reset destructibles (heal back all glass/lights/reactors)
-  for (const d of mapDestructibles) {
-    d.hp = d.maxHp;
-    if (d.mesh) d.mesh.visible = true;
-    if (d.colliderRef && !wallColliders.includes(d.colliderRef) && d.mapName === activeMapName) {
-      // collider will be re-added when activateMap runs below
-    }
-  }
-  if (pilotedVehicle) exitVehicle();
-  // ──────────────────────────────────────────────────────────────────────────
-
-  // ── The map (D-Day and the range put up their own, further down) ──
-  const mapId = mapOfMatch(); _drawnMap = null;
-  if (selectedModeConfig.type !== 'dday' && selectedModeConfig.type !== 'range') {
-    activateMap(mapId);
-    if (selectedModeConfig.type === 'obby') setObbyStage(obbyStageIndex, false);
-    const sky = MAP_GROUPS[mapId]?._skyColor;
-    if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
-  }
-
-  let { allies, enemies } = selectedModeConfig;
-  // ── 🏛️ Lobby-driven bot counts: server already computed how many bots to fill ─
-  if (pvpMatch && (pvpMatch.allyBotsToSpawn != null || pvpMatch.enemyBotsToSpawn != null)) {
-    if (!pvpMatch.isHost) {
-      // Guest: don't spawn any bots, host will broadcast them via networking
-      allies = 0; enemies = 0;
-    } else {
-      // Host spawns exactly what the server told us to
-      allies = pvpMatch.allyBotsToSpawn || 0;
-      enemies = pvpMatch.enemyBotsToSpawn || 0;
-      // If the player is on the enemy team, swap allies↔enemies in our local model
-      // (the existing code treats the player as 'ally' team by convention)
-      if (pvpMatch.team === 'enemy') {
-        const tmp = allies; allies = enemies; enemies = tmp;
-      }
-    }
-  }
-  const now = Date.now();
-  const botList = [];
-  _ffaTaken = [];                                                                   // a fresh free-for-all: nobody is placed yet
-
-  // Move the player to their team side before the round begins
-  if (selectedModeConfig && selectedModeConfig.type === 'boss') {
-    camera.position.set(BOSS.player[0], 1.65, BOSS.player[1]); faceToward(BOSS.pos[0], BOSS.pos[1]);   // Boss fight: the far end, facing it
-  } else if (selectedModeConfig && selectedModeConfig.type === 'laststand') {
-    camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30);   // Last Stand: in the farmhouse
-  } else if (selectedModeConfig && selectedModeConfig.type === 'dday') {
-    camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); // D-Day: inside bunker 0, facing enemies
-  } else if (selectedModeConfig && selectedModeConfig.type === 'range') {
-    camera.position.set(0, 1.65, 38); faceToward(0, 0); // Shooting range: down the range at the targets
-  } else if (selectedModeConfig && selectedModeConfig.type === 'obby') {
-    resetObbyPlayer(false);
-  } else if (selectedModeConfig && selectedModeConfig.type === 'lobby') {
-    { const home = window.PVP_NEXUS?.spawn || { x: 0, y: 1.65, z: 18 }; camera.position.set(home.x, home.y, home.z); faceToward(0, -31); }   // arrive at the main entrance
-  } else if (selectedModeConfig && selectedModeConfig.type === 'br') {
-    // BR: somewhere out in the valley, on its own
-    _brTaken = [];
-    standInTheOpen(brSpawnSpot());
-  } else {
-    placePlayerAtTeamSpawn();
-  }
-  socket.emit('resetSelf', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-  if (selectedModeConfig.playerHp && players[myId]) {
-    players[myId].hp = selectedModeConfig.playerHp;
-    players[myId].dead = false;
-    updateHealthHUD(selectedModeConfig.playerHp);
-  }
-
-  // 🎭 Drafted comic-cast rosters: you can pick MULTIPLE teammates AND MULTIPLE
-  // opponents in Character Chat. They fill the first slots of their team (ally
-  // slots for teammates, enemy slots for opponents).
-  const readDraft = (winKey, lsKey, legacyLsKey) => {
-    let arr = window[winKey];
-    if (!Array.isArray(arr)) {
-      try { arr = JSON.parse(localStorage.getItem(lsKey) || '[]'); } catch (e) { arr = []; }
-    }
-    if (!Array.isArray(arr)) arr = [];
-    // backward-compat: promote a single legacy id if no array is stored
-    if (!arr.length && legacyLsKey) {
-      const single = window.PVP_TEAMMATE || (() => { try { return localStorage.getItem(legacyLsKey); } catch (e) { return null; } })();
-      if (single) arr = [single];
-    }
-    return arr.filter(Boolean);
-  };
-  let   draftedAllies  = readDraft('PVP_TEAMMATES', 'pvp_teammates', 'pvp_teammate');
-  const draftedEnemies = readDraft('PVP_OPPONENTS', 'pvp_opponents', null);
-
-  // 🛋️ Lobby 13: the ENTIRE chat cast hangs out as chill ally NPCs (no draft needed).
-  // They become ally-team bots so they never attack you — with no enemies present
-  // they just wander/idle around the lounge while you organize 1v1s in the duel pit.
-  if (selectedModeConfig.type === 'lobby') {
-    draftedAllies = LOBBY_CAST ? Object.keys(window.CHAT_CAST || {}) : [];
-    allies  = draftedAllies.length + LOBBY_VISITOR_NAMES.length;
-    enemies = 0;
-  }
-
-  // ⚔️ Ordinary matches used to field "Enemy 1" and "Ally 2", so nobody in them had a
-  // name worth challenging afterwards. Any slot you did not draft now borrows an
-  // identity from the Lobby 13 cast — name, emoji and skin only. The playstyle block
-  // (aim, personality, signature loadout) stays with drafted characters, so bot
-  // difficulty is exactly what the difficulty setting says it is (#31).
-  const castPool = (selectedModeConfig.type === 'lobby' || !window.CHAT_CAST) ? []
-    : Object.keys(window.CHAT_CAST)
-        .filter(id => !draftedAllies.includes(id) && !draftedEnemies.includes(id))
-        .sort(() => Math.random() - 0.5);
-
-  const looks = []; let lap = 0;                             // the drawn characters nobody wears yet
-  const makeBot = (idx, team) => {
-    const isAlly   = team === 'ally';
-    const count    = isAlly ? allies : enemies;
-    const sp       = botSideSpawn(idx, count, team);
-    const sx = sp.x, sz = sp.z;
-    const id       = `bot_${team}_${now}_${idx}`;
-    // 💬 Drafted-character hook: the first ally slots become your drafted TEAMMATES
-    // and the first enemy slots become your drafted OPPONENTS (name + emoji + skin
-    // + playstyle), set via Character Chat. Each fills one slot, in order.
-    let name = isAlly ? `Ally ${idx+1}` : `Enemy ${idx+1}`;
-    let _teammateChar = null;
-    let _playstyle = null;
-    const _draftList = isAlly ? draftedAllies : draftedEnemies;
-    const drafted = idx < _draftList.length;
-    const lobbyPick=window.PVP_LOBBY_DRAFT?.[team]?.[idx];
-    const tmId = lobbyPick ? (lobbyPick.charId || null) : drafted ? _draftList[idx] : (castPool.pop() || null);
-    const visitorIndex=selectedModeConfig.type==='lobby'?idx-draftedAllies.length:-1;
-    const isLobbyVisitor=visitorIndex>=0;
-    {
-      const tmChar = tmId && window.CHAT_CAST && window.CHAT_CAST[tmId];
-      if (tmChar) {
-        name = tmChar.name; _teammateChar = tmChar;
-        // Every character shares the same DEFAULT stat block (hp/speed/aim); their
-        // entry only overrides PLAY STYLE (personality + signature loadout + label) —
-        // and only when you actually drafted them (#31).
-        if (drafted) _playstyle = { ...DEFAULT_TEAMMATE_PLAYSTYLE, ...(TEAMMATE_PLAYSTYLES[tmId] || {}) };
-      }
-    }
-    if(isLobbyVisitor)name=LOBBY_VISITOR_NAMES[visitorIndex];
-    else if(lobbyPick?.isVisitor)name=lobbyPick.name;
-    // 🆕 Full bot loadout — only public, normal picks. Drafted character
-    // signatures are sanitized too, so archived/admin toys never leak into bots.
-    // 🎭 Drafted teammate uses their signature loadout; everyone else rolls random.
-    const fixedM4Tower = selectedModeConfig.fixedKit === 'm4_tower';
-    const _nmLoad = selectedDifficulty === 'nightmare' && !fixedM4Tower && !_playstyle;       // 😈 a Nightmare bot's own kit: Crossbow, Revolver, Scythe
-    let weaponId = chooseBotPrimaryId(_playstyle?.primary);
-    if (fixedM4Tower) weaponId = 'm4a1_arena';
-    const _nmKit = _nmLoad && window.NM ? NM.kit() : null;                                   // 😈 nightmare-ai.js: the strongest legal guns, a Katana and a Frag (it used to be the Crossbow every time)
-    if (_nmLoad) weaponId = _nmKit ? _nmKit.primary : 'crossbow';
-    const botSecondaryId = fixedM4Tower ? null : _nmLoad ? (_nmKit ? _nmKit.secondary : 'revolver') : chooseBotSecondaryId(_playstyle?.secondary);
-    const botMeleeId     = fixedM4Tower ? null : _nmLoad ? (_nmKit ? _nmKit.melee : 'scythe') : chooseBotMeleeId(_playstyle?.melee);
-    const botUtilityId   = fixedM4Tower ? 'frag' : _nmKit ? _nmKit.utility : chooseBotSupportId(_playstyle?.utility);
-
-    // ── Create locally RIGHT NOW (no network round-trip needed) ──────────
-    // Everybody comes as themselves: a name of the cast in its own clothes, the rest as one of the drawn characters, nobody twice.
-    let botSkin;
-    if (_teammateChar && TEAMMATE_SKINS[tmId]) botSkin = TEAMMATE_SKINS[tmId];
-    else { if (!looks.length) { looks.push(...DRAWN_LOOKS); lap++; } botSkin = looks.splice(Math.random() * looks.length | 0, 1)[0]; if (selectedModeConfig.type !== 'lobby' && !lobbyPick) name = SKINS.find(s => s.id === botSkin).name + (lap > 1 ? ' ' + lap : ''); }
-    const startHp = selectedModeConfig.botHp || (_playstyle && _playstyle.hp) || 300;
-    const pData = { id, name, isBot: true, team, weaponId, ownerId: myId, skin: botSkin,
-                    x: sx, y: 1, z: sz, rotY: 0, rotX: 0,
-                    hp: startHp, maxHp: startHp, dead: false, kills: 0, deaths: 0 };
-    players[id] = pData;
-    spawnRemotePlayer(pData);                    // adds mesh to scene immediately
-    remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
-    if (_teammateChar) {
-      const _tc = _teammateChar;
-      const _ps = _playstyle || DEFAULT_TEAMMATE_PLAYSTYLE;
-      const _sub = isAlly ? (_ps.style || 'Your teammate') : `Enemy · ${_ps.style || ''}`.trim();
-      const _col = isAlly ? (_tc.color || '#88ddaa') : '#ff6677';
-      const _tag = isAlly ? 'JOINED' : 'INCOMING';
-      // Skip the staggered per-bot announcement in The Nexus — 37 of them would spam the screen.
-      if (selectedModeConfig.type !== 'lobby' && selectedModeConfig.type !== 'br') {
-        setTimeout(() => { try { showAnnouncement(`${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
-      }
-    }
-
-    // ── Attach weapon prop to bot mesh ────────────────────────────────────
-    const mesh = remoteMeshes[id];
-    if (mesh) {
-      armRemoteMesh(mesh, weaponId);
-    }
-
-    // Per-bot difficulty rolls
-    const w = WEAPONS.find(ww => ww.id === weaponId) || WEAPONS[0];
-    const diff = selectedDifficulty;
-    const tune = botTuning(diff);
-    let aimSkill   = tune.aimMin + Math.random() * tune.aimRand;
-    const reactionMs = tune.reactMin + Math.random() * tune.reactRand;
-    // Personality: weapon-matched mostly (70% hard / 80% expert), with off-roll variance for unpredictability
-    let personality = rollPersonality(weaponId, aiDifficulty(diff));
-    // 🎭 Drafted teammate overrides: signature aim + personality (clamped, never below rolled)
-    if (_playstyle) {
-      if (_playstyle.aim != null) aimSkill = Math.max(aimSkill, _playstyle.aim);
-      if (_playstyle.personality) personality = _playstyle.personality;
-    }
-    const botDPS = WEAPON_DPS_CACHE[weaponId] || 150;
-    gameBots.push({ id, team, weaponId, spawnWeaponId: weaponId, x: sx, z: sz, rotY: 0, hp: startHp, maxHp: startHp,
-                    // 🎭 Teammate playstyle flavor + which drafted character (if any) this bot is
-                    speedMult: (_playstyle && _playstyle.speedMult) || 1, playstyle: _playstyle, charId: tmId || null, skin: botSkin,
-                    // Every lobby regular can join a pad, including a full 10v10 roster.
-                    _lobbyVisitor: isLobbyVisitor,
-                    _wantsDuel: selectedModeConfig.type === 'lobby',
-                    // 🆕 Full loadout — bot will switch between these based on engagement range
-                    primaryId: weaponId, secondaryId: botSecondaryId,
-                    meleeId: botMeleeId, utilityId: botUtilityId,
-                    activeSlot: 'primary',          // 'primary' | 'secondary' | 'melee'
-                    nextUtilityAt: Date.now() + 6000 + Math.random() * 6000,
-                    utilityUsesLeft: 2,
-                    dead: false, state: 'chase',
-                    wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0,
-                    lastShot: Date.now() + Math.random() * tune.initialShotDelay, stuckTimer: 0,
-                    strafeDir: Math.random() < 0.5 ? 1 : -1,
-                    strafeFlipTimer: 0, tacTimer: 0, prevHp: 300, coverPt: null,
-                    // Difficulty fields
-                    difficulty: aiDifficulty(diff), nightmare: diff === 'nightmare', aimSkill, reactionMs, personality, dps: botDPS, tune,
-                    botAmmo: w.mag || 30, botMag: w.mag || 30, botReserve: (w.reserve === 0 ? 99999 : w.reserve) || 90,
-                    reloadUntil: 0,
-                    firstSeenAt: 0, lastSeenPos: null, lastSeenAt: 0,
-                    nextAbilityAt: Date.now() + 5000 + Math.random() * 8000,
-                    meleeChargeAbandonDist: 18,
-                    // EXPERT fields
-                    hitAndRunUntil: 0,        // timestamp: bot is in hit-and-run reposition
-                    hitAndRunTarget: null,    // {x, z} — destination for hit-and-run
-                    nextRunCheck: 0,          // throttle hit-and-run decisions
-                    currentTargetId: null,
-                    // Lazy-weapon fields
-                    y: selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, yVel: 0,   // vertical position + velocity (for air grenades)
-                    frostSlow: 100,           // 100 = full speed, 0 = frozen → instakill
-                    onLandMine: null });      // tracks which mine was triggering (prevents double-hit)
-
-    // Tell server so hit-detection events work and other players see bots
-    botList.push({ id, name, team: absTeam(team), weaponId, spawnX: sx, spawnZ: sz, hp: startHp, skin: botSkin });   // #48
-  };
-
-  for (let i = 0; i < allies;   i++) makeBot(i, 'ally');
-  for (let i = 0; i < enemies;  i++) makeBot(i, 'enemy');
-
-  // Lobby 13's cast stays on this client (#46): the hub is shared now, and every player
-  // sending their 37 would fill it with N×37 bodies. It's no-damage, so nobody else needs them.
-  if (selectedModeConfig.type !== 'lobby') for (let i = 0; i < botList.length; i += 60) socket.emit('spawnBots', botList.slice(i, i + 60));   // (the server takes 64 at a time)
-
-  // 🛋️ Lobby 13 is NOT a match — skip the entire match system (no initMatch /
-  // startMatchRound, no `match` object, no scoring/rounds/win logic). It's a
-  // standalone social hub; the cast just wanders and you organize your own duels.
-  if (selectedModeConfig.type === 'lobby') {
-    match = null;
-    inLobby = true;
-    const hud = document.getElementById('match-hud'); if (hud) hud.style.display = 'none';
-    updateLobbyServices();
-    for(const b of gameBots)if(b._lobbyVisitor){
-      const body=remoteMeshes[b.id];if(!body)continue;
-      const cv=document.createElement('canvas');cv.width=512;cv.height=96;
-      const ctx=cv.getContext('2d');ctx.textAlign='center';ctx.font='bold 32px Arial';ctx.fillStyle='#f2fffa';ctx.fillText(players[b.id].name,256,37);
-      ctx.font='20px Arial';ctx.fillStyle='#82c9b5';ctx.fillText(I18N.t('NPC VISITOR'),256,72);
-      const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:true}));
-      tag.scale.set(3,.56,1);tag.position.y=2.4;body.add(tag);
-    }
-    setTimeout(() => { try { showAnnouncement('THE NEXUS', 'Elevators on both sides · Training downstairs · Sky Deck upstairs', '#55c8ff', 3200); } catch (e) {} }, 600);
-    grantSpawnShield(0);
-    return;
-  }
-
-  inLobby = false;
-  initMatch();
-  const spawnedMatch=match;
-  holdForRoundStart();
-  setTimeout(() => {if(match===spawnedMatch)startMatchRound();}, 400 + (allies + enemies) * 40);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -44786,8 +41207,6 @@ function initRange() {
   rangeTargets = [];
   rangeStats = { shots: 0, hits: 0 };
   rangeSessionReset(); RANGE_DPS.state = 'idle';
-  activateMap('range');
-  scene.background.setHex(rangeMapGroup._skyColor);
   spawnRangeTargets();
   updateRangeHUD();
   const hud = document.getElementById('range-hud');
@@ -44837,7 +41256,7 @@ function matchSampleHealth() {
 function matchSummary(winner) {
   const S = match.stats, secs = Math.max(1, Math.round((Date.now() - (match.startedAt || Date.now())) / 1000));
   const top = Object.entries(S.byWeapon).sort((a, b) => b[1].damage - a[1].damage || b[1].shots - a[1].shots).slice(0, 6).map(([id, w]) => [id, w.shots, w.hits, w.heads, Math.round(w.damage), w.kills]);
-  return { t: Date.now(), mode: (typeof currentModeId === 'function' && currentModeId()) || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
+  return { t: Date.now(), mode: match.cfg?.starter ? 'first matches' : (typeof currentModeId === 'function' && currentModeId()) || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
     shots: S.shots, hits: S.hits, heads: S.heads, damage: Math.round(S.damage), taken: Math.round(S.taken), kills: Math.max(S.kills, Math.max(0, myKills - (match.killsAtStart || 0))), deaths: match.deaths || 0,
     sens: Number(GAMEPLAY_SETTINGS.lookSens) || 1, fov: Math.round(typeof baseFOV === 'function' ? baseFOV() : 75), top };
 }
@@ -45043,2043 +41462,7 @@ function updateRange(dt) {
   }
 }
 
-// The other real players, alive and in this match, as bot targets (#48). Only the host
-// simulates bots; everywhere else — and in any match without them — this is empty.
-function remoteHumanTargets() {
-  if (!mpHost()) return [];
-  const out = [];
-  for (const [pid, p] of Object.entries(players)) {
-    if (pid === myId || !p || p.isBot || p.dead || !remoteMeshes[pid] || !remoteMeshes[pid].visible) continue;
-    out.push({ id: pid, x: p.x, y: p.y, z: p.z, team: p.team });
-  }
-  return out;
-}
-function _getBotTargetBase(bot) {
-  if (window.PVP_BATTLE_SIM?.active) return window.PVP_BATTLE_SIM.target(bot);
-  // 🛋️ Lobby 13: nobody fights. The team-agnostic fallback below would otherwise
-  // make the all-ally cast target (and shoot) each other — so bail out entirely.
-  if (inLobby) return null;
-  // D-Day turrets: target nearest attacking enemy bot
-  if (bot.state === 'turret') {
-    let best = null, bestDist = Infinity;
-    for (const ob of gameBots) {
-      if (ob.dead || ob.state !== 'dday_attacker') continue;
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; best = ob; }
-    }
-    return best ? { x: best.x, z: best.z, isPlayer: false, botRef: best } : null;
-  }
-
-  // D-Day attackers: advance toward bunker line, target nearest defender
-  if (bot.state === 'dday_attacker') {
-    let best = null, bestDist = 55; // only attack if within 55 units (the field is bigger now)
-    // Player
-    if (!isDead) {
-      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
-      if (d < bestDist) { bestDist = d; best = { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-    }
-    // Ally turret bots
-    for (const ob of gameBots) {
-      if (ob.dead || ob.team !== 'ally') continue;
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; best = { x: ob.x, z: ob.z, isPlayer: false, botRef: ob }; }
-    }
-    // If no target in range, just advance up the map toward the defenders' line
-    if (!best) return { x: bot.x + (Math.random()-0.5)*4, z: DDAY_BUNKER_Z - 8, isPlayer: false };
-    return best;
-  }
-
-  const oppositeTeam = bot.team === 'enemy' ? 'ally' : 'enemy';
-  // ── FFA-style modes: bots treat the player as just another entity (no gang-up) ──
-  // Picks the nearest valid target by distance — could be the player or another bot.
-  if (match && match.jugg && match.jugg.id) {
-    const J = match.jugg;
-    if (bot.id === J.id) {                                   // the juggernaut: the nearest hunter, you among them
-      let best = null, bestDist = Infinity, bestIsPlayer = false;
-      if (!isDead) { bestDist = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }); bestIsPlayer = Number.isFinite(bestDist); }
-      for (const ob of gameBots) {
-        if (ob.dead || ob.id === bot.id) continue;
-        const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-        if (d < bestDist) { bestDist = d; bestIsPlayer = false; best = ob; }
-      }
-      if (bestIsPlayer) { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-      if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-      bot.currentTargetId = null; return null;
-    }
-    if (J.id === myId) {                                     // a hunter: him, and nobody else
-      if (isDead || !Number.isFinite(botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }))) { bot.currentTargetId = null; return null; }
-      bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true };
-    }
-    const jb = gameBots.find(b => b.id === J.id);
-    if (jb && !jb.dead && Number.isFinite(botTargetDistance(bot, { x: jb.x, z: jb.z, botRef: jb }))) { bot.currentTargetId = jb.id; return { x: jb.x, z: jb.z, isPlayer: false, botRef: jb }; }
-    bot.currentTargetId = null; return null;
-  }
-  const isFFAMode = match && (match.type === 'ffa' || match.type === 'arcade' || match.type === 'br');
-  if (match?.type === 'br') {   // 👑 a hundred fighters: only as far as a fight reaches, the nearest first, and stop at the first one in sight
-    const near = [], add = (x, z, t) => { const d = Math.hypot(x - bot.x, z - bot.z); if (d < 140) near.push({ d, t }); };
-    if (!isDead && !window.PVP_SQUAD?.same(bot.id, myId)) add(camera.position.x, camera.position.z, { x: camera.position.x, z: camera.position.z, isPlayer: true });
-    for (const ob of gameBots) if (!ob.dead && ob !== bot && !window.PVP_SQUAD?.same(bot.id, ob.id)) add(ob.x, ob.z, { x: ob.x, z: ob.z, isPlayer: false, botRef: ob });
-    near.sort((a, b) => a.d - b.d);
-    for (let i = 0; i < near.length && i < 6; i++) {
-      const t = near[i].t;
-      if (botCandidateSight(bot, t)?.visible) { bot.currentTargetId = t.isPlayer ? myId : t.botRef.id; return t; }
-    }
-    bot.currentTargetId = null;
-    return null;
-  }
-  if (isFFAMode) {
-    let best = null, bestDist = Infinity, bestIsPlayer = false;
-    // Consider the player as a candidate (just like a bot)
-    if (!isDead) {
-      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
-      if (d < bestDist) { bestDist = d; bestIsPlayer = true; best = null; }
-    }
-    // Consider other bots
-    for (const ob of gameBots) {
-      if (ob.dead || ob.id === bot.id) continue;
-      // In Infection mode, zombies hunt humans (anyone not infected), humans avoid zombies
-      if (match.arcade === 'infect') {
-        const meIsZombie = match.infectedIds[bot.id];
-        const targetIsZombie = match.infectedIds[ob.id];
-        if (meIsZombie && targetIsZombie) continue; // zombies don't fight each other
-        if (!meIsZombie && targetIsZombie) continue; // humans don't preemptively attack zombies (treat them like obstacles)
-      }
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; bestIsPlayer = false; best = ob; }
-    }
-    if (bestIsPlayer) {
-      bot.currentTargetId = myId;
-      return { x: camera.position.x, z: camera.position.z, isPlayer: true };
-    }
-    if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-    return null;
-  }
-  // M4 Tower is a team kill-race, not "protect/ignore the human" mode. Enemy
-  // bots used to hard-prioritize the player, which meant they could ignore allied
-  // bots while allied bots farmed them. Here every opponent is just a target.
-  // Every team fight is a fair fight now, not only the towers: 5v5, 10v10, 1v1/2v2/3v3 rounds and Frontlines. Enemy
-  // bots used to be hard-wired to go for the player whenever he was alive (below), so ALL of them walked past his
-  // allies to shoot at him while those allies, whose bot-vs-bot shots land instantly, shot them in the back for free:
-  // the player's side won almost every match, by a lot. Now each bot picks the nearest opponent, you included.
-  // (Base Raid stays as it was: its guards are there for you.)
-  const teamFight = !!match && (match.type === 'race' || match.type === 'elim' || match.type === 'frontlines' || match.type === 'campaign')
-                    && match.cfg?.forcedMap !== 'base_raid';
-  const fairTeamTargeting = teamFight || selectedModeConfig?.fixedKit === 'm4_tower' || match?.cfg?.fixedKit === 'm4_tower';
-  if (fairTeamTargeting) {
-    let best = null, bestDist = Infinity, bestKind = null;
-    if (bot.team === 'enemy' && !isDead) {
-      const d = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }, bestDist);
-      if (d < bestDist) { bestDist = d; best = null; bestKind = 'player'; }
-    }
-    for (const h of remoteHumanTargets().filter(h => h.team === oppositeTeam)) {
-      const d = botTargetDistance(bot, { x: h.x, z: h.z, humanRef: h }, bestDist);
-      if (d < bestDist) { bestDist = d; best = h; bestKind = 'human'; }
-    }
-    for (const ob of gameBots) {
-      if (ob.dead || ob.id === bot.id || ob.team !== oppositeTeam) continue;
-      const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-      if (d < bestDist) { bestDist = d; best = ob; bestKind = 'bot'; }
-    }
-    if (bestKind === 'player') { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-    if (bestKind === 'human' && best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, humanRef: best }; }
-    if (bestKind === 'bot' && best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-    bot.currentTargetId = null;
-    return null;
-  }
-  // 👥 With other real players in the match (#48), bots go for the nearest real player on
-  // the other side — me or one of them — before any bot. Without them `foes` is empty and
-  // everything below runs exactly as it always has.
-  const foes = remoteHumanTargets().filter(h => h.team === oppositeTeam);
-  if (foes.length) {
-    let pick = null, pickD = Infinity;
-    if (bot.team === 'enemy' && !isDead) { pickD = botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }); if (Number.isFinite(pickD)) pick = 'me'; }
-    for (const h of foes) { const d = botTargetDistance(bot, { x: h.x, z: h.z, humanRef: h }, pickD); if (d < pickD) { pickD = d; pick = h; } }
-    if (pick === 'me') { bot.currentTargetId = myId; return { x: camera.position.x, z: camera.position.z, isPlayer: true }; }
-    if (pick) { bot.currentTargetId = pick.id; return { x: pick.x, z: pick.z, isPlayer: false, humanRef: pick }; }
-  }
-  // Enemy bots always prioritise the player when alive (team-based modes only)
-  if (bot.team === 'enemy' && !isDead && Number.isFinite(botTargetDistance(bot, { x: camera.position.x, z: camera.position.z, isPlayer: true }))) {
-    bot.currentTargetId = myId;
-    return { x: camera.position.x, z: camera.position.z, isPlayer: true };
-  }
-  // HARD: focus fire — prefer the target most allies are already shooting at
-  // Skip in FFA-style modes (no "allies" — would just gang up on player)
-  if (bot.difficulty === 'hard' && !isFFAMode) {
-    const focusCounts = new Map(); // botId → count of allies targeting it
-    for (const ally of gameBots) {
-      if (ally.dead || ally.team !== bot.team || ally.id === bot.id) continue;
-      if (!ally.currentTargetId) continue;
-      focusCounts.set(ally.currentTargetId, (focusCounts.get(ally.currentTargetId) || 0) + 1);
-    }
-    if (focusCounts.size > 0) {
-      let bestId = null, bestVotes = 0;
-      for (const [tid, votes] of focusCounts) {
-        if (votes > bestVotes) { bestVotes = votes; bestId = tid; }
-      }
-      if (bestId && bestVotes >= 2) {
-        const focusBot = gameBots.find(b => b.id === bestId && !b.dead && b.team === oppositeTeam);
-        if (focusBot && Number.isFinite(botTargetDistance(bot, { x: focusBot.x, z: focusBot.z, botRef: focusBot }))) { bot.currentTargetId = focusBot.id; return { x: focusBot.x, z: focusBot.z, isPlayer: false, botRef: focusBot }; }
-      }
-    }
-  }
-  // Target nearest bot on the opposing team
-  let best = null, bestDist = Infinity;
-  for (const ob of gameBots) {
-    if (ob.dead || ob.id === bot.id || ob.team !== oppositeTeam) continue;
-    const d = botTargetDistance(bot, { x: ob.x, z: ob.z, botRef: ob }, bestDist);
-    if (d < bestDist) { bestDist = d; best = ob; }
-  }
-  if (best) { bot.currentTargetId = best.id; return { x: best.x, z: best.z, isPlayer: false, botRef: best }; }
-  bot.currentTargetId = null;
-  return null;
-}
-
-// Tactical destinations must fit this map, including rectangular arenas and water gaps.
-function botMapRepositionPoint(bot, wantedX, wantedZ) {
-  const bounds = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();
-  const x = THREE.MathUtils.clamp(wantedX,-bounds.halfX+.9,bounds.halfX-.9);
-  const z = THREE.MathUtils.clamp(wantedZ,-bounds.halfZ+.9,bounds.halfZ-.9);
-  const distance = Math.hypot(x-bot.x,z-bot.z);
-  if (distance > Math.hypot(wantedX-bot.x,wantedZ-bot.z) + .01) return null;
-  if (MAP_VOID[activeMapName]) {
-    const steps = Math.max(1,Math.ceil(distance));
-    let y = bot.y || 0;
-    for (let i = 1; i <= steps; i++) {
-      const px = bot.x+(x-bot.x)*i/steps, pz = bot.z+(z-bot.z)*i/steps;
-      y = botGroundYAt(px,pz,y,1.05,2.2);
-      if (!floorExistsAt(px,pz) && y < .4) return null;
-    }
-  }
-  return { x,z };
-}
-
-// ── Cover-point finder ────────────────────────────────────────────────────
-// Returns a world position behind the nearest suitable wall, relative to target
-// ── 🧭 Bot routing ─────────────────────────────────────────────────────────────────────────────────────────
-// Bots steer straight at their target and feel their way round whatever is in the way, which is enough for a pillar
-// and not for a wall wider than the sideways shuffle they do: in the new 72 x 112 m duel maps a bot ran back and
-// forth along a 16 m divider for a whole minute and never went round it (found by running bots on all four maps:
-// two of them never reached the player). When the straight line to the target is blocked a bot now follows a
-// route over a coarse grid of what can be walked: one breadth-first fill from the target, shared by every bot
-// that wants to get there, rebuilt when the target changes cell or the colliders change (destructible cover).
-// Anything it does not know how to route (the bot is up on a deck, the target cannot be reached on the flat) it
-// hands straight back to the old steering, which is why this only ever adds a way round, never takes one away.
-const _botNav = { map: null, sig: '', cell: 1.5, W: 0, H: 0, x0: 0, z0: 0, blocked: null, builtAt: 0, goal: -1, goalAt: 0, dist: null };
-function _botNavGrid() {
-  const now = performance.now();
-  const sig = activeMapName + ':' + wallColliders.length;
-  if (_botNav.blocked && _botNav.sig === sig) return _botNav;
-  if (_botNav.blocked && _botNav.map === activeMapName && now - _botNav.builtAt < 1500) return _botNav;
-  const b = getMapBoundsRect();
-  // 1.5 m cells wherever that is affordable (up to about 300 x 300 m: 40,000 cells), coarser beyond. Urban is 218 m
-  // across and had 2.4 m cells: a 0.8 m wall plus its margin (1.9 m) can sit wholly between two cell centres, and
-  // then it is not in the grid at all and the route goes straight through it (that is the urban stall).
-  let cell = MAP_GROUPS[activeMapName]?._navCell || 1.5;   // (a map of narrow winding trenches asks for finer cells)
-  while ((b.halfX * 2 / cell) * (b.halfZ * 2 / cell) > 40000 && cell < 6) cell += 0.25;
-  const W = Math.ceil(b.halfX * 2 / cell), H = Math.ceil(b.halfZ * 2 / cell);
-  if (W < 4 || H < 4 || W * H > 45000) return null;
-  // R: how far off a wall the middle of a cell has to be. A body is 0.38 and the route is followed through the
-  // middles of cells (corners are cut only where a body-wide line is clear), so 0.55 keeps a 2 m corridor open;
-  // the first version used 0.95 and closed the narrow ones of the older maps.
-  const blocked = new Uint8Array(W * H), x0 = -b.halfX, z0 = -b.halfZ, R = 0.55;
-  const mark = c => {
-    if (c.max.x < x0 - R || c.min.x > b.halfX + R || c.max.z < z0 - R || c.min.z > b.halfZ + R) return;
-    const i0 = Math.max(0, Math.floor((c.min.x - R - x0) / cell)), i1 = Math.min(W - 1, Math.floor((c.max.x + R - x0) / cell));
-    const j0 = Math.max(0, Math.floor((c.min.z - R - z0) / cell)), j1 = Math.min(H - 1, Math.floor((c.max.z + R - z0) / cell));
-    for (let j = j0; j <= j1; j++) {
-      const cz = z0 + (j + 0.5) * cell;
-      if (cz <= c.min.z - R || cz >= c.max.z + R) continue;
-      for (let i = i0; i <= i1; i++) {
-        const cx = x0 + (i + 0.5) * cell;
-        if (cx > c.min.x - R && cx < c.max.x + R) blocked[j * W + i] = 1;
-      }
-    }
-    // and every cell the wall itself stands in, whatever its margin does at the cell centres: a thin wall can never
-    // fall between them
-    const wi0 = Math.max(0, Math.floor((c.min.x - x0) / cell)), wi1 = Math.min(W - 1, Math.floor((c.max.x - x0) / cell));
-    const wj0 = Math.max(0, Math.floor((c.min.z - z0) / cell)), wj1 = Math.min(H - 1, Math.floor((c.max.z - z0) / cell));
-    for (let j = wj0; j <= wj1; j++) for (let i = wi0; i <= wi1; i++) blocked[j * W + i] = 1;
-  };
-  // What stops a bot is anything taller than a kerb that is at body height: resolvePosCollisions lets a body pass only
-  // what is under its feet (or over its head), and a bot does not step up onto things, so a 0.4 m kerb, a 1 m sill
-  // or a ramp's own steps are all walls to it. (A first version let it walk over anything under 1.15 m and routed a
-  // bot over the foot of a ramp, where it stuck.) What is overhead -- a lintel, an arch, a bridge deck -- is not.
-  for (const c of wallColliders) {
-    if (c.max.y > 0.3 && c.min.y < 1.7) mark(c);
-  }
-  if (MAP_GROUPS[activeMapName]?._gridConcept) {
-    for(let j=0;j<H;j++) for(let i=0;i<W;i++) {
-      if(!floorExistsAt(x0+(i+.5)*cell,z0+(j+.5)*cell))blocked[j*W+i]=1;
-    }
-  }
-  // And what the bots will not walk into: damage zones (lava, acid, fire, traffic). The steering pushes a medium or
-  // better bot out of them, so a route through one is a route it stalls at the edge of (urban: a bot stood at a hazard
-  // for thirty-five seconds with nothing at all in the grid).
-  const gz = activeMapGimmicks || {};
-  for (const z of [...(gz.damageZones || []), ...(gz.avoid || [])]) {
-    if (z.safeRects && z.safeRects.length) continue;
-    const pad = 1.2;
-    if (z.w && z.d) {
-      const a = -(z.rot || 0), cs = Math.cos(a), sn = Math.sin(a), hx = z.w * 0.5 + pad, hz = z.d * 0.5 + pad;
-      const reach = Math.hypot(hx, hz);
-      const i0 = Math.max(0, Math.floor((z.x - reach - x0) / cell)), i1 = Math.min(W - 1, Math.floor((z.x + reach - x0) / cell));
-      const j0 = Math.max(0, Math.floor((z.z - reach - z0) / cell)), j1 = Math.min(H - 1, Math.floor((z.z + reach - z0) / cell));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const dx = x0 + (i + 0.5) * cell - z.x, dz = z0 + (j + 0.5) * cell - z.z;
-        const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
-        if (Math.abs(lx) < hx && Math.abs(lz) < hz) blocked[j * W + i] = 1;
-      }
-    } else {
-      const r = (z.r || z.radius || 2) + pad;
-      const i0 = Math.max(0, Math.floor((z.x - r - x0) / cell)), i1 = Math.min(W - 1, Math.floor((z.x + r - x0) / cell));
-      const j0 = Math.max(0, Math.floor((z.z - r - z0) / cell)), j1 = Math.min(H - 1, Math.floor((z.z + r - z0) / cell));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        if (Math.hypot(x0 + (i + 0.5) * cell - z.x, z0 + (j + 0.5) * cell - z.z) < r) blocked[j * W + i] = 1;
-      }
-    }
-  }
-  if (MAP_GROUPS[activeMapName]?.userData.authoredVolcano && window.PVP_VOLCANO) {
-    for (let j=0;j<H;j++) for (let i=0;i<W;i++) {
-      if (!PVP_VOLCANO.safeAt(x0+(i+.5)*cell,z0+(j+.5)*cell,.85)) blocked[j*W+i]=1;
-    }
-  }
-  Object.assign(_botNav, { map: activeMapName, sig, cell, W, H, x0, z0, blocked, builtAt: now, goal: -1, dist: null });
-  return _botNav;
-}
-const _NAV_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-function _botNavFill(g, goal) {
-  const { W, H, blocked } = g;
-  const dist = new Int16Array(W * H).fill(-1), q = new Int32Array(W * H);
-  let qh = 0, qt = 0;
-  dist[goal] = 0; q[qt++] = goal;
-  while (qh < qt) {
-    const k = q[qh++], i = k % W, j = (k - i) / W;
-    for (const [di, dj] of _NAV_STEPS) {
-      const x = i + di, y = j + dj;
-      if (x < 0 || y < 0 || x >= W || y >= H) continue;
-      const m = y * W + x;
-      if (dist[m] >= 0 || blocked[m]) continue;
-      if (di && dj && (blocked[j * W + x] || blocked[y * W + i])) continue;   // no cutting a corner
-      dist[m] = dist[k] + 1; q[qt++] = m;
-    }
-  }
-  g.dist = dist; g.goal = goal; g.goalAt = performance.now();
-}
-// Where a bot that cannot see its target should be heading: a point along the route (null: just use the old steering).
-let BOT_NAV_ON = true;      // (a switch for tools/verify-boot.js, which compares routed bots with the old steering)
-function botNavPoint(bot, target) {
-  if (!BOT_NAV_ON || (bot.y || 0) > 0.6 || !target) return null;
-  const volcanic = MAP_GROUPS[activeMapName]?.userData.authoredVolcano && window.PVP_VOLCANO;
-  const navClear = (ax,az,bx,bz,h) => hasLineOfSight(ax,az,bx,bz,h) && (!volcanic || PVP_VOLCANO.lineSafe(ax,az,bx,bz));
-  const nowMs = performance.now();
-  // Is the route working? A bot that has covered under 2 m in three seconds of following it is caught on something the
-  // grid did not know about: for the next four seconds it goes cell by cell (no cutting corners, no long looks ahead).
-  if (!bot._navPosT) { bot._navPosT = nowMs; bot._navPosX = bot.x; bot._navPosZ = bot.z; }
-  else if (nowMs - bot._navPosT > 3000) {
-    if (Math.hypot(bot.x - bot._navPosX, bot.z - bot._navPosZ) < 2 && bot._navWp) { bot._navCareful = nowMs + 4000; bot._navWp = null; }
-    bot._navPosT = nowMs; bot._navPosX = bot.x; bot._navPosZ = bot.z;
-  }
-  const careful = nowMs < (bot._navCareful || 0);
-  if (bot._navWp && nowMs - bot._navWp.t < 140 && Math.hypot(bot._navWp.x - bot.x, bot._navWp.z - bot.z) > 0.9) return bot._navWp;
-  // (at kerb height, not eye height: a bot is stopped by a 0.6 m crate that it can see over, so the route has to be
-  // judged against what stops a body, which is the same 0.3 m the grid blocks at)
-  if (navClear(bot.x, bot.z, target.x, target.z, 0.4)) { bot._navWp = null; return null; }
-  const g = _botNavGrid();
-  if (!g) return null;
-  const at = (x, z) => { const i = Math.floor((x - g.x0) / g.cell), j = Math.floor((z - g.z0) / g.cell); return (i < 0 || j < 0 || i >= g.W || j >= g.H) ? -1 : j * g.W + i; };
-  const goal = at(target.x, target.z), here = at(bot.x, bot.z);
-  if (goal < 0 || here < 0) return null;
-  if (g.goal !== goal || !g.dist || nowMs - g.goalAt > 700) _botNavFill(g, goal);
-  const dist = g.dist, W = g.W;
-  // A bot that is in a cell the grid calls blocked (spawned against a shelf, pressed into a wall: the margin makes the
-  // cell beside a wall blocked) is led to the nearest routable cell it can actually WALK to: close by, and in line of
-  // sight at kerb height, so it is never sent through the wall it is standing at (that was the first version: the
-  // nearest cell by the grid was on the far side of an 8 m wall, and the bot pushed on it for a minute).
-  let k = here;
-  if (dist[here] < 0) {
-    const i0 = here % W, j0 = (here - i0) / W;
-    let found = -1, foundD = 1e9;
-    for (let r = 1; r <= 4 && found < 0; r++) {
-      for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-        if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
-        const x = i0 + di, y = j0 + dj;
-        if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-        const m = y * W + x;
-        if (dist[m] < 0) continue;
-        const ex = g.x0 + (x + 0.5) * g.cell, ez = g.z0 + (y + 0.5) * g.cell;
-        const dd = Math.hypot(ex - bot.x, ez - bot.z);
-        if (dd < foundD && navClear(bot.x, bot.z, ex, ez, 0.4)) { found = m; foundD = dd; }
-      }
-    }
-    if (found < 0) return null;
-    const ex = g.x0 + ((found % W) + 0.5) * g.cell, ez = g.z0 + (Math.floor(found / W) + 0.5) * g.cell;
-    bot._navWp = { x: ex, z: ez, t: nowMs };
-    return bot._navWp;
-  }
-  // down the gradient, as far as the bot can still see: so it cuts across open floor and only turns at corners
-  let best = null;
-  for (let step = 0; step < 10; step++) {
-    const i = k % W, j = (k - i) / W;
-    let nk = -1, nd = dist[k] >= 0 ? dist[k] : 1e9;
-    for (const [di, dj] of _NAV_STEPS) {
-      const x = i + di, y = j + dj;
-      if (x < 0 || y < 0 || x >= W || y >= g.H) continue;
-      const m = y * W + x;
-      if (dist[m] < 0 || dist[m] >= nd) continue;
-      if (di && dj && (g.blocked[j * W + x] || g.blocked[y * W + i])) continue;
-      nd = dist[m]; nk = m;
-    }
-    if (nk < 0) break;
-    k = nk;
-    const px = g.x0 + ((k % W) + 0.5) * g.cell, pz = g.z0 + (Math.floor(k / W) + 0.5) * g.cell;
-    // seen along a body's width, not a hair: a corner that a line just misses still catches a shoulder
-    let clear = step === 0;
-    if (!clear) {
-      const ex = px - bot.x, ez = pz - bot.z, el = Math.hypot(ex, ez) || 1, nx = -ez / el * 0.45, nz = ex / el * 0.45;
-      clear = navClear(bot.x, bot.z, px, pz, 0.4) && navClear(bot.x + nx, bot.z + nz, px + nx, pz + nz, 0.4)
-        && navClear(bot.x - nx, bot.z - nz, px - nx, pz - nz, 0.4);
-    }
-    if (careful) { best = { x: px, z: pz, t: nowMs }; break; }       // one cell at a time
-    if (clear) best = { x: px, z: pz, t: nowMs };
-    else break;
-    if (dist[k] === 0) break;
-  }
-  bot._navWp = best;
-  return best;
-}
-function findBotCover(bot, target) {
-  const tx = target ? (target.isPlayer ? camera.position.x : target.x) : bot.x;
-  const tz = target ? (target.isPlayer ? camera.position.z : target.z) : bot.z;
-  let bestScore = Infinity, bestPt = null;
-  for (const box of wallColliders) {
-    const bw = box.max.x - box.min.x, bd = box.max.z - box.min.z;
-    if (bw < 1.5 && bd < 1.5) continue; // skip tiny colliders
-    // The outer walls are 100+ m boxes: their "far side" is the other side of the world. A bot sent to take
-    // cover behind one ran out through the wall -- in the Towers it came out of the match start outside them.
-    if (bw > 40 || bd > 40) continue;
-    const cx = (box.min.x + box.max.x) / 2;
-    const cz = (box.min.z + box.max.z) / 2;
-    const distToBot = Math.hypot(cx - bot.x, cz - bot.z);
-    if (distToBot > 20 || distToBot < 0.5) continue;
-    // Find point on the bot-facing side of the box (away from target)
-    const toTX = tx - cx, toTZ = tz - cz;
-    const toTLen = Math.hypot(toTX, toTZ) || 1;
-    const pt = {
-      x: cx - (toTX / toTLen) * (bw * 0.5 + 1.0),
-      z: cz - (toTZ / toTLen) * (bd * 0.5 + 1.0),
-    };
-    { const bb = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(); pt.x = Math.max(-bb.halfX + 2, Math.min(bb.halfX - 2, pt.x)); pt.z = Math.max(-bb.halfZ + 2, Math.min(bb.halfZ - 2, pt.z)); }   // never outside the arena
-    // Prefer close walls that are actually between bot and target
-    const score = distToBot * 0.7 + Math.hypot(pt.x - bot.x, pt.z - bot.z) * 0.3;
-    if (score < bestScore) { bestScore = score; bestPt = pt; }
-  }
-  return bestPt;
-}
-
-// ── 🩺 Bot lifecycle diagnostics ────────────────────────────────────────────
-// The freeze bug was invisible because THREE structures can disagree and none of
-// them reported it: gameBots (the simulated entity), remoteMeshes (the body you
-// see) and the server's players table (network identity). A bot with a body but
-// no gameBots entry gets no AI, no gravity — bot physics lives inside the AI
-// loop — and cannot be damaged, because every damage path resolves through
-// gameBots.find(). That is all three freeze symptoms from one inconsistency.
-const _botDiag = { counts: {}, seen: new Set(), lastError: null };
-function botDiag(kind, detail) {
-  _botDiag.counts[kind] = (_botDiag.counts[kind] || 0) + 1;
-  const key = kind + '|' + detail;
-  if (_botDiag.seen.has(key)) return;   // report each distinct problem once, not every frame
-  _botDiag.seen.add(key);
-  console.warn('[bot] ' + kind + ' — ' + detail);
-}
-window._botDiag = _botDiag;   // inspect in the console after a match
-
-// Damage, death and killfeed all resolve a bot id through here. A hit landing on
-// an id that has a BODY but no simulated entity used to do nothing at all and say
-// nothing — exactly the "bot stopped taking damage" symptom.
-function resolveBot(pid) {
-  const bot = gameBots.find(b => b.id === pid);
-  if (!bot && remoteMeshes[pid] && players[pid] && players[pid].isBot && players[pid].ownerId === myId) {
-    botDiag('orphaned-body', pid + ' has a mesh but no gameBots entry: not simulated, cannot take damage');
-  }
-  return bot;
-}
-
-// Bodies whose owning entity is gone, and bots we are supposed to be simulating
-// but aren't. Cheap, so it runs on a timer rather than every frame.
-function reconcileBotEntities() {
-  for (const pid of Object.keys(remoteMeshes)) {
-    if (pid === myId) continue;
-    if (gameBots.some(b => b.id === pid)) continue;                       // simulated here
-    if (typeof TRAINING_DUMMIES !== 'undefined'
-        && TRAINING_DUMMIES.some(d => d.id === pid)) continue;            // purely local
-    const p = players[pid];
-    if (!p) {
-      botDiag('stale-body', pid + ' has no player entry; removing the body');
-      removeBody(pid);
-      continue;
-    }
-    // Someone else's bot is legitimately un-simulated here — the host drives it
-    // and we just receive positions. Only OUR OWN orphans are a fault.
-    if (p.isBot && p.ownerId === myId) {
-      botDiag('unsimulated-bot', pid + ' is our bot but missing from gameBots; removing and despawning');
-      removeBody(pid);
-      delete players[pid];
-      if (socket && socket.connected) socket.emit('despawnBots', [pid]);
-    }
-  }
-}
-
-let _botShotsOut = [];   // see botShots
-// ═══ 🧠 BOT STRATEGY ═══════════════════════════════════════════════════════════════════════════════════════════════════
-// A bot used to have one idea at any moment: shoot whoever is nearest and drift toward or away from them. It never went
-// anywhere on purpose. This gives it a PLAN that lasts many seconds:
-//
-//   perch   climb to high ground that can see the enemy: a deck, a roof, a ledge, reached the way a person would reach it
-//           (up the stairs and ramps, not through the wall under it), and hold it for a while, shooting down
-//   flank   where there is no high ground worth taking, walk round to the side of the enemy, to ground that sees them
-//
-// The map is read as LAYERS: every 1.5 m cell has the surfaces a person can stand on (the floor, a deck, a roof), and
-// two neighbouring surfaces join if one is at most a step (0.65 m) above the other, or at most 2 m below it, with room for
-// a head. That is the same walkability test _mdReach uses to prove a map still has its ways up. A search from where the bot
-// stands finds every perch it can walk to and the route to each; the best one is chosen by height over the enemy, a
-// clear line to them, a sensible range for the gun, and not being where a team-mate is already going.
-// A plan is dropped the moment it stops being a good idea: hurt badly, the enemy upon you, or no progress for 3 s.
-let BOT_STRATEGY_ON = true;       // (a switch for tools/verify-boot.js)
-const _bhNav = { map: null, ok: false };
-const _bhClaims = [];             // { x, z, y, until, id }: perches somebody is going to or holding
-function botHighNav() {
-  const name = activeMapName;
-  if (_bhNav.map === name) return _bhNav.ok ? _bhNav : null;
-  _bhNav.map = name; _bhNav.ok = false;
-  const b = MAP_BOUNDS[name], all = MAP_COLLIDERS[name];
-  if (!b || !all || !all.length) return null;
-  const R = 0.38, HEAD = 1.8;      // R: the body's radius, which is how far from a box a bot still counts as standing on it (botGroundYAt)
-  let CELL = 0.75;                 // fine enough that a stair tread (0.4 m deep, 1.16 m to a body) is under a cell centre every time
-  while (CELL < 1.5 && (2 * b.halfX / CELL) * (2 * b.halfZ / CELL) > 160000) CELL += 0.25;
-  const cols = all.filter(c => !(c.max.y - c.min.y > 11 && Math.max(c.max.x - c.min.x, c.max.z - c.min.z) > 100));
-  const nx = Math.ceil(2 * b.halfX / CELL), nz = Math.ceil(2 * b.halfZ / CELL), x0 = -b.halfX, z0 = -b.halfZ;
-  if (nx * nz > 170000) return null;
-  const idx = new Array(nx * nz);
-  for (let i = 0; i < nx * nz; i++) idx[i] = [];
-  for (const c of cols) {
-    const i0 = Math.max(0, Math.floor((c.min.x - R - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((c.max.x + R - x0) / CELL));
-    const j0 = Math.max(0, Math.floor((c.min.z - R - z0) / CELL)), j1 = Math.min(nz - 1, Math.floor((c.max.z + R - z0) / CELL));
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) idx[i * nz + j].push(c);
-  }
-  const ramps = MAP_RAMPS[name] || [];
-  // What the bot's own physics would put under its feet at this cell's centre, arriving from height fromY. This is
-  // botGroundYAt, read through the per-cell lists instead of every box in the map, so a route is only ever made of steps
-  // the bot loop will actually let it take (an earlier version read box tops and sent bots at a deck from a ramp that
-  // ended 1.8 m short of it).
-  const groundAt = (i, j, fromY) => {
-    const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL;
-    let g = 0;
-    for (const r of ramps) { const y = rampSurfaceAt(r, x, z); if (y == null) continue; if (y <= fromY + 1.05 && fromY - y <= 2.0) g = Math.max(g, y); }
-    for (const c of idx[i * nz + j]) {
-      if (!_standable(c)) continue;
-      if (x < c.min.x - R || x > c.max.x + R || z < c.min.z - R || z > c.max.z + R) continue;
-      const top = c.max.y;
-      if (top <= fromY + 1.05 && fromY - top <= 2.0) g = Math.max(g, top);
-    }
-    return g;
-  };
-  const clear = (i, j, y) => {
-    const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL;
-    if (y < 0.05 && typeof floorExistsAt === 'function' && !floorExistsAt(x, z)) return false;      // no floor there: the void
-    for (const c of idx[i * nz + j]) { if (x < c.min.x - R || x > c.max.x + R || z < c.min.z - R || z > c.max.z + R) continue; if (c.max.y > y + 0.05 && c.min.y < y + HEAD) return false; }
-    return true;
-  };
-  Object.assign(_bhNav, { ok: true, nx, nz, x0, z0, CELL, groundAt, clear });
-  return _bhNav;
-}
-// Search outward from where the bot stands: every surface it can walk to within `cap` steps.
-function _bhSearch(nav, bx, bz, by, cap) {
-  const { nx, nz, x0, z0, CELL, groundAt, clear } = nav;
-  const si = Math.floor((bx - x0) / CELL), sj = Math.floor((bz - z0) / CELL);
-  if (si < 0 || sj < 0 || si >= nx || sj >= nz) return null;
-  const sy = Math.max(0, by);
-  const key = (i, j, y) => (i * nz + j) * 1000 + Math.round(y * 10);
-  const startK = key(si, sj, sy), prev = new Map([[startK, -1]]), info = new Map([[startK, [si, sj, sy, 0]]]);
-  const q = [startK];
-  for (let h = 0; h < q.length && q.length < cap; h++) {
-    const k = q[h], [i, j, y, d] = info.get(k);
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
-      const ny = groundAt(ni, nj, y);
-      const nk = key(ni, nj, ny); if (prev.has(nk)) continue;
-      if (!clear(ni, nj, ny)) continue;
-      if (di && dj && (!clear(i + di, j, y) || !clear(i, j + dj, y))) continue;      // no cutting a corner
-      prev.set(nk, k); info.set(nk, [ni, nj, ny, d + (di && dj ? 1.41 : 1)]); q.push(nk);
-    }
-  }
-  return { prev, info, q, startK };
-}
-function _bhPath(nav, res, k) {
-  const out = [];
-  for (let c = k; c !== -1; c = res.prev.get(c)) {
-    const [i, j, y] = res.info.get(c);
-    out.push({ x: nav.x0 + (i + 0.5) * nav.CELL, z: nav.z0 + (j + 0.5) * nav.CELL, y });
-  }
-  return out.reverse();
-}
-let _bhBudgetAt = 0;
-function botPlanFor(bot, target, now) {
-  const nav = botHighNav(); if (!nav) return null;
-  const res = _bhSearch(nav, bot.x, bot.z, bot.y || 0, 26000); if (!res) return null;
-  const w = WEAPONS.find(x => x.id === bot.weaponId) || {};
-  const sniperish = /Sniper|Marksman/i.test(w.type || '') || bot.personality === 'sniper';
-  const lo = sniperish ? 22 : /SMG|Secondary|Shotgun/i.test(w.type || '') ? 8 : 12, hi = sniperish ? 52 : /SMG|Secondary|Shotgun/i.test(w.type || '') ? 22 : 38;
-  const ty = target.isPlayer ? camera.position.y - 0.4 : (target.y || 0);
-  const eyeT = ty + 1.3;
-  const cands = [];
-  for (const k of res.q) {
-    const [i, j, y, d0] = res.info.get(k), d = d0 * nav.CELL;                  // d: the walk to it, in metres
-    if (d < 5) continue;
-    const x = nav.x0 + (i + 0.5) * nav.CELL, z = nav.z0 + (j + 0.5) * nav.CELL;
-    const range = Math.hypot(x - target.x, z - target.z);
-    if (range < lo * 0.7 || range > hi * 1.25) continue;
-    const high = y - ty;
-    let kind = null, pre;
-    if (y >= 2.4 && high >= 1.6) { kind = 'perch'; pre = Math.min(high, 8) * 2.2 - Math.abs(range - (lo + hi) / 2) * 0.12 - d * 0.05; }
-    else if (y < 1 && (bot.y || 0) < 1 && d > 8) {            // a flank: well off to the side of the line from the bot to the enemy
-      const ax = target.x - bot.x, az = target.z - bot.z, bx = x - target.x, bz = z - target.z;
-      const cos = (ax * bx + az * bz) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
-      if (cos > 0.2 || cos < -0.8) continue;                      // 0.2 or less: at least 78 degrees round, but not right behind us
-      kind = 'flank'; pre = -Math.abs(range - (lo + hi) / 2) * 0.12 - d * 0.04 - Math.abs(cos + 0.3) * 3;
-    }
-    if (!kind) continue;
-    let crowded = false;
-    for (const c of _bhClaims) if (c.id !== bot.id && now < c.until && Math.hypot(c.x - x, c.z - z) < 5 && Math.abs(c.y - y) < 2) { crowded = true; break; }
-    if (crowded) continue;
-    cands.push({ k, x, z, y, d, range, kind, pre: pre + Math.random() * 2.5 });
-  }
-  cands.sort((a, b) => b.pre - a.pre);
-  let pick = null, pickPath = null;
-  const failed = []; let looks = 0;
-  for (const c of cands) {                                      // the best first; each gets the (dearer) look at whether it sees the enemy
-    if (looks >= 16) break;
-    if (failed.some(f => Math.hypot(f.x - c.x, f.z - c.z) < 3.5 && Math.abs(f.y - c.y) < 1.5)) continue;   // beside a spot that could not see: so can't this
-    looks++;
-    if (!hasLineOfSight(c.x, c.z, target.x, target.z, c.y + 1.5, eyeT)) { failed.push(c); continue; }
-    const route = _bhPath(nav, res, c.k);                         // and a route that does not run past the enemy's feet: it would be dropped at 7 m
-    if (route.some(p => Math.hypot(p.x - target.x, p.z - target.z) < 9)) { failed.push(c); continue; }
-    pick = c; pickPath = route; break;
-  }
-  if (!pick) return null;
-  const path = pickPath;
-  const long = sniperish || bot.personality === 'camper';
-  const plan = { kind: pick.kind, path, i: 1, reach: nav.CELL * 0.6, goal: pick, holding: false, giveUp: now + 9000 + pick.d * 450, holdFor: pick.kind === 'perch' ? (long ? 14000 + Math.random() * 10000 : 7000 + Math.random() * 6000) : 3500 + Math.random() * 2500, progAt: now, progX: bot.x, progZ: bot.z, started: now };
-  _bhClaims.push({ x: pick.x, z: pick.z, y: pick.y, until: now + plan.giveUp - now + plan.holdFor, id: bot.id });
-  return plan;
-}
-function botDropPlan(bot, cool) {
-  bot.plan = null; bot._planAt = Math.max(bot._planAt || 0, Date.now() + cool);
-  for (let i = _bhClaims.length - 1; i >= 0; i--) if (_bhClaims[i].id === bot.id) _bhClaims.splice(i, 1);
-}
-// One call per bot per frame, from the bot loop. Returns the step to take this frame ({x, z}, already scaled by dt), or
-// null when the plan has nothing to say and the ordinary fighting code should drive.
-function botStrategy(bot, target, dt, now) {
-  if (!BOT_STRATEGY_ON || !target || bot.zombie || bot._lobbyVisitor || bot._duelGoto || bot.state === 'turret' || bot.state === 'dday_attacker' ||
-      bot.state === 'cover' || bot.state === 'melee_charge' || bot._holdPosActive || bot._regroupActive || bot._scatterActive || bot._distractActive || bot._coverPlayerActive ||
-      match?.type === 'range' || inLobby) {
-    if (bot.plan) botDropPlan(bot, 2500);
-    return null;
-  }
-  const diff = bot.difficulty || 'medium';
-  if (diff === 'easy') return null;
-  const dist = Math.hypot(target.x - bot.x, target.z - bot.z);
-  let P = bot.plan;
-  if (P) {
-    const hurt = bot.hp < (bot.maxHp || 300) * 0.28;
-    if (hurt || now > P.giveUp && !P.holding) { botDropPlan(bot, 6000); return null; }
-    if (!P.holding && dist < 7) { botDropPlan(bot, 5000); return null; }
-  } else {
-    if (now < (bot._planAt || 0)) return null;
-    bot._planAt = now + 3500 + Math.random() * 4500;
-    const eager = diff === 'expert' ? 0.8 : diff === 'hard' ? 0.65 : 0.4;
-    const pers = bot.personality === 'sniper' || bot.personality === 'camper' ? 1.5 : bot.personality === 'tactician' ? 1.15 : bot.personality === 'aggressor' ? 0.45 : 1;
-    if (Math.random() > eager * pers) return null;
-    if (dist < 11 || bot.hp < (bot.maxHp || 300) * 0.45) return null;
-    if (_bhBudgetAt === now) return null;                            // one search per frame across all the bots
-    _bhBudgetAt = now;
-    P = botPlanFor(bot, target, now);
-    if (!P) return null;
-    bot.plan = P;
-  }
-  if (P.holding) {
-    if (now > P.holdUntil || dist < 5) { botDropPlan(bot, 3000); return null; }
-    return { x: 0, z: 0, hold: true };
-  }
-  // follow the route: the next point not yet reached
-  while (P.i < P.path.length - 1 && Math.hypot(P.path[P.i].x - bot.x, P.path[P.i].z - bot.z) < P.reach && Math.abs(P.path[P.i].y - (bot.y || 0)) < 1.1) P.i++;
-  const wp = P.path[P.i];
-  if (P.i >= P.path.length - 1 && Math.hypot(wp.x - bot.x, wp.z - bot.z) < 1.0 && Math.abs(wp.y - (bot.y || 0)) < 1.1) { P.holding = true; P.holdUntil = now + P.holdFor; return { x: 0, z: 0, hold: true }; }
-  if (now - P.progAt > 2500) {                                      // moving? two seconds' walk should be 8 m or so
-    if (Math.hypot(bot.x - P.progX, bot.z - P.progZ) < 2) { botDropPlan(bot, 7000); return null; }
-    P.progAt = now; P.progX = bot.x; P.progZ = bot.z;
-  }
-  const dx = wp.x - bot.x, dz = wp.z - bot.z, l = Math.hypot(dx, dz) || 1, spd = 8.5 * dt;
-  return { x: dx / l * spd, z: dz / l * spd };
-}
-
-function botAbilityDecision(bot,w,target,dist,now,ready) {
-  const ab=w?.ability;
-  if(now<(bot._flashBlindUntil||0))return null;
-  if(!ready||!ab||bot.dead||bot.difficulty==='easy'||now<(bot.nextAbilityAt||0)||bot.reloadUntil>now||bot._regularMelee)return null;
-  if(target.isPlayer&&(isShielded()||['parry','deflect'].includes(meleeAbilityBuff?.type)))return null;
-  if(dist>Math.min(36,w.auto?34:42))return null;
-  if(ab.type==='flame_airblast'&&dist<ab.range)return {kind:'airblast',ab};
-  if(ab.type==='buff')return {kind:'buff',ab};
-  if(ab.type==='powershot')return {kind:'power',ab};
-  if(/^(fanfire|fanfire_all|multishot|bulletwave)$/.test(ab.type)&&bot.botAmmo>0)return {kind:'volley',ab};
-  return null;
-}
-function tickBotMeleeAbility(bot,target,dt,now,live) {
-  if(now<(bot._flashBlindUntil||0))return false;
-  if(window.PVP_BATTLE_SIM?.active||inLobby||!live||bot.dead)return false;
-  let a=bot._regularMelee;
-  if(a&&now-a.start>=a.duration){
-    bot._regularMelee=null;armRemoteMesh(remoteMeshes[bot.id],bot.weaponId);a=null;
-  }
-  if(!a&&target&&bot.difficulty!=='easy'&&now>=(bot._meleeAbilityAt||0)){
-    const item=MELEE_ITEMS.find(m=>m.id===bot.meleeId&&!m.archived),ab=item?.ability;
-    const dist=Math.hypot(target.x-bot.x,target.z-bot.z);
-    const guarded=target.isPlayer&&(isShielded()||['parry','deflect'].includes(meleeAbilityBuff?.type));
-    if(item&&ab&&!guarded&&!target._phantom&&target._sight?.visible){
-      const maxHp=bot.maxHp||300;
-      if(ab.type==='melee_deflect'&&now-(bot._lastHitAt||0)<1500){
-        bot._deflectUntil=now+(ab.duration||1000);bot._meleeAbilityAt=now+(ab.cd||4000);
-        a=bot._regularMelee={guard:true,item:item.id,start:now,duration:ab.duration||1000,delay:Infinity};
-        armRemoteMesh(remoteMeshes[bot.id],item.id);
-        startDeflectGlow(remoteMeshes[bot.id],ab.duration||1000);
-        playSoundEvent('katana_deflect',{position:new THREE.Vector3(bot.x,(bot.y||0)+1,bot.z),remote:true,minGap:50});
-      }
-      else if(ab.heal&&bot.hp<maxHp*.55){bot.hp=Math.min(maxHp,bot.hp+ab.heal);bot._meleeAbilityAt=now+Math.max(1500,ab.cd||8000);}
-      else if(dist<Math.min(8,(ab.distance||0)+(ab.reach||item.range||2.5))&&/spinslash|combo|charge|lunge|pulse|slam/.test(ab.type)){
-        const combo=ab.combo,index=bot._meleeCombo||0,spec=combo?.[index]||ab,aoe=spec.aoe||spec;
-        const dx=target.x-bot.x,dz=target.z-bot.z,len=Math.hypot(dx,dz)||1;
-        a=bot._regularMelee={item:item.id,id:aoe.id||spec.id||(spec.type==='melee_charge'?'shield_charge':item.id),start:now,
-          duration:spec.ms||spec.lock||(spec.dashTime?spec.dashTime*1000:500),delay:spec.delay??120,
-          radius:aoe.radius||spec.reach||item.range||2.5,dx:dx/len,dz:dz/len,dash:spec.distance||0,
-          spin:['whirl','spin'].includes(spec.kind)||spec.type==='melee_spinslash',spins:spec.spins||1,hits:new Set()};
-        bot._meleeCombo=combo?(index+1)%combo.length:0;
-        bot._meleeAbilityAt=now+(bot._meleeCombo?Math.max(400,spec.lock||500):Math.max(1500,ab.comboCd||ab.cd||8000));
-        armRemoteMesh(remoteMeshes[bot.id],item.id);
-        if(spec.hop||spec.leap)bot.yVel=Math.min(15,spec.hop||spec.leap);
-        playSoundEvent(a.spin?'melee_whirlwind':'melee_heavy',{volume:.65,minGap:100});
-        if(a.spin)spawnAbilityAOEFX(new THREE.Vector3(bot.x,(bot.y||0)+.6,bot.z),a.radius,0xeefaff);
-      }
-    }
-  }
-  if(!a)return false;
-  if(now-a.start<a.delay)return true;
-  const candidates=gameBots.filter(b=>!b.dead&&b.id!==bot.id&&b.team!==bot.team).map(b=>({id:b.id,x:b.x,y:b.y||0,z:b.z,bot:b}));
-  if(bot.team==='enemy'&&!isDead)candidates.push({id:myId,x:camera.position.x,y:camera.position.y-(window._crouchEye||1.65),z:camera.position.z,player:true});
-  for(const victim of candidates){
-    if(a.hits.has(victim.id)||Math.hypot(victim.x-bot.x,victim.z-bot.z)>a.radius||Math.abs(victim.y-(bot.y||0))>2.5||!hasLineOfSight(bot.x,bot.z,victim.x,victim.z))continue;
-    a.hits.add(victim.id);
-    if(victim.player)botHitsMe(bot.id,a.id,false);
-    else{
-      victim.bot.hp=Math.max(0,victim.bot.hp-getClientWeaponDamage(a.id));
-      if(victim.bot.hp<=0&&!victim.bot.dead){noteKillInfo(victim.id,bot.id,a.id,false);botFellsBot(victim.bot,bot,a.id,'botmelee_'+bot.id+'_'+a.start);}
-    }
-  }
-  return true;
-}
-function updateBotAI(dt,simulation=null) {
-  resolveBotHitsInFlight();   // land any bot bullets whose tracer has arrived
-  if (_sightDebugOn) drawSightDebug(simulation?.now ?? Date.now());
-  if (!gameBots.length) return;
-  if (M4_TOWER_MAP_NAMES.has(activeMapName)) {   // the Towers are closed rooms: a bot is never outside the wall, whatever the frame rate
-    const tb = getMapBoundsRect();
-    for (const b of gameBots) { b.x = Math.max(-tb.halfX, Math.min(tb.halfX, b.x)); b.z = Math.max(-tb.halfZ, Math.min(tb.halfZ, b.z)); }
-  }
-  if (match?.type === 'range') return; // range targets are handled by updateRange()
-  // ⚡ Admin freeze: stop all bot AI entirely
-  if (adminCheats.freezeBots && currentUser?.isAdmin) return;
-  // Stun grenade: per-bot AI freeze
-  const __nowS = simulation?.now??Date.now();
-  for (const b of gameBots) { if (b._stunUntil && __nowS < b._stunUntil) b._stunActive = true; else b._stunActive = false; }
-  // Sweep for bodies with no owning entity roughly once a second.
-  if (!window._botReconcileAt || __nowS > window._botReconcileAt) {
-    window._botReconcileAt = __nowS + 1000;
-    reconcileBotEntities();
-  }
-  const roundLive = !match || match.roundActive; // false only during countdown
-  const now = simulation?.now??Date.now();
-  const playerHp = players[myId]?.hp ?? 300; // used for melee-charge trigger
-  const frameDt = dt;
-  window.PVP_CROWD?.tick();
-  for (const bot of gameBots) {
-    // One bot must never be able to freeze the other nineteen. The loop body
-    // is ~1000 lines with no isolation: a single throw used to abort the whole
-    // pass, and since bot gravity lives in here too, every bot after the culprit
-    // lost AI AND physics for that frame — permanently, if the throw repeats.
-    try {
-    if (bot.dead) continue;
-    if (remoteMeshes[bot.id]?._ragdoll) continue;
-    if (bot.state === 'target') continue; // range targets don't move or shoot
-    if (bot._campaignCompanion) continue;
-    if (bot._driving) continue; // at the wheel of a vehicle: public/vehicles.js moves it
-    dt = window.PVP_CROWD ? window.PVP_CROWD.step(bot, frameDt) : frameDt;   // 👑 100 bots: far ones take turns (public/koth-crowd.js)
-    if (!dt) continue;
-    const sensedTarget = roundLive ? getBotTarget(bot) : null;
-
-    // 🎒 Auto loadout-swap based on engagement distance (NEW)
-    // < 4 m → secondary if it's a pistol/shotgun
-    // 4-30 m → primary (default)
-    // No melee swap yet (different fire path)
-    if (bot.primaryId) {
-      const tgtDist = sensedTarget ? Math.hypot(bot.x - sensedTarget.x, bot.z - sensedTarget.z) : 999;
-      const desired = (bot.nightmare && window.NM && bot.secondaryId) ? NM.chooseSlot(bot, tgtDist, Date.now())   // 😈 whichever gun is worth more damage here, right now
-                    : (tgtDist < 4 && bot.secondaryId) ? 'secondary' : 'primary';
-      if (desired !== bot.activeSlot) {
-        bot.activeSlot = desired;
-        const newWeaponId = desired === 'secondary' ? bot.secondaryId : bot.primaryId;
-        if (newWeaponId !== bot.weaponId) {
-          bot.weaponId = newWeaponId;
-          if (players[bot.id]) players[bot.id].weaponId = newWeaponId;
-          const newW = WEAPONS.find(w => w.id === newWeaponId);
-          if (newW) { bot.botMag = newW.mag; bot.botAmmo = newW.mag; bot.botReserve = newW.reserve || 90; }
-        }
-      }
-    }
-
-    // 💣 Utility usage — throw a grenade-style utility occasionally if hostile + in range
-    if (bot.utilityId && bot.utilityUsesLeft > 0 && now >= (bot.nextUtilityAt || 0) && !(bot.nightmare && window.NM)) {   // (a Nightmare bot's Frag is NM.utility's: tactical, not random)
-      const myMe2 = sensedTarget?.isPlayer && !sensedTarget._phantom ? sensedTarget : null;
-      if (myMe2 && !isDead && bot.team === 'enemy' && botShotClear(bot, myMe2, bot.utilityId)) {
-        const d2 = Math.hypot(bot.x - myMe2.x, bot.z - myMe2.z);
-        if (d2 < 14 && d2 > 4) {
-          // Use frag-like (explosive) utilities — others are silently consumed
-          const util = SUPPORT_ITEMS.find(s => s.id === bot.utilityId);
-          if(util?.id==='flashbang_basic'){
-            const direction=new THREE.Vector3(myMe2.x-bot.x,.2*d2,myMe2.z-bot.z).normalize();
-            spawnFlashbang(new THREE.Vector3(bot.x,(bot.y||0)+1.3,bot.z),direction,'botflash_'+bot.id+'_'+now,bot.id);
-          }else if(util&&(util.id==='bounce_pad'||util.id==='bear_trap')){
-            window.PVP_FIELD_UTILITIES?.deployForBot(bot,util);
-          }else if (util && (util.damage >= 60 || util.id === 'frag')) {
-            // Apply damage directly (simplest; no projectile sim for bots)
-            applyBotDamageToPlayer && applyBotDamageToPlayer(util.id, bot.id);
-            // Show a brief AOE FX at the player's feet for visual feedback
-            spawnAbilityAOEFX(new THREE.Vector3(myMe2.x || camera.position.x, 0.1, myMe2.z || camera.position.z),
-              util.radius || 4, util.bulletColor || 0xff8844);
-          }
-        }
-      }
-      bot.utilityUsesLeft--;
-      bot.nextUtilityAt = now + 10000 + Math.random() * 8000;
-    }
-
-    // ── Vertical physics: bots can be launched, slide-jump, and climb ramp/landing heights.
-    {
-      const curY = bot.y || 0;
-      const holds = bot._lobbyVisitor ? botGroundYAt : botSupportY;
-      const groundY = holds(bot.x, bot.z, curY, 1.05, 2.2);
-      const airborne = (bot.yVel || 0) !== 0 || curY > groundY + 0.05;
-      if (airborne) {
-        bot.yVel = (bot.yVel || 0) - GRAVITY * dt;
-        bot.y = curY + bot.yVel * dt;
-        const landY = holds(bot.x, bot.z, bot.y || 0, (bot.y || 0) < -0.05 ? 0.35 : 1.2, 6.0);   // (once below the floor there is no clambering back up)
-        if ((bot.y || 0) <= landY && bot.yVel <= 0) { bot.y = landY; bot.yVel = 0; bot._airCarryX = 0; bot._airCarryZ = 0; bot._padFlight=false; }
-      } else {
-        bot.y = groundY; bot.yVel = 0;
-      }
-      if (MAP_VOID[activeMapName] && (bot.y || 0) < MAP_VOID[activeMapName].killY) {                // fell through a gap
-        killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
-        continue;
-      }
-    }
-
-    // ── Horizontal knockback (bat): a decaying push, applied here so it
-    // composes with the bot's own chase movement below instead of fighting
-    // it — the AI's `nx = bot.x + moveX` picks up wherever this leaves off ──
-    if (bot.kbVX || bot.kbVZ) {
-      bot.x += bot.kbVX * dt;
-      bot.z += bot.kbVZ * dt;
-      if (isBotOutOfBoundsXZ(bot.x, bot.z)) {
-        killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
-        continue;
-      }
-      const kbFriction = bot._padFlight?1:Math.max(0, 1 - dt * 6);
-      bot.kbVX *= kbFriction; bot.kbVZ *= kbFriction;
-      if (Math.abs(bot.kbVX) < 0.05) bot.kbVX = 0;
-      if (Math.abs(bot.kbVZ) < 0.05) bot.kbVZ = 0;
-    }
-
-    // ── Frost slow: regen +2/sec, lethal at 0 ────────────────────────────────
-    if (bot.frostSlow != null) {
-      bot.frostSlow = Math.min(100, bot.frostSlow + dt * 2);
-      if (bot.frostSlow <= 0 && !bot.dead) {
-        bot.dead = true;
-        if (players[bot.id]) players[bot.id].dead = true;
-        const mesh = remoteMeshes[bot.id];
-        if (mesh) {
-          mesh.visible = false;
-          // Visual icicle: leave a frozen sprite briefly
-          const ice = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.6, 6), new THREE.MeshLambertMaterial({ color: 0x99eeff, transparent: true, opacity: 0.8 }));
-          ice.position.set(bot.x, 0.8, bot.z);
-          scene.add(ice);
-          setTimeout(() => scene.remove(ice), 1500);
-        }
-        myKills++;
-        creditWeaponKill(currentEquippedId());
-        saveKillReplay(bot.id, currentEquippedId());
-        const kc = document.getElementById('kill-count');
-        if (kc) kc.textContent = `Kills: ${myKills}`;
-        showAnnouncement('FROZEN', players[bot.id]?.name || 'Bot', '#99eeff', 1400);
-        onEntityDied(bot.id, myId);
-        setTimeout(() => clientRespawnBot(bot.id), 3000);
-        continue;
-      }
-    }
-
-    if (bot._stunActive) {
-      syncBotMesh(bot);
-      continue; // stunned bots skip decisions/shooting, but physics above still runs
-    }
-
-    // During countdown: bots walk toward the centre so they're in position when it ends
-    if (!roundLive) continue; // frozen during countdown
-    if (bot.squad) { zombieSquadThink(bot, dt); continue; }    // 🪖 the squad in Zombie Survival's opening: they walk with you
-    if (bot.boss) continue;                                      // 🤖 the Warden is driven by updateBoss (and does not move)
-    if (bot.zombie) { zombieThink(bot, dt, now); continue; }   // 🧟 a zombie has no aim, no cover and no plan: it comes for you
-    try {
-
-    // ── Turret mode: stationary, rotates and fires only ──────────────────────
-    if (bot.state === 'turret') {
-      const target = sensedTarget;
-      if (target) {
-        bot.rotY = Math.atan2(-(target.x - bot.x), -(target.z - bot.z));
-        const dist = Math.hypot(target.x - bot.x, target.z - bot.z);
-        const targetZ = target.z;
-        // Turret fires through its slit — only needs target to be in front (not through back wall)
-        if (dist < 50 && targetZ < bot.z - 1.5 && now - bot.lastShot > 55 && botShotClear(bot, target, 'mg42')) {
-          const tx = target.x, tz = target.z;
-          {
-            bot.lastShot = now;
-            if (target.isPlayer) {
-              const _mpType = meleeAbilityBuff?.type;
-              const _turretHits = botShotHitsPlayer(bot, dist).hit; // duck below the slit to dodge
-              if (_turretHits && !isShielded() && !isRiotShieldBlocking() && _mpType !== 'parry' && _mpType !== 'deflect') {
-                scheduleBotHitOnPlayer(bot.id, 'mg42', dist, 145);
-              } else if (_turretHits && !isShielded() && _mpType === 'deflect') {
-                triggerDeflectImpact(_fallbackDeflectWorldPos());
-                const _defPos1 = remoteMeshes[bot.id] ? remoteMeshes[bot.id].position.clone().setY(1.0) : camera.position.clone().setY(1.0);
-                emitHit(bot.id, `deflect_${myId}_${Date.now()}`, 'katana', _defPos1);
-              }
-            } else if (target.botRef && !friendlyFireBlocked(target.botRef.id, bot.id)) {
-              const dmg = 15;
-              target.botRef.hp = Math.max(0, target.botRef.hp - dmg);
-              if (target.botRef.hp <= 0 && !target.botRef.dead) {
-                botFellsBot(target.botRef, bot, 'mg42', `trt_${now}`);
-              } else {
-                socket.emit('hitBot', { botId: target.botRef.id, weapon: 'mg42',
-                                        bulletId: `trt_${now}`, killerId: bot.id, headshot: false });
-              }
-            }
-            // Visual tracer
-            const origin = botWeaponOrigin(bot);
-            const dir = target._shotPoint.clone().sub(origin).normalize();
-            spawnLocalBullet(origin, dir, `trt_${bot.id}_${now}`, false, 145, 0xffcc55, 0.055, 'mg42');
-          }
-        }
-      }
-      // +PI so the face (+Z side of the head) points along forward, matching the
-      // remote-player convention. Without this, bot heads render backwards.
-      syncBotMesh(bot);
-      continue; // skip movement block
-    }
-
-    const _realTarget = sensedTarget;
-    const target = (bot.nightmare && window.NM) ? NM.perceive(bot, _realTarget, now) : _realTarget;   // 😈 what it knows: the real target in line of sight, otherwise a remembered / searched point
-    let moveX = 0, moveZ = 0;
-    tickBotMeleeAbility(bot,target,dt,now,roundLive);
-
-    // ── Detect HP drop (bot was just hit) ─────────────────────────────────
-    const wasHit = (bot.prevHp !== undefined && bot.hp < bot.prevHp);
-    bot.prevHp = bot.hp;
-
-    // ── Tick tactical timer ───────────────────────────────────────────────
-    bot.tacTimer  = (bot.tacTimer  || 0) - dt;
-    bot.strafeFlipTimer = (bot.strafeFlipTimer || 0) - dt;
-
-    if (!target) {
-      // 🛋️ Lobby duel staging: a willing bot assigned to a slot walks there, then idles.
-      if(inLobby){
-        if(!bot._duelGoto && (!bot._lobbyGoal || Math.hypot(bot.x-bot._lobbyGoal.x,bot.z-bot._lobbyGoal.z)<.5)){
-          if(!bot._lobbyIdleUntil)bot._lobbyIdleUntil=now+2000+Math.random()*4000;
-          if(now>bot._lobbyIdleUntil){
-            const points=lobbyNavigation().nodes;
-            bot._lobbyGoal=points[Math.floor(Math.random()*points.length)];bot._lobbyIdleUntil=0;
-            if(bot._lobbyVisitor && Math.random()<.12)showBotSpeech(bot,['Checking the squad hall.','The Admin knows something.','One more match, probably.','Saving up for a new skin.'][Math.floor(Math.random()*4)],2600,'#ade6d2');
-          }
-        }
-        const goal=bot._duelGoto || bot._lobbyGoal;
-        const step=goal?lobbyWalk(bot,goal,dt):{x:0,z:0};
-        moveX=step.x;moveZ=step.z;
-        if(moveX||moveZ)bot.rotY=Math.atan2(-moveX,-moveZ);
-        bot.state=bot._duelGoto?'duel_stage':'wander';
-      } else {
-        // Wander
-        bot.state = 'wander';
-        bot.wanderTimer -= dt;
-        if (bot.wanderTimer <= 0) { bot.wanderAngle += (Math.random()-0.5)*1.8; bot.wanderTimer = 1.5 + Math.random()*2; }
-        moveX = Math.sin(bot.wanderAngle) * 4 * dt;
-        moveZ = Math.cos(bot.wanderAngle) * 4 * dt;
-        bot.rotY = Math.atan2(-moveX, -moveZ);
-      }
-    } else {
-      const dx = target.x - bot.x, dz = target.z - bot.z;
-      const dist = Math.sqrt(dx*dx + dz*dz);
-      bot.rotY = Math.atan2(-dx, -dz);
-
-      // ── State transitions ───────────────────────────────────────────────
-
-      // Melee charge: enemy bot + player is critically low HP
-      const playerLow = playerHp < 80 && !isDead;
-      // MEDIUM/HARD: only initiate melee charge if player is within reasonable range (don't sprint across the map)
-      const meleeChargeMaxStart = bot.difficulty && bot.difficulty !== 'easy' ? 12 : 999;
-      // HARD/EXPERT: NEVER charge into someone with a close-range demolition weapon — keep distance instead
-      const skipMeleeCharge = (bot.difficulty === 'hard' || bot.difficulty === 'expert') && playerHasScaryCloseWeapon();
-      if (bot.state === 'melee_charge') bot.state = 'chase';
-      // HARD/EXPERT: if already charging and player has a scary weapon, abort immediately
-      if ((bot.difficulty === 'hard' || bot.difficulty === 'expert') && bot.state === 'melee_charge' && playerHasScaryCloseWeapon()) {
-        bot.state = 'flank'; bot.tacTimer = 0;
-        bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-      }
-      // Cancel melee charge if player recovered or died
-      if (bot.state === 'melee_charge' && (!playerLow || isDead)) {
-        bot.state = 'chase'; bot.tacTimer = 0;
-      }
-      // MEDIUM/HARD: abandon charge if player gets far away (no infinite sprint)
-      if (bot.state === 'melee_charge' && bot.difficulty && bot.difficulty !== 'easy'
-          && dist > (bot.meleeChargeAbandonDist || 18)) {
-        bot.state = 'chase'; bot.tacTimer = 0;
-      }
-      // Melee charge expires
-      if (bot.state === 'melee_charge' && bot.tacTimer <= 0) {
-        bot.state = 'chase';
-      }
-
-      // Cover: just took a hit → duck behind nearest wall
-      if (wasHit && bot.hp > 0 && bot.state !== 'melee_charge' && bot.state !== 'cover') {
-        const cp = findBotCover(bot, target);
-        if (cp) { bot.state = 'cover'; bot.coverPt = cp; bot.tacTimer = 2.5 + Math.random() * 2; }
-      }
-      // Exit cover after timer
-      if (bot.state === 'cover' && bot.tacTimer <= 0) {
-        bot.state = 'flank'; bot.tacTimer = 2 + Math.random() * 2;
-        bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        bot.strafeFlipTimer = 1.5 + Math.random() * 2;
-      }
-
-      // ── Player command override: react physically to quick-chat (Z key) ───
-      const cmdOv = bot._commandOverride;
-      const cmdActive = cmdOv && now < cmdOv.until && bot.team === 'ally';
-      if (cmdActive) {
-        switch (cmdOv.type) {
-          case 'run':
-          case 'fallback': {
-            // Go to nearest cover, regardless of personal flee logic
-            if (bot.state !== 'cover') {
-              const cp = findBotCover(bot, target) || { x: bot.team === 'ally' ? bot.x : 0, z: 35 }; // fallback toward ally side
-              bot.state = 'cover';
-              bot.coverPt = cp;
-              bot.tacTimer = (cmdOv.until - now) / 1000;
-            }
-            break;
-          }
-          case 'charge':
-          case 'group_push': {
-            // Force chase, cancel hit-and-run + cover
-            bot.state = 'chase';
-            bot.coverPt = null;
-            bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-            break;
-          }
-          case 'cover_player': {
-            // Move TOWARD the player position to defend them
-            const pdx = cmdOv.coverPos.x - bot.x, pdz = cmdOv.coverPos.z - bot.z;
-            const pdist = Math.hypot(pdx, pdz);
-            if (pdist > 4) {
-              // Head toward player as a chase target
-              bot.state = 'chase';
-              bot._coverPlayerActive = true;
-              // Override the move vector this frame
-              bot._coverMoveX = (pdx / pdist) * 9 * dt;
-              bot._coverMoveZ = (pdz / pdist) * 9 * dt;
-            } else {
-              bot._coverPlayerActive = true;
-              bot._coverMoveX = 0; bot._coverMoveZ = 0;
-              bot.state = 'flank';
-            }
-            break;
-          }
-          case 'spotted': {
-            // Add the player's current position to team sightings so all expert bots know
-            teamSightings[bot.team] = { x: camera.position.x, z: camera.position.z, t: now };
-            // Push toward player
-            bot.state = 'chase';
-            bot.hitAndRunUntil = 0;
-            break;
-          }
-          case 'flank': {
-            // Move wide perpendicular to the line bot→target
-            const dx = target.x - bot.x, dz = target.z - bot.z;
-            const len = Math.max(0.01, Math.hypot(dx, dz));
-            const perpX = -dz / len, perpZ = dx / len;
-            const side = (bot.id.charCodeAt(bot.id.length - 1) & 1) ? 1 : -1;
-            bot.hitAndRunTarget = botMapRepositionPoint(bot,
-              bot.x + perpX * side * 12 + dx / len * 4,
-              bot.z + perpZ * side * 12 + dz / len * 4);
-            bot.hitAndRunUntil = bot.hitAndRunTarget ? Math.min(cmdOv.until, now + 2500) : 0;
-            bot.state = 'flank';
-            break;
-          }
-          case 'hold': {
-            // Stay in place, just shoot. Cancel movement, hold current position.
-            bot.state = 'flank'; // flank still allows shooting; movement gets overridden
-            bot._holdPosActive = true;
-            bot.hitAndRunUntil = 0;
-            break;
-          }
-          case 'regroup': {
-            // Sprint toward the player's position (cmdOv.coverPos was set at command time)
-            const rdx = cmdOv.coverPos.x - bot.x, rdz = cmdOv.coverPos.z - bot.z;
-            const rdist = Math.hypot(rdx, rdz);
-            if (rdist > 3) {
-              bot.state = 'chase';
-              bot._regroupMoveX = (rdx / rdist) * 12 * dt;
-              bot._regroupMoveZ = (rdz / rdist) * 12 * dt;
-              bot._regroupActive = true;
-            } else {
-              bot._regroupActive = false;
-              bot.state = 'flank';
-            }
-            break;
-          }
-          case 'cover_sniper': {
-            // Heads down — go to nearest cover, low profile
-            if (bot.state !== 'cover') {
-              const cp = findBotCover(bot, target);
-              if (cp) {
-                bot.state = 'cover';
-                bot.coverPt = cp;
-                bot.tacTimer = (cmdOv.until - now) / 1000;
-              }
-            }
-            break;
-          }
-          case 'watch_flank': {
-            // Just look around — random direction jiggle this frame
-            bot.rotY = (bot.rotY || 0) + (Math.random() - 0.5) * 0.5;
-            // No movement override; bot still does normal behavior otherwise
-            break;
-          }
-          case 'scatter': {
-            // Pick a scatter direction once and stick to it (perpendicular to player + away)
-            if (!bot._scatterAngle) {
-              const px = cmdOv.coverPos.x, pz = cmdOv.coverPos.z;
-              const away = Math.atan2(bot.z - pz, bot.x - px);
-              // Random offset ±90° so each ally goes a different direction
-              bot._scatterAngle = away + (Math.random() - 0.5) * Math.PI;
-            }
-            const sa = bot._scatterAngle;
-            bot._scatterMoveX = Math.cos(sa) * 11 * dt;
-            bot._scatterMoveZ = Math.sin(sa) * 11 * dt;
-            bot.state = 'flank';
-            bot.hitAndRunUntil = 0;
-            bot._scatterActive = true;
-            break;
-          }
-          case 'distract': {
-            // Push out into LOS of nearest enemy and shoot loudly to draw aggro
-            // Find nearest enemy bot to "show off" to
-            let nearestEnemy = null, nDist = Infinity;
-            for (const ob of gameBots) {
-              if (ob.dead || ob.team === bot.team || ob.id === bot.id) continue;
-              if (!bot._vision?.samples.get(ob.id)?.visible) continue;
-              const d = Math.hypot(ob.x - bot.x, ob.z - bot.z);
-              if (d < nDist) { nDist = d; nearestEnemy = ob; }
-            }
-            if (nearestEnemy) {
-              // Move toward an exposed spot — straight toward enemy minus a bit
-              bot.state = 'chase';
-              bot.coverPt = null;
-              bot.hitAndRunUntil = 0;
-              const edx = nearestEnemy.x - bot.x, edz = nearestEnemy.z - bot.z;
-              const ed = Math.max(0.01, Math.hypot(edx, edz));
-              bot._distractMoveX = (edx / ed) * 9 * dt;
-              bot._distractMoveZ = (edz / ed) * 9 * dt;
-              bot._distractActive = true;
-            }
-            break;
-          }
-        }
-      } else if (bot._commandOverride && now >= bot._commandOverride.until) {
-        bot._commandOverride = null;
-        bot._coverPlayerActive = false;
-        bot._holdPosActive = false;
-        bot._regroupActive = false;
-        bot._scatterActive = false;
-        bot._distractActive = false;
-        bot._scatterAngle = 0;
-      }
-
-      // HARD/EXPERT: comprehensive flee check — many situations make bots want to disengage
-      const isExpert = bot.difficulty === 'expert';
-      // Suppress flee while complying with a charge/push order (committed to attack)
-      const fleeSuppressed = cmdActive && (cmdOv.type === 'charge' || cmdOv.type === 'group_push' || cmdOv.type === 'cover_player');
-      const fleeReason = fleeSuppressed ? null : botShouldFlee(bot, dist);
-      const URGENT_FLEE = new Set(['low_hp','panic','frosted','scary_close','reloading']);
-      if (fleeReason && bot.state !== 'cover' && bot.state !== 'melee_charge') {
-        const cp = findBotCover(bot, target);
-        if (cp) {
-          bot.state = 'cover';
-          bot.coverPt = cp;
-          // Longer cover commit for more urgent reasons
-          const urgentTime = (fleeReason === 'low_hp' || fleeReason === 'panic' || fleeReason === 'frosted') ? 5 : 3;
-          bot.tacTimer = urgentTime + Math.random() * 1.5;
-          // Speech bubble: react to the flee trigger
-          if (bot._fleeReason !== fleeReason) {
-            const line = pickThought(fleeReason);
-            if (line) showBotSpeech(bot, line, 2400, '#ff8888');
-          }
-          bot._fleeReason = fleeReason; // store for HUD/debug
-        } else {
-          // No cover available → at least force a flank away
-          bot.state = 'flank';
-          bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-          bot.strafeFlipTimer = 1.5;
-        }
-      }
-      // HARD/EXPERT: aggressive charge check — only fires when no URGENT flee reason
-      // Charges have priority over non-urgent flee (e.g., outmatched, losing_trade) when bot has clear advantage.
-      const chargeReason = (!fleeReason || !URGENT_FLEE.has(fleeReason)) ? botShouldCharge(bot, dist) : null;
-      if (chargeReason && bot.state !== 'melee_charge') {
-        // Speech bubble on new charge reason
-        if (bot._chargeReason !== chargeReason) {
-          const line = pickThought(chargeReason);
-          if (line) showBotSpeech(bot, line, 2200, '#ffaa44');
-        }
-        bot._chargeReason = chargeReason;
-        // Override prior flee state set above (if non-urgent) → push close
-        bot.state = 'chase';
-        bot.coverPt = null;
-        bot.tacTimer = 0;
-      }
-
-      // EXPERT: hit-and-run — after firing, periodically reposition to a new flanking spot
-      if (isExpert && now >= bot.nextRunCheck) {
-        const tune = bot.tune || botTuning(bot.difficulty);
-        bot.nextRunCheck = now + 3200 + Math.random() * 1200;
-        // Reposition occasionally, but never so often that Expert stops applying pressure.
-        if (now > bot.hitAndRunUntil && bot.state !== 'cover' && bot.state !== 'melee_charge' && dist < 24 && Math.random() < tune.hitRunChance) {
-          // Pick a perpendicular reposition point relative to target
-          const dx = target.x - bot.x, dz = target.z - bot.z;
-          const len = Math.max(0.01, Math.hypot(dx, dz));
-          const perpX = -dz / len, perpZ = dx / len;
-          const side = Math.random() < 0.5 ? 1 : -1;
-          const moveDist = 5 + Math.random() * 4;
-          bot.hitAndRunTarget = botMapRepositionPoint(bot,
-            bot.x + perpX * side * moveDist + dx / len * 2,
-            bot.z + perpZ * side * moveDist + dz / len * 2);
-          bot.hitAndRunUntil = bot.hitAndRunTarget ? now + 1500 + Math.random() * 800 : 0;
-        }
-      }
-
-      // EXPERT: player is reloading → push hard, UNLESS they have a scary close weapon (reload ends fast)
-      const playerReloading = target.isPlayer && (typeof reloading !== 'undefined' && reloading);
-      if (isExpert && playerReloading && bot.state !== 'melee_charge' && dist < 18 && !playerHasScaryCloseWeapon()) {
-        bot.state = 'chase'; // sprint toward
-        bot.hitAndRunUntil = 0; // cancel hit-and-run if running
-      }
-
-      // EXPERT: weapon-aware engagement — counter the player's current weapon
-      let preferDist = null;
-      if (isExpert && target.isPlayer && typeof currentWeapon !== 'undefined' && currentWeapon) {
-        const cls = classifyWeapon(currentWeapon.id);
-        // If player has a close-range weapon → bot stays far. If player has long-range → bot closes in.
-        if (cls === 'close')      preferDist = 18;   // outrange shotguns/flamethrower
-        else if (cls === 'long')  preferDist = 6;    // get in their face vs snipers
-        else                       preferDist = 12;
-        // DPS-aware: if player's weapon out-DPSes ours, prefer more cover/distance
-        const playerDPS = WEAPON_DPS_CACHE[currentWeapon.id] || 150;
-        if (playerDPS > bot.dps * 1.2 && bot.hp < 200) {
-          // Outgunned → seek cover instead of brawling
-          if (bot.state !== 'cover') {
-            const cp = findBotCover(bot, target);
-            if (cp) { bot.state = 'cover'; bot.coverPt = cp; bot.tacTimer = 2.0 + Math.random() * 1.5; }
-          }
-          preferDist = Math.max(preferDist, 16);
-        }
-      }
-      // HARD: personality-based engagement preferences
-      if (preferDist == null) {
-        if (bot.personality === 'sniper')    preferDist = 22;
-        else if (bot.personality === 'camper')  preferDist = 14;
-        else if (bot.personality === 'aggressor') preferDist = 5;
-        else if (bot.personality === 'tactician') preferDist = 11;
-      }
-      // HARD/EXPERT: hard cap — if player wields a demolition close-range weapon, force >=20m engagement
-      if ((bot.difficulty === 'hard' || bot.difficulty === 'expert') && target.isPlayer && playerHasScaryCloseWeapon()) {
-        preferDist = Math.max(preferDist || 20, 20);
-        // Cancel any active hit-and-run if it would put us closer to the player
-        if (bot.hitAndRunTarget && Math.hypot(bot.hitAndRunTarget.x - camera.position.x, bot.hitAndRunTarget.z - camera.position.z) < dist) {
-          bot.hitAndRunUntil = 0;
-          bot.hitAndRunTarget = null;
-        }
-      }
-      // HARD/EXPERT: any flee reason → push preferred distance up significantly
-      if (fleeReason) {
-        const fleeDist = fleeReason === 'low_hp' || fleeReason === 'panic' ? 24
-                       : fleeReason === 'frosted' || fleeReason === 'reloading' ? 22
-                       : fleeReason === 'outnumbered' || fleeReason === 'last_one' ? 20
-                       : 16;
-        preferDist = Math.max(preferDist || fleeDist, fleeDist);
-        // Cancel any hit-and-run that would put us in danger
-        bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-      }
-      // HARD/EXPERT: charging → push preferred distance way DOWN (rush in)
-      if (chargeReason) {
-        // Finishers want point-blank; others just want close range
-        const chargeDist = chargeReason === 'finisher' || chargeReason === 'airborne' ? 3 : 5;
-        preferDist = Math.min(preferDist == null ? chargeDist : preferDist, chargeDist);
-        // Cancel hit-and-run while charging — go straight in
-        bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-      }
-
-      // ── Close-combat avoidance: back away unless we have absolute advantage ─
-      // Applies to ALL difficulties (including easy) when fighting the player.
-      // Bot only commits to close range if its weapon out-DPSes the player or it's a close-range class AND HP is healthy.
-      const isPlayerTarget = target.isPlayer && bot.team === 'enemy' && !isDead;
-      if (isPlayerTarget && dist < 6 && bot.state !== 'cover' && bot.state !== 'melee_charge') {
-        if (!hasCloseRangeAdvantage(bot)) {
-          // Force a back-away flank at ~10m
-          bot.state = 'flank';
-          preferDist = Math.max(preferDist || 10, 10);
-          if (!bot.strafeFlipTimer || bot.strafeFlipTimer <= 0) {
-            bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-            bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-          }
-        }
-      }
-
-      // Distance-based state selection (only when not in special states)
-      if (bot.state !== 'cover' && bot.state !== 'melee_charge') {
-        // Personality-modified thresholds
-        const chaseThresh = preferDist != null ? preferDist + 6 : 20;
-        const closeThresh = preferDist != null ? Math.max(3, preferDist - 3) : 5;
-        if (dist > chaseThresh) {
-          bot.state = 'chase';
-        } else if (dist > closeThresh) {
-          if (bot.state === 'chase' || bot.state === 'wander') {
-            bot.state = 'flank';
-            bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-            bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-            bot.tacTimer = 3 + Math.random() * 3;
-          }
-        } else {
-          // HARD/EXPERT: if player has a scary close-range weapon, ALWAYS flank (back away), never rush
-          if ((bot.difficulty === 'hard' || bot.difficulty === 'expert') && isPlayerTarget && playerHasScaryCloseWeapon()) {
-            bot.state = 'flank';
-          }
-          // Close range: only rush if we have the advantage; otherwise hold flank for back-away
-          else if (isPlayerTarget && !hasCloseRangeAdvantage(bot)) {
-            bot.state = 'flank';
-          } else {
-            bot.state = (bot.personality === 'sniper') ? 'flank' : 'chase';
-          }
-        }
-      }
-
-      // Flip strafe direction periodically
-      if (bot.strafeFlipTimer <= 0) {
-        bot.strafeDir = Math.random() < 0.5 ? 1 : -1;
-        bot.strafeFlipTimer = 1.2 + Math.random() * 1.8;
-      }
-
-      const simMelee=window.PVP_BATTLE_SIM?.active && bot._simUnit!=null && MELEE_ITEMS.some(m=>m.id===bot.weaponId);
-      if(simMelee)bot.state='chase';
-      const _strat = simMelee && dist<6 ? null : simulation ? window.PVP_BATTLE_SIM.plannedMove(bot,target,dt,now,()=>botStrategy(bot,target,dt,now)) : botStrategy(bot,target,dt,now);
-      // ── Movement by state ───────────────────────────────────────────────
-      if (bot.state === 'melee_charge') {
-        // Sprint straight at player, ignoring walls; swing when close
-        const spd = 13 * dt;
-        if (dist > 1.8) {
-          moveX = (dx / dist) * spd;
-          moveZ = (dz / dist) * spd;
-        } else if (target.isPlayer && !target._phantom && botShotClear(bot, target, 'bat') && now - bot.lastShot > 750) {
-          bot.lastShot = now;
-          if (bot.team === 'enemy' && !isShielded() && !isRiotShieldBlocking()) {
-            const _mp = meleeAbilityBuff?.type;
-            if (_mp === 'parry' || _mp === 'deflect') {
-              if (_mp === 'deflect') {
-                triggerDeflectImpact(_fallbackDeflectWorldPos());
-                const _defPos2 = remoteMeshes[bot.id] ? remoteMeshes[bot.id].position.clone().setY(1.0) : camera.position.clone().setY(1.0);
-                emitHit(bot.id, `deflect_${myId}_${Date.now()}`, 'katana', _defPos2);
-              }
-            } else {
-              botHitsMe(bot.id, 'bat');
-            }
-          }
-          const hitPos = new THREE.Vector3(bot.x + dx * 0.5, 1.3, bot.z + dz * 0.5);
-          spawnHitParticle(hitPos);
-        }
-      } else if (bot.state === 'cover') {
-        // Sprint to cover point; once there, peek-shoot briefly before timer expires
-        const cpDx = bot.coverPt.x - bot.x, cpDz = bot.coverPt.z - bot.z;
-        const cpDist = Math.hypot(cpDx, cpDz);
-        if (cpDist > 0.7) {
-          const spd = 10 * dt;
-          moveX = (cpDx / cpDist) * spd;
-          moveZ = (cpDz / cpDist) * spd;
-        } else if (bot.tacTimer < 0.8) {
-          // Peek: sidestep out of cover to shoot
-          const perpX = -dz / Math.max(dist, 0.01);
-          const perpZ =  dx / Math.max(dist, 0.01);
-          moveX = perpX * bot.strafeDir * 6 * dt;
-          moveZ = perpZ * bot.strafeDir * 6 * dt;
-        }
-      } else if (_strat) {
-        moveX = _strat.x; moveZ = _strat.z;
-      } else if (bot.state === 'flank') {
-        // HOLD POSITION override: don't move, just shoot
-        if (bot._holdPosActive) {
-          moveX = 0; moveZ = 0;
-        } else
-        // SCATTER override: sprint in pre-chosen scatter direction
-        if (bot._scatterActive && bot._scatterMoveX != null) {
-          moveX = bot._scatterMoveX;
-          moveZ = bot._scatterMoveZ;
-        } else
-        // EXPERT: hit-and-run takes priority — sprint to repositioning target
-        if (isExpert && now < bot.hitAndRunUntil && bot.hitAndRunTarget) {
-          const hdx = bot.hitAndRunTarget.x - bot.x, hdz = bot.hitAndRunTarget.z - bot.z;
-          const hdist = Math.hypot(hdx, hdz);
-          if (hdist > 0.5) {
-            const spd = 11 * dt;
-            moveX = (hdx / hdist) * spd;
-            moveZ = (hdz / hdist) * spd;
-          } else {
-            bot.hitAndRunUntil = 0; // arrived
-          }
-        } else {
-          // ── KITE-RETREAT: if player has a scary close weapon and we're too close ──
-          // Run mostly AWAY from the player and pick the open path (no wall-hugging)
-          const scaryClose = target.isPlayer && bot.team === 'enemy' && !isDead
-                          && typeof playerHasScaryCloseWeapon === 'function' && playerHasScaryCloseWeapon()
-                          && dist < (preferDist || 16);
-          if (scaryClose) {
-            const spd = 12 * dt; // even faster — sprint to escape
-            // Sample 16 candidate angles around the FULL 360° (not just back-facing)
-            // so bots can escape sideways or even briefly toward the player if their back is to a wall.
-            let bestAngle = 0, bestScore = -Infinity, bestCandX = 0, bestCandZ = 0;
-            const playerAngle = Math.atan2(-dz, -dx); // points away from player
-            for (let i = 0; i < 16; i++) {
-              const a = (i / 16) * Math.PI * 2; // 0..360°
-              const candX = Math.cos(a), candZ = Math.sin(a);
-              // Probe 4m ahead — longer probe to find truly open paths
-              const probeX = bot.x + candX * 4;
-              const probeZ = bot.z + candZ * 4;
-              const clearAhead = hasLineOfSight(bot.x, bot.z, probeX, probeZ);
-              // Distance from probe to player (higher = better — we want to be farther)
-              const newDist = Math.hypot(probeX - target.x, probeZ - target.z);   // was tx/tz: never defined, so this threw every frame
-              // Penalize directions that point TOWARD the player (cosine of angle vs away-vector)
-              const awayAlignment = Math.cos(a - playerAngle); // 1 = perfectly away, -1 = straight at player
-              // Score: huge bonus for clear path, bonus for distance gained, bonus for not facing player
-              const score = (clearAhead ? 20 : -10) + (newDist - dist) * 2 + awayAlignment * 3;
-              if (score > bestScore) {
-                bestScore = score;
-                bestAngle = a;
-                bestCandX = candX; bestCandZ = candZ;
-              }
-            }
-            // Move primarily along the chosen escape vector
-            moveX = bestCandX * spd;
-            moveZ = bestCandZ * spd;
-            bot._kiting = true; // flag for shooting block: prioritize firing while retreating
-            bot._lastKiteAngle = bestAngle;
-          } else {
-            // Normal flank — strafe around target while shooting
-            const perpX = -dz / Math.max(dist, 0.01);
-            const perpZ =  dx / Math.max(dist, 0.01);
-            const spd = 8 * dt;
-            const targetD = (isExpert && preferDist != null) ? preferDist : 10;
-            const leanIn  = dist > targetD + 3 ?  0.4 : (dist < targetD - 3 ? -0.35 : 0);
-            moveX = (perpX * bot.strafeDir * 0.75 + (dx / Math.max(dist,0.01)) * leanIn) * spd;
-            moveZ = (perpZ * bot.strafeDir * 0.75 + (dz / Math.max(dist,0.01)) * leanIn) * spd;
-            bot._kiting = false;
-          }
-        }
-      } else {
-        // chase / rush — direct approach (OR "cover me!" / "regroup" / "distract" override)
-        if (bot._distractActive && bot._distractMoveX != null) {
-          moveX = bot._distractMoveX;
-          moveZ = bot._distractMoveZ;
-        } else if (bot._regroupActive && bot._regroupMoveX != null) {
-          moveX = bot._regroupMoveX;
-          moveZ = bot._regroupMoveZ;
-        } else if (bot._coverPlayerActive && (bot._coverMoveX != null)) {
-          moveX = bot._coverMoveX;
-          moveZ = bot._coverMoveZ;
-        } else if ((bot.stuckTimer || 0) > 0) {
-          bot.stuckTimer -= dt;
-          moveX = Math.sin(bot.wanderAngle) * 7 * dt;
-          moveZ = Math.cos(bot.wanderAngle) * 7 * dt;
-        } else if (dist > (simMelee ? Math.max(.8,(MELEE_ITEMS.find(m=>m.id===bot.weaponId)?.range||2)*.75) : 4)) {
-          const spd = 9 * dt;
-          // Round the wall, not along it: with no line to the target, go to the next point of the route.
-          const wp = simulation ? window.PVP_BATTLE_SIM.navigationPoint(bot,target,()=>botNavPoint(bot,target)) : botNavPoint(bot,target);
-          if (wp) {
-            const wx = wp.x - bot.x, wz = wp.z - bot.z, wl = Math.hypot(wx, wz) || 1;
-            moveX = (wx / wl) * spd; moveZ = (wz / wl) * spd;
-            bot._navUsedAt = now;
-          } else {
-            moveX = (dx / dist) * spd;
-            moveZ = (dz / dist) * spd;
-          }
-        }
-      }
-
-      // ── Shooting (all states except melee_charge which uses swings) ─────
-      if (bot.state !== 'melee_charge' && !simMelee && !(now<(bot._flashBlindUntil||0)) && (!window.PVP_BATTLE_SIM?.active || window.PVP_BATTLE_SIM.canFire(bot))) {
-        const w = WEAPONS.find(w => w.id === bot.weaponId) || WEAPONS[0];
-        const tune = bot.tune || botTuning(bot.difficulty);
-        const isDDayAttacker = bot.state === 'dday_attacker';
-        // MEDIUM/HARD: bot is currently reloading? skip
-        const isReloading = bot.reloadUntil && now < bot.reloadUntil;
-        const guardingTarget=target.isPlayer&&!weaponPiercesDefenses(w.id)&&['parry','deflect'].includes(meleeAbilityBuff?.type);
-        const canShoot = !isReloading && !bot.diceHold && !bot._regularMelee && !guardingTarget;
-        // 🔫 Burst-aware fire interval. Auto weapons fire a rapid burst at
-        // their REAL fireRate, then pause between bursts. Semi weapons keep
-        // the old one-shot-per-interval pacing.
-        let fireInterval;
-        if (isDDayAttacker) {
-          fireInterval = Math.max(w.fireRate, 500) + Math.random() * 400;
-        } else if (w.auto) {
-          fireInterval = (bot.burstLeft || 0) > 0
-            ? Math.max(55, w.fireRate)                          // mid-burst: real auto cadence
-            : tune.fireMin + Math.random() * tune.fireRand;     // between bursts: long pause
-        } else {
-          fireInterval = Math.max(w.fireRate, tune.fireMin) + Math.random() * tune.fireRand;
-        }
-        const tx = target.x;
-        const tz = target.z;
-        const hasLOS = !target._phantom && !!target._sight?.visible;
-
-        // MEDIUM/HARD: reaction time — only "see" the target after a delay
-        if (hasLOS) {
-          if (!bot.firstSeenAt) {
-            bot.firstSeenAt = now;
-            // Speech bubble: spotted the player (only ~25% chance to avoid spam)
-            if (target.isPlayer && bot.team === 'enemy' && Math.random() < 0.25) {
-              const line = pickThought('spotted');
-              if (line) showBotSpeech(bot, line, 1600, '#ffff88');
-            }
-          }
-          // Track last-seen position for hard mode memory
-          bot.lastSeenPos = { x: tx, z: tz };
-          bot.lastSeenAt = now;
-          // EXPERT: telepathic team comms — share sightings of the player with all allies
-          if (bot.difficulty === 'expert' && target.isPlayer) {
-            teamSightings[bot.team] = { x: tx, z: tz, t: now };
-          }
-        } else {
-          bot.firstSeenAt = 0; // reset reaction timer on LOS break
-        }
-        const reactionDone = !bot.reactionMs || (hasLOS && now - bot.firstSeenAt >= bot.reactionMs);
-        const skill = bot.aimSkill || 1;
-        const aimCross = updateBotAimCrosshair(bot, target, tx, tz, dist, w, dt, hasLOS);
-        const aimReady = !target.isPlayer || (aimCross && aimCross.settled);
-        if (hasLOS && aimCross) bot.rotY = Math.atan2(-(aimCross.x - bot.x), -(aimCross.z - bot.z));
-        botScopeTell(bot, w, hasLOS && dist > 14, now);                      // a sniper bot glints as it takes aim
-
-        if(!window.PVP_BATTLE_SIM?.active&&!inLobby){
-          const decision=botAbilityDecision(bot,w,target,dist,now,hasLOS&&reactionDone&&aimReady&&roundLive&&canShoot);
-          if(decision){
-            const ab=decision.ab;
-            bot.nextAbilityAt=now+Math.max(1000,ab.cd||8000)*(bot.difficulty==='medium'?1.2:1);
-            if(decision.kind==='buff')bot._gunAbilityBuff={weapon:w.id,until:now+(ab.duration||3000),rate:ab.rateMult||1,spread:ab.spreadMult??1,speed:ab.speedMult||1};
-            if(decision.kind==='power')bot._gunAbilityPower={weapon:w.id,id:ab.weaponAbId||w.id,speed:ab.speedMult||1,spread:ab.spreadMult??1};
-            if(decision.kind==='volley')bot._gunAbilityVolley={weapon:w.id,left:Math.min(bot.botAmmo,ab.count||w.mag||6),delay:Math.max(30,ab.delay||w.fireRate||80),id:ab.weaponAbId||w.id};
-            if(decision.kind==='airblast'){
-              const dx=target.x-bot.x,dz=target.z-bot.z,length=Math.hypot(dx,dz)||1;
-              const forward=new THREE.Vector3(dx/length,0,dz/length);
-              applyFlameAirImpulse(forward.clone().multiplyScalar(-ab.impulse),bot);
-              const force=forward.clone().multiplyScalar(ab.push*(.4+.6*(1-dist/ab.range)));
-              if(target.isPlayer)applyFlameAirImpulse(force,null,bot.id);
-              else if(target.botRef)applyFlameAirImpulse(force,target.botRef,bot.id);
-            }
-          }
-        }
-        const abilityBuff=bot._gunAbilityBuff?.weapon===w.id&&now<bot._gunAbilityBuff.until?bot._gunAbilityBuff:null;
-        const abilityPower=bot._gunAbilityPower?.weapon===w.id?bot._gunAbilityPower:null;
-        const abilityVolley=bot._gunAbilityVolley?.weapon===w.id?bot._gunAbilityVolley:null;
-        const shotWeaponId=abilityPower?.id||abilityVolley?.id||w.id;
-        const shotSpeed=(w.bulletSpeed||120)*(abilityPower?.speed||abilityBuff?.speed||1);
-        // While kiting (retreating from scary close weapon), reduce fire interval so they shoot while running
-        const kiteFireInterval = bot._kiting ? Math.max(w.fireRate, Math.min(520, tune.fireMin)) + Math.random() * Math.min(260, tune.fireRand) : fireInterval;
-        const shootRange = bot.difficulty === 'expert' ? 46 : bot.difficulty === 'hard' ? 40 : 35;
-        const abilityInterval=abilityVolley?abilityVolley.delay:kiteFireInterval*(abilityBuff?.rate||1);
-        if (canShoot && reactionDone && aimReady && roundLive && dist < shootRange && now - bot.lastShot > abilityInterval) {
-          if (hasLOS && botShotClear(bot, target, shotWeaponId)) {
-            bot.lastShot = now;
-            if(abilityPower)bot._gunAbilityPower=null;
-            if(abilityVolley&&--abilityVolley.left<=0)bot._gunAbilityVolley=null;
-            // 🔫 Burst bookkeeping: start a new 4-8 round burst when empty
-            if (w.auto) {
-              if ((bot.burstLeft || 0) <= 0) bot.burstLeft = 8 + Math.floor(Math.random() * 9);
-              bot.burstLeft--;
-            }
-            // 🛹 Raycast the shot against the player's (crouch-adjusted) hitbox
-            // so ducking/sliding lets shots sail overhead. Auto weapons add an
-            // extra spray-inaccuracy roll on top since they fire fast.
-            // Whether this shot connects is no longer decided here. A real
-            // bullet is spawned below and collided against your hitbox in
-            // updateBullets, so the thing you can see IS the thing that hurts
-            // you. Bot-vs-bot is still resolved instantly; those shots are not
-            // yours to dodge and flying them would cost for no gain.
-            // MEDIUM/HARD: consume ammo, trigger reload when empty
-            if (bot.difficulty && bot.difficulty !== 'easy') {
-              bot.botAmmo--;
-              if (bot.botAmmo <= 0) {
-                const reloadMs = tune.reloadMin + Math.random() * tune.reloadRand;
-                bot.reloadUntil = now + reloadMs;
-                bot.reloadFrom = now;      // so the third-person reload action can read its progress (#53)
-                bot.botAmmo = bot.botMag;
-                bot.burstLeft = 0; // reload interrupts the burst
-                bot._gunAbilityVolley=null;
-                if(w.ability?.shotsFromMag)bot._gunAbilityBuff=null;
-              }
-            }
-            if (target.isPlayer) {
-              /* damage happens when the bullet arrives — see updateBullets */
-            } else if (target.botRef && !friendlyFireBlocked(target.botRef.id, bot.id)) {
-              if(window.PVP_BATTLE_SIM?.active)window.PVP_BATTLE_SIM.damage(target.botRef,bot,window.PVP_BATTLE_SIM.shotDamage(bot,w,(w.damage||25)*falloffMultiplier(w.id,dist)),w.id);
-              else target.botRef.hp = Math.max(0, target.botRef.hp - getClientWeaponDamage(shotWeaponId)*falloffMultiplier(w.id,dist)*(match?.type === 'br' ? 0.2 : 1));   // (King of the Hill: bots wear each other down slowly, or the hundred are gone in two minutes)
-              if (target.botRef.hp <= 0 && !target.botRef.dead) {
-                if(window.PVP_BATTLE_SIM?.active){target.botRef.dead=true;target.botRef._simKillingWeapon=bot.weaponId;}
-                else botFellsBot(target.botRef, bot, shotWeaponId, `bb_${now}`);
-              }
-            }
-            const origin = botWeaponOrigin(bot);
-            // MEDIUM/HARD: skill-based spread reduction (higher aimSkill = tighter shots)
-            // This is the bot's real accuracy now, not decoration on a tracer
-            // nobody measured. It was 0.06 + (dist-8)/100, which comes to 0.18
-            // at 20 m -- the round landing 1.8 m wide of a target 0.8 m across,
-            // missing 91% of the time. It never showed because a dice roll
-            // applied the damage regardless of where the bullet went.
-            // A near-constant angular spread gives the falloff for free: close
-            // range is lethal, long range is survivable, and crossing the bot's
-            // line of fire beats it because the lead is only half-compensated.
-            const botMoving = Math.hypot(moveX, moveZ) > 0.015;
-            const spreadBase = bot.state === 'cover' ? 0.072 : 0.050;
-            const movementSpread = botMoving ? 0.018 : 0;
-            const jumpSpread = (bot.y || 0) > 0.08 ? 0.060 : 0;
-            const slideSpread = now < (bot._slideUntil || 0) ? 0.035 : 0;
-            const spread = w.movementSpread ? 0 : (spreadBase + movementSpread + jumpSpread + slideSpread + Math.max(0, dist - 28) / 1200) / Math.max(0.55, skill)*Math.max(.15,abilityPower?.spread??abilityBuff?.spread??1);
-            // MEDIUM/HARD: bullet leading for player targets
-            let aimX = (target.isPlayer && aimCross ? aimCross.x : tx) + target._shotPoint.x - tx;
-            let aimZ = (target.isPlayer && aimCross ? aimCross.z : tz) + target._shotPoint.z - tz;
-            if (target.isPlayer) {
-              const drift = botAimProfile(bot.nightmare ? 'nightmare' : bot.difficulty).drift * (0.55 + Math.min(1.25, dist / 34));
-              aimX += (Math.random() - 0.5) * drift;
-              aimZ += (Math.random() - 0.5) * drift;
-            }
-            const aimDx = aimX - origin.x, aimDz = aimZ - origin.z;
-            const aimLen = Math.max(Math.hypot(aimDx, aimDz), 0.01);
-            // Aim at a real height instead of firing flat. The shot used to
-            // leave at y 1.5 with a token +/-0.015 of vertical wobble and no
-            // idea where you actually were, because a separate dice roll
-            // decided whether it hit. Now the bullet IS the hit, so it has to
-            // be aimed: at STANDING chest height above your feet, which is why
-            // ducking still works -- crouch and the shot passes over you.
-            let aimUpY = target._shotPoint.y - origin.y;
-            if (target.isPlayer && target._shotPoint === target._sight.points[1]) {
-              const pEye = window._crouchEye || 1.65;
-              const pFeet = camera.position.y - pEye;
-              // It follows your duck, but only partly, and better bots follow it
-              // further. Aiming at standing chest and nothing else made crouching
-              // a total dodge at every range; tracking it perfectly would make
-              // ducking pointless. Half-tracked, crouching makes you a smaller
-              // target rather than an invisible one.
-              const pCrouch = Math.max(0, Math.min(1, (1.65 - pEye) / 0.95));
-              const track = Math.min(0.62, 0.20 + skill * 0.26);
-              aimUpY = (pFeet + 1.25 - pCrouch * 0.55 * track) - origin.y;
-            }
-            const vErr = (Math.random() - 0.5) * spread * 0.9;
-            if (w.holdDraw) aimUpY += arrowDrop(shotWeaponId, aimLen);                     // 🏹 the arrow is heavy: aim over, as you have to
-            const dir = new THREE.Vector3(
-              aimDx / aimLen + (Math.random()-0.5)*spread,
-              aimUpY / Math.max(aimLen, 0.01) + vErr,
-              aimDz / aimLen + (Math.random()-0.5)*spread
-            ).normalize();
-            if (w.movementSpread) applyMovementWeaponSpread(dir,movementWeaponSpread(w,{
-              grounded:Math.abs((bot.y||0)-botGroundYAt(bot.x,bot.z,bot.y||0,1.05,2.2))<=.08 && (bot.yVel||0)===0,
-              speed:Math.hypot(moveX,moveZ)/Math.max(dt,.001),
-              sprinting:now<(bot._slideUntil||0),
-            }));
-            playWeaponSound(w.id, { baseWeapon: w, remote: true, position: origin, source: bot.id });
-            kickCharacter(remoteMeshes[bot.id]);
-            spawnLocalBullet(origin, dir, `bot_${bot.id}_${now}`, false, shotSpeed,
-                             w.bulletColor, w.bulletSize, shotWeaponId, { botId: bot.id, botTeam: bot.team });
-            if (mpHost() && mpTeamMatch()) _botShotsOut.push({ id: bot.id, o: [origin.x, origin.y, origin.z].map(v => +v.toFixed(2)),
-                                              d: [dir.x, dir.y, dir.z].map(v => +v.toFixed(4)), w: shotWeaponId, s: shotSpeed });
-          }
-        }
-      }
-    }
-
-    if(!window.PVP_BATTLE_SIM?.active&&bot._regularMelee){
-      const a=bot._regularMelee;
-      if(a.dash){moveX=a.dx*a.dash/(a.duration/1000)*dt;moveZ=a.dz*a.dash/(a.duration/1000)*dt;}
-    }else if(target&&bot.difficulty!=='easy'){
-      const threat=target.botRef?._regularMelee;
-      const playerSwing=target.isPlayer&&(meleeDash||meleeSlam||meleeSwingT<1&&meleeAbilityBuff);
-      if(threat||playerSwing){
-        const dx=bot.x-target.x,dz=bot.z-target.z,d=Math.hypot(dx,dz);
-        if(d>0&&d<(threat?.radius||4)+2){moveX=dx/d*10*dt;moveZ=dz/d*10*dt;bot.state='flank';}
-      }
-    }
-    // ☣️ Hazard avoidance — steer around damage zones (lava, acid, toxic, fire).
-    // Easy bots are oblivious; medium/hard/expert dodge with rising urgency.
-    if (bot.difficulty && bot.difficulty !== 'easy') {
-      const avoidStrength = bot.difficulty === 'expert' ? 1.6 : bot.difficulty === 'hard' ? 1.2 : 0.8;
-      let pushX = 0, pushZ = 0;
-      const checkZone = (z, pad) => {
-        if (z.safeRects?.some(r => _pointInRotRect(bot.x, bot.z, r, 0.4))) return;
-        if (z.w && z.d) {
-          if (z.safeRects?.length && _pointInRotRect(bot.x, bot.z, z, pad)) {
-            let best = z.safeRects[0], bestD = Infinity;
-            for (const r of z.safeRects) {
-              const d = Math.hypot(bot.x - r.x, bot.z - r.z);
-              if (d < bestD) { best = r; bestD = d; }
-            }
-            const dx = best.x - bot.x, dz = best.z - bot.z, d = Math.hypot(dx, dz) || 1;
-            pushX += dx / d;
-            pushZ += dz / d;
-          } else {
-            const a = -(z.rot || 0), cs = Math.cos(a), sn = Math.sin(a);
-            const dx = bot.x - z.x, dz = bot.z - z.z;
-            const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
-            const hx = z.w * 0.5 + pad, hz = z.d * 0.5 + pad;
-            if (Math.abs(lx) < hx && Math.abs(lz) < hz) {
-              const ox = hx - Math.abs(lx), oz = hz - Math.abs(lz);
-              const localX = ox < oz ? Math.sign(lx || 1) : 0;
-              const localZ = ox < oz ? 0 : Math.sign(lz || 1);
-              pushX += localX * cs + localZ * sn;
-              pushZ += -localX * sn + localZ * cs;
-            }
-          }
-          return;
-        }
-        const ddx = bot.x - z.x, ddz = bot.z - z.z;
-        const d = Math.hypot(ddx, ddz);
-        const danger = (z.r || z.radius || 2) + pad; // react before touching
-        if (d < danger && d > 0.01) {
-          const force = (danger - d) / danger; // 0..1, stronger when closer
-          pushX += (ddx / d) * force;
-          pushZ += (ddz / d) * force;
-        }
-      };
-      const g = activeMapGimmicks;
-      if (g.damageZones) for (const z of g.damageZones) checkZone(z, 2.5);
-      if (g.avoid) for (const z of g.avoid) checkZone(z, 2.0);   // map gimmicks that hurt by their own rules (fire, traffic)
-      // Active burn zones (thermite, fire poker, firework) too
-      for (const z of burnZones) checkZone(z, 2.0);
-      if (pushX || pushZ) {
-        const plen = Math.hypot(pushX, pushZ) || 1;
-        // Blend the repulsion into the planned movement
-        moveX += (pushX / plen) * Math.abs(moveX || 0.08) * avoidStrength * 2;
-        moveZ += (pushZ / plen) * Math.abs(moveZ || 0.08) * avoidStrength * 2;
-      }
-    }
-
-    // 🏋️ Weapon weight slows the bot (same rule as the player). Floor at 0.15.
-    const botEquipped = WEAPONS.find(w => w.id === bot.weaponId);
-    if (botEquipped) {
-      const wgt = (botEquipped.weight != null) ? botEquipped.weight : getDefaultWeaponWeight(botEquipped);
-      const wMult = Math.max(0.15, 1 - wgt);
-      moveX *= wMult;
-      moveZ *= wMult;
-    }
-    // 🎭 Drafted-teammate playstyle: per-character movement speed flavor
-    if (bot.speedMult && bot.speedMult !== 1) { moveX *= bot.speedMult; moveZ *= bot.speedMult; }
-    if (bot._gimSlow != null && bot._gimSlow < 1) { moveX *= bot._gimSlow; moveZ *= bot._gimSlow; }   // map gimmicks: quicksand, vines, flood
-    if (now < (bot._airCarryUntil || 0)) {
-      moveX += (bot._airCarryX || 0) * dt;
-      moveZ += (bot._airCarryZ || 0) * dt;
-    }
-
-    // 🧭 Wall feeler: if the planned step points into a collider, bias toward the
-    // clearer side before collision clamps it. This makes bots round corners
-    // instead of running face-first into the same wall until the stuck timer fires.
-    if (target && Math.hypot(moveX, moveZ) > 0.001 && bot._navUsedAt !== now) {      // (a routed step is already round it)
-      const mLen = Math.hypot(moveX, moveZ) || 1;
-      const fX = moveX / mLen, fZ = moveZ / mLen;
-      const probe = 3.2;
-      if (!hasLineOfSight(bot.x, bot.z, bot.x + fX * probe, bot.z + fZ * probe)) {
-        const lX = -fZ, lZ = fX;
-        const rX = fZ, rZ = -fX;
-        const leftClear = hasLineOfSight(bot.x, bot.z, bot.x + lX * probe, bot.z + lZ * probe);
-        const rightClear = hasLineOfSight(bot.x, bot.z, bot.x + rX * probe, bot.z + rZ * probe);
-        const side = leftClear && !rightClear ? 1 : rightClear && !leftClear ? -1 : (bot.strafeDir || 1);
-        const sX = side > 0 ? lX : rX;
-        const sZ = side > 0 ? lZ : rZ;
-        moveX = (fX * 0.25 + sX * 0.95) * mLen;
-        moveZ = (fZ * 0.25 + sZ * 0.95) * mLen;
-        bot.strafeDir = side;
-        bot.strafeFlipTimer = Math.max(bot.strafeFlipTimer || 0, 0.65);
-      }
-    }
-
-    // 🦘🛹 Bots use JUMP + SLIDE like players, flavored by personality. Only when
-    // alive, grounded, and actively engaging — aggressors juke constantly, snipers/
-    // campers almost never (they'd lose their aim).
-    if(!window.PVP_BATTLE_SIM?.grounded) {
-      // NOTE: `dist` from the target-exists branch is out of scope here (that block
-      // already closed), so recompute it locally. Referencing the old `dist` threw a
-      // ReferenceError that the per-bot try/catch swallowed → bots froze like statues.
-      const engDist = target ? Math.hypot(target.x - bot.x, target.z - bot.z) : Infinity;
-      const engaging = target && !isDead && engDist < 38;
-      const groundY = botGroundYAt(bot.x, bot.z, bot.y || 0, 1.05, 2.2);
-      const onGround = Math.abs((bot.y || 0) - groundY) <= 0.08 && (bot.yVel || 0) === 0;
-      // — Slide: a short low-profile speed burst (boosts this frame's move).
-      if (now < (bot._slideUntil || 0)) {
-        moveX *= 2.05; moveZ *= 2.05;
-      } else if (engaging && onGround && now >= (bot._nextSlideAt || 0)) {
-        const wantSlide = wasHit || bot._kiting
-          || engDist < 20
-          || (bot.personality === 'aggressor' && engDist < 28)
-          || (bot.personality === 'tactician' && engDist < 22 && Math.random() < 0.75);
-        if (wantSlide && Math.random() < (wasHit ? 0.95 : 0.78)) {
-          bot._slideUntil  = now + 850;
-          bot._nextSlideAt = now + 1000 + Math.random() * 1400;
-        } else {
-          bot._nextSlideAt = now + 450 + Math.random() * 700; // re-check soon
-        }
-      }
-      // — Slide jump: if a bot is sliding into an uphill ramp / route, pop up and
-      // carry horizontal speed so it can reach ramps, landings and second floors.
-      if (engaging && onGround && now < (bot._slideUntil || 0) && now >= (bot._nextSlideJumpAt || 0)) {
-        const mLen = Math.hypot(moveX, moveZ);
-        let rampUp = 0;
-        const r = (MAP_RAMPS[activeMapName] || []).find(rr => rampSurfaceAt(rr, bot.x, bot.z) != null);
-        if (r && mLen > 0.001) rampUp = (moveX / mLen) * r.ux + (moveZ / mLen) * r.uz;
-        const wantsHeight = rampUp > 0.15 || engDist < 24 || wasHit;
-        if (wantsHeight && Math.random() < (bot.nightmare ? 0.92 : 0.42)) {      // 😈 no grenade to jump on: a Nightmare bot slides into the ramp and jumps off it, nearly every time
-          const hx = mLen > 0.001 ? moveX / mLen : Math.sin(bot.rotY || 0);
-          const hz = mLen > 0.001 ? moveZ / mLen : Math.cos(bot.rotY || 0);
-          bot.yVel = 10.8 + Math.max(0, rampUp) * 3.2;
-          bot.y = Math.max(bot.y || 0, groundY + 0.03);
-          bot._airCarryX = hx * 7.5;
-          bot._airCarryZ = hz * 7.5;
-          bot._airCarryUntil = now + 620;
-          bot._slideUntil = 0;
-          bot._nextSlideJumpAt = now + 1700 + Math.random() * 1800;
-        } else {
-          bot._nextSlideJumpAt = now + 550 + Math.random() * 900;
-        }
-      }
-      // — Jump: hop mid-fight to dodge/juke. Same impulse as the player's jump.
-      if (engaging && onGround && now >= (bot._nextJumpAt || 0)) {
-        const jumpChance = wasHit ? 0.65
-                         : bot.personality === 'aggressor' ? 0.7
-                         : bot.personality === 'tactician' ? 0.4
-                         : 0.12; // sniper / camper
-        if (Math.random() < jumpChance) { bot.yVel = 13; bot.y = bot.y || 0; }
-        const gap = bot.personality === 'aggressor' ? 1100 : 2200;
-        bot._nextJumpAt = now + gap + Math.random() * 2000;
-      }
-      if (bot.nightmare && target) {                                   // 😈 the extra movement
-        nightmareThink(bot, target, dt, now);
-        if (onGround) bot._airJumpUsed = false;
-        else if (engaging && !bot._airJumpUsed && (bot.yVel || 0) < 1.5 && (bot.y || 0) > groundY + 0.8 && Math.random() < dt * 6) {     // a double jump at the top of the first
-          bot.yVel = AIR_JUMP_VEL; bot._airJumpUsed = true;
-          const ml = Math.hypot(moveX, moveZ); if (ml > 0.001) { bot._airCarryX = (moveX / ml) * 6; bot._airCarryZ = (moveZ / ml) * 6; bot._airCarryUntil = now + 500; }
-        }
-        if (engaging && onGround) bot._nextJumpAt = Math.min(bot._nextJumpAt || 0, now + 600 + Math.random() * 900);                    // it keeps moving
-        if (engaging && onGround && !(now < (bot._slideUntil || 0))) bot._nextSlideAt = Math.min(bot._nextSlideAt || 0, now + 300 + Math.random() * 500);
-        nightmareDash(bot, target, wasHit, now);
-        if (window.NM) {                                                // 😈 nightmare-ai.js: pursuit / search, an unpredictable strafe, a Katana guard in time, a Frag that matters
-          const mv = NM.think(bot, target, { x: moveX, z: moveZ }, { dt, now, onGround, wasHit });
-          moveX = mv.x; moveZ = mv.z;
-          NM.deflect(bot, now);
-          NM.reachStrike(bot, target, now);                               // (Spear / Chain Maul: a strike from their reach)
-          NM.utility(bot, target, now, { onGround, wasHit, dt });                 // (explosive: the grenade jump first; also the medkit, blink pearl, land mine, grapple)
-        }
-        const g = bot._hgGoal;
-        if (g) {                                                        // head for the high ground, sliding into the ramp
-          const gx = g.x - bot.x, gz = g.z - bot.z, gd = Math.hypot(gx, gz) || 1, sp = Math.max(Math.hypot(moveX, moveZ), 8 * dt);
-          moveX = (gx / gd) * sp; moveZ = (gz / gd) * sp;
-          if (gd < 9 && onGround && now >= (bot._slideUntil || 0)) { bot._slideUntil = now + 850; bot._nextSlideJumpAt = Math.min(bot._nextSlideJumpAt || 0, now); }
-        }
-      }
-    }
-    // Apply movement + wall collision
-    const prevBotX = bot.x, prevBotZ = bot.z;
-    let nx = bot.x + moveX, nz = bot.z + moveZ;
-    const mapHalf = getMapBounds();
-    if (M4_TOWER_MAP_NAMES.has(activeMapName)) {   // a walled room: bots are kept inside it instead of dying on the wall
-      const tb = getMapBoundsRect();
-      nx = Math.max(-tb.halfX + 0.9, Math.min(tb.halfX - 0.9, nx));
-      nz = Math.max(-tb.halfZ + 0.9, Math.min(tb.halfZ - 0.9, nz));
-    }
-    { const bl = MAP_BOT_BOUNDS[activeMapName];   // a map with no wall: the outskirts are for players, bots stay in the arena
-      if (bl) { nx = Math.max(-bl.halfX + 0.9, Math.min(bl.halfX - 0.9, nx)); nz = Math.max(-bl.halfZ + 0.9, Math.min(bl.halfZ - 0.9, nz)); } }
-    if (isBotOutOfBoundsXZ(nx, nz)) {
-      killBotOutOfBounds(bot, (bot._ringoutKillerUntil || 0) > Date.now() ? bot._ringoutKiller : null);
-      continue;
-    }
-    [nx, nz] = botFooting(bot, nx, nz, prevBotX, prevBotZ);
-    const nextGroundY = botSupportY(nx, nz, bot.y || 0, 1.05, 2.2);
-    if ((bot.yVel || 0) === 0 && nextGroundY >= (bot.y || 0) - 0.35) bot.y = nextGroundY;
-    [nx, nz] = resolvePosCollisions(nx, nz, bot.y || 0);
-    [nx, nz] = botFooting(bot, nx, nz, prevBotX, prevBotZ);
-    bot.x = nx; bot.z = nz;
-    if ((bot.yVel || 0) === 0) { const under = botSupportY(bot.x, bot.z, bot.y || 0, 1.05, 2.2); if (under > BOT_NOTHING) bot.y = under; }   // (over nothing: left where it is, and it falls)
-
-    // ── Stuck detection: if chasing but collision ate all movement, trigger detour ─
-    // A routed bot's detour is aimed at its WAYPOINT with a little jitter (a quarter turn off the straight line to the
-    // target, as an unrouted bot's is, walked it away from the route for the best part of a second every time it
-    // brushed a corner), and is shorter.
-    if (target && (bot.stuckTimer || 0) <= 0) {
-      const actualMoved = Math.hypot(bot.x - prevBotX, bot.z - prevBotZ);
-      const intendedMoved = Math.hypot(moveX, moveZ);
-      if (intendedMoved > 0.001 && actualMoved < intendedMoved * 0.2) {
-        const routed = bot._navWp && bot._navUsedAt && now - bot._navUsedAt < 400;
-        if (routed) {
-          bot.wanderAngle = Math.atan2(bot._navWp.x - bot.x, bot._navWp.z - bot.z) + (Math.random() - 0.5) * 1.6;
-          bot.stuckTimer = 0.3;
-        } else {
-          // Blocked by wall — detour sideways for 0.5s
-          const dx2 = target.x - bot.x, dz2 = target.z - bot.z;
-          bot.wanderAngle = Math.atan2(dx2, dz2) + (Math.PI / 2) * (Math.random() < 0.5 ? 1 : -1) + (Math.random()-0.5) * 0.6;
-          bot.stuckTimer = 0.5;
-        }
-      }
-    }
-
-    // ── Kite safety: if kiting and barely moving (pinned to a wall), force a sideways break ─
-    if (bot._kiting && Math.hypot(bot.x - prevBotX, bot.z - prevBotZ) < 0.04) {
-      // Try BOTH perpendicular directions and pick whichever moves us more
-      const lastA = bot._lastKiteAngle || 0;
-      const sideA = lastA + Math.PI / 2;
-      const sideB = lastA - Math.PI / 2;
-      const probeDist = 3;
-      const aClear = hasLineOfSight(bot.x, bot.z, bot.x + Math.cos(sideA) * probeDist, bot.z + Math.sin(sideA) * probeDist);
-      const bClear = hasLineOfSight(bot.x, bot.z, bot.x + Math.cos(sideB) * probeDist, bot.z + Math.sin(sideB) * probeDist);
-      const chosen = aClear ? sideA : (bClear ? sideB : sideA);
-      // Apply an immediate forced step along the perpendicular
-      const stepX = Math.cos(chosen) * 0.30;
-      const stepZ = Math.sin(chosen) * 0.30;
-      const [fx, fz] = resolvePosCollisions(bot.x + stepX,bot.z + stepZ,bot.y || 0);
-      const escape = botMapRepositionPoint(bot,fx,fz);
-      if (escape) { bot.x = escape.x; bot.z = escape.z; }
-      bot.strafeDir = -bot.strafeDir;
-      bot.strafeFlipTimer = 0.8;
-    }
-    // ── Anti-freeze safety net: bots must NEVER stand still "like a statue". ──
-    // The old version re-rolled a RANDOM direction with a tiny 0.15 step — if it
-    // faced a wall the step got collision-eaten and the bot just twitched in a
-    // corner forever. Now we probe 8 directions, pick the most OPEN one (longest
-    // clear line of sight, biased toward the target), and take a decisive step.
-    // Intentional holds (Hold-position command) are exempt so they can camp.
-    const holdingStill = bot._holdPosActive
-      || (bot._commandOverride && bot._commandOverride.type === 'hold' && now < bot._commandOverride.until);
-    const movedThisFrame = Math.hypot(bot.x - prevBotX, bot.z - prevBotZ);
-    if (movedThisFrame < 0.015) bot.freezeTimer = (bot.freezeTimer || 0) + dt;
-    else bot.freezeTimer = 0;
-    // Long-window check: catches the "slow wiggle" statue that nudges a hair each
-    // frame (so freezeTimer never accrues) yet never actually goes anywhere.
-    bot._slowCheckT = (bot._slowCheckT || 0) + dt;
-    let slowStuck = false;
-    if (bot._slowCheckT >= 1.5) {
-      const disp = Math.hypot(bot.x - (bot._slowX ?? bot.x), bot.z - (bot._slowZ ?? bot.z));
-      slowStuck = disp < 1.0;
-      bot._slowCheckT = 0; bot._slowX = bot.x; bot._slowZ = bot.z;
-    }
-    if ((bot.freezeTimer >= 0.35 || slowStuck) && !holdingStill) {
-      const towardA = target ? Math.atan2(target.x - bot.x, target.z - bot.z) : null;
-      let bestA = bot.wanderAngle || 0, bestScore = -Infinity;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const clear = hasLineOfSight(bot.x, bot.z, bot.x + Math.sin(a) * 5, bot.z + Math.cos(a) * 5);
-        let score = (clear ? 10 : -5) + Math.random();
-        if (MAP_VOID[activeMapName] && botSupportY(bot.x + Math.sin(a) * 1.5, bot.z + Math.cos(a) * 1.5, bot.y || 0, 1.05, 8) <= BOT_NOTHING) score -= 20;   // not toward a gap
-        if (towardA != null) score += Math.cos(a - towardA) * 2; // prefer heading at the target
-        if (score > bestScore) { bestScore = score; bestA = a; }
-      }
-      // Snap fully out of any stuck state and commit to the open heading
-      bot.state = 'wander';
-      bot.coverPt = null;
-      bot.hitAndRunUntil = 0; bot.hitAndRunTarget = null;
-      bot.tacTimer = 0;
-      bot.wanderAngle = bestA;
-      bot.wanderTimer = 1.2;       // commit so it doesn't instantly re-pick
-      bot.stuckTimer = 0.8;
-      bot.freezeTimer = 0;
-      // Decisive step in the chosen OPEN direction (won't be wall-eaten).
-      const stepX = Math.sin(bestA) * 0.5, stepZ = Math.cos(bestA) * 0.5;
-      let fx = Math.max(-mapHalf, Math.min(mapHalf, bot.x + stepX));
-      let fz = Math.max(-mapHalf, Math.min(mapHalf, bot.z + stepZ));
-      [fx, fz] = resolvePosCollisions(fx, fz, bot.y || 0);
-      bot.x = fx; bot.z = fz;
-    }
-
-    // Apply frost-slow to movement (bots get slower as they freeze)
-    // 🏃 Bot speed is scaled here, on the frame's NET movement, rather than at the
-    // dozen literal step speeds scattered through the AI (13*dt, 10*dt, 0.30,
-    // 0.5 …). One place to change, and it cannot drift out of step with itself.
-    // Frost slow folds into the same multiply. Note the AI's own distance checks
-    // above run on the UNSCALED movement, which is what we want: they measure
-    // intent (am I stuck, am I kiting), not ground actually covered.
-    const frostMult = (bot.frostSlow || 100) / 100 * (Date.now() < (bot._chillUntil || 0) ? CHILL_MULT : 1);
-    const rootMult = Date.now() < (bot._rootUntil || 0) ? 0 : 1;
-    const moveScale = BOT_SPEED_MULT * frostMult * rootMult;
-    if (moveScale !== 1) {
-      bot.x = prevBotX + (bot.x - prevBotX) * moveScale;
-      bot.z = prevBotZ + (bot.z - prevBotZ) * moveScale;
-    }
-    {                                                                 // the footing again, on where all of that really ended up (sidesteps, unsticking, the speed scale)
-      const [fx, fz] = botFooting(bot, bot.x, bot.z, prevBotX, prevBotZ);
-      if (fx !== bot.x || fz !== bot.z) { bot.x = fx; bot.z = fz; }
-      if (MAP_VOID[activeMapName] && !bot._lobbyVisitor && (bot.yVel || 0) === 0) { const under = botSupportY(bot.x, bot.z, bot.y || 0, 1.05, 2.2); if (under > BOT_NOTHING) bot.y = under; }
-    }
-
-    // Sync remote mesh position (with vertical lift from air grenade)
-    // +PI so the face points forward (see note above; matches remote players).
-    syncBotMesh(bot);
-    } catch(e) { console.error('[botAI] error for bot', bot.id, ':', e.message, e.stack); }
-    } catch (err) {
-      // This handler runs when a bot is ALREADY in a bad state, so it must not
-      // be able to throw itself — read nothing off the bot unguarded.
-      let id = '?', st = '?';
-      try { id = String(bot && bot.id); } catch (_) {}
-      try { st = String(bot && bot.state); } catch (_) {}
-      const msg = (err && err.message) || String(err);
-      _botDiag.lastError = { id, state: st, msg,
-                             stack: String((err && err.stack) || '').split('\n').slice(1, 4) };
-      botDiag('ai-threw', id + ' in state ' + st + ': ' + msg);
-    }
-  }
-  // Batch-send bot positions to server
-  dt = frameDt;
-  botMoveTimer += dt;
-  if (botMoveTimer >= BOT_MOVE_INTERVAL) {
-    botMoveTimer = 0;
-    const moves = gameBots.filter(b => !b.dead).map(b => ({ id: b.id, x: b.x, y: (b.y || 0) + 1.65, z: b.z, rotY: b.rotY }));
-    if (moves.length && !inLobby && !window.PVP_BATTLE_SIM?.active) socket.emit('botMove', moves);   // local sandboxes never broadcast fighters
-  }
-  // This frame's bot shots, for the other real players' hitbox tests (#48)
-  if (_botShotsOut.length) {
-    if (mpHost()) socket.emit('botShots', _botShotsOut);
-    _botShotsOut = [];
-  }
-}
+// (How a bot thinks: bot-brain.js; where it walks: bot-ways.js.)
 
 // ── Per-frame character animation pass ──────────────────────────────────────
 // Bots drop into a low slide pose while mid-slide; remote human players' crouch/
@@ -47187,25 +41570,12 @@ function updateKingCrown(dt) {
   if (_kingId && _kingId !== myId && remoteMeshes[_kingId]) setMeshCrown(remoteMeshes[_kingId], true);
 }
 
-// ── Game loop ──────────────────────────────────────────────────────────────
+// ── Every frame ────────────────────────────────────────────────────────────
+// frame.js holds the table and does the steps. One loop for as long as the page is open, the lobby and every match: startLoop() a second time does
+// nothing (two would run the game at twice its speed).
 let lastTime = performance.now();
-// Single RAF chain guard: once the render loop is running it stays running for
-// the page's lifetime (modes/lobby reuse it). startLoop() makes the initial kick
-// idempotent so re-entering a mode (e.g. Lobby 13 → menu → real match) never
-// spawns a second RAF chain (which would double game speed).
 let loopStarted = false;
 function startLoop() { if (loopStarted) return; loopStarted = true; loop(); }
-const _loopErrors = {};
-function safeLoopStep(name, fn) {
-  try { fn(); }
-  catch (e) {
-    const now = performance.now();
-    if (!_loopErrors[name] || now - _loopErrors[name] > 2000) {
-      _loopErrors[name] = now;
-      console.error('[loop] ' + name + ' failed:', e?.message || e, e?.stack || '');
-    }
-  }
-}
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now();
@@ -47213,256 +41583,215 @@ function loop() {
     if (now < _lastCapFrame - 0.5) return;
     _lastCapFrame = (now - _lastCapFrame > _fpsCapMs) ? now + _fpsCapMs : _lastCapFrame + _fpsCapMs;
   }
-  updateFPSCounter(now);
-  updatePerfOverlay(now);
-  safeLoopStep('smoke-blind', () => updateSmokeBlind(Math.min((now - lastTime) / 1000, 0.05)));   // ahead of the early returns below, so entering a finale or dying clears it
-  safeLoopStep('flashbang-blind',updateFlashBlind);
-  const dt = Math.min((now-lastTime)/1000, 0.05);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
-  const resting = atRest();
-  if (_feelFreezeUntil && now < _feelFreezeUntil) { if (_feelFreezeDrawn) return; _feelFreezeDrawn = true; }      // the final-kill freeze-frame: one more picture, without your gun, and that stays
-  if (_freeHand && (window.PVP_BATTLE_SIM?.active || window.PVP_BACKROOMS?.active)) _freeHand.g.visible = false;   // (those two skip the viewmodel updates below)
-  if (window.PVP_BATTLE_SIM?.active) { safeLoopStep('battle-simulator', () => window.PVP_BATTLE_SIM.frame(dt)); return; }
-  safeLoopStep('ragdoll', () => window.PVP_RAGDOLL?.tick(dt));
-  if (window.PVP_BACKROOMS?.active) { safeLoopStep('backrooms', () => window.PVP_BACKROOMS.tick(dt)); return; }
-  if (window.PVP_UNDERWORLD?.paused) return;
-  safeLoopStep('equipment-sway-reset', resetEquipmentSway);
-  safeLoopStep('movement', () => {
-    const x=camera.position.x,z=camera.position.z;
-    updateMovement(dt);
-    weaponMovementSpeed=dt>0 ? Math.hypot(camera.position.x-x,camera.position.z-z)/dt : 0;
-  });
-  safeLoopStep('player-vel', () => updatePlayerVel(dt)); // measured speed, read by applyBlastImpulse's blast surf
-  safeLoopStep('walk-lean', () => updateHeldWalkLean(dt));
-  safeLoopStep('melee-strike', () => updateMeleeStrike());   // a Frying Pan blow coming down
-  safeLoopStep('quick-melee', () => updateQuickMelee());  // and back to what you were holding
-  safeLoopStep('held-item', () => broadcastHeldWeapon());   // no-op unless it actually changed
-  // Auto-fire used to poll on a fixed 50ms setInterval, independent of the
-  // render loop. Fine for anything fireRate >= 50, but P90 (20ms), Minigun
-  // (32ms) and Burst Rifle (47ms) were all capped at the interval's ~20
-  // shots/sec instead of their real rate — visibly under-firing, and (since
-  // recoil accumulates per actual shot) under-recoiling too. tryShoot()
-  // already self-limits per weapon via wStats.fireRate, so polling every
-  // frame here is just removing an artificial second ceiling underneath it.
-  safeLoopStep('auto-fire', () => {
-    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) {
-      tryShoot();
-      if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
-    }
-    else if (shooting && activeSlot === 'melee' && (equippedMeleeItem()?.baseId || equippedMeleeItem()?.id)==='fists') tryMelee();
-  });
-  safeLoopStep('recoil', () => updateRecoil(dt));   // the muzzle settles back between shots
-  safeLoopStep('fire-shake', () => updateFireShake(dt)); // camera punch on every shot, snaps back fast
-  safeLoopStep('slam-shake', () => updateSlamShake(dt));  // the floor taking a hammer
-  safeLoopStep('view-kick', () => updateViewKick(dt));    // the view turning with a swing
-  safeLoopStep('music', () => updateMusic(dt));           // the lobby's theme, and the maps that have one
-  safeLoopStep('realism-feedback', () => updateRealismFeedback(dt));
-  safeLoopStep('status-reset', () => watchStatusReset());
-  safeLoopStep('limitless-fx', () => updateGojoFx(dt));   // the Limitless portals
-  safeLoopStep('hammer-sickle', () => updateHammerSickle(dt));   // the Hammer & Sickle changing form
-  safeLoopStep('wrap-sync', () => emitMyWrap());   // a changed wrap reaches the other players
-  safeLoopStep('dots', () => updateDots());       // anything set alight keeps taking damage
-  safeLoopStep('bullets', () => updateBullets(dt));
-  safeLoopStep('tether weapons', () => window.PVP_TETHER_WEAPONS?.step(dt));
-  safeLoopStep('fission discs', () => window.PVP_FISSION_DISC?.step(dt));
-  safeLoopStep('flame effects', () => window.PVP_FLAMES?.update());
-  safeLoopStep('swap portals', () => window.PVP_SWAP_PORTALS?.step(dt));
-  safeLoopStep('donut-trails', () => updateDonutMotionTrails(dt));
-  safeLoopStep('scythe-afterimages', () => updateScytheGhosts(dt));
-  safeLoopStep('specks', () => PVP_SPECKS.tick(dt));
-  safeLoopStep('bot-ai', () => updateBotAI(dt));
-  safeLoopStep('remote-interp', () => updateRemoteInterp()); // remote bodies play back the last packets smoothly
-  safeLoopStep('characters', () => animateCharacters(dt)); // walk-cycle + slide pose for bots & remote players
-  safeLoopStep('team-arrows', () => updateTeamArrows());    // blue arrows over teammates only
-  safeLoopStep('king-crown', () => updateKingCrown(dt));   // crown the current top fragger
-  safeLoopStep('burn-zones', () => updateBurnZones(dt));
-  safeLoopStep('black-holes', () => updateBlackHoles(dt)); // firework launcher DOT fields
-  safeLoopStep('deployed', () => updateDeployed(dt));        // mines, turrets, decoys (deployables.js)
-  safeLoopStep('field utilities', () => window.PVP_FIELD_UTILITIES?.step(dt));
-  safeLoopStep('called in', () => updateCalledIn(dt));       // strikes, drones, the nano shield
-  safeLoopStep('gunslinger-lock', () => updateGunslingerLock()); // red reticle + target for Gunslinger trick shots
-  safeLoopStep('taser-wire', () => updateTaserWire()); // redraws the wire + ticks damage while a Taser hit is channeling
-  safeLoopStep('javelins', () => updateJavelins(dt));      // in-flight guided javelins: steer, wall-stop, hit
-  safeLoopStep('chain-gun-spin', () => updateChainGunSpin(dt)); // spins back down in real time once you let off the trigger
-  safeLoopStep('bee-swarms', () => updateBeeSwarms(dt));  // bee swarms home + sting the nearest enemy
-  safeLoopStep('map-mechanics', () => updateMapMechanics(dt)); // moving map hazards (lightning, lasers, belts, wind, lava)
-  safeLoopStep('map-gimmicks', () => updateMapGimmicks(dt)); // lava DOT, jump pads, low-grav zones, ice friction
-  safeLoopStep('underworld', () => window.PVP_UNDERWORLD?.tick(dt));
-  safeLoopStep('obby', () => updateObby(dt));              // floor reset + finish pads for Obby stages
-  safeLoopStep('wave-dash', () => updateWaveDash(dt));     // endless hold/release spike runner
-  safeLoopStep('bot-speech', () => updateBotSpeech(dt));  // bot speech bubbles follow their heads
-  safeLoopStep('weapon-skin-fx', () => updateWeaponSkinFX(dt)); // gun-skin particles/streaks
-  safeLoopStep('aim-assist', () => updateAimAssist(dt));  // auto-shoot / aim assist / aimbot / AI-aim dot
-  if (inLobby) safeLoopStep('lobby-interactions', () => updateLobbyInteractions()); // duel-pad / challenge prompt
-  safeLoopStep('lobby-menu', () => window.PVP_LOBBY_MENU?.tick());
-  safeLoopStep('interact-button', syncInteractButton); // every frame, so DUEL clears once you leave the lobby
-  safeLoopStep('ability-button', syncAbilityButton);   // shows only while what you hold has an ability (#30)
-  if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) safeLoopStep('support-recharge', updateWeaponHUD);
-  safeLoopStep('lobby-tag', syncLobbyTag);
-  safeLoopStep('edge-warning', syncEdgeWarning);             // "LOBBY 13 · CHILL ZONE · NO DAMAGE" (#35)
-  if (havePack('admin')) safeLoopStep('admin', () => { updateAdminCheats(dt); updateAdminMapPreview(); });      // (fly, kill aura; the green ghost where PLACE IN FRONT will drop)
-  safeLoopStep('phasevision', () => updatePhaseVision(dt));
-  safeLoopStep('uav', () => updateUAV(dt));        // Predator UAV overlay tick
-  safeLoopStep('wrap-anim', () => updateWrapScroll(dt));      // the wraps that keep moving
-  safeLoopStep('atmosphere', () => updateAtmosphere(dt));  // wind, weather in the air, the sky, the sound of the place
-  safeLoopStep('killcam-sample', () => killcamSample(performance.now()));
-  safeLoopStep('replay-sample', () => replaySample(performance.now()));
-  safeLoopStep('match-stats', matchSampleHealth);
-  safeLoopStep('bait', () => updateBait(performance.now()));
-  safeLoopStep('trowel-walls', () => window.PVP_TROWEL?.tick(dt));
-  safeLoopStep('killcam', () => updateKillcam(performance.now()));
-  safeLoopStep('vehicle-piloting', () => updateVehiclePiloting(dt)); // move + sync vehicle while piloted
-  safeLoopStep('drivable-vehicles', () => window.PVP_VEHICLES?.tick(dt));
-  safeLoopStep('remote-gunships', () => updateRemoteGunships(dt));
-  safeLoopStep('shock', () => updateShock());                     // a shocked crosshair jitters
-  safeLoopStep('mosquito', () => updateMosquito(dt));
-  safeLoopStep('volt', () => updateVolt());                       // the Volt Arc's bolts and its lock ring
-  safeLoopStep('reload-anim', () => updateReloadAnim());       // the gun and the hands work the action
-  safeLoopStep('reload-props', () => updateReloadProps(dt));    // and the parts they moved go on moving
-  safeLoopStep('equip-anim', () => updateEquipAnim());          // a skin making its entrance
-  safeLoopStep('legend-fire', () => updateLegendFire(dt));      // FFA Legend skins burning
-  safeLoopStep('reload-fx', () => updateSkinReloadFx());        // and reloading with light
-  safeLoopStep('skin-ambient', () => updateSkinAmbient(dt));    // sparks, petals, arcs, glitches
-  safeLoopStep('cylinders', () => updateCylinders(dt));      // revolving cylinders index round as they fire
-  safeLoopStep('switchblade-hud', () => updateSwitchbladeHUD()); // shows only when switchblade is active
-  safeLoopStep('spectator-camera', () => updateSpectatorCamera(dt)); // follow teammates while dead
-  safeLoopStep('killer-view', () => updateKillerView(dt));           // ...or, first of all, whoever just killed you
-  safeLoopStep('view-sync', () => emitMyView());                      // and how I am looking, for whoever I kill
-  if (spectatorState) safeLoopStep('spectator-hud', () => updateSpectatorHUD()); // refresh HUD
-  if (match?.type === 'range') safeLoopStep('range', () => updateRange(dt));
-
-  // A held ability ends with the key, whatever else happens: the key comes up while the window is not looking, the saw goes back in the pocket, you die.
-  if (meleeAbilityBuff && meleeAbilityBuff.hold && (isDead || activeSlot !== 'melee' || !(keys.KeyE || keys.KeyG || _touchAbilityDown))) releaseHeldAbility();
-  // ── Melee ability buff updates ─────────────────────────────────────────────
-  if (meleeAbilityBuff) {
-    const mab = meleeAbilityBuff;
-    const nowMs = Date.now();
-
-    // Expiry for timed buffs
-    if (mab.endTime && nowMs > mab.endTime) {
-      // Reset spin rotation on the actually-equipped melee (any model that was spinning)
-      if (mab.type === 'spin') {
-        for (const m of meleeModels) m.rotation.z = 0;
-      }
-      if (mab.type === 'deflect' && activeSlot === 'melee' && meleeModels[selectedMeleeIdx]) {
-        meleeModels[selectedMeleeIdx].position.copy(MELEE_REST_POS);
-        meleeModels[selectedMeleeIdx].rotation.set(0, 0, 0);
-      }
-      meleeAbilityBuff = null;
-      updateAbilityHUD();
-    }
-
-    // Melee spin (screwdriver, yo-yo, etc): auto-damage nearby enemies + spin the model
-    else if (mab.type === 'spin') {
-      if (!mab.lastSpinHits) mab.lastSpinHits = {};
-      // Spin the currently-equipped melee model visually
-      if (activeSlot === 'melee' && meleeModels[selectedMeleeIdx])
-        meleeModels[selectedMeleeIdx].rotation.z += 25 * dt;
-      const item = MELEE_ITEMS[selectedMeleeIdx];
-      const spinRange = (item?.id === 'yoyo') ? 3.5 : 5.0;
-      const spinDmg   = (item?.id === 'yoyo') ? 15 : 18;
-      const spinInterval = 100;
-      for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-        const d = camera.position.distanceTo(mesh.position.clone().setY(camera.position.y));
-        if (d > spinRange) continue;
-        const p = players[pid];
-        if (!p || p.team !== 'enemy') continue;
-        const lastHit = mab.lastSpinHits[pid] || 0;
-        if (nowMs - lastHit < spinInterval) continue;
-        mab.lastSpinHits[pid] = nowMs;
-        const hitPos = mesh.position.clone().setY(1.0);
-        const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-        if (dummy) handleDummyHit(dummy, mesh, { damage: spinDmg }, hitPos);
-        else emitHit(pid, `spin_${myId}_${nowMs}_${pid}`, item?.id || 'screwdriver', hitPos);
-        spawnHitParticle(hitPos);
-      }
-    }
-    // Rev Up auto-swing (chainsaw, nunchucks, etc with melee_revup ability)
-    else if (mab.type === 'revup' && activeSlot === 'melee' && MELEE_ITEMS[selectedMeleeIdx]?.ability?.type === 'melee_revup') {
-      if (!isDead) tryMelee();
-    }
-  }
-
-  // Hatchet / Tomahawk: back in hand when the throw's cooldown has ended
-  if (axeThrown && Date.now() - (abilityCDs[axeThrown.key] || 0) >= axeThrown.cd) {
-    const back = axeThrown; axeThrown = null;
-    if (activeSlot === 'melee' && selectedMeleeIdx === back.idx && meleeModels[back.idx]) meleeModels[back.idx].visible = true;
-  }
-
-  updateMatchTimer(dt);
-  updateGrenades(dt);
-  safeLoopStep('grenade-preview', updateGrenadePreview);
-  updateBlinkPearls(dt);
-  updateSatchels(dt);
-  updateGrenadeWindup(dt);
-  updateUseAnim(dt);
-  updateItemInspect();
-  updateAbilityBuff(dt);
-  updateBatCrowdClear(dt);
-  updateMeleeSlam(dt);
-  updateMeleeDash(dt);
-  updateMeleeCombo(dt);
-  updateScytheDash(dt);
-  updateChainsawFuel(dt);
-  updateAutoLunge(dt);
-  updatePendingFanFire(dt);
-  updateAbilityHUD();
-  updateFistStrike(dt);
-  updateMeleeSwing(dt);
-  updateChainMaulSwing(dt);
-  updateMeleeGripPose();
-  safeLoopStep('equipment-sway', updateEquipmentSway);
-  safeLoopStep('enemy-footsteps', () => updateEnemyFootsteps(dt));
-  safeLoopStep('muzzle-fx', () => updateMuzzleFx(dt));
-  safeLoopStep('equip-bar', updateEquipBar);
-  safeLoopStep('akimbo-hands', () => updateAkimboHands(dt));
-  safeLoopStep('free-hand', () => updateFreeHand(dt));       // the hand that is not holding anything
-  safeLoopStep('bow-draw', updateBowDraw);                    // 🏹 pull and loose
-  safeLoopStep('action-wind', () => updateActionWind(dt));
-  updateWeaponSelector();
-  updateTrashcanProximity();
-  updateDamageNumbers();
-  syncScopeState();
-  updateWorldTells();
-  updateDamageDirections();
-  // Spin barrel clusters around the forward (Z) axis. The minigun now visibly
-  // spools before it fires, and E-bracing holds it at full speed.
-  if (currentWeaponIdx !== null && weaponModels[currentWeaponIdx]?._barrelCluster) {
-    const model = weaponModels[currentWeaponIdx];
-    if (currentWeapon?.id === 'minigun') {
-      const spooling = shooting || minigunBraced();
-      if (spooling) {
-        const warm = minigunWarmth();
-        model._barrelCluster.rotation.z += (4 + (model._spinRate || 10) * 1.8 * warm) * dt;
-      }
-    } else if (currentWeapon?.id === 'chain_gun') {
-      if (shooting) model._barrelCluster.rotation.z += (1.5 + (model._spinRate || 10) * chainGunSpin) * dt;
-    } else if (shooting) {
-      model._barrelCluster.rotation.z += (model._spinRate || 10) * dt;
-    }
-  }
-  // While the theater is active, theaterTick() owns rendering (it runs even when
-  // loop() isn't, e.g. opened from the cold menu). Don't double-render here.
-  safeLoopStep('social-camera', () => updateSocialView(dt));
-  let viewCamera = camera;
-  safeLoopStep('player-camera', () => {
-    if (!window.PVP_RAGDOLL?.controlling) viewCamera = updatePlayerView(dt);
-    else if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
-  });
-  viewCamera = window.PVP_RAGDOLL?.viewCamera() || viewCamera;
-  if (SOCIAL_VIEW.mode) viewCamera = SOCIAL_VIEW.camera;
-  if (MISSILE_CAM.active) viewCamera = MISSILE_CAM.camera;                       // riding a Javelin
-  safeLoopStep('lobby-case', () => { if (window.PVP_LOBBY_CASE?.tick(dt)) viewCamera = camera; });
-  safeLoopStep('stealth-laser', () => window.PVE_STEALTH?.update(weaponModels[currentWeaponIdx], viewCamera === camera && !SOCIAL_VIEW.mode && !THEATER.active));
-  if (!THEATER.active) {
-    const hidden = resting || viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
-    hidden.forEach(o => { o.visible = false; });
-    if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
-    try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
-    try { window.PVP_CROWD?.beforeRender(viewCamera); renderer.render(scene, viewCamera); }
-    finally { hidden.forEach(o => { o.visible = true; }); window.PVP_CROWD?.afterRender(); }
-  }
+  runFrame(dt, now, GAMEPLAY_SETTINGS.perfOverlay);
 }
+
+// The trigger held down: a gun that fires by itself, or bare fists. Asked every frame, because tryShoot() keeps each gun's own rate.
+function updateAutoFire() {
+  if (!shooting) return;
+  if (activeSlot === 'melee') { if ((equippedMeleeItem()?.baseId || equippedMeleeItem()?.id) === 'fists') tryMelee(); return; }
+  if ((activeSlot !== 'primary' && activeSlot !== 'secondary') || !currentWeapon.auto) return;
+  tryShoot();
+  if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
+}
+// What a melee ability goes on doing while it lasts: the spin, the revved saw. (deflect, parry and the next heavy blow only wait for something to happen.)
+function updateMeleeAbility(dt) {
+  // One that you hold ends with the key, whatever else happens: the key comes up while the window is not looking, the saw goes back in the pocket, you die.
+  if (meleeAbilityBuff?.hold && (isDead || activeSlot !== 'melee' || !(keys.KeyE || keys.KeyG || _touchAbilityDown))) releaseHeldAbility();
+  const mab = meleeAbilityBuff;
+  if (!mab) return;
+  const now = Date.now(), item = MELEE_ITEMS[selectedMeleeIdx], model = activeSlot === 'melee' && meleeModels[selectedMeleeIdx];
+  if (mab.endTime && now > mab.endTime) {
+    if (mab.type === 'spin') for (const m of meleeModels) m.rotation.z = 0;
+    if (mab.type === 'deflect' && model) { model.position.copy(MELEE_REST_POS); model.rotation.set(0, 0, 0); }
+    meleeAbilityBuff = null;
+    updateAbilityHUD();
+  } else if (mab.type === 'spin') {
+    if (model) model.rotation.z += 25 * dt;
+    const yoyo = item?.id === 'yoyo';
+    for (const foe of foesInReach(yoyo ? 3.5 : 5)) {
+      if (now - (mab.lastSpinHits[foe.pid] || 0) < 100) continue;
+      mab.lastSpinHits[foe.pid] = now;
+      strikeFoe(foe, `spin_${myId}_${now}`, item?.id || 'screwdriver', yoyo ? 15 : 18);
+    }
+  } else if (mab.type === 'revup' && !isDead && activeSlot === 'melee' && item?.ability?.type === 'melee_revup') tryMelee();
+}
+// The Hatchet and the Tomahawk are back in your hand when the throw's cooldown has ended.
+function updateThrownAxe() {
+  if (!axeThrown || Date.now() - (abilityCDs[axeThrown.key] || 0) < axeThrown.cd) return;
+  const back = axeThrown; axeThrown = null;
+  if (activeSlot === 'melee' && selectedMeleeIdx === back.idx && meleeModels[back.idx]) meleeModels[back.idx].visible = true;
+}
+// Barrels that turn: the minigun's before it fires (held at speed by E), the others' while they do.
+function updateBarrels(dt) {
+  const model = weaponModels[currentWeaponIdx], gun = currentWeapon?.id;
+  if (!model?._barrelCluster || !(shooting || (gun === 'minigun' && minigunBraced()))) return;
+  const rate = model._spinRate || 10;
+  model._barrelCluster.rotation.z += dt * (gun === 'minigun' ? 4 + rate * 1.8 * minigunWarmth() : gun === 'chain_gun' ? 1.5 + rate * chainGunSpin : rate);
+}
+// Whose eyes this frame is seen with.
+let _viewCamera = camera;
+function chooseView(dt) {
+  _viewCamera = camera;
+  if (!window.PVP_RAGDOLL?.controlling) _viewCamera = updatePlayerView(dt);
+  else if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
+  _viewCamera = window.PVP_RAGDOLL?.viewCamera() || _viewCamera;
+  if (SOCIAL_VIEW.mode) _viewCamera = SOCIAL_VIEW.camera;
+  if (MISSILE_CAM.active) _viewCamera = MISSILE_CAM.camera;                   // riding a Javelin
+}
+// The picture. (While the theater is open theaterTick() draws, also where this loop is not running yet.)
+function drawFrame() {
+  if (THEATER.active) return;
+  const hidden = _atRest || _viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
+  hidden.forEach(o => { o.visible = false; });
+  if (_viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
+  try { window.PVP_SWAP_PORTALS?.renderViews(_viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
+  try { window.PVP_CROWD?.beforeRender(_viewCamera); renderer.render(scene, _viewCamera); }
+  finally { hidden.forEach(o => { o.visible = true; }); window.PVP_CROWD?.afterRender(); }
+}
+
+// The steps of the game itself, in their order. (Those of a mode, an event or a weapon in its own file stand there and name the step they come before.)
+eachFrame('fps', (dt, now) => updateFPSCounter(now));
+eachFrame('costs', (dt, now) => updatePerfOverlay(now));
+eachFrame('smoke-blind', updateSmokeBlind);               // ahead of whatever may end the frame, so entering a finale or dying clears it
+eachFrame('flashbang-blind', updateFlashBlind);
+eachFrame('at-rest', () => atRest());
+eachFrame('freeze', (dt, now) => {                        // the final kill: one more picture, without your gun, and that stays
+  if (!_feelFreezeUntil || now >= _feelFreezeUntil) return;
+  if (_feelFreezeDrawn) return FRAME_OVER;
+  _feelFreezeDrawn = true;
+});
+// you
+eachFrame('equipment-sway-reset', resetEquipmentSway);
+eachFrame('movement', dt => {
+  const { x, z } = camera.position;
+  updateMovement(dt);
+  weaponMovementSpeed = dt > 0 ? Math.hypot(camera.position.x - x, camera.position.z - z) / dt : 0;
+});
+eachFrame('player-vel', updatePlayerVel);                 // measured speed, read by applyBlastImpulse's blast surf
+eachFrame('walk-lean', updateHeldWalkLean);
+eachFrame('melee-strike', updateMeleeStrike);             // a Frying Pan blow coming down
+eachFrame('quick-melee', updateQuickMelee);               // and back to what you were holding
+eachFrame('held-item', () => broadcastHeldWeapon());
+eachFrame('auto-fire', updateAutoFire);
+eachFrame('recoil', updateRecoil);                        // the muzzle settles back between shots
+eachFrame('fire-shake', updateFireShake);
+eachFrame('slam-shake', updateSlamShake);
+eachFrame('view-kick', updateViewKick);
+eachFrame('music', updateMusic);
+eachFrame('realism-feedback', updateRealismFeedback);
+eachFrame('status-reset', watchStatusReset);
+// what flies and burns
+eachFrame('limitless-fx', updateGojoFx);
+eachFrame('hammer-sickle', updateHammerSickle);
+eachFrame('wrap-sync', () => emitMyWrap());
+eachFrame('dots', updateDots);                            // anything set alight keeps taking damage
+eachFrame('bullets', updateBullets);
+eachFrame('donut-trails', updateDonutMotionTrails);
+eachFrame('scythe-afterimages', updateScytheGhosts);
+eachFrame('specks', dt => PVP_SPECKS.tick(dt));
+// the others
+eachFrame('bot-ai', dt => updateBotAI(dt));
+eachFrame('remote-interp', updateRemoteInterp);
+eachFrame('characters', dt => animateCharacters(dt));          // (finisher-packs.js adds to it)
+eachFrame('team-arrows', updateTeamArrows);
+eachFrame('king-crown', updateKingCrown);
+eachFrame('burn-zones', updateBurnZones);
+eachFrame('black-holes', updateBlackHoles);
+eachFrame('deployed', dt => updateDeployed(dt));          // mines, turrets, decoys (deployables.js)
+eachFrame('called in', updateCalledIn);                   // strikes, drones, the nano shield
+eachFrame('gunslinger-lock', updateGunslingerLock);
+eachFrame('taser-wire', updateTaserWire);
+eachFrame('javelins', updateJavelins);
+eachFrame('chain-gun-spin', updateChainGunSpin);
+eachFrame('bee-swarms', updateBeeSwarms);
+// the place
+eachFrame('map-mechanics', updateMapMechanics);           // lightning, lasers, belts, wind, lava
+eachFrame('map-gimmicks', updateMapGimmicks);             // jump pads, low gravity, ice
+eachFrame('obby', updateObby);
+eachFrame('wave-dash', updateWaveDash);
+eachFrame('bot-speech', updateBotSpeech);
+eachFrame('weapon-skin-fx', updateWeaponSkinFX);
+eachFrame('aim-assist', updateAimAssist);
+eachFrame('lobby-interactions', () => { if (inLobby) updateLobbyInteractions(); });
+eachFrame('interact-button', syncInteractButton);         // also outside the lobby, so that DUEL goes when you leave it
+eachFrame('ability-button', syncAbilityButton);
+eachFrame('support-recharge', () => { if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.recharge) updateWeaponHUD(); });
+eachFrame('lobby-tag', syncLobbyTag);
+eachFrame('edge-warning', syncEdgeWarning);
+eachFrame('phasevision', updatePhaseVision);
+eachFrame('uav', updateUAV);
+eachFrame('wrap-anim', updateWrapScroll);
+eachFrame('atmosphere', dt => updateAtmosphere(dt));      // wind, weather in the air, the sky, the sound of the place
+eachFrame('killcam-sample', (dt, now) => killcamSample(now));
+eachFrame('replay-sample', (dt, now) => replaySample(now));
+eachFrame('match-stats', matchSampleHealth);
+eachFrame('bait', (dt, now) => updateBait(now));
+eachFrame('killcam', (dt, now) => updateKillcam(now));
+eachFrame('vehicle-piloting', updateVehiclePiloting);
+eachFrame('remote-gunships', updateRemoteGunships);
+// what you hold
+eachFrame('shock', updateShock);                          // a shocked crosshair jitters
+eachFrame('mosquito', updateMosquito);
+eachFrame('volt', updateVolt);
+eachFrame('reload-anim', updateReloadAnim);
+eachFrame('reload-props', updateReloadProps);             // the parts the hands moved go on moving
+eachFrame('equip-anim', updateEquipAnim);
+eachFrame('legend-fire', updateLegendFire);
+eachFrame('reload-fx', updateSkinReloadFx);
+eachFrame('skin-ambient', updateSkinAmbient);
+eachFrame('cylinders', updateCylinders);
+eachFrame('switchblade-hud', updateSwitchbladeHUD);
+eachFrame('spectator-camera', updateSpectatorCamera);     // follow teammates while down
+eachFrame('killer-view', updateKillerView);               // or, first of all, whoever just got you
+eachFrame('view-sync', () => emitMyView());
+eachFrame('spectator-hud', () => { if (spectatorState) updateSpectatorHUD(); });
+eachFrame('range', dt => { if (match?.type === 'range') updateRange(dt); });
+eachFrame('melee-ability', updateMeleeAbility);
+eachFrame('thrown-axe', updateThrownAxe);
+eachFrame('match', updateMatchTimer);
+eachFrame('grenades', updateGrenades);
+eachFrame('grenade-preview', updateGrenadePreview);
+eachFrame('blink-pearls', updateBlinkPearls);
+eachFrame('satchels', updateSatchels);
+eachFrame('grenade-windup', updateGrenadeWindup);
+eachFrame('use-anim', updateUseAnim);
+eachFrame('item-inspect', () => updateItemInspect());
+eachFrame('ability-buff', updateAbilityBuff);
+eachFrame('bat-crowd', updateBatCrowdClear);
+eachFrame('melee-slam', updateMeleeSlam);
+eachFrame('melee-dash', updateMeleeDash);
+eachFrame('melee-combo', updateMeleeCombo);
+eachFrame('scythe-dash', updateScytheDash);
+eachFrame('chainsaw', updateChainsawFuel);
+eachFrame('auto-lunge', updateAutoLunge);
+eachFrame('fan-fire', updatePendingFanFire);
+eachFrame('ability-hud', () => updateAbilityHUD());
+eachFrame('fist-strike', updateFistStrike);
+eachFrame('melee-swing', updateMeleeSwing);
+eachFrame('chain-maul', updateChainMaulSwing);
+eachFrame('melee-grip', () => updateMeleeGripPose());
+eachFrame('equipment-sway', () => updateEquipmentSway());
+eachFrame('enemy-footsteps', updateEnemyFootsteps);
+eachFrame('muzzle-fx', updateMuzzleFx);
+eachFrame('equip-bar', () => updateEquipBar());
+eachFrame('akimbo-hands', updateAkimboHands);
+eachFrame('free-hand', dt => updateFreeHand(dt));
+eachFrame('bow-draw', updateBowDraw);
+eachFrame('action-wind', updateActionWind);
+eachFrame('weapon-selector', () => updateWeaponSelector());
+eachFrame('trash-can', updateTrashcanProximity);
+eachFrame('damage-numbers', updateDamageNumbers);
+eachFrame('scope', (dt, now) => syncScopeState(now));
+eachFrame('world-tells', (dt, now) => updateWorldTells(now));
+eachFrame('damage-directions', (dt, now) => updateDamageDirections(now));
+eachFrame('barrels', updateBarrels);
+// and the picture
+eachFrame('social-camera', updateSocialView);
+eachFrame('view', chooseView);
+eachFrame('draw', drawFrame);
 
 // ── Loadout screen ─────────────────────────────────────────────────────────
 function catalogSkin(id){return MODEL_SKINS.find(s=>s.id===id)||MELEE_MODEL_SKINS.find(s=>s.id===id)||SUPPORT_MODEL_SKINS.find(s=>s.id===id);}
@@ -48593,21 +42922,6 @@ const DISPLAY_LIMITS = { fov: [60, 110], resScale: [0.5, 1], fpsCap: [0, 240], b
 const _dClamp = (k, v) => { const L = DISPLAY_LIMITS[k]; v = Number(v); if (!Number.isFinite(v)) return DISPLAY_DEFAULTS[k] ?? 1; return L ? Math.max(L[0], Math.min(L[1], v)) : v; };
 function baseFOV() { return _dClamp('fov', GAMEPLAY_SETTINGS.fov); }                       // what the camera's field of view rests at (aiming and sliding move it from here)
 let _fpsCapMs = 0, _lastCapFrame = 0;
-function masterVolume() { return _dClamp('masterVol', typeof GAMEPLAY_SETTINGS !== 'undefined' && GAMEPLAY_SETTINGS.masterVol != null ? GAMEPLAY_SETTINGS.masterVol : 1); }
-function applyMasterVolume() { const c = (typeof audioCtx !== 'undefined') ? audioCtx : null; if (c && c.__master) { try { c.__master.gain.setTargetAtTime(masterVolume(), c.currentTime, 0.05); } catch (e) {} } }
-// Everything the game plays is connected to ctx.destination, so that name now leads to one master volume knob in front of the real output.
-function installMasterVolume(ctx) {
-  try {
-    const out = ctx.destination;
-    const master = ctx.createGain(); master.gain.value = masterVolume();
-    // 💥 A flashbang turns these two down for whoever it caught (flashDeafen): a gain silences, and a high shelf keeps the fade back muffled. At 0 dB and 1 they change nothing.
-    const muffle = ctx.createBiquadFilter(); muffle.type = 'highshelf'; muffle.frequency.value = 500; muffle.gain.value = 0;
-    const duck = ctx.createGain();
-    master.connect(muffle); muffle.connect(duck); duck.connect(out);
-    Object.defineProperty(ctx, 'destination', { configurable: true, get: () => master });
-    ctx.__master = master; ctx.__deaf = { muffle, duck, out };
-  } catch (e) { console.warn('[master volume]', e); }
-}
 function applyDisplaySettings() {
   const S = GAMEPLAY_SETTINGS;
   _fpsCapMs = _dClamp('fpsCap', S.fpsCap) > 0 ? 1000 / _dClamp('fpsCap', S.fpsCap) : 0;
@@ -48662,7 +42976,8 @@ function updatePerfOverlay(now) {
   const pingTxt = !supported ? 'n/a' : _perf.ping == null ? '...' : Math.round(_perf.ping) + ' ms';
   const say = (label, ok, bad) => `<span style="color:${ok ? '#7dffb0' : '#ff8a7a'}">${I18N.t(label)} ${I18N.t(ok ? 'OK' : bad)}</span>`;
   _perf.txt.innerHTML = Math.round(1000 / Math.max(1, avg)) + ' FPS · ' + avg.toFixed(1) + ' ms · ' + I18N.t('PING') + ' ' + pingTxt + (supported ? ' · ' + I18N.t('PACKET LOSS') + ' ' + loss + '% · ' + I18N.t('JITTER') + ' ' + jit + ' ms' : '')
-    + '<br>' + say('YOUR DEVICE:', pcOk, 'SLOW (lower the settings)') + ' · ' + say('NETWORK:', netOk, 'POOR (not your settings)');
+    + '<br>' + say('YOUR DEVICE:', pcOk, 'SLOW (lower the settings)') + ' · ' + say('NETWORK:', netOk, 'POOR (not your settings)')
+    + '<br><small>' + frameCosts(4).map(s => s.name + ' ' + s.ms.toFixed(1)).join(' · ') + ' ms</small>';      // what the frame goes on (frame.js)
   const cv = _perf.cv, g = cv.getContext('2d'); g.clearRect(0, 0, 120, 30);
   g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 30 - 30 * 16.7 / 50, 120, 1);   // the 60 fps line
   for (let i = 0; i < k; i++) { const v = _perf.ft[(_perf.n - k + i + 120) % 120]; g.fillStyle = v < 20 ? '#4fe3a0' : v < 34 ? '#ffd24a' : '#ff6a5a'; g.fillRect(i, 30 - Math.min(30, 30 * v / 50), 1, Math.min(30, 30 * v / 50)); }
@@ -49494,6 +43809,7 @@ document.addEventListener('keydown', e => {
 });
 function selectDifficulty(diff) {
   selectedDifficulty = diff;
+  if (diff === 'nightmare') needPack('nightmare').catch(() => {});      // (asked for again when the match begins; without it they fight like Expert ones)
   document.querySelectorAll('.diff-card').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.diff === diff)));
   document.getElementById('diff-pick-value').textContent = diff.toUpperCase();
 }

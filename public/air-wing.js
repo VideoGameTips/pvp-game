@@ -19,67 +19,11 @@ const GUNS = {
   vh_bofors: { name: '40 mm Side Gun',    dmg: 90,  ms: 260,  mag: 80,  reload: 4000, speed: 240, color: 0xffee88, size: .15, spread: .006, sound: 'gau19', splash: [4, 50], kind: 'rocket', flight: 6000 },
 };
 
-// ── flying on wings ────────────────────────────────────────────────────
-function wings(v, dt, I, A) {
-  const K = V.KINDS[v.kind], top = K.top, list = A.near(v.x, v.z, 40);
-  if (!v.air) {
-    if (I.fwd) v.speed += (I.fwd > 0 ? K.taxi : -40) * dt;
-    v.speed = clamp(v.speed * Math.exp(-dt * (I.fwd ? .02 : .4)), 0, top * .6);
-    v.yaw += clamp(clamp(wrap(euler.y - v.yaw), -1, 1) - I.side, -1, 1) * dt * .9 * Math.min(1, v.speed / 12);
-    const nx = v.x - Math.sin(v.yaw) * v.speed * dt, nz = v.z - Math.cos(v.yaw) * v.speed * dt;
-    if (A.blocked(list, nx, nz, 2, v.y, 4) || A.treeAt(nx, v.y + 2, nz, 3.5)) {
-      if (v.speed > 20) { A.crash(v, A.velocityOf(v).setY(14)); return; }
-      v.speed = 0;
-    } else { v.x = nx; v.z = nz; }
-    A.bound(v);
-    v.y = A.floorAt(list, v.x, v.z, v.y + 2); v.roll = 0;
-    v.pitch = clamp(Math.atan2(A.T(v.x - Math.sin(v.yaw) * 7, v.z - Math.cos(v.yaw) * 7) - A.T(v.x + Math.sin(v.yaw) * 7, v.z + Math.cos(v.yaw) * 7), 14), -.4, .4);
-    if (v.speed > K.takeoff && (euler.x > .07 || v.speed > Math.min(K.takeoff * 1.7, top * .55))) { v.air = true; v.pitch = clamp(euler.x, .16, K.dive); v.y += 1.5; }
-  } else {
-    if (v.cobra > 0) v.pitch = v.path;                                     // (the flight goes on along its old line under a Cobra)
-    v.speed = clamp(v.speed + (I.fwd > 0 ? K.accel : I.fwd < 0 ? -55 : 0) * dt - Math.sin(v.pitch) * 14 * dt, K.minSpeed, top);
-    const yawStep = clamp(wrap(euler.y - v.yaw) * 1.6 - I.side * .7, -K.turn, K.turn);
-    const b = MAP_BOUNDS[activeMapName] || MAP_BOUNDS.vastlands, edge = b && (Math.abs(v.x) > b.halfX * .72 || Math.abs(v.z) > b.halfZ * .72);
-    v.yaw += (edge ? clamp(wrap(Math.atan2(v.x, v.z) - v.yaw), -1, 1) : yawStep) * dt;
-    let want = clamp(euler.x, -K.dive, K.dive);
-    if (v.speed < K.stall && !(v.cobra > 0)) want = Math.min(want, -.25);  // too slow: the nose drops
-    if (v.y > 2500) want = Math.min(want, 0);
-    v.pitch += clamp(want - v.pitch, -K.pitchRate * dt, K.pitchRate * dt);
-    v.roll += (clamp(yawStep * 1.2 - I.side * .4, -1.2, 1.2) - v.roll) * Math.min(1, dt * 3);
-    const cp = Math.cos(v.pitch), vy = Math.sin(v.pitch) * v.speed;
-    v.x -= Math.sin(v.yaw) * cp * v.speed * dt; v.z -= Math.cos(v.yaw) * cp * v.speed * dt; v.y += vy * dt;
-    if (v.cobra > 0) {                                                     // the nose stands right up and the whole belly is a brake
-      v.cobra = Math.max(0, v.cobra - dt); v.path = v.pitch;
-      v.speed = Math.max(K.minSpeed, v.speed * Math.exp(-dt * 1.1));
-      if (v.cobra > 0) v.pitch += Math.sin(Math.min(1, (1 - v.cobra / 1.6) * 1.15) * PI) * 1.9;
-    }
-    A.bound(v);
-    const floor = A.floorAt(A.near(v.x, v.z, 12), v.x, v.z, v.y);
-    if (A.blocked(A.near(v.x, v.z, 12), v.x, v.z, 3, v.y, 4) || A.treeAt(v.x, v.y + 1, v.z, 4)) { A.crash(v, A.velocityOf(v)); return; }
-    if (v.y <= floor) {
-      const level = v.pitch > -.22 && v.speed < top * .65 && Math.abs(A.T(v.x - Math.sin(v.yaw) * 25, v.z - Math.cos(v.yaw) * 25) - floor) < 5;
-      v.y = floor;
-      if (!level) {                                                        // into a mountainside, or nose first
-        if (A.slopeAt(v.x, v.z) > .4 || Math.sin(v.pitch) * v.speed < -55) A.explode(v); else A.crash(v, A.velocityOf(v).setY(12));
-        return;
-      }
-      v.air = false; v.roll = 0;
-    }
-  }
-  dress(v, A, I.fwd > 0);
-}
-function dress(v, A, burning) {
-  const down = !v.air || v.y - A.T(v.x, v.z) < 15;
-  if (v.refs.gearNose) v.refs.gearNose.visible = down;
-  for (const g of v.refs.gearMain || []) g.g.visible = down;
-  for (const f of v.refs.flames || []) { f.outer.visible = f.inner.visible = burning; if (burning) { const z = .85 + Math.random() * .3; f.outer.scale.set(1, 1, z); f.inner.scale.set(1, 1, z); } }
-}
-
 // ── the AC-130 flies circles by itself, so one person can work the guns ──
 function gunship(v, dt, I, A) {
   if (!v.air) {
-    wings(v, dt, I, A);
-    if (v.air) { v.hold = 110; euler.y = v.yaw + PI / 2; euler.x = -.45; camera.quaternion.setFromEuler(euler); A.say('🎯 GUNS LIVE', 'Aim out of the left side · the plane circles by itself', '#88ccff', 3200); }
+    A.fly(v, dt, I);
+    if (v.air) { v.hold = 110; euler.y = v.yaw + PI / 2; euler.x = -.45; camera.quaternion.setFromEuler(euler); A.say('GUNS LIVE', 'Aim out of the left side · the plane circles by itself', '#88ccff', 3200); }
     return;
   }
   const K = V.KINDS[v.kind], was = v.yaw;
@@ -99,35 +43,18 @@ function gunship(v, dt, I, A) {
   A.bound(v);
   if (A.blocked(A.near(v.x, v.z, 14), v.x, v.z, 4, v.y, 5) || A.treeAt(v.x, v.y + 1, v.z, 5) || v.y <= A.T(v.x, v.z)) { A.crash(v, A.velocityOf(v)); return; }
   euler.y += wrap(v.yaw - was); camera.quaternion.setFromEuler(euler);     // your aim turns with the plane
-  dress(v, A, false);
+  A.dress(v, false);
 }
 // only what is out of the left side, and not above the wing
 const leftSide = (v, dir) => dir.x * -Math.cos(v.yaw) + dir.z * Math.sin(v.yaw) > .25 && dir.y < .35;
 
 // ── the Harrier: straight up, hover, then away ─────────────────────────
+const HOVER = { top: 32, climb: 13 };
 function harrier(v, dt, I, A) {
-  if (!v.hover) return wings(v, dt, I, A);
-  v.rotor = Math.min(17, v.rotor + dt * 9);
-  v.yaw += wrap(euler.y - v.yaw) * Math.min(1, dt * 2.6);
-  const s = Math.sin(euler.y), c = Math.cos(euler.y), floorNow = A.floorAt(A.near(v.x, v.z, 8), v.x, v.z, v.y), flying = v.y > floorNow + .3;
-  const go = v.rotor > 11 && (flying || I.up > 0), tx = go ? (-s * I.fwd + c * I.side) * 32 : 0, tz = go ? (-c * I.fwd - s * I.side) * 32 : 0, k = Math.min(1, dt * 1.3);
-  v.vx += (tx - v.vx) * k; v.vz += (tz - v.vz) * k;
-  v.vy += ((v.rotor > 11 ? I.up * 13 : flying ? -6 : 0) - v.vy) * Math.min(1, dt * 2.5);
-  const nx = v.x + v.vx * dt, nz = v.z + v.vz * dt, list = A.near(nx, nz, 12), speed = Math.hypot(v.vx, v.vz);
-  if (speed > 16 && v.y > A.T(nx, nz) + 1.5 && A.treeAt(nx, v.y + 1.5, nz, 2.5)) { A.crash(v, A.velocityOf(v)); return; }
-  if (A.blocked(list, nx, nz, 2.4, v.y + .6, 2.6)) { v.vx *= -.3; v.vz *= -.3; } else { v.x = nx; v.z = nz; }
-  A.bound(v);
-  v.y = Math.min(2500, v.y + v.vy * dt);
-  const floor = A.floorAt(list, v.x, v.z, v.y);
-  if (v.y <= floor) {
-    if (v.vy < -12) { A.explode(v); return; }
-    v.y = floor; v.vy = Math.max(0, v.vy);
-    if (I.up <= 0) { v.vx *= Math.exp(-dt * 4); v.vz *= Math.exp(-dt * 4); }
-  }
-  v.air = v.y > floor + .5;
-  const lean = Math.min(1, dt * 4);
-  v.pitch += ((s * v.vx + c * v.vz) / 32 * .2 - v.pitch) * lean; v.roll += ((s * v.vz - c * v.vx) / 32 * .22 - v.roll) * lean;
-  dress(v, A, false);
+  if (!v.hover) return A.fly(v, dt, I);
+  A.hover(v, dt, I, HOVER);
+  if (v.tumble || v.dead) return;
+  v.air = v.y > A.T(v.x, v.z) + .5; A.dress(v, false);
 }
 function switchHover(v, A) {
   if (v.hover) {
@@ -144,7 +71,7 @@ function cobra(v, A) {
   const now = performance.now();
   if (!v.air || v.cobra > 0 || v.speed < 55 || now - (v.cobraAt || 0) < 5000) return;
   v.cobra = 1.6; v.cobraAt = now; v.path = v.pitch;
-  A.say('🐍 COBRA', '', '#ffcc66', 900);
+  A.say('COBRA', '', '#ffcc66', 900);
 }
 
 // ── building blocks for the models ─────────────────────────────────────
@@ -348,29 +275,29 @@ function anim(v, dt, on, own) {
 // pad: its place on the flight line, seen from the team that spawns at +z (the other team's is the same, turned round)
 const hint = (mouse, touch) => ({ how: mouse, howTouch: touch });
 const JET = hint('W throttle · look to steer · look up to take off · 9 camera · F out', 'Stick up for throttle · look up to take off');
-const fighter = { alt: 'gun', fly: true, wings: true, drive: wings, anim, icon: '✈️', dive: 1.2, boom: 1.6, taxi: 28, shots: [[0, 2.2, -9.5], [3.2, 1.6, -1.5]], cam: [30, 7] };
+const fighter = { alt: 'gun', fly: true, wings: true, drive: (v, dt, I, A) => A.fly(v, dt, I), anim, dive: 1.2, boom: 1.6, taxi: 28, shots: [[0, 2.2, -9.5], [3.2, 1.6, -1.5]], cam: [30, 7] };
 const ALL = {
-  f22:     { ...fighter, ...JET, name: 'F-22 Raptor', camo: [0x7a838e, 0x4b535e, 0xaab1ba, .5], hp: 900, stealth: true, top: 235, takeoff: 52, stall: 58, minSpeed: 35, accel: 45, turn: 1.2, pitchRate: 1.1,
+  f22:     { ...fighter, ...JET, name: 'F-22 Raptor', camo: [0x7a838e, 0x4b535e, 0xaab1ba, .5], hp: 900, stealth: true, top: 235, rollTop: 141, land: 153, takeoff: 52, stall: 58, minSpeed: 35, accel: 45, turn: 1.2, pitchRate: 1.1,
              half: [5, 8.5, 4.5], eye: [0, 3.45, -4.6], build: f22, pad: [-115, 310], slots: [['vh_autocannon'], ['vh_missile']] },
-  su35:    { ...fighter, name: 'Su-35 Flanker-E', camo: [0x86a6c8, 0x3f5c86, 0xd2dde8, .55], hp: 1050, top: 215, takeoff: 50, stall: 55, minSpeed: 30, accel: 42, turn: 1.25, pitchRate: 1.3,
+  su35:    { ...fighter, name: 'Su-35 Flanker-E', camo: [0x86a6c8, 0x3f5c86, 0xd2dde8, .55], hp: 1050, top: 215, rollTop: 129, land: 140, takeoff: 50, stall: 55, minSpeed: 30, accel: 42, turn: 1.25, pitchRate: 1.3,
              half: [5.5, 10, 5], eye: [0, 3.9, -5.3], build: su35, pad: [-129.5, 310], slots: [['vh_autocannon', 'vh_minigun'], ['vh_missile']],
              ...hint('W throttle · look to steer · Space Cobra · 9 camera · F out', 'Stick up for throttle · COBRA does the trick'), keys: { Space: cobra }, special: { code: 'Space', label: 'COBRA' } },
-  mig31:   { ...fighter, ...JET, name: 'MiG-31 Foxhound', camo: [0x9aa29a, 0x56604f, 0xc4c8c0, .5], hp: 1000, top: 250, takeoff: 65, stall: 72, minSpeed: 48, accel: 55, turn: .55, pitchRate: .7, taxi: 30,
+  mig31:   { ...fighter, ...JET, name: 'MiG-31 Foxhound', camo: [0x9aa29a, 0x56604f, 0xc4c8c0, .5], hp: 1000, top: 250, rollTop: 150, land: 162, takeoff: 65, stall: 72, minSpeed: 48, accel: 55, turn: .55, pitchRate: .7, taxi: 30,
              half: [5, 10.5, 5], eye: [0, 3.75, -5.7], cam: [33, 7], build: mig31, pad: [-144, 310], slots: [['vh_autocannon'], ['vh_missile']] },
-  p51:     { ...fighter, ...JET, name: 'P-51 Mustang', camo: [0x66703f, 0x343b22, 0x8d7448, 1], hp: 550, top: 90, takeoff: 30, stall: 32, minSpeed: 22, accel: 20, turn: 1.16, pitchRate: 1.15, taxi: 15, boom: 1,
+  p51:     { ...fighter, ...JET, name: 'P-51 Mustang', camo: [0x66703f, 0x343b22, 0x8d7448, 1], hp: 550, top: 90, rollTop: 54, land: 58, takeoff: 30, stall: 32, minSpeed: 22, accel: 20, turn: 1.16, pitchRate: 1.15, taxi: 15, boom: 1,
              half: [4.5, 5, 3.5], eye: [0, 2.95, -.1], cam: [17, 4.5], shots: [[2.1, 1.45, -1.6], [2.4, 1.3, -.8]], build: p51, pad: [-88, 310], slots: [['vh_p51'], ['vh_hvar']] },
-  harrier: { ...fighter, name: 'AV-8B Harrier II', camo: [0x56704c, 0x2a3830, 0x87909a, .8], hp: 900, vtol: true, top: 170, takeoff: 45, stall: 45, minSpeed: 35, accel: 35, turn: 1.2, pitchRate: 1.2, drive: harrier,
+  harrier: { ...fighter, name: 'AV-8B Harrier II', camo: [0x56704c, 0x2a3830, 0x87909a, .8], hp: 900, vtol: true, top: 170, rollTop: 102, land: 110, takeoff: 45, stall: 45, minSpeed: 35, accel: 35, turn: 1.2, pitchRate: 1.2, drive: harrier,
              half: [4.6, 6.8, 4], eye: [0, 3.15, -3.3], cam: [23, 6], shots: [[0, 1.3, -6.5], [2.4, 2.0, -1]], build: harrierModel, pad: [-101, 310], slots: [['vh_autocannon'], ['vh_rockets']],
              ...hint('Space up · Ctrl down · WASD move · G jet flight · F out', 'Stick to fly · JUMP up · CROUCH down · HOVER / JET changes how it flies'), keys: { KeyG: switchHover }, special: { code: 'KeyG', label: 'HOVER / JET' },
              foot: v => (v.hover ? 'G: HOVER' : 'G: JET') },
-  ac130:   { ...fighter, name: 'AC-130 Gunship', camo: [0x59636c, 0x2d333b, 0x848d95, .4], hp: 3000, top: 77, takeoff: 36, stall: 34, minSpeed: 32, accel: 16, turn: .5, pitchRate: .5, taxi: 14, dive: .5, boom: 2.2, drive: gunship, oneSide: true, aim: leftSide,
+  ac130:   { ...fighter, name: 'AC-130 Gunship', camo: [0x59636c, 0x2d333b, 0x848d95, .4], hp: 3000, top: 77, rollTop: 46, land: 50, takeoff: 36, stall: 34, minSpeed: 32, accel: 16, turn: .5, pitchRate: .5, taxi: 14, dive: .5, boom: 2.2, drive: gunship, oneSide: true, aim: leftSide,
              half: [10, 13, 8], eye: [-3.0, 4.3, -3.0], cam: [48, 12], shots: [[-4.9, 2.95, 2.6], [-4.5, 2.95, -1.2]], build: ac130, pad: [-215, 310], slots: [['vh_ac105'], ['vh_bofors']],
              ...hint('W takes off · then aim out of the left side · click 105 mm, right click 40 mm · A D steer · Space Ctrl height', 'Stick up to take off · aim out of the left side'),
              foot: v => (v.air ? 'GUNS ON THE LEFT' : '') },
-  b2:      { ...fighter, name: 'B-2 Spirit', camo: [0x3b4048, 0x1b1e23, 0x5d646e, .35], hp: 1100, stealth: true, top: 150, takeoff: 55, stall: 55, minSpeed: 40, accel: 24, turn: .66, pitchRate: .6, taxi: 18, dive: .7, boom: 2,
+  b2:      { ...fighter, name: 'B-2 Spirit', camo: [0x3b4048, 0x1b1e23, 0x5d646e, .35], hp: 1100, stealth: true, top: 150, rollTop: 90, land: 98, takeoff: 55, stall: 55, minSpeed: 40, accel: 24, turn: .66, pitchRate: .6, taxi: 18, dive: .7, boom: 2,
              half: [13, 7, 3.6], eye: [0, 4.0, -4.6], cam: [42, 14], alt: 'none', shots: [[0, 1.9, 0]], build: b2, pad: [-188, 310], slots: [['vh_bomb']], salvo: () => [0],
              ...hint('W throttle · look up to take off · hold click to drop bombs on the red ring', 'Stick up for throttle · FIRE drops bombs on the red ring') },
-  b1b:     { ...fighter, name: 'B-1B Lancer', camo: [0x6c7259, 0x3c4232, 0x93845c, .4], hp: 1600, top: 210, takeoff: 60, stall: 62, minSpeed: 45, accel: 38, turn: .75, pitchRate: .65, taxi: 22, dive: .8, boom: 2.2,
+  b1b:     { ...fighter, name: 'B-1B Lancer', camo: [0x6c7259, 0x3c4232, 0x93845c, .4], hp: 1600, top: 210, rollTop: 126, land: 136, takeoff: 60, stall: 62, minSpeed: 45, accel: 38, turn: .75, pitchRate: .65, taxi: 22, dive: .8, boom: 2.2,
              half: [9, 14, 6], eye: [0, 5.0, -10.0], cam: [46, 12], alt: 'mode', shots: [[0, 1.9, -3]], build: b1b, pad: [-162, 310], slots: [['vh_bomb']],
              ...hint('W throttle · look up to take off · click drops bombs · right click changes the pattern', 'Stick up for throttle · FIRE drops bombs · SWITCH changes the pattern'),
              onAlt: (v, A) => { v.bombMode = (v.bombMode + 1) % 3; A.say(['SINGLE BOMB', 'STICK OF BOMBS', 'CARPET BOMBING'][v.bombMode], '', '#ffcc66', 1200); },

@@ -8,7 +8,7 @@ function pageFiles(dir = PUBLIC) {
   const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"?]+\.js)/g)].map(m => m[1]), at = scripts.indexOf('game.js');
   const others = [...html.matchAll(/<link[^>]*\shref="([^"?:]+\.css)/g)].map(m => m[1]);
   // Fetched by the game itself, when they are needed: the packs (public/packs.js names them), the maps (public/map-list.js), the ragdolls' physics, music. And the pages beside the game.
-  const packs = fs.readFileSync(path.join(dir, 'packs.js'), 'utf8'), table = packs.slice(packs.indexOf('const PACKS = {'), packs.indexOf('\n};') + 3);
+  const packs = fs.readFileSync(path.join(dir, 'packs.js'), 'utf8'), table = packs.slice(packs.indexOf('const IN_HAND = ['), packs.indexOf('\n};') + 3);
   const words = new Function('return ' + /const WORDS = (\[[^\]]*\])/.exec(fs.readFileSync(path.join(dir, 'i18n.js'), 'utf8'))[1])();       // the Chinese, only for those who read it
   const { MAP_LIST, MODE_MAPS } = require(path.join(dir, 'map-list.js')), maps = [...Object.values(MAP_LIST), ...Object.values(MODE_MAPS)].flatMap(m => m.files);
   const later = words.concat(maps, Object.values(new Function(table + 'return PACKS;')()).flat(), ['vendor/cannon-es.js', 'vendor/cannon-es.LICENSE', 'music/deathmatch-bed.mp3', 'music/deathmatch-finale.mp3', 'start-arena.webp', 'start-hill.webp', 'start-zombies.webp', 'start-party.webp',

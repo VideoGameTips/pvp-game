@@ -4391,7 +4391,7 @@
    "screenKick": 2.4,
    "ability": {
     "name": "Honor Shot",
-    "desc": "Next shot 1-hit kill on under-50 HP"
+    "desc": "Next shot · 180 dmg"
    },
    "traits": []
   },

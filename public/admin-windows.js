@@ -378,3 +378,4 @@ function updateAdminCheats(dt) {
   }
   updateAdminAimOverlay();
 }
+eachFrame('admin', dt => { updateAdminCheats(dt); updateAdminMapPreview(); }, 'phasevision');      // (fly, kill aura; the green ghost where PLACE IN FRONT will drop)
