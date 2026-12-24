@@ -47218,6 +47218,7 @@ function startEquipAnim(idx, ms) {
   try {
     const model = weaponModels[idx], w = WEAPONS[idx];
     if (!model || !w) return;
+    if (camera.aspect < 1 && model === weaponModels[currentWeaponIdx]) setWeaponADSPos(false);
     const fx = _skinFxFor(w.id);
     // Skin entrances keep their choreography; stock draws share the gameplay deadline.
     if (fx && fx.equip) _beginEquip(model, fx, false);
@@ -48802,6 +48803,7 @@ window.addEventListener('resize', () => {
   if (isADS && isScopedWeapon(currentWeapon)) drawScope();
 });
 
+  setWeaponADSPos(isADS);
 function weaponSightPose(model) {
   if (model._adsSightPose) return model._adsSightPose;
   let line = model._sightLine;
@@ -48845,6 +48847,7 @@ function setWeaponADSPos(ads) {
   else model._homePos.copy(position);
 }
 
+  if (!ads) model._homePos.x = Math.min(position.x, -position.z * camera.aspect * 0.42);     // a phone held upright is narrow: the gun comes in from the side
 // ── Movement ───────────────────────────────────────────────────────────────
 const SPEED = 11.25; // base movement speed (5 -> 7.5 -> 11.25, each a 1.5x bump)
 
@@ -55123,7 +55126,7 @@ function _makeViewHand(mirror) {
 // The viewmodel guns were covering 39% of the screen's width, which is small
 // for a first-person weapon. They are scaled up as a group, and the hands are
 // counter-scaled in attachViewHands so this lever moves the GUN only.
-const VM_GUN_SCALE = 1.10;
+const VM_GUN_SCALE = 1.10, VM_SHORT = 0.34;     // shorter than this, muzzle to back, it is held like a pistol
 
 // Every mesh's box, expressed in the ROOT's own space. Built by walking the
 // tree with an accumulated matrix rather than Box3.setFromObject, which would
@@ -55224,7 +55227,7 @@ function attachViewHands(root) {
   // Support hand. A short gun is fired one-handed, so its off hand cups under
   // the grip; a long gun gets a hand on the forend, resting on whatever the
   // underside actually is at that point rather than at a guessed height.
-  const pistolish = size.z < 0.34;
+  const pistolish = size.z < VM_SHORT;
   const front = _makeViewHand(-1);
   front.scale.setScalar(handScale);
   if (pistolish) {
@@ -55267,11 +55270,22 @@ function attachViewHands(root) {
 const _VM_TAN = Math.tan((75 / 2) * Math.PI / 180);
 const VM_MIN_Z = -0.25;   // never closer than the original rest distance
 const VM_MAX_Z = -0.42;   // and never so far it looks like someone else's gun
+// Then every gun goes this much to the right, down and away, so it keeps to the bottom right corner and leaves the crosshair and whoever is
+// near it clear (it used to cover a third of the right half). Mostly DOWN: a gun lies along your line of sight, so a low one leaves by the
+// bottom of the picture before its stock ends, and one that is only pushed away shows the flat end of the stock hanging in the air.
+const VM_ASIDE = new THREE.Vector3(0.07, -0.12, -0.10);
+const VM_ASIDE_SHORT = new THREE.Vector3(0.06, -0.06, -0.04);   // a pistol has no stock to hide, and is small enough already
 
+// The stock guns are all held at the far end. (They were once measured from the floor instead of from the eye; every hand, sight and inspect
+// has been set to it since.)
 function fitRestDistance(m, stock) {
   if(m._disc)return; // A held disc has a face-on silhouette, not a barrel to fit vertically.
-  // The stock guns are all held at the far end. (They were once measured from the floor instead of from the eye; every hand, sight and inspect has been set to it since.)
-  if (stock) { m.position.z = VM_MAX_Z; return; }
+  m.position.z = stock ? VM_MAX_Z : fittingDistance(m);
+  const { min, max } = _localPartBoxes(m).reduce((all, part) => all.union(part.box), new THREE.Box3()), aside = max.z - min.z < VM_SHORT ? VM_ASIDE_SHORT : VM_ASIDE;
+  m.position.add(aside);
+  if (m._akimbo) m.position.x -= aside.x;     // a pair stays in the middle
+}
+function fittingDistance(m) {
   const b = new THREE.Box3(), c = new THREE.Vector3();
   const need = [];
   m.updateMatrixWorld(true);
@@ -55281,10 +55295,9 @@ function fitRestDistance(m, stock) {
     if (-c.z <= 0.05) return;                 // behind the eye: a stock lives there
     need.push(-(Math.abs(c.y) / _VM_TAN) - (c.z - m.position.z));
   });
-  if (need.length < 4) return;
+  if (need.length < 4) return m.position.z;
   need.sort((a, z) => a - z);
-  const want = need[Math.floor(need.length * 0.125)];
-  m.position.z = Math.max(VM_MAX_Z, Math.min(VM_MIN_Z, want));
+  return Math.max(VM_MAX_Z, Math.min(VM_MIN_Z, need[Math.floor(need.length * 0.125)]));
 }
 
 // ── ⚙️ Gun mechanics ─────────────────────────────────────────────────────────
@@ -55759,10 +55772,10 @@ const HAND_PLACES = {
   laser_pointer: { front: [-0.034, -0.056, 0.036] },
   nail_gun: { front: [-0.034, -0.060, 0.040] },
   machine_revolver: { front: [-0.034, -0.062, 0.048] },
-  m134:         { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
-  chain_gun:    { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
-  minigun:      { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },    // the spade grip and the carry handle
-  gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.004, 0.092, 0.036] },
+  m134:         { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
+  chain_gun:    { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
+  minigun:      { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },    // the spade grip, and under the left side of the housing (on the carry handle the arm lay across the whole gun)
+  gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
   amr:          { front: [-0.004, -0.036, -0.160] },
   railgun:      { front: [-0.004, -0.050, -0.238] },
   flamethrower: { front: [-0.004, -0.052, -0.150] },     // the front grip of the wand

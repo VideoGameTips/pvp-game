@@ -194,6 +194,9 @@ function visibility(g, pose) {
   return tot ? (vis / tot) * 100 : 100;
 }
 const REST_POSE = { px:0, py:0, pz:0, rx:0, ry:0, rz:0 };
+// Every gun is held low on purpose, its stock out of the picture (VM_ASIDE). Whether a skin shows as much of itself as the gun it replaces is
+// asked with both of them brought up level again, or the longer of the two would always lose.
+const levelPose = g => ({ ...REST_POSE, px: REST_POS.x - (g._homePos || REST_POS).x, py: REST_POS.y - (g._homePos || REST_POS).y });
 const vis = [];
 built.forEach((g, i) => {
   if (!g) return;
@@ -367,8 +370,8 @@ Object.entries(api.RELOAD_PROPS).forEach(([id, evs]) => {
       if (![b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].every(Number.isFinite)) bad++;
     });
     const base = built[rows.findIndex(r => r.id === skin.weapon)];
-    const vis = visibility(g, REST_POSE);
-    const baseVis = base ? visibility(base, REST_POSE) : 100;
+    const vis = visibility(g, levelPose(g));
+    const baseVis = base ? visibility(base, levelPose(base)) : 100;
     if (bad) fail(skin.id, bad + ' part(s) with non-finite geometry');
     if (!hands && !g._throwable) fail(skin.id, 'no hands attached');   // (a throwable is held IN the hand: the stock one has no hand meshes either)
     if (vis < baseVis - 15) fail(skin.id, 'only ' + vis.toFixed(0)
