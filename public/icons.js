@@ -33,6 +33,6 @@
   for (const name in FILLED) D[name] = D.mouse.replace('M12 7v3.5', '');
   const icon = (name, more = '') => D[name] ? `<svg class="ico${more ? ' ' + more : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${D[name]}"/>${FILLED[name] ? `<path d="${FILLED[name]}" fill="currentColor" stroke="none"/>` : ''}</svg>` : '';
   const fill = (root = document) => { for (const e of root.querySelectorAll('i[data-ico]:empty')) e.innerHTML = icon(e.dataset.ico); };
-  window.PVP_ICON = Object.assign(icon, { fill, names: Object.keys(D) });
+  window.PVP_ICON = Object.assign(icon, { fill, names: Object.keys(D), path: name => new Path2D(D[name] || '') });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => fill()); else fill();
 })();
