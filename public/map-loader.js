@@ -68,12 +68,14 @@ const MAP_PASSES = [
 function* mapWork(id, plan) {
   if (plan) plan.undo = rememberMap(id);
   const steps = [...(plan ? plan.steps : []), ...MAP_PASSES, ...(plan?.last ? [plan.last] : [])];
+  const land = HILL_MAPS.has(id) && window.PVP_VEHICLES ? .6 : 1;       // (the rest of the bar is for what is parked there)
   for (const [done, step] of steps.entries()) {
-    try { const more = step(id); if (more?.next) for (const at of more) yield (done + (at || 0)) / steps.length; }
+    try { const more = step(id); if (more?.next) for (const at of more) yield land * (done + (at || 0)) / steps.length; }
     catch (e) { console.warn('[map]', id, 'step', done, e); }
     if (plan && done + 1 === plan.steps.length) plan.drawn = true;
-    yield (done + 1) / steps.length;
+    yield land * (done + 1) / steps.length;
   }
+  if (land < 1) for (const at of window.PVP_VEHICLES.stockUp(id)) yield land + (1 - land) * at;
 }
 const mapIsReady = id => !MAP_PLANS[id] || MAP_PLANS[id].ready;
 function finishMap(id) {
@@ -124,12 +126,21 @@ function coverPage(name, line, picture) {
   document.body.append(cover);
   return { fill: at => { cover.querySelector('u').style.width = Math.round(at * 100) + '%'; }, close: () => cover.remove() };
 }
+// The first pictures of a map take longest, everything in them is new to the graphics card: the cover stays until three came quickly.
+function closeWhenSmooth(cover) {
+  const end = performance.now() + 2500; let last = 0, quick = 0;
+  const look = () => {
+    const now = performance.now(); quick = now - last < 70 ? quick + 1 : 0; last = now;
+    if (quick >= 3 || now > end) cover.close(); else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
 // Runs go() when the map is there. A map that takes a blink is built on the spot; for a longer one the player sees its picture and a bar.
 function withMap(id, go) {
-  if (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1) { go(); return; }
+  if (!HILL_MAPS.has(id) && (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1)) { go(); return; }   // (on a hill map a hundred fighters come in as well, and that is never a blink)
   const cover = coverPage(mapCardLabel(id), 'Building the map…', MAP_FEELS[id] || HILL_MAPS.has(id) ? MAP_PREVIEW_DIR + id + '.jpg' : '');   // (those of the vote and of King of the Hill have one)
   requestAnimationFrame(() => setTimeout(() => {                                    // (after the screen has been drawn once)
-    buildMapSlowly(id, cover.fill).then(() => { try { go(); } finally { cover.close(); } });
+    buildMapSlowly(id, cover.fill).then(() => { try { go(); } finally { closeWhenSmooth(cover); } });
   }, 0));
 }
 
