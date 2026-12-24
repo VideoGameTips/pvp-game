@@ -185,7 +185,7 @@ function openDisplayPanel(note = '') {
   _ui().on(panel, 'preset', id => { const set = id === 'custom' ? _customDisplay() : DISPLAY_PRESETS[id]; if (!set) return say('No custom set saved yet: change things, then press SAVE AS CUSTOM.'); _dPush(); applyDisplayPreset(set); openDisplayPanel(); });
   _ui().on(panel, 'flag', key => change(key, !(S[key] !== false && S[key]))); _ui().on(panel, 'cap', n => change('fpsCap', Number(n))); _ui().on(panel, 'one', key => change(key, DISPLAY_RESET_DEFAULTS[key]));
   _ui().on(panel, 'do', what => ({
-    aim: openAimLab,
+    aim: () => withPack('aimLab', () => openAimLab()),
     reset() { _dPush(); applyConfigObject(DISPLAY_RESET_DEFAULTS); openDisplayPanel(); },
     undo() { applyConfigObject(_dUndo.pop()); openDisplayPanel(); },
     prev() { let was = _dSession; try { was = JSON.parse(localStorage.getItem('pvp_settings_prev') || 'null') || was; } catch (e) {} _dPush(); applyConfigObject(was); openDisplayPanel(); },
@@ -234,7 +234,7 @@ function openMatchAnalysis() {
     <h3>YOUR RESULTS BY SENSITIVITY</h3>${table(['SENS', 'MATCHES', 'ACC', 'HS', 'DMG/MIN'], A.sens.map(g => [_times(g.sens), g.n, pct(g.acc), pct(g.hs), n(g.dpm)]), A.sens.findIndex(g => g.sens === Math.round(cur.sens * 20) / 20))}
     <h3>RECENT MATCHES</h3>${table(['DAY', 'MODE', '', 'ACCURACY', 'HS', 'DMG/MIN', 'K/D', 'SENS'], all.slice(-10).reverse().map(m => { const x = matchMetrics(m); return [day(m.t), mode(m), m.win === 1 ? 'WIN' : m.win === 0 ? 'LOSS' : '–', pct(x.acc), pct(x.hs), n(x.dpm), m.kills + '/' + m.deaths, _times(m.sens || 1)]; }), 0)}
     <div class="win-foot"><button class="btn main" data-do="aim">AIM LAB</button><button class="btn" data-do="clear">CLEAR HISTORY</button></div>`, { wide: true, back: openSettingsHub });
-  _ui().on(panel, 'do', what => { if (what === 'aim') return openAimLab(); try { localStorage.removeItem(MATCH_HISTORY_KEY); } catch (e) {} _lastMatchSummary = null; openMatchAnalysis(); });
+  _ui().on(panel, 'do', what => { if (what === 'aim') return withPack('aimLab', () => openAimLab()); try { localStorage.removeItem(MATCH_HISTORY_KEY); } catch (e) {} _lastMatchSummary = null; openMatchAnalysis(); });
 }
 
 for (const [id, open] of [['shoot-fx-btn', openShootFxPanel], ['aim-assist-btn', openAimAssistPanel]]) document.getElementById(id)?.addEventListener('click', open);

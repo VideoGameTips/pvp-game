@@ -111,7 +111,7 @@
     }
     const draw = () => {
       const now = chosen(), kits = readyKits(), own = !kits.some(k => same(k.kit, now));
-      const thing = (slot, id) => { const item = LISTS[slot]().find(x => x.id === id), url = weaponIconURL(id, true, true); return `<li>${url ? `<img src="${url}" alt="">` : ''}<span data-no-i18n>${escHtml(item.name)}</span></li>`; };
+      const thing = (slot, id) => { const item = LISTS[slot]().find(x => x.id === id), url = weaponIconURL(id, true, true); return `<li>${url ? `<img src="${url}" alt="">` : ''}<span>${escHtml(item.name)}</span></li>`; };
       const things = kit => `<ul>${Object.keys(LISTS).map(slot => thing(slot, kit[slot])).join('')}</ul>`;
       panel.innerHTML = `<header class="win-head"><h2>WEAPONS</h2><button type="button" class="win-x" id="kits-close" data-do="close" aria-label="Close">${icon('close')}</button></header>
         <div class="kit-cards">${kits.map((k, i) => `<button type="button" class="kit-card" data-kit="${i}" aria-pressed="${same(k.kit, now)}"><b>${icon(k.icon)}<span>${k.name}</span></b><small>${k.about}</small>${things(k.kit)}</button>`).join('')}
@@ -158,12 +158,12 @@
     ],
   };
   let now = null;                                         // of this match: what has been done, where you stood
-  function begin() { now = { owner: match, done: {}, slot: activeSlot, turn: euler.y, moved: 0, at: camera.position.clone(), since: performance.now(), hintAt: 0, hint: '', left: 0 }; steps.hidden = hint.hidden = true; }
+  function begin() { now = { owner: match, done: {}, slot: activeSlot, turn: euler.y, moved: 0, at: camera.position.clone(), since: performance.now(), hintAt: 0, hint: '', left: 0, said: {} }; steps.hidden = hint.hidden = true; }
   function drawSteps() {
     const list = STEPS[isTouchUI() ? 'touch' : 'mouse'];
     steps.innerHTML = list.map(([id, key, words]) => `<span class="${now.done[id] ? 'done' : ''}"><kbd data-no-i18n>${now.done[id] ? icon('check') : key()}</kbd><em>${words}</em></span>`).join('');
   }
-  // A key is named where it helps, three times in all; using it counts as knowing it.
+  // A key is named where it helps, once in a match and in three matches at most; using it counts as knowing it.
   const HINTS = [
     ['reload', 'reload', 'Reload', () => !GAMEPLAY_SETTINGS.autoReload && !reloading && ['primary', 'secondary'].includes(activeSlot) && !currentWeapon.noReload && weaponAmmo[currentWeaponIdx]?.reserve > 0 && weaponAmmo[currentWeaponIdx].ammo <= currentWeapon.mag * .3, () => reloading],
     ['heal', 'slot4', 'Medkit: heals you', () => SUPPORT_ITEMS[selectedSupportIdx]?.id === 'medkit' && activeSlot !== 'support' && supportUses[selectedSupportIdx] > 0 && (players[myId]?.hp ?? 300) < matchMaxHp() * .5 && !((supportRechargeUntil.medkit || 0) > Date.now()), () => activeSlot === 'support'],
@@ -175,14 +175,14 @@
   function hints(t) {
     if (now.hint) {
       const [id, , , , used] = HINTS.find(h => h[0] === now.hint);
-      if (used()) { mine.named[id] = (mine.named[id] || 0) + 1; save(); } else if (t < now.left) return;
+      if (used()) { mine.named[id] = 3; save(); } else if (t < now.left) return;
       now.hint = ''; hint.hidden = true; now.hintAt = t + 9000;
       return;
     }
     if (t < now.hintAt) return;
-    const h = HINTS.find(([id, , , when]) => (mine.named[id] || 0) < 3 && when());
+    const h = HINTS.find(([id, , , when]) => !now.said[id] && (mine.named[id] || 0) < 3 && when());
     if (!h) return;
-    now.hint = h[0]; now.left = t + 5000; mine.named[h[0]] = (mine.named[h[0]] || 0) + .5;                                              // (shown and not used: half)
+    now.hint = h[0]; now.left = t + 5000; now.said[h[0]] = true; mine.named[h[0]] = (mine.named[h[0]] || 0) + 1; save();
     hint.innerHTML = `<kbd data-no-i18n>${h[1] ? keyLabel(keyBoundTo(h[1])) : 'L'}</kbd><em>${h[2]}</em>`; hint.hidden = false;
   }
   const busy = () => isLoadoutOpen() || anyDialogOpen() || commsMenuOpen || !!pilotedVehicle || !!spectatorState || !!SOCIAL_VIEW.mode || KILLCAM.active;
@@ -212,12 +212,13 @@
   const press = (action, type) => { const code = keyBoundTo(action); if (code && code !== 'Unbound') document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
   const ready = () => gameStarted && !inLobby && !isDead && pointerLocked && !busy() && !window.PVP_BATTLE_SIM?.active && !window.PVP_AIMLAB && !adminMapBuilderOpen;
   const SLOTS = ['primary', 'secondary', 'melee', 'support'];
-  let turnedAt = 0, hand = 0;
+  let turnedAt = 0;
   addEventListener('wheel', e => {
     if (!ready() || Math.abs(e.deltaY) < 3) return;
     const t = performance.now(); if (t - turnedAt < 140) return;
     turnedAt = t;
-    if (rngKit()) { hand = 1 - hand; const a = 'slot' + (hand + 1); press(a, 'keydown'); press(a, 'keyup'); return; }
+    const dice = rngKit();                               // (Dice Fight: two things, the other one of them)
+    if (dice) { const other = 'slot' + (2 - dice.hand); press(other, 'keydown'); press(other, 'keyup'); return; }
     const from = activeSlot, way = e.deltaY > 0 ? 1 : 3;
     for (let i = SLOTS.indexOf(from), tries = 0; tries < 3 && activeSlot === from; tries++) { i = (i + way) % 4; press('slot' + (i + 1), 'keydown'); press('slot' + (i + 1), 'keyup'); }
   }, { passive: true });

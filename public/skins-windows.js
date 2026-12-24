@@ -2,12 +2,13 @@
 // Which skin does what, what it costs and who owns it is in game.js; here it is only shown and picked.
 
 // ── pieces ──
+const drawnByHand = s => !!(s.custom || s.approved);          // a wrap somebody drew and named
 const _halves = sw => `linear-gradient(90deg, ${sw[0]} 0 50%, ${sw[1]} 50% 100%)`;
 const _wrapLook = s => s.wrap ? `url('${getWeaponWrapSurface(s.wrap).canvas.toDataURL()}') center / 128px 128px` : _wsSwatchURL(s.id) ? `url('${_wsSwatchURL(s.id)}') center / 64px 64px` : _halves(s.sw);
-// One thing to pick. o: name, sub, note, bg (or skinId: hydrateSkinPicker draws the model), rarity, on, locked, run, bar (0…1)
+// One thing to pick. o: name (typed: somebody's own words, never translated), sub, note, bg (or skinId: hydrateSkinPicker draws the model), rarity, on, locked, run, bar (0…1)
 const _tile = (o, attrs) => `<button type="button" class="tile is-cell${o.on ? ' on' : ''}${o.locked ? ' locked' : ''} ${o.cls || ''}" ${attrs} aria-pressed="${!!o.on}">
     <i class="look"${o.bg ? ` style="background:${o.bg}"` : ''}></i>${o.locked ? PVP_ICON('lock', 'mark') : o.on ? PVP_ICON('check', 'mark') : ''}
-    <b data-no-i18n>${o.words ? I18N.t(o.name) : escHtml(o.name)}</b>${o.rarity ? `<span class="rare" style="color:${rarityCss(o.rarity)}">${o.rarity.toUpperCase()}</span>` : ''}${o.sub ? `<small>${escHtml(o.sub)}</small>` : ''}${o.note ? `<small class="need">${escHtml(o.note)}</small>` : ''}${o.bar == null ? '' : `<meter value="${o.bar}"></meter>`}
+    <b data-no-i18n>${escHtml(o.typed ? o.name : I18N.t(o.name))}</b>${o.rarity ? `<span class="rare" style="color:${rarityCss(o.rarity)}">${o.rarity.toUpperCase()}</span>` : ''}${o.sub ? `<small>${escHtml(o.sub)}</small>` : ''}${o.note ? `<small class="need">${escHtml(o.note)}</small>` : ''}${o.bar == null ? '' : `<meter value="${o.bar}"></meter>`}
   </button>`;
 // Tiles whose press is a function: they are numbered, and pressing one runs it. (false: nothing changed)
 function _tiles() {
@@ -33,7 +34,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
   if (!item) return;
   let changed = false;
   const no = why => () => { alert(why || 'Locked.'); return false; };
-  const stock = (on, run) => ({ name: 'STOCK', words: true, sub: 'No skin', bg: '#3b3129', on, run });
+  const stock = (on, run) => ({ name: 'STOCK', sub: 'No skin', bg: '#3b3129', on, run });
   // the looks that belong to this weapon: the plain ones out of the first cases, and models of their own
   const looks = () => {
     const [plain, plainOn, setPlain, models, modelOn, setModel] = kind === 'gun' ? [GUN_STAT_SKINS_BY_WEAPON[id], equippedGunStatSkins[id], setGunStatSkin, MODEL_SKINS_BY_WEAPON[id], equippedModelSkins[id], setModelSkin]
@@ -54,7 +55,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
   const render = () => {
     const T = _tiles(), own = equippedWraps[id] && WEAPON_SKINS_BY_ID[equippedWraps[id]] && wrapUnlocked(equippedWraps[id], id) ? equippedWraps[id] : '';
     const usual = WEAPON_SKINS_BY_ID[wrapIdFor()] || WEAPON_SKINS_BY_ID.default, box = s => window.PVP_WRAP_BOX?.isBoxWrap(s.id), wear = wrap => () => setItemWrap(kind, id, wrap);
-    const wrap = (s, open, note, locked) => ({ name: s.name, rarity: s.rarity, note, bg: _wrapLook(s), on: own === s.id, locked: !open, run: open ? wear(s.id) : locked || null });
+    const wrap = (s, open, note, locked) => ({ name: s.name, typed: drawnByHand(s), rarity: s.rarity, note, bg: _wrapLook(s), on: own === s.id, locked: !open, run: open ? wear(s.id) : locked || null });
     const plain = WEAPON_SKINS.filter(s => !(box(s) || s.shopWrap || s.blackout || s.contract || s.prestige || ((s.custom || s.approvedBy) && !wrapUnlocked(s.id))));
     const contracts = CONTRACTS.map(ct => [ct, WEAPON_SKINS_BY_ID[ct.wrap]]).filter(([, s]) => s).map(([ct, s]) => {
       const need = contractNeed(ct), have = Math.min(need, contractProgress(ct));
@@ -64,7 +65,7 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
     const painted = kind === 'gun' && !WEAPON_SKINS_BY_ID[wrapIdFor(id)]?.glassFinish && gunStatSkinFor(id)?.body != null;
     const html = [...looks(),
       ['WRAP', 'A pattern for this weapon only.' + (painted ? " This gun's skin has its own paint, so the wrap will not show until you pick STOCK above." : ''),
-        [{ name: 'DEFAULT WRAP', words: true, sub: usual.name, bg: _wrapLook(usual), on: !own, run: wear('') }, ...plain.map(s => wrap(s, true)), ...contracts]],
+        [{ name: 'DEFAULT WRAP', sub: usual.name, bg: _wrapLook(usual), on: !own, run: wear('') }, ...plain.map(s => wrap(s, true)), ...contracts]],
       ['WRAP BOX WRAPS', 'From Wrap Boxes in your backpack.', WEAPON_SKINS.filter(box).map(s => wrap(s, wrapUnlocked(s.id, id)))],
       ['SHOP WRAPS', 'Bought with donuts once; every weapon can wear them.', WEAPON_SKINS.filter(s => s.shopWrap).map(s => wrap(s, wrapUnlocked(s.id), wrapUnlocked(s.id) ? 'OWNED' : s.shopWrap.toLocaleString('en') + ' donuts', sold(s)))],
       ['PRESTIGE WRAPS', '', WEAPON_SKINS.filter(s => s.prestige).map(s => wrap(s, wrapUnlocked(s.id), wrapUnlocked(s.id) ? 'EARNED' : s.prestige))],
@@ -82,7 +83,7 @@ function openWeaponSkinsPanel(tab) {
   const fresh = openWeaponSkinsPanel.tab !== tab; openWeaponSkinsPanel.tab = tab;
   const T = _tiles(), admin = !!currentUser?.isAdmin;
   const wrapAll = id => () => { selectedWeaponSkin = id; try { localStorage.setItem('pvp_weapon_skin', id); } catch (e) {} equippedWraps = {}; saveItemWraps(); applySelectedWeaponSkinToAll(); };   // whatever was set one by one is replaced
-  const wrap = (s, more) => { const open = wrapUnlocked(s.id); return { name: s.name, rarity: s.rarity, bg: _wrapLook(s), on: s.id === selectedWeaponSkin, locked: !open, run: open ? wrapAll(s.id) : null, ...more?.(open) }; };
+  const wrap = (s, more) => { const open = wrapUnlocked(s.id); return { name: s.name, typed: drawnByHand(s), rarity: s.rarity, bg: _wrapLook(s), on: s.id === selectedWeaponSkin, locked: !open, run: open ? wrapAll(s.id) : null, ...more?.(open) }; };
   const parts = {
     weapons: () => `<input id="ws-find-q" class="field" type="search" autocomplete="off" spellcheck="false" placeholder="Search a weapon or a skin">
       ${window.PVE_STEALTH_SHOWROOM && MODEL_SKINS.some(m => m.series === 'stealth' && skinIsLive(m.id)) ? '<button class="btn wide" data-do="stealth">Stealth Collection</button>' : ''}<div id="ws-list" class="win-links"></div>`,
@@ -108,19 +109,19 @@ function openWeaponSkinsPanel(tab) {
   T.wire(panel, () => openWeaponSkinsPanel(tab));
   PVP_UI.on(panel, 'tab', t => openWeaponSkinsPanel(t));
   PVP_UI.on(panel, 'open', id => openSkinCase(id)); PVP_UI.on(panel, 'buy', async id => { if (await buySkinCase(id)) openWeaponSkinsPanel(tab); });
-  PVP_UI.on(panel, 'do', what => ({ stealth: () => PVE_STEALTH_SHOWROOM.open(), paint: () => openExtraMode('pixelizer', 'gun'), idea: openIdeaDialog, blackout: () => window.PVP_BLACKOUT.open() })[what]());
+  PVP_UI.on(panel, 'do', what => ({ stealth: () => PVE_STEALTH_SHOWROOM.open(), paint: () => withPack('paint', () => openSkinPixelizer('gun')), idea: openIdeaDialog, blackout: () => window.PVP_BLACKOUT.open() })[what]());
   if (tab !== 'weapons') return;
   // Which weapons, with what they wear now. Typing finds a weapon by its own name or by the name of one of its skins.
-  const plain = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''), q = panel.querySelector('#ws-find-q'), list = panel.querySelector('#ws-list');
+  const plain = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), q = panel.querySelector('#ws-find-q'), list = panel.querySelector('#ws-list');
   const items = [['gun', 'gun', WEAPONS, GUN_STAT_SKINS_BY_WEAPON, MODEL_SKINS_BY_WEAPON, equippedModelSkins, equippedGunStatSkins], ['melee', 'knife', MELEE_ITEMS, MELEE_SKINS_BY_BASE, MELEE_MODEL_SKINS_BY_BASE, equippedMeleeModelSkins, equippedMeleeSkins], ['support', 'grenade', SUPPORT_ITEMS, {}, SUPPORT_MODEL_SKINS_BY_BASE, equippedSupportModelSkins, {}]]
     .flatMap(([kind, icon, all, stat, model, on, onStat]) => all.filter(it => (!it.archived || admin) && !it.skinOnly && !it.modeOnly && !it.ddayOnly && !(it.adminItem && !currentUser?.unlocks?.includes(it.id))).map(it => {
       const skins = [...(stat[it.id] || []).filter(s => s.id !== 'stock'), ...(model[it.id] || []).filter(m => !skinIsArchived(m) || admin)];
       return { kind, icon, id: it.id, name: it.name, skins, now: skins.find(s => s.id === on[it.id] || s.id === onStat[it.id])?.name };
     })).sort((a, b) => !!b.now - !!a.now || b.skins.length - a.skins.length);
   const show = () => {
-    const t = plain(q.value), via = it => t.length > 2 && it.skins.find(s => plain(s.name).includes(t))?.name;
-    const hits = items.filter(it => !t || plain(it.name).includes(t) || plain(it.id).includes(t) || via(it));
-    list.innerHTML = hits.map(it => `<button type="button" class="ws-hit" data-kind="${it.kind}" data-id="${it.id}">${PVP_ICON(it.icon)}<span data-no-i18n>${escHtml(it.name)}</span><small>${it.now || (t && via(it)) ? escHtml(it.now || via(it)) : it.skins.length ? it.skins.length + (it.skins.length > 1 ? ' skins' : ' skin') : 'wraps'}</small></button>`).join('') || '<p class="win-note">No weapon or skin matches that.</p>';
+    const t = plain(q.value), via = it => t.length > (/[a-z]/.test(t) ? 2 : 1) && it.skins.find(s => plain(I18N.both(s.name)).includes(t))?.name;
+    const hits = items.filter(it => !t || plain(I18N.both(it.name)).includes(t) || plain(it.id).includes(t) || via(it));
+    list.innerHTML = hits.map(it => `<button type="button" class="ws-hit" data-kind="${it.kind}" data-id="${it.id}">${PVP_ICON(it.icon)}<span>${escHtml(it.name)}</span><small>${it.now || (t && via(it)) ? escHtml(it.now || via(it)) : it.skins.length ? it.skins.length + (it.skins.length > 1 ? ' skins' : ' skin') : 'wraps'}</small></button>`).join('') || '<p class="win-note">No weapon or skin matches that.</p>';
     for (const b of list.querySelectorAll('.ws-hit')) b.addEventListener('click', () => openItemSkins(b.dataset.kind, b.dataset.id, () => openWeaponSkinsPanel(), true));
   };
   q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') list.querySelector('.ws-hit')?.click(); });
@@ -154,7 +155,7 @@ function openSkinsPanel() {
   const paint = c => { setMyHair({ style: myHair?.style || (mySkin === 'spiky' ? 'spiky' : me.style), color: c }); openSkinsPanel(); };
   $('#hair-style').addEventListener('change', e => { setMyHair(e.target.value ? { style: e.target.value, color } : null); openSkinsPanel(); });
   $('#hair-color').addEventListener('change', e => paint(e.target.value.slice(1))); PVP_UI.on(panel, 'hair', paint);
-  PVP_UI.on(panel, 'do', () => openExtraMode('pixelizer', 'char'));
+  PVP_UI.on(panel, 'do', () => withPack('paint', () => openSkinPixelizer('char')));
   PVP_UI.on(panel, 'skin', id => { mySkin = id; try { localStorage.setItem('pvp_skin', id); } catch (e) {} emitMySkin(); openSkinsPanel(); });
 }
 

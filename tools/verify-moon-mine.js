@@ -6,7 +6,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page = await browser.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
-    await page.waitForFunction(()=>myId&&typeof moonMineEnemyNearby==='function');
+    await page.waitForFunction(()=>myId&&typeof foesNear==='function');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
       const check=(ok,msg)=>{if(!ok)throw Error(msg);},item=SUPPORT_ITEMS.find(x=>x.id==='moon_mine');

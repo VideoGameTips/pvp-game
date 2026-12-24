@@ -7,7 +7,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       const page=await browser.newPage({viewport:{width,height:820},hasTouch:width<500});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/');
-      await page.waitForFunction(()=>{try{return DAMAGE_FLASH_MS===50&&!!window.PVP_BATTLE_SIM;}catch{return false;}});
+      await page.waitForFunction(()=>{try{return DAMAGE_FLASH_MS===50&&!!myId;}catch{return false;}}); await page.evaluate(()=>needPack('battle_simulator'));
       const result=await page.evaluate(()=>{
         const check=(v,m)=>{if(!v)throw Error(m);};
         requestAnimationFrame=()=>0;

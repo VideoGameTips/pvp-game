@@ -60,7 +60,7 @@ function renderShopItems(body, slot) {
     .map(w => ({ w, cost: shopCost(w.id), owned: isOwned(w.id), tier: PVP_SHOP_CATALOG.tiers[PVP_SHOP_CATALOG.category(w.id, w)] }))
     .sort((a, b) => a.owned - b.owned || a.cost - b.cost);
   body.innerHTML = `<div class="tiles shelf">${items.map(({ w, cost, owned, tier }) => `<button type="button" class="tile shop-item${owned ? ' owned' : ''}" data-look="${w.id}" style="--tier:${tier.color}">
-      <img data-loadout-icon="${w.id}" alt=""><b data-no-i18n>${w.name}</b><small>${w.type}</small>
+      <img data-loadout-icon="${w.id}" alt=""><b>${w.name}</b><small>${w.type}</small>
       <span class="cost${owned ? '' : cost <= donutsOf() ? ' can' : ''}">${owned ? `${PVP_UI.icon('check')}<span>OWNED</span>` : PVP_UI.icon('donut') + cost.toLocaleString('en-US')}</span></button>`).join('')}</div>`;
   PVP_UI.on(body, 'look', openShopWeaponPreview);
   hydrateLoadoutPreviews(body);

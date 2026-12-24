@@ -47,7 +47,7 @@ const skins=[
           m.geometry.computeBoundingBox();min.min(m.geometry.boundingBox.min.clone().add(m.position));max.max(m.geometry.boundingBox.max.clone().add(m.position));
         }
         check(Math.abs(min.y)<1e-5&&Math.abs(max.y-skin.height)<1e-5&&Math.abs(max.x-min.x-skin.width)<1e-5,'Wrong reference proportions');
-        check(_vmArmMats().f.map?.image.width===16,'Viewmodel sleeves did not pick up the skin');
+        check(_armPainted===(PIXEL_SKINS[mySkin]._id||mySkin),'Viewmodel sleeves did not pick up the skin');
         const shots=[];
         for(const yaw of [.12,Math.PI+.12]){
           body.rotation.y=yaw;P.renderer.render(P.scene,P.camera);

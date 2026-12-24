@@ -27,6 +27,7 @@ function inMatch(ms, fn) {
 function cleanMatch() {
   if (!match || match.cleaned) return;
   match.cleaned = true;
+  clearDeployed();
   try { modeRules().clean?.(); } catch (e) { console.error('[match] tidying up', e); }
 }
 function matchClock() { return formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft); }
@@ -40,7 +41,7 @@ function keepViewClear(dt) {
   for (const b of gameBots) {
     if (b.dead || b.team !== 'ally' || b.squad || Math.abs((b.y || 0) - feet) > 2) continue;
     const dx = b.x - me.x, dz = b.z - me.z, ahead = dx * fx + dz * fz, side = dx * -fz + dz * fx;
-    if (ahead < -.8 || ahead > 4.5 || Math.abs(side) > 2.4) continue;
+    if (ahead < -.8 || ahead > 4.5 || Math.abs(side) > 3.2) continue;
     const step = 8 * dt, way = side < 0 ? -1 : 1;
     for (const to of [way, -way]) {      // (the other way round when there is a wall)
       const [x, z] = resolvePosCollisions(b.x - fz * to * step, b.z + fx * to * step, b.y || 0);
@@ -71,7 +72,7 @@ function afterMyDeath(killerId, weaponId) {
 function runAfterReplay(fn) { if (KILLCAM.active) _afterKillcam.push(fn); else fn(); }
 let cameBackAt = -1e9;
 function comeBack({ place, shield = 2000, refit }) {
-  isDead = false;
+  isDead = false; _diedAt.delete(myId);
   stopKillerView(); exitSpectator(); hideDeathCard();
   const me = players[myId], hp = matchMaxHp();
   if (me) { me.hp = hp; me.dead = false; }
@@ -89,6 +90,7 @@ function comeBack({ place, shield = 2000, refit }) {
 function botUp(bot, at, hp = 300) {
   Object.assign(bot, { x: at.x, z: at.z, hp, prevHp: hp, dead: false, stuckTimer: 0, weaponId: bot.weaponId });
   if (at.y != null) bot.y = at.y;
+  _diedAt.delete(bot.id);
   if (players[bot.id]) Object.assign(players[bot.id], { hp, dead: false, weaponId: bot.weaponId });
   syncBotMesh(bot, { visible: true, resetPose: true });
   socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, hp, weaponId: bot.weaponId });
@@ -216,7 +218,7 @@ MODE_RULES.br = {
   start() {
     const lives = match.cfg.livesPerPlayer || 3;
     for (const b of gameBots) match.lives[b.id] = lives;
-    showAnnouncement('👑 KING OF THE HILL', `${gameBots.length + 1} players · ${lives} lives each · last alive wins`, '#ffaa44', 3200);
+    showAnnouncement('KING OF THE HILL', `${gameBots.length + 1} players · ${lives} lives each · last alive wins`, '#ffaa44', 3200);
   },
   kill(id) {
     if (match.cfg.squad) return;
@@ -224,7 +226,7 @@ MODE_RULES.br = {
     if (left && id !== myId) botUpIn(4000, id, brSpawnSpot);
     updateMatchHUD();
     const up = Object.keys(match.lives).filter(k => match.lives[k] > 0);
-    if (up.length <= 1) endMatch(up[0] === myId ? 'ally' : 'enemy', up[0] === myId ? '👑 LAST ONE STANDING!' : '💀 BETTER LUCK NEXT TIME');
+    if (up.length <= 1) endMatch(up[0] === myId ? 'ally' : 'enemy', up[0] === myId ? 'LAST ONE STANDING!' : 'BETTER LUCK NEXT TIME');
   },
   bar: () => [`${match.lives[myId] ?? 0}/${match.cfg.livesPerPlayer || 3} LIVES`, modeName(), `${match.roundActive ? Object.values(match.lives).filter(n => n > 0).length : gameBots.length + 1} PLAYERS ALIVE`],      // (the lives are handed out when the countdown ends)
   score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,

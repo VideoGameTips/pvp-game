@@ -3,7 +3,7 @@
 // English is the game's own wording and doubles as the lookup key; ZH maps it to Chinese.
 // A missing entry falls back to the English, so an untranslated line shows up in English —
 // never as a broken key. Keys with {placeholders} match whole strings ("ROUND {n}" ↔ "ROUND 3").
-// Names — weapons, skins, maps, characters — stay as they are (several double as ids).
+// Weapons, skins, gear and maps have their Chinese names in i18n-names.js. Characters keep their own (the bots are called by them).
 //
 // How text gets translated, so game.js barely has to know about any of this:
 //  • a MutationObserver translates text nodes and placeholder/title/aria-label attributes as
@@ -51,6 +51,7 @@
     'GLITCHED OUT': '出错消失', 'GILDED': '变成金的', 'ERASED': '被擦掉了', 'SHATTERED': '碎了', 'FED TO THE GARDEN': '喂给花园了',
     'FOLDED': '被折起来了', 'REALITY NOT FOUND': '找不到现实', 'MINI TURRET': '小炮台', 'NO BAIT LEFT': '诱饵用完了', 'You get them back when you respawn': '复活以后就又有了',
     'BAIT SET': '诱饵放好了', 'fake gunfire': '假枪声', 'fake footsteps': '假脚步声', 'SHIELD HP': '盾的血', 'HEALING': '回血中',
+    'You are out': '你出局了', '{n} still in it': '还剩 {n} 人', 'Watching {name}': '正在看 {name}',
     'RECHARGING': '充能中', 'REUSABLE': '能再用', 'Waiting for next round': '等下一回合', 'You\'re out of lives — spectating': '命用完了，先看别人打', 'The Warden wins...': '典狱长赢了……',
     'YOU FELL': '你掉下去了', 'Off the edge of the map': '掉出了地图', 'RING OUT': '出界', 'You left the arena': '你离开了场地', 'Your grenade exploded in your hand': '手雷在你手里炸了',
     'INTERACT': '互动', 'You are an ice block: heavy hits shatter you': '你冻成了冰块，重重一下就会碎', 'Hit it hard: +50% damage': '用力打：伤害 +50%', 'BLAST SURF': '踩着爆炸滑行', 'no gun yet': '还没有枪',
@@ -481,7 +482,7 @@
     // Vehicles and manned guns (public/vehicles.js)
     '💥 CRASHING': '💥 正在坠毁',
     'Press F to eject!': '快按 F 弹射！',
-    'Tap PILOT to eject': '点「驾驶」弹射',
+    'Tap EXIT to eject': '点「离开」弹射',
     'RELOADING': '装弹中',
     'Press F': '按 F',
     'Tap PILOT': '点「驾驶」',
@@ -489,7 +490,7 @@
     'HIGH ARC': '高抛',
     'LOW ARC': '平射',
     'F to get out · 9 camera': '按 F 下车 · 9 切换视角',
-    'Tap PILOT to get out': '点「驾驶」下车',
+    'Tap EXIT to get out': '点「离开」下车',
     '💥 VEHICLE DESTROYED': '💥 载具被摧毁',
     'It comes back in 25 seconds': '25 秒后重新出现',
     '🪂 EJECTED': '🪂 已弹射',
@@ -838,7 +839,7 @@
     '🤖 PLAY A BOT NOW': '🤖 直接打机器人',
     '🔎 Looking for more real players · {n}s': '🔎 正在找更多真人 · {n} 秒',
     '🤖 START WITH BOTS NOW': '🤖 直接带机器人开打',
-    'The first real player to pick 1v1 plays you — or a bot does': '第一个选 1v1 的真人就是你的对手——没人来就打机器人',
+    'The first real player to pick 1v1 plays you — or a bot does': '第一个选 1v1 的真人就是你的对手，没人来就打机器人。',
     '{n} player(s) · You are {team}{host}': '{n} 名玩家 · 你在{team}{host}',
 
     // ── End of match ─────────────────────────────────────────────────────────
@@ -973,7 +974,7 @@
     'CHAOS UNLEASHED': '混乱释放',
     '💀 EVERYBODY DIES': '💀 全员阵亡', 'Admin nuke deployed': '管理员核弹已投放',
     '❤️ FULL HEAL': '❤️ 回满血', '📦 AMMO REFILLED': '📦 弹药已补满',
-    '🏁 ROUND WON': '🏁 赢下本回合', 'All enemies eliminated': '敌人全部消灭',
+    'ROUND WON': '赢下本回合', 'All enemies eliminated': '敌人全部消灭',
 
     // ── Settings & its panels ────────────────────────────────────────────────
     '⚙ SETTINGS': '⚙ 设置',
@@ -1254,8 +1255,34 @@
     'REPLAY · HOW YOU DIED': '回放 · 你是怎么被打倒的', '● REC': '● 录像', 'LAST HIT': '最后一击',
     'ELIMINATED BY {who}': '被 {who} 击倒', 'YOUR OWN DOING': '自己把自己打倒了',
     // ── p08 ── a match: your own death, the words at the top, how each mode begins and ends
+    'You lost the connection · no reward this time': '网断了，这局不算 · 没有奖励',
+    'ALLY {n}%': '我方 {n}%', '{n}% ENEMY': '{n}% 敌方', 'NO BAIT LEFT': '没有诱饵了', 'You get them back when you respawn': '复活以后会补满', 'BAIT SET': '诱饵放好了', 'fake gunfire': '假枪声', 'fake footsteps': '假脚步声',
+    'RADIATION': '辐射', 'ENDLESS': '用不完', 'SHIELD HP': '盾牌的血', 'HEALING': '回血中', 'RECHARGING': '充能中', 'REUSABLE': '可以再用', 'READY TO USE': '可以用', 'EMPTY': '空了',
+    'ROLLING…': '掷骰子……', 'EMPTY HANDS · ROLL THE DICE': '空着手 · 掷骰子拿武器', 'TAP THE DIE': '点骰子', '{t} TIER': '{t} 级', 'BOT: no gun yet': '机器人：还没有枪', 'BOT: rolling…': '机器人：掷骰子……', 'BOT: {gun}': '机器人：{gun}',
+    'First to {n} · roll the dice (G) for a weapon, and again for a second one': '先赢 {n} 局 · 按 G 掷骰子拿武器，再掷一次拿第二把',
+    'First to {n} · roll the dice (the die) for a weapon, and again for a second one': '先赢 {n} 局 · 点骰子拿武器，再点一次拿第二把',
+    '{a} – {b} · first to {n}': '{a} – {b} · 先赢 {n} 局', 'DICE DUEL WON': '骰子对决赢了', 'THE DICE TURNED': '骰子翻脸了', 'NEW ITEMS': '换新装备',
+    'ROUND STARTS IN {n}': '{n} 秒后开始', 'PHASE {n}': '第 {n} 阶段', 'THE WARDEN': '守卫者', 'THE HYDRA': '九头蛇', 'DEFLECT': '弹开子弹', 'DEFLECTING': '正在弹开子弹', 'Shots bounce back: wait it out': '子弹会弹回来，等一等再打',
+    'OVERRUN': '守不住了', 'Your team is down · wave {n}': '你们队倒下了 · 第 {n} 波', 'Hold the farmhouse · your team is with you': '守住农舍 · 队友和你一起',
+    '+{n} HP · full ammo · teammates back on their feet': '回 {n} 血 · 子弹加满 · 队友站起来了',
+    '{n} troops charging the hill!': '{n} 个敌人冲上来了！', '{n} more troops incoming!': '又来了 {n} 个敌人！', '{n} troops — HOLD THE LINE!': '{n} 个敌人，守住！',
+    'Storm the compound · clear {n} guards': '冲进基地 · 打倒 {n} 个守卫', '10 stages · double jump · lasers · floor kills': '10 关 · 二段跳 · 激光 · 碰到地面就倒下',
+    'SQUAD {a}/{b} UP': '小队还有 {a}/{b} 人', 'SQUAD KING OF THE HILL': '小队山丘之王', '{n} SQUADS LEFT': '还剩 {n} 队', '{a} squads of {b} · a wiped squad is out': '{a} 队，每队 {b} 人 · 全倒下就出局',
+    'BACK IN {n}': '{n} 秒后回来', 'if your squad survives': '只要小队还有人站着', 'YOUR SQUAD WAS WIPED': '你的小队全倒下了', 'LAST SQUAD STANDING!': '你们是最后一队！',
+    'LAST ONE STANDING!': '你是最后一个！', 'BETTER LUCK NEXT TIME': '下次再来', 'TIEBREAKER': '加时赛', 'ROUND WON': '赢下本回合', 'ROUND LOST': '输了这回合', 'BLAST SURF': '踩着爆炸冲浪',
+    'GLASS BROKEN': '玻璃碎了', 'LIGHT OUT': '灯灭了', 'REACTOR DESTROYED': '反应堆被炸毁', 'NO HELICOPTER': '叫不来直升机', 'ATTACK HELICOPTER': '武装直升机', 'REARMING…': '装弹中……', 'PREDATOR UAV': '捕食者无人机', 'TACTICAL NUKE INBOUND': '战术核弹来了',
+    'ZOMBIE TOWER ESCAPED — new skin unlocked': '逃出丧尸塔了 —— 新皮肤是你的了', 'FFA LEGEND UNLOCKED — the Legend skins are yours': '自由混战传奇 —— 传奇皮肤归你了',
+    'DOUBLE KILL': '双杀', 'TRIPLE KILL': '三杀', 'QUAD KILL': '四杀', 'PENTA KILL': '五杀', 'HEXA KILL': '六杀', 'UNSTOPPABLE': '停不下来', 'ACE': '全灭', '{n} KILLS IN A ROW': '连着打倒 {n} 个', '{a} / {b} OPPONENTS': '对手 {a} / {b}',
+    'FINAL ELIMINATION': '最后一击', 'RANK UP': '升段了', 'click to continue': '点一下继续', 'ENEMY BASE': '敌方基地', 'YOUR BASE': '我方基地',
+    'CLAYMORE ARMED': '阔剑地雷放好了', 'C4 PLACED': 'C4 放好了', 'MINI TURRET': '小炮台', '{n} HP · zaps nearby enemies': '{n} 点血 · 自动打附近的敌人',
+    'TESLA COIL': '特斯拉线圈', 'BEE JAR': '蜜蜂罐', 'CARE PACKAGE': '空投补给', 'NO ROOM HERE': '这里放不下', 'Put it on solid ground': '要放在实地上',
+    'Full Heal': '血加满', 'Adrenaline 10s': '肾上腺素 10 秒', 'Nano Shield 8s': '纳米护盾 8 秒', 'Full Ammo': '子弹加满', 'Mass Frost': '敌人全部变慢',
     '{who} got you': '你被 {who} 打倒了', 'You fell': '你掉下去了', 'You got yourself': '你把自己打倒了', 'You are down': '你倒下了',
-    'Enemy {n}': '敌人 {n} 号', 'Ally {n}': '队友 {n} 号', 'Trooper {a}-{b}': '敌兵 {a}-{b}', 'Zombie': '丧尸', 'Headshot': '爆头',
+    'Enemy {n}': '敌人 {n} 号', 'Ally {n}': '队友 {n} 号', 'Enemy · {how}': '敌方 · {how}', 'Ally · {how}': '队友 · {how}', 'Quacks & chaos': '嘎嘎乱来', 'Support': '后援', 'Definitely-not-aimbot': '绝对没开挂', 'LONG RANGE': '远距离', 'RESPAWN': '重来', 'NEXT OBBY': '下一关', 'OBBY COMPLETE': '全部过关', 'Looping back to Stage 1': '再从第 1 关开始',
+    'HOPSCOTCH': '跳房子', 'S-CURVE': 'S 形弯', 'TINY TILES': '小方块', 'LASER LANES': '激光道', 'CLOCKWORK': '大钟表', 'DOUBLE GAP': '两道沟', 'RIVAL RINGS': '两个圈', 'NEEDLE BRIDGE': '独木桥', 'SPIN TOWER': '转转塔', 'FINAL MIX': '最后大混合',
+    '{n}/10 HOPSCOTCH': '{n}/10 跳房子', '{n}/10 S-CURVE': '{n}/10 S 形弯', '{n}/10 TINY TILES': '{n}/10 小方块', '{n}/10 LASER LANES': '{n}/10 激光道', '{n}/10 CLOCKWORK': '{n}/10 大钟表', '{n}/10 DOUBLE GAP': '{n}/10 两道沟', '{n}/10 RIVAL RINGS': '{n}/10 两个圈', '{n}/10 NEEDLE BRIDGE': '{n}/10 独木桥', '{n}/10 SPIN TOWER': '{n}/10 转转塔', '{n}/10 FINAL MIX': '{n}/10 最后大混合',
+    '360 NO-SCOPE': '转身一圈盲狙', '360 ELIMINATION': '转身一圈打倒', 'NO-SCOPE': '盲狙', 'LONG-RANGE HEADSHOT': '远距离爆头', 'LONG-RANGE ELIMINATION': '远距离打倒',
+    'SLIDE SHOT': '滑铲打倒', 'AIRBORNE ELIMINATION': '空中打倒', 'WEAPON COMBO': '换枪连击', 'Trooper {a}-{b}': '敌兵 {a}-{b}', 'Zombie': '丧尸', 'Headshot': '爆头',
     'Back in {n} s': '{n} 秒后回来', '{n} lives left': '还剩 {n} 条命', 'Back soon. You can change your gear': '马上回来，可以换把武器',
     'You are back next round': '下一回合再上场', 'No lives left. See who wins': '命用完了，看看谁能赢', 'A new round is about to start': '新一回合马上开始',
     'One life in a speedrun': '速通只有一条命', 'The boss still stands': '首领还站着', 'Your whole team is down': '你们全倒下了', 'The zombies got you': '你被丧尸抓住了',
@@ -1276,8 +1303,8 @@
     '{n} weapons, a kill for each · the knife comes last': '{n} 把武器，打倒一个换下一把 · 最后一把是小刀', 'CLOSE BEHIND': '小心有人追上来', '{who} has reached step {n}!': '{who} 到第 {n} 级了！',
     'LAST STEP': '最后一级', 'Get a kill with the knife to win!': '用小刀打倒一个就赢！', '{who} climbed the ladder first!': '{who} 先爬到了最顶级', 'You climbed the whole ladder!': '你爬到了最顶级！',
     'TIME UP · You climbed the highest': '时间到 · 你爬得最高', 'TIME UP · Somebody climbed higher': '时间到 · 有人爬得更高', 'Your step: {a}/{b}': '你到了第 {a}/{b} 级',
-    'One hit and you are one of them · the last human wins': '被打中一下就会变成丧尸 · 最后一个人赢', 'INFECTED': '被感染', '{who} turned!': '{who} 变成丧尸了！',
-    'They got you: you are a zombie now': '你被抓住，变成丧尸了', 'You were the last human': '只剩你一个人了', 'All the zombies are gone': '丧尸全倒下了', 'TIME UP · They never got you': '时间到 · 你没被抓住',
+    'One hit and you turn · beat all the zombies, or hold out until time is up': '被打中一下就会变成丧尸 · 打倒所有丧尸，或者撑到时间结束', 'INFECTED': '被感染', '{who} turned!': '{who} 变成丧尸了！',
+    'They got you: you are a zombie now': '你被抓住，变成丧尸了', 'Everybody else has turned: the zombies win': '别人都变成丧尸了，丧尸赢了', 'All the zombies are gone': '丧尸全倒下了', 'TIME UP · They never got you': '时间到 · 你没被抓住',
     '{n} kills as fast as you can · the clock starts with the first': '越快越好，打倒 {n} 个 · 打倒第一个开始计时', 'You got {a} of {b}': '你打倒了 {a}/{b} 个',
     '{n} s · your best time yet!': '{n} 秒 · 你最快的一次！', '{a} s · your best is {b} s': '{a} 秒 · 你最快是 {b} 秒', 'Kills {a}/{b}': '打倒 {a}/{b}',
     'Something new for everyone every {n} s · most kills wins': '每 {n} 秒大家都换新武器 · 打倒最多的赢', 'Your kills: {n}': '你打倒了 {n} 个',
@@ -1391,8 +1418,13 @@
     'Sustained Fire': '持续开火', 'Target Link': '锁定目标', 'Throw Hatchet': '掷斧', 'Throw Tomahawk': '掷战斧', 'Throw Spear': '掷矛', 'Thunder Lash': '雷鞭', 'Thunderstorm': '雷雨', 'Timeline Break': '打破时间', 'Trick Shot': '花式射击',
     'Triple Toss': '三连投', 'Vault Pry': '撬保险箱', 'Wild Spin': '乱转', 'Yank': '拽过来', 'Crowd Clear': '清场', 'Lunge': '突刺', 'Pan Clang': '敲锅', 'Shield Charge': '举盾冲撞', 'Uppercut': '上勾拳',
     'Boxing': '拳击', 'Whirlwind': '旋风斩', 'Reel': '收线', 'REVVING': '转动中',
+    // the blows of a melee combo
+    'SWING': '挥棒', 'BACKSWING': '反手挥', 'HOME RUN': '全垒打', 'CROSS SLASH': '十字斩', 'RISING SLASH': '上挑', 'CLANG': '当！', 'DONG': '咚！', 'HOP': '小跳', 'BACKFLIP SLAM': '后空翻重砸',
+    'THRUST': '直刺', 'SWEEP': '横扫', 'SKEWER': '穿刺', 'BASH': '撞击', 'CHARGE': '冲锋', 'SHIELD SLAM': '盾牌重砸', 'UPPER CUT': '上勾拳', 'HOP & WHIRL': '跳起旋斩', 'FINAL SLASH': '最后一斩',
+    'RISING CROSS': '十字上挑', 'GROUND POUND': '砸地', 'AIR SLAM': '空中重砸',
   };
-  const abilityName = s => lang !== 'zh' || !s ? s : s.split(' · ').map(part => ABILITY[part.trim()] || t(part)).join(' · ');
+  const ABILITY_CAPS = Object.fromEntries(Object.entries(ABILITY).map(([k, v]) => [k.toUpperCase(), v]));     // (the feed shouts them)
+  const abilityName = s => lang !== 'zh' || !s ? s : s.split(' · ').map(part => ABILITY[part.trim()] || ABILITY_CAPS[part.trim().toUpperCase()] || t(part)).join(' · ');
   function translateString(s) {
     if (lang !== 'zh' || !s || !/[A-Za-z]/.test(s)) return s;
     const lead = /^\s*/.exec(s)[0], trail = /\s*$/.exec(s)[0];
@@ -1481,7 +1513,7 @@
   }
 
   // More Chinese that comes with a part of the game fetched later (story-modes-zh.js).
-  window.I18N = { t, add: table => { readTable(table); cache.clear(); translateTree(document.body); }, exact: exactOnly, ability: abilityName, setLang, get lang() { return lang; }, translate: translateTree };
+  window.I18N = { t, both: name => (name + ' ' + t(name)).toLowerCase(), add: table => { readTable(table); cache.clear(); translateTree(document.body); }, exact: exactOnly, ability: abilityName, setLang, get lang() { return lang; }, translate: translateTree };
 
   // Loaded at the top of <body>: the observer translates the static markup as it comes in, before it is seen.
   applyLangAttr();

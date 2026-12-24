@@ -40,22 +40,25 @@
     return geo;
   };
   const block = (w, h, d, tile) => metres(new THREE.BoxGeometry(w, h, d), w, h, d, tile);
-  let BAG = null;
-  const bagGeo = () => {                                                      // a filled sack: a box with its corners slumped in and its middle fat
-    if (BAG) return BAG;
-    const g = new THREE.BoxGeometry(1, 1, 1, 3, 2, 2), p = g.attributes.position, v = new THREE.Vector3();
+  // a filled sack: a box with its corners slumped in and its middle fat. plain: the one for across the field, where it is a dozen dots wide
+  const BAGS = {};
+  const bagGeo = (plain = false) => {
+    if (BAGS[plain]) return BAGS[plain];
+    const g = plain ? new THREE.BoxGeometry(1, 1, 1, 2, 1, 1) : new THREE.BoxGeometry(1, 1, 1, 3, 2, 1), p = g.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i); const ex = Math.pow(Math.abs(v.x) * 2, 3), ez = Math.pow(Math.abs(v.z) * 2, 3), ey = Math.pow(Math.abs(v.y) * 2, 3);
       v.y *= 1 - 0.45 * ex - 0.2 * ez; v.x *= 1 - 0.1 * ey - 0.08 * ez; v.z *= 1 - 0.2 * ey - 0.12 * ex; p.setXYZ(i, v.x, v.y, v.z);
     }
-    g.computeVertexNormals(); return (BAG = g);
+    g.computeVertexNormals();
+    if (plain) { const under = g.groups[3]; g.setIndex([...g.index.array].filter((_, i) => i < under.start || i >= under.start + under.count)); g.clearGroups(); }   // (nobody sees what it lies on)
+    return (BAGS[plain] = g);
   };
   function maker(group) {
     const M = materials();
     return (geo, mat, x, y, z, ry = 0, kind = '') => { const m = new THREE.Mesh(geo, M[mat]); m.position.set(x, y, z); m.rotation.y = ry; m.userData.lod = kind; group.add(m); return m; };
   }
   function bag(put, r, x, y, z, ry, long = 0.66) {
-    const m = put(bagGeo(), r() < 0.7 ? 'bag' : 'bag2', x + (r() - 0.5) * 0.04, y, z + (r() - 0.5) * 0.04, ry + (r() - 0.5) * 0.14, 'fine'); m.scale.set(long * (0.96 + r() * 0.08), 0.3 + r() * 0.04, 0.4 + r() * 0.05);
+    const m = put(bagGeo(), r() < 0.7 ? 'bag' : 'bag2', x + (r() - 0.5) * 0.04, y, z + (r() - 0.5) * 0.04, ry + (r() - 0.5) * 0.14, 'sack'); m.scale.set(long * (0.96 + r() * 0.08), 0.3 + r() * 0.04, 0.4 + r() * 0.05);
   }
   // a course-laid stack of sacks filling w x d x h, standing at y = 0. Far off it is one plain block
   function sandbags(w, d, h, seed = 1) {
@@ -76,6 +79,7 @@
     }
     if (w > 0.9 && d > 0.9) put(block(w - 0.5, h - 0.2, d - 0.5, 1.2), 'bag2', 0, (h - 0.2) / 2, 0, 0, 'fine');   // earth packed inside
     put(block(w * 0.96, h * 0.95, d * 0.96, 1.2), 'bag', 0, h * 0.475, 0, 0, 'coarse');
+    for (const m of g.children) m.userData.stack = true;
     return g;
   }
 
@@ -142,5 +146,5 @@
     return g;
   }
 
-  window.PVP_BUNKER = { build, sandbags, materials };
+  window.PVP_BUNKER = { build, sandbags, materials, sack: bagGeo };
 })();

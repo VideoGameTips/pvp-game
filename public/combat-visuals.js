@@ -85,7 +85,7 @@
   body:not(.touch-ui) #ammo-reserve { font-size: 19px; font-weight: 700; color: #9aaabb; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
   #ammo.cv-tick #ammo-count { transform: scale(1.07); transition: none; }
   #ammo.reloading { border-right-color: #ffd23f; } #ammo.reloading #ammo-count { color: #8a93a0; }
-  #ammo.reloading:after { content: "RELOADING"; flex: 0 0 100%; text-align: right; margin-top: 4px; font-size: 14px; font-weight: 800; color: #ffd23f; animation: cvBlink .6s ease-in-out infinite alternate; }
+  body:not(.touch-ui) #ammo.reloading:after { content: attr(data-reloading); flex: 0 0 100%; text-align: right; margin-top: 4px; font-size: 14px; font-weight: 800; color: #ffd23f; animation: cvBlink .6s ease-in-out infinite alternate; }
   #ammo.cv-reloaded { border-right-color: #7dffc8; } #ammo.cv-reloaded #ammo-count { color: #7dffc8; }
   @keyframes cvBlink { from { opacity: .55 } to { opacity: 1 } }
   body:not(.touch-ui) #ability-hud { bottom: 150px; right: 26px; }    /* (rides above the taller ammo block) */
@@ -117,7 +117,7 @@
     if (rf) {
       let was = false;
       const reloading = () => rf.style.display === 'block';        // (game.js shows the banner with an inline display:block and hides it with display:none)
-      const sync = () => { const on = reloading(); if (on !== was) { am.classList.toggle('reloading', on); if (was && !on) flash(am, 'cv-reloaded', 220); was = on; } };
+      const sync = () => { const on = reloading(); if (on !== was) { if (on) am.dataset.reloading = I18N.t('RELOADING'); am.classList.toggle('reloading', on); if (was && !on) flash(am, 'cv-reloaded', 220); was = on; } };
       new MutationObserver(sync).observe(rf, { attributes: true, attributeFilter: ['style', 'class'] });
     }
     // kill feed: at most five rows on screen

@@ -75,7 +75,7 @@ function* mapWork(id, plan) {
     yield (done + 1) / steps.length;
   }
 }
-const mapIsReady = id => !MAP_PLANS[id] || MAP_PLANS[id].ready;
+const mapIsReady = id => MAP_PLANS[id] ? MAP_PLANS[id].ready : !!MAP_GROUPS[id];      // (an old map that has not been downloaded has no plan yet)
 function finishMap(id) {
   const plan = MAP_PLANS[id];
   if (!MAP_GROUPS[id] || plan?.ready) return;
@@ -97,7 +97,14 @@ function buildSomeOfMap(id, ms) {
 }
 function buildMapSlowly(id, onProgress) {
   return new Promise(done => {
-    const turn = () => { const at = buildSomeOfMap(id, 24); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
+    const land = HILL_MAPS.has(id) ? .6 : 1; let cars = null;           // (the rest of the bar is for what is parked there)
+    const park = () => {
+      cars ||= window.PVP_VEHICLES?.stockUp(id) || [].values();
+      const end = performance.now() + 24; let next;
+      do { next = cars.next(); if (next.done) return 1; } while (performance.now() < end);
+      return land + (1 - land) * next.value;
+    };
+    const turn = () => { let at = buildSomeOfMap(id, 24) * land; if (at >= land && land < 1) at = park(); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
     turn();
   });
 }
@@ -124,47 +131,42 @@ function coverPage(name, line, picture) {
   document.body.append(cover);
   return { fill: at => { cover.querySelector('u').style.width = Math.round(at * 100) + '%'; }, close: () => cover.remove() };
 }
+// The first pictures of a map take longest, everything in them is new to the graphics card: the cover stays until three came quickly.
+function closeWhenSmooth(cover) {
+  const end = performance.now() + 2500; let last = 0, quick = 0;
+  const look = () => {
+    const now = performance.now(); quick = now - last < 70 ? quick + 1 : 0; last = now;
+    if (quick >= 3 || now > end) cover.close(); else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
 // Runs go() when the map is there. A map that takes a blink is built on the spot; for a longer one the player sees its picture and a bar.
 function withMap(id, go) {
-  if (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1) { go(); return; }
+  if (!HILL_MAPS.has(id) && (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1)) { go(); return; }   // (on a hill map a hundred fighters come in as well, and that is never a blink)
   const cover = coverPage(mapCardLabel(id), 'Building the map…', MAP_FEELS[id] || HILL_MAPS.has(id) ? MAP_PREVIEW_DIR + id + '.jpg' : '');   // (those of the vote and of King of the Hill have one)
   requestAnimationFrame(() => setTimeout(() => {                                    // (after the screen has been drawn once)
-    buildMapSlowly(id, cover.fill).then(() => { try { go(); } finally { cover.close(); } });
+    buildMapSlowly(id, cover.fill).then(() => { try { go(); } finally { closeWhenSmooth(cover); } });
   }, 0));
 }
 
-// ── what is not part of the page ──
-// tools/page-files.js reads the file names here: a list for the itch bundle and the checks.
-const OLD_MAP_FILES = ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'];      // (needMap in game.js)
-// The pictures of the ten drawn characters: fetched when somebody wears one (people.js).
-const SKIN_FACES = { vesper: 'vesper-textures.js', nova: 'nova-textures.js', ember: 'ember-textures.js', raven: 'raven-textures.js', pixel: 'pixel-textures.js',
-  cipher: 'cipher-textures.js', frost: 'frost-textures.js', atlas: 'atlas-textures.js', ace: 'ace-textures.js', nomad: 'nomad-textures.js' };
-// Their code and their look are fetched the first time somebody opens one.
+// ── modes that are not part of the page ──
+// Their code and their look are fetched the first time somebody opens one (packs.js).
 const EXTRA_MODES = {
-  pixelizer: { name: 'PAINT YOUR OWN', files: ['pixelizer.js'], page: () => ({ open: what => what === 'queue' ? openWrapQueue() : openSkinPixelizer(what) }) },
-  backrooms: { name: 'The Backrooms', look: 'backrooms.css', files: ['story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'], page: () => window.PVP_BACKROOMS },
-  underworld: { name: 'Underworld Campaign', look: 'underworld.css', files: ['story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'], page: () => window.PVP_UNDERWORLD },
+  backrooms: { name: 'The Backrooms', page: () => window.PVP_BACKROOMS },
+  underworld: { name: 'Underworld Campaign', page: () => window.PVP_UNDERWORLD },
+  battle_simulator: { name: 'Battle Simulator', page: () => window.PVP_BATTLE_SIM },
 };
-async function openExtraMode(id, ...how) {
+async function openExtraMode(id) {
   const mode = EXTRA_MODES[id];
-  if (mode.ready) { mode.page().open(...how); return; }
   if (mode.coming) return;
-  mode.coming = true;
-  const cover = coverPage(mode.name, 'Loading…');
-  try {
-    if (mode.look) await new Promise((done, fail) => {
-      const link = document.createElement('link');
-      Object.assign(link, { rel: 'stylesheet', href: mode.look, onload: done, onerror: () => { link.remove(); fail(new Error('could not load ' + mode.look)); } });
-      document.head.append(link);
-    });
-    for (const [i, file] of mode.files.entries()) { await loadScript(file); cover.fill((i + 1) / mode.files.length); }
-    mode.ready = true;
-  } catch (e) {
-    console.warn('[mode]', id, e);
-    showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600);
+  if (!havePack(id)) {
+    mode.coming = true;
+    const cover = coverPage(mode.name, 'Loading…');
+    try { await needPack(id, cover.fill); }
+    catch (e) { console.warn('[mode]', id, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); return; }
+    finally { cover.close(); mode.coming = false; }
   }
-  cover.close(); mode.coming = false;
-  if (mode.ready) mode.page().open(...how);
+  mode.page().open();
 }
 
 // ── taking a map down ──

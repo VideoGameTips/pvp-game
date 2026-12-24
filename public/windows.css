@@ -125,7 +125,7 @@ i[data-ico] { display: contents; font-style: normal; }
 .case h3 { color: var(--w-text); font-size: 17px; margin-top: 10px; } .case p { margin: 0 0 8px; }
 .win-links small { color: var(--w-dim); font-size: 14px; font-weight: 400; text-align: right; }
 #ws-find-q { width: 100%; margin: 12px 0 0; }
-.hair .swatches button { width: 34px; height: 34px; }
+.hair .swatches button { width: 40px; height: 40px; }
 .hair { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 18px; align-items: center; }
 .hair h3:first-child { margin-top: 0; } #hair-preview { min-height: 190px; } #hair-turn, .hair select { width: 100%; box-sizing: border-box; accent-color: var(--w-accent); }
 .field-row { display: flex; gap: 10px; } .field-row > select { flex: 1; min-width: 0; }
@@ -173,6 +173,7 @@ textarea.field { padding: 10px 12px; resize: vertical; }
 /* What lies on what: the bots' speech, the list of kills and "what finished you" belong to the fight. They stay behind a
    window, and behind the weapons you choose from after a death. */
 .bot-speech { z-index: 80 !important; }
+body.touch-ui #radiation-status { bottom: calc(50% + 56px) !important; }        /* above the crosshair: lower down it lay on the aim button */
 #killfeed { z-index: 90 !important; }
 .pol-recap { z-index: 90 !important; }
 /* On a computer there is room for it in the corner above the weapons. */
@@ -254,7 +255,6 @@ body.touch-ui .hud-btn { padding: 0 11px; font-size: 14px; } body.touch-ui .hud-
 
 #range-hud { display: none; position: absolute; top: 62px; left: 50%; z-index: 49; transform: translateX(-50%); pointer-events: auto; font-variant-numeric: tabular-nums; } body.touch-ui #range-hud { top: 88px; } @media (orientation: landscape) { body.touch-ui #range-hud { top: 48px; } }
 
-body:has(#death-screen[style*=flex]) #match-announce { visibility: hidden; }        /* it would say YOU DIED once more */
 [style*="Courier"] { font-family: var(--w-face) !important; }        /* what the older scripts write into an element themselves */
 
 /* Something was won (contractToast). */

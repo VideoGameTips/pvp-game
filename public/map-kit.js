@@ -7,6 +7,9 @@
 //   worldWrap, retile      a pattern laid on a mesh in world metres
 //   floorSlab, floorStrips a floor of any outline: what is seen of it, and what is stood on
 //   terrainMesh, onLand    hills drawn from a height(x, z), and something solid standing on them
+//   cutMesh(mesh, side)    one big mesh in squares, so that what is behind you is not drawn
+//   onlyShadow(mesh)       not in the picture, but its shadow is
+//   thinOut(shape, cell)   the same shape for far away, with fewer triangles
 //   drawCrowd(...)         many copies of one shape in one draw
 //   gridRamp(...)          a ramp of the engine, with the white grid laid on it in metres
 //   openWall(...)          a wall with a doorway in the middle
@@ -142,6 +145,53 @@ function terrainMesh(group, { X, Z, cell, height, bands, bright, uneven, map, pa
   if (map) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: map || null })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
+}
+// One mesh cut into squares `side` metres across, so that what is behind you is not drawn. They share its points: it looks the same and takes no more memory.
+function cutMesh(mesh, side) {
+  const { index, attributes } = mesh.geometry, p = attributes.position, squares = new Map(), v = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), key = Math.floor(p.getX(a) / side) + ',' + Math.floor(p.getZ(a) / side);
+    (squares.get(key) || squares.set(key, []).get(key)).push(a, index.getX(i + 1), index.getX(i + 2));
+  }
+  for (const corners of squares.values()) {
+    const geo = new THREE.BufferGeometry(), box = new THREE.Box3(); geo.setIndex(corners);
+    for (const name in attributes) geo.setAttribute(name, attributes[name]);
+    for (const c of corners) box.expandByPoint(v.fromBufferAttribute(p, c));
+    geo.boundingBox = box; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const part = new THREE.Mesh(geo, mesh.material); part.userData = { ...mesh.userData }; part.castShadow = mesh.castShadow; part.receiveShadow = mesh.receiveShadow;
+    mesh.parent.add(part);
+  }
+  mesh.removeFromParent();
+}
+// This mesh is not in the picture, only its shadow is: one plain shape can throw it for something with a hundred parts.
+// (The shadows are drawn first, by another road; what is asked here is only the picture.)
+function onlyShadow(mesh) {
+  mesh.castShadow = true; mesh.receiveShadow = false;
+  mesh.onBeforeRender = () => mesh.geometry.setDrawRange(Infinity, 0);
+  mesh.onAfterRender = () => mesh.geometry.setDrawRange(0, Infinity);
+  return mesh;
+}
+// A shape for far away: points nearer to each other than `cell` metres become one, and the triangles that leaves without a face are dropped.
+// Takes a shape without an index (three points a triangle); every corner keeps its own light and colour.
+function thinOut(geometry, cell) {
+  const p = geometry.attributes.position, xyz = p.array, spots = new Map(), spotOf = new Uint32Array(p.count), sum = [], seen = new Set(), kept = [];
+  for (let i = 0; i < p.count; i++) {
+    let key = 0; for (let k = 0; k < 3; k++) key = key * 8192 + Math.round(xyz[i * 3 + k] / cell) + 4096;
+    let spot = spots.get(key); if (spot === undefined) { spots.set(key, spot = spots.size); sum.push(0, 0, 0, 0); }
+    for (let k = 0; k < 3; k++) sum[spot * 4 + k] += xyz[i * 3 + k];
+    sum[spot * 4 + 3]++; spotOf[i] = spot;
+  }
+  for (let i = 0; i < p.count; i += 3) {
+    const a = spotOf[i], b = spotOf[i + 1], c = spotOf[i + 2], low = Math.min(a, b, c), next = low === a ? b : low === b ? c : a, last = a + b + c - low - next;
+    const key = (low * spots.size + next) * spots.size + last;
+    if (a !== b && b !== c && a !== c && !seen.has(key)) { seen.add(key); kept.push(i, i + 1, i + 2); }
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, { array }] of Object.entries(geometry.attributes)) {
+    const to = new Float32Array(kept.length * 3); out.setAttribute(name, new THREE.BufferAttribute(to, 3));
+    kept.forEach((i, n) => { for (let k = 0; k < 3; k++) to[n * 3 + k] = name === 'position' ? sum[spotOf[i] * 4 + k] / sum[spotOf[i] * 4 + 3] : array[i * 3 + k]; });
+  }
+  return out;
 }
 // something solid standing on the land: from just under the lowest ground it covers to `up` above the highest. Returns { base, top }
 function onLand(K, height, x, z, w, d, up, turn = 0) {

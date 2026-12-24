@@ -8,7 +8,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const page=await browser.newPage({viewport:{width,height:820}}), errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
-      await page.waitForFunction(()=>typeof slideMomentumProfile==='function'&&!!window.PVP_BATTLE_SIM);
+      await page.waitForFunction(()=>typeof slideMomentumProfile==='function'&&!!myId); await page.evaluate(()=>needPack('battle_simulator'));
       await page.evaluate(()=>{
         const check=(ok,msg)=>{if(!ok)throw Error(msg);};
         requestAnimationFrame=()=>0;

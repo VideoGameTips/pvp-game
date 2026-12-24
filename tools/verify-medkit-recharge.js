@@ -22,7 +22,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       now+=32500;lastSupport=now-1;trySupport();if(!medkitHealChannel)throw Error('Other utility blocked recharged medkit');
       const stale=complete;cancelMedkitHeal('interrupted by damage');stale();if(players[myId].hp!==150)throw Error('Interrupted healing completed');
       adminInfiniteAmmoActive=()=>true;trySupport();if(medkitHealChannel)throw Error('Infinite ammo bypassed medkit cooldown');
-      adminInfiniteAmmoActive=()=>false;now+=35000;updateWeaponHUD();if(document.getElementById('ammo-count').textContent!=='READY')throw Error('No ready HUD');
+      adminInfiniteAmmoActive=()=>false;now+=35000;updateWeaponHUD();if(document.getElementById('ammo-count').textContent!=='READY TO USE')throw Error('No ready HUD');
       trySupport();if(!medkitHealChannel)throw Error('Cannot reuse after interruption');cancelMedkitHeal();
       selectedSupportIdx=SUPPORT_ITEMS.findIndex(s=>s.id==='stim');supportUses[selectedSupportIdx]=1;lastSupport=0;trySupport();if(supportUses[selectedSupportIdx]!==0)throw Error('Other utilities became unlimited');
       selectedPrimaryIdx=null;resetCombatResources();if(Object.keys(supportRechargeUntil).length)throw Error('Recharge survived combat reset');

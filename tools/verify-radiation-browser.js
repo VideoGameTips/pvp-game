@@ -8,6 +8,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/');
       await page.waitForFunction(()=>{try{return !!RELOAD_PROPS.rad_pulse&&window.PVP_RADIATION;}catch{return false;}});
+      await page.evaluate(()=>needPack('battle_simulator'));
       const data=await page.evaluate(()=>{
         const check=(ok,m)=>{if(!ok)throw Error(m);};
         requestAnimationFrame=()=>0;

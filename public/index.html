@@ -113,7 +113,7 @@
       text-shadow: 0 1px 2px #000, 0 0 10px rgba(0,0,0,0.7);
     }
     #ammo-hint {
-      position: absolute; top: calc(50% + 52px); left: 50%; transform: translate(-50%, -50%);
+      position: absolute; top: calc(50% + 60px); left: 50%; transform: translate(-50%, -50%);
       font: 700 13px/1.2 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
       letter-spacing: 1px; white-space: nowrap; pointer-events: none; display: none;
       text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,0.7);
@@ -173,11 +173,6 @@
     }
     @keyframes reloadPulse { 50% { box-shadow: 0 0 0 7px rgba(255,154,60,0.55); border-color: #ffb46b; } }
 
-    #death-screen {
-      position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; box-sizing: border-box; padding: 0 16px;
-      background: radial-gradient(ellipse at center, rgba(20, 0, 0, .12) 40%, rgba(120, 0, 0, .42)); color: #fff; font-size: clamp(28px, 8vw, 42px); font-weight: 800; text-align: center; text-shadow: 0 2px 10px #000a;
-    }
-    #death-screen p { margin-top: 8px; color: var(--w-text); font-size: 17px; font-weight: 600; }
 
     /* Full-screen overlays below use `safe center`: centred when they fit, start at the top and
        scroll when they don't (a phone in landscape with its browser bars is ~300px tall). */
@@ -231,10 +226,11 @@
     .mf-s { margin-left: 6px; color: var(--w-dim); }
     @keyframes mfIn { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-    #spectator-hud { display: none; position: fixed; left: 50%; bottom: 20px; z-index: 90; transform: translateX(-50%); box-sizing: border-box; max-width: calc(100vw - 24px); padding: 10px 14px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
+    #spectator-hud { display: none; position: fixed; left: 50%; bottom: 20px; z-index: 90; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
     #spectator-info { display: block; margin-bottom: 8px; overflow-wrap: anywhere; }
-    #spectator-hud button { min-height: 44px; padding: 6px 14px; pointer-events: auto; }
+    #spectator-hud button { flex: none; min-height: 44px; padding: 6px 14px; white-space: nowrap; font-size: 15px; pointer-events: auto; }
     #spectator-actions { display: flex; gap: 6px; justify-content: center; }
+    body:has(#spectator-hud[style*=block]) :is(#weapon-selector, #ammo, #ammo-hint, #health-bar, #mobile-controls > *) { visibility: hidden; }      /* (the dead have no weapons) */
 
     /* ── Pre-match countdown overlay ── */
     #countdown-overlay {
@@ -257,7 +253,8 @@
     #live-loadout-status { grid-column: 1 / -1; text-align: center; font: 600 13px system-ui, sans-serif; color: #ffbe77; }
     @keyframes cdPop { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-    #spawn-shield { display: none; position: absolute; bottom: 164px; left: 50%; z-index: 60; transform: translateX(-50%); pointer-events: none; }
+    #spawn-shield { display: none; position: absolute; bottom: 230px; left: 50%; z-index: 60; transform: translateX(-50%); pointer-events: none; }      /* (above the first steps, #easy-hud) */
+    @media (max-height: 480px) { #spawn-shield { bottom: 140px; } }
 
     /* ── In-game 2-slot weapon bar ── */
     #weapon-selector {
@@ -472,7 +469,6 @@
     body.touch-ui #btn-crouch.latched { background: rgba(220,180,120,0.8); border-color: #fff; }
     body.touch-ui #ability-hud       { display: none !important; }  /* [E] is a keyboard hint; touch has the button (#30) */
     body.touch-ui #fps-counter       { display: none; }             /* ⚙ → 显示 FPS brings it back */
-    body.show-fps #fps-counter       { display: block; }
     body.touch-ui #fps-counter       { top: auto !important; bottom: 4px !important; left: 6px !important; }   /* the empty bottom-left corner: at the top it sat on MODES */
     /* The cooldown ring around the ability button. */
     #ability-ring {
@@ -540,7 +536,7 @@
     body.touch-ui :is(#msg-feed > :nth-child(n+3), #killfeed > :nth-child(n+3)) { display: none; }
     body.lobby-unarmed.touch-ui #msg-feed { top: 96px; }
     body.touch-ui #match-announce    { top: 236px; } body.touch-ui #frontline-hud { top: 94px; left: calc(50% - 8px); }
-    body.touch-ui:has(#frontline-hud[style*=flex]) #killfeed { top: 138px; } body.touch-ui:has(#frontline-hud[style*=flex]) #msg-feed { top: 204px; }
+    body.touch-ui:has(#frontline-hud[style*=block]) #killfeed { top: 138px; } body.touch-ui:has(#frontline-hud[style*=block]) #msg-feed { top: 204px; }
     /* Narrow phones (Galaxy S9+ class, 320px): the same layout, one size down. */
     @media (max-width: 350px) {
       body.touch-ui #btn-fire          { right: 10px;  bottom: 16px;  width: 84px; height: 84px; }
@@ -567,7 +563,7 @@
 
       body.touch-ui #msg-feed        { top: 124px; }
       body.touch-ui #spawn-shield    { bottom: 80px; left: 146px; }   /* beside the health bar: the feed owns the upper left */
-      body.touch-ui #match-announce  { top: 46px; } body.touch-ui #frontline-hud { top: 46px; left: 50%; } body.touch-ui:has(#frontline-hud[style*=flex]) #killfeed { top: 56px; } body.touch-ui:has(#frontline-hud[style*=flex]) #msg-feed { top: 124px; }
+      body.touch-ui #match-announce  { top: 46px; } body.touch-ui #frontline-hud { top: 46px; left: 50%; } body.touch-ui:has(#frontline-hud[style*=block]) #killfeed { top: 56px; } body.touch-ui:has(#frontline-hud[style*=block]) #msg-feed { top: 124px; }
       body.touch-ui #lobby-prompt    { bottom: 70px; }
     }
 
@@ -610,7 +606,7 @@
       padding: 2px 5px !important; opacity: 0.7;
     }
     #floating-settings-btn { position: fixed; top: 14px; right: 14px; z-index: 90; }
-    body:not(.touch-ui) #kills { top: 25px; right: 130px; }
+    body:not(.touch-ui) #kills { top: 25px; right: 162px; }
     body:not(.touch-ui) #weapon-selector { bottom: 26px; gap: 8px; }
     body:not(.touch-ui) .ws-slot {
       position: relative; min-width: 96px; padding: 9px 14px 9px 42px; border-radius: 8px; text-align: left;
@@ -636,19 +632,16 @@
 
 
 
-    /* ── Frontlines HUD ── */
-    #frontline-hud { display: none; position: absolute; top: 60px; left: 50%; z-index: 49; transform: translateX(-50%); gap: 4px; padding: 6px 8px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); pointer-events: none; }
-    .frontline-sector { box-sizing: border-box; display: grid; place-items: center; width: 56px; height: 22px; border: 1px solid #fff6; border-radius: 5px; color: #fff; font-size: 13px; transition: background 0.3s; }
   </style>
   <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
-  <link rel="stylesheet" href="battle-simulator.css">
   <link rel="stylesheet" href="screens.css">   <!-- choosing a mode, the ready kits, the hints of the first matches -->
   <link rel="stylesheet" href="match.css">
+  <link rel="stylesheet" href="vehicle-hud.css">
   <link rel="stylesheet" href="windows.css">   <!-- the least size of a word and of a button in every window -->
 </head>
 <body class="login-open">
   <script src="icons.js"></script>   <!-- the line icons: PVP_ICON(name), <i data-ico="name"></i> -->
-  <script src="i18n-texts.js"></script>
+  <script src="i18n-texts.js"></script><script src="i18n-names.js"></script>
   <script src="i18n.js"></script>   <!-- first, so that no screen shows English before it shows Chinese -->
   <!-- A nickname is enough to play (#11): a guest gets a real account behind the scenes, with a
        random secret kept on this device. The password only matters for playing elsewhere. -->
@@ -843,9 +836,7 @@
     </div>
 
     <!-- Frontlines sector HUD (shown below match-hud) -->
-    <div id="frontline-hud">
-      <i class="frontline-sector"></i><i class="frontline-sector"></i><i class="frontline-sector"></i><i class="frontline-sector"></i><i class="frontline-sector"></i>
-    </div>
+    <div id="frontline-hud"></div>
 
     <!-- Shooting Range HUD -->
     <button type="button" id="range-hud" class="hud-btn" onclick="rangeOpenPanel()"><kbd>P</kbd><span id="range-text" data-no-i18n></span></button>
@@ -877,6 +868,8 @@
       <button id="spectator-prev" class="btn" aria-label="Previous player" title="Previous player"><i data-ico="back"></i></button>
       <button id="change-loadout-btn" class="btn">Change Loadout</button>
       <button id="spectator-next" class="btn" aria-label="Next player" title="Next player"><i data-ico="play"></i></button>
+      <button id="spectator-again" class="btn main" hidden>PLAY AGAIN</button>
+      <button id="spectator-leave" class="btn" hidden>LEAVE</button>
     </div>
   </div>
 
@@ -1012,9 +1005,11 @@
   <script src="draw-less.js"></script>   <!-- many shapes joined into one, before anything is built -->
   <script src="mode-rules.js"></script>   <!-- what each mode does at the moments of a match; the small modes; your own death -->
   <script src="party-modes.js"></script>
+  <script src="deployables.js"></script>
+  <script src="line-cut.js"></script>
   <script src="death-screen.js"></script>
+  <script src="arms.js"></script>   <!-- your own two arms: hands, sleeves, the free hand -->
   <script src="specks.js"></script>   <!-- sparks, dust and bullet marks -->
-  <script src="map-shapes.js"></script>
   <script src="voxel-core.js"></script>   <!-- the map maker's shapes (shared with map-maker.html) -->
   <script src="cast-art.js"></script>   <!-- the cast and the zombies, drawn -->
   <script src="people.js"></script>   <!-- a body: one shape, ten joints, and the line that says whose side it is on -->
@@ -1041,6 +1036,7 @@
   <script src="fission-disc.js?v=1"></script>
   <script src="flame-rules.js?v=1"></script>
   <script src="flame-effects.js?v=1"></script>
+  <script src="packs.js"></script>   <!-- what is fetched when somebody needs it -->
   <script src="map-loader.js"></script>   <!-- maps are built when somebody goes there -->
   <script src="map-kit.js"></script>   <!-- the building tools the map files share -->
   <script src="gun-parts.js"></script>   <!-- the parts guns are drawn with -->
@@ -1049,10 +1045,8 @@
   <script src="shop.js"></script>
   <script src="loadout-hub.js"></script>
   <script src="settings-windows.js"></script>
-  <script src="aim-lab.js"></script>
   <script src="lobby-windows.js"></script>
   <script src="skins-windows.js"></script>
-  <script src="admin-windows.js"></script>
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
   <script src="squad-mode.js?v=2"></script>   <!-- King of the Hill in squads: timed respawns while a squadmate lives -->
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->
@@ -1093,7 +1087,6 @@
   <script src="tether-weapons.js"></script>
   <script src="swap-portals.js"></script>
   <script src="boss-arsenal.js"></script>
-  <script src="battle-simulator.js?v=gb-archive-1"></script>
   <script src="ragdoll.js"></script>
   <script src="chat.js"></script>
   <script src="rank-core.js"></script>

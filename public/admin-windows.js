@@ -70,12 +70,8 @@ function setAdminCheat(key, next, source) {
 }
 function handleAdminChatCommand(raw) {
   const text = String(raw || '').trim();
-  if (!text.startsWith(';')) return false;
   const [cmd = 'help', arg = ''] = text.slice(1).trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!currentUser?.isAdmin) {
-    pushChatLine('Admin: semicolon commands are admin-only.', '#ff7777');
-    showAnnouncement('ADMIN ONLY', 'Semicolon commands need admin access', '#ff6666', 1200);
-  } else if (['help', '?', 'commands'].includes(cmd)) {
+  if (['help', '?', 'commands'].includes(cmd)) {
     pushChatLine(`Admin commands: ${ADMIN_COMMAND_HELP}`, '#ff8888');
     pushChatLine('Tip: add on/off, like ;aimbot off or ;fly on.', '#ffaaaa');
   } else if (ADMIN_NUMBER_COMMANDS[cmd]) {
@@ -87,7 +83,6 @@ function handleAdminChatCommand(raw) {
     setAdminCheat(key, on || (!off && !adminCheats[key]), `V chat ;${cmd}`);
   } else if (ADMIN_ACTION_COMMANDS[cmd]) ADMIN_ACTION_COMMANDS[cmd]();
   else pushChatLine(`Admin: unknown command ;${cmd}. Try ;help.`, '#ff8888');
-  return true;
 }
 function toggleAdminPanel() {
   if (!currentUser?.isAdmin) return;
@@ -99,8 +94,8 @@ function adminStrike(bots, why) {                                               
   for (const bot of bots) if (!bot.dead) emitHit(bot.id, `${why}_${Date.now()}_${bot.id}`, 'tac_nuke', remoteMeshes[bot.id]?.position.clone().setY(1.0) || new THREE.Vector3(bot.x, 1, bot.z));
 }
 const ADMIN_ACTIONS = {
-  pixelizer: () => openExtraMode('pixelizer'),
-  wrapQueue: () => openExtraMode('pixelizer', 'queue'),
+  pixelizer: () => withPack('paint', () => openSkinPixelizer()),
+  wrapQueue: () => withPack('paint', () => openWrapQueue()),
   mapBuilder: () => openAdminMapBuilder(),
   heli() { closeAdminPanel(); callGunship(); requestPointerLockSafe(); },
   nuke() {
@@ -110,7 +105,7 @@ const ADMIN_ACTIONS = {
   },
   endRound() {                                                                   // only the other side, so that yours wins the round
     adminStrike(gameBots.filter(b => b.team === 'enemy'), 'admin_kill');
-    showAnnouncement('🏁 ROUND WON', 'All enemies eliminated', '#ffcc44', 1500);
+    showAnnouncement('ROUND WON', 'All enemies eliminated', '#ffcc44', 1500);
   },
   heal() {
     const me = players[myId];

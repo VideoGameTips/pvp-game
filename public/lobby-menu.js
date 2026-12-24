@@ -8,18 +8,7 @@
 
   // ── the fists (first person only; nothing here ever hits) ──
   function buildFistPair() {
-    const M = _vmArmMats();
-    const one = () => {
-      const g = new THREE.Group();
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.068, 0.082), M.hand);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.082, 0.62), M.f);
-      arm.position.z = 0.04 + 0.31;
-      g.add(hand, arm);
-      g.traverse(o => { o.userData.vmHand = true; o.castShadow = false; });
-      camera.add(g);
-      return g;
-    };
-    fists = [one(), one()];
+    fists = [-1, 1].map(side => { const g = _makeViewHand(side, 'fist'); addSleeve(g, zAxis); camera.add(g); return g; });
     refreshViewArms();
   }
   const elbow = new THREE.Vector3(), zAxis = new THREE.Vector3(0, 0, 1);
@@ -125,7 +114,7 @@
       <h3>YOUR BOX WRAPS</h3>
       ${wraps.length ? `<div class="tiles">${wraps.map((p, i) => {
         const wrap = WEAPON_SKINS_BY_ID[p.wrap], on = equippedWraps[p.item] === p.wrap;
-        return `<button type="button" class="tile${on ? ' on' : ''}" data-wear="${i}" aria-pressed="${on}"><i class="look" style="background:${_wrapLook(wrap)}"></i>${on ? icon('check', 'mark') : ''}<b data-no-i18n>${escHtml(wrap.name)}</b><small data-no-i18n>${escHtml(itemOf(p.item).name)}</small></button>`;
+        return `<button type="button" class="tile${on ? ' on' : ''}" data-wear="${i}" aria-pressed="${on}"><i class="look" style="background:${_wrapLook(wrap)}"></i>${on ? icon('check', 'mark') : ''}<b data-no-i18n>${escHtml(I18N.t(wrap.name))}</b><small data-no-i18n>${escHtml(I18N.t(itemOf(p.item).name))}</small></button>`;
       }).join('')}</div>` : '<p class="win-note">Open a Wrap Box to get your first one.</p>'}`, { wide: true });
     PVP_UI.on(panel, 'buy', async i => { await boxes[i].buy(); if (panel.style.display !== 'none') showBackpack(); });
     PVP_UI.on(panel, 'open', async i => {

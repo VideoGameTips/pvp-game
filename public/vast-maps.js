@@ -64,6 +64,7 @@
     for (let j = 0; j < d - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i, b = a + 1, c = a + w; idx.push(a, c, b, b, c, c + 1); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, landMaterial()); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
+    return mesh;
   }
 
   // ── the far country: 16 m squares out to the edge and past it. Built the first time the map is opened, so no other map pays for it ──
@@ -74,9 +75,8 @@
   // the same with the climb-out past the runway ends: no trees, rocks or scenery there
   const offClimb = (x, z) => { const s = z > 0 ? 1 : -1, px = x * s, pz = z * s; return Math.hypot(Math.max(0, -228 - px, px + 30), Math.max(0, 290 - pz, pz - 590)); };
   function drawAirfield() {
-    const root = new THREE.Group(); root.name = 'Vastlands airfields'; root.userData.themeDecor = true; group().add(root);
     const tar = new THREE.MeshLambertMaterial({ color: 0x5d6065 }), paint = new THREE.MeshLambertMaterial({ color: 0xd9d6c8 });
-    const slab = (m, w, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, .08, d), m); o.position.set(x, y, z); o.receiveShadow = true; root.add(o); };
+    const slab = (m, w, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, .08, d), m); o.position.set(x, y, z); o.receiveShadow = o.userData.themeDecor = o.userData.flat = true; group().add(o); };
     for (const s of [1, -1]) {
       slab(tar, 196, 34, -128 * s, .03, 311 * s);                                     // the apron they park on
       for (const x of [-36, -50, -71, -88, -101, -115, -129.5, -144, -162, -188, -215]) {                // and a lane ahead of each
@@ -252,6 +252,7 @@
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
+    cutMesh(mesh, 240);
   }
   // strips laid on the land along the road: all the pieces of one colour in one mesh
   function ribbon(ground, spans, width, lift, step, color) {
@@ -264,58 +265,87 @@
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
   }
-  // ── trees (public/tree-prop.js) and rocks (public/rock-prop.js). Level of detail: what is near the camera is the whole model, what is
-  // far is a cheap stand-in. Either way it is one model drawn over and over (instancing): each one only stores where it stands and how big it is ──
+  // ── trees (public/tree-prop.js) and rocks (public/rock-prop.js) ── each is one model drawn over and over (instancing): it only stores where it
+  // stands and how big it is. The nearer, the finer the model; the far ones are a cheap stand-in ──
   const TREES = [];                                                                                         // [x, y, z, size, kind]; the wooded clumps in the middle add theirs while the map is laid out
   const ROCKS = [];                                                                                         // [x, y, z, [half width, half height, half depth], kind, turn]
-  // list; near: how far out the full models reach (within: less for some); full: for each kind its [geometry, material] parts; far: [which kinds, geometry, material, is it worth drawing far off]
-  function field(list, { near, reach: within = () => near, cap, full, far, place, shadows }) {
-    const o = new THREE.Object3D(), cells = new Map(), CELL_M = 64, eye = { value: new THREE.Vector3(1e9, near, 1e9) };   // (eye: where the full ones are centred, and how far out they reach)
+  // Something that is asked before every picture what should be in it. (three.js asks its LOD objects that, ahead of everything after them in the group.)
+  const beforePicture = look => { const o = new THREE.LOD(); o.update = look; o.userData.themeDecor = o.userData.mover = true; group().add(o); };
+  // list; tiers, finest first: { reach(t): how far out, kinds: [[geometry, material] ...] for each kind, receive }; near: where the last tier ends and the
+  // stand-ins begin; far: [which kinds, geometry, material, is it worth drawing far off]. Of the tiers only what the camera looks towards is drawn.
+  function field(list, { near, cap, tiers, far, place }) {
+    const cells = new Map(), CELL_M = 64, eye = { value: new THREE.Vector3(1e9, near, 1e9) };               // (eye: where the tiers are centred, and how far out they reach)
+    const spot = t => t.matrix || (t.matrix = place(new THREE.Object3D(), t).clone());
     for (const t of list) { const c = Math.floor(t[0] / CELL_M) + ',' + Math.floor(t[2] / CELL_M); (cells.get(c) || cells.set(c, []).get(c)).push(t); }
-    // the far ones, in squares. The graphics card drops any that stand inside the full-model circle
+    // the far ones, in squares. The graphics card drops any that stand inside the circle of the tiers
     for (const [kinds, geo, mat, worth] of far) {
       mat.onBeforeCompile = sh => { sh.uniforms.uEye = eye; sh.vertexShader = 'uniform vec3 uEye;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\n  if (distance(instanceMatrix[3].xz, uEye.xz) < uEye.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n#endif'); };
       const squares = new Map();
       for (const t of list) if (kinds.includes(t[4]) && (!worth || worth(t))) { const q = Math.floor(t[0] / 768) + ',' + Math.floor(t[2] / 768); (squares.get(q) || squares.set(q, []).get(q)).push(t); }
-      for (const spots of squares.values()) {
-        const g = geo.clone(), mesh = new THREE.InstancedMesh(g, mat, spots.length);
-        spots.forEach((t, i) => mesh.setMatrixAt(i, place(o, t)));
-        const xs = spots.map(t => t[0]), zs = spots.map(t => t[2]), mid = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 80, (Math.min(...zs) + Math.max(...zs)) / 2);
-        g.boundingSphere = new THREE.Sphere(mid, 640); mesh.boundingSphere = g.boundingSphere; mesh.userData.themeDecor = true; group().add(mesh);
-      }
+      for (const spots of squares.values()) crowd(geo.clone(), mat, spots.map(spot));
     }
-    // the near ones: a pool of full models, refilled whenever the camera has moved far enough
-    const pool = full.map(parts => parts.map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = shadows; m.receiveShadow = shadows; m.userData.themeDecor = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group().add(m); return m; }));
-    const fill = cam => {
-      const cx = cam.position.x, cz = cam.position.z;
-      if (Math.hypot(cx - eye.value.x, cz - eye.value.z) < 16) return;
-      eye.value.set(cx, near, cz);
-      const n = full.map(() => 0), reach = Math.ceil(near / CELL_M), ci = Math.floor(cx / CELL_M), cj = Math.floor(cz / CELL_M);
+    let ax = 1e9, az = 1e9, ux = 0, uz = 0, wide = 0;                                                        // where the camera was and looked when the tiers were last filled
+    const ahead = new THREE.Vector3(), pools = tiers.map(tier => tier.kinds.map(parts => ({ n: 0, meshes: null, parts })));
+    beforePicture(cam => {
+      const cx = cam.position.x, cz = cam.position.z; cam.getWorldDirection(ahead);
+      const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1);
+      const half = flat < 0.75 ? Math.PI : Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) + 0.3;      // (looking well up or down: all round)
+      if (Math.hypot(cx - ax, cz - az) < 6 && fx * ux + fz * uz > 0.985 && Math.abs(half - wide) < 0.06) return;
+      ax = cx; az = cz; ux = fx; uz = fz; wide = half; eye.value.set(cx, near, cz);
+      for (const kinds of pools) for (const pool of kinds) pool.n = 0;
+      const reach = Math.ceil(near / CELL_M), ci = Math.floor(cx / CELL_M), cj = Math.floor(cz / CELL_M), edge = Math.cos(Math.min(Math.PI, half));
       for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) for (const t of cells.get(i + ',' + j) || []) {
-        if (Math.hypot(t[0] - cx, t[2] - cz) >= Math.min(near, within(t)) || n[t[4]] >= cap) continue;
-        const m = place(o, t); for (const mesh of pool[t[4]]) mesh.setMatrixAt(n[t[4]], m); n[t[4]]++;
+        const dx = t[0] - cx, dz = t[2] - cz, d = Math.hypot(dx, dz);
+        if (d >= near || (d > 24 && dx * fx + dz * fz < d * edge - 5)) continue;                              // (what is close stays: its shadow may fall in front of you)
+        const k = tiers.findIndex(tier => d < tier.reach(t)), pool = pools[k]?.[t[4]];
+        if (!pool || pool.n >= cap) continue;
+        for (const mesh of pool.meshes) mesh.setMatrixAt(pool.n, spot(t));
+        pool.n++;
       }
-      pool.forEach((parts, k) => { for (const mesh of parts) { mesh.count = n[k]; mesh.instanceMatrix.needsUpdate = true; } });
-    };
-    pool[0][0].onBeforeRender = (r, sc, cam) => fill(cam);
-    fill(camera);
-  }
-  function plant() {
-    const P = window.PVP_TREE, M = P.materials();
-    field(TREES, { near: 240, cap: 420, shadows: true,
-      full: ['pine', 'spruce', 'oak'].map(kind => { const model = P.make(kind); return [[model.wood, M.bark], [model.leaves, M[model.leaf]]]; }),
-      far: [[[0, 1], P.far('pine'), M.farPine], [[2], P.far('oak'), M.farOak]],
-      place: (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; },
+      for (const kinds of pools) for (const { n, meshes } of kinds) for (const mesh of meshes) { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; }
     });
-    const R = window.PVP_ROCK, stone = R.material();
-    // most of them are knee-high: those get a third of the triangles and are left out sooner (a pebble 80 m away is a dot)
+    tiers.forEach((tier, k) => { for (const pool of pools[k]) pool.meshes = pool.parts.map(([geo, mat]) => {
+      const m = new THREE.InstancedMesh(geo, mat, cap); m.visible = m.frustumCulled = false; m.receiveShadow = !!tier.receive; m.userData.themeDecor = m.userData.mover = true;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group().add(m); return m;
+    }); });
+  }
+  // many of one shape that stay where they are
+  function crowd(geo, mat, matrices, into = group()) {
+    const mesh = new THREE.InstancedMesh(geo, mat, matrices.length);
+    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.computeBoundingSphere(); mesh.userData.themeDecor = true; into.add(mesh);
+    return mesh;
+  }
+  // The sun's shadows fall in the middle of the map only (applyMapLighting), and whatever stands still there throws the same one all the time: one
+  // plain shape throws it for many things (onlyShadow)
+  const inTheSun = (x, z) => Math.hypot(x, z) < 280;
+  function plant() {
+    const P = window.PVP_TREE, M = P.materials(), KINDS = ['pine', 'spruce', 'oak'], standIns = [[[0, 1], 'pine', M.farPine], [[2], 'oak', M.farOak]];
+    // (a paint that is used with shadows and without, or for a crowd and for a single thing, is set up anew for each of them in every picture: so each has its own)
+    const trees = light => KINDS.map(kind => { const model = P.make(kind, 1, light), own = m => light ? light[m] ||= M[m].clone() : M[m]; return [[model.wood, own('bark')], [model.leaves, own(model.leaf)]]; });
+    const placeTree = (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; };
+    field(TREES, { near: 240, cap: 420, place: placeTree,
+      tiers: [{ reach: () => 48, kinds: trees(null), receive: true }, { reach: () => 240, kinds: trees({}) }],
+      far: standIns.map(([kinds, kind, mat]) => [kinds, P.far(kind), mat]) });
+    // the shadow of a tree is that of its stand-in: a blot on the grass either way, for a hundredth of the work
+    for (const [kinds, kind, mat] of standIns) {
+      const spots = TREES.filter(t => kinds.includes(t[4]) && inTheSun(t[0], t[2])).map(t => t.matrix || (t.matrix = placeTree(new THREE.Object3D(), t).clone()));
+      if (spots.length) onlyShadow(crowd(P.far(kind), new THREE.MeshLambertMaterial({ map: mat.map, alphaTest: mat.alphaTest }), spots));
+    }
+    const R = window.PVP_ROCK, stone = R.material(), rocks = (...details) => details.flatMap(detail => R.KINDS.map((kind, i) => [[R.make(kind, i + 1, detail), stone]]));
+    const placeRock = (o, [x, y, z, k, , turn]) => { o.position.set(x, y, z); o.scale.set(k[0], k[1], k[2]); o.rotation.set(0, turn, 0); o.updateMatrix(); return o.matrix; };
+    // most of them are knee-high: those are plainer and are left out sooner (a pebble 80 m away is a dot)
     const few = R.KINDS.length;
     for (const t of ROCKS) if (t[3][0] < 0.6) t[4] += few;
-    field(ROCKS, { near: 200, cap: 600, shadows: true, reach: t => 60 + t[3][0] * 130,
-      full: [6, 3].flatMap(detail => R.KINDS.map((kind, i) => [[R.make(kind, i + 1, detail), stone]])),
+    field(ROCKS, { near: 200, cap: 600,
+      tiers: [{ reach: t => 10 + t[3][0] * 28, kinds: rocks(6, 3), receive: true }, { reach: t => 60 + t[3][0] * 130, kinds: rocks(2, 1), receive: true }],
       far: R.KINDS.map((kind, i) => [[i], R.make(kind, i + 1, 1), stone.clone(), t => t[3][0] > 1.1]),       // (pebbles are not worth drawing from far off)
-      place: (o, [x, y, z, k, , turn]) => { o.position.set(x, y, z); o.scale.set(k[0], k[1], k[2]); o.rotation.set(0, turn, 0); o.updateMatrix(); return o.matrix; },
+      place: placeRock,
     });
+    for (let i = 0; i < few * 2; i++) {                                                                    // (a little smaller than the stone, so that it does not darken the stone)
+      const spots = ROCKS.filter(t => t[4] === i && t[3][0] > 0.3 && inTheSun(t[0], t[2])).map(t => placeRock(new THREE.Object3D(), t).clone());
+      if (spots.length) onlyShadow(crowd(R.make(R.KINDS[i % few], i % few + 1, i < few ? 1 : 0).scale(0.94, 0.94, 0.94), new THREE.MeshLambertMaterial(), spots));
+    }
   }
   // Where rocks lie in real country: they break off a cliff, roll, and stop at the foot of it. So: piles there, the odd half-sunk
   // boulder in a meadow, and nothing stuck on the cliff itself
@@ -365,42 +395,65 @@
       TREES.push([x, y, z, k, y < 25 && noise(x / 140 + 9, z / 140) > 0.05 ? 2 : r() < 0.5 ? 0 : 1]); n++;
     }
   }
-  // thousands of separate boxes and tree tops would each be a draw: join the ones that share a material, square by square (small
-  // squares for what has a plainer stand-in: single sandbags are drawn only within some 100 m). The colliders are untouched
+  // Thousands of separate boxes would each be a draw: join those that are painted alike, square by square. Things without a picture on them carry
+  // their colour in their points, so all of them are painted alike. The colliders are untouched.
+  // Sandbags (seventeen thousand) are one sack drawn many times: whole ones near you, plain ones across the field, and beyond that the stack is one block.
+  const PLAIN = {}, plainPaint = side => PLAIN[side] ||= new THREE.MeshLambertMaterial({ vertexColors: true, side });
+  const isPlain = m => !m.map && !m.transparent && (m.isMeshLambertMaterial ? !m.flatShading && !m.emissive.getHex() : m.isMeshBasicMaterial && m.color.getHex() === 0x0c0d0e);   // (black is black, lit or not)
+  const joinPainted = (list, home) => {
+    const m = list[0].material, plain = isPlain(m);
+    return new THREE.Mesh(PVP_DRAW.join(list.map(o => ({ geometry: o.geometry, matrix: home ? home.clone().multiply(o.matrixWorld) : o.matrixWorld, tint: o.material.color })), { uv: !!m.map, color: plain }), plain ? plainPaint(m.side) : m);
+  };
   function* bake() {
-    const squares = new Map(), nm = new THREE.Matrix3();
-    for (const o of [...group().children]) {
-      if (!o.isMesh || o.isInstancedMesh || !o.visible || o.material.vertexColors || o.material.polygonOffset || Array.isArray(o.material)) continue;
+    const squares = new Map(), gone = new Set(), kids = [...group().children], sack = window.PVP_BUNKER.sack, sackcloth = window.PVP_BUNKER.materials().bag.clone();
+    for (const o of kids) {
+      if (o.isGroup && o.children.length) { joinCabin(o); continue; }
+      const m = o.material, lod = o.userData.lod;
+      if (!o.isMesh || o.isInstancedMesh || !o.visible || o.userData.mover || Array.isArray(m) || m.vertexColors || m.polygonOffset) continue;
       o.updateMatrixWorld(true);
-      const side = o.userData.lod ? 96 : 192, at = Math.floor(o.position.x / side) + ',' + Math.floor(o.position.z / side), key = o.material.uuid + ',' + (o.userData.lod || '') + ',' + at;
-      (squares.get(key) || squares.set(key, Object.assign([], { at, lod: o.userData.lod || '' })).get(key)).push(o);
+      const side = !lod ? 256 : o.userData.stack ? 32 : 64, at = Math.floor(o.position.x / side) + ',' + Math.floor(o.position.z / side), key = [lod === 'sack' ? 'sack' : isPlain(m) ? 'plain' + m.side : m.uuid, lod, !!o.userData.flat, side, at].join();
+      (squares.get(key) || squares.set(key, Object.assign([], { at, side, lod, flat: o.userData.flat })).get(key)).push(o);
     }
-    const lods = new Map(), gone = new Set();
-    const lodAt = at => lods.get(at) || lods.set(at, (() => { const [i, j] = at.split(',').map(Number), lod = new THREE.LOD(), near = new THREE.Group(), far = new THREE.Group();
-      lod.position.set((i + 0.5) * 96, 0, (j + 0.5) * 96); near.position.copy(lod.position).negate(); far.position.copy(near.position);
-      const n = new THREE.Group(), f = new THREE.Group(); n.add(near); f.add(far); lod.addLevel(n, 0); lod.addLevel(f, 160); lod.userData.themeDecor = true; group().add(lod); return { near, far }; })()).get(at);
+    const lods = new Map();
+    const lodAt = ({ at, side }) => lods.get(at + ',' + side) || lods.set(at + ',' + side, (() => {
+      const [i, j] = at.split(',').map(Number), lod = new THREE.LOD(); lod.position.set((i + 0.5) * side, 0, (j + 0.5) * side); lod.userData.themeDecor = true; group().add(lod);
+      return [0, side === 32 ? 40 : 60, 105].map(from => { const level = new THREE.Group(), home = new THREE.Group(); home.position.copy(lod.position).negate(); level.add(home); lod.addLevel(level, from); return home; });   // (measured to the middle of the square)
+    })()).get(at + ',' + side);
+    const decor = (mesh, into) => { mesh.userData.themeDecor = mesh.receiveShadow = true; into.add(mesh); }, blockers = [], reachOf = o => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z); };
     for (const list of squares.values()) {
-      if (list.length < 2 && !list.lod) continue;
-      let n = 0, at = 0;
-      for (const o of list) n += (o.geometry.index || o.geometry.attributes.position).count;
-      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-      for (const o of list) {
-        const { index, attributes: { position: p, normal: q, uv: t } } = o.geometry, e = o.matrixWorld.elements, m = nm.getNormalMatrix(o.matrixWorld).elements;
-        for (let i = 0, count = (index || p).count; i < count; i++, at++) {
-          const k = index ? index.getX(i) : i, x = p.getX(k), y = p.getY(k), z = p.getZ(k), nx = q.getX(k), ny = q.getY(k), nz = q.getZ(k);
-          const ux = m[0] * nx + m[3] * ny + m[6] * nz, uy = m[1] * nx + m[4] * ny + m[7] * nz, uz = m[2] * nx + m[5] * ny + m[8] * nz, l = 1 / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1);
-          pos[at * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[at * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[at * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-          nor[at * 3] = ux * l; nor[at * 3 + 1] = uy * l; nor[at * 3 + 2] = uz * l;
-          if (t) { uv[at * 2] = t.getX(k); uv[at * 2 + 1] = t.getY(k); }
-        }
-        gone.add(o);                                                   // (not just hidden: twenty thousand hidden meshes were still walked every frame)
-      }
-      yield .8 + .1 * gone.size / group().children.length;
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      const mesh = new THREE.Mesh(geo, list[0].material); mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true;
-      if (list.lod) lodAt(list.at)[list.lod === 'fine' ? 'near' : 'far'].add(mesh); else group().add(mesh);
+      if (list.lod === 'sack') {
+        const spots = list.map(o => o.matrixWorld), tints = list.map(o => o.material.color);
+        [sack(), sack(true)].forEach((shape, k) => { const mesh = crowd(shape, sackcloth, spots, lodAt(list)[k]); tints.forEach((c, i) => mesh.setColorAt(i, c)); mesh.receiveShadow = true; });
+      } else if (list.lod) {
+        const mesh = joinPainted(list), levels = lodAt(list);
+        if (list.lod === 'fine') { decor(mesh, levels[0]); decor(new THREE.Mesh(mesh.geometry, mesh.material), levels[1]); }
+        else decor(mesh, levels[2]);
+      } else if (list.length > 1 || isPlain(list[0].material)) decor(joinPainted(list), group());
+      else { list[0].castShadow = false; if (inTheSun(list[0].position.x, list[0].position.z)) blockers.push(list[0]); continue; }
+      if (list.lod !== 'sack' && list.lod !== 'fine' && !list.flat) blockers.push(...list.filter(o => inTheSun(o.position.x, o.position.z) && reachOf(o) > 0.6));      // (a stack of sacks throws the shadow of one block; a bolt throws none)
+      for (const o of list) gone.add(o);                               // (not just hidden: twenty thousand hidden meshes were still walked every frame)
+      yield .8 + .1 * gone.size / kids.length;
     }
-    const g = group(); g.children = g.children.filter(o => { if (!gone.has(o) && !(o.isMesh && !o.visible && !o.children.length)) return true; o.parent = null; return false; });
+    const shade = new THREE.Mesh(PVP_DRAW.join(blockers.map(o => ({ geometry: o.geometry, matrix: o.matrixWorld }))), new THREE.MeshLambertMaterial());
+    shade.name = 'shadows of what stands still'; shade.userData.themeDecor = true; awayFromSun(shade.geometry); onlyShadow(shade); group().add(shade);
+    const g = group(); g.children = g.children.filter(o => { if (!gone.has(o) && !(o.isMesh && !o.visible && !o.children.length && !o.userData.mover)) return true; o.parent = null; return false; });
+  }
+  // Of a solid thing the shadows are drawn from the sides that face away from the sun (three.js does that against stripes): the others are not needed
+  function awayFromSun(geo) {
+    const p = geo.attributes.position, was = geo.index.array, kept = [], [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), sun = new THREE.Vector3(.65, 1.35, .4).normalize();   // (as in applyMapLighting)
+    for (let i = 0; i < was.length; i += 3) {
+      a.fromBufferAttribute(p, was[i]); b.fromBufferAttribute(p, was[i + 1]).sub(a); c.fromBufferAttribute(p, was[i + 2]).sub(a);
+      if (b.cross(c).dot(sun) <= 0) kept.push(was[i], was[i + 1], was[i + 2]);
+    }
+    geo.setIndex(kept); geo.deleteAttribute('normal');
+  }
+  // a cabin of the cable car, the wagon of a railway: it moves, so it stays by itself, but in one piece for each picture on it
+  function joinCabin(cabin) {
+    cabin.updateMatrixWorld(true);
+    const home = cabin.matrixWorld.clone().invert(), paints = new Map();
+    cabin.traverse(o => { if (o.isMesh) { const m = o.material, key = isPlain(m) ? 'plain' + m.side : m.uuid; (paints.get(key) || paints.set(key, []).get(key)).push(o); } });
+    const whole = [...paints.values()].map(parts => joinPainted(parts, home));
+    cabin.clear(); for (const mesh of whole) { mesh.userData.themeDecor = mesh.castShadow = mesh.receiveShadow = true; cabin.add(mesh); }
   }
   let midLand = null, farLand = null;
   const DRESS = [];                                                                                      // props waiting for the finished land
@@ -413,7 +466,7 @@
       grid[j * NX + i] *= softStep(0, 40, offField(x, z));
     }
     window.PVP_BASES?.level(grid, NX, NZ, CELL, WX, WZ, window.PVP_BASES.mid, keepClear);   // (again: the blend into the far country moves the edge ones)
-    patch(grid, NX, NZ, CELL, WX, WZ, 0, 0, NX - 1, NZ - 1); yield .35;
+    cutMesh(patch(grid, NX, NZ, CELL, WX, WZ, 0, 0, NX - 1, NZ - 1), 120); yield .35;
     drawFar(farLand); yield .5;
     const ground = MAP_TERRAIN[ID], dashes = [];
     ground.airfield = offClimb;
@@ -437,8 +490,6 @@
     yield* bake(); yield .9;
     plant();
     window.PVP_BASES?.lazy(group(), MAP_COLLIDERS[ID], HX + 30, HZ + 30);
-    // the land itself casts no shadow: drawing its two and a half million triangles a second time, for the shadows, cost more than all the bots
-    group().traverse(o => { if (o.isMesh && !o.isInstancedMesh && (o.geometry.index || o.geometry.attributes.position)?.count > 60000) o.castShadow = false; });
   }
 
   const WALL = 1200;                                                                                        // the edge of the map: far taller than any mountain on it, and not drawn

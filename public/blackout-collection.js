@@ -129,7 +129,7 @@
     let tab=definitions.find(s=>s.targetItem===focusId)?.slot||'primary',query='',busy=false;
     // Only the cards: the box you type in stays the same one.
     const items=()=>{
-      const rows=definitions.filter(s=>s.slot===tab&&(!s.restricted||currentUser?.isAdmin)&&(!query||(s.name+' '+s.itemName).toLowerCase().includes(query.toLowerCase())));
+      const rows=definitions.filter(s=>s.slot===tab&&(!s.restricted||currentUser?.isAdmin)&&(!query||(I18N.both(s.name)+' '+I18N.both(s.itemName)).includes(query.toLowerCase())));
       dialog.querySelector('.bo-items').innerHTML=`${rows.map(s=>{const own=wrapUnlocked(s.id),on=equippedWraps[s.targetItem]===s.id;return `<article><img data-blackout-preview="${s.id}" alt="${escHtml(s.itemName)}"><span>${escHtml(s.itemName)}</span><h3>${escHtml(s.name)}</h3><button type="button" class="btn" data-item="${s.id}" ${busy||on?'disabled':''}>${on?'Equipped':own?'Equip':'Unlock · '+money(ITEM_PRICE)}</button></article>`;}).join('')||'<p>No matching items.</p>'}`;
       hydrate(dialog);
       dialog.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{const s=definitions.find(s=>s.id===b.dataset.item);if(wrapUnlocked(s.id)){equip(s);render();}else buy(s.targetItem,s);});

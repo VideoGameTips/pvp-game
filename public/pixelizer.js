@@ -1,5 +1,5 @@
 // Painting your own: a character's skin or a wrap for the weapons, 16 by 16 dots. And the list in which an admin says yes or no to what was sent.
-// Fetched the first time somebody opens it (EXTRA_MODES in map-loader.js). What the game does with a painting: game.js (_pxClean, _pxLoad, _pxRegisterChar, _pxRegisterGun).
+// Fetched the first time somebody opens it (packs.js). What the game does with a painting: game.js (_pxClean, _pxLoad, _pxRegisterChar, _pxRegisterGun).
 const PX_PALETTE = ['#000000', '#1a1a1f', '#3a3a44', '#6a6a76', '#9a9aa6', '#cfcfd8', '#ffffff', '#5a3418', '#8a5428', '#b87a38', '#d9a066',
   '#f2c88a', '#ffe9c8', '#f0c8a0', '#d9a884', '#b07f5e', '#7a1c1c', '#c0392b', '#ff4fa8', '#ff9ac8', '#ffd1e8', '#ff8a3a', '#ffd24a',
   '#fff36a', '#2f8a4a', '#6fe03a', '#b8ff7a', '#0f6a8a', '#2f7fd6', '#7ad8ff', '#3b1466', '#9a6cff'];

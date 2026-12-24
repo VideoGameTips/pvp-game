@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   try{
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
-    await page.waitForFunction(()=>window.PVP_BATTLE_SIM && myId && typeof botAbilityDecision==='function');
+    await page.waitForFunction(()=>myId && typeof botAbilityDecision==='function'); await page.evaluate(()=>needPack('battle_simulator'));
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     console.log(await page.evaluate(()=>{
       let now=1000000;Date.now=()=>now;

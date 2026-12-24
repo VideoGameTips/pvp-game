@@ -117,7 +117,7 @@ function loadoutCard(slot, { w, i, mine }, chosen) {
   card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', mine ? name : name + ' - locked');
   const title = mine && weaponTitleFor(w.id);
   card.title = [type, stats, title && `${title.title} · ${weaponKills[w.id] || 0} kills`].filter(Boolean).join(' · ');
-  card.innerHTML = `${loadoutPreviewHTML(w.id)}<div class="lc-copy"><div class="lc-name" data-no-i18n>${name}</div><div class="lc-type">${type}</div></div>`;
+  card.innerHTML = `${loadoutPreviewHTML(w.id)}<div class="lc-copy"><div class="lc-name">${name}</div><div class="lc-type">${type}</div></div>`;
   decorateWeaponTier(card, w);
   const star = document.createElement('button'); star.type = 'button'; star.className = 'lh-favorite'; star.innerHTML = PVP_UI.icon('star'); star.setAttribute('aria-label', 'Favorite ' + name);
   star.onclick = e => {
@@ -156,7 +156,8 @@ function drawLoadout() {
   const cards = [...slotList(slot).querySelectorAll('.loadout-card')];
   for (const card of cards) {
     const starred = stars.has(card.dataset.itemId), star = card.querySelector('.lh-favorite');
-    card.hidden = !card.querySelector('.lc-copy').textContent.toLowerCase().includes(words) || (tier !== 'all' && card.dataset.weaponTier !== tier) || (only && !starred);
+    const names = I18N.both(LOADOUT_SLOTS[loadoutStep].items.find(item => item.id === card.dataset.itemId)?.name || '');      // (found in either language)
+    card.hidden = !(names + card.querySelector('.lc-copy').textContent.toLowerCase()).includes(words) || (tier !== 'all' && card.dataset.weaponTier !== tier) || (only && !starred);
     card.setAttribute('aria-pressed', card.classList.contains('selected'));
     star.setAttribute('aria-pressed', starred); star.title = starred ? 'Remove favorite' : 'Add favorite';
   }
@@ -179,7 +180,7 @@ function goToShelf(step) {
 }
 function buildLoadoutScreen(page) {
   const nav = page.querySelector('#loadout-steps'), stars = page.querySelector('#loadout-favorites');
-  nav.innerHTML = LOADOUT_SLOTS.map((s, i) => `<button type="button" role="tab" aria-controls="loadout-${s.id}-list" data-step="${i}"><span class="lh-step-number">${i + 1}</span><span><strong>${s.label}</strong><span class="lh-slot-name" data-no-i18n></span></span></button>`).join('');
+  nav.innerHTML = LOADOUT_SLOTS.map((s, i) => `<button type="button" role="tab" aria-controls="loadout-${s.id}-list" data-step="${i}"><span class="lh-step-number">${i + 1}</span><span><strong>${s.label}</strong><span class="lh-slot-name"></span></span></button>`).join('');
   PVP_UI.on(nav, 'step', i => goToShelf(+i));
   nav.onkeydown = e => {
     const to = { ArrowLeft: loadoutStep + 3, ArrowRight: loadoutStep + 1, Home: 0, End: 3 }[e.key];
@@ -234,14 +235,14 @@ function openSavedKits() {
   if (!canUseLoadoutPresets()) return;
   const row = (kit, i, what) => {
     const { names, missing } = loadoutPresetItems(kit), name = escHtml(kit.name);
-    return `<div class="${what === 'equip' ? 'kit-row' : 'kit-best'}"><div><strong data-no-i18n>${what === 'equip' ? name : I18N.t(kit.name)}</strong><small data-no-i18n>${names.map(escHtml).join(' · ')}</small>${missing.length ? `<small class="bad" data-no-i18n>${I18N.t('Unavailable: {list}', { list: missing.map(escHtml).join(', ') })}</small>` : ''}</div>
+    return `<div class="${what === 'equip' ? 'kit-row' : 'kit-best'}"><div><strong data-no-i18n>${what === 'equip' ? name : I18N.t(kit.name)}</strong><small>${names.map(escHtml).join(' · ')}</small>${missing.length ? `<small class="bad" data-no-i18n>${I18N.t('Unavailable: {list}', { list: missing.map(n => escHtml(I18N.t(n))).join(', ') })}</small>` : ''}</div>
       <button type="button" class="btn" data-${what}="${i}" aria-label="Equip ${name}" ${missing.length ? 'disabled' : ''}>Equip</button>${what === 'equip' ? `<button type="button" class="round" data-delete="${i}" aria-label="Delete ${name}" title="Delete kit">${PVP_UI.icon('trash')}</button>` : ''}</div>`;
   };
   const kits = loadoutProfile().kits;
   const panel = PVP_UI.open('best-loadouts-panel', 'Saved Kits', `<form class="field-row"><input class="field" type="text" placeholder="Kit name" aria-label="Kit name" maxlength="32" required><button type="submit" class="btn">Save Current Kit</button></form>
     <p class="kit-status win-say" role="status"></p>${kits.map((kit, i) => row(kit, i, 'equip')).join('') || '<p class="kit-empty win-note">No saved kits yet.</p>'}
     <details><summary>Recommended Kits</summary>${BEST_LOADOUTS.map((kit, i) => row(kit, i, 'best')).join('')}</details>
-    <details><summary>Weapon Rankings</summary>${[['PRIMARY WEAPONS', 'primary'], ['SECONDARIES', 'secondary'], ['MELEES', 'melee'], ['UTILITIES', 'utility']].map(([title, kind]) => `<h3>${title}</h3><ol class="ranks" data-no-i18n>${rankedItems(kind, 8).map(({ item, score }) => `<li><span>${item.name}</span><b>${score}</b></li>`).join('')}</ol>`).join('')}</details>`);
+    <details><summary>Weapon Rankings</summary>${[['PRIMARY WEAPONS', 'primary'], ['SECONDARIES', 'secondary'], ['MELEES', 'melee'], ['UTILITIES', 'utility']].map(([title, kind]) => `<h3>${title}</h3><ol class="ranks">${rankedItems(kind, 8).map(({ item, score }) => `<li><span>${item.name}</span><b>${score}</b></li>`).join('')}</ol>`).join('')}</details>`);
   const input = panel.querySelector('input'), say = text => { panel.querySelector('.kit-status').textContent = text; };
   panel.querySelector('.win-x').setAttribute('aria-label', 'Close saved kits');
   panel.onkeydown = e => e.stopPropagation();                  // typing a name must not press the keys of the game

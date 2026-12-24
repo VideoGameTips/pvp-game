@@ -115,9 +115,13 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
 
 ## Where things live (public/game.js, ~15k lines)
 
+- **One name, one meaning.** Every script of the page shares one set of global names. Two files with a function of the same name load without a
+  word, and the one that comes last wins (mines, C4 and fire bottles once did nothing at all because of that). `node tools/verify-names.js` looks for it.
+- **What a first match does not need is fetched later** (`public/packs.js`): `needPack(name)` for the packs named there, `needFiles([...])` for
+  anything else. What stays in the page may name such a file's functions only where they run after it is here. `node tools/verify-packs.js`.
 - Weapons: `WEAPONS[]` (primary+secondary), `MELEE_ITEMS[]`, `SUPPORT_ITEMS[]` near top.
 - Maps: `buildXxxMap()` fns + `MAP_GROUPS`, `registerMap()`, `activateMap()`.
-- **The old maps** (`ARCHIVED_MAP_IDS`, 108 of them) are in `public/old-maps.js`, which the page does not load. `needMap(id)` fetches it the first
+- **The old maps** (`ARCHIVED_MAP_IDS`, 108 of them) are in `public/old-maps.js`, a pack of its own (`public/packs.js`). `needMap(id)` fetches it the first
   time somebody asks for one (story campaign, Battle Simulator, old replays, the admin's map builder), and `buildOldMap(id)` draws that one map.
   Anything new that wants an old map: `needMap(id).then(() => activateMap(id))`.
 - **Map upgrades run lazily**: `_upgradeMap(name)` (first line of `activateMap`) does, once per map and in this order,
