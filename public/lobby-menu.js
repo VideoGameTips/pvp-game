@@ -1,10 +1,10 @@
-// 🛋️ The lobby: no weapons, two bare fists that cannot hit anything, and a bar along the bottom — WEAPONS (your loadout,
+// The lobby: no weapons, two bare fists that cannot hit anything, and a bar along the bottom — WEAPONS (your loadout,
 // and each weapon's skins and wraps), BACKPACK (your boxes) and SETTINGS. Keys 1, 2, 3, because the mouse is locked while
 // you walk about. The weapon bins that used to stand here are in the Shooting Range now.
 (function () {
   'use strict';
   const unarmed = () => inLobby && gameStarted;
-  let bar = null, backpack = null, fists = null, lastClass = false;
+  let bar = null, fists = null, lastClass = false;
 
   // ── the fists (first person only; nothing here ever hits) ──
   function buildFistPair() {
@@ -52,7 +52,7 @@
   // ── the bar ──
   function button(label, key, run) {
     const b = document.createElement('button');
-    b.type = 'button';
+    b.type = 'button'; b.className = 'hud-btn';
     const k = document.createElement('kbd'); k.textContent = key;
     const text = document.createElement('span'); text.textContent = label;
     b.append(k, text);
@@ -78,9 +78,14 @@
     }
     document.body.appendChild(bar);
   }
+  // The keys you need first, as they are set now (all of them: SETTINGS → CONTROLS).
+  const HINTS = [[['forward', 'left', 'back', 'right'], 'Walk'], [['jump'], 'Jump'], [['slide'], 'Slide'], [['interact'], 'Use'], [['crouch'], 'Crouch'], [['comms1'], 'Quick chat'], [['scoreboard'], 'Scores']];
+  function showKeys() {
+    document.getElementById('controls-hint').innerHTML = HINTS.map(([keys, does]) => `<span><kbd data-no-i18n>${keys.map(k => I18N.t(keyLabel(keyBoundTo(k)))).join(' ')}</kbd><b>${does}</b></span>`).join('');
+  }
   function tick() {
     const on = !!unarmed();
-    if (on !== lastClass) { lastClass = on; document.body.classList.toggle('lobby-unarmed', on); if (on) { shooting = false; if (isADS) setADS(false); } }
+    if (on !== lastClass) { lastClass = on; document.body.classList.toggle('lobby-unarmed', on); if (on) { showKeys(); shooting = false; if (isADS) setADS(false); } }
     if (on && !bar) buildBar();
     if (bar) {
       const show = on && !anyDialogOpen() && !isLoadoutOpen() && !window.PVP_LOBBY_CASE?.active;
@@ -102,64 +107,35 @@
   // ── the backpack ──
   const itemOf = id => WEAPONS.find(x => x.id === id) || MELEE_ITEMS.find(x => x.id === id) || SUPPORT_ITEMS.find(x => x.id === id);
   const kindOf = id => WEAPONS.some(x => x.id === id) ? 'gun' : MELEE_ITEMS.some(x => x.id === id) ? 'melee' : 'support';
-  function closeBackpack() { if (backpack) backpack.style.display = 'none'; }
-  function ownedWraps() {
-    return (currentUser?.skinInventory || []).map(line => PVP_WRAP_BOX.parse(line)).filter(Boolean)
-      .filter(p => itemOf(p.item) && WEAPON_SKINS_BY_ID[p.wrap]);
-  }
+  const closeBackpack = () => closeDialog('backpack-panel');
+  const ownedWraps = () => (currentUser?.skinInventory || []).map(line => PVP_WRAP_BOX.parse(line)).filter(p => p && itemOf(p.item) && WEAPON_SKINS_BY_ID[p.wrap]);
   function showBackpack() {
-    if (!backpack) {
-      backpack = document.createElement('section');
-      backpack.id = 'backpack-panel';
-      backpack.setAttribute('role', 'dialog');
-      backpack.setAttribute('aria-label', 'Backpack');
-      for (const ev of ['keydown', 'keyup', 'mousedown', 'click', 'wheel', 'touchstart', 'touchmove']) backpack.addEventListener(ev, e => e.stopPropagation());
-      backpack.addEventListener('keydown', e => { if (e.key === 'Escape') closeBackpack(); });
-      document.body.appendChild(backpack);
-    }
-    backpack.style.display = 'flex';
     releasePointer();
-    render();
-  }
-  function render() {
-    const admin = !!currentUser?.isAdmin;
-    const count = id => admin ? '∞' : (currentUser?.skinCasePacks?.[id] || 0);
+    const admin = !!currentUser?.isAdmin, { icon } = PVP_UI, donuts = n => icon('donut') + n.toLocaleString('en-US');
+    const count = id => admin ? '∞' : currentUser?.skinCasePacks?.[id] || 0;
     const boxes = [
-      { id: PVP_WRAP_BOX.ID, name: 'Wrap Box', about: 'One wrap for one of your weapons.', cost: PVP_WRAP_BOX.COST, accent: '#ff8fc4',
-        buy: () => buyWrapBox(), open: () => openWrapBox() },
-      ...Object.entries(CLIENT_SKIN_CASES).filter(([, c]) => c.defs().length).map(([id, c]) => ({
-        id, name: c.name, about: 'One weapon skin.', cost: c.cost, accent: c.accent, buy: () => buySkinCase(id), open: () => openSkinCase(id) })),
+      { id: PVP_WRAP_BOX.ID, name: 'Wrap Box', about: 'One wrap for one of your weapons.', cost: PVP_WRAP_BOX.COST, tint: '#ff8fc4', buy: buyWrapBox, open: openWrapBox },
+      ...Object.entries(CLIENT_SKIN_CASES).filter(([, c]) => c.defs().length).map(([id, c]) => ({ id, name: c.name, about: 'One weapon skin.', cost: c.cost, tint: c.accent, buy: () => buySkinCase(id), open: () => openSkinCase(id) })),
     ];
     const wraps = ownedWraps();
-    backpack.innerHTML = `<header><h2>BACKPACK</h2><span class="bp-donuts">${escHtml(String(money(currentUser?.credits ?? 0)))}</span><button type="button" data-close aria-label="Close">✕</button></header>
-      <div class="bp-body">
-        <div class="bp-boxes">${boxes.map((b, i) => `<article style="--accent:${b.accent}">
-          <div class="bp-crate" aria-hidden="true"></div>
-          <h3>${escHtml(b.name)}</h3><p>${escHtml(b.about)}</p>
-          <p class="bp-count"><span>Unopened</span> <b>${count(b.id)}</b></p>
-          <div class="bp-actions"><button type="button" data-open="${i}" ${count(b.id) ? '' : 'disabled'}>OPEN</button>
-          <button type="button" data-buy="${i}">BUY · ${escHtml(String(money(b.cost)))}</button></div></article>`).join('')}</div>
-        <h3 class="bp-head">YOUR BOX WRAPS</h3>
-        ${wraps.length ? `<div class="bp-wraps">${wraps.map((p, i) => {
-          const wrap = WEAPON_SKINS_BY_ID[p.wrap], on = equippedWraps[p.item] === p.wrap;
-          return `<button type="button" data-wear="${i}" aria-pressed="${on}" style="--accent:${rarityCss(PVP_WRAP_BOX.WRAPS[p.wrap])}">
-            <i style="background:linear-gradient(90deg,${wrap.sw[0]} 0 50%,${wrap.sw[1]} 50%)"></i><b data-no-i18n>${escHtml(wrap.name)}</b><span data-no-i18n>${escHtml(itemOf(p.item).name)}</span>
-            <em>${on ? 'WEARING' : 'WEAR'}</em></button>`;
-        }).join('')}</div>` : '<p class="bp-empty">Open a Wrap Box to get your first one.</p>'}
-      </div>`;
-    backpack.querySelector('[data-close]').onclick = closeBackpack;
-    backpack.querySelectorAll('[data-buy]').forEach(el => el.onclick = async () => { await boxes[+el.dataset.buy].buy(); render(); });
-    backpack.querySelectorAll('[data-open]').forEach(el => el.onclick = async () => {
-      closeBackpack();                                                          // the box opens out in the lobby
+    const panel = PVP_UI.open('backpack-panel', 'BACKPACK', `<p class="win-note price" data-no-i18n>${icon('donut')}${admin ? '∞' : (currentUser?.credits ?? 0).toLocaleString('en-US')}</p>
+      <div class="bp-boxes">${boxes.map((b, i) => `<div class="bp-box" style="--tint:${b.tint}">${icon('gift')}<h3>${escHtml(b.name)}</h3><p>${b.about}</p>
+        ${count(b.id) ? `<button type="button" class="btn main" data-open="${i}">${I18N.t('OPEN ({n})', { n: count(b.id) })}</button>` : '<p>None yet</p>'}
+        <button type="button" class="btn" data-buy="${i}" aria-label="Buy ${escHtml(b.name)}">BUY ${donuts(b.cost)}</button></div>`).join('')}</div>
+      <h3>YOUR BOX WRAPS</h3>
+      ${wraps.length ? `<div class="tiles">${wraps.map((p, i) => {
+        const wrap = WEAPON_SKINS_BY_ID[p.wrap], on = equippedWraps[p.item] === p.wrap;
+        return `<button type="button" class="tile${on ? ' on' : ''}" data-wear="${i}" aria-pressed="${on}"><i class="look" style="background:${_wrapLook(wrap)}"></i>${on ? icon('check', 'mark') : ''}<b data-no-i18n>${escHtml(wrap.name)}</b><small data-no-i18n>${escHtml(itemOf(p.item).name)}</small></button>`;
+      }).join('')}</div>` : '<p class="win-note">Open a Wrap Box to get your first one.</p>'}`, { wide: true });
+    PVP_UI.on(panel, 'buy', async i => { await boxes[i].buy(); if (panel.style.display !== 'none') showBackpack(); });
+    PVP_UI.on(panel, 'open', async i => {
+      closeBackpack();                                         // the box opens out in the lobby
       if (window.PVP_LOBBY_CASE) PVP_LOBBY_CASE.after = showBackpack;
-      const done = await boxes[+el.dataset.open].open();
-      if (!done) { if (window.PVP_LOBBY_CASE) PVP_LOBBY_CASE.after = null; showBackpack(); }
+      if (await boxes[i].open()) return;
+      if (window.PVP_LOBBY_CASE) PVP_LOBBY_CASE.after = null;
+      showBackpack();
     });
-    backpack.querySelectorAll('[data-wear]').forEach(el => el.onclick = () => {
-      const p = wraps[+el.dataset.wear];
-      setItemWrap(kindOf(p.item), p.item, equippedWraps[p.item] === p.wrap ? '' : p.wrap);
-      render();
-    });
+    PVP_UI.on(panel, 'wear', i => { const p = wraps[i]; setItemWrap(kindOf(p.item), p.item, equippedWraps[p.item] === p.wrap ? '' : p.wrap); showBackpack(); });
   }
 
   async function wrapBoxRequest(path) {

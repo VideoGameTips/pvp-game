@@ -26,6 +26,29 @@
     'every one for themselves': '没有队友，见谁打谁', '{n} fighters': '{n} 个人', 'Loadout': '装备', 'Emote: Bow': '鞠躬', 'Emote: Wave': '挥手', 'Emote: Nod': '点头', 'Emote: Shake Head': '摇头', 'Emote: Salute': '敬礼', 'Emote: Point': '指一下', 'Emote: Shrug': '耸肩', 'Emote: Clap': '鼓掌', 'Emote: Sit': '坐下', 'Emote: Lie Down': '躺下', 'Emote: Cheer': '欢呼', 'Emote: Laugh': '大笑', 'Emote: Thumbs Up': '竖大拇指',
     'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开打」。',
     'No connection. Trying again…': '断线了，正在重新连……', 'Something went wrong. If the game is stuck, load the page again.': '出了点小问题。要是卡住了，刷新一下页面。', 'The game did not load all the way. Load the page again.': '游戏没载入完整。刷新一下页面。', 'The game server is not running on this computer.': '这台电脑上的游戏服务器没开。',
+    // the results
+    'MATCH OVER': '比赛结束', 'TIME UP': '时间到', 'ONE AGAINST ONE?': '单挑一局？', '+{n} donuts': '+{n} 个甜甜圈', '+1 common case': '+1 个普通宝箱', '+1 rare case': '+1 个稀有宝箱', '{n} wins in a row': '连赢 {n} 局', '{n} kills this match': '本局击杀 {n}',
+    // quick chat, emotes, the shooting range's window, the replay of a kill
+    'QUICK CHAT': '快捷聊天', 'More lines': '更多', 'EMOTES': '动作', 'Say something. Enter sends it.': '说点什么，按回车发出', 'Say something': '说点什么', 'CONTRACT COMPLETE': '任务完成', 'WRAP APPROVED': '涂装通过了', 'WRAP NOT APPROVED': '涂装没通过', 'NEW IN THE QUEUE': '有新的要看',
+    'RANGE CONTROLS': '靶场设置', 'Test in {n} s': '{n} 秒后开始', '{n} s · {damage} damage · {dps} a second': '还剩 {n} 秒 · {damage} 伤害 · 每秒 {dps}', 'NEW BEST': '新纪录', 'damage per second': '每秒伤害', '{damage} damage · {hits} hits · {heads} headshots': '{damage} 伤害 · 打中 {hits} 次 · 爆头 {heads} 次', '300 HP in {n} s': '{n} 秒打完 300 血',
+    'TARGETS': '靶子', 'STILL': '不动', 'MIXED': '有动有静', 'ALL MOVING': '全都动', 'TARGET SPEED': '靶子速度', 'INSTANT WEAPON SWITCHING': '换枪不用等', 'AMMO': '弹药', '10 SECONDS': '10 秒', '30 SECONDS': '30 秒', 'Shoot the blue-grey dummy. It cannot die.': '打那个蓝灰色的假人，它打不倒。', 'Finds the mouse speed that suits you.': '帮你找到最顺手的鼠标速度。',
+    'ACCURACY TRACKER': '打得准不准', '{shots} shots · {hits} hits · {acc} · {heads} headshots · {damage} damage': '开枪 {shots} 次 · 打中 {hits} 次 · 命中率 {acc} · 爆头率 {heads} · {damage} 伤害', 'START COUNTING AGAIN': '重新算', 'Shoot something: every shot, hit, headshot and point of damage is counted here.': '开几枪试试：打了几发、中了几发、爆头几次，都记在这里。', 'BEST DPS': '最高每秒伤害', 'TEST': '时间', 'DPS': '每秒伤害',
+    'SAVE CLIP': '存成视频', 'RECORDING': '正在录',
+    // pixelizer.js
+    'PAINT YOUR OWN': '自己画', 'WEAPON WRAP': '武器涂装', 'PENCIL': '画笔', 'FILL': '填满', 'PICK A COLOR': '吸颜色', 'MIRROR': '左右一样', 'UNDO': '退一步', 'CLEAR': '涂满', 'Any other color': '别的颜色', 'Which part': '画哪里', 'One picture covers every part of every weapon.': '一张图会贴满整把武器，每把都一样。', 'Hands': '手', 'Boots': '鞋',
+    'It moves': '会动吗', 'Not at all': '不动', 'To the left': '往左', 'To the right': '往右', 'Up': '往上', 'Down': '往下', 'Across': '斜着', 'Name': '名字', 'WEAR IT': '穿上', 'SEND IT TO THE ADMIN': '发给管理员看', 'DELETE': '删掉', 'YOUR PAINTINGS': '你画过的', 'None yet. They are kept in this browser.': '还没有。画好的会存在这个浏览器里。', 'START A NEW ONE FROM': '从哪一款开始画', 'NEW': '新的',
+    'Take it to another browser': '搬到别的浏览器', 'COPY OUT': '复制出去', 'PASTE IN': '贴进来', 'A new one. Paint away.': '新的一张，开始画吧。', 'Copied. Paste it into the other browser and press PASTE IN.': '复制好了。到另一个浏览器里贴上，再点「贴进来」。', 'Here it is. SAVE to keep it.': '来了。点保存就会留下。', 'That is not a painting.': '这不是一张画。', 'Could not save it in this browser.': '这个浏览器存不了。',
+    'Saved: {name}': '存好了：{name}', 'You are wearing {name}. The others in your match see it too.': '你穿上了 {name}，一起玩的人也看得到。', '{name} is on your weapons.': '{name} 已经在你的武器上了。', 'Sending {name} to the admin.': '正在把 {name} 发给管理员。', 'That one is not saved.': '这张还没存过。', 'Deleted.': '删掉了。', 'Approved': '通过了', 'Not this time': '这次没通过', 'Waiting': '等着看',
+    'Published: everyone can see it now.': '发布了，大家都看得到。', 'Sent. An admin has to approve it before you can use it.': '发出去了。管理员同意以后你就能用。', 'Could not send that.': '没发出去。',
+    'Head · front': '头·前', 'Head · back': '头·后', 'Head · side': '头·侧', 'Head · top': '头·顶', 'Torso · front': '身体·前', 'Torso · back': '身体·后', 'Torso · side': '身体·侧', 'Arm · upper': '上臂', 'Arm · forearm': '前臂', 'Leg · thigh': '大腿', 'Leg · shin': '小腿',
+    'WRAPS AND IDEAS FROM PLAYERS': '玩家发来的涂装和点子', 'WRAPS': '涂装', 'WEAPON IDEAS': '武器点子', 'Nothing is waiting.': '没有要看的。', 'APPROVE': '同意', 'REFUSE': '不同意', 'I HAVE READ IT': '看过了',
+    // chat.js
+    'CHAT WITH THE FIGHTERS': '和角色聊天', 'EVERYBODY AT ONCE': '大家一起聊', 'Pick somebody to talk to. There you can also put them on your team, or against you.': '选一个人聊天。在里面还能让 TA 当你的队友，或者对手。', 'On your team': '你的队友', 'Against you': '你的对手', 'ON MY TEAM': '当队友', 'AGAINST ME': '当对手', 'Write something and see what they make of it. With @ and a name, only that one answers.': '写点什么，看看他们怎么说。写 @ 加名字，就只有那个人回答。',
+    // loadout-hub.js
+    'Saved Kits': '存好的装备', 'Kit name': '起个名字', 'Save Current Kit': '存下现在这套', 'Recommended Kits': '推荐搭配', 'Weapon Rankings': '哪把最强', 'PRIMARY WEAPONS': '主武器', 'SECONDARIES': '副武器', 'MELEES': '近战', 'UTILITIES': '道具', 'No saved kits yet.': '还没有存过。', 'Delete kit': '删掉',
+    'Next: Secondary': '下一步：副武器', 'Next: Melee': '下一步：近战', 'Next: Utility': '下一步：道具', 'Enter a kit name.': '先起个名字。', 'That kit name is already in use.': '这个名字用过了。', 'Delete a saved kit to make room.': '满了，先删掉一套。', 'Could not save this kit on this device.': '在这台设备上存不了。', 'Could not delete this kit.': '删不掉。', 'Choose a valid item for each slot first.': '先把四样都选好。', 'Kits can only be equipped before a match.': '开打前才能换整套。',
+    'The Lockdown': '守得住', 'Caffeine Crash': '跑得飞快', 'Headhunter': '一枪爆头', 'For The Realm': '骑士', 'No Brakes': '刹不住', 'Permafrost': '冻住他们', 'Steady Hand': '手很稳', 'Recipe for Disaster': '厨房大乱', 'Clown Convention': '小丑聚会', 'Bread & Butter': '百搭', 'Boots on Ground': '步兵',
+    'NOT YOURS YET. TAP ONE TO LOOK AT IT.': '还不是你的。点一个看看。', 'LEAVE MATCH': '离开比赛', 'Unavailable: {list}': '用不了：{list}', 'Deleted {name}.': '删掉了：{name}', 'Saved {name}.': '存好了：{name}', 'Free starter': '一开始就有', 'Restricted unlock': '特别解锁',
     // shop.js
     'BACK': '返回', 'PACKS': '套装', 'CHESTS': '宝箱', 'WHEEL': '转盘', 'UPGRADES': '升级', 'ABILITIES': '技能', 'UTILITY': '道具', 'GET DONUTS': '买甜甜圈', 'OWNED': '已有', 'BUY': '买', 'TRY IT FOR ONE MATCH': '试一局', 'WITH FRAGMENTS': '用碎片换',
     'Magazine': '弹匣', 'Damage': '伤害', 'Fire': '开火', 'keeps firing': '按住连发', 'one shot a click': '点一下打一发', 'Reach': '够到', 'Heals': '回血', 'Comes back after': '多久回来', 'Uses': '能用几次', 'Reload time': '换弹时间', '{n} m': '{n} 米', '{n} s': '{n} 秒',
@@ -40,7 +63,7 @@
     'You need {n} fragments and have {m}.': '要 {n} 个碎片，你有 {m} 个。', 'You need {n} donuts and have {m}.': '要 {n} 个甜甜圈，你有 {m} 个。', 'Buy {w} for {n} donuts?': '花 {n} 个甜甜圈买 {w} 吗？', 'Try {w} for one match, for {n} donuts?': '花 {n} 个甜甜圈试用 {w} 一局吗？', 'Unlock {w} for {n} fragments?': '用 {n} 个碎片换 {w} 吗？', 'New for you: {list}': '你会得到：{list}', 'Yours now: {list}': '现在是你的了：{list}', 'Buy the Admin Pass for {n} donuts? Every weapon is yours for 10 minutes.': '花 {n} 个甜甜圈买管理员通行证吗？10 分钟里所有武器随便用。', 'Buy a rare chest for {n} donuts?': '花 {n} 个甜甜圈买一个稀有宝箱吗？', 'Buy a common chest for {n} donuts?': '花 {n} 个甜甜圈买一个普通宝箱吗？', 'In the chest: {list}': '宝箱里有：{list}',
     // skins-windows.js, lobby-windows.js
     'YOUR LOOK': '我的样子', 'FIGURE': '角色', 'BY WEAPON': '按武器', 'FOR ALL WEAPONS': '全部武器', 'CASES': '皮肤箱', 'ONE WRAP FOR EVERYTHING': '一个涂装，全部武器都用', 'Every gun, melee weapon and utility wears it. To give one weapon its own, pick that weapon.': '所有枪、近战和道具都会换上。想给某一把单独换，就去选那把武器。',
-    'Search a weapon or a skin': '找武器或皮肤', 'No weapon or skin matches that.': '没有找到。', 'wraps': '涂装', '{n} skins': '{n} 个皮肤', '{n} skin': '{n} 个皮肤', 'PAINT YOUR OWN': '自己画一个', 'SEND A WEAPON IDEA': '提一个武器点子', 'BLACKOUT COLLECTION': '暗夜系列', 'Waiting for an admin to say yes': '等管理员同意', 'Locked.': '还没有解锁。',
+    'Search a weapon or a skin': '找武器或皮肤', 'No weapon or skin matches that.': '没有找到。', 'wraps': '涂装', '{n} skins': '{n} 个皮肤', '{n} skin': '{n} 个皮肤', 'SEND A WEAPON IDEA': '提一个武器点子', 'BLACKOUT COLLECTION': '暗夜系列', 'Waiting for an admin to say yes': '等管理员同意', 'Locked.': '还没有解锁。',
     'A pattern for this weapon only.': '只给这把武器用的花纹。', "A pattern for this weapon only. This gun's skin has its own paint, so the wrap will not show until you pick STOCK above.": '只给这把武器用的花纹。现在的皮肤自带颜色，要先在上面选「默认」，涂装才看得见。', 'From Gen 1 cases. A different look, the same weapon.': '从第一代皮肤箱里开出来。只换样子，武器不变。', 'A different thing in your hand. It does exactly the same.': '手里换成别的东西，用起来完全一样。', 'From Wrap Boxes in your backpack.': '从背包里的涂装盒开出来。',
     'Buy cases anywhere, open them in The Nexus. Each one holds one skin you do not have yet.': '在哪里都能买，要回大厅才能打开。每个箱子里有一个你还没有的皮肤。', 'The first skins.': '最早的一批皮肤。', 'A clockwork dragon with a breath of fire, a breaching rifle, a poppy for Remembrance Day.': '会喷火的发条龙、破门步枪、纪念日的虞美人。', 'Every skin that plays an animation when you draw it: crystals assembling into an AK, a balisong flipping open, a knife falling out of a black hole.': '拔出来时有动画的皮肤：水晶拼成 AK、蝴蝶刀翻开、刀从黑洞里掉出来。',
     '{n}/{m} · Press a kill to watch it. A star keeps it when the list is full, a pin puts it on top.': '{n}/{m} · 点一条就能重看。加星的不会被自动删掉，图钉让它排在最前面。', 'Slide kill': '滑铲击杀', 'Blade kill': '近战击杀', 'Explosive kill': '爆炸击杀', 'Favorite': '收藏', 'Pin': '置顶',
@@ -50,11 +73,11 @@
     // settings-windows.js
     'HOLD': '按住', 'TOGGLE': '按一下', 'SENSITIVITY': '灵敏度', 'RUN AGAIN': '再来一次', 'CLEAR RUNS': '清空记录', 'DRILL': '练习', 'RUNS': '次数', 'AVG HIT TIME': '平均用时', 'YOUR RUNS BY SENSITIVITY': '各个灵敏度的成绩', 'Runs cleared.': '记录清空了。',
     'The best one is in color. Change the sensitivity above and run again to compare.': '最好的一条有颜色。在上面换个灵敏度，再来一次，就能比较。', '{n}% ON TARGET': '{n}% 的时间对准了', '{n}% ACCURACY': '命中率 {n}%', 'Average error {n}°': '平均偏差 {n}°', '{hits} hits of {shots} shots · {secs} s': '{shots} 枪打中 {hits} 枪 · {secs} 秒', '{secs} s · {n}% on target': '{secs} 秒 · 对准 {n}%', '{hits} / 30 · {n}% accuracy': '{hits} / 30 · 命中率 {n}%', '{hits} hits · {shots} shots': '打中 {hits} · 开枪 {shots}', 'HOLD: aim for as long as you press. TOGGLE: press once to aim, once more to stop.': '「按住」：按着才瞄准。「按一下」：按一次开始瞄准，再按一次停。', 'VOLUME': '声音', 'PICTURE': '画面', 'MORE SETTINGS': '更多设置', 'SUSHI GAMES, RANKINGS, ACCOUNT': '寿司游戏、排行榜、账号',
-    'READY-MADE': '现成的', 'SHAPE': '形状', 'COLOR': '颜色', 'TEST SETTINGS · PRACTICE RANGE': '去靶场试试', 'AIM LAB': '瞄准练习', 'UNDO': '撤回', 'RESTORE PREVIOUS': '回到刚来时', 'ADMIN · combos are archived for everyone else': '管理员专用', 'Back': '返回',
+    'READY-MADE': '现成的', 'SHAPE': '形状', 'COLOR': '颜色', 'TEST SETTINGS · PRACTICE RANGE': '去靶场试试', 'AIM LAB': '瞄准练习', 'RESTORE PREVIOUS': '回到刚来时', 'ADMIN · combos are archived for everyone else': '管理员专用', 'Back': '返回',
     // the first screen, the ways to play, the ready kits, the first matches (game-sets.js, easy-start.js)
     'Modes': '换玩法', 'Weapons': '换武器', 'Shop': '商店', 'Nickname (or leave it empty)': '昵称（不填也行）',
     'LOBBY': '大厅', 'Back to The Nexus (Esc)': '回大厅（Esc）', 'Level {n}': '{n} 级', 'ADMIN': '管理员', 'ADMIN PANEL': '管理面板', 'Admin Pass: {n} min': '管理员通行证：还剩 {n} 分钟',
-    'STEALTH COLLECTION': '潜行系列', 'CHAT WITH THE FIGHTERS': '和角色聊天', 'SHOOT FX': '射击特效', 'KILL LOG': '击杀记录', 'WIKI': '说明书', 'DOWNLOAD ZIP': '下载单机版', 'ENTER UNLOCK CODE': '输入兑换码', 'CHANGE PASSWORD': '改密码', 'LOG OUT': '退出登录',
+    'STEALTH COLLECTION': '潜行系列', 'SHOOT FX': '射击特效', 'KILL LOG': '击杀记录', 'WIKI': '说明书', 'DOWNLOAD ZIP': '下载单机版', 'ENTER UNLOCK CODE': '输入兑换码', 'CHANGE PASSWORD': '改密码', 'LOG OUT': '退出登录',
     'You and 3 teammates against 3 bots': '你和 3 个队友，打 3 个机器人', '{mode} against bots': '{mode}，和机器人打', 'OR CHOOSE ANOTHER WAY TO PLAY': '或者换一种玩法',
     'BOTS': '机器人', 'HOW GOOD ARE THE BOTS?': '机器人要多厉害？', 'NIGHTMARE': '噩梦',
     'They aim badly and wait before they shoot': '瞄不准，开枪也慢', 'A fair fight': '打起来差不多', 'They use abilities and go for the same enemy': '会用技能，会一起打同一个人', 'Fast, and they come while you reload': '反应快，趁你换弹冲过来', 'They read how you move. For the very best': '能看穿你怎么走。留给最厉害的人',
@@ -81,7 +104,6 @@
     'Medkit: heals you': '医疗包：回血', 'Grenade: hold the button, let go to throw': '手雷：按住，松开就扔', 'Hit them': '用近战打', 'Change your weapons': '换武器',
     // the screens every player passes: first screen, lobby, settings, record, modes, countdown, end
     'STEALTH': '潜行', 'STATS': '战绩',
-    'WASD · MOVE | SPACE · JUMP | SHIFT · SLIDE | CTRL/C · CROUCH | MOUSE · AIM | LMB · USE | E · ADS | Q / 1-4 · SLOTS | R · RELOAD | G · ABILITY | Z / X · CHAT | TAB · SCORES | F · USE VEH/C4 | 📱 JOYSTICK + JUMP / SLIDE / CROUCH BUTTONS': 'WASD 走路 | 空格 跳 | Shift 滑铲 | Ctrl/C 蹲下 | 鼠标 瞄准 | 左键 使用 | E 开镜 | Q / 1-4 换武器 | R 换弹 | G 技能 | Z / X 聊天 | Tab 比分 | F 上车 / C4 | 📱 摇杆 + 跳 / 滑 / 蹲 按钮',
     'THE NEXUS': '枢纽大厅', 'Elevators on both sides': '两边有电梯', 'Training downstairs': '楼下是训练场', 'Sky Deck upstairs': '楼上是天台',
     'HYPERREALISTIC': '超真实', 'For fun: huge shake, flash, smoke, impacts, and pressure. Not recommended for competitive play.': '好玩用的：晃动、闪光、烟雾、冲击都很夸张。认真比赛别开。',
     'MUSIC': '音乐', 'Off unless you choose: see the skins other players have painted themselves. Off, everyone is in the standard skins.': '打开就能看到别的玩家自己画的皮肤。关着的时候，大家都穿标准皮肤。',
@@ -125,7 +147,7 @@
     'Got him on the ropes!': '他撑不住了！', 'Pressing the advantage!': '趁机追上去！', "Now's the time!": '就是现在！', 'MELEE!': '近战！', 'RAAAH!': '哇呀呀！', 'INCOMING!': '来了！', 'Behind cover!': '我躲好了！', 'Hiding!': '藏起来！', 'Wait...': '等等……',
     'I see him!': '看到他了！', 'Target!': '发现目标！', 'There!': '在那儿！', 'GOT ONE!': '打倒一个！', 'Down!': '倒了！', 'Kill confirmed!': '确认击倒！', 'Holding position': '守在这儿', 'Long range': '远距离', 'Scoping in': '开镜了', 'Holding here': '我守这里', 'Defensive': '防守中', 'Where are you...': '你在哪儿……', 'Hunting': '找人中', 'Come out!': '出来！',
     // lobby bar, backpack and wrap boxes
-    'WEAPONS': '武器',
+    'OPEN ({n})': '打开（{n}）', 'None yet': '还没有', 'Scores': '比分', 'Use': '使用',     'WEAPONS': '武器',
     'BACKPACK': '背包',
     'SETTINGS': '设置',
     'Lobby menu': '大厅菜单',
@@ -160,7 +182,7 @@
     'Clear all': '全部清除',
         'Fighter {n}': '战士 {n}',
     'Deployment: {n} / {max}': '部署：{n} / {max}',
-    'BLUE {n}': '蓝队 {n}',
+    'BLUE {n}': '蓝队 {n}', 'press {k} to start': '按 {k} 开打', 'tap START to start': '点「开打」',
     'RED {n}': '红队 {n}',
     'Battle paused': '战斗已暂停',
     'Battle in progress': '战斗进行中',
@@ -721,7 +743,6 @@
     'KILLCAM (AFTER YOU DIE)': '击杀回放（阵亡后）', 'REPLAY': '回放', 'LIVE VIEW': '实时视角',
     'That key is reserved.': '这个键已被保留。',
     'Click a key, then press the new one. Esc cancels. Taking a key that is already in use swaps the two actions.': '点一个键，再按下新的键。按 Esc 取消。如果新键已经有别的用处，两个会互换。',
-    '🗑 F · SWAP WEAPONS': '🗑 F · 换武器',
     'SCOREBOARD': '计分板', 'NAME': '名字', 'KILLS': '击杀', 'DEATHS': '阵亡', 'HP': '生命',
     'YOU DIED': '你阵亡了',
     'Respawning in 3s...': '3 秒后复活…',
@@ -757,13 +778,10 @@
     '⚔️ JUST FOUGHT · TAP TO 1V1 THEM': '⚔️ 刚才交过手 · 点「约战」马上单挑',
     'nemesis': '宿敌', 'top of the match': '本局最强', 'beat you last time': '上局赢了你',
     'killed you {n}x': '击杀你 {n} 次', 'you killed them {n}x': '你击杀他 {n} 次',
-    '{n} kills this match': '本局 {n} 杀',
-    '{n} kills on you': '击杀你 {n} 次', 'you got them {n}': '你击杀他 {n} 次', '{n} wins': '{n} 场胜利',
+        '{n} kills on you': '击杀你 {n} 次', 'you got them {n}': '你击杀他 {n} 次', '{n} wins': '{n} 场胜利',
     'played with you': '一起打过',
     'Chill zone · ⚔️ DUEL picks your 1V1 · the blue/red pads run 2V2 and 3V3':
       '休闲区 · 点「⚔️ 约战」挑人单挑 · 站上红蓝台子打 2V2 / 3V3',
-    '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · press F to start': '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · 按 F 开打',
-    '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · tap START to start': '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · 点「开打」',
     // ⚔️ challenging a real player in The Nexus (#46)
     'REAL PLAYERS HERE ({n})': '大厅里的真人玩家（{n}）',
     'Nobody else is in The Nexus right now — send a friend the link.': '枢纽大厅现在只有你——把链接发给朋友一起玩。',
@@ -841,8 +859,7 @@
     'Heal': '治疗', 'Quick Heal': '快速治疗', 'Auto Heal': '自动治疗', 'Heal Drone': '治疗无人机', 'Utility': '道具', 'Teleport': '传送',
     'Resupply': '补给', 'Buff': '增益', 'Trap': '陷阱', 'Decoy': '诱饵', 'Magnet': '磁铁', 'Mobility': '机动', 'Drone': '无人机',
     'Stun': '眩晕', 'Launch': '弹射', 'Auto Turret': '自动炮塔', 'Admin': '管理员',
-    'PRIMARY WEAPONS': '主武器', 'SECONDARIES': '副武器', 'MELEES': '近战武器', 'UTILITIES': '道具',
-    'Curated meta builds - tap to equip. Missing items show in the shop.': '精选强势搭配——点一下就装备。缺的物品会在商店里显示。',
+        'Curated meta builds - tap to equip. Missing items show in the shop.': '精选强势搭配——点一下就装备。缺的物品会在商店里显示。',
     '⚠ unowned items': '⚠ 有未拥有的物品',
     "Can't equip \"{name}\" — missing/unowned items:\n\n• {items}\n\nBuy or trial them in the shop first.": '装备不了「{name}」——缺少这些物品：\n\n• {items}\n\n先去商店购买或试用。',
     'CHANGE LOADOUT': '更换装备',

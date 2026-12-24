@@ -171,10 +171,10 @@
     current = null;
     const after = u.after ? R.tierOf(u.after.points) : null, before = u.before;
     let msg;
-    if (u.result === 'void') msg = '🏆 Ranked: ' + (u.why || 'no change');
+    if (u.result === 'void') msg = 'Ranked: ' + (u.why || 'no change');
     else {
       const sign = u.delta > 0 ? '+' : '';
-      msg = '🏆 ' + sign + u.delta + ' RR · ' + (u.result === 'win' ? 'WIN' : u.result === 'loss' ? 'LOSS' : 'DRAW') + (u.why === 'forfeit' ? ' (forfeit)' : '') +
+      msg = sign + u.delta + ' RR · ' + (u.result === 'win' ? 'WIN' : u.result === 'loss' ? 'LOSS' : 'DRAW') + (u.why === 'forfeit' ? ' (forfeit)' : '') +
         (after ? ' · ' + (before && before.label !== after.label ? inTheirLanguage(before.label) + ' → ' : '') + inTheirLanguage(after.label) : '') + (u.farmed ? ' · repeat opponent: reduced' : '');
     }
     if (typeof pushFeedLine === 'function') { try { pushFeedLine(msg, '', u.delta > 0 ? '#7dffa0' : u.delta < 0 ? '#ff8a8a' : '#ffd86a', false); } catch (e) {} }

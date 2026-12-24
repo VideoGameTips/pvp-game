@@ -100,8 +100,3 @@
   #overlay #sushi-why { display: none; }
   #overlay #welcome-back { grid-column: 1; grid-row: 1; margin: 0; }
 }
-
-/* The end of a match, on the site's rankings (sushi-login.js). The card is the site's; here is only its place. */
-#match-over-sushi { width: min(430px, 100%); font: 500 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif; color: #a99c8d; }
-#match-over-sushi:empty { display: none; }
-@media (max-height: 480px) { #match-over-sushi { position: absolute; top: 8px; right: max(8px, env(safe-area-inset-right)); width: min(310px, 36vw); } }

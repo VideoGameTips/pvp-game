@@ -4,6 +4,7 @@
   --w-page: #100c0a; --w-bg: #1a1411; --w-raise: #261e19; --w-line: #473a31;
   --w-text: #f6f0e7; --w-dim: #c2b5a6; --w-accent: #ff7a59; --w-main: linear-gradient(135deg, #ff9b74, #ff7a59); --w-on-accent: #1b100c;
   --w-good: #8fe3ae; --w-gold: #ffd16b; --w-bad: #ff9b8b;
+  --h-bg: #100c0ad9; --h-line: #f6f0e740;                         /* what lies on the picture of the game */
   --w-R: 16px; --w-r: 11px; --w-shadow: 0 18px 60px rgba(0, 0, 0, .6);
   --w-face: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
   --w-font: 500 15px/1.5 var(--w-face);
@@ -165,25 +166,6 @@ textarea.field { padding: 10px 12px; resize: vertical; }
 .lobby-actions { position: sticky; bottom: -24px; padding: 10px 0 14px; background: var(--w-page); }
 .lobby-fact { margin: 14px 0 0; padding: 12px 18px; border-radius: var(--w-r); background: var(--w-bg); color: var(--w-dim); }
 
-/* The windows of game.js write their sizes into the code, many of the words 9 to 11 px. Here is the least a word in a
-   window may be, the least a button may be, and what lies on top of what. How Esc closes them: windows.js. */
-
-:is(#range-panel, #char-chat-panel, #pixelizer-panel, #wrapq-panel, #pvp-searching, #comms-menu)
-  :is([style*="font-size:8px"], [style*="font-size:9px"], [style*="font-size:10px"], [style*="font-size:11px"], [style*="font-size:12px"],
-      [style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 10px"], [style*="font-size: 11px"], [style*="font-size: 12px"],
-      .pxb, .lc-type, .lc-stats, .catalog-status) { font-size: 13px !important; }
-#wrapq-panel, #pixelizer-panel { font-size: 13px !important; }
-
-/* ✕ is big enough to be hit, also with a thumb. */
-:is(#char-chat-panel, #wrapq-panel, #pixelizer-panel)
-  :is(button[id$="-close"], button[id$="-exit"]) { min-width: 40px; min-height: 40px; }
-
-@media (max-width: 700px), (max-height: 500px) {
-  :is(#range-panel, #char-chat-panel, #wrapq-panel, #pvp-searching, #comms-menu)
-    :is([style*="font-size:8px"], [style*="font-size:9px"], [style*="font-size:10px"], [style*="font-size:11px"], [style*="font-size:12px"],
-        [style*="font-size:13px"], [style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 10px"], [style*="font-size: 11px"],
-        [style*="font-size: 12px"], [style*="font-size: 13px"]) { font-size: 14px !important; }
-}
 /* An iPhone zooms the page into a field whose words are smaller than 16 px, and does not zoom out again. */
 @media (pointer: coarse) {
   :is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]), select, textarea) { font-size: 16px !important; }
@@ -237,3 +219,64 @@ textarea.field { padding: 10px 12px; resize: vertical; }
   .page-bar { gap: 11px; } .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .shelf { grid-template-columns: 1fr 1fr; } .shop-item > img { height: 96px; }
   .wheel-side { grid-template-columns: minmax(0, 300px); gap: 18px; }
 }
+
+/* A question in the middle, above everything (uiDialog). */
+.ui-dialog-wrap { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 16px; background: rgba(0, 0, 0, .6); }
+.ui-dialog { box-sizing: border-box; width: min(420px, 100%); padding: 22px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); box-shadow: var(--w-shadow); color: var(--w-text); font: var(--w-font); font-size: 16px; }
+.ui-dialog-msg { max-height: 55vh; margin-bottom: 18px; overflow-y: auto; white-space: pre-line; }
+.ui-dialog-input { box-sizing: border-box; width: 100%; min-height: 46px; margin: 0 0 16px; padding: 0 13px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-page); color: var(--w-text); font: inherit; }
+.ui-dialog-btns { display: flex; justify-content: flex-end; gap: 10px; }
+.ui-dialog-btns button { min-width: 92px; min-height: 46px; padding: 0 18px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; font-weight: 700; cursor: pointer; }
+.ui-dialog-btns .ui-ok { border: 0; background: var(--w-main); color: var(--w-on-accent); }
+.ui-dialog :is(button, input):focus-visible { outline: 3px solid var(--w-text); outline-offset: 2px; }
+@media (max-width: 480px) { .ui-dialog-btns button { flex: 1; } }
+
+/* Buttons that lie on the game: the lobby's rows. */
+.hud-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 15px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); color: var(--w-text); font: 700 15px/1 var(--w-face); white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.hud-btn:hover, .hud-btn:focus-visible { border-color: var(--w-accent); background: var(--w-raise); }
+.hud-btn[hidden] { display: none; }
+.hud-btn kbd, .hud-say kbd, #controls-hint kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--w-text); color: var(--w-page); font: 700 13px/1 var(--w-face); }
+body.touch-ui .hud-btn { padding: 0 11px; font-size: 14px; } body.touch-ui .hud-btn kbd { display: none; }
+/* What a key would do here, in the lower middle. */
+.hud-say { display: flex; align-items: center; gap: 9px; padding: 10px 18px; border: 1px solid var(--w-gold); border-radius: var(--w-r); background: var(--h-bg); color: var(--w-text); font: 700 16px/1.4 var(--w-face); white-space: nowrap; pointer-events: none; }
+/* Pick one with a key or a tap while the game goes on: quick chat, emotes. */
+.hud-menu { position: fixed; left: 50%; bottom: 118px; z-index: 9600; transform: translateX(-50%); display: none; box-sizing: border-box; width: min(360px, calc(100vw - 20px)); max-height: calc(100dvh - 150px); overflow-y: auto; padding: 8px 12px 12px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: color-mix(in srgb, var(--w-bg) 94%, transparent); box-shadow: var(--w-shadow); color: var(--w-text); font: var(--w-font); }
+.hud-menu.wide { width: min(620px, calc(100vw - 20px)); }
+.hud-menu header { display: flex; align-items: center; justify-content: space-between; }
+.hud-picks { display: grid; gap: 6px; } .wide .hud-picks { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.hud-menu :is(.hud-picks button, .hud-more) { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 12px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.hud-menu .hud-more { width: 100%; margin-top: 6px; border: 0; background: none; color: var(--w-dim); }
+.hud-menu button:hover { border-color: var(--w-accent); color: var(--w-text); }
+.hud-menu kbd { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 6px; background: var(--w-text); color: var(--w-page); font: 700 13px/1 var(--w-face); }
+@media (max-height: 500px) { .hud-menu { bottom: 8px; max-height: calc(100dvh - 16px); } #comms-menu .hud-picks { grid-template-columns: 1fr 1fr; } #comms-menu { width: min(560px, calc(100vw - 20px)); } }
+#vchat-box { position: fixed; left: 50%; bottom: 150px; z-index: 9600; transform: translateX(-50%); width: min(400px, calc(100vw - 24px)); } #vchat-box input { width: 100%; box-shadow: var(--w-shadow); }
+
+#range-hud { display: none; position: absolute; top: 62px; left: 50%; z-index: 49; transform: translateX(-50%); pointer-events: auto; font-variant-numeric: tabular-nums; } body.touch-ui #range-hud { top: 88px; } @media (orientation: landscape) { body.touch-ui #range-hud { top: 48px; } }
+
+/* Something was won (contractToast). */
+.won { position: fixed; left: 50%; top: 14%; z-index: 100002; transform: translateX(-50%); display: grid; gap: 3px; max-width: 90vw; padding: 12px 24px; border: 1px solid var(--tint); border-radius: var(--w-R); background: var(--h-bg); color: var(--w-text); font: var(--w-font); text-align: center; pointer-events: none; transition: opacity .5s, transform .5s; }
+.won small { color: var(--tint); font-size: 14px; font-weight: 700; } .won b { font-size: 19px; } .won.gone { opacity: 0; transform: translate(-50%, -12px); }
+
+/* A kill again, from six cameras (openKillTheater). */
+#theater-overlay { position: fixed; inset: 0; z-index: 9600; color: var(--w-text); font: var(--w-font); pointer-events: none; }
+#theater-overlay header { position: absolute; z-index: 1; inset: 8px 8px auto; display: flex; align-items: center; gap: 8px; } #theater-overlay header b { margin-right: auto; padding: 10px 15px; border-radius: var(--w-r); background: var(--h-bg); }
+#theater-overlay .hud-btn { pointer-events: auto; } #theater-overlay .rec { border-color: var(--w-bad); color: var(--w-bad); }
+#theater-overlay .pane { position: absolute; padding: 60px 12px 0; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px #000; } #theater-overlay .pane:nth-of-type(n + 3) { padding-top: 8px; }
+
+/* Painting your own (pixelizer.js). */
+.px { display: grid; grid-template-columns: 320px 1fr; gap: 20px; margin-top: 14px; } .px > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.px label { color: var(--w-dim); font-size: 14px; } .px label > .field { width: 100%; margin-top: 4px; } .px label.field-row { align-items: center; } .px .field-row > [type=color] { flex: none; width: 44px; height: 36px; padding: 0; border: 1px solid var(--w-line); border-radius: 8px; background: none; cursor: pointer; }
+#px-edit { width: 100%; max-width: 320px; aspect-ratio: 1; height: auto; border: 1px solid var(--w-line); border-radius: 8px; cursor: crosshair; touch-action: none; } #px-prev { align-self: center; width: 150px; height: 225px; border-radius: 8px; background: var(--w-page); image-rendering: pixelated; }
+.px-tools { display: grid; gap: 6px; } .px-dots { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 4px; } .px-dots button { height: 30px; padding: 0; border: 1px solid #0008; border-radius: 6px; cursor: pointer; } .px .btn { flex: 1; }
+#wrapq-panel canvas { width: 100%; height: auto; border-radius: 7px; image-rendering: pixelated; } .said { white-space: pre-wrap; }
+@media (max-width: 700px) { .px { grid-template-columns: 1fr; } #px-edit { align-self: center; } }
+
+/* Talking to the fighters (chat.js). */
+.cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-top: 12px; }
+.cast button { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 64px; padding: 8px 11px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: inherit; font: inherit; text-align: left; cursor: pointer; } .cast button:hover { border-color: var(--w-accent); }
+.cast span { min-width: 0; } .cast :is(b, small, em) { display: block; line-height: 1.35; } .cast small { color: var(--w-dim); font-size: 14px; } .cast em { font-size: 14px; font-style: normal; font-weight: 700; }
+.cc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .cc-head p { flex: 1; margin: 0; color: var(--w-dim); }
+#cc-msgs { display: flex; flex-direction: column; gap: 9px; height: min(340px, 42dvh); margin: 12px 0; padding: 4px 2px; overflow-y: auto; overscroll-behavior: contain; }
+.cc-msg { display: flex; align-items: flex-start; gap: 8px; max-width: 86%; } .cc-msg p { margin: 0; padding: 8px 12px; border-radius: 4px 14px 14px; background: var(--w-raise); overflow-wrap: anywhere; } .cc-msg p b { display: block; font-size: 14px; }
+.cc-msg.mine { align-self: flex-end; } .cc-msg.mine p { border-radius: 14px 14px 4px; background: var(--w-main); color: var(--w-on-accent); }
+.big { color: var(--w-accent); font-size: 26px; font-weight: 800; }

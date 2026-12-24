@@ -130,32 +130,22 @@
     body.touch-ui #btn-reload-mobile.pulse { animation: reloadPulse 0.8s ease-in-out infinite; }
 
     /* 🛋️ The Nexus's own tag, where the score strip sits in a match (#35) */
-    #lobby-tag {
-      display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-      padding: 5px 14px; border-radius: 8px; background: rgba(0,0,0,0.55); border: 1px solid rgba(170,255,170,0.45);
-      color: #aaffaa; font: 700 13px/1.3 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      letter-spacing: 1px; white-space: nowrap; pointer-events: none;
-    }
-    body.touch-ui #lobby-tag { top: 52px; }
-    @media (orientation: landscape) { body.touch-ui #lobby-tag { top: 8px; } }
+    #lobby-tag, #lobby-stats { display: none; position: absolute; box-sizing: border-box; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); white-space: nowrap; pointer-events: none; }
+    #lobby-tag { top: 14px; left: 50%; transform: translateX(-50%); padding: 11px 16px; color: var(--w-good); font-size: 14px; line-height: 20px; font-weight: 700; }
+    body.touch-ui #lobby-tag { top: 56px; padding: 4px 12px; }
+    @media (orientation: landscape) { body.touch-ui #lobby-tag { top: 8px; padding: 11px 14px; } }
 
-    /* ⭐ Level and win streak, top right under the settings button: what you have been doing, at a glance.
-       Narrow on purpose -- the key list is centred across the top of the lobby and this has to clear it. */
-    #lobby-stats {
-      display: none; position: absolute; top: 54px; right: 12px; width: 176px; box-sizing: border-box;
-      padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,214,102,0.45);
-      color: #ffe9a8; font: 700 13px/1.35 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      letter-spacing: 1px; white-space: nowrap; pointer-events: none;
-    }
+    /* Level and win streak, top right: what you have been doing, at a glance. */
+    #lobby-stats { top: 14px; right: 14px; width: 186px; padding: 8px 12px; color: var(--w-text); font-size: 14px; line-height: 1.4; font-weight: 700; }
     #lobby-stats .ls-row { display: flex; align-items: center; gap: 8px; }
-    #ls-lv { color: #ffd23f; font-size: 14px; }
+    #ls-lv { color: var(--w-gold); }
     #ls-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.18); overflow: hidden; }
-    #ls-fill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffcc33, #ff8a1f); transition: width 0.6s ease; }
+    #ls-fill { display: block; height: 100%; width: 0; background: var(--w-main); transition: width 0.6s ease; }
     #ls-streak { margin-top: 2px; }
-    #ls-streak.cold { color: #9aa3ad; }
-    #ls-streak.hot #ls-n { color: #ff8a1f; }
-    #ls-sub { margin-top: 1px; font-weight: 600; font-size: 13px; letter-spacing: 0; color: #d9c89c; gap: 5px; }
-    body.touch-ui #lobby-stats { top: 100px; right: 52px; width: 158px; font-size: 13px; letter-spacing: 0; padding: 5px 8px; }   /* beside the column of weapon icons, not under it */
+    #ls-streak.cold { color: var(--w-dim); }
+    #ls-streak.hot :is(#ls-n, #ls-fire) { color: var(--w-accent); }
+    #ls-sub { justify-content: space-between; color: var(--w-dim); font-weight: 600; }
+    body.touch-ui #lobby-stats { top: 100px; right: 8px; width: 158px; padding: 5px 10px; }
     @media (orientation: landscape) { body.touch-ui #lobby-stats { top: 52px; right: 176px; } }   /* sideways the icons are a row in that corner */
 
     /* 🧭 Incoming damage (#36): an arc on the ring around the crosshair, turned toward the shooter;
@@ -256,11 +246,7 @@
       animation: mfIn 0.22s ease-out; transition: opacity 0.6s;
     }
     .mf-big { font-weight: bold; font-size: 14px; }
-    /* 💡 The fun fact, on screens where you have time to read it (#29) */
-    .fun-fact {
-      margin-top: 14px; max-width: 560px; align-self: center; text-align: center;
-      font-family: 'Courier New', monospace; font-size: 13px; line-height: 1.5; color: #ffcc66; opacity: 0.85;
-    }
+    .fun-fact { align-self: center; max-width: 560px; margin-top: 14px; color: var(--w-dim); font: var(--w-font); text-align: center; }      /* where there is time to read it */
     .mf-s { color: #ccd0d6; font-size: 13px; margin-left: 6px; }
     @keyframes mfIn { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -272,56 +258,6 @@
     #spectator-hud button { pointer-events:auto; min-height:40px; padding:8px 12px; border:1px solid #738b96;
       border-radius:4px; background:#26363d; color:#fff; cursor:pointer; font:inherit; }
     #spectator-actions { display:flex; gap:6px; justify-content:center; }
-
-    /* ── Match over screen ── */
-    #match-over-screen {
-      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.88); align-items: center; justify-content: center;
-      flex-direction: column; z-index: 110; color: #fff;
-      font-family: 'Courier New', monospace; gap: 14px;
-      padding: 16px; box-sizing: border-box; text-align: center;
-      justify-content: flex-start; justify-content: safe center; overflow-y: auto;
-    }
-    #match-over-screen > * { flex-shrink: 0; }
-    /* Scales down so "🏆 VICTORY" fits a 375px phone instead of running off both edges. */
-    #match-over-title { font-size: clamp(34px, 11vw, 64px); font-weight: 900; letter-spacing: clamp(3px, 1.2vw, 8px); text-shadow: 0 0 40px currentColor; }
-    #match-over-sub   { font-size: 16px; color: #aaa; letter-spacing: 3px; }
-    #match-over-score { font-size: 18px; color: #ddd; letter-spacing: 2px; margin: 8px 0 0; }
-    #match-over-stats { font-size: 14px; color: #bbb; letter-spacing: 2px; }
-    #match-over-actions { display: flex; flex-direction: column; gap: 10px; width: min(340px, 100%); margin-top: 10px; }
-    #match-over-actions button {
-      color: #fff; border-radius: 6px; cursor: pointer; letter-spacing: 3px;
-      font-family: 'Courier New', monospace;
-    }
-    #play-again-btn {
-      min-height: 64px; background: #e74c3c; border: none; font-size: 20px; font-weight: bold;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    }
-    #play-again-btn:hover { background: #c0392b; }
-    #play-again-sub { font-size: 13px; font-weight: normal; letter-spacing: 0; color: #ffe3de; }
-    .mo-secondary { min-height: 52px; background: transparent; border: 1px solid #555; font-size: 14px; }
-    .mo-secondary:hover { border-color: #aaa; }
-    /* A phone on its side (~410 px tall): all three buttons on screen at once — the last one used to sit
-       half under the bottom edge. Smaller title, tighter gaps, the two secondary buttons side by side. */
-    /* The match reward, inside the card instead of floating over it (#29) */
-    #match-over-reward {
-      display: none; font-size: 14px; color: #ffdd55; background: rgba(255,221,85,0.09);
-      border-radius: 8px; padding: 5px 14px; letter-spacing: 1px;
-    }
-    /* ⚔️ JUST FOUGHT — the people worth challenging again (#31) */
-    #match-over-rivals { width: min(430px, calc(100vw - 32px)); text-align: left; }
-    .mo-rivals-head { font-size: 14px; letter-spacing: 0; color: #ffcc55; text-align: center; margin-bottom: 6px; }
-
-    @media (max-height: 480px) {
-      #match-over-screen { gap: 6px; padding: 10px 16px; }
-      #match-over-rivals { width: min(520px, calc(100vw - 24px)); }
-      .mo-rivals-head { margin-bottom: 3px; }
-      #match-over-title { font-size: 34px; }
-      #match-over-score { margin: 0; }
-      #match-over-actions { display: grid; grid-template-columns: 1fr 1fr; width: min(480px, 100%); margin-top: 4px; }
-      #play-again-btn { grid-column: 1 / -1; min-height: 56px; }
-      .mo-secondary { min-height: 46px; }
-    }
 
     /* ── Pre-match countdown overlay ── */
     #countdown-overlay {
@@ -380,78 +316,11 @@
     .ws-slot .ws-name { font-size: 14px; font-weight: bold; }
     .ws-slot .ws-type { font-size: 13px; color: #c3c8d0; }
 
-    /* ── Loadout screen ── */
-    #loadout-screen {
-      position: fixed; top:0; left:0; width:100%; height:100%;
-      background: rgba(0,0,0,0.92); display: none; flex-direction: column;
-      align-items: center; justify-content: flex-start; z-index: 95; color: #fff;
-      font-family: 'Courier New', monospace; padding: 28px 18px 22px; overflow: hidden;
-    }
-    #loadout-screen h2 { font-size: 28px; letter-spacing: 4px; color: #e74c3c; margin-bottom: 16px; flex: 0 0 auto; }
-    #loadout-cols { display: flex; gap: 18px; min-height: 0; flex: 1 1 auto; max-width: 1040px; width: 100%; }
-    .loadout-col { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; }
-    .loadout-col-title { font-size: 13px; letter-spacing: 1px; color: #a9b0bb; margin-bottom: 8px; text-align: center; }
-    #loadout-primary-list, #loadout-secondary-list,
-    #loadout-melee-list, #loadout-support-list {
-      display: flex; flex-direction: column; gap: 6px;
-      overflow-y: auto; padding-right: 4px; min-height: 0; overscroll-behavior: contain;
-    }
-    .loadout-card {
-      background: rgba(255,255,255,0.05); border: 1px solid #333; border-radius: 6px;
-      padding: 7px 10px; cursor: pointer; transition: all 0.1s;
-      display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 9px; align-items: center;
-      min-height: 78px; flex-shrink: 0; box-sizing: border-box;
-    }
-    .loadout-card:hover  { background: rgba(255,255,255,0.1); border-color: #666; }
-    .loadout-card.selected { background: rgba(231,76,60,0.25); border-color: #e74c3c; }
-    .lc-skins-btn { display: none; margin-top: 6px; padding: 4px 10px; font-family: inherit; font-size: 13px; letter-spacing: 0;
-      background: #2a2410; color: #ffdd55; border: 1px solid #ccaa44; border-radius: 4px; cursor: pointer; }
-    .loadout-card.selected .lc-skins-btn { display: inline-block; }
-    .lc-preview {
-      height: 42px; border-radius: 5px; overflow: hidden; display: flex; align-items: center; justify-content: center;
-      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
-      border: 1px solid rgba(255,255,255,0.08);
-    }
-    .lc-preview img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.6)); }
-    .lc-preview.empty::after { content: "?"; color: #777; font-size: 18px; font-weight: bold; }
-    .lc-copy { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
-    .loadout-card > :nth-child(n+3) { grid-column: 1 / -1; }
-    .lc-name  { font-size: 15px; font-weight: bold; }
-    .lc-type  { font-size: 13px; color: #a9b0bb; margin: 1px 0; }
-    .lc-stats { font-size: 13px; color: #c3c8d0; }
-    #loadout-ready-btn {
-      margin-top: 16px; background: #e74c3c; color: #fff; border: none;
-      padding: 12px 48px; font-size: 18px; border-radius: 4px; cursor: pointer;
-      letter-spacing: 2px; transition: background 0.15s; flex: 0 0 auto;
-    }
-    #loadout-ready-btn:disabled { background: #555; cursor: default; }
-    /* "Auto in 8s · tap any item to stay" under READY while the death countdown runs (#20) */
-    #loadout-ready-btn .auto-respawn-sub { display: block; margin-top: 3px; font-size: 13px; letter-spacing: 0; opacity: 0.9; }
-    #loadout-ready-btn:not(:disabled):hover { background: #c0392b; }
-
-    @media (max-width: 620px) {
-      #loadout-screen { padding: 18px 12px 16px; }
-      #loadout-screen h2 { font-size: 22px; margin-bottom: 8px; }
-      #best-loadouts-btn { position: static !important; margin: 0 0 10px; }
-      #loadout-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-      .lc-name { font-size: 13px; }
-      .loadout-card { grid-template-columns: 52px minmax(0, 1fr); gap: 7px; min-height: 74px; padding: 6px 7px; }
-      .lc-preview { height: 34px; }
-      #loadout-ready-btn { width: min(280px, 100%); padding: 11px 24px; }
-    }
-
     #scope-overlay {
       position: absolute; top:0; left:0; width:100%; height:100%;
       display: none; pointer-events: none;
     }
     #scope-canvas { width: 100%; height: 100%; }
-
-    #controls-hint {
-      position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%);
-      font-size: 11px; color: #555; text-align: center; letter-spacing: 1px;
-    }
-    /* Below ~900px the one-line key list wraps upward into the weapon slots and health bar. */
-    @media (max-width: 900px) { #controls-hint { display: none; } }
 
     #ability-hud {
       position: absolute; bottom: 130px; right: 30px;
@@ -534,16 +403,7 @@
     #frag-fuse.urgent::-webkit-progress-value { background:#ff4b36; }
     #frag-fuse.urgent::-moz-progress-bar { background:#ff4b36; }
 
-    #interact-hint {
-      position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%);
-      background: rgba(0,0,0,0.72); border: 1px solid #4caf50; border-radius: 20px;
-      padding: 6px 18px; font-size: 13px; color: #4caf50; letter-spacing: 1px;
-      display: none; white-space: nowrap;
-      animation: hint-pulse 1s ease-in-out infinite alternate;
-    }
-    @keyframes hint-pulse {
-      from { opacity: 0.7; } to { opacity: 1; box-shadow: 0 0 8px rgba(76,175,80,0.6); }
-    }
+    #interact-hint { display: none; position: absolute; bottom: 122px; left: 50%; transform: translateX(-50%); }
 
     #btn-interact {
       position: absolute; pointer-events: all; z-index: 60;
@@ -567,15 +427,6 @@
     #btn-jump   { left: 280px; bottom: 60px;  background: rgba(120,220,120,0.7); border: 2px solid rgba(160,255,160,0.9); }
     #btn-jump.pressed   { background: rgba(160,255,160,0.95); transform: scale(0.92); }
     #mobile-controls.active #btn-slide, #mobile-controls.active #btn-crouch, #mobile-controls.active #btn-jump { display: flex; }
-
-    /* One frame for the windows that are not built by PVP_UI (windows.js) yet. */
-    #char-chat-panel {
-      top: max(8px, 6vh) !important; left: 50% !important; transform: translateX(-50%) !important;
-      width: min(640px, calc(100vw - 16px)) !important; min-width: 0 !important; max-width: none !important;
-      max-height: calc(100vh - max(8px, 6vh) - 8px) !important; max-height: calc(100dvh - max(8px, 6vh) - 8px) !important;
-      box-sizing: border-box !important;
-    }
-    @media (max-width: 460px) { #best-loadouts-panel { width: 100vw !important; } }
 
     /* ── Touch layout: body.touch-ui (set together with #mobile-controls.active) ──
        #14 fixed the overlaps; #29 makes it small: every button is an icon, translucent
@@ -689,12 +540,10 @@
       width: 36px; height: 36px; padding: 0 !important; font-size: 0 !important; line-height: 32px; text-align: center;
     }
     body.touch-ui #floating-settings-btn::before { content: '⚙'; font-size: 19px; }
-    body.touch-ui #lobby-modes-btn   { top: 6px !important; left: 8px !important; padding: 7px 14px; font-size: 13px; }
     /* The score strip opens the scoreboard on a tap — phones have no Tab key (#44) */
     body.touch-ui #match-hud         { pointer-events: auto; cursor: pointer; }
     body.touch-ui #match-hud::after  { content: '▾'; margin-left: 2px; opacity: 0.55; font-size: 11px; }
     body.touch-ui #scoreboard        { pointer-events: auto; max-height: calc(100vh - 24px); overflow-y: auto; padding: 12px 18px; box-sizing: border-box; min-width: min(320px, calc(100vw - 24px)); }
-    body.touch-ui #lobby-duel-btn    { top: 6px !important; left: 116px !important; padding: 7px 14px; font-size: 13px; }
     body.touch-ui #kills             { top: 14px; right: 52px; font-size: 13px; }
     /* Portrait (the default here): ⚙ and kills on row 1 (the lobby's MODES / DUEL chips share
        it on the left), the score strip on row 2, the weapon icons as a column down the right
@@ -737,7 +586,7 @@
     body.touch-ui #ammo-reserve      { font-size: 13px; }
     body.touch-ui #spawn-shield      { top: auto !important; bottom: 124px; left: 86px; transform: none; font-size: 11px; padding: 3px 9px;
                                        letter-spacing: 1px; white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
-    body.touch-ui #lobby-prompt      { top: auto !important; bottom: 170px !important; max-width: calc(100vw - 32px); font-size: 13px; padding: 5px 12px; }
+    body.touch-ui #lobby-prompt      { bottom: calc(256px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); white-space: normal; font-size: 14px; padding: 8px 14px; }
     body.touch-ui #interact-hint     { display: none !important; } /* the SWAP / DUEL button replaces it */
     /* On a phone the feed is tighter and lighter — it can hold four lines without
        becoming a wall of boxes down the left edge. */
@@ -772,7 +621,7 @@
 
       body.touch-ui #msg-feed        { top: 48px; width: 240px; max-height: calc(100vh - 232px); }
       body.touch-ui #spawn-shield    { bottom: 80px; left: 146px; }   /* beside the health bar: the feed owns the upper left */
-      body.touch-ui #lobby-prompt    { top: 118px !important; bottom: auto !important; }
+      body.touch-ui #lobby-prompt    { bottom: 70px; }
     }
 
     /* ── ✋ Move-the-buttons mode (⚙ → 🎮 CONTROLS → MOVE BUTTONS) ─────────────────────────
@@ -839,34 +688,6 @@
     body:not(.touch-ui) .ws-slot.active { border-color: #ffcc55; background: rgba(255,204,85,0.16); }
     body:not(.touch-ui) .ws-slot.active::before { background: #fff; }
     body:not(.touch-ui) #ability-hud { bottom: 110px; }
-    #controls-hint {
-      bottom: auto; top: 48px; color: #c3c8d0; background: rgba(0,0,0,0.42); padding: 5px 12px; border-radius: 8px;
-      line-height: 1.6; max-width: calc(100vw - 420px);
-    }
-
-    /* 🪟 In-game dialog (#43) — replaces the browser's alert / confirm / prompt; above everything. */
-    .ui-dialog-wrap {
-      position: fixed; inset: 0; z-index: 100000; background: rgba(0,0,0,0.55);
-      display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
-    }
-    .ui-dialog {
-      width: min(420px, 100%); box-sizing: border-box; background: #14171f; color: #eceef4;
-      border: 1px solid #3a4258; border-radius: 12px; padding: 18px 18px 14px;
-      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
-      font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    }
-    .ui-dialog-msg { white-space: pre-line; margin-bottom: 14px; max-height: 55vh; overflow-y: auto; }
-    .ui-dialog-input {
-      width: 100%; box-sizing: border-box; padding: 10px 12px; margin: 0 0 14px; font: inherit;
-      background: #0c0e14; color: #fff; border: 1px solid #3a4258; border-radius: 8px;
-    }
-    .ui-dialog-btns { display: flex; gap: 10px; justify-content: flex-end; }
-    .ui-dialog-btns button {
-      min-width: 96px; min-height: 44px; padding: 0 18px; border-radius: 8px; cursor: pointer;
-      font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 1px;
-    }
-    .ui-ok { background: #e74c3c; color: #fff; border: 0; }
-    .ui-cancel { background: transparent; color: #cfd3dc; border: 1px solid #4a5170; }
 
     /* 🎬 Killcam (#42): who and with what at the top, the angle under it, progress + SKIP at the bottom */
     #killcam-ui {
@@ -891,12 +712,6 @@
     body.killcam-on .bot-speech { visibility: hidden; }
 
 
-    .catalog-locked { position: relative; background: #d0ded5 !important; }
-    .catalog-locked img { filter: brightness(0); opacity: .8; }
-    .catalog-lock { position: absolute; right: 10px; bottom: 10px; width: 16px; height: 12px; background: #264b39; border: 2px solid #eaf3ed; border-radius: 3px; box-sizing: content-box; }
-    .catalog-lock::before { content: ''; position: absolute; width: 8px; height: 8px; border: 2px solid #264b39; border-bottom: 0; left: 2px; top: -10px; border-radius: 6px 6px 0 0; }
-    .catalog-card-locked { cursor: pointer !important; border-style: dashed !important; }
-    .catalog-card-locked .catalog-status { color: #c8d7ca; }
 
     /* ── Frontlines HUD ── */
     #frontline-hud {
@@ -932,38 +747,6 @@
       pointer-events: none;
     }
 
-    /* ── Last Stand Shop ── */
-    #laststand-shop {
-      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.82); z-index: 120; align-items: center; justify-content: center;
-      flex-direction: column; font-family: 'Courier New', monospace; color: #fff;
-      gap: 16px;
-    }
-    #ls-shop-title { font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #ffd700; }
-    #ls-shop-subtitle { font-size: 13px; color: #888; letter-spacing: 3px; margin-top: -8px; }
-    #ls-wave-timer {
-      font-size: 22px; font-weight: bold; color: #ff9944; letter-spacing: 3px;
-    }
-    #ls-shop-upgrades {
-      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 680px;
-    }
-    .ls-upgrade-btn {
-      background: rgba(255,255,255,0.07); border: 1px solid #555; border-radius: 8px;
-      padding: 12px 18px; cursor: pointer; text-align: center; min-width: 140px;
-      transition: all 0.12s; font-family: 'Courier New', monospace; color: #fff;
-      pointer-events: all;
-    }
-    .ls-upgrade-btn:hover:not(:disabled) { background: rgba(255,215,0,0.2); border-color: #ffd700; color: #ffd700; }
-    .ls-upgrade-btn:disabled { opacity: 0.4; cursor: default; }
-    .ls-upgrade-btn .ls-upg-name { font-size: 15px; font-weight: bold; letter-spacing: 1px; }
-    .ls-upgrade-btn .ls-upg-cost { font-size: 14px; color: #ffd700; margin-top: 4px; }
-    .ls-upgrade-btn .ls-upg-desc { font-size: 13px; color: #c3c8d0; margin-top: 3px; }
-    #ls-skip-btn {
-      background: transparent; border: 1px solid #555; border-radius: 6px;
-      padding: 9px 32px; font-family: 'Courier New', monospace; font-size: 14px;
-      color: #888; cursor: pointer; letter-spacing: 2px; pointer-events: all;
-    }
-    #ls-skip-btn:hover { border-color: #aaa; color: #ccc; }
     /* ── D-Day HUD ── */
     #dday-hud { display: none; }
     @keyframes waveFlash {
@@ -1075,6 +858,10 @@
     </div>
   </div>
 
+  <nav id="lobby-top" aria-label="Lobby" hidden>
+    <button type="button" class="hud-btn" id="lobby-modes-btn"><i data-ico="modes"></i><span>MODES</span></button>
+    <button type="button" class="hud-btn" id="lobby-duel-btn"><i data-ico="duel"></i><span>DUEL</span></button>
+  </nav>
   <div id="hud">
     <div id="crosshair"></div>
     <!-- Your own hits, kills and ammo, at the crosshair where your eyes already are (#34) -->
@@ -1087,7 +874,7 @@
     <!-- Your level and your win streak, from the server's account record -->
     <div id="lobby-stats">
       <div class="ls-row"><span id="ls-lv">LV 1</span><span id="ls-bar"><span id="ls-fill"></span></span></div>
-      <div class="ls-row" id="ls-streak"><span id="ls-fire" data-no-i18n>🔥</span><b id="ls-n" data-no-i18n>0</b><span>WIN STREAK</span></div>
+      <div class="ls-row" id="ls-streak"><span id="ls-fire" data-no-i18n></span><b id="ls-n" data-no-i18n>0</b><span>WIN STREAK</span></div>
       <div class="ls-row" id="ls-sub"><span id="ls-xp" data-no-i18n></span><span id="ls-best"></span></div>
     </div>
     <!-- Where the hit came from, and when you are low (#36) -->
@@ -1139,7 +926,7 @@
       <canvas id="scope-canvas"></canvas>
     </div>
 
-    <div id="controls-hint">WASD · MOVE &nbsp;|&nbsp; SPACE · JUMP &nbsp;|&nbsp; SHIFT · SLIDE &nbsp;|&nbsp; CTRL/C · CROUCH &nbsp;|&nbsp; MOUSE · AIM &nbsp;|&nbsp; LMB · USE &nbsp;|&nbsp; E · ADS &nbsp;|&nbsp; Q / 1-4 · SLOTS &nbsp;|&nbsp; R · RELOAD &nbsp;|&nbsp; G · ABILITY &nbsp;|&nbsp; Z / X · CHAT &nbsp;|&nbsp; TAB · SCORES &nbsp;|&nbsp; F · USE VEH/C4 &nbsp;|&nbsp; 📱 JOYSTICK + JUMP / SLIDE / CROUCH BUTTONS</div>
+    <div id="controls-hint"></div>   <!-- the keys, in the lobby (lobby-menu.js) -->
     <!-- Ability HUD -->
     <div id="ability-hud">
       <div id="ability-key-hint">[G]</div>
@@ -1149,7 +936,7 @@
     </div>
     <div id="reload-flash">RELOADING...</div>
     <progress id="frag-fuse" max="3000" value="0" aria-label="Grenade fuse" hidden></progress>
-    <div id="interact-hint">🗑 F · SWAP WEAPONS</div>
+    <div id="interact-hint" class="hud-say"></div>
 
     <div id="scoreboard">
       <h2>SCOREBOARD</h2>
@@ -1192,9 +979,7 @@
     </div>
 
     <!-- Shooting Range HUD -->
-    <div id="range-hud" style="display:none; position:absolute; top:58px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.5); border:1px solid #44ddff; border-radius:6px; padding:6px 16px; flex-direction:row; gap:16px; align-items:center; pointer-events:none; z-index:49;">
-      <span id="range-stats" style="font-size:13px; font-weight:bold; letter-spacing:2px; color:#44ddff;">SHOTS 0  ·  HITS 0  ·  ACC 0%</span>
-    </div>
+    <button type="button" id="range-hud" class="hud-btn" onclick="rangeOpenPanel()"><kbd>P</kbd><span id="range-text" data-no-i18n></span></button>
 
     <!-- Last Stand coins display -->
     <div id="ls-coins">COINS: 0</div>
@@ -1203,13 +988,6 @@
   </div>
 
   <!-- Last Stand shop overlay -->
-  <div id="laststand-shop">
-    <div id="ls-shop-title">WAVE COMPLETE</div>
-    <div id="ls-shop-subtitle">BUY UPGRADES</div>
-    <div id="ls-wave-timer">15s</div>
-    <div id="ls-shop-upgrades"></div>
-    <button id="ls-skip-btn" onclick="lsSkipShop()">SKIP</button>
-  </div>
 
   <!-- Round/match announcement (big moments only — see #msg-feed for the rest) -->
   <div id="match-announce">
@@ -1240,35 +1018,40 @@
 
   <!-- Match over -->
   <div id="match-over-screen">
-    <div id="match-over-title">VICTORY</div>
-    <div id="match-over-sub"></div>
-    <div id="match-over-easy"></div>   <!-- after somebody's first matches: a word on it (easy-start.js) -->
-    <div id="match-over-score"></div>
-    <section id="match-mvp" aria-labelledby="mvp-name" hidden>
-      <div class="mvp-kicker"><span>MATCH MVP</span><span id="mvp-team"></span></div>
-      <div class="mvp-main">
-        <div class="mvp-player">
-          <div class="mvp-emblem" aria-hidden="true"></div>
-          <div class="mvp-identity"><h2 id="mvp-name" data-no-i18n></h2><span id="mvp-rank"></span></div>
-        </div>
-        <figure class="mvp-weapon">
-          <img alt="" hidden>
-          <figcaption><small>EQUIPPED WEAPON</small><strong id="mvp-weapon-name"></strong></figcaption>
-        </figure>
+    <div class="mo-main">
+      <div id="match-over-title">VICTORY</div>
+      <div id="match-over-sub"></div>
+      <div id="match-over-easy"></div>   <!-- after somebody's first matches: a word on it (easy-start.js) -->
+      <div id="match-over-score"></div>
+      <div id="match-over-stats"></div>   <!-- under it come the donuts, the rank and the way to MATCH ANALYSIS -->
+      <!-- Wired in game.js (click + touchstart): an onclick here never fires on a phone mid-match. -->
+      <div id="match-over-actions">
+        <button id="play-again-btn" class="btn main"><span><b>PLAY AGAIN</b><small id="play-again-sub"></small></span></button>
+        <button id="change-mode-btn" class="btn">CHANGE MODE</button>
+        <button id="back-lobby-btn" class="btn">BACK TO THE NEXUS</button>
       </div>
-      <dl class="mvp-totals">
-        <div><dt>KILLS</dt><dd id="mvp-kills"></dd></div>
-        <div><dt>DEATHS</dt><dd id="mvp-deaths"></dd></div>
-        <div><dt>K/D</dt><dd id="mvp-kd"></dd></div>
-      </dl>
-    </section>
-    <div id="match-over-stats"></div>
-    <div id="match-over-sushi"></div>   <!-- on sushigamelab.com: this match on the site's rankings (sushi-login.js) -->
-    <!-- Wired in game.js (click + touchstart): an onclick here never fires on a phone mid-match. -->
-    <div id="match-over-actions">
-      <button id="play-again-btn">PLAY AGAIN<span id="play-again-sub"></span></button>
-      <button id="change-mode-btn" class="mo-secondary">CHANGE MODE</button>
-      <button id="back-lobby-btn" class="mo-secondary">BACK TO THE NEXUS</button>
+    </div>
+    <div class="mo-more" id="match-over-more">
+      <section id="match-mvp" aria-labelledby="mvp-name" hidden>
+        <div class="mvp-kicker"><span>MATCH MVP</span><span id="mvp-team"></span></div>
+        <div class="mvp-main">
+          <div class="mvp-player">
+            <div class="mvp-emblem" aria-hidden="true"></div>
+            <div class="mvp-identity"><h2 id="mvp-name" data-no-i18n></h2><span id="mvp-rank"></span></div>
+          </div>
+          <figure class="mvp-weapon">
+            <img alt="" hidden>
+            <figcaption><small>EQUIPPED WEAPON</small><strong id="mvp-weapon-name"></strong></figcaption>
+          </figure>
+        </div>
+        <dl class="mvp-totals">
+          <div><dt>KILLS</dt><dd id="mvp-kills"></dd></div>
+          <div><dt>DEATHS</dt><dd id="mvp-deaths"></dd></div>
+          <div><dt>K/D</dt><dd id="mvp-kd"></dd></div>
+        </dl>
+      </section>
+      <div id="match-over-sushi"></div>   <!-- on sushigamelab.com: this match on the site's rankings (sushi-login.js) -->
+      <div id="match-over-rivals"></div>
     </div>
   </div>
 
@@ -1298,33 +1081,31 @@
 
   <!-- Loadout selection screen -->
   <div id="loadout-screen">
-    <header class="lh-header"><h2>SELECT LOADOUT</h2>
-    <!-- ← BACK / 🚪 LEAVE MATCH, set in showLoadoutScreen (#26) -->
-    <button id="loadout-exit-btn" style="position:absolute; top:20px; left:20px; min-height:40px; padding:8px 14px; background:#222; color:#ffb3a8; border:1px solid #7a3a34; cursor:pointer; font-family:'Courier New',monospace; font-size:12px; letter-spacing:1px; border-radius:6px;">← BACK</button>
-    <button id="best-loadouts-btn" style="position:absolute; top:20px; right:20px; padding:8px 16px; background:#1a2a3a; color:#ffcc66; border:1px solid #ffcc66; cursor:pointer; font-family:'Courier New',monospace; font-size:12px; letter-spacing:2px; border-radius:4px;">📋 BEST LOADOUTS</button>
-    <span id="live-loadout-status" aria-live="polite" hidden></span>
+    <header class="lh-header">
+      <button type="button" class="btn" id="loadout-exit-btn">BACK</button>
+      <h2>SELECT LOADOUT</h2>
+      <span id="live-loadout-status" aria-live="polite" hidden></span>
+      <button type="button" class="btn" id="best-loadouts-btn">Saved kits</button>
     </header>
-    <nav id="loadout-steps" aria-label="Loadout slots"></nav>
-    <div class="lh-tools"><input id="loadout-search" type="search" placeholder="Search weapons" aria-label="Search this slot" autocomplete="off"><span id="loadout-count"></span></div>
-    <div id="loadout-cols">
-      <div class="loadout-col">
-        <div class="loadout-col-title">PRIMARY</div>
-        <div id="loadout-primary-list"></div>
-      </div>
-      <div class="loadout-col">
-        <div class="loadout-col-title">SECONDARY</div>
-        <div id="loadout-secondary-list"></div>
-      </div>
-      <div class="loadout-col">
-        <div class="loadout-col-title">MELEE</div>
-        <div id="loadout-melee-list"></div>
-      </div>
-      <div class="loadout-col">
-        <div class="loadout-col-title">SUPPORT</div>
-        <div id="loadout-support-list"></div>
-      </div>
+    <nav id="loadout-steps" role="tablist" aria-label="Loadout slots"></nav>
+    <div class="lh-tools">
+      <input id="loadout-search" class="field" type="search" placeholder="Search weapons" aria-label="Search this slot" autocomplete="off">
+      <select id="loadout-tier" class="field" aria-label="Weapon category"></select>
+      <button type="button" id="loadout-favorites" title="Favorites only" aria-label="Favorites only" aria-pressed="false"><i data-ico="star"></i></button>
+      <span id="loadout-count"></span>
     </div>
-    <footer class="lh-footer"><button id="loadout-prev" type="button" aria-label="Previous slot">&#8592;</button><button id="loadout-ready-btn" disabled>READY</button><button id="loadout-next" type="button">Next: Secondary &#8594;</button></footer>
+    <div id="loadout-cols">
+      <div class="loadout-col"><div id="loadout-primary-list" role="tabpanel" aria-label="Primary"></div></div>
+      <div class="loadout-col"><div id="loadout-secondary-list" role="tabpanel" aria-label="Secondary"></div></div>
+      <div class="loadout-col"><div id="loadout-melee-list" role="tabpanel" aria-label="Melee"></div></div>
+      <div class="loadout-col"><div id="loadout-support-list" role="tabpanel" aria-label="Utility"></div></div>
+      <p class="lh-empty" hidden></p>
+    </div>
+    <footer class="lh-footer">
+      <button type="button" class="btn" id="loadout-prev" aria-label="Previous slot"><i data-ico="back"></i></button>
+      <button type="button" class="btn main" id="loadout-ready-btn" disabled>READY</button>
+      <button type="button" class="btn" id="loadout-next">Next: Secondary</button>
+    </footer>
   </div>
 
   <div id="err" style="display:none;position:fixed;top:0;left:0;width:100%;background:#c00;color:#fff;padding:10px 12px;font-size:12px;z-index:9999;word-break:break-all;white-space:pre-wrap;pointer-events:none;max-height:24vh;overflow:hidden;"></div>
@@ -1364,7 +1145,6 @@
   <script src="weapon-finish.js?v=39f750e0a4ec"></script>
   <script src="stealth-series.js?v=63f3f99bd95c"></script>
   <script src="stealth-showroom.js?v=c602f701ccb1"></script>
-  <script src="loadout-hub.js?v=saved-kits-1"></script>
   <script src="player-record.js?v=d4d03c911b26"></script>
   <script src="lobby-case.js?v=wrap-box-1"></script>
   <script src="draw-less.js"></script>   <!-- many shapes joined into one, before anything is built -->
@@ -1405,10 +1185,12 @@
   <script src="game.js?v=ce9d8408b835"></script>
   <!-- The windows of the game: how they are built is windows.js, how they look is windows.css. -->
   <script src="shop.js"></script>
+  <script src="loadout-hub.js"></script>
   <script src="settings-windows.js"></script>
   <script src="aim-lab.js"></script>
   <script src="lobby-windows.js"></script>
   <script src="skins-windows.js"></script>
+  <script src="pixelizer.js"></script>
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
   <script src="squad-mode.js?v=2"></script>   <!-- King of the Hill in squads: timed respawns while a squadmate lives -->
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->

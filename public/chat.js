@@ -298,146 +298,68 @@
   let draftTeam = loadDraft('pvp_teammates'), draftFoes = loadDraft('pvp_opponents');
   // Migrate the legacy single-teammate key into the multi-select array.
   if (!draftTeam.length) { try { const legacy = localStorage.getItem('pvp_teammate'); if (legacy) draftTeam = [legacy]; } catch (e) {} }
-  function ensurePanel() {
-    if (panel) return panel;
-    panel = document.createElement('div');
-    panel.id = 'char-chat-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9600;background:#140a18;border:2px solid #ff66bb;border-radius:10px;color:#fff;font-family:"Courier New",monospace;width:min(680px,94vw);max-height:84vh;display:none;flex-direction:column;box-shadow:0 0 30px rgba(255,102,187,0.3);';
-    document.body.appendChild(panel);
-    return panel;
-  }
-  function open() {
-    if (typeof closeOtherDialogs === 'function') closeOtherDialogs('char-chat-panel'); // one dialog at a time (#21)
-    ensurePanel(); panel.style.display = 'flex'; view = 'select'; render();
-  }
+  function open() { activeChar = null; thread = []; view = 'select'; render(); }
   function close() { if (panel) panel.style.display = 'none'; thread = []; }
+  const toCast = () => { thread = []; view = 'select'; render(); };
   // Esc: back to the cast, then out. (Caught first: on the mode screen below, Esc means "back to the lobby".)
   addEventListener('keydown', e => {
     if (e.code !== 'Escape' || !panel || getComputedStyle(panel).display === 'none') return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (view === 'chat') { thread = []; view = 'select'; render(); } else close();
+    if (view === 'chat') toCast(); else close();
   }, true);
-
-  function render() {
-    ensurePanel();
-    if (view === 'select') return renderSelect();
-    return renderChat();
-  }
-
-  function header(title, back) {
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #552a44;padding:12px 16px;flex:0 0 auto;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        ${back ? '<button id="cc-back" style="background:#2a1a2a;color:#ff99dd;border:1px solid #ff66bb;border-radius:4px;padding:4px 9px;cursor:pointer;font-family:inherit;">←</button>' : ''}
-        <span style="font-size:15px;color:#ff99dd;letter-spacing:2px;">${title}</span>
-      </div>
-      <button id="cc-close" style="background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;border-radius:4px;padding:4px 10px;cursor:pointer;font-family:inherit;">✕</button>
-    </div>`;
-  }
+  const render = () => view === 'select' ? renderSelect() : renderChat();
+  const put = (host, canvas) => { host.replaceChildren(canvas); };
 
   function renderSelect() {
-    panel.innerHTML = header('💬 CHARACTER CHAT') +
-      `<div style="padding:10px 16px 4px;font-size:11px;color:#c89;letter-spacing:1px;">Pick someone to chat 1-on-1 · or jump into the Group Chat where the cast argues. Draft as many teammates (⚔️) and opponents (💀) as you like — they spawn next match.</div>
-       <div style="padding:8px 16px;flex:0 0 auto;">
-         <button id="cc-group" style="width:100%;background:linear-gradient(90deg,#7a1fa2,#c0392b);color:#fff;border:none;border-radius:8px;padding:12px;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;">👥 GROUP CHAT — the whole crew (they will fight)</button>
-       </div>
-       <div id="cc-grid" style="overflow-y:auto;padding:6px 12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;"></div>`;
-    const grid = panel.querySelector('#cc-grid');
-    for (const c of CAST) {
-      const card = document.createElement('div');
-      card.style.cssText = `display:flex;align-items:center;gap:8px;background:#1d0f22;border:1px solid #3a2030;border-radius:8px;padding:7px 8px;cursor:pointer;transition:border-color .15s;`;
-      card.onmouseenter = () => card.style.borderColor = c.color;
-      card.onmouseleave = () => card.style.borderColor = '#3a2030';
-      card.appendChild(avatarCanvas(c, 40));
-      const txt = document.createElement('div');
-      const badge = isTeammate(c.id) ? ' <span style="color:#88ddaa;">⚔️</span>' : isOpponent(c.id) ? ' <span style="color:#ff9988;">💀</span>' : '';
-      txt.innerHTML = `<div style="font-size:11px;color:#fff;line-height:1.2;">${c.name}${badge}</div><div style="font-size:9px;color:#b58;margin-top:2px;">${blurb(c)}</div>`;
-      card.appendChild(txt);
-      card.onclick = () => { activeChar = c; thread = []; view = 'chat'; render(); };
-      grid.appendChild(card);
-    }
-    wireCommon();
+    const { icon } = PVP_UI, side = c => isTeammate(c.id) ? `<em class="good">On your team</em>` : isOpponent(c.id) ? '<em class="bad">Against you</em>' : '';
+    panel = PVP_UI.open('char-chat-panel', 'CHAT WITH THE FIGHTERS', `<p class="win-note">Pick somebody to talk to. There you can also put them on your team, or against you.</p>
+      <button type="button" class="btn main" data-group>${icon('team')}EVERYBODY AT ONCE</button>
+      <div class="cast">${CAST.map((c, i) => `<button type="button" data-who="${i}"><i></i><span><b data-no-i18n>${c.name}</b><small>${blurb(c)}</small>${side(c)}</span></button>`).join('')}</div>`, { wide: true, closing: () => { thread = []; } });
+    for (const b of panel.querySelectorAll('[data-who]')) put(b.firstElementChild, avatarCanvas(CAST[b.dataset.who], 44));
+    PVP_UI.on(panel, 'who', i => { activeChar = CAST[i]; thread = []; view = 'chat'; render(); });
+    PVP_UI.on(panel, 'group', () => { activeChar = 'GROUP'; thread = []; view = 'chat'; render(); });
   }
 
   function renderChat() {
-    const isGroup = activeChar === 'GROUP';
-    const title = isGroup ? '👥 GROUP CHAT' : `${activeChar.emoji} ${activeChar.name}`;
-    panel.innerHTML = header(title, true) +
-      `${!isGroup ? `<div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #2a1a2a;flex:0 0 auto;">
-          <span id="cc-ava"></span>
-          <div><div style="color:${activeChar.color};font-size:13px;">${activeChar.name}</div><div style="font-size:10px;color:#b58;">${blurb(activeChar)}</div></div>
-          <div style="margin-left:auto;display:flex;gap:6px;">
-            <button id="cc-team" style="background:#1a2a3a;color:#88ddaa;border:1px solid #44aa77;border-radius:5px;padding:6px 10px;cursor:pointer;font-family:inherit;font-size:11px;">${isTeammate(activeChar.id) ? '✓ Teammate' : '⚔️ Teammate'}</button>
-            <button id="cc-foe" style="background:#2a1a1a;color:#ff9988;border:1px solid #aa5544;border-radius:5px;padding:6px 10px;cursor:pointer;font-family:inherit;font-size:11px;">${isOpponent(activeChar.id) ? '✓ Opponent' : '💀 Opponent'}</button>
-          </div>
-        </div>` : `<div style="padding:8px 16px;font-size:10px;color:#b58;border-bottom:1px solid #2a1a2a;flex:0 0 auto;">In the room: ${GROUP_ROOM.map(id => byId[id].emoji).join(' ')} — type a message (or @name) and watch the chaos.</div>`}
-       <div id="cc-msgs" style="flex:1 1 auto;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-height:min(220px,30vh);"></div>
-       <div id="cc-note" ${aiState === 'off' ? '' : 'hidden'} style="padding:0 16px 8px;font-size:11px;color:#c89;flex:0 0 auto;">They have no new ideas today, so they only say their favorite lines.</div>
-       <div style="display:flex;gap:8px;padding:12px 16px;border-top:1px solid #2a1a2a;flex:0 0 auto;">
-         <input id="cc-input" placeholder="${isGroup ? 'Say something to the crew...' : 'Message ' + activeChar.name + '...'}" style="flex:1;background:#0d0710;border:1px solid #552a44;border-radius:6px;color:#fff;padding:10px;font-family:inherit;font-size:13px;" autocomplete="off" maxlength="200"/>
-         <button id="cc-send" style="background:#ff66bb;color:#1a0a14;border:none;border-radius:6px;padding:0 16px;cursor:pointer;font-family:inherit;font-weight:bold;">SEND</button>
-       </div>`;
-    if (!isGroup) panel.querySelector('#cc-ava').appendChild(avatarCanvas(activeChar, 44));
-    const msgs = panel.querySelector('#cc-msgs');
-    // (re)draw existing thread
-    thread.forEach(m => msgs.appendChild(bubble(m)));
+    const isGroup = activeChar === 'GROUP', c = activeChar, words = panel?.querySelector('#cc-input')?.value || '';
+    panel = PVP_UI.open('char-chat-panel', isGroup ? 'EVERYBODY AT ONCE' : `<span data-no-i18n>${c.name}</span>`, `
+      ${isGroup ? '<p class="win-note">Write something and see what they make of it. With @ and a name, only that one answers.</p>'
+        : `<div class="cc-head"><i></i><p>${blurb(c)}</p><div class="seg"><button type="button" data-side="team" aria-pressed="${isTeammate(c.id)}">ON MY TEAM</button><button type="button" data-side="foe" aria-pressed="${isOpponent(c.id)}">AGAINST ME</button></div></div>`}
+      <div id="cc-msgs"></div>
+      <p id="cc-note" class="win-note" ${aiState === 'off' ? '' : 'hidden'}>They have no new ideas today, so they only say their favorite lines.</p>
+      <form class="field-row"><input class="field" id="cc-input" placeholder="Say something" aria-label="Say something" autocomplete="off" maxlength="200"><button type="submit" class="btn main">SEND</button></form>`, { cls: 'talk', back: toCast, closing: () => { thread = []; } });
+    if (!isGroup) put(panel.querySelector('.cc-head i'), avatarCanvas(c, 44));
+    PVP_UI.on(panel, 'side', side => { toggleDraft(c, side); render(); });
+    panel.querySelector('#cc-msgs').append(...thread.map(bubble));
     if (!thread.greeted) {
       thread.greeted = true;
-      if (isGroup) inTurn(GROUP_ROOM.slice(0, 3));
-      else { const c = activeChar; speak(c, () => aiReply(c, 'Greet me in character with one short line.')); }
+      if (isGroup) inTurn(GROUP_ROOM.slice(0, 3)); else speak(c, () => aiReply(c, 'Greet me in character with one short line.'));
     }
     scrollMsgs();
-    const input = panel.querySelector('#cc-input');
-    const send = () => {
+    const input = panel.querySelector('#cc-input'); input.value = words;
+    panel.onkeydown = panel.onkeyup = e => { if (e.key !== 'Escape') e.stopPropagation(); };
+    panel.querySelector('form').onsubmit = e => {
+      e.preventDefault();
       const v = input.value.trim(); if (!v) return;
       input.value = '';
-      pushUser(v);
-      if (isGroup) { groupRespond(v); return; }
-      const c = activeChar;
-      speak(c, () => aiReply(c, v));
+      say({ who: 'user', text: v });
+      if (isGroup) groupRespond(v); else speak(c, () => aiReply(c, v));
     };
-    panel.querySelector('#cc-send').onclick = send;
-    input.onkeydown = e => { if (e.key === 'Enter') send(); };
-    input.focus();
-    const teamBtn = panel.querySelector('#cc-team');
-    if (teamBtn) teamBtn.onclick = () => { toggleDraft(activeChar, 'team'); render(); };
-    const foeBtn = panel.querySelector('#cc-foe');
-    if (foeBtn) foeBtn.onclick = () => { toggleDraft(activeChar, 'foe'); render(); };
-    wireCommon();
+    if (!isTouchUI()) input.focus();                           // (on a phone the keyboard would cover half of it)
   }
 
-  function bubble(m) {
-    const wrap = document.createElement('div');
-    if (m.who === 'user') {
-      wrap.style.cssText = 'align-self:flex-end;max-width:78%;background:#3a2a44;border:1px solid #6a4a7a;border-radius:10px 10px 2px 10px;padding:8px 11px;font-size:13px;color:#fff;';
-      wrap.textContent = m.text;
-    } else {
-      const c = m.char;
-      wrap.style.cssText = 'align-self:flex-start;max-width:82%;display:flex;gap:8px;align-items:flex-start;';
-      const av = avatarCanvas(c, 30); av.style.marginTop = '2px';
-      const body = document.createElement('div');
-      body.style.cssText = `background:#1d0f22;border:1px solid ${c.color};border-radius:2px 10px 10px 10px;padding:7px 11px;font-size:13px;color:#fff;`;
-      body.innerHTML = `<span style="color:${c.color};font-size:10px;display:block;margin-bottom:2px;">${c.name}</span>${escapeHtml(m.text)}`;
-      wrap.appendChild(av); wrap.appendChild(body);
-    }
-    return wrap;
+  function bubble(m) {                                         // m.char undefined: the player. m.text undefined: still typing
+    const row = document.createElement('div'); row.className = m.char ? 'cc-msg' : 'cc-msg mine'; row.setAttribute('data-no-i18n', '');
+    const text = Object.assign(document.createElement('p'), { textContent: m.text ?? '• • •' });
+    if (m.char) { const name = Object.assign(document.createElement('b'), { textContent: m.char.name }); name.style.color = m.char.color; if (m.text) text.prepend(name); row.append(avatarCanvas(m.char, 30)); }
+    row.append(text);
+    return row;
   }
-  function escapeHtml(s) { return s.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])); }
-
-  function pushUser(text) { thread.push({ who: 'user', text }); const m = panel?.querySelector('#cc-msgs'); if (m) { m.appendChild(bubble(thread[thread.length - 1])); scrollMsgs(); } }
-  function pushBot(char, text) { thread.push({ who: 'bot', char, text }); const m = panel?.querySelector('#cc-msgs'); if (m) { m.appendChild(bubble(thread[thread.length - 1])); scrollMsgs(); } }
+  function show(m) { const list = panel?.querySelector('#cc-msgs'), row = list && bubble(m); if (row) { list.append(row); scrollMsgs(); } return row; }
+  function say(m) { thread.push(m); show(m); }
+  const pushBot = (char, text) => say({ who: 'bot', char, text });
+  const showTyping = char => show({ who: 'bot', char });
   function scrollMsgs() { const m = panel?.querySelector('#cc-msgs'); if (m) m.scrollTop = m.scrollHeight; }
-  function showTyping(char) {
-    const m = panel?.querySelector('#cc-msgs'); if (!m) return null;
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'align-self:flex-start;display:flex;gap:8px;align-items:center;opacity:.75;';
-    const av = avatarCanvas(char, 24);
-    const dots = document.createElement('div');
-    dots.style.cssText = `background:#1d0f22;border:1px solid ${char.color};border-radius:10px;padding:7px 12px;font-size:13px;color:${char.color};`;
-    dots.textContent = '• • •';
-    wrap.appendChild(av); wrap.appendChild(dots);
-    m.appendChild(wrap); scrollMsgs();
-    return wrap;
-  }
 
   function groupRespond(text) {
     // @mentions → only those reply; otherwise pick a random arguing subset.
@@ -469,29 +391,10 @@
   function isTeammate(id) { return draftTeam.includes(id); }
   function isOpponent(id) { return draftFoes.includes(id); }
   function toggleDraft(char, side) {
-    const id = char.id;
-    if (side === 'team') {
-      if (isTeammate(id)) { draftTeam = draftTeam.filter(x => x !== id); toast(`${char.name} removed from your squad.`, false); }
-      else { draftTeam.push(id); draftFoes = draftFoes.filter(x => x !== id); toast(`⚔️ ${char.name} drafted to YOUR squad!`, true); }
-    } else {
-      if (isOpponent(id)) { draftFoes = draftFoes.filter(x => x !== id); toast(`${char.name} removed from the enemy roster.`, false); }
-      else { draftFoes.push(id); draftTeam = draftTeam.filter(x => x !== id); toast(`💀 ${char.name} marked as an ENEMY!`, false); }
-    }
+    const id = char.id, was = side === 'team' ? isTeammate(id) : isOpponent(id);
+    draftTeam = draftTeam.filter(x => x !== id); draftFoes = draftFoes.filter(x => x !== id);
+    if (!was) (side === 'team' ? draftTeam : draftFoes).push(id);
     saveDraft();
-  }
-  function toast(text, friendly) {
-    const note = document.createElement('div');
-    note.textContent = text;
-    const c = friendly ? ['#16241a', '#44aa77', '#aaffcc', '68,170,119'] : ['#241616', '#aa5544', '#ffccbb', '170,85,68'];
-    note.style.cssText = `position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9700;background:${c[0]};border:1px solid ${c[1]};color:${c[2]};padding:10px 18px;border-radius:8px;font-family:"Courier New",monospace;font-size:13px;box-shadow:0 0 18px rgba(${c[3]},0.4);`;
-    document.body.appendChild(note);
-    setTimeout(() => note.remove(), 3000);
-  }
-
-  function wireCommon() {
-    const cl = panel.querySelector('#cc-close'); if (cl) cl.onclick = close;
-    const bk = panel.querySelector('#cc-back'); if (bk) bk.onclick = () => { thread = []; view = 'select'; render(); };
-    const gp = panel.querySelector('#cc-group'); if (gp) gp.onclick = () => { activeChar = 'GROUP'; thread = []; view = 'chat'; render(); };
   }
 
   // ── Hooks ────────────────────────────────────────────────────────────────

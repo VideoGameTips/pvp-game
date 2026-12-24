@@ -637,6 +637,8 @@ if (ok && process.argv.includes('--range2')) {
   // that cannot die, the best-per-weapon record, saved settings, and that none of it changes anything outside the range.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
+    globalThis.I18N = { t: (s, v = {}) => s.replace(/\\{(\\w+)\\}/g, (m, k) => v[k]), exact: s => s };
+    globalThis.PVP_UI = { open(id, title, html) { this.html = title + html; const el = document.getElementById(id) || document.createElement('div'); el.innerHTML = title + html; el.style.display = 'block'; return el; }, row: (label, control) => label + control, seg: () => '', slide: () => '', toggle: () => '', table: () => '', on() {}, slides() {} };   // (windows.js is not loaded here)
     const saved = { match, now: performance.now, sound: playSoundEvent, targets: rangeTargets, bots: gameBots.slice(), session: JSON.stringify(RANGE_SESSION), r2: { ...RANGE2 }, idx: currentWeaponIdx, w: currentWeapon, slot: activeSlot, reloading, myId, announce: showAnnouncement, spies: [spawnHitNumber, trackTotalDamage, skinHitFX], emit: socket.emit };
     let T = 100000; try { performance.now = () => T; } catch (e) { issues.push('could not drive the clock'); }
     playSoundEvent = () => {}; showAnnouncement = () => {}; spawnHitNumber = () => {}; trackTotalDamage = () => {}; skinHitFX = () => {}; socket.emit = () => {};
@@ -682,7 +684,7 @@ if (ok && process.argv.includes('--range2')) {
       if (RANGE_SESSION.hits !== 3 || RANGE_SESSION.heads !== 1 || RANGE_SESSION.damage !== 87) issues.push('the tracker miscounts: ' + JSON.stringify(RANGE_SESSION));
       if (RANGE_SESSION.byWeapon.ak20.hits !== 2 || RANGE_SESSION.byWeapon.ak20.damage !== 78 || RANGE_SESSION.byWeapon.sg8.shots !== 8 || RANGE_SESSION.byWeapon.sg8.hits !== 1) issues.push('the per-weapon tracker miscounts: ' + JSON.stringify(RANGE_SESSION.byWeapon));
       if (rangeStats.shots !== 10 || rangeStats.hits !== 3) issues.push('the old counters should follow the tracker: ' + JSON.stringify(rangeStats));
-      if (!/ACC 30%/.test(rangeAccuracyText()) || !/HS 33%/.test(rangeAccuracyText())) issues.push('the HUD line: ' + rangeAccuracyText());
+      rangeOpenPanel(); if (!/30%/.test(PVP_UI.html) || !/33%/.test(PVP_UI.html)) issues.push('the accuracy in the panel: ' + PVP_UI.html); rangeClosePanel();
       // the real hit path: a board hit through emitHit counts once, its echo does not count again
       const hits0 = RANGE_SESSION.hits, here = new THREE.Vector3(0, 1, 10);
       emitHit('rg_t3', 'rgb1', 'ak20', here.clone());
@@ -7325,8 +7327,8 @@ if (ok && process.argv.includes('--mobile')) {
   need(/body\.touch-ui #match-loadout-btn \{[^}]*top: 8px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
   need(/body\.touch-ui #killfeed\{[^}]*right:auto/.test(js), 'the kill feed is on the left on a phone');
   need(/\.lobby-actions \{ position: sticky/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'windows.css'), 'utf8')), 'READY stays on screen in the match lobby');
-  need(/body\.touch-ui #lobby-record-btn \{ top: 54px; left: 8px/.test(hub), 'STATS has a row of its own');
-  need(/max-height: 500px\)[\s\S]*grid-auto-rows: 100px/.test(hub), 'small loadout tiles on a sideways phone');
+  need(/#lobby-top, #lobby-bar \{ position: fixed/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'lobby-menu.css'), 'utf8')), 'MODES, DUEL and STATS stand in one row');
+  need(/max-height: 500px\)[\s\S]*\.loadout-card \{ height: 104px/.test(hub), 'small loadout tiles on a sideways phone');
   // a button the code binds at load must exist, or every control bound after it dies
   for (const m of js.matchAll(/^document\.getElementById\('([\w-]+)'\)\.addEventListener/gm)) need(html.includes('id="' + m[1] + '"'), 'index.html is missing #' + m[1]);
   console.log('MOBILE checks: no zoom-out after turning the phone, nothing in the middle of the view, READY and the loadout on screen');
