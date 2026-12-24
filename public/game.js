@@ -55155,6 +55155,7 @@ function updateBullets(dt) {
     }
     if (b._cork === undefined) b._cork = projectileWeaponSpec(b.weaponId)?.corkscrew || null;
     if (b._cork) _corkStep(b, dt); else b.mesh.position.addScaledVector(b.dir, b.speed * dt);   // (the Corkscrew goes round its line instead of along it)
+    if (!b.isOwn && b.mesh.visible && !b._lingerMs) { const past = _trailWay.subVectors(b.mesh.position, camera.position).dot(b.dir); if (past > 0 && _trailWay.lengthSq() - past * past < .16) b.mesh.visible = false; }      // it went by your ear: from that close its tail would fill the screen
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);
     if (b.mesh._donutTrail) _emitDonutTrail(b.mesh._donutTrail.tint, b.mesh._donutTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     if (b.mesh._bloodTrail) _emitBloodTrail(b.mesh._bloodTrail.tint, b.mesh._bloodTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
