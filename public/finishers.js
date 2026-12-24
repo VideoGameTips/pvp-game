@@ -42,14 +42,30 @@ function _finisherEnd(mesh, st, hide, id) {
 const _finishing = new Map();          // body -> the move that has it
 function _finisherDrive(mesh, id, ms, step, done, away) {
   _finishing.get(mesh)?.away?.();
-  _finishing.set(mesh, { id, ms, step, done, away, token: mesh._finisher, born: performance.now(), st: _bodyNow(mesh) });
+  _finishing.set(mesh, { id, ms, step, done, away, token: mesh._finisher, epoch: matchEpoch, born: performance.now(), st: _bodyNow(mesh) });
+}
+// Something in the scene for `ms`, drawn by draw(t 0..1, seconds, dt) in every frame, for what lies over a body that is not ours to move. It goes at the end, or with the match.
+const _shown = new Set();
+function _inScene(ms, draw, thing) {
+  if (thing) scene.add(thing);
+  draw(0, 0, 0);
+  _shown.add({ ms, draw, thing, epoch: matchEpoch, born: performance.now() });
 }
 function updateFinishers(dt) {
   const now = performance.now();
+  for (const show of _shown) {
+    const age = now - show.born;
+    let over = age >= show.ms || show.epoch !== matchEpoch;
+    try { if (!over) show.draw(age / show.ms, age / 1000, dt); }
+    catch (e) { over = true; console.warn('[finisher]', e); }
+    if (!over) continue;
+    _shown.delete(show);
+    if (show.thing) { scene.remove(show.thing); disposeBody(show.thing); }
+  }
   for (const [mesh, move] of _finishing) {
-    const t = Math.min(1, (now - move.born) / move.ms), alive = players[move.id]?.dead === false, mine = mesh._finisher === move.token;
-    let over = !mine || alive || t >= 1;
-    try { if (mine && !alive) { move.step(t, dt, move.st); if (over) move.done?.(move.st); } }
+    const t = Math.min(1, (now - move.born) / move.ms), alive = players[move.id]?.dead === false, mine = mesh._finisher === move.token, old = move.epoch !== matchEpoch;
+    let over = !mine || alive || old || t >= 1;
+    try { if (mine && !alive && !old) { move.step(t, dt, move.st); if (over) move.done?.(move.st); } }
     catch (e) { over = true; console.warn('[finisher]', e); }
     if (!over) continue;
     _finishing.delete(mesh);
@@ -107,7 +123,7 @@ function _pickFinisher(weaponId) {
   return classic.find(f => f.id === fits) || classic[Math.floor(Math.random() * classic.length)];
 }
 function _moveBody(mesh, ms, step) {                    // step(t, dt) for as long as the body is there to see
-  playFor(ms, (t, age, dt) => { if (mesh.visible) step(t, dt); });
+  _inScene(ms, (t, age, dt) => { if (mesh.visible) step(t, dt); });
 }
 function _playClassicFinisher(mesh, targetId, fin, pos) {
   const { id } = fin, color = fin.color || 0xffffff, party = id === 'confetti';
@@ -131,7 +147,7 @@ function _playClassicFinisher(mesh, targetId, fin, pos) {
     const from = pos.clone().add(new THREE.Vector3((Math.random() - .5) * 1.2, 1.4 + Math.random() * .8, (Math.random() - .5) * 1.2)), to = pos.clone().add(new THREE.Vector3((Math.random() - .5) * .35, 0, (Math.random() - .5) * .35));
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, from.distanceTo(to), 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85 }));
     beam.position.copy(from).add(to).multiplyScalar(.5); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
-    playFor(140, () => {}, beam);
+    _inScene(140, () => {}, beam);
   } else if (id === 'raincloud') _rainOn(mesh, pos);
   const [sound, volume] = CLASSIC_SOUND[id];
   playSoundEvent(sound, { position: pos, volume, minGap: 80 });
@@ -143,7 +159,7 @@ function _rainOn(mesh, pos) {
   cloud.position.copy(pos).setY(pos.y + 1.65);
   const RAIN = [[0x777777, .16], [0xffdd55, .13], [0x55ddff, .12], [0xff6655, .14]], falls = 21.6, landing = [];
   const drop = cloud.position.y - .18 - mesh.position.y - .35;
-  playFor(1350, (t, age, dt) => {
+  _inScene(1350, (t, age, dt) => {
     if (!(cloud.visible = mesh.visible)) return;
     cloud.position.x = pos.x + Math.sin(t * Math.PI * 5) * .18; cloud.position.z = pos.z + Math.cos(t * Math.PI * 4) * .12;
     if (_often(33, dt)) {
@@ -173,7 +189,7 @@ function playChosenFinisher(targetId, id, killerId) {
     _playClassicFinisher(mesh, targetId, fin, pos);
     if (id === 'shatter' || id === 'confetti') giveBack(160);
     else if (id === 'lightning' || id === 'raincloud') {
-      playFor(320, t => { if (mesh._finisher === token) mesh.rotation.x = standing - Math.PI / 2 * t * t; });
+      _inScene(320, t => { if (mesh._finisher === token) mesh.rotation.x = standing - Math.PI / 2 * t * t; });
       giveBack(1500);
     } else giveBack(1000);                                                  // launch, spin, collapse: they are over by then
   }
@@ -350,19 +366,17 @@ function _anglerFish() {
 FINISHER_MOVES.angler = function (mesh, targetId, c, killerId) {
   const sil = _finisherMat('angler', 0x010305); sil.color.setHex(0x010305);
   _finisherSwap(mesh, sil);
-  const away = _fromKiller(mesh, killerId), fish = _anglerFish(), SIZE = 1.45, epoch = matchEpoch;
+  const away = _fromKiller(mesh, killerId), fish = _anglerFish(), SIZE = 1.45;
   fish.root.scale.setScalar(SIZE);
   const center = mesh.position.clone().setY(mesh.position.y + 1.0), start = center.clone().addScaledVector(away, 7.5).setY(center.y + 0.8);
   fish.root.position.copy(start);
   fish.root.lookAt(center.x, center.y + 0.2, center.z);                               // its mouth (+z) faces the body
   scene.add(fish.root);
   playSoundEvent('emp_zap', { position: center, volume: 0.6, minGap: 100 });
-  let snapped = false, gone = false;
-  const cleanup = () => { if (gone) return; gone = true; scene.remove(fish.root); fish.dispose(); };
-  setTimeout(cleanup, 3200);
+  let snapped = false;
+  const cleanup = () => { scene.remove(fish.root); fish.dispose(); };
   const toward = away.clone().multiplyScalar(-1);
   _finisherDrive(mesh, targetId, 2000, (t, dt, st) => {
-    if (epoch !== matchEpoch) { cleanup(); return; }
     const now = performance.now(), fadeIn = Math.min(1, t / 0.14), fadeOut = t > 0.82 ? 1 - (t - 0.82) / 0.18 : 1, a = fadeIn * fadeOut;
     fish.fill.opacity = 0.30 * a; fish.wire.opacity = 0.9 * a; fish.bulbFill.opacity = a; fish.halo.material.opacity = 0.35 * a * (0.7 + 0.3 * Math.sin(now * 0.02));
     // it glides in, mouth wide, and the jaws shut on the body
@@ -380,7 +394,7 @@ FINISHER_MOVES.angler = function (mesh, targetId, c, killerId) {
       playSoundEvent('melee_heavy', { position: center, volume: 0.9, pitch: 0.5, minGap: 60 });
       _finisherBurst(center, 0x4af0d8, 30, [0x4af0d8, 0xe8fff8, 0x2ad8c8]); _spawnFinisherRing(st.p.clone(), 0x4af0d8, 2.4);
     }
-  }, st => { cleanup(); _spawnFinisherRing(st.p.clone(), 0x2ad8c8, 1.6); });
+  }, st => _spawnFinisherRing(st.p.clone(), 0x2ad8c8, 1.6), cleanup);
 };
 
 function bloodstormArc(points, width) {
@@ -407,7 +421,7 @@ const _porcelainFinishAt = new WeakMap();
 function playPorcelainFinisher(targetId) {
   const target=remoteMeshes[targetId];
   if (!target || window.PVP_BATTLE_SIM?.lowEffects) return false;
-  const start=performance.now(), epoch=matchEpoch;
+  const start=performance.now();
   if (start-(_porcelainFinishAt.get(target)??-Infinity)<700) return true;
   if (!target.visible) return false;
   target.updateWorldMatrix(true,true);
@@ -435,7 +449,7 @@ function playPorcelainFinisher(targetId) {
   for(const path of paths) for(let i=1;i<path.length;i++)if(path[i-1]&&path[i])strips.push([path[i-1],path[i]]);
   if(!strips.length)return false;
   _porcelainFinishAt.set(target,start);
-  const root=new THREE.Group();root.name='porcelain-fracture';scene.add(root);
+  const root=new THREE.Group();root.name='porcelain-fracture';
   const bands=[[.012,0x493222],[.0045,0xffe8ca]].map(([width,color],i)=>{
     const pos=[];
     for(const [a,b] of strips){
@@ -455,9 +469,7 @@ function playPorcelainFinisher(targetId) {
     m.scale.set(1,.66,.48);m.visible=false;root.add(m);
     return {m,point,i};
   });
-  const frame=()=>{
-    const t=(performance.now()-start)/650;
-    if(t>=1||epoch!==matchEpoch){root.removeFromParent();root.traverse(_disposeFinisherObject);return;}
+  _inScene(650,t=>{
     for(const [i,m] of bands.entries()){
       m.material.opacity=(i?.80:.70)*(1-_eqSm((t-.27)/.40));
       m.geometry.setDrawRange(0,6*Math.ceil(strips.length*_eqSm(t/.16)));
@@ -470,39 +482,32 @@ function playPorcelainFinisher(targetId) {
       m.rotation.set(drop*(i%3+1),drop*i,-drop*2.4);
       m.material.opacity=1-_eqSm((t-.36)/.64);
     }
-    requestAnimationFrame(frame);
-  };
-  frame();return true;
+  },root);
+  return true;
 }
 const _bloodstormFinisherAt = new WeakMap();
 const _gardenFinisherAt = new WeakMap();
 function playHungryGardenFinisher(targetId) {
-  const target=remoteMeshes[targetId], born=performance.now(), epoch=matchEpoch;
+  const target=remoteMeshes[targetId], born=performance.now();
   if (!target || !window.PVP_GARDEN_VINES || window.PVP_BATTLE_SIM?.lowEffects) return false;
   if (born-(_gardenFinisherAt.get(target) ?? -Infinity)<1100) return true;
   if (!target.visible) return false;
   _gardenFinisherAt.set(target,born);
   const fx=window.PVP_GARDEN_VINES(THREE,target.position);
-  scene.add(fx.g);
-  const step=now=>{
-    const age=(now-born)/1000;
-    if (epoch!==matchEpoch || age>=1.1) { fx.g.removeFromParent();fx.dispose();return; }
-    fx.pose(age);requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  _inScene(1100,(t,age)=>fx.pose(age),fx.g);
   return true;
 }
 function playBloodstormFinisher(targetId) {
   const target=remoteMeshes[targetId];
   if (!target || window.PVP_BATTLE_SIM?.lowEffects) return false;
-  const born=performance.now(), epoch=matchEpoch;
+  const born=performance.now();
   if (born-(_bloodstormFinisherAt.get(target) ?? -Infinity)<750) return true;
   if (!target.visible) return false;
   _bloodstormFinisherAt.set(target,born);
   const fx=new THREE.Group(), facing=camera.getWorldQuaternion(new THREE.Quaternion());
   const behind=new THREE.Vector3(0,0,-.32).applyQuaternion(facing);
   fx.position.copy(target.position).add(new THREE.Vector3(0,1.03,0)).add(behind);
-  fx.quaternion.copy(facing);scene.add(fx);
+  fx.quaternion.copy(facing);
   const shards=[];
   for (const side of [-1,1]) {
     const crescent=new THREE.Group();fx.add(crescent);
@@ -518,11 +523,7 @@ function playBloodstormFinisher(targetId) {
     }
     crescent.userData.side=side;
   }
-  const step=()=>{
-    const age=(performance.now()-born)/1000;
-    if (age>.64 || epoch!==matchEpoch) {
-      fx.removeFromParent();fx.traverse(_disposeFinisherObject);return;
-    }
+  _inScene(640,(t,age)=>{
     const strike=_eqSm(age/.13), split=Math.max(0,age-.22);
     for(const crescent of fx.children) {
       crescent.position.x=crescent.userData.side*(1-strike)*.85;
@@ -533,9 +534,8 @@ function playBloodstormFinisher(targetId) {
       arc.rotation.z=spin*split;
       bloodstormArcOpacity(arc,Math.min(1,age/.06)*(1-split/.42));
     }
-    requestAnimationFrame(step);
-  };
-  step();return true;
+  },fx);
+  return true;
 }
 
 // 🟥 The Hacker Pistol's kill: the body does not fall, it crashes. It turns into a black copy of itself that jitters, stretches and blinks, red ERROR labels flicker in the
@@ -578,11 +578,10 @@ FINISHER_MOVES.glitch = function (mesh, id, c, style = 'hack') {
     }
     for (let i = labels.length - 1; i >= 0; i--) { const l = labels[i]; if (now >= l.die) { scene.remove(l.sp); l.mat.dispose(); labels.splice(i, 1); } else l.sp.visible = Math.random() > 0.15; }
   }, st => {
-    for (const l of labels) { scene.remove(l.sp); l.mat.dispose(); }
     const at = st.p.clone().setY(st.p.y + 1.0);
     _hackDigits(at, err ? 34 : 26, 5, 3, 700, 0.3, style); _finisherBurst(at, 0xff2a2a, 14); _spawnFinisherRing(st.p.clone(), err ? 0xff2a3d : 0x39ff6a, 2.0);
     if (err && id !== myId) { try { flashScreen('rgba(255,30,60,0.14)', 140); } catch (e) {} }
-  });
+  }, () => { for (const l of labels) { scene.remove(l.sp); l.mat.dispose(); } });
 };
 // 🪙 Midas: the body turns to gold where it stands, a statue, and glints; then it shatters into coins.
 FINISHER_MOVES.gold = function (mesh, id, c) {
@@ -633,9 +632,7 @@ FINISHER_MOVES.ace = function (mesh, id, c, killerId) {
   ace.position.set(mesh.position.x + away.x * 0.9, mesh.position.y + 1.2, mesh.position.z + away.z * 0.9);
   ace.lookAt(ace.position.x + away.x, ace.position.y, ace.position.z + away.z);
   scene.add(ace);
-  let gone = false;
-  const cleanup = () => { if (gone) return; gone = true; scene.remove(ace); ace.geometry.dispose(); ace.material.dispose(); };
-  setTimeout(cleanup, 2400);
+  const cleanup = () => { scene.remove(ace); ace.geometry.dispose(); ace.material.dispose(); };
   let burst = false;
   _finisherDrive(mesh, id, 1500, (t, dt, st) => {
     const now = performance.now();
@@ -648,7 +645,7 @@ FINISHER_MOVES.ace = function (mesh, id, c, killerId) {
       _finisherBurst(at, 0xff2a3a, 30, [0xff2a3a, 0xf0f2f8, 0x15151c, 0xc4cad4]); _spawnFinisherRing(st.p.clone(), 0xff2a3a, 2.0);
       playSoundEvent('hitmarker', { position: at, volume: 0.8, minGap: 40 });
     }
-  }, st => { cleanup(); });
+  }, null, cleanup);
 };
 // 🕷️ WIDOWMAKER: a giant red spiderweb snaps into being behind the body, which goes dark and still, hangs there a moment, then the web shatters and takes it with it.
 function _webThreads(R, spokes, rings) {                                    // where every thread of it lies, how long it is and how it is turned
@@ -670,9 +667,8 @@ FINISHER_MOVES.web = function (mesh, id, c, killerId) {
   web.position.copy(mesh.position).addScaledVector(away, .85).setY(mesh.position.y + 1);
   web.lookAt(web.position.x + away.x, web.position.y, web.position.z + away.z);
   scene.add(web);
-  let gone = false, brokeAt = 0;
-  const cleanup = () => { if (gone) return; gone = true; scene.remove(web); web.geometry.dispose(); glow.dispose(); web.dispose(); };
-  setTimeout(cleanup, 2600);                                                     // the body can be given back early (it respawned): the web must not outlive it
+  let brokeAt = 0;
+  const cleanup = () => { scene.remove(web); web.geometry.dispose(); glow.dispose(); web.dispose(); };
   _finisherDrive(mesh, id, 1700, (t, dt, st) => {
     const now = performance.now();
     mesh.position.copy(st.p); mesh.rotation.y = st.r.y + Math.sin(now * 0.09) * 0.03 * (t < 0.55 ? 1 : 0); mesh.scale.copy(st.s);
@@ -691,7 +687,7 @@ FINISHER_MOVES.web = function (mesh, id, c, killerId) {
     threads.forEach((T, i) => { T.x += T.v[0] * dt; T.y += T.v[1] * dt; T.z += T.v[2] * dt; T.v[1] -= 6 * dt; T.turn += dt * (i % 2 ? 4 : -4); });       // every strand flies off, turning, and fades
     lay(); glow.opacity = 1 - k;
     mesh.visible = k < 0.25;                                                     // the body goes with the first of it
-  }, cleanup);
+  }, null, cleanup);
 };
 // 👾 GLITCH.EXE: the body flickers into a cyan-and-magenta hologram, tears into blocky slices, shrinks away in steps like a low-res image, and bursts into pixels.
 FINISHER_MOVES.hologram = function (mesh, id, c) {
@@ -718,11 +714,10 @@ FINISHER_MOVES.hologram = function (mesh, id, c) {
         { size: 0.06, life: 420, vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.5 + Math.random() * 1.2, (Math.random() - 0.5) * 0.8) });
     }
   }, st => {
-    body.dispose();
     const at = st.p.clone().setY(st.p.y + 0.9);
     _finisherBurst(at, 0xff2bd6, 34, [0xff2bd6, 0x2bf0ff, 0xffffff]); _spawnFinisherRing(st.p.clone(), 0x2bf0ff, 2.0);
     playSoundEvent('hitmarker', { position: at, volume: 0.8, minGap: 40 });
-  });
+  }, () => body.dispose());
 };
 // ⚫ Oblivion: the body is drawn into the middle of itself. It goes black, spins up, is stretched thin and pulled to a point at the chest while a black hole opens there (a
 // black ball with a white ring round it, specks falling in), and then the hole itself shrinks and fades. No ragdoll.
@@ -737,12 +732,10 @@ FINISHER_MOVES.void = function (mesh, id) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.035, 8, 48), ringMat); ring.position.copy(centre); ring.rotation.x = 1.15; scene.add(ring);
   const ring2Mat = new THREE.MeshBasicMaterial({ color: 0xbfd0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.014, 6, 48), ring2Mat); ring2.position.copy(centre); ring2.rotation.set(1.15, 0, 0.5); scene.add(ring2);
-  let nextSpeck = 0, gone = false;
+  let nextSpeck = 0;
   const cleanup = () => {
-    if (gone) return; gone = true;
     scene.remove(hole, ring, ring2); hole.geometry.dispose(); holeMat.dispose(); ring.geometry.dispose(); ringMat.dispose(); ring2.geometry.dispose(); ring2Mat.dispose();
   };
-  setTimeout(cleanup, 1900);                                              // the body can be given back early (it respawned): the hole must not outlive it
   _finisherDrive(mesh, id, 1500, (t, dt, st) => {
     const now = performance.now();
     const pull = _ease(Math.min(1, t / 0.6));                              // 0..1: how far into the hole the body has gone
@@ -763,7 +756,7 @@ FINISHER_MOVES.void = function (mesh, id) {
       const way = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.8, Math.random() - 0.5).normalize().multiplyScalar(1.2 + Math.random() * 0.9), life = .36 + Math.random() * .16;
       PVP_SPECKS.add('puff', { at: centre.clone().add(way), v: way.multiplyScalar(-1 / life), size: .035, life, hold: .8 });
     }
-  }, st => { cleanup(); _spawnFinisherRing(st.p.clone(), 0xeef4ff, 1.5); });
+  }, st => _spawnFinisherRing(st.p.clone(), 0xeef4ff, 1.5), cleanup);
 };
 // ❄️ Frost: the body freezes where it stands, glassy and pale, shivering harder as the frost takes it, and shatters like glass: chunks of ice fly out and turn, a spray of shards, a ring.
 function _iceChunks(pos, n) {                                                // big pieces of ice: they fly, land on the floor and skid
@@ -772,7 +765,7 @@ function _iceChunks(pos, n) {                                                // 
   const pieces = Array.from({ length: n }, () => ({ at: pos.clone().add(new THREE.Vector3(some(-.25, .5), some(-.45, .9), some(-.25, .5))), v: new THREE.Vector3(some(-3.25, 6.5), some(1.5, 4.5), some(-3.25, 6.5)),
     turn: new THREE.Vector3(some(0, 9), some(0, 9), some(0, 9)), size: new THREE.Vector3(some(.6, .8), some(.9, 1.4), some(.6, .8)).multiplyScalar(some(.05, .12)), life: some(1.1, .6) }));
   ice.frustumCulled = false;
-  playFor(1700, (t, age, dt) => {
+  _inScene(1700, (t, age, dt) => {
     pieces.forEach(({ at, v, turn, size, life }, i) => {
       at.addScaledVector(v, dt); v.y -= 17 * dt; v.x *= 1 - .6 * dt; v.z *= 1 - .6 * dt;
       if (at.y < floor && v.y < 0) { at.y = floor; v.y *= -.3; v.x *= .7; v.z *= .7; }
@@ -823,20 +816,13 @@ function playMegalodonLunge(targetId,killerId) {
   sharkFin(root,fill,[[.029,.104],[.005,.027],[-.047,.002],[.004,-.027],[.028,-.092],[-.027,-.030],[-.036,.016]],0,.229);
   for(const side of [-1,1])sharkFin(root,fill,[[.023,.015],[-.053,-.066],[-.087,-.021]],side*.050,-.067).rotateX(side*.78);
   for(const mesh of [...root.children])mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,17),wire));
-  scene.add(root);
-  const epoch=matchEpoch;
   let crossed=false;
-  const tick=()=>{
-    const t=(performance.now()-born)/510;
-    if(t>=1||epoch!==matchEpoch){
-      root.removeFromParent();root.traverse(o=>o.geometry?.dispose());fill.dispose();wire.dispose();return;
-    }
+  _inScene(510,t=>{
     root.position.copy(at).addScaledVector(dir,(t-.48)*10);root.position.y+=.32*Math.sin(t*Math.PI);
     const alpha=Math.min(1,t*10,(1-t)*6);fill.opacity=.33*alpha;wire.opacity=.88*alpha;
     if(t>=.48&&!crossed){crossed=true;_finisherBurst(at,0x5fe9ff,8);}
-    requestAnimationFrame(tick);
-  };
-  tick();return true;
+  },root);
+  return true;
 }
 
 // The kill: thorned vines burst out of the ground round the body, wind up it, and wither away with it
@@ -857,7 +843,6 @@ FINISHER_MOVES.thorn = function (mesh, id, c, killerId) {
   }
   const spikes = new THREE.InstancedMesh(new THREE.ConeGeometry(0.022, 0.13, 5), thornM, thorns.length); spikes.frustumCulled = false; root.add(spikes);
   const cleanup = () => { scene.remove(root); disposeBody(root); };
-  setTimeout(cleanup, 2500);
   let burst = false;
   _finisherDrive(mesh, id, 1850, (t, dt, st) => {
     mesh.position.copy(st.p); mesh.rotation.y = st.r.y; mesh.scale.copy(st.s);
@@ -870,7 +855,7 @@ FINISHER_MOVES.thorn = function (mesh, id, c, killerId) {
     root.scale.y = 1 - wither * 0.25; root.position.y = st.p.y - wither * 0.15;
     if (!burst && t > 0.12) { burst = true; _finisherBurst(st.p.clone().setY(st.p.y + 0.3), 0x6ad03a, 22, [0x3a8a2a, 0x6ad03a, 0xe8dfb0]); _spawnFinisherRing(st.p.clone(), 0x4aff2a, 1.8); }
     mesh.visible = wither < 0.5 || ((now => Math.floor(now / 60) % 2)(performance.now()) === 0);   // the withering body flickers out with it
-  }, st => { cleanup(); });
+  }, null, cleanup);
 };
 
 // The kill: a flock of silver cranes spirals up round the body (which turns to pale paper), then scatters and takes it with it
@@ -882,7 +867,6 @@ FINISHER_MOVES.origami = function (mesh, id, c, killerId) {
   const flock = [];
   for (let i = 0; i < 9; i++) { const cr = _orCrane(0.24); root.add(cr); flock.push({ cr, ph: i / 9 * Math.PI * 2, h: 0.25 + (i % 5) * 0.34, sp: 0.9 + (i % 3) * 0.18, v: null }); }
   const cleanup = () => { scene.remove(root); };
-  setTimeout(cleanup, 2800);
   const p = new THREE.Vector3(), nxt = new THREE.Vector3();
   _finisherDrive(mesh, id, 2150, (t, dt, st) => {
     const now = performance.now(); mesh.position.copy(st.p); mesh.rotation.y = st.r.y; mesh.scale.copy(st.s);
@@ -899,7 +883,7 @@ FINISHER_MOVES.origami = function (mesh, id, c, killerId) {
       f.cr.userData.flap(0.55 * Math.sin(now * 0.016 + f.ph * 3));
     }
     if (t > 0.6) mesh.scale.copy(st.s).multiplyScalar(Math.max(0.02, 1 - (t - 0.6) / 0.3));           // the body folds away to nothing
-  }, st => { cleanup(); });
+  }, null, cleanup);
 };
 
 // The kill: the body glitches into holographic cubes, which jitter, break apart and wink out
@@ -916,7 +900,6 @@ FINISHER_MOVES.glitchcube = function (mesh, id, c) {
       s: 0.07 + Math.random() * 0.11, spin: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6) };
   });
   const cleanup = () => { scene.remove(root); disposeBody(root); holo.dispose(); };
-  setTimeout(cleanup, 2400);
   let tickAt = 0;
   _finisherDrive(mesh, id, 1700, (t, dt, st) => {
     const now = performance.now(); mesh.position.copy(st.p); mesh.rotation.y = st.r.y; mesh.scale.copy(st.s);
@@ -932,5 +915,5 @@ FINISHER_MOVES.glitchcube = function (mesh, id, c) {
     });
     blocks.instanceMatrix.needsUpdate = true;
     root.position.set(st.p.x, st.p.y, st.p.z);
-  }, st => { cleanup(); });
+  }, null, cleanup);
 };

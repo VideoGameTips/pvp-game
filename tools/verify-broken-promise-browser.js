@@ -92,11 +92,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           check(playPorcelainFinisher('porcelain_test') && playPorcelainFinisher('porcelain_test'), 'Crack did not reach target');
           const effects=scene.children.filter(o=>o.name==='porcelain-fracture');
           check(effects.length===1, 'Duplicate elimination effect');
-          time+=95;frame();
+          time+=95;updateFinishers(.016);
           check(effects[0].children[0].geometry.drawRange.count>6,'Crack did not spread');
-          time+=190;frame();
+          time+=190;updateFinishers(.016);
           check(effects[0].children.slice(2).some(o=>o.visible),'Porcelain chips did not flake away');
-          time+=400;frame();
+          time+=400;updateFinishers(.016);
           check(!effects[0].parent,'Elimination effect leaked');
         } finally {
           delete remoteMeshes.porcelain_test;target.removeFromParent();

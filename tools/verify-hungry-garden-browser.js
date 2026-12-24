@@ -68,11 +68,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         remoteMeshes.garden_test_target=new THREE.Group();frames.length=0;
         triggerFinisher('garden_test_target','minigun','remote-shooter',id);
         const fx=scene.getObjectByName('garden-elimination-vines');
-        check(fx&&frames.length===1,'Finisher did not attach');
-        check(playHungryGardenFinisher('garden_test_target')&&frames.length===1,'Duplicate finisher');
-        frames.shift()(performance.now()+360);
+        check(fx&&_shown.size===1,'Finisher did not attach');
+        check(playHungryGardenFinisher('garden_test_target')&&_shown.size===1,'Duplicate finisher');
+        const clock=performance.now.bind(performance);let ahead=360;performance.now=()=>clock()+ahead;updateFinishers(.016);
         capture(fx,360,230,true);
-        frames.shift()(performance.now()+1300);
+        ahead=1300;updateFinishers(.016);performance.now=clock;
         check(!fx.parent,'Vines did not clean up');
         for(const [x,y,label] of [[11,17,'Dormant bud'],[371,17,'Firing'],[11,223,'Reload roots'],[371,223,'Elimination vines']]){
           pen.fillStyle='#eee';pen.font='bold 13px sans-serif';pen.fillText(label,x,y);
