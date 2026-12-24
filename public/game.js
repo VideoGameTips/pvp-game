@@ -26664,13 +26664,14 @@ function updateWeaponSelector() {
   const uSlot = document.getElementById('ws-support');
   // 🎲 Dice Duel / Weapon Roulette: two slots, whatever the dice gave you; the melee and utility slots are gone.
   const kit = rngKit();
-  [pSlot, sSlot, mSlot, uSlot].forEach((el, i) => { if (el) el.style.display = slotOpen(HELD_SLOTS[i]) ? '' : 'none'; });
+  [pSlot, sSlot, mSlot, uSlot].forEach((el, i) => { if (el) { el.style.display = slotOpen(HELD_SLOTS[i]) ? '' : 'none'; if (!kit) delete el.dataset.kind; } });
   if (kit) {
     [pSlot, sSlot].forEach((slot, i) => {
       if (!slot) return;
       const it = diceInfo(kit.slots[i]);
       slot.querySelector('.ws-name').textContent = it ? it.item.name : '—';
       slot.classList.toggle('active', kit.hand === i);
+      slot.dataset.kind = it?.kind || '';
     });
     return;
   }
