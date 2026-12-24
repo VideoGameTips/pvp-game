@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+const PART = (process.argv[process.argv.indexOf('--part') + 1 || Infinity] || '1/1').split('/').map(Number);      // --part 2/3: every third map, beginning with the second
 const src = require('../game-source').join();
 const THREE = require('../public/three.min.js');
 global.Path2D = class {};                             // (the lobby's signs draw their icons with it)
@@ -1339,10 +1340,10 @@ if (ok && process.argv.includes('--whiteconcepts')) {
   else console.log('white-grid maps: ' + audit.maps.length + ' layouts, ' + audit.doors + ' walkable spawn doors, blocked spawn sightlines, ' + audit.ramps + ' audited ramps, and matching vote pools');
 }
 
-if (ok && process.argv.includes('--maps')) {
-  loadPageMaps();
+if (ok && process.argv.includes('--maps')) {      // (likewise)
+  loadPageMaps(); globalThis.__part = PART;
   const issues = vm.runInThisContext(`(() => {
-    const issues = [], names = [...Object.keys(_BESPOKE), ...M4_TOWER_MAP_NAMES];
+    const issues = [], names = [...Object.keys(_BESPOKE), ...M4_TOWER_MAP_NAMES].filter((_, i) => i % __part[1] === __part[0] - 1);
     // Maps are upgraded (stretched, decked, wall taken out, outskirts) the first time they are played; audit what is played.
     for (const n of names) { try { _upgradeMap(n); } catch (e) { issues.push(n + ': upgrade threw ' + e.message); } }
     for (const rot of [-0.35, 0.35, Math.PI / 4]) {
@@ -1548,8 +1549,7 @@ if (ok && process.argv.includes('--props')) {
 // Every map's own mechanic (GIM) and look (LOOK): builds, runs a minute of the frame update with bots about, and -- where the
 // builder says where an actor has to stand (X.dbg) -- parks an actor there and waits for something to happen to it.
 if (ok && process.argv.includes('--gimmicks')) {      // (a minute and more for all of them: --gimmicks --part 2/3 does a third)
-  loadPageMaps();
-  globalThis.__part = (process.argv[process.argv.indexOf('--part') + 1 || Infinity] || '1/1').split('/').map(Number);
+  loadPageMaps(); globalThis.__part = PART;
   const rep = vm.runInThisContext(`(() => {
     const issues = [], notes = [];
     const names = Object.keys(GIM).filter((_, i) => i % __part[1] === __part[0] - 1);

@@ -16,7 +16,7 @@ const only = option('only').split(',').filter(Boolean), jobs = Number(option('jo
 // verify-boot is many checks in one file: every switch it knows is a run of its own. Left out: one that writes a file, one that only leaves the archive out.
 const NOT_CHECKS = ['--dump-stats', '--only-living'];
 const SWITCHES = [...new Set([...fs.readFileSync(path.join(__dirname, 'verify-boot.js'), 'utf8').matchAll(/includes\('(--[a-z0-9-]+)'\)/g)].map(m => m[1]))];
-const BOOT = [[], ...SWITCHES.filter(s => !NOT_CHECKS.includes(s)).flatMap(s => s === '--gimmicks' ? [1, 2, 3].map(k => [s, '--part', k + '/3']) : [[s]])];
+const BOOT = [[], ...SWITCHES.filter(s => !NOT_CHECKS.includes(s)).flatMap(s => ['--gimmicks', '--maps'].includes(s) ? [1, 2, 3].map(k => [s, '--part', k + '/3']) : [[s]])];
 const SLOW = ['arsenal-remodels', 'art-wraps', 'modes', 'map-floaters', 'loadout-hub', 'sheet-characters', 'prestige'];         // these first, so that nobody waits for one of them at the end
 
 const PARTS = { 'verify-modes.js': [1, 2, 3, 4, 5, 6].map(k => ['--part', k + '/6']) };   // too long for one run: its parts, side by side
