@@ -591,7 +591,7 @@ async function awardMatchCredits(kills, won, draw) {
         r.winStreak >= 2 && ['spark', `${r.winStreak} wins in a row`], lvBefore && r.level > lvBefore && ['star', `Level ${r.level}`]].filter(Boolean);
       if (!got.length) return;
       if (match?.over) {                                        // on the results, or else a line in the feed
-        let row = document.getElementById('match-over-reward');
+        let row = document.getElementById(match.cfg.cup ? 'cup-reward' : 'match-over-reward');
         if (!row) { row = document.createElement('div'); row.id = 'match-over-reward'; document.getElementById('match-over-stats').after(row); }
         row.innerHTML = got.map(([icon, text]) => `<span>${PVP_UI.icon(icon)}<b>${text}</b></span>`).join('');
         row.style.display = '';

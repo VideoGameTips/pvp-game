@@ -67,6 +67,7 @@
     if (nextMap !== 'auto') fetchSoon(nextMap);
   }
   function play() {
+    if (QUICK.first) { selectMode(QUICK.first); return; }
     if (!gunsReady()) { withGuns(play); return; }                                   // (looks.js: they are a moment behind the page)
     if (match || gameStarted || inLobby) teardownMatchWorld();
     closeOtherDialogs();
@@ -101,7 +102,8 @@
   }
   function paint() {                                      // the row on top of the mode screen
     const cfg = config(), sub = $('quick-play-sub'), name = $('kit-btn-name');
-    if (sub) sub.textContent = cfg.starter ? 'You and 3 teammates against 3 bots' : `${SETS.label(QUICK.mode)} against bots`;
+    if (sub) sub.textContent = cfg.starter ? 'You and 3 teammates against 3 bots' : QUICK.first ? SETS.modes[QUICK.first][1] : `${SETS.label(QUICK.mode)} against bots`;
+    if (QUICK.first) $('quick-play').querySelector('b').textContent = SETS.label(QUICK.first);
     if (name) name.textContent = kitName();
   }
 

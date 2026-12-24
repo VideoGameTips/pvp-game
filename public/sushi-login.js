@@ -131,11 +131,11 @@
       try { localStorage.removeItem('pvp_user'); } catch (e) {}
       return { result: r, creds: { username: r.username, password: r.key, sushi: true } };
     },
-    matchStart(m) { $('match-over-sushi').textContent = ''; const scores = worth(m); if (scores) window.Sushi?.play(...Object.keys(scores)); },
+    matchStart(m) { if (m.cfg.cup?.n) return; $('match-over-sushi').textContent = ''; const scores = worth(m); if (scores) window.Sushi?.play(...Object.keys(scores)); },
     matchOver(m, kills) {
       const scores = window.Sushi && worth(m, kills); if (!scores) return;
       if (currentUser?.isAdmin) { $('match-over-sushi').textContent = 'Admins are not on the rankings.'; return; }
-      window.Sushi.over(scores, { into: '#match-over-sushi' });
+      window.Sushi.over(scores, { into: m.cfg.cup ? '#cup-sushi' : '#match-over-sushi' });      // (a cup is one result, after its fifth game)
     },
   };
   if (window.PVP_SITE) start(); else form(false);

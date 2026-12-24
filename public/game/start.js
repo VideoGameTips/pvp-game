@@ -854,6 +854,7 @@ function teardownMatchWorld() {
   window.NM?.clear();
   window.PVP_BACKROOMS?.stop();
   window.PVP_UNDERWORLD?.stop();
+  window.PVP_CUP?.left();
   clearCombatFeedback();
   _killConfirms.clear();
   clearActionWind();

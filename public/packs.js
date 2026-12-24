@@ -32,6 +32,7 @@ const PACKS = {
   backrooms: [...IN_HAND, 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: [...IN_HAND, 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
   battle_simulator: [...IN_HAND, 'battle-simulator.css', 'battle-simulator.js'],
+  party_cup: ['party-cup.css', 'party-cup.js'],
   // a mode, by its kind: withMode in map-loader.js fetches it when you pick it
   mode_boss: ['boss-bar.js', 'mode-boss.js', 'boss-arsenal.js'],
   mode_jugg: ['boss-bar.js', 'mode-jugg.js'],

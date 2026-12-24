@@ -1,0 +1,48 @@
+/* The Party Cup (party-cup.js): the card before a game, the table after it, the podium. Colours and buttons: windows.css. */
+#cup-card { position: fixed; left: 50%; top: 17%; z-index: 95; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 14px 28px; border-radius: 20px;
+  background: rgba(16, 11, 10, .8); color: #fff; font-family: var(--w-face); text-align: center; pointer-events: none; animation: cup-in .35s cubic-bezier(.3, 1.5, .5, 1); }
+#cup-card small { color: var(--w-gold); font-size: 16px; font-weight: 700; }
+#cup-card b { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; font-weight: 900; }
+#cup-card span { font-size: clamp(17px, 2.4vw, 22px); line-height: 1.35; font-weight: 700; }
+@keyframes cup-in { from { opacity: 0; scale: .8; } }
+
+#cup-table { position: fixed; inset: 0; z-index: 112; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; box-sizing: border-box; overflow-y: auto;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: color-mix(in srgb, var(--w-page) 88%, transparent); color: var(--w-text); font: var(--w-font); }
+#cup-table h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 32px; line-height: 1.1; font-weight: 900; }
+#cup-table h2 .ico { width: 34px; height: 34px; color: var(--w-gold); }
+#cup-table p { margin: 0; color: var(--w-dim); font-size: 17px; }
+#cup-table ol { display: grid; gap: 6px; width: min(520px, 100%); margin: 6px 0; padding: 0; list-style: none; }
+#cup-table li { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr) auto 48px; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); }
+#cup-table li.me { border-color: var(--w-accent); background: var(--w-raise); box-shadow: inset 0 0 0 1px var(--w-accent); }
+#cup-table li :is(canvas, i) { width: 40px; height: 40px; }
+#cup-table li i { display: grid; place-items: center; color: var(--w-gold); }
+#cup-table li em { color: var(--w-dim); font: 800 18px/1 var(--w-face); }
+#cup-table li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+#cup-table li u { color: var(--w-good); font-size: 20px; font-weight: 900; text-decoration: none; opacity: 0; scale: .5; transition: opacity .25s, scale .35s cubic-bezier(.3, 1.8, .5, 1); }
+#cup-table.got li u { opacity: 1; scale: 1; }
+#cup-table li strong { font-size: 24px; font-weight: 900; text-align: right; }
+#cup-table footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+#cup-table footer span { flex: 1 1 100%; text-align: center; font-size: 18px; font-weight: 700; }
+#cup-table footer .btn { min-width: 132px; }
+
+body:has(#cup-table, #cup-podium) :is(#match-hud, #hud, #mobile-controls, #msg-feed, #match-announce, #announce-text, #crosshair) { visibility: hidden; }
+
+#cup-podium { position: fixed; inset: 0; z-index: 112; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box;
+  padding: max(18px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); color: #fff; font: var(--w-font); text-align: center; }
+#cup-podium header { animation: cup-in .5s .2s both cubic-bezier(.3, 1.5, .5, 1); }
+#cup-podium h2 { margin: 0; font-size: clamp(30px, 6vw, 56px); line-height: 1.1; font-weight: 900; text-shadow: 0 3px 14px rgba(30, 8, 50, .7); }
+#cup-podium p { margin: 6px 0 0; font-size: 20px; font-weight: 700; text-shadow: 0 2px 8px rgba(30, 8, 50, .8); }
+#cup-podium footer { display: grid; justify-items: center; gap: 10px; width: min(760px, 100%); }
+#cup-podium ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#cup-podium li { padding: 5px 13px; border-radius: 99px; background: rgba(30, 12, 44, .78); font-size: 15px; }
+#cup-podium li.me { background: var(--w-main); color: var(--w-on-accent); }
+#cup-reward { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 5px 14px; border-radius: 99px; background: rgba(30, 12, 44, .78); color: var(--w-gold); font-weight: 700; }
+#cup-reward span { display: inline-flex; align-items: center; gap: 6px; }
+.cup-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cup-go .btn { min-width: 160px; }
+@media (max-height: 480px) {
+  #cup-card { top: 5%; padding: 8px 20px; }
+  #cup-table { gap: 5px; } #cup-table h2 { font-size: 20px; } #cup-table h2 .ico { width: 22px; height: 22px; } #cup-table p { font-size: 15px; }
+  #cup-table ol { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, auto); grid-auto-flow: column; width: min(760px, 100%); margin: 2px 0; } #cup-table li { min-height: 46px; }
+  #cup-podium { padding-top: 8px; padding-bottom: 8px; } #cup-podium h2 { font-size: 28px; } #cup-podium p { font-size: 16px; margin: 0; } #cup-podium footer { gap: 6px; }
+}
