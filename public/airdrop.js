@@ -11,7 +11,7 @@ window.PVP_AIRDROP = (() => {
 'use strict';
 const FIRST = 25, EVERY = 45, AT_ONCE = 2;                      // seconds from GO! to the first and from one to the next; how many at a time
 const RUN_IN = 3, HIGH = 70, FALLS = 8.5;                       // seconds you hear the plane before it lets go; metres up; metres a second
-const REACH = 2.8, BOT_OPENS = 2.5, OPEN = 6, WAITS = 75;       // how near opens it; seconds a bot needs; seconds it lies there open, and unopened
+const REACH = 2.8, BOT_OPENS = 2.5, OPEN = 4.5, WAITS = 75;       // how near opens it; seconds a bot needs; seconds it lies there open, and unopened
 const RUNNERS = 5, FROM = 90, LIKED = 85;                       // how many bots go for it, from how far; how far from you it likes to land
 const KINDS = {
   gun: { color: 0xff4d3d, css: '#ff8375', icon: 'gun', says: 'A strong gun! Run to the red smoke' },
@@ -123,16 +123,15 @@ function buildPlane() {                                         // from below: a
 }
 
 // ── Where it comes down ────────────────────────────────────────────────────────────────────────
-// On open, level ground that stays dry for the next minute, with nothing over it; about ten seconds' run from you, by a way that is neither cliff nor sea;
-// and the longer the match, the nearer to the middle.
+// On open, level ground that stays dry for the next minute, with nothing over it; about ten seconds' run from you (or from whom you watch), by a way that is
+// neither cliff nor sea; and the longer the match, the more it pulls you to the middle.
 function steep(land, x, z, by) { const y = land(x, z); return Math.max(Math.abs(land(x + by, z) - y), Math.abs(land(x - by, z) - y), Math.abs(land(x, z + by) - y), Math.abs(land(x, z - by) - y)) / by; }
+// How many metres of the straight way there have a wall, a cliff or the sea across them. None: you can simply run.
 function badWay(land, x, z, to) {
-  const far = Math.hypot(to.x - x, to.z - z), n = Math.ceil(far / 4); let bad = 0, last = land(x, z);
-  for (let i = 1; i <= n; i++) {
+  const n = Math.ceil(Math.hypot(to.x - x, to.z - z)); let bad = 0;
+  for (let i = 1; i < n; i++) {
     const px = x + (to.x - x) * i / n, pz = z + (to.z - z) * i / n, y = land(px, pz);
-    if (Math.abs(y - last) > 3.4) bad++;
-    if (land.deep?.(px, pz)) bad += 2;
-    last = y;
+    if (land.deep?.(px, pz) || wallsAt(px, pz).some(c => c.max.y > y + .9 && c.min.y < y + 1.6 && px > c.min.x - .38 && px < c.max.x + .38 && pz > c.min.z - .38 && pz < c.max.z + .38)) bad++;
   }
   return bad;
 }
@@ -143,39 +142,41 @@ function freeSpot(land, b, x, z) {
   return !land.loose.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 1.5) && !S.crates.some(c => Math.hypot(c.x - x, c.z - z) < 40);
 }
 function pickSpot() {
-  const land = MAP_TERRAIN[activeMapName] || (() => 0), b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), reach = Math.min(b.halfX, b.halfZ) * Math.max(.3, 1 - S.count * .08);
+  const land = MAP_TERRAIN[activeMapName] || (() => 0), b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), { x: mx, z: mz } = camera.position, pull = Math.min(1, S.sent.length * .12);
   land.loose ||= looseThings(land, b);
-  const you = camera.position, best = { bad: Infinity };
-  for (let tries = 0, found = 0; tries < 900 && found < 30; tries++) {
-    const a = Math.random() * Math.PI * 2, r = 45 + Math.random() * 90;                       // round you first; then, or where you are down, anywhere
-    const near = tries < 450 && !isDead, x = near ? you.x + Math.sin(a) * r : Math.sin(a) * Math.sqrt(Math.random()) * reach, z = near ? you.z + Math.cos(a) * r : Math.cos(a) * Math.sqrt(Math.random()) * reach;
-    if (Math.hypot(x, z) > Math.max(reach, Math.hypot(you.x, you.z) * .92) || !freeSpot(land, b, x, z)) continue;
+  let best = null;
+  for (let tries = 0, found = 0; tries < 500 && found < 30; tries++) {
+    const a = Math.random() * Math.PI * 2, far = 45 + Math.random() * 90, x = mx + Math.sin(a) * far, z = mz + Math.cos(a) * far;
+    if (!freeSpot(land, b, x, z)) continue;
     found++;
-    const bad = Math.abs(Math.hypot(x - you.x, z - you.z) - LIKED) + Math.max(0, Math.hypot(x, z) - reach) + badWay(land, you.x, you.z, { x, z }) * 14;
-    if (bad < best.bad) Object.assign(best, { bad, x, z, y: land(x, z) });
+    const bad = Math.abs(far - LIKED) + pull * (Math.hypot(x, z) - Math.hypot(mx, mz)) + badWay(land, mx, mz, { x, z }) * 8;
+    if (!best || bad < best.bad) best = { bad, x, z, y: land(x, z) };
   }
-  return best.bad < Infinity ? best : null;
+  return best;
 }
 
 // ── A crate, from the plane to the ground ──────────────────────────────────────────────────────
-function nextKind() {                                           // the first is a gun; gold comes about one time in seven, and by the seventh at the latest
-  if (!S.count) return 'gun';
-  const gold = S.count - S.gold >= 6 || S.count > 1 && Math.random() < .14;
-  if (gold) S.gold = S.count;
-  return gold ? 'gold' : S.last === 'gun' ? Math.random() < .75 ? 'armour' : 'gun' : Math.random() < .75 ? 'gun' : 'armour';
+function nextKind() {                                           // the first is a gun; never three alike in a row; gold about one time in seven, and by the eighth at the latest
+  const had = S.sent, n = had.length, last = had[n - 1];
+  if (!n) return 'gun';
+  const since = n - had.lastIndexOf('gold');
+  if (since > 7 || since > 2 && Math.random() < .16) return 'gold';
+  return n > 1 && last === had[n - 2] || Math.random() < .75 ? (last === 'gun' ? 'armour' : 'gun') : last === 'gun' ? 'gun' : 'armour';
 }
 function send(name = nextKind()) {
   const spot = pickSpot();
-  if (!spot) return;
+  if (!spot) return false;                                      // (you are out at sea)
   const kind = KINDS[name], m = spare[name].pop() || build(name), a = Math.random() * Math.PI * 2, land = MAP_TERRAIN[activeMapName] || (() => 0);
-  S.last = name; S.count++;
+  S.sent.push(name); S.lastSent = S.t;
   const { x, y, z } = spot, slope = new THREE.Vector3(land(x - 1, z) - land(x + 1, z), 2, land(x, z - 1) - land(x, z + 1)).normalize();
-  S.crates.push({ name, kind, m, x, y, z, up: HIGH, at: S.t, landed: 0, opened: 0, waited: 0, way: { x: Math.sin(a), z: Math.cos(a) }, lies: new THREE.Quaternion().setFromUnitVectors(UP, slope), goal: { x, z }, puff: 0 });
+  S.crates.push({ name, kind, m, x, y, z, up: HIGH, at: S.t, landed: 0, opened: 0, waited: 0, way: { x: Math.sin(a), z: Math.cos(a) }, lies: new THREE.Quaternion().setFromUnitVectors(UP, slope), goal: { x, z }, puff: 0, far: 0 });
+  saidAt = -1;                                                  // (how far it is, at once)
   m.smoke.position.set(x, y - .5, z); m.smoke.scale.set(.01, 1, .01); m.smoke.visible = true;
   m.g.position.set(x, y + HIGH, z); m.g.quaternion.identity(); m.crate.visible = true; m.crate.position.y = 0; m.lid.position.set(0, 1.06, 0); m.lid.rotation.set(0, 0, 0); m.chute.visible = true; m.chute.scale.set(1, 1, 1); m.chute.position.set(0, 0, 0);
   playSoundEvent('plane_over', { volume: name === 'gold' ? 1.3 : 1 });
   if (name === 'gold') playSoundEvent('gold_crate');
   showAnnouncement('AIRDROP', kind.says, kind.css, 3600);
+  return true;
 }
 const puff = (c, n, how) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = Math.random(); PVP_SPECKS.add('puff', { at: { x: c.x + Math.sin(a) * s, y: c.y + .3, z: c.z + Math.cos(a) * s }, v: { x: Math.sin(a) * how.out, y: how.up * (.5 + s), z: Math.cos(a) * how.out }, ...how }); } };
 function lands(c) {
@@ -183,9 +184,10 @@ function lands(c) {
   puff(c, 14, { out: 4, up: 1.2, size: .8, color: 0xcdbd9d, alpha: .5, life: 1.1, grow: 2.6 });
   playSoundEvent('crate_lands', { position: c.m.g.position });
 }
-function callBots(c) {                                          // the nearest few come for it; your own squad leaves it to you
-  const near = gameBots.filter(b => !b.dead && !b._driving && !b._errand && !b.think && !window.PVP_SQUAD?.same(b.id, myId)).map(b => [b, Math.hypot(b.x - c.x, b.z - c.z)]).filter(([, d]) => d < FROM);
-  for (const [b] of near.sort((a, b) => a[1] - b[1]).slice(0, RUNNERS)) { b._errand = c.goal; b._quest = null; b._lookUntil = 0; }
+function callBots(c) {                                          // the nearest few who can walk there come for it; your own squad leaves it to you
+  const land = MAP_TERRAIN[activeMapName] || (() => 0), near = gameBots.filter(b => !b.dead && !b._driving && !b._errand && !b.think && !window.PVP_SQUAD?.same(b.id, myId)).map(b => [b, Math.hypot(b.x - c.x, b.z - c.z)]).filter(([, d]) => d < FROM);
+  let going = 0;
+  for (const [b] of near.sort((a, b) => a[1] - b[1])) if (going < RUNNERS && badWay(land, b.x, b.z, c) < 8) { going++; b._errand = c.goal; b._quest = null; b._lookUntil = 0; }
   c.called = true;
 }
 const callOff = c => { for (const b of gameBots) if (b._errand === c.goal) { b._errand = null; b._quest = null; } };
@@ -245,17 +247,17 @@ function lend() {
   const id = S.guns.find(g => WEAPONS[selectedPrimaryIdx]?.id !== g && WEAPONS[selectedSecondaryIdx]?.id !== g), idx = WEAPONS.findIndex(w => w.id === id), mag = Math.min(WEAPONS[idx].mag, GUNS[id]);
   S.guns.push(...S.guns.splice(S.guns.indexOf(id), 1));       // (the others first, the next time)
   match.broughtKit ||= { primary: selectedPrimaryIdx, secondary: selectedSecondaryIdx, melee: selectedMeleeIdx, support: selectedSupportIdx };      // (what you go home with: cleanMatch)
-  S.lent = { own: S.lent?.own ?? selectedPrimaryIdx, kept: S.lent?.kept || { ...weaponAmmo[selectedPrimaryIdx] }, idx };
+  S.lent = { own: S.lent?.own ?? selectedPrimaryIdx, kept: S.lent?.kept || { ...weaponAmmo[selectedPrimaryIdx] }, idx, held: true };
   selectedPrimaryIdx = idx; weaponAmmo[idx] = { ammo: mag, reserve: GUNS[id] - mag };
   takeSlot('primary');
   return id;
 }
 function giveBack() {
-  const { own, kept, idx } = S.lent; S.lent = null;
+  const { own, kept, idx, held } = S.lent; S.lent = null;
   if (selectedPrimaryIdx !== idx) return;                       // (chosen something else meanwhile)
   selectedPrimaryIdx = own; weaponAmmo[own] = kept;
   if (isDead) return;
-  if (activeSlot === 'primary') takeSlot('primary'); else updateWeaponSelector();
+  if (held) takeSlot('primary'); else updateWeaponSelector();   // (held: also when an empty gun has just been swapped for the pistol)
   showAnnouncement('Out of rounds: your own gun again', '', '#ffffff', 2000);
 }
 function absorb(damage) {                                       // (the hit that breaks it is still stopped by it, like the riot shield's)
@@ -285,10 +287,10 @@ function tell() {
   if (lines.hidden) return;
   let row = 0;
   if (S.got && S.t < S.got.until) say(row++, S.got.kind, S.got.text, null, 'got');
-  if (S.t - saidAt > .15 || S.t < saidAt) { saidAt = S.t; for (const c of S.crates) c.far = Math.round(Math.hypot(camera.position.x - c.x, camera.position.z - c.z)); }
+  if (saidAt < 0 || S.t - saidAt > .15 || S.t < saidAt) { saidAt = S.t; for (const c of S.crates) c.far = Math.round(Math.hypot(camera.position.x - c.x, camera.position.z - c.z)); }
   for (const c of S.crates) if (!c.opened) {
     const here = pilotedVehicle && c.landed && c.far < 12;
-    say(row++, c.kind, here ? I18N.t('Get out to open it') : I18N.t(c.landed ? 'AIRDROP · {n} m' : 'AIRDROP IS COMING · {n} m', { n: c.far ?? 0 }), c, S.t - c.at < 1.6 ? 'new' : '');
+    say(row++, c.kind, here ? I18N.t('Get out to open it') : I18N.t(c.landed ? 'AIRDROP · {n} m' : 'AIRDROP IS COMING · {n} m', { n: c.far }), c, S.t - c.at < 1.6 ? 'new' : '');
   }
   for (; row < 3; row++) if (said[row]) { said[row] = ''; lines.children[row].hidden = true; }
 }
@@ -299,7 +301,7 @@ function begin() {                                              // another match
   if (plane) plane.visible = false;
   S = null; showArmour(); if (lines) lines.hidden = true;
   if (!match || match.type !== 'br' || match.over || mpMatch()) { S = { of: match, off: true, crates: [], armour: 0 }; return; }
-  S = { of: match, t: 0, next: FIRST - RUN_IN, count: 0, gold: 0, last: '', lastSent: 0, crates: [], armour: 0, lent: null, got: null, guns: shuffled(Object.keys(GUNS)) };
+  S = { of: match, t: 0, next: FIRST - RUN_IN, sent: [], lastSent: 0, crates: [], armour: 0, lent: null, got: null, guns: shuffled(Object.keys(GUNS)) };
   if (!plane) { buildPlane(); for (const name in KINDS) spare[name].push(build(name)); }
   makeBotGuns([BOT_GUN]);
   whenLooks('guns', () => S.guns?.forEach((id, i) => inMatch(400 + i * 350, () => modelSeen(id))));
@@ -309,15 +311,19 @@ function tick(dt) {
   if (S.off || !match.roundActive || countdownActive) { if (lines) lines.hidden = true; return; }
   S.t += dt; if (smokeDrift) smokeDrift.offset.y -= dt * .09;
   if (!match.over && S.t > S.next) {
-    if (S.crates.filter(c => !c.opened).length < AT_ONCE) { S.lastSent = S.t; send(); }
-    S.next = S.t + EVERY;
+    const full = S.crates.filter(c => !c.opened).length >= AT_ONCE, away = isDead && !spectatorState;      // (it waits the four seconds until you are back)
+    S.next = S.t + (away ? .5 : full || send() ? EVERY : 6);
   }
   S.crates = S.crates.filter(c => { if (move(c, dt)) { if (c.landed && !c.opened && !match.over) whoOpens(c, dt); return true; } putAway(c); return false; });
   if (isDead && S.armour) { S.armour = 0; showArmour(); }
-  if (S.lent) { const left = weaponAmmo[S.lent.idx]; if (isDead || !(left.ammo + left.reserve) && !shooting && performance.now() - lastShot > 350) giveBack(); }
+  if (S.lent) {
+    const { ammo, reserve } = weaponAmmo[S.lent.idx], some = ammo + reserve > 0;
+    if (some) S.lent.held = activeSlot === 'primary';
+    if (isDead || !some && performance.now() - lastShot > 300) giveBack();
+  }
   for (const b of gameBots) if (b.dead && (b._ownGuns || b._errand)) { if (b._ownGuns) { Object.assign(b, b._ownGuns); if (players[b.id]) players[b.id].weaponId = b.weaponId; } b._ownGuns = b._errand = null; }
   tell();
 }
 eachFrame('airdrops', tick, 'specks');
-return { absorb, now: () => S, send: name => { S.lastSent = S.t; send(name); }, GUNS, KINDS, freeSpot, pickSpot };
+return { absorb, now: () => S, send, GUNS, KINDS, pickSpot, badWay };
 })();

@@ -342,7 +342,7 @@ function botQuest(bot, now) {
   }
   bot._walkedOut = true;
   const g = _botNavGrid(), k = g ? navFree(g, navCell(g, THREE.MathUtils.clamp(x, g.x0 + 1, -g.x0 - 1), THREE.MathUtils.clamp(z, g.z0 + 1, -g.z0 - 1)), 6) : -1;
-  if (k >= 0) ({ x, z } = navSpot(g, k));
+  if (k >= 0 && !bot._errand) ({ x, z } = navSpot(g, k));      // (an errand is to a place that is known to be free)
   return bot._quest = { x, z, y: to.botRef?.y || 0, isPlayer: false, _phantom: true, quest: true, few, lane, near: lane ? 5 : 2, until: now + (few ? 2500 : 6000 + Math.random() * 5000) };
 }
 // For one that is hunted and does not fight back: of eight ways to run, the one that ends farthest from all who are after it.
