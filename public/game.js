@@ -45712,17 +45712,26 @@ function endMatch(winner, reason, hostMvp) {
 
 // ── Bot AI ─────────────────────────────────────────────────────────────────
 // 👑 King of the Hill: a hundred fighters, so nobody has a side. Each spawn tries thirty open spots anywhere in the
-// valley and takes the one farthest from everybody already standing.
+// valley and takes the one farthest from everybody already standing. Open means: no trunk, rock or wall within four metres, nothing overhead.
 let _brTaken = [];
+const TREE_CROWN = 4.8;                                               // metres round the trunk of a tree of size 1 (public/tree-prop.js)
+// the trees and rocks of a map that nobody bumps into, so they are not among the wallColliders: [x, z, how far they reach]
+function looseThings(land, b) {
+  return (land?.trees || []).map(t => [t[0], t[2], t[3] * TREE_CROWN]).concat((land?.rocks || []).filter(t => t[3][1] > 0.6).map(t => [t[0], t[2], Math.max(t[3][0], t[3][2])]))
+    .filter(([x, z]) => Math.abs(x) < b.halfX + 60 && Math.abs(z) < b.halfZ + 60);
+}
 function brSpawnSpot() {
   const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), land = MAP_TERRAIN[activeMapName];
   const now = Date.now(); _brTaken = _brTaken.filter(t => now - t.at < 8000);
   const others = _brTaken.concat(gameBots.filter(o => !o.dead));
   if (!isDead && match?.type === 'br') others.push(camera.position);
   let best = null, far = -1;
-  for (let tries = 0, found = 0; tries < 400 && found < 30; tries++) {
+  const loose = land ? land.loose ||= looseThings(land, b) : [];
+  for (let tries = 0, found = 0; tries < 600 && found < 30; tries++) {
+    const room = tries < 400 ? 4 : 0.8;                               // (a map with hardly any open ground)
     const x = (Math.random() * 2 - 1) * (b.halfX - 12), z = (Math.random() * 2 - 1) * (b.halfZ - 12), y = land ? land(x, z) : 0;
-    if (!floorExistsAt(x, z) || land?.unsafe?.(x, z) || wallColliders.some(c => x > c.min.x - 0.8 && x < c.max.x + 0.8 && z > c.min.z - 0.8 && z < c.max.z + 0.8 && c.max.y > y + 0.6 && c.min.y < y + 2.2)) continue;
+    if (!floorExistsAt(x, z) || land?.unsafe?.(x, z) || wallColliders.some(c => x > c.min.x - room && x < c.max.x + room && z > c.min.z - room && z < c.max.z + room && c.max.y > y + 0.6 && c.min.y < y + 12)) continue;
+    if (loose.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 2)) continue;
     found++;
     let near = Infinity;
     for (const o of others) near = Math.min(near, Math.hypot(x - o.x, z - o.z));
@@ -45731,6 +45740,24 @@ function brSpawnSpot() {
   best = best || { x: 0, z: 0, y: land ? land(0, 0) : 0 };
   _brTaken.push({ x: best.x, z: best.z, at: now });
   return best;
+}
+// You stand on such a spot and look where there is most open ground (the sea does not count); of several such ways, the one nearest to the middle of the map.
+function standInTheOpen(at) {
+  camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
+  const land = MAP_TERRAIN[activeMapName] || (() => 0), eye = camera.position.y, WAYS = 24, REACH = 60, turn = i => i / WAYS * Math.PI * 2;
+  const loose = (land.loose || []).filter(([x, z, r]) => Math.hypot(x - at.x, z - at.z) < REACH + r);
+  const walls = wallColliders.filter(c => c.max.y > eye && c.min.y < eye && c.max.x > at.x - REACH && c.min.x < at.x + REACH && c.max.z > at.z - REACH && c.min.z < at.z + REACH);
+  const open = Array.from({ length: WAYS }, (_, i) => {
+    for (let d = 2; d < REACH; d += 2) {
+      const x = at.x + Math.sin(turn(i)) * d, z = at.z + Math.cos(turn(i)) * d;
+      if (land(x, z) > eye || land.unsafe?.(x, z) || loose.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r) || walls.some(c => x > c.min.x && x < c.max.x && z > c.min.z && z < c.max.z)) return d;
+    }
+    return REACH;
+  });
+  const middle = Math.atan2(-at.x, -at.z), side = (i, k) => open[(i + k + WAYS) % WAYS];
+  const good = i => side(i, 0) + side(i, 1) + side(i, -1) + (side(i, 2) + side(i, -2)) / 2 + 20 * Math.cos(turn(i) - middle);
+  const best = open.map((_, i) => i).sort((a, b) => good(b) - good(a))[0];
+  faceToward(at.x + Math.sin(turn(best)), at.z + Math.cos(turn(best)));
 }
 function botSideSpawn(idx, count, team) {
   if(selectedModeConfig?.type==='lobby')return lobbySpawnPoint(idx);
@@ -46005,9 +46032,7 @@ function spawnGameBots() {
   } else if (selectedModeConfig && selectedModeConfig.type === 'br') {
     // BR: somewhere out in the valley, on its own
     _brTaken = [];
-    const at = brSpawnSpot();
-    camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
-    faceToward(0, 0); // face toward center
+    standInTheOpen(brSpawnSpot());
   } else {
     placePlayerAtTeamSpawn();
   }

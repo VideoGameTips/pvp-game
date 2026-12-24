@@ -519,7 +519,8 @@
       midLand = land;
       MAP_TERRAIN[ID] = (x, z) => Math.abs(x) <= WX && Math.abs(z) <= WZ ? ground(x, z) : farLand ? farLand.ground(x, z) : 0;
       MAP_TERRAIN[ID].sites = sites;
-      MAP_TERRAIN[ID].trees = TREES;   // (aircraft crash into these: public/vehicles.js)
+      MAP_TERRAIN[ID].trees = TREES;   // (aircraft crash into these: public/vehicles.js; nobody starts among them: brSpawnSpot)
+      MAP_TERRAIN[ID].rocks = ROCKS;
       const top = (x, z, w, d) => Math.max(ground(x, z), ground(x - w / 2, z - d / 2), ground(x + w / 2, z - d / 2), ground(x - w / 2, z + d / 2), ground(x + w / 2, z + d / 2));
       // the bunker prop (public/bunker-prop.js). The plain boxes are still what you touch; they are just not drawn
       const unseen = make => { const had = group().children.length; make(); for (const o of group().children.slice(had)) o.visible = false; };
