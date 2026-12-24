@@ -2766,6 +2766,7 @@ event_horizon: 75,
 
 const DAMAGE_OVERRIDE_CAPS = { afterimage: 130, riftmaker: 90,
   cyroclasm_laser: 300,
+  sg8: 84, paintball: 108,        // Slug Shell and Sticky Shot: what their words promise
 };
 WEAPON_DAMAGE.explosive_barrel = 100;
 
