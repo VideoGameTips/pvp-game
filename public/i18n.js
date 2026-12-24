@@ -3,7 +3,7 @@
 // English is the game's own wording and doubles as the lookup key; ZH maps it to Chinese.
 // A missing entry falls back to the English, so an untranslated line shows up in English —
 // never as a broken key. Keys with {placeholders} match whole strings ("ROUND {n}" ↔ "ROUND 3").
-// Weapons, gear and maps have their Chinese names in i18n-names.js. Skins and characters keep their own (bots are called by them).
+// Weapons, skins, gear and maps have their Chinese names in i18n-names.js. Characters keep their own (the bots are called by them).
 //
 // How text gets translated, so game.js barely has to know about any of this:
 //  • a MutationObserver translates text nodes and placeholder/title/aria-label attributes as
@@ -1513,7 +1513,7 @@
   }
 
   // More Chinese that comes with a part of the game fetched later (story-modes-zh.js).
-  window.I18N = { t, add: table => { readTable(table); cache.clear(); translateTree(document.body); }, exact: exactOnly, ability: abilityName, setLang, get lang() { return lang; }, translate: translateTree };
+  window.I18N = { t, both: name => (name + ' ' + t(name)).toLowerCase(), add: table => { readTable(table); cache.clear(); translateTree(document.body); }, exact: exactOnly, ability: abilityName, setLang, get lang() { return lang; }, translate: translateTree };
 
   // Loaded at the top of <body>: the observer translates the static markup as it comes in, before it is seen.
   applyLangAttr();

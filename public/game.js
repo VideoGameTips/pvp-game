@@ -27790,7 +27790,7 @@ const WEAPON_SKINS = [
   { id: 'bubblegum', name: 'Bubblegum',    body: 0xff7ab8, accent: 0x74d7ff, flag: null,         sw: ['#ff7ab8', '#74d7ff'] },
   { id: 'carbon',    name: 'Carbon Fiber', body: 0x1a1d22, accent: 0x9aa3ad, flag: null, wrap: 'carbon', sw: ['#1a1d22', '#9aa3ad'] },
   { id: 'wood', name: 'Walnut Wood', body: 0x774723, accent: 0x30251d, flag: null, wrap: 'wood', sw: ['#774723', '#30251d'] },
-  { id: 'fire', name: 'Fire', body: 0x25100b, accent: 0xff671c, flag: null, wrap: 'fire', sw: ['#25100b', '#ff671c'] },
+  { id: 'fire', name: 'Flames', body: 0x25100b, accent: 0xff671c, flag: null, wrap: 'fire', sw: ['#25100b', '#ff671c'] },
   { id: 'ultraviolet', name: 'Ultraviolet', body: 0x241039, accent: 0xc84eff, flag: null, wrap: 'ultraviolet', sw: ['#241039', '#c84eff'] },
   { id: 'cyber', name: 'Cyber', body: 0x101b24, accent: 0x48ffd8, flag: null, wrap: 'cyber', sw: ['#101b24', '#48ffd8'] },
   { id: 'royal',     name: 'Royal Purple', body: 0x3b1466, accent: 0xffd227, flag: null,         sw: ['#3b1466', '#ffd227'] },

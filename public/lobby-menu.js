@@ -114,7 +114,7 @@
       <h3>YOUR BOX WRAPS</h3>
       ${wraps.length ? `<div class="tiles">${wraps.map((p, i) => {
         const wrap = WEAPON_SKINS_BY_ID[p.wrap], on = equippedWraps[p.item] === p.wrap;
-        return `<button type="button" class="tile${on ? ' on' : ''}" data-wear="${i}" aria-pressed="${on}"><i class="look" style="background:${_wrapLook(wrap)}"></i>${on ? icon('check', 'mark') : ''}<b data-no-i18n>${escHtml(wrap.name)}</b><small data-no-i18n>${escHtml(itemOf(p.item).name)}</small></button>`;
+        return `<button type="button" class="tile${on ? ' on' : ''}" data-wear="${i}" aria-pressed="${on}"><i class="look" style="background:${_wrapLook(wrap)}"></i>${on ? icon('check', 'mark') : ''}<b data-no-i18n>${escHtml(I18N.t(wrap.name))}</b><small data-no-i18n>${escHtml(I18N.t(itemOf(p.item).name))}</small></button>`;
       }).join('')}</div>` : '<p class="win-note">Open a Wrap Box to get your first one.</p>'}`, { wide: true });
     PVP_UI.on(panel, 'buy', async i => { await boxes[i].buy(); if (panel.style.display !== 'none') showBackpack(); });
     PVP_UI.on(panel, 'open', async i => {

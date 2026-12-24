@@ -156,8 +156,8 @@ function drawLoadout() {
   const cards = [...slotList(slot).querySelectorAll('.loadout-card')];
   for (const card of cards) {
     const starred = stars.has(card.dataset.itemId), star = card.querySelector('.lh-favorite');
-    const name = LOADOUT_SLOTS[loadoutStep].items.find(item => item.id === card.dataset.itemId)?.name || '';      // (found by its English name too)
-    card.hidden = !(name + ' ' + card.querySelector('.lc-copy').textContent).toLowerCase().includes(words) || (tier !== 'all' && card.dataset.weaponTier !== tier) || (only && !starred);
+    const names = I18N.both(LOADOUT_SLOTS[loadoutStep].items.find(item => item.id === card.dataset.itemId)?.name || '');      // (found in either language)
+    card.hidden = !(names + card.querySelector('.lc-copy').textContent.toLowerCase()).includes(words) || (tier !== 'all' && card.dataset.weaponTier !== tier) || (only && !starred);
     card.setAttribute('aria-pressed', card.classList.contains('selected'));
     star.setAttribute('aria-pressed', starred); star.title = starred ? 'Remove favorite' : 'Add favorite';
   }
