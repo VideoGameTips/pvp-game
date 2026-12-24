@@ -25060,7 +25060,7 @@ function feel2Css() {
   .hp-cracks.on { opacity: .72; }
   .intro-card { position: fixed; left: 50%; top: 62px; z-index: 81; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 24px)); padding: 12px 18px 14px; border: 1px solid var(--h-line); border-radius: var(--w-R); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
   .intro-mode { color: var(--w-gold); font-weight: 700; } .intro-map { margin: 0 0 6px; font-size: clamp(24px, 5vw, 34px); line-height: 1.2; font-weight: 800; }
-  .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
+  .intro-aim { margin: 0 0 8px; font-size: 17px; font-weight: 700; } .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
   .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
   body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
   body.touch-ui:has(.intro-card) #weapon-selector { visibility: hidden; }
@@ -25197,7 +25197,9 @@ function showMatchIntroCard() {
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
         : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>`;
-      el.innerHTML = `<div class="intro-mode">${esc(mode)}</div><div class="intro-map">${esc(mapCardLabel(activeMapName))}</div><div class="intro-teams">${teams}</div>`;
+      const aim = ['br', 'frontlines'].includes(match.type) || match.cfg?.forcedMap ? `<p class="intro-aim">${esc(PVP_SETS.modes[modeId]?.[1] || '')}</p>` : '';      // (what it is about, where it is not simply one team against another)
+      const map = mapCardLabel(activeMapName);
+      el.innerHTML = `${map.toUpperCase() === mode ? '' : `<div class="intro-mode">${esc(mode)}</div>`}<div class="intro-map">${esc(map)}</div>${aim}<div class="intro-teams">${teams}</div>`;
       document.body.appendChild(el);
       const a = el.animate([{ opacity: 0, transform: 'translate(-50%,-24px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: 0.82 }, { opacity: 0, transform: 'translate(-50%,-10px)' }], { duration: 3400, easing: 'ease-out' });
       a.onfinish = () => el.remove(); setTimeout(() => el.remove(), 4200);
