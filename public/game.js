@@ -36926,7 +36926,7 @@ function flashDamagedCharacter(mesh){
         if(clones.has(material))return clones.get(material);
         const m=material.clone();
         m.color?.setHex(0xff3333);
-        if(m.emissive){m.emissive.setHex(0xff1515);m.emissiveIntensity=.8;}
+        if(m.emissive){m.emissive.setHex(0xff1515);m.emissiveIntensity=.4;}
         clones.set(material,m);state.materials.add(m);state.originalByTint.set(m,material);return m;
       };
       const original=o.material,red=Array.isArray(original)?original.map(tint):tint(original);
