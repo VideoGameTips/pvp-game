@@ -18,7 +18,8 @@ const PACKS = {
   skins: [...IN_HAND, 'looks-skins.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
     'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'finisher-packs.js'],                                    // looks.js: and these after them
   // what one kind of match needs (MATCH_PACKS, below)
-  war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js', 'vehicles.js', 'air-wing.js'],
+  war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
+    'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js'],
   squads: ['squad-mode.js'],
   arsenalBoss: ['boss-arsenal.js'],
   nightmare: ['nightmare-ai.js'],
