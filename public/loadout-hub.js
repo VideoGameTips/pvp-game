@@ -128,7 +128,7 @@ function loadoutCard(slot, { w, i, mine }, chosen) {
   };
   card.querySelector('.lc-preview').appendChild(star);
   if (mine && !liveLoadoutDraft) {                             // everything that can dress this weapon
-    const skins = document.createElement('button'); skins.type = 'button'; skins.className = 'lc-skins-btn'; skins.innerHTML = PVP_UI.icon('brush') + 'SKINS';
+    const skins = document.createElement('button'); skins.type = 'button'; skins.className = 'lc-skins-btn'; skins.innerHTML = PVP_UI.icon('brush') + '<span>SKINS</span>'; skins.setAttribute('aria-label', 'SKINS');
     skins.onclick = e => { e.stopPropagation(); openItemSkins(slot.kind, w.id, () => showLoadoutScreen(loadoutMode)); };
     card.querySelector('.lc-preview').appendChild(skins);
   }

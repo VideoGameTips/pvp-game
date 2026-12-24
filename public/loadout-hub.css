@@ -45,6 +45,7 @@
 #loadout-screen .loadout-card:not(.catalog-card-locked) .weapon-tier-price { display: none !important; }
 #loadout-screen .weapon-tier-price { font-size: 13px; margin-top: 1px; color: var(--w-gold); }
 #loadout-screen .lc-skins-btn { position: absolute; z-index: 2; left: 4px; top: 4px; display: none; align-items: center; gap: 5px; min-height: 40px; padding: 0 11px; border: 1px solid var(--w-accent); border-radius: 99px; background: var(--w-bg); color: var(--w-text); font: 700 14px/1 var(--w-face); white-space: nowrap; cursor: pointer; } #loadout-screen .selected .lc-skins-btn { display: inline-flex; }
+@media (max-width: 650px), (max-height: 500px) { #loadout-screen .lc-skins-btn { width: 40px; padding: 0; justify-content: center; } #loadout-screen .lc-skins-btn span { display: none; } }      /* a small card: a tap in its middle picks the weapon */
 #loadout-screen .catalog-lock { left: 9px; right: auto; top: 14px; bottom: auto; }
 .weapon-tier-price { display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 700; } .weapon-tier-price .ico { width: 15px; height: 15px; }
 #loadout-screen .loadout-card[data-weapon-tier] { border: 2px solid var(--weapon-tier-color) !important; }
