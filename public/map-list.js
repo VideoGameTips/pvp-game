@@ -73,7 +73,7 @@ const MAP_LIST = {
     desc: 'Volcano Island: one great volcano in a sea of lava that slowly rises. King of the Hill only.' },
   island_war: { name: 'Island War', files: ['map-kit.js', 'bunker-prop.js', 'island-war.js'], pools: ['10v10', '5v5'], sky: 0x93d2f4, music: 'tropic', air: { fog: [900, 5500], zen: 0x3d86d6, gusty: 0.02, snd: { wind: 0.12 }, fx: [] }, grid: 'concept',
     desc: 'Island War: big mountain islands in a deep sea, with two bases, airstrips, planes, hovercraft and submarines. King of the Hill only.' },
-  hill_country: { name: 'Hill Country', files: ['map-kit.js', 'bunker-prop.js', 'hill-country.js'], pools: ['10v10', '5v5'], sky: 0x8fbdea, music: 'forge', air: { fog: [300, 1500], zen: 0x4a82cc, gusty: 0.02, snd: { wind: 0.14 }, fx: [] }, grid: 'concept',
+  hill_country: { name: 'Hill Country', files: ['map-kit.js', 'tree-prop.js', 'rock-prop.js', 'grass-prop.js', 'bunker-prop.js', 'hill-country.js'], pools: ['10v10', '5v5'], sky: 0x8fbdea, music: 'forge', air: { fog: [300, 1500], zen: 0x4a82cc, gusty: 0.02, snd: { wind: 0.14 }, fx: [] }, grid: 'concept',
     desc: 'Hill Country: a second Vastlands of low hills scattered at random. Jeeps, tanks and bikes, two helicopters, no planes. King of the Hill only.' },
   aftermath: { name: 'Aftermath', files: ['map-kit.js', 'story-maps.js'], pools: ['10v10', '5v5'], sky: 0x151d3a, music: 'forge', air: { fog: [70, 230], zen: 0x0d1330, gusty: 0.02, snd: { wind: 0.12, ev: [['thunder', 22, 48, 0.12]] }, fx: ['dust'] }, grid: 'concept',
     desc: 'Aftermath: a ruined city. Two broken streets, gutted buildings with upper floors, a collapsed overpass, wrecks, barriers and rubble. Large: 5v5 and 10v10.' },
