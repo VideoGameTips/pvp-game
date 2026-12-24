@@ -7,7 +7,7 @@ module.exports = async (page, ...packs) => {
     const slow = window.requestAnimationFrame = go => setTimeout(() => real.call(window, go), 250);
     window._drawAgain = () => { if (window.requestAnimationFrame === slow) window.requestAnimationFrame = real; };
   });
-  await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'domcontentloaded' });
+  await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.waitForFunction(() => typeof needPack === 'function' && typeof myId !== 'undefined' && !!myId && typeof PVP_EASY !== 'undefined', null, { timeout: 60_000 });
   await page.evaluate(async names => { for (const name of names) await needPack(name); }, ['guns', 'skins', ...packs]);
   await page.evaluate(() => _drawAgain());

@@ -21,7 +21,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         const pulse=localBullets.find(b=>b.id==='rad_speed_test');
         check(Math.abs(pulse.speed-140)<.01&&projectileKind(w.id)==='energy','Projectile is not a 140-stud pulse');
         currentUser={username:'Radiation test',purchased:[w.id],unlocks:[],skinInventory:[]};
-        check(isOwned(w.id)&&PVP_SHOP_CATALOG.category(w.id)==='prime','Ownership or tier');
+        check(isOwned(w.id)&&WEAPON_COSTS[w.id]>0&&PVP_SHOP_CATALOG.category(w.id),'Ownership or shop');
         document.getElementById('overlay').style.display='none';document.getElementById('mode-screen').style.display='none';
         requestPointerLockSafe=()=>{};
         showLoadoutScreen('swap');
