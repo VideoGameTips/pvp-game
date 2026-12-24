@@ -559,9 +559,10 @@ function _assistEnemies() {
   const myTeam = players[myId] && players[myId].team;
   for (const id in players) {
     const p = players[id];
-    if (id === myId || p.isBot || p.dead) continue;
-    if (myTeam && p.team === myTeam) continue;
-    out.push({ id, x: p.x, z: p.z, pos: new THREE.Vector3(p.x, (p.y || 1.65) - 0.5, p.z) });
+    const body = p.isBot && mpGuest() && remoteMeshes[id];                   // (among real players the host moves the bots: a guest aims at them all the same)
+    if (id === myId || p.dead || p.isBot && !body?.visible) continue;
+    if (myTeam && p.team === myTeam || mpMatch() && p.team === 'ally') continue;
+    out.push({ id, x: p.x, z: p.z, pos: body ? new THREE.Vector3(body.position.x, body.position.y + 1.0, body.position.z) : new THREE.Vector3(p.x, (p.y || 1.65) - 0.5, p.z) });
   }
   return out;
 }
