@@ -13,6 +13,10 @@
 #down-change[hidden] { display: none; }
 #down-change kbd { margin-left: 6px; padding: 1px 7px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 5px; font: inherit; font-size: 14px; }
 .touch-ui #down-change kbd { display: none; }
+@media (max-height: 480px) { #down-card { top: 16%; padding: 8px 18px; } #down-card b { font-size: 22px; } #down-card span, #death-msg { margin-top: 3px; font-size: 15px; } }      /* (a phone on its side: the kill feed stands beside it) */
+/* A narrow window: the score goes under the buttons, the weapons above the health and the ammo. */
+@media (max-width: 960px) { body:not(.touch-ui) #weapon-selector { bottom: 96px; } }
+@media (max-width: 700px) { body:not(.touch-ui) #match-hud { top: 66px; } body:not(.touch-ui) #match-hud > * { white-space: nowrap; } body:not(.touch-ui) :is(#msg-feed, #killfeed) { top: 118px; } body:not(.touch-ui) .intro-card { top: 118px; } body:not(.touch-ui) .ws-slot { min-width: 0; padding-right: 8px; } }
 @keyframes downCard { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
 @media (max-height: 440px) { #down-card { top: 16%; padding: 8px 18px; } #down-card span, #death-msg { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #down-card { animation: none; } }

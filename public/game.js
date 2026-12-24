@@ -25365,7 +25365,7 @@ function watchEliminationRound() {
 function enterSpectator() {
   if (window.PVP_RAGDOLL?.controlling) return;
   spectatorState ||= { idx: 0, lastSwitch: 0 };
-  hideHeldModels();
+  hideHeldModels(); hideDeathCard();      // (the bar below says the same from now on)
   if (outOfLives() || match?.cfg.squad) releasePointer();          // for its buttons
   showSpectatorHUD();
   updateSpectatorHUD();

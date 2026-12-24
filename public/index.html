@@ -241,7 +241,7 @@
       pointer-events: none; z-index: 92;
     }
     #countdown-number {
-      font-size: 130px; font-weight: 900;
+      font-size: min(130px, 22vw); font-weight: 900;
       color: #fff; text-shadow: 0 4px 24px #000a;
       line-height: 1; animation: cdPop 0.18s ease-out;
     }
@@ -608,7 +608,7 @@
       padding: 2px 5px !important; opacity: 0.7;
     }
     #floating-settings-btn { position: fixed; top: 14px; right: 14px; z-index: 90; }
-    body:not(.touch-ui) #kills { top: 21px; right: 138px; }
+    body:not(.touch-ui) #kills { top: 21px; right: 158px; }
     body:not(.touch-ui) #weapon-selector { bottom: 26px; gap: 8px; }
     body:not(.touch-ui) .ws-slot {
       position: relative; min-width: 96px; padding: 9px 14px 9px 42px; border-radius: 8px; text-align: left;
