@@ -13,6 +13,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await page.evaluate(() => { requestPointerLockSafe = () => {}; });
       await page.evaluate(() => { currentUser = { username: 'Stealth test', purchased: [], skinInventory: [] }; PVE_STEALTH_SHOWROOM.open(); });
       assert.equal(await page.locator('#stealth-panel .st-equip').innerText(), 'Locked');
+      assert(await page.locator('#stealth-panel .st-equip').isDisabled(), 'You can put on a skin that is not yours');
       assert(await page.locator('#stealth-panel .st-range').isDisabled(), 'You can try a skin that is not yours');
       await page.evaluate(() => { currentUser.skinInventory = MODEL_SKINS.filter(s => s.series === 'stealth').map(s => s.id); PVE_STEALTH_SHOWROOM.open(); });
       for (const id of ['pistol_stealth_cipher', 'srx_stealth_longwatch']) {

@@ -3,7 +3,8 @@
 // written on the cards (weapons, gear, abilities, skins that are in the game, modes, maps). No browser: the page's own i18n.js looks each one up. ~3 s.
 //   node tools/verify-chinese.js          node tools/verify-chinese.js --all      (every line that has none, not the first forty)
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const read = file => fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8');
+const game = require('../game-source');                                                       // (game.js may be one file or many)
+const read = file => file === 'game.js' ? game.join() : fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8');
 
 // Left in English on purpose: the button of the other language, a model number (AK20, MP-40, SCAR-H), and what only the makers of the game see.
 const STAYS = new Set(['English', '[map maker]']), MODEL_NUMBER = /^[A-Z0-9]{2,5}(-[A-Z0-9]{1,2})?$/;
@@ -47,7 +48,7 @@ for (const file of scripts) read(file).replace(/^[ \t]*\/\/.*$/gm, '').split('\n
   if (!SPEAKS.test(line)) return;
   for (const [, one, two] of line.matchAll(/'((?:[^'\\\n]|\\.){4,}?)'|"((?:[^"\\\n]|\\.){4,}?)"/g)) {
     const text = (one ?? two).replace(/\\n/g, ' ').replace(/\\(['"])/g, '$1').replace(/\\u([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-    if (isWords(text) && !/^[a-z][a-z -]*$/.test(text)) look(`${file}:${i + 1}`, text, 'piece');      // (small letters only: the name of a style; a piece of a sentence: the whole one is in the tables)
+    if (isWords(text) && !/^[a-z][a-z -]*$/.test(text)) look(file === 'game.js' ? game.whereIs(i + 1) : `public/${file}:${i + 1}`, text, 'piece');      // (small letters only: the name of a style; a piece of a sentence: the whole one is in the tables)
   }
 });
 

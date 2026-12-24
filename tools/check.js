@@ -4,13 +4,14 @@
 //   npm test                         all of them
 //   npm test -- --only shop,ranked   only those with one of these words in their name (what they print is shown)
 //   npm test -- --jobs 2             how many browsers at once (3)
+//   npm test -- --quick              only those that need no browser
 //
 // First the ones that need no browser, then the others; what failed gets a second try by itself at the end, for a busy computer (it says so when that helped). A check passes when it ends with exit code 0; what it needs from here it reads from
 // PVP_TEST_URL (the page) and PVP_URL (the same without the last slash). The browser ones want Playwright: npm install, npx playwright install chromium.
 const fs = require('fs'), net = require('net'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), LIMIT = 150_000;                                  // a check that takes longer than this is stuck
 const option = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? '' : process.argv[i + 1] || ''; };
-const only = option('only').split(',').filter(Boolean), jobs = Number(option('jobs')) || 3;
+const only = option('only').split(',').filter(Boolean), jobs = Number(option('jobs')) || 3, quick = process.argv.includes('--quick');
 
 // verify-boot is many checks in one file: every switch it knows is a run of its own. Left out: one that writes a file, one that only leaves the archive out.
 const NOT_CHECKS = ['--dump-stats', '--only-living'];
@@ -23,6 +24,7 @@ const PARTS = { 'verify-modes.js': ['1/3', '2/3', '3/3'].map(part => ['--part', 
 const files = fs.readdirSync(__dirname).filter(f => /^verify-.*\.js$/.test(f)).sort();
 const text = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const checks = files.flatMap(file => (file === 'verify-boot.js' ? BOOT : PARTS[file] || [[]]).map(args => ({ file, args, name: [file.slice(7, -3), ...args].join(' '), browser: /playwright/i.test(text(file)) })))
+  .filter(c => !quick || !c.browser)
   .filter((c, _, all) => !only.length || only.some(word => all.some(o => o.name === word) ? c.name === word : c.name.includes(word)));      // a whole name is that one only
 
 const freePort = () => new Promise((done, fail) => { const s = net.createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });

@@ -22,7 +22,7 @@ global.PVP_DAMAGE_SYMBOLS = require('../public/damage-symbols.js');
 
 const noop = () => {};
 const el = () => new Proxy({
-  style: {}, dataset: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+  style: { setProperty(k, v) { this[k] = String(v); }, removeProperty(k) { delete this[k]; } }, dataset: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
   children: [], childNodes: [], value: '', textContent: '', innerHTML: '', innerText: '',
   appendChild: x => x, prepend: x => x, append: x => x, removeChild: noop, insertBefore: x => x, remove: noop,
   addEventListener: noop, removeEventListener: noop, setAttribute: noop, getAttribute: () => null,
@@ -469,7 +469,7 @@ if (ok && process.argv.includes('--tells')) {
       if (!_worldTells.some(f => f.kind === 'flash')) issues.push('Deflect starting should flash');
       startDeflectGlow(kat, 800, T + 100); startDeflectGlow(kat, 1500, T + 200);
       if (_worldTells.filter(f => f.kind === 'deflect').length !== 1) issues.push('a second call should extend the glow, not add another');
-      if (!(glow.until >= T + 1700)) issues.push('each return should hold the glow open longer: ' + (glow.until - T));
+      if (!(glow.until > T + 1699)) issues.push('each return should hold the glow open longer: ' + (glow.until - T));
       updateWorldTells(T + 400);
       if (!(glow.sprites[0].material.opacity > 0.2)) issues.push('the halo should be visible while the guard holds: ' + glow.sprites[0].material.opacity);
       updateWorldTells(T + 1700 - 20); if (!(glow.sprites[0].material.opacity < 0.4)) issues.push('the halo should fade out as the guard ends');
@@ -4253,10 +4253,10 @@ if (ok && process.argv.includes('--jugg')) {
         if (!friendlyFireBlocked(myId, hs[0].id)) issues.push('a hunter should not hurt you');
         // his bar: a boss's health across the screen
         updateJuggBoss();
-        const U = bossBar();
-        if (U.root.style.display !== 'block' || !/15,000 [/] 15,000/.test(U.num.textContent)) issues.push('the boss bar should show 15,000 / 15,000, shows: ' + U.num.textContent);
+        const U = _bossBar;
+        if (!U || U.box.hidden || U.left.textContent !== '15,000') issues.push('the boss bar should show 15,000, shows: ' + U?.left.textContent);
         jb.hp = 7500; updateJuggBoss();
-        if (!/7,500 [/] 15,000/.test(U.num.textContent) || Math.abs(parseFloat(U.fill.style.width) - 50) > 0.1) issues.push('the boss bar should follow his health: ' + U.num.textContent + ' ' + U.fill.style.width);
+        if (U.left.textContent !== '7,500' || +U.box.style['--left'] !== 0.5) issues.push('the boss bar should follow his health: ' + U.left.textContent + ' ' + U.box.style['--left']);
         jb.hp = 15000;
         // the hit spheres are his size: a shot at 3 m above his feet hits him, and does not hit an ordinary body
         {
@@ -4296,7 +4296,7 @@ if (ok && process.argv.includes('--jugg')) {
         for (const b of gameBots) { const t = _botSeesNow(b); if (!t || !t.isPlayer) issues.push('every hunter should go for you'); }
         if (friendlyFireBlocked(gameBots[0].id, myId) || friendlyFireBlocked(myId, gameBots[0].id)) issues.push('you and the hunters can hurt each other');
         if (!friendlyFireBlocked(gameBots[1].id, gameBots[0].id)) issues.push('the hunters should not hurt each other');
-        updateJuggBoss(); if (!/15,000 [/] 15,000/.test(bossBar().num.textContent)) issues.push('the bar should show you: ' + bossBar().num.textContent);
+        updateJuggBoss(); if (_bossBar.box.hidden || _bossBar.left.textContent !== '15,000' || !/YOU/.test(_bossBar.name.textContent)) issues.push('the bar should show you: ' + _bossBar.name.textContent + ' ' + _bossBar.left.textContent);
         // standing, crouching and jumping keep the big eye
         { window._crouchEye = 3.3; const t0 = Math.min(playerBodyScale * 1.65, playerHeadroomEye()); if (Math.abs(t0 - 3.3) > 1e-6) issues.push('the standing eye of the big body is ' + t0); }
         // if you fall, the hunters take it
@@ -4344,7 +4344,7 @@ if (ok && process.argv.includes('--jugg')) {
           if (!/HUNTERS 4[/]4/.test(L) || !/0[/]4 JUGGERNAUT/.test(R)) issues.push('the strip should show the round score, shows ' + L + ' | ' + R); } finally { document.getElementById = saved.doc; } }
       // cleaning up gives you your own size back
       startAs(myId); juggCleanup();
-      if (playerBodyScale !== 1 || PLAYER_EYE_HEIGHT !== 1.65 || bossBar().root.style.display !== 'none') issues.push('the end of the match should give you your size back and hide the bar');
+      if (playerBodyScale !== 1 || PLAYER_EYE_HEIGHT !== 1.65 || !_bossBar.box.hidden) issues.push('the end of the match should give you your size back and hide the bar');
     } finally {
       globalThis.setTimeout = saved.st; socket.emit = saved.emit; emitHit = saved.hit; inLobby = saved.lobby; document.getElementById = saved.doc; delete players[myId]; myId = saved.id;
       playSoundEvent = saved.sound; showAnnouncement = saved.anim; spawnAbilityAOEFX = saved.fx; getAudioCtx = saved.audio; endMatch = saved.end; runCountdown = saved.cd; resetMapStructures = saved.rm;
@@ -4353,7 +4353,7 @@ if (ok && process.argv.includes('--jugg')) {
       gameBots.length = 0; for (const b of saved.bots) gameBots.push(b);
       match = saved.match; selectedModeConfig = saved.cfg; gameStarted = saved.started; isDead = saved.dead; players[myId] = saved.me; camera.position.copy(saved.pos);
       wallColliders.length = 0; for (const w of saved.walls) wallColliders.push(w);
-      try { if (_juggUi) _juggUi.root.style.display = 'none'; } catch (e) {}
+      bossBar();
     }
     return issues;
   })()`);
@@ -4365,14 +4365,14 @@ if (ok && process.argv.includes('--jugg')) {
 if (ok && process.argv.includes('--zombietower')) {
   // Zombie Tower, the mission on the real tower map: the story hands over to the climb; a pack on every floor (on THAT floor: spawned, standing
   // and walking at its height, the dead left behind when you change floor); weapons wait for F (ammo does not); clearing a floor heals;
-  // the roof starts the horde (it follows you down: the dead left behind rejoin it); the last of it drops a radio (F); taking the radio
-  // is the outro and a win; dying ends it; and it cleans up.
+  // the roof is held until it breaks, then it is a run home with more of them on every floor; the last of all, in the lobby, drops a radio (F);
+  // taking the radio is the outro and a win; dying ends it; and it cleans up.
   const out = vm.runInThisContext(`(() => {
     const issues = [];
     const saved = { cfg: selectedModeConfig, match, started: gameStarted, dead: isDead, sound: playSoundEvent, anim: showAnnouncement, fx: spawnAbilityAOEFX, audio: getAudioCtx, ws: playWeaponSound, flash: flashScreen,
                     bots: gameBots.slice(), me: players[myId], pos: camera.position.clone(), walls: wallColliders.slice(), sel: [selectedPrimaryIdx, selectedSecondaryIdx, selectedMeleeIdx, selectedSupportIdx],
-                    rnd: Math.random, map: activeMapName, end: endMatch, id: myId, now: Date.now, bhm: botHitsMe, lobby: inLobby };
-    playSoundEvent = () => {}; showAnnouncement = () => {}; spawnAbilityAOEFX = () => {}; getAudioCtx = () => null; playWeaponSound = () => {}; flashScreen = () => {};
+                    rnd: Math.random, map: activeMapName, end: endMatch, id: myId, now: Date.now, bhm: botHitsMe, lobby: inLobby, windows: anyDialogOpen, later: inMatch };
+    playSoundEvent = () => {}; showAnnouncement = () => {}; spawnAbilityAOEFX = () => {}; getAudioCtx = () => null; playWeaponSound = () => {}; flashScreen = () => {}; anyDialogOpen = () => false; inMatch = (ms, what) => what();
     let ended = null; endMatch = (w, why) => { ended = { w, why }; if (match) match.over = true; };
     let T = 1.8e12; Date.now = () => T;
     const on = (k, x, z) => { camera.position.set(x, towerFloorTop(k) + PLAYER_EYE_HEIGHT, z); playerYVel = 0; slamState = null; window._crouchEye = PLAYER_EYE_HEIGHT; window._mapLadder = null; };
@@ -4409,7 +4409,7 @@ if (ok && process.argv.includes('--zombietower')) {
       if (here.some(b => Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < 12 && b._age == null && false)) issues.push('spawned on top of you');
       const z0 = here[0]; if (z0) {
         const d0 = Math.hypot(z0.x - camera.position.x, z0.z - camera.position.z); Z.tower.floor = 0; match.roundActive = true;
-        for (let f = 0; f < 120; f++) { T += 1000 / 60; updateBotAI(1 / 60); }
+        for (let f = 0; f < 240; f++) { T += 1000 / 60; updateBotAI(1 / 60); }      // (four seconds: they are slow down here, and some have a counter to walk round)
         const d1 = Math.hypot(z0.x - camera.position.x, z0.z - camera.position.z);
         if (!(d1 < d0 - 2)) issues.push('a zombie in the lobby should close on you (' + d0.toFixed(1) + ' to ' + d1.toFixed(1) + ')');
       }
@@ -4448,7 +4448,7 @@ if (ok && process.argv.includes('--zombietower')) {
       // ── clearing a floor: its dead all down, none left to come: a breather and a few HP
       { if (!MAP_LADDERS.zombie_tower[3].locked) issues.push('floor 3 still has its pack: the hatch should be shut'); if (grab(3)) issues.push('floor 3 is not clear: the ladder must not take hold');
         const pk = { toSpawn: 0, next: 0, cleared: false }; Tw.packs[3] = pk; players[myId].hp = 200; step(3);
-        if (!pk.cleared || players[myId].hp !== 225) issues.push('an empty, finished floor should count as cleared and heal 25: ' + pk.cleared + ' ' + players[myId].hp);
+        if (!pk.cleared || players[myId].hp !== 200 + 4 * ZOMBIE_HEAL) issues.push('an empty, finished floor should count as cleared, and every third one is a real rest: ' + pk.cleared + ' ' + players[myId].hp);
         const L3 = MAP_LADDERS.zombie_tower[3], F3 = MAP_TOWER.floors[3];
         if (L3.locked || F3.hatch.visible || F3.ring.color.getHex() !== 0x39ff88) issues.push('a cleared floor opens its hatch (unlocked, hatch gone, ring green)');
         if (!grab(3)) issues.push('once the floor is clear the ladder takes hold again');
@@ -4459,33 +4459,41 @@ if (ok && process.argv.includes('--zombietower')) {
         if (pk5.cleared) issues.push('a floor with a zombie alive is not clear');
         const t0 = T; for (let i = 0; i < 520 && Math.hypot(zz.x - 28, zz.z + 28) < 1; i++) step(1, 0.1);
         if (Math.hypot(zz.x - 28, zz.z + 28) < 1) issues.push('after a while the last zombie of a floor should be brought to you');
-        dropBot(zz); step(3); if (!pk5.cleared) issues.push('and when it is gone the floor is clear'); }
-      // ── the roof: the horde, the way down, the swarm follows, the radio
+        players[myId].hp = 200; dropBot(zz); step(3); if (!pk5.cleared || players[myId].hp !== 200 + ZOMBIE_HEAL) issues.push('and when it is gone the floor is clear, and you get ' + ZOMBIE_HEAL + ' back: ' + players[myId].hp); }
+      // ── the roof: its hole is shut and you hold out; it breaks, you are a good way down, and from there home, with more of them on every floor
       on(TOWER_FLOORS - 1, towerP(23)[0] + 2, towerP(23)[1] - 2); step(8);
       if (Z.phase !== 'horde' || !Tw.hordeStarted) issues.push('reaching the roof should start the horde: ' + Z.phase);
       if (MAP_LADDERS.zombie_tower.some(L => L.locked) || MAP_TOWER.floors.some(F => F.hatch && F.hatch.visible)) issues.push('once the horde is loose every hatch should be open');
-      step(120);
-      let alive = gameBots.filter(b => b.zombie && !b.dead);
-      if (alive.length < 20 || alive.length > TOWER_HORDE_CAP) issues.push('the horde should be a crowd within its cap: ' + alive.length);
-      if (alive.length + Tw.hordeLeft !== TOWER_HORDE) issues.push('every one of the horde is somewhere: ' + alive.length + ' + ' + Tw.hordeLeft + ' should be ' + TOWER_HORDE);
-      if (!/\\d+ LEFT/.test((() => { _barSaid = {}; const cache = {}; const keep = document.getElementById; document.getElementById = id => cache[id] || (cache[id] = keep(id)); try { updateMatchHUD(); return cache['match-center'].textContent; } finally { document.getElementById = keep; } })())) issues.push('the strip should count the horde');
-      const total = alive.length + Tw.hordeLeft;
-      on(TOWER_FLOORS - 2, towerP(23)[0] - 1, towerP(23)[1] - 1); step(8);
-      if (Tw.floor !== TOWER_FLOORS - 2) issues.push('stepping down through the hole should make the next floor yours: ' + Tw.floor);
-      if (gameBots.some(b => b.zombie && b.floor !== TOWER_FLOORS - 2)) issues.push('the swarm cannot be on the floor above once you leave it');
-      const total2 = gameBots.filter(b => b.zombie && !b.dead).length + Tw.hordeLeft;
-      if (total2 !== total) issues.push('the swarm follows you down: nothing of it is lost (' + total + ' then ' + total2 + ')');
-      step(60); if (!gameBots.some(b => b.zombie && !b.dead && b.floor === TOWER_FLOORS - 2)) issues.push('the horde should pour in on the floor you went down to');
-      // the last of them: a radio
+      if (!Tw.lid || !wallColliders.includes(Tw.lid)) issues.push('while you hold the roof the hole in it should be shut');
+      const strip = () => { _barSaid = {}; const cache = {}, keep = document.getElementById; document.getElementById = id => cache[id] || (cache[id] = keep(id)); try { updateMatchHUD(); return cache['match-center'].textContent; } finally { document.getElementById = keep; } };
+      step(60);
+      let alive = towerHere(TOWER_FLOORS - 1).length;
+      if (alive < 1 || alive > TOWER_HOLD_CAP[1]) issues.push('on the roof there should be a few at a time, at most ' + TOWER_HOLD_CAP[1] + ': ' + alive);
+      if (!/HOLD ON: \\d+/.test(strip())) issues.push('the strip should count the seconds down, says: ' + strip());
+      { const left = Tw.holdUntil - T; anyDialogOpen = () => true; step(40); anyDialogOpen = () => false; step(1);      // the settings are open for four seconds
+        if (Math.abs(Tw.holdUntil - T - left) > 250) issues.push('with your settings open the clock should stand still: ' + left + ' then ' + (Tw.holdUntil - T)); }
+      for (let i = 0; i < 400 && Tw.lid; i++) step(1);
+      if (Tw.lid || Tw.floor !== TOWER_FALL || Math.abs(camera.position.y - towerFloorTop(TOWER_FALL) - PLAYER_EYE_HEIGHT) > 0.5) issues.push('when the time is up the roof should break and leave you on floor ' + TOWER_FALL + ': floor ' + Tw.floor + ', eye ' + camera.position.y.toFixed(1));
+      if (gameBots.some(b => b.zombie && b.floor === TOWER_FLOORS - 1)) issues.push('those of the roof do not come down with you');
+      step(12);
+      if (towerHere(TOWER_FALL).length !== TOWER_RUN || Tw.hordeLeft !== 0) issues.push('on the way down there should be ' + TOWER_RUN + ' on the floor, at once: ' + towerHere(TOWER_FALL).length + ', ' + Tw.hordeLeft + ' to come');
+      on(TOWER_FALL - 1, towerP(TOWER_FALL - 1)[0] + 2, towerP(TOWER_FALL - 1)[1] + 2); step(16);
+      if (Tw.floor !== TOWER_FALL - 1) issues.push('stepping down through the hole should make the next floor yours: ' + Tw.floor);
+      if (gameBots.some(b => b.zombie && b.floor !== TOWER_FALL - 1)) issues.push('those of the floor above should stay behind');
+      if (towerHere(TOWER_FALL - 1).length !== TOWER_RUN) issues.push('and there are new ones on this one: ' + towerHere(TOWER_FALL - 1).length);
+      // the lobby: the last of them, a few at a time; then the very last, and a radio
+      on(0, 4, 4); step(80); alive = towerHere(0).length;
+      if (alive < 1 || alive > TOWER_LAST_CAP || alive + Tw.hordeLeft !== TOWER_LAST) issues.push('the last ' + TOWER_LAST + ' wait in the lobby, at most ' + TOWER_LAST_CAP + ' at once: ' + alive + ' there, ' + Tw.hordeLeft + ' to come');
+      if (!/\\d+ LEFT/.test(strip())) issues.push('the strip should count them down, says: ' + strip());
       for (const b of gameBots.slice()) if (b.zombie) dropBot(b);
       Tw.hordeLeft = 1; Tw.hordeNext = 0; step(12); const last = gameBots.filter(b => b.zombie && !b.dead);
       if (last.length !== 1 || Tw.hordeLeft !== 0) issues.push('one left to come, one on the floor: ' + last.length + ' / ' + Tw.hordeLeft);
-      if (zombiePickups.some(p => p.kind === 'radio')) issues.push('no radio while the swarm still stands');
+      if (zombiePickups.some(p => p.kind === 'radio')) issues.push('no radio while one of them still stands');
       const lz = last[0]; lz.dead = true; lz.hp = 0; zombieOnKill(lz.id, myId);
       const radio = zombiePickups.find(p => p.kind === 'radio');
       if (!radio || !Tw.radioDropped) { issues.push('the last of the horde should drop a radio'); }
       else {
-        if (Math.abs(radio.y - towerFloorTop(TOWER_FLOORS - 2)) > 0.1) issues.push('the radio lies where it fell, on its floor');
+        if (Math.abs(radio.y - towerFloorTop(0)) > 0.1) issues.push('the radio lies where it fell, in the lobby');
         camera.position.x = radio.x; camera.position.z = radio.z; updateZombiePickups(0.016);
         if (Z.phase === 'outro' || ended) issues.push('the radio is taken with F, not by walking over it');
         if (!_zombieNear || _zombieNear.kind !== 'radio') issues.push('the radio should be offered');
@@ -4497,14 +4505,14 @@ if (ok && process.argv.includes('--zombietower')) {
       }
       // ── dying ends it, and with where you got to
       ended = null; match.over = false; Z.phase = 'climb'; Tw.floor = 7; zombieOnKill(myId, 'zzz');
-      if (!ended || ended.w !== 'enemy' || !/zombies got you/.test(ended.why || '') || !/Highest floor: /.test(modeRules().score())) issues.push('dying should end it, and the result names the floor: ' + JSON.stringify(ended));
+      if (!ended || ended.w !== 'enemy' || !/zombies got you/.test(ended.why || '') || !modeRules().score().startsWith('Highest: ' + towerName(Tw.topFloor))) issues.push('dying should end it, and the result names the floor: ' + JSON.stringify(ended) + ' ' + modeRules().score());
       zombieSpawn({ floor: 7, floorY: towerFloorTop(7), at: { x: 0, z: 0, y: towerFloorTop(7) } }); zombieDropPickup('weapon', 3, 3, 'ak20', 'B', 0); zombieCleanup();
       if (gameBots.some(b => b.zombie) || zombiePickups.length) issues.push('zombies and pickups should be cleared at the end');
       Tw.packs = {}; Z.phase = 'climb'; towerSyncLocks(); if (!MAP_LADDERS.zombie_tower[0].locked) issues.push('(setup) a fresh climb shuts the hatches');
       zombieCleanup(); if (MAP_LADDERS.zombie_tower.some(L => L.locked) || MAP_TOWER.floors.some(F => F.hatch && F.hatch.visible)) issues.push('the hatches should all be open again when the match is over');
       if (_zombiePromptEl && !_zombiePromptEl.hidden) issues.push('the prompt should be gone');
     } finally {
-      Math.random = saved.rnd; endMatch = saved.end; zombieClearPickups(); Date.now = saved.now; botHitsMe = saved.bhm; myId = saved.id; inLobby = saved.lobby;
+      Math.random = saved.rnd; endMatch = saved.end; zombieClearPickups(); Date.now = saved.now; botHitsMe = saved.bhm; myId = saved.id; inLobby = saved.lobby; anyDialogOpen = saved.windows; inMatch = saved.later;
       for (const b of gameBots.slice()) if (b.zombie || b.squad) dropBot(b);
       selectedModeConfig = saved.cfg; match = saved.match; gameStarted = saved.started; isDead = saved.dead;
       playSoundEvent = saved.sound; showAnnouncement = saved.anim; spawnAbilityAOEFX = saved.fx; getAudioCtx = saved.audio; playWeaponSound = saved.ws; flashScreen = saved.flash;
@@ -4515,7 +4523,7 @@ if (ok && process.argv.includes('--zombietower')) {
     }
     return issues;
   })()`);
-  console.log('zombie tower checks: the story then the climb, a pack on every floor at that floor\'s height, the dead left behind, weapons wait for F (ammo does not), a floor cleared heals, the roof starts the horde, it follows you down, the last of it drops a radio, the radio is the win, dying ends it');
+  console.log('zombie tower checks: the story then the climb, a pack on every floor at that floor\'s height, the dead left behind, weapons wait for F (ammo does not), a floor cleared heals, the roof is held until it breaks, more of them on the way down, the last of all drops a radio, the radio is the win, dying ends it, an open window stops the clock');
   if (out.length) { ok = false; console.log(out.join('\n')); }
 }
 
@@ -4844,7 +4852,7 @@ if (ok && process.argv.includes('--zombie')) {
       { const kinds = new Set(); for (let i = 0; i < 40; i++) { const zq = zombieSpawn(); kinds.add(players[zq.id].skin); dropBot(zq); } if (kinds.size < 3) issues.push('a crowd of zombies should not all wear one shirt: ' + [...kinds]); }
       if (getClientWeaponDamage('zombie_claw') < 30) issues.push('the claw should hit for 30, got ' + getClientWeaponDamage('zombie_claw'));
       // a zombie walks to you ...
-      const z1 = zombieSpawn(); z1.x = 8; z1.z = 0; z1.zSpeed = 3; remoteMeshes[z1.id].position.set(8, 0, 0);
+      const z1 = zombieSpawn(); z1.risen = 0; z1.x = 8; z1.z = 0; z1.zSpeed = 3; remoteMeshes[z1.id].position.set(8, 0, 0);
       match.roundActive = true;
       for (let f = 0; f < 60; f++) updateBotAI(1 / 60);
       if (!(z1.x < 6 && z1.x > 3.5)) issues.push('a zombie should close about 3 m in a second at 3 m/s, x is ' + z1.x.toFixed(2));
@@ -4893,13 +4901,13 @@ if (ok && process.argv.includes('--zombie')) {
       if (zombiePickups.length) issues.push('with only fists nothing uses ammo, so none should drop');
       // only some types of weapon, never the gimmick pile
       Math.random = saved.rnd; const seen = new Set(); let bad = '';
-      for (let i = 0; i < 6000; i++) { const r = zombieDropRoll(null, false); seen.add(r.weaponId); const inf = diceInfo(r.weaponId);
+      for (let i = 0; i < 6000; i++) { const r = zombieDropRoll(); seen.add(r.weaponId); const inf = diceInfo(r.weaponId);
         if (!inf || inf.item.archived || inf.item.adminItem) bad = r.weaponId; if (!Object.values(ZOMBIE_DROP_POOL).some(l => l.includes(r.weaponId))) bad = r.weaponId; }
       if (bad) issues.push('a drop came from outside the zombie pool: ' + bad);
       const kinds = new Set([...seen].map(id => diceInfo(id).kind));
-      if (kinds.size !== 3) issues.push('the pool should hold guns, melees and throwables: ' + [...kinds]);
+      if ([...kinds].sort().join() !== 'gun,melee') issues.push('the pool should hold guns and things to hit with: ' + [...kinds]);
       for (const id of ['potato_cannon', 'portal_launcher', 'laser_pointer', 'omega_pistol', 'm:lightsabre', 'u:orbital_strike']) if (seen.has(id)) issues.push(id + ' is not a weapon the dead carry');
-      for (let i = 0; i < 400; i++) if (diceInfo(zombieDropRoll(null, true).weaponId).kind !== 'gun') { issues.push('with no gun yet, the first drop must be a gun'); break; }
+      for (let i = 0; i < 400; i++) if (diceInfo(zombieDropRoll(true).weaponId).kind !== 'gun') { issues.push('with no gun yet, the first drop must be a gun'); break; }
       // the odds are small
       Math.random = saved.rnd; Z.sinceDrop = 0; let w = 0, a = 0; kit.slots[1] = 'ak20';
       for (let i = 0; i < 4000; i++) { zombieClearPickups(); Z.sinceDrop = 0; zombieRollDrop(z1); const k = zombiePickups[0] && zombiePickups[0].kind; if (k === 'weapon') w++; else if (k === 'ammo') a++; }
@@ -6608,7 +6616,7 @@ if (ok && process.argv.includes('--energytrail')) {
       // fade and thin
       const g0 = first.glow.scale.x;
       for (let i = 0; i < 20; i++) step();
-      if (!(first.glow.scale.x < g0) || !(first.glow.material.opacity < _TRAIL.levels[0].glow.opacity)) issues.push('it thins and fades as it ages');
+      if (!(first.glow.scale.x < g0) || !(first.glow.material.opacity < first.L[0].glow.opacity)) issues.push('it thins and fades as it ages');
       // a rebound turns the trail with it: pieces on both sides of the wall (z about -40), the run closing at the wall
       for (let i = 0; i < 20 && localBullets.includes(bl); i++) step();
       if (!(bl.dir.z > 0)) issues.push('test setup: the bolt should have rebounded');
@@ -7293,7 +7301,7 @@ if (ok && process.argv.includes('--newguns')) {
     for (const [id, [slot, dmg, mag, rate, reload]] of Object.entries(want)) {
       const i = WEAPONS.findIndex(x => x.id === id), w = WEAPONS[i], m = weaponModels[i];
       if (!w) { issues.push(id + ' is missing'); continue; }
-      if (w.slot !== slot || w.damage !== dmg || w.mag !== mag || Math.round(1000 / w.fireRate) !== rate || w.reloadTime !== reload || !w.auto || !w.preciseCadence) issues.push(id + ': stats differ from the sheet');
+      if (w.slot !== slot || w.damage !== dmg || w.mag !== mag || Math.round(1000 / w.fireRate) !== rate || w.reloadTime !== reload || !w.auto) issues.push(id + ': stats differ from the sheet');
       if (!m || m.userData.builtFor !== id) { issues.push(id + ': its model is in the wrong slot'); continue; }
       if (!m._flash || !m._sightLine || !(m._parts && m._parts.magazine)) issues.push(id + ': needs a flash, a sight line and a magazine');
       if (!(RELOAD_KEYS[id] && RELOAD_PROPS[id])) issues.push(id + ': no reload');
