@@ -19495,6 +19495,8 @@ function buildLegendBow() {
   const flash = gpBall(g, gpGlow(0xff4422), 0.026, 0, 0, -0.222, 8, 7); flash.visible = false;
   g._flash = flash; g._kickZ = 0.012; g._legendMats = M; g._greebled = true; g._handDetailed = true;
   g._tick = (dt, now, assembling) => { if (!assembling) stringMat.color.setHSL(0.02, 1, 0.6 + 0.12 * Math.sin(now * 5)); };
+  // Aimed just over the upper wing: its red tip stood in the middle of the view.
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.228, 0.150), front: new THREE.Vector3(0, 0.228, -0.150) };
   g.position.set(0.12, -0.1, -0.25);
   return g;
 }
@@ -21839,6 +21841,8 @@ function buildGravitysEnd() {
     lens.forEach((m, i) => { const k = 1 + 0.10 * Math.sin(now * 1.6 + i * 1.3); m.scale.setScalar(k * (1 + 0.5 * S.aimK) * Math.max(0.05, 1 - S.pull)); m.material.opacity = (0.16 + 0.22 * S.aimK) * (1 - S.pull); });
   };
   reset();
+  // You aim through the great ring, over the hole: far enough from your eye that the arms frame the view.
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.145, 0.250), front: new THREE.Vector3(0, 0.145, -0.100) };
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
