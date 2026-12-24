@@ -15,7 +15,8 @@ function zombieSpawnPoint() {
     let x, zz;
     if (long) { x = (Math.random() * 2 - 1) * hx; zz = camera.position.z + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 56); zz = Math.max(-hz, Math.min(hz, zz)); }
     else { x = (Math.random() * 2 - 1) * hx; zz = (Math.random() * 2 - 1) * hz; }
-    if (Math.hypot(x - camera.position.x, zz - camera.position.z) < minFar) continue;
+    const d = Math.hypot(x - camera.position.x, zz - camera.position.z);
+    if (d < minFar || (!long && i < 40 && d > 46)) continue;      // (no farther than you would wait for them, if there is such a place)
     if (!floorExistsAt(x, zz)) continue;
     const [rx, rz] = resolvePosCollisions(x, zz, 0);
     if (Math.hypot(rx - x, rz - zz) > 0.05) continue;       // inside a wall
@@ -33,11 +34,11 @@ function zombieSpawn(o = {}) {
     hp: o.hp || zombieHpFor(Z.wave), floor: o.floor || 0, floorY: y, zombie: true, risen: Date.now() + 600, think: zombieThink, zSpeed: o.speed || zombieSpeedFor(Z.wave), lastAtk: 0, activeSlot: 'melee' });
 }
 
-// The nearest living thing a zombie can go for: you, and in Last Stand your teammates too.
+// The nearest living thing a zombie can go for: you, and in Last Stand your teammates too (every other one is after you alone: three good shots left you nothing to do).
 function zombieTargetFor(bot) {
   let best = null, bd = Infinity;
   if (!isDead) { bd = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z); best = { x: camera.position.x, y: camera.position.y, z: camera.position.z, isPlayer: true, bot: null }; }
-  if (match && match.type === 'laststand') {
+  if (match && match.type === 'laststand' && !(best && bot.mine)) {
     for (const o of gameBots) {
       if (o.zombie || o.dead || o.team !== 'ally') continue;
       const d = Math.hypot(o.x - bot.x, o.z - bot.z);

@@ -27,7 +27,7 @@ function showDeathCard(killerId, way, far) {
   } else if (info.weapon && window.PVP_VEHICLES?.weaponName(info.weapon)) facts.push(T(window.PVP_VEHICLES.weaponName(info.weapon)));
   if (info.cause === 'hazard' && info.label) facts.push(T(info.label));
   if (info.head) facts.push(T('Headshot'));
-  if (other && far >= 1) facts.push(Math.round(far) + ' m');
+  if (other && far >= 1 && !resolveBot(killerId)?.zombie) facts.push(Math.round(far) + ' m');
   for (const tag of (info.tags || []).slice(0, 2)) if (!/^(FELL|HEADSHOT)$/i.test(tag)) facts.push(T(tag));
   line.append(facts.join(' · '));
   // The third: what happens next.

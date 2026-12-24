@@ -6,7 +6,7 @@
 // still up; the match is lost when you are down and nobody is left to stand. Between waves: a little health, and a full magazine.
 // ═════════════════════════════════════════════════════════════════════
 const LS_PLAYER = [0, 0], LS_ALLIES = [[-6, -3], [6, -3], [0, 5]];
-const LS_FIRST_MS = 5000, LS_BREAK_MS = 7000, LS_CAP = 30, LS_HEAL = 60, LS_RESPAWN_MS = 6000, LS_MAX_MS = 75000;
+const LS_FIRST_MS = 1500, LS_BREAK_MS = 5000, LS_CAP = 30, LS_HEAL = 60, LS_RESPAWN_MS = 6000, LS_MAX_MS = 75000;
 let lastStandState = null;
 MODE_RULES.laststand = {
   botBack: deadStayDown,      // (your teammates come back when the wave is over)
@@ -22,12 +22,13 @@ MODE_RULES.laststand = {
     return [L.wave ? `WAVE ${L.wave}` : modeName(), L.phase === 'fight' ? `${zombiesUp() + L.toSpawn} LEFT` : L.started ? `NEXT WAVE ${next}s` : 'GET READY', `TEAM ${team.filter(b => !b.dead).length + (isDead ? 0 : 1)}/${team.length + 1}`];
   },
   tallies: true,
+  title: () => lastStandState.best > Math.max(1, lastStandState.before) ? 'NEW BEST!' : `WAVE ${lastStandState.wave}`,
   score: () => `Waves survived: ${Math.max(0, lastStandState.wave - 1)}  ·  Zombies killed: ${lastStandState.kills}  ·  Best: wave ${lastStandState.best}`,
 };
 function lsWaveSize(w) { return Math.round(zombieWaveSize(w) * 1.5); }       // four of you: more of them
 function initLastStand() {
   let best = 0; try { best = parseInt(localStorage.getItem('pvp_laststand_best') || '0', 10) || 0; } catch (e) {}
-  lastStandState = { wave: 0, phase: 'break', started: false, nextWaveAt: 0, toSpawn: 0, nextSpawnAt: 0, waveStartedAt: 0, kills: 0, best };
+  lastStandState = { wave: 0, phase: 'break', started: false, nextWaveAt: 0, toSpawn: 0, nextSpawnAt: 0, waveStartedAt: 0, kills: 0, best, before: best };
   match.zombie = { wave: 0, kills: 0, n: 0, tower: null, storyLock: false };   // (zombieSpawn counts its zombies on this)
 }
 function lsAlliesUp() { return gameBots.some(b => !b.zombie && b.team === 'ally' && !b.dead); }
@@ -38,7 +39,7 @@ function lsWipeCheck() {
   L.wiped = true;
   inMatch(900, () => {
     showAnnouncement('OVERRUN', `Your team is down · wave ${L.wave}`, '#ff2222', 3000);
-    inMatch(1600, () => endMatch('enemy', `OVERRUN on wave ${L.wave} · ${L.kills} zombies killed`));
+    inMatch(1600, () => endMatch('enemy', 'Your whole team is down'));
   });
 }
 function onLastStandKill(killerId, targetId) {
@@ -84,8 +85,8 @@ function updateLastStand(dt) {
     return;
   }
   if (L.toSpawn > 0 && alive < LS_CAP && now >= L.nextSpawnAt) {
-    zombieSpawn(); L.toSpawn--;
-    L.nextSpawnAt = now + Math.max(300, 900 - L.wave * 35);
+    zombieSpawn().mine = L.toSpawn-- % 2;
+    L.nextSpawnAt = now + Math.max(200, 500 - L.wave * 30);
   }
   const waveOver = L.toSpawn === 0 && alive === 0;
   if (waveOver || (L.toSpawn === 0 && now - L.waveStartedAt > LS_MAX_MS)) {
