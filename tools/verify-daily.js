@@ -39,7 +39,7 @@ assert.equal(play('minutes5', ...Array(120).fill(live({ minutes: 1 / 60 }))), 2)
 assert.equal(play('floor5', live({ mode: 'zombies', floor: 3 }), live({ mode: 'zombies', floor: 1 }), live({ floor: 9 })), 3);
 assert.equal(play('hill50', live({ mode: 'koth', left: 51 })), 0); assert.equal(play('hill50', live({ mode: 'koth' })), 0, 'out: it does not count'); assert.equal(play('hill50', live({ mode: 'koth', left: 50 })), 50);
 assert.equal(play('party1', over('ffa5', true)), 0); assert.equal(play('party1', over('piefight', true)), 1);
-assert.equal(play('farm2', live({ mode: 'laststand', waves: -1 }), live({ mode: 'laststand', waves: 1 })), 1); assert.equal(play('gun5', live({ mode: 'gungame', gun: 6 })), 5);
+assert.equal(play('farm5', live({ mode: 'laststand', waves: -1 }), live({ mode: 'laststand', waves: 1 })), 1); assert.equal(play('gun5', live({ mode: 'gungame', gun: 6 })), 5);
 
 // ── the server ──
 (async () => {

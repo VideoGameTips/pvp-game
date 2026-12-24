@@ -35,7 +35,7 @@
       ['party1', 1, 'win', 'Win a party game', '派对玩法：赢一局', { in: PARTY, go: 'piefight' }],
       ['hill50', 50, 'last', 'King of the Hill: be one of the last 50', '山丘之王：撑到只剩 50 人', { in: HILL, go: 'koth' }],
       ['gun5', 5, 'gun', 'Gun Game: get to the 5th gun', '枪王之路：拿到第 5 把枪', { in: ['gungame'], go: 'gungame' }],
-      ['farm2', 2, 'waves', 'Hold the Farm: beat 2 waves', '守农庄：打退 2 波丧尸', { in: ['laststand'], go: 'laststand' }],
+      ['farm5', 5, 'waves', 'Hold the Farm: beat 5 waves', '守农庄：打退 5 波丧尸', { in: ['laststand'], go: 'laststand' }],
       ['pie5', 5, 'kills', 'Pie Fight: beat 5 enemies', '奶油派大战：打倒 5 个敌人', { in: ['piefight'], go: 'piefight' }],
       ['tower8', 8, 'kills', 'M4 Tower: beat 8 enemies', 'M4 大楼：打倒 8 个敌人', { in: TOWER, go: 'm4_tower' }],
       ['rocket5', 5, 'kills', 'Rocket Rumble: beat 5 enemies', '火箭大乱斗：打倒 5 个敌人', { in: ['rocket_rumble'], go: 'rocket_rumble' }],
