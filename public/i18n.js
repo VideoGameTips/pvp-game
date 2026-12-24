@@ -837,7 +837,7 @@
     '🤖 PLAY A BOT NOW': '🤖 直接打机器人',
     '🔎 Looking for more real players · {n}s': '🔎 正在找更多真人 · {n} 秒',
     '🤖 START WITH BOTS NOW': '🤖 直接带机器人开打',
-    'The first real player to pick 1v1 plays you — or a bot does': '第一个选 1v1 的真人就是你的对手——没人来就打机器人',
+    'The first real player to pick 1v1 plays you — or a bot does': '第一个选 1v1 的真人就是你的对手，没人来就打机器人。',
     '{n} player(s) · You are {team}{host}': '{n} 名玩家 · 你在{team}{host}',
 
     // ── End of match ─────────────────────────────────────────────────────────
