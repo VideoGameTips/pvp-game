@@ -504,7 +504,7 @@
     if (!wave.canvas) return;
     wave.canvas.style.display = on ? 'block' : 'none';
     wave.menu.style.display = on ? 'flex' : 'none';
-    match.covered = on;                                   // (game.js: nobody sees the world behind it, so it is not drawn)
+    if (match) match.covered = on;                                   // (game.js: nobody sees the world behind it, so it is not drawn)
   }
 
   Object.assign(wave, { KINDS, draw, addThing, hardness });      // (for the tools)

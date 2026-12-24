@@ -11,7 +11,7 @@
 //   hits, kills, hurt ──┘                 ├─ master volume ─ flashbang ─ limiter ─ ceiling ─ out        (nothing can go over the ceiling)
 //                          music volume ──┘
 //
-// Loudness is dB of the loudest tenth of a second, weighted the way an ear hears. _review: sound-measure.mjs measures all of them.
+// Loudness is dB of the loudest tenth of a second, weighted the way an ear hears.
 let audioCtx = null, weaponSoundLastAt = {}, soundEventLastAt = {};
 const SOUND_MIX = 1.15;                                    // how hard a recipe is driven while it is made
 const fromDb = db => 10 ** (db / 20), toDb = x => 20 * Math.log10(Math.max(x, 1e-9));
@@ -485,7 +485,7 @@ function playReloadSound(w, durMs, plan) {
 
 // ── what will be needed soon ────────────────────────────────────────────────
 // Your own guns and the ones around you, the sounds of every fight: fetched or made before the first shot. Called every frame; it looks once a
-// second and makes at most one sound each time, so nobody feels it.
+// second, and while something is missing it makes three at a time, eight times a second: nobody feels it.
 let _warmAt = 0;
 function* soundsWorthHaving() {
   const mine = [selectedPrimaryIdx, typeof selectedSecondaryIdx === 'undefined' ? null : selectedSecondaryIdx, currentWeaponIdx].filter(i => i != null).map(i => WEAPONS[i]).filter(Boolean);

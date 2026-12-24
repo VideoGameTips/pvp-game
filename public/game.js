@@ -69,9 +69,7 @@ const WEAPONS = [
   },
   {
     id: 'p90', killReload: 0.4,   name: 'P90',   type: 'SMG+', slot: 'primary',
-    // Was 15 x 50/s = 750 DPS, which melted a player in under half a second.
-    // Now 10 x 35/s = 350 DPS: still the fastest-firing gun, and a kill takes
-    // about a second. (29 ms is two 60 fps frames, so a 60 Hz screen sees 30/s.)
+    // The fastest-firing gun, 350 a second: a kill takes about one. (29 ms is two 60 fps frames: on a 60 Hz screen it is 30 shots a second.)
     mag: 50,  reserve: 150, damage: 10,  fireRate: 29,   reloadTime: 1400,
     auto: true,  pellets: 1, spread: 0.005,
     // The whole magazine is gone in a second and a half: a tiny kick per shot, a climb you feel, and spreadBloom loosens it a little on top.
@@ -115,10 +113,7 @@ const WEAPONS = [
   },
   {
     id: 'vector', killReload: 0.5, name: 'Vector SMG', type: 'SMG', slot: 'primary',
-    // Buffed: one full magazine used to be 32 x 12 = 384 damage against a 300 HP
-    // player, so you could not kill even one person per mag. Now 32 x 15 = 480,
-    // with a tighter spray and a longer falloff than the other SMGs. The
-    // magazine itself is deliberately unchanged.
+    // A full magazine is 480 damage: one kill and a bit.
     mag: 32, reserve: 160, damage: 15, fireRate: 45, reloadTime: 1500,
     auto: true, pellets: 1, spread: 0.012, adsZoom: 50, bulletSpeed: 128, noReload: false,
     ability: { name: 'Overdrive', cd: 13000, desc: '2s · fire rate ×5', type: 'buff', duration: 2000, rateMult: 0.2 },
@@ -188,28 +183,20 @@ const WEAPONS = [
     mag: 6,   reserve: 18,  damage: 83, fireRate: 350,  reloadTime: 2200,
     auto: false, pellets: 1, spread: 0.004, adsZoom: 48, bulletSpeed: 170, noReload: false,
     recoil: { up: 0.012, side: 0.006, climb: 0.15, max: 1.8, recover: 9, adsMult: 0.6 },
-    // fanSpread: fanning is fast and wild. Every chamber goes out within a cone
-    // that opens as the hammer keeps falling (about 2.5 degrees to start,
-    // 5 degrees by the sixth), so it is a point-blank move, not a sniper's.
+    // fanSpread: fanning is fast and wild, 2.5 degrees at first and 5 by the sixth: point blank only.
     ability: { name: 'Fan Hammer', cd: 9000, desc: 'Rapidly fire all chambers · wild', type: 'fanfire', count: 6, delay: 70, fanSpread: 0.09 },
   },
   {
     id: 'flare',    name: 'Flare',    type: 'Secondary', slot: 'secondary',
     mag: 1,   reserve: 6,   damage: 85, fireRate: 200,  reloadTime: 2500,
-    // A flare you can see coming: a bit slower than a rifle round (44 -> 38), falling at under a fifth of the usual arc
-    // gravity so it flies almost flat, and a big glowing body (the bullet's size is also its hit radius). It stays up for
-    // up to five seconds instead of the 1.8 a normal shot lives. It was 26 m/s at 0.36 gravity, which dropped 2.8 m by
-    // 20 m and took 0.8 s to get there: it hit the floor in front of anyone past 12 m and missed anyone who moved.
+    // A flare you can see coming: slow, almost flat, a big glowing body (its size is also its hit radius), alive for five seconds.
     auto: false, pellets: 1, spread: 0,    adsZoom: 55, bulletSpeed: 38, noReload: false,
     bulletColor: 0xff5500, bulletSize: 0.22, arcShot: true, arcGravity: 0.18, flightMs: 5000, // lobs and falls, doesn't fly flat like a bullet
     ability: { name: 'Signal Flare', cd: 22000, desc: 'Reveal all enemies 4 s + AOE 50 dmg', type: 'aoe', radius: 8, damage: 50, color: 0xff5500, reveal: true, revealDur: 4000 },
   },
   {
     id: 'pistol', killReload: 0.5,   name: 'Pistol',   type: 'Secondary', slot: 'secondary',
-    // Still semi-auto -- one click, one round -- but the 200 ms click gate is gone, so it
-    // fires as fast as you can click. fireRate 83 is only the CEILING: 12 rounds/s, which
-    // is what an auto-clicker or the auto-shoot assist gets (both go through tryShoot).
-    // Making it full-auto instead would let holding the trigger melt people at 240 dps.
+    // One click, one round, as fast as you can click. fireRate is only the ceiling (an auto-clicker, the auto-shoot assist): full-auto would be 240 a second.
     mag: 15,  reserve: 45,  damage: 20, fireRate: 83,  reloadTime: 1400,
     auto: false, pellets: 1, spread: 0.005, adsZoom: 52, bulletSpeed: 150, noReload: false,
     ability: { name: 'Rapid Fire', cd: 8000, desc: '1 s burst · shoot 8 times fast', type: 'fanfire', count: 8, delay: 55 },
@@ -249,10 +236,7 @@ const WEAPONS = [
     auto: false, pellets: 1, spread: 0.004, adsZoom: 52, bulletSpeed: 92, noReload: false,
     recoil: { up: 0.007, side: 0.004, climb: 0.12, max: 1.6, recover: 9, adsMult: 0.6 },
     bulletColor: 0xffff55, bulletSize: 0.06,
-    // damage above is per tick (see wireOnHit) — a hit wire ticks tickDmg every
-    // Six controlled ticks: 60 total damage, plus the root. `stun` here means
-    // PLANTED, not frozen: the target cannot walk but can still turn and shoot
-    // back (an earlier version froze bots completely, which was not a fight).
+    // `damage` is per tick: six of them, 60 in all. `stun` means planted: no walking, but turning and shooting back.
     wireOnHit: { dur: 1800, tickMs: 300, tickDmg: 10, stun: true },
     ability: { name: 'Discharge', cd: 11000, desc: 'AOE electric burst 2.5 m · 70 dmg', type: 'aoe', radius: 2.5, damage: 70, color: 0xffff44 },
   },
@@ -556,9 +540,7 @@ const WEAPONS = [
   {
     id: 'auto_revolver', name: 'Auto Revolver', type: 'Secondary', slot: 'secondary',
     mag: 6, reserve: 24, damage: 42, fireRate: 120, reloadTime: 2000,
-    // It used to be a laser (0.002) with aim assist on top. Now it is a wild gun
-    // by default, 0.02 and loosening 0.006 a shot, which makes Deadeye (spread
-    // x0.1) the thing you actually reach for.
+    // Wild by default (0.02, and 0.006 more with every shot): that is what makes Deadeye (spread x0.1) worth reaching for.
     auto: true, pellets: 1, spread: 0.02, adsZoom: 50, bulletSpeed: 175, noReload: false,
     spreadBloom: { perShot: 0.006, max: 0.035 },
     tracking: 0.10, // mild aim assist
@@ -566,9 +548,8 @@ const WEAPONS = [
   },
   {
     id: 'frost_blaster', name: 'Freeze Ray', type: 'Cryo Ray', slot: 'secondary', archived: true,   // now the utility `freeze_ray`; kept here so weapon indices do not shift and the hit id stays 'frost_blaster'
-    // The combo starter. ONE shot: a hit freezes them on the spot (server: freezeRayHit) for 3 s -- rooted, and every
-    // other weapon hits them for +50%. The shot comes back after 5 s. Miss and you wait.
-    // (It used to be the Frost Blaster: a stream of bullets that took speed off a target until they turned to ice and died.)
+    // The combo starter. ONE shot: a hit freezes them on the spot for 3 s (server: freezeRayHit), rooted, and every other weapon hits them for +50%.
+    // The shot comes back after 5 s. Miss and you wait.
     mag: 1, reserve: 0, damage: 5, fireRate: 700, reloadTime: 99999,
     auto: false, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 260, noReload: true,
     bulletColor: 0xbdf3ff, bulletSize: 0.05, hitscan: true, hitscanRange: 32, freezeRay: true,
@@ -1237,9 +1218,7 @@ const MELEE_ITEMS = [
     ability: { name: 'Gust Hop', cd: 9000,  desc: 'Movement only · floaty hop + side drift', type: 'melee_mobility', speed: 12, side: 8, up: 10, color: 0xaaccff } },
   { id: 'yoyo', archived: true,       name: 'Yo-Yo',      type: 'Reach Melee',   damage: 30, range: 3.5, cooldown: 500,
     ability: { name: 'Loop the World', cd: 11000, desc: '3 m spin · auto-hit nearby foes · 150 dmg/s', type: 'melee_spin', duration: 2500 } },
-  // ── 3rd-batch melees ─────────────────────────────────────────────────────
-  // Back from the archive as the Battle Axe (same id, so every skin and owner carries over). The throw
-  // is gone: the axe now spins a full circle as you rush forward, taking everyone around you with it.
+  // The Battle Axe: E spins a full circle as you rush forward, taking everyone around you with it.
   { id: 'combat_axe', name: 'Battle Axe', type: 'Heavy Melee',   damage: 78, range: 2.2, cooldown: 820,
     ability: { name: 'Axe Combo', cd: 1500, desc: 'E whirlwind · E upper cut · E hop & whirl · E final slash', type: 'melee_spinslash', distance: 6, dashTime: 0.30, damage: 55, reach: 2.8, spins: 1,
       comboCd: 1500, comboWindow: 1200, comboPartialCd: 700,
@@ -1371,18 +1350,14 @@ function slamHeightMult(ab, drop) {
   return Math.max(hs.min ?? 0.5, Math.min(hs.max ?? 2, 1 + (drop - hs.ref) * hs.perM));
 }
 
-// ── 📦 Basic Skin Case generation ──────────────────────────────────────────
-// Skins are not purely cosmetic in this game. Basic case skins are modest stat
-// variants of a base weapon, so themed duplicates stop crowding the weapon list.
+// ── 📦 What the skin cases cost ─────────────────────────────────────────────
 const SKIN_ONLY_WEAPON_IDS = new Set(['twin_ar', 'swarm_rifle']);
 const SKIN_ONLY_MELEE_IDS = new Set([
   'brass_knuckles', 'hatchet', 'machete', 'cane', 'cricket_bat', 'pipe',
   'wrench', 'shovel', 'golf_club', 'tennis_racket', 'fire_poker', 'meat_cleaver',
 ]);
 for (const w of WEAPONS) if (SKIN_ONLY_WEAPON_IDS.has(w.id)) w.skinOnly = true;
-// Archived: pulled from the shop, loadout, rankings, bundles and bot loadouts,
-// but the entry, its model, skins and code all stay put -- add the id back to
-// bring one back. See CLAUDE.md/commit message for the reasoning.
+// Archived: out of the shop, the loadout, the rankings, the bundles and the bots' hands. Its row, model, skins and code stay: take the flag away and it is back.
 for (const m of MELEE_ITEMS) if (SKIN_ONLY_MELEE_IDS.has(m.id)) m.skinOnly = true;
 
 // 🎨 Skins change how a weapon LOOKS, never what it does. Real ones are models of their own (MODEL_SKINS). These two tables are what is left of the
@@ -1610,9 +1585,8 @@ let spawnShieldUntil = 0; // timestamp: player is invincible until this time
 let spectatorState = null; // { idx, lastSwitch } — set when dead and watching teammates
 let spectatorDeathAt = null;
 
-// Protection while you come back: RESPAWN_SHIELD_MS, whichever of the ~18 respawn paths brought you back. A shot on
-// the first frame, a hazard you spawned in, a DoT from the last life, or a bullet already in flight must not take
-// anything off you. It still ends the moment you fire (see expireSpawnShield), so it is not a way to fight.
+// Protection while you come back, whichever way brought you back: a shot on the first frame, a hazard you spawned in, a burn from the last life or a
+// bullet already in flight takes nothing off you. It ends the moment you fire (expireSpawnShield), so it is no way to fight.
 const RESPAWN_SHIELD_MS = 2500;
 function grantSpawnShield(ms) {
   const cap = Math.min(ms, 3000);
@@ -1654,9 +1628,7 @@ const GAME_MODE_CONFIGS = {
   '10v10': { type: 'race', allies: 9, enemies: 10, killGoal: 150, timeLimit: 300 },
   'm4_tower': { type: 'race', allies: 4, enemies: 5, killGoal: 99, timeLimit: 300,
     fixedKit: 'm4_tower', forcedMap: 'm4_tower', playerHp: 100, botHp: 100, autoRespawn: true },
-  // Same kit and rules as m4_tower (fixedKit stays 'm4_tower' on purpose --
-  // every applyM4TowerKit()/isM4Tower check keys off THAT string); forcedMap
-  // is the only thing that differs, since that is what picks the arena.
+  // The kit and rules of m4_tower (fixedKit stays 'm4_tower' on purpose: isM4Tower asks for that word), another arena.
   'm4_tower_big':   { type: 'race', allies: 4, enemies: 5, killGoal: 99, timeLimit: 300,
     fixedKit: 'm4_tower', forcedMap: 'm4_tower_big', playerHp: 100, botHp: 100, autoRespawn: true },
   'm4_tower_super': { type: 'race', allies: 4, enemies: 5, killGoal: 99, timeLimit: 300,
@@ -2046,9 +2018,7 @@ function slideMomentumProfile(remaining, momentum) {
   return .76 + .24 * Math.min(1, t * 5) + (SLIDE_BOOST - 1) * momentum * t;
 }
 const SLIDE_JUMP_LIFT  = 0.88; // slide jumps go farther, so they go a little lower
-// With exponential decay the ground covered is v / ln(1/BLAST_DECAY), so 17 m/s
-// buys a ~7.4 m lunge. 26 looked reasonable as a speed and turned out to be an
-// 11 m flight across half a courtyard.
+// The ground covered is v / ln(1 / BLAST_DECAY): 17 m/s is a lunge of about 7.4 m, 26 would be a flight of 11.
 const DASH_SPEED    = 17;    // m/s horizontal impulse for the blade dash
 const BLAST_RADIUS  = 7.5;   // m — how far an explosion can still shove you
 // Rocket jumping is a ride, not a hop: a blast at your feet carries you about power / 2.3 metres along the ground.
@@ -2090,25 +2060,9 @@ const BLAST_JUMP_VEL_MULT = Math.sqrt(1.5);   // a grenade / blast jump goes 1.5
 const BLAST_MAX_HORIZ = 34.5; // m/s (was 46 originally; 75%)
 const BLAST_UP_BIAS   = 0.55; // minimum upward share (was 0.32): the push goes up more than out, so a blast lifts you higher without sending you further
 
-// ══════════════════════════════════════════════════════════════════════════
-// 🎛️ ABILITY MARKETPLACE
-// A weapon can own several abilities and equip ONE. With a smaller roster,
-// depth moves from "which of 121 guns" to "how do you want this gun to play".
-//
-// The rule from the ability rework still holds underneath: an ordinary gun has
-// no ability by default. What the marketplace adds is a way to BUY one — so a
-// gun's ability is a deliberate, paid-for choice rather than something every
-// weapon carries for free. Non-guns keep their built-in ability free and can
-// buy alternatives on top.
-//
-// Every option is built from ability types the game already runs, so nothing
-// here needs new combat code:
-//   charge     hold to charge — tiered by hold time (the crossbow's own)
-//   buff       temporary dmg/rate/spread/speed multipliers
-//   powershot  next shot modified; supports explodeOnHit
-//   fanfire    burst of N shots
-//   multishot  N projectiles in a spread
-//   aoe        area burst around you
+// ── 🎛️ Abilities you can buy ────────────────────────────────────────────────
+// An ordinary gun has none until you buy one, and wears ONE of those you own; what is not a gun has its own for free and can buy others. All are made of
+// what the game can do anyway: charge (hold it), buff (for a while), powershot (the next shot), fanfire (many, fast), multishot (many at once), aoe (around you).
 // What each ability is, once. The id a player owns is <gun>_<ability> (up to the dot).
 const ABILITIES = {
   charge: { name: 'Charge Shot', type: 'charge', desc: 'Hold to draw · longer hold = faster arrow + more damage' },
@@ -2339,25 +2293,18 @@ function hasAbility(w) {
   if (equippedAbility(w)) return true;
   if (!w.ability) return false;
   if (ABILITY_GUNS.has(w.id)) return true;
-  // Not a gun. MELEE_ITEMS and SUPPORT_ITEMS entries carry NO `slot` field — only
-  // WEAPONS do — so identify them by membership rather than by a property they
-  // don't have. Testing w.slot here silently stripped all 42 melee abilities.
+  // Not a gun: only WEAPONS have a `slot`, so what is in the other two tables is known by being there.
   return (typeof MELEE_ITEMS !== 'undefined' && MELEE_ITEMS.includes(w))
       || (typeof SUPPORT_ITEMS !== 'undefined' && SUPPORT_ITEMS.includes(w));
 }
 
 function grantsDoubleJump(w) {
   if (!w) return false;
-  // Per-item opt-in stays: gravity_launcher, quantum_repeater,
-  // lightsabre, phase_blade and gravity_hammer set doubleJump themselves, and
-  // three of them ADVERTISE it in their ability text ("… DOUBLE JUMP"). Dropping
-  // it silently would make the shop copy lie.
+  // An item may ask for it itself (doubleJump), and three of them promise it in their ability's text.
   if (w.doubleJump) return true;
   return DOUBLE_JUMP_IDS.has(w.id);
 }
-// 🗡️ Anything with an edge or a point grants an air dash. Explicit ids first for
-// the ones whose names don't say it (a screwdriver is a point; a Lancer has a
-// chainsaw bayonet), then a pattern so future blades are covered automatically.
+// 🗡️ Anything with an edge or a point gives an air dash: by id where the name does not say it, else by its name.
 const SHARP_IDS = new Set(['screwdriver', 'lancer', 'spear', 'chainsaw']);
 function grantsDash(w) {
   if (!w) return false;
@@ -2649,9 +2596,7 @@ const COMMAND_PHYSICAL = {
   'Distract them!': { type: 'distract', duration: 6000, hp: 100 },
 };
 
-// 🎭 Personality-flavored comms reactions. Each personality refuses the orders
-// that clash with how they play (an aggressor hates being told to hold/fall back;
-// a camper hates being told to charge) and answers in its own voice.
+// 🎭 Each personality refuses the orders that clash with how it plays (a camper hates to charge), and answers in its own voice.
 const PERSONALITY_COMMS = {
   aggressor: {
     refuseTypes: ['hold', 'fallback', 'run', 'cover_sniper'],
@@ -2997,10 +2942,7 @@ const supportRechargeUntil = {};
 // ── Three.js setup ─────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-// Render at the display's real pixel density. Without this the canvas is drawn
-// at CSS resolution and upscaled, which is why edges looked soft on a retina
-// screen no matter how much antialiasing was on. Capped at 2 so a 3x phone
-// doesn't quadruple its fragment cost for no visible gain.
+// At the screen's real sharpness, up to 2: a 3x phone would paint more than twice as much for nothing you can see.
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -3064,10 +3006,7 @@ function _metalizeMat(m) {
                    'polygonOffsetFactor', 'polygonOffsetUnits', 'name', 'alphaTest', 'visible'])
     if (m[k] !== undefined) p[k] = m[k];
   const out = pbrMat(p);
-  // The NEW material's own userData last-but-one: pbrMat sets `surfaceMap`
-  // there, and copying only the old material's userData over the top threw it
-  // away — which is what kept every weapon colour skin dead even after the
-  // collector learned to ask for it.
+  // The new material's own userData last but one: pbrMat keeps `surfaceMap` there, and without it no weapon colour skin shows.
   out.userData = Object.assign({}, m.userData, out.userData, { metalDone: true,weaponMaterial:finishKind });
   return out;
 }
@@ -3105,21 +3044,9 @@ function metalizeModel(root) {
   };
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// 🌍 IMAGE-BASED LIGHTING + REAL SURFACES (#53)
-// ══════════════════════════════════════════════════════════════════════════
-// Lambert has no specular term and Phong has exactly one highlight, so a body
-// or a receiver built out of them reads as flat coloured card however much
-// geometry you give it. The realistic characters and weapons below are
-// MeshStandardMaterial, which is lit by what it can reflect — so it needs an
-// environment. There are no asset files in this project, so this builds one:
-// a sky gradient with a sun, horizon haze and a ground bounce, painted into an
-// equirectangular canvas and run through PMREMGenerator so each roughness
-// level gets the blur that belongs to it.
-//
-// It is assigned to scene.environment, which the renderer applies ONLY to
-// Standard/Physical materials. Every map in the game is Lambert and Phong, so
-// none of them change by a pixel.
+// ── 🌍 What metal and cloth reflect ─────────────────────────────────────────
+// People and weapons are MeshStandardMaterial, which is lit by what it can reflect, so it needs surroundings: a sky with a sun, haze and a ground bounce,
+// painted in a canvas and blurred for every roughness by PMREMGenerator. It is scene.environment: the maps are Lambert and Phong and do not see it.
 let _pbrEnvTex = null;
 function _pbrEnv() {
   if (_pbrEnvTex) return _pbrEnvTex;
@@ -3155,9 +3082,7 @@ function _pbrEnv() {
   glow.addColorStop(0.30, 'rgba(255,230,190,0.35)');
   glow.addColorStop(1.00, 'rgba(255,225,185,0)');
   x.fillStyle = glow; x.fillRect(sx - 200, sy - 200, 400, 400);
-  // Ground half. Desaturated and much darker than the sky: the contrast between
-  // the two is what gives a rounded surface its light top and shaded underside,
-  // which is most of why a limb reads as a cylinder and not as a flat strip.
+  // The ground half, much darker than the sky: light top and shaded underside are what makes a limb read as round.
   const gnd = x.createLinearGradient(0, H * 0.5, 0, H);
   gnd.addColorStop(0.00, '#8d8a80');
   gnd.addColorStop(0.18, '#6e6a60');
@@ -3227,16 +3152,12 @@ function surfTex(key, rawSize, draw, dataMap = false) {
   return t;
 }
 
-// Deterministic value noise, so a texture is the same every session (a camo
-// pattern that reshuffles on reload is the sort of thing you notice once and
-// can never un-notice).
+// Noise that is the same every time: a pattern must not reshuffle when the page is loaded again.
 function _rng(seed) {
   let s = seed >>> 0 || 1;
   return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }
-// Fine grain: the single most useful painter here. Real cloth, real polymer and
-// real skin are all slightly non-uniform, and a perfectly flat fill is the
-// loudest "this is a 3D model" tell there is.
+// Fine grain: nothing real is perfectly even, and a flat fill says "3D model" at once.
 function _grain(x, size, rnd, { n = 9000, a = 0.05, dark = true, r = 1 } = {}) {
   for (let i = 0; i < n; i++) {
     const v = rnd();
@@ -3354,10 +3275,7 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 200;
 sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
 sun.shadow.camera.top = 60;  sun.shadow.camera.bottom = -60;
-// Softer, better-seated shadows (#53). normalBias is the fix for the "shadow
-// acne" stripes a curved surface gets when it shadows itself — the realistic
-// bodies are full of those, where the old boxes had none. radius widens the PCF
-// kernel so a boot's shadow has a believable edge, not a hard stair-step.
+// Soft shadows. normalBias keeps a curved surface from striping itself with its own shadow; radius softens the edge.
 sun.shadow.normalBias = 0.02;
 sun.shadow.bias = -0.0004;
 sun.shadow.radius = 2.5;
@@ -3483,15 +3401,12 @@ function floorExistsAt(x, z) {
 // A surface above 14 m is not ground -- that is how a wall top, a roof or a stack stops counting as a floor. The
 // outskirts' towers are built to be stood on and say so with box.tall.
 function _standable(box) { return (box.max.y > 0.05 || box.sunk === true) && (box.max.y <= 14 || box.tall === true); }   // (sunk: a ledge below floor level, Gridlocked's lower pillars)
-// A floor has an underside. On a map with a void edge you can fall off and drift back in below it: from down there it is not ground, and you cannot jump
-// up through it -- you keep falling. (It used to ask only whether you were over the floor, not whether you were on top of it, and pulled you back up.)
-// It is judged by where your EYES are, never by where your feet work out to be: jumping out of a slide stands the eye up before the body has risen, so for
-// a moment the feet work out to be a metre underground while you are plainly on top. Nobody on the floor -- standing, crouched or sliding -- has an eye this low.
+// A floor has an underside: on a map with a void you can fall off and drift back in below it, and from there it is no ground. Judged by where your EYES are,
+// never your feet: jumping out of a slide, the feet work out to be a metre underground for a moment while you are plainly on top.
 const UNDER_EYE_Y = 0.1;
 function beneathFloor(eyeY) { return !!MAP_VOID[activeMapName] && eyeY < UNDER_EYE_Y; }
-// The smooth surface of a ramp under (x, z) for feet at `feetY`, or null. A ramp is drawn as a wedge but collides as hidden 0.25 m
-// stairs that run up to 0.125 m above and below the drawn slope; walking on those, the view froze on each stair and jolted up to the
-// next (and coming down it kept dropping into a fall). Feet within reach of the wedge stand on the wedge, and its own stairs are ignored.
+// The smooth surface of a ramp under (x, z) for feet at `feetY`, or null. A ramp is drawn as a wedge and collides as hidden 0.25 m stairs: feet within reach
+// of the wedge stand on the wedge, or the view would jolt from stair to stair.
 const RAMP_SKIN = 0.2;                 // (whatever tops out within this of the slope is the slope's own stairs)
 // Your eyes when you stand on the land at x, z. (Not 1.65: on the big maps that is inside the hill.)
 const eyeOnLand = (x, z) => Math.max(0, MAP_TERRAIN[activeMapName]?.(x, z) || 0) + PLAYER_EYE_HEIGHT;
@@ -3575,10 +3490,8 @@ function resolvePlayerCeiling(prevEyeY) {
   return true;
 }
 
-// How tall the body may stand right here: the underside of whatever is overhead, less the head's clearance. Sliding or
-// crouching under a low ceiling and then standing up (or jumping, which also stands you up) used to put the eye back at
-// 1.65 INSIDE the slab; the wall pass then saw a body inside a box and threw it out through the nearest side of that
-// box, which for a roof is the edge of the building. Standing now stops where the ceiling does.
+// How tall the body may stand here: the underside of whatever is overhead, less the head's clearance. Standing up under a low ceiling would put the eye
+// inside the slab, and the wall pass would throw the body out through its nearest side.
 const MIN_EYE_HEIGHT = 0.5;
 function playerHeadroomEye(px = camera.position.x, pz = camera.position.z) {
   const floorY = getGroundEyeY(px, pz) - PLAYER_EYE_HEIGHT;
@@ -3769,18 +3682,12 @@ function resolveWallCollisions() {
   window.PVP_TROWEL?.collide(RADIUS);
 }
 
-// feetY = the moving entity's feet height. Defaults to 0 (ground) because this
-// helper resolves BOT movement — bots stand on the floor. (Earlier it read the
-// PLAYER's camera height, so when the player jumped / climbed high, low walls
-// got skipped and bots phased straight through them.)
+// feetY: how high the feet of whoever moves are. 0 for bots, who stand on the floor.
 function resolvePosCollisions(px, pz, feetY = 0) {
   const RADIUS = PLAYER_RADIUS;
   for (const box of wallColliders) {
     if (feetY >= box.max.y - 0.08) continue;
-    // A slab overhead -- a roof, a deck, a bridge -- is not in the way: only what overlaps the body is. Without this
-    // every box above a bot's head pushed it sideways out to that box's NEAREST EDGE: a roof 100 m across threw every
-    // bot onto the wall, and a deck threw the bots under it out from beneath. Wedged in a wall, a bot "freezes", and
-    // its own wall stops every bullet while an explosion, which ignores walls, still reaches it.
+    // A slab overhead (a roof, a deck, a bridge) is not in the way, only what overlaps the body is: or every bot under it is pushed out to its edge.
     if (box.min.y >= feetY + 1.8) continue;
     const exMinX = box.min.x - RADIUS, exMaxX = box.max.x + RADIUS;
     const exMinZ = box.min.z - RADIUS, exMaxZ = box.max.z + RADIUS;
@@ -3795,22 +3702,16 @@ function resolvePosCollisions(px, pz, feetY = 0) {
 
 // ── Map Groups ──────────────────────────────────────────────────────────────
 const MAP_GROUPS = {};
-// Where each side starts on a map that names it, and the points of interest a
-// map wants called out. Declared here, with the other map registries, because
-// the builders below fill them in as they run.
+// Where each side starts on a map that names it, and the places a map wants called out. The builders below fill them in.
 var MAP_SPAWNS = {}, MAP_POIS = {}, MAP_LADDERS = {};
 // Wall-less maps (OUTSKIRTS). MAP_BOT_BOUNDS: the old arena, which is where bots stay. MAP_VOID: the map has a real
 // edge -- floor exists only inside {halfX, halfZ}; past it you fall, and below killY you are gone.
 var MAP_BOT_BOUNDS = {}, MAP_VOID = {};
-// Every map that can be played, and the subset the random draw skips (#66).
-// Mirrors server.js — MAP_IDS and THIN_MAPS have to stay identical there
-// (CLAUDE.md #4), because the server picks the map and the client honours it.
+// Every map that can be played, and those the random draw skips. server.js has the same two lists: it picks the map.
 const MAP_IDS = ['blank', 'urban', 'warehouse', 'forest', 'vietnam', 'volcano', 'cyber', 'desert', 'tundra', 'space', 'airport', 'trenches', 'chernobyl', 'refinery', 'skydock', 'sewer', 'gravity_lab', 'glassworks', 'carrier', 'overgrowth', 'orbital_station', 'foundry', 'carnival', 'biosphere', 'lockdown', 'studio', 'temple', 'holiday', 'labyrinth', 'arena', 'opera', 'doomsday', 'train', 'dreamscape', 'pearl_harbor', 'titanic', 'supermarket', 'pyongyang', 'traffic_cone_republic', 'flying_moai', 'big_arena', 'super_arena', 'big_harbor', 'storm_pier', 'pinball_arcade', 'laser_vault', 'cargo_belts', 'gale_peaks', 'magma_rise', 'neon_tokyo', 'sky_arena', 'shipyard', 'battleground', 'atoll', 'duel_grid', 'duel_crossroads', 'duel_pillars', 'duel_platform', 'duel_alley', 'duel_cells', 'duel_loft', 'duel_yard'];
 const THIN_MAPS = new Set([]);
-// ⚔️ 1v1 duel maps: plain arenas, 72 x 112 m (about fourteen seconds spawn to spawn), dealt only to 1v1. They are in
-// MAP_IDS so that a server-sent id activates, and kept out of the random pool of every other mode.
-// Two sizes. The four BIG ones are 144 x 224 m: room for four, so 2v2 is dealt them now and then. 1v1 is dealt the SMALL ones,
-// 56 x 88 m (about ten seconds spawn to spawn): the big ones were far too much floor for two people to cross.
+// ⚔️ Plain arenas for two, dealt only to 1v1 and kept out of every other random draw. The four big ones (144 x 224 m) are for 2v2 now and then, the small
+// ones (56 x 88 m, ten seconds from spawn to spawn) for 1v1.
 const DUEL_BIG_IDS = ['duel_grid', 'duel_crossroads', 'duel_pillars', 'duel_platform'];
 const DUEL_SMALL_IDS = ['duel_alley', 'duel_cells', 'duel_loft', 'duel_yard'];
 const DUEL_MAP_IDS = DUEL_BIG_IDS.concat(DUEL_SMALL_IDS);
@@ -3835,10 +3736,7 @@ const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard'];
 MAP_IDS.push(...NEW_MAP_IDS);
 const GRID_MAP_IDS = CONCEPT_MAP_IDS.concat(TEN_MAP_IDS, GB_MAP_IDS, NEW_MAP_IDS);
 const ARCHIVED_MAP_IDS = new Set(MAP_IDS.filter(m => !NEW_MAP_IDS.includes(m)));
-// A picked map only counts in the mode it was made for: a duel map left over from a 1v1 is 'auto' anywhere else.
-// Which map a pick means in a mode: a duel map is 1v1's (anywhere else the pick counts as random). It is what
-// spawnGameBots resolves the map from, so it has to keep the duel map the VOTE chose (lobbyStart puts it in
-// selectedMap); returning 'auto' for it here re-rolled a random duel map and ignored the vote.
+// What a picked map means in a mode: a duel map is 1v1's, anywhere else the pick counts as random. It must keep the duel map the VOTE chose.
 function effectivePickedMap(modeId, map) {
   if (map !== 'auto' && !MAP_IDS.includes(map) && !MAP_GROUPS[map]) return 'auto';
   if (DUEL_ONLY_MAPS.has(map) && modeId !== '1v1' && modeId !== '2v2') return 'auto';
@@ -3912,10 +3810,7 @@ function addRamp(mapName, x0, z0, ux, uz, o = {}) {
     const [cx, cz] = at(dist0 + len / 2);
     return addMapBox(mapName, cx, y, cz, alongX ? len : RW, h, alongX ? RW : len, color);
   };
-  // The ground height under you comes from every box within your radius, i.e. from
-  // the step half a body AHEAD -- at 45 degrees that alone would float your feet
-  // 0.38m over the wedge. So the hidden steps sit one radius further along and half
-  // a step lower, which centres the error.
+  // The ground under you is the highest box within your radius, so the step half a body AHEAD: the hidden steps sit one radius on and half a step lower.
   const n = Math.round(RISE / STEP), d = RUN / n;
   for (let i = 0; i < n; i++) {
     const h = (i + 0.5) * STEP;
@@ -4070,10 +3965,7 @@ function activateMap(name) {
 }
 
 
-// ── Battlefield Map ──────────────────────────────────────────────────────────
-// Layout: defenders (player + allies) in 4 bunkers at z≈24
-//         barbed wire at z≈0 and z≈4
-//         enemies attack from z≈-38
+// ── The battlefield: four bunkers at z 24 for you and yours, wire at z 0 and 4, and they come from z -38 ──
 function buildBattlefieldMap() {
   setMapBounds('battlefield', 100, 100);
   const addBF = (x, y, z, w, h, d, mat, collide, rotY) => {
@@ -4139,11 +4031,7 @@ function buildBattlefieldMap() {
   const metalMat     = new THREE.MeshLambertMaterial({ color: 0x333333 });
   const woodMat2     = new THREE.MeshLambertMaterial({ color: 0x5a3010 });
 
-  // ── 4 enclosed bunkers at x = -22, -7, +7, +22  (center z = 24) ──────────
-  // Each bunker: concrete walls + roof + back door + front shooting slit
-  //   Interior: 7 wide × 7 deep, walls 0.5 thick, height 2.6, roof 0.35
-  //   Front wall: slit opening at y=1.25–1.65 (eye level)
-  //   Back wall: door opening 2 wide × 2.2 tall, centred
+  // ── four bunkers: 7 x 7 inside, 2.6 high, a slit in front at eye level (1.25-1.65), a door 2 wide behind ──
   const BUNKER_XS = [-22, -7, 7, 22];
   const BZ = 24;
   BUNKER_XS.forEach(cx => {
@@ -4203,9 +4091,6 @@ function buildBattlefieldMap() {
 }
 
 
-// ──────────────────────────────────────────────────────────────────────────
-// 8 NEW MAPS — each with theme, layout, and gimmicks
-// ──────────────────────────────────────────────────────────────────────────
 
 // Shared helper: add a wall/prop to a map and register its collider
 function addMapBox(mapName, x, y, z, w, h, d, color, rotY = 0, opacity = 1, surface = null) {
@@ -4465,29 +4350,13 @@ function detonateMapProp(mapName, origin, opts = {}) {
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────
-// 🛋️ LOBBY 13 — a chill social hub. No enemies, no scoring. Players hang out,
-// chat, and organize their own 1v1s in the marked duel pit on the side.
-// ──────────────────────────────────────────────────────────────────────────
+// 🛋️ LOBBY 13: a place to hang out, with a marked pit for a 1v1 at the side.
 registerMap('lobby13');
 
-// ──────────────────────────────────────────────────────────────────────────
-// SPECIAL MAP MECHANIC STATE
-// ──────────────────────────────────────────────────────────────────────────
 const mapDestructibles = []; // [{ mesh, hp, maxHp, type, mapName, onDestroy }]
 
-// ═════════════════════════════════════════════════════════════════════════════
-// 🎢 MECHANIC MAPS — six arenas where the map itself fights back.
-//   Storm Pier    lightning strikes, telegraphed, with lightning rods to hide by
-//   Pinball Arcade bumpers that fling you across the table
-//   Laser Vault   sweeping beams: jump the red ones, duck the cyan ones
-//   Cargo Belts   conveyor lanes that carry you into the shredders
-//   Gale Peaks    a ziggurat with wind gusts and updraft thermals
-//   Magma Rise    the floor turns to lava on a timer; the platforms don't
-// Static things (jump pads, damage zones) ride the existing MAP_GIMMICKS; the
-// moving parts live in MAP_MECH[map] = { reset(), update(dt) }, which the main
-// loop runs for whichever map is active.
-// ═════════════════════════════════════════════════════════════════════════════
+// 🎢 MAPS THAT FIGHT BACK. What moves lives in MAP_MECH[map] = { reset(), update(dt) }, run by the main loop for the map you are on; what stands still
+// (jump pads, damage zones) is in MAP_GIMMICKS.
 var MAP_MECH = {};
 function updateMapMechanics(dt) {
   const M = MAP_MECH[activeMapName];
@@ -4515,22 +4384,13 @@ function _mechHurtBot(bot, dmg, hazardId) {
   if (bot.hp <= 0) killBotByHazard(bot, hazardId);
 }
 
-// ──────────────────────────────────────────────────────────────────────────
-// 17. The maps drawn in this file
-// ──────────────────────────────────────────────────────────────────────────
+// ── the maps drawn in this file ──
 
 planOwnMap('battlefield', buildBattlefieldMap);
 // buildLobby13Map();   (the old Lobby 13, kept: the home lobby is now The Nexus, built by public/nexus-lobby.js)
 if (localStorage.getItem('pvpArena.adminCustomMaps.v1')) needPack('adminMaps').catch(e => console.warn('[admin maps]', e));      // (somebody built maps on this computer)
 
-// ── Generated layouts (white grid concepts) ───────────────────────────────
-// 🛝 Every grid map gets a pair of 45-degree ramps, 180 degrees apart so neither
-// team has the better one. Each archetype fills its middle differently, so the
-// spot is searched for rather than fixed: the first place in a fixed order of
-// candidates where the ramp, its landing and a body's width around them are
-// clear of every wall, and the mirrored twin is too.
-// A rectangle clear check shared by the ramp and ledge placers below: no
-// collider taller than a curb anywhere inside it.
+// Nothing taller than a curb anywhere inside the rectangle r (for whatever places things on the old maps).
 function _gridSpotFree(name, r) {
   return !MAP_COLLIDERS[name].some(b => b.max.y > 0.2 && b.max.x > r.minX && b.min.x < r.maxX && b.max.z > r.minZ && b.min.z < r.maxZ);
 }
