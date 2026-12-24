@@ -72,6 +72,7 @@ function _pxDraw() {
     try {
       const { kind, skin } = JSON.parse($('px-json').value);
       if (!(skin.parts || skin.px)) throw 0;
+      if (![skin.px || [], ...Object.values(skin.parts || {}), skin.hand, skin.foot].flat().every(c => !c || /^#[0-9a-f]+$/i.test(c))) throw 0;   // colours and nothing else
       skin.id = (kind === 'gun' ? 'pxg_' : 'px_') + Math.random().toString(36).slice(2, 9);   // always a new one: never overwrites
       u.tab = kind === 'gun' ? 'gun' : 'char'; u[u.tab] = skin; u.msg = 'Here it is. SAVE to keep it.'; _pxDraw();
     } catch (e) { _pxMsg('That is not a painting.'); }

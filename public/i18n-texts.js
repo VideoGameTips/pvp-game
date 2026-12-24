@@ -818,6 +818,11 @@ window.PVP_ZH_TEXTS = {
   // PVP_DAMAGE_SYMBOLS
   "Direct damage": "直接伤害",
   "Light Hit": "轻击",
+  "Hit": "命中", "Headshot": "爆头", "Critical": "暴击", "Slash": "劈砍", "Bullet": "子弹", "Ricochet": "跳弹", "Reflection": "反弹", "Pierce": "穿透",
+  "Explosion": "爆炸", "Blast": "爆破", "Shockwave": "冲击波", "Incendiary": "燃烧弹", "Electric": "触电", "EMP": "电磁脉冲", "Radiation": "辐射", "Vortex": "旋涡",
+  "Poison": "中毒", "Bleed": "流血", "Toxin": "毒素", "Burning": "着火", "Frozen": "冻住", "Disarm": "缴械", "Blind": "致盲", "Weaken": "变弱",
+  "Marked": "被标记", "Airshot": "空中命中", "Dash Hit": "冲刺命中", "Longshot": "远距离命中", "Burst": "爆裂", "Multi-Hit": "连续命中", "Combo": "连击", "Chain": "连锁",
+  "Charged": "蓄力", "Penetrating": "贯穿", "Spikes": "尖刺", "Turret": "炮塔", "Sensor": "感应器", "Supply": "补给", "Elimination": "击倒", "Air Kill": "空中击倒",
   "Heavy Hit": "重击",
   "Melee Kill": "近战击倒",
   "Explosive & area damage": "爆炸和范围伤害",
