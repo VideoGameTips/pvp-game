@@ -34434,7 +34434,7 @@ function setMeshCrown(group, on) {
     _crownParts = [PVP_DRAW.join([part(new THREE.CylinderGeometry(0.20, 0.20, 0.10, 10), 0, 0, 0), ...Array.from({ length: 5 }, (_, i) => part(new THREE.ConeGeometry(0.05, 0.16, 6), Math.cos(i / 5 * Math.PI * 2) * 0.18, 0.12, Math.sin(i / 5 * Math.PI * 2) * 0.18))]),
       new THREE.MeshLambertMaterial({ color: 0xffd227, emissive: 0x6b4e00, emissiveIntensity: 0.5 })];
   }
-  const crown = group._crown = new THREE.Mesh(..._crownParts); crown.position.set(0, 2.17, 0); crown.userData.sharedGeo = crown.userData.sharedLook = crown.userData.noSmooth = true;
+  const crown = group._crown = new THREE.Mesh(..._crownParts); crown.position.set(0, 2.17 + group._hat, 0); crown.userData.sharedGeo = crown.userData.sharedLook = crown.userData.noSmooth = true;
   group._gearHead.add(crown);
 }
 
@@ -34487,6 +34487,8 @@ function makePlayerMesh(name, isBot = false, team = 'enemy', skinId = 'default',
   const body = PVP_PEOPLE.body(group, art, Q, [head, torso, aL.top, aL.elbow, aR.top, aR.elbow, lL.top, lL.knee, lR.top, lR.knee], wig ? [wig] : []);
   if (wig) wig.traverse(o => { if (o.isMesh) { o.material.dispose(); if (!o.userData.sharedGeo) o.geometry.dispose(); } });
   group._gearHead = onHead(new THREE.Object3D()); group._gearHead.position.y -= B.headY; head.add(group._gearHead);
+  const hats = (art.worn || []).filter(([where, , , , wide, , deep]) => where === 'h' && Math.min(wide, deep) >= 5).map(([, , y, , , high]) => y + high / 2 - 8);
+  group._hat = Math.max(0, ...hats) * Q.head / 16 / B.fitScale;                // how far a hat stands above the head: a crown sits on top of it
   if (opts.crown) setMeshCrown(group, true);
 
   group._rig = {
