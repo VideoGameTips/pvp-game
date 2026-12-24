@@ -111,23 +111,54 @@ function drawEveryMap() {
 }
 
 // ── the screen in between ──
-// Runs go() when the map is there. A map that takes a blink is built on the spot; for a longer one the player sees its picture and a bar.
-function withMap(id, go) {
-  if (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1) { go(); return; }
+// A name, a line and a bar over the whole page. Returns { fill(0..1), close() }.
+function coverPage(name, line, picture) {
   const cover = document.createElement('div');
   cover.id = 'map-cover'; cover.setAttribute('role', 'status');
   cover.style.cssText = 'position:fixed;inset:0;z-index:320000;background:#05090f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font-family:"Courier New",monospace;';
-  const picture = MAP_FEELS[id] || HILL_MAPS.has(id) ? `<img alt="" src="${MAP_PREVIEW_DIR}${id}.jpg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35;filter:blur(3px);">` : '';   // (those of the vote and of King of the Hill have one)
-  cover.innerHTML = `${picture}
+  cover.innerHTML = `${picture ? `<img alt="" src="${picture}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35;filter:blur(3px);">` : ''}
     <b style="position:relative;font-size:clamp(24px,6vw,42px);letter-spacing:4px;"></b>
-    <span style="position:relative;font-size:18px;">Building the map…</span>
+    <span style="position:relative;font-size:18px;"></span>
     <i style="position:relative;display:block;width:min(320px,70vw);height:8px;border-radius:4px;background:#ffffff2e;overflow:hidden;"><u style="display:block;height:100%;width:0;background:#ffaa44;transition:width .15s;"></u></i>`;
-  cover.querySelector('b').textContent = mapCardLabel(id);
+  cover.querySelector('b').textContent = name; cover.querySelector('span').textContent = line;
   document.body.append(cover);
-  const bar = cover.querySelector('u');
+  return { fill: at => { cover.querySelector('u').style.width = Math.round(at * 100) + '%'; }, close: () => cover.remove() };
+}
+// Runs go() when the map is there. A map that takes a blink is built on the spot; for a longer one the player sees its picture and a bar.
+function withMap(id, go) {
+  if (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1) { go(); return; }
+  const cover = coverPage(mapCardLabel(id), 'Building the map…', MAP_FEELS[id] || HILL_MAPS.has(id) ? MAP_PREVIEW_DIR + id + '.jpg' : '');   // (those of the vote and of King of the Hill have one)
   requestAnimationFrame(() => setTimeout(() => {                                    // (after the screen has been drawn once)
-    buildMapSlowly(id, at => { bar.style.width = Math.round(at * 100) + '%'; }).then(() => { try { go(); } finally { cover.remove(); } });
+    buildMapSlowly(id, cover.fill).then(() => { try { go(); } finally { cover.close(); } });
   }, 0));
+}
+
+// ── modes that are not part of the page ──
+// Their code and their look are fetched the first time somebody opens one.
+const EXTRA_MODES = {
+  backrooms: { name: 'The Backrooms', look: 'backrooms.css', files: ['backrooms-data.js', 'backrooms.js'], page: () => window.PVP_BACKROOMS },
+  underworld: { name: 'Underworld Campaign', look: 'underworld.css', files: ['underworld-data.js', 'underworld.js', 'underworld-adapter.js'], page: () => window.PVP_UNDERWORLD },
+};
+async function openExtraMode(id) {
+  const mode = EXTRA_MODES[id];
+  if (mode.ready) { mode.page().open(); return; }
+  if (mode.coming) return;
+  mode.coming = true;
+  const cover = coverPage(mode.name, 'Loading…');
+  try {
+    await new Promise((done, fail) => {
+      const link = document.createElement('link');
+      Object.assign(link, { rel: 'stylesheet', href: mode.look, onload: done, onerror: () => { link.remove(); fail(new Error('could not load ' + mode.look)); } });
+      document.head.append(link);
+    });
+    for (const [i, file] of mode.files.entries()) { await loadScript(file); cover.fill((i + 1) / mode.files.length); }
+    mode.ready = true;
+  } catch (e) {
+    console.warn('[mode]', id, e);
+    showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600);
+  }
+  cover.close(); mode.coming = false;
+  if (mode.ready) mode.page().open();
 }
 
 // ── taking a map down ──

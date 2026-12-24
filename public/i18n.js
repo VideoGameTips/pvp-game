@@ -1287,6 +1287,7 @@
     '😂 Fists are free. They have always been free. They will always be free.': '😂 拳头免费。一直免费。永远免费。',
     // ── p02 ──
     'Building the map…': '正在搭地图…',
+    'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
   };
 
   // ── engine ───────────────────────────────────────────────────────────────
