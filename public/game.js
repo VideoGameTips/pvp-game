@@ -38931,7 +38931,7 @@ function openKillTheater(index) {
     document.body.appendChild(ov);
   }
   ov.style.display = 'block';
-  ov.innerHTML = `<header><b data-no-i18n>${I18N.t('{who} · {weapon}', { who: escHtml(replay.victim), weapon: escHtml(replay.weapon) })}</b>
+  ov.innerHTML = `<header><b data-no-i18n>${I18N.t('{who} · {weapon}', { who: escHtml(replay.victim), weapon: escHtml(I18N.t(replay.weapon)) })}</b>
       <button type="button" class="hud-btn" id="theater-rec">${PVP_ICON('film')}<span>SAVE CLIP</span></button><button type="button" class="hud-btn" id="theater-close">${PVP_ICON('close')}<span>CLOSE</span></button></header>
     ${THEATER.labels.map((l, i) => `<span class="pane" style="left:${i % 2 * 50}%;top:${Math.floor(i / 2) * 33.33}%">${l}</span>`).join('')}`;
   document.getElementById('theater-close').addEventListener('click', closeKillTheater);
@@ -63100,7 +63100,7 @@ function rangeOpenPanel() {
   const best = Object.entries(rangeBest()).sort((a, b) => b[1].dps - a[1].dps).slice(0, 6).map(([k, v]) => { const [id, secs] = k.split('|'); return [weaponDisplayName(id), secs + ' s', Math.round(v.dps), v.damage]; });
   const R = RANGE_DPS.state === 'done' && RANGE_DPS.result;
   const panel = U.open('range-panel', 'RANGE CONTROLS', `
-    ${R ? `<div class="case" style="--tint:var(--w-good)"><h3 data-no-i18n>${weaponDisplayName(R.weaponId)} · ${R.secs} s${R.best ? ' · ' + I18N.t('NEW BEST') : ''}</h3><p><b class="big" data-no-i18n>${Math.round(R.dps)}</b> <span>damage per second</span></p><p data-no-i18n>${I18N.t('{damage} damage · {hits} hits · {heads} headshots', { damage: R.damage, hits: R.hits, heads: R.heads })}${R.ttk ? ' · ' + I18N.t('300 HP in {n} s', { n: R.ttk.toFixed(2) }) : ''}</p></div>` : ''}
+    ${R ? `<div class="case" style="--tint:var(--w-good)"><h3 data-no-i18n>${I18N.t(weaponDisplayName(R.weaponId))} · ${R.secs} s${R.best ? ' · ' + I18N.t('NEW BEST') : ''}</h3><p><b class="big" data-no-i18n>${Math.round(R.dps)}</b> <span>damage per second</span></p><p data-no-i18n>${I18N.t('{damage} damage · {hits} hits · {heads} headshots', { damage: R.damage, hits: R.hits, heads: R.heads })}${R.ttk ? ' · ' + I18N.t('300 HP in {n} s', { n: R.ttk.toFixed(2) }) : ''}</p></div>` : ''}
     ${U.row('TARGETS', U.seg('lay', [['static', 'STILL'], ['mixed', 'MIXED'], ['moving', 'ALL MOVING']], RANGE2.layout))}
     ${U.slide('speed', 'TARGET SPEED', 1, 14, .5, RANGE2.speed, v => v.toFixed(1) + ' m/s')}
     ${U.row('INSTANT WEAPON SWITCHING', U.toggle('data-ins aria-label="INSTANT WEAPON SWITCHING"', RANGE2.instant))}

@@ -120,7 +120,7 @@ function openWeaponSkinsPanel(tab) {
   const show = () => {
     const t = plain(q.value), via = it => t.length > 2 && it.skins.find(s => plain(s.name).includes(t))?.name;
     const hits = items.filter(it => !t || plain(it.name).includes(t) || plain(it.id).includes(t) || via(it));
-    list.innerHTML = hits.map(it => `<button type="button" class="ws-hit" data-kind="${it.kind}" data-id="${it.id}">${PVP_ICON(it.icon)}<span data-no-i18n>${escHtml(it.name)}</span><small>${it.now || (t && via(it)) ? escHtml(it.now || via(it)) : it.skins.length ? it.skins.length + (it.skins.length > 1 ? ' skins' : ' skin') : 'wraps'}</small></button>`).join('') || '<p class="win-note">No weapon or skin matches that.</p>';
+    list.innerHTML = hits.map(it => `<button type="button" class="ws-hit" data-kind="${it.kind}" data-id="${it.id}">${PVP_ICON(it.icon)}<span>${escHtml(it.name)}</span><small>${it.now || (t && via(it)) ? escHtml(it.now || via(it)) : it.skins.length ? it.skins.length + (it.skins.length > 1 ? ' skins' : ' skin') : 'wraps'}</small></button>`).join('') || '<p class="win-note">No weapon or skin matches that.</p>';
     for (const b of list.querySelectorAll('.ws-hit')) b.addEventListener('click', () => openItemSkins(b.dataset.kind, b.dataset.id, () => openWeaponSkinsPanel(), true));
   };
   q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') list.querySelector('.ws-hit')?.click(); });

@@ -111,7 +111,7 @@
     }
     const draw = () => {
       const now = chosen(), kits = readyKits(), own = !kits.some(k => same(k.kit, now));
-      const thing = (slot, id) => { const item = LISTS[slot]().find(x => x.id === id), url = weaponIconURL(id, true, true); return `<li>${url ? `<img src="${url}" alt="">` : ''}<span data-no-i18n>${escHtml(item.name)}</span></li>`; };
+      const thing = (slot, id) => { const item = LISTS[slot]().find(x => x.id === id), url = weaponIconURL(id, true, true); return `<li>${url ? `<img src="${url}" alt="">` : ''}<span>${escHtml(item.name)}</span></li>`; };
       const things = kit => `<ul>${Object.keys(LISTS).map(slot => thing(slot, kit[slot])).join('')}</ul>`;
       panel.innerHTML = `<header class="win-head"><h2>WEAPONS</h2><button type="button" class="win-x" id="kits-close" data-do="close" aria-label="Close">${icon('close')}</button></header>
         <div class="kit-cards">${kits.map((k, i) => `<button type="button" class="kit-card" data-kit="${i}" aria-pressed="${same(k.kit, now)}"><b>${icon(k.icon)}<span>${k.name}</span></b><small>${k.about}</small>${things(k.kit)}</button>`).join('')}

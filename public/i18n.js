@@ -3,7 +3,7 @@
 // English is the game's own wording and doubles as the lookup key; ZH maps it to Chinese.
 // A missing entry falls back to the English, so an untranslated line shows up in English —
 // never as a broken key. Keys with {placeholders} match whole strings ("ROUND {n}" ↔ "ROUND 3").
-// Names — weapons, skins, maps, characters — stay as they are (several double as ids).
+// Weapons, gear and maps have their Chinese names in i18n-names.js. Skins and characters keep their own (bots are called by them).
 //
 // How text gets translated, so game.js barely has to know about any of this:
 //  • a MutationObserver translates text nodes and placeholder/title/aria-label attributes as

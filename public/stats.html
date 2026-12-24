@@ -20,7 +20,7 @@
 </style>
 </head>
 <body>
-<script src="i18n-texts.js"></script><script src="pages-zh.js"></script><script src="i18n.js"></script>
+<script src="i18n-texts.js"></script><script src="i18n-names.js"></script><script src="pages-zh.js"></script><script src="i18n.js"></script>
 <header class="topbar"><b><span>PVP ARENA</span> · <span>WEAPON NUMBERS</span></b><button type="button" class="btn" data-lang="en" data-only="zh" data-no-i18n>English</button><button type="button" class="btn" data-lang="zh" data-only="en" data-no-i18n>中文</button><a class="btn" href="wiki.html">GUIDE</a><a class="btn main" href="./">PLAY</a></header>
 <main>
   <h1>Weapon numbers</h1>
@@ -120,7 +120,7 @@
     var stk = g.shotsToKill.body == null ? '<span class="dim">—</span>' : g.shotsToKill.body + ' / ' + g.shotsToKill.head;
     var rc = g.recoil;
     return '<tr class="row" data-id="' + esc(g.id) + '">' +
-      '<td><b data-no-i18n>' + esc(g.name) + '</b>' + (g.archived ? ' <span class="pill">no longer in the game</span>' : '') + '<span class="sub">' + esc(g.type) + (/^Secondary/.test(g.type) ? '' : ' · ' + esc(g.slot)) + '</span></td>' +
+      '<td><b>' + esc(g.name) + '</b>' + (g.archived ? ' <span class="pill">no longer in the game</span>' : '') + '<span class="sub">' + esc(g.type) + (/^Secondary/.test(g.type) ? '' : ' · ' + esc(g.slot)) + '</span></td>' +
       '<td>' + n(g.damage, 1) + pel + '</td><td>' + n(g.headDamage, 0) + '</td>' +
       '<td>' + n(g.shotsPerSec, 1) + (g.auto ? '' : ' <span class="sub">semi-auto</span>') + '</td><td>' + n(g.dps, 0) + '</td>' +
       '<td>' + (g.noReload ? '<span class="dim">—</span>' : n(g.magazine, 0)) + '</td><td>' + (g.noReload ? '<span class="dim">—</span>' : n(g.reserve, 0)) + '</td><td>' + (g.noReload ? '<span class="dim">—</span>' : n(g.reloadSec, 2)) + '</td>' +
@@ -200,7 +200,7 @@
   function renderMelees() {
     var rows = D.melees.filter(function (m) { return state.arch || !m.archived; }).map(function (m) {
       var ab = m.ability, steps = ab && ab.steps ? ab.steps.map(function (s) { return esc(s.name) + (s.damage != null ? ' <span class="dim">(' + s.damage + (s.note ? '+' : '') + ')</span>' : ''); }).join(' → ') : '';
-      return '<tr><td><b data-no-i18n>' + esc(m.name) + '</b>' + (m.archived ? ' <span class="pill">no longer in the game</span>' : '') + '<span class="sub">' + esc(m.type) + '</span></td>' +
+      return '<tr><td><b>' + esc(m.name) + '</b>' + (m.archived ? ' <span class="pill">no longer in the game</span>' : '') + '<span class="sub">' + esc(m.type) + '</span></td>' +
         '<td>' + n(m.damage, 0) + '</td><td>' + n(m.reachM, 1) + ' m</td><td>' + n(m.swingsPerSec, 1) + '</td><td>' + n(m.dps, 0) + '</td><td>' + n(m.speedMult, 2) + '×</td>' +
         '<td style="text-align:left;white-space:normal;min-width:260px">' + (ab ? '<b data-i18n-as="ability">' + esc(ab.name) + '</b> <span class="dim">· ' + n(ab.cooldownSec, 1) + ' s cooldown</span>' + (steps ? '<span class="sub">' + steps + '</span>' : '<span class="sub">' + esc(ab.desc) + '</span>') : '<span class="dim">no ability</span>') +
         (m.defaultAbility ? '<span class="sub">Default mode: <b>' + esc(m.defaultAbility.name) + '</b> · ' + esc(m.defaultAbility.desc) + '</span>' : '') + '</td></tr>';
