@@ -28597,8 +28597,8 @@ function runCountdown(seconds, onDone) {
     if(match!==owner || matchEpoch!==epoch || owner?.over){
       overlay.style.display='none';countdownActive=false;return;
     }
-    // PAUSE: if the loadout screen is open, hide countdown + re-check every 0.5s without ticking down
-    if (isLoadoutOpen() && !liveLoadoutOpen()) {
+    // PAUSE: while the loadout screen or the cover of a map is up, hide countdown + re-check every 0.5s without ticking down
+    if ((isLoadoutOpen() && !liveLoadoutOpen()) || (!mpMatch() && document.getElementById('map-cover'))) {
       overlay.style.display = 'none';
       setTimeout(tick, 500);
       return;
