@@ -339,6 +339,14 @@ function botQuest(bot, now) {
   if (k >= 0) ({ x, z } = navSpot(g, k));
   return bot._quest = { x, z, y: to.botRef?.y || 0, isPlayer: false, _phantom: true, quest: true, few, lane, near: lane ? 5 : 2, until: now + (few ? 2500 : 6000 + Math.random() * 5000) };
 }
+// For one that is hunted and does not fight back: of eight ways to run, the one that ends farthest from all who are after it.
+function botKeepsAway(bot, hunts) {
+  const hunters = gameBots.filter(b => !b.dead && hunts(b)), bb = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), edge = (v, half) => THREE.MathUtils.clamp(v, 3 - half, half - 3);
+  if (!hunters.length) return null;
+  const ways = [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ x: edge(bot.x + 18 * Math.sin(k * Math.PI / 4), bb.halfX), z: edge(bot.z + 18 * Math.cos(k * Math.PI / 4), bb.halfZ) }));
+  for (const w of ways) w.safe = Math.min(...hunters.map(b => Math.hypot(b.x - w.x, b.z - w.z))) + (hasLineOfSight(bot.x, bot.z, w.x, w.z, 0.6) ? 4 : 0);
+  return ways.reduce((a, b) => b.safe > a.safe ? b : a);
+}
 // Somebody who fired in the last seconds, near enough to be heard.
 function botHeard(bot, foe, now) {
   const at = foe.isPlayer ? lastShot : foe.botRef?.lastShot;
