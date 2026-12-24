@@ -7,6 +7,9 @@
 //   worldWrap, retile      a pattern laid on a mesh in world metres
 //   floorSlab, floorStrips a floor of any outline: what is seen of it, and what is stood on
 //   terrainMesh, onLand    hills drawn from a height(x, z), and something solid standing on them
+//   cutMesh(mesh, side)    one big mesh in squares, so that what is behind you is not drawn
+//   onlyShadow(mesh)       not in the picture, but its shadow is
+//   thinOut(shape, cell)   the same shape for far away, with fewer triangles
 //   drawCrowd(...)         many copies of one shape in one draw
 //   gridRamp(...)          a ramp of the engine, with the white grid laid on it in metres
 //   openWall(...)          a wall with a doorway in the middle
@@ -142,6 +145,50 @@ function terrainMesh(group, { X, Z, cell, height, bands, bright, uneven, map, pa
   if (map) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: map || null })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
+  cutMesh(mesh, Math.max(X, Z) / 3);
+}
+// One mesh cut into squares `side` metres across, so that what is behind you is not drawn. They share its points: it looks the same and takes no more memory.
+function cutMesh(mesh, side) {
+  const { index, attributes } = mesh.geometry, p = attributes.position, squares = new Map(), v = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), key = Math.floor(p.getX(a) / side) + ',' + Math.floor(p.getZ(a) / side);
+    (squares.get(key) || squares.set(key, []).get(key)).push(a, index.getX(i + 1), index.getX(i + 2));
+  }
+  for (const corners of squares.values()) {
+    const geo = new THREE.BufferGeometry(), box = new THREE.Box3(); geo.setIndex(corners);
+    for (const name in attributes) geo.setAttribute(name, attributes[name]);
+    for (const c of corners) box.expandByPoint(v.fromBufferAttribute(p, c));
+    geo.boundingBox = box; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const part = new THREE.Mesh(geo, mesh.material); part.userData = { ...mesh.userData }; part.castShadow = mesh.castShadow; part.receiveShadow = mesh.receiveShadow;
+    mesh.parent.add(part);
+  }
+  mesh.removeFromParent();
+}
+// This mesh is not in the picture, only its shadow is: one plain shape can throw it for something with a hundred parts.
+// (The shadows are drawn first, by another road; what is asked here is only the picture.)
+function onlyShadow(mesh) {
+  mesh.castShadow = true; mesh.receiveShadow = false;
+  mesh.onBeforeRender = () => mesh.geometry.setDrawRange(Infinity, 0);
+  mesh.onAfterRender = () => mesh.geometry.setDrawRange(0, Infinity);
+  return mesh;
+}
+// A shape for far away: points nearer to each other than `cell` metres become one, and the triangles that leaves without a face are dropped.
+// Takes a shape without an index (three points a triangle); every corner keeps its own light and colour.
+function thinOut(geometry, cell) {
+  const p = geometry.attributes.position, spots = new Map(), spotOf = [], kept = [], seen = new Set();
+  for (let i = 0; i < p.count; i++) {
+    const at = [p.getX(i), p.getY(i), p.getZ(i)], key = at.map(v => Math.round(v / cell)).join();
+    let spot = spots.get(key); if (!spot) spots.set(key, spot = { id: spots.size, sum: [0, 0, 0], n: 0 });
+    at.forEach((v, k) => { spot.sum[k] += v; }); spot.n++; spotOf.push(spot);
+  }
+  for (let i = 0; i < p.count; i += 3) {
+    const [a, b, c] = [spotOf[i].id, spotOf[i + 1].id, spotOf[i + 2].id], turn = a < b && a < c ? [a, b, c] : b < c ? [b, c, a] : [c, a, b];
+    if (a === b || b === c || a === c || seen.has(turn.join())) continue;
+    seen.add(turn.join()); kept.push(i, i + 1, i + 2);
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, from] of Object.entries(geometry.attributes)) out.setAttribute(name, new THREE.Float32BufferAttribute(kept.flatMap(i => name === 'position' ? spotOf[i].sum.map(v => v / spotOf[i].n) : [from.getX(i), from.getY(i), from.getZ(i)]), 3));
+  return out;
 }
 // something solid standing on the land: from just under the lowest ground it covers to `up` above the highest. Returns { base, top }
 function onLand(K, height, x, z, w, d, up, turn = 0) {
