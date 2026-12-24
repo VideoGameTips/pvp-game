@@ -38,6 +38,8 @@ const VIEWS = {
   volcano: { from: [52, 44, 77], to: [0, 2, 0], fov: 78 },
   // the automatic pick faced a bare wall; from the harbour edge, up a little, the quays and the cranes show
   pearl_harbor: { from: [0, 8, 82], to: [0, 3, 0], fov: 80 },
+  // over a hamlet, its field and its flowers
+  hill_country: { from: [188, 14, 440], to: [153, 5.5, 410], fov: 58, far: 3000 },
   ...JSON.parse(process.env.PREVIEW_VIEWS || '{}'),
 };
 
