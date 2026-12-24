@@ -39,10 +39,10 @@ MODE_RULES.zombie = {
     return [towerFloorName(T.floor), Z.phase === 'outro' ? 'CALLING FOR HELP' : T.radioDropped ? 'TAKE THE RADIO' : T.lid ? `HOLD ON: ${Math.max(0, Math.ceil((T.holdUntil - Date.now()) / 1000))}` : Z.phase === 'horde' ? (T.floor ? 'RUN!' : `${T.hordeLeft + zombiesUp()} LEFT`) : here ? `${here} LEFT` : 'CLIMB THE LADDER', kills];
   },
   tallies: true,
-  title: won => { const Z = match.zombie, T = Z?.tower; return won || !T ? '' : Z.best > Math.max(1, Z.before) ? 'NEW BEST!' : towerName(T.topFloor); },
+  title: won => { const Z = match.zombie, T = Z?.tower; return won || !T?.topFloor ? '' : Z.best > Math.max(1, Z.before) ? 'NEW BEST!' : towerName(T.topFloor); },
   score() {
     const Z = match.zombie, T = Z?.tower;
-    return !Z ? '' : T ? `Highest: ${towerName(T.topFloor)} · Zombies killed: ${Z.kills} · Best: ${towerName(Math.max(1, Z.best) - 1)}`
+    return !Z ? '' : T ? `Highest: ${towerName(T.topFloor)} · Zombies killed: ${Z.kills}${Z.best - 1 > T.topFloor ? ` · Best: ${towerName(Z.best - 1)}` : ''}`
       : `Waves survived: ${Math.max(0, Z.wave - 1)}  ·  Zombies killed: ${Z.kills}  ·  Best: wave ${Z.best}`;
   },
 };

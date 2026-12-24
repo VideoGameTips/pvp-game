@@ -1301,10 +1301,10 @@ I18N.add({
   'LOBBY CLEAR': '大厅打完了', 'FLOOR {n} CLEAR': '第 {n} 层打完了', '+{n} HP': '+{n} 血', 'the ladder is open': '梯子开了', 'THE HORDE': '尸潮来了', '{n} zombies! Run back down': '{n} 个丧尸！快往楼下跑', 'the last one drops the radio': '最后一个会掉电台',
   'THE RADIO': '电台', 'RADIO': '电台', 'The last one dropped it: take it': '最后一个掉出来的，快去拿', 'THE LAST ONES': '最后几个', 'They are coming for you': '朝你来了', 'New weapon': '新武器', 'Everything you carry is full again': '弹药都装满了', 'Nothing to reload': '没有要装的弹药',
   '{n} zombies': '{n} 个丧尸', '{n} HP each': '每个 {n} 血', 'WAVE {n} CLEARED': '第 {n} 波打完了', 'next wave coming': '下一波快来了', 'You made it out of the tower!': '你从塔里逃出来了！',
-  'Highest floor: {f}  ·  Zombies killed: {k}': '最高到了 {f} · 打倒 {k} 个丧尸', 'the lobby': '大厅', 'the roof': '楼顶',
+  'the lobby': '大厅', 'the roof': '楼顶',
   'FIRST AID': '血包', 'THE BIG ONE': '大块头来了', 'It carries something good': '打倒它有好枪', 'A big one here': '这里有个大块头', 'Quick ones here': '这里的跑得快', 'The big one left you a gun': '大块头掉了一把枪，去捡',
   'Beat them, then take the ladder': '打完丧尸，去爬梯子', 'Hold out until help hears you': '守住楼顶，等人听到你', 'Hold the roof!': '守住楼顶！', 'HOLD ON: {n}': '撑住 {n} 秒', 'RUN!': '快跑！',
-  'THE ROOF IS BREAKING': '楼顶要塌了', 'More of them ahead: go to the ladder': '前面还有，往梯子走', 'NEW BEST!': '新纪录！', 'Highest: {f}': '最高到了{f}', 'Best: {b}': '最好成绩：{b}', '{n}% CHARGE': '蓄力 {n}%', '{n} DMG': '{n} 伤害',
+  'THE ROOF IS BREAKING': '楼顶要塌了', 'More of them ahead: go to the ladder': '前面还有，往梯子走', 'NEW BEST!': '新纪录！', 'Highest: FLOOR {n}': '最高到了第 {n} 层', 'Highest: THE LOBBY': '最高到了大厅', 'Highest: THE ROOF': '最高到了楼顶', 'Best: FLOOR {n}': '最好成绩：第 {n} 层', 'Best: THE ROOF': '最好成绩：楼顶', '{n}% CHARGE': '蓄力 {n}%', '{n} DMG': '{n} 伤害',
   'The last ones wait here': '最后一批在这里等你',
   'CAR PARK': '停车场', 'SUPERMARKET': '超市', 'OFFICE': '办公室', 'HOSPITAL': '医院', 'COMPUTER ROOM': '机房', 'GAME ARCADE': '游戏厅', 'BUILDING SITE': '工地', 'THE NEST': '丧尸老巢',
   // ── p05 ── people
