@@ -126,7 +126,7 @@ try {
   if (ok) for (const f of ['map-loader.js', 'map-kit.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'archive', 'old-skins.js'), 'utf8'), { filename: 'archive/old-skins.js' });   // the archived skins are still checked
-  if (ok) { for (const f of ['volcano-map.js', 'old-maps.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f }); vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id); drawEveryMap();'); }   // and so are the old maps
+  if (ok) { for (const f of ['volcano-map.js', 'old-map-dressing.js', 'old-maps.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f }); vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id); drawEveryMap();'); }   // and so are the old maps
 } catch (e) {
   ok = false;
   const stack = (e.stack || '').split('\n');

@@ -22,7 +22,7 @@ const MAPS_KEPT = 2;             // the map you are on and the one before it
 let recentMaps = [];             // newest first
 
 const mapTables = () => [MAP_COLLIDERS, MAP_BOUNDS, MAP_SPAWNS, MAP_POIS, MAP_LADDERS, MAP_BOT_BOUNDS, MAP_VOID, MAP_RAMPS, MAP_TERRAIN, MAP_GIMMICKS,
-  MAP_THEMES, MAP_MECH, MAP_ZOMBIE_WAKE, MAP_ZOMBIE_LAMPS, ATMO_PROFILES, _gimDone, g_gimX, g_gimDbg];
+  MAP_THEMES, MAP_MECH, MAP_ZOMBIE_WAKE, MAP_ZOMBIE_LAMPS, ATMO_PROFILES, ...(window.OLD_MAP_TABLES || [])];
 
 const WHITE_GRID_LOOK = { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' };   // the colours of a white grid map's plan in the vote
 const CLEAR_AIR = { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} };                                                                         // a clear blue sky: no clouds, no weather
