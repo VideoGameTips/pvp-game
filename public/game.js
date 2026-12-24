@@ -67308,14 +67308,9 @@ function updateMatchHUD() {
     C.textContent = formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft);
     R.textContent = `${match.teamKills.enemy}/${g}  ENEMY`;
   } else if (match.type === 'frontlines') {
-    L.textContent = 'ALLY ◀';
-    if (frontlineState) {
-      const pct = Math.round((frontlineState.z + 38) / 76 * 100);
-      const allyBlocks  = Math.round((100 - pct) / 20);
-      const enemyBlocks = Math.round(pct / 20);
-      C.textContent = `${'█'.repeat(allyBlocks)}${'░'.repeat(5-allyBlocks)}|${'░'.repeat(5-enemyBlocks)}${'█'.repeat(enemyBlocks)}`;
-    } else { C.textContent = '░░░░░|░░░░░'; }
-    R.textContent = '▶ ENEMY';
+    const theirs = frontlineState ? Math.round((frontlineState.z + 38) / 76 * 100) : 50;                 // how much of the field each side holds
+    L.textContent = 'ALLY'; C.textContent = `${100 - theirs} : ${theirs}`;
+    R.textContent = 'ENEMY';
   } else if (match.type === 'dday') {
     const dd = ddayState;
     L.textContent = dd ? `WAVE ${dd.wavesSent}/3` : '---';
@@ -68415,7 +68410,7 @@ function updateFrontlineHUD() {
       const pct = ((frontlineState.z - s.minZ) / (s.maxZ - s.minZ) * 100).toFixed(0);
       el.style.background = `linear-gradient(to left, rgba(0,180,80,0.55) ${100-pct}%, rgba(200,40,40,0.55) ${100-pct}%)`;
       el.style.borderColor = '#ffffff';
-      el.textContent = '⚔';
+      el.textContent = '';
     }
   });
 }
@@ -76631,7 +76626,7 @@ if (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) {
 
 // Button IDs that should NOT trigger look/joystick. Jump / slide / crouch were missing,
 // so pressing them on a phone also swung the camera.
-const BTN_IDS = new Set(['btn-fire','btn-ads','btn-reload-mobile','btn-prev-weapon','btn-next-weapon','btn-interact','btn-jump','btn-slide','btn-crouch','btn-ability','btn-dice']);
+const BTN_IDS = new Set(['btn-fire','btn-ads','btn-reload-mobile','btn-interact','btn-jump','btn-slide','btn-crouch','btn-ability','btn-dice']);
 
 let joyTouchId  = null, joyOrigin = { x: 0, y: 0 };
 let lookTouchId = null, lastLookPos = null;
@@ -76770,17 +76765,6 @@ document.getElementById('btn-reload-mobile').addEventListener('touchstart', e =>
   if (reloading) tryActiveReload();
   else if(currentWeapon.noReload)weaponModels[currentWeaponIdx]?._cosmeticReload?.();
   else if (!currentWeapon.noReload && pool.ammo < currentWeapon.mag && pool.reserve > 0) startReload();
-}, { passive:false });
-
-document.getElementById('btn-prev-weapon').addEventListener('touchstart', e => {
-  e.stopPropagation(); e.preventDefault();
-  cycleActiveSlot();
-  equipActiveSlot();
-}, { passive:false });
-document.getElementById('btn-next-weapon').addEventListener('touchstart', e => {
-  e.stopPropagation(); e.preventDefault();
-  cycleActiveSlot();
-  equipActiveSlot();
 }, { passive:false });
 
 // In-game slot taps

@@ -13,7 +13,7 @@
 #loadout-steps button[aria-selected="true"] { border-color: var(--w-accent); background: var(--w-raise); box-shadow: inset 0 0 0 1px var(--w-accent); }
 #loadout-steps button > span:last-child { min-width: 0; } #loadout-steps strong { display: block; line-height: 1.3; }
 .lh-step-number { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: var(--w-line); font-size: 14px; font-weight: 700; } [aria-selected="true"] > .lh-step-number { background: var(--w-main); color: var(--w-on-accent); }
-.lh-slot-name { display: block; overflow: hidden; color: var(--w-dim); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.lh-slot-name { display: block; overflow: hidden; color: var(--w-dim); font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
 .lh-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #loadout-search { width: min(360px, 100%); touch-action: manipulation; } #loadout-tier { min-width: 0; max-width: 210px; } #loadout-count { margin-left: auto; color: var(--w-dim); font-size: 14px; white-space: nowrap; }
 #loadout-favorites, .lh-favorite { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -44,7 +44,7 @@
 #loadout-screen .lc-type, #loadout-screen .weapon-tier-label { display: none; }
 #loadout-screen .loadout-card:not(.catalog-card-locked) .weapon-tier-price { display: none !important; }
 #loadout-screen .weapon-tier-price { font-size: 13px; margin-top: 1px; color: var(--w-gold); }
-#loadout-screen .lc-skins-btn { position: absolute; z-index: 2; left: 4px; top: 4px; display: none; align-items: center; gap: 5px; min-height: 34px; padding: 0 11px; border: 1px solid var(--w-accent); border-radius: 99px; background: var(--w-bg); color: var(--w-text); font: 700 14px/1 var(--w-face); white-space: nowrap; cursor: pointer; } #loadout-screen .selected .lc-skins-btn { display: inline-flex; }
+#loadout-screen .lc-skins-btn { position: absolute; z-index: 2; left: 4px; top: 4px; display: none; align-items: center; gap: 5px; min-height: 40px; padding: 0 11px; border: 1px solid var(--w-accent); border-radius: 99px; background: var(--w-bg); color: var(--w-text); font: 700 14px/1 var(--w-face); white-space: nowrap; cursor: pointer; } #loadout-screen .selected .lc-skins-btn { display: inline-flex; }
 #loadout-screen .catalog-lock { left: 9px; right: auto; top: 14px; bottom: auto; }
 .weapon-tier-price { display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 700; } .weapon-tier-price .ico { width: 15px; height: 15px; }
 #loadout-screen .loadout-card[data-weapon-tier] { border: 2px solid var(--weapon-tier-color) !important; }

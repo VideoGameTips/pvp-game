@@ -20,7 +20,7 @@
 .br-floor-list b{font-size:22px;color:#e1ca83;min-width:30px}.br-floor-list span{font-size:14px;line-height:1.5}.br-floor-list small{display:block;color:#99adad;font-weight:400}
 .br-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.br-credits{font-size:13px;color:#9bafaf;margin-top:30px}.br-credits a{color:#d3c593}.br-credits details{margin:12px 0;line-height:1.8}
 #backrooms #mobile-controls{z-index:1}#backrooms[data-paused="yes"] #mobile-controls{display:none!important}
-#backrooms #btn-ads,#backrooms #btn-reload-mobile,#backrooms #btn-prev-weapon,#backrooms #btn-next-weapon{display:none!important}
+#backrooms #btn-ads,#backrooms #btn-reload-mobile{display:none!important}
 @media(pointer:coarse){.br-bottom{bottom:260px}.br-objective{font-size:14px;max-width:220px}.br-top{top:12px;left:14px;right:14px}.br-name{font-size:18px}.br-top-actions{gap:4px}.br-top-actions button{padding:8px!important}}
 @media(pointer:coarse) and (max-height:600px){.br-bottom{bottom:auto;top:105px;max-width:250px;font-size:13px}}
 @media(max-width:600px){.br-menu{padding:26px 20px}.br-menu h1{font-size:28px}.br-floor-list{grid-template-columns:1fr}.br-meters{gap:8px}.br-meters meter{width:55px}.br-bottom{left:14px}.br-level{font-size:10px}}

@@ -42,8 +42,6 @@ function renderShop() {
     <div id="shop-body"></div>`;
   page.querySelector('#shop-close').onclick = closeShop;
   PVP_UI.on(page, 'tab', id => { shopTab = id; page.scrollTop = 0; renderShop(); });
-  const on = page.querySelector('[aria-selected="true"]'), row = on.parentElement;
-  row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
   SHOP_TABS[shopTab][1](page.querySelector('#shop-body'), shopTab);
   page.scrollTop = at;
 }
