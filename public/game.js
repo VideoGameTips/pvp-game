@@ -16888,28 +16888,8 @@ function buildAK20(stockDetail = false) {
   const stripe  = gpPaint(0x79838d, 70, 0xb0bac4);
   const inner   = gpPaint(0x121417, 20, 0x2a2d31);
 
-  function sidePlate(mat, pts, width, x = 0) {
-    const shape = new THREE.Shape();
-    pts.forEach((p, i) => (i ? shape.lineTo(p[0], p[1]) : shape.moveTo(p[0], p[1])));
-    shape.closePath();
-    const bevel = Math.min(0.0016, width * 0.2);
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: width, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel,
-      bevelSegments: 3, curveSegments: 6,
-    });
-    geo.rotateY(-Math.PI / 2);
-    geo.translate(x + width / 2, 0, 0);
-    smoothManufacturedBevels(geo);
-    const mesh = gpMesh(g, geo, mat); mesh.castShadow = true; mesh.receiveShadow = true;
-    return mesh;
-  }
-  const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz); return m;
-  };
-  const cyl = (mat, r1, r2, h, seg, x, y, z, rx = Math.PI / 2, rz = 0) => {
-    const m = gpCyl(g, mat, r1, r2, h, seg, x, y, z, rx, rz); return m;
-  };
-
+  const box = (mat, w, h, d, x, y, z, rx, ry, rz) => gpBox(g, mat, w, h, d, x, y, z, rx, ry, rz);
+  const cyl = (mat, r1, r2, h, seg, x, y, z, rx, rz) => gpCyl(g, mat, r1, r2, h, seg, x, y, z, rx, rz);
   const sideStripe = (x, y, z, d) => box(stripe, 0.0032, 0.006, d, x, y, z);
 
   if (stockDetail) gpContouredPart(g,steel,[[-.170,-.031],[-.154,-.045],[.124,-.045],[.150,-.030],
@@ -16977,7 +16957,7 @@ function buildAK20(stockDetail = false) {
 
   // Handguard, one piece covering the gas tube instead of stacked halves.
   box(steel, 0.052, 0.070, 0.026, 0, 0.018, -0.166);                 // rear handguard collar
-  sidePlate(polymer, [
+  gpPlate(g, polymer, [
     [-0.336,0.012],[-0.310,0.052],[-0.186,0.052],[-0.164,0.012],[-0.190,-0.008],[-0.320,-0.006],
   ], 0.050, 0);
   box(steel, 0.052, 0.060, 0.024, 0, 0.018, -0.336);                 // front handguard collar
