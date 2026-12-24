@@ -1547,11 +1547,12 @@ if (ok && process.argv.includes('--props')) {
 
 // Every map's own mechanic (GIM) and look (LOOK): builds, runs a minute of the frame update with bots about, and -- where the
 // builder says where an actor has to stand (X.dbg) -- parks an actor there and waits for something to happen to it.
-if (ok && process.argv.includes('--gimmicks')) {
+if (ok && process.argv.includes('--gimmicks')) {      // (a minute and more for all of them: --gimmicks --part 2/3 does a third)
   loadPageMaps();
+  globalThis.__part = (process.argv[process.argv.indexOf('--part') + 1 || Infinity] || '1/1').split('/').map(Number);
   const rep = vm.runInThisContext(`(() => {
     const issues = [], notes = [];
-    const names = Object.keys(GIM);
+    const names = Object.keys(GIM).filter((_, i) => i % __part[1] === __part[0] - 1);
     const ps = playSoundEvent, hud = updateMatchHUD; playSoundEvent = function () {}; updateMatchHUD = function () {};
     myId = myId || 'me'; players[myId] = players[myId] || { hp: 100, dead: false };
     inLobby = false; countdownActive = false; isDead = false;
