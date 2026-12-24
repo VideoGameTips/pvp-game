@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   try{
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await require('./open-game')(page);
-    await page.waitForFunction(()=>myId && typeof botAbilityDecision==='function'); await page.evaluate(()=>needPack('battle_simulator'));
+    await page.waitForFunction(()=>myId && typeof botAbilityDecision==='function'); await page.evaluate(async()=>{await needPack('battle_simulator');await needMap('duel_grid');});      // (no battle starts before its map is here)
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     console.log(await page.evaluate(()=>{
       let now=1000000;Date.now=()=>now;
@@ -39,7 +39,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       getBotTarget=b=>{if(b.id!==shooter.id)return null;const t={x:victim.x,z:victim.z,isPlayer:false,botRef:victim};t._sight=sampleTargetSight(botSightEye(b),t,'test',now);return t;};
       shooter.nextAbilityAt=0;shooter.lastShot=0;shooter.reactionMs=0;shooter.meleeId=null;shooter.utilityId=null;
       victim.state='target';
-      for(let step=0;step<40&&!shots.length;step++){now+=16;updateBotAI(.016);}                        // (a bot needs a moment to turn and to aim)
+      updateBotAI(.016);
       if(!shots.some(args=>args[7]==='lever_ab'))throw Error('Powershot did not use the projectile path: '+JSON.stringify({shots:shots.map(a=>a[7]),state:shooter.state,power:shooter._gunAbilityPower,next:shooter.nextAbilityAt}));
       if(phantomDamage)throw Error('Instant player damage at ability activation');
       const cooldown=shooter.nextAbilityAt;
