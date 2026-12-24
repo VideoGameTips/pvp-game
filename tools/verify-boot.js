@@ -5034,9 +5034,9 @@ if (ok && process.argv.includes('--oblivion')) {
     const drop = key => { scene.remove(remoteMeshes[key]); delete remoteMeshes[key]; delete players[key]; };
     try {
       // a hit: a ball and a ring and specks, all gone again
-      { const before = scene.children.length; skinHitFX('void', new THREE.Vector3(1, 1, 1), true);
-        if (scene.children.length < before + 2) issues.push('a hit should put a ball and a ring in the scene');
-        pump(700); if (scene.children.length !== before) issues.push('the hit left ' + (scene.children.length - before) + ' things in the scene'); }
+      { PVP_SPECKS.clear(); skinHitFX('void', new THREE.Vector3(1, 1, 1), true);
+        if (PVP_SPECKS.count() < 5) issues.push('a hit should show a ball, a ring and specks');
+        PVP_SPECKS.tick(0.7); if (PVP_SPECKS.count()) issues.push('the hit left ' + PVP_SPECKS.count() + ' specks behind'); }
       // the beam: a black tube and a hair of white, hanging for a second and a half and then gone
       { const before = scene.children.length; _spawnVoidBeam(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, -50), 0.05);
         if (scene.children.length !== before + 2) issues.push('the beam should be two meshes, a black tube and a white core');

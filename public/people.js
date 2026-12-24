@@ -26,18 +26,23 @@ window.PVP_PEOPLE = (() => {
   }
   // All 24 sides on one picture. Fine art has 64 dots a side instead of 16; art.finish works a side over and gives back how it shines (The Blank's metal).
   const looks = new Map();
+  // art.fetch: its pictures are in a file of their own. ready(art) gets it, once; painted(art, draw) draws now, in plain colours, and again when it is here.
+  const ready = art => art.fetch ? art.coming ||= art.fetch().then(() => { delete art.fetch; }).finally(() => { delete art.coming; }) : Promise.resolve();
+  const painted = (art, draw) => { draw(); if (art.fetch) ready(art).then(draw, e => console.warn('[skin]', art._id, e)); };
   function look(art) {
-    const had = looks.get(art._id); if (had) return had;
+    const had = looks.get(art._id); if (had) { if (art.fetch && !art.coming) painted(art, had.draw); return had; }
     const dots = art.fine ? 64 : 16, scale = dots / 16, canvas = () => { const c = document.createElement('canvas'); c.width = dots * ACROSS; c.height = dots * DOWN; return c; };
     const layers = { map: canvas(), ...(art.finish && { glow: canvas(), orm: canvas() }) }, on = Object.fromEntries(Object.entries(layers).map(([k, c]) => [k, c.getContext('2d')])), side = document.createElement('canvas'); side.width = side.height = dots;
     const g = side.getContext('2d', { willReadFrequently: true }), p = (c, x, y, w = 1, h = 1) => { const X = Math.round(x * scale), Y = Math.round(y * scale); g.fillStyle = c; g.fillRect(X, Y, Math.round((x + w) * scale) - X, Math.round((y + h) * scale) - Y); };
-    PARTS.forEach((part, j) => SIDES.forEach((name, i) => {
+    const draw = () => PARTS.forEach((part, j) => SIDES.forEach((name, i) => {
       g.clearRect(0, 0, dots, dots); art.sheetFaces[part][name](p); const shine = art.finish?.(g, part, name); on.map.drawImage(side, i * dots, j * dots);
       if (shine) for (const k of ['glow', 'orm']) on[k].drawImage(shine[k], i * dots, j * dots);
     }));
+    const made = { draw: () => { draw(); for (const k in layers) if (made[k]) made[k].needsUpdate = true; } };
+    painted(art, made.draw);
     for (let i = 0; i < 256; i++) { const v = 236 + (Math.imul(i + 3, 2654435761) >>> 0) % 20; on.map.fillStyle = `rgb(${v},${v},${v})`; on.map.fillRect((PLAIN + (i & 15) / 16) * dots, (i >> 4) * scale, scale, scale); }
     if (on.orm) { on.orm.fillStyle = 'rgb(255,200,0)'; on.orm.fillRect(PLAIN * dots, 0, dots, dots); }
-    const made = {}; for (const [k, c] of Object.entries(layers)) { const x = made[k] = new THREE.CanvasTexture(c); x.magFilter = THREE.NearestFilter; x.minFilter = THREE.NearestMipmapNearestFilter; if (k !== 'orm') x.colorSpace = THREE.SRGBColorSpace; }
+    for (const [k, c] of Object.entries(layers)) { const x = made[k] = new THREE.CanvasTexture(c); x.magFilter = THREE.NearestFilter; x.minFilter = THREE.NearestMipmapNearestFilter; if (k !== 'orm') x.colorSpace = THREE.SRGBColorSpace; }
     looks.set(art._id, made); return made;
   }
   function material(art) {
@@ -45,7 +50,7 @@ window.PVP_PEOPLE = (() => {
     return shines(orm ? new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveMap: glow, envMapIntensity: 1.6 })
       : new THREE.MeshLambertMaterial({ map }));
   }
-  function forget(art) { const l = art && looks.get(art._id); if (l) { for (const t of Object.values(l)) t.dispose(); looks.delete(art._id); } }
+  function forget(art) { const l = art && looks.get(art._id); if (l) { for (const t of Object.values(l)) t.dispose?.(); looks.delete(art._id); } }
 
   // Collects boxes and other shapes into one. `joint` ties a point to its joints: [first, second, share of the second].
   function builder() {
@@ -154,5 +159,5 @@ window.PVP_PEOPLE = (() => {
   }
   const measure = height => { screen.value = height; };
 
-  return { JOINTS, person, fromParts, body, outline, measure, forget };
+  return { JOINTS, person, fromParts, body, outline, measure, forget, ready, painted };
 })();

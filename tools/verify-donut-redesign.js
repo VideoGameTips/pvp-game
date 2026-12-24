@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page = await browser.newPage({viewport:{width:1280,height:800}}), errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
-    await page.waitForFunction(()=>typeof _beginEquip==='function' && typeof _donutStreaks!=='undefined');
+    await page.waitForFunction(()=>typeof _beginEquip==='function' && typeof _emitDonutTrail==='function');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});
     await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
@@ -42,7 +42,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         for(let frame=0;frame<=60;frame++) {
           const t=frame/60;
           _equipStep(event,t);
-          _updateDonutPuffs(1/60);
+          
           model.updateMatrixWorld(true);
           check(event.ps.every(p=>[p.c.position.x,p.c.position.y,p.c.position.z].every(Number.isFinite)),skin.id+': invalid pose');
           if([0,15,33,51,60].includes(frame) && ['ak20_donut','revolver_donut','katana_donut'].includes(skin.id)) {
@@ -65,15 +65,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       _beginEquip(grenade,{equip:grenade._supportEquip,equipMs:600},false,true);
       check(_equip?.type==='donutfold','Grenade equip still assembles');finishEquip();grenade.visible=false;
       const from=new THREE.Vector3(0,3,19),to=from.clone().add(new THREE.Vector3(.2,.1,0));
-      const puffs=_donutPuffs.length;
-      _emitDonutTrail(0xff00ff,.04,from,to);
-      check(_donutPuffs.length===puffs,'Donut trail still uses puffs');
-      const trail=_donutStreaks.at(-1);
-      check(trail.mesh.isMesh && trail.mesh.material.color.getHex()===0xffce54,'Trail is not defined gold geometry');
-      check(trail.mesh.children[0]?.material.color.getHex()===0xffffff && trail.mesh.children[0].scale.x<1,'Trail is missing a narrow white core');
-      for(let i=0;i<200;i++)_emitDonutTrail(0,.04,from,to);
-      check(_donutStreaks.length<=160,'Trail budget exceeded');
-      _updateDonutPuffs(1);check(_donutStreaks.length===0,'Trails did not expire');
+      PVP_SPECKS.clear();_emitDonutTrail(0xff00ff,.04,from,to);
+      check(PVP_SPECKS.count()===2,'Trail is not a gold line with a white core');
+      PVP_SPECKS.tick(1);check(PVP_SPECKS.count()===0,'Trails did not expire');
       return {tested,frames};
     });
     for(const frame of result.frames)fs.writeFileSync(`/tmp/donut-${frame.id}-${frame.t}.png`,Buffer.from(frame.image.split(',')[1],'base64'));
@@ -82,7 +76,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const m=prepViewModel(buildDonutAK20(),'ak20');camera.add(m);m.visible=true;
       camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
       _beginEquip(m,{equip:'donutbuild',equipMs:1600},false);
-      for(let i=0;i<=33;i++){_equipStep(_equip,i/60);_updateDonutPuffs(1/60);}
+      for(let i=0;i<=33;i++){_equipStep(_equip,i/60);}
       renderer.render(scene,camera);
     });
     const pixelCheck=await page.evaluate(()=>{

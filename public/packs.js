@@ -18,6 +18,8 @@ const PACKS = {
   admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
+  // the pictures of the ten drawn characters, each when somebody wears it (game.js)
+  ...Object.fromEntries(['vesper', 'nova', 'ember', 'raven', 'pixel', 'cipher', 'frost', 'atlas', 'ace', 'nomad'].map(id => ['face_' + id, [id + '-textures.js']])),
 };
 const fetchedFiles = new Map();                 // file -> true, or the promise while it is on its way
 // (The version of this page goes behind the name, so that a new game.js never meets an old file out of the browser's cache.)

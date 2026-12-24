@@ -1,6 +1,28 @@
 // Painting your own: a character's skin or a wrap for the weapons, 16 by 16 dots. And the list in which an admin says yes or no to what was sent.
-// How a painting is kept, sent and put on: game.js (_pxLoad, _pxStore, _pxRegisterChar, _pxRegisterGun, submitWrap).
+// Fetched the first time somebody opens it (packs.js). What the game does with a painting: game.js (_pxClean, _pxLoad, _pxRegisterChar, _pxRegisterGun).
+const PX_PALETTE = ['#000000', '#1a1a1f', '#3a3a44', '#6a6a76', '#9a9aa6', '#cfcfd8', '#ffffff', '#5a3418', '#8a5428', '#b87a38', '#d9a066',
+  '#f2c88a', '#ffe9c8', '#f0c8a0', '#d9a884', '#b07f5e', '#7a1c1c', '#c0392b', '#ff4fa8', '#ff9ac8', '#ffd1e8', '#ff8a3a', '#ffd24a',
+  '#fff36a', '#2f8a4a', '#6fe03a', '#b8ff7a', '#0f6a8a', '#2f7fd6', '#7ad8ff', '#3b1466', '#9a6cff'];
 let _pxUI = null;                                              // what is being painted: tab, char, gun, part, colour, tool, mirror, steps back
+function _pxStore(db) { try { localStorage.setItem(CUSTOM_SKINS_KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
+const _pxCss = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
+// Any picture brought down to sixteen by sixteen dots, so that a new one can start from what is already there.
+function _pxRaster(draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; draw(g);
+  const d = g.getImageData(0, 0, 16, 16).data;
+  return Array.from({ length: 256 }, (_, i) => d[i * 4 + 3] < 10 ? '#808080' : _pxCss(d[i * 4] << 16 | d[i * 4 + 1] << 8 | d[i * 4 + 2]));
+}
+function _pxTemplateChar(baseId) {
+  const a = PIXEL_SKINS[baseId] || PIXEL_SKINS.default, parts = {};
+  for (const [k] of PX_CHAR_PARTS) parts[k] = _pxRaster(g => k.split('.').reduce((o, name) => o[name], a)((c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, w | 0, h | 0); }));
+  return { id: _pxNewId('char'), name: 'My Skin', parts, hand: _pxCss(a.hand), foot: a.foot };
+}
+function _pxTemplateGun(baseId) {
+  const look = WS_LOOKS[baseId], c = document.createElement('canvas'); c.width = c.height = 256;
+  WS_PATTERNS[look.pat](c.getContext('2d'), 256, look.c.map(_wsCss), _wsRng('px:' + baseId), look);
+  return { id: _pxNewId('gun'), name: 'My Wrap', px: _pxRaster(g => g.drawImage(c, 0, 0, 16, 16)) };
+}
 const _pxCopy = o => JSON.parse(JSON.stringify(o));
 const _pxCur = () => _pxUI.tab === 'char' ? _pxUI.char : _pxUI.gun;
 const _pxArr = () => _pxUI.tab === 'char' ? _pxUI.char.parts[_pxUI.part] : _pxUI.gun.px;
@@ -20,7 +42,7 @@ function openSkinPixelizer(tab) {
 // The whole window, from _pxUI. Painting itself only redraws the pictures (_pxPaint).
 function _pxDraw() {
   const u = _pxUI, char = u.tab === 'char', d = _pxCur(), { icon, seg, on } = PVP_UI, admin = !!currentUser?.isAdmin;
-  const bases = char ? Object.keys(PIXEL_SKINS).filter(k => !k.startsWith('px_')) : ['carbon', 'woodland', 'urban', 'outlaw', 'hazard', 'candycane', 'bubblegum', 'ocean', 'sunset', 'neon', 'gold'];
+  const bases = char ? Object.keys(PIXEL_SKINS).filter(k => !k.startsWith('px_')) : ['carbon', 'woodland', 'urban', 'outlaw', 'hazard', 'candycane', 'bubblegum', 'ocean', 'sunset', 'neon', 'gold'].filter(k => WS_LOOKS[k]);
   const nameOf = k => (char ? SKINS.find(s => s.id === k) : WEAPON_SKINS_BY_ID[k])?.name || k;
   const dot = c => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`, colour = (id, value, label) => `<label class="field-row"><input type="color" id="${id}" value="${value}"><span>${label}</span></label>`;
   const list = _pxList(u.db);
@@ -38,7 +60,7 @@ function _pxDraw() {
       <div>
         ${char ? `<label>Which part <select class="field" id="px-part">${PX_CHAR_PARTS.map(([k, label]) => `<option value="${k}"${k === u.part ? ' selected' : ''}>${label}</option>`).join('')}</select></label>` : '<p class="win-note">One picture covers every part of every weapon.</p>'}
         <canvas id="px-prev" width="200" height="300"></canvas>
-        ${char ? colour('px-hand', d.hand, 'Hands') + colour('px-foot', d.foot.length === 7 ? d.foot : '#14161a', 'Boots')
+        ${char ? colour('px-hand', d.hand, 'Hands') + colour('px-foot', d.foot, 'Boots')
           : `<label>It moves <select class="field" id="px-motion">${[['none', 'Not at all'], ['left', 'To the left'], ['right', 'To the right'], ['up', 'Up'], ['down', 'Down'], ['diag', 'Across']].map(([v, l]) => `<option value="${v}"${v === (d.motion || 'none') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}
         <label>Name <input class="field" id="px-name" maxlength="20" value="${escHtml(d.name || '')}"></label>
         <button type="button" class="btn main" data-wear>${char || admin ? 'WEAR IT' : 'SEND IT TO THE ADMIN'}</button>
@@ -66,15 +88,16 @@ function _pxDraw() {
   on(panel, 'save', _pxSave);
   on(panel, 'wear', _pxWear);
   on(panel, 'del', _pxDelete);
-  on(panel, 'new', () => { const base = $('px-base').value; u[u.tab] = char ? _pxTemplateChar(base) : _pxTemplateGun(base); u.hist = []; u.msg = 'A new one. Paint away.'; _pxDraw(); });
+  on(panel, 'new', async () => {
+    const base = $('px-base').value; if (char) try { await PVP_PEOPLE.ready(PIXEL_SKINS[base]); } catch (e) { _pxMsg('Check the connection and try again'); return; }
+    u[u.tab] = char ? _pxTemplateChar(base) : _pxTemplateGun(base); u.hist = []; u.msg = 'A new one. Paint away.'; _pxDraw();
+  });
   on(panel, 'out', () => { const t = $('px-json'); t.value = JSON.stringify({ kind: u.tab, skin: _pxCur() }); t.select(); navigator.clipboard?.writeText(t.value).catch(() => {}); _pxMsg('Copied. Paste it into the other browser and press PASTE IN.'); });
   on(panel, 'in', () => {
     try {
-      const { kind, skin } = JSON.parse($('px-json').value);
-      if (!(skin.parts || skin.px)) throw 0;
-      if (![skin.px || [], ...Object.values(skin.parts || {}), skin.hand, skin.foot].flat().every(c => !c || /^#[0-9a-f]+$/i.test(c))) throw 0;   // colours and nothing else
-      skin.id = (kind === 'gun' ? 'pxg_' : 'px_') + Math.random().toString(36).slice(2, 9);   // always a new one: never overwrites
-      u.tab = kind === 'gun' ? 'gun' : 'char'; u[u.tab] = skin; u.msg = 'Here it is. SAVE to keep it.'; _pxDraw();
+      const { kind, skin } = JSON.parse($('px-json').value), tab = kind === 'gun' ? 'gun' : 'char', it = _pxClean(skin, tab);
+      it.id = _pxNewId(tab);                                   // always a new one: never overwrites
+      u.tab = tab; u.hist = []; u[tab] = it; u.msg = 'Here it is. SAVE to keep it.'; _pxDraw();
     } catch (e) { _pxMsg('That is not a painting.'); }
   });
   $('px-color').oninput = e => { u.color = e.target.value; };
@@ -141,11 +164,11 @@ function _pxWear() {
   say(currentUser.isAdmin ? '{name} is on your weapons.' : 'Sending {name} to the admin.');
 }
 function _pxDelete() {
-  const u = _pxUI, d = _pxCur(), db = _pxLoad(), list = _pxList(db), i = list.findIndex(s => s.id === d.id), drop = all => { const k = all.findIndex(s => s.id === d.id); if (k >= 0) all.splice(k, 1); };
+  const u = _pxUI, d = _pxCur(), db = _pxLoad(), list = _pxList(db), i = list.findIndex(s => s.id === d.id), drop = all => { const k = all.findIndex(s => (s.id || s) === d.id); if (k >= 0) all.splice(k, 1); };
   if (i < 0) { _pxMsg('That one is not saved.'); return; }
   list.splice(i, 1); _pxStore(db); u.db = db;
   if (u.tab === 'char') {
-    delete PIXEL_SKINS[d.id]; drop(SKINS);
+    forgetSkin(d.id); drop(SKINS); drop(SKIN_IDS);
     if (mySkin === d.id) { mySkin = 'default'; try { localStorage.setItem('pvp_skin', 'default'); emitMySkin(); } catch (e) {} }
     u.char = list[0] ? _pxCopy(list[0]) : _pxTemplateChar('default');
   } else {
@@ -155,6 +178,19 @@ function _pxDelete() {
   }
   u.hist = []; u.msg = 'Deleted.'; _pxDraw();
 }
+let _myWrapSubs = [];                                          // { id, name, status, px }
+let _pxSent = null, _pxWantWear = false;                       // the last one sent; an admin pressed WEAR IT: put the approved copy on as soon as it is here
+socket.on('myWraps', list => { _myWrapSubs = Array.isArray(list) ? list : []; _pxShowSubs(); });
+socket.on('wrapSubmitResult', r => {
+  if (!r?.ok) { _pxMsg(r?.error || 'Could not send that.'); return; }
+  _pxSent = r.id; socket.emit('getWraps');
+  _pxMsg(r.status === 'approved' ? 'Published: everyone can see it now.' : 'Sent. An admin has to approve it before you can use it.');
+});
+socket.on('approvedWraps', () => {
+  if (!_pxWantWear || !_approvedWraps.has(_pxSent)) return;
+  _pxWantWear = false; selectedWeaponSkin = _pxSent; try { localStorage.setItem('pvp_weapon_skin', _pxSent); } catch (e) {}
+  applySelectedWeaponSkinToAll(); _pxMsg(I18N.t('{name} is on your weapons.', { name: WEAPON_SKINS_BY_ID[_pxSent].name }));
+});
 function _pxShowSubs() {                                       // what you sent, and what the admin said
   const el = document.getElementById('px-subs'), said = { approved: ['good', 'Approved'], rejected: ['bad', 'Not this time'] };
   if (el) el.innerHTML = _myWrapSubs.slice(-8).reverse().map(s => { const [cls, word] = said[s.status] || ['', 'Waiting']; return `<div class="set"><span data-no-i18n>${escHtml(String(s.name))}</span><b class="${cls}">${word}</b></div>`; }).join('');
@@ -202,6 +238,7 @@ function _pxDrawPreview() {
 
 // ── What the players sent, for an admin ──
 const _wrapQueueSee = () => socket.emit('adminWrapQueue');
+socket.on('wrapQueue', q => _wrapQueueRender(q));
 function openWrapQueue() {
   if (!currentUser?.isAdmin) return;
   releasePointer(); _wrapQueueRender(null, true); _wrapQueueSee();
