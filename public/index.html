@@ -529,7 +529,7 @@
     }
     /* Ammo sits with the gun, right above ↻ — where the eye and the thumb already are. Up in the
        corner under the weapon icons it was, in the playtester's words, basically invisible. */
-    body.touch-ui #ammo              { top: auto; bottom: calc(190px * var(--tbs, 1)); right: 18px; }
+    body.touch-ui #ammo              { top: auto; bottom: calc(190px * var(--tbs, 1)); right: 12px; padding: 4px 9px 5px; border-radius: 10px; background: rgba(16, 11, 10, .62); }      /* (dark behind it: the gun is right there) */
     body.touch-ui #ammo-gun          { font-size: 13px; }
     body.touch-ui #ammo-count        { font-size: 26px; letter-spacing: 1px; line-height: 1; }
     body.touch-ui #ammo-reserve      { font-size: 13px; }
