@@ -29758,6 +29758,11 @@ eachFrame('costs', (dt, now) => updatePerfOverlay(now));
 eachFrame('smoke-blind', updateSmokeBlind);               // ahead of whatever may end the frame, so entering a finale or dying clears it
 eachFrame('flashbang-blind', updateFlashBlind);
 eachFrame('at-rest', () => atRest());
+eachFrame('menu', dt => {                                 // against bots alone the match waits while the menu is open
+  if (!inLiveMatch() || mpMatch() || countdownActive || !anyDialogOpen()) return;
+  chooseView(0); drawFrame();
+  return FRAME_OVER;
+});
 eachFrame('freeze', (dt, now) => {                        // the final kill: one more picture, without your gun, and that stays
   if (!_feelFreezeUntil || now >= _feelFreezeUntil) return;
   if (_feelFreezeDrawn) return FRAME_OVER;
