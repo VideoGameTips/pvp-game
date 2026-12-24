@@ -66,7 +66,7 @@ function wearWhenFree(kind, id) {                          // not in the middle 
 }
 LOOKS.guns.wait.push(() => gunsCame());
 LOOKS.skins.wait.push(() => skinsCame());
-window.addEventListener('load', () => fetchLooks('guns').then(() => fetchLooks('skins')));       // (any earlier and the page itself would count as still loading)
+window.addEventListener('load', () => fetchLooks('guns').then(() => { needPack('daily').catch(e => console.warn('[daily]', e.message)); return fetchLooks('skins'); }));       // (any earlier and the page itself would count as still loading)
 
 // The four things you carry are built, and drawn once behind your back, while nothing else goes on: the first time you take one up the game does not
 // hold its breath.

@@ -578,6 +578,7 @@ async function awardMatchCredits(kills, won, draw) {
   window.PVP_PLAYER_RECORD?.result(match, won, draw);
   window.PVP_SUSHI?.matchOver(match, kills);
   window.PVP_EASY?.over(match, won, draw);
+  window.PVP_DAILY?.over(match, won);
   if (!currentUser || currentUser.isAdmin) return;
   try {
     const r = await authRequest('/shop/award', { username: currentUser.username, password: currentUser.password, kills, won: !!won, draw: !!draw });
@@ -822,6 +823,7 @@ if (_logoutBtn) _logoutBtn.addEventListener('click', logOut);
 // Update the mode-screen user-info bar (called after login + after redeeming codes)
 function updateUserInfoBar() {
   if (!currentUser) return;
+  window.PVP_DAILY?.paint();
   const nameEl = document.getElementById('user-info-name');
   const unlocksEl = document.getElementById('user-info-unlocks');
   if (nameEl) nameEl.textContent = currentUser.username;
