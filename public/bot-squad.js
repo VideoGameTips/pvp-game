@@ -263,12 +263,11 @@ function fighter(style, fixedKit) {
 // ── The match ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Its map. A random one is drawn once: startOnMap asks first, spawnGameBots plays it. (As in server.js: a pick that the mode does not deal counts as random.)
 let _drawnMap = null;
+// The map a mode is always on; most have none.
+const ownMapOf = cfg => cfg.type === 'br' ? cfg.brMap || 'vastlands' : cfg.type === 'lobby' ? 'lobby13' : MAP_GROUPS[cfg.forcedMap] ? cfg.forcedMap : rulesOf(cfg).map;
 function mapOfMatch() {
-  const cfg = selectedModeConfig;
-  if (cfg.type === 'br') return cfg.brMap || 'vastlands';
-  if (cfg.type === 'lobby') return 'lobby13';
-  if (cfg.forcedMap && MAP_GROUPS[cfg.forcedMap]) return cfg.forcedMap;
-  if (rulesOf(cfg).map) return rulesOf(cfg).map;
+  const own = ownMapOf(selectedModeConfig);
+  if (own) return own;
   if (_drawnMap) return _drawnMap;
   const picked = effectivePickedMap(currentModeId(), selectedMap);
   return _drawnMap = picked === 'auto' || !MAP_GROUPS[picked] ? randomMapForMode(currentModeId()) : picked;

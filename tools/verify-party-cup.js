@@ -24,8 +24,8 @@ const PARTY = [...read('party-modes.js').matchAll(/^MODE_RULES\.(\w+)/gm)].map(m
 is(PARTY.length > 3, 'no rules found in party-modes.js');
 const modes = ['piefight', 'roulette', 'rocket_rumble', 'sniper_only', 'oitc', 'gungame'];
 for (let n = 0; n < 200; n++) {
-  const games = deal(modes, ['m1', 'm2', 'm3']), ids = games.map(x => x.mode);
-  if (ids.length !== 5 || ids[0] !== 'piefight' || new Set(ids).size !== 5 || games.some((x, i) => i && x.map === games[i - 1].map)) { is(false, 'a cup of the wrong games or the same map twice in a row: ' + JSON.stringify(games)); break; }
+  const games = deal(modes, ['m1', 'm2', 'm3'], 'm2'), ids = games.map(x => x.mode);
+  if (ids.length !== 5 || ids[0] !== 'piefight' || games[0].map !== 'm2' || new Set(ids).size !== 5 || games.some((x, i) => i && x.map === games[i - 1].map)) { is(false, 'a cup of the wrong games or the same map twice in a row: ' + JSON.stringify(games)); break; }
 }
 
 // the places where the rest of the game knows of it

@@ -28,8 +28,8 @@
   }
   // The table: most points; as many: more games won, then the better last game.
   const table = people => [...people].sort((a, b) => b.total - a.total || b.firsts - a.firsts || a.place - b.place);
-  function deal(modes, maps) {      // which games, where: pies first, none twice, never the same map twice in a row
-    const list = [FIRST, ...shuffled(modes.filter(id => id !== FIRST)).slice(0, GAMES - 1)], places = shuffled(maps);
+  function deal(modes, maps, ready) {      // which games, where: pies first, none twice, never the same map twice in a row; `ready`: the map to begin on
+    const list = [FIRST, ...shuffled(modes.filter(id => id !== FIRST)).slice(0, GAMES - 1)], rest = shuffled(maps), places = rest.includes(ready) ? [ready, ...rest.filter(id => id !== ready)] : rest;
     return list.map((mode, i) => ({ mode, map: places[i % places.length] }));
   }
 
@@ -45,7 +45,7 @@
     quit();
     const cast = shuffled(Object.keys(window.CHAT_CAST || {}).filter(id => TEAMMATE_SKINS[id])).slice(0, RIVALS);
     const person = more => ({ total: 0, firsts: 0, place: 0, got: 0, count: 0, falls: 0, ...more });
-    cup = { n: 0, kills: 0, games: deal(Object.keys(HOW), mapPoolForMode(FIRST)), people: [person({ me: true, name: 'You' }), ...cast.map(charId => person({ charId, name: CHAT_CAST[charId].name, skin: TEAMMATE_SKINS[charId] }))] };
+    cup = { n: 0, kills: 0, games: deal(Object.keys(HOW), mapPoolForMode(FIRST), window.PVP_EASY?.takeMap()), people: [person({ me: true, name: 'You' }), ...cast.map(charId => person({ charId, name: CHAT_CAST[charId].name, skin: TEAMMATE_SKINS[charId] }))] };
     eachFrame('party cup', tick, 'draw');
     play();
   }
@@ -89,6 +89,7 @@
     for (const p of cup.people) { const id = p.me ? myId : p.id; p.count = (steps ? match.gunTier : match.ffaKills)[id] || 0; p.falls = matchDeaths[id] || 0; }
     const before = table(cup.people);
     countGame(cup.people);
+    window.PVP_DAILY?.over(match, !cup.people[0].place);      // (for the goals of the day each of the five is a match)
     socket.emit('leaveMatch');
     cleanMatch();
     matchEpoch++; cancelAutoRespawn(); _pendingDeathJobs.clear(); _afterKillcam.length = 0;      // (nobody comes back into this one)
@@ -220,6 +221,7 @@
     // the whole cup is one match: one win or one loss, one reward, one result for the rankings
     contractsOnMatchEnd(won ? 'ally' : 'enemy');
     awardMatchCredits(cup.kills, won, false);
+    window.PVP_EASY?.prepare();
   }
 
   // ── sounds ──
@@ -263,5 +265,5 @@
     for (const id of ['cup-card', 'cup-table', 'cup-podium']) $(id)?.remove();
     stage?.clear(); stage = null;
   }
-  window.PVP_CUP = { open, gameOver, left() { if (!turning && cup) quit(); }, song: null, countGame, table, deal, get now() { return cup; } };
+  window.PVP_CUP = { open, gameOver, left() { if (turning || !cup) return; quit(); window.PVP_EASY?.prepare(); }, song: null, countGame, table, deal, get now() { return cup; } };
 })();
