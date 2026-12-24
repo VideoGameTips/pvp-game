@@ -33717,30 +33717,22 @@ const STRIPE_GUNS = {
   duelist_pistol: 0xb08a4a, boomstick: 0x6f7a86, nail_gun: 0xd08a3a, taser: 0x3a7ab0,
   snub_revolver: 0x6f7a86,
 };
-function addFlankStripes(model, colour) {
-  // "Largest part" is not enough on its own: the muzzle flash is a 0.09 sphere,
-  // which dwarfs every real part on a pistol, so the first cut of this put
-  // stripes around barrels and skipped five guns whose flash was picked and
-  // then rejected for being a cube. The body is the largest SOLID SLAB —
-  // boxes and extruded profiles only, nothing see-through, and never the flash.
+// The body: the largest SOLID SLAB. Boxes and extruded profiles only, nothing see-through, and never the muzzle flash (a sphere that dwarfs every real
+// part of a pistol).
+function _slabOf(model, fits = () => true) {
+  const skip = new Set(); if (model._flash) model._flash.traverse(o => skip.add(o));
   let body = null, best = 0;
-  const skip = new Set();
-  if (model._flash) model._flash.traverse(o => skip.add(o));
   model.traverse(o => {
-    if (!o.isMesh || !o.geometry || skip.has(o)) return;
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (!mat || mat.transparent || mat.isMeshBasicMaterial) return;
-    const t = o.geometry.type;
-    if (t !== 'BoxGeometry' && t !== 'ExtrudeGeometry') return;
-    o.geometry.computeBoundingBox();
-    const bb = o.geometry.boundingBox;
-    if (!bb) return;
-    const v = (bb.max.x - bb.min.x) * (bb.max.y - bb.min.y) * (bb.max.z - bb.min.z);
-    if (v > best) { best = v; body = o; }
+    if (!o.isMesh || skip.has(o) || !mat || mat.transparent || mat.isMeshBasicMaterial || !/^(Box|Extrude)Geometry$/.test(o.geometry?.type)) return;
+    o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, x = b.max.x - b.min.x, y = b.max.y - b.min.y, z = b.max.z - b.min.z;
+    if (fits(x, y, z) && x * y * z > best) { best = x * y * z; body = o; }
   });
-  if (!body) return 0;
-  const bb = body.geometry.boundingBox;
-  const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+  return body;
+}
+function addFlankStripes(model, colour) {
+  const body = _slabOf(model); if (!body) return 0;
+  const bb = body.geometry.boundingBox, sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
   const cx = (bb.max.x + bb.min.x) / 2, cy = (bb.max.y + bb.min.y) / 2, cz = (bb.max.z + bb.min.z) / 2;
   // The axes are not inferred. Every gun in this file is built with z down the
   // barrel and x across, so the stripe runs along z on the +/-x faces, full
@@ -33763,26 +33755,9 @@ function addDefaultAutoAimer(model, weapon) {
   let hasOptic = false;
   model.traverse(o => { if (o.userData.weaponOptic) hasOptic = true; });
   if (hasOptic) return 0;
-  const skip = new Set();
-  if (model._flash) model._flash.traverse(o => skip.add(o));
-  let body = null, best = 0;
-  model.traverse(o => {
-    if (!o.isMesh || !o.geometry || skip.has(o)) return;
-    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (!mat || mat.transparent || mat.isMeshBasicMaterial) return;
-    const t = o.geometry.type;
-    if (t !== 'BoxGeometry' && t !== 'ExtrudeGeometry') return;
-    o.geometry.computeBoundingBox();
-    const bb = o.geometry.boundingBox;
-    if (!bb) return;
-    const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
-    const vol = sx * sy * sz;
-    if (sx < 0.018 || sy < 0.020 || sz < 0.070) return;
-    if (vol > best) { best = vol; body = o; }
-  });
-  if (!body) return 0;
-  const bb = body.geometry.boundingBox;
-  const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+  const skip = new Set(); if (model._flash) model._flash.traverse(o => skip.add(o));
+  const body = _slabOf(model, (x, y, z) => x >= 0.018 && y >= 0.020 && z >= 0.070); if (!body) return 0;
+  const bb = body.geometry.boundingBox, sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
   const cx = (bb.max.x + bb.min.x) / 2, cy = (bb.max.y + bb.min.y) / 2, cz = (bb.max.z + bb.min.z) / 2;
   if (sx < 0.018 || sz < 0.080) return 0;
 
