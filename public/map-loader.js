@@ -208,13 +208,18 @@ function coverPage(name, line, picture) {
       return answer;
     } };
 }
+// The graphics card gets ready for all that hangs on `root`, hidden or not, so that its first picture does not have to wait.
+function readyToDraw(root) {
+  const odd = [];
+  root.traverse(o => { if (o.material && !o.geometry) { odd.push([o, o.material]); o.material = null; } });      // (a muzzle flash: a group that says which material its parts have)
+  try { renderer.compile(root, camera, scene); } finally { for (const [o, material] of odd) o.material = material; }
+}
 // The graphics card gets ready for everything that is in the scene, hidden or not, and for the vehicles that stand far off as plain ones: all at once and
 // while the page goes on.
 function warmScene() {
-  const odd = [], away = new THREE.Group(); away.children = window.PVP_VEHICLES?.putAway() || [];
+  const away = new THREE.Group(); away.children = window.PVP_VEHICLES?.putAway() || [];
   PVP_SPECKS.ready();
-  scene.traverse(o => { if (o.material && !o.geometry) { odd.push([o, o.material]); o.material = null; } });      // (a muzzle flash: a group that says which material its parts have)
-  try { renderer.compile(scene, camera); renderer.compile(away, camera, scene); } finally { for (const [o, material] of odd) o.material = material; }
+  readyToDraw(scene); readyToDraw(away);
   return new Promise(done => { const look = () => renderer.info.programs.every(p => p.isReady()) ? done() : setTimeout(look, 20); look(); });      // (not compileAsync: it breaks when something is thrown away meanwhile)
 }
 // What it has made ready stays: three.js throws a program away with the last thing that used it, and the next spark or shell case had to wait for it again.
