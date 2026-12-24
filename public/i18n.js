@@ -1321,7 +1321,7 @@
     const names = [];
     const src = norm(k).split(/(\{\w+\})/).map(part => {
       const m = /^\{(\w+)\}$/.exec(part);
-      if (m) { names.push(m[1]); return m[1] === 'rest' ? '([\\s\\S]*?)' : '((?:(?! · )[\\s\\S])*?)'; }
+      if (m) { names.push(m[1]); return m[1] === 'rest' ? '([\\s\\S]*?)' : '(?!· )((?:(?! · )[\\s\\S])*?)'; }      // (one part of "a · b · c", never two)
       return part.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
     }).join('');
     return { re: new RegExp('^' + src + '$'), names, zh: v, weight: k.replace(/\{\w+\}/g, '').length };
