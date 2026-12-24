@@ -50,7 +50,7 @@
     if(host)return;
     host=document.createElement('section');host.id='battle-sim';host.hidden=true;host.setAttribute('aria-label','Battle Simulator');
     host.innerHTML=`<header class="bs-header"><strong>BATTLE SIMULATOR</strong>
-      <label>Map <select id="bs-map" aria-label="Map"></select></label>
+      <label>Map <select id="bs-map" aria-label="Map" data-no-i18n></select></label>
       <button id="bs-start">Start battle</button><button id="bs-pause" disabled>Pause</button>
       <button id="bs-reset">Edit setup</button><button id="bs-exit">Modes</button>
       <div class="bs-stats"><span id="bs-blue" class="bs-blue"></span><span id="bs-red" class="bs-red"></span></div>
@@ -64,8 +64,8 @@
       <div class="bs-deployment-actions"><label>Spacing <input id="bs-spacing" type="number" min="1.5" max="6" step="0.5" value="2.5"></label><button id="bs-rotate" title="Rotate formation" aria-label="Rotate formation">&#8635;</button></div>
       <fieldset><legend>Team</legend><label class="bs-blue"><input type="radio" name="bs-team" value="ally" checked>Blue</label><label class="bs-red"><input type="radio" name="bs-team" value="enemy">Red</label></fieldset>
       <figure><img id="bs-preview" alt="Weapon"></figure>
-      <label>Weapon <select id="bs-weapon"></select></label>
-      <label>Utility <select id="bs-utility"></select></label>
+      <label>Weapon <select id="bs-weapon" data-no-i18n></select></label>
+      <label>Utility <select id="bs-utility" data-no-i18n></select></label>
       <label>Health <input id="bs-hp" type="number" min="50" max="3000" step="50" value="300"></label>
       <label>Bot difficulty <select id="bs-difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select></label>
       <div class="bs-deployment-actions"><button id="bs-deselect">New fighter</button><button id="bs-undo" title="Undo deployment" aria-label="Undo deployment" disabled>&#8630;</button></div><button id="bs-remove" disabled>Remove fighter</button><button id="bs-clear">Clear all</button></aside>
@@ -119,7 +119,9 @@
       if(!state.active)return;
       if(type==='keyup')heldKeys.delete(e.code);
       if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
-      e.stopImmediatePropagation();e.preventDefault();
+      e.stopImmediatePropagation();                                        // none of them is for the match; the browser keeps its own
+      if(e.metaKey||e.ctrlKey||!['KeyW','KeyA','KeyS','KeyD','Escape'].includes(e.code))return;
+      e.preventDefault();
       if(type==='keydown'){heldKeys.add(e.code);if(e.code==='Escape'&&!e.repeat&&['running','paused'].includes(state.phase))$('bs-pause').click();}
     },true);
     window.addEventListener('blur',()=>{heldKeys.clear();drag=null;});
@@ -162,8 +164,9 @@
   }
   function refresh(){
     if(!host)return;host.dataset.phase=state.phase;
-    const setup=state.phase==='setup';$('bs-map').disabled=!setup;
-    $('bs-start').disabled=!setup||!state.units.some(u=>u.team==='ally')||!state.units.some(u=>u.team==='enemy');
+    const setup=state.phase==='setup',over=state.phase==='finished';$('bs-map').disabled=!setup;
+    $('bs-start').textContent=over?'Fight again':'Start battle';
+    $('bs-start').disabled=!(setup||over)||!state.units.some(u=>u.team==='ally')||!state.units.some(u=>u.team==='enemy');
     $('bs-pause').disabled=!['running','paused'].includes(state.phase);$('bs-pause').textContent=state.phase==='paused'?'Resume':'Pause';
     $('bs-remove').disabled=state.selected==null;$('bs-selection').textContent=state.selected==null?'Deploy fighter':'Fighter '+state.selected;
     $('bs-weapon').value=state.weapon;$('bs-utility').value=state.utility;$('bs-hp').value=state.hp;$('bs-difficulty').value=state.difficulty;$('bs-map').value=state.map;
@@ -174,7 +177,7 @@
     host.querySelectorAll('[name=bs-team]').forEach(el=>{el.checked=el.value===state.team;});
     if(previewId!==state.weapon){previewId=state.weapon;$('bs-preview').src=weaponIconURL(state.weapon,false)||'';$('bs-preview').alt=weapon(state.weapon)?.name||'Weapon';}
     for(const b of gameBots){const mesh=remoteMeshes[b.id];if(mesh?._simMarker)mesh._simMarker.scale.setScalar(b._simUnit===state.selected?1.35:1);}
-    if(setup)status('Deployment: '+state.units.length+' / '+state.unitCap);
+    if(setup)status(state.units.length?'Deployment: '+state.units.length+' / '+state.unitCap:'Click the ground to place fighters: some blue, some red. Then press Start battle.');
     else if(state.phase==='paused')status('Battle paused');else if(state.phase==='running')status('Battle in progress');
     stats();
   }

@@ -1552,7 +1552,7 @@ function prompt_(v) {
   const el = document.getElementById('vh-prompt');
   if (!v) { if (el) el.style.display = 'none'; return; }
   const K = KINDS[v.kind], b = box('vh-prompt', 'bottom:200px;padding:8px 18px;font-size:14px;pointer-events:none;line-height:1.5;');
-  const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F')} · ${K.icon} ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp} HP</div>`
+  const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F').replace('F', keyLabel(keyBoundTo('interact')))} · ${K.icon} ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp} HP</div>`
     + `<div style="font-size:12px;opacity:.8">${v.guns.map(g => `${t(GUNS[g.id].name)} (${stat(GUNS[g.id])})`).join(' + ') || t('No guns')}</div>`;
   if (b._html !== html) { b._html = html; b.innerHTML = html; }
   b.style.display = 'block';

@@ -130,10 +130,9 @@
   // ── settings, added to the SHOOT FX panel each time it is (re)built ──
   function addSettings(panel) {
     if (!panel || panel.querySelector('#cv-section')) return;
-    const sec = document.createElement('div'); sec.id = 'cv-section'; sec.style.cssText = 'margin-top:16px;padding-top:12px;border-top:1px solid #553388;';
-    const sel = (id, label, opts, val) => `<label style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;font-size:12px;color:#ddccff;"><span>${label}</span>
-      <select id="${id}" style="background:#120a1c;color:#fff;border:1px solid #6a44aa;border-radius:3px;padding:3px 6px;font-family:inherit;">${opts.map(([v, t]) => `<option value="${v}"${String(v) === String(val) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
-    sec.innerHTML = `<div style="font-size:13px;letter-spacing:3px;color:#cc99ff;margin-bottom:6px;">✦ COMBAT VISUALS</div>`
+    const sec = document.createElement('div'); sec.id = 'cv-section';
+    const sel = (id, label, opts, val) => PVP_UI.row(label, `<select id="${id}" class="field" aria-label="${label}">${opts.map(([v, t]) => `<option value="${v}"${String(v) === String(val) ? ' selected' : ''}>${t}</option>`).join('')}</select>`);
+    sec.innerHTML = `<h3>COMBAT VISUALS</h3>`
       + sel('cv-muzzle', 'Muzzle flash', [[0, 'Off'], [0.6, 'Small'], [1, 'Normal'], [1.3, 'Big']], S.muzzle)
       + sel('cv-tracer', 'Bullet tracers', [['streak', 'Thin streak'], ['classic', 'Classic bullet'], ['off', 'Off']], S.tracer)
       + sel('cv-quality', 'Effect quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low (best FPS)']], S.quality);

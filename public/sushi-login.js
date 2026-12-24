@@ -74,6 +74,12 @@
     }
   }
 
+  // What was pressed: PLAY goes straight into a match, the small ones to the modes, the weapons, the shop. finishLogin asks for it
+  // (PVP_EASY.arrive, easy-start.js). Whatever else signs you in leads to the lobby.
+  const want = what => () => { window.PVP_WANT = what; };
+  for (const type of ['click', 'touchstart']) for (const b of [$('play-btn'), first]) b.addEventListener(type, want('play'), { capture: true, passive: true });
+  for (const b of $('start-more').children) b.addEventListener('click', () => { (screen.dataset.step === 'card' ? first : $('play-btn')).click(); window.PVP_WANT = b.dataset.want; });
+
   // PLAY pressed before the game has arrived is not lost.
   const early = e => {
     if (typeof startGame === 'function') return;
@@ -115,9 +121,9 @@
       return { result: r, creds: { username: r.username, password: r.key, sushi: true } };
     },
     // The site's rankings: matches won, and the most kills in one match.
-    matchStart(m) { $('match-over-sushi').textContent = ''; if (!PRACTICE.includes(m.type)) window.Sushi?.play('wins', 'kills'); },
+    matchStart(m) { $('match-over-sushi').textContent = ''; if (!PRACTICE.includes(m.type) && !m.cfg.starter) window.Sushi?.play('wins', 'kills'); },
     matchOver(m, kills) {
-      if (!window.Sushi || PRACTICE.includes(m.type)) return;
+      if (!window.Sushi || PRACTICE.includes(m.type) || m.cfg.starter) return;      // (somebody's first, easier matches are no ranking matches)
       if (currentUser?.isAdmin) { $('match-over-sushi').textContent = 'Admins are not on the rankings.'; return; }
       const wins = window.PVP_PLAYER_RECORD?.snapshot.wins || 0;
       window.Sushi.over(HORDES.includes(m.type) || m.arcade === 'zombie' ? { wins } : { wins, kills }, { into: '#match-over-sushi' });

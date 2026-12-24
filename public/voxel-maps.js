@@ -58,7 +58,7 @@
   function closeMaker() { if (!makerWrap) return; makerWrap.remove(); makerWrap = null; loadAll(); }
   function openMaker() {
     if (makerWrap) return;
-    const menu = document.getElementById('more-menu'); if (menu) menu.style.display = 'none';
+    if (document.getElementById('more-menu')?.hidden === false) document.getElementById('more-btn').click();
     makerWrap = document.createElement('div');
     makerWrap.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#14181d;';
     const fr = document.createElement('iframe'); fr.src = 'map-maker.html'; fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;'; fr.allow = 'clipboard-write';
@@ -73,7 +73,7 @@
   function addLink() {
     const wiki = document.querySelector('#more-menu a[href="wiki.html"]');
     if (!wiki || document.getElementById('map-maker-link')) return;
-    const a = document.createElement('a'); a.id = 'map-maker-link'; a.href = 'map-maker.html'; a.textContent = '🧱 MAP MAKER'; a.addEventListener('click', e => { e.preventDefault(); openMaker(); }); wiki.after(a);
+    const a = document.createElement('a'); a.id = 'map-maker-link'; a.href = 'map-maker.html'; a.innerHTML = PVP_ICON('building') + '<span>MAP MAKER</span>'; a.addEventListener('click', e => { e.preventDefault(); openMaker(); }); wiki.after(a);
   }
 
   loadAll(); addLink();

@@ -1,0 +1,122 @@
+/* Choosing a way to play, the ready kits, the hints of the first matches. Colours, sizes and buttons: windows.css. */
+
+/* ── The mode screen ── */
+#mode-screen { position: fixed; inset: 0; z-index: 101; flex-direction: column; align-items: center; overflow-y: auto; padding-bottom: 40px; background: var(--w-page); color: var(--w-text); font: var(--w-font); }
+#user-info-bar { position: sticky; top: 0; z-index: 3; flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; box-sizing: border-box; width: 100%;
+  padding: 9px max(14px, env(safe-area-inset-right)) 9px max(14px, env(safe-area-inset-left)); background: var(--w-bg); border-bottom: 1px solid var(--w-line); }
+#uib-me { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#user-info-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+#user-info-level { color: var(--w-dim); white-space: nowrap; }
+#user-info-unlocks { display: inline-flex; align-items: center; gap: 5px; color: var(--w-gold); font-weight: 700; white-space: nowrap; }
+#mode-tools { display: flex; gap: 7px; }
+#mode-back-btn, #mode-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+#mode-back-btn:hover, #mode-tools button:hover, #more-btn[aria-expanded="true"] { border-color: var(--w-accent); }
+#more-btn { order: 9; }                                    /* stays the last of the row, whoever adds a button to it */
+#more-menu { position: absolute; top: 100%; right: max(14px, env(safe-area-inset-right)); z-index: 5; display: flex; flex-direction: column; min-width: 250px; margin-top: 6px; padding: 7px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); box-shadow: var(--w-shadow); }
+#more-menu[hidden] { display: none; }
+#more-menu :is(button, a) { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--w-r); background: none; color: var(--w-text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+#more-menu :is(button, a):hover { background: var(--w-raise); }
+#more-menu .ico { color: var(--w-dim); }
+
+#mode-body { box-sizing: border-box; width: 100%; max-width: 1080px; padding: 20px max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+#mode-body h2 { margin: 26px 0 12px; font-size: 17px; line-height: 1.3; font-weight: 800; }
+#mode-quick { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+#mode-quick button { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 84px; padding: 10px 18px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); color: var(--w-text); font: inherit; text-align: left; cursor: pointer; }
+#mode-quick button:hover { border-color: var(--w-accent); }
+#mode-quick .ico { flex: none; width: 28px; height: 28px; color: var(--w-dim); }
+#mode-quick span { display: grid; min-width: 0; }
+#mode-quick small { color: var(--w-dim); font-size: 14px; }
+#mode-quick b { overflow-wrap: anywhere; font-size: 18px; line-height: 1.3; }
+#mode-quick #quick-play { border: 0; background: var(--w-main); color: var(--w-on-accent); }
+#mode-quick #quick-play:hover { filter: brightness(1.07); }
+#mode-quick #quick-play :is(.ico, small) { color: inherit; }
+#mode-quick #quick-play .ico { width: 40px; height: 40px; }
+#mode-quick #quick-play b { font-size: 26px; font-weight: 900; }
+
+#mode-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
+#mode-tabs[hidden] { display: none; }
+.mode-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 17px; border: 1px solid var(--w-line); border-radius: 99px; background: none; color: var(--w-dim); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.mode-tab:hover { color: var(--w-text); border-color: var(--w-accent); }
+.mode-tab.on { background: var(--w-text); border-color: var(--w-text); color: var(--w-on-accent); }
+.mode-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; margin-top: 14px; }
+.mode-group[hidden] { display: none; }
+.mode-card { display: grid; grid-template-columns: 34px 1fr; align-content: center; column-gap: 14px; min-height: 84px; padding: 12px 16px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); color: var(--w-text); font: inherit; text-align: left; cursor: pointer; }
+.mode-card .ico { grid-row: 1 / 3; align-self: center; width: 34px; height: 34px; color: var(--w-accent); }
+.mode-card b { align-self: end; font-size: 17px; line-height: 1.3; }
+.mode-card span { color: var(--w-dim); font-size: 14px; line-height: 1.4; }
+.mode-card:hover { border-color: var(--w-accent); background: var(--w-raise); }
+:is(#mode-screen, .win) :is(button, a):focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+
+#diff-dialog { width: min(440px, calc(100vw - 24px)); }
+#difficulty-row { display: grid; gap: 8px; }
+.diff-card { display: grid; min-height: 58px; padding: 8px 15px; align-content: center; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; text-align: left; cursor: pointer; }
+.diff-card span { color: var(--w-dim); font-size: 14px; }
+.diff-card:hover { border-color: var(--w-accent); }
+.diff-card[aria-pressed="true"] { border-color: var(--w-accent); box-shadow: inset 0 0 0 1px var(--w-accent); }
+
+/* ── Ready kits ── */
+#kits-panel { display: none; flex-direction: column; width: min(980px, calc(100vw - 24px)); }
+.kit-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; overflow-y: auto; }
+.kit-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 14px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-raise); color: var(--w-text); font: inherit; text-align: left; }
+button.kit-card { cursor: pointer; }
+.kit-card > b { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.kit-card > b .ico { color: var(--w-accent); }
+.kit-card small { min-height: 40px; color: var(--w-dim); font-size: 14px; line-height: 1.4; }
+.kit-card ul { display: grid; gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; }
+.kit-card li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 10px 3px 4px; border-radius: 8px; background: var(--w-bg); font-size: 14px; }
+.kit-card li:first-child { min-height: 78px; font-weight: 700; }
+.kit-card img { flex: none; width: 52px; height: 36px; object-fit: contain; }
+.kit-card li:first-child img { width: 96px; height: 72px; }
+button.kit-card:hover { border-color: var(--w-accent); }
+.kit-card:is([aria-pressed="true"], [aria-current]) { border-color: var(--w-accent); box-shadow: inset 0 0 0 1px var(--w-accent); }
+
+/* ── The hints of the first matches ── */
+#easy-hud { position: fixed; left: 50%; bottom: 168px; z-index: 70; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
+#easy-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; padding: 10px 18px; border-radius: 16px; background: rgba(16, 11, 10, .72); }
+#easy-steps[hidden], #easy-hint[hidden], #resume-hint[hidden] { display: none; }
+#easy-steps span, #easy-hint { display: flex; align-items: center; gap: 8px; }
+#easy-hud em { color: #fff; font: 700 16px/1.3 var(--w-face); }
+#easy-hud kbd { display: inline-grid; place-items: center; min-width: 30px; min-height: 30px; padding: 0 8px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .5); border-bottom-width: 3px; border-radius: 8px; background: rgba(255, 255, 255, .12); color: #fff; font: 800 15px/1 var(--w-face); }
+#easy-hud kbd:has(.ico) { padding: 0 4px; }
+#easy-hud .ico { width: 22px; height: 22px; }
+#easy-steps .done { opacity: .55; }
+#easy-steps .done kbd { border-color: var(--w-good); color: var(--w-good); }
+#easy-hint { padding: 8px 16px; border-radius: 14px; background: rgba(16, 11, 10, .72); }
+#resume-hint { position: fixed; left: 50%; top: 58%; z-index: 92; transform: translateX(-50%); padding: 13px 24px; border-radius: 99px; background: rgba(16, 11, 10, .86); color: #fff; font: 800 18px/1.3 var(--w-face); pointer-events: none; }
+
+#match-over-easy { max-width: 520px; color: var(--w-good); font: 700 16px/1.5 var(--w-face); text-align: center; }
+#match-over-easy:empty { display: none; }
+
+@media (max-width: 700px) {
+  #uib-me { flex: 1 1 100%; }
+  #user-info-unlocks { margin-left: auto; }
+  #mode-tools { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  #mode-tools button { padding: 0 6px; font-size: 14px; flex-direction: column; gap: 1px; min-height: 52px; }
+  #mode-quick { grid-template-columns: 1fr 1fr; }
+  #mode-quick #quick-play { grid-column: 1 / 3; }
+  #mode-quick button { min-height: 68px; padding: 8px 14px; }
+  #mode-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+  .mode-tab { flex-direction: column; justify-content: center; gap: 3px; min-height: 60px; padding: 0 2px; border-radius: var(--w-r); font-size: 14px; }
+  .mode-group { grid-template-columns: 1fr; gap: 8px; }
+  .mode-card { min-height: 66px; padding: 9px 14px; }
+  .kit-cards { grid-template-columns: 1fr; }
+  .kit-card small { min-height: 0; }
+  .kit-card ul { grid-template-columns: 1fr 1fr; }
+  .kit-card li:first-child { grid-column: 1 / 3; min-height: 60px; }
+  .kit-card li:first-child img { width: 84px; height: 56px; }
+}
+@media (max-height: 480px) {
+  #easy-hud { bottom: 76px; }
+  #easy-steps { padding: 6px 12px; }
+  #mode-body { padding-top: 12px; }
+  #mode-quick button { min-height: 60px; }
+  .kit-cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .kit-card small, .kit-card li:nth-child(n + 3) { display: none; }
+}
+/* On a phone: between the messages above and the buttons below; on its side, along the bottom between the thumbs. */
+body.touch-ui #easy-hud { bottom: auto; top: 30%; }
+body.touch-ui #easy-steps { flex-direction: column; }
+@media (max-height: 480px) {
+  body.touch-ui #easy-hud { top: auto; bottom: 8px; left: 42%; }
+  body.touch-ui #easy-hud em { font-size: 14px; }
+}

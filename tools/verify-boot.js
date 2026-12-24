@@ -6394,7 +6394,7 @@ if (ok && process.argv.includes('--archive')) {
   const issues = [];
   const idx = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  if (/data-mode="koth"[^>]*(display:none|data-archived)/.test(idx) || !/data-mode="koth"/.test(idx)) issues.push('the King of the Hill card should be on the mode screen');
+  if (!/\bkoth: \[/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'game-sets.js'), 'utf8'))) issues.push('the King of the Hill card should be on the mode screen');
   if (!/MODE_TEAM_SIZES = \{[\s\S]*?\n  'koth':/.test(srv)) issues.push('the server should open a lobby for King of the Hill');
   if (!vm.runInThisContext("!ARCHIVED_MODES.has('koth') && !!GAME_MODE_CONFIGS.koth")) issues.push('King of the Hill should be live in the client');
   if (vm.runInThisContext("EMOTES_ARCHIVED") !== /const EMOTES_ARCHIVED = true/.test(srv)) issues.push('client and server disagree on whether emotes are archived');
@@ -7323,7 +7323,7 @@ if (ok && process.argv.includes('--mobile')) {
   // the middle of the screen is for aiming, the top-right for weapons
   need(/body\.touch-ui #match-loadout-btn \{[^}]*top: 8px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
   need(/body\.touch-ui #killfeed\{[^}]*right:auto/.test(js), 'the kill feed is on the left on a phone');
-  need(js.includes('class="lobby-actions"') && /#staging-lobby \.lobby-actions \{ position: sticky/.test(html), 'READY stays on screen in the match lobby');
+  need(/\.lobby-actions \{ position: sticky/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'windows.css'), 'utf8')), 'READY stays on screen in the match lobby');
   need(/body\.touch-ui #lobby-record-btn \{ top: 54px; left: 8px/.test(hub), 'STATS has a row of its own');
   need(/max-height: 500px\)[\s\S]*grid-auto-rows: 100px/.test(hub), 'small loadout tiles on a sideways phone');
   // a button the code binds at load must exist, or every control bound after it dies

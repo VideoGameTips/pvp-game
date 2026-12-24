@@ -3107,11 +3107,11 @@ function openCommsMenu(kind = 'z') {
     document.body.appendChild(menu);
   }
   const lines = getActiveCommsLines();
-  const headerLabel = kind === 'x' ? 'SECONDARY CHAT [X]' : 'PRIMARY CHAT [Z]';
+  const own = keyLabel(keyBoundTo(kind === 'x' ? 'comms2' : 'comms1')), headerLabel = (kind === 'x' ? 'SECONDARY' : 'PRIMARY') + ' CHAT [' + own + ']';
   const headerColor = kind === 'x' ? '#ffaa66' : '#66ccff';
-  const altKey = kind === 'x' ? 'Z' : 'X';
+  const altKey = keyLabel(keyBoundTo(kind === 'x' ? 'comms1' : 'comms2'));
   // Build the option list
-  menu.innerHTML = `<div style="font-size:11px;letter-spacing:3px;color:${headerColor};margin-bottom:6px;text-align:center;">${headerLabel} — press 1–9</div>`
+  menu.innerHTML = `<div style="font-size:11px;letter-spacing:3px;color:${headerColor};margin-bottom:6px;text-align:center;">${headerLabel} · press 1–9</div>`
     + lines.map((l, i) =>
         `<div data-idx="${i}" class="comms-opt" style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:rgba(40,40,50,0.7);border-radius:6px;cursor:pointer;border-left:3px solid ${l.color};">
           <span style="color:${l.color};font-weight:bold;font-size:13px;min-width:14px;">${i+1}</span>
@@ -3119,7 +3119,7 @@ function openCommsMenu(kind = 'z') {
           <span style="font-size:13px;flex:1;">${l.txt}</span>
         </div>`
       ).join('')
-    + `<div style="font-size:10px;color:#666;margin-top:4px;text-align:center;">[${altKey}] for other wheel · [Esc] or [${kind.toUpperCase()}] to close</div>`;
+    + `<div style="font-size:10px;color:#666;margin-top:4px;text-align:center;">[${altKey}] for other wheel · [Esc] or [${own}] to close</div>`;
   menu.style.display = 'flex';
   // Click handlers
   Array.from(menu.querySelectorAll('.comms-opt')).forEach(el => {
@@ -33232,30 +33232,6 @@ function contractsOnMatchEnd(winner) {
   contractsSave();
   contractsCheck();
 }
-// The picker: a section of locked and unlocked wraps with how far along each contract is.
-function contractsSectionHTML() {
-  const cells = CONTRACTS.map(ct => {
-    const sk = WEAPON_SKINS_BY_ID[ct.wrap]; if (!sk) return '';
-    const need = contractNeed(ct), have = Math.min(need, contractProgress(ct)), open = wrapUnlocked(ct.wrap), on = selectedWeaponSkin === ct.wrap;
-    const pct = Math.round(have / need * 100), img = _wsSwatchURL(ct.wrap);
-    const rankColor = ct.rank === 'LEGENDARY' ? '#ffcc33' : ct.rank === 'BRUTAL' ? '#ff6a4a' : '#9ad';
-    const extra = ct.kind === 'winStreak' ? ` · best ${contractState.bestStreak}` : '';
-    const text = ct.kind === 'everyWeapon' ? `Get ${ct.n} kills with every single weapon (${need} of them)` : ct.text;
-    const acc = open ? '#4cff9a' : '#ffb347';
-    return `<div data-ctwrap="${ct.wrap}" class="ct-cell" style="cursor:${open ? 'pointer' : 'not-allowed'};border:2px solid ${on ? '#ffdd55' : open ? '#3f9a66' : '#444'};border-radius:8px;padding:8px;background:${on ? '#2a2410' : '#14130f'};">
-      <div style="height:56px;border-radius:5px;border:1px solid #000;position:relative;background:${img ? `url('${img}') center / 96px 96px` : 'linear-gradient(90deg,' + sk.sw[0] + ',' + sk.sw[1] + ')'};${open ? '' : 'filter:grayscale(.65) brightness(.7);'}">
-        ${open ? '' : '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;filter:none;">🔒</div>'}
-      </div>
-      <div style="font-size:11px;letter-spacing:1px;color:${on ? '#ffdd55' : '#eee'};margin-top:6px;">${sk.name} <span style="font-size:9px;color:${rankColor};letter-spacing:1px;">${ct.rank || ''}</span></div>
-      <div style="font-size:10px;color:#aab;margin-top:2px;line-height:1.35;">${text}</div>
-      <div style="height:6px;background:#222;border-radius:3px;margin-top:6px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${acc};"></div></div>
-      <div style="font-size:10px;color:${acc};margin-top:3px;">${open ? (on ? '✔ EQUIPPED' : '✔ UNLOCKED · tap to equip') : have.toLocaleString() + ' / ' + need.toLocaleString() + extra}</div>
-    </div>`;
-  }).join('');
-  return `<div style="font-size:12px;letter-spacing:2px;color:#ffdd88;margin:20px 0 6px;border-top:1px solid #6a5520;padding-top:14px;">🎖 CONTRACT WRAPS</div>
-    <div style="font-size:10px;color:#aa9966;margin-bottom:10px;line-height:1.4;">Not for sale. Finish the contract in real matches and the wrap is yours.</div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">${cells}</div>`;
-}
 
 contractsRevalidate();
 // a contract wrap that is still locked cannot be the one you are wearing (an old save, a hand-edited storage key)
@@ -36934,34 +36910,6 @@ function ownPaint(src) {
 const _uiBox = 'position:fixed;left:50%;transform:translateX(-50%);z-index:9850;background:#0d1622;border:2px solid #4a8ac0;border-radius:8px;'
   + 'padding:16px;color:#fff;font-family:"Courier New",monospace;font-size:12px;box-shadow:0 8px 40px rgba(0,0,0,0.7);max-height:88vh;overflow:auto;';
 function _uiStopKeys(el) { for (const ev of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu']) el.addEventListener(ev, e => e.stopPropagation()); }
-function openIdeaDialog() {
-  closeOtherDialogs('idea-dialog'); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  let d = document.getElementById('idea-dialog');
-  if (!d) {
-    d = document.createElement('div'); d.id = 'idea-dialog'; d.setAttribute('data-no-i18n', '');
-    d.style.cssText = _uiBox + 'top:12%;width:min(520px,92vw);';
-    d.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div style="font-size:15px;letter-spacing:2px;color:#bfe6ff;">💡 A WEAPON IDEA</div>
-        <button id="idea-close" style="background:#1a2a3a;color:#88ccff;border:1px solid #4499ff;padding:3px 9px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-      </div>
-      <div style="color:#8fa6b8;line-height:1.5;margin-bottom:8px;">Tell the admin what the weapon is, how it should feel and what makes it different. It is read by a person.</div>
-      <input id="idea-title" maxlength="40" placeholder="Name of the weapon" style="width:100%;box-sizing:border-box;padding:7px;background:#0a1220;color:#fff;border:1px solid #556;font-family:inherit;margin-bottom:8px;">
-      <textarea id="idea-text" rows="6" maxlength="600" placeholder="What it does, how it fires, when you would pick it…" style="width:100%;box-sizing:border-box;padding:7px;background:#0a1220;color:#fff;border:1px solid #556;font-family:inherit;"></textarea>
-      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
-        <button id="idea-send" style="padding:7px 14px;background:#12301f;color:#9affc6;border:1px solid #44cc88;border-radius:4px;cursor:pointer;font-family:inherit;">📨 SEND</button>
-        <span id="idea-msg" style="color:#88ffcc;"></span>
-      </div>`;
-    document.body.appendChild(d); _uiStopKeys(d);
-    d.querySelector('#idea-close').addEventListener('click', () => { d.style.display = 'none'; });
-    d.querySelector('#idea-send').addEventListener('click', () => {
-      if (!currentUser) { d.querySelector('#idea-msg').textContent = 'Sign in first.'; return; }
-      socket.emit('submitConcept', { title: d.querySelector('#idea-title').value, text: d.querySelector('#idea-text').value });
-      d.querySelector('#idea-msg').textContent = 'Sending…';
-    });
-  }
-  d.style.display = 'block';
-}
 function _wrapQueueRender(q) {
   const panel = document.getElementById('wrapq-panel'); if (!panel) return;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41990,45 +41938,6 @@ _kbRebuild();
 window.addEventListener('keydown', _kbCapture, true);
 window.addEventListener('keyup', _kbCapture, true);
 
-function openControlsPanel() {
-  closeOtherDialogs('controls-panel');
-  let panel = document.getElementById('controls-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'controls-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#0f1520;border:2px solid #5599ff;border-radius:8px;padding:22px;color:#fff;font-family:"Courier New",monospace;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  _kbListening = null;
-  const row = ([id, label, def]) => {
-    const cur = keyBoundTo(id), changed = cur !== def;
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #22304a;">
-      <div style="font-size:12px;letter-spacing:1px;color:#cfe0ff;">${label}</div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        ${changed ? `<span style="font-size:10px;color:#7f93b8;">default ${keyLabel(def)}</span>` : ''}
-        <button data-bind="${id}" data-no-i18n style="min-width:84px;padding:6px 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:1px;border-radius:4px;background:${changed ? '#1c3a6a' : '#142238'};color:${changed ? '#9fd0ff' : '#cfe0ff'};border:1px solid ${changed ? '#5599ff' : '#33496e'};">${keyLabel(cur)}</button>
-      </div></div>`;
-  };
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #2c4a80;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#8fbfff;">🎮 CONTROLS</div>
-      <button id="ctl-close" style="background:#1f2a3a;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="font-size:10px;color:#8da2c8;margin-bottom:8px;line-height:1.5;">Click a key, then press the new one. Esc cancels. Taking a key that is already in use swaps the two actions. Saved on this device. On-screen hints may still show the default keys.</div>
-    <div id="ctl-note" style="min-height:14px;font-size:11px;color:#ffd27a;margin-bottom:4px;">${_kbNote}</div>
-    ${KEY_ACTIONS.map(row).join('')}
-    <button id="ctl-reset" style="display:block;width:100%;margin-top:14px;padding:10px;background:#2a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">RESET ALL TO DEFAULT</button>
-  `;
-  _kbNote = '';
-  document.getElementById('ctl-close').addEventListener('click', () => { _kbListening = null; panel.style.display = 'none'; });
-  document.getElementById('ctl-reset').addEventListener('click', () => { KEYBINDS = {}; _kbSave(); openControlsPanel(); });
-  panel.querySelectorAll('button[data-bind]').forEach(btn => btn.addEventListener('click', () => {
-    panel.querySelectorAll('button[data-bind]').forEach(b => { b.style.outline = ''; });
-    _kbListening = btn.dataset.bind;
-    btn.textContent = 'PRESS A KEY…'; btn.style.outline = '2px solid #ffd27a';
-  }));
-}
 
 // ── 🎯 Crosshair ────────────────────────────────────────────────────────────
 const CROSSHAIR_DEFAULT = { shape: 'cross', color: '#ffffff', opacity: 0.85, size: 10, thickness: 2, gap: 0, dot: 0, outline: false };
@@ -42080,133 +41989,8 @@ function saveCrosshair() {
   try { localStorage.setItem('pvp_crosshair', JSON.stringify(CROSSHAIR)); } catch (e) {}
   applyCrosshair();
 }
-function openCrosshairPanel() {
-  closeOtherDialogs('crosshair-panel');
-  let panel = document.getElementById('crosshair-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'crosshair-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#14120a;border:2px solid #ffcc44;border-radius:8px;padding:22px;color:#fff;font-family:"Courier New",monospace;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const btn = (attrs, label, on) => `<button ${attrs} style="padding:6px 10px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;letter-spacing:1px;border-radius:4px;background:${on ? '#4a3a10' : '#241f10'};color:${on ? '#ffe28a' : '#c9b46a'};border:1px solid ${on ? '#ffcc44' : '#5a4a20'};">${label}</button>`;
-  const slider = (key, label, min, max, step) => `
-    <div style="margin:9px 0;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#f0e2b0;"><span>${label}</span><span id="ch-${key}-val" style="color:#ffe28a;">${CROSSHAIR[key]}</span></div>
-      <input data-ch="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${CROSSHAIR[key]}" style="width:100%;">
-    </div>`;
-  const shapes = [['cross', 'CROSS'], ['crossdot', 'CROSS + DOT'], ['tee', 'T'], ['dot', 'DOT'], ['circle', 'RING']];
-  const swatches = ['#ffffff', '#00ff88', '#ff3b3b', '#ffee44', '#66ccff', '#ff66ff', '#ff9933'];
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #6a5420;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#ffd866;">🎯 CROSSHAIR</div>
-      <button id="ch-close" style="background:#3a2a1a;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="position:relative;height:130px;margin-bottom:12px;border-radius:6px;background:linear-gradient(135deg,#3b4a5a,#1b232c);overflow:hidden;">
-      <div id="ch-preview" style="position:absolute;left:50%;top:50%;width:0;height:0;"></div>
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;" data-no-i18n>${CROSSHAIR_PRESETS.map(([n], i) => btn(`data-preset="${i}"`, n.toUpperCase(), false)).join('')}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;" data-no-i18n>${shapes.map(([k, l]) => btn(`data-shape="${k}"`, l, CROSSHAIR.shape === k)).join('')}</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;" data-no-i18n>
-      ${swatches.map(c => `<button data-color="${c}" style="width:24px;height:24px;border-radius:50%;cursor:pointer;background:${c};border:${CROSSHAIR.color.toLowerCase() === c ? '3px solid #fff' : '2px solid #000'};"></button>`).join('')}
-      <input type="color" id="ch-color" value="${CROSSHAIR.color}" style="width:34px;height:28px;border:none;background:none;cursor:pointer;">
-    </div>
-    ${slider('size', 'SIZE', 2, 30, 1)}
-    ${slider('thickness', 'THICKNESS', 1, 8, 1)}
-    ${slider('gap', 'CENTER GAP', 0, 20, 1)}
-    ${slider('dot', 'DOT SIZE', 0, 8, 1)}
-    ${slider('opacity', 'OPACITY', 0.2, 1, 0.05)}
-    <div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px;">
-      <div style="font-size:11px;letter-spacing:1px;color:#f0e2b0;">BLACK OUTLINE</div>
-      ${btn('id="ch-outline"', CROSSHAIR.outline ? 'ON' : 'OFF', CROSSHAIR.outline)}
-    </div>
-    <button id="ch-reset" style="display:block;width:100%;margin-top:12px;padding:10px;background:#2a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">RESET TO DEFAULT</button>
-  `;
-  const prev = document.getElementById('ch-preview');
-  const refresh = () => buildCrosshairParts(prev, CROSSHAIR);
-  refresh();
-  document.getElementById('ch-close').addEventListener('click', () => panel.style.display = 'none');
-  panel.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => { CROSSHAIR = { ...CROSSHAIR_DEFAULT, ...CROSSHAIR_PRESETS[+b.dataset.preset][1] }; saveCrosshair(); openCrosshairPanel(); }));
-  panel.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => { CROSSHAIR.shape = b.dataset.shape; saveCrosshair(); openCrosshairPanel(); }));
-  panel.querySelectorAll('[data-color]').forEach(b => b.addEventListener('click', () => { CROSSHAIR.color = b.dataset.color; saveCrosshair(); openCrosshairPanel(); }));
-  document.getElementById('ch-color').addEventListener('input', e => { CROSSHAIR.color = e.target.value; saveCrosshair(); refresh(); });
-  panel.querySelectorAll('input[data-ch]').forEach(inp => inp.addEventListener('input', () => {
-    const k = inp.dataset.ch; CROSSHAIR[k] = parseFloat(inp.value);
-    const v = document.getElementById(`ch-${k}-val`); if (v) v.textContent = CROSSHAIR[k];
-    saveCrosshair(); refresh();
-  }));
-  document.getElementById('ch-outline').addEventListener('click', () => { CROSSHAIR.outline = !CROSSHAIR.outline; saveCrosshair(); openCrosshairPanel(); });
-  document.getElementById('ch-reset').addEventListener('click', () => { CROSSHAIR = { ...CROSSHAIR_DEFAULT }; saveCrosshair(); openCrosshairPanel(); });
-}
 applyCrosshair();
 
-// ── 💥 Hitmarker settings (⚙ Settings → Hitmarker): on/off, size, opacity, sound volume, damage numbers. Saved like the crosshair. ──
-let _hmPreview = null;
-function openHitmarkerPanel() {
-  closeOtherDialogs('hitmarker-panel');
-  let panel = document.getElementById('hitmarker-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'hitmarker-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#14120a;border:2px solid #ffcc44;border-radius:8px;padding:22px;color:#fff;font-family:"Courier New",monospace;min-width:300px;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const btn = (attrs, label, on) => `<button ${attrs} style="padding:6px 10px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;letter-spacing:1px;border-radius:4px;background:${on ? '#4a3a10' : '#241f10'};color:${on ? '#ffe28a' : '#c9b46a'};border:1px solid ${on ? '#ffcc44' : '#5a4a20'};">${label}</button>`;
-  const fmt = { size: v => v.toFixed(2) + '×', opacity: v => Math.round(v * 100) + '%', volume: v => Math.round(v * 100) + '%' };
-  const slider = (key, label, min, max, step) => `
-    <div style="margin:9px 0;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#f0e2b0;"><span>${label}</span><span id="hm-${key}-val" style="color:#ffe28a;">${fmt[key](HITMARKER[key])}</span></div>
-      <input data-hm="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${HITMARKER[key]}" style="width:100%;">
-    </div>`;
-  const toggle = (id, label, on) => `<div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 4px;"><div style="font-size:11px;letter-spacing:1px;color:#f0e2b0;">${label}</div>${btn(`id="${id}"`, on ? 'ON' : 'OFF', on)}</div>`;
-  const X = '<i></i><i></i><i></i><i></i>';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #6a5420;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#ffd866;">💥 HITMARKER</div>
-      <button id="hm-close" style="background:#3a2a1a;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="position:relative;height:130px;margin-bottom:10px;border-radius:6px;background:linear-gradient(135deg,#3b4a5a,#1b232c);overflow:hidden;">
-      <div id="hmp-cross" style="position:absolute;left:50%;top:50%;width:0;height:0;"></div>
-      <div id="hmp-x" class="hm-x">${X}</div>
-      <div id="hmp-dmg" class="hm-dmg"></div>
-    </div>
-    <div style="display:flex;gap:6px;margin-bottom:6px;">
-      ${btn('data-test="hit"', 'BODY', false)}${btn('data-test="head"', 'HEADSHOT', false)}${btn('data-test="kill"', 'ELIMINATION', false)}
-    </div>
-    ${toggle('hm-enabled', 'SHOW HITMARKER', HITMARKER.enabled)}
-    ${slider('size', 'SIZE', 0.5, 2, 0.05)}
-    ${slider('opacity', 'OPACITY', 0.2, 1, 0.05)}
-    ${slider('volume', 'HITMARKER SOUND VOLUME', 0, 1, 0.05)}
-    ${toggle('hm-numbers', 'DAMAGE NUMBERS', HITMARKER.numbers)}
-    <div style="margin:14px 0 6px;font-size:11px;letter-spacing:1px;color:#f0e2b0;">KILLCAM (AFTER YOU DIE)</div>
-    <div style="display:flex;gap:6px;">${btn('data-kc="replay"', 'REPLAY', KILLREPLAY_SETTINGS.mode === 'replay')}${btn('data-kc="live"', 'LIVE VIEW', KILLREPLAY_SETTINGS.mode === 'live')}${btn('data-kc="off"', 'OFF', KILLREPLAY_SETTINGS.mode === 'off')}</div>
-    <div style="margin-top:5px;font-size:10px;color:#a8996a;letter-spacing:.5px;">REPLAY: the last seconds through your killer's eyes, slowed for the kill. LIVE VIEW: watch them after you die.</div>
-    <button id="hm-reset" style="display:block;width:100%;margin-top:12px;padding:10px;background:#2a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">RESET TO DEFAULT</button>
-  `;
-  if (_hmPreview) { _hmPreview.view.clear(); _hmPreview.nums.clear(); }
-  const view = makeHitmarkerView(() => document.getElementById('hmp-x')), nums = makeHitNumberLayer(() => document.getElementById('hmp-dmg'));
-  _hmPreview = { view, nums };
-  buildCrosshairParts(document.getElementById('hmp-cross'), CROSSHAIR);       // the player's own crosshair, so they see the two together
-  const test = kind => {
-    if (HITMARKER.enabled) view.play(kind);
-    playHitConfirmSound(kind, kind === 'head' ? 'orange' : 'yellow');
-    if (HITMARKER.numbers) nums.add(kind === 'kill' ? 100 : kind === 'head' ? 54 : 27, kind === 'head');
-  };
-  if (HITMARKER.enabled) view.play('hit');
-  document.getElementById('hm-close').addEventListener('click', () => { view.clear(); nums.clear(); panel.style.display = 'none'; });
-  panel.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', () => test(b.dataset.test)));
-  panel.querySelectorAll('input[data-hm]').forEach(inp => inp.addEventListener('input', () => {
-    const k = inp.dataset.hm; HITMARKER[k] = parseFloat(inp.value); saveHitmarker();
-    const v = document.getElementById(`hm-${k}-val`); if (v) v.textContent = fmt[k](HITMARKER[k]);
-    if (k !== 'volume') test('hit');
-  }));
-  panel.querySelectorAll('[data-kc]').forEach(b => b.addEventListener('click', () => { KILLREPLAY_SETTINGS.mode = b.dataset.kc; saveKillReplaySettings(); openHitmarkerPanel(); }));
-  document.getElementById('hm-enabled').addEventListener('click', () => { HITMARKER.enabled = !HITMARKER.enabled; saveHitmarker(); openHitmarkerPanel(); });
-  document.getElementById('hm-numbers').addEventListener('click', () => { HITMARKER.numbers = !HITMARKER.numbers; saveHitmarker(); openHitmarkerPanel(); });
-  document.getElementById('hm-reset').addEventListener('click', () => { HITMARKER = { ...HITMARKER_DEFAULT }; saveHitmarker(); openHitmarkerPanel(); });
-}
 
 const keys = {};
 // Emote Pack 1 (Andy's guide), in the guide's order and with its rarities; `key` picks it in the wheel. `ease` is the time in and out,
@@ -42353,7 +42137,7 @@ function openEmotes() {
     menu.style.cssText = 'position:fixed;left:50%;bottom:10%;transform:translateX(-50%);width:min(600px,94vw);max-height:70vh;overflow:auto;z-index:9950;background:rgba(12,15,20,.94);border:1px solid #657780;border-radius:8px;padding:14px;color:white;font-family:inherit;';
     const keyName = code => ({ Minus: '-', Equal: '=' }[code] || code.replace(/^(Digit|Key)/, ''));
     menu.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:12px"><strong>EMOTES</strong><button type="button" data-close aria-label="Close emotes">&#215;</button></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px">'
-      + EMOTE_WHEEL.map(e => { const tint = e.rarity === 'Rare' ? '#46a6ff' : '#8d99a6'; return `<button type="button" data-emote="${e.id}" style="min-height:52px;background:#263039;color:white;border:1px solid ${tint};border-radius:6px;cursor:pointer;font-family:inherit;text-align:left;padding:6px 8px"><span style="float:right;opacity:.6">${keyName(e.key)}</span><span style="display:block">${e.name}</span><small style="color:${tint}">${e.rarity || '&nbsp;'}</small></button>`; }).join('') + '</div>';
+      + EMOTE_WHEEL.map(e => { const tint = e.rarity === 'Rare' ? '#46a6ff' : '#8d99a6'; return `<button type="button" data-emote="${e.id}" style="min-height:52px;background:#263039;color:white;border:1px solid ${tint};border-radius:6px;cursor:pointer;font-family:inherit;text-align:left;padding:6px 8px"><span style="float:right;opacity:.6">${keyName(e.key)}</span><span style="display:block">${(n => I18N.exact('Emote: ' + n).replace('Emote: ', ''))(e.name)}</span><small style="color:${tint}">${e.rarity || '&nbsp;'}</small></button>`; }).join('') + '</div>';
     menu.querySelector('[data-close]').addEventListener('click', () => { stopSocialView(); requestPointerLockSafe(); });
     menu.querySelectorAll('[data-emote]').forEach(b => b.addEventListener('click', () => startEmote(b.dataset.emote)));
     document.body.appendChild(menu);
@@ -46655,7 +46439,7 @@ function _replayKill(now) {
   R.killed = true; R.punch = 1;
   showHitmarker('kill'); try { playHitConfirmSound('kill'); playSoundEvent('replay_boom', { volume: 1.0, minGap: 0 }); } catch (e) {}
   const fl = R.ui.flash; fl.style.transition = 'none'; fl.style.opacity = '0.55'; requestAnimationFrame(() => { fl.style.transition = 'opacity .6s'; fl.style.opacity = '0'; });
-  R.ui.title.textContent = 'ELIMINATED BY ' + R.killerName;
+  R.ui.title.textContent = I18N.t('ELIMINATED BY {who}', { who: R.killerName });
   R.ui.sub.textContent = [R.weaponName, Math.round(R.dist) + ' m', R.head ? 'HEADSHOT' : ''].filter(Boolean).join('  ·  ').toUpperCase();
   R.ui.banner.style.opacity = '1'; R.ui.banner.style.transform = 'translateY(0)';
 }
@@ -59278,7 +59062,7 @@ function uiDialog({ message, okText = 'OK', cancelText = null, input = null, con
       ${input !== null ? '<input class="ui-dialog-input" maxlength="64" autocomplete="off"' + (password ? ' type="password"' : '') + '>' : ''}
       <div class="ui-dialog-btns">${cancelText ? '<button type="button" class="ui-cancel"></button>' : ''}<button type="button" class="ui-ok"></button></div>
     </div>`;
-    wrap.querySelector('.ui-dialog-msg').textContent = I18N.t(String(message ?? ''));
+    wrap.querySelector('.ui-dialog-msg').textContent = I18N.t(String(message ?? '')).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
     const ok = wrap.querySelector('.ui-ok'), cancel = wrap.querySelector('.ui-cancel'), inp = wrap.querySelector('.ui-dialog-input');
     ok.textContent = okText;
     if (cancel) cancel.textContent = cancelText;
@@ -60754,7 +60538,7 @@ function updateAmmoHint() {
   }
   hint.className = state;
   hint.textContent = state === 'low' ? 'LOW AMMO'
-    : state === 'empty' ? (currentWeapon.id==='harpoon_gun' ? (isTouchUI() ? 'TAP ↻ TO RECALL' : 'RIGHT-CLICK TO RECALL') : isTouchUI() ? 'TAP ↻ TO RELOAD' : 'PRESS R TO RELOAD')
+    : state === 'empty' ? (currentWeapon.id==='harpoon_gun' ? (isTouchUI() ? 'TAP ↻ TO RECALL' : 'RIGHT-CLICK TO RECALL') : isTouchUI() ? 'TAP ↻ TO RELOAD' : I18N.t('PRESS ' + keyLabel(keyBoundTo('reload')) + ' TO RELOAD'))
     : state === 'out' ? 'OUT OF AMMO · SWITCH WEAPON' : '';
   if (box) { box.classList.toggle('low', state === 'low'); box.classList.toggle('empty', state === 'empty'); box.classList.toggle('out', state === 'out'); }
   const rb = document.getElementById('btn-reload-mobile');
@@ -60989,63 +60773,6 @@ function updateFloatDamage() {
     o.el.style.opacity = String(P.opacity);
     o.el.style.transform = 'translate(-50%,-100%) scale(' + P.scale.toFixed(3) + ')';
   }
-}
-function openFloatDmgPanel() {
-  closeOtherDialogs('floatdmg-panel');
-  let panel = document.getElementById('floatdmg-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'floatdmg-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#12100a;border:2px solid #ffcc44;border-radius:8px;padding:22px;color:#fff;font-family:"Courier New",monospace;width:380px;max-width:92vw;max-height:90vh;overflow-y:auto;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const btn = (attrs, label, on) => `<button ${attrs} style="padding:6px 10px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;letter-spacing:1px;border-radius:4px;background:${on ? '#4a3a10' : '#1c1a12'};color:${on ? '#ffe28a' : '#d8cfa8'};border:1px solid ${on ? '#ffcc44' : '#6a5420'};">${label}</button>`;
-  const toggle = (id, label, on) => `<div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 4px;"><div style="font-size:11px;letter-spacing:1px;color:#f0e2b0;">${label}</div>${btn('id="' + id + '"', on ? 'ON' : 'OFF', on)}</div>`;
-  const fmt = { life: v => v.toFixed(2) + ' s', pop: v => Math.round(v * 100) + '%' };
-  const slider = (key, label, min, max, step) => `<div style="margin:9px 0;"><div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#f0e2b0;"><span>${label}</span><span id="fd-${key}-val" style="color:#ffe28a;">${fmt[key](FLOATDMG[key])}</span></div><input data-fd="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${FLOATDMG[key]}" style="width:100%;"></div>`;
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #6a5420;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#ffd866;">💥 FLOATING DAMAGE</div>
-      <button id="fd-close" style="background:#3a2a1a;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div id="fd-stage" style="position:relative;height:120px;margin-bottom:10px;border-radius:6px;background:linear-gradient(135deg,#3b4a5a,#1b232c);overflow:hidden;"></div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">${btn('data-fdtest="body"', 'BODY', false)}${btn('data-fdtest="head"', 'HEADSHOT', false)}${btn('data-fdtest="kill"', 'ELIMINATION', false)}</div>
-    <select id="fd-symbol-preview" aria-label="Damage symbol preview" style="width:100%;min-height:44px;background:#141c24;color:#f2f5fa;font:14px system-ui,sans-serif;border:1px solid #52616f;border-radius:4px;">
-      ${PVP_DAMAGE_SYMBOLS.groups.map(([label,items]) => '<optgroup label="' + label + '">' + items.map(([id,name]) => '<option value="' + id + '">' + name + '</option>').join('') + '</optgroup>').join('')}
-    </select>
-    ${toggle('fd-on', 'FLOATING DAMAGE NUMBERS', FLOATDMG.on)}
-    ${slider('life', 'NUMBER DURATION', 0.4, 1.5, 0.05)}
-    ${slider('pop', 'POP ANIMATION SCALE', 1, 1.5, 0.05)}
-    ${toggle('fd-combine', 'COMBINE RAPID-FIRE DAMAGE NUMBERS', FLOATDMG.combine)}
-    ${toggle('fd-kill', 'SPECIAL RED NUMBERS ON ELIMINATION', FLOATDMG.kill)}
-    <div style="margin:14px 0 6px;font-size:11px;letter-spacing:1px;color:#f0e2b0;">WHICH DAMAGE SHOULD BE DISPLAYED?</div>
-    <div style="display:flex;gap:6px;">${btn('data-fdmode="raw"', 'RAW DAMAGE', FLOATDMG.mode === 'raw')}${btn('data-fdmode="effective"', 'EFFECTIVE DAMAGE', FLOATDMG.mode === 'effective')}</div>
-    <div style="margin-top:5px;font-size:10px;color:#a8996a;letter-spacing:.5px;">RAW: 120 even if the target had 40 left. EFFECTIVE: 40.</div>
-    <button id="fd-reset" style="display:block;width:100%;margin-top:12px;padding:10px;background:#2a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">RESET TO DEFAULTS</button>`;
-  const stage = document.getElementById('fd-stage');
-  const test = kind => {                                                          // the very same look and curve, played in the box
-    const head = kind === 'head', lethal = kind === 'kill';
-    const id = kind === 'body' ? 'hit' : kind;
-    const def = PVP_DAMAGE_SYMBOLS.catalog[id] || PVP_DAMAGE_SYMBOLS.catalog.hit;
-    const L = { ...floatDmgLook(head ? 999 : lethal ? 125 : 120, head, lethal), kind: id, color: def.color, label: def.label };
-    const el = document.createElement('div'); el.setAttribute('style', FLOATDMG_STYLE);
-    PVP_DAMAGE_SYMBOLS.paint(el, L); el.style.fontSize = L.size + 'px'; el.style.position = 'absolute';
-    el.style.left = (50 + (Math.random() - 0.5) * 30) + '%'; el.style.top = '78px'; stage.appendChild(el);
-    const t0 = performance.now(), life = FLOATDMG.life * 1000, pop = FLOATDMG.pop * (lethal && FLOATDMG.kill ? 1.1 : 1);
-    const tick = () => { const t = (performance.now() - t0) / life; if (t >= 1 || !el.isConnected) { el.remove(); return; } const P = floatDmgPose(t, pop); el.style.top = (78 - P.rise) + 'px'; el.style.opacity = String(P.opacity); el.style.transform = 'translate(-50%,-100%) scale(' + P.scale.toFixed(3) + ')'; requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-  };
-  test('body');
-  document.getElementById('fd-symbol-preview').onchange = e => test(e.target.value);
-  document.getElementById('fd-close').addEventListener('click', () => { panel.style.display = 'none'; });
-  panel.querySelectorAll('[data-fdtest]').forEach(b => b.addEventListener('click', () => test(b.dataset.fdtest)));
-  panel.querySelectorAll('input[data-fd]').forEach(inp => inp.addEventListener('input', () => { const k = inp.dataset.fd; FLOATDMG[k] = parseFloat(inp.value); saveFloatDmg(); const v = document.getElementById('fd-' + k + '-val'); if (v) v.textContent = fmt[k](FLOATDMG[k]); test('body'); }));
-  panel.querySelectorAll('[data-fdmode]').forEach(b => b.addEventListener('click', () => { FLOATDMG.mode = b.dataset.fdmode; saveFloatDmg(); openFloatDmgPanel(); }));
-  document.getElementById('fd-on').addEventListener('click', () => { FLOATDMG.on = !FLOATDMG.on; saveFloatDmg(); openFloatDmgPanel(); });
-  document.getElementById('fd-combine').addEventListener('click', () => { FLOATDMG.combine = !FLOATDMG.combine; saveFloatDmg(); openFloatDmgPanel(); });
-  document.getElementById('fd-kill').addEventListener('click', () => { FLOATDMG.kill = !FLOATDMG.kill; saveFloatDmg(); openFloatDmgPanel(); });
-  document.getElementById('fd-reset').addEventListener('click', () => { FLOATDMG = { ...FLOATDMG_DEFAULT }; saveFloatDmg(); openFloatDmgPanel(); });
 }
 
 function updateDamageNumbers() {
@@ -65883,9 +65610,7 @@ socket.on('init', data => {
 socket.on('connect_error', () => {
   const el = document.getElementById('err');
   el.style.display = 'block';
-  el.textContent = IS_LOCAL_DEV
-    ? 'Cannot reach the game server. Start it, then open http://localhost:3001'
-    : 'Lost connection to the game server. Reconnecting…';
+  el.textContent = IS_LOCAL_DEV ? 'Cannot reach the game server. Start it, then open http://localhost:3001' : 'No connection. Trying again…';
 });
 socket.on('connect', () => {
   const el = document.getElementById('err');
@@ -66943,7 +66668,7 @@ function syncAbilityButton() {
   if (ring) ring.style.setProperty('--cd', Math.round(pct * 100) + '%');
 }
 const isTouchUI = () => document.body.classList.contains('touch-ui');
-const fKeyHint = cap => isTouchUI() ? (cap ? 'Tap START' : 'tap START') : (cap ? 'Press F' : 'press F');
+const fKeyHint = cap => isTouchUI() ? (cap ? 'Tap START' : 'tap START') : (cap ? 'Press ' : 'press ') + keyLabel(keyBoundTo('interact'));
 
 // ── Grenade functions ──────────────────────────────────────────────────────
 function makeWorldGrenadeMesh() {
@@ -70470,13 +70195,13 @@ function hydrateLoadoutPreviews(root = document) {
   const draw = img => {
     const id = img.dataset.loadoutIcon;
     if (!id) return;
-    const src = weaponIconURL(id, true, !!img.closest('#loadout-screen'));
+    const src = weaponIconURL(id, true, !!img.closest('#loadout-screen, #shop-screen'));
     if (src) img.src = src;
     else img.closest('.lc-preview')?.classList.add('empty');
     img.removeAttribute('data-loadout-icon');
   };
   const fill = img => {
-    if (!img.closest('#loadout-screen')) return draw(img);
+    if (!img.closest('#loadout-screen, #shop-screen')) return draw(img);
     _tileQueue.push(() => draw(img));
     if (!_tilePumping) { _tilePumping = true; setTimeout(pumpTileQueue, 0); }
   };
@@ -73992,45 +73717,6 @@ function matchAnalysisOnEnd(winner) {
   }
   return m;
 }
-function openMatchAnalysis() {
-  closeOtherDialogs('match-analysis-panel');
-  try { releasePointer(); } catch (e) {}
-  const hist = matchHistory(), cur = hist[hist.length - 1];
-  let panel = document.getElementById('match-analysis-panel');
-  if (!panel) {
-    panel = document.createElement('div'); panel.id = 'match-analysis-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9960;background:#0b141a;border:2px solid #44ddff;border-radius:8px;padding:20px;color:#fff;font-family:"Courier New",monospace;width:min(640px,94vw);max-height:92vh;overflow:auto;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const head = t => `<div style="font-size:11px;letter-spacing:2px;color:#7fd8ea;margin:16px 0 6px;">${t}</div>`;
-  if (!cur) {
-    panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:17px;letter-spacing:3px;color:#7fe0f2;">📊 MATCH ANALYSIS</div><button id="ma-close" style="background:#2a1f1f;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button></div><div style="margin:18px 0;color:#9ec9d3;">No matches on record yet. Finish a match (a few shots at least) and its report appears here and on the results screen.</div>`;
-    panel.querySelector('#ma-close').addEventListener('click', () => { panel.style.display = 'none'; });
-    return;
-  }
-  const idx = hist.indexOf(cur), past = hist.slice(0, idx), A = analyzeMatch(cur, past);
-  const when = new Date(cur.t), dstr = when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  const arrow = r => r.better === null ? '<span style="color:#7fa0aa;">–</span>' : r.better ? '<span style="color:#6dffa0;">▲</span>' : '<span style="color:#ff7a6a;">▼</span>';
-  const rows = A.rows.map(r => `<tr><td>${r.label}</td><td style="color:#aaf0ff;font-weight:bold;">${r.value == null ? '–' : r.fmt(r.value)}</td><td style="color:#9ec9d3;">${r.base == null ? '–' : r.fmt(r.base)}</td><td>${arrow(r)}</td></tr>`).join('');
-  const wrows = cur.top.map(w => `<tr><td>${weaponDisplayName(w[0])}</td><td>${w[1]}</td><td>${w[2]}</td><td>${w[1] ? Math.round(Math.min(1, w[2] / w[1]) * 100) : 0}%</td><td>${w[2] ? Math.round(w[3] / w[2] * 100) : 0}%</td><td>${w[4]}</td><td>${w[5]}</td></tr>`).join('');
-  const srows = A.sens.map(g => `<tr${g.sens === Math.round(cur.sens * 20) / 20 ? ' style="color:#aaf0ff;font-weight:bold;"' : ''}><td>${g.sens.toFixed(2)}×</td><td>${g.n}</td><td>${g.acc == null ? '–' : Math.round(g.acc * 100) + '%'}</td><td>${g.hs == null ? '–' : Math.round(g.hs * 100) + '%'}</td><td>${g.dpm == null ? '–' : Math.round(g.dpm)}</td></tr>`).join('');
-  const recent = hist.slice(-10).map(m => { const mm = matchMetrics(m); return `<tr${m === cur ? ' style="color:#aaf0ff;font-weight:bold;"' : ''}><td>${new Date(m.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td><td>${String(m.mode).toUpperCase()}</td><td>${m.win === 1 ? 'W' : m.win === 0 ? 'L' : '–'}</td><td><span style="display:inline-block;height:7px;width:${Math.round((mm.acc || 0) * 80)}px;background:#44ddff;border-radius:3px;"></span> ${mm.acc == null ? '–' : Math.round(mm.acc * 100) + '%'}</td><td>${mm.hs == null ? '–' : Math.round(mm.hs * 100) + '%'}</td><td>${mm.dpm == null ? '–' : Math.round(mm.dpm)}</td><td>${m.kills}/${m.deaths}</td><td>${(m.sens || 1).toFixed(2)}×</td></tr>`; }).join('');
-  const T = 'width:100%;font-size:11px;border-collapse:collapse;color:#cfeff6;', TH = 'color:#7fb6c4;text-align:left;';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:17px;letter-spacing:3px;color:#7fe0f2;">📊 MATCH ANALYSIS</div><button id="ma-close" style="background:#2a1f1f;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button></div>
-    <div style="margin-top:6px;font-size:12px;color:#9ec9d3;">${String(cur.mode).toUpperCase()} · ${cur.map || ''} · ${Math.floor(cur.secs / 60)}:${String(cur.secs % 60).padStart(2, '0')} · ${dstr} · ${cur.win === 1 ? 'WIN' : cur.win === 0 ? 'LOSS' : 'DRAW'} · ${(cur.sens || 1).toFixed(2)}× sensitivity · FOV ${cur.fov}</div>
-    ${head('THIS MATCH AGAINST YOUR LAST ' + (A.base || 0) + ' ' + (A.base === 1 ? 'MATCH' : 'MATCHES'))}
-    <table style="${T}"><tr style="${TH}"><th></th><th>THIS MATCH</th><th>YOUR AVERAGE</th><th></th></tr>${rows}</table>
-    ${head('WHAT STANDS OUT')}<ul style="margin:0;padding-left:18px;font-size:12px;line-height:1.6;color:#d8f4fa;">${A.notes.map(n => `<li>${n}</li>`).join('')}</ul>
-    ${cur.top.length ? head('WEAPONS') + `<table style="${T}"><tr style="${TH}"><th>WEAPON</th><th>SHOTS</th><th>HITS</th><th>ACC</th><th>HS</th><th>DMG</th><th>KILLS</th></tr>${wrows}</table>` : ''}
-    ${head('YOUR RESULTS BY SENSITIVITY')}<table style="${T}"><tr style="${TH}"><th>SENS</th><th>MATCHES</th><th>ACC</th><th>HS</th><th>DMG/MIN</th></tr>${srows}</table>
-    ${head('RECENT MATCHES')}<table style="${T}"><tr style="${TH}"><th>DAY</th><th>MODE</th><th></th><th>ACCURACY</th><th>HS</th><th>DMG/MIN</th><th>K/D</th><th>SENS</th></tr>${recent}</table>
-    <div style="display:flex;gap:8px;margin-top:16px;"><button id="ma-aim" style="flex:1;padding:9px;background:#10303a;color:#aaf0ff;border:1px solid #44ddff;cursor:pointer;font-family:inherit;letter-spacing:1px;border-radius:4px;">🎯 AIM LAB</button><button id="ma-clear" style="flex:1;padding:9px;background:#2a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:1px;border-radius:4px;">CLEAR HISTORY</button></div>`;
-  panel.querySelector('#ma-close').addEventListener('click', () => { panel.style.display = 'none'; });
-  panel.querySelector('#ma-aim').addEventListener('click', () => { panel.style.display = 'none'; try { openAimLab(); } catch (e) {} });
-  panel.querySelector('#ma-clear').addEventListener('click', () => { try { localStorage.removeItem(MATCH_HISTORY_KEY); } catch (e) {} _lastMatchSummary = null; openMatchAnalysis(); });
-}
 
 // ── 🎯 PRACTICE RANGE 2.0 ────────────────────────────────────────────────────────────────────────────────────────────
 // The range was thirteen boards, two of them sliding, and a counter that scored KILLS as hits. Now: P opens the range
@@ -76627,368 +76313,6 @@ function loop() {
 }
 
 // ── Loadout screen ─────────────────────────────────────────────────────────
-// ── 🛒 Standalone SHOP screen (separate from the loadout / ready flow) ──
-let shopTab = 'bundles'; // 'bundles' | 'primary' | 'secondary' | 'melee' | 'utility'
-let shopMediaObserver=null;
-function openShop() {
-  if (!currentUser) { alert('Log in first.'); return; }
-  closeOtherDialogs();
-  let scr = document.getElementById('shop-screen');
-  if (!scr) {
-    scr = document.createElement('div');
-    scr.id = 'shop-screen';
-    scr.style.cssText = 'display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(5,5,15,0.97);z-index:200;color:#fff;font-family:"Courier New",monospace;overflow-y:auto;padding:24px;';
-    document.body.appendChild(scr);
-  }
-  scr.style.display = 'block';
-  renderShop();
-  // The donut store's tab cannot be drawn until the server has said whether it
-  // exists at all, so the first open draws without it and redraws when it knows.
-  if (PAYMENT_STATE === null) loadPaymentState().then(() => { if (document.getElementById('shop-screen')?.style.display === 'block') renderShop(); });
-}
-function closeShop() {
-  const scr = document.getElementById('shop-screen');
-  if (scr) scr.style.display = 'none';
-}
-
-function renderShop() {
-  shopMediaObserver?.disconnect();
-  const scr = document.getElementById('shop-screen');
-  if (!scr || !currentUser) return;
-  const credits = currentUser.isAdmin ? '∞' : (currentUser.credits ?? 0);
-  const frags   = currentUser.isAdmin ? '∞' : (currentUser.fragments ?? 0);
-  const ch = currentUser.chests || { common: 0, rare: 0 };
-  const tabs = [
-    ...(PAYMENT_STATE && PAYMENT_STATE.enabled ? [['donuts', '💳 GET DONUTS']] : []),
-    ['bundles',   'BUNDLES'],
-    ['abilities', 'ABILITIES'],
-    ['primary',   'PRIMARY'],
-    ['secondary', 'SECONDARY'],
-    ['melee',     'MELEE'],
-    ['utility',   'UTILITY'],
-    ['chests',    'CASES'],
-    ['wheel',     'WHEEL'],
-    ['upgrade',   'UPGRADES'],
-  ];
-  scr.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #444;padding-bottom:10px;margin-bottom:14px;">
-      <div class="shop-title">SUPPLY SHOP</div>
-      <div style="display:flex;gap:14px;align-items:center;">
-        <span class="shop-wallet">${credits} donuts</span>
-        <span>${frags} fragments</span>
-        <span>${ch.common}/${ch.rare} cases</span>
-        <button id="shop-close" style="padding:6px 14px;background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:2px;border-radius:4px;">✕ CLOSE</button>
-      </div>
-    </div>
-    <div id="shop-tabs" style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;"></div>
-    <div id="shop-body" style="display:flex;gap:10px;flex-wrap:wrap;"></div>
-  `;
-  const tabsEl = scr.querySelector('#shop-tabs');
-  for (const [id, label] of tabs) {
-    const b = document.createElement('button');
-    const active = shopTab === id;
-    b.textContent = label;
-    b.setAttribute('role','tab');b.setAttribute('aria-selected',String(active));
-    b.style.cssText = `padding:7px 14px;background:${active ? '#2a2a4a' : '#1a1a1a'};color:${active ? '#aaccff' : '#888'};border:1px solid ${active ? '#6699ff' : '#444'};cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:2px;border-radius:4px;`;
-    b.addEventListener('click', () => { shopTab = id; renderShop(); });
-    tabsEl.appendChild(b);
-  }
-  scr.querySelector('#shop-close').addEventListener('click', closeShop);
-  const body = scr.querySelector('#shop-body');
-  if (shopTab === 'donuts')       renderShopDonuts(body);
-  else if (shopTab === 'bundles') renderShopBundles(body);
-  else if (shopTab === 'abilities') renderShopAbilities(body);
-  else if (shopTab === 'chests')  renderShopChests(body);
-  else if (shopTab === 'wheel')   renderShopWheel(body);
-  else if (shopTab === 'upgrade') renderShopUpgrades(body);
-  else                            renderShopItems(body, shopTab);
-}
-
-// ── 💳 Donuts for real money ───────────────────────────────────────────────
-// The browser never credits anything: it asks the server for a Stripe Checkout
-// link, the player pays on Stripe's own page, and a signed webhook tells the
-// server to add the donuts. Coming back to the game with ?paid=... in the URL
-// proves nothing, so all it does is re-ask the server for the balance.
-let PAYMENT_STATE = null;   // null = not asked yet, then { enabled, packs }
-async function loadPaymentState() {
-  try {
-    const r = await fetch(SERVER.base + '/shop/payments');
-    PAYMENT_STATE = await r.json();
-  } catch (e) { PAYMENT_STATE = { enabled: false, packs: [] }; }
-  return PAYMENT_STATE;
-}
-async function refreshBalance() {
-  if (!currentUser || currentUser.guest) return false;
-  const r = await authRequest('/shop/inventory', { username: currentUser.username, password: currentUser.password });
-  if (!r || r.error) return false;
-  currentUser.credits = r.credits ?? currentUser.credits;
-  currentUser.fragments = r.fragments ?? currentUser.fragments;
-  currentUser.chests = r.chests || currentUser.chests;
-  currentUser.purchased = r.purchased || currentUser.purchased;
-  currentUser.skinCasePacks = r.skinCasePacks || currentUser.skinCasePacks;
-  currentUser.skinInventory = r.skinInventory || currentUser.skinInventory;
-  updateUserInfoBar();
-  if (document.getElementById('shop-screen')?.style.display === 'block') renderShop();
-  return true;
-}
-async function buyDonutPack(packId) {
-  if (!currentUser) { uiAlert('Log in first.'); return; }
-  if (currentUser.guest) { uiAlert('Guest profiles live on this device only. Make an account with a nickname and password first, or the donuts go nowhere.'); return; }
-  const pack = (PAYMENT_STATE?.packs || []).find(p => p.id === packId);
-  if (!pack) return;
-  const ok = await uiConfirm(
-    'Buy ' + pack.donuts.toLocaleString('en-US') + ' donuts for ' + pack.price + '?\n\n' +
-    'Ask whoever owns the card first — this is real money, and it is spent the moment you pay.\n\n' +
-    'You will be sent to Stripe to pay. Donuts land in your account a few seconds later.');
-  if (!ok) return;
-  const r = await authRequest('/shop/checkout', { username: currentUser.username, password: currentUser.password, packId });
-  if (!r || r.error || !r.url) { uiAlert('❌ ' + (r?.error || 'could not start the payment')); return; }
-  const w = window.open(r.url, '_blank', 'noopener');
-  if (!w) location.href = r.url;            // popup blocked: go there in this tab
-}
-// Back from Stripe. The webhook may land a second or two after the player does,
-// so ask a few times before giving up rather than showing a stale balance.
-async function collectPaidDonuts() {
-  let params;
-  try { params = new URLSearchParams(location.search); } catch (e) { return; }
-  const paid = params.get('paid');
-  if (!paid) return;
-  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
-  if (paid === 'cancelled') { uiAlert('Payment cancelled. Nothing was charged.'); return; }
-  const before = currentUser?.credits ?? 0;
-  for (let i = 0; i < 6; i++) {
-    await refreshBalance();
-    if ((currentUser?.credits ?? 0) > before) {
-      uiAlert('✅ Thank you! ' + ((currentUser.credits - before).toLocaleString('en-US')) + ' donuts added.');
-      return;
-    }
-    await new Promise(r => setTimeout(r, 1500));
-  }
-  uiAlert('Payment received, but the donuts have not shown up yet. They will — check your balance in a minute.');
-}
-function renderShopDonuts(body) {
-  const packs = PAYMENT_STATE?.packs || [];
-  body.innerHTML = `
-    <div style="width:100%;font-size:11px;color:#aaa;margin-bottom:14px;letter-spacing:1px;line-height:1.6;">
-      Donuts for real money. Everything they buy is cosmetic or a weapon unlock — nothing here
-      makes you harder to kill.<br>
-      <span style="color:#ff9966;">Ask whoever owns the card before you buy anything.</span>
-      Payment is handled by Stripe; this game never sees your card.
-    </div>
-    ${packs.map(p => `
-      <div style="width:190px;background:#141822;border:1px solid #33506a;border-radius:8px;padding:14px;text-align:center;">
-        <div style="font-size:26px;">🍩</div>
-        <div style="font-size:15px;color:#ffdd55;font-weight:bold;margin-top:4px;">${p.donuts.toLocaleString('en-US')}</div>
-        <div style="font-size:10px;color:#8899aa;letter-spacing:1px;margin:2px 0 10px;">${p.name.toUpperCase()}</div>
-        <button data-pack="${p.id}" class="donut-pack-btn" style="width:100%;padding:8px;background:#1d3a24;color:#88ff99;border:1px solid #55cc77;border-radius:4px;font-family:inherit;font-size:12px;letter-spacing:1px;cursor:pointer;">${p.price}</button>
-      </div>`).join('')}
-    <div style="width:100%;font-size:10px;color:#667;margin-top:16px;line-height:1.6;">
-      Paid and nothing arrived? <button id="donut-refresh" style="padding:4px 10px;background:#182438;color:#88ccff;border:1px solid #66aaff;border-radius:4px;font-family:inherit;font-size:10px;cursor:pointer;">REFRESH BALANCE</button>
-    </div>`;
-  body.querySelectorAll('.donut-pack-btn').forEach(b =>
-    b.addEventListener('click', () => buyDonutPack(b.dataset.pack)));
-  const rb = body.querySelector('#donut-refresh');
-  if (rb) rb.addEventListener('click', () => refreshBalance());
-}
-
-function renderShopChests(body) {
-  const ch = currentUser.chests || { common: 0, rare: 0 };
-  const passActive = adminPassActive();
-  const minsLeft = Math.ceil(adminPassMsLeft() / 60000);
-  body.innerHTML = `
-    <div style="width:100%;font-size:11px;color:#aaa;margin-bottom:14px;letter-spacing:1px;">
-      Open chests to get 🧩 weapon fragments + ${CURRENCY_ICON} donuts.
-      Use 100 fragments to unlock any weapon, or upgrade ones you own.
-      Earn chests by playing matches (chance per match), or buy them here.
-    </div>
-    <div style="width:100%;background:linear-gradient(135deg,#3a1a1a,#2a1a3a);border:2px solid #ff8844;border-radius:6px;padding:14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
-      <div>
-        <div style="font-size:17px;font-weight:bold;color:#ffcc88;letter-spacing:2px;">🪖 ADMIN PASS · 10 MINUTES</div>
-        <div style="font-size:11px;color:#ddc;margin-top:4px;">Unlocks EVERY weapon (admin items included) for one 10-minute window. Try anything.</div>
-        ${passActive ? `<div style="font-size:12px;color:#88ff99;margin-top:6px;">✓ ACTIVE — ${minsLeft} min left</div>` : ''}
-      </div>
-      <button id="buy-admin-pass" ${passActive ? 'disabled' : ''} style="padding:10px 22px;background:${passActive ? '#222' : '#3a1a1a'};color:${passActive ? '#666' : '#ffcc88'};border:1px solid ${passActive ? '#444' : '#ff8844'};font-size:13px;letter-spacing:2px;cursor:${passActive ? 'default' : 'pointer'};border-radius:4px;font-family:inherit;">
-        ${passActive ? 'ACTIVE' : `BUY · ${money(ADMIN_PASS_COST)}`}
-      </button>
-    </div>
-  `;
-  const ap = body.querySelector('#buy-admin-pass');
-  if (ap) ap.addEventListener('click', async () => { if (await buyAdminPass()) renderShop(); });
-  for (const type of ['common', 'rare']) {
-    const have = ch[type] || 0;
-    const cost = CHEST_PRICES_CLIENT[type];
-    const isRare = type === 'rare';
-    const card = document.createElement('div');
-    card.style.cssText = `min-width:240px;background:#0f1018;border:2px solid ${isRare ? '#aa66ff' : '#888'};border-radius:6px;padding:14px;margin-right:10px;`;
-    card.innerHTML = `
-      <div style="font-size:22px;font-weight:bold;color:${isRare ? '#cc99ff' : '#ccc'};">${isRare ? '🟣 RARE' : '📦 COMMON'} CHEST</div>
-      <div style="font-size:11px;color:#aaa;margin:6px 0 10px;line-height:1.5;">
-        ${isRare ? `2,625-6,000 frags · 2,250-7,500 ${CURRENCY_NAME} · 5% chance of a free weapon` : `750-1,875 frags · 0-2,250 ${CURRENCY_NAME}`}
-      </div>
-      <div style="font-size:13px;margin-bottom:10px;">You have: <b style="color:${isRare ? '#cc99ff' : '#ccc'};">${have}</b></div>
-      <div style="display:flex;gap:6px;">
-        <button class="open" ${have <= 0 ? 'disabled' : ''} style="flex:1;padding:8px;background:${have > 0 ? '#1a2a1a' : '#222'};color:${have > 0 ? '#88ff99' : '#555'};border:1px solid ${have > 0 ? '#88ff99' : '#444'};font-size:12px;cursor:${have > 0 ? 'pointer' : 'not-allowed'};border-radius:4px;font-family:inherit;">OPEN</button>
-        <button class="buy" style="flex:1;padding:8px;background:#1a1a2a;color:#aabbff;border:1px solid #6688cc;font-size:12px;cursor:pointer;border-radius:4px;font-family:inherit;">BUY ${money(cost)}</button>
-      </div>
-    `;
-    const o = card.querySelector('.open');
-    const b = card.querySelector('.buy');
-    o.addEventListener('click', async () => { if (await openChest(type)) renderShop(); });
-    b.addEventListener('click', async () => { if (await buyChest(type)) renderShop(); });
-    body.appendChild(card);
-  }
-}
-
-function renderShopWheel(body) {
-  body.innerHTML = `
-    <div style="width:100%;font-size:11px;color:#aaa;margin-bottom:14px;letter-spacing:1px;">
-      🎡 Spin the wheel for donuts, fragments, or — if you're VERY lucky (0.3%) — a free rare weapon.
-      1 free spin per day; extra spins cost ${money(100)}.
-    </div>
-    <div style="display:flex;flex-direction:column;align-items:center;width:100%;">
-      <div id="wheel-visual" style="width:280px;height:280px;border-radius:50%;border:8px solid #ffdd55;background:conic-gradient(#ffdd55 0deg 162deg,#aaccff 162deg 288deg,#88ff99 288deg 338deg,#ff8866 338deg 358deg,#cc99ff 358deg 360deg);display:flex;align-items:center;justify-content:center;font-size:60px;transition:transform 4s cubic-bezier(0.2,0.85,0.2,1);">🎡</div>
-      <div id="wheel-result" style="margin-top:18px;font-size:18px;letter-spacing:2px;color:#ffdd55;min-height:30px;text-align:center;"></div>
-      <button id="wheel-spin" style="margin-top:16px;padding:12px 40px;background:#3a2a1a;color:#ffdd55;border:2px solid #ffdd55;font-size:16px;letter-spacing:3px;cursor:pointer;border-radius:6px;font-family:inherit;">
-        ${currentUser.freeSpinAvailable || currentUser.isAdmin ? '🎁 FREE SPIN' : `SPIN · ${money(100)}`}
-      </button>
-    </div>
-  `;
-  const wheel = body.querySelector('#wheel-visual');
-  const out = body.querySelector('#wheel-result');
-  let rot = 0;
-  body.querySelector('#wheel-spin').addEventListener('click', async () => {
-    out.textContent = 'Spinning…';
-    rot += 360 * 5 + Math.random() * 360;
-    wheel.style.transform = `rotate(${rot}deg)`;
-    const res = await spinWheel();
-    setTimeout(() => {
-      if (!res) { out.textContent = '— spin failed —'; return; }
-      const lines = [];
-      if (res.kind === 'jackpot' && res.weapon) lines.push(`✨ JACKPOT! Unlocked: ${res.weapon}`);
-      else if (res.kind === 'bigBundle')         lines.push(`💎 BIG BUNDLE: +${money(res.credits || 0)} · +${res.fragments || 0}🧩`);
-      else if (res.kind === 'smallRare')         lines.push(`✨ RARE: ${res.credits ? `+${money(res.credits)}` : `+${res.fragments}🧩`}`);
-      else if (res.kind === 'bigFragments')      lines.push(`🧩 +${res.fragments} fragments!`);
-      else if (res.kind === 'fragments')         lines.push(`🧩 +${res.fragments} fragments`);
-      else if (res.kind === 'credits')           lines.push(`${CURRENCY_ICON} +${res.credits} donuts`);
-      out.innerHTML = lines.join('<br/>');
-      // Re-render so the spin button updates (free → paid)
-      setTimeout(renderShop, 2200);
-    }, 4000);
-  });
-}
-
-function renderShopUpgrades(body) {
-  body.innerHTML = `
-    <div style="width:100%;font-size:11px;color:#aaa;margin-bottom:14px;letter-spacing:1px;">
-      ✨ Spend fragments to upgrade weapons you own. Each stat can be levelled up to ${MAX_LEVELS_PER_STAT} times independently — max +120% damage, +250% mag, -85% reload.<br>
-      Costs scale: ${UPGRADE_COSTS_CLIENT.join(' / ')} fragments per level. Effects per level: +12% damage, +25% magazine, -15% reload time.
-    </div>
-  `;
-  const owned = [...FREE_WEAPONS, ...(currentUser.purchased || [])];
-  const uniq  = [...new Set(owned)];
-  for (const id of uniq) {
-    const w = WEAPONS.find(x => x.id === id) || MELEE_ITEMS.find(x => x.id === id) || SUPPORT_ITEMS.find(x => x.id === id);
-    if (!w || w.id==='harpoon_gun') continue;
-    // Only primary/secondary upgrades affect gameplay right now — filter to slot-bearing items
-    if (w.slot !== 'primary' && w.slot !== 'secondary') continue;
-    const up = getWeaponUpgrades(id);
-    const total = totalUpgradeLevels(id);
-    const fullyMaxed = up.damage >= MAX_LEVELS_PER_STAT && up.mag >= MAX_LEVELS_PER_STAT && up.reload >= MAX_LEVELS_PER_STAT;
-    const card = document.createElement('div');
-    card.style.cssText = 'min-width:240px;max-width:270px;background:#0f1018;border:1px solid #444;border-radius:5px;padding:10px 12px;';
-    const statRow = (stat, label, cssClr, border) => {
-      const lvl = up[stat] || 0;
-      const maxed = lvl >= MAX_LEVELS_PER_STAT;
-      const cost = maxed ? null : UPGRADE_COSTS_CLIENT[lvl];
-      return `<button data-stat="${stat}" ${maxed ? 'disabled' : ''} style="padding:5px;background:${maxed ? '#222' : '#1a1a1a'};color:${maxed ? '#88ff99' : cssClr};border:1px solid ${maxed ? '#88ff99' : border};font-size:10px;cursor:${maxed ? 'default' : 'pointer'};border-radius:3px;font-family:inherit;display:flex;justify-content:space-between;">
-        <span>${label} (${lvl}/${MAX_LEVELS_PER_STAT})</span>
-        <span>${maxed ? 'MAXED' : cost + '🧩'}</span>
-      </button>`;
-    };
-    card.innerHTML = `
-      <div style="font-size:13px;font-weight:bold;color:#ddd;">${w.name}</div>
-      <div style="font-size:9px;color:#888;margin:2px 0 6px;">${w.type}</div>
-      <div style="font-size:10px;color:#aaccff;margin-bottom:6px;">
-        Total: ${total}/${MAX_LEVELS_PER_STAT * 3}
-      </div>
-      ${fullyMaxed ? '<div style="text-align:center;color:#88ff99;font-size:11px;">✓ FULLY MAXED</div>' : `
-        <div style="display:flex;flex-direction:column;gap:4px;">
-          ${statRow('damage', '+12% DMG',    '#ff8866', '#cc6644')}
-          ${statRow('mag',    '+25% MAG',    '#88ff99', '#44aa66')}
-          ${statRow('reload', '-15% RELOAD', '#aaccff', '#6699cc')}
-        </div>
-      `}
-    `;
-    card.querySelectorAll('[data-stat]').forEach(btn => {
-      if (btn.disabled) return;
-      btn.addEventListener('click', async () => { if (await upgradeWeapon(id, btn.dataset.stat)) renderShop(); });
-    });
-    body.appendChild(card);
-  }
-}
-
-// 🎛️ The ability marketplace. One card per weapon that has choices, each listing
-// its options: the free default first, then what you can buy. Buying and
-// equipping are separate actions — owning three and running one is the point.
-async function buyAbility(opt) {
-  if (!currentUser) { alert('Log in first.'); return false; }
-  const r = await authRequest('/shop/buy-ability',
-    { username: currentUser.username, password: currentUser.password, abilityId: opt.id });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.purchased = r.purchased || currentUser.purchased;
-  currentUser.credits   = r.credits ?? currentUser.credits;
-  updateUserInfoBar();
-  return true;
-}
-function renderShopAbilities(body) {
-  body.style.display = 'block';
-  const ids = Object.keys(ABILITY_OPTIONS);
-  if (!ids.length) { body.innerHTML = '<div style="color:#888;">No abilities for sale yet.</div>'; return; }
-  body.innerHTML = `<div style="color:#88aacc;font-size:12px;margin-bottom:12px;line-height:1.6;">Each weapon can hold several abilities and run one at a time. Buy the ones you want, then equip whichever suits the match. Fire it with [E].</div>`;
-  ids.forEach(wid => {
-    const w = WEAPONS.find(x => x.id === wid);
-    if (!w) return;
-    const card = document.createElement('div');
-    card.style.cssText = 'background:rgba(255,255,255,0.04);border:1px solid #444;border-radius:8px;padding:14px 16px;margin-bottom:12px;';
-    const head = document.createElement('div');
-    head.style.cssText = 'font-size:14px;letter-spacing:2px;color:#ffdd88;margin-bottom:10px;';
-    head.textContent = w.name.toUpperCase();
-    card.appendChild(head);
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;';
-    abilityOptionsFor(w).forEach(opt => {
-      const owned    = ownsAbility(opt);
-      const equipped = (equippedAbility(w)?.id || abilityOptionsFor(w)[0].id) === opt.id;
-      const tile = document.createElement('div');
-      tile.style.cssText = `flex:1 1 200px;min-width:200px;background:${equipped ? 'rgba(80,140,255,0.14)' : 'rgba(0,0,0,0.3)'};
-        border:1px solid ${equipped ? '#6699ff' : owned ? '#555' : '#3a3a3a'};border-radius:6px;padding:10px 12px;`;
-      tile.innerHTML = `
-        <div style="font-size:12px;letter-spacing:1px;color:${owned ? '#fff' : '#999'};">${opt.name}</div>
-        <div style="font-size:10px;color:#8899aa;margin:5px 0 8px;line-height:1.5;min-height:28px;">${opt.desc || ''}</div>`;
-      const btn = document.createElement('button');
-      const label = equipped ? '✓ EQUIPPED' : owned ? 'EQUIP' : money(opt.price);
-      btn.textContent = label;
-      btn.disabled = equipped;
-      btn.style.cssText = `width:100%;padding:6px;font-family:inherit;font-size:10px;letter-spacing:1px;border-radius:4px;
-        cursor:${equipped ? 'default' : 'pointer'};
-        background:${equipped ? '#24304a' : owned ? '#1a2a1a' : '#2a2415'};
-        color:${equipped ? '#88aaff' : owned ? '#88cc88' : '#ffcc55'};
-        border:1px solid ${equipped ? '#4466aa' : owned ? '#448844' : '#886622'};`;
-      btn.addEventListener('click', async () => {
-        if (equipped) return;
-        if (!owned && !(await buyAbility(opt))) return;
-        equippedAbilities[w.id] = opt.id;
-        saveEquippedAbilities();
-        renderShop();
-      });
-      tile.appendChild(btn);
-      row.appendChild(tile);
-    });
-    card.appendChild(row);
-    body.appendChild(card);
-  });
-}
-function catalogPrice(n){return Number(n).toLocaleString('en-US')+' donuts';}
 function decorateWeaponTier(card, item) {
   const key=PVP_SHOP_CATALOG.category(item.id,item),tier=PVP_SHOP_CATALOG.tiers[key];
   card.dataset.weaponTier=key;card.style.setProperty('--weapon-tier-color',tier.color);
@@ -77028,155 +76352,12 @@ function hydrateSkinPicker(panel) {
     if(queue.length&&!frame)frame=requestAnimationFrame(drain);
   },{root:panel,rootMargin:'80px'});
   panel._skinPreviewCleanup=()=>{stopped=true;observer.disconnect();cancelAnimationFrame(frame);queue.length=0;};
-  panel.querySelectorAll('.is-cell,.ms-cell,.mms-cell,.sms-cell').forEach(cell=>{
-    const id=cell.dataset.previewSkin||cell.dataset.mskin||cell.dataset.mmskin||cell.dataset.smskin;
-    const skin=id&&catalogSkin(id);
-    cell.setAttribute('role','button');cell.tabIndex=0;
-    cell.style.minWidth='0';cell.style.overflowWrap='anywhere';cell.style.touchAction='pan-y';
-    cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();cell.click();}};
-    if(!skin)return;
-    cell.setAttribute('aria-label',skin.name);
-    const img=document.createElement('img');
-    img.alt=skin.name;img.dataset.skinPreview=id;img.draggable=false;
-    img.style.cssText='display:block;width:100%;height:88px;object-fit:contain;background:#20262b;border-radius:4px;margin-bottom:6px;';
-    cell.firstElementChild?.replaceWith(img);observer.observe(img);
-  });
-}
-function openShopWeaponPreview(id){
-  const item=WEAPONS.find(w=>w.id===id)||MELEE_ITEMS.find(w=>w.id===id)||SUPPORT_ITEMS.find(w=>w.id===id);
-  if(!item)return;
-  closeOtherDialogs();releasePointer();
-  let panel=document.getElementById('weapon-inspect-panel');
-  if(!panel){panel=document.createElement('section');panel.id='weapon-inspect-panel';document.body.appendChild(panel);}
-  panel.style.display='block';panel.setAttribute('role','dialog');panel.setAttribute('aria-label',item.name);
-  panel.innerHTML='<button class="inspect-close" aria-label="Close">&#215;</button><h2></h2><div class="inspect-stage"><img alt="Weapon model"></div><label>Rotation <input type="range" min="-180" max="180" value="0"></label><p class="inspect-state"></p><button class="inspect-buy"></button>';
-  panel.querySelector('h2').textContent=item.name;
-  const img=panel.querySelector('img'),slider=panel.querySelector('input'),button=panel.querySelector('.inspect-buy');
-  let yaw=0,drag=null,scheduled=false;
-  const render=()=>{
-    const owned=isOwned(id),at=heldItemOf(id);
-    withModel(at.kind,at.i,owned,model=>{img.src=_renderWeaponIcon(model,{yaw,locked:!owned,large:true});});
-    img.classList.toggle('inspect-silhouette',!owned);
-    panel.querySelector('.inspect-state').textContent=owned?'UNLOCKED':'LOCKED';
-    button.textContent=owned?'OWNED':'UNLOCK / '+catalogPrice(shopCost(id));button.disabled=owned||shopCost(id)==null;
-  };
-  const queue=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;if(panel.style.display!=='none')render();});};
-  slider.oninput=()=>{yaw=Number(slider.value)*Math.PI/180;queue();};
-  const stage=panel.querySelector('.inspect-stage');
-  stage.onpointerdown=e=>{drag={x:e.clientX,yaw};stage.setPointerCapture(e.pointerId);};
-  stage.onpointermove=e=>{if(!drag)return;yaw=drag.yaw+(e.clientX-drag.x)*.012;slider.value=Math.max(-180,Math.min(180,yaw*180/Math.PI));queue();};
-  stage.onpointerup=stage.onpointercancel=()=>{drag=null;};
-  button.onclick=async()=>{if(await buyWeapon(id)){render();if(document.getElementById('shop-screen')?.style.display==='block')renderShop();}};
-  panel.querySelector('.inspect-close').onclick=()=>{panel.style.display='none';if(isLoadoutOpen())showLoadoutScreen(loadoutMode);};
-  panel.onkeydown=e=>{if(e.code==='Escape'){e.stopPropagation();panel.querySelector('.inspect-close').click();}};
-  render();panel.querySelector('.inspect-close').focus();
-}
-function drawBundleArt(canvas,bundle){
-  canvas.width=640;canvas.height=300;const c=canvas.getContext('2d');
-  c.fillStyle='#d8e3dd';c.fillRect(0,0,640,300);
-  c.fillStyle='#284233';c.font='bold 22px Arial';c.fillText(bundle.name.toUpperCase(),28,32,570);
-  c.fillStyle='#64786d';c.beginPath();c.moveTo(45,75);c.lineTo(580,75);c.lineTo(610,263);c.lineTo(25,263);c.closePath();c.fill();
-  c.fillStyle='#243b32';c.fillRect(38,87,560,160);
-  c.strokeStyle='#9db3a5';c.lineWidth=4;c.strokeRect(47,96,542,142);
-  c.strokeStyle='#243b32';c.lineWidth=12;c.strokeRect(275,49,85,27);
-  c.fillStyle='#b5c7ba';for(const x of [72,535])c.fillRect(x,246,30,24);
-  bundle.items.forEach((id,i)=>{const src=weaponIconURL(id,false);if(!src)return;
-    const img=new Image();img.onload=()=>{if(i===0)c.drawImage(img,130,87,370,148);else c.drawImage(img,i===1?40:345,170,250,100);canvas.dispatchEvent(new Event('bundle-art-updated'));};img.src=src;
-  });
-}
-function renderShopBundles(body) {
-  body.dataset.layout='catalog';
-  for (const b of BUNDLES) {
-    const totalSum = b.items.reduce((s, id) => s + (FREE_WEAPONS.has(id)?0:(shopCost(id) ?? 0)), 0);
-    const ownedCt = b.items.filter(id => isOwned(id)).length;
-    const allOwned = ownedCt === b.items.length && b.skins.every(ownsSkin);
-    const card = document.createElement('div');
-    card.className='shop-bundle';
-    card.innerHTML = `
-      <canvas class="bundle-art" width="640" height="300" aria-label="${b.name} weapon case"></canvas>
-      <h3>${b.name}</h3><p class="catalog-status">${b.items.length} WEAPONS${b.skins.length?' / '+b.skins.length+' SKIN':''}</p>
-      <div class="bundle-contents">${b.items.map(id=>'<button data-inspect-id="'+id+'" aria-label="Inspect '+weaponDisplayName(id)+'">'+weaponDisplayName(id)+(isOwned(id)?' / OWNED':'')+'</button>').join('')}</div>
-      <div class="bundle-skins">${b.skins.map(id=>'<img data-catalog-skin="'+id+'" alt="'+catalogSkin(id)?.name+'"><span>'+catalogSkin(id)?.name+(ownsSkin(id)?' / OWNED':'')+'</span>').join('')}</div>
-      <p class="catalog-status">${ownedCt}/${b.items.length} weapons owned${totalSum>b.price?' / save '+catalogPrice(totalSum-b.price):''}</p>
-      ${allOwned
-        ? '<div class="catalog-status">FULLY OWNED</div>'
-        : `<button class="shop-buy-bundle">UNLOCK / ${catalogPrice(b.price)}</button>`
-      }
-    `;
-    const btn = card.querySelector('.shop-buy-bundle');
-    card.querySelectorAll('[data-inspect-id]').forEach(el=>el.onclick=()=>openShopWeaponPreview(el.dataset.inspectId));
-    if (btn) btn.addEventListener('click', async () => { if (await buyBundle(b.id)) renderShop(); });
-    body.appendChild(card);
-    card.querySelector('canvas').dataset.bundleId=b.id;
+  for(const cell of panel.querySelectorAll('[data-preview-skin]:not([data-preview-skin=""])')){
+    const id=cell.dataset.previewSkin,skin=catalogSkin(id);if(!skin)continue;
+    const img=document.createElement('img');img.alt=skin.name;img.dataset.skinPreview=id;img.draggable=false;
+    cell.firstElementChild.replaceWith(img);observer.observe(img);
   }
-  const fill=el=>{if(el.dataset.bundleId)drawBundleArt(el,BUNDLES.find(b=>b.id===el.dataset.bundleId));else el.src=catalogSkinImage(el.dataset.catalogSkin);};
-  const media=body.querySelectorAll('canvas[data-bundle-id],img[data-catalog-skin]');
-  if('IntersectionObserver' in window){
-    shopMediaObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){shopMediaObserver.unobserve(e.target);fill(e.target);}},{rootMargin:'160px'});
-    media.forEach(el=>shopMediaObserver.observe(el));
-  }else media.forEach(fill);
 }
-
-function renderShopItems(body, slot) {
-  body.dataset.layout='catalog';
-  // Decide which source list + how each card describes itself
-  let source, descFn, pickIsAdmin;
-  if (slot === 'primary') {
-    source = WEAPONS.filter(w => w.slot !== 'secondary' && !w.ddayOnly && !w.skinOnly && !w.modeOnly && !w.archived);
-    descFn = w => `DMG ${w.damage} · MAG ${w.mag} · ${w.auto ? 'AUTO' : 'SEMI'}`;
-    pickIsAdmin = w => !!w.adminItem;
-  } else if (slot === 'secondary') {
-    source = WEAPONS.filter(w => w.slot === 'secondary' && !w.ddayOnly && !w.skinOnly && !w.modeOnly && !w.archived);
-    descFn = w => `DMG ${w.damage} · MAG ${w.mag}`;
-    pickIsAdmin = w => !!w.adminItem;
-  } else if (slot === 'melee') {
-    source = MELEE_ITEMS.filter(m => !m.skinOnly && !m.archived);
-    descFn = m => `DMG ${m.damage} · RANGE ${m.range}`;
-    pickIsAdmin = m => !!m.adminItem;
-  } else {
-    source = SUPPORT_ITEMS.filter(s => !s.archived);
-    descFn = s => `${s.heal ? 'HEAL ' + s.heal : 'DMG ' + (s.damage || 0)} · ${s.recharge ? 'RECHARGE '+s.cooldown/1000+'s' : 'USES '+s.uses}`;
-    pickIsAdmin = s => !!s.adminItem;
-  }
-  for (const item of source) {
-    if (pickIsAdmin(item)) continue; // admin items are promo-only — not in shop
-    const id = item.id;
-    const cost = shopCost(id);
-    if (cost == null) continue; // not priced → not yet in the shop catalogue
-    const owned = isOwned(id);
-    const card = document.createElement('div');
-    card.style.cssText = `min-width:170px;max-width:200px;background:#0f1018;border:1px solid ${owned ? '#88ff99' : '#444'};border-radius:5px;padding:10px 12px;`;
-    card.innerHTML = `
-      ${loadoutPreviewHTML(id)}
-      <div style="font-size:13px;font-weight:bold;color:${owned ? '#88ff99' : '#ddd'};">${item.name}</div>
-      <div style="font-size:9px;color:#888;margin:2px 0 4px;">${item.type}</div>
-      <div style="font-size:10px;color:#bbb;margin-bottom:8px;">${descFn(item)}</div>
-      ${owned
-        ? `<div style="text-align:center;color:#88ff99;font-size:11px;">${FREE_WEAPONS.has(id) ? 'FREE' : '✓ OWNED'}</div>`
-        : `<div style="display:flex;flex-direction:column;gap:4px;">
-             <div style="display:flex;gap:4px;">
-               <button class="sbuy"   style="flex:1;padding:5px;background:#1a2a1a;color:#88ff99;border:1px solid #88ff99;font-size:10px;cursor:pointer;border-radius:3px;font-family:inherit;">BUY ${money(cost)}</button>
-               <button class="strial" style="flex:1;padding:5px;background:#1a1a2a;color:#aabbff;border:1px solid #6688cc;font-size:10px;cursor:pointer;border-radius:3px;font-family:inherit;">TRIAL ${money(shopTrialCost(id))}</button>
-             </div>
-             <button class="sfrag" style="padding:4px;background:#1a1a2a;color:#aaccff;border:1px solid #6677aa;font-size:9px;cursor:pointer;border-radius:3px;font-family:inherit;">UNLOCK · ${fragmentUnlockCost(id)}🧩</button>
-           </div>`
-      }
-    `;
-    const b = card.querySelector('.sbuy');
-    card.classList.add('shop-item');
-    decorateWeaponTier(card,item);
-    const preview=card.querySelector('.lc-preview');preview.tabIndex=0;preview.setAttribute('role','button');preview.setAttribute('aria-label','Inspect '+item.name);
-    preview.onclick=()=>openShopWeaponPreview(id);preview.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openShopWeaponPreview(id);}};
-    const t = card.querySelector('.strial');
-    const f = card.querySelector('.sfrag');
-    if (b) b.addEventListener('click', async () => { if (await buyWeapon(id)) {renderShop();openShopWeaponPreview(id);} });
-    if (t) t.addEventListener('click', async () => { if (await trialWeapon(id)) renderShop(); });
-    if (f) f.addEventListener('click', async () => { if (await unlockWithFragments(id)) {renderShop();openShopWeaponPreview(id);} });
-    body.appendChild(card);
-  }
-  hydrateLoadoutPreviews(body);
-}
-
 // ── 📋 Balanced rankings + Best Loadouts ────────────────────────────────
 function _rankClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function weaponDPS(w) {
@@ -77730,55 +76911,23 @@ let pvpMatch = null;
 
 // ── 🏛️ Staging-lobby state ───────────────────────────────────────────────
 // ── 💡 Fun facts shown in lobby + at match start ─────────────────────
+// Short, true, and useful in the next match. (Chinese: i18n.js)
 const FUN_FACTS = [
-  // 🧠 Useful
-  '💡 The default loadout is more versatile than it looks.',
-  '💡 Aiming down sights tightens spread on every gun.',
-  '💡 Reloading early loses your reserve bullets — finish the mag.',
-  '💡 You can buy a Trial for 1/20 the price to test a weapon for one match.',
-  '💡 Match wins award more donuts than losses — try to live.',
-  '💡 Upgrades cost fragments — open chests to stack them.',
-  '💡 Free spin resets daily at midnight UTC.',
-  '💡 The shop is open between matches from the mode-select screen.',
-  '💡 Tap G to use your weapon ability; cooldown shown bottom-right.',
-  '💡 Free starter loadout: AK20 + SG-8 + Pistol + Flare + Fists + Pan + Frag + Medkit.',
-  // 🎯 Strategic
-  '🎯 Cycler never reloads — perfect for finishing weak enemies.',
-  '🎯 SR-X one-shots headshots — aim for the dome.',
-  '🎯 SG100 hits like a truck up close, useless at range.',
-  '🎯 Stim Shot is faster than Medkit — use it mid-fight.',
-  '🎯 Smoke bombs break enemy line-of-sight even with wallhacks.',
-  '🎯 Vampire Blade heals you per hit — duel multiple enemies.',
-  '🎯 RPD has no reload — perfect for prolonged firefights.',
-  '🎯 Knife users move 2× as fast — close gaps fast.',
-  '🎯 Bow charges up — a fully-drawn shot ignores armor.',
-  '🎯 Throwing a frag at your feet during a finisher kills you and them.',
-  '🎯 KOTH gives 3 lives — don\'t waste them rushing the center first.',
-  // 🤫 Secretive
-  '🤫 Electric weapons hit harder on ice and water.',
-  '🤫 Fire weapons burn hotter in the forest.',
-  '🤫 Gravity weapons amplify in low-gravity zones.',
-  '🤫 Frost weapons are extra brutal in the tundra.',
-  '🤫 Some sci-fi weapons grant you a double jump while equipped.',
-  '🤫 You can climb the skyscraper in URBAN.',
-  '🤫 Chernobyl\'s 4 reactors can be destroyed for an XP bonus.',
-  '🤫 Airport glass + lights are breakable.',
-  '🤫 Mortars in Trenches can be piloted by holding E.',
-  '🤫 Helicopters in KOTH can be hijacked mid-air.',
-  '🤫 The admin password is `(redacted)` — but it\'s patched now anyway.',
-  '🤫 Type the right unlock code and get free admin weapons.',
-  '🤫 0.3% wheel jackpot drops a random rare weapon ≥40,000 donuts.',
-  // 😂 Funny
-  '😂 Chainsaw users are legally required to scream while charging.',
-  '😂 Frying Pan does NOT in fact deflect bullets. Stop trying.',
-  '😂 Confetti Cannon is everyone\'s favorite useless weapon.',
-  '😂 Trash123 has every admin item. Suspicious.',
-  '😂 Tennis Racket reflects bullets. We don\'t know how.',
-  '😂 Baguette ability "Eat" heals you. Carbs.',
-  '😂 Royal Minigun costs 3500. The "Royalty Bundle" includes 4 of those-tier items for 4500. Math.',
-  '😂 If you punch the wall, the wall punches back. Not really.',
-  '😂 Tac Nuke is balanced because it costs 250 of your fragile feelings.',
-  '😂 Fists are free. They have always been free. They will always be free.',
+  'Aim before you shoot: every gun hits better that way.',
+  'Out of bullets with somebody in front of you? Your pistol is quicker than a new magazine.',
+  'A hit on the head does more damage.',
+  'Hurt? Get behind a wall, take the medkit, then fight on.',
+  'The ones with a blue arrow are on your team. Stay near them.',
+  'You can try most weapons in the Shooting Range. Nobody shoots back there.',
+  'A Trial costs 1/20 of the price: one match with a weapon before you buy it.',
+  'You get donuts for every match, and more when you win.',
+  'The wheel in the shop is free once a day.',
+  'Upgrades cost fragments. Chests have them.',
+  'Standing still makes you easy to hit. Keep moving, even while you reload.',
+  'A shotgun is best right in front of somebody. From far away it does very little.',
+  'Every key can be changed: Settings, then Controls.',
+  'The Frying Pan does not stop bullets. Many have tried.',
+  'Fists are free. They have always been free. They will always be free.',
 ];
 function pickFunFact() { return FUN_FACTS[Math.floor(Math.random() * FUN_FACTS.length)]; }
 // 💡 Show one at the bottom of a screen you are already sitting on — loadout, waiting,
@@ -77794,20 +76943,6 @@ function showFunFact(screenId) {
 let stagingLobbyMode = null; // mode ID we're currently waiting in, or null
 let stagingLobbyState = null; // last received state from server
 
-function showStagingLobby(mode) {
-  let el = document.getElementById('staging-lobby');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'staging-lobby';
-    el.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:9800;'
-      + 'background:rgba(0,0,0,0.95);color:#fff;font-family:"Courier New",monospace;'
-      + 'display:flex;flex-direction:column;align-items:center;justify-content:flex-start;justify-content:safe center;'
-      + 'overflow-y:auto;padding:24px 16px;box-sizing:border-box;text-align:center;';
-    document.body.appendChild(el);
-  }
-  el.style.display = 'flex';
-  renderStagingLobby();
-}
 // 🔎 The 1v1 search countdown (#46). The server sends how long is left; this only counts it down.
 let _lobbySearchTick = null;
 function hideStagingLobby() {
@@ -77819,7 +76954,7 @@ function lobbySearchText() {
   const s = stagingLobbyState;
   const left = s && s._searchEnd ? Math.ceil((s._searchEnd - performance.now()) / 1000) : 0;
   if (left <= 0) return '';
-  return s.mode === '1v1' ? `🔎 Looking for a real opponent · ${left}s` : `🔎 Looking for more real players · ${left}s`;   // team modes too (#48)
+  return s.mode === '1v1' ? I18N.t('Looking for a real opponent · {n}s', { n: left }) : I18N.t('Looking for more real players · {n}s', { n: left });   // team modes too (#48)
 }
 function tickLobbySearch() {
   clearInterval(_lobbySearchTick);
@@ -78001,243 +77136,16 @@ function drawMapPicture(canvas, grid, opts = {}) {
   g.strokeStyle = look.bold; g.lineWidth = 3; g.strokeRect(1.5, 1.5, W - 3, H - 3);
   g.restore();
 }
-let _mapPick = null;   // { pickId, options, mine, bot, until, timer, el, vsBot }
-function hideMapPick() {
-  if (_mapPick && _mapPick.timer) clearInterval(_mapPick.timer);
-  const el = document.getElementById('map-pick');
-  if (el && el.parentNode) el.parentNode.removeChild(el);
-  _mapPick = null;
-}
 // One card of the vote: a screenshot of the map (public/map-previews, made by tools/render-map-previews.js), its name,
 // and, when there are only a few to choose between, what the plan says about it. A map with no screenshot yet (a new
 // one) falls back to the plan drawn from its colliders.
 const MAP_PREVIEW_DIR = 'map-previews/';
-function mapPickCard(id, { flip = false, blurb = true } = {}) {
-  const card = document.createElement('div');
-  card.dataset.mpMap = id;
-  card.style.cssText = 'border:2px solid #4a5a70;border-radius:8px;padding:6px;background:#0e1622;cursor:pointer;text-align:center;box-sizing:border-box;';
-  const feel = blurb ? mapFeel(id) : null;
-  card.innerHTML = `
-    <div class="mp-pic" style="width:100%;aspect-ratio:8/5;background:#05080e;border:1px solid #000;overflow:hidden;">
-      <img alt="" loading="lazy" draggable="false" src="${MAP_PREVIEW_DIR}${id}.jpg" style="width:100%;height:100%;object-fit:cover;display:block;">
-    </div>
-    <div style="margin-top:5px;font-size:12px;letter-spacing:2px;">${escHtml(mapCardLabel(id))}</div>
-    ${feel ? `<div style="font-size:10px;color:#8fa6b8;margin-top:2px;">${escHtml(mapPictureBlurb(feel))}</div>` : ''}
-    <div class="mp-tags" style="min-height:14px;font-size:10px;margin-top:3px;letter-spacing:1px;"></div>`;
-  card.querySelector('img').addEventListener('error', e => {
-    const c = document.createElement('canvas'); c.width = 144; c.height = 224;
-    c.style.cssText = 'height:100%;width:auto;margin:0 auto;display:block;image-rendering:pixelated;';
-    e.target.replaceWith(c);
-    needMap(id).then(() => { const g = mapPictureGrid(id); if (g) drawMapPicture(c, g, { flip }); });
-  }, { once: true });
-  return card;
-}
-function mapPickGridStyle(count) {
-  const big = count > 8;
-  return `display:grid;grid-template-columns:repeat(auto-fill,minmax(${big ? 150 : 170}px,1fr));gap:10px;width:min(${big ? 1000 : 760}px,100%);`
-    + (big ? 'max-height:62vh;overflow-y:auto;padding:4px;' : '');
-}
-function showMapPick(d) {
-  hideMapPick();
-  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  hideStagingLobby();
-  const options = (d.options || []).filter(id => MAP_GROUPS[id]);
-  if (!options.length) return;
-  const others = d.others || (d.vs ? [d.vs.name] : []);
-  const vsBot = d.vsBot !== undefined ? !!d.vsBot : !d.vs;
-  const tastes = Object.keys(MAP_BOT_TASTES);
-  const bot = vsBot ? botPickMap(options, tastes[Math.floor(Math.random() * tastes.length)], aiDifficulty(selectedDifficulty)) : null;
-  const el = document.createElement('div');
-  el.id = 'map-pick'; el.setAttribute('data-no-i18n', '');
-  el.style.cssText = 'position:fixed;inset:0;z-index:9700;background:rgba(5,9,16,0.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;box-sizing:border-box;font-family:"Courier New",monospace;overflow:auto;';
-  const who = d.mode === '1v1' ? `YOU  ⚔  ${vsBot ? '🤖 BOT' : escHtml(others[0] || '?')}`
-    : others.length ? `YOU + ${others.length} ${others.length === 1 ? 'OTHER' : 'OTHERS'} VOTING` : 'YOUR PICK';
-  const note = d.mode === '1v1' ? 'Same pick: that map. Different picks: a coin flip decides. Nobody picks in time: it is random.'
-    : others.length ? 'The map with the most votes plays; a tie is a coin flip. Nobody picks in time: it is random.'
-    : 'Tap the map you want. Nobody picks in time: it is random.';
-  el.innerHTML = `
-    <div style="font-size:clamp(20px,5vw,30px);letter-spacing:6px;color:#ffaa44;">🗺️ PICK THE MAP</div>
-    <div style="font-size:14px;letter-spacing:3px;color:#9fb4c8;">${who}</div>
-    <div id="mp-status" style="min-height:18px;font-size:13px;letter-spacing:1px;color:#9fe8b0;"></div>
-    <div id="mp-cards" style="${mapPickGridStyle(options.length)}"></div>
-    <div id="mp-note" style="font-size:11px;color:#7a8da0;letter-spacing:1px;max-width:520px;text-align:center;">${note}</div>
-    <button id="mp-leave" style="padding:8px 18px;background:#222;color:#aaa;border:1px solid #555;cursor:pointer;font-family:inherit;font-size:12px;letter-spacing:2px;border-radius:4px;">LEAVE</button>`;
-  document.body.appendChild(el);
-  _uiStopKeys(el);
-  _mapPick = { pickId: d.pickId, options, mine: null, bot, vsBot, until: performance.now() + (d.ms || 15000), timer: null, el };
-  const cards = el.querySelector('#mp-cards');
-  const showBlurb = options.length <= 8;
-  for (const id of options) {
-    const card = mapPickCard(id, { flip: d.team === 'enemy', blurb: showBlurb });
-    card.addEventListener('click', () => voteMapPick(id));
-    cards.appendChild(card);
-  }
-  const status = el.querySelector('#mp-status');
-  const tick = () => {
-    if (!_mapPick || _mapPick.result) return;
-    const left = Math.max(0, Math.ceil((_mapPick.until - performance.now()) / 1000));
-    if (!_mapPick.mine) status.textContent = `Pick a map · ${left}s`;
-  };
-  tick(); _mapPick.timer = setInterval(tick, 250);
-  el.querySelector('#mp-leave').addEventListener('click', () => {
-    socket.emit('leaveMapPick');
-    hideMapPick(); stagingLobbyMode = null; stagingLobbyState = null;
-    document.getElementById('mode-screen').style.display = 'flex';
-  });
-}
-function _mapPickTag(id, text, color) {
-  const card = _mapPick && _mapPick.el && _mapPick.el.querySelector(`[data-mp-map="${id}"] .mp-tags`);
-  if (!card) return;
-  const span = document.createElement('div'); span.textContent = text; span.style.color = color;
-  card.appendChild(span);
-}
-function voteMapPick(id) {
-  const mp = _mapPick;
-  if (!mp || mp.mine || mp.result || !mp.options.includes(id)) return;
-  mp.mine = id;
-  socket.emit('mapPickVote', { pickId: mp.pickId, mapId: id, botMapId: mp.bot ? mp.bot.mapId : null });
-  _mapPickTag(id, '✔ YOU', '#9fe8b0');
-  const card = mp.el.querySelector(`[data-mp-map="${id}"]`);
-  if (card) card.style.borderColor = '#44ff88';
-  mp.el.querySelector('#mp-status').textContent = mp.vsBot ? '🤖 The bot is looking at the maps…' : 'Locked in · waiting for the others…';
-  if (mp.vsBot) setTimeout(() => {
-    if (_mapPick !== mp || mp.result) return;
-    _mapPickTag(mp.bot.mapId, '🤖 BOT', '#ffcc66');
-    mp.el.querySelector('#mp-status').textContent = `🤖 The bot ${mp.bot.why}: it picked ${mapCardLabel(mp.bot.mapId)}`;
-  }, 700);
-}
-socket.on('mapPickStart', showMapPick);
-socket.on('mapPickLocked', () => {
-  const mp = _mapPick; if (!mp || mp.result || mp.vsBot) return;
-  if (mp.mine) mp.el.querySelector('#mp-status').textContent = 'Both locked in…';
-  else mp.el.querySelector('#mp-status').textContent = 'Someone has locked in · pick a map';
-});
-socket.on('mapPickResult', d => {
-  const mp = _mapPick; if (!mp) return;
-  mp.result = d;
-  needMap(d.mapId);                              // built while the result is on show
-  if (mp.timer) { clearInterval(mp.timer); mp.timer = null; }
-  mp.el.querySelectorAll('.mp-tags').forEach(t => { t.textContent = ''; });
-  for (const pk of d.picks || []) _mapPickTag(pk.mapId, pk.bot ? '🤖 BOT' : `✔ ${pk.name}`, pk.bot ? '#ffcc66' : '#9fe8b0');
-  const win = mp.el.querySelector(`[data-mp-map="${d.mapId}"]`);
-  mp.el.querySelectorAll('[data-mp-map]').forEach(c => { if (c !== win) c.style.opacity = '0.35'; });
-  if (win) { win.style.borderColor = '#ffaa44'; win.style.boxShadow = '0 0 22px rgba(255,170,68,0.6)'; try { win.scrollIntoView({ block: 'center' }); } catch (e) {} }
-  const name = mapCardLabel(d.mapId);
-  mp.el.querySelector('#mp-status').textContent = d.coin ? `🪙 Coin flip → ${name}`
-    : (d.picks || []).length ? ((d.picks || []).length > 1 ? `Most votes → ${name}` : `Your pick → ${name}`) : `Nobody picked → ${name}`;
-});
 // A mode with nobody to vote with (it is you and bots, in a private match) asks the same way: a picture of each map,
 // one tap, or RANDOM. It replaces the MAP button that used to sit on the mode screen before anything had started.
 function modeUsesMapChoice(cfg) {
   return !!cfg && !['br', 'lobby', 'dday', 'range', 'obby'].includes(cfg.type) && !cfg.forcedMap;
 }
-function pickMapSolo(modeId, done) {
-  hideMapPick();
-  const options = mapPoolForMode(modeId).filter(id => MAP_GROUPS[id]);
-  const el = document.createElement('div');
-  el.id = 'map-pick'; el.setAttribute('data-no-i18n', '');
-  el.style.cssText = 'position:fixed;inset:0;z-index:9700;background:rgba(5,9,16,0.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;box-sizing:border-box;font-family:"Courier New",monospace;overflow:auto;';
-  el.innerHTML = `
-    <div style="font-size:clamp(20px,5vw,30px);letter-spacing:6px;color:#ffaa44;">🗺️ PICK THE MAP</div>
-    <div id="mp-cards" style="${mapPickGridStyle(options.length)}"></div>
-    <div style="display:flex;gap:10px;">
-      <button id="mp-random" style="padding:10px 20px;background:#553311;color:#fff;border:2px solid #ffaa44;cursor:pointer;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:2px;border-radius:4px;">🎲 RANDOM</button>
-      <button id="mp-leave" style="padding:10px 18px;background:#222;color:#aaa;border:1px solid #555;cursor:pointer;font-family:inherit;font-size:12px;letter-spacing:2px;border-radius:4px;">← BACK</button>
-    </div>`;
-  document.body.appendChild(el);
-  _uiStopKeys(el);
-  _mapPick = { solo: true, options, el, timer: null };
-  const choose = id => { hideMapPick(); selectedMap = pickedMap = id; done(); };
-  const cards = el.querySelector('#mp-cards');
-  for (const id of options) {
-    const card = mapPickCard(id, { blurb: options.length <= 8 });
-    card.addEventListener('click', () => choose(id));
-    cards.appendChild(card);
-  }
-  el.querySelector('#mp-random').addEventListener('click', () => choose('auto'));
-  el.querySelector('#mp-leave').addEventListener('click', () => {
-    hideMapPick();
-    document.getElementById('mode-screen').style.display = 'flex';
-  });
-}
-socket.on('lobbyStart', hideMapPick);
 
-function renderStagingLobby() {
-  const el = document.getElementById('staging-lobby');
-  if (!el) return;
-  const s = stagingLobbyState;
-  const mode = stagingLobbyMode || (s && s.mode);
-  if (!mode) return;
-  const cfg = GAME_MODE_CONFIGS[mode] || {};
-  const teamSize = cfg.type === 'elim' ? (cfg.allies + 1) : Math.max(1, cfg.allies + 1);
-  const allyPlayers = s ? s.players.filter(p => p.team === 'ally') : [];
-  const enemyPlayers = s ? s.players.filter(p => p.team === 'enemy') : [];
-  const me = s ? s.players.find(p => p.socketId === myId) : null;
-  // 1v1: one a side, so no team switch or bot toggle — it looks for a real opponent and
-  // offers the bot straight away instead (#46).
-  const solo = mode === '1v1';
-  el.innerHTML = `
-    <div style="font-size:clamp(22px,7vw,32px);letter-spacing:clamp(3px,1.5vw,8px);color:#ffaa44;margin-bottom:6px;">🏛️ MATCH LOBBY</div>
-    <div style="font-size:14px;color:#888;letter-spacing:3px;margin-bottom:8px;">${modeCardLabel(mode)} · WAITING FOR PLAYERS</div>
-    <div id="lobby-map" style="font-size:13px;color:#cfd8e3;letter-spacing:2px;margin-bottom:22px;">MAP: everyone votes for it once the match is found</div>
-    <div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 60px;margin-bottom:24px;max-width:100%;">
-      <div style="text-align:center;min-width:min(200px,100%);">
-        <div style="font-size:11px;color:#88ccff;letter-spacing:3px;margin-bottom:8px;">TEAM ALLY (${allyPlayers.length}/${cfg.allies != null ? cfg.allies + 1 : '?'})</div>
-        ${allyPlayers.length ? allyPlayers.map(p => `<div style="padding:6px 12px;background:rgba(68,170,255,0.15);border-left:3px solid #44aaff;margin-bottom:4px;text-align:left;">
-          ${p.ready ? '✅' : '⏳'} ${p.name}${p.socketId === myId ? ' (YOU)' : ''}
-        </div>`).join('') : '<div style="color:#666;font-style:italic;">empty</div>'}
-      </div>
-      <div style="font-size:36px;color:#666;align-self:center;">VS</div>
-      <div style="text-align:center;min-width:min(200px,100%);">
-        <div style="font-size:11px;color:#ff6666;letter-spacing:3px;margin-bottom:8px;">TEAM ENEMY (${enemyPlayers.length}/${cfg.enemies != null ? cfg.enemies : '?'})</div>
-        ${enemyPlayers.length ? enemyPlayers.map(p => `<div style="padding:6px 12px;background:rgba(255,68,68,0.15);border-left:3px solid #ff4444;margin-bottom:4px;text-align:left;">
-          ${p.ready ? '✅' : '⏳'} ${p.name}${p.socketId === myId ? ' (YOU)' : ''}
-        </div>`).join('') : '<div style="color:#666;font-style:italic;">empty</div>'}
-      </div>
-    </div>
-    <div id="lobby-search" style="min-height:20px;margin-bottom:${solo ? 14 : 8}px;color:#9fe8b0;font-size:14px;letter-spacing:1px;">${lobbySearchText()}</div>
-    ${solo ? '' : `
-    <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;color:#ccc;font-size:12px;cursor:pointer;">
-      <input type="checkbox" id="lobby-fillbots" ${me?.fillBots !== false ? 'checked' : ''}>
-      Fill missing slots with bots
-    </label>`}
-    <div class="lobby-actions" style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px;">
-      ${solo ? '' : `<button id="lobby-team-switch" style="padding:10px 18px;background:#222;color:#aaa;border:1px solid #555;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;border-radius:4px;">SWITCH TEAM</button>`}
-      ${solo && me?.ready ? `<button id="lobby-bot-now" style="padding:10px 24px;background:#553311;color:#fff;border:2px solid #ffaa44;cursor:pointer;font-family:inherit;font-size:15px;font-weight:bold;letter-spacing:2px;border-radius:4px;">🤖 PLAY A BOT NOW</button>` : `
-      <button id="lobby-ready" style="padding:10px 30px;background:${me?.ready ? '#226622' : '#553311'};color:#fff;border:2px solid ${me?.ready ? '#44ff44' : '#ffaa44'};cursor:pointer;font-family:inherit;font-size:15px;font-weight:bold;letter-spacing:3px;border-radius:4px;">
-        ${me?.ready ? '✅ READY!' : '⏳ READY UP'}
-      </button>`}
-      ${!solo && lobbySearchText() ? `<button id="lobby-bot-now" style="padding:10px 18px;background:#553311;color:#fff;border:2px solid #ffaa44;cursor:pointer;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:2px;border-radius:4px;">🤖 START WITH BOTS NOW</button>` : ''}
-      <button id="lobby-leave" style="padding:10px 18px;background:#222;color:#aaa;border:1px solid #555;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;border-radius:4px;">LEAVE LOBBY</button>
-    </div>
-    <div style="font-size:11px;color:#666;margin-top:18px;letter-spacing:1px;">${solo ? 'The first real player to pick 1v1 plays you — or a bot does' : `Match starts when all players ready · ${me?.fillBots !== false ? 'Bots will fill empty slots' : 'No bots — playing as-is'}`}</div>
-    <div class="lobby-fact" style="margin-top:28px;padding:10px 18px;background:rgba(255,200,80,0.10);border:1px solid #aa8844;border-radius:6px;max-width:580px;text-align:center;font-size:12px;color:#ffcc66;letter-spacing:1px;font-style:italic;">
-      ${pickFunFact()}
-    </div>
-  `;
-  // Wire buttons
-  const fbox = document.getElementById('lobby-fillbots');
-  const readyBtn = document.getElementById('lobby-ready');
-  const switchBtn = document.getElementById('lobby-team-switch');
-  const leaveBtn = document.getElementById('lobby-leave');
-  if (fbox) fbox.addEventListener('change', () => {
-    socket.emit('setLobbyReady', { ready: me?.ready || false, fillBots: fbox.checked });
-  });
-  if (readyBtn) readyBtn.addEventListener('click', () => {
-    socket.emit('setLobbyReady', { ready: !me?.ready, fillBots: fbox?.checked !== false });
-  });
-  if (switchBtn) switchBtn.addEventListener('click', () => socket.emit('switchLobbyTeam'));
-  const botNowBtn = document.getElementById('lobby-bot-now');
-  if (botNowBtn) botNowBtn.addEventListener('click', () => socket.emit('setLobbyReady', { ready: true, fillBots: true, now: true }));
-  tickLobbySearch();
-  if (leaveBtn) leaveBtn.addEventListener('click', () => {
-    socket.emit('leaveStagingLobby');
-    hideStagingLobby();
-    stagingLobbyMode = null;
-    stagingLobbyState = null;
-    document.getElementById('mode-screen').style.display = 'flex';
-  });
-}
 
 function confirmLoadout() {
   cancelAutoRespawn();
@@ -78264,6 +77172,7 @@ function confirmLoadout() {
   sanitizeLoadoutSlots();       // and the right kind in each: a primary in the secondary slot is put right here
 
   document.getElementById('loadout-screen').style.display = 'none';
+  if (loadoutMode === 'own') { window.PVP_EASY.keepHeld(); window.PVP_EASY.play(); return; }      // "Build your own": straight into a match with it
   if(gameStarted&&isDead&&match?.type==='elim'&&!match.over){
     watchEliminationRound();
     showAnnouncement('LOADOUT UPDATED','Active next round','#4cf',1400);return;
@@ -78567,7 +77476,7 @@ async function authRequest(url, body, method = 'POST', options = {}) {
   } catch (e) {
     console.warn('[auth] network error:', e?.message || e, '(base:', AUTH_BASE + ')');
     return { error: IS_LOCAL_DEV
-      ? 'cannot reach server — is it running on port 3001?'
+      ? 'The game server is not running on this computer.'
       : 'cannot reach the server right now — check your connection and try again' };
   }
 }
@@ -78686,8 +77595,8 @@ function finishLogin(result, creds) {
   updateUserInfoBar(); // populate user info for the mode screen
   // 🥚 Easter eggs on login (cursed password / secret name)
   try { checkLoginEggs(name, creds.guest || creds.sushi ? '' : creds.password); } catch (e) {}
-  // The playable hub is home now; the full mode list remains a fallback.
-  selectMode('lobby13');
+  // PLAY, MODES, WEAPONS or SHOP was pressed on the first screen (easy-start.js); without that, the lobby.
+  if (!window.PVP_EASY?.arrive()) selectMode('lobby13');
 }
 
 // "N online" on the login screen, so nobody walks into an empty game unwarned (#11).
@@ -78932,6 +77841,7 @@ function openModeMenu() {
   selectedMap = pickedMap; // a lobby match overwrote it with its own map; the picker decides again
   closeOtherDialogs(); setMoreMenu(false); // nothing left open from last time
   showModeGroup(modeGroup);
+  window.PVP_EASY?.paint();
   const ms = document.getElementById('mode-screen');
   ms.style.display = 'flex';
   ms.scrollTop = 0; // it used to reopen wherever it had last been scrolled to
@@ -78943,6 +77853,7 @@ function openModeMenu() {
 const SELF_KIT_MODES = ['dday', 'range', 'aim_trainer', 'obby', 'wave_dash', 'lobby13', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
 // The GAME_MODE_CONFIGS key being played (configs are shared objects: match by identity).
 function currentModeId() {
+  if (selectedModeConfig?.of) return selectedModeConfig.of;            // the mode with other numbers in it (easy-start.js)
   const hit = Object.entries(GAME_MODE_CONFIGS).find(([, cfg]) => cfg === selectedModeConfig);
   return hit ? hit[0] : null;
 }
@@ -78952,15 +77863,12 @@ function mapCardLabel(mapId) {
   if (!mapId || mapId === 'auto') return 'RANDOM';
   return MAP_NAMES[mapId] || MAP_GROUPS[mapId]?._customLabel || String(mapId).replace(/_/g, ' ').toUpperCase();
 }
-// The name its mode card shows ("1v1", "FFA · 5 Bots") — the config table has no labels.
-function modeCardLabel(modeId) {
-  const card = document.querySelector(`.mode-card[data-mode="${modeId}"]`);
-  const text = card && card.firstChild ? card.firstChild.textContent.trim() : '';
-  return text || modeId.toUpperCase();
-}
+// The name its card shows ("1v1", "FFA · 5 Bots"): game-sets.js.
+function modeCardLabel(modeId) { return PVP_SETS.label(modeId); }
 // 🔁 PLAY AGAIN: same mode, same loadout, no page reload. It used to be location.reload(),
 // which sent you back through login → Lobby 13 → MODES → loadout → READY UP.
 function rematchSameMode() {
+  if (selectedModeConfig?.quick) { window.PVP_EASY.play(); return; }
   const modeId = currentModeId();
   teardownMatchWorld();
   if (!modeId || SELF_KIT_MODES.includes(modeId)) { selectMode(modeId || 'lobby13'); return; }
@@ -79046,15 +77954,6 @@ function startDuelWith(charId) {
   closeDialog('duel-panel');
   startDuel('1v1', { enemies: [charId] });
 }
-function duelRow(id, line, tag) {
-  return `<div style="display:flex;align-items:center;gap:10px;padding:7px 9px;margin-bottom:6px;border-radius:8px;background:rgba(255,255,255,0.05);">
-    <div style="min-width:0;flex:1;">
-      <div style="font-size:14px;font-weight:bold;color:#fff;">${escHtml(castName(id))}${tag ? ` <span style="font-size:11px;color:#ffb3a8;border:1px solid #7a3a34;border-radius:5px;padding:0 5px;">${escHtml(tag)}</span>` : ''}</div>
-      ${line ? `<div style="font-size:12px;color:#9c9fb0;">${escHtml(line)}</div>` : ''}
-    </div>
-    <button data-duel="${escHtml(id)}" style="background:#c0392b;color:#fff;border:0;border-radius:8px;min-height:36px;padding:7px 14px;font-family:inherit;font-weight:bold;font-size:13px;cursor:pointer;">DUEL</button>
-  </div>`;
-}
 // ⚔️ "JUST FOUGHT" on the end screen (#31): the characters you traded kills with this
 // match, plus whoever had the best match, each one tap away from a 1V1. This is the
 // moment people actually want a rematch — not while a stranger walks past you in the lobby.
@@ -79095,57 +77994,11 @@ function renderMatchRivals() {
   }));
 }
 
-function openDuelPicker() {
-  closeOtherDialogs('duel-panel');
-  let panel = document.getElementById('duel-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'duel-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;'
-      + 'background:#16121a;border:2px solid #ffcc55;border-radius:10px;padding:20px;color:#fff;'
-      + 'font-family:inherit;width:min(560px,calc(100vw - 16px));max-height:80vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.7);';
-    document.body.appendChild(panel);
-  }
-  const recent = duelRecentRivals();
-  const seen = new Set(recent.map(r => r.id));
-  const best = duelBestRecords(4, seen);
-  const keen = gameBots.filter(b => b.charId && b._wantsDuel && !b.dead && !seen.has(b.charId)).slice(0, 6);
-  const head = t => `<div style="font-size:11px;letter-spacing:2px;color:#ffcc55;margin:14px 0 6px;">${t}</div>`;
-  const chip = id => `<button data-duel="${escHtml(id)}" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);color:#fff;border-radius:8px;min-height:34px;padding:5px 10px;font-family:inherit;font-size:12.5px;cursor:pointer;">${escHtml(castName(id))}</button>`;
-  const all = Object.keys(window.CHAT_CAST || {});
-  // The real people in The Nexus with you (#46) — the hub is one room now, so they're in `players`.
-  const humans = inLobby ? Object.values(players).filter(p => p && !p.isBot && p.id !== myId && remoteMeshes[p.id]) : [];
-  panel.style.display = 'block';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #4a3a1c;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#ffcc55;">⚔️ DUEL 1V1</div>
-      <button id="duel-close" style="background:#241a1a;color:#ffaaaa;border:1px solid #ff6666;border-radius:5px;min-height:36px;padding:4px 12px;font-family:inherit;cursor:pointer;">✕</button>
-    </div>
-    ${head(`REAL PLAYERS HERE (${humans.length})`)}
-    ${humans.length ? humans.map(humanDuelRow).join('')
-      : '<div style="font-size:12.5px;color:#8a8d9c;">Nobody else is in The Nexus right now — send a friend the link.</div>'}
-    ${recent.length ? head('RECENTLY FOUGHT') + recent.map(r => duelRow(r.id, duelRecordLine(r.e), r.e.wonLastMatch ? 'beat you last time' : '')).join('') : ''}
-    ${best.length ? head('BEST RECORD') + best.map(r => duelRow(r.id, duelRecordLine(r.e), '')).join('') : ''}
-    ${keen.length ? head('UP FOR A FIGHT') + `<div style="display:flex;flex-wrap:wrap;gap:6px;">${keen.map(b => chip(b.charId)).join('')}</div>` : ''}
-    ${head(`EVERYONE (${all.length})`)}
-    <div style="display:flex;flex-wrap:wrap;gap:6px;">${all.map(chip).join('')}</div>
-    <div style="font-size:11.5px;color:#8a8d9c;margin-top:12px;">1V1 · random arena · your current difficulty and loadout</div>
-  `;
-  panel.querySelector('#duel-close').addEventListener('click', () => closeDialog('duel-panel'));
-  panel.querySelectorAll('[data-duel]').forEach(b => b.addEventListener('click', () => startDuelWith(b.dataset.duel)));
-  panel.querySelectorAll('[data-challenge]').forEach(b => b.addEventListener('click', () => challengePlayer(b.dataset.challenge)));
-}
 
 // ── ⚔️ Challenging a real player (#46) ──────────────────────────────────────
 // The server holds the challenge; these just show it. One out and one in at a time.
 let duelOut = null;   // { inviteId, toName } — ours, waiting for an answer
 let duelIn  = null;   // { inviteId, control } — theirs, on our screen
-function humanDuelRow(p) {
-  return `<div style="display:flex;align-items:center;gap:10px;padding:7px 9px;margin-bottom:6px;border-radius:8px;background:rgba(64,192,112,0.10);border:1px solid rgba(64,192,112,0.35);">
-    <div style="min-width:0;flex:1;font-size:14px;font-weight:bold;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-no-i18n>🎮 ${escHtml(p.name || 'Player')}</div>
-    <button data-challenge="${escHtml(p.id)}" style="background:#2f9e44;color:#fff;border:0;border-radius:8px;min-height:36px;padding:7px 14px;font-family:inherit;font-weight:bold;font-size:13px;cursor:pointer;">CHALLENGE</button>
-  </div>`;
-}
 function challengePlayer(id) {
   if (duelOut || !players[id]) return;
   closeDialog('duel-panel');
@@ -79226,7 +78079,7 @@ document.addEventListener('langchange', () => {
 // One dialog at a time (#21): each of these used to open on top of whatever was already open, all in
 // different sizes. Closing is only hiding — every dialog rebuilds from current state when it opens.
 // index.html gives them one shared frame.
-const DIALOG_IDS = ['player-record-panel', 'stealth-panel', 'settings-hub-panel', 'controls-panel', 'touch-controls-panel', 'crosshair-panel', 'display-settings-panel', 'aimlab-overlay', 'hitmarker-panel', 'range-panel', 'match-analysis-panel', 'shoot-fx-panel', 'aim-assist-panel', 'weapon-skins-panel', 'item-skins-panel',
+const DIALOG_IDS = ['player-record-panel', 'kits-panel', 'stealth-panel', 'settings-hub-panel', 'controls-panel', 'touch-controls-panel', 'crosshair-panel', 'display-settings-panel', 'aimlab-overlay', 'hitmarker-panel', 'range-panel', 'match-analysis-panel', 'shoot-fx-panel', 'aim-assist-panel', 'weapon-skins-panel', 'item-skins-panel',
                     'skins-panel', 'kill-log-panel', 'char-chat-panel', 'diff-dialog', 'duel-panel', 'lobby-service-panel', 'backpack-panel','weapon-inspect-panel', 'floatdmg-panel', 'pixelizer-panel', 'idea-dialog', 'wrapq-panel', 'rk-panel'];
 function anyDialogOpen() {
   return !!document.getElementById('best-loadouts-panel')?.open ||
@@ -79385,104 +78238,6 @@ function importSettingsCode(code) {
   if (!o || typeof o !== 'object') return false;
   _dPush(); applyConfigObject(o); return true;
 }
-function openDisplayPanel() {
-  closeOtherDialogs('display-settings-panel');
-  let panel = document.getElementById('display-settings-panel');
-  if (!panel) {
-    panel = document.createElement('div'); panel.id = 'display-settings-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#0f1a18;border:2px solid #44cc99;border-radius:8px;padding:20px;color:#fff;font-family:"Courier New",monospace;width:min(480px,94vw);max-height:92vh;overflow:auto;box-sizing:border-box;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const S = GAMEPLAY_SETTINGS, cur = currentDisplayPreset();
-  if (!_dSession) { _dSession = _dSnap(); try { localStorage.setItem('pvp_settings_prev', JSON.stringify(_dSession)); } catch (e) {} }     // the settings as they were when you first came in
-  const rst = key => `<button data-dp-reset="${key}" title="Reset this setting" style="margin-left:8px;padding:0 6px;cursor:pointer;font-family:inherit;font-size:11px;color:#88ccb4;background:transparent;border:1px solid #2a6b57;border-radius:3px;">↺</button>`;
-  const row = 'margin:9px 0;padding:9px 10px;background:rgba(255,255,255,0.035);border:1px solid #244c42;border-radius:6px;';
-  const lab = 'display:flex;justify-content:space-between;font-size:12px;letter-spacing:2px;color:#d8fff2;';
-  const slider = (key, label, min, max, step, fmt) => `<div style="${row}"><div style="${lab}"><span>${label}${rst(key)}</span><span id="dp-${key}-v" style="color:#88ffcc;">${fmt(Number(S[key] ?? DISPLAY_RESET_DEFAULTS[key]))}</span></div><input data-dp-range="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${S[key] ?? DISPLAY_RESET_DEFAULTS[key]}" style="width:100%;margin-top:7px;"></div>`;
-  const tog = (key, label, note) => `<div style="${row}display:flex;align-items:center;justify-content:space-between;gap:12px;"><div><div style="font-size:12px;letter-spacing:2px;color:#d8fff2;">${label}${rst(key)}</div>${note ? `<div style="font-size:10px;color:#89b5a8;margin-top:3px;line-height:1.35;">${note}</div>` : ''}</div><button data-dp-toggle="${key}" style="min-width:64px;padding:7px 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:2px;border-radius:4px;background:${S[key] ? '#1f5a3a' : '#2a1f1f'};color:${S[key] ? '#aaffdd' : '#ff9a9a'};border:1px solid ${S[key] ? '#44cc99' : '#7a3a34'};">${S[key] ? 'ON' : 'OFF'}</button></div>`;
-  const pbtn = (id, text, on) => `<button data-dp-preset="${id}" style="padding:10px 6px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;letter-spacing:1px;border-radius:5px;background:${on ? '#1f5a3a' : '#132a24'};color:${on ? '#aaffdd' : '#88ccb4'};border:2px solid ${on ? '#44ffaa' : '#2a6b57'};">${text}</button>`;
-  const caps = [60, 120, 144, 0].map(c => `<button data-dp-cap="${c}" style="flex:1;padding:8px 4px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;border-radius:4px;background:${Number(S.fpsCap || 0) === c ? '#1f5a3a' : '#132a24'};color:${Number(S.fpsCap || 0) === c ? '#aaffdd' : '#88ccb4'};border:1px solid ${Number(S.fpsCap || 0) === c ? '#44ffaa' : '#2a6b57'};">${c ? c : 'UNCAPPED'}</button>`).join('');
-  const pct = v => Math.round(v * 100) + '%';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #276b55;padding-bottom:10px;">
-      <div style="font-size:17px;letter-spacing:3px;color:#88ffcc;">🎛 PRESETS & DISPLAY</div>
-      <button id="dp-close" style="background:#1f2a27;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="font-size:10px;letter-spacing:1px;color:#89b5a8;margin-bottom:8px;line-height:1.4;">These change how the game looks and sounds to you. They never change damage, accuracy, movement or what enemies can do.</div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px;">${pbtn('competitive', 'COMPETITIVE', cur === 'competitive')}${pbtn('highvis', 'HIGH VISIBILITY', cur === 'highvis')}${pbtn('cinematic', 'CINEMATIC', cur === 'cinematic')}${pbtn('custom', 'CUSTOM', cur === 'custom')}</div>
-    ${slider('fov', 'FIELD OF VIEW', 60, 110, 1, v => Math.round(v) + '°')}
-    ${slider('brightness', 'BRIGHTNESS', 0.8, 1.3, 0.05, pct)}
-    ${slider('resScale', 'RESOLUTION SCALE', 0.5, 1, 0.05, pct)}
-    <div style="${row}"><div style="${lab}"><span>FPS LIMIT${rst('fpsCap')}</span></div><div style="display:flex;gap:6px;margin-top:7px;">${caps}</div></div>
-    ${tog('shadows', 'SHADOWS', 'Off is faster. Nothing is hidden by it either way.')}
-    ${tog('weatherFx', 'WEATHER & PARTICLES', 'Blown sand, snow, ash and rain in the air.')}
-    ${slider('lookSens', 'MOUSE SENSITIVITY', 0.3, 2.5, 0.05, v => v.toFixed(2) + 'x')}
-    ${slider('cameraShake', 'CAMERA SHAKE', 0, 1.5, 0.05, pct)}
-    ${slider('screenFx', 'SCREEN EFFECTS', 0, 1.5, 0.05, pct)}
-    ${slider('masterVol', 'MASTER VOLUME', 0, 1, 0.05, pct)}
-    ${tog('perfOverlay', 'PERFORMANCE OVERLAY', 'FPS, frame time, ping, packet loss, and whether a problem is your device or your connection.')}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
-      <button id="dp-aim" style="grid-column:1/3;padding:13px;background:#1a2a3a;color:#8fd0ff;border:1px solid #5aa8e8;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;border-radius:5px;">🎯 AIM LAB · FLICK, MOVING, TRACKING + STATS</button>
-      <button id="dp-undo" style="padding:10px;background:#132a24;color:#88ffcc;border:1px solid #2a6b57;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:1px;border-radius:4px;${_dUndo.length ? '' : 'opacity:0.4;'}">↶ UNDO (${_dUndo.length})</button>
-      <button id="dp-prev" style="padding:10px;background:#132a24;color:#88ffcc;border:1px solid #2a6b57;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:1px;border-radius:4px;">⏮ RESTORE PREVIOUS</button>
-      <button id="dp-test" style="grid-column:1/3;padding:13px;background:#2a2410;color:#ffd866;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;border-radius:5px;">🎯 TEST SETTINGS · PRACTICE RANGE</button>
-      <button id="dp-save" style="padding:10px;background:#132a24;color:#88ffcc;border:1px solid #2a6b57;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:1px;border-radius:4px;">💾 SAVE AS CUSTOM</button>
-      <button id="dp-reset" style="padding:10px;background:#2a1f1f;color:#ffb3a8;border:1px solid #7a3a34;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:1px;border-radius:4px;">↺ RESET</button>
-      <button id="dp-copy" style="padding:10px;background:#10203a;color:#8fbfff;border:1px solid #5599ff;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:1px;border-radius:4px;">📋 COPY CONFIGURATION</button>
-      <button id="dp-paste" style="padding:10px;background:#10203a;color:#8fbfff;border:1px solid #5599ff;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:1px;border-radius:4px;">📥 PASTE CONFIGURATION</button>
-    </div>
-    <div id="dp-msg" style="min-height:16px;margin-top:8px;font-size:11px;color:#88ffcc;letter-spacing:1px;"></div>`;
-  const msg = t => { const m = document.getElementById('dp-msg'); if (m) m.textContent = t; };
-  document.getElementById('dp-close').addEventListener('click', () => { panel.style.display = 'none'; });
-  panel.querySelectorAll('[data-dp-preset]').forEach(b => b.addEventListener('click', () => {
-    const id = b.dataset.dpPreset; _dPush();
-    if (id === 'custom') { const c = _customDisplay(); if (c) applyDisplayPreset(c); else msg('No custom set saved yet: change things, then press SAVE AS CUSTOM.'); }
-    else applyDisplayPreset(DISPLAY_PRESETS[id]);
-    openDisplayPanel();
-  }));
-  const fade = on => { panel.style.opacity = on ? '0.16' : '1'; };                    // live preview: while a slider is held the panel gets out of the way so you see the change on the game behind it
-  panel.querySelectorAll('[data-dp-range]').forEach(inp => {
-    let pushed = false;
-    const down = () => { if (!pushed) { pushed = true; _dPush(); } fade(true); };
-    inp.addEventListener('pointerdown', down); inp.addEventListener('keydown', () => { if (!pushed) { pushed = true; _dPush(); } });
-    ['pointerup', 'pointercancel', 'change', 'blur'].forEach(ev => inp.addEventListener(ev, () => { fade(false); }));
-  });
-  panel.querySelectorAll('[data-dp-range]').forEach(inp => inp.addEventListener('input', () => {
-    const k = inp.dataset.dpRange; S[k] = _dClamp(k, parseFloat(inp.value));
-    const lbl = document.getElementById('dp-' + k + '-v'); if (lbl) lbl.textContent = k === 'fov' ? Math.round(S[k]) + '°' : k === 'lookSens' ? S[k].toFixed(2) + 'x' : Math.round(S[k] * 100) + '%';
-    S.settingsPreset = currentDisplayPreset(); saveGameplaySettings(); applyDisplaySettings();
-  }));
-  panel.querySelectorAll('[data-dp-range]').forEach(inp => inp.addEventListener('change', () => openDisplayPanel()));   // (re-lights the preset that now matches)
-  panel.querySelectorAll('[data-dp-toggle]').forEach(b => b.addEventListener('click', () => { _dPush(); const k = b.dataset.dpToggle; S[k] = !(S[k] !== false && S[k]); S.settingsPreset = currentDisplayPreset(); saveGameplaySettings(); applyDisplaySettings(); openDisplayPanel(); }));
-  panel.querySelectorAll('[data-dp-cap]').forEach(b => b.addEventListener('click', () => { _dPush(); S.fpsCap = Number(b.dataset.dpCap); S.settingsPreset = currentDisplayPreset(); saveGameplaySettings(); applyDisplaySettings(); openDisplayPanel(); }));
-  document.getElementById('dp-save').addEventListener('click', () => { const o = {}; for (const k of DISPLAY_KEYS) o[k] = S[k]; try { localStorage.setItem('pvp_settings_custom', JSON.stringify(o)); } catch (e) {} msg('Saved as your Custom set.'); });
-  document.getElementById('dp-reset').addEventListener('click', () => { _dPush(); applyConfigObject(DISPLAY_RESET_DEFAULTS); openDisplayPanel(); });
-  panel.querySelectorAll('[data-dp-reset]').forEach(b => b.addEventListener('click', () => {                 // reset ONE setting
-    const k = b.dataset.dpReset; _dPush(); S[k] = DISPLAY_RESET_DEFAULTS[k]; S.settingsPreset = currentDisplayPreset(); saveGameplaySettings(); applyDisplaySettings(); openDisplayPanel();
-  }));
-  document.getElementById('dp-undo').addEventListener('click', () => { const s = _dUndo.pop(); if (!s) { msg('Nothing to undo.'); return; } applyConfigObject(s); openDisplayPanel(); });
-  document.getElementById('dp-prev').addEventListener('click', () => {
-    let s = _dSession; try { s = JSON.parse(localStorage.getItem('pvp_settings_prev') || 'null') || _dSession; } catch (e) {}
-    if (!s) { msg('No previous configuration saved.'); return; }
-    _dPush(); applyConfigObject(s); openDisplayPanel();
-  });
-  document.getElementById('dp-aim').addEventListener('click', () => { panel.style.display = 'none'; openAimLab(); });
-  document.getElementById('dp-copy').addEventListener('click', async () => {
-    const code = exportSettingsCode();
-    try { await navigator.clipboard.writeText(code); msg('Copied. Paste it on another device to get the same settings and crosshair.'); } catch (e) { window.prompt('Copy this configuration code:', code); }
-  });
-  document.getElementById('dp-paste').addEventListener('click', () => {
-    const code = window.prompt('Paste a configuration code (PVP1:...):', '');
-    if (code == null) return;
-    if (importSettingsCode(code)) { openDisplayPanel(); const m = document.getElementById('dp-msg'); if (m) m.textContent = 'Imported.'; } else msg('That is not a valid configuration code.');
-  });
-  document.getElementById('dp-test').addEventListener('click', async () => {
-    if (inLiveMatch() && !await uiConfirm("Leave this match to test your settings in the practice range? It won't count.")) return;
-    if (match && !match.over && inLiveMatch()) socket.emit('leaveMatch');
-    closeOtherDialogs(); enterShootingRange();
-  });
-}
 applyDisplaySettings();
 
 
@@ -79491,287 +78246,6 @@ applyDisplaySettings();
 // here feels right there. Three drills (FLICK: one target at a time; MOVING: targets strafing across; TRACKING: keep the crosshair on a target that never stops),
 // real numbers for each (accuracy, time to hit, time on target), and a table that compares your runs by sensitivity so the setting is picked from results, not a guess.
 // Nothing in a drill touches your account, ranked points or the match you may have open behind it.
-const AIMLAB_KEY = 'pvp_aimlab';
-function _labRuns() { try { const v = JSON.parse(localStorage.getItem(AIMLAB_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-function _labSave(run) { const all = _labRuns(); all.push(run); while (all.length > 80) all.shift(); try { localStorage.setItem(AIMLAB_KEY, JSON.stringify(all)); } catch (e) {} }
-function aimLabCompare() {                                                              // runs grouped by drill and sensitivity: how many, and the averages
-  const g = {};
-  for (const r of _labRuns()) { const key = r.mode + '|' + r.sens.toFixed(2); const o = g[key] || (g[key] = { mode: r.mode, sens: r.sens, n: 0, acc: 0, ms: 0, on: 0 }); o.n++; o.acc += r.acc; o.ms += r.avgMs || 0; o.on += r.onTarget || 0; }
-  return Object.values(g).map(o => ({ mode: o.mode, sens: o.sens, n: o.n, acc: o.acc / o.n, avgMs: o.ms / o.n, onTarget: o.on / o.n }));
-}
-function openAimLab() {
-  closeOtherDialogs('aimlab-overlay');
-  const old = document.getElementById('aimlab-overlay'); if (old) old.remove();
-  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  const ov = document.createElement('div'); ov.id = 'aimlab-overlay'; ov.setAttribute('data-no-i18n', '');
-  ov.style.cssText = 'position:fixed;inset:0;z-index:9950;background:#04070c;color:#e8fff6;font-family:"Courier New",monospace;user-select:none;';
-  ov.innerHTML = `<canvas id="al-cv" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
-    <div id="al-bar" style="position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:rgba(6,16,14,0.82);border-bottom:1px solid #2a6b57;">
-      <b style="letter-spacing:3px;color:#88ffcc;">🎯 AIM LAB</b>
-      <button data-m="flick" class="al-m"></button><button data-m="moving" class="al-m"></button><button data-m="tracking" class="al-m"></button>
-      <span style="display:flex;align-items:center;gap:6px;margin-left:10px;">SENS <input id="al-sens" type="range" min="0.3" max="2.5" step="0.05" style="width:130px;"><b id="al-sensv"></b></span>
-      <span id="al-fov" style="opacity:0.8;"></span>
-      <span style="flex:1"></span>
-      <button id="al-start" style="padding:7px 16px;background:#1f5a3a;color:#aaffdd;border:2px solid #44ffaa;cursor:pointer;font:inherit;font-weight:bold;letter-spacing:2px;border-radius:4px;">START</button>
-      <button id="al-exit" style="padding:7px 12px;background:#2a1f1f;color:#ffb3a8;border:1px solid #7a3a34;cursor:pointer;font:inherit;border-radius:4px;">✕ EXIT</button>
-    </div>
-    <div id="al-hud" style="position:absolute;top:56px;left:0;right:0;text-align:center;font-size:15px;letter-spacing:2px;color:#bfeede;text-shadow:0 1px 3px #000;pointer-events:none;"></div>
-    <div id="al-res" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;min-width:min(520px,92vw);max-height:80vh;overflow:auto;background:rgba(8,18,16,0.95);border:2px solid #44cc99;border-radius:8px;padding:18px;"></div>`;
-  document.body.appendChild(ov);
-  const cv = ov.querySelector('#al-cv'), g = cv.getContext('2d');
-  const D2R = Math.PI / 180;
-  const st = { mode: 'flick', running: false, locked: false, yaw: 0, pitch: 0, targets: [], t0: 0, shots: 0, hits: 0, times: [], onT: 0, tTot: 0, errSum: 0, errN: 0, spawned: 0, lastT: 0, flash: [], done: false };
-  const MODES = { flick: { name: 'FLICK', desc: '30 targets, one at a time. Click each as fast as you can.' }, moving: { name: 'MOVING', desc: '20 strafing targets. Click them before they leave.' }, tracking: { name: 'TRACKING', desc: '15 s. Keep the crosshair on the target, which never stops.' } };
-  const radPerPx = () => SENS * lookSensMult();
-  const lockCv = () => { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} };    // (a refused lock is not an error)
-  const fit = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
-  fit(); window.addEventListener('resize', fit);
-  const setMode = m => { st.mode = m; ov.querySelectorAll('.al-m').forEach(b => { const on = b.dataset.m === m; b.textContent = MODES[b.dataset.m].name; b.style.cssText = `padding:6px 12px;cursor:pointer;font:inherit;font-weight:bold;letter-spacing:1px;border-radius:4px;background:${on ? '#1f5a3a' : '#132a24'};color:${on ? '#aaffdd' : '#88ccb4'};border:1px solid ${on ? '#44ffaa' : '#2a6b57'};`; }); hud(MODES[m].desc); };
-  const hud = t => { ov.querySelector('#al-hud').textContent = t; };
-  const sensEl = ov.querySelector('#al-sens'), sensV = ov.querySelector('#al-sensv');
-  const syncSens = () => { sensEl.value = GAMEPLAY_SETTINGS.lookSens; sensV.textContent = Number(GAMEPLAY_SETTINGS.lookSens).toFixed(2) + 'x'; ov.querySelector('#al-fov').textContent = 'FOV ' + Math.round(baseFOV()) + '°'; };
-  sensEl.addEventListener('input', () => { GAMEPLAY_SETTINGS.lookSens = _dClamp('lookSens', parseFloat(sensEl.value)); sensV.textContent = GAMEPLAY_SETTINGS.lookSens.toFixed(2) + 'x'; saveGameplaySettings(); });
-  // geometry: a direction is (yaw, pitch); the view looks along (st.yaw, st.pitch)
-  const dirOf = (y, p) => [Math.cos(p) * Math.sin(y), Math.sin(p), Math.cos(p) * Math.cos(y)];
-  const basis = () => { const y = st.yaw, p = st.pitch; return { F: dirOf(y, p), R: [Math.cos(y), 0, -Math.sin(y)], U: [-Math.sin(p) * Math.sin(y), Math.cos(p), -Math.sin(p) * Math.cos(y)] }; };
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const proj = (tv, B) => { const z = dot(tv, B.F); if (z <= 0.01) return null; const f = (cv.height / 2) / Math.tan(baseFOV() * D2R / 2); return { x: cv.width / 2 + f * dot(tv, B.R) / z, y: cv.height / 2 - f * dot(tv, B.U) / z, f }; };
-  const angTo = (t, B) => Math.acos(Math.max(-1, Math.min(1, dot(dirOf(t.yaw, t.pitch), B.F))));
-  const spawnFlick = () => {
-    let y, p; do { y = (Math.random() * 70 - 35) * D2R; p = (Math.random() * 40 - 18) * D2R; } while (Math.hypot((y - (st.lastY || 0)) / D2R, (p - (st.lastP || 0)) / D2R) < 14);
-    st.lastY = y; st.lastP = p; st.targets = [{ yaw: y, pitch: p, r: 1.7 * D2R, born: performance.now() }]; st.spawned++;
-  };
-  const spawnMoving = () => {
-    const dir = Math.random() < 0.5 ? 1 : -1, p = (Math.random() * 28 - 10) * D2R;
-    st.targets.push({ yaw: -dir * 32 * D2R, pitch: p, r: 2.0 * D2R, vy: dir * (18 + Math.random() * 14) * D2R, born: performance.now(), life: 3200 }); st.spawned++;
-  };
-  const trackPos = t => ({ yaw: (22 * Math.sin(0.7 * t) + 9 * Math.sin(1.9 * t + 1)) * D2R, pitch: (9 * Math.sin(0.9 * t + 2) + 3 * Math.sin(2.3 * t)) * D2R });
-  const start = () => {
-    Object.assign(st, { running: true, done: false, yaw: 0, pitch: 0, targets: [], shots: 0, hits: 0, times: [], onT: 0, tTot: 0, errSum: 0, errN: 0, spawned: 0, t0: performance.now(), lastT: performance.now(), flash: [], lastY: 0, lastP: 0 });
-    ov.querySelector('#al-res').style.display = 'none';
-    if (st.mode === 'flick') spawnFlick(); else if (st.mode === 'tracking') { const q = trackPos(0); st.targets = [{ yaw: q.yaw, pitch: q.pitch, r: 2.4 * D2R, track: true }]; }
-    lockCv();
-  };
-  const finish = () => {
-    st.running = false; st.done = true; const secs = (performance.now() - st.t0) / 1000;
-    const run = { t: Date.now(), mode: st.mode, sens: Number(GAMEPLAY_SETTINGS.lookSens), fov: Math.round(baseFOV()) };
-    if (st.mode === 'tracking') { run.onTarget = st.tTot ? st.onT / st.tTot : 0; run.acc = run.onTarget; run.avgErr = st.errN ? st.errSum / st.errN / D2R : 0; }
-    else { run.shots = st.shots; run.hits = st.hits; run.acc = st.shots ? st.hits / st.shots : 0; run.avgMs = st.times.length ? st.times.reduce((a, b) => a + b, 0) / st.times.length : 0; run.secs = secs; }
-    _labSave(run); try { document.exitPointerLock(); } catch (e) {}
-    const best = {}; for (const c of aimLabCompare()) { const sc = c.mode === 'tracking' ? c.onTarget : c.acc * 1000 - c.avgMs * 0.05; if (!best[c.mode] || sc > best[c.mode].sc) best[c.mode] = { sc, sens: c.sens }; }
-    const rows = aimLabCompare().sort((a, b) => a.mode.localeCompare(b.mode) || a.sens - b.sens).map(c => `<tr style="${best[c.mode] && best[c.mode].sens === c.sens ? 'color:#7dffb0;font-weight:bold;' : ''}"><td>${MODES[c.mode].name}</td><td>${c.sens.toFixed(2)}x</td><td>${c.n}</td><td>${Math.round(c.acc * 100)}%</td><td>${c.mode === 'tracking' ? '-' : Math.round(c.avgMs) + ' ms'}</td></tr>`).join('');
-    const main = st.mode === 'tracking'
-      ? `<div style="font-size:22px;color:#7dffb0;">${Math.round(run.onTarget * 100)}% ON TARGET</div><div>Average error ${run.avgErr.toFixed(1)}° · sensitivity ${run.sens.toFixed(2)}x · FOV ${run.fov}°</div>`
-      : `<div style="font-size:22px;color:#7dffb0;">${Math.round(run.acc * 100)}% ACCURACY · ${Math.round(run.avgMs)} ms</div><div>${run.hits} hits of ${run.shots} shots · ${run.secs.toFixed(1)} s · sensitivity ${run.sens.toFixed(2)}x · FOV ${run.fov}°</div>`;
-    const res = ov.querySelector('#al-res'); res.style.display = 'block';
-    res.innerHTML = `<div style="font-size:15px;letter-spacing:3px;color:#88ffcc;margin-bottom:8px;">${MODES[st.mode].name} COMPLETE</div>${main}
-      <div style="margin:14px 0 6px;color:#89b5a8;font-size:11px;letter-spacing:1px;">YOUR RUNS BY SENSITIVITY (best in green). Change SENS above and run again to compare.</div>
-      <table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:#89b5a8;text-align:left;"><th>DRILL</th><th>SENS</th><th>RUNS</th><th>ACC / ON TARGET</th><th>AVG HIT TIME</th></tr>${rows}</table>
-      <div style="margin-top:12px;display:flex;gap:8px;"><button id="al-again" style="flex:1;padding:10px;background:#1f5a3a;color:#aaffdd;border:2px solid #44ffaa;cursor:pointer;font:inherit;font-weight:bold;letter-spacing:2px;border-radius:4px;">RUN AGAIN</button><button id="al-clear" style="padding:10px;background:#2a1f1f;color:#ffb3a8;border:1px solid #7a3a34;cursor:pointer;font:inherit;border-radius:4px;">CLEAR RUNS</button></div>`;
-    ov.querySelector('#al-again').addEventListener('click', start);
-    ov.querySelector('#al-clear').addEventListener('click', () => { try { localStorage.removeItem(AIMLAB_KEY); } catch (e) {} res.style.display = 'none'; hud('Runs cleared.'); });
-    hud('');
-  };
-  const onMove = e => {
-    if (!st.locked) return;
-    st.yaw += e.movementX * radPerPx(); st.pitch = Math.max(-1.45, Math.min(1.45, st.pitch - e.movementY * radPerPx()));
-  };
-  const onDown = e => {
-    if (e.button !== 0) return;
-    if (!st.running || !st.locked || st.mode === 'tracking') return;
-    const B = basis(); st.shots++;
-    let hit = -1, bestA = 1e9; st.targets.forEach((t, i) => { const a = angTo(t, B); if (a <= t.r && a < bestA) { bestA = a; hit = i; } });
-    if (hit >= 0) {
-      const t = st.targets[hit]; st.hits++; st.times.push(performance.now() - t.born); st.flash.push({ yaw: t.yaw, pitch: t.pitch, at: performance.now() }); st.targets.splice(hit, 1);
-      if (st.mode === 'flick') { if (st.hits >= 30) finish(); else spawnFlick(); }
-      else if (st.hits >= 20 || (st.spawned >= 20 && !st.targets.length)) finish();
-    }
-  };
-  const swallow = e => { if (e.type === 'mousedown') onDown(e); e.stopImmediatePropagation(); if (e.type === 'contextmenu') e.preventDefault(); };
-  const keys = e => { if (e.code === 'Escape') return; e.stopImmediatePropagation(); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); };
-  const lockChange = () => { st.locked = document.pointerLockElement === cv; if (!st.locked && st.running) { hud('Paused: click the screen to carry on'); } else if (st.locked) hud(''); };
-  cv.addEventListener('click', () => { if (!st.locked && !document.getElementById('al-res').style.display.includes('block')) lockCv(); });
-  document.addEventListener('pointerlockchange', lockChange);
-  document.addEventListener('mousemove', onMove);
-  const winHandlers = [];                                                                // (everything added to the window is taken off again in close())
-  const addWin = (ev, fn) => { window.addEventListener(ev, fn, true); winHandlers.push([ev, fn]); };
-  ['mousedown', 'mouseup', 'contextmenu', 'wheel'].forEach(ev => addWin(ev, e => { if (window.PVP_AIMLAB) swallow(e); }));
-  ['keydown', 'keyup'].forEach(ev => addWin(ev, e => { if (window.PVP_AIMLAB) keys(e); }));
-  window.PVP_AIMLAB = true;
-  let raf = 0;
-  const draw = now => {
-    raf = requestAnimationFrame(draw);
-    const W = cv.width, H = cv.height, B = basis(), dt = Math.min(0.05, (now - (st.lastT || now)) / 1000); st.lastT = now;
-    // the drill
-    if (st.running && st.locked) {
-      if (st.mode === 'moving') {
-        for (const t of st.targets) t.yaw += t.vy * dt;
-        st.targets = st.targets.filter(t => Math.abs(t.yaw) < 36 * D2R && now - t.born < t.life);
-        if (st.spawned < 20 && st.targets.length < 2 && Math.random() < dt * 1.6) spawnMoving();
-        if (st.spawned >= 20 && !st.targets.length) finish();
-      } else if (st.mode === 'tracking') {
-        const q = trackPos((now - st.t0) / 1000), t = st.targets[0]; t.yaw = q.yaw; t.pitch = q.pitch;
-        const a = angTo(t, B); st.tTot += dt; st.errSum += a; st.errN++; if (a <= t.r) st.onT += dt;
-        hud('TRACKING ' + Math.max(0, 15 - (now - st.t0) / 1000).toFixed(1) + ' s · on target ' + Math.round(100 * st.onT / Math.max(0.001, st.tTot)) + '%');
-        if ((now - st.t0) / 1000 >= 15) finish();
-      } else hud('FLICK ' + st.hits + ' / 30 · accuracy ' + (st.shots ? Math.round(100 * st.hits / st.shots) : 100) + '%');
-      if (st.mode === 'moving') hud('MOVING ' + st.hits + ' hit · ' + st.shots + ' shots');
-    }
-    // the picture: a dark wall with reference dots every 10 degrees, so turning is visible
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a1420'); gr.addColorStop(1, '#05080f'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(120,200,180,0.35)';
-    for (let yy = -90; yy <= 90; yy += 10) for (let pp = -40; pp <= 60; pp += 10) { const q = proj(dirOf(yy * D2R, pp * D2R), B); if (q && q.x > -10 && q.x < W + 10 && q.y > -10 && q.y < H + 10) g.fillRect(q.x - 1.5, q.y - 1.5, 3, 3); }
-    for (const t of st.targets) {
-      const q = proj(dirOf(t.yaw, t.pitch), B); if (!q) continue; const r = Math.max(5, q.f * Math.tan(t.r));
-      g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fillStyle = t.track ? '#ffb347' : '#ff5a6a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
-      g.beginPath(); g.arc(q.x, q.y, r * 0.45, 0, 7); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fill();
-    }
-    st.flash = st.flash.filter(f => now - f.at < 260);
-    for (const f of st.flash) { const q = proj(dirOf(f.yaw, f.pitch), B); if (!q) continue; const k = (now - f.at) / 260; g.beginPath(); g.arc(q.x, q.y, 10 + 40 * k, 0, 7); g.strokeStyle = `rgba(125,255,176,${1 - k})`; g.lineWidth = 3; g.stroke(); }
-    // your crosshair
-    const C = CROSSHAIR, cx = W / 2, cy = H / 2, s = Number(C.size) || 10, gap = Number(C.gap) || 0, th = Number(C.thickness) || 2;
-    g.globalAlpha = Number(C.opacity) || 0.85; g.fillStyle = C.color || '#fff';
-    g.fillRect(cx - th / 2, cy - gap - s, th, s); g.fillRect(cx - th / 2, cy + gap, th, s); g.fillRect(cx - gap - s, cy - th / 2, s, th); g.fillRect(cx + gap, cy - th / 2, s, th);
-    if (Number(C.dot) > 0) { g.beginPath(); g.arc(cx, cy, Number(C.dot), 0, 7); g.fill(); }
-    g.globalAlpha = 1;
-  };
-  const close = () => {
-    cancelAnimationFrame(raf); window.PVP_AIMLAB = false; window.removeEventListener('resize', fit);
-    document.removeEventListener('pointerlockchange', lockChange); document.removeEventListener('mousemove', onMove);
-    try { document.exitPointerLock(); } catch (e) {}
-    for (const [ev, fn] of winHandlers) window.removeEventListener(ev, fn, true);
-    ov.remove();
-  };
-  ov.querySelector('#al-exit').addEventListener('click', close);
-  ov.querySelector('#al-start').addEventListener('click', start);
-  ov.querySelectorAll('.al-m').forEach(b => b.addEventListener('click', () => { if (!st.running) setMode(b.dataset.m); }));
-  setMode('flick'); syncSens();
-  window.__aimlab = { st, start, finish, basis, angTo, onDown, close, spawnMoving };
-  raf = requestAnimationFrame(draw);
-}
-function openSettingsHub() {
-  closeOtherDialogs('settings-hub-panel');
-  let panel = document.getElementById('settings-hub-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'settings-hub-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#0f1a18;border:2px solid #44cc99;border-radius:8px;padding:22px;color:#fff;font-family:"Courier New",monospace;min-width:380px;max-width:520px;box-shadow:0 4px 30px rgba(0,0,0,0.6);';
-    document.body.appendChild(panel);
-  }
-  const toggleRow = (key, label, note = '') => `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;padding:10px;background:rgba(255,255,255,0.035);border:1px solid #244c42;border-radius:6px;">
-      <div>
-        <div style="font-size:12px;letter-spacing:2px;color:#d8fff2;">${label}</div>
-        ${note ? `<div style="font-size:10px;letter-spacing:1px;color:#89b5a8;margin-top:4px;max-width:285px;line-height:1.35;">${note}</div>` : ''}
-      </div>
-      <button data-settings-toggle="${key}" style="min-width:66px;padding:7px 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:2px;border-radius:4px;background:${GAMEPLAY_SETTINGS[key] ? '#1f5a3a' : '#1f2422'};color:${GAMEPLAY_SETTINGS[key] ? '#88ffcc' : '#a0aaa6'};border:2px solid ${GAMEPLAY_SETTINGS[key] ? '#44cc99' : '#46544f'};">${GAMEPLAY_SETTINGS[key] ? 'ON' : 'OFF'}</button>
-    </div>`;
-  const rangeRow = (key, label, min = 0, max = 1.5, step = 0.05) => `
-    <div style="margin:12px 0;padding:10px;background:rgba(255,255,255,0.035);border:1px solid #244c42;border-radius:6px;">
-      <div style="display:flex;justify-content:space-between;font-size:12px;letter-spacing:2px;color:#d8fff2;">
-        <span>${label}</span><span id="settings-${key}-val" style="color:#88ffcc;">${Number(GAMEPLAY_SETTINGS[key]).toFixed(2)}x</span>
-      </div>
-      <input data-settings-range="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${GAMEPLAY_SETTINGS[key]}" style="width:100%;margin-top:8px;">
-    </div>`;
-  panel.style.display = 'block';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid #276b55;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#88ffcc;">${inLiveMatch() ? '⚙ MATCH MENU' : '⚙ SETTINGS'}</div>
-      <button id="settings-hub-close" style="background:#1f2a27;color:#ffaaaa;border:1px solid #ff6666;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    ${gameStarted ? '<button id="settings-resume" style="display:block;width:100%;min-height:52px;margin:0 0 6px;background:#1f5a3a;color:#aaffdd;border:2px solid #44cc99;cursor:pointer;font-family:inherit;font-size:16px;font-weight:bold;letter-spacing:2px;border-radius:6px;">▶ RESUME</button>' : ''}
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;padding:10px;background:rgba(255,255,255,0.035);border:1px solid #244c42;border-radius:6px;">
-      <div style="font-size:12px;letter-spacing:2px;color:#d8fff2;">LANGUAGE</div>
-      <div data-no-i18n style="display:flex;gap:6px;">
-        <button type="button" data-lang="en" aria-pressed="${I18N.lang === 'en'}" style="min-width:52px;min-height:36px;padding:0 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;border-radius:4px;background:${I18N.lang === 'en' ? '#1f5a3a' : '#1f2422'};color:${I18N.lang === 'en' ? '#88ffcc' : '#a0aaa6'};border:2px solid ${I18N.lang === 'en' ? '#44cc99' : '#46544f'};">EN</button>
-        <button type="button" data-lang="zh" aria-pressed="${I18N.lang === 'zh'}" style="min-width:52px;min-height:36px;padding:0 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;border-radius:4px;background:${I18N.lang === 'zh' ? '#1f5a3a' : '#1f2422'};color:${I18N.lang === 'zh' ? '#88ffcc' : '#a0aaa6'};border:2px solid ${I18N.lang === 'zh' ? '#44cc99' : '#46544f'};">中文</button>
-      </div>
-    </div>
-    ${toggleRow('showFPS', 'SHOW FPS')}
-    ${toggleRow('autoReload', 'AUTO RELOAD')}
-    ${toggleRow('hyperrealistic', 'HYPERREALISTIC', 'For fun: huge shake, flash, smoke, impacts, and pressure. Not recommended for competitive play.')}
-    ${isTouchUI() ? `<button id="settings-touch-controls" style="display:block;width:100%;min-height:52px;margin:10px 0;padding:10px;background:#10203a;color:#8fbfff;border:1px solid #5599ff;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;border-radius:6px;">🎮 TOUCH CONTROLS ›</button>` : ''}
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;padding:10px;background:rgba(255,255,255,0.035);border:1px solid #244c42;border-radius:6px;">
-      <div style="font-size:12px;letter-spacing:2px;color:#d8fff2;">ADS MODE</div>
-      <button id="settings-ads-mode" style="min-width:92px;padding:7px 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:2px;border-radius:4px;background:#132a24;color:#88ffcc;border:2px solid #44cc99;">${String(GAMEPLAY_SETTINGS.adsMode).toUpperCase()}</button>
-    </div>
-    ${combosAvailable() ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;padding:10px;background:rgba(255,255,255,0.035);border:1px solid #244c42;border-radius:6px;">
-      <div>
-        <div style="font-size:12px;letter-spacing:2px;color:#d8fff2;">MELEE MODE <span style="font-size:9px;color:#ffcc66;">ADMIN · combos are archived for everyone else</span></div>
-        <div style="font-size:10px;letter-spacing:1px;color:#89b5a8;margin-top:4px;max-width:285px;line-height:1.35;">COMBO: the Sledge, Fists, Battle Axe, Sabre, Bat, Frying Pan, Riot Shield and Spear chain E presses into a combo. DEFAULT: one regular ability each. Quick switch: H (rebind in Controls).</div>
-      </div>
-      <button id="settings-melee-mode" style="min-width:92px;padding:7px 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:2px;border-radius:4px;background:${MELEE_COMBO_MODE ? '#2a2410' : '#132a24'};color:${MELEE_COMBO_MODE ? '#ffd866' : '#88ffcc'};border:2px solid ${MELEE_COMBO_MODE ? '#ffcc44' : '#44cc99'};">${MELEE_COMBO_MODE ? 'COMBO' : 'DEFAULT'}</button>
-    </div>` : ''}
-    ${rangeRow('lookSens', isTouchUI() ? 'LOOK SENSITIVITY' : 'MOUSE SENSITIVITY', 0.3, 2.5, 0.05)}
-    ${rangeRow('cameraShake', 'CAMERA SHAKE')}
-    ${rangeRow('screenFx', 'SCREEN EFFECTS')}
-    ${rangeRow('ambient', 'AMBIENT SOUND', 0, 1, 0.05)}
-    ${rangeRow('music', 'MUSIC', 0, 1, 0.05)}
-    ${toggleRow('weatherFx', 'WEATHER & PARTICLES', 'Blown sand, snow, ash and rain in the air. Turn off if the game runs slow.')}
-    ${toggleRow('enemyFootsteps', 'ENEMY FOOTSTEPS', 'Hear other people\'s footsteps, from the side they are on: louder when they run, quieter crouched, muffled through walls.')}
-    ${toggleRow('customSkins', 'PLAYER-MADE SKINS', 'Off unless you choose: see the skins other players have painted themselves. Off, everyone is in the standard skins.')}
-    <div style="height:1px;background:#276b55;margin:16px 0 12px;"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
-      <button id="settings-controls" style="padding:12px;background:#10203a;color:#8fbfff;border:1px solid #5599ff;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🎮 CONTROLS</button>
-      <button id="settings-crosshair" style="padding:12px;background:#2a2410;color:#ffd866;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🎯 CROSSHAIR</button>
-    </div>
-    <button id="settings-display" style="display:block;width:100%;margin:8px 0;padding:12px;background:#0f2a24;color:#88ffcc;border:1px solid #44cc99;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🎛 PRESETS & DISPLAY</button>
-    <button id="settings-analysis" style="display:block;width:100%;margin:8px 0;padding:12px;background:#10303a;color:#aaf0ff;border:1px solid #44ddff;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">📊 MATCH ANALYSIS</button>
-    <button id="settings-floatdmg" style="display:block;width:100%;margin:8px 0;padding:12px;background:#2a2410;color:#ffe9a0;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">💥 FLOATING DAMAGE</button>
-    <button id="settings-hitmarker" style="display:block;width:100%;margin:8px 0;padding:12px;background:#2a2410;color:#ffd866;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">💥 HITMARKER</button>
-    <button id="settings-shoot-fx" style="display:block;width:100%;margin:8px 0;padding:12px;background:#2a1a3a;color:#cc99ff;border:1px solid #aa77ff;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🔊 SHOOT FX</button>
-    <button id="settings-aim-assist" style="display:block;width:100%;margin:8px 0;padding:12px;background:#3a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🎯 AIM ASSIST</button>
-    ${window.Sushi ? `<button id="settings-sushi" style="display:block;width:100%;min-height:48px;margin-top:14px;background:#2a1a14;color:#ffb29d;border:1px solid #ff7a59;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:1px;">BACK TO SUSHI GAMES, RANKINGS, ACCOUNT</button>` : ''}
-    ${inLobby && currentUser ? `<button id="settings-logout" style="display:block;width:100%;min-height:48px;margin-top:14px;background:transparent;color:#ffb3a8;border:1px solid #7a3a34;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:bold;letter-spacing:2px;">🚪 LOG OUT</button>` : ''}
-    ${inLiveMatch() ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid #276b55;">
-      <button id="settings-leave-mode" style="min-height:48px;background:transparent;color:#ffb3a8;border:1px solid #7a3a34;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:1px;border-radius:6px;">🔁 CHANGE MODE</button>
-      <button id="settings-leave-lobby" style="min-height:48px;background:transparent;color:#ffb3a8;border:1px solid #7a3a34;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:1px;border-radius:6px;">🏠 BACK TO LOBBY 13</button>
-    </div>` : ''}
-  `;
-  document.getElementById('settings-hub-close').addEventListener('click', () => panel.style.display = 'none');
-  document.getElementById('settings-sushi')?.addEventListener('click', () => { panel.style.display = 'none'; window.Sushi.toggle(true); });
-  const _lo = document.getElementById('settings-logout');
-  if (_lo) _lo.addEventListener('click', logOut);   // Lobby 13 had no way out but ⋯ MORE, three levels down (#39)
-  panel.querySelectorAll('[data-settings-toggle]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      GAMEPLAY_SETTINGS[btn.dataset.settingsToggle] = !GAMEPLAY_SETTINGS[btn.dataset.settingsToggle];
-      saveGameplaySettings();
-      openSettingsHub();
-    });
-  });
-  const _tcBtn = document.getElementById('settings-touch-controls');
-  if (_tcBtn) _tcBtn.addEventListener('click', () => { panel.style.display = 'none'; openTouchControlsPanel(); });
-  document.getElementById('settings-ads-mode').addEventListener('click', () => {
-    GAMEPLAY_SETTINGS.adsMode = GAMEPLAY_SETTINGS.adsMode === 'hold' ? 'toggle' : 'hold';
-    if (GAMEPLAY_SETTINGS.adsMode === 'toggle' && isADS) setADS(false);
-    saveGameplaySettings();
-    openSettingsHub();
-  });
-  const _mmBtn = document.getElementById('settings-melee-mode');
-  if (_mmBtn) _mmBtn.addEventListener('click', () => { toggleMeleeComboMode(); openSettingsHub(); });
-  panel.querySelectorAll('[data-settings-range]').forEach(input => {
-    input.addEventListener('input', () => {
-      const key = input.dataset.settingsRange;
-      GAMEPLAY_SETTINGS[key] = parseFloat(input.value);
-      const val = document.getElementById(`settings-${key}-val`);
-      if (val) val.textContent = Number(GAMEPLAY_SETTINGS[key]).toFixed(2) + 'x';
-      saveGameplaySettings();
-    });
-  });
-  document.getElementById('settings-controls').addEventListener('click', () => { panel.style.display = 'none'; if (isTouchUI()) openTouchControlsPanel(); else openControlsPanel(); });  // a phone has no keys to rebind
-  document.getElementById('settings-crosshair').addEventListener('click', () => { panel.style.display = 'none'; openCrosshairPanel(); });
-  document.getElementById('settings-display').addEventListener('click', () => { panel.style.display = 'none'; openDisplayPanel(); });
-  document.getElementById('settings-analysis').addEventListener('click', () => { panel.style.display = 'none'; openMatchAnalysis(); });
-  document.getElementById('settings-hitmarker').addEventListener('click', () => { panel.style.display = 'none'; openHitmarkerPanel(); });
-  document.getElementById('settings-floatdmg').addEventListener('click', () => { panel.style.display = 'none'; openFloatDmgPanel(); });
-  document.getElementById('settings-shoot-fx').addEventListener('click', () => { panel.style.display = 'none'; openShootFxPanel(); });
-  document.getElementById('settings-aim-assist').addEventListener('click', () => { panel.style.display = 'none'; openAimAssistPanel(); });
-  const resume = document.getElementById('settings-resume');
-  if (resume) resume.addEventListener('click', () => { panel.style.display = 'none'; requestPointerLockSafe(); });
-  const toMode = document.getElementById('settings-leave-mode'), toLobby = document.getElementById('settings-leave-lobby');
-  if (toMode) toMode.addEventListener('click', () => leaveMatch('menu'));
-  if (toLobby) toLobby.addEventListener('click', () => leaveMatch('lobby'));
-}
 
 function showFloatingSettingsButton(show) {
   let btn = document.getElementById('floating-settings-btn');
@@ -79939,20 +78413,6 @@ function lobbyWalk(bot,goal,dt){
   const dx=path[0].x-bot.x,dz=path[0].z-bot.z,d=Math.hypot(dx,dz),speed=bot._duelGoto?5:2.5;
   const step=Math.min(d,speed*dt);return{x:dx/d*step,z:dz/d*step};
 }
-function lobbyPanel(title){
-  closeOtherDialogs();releasePointer();
-  let panel=document.getElementById('lobby-service-panel');
-  if(!panel){panel=document.createElement('section');panel.id='lobby-service-panel';document.body.appendChild(panel);}
-  panel.classList.remove('admin-conversation');
-  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',title);
-  panel.style.display='block';panel.innerHTML='<button class="lobby-panel-close" aria-label="Close">&#215;</button><small>THE NEXUS</small><h2></h2><div class="lobby-panel-content"></div>';
-  panel.querySelector('h2').textContent=title;
-  panel.querySelector('button').onclick=()=>{panel.style.display='none';if(inLobby)requestPointerLockSafe();};
-  panel.onkeydown=e=>{if(e.code==='Escape'){e.stopPropagation();panel.querySelector('button').click();}};
-  panel.querySelector('button').focus();
-  return panel.querySelector('.lobby-panel-content');
-}
-function lobbyPanelChoice(host,label,fn){const button=document.createElement('button');button.textContent=label;button.onclick=fn;host.appendChild(button);}
 const ADMIN_CONVERSATION = {
   hello:{line:'Hey. Taking a break, or here to ask me something?',replies:[
     ['Anything interesting going on?','shift'],['Who built this place?','origin'],['How does this lobby work?','rules']]},
@@ -80151,59 +78611,8 @@ async function promptUnlockCode() {
 }
 
 // ── 🛒 Shop actions: buy / trial / award ─────────────────────────────────
-async function buyWeapon(weaponId) {
-  if (!currentUser) { alert('Log in first.'); return false; }
-  if (currentUser.isAdmin) return true;
-  if (FREE_WEAPONS.has(weaponId) || (currentUser.purchased || []).includes(weaponId)) return true;
-  const cost = shopCost(weaponId);
-  if (cost == null) { alert('That item is not purchasable.'); return false; }
-  if ((currentUser.credits ?? 0) < cost) { alert(`Not enough donuts.\nNeed ${money(cost)} · You have ${currentUser.credits ?? 0}`); return false; }
-  if (!await uiConfirm(`Buy "${weaponId}" for ${money(cost)}?\n\nYou have ${currentUser.credits} donuts.`)) return false;
-  const r = await authRequest('/shop/buy', { username: currentUser.username, password: currentUser.password, weaponId });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.purchased = r.purchased || currentUser.purchased;
-  currentUser.credits = r.credits ?? currentUser.credits;
-  updateUserInfoBar();
-  return true;
-}
 
-async function buyBundle(bundleId) {
-  if (!currentUser) { alert('Log in first.'); return false; }
-  const b = BUNDLES.find(x => x.id === bundleId);
-  if (!b) return false;
-  if (currentUser.isAdmin) return true;
-  const remaining = b.items.filter(id => !isOwned(id));
-  const missingSkins=b.skins.filter(id=>!ownsSkin(id));
-  if (!remaining.length && !missingSkins.length) { alert('You already own every item and skin in this bundle!'); return false; }
-  if ((currentUser.credits ?? 0) < b.price) { alert(`Not enough donuts.\nBundle costs ${money(b.price)} · You have ${currentUser.credits ?? 0}`); return false; }
-  if (!await uiConfirm('Unlock '+b.name+' for '+catalogPrice(b.price)+'?\n\nWeapons: '+b.items.map(weaponDisplayName).join(', ')+''+(b.skins.length?'\nSkins: '+b.skins.map(id=>catalogSkin(id)?.name||id).join(', '):'')+'\nNew weapons: '+remaining.length+' / New skins: '+missingSkins.length)) return false;
-  const r = await authRequest('/shop/buy-bundle', { username: currentUser.username, password: currentUser.password, bundleId });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.purchased = r.purchased || currentUser.purchased;
-  currentUser.skinInventory=r.skinInventory || currentUser.skinInventory;
-  currentUser.credits = r.credits ?? currentUser.credits;
-  updateUserInfoBar();
-  alert('Unlocked '+(r.added?.length||0)+' weapons'+(r.addedSkins?.length?' and '+r.addedSkins.length+' skins':'')+'. Balance: '+currentUser.credits+' donuts');
-  return true;
-}
 
-async function trialWeapon(weaponId) {
-  if (!currentUser) { alert('Log in first.'); return false; }
-  if (currentUser.isAdmin || FREE_WEAPONS.has(weaponId) || (currentUser.purchased || []).includes(weaponId)) {
-    trialingThisMatch.add(weaponId);
-    return true;
-  }
-  const cost = shopTrialCost(weaponId);
-  if (cost == null) { alert('That item is not purchasable.'); return false; }
-  if ((currentUser.credits ?? 0) < cost) { alert(`Not enough donuts for trial.\nNeed ${money(cost)} · You have ${currentUser.credits ?? 0}`); return false; }
-  if (!await uiConfirm(`Trial "${weaponId}" for ${money(cost)} (one match only)?`)) return false;
-  const r = await authRequest('/shop/trial', { username: currentUser.username, password: currentUser.password, weaponId });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.credits = r.credits ?? currentUser.credits;
-  trialingThisMatch.add(weaponId);
-  updateUserInfoBar();
-  return true;
-}
 
 // 🗄️ A skin belongs to its weapon: when the gun, melee or item is archived (out of the shop, the loadouts and the chests),
 // its skins are archived with it. They leave the cases (the server's SKIN_CASES drops them too: ARCHIVED_SKIN_IDS) and the
@@ -80364,6 +78773,7 @@ function applyProgress(u, r) {
 async function awardMatchCredits(kills, won, draw) {
   window.PVP_PLAYER_RECORD?.result(match, won, draw);
   window.PVP_SUSHI?.matchOver(match, kills);
+  window.PVP_EASY?.over(match, won, draw);
   if (!currentUser || currentUser.isAdmin) return;
   try {
     const r = await authRequest('/shop/award', { username: currentUser.username, password: currentUser.password, kills, won: !!won, draw: !!draw });
@@ -80410,98 +78820,13 @@ const UPGRADE_COSTS_CLIENT = [30, 60, 120, 240, 480, 800, 1200, 1800, 2500, 3500
 const MAX_LEVELS_PER_STAT = 10;
 
 const ADMIN_PASS_COST = 30000;
-async function buyAdminPass() {
-  if (!currentUser) return false;
-  if (adminPassActive()) {
-    alert(`You already have an active Admin Pass — ${Math.ceil(adminPassMsLeft()/60000)} min left.`);
-    return false;
-  }
-  if (!currentUser.isAdmin && (currentUser.credits ?? 0) < ADMIN_PASS_COST) {
-    alert(`Need ${money(ADMIN_PASS_COST)} · You have ${currentUser.credits ?? 0} donuts`);
-    return false;
-  }
-  if (!await uiConfirm(`Buy Admin Pass for ${money(ADMIN_PASS_COST)}?\n\nUnlocks EVERY weapon (including admin items) for 10 minutes.`)) return false;
-  const r = await authRequest('/shop/admin-pass', { username: currentUser.username, password: currentUser.password });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.credits = r.credits ?? currentUser.credits;
-  currentUser.adminPassExpiresAt = r.adminPassExpiresAt;
-  updateUserInfoBar();
-  return true;
-}
 
-async function buyChest(type) {
-  if (!currentUser) return false;
-  const cost = CHEST_PRICES_CLIENT[type];
-  if (!cost) return false;
-  if (!await uiConfirm(`Buy a ${type.toUpperCase()} chest for ${money(cost)}?`)) return false;
-  const r = await authRequest('/shop/buy-chest', { username: currentUser.username, password: currentUser.password, type });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.credits = r.credits;
-  currentUser.chests = r.chests;
-  updateUserInfoBar();
-  return true;
-}
-async function openChest(type) {
-  if (!currentUser) return false;
-  if ((currentUser.chests?.[type] || 0) <= 0) { alert(`You don't have any ${type} chests.`); return false; }
-  const r = await authRequest('/shop/open-chest', { username: currentUser.username, password: currentUser.password, type });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.credits = r.credits;
-  currentUser.fragments = r.fragments;
-  currentUser.chests = r.chests;
-  currentUser.purchased = r.purchased || currentUser.purchased;
-  updateUserInfoBar();
-  const lines = [`📦 ${type.toUpperCase()} CHEST OPENED`];
-  if (r.drops.fragments) lines.push(`🧩 +${r.drops.fragments} fragments`);
-  if (r.drops.credits)   lines.push(`${CURRENCY_ICON} +${r.drops.credits} donuts`);
-  if (r.drops.weapon)    lines.push(`✨ NEW WEAPON: ${r.drops.weapon}!`);
-  alert(lines.join('\n'));
-  return true;
-}
-async function unlockWithFragments(weaponId) {
-  if (!currentUser) return false;
-  const cost = fragmentUnlockCost(weaponId);
-  if (cost == null) { alert('That item has no fragment cost.'); return false; }
-  if ((currentUser.fragments || 0) < cost) { alert(`Need ${cost} fragments · You have ${currentUser.fragments || 0}`); return false; }
-  if (!await uiConfirm(`Unlock "${weaponId}" for ${cost} fragments?`)) return false;
-  const r = await authRequest('/shop/unlock-fragments', { username: currentUser.username, password: currentUser.password, weaponId });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.fragments = r.fragments;
-  currentUser.purchased = r.purchased || currentUser.purchased;
-  updateUserInfoBar();
-  return true;
-}
 function getWeaponUpgrades(weaponId) {
   return currentUser?.upgrades?.[weaponId] || { damage: 0, mag: 0, reload: 0 };
 }
 function totalUpgradeLevels(weaponId) {
   const u = getWeaponUpgrades(weaponId);
   return (u.damage || 0) + (u.mag || 0) + (u.reload || 0);
-}
-async function upgradeWeapon(weaponId, stat) {
-  if (!currentUser) return false;
-  const up = getWeaponUpgrades(weaponId);
-  const currentLvl = up[stat] || 0;
-  if (currentLvl >= MAX_LEVELS_PER_STAT) { alert(`Max level (${MAX_LEVELS_PER_STAT}) reached for that stat.`); return false; }
-  const cost = UPGRADE_COSTS_CLIENT[currentLvl];
-  if ((currentUser.fragments || 0) < cost) { alert(`Need ${cost} fragments · You have ${currentUser.fragments || 0}`); return false; }
-  const r = await authRequest('/shop/upgrade-weapon', { username: currentUser.username, password: currentUser.password, weaponId, stat });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
-  currentUser.fragments = r.fragments;
-  currentUser.upgrades = r.upgrades || currentUser.upgrades;
-  updateUserInfoBar();
-  return true;
-}
-async function spinWheel() {
-  if (!currentUser) return null;
-  const r = await authRequest('/shop/spin-wheel', { username: currentUser.username, password: currentUser.password });
-  if (!r || r.error) { alert('❌ ' + (r?.error || 'wheel error')); return null; }
-  currentUser.credits = r.result.credits_balance ?? currentUser.credits;
-  currentUser.fragments = r.result.fragments_balance ?? currentUser.fragments;
-  currentUser.purchased = r.result.purchased || currentUser.purchased;
-  currentUser.freeSpinAvailable = false;
-  updateUserInfoBar();
-  return r.result;
 }
 
 // Apply weapon upgrades to a base weapon definition for the current user.
@@ -80637,7 +78962,7 @@ for (const id of ['name-input', 'pass-input']) {
   document.getElementById(id).addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
-    startGame();
+    document.getElementById('play-btn').click();
   });
 }
 // click + touchstart. Mid-match the document touchstart handler preventDefault()s every
@@ -80658,120 +78983,7 @@ if (_ecBtn) {
 // Tick the user-info bar each 15s so the Admin Pass timer counts down live
 setInterval(() => { if (adminPassActive() && !currentUser?.isAdmin) updateUserInfoBar(); }, 15000);
 
-// 🎛️ Shoot-FX settings panel
-function openShootFxPanel() {
-  closeOtherDialogs('shoot-fx-panel');
-  let panel = document.getElementById('shoot-fx-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'shoot-fx-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#1a1024;border:2px solid #aa77ff;border-radius:8px;padding:24px;color:#fff;font-family:"Courier New",monospace;min-width:340px;box-shadow:0 4px 30px rgba(0,0,0,0.6);';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const rowHTML = (id, label, min, max, step, val) =>
-    `<label style="display:flex;justify-content:space-between;margin:10px 0;font-size:12px;color:#ddccff;">
-       <span>${label}</span>
-       <span id="${id}-val" style="color:#fff;width:42px;text-align:right;">${val.toFixed(2)}×</span>
-     </label>
-     <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" style="width:100%;margin-bottom:6px;">`;
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid #553388;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#cc99ff;">🔊 SHOOT FX</div>
-      <button id="sfx-close" style="background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="font-size:10px;color:#aaa;margin-bottom:12px;line-height:1.4;">
-      Tweak the muzzle blast on every gun. Saved per device.
-    </div>
-    ${rowHTML('fx-vol',    'VOLUME',  0.3, 2.5, 0.05, SHOOT_FX.vol)}
-    ${rowHTML('fx-pitch',  'PITCH',   0.3, 2.5, 0.05, SHOOT_FX.pitch)}
-    ${rowHTML('fx-attack', 'ATTACK (snap)',  0.0, 2.5, 0.05, SHOOT_FX.attack)}
-    ${rowHTML('fx-body',   'BODY (boom)',    0.0, 2.5, 0.05, SHOOT_FX.body)}
-    ${rowHTML('fx-dur',    'DURATION',0.3, 2.5, 0.05, SHOOT_FX.dur)}
-    <div style="display:flex;gap:8px;margin-top:18px;">
-      <button id="sfx-test"  style="flex:1;padding:10px;background:#1a3a1a;color:#88ff99;border:1px solid #88ff99;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">🔫 TEST</button>
-      <button id="sfx-reset" style="flex:1;padding:10px;background:#2a2a1a;color:#ffcc66;border:1px solid #ffaa44;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:4px;">RESET</button>
-    </div>
-  `;
-  const bind = (id, key) => {
-    const input = document.getElementById(id);
-    const lbl = document.getElementById(id + '-val');
-    input.addEventListener('input', () => {
-      const v = parseFloat(input.value);
-      SHOOT_FX[key] = v;
-      lbl.textContent = v.toFixed(2) + '×';
-      saveShootFx();
-    });
-  };
-  bind('fx-vol', 'vol'); bind('fx-pitch', 'pitch'); bind('fx-attack', 'attack');
-  bind('fx-body', 'body'); bind('fx-dur', 'dur');
-  document.getElementById('sfx-close').addEventListener('click', () => panel.style.display = 'none');
-  document.getElementById('sfx-test').addEventListener('click', () => {
-    const ctx = getAudioCtx(); if (!ctx) return;
-    const gain = ctx.createGain(); gain.connect(ctx.destination);
-    playMuzzleBlast(ctx, ctx.currentTime + 0.002, gain, 'auto_blast', 0.9);
-  });
-  document.getElementById('sfx-reset').addEventListener('click', () => {
-    SHOOT_FX = { pitch: 1, vol: 1, attack: 1, body: 1, dur: 1 };
-    saveShootFx();
-    openShootFxPanel(); // refresh UI
-  });
-}
-// The mode screen's buttons are click-only, like ENTER UNLOCK CODE (#15): opening on touchstart ate a
-// swipe that began on them and opened the dialog instead of scrolling (#21).
-const _sfxBtn = document.getElementById('shoot-fx-btn');
-if (_sfxBtn) {
-  _sfxBtn.addEventListener('click', openShootFxPanel);
-}
 
-// 🎯 AIM ASSIST settings panel — four independent on/off toggles.
-function openAimAssistPanel() {
-  closeOtherDialogs('aim-assist-panel');
-  let panel = document.getElementById('aim-assist-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'aim-assist-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#1a1014;border:2px solid #ff5544;border-radius:8px;padding:24px;color:#fff;font-family:"Courier New",monospace;min-width:380px;box-shadow:0 4px 30px rgba(0,0,0,0.6);';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const opts = [
-    { key: 'autoShoot', name: 'AUTO SHOOT',  desc: 'Crosshair on an opponent → fires on its own, with a tiny lead for moving targets. Turn OFF if you want to pull the trigger yourself.' },
-    { key: 'aimAssist', name: 'AIM ASSIST',  desc: 'Opponent on screen → view drifts to their body at 5°/s.' },
-    { key: 'aimbot',    name: 'AIM BOT',     desc: 'Opponent on screen 0.2s → snaps to them at 50°/s.' },
-    { key: 'aiAim',     name: 'AI AIM',      desc: 'Red dot predicts where the opponent moves next — your call whether to trust it.' },
-  ].filter(o => assistAvailable(o.key));
-  const rowHTML = (o) => `
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:12px 0;padding-bottom:10px;border-bottom:1px solid #3a2020;">
-      <div style="flex:1;">
-        <div style="font-size:13px;letter-spacing:2px;color:#ffccbb;">${o.name}</div>
-        <div style="font-size:10px;color:#aa8888;margin-top:3px;line-height:1.4;">${o.desc}</div>
-      </div>
-      <button id="aa-${o.key}" data-key="${o.key}" style="min-width:62px;padding:7px 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:2px;border-radius:4px;
-        background:${ASSIST[o.key] ? '#1f5a25' : '#2a1a1a'};color:${ASSIST[o.key] ? '#88ff99' : '#ff8888'};border:2px solid ${ASSIST[o.key] ? '#55ff66' : '#774444'};">${ASSIST[o.key] ? 'ON' : 'OFF'}</button>
-    </div>`;
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #883333;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#ff9988;">🎯 AIM ASSIST</div>
-      <button id="aa-close" style="background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="font-size:10px;color:#aa9999;margin-bottom:10px;line-height:1.4;">Toggle each aid on or off. Saved per device. Works against bots and other players in a match.</div>
-    ${opts.map(rowHTML).join('')}
-  `;
-  panel.querySelectorAll('button[data-key]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const k = btn.dataset.key;
-      ASSIST[k] = !ASSIST[k];
-      saveAssist();
-      openAimAssistPanel(); // refresh
-    });
-  });
-  document.getElementById('aa-close').addEventListener('click', () => panel.style.display = 'none');
-}
-const _aaBtn = document.getElementById('aim-assist-btn');
-if (_aaBtn) {
-  _aaBtn.addEventListener('click', openAimAssistPanel);
-}
 
 // 🎨 GUN SKINS picker — pick one skin that applies to every weapon.
 // ── 🎨 SKINS FOR ONE WEAPON ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -80790,553 +79002,7 @@ function setItemWrap(kind, id, wrapId) {
     if (m) ensureHeldWrap(m);
   }
 }
-function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
-  const item = (kind === 'gun' ? WEAPONS : kind === 'melee' ? MELEE_ITEMS : SUPPORT_ITEMS).find(x => x.id === id);
-  if (!item) return;
-  closeOtherDialogs('item-skins-panel');
-  let panel = document.getElementById('item-skins-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'item-skins-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9950;background:#16140e;border:2px solid #ccaa44;border-radius:8px;padding:18px 20px;color:#fff;font-family:"Courier New",monospace;width:min(760px,94vw);max-height:88vh;overflow-y:auto;box-sizing:border-box;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  let changed = false;
-  const picks = [];
-  const bg = sw => `linear-gradient(90deg, ${sw[0]} 0 50%, ${sw[1]} 50% 100%)`;
-  const cell = o => {
-    const n = picks.push(o) - 1, edge = o.on ? '#ffdd55' : RARITY_CSS[o.rarity] || '#444';
-    return `<div class="is-cell" data-pick="${n}" data-preview-skin="${o.skinId || ''}" aria-pressed="${!!o.on}" style="cursor:${o.locked ? 'not-allowed' : 'pointer'};opacity:${o.locked ? 0.5 : 1};border:2px solid ${edge};border-radius:6px;padding:8px;background:${o.on ? '#2a2410' : '#1d1a12'};">
-      <div style="height:30px;border-radius:4px;border:1px solid #000;margin-bottom:6px;background:${o.bg};"></div>
-      <div style="font-size:11px;letter-spacing:1px;color:${o.on ? '#ffdd55' : '#ddd'};">${o.locked ? '🔒 ' : ''}${escHtml(o.name)}${o.on ? ' ✔' : ''}</div>
-      ${o.sub ? `<div style="font-size:9px;color:#998;margin-top:3px;line-height:1.3;">${escHtml(o.sub)}</div>` : ''}
-      ${o.note ? `<div style="font-size:9px;color:#ffb347;margin-top:4px;line-height:1.3;">${escHtml(o.note)}</div>` : ''}
-    </div>`;
-  };
-  const section = (title, blurb, cells) => cells.length ? `<div style="margin-top:16px;border-top:1px solid #6a5520;padding-top:12px;">
-      <div style="font-size:13px;letter-spacing:2px;color:#ffdd88;">${title}</div>
-      <div style="font-size:10px;color:#aa9966;margin:4px 0 8px;line-height:1.4;">${blurb}</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;">${cells.join('')}</div></div>` : '';
-  const stockCell = (on, run) => ({ name: 'STOCK', sub: 'No skin', bg: '#2b2b2b', on, run });
-  const buildCells = () => {
-    picks.length = 0;
-    const sections = [];
-    if (kind === 'gun') {
-      const stat = GUN_STAT_SKINS_BY_WEAPON[id] || [], onStat = equippedGunStatSkins[id] || 'stock';
-      if (stat.length) {
-        const cells = stat.filter(s => s.id !== 'stock').map(s => ({ name: s.name, sub: s.blurb, bg: bg(s.sw), on: onStat === s.id, locked: !ownsSkin(s.id),
-          note: ownsSkin(s.id) ? '' : 'Open Gen 1 cases in The Nexus.',
-          run: () => { setGunStatSkin(id, s.id); } }));
-        sections.push(section('SKINS', 'Pulled from Gen 1 cases. Same damage and handling, a different look.', [cell(stockCell(onStat === 'stock', () => setGunStatSkin(id, null))), ...cells.map(cell)]));
-      }
-      const models = MODEL_SKINS_BY_WEAPON[id] || [], onModel = equippedModelSkins[id];
-      if (models.length) {
-        const cells = models.map(ms => {
-          const legend = isLegendLocked(ms), locked = (GATED_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id)) || legend;
-          const note = legend ? ffaLegendProgressText() : GEN3_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Pull from Gen 3 cases.'
-            : GEN2_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Pull from Gen 2 cases.'
-            : TOWER_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Escape the Zombie Tower to get this one.'
-            : SEASON_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? 'Finish a ranked season at Legend rank to get this one.' : locked ? 'Open Gen 1 cases in The Nexus.' : '';
-          return { skinId: ms.id, name: ms.name, sub: ms.blurb, bg: bg(ms.sw), on: onModel === ms.id, locked, note,
-            run: () => { if (locked) { alert(note || 'Locked.'); return false; } setModelSkin(id, ms.id); } };
-        });
-        sections.push(section('WEAPON SKINS', '', [cell(stockCell(!onModel, () => setModelSkin(id, null))),
-          ...cells.filter((_, i) => !models[i].finishOnly).map(cell)]));
-        sections.push(section('WEAPON-SPECIFIC WRAPS', '', cells.filter((_, i) => models[i].finishOnly).map(cell)));
-      }
-    } else if (kind === 'melee') {
-      const stat = MELEE_SKINS_BY_BASE[id] || [], onStat = equippedMeleeSkins[id] || '';
-      if (stat.length) {
-        const cells = stat.map(s => ({ name: s.name, sub: s.blurb, bg: s.sw ? bg(s.sw) : '#333', on: onStat === s.id, locked: !ownsSkin(s.id),
-          note: ownsSkin(s.id) ? '' : 'Open Gen 1 cases in The Nexus.', run: () => { setMeleeSkin(id, s.id); } }));
-        sections.push(section('SKINS', 'Pulled from Gen 1 cases. Same damage and reach, a different look.', [cell(stockCell(!onStat, () => setMeleeSkin(id, null))), ...cells.map(cell)]));
-      }
-      const models = MELEE_MODEL_SKINS_BY_BASE[id] || [], onModel = equippedMeleeModelSkins[id];
-      if (models.length) {
-        const cells = models.map(ms => {
-          const legend=isLegendLocked(ms),caseLocked=isCaseSkinLocked(ms),locked=legend||caseLocked;
-          const note=legend?'FFA Legend skins are earned in FFA.':caseLocked?`Pull from Gen ${gen3ItemSkin(ms.id)?3:2} cases.`:'';
-          return { skinId: ms.id, name: ms.name, sub: ms.blurb, bg: bg(ms.sw), on: onModel === ms.id, locked, note,
-            run: () => { if (locked) { alert(note); return false; } setMeleeModelSkin(id, ms.id); } };
-        });
-        sections.push(section('MODEL', 'Replaces the weapon itself. Same damage, reach and ability.', [cell(stockCell(!onModel, () => setMeleeModelSkin(id, null))), ...cells.map(cell)]));
-      }
-    } else {
-      const models = SUPPORT_MODEL_SKINS_BY_BASE[id] || [], onModel = equippedSupportModelSkins[id];
-      if (models.length) {
-        const cells = models.map(ms => {
-          const locked=isCaseSkinLocked(ms),note=locked?`Pull from Gen ${gen3ItemSkin(ms.id)?3:2} cases.`:'';
-          return { skinId: ms.id, name: ms.name, sub: ms.blurb, bg: bg(ms.sw), on: onModel === ms.id, locked, note,
-            run: () => { if (locked) { alert(note); return false; } setSupportModelSkin(id, ms.id); } };
-        });
-        sections.push(section('MODEL', 'A different thing in your hand. Same throw, same blast, same uses.', [cell(stockCell(!onModel, () => setSupportModelSkin(id, null))), ...cells.map(cell)]));
-      }
-    }
-    // the wrap: this weapon's own
-    const own = equippedWraps[id] && WEAPON_SKINS_BY_ID[equippedWraps[id]] && wrapUnlocked(equippedWraps[id], id) ? equippedWraps[id] : '';
-    const dflt = WEAPON_SKINS_BY_ID[wrapIdFor()] || WEAPON_SKINS_BY_ID.default;
-    const swatchBg = s => s.wrap ? `url('${getWeaponWrapSurface(s.wrap).canvas.toDataURL()}') center / 128px 128px`
-      : _wsSwatchURL(s.id) ? `url('${_wsSwatchURL(s.id)}') center / 64px 64px` : bg(s.sw);
-    const wraps = [cell({ name: 'DEFAULT WRAP', sub: 'Whatever the wraps screen has: ' + dflt.name, bg: swatchBg(dflt), on: !own, run: () => setItemWrap(kind, id, '') })];
-    for (const s of WEAPON_SKINS) {
-      if (window.PVP_WRAP_BOX?.isBoxWrap(s.id) || s.shopWrap || s.blackout || s.contract || s.prestige || (s.custom && !wrapUnlocked(s.id)) || (s.approvedBy && !wrapUnlocked(s.id))) continue;
-      wraps.push(cell({ name: s.name, rarity: s.rarity, sub: s.rarity && s.rarity.toUpperCase(), bg: swatchBg(s), on: own === s.id, run: () => setItemWrap(kind, id, s.id) }));
-    }
-    for (const ct of CONTRACTS) {
-      const s = WEAPON_SKINS_BY_ID[ct.wrap]; if (!s) continue;
-      const open = wrapUnlocked(ct.wrap), need = contractNeed(ct), have = Math.min(need, contractProgress(ct));
-      wraps.push(cell({ name: s.name, bg: swatchBg(s), on: own === ct.wrap, locked: !open,
-        note: open ? '' : `Contract: ${have.toLocaleString()} / ${need.toLocaleString()}`,
-        run: () => { if (!open) { contractToast('🔒 CONTRACT', ct.kind === 'everyWeapon' ? `${ct.n} kills with every weapon` : ct.text, '#ffb347'); return false; } setItemWrap(kind, id, ct.wrap); } }));
-    }
-    const blackout=window.PVP_BLACKOUT?.definitions.find(s=>s.targetItem===id);
-    if(blackout&&wrapUnlocked(blackout.id))sections.push(section('BLACKOUT', 'Archived: yours to keep.', [cell({name:blackout.name,rarity:'legendary',bg:swatchBg(blackout),on:own===blackout.id,run:()=>setItemWrap(kind,id,blackout.id)})]));
-    sections.push(section('WRAP BOX WRAPS', 'Pulled from Wrap Boxes (in your BACKPACK). Each one is for this weapon only.', WEAPON_SKINS.filter(s => window.PVP_WRAP_BOX?.isBoxWrap(s.id)).map(s => {
-      const open = wrapUnlocked(s.id, id);
-      return cell({ name: s.name, rarity: s.rarity, sub: s.rarity && s.rarity.toUpperCase(), bg: swatchBg(s), on: own === s.id, locked: !open,
-        run: open ? () => setItemWrap(kind, id, s.id) : null });
-    })));
-    const ownPaint = kind === 'gun' && !WEAPON_SKINS_BY_ID[wrapIdFor(id)]?.glassFinish && (() => { const sk = gunStatSkinFor(id); return sk && sk.body != null; })();
-    sections.push(section('WRAP', 'This weapon\'s own wrap: every weapon can wear a different one at the same time.'
-      + (ownPaint ? ' <span style="color:#ffb347;">This gun\'s skin has its own paint, so the wrap will not show until you pick STOCK above.</span>' : ''), wraps));
-    sections.push(section('SHOP WRAPS', 'Bought with donuts once; every weapon can wear them.', WEAPON_SKINS.filter(s => s.shopWrap).map(s => {
-      const open = wrapUnlocked(s.id);
-      return cell({ name: s.name, rarity: s.rarity, note: open ? 'OWNED' : s.shopWrap.toLocaleString() + ' donuts', bg: swatchBg(s),
-        on: own === s.id, locked: !open,
-        run: open ? () => setItemWrap(kind, id, s.id) : () => { buyShopWrap(s).then(ok => { if (ok) { setItemWrap(kind, id, s.id); changed = true; render(); } }); return false; } });
-    })));
-    sections.push(section('PRESTIGE WRAPS', '', WEAPON_SKINS.filter(s => s.prestige).map(s => {
-      const open = wrapUnlocked(s.id);
-      return cell({ name: s.name, rarity: s.rarity, note: open ? 'EARNED' : s.prestige, bg: swatchBg(s),
-        on: own === s.id, locked: !open, run: open ? () => setItemWrap(kind, id, s.id) : null });
-    })));
-    return sections.join('');
-  };
-  const render = () => {
-    const html = buildCells();
-    panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #6a5520;padding-bottom:10px;">
-        <div style="font-size:17px;letter-spacing:3px;color:#ffdd88;">🎨 ${escHtml(item.name.toUpperCase())}</div>
-        <button id="is-close" type="button" style="background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;padding:6px 12px;cursor:pointer;font-family:inherit;border-radius:3px;">✕ DONE</button>
-      </div>${html}`;
-    panel.querySelector('#is-close').addEventListener('click', close);
-    panel.querySelectorAll('.is-cell').forEach(el => el.addEventListener('click', () => {
-      const o = picks[+el.dataset.pick];
-      if (o.locked && !o.run) return;
-      const r = o.run();
-      if (r === false) return;
-      changed = true;
-      const top = panel.scrollTop;
-      const selected=el.dataset.pick;
-      render(); panel.scrollTop = top;
-      panel.querySelector(`[data-pick="${selected}"]`)?.focus({preventScroll:true});
-    }));
-    hydrateSkinPicker(panel);
-  };
-  const close = () => { panel._skinPreviewCleanup?.(); panel.style.display = 'none'; if ((changed || alwaysOnClose) && onClose) onClose(); };
-  render();
-}
 
-function openWeaponSkinsPanel() {
-  closeOtherDialogs('weapon-skins-panel');
-  let panel = document.getElementById('weapon-skins-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'weapon-skins-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#16140e;border:2px solid #ccaa44;border-radius:8px;padding:22px;color:#fff;font-family:"Courier New",monospace;width:440px;max-height:80vh;overflow-y:auto;box-shadow:0 4px 30px rgba(0,0,0,0.6);';
-    document.body.appendChild(panel);
-  }
-  const previousScroll=panel.style.display==='block'?panel.scrollTop:0;
-  panel.style.width='min(760px,94vw)';panel.style.boxSizing='border-box';
-  panel.style.display = 'block';
-  // Model skins are per weapon and replace the gun itself, so they get their
-  // own section rather than a swatch in a grid that applies to everything.
-  const modelSkinSection = () => {
-    const rows = [];
-    for (const wid of Object.keys(MODEL_SKINS_BY_WEAPON)) {
-      const w = WEAPONS.find(x => x.id === wid);
-      if (!w || (w.archived && !currentUser?.isAdmin)) continue;
-      const on = equippedModelSkins[wid];
-      const cells = MODEL_SKINS_BY_WEAPON[wid].map(ms => {
-        const legendLocked = isLegendLocked(ms);
-        const gen2Locked = GEN2_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id);
-        const towerLocked = TOWER_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id);
-        const locked = (GATED_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id)) || legendLocked;
-        return `
-        <div data-mskin="${ms.id}" data-mweapon="${wid}" class="ms-cell"
-             style="cursor:${locked?'not-allowed':'pointer'};opacity:${locked?0.45:1};filter:${locked?'grayscale(0.8)':'none'};border:2px solid ${on===ms.id?'#88ff99':'#444'};border-radius:6px;padding:8px;background:${on===ms.id?'#162a18':'#1d1a12'};">
-          ${PVP_SHOP_CATALOG.exclusiveSkins.includes(ms.id)?'<img src="'+catalogSkinImage(ms.id)+'" alt="'+ms.name+'" style="width:100%;height:64px;object-fit:contain;background:#dce5dd;">':`<div style="height:26px;border-radius:4px;background:linear-gradient(90deg, ${ms.sw[0]} 0 50%, ${ms.sw[1]} 50% 100%);border:1px solid #000;margin-bottom:6px;"></div>`}
-          <div style="font-size:11px;letter-spacing:1px;color:${on===ms.id?'#88ff99':'#ddd'};">${locked ? '🔒 ' + ms.name : ms.name}</div>
-          <div style="font-size:9px;color:#8a8a7a;margin-top:3px;line-height:1.3;">${ms.blurb}</div>
-          ${legendLocked ? `<div style="font-size:9px;color:#ff6a4a;margin-top:4px;line-height:1.3;">${ffaLegendProgressText()}</div>` : ''}
-          ${gen2Locked ? `<div style="font-size:9px;color:#c9a6ff;margin-top:4px;line-height:1.3;">Pull from Gen 2 — it makes an entrance.</div>` : ''}
-          ${GEN3_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) ? `<div style="font-size:9px;color:#ffb347;margin-top:4px;line-height:1.3;">Pull from Gen 3 — the newest case.</div>` : ''}
-          ${towerLocked ? `<div style="font-size:9px;color:#9fd07a;margin-top:4px;line-height:1.3;">Escape the Zombie Tower to get this one.</div>` : ''}
-        </div>`;
-      }).join('');
-      rows.push(`
-        <div style="margin-top:14px;">
-          <div style="font-size:11px;letter-spacing:2px;color:#99cc88;margin-bottom:6px;">${w.name.toUpperCase()}</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-            ${cells}
-            <div data-mskin="" data-mweapon="${wid}" class="ms-cell"
-                 style="cursor:pointer;border:2px solid ${!on?'#88ff99':'#444'};border-radius:6px;padding:8px;background:${!on?'#162a18':'#1d1a12'};display:flex;align-items:center;justify-content:center;">
-              <div style="font-size:10px;letter-spacing:1px;color:${!on?'#88ff99':'#999'};">STOCK</div>
-            </div>
-          </div>
-        </div>`);
-    }
-    if (!rows.length) return '';
-    return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
-      <div style="font-size:14px;letter-spacing:2px;color:#aaffaa;">WEAPON SKINS &amp; FINISHES</div>
-      ${rows.join('')}
-    </div>`;
-  };
-  // Melee models get their own section: they are per melee item, not a wrap
-  // that applies to everything. Most are free; the ones that make an entrance
-  // when you draw them come out of Gen 2 cases, same as their gun counterparts.
-  const meleeModelSkinSection = () => {
-    const rows = [];
-    for (const bid of Object.keys(MELEE_MODEL_SKINS_BY_BASE)) {
-      const base = MELEE_ITEMS.find(x => x.id === bid);
-      if (!base || (base.archived && !currentUser?.isAdmin)) continue;
-      const on = equippedMeleeModelSkins[bid];
-      const cells = MELEE_MODEL_SKINS_BY_BASE[bid].map(ms => {
-        const caseLocked=isCaseSkinLocked(ms),locked=isLegendLocked(ms)||caseLocked;
-        return `
-        <div data-mmskin="${ms.id}" data-mmbase="${bid}" class="mms-cell"
-             style="cursor:${locked?"not-allowed":"pointer"};opacity:${locked?0.45:1};filter:${locked?"grayscale(0.8)":"none"};border:2px solid ${on===ms.id?"#ffcc99":"#444"};border-radius:6px;padding:8px;background:${on===ms.id?"#2a2118":"#1d1a12"};">
-          <div style="height:26px;border-radius:4px;background:linear-gradient(90deg, ${ms.sw[0]} 0 50%, ${ms.sw[1]} 50% 100%);border:1px solid #000;margin-bottom:6px;"></div>
-          <div style="font-size:11px;letter-spacing:1px;color:${on===ms.id?"#ffcc99":"#ddd"};">${locked ? "🔒 " + ms.name : ms.name}</div>
-          <div style="font-size:9px;color:#8a8a7a;margin-top:3px;line-height:1.3;">${ms.blurb}</div>
-          ${isLegendLocked(ms) ? `<div style="font-size:9px;color:#ff6a4a;margin-top:4px;line-height:1.3;">${ffaLegendProgressText()}</div>` : ""}
-          ${caseLocked ? `<div style="font-size:9px;color:#c9a6ff;margin-top:4px;line-height:1.3;">Pull from Gen ${gen3ItemSkin(ms.id)?3:2} cases.</div>` : ""}
-        </div>`;
-      }).join("");
-      rows.push(`
-        <div style="margin-top:14px;">
-          <div style="font-size:11px;letter-spacing:2px;color:#ffcc99;margin-bottom:6px;">${base.name.toUpperCase()}</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-            ${cells}
-            <div data-mmskin="" data-mmbase="${bid}" class="mms-cell"
-                 style="cursor:pointer;border:2px solid ${!on?"#ffcc99":"#444"};border-radius:6px;padding:8px;background:${!on?"#2a2118":"#1d1a12"};display:flex;align-items:center;justify-content:center;">
-              <div style="font-size:10px;letter-spacing:1px;color:${!on?"#ffcc99":"#999"};">STOCK</div>
-            </div>
-          </div>
-        </div>`);
-    }
-    if (!rows.length) return "";
-    return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
-      <div style="font-size:14px;letter-spacing:2px;color:#ffddaa;">🔪 MELEE MODELS</div>
-      <div style="font-size:10px;color:#8a7a6a;margin:5px 0 2px;line-height:1.4;">These replace the weapon itself, not its colour. Same damage, same reach, same ability — a different object in your hand. 🔒 ones draw with an animation and pull from Gen 2.</div>
-      ${rows.join("")}
-    </div>`;
-  };
-  const supportModelSkinSection = () => {
-    const rows = [];
-    for (const bid of Object.keys(SUPPORT_MODEL_SKINS_BY_BASE)) {
-      const base = SUPPORT_ITEMS.find(x => x.id === bid);
-      if (!base) continue;
-      const on = equippedSupportModelSkins[bid];
-      const cells = SUPPORT_MODEL_SKINS_BY_BASE[bid].map(ms => `
-        <div data-smskin="${ms.id}" data-smbase="${bid}" class="sms-cell"
-             style="cursor:pointer;border:2px solid ${on === ms.id ? '#99e0ff' : '#444'};border-radius:6px;padding:8px;background:${on === ms.id ? '#10222a' : '#12191c'};">
-          <div style="height:26px;border-radius:4px;background:linear-gradient(90deg, ${ms.sw[0]} 0 50%, ${ms.sw[1]} 50% 100%);border:1px solid #000;margin-bottom:6px;"></div>
-          <div style="font-size:11px;letter-spacing:1px;color:${on === ms.id ? '#99e0ff' : '#ddd'};">${isCaseSkinLocked(ms) ? '🔒 ' : ''}${ms.name}</div>
-          <div style="font-size:9px;color:#7a8a90;margin-top:3px;line-height:1.3;">${ms.blurb}</div>
-        </div>`).join('');
-      rows.push(`
-        <div style="margin-top:14px;">
-          <div style="font-size:11px;letter-spacing:2px;color:#99e0ff;margin-bottom:6px;">${base.name.toUpperCase()}</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-            ${cells}
-            <div data-smskin="" data-smbase="${bid}" class="sms-cell"
-                 style="cursor:pointer;border:2px solid ${!on ? '#99e0ff' : '#444'};border-radius:6px;padding:8px;background:${!on ? '#10222a' : '#12191c'};display:flex;align-items:center;justify-content:center;">
-              <div style="font-size:10px;letter-spacing:1px;color:${!on ? '#99e0ff' : '#999'};">STOCK</div>
-            </div>
-          </div>
-        </div>`);
-    }
-    if (!rows.length) return '';
-    return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
-      <div style="font-size:14px;letter-spacing:2px;color:#bfeaff;">🧪 UTILITY SKINS</div>
-      <div style="font-size:10px;color:#7a8a90;margin:5px 0 2px;line-height:1.4;">A different thing in your hand. The same throw, the same blast, the same number of uses. Your weapon wrap goes on these too.</div>
-      ${rows.join('')}
-    </div>`;
-  };
-  const swatch = (s) => `
-    <div data-skin="${s.id}" class="ws-cell" style="cursor:pointer;border:2px solid ${s.id===selectedWeaponSkin?'#ffdd55':RARITY_CSS[s.rarity] || '#444'};border-radius:6px;padding:8px;text-align:center;background:${s.id===selectedWeaponSkin?'#2a2410':'#1d1a12'};">
-      <div style="height:40px;border-radius:4px;background:${s.wrap ? `url('${getWeaponWrapSurface(s.wrap).canvas.toDataURL()}') center / 128px 128px` : _wsSwatchURL(s.id) ? `url('${_wsSwatchURL(s.id)}') center / 64px 64px` : `linear-gradient(90deg, ${s.sw[0]} 0 50%, ${s.sw[1]} 50% 100%)`};border:1px solid #000;margin-bottom:6px;"></div>
-      <div style="font-size:10px;letter-spacing:1px;color:${s.id===selectedWeaponSkin?'#ffdd55':'#ccc'};">${(s.custom || s.prestige) && !wrapUnlocked(s.id) ? '🔒 ' : ''}${escHtml(s.name)}${s.custom && !wrapUnlocked(s.id) ? ' <span style="color:#ffb347;font-size:9px;">DRAFT</span>' : ''}</div>
-      ${s.rarity ? `<div style="margin-top:3px;font-size:9px;color:${RARITY_CSS[s.rarity]};">${s.rarity.toUpperCase()}</div>` : ''}
-      ${s.prestige ? `<div style="margin-top:4px;font-size:9px;color:#beaa77;overflow-wrap:anywhere;">${wrapUnlocked(s.id) ? 'EARNED' : escHtml(s.prestige)}</div>` : ''}
-    </div>`;
-  const basicCaseSection = () => {
-    const unopened = currentUser?.isAdmin ? 99 : (currentUser?.skinCasePacks?.gen1_basic || 0);
-    const gen1Live = skinCaseDef('gen1_basic').defs(), ownedCount = ownedSkinCountFor(gen1Live);
-    const gunRows = Object.entries(GUN_STAT_SKINS_BY_WEAPON).map(([wid, skins]) => {
-      const w = WEAPONS.find(x => x.id === wid);
-      if (!w || (w.archived && !currentUser?.isAdmin) || !skins.some(s => s.id !== 'stock')) return '';
-      const on = equippedGunStatSkins[wid] || 'stock';
-      return `<div style="margin-top:12px;">
-        <div style="font-size:11px;letter-spacing:2px;color:#99ccff;margin-bottom:6px;">${w.name.toUpperCase()} STAT SKINS</div>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
-          ${skins.map(s => {
-            const unlocked = ownsSkin(s.id);
-            return `<div data-gskin="${s.id}" data-gweapon="${wid}" class="gs-cell"
-            style="cursor:${unlocked?'pointer':'not-allowed'};opacity:${unlocked?1:0.45};filter:${unlocked?'none':'grayscale(0.8)'};border:2px solid ${on===s.id?'#88ccff':'#444'};border-radius:6px;padding:8px;background:${on===s.id?'#132434':'#161820'};">
-            <div style="height:20px;border-radius:4px;background:linear-gradient(90deg, ${s.sw[0]} 0 50%, ${s.sw[1]} 50% 100%);border:1px solid #000;margin-bottom:5px;"></div>
-            <div style="font-size:10px;color:${on===s.id?'#88ccff':'#ddd'};">${unlocked ? s.name : '🔒 ' + s.name}</div>
-            <div style="font-size:9px;color:#899;line-height:1.25;margin-top:3px;">${s.blurb}</div>
-          </div>`; }).join('')}
-        </div>
-      </div>`;
-    }).join('');
-    const meleeRows = Object.entries(MELEE_SKINS_BY_BASE).map(([baseId, skins]) => {
-      const base = MELEE_ITEMS.find(x => x.id === baseId);
-      if (!base || (base.archived && !currentUser?.isAdmin)) return '';
-      const on = equippedMeleeSkins[baseId] || '';
-      return `<div style="margin-top:10px;">
-        <div style="font-size:10px;letter-spacing:1px;color:#ffcc99;margin-bottom:5px;">${base.name.toUpperCase()}</div>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
-          <div data-mskin2="" data-mbase="${baseId}" class="melee-skin-cell"
-            style="cursor:pointer;border:1px solid ${!on?'#ffcc99':'#444'};border-radius:5px;padding:6px;background:${!on?'#2a2118':'#161616'};font-size:9px;color:${!on?'#ffcc99':'#999'};">STOCK</div>
-          ${skins.map(s => {
-            const unlocked = ownsSkin(s.id);
-            return `<div data-mskin2="${s.id}" data-mbase="${baseId}" class="melee-skin-cell"
-            style="cursor:${unlocked?'pointer':'not-allowed'};opacity:${unlocked?1:0.45};filter:${unlocked?'none':'grayscale(0.8)'};border:1px solid ${on===s.id?'#ffcc99':'#444'};border-radius:5px;padding:6px;background:${on===s.id?'#2a2118':'#161616'};">
-            <div style="font-size:9px;color:${on===s.id?'#ffcc99':'#ddd'};">${unlocked ? s.name : '🔒 ' + s.name}</div>
-            <div style="font-size:8px;color:#998;line-height:1.25;margin-top:2px;">${s.blurb}</div>
-          </div>`; }).join('')}
-        </div>
-      </div>`;
-    }).join('');
-    return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-        <div style="font-size:14px;letter-spacing:2px;color:#88ccff;">📦 SKIN CASE GEN 1</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
-          <div style="font-size:10px;color:#88ff99;letter-spacing:1px;">${ownedCount}/${gen1Live.length} SKINS · ${unopened} CASES</div>
-          <button id="open-skin-case-gen1" ${unopened<=0?'disabled':''} style="padding:6px 10px;background:${unopened>0?'#183824':'#222'};color:${unopened>0?'#88ff99':'#666'};border:1px solid ${unopened>0?'#66ff99':'#444'};border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:${unopened>0?'pointer':'not-allowed'};">OPEN</button>
-          <button id="buy-skin-case-gen1" style="padding:6px 10px;background:#182438;color:#88ccff;border:1px solid #66aaff;border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:pointer;">BUY · ${money(SKIN_CASE_GEN1_COST)}</button>
-        </div>
-      </div>
-      <div style="font-size:10px;color:#8a9aaa;margin:5px 0 2px;line-height:1.4;">Buy cases anywhere, but open them in The Nexus. Each case reveals one basic stat-changing skin.</div>
-      ${gunRows}
-      ${meleeRows.trim() ? `<div style="margin-top:14px;font-size:12px;letter-spacing:2px;color:#ffcc99;">MELEE SKINS</div>
-      ${meleeRows}` : ''}
-    </div>`;
-  };
-  const gen3CaseSection = () => {
-    if (!skinCaseDef('gen3_clockwork').defs().length) return '';      // closed: everything in it is archived
-    const unopened = currentUser?.isAdmin ? 99 : (currentUser?.skinCasePacks?.gen3_clockwork || 0);
-    const ownedCount = ownedSkinCountFor(GEN3_SKIN_DEFS);
-    return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-        <div style="font-size:14px;letter-spacing:2px;color:#ffb347;">🐉 SKIN CASE GEN 3 · NEWEST</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
-          <div style="font-size:10px;color:#ffd9a0;letter-spacing:1px;">${ownedCount}/${GEN3_SKIN_DEFS.length} SKINS · ${unopened} CASES</div>
-          <button id="open-skin-case-gen3" ${unopened<=0?'disabled':''} style="padding:6px 10px;background:${unopened>0?'#33220f':'#222'};color:${unopened>0?'#ffb347':'#666'};border:1px solid ${unopened>0?'#ff9a2e':'#444'};border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:${unopened>0?'pointer':'default'};">OPEN IN LOBBY 13</button>
-          <button id="buy-skin-case-gen3" style="padding:6px 10px;background:#2a1c0c;color:#ffb347;border:1px solid #ff9a2e;border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:pointer;">BUY · ${money(SKIN_CASE_GEN3_COST)}</button>
-        </div>
-      </div>
-      <div style="font-size:10px;color:#bb9a70;margin:5px 0 2px;line-height:1.4;">The newest skins, in a case of their own: a clockwork dragon with a breath of fire, a breaching rifle, a poppy for Remembrance Day. Buy cases anywhere, open them in The Nexus.</div>
-    </div>`;
-  };
-  const gen2CaseSection = () => {
-    if (!skinCaseDef('gen2_entrances').defs().length) return '';
-    const unopened = currentUser?.isAdmin ? 99 : (currentUser?.skinCasePacks?.gen2_entrances || 0);
-    const ownedCount = ownedSkinCountFor(GEN2_SKIN_DEFS);
-    return `<div style="margin-top:18px;border-top:1px solid #6a5520;padding-top:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-        <div style="font-size:14px;letter-spacing:2px;color:#c9a6ff;">🎬 SKIN CASE GEN 2 · ENTRANCES</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
-          <div style="font-size:10px;color:#e0ccff;letter-spacing:1px;">${ownedCount}/${GEN2_SKIN_DEFS.length} SKINS · ${unopened} CASES</div>
-          <button id="open-skin-case-gen2" ${unopened<=0?'disabled':''} style="padding:6px 10px;background:${unopened>0?'#241a34':'#222'};color:${unopened>0?'#c9a6ff':'#666'};border:1px solid ${unopened>0?'#a37aff':'#444'};border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:${unopened>0?'pointer':'not-allowed'};">OPEN</button>
-          <button id="buy-skin-case-gen2" style="padding:6px 10px;background:#1c1830;color:#c9a6ff;border:1px solid #a37aff;border-radius:4px;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:pointer;">BUY · ${money(SKIN_CASE_GEN2_COST)}</button>
-        </div>
-      </div>
-      <div style="font-size:10px;color:#a094bb;margin:5px 0 2px;line-height:1.4;">Every skin that plays an animation when you draw it: crystals assembling into an AK, a balisong flipping open, a knife falling out of a black hole. A case costs about as much as a P2W weapon, so these are a chase, not pocket change. Each one deals a skin you do not own yet — the Rainbow AK is the one that almost never comes.</div>
-    </div>`;
-  };
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #6a5520;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#ffdd88;">🎨 GUN SKINS</div>
-      <button id="ws-stealth-open" type="button" style="margin-left:auto;margin-right:12px;padding:8px 12px;background:#202a2f;color:#d1e0df;border:1px solid #718a8b;border-radius:4px;cursor:pointer;font-family:inherit;">Stealth Collection</button>
-      <button id="ws-close" style="background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="margin-bottom:6px;">
-      <input id="ws-find-q" type="search" autocomplete="off" spellcheck="false" placeholder="🔎 Search a weapon or a skin: AK, katana, frag, rubik..." data-no-i18n style="width:100%;box-sizing:border-box;padding:10px 12px;background:#0f0e0a;color:#ffe9a8;border:2px solid #ccaa44;border-radius:6px;font-family:inherit;font-size:14px;letter-spacing:1px;">
-      <div id="ws-find-res" style="display:none;margin-top:8px;"></div>
-    </div>
-    <div id="ws-all">
-    ${modelSkinSection()}
-    ${meleeModelSkinSection()}
-    ${supportModelSkinSection()}
-    </div>
-    <div style="font-size:12px;letter-spacing:2px;color:#ffdd88;margin:20px 0 6px;border-top:1px solid #6a5520;padding-top:14px;">🎨 WEAPON WRAPS <button id="ws-pixelizer" style="margin-left:10px;padding:4px 8px;background:#2a1030;color:#ff99dd;border:1px solid #ff66cc;border-radius:4px;cursor:pointer;font-family:inherit;font-size:10px;letter-spacing:1px;">🎨 PAINT YOUR OWN</button></div>
-    <div style="font-size:10px;color:#aa9966;margin-bottom:12px;line-height:1.4;">One pick here applies to every gun, melee and utility (to give ONE weapon its own, pick it in the loadout and press SKINS). Country themes use real national flags; the German theme is the Iron Cross military mark (no Nazi imagery).</div>
-    ${currentUser?.isAdmin ? `<button id="blackout-open" type="button" style="min-height:44px;padding:10px 16px;background:#171a1e;border:1px solid #d21d38;color:#eee;border-radius:4px;cursor:pointer;">BLACKOUT COLLECTION</button>` : ''}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;">${WEAPON_SKINS.filter(s => !window.PVP_WRAP_BOX?.isBoxWrap(s.id) && !s.blackout && !s.shopWrap && !s.contract && !s.prestige && (!s.approvedBy || wrapUnlocked(s.id))).map(swatch).join('')}</div>
-    <div style="font-size:12px;color:#ffdd88;margin:20px 0 6px;">PRESTIGE WRAPS</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;">${WEAPON_SKINS.filter(s => s.prestige).map(swatch).join('')}</div>
-    <div style="font-size:10px;color:#9a8aa8;margin:8px 0 2px;line-height:1.45;">🔒 A wrap you paint yourself is a draft: send it for approval in the pixelizer, and once an admin has said yes it is yours to use and everyone sees it on your gun.
-      <button id="ws-idea" style="margin-left:6px;padding:3px 8px;background:#1a2430;color:#bfe6ff;border:1px solid #4a8ac0;border-radius:3px;cursor:pointer;font-family:inherit;font-size:10px;">💡 SEND A WEAPON IDEA</button></div>
-    ${contractsSectionHTML()}
-    ${gen3CaseSection()}
-    ${gen2CaseSection()}
-    ${basicCaseSection()}
-  `;
-  const blackoutButton=panel.querySelector('#blackout-open');if(blackoutButton)blackoutButton.onclick=()=>window.PVP_BLACKOUT.open();
-  // 🔎 Find a weapon: type its name (or a skin's) and it lists the matching weapons with how many skins each has;
-  // pressing one opens that weapon's own skin page, every kind of skin it has in one place.
-  {
-    const q = panel.querySelector('#ws-find-q'), res = panel.querySelector('#ws-find-res'), all = panel.querySelector('#ws-all');
-    const norm = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-    const items = () => {
-      const out = [], admin = !!currentUser?.isAdmin;
-      const add = (kind, list, statBy, modelBy) => { for (const it of list) {
-        if (it.archived && !admin) continue;
-        const stat = (statBy && statBy[it.id] || []).filter(x => x.id !== 'stock'), model = (modelBy && modelBy[it.id] || []).filter(m => !skinIsArchived(m) || admin);
-        out.push({ kind, id: it.id, name: it.name, n: stat.length + model.length, skins: [...stat, ...model].map(x => x.name) });
-      } };
-      add('gun', WEAPONS, GUN_STAT_SKINS_BY_WEAPON, MODEL_SKINS_BY_WEAPON);
-      add('melee', MELEE_ITEMS, MELEE_SKINS_BY_BASE, MELEE_MODEL_SKINS_BY_BASE);
-      add('support', SUPPORT_ITEMS, null, SUPPORT_MODEL_SKINS_BY_BASE);
-      return out;
-    };
-    const KIND = { gun: 'GUN', melee: 'MELEE', support: 'UTILITY' };
-    const show = () => {
-      const t = norm(q.value);
-      if (!t) { res.style.display = 'none'; res.innerHTML = ''; all.style.display = ''; return; }
-      all.style.display = 'none'; res.style.display = 'block';
-      const hits = [];
-      for (const it of items()) {
-        const byName = norm(it.name).includes(t) || norm(it.id).includes(t);
-        const bySkin = !byName && t.length >= 3 && it.skins.find(n => norm(n).includes(t));
-        if (byName || bySkin) hits.push({ it, via: bySkin || '', rank: byName ? (norm(it.name).startsWith(t) ? 0 : 1) : 2 });
-      }
-      hits.sort((a, b) => a.rank - b.rank || b.it.n - a.it.n);
-      res.innerHTML = hits.length ? hits.slice(0, 30).map((h, i) => `<button type="button" class="ws-hit" data-i="${i}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-bottom:6px;padding:10px 12px;background:#1d1a12;color:#ffe9a8;border:1px solid #6a5520;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:1px;">
-          <span style="flex:1;">${escHtml(h.it.name.toUpperCase())}${h.via ? ` <span style="color:#99e0ff;font-size:11px;">has "${escHtml(h.via)}"</span>` : ''}</span>
-          <span style="font-size:10px;color:#aa9966;">${KIND[h.it.kind]}</span>
-          <span style="font-size:11px;color:${h.it.n ? '#88ff99' : '#777'};">${h.it.n ? h.it.n + ' skin' + (h.it.n > 1 ? 's' : '') : 'no skins yet'}</span></button>`).join('')
-        : '<div style="padding:10px;color:#998;font-size:12px;">No weapon or skin matches that.</div>';
-      res.querySelectorAll('.ws-hit').forEach(b => b.addEventListener('click', () => {
-        const it = hits[+b.dataset.i].it;
-        openItemSkins(it.kind, it.id, () => openWeaponSkinsPanel(), true);
-      }));
-    };
-    q.addEventListener('input', show);
-    q.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') res.querySelector('.ws-hit')?.click(); });
-  }
-  const pxBtn = panel.querySelector('#ws-pixelizer');
-  if (pxBtn) pxBtn.addEventListener('click', () => { panel.style.display = 'none'; openSkinPixelizer('gun'); });
-  const ideaBtn = panel.querySelector('#ws-idea');
-  if (ideaBtn) ideaBtn.addEventListener('click', () => { panel.style.display = 'none'; openIdeaDialog(); });
-  const buyCaseBtn = panel.querySelector('#buy-skin-case-gen1');
-  if (buyCaseBtn) buyCaseBtn.addEventListener('click', async () => {
-    if (await buySkinCaseGen1()) openWeaponSkinsPanel();
-  });
-  const openCaseBtn = panel.querySelector('#open-skin-case-gen1');
-  if (openCaseBtn) openCaseBtn.addEventListener('click', async () => {
-    await openSkinCaseGen1();
-  });
-  const buyGen3CaseBtn = panel.querySelector('#buy-skin-case-gen3');
-  if (buyGen3CaseBtn) buyGen3CaseBtn.addEventListener('click', async () => {
-    if (await buySkinCase('gen3_clockwork')) openWeaponSkinsPanel();
-  });
-  const openGen3CaseBtn = panel.querySelector('#open-skin-case-gen3');
-  if (openGen3CaseBtn) openGen3CaseBtn.addEventListener('click', async () => {
-    await openSkinCase('gen3_clockwork');
-  });
-  const buyGen2CaseBtn = panel.querySelector('#buy-skin-case-gen2');
-  if (buyGen2CaseBtn) buyGen2CaseBtn.addEventListener('click', async () => {
-    if (await buySkinCase('gen2_entrances')) openWeaponSkinsPanel();
-  });
-  const openGen2CaseBtn = panel.querySelector('#open-skin-case-gen2');
-  if (openGen2CaseBtn) openGen2CaseBtn.addEventListener('click', async () => {
-    await openSkinCase('gen2_entrances');
-  });
-  panel.querySelectorAll('.gs-cell').forEach(cell => {
-    cell.addEventListener('click', () => {
-      if (!ownsSkin(cell.dataset.gskin)) { alert('You have not pulled that skin yet. Open Gen 1 cases in The Nexus.'); return; }
-      setGunStatSkin(cell.dataset.gweapon, cell.dataset.gskin || null);
-      openWeaponSkinsPanel();
-    });
-  });
-  panel.querySelectorAll('.melee-skin-cell').forEach(cell => {
-    cell.addEventListener('click', () => {
-      if (!ownsSkin(cell.dataset.mskin2)) { alert('You have not pulled that skin yet. Open Gen 1 cases in The Nexus.'); return; }
-      setMeleeSkin(cell.dataset.mbase, cell.dataset.mskin2 || null);
-      openWeaponSkinsPanel();
-    });
-  });
-  panel.querySelectorAll('.sms-cell').forEach(cell => {
-    cell.addEventListener('click', () => {
-      if (cell.dataset.smskin&&isCaseSkinLocked({id:cell.dataset.smskin})) { alert(`Open Gen ${gen3ItemSkin(cell.dataset.smskin)?3:2} cases in The Nexus to unlock this skin.`); return; }
-      setSupportModelSkin(cell.dataset.smbase, cell.dataset.smskin || null);
-      openWeaponSkinsPanel();
-    });
-  });
-  panel.querySelectorAll('.mms-cell').forEach(cell => {
-    cell.addEventListener('click', () => {
-      const ms = MELEE_MODEL_SKINS.find(m => m.id === cell.dataset.mmskin);
-      if (isLegendLocked(ms)) { alert('FFA Legend skins are earned in FFA: deal 1,000,000 damage or win 5,000 FFA matches.'); return; }
-      if (ms&&isCaseSkinLocked(ms)) { alert(`Open Gen ${gen3ItemSkin(ms.id)?3:2} cases in The Nexus to unlock this skin.`); return; }
-      setMeleeModelSkin(cell.dataset.mmbase, cell.dataset.mmskin || null);
-      openWeaponSkinsPanel();
-    });
-  });
-  panel.querySelectorAll('.ms-cell').forEach(cell => {
-    cell.addEventListener('click', () => {
-      const id = cell.dataset.mskin;
-      if (id && GEN1_GATED_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 1 cases in The Nexus.'); return; }
-      if (id && GEN3_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 3 cases in The Nexus.'); return; }
-      if (id && GEN2_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not pulled that skin yet. Open Gen 2 cases in The Nexus.'); return; }
-      if (id && TOWER_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not earned that skin yet. Escape the Zombie Tower to get it.'); return; }
-      if (id && SEASON_MODEL_SKIN_IDS.has(id) && !ownsSkin(id)) { alert('You have not earned that skin yet. Finish a ranked season at Legend rank to get it.'); return; }
-      if (isLegendLocked(MODEL_SKINS.find(m => m.id === id))) { alert('FFA Legend skins are earned in FFA: deal 1,000,000 damage or win 5,000 FFA matches.'); return; }
-      setModelSkin(cell.dataset.mweapon, id || null);
-      openWeaponSkinsPanel();      // redraw so the selection moves
-    });
-  });
-  panel.querySelectorAll('.ct-cell').forEach(cell => {
-    cell.addEventListener('click', () => {
-      const id = cell.dataset.ctwrap, ct = contractFor(id);
-      if (!wrapUnlocked(id)) { contractToast('🔒 CONTRACT', ct ? (ct.kind === 'everyWeapon' ? `${ct.n} kills with every weapon: ${contractRaw(ct)} / ${contractNeed(ct)} done` : ct.text) : 'Locked', '#ffb347'); return; }
-      selectedWeaponSkin = id;
-      try { localStorage.setItem('pvp_weapon_skin', selectedWeaponSkin); } catch (e) {}
-      equippedWraps = {}; saveItemWraps();             // "every gun, melee and utility": whatever was set one by one is replaced
-      applySelectedWeaponSkinToAll();
-      openWeaponSkinsPanel();
-    });
-  });
-  panel.querySelectorAll('.ws-cell').forEach(cell => {
-    cell.addEventListener('click', () => {
-      if (!wrapUnlocked(cell.dataset.skin)) {
-        const skin = WEAPON_SKINS_BY_ID[cell.dataset.skin];
-        if (skin?.prestige) contractToast('PRESTIGE WRAP LOCKED', skin.prestige, '#ffb347');
-        else contractToast('⏳ NOT APPROVED YET', 'An admin has to approve a wrap you painted before you can use it', '#ffb347');
-        return;
-      }
-      selectedWeaponSkin = cell.dataset.skin;
-      try { localStorage.setItem('pvp_weapon_skin', selectedWeaponSkin); } catch (e) {}
-      equippedWraps = {}; saveItemWraps();
-      applySelectedWeaponSkinToAll();
-      openWeaponSkinsPanel(); // refresh highlight
-    });
-  });
-  document.getElementById('ws-close').addEventListener('click', () => {panel._skinPreviewCleanup?.();panel.style.display = 'none';});
-  const stealthBtn = panel.querySelector('#ws-stealth-open');
-  stealthBtn.onclick = () => PVE_STEALTH_SHOWROOM.open();
-  if (!MODEL_SKINS.some(m => m.series === 'stealth' && skinIsLive(m.id))) stealthBtn.style.visibility = 'hidden';
-  hydrateSkinPicker(panel);
-  panel.scrollTop=previousScroll;
-}
-const _wsBtn = document.getElementById('weapon-skins-btn');
-if (_wsBtn) {
-  _wsBtn.addEventListener('click', openWeaponSkinsPanel);
-}
 
 // 🎭 Skin picker — choose how other players see your character
 const SKIN_SWATCH = {
@@ -81372,183 +79038,8 @@ function drawHairPreview(host,yaw=.2){
   else{P.camera.position.set(.85,1.85,2.5);P.camera.lookAt(0,1.43,0);}
   P.body.rotation.y=yaw;host.appendChild(P.renderer.domElement);P.renderer.render(P.scene,P.camera);
 }
-function openSkinsPanel() {
-  closeOtherDialogs('skins-panel');
-  let panel = document.getElementById('skins-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'skins-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9550;background:#0d1622;border:2px solid #55bbff;border-radius:8px;padding:16px;color:#fff;font-family:"Courier New",monospace;width:min(520px,calc(100vw - 24px));box-sizing:border-box;max-height:82vh;overflow-y:auto;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  const isAdmin = !!(currentUser && currentUser.isAdmin);
-  const hairOn=!PIXEL_SKINS[mySkin]?.sheetDimensions,hairColor=myHair?.color||appearanceFor(currentUser?.username||'You').hair.toString(16).padStart(6,'0');
-  const hairPalette=['241a12','553318','c9a227','b8beca','a43728','3189c8','4e9859','d85b9e'];
-  const cards = SKINS.map(s => {
-    const [c1, c2] = SKIN_SWATCH[s.id] || s.swatch || ['#444', '#888'];
-    const sel = s.id === mySkin;
-    return `<div class="skin-card" data-skin="${s.id}" style="display:flex;align-items:center;gap:12px;padding:10px;margin-bottom:8px;border:2px solid ${sel ? '#55ffaa' : '#2a3a4a'};border-radius:6px;cursor:pointer;background:${sel ? '#11261d' : '#11202e'};">
-        <div style="flex:none;width:34px;height:46px;border-radius:4px;background:${c1};display:flex;align-items:flex-start;justify-content:center;overflow:hidden;">
-          <div style="width:20px;height:14px;margin-top:5px;border-radius:3px;background:${c2};"></div>
-        </div>
-        <div style="flex:1;">
-          <div style="color:${sel ? '#88ffcc' : '#cfe8ff'};font-size:14px;letter-spacing:1px;">${s.name}${sel ? ' ✓' : ''}</div>
-          <div style="color:#7d97ad;font-size:10px;margin-top:2px;">${s.desc}</div>
-        </div>
-      </div>`;
-  }).join('');
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #244;padding-bottom:10px;margin-bottom:12px;">
-      <div style="font-size:16px;color:#88ddff;letter-spacing:3px;">🎭 SKINS</div>
-      <button id="sk-close" style="background:#1a2a3a;color:#88ccff;border:1px solid #4499ff;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <section style="border-bottom:1px solid #314451;padding-bottom:12px;margin-bottom:12px;">
-      <h3 style="font-size:14px;margin:0 0 8px;color:#d9e8ee;">Hair</h3>
-      <div style="display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,1fr);gap:12px;align-items:center;">
-        <div><div id="hair-preview" style="height:190px;"></div><input id="hair-turn" type="range" min="-150" max="150" value="12" aria-label="Turn preview" title="Turn preview" style="width:100%;box-sizing:border-box;"></div>
-        <div style="min-width:0;">
-          <label for="hair-style" style="font-size:11px;display:block;margin-bottom:6px;">Hairstyle</label>
-          <select id="hair-style" ${hairOn?'':'disabled'} style="width:100%;min-width:0;padding:8px 4px;box-sizing:border-box;background:#182732;color:white;border:1px solid #637b89;border-radius:4px;font:inherit;font-size:12px;">
-            <option value="" ${!myHair?'selected':''}>Skin Default</option>${HAIR_CHOICES.map(([id,name])=>`<option value="${id}" ${myHair?.style===id?'selected':''}>${name}</option>`).join('')}
-          </select>
-          <label for="hair-color" style="font-size:11px;display:block;margin:12px 0 6px;">Hair color</label>
-          <input id="hair-color" type="color" value="#${hairColor}" ${hairOn && myHair?.style!=='none'?'':'disabled'} aria-label="Hair color" style="width:100%;height:32px;padding:2px;background:#182732;border:1px solid #637b89;border-radius:4px;box-sizing:border-box;">
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:7px;">${hairPalette.map(c=>`<button type="button" data-hair-color="${c}" title="#${c}" aria-label="#${c}" aria-pressed="${hairColor===c}" ${hairOn && myHair?.style!=='none'?'':'disabled'} style="height:24px;min-width:0;cursor:pointer;background:#${c};border:2px solid ${hairColor===c?'#f1f7f8':'#60707b'};border-radius:3px;"></button>`).join('')}</div>
-          <div style="font-size:11px;color:#a6bac6;margin-top:10px;line-height:1.4;">${!hairOn||HAIR_COMPATIBLE.has(mySkin)?'':'On this skin a hairstyle replaces the headwear. Pick Skin Default to keep it.'}</div>
-        </div>
-      </div>
-    </section>
-    <section style="border-bottom:1px solid #314451;padding-bottom:12px;margin-bottom:12px;">
-      <h3 style="font-size:14px;margin:0 0 6px;color:#d9e8ee;">Finisher</h3>
-      <div style="font-size:11px;color:#a6bac6;margin-bottom:8px;line-height:1.4;">What happens to the body of the person you finish. Yours takes over from the ragdoll, and everyone who watches sees it.</div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <select id="finisher-select" style="flex:1;min-width:0;padding:8px 4px;box-sizing:border-box;background:#182732;color:white;border:1px solid #637b89;border-radius:4px;font:inherit;font-size:12px;">
-          <option value="auto" ${myFinisher === 'auto' ? 'selected' : ''}>Automatic (by weapon, and the ragdoll)</option>${FINISHERS.map(f => `<option value="${f.id}" ${myFinisher === f.id ? 'selected' : ''}>${f.name}</option>`).join('')}
-        </select>
-        <button id="finisher-preview" type="button" style="flex:none;padding:8px 12px;background:#263e38;color:#bce4ce;border:1px solid #698d7a;border-radius:4px;cursor:pointer;font:inherit;font-size:12px;letter-spacing:1px;">▶ PREVIEW</button>
-      </div>
-      <div id="finisher-desc" style="font-size:11px;color:#8fb0c4;margin-top:6px;min-height:2.6em;line-height:1.4;"></div>
-    </section>
-    ${cards}
-    <button id="sk-pixelizer" style="display:block;width:100%;margin-top:6px;padding:10px;background:#2a1030;color:#ff99dd;border:1px solid #ff66cc;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;letter-spacing:2px;">🎨 DESIGN YOUR OWN SKIN</button>
-    <div style="margin-top:10px;font-size:10px;color:#ffd227;text-align:center;">👑 ${isAdmin ? 'As admin, you always wear the crown.' : 'The match\'s top fragger wears the crown.'}</div>`;
-  panel.querySelector('#sk-close').addEventListener('click', () => { panel.style.display = 'none'; });
-  {
-    const sel = panel.querySelector('#finisher-select'), desc = panel.querySelector('#finisher-desc');
-    const describe = () => { const f = FINISHERS.find(x => x.id === sel.value); desc.textContent = f ? (f.desc || FINISHER_DESC[f.id] || '') : 'The finisher follows your weapon (ice shatters, energy zaps, blades spin) and the body falls as a ragdoll.'; };
-    describe();
-    sel.addEventListener('change', () => { setMyFinisher(sel.value); describe(); });
-    panel.querySelector('#finisher-preview').addEventListener('click', () => {
-      if (sel.value === 'auto') { desc.textContent = 'Automatic depends on the weapon you kill with: pick one finisher to preview it.'; return; }
-      if (!gameStarted) { desc.textContent = 'Previews play on a dummy in front of you once you are in the game (The Nexus is fine).'; return; }
-      panel.style.display = 'none';
-      previewFinisher(sel.value);
-    });
-  }
-  drawHairPreview(panel.querySelector('#hair-preview'));
-  panel.querySelector('#hair-turn').addEventListener('input',e=>drawHairPreview(panel.querySelector('#hair-preview'),Number(e.target.value)*Math.PI/180));
-  panel.querySelector('#hair-style').addEventListener('change',e=>{setMyHair(e.target.value?{style:e.target.value,color:hairColor}:null);openSkinsPanel();});
-  const colorChange=color=>{setMyHair({style:myHair?.style||(mySkin==='spiky'?'spiky':appearanceFor(currentUser?.username||'You').style),color});openSkinsPanel();};
-  panel.querySelector('#hair-color').addEventListener('change',e=>colorChange(e.target.value.slice(1)));
-  panel.querySelectorAll('[data-hair-color]').forEach(b=>b.addEventListener('click',()=>colorChange(b.dataset.hairColor)));
-  panel.querySelector('#sk-pixelizer').addEventListener('click', () => { panel.style.display = 'none'; openSkinPixelizer('char'); });
-  panel.querySelectorAll('.skin-card').forEach(card => {
-    card.addEventListener('click', () => {
-      mySkin = card.dataset.skin;
-      try { localStorage.setItem('pvp_skin', mySkin); } catch(e){}
-      emitMySkin();
-      openSkinsPanel(); // re-render to show selection
-    });
-  });
-}
-const _skinsBtn = document.getElementById('skins-btn');
-if (_skinsBtn) {
-  _skinsBtn.addEventListener('click', openSkinsPanel);
-}
 
-// 📹 Kill Log list — pick a saved kill to watch in the 6-cam theater
-// 🏆 Bragging-rights graphics for the Kill Log. A big icon tile on the left of
-// each row keyed to HOW the kill happened (knife / explosion / slide / gun),
-// plus inline emoji badges in the title line.
-function klKillGraphic(k) {
-  const map = {
-    melee:     { icon: '🔪', bg: 'linear-gradient(135deg,#3a1010,#7a1c1c)', ring: '#ff5555' },
-    explosive: { icon: '💥', bg: 'linear-gradient(135deg,#3a2400,#a85a00)', ring: '#ffaa33' },
-    gun:       { icon: '🔫', bg: 'linear-gradient(135deg,#10202a,#1c4a5a)', ring: '#55ccff' },
-  };
-  // Slide overrides the base art — a slide kill is the flashiest flex.
-  const base = k.slide
-    ? { icon: '🛹', bg: 'linear-gradient(135deg,#102a18,#1c7a44)', ring: '#44ff99' }
-    : (map[k.kind] || map.gun);
-  // If sliding AND knife/explosive, stack the secondary glyph in the corner.
-  const corner = k.slide && k.kind && k.kind !== 'gun'
-    ? `<span style="position:absolute;right:-3px;bottom:-3px;font-size:13px;filter:drop-shadow(0 0 2px #000);">${map[k.kind].icon}</span>`
-    : '';
-  return `<div style="position:relative;width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;font-size:20px;border-radius:6px;background:${base.bg};border:1px solid ${base.ring};box-shadow:0 0 6px ${base.ring}55;">${base.icon}${corner}</div>`;
-}
-function klKillBadges(k) {
-  let s = '';
-  if (k.slide)            s += ' <span title="Slide kill" style="color:#44ff99;">🛹</span>';
-  if (k.kind === 'melee') s += ' <span title="Blade kill" style="color:#ff7777;">⚔️</span>';
-  if (k.kind === 'explosive') s += ' <span title="Explosive kill" style="color:#ffaa44;">🔥</span>';
-  return s;
-}
-function openKillLogList() {
-  closeOtherDialogs('kill-log-panel');
-  let panel = document.getElementById('kill-log-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'kill-log-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9550;background:#1a1208;border:2px solid #ff8844;border-radius:8px;padding:20px;color:#fff;font-family:"Courier New",monospace;min-width:340px;max-height:70vh;overflow-y:auto;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #553;padding-bottom:10px;margin-bottom:12px;">
-      <div style="font-size:16px;color:#ffaa66;letter-spacing:3px;">📹 KILL LOG <span style="font-size:10px;color:#888;">(${killLog.length}/${KILL_LOG_CAP})</span></div>
-      <button id="kl-close" style="background:#3a1a1a;color:#ff8888;border:1px solid #ff4444;padding:4px 10px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="font-size:10px;color:#aaa;margin-bottom:12px;">⭐ favorite (immune to cleanup) · 📌 pin to top · 🗑️ delete · tap the row to watch</div>
-    ${killLog.length === 0
-      ? '<div style="color:#777;font-style:italic;padding:14px 0;text-align:center;">No kills recorded yet — go get some!</div>'
-      : killLog.map((k, i) => `
-        <div style="display:flex;align-items:center;gap:6px;background:#0f0a04;border:1px solid #553;border-left:3px solid ${k.pinned ? '#ffdd44' : k.favorite ? '#ff66aa' : '#ff8844'};border-radius:4px;padding:8px 10px;margin-bottom:6px;">
-          ${klKillGraphic(k)}
-          <div class="kl-watch" data-idx="${i}" style="flex:1;cursor:pointer;">
-            <div style="font-size:12px;color:#ffcc88;">${k.pinned ? '📌 ' : ''}${k.favorite ? '⭐ ' : ''}💀 ${k.victim}${klKillBadges(k)}</div>
-            <div style="font-size:10px;color:#aaa;margin-top:2px;">${k.weapon} · ${new Date(k.ts).toLocaleTimeString()}</div>
-          </div>
-          <button class="kl-fav"  data-idx="${i}" title="Favorite" style="background:${k.favorite?'#5a2a44':'#1a1a1a'};color:#ff66aa;border:1px solid #aa4477;padding:4px 7px;cursor:pointer;border-radius:3px;font-size:12px;">⭐</button>
-          <button class="kl-pin"  data-idx="${i}" title="Pin"      style="background:${k.pinned?'#5a4a1a':'#1a1a1a'};color:#ffdd44;border:1px solid #aa8833;padding:4px 7px;cursor:pointer;border-radius:3px;font-size:12px;">📌</button>
-          <button class="kl-del"  data-idx="${i}" title="Delete"   style="background:#1a1a1a;color:#ff6666;border:1px solid #aa3333;padding:4px 7px;cursor:pointer;border-radius:3px;font-size:12px;">🗑️</button>
-        </div>`).join('')}
-  `;
-  panel.querySelector('#kl-close').addEventListener('click', () => panel.style.display = 'none');
-  panel.querySelectorAll('.kl-watch').forEach(row => {
-    row.addEventListener('click', () => { panel.style.display = 'none'; openKillTheater(+row.dataset.idx); });
-  });
-  panel.querySelectorAll('.kl-fav').forEach(b => b.addEventListener('click', e => {
-    e.stopPropagation(); const k = killLog[+b.dataset.idx]; k.favorite = !k.favorite; saveKillLogToDisk(); openKillLogList();
-  }));
-  panel.querySelectorAll('.kl-pin').forEach(b => b.addEventListener('click', e => {
-    e.stopPropagation(); const k = killLog[+b.dataset.idx]; k.pinned = !k.pinned; autoCleanupKillLog(); saveKillLogToDisk(); openKillLogList();
-  }));
-  panel.querySelectorAll('.kl-del').forEach(b => b.addEventListener('click', async e => {
-    e.stopPropagation(); const k = killLog[+b.dataset.idx];
-    if (k.favorite && !await uiConfirm('This replay is favorited. Delete anyway?')) return;
-    killLog.splice(+b.dataset.idx, 1); saveKillLogToDisk(); openKillLogList();
-  }));
-}
-const _klBtn = document.getElementById('kill-log-btn');
-if (_klBtn) {
-  _klBtn.addEventListener('click', openKillLogList);
-}
 
-const _shopBtn = document.getElementById('open-shop-btn');
-if (_shopBtn) {
-  _shopBtn.addEventListener('click', openShop);
-}
 const _bestBtn = document.getElementById('best-loadouts-btn');
 if (_bestBtn) {
   _bestBtn.addEventListener('click', () => toggleBestLoadoutsPanel(true));
@@ -81604,27 +79095,18 @@ function updateUserInfoBar() {
   if (!currentUser) return;
   const nameEl = document.getElementById('user-info-name');
   const unlocksEl = document.getElementById('user-info-unlocks');
-  if (nameEl) nameEl.textContent = currentUser.isAdmin ? `🔓 ADMIN · ${currentUser.username}` : `👤 ${currentUser.username}` + (currentUser.level > 0 ? ` · LV ${currentUser.level}` : '');
-  if (nameEl) nameEl.style.color = currentUser.isAdmin ? '#ff4444' : '#88ccff';
+  if (nameEl) nameEl.textContent = currentUser.username;
+  document.getElementById('user-info-level').textContent = currentUser.isAdmin ? 'ADMIN' : currentUser.level > 0 ? `Level ${currentUser.level}` : '';
   if (unlocksEl) {
-    const n = currentUser.unlocks?.length || 0;
-    const credits  = currentUser.isAdmin ? '∞' : (currentUser.credits ?? 0);
-    const frags    = currentUser.isAdmin ? '∞' : (currentUser.fragments ?? 0);
-    const ch = currentUser.chests || { common: 0, rare: 0 };
-    const cases = currentUser.isAdmin ? '∞' : (currentUser.skinCasePacks?.gen1_basic || 0);
-    const gen2Cases = currentUser.isAdmin ? '∞' : (currentUser.skinCasePacks?.gen2_entrances || 0);
-    const passTag = adminPassActive() && !currentUser.isAdmin
-      ? ` · <b style="color:#ffcc88">🪖 PASS ${Math.ceil(adminPassMsLeft()/60000)}m</b>`
-      : '';
-    unlocksEl.innerHTML = `${CURRENCY_ICON} <b style="color:#ffdd55">${credits}</b> · 🧩 <b style="color:#aaccff">${frags}</b> frags · 📦 ${ch.common}c/${ch.rare}r · 🎁 ${cases} skin · 🎬 ${gen2Cases} gen2 · 🪖 ${n}/24${passTag}`;
+    const pass = adminPassActive() && !currentUser.isAdmin ? ` · ${I18N.t('Admin Pass: {n} min', { n: Math.ceil(adminPassMsLeft() / 60000) })}` : '';
+    unlocksEl.innerHTML = PVP_ICON('donut') + (currentUser.isAdmin ? '∞' : currentUser.credits ?? 0) + pass;        // (fragments, chests and cases are in the shop and the backpack)
   }
   // Show admin panel button if admin
   let adminBtn = document.getElementById('admin-panel-btn');
   if (currentUser.isAdmin && !adminBtn) {
     adminBtn = document.createElement('button');
     adminBtn.id = 'admin-panel-btn';
-    adminBtn.textContent = '⚡ ADMIN PANEL [F2]';
-    adminBtn.style.cssText = 'padding:6px 14px;background:#3a1a1a;color:#ff4444;border:1px solid #ff4444;cursor:pointer;font-family:"Courier New",monospace;font-size:11px;letter-spacing:2px;border-radius:4px;';
+    adminBtn.innerHTML = PVP_ICON('shield') + 'ADMIN PANEL';
     adminBtn.addEventListener('click', toggleAdminPanel);
     const menu = document.getElementById('more-menu');
     if (menu) menu.appendChild(adminBtn);
@@ -82230,12 +79712,11 @@ function updateAdminCheats(dt) {
 // gameStarted === false, when a tap still produces a click; a touchstart handler here fired
 // on touch-DOWN and cancelled scrolling, so on a phone a swipe that began on a card launched
 // that mode instead of scrolling the list.
-document.querySelectorAll('.mode-card, .quick-card').forEach(card => {
-  card.addEventListener('click', () => { rememberModeGroup(card.dataset.mode); selectMode(card.dataset.mode); });
+document.querySelectorAll('.mode-card').forEach(card => {
+  card.addEventListener('click', () => selectMode(card.dataset.mode));
 });
-// The modes as tabs (#24): one group on screen at a time. The screen reopens on the group of the last
-// mode picked (quick start included), so CHANGE MODE lands next to what you just played.
-let modeGroup = 'team';
+// The modes as tabs (#24): one group on screen at a time, and the screen reopens on the group you were in.
+let modeGroup = PVP_SETS.groups[0].id;
 function showModeGroup(group) {
   modeGroup = group;
   document.querySelectorAll('.mode-tab').forEach(t => {
@@ -82245,15 +79726,7 @@ function showModeGroup(group) {
   });
   document.querySelectorAll('.mode-group').forEach(g => { g.hidden = g.dataset.group !== group; });
 }
-function rememberModeGroup(modeId) {
-  const card = document.querySelector(`.mode-group .mode-card[data-mode="${modeId}"]`);
-  if (card) modeGroup = card.closest('.mode-group').dataset.group;
-}
 document.querySelectorAll('.mode-tab').forEach(t => t.addEventListener('click', () => showModeGroup(t.dataset.group)));
-// each tab shows how many modes it holds — counted, so a new mode card updates it by itself
-document.querySelectorAll('.mode-tab small').forEach(n => {
-  n.textContent = document.querySelectorAll(`.mode-group[data-group="${n.parentElement.dataset.group}"] .mode-card`).length;
-});
 // ⋯ MORE (#24): the less-used buttons, same ids and handlers as before. Picking one, a click
 // anywhere else or Esc closes it.
 const moreBtn = document.getElementById('more-btn'), moreMenu = document.getElementById('more-menu');
@@ -82280,31 +79753,9 @@ document.addEventListener('keydown', e => {
   const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
   if (top && top.closest('#mode-screen')) selectMode('lobby13'); // not while a panel (shop, settings…) is open on top
 });
-// Difficulty selector
-const DIFFICULTY_DESCS = {
-  easy:   'Original AI · no reload · no leading · no reaction delay',
-  medium: '+ Reloading · Bullet leading · Reaction time · Skill variation · Smarter melee charges',
-  hard:   '+ Personalities · Weapon abilities · Focus fire · Low-HP retreat · Last-seen memory',
-  expert: '+ Faster aim/fire/reload · Weapon-aware pressure · Team comms · Punishes reloading · Trajectory prediction',
-  nightmare: '😈 Above Expert · Tight aim with human reaction time · Slide jumps, double jumps, scythe dashes · Hunts high ground · Retreats early · Reads how you move',
-};
 function selectDifficulty(diff) {
   selectedDifficulty = diff;
-  document.querySelectorAll('.diff-card').forEach(c => {
-    if (c.dataset.diff === diff) {
-      c.classList.add('selected');
-      c.style.background = c.dataset.diff === 'easy' ? 'rgba(68,204,255,0.2)'
-                          : c.dataset.diff === 'medium' ? 'rgba(255,204,68,0.2)'
-                          : c.dataset.diff === 'hard' ? 'rgba(255,68,68,0.2)'
-                          : c.dataset.diff === 'nightmare' ? 'rgba(255,0,60,0.28)'
-                          : 'rgba(204,0,255,0.2)';
-    } else {
-      c.classList.remove('selected');
-      c.style.background = 'transparent';
-    }
-  });
-  const desc = document.getElementById('difficulty-desc');
-  if (desc) desc.textContent = DIFFICULTY_DESCS[diff] || '';
+  document.querySelectorAll('.diff-card').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.diff === diff)));
   document.getElementById('diff-pick-value').textContent = diff.toUpperCase();
 }
 document.querySelectorAll('.diff-card').forEach(card => {
@@ -82711,78 +80162,6 @@ function exitTouchEdit() {
   openTouchControlsPanel();
 }
 
-function openTouchControlsPanel() {
-  closeOtherDialogs('touch-controls-panel');
-  let panel = document.getElementById('touch-controls-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'touch-controls-panel';
-    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9900;background:#0f1520;border:2px solid #5599ff;border-radius:8px;padding:22px;color:#fff;font-family:"Courier New",monospace;';
-    document.body.appendChild(panel);
-  }
-  panel.style.display = 'block';
-  panel.style.opacity = '1';
-  const box = 'margin:8px 0;padding:8px 10px;background:rgba(255,255,255,0.035);border:1px solid #22304a;border-radius:6px;';
-  const slider = (key, label, min, max, step) => `
-    <div style="${box}">
-      <div style="display:flex;justify-content:space-between;font-size:12px;letter-spacing:2px;color:#cfe0ff;">
-        <span>${label}</span><span id="tcp-${key}-val" style="color:#8fbfff;">${Math.round(GAMEPLAY_SETTINGS[key] * 100)}%</span>
-      </div>
-      <input data-tcp-range="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${GAMEPLAY_SETTINGS[key]}" style="width:100%;height:32px;margin-top:6px;">
-    </div>`;
-  const hold = GAMEPLAY_SETTINGS.crouchMode === 'hold';
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #2c4a80;padding-bottom:10px;">
-      <div style="font-size:18px;letter-spacing:3px;color:#8fbfff;">🎮 TOUCH CONTROLS</div>
-      <button id="tcp-close" style="background:#1f2a3a;color:#ffaaaa;border:1px solid #ff6666;padding:8px 14px;cursor:pointer;font-family:inherit;border-radius:3px;">✕</button>
-    </div>
-    <div style="font-size:10px;color:#8da2c8;margin-bottom:6px;line-height:1.5;">Drag a slider and this window fades so you can watch the buttons change. Saved on this device.</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 12px;">
-      ${slider('touchScale', 'BUTTON SIZE', 0.7, 1.5, 0.05)}
-      ${slider('touchOpacity', 'BUTTON OPACITY', 0.3, 1, 0.05)}
-      ${slider('joySize', 'JOYSTICK SIZE', 0.7, 1.6, 0.05)}
-      ${slider('lookSens', 'LOOK SENSITIVITY', 0.3, 2.5, 0.05)}
-    </div>
-    <div style="${box}display:flex;align-items:center;justify-content:space-between;gap:14px;">
-      <div>
-        <div style="font-size:12px;letter-spacing:2px;color:#cfe0ff;">CROUCH BUTTON</div>
-        <div style="font-size:10px;color:#8da2c8;margin-top:4px;line-height:1.4;">${hold ? 'Crouched only while your finger is on it.' : 'Tap to crouch, tap again to stand. JUMP also stands you up.'}</div>
-      </div>
-      <button id="tcp-crouch-mode" style="min-width:92px;min-height:40px;padding:0 10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:2px;border-radius:4px;background:#132a24;color:#88ffcc;border:1px solid #2e5f52;">${hold ? 'HOLD' : 'TOGGLE'}</button>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px;">
-      <button id="tcp-edit" style="min-height:52px;background:#1f3a5a;color:#bfdcff;border:2px solid #5599ff;cursor:pointer;font-family:inherit;font-size:14px;font-weight:bold;letter-spacing:2px;border-radius:6px;">✋ MOVE BUTTONS</button>
-      <button id="tcp-reset" style="min-height:52px;background:#2a1a1a;color:#ff9988;border:1px solid #ff5544;cursor:pointer;font-family:inherit;letter-spacing:2px;border-radius:6px;">RESET TO DEFAULT</button>
-    </div>
-  `;
-  document.getElementById('tcp-close').addEventListener('click', () => { panel.style.display = 'none'; });
-  // Fade the whole window while a slider is held, so the buttons underneath can be seen changing.
-  const fade = on => { panel.style.opacity = on ? '0.18' : '1'; };
-  panel.querySelectorAll('[data-tcp-range]').forEach(input => {
-    input.addEventListener('input', () => {
-      const key = input.dataset.tcpRange;
-      GAMEPLAY_SETTINGS[key] = parseFloat(input.value);
-      const val = document.getElementById(`tcp-${key}-val`);
-      if (val) val.textContent = Math.round(GAMEPLAY_SETTINGS[key] * 100) + '%';
-      saveGameplaySettings(); applyTouchScale(); applyTouchLayout();
-    });
-    for (const ev of ['touchstart', 'mousedown', 'pointerdown']) input.addEventListener(ev, () => fade(true), { passive: true });
-    for (const ev of ['touchend', 'touchcancel', 'mouseup', 'pointerup', 'pointercancel', 'change']) input.addEventListener(ev, () => fade(false), { passive: true });
-  });
-  document.getElementById('tcp-crouch-mode').addEventListener('click', () => {
-    GAMEPLAY_SETTINGS.crouchMode = hold ? 'toggle' : 'hold';
-    setMobileCrouch(false);
-    saveGameplaySettings(); openTouchControlsPanel();
-  });
-  document.getElementById('tcp-edit').addEventListener('click', enterTouchEdit);
-  document.getElementById('tcp-reset').addEventListener('click', async () => {
-    if (!await uiConfirm('Put every touch control back the way it came?')) return;
-    Object.assign(GAMEPLAY_SETTINGS, { touchScale: 1, touchOpacity: 1, joySize: 1, crouchMode: 'toggle' });
-    TOUCH_LAYOUT = { l: {}, p: {} }; saveTouchLayout(); saveGameplaySettings();
-    setMobileCrouch(false); applyTouchScale(); applyTouchLayout();
-    openTouchControlsPanel();
-  });
-}
 
 // CROUCH: tap to go down, tap again to stand. The left thumb is on the stick, so a button that only works
 // while it is held could never be used on the move; ⚙ → 🎮 CONTROLS can turn it back into hold-to-crouch.

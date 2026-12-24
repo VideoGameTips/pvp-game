@@ -113,7 +113,6 @@
     '@media(max-width:560px){#rk-panel .rk-ladder{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:380px){#rk-panel .rk-ladder{grid-template-columns:repeat(3,minmax(0,1fr))}}' +
     '#rk-panel table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}#rk-panel td,#rk-panel th{padding:4px 6px;text-align:left;border-bottom:1px solid #1d2538}' +
     '#rk-panel button.rk-x{float:right;background:#1d2538;color:#fff;border:1px solid #3a4666;border-radius:5px;padding:6px 12px;cursor:pointer}' +
-    '#mode-tools #rk-open{color:#ffd86a;border-color:#8a7434}' +
     '#match-over-rank{margin-top:10px;padding:8px 12px;border:1px solid #3a4666;border-radius:6px;background:rgba(16,20,31,.85);display:flex;gap:10px;align-items:center;font-size:13px}';
   document.head.appendChild(css);
   let panel = null;
@@ -147,7 +146,7 @@
   }, true);
 
   // a button on the mode screen, where 1v1 and 2v2 are picked
-  const btn = document.createElement('button'); btn.id = 'rk-open'; btn.innerHTML = '<span class="ic">🏆</span>RANKED'; btn.onclick = open;
+  const btn = document.createElement('button'); btn.id = 'rk-open'; btn.innerHTML = PVP_ICON('medal') + '<span>RANKED</span>'; btn.onclick = open;
   const attach = () => { document.getElementById('mode-tools')?.prepend(btn); };                       // in the row with the others: floating in the corner, it lay on MORE
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
 
