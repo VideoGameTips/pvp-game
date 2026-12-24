@@ -108,6 +108,7 @@ console.warn = (...args) => {
 };
 const PAGE = require('./page-files')(), run = file => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { filename: file });
 // Scripts that want a real page (a login box, buttons, a socket): the checks do without them. (three, the shop's list and the symbols are there already.)
+const IS_MAPS = /(-maps|nexus-lobby)\.js$/;               // (drawn only by the checks that ask for them: loadPageMaps)
 const NOT_HERE = new Set(['sushi-site.js', 'i18n.js', 'sushi-login.js', 'three.min.js', 'socket.io.min.js', 'shop-catalog.js', 'damage-symbols.js', 'underworld-data.js', 'underworld.js', 'weapon-finish.js',
   'stealth-series.js', 'stealth-showroom.js', 'loadout-hub.js', 'player-record.js', 'lobby-case.js', 'voxel-core.js', 'combat-visuals.js', 'nightmare-ai.js', 'wrap-box.js', 'lobby-menu.js']);
 try {
@@ -115,8 +116,8 @@ try {
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
   const fetched = f => { if (vm.runInThisContext(`fetchedFiles.get('${f}') === true`)) return; run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); };
-  vm.runInThisContext("['skins', 'theater', 'adminMaps', ...Object.keys(PACKS).filter(name => name.startsWith('mode_'))].flatMap(name => PACKS[name])").forEach(fetched);                                                                                             // how weapons and skins look, and the modes
-  run('public/map-list.js');
+  vm.runInThisContext("Object.keys(PACKS).filter(name => !['oldMaps', 'backrooms', 'underworld', 'sounds'].includes(name)).flatMap(name => PACKS[name])").filter(f => f.endsWith('.js') && !NOT_HERE.has(f)).forEach(fetched);      // how weapons and skins look, and the modes
+  for (const f of PAGE.after) if (!NOT_HERE.has(f) && !IS_MAPS.test(f)) run('public/' + f);
   vm.runInThisContext('[...Object.values(MAP_LIST), ...Object.values(MODE_MAPS)].flatMap(m => m.files)').forEach(fetched);                          // every map, as if somebody had been to all of them
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
   vm.runInThisContext('PACKS.oldMaps').forEach(fetched);
@@ -145,7 +146,7 @@ function primeBotSight() {
 function loadPageMaps() {
   if (global._pageMapsLoaded) return;
   global._pageMapsLoaded = true;
-  for (const f of PAGE.after.filter(f => /(-maps|nexus-lobby)\.js$/.test(f))) run('public/' + f);
+  for (const f of PAGE.after.filter(f => IS_MAPS.test(f))) run('public/' + f);
   vm.runInThisContext('drawEveryMap()');                 // (in the game a map is only built when somebody goes there)
 }
 
