@@ -84,6 +84,7 @@ G.WebGLRenderingContext = function () {};
 G.setTimeout = () => 0; G.clearTimeout = noop;
 G.setInterval = () => 0; G.clearInterval = noop;
 G.addEventListener = noop; G.removeEventListener = noop; G.dispatchEvent = noop;
+G.MutationObserver = G.IntersectionObserver = G.ResizeObserver = function () { return { observe: noop, unobserve: noop, disconnect: noop }; };
 G.scrollTo = noop; G.open = () => el(); G.close = noop; G.focus = noop; G.blur = noop;
 G.window = G;
 G.THREE = THREE;
@@ -109,8 +110,7 @@ console.warn = (...args) => {
 const PAGE = require('./page-files')(), run = file => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { filename: file });
 // Scripts that want a real page (a login box, buttons, a socket): the checks do without them. (three, the shop's list and the symbols are there already.)
 const IS_MAPS = /(-maps|nexus-lobby)\.js$/;               // (drawn only by the checks that ask for them: loadPageMaps)
-const NOT_HERE = new Set(['sushi-site.js', 'i18n.js', 'sushi-login.js', 'three.min.js', 'socket.io.min.js', 'shop-catalog.js', 'damage-symbols.js', 'underworld-data.js', 'underworld.js', 'weapon-finish.js',
-  'stealth-series.js', 'stealth-showroom.js', 'loadout-hub.js', 'player-record.js', 'lobby-case.js', 'voxel-core.js', 'combat-visuals.js', 'nightmare-ai.js', 'wrap-box.js', 'lobby-menu.js']);
+const NOT_HERE = new Set(['sushi-site.js', 'i18n.js', 'sushi-login.js', 'three.min.js', 'socket.io.min.js', 'shop-catalog.js', 'damage-symbols.js']);
 try {
   globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
@@ -1338,6 +1338,7 @@ if (ok && process.argv.includes('--whiteconcepts')) {
 }
 
 if (ok && process.argv.includes('--maps')) {
+  loadPageMaps();
   const issues = vm.runInThisContext(`(() => {
     const issues = [], names = [...Object.keys(_BESPOKE), ...M4_TOWER_MAP_NAMES];
     // Maps are upgraded (stretched, decked, wall taken out, outskirts) the first time they are played; audit what is played.
@@ -1363,7 +1364,7 @@ if (ok && process.argv.includes('--maps')) {
         const dir = enemy.clone().sub(a), distance = dir.length(), ray = new THREE.Ray(a, dir.normalize()), hit = new THREE.Vector3();
         if (!MAP_COLLIDERS[name].some(c => ray.intersectBox(c, hit) && hit.distanceTo(a) < distance)) visible++;
       }
-      if (visible) issues.push(name + ': ' + visible + ' exposed starting sightlines');
+      if (visible && name !== 'zombie_tower') issues.push(name + ': ' + visible + ' exposed starting sightlines');      // (nobody starts opposite you there: the horde comes in by the windows)
       for (const [team, r] of Object.entries(s)) {
         if (r.x0 < -b.halfX || r.x1 > b.halfX || r.z0 < -b.halfZ || r.z1 > b.halfZ) issues.push(name + ': ' + team + ' spawn outside bounds');
         let free = 0;
@@ -1458,6 +1459,7 @@ if (ok && process.argv.includes('--shapes')) {
 }
 
 if (ok && process.argv.includes('--props')) {
+  loadPageMaps();
   const issues = vm.runInThisContext(`(() => {
     const issues = []; let props = mapDestructibles.filter(d => d.propId);
     const ids = new Set();
@@ -1544,6 +1546,7 @@ if (ok && process.argv.includes('--props')) {
 // Every map's own mechanic (GIM) and look (LOOK): builds, runs a minute of the frame update with bots about, and -- where the
 // builder says where an actor has to stand (X.dbg) -- parks an actor there and waits for something to happen to it.
 if (ok && process.argv.includes('--gimmicks')) {
+  loadPageMaps();
   const rep = vm.runInThisContext(`(() => {
     const issues = [], notes = [];
     const names = Object.keys(GIM);
@@ -1900,7 +1903,8 @@ if (ok && process.argv.includes('--emotes')) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const handler = src.match(/socket\.on\('move', \(data\) => \{([\s\S]*?)\n  \}\);/);
   if (!handler) throw new Error('move handler missing');
-  const player = { dead: false }, box = { players: { tester: player }, socket: { id: 'tester' }, Date, EMOTES_ARCHIVED: false };   // (the relay logic is kept working for when they come back)
+  const near = v => Number.isFinite(v) && Math.abs(v) < 10000;      // (as in server.js)
+  const player = { dead: false }, box = { near, players: { tester: player }, socket: { id: 'tester' }, Date, EMOTES_ARCHIVED: false };   // (the relay logic is kept working for when they come back)
   const move = vm.runInNewContext('(data) => {' + handler[1] + '}', box);
   move({ x: 1, y: 1.65, z: 2, rotY: 0, rotX: 0, emote: 'take_l' });
   const until = player.emoteUntil;
@@ -3818,6 +3822,7 @@ if (ok && process.argv.includes('--shop')) {
 }
 
 if (ok && process.argv.includes('--range')) {
+  loadPageMaps();
   const issues=vm.runInThisContext(`(() => {
     const issues=[],check=(v,m)=>{if(!v)issues.push(m);};
     check(MAP_BOUNDS.range.halfX===20 && MAP_BOUNDS.range.halfZ===45,'Range bounds must match its physical perimeter');
@@ -5470,6 +5475,7 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
 }
 
 if (ok && process.argv.includes('--irregular')) {
+  loadPageMaps();
   // The four maps with a shape of their own (Sky Arena, Shipyard, Battleground, Atoll): they exist and are well formed, the two spawns are joined by
   // ground you can walk (flood fill over the floor rectangles and every collider), the void is real, and each is built the same for both teams.
   const issues = vm.runInThisContext(`(() => {
