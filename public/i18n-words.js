@@ -381,7 +381,7 @@ I18N.add({
   'SPECIAL MODES': '特殊模式',
   'Push the battle line': '把战线推到对面',
   'LAST STAND': '最后防线',
-  'D-DAY': '诺曼底', 'Defend the hill · 3 waves': '守住山头 · 3 波',
+  'D-DAY': '诺曼底', 'BATTLEFIELD': '战场', 'Defend the hill · 3 waves': '守住山头 · 3 波',
   'Practice · No enemies': '练枪 · 没有敌人',
   '🔷 THE NEXUS': '🔷 枢纽大厅', 'Home lobby · three floors · no damage': '主大厅 · 三层 · 不计伤害',
   '👑 KING OF THE HILL': '👑 山丘之王', '100 players · 3 lives · vehicles · last alive wins': '100 名玩家 · 3 条命 · 有载具 · 活到最后的赢',

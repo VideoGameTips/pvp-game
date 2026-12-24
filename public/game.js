@@ -22185,8 +22185,7 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
           recordCharMemory(bot.charId, { youKilledThemWith: weaponDisplayName(currentEquippedId()), team: bot.team });
           noteRival(bot, 'youKilled');
         }
-        const kc = document.getElementById('kill-count');
-        if (kc) kc.textContent = `Kills: ${myKills}`;
+        sayKills();
         const botName = players[pid]?.name || 'Bot';
         if (firstCount) {
           if (dealtToBot > 0) playHitConfirmSound(headshot ? 'head' : 'hit', hitTier);   // (a killing headshot rings the ding too, then the kill tone)
@@ -25182,7 +25181,7 @@ function feelPickupGlowTick(gl, t, i) {
 // 8. Match intro card: the map, the mode, who is on whose side, before the countdown ends
 function showMatchIntroCard() {
   try {
-    if (!match || !['elim', 'race', 'ffa', 'br', 'frontlines'].includes(match.type) || (match.round || 1) > 1) return;
+    if (!match || !['elim', 'race', 'ffa', 'br', 'frontlines', 'dday'].includes(match.type) || (match.round || 1) > 1) return;
     feel2Css();
     setTimeout(() => {
       if (!match || match.over) return;
@@ -25199,8 +25198,8 @@ function showMatchIntroCard() {
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
         ? `<div class="intro-side me"><b>FREE FOR ALL</b>${esc(all.length)} fighters · every one for themselves</div>`
-        : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div><div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>`;
-      const aim = ['br', 'frontlines'].includes(match.type) || match.cfg?.forcedMap ? `<p class="intro-aim">${esc(PVP_SETS.modes[modeId]?.[1] || '')}</p>` : '';      // (what it is about, where it is not simply one team against another)
+        : `<div class="intro-side me"><b>YOUR TEAM</b><span data-no-i18n>${esc(I18N.t('You') + (mine.length ? ' · ' + list(mine) : ''))}</span></div>${theirs.length ? `<div class="intro-vs">VS</div><div class="intro-side them"><b>ENEMY</b><span data-no-i18n>${esc(list(theirs))}</span></div>` : ''}`;
+      const aim = ['br', 'frontlines', 'dday'].includes(match.type) || match.cfg?.forcedMap ? `<p class="intro-aim">${esc(PVP_SETS.modes[modeId]?.[1] || '')}</p>` : '';      // (what it is about, where it is not simply one team against another)
       const map = mapCardLabel(activeMapName);
       el.innerHTML = `${map.toUpperCase() === mode ? '' : `<div class="intro-mode">${esc(mode)}</div>`}<div class="intro-map">${esc(map)}</div>${aim}<div class="intro-teams">${teams}</div>`;
       document.body.appendChild(el);
@@ -25245,7 +25244,7 @@ function feelNoteKill(targetId, killerId) {
 function feelFinalFreeze() {                         // returns how long the picture is held (ms), 0 for no freeze
   try {
     const k = _feelLastKill;
-    if (!k || !match || match.forfeit || !['elim', 'race', 'ffa', 'br', 'frontlines'].includes(match.type)) return 0;
+    if (!k || !match || match.forfeit || !['elim', 'race', 'ffa', 'br', 'frontlines', 'dday'].includes(match.type)) return 0;
     if (performance.now() - k.t > 900 || !k.killerId || k.killerId === k.targetId || !k.tn) return 0;
     _feelLastKill = null; feel2Css();
     const MS = 1250; _feelFreezeUntil = performance.now() + MS; _feelFreezeDrawn = false;
@@ -25644,8 +25643,7 @@ function killBotOutOfBounds(bot, killerId = null) {
     myKills++;
     creditWeaponKill('air_blaster');
     saveKillReplay(bot.id, 'air_blaster');
-    const kc = document.getElementById('kill-count');
-    if (kc) kc.textContent = `Kills: ${myKills}`;
+    sayKills();
     if (confirmKill(bot.id, players[bot.id]?.name || 'Bot')) showAnnouncement('RING OUT', players[bot.id]?.name || 'Bot', '#aaccff', 1200);
   }
   onEntityDied(bot.id, killerId || null);
@@ -26353,8 +26351,7 @@ socket.on('playerHit', data => {
       myKills++;
       creditWeaponKill(currentEquippedId());
       saveKillReplay(data.targetId, currentEquippedId());
-      const kc = document.getElementById('kill-count');
-      if (kc) kc.textContent = `Kills: ${myKills}`;
+      sayKills();
       const botName = players[data.targetId]?.name || 'Bot';
       confirmKill(data.targetId, botName);
       onEntityDied(data.targetId, myId);
@@ -26441,7 +26438,7 @@ socket.on('playerDied', data => {
   if (players[data.targetId]) { players[data.targetId].hp = 0; players[data.targetId].dead = true; }
   // Only count kill if playerHit didn't already count it (check if bot.dead was already set)
   const _alreadyDead = gameBots.find(b => b.id === data.targetId)?.dead;
-  if (data.killerId===myId && !_alreadyDead) { const killWeapon = data.weapon || currentEquippedId(); myKills++; creditWeaponKill(killWeapon); saveKillReplay(data.targetId, killWeapon); const kc=document.getElementById('kill-count'); if(kc) kc.textContent=`Kills: ${myKills}`; }
+  if (data.killerId===myId && !_alreadyDead) { const killWeapon = data.weapon || currentEquippedId(); myKills++; creditWeaponKill(killWeapon); saveKillReplay(data.targetId, killWeapon); sayKills(); }
   // Our own death, already played out here (a bot, a hazard — tellServerIDied, #48): the
   // server's echo must not run the death screens a second time.
   const echoOfMine = data.targetId === myId && isDead && (match?.type === 'br' || performance.now() - _localDeathAt < 4000);
@@ -28518,7 +28515,7 @@ function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
-  myKills = 0; document.getElementById('kill-count').textContent = 'Kills: 0'; _diedAt.clear();
+  myKills = 0; sayKills(); _diedAt.clear();
   document.getElementById('kill-count').hidden = !!rulesOf(cfg).noFight;
   match = {
     type: cfg.type,                        // 'elim' | 'race' | 'ffa' | 'frontlines' | 'laststand' | 'br'
@@ -28739,6 +28736,7 @@ function clearFeed() {
 }
 
 let _barSaid = {};      // what stands there: written (and translated) only when it changes
+function sayKills() { document.getElementById('kill-count').textContent = `Kills: ${myKills}`; }
 function updateMatchHUD() {
   syncLiveLoadoutButton();
   if (!match) return;
