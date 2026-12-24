@@ -15,7 +15,7 @@
 //   shot, hit, blocks    you fired; you hit somebody; true: that hit is turned away | swapMs()  how long a change of weapon takes
 //   botBack(bot)         false: a fallen bot stays down until the mode says otherwise
 //   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you
-//   score()              the line under the result
+//   score()              the line under the result | title(won) the word above it | tallies: the bar and that line count the kills themselves
 //   clean()              puts away everything the mode made
 //   own                  the mode tells its own story: no bar, no death card, no countdown
 //   practice, noFight, teamMvp, liveLoadout: nothing is won here | nothing to shoot at: no kills in the result, and the mouse may be loose | the winners' best player is shown | the kit can be changed at the start
