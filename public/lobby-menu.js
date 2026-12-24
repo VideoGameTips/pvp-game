@@ -148,6 +148,7 @@
     if (opening || window.PVP_LOBBY_CASE?.active || !inLobby) return false;
     opening = true;
     try {
+      if (!await fetchedOrSaid('guns')) return false;
       const r = await wrapBoxRequest('/shop/open-wrap-box');
       if (!r) return false;
       const wrap = WEAPON_SKINS_BY_ID[r.wrap], item = itemOf(r.item);

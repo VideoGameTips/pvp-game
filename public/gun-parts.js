@@ -566,4 +566,4 @@ function warmGunBench() {
   const step = () => { try { steps.shift()(); } catch (e) { console.warn('[guns] warm up', e); } if (steps.length) whenIdle(step); };
   whenIdle(step);
 }
-window.addEventListener('load', () => setTimeout(warmGunBench, 600));
+window.addEventListener('load', () => setTimeout(() => whenLooks('guns', warmGunBench), 600));

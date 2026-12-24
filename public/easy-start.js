@@ -60,6 +60,7 @@
   }
   let lastMap = '';
   function play() {
+    if (!gunsReady()) { withGuns(play); return; }                                   // (looks.js: they are a moment behind the page)
     if (match || gameStarted || inLobby) teardownMatchWorld();
     closeOtherDialogs();
     for (const id of ['overlay', 'mode-screen', 'loadout-screen', 'shop-screen']) { const el = $(id); if (el) el.style.display = 'none'; }
@@ -69,7 +70,7 @@
     pvpMatch = null;
     selectedMap = lastMap = (fresh.length ? fresh : maps)[Math.floor(Math.random() * (fresh.length || maps.length))] || 'auto';
     hold(chosen()); sanitizeLoadoutSlots(); resetCombatResources();
-    activeSlot = 'primary'; equipActiveSlot();
+    activeSlot = 'primary'; equipActiveSlot(); warmKit();
     gameStarted = true;
     const picked = selectedDifficulty;
     if (cfg.starter) selectedDifficulty = STARTER.difficulty;                       // (the bots keep what they are made with)
@@ -119,6 +120,7 @@
     };
     closeOtherDialogs('kits-panel');
     draw(); panel.style.display = 'flex';
+    if (!havePack('guns')) whenLooks('guns', draw);
   }
 
   // ── The end of a match ──

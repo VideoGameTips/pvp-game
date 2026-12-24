@@ -97,7 +97,7 @@ THREE.WebGLRenderer = function () {
                    { get: (t, k) => (k in t ? t[k] : noop) });
 };
 
-// index.html loads equipment-models.js before game.js, and game.js depends on
+// index.html loads several scripts before game.js, which depends on
 // what it defines. Load the page's scripts in the page's order.
 let ok = true;
 const mapWarnings = [];
@@ -114,6 +114,7 @@ try {
   globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
+  for (const f of vm.runInThisContext('PACKS.skins')) { run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); }              // how weapons and skins look, fetched after the first screen
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
   for (const f of vm.runInThisContext('PACKS.oldMaps')) run('public/' + f);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
