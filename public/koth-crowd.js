@@ -1,30 +1,52 @@
 // 👑 King of the Hill puts a hundred fighters on one map, and drawing and thinking for all of them every frame is what
-// made it crawl. Nobody can tell a soldier 200 m off from a simple figure, or that it thinks a little less often, so:
-//  - drawing: the nearest few are drawn in full; the rest are one simple figure each, all drawn together in one go
+// made it crawl. Nobody can tell that somebody 200 m off has no fingers, or thinks a little less often, so:
+//  - drawing: the nearest few are drawn in full; the rest wear the same clothes on a simpler body, all drawn together in one go
 //  - shadows: only the three next to you throw their own; for the others the simple figures throw it, in one go as well
 //  - thinking: bots near you think every frame, farther ones every third or sixth frame (and then move that much more)
 // Only the drawing is swapped, and only while the picture is taken: every bot is still where it is, to be seen, shot and hit.
 window.PVP_CROWD = (() => {
-const FULL = 14, FULL_DIST = 60, MAX = 128, OWN_SHADOW = 3;
-let frame = 0, figures = null, shades = null;
-const hidden = [], near = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
+const FULL = 14, FULL_DIST = 60, MAX = 128, OWN_SHADOW = 3, HATS = 140, BLOCKS = 1024;      // (hats: beyond that many metres a block of one is smaller than a dot)
+let frame = 0, far = null;
+const hidden = [], near = [], M = new THREE.Matrix4(), W = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 const crowded = () => !!match && match.type === 'br';
 
-function figure() {                                     // legs, body, head and a gun: four boxes in one piece, coloured
-  const pos = [], col = [], normal = [];
-  for (const [w, h, d, x, y, z, colour] of [[0.34, 0.8, 0.26, 0, 0.4, 0, 0x2b2f36], [0.56, 0.72, 0.32, 0, 1.16, 0, 0x4a5340],
-    [0.32, 0.32, 0.32, 0, 1.7, 0, 0xc8986c], [0.09, 0.12, 0.78, 0.2, 1.2, 0.34, 0x15161a]]) {
-    const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(), c = new THREE.Color(colour);
-    for (let i = 0; i < g.attributes.position.count; i++) col.push(c.r, c.g, c.b);
-    pos.push(...g.attributes.position.array); normal.push(...g.attributes.normal.array); g.dispose();
+// Everybody far away, in their own clothes: one shape holding a long gun, one picture with everybody's clothes on it, and one block for all hats and beaks.
+function farPeople() {
+  const ACROSS = 8, WIDE = 128, HIGH = 64, sheet = document.createElement('canvas'), looks = new Map(); sheet.width = ACROSS * WIDE; sheet.height = ACROSS * HIGH;
+  const on = sheet.getContext('2d'), map = new THREE.CanvasTexture(sheet); map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapNearestFilter;
+  function lookOf(id) {                                 // where their clothes are on the picture, and what they wear on top
+    const art = PIXEL_SKINS[id] || PIXEL_SKINS.blank_red, had = looks.get(art._id); if (had) return had;
+    const place = looks.size % (ACROSS * ACROSS), x = place % ACROSS * WIDE, y = Math.floor(place / ACROSS) * HIGH;
+    const worn = PVP_PEOPLE.wornBlocks(art.sheetDimensions || BLANK, art.worn).map(b => ({ tint: b.tint, at: b.place.multiply(new THREE.Matrix4().makeScale(...b.size)) }));
+    const look = { place, worn }; looks.set(art._id, look);
+    PVP_PEOPLE.picture(art, canvas => { on.clearRect(x, y, WIDE, HIGH); on.drawImage(canvas, x, y, WIDE, HIGH); map.needsUpdate = true; });
+    return look;
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), MAX);
-  mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
-  return mesh;
+  // The shape: a real person, stood still once with a gun in their hands. Only the legs move, by the angles of the real ones.
+  const plain = Object.keys(PIXEL_SKINS).find(id => PIXEL_SKINS[id].sheetDimensions && !PIXEL_SKINS[id].worn && !PIXEL_SKINS[id].fetch) || 'blank_red', who = makePlayerMesh('', true, 'enemy', plain), r = who._rig, { arm, sup } = HOLDS.long.ready;
+  r.armR.rotation.set(arm[0], arm[1], arm[2]); r.elbowR.rotation.x = arm[3]; r.armL.rotation.set(sup[0], sup[1], sup[2]); r.elbowL.rotation.x = sup[3]; who.updateMatrixWorld(true);
+  const hip = r.legL.position.y.toFixed(3), body = who._body, from = body.geometry.attributes, pos = [], uv = [], col = [], leg = [], v = new THREE.Vector3();
+  for (const i of body.geometry.index.array) {
+    body.applyBoneTransform(i, v.fromBufferAttribute(from.position, i)); pos.push(v.x, v.y, v.z); uv.push(from.uv.getX(i), from.uv.getY(i)); col.push(1, 1, 1);
+    const joint = PVP_PEOPLE.JOINTS[from.skinIndex.getX(i)]; leg.push(!/^(leg|knee)/.test(joint) ? 0 : joint.endsWith('L') ? -1 : 1);
+  }
+  for (const [w, h, d, y, z, colour] of [[.07, .14, .44, .05, .08, 0x2b2f36], [.045, .045, .36, .07, .46, 0x1b1d22], [.06, .12, .22, .02, -.22, 0x3a3f48]]) {      // body, barrel and stock, pointing where a real one does
+    const g = new THREE.BoxGeometry(w, h, d).translate(0, y, z).applyMatrix4(r.gripR.matrixWorld).toNonIndexed(), c = new THREE.Color(colour);
+    pos.push(...g.attributes.position.array); for (let i = 0; i < g.attributes.position.count; i++) { uv.push(6.5 / 8, 1 - .5 / 4); col.push(c.r, c.g, c.b); leg.push(0); } g.dispose();
+  }
+  disposeBody(who);
+  const shape = new THREE.BufferGeometry(), put = (name, list, size) => shape.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  put('position', pos, 3); put('uv', uv, 2); put('color', col, 3); put('leg', leg, 1); shape.computeVertexNormals();
+  const shade = shape.clone();                         // (a shape of its own: three.js looks at the numbers of a shape once a frame, and one that also throws shadows is looked at too early)
+  const wears = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); wears.setUsage(THREE.DynamicDrawUsage); shape.setAttribute('wears', wears);      // place on the picture, left leg, right leg
+  const cloth = new THREE.MeshLambertMaterial({ map, vertexColors: true });
+  cloth.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float leg;\nattribute vec3 wears;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (vMapUv + vec2(mod(wears.x, ${ACROSS}.), ${ACROSS - 1}. - floor(wears.x / ${ACROSS}.))) / ${ACROSS}.;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nif (leg != 0.) { float a = leg < 0. ? wears.y : wears.z; vec2 hip = vec2(${hip}, 0.); transformed.yz = hip + mat2(cos(a), sin(a), -sin(a), cos(a)) * (transformed.yz - hip); }`);
+  };
+  const crowd = (geometry, material, many) => { const m = new THREE.InstancedMesh(geometry, material, many); m.frustumCulled = m.visible = false; m.userData.noSmooth = true; scene.add(m); return m; };
+  return { lookOf, wears, figures: crowd(shape, cloth, MAX), hats: crowd(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), BLOCKS), shades: onlyShadow(crowd(shade, new THREE.MeshBasicMaterial(), MAX)) };
 }
 
 // how long this bot's turn is worth: 0 = not its turn yet
@@ -45,8 +67,8 @@ function sunFor(mesh, own) {
   mesh.traverse(o => { if (o.isMesh) { o._casts ??= o.castShadow; o.castShadow = own && o._casts; } });
 }
 function beforeRender(view = camera) {
-  if (!crowded()) { if (figures) { figures.visible = shades.visible = false; for (const bot of gameBots) sunFor(remoteMeshes[bot.id], true); } return; }
-  if (!figures) { figures = figure(); shades = onlyShadow(figure()); }
+  if (!crowded()) { if (far) { far.figures.visible = far.hats.visible = far.shades.visible = false; for (const bot of gameBots) sunFor(remoteMeshes[bot.id], true); } return; }
+  const { lookOf, wears, figures, hats, shades } = far ||= farPeople();
   const zoom = Math.tan((view.fov || 75) * Math.PI / 360) / Math.tan(75 * Math.PI / 360);   // through a scope a far bot is big: draw it in full
   near.length = 0;
   for (const bot of gameBots) {
@@ -54,18 +76,22 @@ function beforeRender(view = camera) {
     if (mesh && mesh.visible && !mesh._ragdoll) near.push({ mesh, d: mesh.position.distanceTo(view.position) * zoom });
   }
   near.sort((a, b) => a.d - b.d);
-  let n = 0, s = 0;
-  near.forEach((o, i) => {
-    if (i < FULL && o.d < FULL_DIST) {
-      sunFor(o.mesh, i < OWN_SHADOW);
-      if (i >= OWN_SHADOW) shades.setMatrixAt(s++, M.compose(o.mesh.position, Q.setFromAxisAngle(UP, o.mesh.rotation.y), ONE));
+  let n = 0, h = 0, s = 0;
+  near.forEach(({ mesh, d }, i) => {
+    const at = () => M.compose(mesh.position, Q.setFromAxisAngle(UP, mesh.rotation.y), ONE);
+    if (i < FULL && d < FULL_DIST) {
+      sunFor(mesh, i < OWN_SHADOW);
+      if (i >= OWN_SHADOW) shades.setMatrixAt(s++, at());
       return;
     }
-    o.mesh.visible = false; o.mesh.matrixWorldAutoUpdate = false; hidden.push(o.mesh);   // (not drawn: its eighty parts need no working out either)
-    if (n < MAX) figures.setMatrixAt(n++, M.compose(o.mesh.position, Q.setFromAxisAngle(UP, o.mesh.rotation.y), ONE));
+    mesh.visible = false; mesh.matrixWorldAutoUpdate = false; hidden.push(mesh);   // (not drawn: its parts need no working out either)
+    if (n >= MAX) return;
+    const look = lookOf(mesh._skinId), rig = mesh._rig;
+    figures.setMatrixAt(n, at()); wears.setXYZ(n++, look.place, rig?.legL.rotation.x || 0, rig?.legR.rotation.x || 0);
+    if (d < HATS) for (const block of look.worn) if (h < BLOCKS) { hats.setMatrixAt(h, W.multiplyMatrices(M, block.at)); hats.setColorAt(h++, block.tint); }
   });
-  figures.count = n; figures.visible = n > 0; figures.instanceMatrix.needsUpdate = true;
-  shades.count = s; shades.visible = s > 0; shades.instanceMatrix.needsUpdate = true;
+  for (const [mesh, count] of [[figures, n], [hats, h], [shades, s]]) { mesh.count = count; mesh.visible = count > 0; mesh.instanceMatrix.needsUpdate = true; }
+  wears.needsUpdate = true; if (hats.instanceColor) hats.instanceColor.needsUpdate = true;
 }
 function afterRender() { for (const mesh of hidden) { mesh.visible = true; mesh.matrixWorldAutoUpdate = true; } hidden.length = 0; }
 

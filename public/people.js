@@ -50,6 +50,8 @@ window.PVP_PEOPLE = (() => {
     return shines(orm ? new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveMap: glow, envMapIntensity: 1.6 })
       : new THREE.MeshLambertMaterial({ map }));
   }
+  // Somebody's 24 sides as a canvas: use(canvas) is called now, and again when pictures that were on their way are here.
+  const picture = (art, use) => { const { map } = look(art); painted(art, () => use(map.image)); };
   function forget(art) { const l = art && looks.get(art._id); if (l) { for (const t of Object.values(l)) t.dispose?.(); looks.delete(art._id); } }
 
   // Collects boxes and other shapes into one. `joint` ties a point to its joints: [first, second, share of the second].
@@ -81,6 +83,14 @@ window.PVP_PEOPLE = (() => {
 
   const side = geometry => { const of = []; for (const { start, count, materialIndex } of geometry.groups) for (let i = start; i < start + count; i++) of[geometry.index.getX(i)] = materialIndex; return of; };
   const at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), up = (rows, cell) => i => [cell[i], rows];
+  // Where each worn block is on somebody standing straight, how big and what colour.
+  function wornBlocks(Q, worn = []) {
+    return worn.map(([where, x, y, z, w, h, d, colour, more]) => {
+      const { tilt = 0, glow = 0 } = more || {}, head = where === 'h', k = (head ? Q.head : Q.tw) / 16;
+      return { on: head ? 'head' : 'torso', size: [w * k, h * k, d * k], dots: [w, h, d], glow, tint: new THREE.Color('#' + colour),
+        place: at(x * k, (head ? Q.headCenter : (Q.torsoBot + Q.torsoTop) / 2) + y * k, z * k).multiply(new THREE.Matrix4().makeRotationZ(tilt)) };
+    });
+  }
   // Q: the sizes of the blocks (BLANK, VESPER). worn: blocks in dots (cast-art.js). gear: { head, torso }, groups of ordinary meshes (hair) in the body's own space.
   function shape(Q, worn = [], gear = []) {
     const b = builder(), J = Object.fromEntries(JOINTS.map((name, i) => [name, i])), only = j => () => [j, 0, 0];
@@ -97,10 +107,10 @@ window.PVP_PEOPLE = (() => {
       limb(Q.aw, Q.ah, Q.ad, s * (Q.tw + Q.aw) / 2, Q.torsoTop, BODY.elbow, 2, J['arm' + S], J['elbow' + S]);
       limb(Q.lw, Q.lh, Q.ld, s * Q.lw / 2, Q.lh, BODY.knee, 3, J['leg' + S], J['knee' + S]);
     }
-    const dot = { h: Q.head / 16, t: Q.tw / 16 }, plain = () => [PLAIN, 0], tint = new THREE.Color();
-    for (const [where, x, y, z, w, h, d, colour, more] of worn) {
-      const { tilt = 0, glow = 0 } = more || {}, k = dot[where], g = new THREE.BoxGeometry(w * k, h * k, d * k), of = side(g), m = at(x * k, (where === 'h' ? Q.headCenter : (Q.torsoBot + Q.torsoTop) / 2) + y * k, z * k).multiply(new THREE.Matrix4().makeRotationZ(tilt));
-      b.add(g, m, only(where === 'h' ? J.head : J.torso), { cell: plain, tint: tint.set('#' + colour), shine: glow, span: i => (of[i] < 2 ? [d, h] : of[i] < 4 ? [w, d] : [w, h]).map(v => Math.min(1, Math.ceil(v) / 16)) }); g.dispose();
+    const plain = () => [PLAIN, 0];
+    for (const { on, size, dots: [w, h, d], place, tint, glow } of wornBlocks(Q, worn)) {
+      const g = new THREE.BoxGeometry(...size), of = side(g);
+      b.add(g, place, only(J[on]), { cell: plain, tint, shine: glow, span: i => (of[i] < 2 ? [d, h] : of[i] < 4 ? [w, d] : [w, h]).map(v => Math.min(1, Math.ceil(v) / 16)) }); g.dispose();
     }
     for (const root of gear) { root.updateMatrixWorld(true); root.traverse(o => { if (o.isMesh) b.add(o.geometry, o.matrixWorld, only(J.head), { cell: plain, tint: o.material.color }); }); }
     return b.done();
@@ -159,5 +169,5 @@ window.PVP_PEOPLE = (() => {
   }
   const measure = height => { screen.value = height; };
 
-  return { JOINTS, person, fromParts, body, outline, measure, forget, ready, painted };
+  return { JOINTS, person, fromParts, body, wornBlocks, outline, measure, forget, ready, painted, picture };
 })();
