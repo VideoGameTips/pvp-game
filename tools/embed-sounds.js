@@ -67,7 +67,7 @@ function neededSeconds(tables) {
 }
 
 function build() {
-  const tables = readTables(fs.readFileSync(path.join(pub, 'game.js'), 'utf8')), need = neededSeconds(tables), urls = Object.values(tables.files), data = {}, kept = {};
+  const tables = readTables(require('../game-source').join()), need = neededSeconds(tables), urls = Object.values(tables.files), data = {}, kept = {};
   if (!urls.length) throw new Error('SAMPLE_FILES lists no files');
   for (const u of urls) {
     const f = path.join(pub, u); if (!fs.existsSync(f)) throw new Error('public/' + u + ' is listed in SAMPLE_FILES but is not there');

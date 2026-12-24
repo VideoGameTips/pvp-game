@@ -32,8 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const GAME = path.join(__dirname, '..', 'public', 'game.js');
-const src = fs.readFileSync(GAME, 'utf8');
+const src = require('../game-source').join();
 
 const API = process.env.TYPESAFE_API_URL || 'https://api.typesafe.ai/v1/systemone';
 const KEY = process.env.TYPESAFE_API_KEY;

@@ -142,6 +142,7 @@ function closeWhenSmooth(cover) {
 }
 // Runs go() when the map is there. A map that takes a blink is built on the spot; for a longer one the player sees its picture and a bar.
 function withMap(id, go) {
+  if (!gunsReady()) { withGuns(() => withMap(id, go)); return; }      // (looks.js)
   if (!HILL_MAPS.has(id) && (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1)) { go(); return; }   // (on a hill map a hundred fighters come in as well, and that is never a blink)
   const cover = coverPage(mapCardLabel(id), 'Building the map…', MAP_FEELS[id] || HILL_MAPS.has(id) ? MAP_PREVIEW_DIR + id + '.jpg' : '');   // (those of the vote and of King of the Hill have one)
   requestAnimationFrame(() => setTimeout(() => {                                    // (after the screen has been drawn once)

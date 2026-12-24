@@ -11,10 +11,13 @@
 // A file fetched later shares the page's global names like any other, so what stays in the page may only name them inside a function that runs
 // after the pack is here. tools/page-files.js reads PACKS: the itch bundle and the checks know every file from it.
 const PACKS = {
+  guns: ['equipment-models.js', 'looks-guns.js'],                                                                              // looks.js: both of them right after the first screen
+  skins: ['equipment-models.js', 'looks-guns.js', 'looks-skins.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
+    'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js'],
   oldMaps: ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // needMap in game.js
-  backrooms: ['backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
-  underworld: ['underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
-  battle_simulator: ['battle-simulator.css', 'battle-simulator.js'],
+  backrooms: ['equipment-models.js', 'looks-guns.js', 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
+  underworld: ['equipment-models.js', 'looks-guns.js', 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
+  battle_simulator: ['equipment-models.js', 'looks-guns.js', 'battle-simulator.css', 'battle-simulator.js'],
   admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
@@ -52,7 +55,10 @@ async function needFiles(files, fill) {
 }
 const needPack = (name, fill) => needFiles(PACKS[name], fill);
 const havePack = name => PACKS[name].every(f => fetchedFiles.get(f) === true);
+async function fetchedOrSaid(name) {              // true when it is here; false when it would not come, and the player has been told
+  try { if (!havePack(name)) await needPack(name); return true; }
+  catch (e) { console.warn('[pack]', name, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); return false; }
+}
 function withPack(name, go) {
-  if (havePack(name)) { go(); return; }
-  needPack(name).then(go, e => { console.warn('[pack]', name, e); showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); });
+  if (havePack(name)) go(); else fetchedOrSaid(name).then(here => { if (here) go(); });
 }

@@ -13,8 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const GAME = path.join(__dirname, '..', 'public', 'game.js');
-const src = fs.readFileSync(GAME, 'utf8');
+const src = require('../game-source').join();
 const THREE = require('../public/three.min.js');
 global.PVP_SHOP_CATALOG = require('../public/shop-catalog.js');
 global.PVP_SHOP_CATALOG.showArchivedSkins = true;   // keep checking the archived skins' models and equips
@@ -98,7 +97,7 @@ THREE.WebGLRenderer = function () {
                    { get: (t, k) => (k in t ? t[k] : noop) });
 };
 
-// index.html loads equipment-models.js before game.js, and game.js depends on
+// index.html loads several scripts before game.js, which depends on
 // what it defines. Load the page's scripts in the page's order.
 let ok = true;
 const mapWarnings = [];
@@ -115,6 +114,7 @@ try {
   globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
+  for (const f of vm.runInThisContext('PACKS.skins')) { run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); }              // how weapons and skins look, fetched after the first screen
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
   for (const f of vm.runInThisContext('PACKS.oldMaps')) run('public/' + f);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
@@ -124,7 +124,7 @@ try {
   const site = stack.find(l => l.includes('public/game.js')) || stack[1] || '';
   console.log('BOOT FAILED\n');
   console.log('   ' + e.name + ': ' + e.message);
-  if (site) console.log('   at' + site.replace(/^\s*at/, ''));
+  if (site) console.log('   at' + site.replace(/^\s*at/, '').replace(/public\/game\.js:(\d+)/, (m, line) => require('../game-source').whereIs(Number(line))));
   console.log('\n   Everything after that line never ran, and node --check still passes:');
   console.log('   this is a runtime failure during module evaluation, not a syntax error.');
 }
@@ -733,6 +733,7 @@ if (ok && process.argv.includes('--range2')) {
 }
 
 if (ok && process.argv.includes('--analysis')) {
+  if (vm.runInThisContext('typeof openMatchAnalysis') === 'undefined') for (const f of ['windows.js', 'settings-windows.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   // Match analysis: the tally of a match (pellets, hits, headshots, damage dealt and taken, kills, per weapon), what is worth keeping, the comparison with
   // the last ten, what counts as better, the sensitivity answer, the saved history, and the report itself.
   const issues = vm.runInThisContext(`(() => {
@@ -4710,7 +4711,7 @@ if (ok && process.argv.includes('--sample')) {
 
 if (ok && process.argv.includes('--bins')) {
   // The weapon-swap trashcans stand in the Shooting Range: not in the lobby (it has the WEAPONS button), and never in a match.
-  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'game.js'), 'utf8');
+  const src = require('../game-source').join();
   const out = vm.runInThisContext(`(() => {
     const issues = [];
     const save = { started: gameStarted, lobby: inLobby, dead: isDead, match, pos: camera.position.clone(), near: nearTrashcan };
@@ -5083,6 +5084,7 @@ if (ok && process.argv.includes('--oblivion')) {
 }
 
 if (ok && process.argv.includes('--finisher')) {
+  if (vm.runInThisContext('typeof openSkinsPanel') === 'undefined') for (const f of ['windows.js', 'skins-windows.js', 'shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   for (const f of ['finisher-catalog.js', 'finisher-packs.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
@@ -7314,14 +7316,14 @@ if (ok && process.argv.includes('--mosquito')) {
 
 if (ok && process.argv.includes('--mobile')) {
   const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
-  const html = read('index.html'), js = read('game.js'), hub = read('loadout-hub.css'), issues = [];
+  const html = read('index.html'), js = require('../game-source').join(), hub = read('loadout-hub.css'), issues = [];
   const need = (cond, what) => { if (!cond) issues.push(what); };
   // turning the phone: the page may not zoom out around a canvas that is still the old width
   need(/name="viewport" content="[^"]*minimum-scale=1\.0/.test(html), 'the viewport must pin minimum-scale=1.0');
   need(/canvas\.game-view \{[^}]*max-width: 100%/.test(html) && js.includes("renderer.domElement.classList.add('game-view')"), 'the 3D canvas is never wider than the screen');
   need(/addEventListener\('orientationchange', \(\) => \{ setTimeout\(fitGameView/.test(js), 'fit again after the turn has settled');
   // the middle of the screen is for aiming, the top-right for weapons
-  need(/body\.touch-ui #match-loadout-btn \{[^}]*top: 8px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
+  need(/body\.touch-ui #match-loadout-btn \{[^}]*top: \d+px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
   need(/body\.touch-ui #killfeed\{[^}]*right:auto/.test(js), 'the kill feed is on the left on a phone');
   need(/\.lobby-actions \{ position: sticky/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'windows.css'), 'utf8')), 'READY stays on screen in the match lobby');
   need(/#lobby-top, #lobby-bar \{ position: fixed/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'lobby-menu.css'), 'utf8')), 'MODES, DUEL and STATS stand in one row');

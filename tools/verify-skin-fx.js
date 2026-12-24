@@ -9,7 +9,7 @@
 // tables agree with each other.
 const fs = require('fs'), path = require('path');
 const THREE = require('../public/three.min.js');
-const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'game.js'), 'utf8');
+const src = require('../game-source').join();
 
 function blockAt(re) {
   const m = src.match(re); if (!m) return null;

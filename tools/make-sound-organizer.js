@@ -79,7 +79,7 @@ function grabObject(src, name) {
   return vm.runInNewContext('(' + m[1] + ')', {});
 }
 
-const gameText = fs.readFileSync(path.join(pub, 'game.js'), 'utf8');
+const gameText = require('../game-source').join();
 const tables = readTables(gameText);
 const guns = grabArray(gameText, 'const WEAPONS = [');
 const melee = grabArray(gameText, 'const MELEE_ITEMS = [', { MELEE_COMBO_MODE: true, Object, console });

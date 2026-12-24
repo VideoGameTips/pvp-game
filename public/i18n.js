@@ -1283,7 +1283,7 @@
     '{n}/10 HOPSCOTCH': '{n}/10 跳房子', '{n}/10 S-CURVE': '{n}/10 S 形弯', '{n}/10 TINY TILES': '{n}/10 小方块', '{n}/10 LASER LANES': '{n}/10 激光道', '{n}/10 CLOCKWORK': '{n}/10 大钟表', '{n}/10 DOUBLE GAP': '{n}/10 两道沟', '{n}/10 RIVAL RINGS': '{n}/10 两个圈', '{n}/10 NEEDLE BRIDGE': '{n}/10 独木桥', '{n}/10 SPIN TOWER': '{n}/10 转转塔', '{n}/10 FINAL MIX': '{n}/10 最后大混合',
     '360 NO-SCOPE': '转身一圈盲狙', '360 ELIMINATION': '转身一圈打倒', 'NO-SCOPE': '盲狙', 'LONG-RANGE HEADSHOT': '远距离爆头', 'LONG-RANGE ELIMINATION': '远距离打倒',
     'SLIDE SHOT': '滑铲打倒', 'AIRBORNE ELIMINATION': '空中打倒', 'WEAPON COMBO': '换枪连击', 'Trooper {a}-{b}': '敌兵 {a}-{b}', 'Zombie': '丧尸', 'Headshot': '爆头',
-    'Back in {n} s': '{n} 秒后回来', '{n} lives left': '还剩 {n} 条命', 'Back soon. You can change your gear': '马上回来，可以换把武器',
+    'Back in {n} s': '{n} 秒后回来', 'Change gear': '换装备', '{n} lives left': '还剩 {n} 条命', 'Back soon. You can change your gear': '马上回来，可以换把武器',
     'You are back next round': '下一回合再上场', 'No lives left. See who wins': '命用完了，看看谁能赢', 'A new round is about to start': '新一回合马上开始',
     'One life in a speedrun': '速通只有一条命', 'The boss still stands': '首领还站着', 'Your whole team is down': '你们全倒下了', 'The zombies got you': '你被丧尸抓住了',
     'Through the eyes of {who}': '正在看 {who} 的视角', 'Watching {who} · {a}/{b}': '正在看 {who} · {a}/{b}', 'Waiting for next round': '等下一回合',

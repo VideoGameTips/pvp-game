@@ -17,8 +17,7 @@ const THREE = require('../public/three.min.js');
 const fs = require('fs');
 const path = require('path');
 
-const GAME = path.join(__dirname, '..', 'public', 'game.js');
-const src = fs.readFileSync(GAME, 'utf8');
+const src = require('../game-source').join();
 const VERBOSE = process.argv.includes('--verbose');
 
 // ── Booting game.js ────────────────────────────────────────────────────────
@@ -57,7 +56,7 @@ const problems = [];
 // objects and this harness still reported "99/99 build", because it was
 // counting model rows and never looked at the weapon table at all.
 {
-  const tbl = require('fs').readFileSync(GAME, 'utf8');
+  const tbl = src;
   const wm = tbl.match(/const WEAPONS = \[[\s\S]*?\n\];/);
   if (!wm) problems.push('WEAPONS'.padEnd(20) + 'table not found');
   else {

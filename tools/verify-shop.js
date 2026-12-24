@@ -23,7 +23,7 @@ const free=vm.runInNewContext(source.match(/const FREE_WEAPONS = new Set\(\[[\s\
 // carried a skin. Six packs were lost beside that rule and nothing noticed,
 // because the only existing check compared the catalog against a server built
 // from the same catalog.
-const gameSrc = fs.readFileSync(require.resolve('../public/game.js'), 'utf8');
+const gameSrc = require('../game-source').join();
 const supportBlock = gameSrc.match(/const SUPPORT_ITEMS = \[[\s\S]*?\n\];/);
 assert.ok(supportBlock, 'could not find SUPPORT_ITEMS in game.js');
 const SUPPORT = new Set([...supportBlock[0].matchAll(/\bid:\s*'([a-z0-9_]+)'/g)].map(x => x[1]));

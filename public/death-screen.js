@@ -41,6 +41,9 @@ function showDeathCard(killerId, way) {
     // Grey behind it, but not over somebody else's eyes.
     dim.style.display = stays && !KILLCAM.active && !KILLER_VIEW.active ? 'block' : 'none';
   };
+  const change = document.getElementById('down-change');
+  change.hidden = !way.change;
+  change.innerHTML = T('Change gear') + ' <kbd>L</kbd>';
   card.hidden = false;
   say();
   if (!card.hidden) deathCardClock = setInterval(say, 200);
@@ -50,4 +53,11 @@ function hideDeathCard() {
   const card = document.getElementById('down-card');
   if (card) card.hidden = true;
   document.getElementById('death-screen').style.display = 'none';
+}
+// Down, watching, or the match is over: your hands, your gun and your buttons are off the screen (body.at-rest, match.css). Asked once a frame.
+let _atRest = false;
+function atRest() {
+  const rest = gameStarted && !!(isDead || spectatorState || match?.over);
+  if (rest !== _atRest) document.body.classList.toggle('at-rest', _atRest = rest);
+  return rest;
 }
