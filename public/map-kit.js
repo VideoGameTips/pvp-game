@@ -201,6 +201,8 @@ function drawCrowd(group, geo, material, list) {
   list.forEach(([x, y, z, sx, sy, sz, ry = 0, rz = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, rz); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
   mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
 }
+// How far a boulder is drawn from its middle. What stops you is a box .85 of its width; it bulges out of that, but never so far that your eye gets inside it.
+const boulderReach = width => Math.min(width * .62, width * .425 + .28);
 const flatLook = color => new THREE.MeshLambertMaterial({ color, flatShading: true });
 
 // The big 10v10 blockouts are drawn on a stud grid: S metres to a stud across, Y metres to a stud up.

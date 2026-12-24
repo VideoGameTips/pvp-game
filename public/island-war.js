@@ -262,7 +262,7 @@
           const w = 2.4 + r() * 4, d = 2.2 + r() * 3.6, p = spot(Math.max(w, d) * .6, WATER + .5, WATER + 90); if (!p) continue;
           const turn = r() * 3.14, up = r() < .7 ? 1 + r() * .6 : 2.2 + r() * 2, [x, z] = p;
           solid(null, x, z, w * .85, d * .85, up, turn);
-          L.rock.push([x, height(x, z) + up * .3, z, w * .62, up * .75, d * .62, turn]);
+          L.rock.push([x, height(x, z) + up * .3, z, boulderReach(w), up * .75, boulderReach(d), turn]);
         }
         for (let k = 0, n = Math.round(m.r / 9); k < n; k++) {
           const p = spot(1, WATER + .8, WATER + 8); if (!p) continue;

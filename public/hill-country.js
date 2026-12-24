@@ -101,7 +101,7 @@
         const at = room(4); if (!at) continue;
         const [x, z] = at, w = 1.8 + p() * 3.6, up = .9 + p() * p() * 2.4, turn = p() * PI;
         solid(null, x, z, w * .85, w * .85, up, turn);
-        L.rock.push([x, height(x, z) + up * .3, z, w * .62, up * .75, w * .62, turn]);
+        L.rock.push([x, height(x, z) + up * .3, z, boulderReach(w), up * .75, boulderReach(w), turn]);
       }
       for (let n = 0; n < 60; n++) {
         const at = room(18); if (!at) continue;
