@@ -7398,4 +7398,20 @@ if (ok && process.argv.includes('--sheet12')) {
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
+// Two real teams: the blue arrow and the blue line are for your own side, whichever of the two the server put you on.
+if (ok && process.argv.includes('--sides')) {
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [], was = pvpMatch;
+    for (const mine of ['ally', 'enemy']) for (const theirs of ['ally', 'enemy']) {
+      pvpMatch = { team: mine };
+      players['sides-test'] = fromWire({ id: 'sides-test', team: theirs });
+      const friend = mine === theirs, arrow = shouldShowTeamArrow('sides-test'), line = sideLine('sides-test');
+      if (arrow !== friend || line !== (friend ? 'ally' : 'enemy')) issues.push('you are in team ' + mine + ', they are in ' + theirs + ': arrow ' + arrow + ', line ' + line);
+    }
+    delete players['sides-test']; pvpMatch = was; return issues;
+  })()`);
+  console.log('SIDES checks: friends have the blue arrow and line, foes the red line, in both teams');
+  if (issues.length) { ok = false; console.log(issues.join('\n')); }
+}
+
 process.exit(ok ? 0 : 1);

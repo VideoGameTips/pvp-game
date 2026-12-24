@@ -33096,12 +33096,12 @@ function setMeshTeamArrow(group, on) {
 }
 function shouldShowTeamArrow(id, p = players[id]) {
   if (!p || id === myId || p.dead || p.isDummy || inLobby) return false;
-  return relTeam(p.team) === 'ally';
+  return p.team === 'ally';               // (everybody in `players` is seen from my side already: fromWire)
 }
 // 'ally', 'enemy' or null: the dead who walk, the bosses and the little people of the battle simulator look like nobody else already.
 function sideLine(id, p = players[id]) {
   if (!p || id === myId || p.dead || p.isDummy || inLobby || ZOMBIE_SKIN_IDS.includes(p.skin) || id === match?.boss?.bot?.id || match?.arcade === 'dice' || window.PVP_BATTLE_SIM?.active) return null;
-  return relTeam(p.team) === 'ally' ? 'ally' : 'enemy';
+  return p.team === 'ally' ? 'ally' : 'enemy';
 }
 function updateTeamArrows() {
   PVP_PEOPLE.measure(innerHeight);
