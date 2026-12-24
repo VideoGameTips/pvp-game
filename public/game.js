@@ -13264,34 +13264,6 @@ function _equipStep(e, t) {
         c.quaternion.copy(p.rq).multiply(drift).slerp(h.q, k);
         c.scale.multiplyScalar(0.55 + 0.45 * k);
         break; }
-      case 'donutbuild': {
-        // The Glazer / Ring King. Beat 1: the plain pieces slam in from every
-        // direction, each landing on the core with a kick, a spark and a ring
-        // (see _eqDonutPiecePos / _eqDonutJolt / the per-landing 'cling' beats
-        // queued in _beginEquip). Beat 2: the weapon tilts up while the donut
-        // is threaded onto it. Everything lands exactly on its resting
-        // transform at t=1, so finishEquip has nothing left to snap.
-        const D = _EQ_DONUT;
-        const tiltQ = _eqDonutTiltQuat(t);
-        c.position.copy(_eqDonutPiecePos(e, p, t));
-        if (p.ring) {
-          const k = _eqEase(_eqClamp((t - D.ringStart) / D.ringLen));
-          const pop = _eqBack(_eqClamp((t - D.ringPop) / 0.10));
-          const seat = 1 + 0.16 * Math.sin(_eqClamp((t - 0.80) / 0.14) * Math.PI);   // a little thump as it lands
-          const spin = _eqTurn(_EQ_Z, (1 - k) * Math.PI * 2 * 2.5);
-          const wob = _eqTurn(_EQ_X, Math.sin(k * Math.PI * 3) * (1 - k) * 0.7);
-          c.quaternion.copy(tiltQ).multiply(wob).multiply(spin).multiply(h.q);
-          c.scale.multiplyScalar(Math.max(0.001, pop) * seat);
-        } else {
-          const k = _eqClamp((t - p.t0) / D.coreLen);
-          const since = t - p.land;
-          // Tumbling hard the whole way in, and only snapping true at the hit.
-          const drift = _eqTurn(p.spin, (1 - k) * (7 + p.phase));
-          c.quaternion.copy(p.rq).multiply(drift).slerp(tiltQ.clone().multiply(h.q), k * k);
-          // A squash on impact: swells past size and snaps back.
-          c.scale.multiplyScalar((0.55 + 0.45 * k) * (since >= 0 ? 1 + 0.35 * Math.exp(-since / 0.045) : 1));
-        }
-        break; }
       case 'donutfold': {
         const k = _eqEase(_eqClamp((t - p.foldStart) / .48));
         const rotation = _eqTurn(p.foldAxis, p.foldAngle * (1-k));
@@ -13365,13 +13337,6 @@ function _equipStep(e, t) {
         c.scale.set(h.s.x * (t > 0.55 ? 1 + Math.sin(now * 90) * 0.05 : 1), h.s.y,
                     h.s.z * Math.max(0.01, _eqBack(k)));
         break; }
-      case 'eruption': {
-        // FFA Legend AK: it rises out of an eruption of fire, back to front,
-        // each piece overshooting a hair as it arrives.
-        const k = _eqBack(_eqClamp((t - p.delay * 0.45) / 0.45));
-        c.position.y -= (1 - k) * 0.28;
-        c.quaternion.copy(p.rq).slerp(h.q, _eqClamp(k));
-        break; }
       case 'cube': {
         // FFA Legend Pistol: packed inside a black cube until its faces fold
         // open, then out to where it belongs.
@@ -13380,13 +13345,6 @@ function _equipStep(e, t) {
         c.position.copy(e.ctr).lerp(h.p, k);
         c.quaternion.copy(p.rq).slerp(h.q, k);
         c.scale.multiplyScalar(0.05 + 0.95 * k);
-        break; }
-      case 'forge': {
-        // FFA Legend SG8: forged. It is all there from the start, red hot,
-        // jumping under three hammer blows, and cools to black.
-        let jolt = 0;
-        for (const tb of [0.2, 0.4, 0.6]) jolt += Math.exp(-Math.pow((t - tb) / 0.025, 2));
-        c.position.y -= jolt * 0.010;
         break; }
       case 'meteor': {
         // FFA Legend SR-X: the pieces rain down from far out in front,
@@ -13469,10 +13427,6 @@ function _equipStep(e, t) {
         c.quaternion.premultiply(_eqTurn(_EQ_Z, (1 - k) * 4));
         c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
-      case 'unsheathe': {
-        // FFA Legend Katana: drawn from a black scabbard; the blade itself
-        // does not move -- the scabbard is what leaves.
-        break; }
       case 'slam': {
         // FFA Legend Bat: dropped from above, tipped back, and slammed down --
         // a small bounce, and a ring of fire running out from the impact.
@@ -13498,13 +13452,6 @@ function _equipStep(e, t) {
         const k = _eqBack(_eqClamp((t - 0.25 - p.delay * 0.45) / 0.3));
         c.visible = k > 0;
         c.scale.multiplyScalar(Math.max(0.001, k));
-        break; }
-      case 'strike': {
-        // Thunder Spear: nothing, then the bolt, then the spear is simply there,
-        // a hair too big for an instant.
-        const k = _eqClamp((t - 0.25) / 0.12);
-        c.visible = t >= 0.25;
-        c.scale.multiplyScalar(1 + (1 - k) * 0.15);
         break; }
       case 'scan': {
         // Blueprint AK: a scan line runs down it from the back, and each piece
@@ -13567,35 +13514,6 @@ function _equipStep(e, t) {
         const k = _eqEase(_eqClamp((t - 0.55 - p.delay * 0.15) / 0.3));
         c.visible = k > 0;
         c.scale.multiplyScalar(Math.max(0.001, 0.6 + 0.4 * k));
-        break; }
-      case 'haunt': {
-        // Phantom Cannon: fading up out of nothing, wavering as it comes.
-        const w = (1 - t) * 0.02;
-        c.position.x += Math.sin(now * 14 + p.phase) * w;
-        c.position.y += Math.sin(now * 11 + p.phase * 2) * w;
-        break; }
-      case 'inflate': {
-        // Balloon Sword: blown up hilt to tip, each twist stretching a little
-        // too far and wobbling back.
-        const k = _eqClamp((t - p.delay * 0.6) / 0.35);
-        const el = k <= 0 ? 0 : k >= 1 ? 1 : Math.pow(2, -8 * k) * Math.sin((k * 10 - 0.75) * 2.094) + 1;
-        c.visible = k > 0;
-        c.scale.multiplyScalar(Math.max(0.001, 0.15 + 0.85 * el));
-        break; }
-      case 'prism': {
-        // Rainbow AK: every piece comes out of the prism along its own colour's
-        // beam -- red first, violet last -- arcing a little, tumbling, and
-        // glowing as it lands.
-        const k = _eqEase(_eqClamp((t - 0.28 - p.band * 0.055 - p.delay * 0.04) / 0.22));
-        c.visible = k > 0;
-        c.position.copy(e.prismPos).lerp(h.p, k);
-        c.position.y += Math.sin(Math.PI * k) * 0.03;
-        c.quaternion.multiply(_eqTurn(p.spin, (1 - k) * 4));
-        c.scale.multiplyScalar(0.3 + 0.7 * k);
-        const landed = k >= 1 ? _eqClamp((t - (0.50 + p.band * 0.055)) / 0.15) : 0;
-        const burst = t > 0.84 ? 1 - _eqClamp((t - 0.84) / 0.16) : 0;   // the whole gun flashes at the end
-        c.traverse(o => { const m = o.isMesh && o.material; if (m && m.userData && m.userData.rb)
-          m.emissiveIntensity = m.userData.baseEI + (k > 0 && k < 1 ? 1.2 : 1.2 * (1 - landed)) * (k > 0 ? 1 : 0) + burst * 1.8; });
         break; }
       case 'spin': {
         // A spin-cock or a gunslinger's twirl: the gun turns about the point
@@ -13750,13 +13668,6 @@ function updateSkinAmbient(dt) {
     _ambientHeld.add(m);
     try { m._tick(dt, now, !!(_equip && _equip.model === m)); } catch (e) {}
   }
-}
-// A thin box stretched from a to b: one segment of an arc or a lightning bolt.
-function _eqSegment(m, a, b) {
-  const d = b.clone().sub(a), len = d.length();
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.scale.set(1, 1, Math.max(0.0001, len));
-  if (len > 1e-6) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.multiplyScalar(1 / len));
 }
 
 // What is actually in our hands right now. currentWeaponIdx only tracks the two

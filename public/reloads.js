@@ -26,51 +26,16 @@ ak20: [K(.08,{py:.05,rx:.30,rz:.20,hy:-.05,hz:.01}), K(.20,{py:.07,rx:.40,rz:.26
        K(.84,{az:.034,py:.06,rx:.30,rz:.34,hy:.09,hz:.13,hr:-.7}),   // handle hauled back — chunk
        K(.91,{az:0,py:.06,rx:.30,rz:.36,hy:.10,hz:.20,hr:-.7}),      // let go, bolt slams — chunk
        K(.96,{py:.04,rx:.24,rz:.26,hy:.07,hz:.06})],
-xm7:  [K(.09,{py:.04,rx:.24,rz:.10,hy:-.04}), K(.21,{py:.05,rx:.30,rz:.12,hy:-.15,hz:.02}),
-       K(.31,{py:.05,rx:.32,rz:.12,hx:-.08,hy:-.20,hr:.7}), K(.45,{py:.06,rx:.32,rz:.12,hx:.04,hy:-.24,hz:.02}),
-       K(.58,{py:.06,rx:.32,rz:.12,hy:-.11,hz:.04}), K(.69,{py:.05,rx:.34,rz:.12,hy:-.02,hz:.05}),
-       K(.77,{py:.08,rx:.30,rz:.10,hy:0,hz:.02}), K(.87,{py:.05,rx:.22,rz:.18,hx:-.06,hy:.06,hz:.10,hr:-.5}),
-       K(.94,{py:.04,rx:.18,rz:.12,hx:-.03,hy:.03,hz:.02})],
-burst:[K(.09,{py:.04,rx:.26,rz:-.14,hy:-.04}), K(.22,{py:.06,rx:.34,rz:-.18,hy:-.15,hz:.02}),
-       K(.32,{py:.06,rx:.36,rz:-.18,hx:.09,hy:-.20,hr:-.7}), K(.46,{py:.07,rx:.36,rz:-.18,hx:-.03,hy:-.24,hz:.02}),
-       K(.59,{py:.07,rx:.36,rz:-.18,hy:-.11,hz:.04}), K(.70,{py:.06,rx:.38,rz:-.18,hy:-.02,hz:.05}),
-       K(.78,{py:.09,rx:.34,rz:-.16,hy:0,hz:.02}), K(.88,{py:.05,rx:.24,rz:-.24,hy:.08,hz:.11,hr:-.6}),
-       K(.95,{py:.04,rx:.18,rz:-.14,hy:.04,hz:.03})],
-vector:[K(.10,{py:.03,rx:.20,rz:.10,hy:-.04}), K(.24,{py:.05,rx:.26,rz:.12,hy:-.13,hz:.01}),
-        K(.34,{py:.05,rx:.28,rz:.12,hx:-.07,hy:-.17,hr:.6}), K(.48,{py:.06,rx:.28,rz:.12,hx:.03,hy:-.21,hz:.01}),
-        K(.61,{py:.06,rx:.28,rz:.12,hy:-.10,hz:.03}), K(.72,{py:.05,rx:.30,rz:.12,hy:-.02,hz:.04}),
-        K(.80,{py:.08,rx:.26,rz:.10,hy:0,hz:.02}), K(.90,{py:.04,rx:.18,rz:.16,hy:.06,hz:.09,hr:-.5}),
-        K(.96,{py:.03,rx:.14,rz:.10,hy:.02,hz:.02})],
-mp40: [K(.08,{py:.04,rx:.26,rz:.30,hy:-.04}), K(.21,{py:.06,rx:.34,rz:.36,hy:-.17,hz:.02}),
-       K(.31,{py:.06,rx:.36,rz:.38,hx:-.09,hy:-.22,hr:.8}), K(.45,{py:.07,rx:.36,rz:.36,hx:.04,hy:-.26,hz:.02}),
-       K(.58,{py:.07,rx:.36,rz:.36,hy:-.12,hz:.05}), K(.69,{py:.06,rx:.38,rz:.36,hy:-.03,hz:.06}),
-       K(.77,{py:.10,rx:.34,rz:.32,hy:0,hz:.03}), K(.87,{py:.05,rx:.26,rz:.44,hx:.07,hy:.05,hz:.12,hr:-.6}),
-       K(.94,{py:.04,rx:.22,rz:.32,hx:.03,hy:.02,hz:.03})],
-p90:  [K(.10,{py:.02,rx:-.26,rz:.08,hy:.05,hz:.02}), K(.24,{py:.02,rx:-.36,rz:.10,hy:.10,hz:-.04,hr:-.6}),
-       K(.34,{py:.02,rx:-.38,rz:.10,hx:-.08,hy:.13,hz:-.09,hr:-.8}), K(.48,{py:.03,rx:-.38,rz:.10,hx:.04,hy:-.06,hz:-.02}),
-       K(.60,{py:.03,rx:-.38,rz:.10,hy:.08,hz:-.05,hr:-.7}), K(.71,{py:.02,rx:-.40,rz:.10,hy:.11,hz:.01}),
-       K(.79,{py:.04,rx:-.34,rz:.08,hy:.06,hz:.02}), K(.89,{py:.03,rx:-.24,rz:.14,hx:-.05,hy:.03,hz:.08,hr:-.5}),
+p90:  [K(.10,{py:.02,rx:-.26,rz:.08,hy:.05,hz:.02}), K(.24,{py:-.065,rx:-.36,rz:.10,hy:.062,hz:-.028,hr:-.6}),
+       K(.34,{py:-.065,rx:-.38,rz:.10,hx:-.08,hy:.081,hz:-.063,hr:-.8}), K(.48,{py:-.055,rx:-.38,rz:.10,hx:.04,hy:-.06,hz:-.014}),
+       K(.60,{py:-.055,rx:-.38,rz:.10,hy:.050,hz:-.035,hr:-.7}), K(.71,{py:-.065,rx:-.40,rz:.10,hy:.068,hz:.01}),
+       K(.79,{py:-.020,rx:-.34,rz:.08,hy:.037,hz:.02}), K(.89,{py:.03,rx:-.24,rz:.14,hx:-.05,hy:.03,hz:.08,hr:-.5}),
        K(.96,{py:.03,rx:-.18,rz:.08,hy:.01})],
-p90_spec:[K(.09,{py:.02,rx:-.24,rz:-.10,hy:.06,hz:.02}), K(.22,{py:.02,rx:-.34,rz:-.12,hy:.11,hz:-.05,hr:-.7}),
-          K(.32,{py:.02,rx:-.36,rz:-.12,hx:.08,hy:.14,hz:-.10,hr:-.9}), K(.46,{py:.03,rx:-.36,rz:-.12,hx:-.04,hy:-.07,hz:-.02}),
-          K(.58,{py:.03,rx:-.36,rz:-.12,hy:.09,hz:-.06,hr:-.8}), K(.69,{py:.02,rx:-.38,rz:-.12,hy:.12,hz:.01}),
-          K(.77,{py:.04,rx:-.32,rz:-.10,hy:.07,hz:.02}), K(.86,{py:.03,rx:-.22,rz:-.16,hx:.05,hy:.03,hz:.09,hr:-.5}),
+p90_spec:[K(.09,{py:.02,rx:-.24,rz:-.10,hy:.06,hz:.02}), K(.22,{py:-.065,rx:-.34,rz:-.12,hy:.068,hz:-.035,hr:-.7}),
+          K(.32,{py:-.065,rx:-.36,rz:-.12,hx:.08,hy:.087,hz:-.070,hr:-.9}), K(.46,{py:-.055,rx:-.36,rz:-.12,hx:-.04,hy:-.07,hz:-.014}),
+          K(.58,{py:-.055,rx:-.36,rz:-.12,hy:.056,hz:-.042,hr:-.8}), K(.69,{py:-.065,rx:-.38,rz:-.12,hy:.074,hz:.01}),
+          K(.77,{py:-.020,rx:-.32,rz:-.10,hy:.043,hz:.02}), K(.86,{py:.03,rx:-.22,rz:-.16,hx:.05,hy:.03,hz:.09,hr:-.5}),
           K(.93,{py:.03,rx:-.16,rz:-.28,hy:-.04,hz:-.10,hr:.5}), K(.97,{py:.02,rx:-.12,rz:-.14})],
-hkmp7:[K(.11,{py:.03,rx:.18,rz:.14,hy:-.03}), K(.26,{py:.04,rx:.24,rz:.16,hy:-.12,hz:.01}),
-       K(.36,{py:.04,rx:.26,rz:.16,hx:-.06,hy:-.16,hr:.6}), K(.50,{py:.05,rx:.26,rz:.16,hx:.03,hy:-.20,hz:.01}),
-       K(.63,{py:.05,rx:.26,rz:.16,hy:-.09,hz:.03}), K(.74,{py:.04,rx:.28,rz:.16,hy:-.02,hz:.04}),
-       K(.82,{py:.07,rx:.24,rz:.14,hy:0,hz:.02}), K(.91,{py:.03,rx:.16,rz:.20,hx:-.05,hy:.05,hz:.08,hr:-.5}),
-       K(.97,{py:.03,rx:.12,rz:.12})],
-machine_pistol:[K(.11,{py:.03,rx:.22,rz:.18,hy:-.04}), K(.26,{py:.04,rx:.28,rz:.20,hy:-.13,hz:.01}),
-                K(.36,{py:.04,rx:.30,rz:.20,hx:-.06,hy:-.18,hr:.7}), K(.50,{py:.05,rx:.30,rz:.20,hx:.03,hy:-.22,hz:.01}),
-                K(.63,{py:.05,rx:.30,rz:.20,hy:-.10,hz:.03}), K(.74,{py:.04,rx:.32,rz:.20,hy:-.02,hz:.04}),
-                K(.82,{py:.07,rx:.28,rz:.18,hy:0,hz:.02}), K(.91,{py:.03,rx:.20,rz:.26,hy:.06,hz:.09,hr:-.5}),
-                K(.97,{py:.03,rx:.14,rz:.16})],
-smart_smg:[K(.09,{py:.03,rx:.22,rz:.12,hy:-.04}), K(.22,{py:.05,rx:.30,rz:.14,hy:-.14,hz:.02}),
-           K(.32,{py:.05,rx:.32,rz:.14,hx:-.07,hy:-.19,hr:.7}), K(.45,{py:.06,rx:.32,rz:.14,hx:.03,hy:-.23,hz:.02}),
-           K(.57,{py:.06,rx:.32,rz:.14,hy:-.11,hz:.04}), K(.68,{py:.05,rx:.34,rz:.14,hy:-.02,hz:.05}),
-           K(.76,{py:.08,rx:.30,rz:.12,hy:0,hz:.02}), K(.86,{py:.03,rx:.12,rz:.06,hy:.06,hz:-.05,hr:-.5}),
-           K(.93,{py:.02,rx:.06,rz:.02,hy:.09,hz:-.07,hr:-.7}), K(.97,{py:.02,rx:.04,rz:.02})],
 swarm_rifle:[K(.09,{py:.04,rx:.22,rz:.16,hy:-.05}), K(.22,{py:.06,rx:.28,rz:.18,hy:-.16,hz:.02}),
              K(.32,{py:.06,rx:.30,rz:.18,hx:-.08,hy:-.21,hr:.8}), K(.45,{py:.07,rx:.30,rz:.18,hx:.04,hy:-.25,hz:.02}),
              K(.57,{py:.07,rx:.30,rz:.18,hy:-.12,hz:.05}), K(.68,{py:.06,rx:.32,rz:.18,hy:-.03,hz:.06}),
@@ -92,42 +57,9 @@ flechette:[K(.09,{py:.05,rx:.26,rz:.14,hx:.02,hy:-.05}), K(.22,{py:.07,rx:.34,rz
            K(.58,{py:.08,rx:.36,rz:.18,hy:-.13,hz:.05}), K(.69,{py:.07,rx:.38,rz:.18,hy:-.03,hz:.07}),
            K(.77,{py:.10,rx:.34,rz:.16,hy:0,hz:.03}), K(.88,{py:.05,rx:.24,rz:.24,hx:-.06,hy:.06,hz:.11,hr:-.6}),
            K(.96,{py:.04,rx:.18,rz:.14})],
-five_seven:[K(.11,{py:.03,rx:.26,rz:.22,hy:-.04}), K(.26,{py:.05,rx:.32,rz:.24,hy:-.13,hz:.01}),
-            K(.36,{py:.05,rx:.34,rz:.24,hx:-.06,hy:-.18,hr:.7}), K(.50,{py:.06,rx:.34,rz:.24,hx:.03,hy:-.22,hz:.01}),
-            K(.63,{py:.06,rx:.34,rz:.24,hy:-.10,hz:.03}), K(.74,{py:.05,rx:.36,rz:.24,hy:-.02,hz:.04}),
-            K(.82,{py:.08,rx:.32,rz:.22,hy:0,hz:.02}), K(.92,{py:.04,rx:.24,rz:.30,hx:-.05,hy:.04,hz:.05,hr:-.5}),
-            K(.97,{py:.03,rx:.18,rz:.18})],
-glock18:[K(.10,{py:.03,rx:.28,rz:.26,hy:-.04}), K(.24,{py:.05,rx:.34,rz:.28,hy:-.17,hz:.01}),
-         K(.34,{py:.05,rx:.36,rz:.28,hx:-.07,hy:-.23,hr:.8}), K(.48,{py:.06,rx:.36,rz:.28,hx:.03,hy:-.27,hz:.01}),
-         K(.61,{py:.06,rx:.36,rz:.28,hy:-.13,hz:.03}), K(.72,{py:.05,rx:.38,rz:.28,hy:-.03,hz:.04}),
-         K(.80,{py:.09,rx:.34,rz:.26,hy:0,hz:.02}), K(.90,{py:.04,rx:.26,rz:.34,hx:-.05,hy:.04,hz:.06,hr:-.5}),
-         K(.97,{py:.03,rx:.20,rz:.20})],
-m1911:[K(.11,{py:.03,rx:.28,rz:.30,hy:-.04}), K(.26,{py:.05,rx:.36,rz:.32,hy:-.14,hz:.01}),
-       K(.36,{py:.05,rx:.38,rz:.32,hx:-.06,hy:-.19,hr:.7}), K(.50,{py:.06,rx:.38,rz:.32,hx:.03,hy:-.23,hz:.01}),
-       K(.62,{py:.06,rx:.38,rz:.32,hy:-.11,hz:.03}), K(.73,{py:.05,rx:.40,rz:.32,hy:-.02,hz:.04}),
-       K(.81,{py:.08,rx:.36,rz:.30,hy:0,hz:.02}), K(.90,{py:.04,rx:.28,rz:.38,hx:-.05,hy:.03,hz:.05,hr:-.5}),
-       K(.96,{py:.04,rx:.22,rz:.24,hz:-.02})],
-desert_eagle:[K(.10,{py:.05,rx:.32,rz:.34,hy:-.05}), K(.24,{py:.08,rx:.42,rz:.38,hy:-.16,hz:.01}),
-              K(.34,{py:.08,rx:.44,rz:.38,hx:-.07,hy:-.21,hr:.8}), K(.48,{py:.09,rx:.44,rz:.38,hx:.04,hy:-.25,hz:.02}),
-              K(.61,{py:.09,rx:.44,rz:.38,hy:-.12,hz:.04}), K(.72,{py:.08,rx:.46,rz:.38,hy:-.02,hz:.05}),
-              K(.80,{py:.13,rx:.40,rz:.34,hy:0,hz:.02}), K(.90,{py:.06,rx:.32,rz:.44,hx:-.06,hy:.04,hz:.06,hr:-.6}),
-              K(.97,{py:.05,rx:.24,rz:.28})],
-hand_cannon:[K(.09,{py:.06,rx:.36,rz:.38,hy:-.05}), K(.23,{py:.09,rx:.46,rz:.42,hy:-.17,hz:.02}),
-             K(.33,{py:.09,rx:.48,rz:.42,hx:-.08,hy:-.22,hr:.9}), K(.47,{py:.10,rx:.48,rz:.42,hx:.04,hy:-.26,hz:.02}),
-             K(.60,{py:.10,rx:.48,rz:.42,hy:-.13,hz:.05}), K(.71,{py:.09,rx:.50,rz:.42,hy:-.03,hz:.06}),
-             K(.79,{py:.15,rx:.44,rz:.36,hy:0,hz:.03}), K(.90,{py:.07,rx:.34,rz:.48,hx:-.07,hy:.05,hz:.07,hr:-.7}),
-             K(.97,{py:.06,rx:.26,rz:.30})],
 // Akimbo: both guns tip back and in at once (updateAkimboHands rolls each toward the other), the magazines drop out of
 // both and two fresh ones come up; the hands stay on their grips, so there are no hand offsets in it.
 akimbo:[K(.14,{py:.03,rx:.22}), K(.30,{py:.05,rx:.34}), K(.52,{py:.06,rx:.38}), K(.70,{py:.05,rx:.36}), K(.84,{py:.06,rx:.30}), K(.95,{py:.03,rx:.22})],
-pistol:[K(.12,{py:.03,rx:.28,rz:.28,hy:-.04}), K(.27,{py:.05,rx:.34,rz:.30,hy:-.13,hz:.01}),
-        K(.37,{py:.05,rx:.36,rz:.30,hx:-.06,hy:-.18,hr:.7}), K(.51,{py:.06,rx:.36,rz:.30,hx:.03,hy:-.22,hz:.01}),
-        K(.64,{py:.06,rx:.36,rz:.30,hy:-.10,hz:.03}), K(.75,{py:.05,rx:.38,rz:.30,hy:-.02,hz:.04}),
-        K(.83,{py:.08,rx:.34,rz:.28,hy:0,hz:.02}), K(.93,{py:.04,rx:.26,rz:.34,hx:-.05,hy:.03,hz:.05,hr:-.5})],
-twin_burst:[K(.12,{py:.03,rx:.28,rz:.28,hy:-.04}), K(.27,{py:.05,rx:.34,rz:.30,hy:-.13,hz:.01}),
-        K(.37,{py:.05,rx:.36,rz:.30,hx:-.06,hy:-.18,hr:.7}), K(.51,{py:.06,rx:.36,rz:.30,hx:.03,hy:-.22,hz:.01}),
-        K(.64,{py:.06,rx:.36,rz:.30,hy:-.10,hz:.03}), K(.75,{py:.05,rx:.38,rz:.30,hy:-.02,hz:.04}),
-        K(.83,{py:.08,rx:.34,rz:.28,hy:0,hz:.02}), K(.93,{py:.04,rx:.26,rz:.34,hx:-.05,hy:.03,hz:.05,hr:-.5})],
 switchblade_gun:[K(.10,{py:.03,rx:.24,rz:.24,hy:-.04}), K(.24,{py:.05,rx:.32,rz:.26,hy:-.13,hz:.01}),
                  K(.34,{py:.05,rx:.34,rz:.26,hx:-.06,hy:-.18,hr:.7}), K(.47,{py:.06,rx:.34,rz:.26,hx:.03,hy:-.22,hz:.01}),
                  K(.59,{py:.06,rx:.34,rz:.26,hy:-.10,hz:.03}), K(.70,{py:.05,rx:.36,rz:.26,hy:-.02,hz:.04}),
@@ -154,11 +86,6 @@ minigun:[K(.09,{py:.06,rx:.10,rz:-.24,hx:.03,hy:-.03}), K(.21,{py:.10,rx:.14,rz:
          K(.55,{py:.12,rx:.16,rz:-.42,hy:-.06,hz:.08,arx:1.15,av:.5}), K(.66,{py:.11,rx:.16,rz:-.42,hy:.03,hz:.05,arx:1.15,av:1}),
          K(.75,{py:.13,rx:.12,rz:-.34,hy:.04,hz:.02,arx:1.0}), K(.85,{py:.08,rx:.10,rz:-.24,hy:.02,hz:-.04,arx:.25}),
          K(.92,{py:.09,rx:.14,rz:-.30,hy:-.02,hz:.03}), K(.97,{py:.07,rx:.08,rz:-.18})],
-chain_gun:[K(.09,{py:.06,rx:.10,rz:-.24,hx:.03,hy:-.03}), K(.21,{py:.10,rx:.14,rz:-.38,hx:.07,hy:-.08,hz:.04,arx:.85}),
-         K(.31,{py:.11,rx:.16,rz:-.42,hx:.11,hy:-.14,hr:.8,arx:1.15}), K(.43,{py:.12,rx:.16,rz:-.42,hx:-.04,hy:-.18,hz:.03,arx:1.15,av:0}),
-         K(.55,{py:.12,rx:.16,rz:-.42,hy:-.06,hz:.08,arx:1.15,av:.5}), K(.66,{py:.11,rx:.16,rz:-.42,hy:.03,hz:.05,arx:1.15,av:1}),
-         K(.75,{py:.13,rx:.12,rz:-.34,hy:.04,hz:.02,arx:1.0}), K(.85,{py:.08,rx:.10,rz:-.24,hy:.02,hz:-.04,arx:.25}),
-         K(.92,{py:.09,rx:.14,rz:-.30,hy:-.02,hz:.03}), K(.97,{py:.07,rx:.08,rz:-.18})],
 gau19:[K(.08,{py:.07,rx:.08,rz:-.30,hx:.04,hy:-.02}), K(.20,{py:.12,rx:.12,rz:-.48,hx:.08,hy:-.07,hz:.05}),
        K(.30,{py:.13,rx:.14,rz:-.54,hx:.13,hy:-.13,hr:.9}), K(.42,{py:.14,rx:.14,rz:-.54,hx:-.05,hy:-.17,hz:.04}),
        K(.54,{py:.14,rx:.14,rz:-.54,hy:-.05,hz:.09}), K(.65,{py:.13,rx:.14,rz:-.54,hy:.04,hz:.06}),
@@ -175,21 +102,6 @@ mk44: [K(.07,{py:.05,rx:.14,rz:.38,hx:-.03,hy:.05}), K(.18,{py:.09,rx:.22,rz:.54
        K(.71,{py:.10,rx:.24,rz:.58,hy:.14,hz:.02,hr:-.8}), K(.80,{py:.12,rx:.20,rz:.46,hy:.03}),
        K(.88,{py:.09,rx:.20,rz:.52,hx:.05,hy:.01,hz:-.06,hr:.5}), K(.95,{py:.08,rx:.14,rz:.34})],
 // ════ BOLT · LEVER · CLIP ════ lift · draw · feed · run home · lock down ═════
-srx:  [K(.10,{py:.02,rz:.26,hz:.04,hy:.04,hx:.02}), K(.20,{py:.02,rz:.32,hz:.07,hy:.08,hx:.03,rx:-.05}),
-       K(.31,{py:.03,rz:.34,hz:.17,hy:.08,rx:.06}), K(.42,{py:.02,rz:.34,hz:.19,hy:.02,hr:.5}),
-       K(.53,{py:.02,rz:.34,hz:.15,hy:.05}), K(.63,{py:.03,rz:.32,hz:.04,hy:.06,rx:.06}),
-       K(.72,{py:.02,rz:.30,hz:.02,hy:.07,rx:-.04}), K(.83,{py:.03,rz:.32,hz:.16,hy:.06,rx:.06}),
-       K(.92,{py:.02,rz:.30,hz:.04,hy:.06}), K(.97,{py:.02,rz:.20})],
-barrett:[K(.08,{py:.04,rx:.20,rz:.20,hy:-.05}), K(.20,{py:.07,rx:.28,rz:.26,hy:-.18,hz:.02}),
-         K(.30,{py:.08,rx:.30,rz:.26,hx:-.09,hy:-.23,hr:.8}), K(.43,{py:.09,rx:.30,rz:.26,hx:.05,hy:-.27,hz:.02}),
-         K(.55,{py:.09,rx:.30,rz:.26,hy:-.13,hz:.06}), K(.66,{py:.08,rx:.32,rz:.26,hy:-.03,hz:.07}),
-         K(.74,{py:.12,rx:.28,rz:.22,hy:0,hz:.03}), K(.85,{py:.05,rz:.28,hz:.10,hy:.05,hx:.03}),
-         K(.92,{py:.06,rz:.30,hz:.18,hy:.06}), K(.97,{py:.05,rz:.22,hz:.05})],
-amr:  [K(.11,{py:.02,rz:.22,hz:.05,hy:.05,hx:.03}), K(.22,{py:.02,rz:.28,hz:.09,hy:.09,rx:-.06}),
-       K(.33,{py:.03,rz:.30,hz:.20,hy:.09,rx:.07}), K(.44,{py:.03,rz:.30,hz:.23,hy:.03,hr:.6}),
-       K(.55,{py:.02,rz:.30,hz:.18,hy:.06}), K(.65,{py:.03,rz:.28,hz:.05,hy:.07,rx:.07}),
-       K(.75,{py:.02,rz:.26,hz:.02,hy:.08,rx:-.05}), K(.85,{py:.04,rz:.28,hz:.19,hy:.07,rx:.07}),
-       K(.94,{py:.03,rz:.24,hz:.05,hy:.06})],
 lever:[K(.09,{py:.02,rx:.14,rz:.12,hy:-.04,hz:.02}), K(.19,{py:.02,rx:-.12,rz:.10,hy:-.12,hz:.10,hr:.8}),
        K(.28,{py:.03,rx:.18,rz:.14,hy:-.03,hz:.03}), K(.38,{py:.02,rx:-.12,rz:.10,hy:-.12,hz:.10,hr:.8}),
        K(.47,{py:.03,rx:.18,rz:.14,hy:-.03,hz:.03}), K(.57,{py:.02,rx:-.12,rz:.10,hy:-.12,hz:.10,hr:.8}),
@@ -222,13 +134,6 @@ coilgun:[K(.09,{py:.03,rx:.16,rz:-.16,hx:-.02,hy:-.04}), K(.22,{py:.05,rx:.24,rz
          K(.76,{py:.08,rx:.24,rz:-.20,hy:0,hz:.03}), K(.83,{py:.02,rx:.06,rz:-.06}), K(.87,{py:.05,rx:.12,rz:-.10}),
          K(.91,{py:.02,rx:.06,rz:-.06}), K(.95,{py:.06,rx:.14,rz:-.10})],
 // ════ PUMP · BREAK ════ shells, one at a time ═══════════════════════════════
-sg8:  [K(.08,{py:.03,rx:.10,rz:.34}),
-       K(.16,{py:.03,rx:.10,rz:.34,hy:-.14,hz:.02}), K(.24,{py:.04,rx:.12,rz:.36,hy:-.02,hz:.05}),
-       K(.32,{py:.03,rx:.10,rz:.34,hy:-.14,hz:.02}), K(.40,{py:.04,rx:.12,rz:.36,hy:-.02,hz:.05}),
-       K(.48,{py:.03,rx:.10,rz:.34,hy:-.14,hz:.02}), K(.56,{py:.04,rx:.12,rz:.36,hy:-.02,hz:.05}),
-       K(.64,{py:.03,rx:.10,rz:.34,hy:-.14,hz:.02}), K(.72,{py:.04,rx:.12,rz:.36,hy:-.02,hz:.05}),
-       K(.80,{py:.03,rx:.10,rz:.34,hy:-.14,hz:.02}), K(.87,{py:.04,rx:.12,rz:.36,hy:-.02,hz:.05}),
-       K(.93,{py:.02,rx:.06,rz:.08,hz:-.06,hy:-.06}), K(.97,{py:.04,rx:.14,rz:.06,hz:.09})],
 sg8:[K(.10,{py:.03,rx:.13,rz:.34}),
      K(.24,{py:.03,rx:.13,rz:.34,hy:-.13,hz:.02}), K(.32,{py:.04,rx:.15,rz:.36,hy:-.02,hz:.05}),
      K(.40,{py:.03,rx:.13,rz:.34,hy:-.13,hz:.02}), K(.48,{py:.04,rx:.15,rz:.36,hy:-.02,hz:.05}),
@@ -367,16 +272,6 @@ revolver:[K(.08,{py:.03,rx:.14,rz:-.50,ry:.14,hx:.03}), K(.18,{ax:-0.0220,ary:-0
           K(.50,{ax:-0.0440,ary:-0.400,py:.06,rx:.26,rz:-1.06,ry:.36,hx:.02,hy:-.14,hz:-.02}), K(.62,{ax:-0.0440,ary:-0.400,py:.06,rx:.26,rz:-1.06,ry:.36,hx:.08,hy:.04,hz:-.04}),
           K(.73,{ax:-0.0440,ary:-0.400,py:.06,rx:.26,rz:-1.06,ry:.36,hx:.09,hy:.07,hz:-.02,hr:.7}), K(.84,{ax:-0.0155,ary:-0.141,py:.07,rx:.18,rz:-.72,ry:.20,hx:.04,hy:.02}),
           K(.93,{py:.05,rx:.12,rz:-.36,ry:.08})],
-snub_revolver:[K(.10,{py:.03,rx:.12,rz:-.56,ry:.16,hx:.03}), K(.22,{ax:-0.0209,ary:-0.219,py:.05,rx:.22,rz:-1.12,ry:.38,hx:.07,hy:.06,hr:.6}),
-               K(.33,{ax:-0.0400,ary:-0.420,py:.05,rx:.22,rz:-1.16,ry:.40,hx:.10,hy:.10,hz:-.05,hr:1.0}), K(.44,{ax:-0.0400,ary:-0.420,py:.05,rx:.28,rz:-1.20,ry:.40,hx:.10,hy:.13,hz:-.08,hr:1.2}),
-               K(.56,{ax:-0.0400,ary:-0.420,py:.05,rx:.24,rz:-1.16,ry:.40,hx:.02,hy:-.13,hz:-.02}), K(.68,{ax:-0.0400,ary:-0.420,py:.05,rx:.24,rz:-1.16,ry:.40,hx:.08,hy:.05,hz:-.04}),
-               K(.80,{ax:-0.0400,ary:-0.420,py:.05,rx:.24,rz:-1.16,ry:.40,hx:.10,hy:.08,hr:.8}), K(.90,{ax:-0.0114,ary:-0.120,py:.06,rx:.16,rz:-.78,ry:.22,hx:.04}),
-               K(.97,{py:.04,rx:.10,rz:-.38,ry:.08})],
-auto_revolver:[K(.09,{py:.03,rx:.16,rz:-.44,ry:.12,hx:.03}), K(.20,{ax:-0.0190,ary:-0.180,py:.06,rx:.26,rz:-.92,ry:.30,hx:.06,hy:.05,hr:.5}),
-               K(.31,{ax:-0.0380,ary:-0.360,py:.06,rx:.26,rz:-.96,ry:.32,hx:.08,hy:.09,hz:-.06,hr:.9}), K(.42,{ax:-0.0380,ary:-0.360,py:.06,rx:.32,rz:-1.00,ry:.32,hx:.08,hy:.12,hz:-.09,hr:1.1}),
-               K(.54,{ax:-0.0380,ary:-0.360,py:.06,rx:.28,rz:-.96,ry:.32,hx:.02,hy:-.13,hz:-.02}), K(.66,{ax:-0.0380,ary:-0.360,py:.06,rx:.28,rz:-.96,ry:.32,hx:.07,hy:.04,hz:-.04}),
-               K(.77,{ax:-0.0380,ary:-0.360,py:.06,rx:.28,rz:-.96,ry:.32,hx:.08,hy:.07,hr:.7}), K(.87,{ax:-0.0127,ary:-0.120,py:.08,rx:.20,rz:-.64,ry:.18,hx:.03,hz:.05}),
-               K(.95,{py:.05,rx:.12,rz:-.32,ry:.08})],
 machine_revolver:[K(.07,{py:.04,rx:.12,rz:-.42,ry:.14,hx:.03}), K(.17,{ax:-0.0284,ary:-0.179,py:.07,rx:.20,rz:-.86,ry:.32,hx:.07,hy:.04,hr:.6}),
                   K(.26,{ax:-0.0540,ary:-0.340,py:.08,rx:.22,rz:-.92,ry:.34,hx:.10,hy:.09,hz:-.06,hr:1.0}), K(.36,{ax:-0.0540,ary:-0.340,py:.08,rx:.28,rz:-.96,ry:.34,hx:.10,hy:.13,hz:-.10,hr:1.2}),
                   K(.46,{ax:-0.0540,ary:-0.340,py:.08,rx:.24,rz:-.92,ry:.34,hx:.02,hy:-.15,hz:-.02}), K(.56,{ax:-0.0540,ary:-0.340,py:.08,rx:.24,rz:-.92,ry:.34,hx:.09,hy:.05,hz:-.05}),
@@ -388,36 +283,6 @@ cycler:[K(.14,{py:.02,rx:.14,rz:.08,hy:-.02}), K(.28,{py:.04,rx:.24,rz:.12,hy:-.
         K(.66,{py:.05,rx:.24,rz:.10,hy:-.01}), K(.75,{py:.02,rx:.08,rz:.03}), K(.81,{py:.05,rx:.14,rz:.06}),
         K(.87,{py:.02,rx:.08,rz:.03}), K(.93,{py:.05,rx:.14,rz:.06}), K(.98,{py:.02,rx:.06})],
 energy_rifle:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
-                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
-                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
-                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
-                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
-mosquito:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
-                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
-                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
-                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
-                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
-volt_arc:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
-                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
-                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
-                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
-                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
-corkscrew:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
-                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
-                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
-                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
-                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
-thorncaster:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
-                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
-                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
-                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
-                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
-gravity_cannon:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
-                K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
-                K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
-                K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
-                K(.90,{py:.05,rx:.16,rz:-.08}), K(.96,{py:.02,rx:.06,rz:-.02})],
-plasma_carbine:[K(.09,{py:.03,rx:.20,rz:-.12,hy:-.04}), K(.22,{py:.05,rx:.28,rz:-.16,hy:-.14,hz:.02}),
                 K(.32,{py:.05,rx:.30,rz:-.16,hx:.08,hy:-.19,hr:-.7}), K(.45,{py:.06,rx:.30,rz:-.16,hx:-.03,hy:-.23,hz:.02}),
                 K(.57,{py:.06,rx:.30,rz:-.16,hy:-.11,hz:.05}), K(.68,{py:.05,rx:.32,rz:-.16,hy:-.02,hz:.06}),
                 K(.76,{py:.08,rx:.28,rz:-.14,hy:0,hz:.03}), K(.84,{py:.03,rx:.10,rz:-.06,hy:.05,hz:-.05,hr:-.5}),
@@ -551,10 +416,6 @@ traffic_controller:[K(.11,{py:.02,rx:-.16,rz:.14,hy:.04,hz:.02}), K(.24,{py:.03,
                     K(.58,{py:.03,rx:-.32,rz:.26,hy:.09,hz:.02}), K(.68,{py:.03,rx:-.30,rz:.24,hy:.05,hz:.03}),
                     K(.77,{py:.04,rx:-.22,rz:.16,hy:.02}), K(.84,{py:.02,rx:-.10,rz:.08}), K(.90,{py:.04,rx:-.16,rz:.12}),
                     K(.96,{py:.02,rx:-.08,rz:.06})],
-nail_gun:[K(.12,{py:.03,rx:.20,rz:-.18,hx:-.02,hy:-.04}), K(.26,{py:.05,rx:.28,rz:-.30,hy:-.12,hz:.05}),
-          K(.37,{py:.05,rx:.30,rz:-.32,hx:.07,hy:-.17,hz:.09,hr:-.7}), K(.50,{py:.05,rx:.30,rz:-.32,hx:-.03,hy:-.20,hz:.03}),
-          K(.62,{py:.05,rx:.30,rz:-.32,hy:-.09,hz:.09}), K(.73,{py:.05,rx:.30,rz:-.32,hy:-.02,hz:.11}),
-          K(.83,{py:.06,rx:.26,rz:-.26,hy:-.01,hz:.04}), K(.92,{py:.03,rx:.12,rz:-.14,hz:-.03,hy:.02})],
 // ════ THROWN ════ reach the belt · draw · set it in the hand ════════════════
 throwing_knives:[K(.08,{py:.03,pz:.01,rx:.12,rz:.12,hz:.02,av:0}), K(.24,{py:-.08,pz:.08,rx:.42,rz:.24,hy:-.22,hz:.12,hr:.95,av:0}),
                  K(.38,{py:-.12,pz:.12,rx:.50,rz:.30,hy:-.34,hz:.18,hr:1.15,av:.34}), K(.52,{py:.02,pz:.02,rx:.24,rz:.18,hy:-.08,hz:.07,hr:.45,av:.34}),
@@ -578,9 +439,7 @@ traffic_cone:[K(.14,{py:.07,rx:-.24,rz:.30,hy:.05,hz:.03}), K(.30,{py:.08,rx:-.3
 cream_pie:[K(.14,{py:.05,rx:.12,rz:-.28,hy:-.05,hz:-.04}), K(.30,{py:.06,rx:.16,rz:-.36,hy:-.12,hz:-.08,hr:.6}),
            K(.44,{py:.05,rx:.16,rz:-.34,hy:-.05,hz:-.03}), K(.58,{py:.04,rx:.12,rz:-.28,hy:-.02}),
            K(.72,{py:.04,rx:.10,rz:-.22,ry:.20}), K(.86,{py:.03,rx:.06,rz:-.14}), K(.95,{py:.02,rx:.04,rz:-.06})],
-});
-
-const SMG_FLIP_RELOAD = [
+smart_smg: [
   K(.08,{py:.025,px:-.010,pz:-.018,rx:.20,ry:-.12,rz:-.42,hy:-.03,hz:.02}),
   K(.20,{py:.040,px:-.016,pz:-.028,rx:.28,ry:-.22,rz:-.82,hy:-.11,hz:.035,hr:-.55}),
   K(.30,{py:.044,px:-.020,pz:-.030,rx:.30,ry:-.25,rz:-.96,hy:-.17,hz:.030,hr:-.90}),
@@ -588,13 +447,7 @@ const SMG_FLIP_RELOAD = [
   K(.56,{py:.038,px:-.010,pz:-.016,rx:.20,ry:-.10,rz:-.50,hy:.035,hz:.022,hr:.70}),
   K(.70,{py:.025,px:-.004,pz:-.008,rx:.13,ry:-.04,rz:-.24,hy:.016,hz:.006,hr:.25}),
   K(.90,{py:.010,rx:.06,rz:-.06,hy:.004})
-];
-Object.assign(RELOAD_KEYS, {
-  vector: SMG_FLIP_RELOAD,
-  mp40: SMG_FLIP_RELOAD,
-  hkmp7: SMG_FLIP_RELOAD,
-  machine_pistol: SMG_FLIP_RELOAD,
-  smart_smg: SMG_FLIP_RELOAD
+],
 });
 
 // The one fallback, for anything that isn't a numbered weapon (ability
@@ -760,13 +613,7 @@ function _inspectClone(track, id) {
   const yaw = ((h % 7) - 3) * 0.018;
   const roll = (((h >> 3) % 7) - 3) * 0.012;
   const lift = (((h >> 6) % 5) - 2) * 0.002;
-  return track.map(k => K(k.t, {
-    px: k.px, py: k.py + lift, pz: k.pz,
-    rx: k.rx, ry: k.ry + yaw, rz: k.rz + roll,
-    hx: k.hx, hy: k.hy, hz: k.hz, hr: k.hr,
-    ax: k.ax, ay: k.ay, az: k.az,
-    arx: k.arx, ary: k.ary, arz: k.arz, av: k.av
-  }));
+  return track.map(k => K(k.t, { ...k, py: k.py + lift, ry: k.ry + yaw, rz: k.rz + roll }));
 }
 function inspectTrackFor(id, weapon) {
   id = id || '';
@@ -820,17 +667,9 @@ const SECRET_INSPECTS = {
 const _secretInspectCounts = new Map();
 const SECRET_INSPECT_TRACKS = {
   paid: [K(.22,{px:-.025,py:.044,ry:-1.05,rz:-.12,ax:.025}),K(.48,{px:-.025,py:.044,ry:-1.05,rz:-.12,ax:.028,hx:.07,hy:.02}),K(.56,{px:-.025,py:.039,ry:-1.05,rz:-.12,ax:.028,hx:.038,hy:.01}),K(.81,{px:-.025,py:.044,ry:-1.05,rz:-.12,ax:.028,hx:.075,hy:.025}),K(1,{})],
-  anthem: [K(.12,{px:-.055,py:.055,pz:.035,rx:-.14,ry:-.12,rz:-.08}), K(.88,{px:-.055,py:.055,pz:.035,rx:-.14,ry:-.12,rz:-.08}), K(1,{})],
   donut: [K(.18,{px:-.03,py:.035,rz:-.28,hx:-.03,hy:.04,hz:.05}), K(.32,{px:.02,py:.02,rz:-.3,ax:-.09,ay:.035,az:.10,hx:-.08,hy:.04,hz:.11}), K(.68,{px:.02,py:.02,rz:-.3,ax:-.09,ay:.035,az:.10,arz:Math.PI*8,hx:-.08,hy:.04,hz:.11,hr:.3}), K(.84,{px:-.01,py:.025,rz:-.2,arz:Math.PI*8,hx:-.02,hy:.015,hz:.035}), K(1,{})],
   ufo: [K(.18,{py:.055,rx:-.32,ry:-.35,rz:-.3,hx:.02,hy:.04,hz:-.04}), K(.34,{py:.05,rx:-.28,ry:-.35,rz:-.3,hx:.015,hy:.055,hz:-.07,hr:-.6}), K(.55,{py:.02,rx:.18,ry:.28,rz:.12,hx:-.045,hy:.04,hz:-.04,hr:.3}), K(.78,{py:.04,rx:-.12,ry:-.25,rz:-.2,hx:.01,hy:.03,hz:-.05}), K(1,{})],
-  void: [K(.2,{py:.04,rx:.2,rz:-.4,hx:.02,hy:.07,hz:-.055}), K(.4,{py:.04,rx:.2,rz:-.4,hx:.035,hy:.10,hz:-.08,hr:-.65}), K(.62,{py:-.01,rx:.45,rz:-.18,hx:-.12,hy:.035,hz:.10,hr:.55}), K(.8,{py:.02,rx:.22,rz:-.3,hx:-.04,hy:.045,hz:.01}), K(1,{})],
-  bubble: [K(.2,{py:.035,rx:.2,rz:-.22,hx:.02,hy:.06,hz:-.05}), K(.4,{py:.03,rx:.25,rz:-.25,hx:.02,hy:.08,hz:-.075,hr:-.6}), K(.58,{py:.015,rx:.35,rz:.08,hx:-.025,hy:.055,hz:.015,hr:.4}), K(.78,{py:.045,rx:-.1,rz:-.12,hx:.015,hy:.085,hz:-.04}), K(1,{})],
-  solar: [K(.2,{px:-.04,py:.06,rx:-.18,ry:.65,rz:-.15,hx:.02,hy:.035,hz:-.02}), K(.38,{px:-.04,py:.06,rx:-.18,ry:.65,rz:-.15,hx:.01,hy:.045,hz:-.06,hr:-.55}), K(.68,{px:-.025,py:.05,rx:-.12,ry:.4,rz:-.1,hx:.015,hy:.055,hz:-.045,hr:.5}), K(.84,{py:.03,ry:.2,hx:.01,hy:.02}), K(1,{})],
-  snow: [K(.18,{py:.025,rx:.25,rz:-.28,hx:.02,hy:.06,hz:-.015}), K(.36,{py:.055,rx:-.25,rz:.35,hx:.01,hy:.035,hr:.4}), K(.56,{py:.015,rx:.4,rz:-.4,hx:.02,hy:.06,hr:-.4}), K(.76,{py:.055,rx:-.2,rz:.3,hx:.01,hy:.04,hr:.3}), K(1,{})],
   splash: [K(.18,{py:.025,rx:.25,rz:-.35,hx:.02,hy:.035,hz:-.05}), K(.34,{py:.02,rx:.3,rz:-.3,hx:-.06,hy:.055,hz:.07,hr:.15}), K(.52,{py:.02,rx:.3,rz:-.3,hx:-.06,hy:.055,hz:.07,hr:.75}), K(.62,{py:-.025,rx:.5,rz:.2,hx:-.11,hy:-.035,hz:.12,hr:-.4}), K(.82,{py:.02,rx:.2,rz:-.12,hx:-.025,hy:.02,hz:.025}), K(1,{})],
-  receipt: [K(.18,{py:.045,rx:.25,rz:-.3,hx:.01,hy:.045,hz:-.02}), K(.35,{py:.04,rx:.3,rz:-.3,hx:.02,hy:.035,hz:-.04,hr:-.2}), K(.66,{py:.045,rx:.35,rz:-.3,hx:-.06,hy:-.10,hz:.07,hr:.4}), K(.82,{py:.02,rx:.25,rz:.15,hx:-.12,hy:-.07,hz:.10,hr:1.2}), K(1,{})],
-  catch: [K(.2,{py:.04,rx:-.55,ry:.15,rz:.22,hx:.015,hy:.04,hz:-.02}), K(.4,{py:.065,rx:-.7,ry:-.2,rz:-.25,hx:-.045,hy:.095,hz:.06,hr:.3}), K(.65,{py:.04,rx:-.45,ry:.35,rz:.25,hx:-.045,hy:.08,hz:.06,hr:-.3}), K(.82,{py:.015,rx:.3,ry:-.25,rz:-.35,hx:-.09,hy:-.04,hz:.09,hr:.8}), K(1,{})],
-  darts: [K(.2,{py:.04,rx:.25,rz:-.35,hx:.015,hy:.04,hz:.01}), K(.36,{py:.025,rx:.3,rz:-.35,hx:-.065,hy:.05,hz:.065,hr:.25}), K(.65,{py:.025,rx:.3,rz:-.35,hx:-.065,hy:.05,hz:.065,hr:-.4}), K(.84,{py:.035,rx:.2,rz:-.2,hx:.01,hy:.035,hz:.01,hr:.15}), K(1,{})],
 };
 function secretInspectFor(weaponId) {
   const skin = _activeModelSkin[weaponId];
@@ -839,44 +678,9 @@ function secretInspectFor(weaponId) {
   const key = `${weaponId}:${skin.id}`;
   return { ...def, key, triggered: ((_secretInspectCounts.get(key) || 0) + 1) % def.every === 0 };
 }
-// A short instrumental opening, synthesized locally rather than streaming a recording.
-const TROMBONE_ANTHEM_NOTES = [
-  [55,.5],[60,1.5],[55,.75],[57,.25],[59,1.5],[52,.75],[52,.25],
-  [57,1.5],[55,.75],[53,.25],[55,1.5],[48,.75],[48,.25],
-  [50,1],[50,.5],[52,.5],[53,1],[53,.5],[55,.5],[57,1],[59,.5],[60,.5],[62,2],
-];
-function playTromboneInspectAnthem(run) {
-  const ctx=getAudioCtx();
-  if(!ctx)return;
-  const bus=ctx.createGain();bus.gain.value=.22;bus.connect(ctx.destination);
-  run.audio={ctx,bus,nodes:[]};
-  let beat=0;
-  for(const [midi,length] of TROMBONE_ANTHEM_NOTES){
-    const start=ctx.currentTime+.015+beat*.40,duration=length*.40;
-    const osc=ctx.createOscillator(),filter=ctx.createBiquadFilter(),amp=ctx.createGain();
-    osc.type='sawtooth';osc.frequency.value=440*Math.pow(2,(midi-69)/12);
-    filter.type='lowpass';filter.Q.value=.65;
-    filter.frequency.setValueAtTime(700,start);
-    filter.frequency.linearRampToValueAtTime(2200,start+.045);
-    filter.frequency.exponentialRampToValueAtTime(900,start+duration);
-    amp.gain.setValueAtTime(0,start);amp.gain.linearRampToValueAtTime(.55,start+.025);
-    amp.gain.setValueAtTime(.42,start+Math.max(.03,duration-.055));
-    amp.gain.linearRampToValueAtTime(0,start+duration);
-    osc.connect(filter).connect(amp).connect(bus);
-    const voice={osc,filter,amp};run.audio.nodes.push(voice);
-    osc.onended=()=>{osc.disconnect();filter.disconnect();amp.disconnect();};
-    osc.start(start);osc.stop(start+duration+.01);beat+=length;
-  }
-}
 function clearSecretInspect(model, completed = false) {
   const run = model?._secretInspect;
   if (!run) return;
-  if(run.audio){
-    const {ctx,bus,nodes}=run.audio;
-    bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setValueAtTime(0,ctx.currentTime);
-    for(const {osc} of nodes){try{osc.stop();}catch(e){}}
-    bus.disconnect();run.audio=null;
-  }
   if (completed) _secretInspectCounts.set(run.key, (_secretInspectCounts.get(run.key) || 0) + 1);
   if (run.group) {
     model.remove(run.group);
@@ -937,22 +741,6 @@ function updateSecretInspect(model, t, pose) {
   const run = model._secretInspect;
   if (!run?.triggered) return;
   if(run.kind==='paid'){updateFinalNoticeInspect(model,run,t,pose);return;}
-  if(run.kind==='anthem'){
-    if(!run.group){run.group=new THREE.Group();model.add(run.group);}
-    if(t>=.14&&!run.sounded){run.sounded=true;playTromboneInspectAnthem(run);}
-    const elapsed=Math.max(0,t*run.duration/1000-run.duration*.14/1000);
-    let beat=0,note=null;
-    for(const entry of TROMBONE_ANTHEM_NOTES){if(elapsed>=beat*.40&&elapsed<(beat+entry[1])*.40){note=entry;break;}beat+=entry[1];}
-    const main=model._parts?.main;
-    if(main){
-      const reach=Math.min(1,t/.12,(1-t)/.12);
-      const extension=note?(.014+(note[0]%7)*.012):0;
-      const target=-extension*Math.max(0,reach);
-      run.slideExtension=(run.slideExtension||0)+(target-(run.slideExtension||0))*.35;
-      pose.az+=run.slideExtension;
-    }
-    return;
-  }
   if (!run.group) {
     const group = new THREE.Group(); run.group = group; model.add(group);
     const part = (geo, color, opacity = 1) => {
@@ -962,108 +750,38 @@ function updateSecretInspect(model, t, pose) {
     if (run.kind === 'ufo') {
       part(new THREE.SphereGeometry(.036, 20, 12), run.color).scale.set(1, .28, 1);
       part(new THREE.SphereGeometry(.018, 16, 10), 0xffffff, .65).position.y = .008;
-      const beam = part(new THREE.ConeGeometry(.03, .09, 20, 1, true), run.color, .2);
-      beam.position.y = -.055;
-    } else if (run.kind === 'void') {
-      part(new THREE.SphereGeometry(.028, 20, 12), 0x020105);
-      const ring = part(new THREE.TorusGeometry(.04, .005, 8, 40), run.color);
-      ring.rotation.x = 1.1;
-    } else if (run.kind === 'bubble') {
-      part(new THREE.SphereGeometry(.052, 24, 16), run.color, .22);
-      const rim = part(new THREE.TorusGeometry(.05, .002, 6, 40), 0xffffff, .8);
-      rim.rotation.y = .4;
-    } else if (run.kind === 'donut') {
-      // The original cylinder is lifted out by the inspect track, not duplicated.
-    } else if (run.kind === 'solar') {
-      part(new THREE.SphereGeometry(.023, 20, 12), run.color);
-      for (let i = 0; i < 3; i++) {
-        const ring = part(new THREE.TorusGeometry(.04 + i * .017, .001, 6, 48), 0x99bbee, .45);
-        ring.rotation.x = Math.PI / 2;
-        const planet = part(new THREE.SphereGeometry(.005 + i * .002, 12, 8), [0x66aaff, 0xff7766, 0x88ff99][i]);
-        planet.userData.planet = i;
-      }
-    } else if (run.kind === 'snow') {
-      part(new THREE.SphereGeometry(.05, 24, 16), run.color, .12);
-      part(new THREE.CylinderGeometry(.04, .045, .009, 20), 0xcbd8e1).position.y = -.047;
-      for (let i = 0; i < 14; i++) {
-        const flake = part(new THREE.OctahedronGeometry(.003), 0xffffff);
-        flake.userData.snow = i;
-      }
+      part(new THREE.ConeGeometry(.03, .09, 20, 1, true), run.color, .2).position.y = -.055;
     } else if (run.kind === 'splash') {
       run.balloon = part(new THREE.SphereGeometry(.038, 20, 12), run.color, .8);
       run.knot = part(new THREE.ConeGeometry(.006, .014, 8), run.color); run.knot.position.y = -.041;
-      for (let i = 0; i < 12; i++) {
-        const drop = part(new THREE.SphereGeometry(.005, 10, 8), 0x99eaff, .8);
-        drop.userData.drop = i;
-      }
-    } else if (run.kind === 'receipt') {
-      run.paper = part(new THREE.BoxGeometry(.04, .13, .001), 0xfffdf4);
-      run.paper.position.y = -.065;
-      for (let i = 0; i < 12; i++) {
-        const line = part(new THREE.BoxGeometry(i % 3 ? .027 : .017, .002, .001), 0x292b30);
-        line.position.set(-.003, -.01 - i * .009, .001);
-      }
-      run.scan = part(new THREE.BoxGeometry(.047, .002, .002), run.color);
-      run.scan.position.z = .003;
-    } else if (run.kind === 'catch') {
-      part(new THREE.CylinderGeometry(.0007, .0007, .09, 6), 0xd4dce0).position.y = .047;
-      part(new THREE.BoxGeometry(.025, .032, .025), run.color).position.y = -.015;
-      part(new THREE.BoxGeometry(.042, .013, .027), 0x493427).position.set(.008, -.035, 0);
-      const eyelet = part(new THREE.TorusGeometry(.007, .0015, 6, 16), 0xbfc5c9);
-      eyelet.position.y = .003;
-    } else if (run.kind === 'darts') {
-      for (let i = 0; i < 7; i++) {
-        const dart = part(new THREE.CylinderGeometry(.005, .005, .04, 10), run.color);
-        dart.userData.dart = i;
-        const tip = part(new THREE.SphereGeometry(.0055, 10, 8), 0xff8822);
-        tip.userData.dartTip = i;
-      }
-    }
-    for (let i = 0; i < (['ufo', 'void', 'bubble', 'donut'].includes(run.kind) ? 8 : 0); i++) {
-      const satellite = part(run.kind === 'bubble' ? new THREE.SphereGeometry(.007, 10, 8) : new THREE.BoxGeometry(.004, .009, .004), i % 2 ? run.color : 0xffffff, .85);
-      satellite.userData.orbit = i;
-    }
+      for (let i = 0; i < 12; i++) part(new THREE.SphereGeometry(.005, 10, 8), 0x99eaff, .8).userData.drop = i;
+    }                                              // (the donut: the cylinder itself is lifted out by the track)
+    if (run.kind !== 'splash') for (let i = 0; i < 8; i++) part(new THREE.BoxGeometry(.004, .009, .004), i % 2 ? run.color : 0xffffff, .85).userData.orbit = i;
   }
   const envelope = Math.sin(Math.PI * t), phase = t * Math.PI * 6;
   const g = run.group;
   g.scale.setScalar(Math.max(.001, envelope));
   g.position.set(-.035 + Math.sin(phase) * .025, .11 + envelope * .035, -.06);
   g.rotation.set(.15 * Math.sin(phase), t * Math.PI * 2, 0);
-  if (['receipt', 'catch', 'darts', 'snow', 'solar'].includes(run.kind)) g.rotation.set(0, .25 * Math.sin(phase), 0);
-  if (run.kind === 'receipt') { g.scale.y *= Math.min(1, t * 3); run.scan.position.y = -.13 * ((t * 3) % 1); }
-  if (run.kind === 'catch') { g.position.y += .045 * Math.sin(t * Math.PI * 3); g.rotation.z = .3 * Math.sin(phase); }
   if (run.kind === 'splash') { run.balloon.visible = t < .55; run.knot.visible = t < .55; }
   for (const o of g.children) {
-    const d = o.userData;
-    if (d.planet !== undefined) {
-      const a = phase / (d.planet + 1), r = .04 + d.planet * .017;
-      o.position.set(Math.cos(a) * r, .008 * Math.sin(a), Math.sin(a) * r);
-    } else if (d.snow !== undefined) {
-      const a = d.snow * 2.4;
-      o.position.set(Math.cos(a) * .03, .035 - ((t * 1.8 + d.snow / 14) % 1) * .07, Math.sin(a) * .025);
-    } else if (d.drop !== undefined) {
-      const burst = Math.max(0, (t - .55) / .45), a = d.drop * Math.PI / 6;
+    const { drop, orbit } = o.userData;
+    if (drop !== undefined) {
+      const burst = Math.max(0, (t - .55) / .45), a = drop * Math.PI / 6;
       o.visible = burst > 0;
       o.position.set(Math.cos(a) * burst * .12, Math.sin(a) * burst * .09 - burst * burst * .06, 0);
-    } else if (d.dart !== undefined || d.dartTip !== undefined) {
-      const i = d.dart ?? d.dartTip, a = (i - 3) * .24 * envelope;
-      const tip = d.dartTip !== undefined ? .02 : 0;
-      o.position.set(Math.sin(a) * (.07 + tip), Math.cos(a) * (.025 + tip), 0);
-      o.rotation.z = -a;
+    } else if (orbit !== undefined) {
+      const a = phase + orbit * Math.PI / 4;
+      o.position.set(Math.cos(a) * .065, Math.sin(a) * .039, Math.sin(a * 2) * .02);
+      o.rotation.set(a, a * 2, a);
     }
-  }
-  for (const o of g.children) if (o.userData.orbit !== undefined) {
-    const a = phase + o.userData.orbit * Math.PI / 4;
-    const radius = run.kind === 'void' ? .07 * (1 - t) : .065;
-    o.position.set(Math.cos(a) * radius, Math.sin(a) * radius * .6, Math.sin(a * 2) * .02);
-    o.rotation.set(a, a * 2, a);
   }
   if (t > (run.kind === 'splash' ? .55 : .32) && !run.sounded) {
     run.sounded = true;
     const ctx = getAudioCtx();
     if (ctx) {
       const gain = ctx.createGain(); gain.connect(ctx.destination);
-      const tones = { void: [240, 65, 110, 40], bubble: [420, 1700, 900, 240], donut: [1500, 2400, 2100, 1600], ufo: [800, 1800, 1400, 500], solar: [650, 1300, 980, 1600], snow: [2100, 2700, 2600, 2200], splash: [700, 90, 180, 60], receipt: [2400, 2400, 1800, 1800], catch: [300, 120, 600, 220], darts: [500, 850, 800, 500] }[run.kind];
+      const tones = { donut: [1500, 2400, 2100, 1600], ufo: [800, 1800, 1400, 500], splash: [700, 90, 180, 60] }[run.kind];
       playTone(ctx, ctx.currentTime, .28, gain, tones[0], tones[1], .09, 'sine');
       playTone(ctx, ctx.currentTime + .08, .22, gain, tones[2], tones[3], .04, 'triangle');
     }
@@ -1073,15 +791,6 @@ function updateSecretInspect(model, t, pose) {
 function finishSecretInspectPose(model, t, pose) {
   const run = model._secretInspect, H = model._hands;
   if (!run?.triggered || !run.group || !H) return;
-  if(run.kind==='anthem'){
-    const main=model._parts?.main;
-    if(main&&!H.single){
-      H.front.visible=true;H.front.position.copy(H.frontHome);
-      H.front.position.z+=main.position.z-(main._home?.z||0);
-      H.front.rotation.copy(H.frontRot);
-    }
-    return;
-  }
   let hand = H.front;
   let home = H.frontHome, rot = H.frontRot;
   if (H.single) {
@@ -1102,7 +811,6 @@ function finishSecretInspectPose(model, t, pose) {
   hand.position.set(home.x + pose.hx, home.y + pose.hy, home.z + pose.hz);
   hand.rotation.set(rot.x + pose.hr, rot.y, rot.z);
   const g = run.group, main = model._parts?.main;
-  const hold = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - .16) / .72)));
   if (run.kind === 'donut' && main) {
     // Keep the palm under the actual removed donut as it spins on the finger.
     const reach = Math.max(0, Math.min(1, t / .25, (1 - t) / .2));
@@ -1112,21 +820,12 @@ function finishSecretInspectPose(model, t, pose) {
     hand.position.lerp(main.position.clone().add(new THREE.Vector3(0, -.035, .01)), reach);
     hand.rotation.set(rot.x + (.2 - rot.x) * reach, rot.y + (.1 - rot.y) * reach, rot.z + (-.25 - rot.z) * reach + spinBeat * .08 * Math.sin(t * Math.PI * 16));
     g.position.copy(main.position); g.rotation.set(0, 0, 0);
-  } else if (['splash', 'receipt', 'catch', 'darts', 'bubble'].includes(run.kind)) {
+  } else if (run.kind === 'splash') {
     g.position.copy(hand.position).add(new THREE.Vector3(0, .045, -.01));
     g.rotation.copy(hand.rotation);
-    if (run.kind === 'bubble') g.scale.set(hold * (1 - .28 * Math.sin(t * Math.PI * 4)), hold, hold);
-    if (run.kind === 'receipt') { g.rotation.set(.1, 0, -.12); g.scale.y *= Math.min(1, t * 3); }
-    if (run.kind === 'catch' && t > .72) g.position.x -= (t - .72) * .5;
-  } else {
-    const muzzle = model._anchors?.muzzle;
-    if (muzzle) g.position.set(muzzle.x, muzzle.y + .055, muzzle.z + .025);
-    if (run.kind === 'snow') g.position.copy(hand.position).add(new THREE.Vector3(0, .045, -.025));
-    if (run.kind === 'void') {
-      const pull = Math.sin(t * Math.PI);
-      hand.rotation.z -= pull * .45;
-      g.position.copy(home).add(new THREE.Vector3(.02, .11, -.065));
-    }
+  } else if (model._anchors?.muzzle) {
+    const { x, y, z } = model._anchors.muzzle;
+    g.position.set(x, y + .055, z + .025);
   }
 }
 
@@ -1144,7 +843,6 @@ function startInspect() {
   model._reloadStart = Date.now();
   { const own = _skinOwnsInspect(_activeModelSkin[id]), len = model._secretInspect?.triggered ? (model._secretInspect.duration || 3400) : INSPECT_MS;
     model._reloadDur = (_sheetInspect(id) && !model._secretInspect?.triggered) ? _sheetInspect(id) : own ? len : Math.max(INSPECT_MIN_MS, len); }   // (the 4 s floor is for the roll; a skin's own inspect keeps its own length)
-  void 0;   // (never shorter than the roll)
   const ctx = getAudioCtx();
   if (ctx) {
     const t0 = ctx.currentTime + 0.002;
@@ -1468,6 +1166,32 @@ function _makeReloadProp(kind) {
   return g;
 }
 
+// What has flown its way is put away and used again: a case out of every shot, a magazine out of every reload.
+const _spareProps = new Map(), _propNotes = new WeakMap();                        // notes: spare (where it is put away), of (the finish it copied), meshes, halo
+const _notes = mesh => { let n = _propNotes.get(mesh); if (!n) _propNotes.set(mesh, n = {}); return n; };
+const _propMeshes = mesh => { const n = _notes(mesh); if (!n.meshes) { n.meshes = []; mesh.traverse(o => { if (o.isMesh) n.meshes.push(o); }); } return n.meshes; };
+function _takeProp(kind) {
+  if (!_spareProps.has(kind)) _spareProps.set(kind, []);
+  const spare = _spareProps.get(kind), mesh = spare.pop() || _makeReloadProp(kind);
+  _notes(mesh).spare = spare;
+  return mesh;
+}
+// The gun's own magazine, in the finish it has right now: never a gray stand-in.
+function _takeMagazine(source) {
+  const now = _propMeshes(source).map(o => o.material), spare = _notes(source).spare || (_notes(source).spare = []);
+  for (let mesh; (mesh = spare.pop());) if (_notes(mesh).of.every((m, i) => m === now[i])) return mesh;      // (one in an older finish is dropped)
+  const mesh = source.clone(true), copy = m => { const c = m.clone(); c.transparent = true; return c; };
+  Object.assign(_notes(mesh), { spare, of: now });
+  for (const o of _propMeshes(mesh)) o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material);
+  return mesh;
+}
+function _propOpacity(mesh, share) {
+  for (const o of _propMeshes(mesh)) for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+    if (m.userData.full === undefined) { m.userData.full = m.opacity; m.transparent = true; }
+    m.opacity = m.userData.full * share;
+  }
+}
+
 // Where on the gun a part comes from or goes to. Derived once, from the
 // model's own bounds and its trigger anchor, so it lands on the right gun.
 function _propAnchor(model, where) {
@@ -1498,20 +1222,13 @@ function spawnReloadProp(model, kind, mode, where, opts) {
   if (!camera) return;
   const o = opts || {};
   const source = kind === 'mag' && mode === 'eject' && !o.tint && model._mech?.mag?.g;
-  const mesh = source ? source.clone(true) : _makeReloadProp(kind);
+  const mesh = source ? _takeMagazine(source) : _takeProp(kind);
   let magazinePose = null;
   if (source) {
-    // Clone the finished geometry and wrapped materials, never a gray stand-in.
     model.updateWorldMatrix(true, true); camera.updateWorldMatrix(true, false);
     magazinePose = new THREE.Matrix4().copy(camera.matrixWorld).invert().multiply(source.matrixWorld);
-    mesh.visible = true;
-    mesh.traverse(part => {
-      if (!part.isMesh) return;
-      const copy = material => { const m = material.clone(); m.transparent = true; return m; };
-      part.material = Array.isArray(part.material) ? part.material.map(copy) : copy(part.material);
-    });
-    mesh.userData.reloadMagazineCopy = true;
   }
+  mesh.visible = true; mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1);
   const at = _propAnchor(model, where);
   const R = (a) => (Math.random() - 0.5) * a;
   if (mode === 'float' || mode === 'swirl' || mode === 'orbit') {
@@ -1520,9 +1237,8 @@ function spawnReloadProp(model, kind, mode, where, opts) {
     //   swirl  the part comes in out of the air round the gun along a spiral, from a random direction;
     //   orbit  the part leaves, circles the gun once and a bit, and settles back where it came from.
     const tint = o.tint != null ? o.tint : 0x7ad8ff;
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(mode === 'swirl' ? 0.016 : 0.040, mode === 'swirl' ? 0.0016 : 0.0022, 6, 22),
-      new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
-    halo.userData.vmHand = true; halo.userData.halo = true; mesh.add(halo);
+    const small = mode === 'swirl', halo = _notes(mesh).halo || (_notes(mesh).halo = gpMesh(mesh, _rGeo('halo', () => new THREE.TorusGeometry(0.040, 0.0022, 6, 22)), gpLight(tint, .85), 0, 0, 0));
+    halo.userData.vmHand = true; halo.visible = true; halo.scale.setScalar(small ? .4 : 1); halo.material.color.setHex(tint);
     const side = Math.random() < 0.5 ? -1 : 1, ang0 = Math.random() * Math.PI * 2;
     const P = { mesh, mode, t: 0, life: mode === 'float' ? 1.15 : mode === 'swirl' ? 0.55 : 1.05, at: at.clone(), side, ang0,
                 rad: 0.13 + Math.random() * 0.10, turn: (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 0.5),
@@ -1551,9 +1267,10 @@ function spawnReloadProp(model, kind, mode, where, opts) {
 
 function removeReloadProp(mesh) {
   camera.remove(mesh);
-  if (mesh.userData.reloadMagazineCopy) mesh.traverse(part => {
-    if (part.isMesh) (Array.isArray(part.material) ? part.material : [part.material]).forEach(m => m.dispose());
-  });
+  _propOpacity(mesh, 1);
+  const { halo, spare } = _notes(mesh);
+  if (halo) halo.visible = false;
+  spare.push(mesh);
 }
 
 function updateReloadProps(dt) {
@@ -1580,7 +1297,7 @@ function updateReloadProps(dt) {
       }
       p.mesh.rotation.x += p.spin.x * dt; p.mesh.rotation.y += p.spin.y * dt; p.mesh.rotation.z += p.spin.z * dt;
       p.mesh.scale.setScalar(sc * (p.mode === 'swirl' ? 1 : 1 + 0.06 * Math.sin(now * 9 + p.ang0)));
-      p.mesh.traverse(o => { if (o.isMesh) { o.material.transparent = true; o.material.opacity = (o.userData.halo ? 0.85 : 1) * fade; } });
+      _propOpacity(p.mesh, fade); _notes(p.mesh).halo.material.opacity = .85 * fade;
     } else if (p.mode === 'arrive') {
       const k = Math.min(1, p.t / p.life), s = k * k * (3 - 2 * k);
       p.mesh.position.lerpVectors(p.from, p.to, s);
@@ -1589,11 +1306,10 @@ function updateReloadProps(dt) {
       p.mesh.position.addScaledVector(p.vel, dt);
       p.mesh.rotation.x += p.spin.x * dt; p.mesh.rotation.y += p.spin.y * dt; p.mesh.rotation.z += p.spin.z * dt;
       const fade = Math.max(0, 1 - Math.max(0, p.t - p.life * 0.55) / (p.life * 0.45));
-      p.mesh.traverse(o => { if (o.isMesh) o.material.opacity = fade; });
+      if (fade < 1) _propOpacity(p.mesh, fade);
     }
     if (p.t >= p.life) {
       removeReloadProp(p.mesh);
-      p.mesh.traverse(o => { if (o.isMesh && o.material.transparent) o.material.opacity = 1; });
       _rProps.splice(i, 1);
     }
   }
@@ -1606,32 +1322,16 @@ function updateReloadProps(dt) {
 Object.assign(RELOAD_PROPS, {
   // ── Magazine guns: the old mag is thrown clear, a fresh one comes up ──────
   ak20:[RP(.30,'mag'),RP(.56,'mag','arrive'),RP(.74,'case',null,1,'breech')],
-  xm7:[RP(.31,'mag'),RP(.58,'mag','arrive')],
-  burst:[RP(.32,'mag'),RP(.59,'mag','arrive')],
-  vector:[RP(.29,'mag'),RP(.52,'mag','arrive')],
-  mp40:[RP(.29,'mag'),RP(.52,'mag','arrive')],
   p90:[RP(.34,'mag',null,1,'breech'),RP(.60,'mag','arrive',1,'breech')],
   p90_spec:[RP(.32,'mag',null,1,'breech'),RP(.58,'mag','arrive',1,'breech')],
-  hkmp7:[RP(.29,'mag'),RP(.52,'mag','arrive')],
-  machine_pistol:[RP(.29,'mag'),RP(.52,'mag','arrive')],
   smart_smg:[RP(.29,'mag'),RP(.52,'mag','arrive')],
   swarm_rifle:[RP(.32,'mag'),RP(.57,'mag','arrive')],
   twin_ar:[RP(.27,'mag'),RP(.47,'mag','arrive'),RP(.71,'mag'),RP(.81,'mag','arrive')],
   lancer:[RP(.30,'mag'),RP(.55,'mag','arrive')],
   flechette:[RP(.32,'mag'),RP(.58,'mag','arrive')],
-  five_seven:[RP(.36,'mag'),RP(.63,'mag','arrive')],
-  glock18:[RP(.34,'mag'),RP(.61,'mag','arrive')],
-  m1911:[RP(.36,'mag'),RP(.62,'mag','arrive')],
-  desert_eagle:[RP(.34,'mag'),RP(.61,'mag','arrive')],
-  hand_cannon:[RP(.33,'mag'),RP(.60,'mag','arrive')],
-  pistol:[RP(.37,'mag'),RP(.64,'mag','arrive')],
-  twin_burst:[RP(.37,'mag'),RP(.64,'mag','arrive')],
   akimbo:[RP(.34,'mag',null,1,'magR'),RP(.37,'mag',null,1,'magL'),RP(.62,'mag','arrive',1,'magR'),RP(.66,'mag','arrive',1,'magL')],
   switchblade_gun:[RP(.34,'mag'),RP(.59,'mag','arrive')],
   burst_cannon:[RP(.29,'mag'),RP(.55,'mag','arrive'),RP(.29,'link',null,3,'breech')],
-  barrett:[RP(.30,'mag'),RP(.55,'mag','arrive'),RP(.92,'case',null,1,'breech')],
-  amr:[RP(.44,'case',null,1,'breech'),RP(.55,'round','arrive',1,'breech')],
-  srx:[RP(.42,'case',null,1,'breech'),RP(.53,'round','arrive',1,'breech')],
   mauser:[RP(.44,'clip','arrive',1,'breech'),RP(.67,'round','arrive',3,'breech'),RP(.87,'clip',null,1,'breech')],
   air_rifle:[RP(.44,'ball','arrive',1,'breech'),RP(.78,'case',null,1,'breech')],
   m1_garand:[RP(.19,'clip',null,1,'breech'),RP(.41,'clip','arrive',1,'breech'),RP(.84,'case',null,1,'breech')],
@@ -1646,7 +1346,6 @@ Object.assign(RELOAD_PROPS, {
   mosquito:[RP(.32,'cell'),RP(.57,'cell','arrive')],
   airburst_projector:[RP(.31,'mag'),RP(.56,'mag','arrive'),RP(.85,'grenade','arrive',1,'breech')],
   pulse_needle:[RP(.37,'mag'),RP(.62,'mag','arrive')],
-  nail_gun:[RP(.37,'mag'),RP(.62,'mag','arrive'),RP(.83,'nail',null,2,'breech')],
   frost_blaster:[RP(.35,'cell'),RP(.60,'cell','arrive')],
   dart_gun:[RP(.28,'dart','arrive',1,'breech'),RP(.36,'dart','arrive',1,'breech'),
             RP(.44,'dart','arrive',1,'breech'),RP(.52,'dart','arrive',1,'breech'),
@@ -1656,9 +1355,7 @@ Object.assign(RELOAD_PROPS, {
   mg42:[RP(.28,'link',null,6,'breech'),RP(.52,'link','arrive',4,'breech'),RP(.91,'case',null,1,'breech')],
   minigun:[RP(.31,'link',null,6,'breech'),RP(.55,'link','arrive',4,'breech')],
   chain_gun:[RP(.31,'link',null,6,'breech'),RP(.55,'link','arrive',4,'breech')],
-  gau19:[RP(.30,'link',null,7,'breech'),RP(.54,'link','arrive',4,'breech')],
   m134:[RP(.31,'link',null,6,'breech'),RP(.55,'link','arrive',4,'breech')],
-  mk44:[RP(.28,'link',null,6,'breech'),RP(.51,'link','arrive',4,'breech'),RP(.88,'case',null,1,'breech')],
   // ── Pump and break: cartridges, counted in one at a time ─────────────────
   sg8:[RP(.24,'shell','arrive'),RP(.40,'shell','arrive'),RP(.56,'shell','arrive'),
        RP(.72,'shell','arrive'),RP(.87,'shell','arrive'),RP(.95,'shell',null,1,'breech')],
@@ -1672,9 +1369,6 @@ Object.assign(RELOAD_PROPS, {
   duelist_pistol:[RP(.31,'ball','arrive',1,'muzzle'),RP(.53,'ball','arrive',1,'muzzle'),RP(.83,'case',null,1,'breech')],
   // ── Revolvers: cases punched out together, fresh rounds thumbed in ───────
   revolver:[RP(.38,'case',null,6,'breech'),RP(.62,'round','arrive',6,'breech')],
-  snub_revolver:[RP(.44,'case',null,5,'breech'),RP(.68,'round','arrive',5,'breech')],
-  auto_revolver:[RP(.42,'case',null,6,'breech'),RP(.66,'round','arrive',6,'breech')],
-  machine_revolver:[RP(.36,'case',null,8,'breech'),RP(.56,'round','arrive',6,'breech'),RP(.76,'round','arrive',6,'breech')],
   // ── Muzzle and breech loaders: one big round, by hand ────────────────────
   rpg:[RP(.44,'rocket','arrive',1,'muzzle')],
   bazooka:[RP(.44,'rocket','arrive',1,'breech')],
@@ -1745,7 +1439,7 @@ Object.assign(RELOAD_PROPS, {
 const RELOAD_MAGIC_STYLES = ['levitate', 'eq:assemble', 'orbit', 'eq:vortex', 'storm', 'eq:build', 'eq:unfold', 'levitate',
   'eq:meteor', 'orbit', 'eq:pixelate', 'storm', 'eq:blackhole', 'eq:spin', 'levitate', 'eq:constellation', 'orbit', 'storm'];
 const RELOAD_MAGIC_THEMED = { warp: 'eq:warp', spin: 'eq:spin', glitch: 'eq:glitch', windup: 'eq:windup', constellation: 'eq:constellation',
-  haunt: 'eq:haunt', blackhole: 'eq:blackhole', vortex: 'eq:vortex', unfold: 'eq:unfold', build: 'eq:build', assemble: 'eq:assemble',
+  blackhole: 'eq:blackhole', vortex: 'eq:vortex', unfold: 'eq:unfold', build: 'eq:build', assemble: 'eq:assemble',
   pixelate: 'eq:pixelate', meteor: 'eq:meteor' };
 const RELOAD_MAGIC_DONUT = ['eq:donutbuild', 'levitate', 'storm', 'eq:donutbuild', 'orbit', 'levitate', 'eq:donutbuild', 'storm'];
 const RELOAD_MAGIC_TINTS = [0x7ad8ff, 0xff7ad8, 0xb68cff, 0x7affc8, 0xffd27a, 0xff8a7a, 0x8ab4ff, 0xc8ff7a];
@@ -1753,7 +1447,7 @@ const RELOAD_MAGIC_FROSTING = [0xff7ad8, 0xffb070, 0xff9ac8, 0xffd27a, 0xff8a5a]
 const RELOAD_MAGIC_SFX = { 'eq:assemble': ['whoosh', 'chime'], 'eq:vortex': ['warp', 'chime'], 'eq:build': ['whoosh', 'click'],
   'eq:warp': ['warp', 'beep'], 'eq:unfold': ['fold', 'click'], 'eq:meteor': ['starfall', 'chime'], 'eq:blackhole': ['singularity', 'chime'],
   'eq:spin': ['whoosh', 'click'], 'eq:constellation': ['starfall', 'chime'], 'eq:pixelate': ['bleep', null], 'eq:windup': ['click', 'click'],
-  'eq:glitch': ['beep', 'click'], 'eq:haunt': ['boo', null], 'eq:donutbuild': ['whoosh', 'chime'] };
+  'eq:glitch': ['beep', 'click'], 'eq:donutbuild': ['whoosh', 'chime'] };
 // Does this model skin get a magic reload? Not if it has one of its own, and not if it is a real gun.
 function _skinWantsMagic(sk) {
   if (!sk || sk.noMagic) return false;
@@ -1902,7 +1596,6 @@ const _MAG_STYLES = {
   hand_cannon:    { out: .30, in: .60, rx: .62, rz: .36, cant: .0, lift: .05, fetch: -.20, side: -.10, fin: 'dip', seat: 'rock', hr: .9, tip: .16 },
   // service pistol: textbook press-check
   pistol:         { out: .32, in: .58, rx: .24, rz: .24, cant: .06, fetch: -.18, side: -.06, fin: 'slide', seat: 'press' },
-  twin_burst:     { out: .32, in: .58, rx: .24, rz: .24, cant: .06, fetch: -.18, side: -.06, fin: 'slide', seat: 'press' },
   // anti-materiel: shoulder it, huge mag, bolt hauled with the whole arm
   barrett:        { out: .32, in: .60, rx: .18, rz: .22, cant: .04, lift: .06, fetch: -.30, side: -.10, fin: 'bolt', seat: 'slap' },
   // arena rifle: clean competition change, bolt catch and a short check
@@ -1984,9 +1677,10 @@ Object.assign(_STYLE_RP, {
 // Guns kept as they were already have a move of their own; everything above overrides.
 Object.assign(RELOAD_KEYS, _STYLE_RK);
 Object.assign(RELOAD_PROPS, _STYLE_RP);
-RELOAD_KEYS.rad_pulse=RELOAD_KEYS.plasma_carbine;
-RELOAD_PROPS.rad_pulse=RELOAD_PROPS.plasma_carbine;
-for (const [id, like] of [['breach', 'sg8'], ['outlaw', 'sawed_off'], ['ironclad', 'revolver']]) { RELOAD_KEYS[id] = RELOAD_KEYS[like]; RELOAD_PROPS[id] = RELOAD_PROPS[like]; }
+// Handled alike: the second one's hands do what the first one's do (and with 'both', what flies out of it is the same too).
+for (const [like, ids, both] of [['minigun', ['chain_gun']], ['pistol', ['twin_burst', 'chrono_pistol'], true], ['m4a1_arena', ['m4_commando'], true], ['energy_rifle', ['phase_rifle', 'swap_gun'], true], ['energy_rifle', ['mosquito', 'volt_arc', 'corkscrew', 'thorncaster', 'gravity_cannon', 'plasma_carbine']],
+  ['plasma_carbine', ['rad_pulse'], true], ['sg8', ['breach'], true], ['sawed_off', ['outlaw'], true], ['revolver', ['ironclad'], true]])
+  for (const id of ids) { RELOAD_KEYS[id] = RELOAD_KEYS[like]; if (both) RELOAD_PROPS[id] = RELOAD_PROPS[like]; }
 for (const _id of Object.keys(_STYLE_RK)) delete _asmBeatCache[_id];
 
 // ── 🧍 Posture ───────────────────────────────────────────────────────────────
@@ -2016,9 +1710,9 @@ function _bakeReloadPostures(T) {
   };
   const OF = {};
   const GROUPS = {
-    pistol: 'afterimage guardian sidewinder phantom tempest pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
+    pistol: 'chrono_pistol afterimage guardian sidewinder phantom tempest pistol twin_burst five_seven glock18 m1911 desert_eagle hand_cannon switchblade_gun duelist_pistol signal_pistol taser flare nail_gun gatecrasher',
     smg: 'spectre raptor vector mp40 hkmp7 machine_pistol smart_smg p90 p90_spec cycler',
-    rifle: 'vanguard enforcer bulldog ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle riftmaker resonator',
+    rifle: 'm4_commando phase_rifle swap_gun vanguard enforcer bulldog ak20 xm7 burst swarm_rifle twin_ar lancer flechette burst_cannon m4a1_arena coilgun plasma_carbine energy_rifle gravity_cannon thorncaster corkscrew volt_arc mosquito pulse_needle riftmaker resonator',
     lmg: 'warden rpd mg42 minigun chain_gun gau19 m134 mk44',
     sniper: 'sentinel longbow srx barrett amr lever m1_garand mauser air_rifle railgun crossbow',
     shotgun: 'outlaw breach sg8 shorty sawed_off boomstick dart_gun',
@@ -2045,7 +1739,6 @@ function _bakeReloadPostures(T) {
     harpoon_gun: { fl: 'heave' },                    firework_launcher: { fl: 'jerk', ry: -.18 },
     storm_core: { fl: 'flick' },                     traffic_controller: { fl: 'check', ry: -.2 },
     flamethrower: { fl: 'heave' },                   abs_zero: { fl: 'jerk', ry: -.2 },
-    burst: { fl: 'rack' },                           coilgun: { fl: 'check' },
     vector: { fl: 'tap' },                           mp40: { fl: 'rack' },
     hkmp7: { fl: 'check' },                          machine_pistol: { fl: 'flick', px: -.08 },
     pistol: { fl: 'rack' },                          glock18: { fl: 'tap' },
@@ -2685,48 +2378,49 @@ function updateDonutCoreReload(model, t) {
   }
 }
 
+function _reloadRest(model) {                    // the gun back where it is held, whatever it opened shut again
+  const H = model._hands;
+  if (model._frontHid) { model._frontHid = false; if (H && !H.hideFront) H.front.visible = model._frontWas !== false; }   // the second hand comes back after an inspect
+  if (model._homePos) model.position.copy(model._homePos);
+  else model.position.set(0.12, -0.1, -0.25);
+  model.rotation.set(0, 0, 0);
+  // Any assembly the reload opened goes back shut, and a full gun shows all
+  // of its ammunition again.
+  const pr = model._parts;
+  if (pr) {
+    if (pr.main) {
+      const h = pr.main._home || _ZERO3;
+      pr.main.position.copy(h); pr.main.rotation.set(0, 0, pr.main._spin || 0);
+    }
+    if (pr.ammo) { pr.ammo.children.forEach(c => { c.visible = true; }); syncHeldAmmoModelForIndex(currentWeaponIdx); }
+  }
+  if (H && H.hideFront) H.front.visible = false;   // back to one-handed
+  if (H) {
+    H.rear.position.copy(H.rearHome); H.rear.rotation.copy(H.rearRot);
+    if (!H.single) { H.front.position.copy(H.frontHome); H.front.rotation.copy(H.frontRot); }
+  }
+}
+
 function updateReloadAnim() {
   const model = weaponModels[currentWeaponIdx];
   updateActiveReloadHUD();
   try { updateReloadProgress(); } catch (e) {}
   if (!model) return;
-  const donutReload = _activeModelSkin[WEAPONS[currentWeaponIdx]?.id]?.rarity === 'donut' && !model._inspectMode && model._reloadStart && model._reloadDur;
-  if (!donutReload || Date.now()-model._reloadStart>=model._reloadDur) resetDonutCoreReload(model);
+  const id = WEAPONS[currentWeaponIdx]?.id || '', going = !!(model._reloadStart && model._reloadDur);
+  const donutReload = going && !model._inspectMode && _activeModelSkin[id]?.rarity === 'donut';
+  if (model._donutCoreRig && (!donutReload || Date.now() - model._reloadStart >= model._reloadDur)) resetDonutCoreReload(model);
   if (model._mech) {
-    const wid = WEAPONS[currentWeaponIdx]?.id || '';
-    const fx0 = _skinFxFor(wid), evs0 = (model._reloadPlan && model._reloadPlan.skin && model._reloadPlan.props) || (fx0 && fx0.reload && fx0.reload.props) || (model._reloadPlan && model._reloadPlan.props) || RELOAD_PROPS[wid];
-    const on = model._reloadStart && model._reloadDur && !model._inspectMode && !donutReload;
-    updateGunMech(model, wid, on ? Math.min(1, (Date.now() - model._reloadStart) / model._reloadDur) : null, evs0, model._reloadDur || 1000);
+    const loading = going && !model._inspectMode && !donutReload, own = loading && (model._reloadPlan?.skin && model._reloadPlan.props || _skinFxFor(id)?.reload?.props || model._reloadPlan?.props || RELOAD_PROPS[id]);
+    updateGunMech(model, id, loading ? Math.min(1, (Date.now() - model._reloadStart) / model._reloadDur) : null, own, model._reloadDur || 1000);
   }
   const H = model._hands;
-  const rest = () => {
-    if (model._frontHid) { model._frontHid = false; if (H && !H.hideFront) H.front.visible = model._frontWas !== false; }   // the second hand comes back after an inspect
-    if (model._homePos) model.position.copy(model._homePos);
-    else model.position.set(0.12, -0.1, -0.25);
-    model.rotation.set(0, 0, 0);
-    // Any assembly the reload opened goes back shut, and a full gun shows all
-    // of its ammunition again.
-    const pr = model._parts;
-    if (pr) {
-      if (pr.main) {
-        const h = pr.main._home || _ZERO3;
-        pr.main.position.copy(h); pr.main.rotation.set(0, 0, pr.main._spin || 0);
-      }
-      if (pr.ammo) { pr.ammo.children.forEach(c => { c.visible = true; }); syncHeldAmmoModelForIndex(currentWeaponIdx); }
-    }
-    if (H && H.hideFront) H.front.visible = false;   // back to one-handed
-    if (H) {
-      H.rear.position.copy(H.rearHome); H.rear.rotation.copy(H.rearRot);
-      if (!H.single) { H.front.position.copy(H.frontHome); H.front.rotation.copy(H.frontRot); }
-    }
-  };
-  if (!model._reloadStart || !model._reloadDur) {
-    if (model._wasReloading) { rest(); model._wasReloading = false; }
+  if (!going) {
+    if (model._wasReloading) { _reloadRest(model); model._wasReloading = false; }
     return;
   }
   if (!model._homePos) model._homePos = model.position.clone();
   if (H && H.hideFront) H.front.visible = true;   // the off hand comes in to work
-  if (H && !H.single && model._inspectMode && !_sheetInspect(WEAPONS[currentWeaponIdx]?.id)) {      // an inspect is held in one hand, at the handle: the second hand is put away
+  if (H && !H.single && model._inspectMode && !_sheetInspect(id)) {      // an inspect is held in one hand, at the handle: the second hand is put away
     if (!model._frontHid) { model._frontHid = true; model._frontWas = H.front.visible; }
     H.front.visible = false;
   }
@@ -2734,12 +2428,11 @@ function updateReloadAnim() {
   const t = Math.min(1, (Date.now() - model._reloadStart) / model._reloadDur);
   if (t >= 1) {
     if (model._inspectMode) { clearSecretInspect(model, true); model._reloadStart = 0; }
-    model._inspectMode = false; rest(); return;
+    model._inspectMode = false; _reloadRest(model); return;
   }
 
   if (donutReload) { updateDonutCoreReload(model,t); return; }
 
-  const id = WEAPONS[currentWeaponIdx]?.id || '';
   const inspecting = !!model._inspectMode;
   const secretTrack = inspecting && model._secretInspect?.triggered ? SECRET_INSPECT_TRACKS[model._secretInspect.kind] : null;
   const inspectTrack = inspecting ? (secretTrack || _skinFxFor(id)?.inspect || inspectTrackFor(id, WEAPONS[currentWeaponIdx])) : null;
