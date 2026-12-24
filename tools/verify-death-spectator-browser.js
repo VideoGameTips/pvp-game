@@ -12,7 +12,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       const check=(ok,msg)=>{if(!ok)throw Error(msg);};
       document.querySelectorAll('body > :not(canvas)').forEach(e=>{e.style.display='none';});
       currentUser={username:'Spectator test',isAdmin:true};gameStarted=true;inLobby=false;
-      match={type:'elim',active:true,roundActive:true,round:1,deaths:0,over:false,cfg:{playerHp:300}};
+      match={type:'elim',active:true,roundActive:true,round:1,deaths:0,over:false,roundWins:{ally:0,enemy:0},cfg:{playerHp:300,winsNeeded:3}};
       selectedPrimaryIdx=WEAPONS.findIndex(w=>w.id==='ak20');selectedSecondaryIdx=WEAPONS.findIndex(w=>w.id==='pistol');
       selectedMeleeIdx=MELEE_ITEMS.findIndex(w=>w.id==='fists');selectedSupportIdx=SUPPORT_ITEMS.findIndex(w=>w.id==='frag');
       currentWeaponIdx=selectedPrimaryIdx;currentWeapon=WEAPONS[currentWeaponIdx];activeSlot='primary';
