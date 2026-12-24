@@ -50516,19 +50516,12 @@ function updateMovement(dt, socialBlocked = false) {
         // has an id the server does not know, which would have clipped this hit to the 25-damage default.
         const slamWeaponId = slamItem?.baseId || slamItem?.id || 'sledge';
         if (slamAb?.heightScale && Math.abs(slamMult - 1) >= 0.1) flashAbilityName(`${slamMult > 1 ? 'HEIGHT SLAM' : 'LOW SLAM'} ×${slamMult.toFixed(1)} · ${Math.round(slamDrop)} m`);
-        spawnAbilityAOEFX(slamOrigin.clone().setY(0.15), slamRadius, slamColor);
+        spawnAbilityAOEFX(underfoot(0.15), slamRadius, slamColor);
         meleeSlamImpact(slamOrigin, slamRadius, slamColor, slamState.vel);
         flashScreen('rgba(255,100,0,0.30)', 350);
-        for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-          const d = slamOrigin.distanceTo(mesh.position.clone().setY(1.0));
-          if (d < slamRadius) {
-            const hp = mesh.position.clone().setY(1.0);
-            const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-            if (dummy) handleDummyHit(dummy, mesh, { damage: slamDummyDamage }, hp);
-            else emitHit(pid, `slam_${myId}_${Date.now()}_${pid}`, slamWeaponId, hp, false, slamHitDamage != null ? { damageOverride: slamHitDamage } : {});
-            _nudgeBotFromPoint(pid, mesh, slamOrigin, slamAb?.knockback || 0, slamAb?.launchVel || 0);
-            spawnHitParticle(hp);
-          }
+        for (const foe of foesInReach(slamRadius)) {
+          strikeFoe(foe, `slam_${myId}_${Date.now()}`, slamWeaponId, slamDummyDamage, slamHitDamage);
+          _nudgeBotFromPoint(foe.pid, foe.mesh, slamOrigin, slamAb?.knockback || 0, slamAb?.launchVel || 0);
         }
       }
       slamState = null;
@@ -50714,6 +50707,33 @@ function _meleeForwardXZ() {
   return fwd.normalize();
 }
 
+// Is there a clear line from your chest to theirs? (Heights count: a crate between you does, a crate below you does not.)
+function canSeeBody(mesh) {
+  const at = mesh.position;
+  return hasLineOfSight(camera.position.x, camera.position.z, at.x, at.z, camera.position.y - 0.4, at.y + (mesh._bodyScale || 1));
+}
+// Everybody a blow of yours may land on within `radius` of you, nearest first: alive, not on your side, in front of you if there is an
+// `arc` (the least cosine with `fwd`), on your own storey, and with no wall in between. Each comes as { pid, mesh, at, d, dx, dz }.
+function foesInReach(radius, { fwd = null, arc = null, up = 2.4, down = 3.4, high = 1, walls = true } = {}) {
+  const me = camera.position, found = [];
+  for (const pid in remoteMeshes) {
+    const mesh = remoteMeshes[pid], size = mesh._bodyScale || 1;
+    if (pid === myId || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    const dx = mesh.position.x - me.x, dz = mesh.position.z - me.z, d = Math.hypot(dx, dz), dy = mesh.position.y + 1 - me.y;
+    if (d > radius + (size - 1) * 0.7 || dy > up || dy < -down - (size - 1) * 2) continue;
+    if (arc !== null && d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < arc) continue;
+    if (walls && !canSeeBody(mesh)) continue;
+    found.push({ pid, mesh, d, dx, dz, at: new THREE.Vector3(mesh.position.x, mesh.position.y + high * size, mesh.position.z) });
+  }
+  return found.sort((a, b) => a.d - b.d);
+}
+// ...and landing it. `practice` is what a training dummy takes, `damage` what anyone else does (left out: the weapon's own).
+function strikeFoe({ pid, mesh, at }, id, weaponId, practice, damage) {
+  const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
+  if (dummy) handleDummyHit(dummy, mesh, { damage: practice }, at);
+  else emitHit(pid, `${id}_${pid}`, weaponId, at, false, damage != null ? { damageOverride: damage } : {});
+  spawnHitParticle(at);
+}
 function _nudgeBotFromPoint(pid, mesh, origin, knockback = 0, launchVel = 0) {
   const bot = resolveBot(pid);
   if (!bot) return;
@@ -50853,7 +50873,7 @@ function doMeleeMovementAbility(item, ab) {
     if (slamState) { slamState.vel = lift; slamState.type = 'jump'; }
     else slamState = { vel: lift, type: 'jump' };
   }
-  spawnAbilityAOEFX(camera.position.clone().setY(0.15), 1.2, ab.color || 0xaaccff);
+  spawnAbilityAOEFX(underfoot(0.15), 1.2, ab.color || 0xaaccff);
   flashScreen('rgba(180,230,255,0.18)', 180);
   playSoundEvent(item.id === 'knife' ? 'instakill_zip' : 'footstep', { volume: 0.75, pitch: 1.55, minGap: 40 });
 }
@@ -50871,23 +50891,12 @@ function doUppercutAbility(item, ab, now) {
   const reach = ab.reach || 2.6;
   let landed = 0;
   if (window.PVP_BACKROOMS?.active) landed = window.PVP_BACKROOMS.melee({ ...item, damage: ab.damage, range: reach }, fwd) ? 1 : 0;
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (!mesh.visible) continue;
-    const dx = mesh.position.x - origin.x, dz = mesh.position.z - origin.z, d = Math.hypot(dx, dz);
-    if (d > reach) continue;
-    if (d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < 0.35) continue;              // in front of you, not behind
-    const dy = mesh.position.y + 1.0 - origin.y;
-    if (dy < -2.2 || dy > 2.0) continue;
-    const p = players[pid];
-    const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-    if (!dummy && p && p.team && players[myId]?.team && p.team === players[myId].team) continue;
-    const hp = mesh.position.clone().setY(1.2);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: ab.damage }, hp);
-    else emitHit(pid, `uppercut_${myId}_${now}_${pid}`, ab.id || 'fists_uppercut', hp, false, { damageOverride: ab.damage });
-    if (ab.shove) comboShove(pid, mesh, ab.shove.mode === 'radial' ? dx : fwd.x, ab.shove.mode === 'radial' ? dz : fwd.z, ab.shove.force || 0, ab.shove.up ?? (ab.popVel || 9));
-    else _nudgeBotFromPoint(pid, mesh, origin, 1.2, ab.popVel || 9);
-    if (meleeCombo) meleeCombo.victim = pid;
-    spawnHitParticle(hp);
+  for (const foe of foesInReach(reach, { fwd, arc: 0.35, up: 2, down: 2.2, high: 1.2 })) {          // in front of you, not behind
+    strikeFoe(foe, `uppercut_${myId}_${now}`, ab.id || 'fists_uppercut', ab.damage, ab.damage);
+    const radial = ab.shove?.mode === 'radial';
+    if (ab.shove) comboShove(foe.pid, foe.mesh, radial ? foe.dx : fwd.x, radial ? foe.dz : fwd.z, ab.shove.force || 0, ab.shove.up ?? (ab.popVel || 9));
+    else _nudgeBotFromPoint(foe.pid, foe.mesh, origin, 1.2, ab.popVel || 9);
+    if (meleeCombo && !landed) meleeCombo.victim = foe.pid;
     landed++;
   }
   spawnAbilityAOEFX(origin.clone().setY(Math.max(0.15, origin.y - 1.5)), landed ? 1.8 : 1.1, ab.color || 0xffd9a0);
@@ -50902,21 +50911,12 @@ function doMeleePulseAbility(item, ab, now) {
   const radius = ab.radius || 3.5;
   const damage = ab.damage ?? item.damage;
   const color = ab.color || 0xffcc66;
-  spawnAbilityAOEFX(origin.clone().setY(0.15), radius, color);
+  spawnAbilityAOEFX(underfoot(0.15), radius, color);
   flashScreen('rgba(255,220,120,0.24)', 240);
   playSoundEvent(item.id === 'shock_baton' ? 'deflect_ping' : item.id === 'frying_pan' ? 'parry_deflect' : 'melee_heavy', { volume: 1.0 });
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    const targetPos = mesh.position.clone().setY(camera.position.y);
-    const d = origin.distanceTo(targetPos);
-    if (d > radius) continue;
-    const p = players[pid];
-    const dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-    if (!dummy && p && p.team && players[myId]?.team && p.team === players[myId].team) continue;
-    const hp = mesh.position.clone().setY(1.0);
-    if (dummy) handleDummyHit(dummy, mesh, { damage }, hp);
-    else emitHit(pid, `mpulse_${myId}_${now}_${pid}`, item.id, hp);
-    _nudgeBotFromPoint(pid, mesh, origin, ab.knockback || 0, ab.launchVel || 0);
-    spawnHitParticle(hp);
+  for (const foe of foesInReach(radius)) {
+    strikeFoe(foe, `mpulse_${myId}_${now}`, item.id, damage);
+    _nudgeBotFromPoint(foe.pid, foe.mesh, origin, ab.knockback || 0, ab.launchVel || 0);
   }
 }
 
@@ -51402,7 +51402,7 @@ function chainsawSputter(pressed) {
   const now = performance.now();
   if (now - _chainsawDryAt < 2200) return;
   _chainsawDryAt = now;
-  playSoundEvent('dryfire', { volume: 0.8, minGap: 0 });
+  playSoundEvent('dry_fire', { volume: 0.8, minGap: 0 });
   flashAbilityName(pressed ? 'OUT OF FUEL — RESPAWN TO REFILL' : 'OUT OF FUEL');
 }
 
@@ -51415,7 +51415,7 @@ function updateChainsawFuel(dt) {
     chainsawFuel = Math.max(0, chainsawFuel - (it.ability?.fuelDrain || 12) * dt);
     if (chainsawFuel <= 0) {
       meleeAbilityBuff = null;                                    // it coughs, and it is just a lump of iron now
-      playSoundEvent('dryfire', { volume: 0.9, minGap: 0 });
+      playSoundEvent('dry_fire', { volume: 0.9, minGap: 0 });
       showAnnouncement('OUT OF FUEL', 'The saw is dead until you respawn', '#ff9a2a', 1600);
       updateAbilityHUD();
     }
@@ -51538,20 +51538,10 @@ function comboFlair(st) {                                       // the parts of 
 }
 function comboAoe(item, now, o) {
   const origin = camera.position.clone(), fwd = _meleeForwardXZ(), r = o.radius || 3, pw = o.power || 1;
-  let landed = 0; const hits = [];
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (pid === myId || !mesh.visible || players[pid]?.dead) continue;
-    const dx = mesh.position.x - origin.x, dz = mesh.position.z - origin.z, d = Math.hypot(dx, dz);
-    if (d > r) continue;
-    if (o.arc != null && d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < o.arc) continue;
-    const dy = mesh.position.y + 1.0 - origin.y;
-    if (dy < -3.4 || dy > 2.4) continue;
-    const p = players[pid], dummy = TRAINING_DUMMIES.find(dd => dd.id === pid);
-    if (!dummy && p && p.team && players[myId]?.team && p.team === players[myId].team) continue;
-    if (!dummy && friendlyFireBlocked(pid, myId)) continue;
-    const hp = mesh.position.clone().setY(1.2);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: o.damage }, hp);
-    else emitHit(pid, `combo_${o.id}_${myId}_${now}_${pid}`, o.id, hp, false, { damageOverride: o.damage });
+  const foes = foesInReach(r, { fwd, arc: o.arc ?? null, high: 1.2 }), landed = foes.length;
+  for (const foe of foes) {
+    const { pid, mesh, dx, dz } = foe;
+    strikeFoe(foe, `combo_${o.id}_${myId}_${now}`, o.id, o.damage, o.damage);
     if (o.shove) {
       const S = o.shove, mode = S.mode || 'radial', og = meleeCombo && meleeCombo.origin;
       let ux = dx, uz = dz;
@@ -51560,12 +51550,9 @@ function comboAoe(item, now, o) {
       else if (mode === 'origin' && og) { ux = og.x - mesh.position.x; uz = og.z - mesh.position.z; }
       comboShove(pid, mesh, ux, uz, S.force || 0, S.up || 0);
     } else _nudgeBotFromPoint(pid, mesh, origin, o.knock || 0, o.launch || 0);
-    spawnHitParticle(hp);
-    if (pw > 1) comboHitSparks(hp, o.color, pw, fwd);
-    hits.push([pid, d]);
-    landed++;
+    if (pw > 1) comboHitSparks(foe.at, o.color, pw, fwd);
   }
-  if (meleeCombo && hits.length) meleeCombo.victim = hits.sort((a, b) => a[1] - b[1])[0][0];     // the next press goes after the nearest one
+  if (meleeCombo && landed) meleeCombo.victim = foes[0].pid;     // the next press goes after the nearest one
   if(landed&&activeSlot==='melee')meleeModels[selectedMeleeIdx]?._onFoundryImpact?.(origin.clone().addScaledVector(fwd,.8));
   spawnAbilityAOEFX(origin.clone().setY(Math.max(0.15, origin.y - 1.5)), Math.min(r, 4.6), o.color || 0xffcc66);
   flashScreen(landed ? 'rgba(255,220,150,' + Math.min(0.5, 0.26 * pw).toFixed(2) + ')' : 'rgba(255,230,190,0.10)', landed ? 220 + 60 * (pw - 1) : 120);
@@ -51957,8 +51944,8 @@ function activateMeleeAbility() {
   else if (ab.type === 'melee_eat') {
     socket.emit('healSelf', { amount: ab.heal || 40 });
     const me = players[myId];
-    if (me) { me.hp = Math.min(Math.max(300, adminHpSetting()), (me.hp || 0) + (ab.heal || 40)); updateHealthHUD(me.hp); }
-    spawnHitParticle(camera.position.clone().setY(1.3));
+    if (me) { me.hp = Math.min(matchMaxHp(), (me.hp || 0) + (ab.heal || 40)); updateHealthHUD(me.hp); }
+    spawnHitParticle(underfoot(1.3));
     startUseAnim('melee', item, 'eat');             // lifted to the mouth, bitten down
     flashAbilityName(ab.name);
   }
@@ -52043,12 +52030,12 @@ function activateMeleeAbility() {
         // Yank them in, then the cane actually lands — it wasn't dealing any
         // damage at all before, just repositioning the target.
         if (ab.damage) {
-          const hitPos = (mesh || { position: camera.position }).position.clone().setY(1.0);
+          const hitPos = mesh ? mesh.position.clone() : camera.position.clone(); if (mesh) hitPos.y += 1;
           const dummy = TRAINING_DUMMIES.find(d => d.id === bestPid);
           if (dummy) handleDummyHit(dummy, mesh, { damage: ab.damage }, hitPos);
           else emitHit(bestPid, `pull_${myId}_${now}`, item.id, hitPos);
         }
-        spawnHitParticle(camera.position.clone().setY(1.0));
+        spawnHitParticle(underfoot(1));
       } else {
         // Remote player — tell server to teleport them via emitHit hack (skip; no-op)
       }
@@ -52181,7 +52168,7 @@ function activateAbility() {
     if (isOutOfBoundsXZ(camera.position.x, camera.position.z)) { killLocalOutOfBounds(); return; }
     resolveWallCollisions();
     flashAbilityName(ab.name);
-    spawnHitParticle(camera.position.clone().setY(1.65));
+    spawnHitParticle(camera.position.clone());
   }
   else if (ab.type === 'blade_charge') {
     doBladeCharge(ab);
@@ -52214,27 +52201,22 @@ function _applyRootToTarget(pid, ms, color = 0x9fe8ff) {
   if (mesh) spawnAbilityAOEFX(mesh.position.clone().setY(mesh.position.y + 0.9), 0.75, color);
 }
 
+// Who a straight beam strikes first (a head and a body each), unless a wall, the floor or a hill is struck before them.
+const _rayRel = new THREE.Vector3();
 function _nearestAbilityRayHit(origin, dir, range, radius = 0.65) {
-  let best = null;
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (!mesh.visible || players[pid]?.dead) continue;
-    if (friendlyFireBlocked(pid, myId)) continue;
-    const sc = mesh._bodyScale || 1;                                          // (a giant's spheres are as big as it is)
-    const hm = mesh._hitMul || 1;
-    const r2Body = (radius * sc * hm) * (radius * sc * hm), r2Head = (0.32 * sc * hm) * (0.32 * sc * hm);
-    if (sc === 1 && !hasLineOfSight(origin.x, origin.z, mesh.position.x, mesh.position.z)) continue;
-    const pts = [
-      { p: new THREE.Vector3(mesh.position.x, mesh.position.y + 1.55 * sc, mesh.position.z), r2: r2Head, head: true },
-      { p: new THREE.Vector3(mesh.position.x, mesh.position.y + 0.95 * sc, mesh.position.z), r2: r2Body, head: false },
-    ];
-    for (const s of pts) {
-      const rel = s.p.clone().sub(origin);
-      const t = rel.dot(dir);
-      if (t < 0 || t > range) continue;
-      const closest = origin.clone().addScaledVector(dir, t);
-      if (closest.distanceToSquared(s.p) <= s.r2 && (!best || t < best.t)) {
-        best = { pid, mesh, t, pos: closest, headshot: s.head, miss: s.head ? Math.sqrt(closest.distanceToSquared(s.p)) : null };
-      }
+  let best = null, wall = -1;
+  for (const pid in remoteMeshes) {
+    const mesh = remoteMeshes[pid];
+    if (!mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    const sc = mesh._bodyScale || 1, hm = mesh._hitMul || 1;                    // (a giant's spheres are as big as it is)
+    for (const head of [true, false]) {
+      const r = (head ? 0.32 : radius) * sc * hm;
+      _rayRel.set(mesh.position.x, mesh.position.y + (head ? 1.55 : 0.95) * sc, mesh.position.z).sub(origin);
+      const t = _rayRel.dot(dir), off2 = _rayRel.lengthSq() - t * t;
+      if (t < 0 || t > range || off2 > r * r || best && t >= best.t) continue;
+      if (wall < 0) wall = surfaceDistance(origin, dir, range);
+      if (sc === 1 && t - Math.sqrt(r * r - off2) > wall) continue;
+      best = { pid, mesh, t, pos: origin.clone().addScaledVector(dir, t), headshot: head, miss: head ? Math.sqrt(Math.max(0, off2)) : null };
     }
   }
   return best;
@@ -52498,6 +52480,29 @@ function javelinWallDistance(origin, dir, limit) {
     if (d <= limit && d < nearest) nearest = d;
   }
   return nearest;
+}
+// How far along a ray the level itself is: a wall, the floor or a hillside. Infinity if nothing is within `limit`.
+function surfaceDistance(origin, dir, limit) {
+  let d = javelinWallDistance(origin, dir, limit);
+  const end = Math.min(d, limit), hill = terrainHit(origin.x, origin.y, origin.z, origin.x + dir.x * end, origin.y + dir.y * end, origin.z + dir.z * end);
+  if (hill <= 1) d = hill * end;
+  if (dir.y < 0 && origin.y > GROUND_PLANE_Y) {
+    const floor = (GROUND_PLANE_Y - origin.y) / dir.y;
+    if (floor < d && floor <= limit && floorExistsAt(origin.x + dir.x * floor, origin.z + dir.z * floor)) d = floor;
+  }
+  return d;
+}
+// 🎯 A round leaves the muzzle, a hand's width below and to the right of your eye. Fired straight ahead from there it always landed that
+// far off the crosshair. This turns `dir` so the round crosses the crosshair at whatever is under it. With somebody (or a wall) closer
+// than the end of the barrel, the round starts at the eye instead: a muzzle poking through a wall or a body neither shoots through the
+// one nor misses the other.
+const _aimLine = new THREE.Vector3();
+function aimFromMuzzle(muzzle, dir) {
+  const eye = camera.position, reach = _aimLine.copy(muzzle).sub(eye).length();
+  const wall = surfaceDistance(eye, dir, 90), body = _nearestAbilityRayHit(eye, dir, Math.min(90, wall), 0.65);
+  const at = Math.min(90, wall, body ? body.t : Infinity);
+  if (at < reach + 0.35 || reach > 0.01 && javelinWallDistance(eye, _aimLine.divideScalar(reach), reach) <= reach) muzzle.copy(eye);
+  else dir.multiplyScalar(at).add(eye).sub(muzzle).normalize();
 }
 function javelinEnemyPosition(pid, mesh, out) {
   if (pid === myId || !mesh?.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) return null;
@@ -53252,12 +53257,16 @@ function updateMosquito(dt) {
   euler.y += yaw * step; euler.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, euler.x + pitch * step));
   camera.quaternion.setFromEuler(euler);
 }
+// Where a beam stops: in whoever it struck, on the wall behind, or at the end of its reach.
+function beamEnd(hit, origin, dir, range) {
+  return hit ? hit.pos.clone() : origin.clone().addScaledVector(dir, Math.min(range, surfaceDistance(origin, dir, range)));
+}
 function fireHitscanShot(origin, dir, weaponId, wStats) {
   if(weaponId==='hellfire'){fireHellfireBeam(origin,dir,true);return;}
   if (weaponId === 'volt_arc') { fireVoltArc(origin, dir, null, true); return; }
   const range = wStats.hitscanRange || 70;
   const hit = _nearestAbilityRayHit(origin, dir, range, 0.6);
-  const end = hit ? hit.pos.clone() : origin.clone().addScaledVector(dir, range);
+  const end = beamEnd(hit, origin, dir, range);
   if (weaponId === 'frost_blaster') {                           // the Freeze Ray: a wide pale bolt, it only fires once
     _spawnAbilityBeam(origin, end, 0x9fe8ff, 0.06, 260);
     _spawnAbilityBeam(origin, end, 0xffffff, 0.020, 200);
@@ -53278,7 +53287,7 @@ function fireTaserWire(origin, dir) {
   const spec = currentWeapon.wireOnHit || { dur: 2000, tickMs: 200, tickDmg: 10, stun: true };
   const hit = _nearestAbilityRayHit(origin, dir, 55, 0.7);
   if (!hit) {
-    _spawnAbilityBeam(origin, origin.clone().addScaledVector(dir, 55), 0xffff55, 0.010, 140);
+    _spawnAbilityBeam(origin, beamEnd(null, origin, dir, 55), 0xffff55, 0.010, 140);
     return;
   }
   taserWire = { targetId: hit.pid, until: Date.now() + spec.dur, lastTickAt: 0, tickMs: spec.tickMs, tickDmg: spec.tickDmg };
@@ -53345,11 +53354,12 @@ function fireRailgunCharge() {
   const muzzleWorld = new THREE.Vector3();
   model._flash.getWorldPosition(muzzleWorld);
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  aimFromMuzzle(muzzleWorld, dir);
   socket.emit('shoot', { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'railgun' });
   playWeaponSound('railgun', { baseWeapon: currentWeapon, volume: 1.1 + t * 0.4 });
   const range = 90;
   const hit = _nearestAbilityRayHit(muzzleWorld, dir, range, 0.65);
-  const end = hit ? hit.pos.clone() : muzzleWorld.clone().addScaledVector(dir, range);
+  const end = beamEnd(hit, muzzleWorld, dir, range);
   if (_modelSkinLook.railgun && _modelSkinLook.railgun.beam === 'void') _spawnVoidBeam(muzzleWorld, end, 0.025 + t * 0.05);
   else if (crimson) spawnCrimsonRailBeam(muzzleWorld, dir, muzzleWorld.distanceTo(end), t);
   else {
@@ -53376,9 +53386,10 @@ function doCyroclasmLaser(w, ab) {
   pool.ammo = 0; ammo = 0; updateAmmoHUD();
   const origin = _abilityMuzzleOrigin(new THREE.Vector3(0, -0.08, -0.42));
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  aimFromMuzzle(origin, dir);
   const range = 72;
   const hit = _nearestAbilityRayHit(origin, dir, range, 0.72);
-  const end = hit ? hit.pos.clone() : origin.clone().addScaledVector(dir, range);
+  const end = beamEnd(hit, origin, dir, range);
   _spawnAbilityBeam(origin, end, 0xbdf3ff, 0.055, 220);
   _spawnAbilityBeam(origin, end, 0xffffff, 0.018, 180);
   spawnAbilityAOEFX(end.clone(), hit ? 1.2 : 0.55, 0xbdf3ff);
@@ -53397,6 +53408,7 @@ function doBallLightning(w, ab) {
   if (reloading) return;
   const origin = _abilityMuzzleOrigin(new THREE.Vector3(0, -0.05, -0.55));
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  aimFromMuzzle(origin, dir);
   const id = `ball_lightning_${myId}_${Date.now()}`;
   playWeaponSound('storm_bloom_ball', { baseWeapon: w, volume: 1.22 });
   spawnElectricDischarge(origin,0x75dfff,.73);
@@ -53434,7 +53446,7 @@ function doBladeCharge(ab) {
     const dx = best.x - camera.position.x, dz = best.z - camera.position.z;
     if (Math.hypot(dx, dz) < 2.6) {
       const mesh = remoteMeshes[bestPid];
-      const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(best.x, 1, best.z);
+      const hp = new THREE.Vector3(best.x, (mesh ? mesh.position.y : best.y || 0) + 1, best.z);
       emitHit(bestPid, `blade_${myId}_${Date.now()}`, 'lancer_blade', hp);
       spawnHitParticle(hp);
       showAnnouncement('⚔️ SKEWERED', '', '#ff7755', 700);
@@ -53509,6 +53521,7 @@ function fireCrossbowCharge() {
   const muzzleWorld = new THREE.Vector3();
   model._flash.getWorldPosition(muzzleWorld);
   const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  aimFromMuzzle(muzzleWorld, d);
 
   socket.emit('shoot', { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z, dx: d.x, dy: d.y, dz: d.z, weapon: weaponId });
   playWeaponSound(weaponId, { baseWeapon: currentWeapon, volume: 1 + chargeMs / 3500 });
@@ -53523,9 +53536,8 @@ function fireCrossbowCharge() {
 }
 
 function doAbilityAOE(ab) {
-  const origin = camera.position.clone();
   // Place the visual at ground level so it's visible from first-person
-  const groundPos = origin.clone().setY(0.15);
+  const groundPos = underfoot(0.15);
   spawnAbilityAOEFX(groundPos, ab.radius, ab.color || 0xff8800);
 
   // Paintball Splat Bomb: extra paint burst FX + screen flash
@@ -53534,19 +53546,7 @@ function doAbilityAOE(ab) {
     flashScreen('rgba(255,68,255,0.30)', 350);
   }
 
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    const dist = origin.distanceTo(mesh.position.clone().setY(1.0));
-    if (dist < (ab.radius || 3)) {
-      const target = mesh.position.clone().setY(1.0);
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) {
-        handleDummyHit(dummy, mesh, { damage: ab.damage || currentWeapon.damage }, target);
-      } else {
-        emitHit(pid, `aoe_${myId}_${Date.now()}_${pid}`, currentWeapon.id, target);
-      }
-      spawnHitParticle(target);
-    }
-  }
+  for (const foe of foesInReach(ab.radius || 3)) strikeFoe(foe, `aoe_${myId}_${Date.now()}`, currentWeapon.id, ab.damage || currentWeapon.damage);
 }
 
 function spawnSplatBombFX(origin) {
@@ -54154,6 +54154,7 @@ function tryShoot() {
     const lock = adminAimbotTarget();
     if (lock) baseDir = lock.pos.clone().sub(camera.position).normalize();
   }
+  aimFromMuzzle(muzzleWorld, baseDir);
   let trickShotTarget = null;
 
   // Apply ability buff for this shot
@@ -54170,8 +54171,7 @@ function tryShoot() {
     const spec = wStats.trickShot;
     const lockedPid = gunslingerLocked ? gunslingerLockTargetId : null;
     const mesh = lockedPid && remoteMeshes[lockedPid];
-    if (mesh && mesh.visible && !players[lockedPid]?.dead && !friendlyFireBlocked(lockedPid, myId)
-        && hasLineOfSight(camera.position.x, camera.position.z, mesh.position.x, mesh.position.z)) {
+    if (mesh && mesh.visible && !players[lockedPid]?.dead && !friendlyFireBlocked(lockedPid, myId) && canSeeBody(mesh)) {
       const hitPos = mesh.position.clone().setY(mesh.position.y + 1.05);
       const direct = hitPos.clone().sub(muzzleWorld);
       if (direct.lengthSq() > 0.0001) {
@@ -54248,7 +54248,7 @@ function tryShoot() {
         const mesh = remoteMeshes[T.pid];
         if (!mesh || !mesh.visible || players[T.pid]?.dead || friendlyFireBlocked(T.pid, myId)) return;
         const hitPos = mesh.position.clone().setY(mesh.position.y + 1.05);
-        if (!hasLineOfSight(camera.position.x, camera.position.z, mesh.position.x, mesh.position.z)) return;
+        if (!canSeeBody(mesh)) return;
         spawnHitParticle(hitPos);
         emitHit(T.pid, id, shotWeaponId, hitPos, false);
       }, wait);
@@ -54526,19 +54526,28 @@ function tryMelee() {
   if (struck) spawnHitParticle(struck);   // a miss leaves no flash at the end of your reach
 }
 
+// Who a swing lands on: of everybody within its reach, in front of you, on your storey and not behind a wall, the one nearest the crosshair.
+function meleeTarget(range) {
+  const me = camera.position, forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
+  let best = null, bestDot = 0.55;
+  for (const pid in remoteMeshes) {
+    const mesh = remoteMeshes[pid], size = mesh._bodyScale || 1;
+    if ((!mesh.visible && !mesh._ragdoll) || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
+    const dir = mesh.position.clone().sub(me).setY(0), dist = dir.length();
+    if (dist > range + (size - 1) * 0.7 * (mesh._hitMul || 1)) continue;
+    const under = me.y - 1.65 - (mesh.position.y + 1.8 * size), over = mesh.position.y - (me.y + 0.15);   // the gap between your feet and their head, their feet and yours
+    if (under > 1 || over > 1) continue;
+    const dot = dist < 0.05 ? 1 : forward.dot(dir.divideScalar(dist));
+    if (dot < bestDot || !canSeeBody(mesh)) continue;
+    best = { pid, mesh, dir }; bestDot = dot;
+  }
+  return best;
+}
 // The part of a melee swing that finds and hurts the target. Returns where it landed, or null for a miss.
 function meleeStrikeScan(item, soundId, sawDry, now) {
-  const forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
   let hitPos = null;
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if ((!mesh.visible && !mesh._ragdoll) || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
-    const toTarget = mesh.position.clone().sub(camera.position);
-    toTarget.y = 0;
-    const dist = toTarget.length();
-    if (dist > item.range + ((mesh._bodyScale || 1) - 1) * 0.7 * (mesh._hitMul || 1) || dist < 0.05) continue;
-    const dir = toTarget.normalize();
-    if (forward.dot(dir) < 0.55) continue;
-    if (soundId === 'knife' && !hasLineOfSight(camera.position.x,camera.position.z,mesh.position.x,mesh.position.z,camera.position.y-.4,mesh.position.y+1)) continue;
+  const target = meleeTarget(item.range);
+  for (const { pid, mesh, dir } of target ? [target] : []) {
     hitPos = mesh.position.clone(); hitPos.y += 1.0 * (mesh._bodyScale || 1);
     meleeModels[selectedMeleeIdx]?._onFoundryContact?.(hitPos);
     if (soundId !== 'chainsaw' || sawDry) {
@@ -54581,7 +54590,7 @@ function meleeStrikeScan(item, soundId, sawDry, now) {
       const healAmt = healPerHit * mult;
       socket.emit('healSelf', { amount: healAmt });
       const me = players[myId];
-      if (me) { me.hp = Math.min(Math.max(300, adminHpSetting()), (me.hp || 300) + healAmt); updateHealthHUD(me.hp); }
+      if (me) { me.hp = Math.min(matchMaxHp(), (me.hp || 300) + healAmt); updateHealthHUD(me.hp); }
       flashScreen('rgba(136,0,34,0.18)', 200);
     }
     // 🔥 Burn DOT (fire_poker) — drop a small burn zone at target
@@ -54615,9 +54624,8 @@ function meleeStrikeScan(item, soundId, sawDry, now) {
     if (item.chainOnHit) {
       const { radius, mult } = item.chainOnHit;
       for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
-        if (pid2 === pid) continue;
-        if (mesh.position.distanceTo(mesh2.position) > radius) continue;
-        const hp2 = mesh2.position.clone().setY(1.0);
+        if (!splashes(pid2, mesh2, mesh, radius)) continue;
+        const hp2 = mesh2.position.clone(); hp2.y += 1.0;
         const d2 = TRAINING_DUMMIES.find(d => d.id === pid2);
         if (d2) handleDummyHit(d2, mesh2, { weaponId: item.id, dmgMult: mult }, hp2);
         else emitHit(pid2, `chain_${myId}_${now}_${pid2}`, item.id, hp2);
@@ -54628,9 +54636,8 @@ function meleeStrikeScan(item, soundId, sawDry, now) {
     if (item.aoeOnSwing) {
       const radius = item.aoeOnSwing;
       for (const [pid2, mesh2] of Object.entries(remoteMeshes)) {
-        if (pid2 === pid) continue;
-        if (mesh.position.distanceTo(mesh2.position) > radius) continue;
-        const hp2 = mesh2.position.clone().setY(1.0);
+        if (!splashes(pid2, mesh2, mesh, radius)) continue;
+        const hp2 = mesh2.position.clone(); hp2.y += 1.0;
         const d2 = TRAINING_DUMMIES.find(d => d.id === pid2);
         if (d2) handleDummyHit(d2, mesh2, { weaponId: item.id }, hp2);
         else emitHit(pid2, `melee_aoe_${myId}_${now}_${pid2}`, item.id, hp2);
@@ -54642,6 +54649,10 @@ function meleeStrikeScan(item, soundId, sawDry, now) {
   return hitPos;
 }
 
+// Does a blow on `struck` carry over to this one beside them?
+function splashes(pid, mesh, struck, radius) {
+  return mesh !== struck && mesh.visible && !players[pid]?.dead && !friendlyFireBlocked(pid, myId) && struck.position.distanceTo(mesh.position) <= radius;
+}
 let meleeStrike = null;   // { item, soundId, sawDry, at, until }: a blow still on its way down (the Frying Pan)
 function updateMeleeStrike() {
   const st = meleeStrike;
@@ -54709,7 +54720,7 @@ function startMedkitHeal(item) {
       me.hp = Math.max(1, Math.min(maxHp, me.hp + amount));
       updateHealthHUD(me.hp);
     }
-    spawnHitParticle(camera.position.clone().setY(1.4));
+    spawnHitParticle(underfoot(1.4));
     flashScreen('rgba(68,255,136,0.18)', 220);
     pushFeedLine('MEDKIT COMPLETE', `+${amount} HP`, '#66ddaa', false);
   }, duration);
@@ -54795,7 +54806,7 @@ function doGrappleHook(item) {
   if (!target) {
     showAnnouncement('GRAPPLE', 'No hook point', '#aaccff', 650);
     supportRechargeUntil[item.id] = Date.now() + 400;   // nothing was hooked: only a short fumble, not the full recharge
-    playSoundEvent('dryfire', { volume: 0.55, pitch: 1.25, minGap: 80 });
+    playSoundEvent('dry_fire', { volume: 0.55, pitch: 1.25, minGap: 80 });
     return;
   }
 
@@ -54869,7 +54880,7 @@ function doAirBlaster(item) {
     const strength = (item.pushVel || 24) * (0.18 + 0.82 * distanceFalloff) * (0.35 + 0.65 * straightBonus);
     if (strength < 3.2) return;
     hitSomething = true;
-    spawnAbilityAOEFX(pos.clone().setY(1.0), 0.9 + strength * 0.035, 0xbfefff);
+    spawnAbilityAOEFX(pos.clone().setY((isBot ? remoteMeshes[ref?.id]?.position.y || 0 : 0) + 1), 0.9 + strength * 0.035, 0xbfefff);
     playSoundEvent('air_launch', { position: pos, remote: true, volume: 0.85, minGap: 80 });
     if (isBot && ref) {
       ref.kbVX = (ref.kbVX || 0) + dirTo.x * strength;
@@ -54953,10 +54964,10 @@ function _trySupportEffect(item, now) {
     socket.emit('healSelf', { amount: item.heal });
     const me = players[myId];
     if (me) {
-      me.hp = Math.max(1, Math.min(Math.max(300, adminHpSetting()), me.hp + item.heal - (item.selfDamage || 0)));
+      me.hp = Math.max(1, Math.min(matchMaxHp(), me.hp + item.heal - (item.selfDamage || 0)));
       updateHealthHUD(me.hp);
     }
-    spawnHitParticle(camera.position.clone().setY(1.4));
+    spawnHitParticle(underfoot(1.4));
     // 💚 Heal Gun: also mend nearby ally bots
     if (item.allyHeal) {
       const r = item.allyHealRadius || 12;
@@ -54967,7 +54978,7 @@ function _trySupportEffect(item, now) {
         bot.hp = Math.min(bot.maxHp || 300, bot.hp + item.allyHeal);
         if (players[bot.id]) players[bot.id].hp = bot.hp;
         const mesh = remoteMeshes[bot.id];
-        if (mesh) spawnAbilityAOEFX(mesh.position.clone().setY(1.2), 0.7, 0x44ff88);
+        if (mesh) spawnAbilityAOEFX(mesh.position.clone().setY(mesh.position.y + 1.2), 0.7, 0x44ff88);
         mended++;
       }
       flashScreen('rgba(68,255,136,0.14)', 220);
@@ -54985,7 +54996,7 @@ function _trySupportEffect(item, now) {
       pool.reserve = Math.min(w.reserve, pool.reserve + Math.ceil(w.reserve * item.refill));
     });
     updateAmmoHUD();
-    spawnHitParticle(camera.position.clone().setY(1.4));
+    spawnHitParticle(underfoot(1.4));
     return;
   }
 
@@ -55449,6 +55460,7 @@ function throwSupportItem(item) {
   camera.getWorldPosition(origin);
   origin.add(new THREE.Vector3(0.12, -0.18, -0.30).applyQuaternion(camera.quaternion));
   playSoundEvent('grenade_throw', { volume: 0.85, minGap: 0 });
+  if (javelinWallDistance(camera.position, origin.clone().sub(camera.position).normalize(), 0.5) < 0.5) origin.copy(camera.position);   // nose to a wall: not from the far side of it
   if (item.id === 'black_hole_seed') playSoundEvent('blackhole_activate', { volume: 1.05 });
 
   // Arc: slightly upward from aim direction
