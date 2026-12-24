@@ -1313,6 +1313,9 @@
     'Building the map…': '正在搭地图…',
     'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
     // ── p08 ── a match: your own death, the words at the top, how each mode begins and ends
+    'CLAYMORE ARMED': '阔剑地雷放好了', 'C4 PLACED': 'C4 放好了', 'MINI TURRET': '小炮台', '{n} HP · zaps nearby enemies': '{n} 点血 · 自动打附近的敌人',
+    'TESLA COIL': '特斯拉线圈', 'BEE JAR': '蜜蜂罐', 'CARE PACKAGE': '空投补给', 'NO ROOM HERE': '这里放不下', 'Put it on solid ground': '要放在实地上',
+    'Full Heal': '血加满', 'Adrenaline 10s': '肾上腺素 10 秒', 'Nano Shield 8s': '纳米护盾 8 秒', 'Full Ammo': '子弹加满', 'Mass Frost': '敌人全部变慢',
     '{who} got you': '你被 {who} 打倒了', 'You fell': '你掉下去了', 'You got yourself': '你把自己打倒了', 'You are down': '你倒下了',
     'Enemy {n}': '敌人 {n} 号', 'Ally {n}': '队友 {n} 号', 'Trooper {a}-{b}': '敌兵 {a}-{b}', 'Zombie': '丧尸', 'Headshot': '爆头',
     'Back in {n} s': '{n} 秒后回来', '{n} lives left': '还剩 {n} 条命', 'Back soon. You can change your gear': '马上回来，可以换把武器',
