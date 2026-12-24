@@ -5,83 +5,34 @@
 <title>PVP Arena Weapon Stats</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Every number the game uses for every weapon: damage, fire rate, falloff, recoil, spread, bullet speed. Read straight from the game's code.">
+<link rel="stylesheet" href="windows.css"><link rel="stylesheet" href="pages.css">
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; background: #1a1a1a; color: #e4e4e4; line-height: 1.5; }
-  a { color: #58a6ff; text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  header.topbar { background: linear-gradient(90deg, #c91414 0%, #7a0000 100%); color: #fff; padding: 14px 24px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-  header.topbar .title { font-size: 24px; font-weight: 800; letter-spacing: 2px; }
-  header.topbar .tagline { font-size: 12px; opacity: .85; margin-top: 2px; }
-  header.topbar .links { float: right; display: flex; gap: 8px; }
-  header.topbar .links a { background: #fff; color: #c91414; padding: 8px 14px; border-radius: 4px; font-weight: bold; font-size: 13px; }
-  main { max-width: 1400px; margin: 0 auto; padding: 24px 20px 40px; }
-  h1 { font-size: 30px; margin: 0 0 6px; color: #ffcc44; border-bottom: 2px solid #444; padding-bottom: 10px; }
-  h2 { font-size: 21px; margin: 34px 0 10px; color: #ffaa44; border-bottom: 1px solid #333; padding-bottom: 6px; }
-  .lead { color: #bbb; font-size: 14px; margin: 14px 0 18px; padding: 12px 14px; background: #1f1f1f; border-left: 4px solid #c91414; border-radius: 3px; }
-  details.how { background: #232323; border: 1px solid #333; border-radius: 6px; padding: 4px 16px 10px; margin: 0 0 18px; }
-  details.how summary { cursor: pointer; padding: 10px 0; font-weight: 700; color: #ffcc44; letter-spacing: .5px; }
-  details.how dl { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 8px 18px; margin: 6px 0 0; font-size: 13px; }
-  details.how dt { color: #ffcc44; font-weight: 700; }
-  details.how dd { margin: 0; color: #cfcfcf; }
-  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 12px 0; }
-  .controls input[type=search] { background: #232323; border: 1px solid #444; color: #eee; padding: 9px 12px; border-radius: 5px; min-width: 220px; font-size: 14px; }
-  .chip { background: #262626; border: 1px solid #3a3a3a; color: #ccc; padding: 6px 12px; border-radius: 16px; font-size: 12px; cursor: pointer; user-select: none; }
-  .chip.on { background: #5a1a1a; border-color: #c91414; color: #fff; }
-  .controls label { font-size: 13px; color: #aaa; display: flex; align-items: center; gap: 6px; cursor: pointer; }
-  .count { color: #888; font-size: 13px; margin-left: auto; }
-  .tablewrap { overflow-x: auto; border: 1px solid #2e2e2e; border-radius: 6px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { background: #2a2a2a; color: #ffcc44; text-align: right; padding: 9px 10px; border-bottom: 2px solid #444; font-weight: 600; white-space: nowrap; cursor: pointer; position: sticky; top: 0; user-select: none; }
-  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; z-index: 1; }
-  th:first-child { z-index: 2; }
-  th.sorted::after { content: ' \25BE'; } th.sorted.asc::after { content: ' \25B4'; }
-  th.grp { text-align: center; color: #888; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; cursor: default; border-bottom: 1px solid #3a3a3a; }
-  td { padding: 7px 10px; border-bottom: 1px solid #262626; text-align: right; white-space: nowrap; background: #1a1a1a; }
-  tr.row:nth-child(4n+1) td, tr.row:nth-child(4n+2) td { background: #1d1d1d; }
-  tr.row { cursor: pointer; }
-  tr.row:hover td { background: #272020; }
-  td .nm { font-weight: 700; color: #fff; }
-  td .sub { display: block; font-size: 11px; color: #888; }
-  .dim { color: #777; }
-  .tag { display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 9px; background: #44324a; color: #cc99ff; margin-left: 6px; vertical-align: middle; }
-  .hot { color: #ff9966; } .cool { color: #88ddff; } .good { color: #8be29b; }
-  tr.detail td { background: #151515; text-align: left; white-space: normal; padding: 14px 18px 18px; border-bottom: 2px solid #333; }
-  .dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 28px; }
-  .dgrid h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #888; }
-  .kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; font-size: 13px; }
-  .kv span:nth-child(odd) { color: #aaa; } .kv span:nth-child(even) { color: #fff; text-align: right; }
-  .rangetable { border-collapse: collapse; font-size: 12px; margin-top: 4px; }
-  .rangetable td, .rangetable th { padding: 3px 8px; text-align: center; background: none; border: 0; position: static; cursor: default; }
-  .rangetable th { color: #888; font-weight: 400; font-size: 11px; border-bottom: 1px solid #333; }
-  .bars { display: flex; align-items: flex-end; gap: 3px; height: 60px; margin-top: 8px; }
-  .bars div { flex: 1; background: linear-gradient(#ffcc44, #c97a14); border-radius: 2px 2px 0 0; min-height: 2px; }
-  ul.traits { margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: #ccc; }
-  footer { color: #777; font-size: 12px; text-align: center; margin-top: 36px; }
-  @media (max-width: 800px) { main { padding: 16px 12px; } header.topbar .links { display: none; } details.how dl { grid-template-columns: 1fr; } }
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 20px 48px; }
+  .how { margin: 0 0 18px; padding: 0 16px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-bg); } .how summary { padding: 12px 0; font-weight: 700; } .how dl { display: grid; grid-template-columns: minmax(130px, 200px) 1fr; gap: 8px 18px; margin: 0 0 14px; } .how dt { font-weight: 700; } .how dd { margin: 0; color: var(--w-dim); }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0; } .controls .field { flex: 0 1 260px; } .controls label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; } .controls input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--w-accent); } #types { flex: 1 1 100%; } #count { margin-left: auto; color: var(--w-dim); }
+  .table th { text-align: right; white-space: nowrap; cursor: pointer; user-select: none; } .table td { text-align: right; white-space: nowrap; background: var(--w-page); } th.sorted { color: var(--w-accent); } th.sorted::after { content: ' \25BE'; } th.sorted.asc::after { content: ' \25B4'; }
+  .table > table > * > tr > :first-child { position: sticky; left: 0; z-index: 1; text-align: left; } th.grp { text-align: center; cursor: default; }
+  tr.row { cursor: pointer; } tr.row:hover td { background: var(--w-bg); } .sub { display: block; color: var(--w-dim); font-size: 14px; } .dim { color: var(--w-dim); } .good { color: var(--w-good); }
+  tr.detail > td { position: static !important; background: var(--w-bg); text-align: left; white-space: normal; padding: 16px; } .dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px 28px; max-width: min(1340px, calc(100vw - 60px)); } .dgrid h4 { margin: 0 0 6px; color: var(--w-dim); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; } .kv span:nth-child(odd) { color: var(--w-dim); } .kv span:nth-child(even) { text-align: right; }
+  .ranges { overflow-x: auto; } .rangetable :is(td, th) { padding: 3px 8px; border: 0; background: none; text-align: center; cursor: default; } .bars { display: flex; align-items: flex-end; gap: 3px; height: 60px; margin-top: 8px; } .bars div { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: var(--w-main); } ul.traits { margin: 4px 0 0; padding-left: 18px; }
+  @media (max-width: 820px) { main { padding: 16px 14px 40px; } .how dl { grid-template-columns: 1fr; gap: 2px; } .how dd { margin-bottom: 10px; } #types { flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; } #types button { flex: none; } .controls .field { flex: 1 1 100%; } }
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="links"><a href="wiki.html">Wiki</a><a href="./">Play</a></div>
-  <div class="title">PVP ARENA · WEAPON STATS</div>
-  <div class="tagline">Every number the game uses, for every weapon</div>
-</header>
+<script src="i18n-texts.js"></script><script src="pages-zh.js"></script><script src="i18n.js"></script>
+<header class="topbar"><b><span>PVP ARENA</span> · <span>WEAPON NUMBERS</span></b><button type="button" class="btn" data-lang="en" data-only="zh" data-no-i18n>English</button><button type="button" class="btn" data-lang="zh" data-only="en" data-no-i18n>中文</button><a class="btn" href="wiki.html">GUIDE</a><a class="btn main" href="./">PLAY</a></header>
 <main>
-  <h1>Weapon stats</h1>
-  <div class="lead">
-    These numbers are not typed in by hand. They are read straight out of the game's own code (the same tables and functions the game uses when you fire),
-    and an automatic check fails if this page ever stops matching the game. If a number here disagrees with what you see in a match, that is a bug, and we want to hear about it.
-    <strong>Click a weapon</strong> for its full breakdown.
-  </div>
+  <h1>Weapon numbers</h1>
+  <p class="lead">What every weapon does, straight from the game: nobody typed these in. Click a weapon to see everything about it.</p>
 
   <details class="how">
-    <summary>How to read this page (plain language)</summary>
-    <dl>
+    <summary>How to read this page</summary>
+    <dl data-only="en">
       <dt>Damage per hit</dt><dd>What one bullet does up close. Shotguns fire several pellets at once, so you will see <b>×6</b> and so on: that is how many pellets each shot sends out.</dd>
       <dt>Head</dt><dd>Damage when the bullet hits the head. It is the normal damage times the head multiplier (usually ×2).</dd>
       <dt>Shots per second</dt><dd>How fast the weapon fires if you keep pulling the trigger. Higher means more bullets in the air, but also more recoil to control.</dd>
-      <dt>DPS</dt><dd>Damage per second if <i>every</i> bullet lands and you never reload. Real fights are lower than this. Use it to compare, not to promise.</dd>
+      <dt>Damage a second</dt><dd>Damage per second if <i>every</i> bullet lands and you never reload. Real fights are lower than this. Use it to compare, not to promise.</dd>
       <dt>Magazine / Reserve</dt><dd>Bullets in the gun, and the spare bullets you carry.</dd>
       <dt>Reload</dt><dd>Seconds to refill the magazine.</dd>
       <dt>Bullet speed</dt><dd>How fast the bullet travels, in metres per second. Slow bullets take time to arrive, so you have to aim a little ahead of a moving target.</dd>
@@ -97,23 +48,38 @@
       <dt>Aiming (ADS)</dt><dd>Aiming down the sights cuts the upward kick to this percentage of the hip-fire kick.</dd>
       <dt>Screen kick</dt><dd>How hard the screen and the gun jolt, as an index from about 0.5 (gentle) to 2.4 (violent). It is how the shot <i>feels</i>; the aim kick above is what actually moves your crosshair.</dd>
     </dl>
+    <dl data-only="zh">
+      <dt>一发伤害</dt><dd>近处打中一发掉多少血。霰弹枪一次打出好几颗，后面写着 ×6 就是一次六颗。</dd>
+      <dt>打头</dt><dd>打中头的伤害，一般是平时的 2 倍。</dd>
+      <dt>每秒几发</dt><dd>一直按着开火，一秒打出多少发。越快，枪也越难控制。</dd>
+      <dt>每秒伤害</dt><dd>每一发都打中、也不换弹时，一秒的伤害。真打起来没有这么高，用来比较就好。</dd>
+      <dt>弹匣、备弹</dt><dd>枪里有几发，身上还带着几发。</dd>
+      <dt>换弹</dt><dd>装满一个弹匣要几秒。</dd>
+      <dt>子弹速度</dt><dd>子弹一秒飞多少米。慢的子弹要打在对手前面一点。</dd>
+      <dt>远处变弱</dt><dd>子弹飞得越远，伤害越小。「28 米内满」就是 28 米以内伤害不变。</dd>
+      <dt>几发打倒</dt><dd>近处打满血的人（300 血），打身体要几发，打头要几发。</dd>
+      <dt>散开</dt><dd>每一发往旁边偏多少度。0° 就是指哪打哪。</dd>
+      <dt>后坐力</dt><dd>每打一发，准星往上跳多少度。</dd>
+      <dt>越打越跳</dt><dd>一直按着不放，每一发会跳得更厉害。停一下就恢复。</dd>
+      <dt>画面震动</dt><dd>开枪时画面震得多厉害，只是感觉，不影响准不准。</dd>
+    </dl>
   </details>
 
   <div class="controls">
-    <input id="q" type="search" placeholder="Search weapons…" autocomplete="off">
-    <span id="types"></span>
-    <label><input id="arch" type="checkbox"> show retired weapons</label>
-    <span class="count" id="count"></span>
+    <input class="field" id="q" type="search" placeholder="Search weapons…" autocomplete="off">
+    <span id="types" class="seg"></span>
+    <label><input id="arch" type="checkbox"> Show weapons that are no longer in the game</label>
+    <span id="count"></span>
   </div>
 
-  <div class="tablewrap"><table id="guns"></table></div>
+  <div class="table"><table id="guns"></table></div>
 
   <h2>Melee weapons</h2>
-  <div class="lead">Melee weapons have a swing damage, a reach and a swing speed. Each has one ability on <b>E</b>. (Eight of them have a combo that chains several presses of E; the combos are archived for now, so everyone uses the regular ability listed here.)</div>
-  <div class="tablewrap"><table id="melees"></table></div>
+  <p class="lead">How hard a swing hits, how far it reaches and how fast it is. Every one has something special on E.</p>
+  <div class="table"><table id="melees"></table></div>
 
-  <footer>Generated from the game's code by <code>node tools/verify-boot.js --dump-stats</code> · <a href="wiki.html">back to the wiki</a></footer>
 </main>
+<footer data-no-i18n>PVP Arena · made by VideoGameTips</footer>
 
 <script>
 (function () {
@@ -124,14 +90,14 @@
 
   var COLS = [
     { k: 'name', h: 'Weapon', get: function (g) { return g.name.toLowerCase(); } },
-    { k: 'damage', h: 'Damage / hit', g: 'Damage', get: function (g) { return g.damage; } },
+    { k: 'damage', h: 'Damage a hit', g: 'Damage', get: function (g) { return g.damage; } },
     { k: 'head', h: 'Head', get: function (g) { return g.headDamage; } },
-    { k: 'sps', h: 'Shots / s', g: 'Speed', get: function (g) { return g.shotsPerSec; } },
-    { k: 'dps', h: 'DPS', get: function (g) { return g.dps; } },
+    { k: 'sps', h: 'Shots a second', g: 'Speed', get: function (g) { return g.shotsPerSec; } },
+    { k: 'dps', h: 'Damage a second', get: function (g) { return g.dps; } },
     { k: 'mag', h: 'Mag', g: 'Ammo', get: function (g) { return g.magazine; } },
     { k: 'res', h: 'Reserve', get: function (g) { return g.reserve; } },
-    { k: 'rel', h: 'Reload s', get: function (g) { return g.reloadSec; } },
-    { k: 'bs', h: 'Bullet m/s', get: function (g) { return g.bulletSpeed; } },
+    { k: 'rel', h: 'Reload, s', get: function (g) { return g.reloadSec; } },
+    { k: 'bs', h: 'Bullet speed', get: function (g) { return g.bulletSpeed; } },
     { k: 'fo', h: 'Falloff', g: 'Range', get: function (g) { return g.falloff ? g.falloff.nearM : 9999; } },
     { k: 'r10', h: '10 m', get: function (g) { return rangeAt(g, 10); } },
     { k: 'r30', h: '30 m', get: function (g) { return rangeAt(g, 30); } },
@@ -154,7 +120,7 @@
     var stk = g.shotsToKill.body == null ? '<span class="dim">—</span>' : g.shotsToKill.body + ' / ' + g.shotsToKill.head;
     var rc = g.recoil;
     return '<tr class="row" data-id="' + esc(g.id) + '">' +
-      '<td><span class="nm">' + esc(g.name) + '</span>' + (g.archived ? '<span class="tag">retired</span>' : '') + '<span class="sub">' + esc(g.type) + ' · ' + esc(g.slot) + '</span></td>' +
+      '<td><b data-no-i18n>' + esc(g.name) + '</b>' + (g.archived ? ' <span class="pill">no longer in the game</span>' : '') + '<span class="sub">' + esc(g.type) + (/^Secondary/.test(g.type) ? '' : ' · ' + esc(g.slot)) + '</span></td>' +
       '<td>' + n(g.damage, 1) + pel + '</td><td>' + n(g.headDamage, 0) + '</td>' +
       '<td>' + n(g.shotsPerSec, 1) + (g.auto ? '' : ' <span class="sub">semi-auto</span>') + '</td><td>' + n(g.dps, 0) + '</td>' +
       '<td>' + (g.noReload ? '<span class="dim">—</span>' : n(g.magazine, 0)) + '</td><td>' + (g.noReload ? '<span class="dim">—</span>' : n(g.reserve, 0)) + '</td><td>' + (g.noReload ? '<span class="dim">—</span>' : n(g.reloadSec, 2)) + '</td>' +
@@ -166,8 +132,8 @@
   }
   function detailHtml(g) {
     var rc = g.recoil, max = Math.max.apply(null, g.damageByRange.concat([1]));
-    var rt = '<table class="rangetable"><tr><th>range</th>' + D.ranges.map(function (r) { return '<th>' + r + ' m</th>'; }).join('') + '</tr><tr><td>damage</td>' +
-      g.damageByRange.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr></table>' +
+    var rt = '<div class="ranges"><table class="rangetable"><tr><th>range</th>' + D.ranges.map(function (r) { return '<th>' + r + ' m</th>'; }).join('') + '</tr><tr><td>damage</td>' +
+      g.damageByRange.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr></table></div>' +
       '<div class="bars">' + g.damageByRange.map(function (v) { return '<div style="height:' + Math.max(3, Math.round(100 * v / max)) + '%" title="' + v + '"></div>'; }).join('') + '</div>';
     var kv = function (a) { return '<div class="kv">' + a.map(function (p) { return '<span>' + p[0] + '</span><span>' + p[1] + '</span>'; }).join('') + '</div>'; };
     var dmg = kv([
@@ -182,7 +148,7 @@
       ['Fire rate', n(g.shotsPerSec, 2) + ' shots/s (one every ' + g.fireRateMs + ' ms)'],
       ['Firing', g.auto ? 'full-auto (hold the trigger)' : 'semi-auto (one per click)'],
       ['Magazine / reserve', g.noReload ? 'no reload' : g.magazine + ' / ' + g.reserve],
-      ['Reload', g.noReload ? '—' : n(g.reloadSec, 2) + ' s (' + esc(g.reloadStyle) + ')'],
+      ['Reload', g.noReload ? '—' : n(g.reloadSec, 2) + ' s'],
       ['Time to empty a magazine', g.noReload || g.timeToEmptySec == null ? '—' : n(g.timeToEmptySec, 2) + ' s'],
       ['Body damage per magazine (before falloff)', g.noReload ? '—' : n(g.magazine * g.damagePerShot, 0)],
       [g.projectileSpeed ? 'Base bullet speed' : 'Bullet speed', n(g.bulletSpeed, 0) + ' m/s'],
@@ -208,7 +174,7 @@
       ['Screen kick index', n(g.screenKick, 2)]
     ]) : '<div class="dim">No recoil: the aim never moves.</div>';
     var tr = (g.traits && g.traits.length) ? '<ul class="traits">' + g.traits.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<div class="dim">Nothing special.</div>';
-    var ab = g.ability ? '<div style="margin-top:8px"><b>Ability (E):</b> ' + esc(g.ability.name) + ' <span class="dim">· ' + esc(g.ability.desc) + '</span></div>' : '';
+    var ab = g.ability ? '<div style="margin-top:8px"><b>Ability (E):</b> <b data-i18n-as="ability">' + esc(g.ability.name) + '</b> · <span class="dim">' + esc(g.ability.desc) + '</span></div>' : '';
     return '<tr class="detail"><td colspan="' + COLS.length + '"><div class="dgrid">' +
       '<div><h4>Damage</h4>' + dmg + '</div><div><h4>Speed &amp; ammo</h4>' + spd + '</div><div><h4>Accuracy</h4>' + acc + '</div><div><h4>Recoil</h4>' + rec + '</div>' +
       '<div style="grid-column:1/-1"><h4>Damage at every range (one bullet, after falloff)</h4>' + rt + '</div>' +
@@ -234,16 +200,16 @@
   function renderMelees() {
     var rows = D.melees.filter(function (m) { return state.arch || !m.archived; }).map(function (m) {
       var ab = m.ability, steps = ab && ab.steps ? ab.steps.map(function (s) { return esc(s.name) + (s.damage != null ? ' <span class="dim">(' + s.damage + (s.note ? '+' : '') + ')</span>' : ''); }).join(' → ') : '';
-      return '<tr><td><span class="nm">' + esc(m.name) + '</span>' + (m.archived ? '<span class="tag">retired</span>' : '') + '<span class="sub">' + esc(m.type) + '</span></td>' +
+      return '<tr><td><b data-no-i18n>' + esc(m.name) + '</b>' + (m.archived ? ' <span class="pill">no longer in the game</span>' : '') + '<span class="sub">' + esc(m.type) + '</span></td>' +
         '<td>' + n(m.damage, 0) + '</td><td>' + n(m.reachM, 1) + ' m</td><td>' + n(m.swingsPerSec, 1) + '</td><td>' + n(m.dps, 0) + '</td><td>' + n(m.speedMult, 2) + '×</td>' +
-        '<td style="text-align:left;white-space:normal;min-width:260px">' + (ab ? '<b>' + esc(ab.name) + '</b> <span class="dim">· ' + n(ab.cooldownSec, 1) + ' s cooldown</span>' + (steps ? '<span class="sub" style="font-size:12px;color:#bbb">' + steps + '</span>' : '<span class="sub" style="font-size:12px">' + esc(ab.desc) + '</span>') : '<span class="dim">no ability</span>') +
-        (m.defaultAbility ? '<span class="sub" style="font-size:12px">Default mode: <b>' + esc(m.defaultAbility.name) + '</b> · ' + esc(m.defaultAbility.desc) + '</span>' : '') + '</td></tr>';
+        '<td style="text-align:left;white-space:normal;min-width:260px">' + (ab ? '<b data-i18n-as="ability">' + esc(ab.name) + '</b> <span class="dim">· ' + n(ab.cooldownSec, 1) + ' s cooldown</span>' + (steps ? '<span class="sub">' + steps + '</span>' : '<span class="sub">' + esc(ab.desc) + '</span>') : '<span class="dim">no ability</span>') +
+        (m.defaultAbility ? '<span class="sub">Default mode: <b>' + esc(m.defaultAbility.name) + '</b> · ' + esc(m.defaultAbility.desc) + '</span>' : '') + '</td></tr>';
     }).join('');
-    document.getElementById('melees').innerHTML = '<thead><tr><th>Weapon</th><th>Swing damage</th><th>Reach</th><th>Swings / s</th><th>DPS</th><th>Move speed</th><th style="text-align:left">Ability on E</th></tr></thead><tbody>' + rows + '</tbody>';
+    document.getElementById('melees').innerHTML = '<thead><tr><th>Weapon</th><th>Swing damage</th><th>Reach</th><th>Swings a second</th><th>Damage a second</th><th>Move speed</th><th style="text-align:left">Ability on E</th></tr></thead><tbody>' + rows + '</tbody>';
   }
   function renderTypes() {
     var types = ['All'].concat(Array.from(new Set(D.guns.filter(function (g) { return state.arch || !g.archived; }).map(function (g) { return g.type; }))).sort());
-    document.getElementById('types').innerHTML = types.map(function (t) { return '<span class="chip' + (t === state.type ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</span> '; }).join('');
+    document.getElementById('types').innerHTML = types.map(function (t) { return '<button type="button" class="chip" aria-pressed="' + (t === state.type) + '" data-t="' + esc(t) + '">' + esc(t) + '</button>'; }).join('');
   }
   function all() { renderTypes(); renderGuns(); renderMelees(); }
 
@@ -259,7 +225,7 @@
   document.getElementById('arch').addEventListener('change', function (e) { state.arch = e.target.checked; if (!state.arch && state.type !== 'All') state.type = 'All'; all(); });
 
   fetch('weapon-stats.json').then(function (r) { return r.json(); }).then(function (d) { D = d; all(); })
-    .catch(function () { document.querySelector('main').insertAdjacentHTML('beforeend', '<div class="lead">The stats could not be loaded. Open this page from the game\'s own address, not from a downloaded file.</div>'); });
+    .catch(function () { document.querySelector('main').insertAdjacentHTML('beforeend', '<div class="lead">The numbers could not be loaded. Open this page from the game\'s own address, not from a downloaded file.</div>'); });
 })();
 </script>
 </body>

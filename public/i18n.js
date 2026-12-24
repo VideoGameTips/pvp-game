@@ -29,6 +29,8 @@
     // the results
     // ranked, Blackout, Stealth, the battle simulator
     'RANKED': '排位赛', 'STEALTH COLLECTION': '潜行系列', 'Team': '队伍', 'Weapon': '武器', 'Player': '玩家',
+    // kinds of weapon (shop, guide), what the guide lists
+    'Experimental': '实验武器', 'Energy Rifle': '能量步枪', 'Area': '范围', 'Spin-Up LMG': '转轮机枪', 'Control': '控制', 'Cryo Burst': '冰冻点射', 'Arena AR': '竞技步枪', 'Boxing': '拳击', 'Flash': '闪光', 'Bouncer': '弹射', 'Swarm': '蜂群', 'Knockback': '击退', 'No Damage': '没有伤害', 'Movement': '移动', 'Pull': '拉过来', 'Deployable': '放在地上', 'Sentry': '炮台', 'Cryo Ray': '冰冻射线', 'Void': '黑洞', 'Piercer Burst': '穿透点射', 'Move': '走动', 'Free': '免费',
     // admin-windows.js
     '[F2] panel · V chat: ;help': '按 F2 打开这里 · 按 V 打字 ;help 看全部命令', 'TOGGLE CHEATS': '开关', 'Fly mode': '飞', 'God mode': '不会受伤', 'Kill aura (8m)': '靠近就倒（8 米）', 'Aimbot': '自动瞄准', 'Freeze all bots': '机器人都不动', 'Octo mode (all guns)': '八爪鱼（所有枪）', 'HOW STRONG (drag)': '多厉害（拖动）', 'Fly up / down speed': '上下飞多快', 'Fly forward speed': '往前飞多快', 'Aimbot ring size': '瞄准圈多大', '{n}% of the screen': '屏幕的 {n}%', '{n} m/s': '每秒 {n} 米',
     'INSTANT ACTIONS': '马上做', 'INSTANT WIN ROUND': '这局直接赢', 'Wrap & idea queue': '玩家发来的涂装和点子', 'MAP LOADER / BUILDER': '造地图', 'ADMIN MAP BUILDER': '造地图', 'EMPTY MAP': '空地图', 'LOAD': '载入', 'BLOCK / WALL': '方块、墙', 'SPHERE / BOULDER': '球、大石头', 'CYLINDER / PILLAR': '圆柱', 'PLACE IN FRONT': '放在前面', 'SAVE MAP': '保存地图', 'PLAY / TEST': '试玩', 'NEW EMPTY': '新的空地图', 'DUPLICATE': '再复制一张',
@@ -1379,6 +1381,28 @@
     cache.set(core, hit);
     return hit;
   }
+  // The names of what a weapon does on E. Some are also the name of a weapon, which stays as it is: so these count only inside data-i18n-as="ability".
+  const ABILITY = {
+    'Focus Fire': '专注射击', 'Bullet Wave': '弹幕', 'Light Speed': '光速', 'Overclock': '超频', 'Piercing Round': '穿甲弹', 'Hyperspin': '极速旋转', 'Splat Bomb': '颜料炸弹', 'Triple Burst': '三连发', 'Deadeye': '神射手',
+    'Overdrive': '全力开动', 'Power Charge': '蓄力一击', 'Air Blast': '气浪', 'Cluster': '集束弹', 'Charge Shot': '蓄力射击', 'Brace': '架稳', 'Cryo Nova': '冰冻爆发', 'Power Draw': '满弓', 'Fan Hammer': '速射六发',
+    'Signal Flare': '信号弹', 'Rapid Fire': '急速射击', 'Surge': '冲刺', 'Execution': '致命一击', 'Volley': '齐射', 'Discharge': '放电', 'Airburst': '空中开花', 'Silent Step': '无声脚步', 'Akimbo': '双枪',
+    'Double Barrel': '双管齐发', 'Toxin Dart': '毒镖', 'Blinding Flash': '闪光致盲', 'Fan': '扇形出手', 'Honor Shot': '荣誉一枪', 'Rapid Strip': '快速压弹', 'Pin Down': '钉住', 'Triple Warhead': '三枚弹头', 'Cone Barrage': '路锥齐射',
+    'Pie Platter': '一盘派', 'Cryo Dump': '冷气全开', 'Overcharge': '过载', 'Ball Lightning': '球形闪电', 'Skystrike': '从天而降', 'Crossfire': '交叉火力', 'Open Rift': '打开裂隙', '.50 BMG Overload': '重弹过载', 'AP Burst': '穿甲点射',
+    'Anti-Grav Field': '反重力场', 'Armor Break': '破甲', 'Axe Combo': '斧头连招', 'Backhand': '反手一击', 'Backstab': '背刺', 'Barrage': '猛轰', 'Bat Combo': '球棒连招', 'Bayonet Charge': '刺刀冲锋', 'Beacon': '信标',
+    'Blood Frenzy': '狂怒', 'Bonk': '敲一下', 'Both Barrels': '双管齐发', 'Boxing Combo': '拳击连招', 'Brick Wall': '砖墙', 'Brrrrt!': '突突突', 'Butcher': '乱砍', 'Charge!': '冲啊', 'Collapse': '坍缩',
+    'Combo Frenzy': '疯狂连打', 'Concussion Blast': '震荡弹', 'Consume': '吃掉', 'Cryo Burst': '冰冻点射', 'Cryostasis': '冰封', 'Crystal Rain': '水晶雨', 'Cyclone Pulse': '旋风脉冲', 'Deflect': '弹开子弹', 'Detonate': '引爆',
+    'Dual Burst': '双连发', 'Earthbreaker': '碎地', 'Earthquake': '地震', 'Eat It': '吃掉它', 'Fire Sweep': '火焰横扫', 'Foam Fortress': '泡沫堡垒', 'Fore!': '看球', 'Ghost Dash': '幽灵冲刺', 'Grand Finale': '压轴大戏',
+    'Gridlock': '网格封锁', 'Ground Slam': '砸地', 'Gust Hop': '乘风一跳', 'Hand Cannon': '手炮', 'Hellfire Core': '地狱火核心', 'Hellfire Swing': '地狱火挥击', 'Hive Mode': '蜂巢', 'Homerun': '全垒打', 'Last Ping': '最后一响',
+    'Lights Out': '熄灯', 'Loop the World': '绕地球一圈', 'Mag Dump': '一口气打空', 'Meteor Hammer': '流星锤', 'Mozambique': '两身一头', 'Multiball': '多球', 'Needle Storm': '针雨', 'Overload': '过载', 'Pan Combo': '平底锅连招',
+    'Parry': '格挡', 'Phase Shift': '穿墙弹', 'Plasma Storm': '等离子风暴', 'Point Blank': '贴脸', 'Polar Collapse': '极地坍缩', 'Portal Storm': '传送门风暴', 'Precision Fire': '精准射击', 'Quick Fix': '快速修理', 'Rainbow Split': '彩虹分裂',
+    'Reap Dash': '收割冲刺', 'Recombine': '重组', 'Refraction Overload': '折射过载', 'Rev Up': '加大油门', 'Rewind': '倒带', 'Rotten Potato': '烂土豆', 'Sabre Combo': '军刀连招', 'Saturation': '饱和射击', 'Shield Combo': '盾牌连招',
+    'Shoulder Rush': '肩撞', 'Silenced Burst': '消音点射', 'Singularity': '奇点', 'Singularity Slam': '奇点重砸', 'Slash Combo': '连环斩', 'Sledge Combo': '大锤连招', 'Solar Flare': '日耀', 'Spear Combo': '长矛连招', 'Spec Ops Drill': '特种训练',
+    'Spectrum Blast': '光谱冲击', 'Spetsnaz Combo': '特种兵连招', 'Spin Mode': '旋转模式', 'Stabilizer': '稳定器', 'Starfall': '流星雨', 'Static Burst': '静电爆发', 'Stealth Stab': '暗中一刺', 'Sticker Bomb': '贴纸炸弹', 'Supercell': '超级雷暴',
+    'Sustained Fire': '持续开火', 'Target Link': '锁定目标', 'Throw Hatchet': '掷斧', 'Throw Tomahawk': '掷战斧', 'Throw Spear': '掷矛', 'Thunder Lash': '雷鞭', 'Thunderstorm': '雷雨', 'Timeline Break': '打破时间', 'Trick Shot': '花式射击',
+    'Triple Toss': '三连投', 'Vault Pry': '撬保险箱', 'Wild Spin': '乱转', 'Yank': '拽过来', 'Crowd Clear': '清场', 'Lunge': '突刺', 'Pan Clang': '敲锅', 'Shield Charge': '举盾冲撞', 'Uppercut': '上勾拳',
+    'Boxing': '拳击', 'Whirlwind': '旋风斩', 'Reel': '收线', 'REVVING': '转动中',
+  };
+  const abilityName = s => lang !== 'zh' || !s ? s : s.split(' · ').map(part => ABILITY[part.trim()] || t(part)).join(' · ');
   function translateString(s) {
     if (lang !== 'zh' || !s || !/[A-Za-z]/.test(s)) return s;
     const lead = /^\s*/.exec(s)[0], trail = /\s*$/.exec(s)[0];
@@ -1404,7 +1428,7 @@
     const cur = node.nodeValue;
     const known = textSrc.get(node);
     const src = (known && cur === known.out) ? known.src : cur; // our own write → keep the source
-    const out = translateString(src);
+    const out = node.parentElement?.dataset?.i18nAs === 'ability' ? abilityName(src) : translateString(src);
     if (out !== src || known) textSrc.set(node, { src, out });
     if (out !== cur) node.nodeValue = out;
   }
@@ -1466,7 +1490,7 @@
     return exact.has(k) ? exact.get(k) : s;
   }
 
-  window.I18N = { t, exact: exactOnly, setLang, get lang() { return lang; }, translate: translateTree };
+  window.I18N = { t, exact: exactOnly, ability: abilityName, setLang, get lang() { return lang; }, translate: translateTree };
 
   // Loaded at the top of <body>: the observer translates the static markup as it comes in, before it is seen.
   applyLangAttr();

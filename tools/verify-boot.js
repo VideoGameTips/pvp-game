@@ -5459,6 +5459,8 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
       if (w.ddayOnly || w.modeOnly || w.prototype) t.push('Only found in a special mode');
       return t;
     };
+    // What it costs in the shop (0: everybody has it), and the shop's name for that kind of price.
+    const shop = w => { const cost = w.archived || w.modeOnly || w.ddayOnly || w.prototype ? null : FREE_WEAPONS.has(w.id) ? 0 : shopCost(w.id); return cost == null ? {} : { price: cost, tier: PVP_SHOP_CATALOG.category(w.id, w) }; };
     const guns = [];
     for (const w of WEAPONS) {
       if (w.adminItem || w.skinOnly) continue;
@@ -5468,7 +5470,7 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
       const body = perShot > 0 ? Math.ceil(HP / perShot) : null;
       const head = lethalHeadshot ? 1 : perShot > 0 ? Math.ceil(HP / (perShot * hs)) : null;
       guns.push({
-        id: w.id, name: w.name, type: w.type, slot: w.slot, archived: !!w.archived,
+        id: w.id, name: w.name, type: w.type, slot: w.slot, archived: !!w.archived, ...shop(w),
         damage: w.damage, pellets, headshotMult: hs, headDamage: lethalHeadshot ? 999 : Math.round((w.damage || 0) * hs), damagePerShot: perShot,
         ...(lethalHeadshot ? { lethalHeadshot } : {}),
         fireRateMs: w.fireRate, shotsPerSec: r3(sps), auto: !!w.auto, dps: r3(perShot * sps),
@@ -5503,7 +5505,7 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
           return { name: st.name, damage: dmg == null ? null : dmg, radiusM: slam ? a.radius : (st.aoe ? st.aoe.radius : (st.reach || null)), note: slam ? 'grows with the height you fall from' : undefined };
         }) : null;
         melees.push({
-          id: m.id, name: m.name, type: m.type, archived: !!m.archived,
+          id: m.id, name: m.name, type: m.type, archived: !!m.archived, ...shop(m),
           damage: m.damage, reachM: m.range, swingMs: m.cooldown, swingsPerSec: m.cooldown ? r3(1000 / m.cooldown) : null,
           dps: m.cooldown ? r3(m.damage * 1000 / m.cooldown) : null, speedMult: m.speedMult || 1,
           ability: ab ? { name: ab.name, desc: ab.desc || '', cooldownSec: r3(abilityCooldownFor(m, ab) / 1000), steps: stepsOf(ab) } : null,
@@ -5511,7 +5513,11 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
         });
       }
     } finally { MELEE_COMBO_MODE = keepMode; }
-    return { hp: HP, ranges: RANGES, guns, melees };
+    const utilities = SUPPORT_ITEMS.filter(u => !u.adminItem && !u.skinOnly).map(u => ({ id: u.id, name: u.name, type: u.type, archived: !!u.archived, ...shop(u), uses: u.uses,
+      damage: u.damage || 0, heal: u.heal || 0, comesBackSec: u.recharge ? r3(u.cooldown / 1000) : null }));
+    const named = id => [...WEAPONS, ...MELEE_ITEMS, ...SUPPORT_ITEMS].find(w => w.id === id)?.name || id;
+    const bundles = BUNDLES.map(b => ({ name: b.name, price: b.price, items: b.items.map(named) }));
+    return { hp: HP, ranges: RANGES, guns, melees, utilities, bundles };
   }) + ')(' + hp + ')');
   const file = path.join(__dirname, '..', 'public', 'weapon-stats.json');
   const text = JSON.stringify(dump, null, 1) + '\n';

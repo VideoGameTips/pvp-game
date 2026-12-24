@@ -53156,7 +53156,7 @@ function updateAbilityBuff(dt) {
 // The ability you just fired used to shout its name across the middle of the screen;
 // it is a feed line now like every other message (#29).
 function flashAbilityName(name) {
-  pushFeedLine('\u26a1 ' + String(name || '').toUpperCase(), '', '#c9a4ff', false);
+  pushFeedLine(I18N.lang === 'zh' ? I18N.ability(String(name || '')) : String(name || '').toUpperCase(), '', '#c9a4ff', false);
 }
 
 // The [E] box only when there is something to press E for (#37); it used to sit there as "[E] —".

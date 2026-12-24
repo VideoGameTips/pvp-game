@@ -2,169 +2,75 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>PVP Arena Wiki</title>
+<title>PVP Arena Guide</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; background: #1a1a1a; color: #e4e4e4; line-height: 1.55; }
-  a { color: #58a6ff; text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  /* Top bar */
-  header.topbar { background: linear-gradient(90deg, #c91414 0%, #7a0000 100%); color: white; padding: 14px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); position: sticky; top: 0; z-index: 100; }
-  header.topbar .title { font-size: 24px; font-weight: 800; letter-spacing: 2px; }
-  header.topbar .tagline { font-size: 12px; opacity: 0.85; margin-top: 2px; }
-  header.topbar a.play-btn { float: right; background: white; color: #c91414; padding: 8px 16px; border-radius: 4px; font-weight: bold; font-size: 13px; }
-  /* Layout */
-  .layout { display: flex; max-width: 1280px; margin: 0 auto; }
-  /* Sidebar */
-  aside.sidebar { width: 240px; min-width: 240px; background: #232323; padding: 24px 16px; border-right: 1px solid #333; min-height: calc(100vh - 60px); position: sticky; top: 60px; align-self: flex-start; max-height: calc(100vh - 60px); overflow-y: auto; }
-  aside.sidebar h3 { font-size: 11px; letter-spacing: 2px; color: #888; text-transform: uppercase; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #333; }
-  aside.sidebar ul { list-style: none; padding: 0; margin: 0; }
-  aside.sidebar li a { display: block; padding: 5px 10px; color: #ccc; font-size: 13px; border-left: 3px solid transparent; transition: all 0.15s; }
-  aside.sidebar li a:hover { background: #2c2c2c; border-left-color: #c91414; color: white; text-decoration: none; }
-  /* Main content */
-  main { flex: 1; padding: 32px 40px; max-width: 100%; overflow-x: auto; }
-  main h1 { font-size: 32px; font-weight: 800; margin: 0 0 6px; color: #ffcc44; border-bottom: 2px solid #444; padding-bottom: 10px; }
-  main h2 { font-size: 22px; margin: 32px 0 12px; color: #ffaa44; border-bottom: 1px solid #333; padding-bottom: 6px; }
-  main h3 { font-size: 17px; margin: 24px 0 8px; color: #ddd; }
-  main .lead { color: #aaa; font-size: 14px; margin-bottom: 24px; padding: 12px; background: #1f1f1f; border-left: 4px solid #c91414; border-radius: 3px; }
-  /* Tables */
-  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 13px; }
-  th { background: #2a2a2a; color: #ffcc44; text-align: left; padding: 8px 12px; border-bottom: 2px solid #444; font-weight: 600; }
-  td { padding: 7px 12px; border-bottom: 1px solid #2a2a2a; }
-  tr:nth-child(even) td { background: #1c1c1c; }
-  /* Pills */
-  .pill { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; margin-right: 4px; }
-  .pill-meta { background: #2a3a44; color: #88ddff; }
-  .pill-fun  { background: #44324a; color: #cc99ff; }
-  .pill-p2w  { background: #443214; color: #ffcc44; }
-  .pill-admin { background: #4a2a2a; color: #ff8888; }
-  /* Stat boxes */
-  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 14px 0 20px; }
-  .stat-box { background: #232323; border: 1px solid #333; border-radius: 5px; padding: 12px 14px; }
-  .stat-box .label { font-size: 11px; color: #888; letter-spacing: 1.5px; text-transform: uppercase; }
-  .stat-box .value { font-size: 22px; font-weight: 700; color: #ffcc44; margin-top: 4px; }
-  /* Quote / tip box */
-  .tip-box { background: #1f2620; border-left: 4px solid #66ff99; padding: 10px 14px; margin: 10px 0; font-size: 13px; }
-  .secret-box { background: #261f26; border-left: 4px solid #cc99ff; padding: 10px 14px; margin: 10px 0; font-size: 13px; }
-  /* Code-style monospace */
-  code { background: #2a2a2a; padding: 2px 6px; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 12px; color: #ffcc66; }
-  /* Footer */
-  footer { background: #161616; color: #888; padding: 20px 40px; font-size: 12px; text-align: center; border-top: 1px solid #333; margin-top: 40px; }
-  footer a { color: #58a6ff; }
-  /* Responsive */
-  @media (max-width: 800px) {
-    aside.sidebar { display: none; }
-    main { padding: 20px 16px; }
-    header.topbar a.play-btn { display: none; }
-  }
-</style>
+<link rel="stylesheet" href="windows.css"><link rel="stylesheet" href="pages.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="play-btn" href="/">▶ PLAY</a>
-    <a class="play-btn" href="stats.html" style="margin-right:8px;background:#ffcc44;color:#3a1a00">📊 WEAPON STATS</a>
-    <div class="title">⚔️ PVP ARENA WIKI</div>
-    <div class="tagline">The unofficial-official guide to a browser FPS</div>
-  </header>
-
+  <script src="i18n-texts.js"></script><script src="pages-zh.js"></script><script src="i18n.js"></script>
+  <header class="topbar"><b><span>PVP ARENA</span> · <span>GUIDE</span></b><button type="button" class="btn" data-lang="en" data-only="zh" data-no-i18n>English</button><button type="button" class="btn" data-lang="zh" data-only="en" data-no-i18n>中文</button><a class="btn" href="stats.html">WEAPON NUMBERS</a><a class="btn main" href="./">PLAY</a></header>
   <div class="layout">
-    <aside class="sidebar">
-      <h3>Getting Started</h3>
-      <ul>
-        <li><a href="#overview">Overview</a></li>
-        <li><a href="#getting-started">First Steps</a></li>
-      </ul>
-      <h3>Gameplay</h3>
-      <ul>
-        <li><a href="#modes">Game Modes</a></li>
-        <li><a href="#arcade">Arcade Modes</a></li>
-        <li><a href="#difficulty">Difficulty</a></li>
-        <li><a href="#lobby">Lobby System</a></li>
-        <li><a href="#nexus-menu">The Nexus menu</a></li>
-        <li><a href="#wrap-box">Wrap Box</a></li>
-      </ul>
-      <h3>World</h3>
-      <ul>
-        <li><a href="#maps">Maps</a></li>
-        <li><a href="#secrets">Secrets</a></li>
-      </ul>
-      <h3>Arsenal</h3>
-      <ul>
-        <li><a href="#weapons">Weapons</a></li>
-        <li><a href="#admin-items">Admin Items</a></li>
-        <li><a href="#loadouts">Best Loadouts</a></li>
-        <li><a href="#all-primaries">All Primaries</a></li>
-        <li><a href="#all-secondaries">All Secondaries</a></li>
-        <li><a href="#all-melees">All Melees</a></li>
-        <li><a href="#all-utilities">All Utilities</a></li>
-      </ul>
-      <h3>Economy</h3>
-      <ul>
-        <li><a href="#shop">Shop</a></li>
-        <li><a href="#bundles">Bundles</a></li>
-        <li><a href="#chests">Chests &amp; Fragments</a></li>
-        <li><a href="#wheel">Daily Wheel</a></li>
-        <li><a href="#upgrades">Upgrades</a></li>
-        <li><a href="#admin-pass">Admin Pass</a></li>
-      </ul>
-      <h3>Reference</h3>
-      <ul>
-        <li><a href="#tips">Tips &amp; Tricks</a></li>
-        <li><a href="#fun-facts">Fun Facts</a></li>
-        <li><a href="#tech">Tech Stack</a></li>
-      </ul>
-    </aside>
-
-    <main>
-      <h1 id="overview">PVP Arena</h1>
-      <div class="lead">
-        Fast-paced multiplayer browser FPS built on Three.js + Socket.IO. Battle bots and other players across 49 maps, 15+ game modes, and an arsenal of 200+ weapons.<br>
-        🌐 <a href="https://sushigamelab.com/pvp/">Play it live</a> &middot; 📦 <a href="https://github.com/VideoGameTips/pvp-game">Source code</a>
+    <details class="contents"><summary>Contents</summary>
+      <h3>THE SHORT VERSION</h3>
+      <a href="#top">Start here</a><a href="#modes">Ways to play</a><a href="#weapons">Weapons and prices</a><a href="#bundles">Packs</a>
+      <h3>THE LONG VERSION</h3>
+      <div data-no-i18n lang="en"><a href="#modes-long">The modes in detail</a><a href="#arcade">Party modes in detail</a><a href="#weapon-notes">Notes on the weapons</a><a href="#quick-melee">Quick melee</a><a href="#fire-water">Fire, water and the flame jet</a><a href="#wrap-approval">Painted wraps, approval and weapon ideas</a><a href="#utility-skins">Wraps on melees and utilities, and utility skins</a><a href="#duel-maps">Duel Maps · 1v1 and 2v2</a><a href="#finishers">Finishers</a><a href="#contracts">Contract Wraps</a><a href="#muzzle-blast">Muzzle blasts</a><a href="#enemy-footsteps">Hearing other people</a><a href="#music">Music</a><a href="#map-wear">Worn-down maps</a><a href="#rng-pool">The RNG pool</a><a href="#map-vote">Voting for the map</a><a href="#touch-controls">Touch controls</a><a href="#bot-routing">How the bots get round walls</a><a href="#bot-targeting">Who the bots shoot</a><a href="#difficulty">Difficulty Tiers</a><a href="#lobby">Lobby System</a><a href="#nexus-menu">The Nexus: bare hands and the bottom bar</a><a href="#wrap-box">Wrap Box</a><a href="#maps">Maps</a><a href="#secrets">Map Secrets</a><a href="#admin-items">Admin Items</a><a href="#earning">Earning donuts</a><a href="#chests">Chests &amp;  fragments Fragments</a><a href="#wheel">Daily Wheel</a><a href="#upgrades">Weapon Upgrades</a><a href="#admin-pass">Admin Pass</a><a href="#tips">Tips &amp; Tricks</a><a href="#fun-facts">Fun Facts</a><a href="#controls">Controls</a><a href="#characters">Characters</a><a href="#skins">Skins</a></div>
+    </details>
+    <main id="top">
+      <h1>PVP ARENA</h1>
+      <div data-only="en">
+        <p class="lead">A shooter for the browser: you, your friends and bots, in teams or all alone. Click PLAY and you are in a match.</p>
+        <h2 id="start">Your first match</h2>
+        <ul><li>Click <b>PLAY</b> on the first screen. Your first matches are easier: weaker bots, and a goal you can reach.</li>
+        <li>Hold the right mouse button to aim, then click to shoot. It is easier to hit that way.</li>
+        <li>You start with eight things for free and 500 donuts. Every match gives you 5 donuts for each one you take out, and 50 more for a win or 20 for a loss, up to 250.</li>
+        <li>No account is needed. With one, your donuts and weapons are there on every computer.</li></ul>
+        <h2 id="keys">Keys</h2>
       </div>
-
-      <div class="stat-grid">
-        <div class="stat-box"><div class="label">Weapons</div><div class="value">200+</div></div>
-        <div class="stat-box"><div class="label">Maps</div><div class="value">49</div></div>
-        <div class="stat-box"><div class="label">Game Modes</div><div class="value">15+</div></div>
-        <div class="stat-box"><div class="label">Bundles</div><div class="value">26</div></div>
-        <div class="stat-box"><div class="label">Best Loadouts</div><div class="value">30</div></div>
-        <div class="stat-box"><div class="label">Promo Codes</div><div class="value">24</div></div>
+      <div data-only="zh">
+        <p class="lead">在网页里就能玩的射击游戏：你、朋友和机器人，可以组队，也可以自己打。点「开始玩」，就进一局。</p>
+        <h2>第一局怎么打</h2>
+        <ul><li>在第一个画面点<b>「开始玩」</b>。头几局会简单一些：机器人弱一点，目标也近一点。</li>
+        <li>先按住鼠标右键瞄准，再点左键开火，这样更容易打中。</li>
+        <li>一开始就送你八样装备和 500 个甜甜圈。每局打倒一个给 5 个甜甜圈，赢了再给 50，输了再给 20，一局最多 250。</li>
+        <li>不用注册就能玩。有了账号，换一台电脑，甜甜圈和武器都还在。</li></ul>
+        <h2>按键</h2>
       </div>
+      <div class="keys"><div><span>Move</span><kbd data-no-i18n>W A S D</kbd></div><div><span>Jump</span><kbd data-no-i18n>Space</kbd></div><div><span>Slide</span><kbd data-no-i18n>Shift</kbd></div><div><span>Crouch</span><kbd data-no-i18n>Ctrl</kbd></div><div><span>Reload</span><kbd data-no-i18n>R</kbd></div><div><span>Ability / aim</span><kbd data-no-i18n>E</kbd></div><div><span>Interact / swap gear</span><kbd data-no-i18n>F</kbd></div><div><span>Quick melee</span><kbd data-no-i18n>B</kbd></div><div><span>Weapons and items</span><kbd data-no-i18n>1 2 3 4</kbd></div><div><span>Inspect weapon or item</span><kbd data-no-i18n>T</kbd></div><div><span>Emotes</span><kbd data-no-i18n>Q</kbd></div><div><span>Quick chat</span><kbd data-no-i18n>Z X</kbd></div><div><span>Chat</span><kbd data-no-i18n>V</kbd></div><div><span>Scoreboard</span><kbd data-no-i18n>Tab</kbd></div></div>
+      <p class="small"><span data-only="en">On a phone or tablet the buttons are on the screen. Every key can be changed: Settings, then Controls.</span><span data-only="zh">手机和平板上，按键就在屏幕上。每个键都能改：设置 → 按键。</span></p>
 
-      <h2 id="getting-started">First Steps</h2>
-      <p>Make an account on the login screen (username + password — auto-saves locally so you only do this once). You'll start with <strong>500 donuts</strong> and the free starter loadout: <em>AK20, SG-8, Pistol, Flare, Fists, Frying Pan, Frag, Medkit</em>. From the mode-select screen you can shop, redeem promo codes, or jump straight into a match.</p>
+      <div class="stat-grid" id="counts"></div>
+      <h2 id="modes">Ways to play</h2>
+      <div id="mode-tables"></div>
+      <h2 id="weapons">Weapons and prices</h2>
+      <p class="small"><span data-only="en">Click “weapon numbers” at the top for everything about every weapon. The dot is the shop's colour for that kind of price.</span><span data-only="zh">想看每把武器的全部数字，点最上面的「武器数据」。圆点的颜色和商店里的一样，表示价钱在哪一档。</span></p>
+      <h3>PRIMARY</h3><div id="list-primary"></div>
+      <h3>SECONDARY</h3><div id="list-secondary"></div>
+      <h3>MELEE</h3><div id="list-melee"></div>
+      <h3>UTILITY</h3><div id="list-utility"></div>
+      <h2 id="bundles">Packs</h2>
+      <div id="list-bundles"></div>
 
-      <h2 id="modes">Game Modes</h2>
+      <p class="long" data-only="zh">下面是开发时写的详细笔记，只有英文。</p>
+      <div data-no-i18n lang="en">
+      <h2 id="modes-long">The modes in detail</h2>
 
-      <h3>Elimination (Round-Based)</h3>
-      <table>
-        <tr><th>Mode</th><th>Format</th></tr>
-        <tr><td>1v1</td><td>First to N rounds, no respawns within a round</td></tr>
-        <tr><td>2v2</td><td>Team elimination</td></tr>
-        <tr><td>3v3</td><td>Team elimination</td></tr>
-      </table>
+      
 
-      <h3>Race (First to N Kills)</h3>
-      <table>
-        <tr><th>Mode</th><th>Format</th></tr>
-        <tr><td>FFA5</td><td>Free-for-all, 5 bots</td></tr>
-        <tr><td>FFA8</td><td>Free-for-all, 8 bots</td></tr>
-        <tr><td>Race 2v2 / 3v3</td><td>Team kill race</td></tr>
-      </table>
+      
 
-      <h3>Special Modes</h3>
+      
       <ul>
         <li><strong>D-Day</strong> — Defend the south trench line on the Battlefield against 3 waves (12, 12 and 26 troopers) that start from the far north edge and cross the whole field; MG42 + AK20 forced.</li>
         <li><strong>Frontlines</strong> — Push the battle line to the enemy base.</li>
         <li><strong>Boss Fight</strong> — One against one: you against a giant stationary boss: THE WARDEN (minigun arm, missile pod, uzi, mortar, chest laser and a railgun), THE CORE (orb rings with a gap, floor shockwaves, turning beams) or THE HYDRA (acid, ice, lightning). Three phases by its health (5,000 to 6,000); each phase refills your ammo and gives back 100 HP. Its minigun can be strafed, its missiles land where you were, the mortar shows red circles first and the laser a line first. You have one life.</li>
         <li><strong>Last Stand</strong> — Hold the Battlefield's farmhouse with three bot teammates against endless waves of zombies (the same dead as Zombie Tower). They go for whoever is closest. Fallen teammates come back when the wave is cleared; you come back 6 s after you fall as long as one of them is still up. You keep your own loadout and get +60 HP and full ammo between waves.</li>
         <li><strong>Shooting Range</strong> — Practice mode, no enemies.</li>
-        <li><strong>👑 King of the Hill (KOTH)</strong> — 100 players, 3 lives each, spread across the middle valley of Vastlands, with its vehicles, aircraft and guns. Last one alive wins. To keep it running smoothly, fighters far from you are drawn as simple figures.</li>
+        <li><strong>King of the Hill (KOTH)</strong> — 100 players, 3 lives each, spread across the middle valley of Vastlands, with its vehicles, aircraft and guns. Last one alive wins. To keep it running smoothly, fighters far from you are drawn as simple figures.</li>
       </ul>
 
-      <h2 id="arcade">🎮 Arcade Modes (9)</h2>
-      <table>
+      <h2 id="arcade">Party modes in detail</h2>
+      <div class="table"><table>
         <tr><th>Mode</th><th>Mechanic</th></tr>
         <tr><td>Gun Game</td><td>21-tier weapon ladder, win on knife</td></tr>
         <tr><td>One in the Chamber</td><td>1 bullet, every shot is a kill, refills on kill</td></tr>
@@ -172,13 +78,79 @@
         <tr><td>Infection</td><td>Zombies vs. humans; zombies convert on kill</td></tr>
         <tr><td>Sniper Only</td><td>Snipers forced, no secondaries</td></tr>
         <tr><td>Speedrun</td><td>Solo race to 20 kills, personal best tracked</td></tr>
-        <tr><td>🧟 Zombie Tower</td><td>Solo, with a mission, always on a map of its own: <strong>the Tower</strong>, <strong>twenty-five floors</strong> of one dark hall stacked 6.5&nbsp;m apart, each a 64&nbsp;m square with its own clutter (pillars, barricades, rubble, containers, a zig-zag of partitions, open floor), in the dark: a thin moon, thick fog, a few lamps whose light follows you and a small headlamp of your own. There is no stair and the lifts are out of order: the way up is <strong>one ladder per floor</strong>, up through a hole in the slab above it, and the holes sit in opposite corners in turn (marked by hazard stripes and a green light in the ceiling), so every floor has to be crossed corner to corner. Each floor wears its number on the wall. The ground floor is the lobby you start in; the top floor is the open roof. It opens with a <strong>story</strong>: you start with a squad (Reyes, Okafor, Brandt and Kim) walking into the place you were sent to raid; a few seconds in the floor caves in and the screen goes black. Then there is only static crackling, and each time it breaks a message comes up across the top of the screen with <strong>your own face</strong> beside it: you, recording what happened. The squad is lying dead around you, something is horribly wrong with this place, and you are the only one left (<kbd>Enter</kbd> or <kbd>Space</kbd>, or the SKIP button on a phone, skips it). You begin with <strong>only your fists</strong>. <strong>Every floor has a pack of the dead</strong>: 3 in the lobby, 22 on the 23rd floor, tougher and quicker the higher you go, arriving in a trickle (never more than 8&ndash;15 at once). You may climb at any time, but the dead of a floor cannot climb after you, and clearing a floor gives you 25&nbsp;HP. A <strong>hole is a way down</strong> (nothing hurts for a fall). The dead have <strong>skins of their own</strong> that nobody can wear, and a claw that hits for <strong>30</strong> after a third of a second of wind-up, so stepping away dodges it. Every zombie has a <strong>small chance to drop a new weapon</strong> (3.5%, growing a little with every zombie that gave nothing) <strong>or ammo</strong> (6%, only if you carry something that uses it). <strong>Ammo fills you up as you walk over it, but a weapon waits until you press <kbd>F</kbd></strong> (a prompt shows what it is; there is a TAKE button on a phone), and what you were holding is gone: it disappears, it is not left on the floor. Your fists always keep slot&nbsp;1; keys <kbd>1</kbd> and <kbd>2</kbd> switch. On the roof waits the <strong>horde</strong>: 130 of the dead who come for you wherever you are, never more than 34 at once. <strong>You have to get out, all the way back down</strong>: the swarm follows you floor by floor, and the ones you left behind rejoin it. Kill the very last one and <strong>a radio drops from it</strong>: take it (<kbd>F</kbd>) and call for the way out. That is the mission. You do not respawn: it ends when they get you, and the highest floor you reached is kept. (The old endless <em>Tunnel</em> is archived in the code.)</td></tr>
-        <tr><td>🎲 Dice Duel</td><td>You and a bot each carry a d20, and you roll it <em>during the round</em>, not before it (<kbd>G</kbd>, or the 🎲 button on a phone). The die sets the tier (1 is junk, 20 is an SS), then a thing from it: a gun, a melee or a utility, from a pool that includes the retired gimmick weapons (see <a href="#rng-pool">The RNG pool</a>). You start each round with empty hands, and <strong>nothing from your loadout</strong> (no melee, no utility). <strong>You hold two things at once</strong> (keys <kbd>1</kbd> and <kbd>2</kbd>): a roll goes in an empty slot, otherwise it <strong>replaces the one you are not holding</strong> and goes straight into your hand, so to throw a bad one away, switch to the good one and roll. Rolling costs nothing, but you cannot shoot while the dice rattle (0.7&nbsp;s) and they need 5&nbsp;s before they can be rolled again. The bot has the same dice (a gun at a time; it re-rolls when what it holds is worth less than a fresh roll, when the dice are ready and nobody has just hit it). First to 5 kills; every kill starts a fresh round with empty hands and a fresh dice.</td></tr>
-        <tr><td>🔄 Weapon Roulette</td><td>FFA where everyone, bots included, is dealt a new random gun every 20 seconds</td></tr>
-        <tr><td>💥 Rocket Rumble</td><td>FFA with the RPG-7 and nothing else: ride your own blast</td></tr>
-      </table>
+        <tr><td>Zombie Tower</td><td>Solo, with a mission, always on a map of its own: <strong>the Tower</strong>, <strong>twenty-five floors</strong> of one dark hall stacked 6.5&nbsp;m apart, each a 64&nbsp;m square with its own clutter (pillars, barricades, rubble, containers, a zig-zag of partitions, open floor), in the dark: a thin moon, thick fog, a few lamps whose light follows you and a small headlamp of your own. There is no stair and the lifts are out of order: the way up is <strong>one ladder per floor</strong>, up through a hole in the slab above it, and the holes sit in opposite corners in turn (marked by hazard stripes and a green light in the ceiling), so every floor has to be crossed corner to corner. Each floor wears its number on the wall. The ground floor is the lobby you start in; the top floor is the open roof. It opens with a <strong>story</strong>: you start with a squad (Reyes, Okafor, Brandt and Kim) walking into the place you were sent to raid; a few seconds in the floor caves in and the screen goes black. Then there is only static crackling, and each time it breaks a message comes up across the top of the screen with <strong>your own face</strong> beside it: you, recording what happened. The squad is lying dead around you, something is horribly wrong with this place, and you are the only one left (<kbd>Enter</kbd> or <kbd>Space</kbd>, or the SKIP button on a phone, skips it). You begin with <strong>only your fists</strong>. <strong>Every floor has a pack of the dead</strong>: 3 in the lobby, 22 on the 23rd floor, tougher and quicker the higher you go, arriving in a trickle (never more than 8&ndash;15 at once). You may climb at any time, but the dead of a floor cannot climb after you, and clearing a floor gives you 25&nbsp;HP. A <strong>hole is a way down</strong> (nothing hurts for a fall). The dead have <strong>skins of their own</strong> that nobody can wear, and a claw that hits for <strong>30</strong> after a third of a second of wind-up, so stepping away dodges it. Every zombie has a <strong>small chance to drop a new weapon</strong> (3.5%, growing a little with every zombie that gave nothing) <strong>or ammo</strong> (6%, only if you carry something that uses it). <strong>Ammo fills you up as you walk over it, but a weapon waits until you press <kbd>F</kbd></strong> (a prompt shows what it is; there is a TAKE button on a phone), and what you were holding is gone: it disappears, it is not left on the floor. Your fists always keep slot&nbsp;1; keys <kbd>1</kbd> and <kbd>2</kbd> switch. On the roof waits the <strong>horde</strong>: 130 of the dead who come for you wherever you are, never more than 34 at once. <strong>You have to get out, all the way back down</strong>: the swarm follows you floor by floor, and the ones you left behind rejoin it. Kill the very last one and <strong>a radio drops from it</strong>: take it (<kbd>F</kbd>) and call for the way out. That is the mission. You do not respawn: it ends when they get you, and the highest floor you reached is kept. (The old endless <em>Tunnel</em> is archived in the code.)</td></tr>
+        <tr><td>Dice Duel</td><td>You and a bot each carry a d20, and you roll it <em>during the round</em>, not before it (<kbd>G</kbd>, or the 🎲 button on a phone). The die sets the tier (1 is junk, 20 is an SS), then a thing from it: a gun, a melee or a utility, from a pool that includes the retired gimmick weapons (see <a href="#rng-pool">The RNG pool</a>). You start each round with empty hands, and <strong>nothing from your loadout</strong> (no melee, no utility). <strong>You hold two things at once</strong> (keys <kbd>1</kbd> and <kbd>2</kbd>): a roll goes in an empty slot, otherwise it <strong>replaces the one you are not holding</strong> and goes straight into your hand, so to throw a bad one away, switch to the good one and roll. Rolling costs nothing, but you cannot shoot while the dice rattle (0.7&nbsp;s) and they need 5&nbsp;s before they can be rolled again. The bot has the same dice (a gun at a time; it re-rolls when what it holds is worth less than a fresh roll, when the dice are ready and nobody has just hit it). First to 5 kills; every kill starts a fresh round with empty hands and a fresh dice.</td></tr>
+        <tr><td>Weapon Roulette</td><td>FFA where everyone, bots included, is dealt a new random gun every 20 seconds</td></tr>
+        <tr><td>Rocket Rumble</td><td>FFA with the RPG-7 and nothing else: ride your own blast</td></tr>
+      </table></div>
 
-      <h2 id="quick-melee">🔪 Quick melee</h2>
+      <h2 id="weapon-notes">Notes on the weapons</h2>
+      <div class="tip-box"><strong>The colour tells you what kind of weapon it is, and the price follows.</strong> <strong>Grey</strong> (150&ndash;1,800): conventional,
+      straightforward gear. <strong>Blue</strong> (2,200&ndash;9,500): minor gimmicks, specialised weapons and the lighter heavy-duty guns. <strong>Yellow</strong> (12,000&ndash;45,000): major
+      gimmicks, advanced sci-fi tech and heavy-duty weapons. <strong>Red</strong> (60,000&ndash;150,000): extraordinary abilities and extreme future tech. A heavy hitter costs more
+      even without a trick (Minigun 20,000), and a weak oddity is not dear just for being unusual (The Mosquito 4,500). Anything you already own is still yours.</div>
+      <p>Every gun now punches the actual camera on fire, not just the
+      viewmodel — it used to be that only a handful of weapons (the Revolver
+      most noticeably) visibly kicked the screen; the rest only wiggled the
+      gun prop. The kick scales off the same damage/speed/rate formula the
+      viewmodel wobble already used, so a Revolver still hits harder than a
+      Cycler, but nothing hits for zero anymore. It snaps back fast — this is
+      an impact punch, not a second recoil pattern stacked on your aim.</p>
+      <p>Abilities that move you are animated now. <strong>Ground Slam</strong> (Sledge, Shovel, the hammers) is a crouch,
+a leap about ten metres up and forward, a beat at the top with the hammer overhead, then a dive &mdash; it lands with a
+boom, a shockwave ring and a camera shake. <strong>Lunge, Shield Charge, Shoulder Rush, Charge!</strong> and
+<strong>Ghost Dash</strong> are a real dash with the weapon thrust out that hits everything it passes through. The
+auto-swing abilities (<strong>Slash Combo, Butcher, Spetsnaz Combo, Combo Frenzy</strong>) now play a full stroke per
+swing and carry you forward with it; they swing every 100&ndash;240 ms where they used to restart the swing every frame.
+The Sledge's head is twice the size.</p>
+      <div class="tip-box"><strong>Jump Pad</strong> &mdash; aim at any surface within 12&nbsp;m and press: it sticks there, no throwing. It never runs out and never wears off; you can have three down at once (placing a fourth takes the oldest away). On the floor it throws you 18&nbsp;m up and onward, on a wall it kicks you out and away from the wall, on a ceiling it drives you back down. The idea: a pad is something you build your own routes with, not a trick you get twice a round.</div>
+      <div class="tip-box"><strong>Flashbang</strong> &mdash; it should feel like it takes your senses away. Whoever it catches gets a pure white screen over the whole HUD, solid for the first part of up to 5&nbsp;seconds before it clears, a ringing in the ears, and every other sound cuts out, gunfire and footsteps included, until it is nearly over, then creeps back over the next few seconds: you cannot see them or hear them coming. It reaches 28&nbsp;m, and anyone looking straight at it gets the full flash from as far as 60&nbsp;m. Looking away shortens it but does not save you; cover does.</div>
+      <details class="notes"><summary>Why the numbers of a weapon are what they are (42 notes)</summary><dl>
+<dt>AK20</dt><dd>The reference gun had fallen behind: at 200 damage a second it lost to every SMG and to a good few of the secondaries, and Andy and ChatGPT both called it too soft. 24 &rarr; 25 a round and 8 &rarr; 12 a second makes 300 dps, with the same promises as before: no spread, no falloff to 28&nbsp;m, and a reload you have to cock &mdash; chunk, chunk &mdash; so pick your moment. <strong>Later:</strong> 25 &rarr; 20 a round (about 240 dps), a more modest starter rifle: fifteen to the body, seven to the head.</dd>
+<dt>SG-8</dt><dd>Weakest gun in the starter loadout, by the numbers, and it showed. Pump speed doubles &mdash; 900&nbsp;ms &rarr; 450&nbsp;ms between shots &mdash; so the second barrel is there for you a lot sooner instead of leaving you standing there after a whiff.</dd>
+<dt>MP-40</dt><dd>15 a round could barely take 50 off a player at range: the fire rate was there and the damage wasn't. 15 &rarr; 20 at 13 a second is 260 dps, fifteen to the body, and a 40-round mag that can nearly kill on its own. It still loses its damage with range like every SMG, so it is a corridor gun, not a rifle.</dd>
+<dt>P90</dt><dd>Pin accurate and always was &mdash; the spread is 0.005, which puts every round inside a hand's width at 25&nbsp;m. What stops it is recoil: the P90 was the first weapon in the game with real recoil, and with a mag of fifty the kick per shot is tiny and the CLIMB is what you feel. It should feel like a laser for the first half-second and a fight after that. Aim down sights and it kicks 45% less. A small spread bloom stacks in with every shot, so shot 1 is always clean and shot 40 is not. <b>Nerfed:</b> it was 15 &times; 50/s = 750 dps and melted a player in well under half a second. Now 10 &times; 35/s = 350 dps: still the fastest-firing gun, and a kill takes about a second. On a 60&nbsp;Hz screen the shot gate runs once a frame, so you see 30/s.</dd>
+<dt>Paintball</dt><dd>Bullet speed dropped 84 &rarr; 50 &mdash; this thing lobs, easy to see coming and lead away from at range. In exchange the blob itself got real: bulletSize 0.07 &rarr; 0.2, and hit detection counts a bullet's own radius toward landing a hit. Up close, that fat paint blob is far more forgiving than the raw numbers suggest. <b>Rebalanced:</b> 40 a splat from an 8-shot hopper at 5/s was a slow, awkward marker. 30 &times; 8/s with a 16-shot hopper is 240 dps and a volume gun: fewer big hits, more paint. <strong>Later:</strong> 60 a splat, and a head hit now does the same 60: no headshot bonus for a gun this heavy-hitting. Being hit now leaves a splotch of paint on your screen (a new shape, colour and place each time) instead of blurring everything.</dd>
+<dt>Burst Rifle</dt><dd>1,340 dps turned out to be too much of a wide margin &mdash; damage comes back down 25% (63 &rarr; 47), landing at exactly 1,000 dps while the trigger is down. Still exactly <strong>three rounds</strong> before it locks you out for 0.75&nbsp;s, whether those three land back-to-back or spread over separate taps. Three shots is now 141 damage against a 300 HP player &mdash; hard-hitting, no longer nearly a one-burst kill. Falloff floor and fire rate are unchanged. It also felt like a spam gun: 36/108 was twelve bursts a magazine and forty-eight in total, enough to hold the trigger down and never think about it. Now 21/63 &mdash; seven bursts a magazine, twenty-one in total &mdash; so every burst is a choice and the reload actually comes up. <strong>Later:</strong> the lockout 0.75 &rarr; 0.5&nbsp;s after each three rounds: about 237 damage a second counting the wait, and a body kill in 1.2&nbsp;s.</dd>
+<dt>Lever Rifle</dt><dd>A real lever gun kicks your head back with every round you cycle, and this one never did. Damage is up 50% (62 &rarr; 93) and now there's a matching jolt to work the lever through &mdash; up to nearly 2&deg; of climb on consecutive shots that settles fast once you let off.</dd>
+<dt>Vector SMG</dt><dd>The Vector should feel like the fastest-chewing SMG in the game &mdash; a gun you win close fights with by sheer volume. It was underpowered: a full magazine was 32 &times; 12 = 384 damage against a 300&nbsp;HP player, so you could not even kill one person per mag, and the spray was the loosest of any SMG. Damage is up 50% (12 &rarr; 18) so a clean 32-round mag is now 576, and the magazine itself is left alone. The spray is tighter (0.017 &rarr; 0.012), and its damage now holds up further out (full damage to 14&nbsp;m, floor at 44&nbsp;m) where other SMGs fall off. It is still an SMG: close range is where it lives, and it empties in under two seconds, so every reload still matters. <strong>Later:</strong> 18 &rarr; 15 a round, so a clean magazine is 480: still enough for one player, with less to spare.</dd>
+<dt>Crossbow</dt><dd>One bolt, a hundred damage, three to the body (it was four at 80). It is a semi-auto at 2 a second as far as the trigger goes; the 1.2&nbsp;s reload after every bolt is what really sets its pace, so the buff is in the hit, not in the volume. It has a <b>scope</b> now: aim and the lens fills the screen, at about 2.5&times;, with range marks under the cross for the bolt's drop.</dd>
+<dt>Flamethrower</dt><dd>It no longer melts people by holding the trigger &mdash; it sets them on fire and lets go. Direct damage is halved, but one pellet lights you for 7&nbsp;a&nbsp;second over ten seconds, which is 70 off a 100&nbsp;HP bar, and it does not stack: touching someone again refreshes the burn rather than adding a second one. In exchange the flames stop dead at 12&nbsp;m instead of carrying 86, and you move 10% faster while pouring it on. It should feel like a weapon that forces the fight close, marks whoever it touches, and then walks away.</dd>
+<dt>Grenade Launcher</dt><dd>A buff aimed at how clunky this felt to actually use, not at its damage: follow-up shots come 30% faster back to back (900&nbsp;ms &rarr; 692&nbsp;ms) and the reload is 20% quicker (1.8&nbsp;s &rarr; 1.5&nbsp;s). Still 90 damage, still no one-shots &mdash; it should feel like using the gun instead of waiting on it.</dd>
+<dt>Minigun</dt><dd>281 damage a second was forgettable for a chaingun. It's now three times the damage per bullet &mdash; same 31 rounds/s, 844/s while it's spinning &mdash; with the commitment to match: fire it for 10 straight seconds and the barrel locks up for a 2&nbsp;s warm-up you can't shoot through. Aim down sights and it never needs to warm up at all, because the barrel never stopped turning &mdash; but that focus costs half your speed instead of the usual 30% hip-fire penalty (down from 40%, since it's not just heavy anymore, it's dangerous). <strong>Later:</strong> 27 &rarr; 18 a round, about 560 a second: still the hardest-hitting stream in the game, and worth its slow walk.</dd>
+<dt>Bow</dt><dd>Every arrow is a heavy hit now: 200 (it was 50). Two body arrows drop a full-health player and one headshot (400) does it alone, but the arrow is heavy: aim high, and draw it fully for the long shots. Hold the string back for a stronger one (212 after 0.4&nbsp;s, 252 at full draw). Still one arrow at a time, about three a second.</dd>
+<dt>Anti-Material Rifle</dt><dd><strong>Archived.</strong> It did the SR-X's job with a bigger number and a slower reload: same one-shot sniper, same bolt, a worse trade. With both in the shop the SR-X was the only one anyone had a reason to pick, so the AMR is out of the shop, the loadouts and the chests. It is still a valid item for anyone who already owns it, and it turns up in the dice modes.</dd>
+<dt>Compressed Air Rifle</dt><dd>Damage up 50% (34 &rarr; 51) with the lightest recoil of this whole pass &mdash; no gunpowder, no real kick, but a pneumatic charge still pushes back a little. Still silent, now actually worth reaching for.</dd>
+<dt>Revolver</dt><dd>Solid but skippable at 55. Damage up 50% (&rarr; 83) with real recoil to go with it, the way a six-shooter actually feels in the hand. <b>Fan Hammer</b> is now wild: the six shots go out in a cone that opens from about 2.5&deg; to 5&deg; as the hammer keeps falling, and the muzzle drifts up. It is a point-blank move now, not a free six-shot snipe.</dd>
+<dt>Gunslinger</dt><dd>Now a <b>revolver shotgun</b>. Eight pellets spray wildly around the crosshair, so it is a close-range gun, and every shot shoves <b>you</b> the opposite way, about a third as hard as the Flamethrower's Air Blast. Aim at the floor to hop, fire behind you to close the gap, or kick yourself out of someone's sights. The lock-on trick shot is gone.</dd>
+<dt>Akimbo</dt><dd>Two pistols, one in each hand, firing in turn: the shot leaves the other muzzle every time, each gun kicks and runs its own slide, and a reload tips both in and swaps both magazines. 24 a bullet at 8 a second (about 190 a second: under the Machine Pistol's 285 and the AK's 300), accurate to start with and loosening as you hold the trigger, full damage to 10&nbsp;m and a third of it by 32&nbsp;m. Twenty rounds, ten to a gun. <b>Crossfire</b> empties both guns forward in two thirds of a second in a wide wild cone (20 rounds): brutal across a room, mostly wasted past it. The default pair is now two <b>black 1911s</b> with spur hammers and orange feather-and-dimple grips, so the guns in your hands read at a glance. Stats are the same.</dd>
+<dt>Flare</dt><dd><b>Big, visible, and it actually reaches:</b> the flare is a big glowing shot, a little slower than a rifle round, that stays up for up to five seconds and where it lands leaves a burn zone (2.4 m, ten seconds). It used to leave a glowing blob with its own light and smoke puffs, which made the screen lag; a plain burn zone costs almost nothing. It used to crawl at 26 m/s and fall so hard it was 2.8 m low by 20 m, so it hit the floor in front of anyone past a dozen metres and missed anyone who moved. Now it flies nearly flat (38 m/s, under a fifth of the usual drop: about 0.6 m low at 20 m), so you aim at the person, lead them a little, and the big glowing body does the rest.</dd>
+<dt>Pistol</dt><dd>The free sidearm lost its click delay. It used to refuse a shot until 200&nbsp;ms after the last one (5/s); now every click fires, so it goes exactly as fast as you can click. It is still semi-auto: one click, one round, and holding the trigger does nothing. The only limit left is a 12-per-second ceiling (83&nbsp;ms), which nobody clicking by hand reaches but an auto-clicker or the auto-shoot assist runs straight into. Damage per round is unchanged at 20. Full-auto at 12/s would have been 240 damage a second, so it stays semi on purpose.</dd>
+<dt>Hand Cannon</dt><dd>Damage up 50% (70 &rarr; 105) and now the biggest kick of any pistol in the game to match &mdash; this is the one that should genuinely hurt to hold on target for a second shot.</dd>
+<dt>Taser</dt><dd>Damage up 50% (35 &rarr; 53) with a light kick added &mdash; nothing like the Hand Cannon, but enough that you feel the jolt is coming from both ends. <b>Two changes:</b> the reload went 1.3 &rarr; 2.6&nbsp;s, so firing both wires leaves you exposed for a real window; and a wired target is now <i>planted</i>, not frozen &mdash; it cannot walk, but it can still turn and shoot back. A taser that took away the other player's whole turn was not a fight.</dd>
+<dt>Machine Pistol</dt><dd>Damage 14 &rarr; 20 (about 285 a second point-blank, a little under the AK-20): at 14 rounds a second it was a sidearm that took most of a magazine to hurt anyone. Still close range only: full damage to 8&nbsp;m, down to a fifth of that by 28&nbsp;m. Akimbo doubles it for four seconds.</dd>
+<dt>Dart Gun</dt><dd>Damage up 50% (25 &rarr; 38, poison DOT unchanged) with the lightest kick of any gun getting this treatment — a compressed-air dart launcher should barely nudge you, and it barely does.</dd>
+<dt>Machine Revolver</dt><dd>The named example of a gun that was just there &mdash; fine numbers, no personality. Damage up 50% (24 &rarr; 36) with a P90-style climbing kick since it's the one full-auto gun in this batch, not a single big jolt per shot. <b>Less accurate:</b> spread 0.03 &rarr; 0.04 and it loosens a further 0.007 a shot (up to 0.08 at the back of the mag), and Wild Spin / Mag Dump fan their rounds out in a cone. Keep it for the room you are standing in.</dd>
+<dt>Auto Revolver</dt><dd>It used to fire at 0.002 spread with aim assist on top &mdash; a laser with a revolver's name. Base spread is now 0.02 and it loosens a little more with every shot (up to 0.055), so it is a spray weapon you control with taps. That makes <b>Deadeye</b> (spread &times;0.1) the reason to carry it, which is the point of an ability. Mag Dump goes wild too.</dd>
+<dt>Freeze Ray <small>(was the Frost Blaster)</small></dt><dd>The combo starter. It used to be the Frost Blaster, a stream of bullets that took speed off a target until they froze to death. Now it has <strong>one shot</strong> (32 m): hit someone and they are <strong>frozen solid for 3 seconds</strong> &mdash; rooted in a block of ice (they can still turn and shoot) and taking <strong>+50% damage from every other weapon</strong>. The shot comes back after 5 seconds; a miss costs you the wait. Once they thaw they cannot be frozen again for 5 seconds. It is built to be a partner: freeze them, then swap to the shotgun, the melee or a Satchel. A Black Hole Seed holds them in one place long enough to do it. <strong>It is a utility now, not a secondary:</strong> it used to cost a whole weapon slot to carry a single shot, which made the combo expensive to try. As a utility it rides alongside your real loadout, so the freeze is a tool you add to any build.</dd>
+<dt>Snubnose</dt><dd>Damage up 50% (32 &rarr; 48) with recoil added — a short barrel means less to hold the muzzle down, so it climbs a little faster per shot than the full-size Revolver does.</dd>
+<dt>Mauser C96</dt><dd>Damage up 50% (24 &rarr; 36) with recoil added — fast semi-auto cycling on the C96 means the climb between shots barely has time to settle before the next one lands.</dd>
+<dt>Nail Gun</dt><dd>Damage up 50% (18 &rarr; 27) with a mild full-auto climb added — nowhere near the Machine Revolver's kick, this is a nail gun, not a handgun, so it stays fairly plantable.</dd>
+<dt>Bat</dt><dd><strong>Regular ability (what everyone has):</strong> Forward charge, a rising swing, 100 damage and massive knockback. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three flat blows: a <strong>swing</strong> (32), a <strong>backswing</strong> the other way (38) and a <strong>home run</strong> (a wind-up, then 70 and a huge knockback). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the old Crowd Clear back (a forward charge and a rising swing, 100).</dd>
+<dt>Sabre</dt><dd><strong>Regular ability (what everyone has):</strong> Dash forward and hit everything in the path. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: a <strong>lunge</strong> (a 6&nbsp;m dash through everyone in the way), a <strong>cross slash</strong> (40, a short step forward) and a <strong>rising slash</strong> (55, it throws you up and pops them). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the plain Lunge (one dash).</dd>
+<dt>Frying Pan</dt><dd><strong>The swing:</strong> one blow is a third of a life (100), so it is paid for in time: the pan comes down 0.3&nbsp;s after you click and stays dangerous for another 0.2&nbsp;s, and the swing takes about 0.9&nbsp;s all told. Click early and you miss; click and step back and it still lands on whoever walks into it. It was a 32-damage swat twice a second, which the Bat did better in every way, so now it is the slow one you have to time. <strong>Regular ability (what everyone has):</strong> An all-round clang, 3&nbsp;m, 28 damage and a pop-up. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: <strong>clang</strong> (18), <strong>clang</strong> the other way (22) and a <strong>DONG</strong> (an overhead blow, 50, that pops them into the air). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the plain Pan Clang (one all-round clang, 28, 3&nbsp;m).</dd>
+<dt>Sledge</dt><dd><strong>Regular ability (what everyone has):</strong> Leap 10&nbsp;m up, hang, slam down: 4&nbsp;m blast, 80 damage from 5.7&nbsp;m and +12% for every metre higher, so about 120 from the top of the leap. (When gravity went up for shorter jumps, the leap quietly shrank to 8&nbsp;m and about 95; it launches harder now, so the 10&nbsp;m slam is back.) <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: <strong>hop</strong> (a jump with a small shock at take-off, 20), <strong>360° spin</strong> (all round you, 40, and it holds you in the air a beat) and a <strong>backflip slam</strong> (the view tips back over, then you drive down: 110 in 5&nbsp;m). Press E again inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the slam, and a chain you leave half thrown costs 0.7&nbsp;s. Pressed while you are <strong>already in the air</strong>, E skips the chain and slams straight down. <strong>The slam hits harder the further it falls:</strong> 110 from a hop's height, +12% for every metre higher (about 180 from 8&nbsp;m, 220 at the top, from 11&nbsp;m up or more) and −12% a metre lower, never below half. <strong>Default mode</strong> swaps the chain for the plain Ground Slam (leap 10&nbsp;m, same height rule from 5.7&nbsp;m: 80 there, about 120 from the top of the leap).</dd>
+<dt>Spear</dt><dd><strong>Regular ability (what everyone has):</strong> Hurl a spear: 85 damage. <strong>You have five a life</strong> (a respawn hands them back), one every 0.7&nbsp;s at most, and <strong>each one stays where it lands</strong>: stuck in the wall, or standing in the floor leaning back toward you if it hit the ground or somebody. A landed spear is solid for everyone, so a few of them across a doorway are a fence, and they go with the round. After the fifth, the spear is gone: it can't be swung, thrown or shown again until your next life. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: a long narrow <strong>thrust</strong> (40, 3.8&nbsp;m), a <strong>sweep</strong> all round you (38) and a <strong>skewer</strong> (an overhead finish, 65, with a shockwave). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you Throw Spear (hurl it, 85, five a life, each one stays and blocks the way).</dd>
+<dt>Katana</dt><dd>A 1&nbsp;s window on a 4&nbsp;s cooldown in which bullets are reflected back at whoever fired them. <strong>Every shot it blocks adds 0.1&nbsp;s</strong> to the window (a shotgun's pellets count once, up to +2&nbsp;s), so standing in a stream of fire keeps you in it. The blade meets each shot from <strong>its own side</strong> (eight different guards, depending on where the shot came from) and every block flashes white with crossed slash flares and sparks thrown along the blade.</dd>
+<dt>Riot Shield</dt><dd><strong>Regular ability (what everyone has):</strong> Charge forward and ram enemies: 60 damage. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: a <strong>bash</strong> (25, a hard shove), a <strong>charge</strong> (a 6&nbsp;m ram, 60, that drives them ahead of you) and a <strong>shield slam</strong> (leap and come down, 50 in 3.4&nbsp;m). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the plain Shield Charge (one 7&nbsp;m ram, 60).</dd>
+<dt>Battle Axe</dt><dd><strong>Regular ability (what everyone has):</strong> Spin 720&deg; and dash 10&nbsp;m, hitting everyone around you: 85 damage. <strong>The combo (archived for now, admin accounts only):</strong> Out of the archive, with a new ability in place of the throw. E is a chain of four: the <strong>Whirlwind</strong> (the axe goes round you once as you rush 6&nbsp;m forward, 55 to everyone within 2.8&nbsp;m of the path), an <strong>upper cut</strong> (45, pops them up and throws you up), a <strong>hop and whirl</strong> (a jump and a full circle in the air, 50 in 3.4&nbsp;m) and a <strong>final slash</strong> (70 in front of you, with a shockwave). Press E inside 1.2&nbsp;s each time; the 1.5&nbsp;s cooldown starts with the final slash, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the old single Whirlwind back (two spins, a 10&nbsp;m dash, 85).</dd>
+<dt>Fists</dt><dd><strong>Regular ability (what everyone has):</strong> A rising punch that launches you up: 50 damage and a pop-up if it lands. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: an <strong>uppercut</strong> (it throws you up and forward, and anyone in front of you within 2.6&nbsp;m takes a flat 50 and is popped into the air), a <strong>rising cross</strong> (a lunging punch in the air, 35) and a <strong>ground pound</strong> (down hard, 60 in 3.4&nbsp;m). Press E inside 1.2&nbsp;s each time; the 1.5&nbsp;s cooldown starts with the pound. The fists are all you start with in Zombie Survival, so this is your whole kit there. <strong>Default mode</strong> is the plain Uppercut (50 and a pop-up) with no chain.</dd>
+<dt>Smoke Bomb</dt><dd>Five thin puffs you could see straight through, so nobody ever bothered. Two passes later it's 18 puffs on a spiral at roughly 45x the original puff volume, with the throw radius scaled up to match &mdash; this is cover now, not a decoration. And standing in it blinds you: the cloud used to be drawn from the outside only, so walking into a puff made it vanish and the middle was the one place you could see perfectly. Now the view greys out as you go in and clears as you come out, following the smoke as it grows and as it fades. Your HUD stays visible.</dd>
+<dt>Blink Pearl</dt><dd>It used to hop you a fixed 10 m the instant you pressed the key, which made it a button and not a stone. It is thrown now: it arcs, stops on the first wall, body or floor it meets, and you arrive where it lands. Aim up for distance, down to land at your feet. A pearl that falls into the void fizzles.</dd>
+<dt>Black Hole Seed</dt><dd>It used to burst into six purple bolts, which made it a worse grenade. It is a black hole now: where it lands a singularity swells open, drags everything within 11 m toward its middle for about two and a half seconds &mdash; softly at the rim, hard at the core, so you can walk out from the edge but not from the centre &mdash; hurts whatever is near the middle four times a second, then folds in on itself for up to 52 damage and throws the survivors outward. It pulls you as well, never hurts you, and a thrower who throws it at their own feet is simply wasting it.</dd>
+      </dl></details>
+
+      <h2 id="quick-melee">Quick melee</h2>
       <p><kbd>B</kbd> (or the middle mouse button) swings the melee in your pocket, or fires its ability if it is
       ready, and puts you back on your gun. If the ability is cooling down it swings instead of doing nothing, and an
       ability that takes a moment to play out (the Bat's Crowd Clear charge, a slam, a dash, the Battle Axe's
@@ -188,9 +160,9 @@
     moment; a wall, ceiling or the floor takes the hook and the chain hauls <em>you</em> there. Nothing in reach, and
     nothing is spent.</p>
 
-      <h2 id="fire-water">🔥💧 Fire, water and the flame jet</h2>
+<h2 id="fire-water">Fire, water and the flame jet</h2>
       <p>Weapons are meant to interact, so a few of them now answer each other.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Mechanic</th><th>How it works</th></tr>
         <tr><td>Flame jet</td><td>Fire the <b>Flamethrower at the floor under you</b> (aim at least 30&deg; down, flames
           reaching the floor within 4.6&nbsp;m) and every round shoves you up a little, to a cap of about 5.6&nbsp;m/s.
@@ -202,11 +174,11 @@
           flares where the stream lands, and takes the fire off a bot standing in it.</td></tr>
         <tr><td>Smoke</td><td>A smoke cloud is wet too: burn zones (a landed flare's included) inside it go out, and anyone standing
           in it stops burning and cannot catch fire while they stay (plus a couple of seconds after).</td></tr>
-      </table>
+      </table></div>
       <p><em>Why:</em> the Flamethrower and the Molotov were pure damage with no answer. Now there is one (spray yourself
       down, throw smoke on the fire), and the Flamethrower gets a movement trick of its own in return.</p>
 
-      <h2 id="wrap-approval">📨 Painted wraps, approval and weapon ideas</h2>
+<h2 id="wrap-approval">Painted wraps, approval and weapon ideas</h2>
       <p>Anybody can paint a weapon wrap in the pixelizer. A wrap you painted is a <strong>draft</strong>: it can be
       previewed in the pixelizer but not worn. Press <em>Submit for approval</em> and it goes to the admins' queue
       (<em>F2 &rarr; Wrap &amp; idea queue</em>); once one approves it, it is yours to use and <strong>everybody in your
@@ -221,12 +193,12 @@
       model, not one of four stand-in shapes, so a chain gun looks like a chain gun. They aim up and down with where
       their owner is looking.</p>
 
-      <h2 id="utility-skins">🧪 Wraps on melees and utilities, and utility skins</h2>
+<h2 id="utility-skins">Wraps on melees and utilities, and utility skins</h2>
       <p>The weapon wrap you pick under <em>Gun Skins</em> now goes on <strong>melees and utilities</strong> as well as
       guns. (A melee or utility is dressed the first time you hold it after choosing a wrap, so there is nothing to
       wait for; the fists keep their skin.) Utilities also have <strong>skins</strong> of their own, a different
       object in your hand with the same throw, blast and number of uses:</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Utility</th><th>Skin</th></tr>
         <tr><td>Frag Grenade</td><td>Pineapple &middot; Disco Ball &middot; Stopwatch (Gen 2 case)</td></tr>
         <tr><td>Smoke Bomb</td><td>Tea Kettle</td></tr>
@@ -235,9 +207,9 @@
         <tr><td>Stim Shot</td><td>Juice Box</td></tr>
         <tr><td>Blink Pearl</td><td>Eight Ball</td></tr>
         <tr><td>Land Mine</td><td>Whoopee Cushion</td></tr>
-      </table>
+      </table></div>
 
-      <h2 id="duel-maps">⚔️ Duel Maps (4) · 1v1 and 2v2</h2>
+<h2 id="duel-maps">Duel Maps (4) · 1v1 and 2v2</h2>
       <p>A 1v1 on a map built for ten people was mostly walking, and the first duel maps (36 &times; 56&nbsp;m) turned
       out to be too tiny the other way, and so were the next ones (72 &times; 112&nbsp;m). 1v1 now draws from four arenas of its own at
       <strong>144 &times; 224&nbsp;m</strong>, twice the length and the breadth again: the spawns are 200&nbsp;m apart, about half a
@@ -258,21 +230,21 @@
       random map. <strong>You cannot see your opponent at the start:</strong> something solid and
       wider than the spawn stands across the middle of every one, and the build check fails if any line from one spawn
       to the other is clear.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Map</th><th>Layout</th></tr>
         <tr><td>Duel Grid</td><td>A windowed wall, a lane-splitting long wall, an L bunker and a crate with a crate on it; a ramp up onto a long gallery with a parapet down each edge</td></tr>
         <tr><td>Crossroads</td><td>Two staggered long walls (one with a window) make an S through the field; in the middle a ramp each side carries you up and over a wall on a bridge</td></tr>
         <tr><td>Pillar Hall</td><td>Colonnades with an arch across each pair of posts, an alcove wall, low rails; a raised stage up a broad ramp in each lane</td></tr>
         <tr><td>High Ground</td><td>A plateau in the middle with a ramp at each end and a wall along its top, a tower with its own ramp in each far corner, a windowed wall between</td></tr>
-      </table>
+      </table></div>
 
-      <h2 id="finishers">🎬 Finishers (17)</h2>
+<h2 id="finishers">Finishers (17)</h2>
       <p>A finisher is what happens to the body of the person you finish: it <strong>moves in a way of its own</strong> and it takes the
       body away from the <strong>ragdoll</strong>, which never starts while a finisher you chose is playing. Pick yours in
       <em>🎭 Skins &rarr; Finisher</em> (with a ▶ <em>Preview</em> that finishes a dummy in front of you once you are in the game). It is sent
       with your skin, so everybody who watches you finish someone sees yours. <em>Automatic</em> is how it always was: the finisher
       follows your weapon and the body falls as a ragdoll.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Finisher</th><th>What happens</th></tr>
         <tr><td>Launch</td><td>Flung sideways in a tumbling arc</td></tr>
         <tr><td>Spinout</td><td>Spins out like a top</td></tr>
@@ -291,14 +263,14 @@
         <tr><td>Ghost</td><td>Turns into a pale ghost, floats up and fades</td></tr>
         <tr><td>Trapdoor</td><td>Spins as the floor swallows them whole</td></tr>
         <tr><td>Disco Fever</td><td>Cannot help dancing, in coloured light, then drops</td></tr>
-      </table>
+      </table></div>
 
-      <h2 id="contracts">🎖 Contract Wraps (9)</h2>
+<h2 id="contracts">Contract Wraps (9)</h2>
       <p>Not for sale, and not quick. Each of these gun wraps is <strong>earned</strong> by finishing a long contract in
       real matches (not the range, the Obby or the lobby): they are meant to take weeks. Progress is kept in your
       browser and shows under <em>Gun Skins &rarr; Contract Wraps</em>, locked ones with a bar. Every one of them
       moves, and all but Prismatic glow.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Wrap</th><th>Contract</th><th>Grade</th><th>What it is</th></tr>
         <tr><td>Aurora</td><td>500 kills with the Vector SMG</td><td>Hard</td><td>Green, blue and violet curtains drifting across a night sky</td></tr>
         <tr><td>Warp Drive</td><td>250 kills while airborne</td><td>Hard</td><td>Hyperspace: streaks of light going past at jump speed</td></tr>
@@ -309,16 +281,16 @@
         <tr><td>Prismatic</td><td>Win 100 matches in a row</td><td>Brutal</td><td>Cut-gem facets, each its own hue, the whole thing slowly rolling over</td></tr>
         <tr><td>Dark Matter</td><td>Win 500 matches in a row</td><td>Legendary</td><td>The void between things: purple haze, rings bent around objects that are not there, threads of light</td></tr>
         <tr><td>Xpert</td><td>100 kills with <em>every single weapon</em> (all 67 in play: 52 guns, 15 melees)</td><td>Legendary</td><td>Black carbon under a gold diamond lattice with a cross at every crossing and a slow shimmer</td></tr>
-      </table>
+      </table></div>
       <p>A <strong>win streak</strong> counts matches you won one after another; a loss ends it, a draw does not.
       A <strong>life</strong> ends when you die or a match ends. A kill counts for the weapon that landed it, and an
       ability shot (a Railgun's charge, a Lever's power shot) counts for its weapon. Every gun in play is on the Xpert
       list, the Frost Blaster included now that it does damage.</p>
 
-      <h2 id="muzzle-blast">💥 Muzzle blasts</h2>
+<h2 id="muzzle-blast">Muzzle blasts</h2>
       <p>Every gun used to go off the same way: one orange spike and a puff, bigger or smaller. A shot now looks like the gun
       it came from:</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Gun</th><th>The blast</th></tr>
         <tr><td>Rifles</td><td>A long narrow jet, a few embers thrown forward.</td></tr>
         <tr><td>SMGs, miniguns, the flamethrower</td><td>A short hard flash and a single ember: it has to read twenty times a second.</td></tr>
@@ -328,14 +300,14 @@
           shock ring, a dense puff with a larger slower one behind it.</td></tr>
         <tr><td>Energy weapons</td><td>The gun's own colour in the ring and the sparks, no smoke.</td></tr>
         <tr><td>Silenced and thrown</td><td>Hardly a flash and no sparks.</td></tr>
-      </table>
+      </table></div>
       <p>The light at the muzzle leads white-hot and settles to the gun's colour. Everything is short (the ring is gone in
       80&nbsp;ms, embers in about 0.2&nbsp;s) and stays out of the middle of the screen, so you can still see what you hit.</p>
 
-      <h2 id="enemy-footsteps">👣 Hearing other people</h2>
+<h2 id="enemy-footsteps">Hearing other people</h2>
       <p>Only your own footsteps used to be played, so on a 144 &times; 224&nbsp;m duel map finding the other person was a
       long silent walk. Everyone else steps out loud now, and it works the way your ears would:</p>
-      <table>
+      <div class="table"><table>
         <tr><th>What</th><th>How it sounds</th></tr>
         <tr><td>Distance</td><td>A step every 2.8&nbsp;m walked (so a runner is quick and a creeper slow); louder near,
           gone past about 34&nbsp;m.</td></tr>
@@ -345,7 +317,7 @@
         <tr><td>Crouching, sliding, landing</td><td>Crouched is a third as loud (and slower steps); a slide makes no
           step; a drop is heard as a thud when it lands.</td></tr>
         <tr><td>Who</td><td>The other team (everyone, in a free-for-all). Teammates are not announced.</td></tr>
-      </table>
+      </table></div>
       <p><em>Why:</em> it is the sound a shooter uses to find an opponent, and it rewards the quiet play it asks for
       (crouch to creep up on someone). Turn it off in &#9881; &rarr; <b>ENEMY FOOTSTEPS</b> if it is too busy.</p>
 
@@ -353,7 +325,7 @@
       getting quieter with distance, and past that not at all. That goes for vehicle and plane guns as well. <em>Why:</em> a shot you
       can hear should mean somebody is close, not that a fight is going on across the map.</p>
 
-      <h2 id="music">🎵 Music</h2>
+<h2 id="music">Music</h2>
       <p>The game plays its own music: there are no sound files, it is made by the game as you play, so it costs nothing to download.
       The <strong>lobby and the menus</strong> have a theme, and six maps have a track of their own:
       <strong>Atoll</strong> (a steel-drum calypso), <strong>Sky Arena</strong> (slow choir and bells), <strong>Shipyard</strong> (a heavy machine groove),
@@ -361,7 +333,7 @@
       (<strong>Space, Orbital Station, Gravity Lab</strong>: a slow drift). Every other map stays quiet, as it always was.
       Turn it down or off in &#9881; &rarr; <b>MUSIC</b>. It starts with your first click (a browser will not play sound before one).</p>
 
-      <h2 id="map-wear">🧱 Worn-down maps</h2>
+<h2 id="map-wear">Worn-down maps</h2>
       <p>The maps were too perfect: clean walls, clean floors, every edge square, every surface one flat colour. Every
       map now gets a <strong>wear pass</strong> the first time it is played (after its dressing, with the other
       upgrades), and it is all <em>detail</em>, never geometry you can hit: no collider, nothing you can stand on or shoot,
@@ -387,7 +359,7 @@
       flat, square, clean surface instantly: it is the quickest tell that something is a 3D model. Nothing here changes how
       a map plays.</p>
 
-      <h2 id="rng-pool">🎲 The RNG pool</h2>
+<h2 id="rng-pool">The RNG pool</h2>
       <p>Dice Duel and Weapon Roulette deal from one pool, by tier, and it holds three kinds of thing: <strong>guns,
       melees and utilities</strong>. Most of it is the <strong>retired gimmick weapons</strong>: items taken out of the
       shop and the loadout because they are too odd, too strong or too silly for a normal match (Potato Cannon, Portal
@@ -403,7 +375,7 @@
       (<code>verify-boot.js --rng</code>) puts every item in the pool in your hands, uses it and gives your own kit
       back, and counts how often the Omega Pistol and the retired items turn up.</p>
 
-      <h2 id="map-vote">🗺️ Voting for the map</h2>
+<h2 id="map-vote">Voting for the map</h2>
       <p>The map used to be chosen on the mode screen before anyone was found, and only 1v1 had a vote. Now there is no
       picking up front: <strong>every lobby match asks once the people are known</strong>. Each human votes for a map
       from a <strong>screenshot of it</strong> (taken from a corner, about three-quarters, through a first-person lens),
@@ -418,12 +390,12 @@
       <code>tools/render-map-previews.js</code>, which loads every map in a headless browser and picks the best of
       about 48 cameras for each (not facing a wall, lit, plenty to see); run it again when a map changes.</p>
 
-      <h2 id="touch-controls">📱 Touch controls</h2>
+<h2 id="touch-controls">Touch controls</h2>
       <p>Phone players said two things: the buttons were too small, and some did not work. Both were true. The
       <b>JUMP</b> button set a flag that only an old, retired piece of the jump code read, so tapping it launched no
       one; and <b>SLIDE</b> only started if the stick was already being held, but the thumb that holds the stick is not
       the one that reaches the button.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>What</th><th>Now</th></tr>
         <tr><td>Size</td><td>FIRE is 96&nbsp;px (was 72); every other button is at least 56&nbsp;px (they were 44&ndash;48,
           smaller than a fingertip), with a little invisible slop around each so a near miss still counts.</td></tr>
@@ -434,7 +406,7 @@
           only&rdquo;. A bladed weapon's air dash works from the button too.</td></tr>
         <tr><td>CROUCH</td><td>A toggle (tap down, tap up); JUMP also stands you up and dying clears it. It can be set back
           to hold-to-crouch.</td></tr>
-      </table>
+      </table></div>
       <p>&#9881; &rarr; <b>TOUCH CONTROLS</b> (the CONTROLS button on a phone, where there are no keys to rebind) has
       sliders for <b>button size</b> (0.7&ndash;1.5&times;, held to what the screen can fit), <b>button opacity</b>,
       <b>joystick size</b> and <b>look sensitivity</b> &mdash; the window fades while a slider is held so you can watch
@@ -451,7 +423,7 @@
       panel keep clear of the weapon icons. Held sideways, the match lobby keeps READY on screen and the loadout shows
       whole weapon cards.</p>
 
-      <h2 id="bot-routing">🧭 How the bots get round walls</h2>
+<h2 id="bot-routing">How the bots get round walls</h2>
       <p>Bots used to steer straight at you and feel their way round whatever was in the way, which was fine for a
       pillar and not for a long wall: on Duel Grid and Crossroads a bot ran back and forth along the centre divider
       for a whole minute, and on seven of sixteen older maps (urban, airport, trenches, studio, supermarket,
@@ -465,33 +437,33 @@
       stayed there). In a test of one bot sent across each map, 64 of 64 runs on eight maps (the four duel maps, Urban,
       Trenches, Airport, Supermarket) arrived.</p>
 
-      <h2 id="bot-targeting">🤖 Who the bots shoot</h2>
+<h2 id="bot-targeting">Who the bots shoot</h2>
       <p>In team fights (1v1 to 3v3 rounds, 5v5, 10v10 and Frontlines) every bot, on either side, goes for the
       <strong>nearest opponent</strong>: your allies are as much a target for the enemy as you are. It used to be that
       the enemy bots all ignored your teammates and walked straight at you, while those teammates, whose shots at
       other bots always land, shot them in the back; so the player's side won nearly every match, by a lot. Base
       Raid is the exception: its guards are there for you.</p>
 
-      <h2 id="difficulty">Difficulty Tiers</h2>
-      <table>
+<h2 id="difficulty">Difficulty Tiers</h2>
+      <div class="table"><table>
         <tr><th>Tier</th><th>Bot Behavior</th></tr>
         <tr><td>Easy</td><td>Slow aim, late reactions</td></tr>
         <tr><td>Medium</td><td>Standard challenge</td></tr>
         <tr><td>Hard</td><td>Faster reactions, ability use</td></tr>
         <tr><td>Expert</td><td>Aggressive flanking, kite-retreat from scary weapons, low timidity</td></tr>
-      </table>
+      </table></div>
 
-      <h2 id="lobby">🏛️ Lobby System</h2>
+<h2 id="lobby">Lobby System</h2>
       <p>Every multiplayer mode routes you through a staging lobby. Players ready up, and the undermanned side can vote to fill with bots or play short-handed. Each match runs in its own isolated bubble — concurrent games don't bleed into each other.</p>
 
-      <h2 id="nexus-menu">✊ The Nexus: bare hands and the bottom bar</h2>
+<h2 id="nexus-menu">The Nexus: bare hands and the bottom bar</h2>
       <p>The Nexus is the hang-out, so you carry <strong>no weapons</strong> there: just two fists that cannot hit
       anything. A bar along the bottom has <strong>Weapons</strong> (key 1: pick your loadout, then <em>Skins</em> on a
       weapon for its skins and wraps), <strong>Backpack</strong> (key 2: your boxes and cases) and
       <strong>Settings</strong> (key 3). The weapon bins moved to the <strong>Shooting Range</strong>, where you can
       swap and try the new pick straight away.</p>
 
-      <h2 id="wrap-box">📦 Wrap Box</h2>
+<h2 id="wrap-box">Wrap Box</h2>
       <p>1,000 donuts. Each box gives <strong>one wrap for one weapon you own</strong> (gun, melee or utility), and
       it only goes on that weapon. It never gives the same pair twice. Rare 50% (Contour, Carbon Weave), epic 35% (Oil
       Spill, Drought, Packet Loss, Undertow, Marbleheart, Lost Expedition, Verdigris, Arcade Fever, Breaking News),
@@ -501,7 +473,7 @@
       <p>The <strong>Blackout Collection</strong> is archived: it is not sold any more, and anyone who bought a piece
       keeps wearing it.</p>
 
-      <h2 id="maps">🗺️ Maps</h2>
+<h2 id="maps">Maps</h2>
       <div class="tip-box"><strong>Aftermath</strong> and <strong>Infinity</strong> &mdash; two large maps for 5v5 and 10v10 with a look of their own. <strong>Aftermath</strong> is a ruined city: two crossing streets, gutted buildings you can climb to their upper floors by fallen slabs and stairs, a collapsed overpass, wrecks, barriers and rubble. It is deliberately not the same from both ends. <strong>Infinity</strong> hangs in space: a portal core inside an eight-sided ring, four arms to four platforms, curved flanking walkways between them and a cross of bridges 4 m up over the middle. Falling off is instant death.</div>
       <div class="tip-box"><strong>Vastlands</strong> &mdash; a mountain valley about 1.1 &times; 1.3 km, played in King of the Hill only. Teams and bots start in the middle valley, where the battle is: the spawns are about 435 m apart, close to a minute of running. Roads run across the valley and up to every outpost. The taller ranges past the edge are scenery. Hills stop bullets and hide you from bots.</div>
       <div class="tip-box"><strong>Trowel</strong> (melee, 40 damage) &mdash; one ability, <strong>Brick Wall</strong>: a sloped stack of bricks goes up in front of you, square-on to you: six along the bottom, then five, four and three on top (8.4 m wide, 4.4 m tall). It stops bullets, can block a doorway or cover an escape, and either sloped end is a set of big steps you can jump up. Shots and blasts knock out single bricks. A brick with nothing under it falls. Any explosion blows bricks away. <strong>Hit the wall with the Trowel</strong> and the bricks come loose and drift off the way you swung; once they have moved for a second, anything that hits them turns them grey and freezes them where they are. It lasts 25 s, you can have two at once, and nobody can be walled inside it.</div>
@@ -525,10 +497,10 @@
       <div class="tip-box"><strong>Crossshift v2</strong> and <strong>Crossshift S2</strong> &mdash; close-range arenas with a blue gate at one end and a red one at the other, the same ground for both teams. v2: a high platform over a lit underpass, four ramps up, catwalks to the side arches, two-storey corner houses and long side stairs. S2 is the compact one: a centre tunnel, side walkways, and one yellow jump ramp on each side that throws you high &mdash; run up it to take off.</div>
       <div class="tip-box"><strong>Super Flank</strong> &mdash; the flanking map. The red middle has almost no cover; the purple lanes round both sides are the way to win, covered along their middle with a walkway on top. Four yellow launch ramps (run up one to take off), stairs and a walkway over each spawn, catwalks to the side towers and bridges onto the lane roofs.</div>
       <p>Most maps have one mechanic of its own that no other map has &mdash; the name and what it does is below. A few were cut because all they asked of you was to wait for a warning and not be there (the sewer flush, the moai roar, the temple boulder, the foundry presses, urban rush hour); those maps are plain places now. They are built once, on the finished layout, from <code>GIM[map]</code> in <code>game.js</code>.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Map</th><th>Theme</th><th>The one thing it does</th></tr>
         <tr><td>Blank</td><td>Open arena</td><td>🪑 <strong>Hot Seat</strong>: a healing ring that moves every 40 s</td></tr>
-        <tr><td>Urban</td><td>City</td><td>🤫 climbable skyscraper</td></tr>
+        <tr><td>Urban</td><td>City</td><td>climbable skyscraper</td></tr>
         <tr><td>Warehouse</td><td>Industrial</td><td>🏗️ <strong>Crane Drop</strong>: the overhead crane drops crates on marked spots, and leaves them as cover</td></tr>
         <tr><td>Forest</td><td>Woodland</td><td>🔥 <strong>Wildfire</strong>: fires start and spread through the pines</td></tr>
         <tr><td>Vietnam</td><td>Jungle</td><td>🪤 <strong>Punji Pits</strong>: hidden spike pits root and cut</td></tr>
@@ -537,53 +509,53 @@
         <tr><td>Desert</td><td>Arid</td><td>🏜️ <strong>Quicksand</strong>: slow, then sinking, pits</td></tr>
         <tr><td>Tundra</td><td>Snowy</td><td>❄️ <strong>Thin Ice</strong>: pale sheets crack if you stand on them</td></tr>
         <tr><td>Space Station</td><td>Sci-fi</td><td>🌌 <strong>Low gravity</strong> domes</td></tr>
-        <tr><td>🛬 Airport</td><td>Terminal</td><td>Breakable glass + lights; darker as lights die</td></tr>
-        <tr><td>🪖 Trenches</td><td>WWI</td><td>Pilotable mortars (hold E)</td></tr>
-        <tr><td>☢️ Chernobyl</td><td>Nuclear</td><td>4 destructible reactors, toxic gas</td></tr>
-        <tr><td>🛢️ Refinery</td><td>Industrial</td><td>🔥 <strong>Oil Fire</strong>: slicks make you slide; shoot one and it burns</td></tr>
-        <tr><td>🚀 Skydock</td><td>Spaceport</td><td><strong>Launch Countdown</strong>: the pad becomes a furnace · pads up to the gantries</td></tr>
-        <tr><td>☣️ Sewer</td><td>Tunnels</td><td>&mdash;</td></tr>
-        <tr><td>🌀 Gravity Lab</td><td>Lab</td><td><strong>Gravity Wells</strong> pull everything in; the core kills</td></tr>
-        <tr><td>🔷 Glassworks</td><td>Factory</td><td>🪟 <strong>Shatter</strong>: glass sheets break into cutting shards</td></tr>
-        <tr><td>🚢 Carrier</td><td>Warship</td><td>🌊 <strong>Rolling Sea</strong>: the deck rolls the view and drifts you to the low side</td></tr>
-        <tr><td>🌲 Overgrowth</td><td>Ruined city</td><td>🌿 <strong>Strangler Vines</strong> root you; shoot the bulb</td></tr>
-        <tr><td>🛰️ Orbital Station</td><td>Sci-fi</td><td>Shoot the window and the vacuum takes the room</td></tr>
-        <tr><td>🏭 Foundry</td><td>Heavy industry</td><td>&mdash;</td></tr>
-        <tr><td>🎪 Carnival</td><td>Fairground</td><td>🎠 <strong>Carousel</strong>: carries you round, then throws you off</td></tr>
-        <tr><td>🧬 Biosphere</td><td>Dome</td><td>Four climates, one dome</td></tr>
-        <tr><td>🚨 Lockdown</td><td>Prison</td><td>Shoot the fuse box: lights out</td></tr>
-        <tr><td>🎥 Studio</td><td>Film set</td><td><strong>Fog Machines</strong> whiteout the sets</td></tr>
-        <tr><td>🕍 Temple</td><td>Ruins</td><td>&mdash;</td></tr>
-        <tr><td>🎄 Holiday</td><td>Village</td><td>🎁 <strong>Sleigh Run</strong>: presents (and coal) fall from the sleigh</td></tr>
-        <tr><td>🧪 Labyrinth</td><td>Maze</td><td>🌀 <strong>Shifting Walls</strong> rise out of the floor</td></tr>
-        <tr><td>🏟️ Arena</td><td>Stadium</td><td>🌊 <strong>Sprinklers</strong> wet the pitch and shove you</td></tr>
-        <tr><td>🎭 Opera</td><td>Theatre</td><td>Shoot the chandelier</td></tr>
-        <tr><td>🌋 Doomsday</td><td>Ruined city</td><td>Debris, fire pillars, a heli</td></tr>
-        <tr><td>🚂 Train</td><td>Terminal</td><td><strong>The Express</strong> crosses the middle track at 40 m/s</td></tr>
-        <tr><td>🌌 Dreamscape</td><td>Surreal</td><td><strong>Portals</strong> in pairs, across the map</td></tr>
-        <tr><td>⚓ Pearl Harbor</td><td>Harbour</td><td>✈️ <strong>Air Raid</strong>: a bomber walks a line of bombs across the quay</td></tr>
-        <tr><td>🚢 Titanic</td><td>Liner</td><td>🧊 <strong>Taking Water</strong>: the flood rises; go up</td></tr>
-        <tr><td>🛒 Supermarket</td><td>Store</td><td>🛒 <strong>Cart Rush</strong>: loose trolleys run the aisles</td></tr>
-        <tr><td>🏛️ Pyongyang</td><td>Capital</td><td>🔦 <strong>Searchlights</strong> call the guns on you</td></tr>
-        <tr><td>🚧 Traffic Cone Republic</td><td>Roadworks</td><td><strong>Toll Lanes</strong>: 10 health for 5 s of speed</td></tr>
-        <tr><td>🗿 Flying Moai</td><td>Plateau</td><td>&mdash;</td></tr>
-        <tr><td>🗺️ Big Arena</td><td>Fortress</td><td>🪂 <strong>Airdrop</strong>: a crate that full-heals and refills</td></tr>
-        <tr><td>🗺️ Super Arena</td><td>Twin compounds</td><td>💣 <strong>No Man's Land</strong> mines</td></tr>
-        <tr><td>🗺️ Big Harbor</td><td>Harbour</td><td>A sea channel between two quays: cross by ship, pier or crane</td></tr>
-        <tr><td>☁️ Sky Arena</td><td>Heaven</td><td>A cross of white marble and gold floating in the clouds: eight gate towers with decks and spires, a glowing hub with a stair up every side. Step off an edge and you fall for a long time</td></tr>
-        <tr><td>🏗️ Shipyard</td><td>Dockyard</td><td>A Z-shaped yard: two yards joined by a causeway with a working tower crane, containers you can walk into (and climb), a ship moored in each inlet. Water on every side</td></tr>
-        <tr><td>🏟️ Battleground</td><td>Arena</td><td>A professional arena in grey and white under red lights: stands on the long sides, a raised centre stage, a bunker with a stair in each quarter, and a tunnel for each team</td></tr>
-        <tr><td>🏝️ Atoll</td><td>Beach</td><td>A ring of sand round a turquoise lagoon, with a notched corner, two spits, a sandbar on a causeway and a lighthouse on the islet in the middle (it stands on every line between the spawns). Tiki bar, boat shed, wreck, cabanas, a stone arch, a lifeguard tower and two docks; the sea is the end of anyone who steps off</td></tr>
-        <tr><td>⛈️ Storm Pier</td><td>Pier</td><td>Lightning strikes; rods catch them</td></tr>
-        <tr><td>🕹️ Pinball Arcade</td><td>Table</td><td>Bumpers and launch pads</td></tr>
-        <tr><td>🔴 Laser Vault</td><td>Vault</td><td>Sweeping beams: jump red, duck cyan</td></tr>
-        <tr><td>📦 Cargo Belts</td><td>Warehouse</td><td>Conveyors carry you to the shredders</td></tr>
-        <tr><td>💨 Gale Peaks</td><td>Mountain</td><td>Wind gusts and updrafts</td></tr>
-        <tr><td>🌋 Magma Rise</td><td>Cavern</td><td>The floor turns to lava on a timer</td></tr>
-        <tr><td>👑 BR Arena</td><td>Massive</td><td>250×250, vehicles + helis + mortars (KOTH only)</td></tr>
-      </table>
+        <tr><td>Airport</td><td>Terminal</td><td>Breakable glass + lights; darker as lights die</td></tr>
+        <tr><td>Trenches</td><td>WWI</td><td>Pilotable mortars (hold E)</td></tr>
+        <tr><td>Chernobyl</td><td>Nuclear</td><td>4 destructible reactors, toxic gas</td></tr>
+        <tr><td>Refinery</td><td>Industrial</td><td>🔥 <strong>Oil Fire</strong>: slicks make you slide; shoot one and it burns</td></tr>
+        <tr><td>Skydock</td><td>Spaceport</td><td><strong>Launch Countdown</strong>: the pad becomes a furnace · pads up to the gantries</td></tr>
+        <tr><td>Sewer</td><td>Tunnels</td><td>&mdash;</td></tr>
+        <tr><td>Gravity Lab</td><td>Lab</td><td><strong>Gravity Wells</strong> pull everything in; the core kills</td></tr>
+        <tr><td>Glassworks</td><td>Factory</td><td>🪟 <strong>Shatter</strong>: glass sheets break into cutting shards</td></tr>
+        <tr><td>Carrier</td><td>Warship</td><td>🌊 <strong>Rolling Sea</strong>: the deck rolls the view and drifts you to the low side</td></tr>
+        <tr><td>Overgrowth</td><td>Ruined city</td><td>🌿 <strong>Strangler Vines</strong> root you; shoot the bulb</td></tr>
+        <tr><td>Orbital Station</td><td>Sci-fi</td><td>Shoot the window and the vacuum takes the room</td></tr>
+        <tr><td>Foundry</td><td>Heavy industry</td><td>&mdash;</td></tr>
+        <tr><td>Carnival</td><td>Fairground</td><td>🎠 <strong>Carousel</strong>: carries you round, then throws you off</td></tr>
+        <tr><td>Biosphere</td><td>Dome</td><td>Four climates, one dome</td></tr>
+        <tr><td>Lockdown</td><td>Prison</td><td>Shoot the fuse box: lights out</td></tr>
+        <tr><td>Studio</td><td>Film set</td><td><strong>Fog Machines</strong> whiteout the sets</td></tr>
+        <tr><td>Temple</td><td>Ruins</td><td>&mdash;</td></tr>
+        <tr><td>Holiday</td><td>Village</td><td>🎁 <strong>Sleigh Run</strong>: presents (and coal) fall from the sleigh</td></tr>
+        <tr><td>Labyrinth</td><td>Maze</td><td>🌀 <strong>Shifting Walls</strong> rise out of the floor</td></tr>
+        <tr><td>Arena</td><td>Stadium</td><td>🌊 <strong>Sprinklers</strong> wet the pitch and shove you</td></tr>
+        <tr><td>Opera</td><td>Theatre</td><td>Shoot the chandelier</td></tr>
+        <tr><td>Doomsday</td><td>Ruined city</td><td>Debris, fire pillars, a heli</td></tr>
+        <tr><td>Train</td><td>Terminal</td><td><strong>The Express</strong> crosses the middle track at 40 m/s</td></tr>
+        <tr><td>Dreamscape</td><td>Surreal</td><td><strong>Portals</strong> in pairs, across the map</td></tr>
+        <tr><td>Pearl Harbor</td><td>Harbour</td><td>✈️ <strong>Air Raid</strong>: a bomber walks a line of bombs across the quay</td></tr>
+        <tr><td>Titanic</td><td>Liner</td><td>🧊 <strong>Taking Water</strong>: the flood rises; go up</td></tr>
+        <tr><td>Supermarket</td><td>Store</td><td>🛒 <strong>Cart Rush</strong>: loose trolleys run the aisles</td></tr>
+        <tr><td>Pyongyang</td><td>Capital</td><td>🔦 <strong>Searchlights</strong> call the guns on you</td></tr>
+        <tr><td>Traffic Cone Republic</td><td>Roadworks</td><td><strong>Toll Lanes</strong>: 10 health for 5 s of speed</td></tr>
+        <tr><td>Flying Moai</td><td>Plateau</td><td>&mdash;</td></tr>
+        <tr><td>Big Arena</td><td>Fortress</td><td>🪂 <strong>Airdrop</strong>: a crate that full-heals and refills</td></tr>
+        <tr><td>Super Arena</td><td>Twin compounds</td><td>💣 <strong>No Man's Land</strong> mines</td></tr>
+        <tr><td>Big Harbor</td><td>Harbour</td><td>A sea channel between two quays: cross by ship, pier or crane</td></tr>
+        <tr><td>Sky Arena</td><td>Heaven</td><td>A cross of white marble and gold floating in the clouds: eight gate towers with decks and spires, a glowing hub with a stair up every side. Step off an edge and you fall for a long time</td></tr>
+        <tr><td>Shipyard</td><td>Dockyard</td><td>A Z-shaped yard: two yards joined by a causeway with a working tower crane, containers you can walk into (and climb), a ship moored in each inlet. Water on every side</td></tr>
+        <tr><td>Battleground</td><td>Arena</td><td>A professional arena in grey and white under red lights: stands on the long sides, a raised centre stage, a bunker with a stair in each quarter, and a tunnel for each team</td></tr>
+        <tr><td>Atoll</td><td>Beach</td><td>A ring of sand round a turquoise lagoon, with a notched corner, two spits, a sandbar on a causeway and a lighthouse on the islet in the middle (it stands on every line between the spawns). Tiki bar, boat shed, wreck, cabanas, a stone arch, a lifeguard tower and two docks; the sea is the end of anyone who steps off</td></tr>
+        <tr><td>Storm Pier</td><td>Pier</td><td>Lightning strikes; rods catch them</td></tr>
+        <tr><td>Pinball Arcade</td><td>Table</td><td>Bumpers and launch pads</td></tr>
+        <tr><td>Laser Vault</td><td>Vault</td><td>Sweeping beams: jump red, duck cyan</td></tr>
+        <tr><td>Cargo Belts</td><td>Warehouse</td><td>Conveyors carry you to the shredders</td></tr>
+        <tr><td>Gale Peaks</td><td>Mountain</td><td>Wind gusts and updrafts</td></tr>
+        <tr><td>Magma Rise</td><td>Cavern</td><td>The floor turns to lava on a timer</td></tr>
+        <tr><td>BR Arena</td><td>Massive</td><td>250×250, vehicles + helis + mortars (KOTH only)</td></tr>
+      </table></div>
 
-      <h2 id="secrets">🤫 Map Secrets</h2>
+<h2 id="secrets">Map Secrets</h2>
       <div class="secret-box">You can climb the skyscraper in <strong>URBAN</strong>.</div>
       <div class="secret-box"><strong>Chernobyl's</strong> 4 reactors are destructible.</div>
       <div class="secret-box"><strong>Airport</strong> glass + lights all break.</div>
@@ -591,177 +563,20 @@
       <div class="secret-box"><strong>Helicopters</strong> in KOTH can be hijacked mid-air.</div>
       <div class="secret-box">0.3% wheel jackpot drops a random rare weapon ≥400 donuts.</div>
 
-      <h2 id="weapons">🔫 Weapon Arsenal</h2>
-      <p>Over 200 weapons across 4 slots. Most are buyable in the shop; admin items are promo-code only.</p>
-      <p><em>Every gun now punches the actual camera on fire, not just the
-      viewmodel — it used to be that only a handful of weapons (the Revolver
-      most noticeably) visibly kicked the screen; the rest only wiggled the
-      gun prop. The kick scales off the same damage/speed/rate formula the
-      viewmodel wobble already used, so a Revolver still hits harder than a
-      Cycler, but nothing hits for zero anymore. It snaps back fast — this is
-      an impact punch, not a second recoil pattern stacked on your aim.</em></p>
-      <div class="stat-grid">
-        <div class="stat-box"><div class="label">Primaries</div><div class="value">60</div></div>
-        <div class="stat-box"><div class="label">Secondaries</div><div class="value">30</div></div>
-        <div class="stat-box"><div class="label">Melees</div><div class="value">34</div></div>
-        <div class="stat-box"><div class="label">Utilities</div><div class="value">37</div></div>
-      </div>
-
-      <h3>Red (Pay to Win) weapons</h3>
-      <table>
-        <tr><th>Weapon</th><th>Slot</th><th>Cost</th></tr>
-        <tr><td>Javelin Launcher</td><td>Primary</td><td>150,000🍩</td></tr>
-        <tr><td>Black Hole Seed</td><td>Utility</td><td>150,000🍩</td></tr>
-        <tr><td>Storm Bloom</td><td>Primary</td><td>90,000🍩</td></tr>
-        <tr><td>Volt Arc</td><td>Primary</td><td>90,000🍩</td></tr>
-        <tr><td>Cyroclasm</td><td>Primary</td><td>60,000🍩</td></tr>
-        <tr><td>Continuum</td><td>Secondary</td><td>60,000🍩</td></tr>
-      </table>
-
-      <h3 id="prices">🏷️ Every price in the shop</h3>
-      <div class="tip-box"><strong>The colour tells you what kind of weapon it is, and the price follows.</strong> <strong>Grey</strong> (150&ndash;1,800): conventional,
-      straightforward gear. <strong>Blue</strong> (2,200&ndash;9,500): minor gimmicks, specialised weapons and the lighter heavy-duty guns. <strong>Yellow</strong> (12,000&ndash;45,000): major
-      gimmicks, advanced sci-fi tech and heavy-duty weapons. <strong>Red</strong> (60,000&ndash;150,000): extraordinary abilities and extreme future tech. A heavy hitter costs more
-      even without a trick (Minigun 20,000), and a weak oddity is not dear just for being unusual (The Mosquito 4,500). Anything you already own is still yours.</div>
-      <h4>Primary</h4>
-      <table>
-        <tr><th>Weapon</th><th>Cost</th><th>Colour</th></tr>
-        <tr><td>AK20</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>SG-8</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>MP-40</td><td>450🍩</td><td>Grey</td></tr>
-        <tr><td>M4 Commando</td><td>600🍩</td><td>Grey</td></tr>
-        <tr><td>Paintball</td><td>800🍩</td><td>Grey</td></tr>
-        <tr><td>Bulldog</td><td>1,000🍩</td><td>Grey</td></tr>
-        <tr><td>Burst Rifle</td><td>1,200🍩</td><td>Grey</td></tr>
-        <tr><td>M12 Machine Shotgun</td><td>1,400🍩</td><td>Grey</td></tr>
-        <tr><td>Vector SMG</td><td>1,500🍩</td><td>Grey</td></tr>
-        <tr><td>P90</td><td>1,600🍩</td><td>Grey</td></tr>
-        <tr><td>Lever Rifle</td><td>2,500🍩</td><td>Blue</td></tr>
-        <tr><td>SR-X</td><td>3,000🍩</td><td>Blue</td></tr>
-        <tr><td>Bow</td><td>3,500🍩</td><td>Blue</td></tr>
-        <tr><td>MMG</td><td>3,500🍩</td><td>Blue</td></tr>
-        <tr><td>Crossbow</td><td>4,000🍩</td><td>Blue</td></tr>
-        <tr><td>RPD</td><td>4,500🍩</td><td>Blue</td></tr>
-        <tr><td>The Mosquito</td><td>4,500🍩</td><td>Blue</td></tr>
-        <tr><td>Raptor</td><td>8,500🍩</td><td>Blue</td></tr>
-        <tr><td>RPG-7</td><td>8,500🍩</td><td>Blue</td></tr>
-        <tr><td>Compressed Air Rifle</td><td>9,500🍩</td><td>Blue</td></tr>
-        <tr><td>Mortar Rifle</td><td>9,500🍩</td><td>Blue</td></tr>
-        <tr><td>Harpoon Gun</td><td>12,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Grenade Launcher</td><td>12,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Flamethrower</td><td>14,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Energy Rifle</td><td>14,000🍩</td><td>Yellow</td></tr>
-        <tr><td>The Corkscrew</td><td>16,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Chain Gun</td><td>16,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Minigun</td><td>20,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Freeze Gun</td><td>22,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Thorncaster</td><td>26,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Resonator</td><td>28,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Rad Pulse</td><td>30,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Railgun</td><td>35,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Gravity Cannon</td><td>45,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Cyroclasm</td><td>60,000🍩</td><td>Red</td></tr>
-        <tr><td>Storm Bloom</td><td>90,000🍩</td><td>Red</td></tr>
-        <tr><td>Volt Arc</td><td>90,000🍩</td><td>Red</td></tr>
-        <tr><td>Riftmaker</td><td>90,000🍩</td><td>Red</td></tr>
-        <tr><td>Javelin Launcher</td><td>150,000🍩</td><td>Red</td></tr>
-      </table>
-      <h4>Secondary</h4>
-      <table>
-        <tr><th>Weapon</th><th>Cost</th><th>Colour</th></tr>
-        <tr><td>Flare</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>Pistol</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>Revolver</td><td>250🍩</td><td>Grey</td></tr>
-        <tr><td>Snubnose</td><td>350🍩</td><td>Grey</td></tr>
-        <tr><td>Slingshot</td><td>400🍩</td><td>Grey</td></tr>
-        <tr><td>Mauser C96</td><td>500🍩</td><td>Grey</td></tr>
-        <tr><td>Nail Gun</td><td>600🍩</td><td>Grey</td></tr>
-        <tr><td>Machine Pistol</td><td>750🍩</td><td>Grey</td></tr>
-        <tr><td>Twin Burst</td><td>900🍩</td><td>Grey</td></tr>
-        <tr><td>Shorty</td><td>1,000🍩</td><td>Grey</td></tr>
-        <tr><td>Hand Cannon</td><td>1,200🍩</td><td>Grey</td></tr>
-        <tr><td>Auto Revolver</td><td>1,400🍩</td><td>Grey</td></tr>
-        <tr><td>ASMG-9</td><td>1,600🍩</td><td>Grey</td></tr>
-        <tr><td>Akimbo</td><td>1,800🍩</td><td>Grey</td></tr>
-        <tr><td>Dart Gun</td><td>2,200🍩</td><td>Blue</td></tr>
-        <tr><td>Throwing Knives</td><td>2,500🍩</td><td>Blue</td></tr>
-        <tr><td>Cream Pie</td><td>2,800🍩</td><td>Blue</td></tr>
-        <tr><td>Traffic Cone</td><td>3,000🍩</td><td>Blue</td></tr>
-        <tr><td>Laser Pointer</td><td>3,500🍩</td><td>Blue</td></tr>
-        <tr><td>Duelist</td><td>4,500🍩</td><td>Blue</td></tr>
-        <tr><td>Cycler</td><td>5,500🍩</td><td>Blue</td></tr>
-        <tr><td>Taser</td><td>6,500🍩</td><td>Blue</td></tr>
-        <tr><td>Gatecrasher</td><td>9,000🍩</td><td>Blue</td></tr>
-        <tr><td>Gunslinger</td><td>12,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Fission Disc</td><td>18,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Afterimage</td><td>22,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Tempest</td><td>24,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Swap Gun</td><td>35,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Continuum</td><td>60,000🍩</td><td>Red</td></tr>
-      </table>
-      <h4>Melee</h4>
-      <table>
-        <tr><th>Weapon</th><th>Cost</th><th>Colour</th></tr>
-        <tr><td>Fists</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>Frying Pan</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>Bat</td><td>150🍩</td><td>Grey</td></tr>
-        <tr><td>Baguette</td><td>200🍩</td><td>Grey</td></tr>
-        <tr><td>Knife</td><td>350🍩</td><td>Grey</td></tr>
-        <tr><td>Sabre</td><td>600🍩</td><td>Grey</td></tr>
-        <tr><td>Sledge</td><td>900🍩</td><td>Grey</td></tr>
-        <tr><td>Battle Axe</td><td>1,200🍩</td><td>Grey</td></tr>
-        <tr><td>Spear</td><td>1,800🍩</td><td>Grey</td></tr>
-        <tr><td>Chainsaw</td><td>4,500🍩</td><td>Blue</td></tr>
-        <tr><td>Riot Shield</td><td>8,000🍩</td><td>Blue</td></tr>
-        <tr><td>Scythe</td><td>12,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Katana</td><td>16,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Chain Maul</td><td>22,000🍩</td><td>Yellow</td></tr>
-      </table>
-      <h4>Utility</h4>
-      <table>
-        <tr><th>Weapon</th><th>Cost</th><th>Colour</th></tr>
-        <tr><td>Frag Grenade</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>Medkit</td><td>Free</td><td>Grey</td></tr>
-        <tr><td>Smoke Bomb</td><td>200🍩</td><td>Grey</td></tr>
-        <tr><td>Molotov Cocktail</td><td>350🍩</td><td>Grey</td></tr>
-        <tr><td>Flashbang</td><td>500🍩</td><td>Grey</td></tr>
-        <tr><td>Stim Shot</td><td>650🍩</td><td>Grey</td></tr>
-        <tr><td>Bear Trap</td><td>900🍩</td><td>Grey</td></tr>
-        <tr><td>Land Mine</td><td>1,200🍩</td><td>Grey</td></tr>
-        <tr><td>Satchel Charge</td><td>1,500🍩</td><td>Grey</td></tr>
-        <tr><td>Acid Grenade</td><td>1,800🍩</td><td>Grey</td></tr>
-        <tr><td>Rubber Duck</td><td>2,200🍩</td><td>Blue</td></tr>
-        <tr><td>Adrenaline Pack</td><td>3,000🍩</td><td>Blue</td></tr>
-        <tr><td>Bee Jar</td><td>3,500🍩</td><td>Blue</td></tr>
-        <tr><td>Ammo Fountain</td><td>4,000🍩</td><td>Blue</td></tr>
-        <tr><td>Jump Pad</td><td>5,000🍩</td><td>Blue</td></tr>
-        <tr><td>Sewerum</td><td>6,000🍩</td><td>Blue</td></tr>
-        <tr><td>Air Blaster</td><td>7,500🍩</td><td>Blue</td></tr>
-        <tr><td>Moon Mine</td><td>9,000🍩</td><td>Blue</td></tr>
-        <tr><td>Grapple Hook</td><td>12,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Mini Turret</td><td>18,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Freeze Ray</td><td>24,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Blink Pearl</td><td>35,000🍩</td><td>Yellow</td></tr>
-        <tr><td>Black Hole Seed</td><td>150,000🍩</td><td>Red</td></tr>
-      </table>
-
-      <h3>🌌 Sci-Fi P2W (Cosmic Tier)</h3>
-      <p>Ten primaries with reality-bending themes: <strong>Event Horizon Rifle</strong> (168,000🍩), <strong>Void Harvester</strong> (280,000🍩), <strong>Nebula Mortar</strong> (245,000🍩), and more. Plus matching secondaries, melees, and utilities. <span class="pill pill-p2w">~3.01M donuts total</span></p>
-
-      <h2 id="admin-items">🪖 Admin Items (24)</h2>
+<h2 id="admin-items">Admin Items (24)</h2>
       <p>Unlockable only via case-sensitive promo codes. Bypasses the shop entirely. Once unlocked, they're permanently free on that account.</p>
-      <p><span class="pill pill-admin">Heavy primaries</span> Minigun M134, Anti-Material Barrett, MK-44 Bushmaster, GAU-19, XM7, HK-MP7, P90 Spec, Phase Rifle</p>
-      <p><span class="pill pill-admin">Secondaries</span> Desert Eagle, M1911 Match, Walther PPK, Glock 18, Five-Seven, Chrono Pistol</p>
-      <p><span class="pill pill-admin">Combat knives</span> Karambit, Trench Bayonet, Tomahawk, OTs-04, Spec-Ops Garrote</p>
-      <p><span class="pill pill-admin">Utilities</span> C4 Charge, Claymore, M84 Stun, Thermite, Predator UAV, Care Package, Tactical Nuke</p>
+      <p><span class="pill">Heavy primaries</span> Minigun M134, Anti-Material Barrett, MK-44 Bushmaster, GAU-19, XM7, HK-MP7, P90 Spec, Phase Rifle</p>
+      <p><span class="pill">Secondaries</span> Desert Eagle, M1911 Match, Walther PPK, Glock 18, Five-Seven, Chrono Pistol</p>
+      <p><span class="pill">Combat knives</span> Karambit, Trench Bayonet, Tomahawk, OTs-04, Spec-Ops Garrote</p>
+      <p><span class="pill">Utilities</span> C4 Charge, Claymore, M84 Stun, Thermite, Predator UAV, Care Package, Tactical Nuke</p>
 
-      <div class="tip"><strong>🚁 Attack helicopter (admin):</strong> F2 → CALL HELICOPTER on any map. Two GAU-19 Mounted MGs, 999 rounds each, fired together while you hold click. It turns with your aim, WASD flies, Space / Ctrl climb and drop, F leaves. Everyone in the match sees it.</div>
+      <div class="tip-box"><strong>Attack helicopter (admin):</strong> F2 → CALL HELICOPTER on any map. Two GAU-19 Mounted MGs, 999 rounds each, fired together while you hold click. It turns with your aim, WASD flies, Space / Ctrl climb and drop, F leaves. Everyone in the match sees it.</div>
 
-      <div class="tip"><strong>🔭 Sniper scope glint:</strong> a bright white flash shaped like a <strong>+</strong>. (A Katana's Deflect is the same flash turned into an <strong>X</strong>.) It only shows if the scope is pointed your way: brightest dead on, a bit fainter a little off, nothing if they are aiming elsewhere. A sniper flashes as they raise it and the lens keeps twinkling while they stay on you, so move. Works on the SR-X, Crossbow, Barrett and the other scoped rifles, for players and bots.</div>
+      <div class="tip-box"><strong>Sniper scope glint:</strong> a bright white flash shaped like a <strong>+</strong>. (A Katana's Deflect is the same flash turned into an <strong>X</strong>.) It only shows if the scope is pointed your way: brightest dead on, a bit fainter a little off, nothing if they are aiming elsewhere. A sniper flashes as they raise it and the lens keeps twinkling while they stay on you, so move. Works on the SR-X, Crossbow, Barrett and the other scoped rifles, for players and bots.</div>
 
-      <div class="tip"><strong>⬡ Gridlocked: the pillars down in the gaps</strong> are solid now. Drop onto one, hide below the walkways, and jump back up.</div>
+      <div class="tip-box"><strong>Gridlocked: the pillars down in the gaps</strong> are solid now. Drop onto one, hide below the walkways, and jump back up.</div>
 
-      <div class="tip"><strong>🪨 Scenery you can climb:</strong> rubble heaps, stumps, boulders, snowmen, presents, bins and Atoll's rock edges are solid now. Stand on them or hide behind them.</div>
+      <div class="tip-box"><strong>Scenery you can climb:</strong> rubble heaps, stumps, boulders, snowmen, presents, bins and Atoll's rock edges are solid now. Stand on them or hide behind them.</div>
 
       <div class="tip-box">The slingshot now has a firing animation: the pouch snaps through the fork, twangs and is drawn back with a fresh stone. Looks only.<br>The <strong>SR-X</strong> and <strong>Crossbow</strong> now drop out of the scope as soon as they fire, so every shot has to be aimed again.</div>
 
@@ -789,113 +604,22 @@
       <h3>The Toy Box: eleven new Gen 3 skins</h3>
       <div class="tip-box"><strong>Gold:</strong> Dragonling (P90), Observatory (SR-X), Carnival (Minigun), Finger Guns (Akimbo), Lightsaber (Katana). <strong>Blue:</strong> Brick Blaster (AK20), Double Trouble (SG-8), Ballista (Crossbow), Roulette (Revolver), Fire Extinguisher (Flamethrower), Refrigerator (Riot Shield). All from the Gen 3 case; looks only, no stat changes.</div>
 
-      <h2 id="loadouts">📋 Best Loadouts (30 Curated)</h2>
-      <p>Accessible via the <strong>📋 BEST LOADOUTS</strong> button on the loadout screen. Tap to auto-equip.</p>
-      <table>
-        <tr><th>#</th><th>Name</th><th>Theme</th></tr>
-        <tr><td>1</td><td>🏆 The Lockdown</td><td>Tournament-grade fundamentals</td></tr>
-        <tr><td>2</td><td>⚡ Caffeine Crash</td><td>Outrun every bullet</td></tr>
-        <tr><td>3</td><td>🎯 Headhunter</td><td>One scope. One tap.</td></tr>
-        <tr><td>4</td><td>💥 Demo Disco</td><td>Explosives party</td></tr>
-        <tr><td>5</td><td>🔥 Arsonist's Holiday</td><td>Everything burns</td></tr>
-        <tr><td>6</td><td>🤖 404: You Lose</td><td>Disable &amp; dismantle</td></tr>
-        <tr><td>7</td><td>🥷 Lights Out</td><td>Heard, never seen</td></tr>
-        <tr><td>8</td><td>🛡️ Immovable Object</td><td>You will not pass</td></tr>
-        <tr><td>9</td><td>🏏 Recess Bully</td><td>Playground chaos</td></tr>
-        <tr><td>10</td><td>🌪️ Yeet Squad</td><td>Send them flying</td></tr>
-        <tr><td>11</td><td>⚔️ For The Realm</td><td>Knight's loadout</td></tr>
-        <tr><td>12</td><td>🩸 Bloodletter</td><td>Heal off their pain</td></tr>
-        <tr><td>13</td><td>🏹 Sherwood Special</td><td>Bows + bolas</td></tr>
-        <tr><td>14</td><td>🛹 No Brakes</td><td>Sprint-only kit</td></tr>
-        <tr><td>15</td><td>🧊 Permafrost</td><td>Slow + finish</td></tr>
-        <tr><td>16</td><td>⚡ Thor's Allowance</td><td>Shock therapy</td></tr>
-        <tr><td>17</td><td>🎯 Steady Hand</td><td>Mid-range scalpel</td></tr>
-        <tr><td>18</td><td>🍳 Recipe for Disaster</td><td>Kitchen tools</td></tr>
-        <tr><td>19</td><td>💎 Credit Card Maxed</td><td>Pure P2W</td></tr>
-        <tr><td>20</td><td>🐢 The Hedge</td><td>Camp + punish</td></tr>
-        <tr><td>21</td><td>🌌 Spacefarer</td><td>Sci-fi tech</td></tr>
-        <tr><td>22</td><td>🎪 Clown Convention</td><td>Slapstick warfare</td></tr>
-        <tr><td>23</td><td>🔮 Light Show</td><td>Refractive chaos</td></tr>
-        <tr><td>24</td><td>🦅 Bread &amp; Butter</td><td>Reliable in any mode</td></tr>
-        <tr><td>25</td><td>🥊 Closing Time</td><td>Bar-fight ready</td></tr>
-        <tr><td>26</td><td>🌠 Reality Breaker</td><td>Endgame cosmic flex</td></tr>
-        <tr><td>27</td><td>🎤 Loudpack</td><td>Subtle as a brick</td></tr>
-        <tr><td>28</td><td>🪖 Boots on Ground</td><td>Mil-spec professional</td></tr>
-        <tr><td>29</td><td>🩹 Field Medic</td><td>Outlive everyone</td></tr>
-        <tr><td>30</td><td>👻 Through the Veil</td><td>Phase past wards</td></tr>
-      </table>
-
-      <h2 id="shop">🛒 Shop System</h2>
-      <p>Open the shop from the mode-select screen. Five tabs: <strong>Bundles</strong>, <strong>Primary</strong>, <strong>Secondary</strong>, <strong>Melee</strong>, <strong>Utility</strong>, plus <strong>Chests</strong>, <strong>Wheel</strong>, and <strong>Upgrades</strong>.</p>
-
-      <h3>🍩 Donuts</h3>
-      <p>Earned at match end: <code>5 × kills + 50 (win) / 20 (loss)</code>, capped at <strong>250/match</strong>. Spend on weapons, bundles, chests, wheel spins, and the Admin Pass.</p>
-
-      <h2 id="bundles">💼 Bundles (26)</h2>
-      <p>Save 20-60% off the sum of individual prices — bumped ~30% after the economy rebalance, since a deep bundle discount on top of "real" weapon prices was a loophole around the grind. Every bundle is a tight 1-4 item kit — no more grab-bags.</p>
-
-      <h3>Standard</h3>
-      <table>
-        <tr><th>Bundle</th><th>Cost</th><th>Contents</th></tr>
-        <tr><td>Pitiful Pack</td><td>1,980🍩</td><td>AK20 · SG-8 · Revolver · Bat</td></tr>
-        <tr><td>Starter Pro</td><td>1,720🍩</td><td>AK20 · Revolver · Bat · Stim</td></tr>
-        <tr><td>Heavy Duty</td><td>3,020🍩</td><td>Minigun · Grenade Launcher · Machine Revolver · Crowbar</td></tr>
-        <tr><td>🎖️ WWII Arsenal</td><td>2,920🍩</td><td>MP-40 · Lever Rifle · Mauser C96 · Katana</td></tr>
-      </table>
-
-      <h3>Themed</h3>
-      <table>
-        <tr><th>Bundle</th><th>Cost</th><th>Theme</th></tr>
-        <tr><td>Sniper Pack</td><td>3,020🍩</td><td>Long-range duelist</td></tr>
-        <tr><td>Run &amp; Gun</td><td>2,240🍩</td><td>Fast SMGs + speed</td></tr>
-        <tr><td>Melee Master</td><td>2,500🍩</td><td>Close quarters</td></tr>
-        <tr><td>Shotgun Pack</td><td>2,240🍩</td><td>Close-range chaos</td></tr>
-        <tr><td>Pyromaniac</td><td>3,220🍩</td><td>Fire weapons</td></tr>
-        <tr><td>Stealth Ops</td><td>1,880🍩</td><td>Silent kit</td></tr>
-        <tr><td>Storm Pack</td><td>2,180🍩</td><td>Lightning</td></tr>
-        <tr><td>Defensive</td><td>2,340🍩</td><td>Tank survival</td></tr>
-        <tr><td>Frostbite</td><td>1,980🍩</td><td>Cold weapons</td></tr>
-        <tr><td>Knockback</td><td>2,600🍩</td><td>Send 'em flying</td></tr>
-        <tr><td>Smart Tech</td><td>3,180🍩</td><td>Tracking drones</td></tr>
-        <tr><td>Mortar Squad</td><td>2,860🍩</td><td>Indirect fire</td></tr>
-        <tr><td>Sci-Fi Arsenal</td><td>2,600🍩</td><td>Energy weapons</td></tr>
-        <tr><td>Demolition</td><td>3,120🍩</td><td>Explosives</td></tr>
-        <tr><td>Archer's Kit</td><td>3,020🍩</td><td>Bows + traps</td></tr>
-        <tr><td>Marksman</td><td>2,240🍩</td><td>Precision</td></tr>
-        <tr><td>Knight's Honor</td><td>2,140🍩</td><td>Swords + shotgun</td></tr>
-      </table>
-
-      <h3>Fun</h3>
-      <table>
-        <tr><th>Bundle</th><th>Cost</th><th>Theme</th></tr>
-        <tr><td>Retro Pack</td><td>600🍩</td><td>Paintball, laser pointer, baguette, rubber duck</td></tr>
-        <tr><td>Chaos Mode</td><td>780🍩</td><td>Goofy weapons</td></tr>
-        <tr><td>Kitchen Catastrophe</td><td>680🍩</td><td>Frying pan, baguette, rubber duck</td></tr>
-      </table>
-
-      <h3>Premium <span class="pill pill-p2w">P2W</span></h3>
-      <table>
-        <tr><th>Bundle</th><th>Cost</th><th>Contents</th></tr>
-        <tr><td>Royalty</td><td>21,600🍩</td><td>Royal Minigun + Vampire Blade + Hand Cannon + Orbital Strike (barely a discount)</td></tr>
-        <tr><td>🌌 Cosmic P2W</td><td>2,730,000🍩</td><td>All 19 sci-fi P2W items (~10% off)</td></tr>
-      </table>
-
-      <h2 id="earning">💰 Earning donuts</h2>
-      <p>A match pays <strong>5🍩 a kill</strong>, plus <strong>50🍩 for a win</strong> or 20🍩 for a
-      loss, up to 250🍩 &mdash; about <strong>85🍩</strong> for an ordinary game. Every price in the
+<h2 id="earning">Earning donuts</h2>
+      <p>A match pays <strong>5 donuts a kill</strong>, plus <strong>50 donuts for a win</strong> or 20 donuts for a
+      loss, up to 250 donuts &mdash; about <strong>85 donuts</strong> for an ordinary game. Every price in the
       game is in those same units, so the shop reads as matches of work:</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Colour</th><th>Cost</th><th>About</th></tr>
-        <tr><td>Grey</td><td>150&ndash;1,900🍩</td><td>2&ndash;22 matches</td></tr>
-        <tr><td>Blue</td><td>2,200&ndash;9,500🍩</td><td>26&ndash;112 matches</td></tr>
-        <tr><td>Yellow</td><td>11,000&ndash;42,000🍩</td><td>129&ndash;494 matches</td></tr>
-        <tr><td>Red</td><td>60,000&ndash;150,000🍩</td><td>706&ndash;1,765 matches</td></tr>
-      </table>
-      <p>New accounts start with 500🍩. Match rewards used to be multiplied by 400 while normal
+        <tr><td>Grey</td><td>150&ndash;1,900 donuts</td><td>2&ndash;22 matches</td></tr>
+        <tr><td>Blue</td><td>2,200&ndash;9,500 donuts</td><td>26&ndash;112 matches</td></tr>
+        <tr><td>Yellow</td><td>11,000&ndash;42,000 donuts</td><td>129&ndash;494 matches</td></tr>
+        <tr><td>Red</td><td>60,000&ndash;150,000 donuts</td><td>706&ndash;1,765 matches</td></tr>
+      </table></div>
+      <p>New accounts start with 500 donuts. Match rewards used to be multiplied by 400 while normal
       weapons were only doubled, so one match bought about seventy AKs; balances saved under that
       rate were scaled down once by the same 400, so every account kept what it had in matches.</p>
 
-      <p><strong>💳 You can also just buy donuts.</strong> Four packs, $1.99 to $19.99, from about
+      <p><strong>You can also just buy donuts.</strong> Four packs, $1.99 to $19.99, from about
       1,000 donuts a dollar at the bottom to 2,000 at the top. Everything donuts buy is cosmetic or a
       weapon unlock, so paying makes you look better, not harder to kill. Stripe handles the payment
       and the game never sees a card number; the donuts are added by a signed message from Stripe to
@@ -903,41 +627,41 @@
       it. The store only exists if the server has been given payment keys &mdash; the offline build
       and any copy you run yourself simply will not show it.</p>
 
-      <h2 id="chests">📦 Chests &amp; 🧩 Fragments</h2>
+<h2 id="chests">Chests &amp;  fragments Fragments</h2>
       <p>Open chests to earn <strong>weapon fragments</strong>. Spend them to unlock any priced weapon (a quarter of its donut price in fragments, 100 at least), or spend them on upgrades.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Chest</th><th>Cost</th><th>Drops</th></tr>
-        <tr><td>Common</td><td>12,000🍩</td><td>750-1,875 frags + 0-2,250 donuts</td></tr>
-        <tr><td>Rare</td><td>40,000🍩</td><td>2,625-6,000 frags + 2,250-7,500 donuts + 5% chance of a free weapon</td></tr>
-      </table>
+        <tr><td>Common</td><td>12,000 donuts</td><td>750-1,875 frags + 0-2,250 donuts</td></tr>
+        <tr><td>Rare</td><td>40,000 donuts</td><td>2,625-6,000 frags + 2,250-7,500 donuts + 5% chance of a free weapon</td></tr>
+      </table></div>
       <p><strong>Match-end drops:</strong> Win = 50% common + 15% rare. Loss = 30% common + 5% rare. (Independent rolls — not guaranteed every match.)</p>
 
-      <h2 id="wheel">🎡 Daily Wheel</h2>
-      <p>One free spin per day (UTC reset). Extra spins cost 100🍩. Possible outcomes:</p>
-      <table>
+<h2 id="wheel">Daily Wheel</h2>
+      <p>One free spin per day (UTC reset). Extra spins cost 100 donuts. Possible outcomes:</p>
+      <div class="table"><table>
         <tr><th>Probability</th><th>Outcome</th></tr>
         <tr><td>45%</td><td>Donuts (60-180)</td></tr>
         <tr><td>35%</td><td>Fragments (12-30)</td></tr>
         <tr><td>14%</td><td>Big Fragments (40-80)</td></tr>
-        <tr><td>5%</td><td>Small Rare (200🍩 or 100🧩)</td></tr>
-        <tr><td>0.7%</td><td>Big Bundle (400🍩 + 150🧩)</td></tr>
-        <tr><td><strong>0.3%</strong></td><td><strong>JACKPOT — random rare weapon ≥400🍩</strong></td></tr>
-      </table>
+        <tr><td>5%</td><td>Small Rare (200 donuts or 100 fragments)</td></tr>
+        <tr><td>0.7%</td><td>Big Bundle (400 donuts + 150 fragments)</td></tr>
+        <tr><td><strong>0.3%</strong></td><td><strong>JACKPOT — random rare weapon ≥400 donuts</strong></td></tr>
+      </table></div>
 
-      <h2 id="upgrades">✨ Weapon Upgrades</h2>
+<h2 id="upgrades">Weapon Upgrades</h2>
       <p>Each owned weapon has three stats, each independently upgradeable up to <strong>level 10</strong>:</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Stat</th><th>Per-Level Effect</th><th>At Max (lvl 10)</th></tr>
         <tr><td>Damage</td><td>+12%</td><td>+120%</td></tr>
         <tr><td>Magazine</td><td>+25%</td><td>+250% (3.5×)</td></tr>
         <tr><td>Reload</td><td>×0.85</td><td>-85% (6.7× faster)</td></tr>
-      </table>
+      </table></div>
       <p><strong>Costs per level</strong> (per stat): <code>30 / 60 / 120 / 240 / 480 / 800 / 1,200 / 1,800 / 2,500 / 3,500</code> fragments. Maxing one stat = <strong>10,710 frags</strong>. Maxing all three = <strong>32,130 frags</strong>.</p>
 
-      <h2 id="admin-pass">🪖 Admin Pass</h2>
+<h2 id="admin-pass">Admin Pass</h2>
       <p><strong>30,000 donuts</strong> for a 10-minute window where every weapon (including all admin items) is equippable. Trial-style flex — once it expires, you go back to what you actually own.</p>
 
-      <h2 id="tips">💡 Tips &amp; Tricks</h2>
+<h2 id="tips">Tips &amp; Tricks</h2>
 
       <h3>Useful</h3>
       <div class="tip-box">The default loadout is more versatile than it looks.</div>
@@ -1029,7 +753,7 @@
       <div class="tip-box"><strong>Maps</strong> &mdash; every map from before the white grid maps is <strong>archived</strong>: only 5v5 and 10v10 still play them. Everything else is dealt <strong>Grid Corridors</strong> and <strong>Grid Rooms</strong> (1v1, 56 &times; 88 m) or <strong>Grid Hall</strong> (96 &times; 150 m) and <strong>Grid Court</strong> (144 &times; 224 m): white walls and a white floor with a grid on every surface, nothing outside but a clear blue sky. The maps made for a mode of their own (the boss arena, D-Day, the zombie tower, the range, the obby) are not lobby maps and are untouched.</div>
       <div class="tip-box"><strong>KOTH</strong> gives 3 lives — don't rush the center first.</div>
 
-      <h2 id="fun-facts">😂 Fun Facts</h2>
+<h2 id="fun-facts">Fun Facts</h2>
       <p>Randomly shown in the lobby and 3 seconds after each match starts. 39 total facts across four categories: useful, strategic, secret, and funny. A sampling:</p>
       <ul>
         <li>"Chainsaw users are legally required to scream while charging."</li>
@@ -1041,17 +765,8 @@
         <li>"Trash123 has every admin item. Suspicious."</li>
       </ul>
 
-      <h2 id="tech">🔧 Tech Stack</h2>
-      <ul>
-        <li><strong>Three.js</strong> — 3D rendering</li>
-        <li><strong>Socket.IO</strong> — multiplayer networking</li>
-        <li><strong>Express + Node.js</strong> — server</li>
-        <li><strong>Railway</strong> — production hosting</li>
-        <li><strong>Vanilla JS</strong> — no framework on the client</li>
-      </ul>
-
-      <h2 id="controls">🎮 Controls</h2>
-      <table>
+<h2 id="controls">Controls</h2>
+      <div class="table"><table>
         <tr><th>Key</th><th>Does</th></tr>
         <tr><td><code>WASD</code></td><td>Move</td></tr>
         <tr><td><code>Space</code></td><td>Jump. Press it out of a slide for a <strong>slide jump</strong> — lower, but it carries the slide with you. Some things you carry give a <strong>double jump</strong> in the air (fists, the crossbow, the air rifle, the dart gun, the Scythe…)</td></tr>
@@ -1067,7 +782,7 @@
         <tr><td><code>F</code></td><td>Interact / pilot</td></tr>
         <tr><td><code>V</code></td><td>Chat</td></tr>
         <tr><td><code>Tab</code></td><td>Scoreboard</td></tr>
-      </table>
+      </table></div>
       <p><strong>Slide into an explosion.</strong> A blast normally shoves you away from itself, which stops a
       slide dead. If one goes off <em>in front of you while you are sliding</em>, it drives you along the slide
       instead &mdash; and 50% faster than the shove would have been. Behind or beside you, it pushes you the
@@ -1079,7 +794,7 @@
       it used to take 8 off your speed per shot and could pin you to the floor in a second. Its laser still roots for
       3 seconds, but you cannot be rooted again for 2 seconds after it ends.</p>
 
-      <h2 id="characters">🧍 Characters</h2>
+<h2 id="characters">Characters</h2>
       <p><strong>Everyone is built out of hard-edged blocks wearing a pixel texture</strong>, the
       way a Minecraft character is. They used to be bevelled boxes with a face drawn on: brows, a
       nose, cheeks and a smile, softened at every edge. At the size a player actually sees another
@@ -1106,7 +821,7 @@
       (Shadow, Spiky, Green Cap, Riot Chad) keep working. Sizes, joints and hitboxes did not move by a
       millimetre, so animation and shooting cannot tell which skin is on.</p>
 
-      <h2 id="skins">🎨 Skins</h2>
+<h2 id="skins">Skins</h2>
       <div class="tip-box"><strong>The old skins are archived (for now)</strong> &mdash; every skin made before the
       <strong>Light 50</strong> is out of the picker, the cases and the shop bundles, so skins start over from it. Nothing
       was deleted: whatever you pulled is still on your account, and a gun that was wearing one shows its default model.
@@ -1210,20 +925,20 @@
       spinning prism in front of your hands, it splits into seven, and every piece of the AK comes out
       of the prism along its own colour &mdash; red first, violet last. The prism shatters, rainbow
       rings blast out, and from then on the colours flow down the gun. Its rounds are rainbow too.</p>
-      <p><strong>🎬 Entrances come out of Skin Case Gen 2.</strong> Every skin above that plays an
+      <p><strong>Entrances come out of Skin Case Gen 2.</strong> Every skin above that plays an
       animation when you draw it &mdash; 60 of them, 45 guns and 15 melee &mdash; is dealt by that
-      case: <strong>5,000🍩</strong> &mdash; about 59 matches, well under any P2W weapon (cheapest is
-      60,000🍩). Rarity sets the odds rather than the price.
+      case: <strong>5,000 donuts</strong> &mdash; about 59 matches, well under any P2W weapon (cheapest is
+      60,000 donuts). Rarity sets the odds rather than the price.
       The roll is weighted <em>mythic 1 : legendary 2 : rare 3 : good 6</em>, so a balloon knife turns
       up early and often while the Rainbow AK sits at roughly <strong>1%</strong> on a fresh account
       and each of the fourteen donut weapons at half that. No case
       is ever wasted: each one deals a skin you do not own yet, and duplicates only start once you
-      own them all, so the whole set is exactly 60 cases &mdash; 300,000🍩, which nobody is going to finish. The server owns both the roll and the record of what you have pulled, so neither
+      own them all, so the whole set is exactly 60 cases &mdash; 300,000 donuts, which nobody is going to finish. The server owns both the roll and the record of what you have pulled, so neither
       can be claimed from the browser. The Legend entrances below are not in it &mdash; those are
       earned, not bought.</p>
-      <p>There are two cases. <strong>Gen 1</strong> (1,500🍩) holds the basic skins and the
+      <p>There are two cases. <strong>Gen 1</strong> (1,500 donuts) holds the basic skins and the
       realistic military models: the Dragunov, the M249, the Remington 870, the MGL. <strong>Gen 2</strong>
-      (5,000🍩) holds the entrances. You can buy a case anywhere, but you have to be standing in
+      (5,000 donuts) holds the entrances. You can buy a case anywhere, but you have to be standing in
       The Nexus to open one.</p>
       <p>The Donut Case used to be a third, with a pool of two &mdash; which is a vending machine, not
       a case. Both its weapons draw with an animation, which is Gen 2&rsquo;s whole rule, so The Glazer
@@ -1233,13 +948,13 @@
       &mdash; joined them. Each is half as likely as the Rainbow AK, about 0.5% on a fresh account. Their
       rounds are little glazed donuts that leave a glowing trail, and they fire with a metallic ring
       instead of a pop. Anyone still holding an unopened Donut Case gets a Gen 2 case instead.</p>
-      <p><strong>🧟 The Field Radio</strong> is the one skin you cannot buy, open or roll for: you get it by
+      <p><strong>The Field Radio</strong> is the one skin you cannot buy, open or roll for: you get it by
       escaping the <a href="#modes">Zombie Tower</a>. Climb the twenty-four floors, survive the horde on the roof, kill the
       last of them, pick up the radio it drops and call for the way out, and the AK-20 becomes that radio &mdash; olive set,
       amber frequency window, a whip aerial where the barrel was, the handset on its coiled cord clipped to the side. It
       keeps the AK-20&rsquo;s stats like every other model skin. The server hands it over the first time an account
       completes the mission (a run under five minutes is ignored), and it stays yours after that.</p>
-      <p><strong>🔥 FFA Legend</strong> skins are the real weapon, cursed: turned to obsidian, the
+      <p><strong>FFA Legend</strong> skins are the real weapon, cursed: turned to obsidian, the
       small hardware glowing like embers, spikes driven out along the spine and flanks, and black and
       red fire burning off the top with embers lifting off it. Drawing one makes the fire flare up
       with a whoomph, and your rounds fly as red-hot streaks trailing black smoke. There are eight:
@@ -1264,1963 +979,11 @@
       Brick, Tennis Racket, Nonstick Pan and the rest); what players had already pulled stays in their
       inventory and does nothing. Before that the same rule had already taken Dental Floss, Pool
       Noodle and Umbrella Sword.</p>
-
-      <h2 id="all-primaries">📋 Every Primary (77)</h2>
-<table><tr><th>Name</th><th>Type</th><th>DMG</th><th>MAG</th><th>RATE</th><th>FIRE</th><th>ABILITY</th><th>PRICE</th><th>NOTES</th></tr><tr>
-    <td>AK20</td>
-    <td>AR</td>
-    <td>20 <small>(47 head)</small></td>
-    <td>30/90</td>
-    <td>12/s</td>
-    <td>AUTO</td>
-    <td>Focus Fire</td>
-    <td>250🍩</td>
-    <td><em>The reference gun had fallen behind: at 200 damage a second it lost to
-    every SMG and to a good few of the secondaries, and Andy and ChatGPT both
-    called it too soft. 24 &rarr; 25 a round and 8 &rarr; 12 a second makes
-    300 dps, with the same promises as before: no spread, no falloff to 28&nbsp;m,
-    and a reload you have to cock &mdash; chunk, chunk &mdash; so pick your
-    moment. <strong>Later:</strong> 25 &rarr; 20 a round (about 240 dps), a more modest starter
-    rifle: fifteen to the body, seven to the head.</em></td>
-  </tr><tr>
-    <td>AK30</td>
-    <td>AR+</td>
-    <td>22</td>
-    <td>45/135</td>
-    <td>7/s</td>
-    <td>AUTO</td>
-    <td>Armor Pierce</td>
-    <td>300🍩</td>
-  </tr><tr>
-    <td>SG-8</td>
-    <td>Shotgun</td>
-    <td>18</td>
-    <td>8/32</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Bullet Wave</td>
-    <td>220🍩</td>
-    <td><em>Weakest gun in the starter loadout, by the numbers, and it showed.
-    Pump speed doubles &mdash; 900&nbsp;ms &rarr; 450&nbsp;ms between shots &mdash;
-    so the second barrel is there for you a lot sooner instead of leaving you
-    standing there after a whiff.</em></td>
-  </tr><tr>
-    <td>SG100</td>
-    <td>Shotgun+</td>
-    <td>70</td>
-    <td>10/50</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Fan Hammer</td>
-    <td>380🍩</td>
-  </tr><tr>
-    <td>SR-X</td>
-    <td>Sniper</td>
-    <td>95</td>
-    <td>5/20</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Light Speed</td>
-    <td>500🍩</td>
-  </tr><tr>
-    <td>RPD</td>
-    <td>LMG</td>
-    <td>10</td>
-    <td>300</td>
-    <td>17/s</td>
-    <td>AUTO</td>
-    <td>Overclock</td>
-    <td>450🍩</td>
-  </tr><tr>
-    <td>MP-40</td>
-    <td>SMG</td>
-    <td>20</td>
-    <td>40/120</td>
-    <td>13/s</td>
-    <td>AUTO</td>
-    <td>Piercing Round</td>
-    <td>200🍩</td>
-    <td><em>15 a round could barely take 50 off a player at range: the fire rate was
-    there and the damage wasn't. 15 &rarr; 20 at 13 a second is 260 dps, fifteen
-    to the body, and a 40-round mag that can nearly kill on its own. It still
-    loses its damage with range like every SMG, so it is a corridor gun, not a
-    rifle.</em></td>
-  </tr><tr>
-    <td>P90</td>
-    <td>SMG+</td>
-    <td>10</td>
-    <td>50/150</td>
-    <td>35/s</td>
-    <td>AUTO</td>
-    <td>Hyperspin</td>
-    <td>350🍩</td>
-    <td><em>Pin accurate and always was &mdash; the spread is 0.005, which puts every
-    round inside a hand's width at 25&nbsp;m. What stops it is recoil: the P90
-    was the first weapon in the game with real recoil, and with a mag of fifty
-    the kick per shot is tiny and the CLIMB is what you feel. It should feel
-    like a laser for the first half-second and a fight after that. Aim down
-    sights and it kicks 45% less. A small spread bloom stacks in with every
-    shot, so shot 1 is always clean and shot 40 is not. <b>Nerfed:</b> it was
-    15 &times; 50/s = 750 dps and melted a player in well under half a second.
-    Now 10 &times; 35/s = 350 dps: still the fastest-firing gun, and a kill
-    takes about a second. On a 60&nbsp;Hz screen the shot gate runs once a frame,
-    so you see 30/s.</em></td>
-  </tr><tr>
-    <td>Paintball</td>
-    <td>Paintball</td>
-    <td>60 <small>(60 head)</small></td>
-    <td>16/16</td>
-    <td>8/s</td>
-    <td>AUTO</td>
-    <td>Splat Bomb</td>
-    <td>120🍩</td>
-    <td><em>Bullet speed dropped 84 &rarr; 50 &mdash; this thing lobs, easy to see coming
-    and lead away from at range. In exchange the blob itself got real:
-    bulletSize 0.07 &rarr; 0.2, and hit detection counts a bullet's own radius
-    toward landing a hit. Up close, that fat paint blob is far more forgiving
-    than the raw numbers suggest. <b>Rebalanced:</b> 40 a splat from an 8-shot
-    hopper at 5/s was a slow, awkward marker. 30 &times; 8/s with a 16-shot
-    hopper is 240 dps and a volume gun: fewer big hits, more paint. <strong>Later:</strong> 60 a splat, and a head hit now does the same 60: no
-    headshot bonus for a gun this heavy-hitting. Being hit now leaves a splotch of paint on your screen
-    (a new shape, colour and place each time) instead of blurring everything.</em></td>
-  </tr><tr>
-    <td>Burst Rifle</td>
-    <td>Burst AR</td>
-    <td>47</td>
-    <td>21/63</td>
-    <td>5/s</td>
-    <td>AUTO</td>
-    <td>Triple Burst</td>
-    <td>280🍩</td>
-    <td><em>1,340 dps turned out to be too much of a wide margin &mdash; damage
-    comes back down 25% (63 &rarr; 47), landing at exactly 1,000 dps while the
-    trigger is down. Still exactly <strong>three rounds</strong> before it locks
-    you out for 0.75&nbsp;s, whether those three land back-to-back or spread
-    over separate taps. Three shots is now 141 damage against a 300 HP player
-    &mdash; hard-hitting, no longer nearly a one-burst kill. Falloff floor and
-    fire rate are unchanged. It also felt like a spam gun: 36/108 was twelve
-    bursts a magazine and forty-eight in total, enough to hold the trigger down
-    and never think about it. Now 21/63 &mdash; seven bursts a magazine, twenty-one
-    in total &mdash; so every burst is a choice and the reload actually comes up. <strong>Later:</strong> the lockout 0.75 &rarr; 0.5&nbsp;s after each three
-    rounds: about 237 damage a second counting the wait, and a body kill in 1.2&nbsp;s.</em></td>
-  </tr><tr>
-    <td>Lever Rifle</td>
-    <td>Marksman</td>
-    <td>105</td>
-    <td>8/36</td>
-    <td>2.2/s</td>
-    <td>SEMI</td>
-    <td>Deadeye</td>
-    <td>370🍩</td>
-    <td><em>A real lever gun kicks your head back with every round you cycle, and
-    this one never did. Damage is up 50% (62 &rarr; 93) and now there's a
-    matching jolt to work the lever through &mdash; up to nearly 2&deg; of climb on
-    consecutive shots that settles fast once you let off.</em></td>
-  </tr><tr>
-    <td>Auto Shotgun</td>
-    <td>Shotgun</td>
-    <td>12</td>
-    <td>12/48</td>
-    <td>4/s</td>
-    <td>AUTO</td>
-    <td>Tight Choke</td>
-    <td>340🍩</td>
-  </tr><tr>
-    <td>Vector SMG</td>
-    <td>SMG</td>
-    <td>15</td>
-    <td>32/160</td>
-    <td>22/s</td>
-    <td>AUTO</td>
-    <td>Overdrive</td>
-    <td>300🍩</td>
-    <td><em>The Vector should feel like the fastest-chewing SMG in the game &mdash;
-    a gun you win close fights with by sheer volume. It was underpowered: a full
-    magazine was 32 &times; 12 = 384 damage against a 300&nbsp;HP player, so you
-    could not even kill one person per mag, and the spray was the loosest of any
-    SMG. Damage is up 50% (12 &rarr; 18) so a clean 32-round mag is now 576,
-    and the magazine itself is left alone. The spray is tighter (0.017 &rarr; 0.012), and its
-    damage now holds up further out (full damage to 14&nbsp;m, floor at 44&nbsp;m)
-    where other SMGs fall off. It is still an SMG: close range is where it lives,
-    and it empties in under two seconds, so every reload still matters. <strong>Later:</strong> 18 &rarr; 15 a round, so a clean magazine is 480: still
-    enough for one player, with less to spare.</em></td>
-  </tr><tr>
-    <td>Crossbow</td>
-    <td>Projectile</td>
-    <td>100</td>
-    <td>1/18</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Power Charge</td>
-    <td>280🍩</td>
-    <td><em>One bolt, a hundred damage, three to the body (it was four at 80). It is a
-    semi-auto at 2 a second as far as the trigger goes; the 1.2&nbsp;s reload
-    after every bolt is what really sets its pace, so the buff is in the hit,
-    not in the volume. It has a <b>scope</b> now: aim and the lens fills the screen, at about
-    2.5&times;, with range marks under the cross for the bolt's drop.</em></td>
-  </tr><tr>
-    <td>Flamethrower</td>
-    <td>Area</td>
-    <td>6</td>
-    <td>80/160</td>
-    <td>29/s</td>
-    <td>AUTO</td>
-    <td>Propane Burst</td>
-    <td>420🍩</td>
-    <td><em>It no longer melts people by holding the trigger &mdash; it sets them on
-    fire and lets go. Direct damage is halved, but one pellet lights you for
-    7&nbsp;a&nbsp;second over ten seconds, which is 70 off a 100&nbsp;HP bar, and it
-    does not stack: touching someone again refreshes the burn rather than adding a
-    second one. In exchange the flames stop dead at 12&nbsp;m instead of carrying
-    86, and you move 10% faster while pouring it on. It should feel like a weapon
-    that forces the fight close, marks whoever it touches, and then walks away.</em></td>
-  </tr><tr>
-    <td>Grenade Launcher</td>
-    <td>Explosive</td>
-    <td>90</td>
-    <td>6/18</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Cluster</td>
-    <td>500🍩</td>
-    <td><em>A buff aimed at how clunky this felt to actually use, not at its
-    damage: follow-up shots come 30% faster back to back (900&nbsp;ms &rarr;
-    692&nbsp;ms) and the reload is 20% quicker (1.8&nbsp;s &rarr; 1.5&nbsp;s).
-    Still 90 damage, still no one-shots &mdash; it should feel like using the
-    gun instead of waiting on it.</em></td>
-  </tr><tr>
-    <td>Railgun</td>
-    <td>Charge</td>
-    <td>110</td>
-    <td>3/12</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Overcharge</td>
-    <td>600🍩</td>
-  </tr><tr>
-    <td>Minigun</td>
-    <td>Heavy</td>
-    <td>18</td>
-    <td>180/360</td>
-    <td>31/s</td>
-    <td>AUTO</td>
-    <td>Spin-Up</td>
-    <td>600🍩</td>
-    <td><em>281 damage a second was forgettable for a chaingun. It's now three times
-    the damage per bullet &mdash; same 31 rounds/s, 844/s while it's spinning &mdash;
-    with the commitment to match: fire it for 10 straight seconds and the barrel
-    locks up for a 2&nbsp;s warm-up you can't shoot through. Aim down sights and it
-    never needs to warm up at all, because the barrel never stopped turning &mdash;
-    but that focus costs half your speed instead of the usual 30% hip-fire
-    penalty (down from 40%, since it's not just heavy anymore, it's dangerous). <strong>Later:</strong> 27 &rarr; 18 a round, about 560 a second: still the hardest-hitting
-    stream in the game, and worth its slow walk.</em></td>
-  </tr><tr>
-    <td>Freeze Gun</td>
-    <td>Control</td>
-    <td>13</td>
-    <td>30/90</td>
-    <td>9/s</td>
-    <td>AUTO</td>
-    <td>Cryo Nova</td>
-    <td>350🍩</td>
-  </tr><tr>
-    <td>Bow</td>
-    <td>Explosive Bow</td>
-    <td>200</td>
-    <td>1/42</td>
-    <td>5/s</td>
-    <td>SEMI</td>
-    <td>Hold to draw</td>
-    <td>500🍩</td>
-    <td><em>Every arrow is a heavy hit now: 200 (it was 50). Two body arrows drop a full-health player
-    and one headshot (400) does it alone, but the arrow is heavy: aim high, and draw it fully for the long shots.
-    Hold the string back for a stronger one (212 after 0.4&nbsp;s, 252 at full draw). Still one arrow at a time, about three a second.</em></td>
-  </tr><tr>
-    <td>AN-94</td>
-    <td>Hyperburst AR</td>
-    <td>24</td>
-    <td>30/90</td>
-    <td>8/s</td>
-    <td>AUTO</td>
-    <td>Hyperburst</td>
-    <td>380🍩</td>
-  </tr><tr>
-    <td>SPAS-12</td>
-    <td>Tactical Shotgun</td>
-    <td>20</td>
-    <td>8/24</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Slam Fire</td>
-    <td>360🍩</td>
-  </tr><tr>
-    <td>Plasma Carbine</td>
-    <td>Energy Rifle</td>
-    <td>18</td>
-    <td>25/100</td>
-    <td>7/s</td>
-    <td>AUTO</td>
-    <td>Plasma Storm</td>
-    <td>420🍩</td>
-  </tr><tr>
-    <td>Arc Rifle</td>
-    <td>Lightning</td>
-    <td>22</td>
-    <td>20/80</td>
-    <td>5/s</td>
-    <td>AUTO</td>
-    <td>Overload</td>
-    <td>400🍩</td>
-  </tr><tr>
-    <td>Gravity Launcher</td>
-    <td>Heavy</td>
-    <td>75</td>
-    <td>2/10</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Singularity</td>
-    <td>480🍩</td>
-  </tr><tr>
-    <td>Potato Cannon</td>
-    <td>Joke Launcher</td>
-    <td>60</td>
-    <td>1/10</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Rotten Potato</td>
-    <td>220🍩</td>
-  </tr><tr>
-    <td>Sticker Blaster</td>
-    <td>SMG</td>
-    <td>8</td>
-    <td>50/200</td>
-    <td>17/s</td>
-    <td>AUTO</td>
-    <td>Sticker Bomb</td>
-    <td>280🍩</td>
-  </tr><tr>
-    <td>Harpoon Gun</td>
-    <td>Heavy Projectile</td>
-    <td>95</td>
-    <td>1/6</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Chain Pull</td>
-    <td>440🍩</td>
-  </tr><tr>
-    <td>Mortar Rifle</td>
-    <td>Indirect Explosive</td>
-    <td>85</td>
-    <td>3/12</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Airburst</td>
-    <td>480🍩</td>
-  </tr><tr>
-    <td>Arc Torrent</td>
-    <td>Beam</td>
-    <td>5</td>
-    <td>100/200</td>
-    <td>10/s</td>
-    <td>AUTO</td>
-    <td>Surge</td>
-    <td>460🍩</td>
-  </tr><tr>
-    <td>Firework Launcher</td>
-    <td>Explosive</td>
-    <td>50</td>
-    <td>2/10</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Grand Finale</td>
-    <td>360🍩</td>
-  </tr><tr>
-    <td>Switchblade Gun</td>
-    <td>Adaptive</td>
-    <td>50</td>
-    <td>12/36</td>
-    <td>3/s</td>
-    <td>SEMI</td>
-    <td>Recombine</td>
-    <td>420🍩</td>
-  </tr><tr>
-    <td>Flechette Rifle</td>
-    <td>Precision AR</td>
-    <td>16</td>
-    <td>40/120</td>
-    <td>14/s</td>
-    <td>AUTO</td>
-    <td>Needle Storm</td>
-    <td>380🍩</td>
-  </tr><tr>
-    <td>Thermal LMG</td>
-    <td>Heavy LMG</td>
-    <td>11</td>
-    <td>180/360</td>
-    <td>18/s</td>
-    <td>AUTO</td>
-    <td>Vent Burst</td>
-    <td>520🍩</td>
-  </tr><tr>
-    <td>Burst Cannon</td>
-    <td>Heavy Burst Rifle</td>
-    <td>40</td>
-    <td>24/72</td>
-    <td>2/s</td>
-    <td>AUTO</td>
-    <td>Stabilizer</td>
-    <td>480🍩</td>
-  </tr><tr>
-    <td>Incendiary Shotgun</td>
-    <td>Fire Shotgun</td>
-    <td>14</td>
-    <td>8/32</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Dragon Breath</td>
-    <td>400🍩</td>
-  </tr><tr>
-    <td>Coilgun</td>
-    <td>Electromagnetic Rifle</td>
-    <td>92</td>
-    <td>5/20</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Overcharge</td>
-    <td>460🍩</td>
-  </tr><tr>
-    <td>Smart SMG</td>
-    <td>Tracking SMG</td>
-    <td>9</td>
-    <td>36/144</td>
-    <td>22/s</td>
-    <td>AUTO</td>
-    <td>Target Link</td>
-    <td>380🍩</td>
-  </tr><tr>
-    <td>Anti-Material Rifle</td>
-    <td>Heavy Sniper</td>
-    <td>180</td>
-    <td>3/12</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Armor Break</td>
-    <td>2,000🍩</td>
-    <td><em><strong>Archived.</strong> It did the SR-X's job with a bigger number and a slower reload: same one-shot
-    sniper, same bolt, a worse trade. With both in the shop the SR-X was the only one anyone had a reason to pick, so the
-    AMR is out of the shop, the loadouts and the chests. It is still a valid item for anyone who already owns it, and it
-    turns up in the dice modes.</em></td>
-  </tr><tr>
-    <td>Compressed Air Rifle</td>
-    <td>Silent Rifle</td>
-    <td>51</td>
-    <td>20/80</td>
-    <td>6/s</td>
-    <td>SEMI</td>
-    <td>Silent Step</td>
-    <td>320🍩</td>
-    <td><em>Damage up 50% (34 &rarr; 51) with the lightest recoil of this whole
-    pass &mdash; no gunpowder, no real kick, but a pneumatic charge still pushes
-    back a little. Still silent, now actually worth reaching for.</em></td>
-  </tr><tr>
-    <td>Shockwave Launcher</td>
-    <td>Knockback Heavy</td>
-    <td>48</td>
-    <td>4/16</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Concussion Blast</td>
-    <td>460🍩</td>
-  </tr><tr>
-    <td>Twin Barrel AR</td>
-    <td>Dual Rifle</td>
-    <td>20</td>
-    <td>32/96</td>
-    <td>7/s</td>
-    <td>AUTO</td>
-    <td>Dual Burst</td>
-    <td>440🍩</td>
-  </tr><tr>
-    <td>Swarm Rifle</td>
-    <td>Tracking AR</td>
-    <td>11</td>
-    <td>60/180</td>
-    <td>22/s</td>
-    <td>AUTO</td>
-    <td>Hive Mode</td>
-    <td>460🍩</td>
-  </tr><tr>
-    <td>Lazy Laser</td>
-    <td>Wide Beam</td>
-    <td>6</td>
-    <td>120/240</td>
-    <td>11/s</td>
-    <td>AUTO</td>
-    <td>Full Sweep</td>
-    <td>420🍩</td>
-  </tr><tr>
-    <td>Storm Cannon</td>
-    <td>Lightning Explosive</td>
-    <td>70</td>
-    <td>4/16</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Thunderstorm</td>
-    <td>540🍩</td>
-  </tr><tr>
-    <td>Royal Minigun</td>
-    <td>Premium Heavy</td>
-    <td>12</td>
-    <td>400/400</td>
-    <td>29/s</td>
-    <td>AUTO</td>
-    <td>Golden Overheat</td>
-    <td>3,500🍩</td>
-  </tr><tr>
-    <td>Prism Launcher</td>
-    <td>Bouncing Light</td>
-    <td>38</td>
-    <td>12/36</td>
-    <td>3/s</td>
-    <td>SEMI</td>
-    <td>Rainbow Split</td>
-    <td>420🍩</td>
-  </tr><tr>
-    <td>Foam Cannon</td>
-    <td>Industrial Utility</td>
-    <td>18</td>
-    <td>6/24</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Foam Fortress</td>
-    <td>280🍩</td>
-  </tr><tr>
-    <td>Airburst Projector</td>
-    <td>Knockback Tech</td>
-    <td>22</td>
-    <td>8/32</td>
-    <td>2/s</td>
-    <td>AUTO</td>
-    <td>Cyclone Pulse</td>
-    <td>360🍩</td>
-  </tr><tr>
-    <td>Glassmaker</td>
-    <td>Caustic Projectile</td>
-    <td>28</td>
-    <td>10/40</td>
-    <td>3/s</td>
-    <td>AUTO</td>
-    <td>Crystal Rain</td>
-    <td>380🍩</td>
-  </tr><tr>
-    <td>Magnet Rifle</td>
-    <td>Electromagnetic</td>
-    <td>16</td>
-    <td>24/96</td>
-    <td>7/s</td>
-    <td>AUTO</td>
-    <td>Polar Shift</td>
-    <td>380🍩</td>
-  </tr><tr>
-    <td>Seismic Hammer</td>
-    <td>Ground Shockwave</td>
-    <td>70</td>
-    <td>4/16</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Earthbreaker</td>
-    <td>480🍩</td>
-  </tr><tr>
-    <td>Painter Beam</td>
-    <td>Effect Painter</td>
-    <td>6</td>
-    <td>60/180</td>
-    <td>13/s</td>
-    <td>AUTO</td>
-    <td>Spectrum Blast</td>
-    <td>300🍩</td>
-  </tr><tr>
-    <td>Portal Launcher</td>
-    <td>Spatial</td>
-    <td>10</td>
-    <td>6/12</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Portal Storm</td>
-    <td>460🍩</td>
-  </tr><tr>
-    <td>Pulse Disc Launcher</td>
-    <td>Bouncing Disc</td>
-    <td>32</td>
-    <td>8/32</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Hyper Disc</td>
-    <td>380🍩</td>
-  </tr><tr>
-    <td>Gravity Paint</td>
-    <td>Reality Paint</td>
-    <td>4</td>
-    <td>30/90</td>
-    <td>8/s</td>
-    <td>AUTO</td>
-    <td>Anti-Grav Field</td>
-    <td>400🍩</td>
-  </tr><tr>
-    <td>Traffic Controller</td>
-    <td>Signal Painter</td>
-    <td>4</td>
-    <td>18/54</td>
-    <td>5/s</td>
-    <td>SEMI</td>
-    <td>Gridlock</td>
-    <td>320🍩</td>
-  </tr><tr>
-    <td>Pinball Launcher</td>
-    <td>Chaos Heavy</td>
-    <td>60</td>
-    <td>3/12</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Multiball</td>
-    <td>440🍩</td>
-  </tr><tr>
-    <td>Event Horizon Rifle</td>
-    <td>Gravity AR</td>
-    <td>75</td>
-    <td>18/54</td>
-    <td>4/s</td>
-    <td>AUTO</td>
-    <td>Collapse</td>
-    <td>12,000🍩</td>
-  </tr><tr>
-    <td>Storm Core</td>
-    <td>Plasma Heavy</td>
-    <td>55</td>
-    <td>24/72</td>
-    <td>5/s</td>
-    <td>AUTO</td>
-    <td>Supercell</td>
-    <td>10,000🍩</td>
-  </tr><tr>
-    <td>Absolute Zero Projector</td>
-    <td>Cryo</td>
-    <td>35</td>
-    <td>30/90</td>
-    <td>10/s</td>
-    <td>AUTO</td>
-    <td>Cryostasis</td>
-    <td>11,000🍩</td>
-  </tr><tr>
-    <td>Solar Lance</td>
-    <td>Beam</td>
-    <td>12</td>
-    <td>200</td>
-    <td>25/s</td>
-    <td>AUTO</td>
-    <td>Solar Flare</td>
-    <td>13,000🍩</td>
-  </tr><tr>
-    <td>Phase Driver</td>
-    <td>Phasing AR</td>
-    <td>60</td>
-    <td>20/60</td>
-    <td>5/s</td>
-    <td>AUTO</td>
-    <td>Ghost Protocol</td>
-    <td>3,000,000🍩</td>
-  </tr><tr>
-    <td>Quantum Repeater</td>
-    <td>Time-Shift AR</td>
-    <td>50</td>
-    <td>22/66</td>
-    <td>5/s</td>
-    <td>AUTO</td>
-    <td>Timeline Break</td>
-    <td>14,000🍩</td>
-  </tr><tr>
-    <td>Magnetar Cannon</td>
-    <td>Magnetic Heavy</td>
-    <td>90</td>
-    <td>12/36</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Polar Collapse</td>
-    <td>12,500🍩</td>
-  </tr><tr>
-    <td>Nebula Mortar</td>
-    <td>Cosmic Indirect</td>
-    <td>110</td>
-    <td>4/16</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Starfall</td>
-    <td>17,500🍩</td>
-  </tr><tr>
-    <td>Prism Engine</td>
-    <td>Refractive Beam</td>
-    <td>22</td>
-    <td>50/150</td>
-    <td>14/s</td>
-    <td>AUTO</td>
-    <td>Refraction Overload</td>
-    <td>13,500🍩</td>
-  </tr><tr>
-    <td>Void Harvester</td>
-    <td>Void Heavy</td>
-    <td>130</td>
-    <td>6/24</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Consume</td>
-    <td>20,000🍩</td>
-  </tr><tr>
-    <td>GAU-19 Heavy <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Mounted MG</td>
-    <td>50</td>
-    <td>500/1000</td>
-    <td>56/s</td>
-    <td>AUTO</td>
-    <td>Sustained Fire</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>MK-44 Bushmaster <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Chain Gun</td>
-    <td>25</td>
-    <td>360/720</td>
-    <td>25/s</td>
-    <td>AUTO</td>
-    <td>Saturation</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>XM7 Service Rifle <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Battle AR</td>
-    <td>60</td>
-    <td>40/120</td>
-    <td>13/s</td>
-    <td>AUTO</td>
-    <td>Precision Fire</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>Barrett M82 <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Anti-Material</td>
-    <td>250</td>
-    <td>5/15</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>.50 BMG Overload</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>M134 Minigun <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Gatling</td>
-    <td>15</td>
-    <td>800</td>
-    <td>40/s</td>
-    <td>AUTO</td>
-    <td>Brrrrt!</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>HK-MP7 Operator <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · PDW</td>
-    <td>30</td>
-    <td>60/240</td>
-    <td>20/s</td>
-    <td>AUTO</td>
-    <td>Silenced Burst</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>FN P-90 Special <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Bullpup SMG</td>
-    <td>22</td>
-    <td>80/240</td>
-    <td>17/s</td>
-    <td>AUTO</td>
-    <td>Spec Ops Drill</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>MG-42 <span class="pill pill-fun">D-Day only</span></td>
-    <td>MG</td>
-    <td>15</td>
-    <td>5000</td>
-    <td>20/s</td>
-    <td>AUTO</td>
-    <td>—</td>
-    <td><span style="color:#888">—</span></td>
-  </tr></table>
-
-<h2 id="all-secondaries">📋 Every Secondary (38)</h2>
-<table><tr><th>Name</th><th>Type</th><th>DMG</th><th>MAG</th><th>RATE</th><th>FIRE</th><th>ABILITY</th><th>PRICE</th></tr><tr>
-    <td>Revolver</td>
-    <td>Secondary</td>
-    <td>83</td>
-    <td>6/18</td>
-    <td>3/s</td>
-    <td>SEMI</td>
-    <td>Fan Hammer</td>
-    <td>150🍩</td>
-    <td><em>Solid but skippable at 55. Damage up 50% (&rarr; 83) with real recoil
-    to go with it, the way a six-shooter actually feels in the hand. <b>Fan
-    Hammer</b> is now wild: the six shots go out in a cone that opens from about
-    2.5&deg; to 5&deg; as the hammer keeps falling, and the muzzle drifts up.
-    It is a point-blank move now, not a free six-shot snipe.</em></td>
-  </tr><tr>
-    <td>Gunslinger</td>
-    <td>Secondary</td>
-    <td>14 &times; 8</td>
-    <td>6/24</td>
-    <td>1.7/s</td>
-    <td>SEMI</td>
-    <td>Recoil boost</td>
-    <td>12,000🍩</td>
-    <td><em>Now a <b>revolver shotgun</b>. Eight pellets spray wildly around the crosshair, so it is a close-range gun,
-    and every shot shoves <b>you</b> the opposite way, about a third as hard as the Flamethrower's Air Blast. Aim at the
-    floor to hop, fire behind you to close the gap, or kick yourself out of someone's sights. The lock-on trick shot is gone.</em></td>
-  </tr><tr>
-    <td>Akimbo</td>
-    <td>Secondary</td>
-    <td>24</td>
-    <td>20/60</td>
-    <td>8/s</td>
-    <td>AUTO</td>
-    <td>Crossfire</td>
-    <td>280🍩</td>
-    <td><em>Two pistols, one in each hand, firing in turn: the shot leaves the other muzzle every time, each gun kicks and
-    runs its own slide, and a reload tips both in and swaps both magazines. 24 a bullet at 8 a second (about 190 a second:
-    under the Machine Pistol's 285 and the AK's 300), accurate to start with and loosening as you hold the trigger, full
-    damage to 10&nbsp;m and a third of it by 32&nbsp;m. Twenty rounds, ten to a gun. <b>Crossfire</b> empties both guns
-    forward in two thirds of a second in a wide wild cone (20 rounds): brutal across a room, mostly wasted past it.
-    The default pair is now two <b>black 1911s</b> with spur hammers and orange feather-and-dimple grips, so the guns in your
-    hands read at a glance. Stats are the same.</em></td>
-  </tr><tr>
-    <td>Flare</td>
-    <td>Secondary</td>
-    <td>85</td>
-    <td>1/6</td>
-    <td>5/s</td>
-    <td>SEMI</td>
-    <td>Signal Flare</td>
-    <td>80🍩</td>
-  <td><em><b>Big, visible, and it actually reaches:</b> the flare is a big glowing shot, a little slower than a rifle round,
-    that stays up for up to five seconds and where it lands leaves a burn zone (2.4 m, ten seconds). It used to leave a glowing blob with its own light and smoke puffs, which made the screen lag; a plain burn zone costs almost nothing. It used to crawl at
-    26 m/s and fall so hard it was 2.8 m low by 20 m, so it hit the floor in front of anyone past a dozen metres and
-    missed anyone who moved. Now it flies nearly flat (38 m/s, under a fifth of the usual drop: about 0.6 m low at 20 m),
-    so you aim at the person, lead them a little, and the big glowing body does the rest.</em></td>
-  </tr><tr>
-    <td>Pistol</td>
-    <td>Secondary</td>
-    <td>20</td>
-    <td>15/45</td>
-    <td>&infin; (cap 12/s)</td>
-    <td>SEMI</td>
-    <td>Rapid Fire</td>
-    <td>60🍩</td>
-    <td><em>The free sidearm lost its click delay. It used to refuse a shot until 200&nbsp;ms after the
-    last one (5/s); now every click fires, so it goes exactly as fast as you can click. It is still
-    semi-auto: one click, one round, and holding the trigger does nothing. The only limit left is a
-    12-per-second ceiling (83&nbsp;ms), which nobody clicking by hand reaches but an auto-clicker or the
-    auto-shoot assist runs straight into. Damage per round is unchanged at 20. Full-auto at 12/s would
-    have been 240 damage a second, so it stays semi on purpose.</em></td>
-  </tr><tr>
-    <td>Cycler</td>
-    <td>Secondary</td>
-    <td>8</td>
-    <td>100</td>
-    <td>20/s</td>
-    <td>AUTO</td>
-    <td>Surge</td>
-    <td>140🍩</td>
-  </tr><tr>
-    <td>Hand Cannon</td>
-    <td>Secondary+</td>
-    <td>105</td>
-    <td>5/20</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Execution</td>
-    <td>260🍩</td>
-    <td><em>Damage up 50% (70 &rarr; 105) and now the biggest kick of any pistol
-    in the game to match &mdash; this is the one that should genuinely hurt to
-    hold on target for a second shot.</em></td>
-  </tr><tr>
-    <td>Throwing Knives</td>
-    <td>Thrown</td>
-    <td>45</td>
-    <td>3/18</td>
-    <td>4/s</td>
-    <td>SEMI</td>
-    <td>Volley</td>
-    <td>120🍩</td>
-  </tr><tr>
-    <td>Taser</td>
-    <td>Control</td>
-    <td>53</td>
-    <td>2/16</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Discharge</td>
-    <td>200🍩</td>
-    <td><em>Damage up 50% (35 &rarr; 53) with a light kick added &mdash; nothing like
-    the Hand Cannon, but enough that you feel the jolt is coming from both
-    ends. <b>Two changes:</b> the reload went 1.3 &rarr; 2.6&nbsp;s, so firing
-    both wires leaves you exposed for a real window; and a wired target is now
-    <i>planted</i>, not frozen &mdash; it cannot walk, but it can still turn and
-    shoot back. A taser that took away the other player's whole turn was not a
-    fight.</em></td>
-  </tr><tr>
-    <td>Machine Pistol</td>
-    <td>Secondary</td>
-    <td>20</td>
-    <td>24/96</td>
-    <td>14/s</td>
-    <td>AUTO</td>
-    <td>Akimbo</td>
-    <td>220🍩</td>
-    <td><em>Damage 14 &rarr; 20 (about 285 a second point-blank, a little under the AK-20): at 14 rounds a second it
-    was a sidearm that took most of a magazine to hurt anyone. Still close range only: full damage to 8&nbsp;m,
-    down to a fifth of that by 28&nbsp;m. Akimbo doubles it for four seconds.</em></td>
-  </tr><tr>
-    <td>Shorty <small>(was the Sawed-Off; the old pump Shorty was merged into it and is its Classic Shorty skin)</small></td>
-    <td>Secondary</td>
-    <td>35</td>
-    <td>2/8</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Double Barrel</td>
-    <td>260🍩</td>
-  </tr><tr>
-    <td>Dart Gun</td>
-    <td>Secondary</td>
-    <td>38</td>
-    <td>6/18</td>
-    <td>3/s</td>
-    <td>SEMI</td>
-    <td>Toxin Dart</td>
-    <td>160🍩</td>
-    <td><em>Damage up 50% (25 &rarr; 38, poison DOT unchanged) with the lightest
-    kick of any gun getting this treatment — a compressed-air dart launcher
-    should barely nudge you, and it barely does.</em></td>
-  </tr><tr>
-    <td>Laser Pointer</td>
-    <td>Secondary</td>
-    <td>6</td>
-    <td>50</td>
-    <td>13/s</td>
-    <td>AUTO</td>
-    <td>Blinding Flash</td>
-    <td>120🍩</td>
-  </tr><tr>
-    <td>Coin Gun</td>
-    <td>Secondary</td>
-    <td>30</td>
-    <td>8/32</td>
-    <td>4/s</td>
-    <td>SEMI</td>
-    <td>Jackpot</td>
-    <td>180🍩</td>
-  </tr><tr>
-    <td>Machine Revolver</td>
-    <td>Secondary</td>
-    <td>36</td>
-    <td>8/24</td>
-    <td>13/s</td>
-    <td>AUTO</td>
-    <td>Wild Spin</td>
-    <td>240🍩</td>
-    <td><em>The named example of a gun that was just there &mdash; fine numbers, no
-    personality. Damage up 50% (24 &rarr; 36) with a P90-style climbing kick
-    since it's the one full-auto gun in this batch, not a single big jolt per
-    shot. <b>Less accurate:</b> spread 0.03 &rarr; 0.04 and it loosens a further
-    0.007 a shot (up to 0.08 at the back of the mag), and Wild Spin / Mag Dump
-    fan their rounds out in a cone. Keep it for the room you are standing in.</em></td>
-  </tr><tr>
-    <td>EMP Pistol</td>
-    <td>Secondary</td>
-    <td>26</td>
-    <td>12/48</td>
-    <td>4/s</td>
-    <td>SEMI</td>
-    <td>EMP Burst</td>
-    <td>240🍩</td>
-  </tr><tr>
-    <td>Pocket Rocket</td>
-    <td>Secondary</td>
-    <td>90</td>
-    <td>1/6</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Mini Barrage</td>
-    <td>320🍩</td>
-  </tr><tr>
-    <td>Auto Revolver</td>
-    <td>Secondary</td>
-    <td>42</td>
-    <td>6/24</td>
-    <td>8/s</td>
-    <td>AUTO</td>
-    <td>Deadeye</td>
-    <td>220🍩</td>
-    <td><em>It used to fire at 0.002 spread with aim assist on top &mdash; a laser with
-    a revolver's name. Base spread is now 0.02 and it loosens a little more with
-    every shot (up to 0.055), so it is a spray weapon you control with taps.
-    That makes <b>Deadeye</b> (spread &times;0.1) the reason to carry it, which
-    is the point of an ability. Mag Dump goes wild too.</em></td>
-  </tr><tr>
-    <td>Freeze Ray <small>(was the Frost Blaster)</small></td>
-    <td>Utility</td>
-    <td>5</td>
-    <td>1</td>
-    <td>&mdash;</td>
-    <td>SEMI</td>
-    <td>Cryo Burst</td>
-    <td>240🍩</td>
-    <td><em>The combo starter. It used to be the Frost Blaster, a stream of bullets that took speed off a target until they froze to
-    death. Now it has <strong>one shot</strong> (32 m): hit someone and they are <strong>frozen solid for 3 seconds</strong> &mdash; rooted
-    in a block of ice (they can still turn and shoot) and taking <strong>+50% damage from every other weapon</strong>. The shot comes back
-    after 5 seconds; a miss costs you the wait. Once they thaw they cannot be frozen again for 5 seconds. It is built to be a partner:
-    freeze them, then swap to the shotgun, the melee or a Satchel. A Black Hole Seed holds them in one place long enough to do it.
-    <strong>It is a utility now, not a secondary:</strong> it used to cost a whole weapon slot to carry a single shot, which made the combo
-    expensive to try. As a utility it rides alongside your real loadout, so the freeze is a tool you add to any build.</em></td>
-  </tr><tr>
-    <td>Snubnose</td>
-    <td>Secondary</td>
-    <td>48</td>
-    <td>6/18</td>
-    <td>4/s</td>
-    <td>SEMI</td>
-    <td>Fan</td>
-    <td>140🍩</td>
-    <td><em>Damage up 50% (32 &rarr; 48) with recoil added — a short barrel means
-    less to hold the muzzle down, so it climbs a little faster per shot than
-    the full-size Revolver does.</em></td>
-  </tr><tr>
-    <td>Duelist</td>
-    <td>Secondary</td>
-    <td>90</td>
-    <td>1/8</td>
-    <td>3/s</td>
-    <td>SEMI</td>
-    <td>Honor Shot</td>
-    <td>280🍩</td>
-  </tr><tr>
-    <td>Mauser C96</td>
-    <td>Secondary</td>
-    <td>36</td>
-    <td>10/30</td>
-    <td>7/s</td>
-    <td>SEMI</td>
-    <td>Rapid Strip</td>
-    <td>200🍩</td>
-    <td><em>Damage up 50% (24 &rarr; 36) with recoil added — fast semi-auto
-    cycling on the C96 means the climb between shots barely has time to
-    settle before the next one lands.</em></td>
-  </tr><tr>
-    <td>Mini Uzi</td>
-    <td>Secondary</td>
-    <td>12</td>
-    <td>25/75</td>
-    <td>14/s</td>
-    <td>AUTO</td>
-    <td>Spray</td>
-    <td>240🍩</td>
-  </tr><tr>
-    <td>Nail Gun</td>
-    <td>Secondary</td>
-    <td>27</td>
-    <td>20/60</td>
-    <td>9/s</td>
-    <td>AUTO</td>
-    <td>Pin Down</td>
-    <td>180🍩</td>
-    <td><em>Damage up 50% (18 &rarr; 27) with a mild full-auto climb added —
-    nowhere near the Machine Revolver's kick, this is a nail gun, not a
-    handgun, so it stays fairly plantable.</em></td>
-  </tr><tr>
-    <td>Boomstick</td>
-    <td>Secondary</td>
-    <td>35</td>
-    <td>2/12</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Both Barrels</td>
-    <td>220🍩</td>
-  </tr><tr>
-    <td>Signal Pistol</td>
-    <td>Secondary</td>
-    <td>70</td>
-    <td>1/5</td>
-    <td>4/s</td>
-    <td>SEMI</td>
-    <td>Beacon</td>
-    <td>200🍩</td>
-  </tr><tr>
-    <td>Throwing Axes</td>
-    <td>Thrown</td>
-    <td>70</td>
-    <td>1/5</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Triple Toss</td>
-    <td>240🍩</td>
-  </tr><tr>
-    <td>Shuriken</td>
-    <td>Thrown</td>
-    <td>22</td>
-    <td>8/24</td>
-    <td>6/s</td>
-    <td>SEMI</td>
-    <td>Star Storm</td>
-    <td>160🍩</td>
-  </tr><tr>
-    <td>Boomerang</td>
-    <td>Thrown</td>
-    <td>35</td>
-    <td>1/4</td>
-    <td>1/s</td>
-    <td>SEMI</td>
-    <td>Trick Shot</td>
-    <td>180🍩</td>
-  </tr><tr>
-    <td>Slingshot</td>
-    <td>Secondary</td>
-    <td>24</td>
-    <td>1/12</td>
-    <td>3/s</td>
-    <td>SEMI</td>
-    <td>Volley</td>
-    <td>100🍩</td>
-  </tr><tr>
-    <td>Blowgun</td>
-    <td>Secondary</td>
-    <td>32</td>
-    <td>1/10</td>
-    <td>2/s</td>
-    <td>SEMI</td>
-    <td>Toxic Dart</td>
-    <td>200🍩</td>
-  </tr><tr>
-    <td>Pulse Needle</td>
-    <td>Tracking Secondary</td>
-    <td>14</td>
-    <td>12/36</td>
-    <td>9/s</td>
-    <td>AUTO</td>
-    <td>Detonate</td>
-    <td>6,000🍩</td>
-  </tr><tr>
-    <td>Phase Pistol</td>
-    <td>Phasing Secondary</td>
-    <td>45</td>
-    <td>8/24</td>
-    <td>4/s</td>
-    <td>SEMI</td>
-    <td>Blink Shot</td>
-    <td>16,000🍩</td>
-  </tr><tr>
-    <td>Ion Revolver</td>
-    <td>Electric Revolver</td>
-    <td>50</td>
-    <td>6/18</td>
-    <td>3/s</td>
-    <td>SEMI</td>
-    <td>Arc Burst</td>
-    <td>14,000🍩</td>
-  </tr><tr>
-    <td>Desert Eagle <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Hand Cannon</td>
-    <td>65</td>
-    <td>7/28</td>
-    <td>5/s</td>
-    <td>SEMI</td>
-    <td>Hand Cannon</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>M1911 Match <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Match Pistol</td>
-    <td>50</td>
-    <td>8/32</td>
-    <td>8/s</td>
-    <td>SEMI</td>
-    <td>Mozambique</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>Walther PPK <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Spy Pistol</td>
-    <td>45</td>
-    <td>8/24</td>
-    <td>10/s</td>
-    <td>SEMI</td>
-    <td>Stealth Strike</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>Glock-18 Auto <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Full-Auto Pistol</td>
-    <td>30</td>
-    <td>33/99</td>
-    <td>14/s</td>
-    <td>AUTO</td>
-    <td>Mag Dump</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>Five-seveN <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Armor Piercer</td>
-    <td>40</td>
-    <td>20/60</td>
-    <td>8/s</td>
-    <td>SEMI</td>
-    <td>AP Burst</td>
-    <td><span style="color:#888">—</span></td>
-  </tr></table>
-
-<h2 id="all-melees">📋 Every Melee (42)</h2>
-<p><em>Abilities that move you are animated now. <strong>Ground Slam</strong> (Sledge, Shovel, the hammers) is a crouch,
-a leap about ten metres up and forward, a beat at the top with the hammer overhead, then a dive &mdash; it lands with a
-boom, a shockwave ring and a camera shake. <strong>Lunge, Shield Charge, Shoulder Rush, Charge!</strong> and
-<strong>Ghost Dash</strong> are a real dash with the weapon thrust out that hits everything it passes through. The
-auto-swing abilities (<strong>Slash Combo, Butcher, Spetsnaz Combo, Combo Frenzy</strong>) now play a full stroke per
-swing and carry you forward with it; they swing every 100&ndash;240 ms where they used to restart the swing every frame.
-The Sledge's head is twice the size.</em></p>
-<table><tr><th>Name</th><th>Type</th><th>DMG</th><th>RANGE</th><th>RATE</th><th>ABILITY</th><th>PRICE</th></tr><tr>
-    <td>Bat</td>
-    <td>Melee</td>
-    <td>38</td>
-    <td>2.1</td>
-    <td>2/s</td>
-    <td>Crowd Clear <span class="pill pill-admin">combo archived</span></td>
-    <td>80🍩</td>
-    <td><em><strong>Regular ability (what everyone has):</strong> Forward charge, a rising swing, 100 damage and massive knockback. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three flat blows: a <strong>swing</strong> (32), a <strong>backswing</strong> the other way (38) and a <strong>home run</strong>
-    (a wind-up, then 70 and a huge knockback). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the old <em>Crowd Clear</em> back (a forward charge and a rising swing, 100).</em></td>
-  </tr><tr>
-    <td>Sabre</td>
-    <td>Melee</td>
-    <td>45</td>
-    <td>2.4</td>
-    <td>2/s</td>
-    <td>Lunge <span class="pill pill-admin">combo archived</span></td>
-    <td>140🍩</td>
-    <td><em><strong>Regular ability (what everyone has):</strong> Dash forward and hit everything in the path. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: a <strong>lunge</strong> (a 6&nbsp;m dash through everyone in the way), a <strong>cross slash</strong> (40, a short step
-    forward) and a <strong>rising slash</strong> (55, it throws you up and pops them). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the plain <em>Lunge</em> (one dash).</em></td>
-  </tr><tr>
-    <td>Frying Pan</td>
-    <td>Melee</td>
-    <td>100</td>
-    <td>1.8</td>
-    <td>1/s</td>
-    <td>Pan Clang <span class="pill pill-admin">combo archived</span></td>
-    <td>60🍩</td>
-    <td><em><strong>The swing:</strong> one blow is a third of a life (100), so it is paid for in time: the pan comes down 0.3&nbsp;s after you click and stays dangerous for another 0.2&nbsp;s, and the swing takes about 0.9&nbsp;s all told. Click early and you miss; click and step back and it still lands on whoever walks into it. It was a 32-damage swat twice a second, which the Bat did better in every way, so now it is the slow one you have to time. <strong>Regular ability (what everyone has):</strong> An all-round clang, 3&nbsp;m, 28 damage and a pop-up. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: <strong>clang</strong> (18), <strong>clang</strong> the other way (22) and a <strong>DONG</strong> (an overhead blow, 50, that pops
-    them into the air). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the plain <em>Pan Clang</em> (one all-round clang, 28, 3&nbsp;m).</em></td>
-  </tr><tr>
-    <td>Sledge</td>
-    <td>Heavy Melee</td>
-    <td>70</td>
-    <td>1.9</td>
-    <td>1/s</td>
-    <td>Ground Slam <span class="pill pill-admin">combo archived</span></td>
-    <td>360🍩</td>
-    <td><em><strong>Regular ability (what everyone has):</strong> Leap 10&nbsp;m up, hang, slam down: 4&nbsp;m blast, 80 damage from 5.7&nbsp;m and +12% for every metre higher, so about 120 from the top of the leap. (When gravity went up for shorter jumps, the leap quietly shrank to 8&nbsp;m and about 95; it launches harder now, so the 10&nbsp;m slam is back.) <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: <strong>hop</strong> (a jump with a small shock at take-off, 20), <strong>360° spin</strong> (all round you, 40, and it
-    holds you in the air a beat) and a <strong>backflip slam</strong> (the view tips back over, then you drive down: 110 in 5&nbsp;m). Press E again inside
-    1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the slam, and a chain you leave half thrown costs 0.7&nbsp;s. Pressed while you are <strong>already in the air</strong>, E skips the chain and slams straight down.
-    <strong>The slam hits harder the further it falls:</strong> 110 from a hop's height, +12% for every metre higher (about 180 from 8&nbsp;m, 220 at the
-    top, from 11&nbsp;m up or more) and −12% a metre lower, never below half. <strong>Default mode</strong> swaps the chain for the plain
-    <em>Ground Slam</em> (leap 10&nbsp;m, same height rule from 5.7&nbsp;m: 80 there, about 120 from the top of the leap).</em></td>
-  </tr><tr>
-    <td>Spear</td>
-    <td>Reach Melee</td>
-    <td>50</td>
-    <td>3</td>
-    <td>1/s</td>
-    <td>Throw Spear <span class="pill pill-admin">combo archived</span></td>
-    <td>200🍩</td>
-    <td><em><strong>Regular ability (what everyone has):</strong> Hurl a spear: 85 damage. <strong>You have five a life</strong> (a respawn hands them back), one every 0.7&nbsp;s at most, and <strong>each one stays where it lands</strong>: stuck in the wall, or standing in the floor leaning back toward you if it hit the ground or somebody. A landed spear is solid for everyone, so a few of them across a doorway are a fence, and they go with the round. After the fifth, the spear is gone: it can't be swung, thrown or shown again until your next life. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: a long narrow <strong>thrust</strong> (40, 3.8&nbsp;m), a <strong>sweep</strong> all round you (38) and a <strong>skewer</strong>
-    (an overhead finish, 65, with a shockwave). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you <em>Throw Spear</em> (hurl it, 85, five a life, each one stays and blocks the way).</em></td>
-  </tr><tr>
-    <td>Katana</td>
-    <td>Melee</td>
-    <td>65</td>
-    <td>2.8</td>
-    <td>2/s</td>
-    <td>Deflect</td>
-    <td>360🍩</td>
-    <td><em>A 1&nbsp;s window on a 4&nbsp;s cooldown in which bullets are reflected back at whoever fired them. <strong>Every shot it blocks adds 0.1&nbsp;s</strong>
-    to the window (a shotgun's pellets count once, up to +2&nbsp;s), so standing in a stream of fire keeps you in it. The blade meets each shot from
-    <strong>its own side</strong> (eight different guards, depending on where the shot came from) and every block flashes white with crossed slash
-    flares and sparks thrown along the blade.</em></td>
-  </tr><tr>
-    <td>Baguette</td>
-    <td>Melee</td>
-    <td>16</td>
-    <td>2</td>
-    <td>3/s</td>
-    <td>Eat It</td>
-    <td>50🍩</td>
-  </tr><tr>
-    <td>Knife</td>
-    <td>Melee</td>
-    <td>80</td>
-    <td>1.6</td>
-    <td>3/s</td>
-    <td>Backstab</td>
-    <td>280🍩</td>
-  </tr><tr>
-    <td>Chainsaw</td>
-    <td>Heavy Melee</td>
-    <td>45</td>
-    <td>1.9</td>
-    <td>7/s</td>
-    <td>Rev Up: hold E for +50% movement speed (1.5×; it was 3×, which outran everything) and faster auto-swings while fueled</td>
-    <td>1,400🍩</td>
-  </tr><tr>
-    <td>Lightsabre</td>
-    <td>Melee</td>
-    <td>72</td>
-    <td>2.5</td>
-    <td>2/s</td>
-    <td>Parry</td>
-    <td>1,800🍩</td>
-  </tr><tr>
-    <td>Riot Shield</td>
-    <td>Shield</td>
-    <td>18</td>
-    <td>1.7</td>
-    <td>1/s</td>
-    <td>Shield Charge <span class="pill pill-admin">combo archived</span></td>
-    <td>220🍩</td>
-    <td><em><strong>Regular ability (what everyone has):</strong> Charge forward and ram enemies: 60 damage. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: a <strong>bash</strong> (25, a hard shove), a <strong>charge</strong> (a 6&nbsp;m ram, 60, that drives them ahead of you) and a
-    <strong>shield slam</strong> (leap and come down, 50 in 3.4&nbsp;m). Press E inside 1.2&nbsp;s each time (an early press is remembered); the 1.5&nbsp;s cooldown starts with the last blow, 0.7&nbsp;s if you stop half way. <strong>Default mode</strong> gives you the plain <em>Shield Charge</em> (one 7&nbsp;m ram, 60).</em></td>
-  </tr><tr>
-    <td>Screwdriver</td>
-    <td>Melee</td>
-    <td>20</td>
-    <td>1.5</td>
-    <td>5/s</td>
-    <td>Spin Mode</td>
-    <td>60🍩</td>
-  </tr><tr>
-    <td>Crowbar</td>
-    <td>Utility Melee</td>
-    <td>32</td>
-    <td>1.8</td>
-    <td>3/s</td>
-    <td>Pry</td>
-    <td>110🍩</td>
-  </tr><tr>
-    <td>Fire Axe</td>
-    <td>Heavy Melee</td>
-    <td>85</td>
-    <td>2</td>
-    <td>1/s</td>
-    <td>Hellfire Swing</td>
-    <td>420🍩</td>
-  </tr><tr>
-    <td>Nunchucks</td>
-    <td>Melee</td>
-    <td>22</td>
-    <td>1.9</td>
-    <td>6/s</td>
-    <td>Combo Frenzy</td>
-    <td>160🍩</td>
-  </tr><tr>
-    <td>Umbrella</td>
-    <td>Shield</td>
-    <td>18</td>
-    <td>1.8</td>
-    <td>2/s</td>
-    <td>Bumbershoot</td>
-    <td>140🍩</td>
-  </tr><tr>
-    <td>Yo-Yo</td>
-    <td>Reach Melee</td>
-    <td>30</td>
-    <td>3.5</td>
-    <td>2/s</td>
-    <td>Loop the World</td>
-    <td>180🍩</td>
-  </tr><tr>
-    <td>Battle Axe</td>
-    <td>Heavy Melee</td>
-    <td>78</td>
-    <td>2.2</td>
-    <td>1/s</td>
-    <td>Whirlwind <span class="pill pill-admin">combo archived</span></td>
-    <td>380🍩</td>
-    <td><em><strong>Regular ability (what everyone has):</strong> Spin 720&deg; and dash 10&nbsp;m, hitting everyone around you: 85 damage. <strong>The combo (archived for now, admin accounts only):</strong> Out of the archive, with a new ability in place of the throw. E is a chain of four: the <strong>Whirlwind</strong> (the axe goes round you
-    once as you rush 6&nbsp;m forward, 55 to everyone within 2.8&nbsp;m of the path), an <strong>upper cut</strong> (45, pops them up and throws you up),
-    a <strong>hop and whirl</strong> (a jump and a full circle in the air, 50 in 3.4&nbsp;m) and a <strong>final slash</strong> (70 in front of you,
-    with a shockwave). Press E inside 1.2&nbsp;s each time; the 1.5&nbsp;s cooldown starts with the final slash, 0.7&nbsp;s if you stop half way.
-    <strong>Default mode</strong> gives you the old single <em>Whirlwind</em> back (two spins, a 10&nbsp;m dash, 85).</em></td>
-  </tr><tr>
-    <td>Shock Baton</td>
-    <td>Melee</td>
-    <td>32</td>
-    <td>2</td>
-    <td>3/s</td>
-    <td>Static Shock</td>
-    <td>220🍩</td>
-  </tr><tr>
-    <td>Titan Hammer</td>
-    <td>Heavy AOE</td>
-    <td>95</td>
-    <td>2.3</td>
-    <td>1/s</td>
-    <td>Earthquake</td>
-    <td>2,400🍩</td>
-  </tr><tr>
-    <td>Vampire Blade</td>
-    <td>Lifesteal Melee</td>
-    <td>52</td>
-    <td>2.2</td>
-    <td>2/s</td>
-    <td>Blood Frenzy</td>
-    <td>2,000🍩</td>
-  </tr><tr>
-    <td>Fists</td>
-    <td>Brass Knuckles</td>
-    <td>24</td>
-    <td>1.4</td>
-    <td>5/s</td>
-    <td>Uppercut <span class="pill pill-admin">combo archived</span></td>
-    <td>0🍩</td>
-    <td><em><strong>Regular ability (what everyone has):</strong> A rising punch that launches you up: 50 damage and a pop-up if it lands. <strong>The combo (archived for now, admin accounts only):</strong> E is a chain of three: an <strong>uppercut</strong> (it throws you up and forward, and anyone in front of you within 2.6&nbsp;m takes a flat 50
-    and is popped into the air), a <strong>rising cross</strong> (a lunging punch in the air, 35) and a <strong>ground pound</strong> (down hard, 60 in
-    3.4&nbsp;m). Press E inside 1.2&nbsp;s each time; the 1.5&nbsp;s cooldown starts with the pound. The fists are all you start with in Zombie Survival, so
-    this is your whole kit there. <strong>Default mode</strong> is the plain <em>Uppercut</em> (50 and a pop-up) with no chain.</em></td>
-  </tr><tr>
-    <td>Brass Knuckles</td>
-    <td>Punch</td>
-    <td>28</td>
-    <td>1.5</td>
-    <td>5/s</td>
-    <td>Haymaker</td>
-    <td>200🍩</td>
-  </tr><tr>
-    <td>Hatchet</td>
-    <td>Throwable Melee</td>
-    <td>50</td>
-    <td>1.9</td>
-    <td>2/s</td>
-    <td>Throw Hatchet</td>
-    <td>220🍩</td>
-  </tr><tr>
-    <td>Machete</td>
-    <td>Bleed Melee</td>
-    <td>56</td>
-    <td>2.4</td>
-    <td>2/s</td>
-    <td>Slash Combo</td>
-    <td>260🍩</td>
-  </tr><tr>
-    <td>Walking Cane</td>
-    <td>Reach Melee</td>
-    <td>30</td>
-    <td>2.2</td>
-    <td>2/s</td>
-    <td>Yank</td>
-    <td>140🍩</td>
-  </tr><tr>
-    <td>Launching Melee</td>
-    <td>Melee</td>
-    <td>42</td>
-    <td>2.3</td>
-    <td>2/s</td>
-    <td>Homerun</td>
-    <td>200🍩</td>
-  </tr><tr>
-    <td>Lead Pipe</td>
-    <td>Chain Melee</td>
-    <td>44</td>
-    <td>2</td>
-    <td>2/s</td>
-    <td>Bonk</td>
-    <td>160🍩</td>
-  </tr><tr>
-    <td>Wrench</td>
-    <td>Utility Melee</td>
-    <td>36</td>
-    <td>1.8</td>
-    <td>3/s</td>
-    <td>Spanner Toss</td>
-    <td>180🍩</td>
-  </tr><tr>
-    <td>Shovel</td>
-    <td>AOE Melee</td>
-    <td>55</td>
-    <td>2.2</td>
-    <td>2/s</td>
-    <td>Ground Slam</td>
-    <td>280🍩</td>
-  </tr><tr>
-    <td>Golf Club</td>
-    <td>Launching Melee</td>
-    <td>40</td>
-    <td>2.4</td>
-    <td>2/s</td>
-    <td>Fore!</td>
-    <td>200🍩</td>
-  </tr><tr>
-    <td>Tennis Racket</td>
-    <td>Reflect Melee</td>
-    <td>26</td>
-    <td>2.2</td>
-    <td>3/s</td>
-    <td>Backhand</td>
-    <td>100🍩</td>
-  </tr><tr>
-    <td>Fire Poker</td>
-    <td>Burn Melee</td>
-    <td>38</td>
-    <td>2.6</td>
-    <td>2/s</td>
-    <td>Hot Brand</td>
-    <td>200🍩</td>
-  </tr><tr>
-    <td>Meat Cleaver</td>
-    <td>Vampiric Melee</td>
-    <td>60</td>
-    <td>1.7</td>
-    <td>2/s</td>
-    <td>Butcher</td>
-    <td>260🍩</td>
-  </tr><tr>
-    <td>Phase Blade</td>
-    <td>Phasing Melee</td>
-    <td>90</td>
-    <td>2.6</td>
-    <td>3/s</td>
-    <td>Ghost Dash</td>
-    <td>9,000🍩</td>
-  </tr><tr>
-    <td>Gravity Hammer</td>
-    <td>Heavy AOE</td>
-    <td>110</td>
-    <td>2.3</td>
-    <td>1/s</td>
-    <td>Singularity Slam</td>
-    <td>11,000🍩</td>
-  </tr><tr>
-    <td>Volt Whip</td>
-    <td>Long Electric</td>
-    <td>50</td>
-    <td>4</td>
-    <td>2/s</td>
-    <td>Thunder Lash</td>
-    <td>8,500🍩</td>
-  </tr><tr>
-    <td>Karambit <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Combat Knife</td>
-    <td>80</td>
-    <td>1.6</td>
-    <td>5/s</td>
-    <td>Stealth Stab</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>Trench Bayonet <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Reach Knife</td>
-    <td>100</td>
-    <td>3</td>
-    <td>3/s</td>
-    <td>Charge!</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>Tactical Tomahawk <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Throwable Axe</td>
-    <td>120</td>
-    <td>2</td>
-    <td>1/s</td>
-    <td>Throw Tomahawk</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>OTs-04 Bayonet <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Spetsnaz Blade</td>
-    <td>90</td>
-    <td>1.8</td>
-    <td>4/s</td>
-    <td>Spetsnaz Combo</td>
-    <td><span style="color:#888">—</span></td>
-  </tr><tr>
-    <td>Spec-Ops Garrote <span class="pill pill-admin">ADMIN</span></td>
-    <td>Admin · Silent Kill</td>
-    <td>9999</td>
-    <td>1.5</td>
-    <td>1/s</td>
-    <td>Lights Out</td>
-    <td><span style="color:#888">—</span></td>
-  </tr></table>
-
-<h2 id="all-utilities">📋 Every Utility (49)</h2>
- <div class="tip-box"><strong>Jump Pad</strong> &mdash; aim at any surface within 12&nbsp;m and press: it sticks there, no throwing. It never runs out and never wears off; you can have three down at once (placing a fourth takes the oldest away). On the floor it throws you 18&nbsp;m up and onward, on a wall it kicks you out and away from the wall, on a ceiling it drives you back down. The idea: a pad is something you build your own routes with, not a trick you get twice a round.</div>
-<div class="tip-box"><strong>Flashbang</strong> &mdash; it should feel like it takes your senses away. Whoever it catches gets a pure white screen over the whole HUD, solid for the first part of up to 5&nbsp;seconds before it clears, a ringing in the ears, and every other sound cuts out, gunfire and footsteps included, until it is nearly over, then creeps back over the next few seconds: you cannot see them or hear them coming. It reaches 28&nbsp;m, and anyone looking straight at it gets the full flash from as far as 60&nbsp;m. Looking away shortens it but does not save you; cover does.</div>
-<table><tr><th>Name</th><th>Type</th><th>EFFECT</th><th>USES</th><th>CD</th><th>PRICE</th></tr><tr>
-      <td>Frag Grenade</td>
-      <td>Explosive</td>
-      <td>DMG 80</td>
-      <td>2</td>
-      <td>0.9s</td>
-      <td>120🍩</td>
-    </tr><tr>
-      <td>Medkit</td>
-      <td>Heal</td>
-      <td>HEAL 45</td>
-      <td>1</td>
-      <td>1.2s</td>
-      <td>80🍩</td>
-    </tr><tr>
-      <td>Stim Shot</td>
-      <td>Quick Heal</td>
-      <td>HEAL 22</td>
-      <td>2</td>
-      <td>0.7s</td>
-      <td>60🍩</td>
-    </tr><tr>
-      <td>Smoke Bomb</td>
-      <td>Utility</td>
-      <td>—</td>
-      <td>2</td>
-      <td>0.7s</td>
-      <td>70🍩</td>
-      <td><em>Five thin puffs you could see straight through, so nobody ever
-      bothered. Two passes later it's 18 puffs on a spiral at roughly 45x the
-      original puff volume, with the throw radius scaled up to match &mdash;
-      this is cover now, not a decoration. And standing in it blinds you: the
-      cloud used to be drawn from the outside only, so walking into a puff made
-      it vanish and the middle was the one place you could see perfectly. Now
-      the view greys out as you go in and clears as you come out, following the
-      smoke as it grows and as it fades. Your HUD stays visible.</em></td>
-    </tr><tr>
-      <td>Blink Pearl</td>
-      <td>Teleport</td>
-      <td>BLINK 10m</td>
-      <td>2</td>
-      <td>0.9s</td>
-      <td>280🍩</td>
-      <td><em>It used to hop you a fixed 10 m the instant you pressed the key, which made it a button and not a
-      stone. It is thrown now: it arcs, stops on the first wall, body or floor it meets, and you arrive where it
-      lands. Aim up for distance, down to land at your feet. A pearl that falls into the void fizzles.</em></td>
-    </tr><tr>
-      <td>Ammo Fountain</td>
-      <td>Resupply</td>
-      <td>REFILL AMMO</td>
-      <td>1</td>
-      <td>1.0s</td>
-      <td>180🍩</td>
-    </tr><tr>
-      <td>Confetti Cannon</td>
-      <td>Chaos</td>
-      <td>DMG 8</td>
-      <td>3</td>
-      <td>0.5s</td>
-      <td>100🍩</td>
-    </tr><tr>
-      <td>Moon Mine</td>
-      <td>Floaty Bomb</td>
-      <td>DMG 65</td>
-      <td>2</td>
-      <td>0.8s</td>
-      <td>220🍩</td>
-    </tr><tr>
-      <td>Rubber Duck</td>
-      <td>Bouncer</td>
-      <td>DMG 18</td>
-      <td>4</td>
-      <td>0.4s</td>
-      <td>90🍩</td>
-    </tr><tr>
-      <td>Black Hole Seed</td>
-      <td>Void</td>
-      <td>DMG 52</td>
-      <td>1</td>
-      <td>1.3s</td>
-      <td>2,200🍩</td>
-      <td><em>It used to burst into six purple bolts, which made it a worse grenade. It is a black hole now: where it lands a
-      singularity swells open, drags everything within 11 m toward its middle for about two and a half seconds &mdash; softly at the
-      rim, hard at the core, so you can walk out from the edge but not from the centre &mdash; hurts whatever is near the
-      middle four times a second, then folds in on itself for up to 52 damage and throws the survivors outward. It pulls
-      you as well, never hurts you, and a thrower who throws it at their own feet is simply wasting it.</em></td>
-    </tr><tr>
-      <td>Glitch Cube</td>
-      <td>Wild Card</td>
-      <td>DMG 42</td>
-      <td>2</td>
-      <td>0.8s</td>
-      <td>240🍩</td>
-    </tr><tr>
-      <td>Vampire Syringe</td>
-      <td>Risk Heal</td>
-      <td>HEAL 35</td>
-      <td>2</td>
-      <td>0.7s</td>
-      <td>200🍩</td>
-    </tr><tr>
-      <td>Adrenaline Pack</td>
-      <td>Buff</td>
-      <td>—</td>
-      <td>1</td>
-      <td>1.5s</td>
-      <td>220🍩</td>
-    </tr><tr>
-      <td>Tripwire</td>
-      <td>Trap</td>
-      <td>DMG 60</td>
-      <td>2</td>
-      <td>1.1s</td>
-      <td>200🍩</td>
-    </tr><tr>
-      <td>Hologram Decoy</td>
-      <td>Decoy</td>
-      <td>DECOY 8000ms</td>
-      <td>1</td>
-      <td>2.0s</td>
-      <td>240🍩</td>
-    </tr><tr>
-      <td>Magnet Mine</td>
-      <td>Magnet</td>
-      <td>DMG 40</td>
-      <td>2</td>
-      <td>0.9s</td>
-      <td>220🍩</td>
-    </tr><tr>
-      <td>Bounce Pad</td>
-      <td>Mobility</td>
-      <td>—</td>
-      <td>&infin;</td>
-      <td>0.9s</td>
-      <td>140🍩</td>
-    </tr><tr>
-      <td>Hunter Drone</td>
-      <td>Drone</td>
-      <td>DMG 100</td>
-      <td>1</td>
-      <td>1.2s</td>
-      <td>460🍩</td>
-    </tr><tr>
-      <td>EMP Grenade</td>
-      <td>Disable</td>
-      <td>DMG 25</td>
-      <td>2</td>
-      <td>0.9s</td>
-      <td>240🍩</td>
-    </tr><tr>
-      <td>Sticky Charge</td>
-      <td>Explosive</td>
-      <td>DMG 120</td>
-      <td>2</td>
-      <td>0.8s</td>
-      <td>320🍩</td>
-    </tr><tr>
-      <td>Orbital Strike</td>
-      <td>Doom</td>
-      <td>DMG 250</td>
-      <td>1</td>
-      <td>2.0s</td>
-      <td>2,500🍩</td>
-    </tr><tr>
-      <td>Guardian Drone</td>
-      <td>Auto Turret</td>
-      <td>DMG 14</td>
-      <td>1</td>
-      <td>1.5s</td>
-      <td>380🍩</td>
-    </tr><tr>
-      <td>Nano Shield</td>
-      <td>Auto Heal</td>
-      <td>HEAL 20/s</td>
-      <td>1</td>
-      <td>1.8s</td>
-      <td>320🍩</td>
-    </tr><tr>
-      <td>Air Grenade</td>
-      <td>Launch</td>
-      <td>DMG 15</td>
-      <td>2</td>
-      <td>0.9s</td>
-      <td>160🍩</td>
-    </tr><tr>
-      <td>Land Mine</td>
-      <td>Trap</td>
-      <td>DMG 298</td>
-      <td>2</td>
-      <td>1.1s</td>
-      <td>380🍩</td>
-    </tr><tr>
-      <td>Flashbang</td>
-      <td>Stun</td>
-      <td>DMG 5</td>
-      <td>2</td>
-      <td>0.9s</td>
-      <td>200🍩</td>
-    </tr><tr>
-      <td>Proximity Mine</td>
-      <td>Trap</td>
-      <td>DMG 70</td>
-      <td>2</td>
-      <td>1.1s</td>
-      <td>220🍩</td>
-    </tr><tr>
-      <td>Dynamite Bundle</td>
-      <td>Explosive</td>
-      <td>DMG 120</td>
-      <td>2</td>
-      <td>1.2s</td>
-      <td>280🍩</td>
-    </tr><tr>
-      <td>Mini Drone Strike</td>
-      <td>Doom</td>
-      <td>DMG 140</td>
-      <td>1</td>
-      <td>1.8s</td>
-      <td>340🍩</td>
-    </tr><tr>
-      <td>Healing Pulse</td>
-      <td>Heal</td>
-      <td>HEAL 60</td>
-      <td>1</td>
-      <td>1.5s</td>
-      <td>200🍩</td>
-    </tr><tr>
-      <td>Teleport Beacon</td>
-      <td>Teleport</td>
-      <td>BLINK 12m</td>
-      <td>1</td>
-      <td>1.2s</td>
-      <td>260🍩</td>
-    </tr><tr>
-      <td>Cloak</td>
-      <td>Buff</td>
-      <td>—</td>
-      <td>1</td>
-      <td>1.8s</td>
-      <td>280🍩</td>
-    </tr><tr>
-      <td>Berserker Serum</td>
-      <td>Buff</td>
-      <td>—</td>
-      <td>1</td>
-      <td>1.8s</td>
-      <td>240🍩</td>
-    </tr><tr>
-      <td>Taser Grenade</td>
-      <td>Disable</td>
-      <td>DMG 15</td>
-      <td>2</td>
-      <td>0.9s</td>
-      <td>220🍩</td>
-    </tr><tr>
-      <td>Ink Bomb</td>
-      <td>Utility</td>
-      <td>—</td>
-      <td>2</td>
-      <td>0.8s</td>
-      <td>140🍩</td>
-    </tr><tr>
-      <td>Distraction Siren</td>
-      <td>Decoy</td>
-      <td>DECOY 6000ms</td>
-      <td>1</td>
-      <td>2.0s</td>
-      <td>200🍩</td>
-    </tr><tr>
-      <td>Caltrops</td>
-      <td>Trap</td>
-      <td>DMG 30</td>
-      <td>3</td>
-      <td>0.7s</td>
-      <td>180🍩</td>
-    </tr><tr>
-      <td>Nano Swarm</td>
-      <td>Heal Drone</td>
-      <td>HEAL 120</td>
-      <td>1</td>
-      <td>1.8s</td>
-      <td>10,000🍩</td>
-    </tr><tr>
-      <td>Warp Beacon</td>
-      <td>Teleport</td>
-      <td>BLINK 20m</td>
-      <td>2</td>
-      <td>1.5s</td>
-      <td>12,500🍩</td>
-    </tr><tr>
-      <td>Stasis Mine</td>
-      <td>Time Trap</td>
-      <td>DMG 20</td>
-      <td>2</td>
-      <td>1.2s</td>
-      <td>9,000🍩</td>
-    </tr><tr>
-      <td>Specter Drone</td>
-      <td>Stealth Drone</td>
-      <td>DMG 160</td>
-      <td>1</td>
-      <td>1.8s</td>
-      <td>15,000🍩</td>
-    </tr><tr>
-      <td>Quantum Barrier</td>
-      <td>Shield</td>
-      <td>HEAL 12/s</td>
-      <td>1</td>
-      <td>2.0s</td>
-      <td>10,500🍩</td>
-    </tr><tr>
-      <td>C4 Charge <span class="pill pill-admin">ADMIN</span></td>
-      <td>Admin · Explosive</td>
-      <td>DMG 200</td>
-      <td>2</td>
-      <td>1.2s</td>
-      <td><span style="color:#888">—</span></td>
-    </tr><tr>
-      <td>Claymore Mine <span class="pill pill-admin">ADMIN</span></td>
-      <td>Admin · Directional Mine</td>
-      <td>DMG 250</td>
-      <td>2</td>
-      <td>1.1s</td>
-      <td><span style="color:#888">—</span></td>
-    </tr><tr>
-      <td>M84 Stun Grenade <span class="pill pill-admin">ADMIN</span></td>
-      <td>Admin · Flashbang</td>
-      <td>DMG 10</td>
-      <td>3</td>
-      <td>0.8s</td>
-      <td><span style="color:#888">—</span></td>
-    </tr><tr>
-      <td>Thermite Charge <span class="pill pill-admin">ADMIN</span></td>
-      <td>Admin · Burn Zone</td>
-      <td>DMG 8</td>
-      <td>2</td>
-      <td>1.0s</td>
-      <td><span style="color:#888">—</span></td>
-    </tr><tr>
-      <td>Predator UAV <span class="pill pill-admin">ADMIN</span></td>
-      <td>Admin · Recon</td>
-      <td>UAV 10000ms</td>
-      <td>1</td>
-      <td>2.0s</td>
-      <td><span style="color:#888">—</span></td>
-    </tr><tr>
-      <td>Care Package <span class="pill pill-admin">ADMIN</span></td>
-      <td>Admin · Random Drop</td>
-      <td>—</td>
-      <td>1</td>
-      <td>1.5s</td>
-      <td><span style="color:#888">—</span></td>
-    </tr><tr>
-      <td>Tactical Nuke <span class="pill pill-admin">ADMIN</span></td>
-      <td>Admin · Nuclear Strike</td>
-      <td>DMG 500 within 25 m · farther out: radiation and half a flashbang</td>
-      <td>1</td>
-      <td>3.0s</td>
-      <td><span style="color:#888">—</span></td>
-    </tr></table>
-
-      <h2 id="donuts">📜 Donuts</h2>
-      <ul>
-        <li>Engine, design, and most code: <strong>VideoGameTips</strong></li>
-        <li>Additional content: <strong>Codex</strong> (5 maps + respawn improvements)</li>
-        <li>Master Admin: <strong>Trash123</strong> 👑 <span class="pill pill-fun">suspiciously well-equipped</span></li>
-      </ul>
+      </div>
     </main>
   </div>
-
-  <footer>
-    <div>⚔️ PVP Arena · Made for fun · <a href="https://github.com/VideoGameTips/pvp-game">Source on GitHub</a></div>
-  </footer>
+  <footer><span data-no-i18n>PVP Arena · made by VideoGameTips · <a href="https://github.com/VideoGameTips/pvp-game">source code</a></span></footer>
+  <script src="shop-catalog.js"></script><script src="game-sets.js"></script><script src="wiki.js"></script>
+  <script>if (innerWidth > 820) document.querySelector('.contents').open = true;</script>
 </body>
 </html>
