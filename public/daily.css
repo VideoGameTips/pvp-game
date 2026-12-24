@@ -22,3 +22,9 @@
   .daily { padding: 10px 12px 12px; } .daily > div { grid-template-columns: 1fr; gap: 6px; }
   .dg-goal { min-height: 48px; padding: 6px 10px; }
 }
+@media (max-height: 480px) {                               /* a phone on its side: the results say each goal in one line */
+  #match-over-daily { padding: 6px; } #match-over-daily :is(header, .dg-bar) { display: none; }
+  #match-over-daily .dg-goal { grid-template: auto / 20px minmax(0, 1fr) auto auto; gap: 8px; min-height: 30px; padding: 3px 8px; }
+  #match-over-daily .dg-mark { grid-row: 1; } #match-over-daily .dg-mark .ico { width: 20px; height: 20px; }
+  #match-over-daily .dg-goal b { font-size: 14px; } #match-over-daily .dg-goal small { grid-area: 1 / 3; } #match-over-daily .dg-goal em { grid-area: 1 / 4; }
+}

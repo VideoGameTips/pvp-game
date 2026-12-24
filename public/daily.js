@@ -54,7 +54,7 @@
   }
   function say(g, got) {
     if (match?.over) return;                              // (the results have the whole card)
-    pushFeedLine(`${I18N.t('Goal done')}: ${I18N.t(g.en)}` + (got ? ` · ${I18N.t(`+${got} donuts`)}` : ''), '', '#8fe3ae', true, true);
+    pushFeedLine(`${I18N.t('Goal done')} · ${I18N.t(g.en)}` + (got ? ` · ${I18N.t(`+${got} donuts`)}` : ''), '', '#8fe3ae', true, true);
     playSoundEvent('headshot', { volume: .8, minGap: 0, tier: 'blue' });
   }
 
@@ -121,6 +121,9 @@
       const el = place(id, after), text = html(way);
       if (el._text !== text) { el._text = text; el.innerHTML = text; }
     }
+    // The results of a phone on its side: under the buttons there is no room, so it stands on top of the other column (which a match without a fight does not have).
+    const card = $('match-over-daily'), more = $('match-over-more'), side = innerHeight <= 480 && more.style.display !== 'none';
+    if (side !== (card.parentElement === more)) side ? more.prepend(card) : $('match-over-actions').after(card);
   }
   function paint() { if (currentUser && asked !== currentUser.username + G.dayOf(now())) settle(); draw(); }
 
