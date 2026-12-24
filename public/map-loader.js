@@ -159,7 +159,7 @@ const EXTRA_MODES = {
 };
 async function openExtraMode(id) {
   const mode = EXTRA_MODES[id];
-  if (await fetchedBehindCover(id, mode.name)) mode.page().open();
+  if (havePack(id) || await fetchedBehindCover(id, mode.name)) mode.page().open();
 }
 // The bigger modes of the page itself: their code comes when you pick one (mode_boss and the others in packs.js).
 const modePack = id => { const cfg = GAME_MODE_CONFIGS[id]; return 'mode_' + (cfg?.subtype || cfg?.type); }, modeIsHere = id => !PACKS[modePack(id)] || havePack(modePack(id));

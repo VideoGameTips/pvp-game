@@ -1323,6 +1323,8 @@
     'Highest floor: {f}  ·  Zombies killed: {k}': '最高到了 {f} · 打倒 {k} 个丧尸', 'the lobby': '大厅', 'the roof': '楼顶',
     // ── p05 ── people
     'This figure has hair of its own.': '这个角色有自己的头发。',
+    // ── p09 ── bots
+    'Grenade!': '手雷！', 'Enemy · {style}': '敌方 · {style}',
   };
 
   // ── engine ───────────────────────────────────────────────────────────────

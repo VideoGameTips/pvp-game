@@ -170,7 +170,7 @@ function tickBotMeleeAbility(bot, target, dt, now, live) {
   if (!a) return false;
   if (now - a.start < a.delay) return true;
   const at = [bot.x, bot.y || 0, bot.z], reaches = v => !a.hits.has(v.id) && Math.hypot(v.x - at[0], v.z - at[2]) <= a.radius && Math.abs(v.y - at[1]) <= 2.5 && hasLineOfSight(at[0], at[2], v.x, v.z);
-  for (const v of gameBots) if (!v.dead && v !== bot && v.team !== bot.team && reaches({ id: v.id, x: v.x, y: v.y || 0, z: v.z })) { a.hits.add(v.id); botCutsBot(bot, v, a.id, a.start); }
+  for (const v of gameBots) if (!v.dead && v !== bot && !friendlyFireBlocked(v.id, bot.id) && reaches({ id: v.id, x: v.x, y: v.y || 0, z: v.z })) { a.hits.add(v.id); botCutsBot(bot, v, a.id, a.start); }
   if (bot.team === 'enemy' && !isDead && reaches({ id: myId, x: camera.position.x, y: playerFeetY(), z: camera.position.z })) { a.hits.add(myId); botHitsMe(bot.id, a.id, false); }
   return true;
 }
