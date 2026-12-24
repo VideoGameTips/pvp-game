@@ -168,7 +168,7 @@
     if(!host)return;host.dataset.phase=state.phase;
     const setup=state.phase==='setup',over=state.phase==='finished';$('bs-map').disabled=!setup;
     $('bs-start').textContent=over?'Fight again':'Start battle';
-    $('bs-start').disabled=!(setup||over)||!state.units.some(u=>u.team==='ally')||!state.units.some(u=>u.team==='enemy');
+    $('bs-start').disabled=!(setup||over)||!mapIsReady(state.map)||!state.units.some(u=>u.team==='ally')||!state.units.some(u=>u.team==='enemy');
     $('bs-pause').disabled=!['running','paused'].includes(state.phase);$('bs-pause').textContent=state.phase==='paused'?'Resume':'Pause';
     $('bs-remove').disabled=state.selected==null;$('bs-selection').textContent=state.selected==null?'Deploy fighter':'Fighter '+state.selected;
     $('bs-weapon').value=state.weapon;$('bs-utility').value=state.utility;$('bs-hp').value=state.hp;$('bs-difficulty').value=state.difficulty;$('bs-map').value=state.map;
@@ -211,7 +211,7 @@
   // (most of its maps are old ones: the first of them has to be downloaded, and the one asked for last is the one that is shown)
   function loadMap(){
     const id=state.map;deploymentHistory.length=0;
-    if(!mapIsReady(id)){status('Loading the map…');needMap(id).then(()=>{if(state.active&&state.map===id)loadMap();},()=>{if(!state.active||state.map!==id)return;alert('Could not load the map. Check your connection and try again.');state.map=NEW_MAP_IDS[0];loadMap();refresh();});return;}
+    if(!mapIsReady(id)){refresh();status('Loading the map…');needMap(id).then(()=>{if(state.active&&state.map===id)loadMap();},()=>{if(!state.active||state.map!==id)return;alert('Could not load the map. Check your connection and try again.');state.map=NEW_MAP_IDS[0];loadMap();refresh();});return;}
     activateMap(id);scene.fog=null;if(MAP_GROUPS[state.map]._skyColor!=null)scene.background.setHex(MAP_GROUPS[state.map]._skyColor);rebuild();frameMap();}
   function valid(point){
     const b=getMapBoundsRect();if(Math.abs(point.x)>b.halfX-.8||Math.abs(point.z)>b.halfZ-.8)return false;
