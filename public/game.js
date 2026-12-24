@@ -61263,6 +61263,7 @@ function endMatch(winner, reason, hostMvp) {
   // 🌐 Hand our match back to the server. Nothing used to send this, so a
   // finished player stayed parked in a dead private match until they closed the
   // tab — invisible to the lobby, and still occupying a match nobody was in.
+  if (!match.forfeit) window.PVP_RANKED?.report(winner === 'ally', winner == null);
   socket.emit('leaveMatch');
   cleanMatch();
   const isWin  = winner === 'ally';
@@ -67290,8 +67291,9 @@ async function awardMatchCredits(kills, won, draw) {
       const lvBefore = currentUser.level || 0;
       applyProgress(currentUser, r);
       updateUserInfoBar();
-      const got = [['donut', `+${r.awarded} donuts`], r.chestDrops?.common && ['gift', '+1 common case'], r.chestDrops?.rare && ['gift', '+1 rare case'],
+      const got = [r.awarded > 0 && ['donut', `+${r.awarded} donuts`], r.chestDrops?.common && ['gift', '+1 common case'], r.chestDrops?.rare && ['gift', '+1 rare case'],
         r.winStreak >= 2 && ['spark', `${r.winStreak} wins in a row`], lvBefore && r.level > lvBefore && ['star', `Level ${r.level}`]].filter(Boolean);
+      if (!got.length) return;
       if (match?.over) {                                        // on the results, or else a line in the feed
         let row = document.getElementById('match-over-reward');
         if (!row) { row = document.createElement('div'); row.id = 'match-over-reward'; document.getElementById('match-over-stats').after(row); }

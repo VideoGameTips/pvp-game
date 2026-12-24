@@ -131,12 +131,10 @@
       try { showAnnouncement('RANKED MATCH', them ? 'Opponents: ' + them : 'Win to climb the ladder', '#ffd86a', 3000); } catch (e) {}
     }
   });
-  const originalAward = window.awardMatchCredits;
-  if (typeof originalAward === 'function') {
-    window.awardMatchCredits = function (kills, won, draw) {
-      if (current && !current.reported) { current.reported = true; socket.emit('rankedReport', { matchId: current.matchId, won: !!won, draw: !!draw }); }
-      return originalAward.apply(this, arguments);
-    };
+  // endMatch asks this before it tells the server that you left: somebody who leaves without having reported has given up, and loses.
+  function report(won, draw) {
+    if (!current || current.reported) return;
+    current.reported = true; socket.emit('rankedReport', { matchId: current.matchId, won, draw });
   }
   socket.on('rankUpdate', u => {
     if (u && u.after) state.me = u.after;
@@ -157,5 +155,5 @@
       row.innerHTML = ''; if (after) row.appendChild(badge(after.rank, 40)); const span = document.createElement('span'); span.textContent = msg; row.appendChild(span);
     }
   });
-  window.PVP_RANKED = { badge, open, loadMe, state };
+  window.PVP_RANKED = { report, badge, open, loadMe, state };
 })();

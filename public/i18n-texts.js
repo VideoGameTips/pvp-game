@@ -1426,4 +1426,7 @@ window.PVP_ZH_TEXTS = {
   "Fighter Jet": "战斗机", "Howitzer": "榴弹炮",
   "died": "倒下了", "Hovercraft": "气垫船", "1 life left": "还剩 1 条命", "2 lives left": "还剩 2 条命",
   "Respawning in 4s": "4 秒后复活",
+  // put together from pieces (ranked.js, loadout-hub.js, finisher-packs.js), so a search for the whole text finds nothing
+  "LOSS": "输", "WIN (forfeit)": "对方走了，算你赢", "LOSS (forfeit)": "中途离开，算输", "Next: Melee": "下一步：近战", "Next: Utility": "下一步：道具",
+  "Finisher Pack: Execution Premium": "终结动作包：豪华处决", "Finisher Pack: Total Humiliation": "终结动作包：丢脸到家",
 };
