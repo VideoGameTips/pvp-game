@@ -24,3 +24,5 @@ body.touch-ui #armour-left { font-size: 15px; }
 @media (max-width: 700px) { body:not(.touch-ui) #airdrops { top: 116px; } body:not(.touch-ui) #airdrops p:not([hidden]) ~ p { display: none; }
   body:not(.touch-ui):has(#airdrops:not([hidden]) p:not([hidden])) :is(#msg-feed, #killfeed) { top: 160px; } }
 @media (prefers-reduced-motion: reduce) { #airdrops p { animation: none; } }
+/* The line above pushes the kills and the messages down on a phone that stands: the banner for several kills goes with them. */
+@media (orientation: portrait) { body.touch-ui:has(#airdrops:not([hidden]) > p:not([hidden])) .pol-mk { top: 246px; } }
