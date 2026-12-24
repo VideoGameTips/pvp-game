@@ -67937,7 +67937,6 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
       else if (weaponId === 'cyroclasm' || weaponId === 'cyroclasm_laser') chillPlayer();   // a chill, not a stack
       else playerFrostSlow = Math.max(0, playerFrostSlow - 8);
     }
-
   }
   // 🎨 Weapon-specific vision effect (paintball splatter, etc.) on top of the normal flash.
   {
