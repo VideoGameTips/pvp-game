@@ -598,7 +598,7 @@
       color: var(--w-text); font: var(--w-font);
     }
     #tc-edit-bar input[type=range] { width: 130px; }
-    #tc-edit-bar .tc-edit-hint { opacity: 0.85; flex: 1 1 100%; }
+    #tc-edit-bar .tc-edit-hint { flex: 1 1 100%; } #tc-edit-bar label { display: flex; align-items: center; gap: 6px; } #tc-edit-bar .btn { min-height: 44px; font-size: 15px; }
     #tc-edit-bar button, #tc-edit-bar label { pointer-events: auto; }
 
     /* ── 🖥️ Desktop HUD (#37) ──────────────────────────────────────────────────────────
@@ -998,7 +998,7 @@
     </footer>
   </div>
 
-  <div id="err" style="display:none;position:fixed;top:0;left:0;width:100%;background:#c00;color:#fff;padding:10px 12px;font-size:12px;z-index:9999;word-break:break-all;white-space:pre-wrap;pointer-events:none;max-height:24vh;overflow:hidden;"></div>
+  <div id="err" role="alert" data-no-i18n></div>
 
   <script>
     window.onerror = function(msg, src, line, col, err) {
@@ -1078,6 +1078,7 @@
   <script src="lobby-windows.js"></script>
   <script src="skins-windows.js"></script>
   <script src="pixelizer.js"></script>
+  <script src="admin-windows.js"></script>
   <script src="sheet-anims.js?v=1"></script>   <!-- the AK-20 and SG-8 reload / inspect animations off Andy's sheets (swaps entries in game.js's tables) -->
   <script src="squad-mode.js?v=2"></script>   <!-- King of the Hill in squads: timed respawns while a squadmate lives -->
   <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->

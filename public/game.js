@@ -68229,7 +68229,7 @@ socket.on('init', data => {
 socket.on('connect_error', () => {
   const el = document.getElementById('err');
   el.style.display = 'block';
-  el.textContent = IS_LOCAL_DEV ? 'Cannot reach the game server. Start it, then open http://localhost:3001' : 'No connection. Trying again…';
+  el.textContent = I18N.t(IS_LOCAL_DEV ? 'Cannot reach the game server. Start it, then open http://localhost:3001' : 'No connection. Trying again…');
 });
 socket.on('connect', () => {
   const el = document.getElementById('err');
@@ -79681,7 +79681,7 @@ async function refreshOnlineCount() {
   if (!el) return;
   try {
     const { online } = await (await fetch(SERVER.base + '/status')).json();
-    el.textContent = online > 1 ? `🟢 ${online} players online` : `🟢 You're the first one here — bots fill every match`;
+    el.textContent = online > 1 ? `${online} players online` : 'You are the first one here. Bots fill every match.';
   } catch (e) { el.textContent = ''; }
 }
 function stopOnlineCount() { clearInterval(_onlineTimer); _onlineTimer = null; }
@@ -80705,69 +80705,9 @@ async function openSkinCase(caseId = 'gen1_basic') {
 }
 async function openSkinCaseGen1() { return openSkinCase('gen1_basic'); }
 
-function showSkinCaseOpening(skinId, duplicate, caseId = 'gen1_basic') {
-  if (window.PVP_LOBBY_CASE) {
-    if (inLobby) PVP_LOBBY_CASE.show(skinId, duplicate, caseId);
-    else pushFeedLine('Skin unlocked: ' + skinDefById(skinId).name, '', '#88ccff', false);
-    return;
-  }
-  const c = skinCaseDef(caseId);
-  const accent = c.accent || '#88ccff';
-  const skin = skinDefById(skinId);
-  // A skin with an entrance is worth seeing immediately, so the reveal offers
-  // to put it on. Only for a new pull, and only for one we know how to equip.
-  const canEquip = !duplicate && !!(skin.weapon || skin.melee || skin.support);
-  const pool = c.defs().length ? c.defs() : [skin];
-  const roll = [...pool].sort(() => Math.random() - 0.5).slice(0, 9);
-  while (roll.length < 9) roll.push(pool[roll.length % pool.length]);      // a case with only a few skins left still spins a full reel
-  roll.push(skin);
-  const old = document.getElementById('skin-case-opening');
-  if (old) old.remove();
-  const el = document.createElement('div');
-  el.id = 'skin-case-opening';
-  el.style.cssText = 'position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;font-family:"Courier New",monospace;color:#fff;';
-  el.innerHTML = `
-    <div style="width:min(720px,92vw);background:#100f16;border:2px solid ${accent};border-radius:8px;padding:22px;box-shadow:0 0 40px ${accent}55;text-align:center;overflow:hidden;">
-      <div style="font-size:13px;letter-spacing:4px;color:${accent};margin-bottom:12px;">📦 ${c.shortName} CASE</div>
-      <div id="case-reel" style="display:flex;gap:8px;transform:translateX(0);transition:transform 2.4s cubic-bezier(.12,.8,.08,1);margin:18px 0 20px;">
-        ${roll.map(s => `<div style="flex:0 0 150px;height:92px;background:#171923;border:1px solid ${s.id===skin.id?'#ffdd66':'#444'};border-radius:6px;padding:10px;display:flex;flex-direction:column;justify-content:center;">
-          <div style="font-size:10px;color:${rarityCss(s.rarity)};letter-spacing:1px;">${(s.rarity || 'basic').toUpperCase()}</div>
-          <div style="font-size:13px;color:${s.id===skin.id?'#ffdd66':'#ddd'};font-weight:bold;">${s.name}</div>
-        </div>`).join('')}
-      </div>
-      <div id="case-result" style="opacity:0;transform:scale(.9);transition:all .45s ease;">
-        <div style="font-size:28px;color:${skin.rarity === 'epic' || skin.rarity === 'mythic' ? rarityCss(skin.rarity) : '#ffdd66'};font-weight:bold;margin-bottom:2px;${skin.rarity === 'epic' || skin.rarity === 'mythic' ? 'text-shadow:0 0 18px ' + rarityCss(skin.rarity) + '99;' : ''}">${skin.name}</div>
-        <div style="font-size:11px;letter-spacing:3px;color:${rarityCss(skin.rarity)};margin-bottom:6px;">${(skin.rarity || 'basic').toUpperCase()}</div>
-        <div style="font-size:12px;color:#9ab;line-height:1.5;">${skin.blurb || ''}</div>
-        ${duplicate ? '<div style="font-size:11px;color:#ff9966;margin-top:8px;">Duplicate. Emotionally devastating, mechanically harmless.</div>' : '<div style="font-size:11px;color:#88ff99;margin-top:8px;">NEW SKIN UNLOCKED</div>'}
-      </div>
-      <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;">
-        ${canEquip ? `<button id="case-equip" style="padding:8px 22px;background:#241a34;color:${accent};border:1px solid ${accent};border-radius:4px;font-family:inherit;letter-spacing:2px;cursor:pointer;">EQUIP</button>` : ''}
-        <button id="case-close" style="padding:8px 22px;background:#182438;color:#88ccff;border:1px solid #66aaff;border-radius:4px;font-family:inherit;letter-spacing:2px;cursor:pointer;">OK</button>
-      </div>
-    </div>`;
-  document.body.appendChild(el);
-  playSoundEvent('ammo_refill', { volume: 0.7, minGap: 0 });
-  setTimeout(() => {
-    const reel = document.getElementById('case-reel');
-    if (reel) reel.style.transform = 'translateX(-' + Math.max(0, (roll.length - 3) * 158) + 'px)';
-  }, 80);
-  setTimeout(() => {
-    const result = document.getElementById('case-result');
-    if (result) { result.style.opacity = '1'; result.style.transform = 'scale(1)'; }
-    playSoundEvent(skin.rarity === 'lame' ? 'hitmarker' : 'kill', { volume: 0.9, minGap: 0 });
-  }, 2550);
-  el.querySelector('#case-close').addEventListener('click', () => { el.remove(); openWeaponSkinsPanel(); });
-  const equipBtn = el.querySelector('#case-equip');
-  if (equipBtn) equipBtn.addEventListener('click', () => {
-    try {
-      if (skin.weapon) setModelSkin(skin.weapon, skin.id);
-      else if (skin.melee) setMeleeModelSkin(skin.melee, skin.id);
-      else if (skin.support) setSupportModelSkin(skin.support, skin.id);
-    } catch (e) { console.warn('[case equip]', e); }
-    el.remove();
-    openWeaponSkinsPanel();
-  });
+function showSkinCaseOpening(skinId, duplicate, caseId = 'gen1_basic') {        // the case in The Nexus opens (lobby-case.js); anywhere else a line says what was in it
+  if (inLobby) PVP_LOBBY_CASE.show(skinId, duplicate, caseId);
+  else pushFeedLine('Skin unlocked: ' + skinDefById(skinId).name, '', '#88ccff', false);
 }
 
 // Level, XP and win streak as the server reports them (login and every match award).
@@ -81213,71 +81153,6 @@ function enterAdminMapBuildMode(mapId) {
   releasePointer();
 }
 
-function renderAdminMapBuilder() {
-  if (!currentUser?.isAdmin) return;
-  let panel = document.getElementById('admin-map-builder');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'admin-map-builder';
-    panel.style.cssText = 'position:fixed;left:18px;top:76px;width:340px;max-height:calc(100vh - 100px);overflow:auto;z-index:9800;'
-      + 'background:rgba(5,8,10,0.96);border:2px solid #ff4444;border-radius:8px;padding:12px;'
-      + 'font-family:"Courier New",monospace;color:#fff;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,0.55);';
-    document.body.appendChild(panel);
-  }
-  const doc = adminMapBuilderDoc || defaultAdminMapDoc();
-  adminMapBuilderDoc = doc;
-  panel.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-      <b style="color:#ff7777;letter-spacing:2px;">ADMIN MAP BUILDER</b>
-      <button data-amb="close" style="background:#211;color:#ffaaa0;border:1px solid #833;padding:4px 8px;cursor:pointer;">X</button>
-    </div>
-    <input id="amb-name" value="${escapeHTML(doc.name)}" style="width:100%;box-sizing:border-box;margin-bottom:6px;background:#111;color:#fff;border:1px solid #555;padding:7px;font-family:inherit;">
-    <div style="display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:8px;">
-      <select id="amb-base" style="background:#111;color:#fff;border:1px solid #555;padding:7px;font-family:inherit;">${adminBuilderMapOptions()}</select>
-      <button data-amb="loadBase" style="padding:7px 10px;background:#142842;color:#aacfff;border:1px solid #66aaff;cursor:pointer;font-family:inherit;">LOAD</button>
-    </div>
-    <select id="amb-shape" style="width:100%;box-sizing:border-box;margin-bottom:6px;background:#111;color:#fff;border:1px solid #555;padding:7px;font-family:inherit;">
-      <option value="box">BLOCK / WALL</option>
-      <option value="sphere">SPHERE / BOULDER</option>
-      <option value="cylinder">CYLINDER / PILLAR</option>
-    </select>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px;">
-      <label>W<input id="amb-w" type="number" step="0.5" value="4" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>H<input id="amb-h" type="number" step="0.5" value="2" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>D<input id="amb-d" type="number" step="0.5" value="4" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;align-items:end;">
-      <label>ROT<input id="amb-rot" type="number" step="15" value="0" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>ALPHA<input id="amb-opacity" type="number" step="0.1" min="0.1" max="1" value="1" style="width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #555;padding:5px;"></label>
-      <label>COLOR<input id="amb-color" type="color" value="#888888" style="width:100%;height:31px;background:#111;border:1px solid #555;"></label>
-    </div>
-    <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input id="amb-collide" type="checkbox" checked> COLLIDER</label>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-      <button data-amb="place" style="padding:8px;background:#3a1a1a;color:#fff;border:1px solid #ff4444;cursor:pointer;font-family:inherit;">PLACE IN FRONT</button>
-      <button data-amb="undo" style="padding:8px;background:#221;color:#ffdd88;border:1px solid #aa8844;cursor:pointer;font-family:inherit;">UNDO</button>
-      <button data-amb="save" style="padding:8px;background:#163216;color:#aaffaa;border:1px solid #55aa55;cursor:pointer;font-family:inherit;">SAVE MAP</button>
-      <button data-amb="test" style="padding:8px;background:#142842;color:#aacfff;border:1px solid #66aaff;cursor:pointer;font-family:inherit;">PLAY / TEST</button>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-      <button data-amb="newMap" style="padding:8px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">NEW EMPTY</button>
-      <button data-amb="duplicate" style="padding:8px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">DUPLICATE</button>
-    </div>
-    <details style="border-top:1px solid #333;padding-top:7px;">
-      <summary style="cursor:pointer;color:#aaa;">advanced sharing</summary>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0;">
-        <button data-amb="export" style="padding:7px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">COPY MAP DATA</button>
-        <button data-amb="import" style="padding:7px;background:#222;color:#eee;border:1px solid #888;cursor:pointer;font-family:inherit;">IMPORT DATA</button>
-      </div>
-      <textarea id="amb-json" spellcheck="false" style="width:100%;height:90px;box-sizing:border-box;background:#080808;color:#cfe;border:1px solid #444;padding:7px;font-family:inherit;">${escapeHTML(JSON.stringify(doc, null, 2))}</textarea>
-    </details>
-    <div style="margin-top:7px;color:#aaa;font-size:11px;">${doc.boxes.length} placed shapes · editing ${escapeHTML(doc.baseMap === 'empty' ? 'empty map' : mapCardLabel(doc.baseMap))} · P place · O undo</div>
-  `;
-  panel.style.display = 'block';
-  const baseSel = panel.querySelector('#amb-base');
-  if (baseSel) baseSel.value = doc.baseMap || 'empty';
-  panel.querySelectorAll('button[data-amb]').forEach(btn => btn.addEventListener('click', () => adminMapBuilderAction(btn.dataset.amb)));
-  adminMapBuilderOpen = true;
-}
 
 function openAdminMapBuilder() {
   if (!currentUser?.isAdmin) return;
@@ -81388,79 +81263,6 @@ function toggleAdminPanel() {
   if (adminPanelOpen) { closeAdminPanel(); return; }
   openAdminPanel();
 }
-function openAdminPanel() {
-  let panel = document.getElementById('admin-panel');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'admin-panel';
-    panel.style.cssText = 'position:fixed;top:80px;right:20px;width:300px;max-height:calc(100vh - 100px);overflow-y:auto;z-index:9700;'
-      + 'background:rgba(15,0,0,0.94);border:2px solid #ff4444;border-radius:8px;padding:14px;'
-      + 'font-family:"Courier New",monospace;color:#fff;font-size:12px;'
-      + 'box-shadow:0 6px 20px rgba(255,0,0,0.4);';
-    document.body.appendChild(panel);
-  }
-  panel.innerHTML = `
-    <div style="font-size:13px;letter-spacing:3px;color:#ff4444;margin-bottom:10px;text-align:center;font-weight:bold;">⚡ ADMIN PANEL</div>
-    <div style="font-size:10px;color:#888;margin-bottom:8px;text-align:center;">[F2] panel · V chat: ;help</div>
-    <div style="border-bottom:1px solid #444;margin:6px 0;"></div>
-    <div style="font-size:10px;color:#888;letter-spacing:2px;margin-bottom:6px;">TOGGLE CHEATS</div>
-    ${[
-      ['fly',          '🪂 Fly mode',           ';fly'],
-      ['godMode',      '🛡️ God mode',           ';god'],
-      ['infiniteAmmo', '♾️ Infinite ammo',      ';ammo'],
-      ['unlimitedTime','Unlimited time',       ';untime'],
-      ['killAura',     '☠️ Kill aura (8m)',     ';aura'],
-      ['aimbot',       '🎯 Aimbot',             ';aimbot'],
-      ['speed',        '⚡ Speed boost',        ';speed'],
-      ['freezeBots',   '🧊 Freeze all bots',    ';freeze'],
-      ['explosive',    '💥 Explosive bullets',  ';explosive'],
-      ['octoMode',     '🐙 Octo mode (all guns)', ';octo'],
-    ].map(([key, label, command]) =>
-      `<label style="display:flex;align-items:center;gap:8px;padding:5px;cursor:pointer;background:rgba(50,20,20,0.5);border-radius:4px;margin-bottom:3px;">
-        <input type="checkbox" data-cheat="${key}" ${adminCheats[key] ? 'checked' : ''} style="cursor:pointer;">
-        <span style="flex:1;">${label}</span>
-        <span style="color:#888;font-size:10px;">${command}</span>
-      </label>`
-    ).join('')}
-    <div style="border-bottom:1px solid #444;margin:10px 0 6px;"></div>
-    <div style="font-size:10px;color:#888;letter-spacing:2px;margin-bottom:6px;">HOW STRONG (drag)</div>
-    ${[
-      ['flyUp',      '🪂 Fly up / down speed', 1, 100, 1],
-      ['flyForward', '✈️ Fly forward speed',   0.5, 30, 0.5],
-      ['speed',      '⚡ Speed boost',          1, 30, 0.5],
-      ['hp',         '❤️ Health',               0, 10000, 50],
-      ['ring',       '🎯 Aimbot ring size',     5, 60, 1],
-    ].map(([key, label, lo, hi, step]) =>
-      `<div style="padding:5px;background:rgba(50,20,20,0.5);border-radius:4px;margin-bottom:3px;">
-        <div style="display:flex;justify-content:space-between;"><span>${label}</span><span id="adm-val-${key}" style="color:#ffcc66;">${adminSettingText(key)}</span></div>
-        <input type="range" data-setting="${key}" min="${lo}" max="${hi}" step="${step}" value="${adminSettings[key]}" style="width:100%;cursor:pointer;">
-      </div>`
-    ).join('')}
-    <div style="border-bottom:1px solid #444;margin:10px 0 6px;"></div>
-    <div style="font-size:10px;color:#888;letter-spacing:2px;margin-bottom:6px;">INSTANT ACTIONS</div>
-    <button data-action="nuke"     style="width:100%;padding:8px;margin-bottom:4px;background:#661111;color:#fff;border:1px solid #ff4444;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">💀 NUKE EVERYBODY</button>
-    <button data-action="heli"     style="width:100%;padding:8px;margin-bottom:4px;background:#2f3d1f;color:#ffcc66;border:1px solid #ffcc66;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🚁 CALL HELICOPTER</button>
-    <button data-action="heal"     style="width:100%;padding:8px;margin-bottom:4px;background:#116611;color:#fff;border:1px solid #44ff44;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">❤️ FULL HEAL</button>
-    <button data-action="ammo"     style="width:100%;padding:8px;margin-bottom:4px;background:#222288;color:#fff;border:1px solid #88aaff;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">📦 REFILL AMMO</button>
-    <button data-action="endRound" style="width:100%;padding:8px;margin-bottom:4px;background:#444411;color:#ffcc44;border:1px solid #ffcc44;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🏁 INSTANT WIN ROUND</button>
-    <button data-action="wrapQueue" style="width:100%;padding:8px;margin-bottom:4px;background:#102030;color:#9fd8ff;border:1px solid #4a8ac0;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">📥 Wrap &amp; idea queue</button>
-    <button data-action="pixelizer" style="width:100%;padding:8px;margin-bottom:4px;background:#2a1030;color:#ff99dd;border:1px solid #ff66cc;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🎨 SKIN PIXELIZER</button>
-    <button data-action="mapBuilder" style="width:100%;padding:8px;background:#1f1018;color:#ff99bb;border:1px solid #ff6688;cursor:pointer;font-family:inherit;font-size:12px;border-radius:4px;">🧱 MAP LOADER / BUILDER</button>
-  `;
-  panel.style.display = 'block';
-  // Bind checkboxes
-  panel.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-    cb.addEventListener('change', () => { setAdminCheat(cb.dataset.cheat, cb.checked, 'panel'); });
-  });
-  // Bind action buttons
-  panel.querySelectorAll('button[data-action]').forEach(btn => {
-    btn.addEventListener('click', () => adminAction(btn.dataset.action));
-  });
-  panel.querySelectorAll('input[data-setting]').forEach(r => {
-    r.addEventListener('input', () => setAdminSetting(r.dataset.setting, parseFloat(r.value)));
-  });
-  adminPanelOpen = true;
-}
 function closeAdminPanel() {
   const panel = document.getElementById('admin-panel');
   if (panel) panel.style.display = 'none';
@@ -81534,8 +81336,6 @@ function setAdminSetting(key, val) {
   adminSettings[key] = Math.max(lim[0], Math.min(lim[1], val));
   saveAdminSettings();
   if (key === 'hp') adminApplyHealth();
-  const out = document.getElementById('adm-val-' + key);
-  if (out) out.textContent = adminSettingText(key);
   return true;
 }
 function adminApplyHealth() {                                                  // the health slider: you have exactly that much now (0 puts it back to the mode's own)
@@ -82127,10 +81927,9 @@ function enterTouchEdit() {
   let bar = document.getElementById('tc-edit-bar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'tc-edit-bar'; document.body.appendChild(bar); }
   bar.style.display = 'flex';
-  bar.innerHTML = `<span class="tc-edit-hint">✋ DRAG A BUTTON TO MOVE IT</span>
-    <label style="display:flex;align-items:center;gap:6px;">SIZE <input id="tc-edit-size" type="range" min="0.7" max="1.5" step="0.05" value="${_touchNum(GAMEPLAY_SETTINGS.touchScale, 0.7, 1.5)}"></label>
-    <button id="tc-edit-reset" type="button">RESET</button>
-    <button id="tc-edit-done" type="button">DONE</button>`;
+  bar.innerHTML = `<b class="tc-edit-hint">DRAG A BUTTON TO MOVE IT</b>
+    <label>SIZE <input id="tc-edit-size" type="range" min="0.7" max="1.5" step="0.05" value="${_touchNum(GAMEPLAY_SETTINGS.touchScale, 0.7, 1.5)}"></label>
+    <button id="tc-edit-reset" class="btn" type="button">RESET</button><button id="tc-edit-done" class="btn main" type="button">DONE</button>`;
   document.getElementById('tc-edit-size').addEventListener('input', e => {
     GAMEPLAY_SETTINGS.touchScale = parseFloat(e.target.value);
     saveGameplaySettings(); applyTouchScale(); applyTouchLayout();

@@ -27,6 +27,11 @@
     'Emote: Take the L': '你输啦', 'Emote: Victory': '胜利', 'Emote: Shuffle': '曳步舞', 'Emote: Backflip': '后空翻', 'Emote: Dab': '甩头舞', 'Emote: Facepalm': '捂脸', 'Emote: Heart Hands': '比心', 'Emote: Jumping Jacks': '开合跳', 'Emote: Breakdance': '街舞', 'Emote: Katana Combo': '武士刀连招', 'Emote: Emo Mode': '伤心模式', 'Emote: Depression Storm': '大雨倾盆', 'Emote: Void Portal': '虚空传送门', 'Fight again': '再打一次', 'Click the ground to place fighters: some blue, some red. Then press Start battle.': '点地面放人：放几个蓝的，放几个红的，再点「开打」。',
     'No connection. Trying again…': '断线了，正在重新连……', 'Something went wrong. If the game is stuck, load the page again.': '出了点小问题。要是卡住了，刷新一下页面。', 'The game did not load all the way. Load the page again.': '游戏没载入完整。刷新一下页面。', 'The game server is not running on this computer.': '这台电脑上的游戏服务器没开。',
     // the results
+    // admin-windows.js
+    '[F2] panel · V chat: ;help': '按 F2 打开这里 · 按 V 打字 ;help 看全部命令', 'TOGGLE CHEATS': '开关', 'Fly mode': '飞', 'God mode': '不会受伤', 'Kill aura (8m)': '靠近就倒（8 米）', 'Aimbot': '自动瞄准', 'Freeze all bots': '机器人都不动', 'Octo mode (all guns)': '八爪鱼（所有枪）', 'HOW STRONG (drag)': '多厉害（拖动）', 'Fly up / down speed': '上下飞多快', 'Fly forward speed': '往前飞多快', 'Aimbot ring size': '瞄准圈多大', '{n}% of the screen': '屏幕的 {n}%', '{n} m/s': '每秒 {n} 米',
+    'INSTANT ACTIONS': '马上做', 'INSTANT WIN ROUND': '这局直接赢', 'Wrap & idea queue': '玩家发来的涂装和点子', 'MAP LOADER / BUILDER': '造地图', 'ADMIN MAP BUILDER': '造地图', 'EMPTY MAP': '空地图', 'LOAD': '载入', 'BLOCK / WALL': '方块、墙', 'SPHERE / BOULDER': '球、大石头', 'CYLINDER / PILLAR': '圆柱', 'PLACE IN FRONT': '放在前面', 'SAVE MAP': '保存地图', 'PLAY / TEST': '试玩', 'NEW EMPTY': '新的空地图', 'DUPLICATE': '再复制一张',
+    'You are the first one here. Bots fill every match.': '你是第一个到的。每局都有机器人陪你打。', 'DRAG A BUTTON TO MOVE IT': '拖动按键，放到顺手的地方', 'Wide': '宽', 'High': '高', 'Deep': '厚', 'Turned': '转多少度', 'Solid (0.1 to 1)': '透不透（0.1 到 1）', 'Color': '颜色', 'You can walk into it': '会挡住人', '{n} pieces so far. P puts one down, O takes the last one away.': '已经放了 {n} 块。按 P 放一块，按 O 拿走上一块。', 'NUKE EVERYBODY': '全部打倒', 'mode default': '按模式的来',
+    'YOU HAVE THIS ONE': '这个你已经有了',
     'MATCH OVER': '比赛结束', 'LONG RANGE': '远距离', 'No scope': '没开镜', '360-degree shot': '转一圈开枪', 'Airborne kill': '空中击杀', 'Sliding kill': '滑铲击杀', 'Crouched kill': '蹲着击杀', 'High-ground kill': '高处击杀', 'Weapon-switch combo': '换枪连击', 'Respawning...': '马上复活…', 'Respawning in {n}s...': '{n} 秒后复活…', 'Your team is down...': '队友都倒下了…', 'eliminated yourself with': '把自己打倒了', 'eliminated themself with': '把自己打倒了', 'fell off': '掉下去了', 'TIME UP': '时间到', 'ONE AGAINST ONE?': '单挑一局？', '+{n} donuts': '+{n} 个甜甜圈', '+1 common case': '+1 个普通宝箱', '+1 rare case': '+1 个稀有宝箱', '{n} wins in a row': '连赢 {n} 局', '{n} kills this match': '本局击杀 {n}',
     // quick chat, emotes, the shooting range's window, the replay of a kill
     'QUICK CHAT': '快捷聊天', 'More lines': '更多', 'EMOTES': '动作', 'Say something. Enter sends it.': '说点什么，按回车发出', 'Say something': '说点什么', 'CONTRACT COMPLETE': '任务完成', 'WRAP APPROVED': '涂装通过了', 'WRAP NOT APPROVED': '涂装没通过', 'NEW IN THE QUEUE': '有新的要看',
@@ -116,7 +121,7 @@
     '🎯 AIM LAB · FLICK, MOVING, TRACKING + STATS': '🎯 瞄准练习 · 甩枪、移动靶、跟枪和成绩', '↶ UNDO ({n})': '↶ 撤销（{n}）', '⏮ RESTORE PREVIOUS': '⏮ 回到上一次', '🎯 TEST SETTINGS · PRACTICE RANGE': '🎯 去靶场试一试', '💾 SAVE AS CUSTOM': '💾 存成自定义', '↺ RESET': '↺ 恢复默认', '📋 COPY CONFIGURATION': '📋 复制设置', '📥 PASTE CONFIGURATION': '📥 粘贴设置',
     'No matches on record yet. Finish a match (a few shots at least) and its report appears here and on the results screen.': '还没有比赛记录。打完一局（至少开几枪），这里和结算画面就会有分析。',
     "REPLAY: the last seconds through your killer's eyes, slowed for the kill. LIVE VIEW: watch them after you die.": '回放：用打倒你的人的眼睛看最后几秒，击杀时变慢。实时：倒下以后看着他打。',
-    'COMBAT VISUALS': '战斗特效', 'Normal': '普通', 'High': '高', 'Muzzle flash': '枪口火光', 'Bullet tracers': '子弹轨迹', 'Effect quality': '特效质量',
+    'COMBAT VISUALS': '战斗特效', 'Normal': '普通', 'Muzzle flash': '枪口火光', 'Bullet tracers': '子弹轨迹', 'Effect quality': '特效质量',
     'Skin Case Gen 1': '皮肤箱 第一代', 'Skin Case Gen 2': '皮肤箱 第二代', 'Skin Case Gen 3': '皮肤箱 第三代', 'The Admin knows something.': '管理员好像知道点什么。',
     'Stats': '战绩', 'My stats': '我的战绩', 'Weapon stats': '武器战绩', 'Account record · recorded since {d}': '账号记录 · 从 {d} 开始', 'This device · recorded since {d}': '这台设备 · 从 {d} 开始', 'Player record': '玩家记录', 'Recorded playtime': '玩了多久', 'Win rate': '胜率', 'Matches': '场数', 'Wins / losses / draws': '胜 / 负 / 平', 'Current win streak': '现在连胜', 'Highest win streak': '最高连胜', 'Recorded eliminations': '一共击倒', 'Level': '等级', 'Favourite weapons': '最常用的武器', 'No weapon usage recorded yet': '还没有武器记录',
     'frags · 📦 {c}c/{r}r · 🎁 {s} skin · 🎬 {g} gen2 · 🪖 {n}/24{rest}': '碎片 · 📦 普通 {c} / 稀有 {r} · 🎁 {s} 个皮肤箱 · 🎬 {g} 个第二代 · 🪖 {n}/24{rest}',
@@ -254,8 +259,7 @@
     "Pick a throwaway password — it only saves your shop progress. Don't reuse one from anywhere else.": '随便起一个密码就行——它只用来保存商店进度。别用你在别处用过的密码。',
     'PLAY': '开始玩',
     '⬇️ DOWNLOAD ZIP': '⬇️ 下载离线版（ZIP）',
-    '🟢 {n} players online': '🟢 {n} 人在线',
-    "🟢 You're the first one here — bots fill every match": '🟢 现在就你一个人——每局都有机器人陪你打',
+    '{n} players online': '{n} 人在线',
     'Signing in…': '登录中…',
     'Joining…': '进入中…',
     'Creating new account "{name}"…': '正在创建新账号「{name}」…',

@@ -282,3 +282,11 @@ body:has(#death-screen[style*=flex]) #match-announce { visibility: hidden; }    
 .cc-msg { display: flex; align-items: flex-start; gap: 8px; max-width: 86%; } .cc-msg p { margin: 0; padding: 8px 12px; border-radius: 4px 14px 14px; background: var(--w-raise); overflow-wrap: anywhere; } .cc-msg p b { display: block; font-size: 14px; }
 .cc-msg.mine { align-self: flex-end; } .cc-msg.mine p { border-radius: 14px 14px 4px; background: var(--w-main); color: var(--w-on-accent); }
 .big { color: var(--w-accent); font-size: 26px; font-weight: 800; }
+
+/* A window at the side, so that the game stays in view (admin-windows.js). */
+@media (min-width: 701px) { .win.aside { left: auto; right: 16px; width: 360px; transform: translateY(-50%); } .win.aside.left { left: 16px; right: auto; } }
+.act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; } .act.three { grid-template-columns: 1fr 1fr 1fr; } .act .btn { padding: 6px 10px; font-size: 15px; } .act label { color: var(--w-dim); font-size: 14px; } .act .field { width: 100%; }
+.aside > .field { width: 100%; margin-bottom: 8px; } .aside > .main { width: 100%; } .aside [type=color] { height: 44px; padding: 4px; } .tick { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+
+/* Something is wrong: one line at the top that takes no touch (index.html, connect_error in game.js). */
+#err { position: fixed; left: 50%; top: 10px; z-index: 100003; display: none; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 10px 18px; border: 1px solid var(--w-bad); border-radius: var(--w-r); background: var(--w-bg); color: var(--w-text); font: var(--w-font); overflow-wrap: anywhere; pointer-events: none; }
