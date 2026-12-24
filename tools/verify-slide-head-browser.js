@@ -26,10 +26,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           ['cipher', false], ['frost', true], ['atlas', false], ['ace', true], ['nomad', false]];
         for (const [id, isBot] of actors) {
           const actor = makePlayerMesh('Slide Test', isBot, 'enemy', id);
-          const { head, torso } = actor._rig;
-          head.geometry.computeBoundingBox();
-          torso.geometry.computeBoundingBox();
-          const h = head.geometry.boundingBox, t = torso.geometry.boundingBox;
+          const { head, torso, headHalf: a, headUp, halfDepth: d, chestTop } = actor._rig, Q = id === 'vesper' ? VESPER : BLANK;
+          const h = { min: { x: -a, y: headUp - a }, max: { x: a, y: headUp + a, z: a } }, t = { min: { x: -Q.tw / 2, y: chestTop - Q.th, z: -d }, max: { x: Q.tw / 2, y: chestTop, z: d } };
           function step(slide, aim) {
             for (let i = 0; i < 60; i++) animateCharacterMesh(actor, 1 / 60, 0, slide, 0, aim);
             actor.updateMatrixWorld(true);
@@ -40,14 +38,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           const recline = torso.rotation.x;
           const inspectPose = aim => {
             const pitch = step(1, aim);
-            // Sample the visible face in chest space, including the chin and its corners.
+            // Sample the visible face in chest space, including the chin and its corners. (It may settle .075 into the collar: clearSlideHead.)
             let buried = 0;
             for (let row = 0; row <= 16; row++) for (let col = 0; col <= 16; col++) {
               const p = new THREE.Vector3(THREE.MathUtils.lerp(h.min.x, h.max.x, col / 16),
                 THREE.MathUtils.lerp(h.min.y, h.max.y, row / 16), h.max.z);
               torso.worldToLocal(head.localToWorld(p));
               if (p.x > t.min.x + .005 && p.x < t.max.x - .005 && p.y > t.min.y + .005 &&
-                  p.y < t.max.y - .005 && p.z > t.min.z + .005 && p.z < t.max.z - .005) buried++;
+                  p.y < t.max.y - .08 && p.z > t.min.z + .005 && p.z < t.max.z - .005) buried++;
             }
             return { pitch, buried };
           };

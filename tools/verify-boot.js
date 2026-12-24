@@ -4976,43 +4976,19 @@ if (ok && process.argv.includes('--zombie')) {
 }
 
 if (ok && process.argv.includes('--hair')) {
-  // Hair on every skin. It used to be refused on every skin but three because of the headwear: now a chosen hairstyle goes on
-  // any skin and the headwear (helmet, cap, goggles, visor) comes off; "Skin Default" keeps the skin's own head.
+  // A chosen hairstyle is poured into the body's own shape (people.js). The drawn characters have hair of their own and keep it.
   const issues = vm.runInThisContext(`(() => {
-    const issues = [];
-    const gearOf = m => m._gearHead;
-    const meshesIn = g => { const out = []; g.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
-    const COLOR = 0x553318;
+    const issues = [], points = (id, hair) => makePlayerMesh('t', false, 'ally', id, { hair })._body.geometry.attributes;
     for (const s of SKINS) {
       if (/^px_/.test(s.id)) continue;
-      if (PIXEL_SKINS[s.id] && PIXEL_SKINS[s.id].sheetDimensions) {
-        const own = meshesIn(gearOf(makePlayerMesh('t', false, 'ally', s.id, {}))).length;
-        if (meshesIn(gearOf(makePlayerMesh('t', false, 'ally', s.id, { hair: { style: 'crop', color: '553318' } }))).length !== own) issues.push(s.id + ': a character from a sheet should keep its own head');
-        continue;
-      }
-      let plain, styled, bald;
-      try {
-        plain = makePlayerMesh('t', false, 'ally', s.id, {});
-        styled = makePlayerMesh('t', false, 'ally', s.id, { hair: { style: 'crop', color: '553318' } });
-        bald = makePlayerMesh('t', false, 'ally', s.id, { hair: { style: 'none', color: '553318' } });
-      } catch (e) { issues.push(s.id + ' did not build with a hairstyle: ' + e.message); continue; }
-      const g0 = gearOf(plain), g1 = gearOf(styled), g2 = gearOf(bald);
-      if (!g0 || !g1 || !g2) { issues.push(s.id + ': no head gear container'); continue; }
-      if (HAIR_COMPATIBLE.has(s.id)) {
-        if (!meshesIn(g1).some(m => m.material && m.material.color && m.material.color.getHex() === COLOR)) issues.push(s.id + ': a hairstyle did not show');
-        continue;
-      }
-      const hairMeshes = meshesIn(g1);
-      if (!hairMeshes.length) issues.push(s.id + ': a hairstyle chosen on this skin did not show');
-      else if (hairMeshes.some(m => !m.material || !m.material.color || m.material.color.getHex() !== COLOR)) issues.push(s.id + ': headwear is still on under the hair (' + hairMeshes.filter(m => !m.material || !m.material.color || m.material.color.getHex() !== COLOR).length + ' pieces)');
-      if (meshesIn(g2).length) issues.push(s.id + ': Bald should leave nothing on the head');
-      // with no choice the skin is untouched
-      const again = makePlayerMesh('t', false, 'ally', s.id, { hair: null });
-      if (meshesIn(gearOf(again)).length !== meshesIn(g0).length) issues.push(s.id + ': Skin Default changed the head');
+      const own = points(s.id, null).position.count, brown = new THREE.Color(0x553318), all = HAIR_CHOICES.filter(([style]) => style !== 'none').map(([style]) => [style, points(s.id, { style, color: '553318' })]);
+      if (PIXEL_SKINS[s.id].sheetDimensions) { if (all.some(([, a]) => a.position.count !== own)) issues.push(s.id + ': a drawn character should keep its own head'); continue; }
+      for (const [style, a] of all) if (a.position.count <= own) issues.push(s.id + ': ' + style + ' did not show'); else if (Math.abs(a.color.getX(own) - brown.r) > 1e-3) issues.push(s.id + ': ' + style + ' has another colour');
+      if (points(s.id, { style: 'none', color: '553318' }).position.count !== own) issues.push(s.id + ': Bald should leave nothing on the head');
     }
     return issues;
   })()`);
-  console.log('hair checks: a hairstyle goes on every skin not built from a character sheet (headwear comes off), Bald is bald, Skin Default leaves the head alone; sheet characters keep their heads');
+  console.log('hair checks: every hairstyle shows on The Blank in its colour, Bald is bald, the drawn characters keep their heads');
   if (issues.length) { ok = false; console.log(issues.slice(0, 20).join('\n')); }
 }
 

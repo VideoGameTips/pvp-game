@@ -31738,43 +31738,18 @@ const SUPPORT_BUILDERS = [buildDonutFragGrenade, buildMedkit, buildStimDefault, 
 const _baseSupportModels = modelsOnDemand(SUPPORT_BUILDERS.length, i => finishStockModel('support', SUPPORT_BUILDERS[i](), i));
 const supportModels = modelsOnDemand(SUPPORT_BUILDERS.length, i => modelInHand('support', i));   // freeze_ray, bear_trap
 
-// ── Roblox-style player mesh factory ──────────────────────────────────────
-// Shirts were seven poster colours dealt by a counter, which was wrong twice
-// over (#50): the palette put a magenta and a purple on every seventh
-// character, and the counter was client-LOCAL, so one player wore a different
-// colour on every screen. Now a tactical palette, and EVERY part of a look —
-// shirt, hair, cut, skin tone — is dealt from a hash of the name. Same player,
-// same look, on every client and in every session.
-const SHIRT_COLORS = [0xb03a2e, 0x1f4e79, 0x4a5d23, 0xc1720b, 0x37474f, 0x146356, 0x6b4423];
-// Two near-blacks 21 apart in RGB wastes a slot; charcoal fills the gap
-// between black and silver instead. Hair landing close to a skin tone is fine
-// and true to life — the cut has a brim, sideburns and a shell, so it reads.
+// ── People ──────────────────────────────────────────────────────────────────
+// The hair somebody starts with is dealt from their name: the same on every screen, every day.
 const HAIR_COLORS  = [0x241a12, 0x4a4640, 0x553318, 0xa9762e, 0xc9a227, 0x8f2f10, 0x8e9098];
-const SKIN_TONES   = [0xffcc99, 0xeab183, 0xc2895a, 0x8a5a36];
 const HAIR_STYLES  = ['crop', 'buzz', 'messy', 'swoop', 'curls', 'tail', 'spiky'];
 const HAIR_CHOICES=[['pixel_spikes','Pixel Spikes'],['pixel_curtains','Pixel Curtains'],['pixel_afro','Pixel Afro'],['pixel_mohawk','Pixel Mohawk'],['pixel_sidepart','Pixel Side Part'],['spiky','Spiky'],['crop','Short Crop'],['buzz','Buzz Cut'],['messy','Messy'],['swoop','Side Swoop'],['curls','Curls'],['tail','Ponytail'],['none','Bald']];
-const HAIR_COMPATIBLE=new Set(['recruit','spiky','riot_chad']);
 function cleanHairChoice(v){
   return v && HAIR_CHOICES.some(([id])=>id===v.style) && typeof v.color==='string' && /^[0-9a-f]{6}$/i.test(v.color)
     ? {style:v.style,color:v.color.toLowerCase()}:null;
 }
-// 'none' twice on purpose: about a third of people carry nothing, so the ones
-// who do read as carrying something rather than as the uniform.
-const KITS         = ['none', 'none', 'pack', 'pauldrons', 'vest', 'belt', 'bandolier'];
-
-const _cssHex = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
 function _mixColor(a, b, t) {
   const ch = s => Math.round((((a >> s) & 255) * (1 - t)) + (((b >> s) & 255) * t));
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
-}
-
-// Webbing that has to stay readable against whatever it is worn over. Dark
-// uniforms (SWAT, riot) get LIGHTER gear — going darker on an already-dark body
-// is how the SWAT vest ended up 27 apart in RGB from the shirt under it.
-function _gearFor(body) {
-  const l = ((body >> 16 & 255) * 0.299 + (body >> 8 & 255) * 0.587 + (body & 255) * 0.114) / 255;
-  return l < 0.22 ? _mixColor(body, 0x8a8f96, 0.34)
-                  : _mixColor(darkenColor(body, 0.45), 0x3a352c, 0.55);
 }
 
 // FNV-1a over the name. The name is already on the wire for everyone (bots ride
@@ -31795,65 +31770,7 @@ function _nameHash(str) {
 // always land on the same haircut.
 function appearanceFor(name) {
   const h = _nameHash(name);
-  const shirt = SHIRT_COLORS[h % SHIRT_COLORS.length];
-  return {
-    shirt,
-    hair:  HAIR_COLORS[(h >>> 5) % HAIR_COLORS.length],
-    tone:  SKIN_TONES[(h >>> 11) % SKIN_TONES.length],
-    style: HAIR_STYLES[(h >>> 17) % HAIR_STYLES.length],
-    kit:   KITS[(h >>> 22) % KITS.length],
-    gear:  _gearFor(shirt),
-  };
-}
-
-// The default face (#47): pixel art — brows, eyes that catch the light, a nose, a smile —
-// drawn at 32×32 and magnified without smoothing, so it stays sharp up close. It was four
-// rectangles on a 64×64 canvas, smeared by linear filtering. Every real player on the
-// default skin wears it.
-// Every tint that used to be a fixed peach value is derived from the tone now,
-// so a darker recruit doesn't get pale cheeks and invisible brows (#50).
-// ── 🙂 The face ───────────────────────────────────────────────────────────
-// The default face (#47): pixel art — brows, eyes that catch the light, a nose, a smile —
-// drawn at 32×32 and magnified without smoothing, so it stays sharp up close. It was four
-// rectangles on a 64×64 canvas, smeared by linear filtering. Every real player on the
-// default skin wears it.
-// Every tint that used to be a fixed peach value is derived from the tone now,
-// so a darker recruit doesn't get pale cheeks and invisible brows (#50).
-function makeFaceTexture(tone = 0xffcc99) {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const ctx = c.getContext('2d');
-  const px = (col, x, y, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
-  const sk    = _cssHex(tone);
-  const jaw   = _cssHex(darkenColor(tone, 0.93));
-  const iris  = _cssHex(_mixColor(tone, 0x2f7fd6, 0.92));       // blue, faintly warmed by the tone
-  const deep  = _cssHex(_mixColor(tone, 0x17539c, 0.94));
-  // Draw at the real 64-pixel resolution, including single-pixel eye detail.
-  px(sk,0,0,64,64);
-  for(let y=57;y<64;y++)px(_cssHex(_mixColor(tone,parseInt(jaw.slice(1),16),(y-56)/7)),0,y,64,1);
-  for(const x of [9,43]){
-    px('#e8e8e5',x,28,12,1);px('#ffffff',x,29,12,10);px('#d2d8d9',x,39,12,1);
-    const ix=x===9?13:43;
-    px(iris,ix,29,8,10);px(deep,ix,36,8,3);
-    px('#142c43',ix+2,30,3,7);px('#ffffff',ix+1,30,2,2);px('#a8d7f1',ix+5,35,1,2);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.userData.characterResolution=64;
-  return tex;
-}
-// One texture per TONE, not per character — skins swap faceMat.map, they never
-// draw on it, so four of these cover everybody.
-const _faceTexCache = new Map();
-function faceTextureFor(tone) {
-  let t = _faceTexCache.get(tone);
-  if (!t) { t = makeFaceTexture(tone); _faceTexCache.set(tone, t); }
-  return t;
-}
-
-
-function darkenColor(hex, f) {
-  return (Math.floor(((hex>>16)&0xff)*f)<<16)|(Math.floor(((hex>>8)&0xff)*f)<<8)|(Math.floor((hex&0xff)*f));
+  return { hair: HAIR_COLORS[(h >>> 5) % HAIR_COLORS.length], style: HAIR_STYLES[(h >>> 17) % HAIR_STYLES.length] };
 }
 
 // ── 🎭 Character skins (inspired by the comic crew) ─────────────────────────
@@ -31887,7 +31804,7 @@ const BODY = (() => {
   const d = w => +(w * S).toFixed(4);             // an old size's new size
   const B = {
     h: 1.78,
-    fitScale: +S.toFixed(5),                 // what GEAR_FIT scales the old library by
+    fitScale: +S.toFixed(5),                 // hair and the crown are laid out in the old metres
     // Chunky head proportions; the render mesh rounds its edges inside these unchanged bounds.
     crown: f(2.100), chin: f(1.600), headY: f(1.850),
     headH: d(0.500), headHalfW: d(0.250), headHalfD: d(0.250),
@@ -31967,95 +31884,44 @@ const GUN_HOLD = {
   supShoulderX: -0.55, supShoulderZ: 0.75, supElbowX: -1.49,
 };
 
-// ── 🔁 Retargeting the accessory library ────────────────────────────────────
-// Forty-odd hats, visors, capes, packs and haircuts are authored against the
-// shipped blocky rig's literal coordinates — a 0.5 m head centred at y 1.85, a
-// 0.55 x 0.65 x 0.30 torso centred at 1.20 — and there is no reason to re-derive
-// sixty numbers by hand when #64 already lowered and rescaled the body by one
-// uniform factor. Each accessory family gets a container that applies it, so a
-// helmet authored for the floating 2.10 m model lands on the 1.78 m one.
+// ══════════════════════════════════════════════════════════════════════════
+// 🎽 WHAT PEOPLE WEAR
+// ══════════════════════════════════════════════════════════════════════════
+// A skin is 24 little pictures, 16 x 16 dots: the six sides of the head, the chest, an arm and a leg. people.js puts them on one sheet and on a body.
+//   PIXEL_SKINS   every skin there is, by its id: The Blank in two colours, the ten drawn characters, the cast (cast-art.js), what people painted themselves
+//   SKINS         the ones a player can choose
+const _solid = col => (p => p(col, 0, 0, 16, 16));
+// ── ✏️ A face is a picture, not a list of rectangles ──────────────────────
+// Sixteen rows of sixteen characters, plus a key saying what each letter is.
+// Edit the picture and the skin changes — there are no coordinates to count
+// and nothing to keep in step. A space leaves that pixel alone, so a grid can
+// be laid over something already painted underneath.
 //
-// Uniform on both axes, unlike #53's: the head is a cube again, so a helmet
-// that fitted a cube still fits.
-const GEAR_FIT = {
-  head:  { s: [BODY.fitScale, BODY.fitScale, BODY.fitScale], y: 1.85 },
-  torso: { s: [BODY.fitScale, BODY.fitScale, BODY.fitScale], y: 1.20 },
-};
-
-// ══════════════════════════════════════════════════════════════════════════
-// 🎽 PIXEL KIT ART (#64)
-// ══════════════════════════════════════════════════════════════════════════
-// Built-in kit art keeps its authored layout but renders at 64x64, with fine fabric,
-// panel edges and mipmaps so the smaller texels remain stable at a distance.
-
-// ── 🧱 Minecraft-style character blocks ─────────────────────────────────────
-// The bodies were bevelled boxes wearing a drawn-on face: soft edges, a nose,
-// brows, cheeks and a smile. At character scale that reads as a plush toy. A
-// Minecraft character is hard-edged blocks wearing a PIXEL texture, so that is
-// what these are now — same sizes, same joints, same hitboxes, no bevel.
-const _mcBoxCache = new Map();
-function mcBoxGeo(w, h, d, dy = 0) {                       // (dy: shift the box up or down inside its own frame, for a block that is not centred on its joint)
-  const key = w + ',' + h + ',' + d + (dy ? '@' + dy : '');
-  let geo = _mcBoxCache.get(key);
-  if (!geo) { geo = new THREE.BoxGeometry(w, h, d); if (dy) geo.translate(0, dy, 0); _mcBoxCache.set(key, geo); }
-  return geo;
+// Letters are conventions, not rules: '.' skin · 's' jaw shade · 'H' hair
+// 'W' white of the eye · 'I' iris · 'D' deeper iris · 'K' black · 'G' webbing.
+function gridFace(key, rows) {
+  return p => {
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const col = key[row[x]];
+        if (col) p(col, x, y, 1, 1);
+      }
+    }
+  };
 }
 
-// Painters use 16-unit design coordinates; fractional units now reach individual 64x64 texels.
-const _charTexCache = new Map();
-function charTex(key, draw) {
-  let t = _charTexCache.get(key);
-  if (t) return t;
-  const exact = !!SHEET_CHARACTER_ART[key.split(':',2)[1]]?.source;
-  const scale = exact ? 1 : 4;
-  const c = document.createElement('canvas'); c.width = c.height = 16*scale;
-  const ctx = c.getContext('2d');
-  const p = (col, x, y, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x*scale),Math.round(y*scale),Math.round(w*scale),Math.round(h*scale)); };
-  draw(p);
-  const crisp = exact || /^[a-z0-9]+:(?:default|blank_red|blank_blue)(?::|$)/.test(key);
-  if (!crisp) refineCharacterTexels(ctx,key);
-  const blankExtra = _blankKey(key) ? _blankFinish(ctx, key) : null;     // The Blank: metal plates, a glossy visor, a glowing team colour
-  t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = crisp ? THREE.NearestMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  if (exact) t.colorSpace = THREE.SRGBColorSpace;
-  t.userData.characterResolution=c.width;
-  if (blankExtra) { if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace; t.userData.glow = blankExtra.glow; t.userData.orm = blankExtra.orm; }
-  _charTexCache.set(key, t);
-  return t;
-}
-function refineCharacterTexels(ctx,key) {
-  const img=ctx.getImageData(0,0,64,64),data=img?.data;
-  if(!data?.length)return;
-  const original=new Uint8ClampedArray(data),head=key.startsWith('h:') || key.startsWith('n:');
-  const seed=_nameHash(key);
-  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
-    const i=(y*64+x)*4;
-    if(!original[i+3])continue;
-    const prev=(y*64+Math.max(0,x-1))*4,above=(Math.max(0,y-1)*64+x)*4;
-    const contrast=j=>Math.abs(original[i]-original[j])+Math.abs(original[i+1]-original[j+1])+Math.abs(original[i+2]-original[j+2]);
-    const edge=x>0 && contrast(prev)>55 || y>0 && contrast(above)>55;
-    const hash=(Math.imul(x+seed,374761393)^Math.imul(y+17,668265263))>>>0;
-    const weave=head?0:((x+y)%3===0?2:-1),grain=(hash%5-2)*(head?.35:.7);
-    for(let k=0;k<3;k++)data[i+k]=Math.max(0,Math.min(255,original[i+k]*(edge?.92:1)+weave+grain));
-  }
-  ctx.putImageData(img,0,0);
-}
-// The Blank (the default avatar) is a satin grey plastic: a soft specular sheen that catches the light, so it is neither the chalky matte of cloth nor metal.
-const _blankKey = key => /^[a-z0-9]+:(?:default|blank_red|blank_blue)(?::|$)/.test(key);
 // The Blank is a futuristic armoured soldier, so its plates get a metal finish on top of the drawn skin: a gradient across every plate, a bright bevel on the
 // top and left edge of each panel and a dark one on the bottom and right, a brushed grain, a glossy visor with a lit cyan strip, and the team colour glowing on
 // the shoulders and chest bar. It returns the glow map (emissive) and an ORM-style map (green = roughness, blue = metalness) the material reads.
-function _blankFinish(ctx, key) {
+function _blankFinish(ctx, accent, headFront) {
   const N = 64, img = ctx.getImageData(0, 0, N, N), d = img.data, o = new Uint8ClampedArray(d);
-  const acc = /blank_blue/.test(key) ? [0x3b, 0x82, 0xff] : [0xff, 0x44, 0x44];
+  const acc = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16));
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); return { c, im: x.createImageData(N, N), x }; };
   const G = mk(), M = mk(), g = G.im.data, m = M.im.data;
   const sum = i => o[i] + o[i + 1] + o[i + 2];
   const diff = (i, j) => Math.abs(o[i] - o[j]) + Math.abs(o[i + 1] - o[j + 1]) + Math.abs(o[i + 2] - o[j + 2]);
   const isAcc = i => Math.abs(o[i] - acc[0]) + Math.abs(o[i + 1] - acc[1]) + Math.abs(o[i + 2] - acc[2]) < 60;
-  const headFront = /^h:/.test(key) && /:f$/.test(key);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = (y * N + x) * 4;
     g[i + 3] = 255; m[i + 3] = 255;
@@ -32085,280 +31951,20 @@ function _blankFinish(ctx, key) {
   }
   ctx.putImageData(img, 0, 0);
   G.x.putImageData(G.im, 0, 0); M.x.putImageData(M.im, 0, 0);
-  const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.generateMipmaps = true; if (srgb && 'colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  return { glow: tex(G.c, true), orm: tex(M.c, false) };
-}
-const charMat = (key, draw) => charMaterial(charTex(key, draw));
-function charMaterial(map) {
-  const { orm, glow } = map.userData;
-  if (orm) {                       // brushed metal: roughness and metalness painted per pixel, the team colour and the visor strip glow
-    return new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1,
-      emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 1, envMapIntensity: 1.6 });
-  }
-  return new THREE.MeshLambertMaterial({ map });
-}
-// Dresses a box: a picture for every side, all six on one sheet (draw-less.js), so that it is one draw. A face left out falls back to the part's plain colour.
-const _charSheets = new Map();
-function dressBox(mesh, id, f) {
-  let sheet = _charSheets.get(id);
-  if (!sheet) {
-    const sides = [f.right || f.side, f.left || f.side, f.top, f.bottom, f.front, f.back].map((draw, i) => charTex(id + ':' + 'rltbfk'[i], draw));
-    _charSheets.set(id, sheet = PVP_DRAW.sheet(sides));
-    if (sides[0].userData.orm) for (const layer of ['orm', 'glow']) sheet.userData[layer] = PVP_DRAW.sheet(sides.map(t => t.userData[layer]));
-  }
-  mesh.material = charMaterial(sheet);
-  mesh.geometry = PVP_DRAW.sheetBox(mesh.geometry, sheet.image.width / 4);
+  return { glow: G.c, orm: M.c };
 }
 
-// ── 🎨 The pixel skins ──────────────────────────────────────────────────────
-// Each one is a set of face painters. Nothing here is procedural or seeded:
-// these are drawn skins, the same on every player wearing them, exactly like
-// a Minecraft skin file.
-const _P = {
-  skin:    '#f0c8a0', skinSh: '#d9a884', skinDk: '#b07f5e',
-  hairBr:  '#3a2a1c', hairBrHi: '#4d3826', hairBlk: '#1b1712', hairGn: '#8a6a34',
-  eyeW:    '#ffffff', eyeBlue: '#2f7fd6', eyeDeep: '#17539c', line: '#14161c',
-  mouth:   '#9a6252',
-  jacket:  '#1b56b8', jacketD: '#123f8c', shirtW: '#f2f2f2', collar: '#14161c',
-  string:  '#9aa3ad', green: '#4cd137', pants: '#16181f', pantsHi: '#1f222b',
-  shoe:    '#1b56b8',
-  tee:     '#2e8b57', teeD: '#23694180', jeans: '#35507a', jeansD: '#2a3f61',
-  pink:    '#d94f8a', pinkD: '#ad3d6d', white: '#e8eef5',
-  navy:    '#1e2a4a', navyD: '#151d35', copBlue: '#5b8fd6', gold: '#ffd24a',
-  blk:     '#14161a', blkHi: '#23262c', vest: '#1a1d22', vestHi: '#2c3037',
-  strapGy: '#575d66', pouch: '#2a2e35', amber: '#e0902a', visorTeal: '#3fe0b0',
-};
-const _solid = col => (p => p(col, 0, 0, 16, 16));
-// ── ✏️ A face is a picture, not a list of rectangles ──────────────────────
-// Sixteen rows of sixteen characters, plus a key saying what each letter is.
-// Edit the picture and the skin changes — there are no coordinates to count
-// and nothing to keep in step. A space leaves that pixel alone, so a grid can
-// be laid over something already painted underneath.
-//
-// Letters are conventions, not rules: '.' skin · 's' jaw shade · 'H' hair
-// 'W' white of the eye · 'I' iris · 'D' deeper iris · 'K' black · 'G' webbing.
-function gridFace(key, rows) {
-  return p => {
-    for (let y = 0; y < rows.length; y++) {
-      const row = rows[y];
-      for (let x = 0; x < row.length; x++) {
-        const col = key[row[x]];
-        if (col) p(col, x, y, 1, 1);
-      }
-    }
-  };
+// The sleeve in your own view: the lower half of the arm the skin has.
+const _sleeves = new Map();
+function sleeveTexture(art) {
+  let t = _sleeves.get(art._id); if (t) return t;
+  const n = art.fine ? 64 : 16, k = n / 16, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true }); art.armF((col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k)); });
+  art.finish?.(g, 'arm', 'front');
+  t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  _sleeves.set(art._id, t); return t;
 }
 
-// Hair on the head texture rather than as extra geometry: no second surface to
-// z-fight with the scalp. The FRONT of each head is a grid (below); these draw
-// the sides and back, where a full picture would be six identical rows.
-// ── 🛡️ One kit, six issues ─────────────────────────────────────────────────
-// The SWAT skin is the shape that worked, so every skin is now that soldier in
-// different colours. The body is identical between them — plate carrier, straps,
-// pouches, knee pads — and what tells them apart is the head: what is covering
-// the face, and what colour the lens is. That is also how real kit reads at a
-// distance, which is the only distance anyone sees another player from.
-function tacticalSkin(c, headFront) {
-  const hex = s => parseInt(String(s).slice(1), 16);
-  return {
-    hand: hex(c.glove), foot: c.boot,
-    head: {
-      front: headFront,
-      back:  p => { p(c.shell, 0, 0, 16, 16); p(c.band, 0, 6, 16, 2); },
-      side:  p => { p(c.shell, 0, 0, 16, 16); p(c.band, 0, 6, 16, 3); p(c.shellHi, 0, 10, 16, 1); },
-      top:   _solid(c.shell), bottom: _solid(c.shell),
-    },
-    torso: {
-      front: p => { p(c.vest, 0, 0, 16, 16);
-                    p(c.vestHi, 2, 1, 12, 13);                 // plate carrier face
-                    p(c.strap, 2, 0, 3, 2); p(c.strap, 11, 0, 3, 2);
-                    p(c.pouch, 3, 6, 3, 5); p(c.pouch, 7, 6, 3, 5); p(c.pouch, 11, 6, 2, 5);
-                    p(c.tip, 3, 6, 3, 1); p(c.tip, 7, 6, 3, 1); p(c.tip, 11, 6, 2, 1);
-                    p(c.strap, 2, 12, 12, 1);
-                    p(c.shell, 0, 14, 16, 2); },
-      back:  p => { p(c.vest, 0, 0, 16, 16); p(c.vestHi, 2, 1, 12, 12);
-                    p(c.strap, 2, 0, 3, 2); p(c.strap, 11, 0, 3, 2);
-                    p(c.strap, 2, 7, 12, 1); },
-      side:  p => { p(c.vest, 0, 0, 16, 16); p(c.strap, 0, 4, 16, 1); p(c.strap, 0, 9, 16, 1); },
-      top:   _solid(c.shell), bottom: _solid(c.shell),
-    },
-    armU: p => { p(c.vest, 0, 0, 16, 16); p(c.vestHi, 0, 0, 16, 4); p(c.strap, 0, 5, 16, 1); },
-    armF: p => { p(c.glove, 0, 0, 16, 16); p(c.shellHi, 0, 2, 16, 2); },
-    leg:  p => { p(c.trouser, 0, 0, 16, 16); p(c.pouch, 2, 4, 5, 6); },
-    shin: p => { p(c.trouser, 0, 0, 16, 16); p(c.strap, 3, 1, 10, 4); p(c.shellHi, 0, 11, 16, 2); },
-    helmet: { color: hex(c.shell) },
-  };
-}
-
-// Six colourways. Every field is a colour you can change on its own; the head
-// grid below each one is the picture that makes it that soldier.
-const _KIT = {
-  operator: { shell: '#14161a', shellHi: '#23262c', band: '#575d66', vest: '#1a1d22', vestHi: '#2c3037',
-              pouch: '#2a2e35', tip: '#e0902a', strap: '#575d66', glove: '#14161a', boot: '#14161a',
-              trouser: '#14161a' },
-  soldier:  { shell: '#3d4a24', shellHi: '#4d5c2e', band: '#6b5d3a', vest: '#4b5320', vestHi: '#57602a',
-              pouch: '#3a4019', tip: '#c9a227', strap: '#6b5d3a', glove: '#2b2416', boot: '#241c18',
-              trouser: '#3a4019' },
-  riot:     { shell: '#1e2a4a', shellHi: '#2b3a60', band: '#0f1526', vest: '#151d35', vestHi: '#22304f',
-              pouch: '#101728', tip: '#8fa6c8', strap: '#3a4a68', glove: '#0f1526', boot: '#0f1526',
-              trouser: '#151d35' },
-  ranger:   { shell: '#a8905e', shellHi: '#c2a273', band: '#6f5c38', vest: '#8a7448', vestHi: '#9c8454',
-              pouch: '#6f5c38', tip: '#e0902a', strap: '#d8c9a3', glove: '#4a3f28', boot: '#3a3120',
-              trouser: '#8a7448' },
-  nightops: { shell: '#0e1013', shellHi: '#191d22', band: '#0a0c0f', vest: '#101216', vestHi: '#1a1e24',
-              pouch: '#0a0c0f', tip: '#4cd137', strap: '#2a2e35', glove: '#0a0c0f', boot: '#0a0c0f',
-              trouser: '#0e1013' },
-  jugger:   { shell: '#4a5058', shellHi: '#5d646e', band: '#31363c', vest: '#3a4047', vestHi: '#4d545d',
-              pouch: '#2a2e35', tip: '#c0392b', strap: '#6a727c', glove: '#2a2e35', boot: '#2a2e35',
-              trouser: '#3a4047' },
-};
-
-const PIXEL_SKINS = {
-  // 🖤 The default. Balaclava under the helmet, goggle band across the eyes,
-  // plate carrier with amber-tipped mag pouches. Black on black, so the grey
-  // webbing and those amber tips are what carry at a distance.
-  default: tacticalSkin(_KIT.operator, gridFace(
-    { '.': _P.skin, 'W': _P.eyeW, 'L': _P.line, 'K': '#14161a', 'k': '#23262c', 'G': '#575d66' }, [
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'GGGGGGGGGGGGGGGG',
-      'GLWWWLLLLLLWWWLG',
-      'GL...LLLLLL...LG',
-      'GL...LLLLLL...LG',
-      'GGGGGGGGGGGGGGGG',
-      'kkkkkkkkkkkkkkkk',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKkkkkkkKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-    ])),
-
-  // 🪖 Goggles pushed up onto the helmet and an uncovered face — the one in the
-  // set you can actually see is a person.
-  soldier: tacticalSkin(_KIT.soldier, gridFace(
-    { '.': _P.skin, 's': _P.skinSh, 'W': _P.eyeW, 'I': '#4a6fa5', 'D': '#2f4f7a',
-      'H': '#3d4a24', 'G': '#6b5d3a', 'L': '#2b2416', 'C': '#4a4230' }, [
-      'HHHHHHHHHHHHHHHH',
-      'HHHHHHHHHHHHHHHH',
-      'HHHHHHHHHHHHHHHH',
-      'GGGGGGGGGGGGGGGG',
-      'GLLLLLLLLLLLLLLG',
-      'HHHHHHHHHHHHHHHH',
-      'C..............C',
-      'C.WII......IIW.C',
-      'C.WII......IIW.C',
-      'C.WDD......DDW.C',
-      'C..............C',
-      'C..............C',
-      '................',
-      '.....CCCCCC.....',
-      '................',
-      'ssssssssssssssss',
-    ])),
-
-  // 🛡️ Riot: a clear shield over the whole face. The face behind it is drawn
-  // dimmer than an uncovered one, which is what a scratched polycarbonate
-  // visor actually does to it.
-  riot: tacticalSkin(_KIT.riot, gridFace(
-    { '.': '#9fb4cf', 'W': '#d8e4f2', 'I': '#4f6f9c', 'D': '#36527a',
-      'N': '#1e2a4a', 'S': '#7fa3cc', 'F': '#0f1526' }, [
-      'NNNNNNNNNNNNNNNN',
-      'NNNNNNNNNNNNNNNN',
-      'NNNNNNNNNNNNNNNN',
-      'NNNNNNNNNNNNNNNN',
-      'FFFFFFFFFFFFFFFF',
-      'FSSSSSSSSSSSSSSF',
-      'FS............SF',
-      'FS.WII....IIW.SF',
-      'FS.WII....IIW.SF',
-      'FS.WDD....DDW.SF',
-      'FS............SF',
-      'FSSSSSSSSSSSSSSF',
-      'FFFFFFFFFFFFFFFF',
-      'NNNNNNNNNNNNNNNN',
-      'NNNNNNNNNNNNNNNN',
-      'NNNNNNNNNNNNNNNN',
-    ])),
-
-  // 🏜️ Desert recon: sand helmet, amber goggles, and a shemagh wrapped over
-  // the nose and mouth. No skin shows at all.
-  ranger: tacticalSkin(_KIT.ranger, gridFace(
-    { 'H': '#a8905e', 'h': '#c2a273', 'A': '#e0902a', 'a': '#f0b45e', 'F': '#6f5c38',
-      'S': '#d8c9a3', 's': '#bdae88' }, [
-      'HHHHHHHHHHHHHHHH',
-      'HHHHHHHHHHHHHHHH',
-      'hhhhhhhhhhhhhhhh',
-      'HHHHHHHHHHHHHHHH',
-      'FFFFFFFFFFFFFFFF',
-      'FAAAAAAAAAAAAAAF',
-      'FAaaAAAAAAAAaaAF',
-      'FAAAAAAAAAAAAAAF',
-      'FFFFFFFFFFFFFFFF',
-      'SSSSSSSSSSSSSSSS',
-      'SsssSSSSSSSSsssS',
-      'SSSSSSSSSSSSSSSS',
-      'SSSSssssssssSSSS',
-      'SSSSSSSSSSSSSSSS',
-      'ssssssssssssssss',
-      'SSSSSSSSSSSSSSSS',
-    ])),
-
-  // 🌙 Night ops: no colour anywhere except the two green tubes. Everything
-  // else on this skin is one of three blacks.
-  nightops: tacticalSkin(_KIT.nightops, gridFace(
-    { 'K': '#0e1013', 'k': '#191d22', 'M': '#2a2e35', 'N': '#4cd137', 'n': '#2e7d22' }, [
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKMMMMMMMMKKKK',
-      'KKKMNNNNNNNNMKKK',
-      'KKKMNnnNNNNnnNMK',
-      'KKKMNnnNNNNnnNMK',
-      'KKKMNNNNNNNNMKKK',
-      'KKKKMMMMMMMMKKKK',
-      'kkkkkkkkkkkkkkkk',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKkkkkkkkkKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-      'KKKKKKKKKKKKKKKK',
-    ])),
-
-  // ⛑️ Juggernaut: a welded plate with a slit to see through, lit red from
-  // inside. The heaviest thing in the set and the only one with no fabric.
-  jugger: tacticalSkin(_KIT.jugger, gridFace(
-    { 'P': '#4a5058', 'p': '#5d646e', 'd': '#31363c', 'R': '#c0392b', 'r': '#e05c4a' }, [
-      'pppppppppppppppp',
-      'PPPPPPPPPPPPPPPP',
-      'PPPPPPPPPPPPPPPP',
-      'PPPPPPPPPPPPPPPP',
-      'PddddddddddddddP',
-      'PdPPPPPPPPPPPPdP',
-      'PdPPPPPPPPPPPPdP',
-      'PdRRRRRRRRRRRRdP',
-      'PdrrRRRRRRRRrrdP',
-      'PdPPPPPPPPPPPPdP',
-      'PddddddddddddddP',
-      'PPPPPPPPPPPPPPPP',
-      'PPPPPdddddddPPPP',
-      'PPPPPPPPPPPPPPPP',
-      'PPPPPPPPPPPPPPPP',
-      'dddddddddddddddd',
-    ])),
-};
-
-// ⬜ THE BLANK: the default avatar. White armour, a black visor, charcoal joints, and one team accent (red or blue) on the shoulders and chest bar. It is drawn
-// pixel by pixel from the sheet: each face is rows of letters (W armour #e6e6e6, G secondary #b3b9c4, D straps #3a3f4b, J joints and boots #1f2430, K visor #0a0a0a,
-// A the team accent), so one drawing serves both teams. The body is the same rig as every other skin, so animation, hitboxes and aiming are untouched.
-// The sheet draws an arm or a leg as ONE 16-row strip; the rig has an upper and a lower part of each, so the strip is cut at the elbow / knee (see _blankSlice).
-// The Blank's proportions, exactly as the sheet gives them: head 0.45 cube; torso 0.45 x 0.675 x 0.225; each arm and each leg 0.225 x 0.675 x 0.225 (1.8 m tall in all). Legs stand on the
-// floor, the torso sits on them, the head sits straight on the torso (no neck) and the arms hang from the top of the torso, flush with its sides, as do the legs under it. The rig's joints
-// do not move; only the blocks are laid out to fill the sheet's figure (see makePlayerMesh). The volume is 0.296 m3, a little under the old rig's 0.332.
 const BLANK = (() => {
   const head = .45, tw = .45, th = .675, td = .225, aw = .225, ah = .675, ad = .225, lw = .225, lh = .675, ld = .225;
   const torsoBot = lh, torsoTop = lh + th;
@@ -32388,120 +31994,28 @@ const SHEET_CHARACTER_ART = {
   nomad: { source:window.PVP_ARENA_CHARACTER_FACES?.nomad, dimensions:BLANK, hand:0x8b6a4f, foot:'#4a3327',
     name:'Nomad', desc:'Tan scarf, leather straps and a utility pouch.', swatch:['#3b2a1f','#e6d2b8'] },
 };
-function sheetCharacterSkin({source,dimensions,hand,foot}) {
-  const faces=Object.fromEntries(Object.entries(source).map(([part,tiles])=>[
-    part,Object.fromEntries(Object.entries(tiles).map(([face,base64])=>{
-      const rgb=atob(base64);
-      const draw=p=>{
-        for(let i=0;i<256;i++){
-          const j=i*3;
-          p(`rgb(${rgb.charCodeAt(j)},${rgb.charCodeAt(j+1)},${rgb.charCodeAt(j+2)})`,i&15,i>>4);
-        }
-      };
-      return [face,draw];
-    })),
-  ]));
-  faces.head.side=faces.head.right;
-  faces.torso.side=faces.torso.right;
-  const lower=draw=>p=>draw((c,x,y)=>{if(y>=8)p(c,x,(y-8)*2,1,2);});
-  return { sheetFaces:faces,sheetDimensions:dimensions,head:faces.head,torso:faces.torso,hand,foot,
-    armU:faces.arm.front,armF:lower(faces.arm.front),armUS:faces.arm.right,armFS:lower(faces.arm.right),
-    leg:faces.leg.front,shin:lower(faces.leg.front),legS:faces.leg.right,shinS:lower(faces.leg.right) };
-}
+// A picture file is 768 bytes a side, red green blue, sixteen rows of sixteen.
+const _fromFile = base64 => { const rgb = atob(base64); return p => { for (let i = 0; i < 256; i++) p(`rgb(${rgb.charCodeAt(i * 3)},${rgb.charCodeAt(i * 3 + 1)},${rgb.charCodeAt(i * 3 + 2)})`, i & 15, i >> 4); }; };
+const _eachSide = (faces, f) => Object.fromEntries(Object.entries(faces).map(([part, sides]) => [part, Object.fromEntries(Object.entries(sides).map(([side, v]) => [side, f(v)]))]));
+// ⬜ THE BLANK: the default avatar. White armour, a black visor, charcoal joints, and one team accent (red or blue) on the shoulders and chest bar, drawn in rows
+// of letters: W armour, G secondary, D straps, J joints and boots, K visor, A the accent.
 function blankSkin(accent) {
   const key = { W: '#c9ccd1', G: '#9aa0ab', D: '#3a3f4b', J: '#1f2430', K: '#0a0a0a', A: accent };   // (the sheet's #e6e6e6 and #b3b9c4, turned down a step to a soft grey)
-  const R = (ch, n = 16) => ch.repeat(n);
-  const rows = (...runs) => runs.flatMap(([n, s]) => Array(n).fill(s));          // [count, row] pairs -> the 16 rows of a face
-  const draw = rs => gridFace(key, rs);
-  const solid = ch => draw(rows([16, R(ch)]));
-  const slice = (full, a, b) => Array.from({ length: 16 }, (_, y) => full[Math.min(15, Math.floor(16 * a + y * (b - a)))]);   // rows a..b (fractions of the strip), stretched to 16
-  const bar = 'WW' + R('A', 12) + 'WW';
-  const armStrip = rows([3, R('A')], [5, R('W')], [3, R('D')], [3, R('W')], [2, R('J')]);   // shoulder pad, sleeve, elbow band, sleeve, wrist
-  const legStrip = rows([7, R('W')], [3, R('D')], [4, R('W')], [2, R('J')]);                // thigh, knee band, shin, boot top
-  const fu = (BLANK.torsoTop - BODY.elbow) / BLANK.ah, fl = (BLANK.lh - BODY.knee) / BLANK.lh;   // the arm and leg are one block each: the strip is cut where the joint is
-  const torsoFace = rows([3, R('D')], [2, R('W')], [2, bar], [4, R('W')], [2, R('D')], [3, R('J')]);
-  const torsoSide = rows([11, R('W')], [2, R('D')], [3, R('J')]);
-  return {
-    hand: 0xc9ccd1, foot: '#1f2430',
-    head: {
-      front:  draw(rows([6, R('W')], [6, 'WW' + R('K', 12) + 'WW'], [2, R('W')], [2, R('G')])),
-      back:   draw(rows([14, R('W')], [2, R('G')])),
-      left:   draw(rows([6, R('W')], [6, R('W', 12) + R('D', 4)], [4, R('W')])),      // -X face: the dark visor wrap is at the front edge
-      right:  draw(rows([6, R('W')], [6, R('D', 4) + R('W', 12)], [4, R('W')])),      // +X face: the same, mirrored
-      side:   solid('D'),                                                              // (the neck, a charcoal joint)
-      top:    solid('W'), bottom: solid('J'),
-    },
-    torso: { front: draw(torsoFace), back: draw(torsoFace), side: draw(torsoSide), top: solid('W'), bottom: solid('J') },
-    armU: draw(slice(armStrip, 0, fu)),        armF: draw(slice(armStrip, fu, 1)),
-    armUS: solid('W'), armFS: solid('W'), armUT: solid('A'),                           // the sides of an arm are plain; the top of the shoulder is the accent
-    leg: draw(slice(legStrip, 0, fl)),         shin: draw(slice(legStrip, fl, 1)),
-    legS: solid('W'), shinS: solid('W'),
-  };
+  const R = (ch, n = 16) => ch.repeat(n), rows = (...runs) => gridFace(key, runs.flatMap(([n, s]) => Array(n).fill(s))), all = ch => _solid(key[ch]);      // [count, row] pairs
+  const bar = 'WW' + R('A', 12) + 'WW', flank = rows([11, R('W')], [2, R('D')], [3, R('J')]), chest = rows([3, R('D')], [2, R('W')], [2, bar], [4, R('W')], [2, R('D')], [3, R('J')]);
+  const arm = rows([3, R('A')], [5, R('W')], [3, R('D')], [3, R('W')], [2, R('J')]), leg = rows([7, R('W')], [3, R('D')], [4, R('W')], [2, R('J')]);      // shoulder pad, sleeve, elbow, sleeve, wrist · thigh, knee, shin, boot
+  return PVP_PEOPLE.person({
+    head: { front: rows([6, R('W')], [6, 'WW' + R('K', 12) + 'WW'], [2, R('W')], [2, R('G')]), back: rows([14, R('W')], [2, R('G')]),
+      left: rows([6, R('W')], [6, R('W', 12) + R('D', 4)], [4, R('W')]), right: rows([6, R('W')], [6, R('D', 4) + R('W', 12)], [4, R('W')]), top: all('W'), bottom: all('J') },      // (the dark visor wraps round the front edge)
+    torso: { front: chest, back: chest, right: flank, left: flank, top: all('W'), bottom: all('J') },
+    arm: { front: arm, back: arm, right: all('W'), left: all('W'), top: all('A'), bottom: all('J') },
+    leg: { front: leg, back: leg, right: all('W'), left: all('W'), top: all('W'), bottom: all('J') },
+  }, { hand: 0xc9ccd1, foot: '#1f2430', fine: true, finish: (ctx, part, side) => _blankFinish(ctx, accent, part === 'head' && side === 'front') });
 }
-PIXEL_SKINS.operator = { ...PIXEL_SKINS.default };            // the old default (the black Operator) is still a skin you can pick
-PIXEL_SKINS.blank_red = blankSkin('#ff4444');                 // The Blank, red team
-PIXEL_SKINS.blank_blue = blankSkin('#3b82ff');                // The Blank, blue team
-PIXEL_SKINS.default = blankSkin('#ff4444');                   // the default is The Blank (makePlayerMesh gives allies the blue one)
-for(const [id,art] of Object.entries(SHEET_CHARACTER_ART)) if(art.source) PIXEL_SKINS[id]=sheetCharacterSkin(art);
-
-// Swap a built body over to a drawn skin. Everything below only replaces
-// materials and, for two skins, adds one block of geometry — the rig, the
-// joints and the hitboxes are untouched, so animation and shooting cannot
-// notice which skin is on.
-function applyPixelSkin(art, parts) {
-  const { group, head, torso, armLimbs, legLimbs, hands, feet, neck, pelvis } = parts;
-  if (art.sheetFaces) {
-    const f=art.sheetFaces;
-    dressBox(head,'h:'+art._id,f.head);
-    dressBox(torso,'t:'+art._id,f.torso);
-    for(const arm of armLimbs) dressBox(arm,'a:'+art._id,f.arm);
-    for(const leg of legLimbs) dressBox(leg,'g:'+art._id,f.leg);
-    return;
-  }
-  // Hair, caps and helmets are authored in the blocky rig's own coordinates, so
-  // they go in the container that maps them onto the body — which is parented
-  // to the HEAD, so a helmet turns with the skull instead of staying bolted to
-  // the shoulders when the head pitches (#53's aim pitch exposed that).
-  const gh = group._gearHead || group;
-  dressBox(head, 'h:' + art._id, art.head);
-  // The neck wears whatever is over the head — balaclava, hood, collar. A
-  // masked operator with a bare pink neck was the loudest thing wrong here.
-  if (neck) neck.material = charMat('n:' + art._id, art.head.side);
-  dressBox(torso, 't:' + art._id, art.torso);
-  // armLimbs is [upperL, foreL, upperR, foreR]; legLimbs is [thighL, shinL, …]. `side`: a skin that draws the sides of its limbs.
-  const limb = (m, id, front, side, top = side) => { if (side) dressBox(m, id, { front, back: front, side, top, bottom: side }); else m.material = charMat(id, front); };
-  armLimbs.forEach((m, i) => i % 2 ? limb(m, 'a1:' + art._id, art.armF, art.armFS) : limb(m, 'a0:' + art._id, art.armU, art.armUS, art.armUT || art.armUS));
-  legLimbs.forEach((m, i) => i % 2 ? limb(m, 'g1:' + art._id, art.shin, art.shinS) : limb(m, 'g0:' + art._id, art.leg, art.legS));
-  // The pelvis wears the trousers, so it takes the thigh texture.
-  if (pelvis && art.pelvisFaces) dressBox(pelvis, 'p:' + art._id, art.pelvisFaces);
-  else if (pelvis) pelvis.material = art.pelvis ? charMat('p:' + art._id, art.pelvis) : charMat('g0:' + art._id, art.leg);
-  const blankArt = art._id === 'default' || art._id === 'blank_red' || art._id === 'blank_blue';      // The Blank's hands and boots are metal too
-  const metal = (color, rough) => new THREE.MeshStandardMaterial({ color, metalness: 0.72, roughness: rough, envMapIntensity: 1.6 });
-  for (const h of hands) h.material = blankArt ? metal(art.hand, 0.32) : new THREE.MeshLambertMaterial({ color: art.hand });
-  if (art.foot) for (const f of feet) f.material = blankArt ? metal(new THREE.Color(art.foot), 0.42) : new THREE.MeshLambertMaterial({ color: new THREE.Color(art.foot) });
-  if (art.hair && art.hair.long) {
-    const mat = new THREE.MeshLambertMaterial({ color: art.hair.color });
-    const back = new THREE.Mesh(mcBoxGeo(0.46, 0.55, 0.10), mat);
-    back.position.set(0, 1.60, -0.21); back.castShadow = true; gh.add(back);
-    [-0.22, 0.22].forEach(x => {
-      const side = new THREE.Mesh(mcBoxGeo(0.10, 0.34, 0.34), mat);
-      side.position.set(x, 1.72, -0.02); side.castShadow = true; gh.add(side);
-    });
-  }
-  if (art.cap) {
-    const crown = new THREE.Mesh(mcBoxGeo(0.54, 0.16, 0.54), new THREE.MeshLambertMaterial({ color: art.cap.color }));
-    crown.position.set(0, 2.16, 0); crown.castShadow = true; gh.add(crown);
-    const brim = new THREE.Mesh(mcBoxGeo(0.54, 0.05, 0.20), new THREE.MeshLambertMaterial({ color: art.cap.brim }));
-    brim.position.set(0, 2.08, 0.30); gh.add(brim);
-    const badge = new THREE.Mesh(mcBoxGeo(0.10, 0.08, 0.03), new THREE.MeshLambertMaterial({ color: art.cap.badge }));
-    badge.position.set(0, 2.16, 0.275); gh.add(badge);
-  }
-  if (art.helmet) {
-    const helm = new THREE.Mesh(characterShapeGeo(0.58, 0.26, 0.58,.055), new THREE.MeshLambertMaterial({ color: art.helmet.color }));
-    helm.position.set(0, 2.15, 0); helm.castShadow = true; gh.add(helm);
-  }
-}for (const k of Object.keys(PIXEL_SKINS)) PIXEL_SKINS[k]._id = k;
-
+const PIXEL_SKINS = { default: blankSkin('#ff4444'), blank_red: blankSkin('#ff4444'), blank_blue: blankSkin('#3b82ff') };      // (makePlayerMesh gives allies the blue one)
+for (const [id, { source, dimensions, hand, foot }] of Object.entries(SHEET_CHARACTER_ART)) if (source) PIXEL_SKINS[id] = PVP_PEOPLE.person(_eachSide(source, _fromFile), { sheetDimensions: dimensions, hand, foot });
+for (const [id, { faces, hand, worn }] of Object.entries(PVP_CAST)) PIXEL_SKINS[id] = PVP_PEOPLE.person(faces, { sheetDimensions: BLANK, hand, foot: '#1f2430', worn });
+for (const id in PIXEL_SKINS) PIXEL_SKINS[id]._id = id;
 const SKINS = [
   { id: 'default',     name: 'The Blank',     desc: 'White armour, a black visor, and your team\'s colour on the shoulders and chest.' },
   ...Object.entries(SHEET_CHARACTER_ART).filter(([,art])=>art.source).map(([id,{name,desc,swatch}])=>({id,name,desc,swatch})),
@@ -33136,57 +32650,8 @@ function syncOffHand(m) {
 
 const SKIN_IDS = SKINS.map(s => s.id);
 
-// 🧟 The zombies' own skins: nobody can wear them (they are not in SKINS), they are only what the dead in Zombie Survival look like.
-// Plain green people in ordinary clothes: a T-shirt (four colours, so a crowd is not one body), trousers, short dark hair, and a
-// face that is nothing but two black dashes for eyes and a flat, downturned mouth. Nobody is happy to be here.
+// 🧟 The dead of Zombie Survival (cast-art.js draws them). Nobody can wear these.
 const ZOMBIE_SKIN_IDS = ['zombie', 'zombie_b', 'zombie_c', 'zombie_d'];
-(() => {
-  const SK = '#74b95b', SS = '#5f9f48', HAIR = '#2b2a22', EYE = '#0d0f0d';
-  const mk = (shirt, shirtDk, pants) => {
-    const face = gridFace({ '.': SK, 's': SS, 'H': HAIR, 'K': EYE }, [
-      'HHHHHHHHHHHHHHHH',
-      'HHHHHHHHHHHHHHHH',
-      'HH............HH',
-      '................',
-      '................',
-      '................',
-      '..KKK......KKK..',
-      '................',
-      '.......ss.......',
-      '................',
-      '................',
-      '....KKKKKKKK....',
-      '...K........K...',
-      '................',
-      '................',
-      'ss............ss',
-    ]);
-    return {
-      hand: parseInt(SK.slice(1), 16), foot: '#2a2622',
-      head: {
-        front: face,
-        back: p => { p(SK, 0, 0, 16, 16); p(HAIR, 0, 0, 16, 7); },
-        side: p => { p(SK, 0, 0, 16, 16); p(HAIR, 0, 0, 16, 5); p(SS, 6, 9, 4, 2); },
-        top: _solid(HAIR), bottom: _solid(SS),
-      },
-      torso: {
-        front: p => { p(shirt, 0, 0, 16, 16); p(SK, 5, 0, 6, 2); p(shirtDk, 5, 2, 6, 1); },      // a plain T-shirt with a round neck
-        back: p => { p(shirt, 0, 0, 16, 16); p(shirtDk, 4, 0, 8, 1); },
-        side: p => { p(shirt, 0, 0, 16, 16); },
-        top: _solid(shirt), bottom: _solid(pants),
-      },
-      armU: p => { p(shirt, 0, 0, 16, 9); p(SK, 0, 9, 16, 7); p(shirtDk, 0, 8, 16, 1); },       // a short sleeve
-      armF: p => { p(SK, 0, 0, 16, 16); },
-      leg: p => { p(pants, 0, 0, 16, 16); },
-      shin: p => { p(pants, 0, 0, 16, 16); p('#1d2028', 0, 13, 16, 3); },
-    };
-  };
-  PIXEL_SKINS.zombie   = mk('#3b6fb6', '#2f5a96', '#3a4258');
-  PIXEL_SKINS.zombie_b = mk('#c4453a', '#a23a31', '#4b4638');
-  PIXEL_SKINS.zombie_c = mk('#d4b63e', '#b29a34', '#3a4258');
-  PIXEL_SKINS.zombie_d = mk('#7b818b', '#646a74', '#2f3340');
-  for (const id of ZOMBIE_SKIN_IDS) PIXEL_SKINS[id]._id = id;
-})();
 
 // ═══ 🎨 SKIN PIXELIZER ═══════════════════════════════════════════════════════════════════════════════════════════════
 // An editor for pixel skins, for the admin account (F2 -> SKIN PIXELIZER). Two kinds of skin, one grid:
@@ -33290,7 +32755,7 @@ function _pxRegisterRemote(str) {
   if (!def) return null;
   PIXEL_SKINS[id] = _pxMakeArt(def, id);
   _pxRemote.set(id, 1);
-  while (_pxRemote.size > 40) { const old = _pxRemote.keys().next().value; _pxRemote.delete(old); delete PIXEL_SKINS[old]; }
+  while (_pxRemote.size > 40) { const old = _pxRemote.keys().next().value; _pxRemote.delete(old); PVP_PEOPLE.forget(PIXEL_SKINS[old]); delete PIXEL_SKINS[old]; }
   return id;
 }
 function _pxWireFor(id) {
@@ -33298,16 +32763,12 @@ function _pxWireFor(id) {
   try { const d = _pxLoad().char.find(s => s.id === id); return d ? _pxEncode(d) : null; } catch (e) { return null; }
 }
 function _pxMakeArt(def, id) {
-  const P = def.parts;
-  const art = {
-    hand: parseInt(String(def.hand || '#f0c8a0').slice(1), 16), foot: def.foot || '#14161a',
-    head: { front: _pxPainter(P['head.front']), back: _pxPainter(P['head.back']), side: _pxPainter(P['head.side']),
-            top: _pxPainter(P['head.top']), bottom: _pxPainter(P['head.top']) },
-    torso: { front: _pxPainter(P['torso.front']), back: _pxPainter(P['torso.back']), side: _pxPainter(P['torso.side']),
-             top: _solid(P['torso.side'][0] || '#808080'), bottom: _solid(P['torso.side'][255] || '#808080') },
-    armU: _pxPainter(P.armU), armF: _pxPainter(P.armF), leg: _pxPainter(P.leg), shin: _pxPainter(P.shin),
-  };
-  art._id = id + '.' + (++_pxRev);        // the texture cache is keyed on this, so a re-save is a fresh set of textures
+  const P = def.parts, sides = at => ({ front: _pxPainter(P[at + '.front']), back: _pxPainter(P[at + '.back']), side: _pxPainter(P[at + '.side']) });
+  const art = PVP_PEOPLE.fromParts({ head: { ...sides('head'), top: _pxPainter(P['head.top']), bottom: _pxPainter(P['head.top']) },
+    torso: { ...sides('torso'), top: _solid(P['torso.side'][0] || '#808080'), bottom: _solid(P['torso.side'][255] || '#808080') },
+    armU: _pxPainter(P.armU), armF: _pxPainter(P.armF), leg: _pxPainter(P.leg), shin: _pxPainter(P.shin) }, { hand: parseInt(String(def.hand || '#f0c8a0').slice(1), 16), foot: def.foot || '#14161a' });
+  PVP_PEOPLE.forget(PIXEL_SKINS[id]);     // painted over: the old picture can go
+  art._id = id + '.' + (++_pxRev);        // the pictures are kept under this, so a re-save is a fresh one
   return art;
 }
 function _pxRegisterChar(def) {
@@ -33543,464 +33004,8 @@ socket.on('wrapQueueDirty', () => {
   else contractToast('NEW IN THE QUEUE', 'A wrap or weapon idea is waiting (F2 → WRAP QUEUE)', '#ff99dd');
 });
 
-// 🎭 Per-character face: configurable eyes + mouth (+blush/brows) drawn on the
-// 64×64 head-front texture, so each cast member has their own expression.
-//   eyes:  normal | angry | happy | sleepy | wide | dead | sad | none
-//   mouth: smile | grin | frown | flat | open | smug | cry | none
-function makeCharFace(o = {}) {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = o.skin || '#ffcc99'; ctx.fillRect(0, 0, 64, 64);
-  const eyeColor = o.eyeColor || '#1a1a1a';
-  const ex1 = 19, ex2 = 45, ey = 27;            // eye centers (match default face)
-  const eyes = o.eyes || 'normal';
-  if (o.glow) { ctx.shadowColor = eyeColor; ctx.shadowBlur = 9; }
-  const drawEye = (cx, mir) => {
-    ctx.fillStyle = eyeColor; ctx.strokeStyle = eyeColor; ctx.lineWidth = 3;
-    const d = mir ? -1 : 1;
-    if (eyes === 'none') return;
-    if (eyes === 'angry') {
-      ctx.fillRect(cx - 6, ey, 12, 4);
-      ctx.beginPath();                            // slanted brow
-      ctx.moveTo(cx - 7 * d, ey - 8); ctx.lineTo(cx + 7 * d, ey - 3);
-      ctx.lineTo(cx + 7 * d, ey - 1); ctx.lineTo(cx - 7 * d, ey - 6); ctx.closePath(); ctx.fill();
-    } else if (eyes === 'happy') {
-      ctx.beginPath(); ctx.arc(cx, ey + 3, 6, Math.PI + 0.3, -0.3); ctx.stroke();
-    } else if (eyes === 'sleepy') {
-      ctx.fillRect(cx - 6, ey + 1, 12, 3);
-    } else if (eyes === 'wide') {
-      ctx.fillRect(cx - 5, ey - 6, 10, 12);
-      ctx.fillStyle = '#fff'; ctx.fillRect(cx - 3, ey - 4, 4, 4);
-    } else if (eyes === 'dead') {
-      ctx.beginPath(); ctx.moveTo(cx - 5, ey - 5); ctx.lineTo(cx + 5, ey + 5);
-      ctx.moveTo(cx + 5, ey - 5); ctx.lineTo(cx - 5, ey + 5); ctx.stroke();
-    } else if (eyes === 'sad') {
-      ctx.fillRect(cx - 5, ey - 1, 10, 9);
-      ctx.fillStyle = '#fff'; ctx.fillRect(cx - 3, ey + 3, 3, 3);
-    } else { // normal
-      ctx.fillRect(cx - 5, ey - 5, 10, 10);
-      ctx.fillStyle = '#fff'; ctx.fillRect(cx - 3, ey - 3, 4, 4);
-    }
-  };
-  drawEye(ex1, false); drawEye(ex2, true);
-  ctx.shadowBlur = 0;
-  // ── Mouth ──
-  const mc = o.mouthColor || '#7a3b2e';
-  ctx.strokeStyle = mc; ctx.fillStyle = mc; ctx.lineWidth = 3;
-  const my = 45, m = o.mouth || 'smile';
-  if (m === 'smile') { ctx.beginPath(); ctx.arc(32, my - 2, 9, 0.15, Math.PI - 0.15); ctx.stroke(); }
-  else if (m === 'grin') { ctx.fillRect(22, my - 2, 20, 6); ctx.fillStyle = '#fff'; for (let i = 0; i < 4; i++) ctx.fillRect(24 + i * 5, my - 2, 2, 6); }
-  else if (m === 'frown') { ctx.beginPath(); ctx.arc(32, my + 7, 9, Math.PI + 0.15, -0.15); ctx.stroke(); }
-  else if (m === 'flat') { ctx.fillRect(26, my, 12, 3); }
-  else if (m === 'open') { ctx.fillStyle = '#5a1a1a'; ctx.beginPath(); ctx.ellipse(32, my + 1, 6, 7, 0, 0, Math.PI * 2); ctx.fill(); }
-  else if (m === 'smug') { ctx.beginPath(); ctx.moveTo(25, my); ctx.quadraticCurveTo(34, my + 5, 43, my - 3); ctx.stroke(); }
-  else if (m === 'cry') { ctx.beginPath(); ctx.arc(32, my + 7, 8, Math.PI + 0.2, -0.2); ctx.stroke(); }
-  // none → no mouth
-  if (o.blush) { ctx.fillStyle = o.blush; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(13, 39, 5, 0, 7); ctx.arc(51, 39, 5, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-  if (o.mustache) { ctx.fillStyle = o.mustache; ctx.fillRect(20, my - 5, 24, 4); }
-  const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
-}
-// 🎭 Each comic-cast skin's facial expression (eyes/mouth/extras). Skins that hide
-// the face behind a visor/mask/bill are intentionally absent here.
-const CHAR_FACES = {
-  cc_rager:        { eyes:'angry', mouth:'open',  skin:'#ffb3a0', browColor:'#6b0f0f', mouthColor:'#5a1010' },
-  cc_grandmaster:  { eyes:'normal', mouth:'smug' },
-  cc_lucky:        { eyes:'happy', mouth:'grin',  blush:'#ff7777' },
-  cc_medic:        { eyes:'happy', mouth:'smile' },
-  cc_mirage:       { eyes:'none',  mouth:'smug' },     // shades cover the eyes
-  cc_goat:         { eyes:'none',  mouth:'smug' },     // shades
-  cc_duck:         { eyes:'wide',  mouth:'none', skin:'#f2c014' }, // bill is the mouth
-  cc_panic:        { eyes:'wide',  mouth:'open', skin:'#f5f5f5', eyeColor:'#000', mouthColor:'#222' },
-  cc_sharpshooter: { eyes:'angry', mouth:'flat' },
-  cc_ladymayhem:   { eyes:'happy', mouth:'grin',  blush:'#ff66bb' },
-  cc_jinx:         { eyes:'happy', mouth:'grin',  blush:'#33cccc' },
-  cc_pandora:      { eyes:'normal', mouth:'smug' },
-  cc_wildfire:     { eyes:'wide',  mouth:'open',  blush:'#ff8855' },
-  cc_anarchy:      { eyes:'angry', mouth:'smug' },
-  cc_professional: { eyes:'none',  mouth:'flat' },    // shades
-  cc_afk:          { eyes:'sleepy', mouth:'flat' },
-  cc_noskill:      { eyes:'normal', mouth:'grin' },
-  cc_juicebox:     { eyes:'happy', mouth:'smile', skin:'#ffffff', eyeColor:'#1a3a6a', mouthColor:'#1a3a6a' },
-  cc_turtle:       { eyes:'happy', mouth:'smile', skin:'#88bb55' },
-  cc_casual:       { eyes:'normal', mouth:'flat' },
-  cc_suspicious:   { eyes:'none',  mouth:'smug' },    // shades
-  cc_janitor:      { eyes:'sleepy', mouth:'flat', mustache:'#cccccc' },
-  cc_timekeeper:   { eyes:'normal', mouth:'flat' },
-  cc_wildcard:     { eyes:'wide',  mouth:'grin' },
-  cc_drama:        { eyes:'sad',   mouth:'cry' },
-};
-
-// Build a white "shadow" face (the comic protagonist's blank/angry look)
-function makeShadowFaceTexture() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f4f4f4'; ctx.fillRect(0,0,64,64);
-  ctx.fillStyle = '#111';
-  // angry slanted eyes  >  <
-  ctx.fillRect(13,24,12,4); ctx.fillRect(13,28,7,4);
-  ctx.fillRect(39,24,12,4); ctx.fillRect(44,28,7,4);
-  // small mouth
-  ctx.fillRect(28,46,8,3);
-  return new THREE.CanvasTexture(c);
-}
-
-// A cast face with no skin colour of its own follows the seeded tone, so the
-// front of the head matches the other five sides. Cached: this used to build a
-// fresh 64x64 canvas and texture for every single character (#50).
-const _charFaceCache = new Map();
-function charFaceFor(skinId, tone) {
-  const key = skinId + ':' + tone;
-  let t = _charFaceCache.get(key);
-  if (!t) {
-    t = makeCharFace(Object.assign({ skin: _cssHex(tone) }, CHAR_FACES[skinId]));
-    _charFaceCache.set(key, t);
-  }
-  return t;
-}
-
-function applyCharacterSkin(skinId, parts) {
-  // Drawn skins replace the textures outright and share none of the recolour
-  // machinery below — no seeded shirt, no accessory library, no face overlay.
-  if (PIXEL_SKINS[skinId]) { applyPixelSkin(PIXEL_SKINS[skinId], parts); return; }
-  const { group, head, headMats, faceMat, torso, torsoMat, armLimbs, legLimbs, look,
-          pelvisMat, neckMat, gearHead: gh, gearBody: gb } = parts;
-  // Accessories are authored in the OLD rig's coordinates and land in the
-  // containers that map them onto the new body (see GEAR_FIT). `pin` picks the
-  // head container or the body container by how high the part sits in that old
-  // space — the same split the named helpers get, without classifying forty
-  // one-off literals by hand.
-  const pin = (o) => { (o.position.y >= 1.55 ? gh : gb).add(o); return o; };
-  // Human-faced skins take the seeded tone; the cast members with a colour of
-  // their own (panda white, duck yellow, Pyro's soot) keep theirs (#50).
-  const tone = (look && look.tone) || 0xffcc99;
-  const setBody = (hex) => {
-    torsoMat.color.setHex(hex);
-    armLimbs.forEach(m => m.material.color.setHex(hex));
-  };
-  // The pelvis wears the trousers too, so it follows the legs, not the shirt.
-  const setLegs = (hex) => { legLimbs.forEach(m => m.material.color.setHex(hex)); if (pelvisMat) pelvisMat.color.setHex(hex); };
-  // The neck goes with the head: a balaclava'd operator with a bare pink neck
-  // was the loudest thing wrong with the masked skins.
-  const setHeadAll = (hex) => { headMats.forEach((m,i) => { if (i !== 4) m.color.setHex(hex); }); if (neckMat) neckMat.color.setHex(hex); };
-
-  switch (skinId) {
-    case 'swat': {
-      setBody(0x23272e); setLegs(0x16181c); setHeadAll(0x1a1d22);
-      // Replace face with a glowing blue visor strip
-      faceMat.map = null; faceMat.color.setHex(0x10131a);
-      _addVisor(group, 0x2f7dff, 1.2);
-      _addHelmet(group, 0x14171c);
-      _addKit(torso, 'vest', _gearFor(0x23272e));   // #50 phase 2
-      break;
-    }
-    case 'swat_shades': {
-      setBody(0x2a2e35); setLegs(0x1a1d22); setHeadAll(tone);
-      // Keep the skin-tone face, add black sunglasses across the eyes
-      _addShades(head);
-      _addHelmet(group, 0x14171c);
-      _addKit(torso, 'vest', _gearFor(0x2a2e35));   // #50 phase 2
-      break;
-    }
-    case 'riot_chad': {
-      setBody(0x33271f); setLegs(0x20272e); setHeadAll(tone);
-      // Red bandana around the neck / lower face
-      const bandana = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.34),
-        new THREE.MeshLambertMaterial({ color: 0xc62828 }));
-      bandana.position.set(0, 1.66, 0); pin(bandana);
-      _addSeedHair(head, 'crop', 0x1a1208);    // was a bare scalp (#50)
-      _addKit(torso, 'bandolier', _gearFor(0x33271f));  // #50 phase 2
-      break;
-    }
-    case 'spiky': {
-      setBody(0x5a2a2a); setLegs(0x222831); setHeadAll(tone);
-      _addSpikyHair(gh, 0x2b1a10);
-      break;
-    }
-    case 'green_cap': {
-      setBody(0x6b5d3a); setLegs(0x4a4327); setHeadAll(tone);
-      _addCap(group, 0x3f6b2f);
-      _addKit(torso, 'belt', _gearFor(0x6b5d3a));   // #50 phase 2
-      break;
-    }
-    case 'shadow': {
-      setBody(0x121212); setLegs(0x0c0c0c); setHeadAll(0x141414);
-      faceMat.map = makeShadowFaceTexture(); faceMat.color.setHex(0xffffff); faceMat.needsUpdate = true;
-      // hood peak
-      _addHelmet(group, 0x0c0c0c);
-      break;
-    }
-    // ── 🎭 Signature skins for drafted comic-cast AIs (bot-only) ──────────────
-    case 'cc_kingchaos': {                       // dark sorcerer-king + crown + red eyes
-      setBody(0x2a0d3a); setLegs(0x140520); setHeadAll(0x1a0a26);
-      faceMat.map = null; faceMat.color.setHex(0x0a0410); faceMat.needsUpdate = true;
-      _addVisor(group, 0xff2233, 1.5);
-      _addCape(gb, 0x4a1060);
-      setMeshCrown(group, true);
-      break;
-    }
-    case 'cc_bot': {                             // metallic robot + cyan optic + antenna
-      setBody(0x4a5560); setLegs(0x2e353c); setHeadAll(0x6a7480);
-      faceMat.map = null; faceMat.color.setHex(0x12161c); faceMat.needsUpdate = true;
-      _addVisor(group, 0x33e0ff, 1.4);
-      _addHelmet(group, 0x3a444c);
-      _addAntenna(gh, 0x33e0ff);
-      break;
-    }
-    case 'cc_rager': {                           // all-red fury + spiky red hair
-      setBody(0x9b1b1b); setLegs(0x3a1010); setHeadAll(0xffb3a0);
-      _addSpikyHair(gh, 0x6b0f0f);
-      break;
-    }
-    case 'cc_mirage': {                          // sleek purple ninja + shades + ears
-      setBody(0x5a2a8a); setLegs(0x2a123f); setHeadAll(tone);
-      _addShades(head);
-      _addSpikyHair(gh, 0xcfc4e0);            // silver-lilac hair (poster look)
-      _addEars(gh, 0xcfc4e0);
-      break;
-    }
-    case 'cc_grandmaster': {                     // ♀ navy strategist + long ponytail + glasses
-      setBody(0x1b2a4a); setLegs(0x10182c); setHeadAll(tone);
-      _addPonytail(gh, 0x2a1840);             // long dark-purple hair
-      const g = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.03),
-        new THREE.MeshLambertMaterial({ color: 0x222222 }));
-      g.position.set(0, 1.90, 0.255); pin(g);
-      break;
-    }
-    case 'cc_lucky': {                           // green leprechaun + green hat
-      setBody(0x1f7a1f); setLegs(0x144a14); setHeadAll(tone);
-      _addCap(group, 0x0f5a0f);
-      break;
-    }
-    case 'cc_medic': {                           // white medic + helmet + red cross
-      setBody(0xf2f2f2); setLegs(0xcfcfcf); setHeadAll(tone);
-      _addHelmet(group, 0xffffff);
-      const crossMat = new THREE.MeshLambertMaterial({ color: 0xcc1111 });
-      const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.02), crossMat);
-      c1.position.set(0, 1.25, 0.16); pin(c1);
-      const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.02), crossMat);
-      c2.position.set(0, 1.25, 0.16); pin(c2);
-      break;
-    }
-    case 'cc_goat': {                            // white tee + black shades GOAT
-      setBody(0xf0f0f0); setLegs(0x222831); setHeadAll(tone);
-      _addShades(head);
-      _addSeedHair(head, 'buzz', 0x161616);    // was a bare scalp (#50)
-      break;
-    }
-    case 'cc_pyro': {                            // orange/black pyro + fiery optic
-      setBody(0xd4540a); setLegs(0x221a14); setHeadAll(0x2a1a10);
-      faceMat.map = null; faceMat.color.setHex(0x140a06); faceMat.needsUpdate = true;
-      _addVisor(group, 0xffaa22, 1.3);
-      _addHelmet(group, 0x3a2a18);
-      break;
-    }
-    case 'cc_ghost': {                           // pale translucent specter
-      setBody(0xeaeaff); setLegs(0xcfcfe6); setHeadAll(0xf0f0ff);
-      [torsoMat, ...armLimbs.map(m => m.material), ...legLimbs.map(m => m.material), ...headMats]
-        .forEach(m => { m.transparent = true; m.opacity = 0.5; });
-      if (typeof makeShadowFaceTexture === 'function') { faceMat.map = makeShadowFaceTexture(); faceMat.color.setHex(0xffffff); faceMat.needsUpdate = true; }
-      break;
-    }
-    case 'cc_duck': {                            // yellow duck + orange bill
-      setBody(0xf2c014); setLegs(0xd99a00); setHeadAll(0xf2c014);
-      const bill = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, 0.16),
-        new THREE.MeshLambertMaterial({ color: 0xff8c1a }));
-      bill.position.set(0, 1.80, 0.26); pin(bill);
-      break;
-    }
-    case 'cc_panic': {                           // panda — black body, white head + ears
-      setBody(0xf0f0f0); setLegs(0x1a1a1a); setHeadAll(0xf5f5f5);
-      [-0.18, 0.18].forEach(x => {
-        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8),
-          new THREE.MeshLambertMaterial({ color: 0x111111 }));
-        ear.position.set(x, 2.12, 0); pin(ear);
-      });
-      break;
-    }
-    // ── 🎭 Girls Squad ──────────────────────────────────────────────────────
-    case 'cc_sharpshooter': {                    // military cap, dark ponytail, scope glint
-      setBody(0x2e3a2a); setLegs(0x1c241a); setHeadAll(tone);
-      _addCap(group, 0x202820);
-      const pt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.30, 0.14),
-        new THREE.MeshLambertMaterial({ color: 0x140f0a }));
-      pt.position.set(0, 1.80, -0.28); pin(pt);
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.06, 0.03),
-        new THREE.MeshLambertMaterial({ color: 0x0a0d12, emissive: 0xff3344, emissiveIntensity: 1.4 }));
-      eye.position.set(0.1, 1.92, 0.255); pin(eye);
-      break;
-    }
-    case 'cc_ladymayhem': {                      // pink/purple jester
-      setBody(0xc81e8c); setLegs(0x5a1240); setHeadAll(tone);
-      _addJesterHat(gh, 0xc81e8c, 0x6a1ea0);
-      break;
-    }
-    case 'cc_jinx': {                            // teal mischief + cyan pigtails
-      setBody(0x14808a); setLegs(0x0c4a50); setHeadAll(tone);
-      _addPigtails(gh, 0x1ad6e0);
-      break;
-    }
-    case 'cc_pandora': {                         // lavender witch + light hair
-      setBody(0x6a3aa5); setLegs(0x2a1240); setHeadAll(tone);
-      _addPonytail(gh, 0xe0d0ff);
-      _addWitchHat(gh, 0x3a1255);
-      break;
-    }
-    case 'cc_wildfire': {                        // red body + literal flame hair
-      setBody(0xb01818); setLegs(0x401010); setHeadAll(tone);
-      _addFlameHair(gh);
-      break;
-    }
-    case 'cc_anarchy': {                         // purple punk mohawk + red bandana
-      setBody(0x4a2a6a); setLegs(0x201233); setHeadAll(tone);
-      _addMohawk(gh, 0x9a2ad0);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.34),
-        new THREE.MeshLambertMaterial({ color: 0xc0142a }));
-      band.position.set(0, 1.66, 0); pin(band);
-      break;
-    }
-    // ── 🕶️ Specialists ──────────────────────────────────────────────────────
-    case 'cc_professional': {                    // grey suit, silver hair, shades
-      setBody(0x3a3f47); setLegs(0x232830); setHeadAll(tone);
-      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.54),
-        new THREE.MeshLambertMaterial({ color: 0xcfcfd6 }));
-      hair.position.set(0, 2.07, 0); pin(hair);
-      _addShades(head);
-      break;
-    }
-    case 'cc_afk': {                             // hoodie + big headphones
-      setBody(0x55606a); setLegs(0x30373e); setHeadAll(tone);
-      _addHelmet(group, 0x55606a);               // hood
-      _addHeadphones(group, 0x222831);
-      break;
-    }
-    case 'cc_ragebaiter': {                      // riot helmet + red visor
-      setBody(0x2a2e35); setLegs(0x16181c); setHeadAll(0x12151a);
-      faceMat.map = null; faceMat.color.setHex(0x0c0e12); faceMat.needsUpdate = true;
-      _addVisor(group, 0xff5555, 1.0);
-      _addHelmet(group, 0x1a1d22);
-      break;
-    }
-    case 'cc_noskill': {                         // tan body + red cap (spray'n'pray)
-      setBody(0x8a5a2a); setLegs(0x4a3418); setHeadAll(tone);
-      _addCap(group, 0xb01818);
-      break;
-    }
-    case 'cc_engineer': {                        // orange vest + hard hat + goggles
-      setBody(0xd47a14); setLegs(0x3a2a14); setHeadAll(tone);
-      const hat = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-        new THREE.MeshLambertMaterial({ color: 0xffcc00 }));
-      hat.position.set(0, 2.04, 0); hat.castShadow = true; pin(hat);
-      _addVisor(group, 0x99ddff, 0.8);           // goggles
-      break;
-    }
-    // ── 🤖 Bots ─────────────────────────────────────────────────────────────
-    case 'cc_juicebox': {                        // blue juice carton + pink straw
-      setBody(0x2f7de0); setLegs(0x1c4a88); setHeadAll(0x2f7de0);
-      faceMat.map = null; faceMat.color.setHex(0xffffff); faceMat.needsUpdate = true; // white label
-      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8),
-        new THREE.MeshLambertMaterial({ color: 0xff4488 }));
-      straw.position.set(0.12, 2.30, 0); straw.rotation.z = 0.3; pin(straw);
-      break;
-    }
-    // ── 👻 Weird Department ──────────────────────────────────────────────────
-    case 'cc_nucleardave': {                     // yellow hazmat + gas-mask + glowing tanks
-      setBody(0xd8c81a); setLegs(0x7a701a); setHeadAll(0x141414);
-      faceMat.map = null; faceMat.color.setHex(0x0c0c0c); faceMat.needsUpdate = true;
-      _addVisor(group, 0x55ff44, 1.2);
-      _addHelmet(group, 0xd8c81a);
-      _addBackTanks(gb, 0x888888, 0x55ff44);
-      break;
-    }
-    case 'cc_lorekeeper': {                      // brown hooded mage + glowing eyes + robe
-      setBody(0x4a3620); setLegs(0x2a1f12); setHeadAll(0x1a1410);
-      faceMat.map = null; faceMat.color.setHex(0x0e0a06); faceMat.needsUpdate = true;
-      _addVisor(group, 0xffcc44, 0.9);
-      _addHelmet(group, 0x3a2a18);               // hood
-      _addCape(gb, 0x2e2014);                 // robe
-      break;
-    }
-    case 'cc_turtle': {                          // green + helmet + shell on the back
-      setBody(0x2e7d32); setLegs(0x1c4a20); setHeadAll(0x88bb55);
-      _addHelmet(group, 0x3d4a24);
-      _addShell(gb, 0x5a3a1a);
-      break;
-    }
-    case 'cc_casual': {                          // blue tee + ball cap
-      setBody(0x2f6db0); setLegs(0x223a55); setHeadAll(tone);
-      _addCap(group, 0x224488);
-      break;
-    }
-    case 'cc_suspicious': {                      // black trenchcoat + fedora + shades
-      setBody(0x1a1a1f); setLegs(0x101012); setHeadAll(tone);
-      _addFedora(gh, 0x121214);
-      _addShades(head);
-      _addCape(gb, 0x141418);                 // coat tail
-      break;
-    }
-    case 'cc_sweat': {                           // tryhard gamer: VR visor + headset
-      setBody(0x202830); setLegs(0x141a20); setHeadAll(tone);
-      faceMat.map = null; faceMat.color.setHex(0x10131a); faceMat.needsUpdate = true;
-      _addVisor(group, 0x00e0ff, 1.4);
-      _addHeadphones(group, 0x222831);
-      break;
-    }
-    // ── 🧹 Miscellaneous ─────────────────────────────────────────────────────
-    case 'cc_janitor': {                         // blue jumpsuit + cap + grey 'stache
-      setBody(0x2f5a8a); setLegs(0x203a5a); setHeadAll(tone);
-      _addCap(group, 0x1f4a6a);
-      const beard = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, 0.06),
-        new THREE.MeshLambertMaterial({ color: 0xcccccc }));
-      beard.position.set(0, 1.78, 0.24); pin(beard);
-      break;
-    }
-    case 'cc_timekeeper': {                      // brown coat + top hat + clock emblem
-      setBody(0x5a4632); setLegs(0x3a2e20); setHeadAll(tone);
-      _addTopHat(gh, 0x3a2e20);
-      _addChestEmblem(gb, 0xffcc44, 'clock');
-      break;
-    }
-    case 'cc_wildcard': {                         // purple harlequin + ? emblem
-      setBody(0x7a1ea0); setLegs(0x3a0f50); setHeadAll(tone);
-      _addJesterHat(gh, 0x7a1ea0, 0xffcc00);
-      _addChestEmblem(gb, 0xffcc00, 'q');
-      break;
-    }
-    case 'cc_drama': {                           // pink + pigtails + teary eyes
-      setBody(0xe0418c); setLegs(0x7a1f50); setHeadAll(tone);
-      _addPigtails(gh, 0xff8cc0);
-      [-0.1, 0.1].forEach(x => {
-        const t = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6),
-          new THREE.MeshLambertMaterial({ color: 0x66ccff, emissive: 0x3399cc, emissiveIntensity: 0.6 }));
-        t.position.set(x, 1.84, 0.25); pin(t);
-      });
-      break;
-    }
-    case 'cc_pixel': {                            // retro green + pixel visor + cap
-      setBody(0x2faa3a); setLegs(0x1c6a26); setHeadAll(tone);
-      faceMat.map = null; faceMat.color.setHex(0x10131a); faceMat.needsUpdate = true;
-      _addVisor(group, 0x66ff66, 1.2);
-      _addCap(group, 0x1c6a26);
-      break;
-    }
-    default: {
-      // Recruit. The shirt is already seeded in makePlayerMesh; the hair is what
-      // stops Lobby 13 being a row of identical bald heads (#50).
-      if (look) { _addSeedHair(head, look.style, look.hair); _addKit(torso, look.kit, look.gear, group); }
-      break;
-    }
-  }
-  // 🎭 Layer on the character's facial expression (eyes/mouth) for human-faced
-  // skins. Visor/mask skins aren't in CHAR_FACES, so their face stays as set above.
-  if (CHAR_FACES[skinId]) {
-    faceMat.map = charFaceFor(skinId, tone);
-    faceMat.color.setHex(0xffffff);
-    faceMat.needsUpdate = true;
-  }
-}
-// Bot-only signature skins (NOT in the SKINS shop list — players can't pick them).
-const CHARACTER_SKIN_IDS = ['cc_kingchaos','cc_bot','cc_rager','cc_mirage','cc_grandmaster','cc_lucky','cc_medic','cc_goat','cc_pyro','cc_ghost','cc_duck','cc_panic',
-  'cc_sharpshooter','cc_ladymayhem','cc_jinx','cc_pandora','cc_wildfire','cc_anarchy','cc_professional','cc_afk','cc_ragebaiter','cc_noskill','cc_engineer',
-  'cc_juicebox','cc_nucleardave','cc_lorekeeper','cc_turtle','cc_casual','cc_suspicious','cc_sweat','cc_janitor','cc_timekeeper','cc_wildcard','cc_drama','cc_pixel'];
+// What the cast wears (cast-art.js). Nobody can pick these: they are the characters' own.
+const CHARACTER_SKIN_IDS = Object.keys(PVP_CAST).filter(id => id !== 'jugger' && !ZOMBIE_SKIN_IDS.includes(id));
 function resolveSkinId(s) {
   return (SKIN_IDS.includes(s) || CHARACTER_SKIN_IDS.includes(s)) ? s : 'default';
 }
@@ -34011,95 +33016,14 @@ function _remoteCustomSkin(p, skin) {
   return _pxRegisterRemote(p.skinData) || 'default';
 }
 
-// ── 🪖 Head gear, built as blocks (#64) ─────────────────────────────────────
-// These six are on nearly every character. #53 rebuilt them as sculpted shells
-// fitted to an anatomical skull; the skull is a cube again, so they are blocks
-// again, in the coordinates the blocky rig was always authored in (a 0.5 m head
-// centred at 1.85, a 2.02 shelf for hats).
-//
-// Each one hosts on `group._gearHead` when there is one — the container that
-// maps those coordinates onto the lowered body AND is parented to the head, so
-// a helmet turns with the skull instead of staying bolted to the shoulders the
-// way it did before #53 gave remote players a real aim pitch. Passing the
-// container itself still works: it has no container of its own.
-const _HEADGEAR_MAT = new Map();
-function _gearMat(kind, color, extra) {
-  const key = kind + ':' + color + (extra ? JSON.stringify(extra) : '');
-  let m = _HEADGEAR_MAT.get(key);
-  // Flat Lambert, like the body it sits on: a block lit by an environment map
-  // picks up a gradient across every face, and that is what stopped the
-  // sculpted kit reading as part of a blocky game (#64).
-  if (!m) { m = new THREE.MeshLambertMaterial(Object.assign({ color }, extra || {})); _HEADGEAR_MAT.set(key, m); }
-  return m;
-}
-
-function _addHelmet(group, color) {
-  const host = group._gearHead || group;
-  const helm = new THREE.Mesh(characterShapeGeo(0.56, 0.22, 0.56,.05), _gearMat('plate', color));
-  helm.position.set(0, 2.13, 0); helm.castShadow = true; host.add(helm);
-}
-
-// Soft cap with a forward brim (the green-cap "default loadout" guy)
-function _addCap(group, color) {
-  const host = group._gearHead || group;
-  const mat = _gearMat('cloth', color);
-  const dome = new THREE.Mesh(characterShapeGeo(0.54, 0.16, 0.54,.04), mat);
-  dome.position.set(0, 2.10, 0); dome.castShadow = true; host.add(dome);
-  const brim = new THREE.Mesh(mcBoxGeo(0.50, 0.05, 0.20), mat);
-  brim.position.set(0, 2.04, 0.32); brim.castShadow = true; host.add(brim);
-}
-
-// Glowing eye-visor strip (robots / villains). intensity drives the glow.
-function _addVisor(group, color, intensity = 1.2) {
-  const host = group._gearHead || group;
-  const visor = new THREE.Mesh(mcBoxGeo(0.42, 0.12, 0.04),
-    new THREE.MeshLambertMaterial({ color: 0x0a0d12, emissive: color, emissiveIntensity: intensity }));
-  visor.position.set(0, 1.88, 0.255); host.add(visor);   // a visor casts nothing anyone can see
-}
-
-// Flat black sunglasses across the eyes. On the HEAD's container, not the
-// group: hair turns with the head, and shades left behind on the group come
-// off the face in a slide.
-function _addShades(head) {
-  const host = head._gear || head;
-  const shades = new THREE.Mesh(mcBoxGeo(0.40, 0.10, 0.04), _gearMat('plate', 0x080808));
-  shades.position.set(0, 1.90, 0.255); host.add(shades);
-}
-
-function _addHeadphones(group, color) {
-  const host = group._gearHead || group;
-  const mat = _gearMat('plate', color);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 18, Math.PI), mat);
-  band.position.set(0, 1.95, 0); band.rotation.y = Math.PI / 2; host.add(band);
-  [-0.29, 0.29].forEach(x => {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 12), mat);
-    cup.rotation.z = Math.PI / 2; cup.position.set(x, 1.90, 0); host.add(cup);
-  });
-}
-
-// ── 💇 Seeded hair (#50), blocks again (#64) ────────────────────────────────
-// The Recruit's head was a bare skin-coloured box, so thirty-seven of them in
-// Lobby 13 read as a room of bald clones.
-//
-// Authored relative to the HEAD BOX (0.5 on a side: its top is +0.25, the 2.02
-// shelf the helmets use is +0.17), which is why `put` adds 1.85 — that is the
-// head's own height in the frame the container maps from. Hosting it on the
-// container rather than straight on the head is what keeps it from sliding
-// around the scalp: the walk rig turns the head, and at a 0.13 turn a head
-// corner comes straight out through a 0.045 shell.
-let _hairSphereGeo = null;
-function _addSeedHair(head, style, color) {
-  const host = head._gear || head;
-  const choice=host.userData.hairChoice;
-  if(choice){style=choice.style;color=parseInt(choice.color,16);}
-  if(style==='none')return;
-  if(style.startsWith('pixel_')){_addPixelHair(host,style,color);return;}
-  if(style==='spiky'){_addSpikyHair(host,color);return;}
-  const mat = _gearMat('hair', color);
-  const put = (geo, x, y, z) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, 1.85 + y, z); m.castShadow = true; host.add(m); return m;
-  };
+// ── 💇 Hair ─────────────────────────────────────────────────────────────────
+// The styles of YOUR LOOK, for The Blank and for skins people painted themselves (the drawn characters have their own). Laid out round a head half a
+// metre wide whose middle is at 1.85; it is poured into the body's own shape (people.js), so hair is not another draw.
+function addHair(host, style, color) {
+  if (style.startsWith('pixel_')) return _addPixelHair(host, style, color);
+  if (style === 'spiky') return _addSpikyHair(host, color);
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const put = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, 1.85 + y, z); m.userData.sharedGeo = !!geo.userData.kept; host.add(m); };
   // Every cut starts from a slab over the scalp, plus a thin shell down the
   // sides and back. Without the shell it reads as a hat balanced on a bald head
   // rather than hair on a head — the scalp slab alone leaves bare skin in the
@@ -34118,37 +33042,35 @@ function _addSeedHair(head, style, color) {
     case 'buzz':                                            // that IS the whole cut
       break;
     case 'crop':                                            // short, with a fringe
-      put(mcBoxGeo(0.50, 0.07, 0.10), 0, 0.19, 0.23);
+      put(new THREE.BoxGeometry(0.50, 0.07, 0.10), 0, 0.19, 0.23);
       break;
     case 'messy':
       [[-0.14, 0.05, -0.09], [0.15, 0.07, -0.13], [0.02, 0.09, 0.02],
        [-0.10, 0.06, 0.15], [0.13, 0.05, 0.14]]
-        .forEach(([x, y, z]) => put(mcBoxGeo(0.13, 0.13, 0.13), x, 0.24 + y, z));
+        .forEach(([x, y, z]) => put(new THREE.BoxGeometry(0.13, 0.13, 0.13), x, 0.24 + y, z));
       break;
     case 'swoop':                                           // side part over the brow
-      put(mcBoxGeo(0.34, 0.10, 0.14), -0.08, 0.26, 0.20);
-      put(mcBoxGeo(0.14, 0.13, 0.12), 0.19, 0.28, 0.13);
+      put(new THREE.BoxGeometry(0.34, 0.10, 0.14), -0.08, 0.26, 0.20);
+      put(new THREE.BoxGeometry(0.14, 0.13, 0.12), 0.19, 0.28, 0.13);
       break;
     case 'curls':
-      if (!_hairSphereGeo) _hairSphereGeo = new THREE.SphereGeometry(0.11, 7, 5);
       [[-0.17, 0.02, -0.06], [-0.05, 0.05, 0.10], [0.09, 0.04, -0.11],
        [0.17, 0.01, 0.07], [0.00, 0.06, -0.17]]
-        .forEach(([x, y, z]) => put(_hairSphereGeo, x, 0.25 + y, z));
+        .forEach(([x, y, z]) => put(new THREE.SphereGeometry(0.11, 7, 5), x, 0.25 + y, z));
       break;
     case 'tail':                                            // gathered at the back
       // Stands well CLEAR of the shell rather than hanging below it. Flush
       // against same-coloured hair it is invisible from behind (same normal,
       // same light); hanging past the head it shows through the neck gap from
       // the front instead. Proud of the back, stopping at the jaw, does both.
-      put(mcBoxGeo(0.19, 0.09, 0.10), 0, 0.14, -0.29);   // the tie
-      put(mcBoxGeo(0.16, 0.34, 0.16), 0, -0.09, -0.36);
+      put(new THREE.BoxGeometry(0.19, 0.09, 0.10), 0, 0.14, -0.29);   // the tie
+      put(new THREE.BoxGeometry(0.16, 0.34, 0.16), 0, -0.09, -0.36);
       break;
   }
 }
 
-// Connected swept tufts sit on a fitted scalp, all in the head's accessory frame.
+// Connected swept tufts on a fitted scalp.
 function _addPixelHair(host,style,color){
-  const hair=new THREE.Group();hair.userData.hairstyle=style;host.add(hair);
   const parts=[[.52,.12,.52,0,2.10,0],[.52,.28,.045,0,1.98,-.245]];
   for(const x of [-.242,.242])parts.push([.045,.17,.45,x,2.005,0]);
   if(style==='pixel_spikes')for(const [x,z,h] of [[-.16,-.13,.18],[0,-.14,.28],[.16,-.13,.22],[-.16,.1,.22],[0,.08,.32],[.16,.1,.26]]){
@@ -34165,22 +33087,15 @@ function _addPixelHair(host,style,color){
     parts.push([.13,.20-Math.abs(z)*.02,.115,0,2.22,z*.10],[.075,.07,.10,0,2.34-Math.abs(z)*.01,z*.10]);
   }
   if(style==='pixel_sidepart')for(let x=-2;x<=2;x++)parts.push([.11,.10+(2-x)*.025,.43,x*.10,2.18+(2-x)*.0125,.015]);
-  const mesh=_lkFlat(hair,parts,_gearMat('pixel-hair',color));mesh.castShadow=true;
+  _lkFlat(host,parts,new THREE.MeshLambertMaterial({color}));
 }
-function _addSpikyHair(group, color) {
-  const host = group._gearHead || group;
-  const choice=host.userData.hairChoice;
-  if(choice){
-    color=parseInt(choice.color,16);
-    if(choice.style!=='spiky'){_addSeedHair({_gear:host},choice.style,color);return;}
-  }
-  const hair=new THREE.Group();hair.userData.hairstyle='spiky';host.add(hair);
-  const mat = _gearMat('hair', color),highlight=_gearMat('hair',_mixColor(color,0xa18c6b,.16));
+function _addSpikyHair(host, color) {
+  const mat = new THREE.MeshLambertMaterial({ color }), highlight = new THREE.MeshLambertMaterial({ color: _mixColor(color, 0xa18c6b, .16) });
   const base = new THREE.Mesh(characterShapeGeo(.52,.16,.51,.05),mat);
-  base.position.set(0,2.065,-.012);base.castShadow=true;hair.add(base);
+  base.position.set(0,2.065,-.012);host.add(base);
   for(const sx of [-1,1]){
     const side=new THREE.Mesh(characterShapeGeo(.055,.21,.37,.02),mat);
-    side.position.set(sx*.233,1.985,-.04);hair.add(side);
+    side.position.set(sx*.233,1.985,-.04);host.add(side);
   }
   const spikes=[[-.17,-.13,.21],[0,-.16,.28],[.17,-.13,.24],[-.16,.04,.25],[.015,.01,.32],[.17,.05,.27],[-.13,.19,.20],[.04,.18,.25],[.18,.17,.19]];
   spikes.forEach(([x,z,h],i) => {
@@ -34189,494 +33104,92 @@ function _addSpikyHair(group, color) {
     geo.computeVertexNormals();
     const s=new THREE.Mesh(geo,i%3===1?highlight:mat);
     s.position.set(x,2.105+h/2,z-.025);s.rotation.x=-.18-z*.5;s.rotation.z=-x*.7;
-    s.castShadow=true;hair.add(s);
-  });
-}
-
-// ── 🎒 Silhouette kit (#50 phase 2) ─────────────────────────────────────────
-// Every character is the same eight hard-coded body sizes, so at any distance
-// the only thing separating two of them is colour — which is exactly what a
-// dark map takes away. These hang off the torso and change the OUTLINE.
-//
-// Parented to the TORSO, because the rig twists the chest by up to 0.14 and
-// pitches it 0.62 back in a slide — gear hung off the group instead floats away
-// from the body through both, a 26° mismatch in the slide pose.
-//
-// Authored against the blocky torso as ONE block (0.55 x 0.65 x 0.30 centred at
-// y 1.20, so ±0.275 across, ±0.325 tall, ±0.15 deep), which is no longer what
-// the chest mesh is — #64 split the hips off it so they can stay put while the
-// chest turns. `put` therefore maps each piece out of that old frame and into
-// the chest's own, the same single rescale GEAR_FIT applies to the hats.
-//
-// The rest of the rig still constrains placement, because arms and legs are
-// NOT children of the torso. Arms pivot at y 1.5 (old group space) and legs at
-// 0.875, so a shoulder piece has to sit at or above the arm pivot — the upper
-// arm's top end stays there through the whole swing — and nothing may sit in
-// the arc the thighs sweep.
-function _addKit(torso, kit, color, group) {
-  if (!kit || kit === 'none') return;
-  const mat = new THREE.MeshLambertMaterial({ color });
-  // Shoulder pieces are the exception, and they have to hang off the GROUP.
-  // The arm pivots are children of the group, not of the torso, and they only
-  // ever rotate in place — so a pauldron on the group stays welded to the
-  // joint it is covering. On the torso, a slide swings it back and down off a
-  // shoulder that has not moved at all, and the joint ends up outside it.
-  const shoulder = kit === 'pauldrons' && group;
-  const host = shoulder ? group : torso;
-  const k = BODY.fitScale;
-  // Old torso-local → old absolute (+1.20) → this body (×k, −0.225) → chest-local.
-  // Pauldrons are already absolute, and stay in group space.
-  const Y = y => shoulder ? (y - 0.225) * k : (y + 1.20 - 0.225) * k - BODY.torsoY;
-  const put = (geo, x, y, z, rz) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x * k, Y(y), z * k);
-    m.scale.setScalar(k);
-    if (rz) m.rotation.z = rz;
-    m.castShadow = true; host.add(m); return m;
-  };
-  switch (kit) {
-    case 'pack':                                   // reads from the side and from behind
-      put(mcBoxGeo(0.36, 0.42, 0.20), 0, 0.04, -0.245);
-      put(mcBoxGeo(0.38, 0.08, 0.22), 0, 0.27, -0.245);   // top flap
-      break;
-    case 'pauldrons':                              // GROUP space (see host above);
-      // 1.555 is just clear of the arm pivot at 1.50, and the upper arm's top
-      // end stays at that pivot through the whole swing, so the arm turns
-      // under the pauldron instead of through it.
-      [-0.33, 0.33].forEach(x => put(mcBoxGeo(0.30, 0.13, 0.30), x, 1.555, 0));
-      break;
-    case 'vest':
-      // Plate high on the chest, two short straps from its top edge over the
-      // shoulder (breaking the shoulder line is the point), pouches low. Get
-      // the order wrong and it reads as dungarees: a wide panel LOW with
-      // straps above it is a bib, and a full-width slab is a hole in the torso.
-      put(mcBoxGeo(0.36, 0.24, 0.07), 0, 0.10, 0.16);
-      [-0.17, 0.17].forEach(x => put(mcBoxGeo(0.10, 0.22, 0.08), x, 0.27, 0.155));
-      [-0.14, 0.14].forEach(x => put(mcBoxGeo(0.12, 0.13, 0.09), x, -0.15, 0.175));
-      break;
-    case 'belt':
-      put(mcBoxGeo(0.58, 0.09, 0.33), 0, -0.285, 0);
-      // The pouch has to clear three moving parts: thighs sweep to z ±0.29 and
-      // their top corner rises to ~0.95, and the hands hang at y 0.805–0.955.
-      // Above the swing, on the small of the back, is the only spot that is
-      // clear of all of them.
-      put(mcBoxGeo(0.15, 0.17, 0.12), 0, -0.15, -0.21);
-      break;
-    case 'bandolier':                              // strap low-right to high-left
-      // Stops at y 1.00, not at the waist: a thigh swung forward reaches z 0.29
-      // and y 0.95, which is straight through where the bottom of the strap
-      // would otherwise hang.
-      put(mcBoxGeo(0.12, 0.52, 0.07), 0, 0.03, 0.155, 0.52);
-      // Pouches proud of the strap and wider than it: a bare strap is a stick.
-      [[0.071, -0.094], [0, 0.03], [-0.071, 0.154]].forEach(([x, y]) =>
-        put(mcBoxGeo(0.15, 0.12, 0.09), x, y, 0.20, 0.52));
-      break;
-  }
-}
-
-function _addCape(group, color) {
-  const cape = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.85, 0.05),
-    new THREE.MeshLambertMaterial({ color }));
-  cape.position.set(0, 1.12, -0.19); cape.castShadow = true; group.add(cape);
-}
-// Little antenna with a glowing tip (robots).
-function _addAntenna(group, color) {
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6),
-    new THREE.MeshLambertMaterial({ color: 0x888888 }));
-  rod.position.set(0.13, 2.30, 0); group.add(rod);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8),
-    new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 1.0 }));
-  tip.position.set(0.13, 2.41, 0); group.add(tip);
-}
-// ── More signature-skin accessories (comic-cast looks) ─────────────────────
-function _addPonytail(group, color) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.54), mat);
-  base.position.set(0, 2.07, 0); group.add(base);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), mat);
-  tail.position.set(0, 1.78, -0.30); tail.castShadow = true; group.add(tail);
-}
-function _addPigtails(group, color) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.54), mat);
-  base.position.set(0, 2.07, 0); group.add(base);
-  [-0.33, 0.33].forEach(x => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.14), mat);
-    p.position.set(x, 1.80, 0); p.castShadow = true; group.add(p);
-  });
-}
-function _addTopHat(group, color) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 16), mat);
-  brim.position.set(0, 2.10, 0); brim.castShadow = true; group.add(brim);
-  const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.34, 16), mat);
-  dome.position.set(0, 2.29, 0); dome.castShadow = true; group.add(dome);
-}
-function _addFedora(group, color) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 16), mat);
-  brim.position.set(0, 2.09, 0); brim.castShadow = true; group.add(brim);
-  const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.20, 16), mat);
-  dome.position.set(0, 2.20, 0); group.add(dome);
-}
-function _addWitchHat(group, color) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.03, 18), mat);
-  brim.position.set(0, 2.10, 0); brim.castShadow = true; group.add(brim);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.52, 18), mat);
-  cone.position.set(0, 2.38, 0); cone.rotation.z = 0.12; group.add(cone);
-}
-function _addMohawk(group, color) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  for (let i = 0; i < 5; i++) {
-    const s = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 5), mat);
-    s.position.set(0, 2.19, -0.16 + i * 0.08); s.castShadow = true; group.add(s);
-  }
-}
-function _addFlameHair(group) {
-  const cols = [0xff3300, 0xff7a00, 0xffcc00];
-  const pts = [[-0.14, 0, -0.08], [0.14, 0, -0.08], [0, 0.05, 0.02], [-0.1, 0.02, 0.13], [0.1, 0.02, 0.13], [0, 0.02, -0.16]];
-  pts.forEach(([x, yy, z], i) => {
-    const c = cols[i % 3];
-    const s = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28 + yy, 5),
-      new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.45 }));
-    s.position.set(x, 2.16 + yy, z); group.add(s);
-  });
-}
-function _addShell(group, color) {
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color }));
-  shell.position.set(0, 1.15, -0.16); shell.rotation.x = -Math.PI / 2; shell.castShadow = true; group.add(shell);
-}
-function _addBackTanks(group, color, glow) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  [-0.14, 0.14].forEach(x => {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 10), mat);
-    t.position.set(x, 1.2, -0.22); group.add(t);
-  });
-  if (glow) {
-    const g = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8),
-      new THREE.MeshLambertMaterial({ color: glow, emissive: glow, emissiveIntensity: 1.0 }));
-    g.position.set(0, 1.3, -0.22); group.add(g);
-  }
-}
-function _addChestEmblem(group, color, kind) {
-  const mat = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.35 });
-  if (kind === 'clock') {
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16), mat);
-    disc.rotation.x = Math.PI / 2; disc.position.set(0, 1.25, 0.17); group.add(disc);
-  } else {
-    const disc = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.02), mat);
-    disc.position.set(0, 1.25, 0.17); group.add(disc);
-  }
-}
-function _addJesterHat(group, c1, c2) {
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.54), new THREE.MeshLambertMaterial({ color: c1 }));
-  base.position.set(0, 2.08, 0); group.add(base);
-  const horns = [[-0.26, -0.7, c2], [0.26, 0.7, c1], [0, 0, c2]];
-  horns.forEach(([x, rot, c]) => {
-    const h = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.30, 6), new THREE.MeshLambertMaterial({ color: c }));
-    h.position.set(x, 2.26, 0); h.rotation.z = rot; group.add(h);
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), new THREE.MeshLambertMaterial({ color: 0xffd227, emissive: 0x554400, emissiveIntensity: 0.4 }));
-    bell.position.set(x * 1.6, 2.34, 0); group.add(bell);
-  });
-}
-function _addEars(group, color) {
-  const mat = new THREE.MeshLambertMaterial({ color });
-  [-0.2, 0.2].forEach(x => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 5), mat);
-    ear.position.set(x, 2.16, 0); group.add(ear);
+    host.add(s);
   });
 }
 
 // Gold crown overlay — toggled for admin / match leader. Idempotent.
+let _crownParts = null;
 function setMeshCrown(group, on) {
-  if (!group) return;
-  if (on) {
-    if (group._crown) return;
-    const crown = new THREE.Group();
-    const gold = new THREE.MeshLambertMaterial({ color: 0xffd227, emissive: 0x6b4e00, emissiveIntensity: 0.5 });
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.10, 10), gold);
-    band.position.y = 0; crown.add(band);
-    for (let i = 0; i < 5; i++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), gold);
-      const a = (i / 5) * Math.PI * 2;
-      spike.position.set(Math.cos(a) * 0.18, 0.12, Math.sin(a) * 0.18);
-      crown.add(spike);
-    }
-    crown.position.set(0, 2.30, 0);
-    // Head gear, so it goes in the container that maps old head coordinates
-    // onto the new skull (GEAR_FIT) — on the group it would hover a third of a
-    // metre over everybody.
-    const host = group._gearHead || group;
-    host.add(crown); group._crown = crown; group._crownHost = host;
-  } else if (group._crown) {
-    (group._crownHost || group).remove(group._crown);
-    group._crown.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    group._crown = null;
+  if (!group || !on === !group._crown) return;
+  if (!on) { group._crown.removeFromParent(); group._crown = null; return; }
+  if (!_crownParts) {
+    const part = (geometry, x, y, z) => ({ geometry, matrix: new THREE.Matrix4().makeTranslation(x, y, z) });
+    _crownParts = [PVP_DRAW.join([part(new THREE.CylinderGeometry(0.20, 0.20, 0.10, 10), 0, 0, 0), ...Array.from({ length: 5 }, (_, i) => part(new THREE.ConeGeometry(0.05, 0.16, 6), Math.cos(i / 5 * Math.PI * 2) * 0.18, 0.12, Math.sin(i / 5 * Math.PI * 2) * 0.18))]),
+      new THREE.MeshLambertMaterial({ color: 0xffd227, emissive: 0x6b4e00, emissiveIntensity: 0.5 })];
   }
+  const crown = group._crown = new THREE.Mesh(..._crownParts); crown.position.set(0, 2.17, 0); crown.userData.sharedGeo = crown.userData.sharedLook = crown.userData.noSmooth = true;
+  group._gearHead.add(crown);
 }
 
-// Blue teammate arrow. Unlike old name/logo markers this is team-only: enemies
-// get nothing, while allies stay readable in busy fights and dark maps.
+// ── Whose side somebody is on ───────────────────────────────────────────────
+// A thin line round the body, blue for your side and red for the other, and a small blue arrow over a teammate's head (that one shows through walls).
+let _arrowParts = null;
 function setMeshTeamArrow(group, on) {
-  if (!group) return;
-  if (on) {
-    if (group._teamArrow) return;
-    const arrow = new THREE.Group();
-    const mat = new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.95, depthTest: false });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 3), mat);
-    cone.rotation.z = Math.PI;
-    cone.position.y = -0.06;
-    arrow.add(cone);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 8), mat);
-    stem.position.y = 0.14;
-    arrow.add(stem);
-    arrow.position.set(0, 2.12, 0);   // clear of the 1.78 m crown
-    arrow.renderOrder = 2000;
-    arrow.traverse(o => { o.renderOrder = 2000; });
-    group.add(arrow);
-    group._teamArrow = arrow;
-  } else if (group._teamArrow) {
-    const old = group._teamArrow;
-    group.remove(old);
-    old.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    group._teamArrow = null;
+  if (!group || !on === !group._teamArrow) return;
+  if (!on) { group._teamArrow.removeFromParent(); group._teamArrow = null; return; }
+  if (!_arrowParts) {
+    const cone = new THREE.ConeGeometry(0.16, 0.34, 3), stem = new THREE.CylinderGeometry(0.045, 0.045, 0.18, 8);
+    _arrowParts = [PVP_DRAW.join([{ geometry: cone, matrix: new THREE.Matrix4().makeRotationZ(Math.PI).setPosition(0, -0.06, 0) }, { geometry: stem, matrix: new THREE.Matrix4().makeTranslation(0, 0.14, 0) }]),
+      new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.95, depthTest: false })];
   }
+  const arrow = group._teamArrow = new THREE.Mesh(..._arrowParts); arrow.scale.setScalar(0.6); arrow.renderOrder = 2000; arrow.userData.sharedGeo = arrow.userData.sharedLook = arrow.userData.noSmooth = true;
+  arrow.position.set(0, group._body.geometry.boundingBox.max.y + 0.3, 0);          // clear of the tallest hat
+  group.add(arrow);
 }
 function shouldShowTeamArrow(id, p = players[id]) {
   if (!p || id === myId || p.dead || p.isDummy || inLobby) return false;
   return relTeam(p.team) === 'ally';
 }
+// 'ally', 'enemy' or null: the dead who walk, the bosses and the little people of the battle simulator look like nobody else already.
+function sideLine(id, p = players[id]) {
+  if (!p || id === myId || p.dead || p.isDummy || inLobby || ZOMBIE_SKIN_IDS.includes(p.skin) || id === match?.boss?.bot?.id || match?.arcade === 'dice' || window.PVP_BATTLE_SIM?.active) return null;
+  return relTeam(p.team) === 'ally' ? 'ally' : 'enemy';
+}
 function updateTeamArrows() {
-  for (const [id, mesh] of Object.entries(remoteMeshes)) {
-    setMeshTeamArrow(mesh, shouldShowTeamArrow(id));
-  }
+  PVP_PEOPLE.measure(innerHeight);
+  for (const id in remoteMeshes) { const mesh = remoteMeshes[id], p = players[id]; setMeshTeamArrow(mesh, shouldShowTeamArrow(id, p)); PVP_PEOPLE.outline(mesh, sideLine(id, p)); }
 }
 
-// One visible box per limb; the extra rings only let it bend at the existing joint. Everybody of the same build shares the shape.
-const _limbGeo = new Map();
-function limbGeo(width, height, depth, x, top, joint) {
-  const key=[width,height,depth,x,top,joint].join(); if(_limbGeo.has(key))return _limbGeo.get(key);
-  const geo=new THREE.BoxGeometry(width,height,depth,1,4,1); _limbGeo.set(key,geo);
-  const pos=geo.attributes.position, normal=geo.attributes.normal, uv=geo.attributes.uv;
-  const bottom=top-height, levels=[bottom,joint-.045,joint,joint+.045,top];
-  const indices=[], weights=[];
-  for(let i=0;i<pos.count;i++){
-    const level=Math.round((pos.getY(i)/height+.5)*4), y=levels[level];
-    pos.setXYZ(i,pos.getX(i)+x,y,pos.getZ(i));
-    if(Math.abs(normal.getY(i))<.5)uv.setY(i,(y-bottom)/height);
-    const bent=level<2?1:level===2?.5:0;
-    indices.push(0,1,0,0);weights.push(1-bent,bent,0,0);
-  }
-  geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));
-  geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
-  return geo;
-}
-function addSheetLimb(group, upper, lower, width, height, depth, x, top) {
-  const geo=limbGeo(width,height,depth,x,top,upper.position.y+lower.position.y);
-  const mesh=new THREE.SkinnedMesh(geo);
-  mesh.castShadow=true;mesh.frustumCulled=false;
-  group.add(mesh);group.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton([upper,lower]));
-  return mesh;
-}
-
+// A person: ten joints that bend, one shape on them (people.js), and a few empty places where a gun, a crown or an emote takes hold.
 function makePlayerMesh(name, isBot = false, team = 'enemy', skinId = 'default', opts = {}) {
-  const group = new THREE.Group();
-  // #50: dealt from the name, not from a local counter. `lookSeed` is for
-  // callers with a better seed than the name they display — the Kill Log
-  // theater labels every extra 'Player', and they would all be one person.
-  const look  = appearanceFor(opts.lookSeed != null ? opts.lookSeed : name);
-  const shirt = look.shirt;
-  const pant  = darkenColor(shirt, 0.55);
-  const skin  = look.tone;
-  const B = BODY;
-  const drawn = skinId === 'default' ? (team === 'ally' ? 'blank_blue' : 'blank_red') : skinId;
-  const sheet = PIXEL_SKINS[drawn]?.sheetDimensions;
-  const sharp = !!sheet || drawn === 'blank_blue' || drawn === 'blank_red';
-  const shapeGeo = sharp ? (w, h, d) => mcBoxGeo(w, h, d) : characterShapeGeo;
-  const Q = sheet || BLANK, sharpBox = (w, h, d, dy = 0) => mcBoxGeo(w, h, d, dy);
-
-  // Flat faces with softly rounded silhouettes; dimensions and joint anchors stay unchanged.
-  const mkMat = c => new THREE.MeshLambertMaterial({ color: c });
-  const mkCloth = c => new THREE.MeshLambertMaterial({color:c,map:charTex('cloth:plain',p=>p('#f8f8f8',0,0,16,16))});
-
-  // ── Head ──────────────────────────────────────────────────────────────────
-  // Six material slots are preserved, including the face on +Z.
-  const faceMat  = new THREE.MeshLambertMaterial({ map: faceTextureFor(skin) });
-  const headMats = [mkMat(skin), mkMat(skin), mkMat(skin), mkMat(skin), faceMat, mkMat(skin)];
-  const head = new THREE.Mesh(sharp ? sharpBox(Q.head, Q.head, Q.head, Q.headCenter - B.headY) : characterShapeGeo(B.headHalfW * 2, B.headH, B.headHalfD * 2,.08), headMats);
-  head.position.set(0, B.headY, 0); head.castShadow = true; group.add(head);
-
-  // Neck. The blocky body had none and its head floated; this is a short block
-  // that closes the gap, and it is a JOINT because the aim pitch bends it.
-  const neckMat = mkMat(skin);
-  const neck = new THREE.Mesh(mcBoxGeo(B.neckW, B.neckH, B.neckW), neckMat);
-  // No shadow: it is 0.15 m across and sits between a head and a chest that
-  // both cast. The shadow pass is a second draw of everything that casts it,
-  // and in The Nexus renderer.render is 96% of the frame's CPU — so only parts
-  // that change the silhouette earn a place in it (#53).
-  neck.position.set(0, B.neckY, 0); group.add(neck); if (sharp) neck.visible = false;   // (the sharp head sits straight on the torso)
-
-  // ── Torso ─────────────────────────────────────────────────────────────────
-  // One 0.55 x 0.65 x 0.30 block in the old model; two here, because the rig
-  // twists the chest and the hips must not come with it.
-  const torsoMat = mkCloth(shirt);
-  const torso = new THREE.Mesh(sharp ? sharpBox(Q.tw, Q.th, Q.td, (Q.torsoBot + Q.torsoTop) / 2 - B.torsoY) : characterShapeGeo(B.chestW, B.torsoH, B.chestD,.045), torsoMat);
-  torso.position.set(0, B.torsoY, 0); torso.castShadow = true; group.add(torso);
-
-  // Pelvis — trousers, so it takes the LEG colour.
-  const pelvisMat = mkCloth(pant);
-  const pelvis = new THREE.Mesh(sharp ? sharpBox(Q.tw, B.waist - Q.torsoBot, Q.td, (Q.torsoBot + B.waist) / 2 - B.pelvisY) : characterShapeGeo(B.pelvisW, B.pelvisH, B.chestD,.03), pelvisMat);
-  pelvis.position.set(0, B.pelvisY, 0); pelvis.castShadow = true; group.add(pelvis); if (sharp) pelvis.visible = false;   // (the sharp torso is one block from the legs to the shoulders)
-
-  // ── Arms ──────────────────────────────────────────────────────────────────
-  // shoulder → upper arm → ELBOW → forearm → WRIST → hand, plus a grip anchor
-  // in the right palm. The grip anchor is the point: a weapon parented there is
-  // actually HELD, where it used to be parked at a fixed body offset while the
-  // arm swung past it.
-  const armMeshes = [], armElbows = [], armWrists = [], armLimbs = [], hands = [];
-  [-1, 1].forEach(side => {
-    const pivot = sheet ? new THREE.Bone() : new THREE.Group();
-    pivot.position.set(side * B.shoulderHalf, B.shoulder, 0);
-    const elbow = sheet ? new THREE.Bone() : new THREE.Group();
-    elbow.position.y = -B.upperArm; pivot.add(elbow);
-    group.add(pivot);
-    if (sheet) armLimbs.push(addSheetLimb(group,pivot,elbow,Q.aw,Q.ah,Q.ad,side*(Q.tw+Q.aw)/2,Q.torsoTop));
-    else {
-      const upper = new THREE.Mesh(sharp ? sharpBox(Q.aw, Q.torsoTop - B.elbow, Q.ad) : characterShapeGeo(B.upperArmW, B.upperArm, B.upperArmW), mkCloth(shirt));
-      upper.position.y = sharp ? (Q.torsoTop + B.elbow) / 2 - B.shoulder : -B.upperArm / 2; if (sharp) upper.position.x = -side * (B.shoulderHalf - (Q.tw + Q.aw) / 2); upper.castShadow = true; pivot.add(upper);
-      const fore = new THREE.Mesh(sharp ? sharpBox(Q.aw, B.elbow - (Q.torsoTop - Q.ah), Q.ad) : characterShapeGeo(B.foreArmW, B.foreArm, B.foreArmW), mkCloth(shirt));
-      fore.position.y = sharp ? -(B.elbow - (Q.torsoTop - Q.ah)) / 2 : -B.foreArm / 2; if (sharp) fore.position.x = -side * (B.shoulderHalf - (Q.tw + Q.aw) / 2); fore.castShadow = true; elbow.add(fore);
-      armLimbs.push(upper,fore);
-    }
-    const wrist = new THREE.Group(); wrist.position.y = -B.foreArm; elbow.add(wrist);
-    const hand = new THREE.Mesh(shapeGeo(B.handW, B.handH, B.handW,.025), mkMat(skin));
-    hand.position.y = sheet ? Q.torsoTop-Q.ah-B.wrist+.022 : -B.handH / 2;
-    wrist.add(hand); if (sharp) hand.visible = false;   // the box arm ends in its own cuff
-    hands.push(hand);
-    armMeshes.push(pivot); armElbows.push(elbow); armWrists.push(wrist);
-  });
-  // Where a weapon is held. Pitched to cancel the firing arm's pose, so a prop
-  // parented here comes out level in the ready stance and then travels with the
-  // arm through every other one.
-  const gripR = new THREE.Group();
-  gripR.position.copy(hands[1].position);
-  gripR.rotation.set(GUN_HOLD.gripPitch + GUN_HOLD.upright, GUN_HOLD.gripYaw, 0);
-  armWrists[1].add(gripR);
-
-  // ── Legs ──────────────────────────────────────────────────────────────────
-  const legMeshes = [], legKnees = [], legAnkles = [], legFeet = [], legLimbs = [];
-  [-1, 1].forEach(side => {
-    const pivot = sheet ? new THREE.Bone() : new THREE.Group();
-    pivot.position.set(side * B.hipHalf, B.hip, 0);
-    const knee = sheet ? new THREE.Bone() : new THREE.Group();
-    knee.position.y = -B.thigh; pivot.add(knee);
-    group.add(pivot);
-    if (sheet) legLimbs.push(addSheetLimb(group,pivot,knee,Q.lw,Q.lh,Q.ld,side*Q.lw/2,Q.lh));
-    else {
-      const thigh = new THREE.Mesh(sharp ? sharpBox(Q.lw, Q.lh - B.knee, Q.ld) : characterShapeGeo(B.thighW, B.thigh, B.thighD), mkCloth(pant));
-      thigh.position.y = sharp ? (Q.lh + B.knee) / 2 - B.hip : -B.thigh / 2; if (sharp) thigh.position.x = -side * (B.hipHalf - (Q.tw - Q.lw) / 2); thigh.castShadow = true; pivot.add(thigh);
-      const shin = new THREE.Mesh(sharp ? sharpBox(Q.lw, B.knee, Q.ld) : characterShapeGeo(B.shinW, B.shin, B.shinD), mkCloth(pant));
-      shin.position.y = sharp ? -B.knee / 2 : -B.shin / 2; if (sharp) shin.position.x = -side * (B.hipHalf - (Q.tw - Q.lw) / 2); shin.castShadow = true; knee.add(shin);
-      legLimbs.push(thigh,shin);
-    }
-    // A real ankle joint, so the foot ROLLS about the ankle instead of spinning
-    // about the middle of the boot the way it did when the mesh was the pivot.
-    const ankle = new THREE.Group(); ankle.position.y = -B.shin; knee.add(ankle);
-    // Boots stay dark on every skin, so they are deliberately NOT in legLimbs.
-    const boot = new THREE.Mesh(mcBoxGeo(B.bootW, B.bootH, B.bootD), mkMat(0x241c18));
-    // Centred half a boot below the ankle, which puts the sole on y = 0 with
-    // the leg straight — the plant the gait solves against.
-    boot.position.set(0, -B.bootH / 2, B.bootZ); boot.castShadow = true; ankle.add(boot); if (sharp) boot.visible = false;   // (the sharp leg runs down to the floor)
-    legMeshes.push(pivot); legKnees.push(knee); legAnkles.push(ankle); legFeet.push(boot);
-  });
-
-  // ── Gear containers (see GEAR_FIT) ────────────────────────────────────────
-  const hf = GEAR_FIT.head, tf = GEAR_FIT.torso;
-  const gearHead = new THREE.Group();            // group space, head gear
-  gearHead.userData.hairChoice=HAIR_COMPATIBLE.has(skinId)?cleanHairChoice(opts.hair):null;
-  gearHead.scale.set(hf.s[0], hf.s[1], hf.s[2]);
-  // Parented to the HEAD, not the body. Everything in here — helmet, cap,
-  // visor, headphones, antenna — was a sibling of the skull in body space, so
-  // once #53 gave remote players a real aim pitch the head rotated inside gear
-  // still bolted to the shoulders. _addShades already knew this rule and said
-  // so in its comment; this family never followed it.
-  gearHead.position.y = -hf.s[1] * hf.y + (sharp ? Q.headCenter - B.headY : 0);
-  head.add(gearHead);
-  head._gear = gearHead;   // how _addSeedHair / _addShades find it from the head alone
-  const gearBody = new THREE.Group();            // group space, torso gear
-  gearBody.scale.set(tf.s[0], tf.s[1], tf.s[2]);
-  gearBody.position.y = B.fitTorsoY - tf.s[1] * tf.y;
-  group.add(gearBody);
-
-  // ── Apply skin (recolour + accessories) ───────────────────────────────────
-  // _gearHead BEFORE the skin, not after: cc_kingchaos calls setMeshCrown()
-  // from inside its own case, and without the container to land in the crown
-  // fell back to raw group space and floated 0.7 m over his head.
-  group._gearHead = gearHead;
+  const group = new THREE.Group(), B = BODY;
   // The default skin is The Blank, which carries the team's colour: allies blue, everyone else red (from the viewer's side).
-  applyCharacterSkin(drawn, {
-    group, head, headMats, faceMat, torso, torsoMat, pelvis, pelvisMat, neck, neckMat,
-    armLimbs, legLimbs, look, hands, feet: legFeet,
-    gearHead, gearBody,
-  });
-  // A hairstyle chosen on a skin that has headwear (a helmet, a cap, goggles, a visor): the choice wins. Hair used to be refused on
-  // every skin but three (HAIR_COMPATIBLE) because it poked through what was already on the head; now the headwear comes off and the
-  // hair goes on. Choosing nothing ("Skin Default") keeps the skin's own head exactly as it was.
-  {
-    const _hc = cleanHairChoice(opts.hair);
-    if (!sheet && _hc && !HAIR_COMPATIBLE.has(skinId)) {
-      for (const c of gearHead.children.slice()) {
-        gearHead.remove(c);
-        c.traverse(o => { if (o.geometry && !(o.userData && o.userData.sharedGeo)) o.geometry.dispose(); });
-      }
-      gearHead.userData.hairChoice = _hc;
-      if (_hc.style !== 'none') _addSeedHair({ _gear: gearHead }, _hc.style, parseInt(_hc.color, 16));
-    }
-  }
-  if (sharp) group.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });
+  const art = (skinId !== 'default' && PIXEL_SKINS[skinId]) || PIXEL_SKINS[team === 'ally' ? 'blank_blue' : 'blank_red'], Q = art.sheetDimensions || BLANK;
+  const put = (node, parent, x, y) => { node.position.set(x, y, 0); parent.add(node); return node; };
+  const bone = (parent, x, y) => put(new THREE.Bone(), parent, x, y), spot = (parent, x, y) => put(new THREE.Object3D(), parent, x, y);
+  const head = bone(group, 0, B.headY), neck = spot(group, 0, B.neckY), torso = bone(group, 0, B.torsoY), pelvis = spot(group, 0, B.pelvisY);
+  // The box arm ends in its own cuff: the hand is a place a little above that end.
+  const arm = side => { const top = bone(group, side * B.shoulderHalf, B.shoulder), elbow = bone(top, 0, -B.upperArm), wrist = spot(elbow, 0, -B.foreArm); return { top, elbow, wrist, hand: spot(wrist, 0, Q.torsoTop - Q.ah - B.wrist + 0.022) }; };
+  const leg = side => { const top = bone(group, side * B.hipHalf, B.hip), knee = bone(top, 0, -B.thigh); return { top, knee, ankle: spot(knee, 0, -B.shin) }; };
+  const aL = arm(-1), aR = arm(1), lL = leg(-1), lR = leg(1);
+  // Where a weapon is held. Pitched to cancel the firing arm's pose, so a prop parented here comes out level in the ready stance and then travels
+  // with the arm through every other one.
+  const gripR = spot(aR.wrist, 0, aR.hand.position.y); gripR.rotation.set(GUN_HOLD.gripPitch + GUN_HOLD.upright, GUN_HOLD.gripYaw, 0);
+  // Hair and the crown are laid out round a head half a metre wide at 1.85; this puts them on this one, and they turn with it.
+  const onHead = node => { node.scale.setScalar(B.fitScale); node.position.y = Q.headCenter - 1.85 * B.fitScale; return node; };
+  const hair = art.sheetDimensions ? null : cleanHairChoice(opts.hair), wig = hair && hair.style !== 'none' ? onHead(new THREE.Group()) : null;
+  if (wig) addHair(wig, hair.style, parseInt(hair.color, 16));
+  const body = PVP_PEOPLE.body(group, art, Q, [head, torso, aL.top, aL.elbow, aR.top, aR.elbow, lL.top, lL.knee, lR.top, lR.knee], wig ? [wig] : []);
+  if (wig) wig.traverse(o => { if (o.isMesh) { o.material.dispose(); if (!o.userData.sharedGeo) o.geometry.dispose(); } });
+  group._gearHead = onHead(new THREE.Object3D()); group._gearHead.position.y -= B.headY; head.add(group._gearHead);
   if (opts.crown) setMeshCrown(group, true);
-  // Hands take the head's colour: skin on most skins, gloves on the armoured
-  // ones. A drawn skin has already said what its hands are; only the recoloured
-  // ones take the head's colour.
-  if (!PIXEL_SKINS[skinId]) for (const h of hands) h.material.color.copy(headMats[0].color);
 
-  const tag = isBot ? null : opts.tag;
-
-  // ── Animation rig: joints + per-character walk state ──────────────────────
   group._rig = {
-    legL: legMeshes[0], legR: legMeshes[1],
-    kneeL: legKnees[0], kneeR: legKnees[1],
-    footL: legAnkles[0], footR: legAnkles[1],
-    armL: armMeshes[0], armR: armMeshes[1],
-    elbowL: armElbows[0], elbowR: armElbows[1],
-    wristL: armWrists[0], wristR: armWrists[1],
-    handL: hands[0], handR: hands[1],
-    head, torso, neck, pelvis, gripR, gearBody,
-    legHalf: sharp ? Q.ld / 2 : 0,                             // (half the depth of a box leg: its corner reaches the floor before a boot would)
-    // (for emotes: elbow to the end of the arm, half the chest's and head's depth, and where the head turns from)
-    foreReach: sharp ? B.elbow - (Q.torsoTop - Q.ah) : B.foreArm + B.handH * 0.6,
-    halfDepth: sharp ? Q.td / 2 : B.chestD / 2, headHalf: sharp ? Q.head / 2 : B.headHalfD, headPivot: sharp ? Q.torsoTop : B.torsoTop,
-    handColor: PIXEL_SKINS[drawn]?.hand,                       // (a drawn skin says what its hands are)
-    // Everything that wears the shirt colour, for callers that tint a whole
-    // body at once (the killcam paints the killer blue and the victim red).
-    // Read AFTER the skin has been applied, and flattened: a drawn skin
-    // replaces torso.material with one of its own, so capturing
-    // the pre-skin local left the chest orphaned and only the sleeves tinted.
-    bodyMats: [torso, ...armLimbs].flatMap(m => Array.isArray(m.material) ? m.material : [m.material]),
+    body, head, torso, neck, pelvis, gripR,
+    legL: lL.top, legR: lR.top, kneeL: lL.knee, kneeR: lR.knee, footL: lL.ankle, footR: lR.ankle,
+    armL: aL.top, armR: aR.top, elbowL: aL.elbow, elbowR: aR.elbow, wristL: aL.wrist, wristR: aR.wrist, handL: aL.hand, handR: aR.hand,
+    legHalf: Q.ld / 2,                                         // (half the depth of a box leg: its corner reaches the floor before a boot would)
+    // for emotes and the slide: elbow to the end of the arm, half the chest's and head's depth, where the head turns from, where the chest ends
+    foreReach: B.elbow - (Q.torsoTop - Q.ah), halfDepth: Q.td / 2, headHalf: Q.head / 2, headPivot: Q.torsoTop, headUp: Q.headCenter - B.headY, chestTop: Q.torsoTop - B.torsoY,
+    handColor: art.hand,
     phase: 0,            // walk-cycle phase
     speedSmooth: 0,      // smoothed horizontal speed
     blend: 0,            // 0 = standing, 1 = full walk (eased, so limbs don't snap)
     crouch: 0,           // 0 = standing, 1 = fully crouched/sliding
     prevX: null, prevZ: null, gaitDir: 1,
     tacticalAdvance: !!isBot,
-    // ── Per-character gait ──────────────────────────────────────────────────
-    // Identical bots stepping in perfect unison is the single loudest "these
-    // are machines" tell — louder than any missing joint. Give everyone their
-    // own phase, stride, swing size and slight left/right imbalance, drawn
-    // once at build time so a given character walks consistently.
+    // Nobody walks in step with anybody: everyone has their own phase, stride and swing, dealt once when they are made.
     gaitOffset: Math.random() * Math.PI * 2,
     gaitStride: 0.92 + Math.random() * 0.22,   // phase advanced per metre walked
     gaitAmp:    0.88 + Math.random() * 0.26,   // overall swing size
@@ -34686,9 +33199,7 @@ function makePlayerMesh(name, isBot = false, team = 'enemy', skinId = 'default',
     breathe:    Math.random() * Math.PI * 2,   // idle breathing, out of step with everyone
   };
   group._skinId = skinId;
-  group._tagKind = tag || null;
-  group._head = head; // crown attaches here
-
+  group._tagKind = (!isBot && opts.tag) || null;
   return group;
 }
 
@@ -34918,11 +33429,9 @@ function flinchCharacter(mesh, damage, dx, dz) {
 const _slideChestUp = new THREE.Vector3();
 const _slideAxisInHead = new THREE.Vector3();
 const _slideHeadInverse = new THREE.Quaternion();
+const _slideHeadBox = new THREE.Box3();
 function clearSlideHead(rig, weight) {
-  const { head, torso } = rig;
-  if (!head.geometry.boundingBox) head.geometry.computeBoundingBox();
-  if (!torso.geometry.boundingBox) torso.geometry.computeBoundingBox();
-  const box = head.geometry.boundingBox;
+  const { head, torso } = rig, box = _slideHeadBox, h = rig.headHalf; box.min.set(-h, rig.headUp - h, -h); box.max.set(h, rig.headUp + h, h);
   _slideChestUp.set(0, 1, 0).applyQuaternion(torso.quaternion);
   const axis = _slideAxisInHead.copy(_slideChestUp).applyQuaternion(_slideHeadInverse.copy(head.quaternion).invert());
   // Find the head corner closest to the chest cap, in the head's local box.
@@ -34930,7 +33439,7 @@ function clearSlideHead(rig, weight) {
                 + axis.y * (axis.y >= 0 ? box.min.y : box.max.y) * head.scale.y
                 + axis.z * (axis.z >= 0 ? box.min.z : box.max.z) * head.scale.z;
   const gap = _slideChestUp.dot(head.position) - _slideChestUp.dot(torso.position)
-            + closest - torso.geometry.boundingBox.max.y * torso.scale.y;
+            + closest - rig.chestTop * torso.scale.y;
   const TUCK = 0.075;                                                   // (the chin may settle that far into the collar: an upright head on a laid-back chest otherwise hangs off one corner)
   if (gap < -TUCK) {
     const by = (-gap - TUCK) * Math.min(1, weight * 2);
@@ -35556,10 +34065,9 @@ function animateCharacterMesh(mesh, dt, crouchTarget, slideTarget = 0, jumpTarge
     if (child._baseY === undefined) child._baseY = child.position.y;
     if (child._stanceBaseZ === undefined) child._stanceBaseZ = child.position.z;
     child.position.y = child._baseY + bobAmt;
-    if (child===rig.torso || child===rig.head || child===rig.neck || child===rig.armL || child===rig.armR || child===rig.gearBody) {
+    if (child===rig.torso || child===rig.head || child===rig.neck || child===rig.armL || child===rig.armR) {
       child.position.y = upperY(child._baseY) + bobAmt;
       child.position.z = child._stanceBaseZ + (child._baseY-BODY.waist)*Math.sin(stancePitch);
-      if (child === rig.gearBody) child.rotation.x = stancePitch;
     }
   }
   if (rig.jumpLift) { rig.armL.position.y += rig.jumpLift[0]; rig.armR.position.y += rig.jumpLift[1]; }   // (set from scratch above, every frame)
@@ -38488,7 +36996,6 @@ function poseTakeL(mesh, root, seconds) {
   // start from a body standing straight, whatever the walk or the weapon stance left
   for (const part of root.children) { if (part._baseY !== undefined) part.position.y = part._baseY; if (part._stanceBaseZ !== undefined) part.position.z = part._stanceBaseZ; }
   for (const j of [r.torso, r.neck, r.head, r.pelvis, r.wristL, r.wristR]) j?.rotation.set(0, 0, 0);
-  if (r.gearBody) r.gearBody.rotation.x = 0;
   let reach = 0;                                             // how far below the hips the lower foot hangs
   for (const [s, arm, elbow, leg, knee, foot, pose] of [[-1, r.armL, r.elbowL, r.legL, r.kneeL, r.footL, P.left], [1, r.armR, r.elbowR, r.legR, r.kneeR, r.footR, P.right]]) {
     const held = s < 0 ? TAKE_L.up : TAKE_L.across;
@@ -38508,7 +37015,7 @@ function poseTakeL(mesh, root, seconds) {
   // the L itself: a finger and thumb at the end of the left forearm (the sharp-edged skins hide their hands), upright and the right way
   // round to whoever is watching
   if (!mesh._emoteLs) {
-    const prop = new THREE.Group(), material = new THREE.MeshLambertMaterial({ color: r.handL.material.color });          // the character's own hand colour
+    const prop = new THREE.Group(), material = new THREE.MeshLambertMaterial({ color: r.handColor });          // the character's own hand colour
     for (const [w, h, x, y] of [[0.075, 0.28, -0.045, 0.13], [0.18, 0.075, 0.008, 0.012]]) {
       const finger = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.075), material); finger.position.set(x, y, 0); finger.userData.noSmooth = true; prop.add(finger);
     }
@@ -38555,7 +37062,7 @@ function emoteTurnAbout(part, q, y) {                         // turn a part (an
 }
 function emoteUpperBody(mesh, root, pitch, roll, y) {         // chest, head and arms together: a bend or a lean that cannot come apart
   const r = mesh._rig, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, roll));
-  const named = [r.torso, r.neck, r.head, r.armL, r.armR, r.gearBody], legs = [r.legL, r.legR, r.pelvis];
+  const named = [r.torso, r.neck, r.head, r.armL, r.armR], legs = [r.legL, r.legR, r.pelvis];
   const worn = root.children.filter(c => !named.includes(c) && !legs.includes(c) && !c.isSprite && !c.isSkinnedMesh && c.position.y > BODY.waist + 0.05);
   for (const part of [...named, ...worn]) if (part) emoteTurnAbout(part, q, y);
 }
@@ -38749,7 +37256,7 @@ function poseKatanaCombo(mesh, root, t) {
   }
   emoteUpperBody(mesh, root, P.lean, 0, BODY.waist);
   const twist = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), P.twist * 0.6);
-  for (const part of [r.torso, r.neck, r.gearBody, r.armL, r.armR]) if (part) emoteTurnAbout(part, twist, BODY.waist);
+  for (const part of [r.torso, r.neck, r.armL, r.armR]) if (part) emoteTurnAbout(part, twist, BODY.waist);
   emoteTurnAbout(r.head, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), P.head), r.headPivot || BODY.torsoTop);
   const blade = V(P.blade0, P.blade1, P.blade2).normalize(), grip = V(P.hand0, P.hand1, P.hand2);
   const free = V(P.other0, P.other1, P.other2).lerp(grip.clone().addScaledVector(blade, -0.13), clamp(P.two, 0, 1));
@@ -38879,7 +37386,7 @@ function poseLaugh(mesh, root, seconds) {
   const left = V(P.blue0, P.blue1, P.blue2).lerp(r.armR.position.clone().addScaledVector(down, 0.55).add(V(0, 0.12, 0.12)), clamp(P.plant, 0, 1)).lerp(V(0.3, 0.76, 0.03), clamp(P.hip, 0, 1) * (1 - clamp(P.plant, 0, 1)));
   emoteArmTo(r, -1, right, V(-1, -0.55, -0.15)); emoteArmTo(r, 1, left, V(1, -0.2, -0.45));
   if (!mesh._emoteFinger) {
-    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.17, 0.065), new THREE.MeshLambertMaterial({ color: r.handL.material.color })); finger.userData.noSmooth = true; r.elbowL.add(finger); mesh._emoteFinger = finger;
+    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.17, 0.065), new THREE.MeshLambertMaterial({ color: r.handColor })); finger.userData.noSmooth = true; r.elbowL.add(finger); mesh._emoteFinger = finger;
     mesh._emoteHaHa = [0, 1, 2].map(() => { const word = laughWord(); mesh.add(word); return word; });
   }
   mesh._emoteFinger.visible = P.point > 0.55; mesh._emoteFinger.position.set(0, -(r.foreReach || 0.3) - 0.1, 0);
@@ -39162,7 +37669,6 @@ function poseEmotePack(mesh, root, def, t) {
   // start from a body standing straight, whatever the walk or the weapon stance left
   for (const part of root.children) { if (part._baseY !== undefined) part.position.y = part._baseY; if (part._stanceBaseZ !== undefined) part.position.z = part._stanceBaseZ; }
   for (const j of [r.torso, r.neck, r.head, r.pelvis, r.legL, r.legR, r.kneeL, r.kneeR, r.footL, r.footR, r.wristL, r.wristR]) j?.rotation.set(0, 0, 0);
-  if (r.gearBody) r.gearBody.rotation.x = 0;
   for (const [s, arm, elbow] of [[-1, r.armL, r.elbowL], [1, r.armR, r.elbowR]]) { arm.rotation.set(0, 0, s * 0.06); elbow.rotation.set(-0.1, 0, 0); }
   const head = (pitch, yaw = 0, roll = 0) => emoteTurnAbout(r.head, new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), r.headPivot || BODY.torsoTop);
   const arm = (s, hand, pole, w = k) => emoteArm(r, s, hand, pole, w);
@@ -39298,7 +37804,7 @@ function poseEmotePack(mesh, root, def, t) {
   // block in the middle of the arm's end read as a different finger altogether.) It stays upright whatever the arm does.
   if (def.id === 'thumbs_up') {
     if (!mesh._emoteThumb) {
-      const tone = new THREE.Color(r.handColor ?? r.handR.material.color);
+      const tone = new THREE.Color(r.handColor);
       const skin = new THREE.MeshLambertMaterial({ color: tone }), crease = new THREE.MeshLambertMaterial({ color: tone.clone().multiplyScalar(0.35) });
       const fist = new THREE.Group();
       const block = (material, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); m.position.set(x, y, z); m.userData.noSmooth = true; fist.add(m); return m; };
@@ -42616,7 +41122,7 @@ function openKillTheater(index) {
     // Tint shirt + arms to the team color for at-a-glance identification.
     const tint = isKiller ? 0x3a72d6 : isVictim ? 0xd63a3a : 0x9a9a9a;
     if (body._rig) {
-      body._rig.bodyMats.forEach(m => m.color.setHex(tint));
+      PVP_PEOPLE.outline(body, isKiller ? 'ally' : isVictim ? 'enemy' : null);
       body._rig.holdsGun = isKiller; // killer keeps the weapon arm raised
     }
     // Give the killer a visible weapon in hand (generic gun, barrel along -Z).
@@ -48585,8 +47091,7 @@ function refreshViewArms() {
   try { id = mySkin; } catch (e) {}          // mySkin is declared much later; at load there is only the default
   const art = PIXEL_SKINS[id] || PIXEL_SKINS.default;   // comic-cast and seeded skins have no drawn art: the operator's sleeves
   if (!art) return;
-  const set = (m, painter, key) => { m.map = charTex(key, painter); m.color.setHex(0xffffff); m.needsUpdate = true; };
-  if (art.armF) set(M.f, art.armF, 'vmf:' + art._id);
+  M.f.map = sleeveTexture(art); M.f.color.setHex(0xffffff); M.f.needsUpdate = true;
   M.hand.color.setHex(typeof art.hand === 'number' ? art.hand : 0xdcae86);
 }
 function addViewArms(root) {
@@ -56697,7 +55202,7 @@ function flashDamagedCharacter(mesh){
   if(!state){
     state={parts:[],materials:new Set(),originalByTint:new Map(),timer:null};
     const clones=new Map(),objects=new Set(),rig=mesh._rig;
-    const roots=rig?['head','torso','neck','pelvis','legL','legR','armL','armR','handL','handR'].map(k=>rig[k]).filter(Boolean):[mesh];
+    const roots=rig?['head','torso','neck','pelvis','legL','legR','armL','armR','body'].map(k=>rig[k]).filter(Boolean):[mesh];
     for(const root of roots)root.traverse(o=>{
       if(!o.isMesh||!o.material||objects.has(o)||!rig&&!mesh._ragdollVisual&&o.material!==mesh._bodyMat)return;
       objects.add(o);
@@ -60857,7 +59362,7 @@ function humanTagKind(p) {
   return null;
 }
 function renderedSkinForPlayer(p, skin = p && p.skin) {
-  if (p && p.isBot && selectedModeConfig?.type !== 'lobby') return (ZOMBIE_SKIN_IDS.includes(p.skin) || p.skin === 'jugger') && PIXEL_SKINS[p.skin] ? p.skin : 'default';   // (a zombie has a skin of its own)
+  if (p && p.isBot && selectedModeConfig?.type !== 'lobby') return PIXEL_SKINS[p.skin] ? p.skin : 'default';      // (everybody comes as themselves)
   const rc = _remoteCustomSkin(p, skin);
   if (rc) return rc;
   return resolveSkinId(skin);
@@ -60886,7 +59391,7 @@ function disposeBody(obj) {
     if (o.isSkinnedMesh) o.skeleton.dispose();
     if (o.geometry && !(o.userData && o.userData.sharedGeo)) o.geometry.dispose();
     const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
-    for (const m of ms) m.dispose();
+    if (!o.userData.sharedLook) for (const m of ms) m.dispose();
   });
 }
 function armRemoteMesh(mesh, weaponId, skinId) {
@@ -65378,7 +63883,7 @@ const DEFAULT_TEAMMATE_PLAYSTYLE = { personality:'tactician', speedMult:1.0, aim
 // visually distinct and recognizable as their character.
 const TEAMMATE_SKINS = {
   kingchaos:'cc_kingchaos', luckylarry:'cc_lucky', grandmaster:'cc_grandmaster', mirage:'cc_mirage',
-  bot47:'cc_bot', bot604:'cc_bot', rager:'cc_rager', duckguy:'cc_duck',
+  bot47:'cc_bot', bot604:'cc_bot604', rager:'cc_rager', duckguy:'cc_duck',
   combatmedic:'cc_medic', juicebox:'cc_juicebox', sharpshooter:'cc_sharpshooter', ladymayhem:'cc_ladymayhem',
   jinx:'cc_jinx', pandora:'cc_pandora', wildfire:'cc_wildfire', anarchy:'cc_anarchy',
   professional:'cc_professional', afkguy:'cc_afk', ragebaiter:'cc_ragebaiter', noskill:'cc_noskill',
@@ -65387,6 +63892,7 @@ const TEAMMATE_SKINS = {
   mrsuspicious:'cc_suspicious', thesweat:'cc_sweat', janitor:'cc_janitor', timekeeper:'cc_timekeeper',
   wildcard:'cc_wildcard', panicpanda:'cc_panic', dramaqueen:'cc_drama', shadow:'shadow', pixelboy:'cc_pixel',
 };
+const DRAWN_LOOKS = Object.keys(SHEET_CHARACTER_ART).filter(id => PIXEL_SKINS[id]);      // Nova, Ember, Raven and the rest: for whoever has no name of the cast
 
 
 // ── 🧠 Character match-memory ───────────────────────────────────────────────
@@ -65596,6 +64102,7 @@ function spawnGameBots() {
         .filter(id => !draftedAllies.includes(id) && !draftedEnemies.includes(id))
         .sort(() => Math.random() - 0.5);
 
+  const looks = []; let lap = 0;                             // the drawn characters nobody wears yet
   const makeBot = (idx, team) => {
     const isAlly   = team === 'ally';
     const count    = isAlly ? allies : enemies;
@@ -65640,16 +64147,10 @@ function spawnGameBots() {
     const botUtilityId   = fixedM4Tower ? 'frag' : _nmKit ? _nmKit.utility : chooseBotSupportId(_playstyle?.utility);
 
     // ── Create locally RIGHT NOW (no network round-trip needed) ──────────
-    // Lobby 13 keeps the named cast's looks. Actual match bots all wear the
-    // default tactical Operator skin so the battlefield reads like a squad.
+    // Everybody comes as themselves: a name of the cast in its own clothes, the rest as one of the drawn characters, nobody twice.
     let botSkin;
-    if (selectedModeConfig.type === 'lobby' && _teammateChar && tmId) {
-      botSkin = TEAMMATE_SKINS[tmId] || (isAlly ? 'soldier' : 'swat');
-    } else if(isLobbyVisitor) {
-      botSkin=['recruit','spiky','swat','default'][visitorIndex%4];
-    } else {
-      botSkin = 'default';
-    }
+    if (_teammateChar && TEAMMATE_SKINS[tmId]) botSkin = TEAMMATE_SKINS[tmId];
+    else { if (!looks.length) { looks.push(...DRAWN_LOOKS); lap++; } botSkin = looks.splice(Math.random() * looks.length | 0, 1)[0]; if (selectedModeConfig.type !== 'lobby' && !lobbyPick) name = SKINS.find(s => s.id === botSkin).name + (lap > 1 ? ' ' + lap : ''); }
     const startHp = selectedModeConfig.botHp || (_playstyle && _playstyle.hp) || 300;
     const pData = { id, name, isBot: true, team, weaponId, ownerId: myId, skin: botSkin,
                     x: sx, y: 1, z: sz, rotY: 0, rotX: 0,
@@ -65691,7 +64192,7 @@ function spawnGameBots() {
     const botDPS = WEAPON_DPS_CACHE[weaponId] || 150;
     gameBots.push({ id, team, weaponId, spawnWeaponId: weaponId, x: sx, z: sz, rotY: 0, hp: startHp, maxHp: startHp,
                     // 🎭 Teammate playstyle flavor + which drafted character (if any) this bot is
-                    speedMult: (_playstyle && _playstyle.speedMult) || 1, playstyle: _playstyle, charId: tmId || null,
+                    speedMult: (_playstyle && _playstyle.speedMult) || 1, playstyle: _playstyle, charId: tmId || null, skin: botSkin,
                     // Every lobby regular can join a pad, including a full 10v10 roster.
                     _lobbyVisitor: isLobbyVisitor,
                     _wantsDuel: selectedModeConfig.type === 'lobby',
@@ -65827,7 +64328,7 @@ function updateJuggBoss() {
 }
 function juggDressBot(bot, isJugg) {            // his plate and his size, or an ordinary hunter's body: the mesh is rebuilt each round
   const p = players[bot.id]; if (!p) return;
-  p.skin = isJugg ? 'jugger' : 'default';
+  p.skin = isJugg ? 'jugger' : bot.skin || 'default';
   const old = remoteMeshes[bot.id];
   if (old) { scene.remove(old); try { disposeBody(old); } catch (e) {} }
   spawnRemotePlayer({ ...p, team: bot.team, x: bot.x, z: bot.z });
