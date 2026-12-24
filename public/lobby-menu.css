@@ -21,6 +21,7 @@ body.touch-ui #controls-hint { display: none; }
 /* Nothing in your hands: no ammo, no weapon slots, no fire / aim / reload buttons. Settings lives on the bar. */
 body.lobby-unarmed #kills, body.lobby-unarmed #ammo, body.lobby-unarmed #ammo-hint, body.lobby-unarmed #weapon-selector, body.lobby-unarmed #floating-settings-btn,
 body.lobby-unarmed #btn-fire, body.lobby-unarmed #btn-ads, body.lobby-unarmed #btn-reload-mobile, body.lobby-unarmed #btn-ability,
+body.lobby-unarmed #btn-prev-weapon, body.lobby-unarmed #btn-next-weapon { display: none !important; }
 body.lobby-unarmed:not(.touch-ui) #lobby-prompt { bottom: 122px; }
 
 /* The backpack: a window of windows.css. */
