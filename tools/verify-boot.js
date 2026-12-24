@@ -120,7 +120,7 @@ try {
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'pixel-textures.js'), 'utf8'), { filename: 'public/pixel-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'arena-character-textures.js'), 'utf8'), { filename: 'public/arena-character-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'map-shapes.js'), 'utf8'), { filename: 'public/map-shapes.js' });   // (map outlines)
-  for (const file of ['flame-rules.js','flame-effects.js','blackout-collection.js','fission-disc.js','radiation.js','chronos-engine.js', 'arsenal-remodels.js', 'collection-wraps.js', 'impossible-round4.js', 'impossible-round5.js', 'clockwork-requiem.js', 'hungry-garden.js', 'impossible-skins.js', 'match-mvp.js']) {
+  for (const file of ['draw-less.js','specks.js','flame-rules.js','flame-effects.js','blackout-collection.js','fission-disc.js','radiation.js','chronos-engine.js', 'arsenal-remodels.js', 'collection-wraps.js', 'impossible-round4.js', 'impossible-round5.js', 'clockwork-requiem.js', 'hungry-garden.js', 'impossible-skins.js', 'match-mvp.js']) {
     if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
   }
   if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
@@ -2831,7 +2831,7 @@ if (ok && process.argv.includes('--thirdperson')) {
     for (const id of ['ak20', 'minigun', 'pistol', 'sg8', 'srx', 'bat', 'frag', 'knife']) {
       let g = null;
       try { g = makeRealWorldGun(id); } catch (e) { issues.push(id + ' threw: ' + e.message); continue; }
-      if (!g) { issues.push(id + ': no real model (would fall back to the stand-in)'); continue; }
+      if (!g) { issues.push(id + ': no model'); continue; }
       let meshes = 0, hand = false, len = 0;
       const box = new THREE.Box3(); g.updateMatrixWorld(true); box.setFromObject(g);
       g.traverse(o => { if (o.isMesh) { meshes++; for (let p = o; p; p = p.parent) if (p.userData && p.userData.vmHand) hand = true; } });
@@ -2848,14 +2848,16 @@ if (ok && process.argv.includes('--thirdperson')) {
     players.tp_owner = { id: 'tp_owner', wrap: 'gold' };
     try {
       armRemoteMesh(mesh, 'ak20');
-      if (!mesh._gun || !mesh._gun.userData.realGun) issues.push('the body did not get the real gun');
-      if (mesh._gun && mesh._gun._wrapKey !== 'gold') issues.push('the owner\\'s wrap was not put on the gun');
+      if (!mesh._gun) issues.push('the body did not get the gun');
+      if (mesh._gunWrap !== 'gold') issues.push('the owner\\'s wrap was not put on the gun');
+      let draws = 0; mesh._gun.traverse(o => { if (o.isMesh) draws++; });
+      if (draws > 12) issues.push('a gun in somebody\\'s hands is ' + draws + ' draws: its parts were not joined');
       const geo = [];
       mesh._gun.traverse(o => { if (o.isMesh) geo.push(o.geometry); });
       armRemoteMesh(mesh, 'pistol');                          // a swap throws the old prop away
       if (geo.some(g => g.attributes === undefined)) issues.push('shared geometry was disposed');
-      players.tp_owner.wrap = null; dressRemoteGun(mesh);
-      if (mesh._gun._wrapKey !== 'default') issues.push('taking the wrap off did not reach the gun');
+      players.tp_owner.wrap = null; armRemoteMesh(mesh, 'pistol');
+      if (mesh._gunWrap !== 'default') issues.push('taking the wrap off did not reach the gun');
     } finally { delete players.tp_owner; }
     // MY wrap is on MY viewmodel; a body that wears nothing must not inherit it (it used to: the prop was cloned
     // from the dressed viewmodel's materials, so every bot held the local player's wrap). Compare what a plain body
@@ -3458,7 +3460,7 @@ if (ok && process.argv.includes('--flare')) {
 if (ok && process.argv.includes('--heldskin')) {
   const rep = vm.runInThisContext(`(() => {
     const issues = [], r = { total: 0, shown: 0, same: [], failed: [] };
-    const sig = g => { const a = []; g.traverse(o => { if (o.isMesh) a.push(o.geometry.uuid); }); return a.join(','); };
+    const sig = g => { const a = []; g.traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position.array; a.push(p.length + ':' + p.reduce((n, v, i) => n + v * (i % 7 + 1), 0).toFixed(4)); } }); return a.join(','); };   // (every build is a new shape, so it is the points that tell)
     const check = (list, key) => {
       for (const s of list) {
         const base = s[key]; r.total++;
@@ -3852,9 +3854,6 @@ if (ok && process.argv.includes('--remote-grips')) {
       if(body._gun!==before||body._gun.parent!==body._rig.gripR)issues.push(item.id+': duplicate or detached attachment');
       disposeBody(body);
     }
-    const fallback=makeBotWeaponProp('ak20');
-    if(!fallback.userData.gripCentered)issues.push('fallback rifle still uses receiver origin');
-    disposeBody(fallback);
     return issues;
   })()`);
   if(issues.length){ok=false;console.log(issues.join('\n'));}

@@ -7626,94 +7626,35 @@ function _meshesHeldByMechanics() {
   for (const d of mapDestructibles) d.mesh?.traverse(o => { if (o.isMesh) held.add(o); });
   return held;
 }
+// Paints are alike when everything you can see of them is. Shared metre-scaled surface pictures can be joined with their UVs intact; custom artwork and
+// things with several paints keep their own draw. (weatherMapGroup swaps every opaque Lambert for a cached vertexColors Phong when a map loads.)
+function _paintKey(o) {
+  const m = o.material, a = o.geometry?.attributes;
+  if (!m || Array.isArray(m) || !a?.position || (m.map && (!m.map.userData.mapSurface || !a.uv)) || (m.vertexColors && !a.color)) return null;
+  if (!m.isMeshLambertMaterial && !m.isMeshPhongMaterial && !(m.isMeshBasicMaterial && !m.transparent)) return null;
+  return [m.type, m.color.getHex(), m.transparent, +m.opacity.toFixed(3), m.depthWrite, m.blending, m.fog, m.flatShading, m.vertexColors, m.shininess | 0, m.specular?.getHex(), m.side,
+    m.map?.uuid, m.emissive?.getHex(), m.emissiveIntensity, o.castShadow, o.receiveShadow, o.renderOrder, o.userData.mapGlow].join('|');
+}
 function mergeMapStatics(name, held) {
   const group = MAP_GROUPS[name];
   if (!group || group._merged) return 0;
   group.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
-  const buckets = new Map();
+  const home = group.matrixWorld.clone().invert(), alike = new Map();
   group.traverse(o => {
-    if (!o.isMesh || !o.userData || !o.userData.mapStatic) return;
-    if (held.has(o)) return;
-    // Invisible on purpose: addRamp builds its slope out of hidden step boxes
-    // that exist only to be collided with, and lobby13 and base_raid both use
-    // it. Merging drops per-mesh `visible`, so baking those into a visible
-    // mesh put a bright orange staircase through the hub's test ramp. They
-    // cost no draw call as they are, which is the whole point of merging.
-    if (o.visible === false) return;
-    const mat = o.material;
-    // Shared metre-scaled surface textures can merge with their UVs intact.
-    // Custom artwork and multi-material objects still keep their own draw call.
-    //
-    // Phong as well as Lambert, and this is not hypothetical: weatherMapGroup
-    // swaps every opaque Lambert on every map for a cached vertexColors Phong,
-    // and it runs at load — so by the time a map is activated and merged there
-    // is not one Lambert left on it. Testing for Lambert alone merged exactly
-    // nothing, silently, while still setting the _merged flag.
-    if (!mat || Array.isArray(mat) || (mat.map && !mat.map.userData.mapSurface)) return;
-    if (!mat.isMeshLambertMaterial && !mat.isMeshPhongMaterial) return;
-    const g = o.geometry;
-    if (!g || !g.attributes || !g.attributes.position) return;
-    // vertexColors reads a per-vertex attribute that _weatherGeometry adds; a
-    // mesh missing it would render with whatever the merged buffer happened to
-    // hold at those indices.
-    if (mat.vertexColors && !g.attributes.color) return;
-    if (mat.map && !g.attributes.uv) return;
-    const key = [mat.type, mat.color.getHex(), mat.transparent ? 1 : 0, +mat.opacity.toFixed(3),
-                 mat.flatShading ? 1 : 0, mat.vertexColors ? 1 : 0, mat.shininess | 0,
-                 mat.specular ? mat.specular.getHex() : -1, mat.side,
-                 mat.map ? mat.map.uuid : '', mat.emissive ? mat.emissive.getHex() : 0, mat.emissiveIntensity ?? 1,
-                 o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0].join('|');
-    let b = buckets.get(key);
-    if (!b) { b = { mat, list: [] }; buckets.set(key, b); }
-    b.list.push(o);
+    // (hidden on purpose: addRamp builds its slope out of step boxes that exist only to be collided with)
+    if (!o.isMesh || !o.userData?.mapStatic || o.visible === false || held.has(o)) return;
+    const key = _paintKey(o); if (key) (alike.get(key) || alike.set(key, []).get(key)).push(o);
   });
   let saved = 0;
-  const local = new THREE.Matrix4();
-  for (const b of buckets.values()) {
-    if (b.list.length < 2) continue;
-    let n = 0;
-    const parts = [];
-    for (const o of b.list) {
-      const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone());
-      local.copy(inv).multiply(o.matrixWorld);
-      g.applyMatrix4(local);
-      if (!g.attributes.normal) g.computeVertexNormals();
-      parts.push(g); n += g.attributes.position.count;
-    }
-    const wantColor = !!b.mat.vertexColors;
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-    const col = wantColor ? new Float32Array(n * 3) : null;
-    const uv = b.mat.map ? new Float32Array(n * 2) : null;
-    let at = 0;
-    for (const g of parts) {
-      pos.set(g.attributes.position.array, at * 3);
-      nor.set(g.attributes.normal.array, at * 3);
-      if (col) col.set(g.attributes.color.array, at * 3);
-      if (uv) uv.set(g.attributes.uv.array, at * 2);
-      at += g.attributes.position.count;
-      g.dispose();
-    }
-    const merged = new THREE.BufferGeometry();
-    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    if (col) merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    if (uv) merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    merged.computeBoundingBox(); merged.computeBoundingSphere();
-    const mesh = new THREE.Mesh(merged, b.mat);
-    mesh.castShadow = b.list[0].castShadow; mesh.receiveShadow = b.list[0].receiveShadow;
-    mesh.userData.mapMerged = true;
-    for (const o of b.list) {
-      if (o.parent) o.parent.remove(o);
-      o.geometry.dispose();
-      // The materials are NOT disposed. weatherMapGroup hands out cached Phong
-      // materials from _mapMatCache, so the one on this box may be the same
-      // object another box — on another map, not yet merged — is still using.
-      // Dropping the reference is enough; the GPU program goes with the last
-      // mesh that used it.
-    }
-    group.add(mesh);
-    saved += b.list.length - 1;
+  for (const list of alike.values()) {
+    if (list.length < 2) continue;
+    const first = list[0], mat = first.material;
+    const mesh = new THREE.Mesh(PVP_DRAW.join(list.map(o => ({ geometry: o.geometry, matrix: home.clone().multiply(o.matrixWorld) })), { uv: !!mat.map, color: mat.vertexColors }), mat);
+    mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
+    mesh.userData.mapMerged = true; if (first.userData.mapGlow) mesh.userData.mapGlow = true;
+    // The paints are NOT disposed: weatherMapGroup hands out cached ones, so another box, on another map, may be using the same.
+    for (const o of list) { o.removeFromParent(); o.geometry.dispose(); }
+    group.add(mesh); saved += list.length - 1;
   }
   group._merged = true;
   return saved;
@@ -36224,7 +36165,7 @@ function _wsApplyLook(skin, mats, wrapMats = mats) {
       if (look.glow && m.emissive && t.glow) { m.emissive.setHex(0xffffff); m.emissiveMap = t.glow; m.emissiveIntensity = 1.1; }
       if (look.env && 'envMapIntensity' in m) m.envMapIntensity = look.env;
       if (look.bump && t.bump) { m.bumpMap = t.bump; m.bumpScale = look.bump.amount; }
-      if (look.pulse && m.emissive && t.glow) { (m.userData = m.userData || {}).wsPulse = look.pulse; _wsPulseMats.add(m); }
+      if (look.pulse && m.emissive && t.glow) { (m.userData = m.userData || {}).wsPulse = look.pulse; if (!_wsPulseMats.has(m)) { _wsPulseMats.add(m); m.addEventListener('dispose', () => _wsPulseMats.delete(m)); } }
     }
     if (look || skin?.wrap || had) m.needsUpdate = true;
   });
@@ -38213,22 +38154,26 @@ function _blankFinish(ctx, key) {
   const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.generateMipmaps = true; if (srgb && 'colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace; return t; };
   return { glow: tex(G.c, true), orm: tex(M.c, false) };
 }
-function charMat(key, draw) {
-  const map = charTex(key, draw);
-  if (_blankKey(key) && map.userData.orm) {                       // brushed metal: roughness and metalness painted per pixel, the team colour and the visor strip glow
-    return new THREE.MeshStandardMaterial({ map, roughnessMap: map.userData.orm, metalnessMap: map.userData.orm, roughness: 1, metalness: 1,
-      emissive: 0xffffff, emissiveMap: map.userData.glow, emissiveIntensity: 1, envMapIntensity: 1.6 });
+const charMat = (key, draw) => charMaterial(charTex(key, draw));
+function charMaterial(map) {
+  const { orm, glow } = map.userData;
+  if (orm) {                       // brushed metal: roughness and metalness painted per pixel, the team colour and the visor strip glow
+    return new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1,
+      emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 1, envMapIntensity: 1.6 });
   }
   return new THREE.MeshLambertMaterial({ map });
 }
-// BoxGeometry material order is +X −X +Y −Y +Z −Z: right, left, top, bottom,
-// front, back. A face left out falls back to the part's plain colour.
-function charFaceMats(id, f) {
-  return [
-    charMat(id + ':r', f.right || f.side), charMat(id + ':l', f.left || f.side),
-    charMat(id + ':t', f.top),             charMat(id + ':b', f.bottom),
-    charMat(id + ':f', f.front),           charMat(id + ':k', f.back),
-  ];
+// Dresses a box: a picture for every side, all six on one sheet (draw-less.js), so that it is one draw. A face left out falls back to the part's plain colour.
+const _charSheets = new Map();
+function dressBox(mesh, id, f) {
+  let sheet = _charSheets.get(id);
+  if (!sheet) {
+    const sides = [f.right || f.side, f.left || f.side, f.top, f.bottom, f.front, f.back].map((draw, i) => charTex(id + ':' + 'rltbfk'[i], draw));
+    _charSheets.set(id, sheet = PVP_DRAW.sheet(sides));
+    if (sides[0].userData.orm) for (const layer of ['orm', 'glow']) sheet.userData[layer] = PVP_DRAW.sheet(sides.map(t => t.userData[layer]));
+  }
+  mesh.material = charMaterial(sheet);
+  mesh.geometry = PVP_DRAW.sheetBox(mesh.geometry, sheet.image.width / 4);
 }
 
 // ── 🎨 The pixel skins ──────────────────────────────────────────────────────
@@ -38573,10 +38518,10 @@ function applyPixelSkin(art, parts) {
   const { group, head, torso, armLimbs, legLimbs, hands, feet, neck, pelvis } = parts;
   if (art.sheetFaces) {
     const f=art.sheetFaces;
-    head.material=charFaceMats('h:'+art._id,f.head);
-    torso.material=charFaceMats('t:'+art._id,f.torso);
-    for(const arm of armLimbs) arm.material=charFaceMats('a:'+art._id,f.arm);
-    for(const leg of legLimbs) leg.material=charFaceMats('g:'+art._id,f.leg);
+    dressBox(head,'h:'+art._id,f.head);
+    dressBox(torso,'t:'+art._id,f.torso);
+    for(const arm of armLimbs) dressBox(arm,'a:'+art._id,f.arm);
+    for(const leg of legLimbs) dressBox(leg,'g:'+art._id,f.leg);
     return;
   }
   // Hair, caps and helmets are authored in the blocky rig's own coordinates, so
@@ -38584,24 +38529,18 @@ function applyPixelSkin(art, parts) {
   // to the HEAD, so a helmet turns with the skull instead of staying bolted to
   // the shoulders when the head pitches (#53's aim pitch exposed that).
   const gh = group._gearHead || group;
-  head.material = charFaceMats('h:' + art._id, art.head);
+  dressBox(head, 'h:' + art._id, art.head);
   // The neck wears whatever is over the head — balaclava, hood, collar. A
   // masked operator with a bare pink neck was the loudest thing wrong here.
   if (neck) neck.material = charMat('n:' + art._id, art.head.side);
-  torso.material = charFaceMats('t:' + art._id, art.torso);
-  // armLimbs is [upperL, foreL, upperR, foreR]; legLimbs is [thighL, shinL, …]
-  armLimbs.forEach((m, i) => {
-    const lower = i % 2, front = lower ? art.armF : art.armU, side = lower ? art.armFS : art.armUS;
-    m.material = side ? charFaceMats('a' + lower + ':' + art._id, { front, back: front, side, top: (!lower && art.armUT) || side, bottom: side })   // a skin that draws the sides of its limbs
-                      : charMat('a' + lower + ':' + art._id, front);
-  });
-  legLimbs.forEach((m, i) => {
-    const lower = i % 2, front = lower ? art.shin : art.leg, side = lower ? art.shinS : art.legS;
-    m.material = side ? charFaceMats('g' + lower + ':' + art._id, { front, back: front, side, top: side, bottom: side })
-                      : charMat('g' + lower + ':' + art._id, front);
-  });
+  dressBox(torso, 't:' + art._id, art.torso);
+  // armLimbs is [upperL, foreL, upperR, foreR]; legLimbs is [thighL, shinL, …]. `side`: a skin that draws the sides of its limbs.
+  const limb = (m, id, front, side, top = side) => { if (side) dressBox(m, id, { front, back: front, side, top, bottom: side }); else m.material = charMat(id, front); };
+  armLimbs.forEach((m, i) => i % 2 ? limb(m, 'a1:' + art._id, art.armF, art.armFS) : limb(m, 'a0:' + art._id, art.armU, art.armUS, art.armUT || art.armUS));
+  legLimbs.forEach((m, i) => i % 2 ? limb(m, 'g1:' + art._id, art.shin, art.shinS) : limb(m, 'g0:' + art._id, art.leg, art.legS));
   // The pelvis wears the trousers, so it takes the thigh texture.
-  if (pelvis) pelvis.material = art.pelvisFaces ? charFaceMats('p:' + art._id, art.pelvisFaces) : art.pelvis ? charMat('p:' + art._id, art.pelvis) : charMat('g0:' + art._id, art.leg);
+  if (pelvis && art.pelvisFaces) dressBox(pelvis, 'p:' + art._id, art.pelvisFaces);
+  else if (pelvis) pelvis.material = art.pelvis ? charMat('p:' + art._id, art.pelvis) : charMat('g0:' + art._id, art.leg);
   const blankArt = art._id === 'default' || art._id === 'blank_red' || art._id === 'blank_blue';      // The Blank's hands and boots are metal too
   const metal = (color, rough) => new THREE.MeshStandardMaterial({ color, metalness: 0.72, roughness: rough, envMapIntensity: 1.6 });
   for (const h of hands) h.material = blankArt ? metal(art.hand, 0.32) : new THREE.MeshLambertMaterial({ color: art.hand });
@@ -39119,13 +39058,12 @@ function addDefaultAutoAimer(model, weapon) {
 //   • faceted rocks and gems raised to a smooth detail level, and flat shading switched off.
 // Identical parts share one geometry, so a belt of fifty rounds costs one.
 const _smoothGeoCache = new Map();
-function _roundedBox(w, h, d, radius, segments = 6) {
+function _roundedBox(w, h, d, radius) {
   const hw = w / 2, hh = h / 2, hd = d / 2;   // (callers pass the size they want, grown or not)
   const m3 = Math.min(w, h, d), r = Math.max(0.0008, Math.min(radius ?? 0.016, m3 * (radius === undefined ? .32 : .45)));
-  const g = new THREE.BoxGeometry(w, h, d, segments, segments, segments), pos = g.attributes.position, nor = g.attributes.normal;
-  // 7 vertices an axis: centre, the two that end the flat face, the two half-way round the bevel, the edge.
-  const map = (v, a) => { const t = Math.abs(v) / a, s = Math.sign(v);
-    return s * (t < 0.2 ? 0 : t < 0.5 ? a - r : t < 0.84 ? a - r / 2 : a); };
+  const g = new THREE.BoxGeometry(w, h, d, 5, 5, 5), pos = g.attributes.position, nor = g.attributes.normal;
+  // 6 vertices an axis: the two that end the flat face, the two half-way round the bevel, the two edges.
+  const map = (v, a) => { const t = Math.abs(v) / a; return Math.sign(v) * (t < 0.4 ? a - r : t < 0.8 ? a - r / 2 : a); };
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const mx = map(x, hw), my = map(y, hh), mz = map(z, hd);
@@ -39160,22 +39098,23 @@ function _smoothGeometry(g, grow = 0) {
   const key = g.type + JSON.stringify(p) + '|' + grow;
   if (_smoothGeoCache.has(key)) return _smoothGeoCache.get(key);
   let out = null;
+  const round = (radius, has, most = 32) => Math.max(has, radius < 0.004 ? 12 : radius < 0.010 ? 20 : most);      // as many facets as can be told apart from a circle at arm's length
   switch (g.type) {
     case 'BoxGeometry':
       if (Math.min(p.width, p.height, p.depth) > 0.006 && (p.widthSegments || 1) === 1 && (p.heightSegments || 1) === 1 && (p.depthSegments || 1) === 1)
-        out = _roundedBox(p.width + Math.min(grow, p.width * 0.1), p.height + Math.min(grow, p.height * 0.1), p.depth + Math.min(grow, p.depth * 0.1),Math.min(p.width,p.height,p.depth)*.16,10);
+        out = _roundedBox(p.width + Math.min(grow, p.width * 0.1), p.height + Math.min(grow, p.height * 0.1), p.depth + Math.min(grow, p.depth * 0.1), Math.min(p.width, p.height, p.depth) * .16);
       break;
     case 'CylinderGeometry':
-      if (p.radialSegments >= 6 && p.radialSegments < 32) out = new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 32, p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
+      if (p.radialSegments >= 6 && p.radialSegments < 32) out = new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, round(Math.max(p.radiusTop, p.radiusBottom), p.radialSegments), p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
       break;
     case 'ConeGeometry':
-      if (p.radialSegments >= 6 && p.radialSegments < 32) out = new THREE.ConeGeometry(p.radius, p.height, 32, p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
+      if (p.radialSegments >= 6 && p.radialSegments < 32) out = new THREE.ConeGeometry(p.radius, p.height, round(p.radius, p.radialSegments), p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength);
       break;
     case 'SphereGeometry':
-      if (p.widthSegments < 20 || p.heightSegments < 14) out = new THREE.SphereGeometry(p.radius, Math.max(24, p.widthSegments), Math.max(16, p.heightSegments), p.phiStart, p.phiLength, p.thetaStart, p.thetaLength);
+      if (p.widthSegments < 20 || p.heightSegments < 14) out = new THREE.SphereGeometry(p.radius, round(p.radius, p.widthSegments, 24), Math.round(round(p.radius, p.heightSegments, 24) * 2 / 3), p.phiStart, p.phiLength, p.thetaStart, p.thetaLength);
       break;
     case 'TorusGeometry':
-      if (p.radialSegments < 12 || p.tubularSegments < 28) out = new THREE.TorusGeometry(p.radius, p.tube, Math.max(12, p.radialSegments), Math.max(32, p.tubularSegments), p.arc);
+      if (p.radialSegments < 12 || p.tubularSegments < 28) out = new THREE.TorusGeometry(p.radius, p.tube, Math.max(8, p.radialSegments), round(p.radius, p.tubularSegments), p.arc);
       break;
     case 'CapsuleGeometry':
       out = new THREE.CapsuleGeometry(p.radius, p.length, Math.max(6, p.capSegments), Math.max(16, p.radialSegments));
@@ -39557,7 +39496,7 @@ socket.on('playerWrap', ({ id, wrap }) => {
   if (id === myId) return;
   if (players[id]) players[id].wrap = wrap || null;
   const m = remoteMeshes[id];
-  if (m) dressRemoteGun(m);
+  if (m && m._gun) armRemoteMesh(m, m._gunId, m._gunSkin);
 });
 // 🪞 Your own body in third person, second person and the free camera holds what you hold, in your skin and your wrap.
 function _selfWrapId() {
@@ -39573,29 +39512,16 @@ function armSelfActor(actor) {
   actor._selfWrapFn = _selfWrapId;
   let id = null;
   try { id = heldItemId() || null; } catch (e) {}
-  armRemoteMesh(actor, id, id ? heldSkinId(id) : null);
-  try { dressRemoteGun(actor); } catch (e) {}                    // (a no-op unless the wrap changed since the last frame)
+  armRemoteMesh(actor, id, id ? heldSkinId(id) : null);          // (does nothing unless the weapon, its skin or its wrap changed since the last frame)
 }
-// Put the owner's wrap on the gun a body is holding.
-function dressRemoteGun(mesh) {
-  const gun = mesh && mesh._gun;
-  if (!gun) return;
-  const wrapId = mesh._selfWrapFn ? mesh._selfWrapFn() : (mesh._ownerId && players[mesh._ownerId] && players[mesh._ownerId].wrap);
-  const skin = (wrapId && WEAPON_SKINS_BY_ID[wrapId]) || WEAPON_SKINS_BY_ID.default;
-  if ((gun._wrapKey || 'default') === skin.id) return;
-  try { applyWeaponSkin(gun, skin); } catch (e) { console.warn('[wrap] remote gun', e); }
+// The wrap on the gun a body holds: its owner's.
+function wrapInHand(mesh) {
+  const id = mesh._selfWrapFn ? mesh._selfWrapFn() : players[mesh._ownerId]?.wrap;
+  return (id && WEAPON_SKINS_BY_ID[id]) || WEAPON_SKINS_BY_ID.default;
 }
 
-// ── 🔫 The real gun in a third-person hand ─────────────────────────────────────────────────────────────────
-// A body used to hold one of four stand-in shapes (a rifle, a shotgun, a sniper, an LMG) tinted by the weapon's bullet
-// colour, so whatever you carried, everyone saw the same gun. It now holds the weapon's own model, hands removed, at
-// world size; a body that has no model to copy, or past the budget (heavy models, a crowded match), keeps the stand-in.
-const REAL_GUN_BUDGET = 40;                 // bots only: a real player's gun (and your own body's) is always the real model
-function _realGunsInUse() {
-  let n = 0;
-  for (const m of Object.values(remoteMeshes)) if (m && m._gun && m._gun.userData && m._gun.userData.realGun) n++;
-  return n;
-}
+// ── 🔫 The real gun in a third-person hand ──────────────────────────────────────────────────────────────────────────
+// Everybody holds the weapon's own model, hands removed, at world size, its hundred parts joined into two or three (draw-less.js).
 // The model somebody else holds: the thing itself, or their skin of it. Bare fists are no model.
 function modelSeen(weaponId, skinId) {
   const at = heldItemOf(weaponId); if (!at) return null;
@@ -39636,47 +39562,49 @@ function restingParts(src, each) {
     each(o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
   });
 }
-const REMOTE_GUN_MAX_PARTS = 140;                    // draw calls: every player on the map carries one
-function makeRealWorldGun(weaponId, skinId) {
-  const src = modelSeen(weaponId, skinId);
-  if (!src || !src.traverse) return null;
+const WORLD_GUN_SCALE = 1.9;                  // models are built for a hand held to the eye: this makes them the size of the body that carries them
+const WORLD_GUNS = new Map();                 // 'weapon|skin' -> the joined gun that everybody's is copied from
+function makeRealWorldGun(weaponId, skinId, wrap) {
+  const key = weaponId + '|' + (skinId || ''), plain = !wrap || wrap.id === 'default';
+  let made = plain && WORLD_GUNS.get(key);
+  if (!made) {
+    made = _worldGun(weaponId, skinId, plain ? null : wrap); if (!made) return null;
+    if (!plain) return made;
+    WORLD_GUNS.set(key, made);
+  }
+  const gun = made.clone();                   // the shapes are everybody's; the materials are this body's own
+  gun.userData.hoseEnd = made.userData.hoseEnd;
+  gun.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.sharedGeo = true; } });
+  return gun;
+}
+function _worldGun(weaponId, skinId, wrap) {
+  const src = modelSeen(weaponId, skinId); if (!src) return null;
   const WORLD = new THREE.Matrix4().makeScale(WORLD_GUN_SCALE, WORLD_GUN_SCALE, WORLD_GUN_SCALE);
-  const root = new THREE.Group();
   // The viewmodel origin is usually in the receiver, not in the firing palm.
   // Use the authored hand's rest anchor, never its animated reload position. (It is in the model's own space, which at rest is the held equipment's.)
   const gripPoint = src._hands?.rearHome ? src._hands.rearHome.clone().multiplyScalar(WORLD_GUN_SCALE) : null;
-  const parts = [];
-  // The viewmodel wears MY wrap: applyWeaponSkin swaps each part's material for a painted clone and keeps
-  // original -> clone in _skinClones. Copying the dressed material put my wrap on every bot and every other
-  // player's gun, so go back to the original material and let dressRemoteGun paint the owner's own wrap on top.
-  const undressed = new Map();
-  if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
-  const baseMat = m => { const painted = src._glassWrapOriginals?.get(m) || m; return undressed.get(painted) || painted; };
+  const root = new THREE.Group(), mine = ownPaint(src);
   restingParts(src, (o, at) => {
-    const mat = Array.isArray(o.material) ? o.material.map(m => baseMat(m).clone()) : baseMat(o.material).clone();
-    const m = new THREE.Mesh(o.geometry, mat);          // the geometry is shared with the viewmodel, so it is never disposed here
+    const m = new THREE.Mesh(o.geometry, mine(o));
     m.matrix.copy(WORLD).multiply(at);   // world size is baked into each part, not left on the root:
     m.matrix.decompose(m.position, m.quaternion, m.scale);          // fitWeaponPose measures the parts, and must see the real length
     if (gripPoint) m.position.sub(gripPoint);
-    m.userData.sharedGeo = true;
-    m.castShadow = false;
-    parts.push(m);
+    root.add(m);
   });
-  if (!parts.length) return null;
-  // A gun built from more parts than this keeps its biggest ones: what is left off is rivets and pins nobody can see on another
-  // player. (It used to be refused outright, so the SG-8, the SR-X and fifteen skins showed everyone else a stand-in.)
-  let kept = parts;
-  if (parts.length > REMOTE_GUN_MAX_PARTS) {
-    const v = new THREE.Vector3(), size = m => { const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.getSize(v).multiply(m.scale).length(); };
-    const big = new Set(parts.map(m => [size(m), m]).sort((a, b) => b[0] - a[0]).slice(0, REMOTE_GUN_MAX_PARTS).map(e => e[1]));
-    kept = parts.filter(m => big.has(m));
-    for (const m of parts) if (!big.has(m)) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x.dispose());
-  }
-  root.add(...kept);
-  root.userData.realGun = true;
-  root.userData.gripCentered = !!gripPoint;
-  if (src.userData.hoseEnd) { const h = new THREE.Vector3(...src.userData.hoseEnd).multiplyScalar(WORLD_GUN_SCALE); if (gripPoint) h.sub(gripPoint); root.userData.hoseEnd = h; }
-  return root;
+  if (!root.children.length) return null;
+  if (wrap) { try { applyWeaponSkin(root, wrap); } catch (e) { console.warn('[wrap] remote gun', e); } }
+  const gun = PVP_DRAW.joinParts(root);
+  gun.userData.gripCentered = !!gripPoint;
+  if (src.userData.hoseEnd) { const h = new THREE.Vector3(...src.userData.hoseEnd).multiplyScalar(WORLD_GUN_SCALE); if (gripPoint) h.sub(gripPoint); gun.userData.hoseEnd = h; }
+  return gun;
+}
+// The viewmodel wears MY wrap: applyWeaponSkin swaps each part's material for a painted clone and keeps original -> clone in _skinClones. A copy for somebody
+// else goes back to the original (in a clone of its own), and their wrap goes on top.
+function ownPaint(src) {
+  const undressed = new Map();
+  if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
+  const plain = m => { const painted = src._glassWrapOriginals?.get(m) || m; return (undressed.get(painted) || painted).clone(); };
+  return o => Array.isArray(o.material) ? o.material.map(plain) : plain(o.material);
 }
 
 
@@ -40970,12 +40898,13 @@ function updateTeamArrows() {
   }
 }
 
-// One visible box per limb; the extra rings only let it bend at the existing joint.
-function addSheetLimb(group, upper, lower, width, height, depth, x, top) {
-  const geo=new THREE.BoxGeometry(width,height,depth,1,4,1);
+// One visible box per limb; the extra rings only let it bend at the existing joint. Everybody of the same build shares the shape.
+const _limbGeo = new Map();
+function limbGeo(width, height, depth, x, top, joint) {
+  const key=[width,height,depth,x,top,joint].join(); if(_limbGeo.has(key))return _limbGeo.get(key);
+  const geo=new THREE.BoxGeometry(width,height,depth,1,4,1); _limbGeo.set(key,geo);
   const pos=geo.attributes.position, normal=geo.attributes.normal, uv=geo.attributes.uv;
-  const joint=upper.position.y+lower.position.y, bottom=top-height;
-  const levels=[bottom,joint-.045,joint,joint+.045,top];
+  const bottom=top-height, levels=[bottom,joint-.045,joint,joint+.045,top];
   const indices=[], weights=[];
   for(let i=0;i<pos.count;i++){
     const level=Math.round((pos.getY(i)/height+.5)*4), y=levels[level];
@@ -40986,6 +40915,10 @@ function addSheetLimb(group, upper, lower, width, height, depth, x, top) {
   }
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));
   geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  return geo;
+}
+function addSheetLimb(group, upper, lower, width, height, depth, x, top) {
+  const geo=limbGeo(width,height,depth,x,top,upper.position.y+lower.position.y);
   const mesh=new THREE.SkinnedMesh(geo);
   mesh.castShadow=true;mesh.frustumCulled=false;
   group.add(mesh);group.updateMatrixWorld(true);
@@ -41174,7 +41107,7 @@ function makePlayerMesh(name, isBot = false, team = 'enemy', skinId = 'default',
     // Everything that wears the shirt colour, for callers that tint a whole
     // body at once (the killcam paints the killer blue and the victim red).
     // Read AFTER the skin has been applied, and flattened: a drawn skin
-    // replaces torso.material with charFaceMats' six-entry array, so capturing
+    // replaces torso.material with one of its own, so capturing
     // the pre-skin local left the chest orphaned and only the sleeves tinted.
     bodyMats: [torso, ...armLimbs].flatMap(m => Array.isArray(m.material) ? m.material : [m.material]),
     phase: 0,            // walk-cycle phase
@@ -41261,7 +41194,7 @@ function fitWeaponPose(mesh, gun, key) {
   // weapons but only a handful of silhouettes, and the grid scan below is about
   // 4 ms each — keying by id paid for every one of the seventeen.
   const rigFit = PIXEL_SKINS[mesh._skinId]?.sheetDimensions ? ':'+mesh._skinId : '';
-  const cacheKey = key && key + (gun.userData.realGun ? ':real' : ':proxy') + rigFit;
+  const cacheKey = key && key + rigFit;
   const known = cacheKey && _weaponGeoKey.get(cacheKey);
   if (known && _weaponPoseCache.has(known)) { apply(_weaponPoseCache.get(known)); return; }
   // Upright at the origin, on EVERY axis. dropBody pitches a corpse to -PI/2 for
@@ -41534,43 +41467,13 @@ function crouchPose(amount, t, moving) {
   });
   return { w, side, torso: held('torso') + (CROUCH_WALK.torso - held('torso')) * m, head: held('head') + (CROUCH_WALK.head - held('head')) * m };
 }
-// 💨 What a slide throws up: dust off the heels and sparks off the hand on the floor. A small pool of bits, shared by everyone, made on first use.
-const SLIDE_FX = { list: [], next: 0, max: 48 };
-function slideFxBit(spark) {
-  let b = SLIDE_FX.list[SLIDE_FX.next];
-  if (!b) {
-    b = SLIDE_FX.list[SLIDE_FX.next] = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-    b.userData.noSmooth = true; b.raycast = () => {};
-  }
-  SLIDE_FX.next = (SLIDE_FX.next + 1) % SLIDE_FX.max;
-  b.material.color.setHex(spark ? (Math.random() < 0.5 ? 0xffd27a : 0xff9a3c) : 0xc9cede);
-  b.material.blending = spark ? THREE.AdditiveBlending : THREE.NormalBlending;
-  if (!b.parent) scene.add(b);
-  return b;
-}
+// 💨 What a slide throws up: dust off the heels and sparks off the hand on the floor.
 function emitSlideFx(at, spark, vx, vz) {
-  if (typeof scene === 'undefined' || !scene || window.PVP_BATTLE_SIM?.lowEffects) return;
-  const b = slideFxBit(spark), life = spark ? 0.18 + Math.random() * 0.14 : 0.42 + Math.random() * 0.2, size = spark ? 0.018 : 0.038 + Math.random() * 0.032;
-  b.position.set(at.x + (Math.random() - 0.5) * 0.14, at.y + 0.04, at.z + (Math.random() - 0.5) * 0.14);
-  b.scale.setScalar(size); b.visible = true;
-  Object.assign(b.userData, { born: performance.now(), life: life * 1000, size, spark,
-    vx: vx * (spark ? -0.35 : -0.12) + (Math.random() - 0.5) * (spark ? 2.2 : 0.5), vy: spark ? 0.8 + Math.random() * 1.8 : 0.25 + Math.random() * 0.35, vz: vz * (spark ? -0.35 : -0.12) + (Math.random() - 0.5) * (spark ? 2.2 : 0.5), at: performance.now() });
-  if (!SLIDE_FX.running) { SLIDE_FX.running = true; requestAnimationFrame(updateSlideFx); }
-}
-function updateSlideFx() {
-  const now = performance.now(); let live = 0;
-  for (const b of SLIDE_FX.list) {
-    if (!b || !b.visible) continue;
-    const u = b.userData, age = (now - u.born) / u.life, dt = Math.min(0.05, (now - u.at) / 1000); u.at = now;
-    if (!(age < 1)) { b.visible = false; continue; }
-    live++;
-    if (u.spark) u.vy -= 9 * dt;
-    b.position.x += u.vx * dt; b.position.y += u.vy * dt; b.position.z += u.vz * dt;
-    b.scale.setScalar(u.size * (u.spark ? 1 - age * 0.6 : 1 + age * 1.5));
-    b.material.opacity = (u.spark ? 1 : 0.40) * (1 - age);
-  }
-  SLIDE_FX.running = live > 0;
-  if (live) requestAnimationFrame(updateSlideFx);
+  const r = () => Math.random() - 0.5, back = spark ? -0.35 : -0.12, wild = spark ? 2.2 : 0.5;
+  PVP_SPECKS.add(spark ? 'chip' : 'puff', { at: { x: at.x + r() * 0.14, y: at.y + 0.04, z: at.z + r() * 0.14 },
+    v: { x: vx * back + r() * wild, y: spark ? 0.8 + Math.random() * 1.8 : 0.25 + Math.random() * 0.35, z: vz * back + r() * wild },
+    ...(spark ? { size: 0.010, streak: 0.03, color: Math.random() < 0.5 ? 0xffd27a : 0xff9a3c, life: 0.18 + Math.random() * 0.14, fall: 9, glow: true }
+      : { size: 0.038 + Math.random() * 0.032, color: 0xc9cede, alpha: 0.4, life: 0.42 + Math.random() * 0.2, grow: 2.5 }) });
 }
 
 // JUMP, arms straight up, off Andy's sheet: a quick crouch, both arms swung up past the front to straight overhead and held there
@@ -42129,151 +42032,6 @@ function slideHand(mesh, rig, weight, free, SUP) {
   rig.armL.rotation.x = L(rig.armL.rotation.x, back, k);
   rig.armL.rotation.z = L(rig.armL.rotation.z, -out, k);
   if (rig.elbowL) rig.elbowL.rotation.x = L(rig.elbowL.rotation.x, 0, k);
-}
-
-// ── Bot world-space weapon prop ────────────────────────────────────────────
-const WORLD_GUN_SCALE = 1.9;   // see the end of makeBotWeaponProp
-function makeBotWeaponProp(weaponId) {
-  if (weaponId === 'riot_shield') {
-    const g = buildRiotShield(); g.position.set(0,0,0); g.scale.set(3.6,2.7,3.2);
-    g.children.forEach(c => { c.position.y += 0.092; });                          // it is tall: carried by its middle
-    return g;
-  }
-  if (weaponId === 'satchel') {
-    const g = buildSatchel(); g.position.set(0,0,0); g.scale.setScalar(WORLD_GUN_SCALE); return g;
-  }
-  if (weaponId === 'chain_hammer') {
-    const g = buildChainHammer();
-    g.position.set(0, 0, 0); g.scale.setScalar(WORLD_GUN_SCALE);
-    return g;
-  }
-  // It only ever searched WEAPONS, so a bat or a grenade resolved to WEAPONS[0]
-  // and came out a rifle — and the isMelee / isSupport branches below, which
-  // tested a `slot` field that appears nowhere in this file, could never run.
-  const w = WEAPONS.find(x => x.id === weaponId)
-         || MELEE_ITEMS.find(x => x.id === weaponId)
-         || SUPPORT_ITEMS.find(x => x.id === weaponId)
-         || WEAPONS[0];
-  const g = new THREE.Group();
-  // Same reasoning as the viewmodel: steel needs a specular highlight or it
-  // reads as flat cardboard at any distance.
-  // The receiver used to be painted the weapon's BULLET colour outright, which
-  // is a gameplay cue, not a gun: it came out powder blue. A real receiver is
-  // parkerized dark grey, and the bullet colour belongs in it as a tint you can
-  // just about read at ten metres — enough to tell two guns apart, not enough
-  // to make one of them a toy.
-  const G = gunSurf();
-  const tint = w.bulletColor ? _mixColor(0x30343a, w.bulletColor, 0.18) : 0x30343a;
-  const metalMat = pbrMat({ surface: G.steel, color: 0x3a3e45, roughness: 0.30, metalness: 0.95,
-                            bumpScale: 0.00035, envMapIntensity: 1.25 });
-  const bodyMat  = pbrMat({ surface: G.steel, color: tint, roughness: 0.46, metalness: 0.82, bumpScale: 0.00035 });
-  const woodMat  = pbrMat({ surface: G.wood,  color: 0x6b3a20, roughness: 0.42, metalness: 0.0, bumpScale: 0.0006 });
-  const polyMat  = pbrMat({ surface: G.poly,  color: 0x23252a, roughness: 0.66, metalness: 0.0, bumpScale: 0.0005 });
-
-  const isShotgun  = w.type?.includes('Shotgun');
-  const isSniper   = w.type === 'Sniper';
-  const isLMG      = w.type === 'LMG';
-  const isMelee    = MELEE_ITEMS.indexOf(w) >= 0;
-  const isSupport  = SUPPORT_ITEMS.indexOf(w) >= 0;
-  const gripPoint = new THREE.Vector3();
-
-  if (isMelee) {
-    // Club/bat: a tapered shaft with a wrapped grip and a heavier head, rather
-    // than one uniform stick that could be anything.
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.030, 0.42, 8), woodMat);
-    shaft.rotation.x = Math.PI / 2; shaft.position.z = -0.05; g.add(shaft);
-    const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.10, 8), polyMat);
-    wrap.rotation.x = Math.PI / 2; wrap.position.z = 0.11; g.add(wrap);
-    gripPoint.copy(wrap.position);
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.09, 8), metalMat);
-    head.rotation.x = Math.PI / 2; head.position.z = -0.24; g.add(head);
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.024, 7, 6), metalMat);
-    pommel.position.z = 0.165; g.add(pommel);
-  } else if (isSupport) {
-    // Grenade: body, fuse cap and a spoon, so it reads as a thrown weapon and
-    // not a floating ball bearing.
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 7), polyMat);
-    body.scale.set(1, 1.18, 1); g.add(body);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 0.030, 8), metalMat);
-    cap.position.y = 0.072; g.add(cap);
-    const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.055, 0.008), metalMat);
-    spoon.position.set(0.028, 0.058, 0); g.add(spoon);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0035, 5, 10), metalMat);
-    ring.rotation.y = Math.PI / 2; ring.position.set(-0.026, 0.076, 0); g.add(ring);
-  } else {
-    // Receiver body
-    const bw = isShotgun ? 0.07 : isLMG ? 0.072 : 0.055;
-    const bh = isShotgun ? 0.065 : isLMG ? 0.07  : 0.055;
-    const bd = isSniper  ? 0.30  : isShotgun ? 0.20 : isLMG ? 0.28 : 0.22;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bodyMat);
-    g.add(body);
-
-    // Barrel
-    const barrelLen = isSniper ? 0.36 : isShotgun ? 0.15 : isLMG ? 0.26 : 0.22;
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, barrelLen, 7), metalMat);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.012, -(bd / 2 + barrelLen / 2));
-    g.add(barrel);
-
-    // Grip
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.085, 0.038), woodMat);
-    grip.rotation.x = 0.25;
-    grip.position.set(0, -0.065, bd * 0.1);
-    gripPoint.copy(grip.position);
-    g.add(grip);
-
-    // LMG drum mag
-    if (isLMG) {
-      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.04, 10), metalMat);
-      drum.rotation.x = Math.PI / 2;
-      drum.position.set(0, -0.06, -0.02);
-      g.add(drum);
-    } else if (!isShotgun) {
-      // Everything else gets a visible box magazine — an automatic weapon with
-      // no magazine at all is what made these read as toys from across the map.
-      const mag = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.090, 0.044), polyMat);
-      mag.rotation.x = 0.12; mag.position.set(0, -0.068, -0.015); g.add(mag);
-    }
-
-    // Stock — without one the gun looks like it stops at the trigger.
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.052, 0.14), polyMat);
-    stock.position.set(0, -0.008, bd * 0.5 + 0.065); g.add(stock);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.066, 0.014), metalMat);
-    pad.rotation.x = -0.15; pad.position.set(0, -0.006, bd * 0.5 + 0.140); g.add(pad);
-
-    // Handguard + muzzle, matching the viewmodel's read at distance.
-    const hgLen = Math.min(barrelLen * 0.5, 0.13);
-    const hg = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.8, bh * 0.6, hgLen), polyMat);
-    hg.position.set(0, 0.008, -(bd / 2 + hgLen / 2)); g.add(hg);
-    const muz = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.030, 8), metalMat);
-    muz.rotation.x = Math.PI / 2;
-    muz.position.set(0, 0.012, -(bd / 2 + barrelLen - 0.012)); g.add(muz);
-    g._sightMuzzle = muz;
-
-    // Optic: a real scope for snipers, a low sight block for everyone else.
-    if (isSniper) {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.13, 9), metalMat);
-      tube.rotation.x = Math.PI / 2; tube.position.set(0, bh * 0.5 + 0.024, -0.02); g.add(tube);
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.006, 9),
-        new THREE.MeshBasicMaterial({ color: 0x7fa8ff }));
-      lens.rotation.x = Math.PI / 2; lens.position.set(0, bh * 0.5 + 0.024, 0.046); g.add(lens);
-    } else {
-      const sight = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.018, 0.034), metalMat);
-      sight.position.set(0, bh * 0.5 + 0.012, 0.02); g.add(sight);
-    }
-  }
-  // Every material above is already PBR, so this is a no-op today — it is here
-  // so that a part added to this builder later still gets finished, because a
-  // world prop is parented to the player and never goes through the camera.add
-  // hook the rest of the roster relies on.
-  // The props were authored for a rifle about 0.45 m long, which is a toy beside a 0.56 m wide body. The size is
-  // baked into the PARTS rather than put on the group, so everything that measures the prop -- fitWeaponPose's
-  // length and muzzle, the flash -- sees the real size and solves the hands for it.
-  gripPoint.multiplyScalar(WORLD_GUN_SCALE);
-  for (const c of g.children) { c.position.multiplyScalar(WORLD_GUN_SCALE).sub(gripPoint); c.scale.multiplyScalar(WORLD_GUN_SCALE); }
-  g.userData.gripCentered = true;
-  metalizeModel(g);
-  return g;
 }
 
 // ── Bullet visuals ─────────────────────────────────────────────────────────
@@ -44253,38 +44011,21 @@ function registerNearMiss(pos, speed = 120) {
   flashScreen('rgba(255,255,255,0.055)', 80);
 }
 
+// What a shot knocks out of a wall: sparks, and crumbs of the wall.
 function spawnImpactDebris(pos, normal, weaponId) {
-  const kind = projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId));
-  const hardHit = kind === 'slug' || kind === 'rocket' || kind === 'grenade';
-  const impactMul = hyperrealismFactor('impact');
-  const count = Math.round((hardHit ? 16 : 8) * impactMul);
-  const color = normal.y > 0.65 ? 0x8a7861 : 0xc6b18a;
+  const kind = projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId)), hard = kind === 'slug' || kind === 'rocket' || kind === 'grenade';
+  const more = hyperrealismFactor('impact'), count = Math.round((hard ? 16 : 8) * more), longer = hyperrealisticOn() ? 1.2 : 1;
+  const at = pos.clone().addScaledVector(normal, 0.035);
   for (let i = 0; i < count; i++) {
-    const spark = i < count * 0.45;
-    const mat = new THREE.MeshBasicMaterial({ color: spark ? 0xffbb55 : color, transparent: true, opacity: spark ? 0.95 : 0.78 });
-    const geo = spark
-      ? new THREE.BoxGeometry(0.010, 0.010, 0.050 + Math.random() * 0.060)
-      : new THREE.SphereGeometry(0.018 + Math.random() * 0.022, 5, 4);
-    const p = new THREE.Mesh(geo, mat);
-    p.position.copy(pos).addScaledVector(normal, 0.035);
-    p.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-    scene.add(p);
-    const side = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize();
-    side.addScaledVector(normal, 0.8).normalize();
-    const speed = ((spark ? 4.2 : 2.2) + Math.random() * (hardHit ? 5.8 : 3.8)) * (0.9 + impactMul * 0.16);
-    let age = 0;
-    const tick = () => {
-      age += 0.016;
-      p.position.addScaledVector(side, speed * 0.016);
-      side.y -= 4.8 * 0.016;
-      p.rotation.x += 13 * 0.016; p.rotation.z += 9 * 0.016;
-      const life = (spark ? 0.22 : 0.48) * (hyperrealisticOn() ? 1.2 : 1);
-      mat.opacity = Math.max(0, (spark ? 0.95 : 0.78) * (1 - age / life));
-      if (age < life) requestAnimationFrame(tick);
-      else { scene.remove(p); p.geometry.dispose(); p.material.dispose(); }
-    };
-    requestAnimationFrame(tick);
+    const spark = i < count * 0.45, speed = ((spark ? 4.2 : 2.2) + Math.random() * (hard ? 5.8 : 3.8)) * (0.9 + more * 0.16);
+    const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().addScaledVector(normal, 0.8).normalize().multiplyScalar(speed);
+    PVP_SPECKS.add('chip', { at, v, fall: 4.8 * speed, spin: 13,
+      ...(spark ? { size: 0.009, streak: 0.022, color: Math.random() < 0.4 ? 0xfff0c0 : 0xffb347, glow: true, life: (0.16 + Math.random() * 0.12) * longer, hold: 0.4 }
+        : { size: 0.012 + Math.random() * 0.020, color: normal.y > 0.65 ? 0x8a7861 : 0xc6b18a, alpha: 0.9, life: 0.48 * longer, hold: 0.5 }) });
   }
+  const dust = { at, v: normal.clone().multiplyScalar(0.5), color: normal.y > 0.65 ? 0xa39478 : 0xcfc4ae, alpha: 0.42, life: 0.5 * longer, grow: hard ? 4 : 3 };
+  PVP_SPECKS.add('puff', { ...dust, size: hard ? 0.14 : 0.07 });
+  PVP_SPECKS.add('puff', { at, size: hard ? 0.20 : 0.10, color: 0xffc266, alpha: 0.9, life: 0.09, grow: 1.6, glow: true });
 }
 
 // 🔄 FFA Legend SG8: a full forward flip per shot. The angle is added AFTER the recoil spring has
@@ -49019,14 +48760,10 @@ const KILLER_VIEW_MS = 7000;
 function makeKillerViewGun(weaponId, skinId, wrapId) {
   const src = modelSeen(weaponId, skinId);
   if (!src || !src.traverse) return null;
-  const undressed = new Map();                                   // (my own wrap must not ride along: go back to each part's original material)
-  if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
-  const baseMat = m => { const painted = src._glassWrapOriginals?.get(m) || m; return undressed.get(painted) || painted; };
-  const root = new THREE.Group();
+  const root = new THREE.Group(), mine = ownPaint(src);
   let parts = 0;
   restingParts(src, (o, at) => {
-    const mat = Array.isArray(o.material) ? o.material.map(m => baseMat(m).clone()) : baseMat(o.material).clone();
-    const m = new THREE.Mesh(o.geometry, mat);
+    const m = new THREE.Mesh(o.geometry, mine(o));
     m.matrix.copy(at); m.matrix.decompose(m.position, m.quaternion, m.scale);
     m.castShadow = false; root.add(m); parts++;
   });
@@ -56510,6 +56247,7 @@ function prepViewModel(m, weaponId, sightWeaponId = weaponId, stock = false) {
   if (weaponId) ensureMech(m, weaponId);       // working parts, once the finished model is final
   ensureWeaponAimingSight(m,sightWeaponId);
   rememberRest(m);                             // before anything has animated it: what copies of it are made from
+  m.traverse(o => { o.castShadow = false; });  // (a second draw of a hundred parts, for a shadow nobody ever sees whole)
   return m;
 }
 // Where the hands go on the low-poly guns, in each model's own space: `rear` on the pistol grip, `front` round the forend. Default models only.
@@ -64627,11 +64365,6 @@ function botSightEye(bot) {
   return new THREE.Vector3(bot.x, (bot.y || 0) + 1.65, bot.z);
 }
 function botWeaponOrigin(bot) {
-  const mesh = remoteMeshes[bot.id], gun = mesh?._gun;
-  if (gun?._flash || gun?._sightMuzzle) {
-    mesh.updateWorldMatrix(true, true);
-    return gun._stockShotOrigin ? gun.localToWorld(gun._stockShotOrigin.clone()) : (gun._flash || gun._sightMuzzle).getWorldPosition(new THREE.Vector3());
-  }
   return new THREE.Vector3(bot.x - Math.sin(bot.rotY || 0) * .4, (bot.y || 0) + 1.35, bot.z - Math.cos(bot.rotY || 0) * .4);
 }
 function sampleTargetSight(eye, target, debugId, now) {
@@ -64750,14 +64483,7 @@ window.PVP_SIGHT = { setDebug(enabled) {
   }
 } };
 
-// 💢 Impact marks — a round that hits something leaves evidence it hit it.
-// Capped and aged out, because a long firefight would otherwise carpet the
-// level in quads and every one of them is a draw call.
 const GROUND_PLANE_Y = 0;
-const _impactMarks = [];
-const IMPACT_MARK_LIMIT = 64;
-const IMPACT_MARK_LIFE = 12000;
-const IMPACT_MARK_FADE = 2200;
 const _UNIT_Z = new THREE.Vector3(0, 0, 1);
 const SLING_RICOCHET = {
   metal:[.83,.95], concrete:[.48,.76], wood:[.26,.57], glass:[.21,.50],
@@ -64774,37 +64500,11 @@ function bounceSlingshot(b, surfaceNormal, collider, point) {
   if (b.mesh._alignToDir) b.mesh.quaternion.setFromUnitVectors(_bounceUp,b.dir);
 }
 
+// 💢 A round that hits something leaves evidence it hit it: a dark spot for twelve seconds, flat on the surface and lifted just clear of it.
 function spawnImpactMark(pos, normal, weaponId) {
-  const w = WEAPONS.find(x => x.id === weaponId);
-  const r = Math.max(0.05, Math.min(0.26, (w && w.bulletSize ? w.bulletSize * 2.2 : 0.09)));
-  const m = new THREE.Mesh(
-    new THREE.CircleGeometry(r, 10),
-    new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0.80,
-                                  depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  // Sit on the surface, facing out of it, lifted just clear so it does not
-  // fight the floor for the same pixels.
-  m.quaternion.setFromUnitVectors(_UNIT_Z, normal);
-  m.position.copy(pos).addScaledVector(normal, 0.012);
-  scene.add(m);
+  const size = Math.max(0.05, Math.min(0.26, (WEAPONS.find(x => x.id === weaponId)?.bulletSize || 0.041) * 2.2));
+  PVP_SPECKS.add('hole', { at: pos.clone().addScaledVector(normal, 0.012), turn: new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, normal), size, life: 12, hold: 0.82 });
   spawnImpactDebris(pos, normal, weaponId);
-  _impactMarks.push({ mesh: m, born: Date.now() });
-  while (_impactMarks.length > IMPACT_MARK_LIMIT) {
-    const old = _impactMarks.shift();
-    scene.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose();
-  }
-}
-
-function updateImpactMarks() {
-  const now = Date.now();
-  for (let i = _impactMarks.length - 1; i >= 0; i--) {
-    const age = now - _impactMarks[i].born;
-    if (age >= IMPACT_MARK_LIFE) {
-      const d = _impactMarks.splice(i, 1)[0];
-      scene.remove(d.mesh); d.mesh.geometry.dispose(); d.mesh.material.dispose();
-    } else if (age > IMPACT_MARK_LIFE - IMPACT_MARK_FADE) {
-      _impactMarks[i].mesh.material.opacity = 0.80 * (IMPACT_MARK_LIFE - age) / IMPACT_MARK_FADE;
-    }
-  }
 }
 
 // Which face of a box a point landed on, so a mark lies flat against it
@@ -67654,42 +67354,9 @@ function triggerPaintExplosion(pos, b) {
 }
 
 function spawnHitParticle(pos) {
-  if(window.PVP_BATTLE_SIM?.lowEffects)return;
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.11,5,4), new THREE.MeshBasicMaterial({ color: 0xfff0aa, transparent: true, opacity: 0.95 }));
-  core.position.copy(pos); scene.add(core);
-  const shards = [];
-  for (let i = 0; i < 9; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: i % 3 ? 0xff4400 : 0xffcc55, transparent: true, opacity: 0.9 });
-    const shard = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.11 + Math.random() * 0.08), mat);
-    shard.position.copy(pos);
-    shard.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-    scene.add(shard);
-    shards.push({
-      mesh: shard,
-      mat,
-      vel: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 4.0)
-    });
-  }
-  const born = performance.now();
-  const tick = () => {
-    const t = (performance.now() - born) / 260;
-    if (t >= 1) {
-      scene.remove(core); core.geometry.dispose(); core.material.dispose();
-      for (const s of shards) { scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mat.dispose(); }
-      return;
-    }
-    core.scale.setScalar(1 + t * 2.4);
-    core.material.opacity = 0.95 * (1 - t);
-    for (const s of shards) {
-      s.mesh.position.addScaledVector(s.vel, 0.016);
-      s.vel.y -= 5.6 * 0.016;
-      s.mesh.rotation.x += 12 * 0.016;
-      s.mesh.rotation.z += 9 * 0.016;
-      s.mat.opacity = 0.9 * (1 - t);
-    }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  PVP_SPECKS.add('puff', { at: pos, size: 0.16, color: 0xffd98a, life: 0.14, grow: 2.2, glow: true });
+  for (let i = 0; i < 11; i++) PVP_SPECKS.add('chip', { at: pos, size: 0.013, streak: 0.026, color: i % 3 ? 0xff5a1e : 0xffd98a, life: 0.2 + Math.random() * 0.12, hold: 0.4, glow: true,
+    v: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 5), fall: 9 });
 }
 
 function _fallbackDeflectWorldPos() {
@@ -67935,7 +67602,7 @@ function clearCombatFeedback() {
   for (const id of Object.keys(_floatLast)) delete _floatLast[id];
   _fdMeta.clear(); _fdRaw.clear();
   hitmarkerPriority = 0; hitmarkerPriorityUntil = 0;
-  HITMARKER_VIEW.clear(); HITMARKER_NUMBERS.clear(); clearWorldTells();
+  HITMARKER_VIEW.clear(); HITMARKER_NUMBERS.clear(); clearWorldTells(); PVP_SPECKS.clear();
   for (const id of ['hitmarker','dmg-edge']) {
     const el = document.getElementById(id);
     if (el) { clearTimeout(el._t); el.style.opacity = '0'; }
@@ -69707,38 +69374,19 @@ function disposeBody(obj) {
 function armRemoteMesh(mesh, weaponId, skinId) {
   if (!mesh) return;
   skinId = skinId || null;
+  const wrap = wrapInHand(mesh);
   // Re-sending the same weapon is common (a reconnect replays it), and tearing
   // the prop down to build an identical one is pure churn.
-  if (mesh._gun && mesh._gunId === weaponId && (mesh._gunSkin || null) === skinId) return;
-  if (mesh._gun) {
-    // makeBotWeaponProp builds a fresh prop every call — about nineteen
-    // geometries and materials — so dropping the old one on the floor leaks
-    // them for the rest of the session, once per weapon swap per player.
-    // Same disposal the team arrow above already does on removal.
-    const old = mesh._gun;
-    old.parent && old.parent.remove(old);
-    old.traverse(o => {
-      if (o.geometry && !(o.userData && o.userData.sharedGeo)) o.geometry.dispose();
-      const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
-      for (const m of ms) m.dispose();
-    });
-    mesh._gun = null; mesh._gunId = null; mesh._gunSkin = null;
-  }
+  if (mesh._gun && mesh._gunId === weaponId && (mesh._gunSkin || null) === skinId && mesh._gunWrap === wrap.id) return;
+  if (mesh._gun) { mesh._gun.removeFromParent(); disposeBody(mesh._gun); mesh._gun = mesh._gunId = mesh._gunSkin = mesh._gunWrap = null; }
   if (mesh._pack) wearFlamePack(mesh, false);
   if (mesh._rig) mesh._rig.holdsGun = false;
-  if (!weaponId) return;
-  // The weapon's own model if there is one and there is room for it (real people first: they are few); the
-  // stand-in otherwise.
-  let gun = null;
-  const _person = !!mesh._selfWrapFn || !!(mesh._ownerId && players[mesh._ownerId] && !players[mesh._ownerId].isBot);
-  try { if (_person || _realGunsInUse() < REAL_GUN_BUDGET) gun = makeRealWorldGun(weaponId, skinId); } catch (e) { gun = null; }
-  if (!gun) gun = makeBotWeaponProp(weaponId);
-  if (gun.userData.gripCentered) gun.position.set(0, 0, 0);
-  else gun.position.set(0, -0.02, 0.055);
+  const gun = weaponId ? makeRealWorldGun(weaponId, skinId, wrap) : null;
+  if (!gun) return;                                          // (bare fists are no model)
+  if (!gun.userData.gripCentered) gun.position.set(0, -0.02, 0.055);
   gun.rotation.y = Math.PI;
-  ((mesh._rig && mesh._rig.gripR) || mesh).add(gun);
-  mesh._gun = gun; mesh._gunId = weaponId; mesh._gunSkin = skinId;
-  try { dressRemoteGun(mesh); } catch (e) {}                 // and whatever wrap its owner has on
+  (mesh._rig?.gripR || mesh).add(gun);
+  mesh._gun = gun; mesh._gunId = weaponId; mesh._gunSkin = skinId; mesh._gunWrap = wrap.id;
   if (weaponId === 'flamethrower' && !skinId) { try { wearFlamePack(mesh, true); } catch (e) { console.warn('[flame pack]', e); } }   // the tanks on their back
   // The arms are solved from the weapon's own measured length, so a swap has to
   // re-solve: a pistol pose on a sniper rifle leaves the support hand in the air.
@@ -79469,7 +79117,7 @@ function loop() {
   safeLoopStep('swap portals', () => window.PVP_SWAP_PORTALS?.step(dt));
   safeLoopStep('donut-trails', () => updateDonutMotionTrails(dt));
   safeLoopStep('scythe-afterimages', () => updateScytheGhosts(dt));
-  safeLoopStep('impact-marks', () => updateImpactMarks());
+  safeLoopStep('specks', () => PVP_SPECKS.tick(dt));
   safeLoopStep('bot-ai', () => updateBotAI(dt));
   safeLoopStep('remote-interp', () => updateRemoteInterp()); // remote bodies play back the last packets smoothly
   safeLoopStep('characters', () => animateCharacters(dt)); // walk-cycle + slide pose for bots & remote players

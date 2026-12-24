@@ -53,20 +53,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       }, state));
       await page.screenshot({ path: `/tmp/pvp-remote-grips-${state}.png` });
     }
-    // Force the crowd-budget stand-in path, not just the high-detail models.
-    await page.evaluate(() => {
-      const saved = _realGunsInUse;
-      try {
-        _realGunsInUse = () => REAL_GUN_BUDGET;
-        const body = makePlayerMesh('Fallback'); armRemoteMesh(body, 'ak20');
-        for (let i = 0; i < 60; i++) {
-          body.position.x += .1; animateCharacterMesh(body, 1 / 60, .58, 1); body.updateMatrixWorld(true);
-          if (body._gun.userData.realGun || body._gun.getWorldPosition(new THREE.Vector3()).distanceTo(body._rig.handR.getWorldPosition(new THREE.Vector3())) > .00001) throw Error('Fallback floats');
-        }
-        disposeBody(body);
-      } finally { _realGunsInUse = saved; }
-    });
     assert.deepEqual(errors, []);
-    console.log('Remote grip animation renders and crowded-match fallback passed');
+    console.log('Remote grip animation renders passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
