@@ -607,6 +607,7 @@ const OBJECT_SFX = {
     s.noise(0, .012, .5, 'highpass', 3000, .6, .0002, 1.6);
   },
   slideout: s => s.sweep(0, .1, .3, 'bandpass', 900, 1600, 1),
+  clack: s => s.clack(0, .8, 520, .05),   // two heavy metal parts closing on each other
   rattle: s => {
     for (let i = 0; i < 4; i++)
       s.noise(i * .03 + Math.random() * .02, .02, .22, 'bandpass', 2000 + Math.random() * 1500, 2.5, .0003, 1.8);

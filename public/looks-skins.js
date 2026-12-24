@@ -7681,3 +7681,43 @@ function buildPistol(stockDetail = false) {
   g._anchorOverride={mag:{x:0,y:-.078,z:.035},breech:{x:.014,y:.026,z:-.054}};
   g.position.set(0.1, -0.1, -0.22); return g;
 }
+
+const _mistTexture = gpOnce(() => gpSpot(64, 0, 32, [[0, 'rgba(230,248,255,0.75)'], [0.5, 'rgba(190,232,255,0.3)'], [1, 'rgba(180,225,255,0)']]));   // a soft puff of cold vapour
+
+const _glintTexture = gpOnce(() => gpPicture(64, 64, x => {                                 // a four-point star of light
+  gpSpotOn(x, 64, 32, 32, 0, 32, [[0, 'rgba(255,250,220,1)'], [0.18, 'rgba(255,225,130,0.7)'], [1, 'rgba(255,200,60,0)']]);
+  x.fillStyle = 'rgba(255,248,210,0.9)'; x.beginPath(); x.moveTo(32, 2); x.lineTo(35, 29); x.lineTo(62, 32); x.lineTo(35, 35); x.lineTo(32, 62); x.lineTo(29, 35); x.lineTo(2, 32); x.lineTo(29, 29); x.closePath(); x.fill();
+}));
+
+let _impossibleSkinBuilders;
+function hungryGardenFocus(model, out) {
+  if (!match?.active || match.over || inLobby || model !== weaponModels[currentWeaponIdx] || window.PVP_BATTLE_SIM?.active) return;
+  const point = new THREE.Vector3(), view = point.clone(), here = camera.position;
+  let nearest = 16 * 16;
+  for (const [id, target] of Object.entries(remoteMeshes)) {
+    if (!target.visible || players[id]?.dead || friendlyFireBlocked(id, myId)) continue;
+    point.copy(target.position); point.y += 1.05;
+    const dist = point.distanceToSquared(here);
+    if (dist >= nearest) continue;
+    view.copy(point).project(camera);
+    if (view.z < -1 || view.z > 1 || Math.abs(view.x) > .96 || Math.abs(view.y) > .96 ||
+        !hasLineOfSight(here.x, here.z, point.x, point.z, here.y, point.y)) continue;
+    nearest = dist; out.set(view.x,view.y,0);
+  }
+}
+function hungryGardenAmmo(model) {
+  const idx=weaponModels.indexOf(model), pool=weaponAmmo[idx];
+  if (!pool) return null;
+  const capacity=WEAPONS[idx].mag;
+  return { rounds:pool.ammo, capacity, incoming:Math.min(capacity,pool.ammo+pool.reserve) };
+}
+function buildImpossibleSkin(name) {
+  _impossibleSkinBuilders ||= window.PVP_IMPOSSIBLE_SKINS(THREE, {
+    box: (g, m, w, h, d, x = 0, y = 0, z = 0, ...rot) => gpBox(g, m, w, h, d, x, y, z, ...rot),
+    cyl: gpCyl, open: gpOpenMuzzle, plate: gpPlate, part: gpPart, flash: makeMuzzleFlash, ads: () => isADS,
+    optic: gpOptic, ammo: model => weaponAmmo[weaponModels.indexOf(model)]?.ammo,
+    environment: () => /desert|canyon|atoll/.test(activeMapName) ? 0 : /forest|overgrowth|biosphere|vietnam/.test(activeMapName) ? 2 : 1,
+    gardenFocus: hungryGardenFocus, gardenAmmo: hungryGardenAmmo,
+  });
+  return _impossibleSkinBuilders[name]();
+}

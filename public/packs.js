@@ -10,12 +10,12 @@
 //
 // A file fetched later shares the page's global names like any other, so what stays in the page may only name them inside a function that runs
 // after the pack is here. tools/page-files.js reads PACKS: the itch bundle and the checks know every file from it.
-// What a hand needs in any match: the utilities, the guns, and what shooting them does to people and to the ground.
-const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'looks-guns.js', 'radiation.js', 'flame-rules.js', 'flame-effects.js',
+// What a hand needs in any match: the utilities, the guns and how they are loaded, and what shooting them does to people and to the ground.
+const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'reloads.js', 'sheet-anims.js', 'looks-guns.js', 'radiation.js', 'flame-rules.js', 'flame-effects.js',
   'field-utility-rules.js', 'field-utilities.js', 'ragdoll.js'];
 const PACKS = {
   guns: IN_HAND,                                                                                                               // looks.js: right after the first screen
-  skins: [...IN_HAND, 'looks-skins.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
+  skins: [...IN_HAND, 'looks-skins.js', 'looks-melee-skins.js', 'finishers.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
     'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'finisher-packs.js'],                                    // looks.js: and these after them
   // what one kind of match needs (MATCH_PACKS, below)
   war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
@@ -46,7 +46,7 @@ const PACKS = {
   analysis: ['match-analysis.js'],                                                                                             // at the end of a match, or from the settings
   adminMaps: ['admin-maps.js'],                                                                                                // the maps somebody built on this computer (map-list.js)
   admin: ['admin-maps.js', 'admin-windows.js'],                                                                                                 // when somebody signs in who is one
-  paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
+  paint: ['wrap-drawings.js', 'pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
   theater: ['kill-theater.js'],                                                                                                // watching one of your kills again
   sounds: ['sound-data.js'],                                                                                                   // the recordings, where the page may not fetch sounds/*.mp3 (sound.js)

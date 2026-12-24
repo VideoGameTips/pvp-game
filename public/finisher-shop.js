@@ -56,7 +56,7 @@
       card.querySelectorAll('[data-finisher-try]').forEach(b => b.addEventListener('click', () => {
         if (!gameStarted) { alert('Previews play on a dummy in front of you once you are in the game.'); return; }
         const screen = document.getElementById('shop-screen'); if (screen) screen.style.display = 'none';
-        previewFinisher(b.dataset.finisherTry);
+        whenLooks('skins', () => previewFinisher(b.dataset.finisherTry));
       }));
       body.prepend(card);
     }

@@ -149,7 +149,8 @@ function buildClockworkRequiem() {
 if (typeof HIT_STYLES === 'object' && HIT_STYLES.gold && !HIT_STYLES.clock) {
   HIT_STYLES.clock = Object.assign({}, HIT_STYLES.gold, { coins: false, chars: 'IVXLC', glow: '#ffcf6a', fill: '#fff0c8', hit: 0xfff0c8, miss: 0xffd24a, screen: 'rgba(255,210,120,0.14)', num: '#ffe08a' });
 }
-if (typeof FINISHER_MOVES === 'object') FINISHER_MOVES.clock = clockworkFinisherMove;
+FINISHER_MOVES.clock = clockworkFinisherMove;
+SKIN_ENDS.clock = { move: 'clock', color: 0xffd479, title: 'LOST TIME' };
 let _clockTex;
 function _clockFaceTexture() {
   if (_clockTex !== undefined) return _clockTex;
@@ -169,9 +170,7 @@ function clockworkFinisherMove(mesh, id, c, killerId) {
   const body = _finisherMat('clock', 0xd8c9a8); body.color.setHex(0xd8c9a8); body.emissive.setHex(0x3a2a08);
   _finisherSwap(mesh, body);
   playSoundEvent('hitmarker', { position: mesh.position, volume: 0.6, minGap: 80 });
-  const killer = killerId === myId ? camera.position : (remoteMeshes[killerId] && remoteMeshes[killerId].position);
-  const away = new THREE.Vector3(mesh.position.x - (killer ? killer.x : mesh.position.x), 0, mesh.position.z - (killer ? killer.z : mesh.position.z - 1));
-  if (away.lengthSq() < 0.01) away.set(0, 0, -1); away.normalize();
+  const away = _fromKiller(mesh, killerId);
   const tex = _clockFaceTexture(), group = new THREE.Group();
   const face = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial(tex ? { map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide } : { color: 0xd7ab45, transparent: true, opacity: 0, side: THREE.DoubleSide }));
   const handMat = new THREE.MeshBasicMaterial({ color: 0xffe3a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -198,13 +197,4 @@ function clockworkFinisherMove(mesh, id, c, killerId) {
       playSoundEvent('hitmarker', { position: at, volume: 0.9, minGap: 40 });
     }
   }, null, cleanup);
-}
-function playClockFinisher(targetId, killerId) {
-  const mesh = remoteMeshes[targetId];
-  if (!mesh || !mesh.visible) return false;
-  if (mesh._finisher && performance.now() < mesh._finisher.until) return true;
-  mesh._finisher = { id: 'clock', until: performance.now() + 4200 };
-  clockworkFinisherMove(mesh, targetId, 0xffd479, killerId);
-  pushFeedLine('LOST TIME', players[targetId]?.name || 'Enemy', '#ffd479');
-  return true;
 }
