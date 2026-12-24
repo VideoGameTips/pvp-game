@@ -13,7 +13,7 @@
 
   // ── the stage a move plays on ──
   function stage(mesh, id, ms, build) {
-    const base = mesh.position.clone(), yaw = mesh.rotation.y, token = mesh._finisher;
+    const base = mesh.position.clone(), yaw = mesh.rotation.y;
     const fwd = V(Math.sin(yaw), 0, Math.cos(yaw)), right = V(fwd.z, 0, -fwd.x);
     const things = [], bits = [], cues = [];
     const K = { mesh, base, yaw, fwd, right, T: 0 };
@@ -65,9 +65,7 @@
     K.dance = (emote = 'shuffle', rate = 1) => K.pose(() => poseEmote(mesh, emote, K.T * rate));
 
     const frame = build(K);
-    let done = false;
     const clear = () => {
-      if (done) return; done = true;
       posing.delete(mesh); try { restoreEmotePose(mesh); } catch (e) {}
       if (K.head && mesh._rig?.head) mesh._rig.head.scale.copy(K.head);
       K.owned?.dispose();
@@ -83,10 +81,8 @@
         if (b.g > 0 && b.m.position.y < base.y + .06 && b.v.y < 0) { b.m.position.y = base.y + .06; b.v.y *= -.3; b.v.x *= .6; b.v.z *= .6; }
         b.m.scale.setScalar(Math.max(.001, 1 - Math.max(0, b.age / b.life - .5) * 2));
       }
-    }, clear);
+    }, null, clear);
     mesh.rotation.order = 'YXZ';                                      // (after the engine has noted the order to put back)
-    const watch = () => { if (done) return; if (mesh._finisher !== token) clear(); else requestAnimationFrame(watch); };
-    requestAnimationFrame(watch);
   }
   const move = (id, ms, build) => { FINISHER_MOVES[id] = (mesh, targetId) => stage(mesh, targetId, ms, build); };
 
