@@ -71,6 +71,26 @@ built with `./tools/build-itch.sh`.
 - Use `mcp__Claude_Preview__preview_start` with name `pvp-game`. If port busy: `lsof -ti :3001 | xargs kill -9`, then retry. A launchd agent (`com.tabs.pvp`) may auto-respawn it — `launchctl unload ~/Library/LaunchAgents/com.tabs.pvp.plist` to free it.
 - Server reads `process.env.PORT || 3001`.
 
+## Checks
+
+`npm test` runs every check of the game (`tools/verify-*.js`). It starts a server of its own on a free port, with an empty data folder, and stops it
+again: nothing has to be running. First the ones that need no browser, then the others, three browsers at a time. One line for each: ✓ or ✗, how long it
+took, and why it failed. What failed gets a second try by itself at the end, for a busy computer; the last lines say what stayed red.
+
+- `npm test -- --only shop,ranked` runs those with one of these words in their name and shows all they print. `--jobs 2`: two browsers at a time.
+- **Before a launch everything is green.** A red one means the game broke or the check is out of date: find out which. Never make a check softer just
+  to get it green, and when a thing leaves the game its check leaves too.
+- The browser ones want Playwright, some want `socket.io-client`: `npm install`, then once `npx playwright install chromium`.
+- **A new check**: `tools/verify-<name>.js`, exit code 0 when all is well; `check.js` finds it by its name. If it can do without a browser, let it:
+  `const run = require('./booted-game')(); run('WEAPONS.length')` is the whole game in Node, without a picture.
+- With a browser: `await require('./open-game')(page)` opens the page and waits until the guns and skins are here (those of a pack or a map are fetched
+  when they are needed: name the pack behind `page`). `require('./open-game').menusOnly(page)` if only windows are looked at: the world is not drawn.
+- **Read numbers from the game's own tables**, do not write them down a second time in the check. And break the line the check guards once, on purpose:
+  a check that stays green then does not guard it.
+- Read the game's code through `require('../game-source').join()`, the page's files through `require('./page-files')()`; never `public/game.js` alone.
+- `verify-modes` takes every mode from its card to its end and back to the lobby, `verify-one-death` counts a death once, `verify-chinese` says which
+  words have no Chinese yet, `verify-boot --<part>` holds a hundred small ones.
+
 ## 上线 / Deploy — when Andy says "上线", "deploy", "ship it" or "go live"
 
 The live game is a separate clone on the server plus a Node backend. Pushing to GitHub changes
