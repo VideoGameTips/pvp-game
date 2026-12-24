@@ -182,7 +182,7 @@
     if (t < now.hintAt) return;
     const h = HINTS.find(([id, , , when]) => !now.said[id] && (mine.named[id] || 0) < 3 && when());
     if (!h) return;
-    now.hint = h[0]; now.left = t + 5000; now.said[h[0]] = true; mine.named[h[0]] = (mine.named[h[0]] || 0) + 1; save();                                              // (shown and not used: half)
+    now.hint = h[0]; now.left = t + 5000; now.said[h[0]] = true; mine.named[h[0]] = (mine.named[h[0]] || 0) + 1; save();
     hint.innerHTML = `<kbd data-no-i18n>${h[1] ? keyLabel(keyBoundTo(h[1])) : 'L'}</kbd><em>${h[2]}</em>`; hint.hidden = false;
   }
   const busy = () => isLoadoutOpen() || anyDialogOpen() || commsMenuOpen || !!pilotedVehicle || !!spectatorState || !!SOCIAL_VIEW.mode || KILLCAM.active;

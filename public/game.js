@@ -67660,7 +67660,7 @@ function updateSpectatorHUD() {
   const info=document.getElementById('spectator-info');
   const out = outOfLives(), say = text => { if (info && info._says !== text) info.textContent = info._says = text; };
   for (const id of ['spectator-again', 'spectator-leave']) document.getElementById(id).hidden = !out;
-  if (allies.length === 0) { say('Waiting for next round'); return; }
+  if (allies.length === 0) { say(out ? 'You are out' : 'Waiting for next round'); return; }
   spectatorState.idx%=allies.length;
   const ally = allies[spectatorState.idx];
   const name = players[ally.id]?.name || 'Ally';
