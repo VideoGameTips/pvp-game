@@ -9,6 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'load' });
+      await page.waitForFunction(() => havePack('skins'));
       console.log(width, await page.evaluate(() => {
         const check = (v, message) => { if (!v) throw Error(message); };
         const idx = MELEE_ITEMS.findIndex(m => m.id === 'sledge'), id = 'sledge_foundry';
