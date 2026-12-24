@@ -417,3 +417,39 @@ function lpKit() {
   };
   return { g, M, plate, box, oct, rod, grip, irons, finish };
 }
+
+// A dull plastic or a painted face: flat, and hardly any shine.
+function gpMatte(color, roughness, metalness) {
+  const m = gpFinish(color, roughness, metalness, 'polymer');
+  m.flatShading = true;
+  return m;
+}
+// ── 📷 The same bench, for a gun copied from a side-on photo ────────────────
+// Places are pixels of the photo. `scale`: metres a pixel (or `perMetre`: pixels a metre); `z: [metres, px]` and `y: [metres, py]`: one place known in both;
+// `ahead`: +1 when the muzzle is on the left of the photo, -1 when it is on the right.
+//   Z(px), Y(py), at(outline)     from pixels to the gun          bar(mat, width, px0, px1, py0, py1, x)      a box
+//   tube(mat, r, px0, px1, py)    an eight-sided one              pipe(mat, r0, r1, px0, px1, py, sides, open, x)   a round one, from r0 to r1
+//   shaped(mat, width, outline, holes, x)   a flat part with windows cut through it
+//   knob(mat, px, py, r, face, thick, sides)   a disc on both flanks
+function photoKit({ scale, perMetre, z, y, ahead = -1 }) {
+  const kit = lpKit(), { g, M, box, rod } = kit, bits = lpBits(g, M);
+  const size = perMetre ? px => px / perMetre : px => px * scale;
+  const Z = px => z[0] + ahead * size(px - z[1]), Y = py => y[0] - size(py - y[1]);
+  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);
+  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, size(py1 - py0), size(px1 - px0), x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
+  const tube = (mat, r, px0, px1, py, x = 0) => rod(mat, r, Math.min(Z(px0), Z(px1)), Math.max(Z(px0), Z(px1)), Y(py), x);
+  const pipe = (mat, r0, r1, px0, px1, py, sides = 12, open = false, x = 0) => {
+    const m = gpMesh(g, new THREE.CylinderGeometry(r1, r0, size(px1 - px0), sides, 1, open), mat, x, Y(py), Z((px0 + px1) / 2), Math.PI / 2);
+    m.castShadow = true; return m;
+  };
+  const shaped = (mat, w, outline, holes = [], x = 0) => {
+    const draw = (path, pts) => { at(pts).forEach(([pz, py], i) => (i ? path.lineTo(pz, py) : path.moveTo(pz, py))); path.closePath(); return path; };
+    const shape = draw(new THREE.Shape(), outline);
+    for (const hole of holes) shape.holes.push(draw(new THREE.Path(), hole));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false });
+    geo.rotateY(-Math.PI / 2); geo.translate(w / 2 + x, 0, 0);
+    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
+  };
+  const knob = (mat, px, py, r, face = 0.0178, thick = 0.0030, sides = [-1, 1]) => { for (const s of sides) bits.disc(mat, r, thick, s * face, Y(py), Z(px)); };
+  return { ...kit, bits, k: scale, Z, Y, at, bar, tube, pipe, shaped, knob };
+}

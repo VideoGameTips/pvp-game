@@ -17292,23 +17292,11 @@ function _milTrigger(g, M, y, z) {                                   // trigger 
 // The magazine is tan with a waffle of raised squares. No lettering. Positions are read off the picture with the muzzle to the
 // LEFT: z = -0.360 + (px - 8) * k, y = 0.010 - (py - 225) * k.
 function buildAUGA1() {
-  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
-  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
-  const poly = matte(0x35383d, .58, .08), polyLight = matte(0x45484e, .56, .10), rubber = matte(0x1a1b1e, .78, .04);
+  const { g, box, oct, finish, bits, k, Z, Y, bar, pipe, shaped } = photoKit({ scale: 0.000394, z: [-0.360, 8], y: [0.010, 225], ahead: 1 });
+  const poly = gpMatte(0x35383d, .58, .08), polyLight = gpMatte(0x45484e, .56, .10), rubber = gpMatte(0x1a1b1e, .78, .04);
   const steel = lpSteel(0x3a3d43, .38, .74), steelDark = lpSteel(0x24262a, .46, .66), blued = lpSteel(0x2e3034, .34, .78);
-  const tan = matte(0xbca98a, .62, .04), tanDark = matte(0x73624a, .72, .04), hole = gpGlow(0x050506);
+  const tan = gpMatte(0xbca98a, .62, .04), tanDark = gpMatte(0x73624a, .72, .04), hole = gpGlow(0x050506);
   const bore = new THREE.MeshBasicMaterial({ color: 0x07080a, side: THREE.BackSide });
-  const k = 0.000394, Z = px => -0.360 + (px - 8) * k, Y = py => 0.010 - (py - 225) * k;
-  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);
-  const shaped = (mat, w, outline, holes = [], x = 0) => {
-    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
-    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2 + x, 0, 0);
-    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
-  };
-  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat, x, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
-  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat, 0, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
   const oval = (cx, cy, rx, ry, n = 10) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; };
   // ── the shell: forward housing, the stock, the grip and the great oval guard, all one moulding, with the sling slot cut through it
   shaped(poly, 0.0400, [[515, 246], [640, 250], [830, 240], [832, 198], [842, 174], [866, 162], [900, 159], [1655, 166], [1692, 174], [1716, 190], [1730, 218], [1735, 262], [1712, 400], [1696, 500], [1678, 540], [1650, 560], [1620, 564], [1530, 558], [1508, 528], [1452, 472], [1360, 420], [1322, 378], [1170, 372], [1020, 372], [1018, 470], [1004, 535], [960, 562], [850, 560], [812, 538], [790, 500], [700, 420], [650, 345], [640, 316], [520, 300]],
@@ -17325,14 +17313,14 @@ function buildAUGA1() {
   // ── the receiver beam and the gas block, the barrel and the flash hider
   shaped(steelDark, 0.0300, [[330, 206], [462, 196], [520, 190], [832, 188], [834, 243], [520, 250], [330, 242]]);
   for (const s of [-1, 1]) { bar(blued, 0.0014, 548, 800, 206, 224, s * 0.0152); bar(hole, 0.0016, 560, 640, 212, 220, s * 0.0158); bar(hole, 0.0016, 668, 700, 212, 220, s * 0.0158); }
-  tube(blued, 0.0098, 325, 462, 224); tube(steel, 0.0108, 322, 332, 224); tube(steel, 0.0104, 378, 390, 224); tube(steel, 0.0104, 430, 442, 224); tube(steelDark, 0.0062, 232, 266, 224, 0, 10); tube(blued, 0.0046, 66, 330, 224, 0, 10); tube(steelDark, 0.0064, 176, 196, 224, 0, 10);
-  tube(steel, 0.0094, 8, 70, 224, 0, 10);
+  pipe(blued, 0.0098, 0.0098, 325, 462, 224); pipe(steel, 0.0108, 0.0108, 322, 332, 224); pipe(steel, 0.0104, 0.0104, 378, 390, 224); pipe(steel, 0.0104, 0.0104, 430, 442, 224); pipe(steelDark, 0.0062, 0.0062, 232, 266, 224, 10); pipe(blued, 0.0046, 0.0046, 66, 330, 224, 10); pipe(steelDark, 0.0064, 0.0064, 176, 196, 224, 10);
+  pipe(steel, 0.0094, 0.0094, 8, 70, 224, 10);
   for (const s of [-1, 1]) for (const px of [24, 44]) box(hole, 0.0016, 0.0070, 0.0090, s * 0.0090, Y(224), Z(px));
   box(hole, 0.0090, 0.0016, 0.0090, 0, Y(224) + 0.0090, Z(34)); gpMesh(g, new THREE.CircleGeometry(0.0062, 10), hole, 0, Y(224), Z(7.5), 0, Math.PI);
   bar(steel, 0.0070, 196, 238, 196, 216, 0);                                                                                                  // the front sight base
   // ── the trigger
   shaped(steelDark, 0.0070, [[782, 318], [808, 318], [812, 372], [796, 394], [780, 380]]);
-  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, Y(425), Z(830), 0, Math.PI / 2);   // hidden: the guard's middle
+  gpHandRing(g, Y(425), Z(830));   // hidden: the guard's middle
   // ── the vertical foregrip, on its bracket
   bar(steel, 0.0220, 400, 470, 250, 304); box(steelDark, 0.0270, 0.0050, 0.0200, 0, Y(250), Z(436));
   shaped(rubber, 0.0250, [[404, 304], [466, 300], [472, 382], [452, 472], [447, 538], [406, 552], [382, 530], [396, 430]]);
@@ -17342,9 +17330,9 @@ function buildAUGA1() {
   bar(steelDark, 0.0300, 478, 566, 150, 202);
   shaped(steelDark, 0.0140, [[505, 206], [560, 200], [650, 80], [614, 54]]);
   shaped(steelDark, 0.0140, [[784, 196], [834, 192], [948, 82], [906, 56]]);
-  bar(steelDark, 0.0180, 748, 800, 76, 100); tube(steelDark, 0.0165, 738, 790, 50, 0, 12, true);
-  tube(blued, 0.0132, 618, 1108, 50, 0, 14, true); cone(blued, 0.0132, 0.0150, 604, 660, 50, 14, true); cone(blued, 0.0150, 0.0132, 1070, 1114, 50, 14, true);
-  tube(steel, 0.0158, 598, 612, 50, 0, 14, true); tube(steel, 0.0150, 1112, 1124, 50, 0, 14, true);
+  bar(steelDark, 0.0180, 748, 800, 76, 100); pipe(steelDark, 0.0165, 0.0165, 738, 790, 50, 12, true);
+  pipe(blued, 0.0132, 0.0132, 618, 1108, 50, 14, true); pipe(blued, 0.0132, 0.0150, 604, 660, 50, 14, true); pipe(blued, 0.0150, 0.0132, 1070, 1114, 50, 14, true);
+  pipe(steel, 0.0158, 0.0158, 598, 612, 50, 14, true); pipe(steel, 0.0150, 0.0150, 1112, 1124, 50, 14, true);
   for (const [r0, r1, px0, px1] of [[0.0121, 0.0121, 618, 1108], [0.0136, 0.0121, 604, 660], [0.0121, 0.0136, 1070, 1114]]) gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore, 0, SY, Z((px0 + px1) / 2), Math.PI / 2);   // black inside: you look down it
   gpMesh(g, new THREE.CircleGeometry(0.0128, 14), gpGlow(0x2d4560, 0.16, { depthWrite: false, side: THREE.DoubleSide }), 0, SY, Z(612));   // a little tint on the front glass
   oct(steelDark, 0.0058, 0.0058, 0.0190, 0, SY + 0.0185, Z(768), 0, 0); bar(steel, 0.0100, 748, 790, 6, 24);                                  // the elevation turret
@@ -17378,22 +17366,10 @@ function buildAUGA1() {
 
 // 🧱 G11, the caseless brick (a Burst Rifle skin: the real one fires three-round bursts)
 function buildG11() {
-  const { g, M, box, oct, finish } = lpKit(), bits = lpBits(g, M);
-  const matte = (color, rough, metal) => { const m = gpFinish(color, rough, metal, 'polymer'); m.flatShading = true; return m; };
-  const poly = matte(0x2f3237, .60, .08), polyLight = matte(0x3b3f45, .56, .10), rubber = matte(0x191a1d, .80, .04), olive = matte(0x5b6040, .66, .05), oliveDark = matte(0x3e422b, .72, .05);
+  const { g, box, oct, finish, bits, k, Z, Y, bar, pipe, shaped } = photoKit({ scale: 0.000394, z: [-0.360, 8], y: [0.010, 225], ahead: 1 });
+  const poly = gpMatte(0x2f3237, .60, .08), polyLight = gpMatte(0x3b3f45, .56, .10), rubber = gpMatte(0x191a1d, .80, .04), olive = gpMatte(0x5b6040, .66, .05), oliveDark = gpMatte(0x3e422b, .72, .05);
   const steel = lpSteel(0x3a3d43, .38, .74), steelDark = lpSteel(0x24262a, .46, .66), blued = lpSteel(0x2e3034, .34, .78);
   const hole = gpGlow(0x050506), bore = new THREE.MeshBasicMaterial({ color: 0x07080a, side: THREE.BackSide });
-  const k = 0.000394, Z = px => -0.360 + (px - 8) * k, Y = py => 0.010 - (py - 225) * k;
-  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);
-  const shaped = (mat, w, outline, holes = [], x = 0) => {
-    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
-    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2 + x, 0, 0);
-    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
-  };
-  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py, x = 0, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r, r, (px1 - px0) * k, n, 1, open), mat, x, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
-  const cone = (mat, r0, r1, px0, px1, py, n = 12, open = false) => { const m = gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, n, 1, open), mat, 0, Y(py), Z((px0 + px1) / 2), Math.PI / 2); m.castShadow = true; return m; };
   // ── the housing: one long box, the nose sloping in to a thin barrel, the stock end stepped up underneath
   shaped(poly, 0.0460, [[150, 226], [214, 196], [1040, 190], [1500, 190], [1850, 200], [1890, 230], [1900, 330], [1886, 376], [1760, 386], [1610, 394], [1520, 432], [1360, 442], [1000, 446], [700, 446], [340, 446], [176, 424], [142, 330]]);
   shaped(polyLight, 0.0400, [[1040, 190], [1500, 190], [1850, 200], [1862, 222], [1862, 230], [1040, 230]], [], 0);                      // the raised lid over the rear half
@@ -17408,7 +17384,7 @@ function buildG11() {
   }
   shaped(rubber, 0.0480, [[1862, 204], [1894, 232], [1904, 330], [1890, 380], [1866, 380], [1876, 332], [1868, 236]]);                          // the butt pad
   // ── the barrel stub with its front sight, and the bump under the nose
-  tube(blued, 0.0082, 8, 160, 340, 0, 10); tube(steel, 0.0096, 8, 26, 340, 0, 10); tube(steelDark, 0.0050, 8, 140, 340, 0, 8);
+  pipe(blued, 0.0082, 0.0082, 8, 160, 340, 10); pipe(steel, 0.0096, 0.0096, 8, 26, 340, 10); pipe(steelDark, 0.0050, 0.0050, 8, 140, 340, 8);
   gpMesh(g, new THREE.CircleGeometry(0.0054, 10), hole, 0, Y(340), Z(7.5), 0, Math.PI);
   bar(steelDark, 0.0044, 40, 62, 296, 324);
   bar(steelDark, 0.0180, 190, 290, 446, 470);
@@ -17417,13 +17393,13 @@ function buildG11() {
   for (let i = 0; i < 7; i++) for (const s of [-1, 1]) bar(poly, 0.0010, 842 + i * 3, 992 + i * 9, 530 + i * 30, 540 + i * 30, s * 0.0152);
   shaped(steelDark, 0.0100, [[860, 446], [640, 446], [640, 545], [690, 590], [790, 600], [836, 590], [850, 560]], [[[690, 470], [800, 470], [808, 530], [782, 566], [712, 566], [690, 540]]]);
   shaped(steel, 0.0050, [[752, 470], [778, 470], [790, 540], [766, 552]]);
-  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, Y(560), Z(930), 0, Math.PI / 2);   // hidden: where the rear hand takes hold
+  gpHandRing(g, Y(560), Z(930));   // hidden: where the rear hand takes hold
   // ── the sight on its tall frame: two posts and a bridge, and a short 1x telescope you look through
   const SY = Y(50);
   shaped(steelDark, 0.0190, [[790, 196], [850, 196], [850, 76], [790, 76]]);
   shaped(steelDark, 0.0190, [[1050, 196], [1112, 196], [1112, 76], [1050, 76]]);
   bar(steelDark, 0.0190, 790, 1112, 70, 100);
-  tube(blued, 0.0116, 754, 1196, 50, 0, 14, true); tube(steel, 0.0130, 738, 764, 50, 0, 14, true); cone(blued, 0.0116, 0.0150, 1196, 1250, 50, 14, true); tube(rubber, 0.0156, 1246, 1262, 50, 0, 14, true);
+  pipe(blued, 0.0116, 0.0116, 754, 1196, 50, 14, true); pipe(steel, 0.0130, 0.0130, 738, 764, 50, 14, true); pipe(blued, 0.0116, 0.0150, 1196, 1250, 50, 14, true); pipe(rubber, 0.0156, 0.0156, 1246, 1262, 50, 14, true);
   for (const [r0, r1, px0, px1] of [[0.0104, 0.0104, 754, 1196], [0.0104, 0.0138, 1196, 1250]]) gpMesh(g, new THREE.CylinderGeometry(r1, r0, (px1 - px0) * k, 14, 1, true), bore, 0, SY, Z((px0 + px1) / 2), Math.PI / 2);
   gpMesh(g, new THREE.CircleGeometry(0.0118, 14), gpGlow(0x2d4560, 0.16, { depthWrite: false, side: THREE.DoubleSide }), 0, SY, Z(742));
   oct(steelDark, 0.0050, 0.0050, 0.0150, 0, SY + 0.0160, Z(960), 0, 0);                                                                       // the elevation knob
@@ -22594,19 +22570,10 @@ function buildDonutFragGrenade() {
 // 🔫 SG-8, the default model: a low-poly pump shotgun in grey and black, six red shells racked down its left side.
 // (The SG-8's skins were drawn on the first shape, buildSG8 below, and stay on it.)
 function buildSG8Default() {
-  const g = new THREE.Group();
-  const pale = lpSteel(0xc9cacc, 0.25, 0.80), mid = lpSteel(0x83868b, 0.29, 0.78);
-  const dark = lpSteel(0x42464c, 0.33, 0.72), black = gpFinish(0x131313, .76, .02, 'polymer');
-  const red = gpFinish(0xc0282e, .50, .04, 'polymer'), brass = lpSteel(0xd0a040, 0.23, 0.82);
-  const steel = lpSteel(0x61656b, 0.29, 0.76);                                         // the long tubes: light enough that every face shows
-  [[black, 0x080808], [red, 0x52090d]].forEach(([m, own]) => { m.emissive.setHex(own); m.flatShading = true; });
-  const plate = (mat, width, pts, x = 0) => gpPlate(g, mat, pts, width, x);                    // outlines are [z, y]
-  // An eight-sided prism, a flat face on top and on each side (never a smooth tube).
-  const oct = (mat, r1, r2, h, x, y, z, rx = Math.PI / 2) => {
-    const m = gpMesh(g, new THREE.CylinderGeometry(r1, r2, h, 8, 1, false, Math.PI / 8), mat, x, y, z, rx); m.castShadow = true; return m;
-  };
-  const rod = (mat, r, z0, z1, y, x = 0) => oct(mat, r, r, z1 - z0, x, y, (z0 + z1) / 2);        // one lying along the gun
-  const bits = lpBits(g, { pale, mid, steel, dark, black, brass });
+  const { g, M, plate, oct, rod, finish } = lpKit(), { pale, mid, dark, steel, brass } = M;
+  const red = gpMatte(0xc0282e, .50, .04), black = M.black = gpMatte(0x131313, .76, .02);
+  black.emissive.setHex(0x080808); red.emissive.setHex(0x52090d);
+  const bits = lpBits(g, M);
   // ── the receiver, its port, and a flat down the top
   plate(dark, 0.042, [[-0.056, -0.018], [-0.056, 0.032], [-0.042, 0.040], [0.096, 0.040], [0.116, 0.026], [0.116, -0.020], [0.096, -0.027], [-0.042, -0.027]]);
   plate(black, 0.022, [[-0.036, 0.040], [0.092, 0.040], [0.092, 0.044], [-0.036, 0.044]]);
@@ -22646,7 +22613,7 @@ function buildSG8Default() {
   plate(mid, 0.035, [[0.060, -0.102], [0.096, -0.092], [0.100, -0.102], [0.064, -0.113]]);
   plate(pale, 0.008, [[-0.014, -0.026], [-0.006, -0.026], [-0.002, -0.048], [0.008, -0.052], [0.036, -0.052], [0.044, -0.044], [0.050, -0.048], [0.040, -0.059], [0.004, -0.059], [-0.010, -0.050]]);
   plate(mid, 0.006, [[0.012, -0.026], [0.020, -0.026], [0.014, -0.046], [0.007, -0.044]]);
-  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.030, 0.008, 0, Math.PI / 2);   // hidden: the hand is placed by it
+  gpHandRing(g, -0.030, 0.008);   // hidden: the hand is placed by it
   // ── the stock and its pad
   plate(black, 0.036, [[0.114, -0.020], [0.114, 0.026], [0.150, 0.016], [0.286, 0.014], [0.292, -0.062], [0.262, -0.068], [0.156, -0.030]]);
   plate(mid, 0.0395, [[0.170, 0.014], [0.272, 0.014], [0.268, 0.026], [0.178, 0.026]]);       // cheek rest
@@ -22682,12 +22649,7 @@ function buildSG8Default() {
   for (const y of [0.004, -0.014, -0.032, -0.050]) gpBox(g, black, 0.0468, 0.0036, 0.005, 0, y, 0.3018 + (0.018 - y) * 0.093);   // ridges on the pad
   bits.grain(-0.032, 0.009, 0.0362);
   g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.051, 0.086), front: new THREE.Vector3(0, 0.051, -0.358) };
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round the octagons off
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.020, -0.406); g.add(flash);
-  g._flash = flash; g._kickZ = 0.025;
-  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // low-poly on purpose: no auto plates or receiver hardware,
-  g._hasDefaultAimer = true;                                                            // and its own sights
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return finish(0.020, -0.406, 0.025);
 }
 
 function buildSG8() {
@@ -22885,21 +22847,15 @@ function buildIronMaiden() {
 // on a one-piece mount. No bipod. (The SR-X's skins were drawn on the first shape, buildSRX below, and stay on it.)
 // Positions are read off the side-on photo, 1 px = 1 mm: z = 0.433 - px / 1000, y = 0.016 - (py - 213) / 1000.
 function buildSRXDefault() {
-  const { g, M, plate, box, oct, rod } = lpKit(), bits = lpBits(g, M);
-  const matte = (color, rough, metal, kind) => { const m = gpFinish(color, rough, metal, kind); m.flatShading = true; return m; };
-  const olive = matte(0x839459, .66, .04, 'polymer'), shade = matte(0x5f6d40, .70, .04, 'polymer');
-  const rubber = matte(0x2b2d30, .82, .02, 'polymer'), gun = lpSteel(0x4a4e54, .38, .66), scope = lpSteel(0x3d4146, .46, .52);
-  const Z = px => 0.433 - px / 1000, Y = py => 0.016 - (py - 213) / 1000;
-  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
-  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) / 1000, (px1 - px0) / 1000, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py) => rod(mat, r, Z(px1), Z(px0), Y(py));
+  const { g, M, plate, box, oct, rod, finish, bits, Z, Y, at, bar, tube, knob } = photoKit({ perMetre: 1000, z: [0.433, 0], y: [0.016, 213] });
+  const olive = gpMatte(0x839459, .66, .04), shade = gpMatte(0x5f6d40, .70, .04);
+  const rubber = gpMatte(0x2b2d30, .82, .02), gun = lpSteel(0x4a4e54, .38, .66), scope = lpSteel(0x3d4146, .46, .52);
   const taper = (mat, rBack, rFront, px0, px1, py) => oct(mat, rBack, rFront, (px1 - px0) / 1000, 0, Y(py), Z((px0 + px1) / 2));
   const stick = (mat, r, a, b) => {                                                             // an eight-sided rod from one point to another
     const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), run = to.clone().sub(from);
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, run.length(), 8), mat);
     m.position.copy(from).addScaledVector(run, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), run.normalize()); m.castShadow = true; g.add(m); return m;
   };
-  const knob = (mat, px, py, r) => { for (const x of [-0.0216, 0.0216]) bits.disc(mat, r, 0.0052, x, Y(py), Z(px)); };
   // ── the stock: one olive piece from the butt to the nose of the forend, with the thumbhole and the trigger opening cut through it
   {
     const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
@@ -22914,9 +22870,9 @@ function buildSRXDefault() {
   plate(olive, 0.045, at([[545, 227], [746, 227], [752, 232], [752, 246], [744, 254], [545, 256]]));      // the forend, a little fatter than the rest
   for (const s of [-1, 1]) { stick(shade, 0.0016, [s * 0.0222, Y(305), Z(348)], [s * 0.0222, Y(297), Z(386)]);      // the seam across the foot of the grip
     box(shade, 0.0012, 0.0022, 0.172, s * 0.0222, Y(246), Z(255)); }
-  for (const [px, py] of [[186, 262], [186, 303], [236, 268], [368, 232], [366, 316], [402, 234], [488, 250], [538, 251], [627, 244], [702, 248]]) knob(M.black, px, py, 0.0042);
-  knob(rubber, 226, 238, 0.0095); knob(rubber, 266, 238, 0.0095);                                       // the two cheek-rest wheels
-  bar(M.black, 0.047, 319, 343, 223, 249); knob(M.steel, 331, 231, 0.0040);                              // the folding hinge block
+  for (const [px, py] of [[186, 262], [186, 303], [236, 268], [368, 232], [366, 316], [402, 234], [488, 250], [538, 251], [627, 244], [702, 248]]) knob(M.black, px, py, 0.0042, 0.0216, 0.0052);
+  knob(rubber, 226, 238, 0.0095, 0.0216, 0.0052); knob(rubber, 266, 238, 0.0095, 0.0216, 0.0052);                                       // the two cheek-rest wheels
+  bar(M.black, 0.047, 319, 343, 223, 249); knob(M.steel, 331, 231, 0.0040, 0.0216, 0.0052);                              // the folding hinge block
   bar(M.black, 0.047, 734, 750, 227, 237);                                                               // the stud in the nose
   bar(M.black, 0.012, 708, 718, 259, 266); bar(M.black, 0.050, 188, 200, 292, 297);                     // sling studs
   // ── the cheek rest, and the butt pad: spacers and a ridged rubber end
@@ -22956,7 +22912,7 @@ function buildSRXDefault() {
   // ── the trigger
   plate(M.black, 0.006, at([[411, 255], [420, 255], [416, 265], [418, 272], [425, 279], [419, 280], [410, 272], [408, 264]]));
   bar(M.black, 0.012, 401, 426, 282, 284);
-  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.038, 0.016, 0, Math.PI / 2);   // hidden: the hand is placed by it
+  gpHandRing(g, -0.038, 0.016);   // hidden: the hand is placed by it
   // ── the barrel: long and plain, a collar just past the receiver, a dark crown
   tube(gun, 0.0122, 598, 652, 213); tube(M.black, 0.0132, 650, 668, 213); tube(gun, 0.0102, 666, 1006, 213);
   bar(M.black, 0.006, 652, 666, 197, 202);
@@ -22981,12 +22937,7 @@ function buildSRXDefault() {
   plate(M.black, 0.016, at([[434, 172], [450, 172], [452, 184], [432, 184]]));
   plate(M.black, 0.016, at([[510, 172], [526, 172], [508, 189], [490, 189]]));
   g._sightLine = { space: g, rear: new THREE.Vector3(0, Y(S), 0.120), front: new THREE.Vector3(0, Y(S), -0.223) };
-  g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round the octagons off
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.016, -0.586); g.add(flash);
-  g._flash = flash; g._kickZ = 0.010;
-  g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // no auto plates or receiver hardware,
-  g._hasDefaultAimer = true;                                                            // and its own scope
-  g.position.set(0.12, -0.1, -0.25); return g;
+  return finish(0.016, -0.586, 0.010);
 }
 
 function buildSRX(stockDetail = false) {
@@ -23609,21 +23560,15 @@ function classicOf(id) {
 // (The burst rifle's skins were drawn on the older shape, buildBurstRifle, and stay on it.)
 // Positions are read off the photo's top view (muzzle to the right): z = 0.012 - (px - 600) * k, y = -0.030 - (py - 250) * k.
 function buildBurstDefault() {
-  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
-  const matte = (color, rough, metal, kind) => { const m = gpFinish(color, rough, metal, kind); m.flatShading = true; return m; };
-  const poly = matte(0x17191a, .76, .03, 'polymer'), guard = matte(0x262b20, .66, .03, 'polymer'), groove = matte(0x11130e, .76, .02, 'polymer'), pad = matte(0x0d0e0f, .84, .02, 'polymer');
+  const { g, M, plate, box, oct, finish, bits, k, Z, Y, at, bar, tube, knob } = photoKit({ scale: 0.00048, z: [0.012, 600], y: [-0.030, 250] });
+  const poly = gpMatte(0x17191a, .76, .03), guard = gpMatte(0x262b20, .66, .03), groove = gpMatte(0x11130e, .76, .02), pad = gpMatte(0x0d0e0f, .84, .02);
   const upper = lpSteel(0x55585c, .52, .52), lower = lpSteel(0x6b6e71, .52, .50), barrel = lpSteel(0x35372f, .46, .60);
   const alloy = lpSteel(0x8b939e, .40, .66), rib = lpSteel(0x555d68, .46, .60);
-  const k = 0.00048, Z = px => 0.012 - (px - 600) * k, Y = py => -0.030 - (py - 250) * k;
-  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
-  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py = 143) => rod(mat, r, Z(px1), Z(px0), Y(py));
-  const knob = (mat, px, py, r, face = 0.0178, thick = 0.0030, sides = [-1, 1]) => { for (const s of sides) bits.disc(mat, r, thick, s * face, Y(py), Z(px)); };
   // ── the muzzle: a slotted flash hider on a thin barrel
-  tube(M.black, 0.0090, 1545, 1612); tube(barrel, 0.0096, 1538, 1546);
+  tube(M.black, 0.0090, 1545, 1612, 143); tube(barrel, 0.0096, 1538, 1546, 143);
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 2; box(M.steel, 0.0022, 0.0010, 42 * k, Math.cos(a) * 0.0084, Y(143) + Math.sin(a) * 0.0084, Z(1584), 0, 0, a - Math.PI / 2); }
-  tube(pad, 0.0046, 1611, 1614);
-  tube(barrel, 0.0068, 1290, 1545); tube(barrel, 0.0086, 1262, 1292);
+  tube(pad, 0.0046, 1611, 1614, 143);
+  tube(barrel, 0.0068, 1290, 1545, 143); tube(barrel, 0.0086, 1262, 1292, 143);
   // ── the front sight tower: a triangle with a window through it, a post between two ears, the bayonet lug and sling loop below
   plate(M.dark, 0.016, at([[1270, 116], [1288, 116], [1322, 64], [1305, 62]]));
   plate(M.dark, 0.016, at([[1324, 62], [1342, 60], [1352, 122], [1335, 122]]));
@@ -23680,7 +23625,7 @@ function buildBurstDefault() {
   for (const x of [-0.0172, 0.0172]) for (let i = 0; i < 6; i++) box(pad, 0.0012, 0.0022, 0.022, x, Y(292 + i * 12), Z(486 - i * 7.5), -0.46);
   bar(lower, 0.012, 548, 645, 268, 275); plate(lower, 0.012, at([[532, 252], [540, 250], [556, 268], [548, 275]]));
   plate(M.steel, 0.006, at([[590, 232], [600, 232], [596, 248], [606, 261], [599, 264], [587, 250]]));
-  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.030, 0.012, 0, Math.PI / 2);   // hidden: the hand is placed by it
+  gpHandRing(g, -0.030, 0.012);   // hidden: the hand is placed by it
   // ── the long solid stock, its butt plate and sling loop
   bar(M.dark, 0.032, 456, 470, 128, 210);
   plate(poly, 0.034, at([[44, 138], [300, 127], [458, 127], [458, 204], [430, 212], [300, 256], [90, 328], [48, 332]]));
@@ -23700,21 +23645,10 @@ function buildBurstDefault() {
 // swings open after every shot. (The lever rifle's skins were drawn on an older shape, buildLeverRifle, and stay on it.)
 // Positions are read off the side-on photo (muzzle to the right): z = 0.026 - (px - 497) * k, y = -0.034 - (py - 340) * k.
 function buildLeverDefault() {
-  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
-  const matte = (color, rough, metal, kind) => { const m = gpFinish(color, rough, metal, kind); m.flatShading = true; return m; };
-  const walnut = matte(0x8a3a22, .46, .05, 'polymer'), checker = matte(0x5c2618, .74, .03, 'polymer'), grainDark = matte(0x6e2c1a, .52, .04, 'polymer');
+  const { g, M, plate, box, finish, bits, Z, Y, at, bar, tube, shaped } = photoKit({ scale: 0.00063, z: [0.026, 497], y: [-0.034, 340] });
+  const walnut = gpMatte(0x8a3a22, .46, .05), checker = gpMatte(0x5c2618, .74, .03), grainDark = gpMatte(0x6e2c1a, .52, .04);
   const blued = lpSteel(0x2a2e36, .30, .74), band = lpSteel(0x474c55, .30, .76), silver = lpSteel(0xaeb3b8, .34, .74);
-  const k = 0.00063, Z = px => 0.026 - (px - 497) * k, Y = py => -0.034 - (py - 340) * k;
-  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
-  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py) => rod(mat, r, Z(px1), Z(px0), Y(py));
   const line = (mat, a, b, w, x) => { const [z0, y0] = at([a])[0], [z1, y1] = at([b])[0], dz = z1 - z0, dy = y1 - y0; box(mat, 0.0008, w, Math.hypot(dz, dy), x, (y0 + y1) / 2, (z0 + z1) / 2, -Math.atan2(dy, dz)); };
-  const shaped = (mat, w, outline, holes) => {                                                 // a flat part with windows cut through it
-    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
-    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0);
-    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
-  };
   // ── the stock: a straight wrist, a rising comb, the crescent butt plate
   plate(walnut, 0.031, at([[62, 338], [150, 322], [298, 303], [322, 312], [346, 316], [400, 298], [468, 270], [478, 276], [478, 316], [468, 328], [396, 352], [330, 381], [298, 391], [76, 463], [72, 440], [78, 405], [70, 372]]));
   plate(blued, 0.034, at([[55, 340], [62, 336], [70, 340], [66, 352], [76, 374], [84, 406], [78, 440], [80, 464], [70, 466], [68, 440], [74, 406], [66, 376], [56, 352]]));
@@ -23745,7 +23679,7 @@ function buildLeverDefault() {
     });
   }, hinge);
   plate(band, 0.006, at([[487, 318], [497, 318], [492, 336], [497, 348], [491, 352], [483, 338]]));
-  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.034, 0.026, 0, Math.PI / 2);   // hidden: the hand is placed by it
+  gpHandRing(g, -0.034, 0.026);   // hidden: the hand is placed by it
   // ── the forend, its chequering and two bands
   plate(walnut, 0.032, at([[637, 266], [844, 266], [844, 301], [796, 303], [637, 306]]));
   plate(walnut, 0.029, at([[856, 266], [913, 266], [916, 271], [916, 297], [910, 300], [856, 300]]));
@@ -23792,22 +23726,12 @@ function buildLeverDefault() {
 // (The launcher's skins were drawn on an older shape, buildGrenadeLauncher, and stay on it.)
 // Positions are read off the side-on photo (muzzle to the LEFT): z = 0.066 + (px - 920) * k, y = -0.040 - (py - 680) * k.
 function buildGrenadeDefault() {
-  const { g, M, plate, box, oct, rod, finish } = lpKit(), bits = lpBits(g, M);
+  const { g, M, plate, box, oct, rod, finish, bits, k, Z, Y, at, bar, tube, shaped } = photoKit({ scale: 0.00040, z: [0.066, 920], y: [-0.040, 680], ahead: 1 });
   const tan = lpSteel(0x92805c, .56, .28), shade = lpSteel(0x74654a, .60, .28), deep = lpSteel(0x5c5039, .64, .24);
   const iron = lpSteel(0x222326, .46, .50), ridge = lpSteel(0x393b40, .40, .58);
   const dot = gpGlow(0xff3326);
-  const k = 0.00040, Z = px => 0.066 + (px - 920) * k, Y = py => -0.040 - (py - 680) * k;
-  const at = pts => pts.map(([px, py]) => [Z(px), Y(py)]);                                     // photo outline -> [z, y]
-  const bar = (mat, w, px0, px1, py0, py1, x = 0) => box(mat, w, (py1 - py0) * k, (px1 - px0) * k, x, Y((py0 + py1) / 2), Z((px0 + px1) / 2));
-  const tube = (mat, r, px0, px1, py, x = 0) => rod(mat, r, Z(px0), Z(px1), Y(py), x);
   const round = (mat, r, len, x, y, z, sides = 12) => { const m = gpCyl(g, mat, r, r, len, sides, x, y, z); return m; };
   const hoop = (mat, r, t, x, y, z, sides = 12) => { const m = gpRing(g, mat, r, t, [5, sides], x, y, z); return m; };
-  const shaped = (mat, w, outline, holes = []) => {                                            // a flat part with windows cut through it
-    const shape = new THREE.Shape(), draw = (path, pts) => { at(pts).forEach(([z, y], i) => (i ? path.lineTo(z, y) : path.moveTo(z, y))); path.closePath(); return path; };
-    draw(shape, outline); for (const h of holes) shape.holes.push(draw(new THREE.Path(), h));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0);
-    const m = gpMesh(g, geo, mat); m.castShadow = true; return m;
-  };
   // ── the barrel and its railed handguard
   tube(M.black, 0.0236, 45, 82, 500); tube(iron, 0.0150, 42, 46, 500);
   plate(tan, 0.040, at([[76, 450], [118, 424], [414, 424], [414, 556], [118, 556], [76, 540]]));
@@ -23865,7 +23789,7 @@ function buildGrenadeDefault() {
   shaped(iron, 0.010, [[844, 628], [858, 628], [858, 710], [962, 712], [978, 696], [986, 640], [1000, 640], [992, 704], [968, 726], [850, 726], [844, 712]]);
   plate(M.pale, 0.006, at([[900, 640], [915, 640], [912, 686], [884, 712], [879, 705], [900, 686]]));
   plate(M.black, 0.030, at([[996, 650], [1072, 652], [1086, 702], [1130, 790], [1170, 846], [1163, 858], [1072, 872], [1056, 856], [1040, 790], [1012, 722], [978, 712], [992, 682]]));
-  gpRing(g, new THREE.MeshBasicMaterial({ visible: false }), 0.019, 0.0034, [4, 10], 0, -0.040, 0.066, 0, Math.PI / 2);   // hidden: the hand is placed by it
+  gpHandRing(g, -0.040, 0.066);   // hidden: the hand is placed by it
   // ── the stock: the black hinge and tube, then the tan body with its row of holes and the ridged butt pad
   plate(iron, 0.028, at([[846, 466], [884, 462], [932, 478], [930, 510], [890, 502], [846, 492]]));
   plate(M.black, 0.026, at([[924, 478], [1000, 456], [1072, 452], [1072, 512], [1000, 522], [928, 516]]));
