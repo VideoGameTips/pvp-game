@@ -14,7 +14,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       selectMode('lobby13');
       document.querySelectorAll('body > :not(canvas)').forEach(el=>el.style.display='none');
       let requests=0,resolve;const skin=GEN1_SKIN_DEFS.find(s=>s.weapon);
-      authRequest=()=>{requests++;return new Promise(r=>resolve=r);};
+      authRequest=path=>{if(path==='/shop/daily')return Promise.resolve({ok:false});requests++;return new Promise(r=>resolve=r);};      // (the goals of the day ask as well)
       const pending=openSkinCase('gen1_basic');
       if(await openSkinCase('gen1_basic')!==false || requests!==1)throw Error('Double opening charged twice');
       resolve({skinId:skin.id,skinCasePacks:{gen1_basic:1},skinInventory:[skin.id]});await pending;
