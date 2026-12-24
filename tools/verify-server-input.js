@@ -2,39 +2,12 @@
 // What the server does with things the game never sends: names it does not know, lists and objects where a word belongs, half a message, far too much of
 // everything. Whatever it is, it gets a short answer or none, it changes nothing, it reaches nobody else, and the server stays up. Also here: how often a
 // password may be guessed, what other players are told about you, and that a stop loses nothing. Its own server on a spare port, only this computer. ~12 s.
-const { spawn } = require('child_process');
-const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict');
-const io = require('../public/socket.io.min.js');      // the game's own copy: it runs in Node 22 as well
-const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-let PORT, URL;
-const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-input-'));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let server, log = '';
-const freePort = () => new Promise(r => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
-async function boot() {
-  PORT ||= await freePort(); URL = `http://127.0.0.1:${PORT}`;
-  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_MASTER_PASS: 'test-admin-pass' }, stdio: ['ignore', 'pipe', 'pipe'] });
-  for (const out of [server.stdout, server.stderr]) out.on('data', d => { log += d; });
-  for (let i = 0; i < 100; i++) { try { await fetch(URL + '/status'); return; } catch (e) { await sleep(100); } }
-  throw new Error('the server did not start');
-}
-const stop = () => new Promise(r => { if (server.exitCode !== null) return r(); server.once('exit', r); server.kill(); });
-const disk = () => JSON.parse(fs.readFileSync(path.join(DATA, 'users.json'), 'utf8'));
-async function post(where, body, headers = {}) {
-  const r = await fetch(URL + where, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }), text = await r.text();
-  assert.ok(!/node_modules|\/server\.js|<html/i.test(text), `${where} answers with a page of its insides: ${text.slice(0, 120)}`);
-  return { status: r.status, ...JSON.parse(text) };
-}
-const people = [];
-const join = who => new Promise(done => {
-  const s = io(URL, { transports: ['websocket'], forceNew: true, reconnection: false }); people.push(s);
-  s.got = {}; s.onAny((name, d) => { (s.got[name] ||= []).push(d); if (s.got[name].length > 2000) s.got[name].shift(); });
-  s.on('init', () => { s.emit('setName', who); setTimeout(done, 250, s); });
-});
+const assert = require('assert/strict');
+const { SOURCE, read, sleep, boot, stop, disk, said, shared, post, join, run } = require('./own-server');
 const A = { username: 'TesterOne', password: 'long-Pass-81723' }, B = { username: 'TesterTwo', password: 'long-Pass-99123' }, C = { username: 'TesterThree', password: 'long-Pass-55512' };
 const ODD = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', 'x'.repeat(5000), 5, -1, null, true, ['ak20'], { a: 1 }];
 
-(async () => {
+run('server input', async () => {
   await boot();
   for (const who of [A, B, C]) assert.equal((await post('/auth/register', who)).ok, true);
 
@@ -75,7 +48,7 @@ const ODD = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', 'x'.r
     assert.ok(!Object.keys(p).some(k => k === 'account' || k[0] === '_') && !JSON.stringify(p).includes(A.username) === !JSON.stringify(p.name).includes(A.username), 'the account is nobody\'s business: ' + Object.keys(p));
 
   // every message there is, with everything that is not one
-  const events = [...new Set([...(SOURCE + fs.readFileSync(path.join(__dirname, '..', 'friend-rooms.js'), 'utf8')).matchAll(/\bon\('(\w+)'/g)].map(m => m[1]))].filter(n => n !== 'disconnect' && n !== 'connection');
+  const events = [...new Set([...(SOURCE + read('friend-rooms.js')).matchAll(/\bon\('(\w+)'/g)].map(m => m[1]))].filter(n => n !== 'disconnect' && n !== 'connection');
   assert.ok(events.includes('roomJoin') && events.includes('hitBot'), 'also those of the rooms for friends');
   assert.ok(events.length > 60, 'the list of messages is read from server.js');
   const odd = [undefined, null, 5, 'x', [], [null, 5, 'x', {}], {}, ...ODD.map(v => Object.fromEntries(['id', 'targetId', 'botId', 'shooterId', 'weapon', 'bulletId', 'mode', 'matchId', 'type', 'kind', 'x', 'y', 'z', 'rotY', 'rotX', 'dx', 'dy', 'dz', 'hp', 'team', 'skin', 'name', 'text', 'map', 'to'].map(k => [k, v]))),
@@ -88,7 +61,8 @@ const ODD = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', 'x'.r
   const at = b.got.posUpdate.at(-1)[a.id];
   assert.deepEqual([at.x, at.y, at.z, at.rotY], [3, 1, 4, .5], 'the last move that made sense is where they are');
   a.emit('enterMatch', {}); b.emit('enterMatch', null); await sleep(150); assert.equal((b.got.matchRoster || []).at(-1)?.players?.[a.id], undefined, 'without a name of a room: one of their own');
-  assert.ok(!/\[fatal\]/.test(log), log.split('\n').filter(l => /fatal/.test(l)).slice(0, 3).join('\n'));
+  assert.deepEqual(said('[fatal]').slice(0, 3), []);
+  assert.deepEqual(shared(), [], 'nothing is written into what all objects have in common');
   assert.equal((await post('/auth/login', B)).isAdmin, false);
   assert.equal((await post('/auth/login', C)).ok, true);
 
@@ -113,5 +87,4 @@ const ODD = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', 'x'.r
   assert.ok(hurt(), 'a shot that counts');
   assert.equal(JSON.stringify(disk().TesterOne), was, 'not written yet');
   await stop(); assert.notEqual(JSON.stringify(disk().TesterOne), was, 'written on the way out');
-  console.log('PASS  server input');
-})().catch(e => { console.error('FAIL', e.message || e); if (!e.message) console.error(e); process.exitCode = 1; }).finally(async () => { people.forEach(s => s.close()); try { await stop(); } catch (e) {} fs.rmSync(DATA, { recursive: true, force: true }); process.exit(); });
+});

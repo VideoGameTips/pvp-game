@@ -85,6 +85,10 @@ took, and why it failed. What failed gets a second try by itself at the end, for
   `const run = require('./booted-game')(); run('WEAPONS.length')` is the whole game in Node, without a picture.
 - With a browser: `await require('./open-game')(page)` opens the page and waits until the guns and skins are here (those of a pack or a map are fetched
   when they are needed: name the pack behind `page`). `require('./open-game').menusOnly(page)` if only windows are looked at: the world is not drawn.
+  The page only believes that it has the mouse: a check never takes the real one from whoever is sitting at the computer. A page opened without
+  `open-game` asks for that itself: `await require('./open-game').ownMouse(page)`.
+- With a server of its own: `require('./own-server')` starts one with an empty folder, signs people in and tells what they were told. `verify-only-admins`
+  keeps watch that nobody becomes an admin who is none: a new message for admins has to be added there, or it fails.
 - **Read numbers from the game's own tables**, do not write them down a second time in the check. And break the line the check guards once, on purpose:
   a check that stays green then does not guard it.
 - Read the game's code through `require('../game-source').join()`, the page's files through `require('./page-files')()`; never `public/game.js` alone.

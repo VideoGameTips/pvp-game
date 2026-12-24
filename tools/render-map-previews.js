@@ -55,6 +55,7 @@ const VIEWS = {
     const page = await browser.newPage({ viewport: { width: W, height: H } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await require('./open-game').ownMouse(page);
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof activateMap === 'function' && typeof renderer !== 'undefined', null, { timeout: 90000 });
     await page.evaluate(() => { window.requestAnimationFrame = () => 0; });   // nothing else draws while we do
