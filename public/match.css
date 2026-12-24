@@ -45,4 +45,4 @@ body.touch-ui #tower-goal { top: 118px; font-size: 15px; }
 @media (max-height: 440px) { body.touch-ui #tower-goal { top: 62px; } #story-overlay .face { width: 48px; height: 48px; } }
 
 /* the replay of how you were beaten: its own words stand where the kill list is */
-body:is(.replaying, .theater) :is(#killfeed, #msg-feed, #kills) { visibility: hidden; }
+body:is(.replaying, .theater) :is(#killfeed, #msg-feed, #kills, #spectator-hud) { visibility: hidden; }

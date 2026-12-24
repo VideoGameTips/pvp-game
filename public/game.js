@@ -13809,7 +13809,7 @@ function _replayUI() {
     banner: mk('position:fixed;left:0;right:0;bottom:' + (L.barsPct + 5) + '%;z-index:9003;pointer-events:none;text-align:center;opacity:0;transform:translateY(14px);transition:opacity .25s,transform .25s;color:#fff;font:900 34px "Arial Black",Arial,sans-serif;letter-spacing:5px;text-shadow:0 2px 6px #000,0 0 22px rgba(255,60,40,.75);'),
   };
   ui.sub = document.createElement('div'); ui.sub.style.cssText = 'font:700 15px var(--w-face);letter-spacing:4px;margin-top:8px;color:#ffd9c0;'; ui.title = document.createElement('div'); ui.banner.appendChild(ui.title); ui.banner.appendChild(ui.sub);
-  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px var(--w-face);letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', 'SPACE · SKIP');
+  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px var(--w-face);letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', isTouchUI() ? 'TAP TO SKIP' : 'SPACE · SKIP');
   return ui;
 }
 function startKillReplay(killerId, weaponId) {
@@ -13921,7 +13921,7 @@ function updateKillReplay(now) {
   R.ui.vignette.style.opacity = (0.35 + 0.65 * slow).toFixed(3);
   try { renderer.domElement.style.filter = `saturate(${(1 - 0.45 * slow).toFixed(2)}) contrast(${(1.08 + 0.1 * slow).toFixed(2)})`; } catch (e) {}
   const left = Math.max(0, (C.ms - R.u) / 1000);
-  R.ui.rec.textContent = ((Math.floor(now / 500) % 2) ? '● ' : '○ ') + 'REC  -' + left.toFixed(1) + 's' + (speed < 0.99 && speed > 0 ? '  ×' + speed.toFixed(2) : '');
+  R.ui.rec.textContent = ((Math.floor(now / 500) % 2) ? '● ' : '○ ') + 'REC  -' + left.toFixed(1) + 's' + (speed < 0.99 && speed > 0 && innerWidth > 600 ? '  ×' + speed.toFixed(2) : '');
   if (slow > 0.4 && now - R.beat > 640) { R.beat = now; try { playSoundEvent('replay_thump', { volume: 0.7, minGap: 0 }); } catch (e) {} }
 }
 // A thin tracer from the muzzle along their line of sight, and a flash at the muzzle.
