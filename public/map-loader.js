@@ -133,7 +133,9 @@ function withMap(id, go) {
   }, 0));
 }
 
-// ── modes that are not part of the page ──
+// ── what is not part of the page ──
+// tools/page-files.js reads the file names here: a list for the itch bundle and the checks.
+const OLD_MAP_FILES = ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'];      // (needMap in game.js)
 // Their code and their look are fetched the first time somebody opens one.
 const EXTRA_MODES = {
   backrooms: { name: 'The Backrooms', look: 'backrooms.css', files: ['backrooms-data.js', 'backrooms.js'], page: () => window.PVP_BACKROOMS },

@@ -114,7 +114,7 @@ try {
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
-  for (const f of ['volcano-map.js', 'old-maps.js']) run('public/' + f);
+  for (const f of vm.runInThisContext('OLD_MAP_FILES')) if (f !== 'map-shapes.js') run('public/' + f);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
 } catch (e) {
   ok = false;
@@ -4520,7 +4520,6 @@ if (ok && process.argv.includes('--sample')) {
   try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'embed-sounds.js'), '--check'], { stdio: 'pipe' }); }
   catch (e) { more.push(String(e.stderr || e.message).trim().split('\n')[0]); }
   if (!/<script src="sound-data\.js"><\/script>/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'))) more.push('index.html should load sound-data.js (<script src="sound-data.js">)');
-  if (!/const VERSIONED = \[[^\]]*'sound-data\.js'/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'))) more.push('sound-data.js should be in VERSIONED in server.js (Cloudflare caches .js: a changed sound needs a new URL)');
   if (!PAGE.all.includes('sound-data.js')) more.push('the itch bundle should carry sound-data.js (tools/page-files.js)');
   if (!/embed-sounds\.js"? --check/.test(itch)) more.push('tools/build-itch.sh should refuse a stale sound-data.js (embed-sounds.js --check)');
   const soundWin = {}; try { new Function('window', fs.readFileSync(SD, 'utf8'))(soundWin); } catch (e) { more.push('public/sound-data.js does not run: ' + e.message); }

@@ -38,23 +38,14 @@ const io = new Server(server, { cors: { origin: '*' } });
 // list), so it is the one place a cache-buster can live: it is served from
 // here with a build token on every script that actually changes. The two
 // vendor bundles are left alone — they never change and they are large.
-const VERSIONED = ['game.js', 'i18n.js', 'chat.js', 'equipment-models.js', 'sound-data.js'];
-// index.html is cached in memory below, so it has to be able to invalidate
-// itself: without it in here, editing only index.html changed nothing until the
-// process restarted.
-// Every OTHER local script in index.html is versioned too (#81). Only five used to be: seven more had no version at
-// all (shop-catalog, underworld*, backrooms*, ragdoll) and seven a ?v= written by hand in index.html, so a deploy
-// paired a new game.js with up to four hours of yesterday's backrooms.js or shop-catalog.js from the browser's own
-// cache (max-age=14400). The list is read from index.html on every rebuild, so a script added tomorrow is covered;
-// a hand-written ?v= is replaced. VERSIONED is the seed for the first request.
+// Every script and style of the page is versioned (#81), a hand-written ?v= is replaced: a script without one paired a new game.js with up to
+// four hours of yesterday's shop-catalog.js from the browser's own cache (max-age=14400).
 const VENDOR_JS = ['three.min.js', 'socket.io.min.js'];      // (and the styles: a new page with yesterday's look is as broken as with yesterday's script)
-const LATE_JS = ['volcano-map.js', 'old-maps.js'];   // not in index.html: game.js fetches them when somebody asks for an old map (needMap), with the page's version
 const SCRIPT_SRC = /(<(?:script\s+src|link\s+rel="stylesheet"\s+href)=")([^"?:]+\.(?:js|css))(?:\?v=[^"]*)?(")/g;
-let _scriptInputs = VERSIONED.concat(LATE_JS);
 const PUBLIC_DIR = path.join(__dirname, 'public');
-function buildToken(files = _scriptInputs) {
+function buildToken() {                                       // every script and style there is (the game fetches some later, with the page's version), and the page itself
   let h = 2166136261;
-  for (const f of files.concat(['index.html'])) {
+  for (const f of fs.readdirSync(PUBLIC_DIR).filter(f => /\.(js|css)$/.test(f) || f === 'index.html')) {
     try {
       const st = fs.statSync(path.join(PUBLIC_DIR, f));
       h = (Math.imul(h ^ st.size, 16777619) ^ Math.floor(st.mtimeMs)) >>> 0;
@@ -80,7 +71,7 @@ function pageOf(game, html) {
 }
 app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (req, res, next) => {
   try {
-    let tok = buildToken();
+    const tok = buildToken();
     if (tok !== _indexToken || _indexHtml === null) {
       // Build first, publish after. Claiming the token BEFORE the read meant one
       // transient failure — index.html mid-rsync, a momentary EACCES — left
@@ -88,10 +79,8 @@ app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (r
       // request skipped the rebuild and answered 200 with an empty body: a white
       // page for every visitor until a file's mtime moved or the process died.
       const page = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
-      const files = [...new Set([...page.matchAll(SCRIPT_SRC)].map(m => m[2]).filter(f => !VENDOR_JS.includes(f)))].concat(LATE_JS);
-      tok = buildToken(files);                       // (made of the scripts this index.html actually loads)
       const html = page.replace(SCRIPT_SRC, (m, a, src, b) => VENDOR_JS.includes(src) ? m : `${a}${src}?v=${tok}${b}`);
-      _indexHtml = html; _indexToken = tok; _scriptInputs = files;
+      _indexHtml = html; _indexToken = tok;
     }
     res.setHeader('Cache-Control', 'no-cache');
     const own = req.path.length > 1 && req.path.slice(1, -1), html = pageOf(own in PAGES ? own : req.query.game, _indexHtml);

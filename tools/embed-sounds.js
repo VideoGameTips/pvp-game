@@ -4,7 +4,7 @@
 // Why a script and not fetch('sounds/x.mp3'): a page opened as a file (double-clicking index.html) is not allowed to fetch() anything, so the
 // recordings never loaded and the made-up shots played instead. A <script src> loads from a file, from a server and from itch alike.
 // (It is its own file, not a block inside index.html, because index.html is the one file Cloudflare never caches: the audio in it would be
-// downloaded again on every visit. sound-data.js is in VERSIONED in server.js, so a changed sound gets a new URL like game.js does.)
+// downloaded again on every visit. server.js gives every script of the page a new URL when one changes, this one too.)
 //
 // The page carries only the part of each clip that is ever played. The clips are 3-8 s long and a weapon or an event plays 0.4-3 s of one (WEAPON_SAMPLES, EVENT_SAMPLES: from, len, rate), so the
 // rest of each file (silence, a hiss of room) is cut off at a frame boundary: no re-encoding, every sample that is played is the sample that was sent, and the files

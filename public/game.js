@@ -7100,7 +7100,7 @@ const obbyMapColliders        = MAP_COLLIDERS.obby;
 let _oldMaps = null;
 function listMap(id) {                           // on the list, without building it
   if (MAP_GROUPS[id] || !ARCHIVED_MAP_IDS.has(id)) return Promise.resolve();
-  _oldMaps ||= ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'].reduce((before, file) => before.then(() => loadScript(file)), Promise.resolve()).catch(e => { _oldMaps = null; throw e; });
+  _oldMaps ||= OLD_MAP_FILES.reduce((before, file) => before.then(() => loadScript(file)), Promise.resolve()).catch(e => { _oldMaps = null; throw e; });
   return _oldMaps.then(() => buildOldMap(id));
 }
 const needMap = id => listMap(id).then(() => buildMapSlowly(id));
