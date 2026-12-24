@@ -231,7 +231,7 @@
     #spectator-hud { display: none; position: fixed; left: 50%; bottom: 20px; z-index: 90; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
     #spectator-info { display: block; margin-bottom: 8px; overflow-wrap: anywhere; }
     #spectator-hud button { flex: none; min-height: 44px; padding: 6px 14px; white-space: nowrap; font-size: 15px; pointer-events: auto; }
-    #spectator-hud button[hidden] { display: none; }
+    #spectator-hud button[hidden] { display: none; } #spectator-next svg { transform: scaleX(-1); }
     #spectator-actions { display: flex; gap: 6px; justify-content: center; }
 
     /* ── Pre-match countdown overlay ── */
@@ -867,7 +867,7 @@
     <div id="spectator-actions">
       <button id="spectator-prev" class="btn" aria-label="Previous player" title="Previous player"><i data-ico="back"></i></button>
       <button id="change-loadout-btn" class="btn">Change Loadout</button>
-      <button id="spectator-next" class="btn" aria-label="Next player" title="Next player"><i data-ico="play"></i></button>
+      <button id="spectator-next" class="btn" aria-label="Next player" title="Next player"><i data-ico="back"></i></button>
       <button id="spectator-again" class="btn main" hidden>PLAY AGAIN</button>
       <button id="spectator-leave" class="btn" hidden>LEAVE</button>
     </div>

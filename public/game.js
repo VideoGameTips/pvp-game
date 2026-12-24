@@ -11280,12 +11280,18 @@ function cyclePlayerView() {
   showAnnouncement(PLAYER_VIEW.mode.toUpperCase() + ' PERSON', '', '#a8d9ff', 1000);
 }
 // How far a camera can stand from the target in that direction before a wall or the ground is in its way (m).
-function roomBehind(target, offset) {
+function roomBehind(target, offset, but = null) {
   const way = offset.clone().normalize(), ray = new THREE.Ray(target, way), at = new THREE.Vector3(), land = MAP_TERRAIN[activeMapName] || (() => MAP_VOID[activeMapName] ? -1e9 : 0);
   let distance = offset.length();
-  for (const box of wallColliders) if (ray.intersectBox(box, at)) distance = Math.min(distance, Math.max(.15, at.distanceTo(target) - .25));
+  for (const box of wallColliders) if (box !== but && ray.intersectBox(box, at)) distance = Math.min(distance, Math.max(.15, at.distanceTo(target) - .25));
   for (let d = .4; d < distance; d += .4) if (target.y + way.y * d < land(target.x + way.x * d, target.z + way.z * d) + .3) return Math.max(.15, d - .4);
   return distance;
+}
+// Behind somebody else, for whoever watches them: over the shoulder, or behind what they drive. → where the eyes are, the way they look, how far back there is room
+function behindThem(id, x, y, z) {
+  const v = gameBots.find(b => b.id === id)?._driving, yaw = v ? v.yaw + (v.mount?.yaw.rotation.y || 0) : (remoteMeshes[id]?.rotation.y || 0) - Math.PI, [far, up] = v ? window.PVP_VEHICLES.KINDS[v.kind].cam : [3.4, .7];
+  const eye = v ? new THREE.Vector3(v.x, v.y + 2, v.z) : new THREE.Vector3(x, y, z), back = new THREE.Vector3(Math.sin(yaw) * far, up, Math.cos(yaw) * far), room = roomBehind(eye, back, v?.box);
+  return { eye, yaw, room, riding: !!v, at: eye.clone().add(back.setLength(room)) };
 }
 function updatePlayerView(dt) {
   if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
@@ -13652,8 +13658,10 @@ function updateKillerView(dt) {
   K.mode = view;
   K.pitch += (snap.pitch - K.pitch) * Math.min(1, dt * 18);
   for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // whatever the game turned back on
-  const f = new THREE.Vector3(-Math.sin(snap.yaw), 0, -Math.cos(snap.yaw));
-  if (view === 'first') {
+  const f = new THREE.Vector3(-Math.sin(snap.yaw), 0, -Math.cos(snap.yaw)), them = behindThem(K.id, snap.x, snap.y, snap.z);
+  if (them.riding) {                                                  // (at the wheel their eyes are in the middle of the machine)
+    camera.position.copy(them.at); camera.rotation.set(-.12, them.yaw, 0, 'YXZ');
+  } else if (view === 'first') {
     if (!K.hid) K.hid = true;
     snap.mesh.visible = false;                                       // their body stays out of their own eyes
     camera.position.set(snap.x, snap.y, snap.z);
@@ -25377,11 +25385,19 @@ function exitSpectator() {
   const hud = document.getElementById('spectator-hud');
   if (hud) hud.style.display = 'none';
 }
+// Who is watched stays watched, whoever else falls or comes back: their place in the list, or whoever stands there now
+function watchedAlly(allies) {
+  const S = spectatorState, at = allies.findIndex(a => a.id === S.id);
+  if (at >= 0) return S.idx = at;
+  S.idx %= allies.length; S.id = allies[S.idx].id;
+  return S.idx;
+}
 function spectatorCycle(dir) {
   if (!spectatorState) return;
   const allies = getLiveAllies();
   if (allies.length === 0) return;
-  spectatorState.idx = ((spectatorState.idx + dir) % allies.length + allies.length) % allies.length;
+  spectatorState.idx = ((watchedAlly(allies) + dir) % allies.length + allies.length) % allies.length;
+  spectatorState.id = allies[spectatorState.idx].id;
   spectatorState.lastSwitch = performance.now();
   updateSpectatorHUD();
 }
@@ -25393,12 +25409,9 @@ function updateSpectatorCamera(dt) {
   if (!spectatorState) return;
   const allies = getLiveAllies();
   if (allies.length === 0) return;
-  // Clamp idx in case allies died
-  if (spectatorState.idx >= allies.length) spectatorState.idx = 0;
-  const ally = allies[spectatorState.idx];
+  const ally = allies[watchedAlly(allies)];
   // Over their shoulder; through their eyes only where there is no room behind them.
-  const eye = new THREE.Vector3(ally.x, (ally.y || 0) + 1.65, ally.z), yaw = (remoteMeshes[ally.id]?.rotation.y || 0) - Math.PI, back = new THREE.Vector3(Math.sin(yaw) * 3.4, .7, Math.cos(yaw) * 3.4), room = roomBehind(eye, back);
-  const near = room < .9, goal = near ? eye : eye.clone().add(back.setLength(room)), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(near ? players[ally.id]?.rotX || 0 : -.12, yaw, 0, 'YXZ')), soft = camera.position.distanceTo(goal) < 6 ? Math.min(1, dt * 9) : 1;
+  const { eye, yaw, room, at } = behindThem(ally.id, ally.x, (ally.y || 0) + 1.65, ally.z), near = room < .9, goal = near ? eye : at, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(near ? players[ally.id]?.rotX || 0 : -.12, yaw, 0, 'YXZ')), soft = camera.position.distanceTo(goal) < 6 ? Math.min(1, dt * 9) : 1;
   camera.position.lerp(goal, soft); camera.quaternion.slerp(turn, soft);
 }
 function showSpectatorHUD() {
@@ -25421,10 +25434,9 @@ function updateSpectatorHUD() {
   const out = outOfLives(), say = text => { if (info && info._says !== text) info.textContent = info._says = text; };
   for (const id of ['spectator-again', 'spectator-leave']) document.getElementById(id).hidden = !out;
   if (allies.length === 0) { say(out ? 'You are out' : 'Waiting for next round'); return; }
-  spectatorState.idx%=allies.length;
-  const ally = allies[spectatorState.idx];
+  const ally = allies[watchedAlly(allies)];
   const name = players[ally.id]?.name || 'Ally', wait = modeRules().back?.()?.say?.();
-  say(wait ? `${wait} · Watching ${name}` : out ? `You are out · ${allies.length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
+  say(wait ? `${wait} · Watching ${name}` : out ? `You are out · ${Object.values(match.lives).filter(n => n > 0).length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
 }
 
 // Client-side bot damage to player (applies immediately; server also processes for auth)
