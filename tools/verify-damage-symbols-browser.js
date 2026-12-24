@@ -14,7 +14,7 @@ const url = process.env.PVP_TEST_URL || 'http://localhost:3001/';
         const check=(value,message)=>{if(!value)throw Error(message);};
         requestAnimationFrame=()=>0;
         FLOATDMG={...FLOATDMG_DEFAULT};
-        gameStarted=true;inLobby=false;match={type:'ffa',cfg:{},over:false};
+        gameStarted=true;inLobby=false;match={type:'ffa',cfg:{},over:false,ffaKills:{},lives:{}};
         const id='symbol-test',mesh=new THREE.Group();
         mesh.position.set(0,0,-6);remoteMeshes[id]=mesh;
         players[id]={hp:1000,team:'enemy'};

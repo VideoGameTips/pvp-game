@@ -12,6 +12,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const check=(ok,msg)=>{if(!ok)throw Error(msg);},item=SUPPORT_ITEMS.find(x=>x.id==='moon_mine');
       const explode=explodeSupport,emit=socket.emit,savedWalls=wallColliders.splice(0),savedMode=match,savedLobby=inLobby;
       let explosions=0,at=null;
+      for(const id of Object.keys(remoteMeshes))delete remoteMeshes[id];      // (whoever strolls about the lobby may come near)
       socket.emit=()=>socket;explodeSupport=g=>{explosions++;at=g.mesh.position.clone();};
       function unit(id,team,x,y,z){
         const mesh=new THREE.Group();mesh.position.set(x,y,z);scene.add(mesh);remoteMeshes[id]=mesh;
