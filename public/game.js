@@ -69161,6 +69161,7 @@ function updateRange(dt) {
     // Respawn check
     if (pData && pData.dead && rt.respawnAt > 0 && now >= rt.respawnAt) {
       pData.dead = false;
+      _diedAt.delete(rt.id);
       pData.hp   = 100;
       if (bot)  { bot.dead = false; bot.hp = 100; bot.prevHp = 100; }
       if (mesh) { resetDeathPose(mesh); mesh.visible = true; }
