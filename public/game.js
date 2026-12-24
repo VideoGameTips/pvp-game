@@ -11608,9 +11608,22 @@ function buildBlueprintMap(name, W, D, o, layout) {
   Object.assign(group, CONCEPT_LOOK);
 }
 
-// 🆕 FRESH GRID: the blank arena every normal mode plays while the maps are being remade.
+// 🆕 FRESH GRID: an open proving ground. It was a blank floor while the maps were being remade: nowhere to hide and nothing to climb.
+// Now rows of containers, four platforms with ramps and a low stand in the middle; [x, z, width, height, depth, tone], each with its twin across the middle.
 registerMap('fresh_grid');
-planOwnMap('fresh_grid', () => { buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [], macro: [], macroRamps: [] }); _gridDress('fresh_grid'); });
+planOwnMap('fresh_grid', () => {
+  const both = list => list.flatMap(([x, ...rest]) => [[x, ...rest], [-x, ...rest]]);
+  buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [],
+    macro: [
+      [0, 58, 18, 3.4, 1.2, 'tall'], ...both([[20, 58, 6, 2.4, 2.4, 'low'], [38, 60, 2.4, 2.4, 6, 'low']]),       // what hides the pads
+      [0, 0, 12, 1.4, 12, 'tall'], [0, 13, 6, 1.4, 2, 'low'], [13, 0, 2, 1.4, 6, 'low'],                          // the stand in the middle
+      ...both([[27, 30, 12, 2.7, 12, 'tall'], [27, 30, 2.4, 2.4, 2.4, 'low', 2.7]]),                              // the four platforms, a crate on each
+      ...both([[9, 27, 6, 2.4, 2.4, 'low'], [9, 42, 2.4, 2.4, 6, 'low'], [42, 40, 6, 2.4, 2.4, 'low'], [42, 16, 2.4, 2.4, 6, 'low'], [17, 47, 2.4, 1.4, 2.4, 'low']]),
+      [27, 0, 2.4, 2.4, 6, 'low'], [40, 0, 6, 1.4, 2.4, 'low'], ...both([[18, 12, 1.2, 4, 8, 'tall']]),
+    ],
+    macroRamps: [27, -27].flatMap(x => [{ x, z: 16.5, ux: 0, uz: 1, w: 5, rise: 2.7, run: 7.5 }, { x, z: 43.5, ux: 0, uz: -1, w: 5, rise: 2.7, run: 7.5 }]) });
+  _gridDress('fresh_grid');
+});
 
 // ── FORGE, ALLEYS, CITADEL, RAIL YARD ── four walled halls on a 1 m grid, W across and D long, drawn from the middle (x across, z from
 // spawn to spawn). corners: the outline from the middle of the north side to the middle of the east side; the other three quarters mirror it.
@@ -78959,7 +78972,7 @@ function mapPictureFeel(grid) {
 // The same numbers for the maps in the vote, written down so that a card can be shown before its map is built
 // (cover, tall, lanes, exposure, platform). tools/verify-boot.js works them out again and says when a line is out of date.
 const MAP_FEELS = {
-  fresh_grid: [0, 0, 1, 1, 0],
+  fresh_grid: [0.076, 0.054, 0.605, 0.445, 1],
   forge: [0.484, 0.484, 0.281, 0.174, 1],
   alleys: [0.471, 0.457, 0.346, 0.233, 0.571],
   citadel: [0.441, 0.424, 0.31, 0.17, 0.896],
@@ -83370,7 +83383,7 @@ const MAP_DESCS = {
   citadel: 'Citadel: medium-range white-grid courtyard, four towers and a central keep with open gates and rooftop routes.',
   alleys: 'Alleys: close-range white-grid lanes, walk-through buildings and four connected rooftop bridges.',
   forge: 'Forge: close-range white-grid arena with a hollow central tower, four ramps and a connected upper ring.',
-  fresh_grid: 'Fresh Grid: a blank arena while the maps are being remade.',
+  fresh_grid: 'Fresh Grid: an open proving ground in teal and orange.',
   auto:       'Random — game picks one for you each match',
   m4_tower:   'M4 Tower — tight two-story arena with climbable corners and upper catwalks',
   base_raid:  'Base Raid — storm a guarded compound with allied bots',

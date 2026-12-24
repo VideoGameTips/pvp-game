@@ -27,6 +27,14 @@ const VIEWS = {
   citadel: { from: [35, 43, 39], to: [0, 2.5, 0], fov: 58 },
   alleys: { from: [30, 36, 33], to: [0, 2, 0], fov: 58 },
   forge: { from: [25, 33, 28], to: [0, 2, 0], fov: 58 },
+  // the core maps and Fresh Grid: from above one corner, inside the skyline
+  alpha: { from: [36, 30, 46], to: [0, 0, 2], fov: 62, far: 400 },
+  big_alpha: { from: [60, 46, 78], to: [0, 0, 6], fov: 62, far: 500 },
+  ascend: { from: [38, 24, 46], to: [0, 9, 0], fov: 64, far: 400 },
+  siege: { from: [36, 30, 56], to: [0, 0, 4], fov: 62, far: 400 },
+  foundry_core: { from: [40, 26, 50], to: [0, 2, 0], fov: 62, far: 400 },
+  sky_dockyard: { from: [40, 24, 52], to: [0, 1, 4], fov: 62, far: 400 },
+  fresh_grid: { from: [54, 42, 76], to: [0, 0, 6], fov: 62, far: 400 },
   volcano: { from: [52, 44, 77], to: [0, 2, 0], fov: 78 },
   // the automatic pick faced a bare wall; from the harbour edge, up a little, the quays and the cranes show
   pearl_harbor: { from: [0, 8, 82], to: [0, 3, 0], fov: 80 },
@@ -64,6 +72,7 @@ const VIEWS = {
         if (RED) for (const m of MAP_GROUPS[id].children) if (m.userData && m.userData.mapWear && m.material && m.material.map) { m.material.vertexColors = false; m.material.color.setHex(0xff0000); m.material.needsUpdate = true; }   // PREVIEW_RED: show where the wear is
         const sky = MAP_GROUPS[id] && MAP_GROUPS[id]._skyColor;
         if (sky != null && scene.background && scene.background.setHex) scene.background.setHex(sky);
+        scene.fog = null;                                                                        // (from this far out it would hide the map)
         const b = MAP_BOUNDS[id], cols = MAP_COLLIDERS[id] || [];
         const R = Math.max(b.halfX, b.halfZ);
         const place = v => {
