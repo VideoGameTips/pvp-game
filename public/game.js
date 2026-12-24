@@ -61538,10 +61538,13 @@ const WEAPON_DAMAGE = Object.fromEntries(WEAPONS.map(w=>[w.id, w.damage]));
 
 socket.on('init', data => {
   pendingEnvironmentDamage.length = 0; environmentDamageSeq = 0; environmentDamageAck = 0;
+  const oldId = gameStarted && myId, was = players;
   myId = data.id; players = data.players;
   Object.entries(players).forEach(([pid,p]) => { if(pid!==myId) spawnRemotePlayer(p); });
   const me = players[myId];
-  if (me) { camera.position.set(me.x, me.y+0.65, me.z); updateHealthHUD(me.hp); }
+  if (oldId) lineIsBack(oldId, was);      // (line-cut.js)
+  else if (me) camera.position.set(me.x, me.y+0.65, me.z);
+  if (me) updateHealthHUD(me.hp);
 });
 // The banner used to latch: connect_error was the only thing that touched #err,
 // so a one-second blip during a server restart left a permanent "server is down"
@@ -61607,10 +61610,11 @@ socket.on('chatLine', data => {
   showPlayerSpeech(data.id, `${data.emoji || '💬'} ${I18N.exact(data.text)}`, data.color || '#fff');
 });
 socket.on('playerJoined', p => {
+  if (p.id === myId) return;            // (the server's word that you came in: 'init' said more)
   p = fromWire(p);
   players[p.id] = p;
   // Skip mesh creation for bots we already spawned locally (avoid duplicates)
-  if (p.id !== myId && !remoteMeshes[p.id]) spawnRemotePlayer(p);
+  if (!remoteMeshes[p.id]) spawnRemotePlayer(p);
   // If it's our bot and not yet in gameBots (edge-case fallback), add it
   if (p.isBot && p.ownerId === myId && !gameBots.find(b => b.id === p.id)) {
     gameBots.push({
