@@ -65553,6 +65553,7 @@ function runCountdown(seconds, onDone) {
       return;
     }
     overlay.style.display = 'flex';
+    if (remaining === seconds) showMatchIntroCard();      // where, and who with: something to read while it counts
 
     // Re-trigger CSS pop animation by replacing the node each tick
     const parent = document.getElementById('countdown-number').parentNode;
@@ -65604,7 +65605,6 @@ function startMatchRound() {
     // where nobody has time to read it. It now shows on the screens where you are
     // waiting anyway — loadout, waiting, end (#29, showFunFact).
   };
-  showMatchIntroCard();
   runCountdown(liveLoadoutAllowed()?3:5, doStart);
 }
 
@@ -65613,7 +65613,7 @@ function startMatchRound() {
 // Matched on the English text, which is what callers pass before i18n translates it.
 // NB: plain 'ELIMINATED' is the banner for a kill YOU made — that stays a feed line.
 // '💀 ELIMINATED' is you being knocked out of the match, which is a moment.
-const MOMENT_RE = /^(MATCH START|JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|KING OF THE HILL|GET READY|GO!)/;
+const MOMENT_RE = /^(JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|GET READY|GO!)/;      // (a match that begins has its own big GO! already)
 function showAnnouncement(text, sub, color, duration) {
   const big = MOMENT_RE.test(String(text || ''));
   pushFeedLine(text, sub, color, big);
