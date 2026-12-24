@@ -93,7 +93,7 @@ source of truth; older notes elsewhere (e.g. `TABS/CLAUDE.md`) may point at the 
    `→ 重启 pvp 服务端`, `active`. Anything but `active` means the game is down — read
    `ssh irontide-vps 'sudo journalctl -u sushigamelab-pvp -n 40 --no-pager -o cat'` and tell Andy.
 6. **Verify — a successful push is not a deploy:** live commit equals your HEAD; the live game.js hash equals
-   `git show HEAD:public/game.js | shasum -a 256` (the working copy may hold other sessions' unsaved edits, so compare
+   `node game-source.js --served HEAD | shasum -a 256` (the working copy may hold other sessions' unsaved edits, so compare
    the committed file); `systemctl status sushigamelab-pvp` shows `active` after the deploy time.
 7. **Report** the commit range, the flagged items from step 3, and the three checks, briefly.
 

@@ -4,7 +4,7 @@
 // server.js, tools/build-itch.sh and the checks in tools/ all ask here, so nobody else has to know whether it is cut.
 //
 //   node game-source.js              prints the whole script
-//   node game-source.js --served     prints what players download: the same without comments (is it live? compare its shasum with the site's)
+//   node game-source.js --served     prints what players download: the same without comments. With a commit behind it (--served HEAD): as it stands there
 //   node game-source.js 51234        says which file line 51234 of it stands in (an error in the browser names that line)
 const fs = require('fs'), path = require('path');
 const PUBLIC = path.join(__dirname, 'public');
@@ -69,6 +69,12 @@ const served = (dir = PUBLIC) => parts(dir).map(part => withoutComments(read(par
 
 module.exports = { files, join, served, whereIs, withoutComments };
 if (require.main === module) {
-  const what = process.argv[2], line = Number(what);
-  process.stdout.write(line ? whereIs(line) + '\n' : what === '--served' ? served() : join(what || PUBLIC));      // (a folder: tools/build-itch.sh packs another checkout)
+  const [, , what, commit] = process.argv, line = Number(what);
+  let dir = PUBLIC;
+  if (commit) {      // that commit's public/, in a folder of its own (the working copy may hold unsaved work of somebody else)
+    const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'pvp-')); dir = path.join(tmp, 'public');
+    process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+    require('child_process').execFileSync('tar', ['-x', '-C', tmp], { input: require('child_process').execFileSync('git', ['archive', commit, 'public'], { cwd: __dirname, maxBuffer: 1e9 }) });
+  }
+  process.stdout.write(line ? whereIs(line) + '\n' : what === '--served' ? served(dir) : join(what || PUBLIC));      // (a folder: tools/build-itch.sh packs another checkout)
 }
