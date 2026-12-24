@@ -10346,6 +10346,21 @@ function _atmoMakeFx(key) {
   }
   return f;
 }
+// How high the roofs and blocks reach over each square metre of the map, so rain and snow stop there instead of falling into the rooms below.
+let _roofs = null;
+function _roofAt(x, z) {
+  if (_roofs?.map !== ATMO.name) {
+    const b = MAP_BOUNDS[ATMO.name] || { halfX: 60, halfZ: 60 }, hx = Math.min(200, Math.ceil(b.halfX)), hz = Math.min(200, Math.ceil(b.halfZ || b.halfX)), W = hx * 2, top = new Float32Array(W * hz * 2);
+    for (const c of wallColliders) {
+      if (c.max.y > 30) continue;                                   // (the unseen walls round a map go up for ever)
+      for (let j = Math.max(0, Math.round(c.min.z + hz)); j < Math.min(hz * 2, Math.round(c.max.z + hz)); j++)
+        for (let i = Math.max(0, Math.round(c.min.x + hx)); i < Math.min(W, Math.round(c.max.x + hx)); i++) top[j * W + i] = Math.max(top[j * W + i], c.max.y);
+    }
+    _roofs = { map: ATMO.name, hx, hz, W, top };
+  }
+  const { hx, hz, W, top } = _roofs, i = Math.floor(x + hx), j = Math.floor(z + hz);
+  return i >= 0 && j >= 0 && i < W && j < hz * 2 ? top[j * W + i] : 0;
+}
 function _atmoUpdateFx(dt, on) {
   const t = ATMO.t, A = ATMO.windA, gust = ATMO.gust, cx = camera.position.x, cz = camera.position.z;
   for (const f of ATMO.fx) {
@@ -10357,7 +10372,7 @@ function _atmoUpdateFx(dt, on) {
       for (let i = 0; i < f.n; i++) {
         const s = sf[i], vx = Math.cos(A) * 6 * lean * s, vz = Math.sin(A) * 6 * lean * s, vy = sp.vy * s;
         let x = hd[i * 3] + vx * dt, y = hd[i * 3 + 1] + vy * dt, z = hd[i * 3 + 2] + vz * dt;
-        if (y < 0) { y += sp.h; x = cx + (Math.random() * 2 - 1) * B; z = cz + (Math.random() * 2 - 1) * B; }
+        if (y < _roofAt(x, z)) { y = sp.h * (0.9 + Math.random() * 0.1); x = cx + (Math.random() * 2 - 1) * B; z = cz + (Math.random() * 2 - 1) * B; }
         let dx = x - cx, dz = z - cz; if (dx > B) x -= 2 * B; else if (dx < -B) x += 2 * B; if (dz > B) z -= 2 * B; else if (dz < -B) z += 2 * B;
         hd[i * 3] = x; hd[i * 3 + 1] = y; hd[i * 3 + 2] = z;
         pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z; pos[i * 6 + 3] = x - vx * 0.045; pos[i * 6 + 4] = y - vy * 0.045; pos[i * 6 + 5] = z - vz * 0.045;
@@ -10370,7 +10385,7 @@ function _atmoUpdateFx(dt, on) {
         let x = pos[i * 3] + (wx * s + Math.sin(t * 0.9 + p) * turb * 0.5) * dt, y = pos[i * 3 + 1] + (vy0 * s + Math.sin(t * 1.3 + p * 1.7) * turb * 0.25) * dt, z = pos[i * 3 + 2] + (wz * s + Math.cos(t * 0.8 + p * 1.3) * turb * 0.5) * dt;
         const dx = x - cx, dz = z - cz;
         if (dx > B) x -= 2 * B; else if (dx < -B) x += 2 * B; if (dz > B) z -= 2 * B; else if (dz < -B) z += 2 * B;
-        if (y < 0.05) y = vy0 < -0.3 ? H : 0.05; else if (y > H) y = vy0 > 0.3 ? 0.1 : H * 0.9;
+        if (y < 0.05 || (vy0 < -0.3 && y < _roofAt(x, z))) y = vy0 < -0.3 ? H : 0.05; else if (y > H) y = vy0 > 0.3 ? 0.1 : H * 0.9;
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
       }
       f.obj.geometry.attributes.position.needsUpdate = true;
@@ -11531,9 +11546,22 @@ function buildBlueprintMap(name, W, D, o, layout) {
   Object.assign(group, CONCEPT_LOOK);
 }
 
-// 🆕 FRESH GRID: the blank arena every normal mode plays while the maps are being remade.
+// 🆕 FRESH GRID: an open proving ground. It was a blank floor while the maps were being remade: nowhere to hide and nothing to climb.
+// Now rows of containers, four platforms with ramps and a low stand in the middle; [x, z, width, height, depth, tone], each with its twin across the middle.
 registerMap('fresh_grid');
-planOwnMap('fresh_grid', () => { buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [], macro: [], macroRamps: [] }); _gridDress('fresh_grid'); });
+planOwnMap('fresh_grid', () => {
+  const both = list => list.flatMap(([x, ...rest]) => [[x, ...rest], [-x, ...rest]]);
+  buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [],
+    macro: [
+      [0, 58, 18, 3.4, 1.2, 'tall'], ...both([[20, 58, 6, 2.4, 2.4, 'low'], [38, 60, 2.4, 2.4, 6, 'low']]),       // what hides the pads
+      [0, 0, 12, 1.4, 12, 'tall'], [0, 13, 6, 1.4, 2, 'low'], [13, 0, 2, 1.4, 6, 'low'],                          // the stand in the middle
+      ...both([[27, 30, 12, 2.7, 12, 'tall'], [27, 30, 2.4, 2.4, 2.4, 'low', 2.7]]),                              // the four platforms, a crate on each
+      ...both([[9, 27, 6, 2.4, 2.4, 'low'], [9, 42, 2.4, 2.4, 6, 'low'], [42, 40, 6, 2.4, 2.4, 'low'], [42, 16, 2.4, 2.4, 6, 'low'], [17, 47, 2.4, 1.4, 2.4, 'low']]),
+      [27, 0, 2.4, 2.4, 6, 'low'], [40, 0, 6, 1.4, 2.4, 'low'], ...both([[18, 12, 1.2, 4, 8, 'tall']]),
+    ],
+    macroRamps: [27, -27].flatMap(x => [{ x, z: 16.5, ux: 0, uz: 1, w: 5, rise: 2.7, run: 7.5 }, { x, z: 43.5, ux: 0, uz: -1, w: 5, rise: 2.7, run: 7.5 }]) });
+  _gridDress('fresh_grid');
+});
 
 // ── FORGE, ALLEYS, CITADEL, RAIL YARD ── four walled halls on a 1 m grid, W across and D long, drawn from the middle (x across, z from
 // spawn to spawn). corners: the outline from the middle of the north side to the middle of the east side; the other three quarters mirror it.
@@ -74120,7 +74148,7 @@ function mapPictureFeel(grid) {
 // The same numbers for the maps in the vote, written down so that a card can be shown before its map is built
 // (cover, tall, lanes, exposure, platform). tools/verify-boot.js works them out again and says when a line is out of date.
 const MAP_FEELS = {
-  fresh_grid: [0, 0, 1, 1, 0],
+  fresh_grid: [0.076, 0.054, 0.605, 0.445, 1],
   forge: [0.484, 0.484, 0.281, 0.174, 1],
   alleys: [0.471, 0.457, 0.346, 0.233, 0.571],
   citadel: [0.441, 0.424, 0.31, 0.17, 0.896],
@@ -76560,7 +76588,7 @@ const MAP_DESCS = {
   citadel: 'Citadel: medium-range white-grid courtyard, four towers and a central keep with open gates and rooftop routes.',
   alleys: 'Alleys: close-range white-grid lanes, walk-through buildings and four connected rooftop bridges.',
   forge: 'Forge: close-range white-grid arena with a hollow central tower, four ramps and a connected upper ring.',
-  fresh_grid: 'Fresh Grid: a blank arena while the maps are being remade.',
+  fresh_grid: 'Fresh Grid: an open proving ground in teal and orange.',
   auto:       'Random — game picks one for you each match',
   m4_tower:   'M4 Tower — tight two-story arena with climbable corners and upper catwalks',
   base_raid:  'Base Raid — storm a guarded compound with allied bots',
