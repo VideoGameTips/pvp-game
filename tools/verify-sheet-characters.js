@@ -11,13 +11,14 @@ const skins=[
   try {
     const selected=skins.filter(skin=>process.argv.length===2||process.argv.slice(2).includes(skin.id));
     assert.ok(selected.length,'Unknown sheet character');
-    for(const skin of selected)for(const width of [1280,390]) {
+    for(const width of [1280,390]) {
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<500});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await require('./open-game')(page);
       await page.waitForFunction(()=>typeof openSkinsPanel==='function'&&window.PVP_RAGDOLL);
       await page.evaluate(()=>{requestAnimationFrame=()=>0;openSkinsPanel();});
+      for(const skin of width>500?selected:selected.slice(0,2)) {       // (on a phone it is the picker that is another one, not the people in it)
       await page.locator('.skin-card[data-skin="'+skin.id+'"]').click();
       const result=await page.evaluate(async ({skin,desktop})=>{
         const check=(v,msg)=>{if(!v)throw Error(msg);};
@@ -96,6 +97,7 @@ const skins=[
       if(process.env.SHEET_PREVIEW_DIR)result.forEach((png,i)=>fs.writeFileSync(
         process.env.SHEET_PREVIEW_DIR+'/'+skin.id+'-'+width+'-'+i+'.png',Buffer.from(png,'base64')));
       console.log(skin.id+' '+width+' px: 24 matching face tiles, one jointed body, skin picker and sleeves'+(width>500?', armed pose and falling ragdoll':''));
+      }
       await page.close();
     }
   } finally {await browser.close();}

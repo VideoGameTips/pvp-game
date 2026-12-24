@@ -24,6 +24,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const newIds = new Set(collection.map(s => s.id));
         check(collection.length === 13 && newIds.size === 13 && !collection.some(s => /blueprint/i.test(s.name)), 'Unexpected wrap catalog');
         check(WEAPON_SKINS.filter(s => s.id === 'blueprint').length === 1 && WS_LOOKS.blueprint.pat === 'blueprint', 'Existing Blueprint changed');
+        currentUser = { username: 'WrapTest', purchased: [], skinInventory: Object.keys(expected).flatMap(id => [id, PVP_WRAP_BOX.entry(id, 'ak20')]) };
         openItemSkins('gun', 'ak20');
         const index = WEAPONS.findIndex(w => w.id === 'ak20'), w = WEAPONS[index], gun = weaponModels[index];
         const panel = document.getElementById('item-skins-panel');
@@ -46,7 +47,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         for (const [id,rarity] of Object.entries(expected)) {
           const skin = WEAPON_SKINS_BY_ID[id], look = WS_LOOKS[id];
           const card = [...panel.querySelectorAll('.is-cell')].find(el => el.textContent.includes(skin.name));
-          check(wrapUnlocked(id) && skin.rarity === rarity && card?.textContent.includes(rarity.toUpperCase()), id + ': missing picker or rarity');
+          check(wrapUnlocked(id, 'ak20') && skin.rarity === rarity && card?.textContent.includes(rarity.toUpperCase()), id + ': missing picker or rarity');
           const texture = _wsTextures(id,0);
           const swatch = _wsSwatchURL(id); check(swatch && !images.has(swatch), id + ': missing or repeated swatch'); images.add(swatch);
           card.click();

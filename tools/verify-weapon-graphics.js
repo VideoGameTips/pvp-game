@@ -45,8 +45,8 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       view.add(new THREE.HemisphereLight(0xeaf7ff,0x555b65,2.4));
       const key=new THREE.DirectionalLight(0xffecd8,2.6);key.position.set(1,2,-1);view.add(key);
       const canvas=renderer.domElement;
-      document.body.replaceChildren(canvas);canvas.style.cssText='display:block;width:100vw;height:100vh';
-      window.renderWeaponReview=(stage,offset=0,count=5)=>{
+      for(const el of document.body.children)if(el!==canvas)el.style.visibility='hidden';canvas.style.cssText='position:fixed;inset:0;display:block;width:100vw;height:100vh';
+      window.renderWeaponReview=(stage,offset=0,count=entries.length)=>{
         const w=innerWidth,h=innerHeight,cols=stage==='compare'?2:3,rows=count;
         renderer.setSize(w,h,false);renderer.setScissorTest(true);
         for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){

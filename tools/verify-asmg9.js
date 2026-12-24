@@ -122,10 +122,10 @@ async function browserChecks() {
       });
       await page.waitForFunction(()=>!reloading&&weaponAmmo[findWeaponIdx('asmg9')].ammo===40,null,{polling:50});
       assert.equal(await page.evaluate(()=>weaponAmmo[findWeaponIdx('asmg9')].reserve),80);
+      await require('./open-game').menusOnly(page);
       await page.evaluate(()=>{
         currentUser={username:'ASMG test',purchased:['asmg9']};
         document.getElementById('overlay').style.display='none';
-        const draw=renderer.render;renderer.render=function(what,...rest){if(what!==scene)return draw.call(this,what,...rest);};      // only the picker's pictures from here on
         shooting=false;
         showLoadoutScreen('swap');
       });
@@ -162,8 +162,8 @@ async function browserChecks() {
         sim.state.units=['ally','enemy'].map((team,n)=>({id:n+1,team,weapon:'asmg9',utility:'',hp:3000,x:n*3,z:0}));
         sim.edit();sim.start();
         spawnLocalBullet=(...args)=>shots.push(args);
-        for(let n=0;n<600&&!shots.length;n++)sim.frame(.05);
-        if(!shots.some(args=>args[7]==='asmg9'))throw Error('Bot could not fire the ASMG-9 with movement spread'+JSON.stringify([sim.state.phase,sim.active,shots.length,inLobby,gameStarted,isDead,reloading,gameBots.map(b=>[b.weaponId,!!getBotTarget(b),b.botAmmo,b.state,b.x,b.z])]));
+        for(let n=0;n<600&&!shots.length;n++){sim.frame(.05);if(n%5===0)await new Promise(go=>setTimeout(go,20));}      // (who sees whom is asked by the clock on the wall)
+        if(!shots.some(args=>args[7]==='asmg9'))throw Error('Bot could not fire the ASMG-9 with movement spread');
       });
       assert.deepEqual(errors,[]);
       console.log(width+'px: all four movement cones, immediate firing, 30/60/144 Hz cadence '+JSON.stringify(result)+', reload, secondary picker and model passed');
