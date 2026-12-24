@@ -335,7 +335,7 @@ function _bkScatter(name, count, rect, keep, fn) {
 }
 function protectThemedMapSpawns(name) {
   const spawns = MAP_SPAWNS[name];
-  if ((!_BESPOKE[name] && !MAP_THEMES[name]?.tower) || !spawns) return;
+  if ((!_BESPOKE[name] && !MAP_THEMES[name]?.tower) || !spawns || name === ZOMBIE_TOWER_MAP) return;      // (nobody starts on the other side of the Zombie Tower)
   const K = _bkit(name), color = name === 'volcano' ? 0x111010 : MAP_THEMES[name].w;
   const samples = mapSpawnSightlineSamples;
   const allies = samples(spawns.ally), enemies = samples(spawns.enemy);

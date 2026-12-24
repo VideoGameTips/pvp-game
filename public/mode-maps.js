@@ -174,54 +174,39 @@ planOwnMap('base_raid', buildBaseRaidMap);
 planOwnMap('range', buildRangeMap);
 const TOWER_TH = 0.6, TOWER_HOLE = 1.5;                             // how thick a slab is, and half the hole a ladder comes up through
 const towerP = (k) => (k % 2 === 0 ? [-24, -24] : [24, 24]);        // where the ladder up from floor k stands (the hole is in the slab above): opposite corners
+// What is solid in the tower, and where: the shell, the slabs, the things on every floor, the ladders. What it looks like is tower-decor.js:
+// a thing is only noted down here (F.things), and drawn there as a car, a freezer, a desk.
 function buildZombieTower() {
-  const name = ZOMBIE_TOWER_MAP, K = _bkBegin(name, TOWER_HALF * 2, TOWER_HALF * 2, 0x2a2e34), G = MAP_GROUPS[name];
-  G.remove(G.children[G.children.length - 1]);                        // the one sheet of ground _bkBegin laid: this floor has a texture
-  const rnd = _thRng(name + ':layout'), R = (a, b) => a + rnd() * (b - a), pickOf = (arr) => arr[Math.floor(rnd() * arr.length)];
-  const C = { wall: 0x262a2f, cover: 0x3a3f46, tall: 0x2f343b, rust: 0x4a3426, hi: 0x64583f, dark: 0x101214, slab: 0x1d2025, yellow: 0xe0b020, green: 0x39ff88, red: 0xff3a2a, pale: 0x6a6f78 };
-  const HF = TOWER_FH, TH = TOWER_TH, HALF = TOWER_HALF, CEIL = HF - TH;
-  const glow = _thBuf(), detail = _thBuf();
-  const deco = (x0, x1, y0, y1, z0, z1, c, lit = false) => _thBox(lit ? glow : detail, _TH_WORLD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c);
+  const name = ZOMBIE_TOWER_MAP, K = _bkBegin(name, TOWER_HALF * 2, TOWER_HALF * 2, 0), G = MAP_GROUPS[name];
+  G.remove(G.children[G.children.length - 1]);                        // (the one sheet of ground _bkBegin laid)
+  const rnd = _thRng(name + ':layout'), R = (a, b) => a + rnd() * (b - a);
+  const HF = TOWER_FH, TH = TOWER_TH, HALF = TOWER_HALF, CEIL = HF - TH, PIL = CEIL - 0.02;
+  const solid = (x, y0, z, w, h, d, rot = 0) => { const m = K.box(x, y0, z, w, h, d, 0, rot); m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); };      // it stops a body and a bullet, and nobody sees it
   MAP_TOWER.floors.length = 0; MAP_TOWER.lamps.length = 0; for (const k of Object.keys(_towerGrids)) delete _towerGrids[k];
-  const tex = _duelGridTexture('#16181b', '#1f2226', '#2c3036'); tex.repeat.set(HALF / 2, HALF / 2);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), new THREE.MeshLambertMaterial({ map: tex })); ground.rotation.x = -Math.PI / 2; G.add(ground);
-  const hall = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 - 4, HALF * 2 - 4), new THREE.MeshLambertMaterial({ color: 0x3a3f46 })); hall.rotation.x = -Math.PI / 2; hall.position.y = 0.012; G.add(hall);   // the lobby floor is lighter: it is the part that still holds
   // the shell: four walls the whole height of the tower (open to the sky above the roof)
   const SH = HF * (TOWER_FLOORS - 1) + 4, T2 = HALF * 2 + 3.2;
-  K.box(0, 0, -HALF - 0.8, T2, SH, 1.6, C.wall); K.box(0, 0, HALF + 0.8, T2, SH, 1.6, C.wall); K.box(-HALF - 0.8, 0, 0, 1.6, SH, T2, C.wall); K.box(HALF + 0.8, 0, 0, 1.6, SH, T2, C.wall);
-  const numTex = (txt) => surfTex('tower-num-' + txt, 256, (ctx, s) => {
-    ctx.clearRect(0, 0, s, s); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, s * 0.2, s, s * 0.6);
-    ctx.fillStyle = '#ffc828'; ctx.font = 'bold ' + Math.floor(s * (txt.length > 5 ? 0.2 : 0.3)) + 'px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, s / 2, s * 0.51);
-    ctx.strokeStyle = '#ffc828'; ctx.lineWidth = 5; ctx.strokeRect(5, s * 0.2 + 5, s - 10, s * 0.6 - 10);
-  });
+  solid(0, 0, -HALF - 0.8, T2, SH, 1.6); solid(0, 0, HALF + 0.8, T2, SH, 1.6); solid(-HALF - 0.8, 0, 0, 1.6, SH, T2); solid(HALF + 0.8, 0, 0, 1.6, SH, T2);
   const KINDS = ['pillars', 'barricade', 'rubble', 'containers', 'alcoves', 'open'];
   let prev = '';
   for (let k = 0; k < TOWER_FLOORS; k++) {
-    const y0 = k * HF, boxes = [], F = { boxes, hole: null, kind: '' }; MAP_TOWER.floors.push(F);
+    const y0 = k * HF, boxes = [], things = [], F = { boxes, things, hole: null, kind: '' }; MAP_TOWER.floors.push(F);
     const arrive = k > 0 ? towerP(k - 1) : null, depart = k < TOWER_FLOORS - 1 ? towerP(k) : null;
-    const keepClear = (x, z, w, d, pad = 0) => [arrive, depart].some(p => p && Math.abs(x - p[0]) < w / 2 + 6.5 + pad && Math.abs(z - p[1]) < d / 2 + 6.5 + pad);
-    // a thing on this floor: it stops a body (the dead's routes read it from F.boxes); nothing is put on a ladder or on the spot where you arrive
-    const fb = (x, z, w, h, d, c, e = 0, rot = 0) => {
-      if (keepClear(x, z, w, d)) return null;
-      const m = K.box(x, y0 + e, z, w, h, d, c, rot);
+    const keepClear = (x, z, w, d) => [arrive, depart].some(p => p && Math.abs(x - p[0]) < w / 2 + 6.5 && Math.abs(z - p[1]) < d / 2 + 6.5);
+    // a thing on this floor: it stops a body (the dead's routes read it from F.boxes); nothing is put on a ladder or on the spot where you arrive. v: which look of its kind it has, 0 to 1
+    const fb = (x, z, w, h, d, v = 0, e = 0, rot = 0) => {
+      if (keepClear(x, z, w, d)) return;
+      solid(x, y0 + e, z, w, h, d, rot); things.push({ x, z, w, h, d, v, e, rot });
       if (e < 1.5 && h >= 0.4) { const ex = rot ? (Math.abs(Math.cos(rot)) * w + Math.abs(Math.sin(rot)) * d) / 2 : w / 2, ez = rot ? (Math.abs(Math.sin(rot)) * w + Math.abs(Math.cos(rot)) * d) / 2 : d / 2; boxes.push([x - ex, x + ex, z - ez, z + ez]); }
-      return m;
     };
-    // the slab under this floor, with the hole you arrive by
-    if (k > 0) {
-      const h = { x0: arrive[0] - TOWER_HOLE, x1: arrive[0] + TOWER_HOLE, z0: arrive[1] - TOWER_HOLE, z1: arrive[1] + TOWER_HOLE }; F.hole = h;
-      _bkSlabHole(K, -HALF, HALF, -HALF, HALF, y0, TH, C.slab, h);
-      for (let i = 0; i < 12; i++) {                                    // hazard stripes round the lip of the hole, so it reads in the dark
-        const a = h.x0 - 0.7 + i * 0.5, c = i % 2 ? C.dark : C.yellow;
-        deco(a, a + 0.5, y0, y0 + 0.04, h.z0 - 0.7, h.z0 - 0.2, c); deco(a, a + 0.5, y0, y0 + 0.04, h.z1 + 0.2, h.z1 + 0.7, c);
-        deco(h.x0 - 0.7, h.x0 - 0.2, y0, y0 + 0.04, a, a + 0.5, c); deco(h.x1 + 0.2, h.x1 + 0.7, y0, y0 + 0.04, a, a + 0.5, c);
-      }
+    if (k > 0) {                                                       // the slab under this floor, with the hole you arrive by
+      const h = F.hole = { x0: arrive[0] - TOWER_HOLE, x1: arrive[0] + TOWER_HOLE, z0: arrive[1] - TOWER_HOLE, z1: arrive[1] + TOWER_HOLE };
+      const slab = (x0, x1, z0, z1) => solid((x0 + x1) / 2, y0 - TH, (z0 + z1) / 2, x1 - x0, TH, z1 - z0);
+      slab(-HALF, h.x0, -HALF, HALF); slab(h.x1, HALF, -HALF, HALF); slab(h.x0, h.x1, -HALF, h.z0); slab(h.x0, h.x1, h.z1, HALF);
     }
     // the ladder up from here, through the slab above: on the face of the hole that looks towards the middle of the floor
     if (depart) {
       const [px, pz] = depart, north = pz < 0, zf = north ? pz - TOWER_HOLE : pz + TOWER_HOLE;
       F.ladder = addGridLadder(name, px, zf + (north ? -0.07 : 0.07), north ? 0 : Math.PI, y0, y0 + HF, 1.25);
-      deco(px - 1.9, px + 1.9, y0, y0 + 0.03, pz - 1.9, pz + 1.9, C.yellow);                      // a painted square on the floor under it
       // a light round the hole in the ceiling (green: open, red: the hatch is shut) and the hatch itself, which is there while the floor is not clear
       const ringMat = new THREE.MeshBasicMaterial({ color: 0x39ff88 }), ringG = new THREE.Group();
       for (const [x0, x1, z0, z1] of [[px - 1.5, px + 1.5, pz - 1.5, pz - 1.35], [px - 1.5, px + 1.5, pz + 1.35, pz + 1.5], [px - 1.5, px - 1.35, pz - 1.35, pz + 1.35], [px + 1.35, px + 1.5, pz - 1.35, pz + 1.35]]) {
@@ -233,75 +218,53 @@ function buildZombieTower() {
       for (const dz of [-0.9, 0, 0.9]) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.03, 0.16), new THREE.MeshBasicMaterial({ color: 0xff3a2a })); b.position.set(0, -0.08, dz); b.userData.mapGlow = true; hatch.add(b); }
       hatch.visible = false; G.add(hatch); F.hatch = hatch;
     }
-    // the walls of this floor: a baseboard, a stripe at the height of a hand, pilasters between the lamps
-    for (const [x0, x1, z0, z1] of [[-HALF, HALF, -HALF, -HALF + 0.2], [-HALF, HALF, HALF - 0.2, HALF], [-HALF, -HALF + 0.2, -HALF, HALF], [HALF - 0.2, HALF, -HALF, HALF]]) {
-      deco(x0, x1, y0, y0 + 0.4, z0, z1, 0x32373e); deco(x0, x1, y0 + 1.1, y0 + 1.2, z0, z1, k === TOWER_FLOORS - 1 ? 0x3a3f46 : 0x4a3426);
-    }
-    for (let a = -24; a <= 24; a += 12) for (const [x, z, w, d] of [[a, -HALF + 0.35, 1.2, 0.5], [a, HALF - 0.35, 1.2, 0.5], [-HALF + 0.35, a, 0.5, 1.2], [HALF - 0.35, a, 0.5, 1.2]]) deco(x - w / 2, x + w / 2, y0, y0 + CEIL, z - d / 2, z + d / 2, 0x2f343b);
-    // lamps on the ceiling (the only light a floor has of its own: a few real lights follow you from lamp to lamp)
-    if (k < TOWER_FLOORS - 1) for (const [x, z] of [[-16, -16], [16, -16], [-16, 16], [16, 16], [0, 0]]) {
-      deco(x - 0.6, x + 0.6, y0 + CEIL - 0.3, y0 + CEIL, z - 3.5, z + 3.5, 0xffc46a, true); MAP_TOWER.lamps.push([x, y0 + CEIL - 0.9, z, k]);
-    }
-    for (let i = 0; i < 8; i++) { const x = R(-29, 29), z = R(-29, 29), w = R(0.8, 3.2), d = R(0.8, 3.2); deco(x - w / 2, x + w / 2, y0 + 0.02, y0 + 0.028, z - d / 2, z + d / 2, i % 3 === 0 ? 0x2a0c0c : 0x0b0c0e); }     // stains
-    // what is on the floor
-    const kind = k === 0 ? 'hall' : k === TOWER_FLOORS - 1 ? 'roof' : (() => { let q; do { q = pickOf(KINDS); } while (q === prev); return q; })();
+    if (k < TOWER_FLOORS - 1) for (const [x, z] of [[-16, -16], [16, -16], [-16, 16], [16, 16], [0, 0]]) MAP_TOWER.lamps.push([x, y0 + CEIL - 0.9, z, k]);
+    for (let i = 0; i < 32; i++) rnd();                                // (numbers the first tower took here: without them every floor would be another one)
+    const kind = k === 0 ? 'hall' : k === TOWER_FLOORS - 1 ? 'roof' : (() => { let q; do { q = KINDS[Math.floor(rnd() * KINDS.length)]; } while (q === prev); return q; })();
     F.kind = kind; prev = kind;
-    const PIL = CEIL - 0.02;
     const SECTION = {
-      hall() {                                                         // the lobby: pillars, benches along the walls, a reception desk, the lifts (out of order)
-        for (const x of [-20, -8, 8, 20]) for (const z of [-14, 8]) fb(x, z, 2.4, PIL, 2.4, C.tall);
-        for (const s of [-1, 1]) for (const z of [-12, 4, 18]) fb(s * 29.4, z, 2.4, 0.9, 7, C.cover);
-        fb(0, -17, 12, 1.2, 2.2, C.hi); fb(-8, -17, 1.2, 0.5, 0.5, C.rust, 1.2); fb(4, -9, 3, 0.8, 1.2, C.cover); fb(-12, 4, 2.6, 0.8, 1.2, C.cover);
-        for (const z of [-10, 0, 10]) { deco(HALF - 0.45, HALF - 0.05, y0, y0 + 3.6, z - 1.5, z + 1.5, C.dark); deco(HALF - 0.5, HALF - 0.3, y0 + 3.0, y0 + 3.2, z - 1.1, z + 1.1, C.red, true); }
-        deco(-9, 9, y0 + 4.6, y0 + 5.4, -HALF + 0.02, -HALF + 0.3, 0x101214); deco(-8.6, 8.6, y0 + 4.7, y0 + 5.3, -HALF + 0.3, -HALF + 0.34, C.yellow, true);   // a sign over the desk
+      hall() {                                                         // the lobby: pillars, benches along the walls, a reception desk
+        for (const x of [-20, -8, 8, 20]) for (const z of [-14, 8]) fb(x, z, 2.4, PIL, 2.4);
+        for (const s of [-1, 1]) for (const z of [-12, 4, 18]) fb(s * 29.4, z, 2.4, 0.9, 7);
+        fb(0, -17, 12, 1.2, 2.2); fb(-8, -17, 1.2, 0.5, 0.5, 0, 1.2); fb(4, -9, 3, 0.8, 1.2); fb(-12, 4, 2.6, 0.8, 1.2);
       },
       pillars() {
-        for (const x of [-21, -7, 7, 21]) for (const z of [-21, -7, 7, 21]) if (rnd() > 0.2) fb(x, z, 2.4, PIL, 2.4, C.tall);
-        for (let i = 0; i < 4; i++) fb(R(-16, 16), R(-16, 16), R(2.4, 5), 1.2, R(1.2, 2.4), C.cover);
+        for (const x of [-21, -7, 7, 21]) for (const z of [-21, -7, 7, 21]) if (rnd() > 0.2) fb(x, z, 2.4, PIL, 2.4);
+        for (let i = 0; i < 4; i++) fb(R(-16, 16), R(-16, 16), R(2.4, 5), 1.2, R(1.2, 2.4), i / 4);
       },
       barricade() {
-        for (const [z, off] of [[-20, 4], [-7, -6], [7, 6], [20, -4]]) { fb(off - 8, z, 22, 1.3, 1.4, C.cover); fb(off + 14, z + (z < 0 ? 1 : -1) * 2, 8, 1.3, 1.4, C.cover); fb(off - 20, z, 3.4, 2.2, 3.4, rnd() < 0.5 ? C.rust : C.hi); }
+        for (const [z, off] of [[-20, 4], [-7, -6], [7, 6], [20, -4]]) { fb(off - 8, z, 22, 1.3, 1.4); fb(off + 14, z + (z < 0 ? 1 : -1) * 2, 8, 1.3, 1.4, .5); fb(off - 20, z, 3.4, 2.2, 3.4, rnd()); }
       },
       rubble() {
         const n = 16 + Math.floor(rnd() * 6);
-        for (let i = 0; i < n; i++) fb(R(-29, 29), R(-29, 29), R(2, 6), R(0.8, 2.6), R(2, 5.5), pickOf([C.cover, C.rust, C.tall]), 0, rnd() < 0.25 ? R(-0.7, 0.7) : 0);
+        for (let i = 0; i < n; i++) fb(R(-29, 29), R(-29, 29), R(2, 6), R(0.8, 2.6), R(2, 5.5), rnd(), 0, rnd() < 0.25 ? R(-0.7, 0.7) : 0);
       },
       containers() {
-        for (const z of [-20, -7, 7, 20]) for (const [x0, x1] of [[-29, -8], [8, 29]]) { let x = x0; while (x + 9 < x1 + 1) { if (rnd() > 0.3) fb(x + 4.5, z, 9, 2.6, 3.2, pickOf([C.rust, C.hi, C.cover])); x += 10.5; } }
+        for (const z of [-20, -7, 7, 20]) for (const [x0, x1] of [[-29, -8], [8, 29]]) { let x = x0; while (x + 9 < x1 + 1) { if (rnd() > 0.3) fb(x + 4.5, z, 9, 2.6, 3.2, rnd()); x += 10.5; } }
       },
       alcoves() {                                                      // four partitions in turn from the east wall and the west wall: a zig-zag of corridors
-        const wall = (x0, x1, z) => { fb((x0 + x1) / 2, z, x1 - x0, 3.2, 1.2, C.tall); };
+        const wall = (x0, x1, z) => fb((x0 + x1) / 2, z, x1 - x0, 3.2, 1.2);
         wall(6, HALF, -18); wall(-HALF, -6, -6); wall(6, HALF, 6); wall(-HALF, -6, 18);
-        for (const [x, z] of [[-12, -12], [14, 0], [-14, 12], [12, 24]]) fb(x, z, 3, 1.4, 3, C.rust);
+        for (const [x, z] of [[-12, -12], [14, 0], [-14, 12], [12, 24]]) fb(x, z, 3, 1.4, 3, .5);
       },
       open() {
-        for (const x of [-12, 12]) for (const z of [-12, 12]) fb(x, z, 3.2, PIL, 3.2, C.tall);
-        for (let i = 0; i < 7; i++) fb(R(-26, 26), R(-26, 26), R(2, 5), 1.3, R(1.2, 2.2), C.cover);
+        for (const x of [-12, 12]) for (const z of [-12, 12]) fb(x, z, 3.2, PIL, 3.2);
+        for (let i = 0; i < 7; i++) fb(R(-26, 26), R(-26, 26), R(2, 5), 1.3, R(1.2, 2.2), i / 7);
       },
-      roof() {                                                         // the open roof: a helipad, generators, the radio mast, crates
-        for (const [x, z] of [[-14, 6], [14, -6], [0, 22], [0, -22]]) { fb(x, z, 4.4, 2.2, 2.4, C.cover); deco(x - 1.6, x + 1.6, y0 + 2.2, y0 + 2.35, z - 0.7, z + 0.7, C.green, true); }
-        for (const x of [-26, 26]) for (const z of [-26, 26]) { fb(x, z, 1.2, 9, 1.2, C.tall); deco(x - 0.7, x + 0.7, y0 + 9, y0 + 9.4, z - 0.7, z + 0.7, 0xffe0a0, true); MAP_TOWER.lamps.push([x, y0 + 8.4, z, k]); }       // floodlight poles
-        MAP_TOWER.lamps.push([0, y0 + 15.5, 0, k]);
-        fb(0, 0, 0.9, 16, 0.9, C.cover); for (let a = 2; a < 16; a += 3) deco(-1.2, 1.2, y0 + a, y0 + a + 0.15, -0.1, 0.1, C.pale); deco(-0.3, 0.3, y0 + 16, y0 + 16.5, -0.3, 0.3, C.red, true);
-        const ring = new THREE.Mesh(new THREE.RingGeometry(9, 10, 36), new THREE.MeshBasicMaterial({ color: C.yellow, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = y0 + 0.05; G.add(ring);
-        for (let i = 0; i < 6; i++) fb(R(-24, 24), R(-24, 24), R(1.6, 2.4), R(0.9, 1.6), R(1.6, 2.4), pickOf([C.rust, C.hi, C.cover]));
+      roof() {                                                         // the open roof: generators, floodlight poles, the radio mast, crates
+        for (const [x, z] of [[-14, 6], [14, -6], [0, 22], [0, -22]]) fb(x, z, 4.4, 2.2, 2.4);
+        for (const x of [-26, 26]) for (const z of [-26, 26]) { fb(x, z, 1.2, 9, 1.2); MAP_TOWER.lamps.push([x, y0 + 8.4, z, k]); }
+        MAP_TOWER.lamps.push([0, y0 + 15.5, 0, k]); fb(0, 0, 0.9, 16, 0.9);
+        for (let i = 0; i < 6; i++) fb(R(-24, 24), R(-24, 24), R(1.6, 2.4), R(0.9, 1.6), R(1.6, 2.4), rnd());
       },
     };
     SECTION[kind]();
-    // a big number on the wall by the hole you arrive at
-    if (arrive || k === 0) {
-      const label = k === 0 ? 'GROUND' : k === TOWER_FLOORS - 1 ? 'ROOF' : 'FLOOR ' + k;
-      const near = arrive ? arrive : [-24, -24], north = near[1] < 0;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: numTex(label), transparent: true }));
-      sign.position.set(near[0] + 5, y0 + 3.3, north ? -HALF + 0.12 : HALF - 0.12); sign.rotation.y = north ? 0 : Math.PI; G.add(sign);
-    }
   }
   for (const c of MAP_COLLIDERS[name]) if (c.max.y > 14) c.tall = true;     // a floor above 14 m is still a floor
   MAP_SPAWNS[name] = { ally: { x0: -6, x1: 6, z0: 22, z1: 28 }, enemy: { x0: -6, x1: 6, z0: -28, z1: -22 } };
   MAP_BOT_BOUNDS[name] = { halfX: HALF - 1, halfZ: HALF - 1 };
   MAP_TOWER.wake = { x: 0, z: 2 }; MAP_ZOMBIE_WAKE[name] = MAP_TOWER.wake;
   K.poi('lobby', 0, 0, 0);
-  _thMesh(G, detail, false); _thMesh(G, glow, true);
   G.userData.identityRefined = true;
   G._skyColor = 0x020309;
 }

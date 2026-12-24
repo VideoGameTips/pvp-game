@@ -96,7 +96,7 @@ const MODE_MAPS = {
   m4_tower_big: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   m4_tower_super: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   base_raid: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
-  zombie_tower: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
+  zombie_tower: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js', 'decor-kit.js', 'tower-paint.js', 'tower-decor.js'] },
   boss_arena: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
 };
 

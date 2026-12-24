@@ -53,7 +53,8 @@ function zombieUpdateLamps() {
   _lampsAt = performance.now();
   if (_zombiePool && activeMapName === ZOMBIE_TOWER_MAP) {         // a tower: the lamps nearest to you, a floor up or down counting three times as far (a light does not need to leak through a slab)
     const p = camera.position, near = MAP_TOWER.lamps.map(l => [Math.hypot(l[0] - p.x, (l[1] - p.y) * 3, l[2] - p.z), l]).sort((a, b) => a[0] - b[0]).slice(0, _zombiePool.length);
-    for (let i = 0; i < _zombiePool.length; i++) { const l = _zombiePool[i], n = near[i]; if (n) { l.position.set(n[1][0], n[1][1], n[1][2]); l.intensity = 34; } else l.intensity = 0; }
+    for (let i = 0; i < _zombiePool.length; i++) { const l = _zombiePool[i], n = near[i]; if (n) { l.position.set(n[1][0], n[1][1], n[1][2]); l.color.setHex(n[1][4]); l.intensity = 34; } else l.intensity = 0; }
+    MAP_TOWER.look(p.y); towerAir(MAP_TOWER.place(MAP_TOWER.at(p.y)));
     return;
   }
   const zs = MAP_ZOMBIE_LAMPS[activeMapName];
@@ -61,7 +62,17 @@ function zombieUpdateLamps() {
   const z = camera.position.z, near = zs.map(v => [Math.abs(v - z), v]).sort((a, b) => a[0] - b[0]).slice(0, _zombiePool.length);
   for (let i = 0; i < _zombiePool.length; i++) { const l = _zombiePool[i], n = near[i]; if (n) { l.position.set(0, 13.5, n[1]); l.intensity = 42; } else l.intensity = 0; }
 }
+// Every place in the tower has an air of its own: how far you see, and the light on whoever walks in it (the walls have theirs painted on).
+let _towerPlace = null;
+function towerAir(place) {
+  if (place === _towerPlace) return;
+  _towerPlace = place;
+  const [far0, near, far] = place.air;
+  scene.background?.setHex?.(far0); scene.fog?.color.setHex(far0); if (scene.fog) { scene.fog.near = near; scene.fog.far = far; }
+  ATMO.fog0 = [near, far]; mapAmbient.color.setHex(place.body[0]); mapAmbient.intensity = place.body[1];
+}
 function zombieDarken(on) {
+  _towerPlace = null;
   if (on) {
     if (!_zombieLights) _zombieLights = { bg: scene.background && scene.background.getHex ? scene.background.getHex() : null,
       fog: scene.fog && scene.fog.isFog ? { c: scene.fog.color.getHex(), n: scene.fog.near, f: scene.fog.far } : null, ambCol: mapAmbient.color.getHex(), fog0: typeof ATMO !== 'undefined' && ATMO.fog0 ? ATMO.fog0.slice() : null };
@@ -274,7 +285,7 @@ function zombieStoryBodies() {                   // the squad, on the ground aro
       m.traverse(o => { if (o.isSprite) o.visible = false; });   // no floating name over a body
       try { setMeshTeamArrow(m, false); } catch (e) {}              // and no blue arrow either
     }
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.75 + Math.random() * 0.25, 14), new THREE.MeshBasicMaterial({ color: 0x4a0a0a, transparent: true, opacity: 0.6, depthWrite: false }));
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.75 + Math.random() * 0.25, 14), new THREE.MeshBasicMaterial({ color: 0x4f8a2e, transparent: true, opacity: 0.7, depthWrite: false }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.035, z); scene.add(pool); S.props.push(pool);
   });
   for (let i = 0; i < 2; i++) { const g = new THREE.Mesh(new THREE.CircleGeometry(0.4, 10), new THREE.MeshBasicMaterial({ color: 0x090909 })); g.rotation.x = -Math.PI / 2; g.position.set(at.x + (Math.random() - 0.5) * 6, 0.03, at.z + (Math.random() - 0.5) * 6); scene.add(g); S.props.push(g); }
@@ -409,6 +420,7 @@ function updateZombieMode(dt) {
   const Z = match.zombie; if (!Z) return;
   const now = Date.now();
   zombieUpdateLamps();
+  if (activeMapName === ZOMBIE_TOWER_MAP) MAP_TOWER.live(gameBots);
   updateZombiePickups(dt);
   if (Z.phase === 'story') { updateZombieStory(dt); return; }
   if (Z.phase === 'outro') { updateZombieOutro(dt); return; }
@@ -463,7 +475,7 @@ function towerEnterFloor(fl) {
   if (T.topFloor + 1 > Z.best) { Z.best = T.topFloor + 1; try { localStorage.setItem(Z.bestKey, String(Z.best)); } catch (e) {} }
   if (fl !== before) {
     const tag = fl === 0 ? 'THE LOBBY' : fl === TOWER_FLOORS - 1 ? 'THE ROOF' : `FLOOR ${fl}`;
-    showAnnouncement(tag, Z.phase === 'horde' ? 'Keep going down' : '', '#aaccff', 1200);
+    showAnnouncement(tag, Z.phase === 'horde' ? 'Keep going down' : MAP_TOWER.place(fl).name === tag.replace('THE ', '') ? '' : MAP_TOWER.place(fl).name, '#aaccff', 1200);
   }
 }
 // The hatches: while the climb is on, a floor's ladder is shut (a hatch over the hole, a red light round it, and the ladder will not take hold of you)
