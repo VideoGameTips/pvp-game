@@ -99,4 +99,5 @@
     }
   }
   window.PVP_FISSION_DISC={fire,step,clear,receive,get deployed(){return [...flights.values()].some(f=>f.own);},get available(){return performance.now()>=readyAt&&!this.deployed;}};
+  eachFrame('fission discs',step,'donut-trails');
 })();

@@ -134,4 +134,5 @@
     f.material.uniforms.time.value=now*.001;f.material.uniforms.fade.value=fade;}}
   function douse(id){const had=contacts.has(id)||burns.has(id);contacts.delete(id);removeBurn(id);return had;}
   window.PVP_FLAMES={spray,show,contact,clear,update,ground,groundStep,douse,airBlast};
+  eachFrame('flame effects',update,'donut-trails');
 })();

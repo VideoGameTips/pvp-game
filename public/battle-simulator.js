@@ -563,4 +563,5 @@
     renderer.render(scene,view);
   }
   window.PVP_BATTLE_SIM={open,stop,frame,target,place,deploy,undo,formationPoints,start,edit,damage,shotDamage,plannedMove,navigationPoint,allowSound:()=>{if(clock-lastSound<80)return false;lastSound=clock;return true;},canFire:bot=>!bot._simHeal&&!bot._simVolley&&!(bot._stunUntil>now()),get now(){return now();},get time(){return clock;},get lowEffects(){return state.active&&state.lowEffects;},get grounded(){return state.active&&state.grounded;},get active(){return state.active;},get state(){return state;},get camera(){return view;}};
+  eachFrame('battle-simulator',dt=>{if(!state.active)return;if(_freeHand)_freeHand.g.visible=false;frame(dt);return FRAME_OVER;},'ragdoll');
 })();

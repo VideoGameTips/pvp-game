@@ -142,5 +142,6 @@
       ctx.beginPath();ctx.moveTo(cx+s*r*.62,cy+t*r*.31);ctx.lineTo(cx+s*r*.62,cy+t*r*.43);ctx.lineTo(cx+s*r*.47,cy+t*r*.43);ctx.stroke();
     }
   }
+  eachFrame('stealth-laser',()=>update(weaponModels[currentWeaponIdx],_viewCamera===camera&&!SOCIAL_VIEW.mode&&!THEATER.active),'draw');
   window.PVE_STEALTH={build,update,drawScope,get laser(){return rig;}};
 })();
