@@ -48223,7 +48223,7 @@ function updateAbilityBuff(dt) {
 // The ability you just fired used to shout its name across the middle of the screen;
 // it is a feed line now like every other message (#29).
 function flashAbilityName(name) {
-  pushFeedLine('\u26a1 ' + String(name || '').toUpperCase(), '', '#c9a4ff', false);
+  pushFeedLine(I18N.lang === 'zh' ? I18N.ability(String(name || '')) : String(name || '').toUpperCase(), '', '#c9a4ff', false);
 }
 
 // The [E] box only when there is something to press E for (#37); it used to sit there as "[E] —".
@@ -56673,7 +56673,7 @@ function uiDialog({ message, okText = 'OK', cancelText = null, input = null, con
       ${input !== null ? '<input class="ui-dialog-input" maxlength="64" autocomplete="off"' + (password ? ' type="password"' : '') + '>' : ''}
       <div class="ui-dialog-btns">${cancelText ? '<button type="button" class="ui-cancel"></button>' : ''}<button type="button" class="ui-ok"></button></div>
     </div>`;
-    wrap.querySelector('.ui-dialog-msg').textContent = I18N.t(String(message ?? '')).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+    wrap.querySelector('.ui-dialog-msg').textContent = plainWords(I18N.t(String(message ?? '')));
     const ok = wrap.querySelector('.ui-ok'), cancel = wrap.querySelector('.ui-cancel'), inp = wrap.querySelector('.ui-dialog-input');
     ok.textContent = okText;
     if (cancel) cancel.textContent = cancelText;
@@ -67221,8 +67221,9 @@ function startMatchRound() {
 // NB: plain 'ELIMINATED' is the banner for a kill YOU made — that stays a feed line.
 // '💀 ELIMINATED' is you being knocked out of the match, which is a moment.
 const MOMENT_RE = /^(MATCH START|🛡️ JUGGERNAUT|ROUND |🏁 ROUND|ROUND WIN|ROUND LOST|VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|⚔️ TIEBREAKER|WAVE |FINAL WAVE|👑 KING OF THE HILL|GET READY|GO!)/;
+const plainWords = s => String(s ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s+/u, '');     // no picture of an emoji in front
 function showAnnouncement(text, sub, color, duration) {
-  const big = MOMENT_RE.test(String(text || ''));
+  const big = MOMENT_RE.test(String(text || '')); text = plainWords(text);
   pushFeedLine(text, sub, color, big);
   if (!big) return;
   const el = document.getElementById('match-announce');
@@ -67247,6 +67248,7 @@ const FEED_MAX = 4;
 function pushFeedLine(text, sub, color, big, noI18n) {
   const feed = document.getElementById('msg-feed');
   if (!feed || !text) return;
+  if (!noI18n) text = plainWords(text);
   const row = document.createElement('div');
   row.className = 'mf' + (big ? ' mf-big' : '');
   row.style.borderLeftColor = safeColor(color);
@@ -75988,7 +75990,7 @@ function nudgeWeakPassword() {
   _weakPassTold = true;
   setTimeout(async () => {
     const why = passwordProblem(currentUser?.password, currentUser?.username) || 'It is an easy one to guess.';
-    if (await uiConfirm('🔐 Your password is weak.\n\n' + why + '\n\nChange it now?')) changePassword();
+    if (await uiConfirm('Your password is weak.\n\n' + why + '\n\nChange it now?')) changePassword();
   }, 1500);
 }
 async function changePassword() {
