@@ -64,8 +64,8 @@
       <div class="bs-deployment-actions"><label>Spacing <input id="bs-spacing" type="number" min="1.5" max="6" step="0.5" value="2.5"></label><button id="bs-rotate" title="Rotate formation" aria-label="Rotate formation">&#8635;</button></div>
       <fieldset><legend>Team</legend><label class="bs-blue"><input type="radio" name="bs-team" value="ally" checked>Blue</label><label class="bs-red"><input type="radio" name="bs-team" value="enemy">Red</label></fieldset>
       <figure><img id="bs-preview" alt="Weapon"></figure>
-      <label>Weapon <select id="bs-weapon" data-no-i18n></select></label>
-      <label>Utility <select id="bs-utility" data-no-i18n></select></label>
+      <label>Weapon <select id="bs-weapon"></select></label>
+      <label>Utility <select id="bs-utility"></select></label>
       <label>Health <input id="bs-hp" type="number" min="50" max="3000" step="50" value="300"></label>
       <label>Bot difficulty <select id="bs-difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select></label>
       <div class="bs-deployment-actions"><button id="bs-deselect">New fighter</button><button id="bs-undo" title="Undo deployment" aria-label="Undo deployment" disabled>&#8630;</button></div><button id="bs-remove" disabled>Remove fighter</button><button id="bs-clear">Clear all</button></aside>
@@ -77,11 +77,14 @@
     const mapPicker=$('bs-map'), testMaps=document.createElement('optgroup');
     testMaps.label='Original test maps (archived)';
     for(const id of maps()){
-      const option=new Option(mapCardLabel(id),id);
+      const option=new Option('',id);
       if(GB_MAP_IDS.includes(id))testMaps.appendChild(option);
       else mapPicker.add(option);
     }
     if(testMaps.children.length)mapPicker.appendChild(testMaps);
+    // An old map's Chinese name stands behind 'Map: ' (i18n-names.js): by themselves ARENA or SPACE mean something else on the page.
+    const nameMaps=()=>{for(const o of mapPicker.options){const name=mapCardLabel(o.value),key='Map: '+name,own=I18N.exact(key);o.textContent=own===key?I18N.t(name):own;}};
+    nameMaps();document.addEventListener('langchange',nameMaps);
     for(const slot of ['primary','secondary','melee','admin']){
       const group=document.createElement('optgroup');group.label={primary:'Primary',secondary:'Secondary',melee:'Melee',admin:'Admin weapons (sandbox)'}[slot];
       for(const w of weapons().filter(w=>(w.adminItem?'admin':melee(w.id)?'melee':w.slot==='secondary'?'secondary':'primary')===slot))group.appendChild(new Option(w.name,w.id));

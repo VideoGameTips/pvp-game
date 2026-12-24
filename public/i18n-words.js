@@ -368,7 +368,7 @@ I18N.add({
   'AUTO': '自动',   // the map picker's AUTO and a gun's full-auto — one word fits both
 
   'BOT DIFFICULTY': '机器人难度',
-  'EASY': '简单', 'MEDIUM': '普通', 'EXPERT': '专家',
+  'EASY': '简单', 'MEDIUM': '普通', 'EXPERT': '专家', 'Easy': '简单', 'Hard': '困难', 'Expert': '专家',
 
   '1 enemy': '1 个敌人',
 

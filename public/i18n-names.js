@@ -48,6 +48,23 @@
     'SKYDOCK': '空中码头', 'ALPHA': '阿尔法', 'BIG ALPHA': '大阿尔法', 'ASCEND': '登高', 'SIEGE': '围城', 'OCTAGON': '八角场', 'OCTAGON FORT': '八角要塞', 'VASTLANDS': '大荒原', 'AFTERMATH': '战后小镇', 'INFINITY': '无限',
     'CROSSSHIFT V2': '十字换位 2', 'CROSSSHIFT S2': '十字换位 S2', 'SUPER FLANK': '大包抄',
   };
+  // The old maps and those of a mode, in the Battle Simulator's list only: as words of their own, ARENA, SPACE or TRAIN mean something else on the page.
+  const LISTED = {
+    'BLANK': '空白场', 'URBAN': '城区', 'WAREHOUSE': '仓库', 'FOREST': '森林', 'VIETNAM': '越南丛林', 'VOLCANO': '火山', 'CYBER': '赛博城', 'DESERT': '沙漠', 'TUNDRA': '冰原', 'SPACE': '太空', 'AIRPORT': '机场',
+    'TRENCHES': '壕沟', 'CHERNOBYL': '切尔诺贝利', 'REFINERY': '炼油厂', 'SEWER': '下水道', 'GRAVITY LAB': '重力实验室', 'GLASSWORKS': '玻璃厂', 'CARRIER': '航母', 'OVERGROWTH': '藤蔓废墟', 'ORBITAL STATION': '空间站',
+    'CARNIVAL': '游乐园', 'BIOSPHERE': '生态馆', 'LOCKDOWN': '监狱', 'STUDIO': '摄影棚', 'TEMPLE': '神庙', 'HOLIDAY': '节日小镇', 'LABYRINTH': '迷宫', 'ARENA': '角斗场', 'OPERA': '歌剧院', 'DOOMSDAY': '末日', 'TRAIN': '火车',
+    'DREAMSCAPE': '梦境', 'PEARL HARBOR': '珍珠港', 'TITANIC': '泰坦尼克号', 'SUPERMARKET': '超市', 'PYONGYANG': '平壤', 'TRAFFIC CONE REPUBLIC': '路锥共和国', 'FLYING MOAI': '会飞的石像', 'BIG ARENA': '大角斗场',
+    'SUPER ARENA': '超级角斗场', 'BIG HARBOR': '大港口', 'STORM PIER': '风暴码头', 'PINBALL ARCADE': '弹珠机', 'LASER VAULT': '激光金库', 'CARGO BELTS': '传送带', 'GALE PEAKS': '大风山', 'MAGMA RISE': '岩浆上涨',
+    'NEON TOKYO': '霓虹东京', 'SKY ARENA': '空中角斗场', 'SHIPYARD': '造船厂', 'BATTLEGROUND': '大战场', 'ATOLL': '环礁', 'DUEL GRID': '对决：方格', 'DUEL CROSSROADS': '对决：路口', 'DUEL PILLARS': '对决：石柱',
+    'DUEL PLATFORM': '对决：平台', 'DUEL ALLEY': '对决：小巷', 'DUEL CELLS': '对决：牢房', 'DUEL LOFT': '对决：阁楼', 'DUEL YARD': '对决：院子', 'CORNER YARD': '转角院子', 'SPLIT PLAZA': '分开的广场', 'WAREHOUSE BOX': '仓库箱',
+    'OVERLOOK': '瞭望台', 'SHIFT MAZE': '会动的迷宫', 'LAUNCH PAD': '发射台', 'ROTATOR': '旋转场', 'LOW GRAV': '低重力', 'BRIDGEWORKS': '桥', 'COURTYARD': '庭院', 'DOUBLE RAMP': '双坡', 'ATRIUM': '中庭',
+    'MULTI LEVEL YARD': '多层院子', 'REACTOR CORE': '反应堆', 'GRID TRENCHES': '方格战壕', 'SKYBRIDGE': '天桥', 'THREE LANES': '三条路', 'CENTRAL TOWER': '中央塔', 'CROSSROADS': '十字路口', 'RING FORTRESS': '环形要塞',
+    'INDUSTRIAL COMPLEX': '工业区', 'CANYON RIDGE': '峡谷山脊', 'FORTRESS KEEP': '城堡主楼', 'SPACE DOCK': '太空码头', 'IRON HARBOR': '钢铁港', 'SIEGEBREAKER': '攻城场', 'DEAD CITY': '死城', 'FRACTURE CANYON': '裂谷',
+    'MEGAFORGE': '巨型锻造厂', 'TITAN CARRIER': '巨型航母', 'VOLCANO ISLAND': '火山岛', 'ISLAND WAR': '岛屿大战', 'HILL COUNTRY': '丘陵', 'M4 TOWER': 'M4 大楼', 'M4 TOWER BIG': 'M4 大高楼', 'M4 TOWER SUPER': 'M4 超级高楼',
+    'GB DUEL YARD': '灰盒：对决院子', 'GB SPLIT COVER': '灰盒：两边掩体', 'GB BOXYARD': '灰盒：箱子场', 'GB L BLOCK': '灰盒：L 形', 'GB CENTER RAMP': '灰盒：中间坡', 'GB RING WALK': '灰盒：环形走廊', 'GB OVERPASS': '灰盒：立交桥',
+    'GB CROSSROADS': '灰盒：路口', 'GB FACTORY': '灰盒：工厂', 'GB ARC HALL': '灰盒：弧形大厅', 'GB TERRACE': '灰盒：露台', 'GB CARGO': '灰盒：货场', 'GB THREE LANES': '灰盒：三条路', 'GB DUAL BRIDGE': '灰盒：双桥',
+    'GB PENTAGON': '灰盒：五角', 'GB HUB': '灰盒：枢纽',
+  };
   // The skins. 'Blackout …' and 'FFA Legend …' are two collections: the name of the weapon follows and is translated by itself.
   const SKINS = {
     'Stock': '原样', 'Midas Gold': '点石成金', 'Crimson': '深红', 'Arctic': '极地', 'Neon': '霓虹', 'Woodland': '森林', 'Urban Camo': '城市迷彩', 'Outlaw Tan': '荒野棕', 'Obsidian': '黑曜石', 'Clear Glass': '透明玻璃',
@@ -81,5 +98,5 @@
     'Fishing Rod': '钓鱼竿', 'Emergency Donuts': '急救甜甜圈', 'Spider': '蜘蛛', 'Eclipse Engine': '日食引擎',
   };
   const shouted = Object.fromEntries(Object.entries(NAMES).map(([en, zh]) => [en.toUpperCase(), zh]));      // (banners shout)
-  I18N.add({ ...SKINS, ...shouted, ...NAMES, ...MAPS });
+  I18N.add({ ...SKINS, ...shouted, ...NAMES, ...MAPS, ...Object.fromEntries(Object.entries(LISTED).map(([en, zh]) => ['Map: ' + en, zh])) });
 })();
