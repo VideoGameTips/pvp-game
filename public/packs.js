@@ -63,14 +63,16 @@ function laterURL(file) {
 }
 function fetchFile(file) {
   if (fetchedFiles.has(file)) return fetchedFiles.get(file);
-  const isLook = file.endsWith('.css'), el = document.createElement(isLook ? 'link' : 'script');
-  const coming = new Promise((done, fail) => {
-    el.onload = () => { fetchedFiles.set(file, true); done(); };
-    el.onerror = () => { fetchedFiles.delete(file); el.remove(); fail(new Error('could not load ' + file)); };
+  const isLook = file.endsWith('.css'), once = () => new Promise((done, fail) => {
+    const el = document.createElement(isLook ? 'link' : 'script');
+    el.onload = done;
+    el.onerror = () => { el.remove(); fail(new Error('could not load ' + file)); };
+    if (isLook) { el.rel = 'stylesheet'; el.href = laterURL(file); } else el.src = laterURL(file);
+    document.head.append(el);
   });
+  // (one more try by itself: a hiccup on the line is not worth a question to the player)
+  const coming = once().catch(() => new Promise(go => setTimeout(go, 700)).then(once)).then(() => { fetchedFiles.set(file, true); }, e => { fetchedFiles.delete(file); throw e; });
   fetchedFiles.set(file, coming);
-  if (isLook) { el.rel = 'stylesheet'; el.href = laterURL(file); } else el.src = laterURL(file);
-  document.head.append(el);
   return coming;
 }
 async function needFiles(files, fill) {

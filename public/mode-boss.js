@@ -8,7 +8,7 @@
 const BOSS = { pos: [0, 0], player: [0, 52] };     // the arena's middle, and where you start (the far side of the ring)
 // The level you picked: its share of the boss's health, and of what its hits take from you. (Hard is as each boss was made.)
 const BOSS_LEVELS = { easy: [.45, .5], medium: [.65, .75], hard: [1, 1], expert: [1.1, 1], nightmare: [1.25, 1] };
-const bossLevel = () => BOSS_LEVELS[selectedDifficulty] || BOSS_LEVELS.hard;
+const bossLevel = (D = match?.boss?.def) => D?.levels?.[selectedDifficulty] || BOSS_LEVELS[selectedDifficulty] || BOSS_LEVELS.hard;
 // ── what each boss is: its body, its size, its attacks by phase, and how it moves ─────────────────────────────────────────────────
 const BOSS_DEFS = {};
 function bossDef() { return BOSS_DEFS[(match && match.cfg && match.cfg.bossId) || 'warden']; }
@@ -120,7 +120,7 @@ const bossLeft = B => Math.max(0, Math.ceil(B.bot.hp / B.bot.maxHp * 100));
 function startBossFight() {
   const D = bossDef(), [x, z] = BOSS.pos;
   if (mapHere('boss_arena')) BOSS_HALL.paint(D.color);                                                    // (the hall's lamps, its light band and its banners)
-  const bot = newBot({ id: `boss_${D.id}_${Date.now()}`, name: D.name, team: 'enemy', x, z, hp: Math.round(D.hp * bossLevel()[0] / 50) * 50, state: 'boss', boss: true, floor: 0, floorY: 0 });
+  const bot = newBot({ id: `boss_${D.id}_${Date.now()}`, name: D.name, team: 'enemy', x, z, hp: Math.round(D.hp * bossLevel(D)[0] / 50) * 50, state: 'boss', boss: true, floor: 0, floorY: 0 });
   const mesh = remoteMeshes[bot.id];
   mesh.rotation.y = 0;                                                         // (a bot's body faces -z at 0; the robot is built facing +z, and turns its own torso)
   mesh.traverse(o => { if (o !== mesh) o.visible = false; });                    // the human body it was made with: gone

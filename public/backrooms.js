@@ -61,7 +61,8 @@
       original={parent:view.domElement.parentNode,next:view.domElement.nextSibling,className:view.domElement.className,pixelRatio:view.getPixelRatio(),mobileParent:mobile.parentNode,mobileNext:mobile.nextSibling,
         map:activeMapName,colliders:wallColliders.slice(),background:scene.background,fog:scene.fog,visibility:new Map(scene.children.map(o=>[o,o.visible])),
         primary:selectedPrimaryIdx,secondary:selectedSecondaryIdx,melee:selectedMeleeIdx,support:selectedSupportIdx,slot:activeSlot,cfg:selectedModeConfig,hp:players[myId]?.hp,
-        position:camera.position.clone(),rotation:euler.clone(),fov:camera.fov,fireLabel:btnFire.textContent};
+        position:camera.position.clone(),rotation:euler.clone(),fov:camera.fov,fireLabel:btnFire.textContent,lobby:inLobby};
+      inLobby=false;window.PVP_LOBBY_MENU?.beforeRender();      // (or the lobby's two bare fists come along, beside your own)
       for(const o of scene.children)if(o!==camera)o.visible=false;
       view.setPixelRatio(Math.min(devicePixelRatio,1.25));view.domElement.classList.add('br-world');root.prepend(view.domElement);root.append(mobile);
       btnFire.textContent=say('PUNCH');
@@ -99,7 +100,7 @@
       if(loadoutReady())equipActiveSlot();else hideHeldModels();
       view.setPixelRatio(s.pixelRatio);view.domElement.className=s.className;s.parent.insertBefore(view.domElement,s.next?.parentNode===s.parent?s.next:null);
       const mobile=document.getElementById('mobile-controls');s.mobileParent.insertBefore(mobile,s.mobileNext?.parentNode===s.mobileParent?s.mobileNext:null);
-      btnFire.textContent=s.fireLabel;
+      btnFire.textContent=s.fireLabel;inLobby=s.lobby;
       original=null;
     }view=null;
     if(sound){sound.ctx.close().catch(()=>{});sound=null;}if(root)root.hidden=true;
