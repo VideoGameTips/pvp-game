@@ -799,6 +799,8 @@ function beside(v) {
   return [v.x, v.dead ? floorAt(list, v.x, v.z, v.y + 1) : v.y + h + .05, v.z];
 }
 const told = {};
+// A line that names the F key names yours instead, if you moved it
+const withYourKey = line => { const own = keyLabel(keyBoundTo('interact')); return own === 'F' ? line : t(line).replace(/\bF\b/, own); };
 function enter(v) {
   detail(v, true);
   mine = v; v.pilotedBy = 'player'; collider(v);
@@ -813,7 +815,7 @@ function enter(v) {
     : K.ground ? (touch ? 'Stick to drive · FIRE shoots' : `WASD drive · click fire · ${alt} · 9 camera · F out`)
     : jetKind(v.kind) ? (touch ? 'Stick up for throttle · look up to take off' : 'W throttle · look to steer · look up to take off · 9 camera · F out')
     : (touch ? 'Stick to fly · JUMP up · CROUCH down' : 'WASD fly · Space up · Ctrl down · click and right click fire · F out');
-  if ((told[v.kind] = (told[v.kind] || 0) + 1) < 3) showAnnouncement(K.name, how, '#88ccff', K.how ? 4600 : 3400);      // (twice is enough)
+  if ((told[v.kind] = (told[v.kind] || 0) + 1) < 3) showAnnouncement(K.name, withYourKey(how), '#88ccff', K.how ? 4600 : 3400);      // (twice is enough)
 }
 // Put the player back on the ground beside it (or under it, out of the air)
 function leave() {
@@ -906,7 +908,7 @@ function crash(v, vel, wild = 1) {
     const at = new THREE.Vector3(v.x, v.y + 2, v.z);
     FX.pieces(at, vel.clone().multiplyScalar(.4), 12, .8); FX.flame(at, 4, .3);
     spawnExplosion(at);
-    if (mine === v) showAnnouncement('CRASHING', isTouchUI() ? 'Tap EXIT to eject' : 'Press F to eject!', '#ff8866', 2400);
+    if (mine === v) showAnnouncement('CRASHING', isTouchUI() ? 'Tap EXIT to eject' : withYourKey('Press F to eject!'), '#ff8866', 2400);
   }
 }
 function explode(v) {
@@ -1560,7 +1562,7 @@ function prompt_(v) {
   const el = document.getElementById('vh-prompt');
   if (!v) { if (el) el.style.display = 'none'; return; }
   const K = KINDS[v.kind], b = box('vh-prompt', 'bottom:200px;');
-  const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F').replace('F', keyLabel(keyBoundTo('interact')))} · ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp}</div>`
+  const html = `<div>${isTouchUI() ? t('Tap PILOT') : withYourKey(t('Press F'))} · ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp}</div>`
     + `<div class="vh-dim">${v.guns.map(g => t(GUNS[g.id].name)).join(' + ') || t('No guns')}</div>`;
   if (b._html !== html) { b._html = html; b.innerHTML = html; }
   b.style.display = 'block';

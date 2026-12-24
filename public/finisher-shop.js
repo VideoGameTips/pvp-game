@@ -18,7 +18,7 @@
     if (select && !select.dataset.packs) {
       select.dataset.packs = '1';
       for (const pack of CAT.PACKS) {
-        const group = document.createElement('optgroup'); group.label = pack.name + (ownsSkin(pack.id) ? '' : ' (locked)');
+        const group = document.createElement('optgroup'); group.label = pack.name + (ownsSkin(pack.id) ? '' : ` (${I18N.t('locked')})`);
         for (const [id] of pack.list) { const o = select.querySelector(`option[value="${id}"]`); if (o) { o.textContent = label(FINISHERS.find(f => f.id === id)); group.appendChild(o); } }
         select.appendChild(group);
       }
