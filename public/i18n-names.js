@@ -24,6 +24,23 @@
     'Mini Turret': '小炮台', 'Satchel Charge': '遥控炸药包', 'Freeze Ray': '冰冻射线', 'Bear Trap': '捕兽夹', 'C4 Charge': 'C4 炸药', 'Claymore Mine': '定向地雷', 'M84 Stun Grenade': 'M84 震撼弹', 'Thermite Charge': '铝热炸弹',
     'Predator UAV': '捕食者无人机', 'Care Package': '空投补给', 'Tactical Nuke': '战术核弹',
     '1 weapon': '1 把武器',
+    // ── p01 ── retired things: the roulette, the dice and the gun game still deal them
+    'Plasma Carbine': '等离子卡宾枪', 'Arc Rifle': '电弧步枪', 'Gravity Launcher': '重力发射器', 'Potato Cannon': '土豆炮', 'Sticker Blaster': '贴纸枪', 'Arc Torrent': '电弧洪流',
+    'Firework Launcher': '烟花发射器', 'Switchblade Gun': '弹簧刀枪', 'Flechette Rifle': '飞镖步枪', 'Burst Cannon': '连发炮', 'Coilgun': '线圈枪', 'Smart SMG': '智能冲锋枪',
+    'Anti-Material Rifle': '反器材步枪', 'Shockwave Launcher': '冲击波发射器', 'Storm Cannon': '风暴炮', 'Prism Launcher': '棱镜发射器', 'Foam Cannon': '泡沫炮', 'Airburst Projector': '气爆枪',
+    'Glassmaker': '玻璃枪', 'Seismic Hammer': '地震锤', 'Painter Beam': '颜料光束', 'Portal Launcher': '传送门发射器', 'Gravity Paint': '重力颜料枪', 'Traffic Controller': '交通指挥枪',
+    'Pinball Launcher': '弹珠发射器', 'Machine Revolver': '连发左轮', 'Boomstick': '轰天棍', 'Signal Pistol': '讯号手枪', 'Throwing Axes': '飞斧', 'Boomerang': '回力镖',
+    'Event Horizon Rifle': '黑洞步枪', 'Storm Core': '风暴核心', 'Absolute Zero Projector': '绝对零度枪', 'Solar Lance': '太阳长枪', 'Quantum Repeater': '量子连发枪',
+    'Magnetar Cannon': '磁星炮', 'Nebula Mortar': '星云迫击炮', 'Prism Engine': '棱镜引擎', 'Void Harvester': '虚空收割枪', 'Pulse Needle': '脉冲针枪', 'Bazooka': '火箭筒',
+    'Lancer': '长枪手', 'Vanguard': '先锋', 'Sentinel': '哨兵', 'Enforcer': '执法者', 'Warden': '看守者', 'Longbow': '长弓', 'Breach': '破门枪', 'Guardian': '守护者', 'Ironclad': '铁甲',
+    'Sidewinder': '响尾蛇', 'M1 Garand': '加兰德步枪', 'MG-42': 'MG-42 机枪', 'RPG-7': 'RPG-7 火箭筒',
+    'Lightsabre': '光剑', 'Screwdriver': '螺丝刀', 'Crowbar': '撬棍', 'Fire Axe': '消防斧', 'Nunchucks': '双节棍', 'Umbrella': '雨伞', 'Yo-Yo': '溜溜球', 'Shock Baton': '电击棍',
+    'Titan Hammer': '泰坦巨锤', 'Vampire Blade': '吸血刀', 'Phase Blade': '相位刀', 'Gravity Hammer': '重力锤', 'Volt Whip': '电鞭',
+    'Confetti Cannon': '彩纸炮', 'Glitch Cube': '故障方块', 'Vampire Syringe': '吸血针筒', 'Tripwire': '绊线雷', 'Hologram Decoy': '全息假人', 'Magnet Mine': '磁力地雷', 'Hunter Drone': '猎手无人机',
+    'EMP Grenade': '电磁手雷', 'Sticky Charge': '粘性炸药', 'Guardian Drone': '护卫无人机', 'Nano Shield': '纳米护盾', 'Air Grenade': '空气手雷', 'Proximity Mine': '感应地雷',
+    'Dynamite Bundle': '一捆炸药', 'Mini Drone Strike': '小型无人机轰炸', 'Healing Pulse': '治疗脉冲', 'Teleport Beacon': '传送信标', 'Cloak': '隐身斗篷', 'Berserker Serum': '狂战士药水',
+    'Taser Grenade': '电击手雷', 'Ink Bomb': '墨水弹', 'Distraction Siren': '干扰警报器', 'Caltrops': '铁蒺藜', 'Nano Swarm': '纳米虫群', 'Warp Beacon': '跃迁信标', 'Stasis Mine': '定身地雷',
+    'Specter Drone': '幽灵无人机', 'Quantum Barrier': '量子屏障', 'All-American Burger': '大汉堡', 'Heal Gun': '治疗枪', 'Tesla Coil': '特斯拉线圈',
   };
   const MAPS = {
     'RANDOM': '随机', 'FRESH GRID': '新网格', 'FORGE': '锻造厂', 'ALLEYS': '小巷', 'CITADEL': '城堡', 'RAIL YARD': '火车场', 'TRENCH NETWORK': '战壕', 'HIGHLAND RIDGE': '高地山脊', 'SCRAPYARD': '废车场', 'COLOSSEUM': '斗兽场',
