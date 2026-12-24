@@ -13958,8 +13958,19 @@ const KILL_LOG_CAP = 20; // auto-cleanup keeps newest 20 (favorites/pins immune)
 try {
   const saved = JSON.parse(localStorage.getItem('pvp_kill_log') || '[]');
   if (Array.isArray(saved)) killLog = saved;
+  for (const kill of killLog) kill.frames = onStage(kill.frames, kill.killerId, kill.victimId);
 } catch (e) {}
+// Who is in the replay: the two of them and the eight nearest to where it happened. (With all hundred of a big match six kills filled the browser's
+// whole store: nothing else could be saved any more, and every further kill tried again.)
+function onStage(frames, killerId, victimId) {
+  const last = frames?.[frames.length - 1]?.entities, spot = last?.[victimId] || last?.[killerId]; if (!spot) return frames;
+  const far = id => id === killerId || id === victimId ? -1 : Math.hypot(last[id].x - spot.x, last[id].z - spot.z), ids = Object.keys(last).sort((a, b) => far(a) - far(b)).slice(0, 10);
+  return frames.map(f => ({ entities: Object.fromEntries(ids.filter(id => f.entities[id]).map(id => [id, f.entities[id]])) }));
+}
+let _killLogSoon = 0;                       // (written a little after the kill, not in the middle of it)
+window.addEventListener('pagehide', () => { if (_killLogSoon) saveKillLogToDisk(); });
 function saveKillLogToDisk() {
+  clearTimeout(_killLogSoon); _killLogSoon = 0;
   try { localStorage.setItem('pvp_kill_log', JSON.stringify(killLog)); }
   catch (e) { /* quota — drop oldest non-favorite and retry once */
     const i = killLog.map((k,idx)=>({k,idx})).reverse().find(o=>!o.k.favorite && !o.k.pinned);
@@ -14000,7 +14011,7 @@ function lookOfName(name) {
 function saveKillReplay(victimId, weaponId) {
   if (!KILLCAM.buf.length) return;
   // Deep-copy + round the recent frames so storage stays compact
-  const frames = KILLCAM.buf.map(f => ({
+  const frames = onStage(KILLCAM.buf, myId, victimId).map(f => ({
     entities: Object.fromEntries(Object.entries(f.entities).map(([id, e]) =>
       [id, { x: rd(e.x), y: rd(e.y), z: rd(e.z), rotY: rd(e.rotY||0), rotX: rd(e.rotX||0) }])),
   }));
@@ -14025,7 +14036,7 @@ function saveKillReplay(victimId, weaponId) {
                     frames, killerId: myId, victimId, favorite: false, pinned: false, score,
                     kind, slide });
   autoCleanupKillLog();
-  saveKillLogToDisk();
+  _killLogSoon ||= setTimeout(saveKillLogToDisk, 2500);
 }
 // 🤖 Keep newest KILL_LOG_CAP, but never evict favorited or pinned entries.
 function autoCleanupKillLog() {
