@@ -252,6 +252,7 @@
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group().add(mesh);
+    cutMesh(mesh, 240);
   }
   // strips laid on the land along the road: all the pieces of one colour in one mesh
   function ribbon(ground, spans, width, lift, step, color) {
@@ -410,13 +411,13 @@
       const m = o.material, lod = o.userData.lod;
       if (!o.isMesh || o.isInstancedMesh || !o.visible || o.userData.mover || Array.isArray(m) || m.vertexColors || m.polygonOffset) continue;
       o.updateMatrixWorld(true);
-      const side = !lod ? 384 : o.userData.stack ? 32 : 64, at = Math.floor(o.position.x / side) + ',' + Math.floor(o.position.z / side), key = [lod === 'sack' ? 'sack' : isPlain(m) ? 'plain' + m.side : m.uuid, lod, !!o.userData.flat, side, at].join();
+      const side = !lod ? 256 : o.userData.stack ? 32 : 64, at = Math.floor(o.position.x / side) + ',' + Math.floor(o.position.z / side), key = [lod === 'sack' ? 'sack' : isPlain(m) ? 'plain' + m.side : m.uuid, lod, !!o.userData.flat, side, at].join();
       (squares.get(key) || squares.set(key, Object.assign([], { at, side, lod, flat: o.userData.flat })).get(key)).push(o);
     }
     const lods = new Map();
     const lodAt = ({ at, side }) => lods.get(at + ',' + side) || lods.set(at + ',' + side, (() => {
       const [i, j] = at.split(',').map(Number), lod = new THREE.LOD(); lod.position.set((i + 0.5) * side, 0, (j + 0.5) * side); lod.userData.themeDecor = true; group().add(lod);
-      return [0, side === 32 ? 40 : 60, 130].map(from => { const level = new THREE.Group(), home = new THREE.Group(); home.position.copy(lod.position).negate(); level.add(home); lod.addLevel(level, from); return home; });   // (measured to the middle of the square)
+      return [0, side === 32 ? 40 : 60, 105].map(from => { const level = new THREE.Group(), home = new THREE.Group(); home.position.copy(lod.position).negate(); level.add(home); lod.addLevel(level, from); return home; });   // (measured to the middle of the square)
     })()).get(at + ',' + side);
     const decor = (mesh, into) => { mesh.userData.themeDecor = mesh.receiveShadow = true; into.add(mesh); }, blockers = [], reachOf = o => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z); };
     for (const list of squares.values()) {
