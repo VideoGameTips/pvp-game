@@ -85,11 +85,11 @@ function openLine(x1, y1, z1, x2, y2, z2) {
 }
 const chestOf = mesh => mesh.position.clone().setY(mesh.position.y + 1);
 // Everybody `ownerId` may hurt within r of `at` (its height above the floor included), nearest first: { id, x, y, z, d }.
-function foesNear(at, r, ownerId = myId, { eye = .5, blind = false } = {}) {
+function foesNear(at, r, ownerId = myId, { eye = .5, blind = false, anyHeight = false } = {}) {
   const found = [];
   const look = (id, x, y, z) => {
     const d = Math.hypot(x - at.x, z - at.z);
-    if (d <= r && Math.abs(y - at.y) < Math.max(2, r * .6) && (blind || openLine(at.x, at.y + eye, at.z, x, y + 1, z))) found.push({ id, x, y, z, d });
+    if (d <= r && (anyHeight || Math.abs(y - at.y) < Math.max(2, r * .6)) && (blind || openLine(at.x, at.y + eye, at.z, x, y + 1, z))) found.push({ id, x, y, z, d });
   };
   for (const [id, mesh] of Object.entries(remoteMeshes)) {
     if (id !== ownerId && mesh?.visible && !players[id]?.dead && !friendlyFireBlocked(id, ownerId)) look(id, mesh.position.x, mesh.position.y, mesh.position.z);
@@ -296,8 +296,11 @@ function groundAimedAt(least, most, sky) {
   const away = look.y < -.02 ? Math.max(least, Math.min(most, camera.position.y * flat / -look.y)) : sky, inside = (v, half) => Math.max(-half, Math.min(half, v));
   return { x: inside(camera.position.x + look.x / flat * away, bounds.halfX), z: inside(camera.position.z + look.z / flat * away, bounds.halfZ) };
 }
+// A red ring on the ground, up and down the hills where there are any.
 function groundRing(x, z, inner, outer, opacity) {
-  const ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 96), new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity }));
+  const hill = MAP_TERRAIN[activeMapName], ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 96), new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity }));
+  const p = ring.geometry.attributes.position;
+  if (hill) for (let i = 0; i < p.count; i++) p.setZ(i, hill(x + p.getX(i), z - p.getY(i)) + .25);
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, .05, z);
   scene.add(ring);
   return ring;
@@ -309,14 +312,14 @@ function updateCalledIn(dt) {
   updateDrones(dt, now);
   for (let i = orbitalMarkers.length - 1; i >= 0; i--) {
     const o = orbitalMarkers[i];
-    o.mesh.material.opacity = .4 + .4 * Math.sin(now * .012);
+    o.mesh.material.opacity = .55 + .35 * Math.sin(now * .012);
     if (now < o.fireAt) continue;
     scene.remove(o.mesh); disposeBody(o.mesh); orbitalMarkers.splice(i, 1);
     if (o.nuke) { detonateTacNuke(o); continue; }
     window.PVP_TROWEL?.blast(new THREE.Vector3(o.x, 1, o.z), o.radius);
-    spawnAbilityAOEFX(new THREE.Vector3(o.x, .2, o.z), o.radius, 0xff2200);
+    spawnAbilityAOEFX(new THREE.Vector3(o.x, eyeOnLand(o.x, o.z) - 1.45, o.z), o.radius, 0xff2200);
     flashScreen('rgba(255,34,0,0.4)', 500);
-    for (const foe of foesNear({ x: o.x, y: 0, z: o.z }, o.radius, myId, { blind: true })) strikeById(foe.id, 'orbital_strike');
+    for (const foe of foesNear({ x: o.x, y: 0, z: o.z }, o.radius, myId, { blind: true, anyHeight: true })) strikeById(foe.id, 'orbital_strike');
     if (Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < o.radius) applyBotDamageToPlayer('orbital_strike', null);     // (yes, you too)
   }
 }

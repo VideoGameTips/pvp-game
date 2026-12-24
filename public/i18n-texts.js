@@ -570,10 +570,10 @@ window.PVP_ZH_TEXTS = {
   "Flattened face": "被拍扁的脸",
   "Knife stuck in face": "插着小刀的脸",
   // BOSS_DEFS
-  "THE WARDEN HAS FALLEN": "典狱长倒下了",
+  "THE WARDEN HAS FALLEN": "守卫者倒下了",
   "A giant robot, and every weapon it owns · 3 phases": "一个巨大的机器人，带着它所有的武器 · 3 个阶段",
-  "The Warden opens the mortar and the laser": "典狱长亮出了迫击炮和激光",
-  "The Warden is enraged": "典狱长发怒了",
+  "The Warden opens the mortar and the laser": "守卫者亮出了迫击炮和激光",
+  "The Warden is enraged": "守卫者发怒了",
   "THE CORE HAS GONE DARK": "核心熄灭了",
   "A caged star · rings to jump, gaps to find, beams to step over": "一颗关在笼子里的星星 · 圆环要跳、缝隙要找、光束要跨过去",
   "The Core spins up its beams": "核心的光束转起来了",

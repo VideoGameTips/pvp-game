@@ -56876,7 +56876,7 @@ function detonateTacNuke(o) {
 // those smaller ones again -- every ball on its own tilted circle, at its own speed, swelling and drifting on its own beat. Drawn instanced, so it is a
 // handful of draw calls however many balls there are. (Phones get two sizes.) Gone after 11 s.
 function spawnTacNukeCloud(x, z) {
-  const group = new THREE.Group(); group.position.set(x, 0, z); group.name = 'tacNukeCloud'; scene.add(group);
+  const group = new THREE.Group(); group.position.set(x, eyeOnLand(x, z) - PLAYER_EYE_HEIGHT, z); group.name = 'tacNukeCloud'; scene.add(group);
   const TAU = Math.PI * 2, between = (a, b) => a + Math.random() * (b - a);
   const ballGeo = detail => {                                   // lighter on top than underneath, so neighbours stay apart even while they all glow
     const geo = new THREE.IcosahedronGeometry(1, detail), p = geo.attributes.position, tint = [];
@@ -60296,7 +60296,7 @@ function spawnSmokeCloud(pos,color=0xb0b0b0) {
       puff.scale.setScalar(0.3 + grow * 0.7 + hang * 0.18 + fade * 0.10);
       puff.material.opacity = puff.userData.thick * grow * (1 - fade);
     }
-  }, ...puffs).then(() => smokeVolumes.splice(smokeVolumes.indexOf(volume), 1));
+  }, ...puffs).then(() => { const i = smokeVolumes.indexOf(volume); if (i >= 0) smokeVolumes.splice(i, 1); });
 }
 
 // Draws something for `ms`, then takes it away and gives its memory back. A match that ends takes it along.
@@ -62888,7 +62888,7 @@ MODE_RULES.boss = {
   clean: () => bossCleanup(),
   bar() {
     const B = match.boss;
-    return B ? [`PHASE ${B.phase}/3`, `${B.def.name} ${bossLeft(B)}%`, `HP ${Math.max(0, Math.ceil(players[myId]?.hp || 0))}`] : ['', bossDef().name, ''];
+    return B ? [`PHASE ${B.phase}/3`, `${B.def.name} · ${bossLeft(B)}%`, `HP ${Math.max(0, Math.ceil(players[myId]?.hp || 0))}`] : ['', bossDef().name, ''];
   },
   score: () => match.boss ? `${match.boss.def.name}: ${bossLeft(match.boss)}% left  ·  Phase ${match.boss.phase}/3` : '',
 };
