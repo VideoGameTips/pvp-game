@@ -1,8 +1,8 @@
 (() => {
   'use strict';
   const jets=new Map(),burns=new Map(),contacts=new Map(),gusts=[];
-  let gustGeometry=null;
-  let geometry=null;
+  const ray=new THREE.Ray(),hit=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+  let gustGeometry=null,geometry=null;
   function material(){
     return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
       uniforms:{time:{value:0},front:{value:1},tail:{value:0},opacity:{value:.75}},
@@ -40,17 +40,13 @@
   function clear(){for(const f of jets.values()){f.mesh.removeFromParent();f.mesh.material.dispose();}jets.clear();
     for(const g of gusts){g.mesh.removeFromParent();g.mat.dispose();}gusts.length=0;
     for(const id of burns.keys())removeBurn(id);contacts.clear();}
+  // Flat charred patches sit on the torso; the face, sights and silhouette stay readable.
   function scorch(mesh){
-    const fx=new THREE.Group();fx.name='burning-scorch';
-    // Flat charred patches sit on the torso; the face, sights and silhouette stay readable.
-    for(const side of [-1,1])for(let i=0;i<3;i++){
-      const m=new THREE.Mesh(new THREE.PlaneGeometry(.16,.23),new THREE.MeshBasicMaterial({color:i===1?0x7e1b10:0x231512,transparent:true,opacity:.72,side:THREE.DoubleSide,depthWrite:false}));
-      m.position.set((i-1)*.15,.8+(i%2)*.17,side*.183);m.rotation.z=(i-1)*.19;fx.add(m);
-    }
-    for(let i=0;i<(window.PVP_BATTLE_SIM?.lowEffects?0:9);i++){
-      const m=tongue(.16,.42,i);m.rotation.y=i*2.4;
-      m.userData.flame=i;fx.add(m);
-    }
+    const fx=new THREE.Group(),one=new THREE.PlaneGeometry(.16,.23),flat=new THREE.Vector3(1,1,1),dark=new THREE.Color(0x231512),red=new THREE.Color(0x7e1b10),marks=[];fx.name='burning-scorch';
+    for(const side of [-1,1])for(let i=0;i<3;i++)marks.push({geometry:one,tint:i===1?red:dark,
+      matrix:new THREE.Matrix4().compose(new THREE.Vector3((i-1)*.15,.8+(i%2)*.17,side*.183),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,(i-1)*.19)),flat)});
+    fx.add(new THREE.Mesh(PVP_DRAW.join(marks,{color:true}),new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.72,side:THREE.DoubleSide,depthWrite:false})));one.dispose();
+    if(!window.PVP_BATTLE_SIM?.lowEffects)fx.add(tongues(Array.from({length:9},(_,i)=>[0,.95,0,.24,.46,i*2.4]),true));
     mesh.add(fx);return fx;
   }
   function step(){
@@ -66,9 +62,9 @@
       const tail=Math.max(0,(clock-f.last-100)*speed/range);
       if(tail>=1||f.epoch!==matchEpoch){f.mesh.removeFromParent();f.mesh.material.dispose();jets.delete(key);continue;}
       let reach=Math.min(range,(clock-f.start)*speed+.4);
-      const ray=new THREE.Ray(f.origin,f.dir),hit=new THREE.Vector3();
+      ray.set(f.origin,f.dir);
       for(const box of wallColliders)if(ray.intersectBox(box,hit))reach=Math.min(reach,f.origin.distanceTo(hit));
-      f.mesh.position.copy(f.origin).addScaledVector(f.dir,range/2);f.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),f.dir);
+      f.mesh.position.copy(f.origin).addScaledVector(f.dir,range/2);f.mesh.quaternion.setFromUnitVectors(UP,f.dir);
       const u=f.mesh.material.uniforms;u.time.value=clock*.001;u.front.value=reach/range;u.tail.value=tail;
       u.opacity.value=window.PVP_BATTLE_SIM?.lowEffects?0:.75;
     }
@@ -88,12 +84,8 @@
       if(!m||!m.visible||id===myId)continue;
       if(!b.fx)b.fx=scorch(m);
       const fade=Math.min(1,(b.until-now)/700);
-      for(const o of b.fx.children){if(o.userData.flame===undefined){o.material.opacity=.72*fade;continue;}
-        const i=o.userData.flame,t=(clock*.0014+i*.137)%1,a=i*2.4;
-        o.position.set(Math.cos(a)*.28,.5+t*.9,Math.sin(a)*.22);o.rotation.z=Math.sin(clock*.006+i)*.18;
-        o.scale.set(.7+.25*Math.sin(clock*.012+i),.7+.6*t,.7);o.material.uniforms.time.value=clock*.001;
-        o.material.uniforms.fade.value=.8*Math.sin(t*Math.PI)*fade;
-      }
+      const [marks,flames]=b.fx.children;marks.material.opacity=.72*fade;
+      if(flames){flames.material.uniforms.time.value=clock*.001%1000;flames.material.uniforms.fade.value=fade;}
     }
   }
   let connected=false;
@@ -107,31 +99,39 @@
     mesh.name='air-blast-pressure';mesh.position.copy(origin);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());scene.add(mesh);
     gusts.push({mesh,mat,origin:origin.clone(),dir:dir.clone().normalize(),born:performance.now(),epoch:matchEpoch});
   }
-  function tongue(width,height,phase){
-    const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-      uniforms:{time:{value:phase},fade:{value:.8},phase:{value:phase}},
-      vertexShader:`varying vec2 uvF;uniform float time,phase;void main(){uvF=uv;vec3 p=position;p.x+=sin(time*8.+uv.y*5.+phase)*uv.y*.045;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-      fragmentShader:`varying vec2 uvF;uniform float time,fade,phase;void main(){float y=uvF.y;
-        float center=.5+sin(y*8.-time*7.+phase)*.08*y;float w=(1.-y)*.43+.015;
-        float a=(1.-smoothstep(w*.4,w,abs(uvF.x-center)))*(1.-smoothstep(.72,1.,y))*fade;
-        vec3 c=mix(vec3(1.,.13,.008),vec3(1.,.84,.32),pow(1.-y,2.));if(a<.015)discard;gl_FragColor=vec4(c,a*.8);}`});
-    return new THREE.Mesh(new THREE.PlaneGeometry(width,height,1,6),mat);
+  // Many small flames in one draw: each corner knows where its flame is rooted, how big it is and its number, and the graphics card moves
+  // them. `body`: they climb round a body; else they stand on the ground (which lies flat, so its z is up) and lick.
+  const TONGUE_MOVES=`attribute vec4 leaf;varying vec2 uvF;varying float seen,phaseF;uniform float time;
+    void main(){uvF=uv;float n=leaf.w,turn;vec2 p=vec2((uv.x-.5)*leaf.x,(uv.y-.5)*leaf.y);vec3 at=position,side=vec3(cos(leaf.z),0.,-sin(leaf.z)),up;phaseF=n;
+      p.x+=sin(time*8.+uv.y*5.+n)*uv.y*.045;
+      #ifdef BODY
+        float t=fract(time*1.4+n*.137),a=n*2.4;seen=.8*sin(t*3.14159);at=vec3(cos(a)*.36,.45+t*1.05,sin(a)*.3);up=vec3(0.,1.,0.);
+        p*=vec2(.7+.25*sin(time*12.+n),.7+.6*t);turn=.18*sin(time*6.+n);
+      #else
+        seen=1.;up=vec3(0.,0.,1.);side=vec3(1.,0.,0.);p.y*=.65+.45*(1.+sin(time*11.+n*2.3));turn=.16*sin(time*7.+n);
+      #endif
+      p=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*p;gl_Position=projectionMatrix*modelViewMatrix*vec4(at+side*p.x+up*p.y,1.);}`;
+  const TONGUE_LOOK=`varying vec2 uvF;varying float seen,phaseF;uniform float time,fade;void main(){float y=uvF.y;
+    float center=.5+sin(y*8.-time*7.+phaseF)*.08*y;float w=.42*sqrt(1.-y)*(.55+.45*smoothstep(0.,.3,y))*(1.-.55*y)+.01;
+    float off=abs(uvF.x-center)/w,a=(1.-smoothstep(.45,1.,off))*(1.-smoothstep(.6,1.,y))*smoothstep(0.,.12,y)*fade*seen;
+    vec3 c=mix(vec3(1.,.16,.01),vec3(1.,.86,.36),clamp(1.25-y*1.3-off*.7,0.,1.));if(a<.015)discard;gl_FragColor=vec4(c,a*.8);}`;
+  function tongues(list,body){                       // list: [x, y, z, width, height, turn] each
+    const one=new THREE.PlaneGeometry(1,1,1,6),g=PVP_DRAW.join(list.map(([x,y,z])=>({geometry:one,matrix:new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(0,0,0))})),{uv:true});
+    const each=one.attributes.position.count,leaf=new Float32Array(list.length*each*4);one.dispose();
+    list.forEach(([,,,w,h,turn=0],n)=>{for(let k=0;k<each;k++)leaf.set([w,h,turn,n],(n*each+k)*4);});
+    g.setAttribute('leaf',new THREE.BufferAttribute(leaf,4));g.boundingSphere.radius+=body?1.6:1;
+    const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,defines:body?{BODY:1}:{},uniforms:{time:{value:0},fade:{value:.8}},vertexShader:TONGUE_MOVES,fragmentShader:TONGUE_LOOK});
+    const m=new THREE.Mesh(g,mat);m.name='tongues';return m;
   }
   function ground(radius,color=0xff731b){
     const shape=new THREE.Shape();
     for(let i=0;i<=16;i++){const a=i*Math.PI/8,r=radius*(.76+.12*Math.sin(i*2.7));i?shape.lineTo(Math.cos(a)*r,Math.sin(a)*r):shape.moveTo(Math.cos(a)*r,Math.sin(a)*r);}
     const root=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0x271c17,transparent:true,opacity:.38,depthWrite:false,side:THREE.DoubleSide}));
     root.userData.firePatch=true;
-    for(let i=0;i<18;i++){
-      const a=i*2.39996,r=radius*Math.sqrt((i+.5)/18)*.85;
-      const flame=tongue(.22+radius*.04,.55+(i%3)*.17,i);
-      flame.position.set(Math.cos(a)*r,Math.sin(a)*r,.3);flame.rotation.x=Math.PI/2;flame.userData.fireTongue=i;root.add(flame);
-    }
+    root.add(tongues(Array.from({length:34},(_,i)=>{const a=i*2.39996,r=radius*Math.sqrt((i+.5)/34)*.88;return [Math.cos(a)*r,Math.sin(a)*r,.3,.34+radius*.06+(i%4)*.05,.5+(i%3)*.2];})));
     return root;
   }
-  function groundStep(root,now,fade){for(const f of root.children)if(f.userData.fireTongue!==undefined){const n=f.userData.fireTongue;
-    f.scale.y=.65+.45*(1+Math.sin(now*.011+n*2.3));f.rotation.z=.16*Math.sin(now*.007+n);
-    f.material.uniforms.time.value=now*.001;f.material.uniforms.fade.value=fade;}}
+  function groundStep(root,now,fade){const u=root.children[0].material.uniforms;u.time.value=now*.001%1000;u.fade.value=fade;}
   function douse(id){const had=contacts.has(id)||burns.has(id);contacts.delete(id);removeBurn(id);return had;}
   window.PVP_FLAMES={spray,show,contact,clear,update,ground,groundStep,douse,airBlast};
   eachFrame('flame effects',update,'donut-trails');

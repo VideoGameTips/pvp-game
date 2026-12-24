@@ -453,7 +453,7 @@
   });
   move('fp2_gacha', 3100, K => {
     const m = K.group(K.base); K.part(m, new THREE.CylinderGeometry(.9, 1.15, .75, 20), 0xe83a8a, 0, .38, 0); K.part(m, new THREE.BoxGeometry(.6, .5, .2), 0xffd23a, 0, .35, 1.05); K.part(m, new THREE.CylinderGeometry(.16, .16, .06, 14), 0x3a1420, 0, .35, 1.17).rotation.x = Math.PI / 2;
-    const globe = K.part(m, new THREE.SphereGeometry(1.25, 24, 18), 0xd8f0ff, 0, 1.85, 0, { opacity: .22 }); K.part(m, new THREE.CylinderGeometry(.5, .6, .2, 18), 0xe83a8a, 0, 3.12, 0);
+    K.part(m, new THREE.SphereGeometry(1.25, 24, 18), 0xd8f0ff, 0, 1.85, 0, { opacity: .22 }); K.part(m, new THREE.CylinderGeometry(.5, .6, .2, 18), 0xe83a8a, 0, 3.12, 0);
     const caps = Array.from({ length: 14 }, (_, i) => K.part(m, new THREE.SphereGeometry(.2, 10, 8), RAINBOW[i % 5], 0, 1.1, 0));
     const prize = K.ball(.34, 0xbfc6d0, K.at(0, .35, 1.4)); prize.visible = false; const tag = K.word('COMMON', '#dfe6f0', K.at(0, 1.25, 1.7), 1.5, { back: '#3a404c', size: 74 }); tag.visible = false;
     K.cue(.5, () => { K.sound('shield_up', .6); }); K.cue(2.2, () => { K.hide(); prize.visible = true; K.sound('deflect_ping'); }); K.cue(2.45, () => { tag.visible = true; });

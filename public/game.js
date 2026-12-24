@@ -8178,7 +8178,6 @@ Object.assign(WS_PATTERNS, {
     g.fillStyle = fade; g.fillRect(0, N * 0.82, N, N * 0.18);
   },
 });
-Object.assign(WS_PATTERNS, window.PVP_COLLECTION_WRAPS?.patterns);
 // 🩸 CRIMSON FRACTURE (a shop wrap): deep matte black with sharp, irregular crimson cracks running diagonally, like shattered glass. The pattern is drawn with its cracks in colour 1 and a dark-red metallic edge in
 // colour 2, so the glow layer (colour 1 only, on black) lights just the cracks. Drawn nine times over (the tile's neighbours too) so the cracks run across the texture's seams.
 WS_PATTERNS.crimsonFracture = (g, n, c, rnd) => {
@@ -8452,7 +8451,8 @@ function _wsSwatchURL(id) {
   u = '';
   try {
     const look = WS_LOOKS[id];
-    if (look && WS_PATTERNS[look.pat]) {
+    if (look && !WS_PATTERNS[look.pat]) return '';            // still on its way (wrap-drawings.js): two colours stand in for it
+    if (look) {
       const N = 256, big = document.createElement('canvas'); big.width = big.height = N;
       WS_PATTERNS[look.pat](big.getContext('2d'), N, look.c.map(_wsCss), _wsRng(id + ':0'), look);
       const small = document.createElement('canvas'); small.width = small.height = 128;
@@ -38397,6 +38397,7 @@ function teardownMatchWorld() {
   { const mb=document.getElementById('match-loadout-btn'); if(mb)mb.hidden=true; }
   window.PVP_BATTLE_SIM?.stop();
   window.PVP_RAGDOLL?.clear();
+  window.NM?.clear();
   window.PVP_BACKROOMS?.stop();
   window.PVP_UNDERWORLD?.stop();
   clearCombatFeedback();

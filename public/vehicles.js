@@ -106,28 +106,33 @@ function addAircraft(kind, def) {
 CLIENT_WEAPON_DAMAGE[RAM] = 100;
 
 // ── meshes ─────────────────────────────────────────────────────────────
-// The prop models are made of hundreds of little parts; glue the still ones together by material (draw-less.js) so ten of them stay cheap.
+// The models are made of hundreds of little parts. Whatever never moves by itself is glued to the nearest thing that does (what `refs`
+// names) or to the hull, one piece per kind of paint, so ten vehicles stay cheap. Plain colours that shine about alike (rubber, seats, dark
+// metal) go in one piece together and keep their colours in its points; what can be repainted or has a picture stays apart.
+const isPlain = m => m.type === 'MeshStandardMaterial' && !m.map && !m.userData.paint && !m.transparent && !m.vertexColors && !(m.emissive.getHex() && m.emissiveIntensity);
+const paintOf = (m, shadow, order) => (isPlain(m) ? ['plain', m.metalness > .5, m.side, m.flatShading, shadow, order] : [m.type, m.color?.getHex(), m.roughness, m.metalness, m.map?.uuid, m.opacity, m.side, m.blending, m.vertexColors, m.flatShading, m.emissive?.getHex(), m.emissiveIntensity, !!m.userData.paint, shadow, order]).join();
 function compact(root, refs) {
-  const keep = new Set(), parents = [];
-  const note = (o, depth) => { if (!o || depth > 3) return; if (o.isObject3D) keep.add(o); else if (typeof o === 'object') for (const v of Object.values(o)) note(v, depth + 1); };
+  const moves = new Set([root]), piles = new Map();
+  const note = (o, depth) => { if (!o || depth > 3) return; if (o.isObject3D) moves.add(o); else if (typeof o === 'object') for (const v of Object.values(o)) note(v, depth + 1); };
   note(refs, 0);
-  root.traverse(o => parents.push(o));
-  for (const parent of parents) {
-    const by = new Map();
-    for (const m of parent.children) {
-      if (!m.isMesh || m.isInstancedMesh || m.children.length || keep.has(m) || Array.isArray(m.material) || Object.keys(m.userData).length || !m.visible) continue;
-      const key = m.material.uuid + (m.castShadow ? 's' : '') + m.renderOrder;
-      (by.get(key) || by.set(key, []).get(key)).push(m);
-    }
-    for (const list of by.values()) {
-      if (list.length < 2) continue;
-      const [{ material, castShadow, renderOrder }] = list;
-      for (const m of list) m.updateMatrix();
-      const merged = new THREE.Mesh(PVP_DRAW.join(list.map(m => ({ geometry: m.geometry, matrix: m.matrix })), { uv: true, color: !!material.vertexColors }), material);
-      Object.assign(merged, { castShadow, receiveShadow: true, renderOrder });
-      for (const m of list) { parent.remove(m); m.geometry.dispose(); }
-      parent.add(merged);
-    }
+  root.updateMatrixWorld(true);
+  (function sort(o, holder) {
+    if (!o.visible && o !== root) return;                                    // (hidden for now: it may be wanted later)
+    if (moves.has(o)) holder = o;
+    for (const c of [...o.children]) sort(c, holder);
+    if (!o.isMesh || o.isInstancedMesh || o.children.length || moves.has(o) || Array.isArray(o.material) || Object.keys(o.userData).length) return;
+    const key = holder.uuid + paintOf(o.material, o.castShadow, o.renderOrder), pile = piles.get(key) || piles.set(key, { holder, list: [] }).get(key);
+    pile.list.push(o);
+  })(root, root);
+  for (const { holder, list } of piles.values()) {
+    if (list.length < 2) continue;
+    const { castShadow, renderOrder } = list[0], home = holder.matrixWorld.clone().invert(), plain = isPlain(list[0].material);
+    let { material } = list[0];
+    if (plain) { material = material.clone(); material.color.set(0xffffff); material.vertexColors = true; }
+    const one = new THREE.Mesh(PVP_DRAW.join(list.map(m => ({ geometry: m.geometry, matrix: home.clone().multiply(m.matrixWorld), tint: plain ? m.material.color : null })), { uv: !!material.map, color: !!material.vertexColors }), material);
+    Object.assign(one, { castShadow, receiveShadow: true, renderOrder });
+    for (const m of list) { m.removeFromParent(); m.geometry.dispose(); }
+    holder.add(one);
   }
 }
 const M = {};
@@ -432,7 +437,7 @@ function makeMesh(kind) {
   let made;
   const custom = KINDS[kind].build;
   if (custom) made = custom();
-  else if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
+  else if (kind === 'cannon') { const { root, yaw, pitch, slide, muzzle } = PVP_ARTILLERY.build(); made = { group: root, refs: { yaw, pitch, slide, muzzles: [muzzle] } }; }
   else if (kind === 'bike' || kind === 'snow') made = buildSmall(kind);
   else if (kind === 'hatch') made = buildPandaCar();
   else if (kind === 'a10' || kind === 'osprey') made = PVP_AIRCRAFT_MODELS.build(kind);
@@ -440,9 +445,8 @@ function makeMesh(kind) {
   const g = new THREE.Group(), refs = made.refs;
   g.add(made.group); g.rotation.order = 'YXZ';
   if (kind === 'jeep') made.group.scale.setScalar(JEEP_SIZE);
-  if (kind === 'jeep') refs.top.visible = false;
-  if (kind === 'heli') { refs.hoist.visible = false; for (const b of refs.blades) b.children.forEach(c => { if (c.isGroup) c.rotation.z = -.09; }); }
-  if (kind === 'jet') { for (const b of refs.bombs) (b.g || b).visible = false; for (const f of refs.flames) f.outer.visible = f.inner.visible = false; }
+  if (kind === 'heli') for (const b of refs.blades) b.children.forEach(c => { if (c.isGroup) c.rotation.z = -.09; });
+  for (const f of refs.flames || []) f.outer.visible = f.inner.visible = false;
   compact(made.group, refs);
   return { g, refs };
 }
@@ -794,6 +798,7 @@ function beside(v) {
   }
   return [v.x, v.dead ? floorAt(list, v.x, v.z, v.y + 1) : v.y + h + .05, v.z];
 }
+const told = {};
 function enter(v) {
   detail(v, true);
   mine = v; v.pilotedBy = 'player'; collider(v);
@@ -808,7 +813,7 @@ function enter(v) {
     : K.ground ? (touch ? 'Stick to drive · FIRE shoots' : `WASD drive · click fire · ${alt} · 9 camera · F out`)
     : jetKind(v.kind) ? (touch ? 'Stick up for throttle · look up to take off' : 'W throttle · look to steer · look up to take off · 9 camera · F out')
     : (touch ? 'Stick to fly · JUMP up · CROUCH down' : 'WASD fly · Space up · Ctrl down · click and right click fire · F out');
-  showAnnouncement(K.name, how, '#88ccff', K.how ? 4600 : 3400);
+  if ((told[v.kind] = (told[v.kind] || 0) + 1) < 3) showAnnouncement(K.name, how, '#88ccff', K.how ? 4600 : 3400);      // (twice is enough)
 }
 // Put the player back on the ground beside it (or under it, out of the air)
 function leave() {
@@ -1138,7 +1143,7 @@ function shoot(v, slot) {
   spawnLocalBullet(origin, dir, `local_${myId}_veh_${Date.now()}_${n}`, true, def.speed, def.color, def.size, gun.id);
   if (HOMES[gun.id]) { const b = localBullets.at(-1), at = lockTarget(eyeOf(v), look()); if (b && at) chasing.push({ b, at, turn: HOMES[gun.id] }); }
   if (!inLobby) socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: gun.id });
-  if (def.big) { muzzleFlash(origin, 1.1); v.refs.art?.fire(); }
+  if (def.big) { muzzleFlash(origin, 1.1); }
   else if (n % 2 === 0) muzzleFlash(origin, .075);
   if (def.ms > 80 || n % 3 === 0) playWeaponSound(def.sound);
 }
@@ -1473,7 +1478,6 @@ function drive(v, dt) {
   if (v.mount) { aimMount(v, dt); v.g.updateMatrixWorld(true); firstEye(); }
   if (v.turret && trig[0]) v.turret.spin.rotation.z += 30 * dt;
   if (v.refs.radar) v.refs.radar.rotation.y += dt * 2.4;
-  if (v.refs.art) v.refs.art.update(dt);
   if (v.kind === 'gunheli') {
     v.refs.turret.rotation.y = clamp(wrap(euler.y - v.yaw), -1.9, 1.9);
     v.refs.turret.rotation.x = clamp(euler.x - v.pitch, -1, .3);
@@ -1506,7 +1510,6 @@ function box(id, css) {
   return el;
 }
 const t = s => (window.I18N?.t ? window.I18N.t(s) : s);
-const stat = def => `${def.dmg}${def.splash ? '+' + def.splash[1] : ''} ${t('DMG')} · ${(1000 / def.ms).toFixed(def.ms < 500 ? 0 : 1)}/s`;
 function hud(v) {
   const el = document.getElementById('vh-hud');
   document.body.classList.toggle('vh-driving', !!v);                      // what is in your hands is not on the screen meanwhile
@@ -1515,7 +1518,7 @@ function hud(v) {
   const hp = Math.max(0, Math.ceil(v.hp)), frac = hp / K.hp, col = frac > .5 ? '#66dd77' : frac > .25 ? '#ffcc44' : '#ff5544';
   const guns = v.guns.map((gun, i) => {
     const def = GUNS[gun.id], left = `<b>${gun.reloadAt ? t('RELOADING') : gun.ammo + '/' + def.mag}</b>`;
-    return touch ? `${t(def.name)} ${left}` : `<div><i>${t(i ? 'Right click' : 'Left click')}</i> ${t(def.name)} · ${stat(def)} · ${left}</div>`;
+    return touch ? `${t(def.name)} ${left}` : `<div><i>${t(i ? 'Right click' : 'Left click')}</i> ${t(def.name)} ${left}</div>`;
   });
   const speed = KINDS[v.kind].ground ? Math.abs(v.speed) : fixedWing(v) ? v.speed : Math.hypot(v.vx, v.vz), alt = Math.max(0, v.y - T(v.x, v.z)), state = foot(v, speed, alt);
   const html = `<div>${t(K.name)} <span class="vh-bar"><span style="width:${(frac * 100).toFixed(0)}%;background:${col}"></span></span> <span style="color:${col}">${hp}/${K.hp}</span></div>`
@@ -1558,7 +1561,7 @@ function prompt_(v) {
   if (!v) { if (el) el.style.display = 'none'; return; }
   const K = KINDS[v.kind], b = box('vh-prompt', 'bottom:200px;');
   const html = `<div>${isTouchUI() ? t('Tap PILOT') : t('Press F').replace('F', keyLabel(keyBoundTo('interact')))} · ${t(K.name)} · ${Math.ceil(v.hp)}/${K.hp}</div>`
-    + `<div class="vh-dim">${v.guns.map(g => `${t(GUNS[g.id].name)} (${stat(GUNS[g.id])})`).join(' + ') || t('No guns')}</div>`;
+    + `<div class="vh-dim">${v.guns.map(g => t(GUNS[g.id].name)).join(' + ') || t('No guns')}</div>`;
   if (b._html !== html) { b._html = html; b.innerHTML = html; }
   b.style.display = 'block';
 }
@@ -1775,7 +1778,24 @@ function crewFly(v, c, dt, now) {
   v.y = Math.max(over(v.x, v.z) + 4, v.y + Math.sin(v.pitch) * v.speed * dt);
   bound(v);
 }
-// Its guns only fire when they point at somebody
+// ── what every crewed gun does: bursts with a rest between them, a round that is not quite straight, and bot against bot settled at once ──
+function pullsTrigger(c, def, now, burst = def.ms > 500 ? 1 : 6 + ((Math.random() * 8) | 0), rest = rnd(900, 2100)) {
+  if (c.burst <= 0) { if (now < c.rest) return false; c.burst = burst; }
+  c.fired = now;
+  if (--c.burst <= 0) c.rest = now + rest;
+  return true;
+}
+function botRound(c, gun, def, from, dir, miss, now, forShow = false) {                    // (forShow: whoever it hits is settled elsewhere)
+  dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
+  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0, visualOnly: forShow });
+  if (def.big) muzzleFlash(from, 1.1);
+  playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });   // (somebody else's gun: heard only nearby)
+}
+function botAtBot(c, gun, def, target) {
+  if (Math.random() < .1) botHurts(target, c.body, gun.id, def.dmg);
+  if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== target && Math.hypot(o.x - target.x, o.z - target.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);
+}
+// A plane's guns only fire when they point at somebody
 function planeShoot(v, c, now) {
   const f = c.aim, K = KINDS[v.kind], gun = v.guns[0], def = GUNS[gun.id];
   if (!c.out || def.bomb || !f || !stillThere(f) || now - c.fired < Math.max(def.ms, 140)) return;
@@ -1786,19 +1806,10 @@ function planeShoot(v, c, now) {
   if (dist > (f.air ? 380 : 260)) return;
   _a.set(K.oneSide ? -1 : 0, 0, K.oneSide ? 0 : -1).applyQuaternion(v.g.quaternion);
   if (_a.angleTo(dir) > (K.oneSide ? .9 : f.air ? .2 : .25) || terrainHit(from.x, from.y, from.z, at.x, at.y, at.z) <= 1) return;
-  if (c.burst <= 0) { if (now < c.rest) return; c.burst = def.ms > 500 ? 1 : 6 + ((Math.random() * 8) | 0); }
-  c.fired = now;
-  if (--c.burst <= 0) c.rest = now + rnd(900, 2000);
-  const miss = .018 + Math.min(.02, dist / 8000);
-  dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
-  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0, visualOnly: !!f.air });
-  if (def.big) muzzleFlash(from, 1.1);
-  playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });   // (somebody else's gun: heard only nearby)
+  if (!pullsTrigger(c, def, now)) return;
+  botRound(c, gun, def, from, dir, .018 + Math.min(.02, dist / 8000), now, !!f.air);
   if (f.air) airHit(v, c, f.air, def, dist, now);
-  else if (f.bot) {
-    if (Math.random() < .1) botHurts(f.bot, c.body, gun.id, def.dmg);
-    if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);
-  }
+  else if (f.bot) botAtBot(c, gun, def, f.bot);
 }
 // A stick of four. The ones that fall round you are flown like any other shell; the other bots are settled when they land
 function botBombs(v, c, def, fall, now) {
@@ -1901,13 +1912,8 @@ function flakShoot(v, c, now) {
   dir.divideScalar(dist || 1);
   _a.set(0, 0, -1).applyQuaternion(v.mount.pitch.getWorldQuaternion(new THREE.Quaternion()));
   if (dist > 420 || _a.angleTo(dir) > .15 || terrainHit(from.x, from.y, from.z, at.x, at.y, at.z) <= 1) return;
-  if (c.burst <= 0) { if (now < c.rest) return; c.burst = 10 + ((Math.random() * 9) | 0); }
-  c.fired = now;
-  if (--c.burst <= 0) c.rest = now + rnd(600, 1300);
-  dir.x += rnd(-.02, .02); dir.y += rnd(-.012, .012); dir.z += rnd(-.02, .02); dir.normalize();
-  from.addScaledVector(dir, 2.5);                                          // (out at the muzzles)
-  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0, visualOnly: true });
-  playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });
+  if (!pullsTrigger(c, def, now, 10 + ((Math.random() * 9) | 0), rnd(600, 1300))) return;
+  botRound(c, gun, def, from.addScaledVector(dir, 2.5), dir, .02, now, true);                // (out at the muzzles)
   airHit(v, c, t, def, dist, now, .3);
 }
 function crewShoot(v, c, now) {
@@ -1918,21 +1924,12 @@ function crewShoot(v, c, now) {
   if (!gun) return;
   const def = GUNS[gun.id];
   if (now - c.fired < Math.max(def.ms, 140)) return;
-  if (c.burst <= 0) { if (now < c.rest) return; c.burst = def.ms > 500 ? 1 : 6 + ((Math.random() * 8) | 0); }
-  c.fired = now;
-  if (--c.burst <= 0) c.rest = now + rnd(900, 2200);
+  if (!pullsTrigger(c, def, now)) return;
   const at = targetPos(f), from = new THREE.Vector3(v.x, v.y + KINDS[v.kind].half[2] * .8, v.z), dir = at.clone().sub(from).normalize();
   for (let i = 0; i < 40 && v.box && v.box.containsPoint(from); i++) from.addScaledVector(dir, .5);        // (out past its own armour)
-  const dist = from.distanceTo(at), miss = .02 + Math.min(.03, dist / 4000);              // bots are not marksmen
   dir.copy(at).sub(from).normalize();
-  dir.x += rnd(-miss, miss); dir.y += rnd(-miss, miss) * .5; dir.z += rnd(-miss, miss); dir.normalize();
-  spawnLocalBullet(from, dir, `bot_${c.id}_${now | 0}_vh`, false, def.speed, def.color, def.size, gun.id, { botId: c.id, botTeam: c.body.team, _arc: 0 });
-  if (def.big) muzzleFlash(from, 1.1);
-  playWeaponSound(def.sound, { volume: .7, remote: true, position: from, source: c.id });   // (somebody else's gun: heard only nearby)
-  if (f.bot) {                                                                            // bot against bot is settled at once
-    if (Math.random() < .1) botHurts(f.bot, c.body, gun.id, def.dmg);
-    if (def.splash) for (const o of gameBots) if (!o.dead && o.id !== c.id && o !== f.bot && Math.hypot(o.x - f.bot.x, o.z - f.bot.z) < def.splash[0]) botHurts(o, c.body, gun.id, def.splash[1] * .2);
-  }
+  botRound(c, gun, def, from, dir, .02 + Math.min(.03, from.distanceTo(at) / 4000), now);   // bots are not marksmen
+  if (f.bot) botAtBot(c, gun, def, f.bot);
 }
 function moveBox(v) {
   if (!v.box) return collider(v);

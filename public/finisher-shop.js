@@ -11,7 +11,7 @@
   setMyFinisher = function (id) { if (!owns(id)) return; return baseSet.apply(this, arguments); };
   const baseChoice = finisherChoiceOf;
   finisherChoiceOf = function (killerId) { const v = baseChoice.apply(this, arguments); return v && killerId === myId && !owns(v) ? null : v; };
-  const label = f => `${f.name} · ${f.rarity.toUpperCase()}${owns(f.id) ? '' : ' 🔒'}`;
+  const label = f => `${f.name} · ${f.rarity.toUpperCase()}${owns(f.id) ? '' : ' ('+I18N.t('locked')+')'}`;
   const baseSkins = openSkinsPanel;
   openSkinsPanel = function () {
     const r = baseSkins.apply(this, arguments), select = document.getElementById('finisher-select');
@@ -36,7 +36,7 @@
     if ((currentUser.credits ?? 0) < pack.price) { alert(`Not enough donuts.\nThe pack costs ${money(pack.price)} · You have ${currentUser.credits ?? 0}`); return false; }
     if (!await uiConfirm(`Unlock ${pack.name} for ${money(pack.price)}?\n\n24 finishers to equip in Skins → Finisher.`)) return false;
     const r = await authRequest('/shop/finisher-pack', { username: currentUser.username, password: currentUser.password, packId });
-    if (!r || r.error) { alert('❌ ' + (r?.error || 'shop error')); return false; }
+    if (!r || r.error) { alert(r?.error || 'The shop did not answer. Try again.'); return false; }
     currentUser.skinInventory = r.skinInventory || currentUser.skinInventory; currentUser.credits = r.credits ?? currentUser.credits;
     updateUserInfoBar(); alert(`Unlocked ${pack.name}. Equip one in Skins → Finisher.`);
     return true;

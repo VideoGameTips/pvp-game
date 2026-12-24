@@ -8,7 +8,7 @@
 function buildChronosEngine() {
   const g = new THREE.Group();
   const brass = gpFinish(0xc79a45, 0.30, 0.80, 'steel'), bronze = gpFinish(0x7a5424, 0.40, 0.70, 'steel'), steel = gpFinish(0xcfd4dc, 0.26, 0.85, 'steel');
-  const dark = gpFinish(0x1c1a18, 0.50, 0.40, 'steel'), face = gpFinish(0xe9e1c8, 0.60, 0.05, 'steel'), leather = GUN_MATS.grip();
+  const dark = gpFinish(0x1c1a18, 0.50, 0.40, 'steel'), leather = GUN_MATS.grip();
   const amber = new THREE.MeshBasicMaterial({ color: 0xffa42e, toneMapped: false });
   const R = 0.046, CZ = -0.040;                                                         // the clock casing: radius, and where along the rail its centre is
   // ── the bolt rail, passing straight through the casing ──
@@ -49,14 +49,14 @@ function buildChronosEngine() {
   const key = new THREE.Group(); key.position.set(0.0235, -0.020, CZ + 0.020); g.add(key);
   gpCyl(g, brass, 0.0042, 0.0042, 0.016, 10, 0.0215, -0.020, CZ + 0.020, 0, Math.PI / 2);   // the shaft stub
   gpBox(key, brass, 0.0040, 0.0040, 0.0040, 0.0115, 0, 0);
-  for (const sd of [-1, 1]) { const wing = gpBox(key, brass, 0.0040, 0.0120, 0.0090, 0.0150, sd * 0.0095, 0); }     // the two wings of the key
+  for (const sd of [-1, 1]) { gpBox(key, brass, 0.0040, 0.0120, 0.0090, 0.0150, sd * 0.0095, 0); }     // the two wings of the key
   { const eye = new THREE.Mesh(new THREE.TorusGeometry(0.0038, 0.0014, 5, 10), brass); eye.rotation.y = Math.PI / 2; eye.position.set(0.0170, 0, 0); key.add(eye); }
   // ── the limbs: two hinged clock-hand arms from the casing's sides, each an upper arm, an elbow and a forearm, with a cable to a carriage on the rail ──
   const L1 = 0.140, L2 = 0.085, arms = [];
   for (const sd of [-1, 1]) {
     const piv = new THREE.Group(); piv.position.set(sd * 0.0185, -0.004, CZ - 0.012); piv.rotation.order = 'YXZ'; g.add(piv);
     gpCyl(piv, bronze, 0.0075, 0.0075, 0.0120, 10, 0, 0, 0, 0, 0);
-    const upper = gpBox(piv, brass, 0.0060, 0.0070, L1, 0, 0, -L1 / 2);
+    gpBox(piv, brass, 0.0060, 0.0070, L1, 0, 0, -L1 / 2);
     gpBox(piv, steel, 0.0020, 0.0075, L1 * 0.8, 0, 0.0036, -L1 * 0.5);                     // a steel inlay down the arm
     const elbow = new THREE.Group(); elbow.position.z = -L1; piv.add(elbow);
     gpCyl(elbow, bronze, 0.0068, 0.0068, 0.0110, 10, 0, 0, 0, 0, 0);
