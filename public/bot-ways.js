@@ -66,6 +66,12 @@ function navNext(g, k, visit) {
     visit(y * W + x);
   }
 }
+// Can it be walked in a straight line? The last step and a half does not count: who stands at a wall stands in a shut cell.
+function navStraight(g, x, z, tx, tz, near = 1.5) {
+  const far = Math.hypot(tx - x, tz - z);
+  for (let d = 0.25; d < far - near; d += 0.25) if (g.blocked[navCell(g, x + (tx - x) * d / far, z + (tz - z) * d / far)]) return false;
+  return true;
+}
 let _navQueue = new Int32Array(0);
 function _botNavFill(g, goal) {
   const n = g.W * g.H, dist = new Int16Array(n).fill(-1), { W, H, blocked } = g;

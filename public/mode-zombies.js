@@ -379,11 +379,11 @@ function zombieStoryCleanup() {
   if (Z) Z.storyLock = false;
   for (const b of gameBots.slice()) if (b.squad) dropBot(b);
 }
-// Where a zombie on this floor should head to reach (tx, tz): null when it can see it (go straight), or a cell a few steps along the route.
+// Where a zombie on this floor should head to reach (tx, tz): null when nothing is in between, nor the hole in the floor (go straight), or a cell a few steps along the route.
 function towerNavPoint(bot, tx, tz) {
   const g = towerGrid(bot.floor || 0); if (!g) return null;
   const nowMs = performance.now();
-  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = hasLineOfSight(bot.x, bot.z, tx, tz, (bot.y || 0) + 0.5); }
+  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = navStraight(g, bot.x, bot.z, tx, tz) && hasLineOfSight(bot.x, bot.z, tx, tz, (bot.y || 0) + 0.5); }
   if (bot._los) return null;
   const goal = navCell(g, tx, tz), here = navCell(g, bot.x, bot.z);
   if (goal < 0 || here < 0) return null;
@@ -395,6 +395,8 @@ function towerNavPoint(bot, tx, tz) {
     let best = cur;
     navNext(g, cur, m => { if (dist[m] >= 0 && dist[m] < dist[best]) best = m; });
     if (best === cur) break;
+    const at = navSpot(g, best);
+    if (step && !navStraight(g, bot.x, bot.z, at.x, at.z, 0)) break;                  // (not round a corner: it would be cut)
     cur = best;
   }
   return cur === here ? null : navSpot(g, cur);

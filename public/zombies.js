@@ -58,7 +58,7 @@ function zombieThink(bot, dt, now) {
   const me = tgt, tower = !!(match.zombie && match.zombie.tower), fy = bot.floorY || 0;
   const dx = me.x - bot.x, dz = me.z - bot.z, dist = Math.hypot(dx, dz) || 0.001;
   bot.rotY = Math.atan2(-dx, -dz);
-  if (dist > 1.25 && spd > 0 && (bot.y || 0) - fy < 0.6) {
+  if (dist > 1.25 && spd > 0 && !bot.yVel) {                    // (not while it is flung through the air; up on a crate it walks on)
     let tx = me.x, tz = me.z;
     const wp = tower ? towerNavPoint(bot, me.x, me.z) : botNavPoint(bot, { x: me.x, z: me.z, isPlayer: tgt.isPlayer });
     if (wp) { tx = wp.x; tz = wp.z; }
