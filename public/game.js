@@ -75120,18 +75120,6 @@ function spawnGameBots() {
     players[id] = pData;
     spawnRemotePlayer(pData);                    // adds mesh to scene immediately
     remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
-    if (_teammateChar) {
-      const _tc = _teammateChar;
-      const _ps = _playstyle || DEFAULT_TEAMMATE_PLAYSTYLE;
-      const _sub = isAlly ? (_ps.style || 'Your teammate') : `Enemy · ${_ps.style || ''}`.trim();
-      const _col = isAlly ? (_tc.color || '#88ddaa') : '#ff6677';
-      const _tag = isAlly ? 'JOINED' : 'INCOMING';
-      // Skip the staggered per-bot announcement in The Nexus — 37 of them would spam the screen.
-      if (selectedModeConfig.type !== 'lobby' && selectedModeConfig.type !== 'br') {
-        setTimeout(() => { try { showAnnouncement(`${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
-      }
-    }
-
     // ── Attach weapon prop to bot mesh ────────────────────────────────────
     const mesh = remoteMeshes[id];
     if (mesh) {
