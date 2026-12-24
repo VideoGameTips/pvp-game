@@ -4372,8 +4372,8 @@ if (ok && process.argv.includes('--zombietower')) {
     const issues = [];
     const saved = { cfg: selectedModeConfig, match, started: gameStarted, dead: isDead, sound: playSoundEvent, anim: showAnnouncement, fx: spawnAbilityAOEFX, audio: getAudioCtx, ws: playWeaponSound, flash: flashScreen,
                     bots: gameBots.slice(), me: players[myId], pos: camera.position.clone(), walls: wallColliders.slice(), sel: [selectedPrimaryIdx, selectedSecondaryIdx, selectedMeleeIdx, selectedSupportIdx],
-                    rnd: Math.random, map: activeMapName, end: endMatch, id: myId, now: Date.now, bhm: botHitsMe, lobby: inLobby, windows: anyDialogOpen, later: inMatch };
-    playSoundEvent = () => {}; showAnnouncement = () => {}; spawnAbilityAOEFX = () => {}; getAudioCtx = () => null; playWeaponSound = () => {}; flashScreen = () => {}; anyDialogOpen = () => false; inMatch = (ms, what) => what();
+                    rnd: Math.random, map: activeMapName, end: endMatch, id: myId, now: Date.now, bhm: botHitsMe, lobby: inLobby, windows: anyDialogOpen, later: inMatch, cards: perkCardsShow };
+    playSoundEvent = () => {}; showAnnouncement = () => {}; spawnAbilityAOEFX = () => {}; getAudioCtx = () => null; playWeaponSound = () => {}; flashScreen = () => {}; anyDialogOpen = () => false; inMatch = (ms, what) => what(); perkCardsShow = () => {};      // (the three cards stop everything: tools/verify-tower-perks.js)
     let ended = null; endMatch = (w, why) => { ended = { w, why }; if (match) match.over = true; };
     let T = 1.8e12; Date.now = () => T;
     const on = (k, x, z) => { camera.position.set(x, towerFloorTop(k) + PLAYER_EYE_HEIGHT, z); playerYVel = 0; slamState = null; window._crouchEye = PLAYER_EYE_HEIGHT; window._mapLadder = null; };
@@ -4513,7 +4513,7 @@ if (ok && process.argv.includes('--zombietower')) {
       zombieCleanup(); if (MAP_LADDERS.zombie_tower.some(L => L.locked) || MAP_TOWER.floors.some(F => F.hatch && F.hatch.visible)) issues.push('the hatches should all be open again when the match is over');
       if (_zombiePromptEl && !_zombiePromptEl.hidden) issues.push('the prompt should be gone');
     } finally {
-      Math.random = saved.rnd; endMatch = saved.end; zombieClearPickups(); Date.now = saved.now; botHitsMe = saved.bhm; myId = saved.id; inLobby = saved.lobby; anyDialogOpen = saved.windows; inMatch = saved.later;
+      Math.random = saved.rnd; endMatch = saved.end; zombieClearPickups(); Date.now = saved.now; botHitsMe = saved.bhm; myId = saved.id; inLobby = saved.lobby; anyDialogOpen = saved.windows; inMatch = saved.later; perkCardsShow = saved.cards;
       for (const b of gameBots.slice()) if (b.zombie || b.squad) dropBot(b);
       selectedModeConfig = saved.cfg; match = saved.match; gameStarted = saved.started; isDead = saved.dead;
       playSoundEvent = saved.sound; showAnnouncement = saved.anim; spawnAbilityAOEFX = saved.fx; getAudioCtx = saved.audio; playWeaponSound = saved.ws; flashScreen = saved.flash;
