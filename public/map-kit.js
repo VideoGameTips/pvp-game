@@ -1,9 +1,9 @@
-// 🧰 THE BUILDING TOOLS the map files share. Everything here only runs while a map is being built (see map-loader.js).
+// 🧰 THE BUILDING TOOLS the map files share. Fetched with the first map somebody goes to (map-list.js).
+// (paintedTexture, a picture painted with code, is in map-loader.js: the lobby is painted with it as well.)
 //
 //   seeded(n)              random numbers that come out the same for every player
 //   inPoly(p, x, z)        is a point inside an outline
 //   softStep(a, b, v)      from 0 to 1, softly
-//   paintedTexture         a picture painted with code
 //   worldWrap, retile      a pattern laid on a mesh in world metres
 //   floorSlab, floorStrips a floor of any outline: what is seen of it, and what is stood on
 //   terrainMesh, onLand    hills drawn from a height(x, z), and something solid standing on them
@@ -30,15 +30,6 @@ function inPoly(p, x, z) {
   return inside;
 }
 
-// A picture painted with code: paint(g, w, h). repeat: how often it is laid side by side (a number, or [across, up]); without it, once.
-function paintedTexture(w, h, paint, repeat = 0) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  paint(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...(repeat.length ? repeat : [repeat, repeat])); }
-  return t;
-}
 // n random specks of up to `big` pixels, in inks picked by chance
 function paintSpecks(g, rnd, size, n, inks, big) {
   for (let i = 0; i < n; i++) { g.fillStyle = inks[Math.floor(rnd() * inks.length)]; g.fillRect(rnd() * size, rnd() * size, 1 + rnd() * big, 1 + rnd() * big * 0.7); }
@@ -216,8 +207,8 @@ const flatLook = color => new THREE.MeshLambertMaterial({ color, flatShading: tr
 const STUD = 0.75, STUD_UP = 0.375;
 // wide, deep: in studs. draw({ group, block, ramp, wall }) works in metres: block(x, z, width, depth, top, base), ramp(x, z, ux, uz, run, rise, width),
 // wall(x, z, span, axis, base, top, headroom, gap) with a doorway in the middle.
-function studMap(id, wide, deep, about, draw) {
-  addMap(id, Object.assign({ sky: 0xc4d6e5, grid: 'concept' }, about), () => {
+function studMap(id, wide, deep, draw) {
+  planMap(id, () => {
     setMapBounds(id, wide * STUD, deep * STUD);
     const group = MAP_GROUPS[id];
     // Per-pixel lighting keeps large ground batches free of vertex-lit dark bands.
@@ -332,14 +323,12 @@ function layoutTools(id, door = 3) {
   return K;
 }
 
-// spec: name, desc, sky, zen, music, fog, fx, snd, look; big (10v10 and 5v5 only); outline (a walled ground) or mid + half (shapes over a drop);
+// spec (what the page has to know of the map is in map-list.js): outline (a walled ground) or mid + half (shapes over a drop);
 // wall (height), battlements, spawn (half width of the pads), screenZ + screenW; light() sets the lamps, skin(group) dresses it instead of the
 // white grid; draw(K) puts everything on it; then(K) is for what has to come after the pads and the dressing; last() after everything else,
 // even the baking of the boxes (map-loader.js).
 function sheetMap(id, spec) {
-  const air = { fog: spec.fog || [260, 1400], zen: spec.zen, gusty: 0.02, snd: spec.snd || {} };
-  if (spec.fx) air.fx = spec.fx;
-  addMap(id, { name: spec.name, desc: spec.desc, sky: spec.sky, music: spec.music, air, grid: 'concept', pools: spec.big ? [BIG_NEW_MAP_IDS, FIVE_NEW_MAP_IDS] : [] }, () => layOutSheet(id, spec));
+  planMap(id, () => layOutSheet(id, spec));
   if (spec.last) MAP_PLANS[id].last = spec.last;
 }
 function* layOutSheet(id, spec) {
@@ -375,50 +364,279 @@ function* layOutSheet(id, spec) {
   if (spec.then) spec.then(K, group);
 }
 
-// ── faces that fight ──
-// Two things run into each other with a side in the same plane (two walls at a corner, a deck on a post): both draw it, and it flickers.
-// The smaller of the two draws that side 5 mm further in (3 cm out in the scenery, which is only seen from afar). What you bump into
-// and stand on does not change.
-function settleFaces(id) {
-  const NEAR = 0.0015, things = [], v = new THREE.Vector3(), one = new THREE.Vector3(), axes = ['x', 'y', 'z'];
-  MAP_GROUPS[id].updateMatrixWorld(true);
-  MAP_GROUPS[id].traverse(mesh => {
-    const p = mesh.geometry?.attributes.position;
-    if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.visible || p.count > 3000 || p.isInterleavedBufferAttribute) return;
-    if ([].concat(mesh.material).some(m => m.transparent || m.polygonOffset || !m.depthWrite)) return;
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    things.push({ mesh, box: new THREE.Box3().setFromObject(mesh, true), moved: [0, 0, 0, 0, 0, 0] });
-  });
-  things.sort((a, b) => a.box.min.x - b.box.min.x);
-  const meets = (a, b, axis) => a.box.min[axis] < b.box.max[axis] - NEAR && b.box.min[axis] < a.box.max[axis] - NEAR;
-  const face = (a, k) => { const [u, w] = axes.filter((_, i) => i !== k); return (a.box.max[u] - a.box.min[u]) * (a.box.max[w] - a.box.min[w]); };
-  const beside = axes.flatMap(() => [new Map(), new Map()]);                          // for each of the six sides: thing -> those it shares the plane with
-  const link = (map, a, b) => (map.get(a) || map.set(a, []).get(a)).push(b);
-  for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length && things[j].box.min.x < things[i].box.max.x - NEAR; j++) {
-    const a = things[i], b = things[j];
-    if (!meets(a, b, 'y') || !meets(a, b, 'z')) continue;
-    for (let side = 0; side < 6; side++) {
-      const end = side & 1 ? 'max' : 'min', axis = axes[side >> 1];
-      if (Math.abs(a.box[end][axis] - b.box[end][axis]) < NEAR) { link(beside[side], a, b); link(beside[side], b, a); }
-    }
+// ── ⚔️ 1v1 duel maps ────────────────────────────────────────────────────────�
+// A 1v1 on a map built for ten players is five-sixths of a match spent finding the other person. These are four
+// plain arenas for two, built from the same boxes as everything else, so a layout is a short list and an easy
+// thing to add to. They were 36 x 56 m and Andy's verdict was "too tiny": they went to 72 x 112 m, and then to
+// 144 x 224 m (twice the length and the breadth again), the spawns 200 m apart, about half a minute at a walk (less
+// sliding, and the ramps are fast). The layouts below are still written as ONE 72 x 112 arena; the map is four of them
+// (two tiles side by side, the second turned over, and the whole thing turned half a circle about the middle), plus the
+// BIG pieces that only a map this size has (a high central wall, and high walls that split it into districts). Every
+// layout is rotationally symmetric (turn it half a circle about the middle and it is the same map), so neither
+// spawn has the better side; every one has ramps that lead somewhere worth standing; and no two share a recipe:
+// long walls, waist-high walls, windowed walls (a sill and a lintel with a gap you can shoot through), arches,
+// L-shaped bunkers, crate stacks and decks, with pillars only one ingredient of one map. The numbers are metres.
+const DUEL_W = 144, DUEL_D = 224, DUEL_SPAWN_Z = 100;
+const DUEL_HIGH_WALL = 5.5;   // a long wall is tall enough that nothing is seen over it from the floor (they were 3.2 to 3.6 m)
+const DUEL_TILES = [{ ox: 36, oz: 56, fx: 1 }, { ox: -36, oz: 56, fx: -1 }];   // one old arena's centre, in the new map (the other two are these turned half a circle)
+function buildDuelMap(name, o) {
+  const W = o.w || DUEL_W, D = o.d || DUEL_D, SZ = o.spawnZ || DUEL_SPAWN_Z;   // (the small 1v1 arenas say their own size)
+  registerMap(name);
+  setMapBounds(name, W, D);
+  const G = MAP_GROUPS[name];
+  G._duelSize = { w: W, d: D, spawnZ: SZ };
+  const tex = _duelGridTexture(o.floor, o.fine, o.bold);
+  tex.repeat.set(W / 4, D / 4);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex }));
+  ground.rotation.x = -Math.PI / 2;
+  G.add(ground);
+  // The border: a wall too tall to be anything but a wall.
+  const T = 1, H = 10;
+  addMapBox(name, 0, H / 2, -D / 2 - T / 2, W + 2 * T, H, T, o.wall);
+  addMapBox(name, 0, H / 2,  D / 2 + T / 2, W + 2 * T, H, T, o.wall);
+  addMapBox(name, -W / 2 - T / 2, H / 2, 0, T, H, D, o.wall);
+  addMapBox(name,  W / 2 + T / 2, H / 2, 0, T, H, D, o.wall);
+  // Cover is listed once and placed twice: where it is, and turned half a circle about the middle.
+  // [x, z, width, height, depth, tone, elevation]: elevation is how far off the floor its bottom is (a lintel, a
+  // parapet on a deck, a crate on a crate); left out it sits on the floor.
+  // The arena of the layout is laid in each of the map's four quarters (see DUEL_TILES), then the pieces made for the whole
+  // map (o.macro, o.macroRamps, in the map's own coordinates) go on top.
+  const quarterCover = [], seen = new Set();
+  for (const t of DUEL_TILES) for (const rot of [1, -1]) for (const [x, z, w, h, d, tone, e = 0] of o.cover) {
+    const nx = rot * t.fx * x + t.ox, nz = rot * z + t.oz;
+    const long = Math.max(w, d), thin = Math.min(w, d);
+    const hh = (tone === 'tall' && e === 0 && long >= 8 && thin <= 1.8 && h >= 3) ? Math.max(h, DUEL_HIGH_WALL) : h;   // a long wall is a high wall
+    const key = [nx, nz, w, hh, d, tone, e].join();
+    if (seen.has(key)) continue;
+    seen.add(key); quarterCover.push([nx, nz, w, hh, d, tone, e]);
   }
-  beside.forEach((map, side) => {                                                    // the largest stays where it is; each of the others takes the first free step in
-    const placed = new Set();
-    for (const a of [...map.keys()].sort((p, q) => face(q, side >> 1) - face(p, side >> 1))) {
-      const taken = map.get(a).filter(b => placed.has(b)).map(b => b.moved[side]);
-      while (taken.includes(a.moved[side])) a.moved[side]++;
-      placed.add(a);
-    }
-  });
-  const edge = MAP_BOT_BOUNDS[id] || MAP_BOUNDS[id];
-  for (const { mesh, box, moved } of things) {
-    if (!moved.some(Boolean)) continue;
-    const IN = Math.max(box.max.x - edge.halfX, -box.min.x - edge.halfX, box.max.z - edge.halfZ, -box.min.z - edge.halfZ) > 3 ? 0.03 : 0.005;
-    const p = (mesh.geometry = mesh.geometry.clone()).attributes.position, back = mesh.matrixWorld.clone().invert();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); one.copy(v);
-      moved.forEach((n, side) => { const axis = axes[side >> 1], end = side & 1 ? 'max' : 'min'; if (n && Math.abs(v[axis] - box[end][axis]) < NEAR) one[axis] += (side & 1 ? -IN : IN) * n; });
-      if (!one.equals(v)) { one.applyMatrix4(back); p.setXYZ(i, one.x, one.y, one.z); }
-    }
+  for (const [x, z, w, h, d, tone, e = 0] of [...quarterCover, ...(o.macro || [])]) {
+    const col = tone === 'hi' ? o.accent : tone === 'tall' ? o.tall : o.cover_;
+    addMapBox(name, x, e + h / 2, z, w, h, d, col);
+    if (x !== 0 || z !== 0) addMapBox(name, -x, e + h / 2, -z, w, h, d, col);
   }
+  // Ramps likewise: a foot edge, the way it climbs, and the same turned half a circle. A ramp with no landing runs
+  // straight onto whatever block it was built against (the same height by construction: rise = that block's top).
+  const quarterRamps = [];
+  for (const t of DUEL_TILES) for (const rot of [1, -1]) for (const r of o.ramps || []) {
+    quarterRamps.push({ ...r, x: rot * t.fx * r.x + t.ox, z: rot * r.z + t.oz, ux: rot * t.fx * r.ux, uz: rot * r.uz });
+  }
+  for (const r of [...quarterRamps, ...(o.macroRamps || [])]) {
+    const opt = { width: r.w, rise: r.rise, run: r.run, landing: r.land || 0, color: o.cover_, landColor: o.tall, lipColor: o.accent };
+    addRamp(name, r.x, r.z, r.ux, r.uz, opt);
+    addRamp(name, -r.x, -r.z, -r.ux, -r.uz, opt);
+  }
+  // Where each of you starts: a flat pad, blue and red.
+  for (const [z, col] of [[SZ, 0x3a6aff], [-SZ, 0xff4a4a]]) {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(14, 0.04, 5), new THREE.MeshLambertMaterial({ color: col, transparent: true, opacity: 0.55 }));
+    pad.position.set(0, 0.03, z); G.add(pad);
+  }
+  MAP_SPAWNS[name] = { ally: { x0: -6, x1: 6, z0: SZ - 2, z1: SZ + 2 }, enemy: { x0: -6, x1: 6, z0: -SZ - 2, z1: -SZ + 2 } };
+  G._skyColor = o.sky;
+  G._duelOpts = o;      // _duelFinish (below, once the decoration kit exists) dresses the arena from this
+  // the palette the map-vote picture is drawn in (mapPictureGrid / drawMapPicture)
+  const css = n => '#' + n.toString(16).padStart(6, '0');
+  G._duelLook = { floor: o.floor, fine: o.fine, bold: o.bold, low: css(o.cover_), tall: css(o.tall), accent: css(o.accent), wall: css(o.wall) };
+}
+const GRID_LOOK = { floor: '#ffffff', fine: '#cdd6e0', bold: '#a3b4c8', wall: 0xffffff, cover_: 0xeef2f6, tall: 0xffffff, accent: 0xd6e6fa, sky: 0xa9d6f8 };
+// White-grid concepts: every visible piece is either floor, cover, a ramp, or a supported deck.
+const CONCEPT_LOOK = { _gridConcept: true, _skyColor: 0xc4d6e5, _duelLook: { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' } };
+// A map drawn on a 1 m sheet W across and D deep: rects are its floor, as rows of squares [x0, x1, z0, z1], and past them you fall. layout() puts
+// everything on it; its ramp(x, z, dir, run, rise, width) has the foot's middle at sheet (x, z) and climbs toward N, S, E or W.
+function buildBlueprintMap(name, W, D, o, layout) {
+  setMapBounds(name, W, D);
+  const group = MAP_GROUPS[name], hx = W / 2, hz = D / 2, rects = o.rects || [[0, W - 1, 0, D - 1]];
+  for (const [a, b, c, d] of rects) {                        // the ground: one grid-textured plane per patch
+    const w = b - a + 1, dd = d - c + 1, x = a + w / 2 - hx, z = c + dd / 2 - hz, geo = new THREE.PlaneGeometry(w, dd).rotateX(-Math.PI / 2);
+    const { position, uv } = geo.attributes, m = new THREE.Mesh(geo, CONCEPT_WHITE);
+    for (let i = 0; i < position.count; i++) uv.setXY(i, (position.getX(i) + x) / 4, (position.getZ(i) + z) / 4);
+    m.position.set(x, 0, z); m.receiveShadow = true; group.add(m);
+  }
+  MAP_VOID[name] = { halfX: hx, halfZ: hz, killY: o.killY == null ? -9 : o.killY, far: 12, rects: rects.map(([a, b, c, d]) => ({ x0: a - hx, x1: b + 1 - hx, z0: c - hz, z1: d + 1 - hz })) };
+  const toward = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  layout({ rects, ramp: (x, z, dir, run, rise, width) => gridRamp(name, x - hx, z - hz, ...toward[dir], run, rise, width) });
+  const pad = ([x, z, hw, hd]) => ({ x0: x - hw - hx, x1: x + hw - hx, z0: z - hd - hz, z1: z + hd - hz });
+  MAP_SPAWNS[name] = { ally: pad(o.spawnB), enemy: pad(o.spawnA) };                      // team A is the low-coordinate end, B the high
+  _gridDress(name, CONCEPT_WHITE);
+  for (const mesh of group.children) if (mesh.isMesh && mesh.visible) mesh.castShadow = mesh.receiveShadow = true;
+  Object.assign(group, CONCEPT_LOOK);
+}
+
+// ── ramps, grids, trims and hazards of the engine's own box maps (moved here from game.js) ──
+// 📐 Build a 45-degree ramp with a landing on top: rise = run, so exactly 45 degrees.
+// (x0, z0) is the middle of the foot edge and (ux, uz) the way it climbs -- one of
+// (0,1) (0,-1) (1,0) (-1,0). The game's floors are axis-aligned boxes, so the slope
+// you see is a smooth wedge and the slope you walk on is a staircase of 0.25m
+// hidden colliders under it: the same trick as the stairs, fine enough to feel
+// like a ramp. Returns the AABB the whole thing covers, foot to far lip.
+function addRamp(mapName, x0, z0, ux, uz, o = {}) {
+  const RW = o.width || 5, RISE = o.rise || 3, RUN = o.run || RISE, LAND = o.landing == null ? 2.5 : o.landing, STEP = 0.25;
+  const cMain = o.color != null ? o.color : 0xff9933, cLand = o.landColor != null ? o.landColor : 0xffb866, cLip = o.lipColor != null ? o.lipColor : 0xffee88;
+  const th = Math.atan2(-uz, ux);                                   // turns shape-x onto (ux, uz)
+  const zx = Math.sin(th), zz = Math.cos(th);                       // the extrusion's own direction
+  const wedge = new THREE.Shape();
+  wedge.moveTo(0, 0); wedge.lineTo(RUN, 0); wedge.lineTo(RUN, RISE); wedge.closePath();
+  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(wedge, { depth: RW, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color: cMain }));
+  mesh.rotation.y = th;
+  mesh.position.set(x0 - zx * RW / 2, 0, z0 - zz * RW / 2);
+  MAP_GROUPS[mapName].add(mesh);
+  const alongX = Math.abs(ux) > 0.5;
+  const at = (dist) => [x0 + ux * dist, z0 + uz * dist];
+  const box = (dist0, len, y, h, color) => {                        // a slab from dist0, len long along the ramp
+    const [cx, cz] = at(dist0 + len / 2);
+    return addMapBox(mapName, cx, y, cz, alongX ? len : RW, h, alongX ? RW : len, color);
+  };
+  // The ground height under you comes from every box within your radius, i.e. from
+  // the step half a body AHEAD -- at 45 degrees that alone would float your feet
+  // 0.38m over the wedge. So the hidden steps sit one radius further along and half
+  // a step lower, which centres the error.
+  const n = Math.round(RISE / STEP), d = RUN / n;
+  for (let i = 0; i < n; i++) {
+    const h = (i + 0.5) * STEP;
+    const had = MAP_COLLIDERS[mapName].length;
+    box(PLAYER_RADIUS + i * d, d, h / 2, h, cMain).visible = false;   // collision only
+    for (const c of MAP_COLLIDERS[mapName].slice(had)) c.rampStair = true;
+  }
+  registerRamp(mapName, { x0, z0, ux, uz, run: RUN, rise: RISE, halfW: RW / 2 });
+  if (LAND > 0) {
+    box(RUN, LAND, RISE / 2, RISE, cLand);                          // the landing on top
+    box(RUN + LAND - 0.1, 0.1, RISE + 0.05, 0.1, cLip);             // lip stripe
+  }
+  const [ex, ez] = at(RUN + Math.max(0, LAND));
+  const half = RW / 2;
+  return alongX
+    ? { minX: Math.min(x0, ex), maxX: Math.max(x0, ex), minZ: z0 - half, maxZ: z0 + half }
+    : { minX: x0 - half, maxX: x0 + half, minZ: Math.min(z0, ez), maxZ: Math.max(z0, ez) };
+}
+function _duelGridTexture(floor, fine, bold) {
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d');
+  g.fillStyle = floor; g.fillRect(0, 0, N, N);
+  g.strokeStyle = fine; g.lineWidth = 2;                      // a 4 m tile cut into 1 m squares
+  for (let i = 0; i <= N; i += N / 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, N); g.moveTo(0, i); g.lineTo(N, i); g.stroke(); }
+  g.strokeStyle = bold; g.lineWidth = 6;                      // the tile edge, heavier
+  g.strokeRect(0, 0, N, N);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if ('colorSpace' in t && THREE.SRGBColorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
+  else if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+function _mechCanHurt() { return !isDead && !inLobby && match?.type !== 'range' && !countdownActive && !isShielded(); }
+const _mechFeetY = () => camera.position.y - (window._crouchEye || PLAYER_EYE_HEIGHT);
+// A map hazard that hurts the player: tick damage with the normal death path.
+function _mechHurtPlayer(dmg, id) {
+  if (!_mechCanHurt()) return false;
+  if (adminCheats.godMode && currentUser?.isAdmin) { flashHitIndicator(); return false; }
+  const me = players[myId];
+  if (!me) return false;
+  applyEnvironmentDamage(dmg, id);
+  updateHealthHUD(me.hp);
+  flashHitIndicator();
+  if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(id, null);
+  return true;
+}
+// Detail, built the first time a map is played.
+const _TH_FACES = [
+  [[1, 0, 0], [[.5, -.5, .5], [.5, -.5, -.5], [.5, .5, -.5], [.5, .5, .5]]],
+  [[-1, 0, 0], [[-.5, -.5, -.5], [-.5, -.5, .5], [-.5, .5, .5], [-.5, .5, -.5]]],
+  [[0, 1, 0], [[-.5, .5, .5], [.5, .5, .5], [.5, .5, -.5], [-.5, .5, -.5]]],
+  [[0, -1, 0], [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, -.5, .5], [-.5, -.5, .5]]],
+  [[0, 0, 1], [[-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]]],
+  [[0, 0, -1], [[.5, -.5, -.5], [-.5, -.5, -.5], [-.5, .5, -.5], [.5, .5, -.5]]],
+];
+function _thBuf() { return { p: [], n: [], c: [], boxes: 0 }; }
+function _thBox(buf, host, lx, ly, lz, sx, sy, sz, hex) {
+  const cs = Math.cos(host.rotation.y), sn = Math.sin(host.rotation.y);
+  const r = ((hex >> 16) & 255) / 255, g = ((hex >> 8) & 255) / 255, bl = (hex & 255) / 255;
+  const hx = host.position.x, hy = host.position.y, hz = host.position.z;
+  const tx = (x, z) => x * cs + z * sn, tz = (x, z) => -x * sn + z * cs;
+  const over = 0.008 + (buf.boxes++ % 4) * 0.004;              // a trim lies flush with what it is on: a few millimetres larger, so that the two do not flicker
+  sx += over; sy += over; sz += over;
+  for (const [nrm, quad] of _TH_FACES) {
+    const nx = tx(nrm[0], nrm[2]), nz = tz(nrm[0], nrm[2]), ny = nrm[1];
+    const V = quad.map(([cx, cy, cz]) => {
+      const px = cx * sx + lx, py = cy * sy + ly, pz = cz * sz + lz;
+      return [hx + tx(px, pz), hy + py, hz + tz(px, pz)];
+    });
+    for (const i of [0, 1, 2, 0, 2, 3]) { buf.p.push(V[i][0], V[i][1], V[i][2]); buf.n.push(nx, ny, nz); buf.c.push(r, g, bl); }
+  }
+}
+function _thMesh(group, buf, glow) {
+  if (!buf.p.length) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.p, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.n, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.c, 3));
+  const mat = glow ? new THREE.MeshBasicMaterial({ vertexColors: true })
+                   : new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 14, specular: 0x2e3033 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.themeDecor = true; mesh.castShadow = false;
+  group.add(mesh);
+}
+// ⬜ The WHITE GRID maps. Every lobby map from before them is archived (see ARCHIVED_MAP_IDS): the only modes that still deal the old maps are
+// 5v5 and 10v10. These four are plain rooms: white walls and a white floor, a grid on every surface, nothing outside but a clear blue sky.
+// They are built by buildDuelMap (so the layout is a short list, the same turned half a circle, with a screen across the middle that
+// keeps the two starts from seeing each other), then every wall is given the grid, and no skyline or lit trim is added.
+let _gridWallTex = null;
+const _gridWallMats = {};
+function _gridDress(name, gridMaterial = null) {
+  const G = MAP_GROUPS[name];
+  if (!gridMaterial && !_gridWallTex) _gridWallTex = _duelGridTexture('#ffffff', '#c6d0dc', '#9db0c6');
+  for (const m of G.children) {
+    const gp = m.isMesh && m.geometry && m.geometry.type === 'BoxGeometry' && m.geometry.parameters;
+    if (!gp || !m.visible || (m.material && m.material.transparent) || m.userData.themeDecor) continue;     // (the spawn pads are see-through: left alone)
+    const { width: w, height: h, depth: d } = gp, geo = m.geometry.clone(), uv = geo.attributes.uv;
+    const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];                                             // +x -x +y -y +z -z: one grid tile per 4 m, whatever the size
+    for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / 4, uv.getY(i) * dims[f][1] / 4); }
+    uv.needsUpdate = true; m.geometry = geo;
+    const hex = m.material && m.material.color ? m.material.color.getHex() : 0xffffff;
+    m.material = (gridMaterial && m.userData.surfaceKind==='metal' ? CONCEPT_METAL : gridMaterial) || _gridWallMats[hex] || (_gridWallMats[hex] = new THREE.MeshLambertMaterial({ map: _gridWallTex, color: hex }));
+  }
+  G._gridMap = true;
+}
+const CONCEPT_WHITE = new THREE.MeshLambertMaterial({ map: _duelGridTexture('#ffffff', '#d0d0d0', '#ababab'), flatShading: true });
+const CONCEPT_METAL = new THREE.MeshStandardMaterial({ map: CONCEPT_WHITE.map, color:0xa4b9ca, metalness:.43, roughness:.43 });
+const _gimV = new THREE.Vector3(), _gimActorCache = new WeakMap();
+const _gimMe = {
+  me: true, bot: null,
+  get x() { return camera.position.x; }, get z() { return camera.position.z; }, get y() { return _mechFeetY(); },
+  get id() { return myId; },
+  hurt(d, id) { return _mechHurtPlayer(d, id); },
+  heal(h) { const p = players[myId]; if (!p || isDead) return; const mx = matchMaxHp(); if (p.hp < mx) { p.hp = Math.min(mx, p.hp + h); updateHealthHUD(p.hp); } },
+  push(dx, dz) { const l = Math.hypot(dx, dz); if (l > 1e-6 && !pilotedVehicle) moveWithWalls(_gimV.set(dx / l, 0, dz / l), l); },
+  lift(v) { if (pilotedVehicle) return; if (!slamState || slamState.vel < v) slamState = { vel: v }; },
+  root(ms) { playerRootedUntil = Math.max(playerRootedUntil, Date.now() + ms); },
+  slow(f) { if (f < _gimSlowState.v) _gimSlowState.v = f; },
+  boost(ms) { _gimBoostUntil = Math.max(_gimBoostUntil, Date.now() + ms); },
+  teleport(x, z) { camera.position.x = x; camera.position.z = z; },
+  refill(frac) {
+    [selectedPrimaryIdx, selectedSecondaryIdx].forEach(idx => {
+      const w = WEAPONS[idx], pool = weaponAmmo[idx];
+      if (!w || !pool || w.noReload) return;
+      pool.ammo = w.mag; pool.reserve = Math.min(w.reserve, pool.reserve + Math.ceil(w.reserve * frac));
+    });
+    updateAmmoHUD();
+  },
+  get airborne() { return !!slamState || playerYVel > 0.5; },
+};
+function _gimBot(b) {
+  let a = _gimActorCache.get(b);
+  if (a) return a;
+  a = {
+    me: false, bot: b,
+    get x() { return b.x; }, get z() { return b.z; }, get y() { return b.y || 0; }, get id() { return b.id; },
+    hurt(d, id) { _mechHurtBot(b, d, id); return true; },
+    heal(h) { b.hp = Math.min(b.maxHp || 300, b.hp + h); },
+    push(dx, dz) { const r = resolvePosCollisions(b.x + dx, b.z + dz, b.y || 0); b.x = r[0]; b.z = r[1]; },
+    lift(v) { if (!(b.yVel > v)) b.yVel = v; b.y = b.y || 0; },
+    root(ms) { b._gimRootT = Math.max(b._gimRootT || 0, ms / 1000); },
+    slow(f) { b._gimSlow = Math.min(b._gimSlow == null ? 1 : b._gimSlow, f); },
+    boost() {},
+    teleport(x, z) { b.x = x; b.z = z; },
+    refill() {},
+    get airborne() { return (b.y || 0) > 0.4 || (b.yVel || 0) > 0.5; },
+  };
+  _gimActorCache.set(b, a);
+  return a;
 }

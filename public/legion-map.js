@@ -1,5 +1,5 @@
 // Legion's Roman ruins stay on the same scaled stud grid as the V5 blockouts.
-studMap('legion',160,240,{desc:'Legion: 10v10 white-grid Roman ruins with a central rotunda, connected colonnades, rooftop flanks and open ground routes.'},({block,ramp,wall,flatGround})=>{
+studMap('legion',160,240,({block,ramp,wall,flatGround})=>{
   const ID='legion',S=STUD,Y=STUD_UP,rooms=[];
   flatGround();
   // Row runs give the rotunda a stepped circular outline with matching collision.

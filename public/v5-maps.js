@@ -1,6 +1,6 @@
 // COLOSSEUM, DOWNTOWN, WARFIELD and FORTRESS (10v10), on the reference's stud grid, scaled to the player (studMap in map-kit.js).
 
-studMap('colosseum',144,208,{desc:'Colosseum: 10v10 white-grid oval arena, three raised terraces and open routes beneath the stands.'},({block,ramp})=>{
+studMap('colosseum',144,208,({block,ramp})=>{
   const ID='colosseum',S=STUD, Y=STUD_UP, CELL=4, NX=36, NZ=52,cells=new Map(),key=(i,j)=>i+','+j;
   const inside=(x,z,a,b)=>(x/a)**2+(z/b)**2<=1;
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++) {
@@ -66,7 +66,7 @@ studMap('colosseum',144,208,{desc:'Colosseum: 10v10 white-grid oval arena, three
     ['Lower terrace',44*S,4*S,8*Y],['Middle terrace',52*S,4*S,16*Y],['Upper terrace',68*S,4*S,24*Y]];
 });
 
-studMap('downtown',128,240,{desc:'Downtown: 10v10 white-grid city blocks with open streets, walk-through buildings, rooftop routes and bridge crossings.'},({block,ramp,wall,flatGround})=>{
+studMap('downtown',128,240,({block,ramp,wall,flatGround})=>{
   const ID='downtown',S=STUD,Y=STUD_UP,buildings=[];
   flatGround();
   const facade=(x,z,span,axis,base,top)=>wall(x,z,span,axis,base,top,6*Y,8*S);
@@ -111,7 +111,7 @@ studMap('downtown',128,240,{desc:'Downtown: 10v10 white-grid city blocks with op
     ...buildings.map((b,i)=>['Roof '+(i+1),b.floors.at(-1).x,b.z,b.height])];
 });
 
-studMap('warfield',144,250,{cell:.75,desc:'Warfield: 10v10 white-grid trench network with open bunkers, raised ridges, watchtowers and cross-routes.'},({block,ramp,wall,flatGround})=>{
+studMap('warfield',144,250,({block,ramp,wall,flatGround})=>{
   const ID='warfield',S=STUD,Y=STUD_UP,CELL=2,NX=72,NZ=125,trenches=[],rampPlans=[],bunkers=[],towers=[];
   const cut=(x0,z0,x1,z1)=>trenches.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),z0:Math.min(z0,z1),z1:Math.max(z0,z1)});
   const lane=(x0,z0,x1,z1,width=10)=>cut(Math.min(x0,x1)-width/2,Math.min(z0,z1)-width/2,
@@ -184,7 +184,7 @@ studMap('warfield',144,250,{cell:.75,desc:'Warfield: 10v10 white-grid trench net
     ...towers.map((p,i)=>['Watchtower '+(i+1),p.x,p.z,p.y])];
 });
 
-studMap('fortress',176,256,{desc:'Fortress: 10v10 white-grid stronghold with a high central keep, open ravines, lower bridges and elevated bastion routes.'},({block:plain,ramp,wall})=>{
+studMap('fortress',176,256,({block:plain,ramp,wall})=>{
   const ID='fortress',S=STUD,Y=STUD_UP,floor=[],bastions=[];
   const block=(x,z,w,d,top,base=0,walkable=false)=>{
     const first=MAP_COLLIDERS[ID].length; plain(x,z,w,d,top,base);

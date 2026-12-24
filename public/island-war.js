@@ -126,9 +126,8 @@
   });
 
   sheetMap(ID, {
-    name: 'Island War', big: true, spawn: 12, sky: 0x93d2f4, zen: 0x3d86d6, music: 'tropic', wall: 1200,
-    outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [900, 5500], fx: [], snd: { wind: .12 },
-    desc: 'Island War: big mountain islands in a deep sea, with two bases, airstrips, planes, hovercraft and submarines. King of the Hill only.',
+    spawn: 12, wall: 1200,
+    outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]],
     light: () => { mapAmbient.intensity = .6; mapSkyFill.intensity = .65; mapSkyFill.color.setHex(0xe4f4ff); mapSkyFill.groundColor.setHex(0x9a8a60); sun.intensity = 1.55; sun.color.setHex(0xfff2d0); },
     skin: onlyScenery,
     draw: K => {

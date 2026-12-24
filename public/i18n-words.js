@@ -1206,7 +1206,7 @@ I18N.add({
 
   "😂 Tennis Racket reflects bullets. We don't know how.": '😂 网球拍能把子弹打回去，我们也不知道为什么。',
   // ── p02 ──
-  'Building the map…': '正在搭地图…',
+  'Building the map…': '正在搭地图…', 'The map did not come. Check the connection.': '地图没下载下来，看看网络。', 'TRY AGAIN': '再试一次',
   '{n} fighters · every one for themselves': '{n} 个人 · 各打各的',
   // the lobby: signs, what you can walk up to, its panels
   'B1 · TRAINING COMPLEX': '地下一层 · 训练区', '1F · CENTRAL HUB': '一层 · 大厅', '2F · SKY DECK': '二层 · 天台', 'MAIN ENTRANCE': '正门', 'ELEVATOR': '电梯', 'Elevator': '电梯', 'Take the elevator': '坐电梯', 'You are on {floor}.': '你在{floor}。',

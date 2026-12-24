@@ -14,7 +14,7 @@ const PACKS = {
   guns: ['equipment-models.js', 'looks-guns.js'],                                                                              // looks.js: both of them right after the first screen
   skins: ['equipment-models.js', 'looks-guns.js', 'looks-skins.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
     'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js'],
-  oldMaps: ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // needMap in game.js
+  oldMaps: ['map-kit.js', 'theme-kit.js', 'volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // listMap in map-loader.js
   backrooms: ['equipment-models.js', 'looks-guns.js', 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: ['equipment-models.js', 'looks-guns.js', 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
   battle_simulator: ['equipment-models.js', 'looks-guns.js', 'battle-simulator.css', 'battle-simulator.js'],

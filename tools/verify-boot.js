@@ -114,9 +114,12 @@ try {
   globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
-  for (const f of vm.runInThisContext('PACKS.skins')) { run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); }              // how weapons and skins look, fetched after the first screen
+  const fetched = f => { if (vm.runInThisContext(`fetchedFiles.get('${f}') === true`)) return; run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); };
+  vm.runInThisContext('PACKS.skins').forEach(fetched);                                                                                             // how weapons and skins look, fetched after the first screen
+  run('public/map-list.js');
+  vm.runInThisContext('[...Object.values(MAP_LIST), ...Object.values(MODE_MAPS)].flatMap(m => m.files)').forEach(fetched);                          // every map, as if somebody had been to all of them
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
-  for (const f of vm.runInThisContext('PACKS.oldMaps')) run('public/' + f);
+  vm.runInThisContext('PACKS.oldMaps').forEach(fetched);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
 } catch (e) {
   ok = false;
@@ -142,8 +145,7 @@ function primeBotSight() {
 function loadPageMaps() {
   if (global._pageMapsLoaded) return;
   global._pageMapsLoaded = true;
-  for (const f of PAGE.after.filter(f => /(-maps?|map-decor|grid-pack|hex-pillars|nexus-lobby)\.js$/.test(f)))
-    if (!(f === 'core-maps.js' && vm.runInThisContext('!!MAP_GROUPS.foundry_core'))) run('public/' + f);
+  for (const f of PAGE.after.filter(f => /(-maps|nexus-lobby)\.js$/.test(f))) run('public/' + f);
   vm.runInThisContext('drawEveryMap()');                 // (in the game a map is only built when somebody goes there)
 }
 

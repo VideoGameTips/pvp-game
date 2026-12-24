@@ -7141,3 +7141,99 @@ function buildOldMap(id) {
     },
     () => { flatShadeMap(MAP_GROUPS[id]); weatherMapGroup(MAP_GROUPS[id]); });
 }
+
+// ── 🧱 Cover that refuses to be placed inside something else (#66) ──────────
+// Every one of the mechanic maps grew by hand, and hand-picked coordinates
+// checked against hand-picked neighbours is exactly how a 1.2 m wall ends up
+// showing 0.3 m of itself, a container swallows a crate whole, and a staircase
+// gets sealed by the cover added three lines later. All three happened.
+//
+// MAP_COLLIDERS already holds everything placed so far on this map, so the
+// check is cheap and it is the same test an audit would run afterwards: if the
+// new box would lose (or take) more than 45% of the smaller volume, it is not
+// placed at all. Returning null rather than nudging is deliberate — a piece of
+// cover that cannot go where the layout wants it is better absent than moved
+// somewhere nobody designed.
+function addClearBox(mapName, x, y, z, w, h, d, color, rotY = 0) {
+  const cols = MAP_COLLIDERS[mapName] || [];
+  // A turned box's axis-aligned extent is wider than the box; test with that.
+  const sn = rotY ? Math.abs(Math.sin(rotY)) : 0, cs = rotY ? Math.abs(Math.cos(rotY)) : 1;
+  const ex = (w / 2) * cs + (d / 2) * sn, ez = (w / 2) * sn + (d / 2) * cs, ey = h / 2;
+  const nx0 = x - ex, nx1 = x + ex, ny0 = y - ey, ny1 = y + ey, nz0 = z - ez, nz1 = z + ez;
+  const vol = (nx1 - nx0) * (ny1 - ny0) * (nz1 - nz0);
+  for (const b of cols) {
+    const ox = Math.min(nx1, b.max.x) - Math.max(nx0, b.min.x);
+    if (ox <= 0) continue;
+    const oy = Math.min(ny1, b.max.y) - Math.max(ny0, b.min.y);
+    if (oy <= 0) continue;
+    const oz = Math.min(nz1, b.max.z) - Math.max(nz0, b.min.z);
+    if (oz <= 0) continue;
+    const bv = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
+    if (ox * oy * oz > 0.45 * Math.min(vol, bv)) return null;
+  }
+  return addMapBox(mapName, x, y, z, w, h, d, color, rotY);
+}
+function addExplosiveBarrel(mapName, x, z, color = 0xb52b20, kind = 'barrel') {
+  const barrel = new THREE.Group();
+  const body = new THREE.Mesh(kind === 'crate' ? new THREE.BoxGeometry(1.4, 1.4, 1.4) : new THREE.CylinderGeometry(0.62, 0.62, 1.25, 14), new THREE.MeshLambertMaterial({ color }));
+  body.position.y = 0.72;
+  barrel.add(body);
+  const bandMat = new THREE.MeshBasicMaterial({ color: 0xffcc33 });
+  [-0.34, 0.34].forEach(y => {
+    const band = new THREE.Mesh(kind === 'crate' ? new THREE.BoxGeometry(1.44, 0.1, 1.44) : new THREE.TorusGeometry(0.63, 0.035, 5, 14), bandMat);
+    if (kind !== 'crate') band.rotation.x = Math.PI / 2;
+    band.position.y = 0.72 + y;
+    barrel.add(band);
+  });
+  const label = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.025), bandMat);
+  label.position.set(0, 0.74, kind === 'crate' ? 0.715 : 0.63);
+  label.rotation.z = Math.PI / 4; barrel.add(label);
+  barrel.position.set(x, 0, z);
+  MAP_GROUPS[mapName].add(barrel);
+  barrel.updateMatrixWorld(true);
+  const collider=new THREE.Box3().setFromObject(barrel);
+  collider.surfaceKind=kind==='crate'?'wood':'metal';
+  MAP_COLLIDERS[mapName].push(collider);
+  mapDestructibles.push({
+    mesh: barrel, hp: 60, maxHp: 60, type: 'explosive_barrel', mapName,
+    propId: `${mapName}:${x}:${z}`, kind,
+    colliderRef: MAP_COLLIDERS[mapName][MAP_COLLIDERS[mapName].length - 1],
+    onDestroy: opts => detonateMapProp(mapName, new THREE.Vector3(x, 0.8, z), opts),
+  });
+}
+function detonateMapProp(mapName, origin, opts = {}) {
+  if (mapName !== activeMapName) return;
+  spawnExplosion(origin);
+  spawnAbilityAOEFX(origin, 7, 0xff7722);
+  playSoundEvent('explosion', { position: origin, volume: 1, minGap: 60 });
+  if (!opts.remote) {
+    for (const [pid, mesh] of Object.entries(remoteMeshes)) {
+      const target = mesh.position.clone(); target.y += 1;
+      const damage = mapBlastDamage(origin, target);
+      if (damage) emitHit(pid, `barrel_${myId}_${Date.now()}_${origin.x}_${origin.z}_${pid}`, 'explosive_barrel', target, false, { damageOverride: damage });
+    }
+  }
+  // PvP victims receive the shooter's normal hit event; never subtract twice on the relay.
+  if (!opts.remote && opts.ownerId !== myId) {
+    const damage = mapBlastDamage(origin, camera.position);
+    if (damage) applyBotDamageToPlayer('explosive_barrel', opts.ownerId || null, damage);
+  }
+  for (const dest of mapDestructibles) {
+    if (dest.mapName !== mapName || dest.hp <= 0 || (!dest.structureKind && dest.type !== 'explosive_barrel')) continue;
+    const target = dest.colliderRef ? dest.colliderRef.clampPoint(origin,new THREE.Vector3()) : dest.mesh.position.clone().add(new THREE.Vector3(0,.8,0));
+    const damage = mapBlastDamage(origin, target, dest.colliderRef);
+    if (damage) damageDestructible(dest, damage, {...opts,weaponId:'explosive_barrel'});
+  }
+}
+
+// ── Generated layouts (white grid concepts) ───────────────────────────────
+// 🛝 Every grid map gets a pair of 45-degree ramps, 180 degrees apart so neither
+// team has the better one. Each archetype fills its middle differently, so the
+// spot is searched for rather than fixed: the first place in a fixed order of
+// candidates where the ramp, its landing and a body's width around them are
+// clear of every wall, and the mirrored twin is too.
+// A rectangle clear check shared by the ramp and ledge placers below: no
+// collider taller than a curb anywhere inside it.
+function _gridSpotFree(name, r) {
+  return !MAP_COLLIDERS[name].some(b => b.max.y > 0.2 && b.max.x > r.minX && b.min.x < r.maxX && b.max.z > r.minZ && b.min.z < r.maxZ);
+}
