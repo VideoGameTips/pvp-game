@@ -17,6 +17,7 @@ const zombiePickups = [];
 const towerName = fl => fl === 0 ? 'THE LOBBY' : fl === TOWER_FLOORS - 1 ? 'THE ROOF' : `FLOOR ${fl}`;
 const towerFloorName = fl => fl === 0 ? 'LOBBY' : fl === TOWER_FLOORS - 1 ? 'ROOF' : `FLOOR ${fl}/${TOWER_FLOORS - 2}`;
 MODE_RULES.zombie = {
+  ...PERK_RULES,      // what you take after a floor (tower-perks.js)
   botBack: deadStayDown,
   use: () => zombieTakeNearby(),
   useWord: () => _zombieNear ? 'TAKE' : '',
@@ -42,6 +43,7 @@ MODE_RULES.zombie = {
   title: won => { const Z = match.zombie, T = Z?.tower; return won || !T?.topFloor ? '' : Z.best > Math.max(1, Z.before) ? 'NEW BEST!' : towerName(T.topFloor); },
   score() {
     const Z = match.zombie, T = Z?.tower;
+    if (Z) perksSaid();
     return !Z ? '' : T ? `Highest: ${towerName(T.topFloor)} · Zombies killed: ${Z.kills}${Z.best - 1 > T.topFloor ? ` · Best: ${towerName(Z.best - 1)}` : ''}`
       : `Waves survived: ${Math.max(0, Z.wave - 1)}  ·  Zombies killed: ${Z.kills}  ·  Best: wave ${Z.best}`;
   },
@@ -122,6 +124,7 @@ function zombieStart() {
   const tower = activeMapName === ZOMBIE_TOWER_MAP ? { floor: 0, cand: 0, candT: 0, packs: {}, hordeStarted: false, hordeLeft: 0, hordeNext: 0, holdUntil: 0, supplyAt: 0, lid: null, turn: null, radioDropped: false, topFloor: 0 } : null;
   match.zombie = { wave: 0, kills: 0, toSpawn: 0, nextWaveAt: Infinity, waveStartedAt: 0, nextSpawnAt: 0, phase: 'story',
                    sinceDrop: 0, best, before: best, bestKey, n: 0, holder: match.roulette, story: null, storyLock: false, tower, outro: null };
+  if (tower) perksBegin();
   for (const b of gameBots) b.team = 'enemy';
   for (const F of tower ? MAP_TOWER.floors : []) if (F.ladder) F.ladder.stepOff = towerStepOff;
   zombieStoryStart();                                         // the story first; the waves begin when it is over
@@ -486,6 +489,7 @@ function towerHere(fl) { return gameBots.filter(b => b.zombie && !b.dead && b.fl
 function towerEnterFloor(fl) {
   const Z = match.zombie, T = Z.tower, before = T.floor;
   T.floor = fl; T.topFloor = Math.max(T.topFloor, fl);
+  perksFloor(Z.phase + fl);
   for (const b of gameBots.slice()) if (b.zombie && b.floor !== fl) {      // the dead cannot climb after you: they wait there for you to come back
     const pack = T.packs[b.floor];
     if (!b.dead && Z.phase === 'climb' && pack && !pack.cleared) pack.toSpawn++;
@@ -520,11 +524,12 @@ function towerLadderBlocked() {
   playSoundEvent('hitmarker', { volume: 0.5, minGap: 0, tier: 'white' });
 }
 function towerFloorCleared() {
-  const T = match.zombie.tower, heal = ZOMBIE_HEAL * (towerMood(T.floor) === 'big' ? 4 : 1);      // (a place that is done is a real rest)
+  const T = match.zombie.tower, heal = ZOMBIE_HEAL * (towerMood(T.floor) === 'big' ? 4 : 1) + perkWorth('rest');      // (a place that is done is a real rest)
   healMe(heal);
   towerSupply();
   showAnnouncement(T.floor === 0 ? 'LOBBY CLEAR' : `FLOOR ${T.floor} CLEAR`, `+${heal} HP · the ladder is open`, '#aaffaa', 2200);
   playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'blue' });
+  if (perkFloor(T.floor)) perksOffer();
 }
 // Something for your gun, on the way you are going: a few steps from the ladder up, the hole down, or the middle of the roof and the lobby.
 function towerSupply() {
@@ -574,7 +579,7 @@ function towerStepOff(ladder) {
 }
 // You are alone in the tower: with the settings open, or the page put away, everything waits, and afterwards every clock goes on from where it was.
 function towerWaits(T, now) {
-  if (document.hidden || anyDialogOpen()) { _deadWait ||= now; return true; }
+  if (document.hidden || anyDialogOpen() || perkCardsOpen()) { _deadWait ||= now; return true; }
   if (!_deadWait) return false;
   const gone = now - _deadWait; _deadWait = 0;
   for (const k of ['holdUntil', 'supplyAt', 'hordeNext']) if (T[k]) T[k] += gone;
@@ -585,7 +590,7 @@ function towerWaits(T, now) {
 function updateZombieTower(dt, now) {
   const Z = match.zombie, T = Z.tower;
   if (towerWaits(T, now)) return;
-  towerTurn(dt);
+  towerTurn(dt); perksTick(dt, now);
   // which floor are you on? the one you have been standing on for a moment (not one you fall or climb past)
   if (isPlayerGrounded() && !window._mapLadder) {
     const c = towerFloorOfY(playerFeetY());
@@ -673,7 +678,7 @@ function zombieOnKill(targetId, killerId) {
   }
   const bot = gameBots.find(b => b.id === targetId);
   if (!bot || !bot.zombie) return;
-  if (killerId === myId) { Z.kills++; match.ffaKills[myId] = Z.kills; zombieRollDrop(bot); }
+  if (killerId === myId) { Z.kills++; match.ffaKills[myId] = Z.kills; zombieRollDrop(bot); perksKill(bot); }
   if (Z.tower) towerAfterKill(bot);
   inMatch(2600, () => dropBot(bot));                  // the body lies there a moment
   updateMatchHUD();
@@ -727,7 +732,7 @@ function zombieRemovePickup(i) {
 }
 function zombieClearPickups() { while (zombiePickups.length) zombieRemovePickup(zombiePickups.length - 1); }
 function zombieCleanup() {
-  _deadWait = 0;
+  _deadWait = 0; perksEnd();
   _zombieNear = null; zombiePrompt(null);
   if (match.zombie.tower?.lid) towerOpenRoof();
   towerSyncLocks(true);                                  // every hatch open again for whoever uses the map next

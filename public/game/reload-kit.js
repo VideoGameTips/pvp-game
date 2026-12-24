@@ -241,7 +241,7 @@ function startReload() {
   updateAmmoHint();   // RELOADING... takes the hint's line (#34)
   document.getElementById('reload-flash').style.display = 'block';
   playSoundEvent('draw', { volume: 0.35, pitch: 0.9, minGap: 60 });   // the press is heard at once, the magazine a moment later
-  const speed = Date.now() < adrenalineUntil ? 0.5 : 1;
+  const speed = (Date.now() < adrenalineUntil ? 0.5 : 1) * (modeRules().reloads?.() ?? 1);
   const shellStyle = reloadWeapon.reloadStyle === 'shell';
   const missing = Math.min(reloadWeapon.mag - pool.ammo, pool.reserve);
   // A shell gun's reload is as long as the shells it is short of, and its

@@ -113,7 +113,7 @@ const PAGE = require('./page-files')(), run = file => vm.runInThisContext(fs.rea
 const IS_MAPS = /(-maps|nexus-lobby)\.js$/;               // (drawn only by the checks that ask for them: loadPageMaps)
 const NOT_HERE = new Set(['sushi-site.js', 'i18n.js', 'sushi-login.js', 'three.min.js', 'socket.io.min.js', 'shop-catalog.js', 'damage-symbols.js']);
 try {
-  globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
+  globalThis.I18N = { lang: 'en', add() {}, t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
   const fetched = f => { if (vm.runInThisContext(`fetchedFiles.get('${f}') === true`)) return; run('public/' + f); vm.runInThisContext(`fetchedFiles.set('${f}', true)`); };

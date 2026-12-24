@@ -35,7 +35,7 @@ const PACKS = {
   // a mode, by its kind: withMode in map-loader.js fetches it when you pick it
   mode_boss: ['boss-bar.js', 'mode-boss.js', 'boss-arsenal.js'],
   mode_jugg: ['boss-bar.js', 'mode-jugg.js'],
-  mode_zombie: ['mode-dice.js', 'zombies.js', 'mode-zombies.js'],
+  mode_zombie: ['mode-dice.js', 'zombies.js', 'tower-perks.css', 'tower-perks.js', 'tower-perk-cards.js', 'mode-zombies.js'],
   mode_dice: ['mode-dice.js'],
   mode_roulette: ['mode-dice.js'],
   mode_laststand: ['zombies.js', 'mode-laststand.js'],
