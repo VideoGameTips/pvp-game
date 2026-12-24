@@ -1429,4 +1429,6 @@ I18N.add({
   // put together from pieces (ranked.js, loadout-hub.js, finisher-packs.js), so a search for the whole text finds nothing
   "LOSS": "输", "WIN (forfeit)": "对方走了，算你赢", "LOSS (forfeit)": "中途离开，算输", "Next: Melee": "下一步：近战", "Next: Utility": "下一步：道具",
   "Finisher Pack: Execution Premium": "终结动作包：豪华处决", "Finisher Pack: Total Humiliation": "终结动作包：丢脸到家",
+  // ── p01 ──
+  "EFFECTS": "音效",
 });
