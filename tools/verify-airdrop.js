@@ -71,7 +71,7 @@ begin(); now().next = 1e9; c = drop('gun'); you(c.x + 100, c.z);
 page.gameBots = [bot('near', c.x + 20, c.z), bot('far', c.x + 95, c.z), bot('driver', c.x + 10, c.z), ...[1, 2, 3, 4, 5].map(i => bot('b' + i, c.x + 30 + i, c.z))]; page.gameBots[2]._driving = true;
 run(9); const going = page.gameBots.filter(b => b._errand).map(b => b.id); assert.deepEqual(going, ['near', 'b1', 'b2', 'b3', 'b4'], 'the nearest five set out, nobody at a wheel and nobody from far');
 const near = page.gameBots[0]; Object.assign(near, { x: c.x + 2, z: c.z }); run(3.5); assert(!c.opened, 'one that got there needs a moment'); run(2.5); assert(c.opened, 'and then has it');
-assert(near.weaponId === 'minigun' && near.hp === 300, 'a better gun, and it is well again'); assert(page.gameBots.every(b => !b._errand), 'the others go back to the fight'); assert(said.includes('near got the airdrop'));
+assert(near.weaponId === 'm4a1_arena' && near.hp === 300, 'a better gun, and it is well again'); assert(page.gameBots.every(b => !b._errand), 'the others go back to the fight'); assert(said.includes('near got the airdrop'));
 near.dead = true; run(.1); assert.deepEqual([near.weaponId, near.primaryId, near.secondaryId], ['ak20', 'ak20', 'pistol'], 'its own gun when it comes back');
 
 // ── what comes ──

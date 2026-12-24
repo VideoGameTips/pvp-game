@@ -17,6 +17,10 @@ body.touch-ui #airdrops { top: 60px; }
 body.touch-ui #airdrops p { padding: 4px 10px; font-size: 15px; }
 body.touch-ui #airdrops .got { font-size: 19px; }
 body.touch-ui #armour-left { font-size: 15px; }
-@media (orientation: portrait) { body.touch-ui #airdrops { top: 96px; } }
-@media (max-width: 700px) { body:not(.touch-ui) #airdrops { top: 112px; } }
+/* no room beside it: one line at a time, and the kills and messages make way for it */
+@media (orientation: portrait) { body.touch-ui #airdrops { top: 96px; left: calc(50% - 20px); } body.touch-ui #airdrops p:not([hidden]) ~ p { display: none; }
+  body.touch-ui:has(#airdrops:not([hidden]) p:not([hidden])) #killfeed { top: 138px; } body.touch-ui:has(#airdrops:not([hidden]) p:not([hidden])) #msg-feed { top: 204px; } }
+@media (max-height: 440px) { body.touch-ui #airdrops { top: 42px; } body.touch-ui #airdrops .got { padding: 5px 14px; font-size: 17px; line-height: 24px; } }
+@media (max-width: 700px) { body:not(.touch-ui) #airdrops { top: 116px; } body:not(.touch-ui) #airdrops p:not([hidden]) ~ p { display: none; }
+  body:not(.touch-ui):has(#airdrops:not([hidden]) p:not([hidden])) :is(#msg-feed, #killfeed) { top: 160px; } }
 @media (prefers-reduced-motion: reduce) { #airdrops p { animation: none; } }

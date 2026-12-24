@@ -19,14 +19,14 @@ const KINDS = {
   gold: { color: 0xffbe2e, css: '#ffd35c', icon: 'crown', says: 'A strong gun and armour! Run to the golden smoke' },
 };
 const GUNS = { minigun: 250, m4a1_arena: 120, rpg: 8, grenade_launcher: 18, storm_bloom: 30 };       // and how many rounds come with it
-const BOT_GUN = 'minigun';                                      // (what a bot gets: it hits often, but never hard)
+const BOT_GUN = 'm4a1_arena';                                   // (what a bot gets. With a minigun they hit you a third as often as with their own)
 let S = null;                                                   // this match: its clock, its crates, your armour, the gun you have on loan
 
 I18N.add({
   'AIRDROP': '空投', 'AIRDROP IS COMING · {n} m': '空投来了 · {n} 米', 'AIRDROP · {n} m': '空投 · {n} 米', 'Get out to open it': '下来就能打开',
   'A strong gun! Run to the red smoke': '里面是强武器！跑去红烟那里', 'Health and armour! Run to the blue smoke': '里面是满血和护甲！跑去蓝烟那里',
   'A strong gun and armour! Run to the golden smoke': '强武器和护甲都有！跑去金烟那里',
-  '{name} got the airdrop': '{name} 抢走了空投', '{gun} · {n} rounds': '{gun} · {n} 发', 'Full health and armour': '满血，还有护甲', 'Out of rounds: your own gun again': '打完了，换回自己的枪',
+  '{name} got the airdrop': '{name} 抢走了空投', '{gun} · {n} rounds': '{gun} · {n} 发', '{gun} · {n} rounds + armour': '{gun} · {n} 发 + 护甲', 'Full health and armour': '满血，还有护甲', 'Out of rounds: your own gun again': '打完了，换回自己的枪',
   'YOUR ARMOUR IS GONE': '护甲用完了',
 });
 Object.assign(EVENT_SOUNDS, {
@@ -71,7 +71,7 @@ function canopy(kind) {                                         // eight strips,
   return PVP_DRAW.join(parts, { color: true });
 }
 // A pillar of smoke, sixty metres high: it winds and swells on its way up, soft at its sides and thinner the higher it gets, and turns slowly, so that it
-// seems to rise. No fog on it: it is there to be seen from everywhere.
+// seems to rise. No fog on it: it is there to be seen from everywhere, but not to blind you when you stand in it.
 function pillar() {
   const g = new THREE.CylinderGeometry(1, 1, 60, 14, 30, true).translate(0, 30, 0), at = g.attributes.position;
   for (let i = 0; i < at.count; i++) {
@@ -95,7 +95,7 @@ function smokeLook(color) {
   m.onBeforeCompile = s => {
     s.vertexShader = 'varying float vHigh; varying vec3 vN; varying vec3 vV;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = uv.y; vN = normalMatrix * normal; vV = -(modelViewMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = 'varying float vHigh; varying vec3 vN; varying vec3 vV;\n' + s.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\ndiffuseColor.a *= pow(abs(dot(normalize(vN), normalize(vV))), 1.6) * smoothstep(.01, .06, vHigh) * pow(1. - vHigh, 1.3);');
+      '#include <color_fragment>\ndiffuseColor.a *= pow(abs(dot(normalize(vN), normalize(vV))), 1.6) * smoothstep(.01, .06, vHigh) * pow(1. - vHigh, 1.3) * smoothstep(4., 18., length(vV));');
   };
   return m;
 }
@@ -207,7 +207,8 @@ function move(c, dt) {
     const t = S.t - c.landed;                                   // the parachute falls in on itself beside the box
     if (t < 1.4) { const k = Math.min(1, t / 1.1); m.chute.scale.set(1 + k * .25, 1 - k * .93, 1 + k * .25); m.chute.position.set(k * 2.6, 0, k * .8); } else if (m.chute.visible) m.chute.visible = false;
   }
-  if ((c.puff -= dt) < 0 && Math.hypot(camera.position.x - c.x, camera.position.z - c.z) < 130) { c.puff = .11; puff(c, 1, { out: .5, up: 3.4, size: .55, color: kind.color, alpha: .55 * thin, life: 2.2, grow: 4 }); }
+  const near = Math.hypot(camera.position.x - c.x, camera.position.z - c.z);
+  if ((c.puff -= dt) < 0 && near > 8 && near < 130) { c.puff = .11; puff(c, 1, { out: .5, up: 3.4, size: .55, color: kind.color, alpha: .55 * thin, life: 2.2, grow: 4 }); }
   if (c.opened) {                                               // the lid flies off to the side; at the end the box goes into the ground
     const t = S.t - c.opened, k = Math.min(t, .75);
     m.lid.position.set(k * 2.4, Math.max(.05, 1.06 + 5 * k - 8.5 * k * k), k * .9); m.lid.rotation.z = -k * 8.38;
@@ -231,10 +232,9 @@ function opens(c, bot) {
   for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, s = 1.5 + Math.random() * 3; PVP_SPECKS.add('chip', { at: { x: c.x, y: c.y + 1, z: c.z }, v: { x: Math.sin(a) * s, y: 4 + Math.random() * 5, z: Math.cos(a) * s }, size: .09, color: i % 3 ? c.kind.color : 0xffffff, life: 1.1, fall: 13, spin: 9, hold: .7 }); }
   playSoundEvent(c.name === 'gold' && !bot ? 'gold_crate' : 'crate_opens', bot ? { position: c.m.g.position, volume: .8 } : {});
   if (bot) { strengthen(bot, c.name); showAnnouncement(I18N.t('{name} got the airdrop', { name: players[bot.id]?.name || 'Bot' }), '', c.kind.css, 2600); return; }
-  let got = '';
-  if (c.name !== 'gun') { healMe(9999); S.armour = matchMaxHp(); showArmour(); got = I18N.t('Full health and armour'); }
-  if (c.name !== 'armour') { const id = lend(); got = [I18N.t('{gun} · {n} rounds', { gun: I18N.t(displayWeaponName(WEAPONS[S.lent.idx])), n: GUNS[id] }), c.name === 'gold' && got].filter(Boolean).join(' · '); }
-  S.got = { text: got, kind: c.kind, until: S.t + 3 };
+  if (c.name !== 'gun') { healMe(9999); S.armour = matchMaxHp(); showArmour(); }
+  const id = c.name !== 'armour' && lend(), gun = id && I18N.t(displayWeaponName(WEAPONS[S.lent.idx]));
+  S.got = { text: gun ? I18N.t(c.name === 'gold' ? '{gun} · {n} rounds + armour' : '{gun} · {n} rounds', { gun, n: GUNS[id] }) : I18N.t('Full health and armour'), kind: c.kind, until: S.t + 3 };
 }
 function strengthen(bot, name) {
   bot.hp = bot.maxHp || 300; if (players[bot.id]) players[bot.id].hp = bot.hp;
@@ -288,7 +288,7 @@ function tell() {
   let row = 0;
   if (S.got && S.t < S.got.until) say(row++, S.got.kind, S.got.text, null, 'got');
   if (saidAt < 0 || S.t - saidAt > .15 || S.t < saidAt) { saidAt = S.t; for (const c of S.crates) c.far = Math.round(Math.hypot(camera.position.x - c.x, camera.position.z - c.z)); }
-  for (const c of S.crates) if (!c.opened) {
+  for (const c of S.crates) if (!c.opened && row < 3) {
     const here = pilotedVehicle && c.landed && c.far < 12;
     say(row++, c.kind, here ? I18N.t('Get out to open it') : I18N.t(c.landed ? 'AIRDROP · {n} m' : 'AIRDROP IS COMING · {n} m', { n: c.far }), c, S.t - c.at < 1.6 ? 'new' : '');
   }
@@ -304,7 +304,7 @@ function begin() {                                              // another match
   S = { of: match, t: 0, next: FIRST - RUN_IN, sent: [], lastSent: 0, crates: [], armour: 0, lent: null, got: null, guns: shuffled(Object.keys(GUNS)) };
   if (!plane) { buildPlane(); for (const name in KINDS) spare[name].push(build(name)); }
   makeBotGuns([BOT_GUN]);
-  whenLooks('guns', () => S.guns?.forEach((id, i) => inMatch(400 + i * 350, () => modelSeen(id))));
+  whenLooks('guns', () => S.guns?.forEach((id, i) => inMatch(400 + i * 350, () => readyToDraw(weaponModels[WEAPONS.findIndex(w => w.id === id)]))));      // (one after the other, while it counts down)
 }
 function tick(dt) {
   if (S?.of !== match) begin();
