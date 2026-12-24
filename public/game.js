@@ -49925,6 +49925,15 @@ function easeBy(rate, dt) { return rate >= 60 ? 1 : 1 - Math.pow(1 - rate / 60, 
 // How far something falls in a frame that took its speed from `was` to `now`. The jumps were tuned at 60 frames a second by adding
 // the speed at the END of each frame; this gives that same arc whatever the frame is (a 144 Hz screen used to jump 7% higher than a 30 fps one).
 function fallStep(was, now, dt) { return now * dt + (was - now) * (dt - 1 / 60) / 2; }
+// Out of the air and onto the floor: the fall is over, and so is a slide or most of a shove that carried you here.
+function touchDown(eyeY) {
+  camera.position.y = eyeY;
+  playerYVel = airTime = 0;
+  window._slideUntil = 0;
+  _extVel.x *= 0.2; _extVel.z *= 0.2;
+  wallRunLand();
+  window._blastCarry = false;
+}
 let frameGap = 17;               // how long the last frame was, in ms, and a little over: see tryShoot
 function updateMovement(dt, socialBlocked = false) {
   frameGap = dt * 1000 + 2;
@@ -50128,12 +50137,7 @@ function updateMovement(dt, socialBlocked = false) {
       resolvePlayerCeiling(prevEyeY);
       const landingEyeY = getLandingEyeY(prevEyeY) + (window._crouchEye - PLAYER_EYE_HEIGHT);
       if (playerYVel <= 0 && camera.position.y <= Math.max(groundEyeY, landingEyeY)) {
-        camera.position.y = Math.max(groundEyeY, landingEyeY);
-        playerYVel = 0;
-        airTime = 0;
-        window._slideUntil = 0;
-        _extVel.x *= 0.2; _extVel.z *= 0.2; wallRunLand();
-        window._blastCarry = false;
+        touchDown(Math.max(groundEyeY, landingEyeY));
       }
     } else {
       // glue to ground when not jumping
@@ -50238,12 +50242,7 @@ function updateMovement(dt, socialBlocked = false) {
     // you are not landing, whatever the reference says this frame.
     if (camera.position.y <= groundEyeY && slamState.vel <= 0) {
       const landingHardness = Math.min(1.2, Math.abs(slamState.vel || 0) / 12);
-      camera.position.y = groundEyeY;
-      playerYVel = 0;
-      airTime = 0;
-      window._slideUntil = 0;
-      _extVel.x *= 0.2; _extVel.z *= 0.2; wallRunLand();
-      window._blastCarry = false;
+      touchDown(groundEyeY);
       if (landingHardness > 0.18) {
         _realismLandKick = Math.max(_realismLandKick, landingHardness);
         playSoundEvent('footstep', { volume: Math.min(1, 0.35 + landingHardness * 0.45), pitch: 0.72, minGap: 80 });
@@ -50474,10 +50473,16 @@ function foesInReach(radius, { fwd = null, arc = null, up = 2.4, down = 3.4, hig
 }
 // ...and landing it. `practice` is what a training dummy takes, `damage` what anyone else does (left out: the weapon's own).
 function strikeFoe({ pid, mesh, at }, id, weaponId, practice, damage) {
-  const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-  if (dummy) handleDummyHit(dummy, mesh, { damage: practice, weaponId }, at);
-  else emitHit(pid, `${id}_${pid}`, weaponId, at, false, damage != null ? { damageOverride: damage } : {});
+  hurtFoe(pid, mesh, `${id}_${pid}`, weaponId, at, practice, damage);
   spawnHitParticle(at);
+}
+// The bare hit, dummy or not. `head` is { headshot, miss } from a ray that found them. True if it was somebody real.
+function hurtFoe(pid, mesh, id, weaponId, at, practice, damage, head = null) {
+  const dummy = TRAINING_DUMMIES.find(d => d.id === pid), extra = damage != null ? { damageOverride: damage } : {};
+  if (head) extra.headMiss = head.miss;
+  if (dummy) handleDummyHit(dummy, mesh, { damage: practice, weaponId, headshot: !!head?.headshot, headMiss: head?.miss }, at);
+  else emitHit(pid, id, weaponId, at, !!head?.headshot, extra);
+  return !dummy;
 }
 function _nudgeBotFromPoint(pid, mesh, origin, knockback = 0, launchVel = 0) {
   const bot = resolveBot(pid);
@@ -50719,10 +50724,7 @@ function updateBatCrowdClear(dt) {
       if (along < 0 || along > 2.3 || lateral > 1.15 || Math.abs(offset.y) > 1.5) continue;
       if (!hasLineOfSight(camera.position.x,camera.position.z,body.x,body.z,camera.position.y,body.y)) continue;
       s.hit.add(pid);
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) handleDummyHit(dummy, mesh, { weaponId:'bat_crowd_clear', damage:100 }, body);
-      else {
-        emitHit(pid, `${s.id}_${pid}`, 'bat_crowd_clear', body, false, { damageOverride:100 });
+      if (hurtFoe(pid, mesh, `${s.id}_${pid}`, 'bat_crowd_clear', body, 100, 100)) {
         const bot = resolveBot(pid);
         if (bot && !bot.dead) {
           bot.kbVX = s.direction.x * 34; bot.kbVZ = s.direction.z * 34;
@@ -50789,6 +50791,13 @@ function updateMeleeSlam(dt) {
     return false;
   };
   const stillSlam = () => !!slamState && slamState.type === 'slam';
+  const dive = (volume, pitch, fov) => {
+    s.phase = 'dive'; s.t = 0;
+    slamState.vel = -DIVE;
+    if (s.home) comboSpike();
+    playSoundEvent('air_launch', { volume, pitch, minGap: 0 });
+    _fovPunch = Math.max(_fovPunch, fov);
+  };
   if (s.phase === 'crouch') {
     if (s.t >= 0.13) {
       s.phase = 'rise'; s.t = 0;
@@ -50808,10 +50817,7 @@ function updateMeleeSlam(dt) {
         playSoundEvent('air_launch', { volume: 0.8, pitch: 1.3, minGap: 0 });
         _fovPunch = Math.max(_fovPunch, 6);
       } else {
-        s.phase = 'dive'; s.t = 0;
-        slamState.vel = -DIVE; if (s.home) comboSpike();
-        playSoundEvent('air_launch', { volume: 0.9, pitch: 0.55, minGap: 0 });
-        _fovPunch = Math.max(_fovPunch, 5);
+        dive(0.9, 0.55, 5);
       }
     }
   } else if (s.phase === 'flip') {
@@ -50821,10 +50827,7 @@ function updateMeleeSlam(dt) {
     s.prevOff = off;
     euler.x = Math.min(Math.PI / 2.2, euler.x + dp); camera.quaternion.setFromEuler(euler); _shakePitch += dp;   // the view tips back and settles
     if (s.t >= 0.36) {
-      s.phase = 'dive'; s.t = 0;
-      slamState.vel = -DIVE; if (s.home) comboSpike();
-      playSoundEvent('air_launch', { volume: 0.95, pitch: 0.5, minGap: 0 });
-      _fovPunch = Math.max(_fovPunch, 7);
+      dive(0.95, 0.5, 7);
     }
   } else if (s.phase === 'dive') {
     if (!slamState) { s.phase = 'recover'; s.t = 0; return; } // the landing code has run: it hit, it boomed, it cleared slamState
@@ -51043,12 +51046,9 @@ function updateMeleeDash(dt) {
       const off = body.clone().sub(camera.position);
       if (Math.hypot(off.x, off.z) > (s.ab.reach || 2.1) || Math.abs(off.y) > 1.7) continue;
       s.hit.add(pid);
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) handleDummyHit(dummy, mesh, { damage: s.ab.damage || s.item.damage }, body);
-      else {
-        // The spin-slash has its own number (the axe's own table value is the plain swing's).
-        const spinOpts = (s.ab.type === 'melee_spinslash' || s.ab.override) ? { damageOverride: s.ab.damage } : {};
-        emitHit(pid, `lunge_${myId}_${s.now}_${pid}`, s.weaponId, body, false, spinOpts);
+      // The spin-slash has its own number (the axe's own table value is the plain swing's).
+      const own = s.ab.type === 'melee_spinslash' || s.ab.override ? s.ab.damage : undefined;
+      if (hurtFoe(pid, mesh, `lunge_${myId}_${s.now}_${pid}`, s.weaponId, body, s.ab.damage || s.item.damage, own)) {
         if (s.ab.shove) comboShove(pid, mesh, s.dir.x, s.dir.z, s.ab.shove.force || 0, s.ab.shove.up || 0);
         if (s.ab.carry) s.carried.push(pid);
         if (meleeCombo) meleeCombo.victim = pid;
@@ -51796,9 +51796,10 @@ function _nearestAbilityRayHit(origin, dir, range, radius = 0.65) {
     const mesh = remoteMeshes[pid];
     if (!mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
     const sc = mesh._bodyScale || 1, hm = mesh._hitMul || 1;                    // (a giant's spheres are as big as it is)
-    for (const head of [true, false]) {
-      const r = (head ? 0.32 : radius) * sc * hm;
-      _rayRel.set(mesh.position.x, mesh.position.y + (head ? 1.55 : 0.95) * sc, mesh.position.z).sub(origin);
+    const rig = mesh._rig, sin = Math.sin(mesh.rotation.y), cos = Math.cos(mesh.rotation.y);
+    for (const head of [true, false]) {                                        // (where they are drawn: crouched, sliding, lying down)
+      const r = (head ? 0.32 : radius) * sc * hm, up = (head ? rig?.hitHeadOff ?? 1.55 : rig?.hitBodyOff ?? 0.95) * sc, fwd = ((head ? rig?.hitHeadZ : rig?.hitBodyZ) || 0) * sc;
+      _rayRel.set(mesh.position.x + sin * fwd, mesh.position.y + up, mesh.position.z + cos * fwd).sub(origin);
       const t = _rayRel.dot(dir), off2 = _rayRel.lengthSq() - t * t;
       if (t < 0 || t > range || off2 > r * r || best && t >= best.t) continue;
       if (wall < 0) wall = surfaceDistance(origin, dir, range);
@@ -52405,9 +52406,7 @@ function fireHellfireBeam(origin,dir,damage=false) {
       if(t>=0&&t<trace.range&&closest.distanceTo(center)<=radius){body=closest;break;}
     }
     if(!body)continue;
-    const dummy=TRAINING_DUMMIES.find(d=>d.id===pid);
-    if(dummy)handleDummyHit(dummy,mesh,{damage:8},body);
-    else {emitHit(pid,`hellfire_${myId}_${Date.now()}_${pid}`,'hellfire',body,false,{damageOverride:8});applyDotOnHit('hellfire',pid);}
+    if (hurtFoe(pid, mesh, `hellfire_${myId}_${Date.now()}_${pid}`, 'hellfire', body, 8, 8)) applyDotOnHit('hellfire', pid);
   }
   const dest=trace.wall&&mapDestructibles.find(d=>d.hp>0&&(d.colliderRef===trace.wall||d.colliderRefs?.includes(trace.wall)));
   if(dest)damageDestructible(dest,8,{ownerId:myId,weaponId:'hellfire'});
@@ -52742,9 +52741,8 @@ function fireVoltArc(muzzle, dir, arc, mine) {                 // one discharge;
   _VOLT.plan = null; _VOLT.show = paths; _VOLT.showAt = performance.now();
   const n = _VOLT.ticks++, hits = voltHits(paths, voltTargets());
   for (const hit of hits) {
-    const dummy = TRAINING_DUMMIES.find(d => d.id === hit.pid);
-    if (dummy) handleDummyHit(dummy, hit.mesh, { weaponId: 'volt_arc', headshot: false, ...(hit.branch ? { damage: VOLT.branchDamage } : {}) }, hit.at.clone());
-    else emitHit(hit.pid, `volt_${myId}_${Date.now()}_${n}_${hit.pid}`, 'volt_arc', hit.at.clone(), false, hit.branch ? { damageOverride: VOLT.branchDamage } : {});
+    const damage = hit.branch ? VOLT.branchDamage : undefined;
+    hurtFoe(hit.pid, hit.mesh, `volt_${myId}_${Date.now()}_${n}_${hit.pid}`, 'volt_arc', hit.at.clone(), damage, damage);
     if (n % 2 === 0) voltSparks(hit.at, 7);
   }
   const end = paths[0][paths[0].length - 1];
@@ -52861,10 +52859,7 @@ function fireHitscanShot(origin, dir, weaponId, wStats) {
     _spawnAbilityBeam(origin, end, 0xffffff, 0.020, 200);
   } else _spawnAbilityBeam(origin, end, wStats.bulletColor || 0xff3333, 0.016, 90);
   if (hit) {
-    const mesh = remoteMeshes[hit.pid];
-    const dummy = TRAINING_DUMMIES.find(d => d.id === hit.pid);
-    if (dummy) handleDummyHit(dummy, mesh, { weaponId, headshot: hit.headshot, headMiss: hit.miss }, hit.pos.clone());
-    else emitHit(hit.pid, `hitscan_${myId}_${Date.now()}`, weaponId, hit.pos.clone(), hit.headshot, { headMiss: hit.miss });
+    hurtFoe(hit.pid, hit.mesh, `hitscan_${myId}_${Date.now()}`, weaponId, hit.pos.clone(), undefined, undefined, hit);
     spawnHitParticle(hit.pos.clone());
   }
 }
@@ -52903,9 +52898,7 @@ function updateTaserWire() {
   _spawnAbilityBeam(muz, targetPos, 0xffff55, 0.013, 90);
   if (now - taserWire.lastTickAt >= taserWire.tickMs) {
     taserWire.lastTickAt = now;
-    const dummy = TRAINING_DUMMIES.find(d => d.id === taserWire.targetId);
-    if (dummy) handleDummyHit(dummy, mesh, { weaponId:'taser', damage: taserWire.tickDmg }, targetPos);
-    else emitHit(taserWire.targetId, `taser_tick_${myId}_${now}`, 'taser', targetPos, false, { damageOverride: taserWire.tickDmg });
+    hurtFoe(taserWire.targetId, mesh, `taser_tick_${myId}_${now}`, 'taser', targetPos, taserWire.tickDmg, taserWire.tickDmg);
     spawnHitParticle(targetPos);
   }
 }
@@ -52967,10 +52960,7 @@ function fireRailgunCharge() {
   }
   if (hit) {
     const finalDmg = (hit.headshot && INSTAKILL_HS_WEAPONS.has('railgun')) ? 999 : chargeDmg;
-    const mesh = remoteMeshes[hit.pid];
-    const dummy = TRAINING_DUMMIES.find(d => d.id === hit.pid);
-    if (dummy) handleDummyHit(dummy, mesh, { damage: finalDmg, headshot: hit.headshot, headMiss: hit.miss }, hit.pos.clone());
-    else emitHit(hit.pid, `railgun_${myId}_${now}`, 'railgun', hit.pos.clone(), hit.headshot, { damageOverride: finalDmg, headMiss: hit.miss });
+    hurtFoe(hit.pid, hit.mesh, `railgun_${myId}_${now}`, 'railgun', hit.pos.clone(), finalDmg, finalDmg, hit);
     spawnHitParticle(hit.pos.clone());
   }
   flashAbilityName(`${Math.round(t * 100)}% CHARGE · ${chargeDmg} DMG`);
@@ -54570,9 +54560,7 @@ function explodeSatchel(s, dealDamage) {
       const distance = target.distanceTo(pos);
       if (distance >= item.radius || !hasLineOfSight(pos.x,pos.z,target.x,target.z,pos.y,target.y)) continue;
       const damage = Math.max(1, Math.round(item.damage * (1 - distance / item.radius)));
-      const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (dummy) handleDummyHit(dummy, mesh, { weaponId:'satchel', damage }, target);
-      else emitHit(pid, `${s.id}_blast_${pid}`, 'satchel', target, false, { damageOverride:damage });
+      hurtFoe(pid, mesh, `${s.id}_blast_${pid}`, 'satchel', target, damage, damage);
     }
   }
   scene.remove(s.mesh); disposeBody(s.mesh);
