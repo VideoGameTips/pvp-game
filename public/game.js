@@ -10126,7 +10126,8 @@ function _thBox(buf, host, lx, ly, lz, sx, sy, sz, hex) {
   const r = ((hex >> 16) & 255) / 255, g = ((hex >> 8) & 255) / 255, bl = (hex & 255) / 255;
   const hx = host.position.x, hy = host.position.y, hz = host.position.z;
   const tx = (x, z) => x * cs + z * sn, tz = (x, z) => -x * sn + z * cs;
-  buf.boxes++;
+  const over = 0.008 + (buf.boxes++ % 4) * 0.004;              // a trim lies flush with what it is on: a few millimetres larger, so that the two do not flicker
+  sx += over; sy += over; sz += over;
   for (const [nrm, quad] of _TH_FACES) {
     const nx = tx(nrm[0], nrm[2]), nz = tz(nrm[0], nrm[2]), ny = nrm[1];
     const V = quad.map(([cx, cy, cz]) => {

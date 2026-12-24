@@ -62,6 +62,7 @@ const MAP_PASSES = [
   id => dressThemeMap(id),
   id => window.PVP_SHAPES?.apply(id),                                // the outline of an old map: the dressing may have put something outside it
   id => buildMapGlow(id),
+  id => settleFaces(id),                                             // no two sides in one plane: they would flicker
   id => mergeMapOnActivate(id),
 ];
 function* mapWork(id, plan) {

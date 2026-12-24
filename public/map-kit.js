@@ -248,3 +248,51 @@ function* layOutSheet(id, spec) {
   if (spec.light) group.userData.relight = spec.light;
   if (spec.then) spec.then(K, group);
 }
+
+// ── faces that fight ──
+// Two things run into each other with a side in the same plane (two walls at a corner, a deck on a post): both draw it, and it flickers.
+// The smaller of the two draws that side 5 mm further in (3 cm out in the scenery, which is only seen from afar). What you bump into
+// and stand on does not change.
+function settleFaces(id) {
+  const NEAR = 0.0015, things = [], v = new THREE.Vector3(), one = new THREE.Vector3(), axes = ['x', 'y', 'z'];
+  MAP_GROUPS[id].updateMatrixWorld(true);
+  MAP_GROUPS[id].traverse(mesh => {
+    const p = mesh.geometry?.attributes.position;
+    if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.visible || p.count > 3000 || p.isInterleavedBufferAttribute) return;
+    if ([].concat(mesh.material).some(m => m.transparent || m.polygonOffset || !m.depthWrite)) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    things.push({ mesh, box: new THREE.Box3().setFromObject(mesh, true), moved: [0, 0, 0, 0, 0, 0] });
+  });
+  things.sort((a, b) => a.box.min.x - b.box.min.x);
+  const meets = (a, b, axis) => a.box.min[axis] < b.box.max[axis] - NEAR && b.box.min[axis] < a.box.max[axis] - NEAR;
+  const face = (a, k) => { const [u, w] = axes.filter((_, i) => i !== k); return (a.box.max[u] - a.box.min[u]) * (a.box.max[w] - a.box.min[w]); };
+  const beside = axes.flatMap(() => [new Map(), new Map()]);                          // for each of the six sides: thing -> those it shares the plane with
+  const link = (map, a, b) => (map.get(a) || map.set(a, []).get(a)).push(b);
+  for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length && things[j].box.min.x < things[i].box.max.x - NEAR; j++) {
+    const a = things[i], b = things[j];
+    if (!meets(a, b, 'y') || !meets(a, b, 'z')) continue;
+    for (let side = 0; side < 6; side++) {
+      const end = side & 1 ? 'max' : 'min', axis = axes[side >> 1];
+      if (Math.abs(a.box[end][axis] - b.box[end][axis]) < NEAR) { link(beside[side], a, b); link(beside[side], b, a); }
+    }
+  }
+  beside.forEach((map, side) => {                                                    // the largest stays where it is; each of the others takes the first free step in
+    const placed = new Set();
+    for (const a of [...map.keys()].sort((p, q) => face(q, side >> 1) - face(p, side >> 1))) {
+      const taken = map.get(a).filter(b => placed.has(b)).map(b => b.moved[side]);
+      while (taken.includes(a.moved[side])) a.moved[side]++;
+      placed.add(a);
+    }
+  });
+  const edge = MAP_BOT_BOUNDS[id] || MAP_BOUNDS[id];
+  for (const { mesh, box, moved } of things) {
+    if (!moved.some(Boolean)) continue;
+    const IN = Math.max(box.max.x - edge.halfX, -box.min.x - edge.halfX, box.max.z - edge.halfZ, -box.min.z - edge.halfZ) > 3 ? 0.03 : 0.005;
+    const p = (mesh.geometry = mesh.geometry.clone()).attributes.position, back = mesh.matrixWorld.clone().invert();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); one.copy(v);
+      moved.forEach((n, side) => { const axis = axes[side >> 1], end = side & 1 ? 'max' : 'min'; if (n && Math.abs(v[axis] - box[end][axis]) < NEAR) one[axis] += (side & 1 ? -IN : IN) * n; });
+      if (!one.equals(v)) { one.applyMatrix4(back); p.setXYZ(i, one.x, one.y, one.z); }
+    }
+  }
+}

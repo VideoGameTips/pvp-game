@@ -138,7 +138,7 @@
         registerRamp(id, { x0, z0, ux, uz, run, rise: y, halfW: width / 2 });
         const slope = Math.atan2(y, run), long = Math.hypot(run, y);
         for (const e of [1, -1]) {
-          const ox = -uz * e * (width / 2 - 0.09), oz = ux * e * (width / 2 - 0.09);
+          const ox = -uz * e * (width / 2 - 0.084), oz = ux * e * (width / 2 - 0.084);          // (its side stands 6 mm out from the slope's)
           const curb = paint(x0 + ux * run / 2 + ox, y / 2 + 0.07, z0 + uz * run / 2 + oz, long, 0.14, 0.18, YELLOW); curb.rotation.set(0, ang, slope, 'YZX');
         }
         return { x0, z0, ux, uz, run, rise: y, halfW: width / 2, slope, ang };
