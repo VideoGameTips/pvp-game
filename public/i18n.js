@@ -1304,8 +1304,7 @@
   const isPattern = k => /\{\w+\}/.test(k);
   const norm = k => k.replace(/\s+/g, ' ').trim(); // "Open chests…\n      Use 100…" ↔ one spaced line
   const exact = new Map();
-  for (const [k, v] of Object.entries(ZH)) if (!isPattern(k)) exact.set(norm(k), v);
-  const patterns = Object.entries(ZH).filter(([k]) => isPattern(k)).map(([k, v]) => {
+  const toPatterns = table => Object.entries(table).filter(([k]) => isPattern(k)).map(([k, v]) => {
     const names = [];
     const src = norm(k).split(/(\{\w+\})/).map(part => {
       const m = /^\{(\w+)\}$/.exec(part);
@@ -1313,7 +1312,14 @@
       return part.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
     }).join('');
     return { re: new RegExp('^' + src + '$'), names, zh: v, weight: k.replace(/\{\w+\}/g, '').length };
-  }).sort((a, b) => b.weight - a.weight);   // the most specific (longest literal) first
+  });
+  const patterns = [];
+  const readTable = table => {
+    for (const [k, v] of Object.entries(table)) if (!isPattern(k)) exact.set(norm(k), v);
+    patterns.push(...toPatterns(table));
+    patterns.sort((a, b) => b.weight - a.weight);   // the most specific (longest literal) first
+  };
+  readTable(ZH);
 
   const cache = new Map();
   function lookup(core) {
@@ -1435,7 +1441,8 @@
     return exact.has(k) ? exact.get(k) : s;
   }
 
-  window.I18N = { t, exact: exactOnly, setLang, get lang() { return lang; }, translate: translateTree };
+  // More Chinese that comes with a part of the game fetched later (story-modes-zh.js).
+  window.I18N = { t, add: table => { readTable(table); cache.clear(); }, exact: exactOnly, setLang, get lang() { return lang; }, translate: translateTree };
 
   // Loaded at the top of <body>: the observer translates the static markup as it comes in, before it is seen.
   applyLangAttr();

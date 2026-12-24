@@ -6,6 +6,7 @@
   let active=false,paused=false,state=null,save=null,saveKey='',frame=0,clock=0,hudClock=0,original=null;
   let materials=[],textures=[],geometries=[],items=[],hazards=[],entities=[],lamps=[],sound=null;
   const v=new T.Vector3();
+  const say=text=>window.I18N?I18N.t(text):text;        // (for what is painted; the page translates its own text)
   const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
   const button=(label,action,title)=>{const b=node('button',label);b.type='button';b.onclick=action;if(title){b.title=title;b.setAttribute('aria-label',title);}return b;};
   const mat=(color,basic=false,extra={})=>{const m=basic?new T.MeshBasicMaterial({color,...extra}):new T.MeshStandardMaterial({color,roughness:.85,...extra});materials.push(m);return m;};
@@ -63,7 +64,7 @@
         position:camera.position.clone(),rotation:euler.clone(),fov:camera.fov,fireLabel:btnFire.textContent};
       for(const o of scene.children)if(o!==camera)o.visible=false;
       view.setPixelRatio(Math.min(devicePixelRatio,1.25));view.domElement.classList.add('br-world');root.prepend(view.domElement);root.append(mobile);
-      btnFire.textContent='PUNCH';
+      btnFire.textContent=say('PUNCH');
       journal();startLoop();
     }catch(e){stop();throw e;}
   }
@@ -215,7 +216,7 @@
       const ripples=new T.CanvasTexture(ripple);ripples.wrapS=ripples.wrapT=T.RepeatWrapping;ripples.repeat.set(20,20);ripples.colorSpace=T.SRGBColorSpace;textures.push(ripples);
       water=box(extent/2,1,extent/2,extent-.5,.025,extent-.5,mat(0x76b3ba,false,{map:ripples,transparent:true,opacity:.47,metalness:.4,roughness:.18,side:T.DoubleSide}));
       const p=point(g.start);box(p.x,1.1,p.z,3.3,2.2,3.3,mat(0x55574e));box(p.x,3,p.z-1.65,3.3,3.8,.18,metal);box(p.x-1.65,3,p.z,.18,3.8,3.3,metal);
-      box(p.x,4.6,p.z,3.5,.2,3.5,metal);box(p.x,3,p.z-1.5,1.5,.5,.1,label('ENTRANCE'));
+      box(p.x,4.6,p.z,3.5,.2,3.5,metal);box(p.x,3,p.z-1.5,1.5,.5,.1,label(say('ENTRANCE')));
       const mound=new T.Mesh(geo(new T.ConeGeometry(6,4,9)),metal),at=point(g.exit);mound.position.set(at.x,-18,at.z);world.add(mound);
     }
     if(l.id===9){
@@ -232,13 +233,13 @@
     const color=kind==='exit'?0xb2dcc7:kind==='supply'?0x9fc6b5:0xe5bb6d,base=mat(0x414e48,false,{metalness:.3}),glow=mat(color,true);
     if(kind==='supply'){const bottle=new T.Mesh(geo(new T.CylinderGeometry(.13,.15,.43,9)),base);bottle.position.y=.45;g.add(bottle);box(0,.55,0,.28,.13,.28,glow,g);}
     else if(kind==='exit'){
-      box(0,1.3,0,1.8,2.6,.18,mat(state.level.id===0?0xaca16c:0x101c19),g);box(0,2.65,0,1.9,.16,.25,glow,g);box(0,2.1,.11,1.3,.42,.03,label(state.level.id===0?'?':'EXIT'),g);
+      box(0,1.3,0,1.8,2.6,.18,mat(state.level.id===0?0xaca16c:0x101c19),g);box(0,2.65,0,1.9,.16,.25,glow,g);box(0,2.1,.11,1.3,.42,.03,label(state.level.id===0?'?':window.I18N?.lang==='zh'?'出口':'EXIT'),g);
       if(state.level.id===8)g.rotation.x=-Math.PI/2;
     }else if(/valve/i.test(name)){
       box(0,.7,0,.23,1.4,.3,base,g);const wheel=new T.Mesh(geo(new T.TorusGeometry(.35,.055,6,16)),glow);wheel.position.set(0,1.3,.1);g.add(wheel);
       for(let i=0;i<3;i++){const spoke=box(0,1.3,.1,.65,.045,.05,glow,g);spoke.rotation.z=i*Math.PI/3;}
     }else if(/crate/i.test(name)){box(0,.45,0,1.25,.9,.85,base,g);box(0,.92,0,1.3,.05,.9,glow,g);}
-    else if(/sign/i.test(name)){box(0,1,0,.09,2,.09,base,g);box(0,2,0,1.6,.45,.08,label('FIELD >'),g);}
+    else if(/sign/i.test(name)){box(0,1,0,.09,2,.09,base,g);box(0,2,0,1.6,.45,.08,label(say('FIELD')+' >'),g);}
     else if(/cylinder/i.test(name)){const cylinder=new T.Mesh(geo(new T.CylinderGeometry(.22,.22,.9,12)),glow);cylinder.position.y=.5;g.add(cylinder);}
     else{box(0,.8,0,.8,1.6,.25,base,g);box(0,1.25,.15,.5,.35,.04,glow,g);box(0,1.65,.16,1.5,.36,.03,label(name.toUpperCase()),g);}
     items.push({k,name,kind,index,mesh:g,done:false});
@@ -320,14 +321,29 @@
     const closeHeight=Math.abs(bodyHeight-cam.position.y)<(e.type==='leviathan'?3:1.65);
     if(hunting&&closeHeight&&d<(e.type==='leviathan'?3:1.2)&&e.cooldown<=0){damage(e.type==='leviathan'?35:18);e.cooldown=1.4;notice(e.type==='leviathan'?'Something brushes beneath you.':'Keep moving.',2);tone(48,.3,.06);}
   }
+  // The buttons and meters are made once per floor and only filled in later: a button replaced under a finger never gets its click.
+  let hudParts=null;
+  function buildHUD(){
+    const p=hudParts={level:state.level,floor:node('div','LEVEL '+String(state.level.id).padStart(2,'0'),'br-level'),name:node('h2',state.level.name,'br-name'),goal:node('div','','br-objective'),
+      warning:node('div',''),back:button('Return to view',capture),meters:[]};
+    const heading=node('div'),actions=node('div',null,'br-top-actions'),meters=node('div',null,'br-meters');
+    heading.append(p.floor,p.name,p.goal);
+    actions.append(iconButton('M9 3h6v4l-1.5 3v11h-3V10L9 7z M9 7h6',toggleFlash,'Flashlight (L)'),iconButton('M7 12V6.5a1.5 1.5 0 0 1 3 0V11 4.5a1.5 1.5 0 0 1 3 0V11 6a1.5 1.5 0 0 1 3 0v6 -3a1.5 1.5 0 0 1 3 0v5c0 4-2.5 7-6.5 7S7.5 19 6 16l-2-3.5a1.5 1.5 0 0 1 2.5-1.5z',interact,'Interact / feel surfaces (F)'),iconButton('M4 6h16M4 12h16M4 18h16',journal,'Expedition journal (Tab)'));
+    for(const label of ['Health',state.level.id===7?'Air':'Battery']){const e=node('label',label),meter=node('meter');meter.min=0;meter.max=100;meter.setAttribute('aria-label',label);e.append(meter);meters.append(e);p.meters.push(meter);}
+    meters.append(node('span','Fists'));
+    hud.replaceChildren(heading,actions);readout.replaceChildren(meters,p.warning,p.back);
+  }
+  function iconButton(path,action,title){const b=button('',action,title);b.innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;return b;}
   function drawHUD(){
     if(!state)return;const l=state.level;
-    hud.replaceChildren();const heading=node('div');heading.append(node('div','LEVEL '+String(l.id).padStart(2,'0'),'br-level'),node('h2',l.name,'br-name'),node('div',state.done<l.tasks.length?`${state.done}/${l.tasks.length} / ${l.tasks.filter((_,i)=>!items.find(t=>t.kind==='task'&&t.index===i)?.done).join(' / ')}`:l.exit,'br-objective'));
-    const actions=node('div',null,'br-top-actions');actions.append(button('\u25c9',toggleFlash,'Flashlight (L)'),button('\u270b',interact,'Interact / feel surfaces (F)'),button('\u2630',journal,'Expedition journal (Tab)'));hud.append(heading,actions);
-    readout.replaceChildren();const meters=node('div',null,'br-meters');
-    for(const [label,value] of [['Health',state.hp],[l.id===7?'Air':'Battery',l.id===7?state.air:state.battery]]){const e=node('label',label),meter=node('meter');meter.min=0;meter.max=100;meter.value=value;meter.setAttribute('aria-label',label);e.append(meter);meters.append(e);}meters.append(node('span','Fists'));readout.append(meters);
-    if(state.warningUntil>state.elapsed)readout.append(node('div',state.warning));
-    if(!document.pointerLockElement&&!matchMedia('(pointer:coarse)').matches)readout.append(button('Return to view',capture));
+    if(hudParts?.level!==l||!hud.contains(hudParts.name))buildHUD();
+    const p=hudParts,left=l.tasks.filter((_,i)=>!items.find(t=>t.kind==='task'&&t.index===i)?.done);
+    const goal=left.length?`${state.done}/${l.tasks.length} · ${left.join(' · ')}`:l.exit;
+    if(p.goalText!==goal)p.goal.textContent=p.goalText=goal;
+    p.meters[0].value=state.hp;p.meters[1].value=l.id===7?state.air:state.battery;
+    const warning=state.warningUntil>state.elapsed?state.warning:'';
+    if(p.warningText!==warning)p.warning.textContent=p.warningText=warning;
+    p.back.hidden=!!document.pointerLockElement||matchMedia('(pointer:coarse)').matches;
   }
   function tick(dt){
     if(!active||!world||!state||paused)return;

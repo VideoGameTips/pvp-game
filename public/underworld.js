@@ -4,6 +4,7 @@
   let api, progress, run = null, panel, hud, markers = [], paused = false, selected = 1, accountKey;
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
   const button = (text, action, cls) => { const b = el('button', text, cls); b.type = 'button'; b.onclick = action; return b; };
+  const t = text => window.I18N ? I18N.t(text) : text;        // for the words inside a longer line; whole lines are translated on the page
   function load() {
     accountKey = 'pvp_underworld_v1:' + (api.account() || 'guest');
     try { progress = D.sanitize(JSON.parse(localStorage.getItem(accountKey))); } catch (_) { progress = D.fresh(); }
@@ -49,7 +50,7 @@
     show('journal'); hud.hidden = true;
     const heading = el('header', null, 'uw-header');
     const title = el('div'); title.append(el('small', 'PVP ARENA / STORY CAMPAIGN'), el('h1', 'UNDERWORLD'));
-    const stats = el('div', `${D.rank(progress).name} / ${D.reputation(progress)} REP / ${Object.keys(progress.completed).length}/16`, 'uw-profile');
+    const stats = el('div', `${t(D.rank(progress).name)} / ${D.reputation(progress)} REP / ${Object.keys(progress.completed).length}/16`, 'uw-profile');
     heading.append(title, stats);
     if (Object.keys(progress.completed).length || progress.checkpoint) heading.append(button('New Campaign', async () => {
       if (!await api.confirmReset()) return;
@@ -63,23 +64,23 @@
       list.append(el('h2', `${ch}. ${D.chapters[ch - 1]}`));
       for (const m of D.missions.filter(m => m.chapter === ch)) {
         const unlocked = D.unlocked(progress, m.id), done = !!progress.completed[m.id];
-        const b = button(`${String(m.id).padStart(2, '0')}  ${m.title}`, () => { selected = m.id; journal(); }, selected === m.id ? 'selected' : '');
+        const b = button(`${String(m.id).padStart(2, '0')}  ${t(m.title)}`, () => { selected = m.id; journal(); }, selected === m.id ? 'selected' : '');
         b.disabled = !unlocked; b.setAttribute('aria-current', selected === m.id ? 'step' : 'false');
         b.append(el('span', done ? 'COMPLETE' : unlocked ? 'AVAILABLE' : 'LOCKED')); list.append(b);
       }
     }
     const m = D.missions[selected - 1], detail = el('article', null, 'uw-detail');
     const image = el('img'); image.src = `map-previews/${m.map}.jpg`; image.alt = `${m.title} operation area`; image.onerror = () => { image.src = 'map-previews/urban.jpg'; image.onerror = null; };
-    detail.append(image, el('small', `CHAPTER ${m.chapter} / ${D.chapters[m.chapter - 1]} / ${m.map.replace(/_/g, ' ').toUpperCase()}`), el('h2', m.title), el('p', m.briefing));
+    detail.append(image, el('small', `CHAPTER ${m.chapter} / ${D.chapters[m.chapter - 1]} / ${mapCardLabel(m.map)}`), el('h2', m.title), el('p', m.briefing));
     const contact = D.characters[m.contact];
-    detail.append(el('p', `${contact.name} / ${contact.role}`, 'uw-contact'));
-    detail.append(el('h3', 'Operation'), el('p', m.stages.filter(s => s.kind !== 'choice').map(s => s.text).join(' / ')));
+    detail.append(el('p', `${contact.name} · ${contact.role}`, 'uw-contact'));
+    detail.append(el('h3', 'Operation'), el('p', m.stages.filter(s => s.kind !== 'choice').map(s => s.text).join(' · ')));
     detail.append(el('h3', 'Optional objective'), el('p', 'Bring Jax home without a knockdown. +20 REP.'));
     const actions = el('div', null, 'uw-actions');
     if (progress.checkpoint?.mission === m.id) actions.append(button('Resume Checkpoint', () => launch(m.id, true), 'uw-primary'));
     actions.append(button(progress.completed[m.id] ? 'Replay Mission' : 'Start Mission', () => launch(m.id), 'uw-primary'));
     detail.append(actions, el('p', '90 REP on first completion / reputation cannot be farmed by replaying', 'uw-muted'));
-    if (progress.endings.length) detail.append(el('p', 'Endings: ' + progress.endings.map(k => D.endings[k].title).join(' / '), 'uw-ending-list'));
+    if (progress.endings.length) detail.append(el('p', 'Endings: ' + progress.endings.map(k => t(D.endings[k].title)).join(' / '), 'uw-ending-list'));
     detail.append(el('h3', 'Your standing'));
     const effects = D.consequences(progress);
     detail.append(el('p', `Allies ${effects.trust} / Evidence ${effects.evidence} / Strays loyalty ${effects.loyalty}`));
@@ -112,7 +113,7 @@
     const mission = D.missions[id - 1], stage = checkpoint && progress.checkpoint?.mission === id ? progress.checkpoint.stage : 0;
     fetching = true; panel?.setAttribute('aria-busy', 'true');   // (the maps of the campaign are downloaded with the first mission)
     try { await api.ready(mission); }
-    catch (e) { alert('Could not load the map. Check your connection and try again.'); return; }
+    catch (e) { showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600); return; }
     finally { fetching = false; panel?.removeAttribute('aria-busy'); }
     api.start(mission);
     run = { mission, stage, status: 'active', elapsed: 0, bonus: !checkpoint, marker: null, channel: 0, timer: 0,
@@ -170,7 +171,7 @@
   function renderHUD() {
     if (!run || !run.stageData) return;
     const s = run.stageData, p = api.player(), dist = Math.round(Math.hypot(p.x - run.point.x, p.z - run.point.z));
-    hud.querySelector('.uw-hud-title').textContent = `${String(run.mission.id).padStart(2, '0')} / ${run.mission.title} / ${D.rank(progress).name}`;
+    hud.querySelector('.uw-hud-title').textContent = `${String(run.mission.id).padStart(2, '0')} / ${t(run.mission.title)} / ${t(D.rank(progress).name)}`;
     hud.querySelector('.uw-objective').textContent = s.text;
     hud.querySelector('.uw-progress').textContent = s.kind === 'combat' || s.kind === 'boss' ? `${run.kills}/${s.count} defeated`
       : s.kind === 'defend' ? `${Math.ceil(Math.max(0, s.seconds - run.timer))}s / Zone integrity ${Math.ceil(run.zoneHp)}% / ${dist}m`
