@@ -31,22 +31,26 @@ socket.on('lobbyState', data => {
   data._searchEnd = data.searchLeft ? performance.now() + data.searchLeft : 0;   // 1v1 search (#46)
   if (stagingLobbyMode === data.mode) renderStagingLobby();
 });
+// What lobbyStart says about the match, as the game keeps it (pvpMatch).
+const matchFrom = data => ({
+  mode: data.mode,
+  team: data.team,
+  mvpRank: data.mvpRank,
+  opponents: data.opponents || [],
+  isHost: !!data.isHost,
+  allyBotsToSpawn: data.allyBots || 0,
+  enemyBotsToSpawn: data.enemyBots || 0,
+  mapId: data.mapId || null, // 🗺️ server-picked map; overrides client's random pick
+  hostId: data.hostId || (data.isHost ? myId : null),   // whose word the match is (#48)
+  matchId: data.room ? data.matchId : null,             // (friends in a room of their own: friends.js)
+});
 socket.on('lobbyStart', data => {
+  if (data.room) { withPack('friends', () => PVP_FRIENDS.begin(data)); return; }
   // Server says: time to start the match. Set up pvpMatch + spawn flow.
   hideStagingLobby();
   stagingLobbyMode = null;
   stagingLobbyState = null;
-  pvpMatch = {
-    mode: data.mode,
-    team: data.team,
-    mvpRank: data.mvpRank,
-    opponents: data.opponents || [],
-    isHost: !!data.isHost,
-    allyBotsToSpawn: data.allyBots || 0,
-    enemyBotsToSpawn: data.enemyBots || 0,
-    mapId: data.mapId || null, // 🗺️ server-picked map; overrides client's random pick
-    hostId: data.hostId || (data.isHost ? myId : null),   // whose word the match is (#48)
-  };
+  pvpMatch = matchFrom(data);
   // Force every paired client to use the same map
   if (data.mapId) selectedMap = data.mapId;
   endDuelUi();
@@ -107,7 +111,7 @@ function opponentLeft(id) {
   if (id === pvpMatch.hostId && !pvpMatch.isHost) {
     match.roundActive = false;
     match.forfeit = true;
-    if (match.type !== 'elim' && match.type !== 'race') { endMatch(null, 'The host left · no reward this time'); return; }   // FFA and co. have no sides
+    if (match.type !== 'elim' && (match.type !== 'race' || match.cfg.friends)) { endMatch(null, 'The host left · no reward this time'); return; }   // FFA and co. have no sides, and among friends nobody loses by it
     if (relTeam(leaver.team) === 'ally') endMatch('enemy', 'Your host left — your team loses · no reward this time');
     else endMatch('ally', currentModeId() === '1v1' ? 'Your opponent left · no reward this time'
                                                    : 'The host left — you win · no reward this time');
@@ -784,9 +788,10 @@ function mpMatch() { return !!(pvpMatch && pvpMatch.opponents && pvpMatch.oppone
 function mpHost()  { return mpMatch() && !!pvpMatch.isHost; }
 function mpGuest() { return mpMatch() && !pvpMatch.isHost; }
 function mpSend(evt) { if (mpHost()) socket.emit('matchEvent', evt); }
-// The host's word covers elimination rounds and the team kill race — 1v1 through 10v10. FFA,
-// KOTH and the arcade modes are still decided on each client, as they always were.
-function mpTeamMatch() { return mpMatch() && !!match && (match.type === 'elim' || match.type === 'race'); }
+// The host's word covers elimination rounds and the team kill race — 1v1 through 10v10 — and whatever
+// friends play in a room of their own (friends.js). Among strangers FFA, KOTH and the arcade modes are
+// still decided on each client, as they always were.
+function mpTeamMatch() { return mpMatch() && !!match && (match.type === 'elim' || match.type === 'race' || !!match.cfg.friends); }
 
 // Position sync — the server relays every player's position ~30 times a second, and we play it back
 // as an INTERPOLATED timeline. This used to nudge the mesh 35% of the way to the newest position

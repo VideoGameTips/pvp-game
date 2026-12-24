@@ -287,7 +287,7 @@ function draftOf(key, saved, oneBefore) {
 // A private match on the server, so that nobody else's bots stand in it. The lobby is one room for everybody (#46).
 function enterMatchRoom() {
   const others = pvpMatch?.mode && (pvpMatch.opponents || []).map(o => o.socketId);
-  const matchId = selectedModeConfig.type === 'lobby' ? 'hub' : others ? 'pvp-' + [myId, ...others].sort().join('-') : `match-${myId}-${Date.now()}`;
+  const matchId = selectedModeConfig.type === 'lobby' ? 'hub' : others ? pvpMatch.matchId || 'pvp-' + [myId, ...others].sort().join('-') : `match-${myId}-${Date.now()}`;
   if (pvpMatch) pvpMatch.room = matchId.slice(0, 64);      // (the server keeps 64 characters of it; see opponentLeft)
   socket.emit('enterMatch', { matchId, mode: currentModeId() });
 }
@@ -351,9 +351,11 @@ function spawnGameBots() {
     grantSpawnShield(0);
     return;
   }
-  tellOfBots(bots); makeBotGuns();
+  const armed = !!rules.holds;           // (the mode gives them their weapons, in initMatch: whoever hears of them hears of those)
+  if (!armed) { tellOfBots(bots); makeBotGuns(); }
   inLobby = false;
   initMatch();
+  if (armed) { tellOfBots(bots); makeBotGuns(); }
   arrivals.forEach((words, i) => inMatch(1200 + i * 700, () => showAnnouncement(...words)));
   holdForRoundStart();
   inMatch(Math.min(1200, 400 + bots.length * 40), startMatchRound);

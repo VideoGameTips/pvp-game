@@ -7,6 +7,7 @@ const { Server } = require('socket.io');
 const createRadiation = require('./radiation-authority');
 const createFlames = require('./flame-authority');
 const createFieldUtilities = require('./field-utilities-server');
+const createFriendRooms = require('./friend-rooms');
 const WRAP_BOX = require('./public/wrap-box');
 const BLACKOUT = require('./public/blackout-collection');
 
@@ -84,7 +85,8 @@ app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (r
       _indexHtml = html; _indexToken = tok;
     }
     res.setHeader('Cache-Control', 'no-cache');
-    const own = req.path.length > 1 && req.path.slice(1, -1), html = pageOf(own in PAGES ? own : req.query.game, _indexHtml);
+    const own = req.path.length > 1 && req.path.slice(1, -1); let html = pageOf(own in PAGES ? own : req.query.game, _indexHtml);
+    if (/^[A-Za-z]{4}$/.test(req.query.room)) html = html.replace(/(<meta property="og:title" content=")/, '$1来和我一起玩！Come and play with me! · ');      // (a friend's link, as a chat shows it)
     res.type('html').send(own in PAGES ? html.replace('<head>', '<head>\n  <base href="/pvp/" />') : html);
   } catch (e) { next(); }      // fall through to the static handler
 });
@@ -3099,6 +3101,7 @@ function movePlayerToMatch(socketId, newMatchId) {
   sendMatchRoster(socketId);
   broadcastAdminMatchTime(prev);
   broadcastAdminMatchTime(newMatchId);
+  FRIENDS.moved(socketId);
 }
 
 
@@ -3127,6 +3130,21 @@ function respawnBot(bot) {
   const s = nextSpawn();
   Object.assign(bot, { x: s.x, y: s.y, z: s.z, hp: bot.maxHp || maxHpForMode(bot.matchMode), dead: false });
 }
+
+// ── Rooms for friends (friend-rooms.js) ────────────────────────────────────
+// The people of a room go straight into a match of their own: no search, no vote, and never a ranked one.
+const FRIENDS = createFriendRooms({ io, players, addressOf, triesOf, countTry,
+  isIdle: p => !p || p.matchId === 'lobby' || p.matchId === HUB_MATCH,
+  start({ mode, map = null }, people, extra) {
+    for (const { socketId } of people) {
+      const left = removeSocketFromLobbies(socketId);
+      if (left) broadcastLobbyState(left);
+      leaveMapPick(socketId); endDuelInvitesOf(socketId, 'gone');
+    }
+    startLobbyMatch({ id: `room-${++_lobbySeq}`, mode, createdAt: Date.now(), players: people.map(p => ({ ...p, ready: true, fillBots: false, map })) },
+      { duel: true, pickedMap: map || randomMapFor(mode), ...extra });
+  },
+});
 
 // ── Socket connections ─────────────────────────────────────────────────────
 const radiation=createRadiation({players,emit:emitToMatch,credit:creditFfaDamage,blocked:blocksFriendlyFire,hub:HUB_MATCH,
@@ -3189,6 +3207,7 @@ io.on('connection', (socket) => {
   socket.emit('init', { id: socket.id, players: sameMatchPlayers });
   // Tell others in the lobby that a new player arrived
   emitToMatch('lobby', 'playerJoined', shown(players[socket.id]));
+  FRIENDS.attach(socket);
 
   // The in-game name is the account's, proven with the credentials the client already holds — it
   // used to be any string the client sent, so one account on two devices (or anyone with a console)
@@ -4299,6 +4318,7 @@ io.on('connection', (socket) => {
     if (!p) return;
     if (data?.mode === 'underworld') p.team = 'ally';
     const matchId = typeof data?.matchId === 'string' && /^[\w:.-]+$/.test(data.matchId) ? data.matchId.slice(0, 64) : `match-${socket.id}`;
+    if (/^match-/.test(matchId)) p.team = null;      // alone against bots: the side of the last match among people is over (its bots could not be hurt by whoever had been on theirs)
     // Announces the move in both directions and hands this socket a fresh
     // roster; see movePlayerToMatch.
     movePlayerToMatch(socket.id, matchId);
@@ -4492,6 +4512,7 @@ io.on('connection', (socket) => {
     if (_leftLobby) broadcastLobbyState(_leftLobby);
     endDuelInvitesOf(socket.id, 'gone');
     forgetDuelNos(socket.id);
+    FRIENDS.gone(socket.id);
     delete players[socket.id];
     clearEmptyStructureRoom(leavingMatch);
     broadcastAdminMatchTime(leavingMatch);

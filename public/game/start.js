@@ -915,6 +915,7 @@ function openModeMenu() {
   ms.style.display = 'flex';
   ms.scrollTop = 0; // it used to reopen wherever it had last been scrolled to
   updateUserInfoBar();
+  window.PVP_FRIENDS?.shown();      // (in a room with friends: that is where you are)
 }
 
 // Modes whose kit is built inside selectMode() (forced weapons / infinite ammo) replay
@@ -937,6 +938,7 @@ function modeCardLabel(modeId) { return PVP_SETS.label(modeId); }
 // 🔁 PLAY AGAIN: same mode, same loadout, no page reload. It used to be location.reload(),
 // which sent you back through login → Lobby 13 → MODES → loadout → READY UP.
 function rematchSameMode() {
+  if (window.PVP_FRIENDS?.again()) return;
   if (selectedModeConfig?.quick) { window.PVP_EASY.play(); return; }
   const modeId = currentModeId();
   teardownMatchWorld();
@@ -1090,7 +1092,7 @@ document.addEventListener('langchange', () => {
 // different sizes. Closing is only hiding — every dialog rebuilds from current state when it opens.
 // index.html gives them one shared frame.
 const DIALOG_IDS = ['player-record-panel', 'kits-panel', 'stealth-panel', 'settings-hub-panel', 'controls-panel', 'touch-controls-panel', 'crosshair-panel', 'display-settings-panel', 'aimlab-overlay', 'hitmarker-panel', 'range-panel', 'match-analysis-panel', 'shoot-fx-panel', 'aim-assist-panel', 'weapon-skins-panel', 'item-skins-panel',
-                    'skins-panel', 'kill-log-panel', 'char-chat-panel', 'diff-dialog', 'duel-panel', 'lobby-service-panel', 'backpack-panel','weapon-inspect-panel', 'floatdmg-panel', 'pixelizer-panel', 'idea-dialog', 'wrapq-panel', 'rk-panel', 'best-loadouts-panel'];
+                    'skins-panel', 'kill-log-panel', 'char-chat-panel', 'diff-dialog', 'duel-panel', 'lobby-service-panel', 'backpack-panel','weapon-inspect-panel', 'floatdmg-panel', 'pixelizer-panel', 'idea-dialog', 'wrapq-panel', 'rk-panel', 'best-loadouts-panel', 'friends-panel'];
 function anyDialogOpen() {
   return DIALOG_IDS.some(id => { const el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; });
 }

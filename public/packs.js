@@ -21,6 +21,7 @@ const PACKS = {
   war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
     'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js', 'koth-crowd.js', 'airdrop.css', 'airdrop.js'],
   squads: ['squad-mode.js'],
+  friends: ['friends.css', 'friends.js'],                                                                                      // a room, and a link that leads into it (friends-door.js)
   nightmare: ['nightmare-ai.js'],
   party: ['party-decor.js'],
   // what one weapon needs (WEAPON_PACKS, below)

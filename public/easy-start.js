@@ -44,6 +44,7 @@
   const readyKits = () => SETS.kits.map(k => ({ ...k, kit: readyKit(k) })).filter(k => k.kit);
   const chosen = () => places(mine.kit) ? mine.kit : readyKits()[0].kit;
   function hold(kit) { const at = places(kit); if (at) ({ p: selectedPrimaryIdx, s: selectedSecondaryIdx, m: selectedMeleeIdx, u: selectedSupportIdx } = at); }
+  function holdMine() { hold(chosen()); sanitizeLoadoutSlots(); resetCombatResources(); activeSlot = 'primary'; equipActiveSlot(); warmKit(); }      // your kit in your hands, loaded
   function keepHeld() {                                   // what you hold now is your kit from now on
     if (!loadoutReady()) return;
     const kit = { p: WEAPONS[selectedPrimaryIdx].id, s: WEAPONS[selectedSecondaryIdx].id, m: MELEE_ITEMS[selectedMeleeIdx].id, u: SUPPORT_ITEMS[selectedSupportIdx].id };
@@ -81,8 +82,7 @@
     pvpMatch = null;
     if (!myMaps(cfg).includes(nextMap)) drawNext();                                 // (the first matches are over: other maps now)
     selectedMap = lastMap = nextMap;
-    hold(chosen()); sanitizeLoadoutSlots(); resetCombatResources();
-    activeSlot = 'primary'; equipActiveSlot(); warmKit();
+    holdMine();
     startOnMap(() => {
       gameStarted = true;
       const picked = selectedDifficulty;
@@ -99,6 +99,8 @@
   function arrive() {
     const want = window.PVP_WANT; window.PVP_WANT = null;
     meet(); paint();
+    const code = window.PVP_INVITED; window.PVP_INVITED = null;
+    if (want === 'friends' || code) { openModeMenu(); withPack('friends', () => PVP_FRIENDS.enter(code)); return true; }
     if (!want) return false;
     if (want === 'play') play();
     else { openModeMenu(); if (want === 'kits') openKits(); else if (want === 'shop') openShop(); }
@@ -112,7 +114,9 @@
   }
 
   // ── Weapons: the ready kits, then "build your own" ──
-  function openKits() {
+  let kitsDone = null;                                    // (opened from a room of friends: what comes after it, instead of PLAY)
+  function openKits(done = null) {
+    kitsDone = done;
     let panel = $('kits-panel');
     if (!panel) {
       panel = document.createElement('section'); panel.id = 'kits-panel'; panel.className = 'win'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'WEAPONS');
@@ -120,7 +124,7 @@
       panel.addEventListener('click', e => {
         const card = e.target.closest('[data-kit]'), act = e.target.closest('[data-do]')?.dataset.do;
         if (card) { mine.kit = readyKits()[+card.dataset.kit].kit; save(); draw(); paint(); }
-        else if (act === 'close') panel.style.display = 'none';
+        else if (act === 'close' || act === 'play' && kitsDone) { panel.style.display = 'none'; kitsDone?.(); }
         else if (act === 'play') play();
         else if (act === 'own') { panel.style.display = 'none'; selectedModeConfig = config(); hold(chosen()); showLoadoutScreen('own'); }
       });
@@ -132,7 +136,7 @@
       panel.innerHTML = `<header class="win-head"><h2>WEAPONS</h2><button type="button" class="win-x" id="kits-close" data-do="close" aria-label="Close">${icon('close')}</button></header>
         <div class="kit-cards">${kits.map((k, i) => `<button type="button" class="kit-card" data-kit="${i}" aria-pressed="${same(k.kit, now)}"><b>${icon(k.icon)}<span>${k.name}</span></b><small>${k.about}</small>${things(k.kit)}</button>`).join('')}
         ${own ? `<div class="kit-card" aria-current="true"><b>${icon('pack')}<span>YOUR OWN</span></b><small>What you chose yourself</small>${things(now)}</div>` : ''}</div>
-        <footer class="win-foot"><button type="button" class="btn main" data-do="play">${icon('play')}<span>PLAY</span></button><button type="button" class="btn" data-do="own">${icon('settings')}<span>Build your own</span></button></footer>`;
+        <footer class="win-foot"><button type="button" class="btn main" data-do="play">${icon(kitsDone ? 'check' : 'play')}<span>${kitsDone ? 'OK' : 'PLAY'}</span></button><button type="button" class="btn" data-do="own">${icon('settings')}<span>Build your own</span></button></footer>`;
     };
     closeOtherDialogs('kits-panel');
     draw(); panel.style.display = 'flex';
@@ -253,8 +257,8 @@
 
   bindTap($('quick-play'), play);
   LOOKS.skins.wait.push(() => { if (!nextMap) drawNext(); });      // (after the first screen, the weapons and the clothes)
-  $('kit-btn')?.addEventListener('click', openKits);
+  $('kit-btn')?.addEventListener('click', () => openKits());
   // For what begins with QUICK.first and starts its matches itself: the map that is ready, and one more for the next time.
   const takeMap = () => { const id = nextMap; nextMap = ''; return id; }, prepare = () => { if (!nextMap) drawNext(); };
-  window.PVP_EASY = { takeMap, prepare, label, arrive, play, over, openKits, paint, keepHeld, get newcomer() { return isNew(); } };
+  window.PVP_EASY = { takeMap, prepare, label, arrive, play, over, openKits, paint, keepHeld, holdMine, get newcomer() { return isNew(); } };
 })();

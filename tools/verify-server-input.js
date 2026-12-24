@@ -75,7 +75,8 @@ const ODD = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', 'x'.r
     assert.ok(!Object.keys(p).some(k => k === 'account' || k[0] === '_') && !JSON.stringify(p).includes(A.username) === !JSON.stringify(p.name).includes(A.username), 'the account is nobody\'s business: ' + Object.keys(p));
 
   // every message there is, with everything that is not one
-  const events = [...new Set([...SOURCE.matchAll(/socket\.on\('(\w+)'/g)].map(m => m[1]))].filter(n => n !== 'disconnect');
+  const events = [...new Set([...(SOURCE + fs.readFileSync(path.join(__dirname, '..', 'friend-rooms.js'), 'utf8')).matchAll(/\bon\('(\w+)'/g)].map(m => m[1]))].filter(n => n !== 'disconnect' && n !== 'connection');
+  assert.ok(events.includes('roomJoin') && events.includes('hitBot'), 'also those of the rooms for friends');
   assert.ok(events.length > 60, 'the list of messages is read from server.js');
   const odd = [undefined, null, 5, 'x', [], [null, 5, 'x', {}], {}, ...ODD.map(v => Object.fromEntries(['id', 'targetId', 'botId', 'shooterId', 'weapon', 'bulletId', 'mode', 'matchId', 'type', 'kind', 'x', 'y', 'z', 'rotY', 'rotX', 'dx', 'dy', 'dz', 'hp', 'team', 'skin', 'name', 'text', 'map', 'to'].map(k => [k, v]))),
     { targetId: b.id, weapon: 'constructor', damageOverride: 'x', bulletId: ['q'] }, { targetId: b.id, weapon: ['ak20'], headshot: {} }, { x: 'NaN', y: null, z: 1e300, rotY: {}, rotX: [] }, { x: 1e300, y: 0, z: 0, rotY: 0, rotX: 0 }];
