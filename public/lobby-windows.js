@@ -66,7 +66,7 @@ const _mapCard = id => _mapPick?.el.querySelector(`[data-mp-map="${id}"]`), _map
 function _mapTag(id, who, icon) { const tags = _mapCard(id)?.querySelector('.mp-tags'); if (tags) tags.insertAdjacentHTML('beforeend', `<span class="${icon}">${PVP_ICON(icon)}<span data-no-i18n>${escHtml(who)}</span></span>`); }
 function showMapPick(d) {
   releasePointer(); hideStagingLobby();
-  const options = (d.options || []).filter(id => MAP_BOUNDS[id]); if (!options.length) return hideMapPick();
+  const options = (d.options || []).filter(id => MAP_GROUPS[id]); if (!options.length) return hideMapPick();
   const others = d.others || (d.vs ? [d.vs.name] : []), vsBot = d.vsBot !== undefined ? !!d.vsBot : !d.vs, tastes = Object.keys(MAP_BOT_TASTES), duel = d.mode === '1v1';
   const el = _mapScreen(options, { flip: d.team === 'enemy', pick: voteMapPick,
     who: duel ? `<span data-no-i18n>${I18N.t('YOU')} — ${vsBot ? I18N.t('BOT') : escHtml(others[0] || '?')}</span>` : others.length ? `<span data-no-i18n>${I18N.t('You and {n} others vote', { n: others.length })}</span>` : '',
@@ -101,7 +101,7 @@ socket.on('mapPickResult', d => {
 socket.on('lobbyStart', hideMapPick);
 // A match with bots only has nobody to vote with: you choose, and it starts.
 function pickMapSolo(modeId, done) {
-  const options = mapPoolForMode(modeId).filter(id => MAP_BOUNDS[id]);
+  const options = mapPoolForMode(modeId).filter(id => MAP_GROUPS[id]);
   const el = _mapScreen(options, { random: true, pick: id => { hideMapPick(); selectedMap = pickedMap = id; done(); } });
   _mapPick = { solo: true, options, el };
 }
