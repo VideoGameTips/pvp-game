@@ -126,7 +126,7 @@
     'RISING CROSS': '十字上挑', 'GROUND POUND': '砸地', 'AIR SLAM': '空中重砸',
   };
   const ABILITY_CAPS = Object.fromEntries(Object.entries(ABILITY).map(([k, v]) => [k.toUpperCase(), v]));     // (the feed shouts them)
-  const abilityName = s => lang !== 'zh' || !s ? s : s.split(' · ').map(part => ABILITY[part.trim()] || ABILITY_CAPS[part.trim().toUpperCase()] || t(part)).join(' · ');
+  const abilityName = s => lang !== 'zh' || !s ? s : s.split(' · ').map(part => { const [, name, dots = ''] = /^\s*(.*?)(\s+[●○ ]+)?\s*$/.exec(part); return (ABILITY[name] || ABILITY_CAPS[name.toUpperCase()] || t(name)) + dots; }).join(' · ');      // (dots: how far a combo is)
   function translateString(s) {
     if (lang !== 'zh' || !s || !/[A-Za-z]/.test(s)) return s;
     const lead = /^\s*/.exec(s)[0], trail = /\s*$/.exec(s)[0];

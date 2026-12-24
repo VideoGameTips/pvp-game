@@ -627,9 +627,7 @@
     body:not(.touch-ui) #ability-hud { bottom: 110px; }
 
     /* 🎬 A replay is on (how you died): nothing of the fight's own over it */
-    body.killcam-on #hud, body.killcam-on #mobile-controls, body.killcam-on #msg-feed,
-    body.killcam-on #match-announce, body.killcam-on #match-hud, body.killcam-on #floating-settings-btn,
-    body.killcam-on .bot-speech { visibility: hidden; }
+    body:is(.killcam-on, .theater) :is(#hud, #mobile-controls, #msg-feed, #match-announce, #match-hud, #floating-settings-btn, .bot-speech) { visibility: hidden; }
 
 
 

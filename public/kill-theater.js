@@ -45,7 +45,7 @@
   // You wear what you wear now, a name of the cast wears its own, anybody else stays plain.
   function person(replay, id) {
     const killer = id === replay.killerId, victim = id === replay.victimId;
-    const name = killer ? replay.killer || (id === myId ? currentUser?.username || 'You' : 'Killer') : victim ? replay.victim || 'Victim' : 'Player';
+    const name = killer ? replay.killer || (id === myId ? currentUser?.username || 'You' : 'Killer') : victim ? replay.victim || 'Victim' : players[id]?.name || 'Player';
     const body = makePlayerMesh(name, false, killer ? 'ally' : 'enemy', id === myId || killer ? resolveSkinId(mySkin) : lookOfName(name));
     if (body._rig) {
       PVP_PEOPLE.outline(body, killer ? 'ally' : victim ? 'enemy' : null);
@@ -144,6 +144,8 @@
     }
     renderer.getSize(size);                                  // (in the page's pixels: the renderer makes them the screen's)
     const w = size.x / 2, h = size.y / 3;
+    const playing = Object.values(remoteMeshes).filter(m => m.visible);      // (in the middle of a match: the people of now are not in the picture)
+    playing.forEach(m => { m.visible = false; });
     renderer.setScissorTest(true);
     cams.forEach((cam, i) => {
       const left = i % 2 * w, low = size.y - (Math.floor(i / 2) + 1) * h;
@@ -152,6 +154,7 @@
       cam.aspect = w / h; cam.updateProjectionMatrix();
       renderer.render(scene, cam);
     });
+    playing.forEach(m => { m.visible = true; });
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, size.x, size.y);
   }
