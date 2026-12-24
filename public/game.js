@@ -50151,7 +50151,16 @@ function equippedMeleeMoveMult(item) {
   return normal * (chainsawFuel > 0 ? (item?.ability?.moveBoost ?? 1) : 1);
 }
 
+// ── ⏱️ The same game at 30, 60 and 144 frames a second ──
+const underfoot = h => camera.position.clone().setY(playerFeetY() + h);        // a spot on the floor you stand on (or are over), h above it
+// How far to ease toward a target in a frame `dt` long, `rate` being the share of the gap closed per second of 60 frames.
+function easeBy(rate, dt) { return rate >= 60 ? 1 : 1 - Math.pow(1 - rate / 60, dt * 60); }
+// How far something falls in a frame that took its speed from `was` to `now`. The jumps were tuned at 60 frames a second by adding
+// the speed at the END of each frame; this gives that same arc whatever the frame is (a 144 Hz screen used to jump 7% higher than a 30 fps one).
+function fallStep(was, now, dt) { return now * dt + (was - now) * (dt - 1 / 60) / 2; }
+let frameGap = 17;               // how long the last frame was, in ms, and a little over: see tryShoot
 function updateMovement(dt, socialBlocked = false) {
+  frameGap = dt * 1000 + 2;
   if (window.PVP_LOBBY_CASE?.active) return;
   if (window.PVP_RAGDOLL?.controlling) return;
   if ((SOCIAL_VIEW.mode || liveLoadoutOpen() || MISSILE_CAM.active) && !socialBlocked) {
@@ -50174,10 +50183,13 @@ function updateMovement(dt, socialBlocked = false) {
   if (window.PVP_VEHICLES?.chuteStep(dt)) return; // 🪂 coming down under a parachute (public/vehicles.js)
 
   // Arrow key look
-  if (keys['ArrowLeft'])  { euler.y += ARROW_SENS; camera.quaternion.setFromEuler(euler); }
-  if (keys['ArrowRight']) { euler.y -= ARROW_SENS; camera.quaternion.setFromEuler(euler); }
-  if (keys['ArrowUp'])    { euler.x = Math.min(Math.PI/2.2, euler.x + ARROW_SENS); camera.quaternion.setFromEuler(euler); }
-  if (keys['ArrowDown'])  { euler.x = Math.max(-Math.PI/2.2, euler.x - ARROW_SENS); camera.quaternion.setFromEuler(euler); }
+  const turn = (keys['ArrowLeft'] ? 1 : 0) - (keys['ArrowRight'] ? 1 : 0), tilt = (keys['ArrowUp'] ? 1 : 0) - (keys['ArrowDown'] ? 1 : 0);
+  if (turn || tilt) {
+    const by = ARROW_SENS * dt * 60;
+    euler.y += turn * by;
+    euler.x = Math.max(-Math.PI/2.2, Math.min(Math.PI/2.2, euler.x + tilt * by));
+    camera.quaternion.setFromEuler(euler);
+  }
 
   if (adminMapBuilderOpen && selectedModeConfig?.type === 'builder') {
     updateAdminBuilderFreeCam(dt);
@@ -50311,7 +50323,7 @@ function updateMovement(dt, socialBlocked = false) {
   const targetEye = Math.min(playerBodyScale * (sliding ? 0.70 : (crouchHeld ? 1.10 : 1.65)), playerHeadroomEye());   // (no standing up into a ceiling)
   // Slide transitions faster (~25/sec rate) so the drop is snappy at start of slide
   const easeRate = sliding ? 25 : 12;
-  window._crouchEye += (targetEye - window._crouchEye) * Math.min(1, dt * easeRate);
+  window._crouchEye += (targetEye - window._crouchEye) * easeBy(easeRate, dt);
   // 🦘 Jump physics — Space (or mobile button). Skip in slam/heli/mortar states.
   // ✨ Some weapons grant a mid-air double jump (sci-fi / gravity / jedi).
   // 🪂 Admin fly: no gravity (not the growing air pull, a slam, a launch or a well either); the panel's sliders say how fast you go
@@ -50321,17 +50333,6 @@ function updateMovement(dt, socialBlocked = false) {
     const groundEyeY = getGroundEyeY() + (window._crouchEye - PLAYER_EYE_HEIGHT);
     const isGrounded = camera.position.y <= groundEyeY + 0.05 && playerYVel <= 0;
     window._pvpGrounded = isGrounded;   // (the portal speed boost reads this: it ends if you are back on the ground)
-    // Edge-detect Space so a held key doesn't auto-trigger the air jump
-    const spaceDown = (keys['Space'] || window._mobileJump) && !crouchHeld && !thornRooted();
-    const spaceEdge = spaceDown && !window._prevSpaceDown;
-    window._prevSpaceDown = spaceDown;
-    // Does the currently equipped item grant a double jump?
-    const equipped = activeSlot === 'primary'   ? effectiveGunStats(currentWeapon)
-                   : activeSlot === 'secondary' ? effectiveGunStats(currentWeapon)
-                   : activeSlot === 'melee'     ? equippedMeleeItem()
-                   : activeSlot === 'support'   ? SUPPORT_ITEMS[selectedSupportIdx]
-                   : null;
-    const grantsDouble = !!(equipped && equipped.doubleJump);
     if (isGrounded) {
       wallKickUsed = false;
       window._airJumpsLeft = loadoutAirJumps();
@@ -50340,31 +50341,22 @@ function updateMovement(dt, socialBlocked = false) {
       wallRunLand();
       window._climbing = false;
     }
-    if (spaceEdge && isGrounded) {
-      playerYVel = 9;
-      window._climbArmed = true;    // a real jump arms the wall-climb
-      window._mobileJump = false;
-    } else if (spaceEdge && !isGrounded && (window._airJumpsLeft || 0) > 0) {
-      // ✨ Double jump in mid-air — reset velocity to full jump, brief sparkle FX
-      playerYVel = 9;
-      window._airJumpsLeft--;
-      boostBlastCarryOnAirJump();
-      window._climbArmed = true;    // an air jump re-arms the climb too
-      window._mobileJump = false;
-      spawnAbilityAOEFX(camera.position.clone().setY(0.3), 1.2, 0xaaccff);
-    }
+    // Space still held as you touch down: up you go again, the same jump every time. (It used to wait for the keyboard's own
+    // key repeat, which stops the moment any other key is pressed, so hopping along died as soon as you turned with A or D.)
+    if (isGrounded && keys['Space'] && !crouchHeld) doJump(true);
     // 🧗 Wall-climb — airborne, you jumped (armed), you're pressing into a tall
     // wall, and you still have climb stamina. Negates gravity and scrambles up.
     let climbing = false;          // (now: wall running: gravity all but lets go of you)
     if (!isGrounded && !thornRooted() && wallRunStep(dt, dir)) {
       climbing = true;
-      playerYVel += (WALLRUN_SINK - playerYVel) * Math.min(1, dt * 6);
+      playerYVel += (WALLRUN_SINK - playerYVel) * easeBy(6, dt);
     }
     if (!climbing) window._climbing = false;
-    if (!isGrounded) {
-      const prevEyeY = camera.position.y;
+    if (slamState) { /* that jump: the airborne step further down carries it */ }
+    else if (!isGrounded) {
+      const prevEyeY = camera.position.y, was = playerYVel;
       if (!climbing) playerYVel -= GRAVITY * dt * airPull(dt); // gravity (suspended while climbing), harder the longer you are up
-      camera.position.y += playerYVel * dt;
+      camera.position.y += climbing ? playerYVel * dt : fallStep(was, playerYVel, dt);
       resolvePlayerCeiling(prevEyeY);
       const landingEyeY = getLandingEyeY(prevEyeY) + (window._crouchEye - PLAYER_EYE_HEIGHT);
       if (playerYVel <= 0 && camera.position.y <= Math.max(groundEyeY, landingEyeY)) {
@@ -50385,7 +50377,7 @@ function updateMovement(dt, socialBlocked = false) {
   // Ice: blend current input direction with last frame's direction for a slide feel
   if (typeof playerOnIce !== 'undefined' && playerOnIce()) {
     if (!window._iceDir) window._iceDir = new THREE.Vector3();
-    window._iceDir.lerp(dir, 0.10); // very slow to change direction
+    window._iceDir.lerp(dir, easeBy(6, dt)); // very slow to change direction
     dir.copy(window._iceDir);
   } else if (window._iceDir) {
     window._iceDir.copy(dir); // off ice = instant follow
@@ -50401,8 +50393,9 @@ function updateMovement(dt, socialBlocked = false) {
   if (dt > 0.001) {
     const vx = (camera.position.x - lastPlayerPos.x) / dt;
     const vz = (camera.position.z - lastPlayerPos.z) / dt;
-    playerVelocity.x = playerVelocity.x * 0.7 + vx * 0.3;
-    playerVelocity.z = playerVelocity.z * 0.7 + vz * 0.3;
+    const k = easeBy(18, dt);
+    playerVelocity.x += (vx - playerVelocity.x) * k;
+    playerVelocity.z += (vz - playerVelocity.z) * k;
   }
   // EXPERT: keep a rolling history of player positions for trajectory prediction
   playerPosHistory.push({ x: camera.position.x, z: camera.position.z, t: Date.now() });
@@ -50456,10 +50449,10 @@ function updateMovement(dt, socialBlocked = false) {
     const _velBeforeGravity = slamState.vel;
     slamState.vel -= GRAVITY * dt * (slamState.type==='pad'?1:gravMult) * (slamState.type === 'slam'||slamState.type==='pad' ? 1 : airPull(dt));
     if (slamState.type !== 'slam' && slamState.type!=='pad' && wallRunStep(dt, dir)) {
-      slamState.vel = _velBeforeGravity + (WALLRUN_SINK - _velBeforeGravity) * Math.min(1, dt * 6);        // (gravity is taken back: it only sinks)
+      slamState.vel = _velBeforeGravity + (WALLRUN_SINK - _velBeforeGravity) * easeBy(6, dt);        // (gravity is taken back: it only sinks)
       slamState.type = 'jump';
     }
-    camera.position.y += slamState.vel * dt + (slamState.type==='pad'?GRAVITY*dt*dt*.5:0);
+    camera.position.y += slamState.type==='pad' ? (_velBeforeGravity + slamState.vel) * .5 * dt : window._wallRun ? slamState.vel * dt : fallStep(_velBeforeGravity, slamState.vel, dt);
     if (slamState.type === 'slam') slamState.peakY = Math.max(slamState.peakY ?? camera.position.y, camera.position.y);   // how far up it started from: the slam hits harder the further it falls
     resolvePlayerCeiling(prevEyeY);
     // Land at the eye height you are actually going to stand at. This branch
@@ -50546,8 +50539,10 @@ function updateMovement(dt, socialBlocked = false) {
     // sub-steps of at most ~0.35 m and resolve walls after each one, so you get
     // slammed *against* the geometry instead of through it.
     const speed = Math.hypot(_extVel.x, _extVel.z);
-    const steps = Math.min(16, Math.max(1, Math.ceil(speed * dt / 0.35)));
-    const sdt = dt / steps;
+    // The shove dies away as it goes, so a long frame carries you less far than its length says (one at 60 fps is the measure).
+    const span = window._blastCarry ? dt : (1 - Math.pow(BLAST_DECAY, dt)) / (1 - Math.pow(BLAST_DECAY, 1 / 60)) / 60;
+    const steps = Math.min(16, Math.max(1, Math.ceil(speed * span / 0.35)));
+    const sdt = span / steps;
     for (let i = 0; i < steps; i++) {
       camera.position.x += _extVel.x * sdt;
       camera.position.z += _extVel.z * sdt;
@@ -50590,7 +50585,7 @@ function updateMovement(dt, socialBlocked = false) {
   if (fpControl) {
     // Camera lean (roll about the view axis) — doesn't affect aim direction.
     const rollTarget = (sliding ? 0.14 : 0) + _gimRollNow() + wallRunRoll();
-    window._viewRoll = (window._viewRoll || 0) + (rollTarget - (window._viewRoll || 0)) * Math.min(1, dt * 10);
+    window._viewRoll = (window._viewRoll || 0) + (rollTarget - (window._viewRoll || 0)) * easeBy(10, dt);
     if (Math.abs(window._viewRoll) > 0.0005 || euler.z !== 0) {
       euler.z = Math.abs(window._viewRoll) < 0.0005 ? 0 : window._viewRoll;
       camera.quaternion.setFromEuler(euler);
@@ -51170,7 +51165,7 @@ function updateActionWind(dt) {
   actionWind.points = actionWind.points.filter(p => now-p.t < 260).slice(-48);
   const speed = Math.hypot(playerVelocity.x, playerVelocity.z);
   const target = THREE.MathUtils.clamp((speed-Math.max(9,SPEED*DEFAULT_MOVE_MULT*1.25))/10,0,1);
-  actionWind.speed += (target-actionWind.speed)*Math.min(1,dt*10);
+  actionWind.speed += (target-actionWind.speed)*easeBy(10,dt);
   if (actionWind.points.length < 2 && actionWind.speed < 0.01) {
     if (actionWind.canvas) actionWind.canvas.style.display = 'none';
     return;
@@ -52605,11 +52600,11 @@ function _missileCamPick(now) {                                         // which
 }
 function _missileCamFollow(j, dt) {
   const want = keys['KeyW'] ? 1.7 : keys['KeyS'] ? 0.45 : 1;
-  MISSILE_CAM.speed += (want - MISSILE_CAM.speed) * Math.min(1, dt * 3);
+  MISSILE_CAM.speed += (want - MISSILE_CAM.speed) * easeBy(3, dt);
   MISSILE_CAM.pos.copy(j.pos).addScaledVector(j.dir, 0.4);
   const ty = Math.atan2(-j.dir.x, -j.dir.z), tp = Math.asin(Math.max(-1, Math.min(1, j.dir.y)));
   let dy = ty - MISSILE_CAM.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  const k = Math.min(1, dt * 14);
+  const k = easeBy(14, dt);
   MISSILE_CAM.yaw += dy * k; MISSILE_CAM.pitch += (tp - MISSILE_CAM.pitch) * k;
   _mcE.set(Math.max(-1.52, Math.min(1.52, MISSILE_CAM.pitch)), MISSILE_CAM.yaw, 0, 'YXZ');
   const c = MISSILE_CAM.camera;
@@ -52715,7 +52710,7 @@ function updateJavelins(dt) {
       }
     }
     j.mesh.position.copy(pos);
-    _jvQ.setFromUnitVectors(_jvFwd, j.dir); j.mesh.quaternion.slerp(_jvQ, Math.min(1, dt * 18));     // the body follows the flight path smoothly
+    _jvQ.setFromUnitVectors(_jvFwd, j.dir); j.mesh.quaternion.slerp(_jvQ, easeBy(18, dt));     // the body follows the flight path smoothly
     if (camMine) _missileCamFollow(j, dt);
     j.puffAcc = (j.puffAcc || 0) + dt;
     if (j.puffAcc >= 0.02) { j.puffAcc = 0; _javelinPuff(pos.x - j.dir.x * 0.3, pos.y - j.dir.y * 0.3, pos.z - j.dir.z * 0.3, now); }
@@ -53988,6 +53983,7 @@ function updateBowDraw() {
   H.rear.position.z = H.rearHome.z + hand; shot.handMoved = true;
 }
 
+let _shotStampAt = 0;
 function tryShoot() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_LOBBY_CASE?.active) return;
@@ -54070,9 +54066,12 @@ function tryShoot() {
   if (wStats.drawMs && !forcedShot && !_bowShot?.loose) { startBowDraw(wStats.drawMs, shooting && !!currentWeapon.holdDraw); return; }   // 🏹 pull first; the draw calls back to loose
   const preShotAmmo = pool.ammo;
 
-  // Preserve fractional cadence during sustained fire without queuing missed shots.
-  const interval=effectiveFireRate*activeRateMult;
-  lastShot = wStats.preciseCadence && shooting && now-lastShot < interval*2 ? lastShot+interval : now;
+  const shotStamp = now === _shotStampAt ? `${now}b` : String(now);     // (two rounds in one frame are still two rounds)
+  _shotStampAt = now;
+  const interval=effectiveFireRate*activeRateMult, late=now-lastShot-interval;
+  // With the trigger held, a shot that came due part of the way through a frame counts from when it was due: 60 or 144 frames, the same
+  // rounds a minute. (Anything later than one frame was a fresh pull, and counts from now.)
+  lastShot = shooting && late >= 0 && late <= frameGap ? now - late : now;
   if (wStats.id === 'chain_gun') chainGunAdvanceSpin();
   // Sustained-fire spread bloom: a weapon can get a little less precise the
   // longer the trigger stays down, on top of its fixed recoil climb. Applies
@@ -54251,8 +54250,8 @@ function tryShoot() {
       socket.emit('shoot', {
         x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z,
         dx: spreadDir.x, dy: spreadDir.y, dz: spreadDir.z,
-        weapon: shotWeaponId, projectileId: `local_${myId}_${now}_${p}`,
-        ...(wStats.ammoPerShot ? { volley: `${myId}_${now}` } : {}),                  // (a volley: the server lets all of it through)
+        weapon: shotWeaponId, projectileId: `local_${myId}_${shotStamp}_${p}`,
+        ...(wStats.ammoPerShot ? { volley: `${myId}_${shotStamp}` } : {}),                  // (a volley: the server lets all of it through)
         ...(wStats.voltArc ? { arc: voltPlan(spreadDir) } : {}),                       // (the Volt Arc: the bolt itself, so everybody sees the same one)
       });
       if (wStats.hitscan) {
@@ -54262,8 +54261,8 @@ function tryShoot() {
       const bColor = wStats.randomBulletColor
         ? PAINTBALL_COLORS[Math.floor(Math.random() * PAINTBALL_COLORS.length)]
         : (forcedShot?.bulletColor ?? ab?.bulletColor ?? wStats.bulletColor);
-      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, (forcedShot?.bulletSize ?? wStats.bulletSize) * drawSize, shotWeaponId);
-      if (wStats.echo) _queueEcho(muzzleWorld, spreadDir, `local_${myId}_${now}_${p}`, true, shotSpeed, bColor, wStats.bulletSize, shotWeaponId, {}, wStats.echo.ms);
+      spawnLocalBullet(muzzleWorld, spreadDir, `local_${myId}_${shotStamp}_${p}`, true, shotSpeed, bColor, (forcedShot?.bulletSize ?? wStats.bulletSize) * drawSize, shotWeaponId);
+      if (wStats.echo) _queueEcho(muzzleWorld, spreadDir, `local_${myId}_${shotStamp}_${p}`, true, shotSpeed, bColor, wStats.bulletSize, shotWeaponId, {}, wStats.echo.ms);
     }
   }
 }
@@ -54430,8 +54429,9 @@ function tryMelee() {
   const revving = meleeAbilityBuff?.type === 'revup';
   const isSaw = (item.baseId || item.id) === 'chainsaw';
   const effectiveCooldown = !revving ? item.cooldown : isSaw ? (item.ability?.autoMs || 15) : (item.ability?.autoMs || 150);
-  if (now - lastMelee < effectiveCooldown) return;
-  lastMelee = now;
+  const late = now - lastMelee - effectiveCooldown;
+  if (late < 0) return;
+  lastMelee = (shooting || revving) && late <= frameGap ? now - late : now;      // (held down, it keeps time whatever the frame rate: see tryShoot)
   window.PVP_BLACKOUT?.slash(item.baseId||item.id);
   // A skin renames the item — equippedMeleeItem() hands back the SKIN's id, with
   // the base one under `baseId`. The sound follows the base, exactly as the swing
@@ -55378,14 +55378,15 @@ function updateBlinkPearls(dt) {
   for (let i = activePearls.length - 1; i >= 0; i--) {
     const pl = activePearls[i];
     if (isDead || !gameStarted) { scene.remove(pl.mesh); activePearls.splice(i, 1); continue; }
-    pl.vy -= PEARL_GRAVITY * dt;
+    const vyWas = pl.vy; pl.vy -= PEARL_GRAVITY * dt;
+    const drop = fallStep(vyWas, pl.vy, dt) / dt;                  // how fast it comes down through this frame
     // Small sub-steps so a fast pearl cannot skip through a thin wall.
-    const steps = Math.max(1, Math.ceil(Math.hypot(pl.vx, pl.vy, pl.vz) * dt / 0.25));
+    const steps = Math.max(1, Math.ceil(Math.hypot(pl.vx, drop, pl.vz) * dt / 0.25));
     const sdt = dt / steps;
     let px = pl.mesh.position.x, py = pl.mesh.position.y, pz = pl.mesh.position.z;
     let land = null;
     for (let s = 0; s < steps && !land; s++) {
-      let nx = px + pl.vx * sdt, ny = py + pl.vy * sdt, nz = pz + pl.vz * sdt;
+      let nx = px + pl.vx * sdt, ny = py + drop * sdt, nz = pz + pl.vz * sdt;
       const lim = pearlLimits();
       if (lim) {   // the edge of the map: the pearl slides down it instead of flying over
         if (Math.abs(nx) > lim.x) { nx = Math.sign(nx) * lim.x; pl.vx = 0; }
@@ -56444,7 +56445,7 @@ function updateFreeHand(dt) {
   const F = _freeHandMesh();
   dt = Math.max(0, Math.min(0.1, dt || 0));
   if (m && _secondHandOut(m)) F.present = 0;                                             // never two left hands at once
-  else F.present += ((want ? 1 : 0) - F.present) * Math.min(1, dt * (want ? 9 : 18));
+  else F.present += ((want ? 1 : 0) - F.present) * easeBy(want ? 9 : 18, dt);
   if (!want && F.present < 0.03) { F.present = 0; F.g.visible = false; return; }
   const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
   const amp = Math.min(1, armSwing.move) * crouch * (1 - armSwing.air) * (1 - armSwing.slide);
@@ -79448,7 +79449,10 @@ function loop() {
   // already self-limits per weapon via wStats.fireRate, so polling every
   // frame here is just removing an artificial second ceiling underneath it.
   safeLoopStep('auto-fire', () => {
-    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) tryShoot();
+    if (shooting && (activeSlot === 'primary' || activeSlot === 'secondary') && currentWeapon.auto) {
+      tryShoot();
+      if (currentWeapon.fireRate < frameGap) tryShoot();   // a gun quicker than the screen: the second round this frame owes you (it is refused if none is due)
+    }
     else if (shooting && activeSlot === 'melee' && (equippedMeleeItem()?.baseId || equippedMeleeItem()?.id)==='fists') tryMelee();
   });
   safeLoopStep('recoil', () => updateRecoil(dt));   // the muzzle settles back between shots
