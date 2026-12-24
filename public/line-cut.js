@@ -3,8 +3,18 @@
 // to everybody.) So: sign in again, go back where you were. Against bots the match simply goes on; one against people is over.
 function lineIsBack(oldId, was) {
   if (currentUser) { if (players[myId]) players[myId].name = currentUser.username; socket.emit('setName', { username: currentUser.username, password: currentUser.password }); emitMySkin(); }
-  if (stagingLobbyMode) socket.emit('joinStagingLobby', { mode: stagingLobbyMode, map: lobbyPrePick(stagingLobbyMode, pickedMap) });
-  if (inLobby) { socket.emit('enterMatch', { matchId: 'hub', mode: currentModeId() }); return; }
+  if (stagingLobbyMode) {                                    // waiting for a match, or voting on its map: in again, and ready again for whoever was
+    const ready = !!_mapPick || !!stagingLobbyState?.players.find(p => p.socketId === oldId)?.ready;
+    hideMapPick(); stagingLobbyState = null;
+    gatherFor(stagingLobbyMode, ready);
+  }
+  if (!gameStarted) return;
+  if (inLobby) {                                             // whoever strolls about there lives on this page only
+    for (const id of [...gameBots.map(b => b.id), ...TRAINING_DUMMIES.map(d => d.id)]) if (was[id]) players[id] = was[id];
+    socket.emit('enterMatch', { matchId: 'hub', mode: currentModeId() });
+    if (isDead) socket.emit('resetSelf', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });      // (the answer to that was lost)
+    return;
+  }
   if (!match || match.over) return;
   if (mpMatch()) { match.forfeit = true; endMatch(null, 'You lost the connection · no reward this time'); return; }
   const me = players[myId], mine = was[oldId] || {};

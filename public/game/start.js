@@ -340,6 +340,14 @@ function modeUsesMapChoice(cfg) {
   return !!cfg && !['br', 'lobby', 'dday', 'range', 'obby'].includes(cfg.type) && !cfg.forcedMap;
 }
 
+// Into the room where the players of a match are gathered, to wait until everybody is ready. 1v1 has no teams to sort out, so READY on the loadout is the
+// ready (#46): the server looks for a real opponent for a few seconds, then gives you a bot.
+function gatherFor(modeId, ready = modeId === '1v1') {
+  stagingLobbyMode = modeId;
+  socket.emit('joinStagingLobby', { mode: modeId, map: lobbyPrePick(modeId, pickedMap) }); // the server honours it (#17)
+  if (ready) socket.emit('setLobbyReady', { ready: true, fillBots: true });
+  showStagingLobby(modeId);
+}
 function confirmLoadout() {
   cancelAutoRespawn();
   if(liveLoadoutOpen()){
@@ -384,13 +392,7 @@ function confirmLoadout() {
     const lobbyEligible = ['1v1','2v2','3v3','5v5','10v10','ffa5','ffa15',
                             'gungame','oitc','juggernaut','infection','sniper_only','speedrun'];
     if (modeId && lobbyEligible.includes(modeId)) {
-      // Route through staging lobby — wait for others to ready up
-      stagingLobbyMode = modeId;
-      socket.emit('joinStagingLobby', { mode: modeId, map: lobbyPrePick(modeId, pickedMap) }); // the server honours it (#17)
-      // 1v1 has no teams to sort out, so READY on the loadout is the ready (#46): the server
-      // looks for a real opponent for a few seconds, then gives you a bot.
-      if (modeId === '1v1') socket.emit('setLobbyReady', { ready: true, fillBots: true });
-      showStagingLobby(modeId);
+      gatherFor(modeId);
       return;
     }
     // Non-lobby modes (frontlines, dday, laststand, range, etc.): spawn bots immediately

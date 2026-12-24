@@ -3,12 +3,12 @@ const WEAPON_DAMAGE = Object.fromEntries(WEAPONS.map(w=>[w.id, w.damage]));
 
 socket.on('init', data => {
   pendingEnvironmentDamage.length = 0; environmentDamageSeq = 0; environmentDamageAck = 0;
-  const oldId = gameStarted && myId, was = players;
+  const oldId = myId, was = players;
   myId = data.id; players = data.players;
   Object.entries(players).forEach(([pid,p]) => { if(pid!==myId) spawnRemotePlayer(p); });
   const me = players[myId];
   if (oldId) lineIsBack(oldId, was);      // (line-cut.js)
-  else if (me) camera.position.set(me.x, me.y+0.65, me.z);
+  if (!(oldId && gameStarted) && me) camera.position.set(me.x, me.y+0.65, me.z);
   if (me) updateHealthHUD(me.hp);
 });
 // The banner used to latch: connect_error was the only thing that touched #err,
