@@ -72,6 +72,7 @@ window.addEventListener('load', () => fetchLooks('guns').then(() => fetchLooks('
 // hold its breath.
 function warmKit() {
   const kit = [['gun', selectedPrimaryIdx], ['gun', selectedSecondaryIdx], ['melee', selectedMeleeIdx], ['support', selectedSupportIdx]].filter(([, i]) => i != null && i >= 0);
+  for (const [kind, i] of kit) fetchForWeapon(HELD[kind].items[i].id);      // (packs.js)
   const whenIdle = window.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 3000 }) : fn => setTimeout(fn, 200);
   const next = () => { drawBehindYou(...kit.shift()); if (kit.length) whenIdle(next); };
   whenLooks('guns', () => { if (kit.length) whenIdle(next); });
