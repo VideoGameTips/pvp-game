@@ -9076,8 +9076,8 @@ function makeRealWorldGun(weaponId, skinId, wrap) {
   return gun;
 }
 // What the bots carry, and its picture for the kill feed, one after the other before the round: made in the fight, each stopped the picture for a moment.
-function makeBotGuns() {
-  const ids = [...new Set(gameBots.flatMap(b => [b.weaponId, b.primaryId, b.secondaryId, b.meleeId]))].filter(Boolean), jobs = [...ids.map(id => () => makeRealWorldGun(id)), ...ids.map(id => () => weaponIconURL(id))];
+function makeBotGuns(more = []) {
+  const ids = [...new Set([...more, ...gameBots.flatMap(b => [b.weaponId, b.primaryId, b.secondaryId, b.meleeId])])].filter(Boolean), jobs = [...ids.map(id => () => makeRealWorldGun(id)), ...ids.map(id => () => weaponIconURL(id))];
   const next = () => { const until = performance.now() + 5; while (jobs.length && performance.now() < until) try { jobs.shift()(); } catch (e) { console.warn('[gun]', e); } if (jobs.length) setTimeout(next, 30); };
   whenLooks('guns', next);
 }
