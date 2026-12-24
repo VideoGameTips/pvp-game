@@ -394,7 +394,7 @@ function botDropPlan(bot, cool) {
 }
 // Once for each bot and frame. The step to take, already times dt, or null: the plan has nothing to say.
 function botStrategy(bot, target, dt, now) {
-  if (!BOT_STRATEGY_ON || !target || bot.zombie || bot._lobbyVisitor || bot.state === 'cover' || bot.state === 'dday_attacker' || match?.type === 'range' || inLobby) {
+  if (!BOT_STRATEGY_ON || !target || bot.zombie || bot._lobbyVisitor || bot.state === 'cover' || bot.marchTo != null || match?.type === 'range' || inLobby) {
     if (bot.plan) botDropPlan(bot, 2500);
     return null;
   }

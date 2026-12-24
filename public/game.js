@@ -37331,7 +37331,7 @@ function botSightEye(bot) {
   return new THREE.Vector3(bot.x, (bot.y || 0) + 1.65, bot.z);
 }
 function botWeaponOrigin(bot) {
-  return new THREE.Vector3(bot.x - Math.sin(bot.rotY || 0) * .4, (bot.y || 0) + 1.35, bot.z - Math.cos(bot.rotY || 0) * .4);
+  return new THREE.Vector3(bot.x - Math.sin(bot.rotY || 0) * .4, (bot.y || 0) + (bot.state === 'turret' ? 1.6 : 1.35), bot.z - Math.cos(bot.rotY || 0) * .4);
 }
 function sampleTargetSight(eye, target, debugId, now) {
   const points = sightTargetPoints(target), clear = points.map(p => sightRayClear(eye, p));

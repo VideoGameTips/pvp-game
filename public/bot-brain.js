@@ -33,8 +33,8 @@ const otherSide = bot => bot.team === 'enemy' ? 'ally' : 'enemy';
 function botFoes(bot) {
   const foes = isDead ? [] : [meAsFoe()], add = ok => { for (const o of gameBots) if (!o.dead && o !== bot && ok(o)) foes.push(botAsFoe(o)); return foes; }, J = match?.jugg;
   if (window.PVP_BATTLE_SIM?.active) { foes.length = 0; return add(o => o.team !== bot.team); }
-  if (bot.state === 'turret') { foes.length = 0; return add(o => o.state === 'dday_attacker'); }
-  if (bot.state === 'dday_attacker') return add(o => o.team === 'ally');
+  if (bot.state === 'turret') { foes.length = 0; return add(o => o.marchTo != null); }                             // (the troops of D-Day)
+  if (bot.marchTo != null) return add(o => o.team === 'ally');
   if (J?.id) {                                                     // the juggernaut: anybody. A hunter: him, and nobody else
     if (bot.id === J.id) return add(() => true);
     if (J.id === myId) return foes;
@@ -64,7 +64,7 @@ function botNotices(bot, foe, d, now) {
 function _getBotTargetBase(bot) {
   if (window.PVP_BATTLE_SIM?.active) return window.PVP_BATTLE_SIM.target(bot);
   if (inLobby) return null;                                        // nobody fights there
-  const now = Date.now(), attacker = bot.state === 'dday_attacker', human = wantsHumans(), full = !myTurnFree(bot, now), near = [];
+  const now = Date.now(), attacker = bot.marchTo != null, human = wantsHumans(), full = !myTurnFree(bot, now), near = [];
   for (const foe of botFoes(bot)) {
     const d = Math.hypot(foe.x - bot.x, foe.z - bot.z);
     if ((attacker && d > 55) || !botNotices(bot, foe, d, now)) continue;
@@ -440,7 +440,7 @@ function botShoots(bot, T, move) {
   const power = bot._gunAbilityPower?.weapon === w.id ? bot._gunAbilityPower : null, volley = bot._gunAbilityVolley?.weapon === w.id ? bot._gunAbilityVolley : null;
   // An automatic fires a burst at its real rate, then pauses; anything else one shot at a time. Backing away it does not wait so long.
   const pause = tune.fireMin + Math.random() * tune.fireRand;
-  const every = volley ? volley.delay : (bot.state === 'dday_attacker' ? Math.max(w.fireRate, 500) + Math.random() * 400
+  const every = volley ? volley.delay : (bot.marchTo != null ? Math.max(w.fireRate, 500) + Math.random() * 400
     : bot._kiting ? Math.max(w.fireRate, Math.min(520, tune.fireMin)) + Math.random() * Math.min(260, tune.fireRand)
     : w.auto ? bot.burstLeft > 0 ? Math.max(55, w.fireRate) : pause : Math.max(w.fireRate, pause)) * (buff?.rate || 1);
   const shotId = power?.id || volley?.id || w.id;
