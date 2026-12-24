@@ -13,8 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const GAME = path.join(__dirname, '..', 'public', 'game.js');
-const src = fs.readFileSync(GAME, 'utf8');
+const src = require('../game-source').join();
 const THREE = require('../public/three.min.js');
 global.PVP_SHOP_CATALOG = require('../public/shop-catalog.js');
 global.PVP_SHOP_CATALOG.showArchivedSkins = true;   // keep checking the archived skins' models and equips
@@ -124,7 +123,7 @@ try {
   const site = stack.find(l => l.includes('public/game.js')) || stack[1] || '';
   console.log('BOOT FAILED\n');
   console.log('   ' + e.name + ': ' + e.message);
-  if (site) console.log('   at' + site.replace(/^\s*at/, ''));
+  if (site) console.log('   at' + site.replace(/^\s*at/, '').replace(/public\/game\.js:(\d+)/, (m, line) => require('../game-source').whereIs(Number(line))));
   console.log('\n   Everything after that line never ran, and node --check still passes:');
   console.log('   this is a runtime failure during module evaluation, not a syntax error.');
 }
@@ -4710,7 +4709,7 @@ if (ok && process.argv.includes('--sample')) {
 
 if (ok && process.argv.includes('--bins')) {
   // The weapon-swap trashcans stand in the Shooting Range: not in the lobby (it has the WEAPONS button), and never in a match.
-  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'game.js'), 'utf8');
+  const src = require('../game-source').join();
   const out = vm.runInThisContext(`(() => {
     const issues = [];
     const save = { started: gameStarted, lobby: inLobby, dead: isDead, match, pos: camera.position.clone(), near: nearTrashcan };
@@ -7314,7 +7313,7 @@ if (ok && process.argv.includes('--mosquito')) {
 
 if (ok && process.argv.includes('--mobile')) {
   const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
-  const html = read('index.html'), js = read('game.js'), hub = read('loadout-hub.css'), issues = [];
+  const html = read('index.html'), js = require('../game-source').join(), hub = read('loadout-hub.css'), issues = [];
   const need = (cond, what) => { if (!cond) issues.push(what); };
   // turning the phone: the page may not zoom out around a canvas that is still the old width
   need(/name="viewport" content="[^"]*minimum-scale=1\.0/.test(html), 'the viewport must pin minimum-scale=1.0');

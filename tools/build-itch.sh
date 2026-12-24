@@ -51,6 +51,8 @@ echo "==> staging"
 rm -rf "$STAGE" "$ZIP"
 mkdir -p "$STAGE"
 for f in "${FILES[@]}"; do
+  # The game itself may be cut into the files of public/game/ (game-source.js).
+  if [ "$f" = game.js ]; then node "$ROOT/game-source.js" "$SRC" > "$STAGE/game.js"; continue; fi
   [ -f "$SRC/$f" ] || { echo "MISSING: public/$f" >&2; exit 1; }
   mkdir -p "$STAGE/$(dirname "$f")"
   cp "$SRC/$f" "$STAGE/$f"
@@ -67,7 +69,7 @@ done
 # Say plainly when the bundle contains work that isn't committed, so nobody
 # uploads a colleague's half-built map by accident.
 if [ "$FROM_HEAD" = 0 ]; then
-  DIRTY="$(git diff --name-only HEAD -- $(printf 'public/%s ' "${FILES[@]}") 2>/dev/null || true)"
+  DIRTY="$(git diff --name-only HEAD -- $(printf 'public/%s ' "${FILES[@]}") public/game 2>/dev/null || true)"
   if [ -n "$DIRTY" ]; then
     echo
     echo "!! WARNING: bundling UNCOMMITTED changes in:" >&2

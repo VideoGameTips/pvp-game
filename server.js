@@ -40,12 +40,13 @@ const io = new Server(server, { cors: { origin: '*' } });
 // vendor bundles are left alone — they never change and they are large.
 // Every script and style of the page is versioned (#81), a hand-written ?v= is replaced: a script without one paired a new game.js with up to
 // four hours of yesterday's shop-catalog.js from the browser's own cache (max-age=14400).
+const GAME = require('./game-source');
 const VENDOR_JS = ['three.min.js', 'socket.io.min.js'];      // (and the styles: a new page with yesterday's look is as broken as with yesterday's script)
 const SCRIPT_SRC = /(<(?:script\s+src|link\s+rel="stylesheet"\s+href)=")([^"?:]+\.(?:js|css))(?:\?v=[^"]*)?(")/g;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 function buildToken() {                                       // every script and style there is (the game fetches some later, with the page's version), and the page itself
   let h = 2166136261;
-  for (const f of fs.readdirSync(PUBLIC_DIR).filter(f => /\.(js|css)$/.test(f) || f === 'index.html')) {
+  for (const f of new Set([...fs.readdirSync(PUBLIC_DIR).filter(f => /\.(js|css)$/.test(f) || f === 'index.html'), ...GAME.files()])) {
     try {
       const st = fs.statSync(path.join(PUBLIC_DIR, f));
       h = (Math.imul(h ^ st.size, 16777619) ^ Math.floor(st.mtimeMs)) >>> 0;
@@ -87,6 +88,22 @@ app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (r
     res.type('html').send(own in PAGES ? html.replace('<head>', '<head>\n  <base href="/pvp/" />') : html);
   } catch (e) { next(); }      // fall through to the static handler
 });
+
+// The scripts, without their comments (game-source.js): a fifth less to download. game.js may be cut into the files of public/game/.
+const _plain = new Map();              // name -> { mark: sizes and times of its files, text }
+function plainScript(name) {
+  const from = name === 'game.js' ? GAME.files() : [name], mark = from.map(f => { const st = fs.statSync(path.join(PUBLIC_DIR, f)); return st.size + '.' + Math.floor(st.mtimeMs); }).join('-');
+  let kept = _plain.get(name);
+  if (kept?.mark !== mark) _plain.set(name, kept = { mark, text: name === 'game.js' ? GAME.served() : GAME.withoutComments(fs.readFileSync(path.join(PUBLIC_DIR, name), 'utf8')) });
+  return kept;
+}
+app.get(/^\/[\w-]+\.js$/, (req, res, next) => {          // (not three.min.js and the other vendor files: they have a dot more)
+  try {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('js').send(plainScript(req.path.slice(1)).text);           // (express names the version of a text by itself: an unchanged one is a 304)
+  } catch (e) { next(); }                                  // no such file: the static handler says so
+});
+for (const f of [...fs.readdirSync(PUBLIC_DIR).filter(f => /^[\w-]+\.js$/.test(f)), 'game.js']) plainScript(f);      // now, and not while a match waits for it
 
 app.use(express.static('public', {
   setHeaders(res, filePath) {

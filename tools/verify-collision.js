@@ -20,7 +20,7 @@ const THREE = require('../public/three.min.js');
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(process.env.GAME_JS || path.join(__dirname, '..', 'public', 'game.js'), 'utf8');
+const src = process.env.GAME_JS ? fs.readFileSync(process.env.GAME_JS, 'utf8') : require('../game-source').join();
 
 function fnBlock(name) {
   const m = src.match(new RegExp('^function ' + name + '\\(', 'm'));
