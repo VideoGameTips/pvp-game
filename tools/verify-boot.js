@@ -7030,7 +7030,7 @@ if (ok && process.argv.includes('--octagon')) {
     return issues;
   })()`);
   if (!/NEW_MAP_IDS\.push\('octagon', 'octagon_fort'\)/.test(serverSrc)) issues.push('server.js does not list the two maps');
-  if (!/octagon-maps\.js/.test(html)) issues.push('index.html does not load the map file');
+  if (!PAGE.all.includes('octagon-maps.js')) issues.push('map-list.js does not name the map file');
   console.log('OCTAGON checks: pools, clear pads, no pad-to-pad sight, mirrored sides, every named spot reachable, upper floor by stairs or ramps, no way out');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
@@ -7106,7 +7106,7 @@ if (ok && process.argv.includes('--coremaps')) {
     return issues;
   })()`);
   if (!/'foundry_core', 'sky_dockyard'/.test(serverSrc) || !/'alpha', 'big_alpha', 'ascend', 'siege'/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('big_alpha'\)/.test(serverSrc) || !/'wasteland', 'big_alpha'/.test(serverSrc)) issues.push('server.js does not list the maps and their pools');
-  if (!/core-maps\.js/.test(html) || !/story-maps\.js/.test(html)) issues.push('index.html does not load the map files');
+  if (!PAGE.all.includes('core-maps.js') || !PAGE.all.includes('story-maps.js')) issues.push('map-list.js does not name the map files');
   if (!/'aftermath', 'infinity'\); MAP_IDS/.test(serverSrc) || !/FIVE_NEW_MAP_IDS\.push\('aftermath', 'infinity'\)/.test(serverSrc) || !/'big_alpha', 'aftermath', 'infinity'\]/.test(serverSrc)) issues.push('server.js does not list Aftermath and Infinity in their pools');
   console.log('CORE MAPS checks: pools, clear pads, no pad-to-pad sight, half-turn symmetry, every named spot reachable on foot, real drops');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
