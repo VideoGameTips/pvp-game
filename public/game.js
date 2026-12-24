@@ -22453,7 +22453,7 @@ function buildPotatoDefault() {
   oct(M.mid, 0.012, 0.012, 0.016, 0, 0.060, 0.090, 0); box(M.pale, 0.004, 0.012, 0.004, 0, 0.072, 0.090, 0, 0, 0.5);
   plate(M.black, 0.028, [[-0.170, -0.012], [-0.130, -0.012], [-0.134, -0.074], [-0.164, -0.074]]);
   grip(-0.034, 0.030); bits.grain(-0.034, 0.030, 0.0352);
-  irons(0.072, 0.040, -0.296, 0.052, 0.038);
+  irons(0.088, 0.040, -0.296, 0.052, 0.038);            // (over the needle of the gauge, which stood on the target)
   return finish(0.014, -0.350, 0.034);
 }
 function buildFoamDefault() {
@@ -22827,8 +22827,9 @@ function buildFlareDefault() {
   };
   return g;
 }
-function buildDartGunDefault() { const { g, M, rod, oct } = lpPistol({ len: 0.180, slide: 0x2f9e8f, frame: 0x2e3036, accent: 0xff981c });
-  oct(M.pale, 0.016, 0.016, 0.060, 0, 0.062, -0.020); rod(M.brass, 0.0044, -0.168, -0.130, 0.022); const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.0064, 0), M.brass); tip.position.set(0, 0.022, -0.172); tip.userData.noSmooth = true; g.add(tip); g._flash.position.set(0, 0.022, -0.190); return g; }
+function buildDartGunDefault() { const { g, M, rod, oct, irons } = lpPistol({ len: 0.180, slide: 0x2f9e8f, frame: 0x2e3036, accent: 0xff981c });
+  oct(M.pale, 0.016, 0.016, 0.060, 0, 0.062, -0.020); irons(0.090, 0.004, -0.044, 0.076, 0.076);   // you aim over the canister
+  rod(M.brass, 0.0044, -0.168, -0.130, 0.022); const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.0064, 0), M.brass); tip.position.set(0, 0.022, -0.172); tip.userData.noSmooth = true; g.add(tip); g._flash.position.set(0, 0.022, -0.190); return g; }
 // ⚡ TASER, the default model: a low-poly yellow stun pistol off Andy's photo, with no names or labels on it: a deep yellow
 // body with the guard cut through it, a black wire cartridge on the nose, a black battery pack clipped under the grip, the
 // safety paddle at the back, a striped hazard panel and a clear lamp under the front. A reload drops the cartridge off.
@@ -23168,6 +23169,8 @@ function buildChronoDefault() {
   const { g, M, box, oct, light } = lpPistol({ len: 0.180, slide: 0xc9a24a, frame: 0x2a2c3a, accent: 0x8a9cff });
   const face = new THREE.Group(); face.position.set(0, 0.062, -0.030); g.add(face);
   gpMesh(face, new THREE.TorusGeometry(0.022, 0.0042, 4, 8), M.brass, 0, 0, 0, 0, Math.PI / 2);
+  box(M.pale, 0.004, 0.006, 0.006, 0, 0.090, -0.030);                                                    // you aim over the clock: a bead on top of it
+  g._sightLine = { space: g, rear: new THREE.Vector3(0, 0.094, 0.058), front: new THREE.Vector3(0, 0.094, -0.030) };
   const hands = [[0.016, 0.0028], [0.011, 0.0036]].map(([len, w]) => { const h = new THREE.Group(); face.add(h); gpBox(h, light.core, w, len, w, 0, len / 2, 0); return h; });
   g._tick = (dt, now) => { hands[0].rotation.x = -now * 2.6; hands[1].rotation.x = -now * 0.4; };
   return lpSharp(g);
@@ -29967,6 +29970,7 @@ function buildUmbrella()   {
   const canopyMat = new THREE.MeshLambertMaterial({ color: 0x3344aa });
   gpMesh(g, new THREE.CylinderGeometry(0.008, 0.008, 0.34, 8), shaftMat, 0, 0, 0, Math.PI/2);
   gpMesh(g, new THREE.ConeGeometry(0.12, 0.06, 8), canopyMat, 0, 0, -0.17, -Math.PI/2);
+  g._greebled = true;                                                      // (not a gun: no side plates and pins on the cloth)
   g.position.set(0.14, -0.12, -0.3); return g;
 }
 function buildYoyo()       {
@@ -29975,6 +29979,7 @@ function buildYoyo()       {
   const stringMat = new THREE.MeshLambertMaterial({ color: 0xeeeeee });
   gpMesh(g, new THREE.CylinderGeometry(0.05, 0.05, 0.022, 16), yoMat, 0, -0.05, -0.18, 0, 0, Math.PI/2);
   gpMesh(g, new THREE.CylinderGeometry(0.002, 0.002, 0.15, 4), stringMat, 0, 0.02, -0.13);
+  g._greebled = true;
   g.position.set(0.12, -0.10, -0.25); return g;
 }
 function makeChainMaulCable(count, radius, ballRadius, style) {
@@ -30621,7 +30626,7 @@ function buildHamburger() {
     seed.position.set(Math.cos(a) * R * 0.45, 0.045, Math.sin(a) * R * 0.45);
     seed.scale.set(1, 0.5, 1.6); g.add(seed);
   }
-  g.scale.set(0.85, 0.85, 0.85);
+  g.scale.set(0.85, 0.85, 0.85); g._greebled = true;                       // (food, not a gun: no plates on the bun)
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
@@ -37544,8 +37549,9 @@ function toggleADS() {
   setADS(!isADS);
 }
 
-// Guns that are aimed down a scope: the lens fills the screen, with no crosshair and no gun in view.
-const SCOPED_WEAPONS = new Set(['srx', 'crossbow', 'sentinel', 'longbow']);
+// Guns that are aimed down a scope: the lens fills the screen, with no crosshair and no gun in view. (The scope on the model is a solid tube:
+// a gun that has one and is not in here hides what it aims at.)
+const SCOPED_WEAPONS = new Set(['srx', 'crossbow', 'sentinel', 'longbow', 'amr', 'barrett', 'air_rifle', 'phase_rifle']);
 function isScopedWeapon(w) { return !!w && SCOPED_WEAPONS.has(w.baseId || w.id); }
 
 // ── 👁 Seeing what somebody else's weapon is doing ───────────────────────────────────────────────────────────────────
@@ -37577,7 +37583,7 @@ function _scopeStrength(mesh, aim) {
   _aimToMe.set(camera.position.x - mesh.position.x, camera.position.y - mesh.position.y - 1.6, camera.position.z - mesh.position.z).normalize();   // from their eye
   return scopeStrengthAt(Math.acos(Math.max(-1, Math.min(1, _aimDir.set(dir.x, dir.y, dir.z).normalize().dot(_aimToMe)))));
 }
-const GLINT_WEAPONS = new Set([...SCOPED_WEAPONS, 'barrett']);
+const GLINT_WEAPONS = new Set(['srx', 'crossbow', 'sentinel', 'longbow', 'barrett']);   // (the others with a scope do not give you away)
 function isGlintWeapon(w) { return !!w && GLINT_WEAPONS.has(w.baseId || w.id); }
 const DEFLECT_FLASH = { ms: 360, color: 0xe4f3ff };               // the flash as a Deflect starts
 const DEFLECT_GLOW = { color: 0x8fc8ff, opacity: 0.95, pulseHz: 7 };
