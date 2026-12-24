@@ -11714,346 +11714,146 @@ function _gbRampUp(name, x0, z0, ux, uz, w, y0, rise, run, color) {
 }
 
 // White-grid concepts: every visible piece is either floor, cover, a ramp, or a supported deck.
+const CONCEPT_LOOK = { _gridConcept: true, _skyColor: 0xc4d6e5, _duelLook: { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' } };
 const CONCEPT_WHITE = new THREE.MeshLambertMaterial({ map: _duelGridTexture('#ffffff', '#d0d0d0', '#ababab'), flatShading: true });
 const CONCEPT_METAL = new THREE.MeshStandardMaterial({ map: CONCEPT_WHITE.map, color:0xa4b9ca, metalness:.43, roughness:.43 });
-const CONCEPT_ENTRY_WIDTH = 3.6, CONCEPT_ENTRY_HEIGHT = 3.2;
-// X coordinates at the positive-Z end; mirror them unless the cover calls for different exits.
-const CONCEPT_ENTRY_OFFSETS = {
-};
-const CONCEPT_ENEMY_ENTRY_OFFSETS = {
-};
-function buildWhiteConcept(name, w, d, cut, layout, screenInset, options = {}) {
-  registerMap(name);
-  setMapBounds(name, w, d);
-  const group = MAP_GROUPS[name], hx = w / 2, hz = d / 2;
-  const outline = cut ? [[-hx+cut,-hz],[hx-cut,-hz],[hx,-hz+cut],[hx,hz-cut],[hx-cut,hz],[-hx+cut,hz],[-hx,hz-cut],[-hx,-hz+cut]]
-    : [[-hx,-hz],[hx,-hz],[hx,hz],[-hx,hz]];
-  const shape = new THREE.Shape(outline.map(([x,z]) => new THREE.Vector2(x,-z)));
-  const geo = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i=0;i<pos.count;i++) uv.setXY(i,pos.getX(i)/4,pos.getZ(i)/4);
-  const floor = new THREE.Mesh(geo, CONCEPT_WHITE); floor.receiveShadow = true; group.add(floor);
-  MAP_VOID[name] = { halfX:hx, halfZ:hz, killY:-9, far:12,
-    inside:(x,z)=>Math.abs(x)<=hx && Math.abs(z)<=hz && Math.abs(x)+Math.abs(z)<=hx+hz-cut+1e-6 };
-  const box = (x,z,width,depth,top,bottom=0,angle=0,surface=null) =>
-    addMapBox(name,x,(top+bottom)/2,z,width,top-bottom,depth,0xffffff,angle,1,surface);
-  for (let i=0;i<outline.length;i++) {
-    const [x,z]=outline[i], [u,v]=outline[(i+1)%outline.length];
-    box((x+u)/2,(z+v)/2,Math.hypot(u-x,v-z)+.75,1.2,10,0,Math.atan2(z-v,u-x));
-  }
-  const spawnX=Math.floor(w*.17), spawnZ=hz-2.15;
-  MAP_SPAWNS[name]={ ally:{x0:-spawnX,x1:spawnX,z0:spawnZ-.55,z1:spawnZ+.55},
-    enemy:{x0:-spawnX,x1:spawnX,z0:-spawnZ-.55,z1:-spawnZ+.55} };
-  const screenZ = hz-screenInset, screenHalf = spawnX+1.4;
-  const entries = group._spawnEntries = [];
-  const entryWall = (x,z,width,depth,top) => {
-    const offsets = CONCEPT_ENTRY_OFFSETS[name] || [0];
-    const centers = z>0 ? offsets : (CONCEPT_ENEMY_ENTRY_OFFSETS[name] || offsets.map(a=>-a)).slice().sort((a,b)=>a-b);
-    const headroom = Math.min(CONCEPT_ENTRY_HEIGHT,top-.4);
-    let start = x-width/2;
-    for (const c of centers) {
-      const end = c-CONCEPT_ENTRY_WIDTH/2;
-      box((start+end)/2,z,end-start,depth,headroom);
-      start = c+CONCEPT_ENTRY_WIDTH/2;
-    }
-    const end = x+width/2;
-    box((start+end)/2,z,end-start,depth,headroom);
-    box(x,z,width,depth,top,headroom);
-    entries.push({z,depth,centers,headroom});
-  };
-  const layoutBox = (x,z,width,depth,top,bottom=0,surface=null) => {
-    // Some blueprints already have a full-width wall here. Cut that wall instead
-    // of adding a separate screen in front of it.
-    if (options.spawnScreens!==false && !bottom && depth<=2.16 && top>=3 &&
-        Math.abs(Math.abs(z)-screenZ)<=2.2 && width/2-Math.abs(x)>=screenHalf) {
-      entryWall(x,z,width,depth,top);
-    } else box(x,z,width,depth,top,bottom,0,surface);
-  };
-
-  const ramp = (x,z,dx,dz,run,rise,width) => {
-    const next=group.children.length;
-    addRamp(name,x,z,dx,dz,{run,rise,width,landing:0,color:0xffffff});
-    const mesh=group.children[next], {position,normal,uv}=mesh.geometry.attributes;
-    for(let i=0;i<position.count;i++) {
-      const px=position.getX(i), py=position.getY(i), pz=position.getZ(i);
-      if(Math.abs(normal.getZ(i))>.5)uv.setXY(i,px/4,py/4);
-      else if(Math.abs(normal.getX(i))>.95)uv.setXY(i,pz/4,py/4);
-      else uv.setXY(i,px*Math.hypot(1,normal.getY(i)>0?rise/run:0)/4,pz/4);
-    }
-    mesh.material.dispose();mesh.material=CONCEPT_WHITE;
-  };
-  layout({box:layoutBox,ramp});
-  for (const side of options.spawnScreens===false ? [] : [-1,1]) {
-    if (!entries.some(e=>Math.sign(e.z)===side)) entryWall(0,side*screenZ,2*screenHalf,1.2,5.8);
-  }
-  // The carrier's open lower deck has no central cover to stop a shot through both doors.
-  if (name==='titan_carrier') for (const side of [-1,1]) box(0,side*(hz-12),5.4,1.2,3);
-  _gridDress(name,CONCEPT_WHITE);
-  for(const mesh of group.children) if(mesh!==floor && mesh.visible) mesh.castShadow=mesh.receiveShadow=true;
-  group._gridConcept = true;
-  group._skyColor = 0xc4d6e5;
-  group._duelLook = { floor:'#ffffff', fine:'#dedede', bold:'#9e9e9e', low:'#d6d6d6', tall:'#b4b4b4', accent:'#c2c2c2', wall:'#aaaaaa' };
-}
-
-// 🧱 The six 10v10 maps, V2 BLUEPRINTS. Written in the sheet's own coordinates: X east, Z south, Y up, one unit one metre, a cuboid [x1..x2, y1..y2, z1..z2] fills every cell in it, and layer y
-// spans (y-1) to y metres above the ground (layer 1 sits on the floor). Buildings are hollow shells (walls, a roof, openings cut for doors and windows); nothing is filled solid.
-// Differences from the sheet, all so that the engine can play it: the engine's ground is one plane at 0, so the LOWEST walkable level of a map is 0 (on Fracture Canyon that is the cliff top and
-// the bridges are ground, on Titan Carrier it is the hangar floor with the flight deck 12 m above it); a ramp can only start on that ground; building floors are flush with the street (no 1 m
-// plinth, which bots cannot step onto); upper floors are reached by a real ramp, and the floors above 14 m that the sheet adds (tower tops, keep roof) are left out.
-const _sbRects = (rect, holes) => {                         // rect [a1,a2,b1,b2] (inclusive) minus holes -> the pieces left
-  let out = [rect];
-  for (const h of holes) {
-    const next = [];
-    for (const r of out) {
-      const a1 = Math.max(r[0], h[0]), a2 = Math.min(r[1], h[1]), b1 = Math.max(r[2], h[2]), b2 = Math.min(r[3], h[3]);
-      if (a1 > a2 || b1 > b2) { next.push(r); continue; }
-      if (r[0] < a1) next.push([r[0], a1 - 1, r[2], r[3]]);
-      if (a2 < r[1]) next.push([a2 + 1, r[1], r[2], r[3]]);
-      if (r[2] < b1) next.push([a1, a2, r[2], b1 - 1]);
-      if (b2 < r[3]) next.push([a1, a2, b2 + 1, r[3]]);
-    }
-    out = next;
-  }
-  return out;
-};
+// A map drawn on a 1 m sheet W across and D deep: rects are its floor, as rows of squares [x0, x1, z0, z1], and past them you fall. layout() puts
+// everything on it; its ramp(x, z, dir, run, rise, width) has the foot's middle at sheet (x, z) and climbs toward N, S, E or W.
 function buildBlueprintMap(name, W, D, o, layout) {
-  registerMap(name); setMapBounds(name, W, D);
-  const group = MAP_GROUPS[name], hx = W / 2, hz = D / 2;
-  const gx = x => x - hx, gz = z => z - hz;                  // sheet X -> game x, sheet Z -> game z
-  const rects = o.rects || [[0, W - 1, 0, D - 1]];
-  const uvFlat = (geo, ox, oz) => { const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + ox) / 4, (p.getZ(i) + oz) / 4); };
+  setMapBounds(name, W, D);
+  const group = MAP_GROUPS[name], hx = W / 2, hz = D / 2, rects = o.rects || [[0, W - 1, 0, D - 1]];
   for (const [a, b, c, d] of rects) {                        // the ground: one grid-textured plane per patch
-    const w = b - a + 1, dd = d - c + 1, geo = new THREE.PlaneGeometry(w, dd).rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(geo, CONCEPT_WHITE); uvFlat(geo, gx(a + w / 2), gz(c + dd / 2)); m.position.set(gx(a + w / 2), 0, gz(c + dd / 2)); m.receiveShadow = true; group.add(m);
+    const w = b - a + 1, dd = d - c + 1, x = a + w / 2 - hx, z = c + dd / 2 - hz, geo = new THREE.PlaneGeometry(w, dd).rotateX(-Math.PI / 2);
+    const { position, uv } = geo.attributes, m = new THREE.Mesh(geo, CONCEPT_WHITE);
+    for (let i = 0; i < position.count; i++) uv.setXY(i, (position.getX(i) + x) / 4, (position.getZ(i) + z) / 4);
+    m.position.set(x, 0, z); m.receiveShadow = true; group.add(m);
   }
-  MAP_VOID[name] = { halfX: hx, halfZ: hz, killY: o.killY == null ? -9 : o.killY, far: 12,
-    rects: rects.map(([a, b, c, d]) => ({ x0: gx(a), x1: gx(b + 1), z0: gz(c), z1: gz(d + 1) })) };
-  // the primitives the layouts are written with
-  const C = (x1, x2, y1, y2, z1, z2) => addMapBox(name, gx((x1 + x2 + 1) / 2), (y1 - 1 + y2) / 2, gz((z1 + z2 + 1) / 2), x2 - x1 + 1, y2 - y1 + 1, z2 - z1 + 1, 0xffffff);
-  const vis = (x1, x2, y0, y1, z1, z2, color = 0xffffff) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1 + 1, y1 - y0, z2 - z1 + 1), new THREE.MeshLambertMaterial({ color })); m.position.set(gx((x1 + x2 + 1) / 2), (y0 + y1) / 2, gz((z1 + z2 + 1) / 2)); group.add(m); return m; };   // looks, no collision
-  const plane = (x1, x2, z1, z2, y, color, opacity = 1) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1 + 1, z2 - z1 + 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity })); m.position.set(gx((x1 + x2 + 1) / 2), y, gz((z1 + z2 + 1) / 2)); group.add(m); return m; };
-  const wallXY = (x1, x2, y1, y2, z1, z2, holes = []) => { for (const r of _sbRects([x1, x2, y1, y2], holes)) C(r[0], r[1], r[2], r[3], z1, z2); };   // a wall running along X: holes are [x1,x2,y1,y2]
-  const wallZY = (x1, x2, y1, y2, z1, z2, holes = []) => { for (const r of _sbRects([z1, z2, y1, y2], holes)) C(x1, x2, r[2], r[3], r[0], r[1]); };   // a wall running along Z: holes are [z1,z2,y1,y2]
-  const slab = (x1, x2, y, z1, z2, holes = []) => { for (const r of _sbRects([x1, x2, z1, z2], holes)) C(r[0], r[1], y, y, r[2], r[3]); };           // a floor or roof: holes are [x1,x2,z1,z2]
-  // a hollow building: four walls of thickness 1, layers y1..y2; openings [side, a, b, ya, yb] (side N S E W; a..b along that wall; ya..yb in layers)
-  const shell = (x1, x2, z1, z2, y1, y2, openings = []) => {
-    const hs = side => openings.filter(p => p[0] === side).map(p => [p[1], p[2], p[3], p[4]]);
-    wallXY(x1, x2, y1, y2, z1, z1, hs('N')); wallXY(x1, x2, y1, y2, z2, z2, hs('S'));
-    if (z2 - z1 > 1) { wallZY(x1, x1, y1, y2, z1 + 1, z2 - 1, hs('W')); wallZY(x2, x2, y1, y2, z1 + 1, z2 - 1, hs('E')); }
-  };
-  const door = (side, a, b, h = 4) => [side, a, b, 1, h];
-  const ramp = (X, Z, dir, run, rise, width) => {            // the foot's middle at sheet (X, Z), climbing toward dir (N S E W)
-    const dx = dir === 'E' ? 1 : dir === 'W' ? -1 : 0, dz = dir === 'S' ? 1 : dir === 'N' ? -1 : 0, next = group.children.length;
-    addRamp(name, gx(X), gz(Z), dx, dz, { run, rise, width, landing: 0, color: 0xffffff });
-    const mesh = group.children[next], { position, normal, uv } = mesh.geometry.attributes;
-    for (let i = 0; i < position.count; i++) {
-      const px = position.getX(i), py = position.getY(i), pz = position.getZ(i);
-      if (Math.abs(normal.getZ(i)) > .5) uv.setXY(i, px / 4, py / 4);
-      else if (Math.abs(normal.getX(i)) > .95) uv.setXY(i, pz / 4, py / 4);
-      else uv.setXY(i, px * Math.hypot(1, normal.getY(i) > 0 ? rise / run : 0) / 4, pz / 4);
-    }
-    mesh.material.dispose(); mesh.material = CONCEPT_WHITE;
-  };
-  layout({ C, vis, plane, wallXY, wallZY, slab, shell, door, ramp, rects, W, D });
-  // the edge: a wall round the whole map (the void maps keep their drop, the wall only stops the world ending at the sheet's edge)
-  if (o.border) { const T = 1.2, H = 12; for (const [x, z, w, d] of [[0, -hz - T / 2, W + 2 * T, T], [0, hz + T / 2, W + 2 * T, T], [-hx - T / 2, 0, T, D], [hx + T / 2, 0, T, D]]) addMapBox(name, x, H / 2 - 1, z, w, H + 1, d, 0xffffff); }
-  const sp = ([cx, cz, hw, hd]) => ({ x0: gx(cx - hw), x1: gx(cx + hw), z0: gz(cz - hd), z1: gz(cz + hd) });
-  MAP_SPAWNS[name] = { ally: sp(o.spawnB), enemy: sp(o.spawnA) };                      // team A is the low-coordinate end, B the high
+  MAP_VOID[name] = { halfX: hx, halfZ: hz, killY: o.killY == null ? -9 : o.killY, far: 12, rects: rects.map(([a, b, c, d]) => ({ x0: a - hx, x1: b + 1 - hx, z0: c - hz, z1: d + 1 - hz })) };
+  const toward = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  layout({ rects, ramp: (x, z, dir, run, rise, width) => gridRamp(name, x - hx, z - hz, ...toward[dir], run, rise, width) });
+  const pad = ([x, z, hw, hd]) => ({ x0: x - hw - hx, x1: x + hw - hx, z0: z - hd - hz, z1: z + hd - hz });
+  MAP_SPAWNS[name] = { ally: pad(o.spawnB), enemy: pad(o.spawnA) };                      // team A is the low-coordinate end, B the high
   _gridDress(name, CONCEPT_WHITE);
   for (const mesh of group.children) if (mesh.isMesh && mesh.visible) mesh.castShadow = mesh.receiveShadow = true;
-  group._gridConcept = true;
-  group._skyColor = 0xc4d6e5;
-  group._duelLook = { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' };
+  Object.assign(group, CONCEPT_LOOK);
 }
 
 // 🆕 FRESH GRID: the blank arena every normal mode plays while the maps are being remade.
 registerMap('fresh_grid');
 planOwnMap('fresh_grid', () => { buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [], macro: [], macroRamps: [] }); _gridDress('fresh_grid'); });
 
-// Forge: the sheet specifies a 32 x 32 grid and a stepped, four-lobed footprint,
-// not per-block coordinates. Contiguous blocks are combined into static meshes.
-function buildForgeMap() {
-  const outline=[[-3,-16],[3,-16],[3,-13],[7,-13],[7,-12],[10,-12],
-    [10,-10],[12,-10],[12,-7],[13,-7],[13,-3],[16,-3],[16,3],
-    [13,3],[13,7],[12,7],[12,10],[10,10],[10,12],[7,12],[7,13],
-    [3,13],[3,16],[-3,16],[-3,13],[-7,13],[-7,12],[-10,12],
-    [-10,10],[-12,10],[-12,7],[-13,7],[-13,3],[-16,3],[-16,-3],
-    [-13,-3],[-13,-7],[-12,-7],[-12,-10],[-10,-10],[-10,-12],
-    [-7,-12],[-7,-13],[-3,-13]];
-  buildBlueprintMap('forge',32,32,{
-    rects:[[13,18,0,2],[9,22,3,3],[6,25,4,5],[4,27,6,8],[3,28,9,12],
-      [0,31,13,18],[3,28,19,22],[4,27,23,25],[6,25,26,27],[9,22,28,28],[13,18,29,31]],
-    spawnA:[16,2,2,.6],spawnB:[16,30,2,.6],
-  },({ramp})=>{
-    const block=(x,z,w,d,top,base=0)=>addMapBox('forge',x,(top+base)/2,z,w,top-base,d,0xffffff);
-    const deck=(x,z,w,d)=>block(x,z,w,d,4,3.5);
-    for(let i=0;i<outline.length;i++) {
-      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
-      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,6);
-    }
-    deck(0,0,8,8);
-    block(0,0,3,3,3.5);
-    // A hollow, rectangular tower above a walkable central platform.
-    for(const x of [-1.5,1.5])block(x,0,1,4,12,4);
-    block(0,0,2,4,6,4);block(0,0,2,4,12,10);
-    for(const side of [-1,1]) {
-      deck(0,side*9.5,16,3);deck(side*9.5,0,3,16);
-      deck(0,side*6,3,4);deck(side*6,0,4,3);
-      block(side*2,-side*7,2,1,2);
-      for(const end of [-1,1]) {
-        deck(side*9,end*9,2,2);
-        block(side*9,end*9,1,1,3.5);
-        block(side*4.5,end*10,2,2,1.5);
-        ramp(16+side*6,16+end,end>0?'S':'N',7,4,3);
-      }
-    }
+// ── FORGE, ALLEYS, CITADEL, RAIL YARD ── four walled halls on a 1 m grid, W across and D long, drawn from the middle (x across, z from
+// spawn to spawn). corners: the outline from the middle of the north side to the middle of the east side; the other three quarters mirror it.
+// ground: the floor, as rows of squares [x0, x1, z0, z1]. draw() gets block(x, z, w, d, top, base), deck (a floor at `up`, with `under` of
+// headroom below it), wall(x, z, span, axis, gap) with a doorway in its middle, and ramp(x, z, dir, run, width) up to the decks.
+function hallMap(id, W, D, { corners, ground, wallTop, up, under, spawnHalf = 2, pois, note }, draw) {
+  registerMap(id);
+  planOwnMap(id, () => {
+    const quarter = (sx, sz) => corners.map(([x, z]) => [sx * x, sz * z]), doors = [];
+    const outline = [...quarter(1, 1), ...quarter(1, -1).reverse(), ...quarter(-1, -1), ...quarter(-1, 1).reverse()];
+    outline.unshift(outline.pop());
+    buildBlueprintMap(id, W, D, { rects: ground, spawnA: [W / 2, 2, spawnHalf, 0.6], spawnB: [W / 2, D - 2, spawnHalf, 0.6] }, sheet => {
+      const block = (x, z, w, d, top, base = 0) => addMapBox(id, x, (top + base) / 2, z, w, top - base, d, 0xffffff);
+      outline.forEach(([x, z], i) => {
+        const [u, v] = outline[(i + 1) % outline.length];
+        block((x + u) / 2, (z + v) / 2, Math.abs(u - x) + 0.5, Math.abs(v - z) + 0.5, wallTop);
+      });
+      draw({ block, deck: (x, z, w, d) => block(x, z, w, d, up, under),
+        wall: (x, z, span, axis, gap) => doors.push(openWall(block, x, z, span, axis, { gap, thick: 1, top: under, headroom: under > 4 ? 3.5 : 3 })),
+        ramp: (x, z, dir, run, width) => sheet.ramp(W / 2 + x, D / 2 + z, dir, run, up, width) });
+    });
+    MAP_POIS[id] = pois;
+    MAP_GROUPS[id].userData[note] = { grid: 1, outline, doors, upperY: up, underpass: under };
   });
-  MAP_POIS.forge=[['Central platform',0,3,4],['West ring',-9.5,0,4],
-    ['East ring',9.5,0,4],['North approach',0,-10,0],['South approach',0,10,0]];
-  MAP_GROUPS.forge.userData.forge={grid:1,outline,upperY:4,underpass:3.5};
 }
-registerMap('forge'); planOwnMap('forge', buildForgeMap);
+const BOTH = [-1, 1];
 
-// Alleys: 40 x 28 sheet, rotated so the long axis uses the existing team spawns.
-function buildAlleysMap() {
-  const outline=[[-4,-20],[4,-20],[4,-17],[14,-17],[14,17],[4,17],
-    [4,20],[-4,20],[-4,17],[-14,17],[-14,-17],[-4,-17]];
-  const doors=[];
-  buildBlueprintMap('alleys',28,40,{
-    rects:[[10,17,0,2],[0,27,3,36],[10,17,37,39]],
-    spawnA:[14,2,2,.6],spawnB:[14,38,2,.6],
-  },({ramp})=>{
-    const block=(x,z,w,d,top,base=0)=>addMapBox('alleys',x,(top+base)/2,z,w,top-base,d,0xffffff);
-    const deck=(x,z,w,d)=>block(x,z,w,d,4,3.5);
-    const wall=(x,z,span,axis)=>{
-      const gap=3,wing=(span-gap)/2;
-      for(const side of [-1,1]) {
-        const offset=side*(gap+wing)/2;
-        block(x+(axis==='x'?offset:0),z+(axis==='z'?offset:0),axis==='x'?wing:1,axis==='z'?wing:1,3.5);
-      }
-      block(x,z,axis==='x'?gap:1,axis==='z'?gap:1,3.5,3);
-      doors.push({x,z,axis,width:gap,height:3});
-    };
-    for(let i=0;i<outline.length;i++) {
-      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
-      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,6);
+hallMap('forge', 32, 32, {
+  corners: [[3, -16], [3, -13], [7, -13], [7, -12], [10, -12], [10, -10], [12, -10], [12, -7], [13, -7], [13, -3], [16, -3]],
+  ground: [[13, 18, 0, 2], [9, 22, 3, 3], [6, 25, 4, 5], [4, 27, 6, 8], [3, 28, 9, 12], [0, 31, 13, 18], [3, 28, 19, 22], [4, 27, 23, 25], [6, 25, 26, 27], [9, 22, 28, 28], [13, 18, 29, 31]],
+  wallTop: 6, up: 4, under: 3.5, note: 'forge',
+  pois: [['Central platform', 0, 3, 4], ['West ring', -9.5, 0, 4], ['East ring', 9.5, 0, 4], ['North approach', 0, -10, 0], ['South approach', 0, 10, 0]],
+}, ({ block, deck, ramp }) => {
+  deck(0, 0, 8, 8);
+  block(0, 0, 3, 3, 3.5);
+  for (const x of [-1.5, 1.5]) block(x, 0, 1, 4, 12, 4);               // a hollow tower on a central platform you can walk on
+  block(0, 0, 2, 4, 6, 4); block(0, 0, 2, 4, 12, 10);
+  for (const side of BOTH) {
+    deck(0, side * 9.5, 16, 3); deck(side * 9.5, 0, 3, 16);
+    deck(0, side * 6, 3, 4); deck(side * 6, 0, 4, 3);
+    block(side * 2, -side * 7, 2, 1, 2);
+    for (const end of BOTH) {
+      deck(side * 9, end * 9, 2, 2);
+      block(side * 9, end * 9, 1, 1, 3.5);
+      block(side * 4.5, end * 10, 2, 2, 1.5);
+      ramp(side * 6, end, end > 0 ? 'S' : 'N', 7, 3);
     }
-    for(const side of [-1,1])for(const end of [-1,1]) {
-      const x=side*6.5,z=end*8;
-      for(const edge of [-1,1]) {
-        wall(x,z+edge*5,7,'x');wall(x+edge*3.5,z,10,'z');
-      }
-      deck(x,z,7.5,10.5);
-      block(side*10,-end*15,1.5,1,1.5);
-      // Offset the climbs: opposing ramps must not intersect in the main alley.
-      const rampZ=end*(side===end?11:5);
-      ramp(14-side*1.25,20+rampZ,side>0?'E':'W',4,4,2);
-    }
-    for(const side of [-1,1]) {
-      deck(0,side*8,6.5,3.5);
-      deck(side*6.5,0,3.5,6.5);
-    }
-    block(0,0,4,3,2.5);
-  });
-  MAP_POIS.alleys=[['West outer lane',-12,0,0],['East outer lane',12,0,0],
-    ['West roof crossing',-6.5,0,4],['East roof crossing',6.5,0,4],
-    ['North bridge',0,-8,4],['South bridge',0,8,4]];
-  MAP_GROUPS.alleys.userData.alleys={grid:1,outline,doors,upperY:4,underpass:3.5};
-}
-registerMap('alleys'); planOwnMap('alleys', buildAlleysMap);
+  }
+});
 
-// Citadel: the 48 x 40 sheet, with the long axis aligned to the team spawns.
-function buildCitadelMap() {
-  const outline=[[-4,-24],[4,-24],[4,-21],[8,-21],[8,-19],[12,-19],
-    [12,-17],[17,-17],[17,-4],[20,-4],[20,4],[17,4],[17,17],
-    [12,17],[12,19],[8,19],[8,21],[4,21],[4,24],[-4,24],
-    [-4,21],[-8,21],[-8,19],[-12,19],[-12,17],[-17,17],
-    [-17,4],[-20,4],[-20,-4],[-17,-4],[-17,-17],[-12,-17],
-    [-12,-19],[-8,-19],[-8,-21],[-4,-21]];
-  const doors=[];
-  buildBlueprintMap('citadel',40,48,{
-    rects:[[16,23,0,2],[12,27,3,4],[8,31,5,6],[3,36,7,19],
-      [0,39,20,27],[3,36,28,40],[8,31,41,42],[12,27,43,44],[16,23,45,47]],
-    spawnA:[20,2,2,.6],spawnB:[20,46,2,.6],
-  },({ramp})=>{
-    const block=(x,z,w,d,top,base=0)=>addMapBox('citadel',x,(top+base)/2,z,w,top-base,d,0xffffff);
-    const deck=(x,z,w,d)=>block(x,z,w,d,5,4.5);
-    const wall=(x,z,span,axis,gap=4)=>{
-      const wing=(span-gap)/2;
-      for(const side of [-1,1]) {
-        const offset=side*(gap+wing)/2;
-        block(x+(axis==='x'?offset:0),z+(axis==='z'?offset:0),axis==='x'?wing:1,axis==='z'?wing:1,4.5);
-      }
-      block(x,z,axis==='x'?gap:1,axis==='z'?gap:1,4.5,3.5);
-      doors.push({x,z,axis,width:gap,height:3.5});
-    };
-    for(let i=0;i<outline.length;i++) {
-      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
-      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,7);
-    }
-    for(const side of [-1,1]) {
-      wall(0,side*5,12,'x');wall(side*6,0,10,'z');
-      // The keep's climb passes below the side catwalk before reaching its roof.
-      ramp(20+side*11.25,24+side*3.5,side>0?'W':'E',5,5,2);
-      deck(side*11,0,3,18.5);
-      for(const end of [-1,1]) {
-        const x=side*11,z=end*12;
-        wall(x,z-3,6,'x',3);wall(x,z+3,6,'x',3);
-        wall(x+side*3,z,6,'z',3);
-        // This face carries the tower ramp; ground entry is through the other three faces.
-        block(x-side*3,z,1,6,4.5);
-        deck(x,z,6.5,6.5);
-        ramp(20+side*.75,24+z,side>0?'E':'W',7,5,2.5);
-        for(const dx of [-2,2])for(const dz of [-2,2])block(x+dx,z+dz,1,1,6.5,5);
-        block(side*6,end*17,2,2,1.5);
-      }
-    }
-    deck(0,0,12.5,10.5);
-    block(0,0,4,2,2.5);
-    for(const x of [-4,4])for(const z of [-3,3])block(x,z,1,1,7,5);
-  });
-  MAP_POIS.citadel=[['Keep roof',0,3,5],['West battlement',-11,0,5],
-    ['East battlement',11,0,5],['North approach',0,-17,0],['South approach',0,17,0]];
-  MAP_GROUPS.citadel.userData.citadel={grid:1,outline,doors,upperY:5,underpass:4.5};
-}
-registerMap('citadel'); planOwnMap('citadel', buildCitadelMap);
+hallMap('alleys', 28, 40, {
+  corners: [[4, -20], [4, -17], [14, -17]],
+  ground: [[10, 17, 0, 2], [0, 27, 3, 36], [10, 17, 37, 39]],
+  wallTop: 6, up: 4, under: 3.5, note: 'alleys',
+  pois: [['West outer lane', -12, 0, 0], ['East outer lane', 12, 0, 0], ['West roof crossing', -6.5, 0, 4], ['East roof crossing', 6.5, 0, 4], ['North bridge', 0, -8, 4], ['South bridge', 0, 8, 4]],
+}, ({ block, deck, wall, ramp }) => {
+  for (const side of BOTH) for (const end of BOTH) {
+    const x = side * 6.5, z = end * 8;
+    for (const edge of BOTH) { wall(x, z + edge * 5, 7, 'x', 3); wall(x + edge * 3.5, z, 10, 'z', 3); }
+    deck(x, z, 7.5, 10.5);
+    block(side * 10, -end * 15, 1.5, 1, 1.5);
+    ramp(-side * 1.25, end * (side === end ? 11 : 5), side > 0 ? 'E' : 'W', 4, 2);      // (offset: opposite ramps must not meet in the main alley)
+  }
+  for (const side of BOTH) { deck(0, side * 8, 6.5, 3.5); deck(side * 6.5, 0, 3.5, 6.5); }
+  block(0, 0, 4, 3, 2.5);
+});
 
-// Rail Yard: a 56 x 32 grid with three track lanes and raised loading routes.
-function buildRailYardMap() {
-  const outline=[[-6,-28],[6,-28],[6,-25],[13,-25],[13,-7],[16,-7],
-    [16,7],[13,7],[13,25],[6,25],[6,28],[-6,28],[-6,25],
-    [-13,25],[-13,7],[-16,7],[-16,-7],[-13,-7],[-13,-25],[-6,-25]];
-  buildBlueprintMap('rail_yard',32,56,{
-    rects:[[10,21,0,2],[3,28,3,20],[0,31,21,34],[3,28,35,52],[10,21,53,55]],
-    spawnA:[16,2,2.5,.6],spawnB:[16,54,2.5,.6],
-  },({ramp})=>{
-    const block=(x,z,w,d,top,base=0)=>addMapBox('rail_yard',x,(top+base)/2,z,w,top-base,d,0xffffff);
-    const deck=(x,z,w,d)=>block(x,z,w,d,4.5,4);
-    for(let i=0;i<outline.length;i++) {
-      const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
-      block((x+u)/2,(z+v)/2,Math.abs(u-x)+.5,Math.abs(v-z)+.5,7);
+hallMap('citadel', 40, 48, {
+  corners: [[4, -24], [4, -21], [8, -21], [8, -19], [12, -19], [12, -17], [17, -17], [17, -4], [20, -4]],
+  ground: [[16, 23, 0, 2], [12, 27, 3, 4], [8, 31, 5, 6], [3, 36, 7, 19], [0, 39, 20, 27], [3, 36, 28, 40], [8, 31, 41, 42], [12, 27, 43, 44], [16, 23, 45, 47]],
+  wallTop: 7, up: 5, under: 4.5, note: 'citadel',
+  pois: [['Keep roof', 0, 3, 5], ['West battlement', -11, 0, 5], ['East battlement', 11, 0, 5], ['North approach', 0, -17, 0], ['South approach', 0, 17, 0]],
+}, ({ block, deck, wall, ramp }) => {
+  for (const side of BOTH) {
+    wall(0, side * 5, 12, 'x', 4); wall(side * 6, 0, 10, 'z', 4);
+    ramp(side * 11.25, side * 3.5, side > 0 ? 'W' : 'E', 5, 2);         // (the climb to the keep's roof passes below the side catwalk)
+    deck(side * 11, 0, 3, 18.5);
+    for (const end of BOTH) {
+      const x = side * 11, z = end * 12;
+      wall(x, z - 3, 6, 'x', 3); wall(x, z + 3, 6, 'x', 3); wall(x + side * 3, z, 6, 'z', 3);
+      block(x - side * 3, z, 1, 6, 4.5);                                // no door on this face: it carries the tower's ramp
+      deck(x, z, 6.5, 6.5);
+      ramp(side * 0.75, z, side > 0 ? 'E' : 'W', 7, 2.5);
+      for (const dx of [-2, 2]) for (const dz of [-2, 2]) block(x + dx, z + dz, 1, 1, 6.5, 5);
+      block(side * 6, end * 17, 2, 2, 1.5);
     }
-    for(const x of [-8,0,8])for(const edge of [-1,1])block(x+edge*.75,0,.25,44,.25);
-    for(const side of [-1,1]) {
-      deck(side*9.5,0,4,32);
-      for(const end of [-1,1]) {
-        block(side*4.5,end*9.5,3,7,2);
-        block(side*11,end*12,.75,.75,4);
-        ramp(16+side*9.5,28+end*23,end>0?'N':'S',7,4.5,3);
-      }
-      block(side*11,-side*6,1.5,2,1);
-      block(side*12,0,1,1,8);
+  }
+  deck(0, 0, 12.5, 10.5);
+  block(0, 0, 4, 2, 2.5);
+  for (const x of [-4, 4]) for (const z of [-3, 3]) block(x, z, 1, 1, 7, 5);
+});
+
+hallMap('rail_yard', 32, 56, {
+  corners: [[6, -28], [6, -25], [13, -25], [13, -7], [16, -7]],
+  ground: [[10, 21, 0, 2], [3, 28, 3, 20], [0, 31, 21, 34], [3, 28, 35, 52], [10, 21, 53, 55]],
+  wallTop: 7, up: 4.5, under: 4, spawnHalf: 2.5, note: 'railYard',
+  pois: [['Gantry crossing', 0, 0, 4.5], ['West loading platform', -9.5, 0, 4.5], ['East loading platform', 9.5, 0, 4.5], ['West track lane', -6.75, 0, 0], ['East track lane', 6.75, 0, 0]],
+}, ({ block, deck, ramp }) => {
+  for (const x of [-8, 0, 8]) for (const edge of BOTH) block(x + edge * 0.75, 0, 0.25, 44, 0.25);          // three tracks
+  for (const side of BOTH) {
+    deck(side * 9.5, 0, 4, 32);
+    for (const end of BOTH) {
+      block(side * 4.5, end * 9.5, 3, 7, 2);
+      block(side * 11, end * 12, 0.75, 0.75, 4);
+      ramp(side * 9.5, end * 23, end > 0 ? 'N' : 'S', 7, 3);
     }
-    // Cargo tops retain standing headroom below each crossing.
-    block(0,0,5,3,2);
-    for(const z of [-10,0,10])deck(0,z,23,3);
-    block(0,0,25,1.5,8.5,8);
-  });
-  MAP_POIS.rail_yard=[['Gantry crossing',0,0,4.5],['West loading platform',-9.5,0,4.5],
-    ['East loading platform',9.5,0,4.5],['West track lane',-6.75,0,0],['East track lane',6.75,0,0]];
-  MAP_GROUPS.rail_yard.userData.railYard={grid:1,outline,upperY:4.5,underpass:4,crossings:[-10,0,10]};
-}
-registerMap('rail_yard'); planOwnMap('rail_yard', buildRailYardMap);
+    block(side * 11, -side * 6, 1.5, 2, 1);
+    block(side * 12, 0, 1, 1, 8);
+  }
+  block(0, 0, 5, 3, 2);                                                 // (low enough to stand on below the crossings)
+  for (const z of [-10, 0, 10]) deck(0, z, 23, 3);
+  block(0, 0, 25, 1.5, 8.5, 8);
+});
 
 for (const id of GRID_MAP_IDS) _ap(id, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });   // a clear blue sky: no clouds, no weather, no sun disc
 
@@ -12891,12 +12691,9 @@ function resetMapStructures(name) {
 }
 
 // ═══ 🧱 WEAR ═══════════════════════════════════════════════════════════════════════════════════════════════════════
-// The maps were too perfect: clean walls, clean floors, every edge square, every surface one flat colour. This is the
-// pass that wears them down, done to a map the first time it is played (after its dressing, with the other upgrades):
-//   • decals, laid on the real faces of the real boxes and on the floor: dirt that gathers at the foot of every wall,
-//     rain streaks and rust runs from the top, patches of paint and plaster peeled away, repair patches, cracks,
-//     stains, scorch marks and bullet holes, tyre scuffs, big faint blotches that break up a flat floor;
-//   • rubble: small loose chunks heaped at the bottom of walls and scattered on the floor.
+// The maps were too perfect: every surface one flat colour. This is the pass that wears them down, done to a map the first time it
+// is played (after its dressing, with the other upgrades): stains, cracks, scorch marks, scuffs and big faint blotches on the ground and
+// on raised floors, dirt along the foot of the walls, and loose rubble. (The marks on the walls themselves were too much detail.)
 // All of it is visual only: no collider, nothing you can stand on or shoot, no change to any route. The decals are
 // one batch per map (one draw call, drawn before everything else that is see-through) and the rubble another, from
 // the map's own name as the seed, so everybody's copy is worn the same way. How much, and in what dirt, depends on
@@ -12946,30 +12743,6 @@ function _wearAtlas() {
     for (let i = 0; i < 5 + k * 2; i++) { const a = R(0, 6.28), d = R(0, 60); blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, R(26, 62), R(0.35, 0.65)); }
     g.strokeStyle = W(0.3); g.lineWidth = 2; g.beginPath(); g.ellipse(128 + R(-12, 12), 128 + R(-12, 12), R(46, 64), R(36, 54), R(0, 3), 0, 6.28); g.stroke();
   });
-  // 8 streaks: runs of grime from the top, tapering and wobbling as they fall
-  cell(8, () => {
-    for (let i = 0; i < 5; i++) {
-      const x = 30 + i * 46 + R(-12, 12), w = R(5, 15), len = R(120, 250), y0 = R(0, 40);
-      const gr = g.createLinearGradient(0, y0, 0, y0 + len);
-      gr.addColorStop(0, W(R(0.4, 0.7))); gr.addColorStop(0.7, W(0.18)); gr.addColorStop(1, W(0));
-      g.fillStyle = gr; g.beginPath(); g.moveTo(x - w / 2, y0);
-      let xx = x;
-      for (let y = y0; y < y0 + len; y += 12) { xx += R(-1.2, 1.2); g.lineTo(xx + w / 2 * (1 - (y - y0) / len * 0.5), y); }
-      for (let y = y0 + len; y >= y0; y -= 12) g.lineTo(x - w / 2 * (1 - (y - y0) / len * 0.5) + R(-1, 1), y);
-      g.closePath(); g.fill();
-    }
-  });
-  // 9 the foot of a wall: dirt that climbs unevenly, with a few splashes higher up
-  cell(9, () => {
-    const ph = [R(0, 6.28), R(0, 6.28), R(0, 6.28)];
-    for (let x = 0; x < S; x += 2) {
-      const n = 0.5 + 0.28 * Math.sin(x * 0.045 + ph[0]) + 0.18 * Math.sin(x * 0.13 + ph[1]) + 0.1 * Math.sin(x * 0.31 + ph[2]) + R(-0.05, 0.05);
-      const hgt = S * Math.max(0.12, Math.min(1, n)), gr = g.createLinearGradient(0, S, 0, S - hgt);
-      gr.addColorStop(0, W(0.92)); gr.addColorStop(0.45, W(0.5)); gr.addColorStop(1, W(0));
-      g.fillStyle = gr; g.fillRect(x, S - hgt, 2, hgt);
-    }
-    for (let i = 0; i < 26; i++) dot(R(0, S), R(S * 0.1, S * 0.55), R(1, 3.5), R(0.2, 0.5));
-  });
   // 10 a patch where the paint or plaster has come away: ragged edge, mottled inside, a few flakes round it
   cell(10, () => {
     const pts = [], n = Math.floor(R(10, 15));
@@ -12990,22 +12763,6 @@ function _wearAtlas() {
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 40; i++) dot(R(30, 226), R(30, 226), R(1, 5), R(0.15, 0.55));
     g.globalCompositeOperation = 'source-over';
-  });
-  // 12 plaster lost in a tall ragged patch (damp, falling away from the top), with flakes beneath it
-  cell(12, () => {
-    const L = 78 + R(-10, 10), top = R(14, 40), bot = R(190, 226), pts = [];
-    for (let y = top; y <= bot; y += 14) pts.push([128 - L * (0.45 + 0.55 * Math.sin((y - top) / (bot - top) * 3.1)) + R(-8, 8), y]);
-    for (let y = bot; y >= top; y -= 14) pts.push([128 + L * (0.45 + 0.55 * Math.sin((y - top) / (bot - top) * 3.1)) + R(-8, 8), y + R(-5, 5)]);
-    g.fillStyle = W(0.9); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill();
-    g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 50; i++) dot(R(50, 206), R(30, 226), R(1.5, 6), R(0.2, 0.7));
-    g.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < 16; i++) dot(128 + R(-70, 70), R(bot - 10, 244), R(1.5, 5), R(0.5, 0.9));
-  });
-  // 13 bullet holes: a cluster of dark pits with a dusty halo
-  cell(13, () => {
-    const cx = R(90, 166), cy = R(90, 166), n = Math.floor(R(7, 12));
-    for (let i = 0; i < n; i++) { const x = cx + R(-70, 70), y = cy + R(-60, 60); blob(x, y, R(6, 11), 0.35); dot(x, y, R(2.2, 4.2), 0.95); }
   });
   // 14 scuffs and scratches, all running one way
   cell(14, () => {
@@ -13030,22 +12787,18 @@ function _wearAtlas() {
   _wearAtlasTex = tex;
   return tex;
 }
-const WEAR_CELL = { crack: [0, 1, 2], scorch: [3, 4], stain: [5, 6, 7], streak: [8], base: [9], chip: [10], patch: [11], peel: [12], holes: [13], scuff: [14], smear: [15] };
+const WEAR_CELL = { crack: [0, 1, 2], scorch: [3, 4], stain: [5, 6, 7], chip: 10, patch: 11, scuff: 14, smear: 15 };      // (where each is on the atlas)
 // How worn, and in what dirt, by the kind of place (MAP_THEMES motif), then adjusted for the war-torn and the sterile.
-// grime: dirt at the foot of walls and the streaks down them · crack · chip: peeled and repaired patches · stain: the
-// floor · scorch: blast marks and bullet holes · rubble: loose chunks · tint: what the dirt is (soot, rust, moss, dust)
+// grime: dirt along the foot of walls · crack · stain · scorch: blast marks · rubble: loose chunks · tint: what the dirt is
 const WEAR_PROFILE = {
-  urban:      { grime: .8,  crack: .8,  chip: .85, stain: .85, scorch: .35, rubble: .8,  tint: 'soot' },
-  industrial: { grime: .85, crack: .65, chip: .75, stain: .95, scorch: .2,  rubble: .65, tint: 'rust' },
-  nature:     { grime: .6,  crack: .4,  chip: .5,  stain: .65, scorch: .2,  rubble: .55, tint: 'moss' },
-  desert:     { grime: .55, crack: .75, chip: .75, stain: .45, scorch: .15, rubble: .85, tint: 'dust' },
-  fire:       { grime: .95, crack: .75, chip: .65, stain: .75, scorch: .55, rubble: .75, tint: 'soot' },
-  ice:        { grime: .4,  crack: .55, chip: .4,  stain: .35, scorch: .05, rubble: .4,  tint: 'slush' },
+  urban:      { grime: .8,  crack: .8,   stain: .85, scorch: .35, rubble: .8,  tint: 'soot' },
+  industrial: { grime: .85, crack: .65,  stain: .95, scorch: .2,  rubble: .65, tint: 'rust' },
+  nature:     { grime: .6,  crack: .4,   stain: .65, scorch: .2,  rubble: .55, tint: 'moss' },
+  desert:     { grime: .55, crack: .75,  stain: .45, scorch: .15, rubble: .85, tint: 'dust' },
+  fire:       { grime: .95, crack: .75,  stain: .75, scorch: .55, rubble: .75, tint: 'soot' },
+  ice:        { grime: .4,  crack: .55,  stain: .35, scorch: .05, rubble: .4,  tint: 'slush' },
 };
-const WEAR_MAP_TWEAK = {
-
-  battlefield: { scorch: 2, rubble: 1.3 }, 
-};
+const WEAR_MAP_TWEAK = { battlefield: { scorch: 2, rubble: 1.3 } };
 const WEAR_TINT = {
   soot:  { dirt: 0x14110e, run: 0x2a241d, light: 0xcfc6b4 },
   rust:  { dirt: 0x1c1712, run: 0x6a3a1c, light: 0xcdc6b6 },
@@ -13055,14 +12808,13 @@ const WEAR_TINT = {
   grey:  { dirt: 0x15171b, run: 0x2a2e36, light: 0xc8ccd4 },
 };
 function _wearProfileFor(name, th) {
-  if (!th) return null;
   const base = WEAR_PROFILE[th.motif] || WEAR_PROFILE.industrial, tw = WEAR_MAP_TWEAK[name] || {};
   const p = { ...base, tint: tw.tint || base.tint };
-  for (const k of ['grime', 'crack', 'chip', 'stain', 'scorch', 'rubble']) p[k] = Math.max(0, Math.min(1.6, base[k] * (tw[k] != null ? tw[k] : 1)));
+  for (const k of ['grime', 'crack', 'stain', 'scorch', 'rubble']) p[k] = Math.max(0, Math.min(1.6, base[k] * (tw[k] != null ? tw[k] : 1)));
   return p;
 }
 var WEAR_GAIN = 1.5;   // how strong every mark is, overall: the knob to turn if the maps come out too clean or too grubby
-var WEAR_MAX_QUADS = 17000, WEAR_GRIME_QUADS = 5200, WEAR_MOTTLE_QUADS = 10400, WEAR_WALL_QUADS = 15200;   // the whole map, then how far each layer of wall wear may take the count: so no layer eats the next
+const WEAR_MAX_QUADS = 17000;      // for a whole map
 // The maps built since the theme table that have none of their own: how worn they are, and the colour of their floor
 const WEAR_UNTHEMED = { };
 // Places that are not meant to look used: the neon and sci-fi maps (Cyber City, the station, the labs), the fairground
@@ -13089,7 +12841,7 @@ function addMapWear(name) {
     });
     th = { g: floorCol, motif: WEAR_UNTHEMED[name] };
   }
-  const prof = _wearProfileFor(name, th); if (!prof) return;
+  const prof = _wearProfileFor(name, th);
   const bounds = MAP_BOUNDS[name]; if (!bounds) return;
   const rnd = _thRng(name + ':wear'), R = (a, b) => a + rnd() * (b - a), pick = arr => arr[Math.floor(rnd() * arr.length)];
   const tint = WEAR_TINT[prof.tint] || WEAR_TINT.soot;
@@ -13153,117 +12905,6 @@ function addMapWear(name) {
       faces.push({ b, nx, nz, fx, fz, len, ux: nz, uz: -nx });              // u runs along the face: cross(up, n), so u x up = n and the quad faces out
     }
   }
-  // wall decals pick their spot ON the face: u along it (-len/2..len/2), y up (bottom..top)
-  const lift = f => f.b.y - f.b.h / 2;        // the bottom of the box
-  const face = (f, u, y, hu, hv, cellId, col, a, layer = 0, flipV = false) => {
-    // keep the whole decal ON the face: one that hangs past an edge floats in the air (a smudge against the sky)
-    const hgt = f.b.h, bot = lift(f);
-    hu = Math.min(hu, f.len / 2); hv = Math.min(hv, hgt / 2);
-    u = Math.max(-f.len / 2 + hu, Math.min(f.len / 2 - hu, u));
-    y = Math.max(bot + hv, Math.min(bot + hgt - hv, y));
-    // the theme dressing stands a base band 6 cm proud of every wall's foot: dirt there has to sit in front of it
-    const banded = (f.b.cls === 'wall' || f.b.cls === 'perimeter') && y - hv < lift(f) + 0.62;
-    const o = (banded ? 0.075 : 0.008) + layer * 0.004;
-    return emit(f.fx + f.ux * u + f.nx * o, y, f.fz + f.uz * u + f.nz * o, f.ux, 0, f.uz, 0, 1, 0, hu, hv, f.nx, 0, f.nz, cellId, col, a, rnd() < 0.5, flipV);
-  };
-  // The marks on the WALLS are off (too much detail: the dirt, streaks, peeled patches, cracks, stains, scorch marks and bullet holes all go through this list, and it is empty now).
-  // The floor wear and the rubble at the foot of the walls are unchanged. To bring the wall marks back, put the line below back as it was.
-  const keyed = [];   // was: faces.map(f => [f.len * f.b.h * (0.85 + rnd() * 0.3), f]).sort((p, q) => q[0] - p[0]).map(p => p[1])  (biggest first)
-  const grimeK = Math.min(1.3, 0.5 + prof.grime * 0.75);
-  // The point of the layers is that NO part of a wall is left clean: dirt is laid over the whole face, in layers that each
-  // reach right across it (a foot, a top, a mottling), and only then do the marks that are in one place (a patch, a crack).
-  // A. dirt at the foot of every wall, along its whole length (and moss, or dust drifted against it)
-  if (prof.grime > 0.1) for (const f of keyed) {
-    if (D.q >= WEAR_GRIME_QUADS) break;
-    const base = lift(f), n = Math.max(1, Math.min(8, Math.ceil(f.len / 7)));
-    const dirt = prof.tint === 'dust' ? mix(f.b.col, tint.light, 0.55) : dirtOn(f.b.col, prof.grime);
-    for (let i = 0; i < n; i++) {
-      const w = f.len / n, u = -f.len / 2 + (i + 0.5) * w, hh = R(1.0, 1.9) * (0.7 + prof.grime * 0.5);
-      face(f, u, base + hh * 0.55, w / 2 * 1.04, hh * 0.6, 9, dirt, Math.min(0.95, (0.5 + prof.grime * 0.5) * R(0.85, 1.15)), 0);
-      if (f.b.h > 2.4) { const h2 = Math.min(f.b.h * 0.8, R(2.6, 4.8)); face(f, u + R(-0.3, 0.3) * w / 2, base + h2 * 0.55, w / 2 * 1.04, h2 * 0.6, 9, dirt, R(0.22, 0.4) * grimeK, 0); }
-      if (prof.tint === 'moss' && rnd() < 0.6) face(f, u + R(-0.4, 0.4) * w / 2, base + 0.28, R(0.8, 1.6), 0.3, 9, rgb(tint.run), 0.5 * prof.grime, 1);
-    }
-  }
-  // B. and a band of age under the top of every tall wall (soot, damp, the edge of the roof's rain), as long as the wall
-  if (prof.grime > 0.1) for (const f of keyed) {
-    if (D.q >= WEAR_GRIME_QUADS + 1500) break;
-    if (f.b.h < 3.2) continue;
-    const top = lift(f) + f.b.h, n = Math.max(1, Math.min(8, Math.ceil(f.len / 7)));
-    const dirt = dirtOn(f.b.col, 0.8);
-    for (let i = 0; i < n; i++) {
-      const w = f.len / n, u = -f.len / 2 + (i + 0.5) * w, hh = R(0.7, 1.5);
-      face(f, u, top - hh * 0.5, w / 2 * 1.04, hh * 0.55, 9, dirt, R(0.35, 0.6) * grimeK, 0, true);
-    }
-  }
-  // C. mottling: soft blotches of a different tone on a loose grid over the whole face, so the paint and plaster are never one
-  // even colour; a few cells are left as they were (a wall is not uniformly dirty either), never a whole wall
-  for (const f of keyed) {
-    if (D.q >= WEAR_MOTTLE_QUADS) break;
-    const hgt = f.b.h, base = lift(f);
-    const cw = Math.max(3.2, f.len / 7), ch = Math.max(2.4, hgt / 4);
-    const nu = Math.max(1, Math.round(f.len / cw)), nv = Math.max(1, Math.round(hgt / ch));
-    for (let iu = 0; iu < nu; iu++) for (let iv = 0; iv < nv; iv++) {
-      if (nu * nv > 4 && rnd() < 0.1) continue;
-      const u = -f.len / 2 + (iu + 0.5 + R(-0.3, 0.3)) * f.len / nu, y = base + (iv + 0.5 + R(-0.3, 0.3)) * hgt / nv;
-      const sw = f.len / nu * R(1.2, 1.9), sh = hgt / nv * R(1.1, 1.8);
-      const low = iv === 0, light = rnd() < (low ? 0.2 : 0.38);
-      face(f, u, y, sw / 2, sh / 2, rnd() < 0.55 ? 15 : pick(WEAR_CELL.stain),
-        light ? mix(f.b.col, tint.light, R(0.25, 0.4)) : (rnd() < 0.3 ? rgb(tint.run) : dirtOn(f.b.col, 0.75)),
-        Math.min(0.85, R(0.3, 0.62) * (0.6 + prof.grime * 0.6) * (low ? 1.2 : 1)), 0);
-    }
-  }
-  // D. rain and rust running down from the top, all the way along it, one every metre or two
-  for (const f of keyed) {
-    if (D.q >= WEAR_WALL_QUADS - 1500) break;
-    const hgt = f.b.h, top = lift(f) + hgt, pale = lum(f.b.col) < 0.3;
-    if (hgt < 2.2) continue;
-    const sp = R(1.7, 3.2) / Math.max(0.5, grimeK);
-    let made = 0;
-    for (let u = -f.len / 2 + R(0.3, sp); u < f.len / 2 - 0.3 && made < 30; u += sp * R(0.7, 1.4)) {
-      if (rnd() < 0.2) continue;
-      const hh = R(1.2, Math.min(5.5, hgt * 0.65));
-      const col = prof.tint === 'rust' || prof.tint === 'moss' || rnd() < 0.3 ? (rnd() < 0.55 ? rgb(tint.run) : dirtOn(f.b.col, 0.8)) : dirtOn(f.b.col, 1);
-      face(f, u, top - hh / 2 - R(0, 0.4), R(0.6, 1.4), hh / 2, 8, col, Math.min(0.95, R(0.55, 0.95) * Math.min(1, 0.6 + prof.grime) * (pale ? 0.9 : 1)), 1);
-      made++;
-    }
-  }
-  // E. the marks that are in one place: a patch of plaster gone, a repair, a crack, a stain, a blast mark. One chance per cell of
-  // the face (about 5 x 3.5 m), so they are spread right across it and not heaped where the dice fell
-  for (const f of keyed) {
-    if (D.q >= WEAR_WALL_QUADS) break;
-    const hgt = f.b.h, base = lift(f);
-    const nu = Math.max(1, Math.round(f.len / 5)), nv = Math.max(1, Math.round(hgt / 3.5));
-    const wChip = prof.chip, wRep = prof.chip * 0.35, wCrack = prof.crack * 0.75, wStain = prof.stain * 0.6, wScorch = prof.scorch * 0.5;
-    const wSum = wChip + wRep + wCrack + wStain + wScorch;
-    if (wSum <= 0.01) continue;
-    let made = 0;
-    for (let iu = 0; iu < nu && made < 30; iu++) for (let iv = 0; iv < nv && made < 30; iv++) {
-      if (rnd() < 0.22) continue;
-      const cwid = f.len / nu, chei = hgt / nv;
-      const u = -f.len / 2 + (iu + 0.5 + R(-0.35, 0.35)) * cwid, y = base + Math.max(0.4, (iv + 0.5 + R(-0.35, 0.35)) * chei);
-      let r = rnd() * wSum;
-      made++;
-      if ((r -= wChip) < 0) {                                   // plaster and paint come away: lighter ground, a darker shadow behind it
-        const sz = R(0.55, 1.9);
-        const under = prof.tint === 'rust' && rnd() < 0.5 ? rgb(0x7a4220) : mix(f.b.col, tint.light, R(0.3, 0.55));
-        face(f, u + 0.03, y - 0.03, sz * 0.55, sz * 0.5, 10, shade(f.b.col, 0.25), 0.65, 1);
-        face(f, u, y, sz * 0.5, sz * 0.46, rnd() < 0.7 ? 10 : 12, under, R(0.75, 0.95), 2);
-      } else if ((r -= wRep) < 0) {                             // a repair: a patch of other material
-        const sw = R(0.8, 2.2), sh = R(0.6, 1.6);
-        face(f, u, y, sw / 2, sh / 2, 11, shade(f.b.col, R(0.78, 1.22)), R(0.6, 0.85), 1);
-      } else if ((r -= wCrack) < 0) {                           // a crack
-        const sz = R(1.1, 3.2);
-        face(f, u, y, sz / 2, sz / 2, pick(WEAR_CELL.crack), rgb(_thShade(f.b.col, 0.1)), R(0.75, 0.95), 3);
-      } else if ((r -= wStain) < 0) {                           // a stain
-        const sz = R(0.8, 2.4);
-        face(f, u, y, sz / 2, sz / 2 * R(0.6, 1), pick(WEAR_CELL.stain), rnd() < 0.35 ? rgb(tint.run) : dirtOn(f.b.col, 0.9), R(0.3, 0.55), 1);
-      } else {                                                  // a blast mark, and bullet holes
-        const sz = R(0.9, 2.2);
-        face(f, u, y, sz / 2, sz / 2, pick(WEAR_CELL.scorch), rgb(0x0e0c0a), R(0.45, 0.7), 2);
-        if (rnd() < 0.7) face(f, u + R(-0.3, 0.3), y + R(-0.3, 0.3), R(0.4, 0.8), R(0.4, 0.8), 13, rgb(0x0c0b0a), 0.85, 3);
-      }
-    }
-  }
   // ── 2. FLOORS: the open ground, and the tops of decks and roofs you can see from the ground
   const colliders = (MAP_COLLIDERS[name] || []).filter(c => c.max.y > 0.18 && c.min.y < 1.9 && (c.max.x - c.min.x) * (c.max.z - c.min.z) > 0.04);
   const inVoid = (x, z) => {
@@ -13298,10 +12939,10 @@ function addMapWear(name) {
       const y = groundAt(x, z);
       if (roll < 0.24)      floor(x, y, z, size0, pick(WEAR_CELL.stain), rnd() < 0.25 ? rgb(tint.run) : dirtOn(groundCol, 0.9), R(0.38, 0.62) * Math.min(1, 0.5 + prof.stain));
       else if (roll < 0.42) floor(x, y, z, size0 * 1.4, pick(WEAR_CELL.crack), rgb(_thShade(groundCol, 0.1)), R(0.7, 0.92) * Math.min(1, 0.5 + prof.crack));
-      else if (roll < 0.58) floor(x, y, z, R(6, 14), 15, rnd() < 0.55 ? shade(groundCol, 0.55) : mix(groundCol, tint.light, 0.3), R(0.2, 0.36));    // a big blotch
-      else if (roll < 0.68) floor(x, y, z, size0 * 1.2, 14, dirtOn(groundCol, 0.8), R(0.4, 0.65));                                                      // scuffs, all one way
-      else if (roll < 0.8)  floor(x, y, z, size0 * 1.3, rnd() < 0.55 ? 11 : 10, shade(groundCol, rnd() < 0.5 ? R(0.6, 0.85) : R(1.2, 1.5)), R(0.6, 0.9));        // a patched bit of floor
-      else if (roll < 0.92) floor(x, y, z, size0 * 1.1, 15, mix(groundCol, 0x20262c, 0.6), R(0.4, 0.65));                                               // damp
+      else if (roll < 0.58) floor(x, y, z, R(6, 14), WEAR_CELL.smear, rnd() < 0.55 ? shade(groundCol, 0.55) : mix(groundCol, tint.light, 0.3), R(0.2, 0.36));    // a big blotch
+      else if (roll < 0.68) floor(x, y, z, size0 * 1.2, WEAR_CELL.scuff, dirtOn(groundCol, 0.8), R(0.4, 0.65));                                                      // scuffs, all one way
+      else if (roll < 0.8)  floor(x, y, z, size0 * 1.3, rnd() < 0.55 ? WEAR_CELL.patch : WEAR_CELL.chip, shade(groundCol, rnd() < 0.5 ? R(0.6, 0.85) : R(1.2, 1.5)), R(0.6, 0.9));        // a patched bit of floor
+      else if (roll < 0.92) floor(x, y, z, size0 * 1.1, WEAR_CELL.smear, mix(groundCol, 0x20262c, 0.6), R(0.4, 0.65));                                               // damp
       else if (prof.scorch > 0.1) floor(x, y, z, size0 * 0.9, pick(WEAR_CELL.scorch), rgb(0x0e0c0a), R(0.4, 0.65) * Math.min(1, prof.scorch + 0.3));
     }
   }
@@ -13312,7 +12953,7 @@ function addMapWear(name) {
     const gy = groundAt(f.fx + f.nx * 0.4, f.fz + f.nz * 0.4), u = R(-f.len / 2 + 1, f.len / 2 - 1);
     if (!clear(f.fx + f.nx * 0.7 + f.ux * u, f.fz + f.nz * 0.7 + f.uz * u, 0.2)) continue;
     const ang = Math.atan2(f.uz, f.ux);
-    floor(f.fx + f.nx * 0.55 + f.ux * u, gy, f.fz + f.nz * 0.55 + f.uz * u, R(2, 4.5), 15, prof.tint === 'dust' ? mix(groundCol, tint.light, 0.5) : shade(groundCol, 0.5), R(0.25, 0.5), 1, ang);
+    floor(f.fx + f.nx * 0.55 + f.ux * u, gy, f.fz + f.nz * 0.55 + f.uz * u, R(2, 4.5), WEAR_CELL.smear, prof.tint === 'dust' ? mix(groundCol, tint.light, 0.5) : shade(groundCol, 0.5), R(0.25, 0.5), 1, ang);
   }
   // raised floors that can be seen from the ground: decks, platforms, flat roofs below five metres
   for (const b of boxes) {
@@ -13323,7 +12964,7 @@ function addMapWear(name) {
       const lu = R(-b.w / 2 + 0.8, b.w / 2 - 0.8), lv = R(-b.d / 2 + 0.8, b.d / 2 - 0.8);
       const px = b.x + b.ax[0] * lu + b.az[0] * lv, pz = b.z + b.ax[1] * lu + b.az[1] * lv;
       const roll = rnd();
-      floor(px, top, pz, R(1.2, 3), roll < 0.4 ? pick(WEAR_CELL.stain) : roll < 0.75 ? pick(WEAR_CELL.crack) : 14, shade(b.col, roll < 0.75 ? 0.25 : 0.4), R(0.3, 0.6), 2);
+      floor(px, top, pz, R(1.2, 3), roll < 0.4 ? pick(WEAR_CELL.stain) : roll < 0.75 ? pick(WEAR_CELL.crack) : WEAR_CELL.scuff, shade(b.col, roll < 0.75 ? 0.25 : 0.4), R(0.3, 0.6), 2);
     }
   }
   // ── 3. RUBBLE: loose chunks heaped at the foot of walls and scattered about (small boxes, no colliders)
