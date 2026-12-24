@@ -10,6 +10,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'load' });
       await page.waitForFunction(() => typeof MODEL_SKINS !== 'undefined' && window.PVE_STEALTH_SHOWROOM);
+      await require('./old-skins.js')(page);
       await page.evaluate(() => { requestPointerLockSafe = () => {}; });
       await page.click('#stealth-login-btn');
       for (const id of ['pistol_stealth_cipher', 'ak20_stealth_ghostline', 'srx_stealth_longwatch']) {

@@ -9,6 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof _donutOctPart === 'function');
+    await require('./old-skins.js')(page);
     await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
     await page.waitForTimeout(100);
     console.log(await page.evaluate(() => {

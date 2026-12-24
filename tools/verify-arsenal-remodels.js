@@ -11,6 +11,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
       await page.waitForFunction(() => typeof openItemSkins === 'function' && MODEL_SKINS.some(s => s.id === 'revolver_deadeye'));
+      await require('./old-skins.js')(page);
       const result = await page.evaluate(() => {
         const check = (value, msg) => { if (!value) throw Error(msg); };
         const ids = ['flamethrower_dragons_maw','revolver_deadeye','crossbow_permafrost','m1_garand_thunderclap',

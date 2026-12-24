@@ -11,6 +11,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
       await page.waitForFunction(() => typeof updateItemInspect==='function' && !!MELEE_MODEL_SKINS_BY_BASE.scythe);
+      await require('./old-skins.js')(page);
       const result=await page.evaluate(width=>{
         const check=(value, message)=>{if(!value)throw Error(message);};
         const wait=window.requestAnimationFrame;

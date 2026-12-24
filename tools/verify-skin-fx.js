@@ -55,6 +55,7 @@ code += 'const RELOAD_PROPS = ' + blockAt(/^const RELOAD_PROPS = \{/m).replace(/
 code += 'const RELOAD_KEYS = ' + blockAt(/^const RELOAD_KEYS = \{/m).replace(/^const RELOAD_KEYS = /, '') + ';\n';
 code += cblock('_RK') + '\n';
 code += src.match(/^const _emoReload = [\s\S]*?'ding'\);/m)[0] + '\n';
+code += 'let _wpnPitch = 1;\n' + src.match(/^const framedInspect = [\s\S]*?\n\}\];/m)[0] + '\n';
 code += cblock('SKIN_FX') + '\n';
 const ms = src.match(/^const MODEL_SKINS = \[[\s\S]*?\n\];/m)[0];
 code += 'return { playObjectShot, playObjectSfx, _makeObjectProp, PROP_SFX, SKIN_FX };';

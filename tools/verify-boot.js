@@ -125,6 +125,7 @@ try {
     if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
   }
   if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
+  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'archive', 'old-skins.js'), 'utf8'), { filename: 'archive/old-skins.js' });   // the archived skins are still checked
 } catch (e) {
   ok = false;
   const stack = (e.stack || '').split('\n');

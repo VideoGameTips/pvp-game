@@ -11,7 +11,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('pageerror',e=>errors.push(e.message));
       page.on('console',m=>{if(/shader error|\[model skin\]/i.test(m.text()))errors.push(m.text());});
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
-      await page.waitForFunction(()=>typeof SKIN_FX!=='undefined' && !!SKIN_FX.crossbow_axiom);
+      await page.waitForFunction(()=>typeof SKIN_FX!=='undefined' && !!SKIN_FX.revolver_sixth_dimension);
+      await require('./old-skins.js')(page);
       const png=await page.evaluate(()=>{
         const check=(ok,msg)=>{if(!ok)throw Error(msg);};
         requestAnimationFrame=()=>0;

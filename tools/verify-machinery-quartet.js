@@ -9,6 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'load' });
+      await require('./old-skins.js')(page);
       console.log(width, await page.evaluate(() => {
         const check = (value, message) => { if (!value) throw Error(message); };
         const ids = ['freeze_ray_absolute_zero', 'combat_axe_guillotine', 'nail_gun_factory_override', 'knife_mirror_dimension'];

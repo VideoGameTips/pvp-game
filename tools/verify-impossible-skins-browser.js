@@ -11,6 +11,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('console', m => { if (/shader error|\[model skin\]/i.test(m.text())) errors.push(m.text()); });
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
       await page.waitForFunction(() => typeof SKIN_FX !== 'undefined' && !!window.PVP_IMPOSSIBLE_SKINS);
+      await require('./old-skins.js')(page);
       const result = await page.evaluate(() => {
         const check = (condition, msg) => { if (!condition) throw Error(msg); };
         requestAnimationFrame = () => 0;

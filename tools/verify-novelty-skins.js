@@ -69,6 +69,7 @@ async function verifyCaseServer(pools) {
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/', { waitUntil: 'load' });
+      await require('./old-skins.js')(page);
       const result = await page.evaluate(({ gen2, gen3 }) => {
         const check = (ok, msg) => { if (!ok) throw Error(msg); };
         currentUser = { username: 'NoveltyPreview', skinInventory: [] };

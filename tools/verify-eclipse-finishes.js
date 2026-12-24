@@ -11,6 +11,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(process.env.PVP_TEST_URL || 'http://localhost:3001/');
       await page.waitForFunction(() => typeof buildGunSkinViewModel === 'function' && typeof openItemSkins === 'function');
+      await require('./old-skins.js')(page);
       const skins = [['ak20', 'ak20_crimson_eclipse'], ['srx', 'srx_frostfall_sovereign'],
         ['ak20', 'ak20_phoenix_reign'], ['revolver', 'revolver_relic_six']];
       for (const [weapon, id] of skins.filter(([, id]) => process.argv.length === 2 || process.argv.slice(2).includes(id))) {
