@@ -38325,7 +38325,8 @@ function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
-  myKills = 0; document.getElementById('kill-count').textContent = 'Kills: 0'; _diedAt.clear();
+  myKills = 0; _diedAt.clear();
+  Object.assign(document.getElementById('kill-count'), { textContent: 'Kills: 0', hidden: !!MODE_RULES[cfg.arcade || cfg.type]?.noFight });
   frontlineState = null;
   lastStandState = null;
   match = {
