@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Every check of the game (tools/verify-*.js) with one command. It starts a server of its own on a free port, with an empty data folder, and stops it again.
+//
+//   npm test                         all of them
+//   npm test -- --only shop,ranked   only those with one of these words in their name (what they print is shown)
+//   npm test -- --jobs 2             how many browsers at once (3)
+//
+// First the ones that need no browser, then the others. A check passes when it ends with exit code 0; what it needs from here it reads from
+// PVP_TEST_URL (the page) and PVP_URL (the same without the last slash). The browser ones want Playwright: npm install, npx playwright install chromium.
+const fs = require('fs'), net = require('net'), os = require('os'), path = require('path'), { spawn } = require('child_process');
+const ROOT = path.join(__dirname, '..'), LIMIT = 150_000;                                  // a check that takes longer than this is stuck
+const option = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? '' : process.argv[i + 1] || ''; };
+const only = option('only').split(',').filter(Boolean), jobs = Number(option('jobs')) || 3;
+
+// verify-boot is many checks in one file: every switch it knows is a run of its own. Left out is the one that writes a file.
+const SWITCHES = [...new Set([...fs.readFileSync(path.join(__dirname, 'verify-boot.js'), 'utf8').matchAll(/includes\('(--[a-z0-9-]+)'\)/g)].map(m => m[1]))];
+const BOOT = [[], ...SWITCHES.filter(s => s !== '--dump-stats').map(s => [s])];
+const SLOW = ['sheet-characters', 'arsenal-remodels', 'art-wraps', 'loadout-hub'];         // these first, so that nobody waits for one of them at the end
+
+const files = fs.readdirSync(__dirname).filter(f => /^verify-.*\.js$/.test(f)).sort();
+const text = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const checks = files.flatMap(file => (file === 'verify-boot.js' ? BOOT : [[]]).map(args => ({ file, args, name: [file.slice(7, -3), ...args].join(' '), browser: /playwright/i.test(text(file)) })))
+  .filter(c => !only.length || only.some(word => c.name.includes(word)));
+
+const freePort = () => new Promise((done, fail) => { const s = net.createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+const running = new Set();
+const stopAll = () => { for (const child of running) { try { process.kill(-child.pid, 'SIGKILL'); } catch {} } };
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130));
+process.on('exit', stopAll);
+function start(args, env, heard) {                       // in a group of its own: a check that is stuck goes away together with its browser
+  const child = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, ...env }, detached: true });
+  running.add(child); child.on('close', () => running.delete(child));
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', heard);
+  return child;
+}
+
+// One line that says why: the first that looks like a complaint, else the last one
+function reason(said) {
+  const lines = said.split('\n').map(l => l.trim()).filter(l => l && !/^at |^Scripts "build|^node:|^Node\.js|^\^|^[{}\]]/.test(l));
+  return (lines.find(l => /Error\b|FAIL|✗|TOO SLOW/.test(l)) || lines.at(-1) || 'it said nothing').slice(0, 220);
+}
+
+function run(check, env) {
+  return new Promise(done => {
+    const from = Date.now(); let said = '';
+    const child = start([path.join('tools', check.file), ...check.args], env, d => { said += d; if (only.length) process.stdout.write(d); });
+    const late = setTimeout(() => { said = `TOO SLOW: stopped after ${LIMIT / 1000} s\n` + said; try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, LIMIT);
+    child.on('close', code => {
+      clearTimeout(late);
+      Object.assign(check, { ok: code === 0, seconds: (Date.now() - from) / 1000, why: code === 0 ? '' : reason(said) });
+      console.log(`${check.ok ? '✓' : '✗'} ${check.name} (${check.seconds.toFixed(0)} s)${check.why ? '  ' + check.why : ''}`);
+      done();
+    });
+  });
+}
+async function several(list, n, env) { const left = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (left.length) await run(left.shift(), env); })); }
+
+(async () => {
+  if (!checks.length) { console.log('No check has that in its name.'); process.exit(1); }
+  const from = Date.now(), port = await freePort(), data = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-check-'));
+  let heard = '', gone = false;
+  const server = start(['server.js'], { PORT: String(port), DATA_DIR: data }, d => { heard = (heard + d).slice(-4000); });
+  server.on('close', () => { gone = true; });
+  const url = `http://localhost:${port}`;
+  for (let i = 0; ; i++) {
+    if (gone || i > 100) { console.log('The server did not start:\n' + heard); process.exit(1); }
+    try { await fetch(url + '/'); break; } catch { await wait(200); }
+  }
+  const env = { PVP_TEST_URL: url + '/', PVP_URL: url }, slow = c => SLOW.findIndex(s => c.name.includes(s)) >>> 0;
+  await several(checks.filter(c => !c.browser), Math.max(jobs, 4), env);
+  await several(checks.filter(c => c.browser).sort((a, b) => slow(a) - slow(b)), jobs, env);
+  if (gone) console.log('✗ the server stopped on the way:\n' + heard);
+  const bad = checks.filter(c => !c.ok), time = Math.round((Date.now() - from) / 1000);
+  console.log(`\n${checks.length} checks, ${checks.length - bad.length} pass, ${Math.floor(time / 60)} min ${time % 60} s.` + (bad.length ? `\nNot: ${bad.map(c => c.name).join(', ')}` : ' All green.'));
+  stopAll(); await wait(200); fs.rmSync(data, { recursive: true, force: true });
+  process.exit(bad.length || gone ? 1 : 0);
+})();
