@@ -20,6 +20,12 @@ function chinese() {
   const keys = [], add = window.I18N.add;
   window.I18N.add = table => { keys.push(...Object.keys(table)); add(table); };
   for (const file of tables) vm.runInContext(read(file), page);
+  // A feature in files of its own brings its words along: I18N.add({ 'English': '中文', … }) in that file. Read as text: what else the file does needs the game.
+  for (const file of fs.readdirSync(path.join(__dirname, '..', 'public')).filter(f => f.endsWith('.js') && !tables.includes(f))) {
+    const text = read(file), own = {}; if (!/I18N\??\.add\b/.test(text)) continue;
+    for (const [, , en, , zh] of text.matchAll(/(['"])((?:(?!\1)[^\\\n]|\\.)+)\1\s*:\s*(['"])((?:(?!\3)[^\\\n]|\\.)*)\3/g)) if (/[\u4e00-\u9fff]/.test(zh)) own[en.replace(/\\(['"])/g, '$1')] = zh;
+    window.I18N.add(own);
+  }
   return { I18N: window.I18N, keys };
 }
 
