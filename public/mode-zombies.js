@@ -465,7 +465,7 @@ const TOWER_HOLD_MS = 30000, TOWER_HOLD_CAP = [3, 8];                         //
 const TOWER_FALL = 7, TOWER_RUN = 7, TOWER_LAST = 24, TOWER_LAST_CAP = 8;     // the floor you land on when it breaks; the dead on every floor from there down; those in the lobby
 const TOWER_SUPPLY_MS = 12000;                                                // while you hold the roof or the lobby, something for your gun and something for you drop in the middle this often
 const TOWER_EASY = [2, 2, 3];                                                 // the first floors are for finding your feet: a few at a time, slower and softer
-function towerPackSize(fl) { return Math.floor((3 + Math.floor(fl * 0.7)) * perkTough(fl).more); }      // 3 in the lobby, 28 on the 23rd floor, in two halves
+function towerPackSize(fl) { return Math.floor((3 + Math.floor(fl * 0.7)) * perkTough(fl).more); }      // 3 in the lobby, 30 on the 23rd floor, in two halves
 function towerCap(fl) { return TOWER_EASY[fl] || 8 + Math.floor(fl / 3); }   // alive at once on a floor (up to 15)
 function towerStats(fl) { const w = 1 + fl * 0.4; return TOWER_EASY[fl] ? { hp: 45 + fl * 8, speed: 2.3 + fl * 0.25 } : { hp: zombieHpFor(w), speed: zombieSpeedFor(w) }; }
 const towerMood = fl => fl === TOWER_FLOORS - 2 || fl && fl % 3 === 0 ? 'big' : fl % 3 === 2 && fl > 2 ? 'quick' : '';
