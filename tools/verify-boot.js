@@ -1976,7 +1976,7 @@ if (ok && process.argv.includes('--stances')) {
         mesh.rotation.y=Math.PI/2;mesh.updateMatrixWorld(true);
         if(Math.abs(r.head.getWorldPosition(new THREE.Vector3()).x-mesh.position.x-r.hitHeadZ)>.001)issues.push('head offset does not turn with character');
         for(let i=0;i<120;i++)animateCharacterMesh(mesh,1/60,0,0,0,0);
-        if(Math.abs(r.head.position.z)>.001||Math.abs(r.armR.position.z)>.001)issues.push('stance offset remains after standing');
+        if(Math.abs(r.head.position.z)>.001||Math.abs(r.armR.position.z-(armed?SHOULDERS_IN.arm[1]:0))>.001)issues.push('stance offset remains after standing');
       }finally{disposeBody(mesh);}
     }
     return [...new Set(issues)];
