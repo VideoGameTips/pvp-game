@@ -34292,6 +34292,41 @@ function _worldGun(weaponId, skinId, wrap) {
   if (src.userData.hoseEnd) { const h = new THREE.Vector3(...src.userData.hoseEnd).multiplyScalar(WORLD_GUN_SCALE); if (gripPoint) h.sub(gripPoint); gun.userData.hoseEnd = h; }
   return gun;
 }
+// From across the map a gun is one block of colours: one draw, where the real one takes six. Everybody with the same gun shares the block.
+const FAR_GUNS = new Map(), FAR_GUN_FROM = 26;
+let _farGunLook, _farDot;
+function _plainColour(m) {                      // what a material looks like from far off: its colour, by its picture's, and darker the more it is a mirror
+  const c = (m.color ? m.color.clone() : new THREE.Color(1, 1, 1)).multiplyScalar(1 - .72 * (m.metalness || 0));
+  if (m.map?.image) try {
+    if (!_farDot) { const dot = document.createElement('canvas'); dot.width = dot.height = 8; _farDot = dot.getContext('2d', { willReadFrequently: true }); }
+    _farDot.clearRect(0, 0, 8, 8); _farDot.drawImage(m.map.image, 0, 0, 8, 8); const d = _farDot.getImageData(0, 0, 8, 8).data, sum = [0, 0, 0]; d.forEach((v, i) => { if (i % 4 < 3) sum[i % 4] += v / 64 / 255; });
+    c.multiply(_plainColour.c.setRGB(...sum, THREE.SRGBColorSpace));
+  } catch (e) {}
+  return c;
+}
+_plainColour.c = new THREE.Color();
+function _farGun(gun) {
+  const position = [], normal = [], color = [], indices = [], p = new THREE.Vector3(), turn = new THREE.Matrix3();
+  for (const part of gun.children) {
+    const { position: at, normal: way } = part.geometry.attributes, mats = [].concat(part.material), first = position.length / 3; if (!at || !way || mats[0].transparent) continue;
+    part.updateMatrix(); turn.getNormalMatrix(part.matrix); const own = part.geometry.attributes.color, c = _plainColour(mats[0]);
+    for (let i = 0; i < at.count; i++) {
+      position.push(...p.fromBufferAttribute(at, i).applyMatrix4(part.matrix).toArray()); normal.push(...p.fromBufferAttribute(way, i).applyMatrix3(turn).normalize().toArray());
+      const tint = mats[0].vertexColors && own; color.push(c.r * (tint ? own.getX(i) : 1), c.g * (tint ? own.getY(i) : 1), c.b * (tint ? own.getZ(i) : 1));
+    }
+    const ix = part.geometry.index; for (let i = 0, n = ix ? ix.count : at.count; i < n; i++) indices.push(first + (ix ? ix.getX(i) : i));
+  }
+  const geo = new THREE.BufferGeometry(); for (const [name, list] of Object.entries({ position, normal, color })) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
+  return geo.setIndex(indices);
+}
+function gunFromAfar(mesh, far) {
+  const gun = mesh._gun; if (!gun || !!gun._isFar === far) return; gun._isFar = far;
+  if (!gun._far) {
+    const key = [mesh._gunId, mesh._gunSkin, mesh._gunWrap].join('|'); if (!FAR_GUNS.has(key)) FAR_GUNS.set(key, _farGun(gun));
+    gun._near = gun.children.filter(o => o.visible); gun._far = new THREE.Mesh(FAR_GUNS.get(key), _farGunLook ||= new THREE.MeshLambertMaterial({ vertexColors: true })); gun._far.userData.sharedGeo = gun._far.userData.sharedLook = true; gun.add(gun._far);
+  }
+  gun._far.visible = far; for (const o of gun._near) o.visible = !far;
+}
 // The viewmodel wears MY wrap: applyWeaponSkin swaps each part's material for a painted clone and keeps original -> clone in _skinClones. A copy for somebody
 // else goes back to the original (in a clone of its own), and their wrap goes on top.
 function ownPaint(src) {

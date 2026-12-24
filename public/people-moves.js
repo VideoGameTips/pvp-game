@@ -140,6 +140,7 @@ let _personTurn = 0;
 function limbTime(mesh, dt) {
   mesh._limbDt = (mesh._limbDt || 0) + dt; mesh._limbTurn ??= _personTurn++ % 3;
   _toThem.subVectors(mesh.position, camera.position); const far = _toThem.length();
+  gunFromAfar(mesh, far > (mesh._gun?._isFar ? FAR_GUN_FROM - 3 : FAR_GUN_FROM));
   const often = far < 10 || (far < 45 && _toThem.dot(camera.getWorldDirection(_ahead)) > 0);
   if (!often && (mesh._limbTurn = (mesh._limbTurn + 1) % 3)) return 0;
   const t = mesh._limbDt; mesh._limbDt = 0; return t;
