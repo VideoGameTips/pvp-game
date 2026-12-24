@@ -179,7 +179,7 @@
     if(B.shield)bossShieldOff(B,Date.now());
   }
   BOSS_DEFS.arsenal={id:'arsenal',name:'THE ARSENAL',icon:'',color:'#ff6749',hp:7500,scale:4,hitMul:1.6,build,
-    levels:{easy:[.35,.4],medium:[.5,.6]},      // (it shoots all the time: the hardest of them, so the first two levels go further down)
+    levels: { easy: [.35, .4], medium: [.42, .5] },      // (it shoots all the time: the hardest of them, so the first two levels go further down)
     win:'THE ARSENAL IS DISARMED',nativeWeapons:true,reactiveShield:true,shieldMs:3000,healOnPhase:false,
     intro:'3 Uzis / sniper / 5 RPGs / 10 Molotovs / katana / twin grenade launchers',
     phaseText:{2:'Ammunition replenished.',3:'Final phase. Ammunition replenished.'},
