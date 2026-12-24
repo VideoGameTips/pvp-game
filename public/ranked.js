@@ -106,20 +106,20 @@
   const css = document.createElement('style');
   css.textContent = '#rk-panel{position:fixed;inset:0;z-index:260;background:rgba(6,8,14,.92);color:#fff;font-family:Arial,sans-serif;display:none;overflow:auto;padding:18px}' +
     '#rk-panel .rk-card{max-width:760px;margin:0 auto;background:#10141f;border:1px solid #2c3550;border-radius:10px;padding:18px}' +
-    '#rk-panel h2{margin:0 0 4px;letter-spacing:3px;font-size:18px}#rk-panel .rk-sub{color:#8fa0c8;font-size:12px;margin-bottom:12px;line-height:1.5}' +
+    '#rk-panel h2{margin:0 0 4px;letter-spacing:3px;font-size:18px}#rk-panel .rk-sub{color:#a9b8dc;font-size:14px;margin-bottom:12px;line-height:1.5}' +
     '#rk-panel .rk-me{display:flex;gap:16px;align-items:center;flex-wrap:wrap}#rk-panel .rk-big{font-size:22px;font-weight:bold;letter-spacing:1px}' +
     '#rk-panel .rk-bar{height:10px;background:#1d2538;border-radius:5px;overflow:hidden;margin:8px 0 4px;width:260px}#rk-panel .rk-fill{height:100%;background:linear-gradient(90deg,#4d7cff,#9ec0ff)}' +
     '#rk-panel .rk-ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:14px 0}#rk-panel .rk-step{min-width:0;display:grid;justify-items:center;align-content:start;gap:1px;padding:4px 0;text-align:center;font-size:11px;overflow-wrap:anywhere;color:#bac6d8;border:1px solid transparent;border-radius:4px}#rk-panel .rk-step.on{color:#fff;border-color:#8a7650;background:#26241f}' +
     '@media(max-width:560px){#rk-panel .rk-ladder{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:380px){#rk-panel .rk-ladder{grid-template-columns:repeat(3,minmax(0,1fr))}}' +
-    '#rk-panel table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}#rk-panel td,#rk-panel th{padding:4px 6px;text-align:left;border-bottom:1px solid #1d2538}' +
+    '#rk-panel table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}#rk-panel td,#rk-panel th{padding:4px 6px;text-align:left;border-bottom:1px solid #1d2538}' +
     '#rk-panel button.rk-x{float:right;background:#1d2538;color:#fff;border:1px solid #3a4666;border-radius:5px;padding:6px 12px;cursor:pointer}' +
-    '#rk-open{position:absolute;top:12px;right:12px;z-index:5;background:#171c2b;color:#ffd86a;border:1px solid #4a5680;border-radius:6px;padding:7px 12px;font-size:12px;letter-spacing:1px;cursor:pointer}' +
+    '#mode-tools #rk-open{color:#ffd86a;border-color:#8a7434}' +
     '#match-over-rank{margin-top:10px;padding:8px 12px;border:1px solid #3a4666;border-radius:6px;background:rgba(16,20,31,.85);display:flex;gap:10px;align-items:center;font-size:13px}';
   document.head.appendChild(css);
   let panel = null;
   async function open() {
     if (!panel) { panel = document.createElement('div'); panel.id = 'rk-panel'; document.body.appendChild(panel); panel.addEventListener('keydown', e => e.stopPropagation()); }
-    panel.style.display = 'block'; panel.innerHTML = '<div class="rk-card"><button class="rk-x">CLOSE</button>Loading…</div>'; panel.querySelector('.rk-x').onclick = close;
+    closeOtherDialogs('rk-panel'); panel.style.display = 'block'; panel.innerHTML = '<div class="rk-card"><button class="rk-x">CLOSE</button>Loading…</div>'; panel.querySelector('.rk-x').onclick = close;
     if (typeof releasePointer === 'function') { try { releasePointer(); } catch (e) {} }
     const [me, top] = await Promise.all([logged() ? loadMe() : null, loadTop()]);
     const t = me ? R.tierOf(me.points) : null;
@@ -132,7 +132,7 @@
         '<div class="rk-sub" style="margin:6px 0 0">' + me.wins + ' wins · ' + me.losses + ' losses · ' + me.draws + ' draws · best ' + esc(inTheirLanguage(me.peakLabel)) + '</div></div></div>'
         : '<div class="rk-sub">Sign in to get a rank.</div>') +
       '<div class="rk-ladder" id="rk-ladder"></div>' +
-      '<div style="letter-spacing:2px;font-size:12px;margin-top:6px">TOP PLAYERS</div>' +
+      '<div style="font-size:15px;font-weight:700;margin-top:6px">TOP PLAYERS</div>' +
       '<table><tr><th>#</th><th>Player</th><th>Rank</th><th>Wins</th><th>Games</th></tr>' +
       ((top && top.length) ? top.map((r, i) => '<tr><td>' + (i + 1) + '</td><td data-no-i18n>' + esc(r.name) + '</td><td>' + esc(inTheirLanguage(r.label)) + '</td><td>' + r.wins + '</td><td>' + r.games + '</td></tr>').join('') : '<tr><td colspan="5" style="color:#8fa0c8">Nobody has played a ranked match yet.</td></tr>') + '</table></div>';
     if (me) panel.querySelector('#rk-badge').appendChild(badge(t.rank, 104));
@@ -147,8 +147,8 @@
   }, true);
 
   // a button on the mode screen, where 1v1 and 2v2 are picked
-  const btn = document.createElement('button'); btn.id = 'rk-open'; btn.textContent = '🏆 RANKED'; btn.onclick = open;
-  const attach = () => { const ms = document.getElementById('mode-screen'); if (ms && !ms.contains(btn)) ms.appendChild(btn); };
+  const btn = document.createElement('button'); btn.id = 'rk-open'; btn.innerHTML = '<span class="ic">🏆</span>RANKED'; btn.onclick = open;
+  const attach = () => { document.getElementById('mode-tools')?.prepend(btn); };                       // in the row with the others: floating in the corner, it lay on MORE
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
 
   // ── a ranked match: say so, and report how it ended ──

@@ -1,0 +1,43 @@
+/* The windows of game.js write their sizes into the code, many of the words 9 to 11 px. Here is the least a word in a
+   window may be, the least a button may be, and what lies on top of what. How Esc closes them: windows.js. */
+
+:is(#settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #display-settings-panel, #hitmarker-panel,
+    #range-panel, #match-analysis-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #item-skins-panel, #skins-panel,
+    #kill-log-panel, #char-chat-panel, #duel-panel, #floatdmg-panel, #pixelizer-panel, #idea-dialog, #wrapq-panel, #diff-dialog,
+    #shop-screen, #pvp-searching, #map-pick, #comms-menu)
+  :is([style*="font-size:8px"], [style*="font-size:9px"], [style*="font-size:10px"], [style*="font-size:11px"], [style*="font-size:12px"],
+      [style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 10px"], [style*="font-size: 11px"], [style*="font-size: 12px"],
+      .pxb, .lc-type, .lc-stats, .catalog-status) { font-size: 13px !important; }
+#idea-dialog, #wrapq-panel, #pixelizer-panel, #match-analysis-panel { font-size: 13px !important; }
+
+/* ✕ is big enough to be hit, also with a thumb. */
+:is(#settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #display-settings-panel, #hitmarker-panel,
+    #match-analysis-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #item-skins-panel, #skins-panel, #kill-log-panel,
+    #char-chat-panel, #floatdmg-panel, #idea-dialog, #wrapq-panel, #pixelizer-panel, #aimlab-overlay)
+  :is(button[id$="-close"], button[id$="-exit"]) { min-width: 40px; min-height: 40px; }
+
+@media (max-width: 700px), (max-height: 500px) {
+  :is(#settings-hub-panel, #controls-panel, #touch-controls-panel, #crosshair-panel, #display-settings-panel, #hitmarker-panel,
+      #range-panel, #match-analysis-panel, #shoot-fx-panel, #aim-assist-panel, #weapon-skins-panel, #item-skins-panel, #skins-panel,
+      #kill-log-panel, #char-chat-panel, #duel-panel, #floatdmg-panel, #idea-dialog, #wrapq-panel, #diff-dialog,
+      #shop-screen, #pvp-searching, #map-pick, #comms-menu)
+    :is([style*="font-size:8px"], [style*="font-size:9px"], [style*="font-size:10px"], [style*="font-size:11px"], [style*="font-size:12px"],
+        [style*="font-size:13px"], [style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 10px"], [style*="font-size: 11px"],
+        [style*="font-size: 12px"], [style*="font-size: 13px"]) { font-size: 14px !important; }
+}
+/* An iPhone zooms the page into a field whose words are smaller than 16 px, and does not zoom out again. */
+@media (pointer: coarse) {
+  :is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]), select, textarea) { font-size: 16px !important; }
+}
+
+/* What lies on what: the bots' speech, the list of kills and "what finished you" belong to the fight. They stay behind a
+   window, and behind the weapons you choose from after a death. */
+.bot-speech { z-index: 80 !important; }
+#killfeed { z-index: 90 !important; }
+.pol-recap { z-index: 90 !important; }
+/* On a computer there is room for it in the corner above the weapons. */
+@media (min-width: 1000px) {
+  body:has(#loadout-screen[style*="display: flex"]) .pol-recap { z-index: 96 !important; box-sizing: border-box; left: calc(100% - 180px); top: 8px; width: 320px; padding: 6px 14px; }
+}
+/* ⋯ MORE stays the last of the row, whoever adds a button to it. */
+#more-btn { order: 9; }

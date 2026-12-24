@@ -18,7 +18,7 @@
 #match-over-screen.has-mvp #match-over-stats:empty,
 #match-over-screen.has-mvp .fun-fact { display: none; }
 #match-over-screen.has-mvp #match-over-score { font-size: 14px; }
-#match-over-screen.has-mvp #match-over-stats { font-size: 12px; }
+#match-over-screen.has-mvp #match-over-stats { font-size: 13px; }
 #match-mvp {
   width: min(100%, 720px);
   margin: 8px 0 3px;
@@ -32,7 +32,7 @@
 .mvp-kicker {
   display: flex; justify-content: space-between; align-items: center; gap: 6px;
   padding: 10px 16px; border-bottom: 1px solid #404b4d;
-  font-size: 11px; font-weight: 800; color: var(--mvp-brass);
+  font-size: 13px; font-weight: 800; color: var(--mvp-brass);
 }
 .mvp-kicker span + span { color: var(--mvp-muted); text-align: right; }
 .mvp-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .82fr); min-height: 140px; }
@@ -51,7 +51,7 @@
 .mvp-emblem.mvp-unranked[data-bot=true]::after { width: 32%; height: 18%; transform: none; border-radius: 2px; border-color: #aac5c2; }
 .mvp-identity { min-width: 0; }
 #mvp-name { margin: 0 0 6px; font-size: 31px; line-height: 1.02; font-weight: 900; overflow-wrap: anywhere; }
-#mvp-rank { display: block; color: var(--mvp-brass); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+#mvp-rank { display: block; color: var(--mvp-brass); font-size: 14px; font-weight: 800; text-transform: uppercase; }
 .mvp-weapon {
   display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 88px auto; align-content: center;
   gap: 3px; min-width: 0; margin: 0; padding: 10px 16px; border-left: 1px solid #414943;
@@ -63,25 +63,24 @@
 }
 .mvp-no-weapon-art .mvp-weapon { grid-template-rows: auto; }
 .mvp-weapon figcaption { overflow-wrap: anywhere; }
-.mvp-weapon small { display: block; margin-bottom: 2px; color: var(--mvp-muted); font-size: 10px; font-weight: 700; }
+.mvp-weapon small { display: block; margin-bottom: 2px; color: var(--mvp-muted); font-size: 13px; font-weight: 700; }
 #mvp-weapon-name { font-size: 15px; }
 .mvp-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid #404b4d; }
 .mvp-totals > div { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: baseline; gap: 8px; padding: 11px 4px; }
 .mvp-totals > div + div { border-left: 1px solid #404b4d; }
-.mvp-totals dt { color: var(--mvp-muted); font-size: 11px; font-weight: 700; }
+.mvp-totals dt { color: var(--mvp-muted); font-size: 13px; font-weight: 700; }
 .mvp-totals dd { margin: 0; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
 .mvp-totals div:last-child dd { color: var(--mvp-brass); }
 #match-over-screen.has-mvp #match-over-actions {
   width: min(100%, 720px); margin: 4px 0 0;
-  display: grid; grid-template-columns: .85fr .85fr 1.3fr; gap: 8px;
+  display: grid; grid-template-columns: 1.3fr .85fr .85fr; gap: 8px;
 }
 #match-over-screen.has-mvp #match-over-actions button {
-  min-height: 44px; letter-spacing: 0; font: 800 12px/1.2 Arial, sans-serif;
+  min-height: 44px; letter-spacing: 0; font: 800 14px/1.2 Arial, sans-serif;
   overflow-wrap: anywhere; padding: 7px; border-radius: 4px;
 }
-#match-over-screen.has-mvp #play-again-btn { grid-column: auto; color: #e9eeeb; background: #222b2e; border: 1px solid #526061; }
-#match-over-screen.has-mvp #play-again-sub { color: var(--mvp-muted); letter-spacing: 0; }
-#match-over-screen.has-mvp #back-lobby-btn { background: #dfbd7e; color: #1b1610; border-color: #dfbd7e; }
+#match-over-screen.has-mvp #play-again-btn { grid-column: auto; background: #dfbd7e; color: #1b1610; border: 1px solid #dfbd7e; }
+#match-over-screen.has-mvp #play-again-sub { color: #4a3d25; letter-spacing: 0; }
 #match-over-screen.has-mvp #match-over-rivals { margin-top: 5px; }
 @keyframes mvp-reveal { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes mvp-weapon-reveal { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }

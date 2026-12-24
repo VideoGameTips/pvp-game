@@ -11,7 +11,7 @@ body.touch-ui #lobby-bar #lobby-sushi-btn span { display: none; }
 #lobby-bar kbd { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: #5b83c4; color: #0d1420; font: 700 12px/1 system-ui, sans-serif; letter-spacing: 0; }
 /* Phones: JUMP and SLIDE are bottom right, so the bar sits a little left of centre; held upright it goes above them. */
 body.touch-ui #lobby-bar { left: calc(50% - 38px); gap: 5px; bottom: max(8px, env(safe-area-inset-bottom)); }
-body.touch-ui #lobby-bar button { min-width: 0; min-height: 44px; padding: 6px 8px; font-size: 11px; letter-spacing: 1px; }
+body.touch-ui #lobby-bar button { min-width: 0; min-height: 44px; padding: 6px 8px; font-size: 14px; letter-spacing: 0; }
 @media (orientation: portrait) { body.touch-ui #lobby-bar { left: 50%; bottom: calc(196px + env(safe-area-inset-bottom)); } }
 body.touch-ui #lobby-bar kbd { display: none; }
 
@@ -33,15 +33,15 @@ body.lobby-unarmed:not(.touch-ui) #lobby-prompt { bottom: 96px !important; }
 #backpack-panel article { background: #182030; border: 2px solid var(--accent); border-radius: 8px; padding: 12px; text-align: center; }
 #backpack-panel .bp-crate { width: 64px; height: 46px; margin: 2px auto 8px; border-radius: 6px; background: linear-gradient(#2d3a4f 0 38%, var(--accent) 38% 46%, #232d40 46%); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent); }
 #backpack-panel article h3 { margin: 0; font-size: 14px; letter-spacing: 1px; }
-#backpack-panel article p { margin: 5px 0; font-size: 11px; color: #a9b6ca; }
+#backpack-panel article p { margin: 5px 0; font-size: 13px; color: #a9b6ca; }
 #backpack-panel .bp-count b { color: #fff; font-size: 13px; }
 #backpack-panel .bp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
-#backpack-panel .bp-actions button { min-height: 38px; padding: 6px 12px; background: #22304a; color: #eef4ff; border: 1px solid var(--accent); border-radius: 5px; font-size: 11px; font-weight: 700; }
+#backpack-panel .bp-actions button { min-height: 38px; padding: 6px 12px; background: #22304a; color: #eef4ff; border: 1px solid var(--accent); border-radius: 5px; font-size: 13px; font-weight: 700; }
 #backpack-panel .bp-head { margin: 18px 0 8px; font-size: 13px; letter-spacing: 3px; color: #8fb6ff; }
 #backpack-panel .bp-wraps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 #backpack-panel .bp-wraps button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: #182030; color: #eef4ff; border: 1px solid var(--accent); border-radius: 6px; font-size: 12px; }
 #backpack-panel .bp-wraps button[aria-pressed="true"] { outline: 3px solid #7cf0c8; outline-offset: 1px; }
 #backpack-panel .bp-wraps i { display: block; width: 100%; height: 22px; border-radius: 4px; }
-#backpack-panel .bp-wraps span { font-size: 11px; color: #a9b6ca; }
-#backpack-panel .bp-wraps em { font-size: 10px; font-style: normal; color: #7cf0c8; letter-spacing: 1px; }
-#backpack-panel .bp-empty { color: #8b97aa; font-size: 12px; }
+#backpack-panel .bp-wraps span { font-size: 13px; color: #a9b6ca; }
+#backpack-panel .bp-wraps em { font-size: 13px; font-style: normal; color: #7cf0c8; letter-spacing: 1px; }
+#backpack-panel .bp-empty { color: #a9b6ca; font-size: 14px; }

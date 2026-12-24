@@ -56287,7 +56287,7 @@ const _uiBox = 'position:fixed;left:50%;transform:translateX(-50%);z-index:9850;
   + 'padding:16px;color:#fff;font-family:"Courier New",monospace;font-size:12px;box-shadow:0 8px 40px rgba(0,0,0,0.7);max-height:88vh;overflow:auto;';
 function _uiStopKeys(el) { for (const ev of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu']) el.addEventListener(ev, e => e.stopPropagation()); }
 function openIdeaDialog() {
-  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  closeOtherDialogs('idea-dialog'); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   let d = document.getElementById('idea-dialog');
   if (!d) {
     d = document.createElement('div'); d.id = 'idea-dialog'; d.setAttribute('data-no-i18n', '');
@@ -56348,7 +56348,7 @@ function _wrapQueueRender(q) {
 }
 function openWrapQueue() {
   if (!currentUser || !currentUser.isAdmin) return;
-  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  closeOtherDialogs('wrapq-panel'); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   let panel = document.getElementById('wrapq-panel');
   if (!panel) {
     panel = document.createElement('div'); panel.id = 'wrapq-panel'; panel.setAttribute('data-no-i18n', '');
@@ -56374,7 +56374,7 @@ socket.on('wrapQueueDirty', () => {
 // ── the editor ──
 let _pxUI = null;
 function openSkinPixelizer(tab) {
-  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  closeOtherDialogs('pixelizer-panel'); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   let panel = document.getElementById('pixelizer-panel');
   if (panel) { panel.style.display = 'block'; if (tab && _pxUI) { _pxUI.tab = tab; _pxUI.hist = []; } _pxDrawAll(); return; }
   const db = _pxLoad();
@@ -94471,9 +94471,9 @@ function pushKillfeed(targetId, killerId) {
     .pol-mk small { color:#f0f1f5;font-size:11px;line-height:1.2;margin-top:3px; }
     @keyframes polMk { 0% { opacity:0;transform:translate(-50%,7px) scale(.94); } 9%,78% { opacity:1;transform:translateX(-50%); } 100% { opacity:0;transform:translate(-50%,-9px); } }
     .pol-recap { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); z-index: 9400; pointer-events: none; text-align: center; font-family: 'Courier New', monospace; min-width: 260px; max-width: 90vw; padding: 10px 18px; background: rgba(12,6,8,0.78); border: 1px solid #7a2a2a; border-left: 4px solid #ff5a5a; border-radius: 4px; animation: polRecap 4.6s ease-out forwards; }
-    .pol-recap small { display: block; font-size: 10px; letter-spacing: 4px; color: #ff9a9a; }
+    .pol-recap small { display: block; font-size: 13px; letter-spacing: 1px; color: #ff9a9a; }
     .pol-recap b { display: block; font-size: 17px; letter-spacing: 2px; color: #fff; margin: 3px 0; }
-    .pol-recap span { display: block; font-size: 12px; letter-spacing: 1px; color: #ffd0c8; }
+    .pol-recap span { display: block; font-size: 13px; letter-spacing: 0; color: #ffd0c8; }
     @keyframes polRecap { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); } 8% { opacity: 1; transform: translateX(-50%); } 88% { opacity: 1; } 100% { opacity: 0; } }
     #countdown-number.cd-go { color: #7dff9a; text-shadow: 0 0 70px #7dff9a, 2px 2px 0 #000; animation: cdGo 0.7s ease-out forwards; }
     @keyframes cdGo { 0% { transform: scale(0.5); opacity: 0; } 25% { transform: scale(1.3); opacity: 1; } 55% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
@@ -94527,18 +94527,18 @@ function polishMyDeath(killerId) {
   const info = _killInfo[myId]; if (!info) return;
   const hazard = info.cause === 'hazard' || !killerId;
   let who = killerId && killerId !== myId ? ((players[killerId] && players[killerId].name) || (resolveBot(killerId) && resolveBot(killerId).name) || 'Enemy') : null;
-  const head = hazard ? (info.label || 'ELIMINATED') : killerId === myId ? 'YOUR OWN DOING' : 'ELIMINATED BY ' + who;
+  const head = hazard ? I18N.t(info.label || 'ELIMINATED') : killerId === myId ? I18N.t('YOUR OWN DOING') : I18N.t('ELIMINATED BY {who}', { who });
   const parts = [];
   if (info.weapon) { try { parts.push(weaponDisplayName(info.weapon)); } catch (e) {} } else if (info.label && !hazard) parts.push(info.label);
-  if (info.head) parts.push('HEADSHOT');
+  if (info.head) parts.push(I18N.t('HEADSHOT'));
   if (killerId && killerId !== myId) {
     const km = remoteMeshes[killerId], b = resolveBot(killerId), kx = km ? km.position.x : b && b.x, kz = km ? km.position.z : b && b.z;
     if (Number.isFinite(kx) && Number.isFinite(kz)) parts.push(Math.round(Math.hypot(camera.position.x - kx, camera.position.z - kz)) + ' m');
   }
-  for (const tg of (info.tags || []).slice(0, 3)) { const s = String(tg).toUpperCase(); if (s && !parts.includes(s) && s !== 'HEADSHOT') parts.push(s); }
+  for (const tg of (info.tags || []).slice(0, 3)) { const s = String(tg).toUpperCase(); if (s && !parts.includes(I18N.t(s)) && s !== 'HEADSHOT') parts.push(I18N.t(s)); }
   const old = document.querySelector('.pol-recap'); if (old) old.remove();
   const el = document.createElement('div'); el.className = 'pol-recap'; el.setAttribute('data-no-i18n', '');
-  el.innerHTML = '<small>LAST HIT</small><b></b><span></span>'; el.querySelector('b').textContent = head; el.querySelector('span').textContent = parts.join(' · ');
+  el.innerHTML = '<small></small><b></b><span></span>'; el.firstChild.textContent = I18N.t('LAST HIT'); el.querySelector('b').textContent = head; el.querySelector('span').textContent = parts.join(' · ');
   document.body.appendChild(el); setTimeout(() => el.remove(), 4700);
 }
 // ⏱ reload progress: a thin bar under the crosshair for every reload; it turns green for the last tenth. (A weapon with an active-reload marker shows that instead.)
@@ -102963,7 +102963,7 @@ document.addEventListener('langchange', () => {
 // different sizes. Closing is only hiding — every dialog rebuilds from current state when it opens.
 // index.html gives them one shared frame.
 const DIALOG_IDS = ['player-record-panel', 'stealth-panel', 'settings-hub-panel', 'controls-panel', 'touch-controls-panel', 'crosshair-panel', 'display-settings-panel', 'aimlab-overlay', 'hitmarker-panel', 'range-panel', 'match-analysis-panel', 'shoot-fx-panel', 'aim-assist-panel', 'weapon-skins-panel', 'item-skins-panel',
-                    'skins-panel', 'kill-log-panel', 'char-chat-panel', 'map-dialog', 'diff-dialog', 'duel-panel', 'lobby-service-panel', 'backpack-panel','weapon-inspect-panel'];
+                    'skins-panel', 'kill-log-panel', 'char-chat-panel', 'map-dialog', 'diff-dialog', 'duel-panel', 'lobby-service-panel', 'backpack-panel','weapon-inspect-panel', 'floatdmg-panel', 'pixelizer-panel', 'idea-dialog', 'wrapq-panel', 'rk-panel'];
 function anyDialogOpen() {
   return !!document.getElementById('best-loadouts-panel')?.open ||
     DIALOG_IDS.some(id => { const el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; });
