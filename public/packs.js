@@ -35,6 +35,7 @@ const PACKS = {
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
   theater: ['kill-theater.js'],                                                                                                // watching one of your kills again
+  sounds: ['sound-data.js'],                                                                                                   // the recordings, where the page may not fetch sounds/*.mp3 (sound.js)
   // the pictures of the ten drawn characters, each when somebody wears it (game.js)
   ...Object.fromEntries(['vesper', 'nova', 'ember', 'raven', 'pixel', 'cipher', 'frost', 'atlas', 'ace', 'nomad'].map(id => ['face_' + id, [id + '-textures.js']])),
 };

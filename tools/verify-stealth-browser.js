@@ -47,26 +47,25 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         }
         const rect = document.querySelector('#stealth-panel').getBoundingClientRect();
         if (rect.left < 0 || rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight) throw Error('Collection overflow');
-        if (typeof io !== 'function' || !window.SOUND_DATA['sounds/stealth-shot.mp3']) throw Error('Lost multiplayer or embedded audio');
-        const ctx = getAudioCtx(); weaponSamplesPreload(ctx);
+        if (typeof io !== 'function') throw Error('Lost multiplayer');
         await new Promise((resolve, reject) => {
           let tries = 0;
           const poll = () => {
-            if (_sampleState.stealth?.buf) { resolve(); return; }
-            if (_sampleState.stealth?.failed || ++tries > 100) { reject(Error('Stealth recording failed to decode')); return; }
+            if ([STEALTH_SHOT, WEAPON_SAMPLES.pistol].every(recording)) { resolve(); return; }
+            if (++tries > 100) { reject(Error('Stealth recording failed to decode')); return; }
             setTimeout(poll, 100);
           }; poll();
         });
-        const play = playWeaponSample, played = [];
+        const play = playClip, played = [];
         try {
-          playWeaponSample = (ctx, start, sample) => played.push(sample.def.file);
+          playClip = clip => { played.push(clip.name); };
           setModelSkin('pistol', 'pistol_stealth_cipher'); finishEquip(); weaponSoundLastAt = {};
           playWeaponSound('pistol'); playWeaponSound('pistol', {remote:true});
           setModelSkin('pistol', null); finishEquip(); weaponSoundLastAt = {}; playWeaponSound('pistol');
           if (played.join(',') !== ['stealth', WEAPON_SAMPLES.pistol.file, WEAPON_SAMPLES.pistol.file].join(',')) throw Error('Changed default or remote recordings: ' + played);
           setModelSkin('pistol', 'pistol_stealth_cipher'); finishEquip();
-        } finally { playWeaponSample = play; }
-        return { skins: result, embeddedRecording: _sampleState.stealth.buf.duration, multiplayer: typeof io, soundRouting: played };
+        } finally { playClip = play; }
+        return { skins: result, recording: recording(STEALTH_SHOT).secs, multiplayer: typeof io, soundRouting: played };
       }));
       await page.screenshot({ path: '/tmp/pvp-stealth-' + viewport.width + '.png' });
       await page.keyboard.press('Escape');

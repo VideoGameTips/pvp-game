@@ -4,7 +4,7 @@
 // A skin's firing voice and its reload only execute when a player fires or
 // reloads, so a typo in one of them boots clean and ships -- and playWeaponSound
 // sits in the fire path, where a throw takes the shot down with it. This lifts
-// the real code out of game.js and drives every skin's voice, every reload
+// the real code out of game.js and sound-recipes.js and drives every skin's voice, every reload
 // sound, and every reload part against a fake audio graph, then checks the
 // tables agree with each other.
 const fs = require('fs'), path = require('path');
@@ -39,38 +39,31 @@ const ctx = { currentTime: 0, sampleRate: 8000,
   createBuffer: (c, len) => ({ getChannelData: () => new Float32Array(len) }) };
 
 let code = '';
-for (const n of ['playTone', 'playNoise', 'playFilteredNoise', 'playSweptNoise', 'metalClack',
-                 'playObjectShot', 'playObjectSfx', '_makeObjectProp', '_fxS', '_fxR']) {
+code += fs.readFileSync(path.join(__dirname, '../public/sound-recipes.js'), 'utf8') + '\n';
+for (const n of ['_makeObjectProp', '_fxS', '_fxR']) {
   const b = fn(n); if (!b) { console.log('MISSING function ' + n); process.exit(1); } code += b + '\n';
 }
-code += cblock('PROP_SFX') + '\n';
-// A voice may layer the ordinary gun report under its own (the crystal AK does).
-// That synthesis has its own tuning table and is not what is being tested here,
-// so it stands in as something that schedules a sound.
-code += "function playMuzzleBlast(ctx) { ctx.createOscillator().start(); }\n";
-code += "function playGunAction(ctx) { ctx.createOscillator().start(); }\n";
 code += src.match(/^const K = [\s\S]*?\}, o\);/m)[0] + '\n';
 code += src.match(/^const RP = .*$/m)[0] + '\n';
 code += 'const RELOAD_PROPS = ' + blockAt(/^const RELOAD_PROPS = \{/m).replace(/^const RELOAD_PROPS = /, '') + ';\n';
 code += 'const RELOAD_KEYS = ' + blockAt(/^const RELOAD_KEYS = \{/m).replace(/^const RELOAD_KEYS = /, '') + ';\n';
 code += cblock('_RK') + '\n';
 code += src.match(/^const _emoReload = [\s\S]*?'ding'\);/m)[0] + '\n';
-code += 'let _wpnPitch = 1;\n' + src.match(/^const framedInspect = [\s\S]*?\n\}\];/m)[0] + '\n';
+code += src.match(/^const framedInspect = [\s\S]*?\n\}\];/m)[0] + '\n';
 code += cblock('SKIN_FX') + '\n';
 const ms = src.match(/^const MODEL_SKINS = \[[\s\S]*?\n\];/m)[0];
-code += 'return { playObjectShot, playObjectSfx, _makeObjectProp, PROP_SFX, SKIN_FX };';
+code += 'return { SHOT_RECIPES, BLASTS, OBJECT_SFX, sketchSound, drawLayers, shotRecipe, _makeObjectProp, PROP_SFX, SKIN_FX };';
 const _rGeoCache = {};
 const api = new Function('THREE', '_rGeo', code)(THREE, (k, f) => _rGeoCache[k] || (_rGeoCache[k] = f()));
 
 const problems = [];
 const skinIds = [...ms.matchAll(/\{ id: '(\w+)', weapon:/g)].map(m => m[1]);
 const cases = name => [...(fn(name) || '').matchAll(/case '(\w+)'/g)].map(m => m[1]);
-const shotKinds = new Set(cases('playObjectShot'));
-const sfxNames = new Set(cases('playObjectSfx'));
+const shotKinds = new Set(Object.keys(api.SHOT_RECIPES));
+const sfxNames = new Set(Object.keys(api.OBJECT_SFX));
 const propKinds = new Set(cases('_makeObjectProp'));
-// The gun synthesis handles these kinds itself; a real-gun skin uses them.
-const gunKinds = new Set(['auto_blast', 'auto_blast_heavy', 'rifle', 'pistol', 'crack', 'boom',
-  'heavy', 'thump', 'tick', 'energy', 'arc', 'freeze', 'flamethrower', 'flame', 'twang', 'pop', 'throw', 'firework']);
+const gunKinds = new Set(Object.keys(api.BLASTS));      // a real-gun skin uses one of these
+const run = make => { const { layers, secs } = api.sketchSound(make); if (!Number.isFinite(secs) || !layers.flat(2).every(v => typeof v !== 'number' || Number.isFinite(v))) throw new Error('a number that is none'); api.drawLayers(ctx, 0, node(), layers); };
 const stockProps = new Set(['mag', 'shell', 'case', 'round', 'link', 'clip', 'belt', 'bottle', 'rocket',
   'grenade', 'bolt', 'dart', 'ball', 'nail']);
 const WHERE = new Set(['mag', 'breech', 'muzzle', 'rear']);
@@ -87,7 +80,7 @@ for (const [id, fx] of Object.entries(api.SKIN_FX)) {
   if (!shotKinds.has(s.kind) && !gunKinds.has(s.kind)) problems.push(id.padEnd(28) + 'unknown shot kind ' + s.kind);
   if (shotKinds.has(s.kind)) {
     const before = scheduled;
-    try { if (!api.playObjectShot(ctx, 0, node(), s, 1)) problems.push(id.padEnd(28) + 'voice not handled'); }
+    try { run(pen => api.shotRecipe(pen, s, { violence: 1 })); }
     catch (e) { problems.push(id.padEnd(28) + 'voice throws: ' + e.message); }
     if (scheduled === before) problems.push(id.padEnd(28) + 'voice makes no sound');
     voices++;
@@ -124,7 +117,7 @@ for (const [id, fx] of Object.entries(api.SKIN_FX)) {
 // 3. Every reload sound and every part runs.
 for (const n of sfxNames) {
   const before = scheduled;
-  try { api.playObjectSfx(ctx, node(), n, 0, 1); } catch (e) { problems.push(('sfx ' + n).padEnd(28) + 'throws: ' + e.message); }
+  try { run(api.OBJECT_SFX[n]); } catch (e) { problems.push(('sfx ' + n).padEnd(28) + 'throws: ' + e.message); }
   if (scheduled === before) problems.push(('sfx ' + n).padEnd(28) + 'makes no sound');
 }
 const M = c => new THREE.MeshPhongMaterial({ color: c, transparent: true });

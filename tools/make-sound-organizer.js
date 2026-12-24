@@ -3,7 +3,7 @@
 //
 // It is a single file with the WHOLE clips inside (public/sounds/*.mp3 as base64), so it opens by double-clicking, from anywhere, with no server:
 // a page opened as a file may not fetch(), but it can decode audio it already holds (the same reason public/sound-data.js exists).
-// What the game plays now is read from the tables in public/game.js (WEAPON_SAMPLES, EVENT_SAMPLES), so the page starts as "what you hear today".
+// What the game plays now is read from the tables in public/sound-recipes.js (WEAPON_SAMPLES, EVENT_SAMPLES), so the page starts as "what you hear today".
 //
 //   node tools/make-sound-organizer.js                          write dist/sound-organizer.html
 //   node tools/make-sound-organizer.js --ambient some.mp3       also carry a recording that no weapon plays (shown under "Ambient"; not part of the game yet)
@@ -80,7 +80,7 @@ function grabObject(src, name) {
 }
 
 const gameText = require('../game-source').join();
-const tables = readTables(gameText);
+const tables = readTables();
 const guns = grabArray(gameText, 'const WEAPONS = [');
 const melee = grabArray(gameText, 'const MELEE_ITEMS = [', { MELEE_COMBO_MODE: true, Object, console });
 const swingOf = grabObject(gameText, 'MELEE_SWING_SOUND');
@@ -92,10 +92,9 @@ const clips = [];
 for (const [key, file] of Object.entries(tables.files)) {
   const meta = CLIPS[key] || { label: key, orig: path.basename(file), kind: /^boom/i.test(key) ? 'boom' : 'shot' };   // a clip added after this table was written
   const buf = fs.readFileSync(path.join(pub, file));
-  // how the game plays this clip when nothing else is said: the settings most of its weapons share (median gain), the longest cut
+  // how the game plays this clip when nothing else is said: the longest cut. (How loud: the game measures each clip and evens them out; here they all play at the same setting.)
   const uses = [...Object.values(tables.samples), ...Object.values(tables.events || {}).flatMap(e => e.clips)].filter(d => d.file === key);
-  const gains = uses.map(d => d.gain).sort((a, b) => a - b);
-  const play = uses.length ? { gain: +gains[gains.length >> 1].toFixed(3), from: Math.min(...uses.map(d => d.from || 0)), len: Math.max(...uses.map(d => d.len)), fade: Math.max(...uses.map(d => d.fade || 0.05)) } : null;
+  const play = uses.length ? { gain: 0.5, from: Math.min(...uses.map(d => d.from || 0)), len: Math.max(...uses.map(d => d.len)), fade: Math.max(...uses.map(d => d.fade || 0.05)) } : null;
   // the realistic skins that play this clip when you hold them (SKIN_SAMPLES): they are not in the weapon list, so the page only says so
   const skins = Object.entries(tables.skins || {}).filter(([, d]) => d.file === key).map(([id]) => { const m = gameText.match(new RegExp("id: '" + id + "', weapon: '[^']+', name: '([^']+)'")); return m ? m[1] + ' skin' : id; });
   clips.push({ key, ...meta, file, seconds: +mp3Seconds(buf).toFixed(2), play, skins, b64: buf.toString('base64') });
@@ -107,7 +106,7 @@ if (ambientFile) {
 }
 
 // --- the weapons
-const cur = (id) => { const d = tables.samples[id]; return d ? { clip: d.file, gain: d.gain, from: d.from || 0, len: d.len, fade: d.fade || 0.05, pitch: +mid(d.rate).toFixed(3) } : { clip: null, pitch: 1 }; };
+const cur = (id) => { const d = tables.samples[id]; return d ? { clip: d.file, gain: 0.5, from: d.from || 0, len: d.len, fade: d.fade || 0.05, pitch: +mid(d.rate).toFixed(3) } : { clip: null, pitch: 1 }; };
 const weapons = [], seen = new Set(), groups = [];
 const gunById = Object.fromEntries(guns.map(g => [g.id, g]));
 for (const g of GUN_GROUPS) {

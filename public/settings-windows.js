@@ -13,7 +13,7 @@ function openSettingsHub() {
     ${range('lookSens', isTouchUI() ? 'LOOK SENSITIVITY' : 'MOUSE SENSITIVITY', 2.5, 0.3)}
     ${row('ADS MODE', seg('ads', [['hold', 'HOLD'], ['toggle', 'TOGGLE']], S.adsMode), 'HOLD: aim for as long as you press. TOGGLE: press once to aim, once more to stop.')}
     ${onOff('autoReload', 'AUTO RELOAD')}
-    ${range('masterVol', 'VOLUME', 1)}${range('music', 'MUSIC', 1)}
+    ${range('masterVol', 'VOLUME', 1)}${range('sfxVol', 'EFFECTS', 1)}${range('music', 'MUSIC', 1)}
     <nav class="win-links">
       ${link('controls', isTouchUI() ? 'hand' : 'keyboard', isTouchUI() ? 'TOUCH CONTROLS' : 'CONTROLS')}${link('crosshair', 'target', 'CROSSHAIR')}${link('display', 'screen', 'PICTURE')}${link('assist', 'scope', 'AIM ASSIST')}
       ${link('hitmarker', 'close', 'HITMARKER')}${link('floatdmg', 'hash', 'FLOATING DAMAGE')}${link('shootfx', 'sound', 'SHOOT FX')}${link('analysis', 'stats', 'MATCH ANALYSIS')}
@@ -30,7 +30,7 @@ function openSettingsHub() {
     ${window.Sushi || (inLobby && currentUser) ? `<div class="win-foot">${window.Sushi ? '<button class="btn" data-do="sushi">SUSHI GAMES, RANKINGS, ACCOUNT</button>' : ''}${inLobby && currentUser ? '<button class="btn" data-do="logout">LOG OUT</button>' : ''}</div>` : ''}`);
   const again = () => { saveGameplaySettings(); openSettingsHub(); }, hide = () => closeDialog('settings-hub-panel');
   panel.querySelector('details').ontoggle = e => { openSettingsHub.more = e.target.open; };
-  _ui().slides(panel, (key, v) => { S[key] = v; saveGameplaySettings(); if (key === 'masterVol') applyDisplaySettings(); });
+  _ui().slides(panel, (key, v) => { S[key] = v; saveGameplaySettings(); if (key === 'masterVol' || key === 'sfxVol') applyMasterVolume(); });
   _ui().on(panel, 'flag', key => { S[key] = !S[key]; again(); });
   _ui().on(panel, 'lang', lang => I18N.setLang(lang));                  // (a change of language opens this window anew)
   _ui().on(panel, 'ads', mode => { S.adsMode = mode; if (mode === 'toggle' && isADS) setADS(false); again(); });
@@ -140,8 +140,7 @@ function openShootFxPanel() {
   _ui().slides(panel, (key, v) => { SHOOT_FX[key] = v; saveShootFx(); });
   _ui().on(panel, 'do', what => {
     if (what === 'reset') { SHOOT_FX = { pitch: 1, vol: 1, attack: 1, body: 1, dur: 1 }; saveShootFx(); openShootFxPanel(); return; }
-    const ctx = getAudioCtx(); if (!ctx) return;
-    const gain = ctx.createGain(); gain.connect(ctx.destination); playMuzzleBlast(ctx, ctx.currentTime + 0.002, gain, 'auto_blast', 0.9);
+    playWeaponSound(WEAPONS[currentWeaponIdx] || WEAPONS[0], { minGap: 0 });
   });
 }
 
