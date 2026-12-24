@@ -500,9 +500,9 @@ function gpPicture(w, h, draw, look) {
 // A soft round spot, `size` pixels square, from radius r0 to r1; stops: [[how far along, colour], …]
 const gpSpot = (size, r0, r1, stops) => gpPicture(size, size, x => gpSpotOn(x, size, size / 2, size / 2, r0, r1, stops));
 function gpSpotOn(x, size, cx, cy, r0, r1, stops) {
-  x.fillStyle = x.createRadialGradient(cx, cy, r0, cx, cy, r1);
-  for (const [at, color] of stops) x.fillStyle.addColorStop(at, color);
-  x.fillRect(0, 0, size, size);
+  const spot = x.createRadialGradient(cx, cy, r0, cx, cy, r1);
+  for (const [at, color] of stops) spot.addColorStop(at, color);
+  x.fillStyle = spot; x.fillRect(0, 0, size, size);
 }
 // Made the first time it is asked for, and the same one after that.
 const gpOnce = make => { let made; return () => made ??= make(); };
