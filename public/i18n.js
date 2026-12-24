@@ -1294,6 +1294,8 @@
     'THE RADIO': '电台', 'RADIO': '电台', 'The last one dropped it: take it': '最后一个掉出来的，快去拿', 'THE LAST ONES': '最后几个', 'They are coming for you': '朝你来了', 'New weapon': '新武器', 'Everything you carry is full again': '弹药都装满了', 'Nothing to reload': '没有要装的弹药',
     '{n} zombies': '{n} 个丧尸', '{n} HP each': '每个 {n} 血', 'WAVE {n} CLEARED': '第 {n} 波打完了', 'next wave coming': '下一波快来了', 'You made it out of the tower!': '你从塔里逃出来了！',
     'Highest floor: {f}  ·  Zombies killed: {k}': '最高到了 {f} · 打倒 {k} 个丧尸', 'the lobby': '大厅', 'the roof': '楼顶',
+    // ── p05 ── people
+    'This figure has hair of its own.': '这个角色有自己的头发。',
   };
 
   // ── engine ───────────────────────────────────────────────────────────────

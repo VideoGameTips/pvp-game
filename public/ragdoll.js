@@ -50,12 +50,13 @@
     const visual=source.clone(true),sourceNodes=[],cloneNodes=[],mapping=new Map();source.traverse(n=>sourceNodes.push(n));visual.traverse(n=>cloneNodes.push(n));sourceNodes.forEach((n,i)=>mapping.set(n,cloneNodes[i]));
     // Three's clone keeps the original skeleton. A ragdoll must follow its own joints.
     for(const n of sourceNodes)if(n.isSkinnedMesh){
+      const own=mapping.get(n);own.frustumCulled=false;if(n.userData.outline)own.visible=false;      // (it flies away from where it stood; nobody's side matters now)
       mapping.get(n).bind(new THREE.Skeleton(n.skeleton.bones.map(b=>mapping.get(b)),n.skeleton.boneInverses),n.bindMatrix);
     }
     const rig=source._rig,parts=[],byName={},joints=[];visual.visible=true;visual._ragdollVisual=true;scene.add(visual);visual.updateWorldMatrix(true,true);
     for(const n of [...cloneNodes])if(n.isSprite)n.removeFromParent();
     // Gear follows its existing head/chest instead of being left at the old standing position.
-    for(const n of [rig.neck,rig.gearBody])if(n&&mapping.get(n))mapping.get(rig.torso).attach(mapping.get(n));
+    for(const n of [rig.neck])if(n&&mapping.get(n))mapping.get(rig.torso).attach(mapping.get(n));
     const B=BODY;
     const spin=velocity.length()>3?new C.Vec3((Math.random()<.5?-1:1)*5,(Math.random()-.5)*2,(Math.random()-.5)*5):new C.Vec3(.5,0,.4);
     const defs=[['pelvis',B.pelvisW,B.pelvisH,B.chestD,5,0,0],['torso',B.chestW,B.torsoH,B.chestD,8,0,0],['head',B.headHalfW*2,B.headH,B.headHalfD*2,3,0,0]];
@@ -172,7 +173,7 @@
     const head=entry.byName.head,b=head.body,q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);
     followCamera.position.set(b.position.x,b.position.y,b.position.z).add(new THREE.Vector3(0,.02,BODY.headHalfD+.035).applyQuaternion(q));
     followCamera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),euler.x));
-    head.node.visible=false;followCamera.aspect=camera.aspect;followCamera.fov=camera.fov;followCamera.updateProjectionMatrix();return followCamera;
+    head.node.scale.setScalar(.001);followCamera.aspect=camera.aspect;followCamera.fov=camera.fov;followCamera.updateProjectionMatrix();return followCamera;
   }
   function localCameraEntry(){
     if(window.PVP_KILLER_VIEW)return null;                           // watching whoever killed you: no falling-head camera

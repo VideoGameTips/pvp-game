@@ -34,19 +34,17 @@ const skins=[
         const reference=skin.texture?window[skin.texture]:window.PVP_ARENA_CHARACTER_FACES[id];
         const body=P.body, shapes=[];
         body.traverseVisible(o=>{if(o.isMesh)shapes.push(o);});
-        const limb=shapes.filter(m=>m.isSkinnedMesh);
-        check(shapes.length===6&&limb.length===4,'Expected six visible parts and four animated limbs');
-        function matchFaces(mesh,part){                  // (the six sides of a box are on one picture, 4 across and 2 down: PVP_DRAW.sheet)
-          const t=mesh.material.map,c=t.image;
-          check(c.width===64&&c.height===32&&t.magFilter===THREE.NearestFilter,'Face filtering changed');
+        check(shapes.length===1&&shapes[0]===body._body&&body._body.isSkinnedMesh&&body._body.skeleton.bones.length===10,'Expected one body on ten joints');
+        function matchFaces(row,part){                  // (all 24 sides are on one picture, a row for the head, the chest, an arm, a leg: people.js)
+          const t=body._body.material.map,c=t.image;
+          check(c.width===128&&c.height===64&&t.magFilter===THREE.NearestFilter,'Face filtering changed');
           for(const [i,name] of order.entries()){
             const rgb=atob(reference[part][name]);
-            const rgba=c.getContext('2d').getImageData(i%4*16,(i>>2)*16,16,16).data;
+            const rgba=c.getContext('2d').getImageData(i*16,row*16,16,16).data;
             for(let n=0;n<256;n++)for(let k=0;k<3;k++)check(rgba[n*4+k]===rgb.charCodeAt(n*3+k),'Face differs from sheet sample');
           }
         }
-        matchFaces(body._rig.head,'head');matchFaces(body._rig.torso,'torso');
-        limb.forEach((m,i)=>matchFaces(m,i<2?'arm':'leg'));
+        ['head','torso','arm','leg'].forEach((part,row)=>matchFaces(row,part));
         const min=new THREE.Vector3(Infinity,Infinity,Infinity),max=new THREE.Vector3(-Infinity,-Infinity,-Infinity);
         for(const m of shapes){
           m.geometry.computeBoundingBox();min.min(m.geometry.boundingBox.min.clone().add(m.position));max.max(m.geometry.boundingBox.max.clone().add(m.position));
@@ -79,9 +77,9 @@ const skins=[
         if(desktop){
           const actor=makePlayerMesh('Sheet Test',false,'enemy',id);
           const actorId='sheet_test';remoteMeshes[actorId]=actor;scene.add(actor);
-          const rig=actor._rig,arm=actor.children.find(m=>m.isSkinnedMesh&&m.skeleton.bones[0]===rig.armR);
+          const rig=actor._rig,arm=actor._body,at=arm.geometry.attributes,elbow=arm.skeleton.bones.indexOf(rig.elbowR);
           const i=Array.from({length:arm.geometry.attributes.position.count},(_,i)=>i)
-            .find(i=>Math.abs(arm.geometry.attributes.position.getY(i)-skin.cuff)<1e-5);
+            .find(i=>at.skinIndex.getY(i)===elbow&&Math.abs(at.position.getY(i)-skin.cuff)<1e-5);
           const point=new THREE.Vector3(),rest=arm.getVertexPosition(i,new THREE.Vector3());
           inLobby=false;armRemoteMesh(actor,'ak20',null);animateCharacterMesh(actor,.05,0,0,0);
           actor.updateMatrixWorld(true);arm.getVertexPosition(i,point);
@@ -89,7 +87,7 @@ const skins=[
           await window.PVP_RAGDOLL.ready;
           check(window.PVP_RAGDOLL.death(actorId,'pistol'),'Sheet character ragdoll was not created');
           const entry=window.PVP_RAGDOLL.entries.find(e=>e.id===actorId);
-          const rag=entry.visual.children.find(m=>m.isSkinnedMesh&&m.skeleton.bones[0]===entry.byName.armR.node);
+          const rag=entry.visual.children.find(m=>m.isSkinnedMesh&&m.skeleton.bones.includes(entry.byName.armR.node));
           check(rag&&rag.skeleton!==arm.skeleton,'Ragdoll still bound to the living rig');
           for(let f=0;f<30;f++)window.PVP_RAGDOLL.tick(1/60);
           check(entry.byName.torso.body.position.y<rig.torso.position.y-.05,'Ragdoll did not fall');
@@ -100,7 +98,7 @@ const skins=[
       assert.deepEqual(errors,[]);
       if(process.env.SHEET_PREVIEW_DIR)result.forEach((png,i)=>fs.writeFileSync(
         process.env.SHEET_PREVIEW_DIR+'/'+skin.id+'-'+width+'-'+i+'.png',Buffer.from(png,'base64')));
-      console.log(skin.id+' '+width+' px: 24 matching face tiles, six-part model, skin picker and sleeves'+(width>500?', armed pose and falling ragdoll':''));
+      console.log(skin.id+' '+width+' px: 24 matching face tiles, one jointed body, skin picker and sleeves'+(width>500?', armed pose and falling ragdoll':''));
       await page.close();
     }
   } finally {await browser.close();}
