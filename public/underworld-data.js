@@ -1,11 +1,11 @@
 (function (root) {
   'use strict';
   const characters = {
-    Marcus: { name: 'Marcus Kane', role: 'Leader of the Strays', color: '#e3b76f', skin: 'default' },
-    Jax: { name: 'Jax Moreno', role: 'Your partner', color: '#75d6bf', skin: 'default' },
-    Dante: { name: 'Dante Cross', role: 'Second-in-command', color: '#ed7988', skin: 'default' },
+    Marcus: { name: 'Marcus Kane', role: 'Leader of the Strays', color: '#e3b76f', skin: 'nomad' },
+    Jax: { name: 'Jax Moreno', role: 'Your partner', color: '#75d6bf', skin: 'cc_sweat' },
+    Dante: { name: 'Dante Cross', role: 'Second-in-command', color: '#ed7988', skin: 'cc_professional' },
     Maya: { name: 'Maya Chen', role: 'Mechanic and quartermaster', color: '#99c6f0', skin: 'recruit' },
-    Player: { name: 'Recruit #47', role: 'The newest Stray', color: '#ffffff', skin: 'default' }
+    Player: { name: 'Recruit #47', role: 'The newest Stray', color: '#ffffff' }
   };
   const combat = (text, count, point = 1) => ({ kind: 'combat', text, count, point });
   const retrieve = (text, point, seconds = 2, prop = 'terminal') => ({ kind: 'retrieve', text, point, seconds, prop });

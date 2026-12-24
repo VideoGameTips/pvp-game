@@ -145,10 +145,12 @@
     for(const unit of state.units)spawnUnit(unit);
     refresh();
   }
+  // Blue clothes on the blue side and red ones on the red, so that a crowd can be told apart.
+  const LOOKS={ally:['frost','cc_janitor','cc_casual','cc_juicebox'],enemy:['ace','cc_rager','cc_wildfire','cc_ragebaiter']};
   function spawnUnit(unit){
       const w=weapon(unit.weapon);if(!w)return;const isMelee=!!melee(w.id),util=utility(unit.utility);
       const id='sim_'+unit.id, tune=botTuning(state.difficulty),born=now();
-      const data={id,name:(unit.team==='ally'?'Blue ':'Red ')+unit.id,isBot:true,ownerId:myId,team:unit.team,weaponId:w.id,skin:'default',x:unit.x,y:unit.y+1.65,z:unit.z,hp:unit.hp,maxHp:unit.hp,dead:false,rotY:unit.team==='ally'?0:Math.PI};
+      const data={id,name:(unit.team==='ally'?'Blue ':'Red ')+unit.id,isBot:true,ownerId:myId,team:unit.team,weaponId:w.id,skin:LOOKS[unit.team][unit.id%4],x:unit.x,y:unit.y+1.65,z:unit.z,hp:unit.hp,maxHp:unit.hp,dead:false,rotY:unit.team==='ally'?0:Math.PI};
       players[id]=data;spawnRemotePlayer(data);
       const bot={id,team:unit.team,weaponId:w.id,spawnWeaponId:w.id,primaryId:isMelee?null:w.id,secondaryId:null,meleeId:isMelee?w.id:null,utilityId:util?.id||null,
         x:unit.x,y:unit.y,z:unit.z,yVel:0,rotY:data.rotY,hp:unit.hp,maxHp:unit.hp,dead:false,state:'chase',activeSlot:'primary',

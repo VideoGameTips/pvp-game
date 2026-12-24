@@ -54,11 +54,18 @@
       const i = gameBots.indexOf(b); if (i >= 0) gameBots.splice(i, 1);
     }
   }
+  // Clothes: the people of the story have theirs (underworld-data.js); each gang has four, for its Scout, Gunner, Runner and Marksman.
+  const KINDS = ['Scout', 'Gunner', 'Runner', 'Marksman'], GANGS = {
+    'Red Serpent': ['ace', 'cc_rager', 'cc_wildfire', 'cc_pyro'], 'Stray Patrol': ['cc_casual', 'cc_janitor', 'cc_afk', 'cc_noskill'], 'Dante Guard': ['swat', 'shadow', 'cc_ragebaiter', 'cc_suspicious'] };
+  function clothesOf(name) {
+    const kind = KINDS.findIndex(k => name.endsWith(' ' + k));
+    return Object.values(UW.data.characters).find(c => c.name === name)?.skin || GANGS[name.replace(/ \w+$/, '')]?.[kind] || 'cc_afk';
+  }
   function spawnActor(name, team, weaponId, hp, point, extra = {}) {
     const id = `bot_campaign_${myId}_${++sequence}_${Date.now()}`;
     const difficulty = extra.campaignBoss ? 'hard' : 'medium', tune = botTuning(difficulty);
     const w = WEAPONS.find(w => w.id === weaponId) || WEAPONS[0];
-    const p = { id, name, team, isBot: true, ownerId: myId, weaponId: w.id, skin: 'default',
+    const p = { id, name, team, isBot: true, ownerId: myId, weaponId: w.id, skin: clothesOf(name),
       x: point.x, y: 1, z: point.z, hp, maxHp: hp, dead: false, kills: 0, deaths: 0, rotY: 0, rotX: 0 };
     players[id] = p; spawnRemotePlayer(p);
     const b = { id, team, weaponId: w.id, primaryId: w.id, spawnWeaponId: w.id, secondaryId: null,
@@ -96,7 +103,7 @@
       const type = boss ? 0 : (sequence + i + Math.floor(missionId/4)) % 4;
       const weapon = boss ? 'revolver' : ['pistol', 'ak20', 'vector', 'srx'][type];
       const faction = missionId === 11 || missionId === 12 ? 'Stray Patrol' : missionId >= 15 ? 'Dante Guard' : 'Red Serpent';
-      spawned.push(spawnActor(boss ? 'Dante Cross' : faction + ' ' + ['Scout', 'Gunner', 'Runner', 'Marksman'][type], 'enemy', weapon,
+      spawned.push(spawnActor(boss ? 'Dante Cross' : faction + ' ' + KINDS[type], 'enemy', weapon,
         boss ? hp : type === 3 ? hp-20 : hp, point, { campaignBoss: boss, campaignReinforcement: reinforce }));
     }
     return spawned;
@@ -106,7 +113,7 @@
     const color = kind === 'defend' ? 0xe5b85b : 0x79d3b8;
     const mat = new THREE.MeshPhongMaterial({ color: 0x334e4b, shininess: 60 });
     if (stage?.prop === 'prisoner' || stage?.prop === 'contact') {
-      const body = makePlayerMesh(stage.prop === 'prisoner' ? 'Captured Stray' : 'Neighborhood Contact',true,'ally','default');
+      const body = makePlayerMesh(stage.prop === 'prisoner' ? 'Captured Stray' : 'Neighborhood Contact',true,'ally',stage.prop === 'prisoner' ? 'cc_casual' : 'cc_janitor');
       g.add(body);g.userData.storyBody=body;
     } else if (kind === 'retrieve') {
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, .8, .8), mat); box.position.y = .4; g.add(box);
@@ -172,12 +179,13 @@
     if(value){releasePointer();document.activeElement?.blur();}
   }
   function portrait(id) {
-    if (portraits.has(id)) return portraits.get(id);
-    const c = UW.data.characters[id] || UW.data.characters.Player;
+    const c = UW.data.characters[id] || UW.data.characters.Player, skin = c.skin || resolveSkinId(mySkin), key = id + skin;
+    if (portraits.has(key)) return portraits.get(key);
+    const faceHere = !PIXEL_SKINS[skin]?.fetch;              // (a face still on its way is drawn in plain colours, and not kept)
     const s = new THREE.Scene(); s.background = new THREE.Color(0x263b38);
     s.add(new THREE.HemisphereLight(0xffffff, 0x526052, 1.7));
-    const key = new THREE.DirectionalLight(0xffffff, 1.3); key.position.set(2,4,4); s.add(key);
-    const body = makePlayerMesh(c.name,true,'ally',c.skin); s.add(body);
+    const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(2,4,4); s.add(sun);
+    const body = makePlayerMesh(c.name,true,'ally',skin,c.skin?{}:{hair:myHair}); s.add(body);
     const camera = new THREE.PerspectiveCamera(32,128/160,.05,10);camera.position.set(.9,1.6,2.6);camera.lookAt(0,1.3,0);
     const target = new THREE.WebGLRenderTarget(128,160), old = renderer.getRenderTarget();
     target.texture.colorSpace = THREE.SRGBColorSpace;
@@ -187,7 +195,7 @@
     const canvas=document.createElement('canvas');canvas.width=128;canvas.height=160;
     const ctx=canvas.getContext('2d'),data=ctx.createImageData(128,160);
     for(let y=0;y<160;y++)data.data.set(pixels.subarray((159-y)*128*4,(160-y)*128*4),y*128*4);
-    ctx.putImageData(data,0,0);const url=canvas.toDataURL();portraits.set(id,url);return url;
+    ctx.putImageData(data,0,0);const url=canvas.toDataURL();if(faceHere)portraits.set(key,url);return url;
   }
   UW.bind({
     portrait,bearing:p=>Math.atan2(p.x-camera.position.x,-(p.z-camera.position.z))+euler.y,
@@ -195,7 +203,8 @@
     account:()=>currentUser?.username,myId:()=>myId,inCampaign:world,
     player:()=>({x:camera.position.x,y:camera.position.y,z:camera.position.z,hp:players[myId]?.hp??300,dead:isDead}),
     stopWorld:()=>teardownMatchWorld(),lobby:()=>{teardownMatchWorld();selectMode('lobby13');},
-    ready:mission=>needMap(mission.map),
+    // the map, and the faces of the people who will talk (without a face the story goes on)
+    ready:mission=>Promise.all([needMap(mission.map),...[...Object.values(UW.data.characters).map(c=>c.skin),mySkin].map(k=>PIXEL_SKINS[k]&&PVP_PEOPLE.ready(PIXEL_SKINS[k]).catch(()=>{}))]),
     start(mission){
       teardownMatchWorld();companion=null;nodes=[];routeCache=null;
       Object.assign(GAME_MODE_CONFIGS.underworld,{type:'campaign',allies:0,enemies:0,forcedMap:mission.map,playerHp:300,botHp:150});

@@ -38046,6 +38046,11 @@ function isExplosiveKill(weaponId, wpn, sup) {
   return false;
 }
 
+// What somebody of that name wears: one of the cast, or a drawn character ("Nova", "Nova 2").
+function lookOfName(name) {
+  const cast = window.CHAT_CAST || {}, id = Object.keys(cast).find(k => cast[k].name === name);
+  return TEAMMATE_SKINS[id] || SKINS.find(s => s.id !== 'default' && s.name === String(name).replace(/ \d+$/, ''))?.id || 'default';
+}
 function saveKillReplay(victimId, weaponId) {
   if (!KILLCAM.buf.length) return;
   // Deep-copy + round the recent frames so storage stays compact
@@ -38166,16 +38171,11 @@ function openKillTheater(index) {
   for (const id of Object.keys(f0.entities)) {
     const isKiller = id === replay.killerId;
     const isVictim = id === replay.victimId;
-    // Real character model instead of a plain capsule. Replays don't store
-    // skins, so use the default model and tint the shirt blue (killer) / red
-    // (victim) to keep the who's-who color cue. The killer holds a gun pose.
+    // A replay keeps no skins, only names: you wear yours, a name of the cast wears its own, anybody else stays plain.
     const name = isKiller ? (id === replay.killerId && replay.killer ? replay.killer : (id === myId ? (currentUser?.username || 'You') : 'Killer'))
                : isVictim ? (replay.victim || 'Victim') : 'Player';
     const team = isKiller ? 'ally' : 'enemy';
-    // Extras are all called 'Player', so seed their looks off the id instead —
-    // the tag still reads 'Player', but they are not all the same person (#50).
-    const body = makePlayerMesh(name, false, team, 'default',
-                                (isKiller || isVictim) ? {} : { lookSeed: id });
+    const body = makePlayerMesh(name, false, team, id === myId || isKiller ? resolveSkinId(mySkin) : lookOfName(name));
     // Tint shirt + arms to the team color for at-a-glance identification.
     const tint = isKiller ? 0x3a72d6 : isVictim ? 0xd63a3a : 0x9a9a9a;
     if (body._rig) {
@@ -38367,6 +38367,7 @@ function renderTheater() {
     const y = H - (rowFromTop + 1) * ch; // GL origin is bottom-left
     renderer.setViewport(x, y, cw, ch);
     renderer.setScissor(x, y, cw, ch);
+    for (const id in THEATER.ghosts) { const G = THEATER.ghosts[id]; G.mesh.visible = !(k === 1 && G.isKiller || k === 5 && G.isVictim); }      // nobody sees the inside of their own head
     cams[k].aspect = cw / ch; cams[k].updateProjectionMatrix();
     renderer.render(scene, cams[k]);
   }
@@ -60356,6 +60357,7 @@ function startDDayPhase(phase) {
   updateMatchHUD();
 }
 
+const TROOPER_LOOKS = ['swat', 'shadow', 'recruit', 'cc_sweat', 'cc_ragebaiter', 'cc_sharpshooter'];
 function spawnDDayWave(count, waveNum) {
   if (!match || match.over) return;
   const now = Date.now();
@@ -60368,7 +60370,7 @@ function spawnDDayWave(count, waveNum) {
     const weaponId = randomPrimaryId();
     const pData = {
       id, name: `Trooper ${waveNum}-${i+1}`, isBot: true, team: 'enemy',
-      weaponId, ownerId: myId, skin: 'default',
+      weaponId, ownerId: myId, skin: TROOPER_LOOKS[(i + waveNum) % TROOPER_LOOKS.length],
       x: xPos, y: 1, z: zPos, rotY: 0, rotX: 0,
       hp: 300, dead: false, kills: 0, deaths: 0,
     };
@@ -61455,7 +61457,7 @@ function zombieSpawn(o = {}) {
 // come back and the first wave comes. 
 // ══════════════════════════════════════════════════════════════════════════
 const ZOMBIE_SQUAD = [
-  { name: 'Reyes', weapon: 'ak20' }, { name: 'Okafor', weapon: 'mp40' }, { name: 'Brandt', weapon: 'sg8' }, { name: 'Kim', weapon: 'p90' },
+  { name: 'Reyes', weapon: 'ak20', skin: 'cc_sharpshooter' }, { name: 'Okafor', weapon: 'mp40', skin: 'cc_engineer' }, { name: 'Brandt', weapon: 'sg8', skin: 'swat' }, { name: 'Kim', weapon: 'p90', skin: 'cc_medic' },
 ];
 // Under 25 seconds from the first word to your feet, and a click (or Enter, Space, a tap) ends it at any moment.
 const ZOMBIE_APPROACH_LINES = [      // [ms into the walk-in, who, what]
@@ -61519,7 +61521,7 @@ function storySay(who, text) {
   if (U.shownWho !== who) {
     U.shownWho = who;
     U.who.textContent = I18N.t(who);
-    const c = U.face.getContext('2d'), art = (who === 'You' && (PIXEL_SKINS[resolveSkinId(mySkin)] || PIXEL_SKINS[mySkin])) || PIXEL_SKINS.default;
+    const c = U.face.getContext('2d'), art = PIXEL_SKINS[who === 'You' ? resolveSkinId(mySkin) : ZOMBIE_SQUAD.find(s => s.name === who)?.skin] || PIXEL_SKINS.default;
     if (c) {
       c.fillStyle = '#16301b'; c.fillRect(0, 0, 64, 64);
       PVP_PEOPLE.painted(art, () => { if (U.shownWho === who) art.head.front((col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(x * 4, y * 4, w * 4, h * 4); }); });
@@ -61540,7 +61542,7 @@ function zombieSpawnSquad(i) {
   const def = ZOMBIE_SQUAD[i], id = `squad_${Date.now()}_${i}`, a = Math.PI + (i - 1.5) * 0.8, r = 2.6 + (i % 2) * 1.1;
   let x = camera.position.x + Math.sin(euler.y + a) * r, z = camera.position.z + Math.cos(euler.y + a) * r;
   [x, z] = resolvePosCollisions(x, z, 0);
-  const pData = { id, name: def.name, isBot: true, team: 'ally', weaponId: def.weapon, ownerId: myId, skin: 'default',
+  const pData = { id, name: def.name, isBot: true, team: 'ally', weaponId: def.weapon, ownerId: myId, skin: def.skin,
                   x, y: 1, z, rotY: euler.y, rotX: 0, hp: 300, maxHp: 300, dead: false, kills: 0, deaths: 0 };
   players[id] = pData;
   spawnRemotePlayer(pData);
@@ -61550,7 +61552,7 @@ function zombieSpawnSquad(i) {
                 y: 0, yVel: 0, frostSlow: 100, kbVX: 0, kbVZ: 0, wanderAngle: 0, wanderTimer: 0, lastShot: 0, stuckTimer: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0, coverPt: null,
                 difficulty: aiDifficulty(selectedDifficulty), nightmare: selectedDifficulty === 'nightmare', tune: botTuning(selectedDifficulty), activeSlot: 'primary' };
   gameBots.push(bot);
-  socket.emit('spawnBots', [{ id, name: def.name, team: absTeam('ally'), weaponId: def.weapon, spawnX: x, spawnZ: z, hp: 300, skin: 'default' }]);
+  socket.emit('spawnBots', [{ id, name: def.name, team: absTeam('ally'), weaponId: def.weapon, spawnX: x, spawnZ: z, hp: 300, skin: def.skin }]);
   return bot;
 }
 // The squad walks with you: fanned out behind you, at your pace, facing where you face.
