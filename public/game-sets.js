@@ -15,7 +15,7 @@
     squad3: ['SQUAD HILL · 3s', 'Squads of 3. Back in while a mate lives', 'crown'], squad4: ['SQUAD HILL · 4s', 'Squads of 4. Back in while a mate lives', 'crown'],
     frontlines: ['FRONTLINES', 'Push the enemy back, line by line', 'flag'], base_raid: ['BASE RAID', 'Storm a guarded base with your team', 'castle'], dday: ['D-DAY', 'Hold the hill for 3 waves', 'boat'],
     zombies: ['ZOMBIE TOWER', 'Climb 24 floors, starting with your fists', 'zombie'], laststand: ['LAST STAND', 'Hold the farmhouse with 3 teammates', 'farm'], infection: ['INFECTION', 'One bite and you are one of them', 'virus'],
-    boss: ['BOSS FIGHT', 'You against a giant robot', 'robot'], boss_core: ['THE CORE', 'Rings, shockwaves and beams', 'core'], boss_arsenal: ['THE ARSENAL', 'A boss with every weapon there is', 'rocket'],
+    boss: ['BOSS FIGHT', 'You against a giant robot', 'robot'], boss_core: ['BOSS: THE CORE', 'Rings, shockwaves and beams', 'core'], boss_arsenal: ['BOSS: THE ARSENAL', 'A boss with every weapon there is', 'rocket'],
     underworld: ['UNDERWORLD', 'A story in 16 missions', 'book'], backrooms: ['BACKROOMS', 'Find the way out, level by level', 'door'],
     gungame: ['GUN GAME', 'Every kill gives you the next gun', 'gun'], piefight: ['PIE FIGHT', 'Nothing but cream pies', 'pie'], roulette: ['WEAPON ROULETTE', 'A new random gun every 20 s', 'swap'],
     rocket_rumble: ['ROCKET RUMBLE', 'Rockets only. Fly on your own blast', 'rocket'], dice_duel: ['DICE DUEL', 'Roll a die for your weapon', 'dice'], juggernaut: ['JUGGERNAUT', 'One giant against ten hunters', 'shield'],
