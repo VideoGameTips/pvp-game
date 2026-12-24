@@ -2,12 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const skins=[
-  {id:'vesper',width:1,height:1.74,cuff:.62,texture:'PVP_VESPER_FACES'},
-  {id:'nova',width:.9,height:1.8,cuff:.675,texture:'PVP_NOVA_FACES'},
-  {id:'ember',width:.9,height:1.8,cuff:.675,texture:'PVP_EMBER_FACES'},
-  {id:'raven',width:.9,height:1.8,cuff:.675,texture:'PVP_RAVEN_FACES'},
-  {id:'pixel',width:.9,height:1.8,cuff:.675,texture:'PVP_PIXEL_FACES'},
-  ...['cipher','frost','atlas','ace','nomad'].map(id=>({id,width:.9,height:1.8,cuff:.675})),
+  {id:'vesper',width:1,height:1.74,cuff:.62},
+  ...['nova','ember','raven','pixel','cipher','frost','atlas','ace','nomad'].map(id=>({id,width:.9,height:1.8,cuff:.675})),
 ];
 
 (async () => {
@@ -31,7 +27,8 @@ const skins=[
         check(panel.getBoundingClientRect().width<=innerWidth&&panel.querySelector('#hair-style').disabled,'Skin UI overflow or hair over the reference');
         check(resolveSkinId(id)===id&&renderedSkinForPlayer({skin:id})===id,'Remote avatar rejected');
         const order=['right','left','top','bottom','front','back'];
-        const reference=skin.texture?window[skin.texture]:window.PVP_ARENA_CHARACTER_FACES[id];
+        await PVP_PEOPLE.ready(PIXEL_SKINS[id]);await new Promise(done=>setTimeout(done,0));      // (its pictures are fetched when it is worn)
+        const reference=window.PVP_FACES[id];
         const body=P.body, shapes=[];
         body.traverseVisible(o=>{if(o.isMesh)shapes.push(o);});
         check(shapes.length===1&&shapes[0]===body._body&&body._body.isSkinnedMesh&&body._body.skeleton.bones.length===10,'Expected one body on ten joints');

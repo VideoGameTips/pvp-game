@@ -99,8 +99,8 @@ function adminStrike(bots, why) {                                               
   for (const bot of bots) if (!bot.dead) emitHit(bot.id, `${why}_${Date.now()}_${bot.id}`, 'tac_nuke', remoteMeshes[bot.id]?.position.clone().setY(1.0) || new THREE.Vector3(bot.x, 1, bot.z));
 }
 const ADMIN_ACTIONS = {
-  pixelizer: () => openSkinPixelizer(),
-  wrapQueue: () => openWrapQueue(),
+  pixelizer: () => openExtraMode('pixelizer'),
+  wrapQueue: () => openExtraMode('pixelizer', 'queue'),
   mapBuilder: () => openAdminMapBuilder(),
   heli() { closeAdminPanel(); callGunship(); requestPointerLockSafe(); },
   nuke() {

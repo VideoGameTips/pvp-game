@@ -136,19 +136,23 @@ function withMap(id, go) {
 // ── what is not part of the page ──
 // tools/page-files.js reads the file names here: a list for the itch bundle and the checks.
 const OLD_MAP_FILES = ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'];      // (needMap in game.js)
+// The pictures of the ten drawn characters: fetched when somebody wears one (people.js).
+const SKIN_FACES = { vesper: 'vesper-textures.js', nova: 'nova-textures.js', ember: 'ember-textures.js', raven: 'raven-textures.js', pixel: 'pixel-textures.js',
+  cipher: 'cipher-textures.js', frost: 'frost-textures.js', atlas: 'atlas-textures.js', ace: 'ace-textures.js', nomad: 'nomad-textures.js' };
 // Their code and their look are fetched the first time somebody opens one.
 const EXTRA_MODES = {
+  pixelizer: { name: 'PAINT YOUR OWN', files: ['pixelizer.js'], page: () => ({ open: what => what === 'queue' ? openWrapQueue() : openSkinPixelizer(what) }) },
   backrooms: { name: 'The Backrooms', look: 'backrooms.css', files: ['story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'], page: () => window.PVP_BACKROOMS },
   underworld: { name: 'Underworld Campaign', look: 'underworld.css', files: ['story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'], page: () => window.PVP_UNDERWORLD },
 };
-async function openExtraMode(id) {
+async function openExtraMode(id, ...how) {
   const mode = EXTRA_MODES[id];
-  if (mode.ready) { mode.page().open(); return; }
+  if (mode.ready) { mode.page().open(...how); return; }
   if (mode.coming) return;
   mode.coming = true;
   const cover = coverPage(mode.name, 'Loading…');
   try {
-    await new Promise((done, fail) => {
+    if (mode.look) await new Promise((done, fail) => {
       const link = document.createElement('link');
       Object.assign(link, { rel: 'stylesheet', href: mode.look, onload: done, onerror: () => { link.remove(); fail(new Error('could not load ' + mode.look)); } });
       document.head.append(link);
@@ -160,7 +164,7 @@ async function openExtraMode(id) {
     showAnnouncement('COULD NOT LOAD', 'Check the connection and try again', '#ffcc66', 2600);
   }
   cover.close(); mode.coming = false;
-  if (mode.ready) mode.page().open();
+  if (mode.ready) mode.page().open(...how);
 }
 
 // ── taking a map down ──

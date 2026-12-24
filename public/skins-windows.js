@@ -108,7 +108,7 @@ function openWeaponSkinsPanel(tab) {
   T.wire(panel, () => openWeaponSkinsPanel(tab));
   PVP_UI.on(panel, 'tab', t => openWeaponSkinsPanel(t));
   PVP_UI.on(panel, 'open', id => openSkinCase(id)); PVP_UI.on(panel, 'buy', async id => { if (await buySkinCase(id)) openWeaponSkinsPanel(tab); });
-  PVP_UI.on(panel, 'do', what => ({ stealth: () => PVE_STEALTH_SHOWROOM.open(), paint: () => openSkinPixelizer('gun'), idea: openIdeaDialog, blackout: () => window.PVP_BLACKOUT.open() })[what]());
+  PVP_UI.on(panel, 'do', what => ({ stealth: () => PVE_STEALTH_SHOWROOM.open(), paint: () => openExtraMode('pixelizer', 'gun'), idea: openIdeaDialog, blackout: () => window.PVP_BLACKOUT.open() })[what]());
   if (tab !== 'weapons') return;
   // Which weapons, with what they wear now. Typing finds a weapon by its own name or by the name of one of its skins.
   const plain = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''), q = panel.querySelector('#ws-find-q'), list = panel.querySelector('#ws-list');
@@ -154,7 +154,7 @@ function openSkinsPanel() {
   const paint = c => { setMyHair({ style: myHair?.style || (mySkin === 'spiky' ? 'spiky' : me.style), color: c }); openSkinsPanel(); };
   $('#hair-style').addEventListener('change', e => { setMyHair(e.target.value ? { style: e.target.value, color } : null); openSkinsPanel(); });
   $('#hair-color').addEventListener('change', e => paint(e.target.value.slice(1))); PVP_UI.on(panel, 'hair', paint);
-  PVP_UI.on(panel, 'do', () => openSkinPixelizer('char'));
+  PVP_UI.on(panel, 'do', () => openExtraMode('pixelizer', 'char'));
   PVP_UI.on(panel, 'skin', id => { mySkin = id; try { localStorage.setItem('pvp_skin', id); } catch (e) {} emitMySkin(); openSkinsPanel(); });
 }
 

@@ -33305,10 +33305,10 @@ function _blankFinish(ctx, accent, headFront) {
 const _sleeves = new Map();
 function sleeveTexture(art) {
   let t = _sleeves.get(art._id); if (t) return t;
-  const n = art.fine ? 64 : 16, k = n / 16, c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d', { willReadFrequently: true }); art.armF((col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k)); });
-  art.finish?.(g, 'arm', 'front');
-  t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  const n = art.fine ? 64 : 16, k = n / 16, c = document.createElement('canvas'); c.width = c.height = n; t = new THREE.CanvasTexture(c);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  PVP_PEOPLE.painted(art, () => { art.armF((col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k)); }); art.finish?.(g, 'arm', 'front'); t.needsUpdate = true; });
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.colorSpace = THREE.SRGBColorSpace;
   _sleeves.set(art._id, t); return t;
 }
 
@@ -33320,28 +33320,28 @@ const BLANK = (() => {
 const VESPER = { head:.46, tw:.56, th:.56, td:.30, aw:.22, ah:.66, ad:.28,
   lw:.24, lh:.72, ld:.28, torsoBot:.72, torsoTop:1.28, headCenter:1.51 };
 const SHEET_CHARACTER_ART = {
-  vesper: { source:window.PVP_VESPER_FACES, dimensions:VESPER, hand:0xe0a4ee, foot:'#dedce6',
+  vesper: { dimensions:VESPER, hand:0xe0a4ee, foot:'#dedce6',
     name:'Vesper', desc:'Black hoodie, violet accents and striped trousers.', swatch:['#1f1f2b','#dda8ff'] },
-  nova: { source:window.PVP_NOVA_FACES, dimensions:BLANK, hand:0xe6edf7, foot:'#e6edf7',
+  nova: { dimensions:BLANK, hand:0xe6edf7, foot:'#e6edf7',
     name:'Nova', desc:'White armor, silver hair and cyan accents.', swatch:['#e6edf7','#00e5ff'] },
-  ember: { source:window.PVP_EMBER_FACES, dimensions:BLANK, hand:0x1e1e1e, foot:'#1e1e1e',
+  ember: { dimensions:BLANK, hand:0x1e1e1e, foot:'#1e1e1e',
     name:'Ember', desc:'Orange jacket, auburn hair and black trousers.', swatch:['#1e1e1e','#ffd24a'] },
-  raven: { source:window.PVP_RAVEN_FACES, dimensions:BLANK, hand:0xf9d9c4, foot:'#1f1f23',
+  raven: { dimensions:BLANK, hand:0xf9d9c4, foot:'#1f1f23',
     name:'Raven', desc:'Black hoodie, red eyes and red trim.', swatch:['#1f1f23','#d72638'] },
-  pixel: { source:window.PVP_PIXEL_FACES, dimensions:BLANK, hand:0xf9d9c4, foot:'#e6e6f2',
+  pixel: { dimensions:BLANK, hand:0xf9d9c4, foot:'#e6e6f2',
     name:'Pixel', desc:'Pink hair, cyan eyes and a white face-print hoodie.', swatch:['#ff85d0','#00e6ff'] },
-  cipher: { source:window.PVP_ARENA_CHARACTER_FACES?.cipher, dimensions:BLANK, hand:0x2d2238, foot:'#2a1b36',
+  cipher: { dimensions:BLANK, hand:0x2d2238, foot:'#2a1b36',
     name:'Cipher', desc:'Dark hood, purple visor and a diamond back emblem.', swatch:['#2a1b36','#c35dff'] },
-  frost: { source:window.PVP_ARENA_CHARACTER_FACES?.frost, dimensions:BLANK, hand:0xa8dfff, foot:'#eff7ff',
+  frost: { dimensions:BLANK, hand:0xa8dfff, foot:'#eff7ff',
     name:'Frost', desc:'Ice-blue hair and a snowflake jacket.', swatch:['#eff7ff','#1e7fe6'] },
-  atlas: { source:window.PVP_ARENA_CHARACTER_FACES?.atlas, dimensions:BLANK, hand:0x6b6b6b, foot:'#3a3a3a',
+  atlas: { dimensions:BLANK, hand:0x6b6b6b, foot:'#3a3a3a',
     name:'Atlas', desc:'Gray armor plates, orange accents and white cuffs.', swatch:['#a6a6a6','#ff8c00'] },
-  ace: { source:window.PVP_ARENA_CHARACTER_FACES?.ace, dimensions:BLANK, hand:0xd70000, foot:'#d9d9d9',
+  ace: { dimensions:BLANK, hand:0xd70000, foot:'#d9d9d9',
     name:'Ace', desc:'Red-streaked hair and a striped red jacket.', swatch:['#1f1f1f','#e10600'] },
-  nomad: { source:window.PVP_ARENA_CHARACTER_FACES?.nomad, dimensions:BLANK, hand:0x8b6a4f, foot:'#4a3327',
+  nomad: { dimensions:BLANK, hand:0x8b6a4f, foot:'#4a3327',
     name:'Nomad', desc:'Tan scarf, leather straps and a utility pouch.', swatch:['#3b2a1f','#e6d2b8'] },
 };
-// A picture file is 768 bytes a side, red green blue, sixteen rows of sixteen.
+// A picture file is 768 bytes a side, red green blue, sixteen rows of sixteen. Until it is here somebody is seen in their plain colours.
 const _fromFile = base64 => { const rgb = atob(base64); return p => { for (let i = 0; i < 256; i++) p(`rgb(${rgb.charCodeAt(i * 3)},${rgb.charCodeAt(i * 3 + 1)},${rgb.charCodeAt(i * 3 + 2)})`, i & 15, i >> 4); }; };
 const _eachSide = (faces, f) => Object.fromEntries(Object.entries(faces).map(([part, sides]) => [part, Object.fromEntries(Object.entries(sides).map(([side, v]) => [side, f(v)]))]));
 // ⬜ THE BLANK: the default avatar. White armour, a black visor, charcoal joints, and one team accent (red or blue) on the shoulders and chest bar, drawn in rows
@@ -33360,12 +33360,16 @@ function blankSkin(accent) {
   }, { hand: 0xc9ccd1, foot: '#1f2430', fine: true, finish: (ctx, part, side) => _blankFinish(ctx, accent, part === 'head' && side === 'front') });
 }
 const PIXEL_SKINS = { default: blankSkin('#ff4444'), blank_red: blankSkin('#ff4444'), blank_blue: blankSkin('#3b82ff') };      // (makePlayerMesh gives allies the blue one)
-for (const [id, { source, dimensions, hand, foot }] of Object.entries(SHEET_CHARACTER_ART)) if (source) PIXEL_SKINS[id] = PVP_PEOPLE.person(_eachSide(source, _fromFile), { sheetDimensions: dimensions, hand, foot });
+for (const [id, { dimensions, hand, foot, swatch: [body, face] }] of Object.entries(SHEET_CHARACTER_ART)) {
+  const more = { sheetDimensions: dimensions, hand, foot }, plain = Object.fromEntries(['head', 'torso', 'arm', 'leg'].map(part => [part, Object.fromEntries(['front', 'back', 'right', 'left', 'top', 'bottom'].map(side => [side, _solid(part === 'head' ? face : body)]))]));
+  const art = PIXEL_SKINS[id] = PVP_PEOPLE.person(plain, more);
+  art.fetch = () => loadScript(SKIN_FACES[id]).then(() => Object.assign(art, PVP_PEOPLE.person(_eachSide(window.PVP_FACES[id], _fromFile), more)));
+}
 for (const [id, { faces, hand, worn }] of Object.entries(PVP_CAST)) PIXEL_SKINS[id] = PVP_PEOPLE.person(faces, { sheetDimensions: BLANK, hand, foot: '#1f2430', worn });
 for (const id in PIXEL_SKINS) PIXEL_SKINS[id]._id = id;
 const SKINS = [
   { id: 'default',     name: 'The Blank',     desc: 'White armour, a black visor, and your team\'s colour on the shoulders and chest.' },
-  ...Object.entries(SHEET_CHARACTER_ART).filter(([,art])=>art.source).map(([id,{name,desc,swatch}])=>({id,name,desc,swatch})),
+  ...Object.entries(SHEET_CHARACTER_ART).map(([id,{name,desc,swatch}])=>({id,name,desc,swatch})),
 ];
 
 
@@ -34000,66 +34004,39 @@ const SKIN_IDS = SKINS.map(s => s.id);
 // 🧟 The dead of Zombie Survival (cast-art.js draws them). Nobody can wear these.
 const ZOMBIE_SKIN_IDS = ['zombie', 'zombie_b', 'zombie_c', 'zombie_d'];
 
-// ═══ 🎨 SKIN PIXELIZER ═══════════════════════════════════════════════════════════════════════════════════════════════
-// An editor for pixel skins, for the admin account (F2 -> SKIN PIXELIZER). Two kinds of skin, one grid:
-//   CHARACTER   every face of the body as its own 16x16 picture -- head front / back / side / top, torso front / back /
-//               side, upper arm, forearm, thigh, shin -- plus the hand and boot colours. Pick a colour, click a pixel.
-//   GUN         one 16x16 picture that wraps the guns, in the weapon-wraps list beside Gold and Carbon.
-// Skins are kept in this browser (localStorage) and join the game's own pickers as ordinary skins, so they are worn and
-// equipped the way any other is. They are not sent to other players: they see the default skin on you.
+// ═══ 🎨 SKINS PEOPLE PAINTED ═══════════════════════════════════════════════════════════════
+// The window they are painted in is pixelizer.js, fetched when somebody opens it. Here is what the game does with a painting. There are two kinds:
+//   char   the sides of a body, 16 x 16 dots each (PX_CHAR_PARTS), and the colours of the hands and the boots
+//   gun    one picture of 16 x 16 that wraps the weapons, on the list beside Gold and Carbon
+// They are kept in this browser and join the game's own skins and wraps.
 const CUSTOM_SKINS_KEY = 'pvp_custom_skins';
 const PX_CHAR_PARTS = [['head.front', 'Head · front'], ['head.back', 'Head · back'], ['head.side', 'Head · side'], ['head.top', 'Head · top'],
   ['torso.front', 'Torso · front'], ['torso.back', 'Torso · back'], ['torso.side', 'Torso · side'], ['armU', 'Arm · upper'],
   ['armF', 'Arm · forearm'], ['leg', 'Leg · thigh'], ['shin', 'Leg · shin']];
-const PX_PALETTE = ['#000000', '#1a1a1f', '#3a3a44', '#6a6a76', '#9a9aa6', '#cfcfd8', '#ffffff', '#5a3418', '#8a5428', '#b87a38', '#d9a066',
-  '#f2c88a', '#ffe9c8', '#f0c8a0', '#d9a884', '#b07f5e', '#7a1c1c', '#c0392b', '#ff4fa8', '#ff9ac8', '#ffd1e8', '#ff8a3a', '#ffd24a',
-  '#fff36a', '#2f8a4a', '#6fe03a', '#b8ff7a', '#0f6a8a', '#2f7fd6', '#7ad8ff', '#3b1466', '#9a6cff'];
 let _pxRev = 0;
+const _pxHexOk = c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c), _pxHexOr = (c, or) => _pxHexOk(c) ? c : or;
+const _pxNewId = kind => (kind === 'gun' ? 'pxg_' : 'px_') + Math.random().toString(36).slice(2, 10);
+// A painting as it should be, whatever was kept or pasted: every dot a colour, a short name, an id of its kind. Null: that is no painting.
+function _pxClean(d, kind) {
+  const gun = kind === 'gun', from = gun ? d?.px : d?.parts, dots = a => Array.from({ length: 256 }, (_, i) => _pxHexOr(a?.[i], '#808080'));
+  if (!from || typeof from !== 'object') return null;
+  const about = { id: (gun ? /^pxg_[a-z0-9]+$/ : /^px_[a-z0-9]+$/).test(d.id) ? d.id : _pxNewId(kind), name: typeof d.name === 'string' && d.name.trim().slice(0, 20) || (gun ? 'My Wrap' : 'My Skin') };
+  if (gun) return { ...about, px: dots(from), motion: ['left', 'right', 'up', 'down', 'diag'].includes(d.motion) ? d.motion : null };
+  return { ...about, parts: Object.fromEntries(PX_CHAR_PARTS.map(([k]) => [k, dots(from[k])])), hand: _pxHexOr(d.hand, '#f0c8a0'), foot: _pxHexOr(d.foot, '#14161a') };
+}
 function _pxLoad() {
-  try { const d = JSON.parse(localStorage.getItem(CUSTOM_SKINS_KEY)); return { char: (d && d.char) || [], gun: (d && d.gun) || [] }; }
-  catch (e) { return { char: [], gun: [] }; }
+  let kept = null; try { kept = JSON.parse(localStorage.getItem(CUSTOM_SKINS_KEY)); } catch (e) {}
+  const all = kind => (Array.isArray(kept?.[kind]) ? kept[kind] : []).map(d => _pxClean(d, kind)).filter(Boolean);
+  return { char: all('char'), gun: all('gun') };
 }
-function _pxStore(db) { try { localStorage.setItem(CUSTOM_SKINS_KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
 const _pxPainter = arr => p => { for (let i = 0; i < 256; i++) p(arr[i] || '#808080', i & 15, i >> 4, 1, 1); };
-const _pxHex = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
-// Any painter (or a wrap's pattern) rasterised to sixteen by sixteen pixels, so a new skin can start from an existing one.
-function _pxRaster(painter) {
-  const c = document.createElement('canvas'); c.width = c.height = 16;
-  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  painter((col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x | 0, y | 0, w | 0, h | 0); });
-  const d = g.getImageData(0, 0, 16, 16).data, out = [];
-  for (let i = 0; i < 256; i++) out.push(d[i * 4 + 3] < 10 ? '#808080' : '#' + [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map(v => v.toString(16).padStart(2, '0')).join(''));
-  return out;
-}
-function _pxTemplateChar(baseId) {
-  const a = PIXEL_SKINS[baseId] || PIXEL_SKINS.default, parts = {};
-  const get = (path) => path.split('.').reduce((o, k) => (o ? o[k] : null), a);
-  for (const [k] of PX_CHAR_PARTS) parts[k] = _pxRaster(get(k) || (p => p('#808080', 0, 0, 16, 16)));
-  return { id: 'px_' + Math.random().toString(36).slice(2, 10), name: 'My Skin', parts,
-           hand: typeof a.hand === 'number' ? _pxHex(a.hand) : (a.hand || '#f0c8a0'), foot: a.foot || '#14161a' };
-}
-function _pxTemplateGun(baseId) {
-  const look = WS_LOOKS[baseId];
-  let px = new Array(256).fill('#808080');
-  if (look && WS_PATTERNS[look.pat]) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    WS_PATTERNS[look.pat](c.getContext('2d'), 256, look.c.map(_wsCss), _wsRng('px:' + baseId), look);
-    const s = document.createElement('canvas'); s.width = s.height = 16;
-    const g = s.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, 16, 16);
-    const d = g.getImageData(0, 0, 16, 16).data;
-    px = []; for (let i = 0; i < 256; i++) px.push('#' + [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map(v => v.toString(16).padStart(2, '0')).join(''));
-  }
-  return { id: 'pxg_' + Math.random().toString(36).slice(2, 9), name: 'My Wrap', px };
-}
-// ── putting a saved skin into the game ──
 // ── what goes over the wire ──
 // A skin is eleven 16x16 faces: 2816 pixels. They travel as a palette plus one byte per pixel, which is about 4 KB for a
 // hand-painted skin and comes out smaller the fewer colours it uses. Anything that arrives is untrusted: it is checked
 // on the server and again here before a single pixel is drawn.
-const _pxHexOk = c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
 function _pxEncode(def) {
   const px = [];
-  for (const [k] of PX_CHAR_PARTS) { const a = def.parts[k] || []; for (let i = 0; i < 256; i++) px.push((_pxHexOk(a[i]) ? a[i] : '#808080').slice(1).toLowerCase()); }
+  for (const [k] of PX_CHAR_PARTS) { for (const c of def.parts[k]) px.push(c.slice(1).toLowerCase()); }
   const freq = new Map(); px.forEach(c => freq.set(c, (freq.get(c) || 0) + 1));
   let pal = [...freq.keys()];
   if (pal.length > 200) pal = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 200).map(e => e[0]);   // past 200, the rare ones snap to the nearest
@@ -34072,7 +34049,7 @@ function _pxEncode(def) {
   };
   const bytes = new Uint8Array(px.length); px.forEach((c, i) => { bytes[i] = near(c); });
   let bin = ''; for (let i = 0; i < bytes.length; i += 2048) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 2048));
-  return JSON.stringify({ p: pal, d: btoa(bin), h: (_pxHexOk(def.hand) ? def.hand : '#f0c8a0').slice(1).toLowerCase(), f: (_pxHexOk(def.foot) ? def.foot : '#14161a').slice(1).toLowerCase() });
+  return JSON.stringify({ p: pal, d: btoa(bin), h: def.hand.slice(1).toLowerCase(), f: def.foot.slice(1).toLowerCase() });
 }
 function _pxDecode(str) {
   try {
@@ -34097,31 +34074,35 @@ const _pxRemote = new Map();
 function _pxRegisterRemote(str) {
   let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
   const id = 'rx_' + (h >>> 0).toString(16).padStart(8, '0');
-  if (_pxRemote.has(id) && PIXEL_SKINS[id]) return id;
+  if (_pxRemote.delete(id) && PIXEL_SKINS[id]) { _pxRemote.set(id, 1); return id; }                  // (seen again: the newest)
   const def = _pxDecode(str);
   if (!def) return null;
   PIXEL_SKINS[id] = _pxMakeArt(def, id);
   _pxRemote.set(id, 1);
-  while (_pxRemote.size > 40) { const old = _pxRemote.keys().next().value; _pxRemote.delete(old); PVP_PEOPLE.forget(PIXEL_SKINS[old]); delete PIXEL_SKINS[old]; }
+  while (_pxRemote.size > 40) { const old = _pxRemote.keys().next().value; _pxRemote.delete(old); forgetSkin(old); }
   return id;
 }
 function _pxWireFor(id) {
   if (!/^px_/.test(String(id))) return null;
-  try { const d = _pxLoad().char.find(s => s.id === id); return d ? _pxEncode(d) : null; } catch (e) { return null; }
+  const d = _pxLoad().char.find(s => s.id === id); return d ? _pxEncode(d) : null;
+}
+function forgetSkin(id) {                    // its pictures can go
+  const art = PIXEL_SKINS[id]; if (!art) return;
+  PVP_PEOPLE.forget(art); _sleeves.get(art._id)?.dispose(); _sleeves.delete(art._id); delete PIXEL_SKINS[id];
 }
 function _pxMakeArt(def, id) {
   const P = def.parts, sides = at => ({ front: _pxPainter(P[at + '.front']), back: _pxPainter(P[at + '.back']), side: _pxPainter(P[at + '.side']) });
   const art = PVP_PEOPLE.fromParts({ head: { ...sides('head'), top: _pxPainter(P['head.top']), bottom: _pxPainter(P['head.top']) },
-    torso: { ...sides('torso'), top: _solid(P['torso.side'][0] || '#808080'), bottom: _solid(P['torso.side'][255] || '#808080') },
-    armU: _pxPainter(P.armU), armF: _pxPainter(P.armF), leg: _pxPainter(P.leg), shin: _pxPainter(P.shin) }, { hand: parseInt(String(def.hand || '#f0c8a0').slice(1), 16), foot: def.foot || '#14161a' });
-  PVP_PEOPLE.forget(PIXEL_SKINS[id]);     // painted over: the old picture can go
+    torso: { ...sides('torso'), top: _solid(P['torso.side'][0]), bottom: _solid(P['torso.side'][255]) },
+    armU: _pxPainter(P.armU), armF: _pxPainter(P.armF), leg: _pxPainter(P.leg), shin: _pxPainter(P.shin) }, { hand: parseInt(def.hand.slice(1), 16), foot: def.foot });
+  forgetSkin(id);                         // painted over
   art._id = id + '.' + (++_pxRev);        // the pictures are kept under this, so a re-save is a fresh one
   return art;
 }
 function _pxRegisterChar(def) {
   const P = def.parts, id = def.id;
   PIXEL_SKINS[id] = _pxMakeArt(def, id);
-  const entry = { id, name: def.name || 'My Skin', desc: 'Your own pixel skin.', swatch: [P['torso.front'][40] || '#444', P['head.front'][100] || '#888'], custom: true };
+  const entry = { id, name: def.name, desc: 'Your own pixel skin.', swatch: [P['torso.front'][40], P['head.front'][100]], custom: true };
   const i = SKINS.findIndex(s => s.id === id);
   if (i >= 0) SKINS[i] = entry; else SKINS.push(entry);
   if (!SKIN_IDS.includes(id)) SKIN_IDS.push(id);
@@ -34143,8 +34124,7 @@ function _pxRegisterGun(def) {
 }
 (function loadCustomSkins() {
   const db = _pxLoad();
-  for (const d of db.char) { try { _pxRegisterChar(d); } catch (e) { console.warn('[pixelizer] skin', d && d.id, e); } }
-  for (const d of db.gun) { try { _pxRegisterGun(d); } catch (e) { console.warn('[pixelizer] wrap', d && d.id, e); } }
+  db.char.forEach(_pxRegisterChar); db.gun.forEach(_pxRegisterGun);
   // the wrap that was worn last session may be one of these: put it on now that it exists
   try { if (WEAPON_SKINS_BY_ID[selectedWeaponSkin] && WEAPON_SKINS_BY_ID[selectedWeaponSkin].custom) applySelectedWeaponSkinToAll(); } catch (e) {}
 })();
@@ -34155,11 +34135,8 @@ function _pxRegisterGun(def) {
 // gated: a wrap you PAINTED is a draft until an admin approves it; only then can you use it and only then does
 // anybody else get to see it. Admins' own wraps go straight through. Weapon ideas are plain text to the admin.
 const _approvedWraps = new Map();     // id -> { id, name, by }
-let _myWrapSubs = [];                 // this account's submissions: { id, name, status, px }
-let _pxWantWear = false;              // an admin pressed USE IT: wear the approved copy as soon as it exists
 function registerApprovedWrap(def) {
-  if (!def || !/^ap_[a-z0-9]+$/.test(String(def.id)) || !Array.isArray(def.px) || def.px.length !== 256) return;
-  if (!def.px.every(c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c))) return;
+  if (!def || !/^ap_[a-z0-9]+$/.test(String(def.id)) || !Array.isArray(def.px) || def.px.length !== 256 || !def.px.every(_pxHexOk)) return;
   _pxRegisterGun({ id: def.id, name: String(def.name || 'Wrap').slice(0, 20), px: def.px, motion: def.motion || null });
   const e = WEAPON_SKINS_BY_ID[def.id];
   if (e) { e.custom = false; e.approved = true; e.approvedBy = String(def.by || ''); }
@@ -34168,24 +34145,8 @@ function registerApprovedWrap(def) {
 socket.on('approvedWraps', list => {
   if (!Array.isArray(list)) return;
   for (const d of list) { try { registerApprovedWrap(d); } catch (e) { console.warn('[wraps] approved', e); } }
-  // an admin who pressed USE IT on a draft: its approved copy is the one to wear now
-  if (_pxWantWear && _pxLastSubmitted && _approvedWraps.has(_pxLastSubmitted)) {
-    selectedWeaponSkin = _pxLastSubmitted; try { localStorage.setItem('pvp_weapon_skin', selectedWeaponSkin); } catch (e) {}
-    _pxWantWear = false;
-    try { applySelectedWeaponSkinToAll(); } catch (e) {}
-    try { _pxMsg('"' + (WEAPON_SKINS_BY_ID[selectedWeaponSkin]?.name || 'Wrap') + '" is on your guns, and everyone can see it.'); } catch (e) {}
-  }
   // a wrap I was wearing that turned out to be one I may not wear
   try { if (!wrapUnlocked(selectedWeaponSkin)) { selectedWeaponSkin = 'default'; applySelectedWeaponSkinToAll(); } } catch (e) {}
-});
-socket.on('myWraps', list => { _myWrapSubs = Array.isArray(list) ? list : []; _pxShowSubs(); });
-let _pxLastSubmitted = null;
-socket.on('wrapSubmitResult', r => {
-  if (r && r.ok) {
-    _pxLastSubmitted = r.id;
-    _pxMsg(r.status === 'approved' ? 'Published: everyone can see it now.' : 'Sent. An admin has to approve it before you can use it.');
-    socket.emit('getWraps');
-  } else _pxMsg((r && r.error) || 'Could not send that.');
 });
 socket.on('wrapDecision', d => {
   if (!d) return;
@@ -34341,9 +34302,7 @@ function ownPaint(src) {
 }
 
 
-// The window the players paint in, and the admin's list of what they sent: pixelizer.js.
 function _uiStopKeys(el) { for (const ev of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu']) el.addEventListener(ev, e => e.stopPropagation()); }
-socket.on('wrapQueue', q => _wrapQueueRender(q));
 socket.on('wrapQueueDirty', () => {
   if (!currentUser || !currentUser.isAdmin) return;
   const panel = document.getElementById('wrapq-panel');
@@ -36755,8 +36714,14 @@ document.addEventListener('mousemove', e => {
 //     • aimbot    : opponent on screen for 0.2s → snaps to them at 50°/s
 //     • aiAim     : red dot marks where the opponent is predicted to move next
 // ════════════════════════════════════════════════════════════════════════════
-let ASSIST = { autoShoot: false, aimAssist: false, aimbot: false, aiAim: false };
-try { const s = JSON.parse(localStorage.getItem('pvp_assist') || 'null'); if (s) ASSIST = { ...ASSIST, ...s }; } catch (e) {}
+// What this browser kept under `key`, or null: never a number, a word or a list where settings should be.
+function keptObject(key) {
+  let was = null; try { was = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+  return was && typeof was === 'object' && !Array.isArray(was) ? was : null;
+}
+// …laid over the usual ones, leaving out whatever is not of the same kind as the usual one.
+const keptOver = (was, usual) => ({ ...usual, ...Object.fromEntries(Object.entries(was || {}).filter(([k, v]) => !(k in usual) || typeof v === typeof usual[k] && (typeof v !== 'number' || Number.isFinite(v)))) });
+let ASSIST = keptOver(keptObject('pvp_assist'), { autoShoot: false, aimAssist: false, aimbot: false, aiAim: false });
 function saveAssist() { try { localStorage.setItem('pvp_assist', JSON.stringify(ASSIST)); } catch (e) {} }
 // 🗄️ Archived for everyone but the admin: the Aim Bot (it snaps your view onto people) and, off a phone, Auto Shoot (it pulls the
 // trigger for you). A phone keeps Auto Shoot, where aiming with a thumb is hard enough that it is the fair aid. A flag left ON in
@@ -36789,8 +36754,8 @@ let GAMEPLAY_SETTINGS = {
   fov: 75, resScale: 1, fpsCap: 0, brightness: 1, shadows: true, masterVol: 1, perfOverlay: false, settingsPreset: 'custom',   // ⚙ → 🎛 PRESETS & DISPLAY (see DISPLAY_DEFAULTS)
 };
 try {
-  const saved = JSON.parse(localStorage.getItem('pvp_gameplay_settings') || 'null');
-  if (saved) GAMEPLAY_SETTINGS = { ...GAMEPLAY_SETTINGS, ...saved };
+  const saved = keptObject('pvp_gameplay_settings');
+  GAMEPLAY_SETTINGS = keptOver(saved, GAMEPLAY_SETTINGS);
   // Painted skins used to be on for everybody. A skin is a picture anyone with the admin pixelizer chose to paint, so the
   // default is now off, and once, everybody who had it on from before is set to off (turn it on again in the settings).
   if (!saved || !saved.skinsHiddenByDefault) { GAMEPLAY_SETTINGS.customSkins = false; GAMEPLAY_SETTINGS.skinsHiddenByDefault = true; try { localStorage.setItem('pvp_gameplay_settings', JSON.stringify(GAMEPLAY_SETTINGS)); } catch (e) {} }
@@ -37102,19 +37067,20 @@ const KEY_ACTIONS = [
   ['comms1', 'Comms wheel 1', 'KeyZ'], ['comms2', 'Comms wheel 2', 'KeyX'], ['scoreboard', 'Scoreboard', 'Tab'], ['bait', 'Sound bait (fake steps or gunfire)', 'KeyN'],
 ];
 const KEY_RESERVED = new Set(['Escape', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'Enter', 'MetaLeft', 'MetaRight']);
-let KEYBINDS = {};                       // action -> code, only where it differs from the default
-try { KEYBINDS = JSON.parse(localStorage.getItem('pvp_keybinds') || '{}') || {}; } catch (e) { KEYBINDS = {}; }
+let KEYBINDS = keptObject('pvp_keybinds') || {};                       // action -> code, only where it differs from the default
 let _kbRev = new Map(), _kbDefaults = new Set(), _kbListening = null;
 function keyBoundTo(action) {
   const a = KEY_ACTIONS.find(x => x[0] === action);
   return a ? (KEYBINDS[action] || a[2]) : null;
 }
 function _kbRebuild() {
-  // Drop anything that is not a real action or equals its default, so the table stays small and honest.
-  for (const k of Object.keys(KEYBINDS)) {
-    const a = KEY_ACTIONS.find(x => x[0] === k);
-    if (!a || KEYBINDS[k] === a[2]) delete KEYBINDS[k];
+  // Only real actions that are not on their usual key, and one action to a key: what somebody chose wins, and an action whose key is gone says so ("—").
+  const chose = KEYBINDS, taken = new Set(); KEYBINDS = {};
+  for (const [id, , usual] of KEY_ACTIONS) {
+    const code = chose[id]; if (!code || typeof code !== 'string' || code === usual || KEY_RESERVED.has(code)) continue;
+    KEYBINDS[id] = taken.has(code) ? 'Unbound' : code; if (code !== 'Unbound') taken.add(code);
   }
+  for (const [id, , usual] of KEY_ACTIONS) if (!KEYBINDS[id] && taken.has(usual)) KEYBINDS[id] = 'Unbound';
   _kbRev = new Map(); _kbDefaults = new Set();
   if (!Object.keys(KEYBINDS).length) return;        // nothing custom: events pass straight through
   for (const [id, , def] of KEY_ACTIONS) { _kbDefaults.add(def); _kbRev.set(keyBoundTo(id), def); }
@@ -37125,7 +37091,7 @@ function _kbSave() {
 }
 function setKeyBind(action, code) {
   const a = KEY_ACTIONS.find(x => x[0] === action);
-  if (!a || KEY_RESERVED.has(code)) return false;
+  if (!a || !code || KEY_RESERVED.has(code)) return false;
   const old = keyBoundTo(action);
   const other = KEY_ACTIONS.find(x => x[0] !== action && keyBoundTo(x[0]) === code);
   KEYBINDS[action] = code;
@@ -37134,8 +37100,7 @@ function setKeyBind(action, code) {
   return other ? other[1] : true;
 }
 function keyLabel(code) {
-  if (!code) return '—';
-  if (code === 'Unbound') return '—';
+  if (!code || code === 'Unbound') return '—';
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit\d$/.test(code)) return code.slice(5);
   if (/^Numpad/.test(code)) return 'NUM ' + code.slice(6);
@@ -37173,8 +37138,7 @@ window.addEventListener('keyup', _kbCapture, true);
 
 // ── 🎯 Crosshair ────────────────────────────────────────────────────────────
 const CROSSHAIR_DEFAULT = { shape: 'cross', color: '#ffffff', opacity: 0.85, size: 10, thickness: 2, gap: 0, dot: 0, outline: false };
-let CROSSHAIR = { ...CROSSHAIR_DEFAULT };
-try { Object.assign(CROSSHAIR, JSON.parse(localStorage.getItem('pvp_crosshair') || '{}') || {}); } catch (e) {}
+let CROSSHAIR = keptOver(keptObject('pvp_crosshair'), CROSSHAIR_DEFAULT);      // (kept inside its limits where they are: _saneCrosshair)
 const CROSSHAIR_PRESETS = [
   ['Classic', { ...CROSSHAIR_DEFAULT }],
   ['Gap', { shape: 'cross', color: '#00ff88', opacity: 1, size: 7, thickness: 2, gap: 5, dot: 0, outline: true }],
@@ -37188,7 +37152,6 @@ function buildCrosshairParts(host, c) {
   host.innerHTML = '';
   const col = c.color || '#ffffff', t = Math.max(1, +c.thickness || 2), len = Math.max(1, +c.size || 10), gap = Math.max(0, +c.gap || 0);
   const op = Math.max(0.15, Math.min(1, +c.opacity || 1));
-  const outline = c.outline ? ',0 0 0 1px rgba(0,0,0,.85)' : '';
   const part = (css) => {
     const d = document.createElement('div');
     d.className = 'ch-part';
@@ -66268,7 +66231,7 @@ function storySay(who, text) {
     const c = U.face.getContext('2d'), art = (who === 'You' && (PIXEL_SKINS[resolveSkinId(mySkin)] || PIXEL_SKINS[mySkin])) || PIXEL_SKINS.default;
     if (c) {
       c.fillStyle = '#16301b'; c.fillRect(0, 0, 64, 64);
-      try { art.head.front((col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x * 4, y * 4, w * 4, h * 4); }); } catch (e) {}
+      PVP_PEOPLE.painted(art, () => { if (U.shownWho === who) art.head.front((col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(x * 4, y * 4, w * 4, h * 4); }); });
     }
   }
   U.text.textContent = I18N.t(text);
@@ -70837,6 +70800,7 @@ function _saneCrosshair(c) {
   }
   return out;
 }
+CROSSHAIR = { ...CROSSHAIR_DEFAULT, ..._saneCrosshair(CROSSHAIR) }; applyCrosshair();
 function applyConfigObject(o) {                                                         // one place that applies a settings object (a code, a preset, an undo), clamping everything
   applyDisplayPreset(o);
   if ('masterVol' in o) GAMEPLAY_SETTINGS.masterVol = _dClamp('masterVol', o.masterVol);
@@ -71503,6 +71467,7 @@ function drawHairPreview(host,yaw=.2){
   }
   else{P.camera.position.set(.85,1.85,2.5);P.camera.lookAt(0,1.43,0);}
   P.body.rotation.y=yaw;host.appendChild(P.renderer.domElement);P.renderer.render(P.scene,P.camera);
+  if(PIXEL_SKINS[mySkin]?.fetch)PVP_PEOPLE.ready(PIXEL_SKINS[mySkin]).then(()=>{if(P.key===key)P.renderer.render(P.scene,P.camera);},()=>{});
 }
 
 
