@@ -30,7 +30,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       // A duplicate is displayed honestly; closing cannot consume another case.
       const special=GEN2_SKIN_DEFS.find(s=>s.build && s.weapon);
       showSkinCaseOpening(special.id,true,'gen2_entrances');for(let i=0;i<36;i++)PVP_LOBBY_CASE.tick(.1);
-      if(!document.getElementById('skin-case-opening').textContent.includes('DUPLICATE'))throw Error('Duplicate not displayed');
+      if(!document.getElementById('skin-case-opening').textContent.includes('YOU HAVE THIS ONE'))throw Error('Duplicate not displayed');
       PVP_LOBBY_CASE.close(false);
       if(requests!==1)throw Error('Reveal requested another reward');
       // Changing modes cleans up without teleporting back to the lobby camera.
