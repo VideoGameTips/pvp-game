@@ -78,6 +78,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         if(locked.length)throw Error('Locked weapons still appear during match');
         const count=document.querySelectorAll('.loadout-card').length;
         gameStarted=false;inLobby=true;match=null;document.getElementById('loadout-screen').style.display='none';
+        document.body.classList.add('lobby-unarmed');      // (what the render loop, stopped above, says in the lobby)
         showLobbyModesButton(true);return {matchOwnedOnly:count,lobbyStatsButton:!document.getElementById('lobby-record-btn').hidden};
       }));
       await page.locator('#lobby-record-btn').tap();

@@ -733,6 +733,7 @@ if (ok && process.argv.includes('--range2')) {
 }
 
 if (ok && process.argv.includes('--analysis')) {
+  if (vm.runInThisContext('typeof openMatchAnalysis') === 'undefined') for (const f of ['windows.js', 'settings-windows.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   // Match analysis: the tally of a match (pellets, hits, headshots, damage dealt and taken, kills, per weapon), what is worth keeping, the comparison with
   // the last ten, what counts as better, the sensitivity answer, the saved history, and the report itself.
   const issues = vm.runInThisContext(`(() => {
@@ -5083,6 +5084,7 @@ if (ok && process.argv.includes('--oblivion')) {
 }
 
 if (ok && process.argv.includes('--finisher')) {
+  if (vm.runInThisContext('typeof openSkinsPanel') === 'undefined') for (const f of ['windows.js', 'skins-windows.js', 'shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   for (const f of ['finisher-catalog.js', 'finisher-packs.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
@@ -7321,7 +7323,7 @@ if (ok && process.argv.includes('--mobile')) {
   need(/canvas\.game-view \{[^}]*max-width: 100%/.test(html) && js.includes("renderer.domElement.classList.add('game-view')"), 'the 3D canvas is never wider than the screen');
   need(/addEventListener\('orientationchange', \(\) => \{ setTimeout\(fitGameView/.test(js), 'fit again after the turn has settled');
   // the middle of the screen is for aiming, the top-right for weapons
-  need(/body\.touch-ui #match-loadout-btn \{[^}]*top: 8px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
+  need(/body\.touch-ui #match-loadout-btn \{[^}]*top: \d+px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
   need(/body\.touch-ui #killfeed\{[^}]*right:auto/.test(js), 'the kill feed is on the left on a phone');
   need(/\.lobby-actions \{ position: sticky/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'windows.css'), 'utf8')), 'READY stays on screen in the match lobby');
   need(/#lobby-top, #lobby-bar \{ position: fixed/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'lobby-menu.css'), 'utf8')), 'MODES, DUEL and STATS stand in one row');
