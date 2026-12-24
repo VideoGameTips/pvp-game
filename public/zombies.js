@@ -1,0 +1,97 @@
+// THE DEAD, as Zombie Tower and Hold the Farm both have them: a bot without aim, cover or plan. It walks to whoever is nearest, winds up a claw
+// and hits if you have not stepped away. (Fetched with either of them: packs.js.)
+function zombieWaveSize(w) { return 5 + Math.floor(w * 2.2); }
+function zombieHpFor(w) { return Math.min(420, 55 + w * 13); }
+function zombieSpeedFor(w) { return Math.min(6.0, 2.9 + w * 0.2) * (0.9 + Math.random() * 0.2); }
+const zombiesUp = () => gameBots.reduce((n, b) => n + (b.zombie && !b.dead ? 1 : 0), 0);
+
+// Somewhere out of reach, on the ground and not in a wall. (A tower says itself where: towerSpawnPoint.)
+function zombieSpawnPoint() {
+  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect();
+  const hx = Math.max(6, b.halfX - 4), hz = Math.max(6, b.halfZ - 4);
+  const long = Math.max(b.halfX, b.halfZ) > 300;         // a tunnel kilometres long: they come out of the dark ahead of you and behind you, never from the far end
+  const minFar = long ? 34 : Math.min(26, Math.min(hx, hz) * 0.5);
+  for (let i = 0; i < 60; i++) {
+    let x, zz;
+    if (long) { x = (Math.random() * 2 - 1) * hx; zz = camera.position.z + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 56); zz = Math.max(-hz, Math.min(hz, zz)); }
+    else { x = (Math.random() * 2 - 1) * hx; zz = (Math.random() * 2 - 1) * hz; }
+    if (Math.hypot(x - camera.position.x, zz - camera.position.z) < minFar) continue;
+    if (!floorExistsAt(x, zz)) continue;
+    const [rx, rz] = resolvePosCollisions(x, zz, 0);
+    if (Math.hypot(rx - x, rz - zz) > 0.05) continue;       // inside a wall
+    if (botGroundYAt(x, zz, 0, 1.05, 2.2) > 0.6) continue;  // on top of something
+    return { x, z: zz };
+  }
+  const sp = botSideSpawn(0, 1, 'enemy');
+  return { x: sp.x, z: sp.z };
+}
+
+// o: { floor, floorY, hp, speed, at } for a tower (the dead stand on one floor and cannot leave it); nothing for the open ground
+function zombieSpawn(o = {}) {
+  const Z = match.zombie, at = o.at || zombieSpawnPoint(), y = o.floorY ?? at.y ?? 0;
+  return newBot({ id: `zombie_${Date.now()}_${Z.n++}`, name: 'Zombie', skin: ZOMBIE_SKIN_IDS[Math.floor(Math.random() * ZOMBIE_SKIN_IDS.length)], team: 'enemy', x: at.x, y, z: at.z,
+    hp: o.hp || zombieHpFor(Z.wave), floor: o.floor || 0, floorY: y, zombie: true, think: zombieThink, zSpeed: o.speed || zombieSpeedFor(Z.wave), lastAtk: 0, activeSlot: 'melee' });
+}
+
+// The nearest living thing a zombie can go for: you, and in Last Stand your teammates too.
+function zombieTargetFor(bot) {
+  let best = null, bd = Infinity;
+  if (!isDead) { bd = Math.hypot(camera.position.x - bot.x, camera.position.z - bot.z); best = { x: camera.position.x, y: camera.position.y, z: camera.position.z, isPlayer: true, bot: null }; }
+  if (match && match.type === 'laststand') {
+    for (const o of gameBots) {
+      if (o.zombie || o.dead || o.team !== 'ally') continue;
+      const d = Math.hypot(o.x - bot.x, o.z - bot.z);
+      if (d < bd) { bd = d; best = { x: o.x, y: (o.y || 0) + 1.65, z: o.z, isPlayer: false, bot: o }; }
+    }
+  }
+  return best;
+}
+function zombieThink(bot, dt, now) {
+  const ls = !!(match && match.type === 'laststand');
+  if (!match || match.over || (isDead && !ls)) { syncBotMesh(bot); return; }
+  const tgt = zombieTargetFor(bot);
+  if (!tgt) { syncBotMesh(bot); return; }
+  let spd = bot.zSpeed || 3.4;
+  if (bot.frostSlow != null) spd *= Math.max(0.15, bot.frostSlow / 100);
+  if (now < (bot._chillUntil || 0)) spd *= 0.5;
+  if (now < (bot._rootUntil || 0)) spd = 0;
+  const me = tgt, tower = !!(match.zombie && match.zombie.tower), fy = bot.floorY || 0;
+  const dx = me.x - bot.x, dz = me.z - bot.z, dist = Math.hypot(dx, dz) || 0.001;
+  bot.rotY = Math.atan2(-dx, -dz);
+  if (dist > 1.25 && spd > 0 && (bot.y || 0) - fy < 0.6) {
+    let tx = me.x, tz = me.z;
+    const wp = tower ? towerNavPoint(bot, me.x, me.z) : botNavPoint(bot, { x: me.x, z: me.z, isPlayer: tgt.isPlayer });
+    if (wp) { tx = wp.x; tz = wp.z; }
+    const ddx = tx - bot.x, ddz = tz - bot.z, dd = Math.hypot(ddx, ddz) || 1;
+    let nx = bot.x + ddx / dd * spd * dt, nz = bot.z + ddz / dd * spd * dt;
+    for (const o of gameBots) {                              // bodies do not stack: lean off the one in front
+      if (o === bot || o.dead || !o.zombie) continue;
+      const ox = nx - o.x, oz = nz - o.z, od = Math.hypot(ox, oz);
+      if (od < 0.7 && od > 0.001) { nx += ox / od * (0.7 - od) * 0.5; nz += oz / od * (0.7 - od) * 0.5; }
+    }
+    [nx, nz] = resolvePosCollisions(nx, nz, bot.y || 0);
+    if (tower && botGroundYAt(nx, nz, bot.y || 0, 1.05, 2.2) < fy - 0.2) { nx = bot.x; nz = bot.z; }   // not over the hole
+    if (!isBotOutOfBoundsXZ(nx, nz)) { bot.x = nx; bot.z = nz; }
+  }
+  // a claw: it winds up, and lands only if you are still there
+  const sameLevel = Math.abs((me.y - 1.65) - (bot.y || 0)) < 1.6;
+  if (!bot._windup && dist < 1.75 && sameLevel && now - (bot.lastAtk || 0) > 900) bot._windup = now + 320;
+  if (bot._windup && now >= bot._windup) {
+    bot._windup = 0; bot.lastAtk = now;
+    if (dist < 2.2 && sameLevel) {
+      if (tgt.isPlayer) botHitsMe(bot.id, 'zombie_claw'); else zombieClawsBot(bot, tgt.bot);
+      spawnHitParticle(new THREE.Vector3(bot.x + dx / dist * 0.9, 1.3, bot.z + dz / dist * 0.9));
+    }
+  }
+  syncBotMesh(bot);
+}
+
+function zombieClawsBot(z, a) {
+  if (!a || a.dead) return;
+  a.hp = Math.max(0, a.hp - 30);
+  if (a.hp <= 0) {
+    a.dead = true;
+    socket.emit('hitBot', { botId: a.id, weapon: 'zombie_claw', bulletId: `zc_${Date.now()}`, killerId: z.id, headshot: true, instakill: true });
+  }
+}
+const deadStayDown = bot => { if (bot.zombie) dropBot(bot); return false; };      // (their waves make new ones)

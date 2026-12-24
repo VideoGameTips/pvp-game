@@ -1310,4 +1310,6 @@ I18N.add({
   'GETTING READY': '准备中', 'Fetching what this match needs…': '正在拿这一局要用的东西…', 'It did not come. Check the connection.': '没下载下来，看看网络。', 'TRY AGAIN': '再试一次',
   'SOMEBODY ELSE GOT IT': '被别人先开走了', 'They were in first': '对方先上的车',
   'FIRST MATCHES': '新手局', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
+  // ── p09 ── bots
+  'Grenade!': '手雷！', 'Enemy · {style}': '敌方 · {style}',
 });

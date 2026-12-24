@@ -1,6 +1,6 @@
 // What each mode does at the moments of a match. game.js runs the match (countdown, every frame, a death, the end) and asks this table:
 // it knows no mode by name. A mode's row stands beside the mode's own code; here are the rounds, the races and King of the Hill,
-// party-modes.js has the small ones, and dice, zombies, juggernaut, frontlines, bosses, Hold the Farm and D-Day are in game.js.
+// party-modes.js has the small ones, dice is in game.js, and the big ones (mode-*.js) are fetched when somebody picks them (packs.js).
 //   map, enter(), botSpot(i, team)   its own map; puts you in your place; where bot number i of a side begins ({ x, z })
 //   init()               the match has just been made, the countdown is still to come
 //   start()              the countdown is over
@@ -11,6 +11,8 @@
 //   back()               after your own death: { ms, place, shield, refit } back by itself (change: true, with a button to swap your gear first) |
 //                        { pick: ms } the loadout first |
 //                        { nextRound } wait and watch | { watch: ms } out for good | { text } the match is ending
+//   use(), useWord()     what F does here (true: it did something), and the word on the button | panel()  what P opens
+//   shot, hit, blocks    you fired; you hit somebody; true: that hit is turned away | swapMs()  how long a change of weapon takes
 //   botBack(bot)         false: a fallen bot stays down until the mode says otherwise
 //   holds()              what is in your hands, { slot: id }, and nothing else of yours | dealt: the two things the mode gives you
 //   score()              the line under the result
@@ -292,27 +294,6 @@ MODE_RULES.br = {
 };
 
 // ── Places to practise ──────────────────────────────────────────────────────────────────────────────────────────────
-MODE_RULES.range = {
-  practice: true,
-  map: 'range',
-  enter() { camera.position.set(0, 1.65, 38); faceToward(0, 0); },
-  init: () => initRange(),
-  clean() { rangeTargets = []; document.getElementById('range-hud').style.display = 'none'; },
-  start() { showAnnouncement(match.cfg.rangeTitle || 'SHOOTING RANGE', match.cfg.rangeSub || 'Hit the targets · No enemies!', '#44ddff', 2800); grantSpawnShield(0); },
-  back: () => ({ ms: 1, place: MODE_RULES.range.enter }),
-  kill(id) {
-    if (id === myId) return;
-    RANGE_SESSION.kills++;
-    updateRangeHUD(); updateMatchHUD();
-    const target = rangeTargets.find(r => r.id === id), bot = resolveBot(id), mesh = remoteMeshes[id];
-    if (!target) return;
-    target.respawnAt = Date.now() + 2000;
-    if (bot) bot.dead = true;
-    if (players[id]) players[id].dead = true;
-    if (mesh) mesh.rotation.x = Math.PI / 2;      // the target tips over
-  },
-  bar: () => [`SHOTS ${rangeStats.shots}`, match.cfg.rangeTitle || 'SHOOTING RANGE', `ACC ${rangeStats.shots > 0 ? Math.round(rangeStats.hits / rangeStats.shots * 100) : 0}%`],
-};
 MODE_RULES.obby = {
   practice: true,
   enter() { setObbyStage(obbyStageIndex, false); resetObbyPlayer(false); },

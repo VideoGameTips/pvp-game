@@ -21,7 +21,6 @@ const PACKS = {
   war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
     'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js'],
   squads: ['squad-mode.js'],
-  arsenalBoss: ['boss-arsenal.js'],
   nightmare: ['nightmare-ai.js'],
   // what one weapon needs (WEAPON_PACKS, below)
   harpoon: ['tether-weapons.js'],
@@ -32,6 +31,15 @@ const PACKS = {
   backrooms: [...IN_HAND, 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: [...IN_HAND, 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
   battle_simulator: [...IN_HAND, 'battle-simulator.css', 'battle-simulator.js'],
+  // a mode, by its kind: withMode in map-loader.js fetches it when you pick it
+  mode_boss: ['boss-bar.js', 'mode-boss.js', 'boss-arsenal.js'],
+  mode_jugg: ['boss-bar.js', 'mode-jugg.js'],
+  mode_zombie: ['zombies.js', 'mode-zombies.js'],
+  mode_laststand: ['zombies.js', 'mode-laststand.js'],
+  mode_dday: ['mode-dday.js'],
+  mode_frontlines: ['mode-frontlines.js'],
+  mode_range: ['mode-range.js'],
+  analysis: ['match-analysis.js'],                                                                                             // at the end of a match, or from the settings
   admin: ['admin-windows.js'],                                                                                                 // when somebody signs in who is one
   paint: ['pixelizer.js'],                                                                                                     // painting your own skin or wrap
   aimLab: ['aim-lab.js'],
@@ -83,7 +91,6 @@ function withPack(name, go) {
 const MATCH_PACKS = {
   war: () => HILL_MAPS.has(mapOfMatch()),                                       // vehicles, aircraft and manned guns: only the big open maps have them
   squads: () => !!selectedModeConfig.squad,
-  arsenalBoss: () => selectedModeConfig.bossId === 'arsenal',
   nightmare: () => selectedDifficulty === 'nightmare',
 };
 // Runs go() when all of it is here. When it does not come the player is told, and tries again (it does so by itself when the line is back) or goes back.

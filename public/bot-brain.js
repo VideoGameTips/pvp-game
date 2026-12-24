@@ -78,7 +78,7 @@ function _getBotTargetBase(bot) {
   for (let i = 0; i < Math.min(2, rest); i++) looks.push(near[3 + (bot._lookTurn = ((bot._lookTurn || 0) + 1) % rest)]);
   for (const foe of looks) if (botCandidateSight(bot, foe)?.visible) { bot.currentTargetId = sightTargetId(foe); return foe; }
   bot.currentTargetId = null;
-  return attacker ? { x: bot.x + (Math.random() - 0.5) * 4, z: DDAY_BUNKER_Z - 8, isPlayer: false } : null;      // (up the field, to the bunkers)
+  return attacker ? { x: bot.x + (Math.random() - 0.5) * 4, z: bot.marchTo, isPlayer: false } : null;      // (up the field, to the bunkers)
 }
 // Who is shooting at you just now: id -> until when it is still his turn.
 const _onMe = new Map();
@@ -170,7 +170,7 @@ function tickBotMeleeAbility(bot, target, dt, now, live) {
   if (!a) return false;
   if (now - a.start < a.delay) return true;
   const at = [bot.x, bot.y || 0, bot.z], reaches = v => !a.hits.has(v.id) && Math.hypot(v.x - at[0], v.z - at[2]) <= a.radius && Math.abs(v.y - at[1]) <= 2.5 && hasLineOfSight(at[0], at[2], v.x, v.z);
-  for (const v of gameBots) if (!v.dead && v !== bot && v.team !== bot.team && reaches({ id: v.id, x: v.x, y: v.y || 0, z: v.z })) { a.hits.add(v.id); botCutsBot(bot, v, a.id, a.start); }
+  for (const v of gameBots) if (!v.dead && v !== bot && !friendlyFireBlocked(v.id, bot.id) && reaches({ id: v.id, x: v.x, y: v.y || 0, z: v.z })) { a.hits.add(v.id); botCutsBot(bot, v, a.id, a.start); }
   if (bot.team === 'enemy' && !isDead && reaches({ id: myId, x: camera.position.x, y: playerFeetY(), z: camera.position.z })) { a.hits.add(myId); botHitsMe(bot.id, a.id, false); }
   return true;
 }
@@ -655,12 +655,12 @@ function thinkBot(bot, dt, now, live, sim) {
   if (!botBody(bot, dt)) return;
   if (bot._stunUntil && now < bot._stunUntil) { syncBotMesh(bot); return; }      // (stunned, it still falls)
   if (!live || bot.boss) return;                                                  // the countdown; a boss has a mind of its own (updateBoss)
-  if (bot.squad) { zombieSquadThink(bot, dt); return; }
-  if (bot.zombie) { zombieThink(bot, dt, now); return; }                          // no aim, no cover, no plan: it comes for you
+  if (bot.think) { bot.think(bot, dt, now); return; }                             // one with a mind of its own: a zombie, the squad on its way in
   if (bot.state === 'turret') { botTurret(bot, sensed, now); syncBotMesh(bot); return; }
   botGun(bot);
   let target = bot.nightmare && window.NM ? NM.perceive(bot, sensed, now) : sensed;      // (a Nightmare bot remembers and foresees more)
   if (!target && (!inLobby || simulated)) target = botQuest(bot, now); else if (target && !target.quest) bot._quest = null;
+  bot._looksAt = target && !target._phantom && !target.quest ? target : null;                     // (animateCharacters: up at the roof, down the stairs)
   tickBotMeleeAbility(bot, target, dt, now, live);
   const T = { target, dt, now, sim, wasHit: bot.prevHp !== undefined && bot.hp < bot.prevHp, prefer: null, push: false, still: false, fighting: !!target && !target._phantom };
   if (T.wasHit) bot._lastHitAt = now;

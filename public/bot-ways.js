@@ -381,6 +381,7 @@ function* _planFor(bot, target, now) {
     if (!path || path.some(p => Math.hypot(p.x - target.x, p.z - target.z) < 9)) { failed.push(c); continue; }
     const long = sniper || bot.personality === 'camper', holdFor = c.kind === 'flank' ? 3500 + Math.random() * 2500 : long ? 14000 + Math.random() * 10000 : 7000 + Math.random() * 6000;
     const plan = { ...newWay(bot, path, nav.CELL * 0.6), kind: c.kind, goal: c, holding: false, giveUp: now + 9000 + c.d * 450, holdFor };
+    for (let i = _bhClaims.length - 1; i >= 0; i--) if (_bhClaims[i].until < now) _bhClaims.splice(i, 1);      // (those of bots that are gone)
     _bhClaims.push({ x: c.x, z: c.z, y: c.y, until: plan.giveUp + holdFor, id: bot.id });
     return plan;
   }
