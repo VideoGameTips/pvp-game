@@ -36873,9 +36873,7 @@ function poseKatanaCombo(mesh, root, t) {
     const sword = makeRealWorldGun('katana') || new THREE.Group(); mesh._emoteKatana = sword; r.elbowL.add(sword);
     mesh._emoteArcs = KATANA_TRAILS.map((cut, i) => { const arc = katanaTrail(i === KATANA_TRAILS.length - 1 ? 5.2 : 2.6); mesh.add(arc); return arc; });
   }
-  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh, P.Lk, P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh, P.Rk, P.Rz]]) {
-    leg.rotation.set(hip, 0, side * out); knee.rotation.set(bend, 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.6), 0, -side * out);
-  }
+  emoteLegs(r, P, [0, 0], [0, 0], 0.6, 1);
   emoteUpperBody(mesh, root, P.lean, 0, BODY.waist);
   const twist = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), P.twist * 0.6);
   for (const part of [r.torso, r.neck, r.armL, r.armR]) if (part) emoteTurnAbout(part, twist, BODY.waist);
@@ -36901,8 +36899,7 @@ function poseKatanaCombo(mesh, root, t) {
     arc.position.set(0, root.position.y + (Math.abs(tiltX) > 1 ? 1.1 : 1.15), Math.abs(tiltX) > 1 ? 0 : 0.35); arc.scale.set(size, size, size);
     arc.rotation.set(tiltX, tiltZ, 0, 'XYZ'); arc.rotateZ(start + sweep * THREE.MathUtils.smoothstep(k, 0, 1)); if (sweep < 0) arc.scale.y = -size;   // (a clockwise cut: the tail on the other side)
   });
-  const head = r.head.position.clone().applyQuaternion(turn).add(root.position), chest = r.torso.position.clone().applyQuaternion(turn).add(root.position);
-  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
+  emoteHits(r, root);
 }
 // the numbers of a keyed emote at time `s`: each channel glides through the keys that name it, on a curve that never overshoots them
 const emoteTrackCache = new WeakMap();
@@ -36970,6 +36967,16 @@ const LAUGH_KEYS = [
   [2.50, { yaw: 0, tip: 0, roll: 0, lean: 0, bend: 0, head: 0, turn: 0, laugh: 0, kick: 0, Lh: 0, Lk: 0, Lz: 0.06, Rh: 0, Rk: 0, Rz: 0.06, red: [-0.45, 0.68, 0.04], blue: [0.45, 0.68, 0.02], face: 0, point: 0, hip: 0, plant: 0, splay: 0 }],
 ];
 const laughSheetTime = t => t < 1.62 ? t / 2 : t < 3.116 ? 0.81 + (t - 1.62) / 3.4 : Math.min(2.5, 1.25 + (t - 3.116) / 1.8);
+function emoteLegs(r, P, swing = [0, 0], bend = [0, 0], toe = 0.7, flat = 0.7) {     // the legs as the keys have them, the soles as level as the ankles allow
+  for (const [i, side, S] of [[0, -1, 'L'], [1, 1, 'R']]) {
+    const hip = P[S + 'h'] + swing[i], knee = P[S + 'k'] + bend[i], out = side * P[S + 'z'];
+    r['leg' + S].rotation.set(hip, 0, out); r['knee' + S].rotation.set(Math.max(0, knee), 0, 0); r['foot' + S].rotation.set(THREE.MathUtils.clamp(-hip - knee, -0.9, toe), 0, -out * flat);
+  }
+}
+function emoteHits(r, root) {                                 // shots meet the body where it is drawn
+  const head = r.head.position.clone().applyQuaternion(root.quaternion).add(root.position), chest = r.torso.position.clone().applyQuaternion(root.quaternion).add(root.position);
+  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z; return head;
+}
 function emoteArmTo(r, side, target, pole) {                  // put that hand on a spot (body space), the elbow toward `pole`
   const arm = side < 0 ? r.armL : r.armR, elbow = side < 0 ? r.elbowL : r.elbowR;
   const [u, f] = emoteReach(arm.position, target.clone(), BODY.upperArm, r.foreReach || 0.3, pole);
@@ -36988,9 +36995,9 @@ function poseLaugh(mesh, root, seconds) {
   const t = seconds / 1.5;                                    // (all of it, the shaking and kicking too, one and a half times slower than first built)
   const r = mesh._rig, P = emoteKeys(LAUGH_KEYS, laughSheetTime(t)), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2;
   const ha = Math.sin(t * TAU * 4.6), kick = P.kick * Math.sin(t * TAU * 2.6);
-  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh + 0.45 * kick, P.Lk + 0.35 * P.kick * Math.sin(t * TAU * 2.6 + 1.3), P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh - 0.45 * kick, P.Rk - 0.35 * P.kick * Math.sin(t * TAU * 2.6 + 1.3), P.Rz]]) {
-    leg.quaternion.setFromAxisAngle(V(0, 1, 0), side * P.splay).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(hip, 0, side * out))); knee.rotation.set(Math.max(0, bend), 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.6) * (1 - clamp(P.tip, 0, 1)), 0, -side * out * 0.7);
-  }
+  const kneeKick = 0.35 * P.kick * Math.sin(t * TAU * 2.6 + 1.3);
+  emoteLegs(r, P, [0.45 * kick, -0.45 * kick], [kneeKick, -kneeKick], 0.6);
+  for (const [side, leg, foot] of [[-1, r.legL, r.footL], [1, r.legR, r.footR]]) { leg.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), side * P.splay)); foot.rotation.x *= 1 - clamp(P.tip, 0, 1); }
   emoteUpperBody(mesh, root, P.lean + 0.075 * P.laugh * ha, P.bend + 0.03 * P.laugh * Math.sin(t * TAU * 1.7), BODY.waist);
   emoteTurnAbout(r.head, new THREE.Quaternion().setFromEuler(new THREE.Euler(P.head - 0.13 * P.laugh * Math.sin(t * TAU * 4.6 + 1), P.turn, 0, 'YXZ')), r.headPivot || BODY.torsoTop);
   const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), THREE.MathUtils.degToRad(P.yaw))
@@ -37010,13 +37017,12 @@ function poseLaugh(mesh, root, seconds) {
   const middle = V(0, 0.9, 0);
   root.quaternion.copy(turn); root.position.copy(middle).sub(middle.clone().applyQuaternion(turn)); root.position.y = 0;
   root.position.y = -emoteLowest(mesh, [root]) + 0.012 * P.laugh * Math.abs(ha);
-  const head = r.head.position.clone().applyQuaternion(turn).add(root.position), chest = r.torso.position.clone().applyQuaternion(turn).add(root.position);
+  const head = emoteHits(r, root);
   mesh._emoteHaHa.forEach((word, i) => {
     const beat = (t * 1.5 + i / 3) % 1; word.visible = P.laugh > 0.45;
     word.position.set(head.x + [-0.62, 0.66, -0.2][i], head.y + 0.2 + 0.32 * beat, head.z + 0.1); word.scale.setScalar(0.2 + 0.14 * beat); word.scale.y *= 0.75;
     word.material.opacity = clamp((P.laugh - 0.45) * 3, 0, 1) * Math.sin(Math.PI * beat);
   });
-  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
 }
 // ⛈️ DEPRESSION STORM, from Andy's "Extreme Depression" sheet: sags into a hunched heap, a rain cloud gathers over them and lifts them up,
 // lightning strikes (a blink of skeleton), the cloud fades and they sink back, shake their head and stay slumped. Times are the SHEET's
@@ -37095,9 +37101,8 @@ function poseStorm(mesh, root, seconds) {
   const r = mesh._rig, s = stormSheetTime(seconds), P = emoteKeys(STORM_KEYS, s), W = emoteKeys(STORM_SKY, s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
   const S = mesh._emoteStorm || (mesh._emoteStorm = buildStorm(mesh));
   const jolt = n => (stormNoise(Math.floor(seconds * 24) + n) - 0.5) * P.shake;
-  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh, P.Lk, P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh, P.Rk, P.Rz]]) {
-    leg.rotation.set(hip + 0.12 * jolt(side + 3), 0, side * out); knee.rotation.set(Math.max(0, bend), 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.7), 0, -side * out * 0.7);
-  }
+  emoteLegs(r, P);
+  r.legL.rotation.x += 0.12 * jolt(2); r.legR.rotation.x += 0.12 * jolt(4);
   const breath = 0.018 * Math.sin(seconds * 2.4);
   emoteUpperBody(mesh, root, P.lean + breath + 0.1 * jolt(1), 0.1 * jolt(2), BODY.waist);
   emoteTurnAbout(r.head, new THREE.Quaternion().setFromEuler(new THREE.Euler(P.head, P.turn, 0, 'YXZ')), r.headPivot || BODY.torsoTop);
@@ -37145,8 +37150,7 @@ function poseStorm(mesh, root, seconds) {
   // the thunder, once for each strike, for the one doing it
   const before = mesh._stormAt ?? s; mesh._stormAt = s;
   if (mesh === SOCIAL_VIEW.actor && STORM.strikes.some(at => before < at && s >= at)) playEquipSound('thunder');
-  const head = r.head.position.clone().applyQuaternion(root.quaternion).add(root.position), chest = r.torso.position.clone().applyQuaternion(root.quaternion).add(root.position);
-  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
+  emoteHits(r, root);
 }
 // 🌀 VOID PORTAL ESCAPE, from Andy's analysis sheet: raise a hand, summon, a purple ring opens behind them and pulls the loose rocks in,
 // they turn and walk into it, it collapses into sparks, and they land back where they started in a crouch, stand, turn and fold their
@@ -37231,9 +37235,7 @@ function poseVoidEscape(mesh, root, seconds) {
   const r = mesh._rig, s = seconds / VOID.slow, P = emoteKeys(VOID_KEYS, s), W = emoteKeys(VOID_FX, s), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2;
   const F = mesh._emoteVoid || (mesh._emoteVoid = buildVoid(mesh)), here = V(...VOID.center);
   const walkPhase = clamp(-P.z, 0, 3) / 0.5 * Math.PI, step = Math.sin(walkPhase) * P.walk;
-  for (const [leg, knee, foot, side, hip, bend, out] of [[r.legL, r.kneeL, r.footL, -1, P.Lh + 0.55 * step, P.Lk + 0.7 * Math.max(0, -step) * P.walk, P.Lz], [r.legR, r.kneeR, r.footR, 1, P.Rh - 0.55 * step, P.Rk + 0.7 * Math.max(0, step) * P.walk, P.Rz]]) {
-    leg.rotation.set(hip, 0, side * out); knee.rotation.set(Math.max(0, bend), 0, 0); foot.rotation.set(clamp(-hip - bend, -0.9, 0.7), 0, -side * out * 0.7);
-  }
+  emoteLegs(r, P, [0.55 * step, -0.55 * step], [0.7 * Math.max(0, -step) * P.walk, 0.7 * Math.max(0, step) * P.walk]);
   emoteUpperBody(mesh, root, P.lean, 0, BODY.waist);
   emoteTurnAbout(r.head, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), P.head), r.headPivot || BODY.torsoTop);
   const reach = (side, arm, spot) => { const floor = V(arm.position.x * 1.15, arm.position.y - 0.56, arm.position.z + 0.2); return spot.lerp(floor, clamp(P.plant, 0, 1)); };
@@ -37276,8 +37278,7 @@ function poseVoidEscape(mesh, root, seconds) {
   });
   const sound = (mesh._voidAt ?? s); mesh._voidAt = s;
   if (mesh === SOCIAL_VIEW.actor && [1.55, 3.05].some(at => sound < at && s >= at)) playEquipSound('warp');
-  const head = r.head.position.clone().applyQuaternion(root.quaternion).add(root.position), chest = r.torso.position.clone().applyQuaternion(root.quaternion).add(root.position);
-  r.hitHeadOff = head.y; r.hitHeadZ = head.z; r.hitBodyOff = chest.y; r.hitBodyZ = chest.z;      // shots meet the body where it is drawn
+  emoteHits(r, root);
 }
 function poseEmotePack(mesh, root, def, t) {
   const r = mesh._rig, S = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp, TAU = Math.PI * 2, sin = Math.sin;
