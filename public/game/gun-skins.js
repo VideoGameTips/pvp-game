@@ -840,6 +840,7 @@ function contractsOnKill(targetId) {
   _ctLast = { id: targetId, t: now };
   const s = contractState, info = _killInfo[targetId];
   const fresh = info && now - info.t < 4000 && info.killer === myId ? info : null;
+  window.PVP_DAILY?.kill(fresh ? fresh.weapon : heldItemId());
   s.kills++; s.life++; s.bestLife = Math.max(s.bestLife, s.life);
   if (fresh) {
     const wkey = contractWeaponKey(fresh.weapon);

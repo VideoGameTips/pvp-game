@@ -1455,6 +1455,32 @@ app.post('/shop/award', (req, res) => {
   res.json({ ok: true, awarded: amount, credits: u.credits, chestDrops, chests: u.chests, ...levelProgressOf(u) });
 });
 
+// 🎯 Today's three goals (public/daily-goals.js: the same three for everybody, new ones at midnight in Beijing). Without a goal: which of them have paid
+// already. With one of today's: it pays, once a day for each account. What was done in a match happens in the page, so the page is believed; what it can
+// get that way is one day's three goals, less than what a few matches pay.
+const GOALS = require('./public/daily-goals.js');
+app.post('/shop/daily', (req, res) => {
+  const { goal } = req.body || {};
+  const u = authedUser(req);
+  if (!u) return res.status(401).json({ error: 'auth failed' });
+  const name = req.body.username;
+  if (triesOf('daily', name).n >= 30) return res.status(429).json({ error: 'too many requests' });
+  countTry('daily', name, 1);
+  const now = Date.now(), day = GOALS.dayOf(now), paid = u.daily?.day === day ? u.daily.paid : [];
+  let awarded = 0;
+  if (goal !== undefined && goal !== null) {
+    const done = GOALS.today(day).find(g => g.id === goal);
+    if (!done) return res.status(400).json({ error: 'not a goal of today', day, now });
+    if (!u.isAdmin && !paid.includes(done.id)) {
+      awarded = done.pay;
+      u.credits = (u.credits || 0) + awarded;
+      u.daily = { day, paid: [...paid, done.id] };
+      saveUsers();
+    }
+  }
+  res.json({ ok: true, day, now, awarded, credits: u.credits, paid: u.daily?.day === day ? u.daily.paid : [] });
+});
+
 // A case without weights deals evenly. With them, the numbers are relative to
 // each other rather than percentages, so the odds stay sane as the pool shrinks
 // -- and it does shrink: a case always deals a skin you are missing first.
