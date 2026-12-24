@@ -21,6 +21,8 @@
 //   practice, noFight, teamMvp, liveLoadout: nothing is won here | nothing to shoot at: no kills in the result, and the mouse may be loose | the winners' best player is shown | the kit can be changed at the start
 const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.death(id) }, backrooms: { own: true, holds: () => ({ melee: 'fists' }) } }, NO_RULES = {};
 function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) || NO_RULES; }
+// What the dice (or the tower) dealt you: two things, and nothing from your own bag. null: your own bag. (Dice Fight, Weapon Roulette: mode-dice.js)
+const rngKit = () => match?.dice?.kit || match?.roulette?.kit || null;
 const rulesOf = cfg => MODE_RULES[cfg?.subtype || cfg?.type] || NO_RULES;      // (before there is a match)
 function modeName() { return PVP_SETS.label(currentModeId()); }
 
@@ -35,7 +37,7 @@ function cleanMatch() {
   match.cleaned = true;
   clearDeployed();
   try { modeRules().clean?.(); } catch (e) { console.error('[match] tidying up', e); }
-  rngRestore(match.dice); rngRestore(match.roulette);      // your own things are back in your bag
+  if (rngKit()) { rngRestore(match.dice); rngRestore(match.roulette); }      // your own things are back in your bag (mode-dice.js)
   if (match.broughtKit) ({ primary: selectedPrimaryIdx, secondary: selectedSecondaryIdx, melee: selectedMeleeIdx, support: selectedSupportIdx } = match.broughtKit);
 }
 function matchClock() { return formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft); }
