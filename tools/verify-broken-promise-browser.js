@@ -88,6 +88,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const body = new THREE.Mesh(new THREE.BoxGeometry(.42, 1.12, .3), new THREE.MeshBasicMaterial());
         body.position.y=1.12;target.add(body);scene.add(target);
         remoteMeshes.porcelain_test=target;
+        camera.position.set(0,1.6,4);camera.updateMatrixWorld(true);                      // (you stand in front of it, not wherever the lobby put you)
         try {
           check(playPorcelainFinisher('porcelain_test') && playPorcelainFinisher('porcelain_test'), 'Crack did not reach target');
           const effects=scene.children.filter(o=>o.name==='porcelain-fracture');

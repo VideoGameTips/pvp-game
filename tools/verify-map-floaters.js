@@ -18,15 +18,11 @@
 // Without those rules this reported 116 pieces and every one was intended,
 // which is the same as reporting nothing.
 //
-// BASELINE is what each map is known to hang on purpose (asteroids in space,
-// impossible shapes in dreamscape — that one is the map's whole premise, a
-// moai in flying_moai). The check fails only on counts ABOVE the baseline, so
-// a new map with real floaters, or a regression in an old one, is what shows up.
+// BASELINE is what a map is known to hang on purpose. The check fails only on counts ABOVE it, so a new map with real floaters, or an
+// old one where something came loose, is what shows up.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const BASELINE = {
-  space: 11, volcano: 5,   // (space: 4 more asteroids since its LOOK pass -- counted now that the check sees upgraded maps)
-  dreamscape: 5, big_harbor: 4, skydock: 2, flying_moai: 1,
   infinity: 10,      // rocks drifting in the void around it, five on each side
   arena: 1,          // (an old map: a flag pole half a metre above its tower)
 };
