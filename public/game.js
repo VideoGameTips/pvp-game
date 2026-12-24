@@ -22142,7 +22142,7 @@ let _lobbyHitNoted = false;
 function noteLobbyHit() {
   if (_lobbyHitNoted) return;
   _lobbyHitNoted = true;
-  pushFeedLine('No damage in the lobby — ⚔️ DUEL or 🎮 MODES to fight', '', '#aaffaa', true);
+  pushFeedLine('No damage in the lobby — DUEL or MODES to fight', '', '#aaffaa', true);
 }
 // ⭐ Level and win streak under the tag. Only drawn when the server sent them (an older server does not), and only
 // rewritten when a number changed -- this runs every frame.
@@ -22183,7 +22183,7 @@ function syncEdgeWarning() {
     _edgeWarnEl.style.cssText = 'position:fixed;top:17%;left:50%;transform:translateX(-50%);z-index:60;display:none;padding:6px 16px;'
       + 'border-radius:8px;background:rgba(110,18,18,0.82);border:1px solid #ff8a6a;color:#ffe0d4;pointer-events:none;'
       + 'font:700 14px/1.3 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:1px;white-space:nowrap;';
-    _edgeWarnEl.textContent = '⚠ EDGE OF THE ARENA — TURN BACK';
+    _edgeWarnEl.textContent = 'EDGE OF THE ARENA — TURN BACK';
     document.body.appendChild(_edgeWarnEl);
   }
   const want = near ? 'block' : 'none';
@@ -22473,7 +22473,7 @@ function confirmKill(id, name) {
   if (el) {
     const info = _killInfo[id];
     const caption = info?.killer === myId && now - info.t < 4000 ? eliminationCaption(info) : '';
-    el.textContent = (caption ? caption + ' \u00b7 ' : '\u2620 ') + (name || 'Enemy');
+    el.textContent = (caption || I18N.t('ELIMINATED')) + ' \u00b7 ' + (name || 'Enemy');
     el.style.transition = 'none'; el.style.opacity = '1';
     clearTimeout(el._t);
     el._t = setTimeout(() => { el.style.transition = 'opacity 0.25s'; el.style.opacity = '0'; }, 900);
@@ -22550,14 +22550,8 @@ function dropBody(id) {
   const mesh = remoteMeshes[id];
   if (!mesh || mesh._drop || !mesh.visible) return;
   const token = (mesh._drop = {});
-  const t0 = performance.now(), from = mesh.rotation.x;
-  const step = () => {
-    if (mesh._drop !== token) return;
-    const t = Math.min(1, (performance.now() - t0) / 280);
-    mesh.rotation.x = from - (Math.PI / 2) * t * t;
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  const from = mesh.rotation.x, tip = t => { if (mesh._drop === token) mesh.rotation.x = from - (Math.PI / 2) * t * t; };
+  playFor(280, tip).then(() => tip(1));
   setTimeout(() => {
     if (mesh._drop !== token) return;
     mesh._drop = null;
@@ -22682,15 +22676,10 @@ function showDamageNumber(worldPos, damage, headshot = false) {
   el.style.top      = (sc.y - 26) + 'px';
   PVP_DAMAGE_SYMBOLS.paint(el, floatDmgLook(damage,headshot,false));
   document.body.appendChild(el);
-  const startY = sc.y - 26, t0 = performance.now(), dur = 1100;
-  const tick = () => {
-    const t = (performance.now() - t0) / dur;
-    if (t >= 1) { el.remove(); return; }
-    el.style.top     = (startY - t * 40) + 'px';
-    el.style.opacity = t < 0.3 ? '1' : String(Math.max(0, 1 - (t - 0.3) / 0.7));
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  playFor(1100, t => {
+    el.style.transform = `translate(-50%, calc(-50% - ${40 * t}px))`;
+    el.style.opacity = t < 0.3 ? '1' : String(1 - (t - 0.3) / 0.7);
+  }).then(() => el.remove());
 }
 
 const DMG_TOTAL_STYLE = [
