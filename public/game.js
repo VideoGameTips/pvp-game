@@ -74659,9 +74659,7 @@ function endMatch(winner, reason, hostMvp) {
     else { el.style.display = 'flex'; setTimeout(() => feelVictoryConfetti(isWin), 250); } }
 
   // ── 🍩 Award shop donuts ─────────────────────────────────────────────
-  const playerKills = (match.ffaKills?.[myId])
-    ?? (players[myId]?.kills)
-    ?? 0;
+  const playerKills = match.ffaKills?.[myId] ?? matchScore[myId] ?? 0;      // (this match's; players[myId].kills is everything since you came in)
   if (!match.forfeit) awardMatchCredits(playerKills, isWin, winner == null);   // see opponentLeft
   // 🧠 Match-memory: every comic-cast bot remembers whether THEIR team won, and
   // whether they were on your side or against you. (Ally bots win when you win.)
