@@ -145,7 +145,6 @@ function terrainMesh(group, { X, Z, cell, height, bands, bright, uneven, map, pa
   if (map) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx); geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: map || null })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
-  cutMesh(mesh, Math.max(X, Z) / 3);
 }
 // One mesh cut into squares `side` metres across, so that what is behind you is not drawn. They share its points: it looks the same and takes no more memory.
 function cutMesh(mesh, side) {

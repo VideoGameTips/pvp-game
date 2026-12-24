@@ -68,14 +68,12 @@ const MAP_PASSES = [
 function* mapWork(id, plan) {
   if (plan) plan.undo = rememberMap(id);
   const steps = [...(plan ? plan.steps : []), ...MAP_PASSES, ...(plan?.last ? [plan.last] : [])];
-  const land = HILL_MAPS.has(id) && window.PVP_VEHICLES ? .6 : 1;       // (the rest of the bar is for what is parked there)
   for (const [done, step] of steps.entries()) {
-    try { const more = step(id); if (more?.next) for (const at of more) yield land * (done + (at || 0)) / steps.length; }
+    try { const more = step(id); if (more?.next) for (const at of more) yield (done + (at || 0)) / steps.length; }
     catch (e) { console.warn('[map]', id, 'step', done, e); }
     if (plan && done + 1 === plan.steps.length) plan.drawn = true;
-    yield land * (done + 1) / steps.length;
+    yield (done + 1) / steps.length;
   }
-  if (land < 1) for (const at of window.PVP_VEHICLES.stockUp(id)) yield land + (1 - land) * at;
 }
 const mapIsReady = id => !MAP_PLANS[id] || MAP_PLANS[id].ready;
 function finishMap(id) {
@@ -99,7 +97,14 @@ function buildSomeOfMap(id, ms) {
 }
 function buildMapSlowly(id, onProgress) {
   return new Promise(done => {
-    const turn = () => { const at = buildSomeOfMap(id, 24); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
+    const land = HILL_MAPS.has(id) ? .6 : 1; let cars = null;           // (the rest of the bar is for what is parked there)
+    const park = () => {
+      cars ||= window.PVP_VEHICLES?.stockUp(id) || [].values();
+      const end = performance.now() + 24; let next;
+      do { next = cars.next(); if (next.done) return 1; } while (performance.now() < end);
+      return land + (1 - land) * next.value;
+    };
+    const turn = () => { let at = buildSomeOfMap(id, 24) * land; if (at >= land && land < 1) at = park(); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
     turn();
   });
 }
