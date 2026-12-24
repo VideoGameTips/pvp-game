@@ -10,7 +10,7 @@ function pageFiles(dir = PUBLIC) {
   // Fetched by the game itself, when they are needed: old maps and the modes that are not part of the page (map-loader.js says which), the
   // ragdolls' physics, music. And the pages beside the game.
   const loader = fs.readFileSync(path.join(dir, 'map-loader.js'), 'utf8'), named = loader.slice(loader.indexOf('const OLD_MAP_FILES'), loader.indexOf('async function openExtraMode'));
-  const later = [...named.matchAll(/'([\w-]+\.(?:js|css))'/g)].map(m => m[1]).concat(['vendor/cannon-es.js', 'vendor/cannon-es.LICENSE', 'music/deathmatch-bed.mp3', 'music/deathmatch-finale.mp3', 'start-screen.webp',
+  const later = [...named.matchAll(/'([\w-]+\.(?:js|css))'/g)].map(m => m[1]).concat(['vendor/cannon-es.js', 'vendor/cannon-es.LICENSE', 'music/deathmatch-bed.mp3', 'music/deathmatch-finale.mp3', 'start-arena.webp', 'start-hill.webp', 'start-zombies.webp', 'start-party.webp',
     'map-maker.html', 'map-maker.js', 'wiki.html', 'stats.html', 'weapon-stats.json']);
   return { before: scripts.slice(0, at), after: scripts.slice(at + 1), all: [...new Set(['index.html', ...scripts, ...others, ...later])] };
 }

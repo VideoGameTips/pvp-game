@@ -1,11 +1,16 @@
 /* The first screen: a picture from a real match, the title, and one card with the one thing to do next.
    Type, colours and buttons are those of sushigamelab.com, so the step from the site into the game is a small one. */
+/* One picture for each of the four games (which-game.js), and where its hero stands, for screens that show only a part of it. */
+:root { --start: url(start-arena.webp); --hero: 74%; }
+:root[data-game=hill] { --start: url(start-hill.webp); --hero: 96%; }
+:root[data-game=zombies] { --start: url(start-zombies.webp); --hero: 94%; }
+:root[data-game=party] { --start: url(start-party.webp); --hero: 92%; }
 #overlay {
   position: fixed; inset: 0; z-index: 100; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start;
   justify-content: flex-start; overflow-y: auto;
   padding: calc(var(--sushi-bar, 0px) + max(22px, (100vh - var(--sushi-bar, 0px) - 510px) / 2)) max(20px, env(safe-area-inset-right)) 22px max(clamp(20px, 9vw, 170px), env(safe-area-inset-left));      /* in the middle for the tallest card: the title and PLAY never move */
   color: #f4eee4; text-align: left; font: 500 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
-  background: linear-gradient(90deg, rgba(16, 11, 10, .9), rgba(16, 11, 10, .62) 38%, rgba(16, 11, 10, .06) 72%), url(start-screen.webp) 50% 60% / cover #1a100d;
+  background: linear-gradient(90deg, rgba(16, 11, 10, .9), rgba(16, 11, 10, .62) 38%, rgba(16, 11, 10, .06) 72%), var(--start) var(--hero) 60% / cover #1a100d;
 }
 #overlay > * { flex-shrink: 0; }
 #overlay h1 { margin: 0; color: #fff; font: 900 clamp(46px, 6.6vw, 84px)/1 "Arial Black", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: -.01em; text-shadow: 0 .055em 0 #c2371f, 0 .25em .5em rgba(0, 0, 0, .55); }
@@ -81,7 +86,7 @@
 /* A phone held upright: the fight on top, the card under it. */
 @media (max-width: 700px) and (orientation: portrait) {
   #overlay { align-items: stretch; justify-content: flex-start; padding: calc(var(--sushi-bar, 0px) + 26px) 16px 24px;
-    background: linear-gradient(rgba(16, 11, 10, .82), rgba(16, 11, 10, .55) 20vh, rgba(16, 11, 10, .05) 30vh, #1a100d 60vh), url(start-screen.webp) 57% 0 / auto 62vh no-repeat #1a100d; }
+    background: linear-gradient(rgba(16, 11, 10, .82), rgba(16, 11, 10, .55) 20vh, rgba(16, 11, 10, .05) 30vh, #1a100d 60vh), var(--start) var(--hero) 0 / auto 62vh no-repeat #1a100d; }
   #overlay h1 { font-size: clamp(44px, 15vw, 64px); }
   #start-card { width: 100%; margin-top: auto; }
   #overlay #welcome-back { text-align: center; }
