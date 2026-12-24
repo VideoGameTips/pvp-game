@@ -15,15 +15,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const spec = JSON.stringify(WEAPONS[idx]), original = weaponModels[idx];
       const skin = MODEL_SKINS_BY_WEAPON.paintball.find(s => s.id === 'paintball_blackout');
       if (!skin || isCaseSkinLocked(skin) || isLegendLocked(skin)) throw Error('Skin missing or locked');
-      const stock = buildPaintball(), black = skin.build();
-      let blueStock = 0, transparentStock = 0, nonBlack = 0, transparentBlack = 0, glossy = 0, rubber = 0, roundedHopper = 0;
+      const stock = buildPaintballDefault(), black = skin.build();
+      let purpleStock = 0, orangeStock = 0, nonBlack = 0, transparentBlack = 0, glossy = 0, rubber = 0, roundedHopper = 0;
       for (const [model, tactical] of [[stock, false], [black, true]]) model.traverse(node => {
         if (!node.isMesh || node === model._flash) return;
         if (tactical && node.geometry.type === 'SphereGeometry') roundedHopper++;
         for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
           if (!tactical) {
-            if (mat.color?.getHex() === 0x2f5f8a) blueStock++;
-            if (mat.transparent) transparentStock++;
+            if (mat.color?.getHex() === 0x75419f) purpleStock++;
+            if (mat.color?.getHex() === 0xf5821f) orangeStock++;
           } else {
             if (mat.transparent) transparentBlack++;
             if (mat.color && Math.max(mat.color.r, mat.color.g, mat.color.b) > .1) nonBlack++;
@@ -32,7 +32,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           }
         }
       });
-      if (!blueStock || !transparentStock) throw Error('Original paintball appearance changed');
+      if (!purpleStock || !orangeStock) throw Error('Original paintball appearance changed');
       if (nonBlack || transparentBlack || glossy < 10 || !rubber || roundedHopper) throw Error('Blackout lost its polished black metal or remodeled silhouette');
       openWeaponSkinsPanel();
       const cell=document.querySelector('[data-mskin="paintball_blackout"]');

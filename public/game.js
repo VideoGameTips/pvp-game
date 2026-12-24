@@ -1656,7 +1656,7 @@ const MINIGUN_WARMUP_MS = 2000, MINIGUN_BRACE_WARMUP_MS = 750, MINIGUN_BRACE_MOV
 let chainGunSpin = 0, chainGunLastShotAt = 0;   // 0 = cold (1/s), 1 = fully spun (10/s, unstable)
 const weaponHeatState = {}; // per-weapon-id { shotCount, cooldownUntil } for heatShots, or { windowStart, lastFireAt, cooldownUntil } for heatWindow weapons
 const spreadBloomState = {}; // per-weapon-id { amount, lastShotAt } for spreadBloom weapons
-let isADS = false, adsFOV = 75, targetFOV = 75;
+let isADS = false, targetFOV = 75;
 
 let myKills = 0, isDead = false, gameStarted = false;
 // 🛋️ Lobby 13 is a standalone social hub — NOT a match. When inLobby is true there
@@ -1960,13 +1960,6 @@ let lastStandState = null;
 let ddayState = null;
 let ddayGrenades = []; // falling grenade meshes for the opening barrage
 
-const CLIENT_SPAWN_POINTS = [
-  {x:0,z:0},{x:10,z:10},{x:-10,z:-10},{x:10,z:-10},{x:-10,z:10},
-  {x:20,z:0},{x:-20,z:0},{x:0,z:20},{x:0,z:-20},
-];
-function getRandomSpawn() {
-  return CLIENT_SPAWN_POINTS[Math.floor(Math.random() * CLIENT_SPAWN_POINTS.length)];
-}
 function formatMatchTime(secs) {
   if (secs === Infinity) return 'UNLIMITED';
   const s = Math.max(0, Math.ceil(secs));
@@ -3954,12 +3947,6 @@ function _blotches(x, size, rnd, cols, { count = 16, r0 = 14, r1 = 48 } = {}) {
   }
 }
 const _hx = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
-function _shade(hex, f) {
-  const r = Math.min(255, Math.round(((hex >> 16) & 255) * f));
-  const g = Math.min(255, Math.round(((hex >> 8) & 255) * f));
-  const b = Math.min(255, Math.round((hex & 255) * f));
-  return (r << 16) | (g << 8) | b;
-}
 
 // ── The surfaces ────────────────────────────────────────────────────────────
 // Each returns { map, roughnessMap, bumpMap } ready to spread into a material.
@@ -6763,49 +6750,12 @@ function wallRunRoll() {                                       // the view rolls
   return (WALLRUN_TILT_AWAY ? 1 : -1) * w.side * WALLRUN_ROLL * Math.min(1, w.t / 0.15);
 }
 
-function tryWallClimbMove(dt, dir) {
-  if (!window._climbArmed || (window._climbBudget || 0) <= 0 || !dir || dir.lengthSq() <= 0.01) return false;
-  const wall = nearClimbableWall();
-  if (!wall) return false;
-  const cx = Math.max(wall.min.x, Math.min(camera.position.x, wall.max.x));
-  const cz = Math.max(wall.min.z, Math.min(camera.position.z, wall.max.z));
-  const intoWall = (dir.x * (cx - camera.position.x) + dir.z * (cz - camera.position.z)) > -0.12;
-  if (!intoWall) return false;
-  window._climbing = true;
-  window._climbBudget -= dt;
-  window._climbFxT = (window._climbFxT || 0) + dt;
-  if (window._climbFxT > 0.16) {
-    window._climbFxT = 0;
-    spawnHitParticle(camera.position.clone().setY(camera.position.y - 1.2));
-    playSoundEvent('footstep', { volume: 0.32, pitch: 1.5, minGap: 100 });
-  }
-  return true;
-}
 
 function isPlayerGrounded() {
   return playerFeetY() <= getGroundEyeY() - PLAYER_EYE_HEIGHT + 0.04 &&
     playerYVel <= 0 && (!slamState || slamState.vel <= 0);
 }
 
-// 🧗 Returns a wall collider the player is currently pressed up against and
-// could climb (tall enough above the feet, within reach), or null. Used by the
-// wall-climb movement: jump into a wall and you can scramble up it.
-function nearClimbableWall() {
-  const px = camera.position.x, pz = camera.position.z;
-  const feetY = camera.position.y - PLAYER_EYE_HEIGHT;
-  const R = PLAYER_RADIUS;
-  const margin = 0.28; // contact band — how close counts as "touching" the face
-  for (const box of wallColliders) {
-    if (box.max.y <= feetY + 0.45) continue;   // nothing left above us to climb
-    if (box.min.y > feetY + 1.4) continue;     // wall starts above our reach
-    // Closest point on the box footprint (XZ) to the player
-    const cx = Math.max(box.min.x, Math.min(px, box.max.x));
-    const cz = Math.max(box.min.z, Math.min(pz, box.max.z));
-    const dx = px - cx, dz = pz - cz;
-    if (dx * dx + dz * dz <= (R + margin) * (R + margin)) return box;
-  }
-  return null;
-}
 
 function wallKickNormal(position, feet, colliders = wallColliders) {
   let distance = PLAYER_RADIUS + .24, best = null;
@@ -6982,8 +6932,6 @@ function effectivePickedMap(modeId, map) {
   if ((CONCEPT_MAP_IDS.includes(map) || TEN_MAP_IDS.includes(map) || NEW_MAP_IDS.includes(map)) && !mapPoolForMode(modeId).includes(map)) return 'auto';
   return map;
 }
-// 2v2 plays the main pool and, every so often, one of the big duel arenas (room for four). Mirrors server.js DUEL_SHARE_2V2.
-const DUEL_SHARE_2V2 = 0.3;
 const BIG_NEW_MAP_IDS = ['trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];   // 10v10's own maps
 const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps, filled by public/grid-pack.js
 function mapPoolForMode(modeId) {
@@ -7185,7 +7133,6 @@ const battlefieldMapColliders = MAP_COLLIDERS.battlefield;
 const rangeMapColliders       = MAP_COLLIDERS.range;
 const obbyMapColliders        = MAP_COLLIDERS.obby;
 
-function _weatherOnActivate(name) { if (MAP_GROUPS[name]) weatherMapGroup(MAP_GROUPS[name]); }
 function activateMap(name) {
   if (typeof _upgradeMap === 'function') _upgradeMap(name);   // the first time a map is played: see "WHEN THE UPGRADES RUN"
   if (typeof addMapWear === 'function' && !MAP_THEMES[name]) { try { addMapWear(name); } catch (e) { console.warn('[wear]', name, e); } }   // (a themed map is worn inside its upgrade; these have no theme to upgrade)
@@ -7949,117 +7896,8 @@ buildDuelMap('duel_yard', {
 });
 
 // ── 🧟 THE TUNNEL: the map Zombie Survival was played on (ARCHIVED: Zombie Tower plays in THE TOWER now; this is kept, not built) ── ──────────────────────────────────────────────────
-// One straight tunnel, 72 m wide and 4.6 km long: about eighteen times the floor of an ordinary map, all in a line. It is
-// built from 44 m sections drawn from a seeded list (so it is the same for everyone): pillar rows, staggered barricades,
-// fallen rubble, a raised walkway with ramps at both ends, container yards, side alcoves and a wide open stretch, with a
-// high checkpoint wall (a 12 m door) every ten sections. You start in the intact entrance hall at the south end; after the
-// fall in the story you wake 260 m into the tunnel proper, and the dead come at you from ahead and behind.
-// It is not in MAP_IDS on purpose: it is only ever the forced map of Zombie Survival, so no other mode is dealt it.
-const ZOMBIE_MAP = 'zombie_tunnel';
-const TUNNEL_W = 72, TUNNEL_L = 4620, TUNNEL_H = 16, TUNNEL_MOD = 44;
 const MAP_ZOMBIE_WAKE = {};
 const MAP_ZOMBIE_LAMPS = {};   // where the tunnel's lamps hang (z of each section): a few real lights are moved to the ones nearest you
-function buildZombieTunnel() {
-  const name = ZOMBIE_MAP;
-  registerMap(name);
-  setMapBounds(name, TUNNEL_W, TUNNEL_L);
-  const G = MAP_GROUPS[name], HX = TUNNEL_W / 2, HZ = TUNNEL_L / 2;
-  const rnd = _thRng(name + ':layout');
-  const R = (a, b) => a + rnd() * (b - a), pickOf = arr => arr[Math.floor(rnd() * arr.length)];
-  const C = { wall: 0x262a2f, cover: 0x3a3f46, tall: 0x2f343b, rust: 0x4a3426, hi: 0x64583f, dark: 0x101214 };
-  const tex = _duelGridTexture('#16181b', '#1f2226', '#2c3036');
-  tex.repeat.set(TUNNEL_W / 4, TUNNEL_L / 4);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(TUNNEL_W, TUNNEL_L), new THREE.MeshLambertMaterial({ map: tex }));
-  ground.rotation.x = -Math.PI / 2; G.add(ground);
-  const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(TUNNEL_W, TUNNEL_MOD * 3 + 4), new THREE.MeshLambertMaterial({ color: 0x3a3f46 }));   // the entrance hall's floor is lighter: it is the part that still holds
-  hallFloor.rotation.x = -Math.PI / 2; hallFloor.position.set(0, 0.012, HZ - (TUNNEL_MOD * 3 + 4) / 2); G.add(hallFloor);
-  // the long walls, the end walls and the ceiling (a ceiling you can see from inside and cannot rocket-jump through)
-  addMapBox(name, -HX - 1, (TUNNEL_H + 1) / 2, 0, 2, TUNNEL_H + 1, TUNNEL_L + 4, C.wall);
-  addMapBox(name,  HX + 1, (TUNNEL_H + 1) / 2, 0, 2, TUNNEL_H + 1, TUNNEL_L + 4, C.wall);
-  addMapBox(name, 0, (TUNNEL_H + 1) / 2, -HZ - 1, TUNNEL_W + 4, TUNNEL_H + 1, 2, C.wall);
-  addMapBox(name, 0, (TUNNEL_H + 1) / 2,  HZ + 1, TUNNEL_W + 4, TUNNEL_H + 1, 2, C.wall);
-  addMapBox(name, 0, TUNNEL_H + 0.5, 0, TUNNEL_W + 4, 1, TUNNEL_L + 4, C.dark);
-  const box = (x, z, w, h, d, col, e = 0, rot = 0) => addMapBox(name, x, e + h / 2, z, w, h, d, col, rot);
-  const lamp = (x, z, len = 7) => {                      // an emissive strip on the ceiling: the only light the tunnel has of its own
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, len), new THREE.MeshLambertMaterial({ color: 0x1c1c1c, emissive: 0xffc46a, emissiveIntensity: 1.15 }));
-    m.position.set(x, TUNNEL_H - 0.35, z); m.userData.mapStatic = true; G.add(m);
-  };
-  const SECTION = {
-    hall(zc) {                                            // the intact entrance hall: pillars, benches, bright strips
-      for (const x of [-26, -12, 12, 26]) for (const dz of [-14, 14]) box(x, zc + dz, 2.4, TUNNEL_H, 2.4, C.tall);
-      for (const s of [-1, 1]) for (const dz of [-8, 8]) box(s * 31, zc + dz, 3, 0.9, 9, C.cover);
-      for (const x of [-22, 0, 22]) lamp(x, zc, 12);
-    },
-    gate(zc) {                                            // a checkpoint wall with a 12 m door
-      box(-21, zc, 30, 11.5, 2, C.wall); box(21, zc, 30, 11.5, 2, C.wall);
-      box(-6.6, zc, 2.4, 14, 3, C.tall); box(6.6, zc, 2.4, 14, 3, C.tall);
-      box(0, zc, 12, 4, 2, C.rust, 11.5);                 // a lintel over the door
-      lamp(-10, zc + 4, 5); lamp(10, zc + 4, 5); lamp(-10, zc - 4, 5); lamp(10, zc - 4, 5);
-    },
-    pillars(zc) {
-      for (const x of [-26, -14, 14, 26]) for (const dz of [-16, -8, 0, 8, 16]) if (rnd() > 0.25) box(x, zc + dz, 2.4, TUNNEL_H, 2.4, C.tall);
-      if (rnd() > 0.4) box(R(-6, 6), zc + R(-12, 12), 6, 1.2, 1.2, C.cover);
-      for (const x of [-22, 0, 22]) lamp(x, zc);
-    },
-    barricade(zc) {
-      box(-19, zc - 14, 34, 1.3, 1.4, C.cover); box(19, zc, 34, 1.3, 1.4, C.cover); box(-19, zc + 14, 34, 1.3, 1.4, C.cover);
-      box(-30, zc + 6, 3.4, 2.2, 3.4, C.hi); box(30, zc - 8, 3.4, 2.2, 3.4, C.rust);
-      for (const x of [-22, 0, 22]) lamp(x, zc);
-    },
-    rubble(zc) {
-      const n = 12 + Math.floor(rnd() * 6);
-      for (let i = 0; i < n; i++) {
-        const w = R(2, 6.5), d = R(2, 6), h = R(0.8, 2.6), x = R(-31, 31), z = zc + R(-19, 19);
-        box(x, z, w, h, d, pickOf([C.cover, C.rust, C.tall]), 0, rnd() < 0.25 ? R(-0.7, 0.7) : 0);
-      }
-      lamp(R(-24, 24), zc + R(-10, 10));
-    },
-    deck(zc) {                                            // a raised walkway down the middle: high ground, with a ramp up at each end
-      box(0, zc, 12, 2.6, 28, C.hi);
-      box(-5.8, zc, 0.4, 1.0, 28, C.cover, 2.6); box(5.8, zc, 0.4, 1.0, 28, C.cover, 2.6);
-      const opt = { width: 8, rise: 2.6, run: 8, landing: 0, color: C.cover, landColor: C.hi, lipColor: 0xffc46a };
-      addRamp(name, 0, zc + 22, 0, -1, opt); addRamp(name, 0, zc - 22, 0, 1, opt);
-      box(-28, zc - 8, 3.4, 2.2, 3.4, C.rust); box(28, zc + 8, 3.4, 2.2, 3.4, C.hi);
-      for (const x of [-22, 0, 22]) lamp(x, zc);
-    },
-    containers(zc) {
-      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
-        if (rnd() < 0.2) continue;
-        box(s * (i % 2 ? 25 : 12), zc + (i - 1.5) * 9, 3.2, 2.6, R(7, 11), pickOf([C.rust, C.hi, C.cover]));
-      }
-      box(R(-5, 5), zc + R(-8, 8), 3.4, 1.4, 3.4, C.cover);
-      for (const x of [-22, 0, 22]) lamp(x, zc);
-    },
-    alcoves(zc) {
-      for (const s of [-1, 1]) for (const dz of [-14, 0, 14]) {
-        box(s * 28, zc + dz - 5, 9, 4.5, 1.2, C.tall); box(s * 28, zc + dz + 5, 9, 4.5, 1.2, C.tall);
-        if (rnd() > 0.3) box(s * 33, zc + dz, 3, 1.6, 3, C.rust);
-      }
-      lamp(0, zc, 10);
-    },
-    open(zc) {
-      for (const x of [-18, 18]) for (const dz of [-10, 10]) box(x, zc + dz, 3.2, TUNNEL_H, 3.2, C.tall);
-      box(R(-8, 8), zc + R(-6, 6), 5, 1.3, 1.3, C.cover);
-      for (const x of [-22, 0, 22]) lamp(x, zc);
-    },
-  };
-  const SEQ = ['pillars', 'barricade', 'rubble', 'rubble', 'deck', 'containers', 'alcoves', 'open'];
-  const COUNT = Math.floor(TUNNEL_L / TUNNEL_MOD);
-  let prev = '';
-  const lampZs = [];
-  for (let k = 0; k < COUNT; k++) {
-    const zc = HZ - k * TUNNEL_MOD - TUNNEL_MOD / 2;
-    let kind;
-    if (k < 3) kind = 'hall';
-    else if (k === 3 || k % 10 === 0) kind = 'gate';
-    else { do { kind = pickOf(SEQ); } while (kind === prev); }
-    SECTION[kind](zc); prev = kind; lampZs.push(zc);
-  }
-  MAP_ZOMBIE_LAMPS[name] = lampZs;
-  MAP_SPAWNS[name] = { ally: { x0: -6, x1: 6, z0: HZ - 62, z1: HZ - 52 }, enemy: { x0: -6, x1: 6, z0: -HZ + 52, z1: -HZ + 62 } };
-  MAP_ZOMBIE_WAKE[name] = { x: 0, z: HZ - TUNNEL_MOD * 3 - 140 };
-  G._skyColor = 0x020309;
-}
 // (archived: Zombie Tower plays in THE TOWER now; call buildZombieTunnel() and point GAME_MODE_CONFIGS.zombies.forcedMap at 'zombie_tunnel' to bring the endless tunnel back)
 
 // ── 🧵 One draw call per colour, per map (#66) ──────────────────────────────
@@ -8532,23 +8370,6 @@ function upsertAdminCustomMap(docLike) {
   return doc;
 }
 
-function adminMapToBuildCode(docLike) {
-  const doc = safeAdminMapDoc(docLike);
-  const fn = `build${doc.id.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase())}Map`;
-  const rows = doc.boxes.map(b => {
-    const line = `  addMapBox(m, ${b.x.toFixed(2)}, ${b.y.toFixed(2)}, ${b.z.toFixed(2)}, ${b.w.toFixed(2)}, ${b.h.toFixed(2)}, ${b.d.toFixed(2)}, 0x${b.color.toString(16).padStart(6, '0')}, ${b.rotY.toFixed(3)}, ${b.opacity.toFixed(2)});`;
-    return b.collide === false ? `${line}\n  MAP_COLLIDERS[m].pop();` : line;
-  }).join('\n');
-  return `function ${fn}() {
-  const m = '${doc.id}';
-  registerMap(m);
-  addMapGround(m, 0x${doc.groundColor.toString(16).padStart(6, '0')}, 0x${doc.gridColor.toString(16).padStart(6, '0')});
-  ${doc.outerWalls ? `addOuterWalls(m, 0x464646);` : ''}
-${rows}
-  MAP_GROUPS[m]._skyColor = 0x${doc.skyColor.toString(16).padStart(6, '0')};
-}
-${fn}();`;
-}
 function addJumpPad(mapName, x, z, r = 1.5, vel = 14, color = 0xffcc22) {
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.9, 0.15, 16), new THREE.MeshBasicMaterial({ color }));
   pad.position.set(x, 0.08, z);
@@ -10321,252 +10142,6 @@ function detonateMapProp(mapName, origin, opts = {}) {
 // chat, and organize their own 1v1s in the marked duel pit on the side.
 // ──────────────────────────────────────────────────────────────────────────
 registerMap('lobby13');
-function buildLobby13Map() {
-  const m = 'lobby13', group = MAP_GROUPS[m];
-  addMapGround(m, 0xc4ccce, null);
-  group._skyColor = 0xb8d6e4;
-  const shell = 0xdce2e2, steel = 0x303e43, teal = 0x197f85;
-  const box = (x, y, z, w, h, d, color, turn = 0) => {
-    const mesh = addMapBox(m, x, y, z, w, h, d, color, turn);
-    mesh.castShadow = mesh.receiveShadow = true;
-    return mesh;
-  };
-  const ground = group.children.find(o => o.isMesh);
-  ground.receiveShadow = true;
-  const footprint = [[-13,-32],[5,-32],[12,-25],[18,-25],[18,-18],[35,-18],
-    [35,18],[29,18],[29,32],[16,32],[10,38],[-6,38],[-12,32],[-12,27],
-    [-29,27],[-29,18],[-35,18],[-35,-37],[-13,-37]];
-  group.userData.lobbyFootprint = footprint;
-  const outlineGeometry = points => {
-    const shape = new THREE.Shape();
-    points.forEach(([x,z],i) => i ? shape.lineTo(x,-z) : shape.moveTo(x,-z));
-    shape.closePath(); return new THREE.ShapeGeometry(shape);
-  };
-  ground.geometry.dispose(); ground.geometry = outlineGeometry(footprint);
-  setMapBounds(m, 74, 80);
-  // Decorative trim stays out of navigation and is merged with the static shell.
-  const detail = (x, y, z, w, h, d, color) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshPhongMaterial({ color, shininess: 35 }));
-    mesh.position.set(x, y, z); mesh.userData.mapStatic = true;
-    mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-    return mesh;
-  };
-  const paving = document.createElement('canvas'); paving.width = paving.height = 256;
-  const pavingCtx = paving.getContext('2d');
-  pavingCtx.fillStyle = '#ededed'; pavingCtx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 6000; i++) {
-    const shade = 180 + (i * 17 % 65);
-    pavingCtx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
-    pavingCtx.fillRect(i * 73 % 256, (i * 137 + Math.floor(i / 256) * 29) % 256, 1, 1);
-  }
-  const pavingTex = new THREE.CanvasTexture(paving);
-  pavingTex.wrapS = pavingTex.wrapT = THREE.RepeatWrapping;
-  pavingTex.repeat.set(12, 12); pavingTex.colorSpace = THREE.SRGBColorSpace;
-  pavingTex.userData.mapSurface = true;
-  const floor = (x, z, w, d, color, y = .065) => {
-    const mesh = detail(x, y, z, w, .035, d, color);
-    if (w > 10 && d > 10) {
-      mesh.material.map = pavingTex; mesh.material.bumpMap = pavingTex;
-      mesh.material.bumpScale = .025; mesh.material.shininess = 18;
-    }
-    return mesh;
-  };
-  const sign = (title, sub, x, y, z, width, angle = 0) => {
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256;
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#172b31'; ctx.fillRect(0, 0, 1024, 256);
-    ctx.fillStyle = '#51dfcf'; ctx.fillRect(32, 30, 10, 196);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 104px Arial'; ctx.fillStyle = '#f1f8f6'; ctx.fillText(title, 72, 102, 910);
-    ctx.font = '32px Arial'; ctx.fillStyle = '#a8c8cd'; ctx.fillText(sub, 76, 194, 900);
-    const texture = new THREE.CanvasTexture(cv); texture.colorSpace = THREE.SRGBColorSpace;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4),
-      new THREE.MeshBasicMaterial({ map: texture }));
-    mesh.position.set(x, y, z); mesh.rotation.y = angle; group.add(mesh);
-  };
-
-  // A real stepped footprint, with chamfered entrance and separate-height wings.
-  footprint.forEach(([ax,az],i) => {
-    const [bx,bz] = footprint[(i+1)%footprint.length];
-    const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),turn=-Math.atan2(dz,dx);
-    const nx=-dz/len,nz=dx/len,x=(ax+bx)/2,z=(az+bz)/2;
-    const height = x < -13 ? 8.4 : x > 18 && Math.abs(z)<19 ? 10 : 8.8;
-    box(x,height/2,z,len+.3,height,.8,shell,turn);
-    const trim = (along,y,w,h,color) => {
-      const mesh=detail(x+dx*along/len+nx*.46,y,z+dz*along/len+nz*.46,w,h,.12,color);
-      mesh.rotation.y=turn;
-    };
-    trim(0,1,len,2,steel);trim(0,height-.65,len,.14,teal);
-    const count=Math.floor((len-1)/4.5);
-    for(let j=0;j<count;j++){
-      const along=(j-(count-1)/2)*4.5;
-      trim(along,5.6,3.8,2.6,0x66959e);
-      trim(along,5.6,.08,2.7,steel);
-      box(x+dx*along/len+nx*.8,height/2,z+dz*along/len+nz*.8,.35,height,.35,steel);
-    }
-  });
-  // Roofs follow each wing instead of bridging the entire building with one lid.
-  [[-25,0,20,29,8.4],[-20.5,22.5,16,9,8.4],[25,0,20,36,10],
-    [21.5,25,14.5,14,8.8],[-3, -27.5,19,8,8.8],[2,33,13,8,8.8]].forEach(([x,z,w,d,h])=>{
-    box(x,h,z,w,.35,d,shell);
-    for(let q=-d/2+2;q<d/2;q+=4)detail(x,h-.22,z+q,w-2,.06,.2,0xe4f6f0);
-  });
-  for(const z of [-18,-6,6,18]){
-    box(0,10.5,z,31,.3,.25,steel);
-    for(const x of [-13,13]){
-      box(x,5.25,z,.6,10.5,.6,steel);
-      detail(x,4,z+.32,.18,6,.08,teal);
-    }
-  }
-  const atrium= new THREE.Mesh(outlineGeometry([[-12.5,-31],[4.5,-31],[7.5,-28],
-    [7.5,-24],[12.5,-24],[12.5,26],[7.5,31],[7.5,36.5],[-5.5,36.5],[-11.5,30.5],[-11.5,26],[-12.5,26]]),
-    new THREE.MeshPhongMaterial({color:0xe5e8e5,map:pavingTex,bumpMap:pavingTex,bumpScale:.025,shininess:18}));
-  atrium.rotation.x=-Math.PI/2;atrium.position.y=.043;atrium.receiveShadow=true;group.add(atrium);
-  for(let z=-30;z<=30;z+=3)floor(z<-24||z>24?-2.5:0,z,z<-24||z>24?18:25,.035,0xaab5b5);
-  [-12.6,12.6].forEach(x=>floor(x,0,.14,48,teal));
-  for (let z = 14; z <= 26; z += 3) {
-    floor(-.7, z, .14, 1.2, teal); floor(.7, z, .14, 1.2, teal);
-  }
-  sign('PVP ARENA', 'LOBBY 13  /  TRAIN. EQUIP. CHALLENGE.', -3.5, 6.3, -30.8, 18);
-  sign('SQUAD HALL', '5 V 5   /   10 V 10', -24, 5.5, -35.8, 17);
-  floor(-24,-26,21,21,0x50676b,.025);
-  box(-24,8.4,-31.5,22,.35,11,shell);
-  for(const x of [-34,-14])box(x,4.2,-27,.5,8.4,.5,steel);
-  floor(-24,-27,20,.12,0xe1b63d);
-
-  // Seating pockets leave the spawn, ramp and both loadout-can approaches open.
-  const bench = (x, z, flip) => {
-    box(x, .24, z, 5, .48, 1.6, steel);
-    box(x, .65, z, 4.8, .35, 1.5, 0x257e85);
-    box(x, 1.1, z + flip * .65, 5, .8, .25, 0x257e85);
-    [-2.3, 2.3].forEach(dx => box(x + dx, .85, z, .25, .7, 1.65, steel));
-  };
-  [-7.8, 7.8].forEach(x => { bench(x, -18, -1); bench(x, 23, 1); });
-  const planter = (x, z) => {
-    box(x, .6, z, 2.6, 1.2, 2.6, shell);
-    detail(x, 1.22, z, 2.3, .1, 2.3, 0x38483b);
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4, h = 1.1 + (i % 3) * .35;
-      detail(x + Math.cos(a) * .7, 1.25 + h / 2, z + Math.sin(a) * .7,
-        .22, h, .22, i % 2 ? 0x487d50 : 0x325e43);
-    }
-  };
-  [[-11,-26],[5,-28],[-10,28],[11,28],[-10,14],[-28,15]].forEach(([x,z]) => planter(x,z));
-
-  // Keep the slide circuit in its own wing, leaving the arrival sightline open.
-  addRamp(m, -22, 2, 0, 1, { width: 5, rise: 3, landing: 2.5,
-    color: 0x3d646b, landColor: 0x527b80, lipColor: 0xe1b63d });
-  floor(-22, 5, 6.2, 9, 0x43545b);
-  [-25.2, -18.8].forEach(x => floor(x, 5, .16, 9, 0xe1b63d));
-  sign('MOVEMENT LAB', 'SLIDE / JUMP / REPEAT', -22, 4.9, -13.7, 13);
-  floor(-22, 0, 17, 25, 0x50676b, .025);
-  [-12.7, 12.7].forEach(z => {
-    box(-22, .65, z, 17, 1.3, .3, steel);
-    detail(-22, 1.35, z, 17, .09, .35, 0x57c9b5);
-  });
-  box(-30.5, .65, 0, .3, 1.3, 25, steel);
-  for (let z = -9; z <= -3; z += 6) {
-    floor(-22, z, 16, .06, 0x88a4a4);
-    box(-25 + ((z + 9) % 12 ? 5 : 0), .55, z, 2.4, 1.1, 2.4, 0x829596);
-  }
-
-  // Armory display alcoves flank the entrance, rather than obstructing the cans.
-  [-21, 21].forEach(x => {
-    const z=x<0?23.5:28.5;
-    box(x, .575, z, 11, 1.15, 2, steel);
-    detail(x, 1.22, z, 11.2, .14, 2.2, 0x99acac);
-    sign(x<0?'THE SUPPLY SHOP':'ARCADE', x<0?'WEAPONS / CASES / UPGRADES':'AIM TRAINER / OBBY / RANGE', x, 4.5, x<0?25.8:30.8, 10, Math.PI);
-    for (let i = -2; i <= 2; i++) {
-      detail(x + i * 1.8, .65, z-1.05, 1.45, .8, .08, 0x1c292d);
-      detail(x + i * 1.8, .65, z-1.13, .12, .5, .12, 0x8ca2a5);
-      detail(x + i * 1.8 + .25, .55, z-1.13, .5, .12, .12, 0x8ca2a5);
-    }
-    for(const dx of [-3,0,3]){
-      detail(x+dx,1.5,z,.15,.5,.35,steel);
-      detail(x+dx,2,z,1.8,1.05,.18,steel);
-      detail(x+dx,2,z-.11,1.6,.85,.04,x<0?0x479f79:0x3a91b3);
-      detail(x+dx,1.32,z-.6,1.45,.06,.5,0x4d6264);
-      for(let k=0;k<3;k++)detail(x+dx-.5+k*.5,1.365,z-.6,.2,.04,.18,k===1?0xe6bf64:0x9bd5ca);
-    }
-  });
-  [[6,3],[-6,-3]].forEach(([x,z]) => {
-    floor(x,z,2.6,2.6,0x2f6564);
-    floor(x,z-1.35,2.6,.1,0x70d4b7);
-    sign('LOADOUT', 'EQUIP STATION', x, 2.4, z-.7, 3.2);
-  });
-  // Walk-up services occupy the old display alcoves and two quiet corners.
-  box(-5, .475, -26, 5, .95, 1.2, steel);
-  detail(-5, 1.015, -26, 5.2, .12, 1.4, 0xc3b17b);
-  sign('THE ADMIN', 'LOBBY KEEPER / STORIES', -5, 2.95, -28.3, 5.8);
-  box(15,1,-23,3,2,1,steel);
-  detail(15,1.8,-22.43,2.5,1.2,.1,0x40958c);
-  sign('STYLE STUDIO', 'HAIR / OUTFITS',15,3.8,-24.35,5);
-  // A dedicated walk-up range entrance, separate from the arcade counter.
-  box(1,2.1,36.8,5,4.2,.45,steel);
-  detail(1,1.8,36.51,3.6,3.4,.12,teal);
-  detail(1,3.55,36.4,3.8,.12,.12,0xc8eada);
-  sign('SHOOTING RANGE','TRAINING WING',1,5,36.3,8,Math.PI);
-  floor(1,34,5,3.5,0x365e58,.025);
-
-  // Three open-front staging bays retain the exact interaction-pad coordinates.
-  floor(24, 0, 18, 34, 0x6e8188, .025);
-  [-16.5,-5.5,5.5,16.5].forEach(z => {
-    box(24, 3.6, z, 19, 7.2, .45, shell);
-    box(14.7, 3.6, z, .65, 7.2, .8, steel);
-    detail(14.32, 3.6, z, .12, 5.7, .3, teal);
-  });
-  [-11,0,11].forEach((z,i) => {
-    sign(['01 / DUEL','02 / DUOS','03 / TRIOS'][i], 'BLUE TEAM          RED TEAM', 33.9, 4.8, z, 9, -Math.PI/2);
-    [-3.5,3.5].forEach(dz => floor(24,z+dz,16,.07,0xb7c9ce));
-  });
-
-  // ── 3D DUEL SLOTS (right side): each mode has a BLUE pad (your team) and a RED
-  //    pad (the enemy team) so you can SEE who's on whose side. Stand on the blue
-  //    pad; willing cast members walk over to fill the red (and extra blue) slots.
-  //    Press F to start once you're set. Physical staging, not a menu. ──
-  LOBBY_DUEL_PADS.length = 0;
-  const padDefs = [
-    { modeId: '1v1', label: '1V1', perTeam: 1, z: -11 },
-    { modeId: '2v2', label: '2V2', perTeam: 2, z:   0 },
-    { modeId: '3v3', label: '3V3', perTeam: 3, z:  11 },
-    { modeId: '5v5', label: '5V5', perTeam: 5, z: -21, blueX: -30, redX: -19, radius: 3.6 },
-    { modeId: '10v10', label: '10V10', perTeam: 10, z: -32, blueX: -30, redX: -19, radius: 3.6 },
-  ];
-  const BLUE = 0x3a7bff, RED = 0xff3a3a;
-  const mkPad = (x, z, color, radius) => {
-    const disk = new THREE.Mesh(new THREE.CircleGeometry(radius, 36),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.30 }));
-    disk.rotation.x = -Math.PI / 2; disk.position.set(x, 0.05, z);
-    MAP_GROUPS[m].add(disk);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.28, radius, 36),
-      new THREE.MeshBasicMaterial({ color }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.07, z);
-    MAP_GROUPS[m].add(ring);
-  };
-  const mkLabel = (text, color, x, z, y, scale) => {
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96;
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = color; ctx.font = 'bold 64px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = '#000'; ctx.shadowBlur = 10;
-    ctx.fillText(text, 128, 48);
-    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: true }));
-    spr.scale.set(scale, scale * 0.375, 1); spr.position.set(x, y, z);
-    MAP_GROUPS[m].add(spr);
-  };
-  padDefs.forEach(pd => {
-    const blueX = pd.blueX ?? 20, redX = pd.redX ?? 28, radius = pd.radius || 2.6;
-    mkPad(blueX, pd.z, BLUE, radius);
-    mkPad(redX,  pd.z, RED,  radius);
-    mkLabel(pd.label, '#ffffff', (blueX+redX)/2, pd.z, 3.4, 4.0);
-    mkLabel('BLUE',  '#88bbff', blueX, pd.z, 2.1, 2.2); // team markers
-    mkLabel('RED',   '#ff9999', redX,  pd.z, 2.1, 2.2);
-    LOBBY_DUEL_PADS.push({
-      modeId: pd.modeId, label: pd.label, perTeam: pd.perTeam, radius,
-      blue: { x: blueX, z: pd.z }, red: { x: redX, z: pd.z },
-    });
-  });
-}
 
 // ──────────────────────────────────────────────────────────────────────────
 // 1. URBAN PLAZA — buildings as corner cover, cars as low cover in plaza
@@ -11048,7 +10623,6 @@ buildSpaceMap();
 const mapDestructibles = []; // [{ mesh, hp, maxHp, type, mapName, onDestroy }]
 const mapMortars       = []; // [{ mesh, ammo, maxAmmo, hp, x, z, pilotedBy: null|'player'|botId, side }]
 let airportLightLevel  = 1.0; // 1=full bright, 0=pitch black — controlled by airport map
-let chernobylGasActive = false; // when true, player takes 1 dmg/sec
 let lastChernobylTick  = 0;
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -20252,7 +19826,6 @@ function _eggsMap(name) {
   try { _eggMessages(name, rnd); } catch (e) { console.warn('[eggs]', name, e); }
   try { if (EGG_FLOATING.has(name)) _eggFloatingChain(name, rnd); else _eggSlideRoute(name, rnd); } catch (e) { console.warn('[eggs]', name, e); }
 }
-function addMapEasterEggs() { for (const name of Object.keys(MAP_THEMES)) _eggsMap(name); }
 // ═══ 🏛️ MAP DEPTH ═════════════════════════════════════════════════════════════════════════════════════════════════
 // Three complaints about the arenas, one pass each. Run once per map, the first time it is played (_upgradeMap), before
 // the easter eggs and the outskirts, on the finished layout of every map that is not a mechanic or a closed set.
@@ -20717,7 +20290,6 @@ function _depthMap(name) {
   try { got.decks = _mdDecks(name, rnd); } catch (e) { console.warn('[depth]', name, 'decks', e); }
   MAP_GROUPS[name].userData.depth = got;
 }
-function addMapDepth() { for (const name of Object.keys(MAP_THEMES)) _depthMap(name); }
 
 
 // ═══ 🏗️ OUTSKIRTS ═════════════════════════════════════════════════════════════════════════════════════════════════
@@ -20918,7 +20490,6 @@ function _outskirtsMap(name) {
     } catch (e) { console.warn('[outskirts]', name, e); }
   }
 }
-function addMapOutskirts() { for (const name of Object.keys(OUTSKIRTS)) _outskirtsMap(name); }
 
 // ═══ 🎲 MAP GIMMICKS ═══════════════════════════════════════════════════════════════════════════════════════════════════
 // Every map has ONE mechanic that no other map has, and it is part of the place: traffic on the plaza, a crane over the
@@ -21303,7 +20874,6 @@ function lkBanner(c = 0xa81c1c, h = 5.5) { const g = new THREE.Group(); _lkBox(g
 function lkObelisk(c = 0x8a8478) { const g = new THREE.Group(); _lkBox(g, 1.6, 0.6, 1.6, c - 0x101010, 0, 0.3, 0); _lkCyl(g, 0.45, 0.8, 5, c, 0, 3.1, 0, 4).rotation.y = Math.PI / 4; _lkCone(g, 0.45, 0.9, 0xd8b030, 0, 6.05, 0, 4).rotation.y = Math.PI / 4; return g; }
 function lkStall(c1 = 0xc82a1a, c2 = 0xf2f0e8) { const g = new THREE.Group(); g.userData.stand = true; _lkBox(g, 3.4, 1.0, 1.6, 0x7a5a30, 0, 0.5, 0); for (const sx of [-1.6, 1.6]) _lkBox(g, 0.12, 2.6, 0.12, 0x5a3a22, sx, 1.3, -0.7); for (let k = 0; k < 6; k++) _lkBox(g, 0.58, 0.1, 2.1, k % 2 ? c2 : c1, -1.45 + k * 0.58, 2.7, -0.1); _lkBox(g, 3.4, 0.9, 0.1, 0x5a3a22, 0, 1.7, -0.75); return g; }
 function lkBalloons(n = 5) { const g = new THREE.Group(); _lkBox(g, 0.1, 1.4, 0.1, 0x5a3a22, 0, 0.7, 0); const cols = [0xff3c5c, 0xffd23a, 0x3ca8ff, 0x5aff7a, 0xc86aff]; for (let k = 0; k < n; k++) { const a = k * 1.3; _lkSph(g, 0.5, cols[k % 5], Math.cos(a) * 0.7, 2.6 + (k % 3) * 0.6, Math.sin(a) * 0.7, 7); } return g; }
-function lkArch(c = 0xc82a1a, w = 8, h = 6) { const g = new THREE.Group(); for (const sx of [-1, 1]) _lkBox(g, 0.9, h, 0.9, c, sx * w / 2, h / 2, 0); _lkBox(g, w + 1.6, 1.4, 0.8, c, 0, h + 0.2, 0); _lkPart(g, new THREE.BoxGeometry(w * 0.7, 0.7, 0.86), _lkB(0xffd23a), 0, h + 0.2, 0); return g; }
 function lkGoal(c = 0xf0f0f0) { const g = new THREE.Group(); for (const sx of [-3.6, 3.6]) _lkBox(g, 0.2, 2.6, 0.2, c, sx, 1.3, 0); _lkBox(g, 7.4, 0.2, 0.2, c, 0, 2.6, 0); for (let k = -3; k <= 3; k++) _lkPart(g, new THREE.BoxGeometry(0.04, 2.5, 1.8), _lkB(0xffffff, 0.2), k, 1.3, -0.9); return g; }
 function lkFloodlight(h = 16) { const g = lkMast(h, 0xfffbe0); return g; }
 function lkLightStand(c = 0x2a2d30) { const g = new THREE.Group(); for (const a of [0, 2.1, 4.2]) _lkBox(g, 0.06, 2.8, 0.06, c, Math.cos(a) * 0.5, 1.4, Math.sin(a) * 0.5).rotation.set(Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2); _lkBox(g, 0.9, 0.9, 0.5, c, 0, 3.0, 0); _lkPart(g, new THREE.BoxGeometry(0.75, 0.75, 0.06), _lkB(0xfff6d8), 0, 3.0, 0.28); return g; }
@@ -21355,7 +20925,6 @@ function lkRoadSign(c = 0xf2c81a) { const g = new THREE.Group(); _lkBox(g, 0.1, 
 function lkArrowBoard() { const g = new THREE.Group(); _lkBox(g, 0.18, 1.6, 0.18, 0x3a3d40, 0, 0.8, 0); _lkBox(g, 2.6, 1.3, 0.2, 0x1c1c1c, 0, 2.2, 0); for (let k = 0; k < 5; k++) _lkPart(g, new THREE.BoxGeometry(0.28, 0.28, 0.1), _lkB(0xffb21a), -0.8 + k * 0.4, 2.2, 0.14); return g; }
 function lkTreeBroad(leaf = 0x3a7a2a, trunk = 0x5a3a22, s = 1) { const g = new THREE.Group(); _lkCyl(g, 0.35 * s, 0.5 * s, 3.4 * s, trunk, 0, 1.7 * s, 0, 7); _lkSph(g, 2.2 * s, leaf, 0, 4.6 * s, 0, 8); _lkSph(g, 1.5 * s, leaf + 0x0a1408, 1.4 * s, 3.9 * s, 0.6 * s, 7); return g; }
 function lkVineCurtain(h = 5) { const g = new THREE.Group(); for (let k = 0; k < 7; k++) _lkBox(g, 0.18, h - (k % 3) * 0.9, 0.12, k % 2 ? 0x2f6a1f : 0x3d8a2a, -1.5 + k * 0.5, h / 2 + (k % 3) * 0.45, 0); return g; }
-function lkTank2(c = 0x5a6a3a) { const g = new THREE.Group(); _lkBox(g, 3.2, 1.0, 5.6, c, 0, 0.9, 0); _lkBox(g, 2.4, 0.9, 2.6, c, 0, 1.8, -0.3); _lkBox(g, 0.2, 0.2, 3.6, 0x2a2d30, 0, 1.85, 3.0); for (const sx of [-1.7, 1.7]) _lkBox(g, 0.7, 0.8, 5.8, 0x2a2d30, sx, 0.5, 0); return g; }
 function lkLaundry() { const g = new THREE.Group(); _lkBox(g, 1.4, 0.9, 1.0, 0x6a8aa8, 0, 0.75, 0); _lkBox(g, 1.3, 0.2, 0.9, 0xe8e8e0, 0, 1.3, 0); for (const sx of [-0.6, 0.6]) _lkCyl(g, 0.12, 0.12, 0.1, 0x15171a, sx, 0.15, 0, 6); return g; }
 function lkHoop() { const g = new THREE.Group(); _lkBox(g, 0.2, 3.4, 0.2, 0x3a3d40, 0, 1.7, 0); _lkBox(g, 1.6, 1.0, 0.1, 0xf2f0e8, 0, 3.3, 0.3); _lkPart(g, new THREE.TorusGeometry(0.4, 0.04, 5, 12), _lkB(0xe8601a), 0, 3.0, 0.8).rotation.x = Math.PI / 2; return g; }
 function lkCamDolly() { const g = new THREE.Group(); _lkBox(g, 1.4, 0.2, 1.4, 0x2a2d30, 0, 0.5, 0); for (const sx of [-0.55, 0.55]) for (const sz of [-0.55, 0.55]) _lkCyl(g, 0.16, 0.16, 0.14, 0x15171a, sx, 0.2, sz, 6); _lkBox(g, 0.18, 1.2, 0.18, 0x6a6e74, 0, 1.2, 0); _lkBox(g, 0.7, 0.55, 1.1, 0x1c1c20, 0, 1.95, 0); _lkPart(g, new THREE.CylinderGeometry(0.2, 0.2, 0.4, 8), _lkB(0x9fd8f0), 0, 1.95, 0.7).rotation.x = Math.PI / 2; return g; }
@@ -24199,74 +23768,7 @@ scene.add(camera);   // lights parented to the camera only render if it is in th
 activateMap('fresh_grid');
 
 // ── Weapon view models ─────────────────────────────────────────────────────
-const bMat  = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
 const sMat  = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
-// Barrels, bolts and slides are machined steel. Lambert has no specular term,
-// so every barrel in the game read as flat charcoal. One material swap here
-// gives a highlight to every hand-built gun that shares it — the cheapest
-// visual upgrade available.
-const mMat  = new THREE.MeshPhongMaterial({ color: 0x3a3a3a, shininess: 70, specular: 0x9aa0a6 });
-const rMat  = new THREE.MeshLambertMaterial({ color: 0x222222 });
-
-// ── Shared detail pass for the hand-built guns ─────────────────────────────
-// The 80-odd guns routed through _genericGun get their detail there. The core
-// weapons predate it and are each hand-assembled from a handful of boxes, which
-// left them noticeably barer than the newer ones — no trigger, no sights, no
-// muzzle device. Rather than rewrite each builder, add the shared furniture in
-// one place and let each caller pass its own real dimensions. Explicit numbers
-// on purpose: deriving them from a bounding box would misplace details on the
-// odd shapes (umbrellas, baguettes, chainsaws) that also live in this file.
-function _gunDetails(g, o) {
-  const bodyH = o.bodyH, bodyD = o.bodyD, bodyW = o.bodyW;
-  const dark  = rMat;
-  const gripZ = o.gripZ ?? 0.09;
-  // Some builders assemble the whole weapon off-centre (the MG42 hangs to the
-  // right of the origin), so every piece here is placed relative to that origin
-  // rather than assuming the gun straddles 0,0.
-  const ox = o.ox ?? 0, oy = o.oy ?? 0;
-  // Trigger + guard. Small, but its absence is most of why these read as props.
-  const guard = new THREE.Mesh(
-    new THREE.TorusGeometry(0.018, 0.0032, 5, 10, Math.PI * 1.15), dark);
-  guard.rotation.y = Math.PI / 2; guard.rotation.z = -0.35;
-  guard.position.set(ox, oy - bodyH * 0.5 - 0.004, gripZ - 0.035); g.add(guard);
-  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.018, 0.007), mMat);
-  trigger.rotation.x = 0.22;
-  trigger.position.set(ox, oy - bodyH * 0.5 - 0.006, gripZ - 0.032); g.add(trigger);
-  // Charging handle on the right flank.
-  if (o.bolt !== false) {
-    const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.011, 0.044), mMat);
-    bolt.position.set(ox + bodyW * 0.5 + 0.004, oy + bodyH * 0.2, bodyD * 0.14); g.add(bolt);
-  }
-  // Iron sights, only when nothing is already occupying the top deck.
-  if (!o.hasOptic) {
-    // Same floating-sight problem the generic guns had: the post was centred
-    // 13 mm above a deck it is only 9 mm tall enough to reach, leaving 4 mm of
-    // clear air underneath. Both sights now stand on a base sunk into the deck.
-    const deck = oy + bodyH * 0.5;
-    const sz = o.sightZ ?? -(bodyD * 0.42);
-    const fBase = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.010, 0.014), mMat);
-    fBase.position.set(ox, deck + 0.002, sz); g.add(fBase);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.018, 0.006), dark);
-    post.position.set(ox, deck + 0.0085, sz); g.add(post);
-    const rz = o.rearSightZ ?? bodyD * 0.34;
-    const rBase = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.016), mMat);
-    rBase.position.set(ox, deck + 0.002, rz); g.add(rBase);
-    [-0.007, 0.007].forEach(x => {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.013, 0.006), dark);
-      ear.position.set(ox + x, deck + 0.011, rz); g.add(ear);
-    });
-    g._sightLine = { space: g, rear: new THREE.Vector3(ox, deck + .0175, rz), front: new THREE.Vector3(ox, deck + .0175, sz) };
-  }
-  // Muzzle device at the business end.
-  if (o.muzzleZ !== undefined) {
-    const r = o.muzzleR ?? 0.011;
-    const muz = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.5, r * 1.35, 0.028, 8), mMat);
-    muz.rotation.x = Math.PI / 2;
-    muz.position.set(ox, oy + (o.barrelY ?? 0.01), o.muzzleZ); g.add(muz);
-  }
-  return g;
-}
-
 
 // ── 💥 Muzzle blast ────────────────────────────────────────────────────────
 // The flash was a static star switched on for 60 ms: identical on every shot,
@@ -40011,31 +39513,6 @@ function buildJumperCables() {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
-// AK30 — longer mag, tan/desert colour
-function buildAK30() {
-  const tan = new THREE.MeshLambertMaterial({ color: 0x8b7040 });
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.042,0.062,0.34), tan); g.add(body);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.009,0.24,8), mMat);
-  barrel.rotation.x = Math.PI/2; barrel.position.set(0,0.012,-0.29); g.add(barrel);
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.045,0.15), sMat);
-  stock.position.set(0,-0.01,0.195); g.add(stock);
-  // Longer extended mag
-  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.026,0.115,0.042), tan);
-  mag.position.set(0,-0.075,0.02); g.add(mag);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.026,0.07,0.036), sMat);
-  grip.rotation.x = 0.3; grip.position.set(0,-0.062,0.1); g.add(grip);
-  // Rail on top
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.015,0.01,0.18), mMat);
-  rail.position.set(0,0.038,0.0); g.add(rail);
-  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.036,0.044,0.14), sMat);
-  hand.position.set(0,0.006,-0.23); g.add(hand);
-  // hasOptic: the rail above already occupies the top deck.
-  _gunDetails(g, { bodyW:0.042, bodyH:0.062, bodyD:0.34, gripZ:0.1, hasOptic:true,
-                   barrelY:0.012, muzzleZ:-0.395, muzzleR:0.009 });
-  const flash = makeMuzzleFlash(); flash.position.set(0,0.012,-0.41); g.add(flash);
-  g._flash = flash; g._kickZ = 0.015; g.position.set(0.12,-0.1,-0.25); return g;
-}
 
 // SG-8
 // 🔫 SG-8, the default model: a low-poly pump shotgun in grey and black, six red shells racked down its left side.
@@ -40341,27 +39818,6 @@ function buildIronMaiden() {
   g.position.set(.12,-.10,-.25);return g;
 }
 
-// SG100 — double barrel, heavy
-function buildSG100() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.07,0.075,0.26), bMat); g.add(body);
-  // Double barrel side by side
-  const bL = new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.013,0.2,8), mMat);
-  bL.rotation.x = Math.PI/2; bL.position.set(-0.018,0.025,-0.23); g.add(bL);
-  const bR = new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.013,0.2,8), mMat);
-  bR.rotation.x = Math.PI/2; bR.position.set( 0.018,0.025,-0.23); g.add(bR);
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.055,0.055,0.18), sMat);
-  stock.position.set(0,-0.005,0.17); g.add(stock);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.04,0.09,0.045), sMat);
-  grip.rotation.x = 0.2; grip.position.set(0,-0.075,0.07); g.add(grip);
-  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.08,0.05), bMat);
-  mag.position.set(0,-0.07,0.0); g.add(mag);
-  // Break-action double: no charging handle, and a single centred brake
-  // would sit between the two barrels, so neither is fitted.
-  _gunDetails(g, { bodyW:0.07, bodyH:0.075, bodyD:0.26, gripZ:0.07, bolt:false, sightZ:-0.115 });
-  const flash = makeMuzzleFlash(); flash.position.set(0,0.025,-0.33); g.add(flash);
-  g._flash = flash; g._kickZ = 0.03; g.position.set(0.12,-0.1,-0.25); return g;
-}
 
 // SR-X sniper
 // 🔭 SR-X, the default model: a low-poly bolt-action sniper off Andy's two photos. An olive-green thumbhole stock with a black cheek rest and a
@@ -43550,47 +43006,6 @@ function buildNunchucksDefault() { const { g, M, done } = lpMelee();
   for (let i = 0; i < 9; i++) { const t = i / 8, x = -0.055 + 0.110 * t, z = -0.108 - Math.sin(t * Math.PI) * 0.040; const link = new THREE.Mesh(new THREE.TorusGeometry(0.0082, 0.0026, 4, 6), M.steel); link.position.set(x, 0, z); link.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, i % 2 ? 0 : Math.PI / 2 - Math.cos(t * Math.PI) * 0.9); g.add(link); }
   return done(); }
 
-function buildRPD() {
-  // 🔫 RPD: light machine gun with the drum can slung under the receiver, a
-  // long finned barrel, carry handle, wooden butt and forestock, bipod folded
-  // back along the gas tube.
-  const g = new THREE.Group();
-  const steel = GUN_MATS.steel(), blued = GUN_MATS.blued(), bright = GUN_MATS.bright();
-  const wood = GUN_MATS.wood(), inner = GUN_MATS.inner(), poly = GUN_MATS.polymer();
-  gpBox(g, steel, 0.040, 0.056, 0.190, 0, 0.014, 0.040);            // receiver
-  gpBox(g, inner, 0.041, 0.008, 0.170, 0, 0.042, 0.040);            // top cover seam
-  gpBox(g, inner, 0.005, 0.020, 0.060, 0.021, 0.016, 0.012);        // feed port
-  gpBox(g, bright, 0.012, 0.012, 0.026, 0.022, 0.024, 0.070);       // charging handle
-  // Drum can under the receiver — the RPD's whole silhouette.
-  gpCyl(g, steel, 0.052, 0.052, 0.044, 18, 0, -0.044, 0.020, 0, Math.PI/2);
-  gpCyl(g, inner, 0.038, 0.038, 0.046, 14, 0, -0.044, 0.020, 0, Math.PI/2);
-  gpBox(g, steel, 0.046, 0.024, 0.030, 0, -0.008, 0.020);           // can hanger
-  gpBox(g, bright, 0.014, 0.010, 0.030, 0, -0.016, -0.010, 0.35);   // belt stub
-  // Barrel with cooling ribs, gas tube, and the folded bipod.
-  gpCyl(g, blued, 0.0105, 0.0105, 0.330, 16, 0, 0.010, -0.220);
-  for (let i = 0; i < 8; i++) gpCyl(g, inner, 0.0135, 0.0135, 0.008, 16, 0, 0.010, -0.120 - i * 0.026);
-  gpCyl(g, steel, 0.0125, 0.0125, 0.230, 12, 0, 0.036, -0.180);     // gas tube
-  gpBox(g, steel, 0.020, 0.028, 0.024, 0, 0.036, -0.070);           // gas block
-  [-1, 1].forEach(sd => gpBox(g, steel, 0.006, 0.006, 0.130, sd * 0.012, 0.024, -0.250, 0.10));
-  gpBox(g, steel, 0.020, 0.020, 0.020, 0, 0.026, -0.318);           // bipod hinge
-  gpBox(g, steel, 0.026, 0.026, 0.018, 0, 0.010, -0.386);           // muzzle nut
-  gpCyl(g, inner, 0.0072, 0.0072, 0.012, 12, 0, 0.010, -0.392);
-  gpBox(g, bright, 0.005, 0.016, 0.006, 0, 0.052, -0.074);          // front post
-  [-1, 1].forEach(sd => gpBox(g, steel, 0.004, 0.020, 0.010, sd * 0.008, 0.054, -0.074));
-  gpBox(g, steel, 0.024, 0.014, 0.030, 0, 0.052, 0.098);            // rear sight block
-  gpCyl(g, inner, 0.0035, 0.0035, 0.008, 10, 0, 0.054, 0.098);
-  // Wood: forestock under the gas tube, butt stock behind the receiver.
-  gpPlate(g, wood, [[-0.052,0.000],[-0.036,0.020],[-0.146,0.020],[-0.162,-0.002],[-0.144,-0.022],[-0.050,-0.022]], 0.040, 0);
-  gpPlate(g, wood, [[0.132,-0.024],[0.156,0.012],[0.276,0.016],[0.302,-0.010],[0.296,-0.058],[0.190,-0.066],[0.156,-0.048]], 0.042, 0);
-  gpBox(g, poly, 0.044, 0.050, 0.010, 0, -0.018, 0.308, 0.10);      // butt plate
-  gpPlate(g, GUN_MATS.grip(), [[0.056,-0.018],[0.082,-0.032],[0.086,-0.104],[0.058,-0.118],[0.036,-0.060],[0.034,-0.024]], 0.034, 0);
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0036, 6, 12, Math.PI * 1.05), steel);
-  guard.rotation.set(0, Math.PI/2, -0.4); guard.position.set(0, -0.030, 0.022); g.add(guard);
-  gpBox(g, bright, 0.005, 0.016, 0.005, 0, -0.020, 0.022, 0.2);
-  const flash = makeMuzzleFlash(); flash.position.set(0, 0.010, -0.404); g.add(flash);
-  g._flash = flash; g._kickZ = 0.012; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
-}
 
 // MP-40
 function buildMP40() {
@@ -43777,84 +43192,6 @@ function buildP90() {
 }
 
 // ── Paintball Gun ─────────────────────────────────────────────────────────
-function buildPaintball(stockDetail = false) {
-  // 🎨 Paintball marker: gravity hopper full of visible balls, a CO2 tank
-  // screwed into the rear grip, ported aluminium barrel, and a real feed neck
-  // with a clamping collar. Anodised, because they all are.
-  const g = new THREE.Group();
-  const steel = GUN_MATS.steel(), bright = GUN_MATS.bright(), inner = GUN_MATS.inner();
-  const grip = GUN_MATS.grip();
-  const anod = stockDetail ? gpFinish(0x2f5f8a,.33,.72,'steel') : new THREE.MeshPhongMaterial({ color: 0x2f5f8a, shininess: 118, specular: 0xa8ccdf });
-  const tank = stockDetail ? gpFinish(0x64717b,.41,.62,'steel') : new THREE.MeshPhongMaterial({ color: 0x8a8f96, shininess: 140, specular: 0xe2e8ee });
-  const shellMat = new THREE.MeshPhongMaterial({ color: 0xd8d2c4, shininess: 70, specular: 0xf0ece2,
-                                                 transparent: true, opacity: 0.72 });
-  gpBox(g, anod, 0.032, 0.048, 0.150, 0, 0.014, 0.010);             // body
-  gpBox(g, inner, 0.033, 0.006, 0.130, 0, 0.036, 0.010);
-  gpCyl(g, bright, 0.010, 0.010, 0.040, 12, -0.019, 0.028, 0.050, 0, Math.PI/2); // bolt cap
-  // Feed neck and the hopper, with balls showing through.
-  gpCyl(g, anod, 0.020, 0.020, 0.030, 14, 0, 0.052, -0.006, 0, 0);
-  gpBox(g, bright, 0.024, 0.010, 0.026, 0, 0.062, -0.006);          // clamping collar
-  const hop = new THREE.Mesh(new THREE.SphereGeometry(0.048, stockDetail?24:14, stockDetail?18:12), shellMat);
-  hop.scale.set(1, 0.86, 1.15); hop.position.set(0, 0.108, -0.010); g.add(hop);
-  const ballMats = [0xd83a3a, 0xf0c020, 0x35b45a, 0x3a6ad8].map(c =>
-    new THREE.MeshPhongMaterial({ color: c, shininess: 120, specular: 0xffffff }));
-  for (let i = 0; i < 9; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 8, 7), ballMats[i % 4]);
-    b.position.set(((i % 3) - 1) * 0.026, 0.086 + Math.floor(i / 3) * 0.024, -0.010 + ((i % 2) - 0.5) * 0.030);
-    g.add(b);
-  }
-  gpBox(g, inner, 0.062, 0.008, 0.070, 0, 0.152, -0.010);           // hopper lid
-  // Ported barrel.
-  gpCyl(g, anod, 0.0135, 0.0135, stockDetail?.212:.240, stockDetail?24:14, 0, 0.020, stockDetail?-.176:-.190);
-  for (let i = 0; i < 8; i++) {
-    if(stockDetail){
-      for(const angle of [-Math.PI/2,0,Math.PI/2]){
-        const port=new THREE.Mesh(new THREE.CircleGeometry(.0024,12),inner);
-        port.position.set(Math.sin(angle)*.01355,.020+Math.cos(angle)*.01355,-.203-i*.010);
-        port.rotation.set(-Math.PI/2,0,-angle,'ZXY');g.add(port);
-      }
-    }else{
-      [-1, 1].forEach(sd => gpCyl(g, inner, 0.0040, 0.0040, 0.010, 6, sd * 0.013, 0.020, -0.230 - i * 0.014, 0, Math.PI/2));
-      gpCyl(g, inner, 0.0040, 0.0040, 0.010, 6, 0, 0.033, -0.223 - i * 0.014);
-    }
-  }
-  gpCyl(g, bright, 0.0155, 0.0155, 0.014, 14, 0, 0.020, -0.078);    // barrel collar
-  if (stockDetail) gpOpenMuzzle(g,.0135,.0095,.031,0,.020,-.295,anod,inner);
-  else gpCyl(g, inner, 0.0095, 0.0095, 0.012, 12, 0, 0.020, -0.304);
-  // CO2 tank on the back, through an ASA block.
-  gpBox(g, bright, 0.028, 0.026, 0.030, 0, -0.030, 0.076);
-  gpCyl(g, tank, 0.026, 0.026, 0.130, 16, 0, -0.052, 0.150, Math.PI/2 + 0.28, 0);
-  gpCyl(g, tank, 0.026, 0.020, 0.020, 16, 0, -0.084, 0.212, Math.PI/2 + 0.28, 0);
-  gpCyl(g, bright, 0.012, 0.012, 0.026, 12, 0, -0.028, 0.098, Math.PI/2 + 0.28, 0); // valve
-  gpBox(g, inner, 0.054, 0.008, 0.040, 0, -0.050, 0.150, 0.28);     // tank label band
-  if (stockDetail) {
-    const seam=new THREE.Mesh(new THREE.TorusGeometry(.046,.0017,8,32),inner);
-    seam.rotation.x=Math.PI/2;seam.scale.set(1,1.15,1);seam.position.copy(hop.position);g.add(seam);
-    gpCyl(g,inner,.021,.021,.007,24,0,.063,-.006,0);
-    gpBox(g,steel,.029,.023,.046,0,-.035,.080,.20);
-    gpCyl(g,bright,.006,.006,.004,20,.015,-.034,.084,0,Math.PI/2);
-    // An offset sight clears the hopper without a tower in the player's view.
-    for(const z of [.038,-.110]) {
-      gpBox(g,inner,.041,.007,.013,.031,.028,z);
-      gpBox(g,steel,.010,.032,.011,.050,.044,z);
-    }
-    for(const x of [.046,.054])gpBox(g,inner,.003,.006,.006,x,.062,.038);
-    gpBox(g,bright,.0025,.008,.003,.050,.060,-.110);
-    g._sightLine={space:g,rear:new THREE.Vector3(.05,.064,.038),front:new THREE.Vector3(.05,.064,-.110)};
-    g._hasDefaultAimer=true;
-  }
-  // Grip, trigger frame, sight rail.
-  gpPlate(g, grip, [[0.026,-0.010],[0.056,-0.024],[0.060,-0.096],[0.030,-0.110],[0.006,-0.050],[0.004,-0.014]], 0.034, 0);
-  for (let i = 0; i < 4; i++) gpBox(g, inner, 0.036, 0.004, 0.026, 0, -0.028 - i * 0.018, 0.028 + i * 0.006, 0.28);
-  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0034, 6, 12, Math.PI * 1.05), anod);
-  guard.rotation.set(0, Math.PI/2, -0.4); guard.position.set(0, -0.020, 0.004); g.add(guard);
-  gpBox(g, bright, 0.005, 0.015, 0.005, 0, -0.012, 0.004, 0.2);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 7),
-    new THREE.MeshBasicMaterial({ color: 0xff66cc }));
-  flash.visible = false; flash.position.set(0, 0.020, -0.318); g.add(flash);
-  g._flash = flash; g._kickZ = 0.006; g._greebled = true; g._handDetailed = true;
-  g.position.set(0.12, -0.1, -0.25); return g;
-}
 
 // A faceted body through a row of cross-sections along a gun. Each section is [z, half width, bottom, top, corner cut].
 function lpLoft(g, mat, sections) {
@@ -43898,7 +43235,6 @@ function paintCamoTexture() {
 }
 // 🎨 PAINTBALL, the default model: a long low-poly marker in purple block camo. A faceted hopper full of paintballs on top,
 // a ported muzzle on a long barrel, an air tank lying back from the foot of the grip, an open stock. No magazine: the hopper feeds it.
-// (The old blue marker, buildPaintball, is no longer anybody's default.)
 function buildPaintballDefault() {
   const g = new THREE.Group();
   const dark = lpSteel(0x302f39, 0.37, 0.64), grey = lpSteel(0x4a4855, 0.33, 0.70), mid = lpSteel(0x6d6a78, 0.28, 0.76);
@@ -46075,37 +45411,6 @@ function buildRemembranceLever() {
   return g;
 }
 
-function buildAutoShotgun() {
-  // Auto shotgun with large drum mag, dark
-  const g = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x242424 });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
-  // Wide receiver
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, 0.30), bodyMat);
-  g.add(body);
-  // Wide short barrel
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.18, 8), trimMat);
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.016, -0.24); g.add(barrel);
-  // Large drum magazine
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.048, 14), trimMat);
-  drum.rotation.x = Math.PI / 2; drum.position.set(0, -0.070, 0.015); g.add(drum);
-  // Drum hub
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.052, 8), bodyMat);
-  hub.rotation.x = Math.PI / 2; hub.position.set(0, -0.070, 0.015); g.add(hub);
-  // Grip
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.072, 0.038), bodyMat);
-  grip.rotation.x = 0.22; grip.position.set(0, -0.060, 0.062); g.add(grip);
-  // Stock
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.050, 0.13), bodyMat);
-  stock.position.set(0, -0.006, 0.215); g.add(stock);
-  _gunDetails(g, { bodyW:0.055, bodyH:0.065, bodyD:0.30, gripZ:0.062,
-                   barrelY:0.016, muzzleZ:-0.33, muzzleR:0.014 });
-  // Flash
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.030, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff8800 }));
-  flash.visible = false; flash.position.set(0, 0.016, -0.345); g.add(flash);
-  g._flash = flash; g._kickZ = 0.028; g.position.set(0.12, -0.1, -0.25); return g;
-}
 
 function buildCrimsonVector() { return buildVectorSMG(true,true); }
 function buildVectorSMG(stockDetail = false, crimson = false) {
@@ -48523,30 +47828,6 @@ function buildThrowingAxes() {
   });
   g._greebled = true; g._handDetailed = true; return g;
 }
-function buildShuriken() {
-  return _throwableHolder(g => {
-    // `metalness` is a PBR property and does nothing on a Lambert material, so
-    // this star has always been flat grey. Phong actually catches the light.
-    const mat  = new THREE.MeshPhongMaterial({ color: 0xc8ccd2, shininess: 90, specular: 0xffffff });
-    const edge = new THREE.MeshPhongMaterial({ color: 0xeef1f5, shininess: 120, specular: 0xffffff });
-    // Four tapered blades around a hub, rather than three crossed slabs. A
-    // throwing star only reads as one if the points actually come to a point.
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.030, 0.085, 3), i % 2 ? mat : edge);
-      blade.scale.z = 0.18;                    // flatten the pyramid into a plate
-      blade.rotation.z = a - Math.PI / 2;      // and aim it outward
-      blade.position.set(Math.cos(a) * 0.055, Math.sin(a) * 0.055, -0.06);
-      g.add(blade);
-    }
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.006, 12), mat);
-    hub.rotation.x = Math.PI / 2; hub.position.set(0, 0, -0.06); g.add(hub);
-    // The hole through the middle, faked with a dark ring.
-    const hole = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.004, 6, 12),
-      new THREE.MeshLambertMaterial({ color: 0x2a2d33 }));
-    hole.position.set(0, 0, -0.0575); g.add(hole);
-  });
-}
 function buildFissionDisc() {
   const g=_throwableHolder(root=>{
     const disc=window.PVP_FISSION_DISC.model();
@@ -48648,31 +47929,6 @@ function buildSlingshot() {
     }
   });
   g._greebled = true; g._handDetailed = true; return g;
-}
-// 🌌 Sci-fi P2W models — emissive, futuristic chassis
-function buildBlowgun() {
-  return _throwableHolder(g => {
-    const cane = new THREE.MeshLambertMaterial({ color: 0x33aa55 });
-    const bind = new THREE.MeshLambertMaterial({ color: 0x7a5a2a });
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.50, 10), cane);
-    tube.rotation.x = Math.PI / 2; tube.position.set(0, 0, -0.20); g.add(tube);
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.018, 0.04, 8),
-      new THREE.MeshLambertMaterial({ color: 0x223a33 }));
-    mouth.rotation.x = Math.PI / 2; mouth.position.set(0, 0, 0.02); g.add(mouth);
-    // Cord bindings down the length, so it reads as a made object rather than
-    // a green pipe.
-    [-0.08, -0.22, -0.36].forEach(z => {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.018, 8), bind);
-      b.rotation.x = Math.PI / 2; b.position.set(0, 0, z); g.add(b);
-    });
-    // A dart sitting ready at the far end.
-    const dart = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.05, 6),
-      new THREE.MeshPhongMaterial({ color: 0xd8dde3, shininess: 80, specular: 0xffffff }));
-    dart.rotation.x = -Math.PI / 2; dart.position.set(0, 0, -0.465); g.add(dart);
-    const fletch = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.03, 5),
-      new THREE.MeshLambertMaterial({ color: 0xdd4444 }));
-    fletch.rotation.x = Math.PI / 2; fletch.position.set(0, 0, -0.425); g.add(fletch);
-  });
 }
 // 🪖 M4A1 — classic black carbine: top rail + red dot, banana mag, ejection port.
 // 🚀 RPG-7 — fat tube with a pointed warhead poking out the front.
@@ -48871,50 +48127,12 @@ function buildCreamPie() {
 // Universal first-person equipment detail pass. These overlays make every
 // roster item read more like a real object without changing gameplay stats.
 
-function detailCylinder(model, mat, radius, depth, pos, rot, segments = 12) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, segments), mat);
-  mesh.position.set(pos[0], pos[1], pos[2]);
-  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  model.add(mesh);
-  return mesh;
-}
 
-function detailSphere(model, mat, radius, pos, segments = 8) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, segments, Math.max(4, Math.floor(segments / 2))), mat);
-  mesh.position.set(pos[0], pos[1], pos[2]);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  model.add(mesh);
-  return mesh;
-}
 
-function detailTorus(model, mat, radius, tube, pos, rot) {
-  const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 6, 18), mat);
-  mesh.position.set(pos[0], pos[1], pos[2]);
-  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  model.add(mesh);
-  return mesh;
-}
 
-function detailGlowMat(item) {
-  const text = ((item && (item.name + ' ' + item.type + ' ' + item.id)) || '').toLowerCase();
-  if (/acid|heal|nano|toxic|venom/.test(text)) return detailGreenGlowMat;
-  if (/void|phase|gravity|portal|prism|warp|quantum|vampire/.test(text)) return detailPurpleGlowMat;
-  return detailBlueGlowMat;
-}
 
-function detailItemText(item) {
-  return ((item && (item.name + ' ' + item.type + ' ' + item.id + ' ' + item.slot)) || '').toLowerCase();
-}
 
-// Order must match WEAPONS array. Later roster entries use individually
-// composed models from equipment-models.js; none of these calls route through
-// the old generic gun factory.
-const handcraftedWeapon = id => HandcraftedModels.buildWeapon(id);
+// Order must match the WEAPONS array.
 const weaponModels = [
   buildAK20Default(),  // ak20
   buildSG8Default(),  // sg8
@@ -50421,119 +49639,6 @@ function buildHellfire() {
   }
   const flash=makeMuzzleFlash();flash.position.set(0,.015,-.29);g.add(flash);g._flash=flash;
   g._kickZ=.006;g._greebled=true;g._handDetailed=true;g.position.set(.12,-.1,-.29);return g;
-}
-function addWeaponRealismDetails(model, weapon) {
-  if (!model || !model.add || (model.userData && model.userData.realismDetailed)) return;
-  model.userData = model.userData || {};
-  model.userData.realismDetailed = true;
-
-  let body = null, best = 0;
-  model.traverse(o => {
-    if (!o || !o.isMesh || o === model._flash || o.userData?.realismDetail) return;
-    if (!o.geometry) return;
-    const type = o.geometry.type || '';
-    if (type !== 'BoxGeometry' && type !== 'ExtrudeGeometry') return;
-    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    if (!o.geometry.boundingBox) return;
-    const b = o.geometry.boundingBox;
-    const vol = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
-    if (vol > best) { best = vol; body = o; }
-  });
-  if (!body || !body.geometry || !body.geometry.boundingBox) return;
-
-  const size = new THREE.Vector3();
-  const box = body.geometry.boundingBox;
-  box.getSize(size);
-  if (!Number.isFinite(size.x + size.y + size.z) || size.z < 0.09 || size.y < 0.025) return;
-
-  const cx = (box.min.x + box.max.x) * 0.5;
-  const cy = (box.min.y + box.max.y) * 0.5;
-  const front = box.min.z;
-  const rear = box.max.z;
-  const top = box.max.y;
-  const right = box.max.x;
-  const left = box.min.x;
-  const depth = Math.max(0.12, size.z);
-  const width = Math.max(0.024, size.x);
-  const height = Math.max(0.04, size.y);
-  const text = ((weapon && (weapon.id + ' ' + weapon.name + ' ' + weapon.type)) || '').toLowerCase();
-  const toyish = /cream|pie|cone|traffic|paintball|sticker|slingshot|throwing|boomerang|foam|potato|portal|gravity|prism|void|solar|quantum|magnetar|nebula/.test(text);
-  const launcher = /launcher|rpg|bazooka|mortar|grenade|cannon|rocket/.test(text);
-
-  const steel = _metalizeMat(new THREE.MeshPhongMaterial({ color: 0x293039, shininess: 115, specular: 0xb8c1ca }));
-  const dark = _metalizeMat(new THREE.MeshPhongMaterial({ color: 0x08090b, shininess: 42, specular: 0x25292e }));
-  const edge = _metalizeMat(new THREE.MeshPhongMaterial({ color: 0x6f7882, shininess: 150, specular: 0xffffff }));
-  const groove = new THREE.MeshBasicMaterial({ color: 0x050607 });
-
-  function mark(part) {
-    part.userData.realismDetail = true;
-    part.castShadow = true;
-    part.receiveShadow = true;
-    body.add(part);
-    return part;
-  }
-  function addBox(mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(rx, ry, rz);
-    return mark(mesh);
-  }
-  function addCyl(mat, r, len, x, y, z, rx = Math.PI / 2, ry = 0, rz = 0, seg = 18) {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), mat);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(rx, ry, rz);
-    return mark(mesh);
-  }
-
-  const railStart = front + depth * 0.22;
-  const railEnd = rear - depth * 0.15;
-  const railLen = Math.max(0.05, railEnd - railStart);
-  if (!toyish && !launcher && depth > 0.18 && width < 0.34) {
-    const railH = Math.min(0.008, height * 0.12);
-    addBox(steel, Math.min(width * 0.5, 0.042), railH, railLen, cx, top - railH * 0.35, railStart + railLen * 0.5);
-    const teeth = Math.min(11, Math.max(4, Math.floor(railLen / 0.035)));
-    for (let i = 0; i < teeth; i++) {
-      const z = railStart + railLen * (i + 0.5) / teeth;
-      addBox(edge, Math.min(width * 0.6, 0.052), railH * 0.9, Math.max(0.006, railLen / teeth * 0.36), cx, top - railH * 0.02, z);
-    }
-  }
-
-  if (!toyish && depth > 0.16) {
-    const plateLen = Math.min(depth * 0.34, 0.18);
-    const plateTh = Math.min(0.004, Math.max(0.002, width * 0.05));
-    const plateY = cy + height * 0.12;
-    [
-      { x: left + plateTh * 0.45, sd: -1 },
-      { x: right - plateTh * 0.45, sd: 1 },
-    ].forEach(({ x, sd }) => {
-      addBox(dark, plateTh, Math.min(height * 0.34, 0.045), plateLen, x, plateY, front + depth * 0.5, 0, 0, 0);
-      for (let i = 0; i < 3; i++) {
-        const z = front + depth * (0.36 + i * 0.11);
-        addCyl(edge, Math.min(0.006, height * 0.045), plateTh, x + sd * plateTh * 0.1, plateY + (i % 2 ? -0.012 : 0.012), z, Math.PI / 2, 0, Math.PI / 2, 12);
-      }
-    });
-  }
-
-  const muzzleR = Math.min(Math.max(width * (launcher ? 0.22 : 0.13), 0.009), launcher ? 0.045 : 0.024);
-  const muzzleLen = Math.min(Math.max(depth * 0.045, 0.012), 0.035);
-  if (!toyish && depth > 0.14) {
-    addCyl(steel, muzzleR * 1.18, muzzleLen, cx, cy + height * 0.12, front + muzzleLen * 0.34);
-    addCyl(dark, muzzleR * 0.74, muzzleLen * 0.6, cx, cy + height * 0.12, front + muzzleLen * 0.08);
-  }
-
-  if (!toyish && height > 0.055 && depth > 0.18) {
-    const gripZ = rear - depth * 0.18;
-    const gripY = box.min.y + height * 0.24;
-    for (let i = 0; i < 5; i++) {
-      addBox(groove, Math.min(width * 0.55, 0.045), 0.002, 0.006, cx, gripY + i * Math.min(0.012, height * 0.075), gripZ + i * 0.003, 0.35);
-    }
-  }
-
-  if (!toyish && depth > 0.2) {
-    const stripLen = Math.min(depth * 0.2, 0.11);
-    addBox(edge, Math.min(width * 0.42, 0.034), 0.003, stripLen, cx, cy + height * 0.28, rear - depth * 0.33);
-    addBox(groove, Math.min(width * 0.32, 0.026), 0.002, stripLen * 0.72, cx, cy + height * 0.305, rear - depth * 0.33);
-  }
 }
 // addWeaponRealismDetails is disabled: it picks ONE arbitrary box/extrude mesh
 // per gun (whichever has the largest LOCAL bounding volume -- for a hand-built
@@ -52485,44 +51590,7 @@ function buildBat() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildSabre() {
-  const g = new THREE.Group();
-  const silverMat = new THREE.MeshLambertMaterial({ color: 0xc0c8cc });
-  const goldMat   = new THREE.MeshLambertMaterial({ color: 0xddaa22 });
-  const wrapMat   = new THREE.MeshLambertMaterial({ color: 0x2a1a0a });
-  // Flat blade
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.28), silverMat);
-  blade.position.set(0, 0, -0.08); g.add(blade);
-  // Fuller groove
-  const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.22), new THREE.MeshBasicMaterial({ color: 0x8899aa }));
-  fuller.position.set(0.005, 0, -0.08); g.add(fuller);
-  // Guard crosspiece
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.018, 0.016), goldMat);
-  guard.position.set(0, 0, 0.065); g.add(guard);
-  // Grip
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.055, 0.016), wrapMat);
-  grip.position.set(0, 0, 0.112); g.add(grip);
-  // Pommel
-  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), goldMat);
-  pommel.position.set(0, 0, 0.150); g.add(pommel);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
-function buildFryingPan() {
-  const g = new THREE.Group();
-  const panMat    = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
-  const handleMat = new THREE.MeshLambertMaterial({ color: 0x5a3810 });
-  // Pan disc (flat cylinder)
-  const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.018, 12), panMat);
-  pan.rotation.x = Math.PI / 2; pan.position.set(0, 0, -0.06); g.add(pan);
-  // Rim around pan
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.100, 0.008, 5, 12), panMat);
-  rim.position.set(0, 0, -0.052); g.add(rim);
-  // Long handle
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.20), handleMat);
-  handle.position.set(0, 0, 0.130); g.add(handle);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 // ═══ ⚔️ THE LOW-POLY MELEE KIT ═════════════════════════════════════════════════════════════════════════════════════════
 // A strip of light: the bright core, and a soft bloom a little bigger than it.
@@ -52625,24 +51693,6 @@ function buildSledge(glow = 0xff981c) {
   return lpFinishMelee(g);
 }
 
-function buildSpear() {
-  const g = new THREE.Group();
-  const shaftMat = new THREE.MeshLambertMaterial({ color: 0x7a4f28 });
-  const tipMat   = new THREE.MeshLambertMaterial({ color: 0xc0c8cc });
-  // Long shaft
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.52, 6), shaftMat);
-  shaft.rotation.x = Math.PI / 2; shaft.position.set(0, 0, 0.040); g.add(shaft);
-  // Pointed metal tip
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.012, 0.04, 4), tipMat);
-  tip.rotation.x = Math.PI / 2; tip.position.set(0, 0, -0.240); g.add(tip);
-  // Tip base ring
-  const tipBase = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.012, 6), tipMat);
-  tipBase.rotation.x = Math.PI / 2; tipBase.position.set(0, 0, -0.218); g.add(tipBase);
-  // Butt cap
-  const butt = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.008, 0.018, 6), tipMat);
-  butt.rotation.x = Math.PI / 2; butt.position.set(0, 0, 0.314); g.add(butt);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 // 🗡️ KATANA, the default model: a long curved low-poly blade with a dark inlay, an open eight-sided guard with lit edges, a diamond-bound grip
 // and a red tassel that sways. While you Deflect, the edge burns orange. (The first shape, buildKatana below, is the FFA Legend Katana's.)
@@ -52729,24 +51779,6 @@ function buildKatana() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildBaguette() {
-  const g = new THREE.Group();
-  const breadMat  = new THREE.MeshLambertMaterial({ color: 0xd4882a });
-  const crustMat  = new THREE.MeshLambertMaterial({ color: 0xb06010 });
-  // Main loaf (long cylinder)
-  const loaf = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.030, 0.48, 8), breadMat);
-  loaf.rotation.x = Math.PI / 2; loaf.position.set(0, 0, 0.04); g.add(loaf);
-  // Score marks on top
-  for (let i = 0; i < 4; i++) {
-    const score = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.005, 0.055), crustMat);
-    score.rotation.z = 0.25;
-    score.position.set(0.018, 0.038, -0.130 + i * 0.085); g.add(score);
-  }
-  // Pointy end
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.030, 0.055, 6), crustMat);
-  tip.rotation.x = Math.PI / 2; tip.position.set(0, 0, -0.252); g.add(tip);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 // 🔪 KNIFE, the default model: a faceted tanto blade with a dark spine panel and light slots, an octagonal guard and pommel, a bound grip.
 // (The first shape, buildKnife below, is what the FFA Legend Knife is built on.)
@@ -52806,66 +51838,7 @@ function buildKnife() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildChainsaw() {
-  const g = new THREE.Group();
-  const bodyMat   = new THREE.MeshLambertMaterial({ color: 0xff6600 });
-  const darkMat   = new THREE.MeshLambertMaterial({ color: 0x222222 });
-  const chainMat  = new THREE.MeshLambertMaterial({ color: 0x888888 });
-  const handleMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
-  // Engine housing body
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.080, 0.065, 0.18), bodyMat);
-  body.position.set(0, 0, 0.060); g.add(body);
-  // Exhaust vents on top
-  for (let i = 0; i < 3; i++) {
-    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.010, 0.030), darkMat);
-    vent.position.set(-0.025 + i * 0.024, 0.038, 0.035 + i * 0.010); g.add(vent);
-  }
-  // Guide bar (flat blade bar)
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.035, 0.30), darkMat);
-  bar.position.set(0, 0.005, -0.11); g.add(bar);
-  // Chain teeth along bar
-  for (let i = 0; i < 8; i++) {
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, 0.010), chainMat);
-    tooth.position.set(0, 0.020, -0.255 + i * 0.038); g.add(tooth);
-  }
-  // Rear handle
-  const rearHandle = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.060, 0.016), handleMat);
-  rearHandle.position.set(0, 0, 0.195); g.add(rearHandle);
-  // Top front handle
-  const frontHandle = new THREE.Mesh(new THREE.BoxGeometry(0.080, 0.016, 0.016), handleMat);
-  frontHandle.position.set(0, 0.055, 0.055); g.add(frontHandle);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
-function buildLightsabre() {
-  const g = new THREE.Group();
-  const gripMat   = new THREE.MeshLambertMaterial({ color: 0x555555 });
-  const ringMat   = new THREE.MeshLambertMaterial({ color: 0x888888 });
-  const bladeMat  = new THREE.MeshBasicMaterial({ color: 0x00ddff }); // glowing cyan
-  const coreMat   = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const emitterMat= new THREE.MeshLambertMaterial({ color: 0x333333 });
-  // Metal grip cylinder
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.14, 8), gripMat);
-  grip.rotation.x = Math.PI / 2; grip.position.set(0, 0, 0.125); g.add(grip);
-  // Grip detail rings
-  [0.068, 0.100, 0.140, 0.170].forEach(z => {
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.008, 8), ringMat);
-    ring.rotation.x = Math.PI / 2; ring.position.set(0, 0, z); g.add(ring);
-  });
-  // Emitter shroud
-  const emitter = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.016, 0.028, 8), emitterMat);
-  emitter.rotation.x = Math.PI / 2; emitter.position.set(0, 0, 0.042); g.add(emitter);
-  // Glowing energy blade
-  const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.007, 0.36, 8), bladeMat);
-  blade.rotation.x = Math.PI / 2; blade.position.set(0, 0, -0.155); g.add(blade);
-  // Bright core
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.36, 6), coreMat);
-  core.rotation.x = Math.PI / 2; core.position.set(0, 0, -0.155); g.add(core);
-  // Blade tip glow
-  const tipGlow = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 4), bladeMat);
-  tipGlow.position.set(0, 0, -0.338); g.add(tipGlow);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 function buildRiotShield(glow = 0xff981c) {
   // 🛡️ A low-poly riot shield: a tall eight-cornered slab of dark armour with a window near the top, a faceted boss down the front, a steel rim
@@ -52938,32 +51911,6 @@ function buildRiotShield(glow = 0xff981c) {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildScrewdriver() {
-  const g = new THREE.Group();
-  const handleMat = new THREE.MeshLambertMaterial({ color: 0xcc3300 });
-  const neckMat   = new THREE.MeshLambertMaterial({ color: 0xaaaaaa });
-  const shaftMat  = new THREE.MeshLambertMaterial({ color: 0xcccccc });
-  const tipMat    = new THREE.MeshLambertMaterial({ color: 0x888888 });
-  // Handle body (fat cylinder)
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.13, 8), handleMat);
-  handle.rotation.x = Math.PI / 2; handle.position.set(0, 0, 0.128); g.add(handle);
-  // Yellow grip bands
-  const bandMat = new THREE.MeshLambertMaterial({ color: 0xffcc00 });
-  [0.085, 0.165].forEach(z => {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.014, 8), bandMat);
-    band.rotation.x = Math.PI / 2; band.position.set(0, 0, z); g.add(band);
-  });
-  // Metal neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.022, 0.028, 6), neckMat);
-  neck.rotation.x = Math.PI / 2; neck.position.set(0, 0, 0.048); g.add(neck);
-  // Shaft
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 6), shaftMat);
-  shaft.rotation.x = Math.PI / 2; shaft.position.set(0, 0, -0.055); g.add(shaft);
-  // Flathead tip
-  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.006, 0.018), tipMat);
-  tip.position.set(0, 0, -0.154); g.add(tip);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 // ── Riot Shield blocking helper ───────────────────────────────────────────────
 // The riot shield used to block everything forever. It now has 1000 HP of its own:
@@ -52988,29 +51935,6 @@ function depleteRiotShield(dmg) {
 }
 
 // ── New melee model builders (simple themed shapes) ─────────────────────
-function _genericMelee(opts) {
-  // opts: { handleColor, headColor, headShape='box', length=0.35 }
-  const g = new THREE.Group();
-  const handleMat = new THREE.MeshLambertMaterial({ color: opts.handleColor ?? 0x4a2a0e });
-  const headMat   = new THREE.MeshLambertMaterial({ color: opts.headColor ?? 0xaaaaaa });
-  // Handle
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, opts.length ?? 0.35, 8), handleMat);
-  handle.rotation.x = Math.PI/2; handle.position.set(0, 0, 0); g.add(handle);
-  // Head/business end (forward)
-  let head;
-  if (opts.headShape === 'sphere') head = new THREE.Mesh(new THREE.SphereGeometry(opts.headSize ?? 0.04, 8, 6), headMat);
-  else if (opts.headShape === 'axe') {
-    head = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.10, 0.10), headMat);
-  } else {
-    head = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.05), headMat);
-  }
-  head.position.set(0, 0, -(opts.length ?? 0.35) / 2 - 0.03); g.add(head);
-  g.position.set(0.14, -0.12, -0.3);
-  return g;
-}
-function buildCrowbar()    { return _genericMelee({ handleColor: 0xaa3322, headColor: 0xaa3322, length: 0.34, headShape: 'box' }); }
-function buildFireAxe()    { return _genericMelee({ handleColor: 0x5a3a18, headColor: 0xcc4422, length: 0.38, headShape: 'axe' }); }
-function buildNunchucks()  { return _genericMelee({ handleColor: 0x1a1a1a, headColor: 0xddaa22, length: 0.20, headShape: 'sphere', headSize: 0.035 }); }
 function buildUmbrella()   {
   const g = new THREE.Group();
   const shaftMat = new THREE.MeshLambertMaterial({ color: 0x222244 });
@@ -53030,37 +51954,6 @@ function buildYoyo()       {
   const string = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.15, 4), stringMat);
   string.position.set(0, 0.02, -0.13); g.add(string);
   g.position.set(0.12, -0.10, -0.25); return g;
-}
-function buildCombatAxe()  { return _genericMelee({ handleColor: 0x222222, headColor: 0xaaaaaa, length: 0.36, headShape: 'axe' }); }
-function buildShockBaton() {
-  const g = new THREE.Group();
-  const matBlack = new THREE.MeshLambertMaterial({ color: 0x111111 });
-  const matCyan  = new THREE.MeshLambertMaterial({ color: 0x44ddff });
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 8), matBlack);
-  shaft.rotation.x = Math.PI/2; g.add(shaft);
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 8), matCyan);
-  tip.rotation.x = Math.PI/2; tip.position.set(0, 0, -0.18); g.add(tip);
-  g.position.set(0.14, -0.12, -0.3); return g;
-}
-function buildTitanHammer() {
-  const g = new THREE.Group();
-  const matWood = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
-  const matStone = new THREE.MeshLambertMaterial({ color: 0x666666 });
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.40, 8), matWood);
-  handle.rotation.x = Math.PI/2; g.add(handle);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 0.14), matStone);
-  head.position.set(0, 0, -0.23); g.add(head);
-  g.position.set(0.14, -0.12, -0.30); return g;
-}
-function buildVampireBlade() {
-  const g = new THREE.Group();
-  const matBlade = new THREE.MeshLambertMaterial({ color: 0x880022 });
-  const matEdge  = new THREE.MeshLambertMaterial({ color: 0xff4466 });
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.34), matBlade);
-  blade.position.set(0, 0, -0.05); g.add(blade);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, 0.30), matEdge);
-  edge.position.set(0.008, 0.01, -0.05); g.add(edge);
-  g.position.set(0.14, -0.12, -0.30); return g;
 }
 function makeChainMaulCable(count, radius, ballRadius, style) {
   const g = new THREE.Group();
@@ -53505,22 +52398,6 @@ function buildScythe(glow = 0xff981c) {
   lpRod(g, light.core, 0.0148, 0.277, 0.300, 0.0004); lpRod(g, light.bloom, 0.0170, 0.277, 0.304, 0.0006);
   return lpFinishMelee(g, 0.14, -0.12, -0.30);
 }
-// 🪖 ADMIN melee models
-function buildKarambit()   { return _genericMelee({ handleColor: 0x111111, headColor: 0xaaaaaa, length: 0.18, headShape: 'sphere', headSize: 0.025 }); }
-function buildBayonet()    { return _genericMelee({ handleColor: 0x333322, headColor: 0xcccccc, length: 0.42, headShape: 'box' }); }
-function buildTomahawk()   { return _genericMelee({ handleColor: 0x553322, headColor: 0x444444, length: 0.30, headShape: 'axe' }); }
-function buildOts04()      { return _genericMelee({ handleColor: 0x222244, headColor: 0xcccccc, length: 0.22, headShape: 'box' }); }
-function buildGarrote()    {
-  const g = new THREE.Group();
-  const wire = new THREE.MeshLambertMaterial({ color: 0x222222 });
-  const handle = new THREE.MeshLambertMaterial({ color: 0x553322 });
-  const h1 = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.08, 6), handle);
-  h1.rotation.x = Math.PI/2; h1.position.set(-0.06, 0, -0.04); g.add(h1);
-  const h2 = h1.clone(); h2.position.set(0.06, 0, -0.04); g.add(h2);
-  const w = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 4), wire);
-  w.rotation.z = Math.PI/2; w.position.set(0, 0, -0.04); g.add(w);
-  g.position.set(0.14, -0.12, -0.30); return g;
-}
 function buildFists() {
   // Simple skin-tone block — no knuckles, no fingers, no brass.
   const g = new THREE.Group();
@@ -53533,9 +52410,6 @@ function buildFists() {
   return g;
 }
 
-// Generic placeholder melee model — used for the batch-4 melees so we don't
-// need 12 hand-modeled meshes. Each variant just adjusts shape + color.
-const handcraftedMelee = id => HandcraftedModels.buildMelee(id);
 const meleeModels = [
   buildBatDefault(), buildSabreDefault(), buildFryingPanDefault(), buildSledge(), buildSpearDefault(),
   buildKatanaDefault(), buildBaguetteDefault(), buildKnifeDefault(), buildChainsawDefault(), buildLightsabreDefault(),
@@ -53827,122 +52701,10 @@ function buildTeslaCoil() {
   g.position.set(0.10, -0.12, -0.18);
   return g;
 }
-// 🧪 Acid Grenade — clear vial of glowing green goo with a pin.
-function buildAcidGrenade() {
-  const g = new THREE.Group();
-  const glass = new THREE.MeshLambertMaterial({ color: 0xaaffaa, transparent: true, opacity: 0.55 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.10, 12), glass); g.add(body);
-  const goo = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.07, 12), new THREE.MeshBasicMaterial({ color: 0x88dd33 }));
-  goo.position.y = -0.012; g.add(goo);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 10), new THREE.MeshLambertMaterial({ color: 0x555555 }));
-  cap.position.y = 0.06; g.add(cap);
-  const pin = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.004, 6, 10), new THREE.MeshLambertMaterial({ color: 0x999999 }));
-  pin.position.set(0.03, 0.07, 0); g.add(pin);
-  g.position.set(0.10, -0.12, -0.18);
-  return g;
-}
-// 🐝 Bee Jar — mason jar buzzing with little bees inside.
-function buildBeeJar() {
-  const g = new THREE.Group();
-  const glass = new THREE.MeshLambertMaterial({ color: 0xddeeff, transparent: true, opacity: 0.4 });
-  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.11, 14), glass); g.add(jar);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.02, 14), new THREE.MeshLambertMaterial({ color: 0xc9a44a }));
-  lid.position.y = 0.064; g.add(lid);
-  const beeMat = new THREE.MeshBasicMaterial({ color: 0xffcc22 });
-  for (let i = 0; i < 5; i++) {
-    const bee = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 4), beeMat);
-    bee.position.set((Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.07, (Math.random() - 0.5) * 0.06);
-    g.add(bee);
-  }
-  g.position.set(0.10, -0.12, -0.18);
-  return g;
-}
 
-function buildStimShot() {
-  const g = new THREE.Group();
-  const clearMat = new THREE.MeshLambertMaterial({ color: 0xaaddff, transparent: true, opacity: 0.8 });
-  const darkMat  = new THREE.MeshLambertMaterial({ color: 0x113355 });
-  const needleMat= new THREE.MeshLambertMaterial({ color: 0xcccccc });
-  // Syringe barrel
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.16, 8), clearMat);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0, 0); g.add(barrel);
-  // Liquid fill (blue)
-  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.10, 8), new THREE.MeshBasicMaterial({ color: 0x3399ff }));
-  liquid.rotation.x = Math.PI / 2; liquid.position.set(0, 0, 0.020); g.add(liquid); g._liquid = liquid; liquid._z0 = 0.020;
-  // Plunger
-  const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.016, 8), darkMat);
-  plunger.rotation.x = Math.PI / 2; plunger.position.set(0, 0, 0.086); g.add(plunger); g._plunger = plunger; plunger._z0 = 0.086;
-  // Plunger rod
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.040, 6), needleMat);
-  rod.rotation.x = Math.PI / 2; rod.position.set(0, 0, 0.108); g.add(rod); g._rod = rod; rod._z0 = 0.108;
-  // Needle tip
-  const needle = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.005, 0.022, 6), needleMat);
-  needle.rotation.x = Math.PI / 2; needle.position.set(0, 0, -0.091); g.add(needle);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
-function buildSmokeBomb() {
-  const g = new THREE.Group();
-  const greyMat = new THREE.MeshLambertMaterial({ color: 0x888888 });
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
-  // Main cylinder
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.032, 0.10, 10), greyMat);
-  body.rotation.x = Math.PI / 2; g.add(body);
-  // Top cap
-  const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, 0.014, 10), darkMat);
-  capTop.rotation.x = Math.PI / 2; capTop.position.set(0, 0, -0.058); g.add(capTop);
-  // Smoke vent hole on top
-  const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.010, 6), darkMat);
-  vent.rotation.x = Math.PI / 2; vent.position.set(0, 0, -0.070); g.add(vent);
-  // Bottom ring
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.006, 5, 10), darkMat);
-  ring.position.set(0, 0, 0.055); g.add(ring);
-  // Safety pin
-  const pin = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.003, 4, 8, Math.PI), greyMat);
-  pin.position.set(0, 0.032, -0.058); pin.rotation.z = Math.PI / 2; g.add(pin); g._pin = pin;
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
-function buildBlinkPearl() {
-  const g = new THREE.Group();
-  const tealMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc });
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0x33ddaa });
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x008866 });
-  // Glowing teal sphere
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), bodyMat);
-  g.add(sphere);
-  // Glowing inner core
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), tealMat);
-  g.add(core);
-  // Orbit ring 1
-  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.070, 0.005, 4, 16), ringMat);
-  ring1.rotation.x = Math.PI / 3; g.add(ring1);
-  // Orbit ring 2
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.070, 0.005, 4, 16), ringMat);
-  ring2.rotation.x = -Math.PI / 5; ring2.rotation.z = Math.PI / 4; g.add(ring2);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
-function buildAmmoFountain() {
-  const g = new THREE.Group();
-  const oliveMat  = new THREE.MeshLambertMaterial({ color: 0x556622 });
-  const bulletMat = new THREE.MeshLambertMaterial({ color: 0xccaa33 });
-  const darkMat   = new THREE.MeshLambertMaterial({ color: 0x222222 });
-  // Small olive box body
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.07, 0.06), oliveMat);
-  g.add(box);
-  // Stencil markings strip
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.012, 0.004), new THREE.MeshBasicMaterial({ color: 0xffdd44 }));
-  strip.position.set(0, 0.016, -0.032); g.add(strip);
-  // Bullet cylinders on top
-  [-0.030, -0.010, 0.010, 0.030].forEach(x => {
-    const bullet = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.005, 0.036, 6), bulletMat);
-    bullet.position.set(x, 0.054, 0); g.add(bullet);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.006, 0.012, 6), darkMat);
-    tip.position.set(x, 0.078, 0); g.add(tip);
-  });
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 function buildConfettiCannon() {
   const g = new THREE.Group();
@@ -53966,27 +52728,6 @@ function buildConfettiCannon() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildMoonMine() {
-  const g = new THREE.Group();
-  const purpleMat = new THREE.MeshLambertMaterial({ color: 0x6633aa });
-  const spikeMat  = new THREE.MeshLambertMaterial({ color: 0x442288 });
-  const glowMat   = new THREE.MeshBasicMaterial({ color: 0xaa44ff });
-  // Main sphere body
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), purpleMat);
-  g.add(body);
-  // Glowing center core
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.030, 6, 5), glowMat);
-  g.add(core);
-  // 4 spike cylinders radiating out
-  const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]];
-  dirs.forEach(([x, y, z]) => {
-    const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.002, 0.055, 5), spikeMat);
-    spike.position.set(x * 0.068, y * 0.068, z * 0.068);
-    if (x !== 0) spike.rotation.z = Math.PI / 2;
-    g.add(spike);
-  });
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 function buildRubberDuck() {
   const g = new THREE.Group();
@@ -54011,24 +52752,6 @@ function buildRubberDuck() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildBlackHoleSeed() {
-  const g = new THREE.Group();
-  const darkMat  = new THREE.MeshLambertMaterial({ color: 0x110022 });
-  const ringMat  = new THREE.MeshBasicMaterial({ color: 0x441166 });
-  const glowMat  = new THREE.MeshBasicMaterial({ color: 0x220044 });
-  // Very dark purple sphere
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 8), darkMat);
-  g.add(sphere);
-  // Inner glow
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), glowMat);
-  g.add(glow);
-  // Two dark ring geometries at different angles
-  const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.060, 0.006, 4, 16), ringMat);
-  r1.rotation.x = Math.PI / 4; g.add(r1);
-  const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.005, 4, 16), ringMat);
-  r2.rotation.x = -Math.PI / 3; r2.rotation.z = Math.PI / 5; g.add(r2);
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
 
 function buildGlitchCube() {
   const g = new THREE.Group();
@@ -54072,15 +52795,6 @@ function buildVampireSyringe() {
   g.position.set(0.10, -0.12, -0.20); return g;
 }
 
-function buildAdrenaline() {
-  const g = new THREE.Group();
-  const tubeMat = new THREE.MeshLambertMaterial({ color: 0xee2244 });
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.10, 10), tubeMat);
-  tube.rotation.z = Math.PI/2; g.add(tube);
-  const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.04, 6), new THREE.MeshLambertMaterial({ color: 0xcccccc }));
-  needle.rotation.z = Math.PI/2; needle.position.set(-0.07, 0, 0); g.add(needle);
-  g.position.set(0.10, -0.12, -0.18); return g;
-}
 function buildTripwire() {
   const g = new THREE.Group();
   const baseMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
@@ -54280,81 +52994,6 @@ function buildAirGrenade() {
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat); g.add(body);
   const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.006, 4, 12), new THREE.MeshLambertMaterial({ color: 0xffffff }));
   stripe.rotation.x = Math.PI/2; g.add(stripe);
-  g.position.set(0.10, -0.12, -0.18); return g;
-}
-function buildAirBlaster() {
-  const g = new THREE.Group();
-  const shell = new THREE.MeshLambertMaterial({ color: 0x8fc7ff });
-  const steel = new THREE.MeshLambertMaterial({ color: 0xd8e6f0 });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x1d2530 });
-  const glow = new THREE.MeshBasicMaterial({ color: 0xcff7ff, transparent: true, opacity: 0.78 });
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.115, 12), shell);
-  tank.rotation.x = Math.PI / 2; tank.position.set(0, 0.000, 0.020); g.add(tank);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.072, 0.036), dark);
-  grip.position.set(0, -0.052, 0.048); grip.rotation.x = -0.24; g.add(grip);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.030, 0.110, 14), steel);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.004, -0.070); g.add(barrel);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.070, 14, 1, true), glow);
-  cone.rotation.x = -Math.PI / 2; cone.position.set(0, 0.004, -0.145); g.add(cone);
-  for (let i = 0; i < 3; i++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.036, 0.040), dark);
-    const a = i / 3 * Math.PI * 2;
-    fin.position.set(Math.cos(a) * 0.026, 0.004 + Math.sin(a) * 0.026, -0.088);
-    fin.rotation.z = a; g.add(fin);
-  }
-  const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.006, 12), steel);
-  gauge.rotation.z = Math.PI / 2; gauge.position.set(0.027, 0.020, 0.024); g.add(gauge);
-  const needle = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.012, 0.003), dark);
-  needle.position.set(0.031, 0.023, 0.024); needle.rotation.z = -0.5; g.add(needle);
-  g.position.set(0.10, -0.12, -0.18); return g;
-}
-function buildGrappleHook() {
-  const g = new THREE.Group();
-  const dark = new THREE.MeshLambertMaterial({ color: 0x20252b });
-  const steel = new THREE.MeshLambertMaterial({ color: 0xc7d2d8 });
-  const cableMat = new THREE.MeshLambertMaterial({ color: 0x0f1418 });
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.075, 0.040), dark);
-  grip.position.set(0, -0.045, 0.045);
-  grip.rotation.x = -0.22;
-  g.add(grip);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.044, 0.095), dark);
-  body.position.set(0, 0.000, -0.010);
-  g.add(body);
-  const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.062, 16), steel);
-  spool.rotation.z = Math.PI / 2;
-  spool.position.set(0, 0.004, -0.006);
-  g.add(spool);
-  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.125, 6), cableMat);
-  cable.rotation.x = Math.PI / 2;
-  cable.position.set(0, 0.006, -0.092);
-  g.add(cable);
-  const hookStem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.055, 6), steel);
-  hookStem.rotation.x = Math.PI / 2;
-  hookStem.position.set(0, 0.006, -0.170);
-  g.add(hookStem);
-  [-1, 1].forEach(side => {
-    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.052, 4), steel);
-    claw.rotation.set(Math.PI / 2, 0, side * 0.75);
-    claw.position.set(side * 0.022, 0.010, -0.190);
-    g.add(claw);
-  });
-  g.position.set(0.10, -0.12, -0.18);
-  return g;
-}
-function buildC4()           { const g=new THREE.Group(); const m=new THREE.MeshLambertMaterial({color:0xbbaa66}); const led=new THREE.MeshBasicMaterial({color:0xff2222}); const body=new THREE.Mesh(new THREE.BoxGeometry(0.10,0.04,0.07),m); g.add(body); const l=new THREE.Mesh(new THREE.SphereGeometry(0.010,4,4),led); l.position.set(0.03,0.025,0); g.add(l); g.position.set(0.10,-0.12,-0.18); return g; }
-function buildClaymore()     { const g=new THREE.Group(); const m=new THREE.MeshLambertMaterial({color:0x2a3a26}); const body=new THREE.Mesh(new THREE.BoxGeometry(0.10,0.06,0.025),m); body.rotation.x=-0.2; g.add(body); const leg1=new THREE.Mesh(new THREE.CylinderGeometry(0.005,0.005,0.05,4),m); leg1.position.set(-0.04,-0.025,0.018); g.add(leg1); const leg2=leg1.clone(); leg2.position.set(0.04,-0.025,0.018); g.add(leg2); g.position.set(0.10,-0.12,-0.18); return g; }
-function buildStunGrenade()  { const g=new THREE.Group(); const m=new THREE.MeshLambertMaterial({color:0x666666}); const lid=new THREE.MeshLambertMaterial({color:0x222222}); const body=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.10,8),m); g.add(body); const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.030,0.030,0.012,8),lid); cap.position.y=0.056; g.add(cap); g.position.set(0.10,-0.12,-0.18); return g; }
-function buildThermite()     { const g=new THREE.Group(); const m=new THREE.MeshLambertMaterial({color:0x884422}); const top=new THREE.MeshBasicMaterial({color:0xff6622}); const body=new THREE.Mesh(new THREE.CylinderGeometry(0.040,0.040,0.09,8),m); g.add(body); const stripe=new THREE.Mesh(new THREE.TorusGeometry(0.042,0.005,4,12),top); stripe.rotation.x=Math.PI/2; g.add(stripe); g.position.set(0.10,-0.12,-0.18); return g; }
-function buildPredatorUAV()  { const g=new THREE.Group(); const m=new THREE.MeshLambertMaterial({color:0x444444}); const screen=new THREE.MeshBasicMaterial({color:0x44ff44}); const body=new THREE.Mesh(new THREE.BoxGeometry(0.10,0.06,0.025),m); g.add(body); const sc=new THREE.Mesh(new THREE.PlaneGeometry(0.07,0.04),screen); sc.position.set(0,0.02,0.013); g.add(sc); g.position.set(0.10,-0.12,-0.18); return g; }
-function buildCarePackage()  { const g=new THREE.Group(); const m=new THREE.MeshLambertMaterial({color:0x336622}); const tag=new THREE.MeshBasicMaterial({color:0xff2222}); const body=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,0.08),m); g.add(body); const t=new THREE.Mesh(new THREE.BoxGeometry(0.082,0.012,0.082),tag); t.position.y=0.025; g.add(t); g.position.set(0.10,-0.12,-0.18); return g; }
-function buildTacNuke()      { const g=new THREE.Group(); const m=new THREE.MeshLambertMaterial({color:0xdddddd}); const yellow=new THREE.MeshLambertMaterial({color:0xffcc22}); const body=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.06,0.14,12),m); g.add(body); const stripe=new THREE.Mesh(new THREE.TorusGeometry(0.045,0.007,4,14),yellow); stripe.rotation.x=Math.PI/2; stripe.position.y=0.03; g.add(stripe); g.position.set(0.10,-0.12,-0.18); return g; }
-function buildLandMine() {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: 0x664422 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12), mat);
-  body.rotation.x = Math.PI/2; g.add(body);
-  const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.015, 6), new THREE.MeshLambertMaterial({ color: 0x222222 }));
-  stud.rotation.x = Math.PI/2; stud.position.set(0, 0, -0.015); g.add(stud);
   g.position.set(0.10, -0.12, -0.18); return g;
 }
 
@@ -55169,24 +53808,6 @@ const SKINS = [
   ...Object.entries(SHEET_CHARACTER_ART).filter(([,art])=>art.source).map(([id,{name,desc,swatch}])=>({id,name,desc,swatch})),
 ];
 
-// 🗄️ ARCHIVED character skins. Only The Blank, Vesper, Nova, Ember, Raven, Pixel, Cipher, Frost, Atlas, Ace and Nomad can be picked now. These are kept
-// (their art is still in PIXEL_SKINS) but are not in SKINS, so they are not in the picker and not in SKIN_IDS: a saved choice of one falls back to
-// The Blank, and so does anyone else's, or a bot's, that still asks for one (resolveSkinId).
-const ARCHIVED_SKINS = [
-  { id: 'operator',    name: 'Operator',      desc: 'Balaclava, goggle band, amber-tipped mag pouches.' },
-  { id: 'soldier',     name: 'Soldier',       desc: 'Olive kit, goggles pushed up, face uncovered.' },
-  { id: 'riot',        name: 'Riot',          desc: 'Navy armour behind a full clear face shield.' },
-  { id: 'ranger',      name: 'Desert Recon',  desc: 'Sand helmet, amber goggles, shemagh over the face.' },
-  { id: 'nightops',    name: 'Night Ops',     desc: 'Three blacks and two green tubes. Nothing else.' },
-  { id: 'jugger',      name: 'Juggernaut',    desc: 'Welded plate with a slit, lit red from inside.' },
-  { id: 'recruit',     name: 'Recruit',       desc: 'The old seeded look — shirt and hair dealt from your name.' },
-  { id: 'swat_shades', name: 'SWAT · Shades', desc: 'Tactical armor with cool sunglasses.' },
-  { id: 'riot_chad',   name: 'Riot Chad',     desc: 'Dark jacket + red bandana. Has patience.' },
-  { id: 'soldier',     name: 'Soldier',       desc: 'Olive fatigues + combat helmet.' },
-  { id: 'spiky',       name: 'Spiky',         desc: 'Spiky hair, no helmet. Your P90 does 5 damage.' },
-  { id: 'green_cap',   name: 'Green Cap',     desc: 'Soft green cap. Default loadout enjoyer.' },
-  { id: 'shadow',      name: 'Shadow',        desc: 'All black, pale face. The strongest wear crowns.' },
-];
 
 // ══════════════════════════════════════════════════════════════════════════
 // 🔧 MODEL FINISHING PASS
@@ -59023,9 +57644,6 @@ const EXPLOSIVE_KINDS = new Set(['rocket', 'grenade']);
 // bulletSpeed is replaced by a fraction of the bullet baseline.
 const BULLET_REF_SPEED = 155;   // mean bulletSpeed across the metal-round weapons
 const BULLET_RELATIVE_KINDS = { bolt: 0.98, paintball: 0.90 };
-function projectileSpeedScale(weaponId, weapon) {
-  return PROJECTILE_SPEED_SCALE[projectileKind(weaponId, weapon)] ?? 1;
-}
 // Final muzzle speed for a projectile, before the global multiplier.
 function projectileBaseSpeed(weaponId, weapon, declaredSpeed) {
   if (weaponId === 'rad_pulse') return 140;
@@ -60575,7 +59193,6 @@ function skinHitFX(kind, pos, onTarget) {
 // ...and the damage counter of a Hacker Pistol hit: green, scrambling digits for a quarter of a second, then the real number.
 // Whatever carries a hit look (a gun's skin, the grenade's, the axe's): its entry in _modelSkinLook, by the id the hit is reported under. The axe's combo moves are the axe's.
 const _LOOK_OF = { axe_upper: 'combat_axe', axe_airwhirl: 'combat_axe', axe_chop: 'combat_axe' };
-function _hackerHit(weaponId) { try { const L = weaponId && (_modelSkinLook[weaponId] || _modelSkinLook[_LOOK_OF[weaponId]]); return !!(L && L.hit === 'hack'); } catch (e) { return false; } }
 // The style (a HIT_STYLES key) of the hit look the thing in your hand wears, or null; the skin id behind it; and the style of a skin id somebody else sent.
 function _hitKind(weaponId) { try { const L = weaponId && (_modelSkinLook[weaponId] || _modelSkinLook[_LOOK_OF[weaponId]]); return (L && HIT_STYLES[L.hit] && L.hit) || null; } catch (e) { return null; } }
 function _skinHitId(weaponId) { try { const wrap=wrapIdFor(weaponId);if(WEAPON_SKINS_BY_ID[wrap]?.blackout)return wrap;const L = weaponId && (_modelSkinLook[weaponId] || _modelSkinLook[_LOOK_OF[weaponId]]); return (L && (HIT_STYLES[L.hit] || L.finisher) && L.skinId) || null; } catch (e) { return null; } }
@@ -60587,13 +59204,6 @@ function _hitKindOfSkin(id) {
     if (!_hitKindById) { _hitKindById = new Map(); for (const m of [...MODEL_SKINS, ...SUPPORT_MODEL_SKINS, ...MELEE_MODEL_SKINS]) if (m.look && HIT_STYLES[m.look.hit]) _hitKindById.set(m.id, m.look.hit); }
     return _hitKindById.get(id) || null;
   } catch (e) { return null; }
-}
-// ...and what the other screens need to show it: the id of the hacker skin behind a hit (it rides on the hit, the server passes it on with playerHit and playerDied), and whether an id is one.
-function _hackSkinId(weaponId) { try { const L = weaponId && (_modelSkinLook[weaponId] || _modelSkinLook[_LOOK_OF[weaponId]]); return (L && L.hit === 'hack' && L.skinId) || null; } catch (e) { return null; } }
-let _hackSkinSet = null;
-function _isHackSkin(id) {
-  if (typeof id !== 'string') return false;
-  try { if (!_hackSkinSet) _hackSkinSet = new Set([...MODEL_SKINS, ...SUPPORT_MODEL_SKINS, ...MELEE_MODEL_SKINS].filter(m => m.look && m.look.hit === 'hack').map(m => m.id)); return _hackSkinSet.has(id); } catch (e) { return false; }
 }
 function _othersSkinHit(data) {                                            // somebody else's hit with a skin that has a hit look: the flash on the victim (the shooter's own screen does its own, see hitFeedback)
   const kind = data && data.shooterId && data.shooterId !== myId ? _hitKindOfSkin(data.skin) : null;
@@ -63809,22 +62419,6 @@ function _eqStepProps(e, t) {
   }
 }
 
-// 🫱 How long a weapon takes to come up. The game already has an authored
-// opinion about heft — the movement penalty each item carries — so the draw
-// borrows it instead of inventing a second one. Fists and a knife snap up in a
-// fifth of a second; an M134 takes the better part of one. Measuring the model
-// instead was tried and is wrong: bounding length makes a sniper the heaviest
-// thing in the game, and bounding volume makes it the crossbow.
-// Three times quicker than the first pass. 0.2-0.9s sounds right written down
-// and is far too slow in the hand: you switch weapons to shoot something, and
-// anything you can still see moving when you want to fire reads as lag.
-const DRAW_MS_MIN = 67, DRAW_MS_MAX = 300, DRAW_WEIGHT_MAX = 0.55;
-function drawMsFor(item) {
-  let w = 0.15;
-  try { w = (item && item.weight != null) ? item.weight : getDefaultWeaponWeight(item); } catch (e) {}
-  const k = Math.max(0, Math.min(1, w / DRAW_WEIGHT_MAX));
-  return Math.round(DRAW_MS_MIN + k * (DRAW_MS_MAX - DRAW_MS_MIN));
-}
 
 // ⏱️ EQUIP TIME. Switching used to be only a picture: the gun rose over a fifth of a second and you could shoot the
 // instant you pressed the key. Now it is real: the new item cannot shoot, swing, be thrown, reload or use its ability
@@ -65685,10 +64279,6 @@ function weaponTitleFor(id) {
   let t = null;
   for (const tier of MASTERY_TIERS) if (n >= tier.kills) t = tier;
   return t;
-}
-function weaponTitleString(id) {
-  const t = weaponTitleFor(id);
-  return t ? `${t.title}` : '';
 }
 // Fast guns tagged `killReload: f` refill f of a magazine from reserve the moment they score a kill.
 function applyKillReload(weaponId) {
@@ -68961,17 +67551,6 @@ function _nearestAbilityRayHit(origin, dir, range, radius = 0.65) {
   return best;
 }
 
-// Is pid's mesh actually visible to the player right now — in front of the camera,
-// inside the viewport, and not behind a wall? "Still on the screen" for lock-hold
-// purposes, as opposed to "under the crosshair" for lock-acquisition purposes.
-function _isTargetOnScreen(pid) {
-  const mesh = remoteMeshes[pid];
-  if (!mesh || !mesh.visible) return false;
-  const pos = mesh.position.clone().setY(mesh.position.y + 1.0);
-  const sc = worldToScreen(pos);
-  if (!sc || sc.x < 0 || sc.x > window.innerWidth || sc.y < 0 || sc.y > window.innerHeight) return false;
-  return hasLineOfSight(camera.position.x, camera.position.z, pos.x, pos.z);
-}
 function syncGunslingerCrosshair() {
   const cross = document.getElementById('crosshair');
   if (cross) cross.classList.toggle('locked', !!gunslingerLockTargetId);
@@ -75370,12 +73949,6 @@ const GEN1_GATED_MODEL_SKIN_IDS = new Set([
   'ak20_aks74u', 'burst_scar_h', 'm4a1_arena_hk416', 'm1_garand_fal', 'srx_m24', 'srx_light50', 'ak20_aug', 'burst_g11',
   'akimbo_1911', 'akimbo_micro_uzi', 'machine_pistol_uzi',
 ]);
-const DONUT_SKIN_IDS = [
-  'revolver_donut', 'katana_donut',
-  'ak20_donut', 'rpg_donut', 'machine_pistol_donut', 'pistol_donut',
-  'sg8_donut', 'srx_donut', 'vector_donut', 'grenade_launcher_donut',
-  'minigun_donut', 'mp40_donut', 'deagle_donut', 'shorty_donut',
-];
 // 🎬 Skin Case Gen 2 — Entrances. One rule decides what is in it: if the skin
 // plays an animation when you draw it, it comes from this case. Crystals
 // assembling into an AK, a balisong flipping open, a knife falling out of a
@@ -87084,7 +85657,6 @@ function throwStunGrenade(item) {
     explodeAt: Date.now() + 1500, _isStun: true,
   });
 }
-let stunUntil = 0; // bot stun timer
 function throwThermite(item) {
   const origin = new THREE.Vector3();
   camera.getWorldPosition(origin);
@@ -88032,15 +86604,6 @@ function updateSmokeBlind(dt) {
   el.style.opacity = String(_smokeBlind);
 }
 const smokeClouds = [];       // { x, z, r, until }: where smoke is right now (spawnSmokeCloud registers each one)
-function smokeAt(x, z) {
-  const now = Date.now();
-  for (let i = smokeClouds.length - 1; i >= 0; i--) {
-    const c = smokeClouds[i];
-    if (now >= c.until) { smokeClouds.splice(i, 1); continue; }
-    if (Math.hypot(c.x - x, c.z - z) < c.r) return c;
-  }
-  return null;
-}
 function updateSmokeDouse() {
   if (!smokeClouds.length) return;
   const now = Date.now();
@@ -91146,7 +89709,6 @@ function _disposeBlackHole(h) {
   h.floorRing.geometry.dispose(); h.floorCore.geometry.dispose();
   for (const m of h.mats) m.dispose();   // (the shared textures stay)
 }
-function clearBlackHoles() { for (const h of blackHoles) _disposeBlackHole(h); blackHoles.length = 0; }
 
 function updateBlackHoles(dt) {
   if (!blackHoles.length) return;
@@ -96172,23 +94734,6 @@ const TEAMMATE_SKINS = {
   wildcard:'cc_wildcard', panicpanda:'cc_panic', dramaqueen:'cc_drama', shadow:'shadow', pixelboy:'cc_pixel',
 };
 
-// 🖼️ Float the drafted teammate's semi-pixel comic avatar (from chat.js) as a
-// billboard sprite above their bot, so you can spot your buddy in the fight.
-function attachTeammateAvatar(mesh, tc) {
-  if (!mesh || !tc || typeof window.CHAT_AVATAR !== 'function') return;
-  const canvas = window.CHAT_AVATAR(tc, 96);
-  if (!canvas) return;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; // keep it crunchy/pixelated
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.9, 0.9, 0.9);
-  sprite.position.set(0, 2.42, 0); // above the head/nametag (crown is 1.78)
-  sprite.renderOrder = 999;
-  sprite.name = '_teammateAvatar';
-  mesh.add(sprite);
-  mesh._teammateAvatar = sprite;
-}
 
 // ── 🧠 Character match-memory ───────────────────────────────────────────────
 // After a real match, each comic-cast bot (one with a `charId`) remembers how the
@@ -101471,33 +100016,6 @@ function pickSupport(idx, card) {
   ready.style.pointerEvents = loadoutReady() ? 'all' : 'none';
 }
 
-// PvP matchmaking searching overlay
-function showPvpSearching(mode) {
-  let el = document.getElementById('pvp-searching');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'pvp-searching';
-    el.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.92);'
-      + 'z-index:9900;display:flex;flex-direction:column;align-items:center;justify-content:center;'
-      + 'color:#fff;font-family:"Courier New",monospace;';
-    document.body.appendChild(el);
-  }
-  el.innerHTML = `
-    <div style="font-size:11px;letter-spacing:4px;color:#88ccff;margin-bottom:14px;">🌐 PVP MATCHMAKING</div>
-    <div style="font-size:36px;letter-spacing:8px;color:#fff;margin-bottom:10px;">SEARCHING…</div>
-    <div style="font-size:14px;color:#ccc;letter-spacing:2px;">Looking for other players in ${mode.toUpperCase()}</div>
-    <div style="font-size:11px;color:#888;margin-top:18px;">Will fall back to bots if no one joins in 3s</div>
-    <div style="margin-top:24px;width:200px;height:3px;background:#222;border-radius:2px;overflow:hidden;">
-      <div id="pvp-bar" style="height:100%;width:0%;background:#44ff66;transition:width 3s linear;"></div>
-    </div>`;
-  el.style.display = 'flex';
-  // Animate the progress bar
-  setTimeout(() => { const bar = document.getElementById('pvp-bar'); if (bar) bar.style.width = '100%'; }, 50);
-}
-function hidePvpSearching() {
-  const el = document.getElementById('pvp-searching');
-  if (el) el.style.display = 'none';
-}
 
 // ── 🌐 PvP match state (assigned by the server when matchmaking succeeds) ─
 // pvpMatch: null = solo with bots (current behavior)
@@ -101569,7 +100087,6 @@ function showFunFact(screenId) {
 
 let stagingLobbyMode = null; // mode ID we're currently waiting in, or null
 let stagingLobbyState = null; // last received state from server
-let pendingLobbyConfig = null; // saved selectedModeConfig when entering lobby
 
 function showStagingLobby(mode) {
   let el = document.getElementById('staging-lobby');
@@ -102997,7 +101514,6 @@ const DISPLAY_PRESETS = {
   highvis:     { ...DISPLAY_DEFAULTS, fov: 90, brightness: 1.2, cameraShake: 0, screenFx: 0.25, weatherFx: false },
   cinematic:   { ...DISPLAY_DEFAULTS, fov: 80, fpsCap: 60 },
 };
-const DISPLAY_PRESET_NAMES = { competitive: 'COMPETITIVE', highvis: 'HIGH VISIBILITY', cinematic: 'CINEMATIC', custom: 'CUSTOM' };
 const DISPLAY_KEYS = Object.keys(DISPLAY_DEFAULTS);
 const DISPLAY_LIMITS = { fov: [60, 110], resScale: [0.5, 1], fpsCap: [0, 240], brightness: [0.8, 1.3], cameraShake: [0, 1.5], screenFx: [0, 1.5], masterVol: [0, 1], lookSens: [0.3, 2.5] };
 const _dClamp = (k, v) => { const L = DISPLAY_LIMITS[k]; v = Number(v); if (!Number.isFinite(v)) return DISPLAY_DEFAULTS[k] ?? 1; return L ? Math.max(L[0], Math.min(L[1], v)) : v; };
@@ -104146,7 +102662,6 @@ function fragmentUnlockCost(weaponId) {
 }
 const UPGRADE_COSTS_CLIENT = [30, 60, 120, 240, 480, 800, 1200, 1800, 2500, 3500];
 const MAX_LEVELS_PER_STAT = 10;
-const UPGRADE_STAT_LABELS = { damage: '+12% Damage', mag: '+25% Magazine', reload: '-15% Reload Time' };
 
 const ADMIN_PASS_COST = 30000;
 async function buyAdminPass() {

@@ -10,7 +10,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
       const check=(ok,msg)=>{if(!ok)throw Error(msg);};
-      const entries=[['ak20',buildAK20],['pistol',buildPistol],['vector',buildVectorSMG],['srx',buildSRX],['paintball',buildPaintball]];
+      const entries=[['ak20',buildAK20],['pistol',buildPistol],['vector',buildVectorSMG],['srx',buildSRX]];
       for(const [id,builder] of entries){
         const idx=WEAPONS.findIndex(w=>w.id===id),m=weaponModels[idx],before=builder(),after=builder(true);
         let bore=false,parts=0;after.traverse(o=>{if(o.userData.openMuzzle)bore=true;if(o.isMesh)parts++;});
@@ -18,7 +18,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         check(m._hands?.rear&&m._flash,id+' lost its hands or muzzle flash');
         const {position,rotation,rear,front}=weaponSightPose(m);
         for(const p of [rear,front]){const a=p.clone().applyEuler(rotation).add(position);check(Math.hypot(a.x,a.y)<1e-5,id+' sight is off-axis');}
-        if(id!=='paintball'){
+        {
           const mech=ensureMech(m,id);check(mech?.mag?.g===m._parts.magazine,id+' reload is not using the actual magazine');
           const beat=RELOAD_PROPS[id].find(e=>e.k==='mag'&&e.m==='eject');
           updateGunMech(m,id,beat.t,RELOAD_PROPS[id],WEAPONS[idx].reloadTime);

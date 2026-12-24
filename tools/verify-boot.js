@@ -5727,9 +5727,9 @@ if (ok && process.argv.includes('--hacker')) {
     // who gets the hit look and the crash: only the pistol wearing it
     const keep = _modelSkinLook.pistol;
     try {
-      _modelSkinLook.pistol = look; if (!_hackerHit('pistol')) issues.push('a pistol wearing it should count as a Hacker Pistol hit');
-      if (_hackerHit('ak20')) issues.push('another gun should not');
-      delete _modelSkinLook.pistol; if (_hackerHit('pistol')) issues.push('a stock pistol should not');
+      _modelSkinLook.pistol = look; if (_hitKind('pistol') !== 'hack') issues.push('a pistol wearing it should count as a Hacker Pistol hit');
+      if (_hitKind('ak20') === 'hack') issues.push('another gun should not');
+      delete _modelSkinLook.pistol; if (_hitKind('pistol') === 'hack') issues.push('a stock pistol should not');
       // the damage counter scrambles at once (a fake element: the real one is a div)
       const el = { style: {}, textContent: '25', isConnected: true };
       _hackFlicker(el, '25');
@@ -5819,12 +5819,12 @@ if (ok && process.argv.includes('--hacker')) {
     const keep = { frag: _modelSkinLook.frag, combat_axe: _modelSkinLook.combat_axe };
     try {
       delete _modelSkinLook.frag; delete _modelSkinLook.combat_axe;
-      if (_hackerHit('frag') || _hackerHit('combat_axe')) issues.push('a stock frag and a stock axe should not count as hacker hits');
+      if (_hitKind('frag') === 'hack' || _hitKind('combat_axe') === 'hack') issues.push('a stock frag and a stock axe should not count as hacker hits');
       _modelSkinLook.frag = gr.look; _modelSkinLook.combat_axe = ax.look;
-      if (!_hackerHit('frag')) issues.push('a frag wearing the Hacker Grenade should count');
-      if (!_hackerHit('combat_axe')) issues.push('an axe wearing the Hacker Axe should count');
-      for (const move of ['axe_upper', 'axe_airwhirl', 'axe_chop']) if (!_hackerHit(move)) issues.push('the axe combo move ' + move + ' counts as a Hacker Axe hit too');
-      if (_hackerHit('knife') || _hackerHit('smoke')) issues.push('another blade or another support item should not count');
+      if (_hitKind('frag') !== 'hack') issues.push('a frag wearing the Hacker Grenade should count');
+      if (_hitKind('combat_axe') !== 'hack') issues.push('an axe wearing the Hacker Axe should count');
+      for (const move of ['axe_upper', 'axe_airwhirl', 'axe_chop']) if (_hitKind(move) !== 'hack') issues.push('the axe combo move ' + move + ' counts as a Hacker Axe hit too');
+      if (_hitKind('knife') === 'hack' || _hitKind('smoke') === 'hack') issues.push('another blade or another support item should not count');
       // a hit reports to hitFeedback with the id of what hit: a blade or a blast gets the flash and the code itself (a round does it in updateBullets, and the twin is dropped)
       const keepNum = spawnHitNumber, keepTrack = trackTotalDamage, keepSnd = playSoundEvent, keepD = _hackDigits;
       let bursts = 0, hackNums = 0; const floatOn = FLOATDMG.on; FLOATDMG.on = false;
@@ -5865,12 +5865,12 @@ if (ok && process.argv.includes('--hacker')) {
       _modelSkinLook.pistol = skinLookFor(MODEL_SKINS.find(m => m.id === 'pistol_hacker'));
       _modelSkinLook.frag = Object.assign({ skinId: 'frag_hacker' }, SUPPORT_MODEL_SKINS.find(m => m.id === 'frag_hacker').look);
       _modelSkinLook.combat_axe = Object.assign({ skinId: 'combat_axe_hacker' }, MELEE_MODEL_SKINS.find(m => m.id === 'combat_axe_hacker').look);
-      if (_hackSkinId('pistol') !== 'pistol_hacker') issues.push('a gun skin should tell its id: ' + _hackSkinId('pistol'));
-      if (_hackSkinId('frag') !== 'frag_hacker') issues.push('the Hacker Grenade should tell its id: ' + _hackSkinId('frag'));
-      if (_hackSkinId('axe_chop') !== 'combat_axe_hacker') issues.push('the axe combo should tell the Hacker Axe id: ' + _hackSkinId('axe_chop'));
-      if (_hackSkinId('knife') || _hackSkinId('ak20')) issues.push('a stock blade and a stock gun tell no skin');
-      for (const id of ['pistol_hacker', 'ak20_hacker', 'frag_hacker', 'combat_axe_hacker']) if (!_isHackSkin(id)) issues.push(id + ' should be known as a hacker skin');
-      for (const id of ['pistol_m9', 'frag_pineapple', 'combat_axe_frost', '', null, 7]) if (_isHackSkin(id)) issues.push(JSON.stringify(id) + ' is not a hacker skin');
+      if (_skinHitId('pistol') !== 'pistol_hacker') issues.push('a gun skin should tell its id: ' + _skinHitId('pistol'));
+      if (_skinHitId('frag') !== 'frag_hacker') issues.push('the Hacker Grenade should tell its id: ' + _skinHitId('frag'));
+      if (_skinHitId('axe_chop') !== 'combat_axe_hacker') issues.push('the axe combo should tell the Hacker Axe id: ' + _skinHitId('axe_chop'));
+      if (_skinHitId('knife') || _skinHitId('ak20')) issues.push('a stock blade and a stock gun tell no skin');
+      for (const id of ['pistol_hacker', 'ak20_hacker', 'frag_hacker', 'combat_axe_hacker']) if (_hitKindOfSkin(id) !== 'hack') issues.push(id + ' should be known as a hacker skin');
+      for (const id of ['pistol_m9', 'frag_pineapple', 'combat_axe_frost', '', null, 7]) if (_hitKindOfSkin(id) === 'hack') issues.push(JSON.stringify(id) + ' is not a hacker skin');
       // the hit carries it: the real emitHit, a hit on someone with the Hacker Axe in hand
       players.hk1 = { id: 'hk1', hp: 100, team: 'enemy' }; remoteMeshes.hk1 = { visible: true, position: new THREE.Vector3(0, 0, -5), rotation: { y: 0 } };
       socket.emit = (ev, d) => { sent.push([ev, d]); };
