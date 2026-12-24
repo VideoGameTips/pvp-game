@@ -173,11 +173,6 @@
     }
     @keyframes reloadPulse { 50% { box-shadow: 0 0 0 7px rgba(255,154,60,0.55); border-color: #ffb46b; } }
 
-    #death-screen {
-      position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; box-sizing: border-box; padding: 0 16px;
-      background: radial-gradient(ellipse at center, rgba(20, 0, 0, .12) 40%, rgba(120, 0, 0, .42)); color: #fff; font-size: clamp(28px, 8vw, 42px); font-weight: 800; text-align: center; text-shadow: 0 2px 10px #000a;
-    }
-    #death-screen p { margin-top: 8px; color: var(--w-text); font-size: 17px; font-weight: 600; }
 
     /* Full-screen overlays below use `safe center`: centred when they fit, start at the top and
        scroll when they don't (a phone in landscape with its browser bars is ~300px tall). */
@@ -1015,7 +1010,6 @@
   <script src="line-cut.js"></script>
   <script src="death-screen.js"></script>
   <script src="specks.js"></script>   <!-- sparks, dust and bullet marks -->
-  <script src="map-shapes.js"></script>
   <script src="voxel-core.js"></script>   <!-- the map maker's shapes (shared with map-maker.html) -->
   <script src="vesper-textures.js?v=1"></script>
   <script src="nova-textures.js?v=1"></script>

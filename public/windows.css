@@ -254,7 +254,6 @@ body.touch-ui .hud-btn { padding: 0 11px; font-size: 14px; } body.touch-ui .hud-
 
 #range-hud { display: none; position: absolute; top: 62px; left: 50%; z-index: 49; transform: translateX(-50%); pointer-events: auto; font-variant-numeric: tabular-nums; } body.touch-ui #range-hud { top: 88px; } @media (orientation: landscape) { body.touch-ui #range-hud { top: 48px; } }
 
-body:has(#death-screen[style*=flex]) #match-announce { visibility: hidden; }        /* it would say YOU DIED once more */
 [style*="Courier"] { font-family: var(--w-face) !important; }        /* what the older scripts write into an element themselves */
 
 /* Something was won (contractToast). */
