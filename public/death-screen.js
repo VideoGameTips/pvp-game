@@ -36,7 +36,7 @@ function showDeathCard(killerId, way) {
   const say = () => {
     const t = performance.now() - t0;
     if (!isDead || !match || match.over || isLoadoutOpen() || (!stays && t > 4500)) { hideDeathCard(); return; }
-    next.textContent = way.ms ? T('Back in {n} s', { n: Math.max(1, Math.ceil((way.ms - t) / 1000)) }) + (way.lives ? ' · ' + T('{n} lives left', { n: way.lives }) : '')
+    next.textContent = way.ms ? T('Back in {n} s', { n: Math.max(1, Math.ceil((way.ms - t) / 1000)) }) + (way.lives ? ' · ' + (way.lives === 1 ? T('1 life left') : T('{n} lives left', { n: way.lives })) : '')
       : way.pick ? T('Back soon. You can change your gear') : way.text ? T(way.text) : way.nextRound ? T('You are back next round') : way.watch ? T('No lives left. See who wins') : '';
     // Grey behind it, but not over somebody else's eyes.
     dim.style.display = stays && !KILLCAM.active && !KILLER_VIEW.active ? 'block' : 'none';
