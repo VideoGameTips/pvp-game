@@ -621,28 +621,6 @@ window.PVP_ZH_TEXTS = {
   "Dramatic flair": "戏特别多",
   "Menacing lurker": "躲在暗处盯着你",
   "Retro tryhard": "老派高手",
-  // ZOMBIE_APPROACH_LINES
-  "This is the place. Stay tight, eyes up, everybody.": "就是这里。靠紧一点，大家都睁大眼睛。",
-  "The plans say the main hall is dead ahead. It looks... empty.": "图纸上说大厅就在前面。看起来……是空的。",
-  "Too quiet. I do not like how quiet it is.": "太安静了。我不喜欢这么安静。",
-  "Hold on. Do you feel that? The floor is...": "等等。你们感觉到了吗？地板在……",
-  // ZOMBIE_RADIO_LINES
-  "...krrrk... Command, do you copy? ...Command?": "……沙沙……总部，听得到吗？……总部？",
-  "Nothing. Only static.": "没人。只有杂音。",
-  "Okay. Okay. Think. I will keep recording, in case somebody finds this.": "好。好。冷静想想。我会一直录下去，万一有人找到这个。",
-  "This is it. This is the place we were sent to raid.": "就是这里。我们被派来查的地方。",
-  "It looked empty. Quiet. We should have known right then.": "看起来是空的，很安静。那时候就该明白的。",
-  "The floor just went. All of it, at once. One second we were moving, the next: black.": "地板突然全塌了。前一秒我们还在走，后一秒全黑了。",
-  "I woke up on the concrete. The others were all around me. Not moving.": "我在水泥地上醒来。别人都在我旁边，一动不动。",
-  "Reyes. Okafor. Brandt. Kim. ...Nobody is answering.": "Reyes。Okafor。Brandt。Kim。……没人回答。",
-  "Something is horribly wrong with this place. I cannot tell what. But I can hear it down here, in the dark. Moving.": "这地方很不对劲。我说不上来。可是黑暗里我听得到，有东西在动。",
-  "I cannot give up. If I am the only one left, then I am the one who walks out of here.": "我不能放弃。要是只剩我一个，那就由我走出去。",
-  "No weapon. Just my hands. ...That will have to do.": "没有武器，只有一双手。……那也只能这样了。",
-  "Here they come.": "它们来了。",
-  // ZOMBIE_OUTRO
-  "Command, do you copy? ...Command, this is the last one standing.": "总部，听得到吗？……总部，我是最后一个还站着的人。",
-  "We copy you. We have your position. Extraction is on its way. Hold tight.": "听到了。知道你在哪里，马上来接你。坚持住。",
-  "Reyes. Okafor. Brandt. Kim. I got out. I will tell them what you did here.": "Reyes。Okafor。Brandt。Kim。我出来了。我会把你们做的事告诉大家。",
   // MATCH_METRICS
   "DAMAGE DEALT": "打出伤害",
   "DAMAGE TAKEN": "受到伤害",
