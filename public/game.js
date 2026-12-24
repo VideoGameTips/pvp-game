@@ -34694,94 +34694,9 @@ function _projCache(key, build) {
   if (!v) { v = build(); _projParts.set(key, v); }
   return v;
 }
-const _lam = c => new THREE.MeshLambertMaterial({ color: c });
 const _glow = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.6,
   blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
-function _buildRocket(tint, r) {
-  const P = _projCache('rocket|'+tint+'|'+r, () => ({
-    body: new THREE.CylinderGeometry(r*0.8, r*0.8, r*6, 8),  bodyM: _lam(0x4a5230),
-    nose: new THREE.ConeGeometry(r*0.8, r*2.2, 8),           noseM: _lam(0x8a3a1a),
-    fin:  new THREE.BoxGeometry(r*0.14, r*1.5, r*1.0),       finM:  _lam(0x2e3416),
-    ring: new THREE.CylinderGeometry(r*0.9, r*0.9, r*0.5, 8),
-    plume: new THREE.ConeGeometry(r*1.0, r*4.5, 8, 1, true), plumeM: _glow(tint || 0xffaa33),
-  }));
-  const g = new THREE.Group();
-  const nose = new THREE.Mesh(P.nose, P.noseM); nose.position.y = -r*1.1; g.add(nose);
-  const body = new THREE.Mesh(P.body, P.bodyM); body.position.y = -r*5.2; g.add(body);
-  const ring = new THREE.Mesh(P.ring, P.noseM); ring.position.y = -r*3.0; g.add(ring);
-  [0, Math.PI/2, Math.PI, -Math.PI/2].forEach(a => {
-    const f = new THREE.Mesh(P.fin, P.finM);
-    f.position.set(Math.cos(a)*r*0.8, -r*7.8, Math.sin(a)*r*0.8);
-    f.rotation.y = -a; g.add(f);
-  });
-  const plume = new THREE.Mesh(P.plume, P.plumeM);
-  plume.rotation.x = Math.PI;            // flare backwards
-  plume.position.y = -r*10.5; g.add(plume);
-  g._alignToDir = true;
-  return g;
-}
-function _buildGrenade(tint, r) {
-  const P = _projCache('grenade|'+tint+'|'+r, () => ({
-    body: new THREE.SphereGeometry(r*1.5, 8, 7),  bodyM: _lam(0x3d4a2a),
-    cap:  new THREE.CylinderGeometry(r*0.6, r*0.7, r*0.7, 7), capM: _lam(0x6a6a6a),
-    spoon:new THREE.BoxGeometry(r*0.22, r*1.3, r*0.18),
-    band: new THREE.TorusGeometry(r*1.5, r*0.16, 5, 10),  bandM: _lam(tint || 0x9a8a4a),
-  }));
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(P.body, P.bodyM); b.scale.y = 1.15; g.add(b);
-  const c = new THREE.Mesh(P.cap, P.capM); c.position.y = r*1.7; g.add(c);
-  const sp = new THREE.Mesh(P.spoon, P.capM); sp.position.set(r*0.7, r*1.4, 0); g.add(sp);
-  const bd = new THREE.Mesh(P.band, P.bandM); bd.rotation.x = Math.PI/2; g.add(bd);
-  g._alignToDir = false;
-  g._spin = { x: 7.5, y: 3.0, z: 1.5 };   // tumbles in flight
-  return g;
-}
-function _buildBolt(tint, r) {
-  const P = _projCache('bolt|'+tint+'|'+r, () => ({
-    shaft: new THREE.CylinderGeometry(r*0.22, r*0.22, r*9, 6), shaftM: _lam(0x6b4a28),
-    head:  new THREE.ConeGeometry(r*0.55, r*1.8, 6),           headM: _lam(0xb8bec4),
-    fletch:new THREE.BoxGeometry(r*0.05, r*1.2, r*0.9),        fletchM: _lam(tint || 0xcc3333),
-  }));
-  const g = new THREE.Group();
-  const h = new THREE.Mesh(P.head, P.headM); h.position.y = -r*0.9; g.add(h);
-  const sh = new THREE.Mesh(P.shaft, P.shaftM); sh.position.y = -r*6.3; g.add(sh);
-  [0, Math.PI*2/3, Math.PI*4/3].forEach(a => {
-    const f = new THREE.Mesh(P.fletch, P.fletchM);
-    f.position.set(Math.cos(a)*r*0.3, -r*10.2, Math.sin(a)*r*0.3);
-    f.rotation.y = -a; g.add(f);
-  });
-  g._alignToDir = true;
-  return g;
-}
-function _buildEnergy(tint, r) {
-  const c = tint || 0x66ddff;
-  const P = _projCache('energy|'+c+'|'+r, () => ({
-    core: new THREE.SphereGeometry(r*0.8, 8, 6), coreM: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    halo: new THREE.SphereGeometry(r*1.7, 8, 6), haloM: _glow(c),
-    tail: new THREE.ConeGeometry(r*1.2, r*5, 7, 1, true), tailM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  const core = new THREE.Mesh(P.core, P.coreM); core.scale.y = 1.9; g.add(core);
-  const halo = new THREE.Mesh(P.halo, P.haloM); halo.scale.y = 1.7; g.add(halo);
-  const tail = new THREE.Mesh(P.tail, P.tailM); tail.rotation.x = Math.PI; tail.position.y = -r*3.2; g.add(tail);
-  g._alignToDir = true;
-  return g;
-}
-function _buildCorkscrewShot(tint, r) {
-  // The Corkscrew's round: a fat orange drill bit with a thread round it, pointing the way it is going.
-  const c = tint || 0xffa21f;
-  const P = _projCache('cork|' + c + '|' + r, () => ({
-    tip: new THREE.ConeGeometry(r * 0.95, r * 3.4, 8), thread: new THREE.TorusGeometry(r * 0.78, r * 0.16, 5, 14), halo: new THREE.SphereGeometry(r * 1.9, 10, 8),
-    tipM: new THREE.MeshBasicMaterial({ color: 0xfff1cf }), threadM: new THREE.MeshBasicMaterial({ color: c }), haloM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  const tip = new THREE.Mesh(P.tip, P.tipM); tip.position.y = r * 0.7; g.add(tip);
-  for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(P.thread, P.threadM); t.position.y = -r * 0.5 - i * r * 0.75; t.rotation.set(Math.PI / 2 + 0.45, 0, i * 2.1); t.scale.setScalar(1 - i * 0.14); g.add(t); }
-  g.add(new THREE.Mesh(P.halo, P.haloM));
-  g._alignToDir = true;
-  return g;
-}
 // 🌀 The Corkscrew's flight. The round's `dir` stays the line through the crosshair; where it IS is that line plus a circle round it, which turns once every `pitch` metres and opens
 // over the first `ramp`. It depends only on how far it has gone, so every shot flies the same path whatever the frame rate.
 const _CORK_UP = new THREE.Vector3(0, 1, 0), _CORK_OLD = new THREE.Vector3(), _CORK_T = new THREE.Vector3();
@@ -34799,47 +34714,6 @@ function _corkStep(b, dt) {
   _CORK_T.copy(b.mesh.position).sub(_CORK_OLD);
   if (b.mesh._alignToDir && _CORK_T.lengthSq() > 1e-8) b.mesh.quaternion.setFromUnitVectors(_CORK_UP, _CORK_T.normalize());
 }
-function _buildMosquitoShot(tint, r) {
-  // The Mosquito's round: a small bead of energy with a short tail.
-  const c = tint || 0xffd27a;
-  const P = _projCache('mosq|' + c + '|' + r, () => ({
-    core: new THREE.SphereGeometry(r * 0.55, 8, 6), halo: new THREE.SphereGeometry(r * 1.1, 8, 6), tail: new THREE.CylinderGeometry(r * 0.4, r * 0.05, r * 7, 6, 1, true),
-    coreM: new THREE.MeshBasicMaterial({ color: 0xfff6e0 }), haloM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.core, P.coreM)); g.add(new THREE.Mesh(P.halo, P.haloM));
-  const tail = new THREE.Mesh(P.tail, P.haloM); tail.position.y = -r * 3.6; g.add(tail);
-  g._alignToDir = true;
-  return g;
-}
-function _buildThorn(tint, r) {
-  // The Thorncaster's round: a long pale thorn with a green glow behind it.
-  const c = tint || 0xa6e85a;
-  const P = _projCache('thorn|' + c + '|' + r, () => ({
-    spike: new THREE.ConeGeometry(r * 0.9, r * 8, 6), tail: new THREE.CylinderGeometry(r * 0.18, r * 0.9, r * 6, 6, 1, true),
-    spikeM: new THREE.MeshBasicMaterial({ color: 0xece6b8 }), tailM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  const spike = new THREE.Mesh(P.spike, P.spikeM); spike.position.y = r * 1.0; g.add(spike);
-  const tail = new THREE.Mesh(P.tail, P.tailM); tail.position.y = -r * 3.8; g.add(tail);
-  g._alignToDir = true;
-  return g;
-}
-function _buildGravitySphere(tint, r) {
-  // The Gravity Cannon's round: a dead-black core, a violet halo, and two bright rings that tumble round it.
-  const c = tint || 0xa77bff; r = Math.max(0.2, r);
-  const P = _projCache('gsphere|' + c + '|' + r, () => ({
-    core: new THREE.SphereGeometry(r * 0.9, 14, 10), halo: new THREE.SphereGeometry(r * 1.7, 12, 9), ring: new THREE.TorusGeometry(r * 1.55, r * 0.07, 6, 28),
-    coreM: new THREE.MeshBasicMaterial({ color: 0x07040f }), haloM: _glow(c),
-    ringM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.core, P.coreM)); g.add(new THREE.Mesh(P.halo, P.haloM));
-  const r1 = new THREE.Mesh(P.ring, P.ringM), r2 = new THREE.Mesh(P.ring, P.ringM);
-  r1.rotation.x = Math.PI / 2; r2.rotation.set(0.9, 0, 0.6); g.add(r1); g.add(r2);
-  g._alignToDir = false; g._spin = { x: 2.6, y: 3.4, z: 1.1 };
-  return g;
-}
 function _energyGlow(color, opacity) {
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending,
     depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
@@ -34854,542 +34728,6 @@ function _energyGlow(color, opacity) {
   m.customProgramCacheKey = () => 'energy-soft-corona';
   return m;
 }
-function _buildEnergyBeam(tint, r) {
-  // Unlit, untonemapped layers keep the white-hot core bright even in a dark room.
-  const c = tint || 0x00e5ff, len = Math.max(2.2, r * 9);
-  const light = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity,
-    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-  const P = _projCache('ebeam|' + c + '|' + r, () => ({
-    core: new THREE.SphereGeometry(r * 0.55, 12, 9), halo: new THREE.SphereGeometry(r * 1.5, 12, 9),
-    tail: new THREE.CylinderGeometry(r * 0.95, r * 0.08, len, 12, 1, true),
-    hotTail: new THREE.CylinderGeometry(r * 0.34, r * 0.035, len, 10, 1, true),
-    corona: new THREE.CylinderGeometry(r * 1.85, r * 0.16, len, 12, 1, true),
-    coreM: light(0xffffff, 1), haloM: _energyGlow(c, 0.72), tailM: light(c, 0.9), coronaM: _energyGlow(c, 0.24),
-    bloomM: new THREE.SpriteMaterial({ map: _glowSpriteTex(), color: c, transparent: true, opacity: 0.85,
-      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-  }));
-  const g = new THREE.Group();
-  const core = new THREE.Mesh(P.core, P.coreM); core.scale.y = 2.2; g.add(core);
-  const halo = new THREE.Mesh(P.halo, P.haloM); halo.scale.y = 1.65; g.add(halo);
-  const corona = new THREE.Mesh(P.corona, P.coronaM); corona.position.y = -len * 0.5; g.add(corona);
-  const tail = new THREE.Mesh(P.tail, P.tailM); tail.position.y = -len * 0.5; g.add(tail);
-  const hotTail = new THREE.Mesh(P.hotTail, P.coreM); hotTail.position.y = -len * 0.5; g.add(hotTail);
-  const bloom = new THREE.Sprite(P.bloomM); bloom.scale.setScalar(r * 9); g.add(bloom);
-  g._alignToDir = true;
-  return g;
-}
-function _buildSpark(tint, r) {
-  const c = tint || 0x99eaff;
-  const P = _projCache('spark|'+c+'|'+r, () => ({
-    bolt: new THREE.BoxGeometry(r*0.3, r*2.2, r*0.3), boltM: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    arc:  new THREE.BoxGeometry(r*0.22, r*1.5, r*0.22), arcM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  // A jagged zig-zag rather than a smooth bolt — electricity should look angular.
-  for (let k = 0; k < 4; k++) {
-    const seg = new THREE.Mesh(k % 2 ? P.arc : P.bolt, k % 2 ? P.arcM : P.boltM);
-    seg.position.set((k % 2 ? 1 : -1) * r*0.45, -k * r*1.6, 0);
-    seg.rotation.z = (k % 2 ? 1 : -1) * 0.45;
-    g.add(seg);
-  }
-  g._alignToDir = true;
-  g._spin = { x: 0, y: 14, z: 0 };
-  return g;
-}
-function _buildFlame(tint, r) {
-  const c = tint || 0xff7722;
-  const P = _projCache('flame|'+c+'|'+r, () => ({
-    inner: new THREE.SphereGeometry(r*0.9, 7, 6), innerM: new THREE.MeshBasicMaterial({ color: 0xffdd66 }),
-    outer: new THREE.SphereGeometry(r*1.8, 7, 6), outerM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.inner, P.innerM));
-  const o = new THREE.Mesh(P.outer, P.outerM); o.scale.set(1, 1.3, 1); g.add(o);
-  g._alignToDir = false;
-  g._spin = { x: 3, y: 5, z: 2 };
-  return g;
-}
-function _buildIce(tint, r) {
-  const c = tint || 0x9fe8ff;
-  const P = _projCache('ice|'+c+'|'+r, () => ({
-    shard: new THREE.OctahedronGeometry(r*1.5, 0),
-    shardM: new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.85 }),
-    glint: new THREE.OctahedronGeometry(r*0.7, 0), glintM: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-  }));
-  const g = new THREE.Group();
-  const sh = new THREE.Mesh(P.shard, P.shardM); sh.scale.y = 2.0; g.add(sh);
-  g.add(new THREE.Mesh(P.glint, P.glintM));
-  g._alignToDir = true;
-  g._spin = { x: 0, y: 9, z: 4 };
-  return g;
-}
-function _buildBlob(tint, r) {
-  const c = tint || 0x66cc44;
-  const P = _projCache('blob|'+c+'|'+r, () => ({
-    body: new THREE.SphereGeometry(r*1.3, 8, 7), bodyM: _lam(c),
-    drip: new THREE.SphereGeometry(r*0.5, 6, 5),
-  }));
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(P.body, P.bodyM); b.scale.set(1.1, 0.85, 1.1); g.add(b);
-  const d1 = new THREE.Mesh(P.drip, P.bodyM); d1.position.set(r*0.6, -r*0.7, r*0.3); g.add(d1);
-  const d2 = new THREE.Mesh(P.drip, P.bodyM); d2.position.set(-r*0.7, r*0.4, -r*0.4); d2.scale.setScalar(0.7); g.add(d2);
-  g._alignToDir = false;
-  g._spin = { x: 4, y: 6, z: 3 };
-  return g;
-}
-function _buildBubbleShot(tint, r) {
-  const c = tint || 0x9ffcff;
-  r = Math.max(r, 0.055);
-  const P = _projCache('bubbleShot|' + c + '|' + r, () => ({
-    shell: new THREE.SphereGeometry(r * 1.3, 14, 10),
-    shellM: new THREE.MeshPhongMaterial({ color: c, shininess: 240, specular: 0xffffff, transparent: true, opacity: 0.38, depthWrite: false }),
-    rim: new THREE.TorusGeometry(r * 1.05, r * 0.055, 6, 22),
-    rimM: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }),
-    wake: new THREE.CylinderGeometry(r * 0.9, r * 0.05, r * 8, 8, 1, true),
-    wakeM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false }),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.shell, P.shellM));
-  const rim = new THREE.Mesh(P.rim, P.rimM); rim.rotation.x = Math.PI / 2; g.add(rim);
-  const wake = new THREE.Mesh(P.wake, P.wakeM); wake.position.y = -r * 4.2; g.add(wake);
-  g._alignToDir = true; g._spin = { x: 1.2, y: 1.8, z: 2.4 };
-  return g;
-}
-function _buildWaterBalloonShot(tint, r) {
-  const c = tint || 0x55bbff;
-  r = Math.max(r, 0.12);
-  const P = _projCache('waterBalloonShot|' + c + '|' + r, () => ({
-    body: new THREE.SphereGeometry(r * 0.9, 12, 9),
-    bodyM: new THREE.MeshPhongMaterial({ color: c, shininess: 140, specular: 0xffffff, transparent: true, opacity: 0.78 }),
-    knot: new THREE.SphereGeometry(r * 0.22, 7, 5),
-    wake: new THREE.CylinderGeometry(r * 0.75, r * 0.10, r * 8, 8, 1, true),
-    wakeM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }),
-  }));
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(P.body, P.bodyM); b.scale.set(1.15, 0.88, 1.0); g.add(b);
-  const k = new THREE.Mesh(P.knot, P.bodyM); k.position.y = r * 0.8; g.add(k);
-  const w = new THREE.Mesh(P.wake, P.wakeM); w.position.y = -r * 4.0; g.add(w);
-  g._alignToDir = true; g._spin = { x: 2.8, y: 3.6, z: 1.7 };
-  return g;
-}
-function _buildFartCloud(tint, r) {
-  const c = tint || 0x9ad84a;
-  r = Math.max(r, 0.055);
-  const P = _projCache('fartCloud|' + c + '|' + r, () => ({
-    puff: new THREE.SphereGeometry(r, 8, 6),
-    coreM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.58, depthWrite: false }),
-    darkM: new THREE.MeshBasicMaterial({ color: 0x6b7a2a, transparent: true, opacity: 0.36, depthWrite: false }),
-    wake: new THREE.CylinderGeometry(r * 0.75, r * 0.08, r * 8.5, 7, 1, true),
-    wakeM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.30,
-      blending: THREE.AdditiveBlending, depthWrite: false }),
-  }));
-  const g = new THREE.Group();
-  const w = new THREE.Mesh(P.wake, P.wakeM); w.position.y = -r * 4.2; g.add(w);
-  [[0,0,0,1.2,P.coreM], [.7,.1,.15,.78,P.darkM], [-.6,-.25,-.1,.72,P.coreM], [.12,.62,-.2,.64,P.darkM]].forEach(([x,y,z,s,m]) => {
-    const p = new THREE.Mesh(P.puff, m);
-    p.position.set(x * r, y * r, z * r);
-    p.scale.set(s * 1.2, s * 0.82, s);
-    g.add(p);
-  });
-  g._alignToDir = true;
-  g._spin = { x: 0.8, y: 2.2, z: 1.6 };
-  return g;
-}
-function _buildPaintball(tint, r) {
-  // A marker round: a glossy gelatin shell with the fill showing through, not
-  // the generic paint splat the other paint weapons throw.
-  const c = tint || 0xff2299;
-  const P = _projCache('paintball|'+c+'|'+r, () => ({
-    shell: new THREE.SphereGeometry(r*1.25, 10, 8),
-    shellM: new THREE.MeshPhongMaterial({ color: c, shininess: 95, specular: 0xffffff }),
-    sheen: new THREE.SphereGeometry(r*0.42, 6, 5),
-    sheenM: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.shell, P.shellM));
-  const sheen = new THREE.Mesh(P.sheen, P.sheenM);
-  sheen.position.set(r*0.5, r*0.55, r*0.4); g.add(sheen);   // highlight, so it reads as wet
-  g._alignToDir = false;
-  g._spin = { x: 5, y: 7, z: 3 };
-  return g;
-}
-// A thrown knife: flat blade, dark grip, turning end over end the way one does.
-function _buildKnife(tint, r) {
-  const P = _projCache('knife|'+r, () => ({
-    blade: new THREE.BoxGeometry(r*0.30, r*0.12, r*2.6),
-    guard: new THREE.BoxGeometry(r*0.85, r*0.16, r*0.16),
-    grip:  new THREE.BoxGeometry(r*0.34, r*0.34, r*1.0),
-    steel: _lam(0xc8ced6), dark: _lam(0x23262b),
-  }));
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(P.blade, P.steel); b.position.z = -r*0.9; g.add(b);
-  const gu = new THREE.Mesh(P.guard, P.dark); gu.position.z = r*0.42; g.add(gu);
-  const gr = new THREE.Mesh(P.grip, P.dark);  gr.position.z = r*1.0;  g.add(gr);
-  g._alignToDir = true;
-  g._spin = { x: 26, y: 0, z: 0 };     // end over end, fast
-  return g;
-}
-function _buildBloodDagger(tint, r) {
-  const c = tint || 0xff1a12;
-  r = Math.max(r, 0.052);
-  const P = _projCache('bloodDagger|' + c + '|' + r, () => ({
-    blade: new THREE.BoxGeometry(r * 0.42, r * 0.12, r * 3.3),
-    edge:  new THREE.BoxGeometry(r * 0.08, r * 0.14, r * 3.35),
-    tip:   new THREE.ConeGeometry(r * 0.22, r * 0.78, 4),
-    grip:  new THREE.BoxGeometry(r * 0.34, r * 0.30, r * 1.0),
-    guard: new THREE.BoxGeometry(r * 1.0, r * 0.15, r * 0.16),
-    wake:  new THREE.CylinderGeometry(r * 0.86, r * 0.05, r * 12, 6, 1, true),
-    obs:   new THREE.MeshPhongMaterial({ color: 0x12070a, shininess: 190, specular: 0xaa2222 }),
-    red:   new THREE.MeshBasicMaterial({ color: c }),
-    glow:  new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.58,
-      blending: THREE.AdditiveBlending, depthWrite: false }),
-    dark:  new THREE.MeshPhongMaterial({ color: 0x0a0607, shininess: 80, specular: 0x661818 }),
-  }));
-  const g = new THREE.Group();
-  const wake = new THREE.Mesh(P.wake, P.glow); wake.position.y = -r * 6.1; g.add(wake);
-  const blade = new THREE.Mesh(P.blade, P.obs); blade.position.y = -r * 1.3; g.add(blade);
-  [-1, 1].forEach(sd => {
-    const e = new THREE.Mesh(P.edge, P.red);
-    e.position.set(sd * r * 0.20, 0, -r * 1.3); g.add(e);
-  });
-  const tip = new THREE.Mesh(P.tip, P.red); tip.rotation.z = Math.PI / 4; tip.position.y = -r * 3.35; g.add(tip);
-  const guard = new THREE.Mesh(P.guard, P.dark); guard.position.y = r * 0.65; g.add(guard);
-  const grip = new THREE.Mesh(P.grip, P.dark); grip.position.y = r * 1.15; g.add(grip);
-  g._alignToDir = true;
-  g._spin = { x: 19, y: 0, z: 5 };
-  g._bloodTrail = { tint: c, r };
-  return g;
-}
-// A hatchet: haft with a bit at the head, tumbling nose-heavy.
-function _buildAxe(tint, r) {
-  const P = _projCache('axe|'+r, () => ({
-    haft: new THREE.BoxGeometry(r*0.22, r*0.22, r*2.2),
-    head: new THREE.BoxGeometry(r*1.1, r*0.28, r*0.7),
-    edge: new THREE.BoxGeometry(r*0.30, r*0.30, r*0.72),
-    wood: _lam(0x6b4a2c), steel: _lam(0xb9c0c8), bright: _lam(0xe4e9ee),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.haft, P.wood));
-  const h = new THREE.Mesh(P.head, P.steel); h.position.set(r*0.42, 0, -r*0.85); g.add(h);
-  const e = new THREE.Mesh(P.edge, P.bright); e.position.set(r*0.94, 0, -r*0.85); g.add(e);
-  g._alignToDir = true;
-  g._spin = { x: 19, y: 0, z: 0 };
-  return g;
-}
-// A boomerang is two arms meeting at an angle, spinning flat about its middle.
-function _buildBoomerang(tint, r) {
-  const P = _projCache('boom|'+r, () => ({
-    arm: new THREE.BoxGeometry(r*0.34, r*0.16, r*1.9),
-    wood: _lam(0x8a5a2e), stripe: _lam(0xe8d8a8),
-    band: new THREE.BoxGeometry(r*0.36, r*0.18, r*0.22),
-  }));
-  const g = new THREE.Group();
-  [[-0.55, 0.5], [0.55, -0.5]].forEach(([off, rot]) => {
-    const a = new THREE.Mesh(P.arm, P.wood);
-    a.position.set(off*r*0.9, 0, 0); a.rotation.y = rot;
-    g.add(a);
-    const bnd = new THREE.Mesh(P.band, P.stripe);
-    bnd.position.set(off*r*1.5, 0, off*r*0.8); bnd.rotation.y = rot;
-    g.add(bnd);
-  });
-  g._alignToDir = false;
-  g._spin = { x: 0, y: 24, z: 0 };     // flat, about the vertical axis
-  return g;
-}
-// A traffic cone, tumbling base over point.
-function _buildCone(tint, r) {
-  const P = _projCache('cone|'+r, () => ({
-    body: new THREE.ConeGeometry(r*0.78, r*2.1, 10),
-    base: new THREE.BoxGeometry(r*1.7, r*0.22, r*1.7),
-    band: new THREE.CylinderGeometry(r*0.56, r*0.62, r*0.34, 10),
-    orange: _lam(0xe8631c), white: _lam(0xf2f2ee),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.body, P.orange));
-  const b = new THREE.Mesh(P.base, P.orange); b.position.y = -r*1.0; g.add(b);
-  const bd = new THREE.Mesh(P.band, P.white); bd.position.y = r*0.16; g.add(bd);
-  g._alignToDir = false;
-  g._spin = { x: 11, y: 4, z: 7 };
-  return g;
-}
-// A pie: foil tin, cream on top, spinning flat like a frisbee.
-function _buildPie(tint, r) {
-  const P = _projCache('pie|'+r, () => ({
-    tin:   new THREE.CylinderGeometry(r*1.25, r*1.0, r*0.42, 12),
-    cream: new THREE.SphereGeometry(r*1.05, 10, 6, 0, Math.PI*2, 0, Math.PI/2),
-    foil: _lam(0xb9bcc2), white: _lam(0xfbf6e6),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.tin, P.foil));
-  const c = new THREE.Mesh(P.cream, P.white); c.position.y = r*0.16; g.add(c);
-  g._alignToDir = false;
-  g._spin = { x: 2, y: 17, z: 2 };
-  return g;
-}
-
-function _buildPellet(tint, r) {
-  // Buckshot: a spread of six should read as a spread of small dull lead
-  // balls, not six copies of the same bright rifle tracer. Dark metal, no
-  // glowing core — just a short dim smoke-streak so it's still trackable.
-  const pr = r * 0.55;
-  const len = Math.max(0.24, pr * 8);
-  const P = _projCache('pellet|'+pr, () => ({
-    ball: new THREE.SphereGeometry(pr, 6, 5),
-    ballM: new THREE.MeshPhongMaterial({ color: 0x2b2b2e, shininess: 30, specular: 0x555555 }),
-    streak: new THREE.CylinderGeometry(pr * 0.5, pr * 0.05, len, 5, 1, true),
-    streakM: new THREE.MeshBasicMaterial({ color: 0x4a4a4a, transparent: true, opacity: 0.3,
-      depthWrite: false, side: THREE.DoubleSide }),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.ball, P.ballM));
-  const streak = new THREE.Mesh(P.streak, P.streakM);
-  streak.position.y = -len * 0.5;
-  g.add(streak);
-  g._alignToDir = true;
-  return g;
-}
-
-function _buildStone(tint, r) {
-  const P = _projCache('stone|'+r, () => ({
-    rock: new THREE.DodecahedronGeometry(r*1.2, 0), rockM: _lam(0x7a7268),
-  }));
-  const g = new THREE.Group();
-  const s = new THREE.Mesh(P.rock, P.rockM); s.scale.set(1, 0.85, 1.1); g.add(s);
-  g._alignToDir = false;
-  g._spin = { x: 8, y: 5, z: 6 };
-  return g;
-}
-function _buildFlare(tint, r) {
-  // A signal flare: a burning ember trailing smoke. Not a bullet -- you should
-  // be able to watch it arc and know it is not going to hit like one.
-  const c = tint || 0xff5522;
-  const P = _projCache('flare|'+c+'|'+r, () => ({
-    ember: new THREE.SphereGeometry(r*1.1, 8, 7), emberM: new THREE.MeshBasicMaterial({ color: c }),
-    halo:  new THREE.SphereGeometry(r*2.1, 8, 7), haloM: _glow(c),
-    puff:  new THREE.SphereGeometry(r*0.9, 6, 5),
-    puffM: new THREE.MeshBasicMaterial({ color: 0x6a5a52 }),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.ember, P.emberM));
-  g.add(new THREE.Mesh(P.halo, P.haloM));
-  for (let i = 0; i < 3; i++) {
-    const s2 = new THREE.Mesh(P.puff, P.puffM);
-    s2.position.y = r * (1.6 + i * 1.5); s2.scale.setScalar(1 + i * 0.45);
-    g.add(s2);
-  }
-  g._alignToDir = true;
-  return g;
-}
-
-function _buildNail(tint, r) {
-  // A nail or a charged needle: a thin steel shank with a flat head, spinning
-  // end over end. Reads as hardware, not as a tracer.
-  const c = tint || 0xc8ccd2;
-  const P = _projCache('nail|'+c+'|'+r, () => ({
-    shank: new THREE.CylinderGeometry(r*0.24, r*0.10, r*4.2, 6),
-    shankM: new THREE.MeshPhongMaterial({ color: 0xb8bec6, shininess: 140, specular: 0xffffff }),
-    head: new THREE.CylinderGeometry(r*0.62, r*0.62, r*0.30, 8),
-    headM: new THREE.MeshPhongMaterial({ color: 0x9aa2ac, shininess: 120, specular: 0xffffff }),
-    glow: new THREE.CylinderGeometry(r*0.36, r*0.36, r*4.4, 6), glowM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.shank, P.shankM));
-  const h = new THREE.Mesh(P.head, P.headM); h.position.y = r * 2.1; g.add(h);
-  g.add(new THREE.Mesh(P.glow, P.glowM));
-  g._alignToDir = true;
-  g._spin = { x: 0, y: 22, z: 0 };
-  return g;
-}
-
-function _buildDrone(tint, r) {
-  // The Swarm Rifle fires drones, so it should fire drones: a stub body with
-  // an eye, four rotor discs and a running light.
-  const c = tint || 0xffb43a;
-  const P = _projCache('drone|'+c+'|'+r, () => ({
-    body: new THREE.CylinderGeometry(r*0.7, r*0.7, r*2.0, 8),
-    bodyM: new THREE.MeshPhongMaterial({ color: 0x3c4a44, shininess: 90, specular: 0xa2bab2 }),
-    eye: new THREE.SphereGeometry(r*0.34, 7, 6), eyeM: new THREE.MeshBasicMaterial({ color: c }),
-    rotor: new THREE.CylinderGeometry(r*0.62, r*0.62, r*0.10, 8),
-    rotorM: new THREE.MeshBasicMaterial({ color: 0x8a949c, transparent: true, opacity: 0.45,
-                                          depthWrite: false, side: THREE.DoubleSide }),
-    halo: new THREE.SphereGeometry(r*1.5, 7, 6), haloM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.body, P.bodyM));
-  const e = new THREE.Mesh(P.eye, P.eyeM); e.position.y = -r * 1.0; g.add(e);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    const ro = new THREE.Mesh(P.rotor, P.rotorM);
-    ro.position.set(Math.cos(a) * r * 1.1, r * 0.5, Math.sin(a) * r * 1.1);
-    g.add(ro);
-  }
-  g.add(new THREE.Mesh(P.halo, P.haloM));
-  g._alignToDir = true;
-  g._spin = { x: 0, y: 14, z: 0 };
-  return g;
-}
-
-function _buildShock(tint, r) {
-  // A ground shockwave: an expanding ring travelling edge-on, with a dust core.
-  const c = tint || 0xd8c8a0;
-  const P = _projCache('shock|'+c+'|'+r, () => ({
-    ring: new THREE.TorusGeometry(r*1.7, r*0.28, 6, 16), ringM: _glow(c),
-    ring2: new THREE.TorusGeometry(r*1.1, r*0.20, 6, 14), ring2M: _glow(c),
-    core: new THREE.SphereGeometry(r*0.8, 7, 6),
-    coreM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75 }),
-  }));
-  const g = new THREE.Group();
-  const a = new THREE.Mesh(P.ring, P.ringM); a.rotation.x = Math.PI / 2; g.add(a);
-  const b = new THREE.Mesh(P.ring2, P.ring2M); b.rotation.x = Math.PI / 2; b.position.y = -r * 0.9; g.add(b);
-  g.add(new THREE.Mesh(P.core, P.coreM));
-  g._alignToDir = true;
-  return g;
-}
-
-function _buildVoid(tint, r) {
-  // A gravity round: a black core with a violet accretion halo round it. The
-  // core is genuinely dark, so it reads against a bright sky as an absence.
-  const c = tint || 0xa46cff;
-  const P = _projCache('void|'+c+'|'+r, () => ({
-    core: new THREE.SphereGeometry(r*0.9, 10, 8),
-    coreM: new THREE.MeshBasicMaterial({ color: 0x0e0b16 }),
-    disc: new THREE.TorusGeometry(r*1.6, r*0.26, 6, 18), discM: _glow(c),
-    halo: new THREE.SphereGeometry(r*2.0, 8, 7), haloM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.core, P.coreM));
-  const d = new THREE.Mesh(P.disc, P.discM); d.rotation.set(1.2, 0.3, 0); g.add(d);
-  g.add(new THREE.Mesh(P.halo, P.haloM));
-  g._alignToDir = false;
-  g._spin = { x: 0, y: 9, z: 4 };
-  return g;
-}
-
-function _buildPhase(tint, r) {
-  // A time-shifted round: the shot plus two faint echoes of itself trailing
-  // behind it, slightly offset, as though it has not decided when it is.
-  const c = tint || 0x5ce0c8;
-  const P = _projCache('phase|'+c+'|'+r, () => ({
-    core: new THREE.CylinderGeometry(r*0.30, r*0.18, r*3.0, 7),
-    coreM: new THREE.MeshBasicMaterial({ color: c }),
-    echo: new THREE.CylinderGeometry(r*0.34, r*0.20, r*3.0, 7),
-    echoM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.core, P.coreM));
-  for (let i = 0; i < 2; i++) {
-    const e = new THREE.Mesh(P.echo, P.echoM);
-    e.position.set(r * (i ? 0.5 : -0.4), r * (2.0 + i * 2.0), 0);
-    e.scale.setScalar(1 - i * 0.22);
-    g.add(e);
-  }
-  g._alignToDir = true;
-  return g;
-}
-
-function _buildDash(tint, r) {
-  // A round that is the character "-". It does NOT turn to face its flight
-  // path: a dash that rolled onto its side would stop being a dash, and the
-  // whole point of the emoticon family is that it stays typed.
-  const c = tint || 0xf6f6f6;
-  const P = _projCache('dash|' + c + '|' + r, () => ({
-    face: new THREE.BoxGeometry(r * 5.0, r * 0.9, r * 0.9),
-    faceM: new THREE.MeshBasicMaterial({ color: c }),
-    rim: new THREE.BoxGeometry(r * 5.6, r * 1.5, r * 0.6),
-    rimM: new THREE.MeshBasicMaterial({ color: 0x0d0d0d }),
-  }));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(P.rim, P.rimM));
-  g.add(new THREE.Mesh(P.face, P.faceM));
-  g._alignToDir = false;
-  return g;
-}
-
-function _buildHellfire(tint, r) {
-  // A round from an FFA Legend: a red-hot core, a flare round it, and black
-  // smoke trailing out behind.
-  const c = tint || 0xff2a1a;
-  const P = _projCache('hell|' + c + '|' + r, () => ({
-    core: new THREE.CylinderGeometry(r * 0.55, r * 0.35, r * 5, 6),
-    coreM: new THREE.MeshBasicMaterial({ color: c }),
-    glow: new THREE.CylinderGeometry(r * 1.2, r * 0.2, r * 9, 6, 1, true),
-    glowM: new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0.55,
-      blending: THREE.AdditiveBlending, depthWrite: false }),
-    smoke: new THREE.CylinderGeometry(r * 1.6, r * 0.4, r * 16, 6, 1, true),
-    smokeM: new THREE.MeshBasicMaterial({ color: 0x0a0405, transparent: true, opacity: 0.55, depthWrite: false }),
-  }));
-  const g = new THREE.Group();
-  const sm = new THREE.Mesh(P.smoke, P.smokeM); sm.position.y = -r * 11; g.add(sm);
-  const gl = new THREE.Mesh(P.glow, P.glowM); gl.position.y = -r * 5; g.add(gl);
-  const co = new THREE.Mesh(P.core, P.coreM); co.position.y = -r * 1.5; g.add(co);
-  g._alignToDir = true;
-  return g;
-}
-
-function _buildSlug(tint, r) {
-  // Railgun / coilgun: still a metal projectile, but a fat glowing slug rather
-  // than a rifle tracer — it is magnetically driven, not powder driven.
-  const c = tint || 0xaaddff;
-  const P = _projCache('slug|'+c+'|'+r, () => ({
-    body: new THREE.CylinderGeometry(r*0.7, r*0.5, r*3.2, 8),
-    bodyM: new THREE.MeshPhongMaterial({ color: 0xc8ccd2, shininess: 90, specular: 0xffffff }),
-    wake: new THREE.CylinderGeometry(r*0.9, r*0.1, r*12, 8, 1, true), wakeM: _glow(c),
-  }));
-  const g = new THREE.Group();
-  const b = new THREE.Mesh(P.body, P.bodyM); b.position.y = -r*1.6; g.add(b);
-  const w = new THREE.Mesh(P.wake, P.wakeM); w.position.y = -r*6.5; g.add(w);
-  g._alignToDir = true;
-  return g;
-}
-
-function _buildBeamShot(tint, r) {
-  const c = tint || 0x88ccff;
-  const len = Math.max(1.1, r * 24);
-  const P = _projCache('beam|' + c + '|' + r, () => ({
-    core: new THREE.CylinderGeometry(r * 0.38, r * 0.38, len, 10, 1, true),
-    glow: new THREE.CylinderGeometry(r * 1.35, r * 0.72, len * 1.2, 12, 1, true),
-    coreM: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
-    glowM: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
-  }));
-  const g = new THREE.Group();
-  const glow = new THREE.Mesh(P.glow, P.glowM); glow.position.y = -len * 0.44; g.add(glow);
-  const core = new THREE.Mesh(P.core, P.coreM); core.position.y = -len * 0.42; g.add(core);
-  g._alignToDir = true;
-  return g;
-}
-
-function _buildBallLightning(tint, r) {
-  const c = tint || 0x9fe8ff;
-  r = Math.max(0.18, r);
-  const P = _projCache('ballLightning|' + c + '|' + r, () => ({
-    core: new THREE.SphereGeometry(r * 0.83, 14, 10),
-    ring: new THREE.TorusGeometry(r * 1.15, r * 0.07, 6, 28),
-    fork: new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([
-      .50,0,0, 1.09,.21,0, 1.09,.21,0, 1.37,-.22,0, 1.37,-.22,0, 2.12,.22,0,
-      1.37,-.22,0, 1.84,-.58,0, 1.09,.21,0, 1.34,.70,0
-    ].map(n=>n*r),3)),
-    coreM: new THREE.MeshBasicMaterial({ color:0xf0fcff, toneMapped:false }),
-    haloM: new THREE.SpriteMaterial({ map:_getGlowPuffTex(), color:c, opacity:.95, blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false }),
-    ringM: new THREE.MeshBasicMaterial({ color:c, opacity:.87, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false }),
-    forkM: new THREE.LineBasicMaterial({ color:0xbbf3ff, blending:THREE.AdditiveBlending, transparent:true, depthWrite:false, toneMapped:false }),
-  }));
-  const g = new THREE.Group();
-  const halo=new THREE.Sprite(P.haloM); halo.scale.setScalar(r*5.2); g.add(halo);
-  g.add(new THREE.Mesh(P.core, P.coreM));
-  for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(P.ring, P.ringM);
-    ring.rotation.set(i * 0.75, i * 1.15, i * 0.45);
-    g.add(ring);
-  }
-  for (let i=0;i<6;i++) {
-    const fork=new THREE.LineSegments(P.fork,P.forkM);
-    fork.rotation.set(i*.83,i*1.17,i*2.4); g.add(fork);
-  }
-  g._alignToDir = false;
-  g._spin = { x: 2.5, y: 4.8, z: 3.3 };
-  return g;
-}
-
 // ── 🍩 Donut trail ─────────────────────────────────────────────────────────
 // The glow streak behind a donut round lies along the flight path, which is
 // exactly the line you are looking down when you fire it -- so from behind the
@@ -35405,7 +34743,6 @@ function _getGlowPuffTex() {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return (_glowPuffTex = new THREE.CanvasTexture(c));
 }
-const _donutPuffs = [];
 const _bulletPrevTrail = new THREE.Vector3();
 const _apexTrails = [];
 const _apexTrailUp = new THREE.Vector3(0,1,0), _apexTrailDelta = new THREE.Vector3();
@@ -35460,62 +34797,16 @@ function _updateApexTrails(dt) {
     t.sparks.rotation.y+=dt*12;
   }
 }
-const _donutStreaks = [];
-let _donutStreakGeometry = null;
-function _emitDonutTrail(tint, r, from, to) {
-  const delta = new THREE.Vector3().subVectors(to, from), length = delta.length();
-  if (length < .001 || length > 80) return;
-  if (!_donutStreakGeometry) _donutStreakGeometry = new THREE.CylinderGeometry(.4, 1, 1, 4);
-  const mat = new THREE.MeshBasicMaterial({color:0xffce54,transparent:true,opacity:.92,depthWrite:false,toneMapped:false});
-  const streak = new THREE.Mesh(_donutStreakGeometry, mat);
-  const core = new THREE.Mesh(_donutStreakGeometry, new THREE.MeshBasicMaterial({
-    color:0xffffff,transparent:true,opacity:1,depthWrite:false,toneMapped:false}));
-  core.scale.set(.46,1,.46);
-  core.renderOrder = 1;
-  streak.add(core);
-  const width = Math.max(.0012, Math.min(.012, r * .085));
-  streak.position.copy(from).lerp(to,.5);
-  streak.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), delta.divideScalar(length));
-  streak.scale.set(width,length,width);
-  scene.add(streak);
-  _donutStreaks.push({mesh:streak,age:0,width});
-  if (_donutStreaks.length > 160) { const old=_donutStreaks.shift(); scene.remove(old.mesh); old.mesh.traverse(o=>{if(o.isMesh)o.material.dispose();}); }
+const _trailWay = new THREE.Vector3(), _TRAIL_Z = new THREE.Vector3(0, 0, 1);
+function _emitDonutTrail(tint, r, from, to) {                // a gold line with a white-hot middle, left in the air where the round went
+  const length = _trailWay.subVectors(to, from).length(); if (length < .001 || length > 80) return;
+  const w = Math.max(.0024, Math.min(.024, r * .17)), at = from.clone().lerp(to, .5), turn = new THREE.Quaternion().setFromUnitVectors(_TRAIL_Z, _trailWay.divideScalar(length));
+  PVP_SPECKS.add('chip', { at, turn, size: [w, w, length], color: 0xffce54, alpha: .92, life: .28 });
+  PVP_SPECKS.add('chip', { at, turn, size: [w * .46, w * .46, length], color: 0xffffff, life: .28, glow: true });
 }
-function _emitBloodTrail(tint, r, from, to) {
-  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
-  const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (dist < 0.001) return;
-  const step = Math.max(0.10, r * 1.65), n = Math.min(18, Math.floor(dist / step) + 1);
-  for (let i = 0; i < n; i++) {
-    const t = (i + 1) / n;
-    const mat = new THREE.SpriteMaterial({ map: _getGlowPuffTex(), color: tint || 0xff1a12, transparent: true, opacity: 0.96,
-      blending: THREE.AdditiveBlending, depthWrite: false });
-    const sp = new THREE.Sprite(mat);
-    const s0 = r * 4.2 * (i % 2 ? 0.78 : 1.0);
-    sp.position.set(from.x + dx * t, from.y + dy * t, from.z + dz * t);
-    sp.scale.setScalar(s0);
-    sp.renderOrder = 998;
-    scene.add(sp);
-    _donutPuffs.push({ sp, mat, life: 0, max: 0.34, s0 });
-    if (_donutPuffs.length > 520) { const o = _donutPuffs.shift(); scene.remove(o.sp); o.mat.dispose(); }
-  }
-}
-function _updateDonutPuffs(dt) {
-  for (let i=_donutStreaks.length-1;i>=0;i--) {
-    const p=_donutStreaks[i];p.age+=dt;
-    if (p.age >= .28) {scene.remove(p.mesh);p.mesh.traverse(o=>{if(o.isMesh)o.material.dispose();});_donutStreaks.splice(i,1);continue;}
-    const fade=1-p.age/.28;
-    p.mesh.material.opacity=.92*fade;
-    p.mesh.children[0].material.opacity=fade;
-    p.mesh.scale.x=p.mesh.scale.z=p.width*(.35+.65*fade);
-  }
-  for (let i = _donutPuffs.length - 1; i >= 0; i--) {
-    const p = _donutPuffs[i]; p.life += dt;
-    const t = p.life / p.max;
-    if (t >= 1) { scene.remove(p.sp); p.mat.dispose(); _donutPuffs.splice(i, 1); continue; }
-    p.mat.opacity = 0.9 * (1 - t) * (1 - t);
-    p.sp.scale.setScalar(p.s0 * (1 - 0.55 * t));
-  }
+function _emitBloodTrail(tint, r, from, to) {                // soft glowing puffs along the way
+  const dist = from.distanceTo(to); if (dist < .001) return;
+  for (let i = 1, n = Math.min(18, Math.floor(dist / Math.max(.10, r * 1.65)) + 1); i <= n; i++) PVP_SPECKS.add('puff', { at: _trailWay.lerpVectors(from, to, i / n), size: r * (i % 2 ? 1.6 : 1.25), color: tint || 0xff1a12, life: .34, grow: .45, glow: true });
 }
 
 // ── 🍩 Afterimage trails ────────────────────────────────────────────────────
@@ -35524,11 +34815,10 @@ function _updateDonutPuffs(dt) {
 // reuse the bullet trail's tapered world-space segments (_emitDonutTrail), so they are
 // visible from any angle and fade where they were left. Only YOUR held gear
 // can do this: other players' skins are never sent over the wire.
-const _dmPrevCam = new THREE.Vector3(), _dmDir = new THREE.Vector3(), _dmFrom = new THREE.Vector3(),
-      _dmTo = new THREE.Vector3(), _dmTmp = new THREE.Vector3();
+const _dmTmp = new THREE.Vector3();
 const _dmMeleePrev = [new THREE.Vector3(), new THREE.Vector3()];
 const _DM_BLADE_PTS = [new THREE.Vector3(0, 0.036, -0.22), new THREE.Vector3(0, 0.036, -0.38)];
-let _dmHaveCam = false, _dmMeleeHave = false;
+let _dmMeleeHave = false;
 function _donutGunHeld() {
   if (activeSlot !== 'primary' && activeSlot !== 'secondary') return false;
   const w = WEAPONS[currentWeaponIdx], m = weaponModels[currentWeaponIdx];
@@ -35584,94 +34874,7 @@ function updateDonutMotionTrails(dt) {
   } else _dmMeleeHave = false;
 }
 
-function _buildDonutShot(tint, r) {
-  // A donut gun's round IS a donut: a small glazed ring flying hole-first, so
-  // from behind the gun you watch a pink donut with sprinkles fly away, and a
-  // pink glaze streak trails it. Kept to six meshes on shared geometry --
-  // a minigun makes a lot of these.
-  r = Math.max(r, 0.06);      // a stock bullet size makes a donut too small to see at bullet speed
-  const c = tint || 0xff78bd, R = r * 1.25;
-  const P = _projCache('donut|'+c+'|'+r, () => ({
-    dough: new THREE.TorusGeometry(R * .80, r * 0.14, 6, 24),
-    doughM: new THREE.MeshPhongMaterial({ color: 0xe8bc54, shininess: 180, specular: 0xffffff }),
-    glaze: new THREE.TorusGeometry(R * .80, r * 0.08, 6, 24),
-    glazeM: new THREE.MeshPhongMaterial({ color: c, shininess: 120, specular: 0xffffff }),
-    spr: new THREE.BoxGeometry(r * 0.25, r * 0.06, r * 0.06),
-    sprM: [0xffd27a, 0xffeab0, 0xffc34a, 0xffffff].map(col => new THREE.MeshBasicMaterial({ color: col })),
-    wake: new THREE.CylinderGeometry(r * .12, 0, r * 10, 4), wakeM: _glow(0xffce54),
-  }));
-  const g = new THREE.Group();
-  const ring = new THREE.Group(); ring.rotation.x = Math.PI / 2;      // ring axis along the flight direction
-  ring.add(new THREE.Mesh(P.dough, P.doughM));
-  const gl = new THREE.Mesh(P.glaze, P.glazeM); gl.position.z = r * 0.28; ring.add(gl);
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + 0.5, sp = new THREE.Mesh(P.spr, P.sprM[i]);
-    sp.position.set(Math.cos(a) * R * .8, Math.sin(a) * R * .8, r * 0.16); sp.rotation.z = a + 0.9; ring.add(sp);
-  }
-  g.add(ring);
-  const w = new THREE.Mesh(P.wake, P.wakeM); w.position.y = -r * 6.8; g.add(w);
-  g._alignToDir = true;
-  g._donutTrail = { tint: c, r };
-  return g;
-}
-
-// 🔱 The thrown spear. One model for the flight and for where it lands: the tip is the origin and the shaft runs back along -Y,
-// so aligned to a direction (local +Y = the way it points) it flies point first, and it stands in a wall or the floor the same way.
-const SPEAR_LENGTH = 2.0;
-function _buildSpearShot() {
-  const P = _projCache('spear_throw', () => ({
-    head:  new THREE.ConeGeometry(0.045, 0.30, 4),                              headM: _lam(0xc8d0d6),
-    shaft: new THREE.CylinderGeometry(0.021, 0.021, SPEAR_LENGTH - 0.30, 6),    shaftM: _lam(0x7a4f28),
-    band:  new THREE.CylinderGeometry(0.027, 0.027, 0.07, 6),                   bandM: _lam(0x3a2a18),
-    butt:  new THREE.CylinderGeometry(0.030, 0.024, 0.06, 6),
-  }));
-  const g = new THREE.Group();
-  const head = new THREE.Mesh(P.head, P.headM); head.position.y = -0.15; g.add(head);
-  const shaft = new THREE.Mesh(P.shaft, P.shaftM); shaft.position.y = -0.30 - (SPEAR_LENGTH - 0.30) / 2; g.add(shaft);
-  const band = new THREE.Mesh(P.band, P.bandM); band.position.y = -0.34; g.add(band);       // the binding under the head
-  const butt = new THREE.Mesh(P.butt, P.headM); butt.position.y = -SPEAR_LENGTH; g.add(butt);
-  g._alignToDir = true;
-  return g;
-}
-
-// 🔱 The thrown trident (Trident skin on the spear): the same flight and the same landing as the spear, but it stays a trident. Tip at the
-// origin, the shaft running back along -Y, so it is aimed and planted exactly like _buildSpearShot's. The side prongs lie in the XY plane.
-function _buildTridentShot() {
-  const P = _projCache('trident_throw', () => {
-    const goldM = _lam(0xd4a935), tealM = _lam(0x1f9fae), V = (x, y) => new THREE.Vector3(x, y, 0);
-    const side = sd => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -0.50), V(sd * 0.050, -0.485), V(sd * 0.105, -0.435), V(sd * 0.150, -0.350), V(sd * 0.158, -0.200)]), 18, 0.014, 8, false);
-    return {
-      goldM, tealM,
-      head: new THREE.ConeGeometry(0.040, 0.15, 4),                                // the centre point (apex up, so the tip is the origin)
-      prong: new THREE.CylinderGeometry(0.018, 0.022, 0.32, 8),
-      collar: new THREE.CylinderGeometry(0.042, 0.030, 0.06, 10),
-      boss: new THREE.SphereGeometry(0.040, 10, 8),
-      shaft: new THREE.CylinderGeometry(0.021, 0.021, SPEAR_LENGTH - 0.52, 8),
-      butt: new THREE.ConeGeometry(0.030, 0.07, 8),
-      band: new THREE.CylinderGeometry(0.027, 0.027, 0.03, 8),
-      left: side(-1), right: side(1),
-      tip: new THREE.ConeGeometry(0.026, 0.11, 4),
-      barb: new THREE.ConeGeometry(0.012, 0.06, 5),
-    };
-  });
-  const g = new THREE.Group();
-  const add = (geo, mat, x, y, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, 0); m.rotation.z = rz; g.add(m); return m; };
-  add(P.head, P.goldM, 0, -0.075);
-  add(P.prong, P.goldM, 0, -0.31);
-  add(P.collar, P.goldM, 0, -0.51);
-  add(P.boss, P.goldM, 0, -0.48).scale.set(1, 0.8, 1);
-  add(P.left, P.goldM, 0, 0); add(P.right, P.goldM, 0, 0);
-  for (const sd of [-1, 1]) {
-    add(P.tip, P.goldM, sd * 0.158, -0.145);                                        // the points of the side prongs, a hand short of the centre one
-    add(P.barb, P.goldM, sd * 0.188, -0.240, sd * 2.3);                            // a barb on the outside of each, turned back
-  }
-  add(P.shaft, P.tealM, 0, -0.52 - (SPEAR_LENGTH - 0.52) / 2);
-  for (let i = 0; i < 3; i++) add(P.band, P.goldM, 0, -0.80 - i * 0.18);
-  add(P.butt, P.goldM, 0, -SPEAR_LENGTH - 0.02, Math.PI);
-  g._alignToDir = true;
-  return g;
-}
-
+const SPEAR_LENGTH = 2.0;                        // (its look, and the trident's: SHOT_LOOKS)
 // 🔱 Spears that have landed. A spear that lands STAYS, and it is solid: a row of short boxes down the shaft in wallColliders, so
 // players (and bots) walk into it instead of through it. Bullets stop on it too, as on any collider. Five per thrower at a time (a
 // sixth landing takes that thrower's oldest out). They go with the map (activateMap) and with the match (leaving it).
@@ -35690,7 +34893,7 @@ function clearPlantedSpears(ownerId = null) {
 function plantSpear(id, ownerId, tip, dir, floorY = 0, trident = false) {
   if (plantedSpears.some(s => s.id === id)) return;
   const d = dir.clone().normalize();
-  const mesh = trident ? _buildTridentShot() : _buildSpearShot();
+  const mesh = _shotLook(trident ? 'trident' : 'spear');
   mesh._alignToDir = false;
   mesh.position.copy(tip);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
@@ -35740,12 +34943,12 @@ socket.on('spearPlant', d => {
 // the speed, the hit size, the damage and the splash radius all still come from the weapon, so no skin is a balance change in a costume. A skin
 // with nothing written for it still gets a round tinted from its own swatch, and an explosive one a burst in the same colour; the realistic ones
 // get the tracer of their cartridge and keep the ordinary fire. Everybody sees it: the shot carries the skin's id (see the socket.emit wrapper).
-const SKIN_SHAPES = (() => {
+const { SKIN_SHAPES, SHOT_LOOKS } = (() => {
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cy = (r1, r2, h, n = 12) => new THREE.CylinderGeometry(r1, r2, h, n), Sp = (r) => new THREE.SphereGeometry(r, 10, 8);
   const L = (c) => new THREE.MeshPhongMaterial({ color: c, shininess: 70, specular: 0xffffff }), K = (c) => new THREE.MeshBasicMaterial({ color: c });
   const T = (c, o = 0.75) => new THREE.MeshPhongMaterial({ color: c, shininess: 150, specular: 0xffffff, transparent: true, opacity: o });
   const part = (geo, mat, pos, rot, scale) => ({ geo, mat, pos, rot, scale });
-  return {
+  const SKIN_SHAPES = {
     ball:   (a, b, R) => ({ parts: [part(Sp(R), L(a)), part(Sp(R * 0.4), K(b), [R * 0.35, R * 0.35, R * 0.45])] }),
     cube:   (a, b, R) => ({ parts: [part(B(R * 1.5, R * 1.5, R * 1.5), L(a)), part(B(R * 0.8, R * 0.8, R * 0.8), K(b), [0, R * 0.9, 0])], spin: { x: 9, y: 7, z: 0 } }),
     disc:   (a, b, R) => ({ parts: [part(Cy(R * 1.7, R * 1.7, R * 0.35, 18), L(a)), part(Cy(R * 1.1, R * 1.1, R * 0.42, 14), L(b))], spin: { x: 0, y: 12, z: 0 } }),
@@ -35817,25 +35020,104 @@ const SKIN_SHAPES = (() => {
     googly_potato: (a,b,R)=>({parts:[part(Sp(R),L(a),null,null,[.82,.78,1.21]),
       ...[-1,1].flatMap(s=>[part(Sp(R*.21),L(b),[s*R*.23,R*.22,R*.90]),part(Sp(R*.088),K(0x19191a),[s*R*.23,R*.18,R*1.08])])],spin:{x:1,y:4,z:2}}),
   };
+  // The guns' own rounds, by kind (projectileKind): [the colour if the gun names none, what it is made of, no smaller than]. Everything is in the round's own
+  // size, +Y is the way it flies and its tip is near the middle; `level` keeps it from turning to where it is going.
+  const PI = Math.PI, W = 0xffffff, around = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * PI * 2, i));
+  const Co = (r, h, n = 8, open = false) => new THREE.ConeGeometry(r, h, n, 1, open), Tu = (r1, r2, h, n = 8) => new THREE.CylinderGeometry(r1, r2, h, n, 1, true), Bl = (r, n = 8, m = 6) => new THREE.SphereGeometry(r, n, m), Ri = (r, t, n = 6, m = 24) => new THREE.TorusGeometry(r, t, n, m);
+  const D = c => new THREE.MeshLambertMaterial({ color: c }), Sh = (c, s, specular = W, o = 1) => new THREE.MeshPhongMaterial({ color: c, shininess: s, specular, transparent: o < 1, opacity: o, depthWrite: o > 0.5 });
+  const See = (c, o, more) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, ...more }), Lit = (c, o, more) => See(c, o, { blending: THREE.AdditiveBlending, ...more });
+  const G = _glow, HOT = { toneMapped: false, side: THREE.DoubleSide }, back = y => [0, -y, 0], flip = [PI, 0, 0], flat = [PI / 2, 0, 0];
+  const Vane = (n, w, h, d, r, y, m) => around(n, a => part(B(w, h, d), m, [Math.cos(a) * r, y, Math.sin(a) * r], [0, -a, 0]));
+  const SHOT_LOOKS = {
+    solid: [0xffee44, c => ({ level: true, parts: [part(Bl(1, 6, 6), K(c))] })],
+    rocket: [0xffaa33, c => ({ parts: [part(Co(.8, 2.2), D(0x8a3a1a), back(1.1)), part(Cy(.8, .8, 6, 8), D(0x4a5230), back(5.2)), part(Cy(.9, .9, .5, 8), D(0x8a3a1a), back(3)), ...Vane(4, .14, 1.5, 1, .8, -7.8, D(0x2e3416)), part(Co(1, 4.5, 8, true), G(c), back(10.5), flip)] })],
+    grenade: [0x9a8a4a, c => ({ level: true, spin: { x: 7.5, y: 3, z: 1.5 }, parts: [part(Bl(1.5, 8, 7), D(0x3d4a2a), null, null, [1, 1.15, 1]), part(Cy(.6, .7, .7, 7), D(0x6a6a6a), [0, 1.7, 0]), part(B(.22, 1.3, .18), D(0x6a6a6a), [.7, 1.4, 0]), part(Ri(1.5, .16, 5, 10), D(c), null, flat)] })],
+    bolt: [0xcc3333, c => ({ parts: [part(Co(.55, 1.8, 6), D(0xb8bec4), back(.9)), part(Cy(.22, .22, 9, 6), D(0x6b4a28), back(6.3)), ...Vane(3, .05, 1.2, .9, .3, -10.2, D(c))] })],
+    energy: [0x66ddff, c => ({ parts: [part(Bl(.8), K(W), null, null, [1, 1.9, 1]), part(Bl(1.7), G(c), null, null, [1, 1.7, 1]), part(Co(1.2, 5, 7, true), G(c), back(3.2), flip)] })],
+    corkscrew: [0xffa21f, c => ({ parts: [part(Co(.95, 3.4), K(0xfff1cf), [0, .7, 0]), ...[0, 1, 2].map(i => part(Ri(.78, .16, 5, 14), K(c), back(.5 + i * .75), [PI / 2 + .45, 0, i * 2.1], Array(3).fill(1 - i * .14))), part(Bl(1.9, 10, 8), G(c))] })],      // a fat drill bit with a thread round it
+    mosquito: [0xffd27a, c => ({ parts: [part(Bl(.55), K(0xfff6e0)), part(Bl(1.1), G(c)), part(Tu(.4, .05, 7, 6), G(c), back(3.6))] })],
+    thorn: [0xa6e85a, c => ({ parts: [part(Co(.9, 8, 6), K(0xece6b8), [0, 1, 0]), part(Tu(.18, .9, 6, 6), G(c), back(3.8))] })],
+    gravity_sphere: [0xa77bff, c => ({ level: true, spin: { x: 2.6, y: 3.4, z: 1.1 }, parts: [part(Bl(.9, 14, 10), K(0x07040f)), part(Bl(1.7, 12, 9), G(c)), part(Ri(1.55, .07, 6, 28), Lit(c, .9), null, flat), part(Ri(1.55, .07, 6, 28), Lit(c, .9), null, [.9, 0, .6])] }), .2],
+    // unlit, untonemapped layers keep the white-hot core bright even in a dark room
+    energy_beam: [0x00e5ff, (c, r) => { const len = Math.max(2.2 / r, 9), at = back(len / 2); return { parts: [part(Bl(.55, 12, 9), Lit(W, 1, HOT), null, null, [1, 2.2, 1]), part(Bl(1.5, 12, 9), _energyGlow(c, .72), null, null, [1, 1.65, 1]), part(Tu(1.85, .16, len, 12), _energyGlow(c, .24), at),
+      part(Tu(.95, .08, len, 12), Lit(c, .9, HOT), at), part(Tu(.34, .035, len, 10), Lit(W, 1, HOT), at), part(null, _soft(c, .85), null, null, [9, 9, 1])] }; }],
+    spark: [0x99eaff, c => ({ spin: { x: 0, y: 14, z: 0 }, parts: [0, 1, 2, 3].map(k => { const side = k % 2 ? 1 : -1; return part(k % 2 ? B(.22, 1.5, .22) : B(.3, 2.2, .3), k % 2 ? G(c) : K(W), [side * .45, -k * 1.6, 0], [0, 0, side * .45]); }) })],      // a zig-zag: electricity is angular
+    flame: [0xff7722, c => ({ level: true, spin: { x: 3, y: 5, z: 2 }, parts: [part(Bl(.9, 7, 6), K(0xffdd66)), part(Bl(1.8, 7, 6), G(c), null, null, [1, 1.3, 1])] })],
+    ice: [0x9fe8ff, c => ({ spin: { x: 0, y: 9, z: 4 }, parts: [part(new THREE.OctahedronGeometry(1.5), new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: .85 }), null, null, [1, 2, 1]), part(new THREE.OctahedronGeometry(.7), K(W))] })],
+    blob: [0x66cc44, c => ({ level: true, spin: { x: 4, y: 6, z: 3 }, parts: [part(Bl(1.3, 8, 7), D(c), null, null, [1.1, .85, 1.1]), part(Bl(.5, 6, 5), D(c), [.6, -.7, .3]), part(Bl(.35, 6, 5), D(c), [-.7, .4, -.4])] })],
+    bubble_shot: [0x9ffcff, c => ({ spin: { x: 1.2, y: 1.8, z: 2.4 }, parts: [part(Bl(1.3, 14, 10), Sh(c, 240, W, .38)), part(Ri(1.05, .055, 6, 22), See(W, .55), null, flat), part(Tu(.9, .05, 8), Lit(c, .24), back(4.2))] }), .055],
+    water_balloon: [0x55bbff, c => ({ spin: { x: 2.8, y: 3.6, z: 1.7 }, parts: [part(Bl(.9, 12, 9), Sh(c, 140, W, .78), null, null, [1.15, .88, 1]), part(Bl(.22, 7, 5), Sh(c, 140, W, .78), [0, .8, 0]), part(Tu(.75, .1, 8), Lit(c, .22), back(4))] }), .12],
+    fart_cloud: [0x9ad84a, c => ({ spin: { x: .8, y: 2.2, z: 1.6 }, parts: [part(Tu(.75, .08, 8.5, 7), Lit(c, .3), back(4.2)), ...[[0, 0, 0, 1.2], [.7, .1, .15, .78], [-.6, -.25, -.1, .72], [.12, .62, -.2, .64]].map(([x, y, z, s], i) => part(Bl(1), i % 2 ? See(0x6b7a2a, .36) : See(c, .58), [x, y, z], null, [s * 1.2, s * .82, s]))] }), .055],
+    paintball: [0xff2299, c => ({ level: true, spin: { x: 5, y: 7, z: 3 }, parts: [part(Bl(1.25, 10, 8), Sh(c, 95)), part(Bl(.42, 6, 5), See(W, .55), [.5, .55, .4])] })],
+    knife: [0, () => ({ spin: { x: 26, y: 0, z: 0 }, parts: [part(B(.3, .12, 2.6), D(0xc8ced6), [0, 0, -.9]), part(B(.85, .16, .16), D(0x23262b), [0, 0, .42]), part(B(.34, .34, 1), D(0x23262b), [0, 0, 1])] })],
+    blood_dagger: [0xff1a12, (c, r) => ({ spin: { x: 19, y: 0, z: 5 }, more: { _bloodTrail: { tint: c, r } }, parts: [part(Tu(.86, .05, 12, 6), Lit(c, .58), back(6.1)), part(B(.42, .12, 3.3), Sh(0x12070a, 190, 0xaa2222), back(1.3)), ...[-1, 1].map(s => part(B(.08, .14, 3.35), K(c), [s * .2, 0, -1.3])),
+      part(Co(.22, .78, 4), K(c), back(3.35), [0, 0, PI / 4]), part(B(1, .15, .16), Sh(0x0a0607, 80, 0x661818), [0, .65, 0]), part(B(.34, .3, 1), Sh(0x0a0607, 80, 0x661818), [0, 1.15, 0])] }), .052],
+    axe: [0, () => ({ spin: { x: 19, y: 0, z: 0 }, parts: [part(B(.22, .22, 2.2), D(0x6b4a2c)), part(B(1.1, .28, .7), D(0xb9c0c8), [.42, 0, -.85]), part(B(.3, .3, .72), D(0xe4e9ee), [.94, 0, -.85])] })],
+    boomerang: [0, () => ({ level: true, spin: { x: 0, y: 24, z: 0 }, parts: [1, -1].flatMap(s => [part(B(.34, .16, 1.9), D(0x8a5a2e), [s * -.5, 0, 0], [0, s * .5, 0]), part(B(.36, .18, .22), D(0xe8d8a8), [s * -.825, 0, s * -.44], [0, s * .5, 0])]) })],
+    cone: [0, () => ({ level: true, spin: { x: 11, y: 4, z: 7 }, parts: [part(Co(.78, 2.1, 10), D(0xe8631c)), part(B(1.7, .22, 1.7), D(0xe8631c), back(1)), part(Cy(.56, .62, .34, 10), D(0xf2f2ee), [0, .16, 0])] })],
+    pie: [0, () => ({ level: true, spin: { x: 2, y: 17, z: 2 }, parts: [part(Cy(1.25, 1, .42, 12), D(0xb9bcc2)), part(new THREE.SphereGeometry(1.05, 10, 6, 0, PI * 2, 0, PI / 2), D(0xfbf6e6), [0, .16, 0])] })],
+    pellet: [0, (c, r) => { const len = Math.max(.24 / r, 4.4); return { parts: [part(Bl(.55, 6, 5), Sh(0x2b2b2e, 30, 0x555555)), part(Tu(.275, .0275, len, 5), See(0x4a4a4a, .3, { side: THREE.DoubleSide }), back(len / 2))] }; }],      // buckshot: small dull lead, a short dim streak
+    stone: [0, () => ({ level: true, spin: { x: 8, y: 5, z: 6 }, parts: [part(new THREE.DodecahedronGeometry(1.2), D(0x7a7268), null, null, [1, .85, 1.1])] })],
+    flare: [0xff5522, c => ({ parts: [part(Bl(1.1, 8, 7), K(c)), part(Bl(2.1, 8, 7), G(c)), ...[0, 1, 2].map(i => part(Bl(.9 + i * .405, 6, 5), K(0x6a5a52), back(1.6 + i * 1.5)))] })],
+    nail: [0xc8ccd2, c => ({ spin: { x: 0, y: 22, z: 0 }, parts: [part(Cy(.1, .24, 4.2, 6), Sh(0xb8bec6, 140)), part(Cy(.62, .62, .3, 8), Sh(0x9aa2ac, 120), back(2.1)), part(Cy(.36, .36, 4.4, 6), G(c))] })],
+    drone: [0xffb43a, c => ({ spin: { x: 0, y: 14, z: 0 }, parts: [part(Cy(.7, .7, 2, 8), Sh(0x3c4a44, 90, 0xa2bab2)), part(Bl(.34, 7, 6), K(c), [0, 1, 0]), ...around(4, a => part(Cy(.62, .62, .1, 8), See(0x8a949c, .45, { side: THREE.DoubleSide }), [Math.cos(a) * 1.1, .5, Math.sin(a) * 1.1])), part(Bl(1.5, 7, 6), G(c))] })],
+    shock: [0xd8c8a0, c => ({ parts: [part(Ri(1.7, .28, 6, 16), G(c), null, flat), part(Ri(1.1, .2, 6, 14), G(c), back(.9), flat), part(Bl(.8, 7, 6), See(c, .75))] })],
+    void: [0xa46cff, c => ({ level: true, spin: { x: 0, y: 9, z: 4 }, parts: [part(Bl(.9, 10, 8), K(0x0e0b16)), part(Ri(1.6, .26, 6, 18), G(c), null, [1.2, .3, 0]), part(Bl(2, 8, 7), G(c))] })],
+    phase: [0x5ce0c8, c => ({ parts: [part(Cy(.3, .18, 3, 7), K(c)), ...[0, 1].map(i => part(Cy(.34, .2, 3, 7), G(c), [i ? .5 : -.4, -2 - i * 2, 0], null, Array(3).fill(1 - i * .22)))] })],      // the shot, and two faint echoes behind it
+    dash: [0xf6f6f6, c => ({ level: true, parts: [part(B(5.6, 1.5, .6), K(0x0d0d0d)), part(B(5, .9, .9), K(c))] })],      // the character "-": it never turns, or it would stop being one
+    hellfire: [0xff2a1a, c => ({ parts: [part(Tu(1.6, .4, 16, 6), See(0x0a0405, .55), back(11)), part(Tu(1.2, .2, 9, 6), Lit(0xff5a1a, .55), back(5)), part(Cy(.55, .35, 5, 6), K(c), back(1.5))] })],
+    slug: [0xaaddff, c => ({ parts: [part(Cy(.7, .5, 3.2, 8), Sh(0xc8ccd2, 90), back(1.6)), part(Tu(.9, .1, 12), G(c), back(6.5))] })],
+    beam: [0x88ccff, (c, r) => { const len = Math.max(1.1 / r, 24); return { parts: [part(Tu(1.35, .72, len * 1.2, 12), Lit(c, .55), back(len * .44)), part(Tu(.38, .38, len, 10), Lit(W, .95), back(len * .42))] }; }],
+    ball_lightning: [0x9fe8ff, c => ({ level: true, spin: { x: 2.5, y: 4.8, z: 3.3 }, parts: [part(null, _soft(c, .95), null, null, [5.2, 5.2, 1]), part(Bl(.83, 14, 10), new THREE.MeshBasicMaterial({ color: 0xf0fcff, toneMapped: false })), ...[0, 1, 2].map(i => part(Ri(1.15, .07, 6, 28), Lit(c, .87, { toneMapped: false }), null, [i * .75, i * 1.15, i * .45])),
+      ...around(6, (a, i) => part(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([.5, 0, 0, 1.09, .21, 0, 1.09, .21, 0, 1.37, -.22, 0, 1.37, -.22, 0, 2.12, .22, 0, 1.37, -.22, 0, 1.84, -.58, 0, 1.09, .21, 0, 1.34, .7, 0], 3)),
+        new THREE.LineBasicMaterial({ color: 0xbbf3ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }), null, [i * .83, i * 1.17, i * 2.4]))] }), .18],
+    toy_brick: [0, c => ({ level: true, spin: { x: 7, y: 5, z: 3 }, parts: [part(B(1.2, .8, 2), D(c)), ...[-.5, .5].map(z => part(Cy(.32, .32, .3, 8), D(c), [0, .5, z]))] }), .06],
+    popcorn: [0, () => ({ level: true, spin: { x: 9, y: 7, z: 5 }, parts: [[0, 0, 0], [.7, .4, 0], [-.6, .2, .3], [.1, -.5, -.4], [-.2, .6, -.2]].map(at => part(Bl(.75, 6, 5), K(0xfff1bb), at)) }), .05],
+    fireball: [0, () => ({ parts: [[.8, 0xfff0a0, 1, 0], [1.35, 0xff8a1a, .7, .5], [1, 0xe83a12, .5, 1.9]].map(([r, c, o, y]) => part(Bl(r, 8, 7), See(c, o), back(y), null, [1, 1.5, 1])) }), .07],
+    // a doughnut IS its round: a small glazed ring flying hole first, with a pink streak behind it
+    donut: [0xff78bd, (c, r) => ({ more: { _donutTrail: { tint: c, r } }, parts: [part(Ri(1, .14), Sh(0xe8bc54, 180), null, flat), part(Ri(1, .08), Sh(c, 120), back(.28), flat), ...[0xffd27a, 0xffeab0, 0xffc34a, W].map((s, i) => { const a = i * PI / 2 + .5; return part(B(.25, .06, .06), K(s), [Math.cos(a), -.16, Math.sin(a)], [PI / 2, 0, a + .9]); }),
+      part(Cy(.12, 0, 10, 4), G(0xffce54), back(6.8))] }), .06],
+    // thrown, and left standing where they land: the tip is the middle and the shaft runs back from it. In metres.
+    spear: [0, () => ({ parts: [part(Co(.045, .3, 4), D(0xc8d0d6), back(.15)), part(Cy(.021, .021, SPEAR_LENGTH - .3, 6), D(0x7a4f28), back(SPEAR_LENGTH / 2 + .15)), part(Cy(.027, .027, .07, 6), D(0x3a2a18), back(.34)), part(Cy(.03, .024, .06, 6), D(0xc8d0d6), back(SPEAR_LENGTH))] })],
+    trident: [0, () => {
+      const gold = D(0xd4a935), V = (x, y) => new THREE.Vector3(x, y, 0);
+      return { parts: [part(Co(.04, .15, 4), gold, back(.075)), part(Cy(.018, .022, .32, 8), gold, back(.31)), part(Cy(.042, .03, .06, 10), gold, back(.51)), part(Bl(.04, 10, 8), gold, back(.48), null, [1, .8, 1]),
+        ...[-1, 1].flatMap(s => [part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -.5), V(s * .05, -.485), V(s * .105, -.435), V(s * .15, -.35), V(s * .158, -.2)]), 18, .014, 8), gold), part(Co(.026, .11, 4), gold, [s * .158, -.145, 0]), part(Co(.012, .06, 5), gold, [s * .188, -.24, 0], [0, 0, s * 2.3])]),
+        part(Cy(.021, .021, SPEAR_LENGTH - .52, 8), D(0x1f9fae), back(SPEAR_LENGTH / 2 + .26)), ...[.8, .98, 1.16].map(y => part(Cy(.027, .027, .03, 8), gold, back(y))), part(Co(.03, .07, 8), gold, back(SPEAR_LENGTH + .02), [0, 0, PI])] };
+    }],
+  };
+  return { SKIN_SHAPES, SHOT_LOOKS };
 })();
+const _soft = (color, opacity) => new THREE.SpriteMaterial({ map: _getGlowPuffTex(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });      // a round glow that always faces you
+// One round, put together from its parts. What it is made of is shared by all rounds of the kind, colour and size.
+function _shotMesh(P) {
+  const g = new THREE.Group();
+  for (const { geo, mat, pos, rot, scale } of P.parts) {
+    const m = mat.isSpriteMaterial ? new THREE.Sprite(mat) : mat.isLineBasicMaterial ? new THREE.LineSegments(geo, mat) : new THREE.Mesh(geo, mat);
+    if (pos) m.position.fromArray(pos); if (rot) m.rotation.fromArray(rot); if (scale) m.scale.fromArray(scale);
+    g.add(m);
+  }
+  if (P.spin) g._spin = P.spin;
+  g._alignToDir = !P.level;
+  return Object.assign(g, P.more);
+}
+function _shotLook(kind, color, r = 1) {
+  const [usual, make, least = 0] = SHOT_LOOKS[kind], c = color || usual, R = Math.max(r, least);
+  return _shotMesh(_projCache(`${kind}|${c}|${R}`, () => {
+    const P = make(c, R);
+    for (const p of P.parts) { p.geo?.scale(R, R, R); if (p.pos) p.pos = p.pos.map(v => v * R); if (!p.geo) p.scale = p.scale.map(v => v * R); }
+    return P;
+  }));
+}
 // The round of a skin: shared geometry and materials per (shape, colours, size), so a minigun's worth of them costs nothing.
 function _skinShotMesh(spec, r) {
   const R = Math.max(r * (spec.k || 1.4), spec.min || 0.06), c1 = spec.c[0], c2 = spec.c.length > 1 ? spec.c[1] : spec.c[0];
   const P = _projCache('skinshot|' + spec.shape + '|' + c1 + '|' + c2 + '|' + R.toFixed(3), () => SKIN_SHAPES[spec.shape](c1, c2, R));
-  const g = new THREE.Group();
-  for (const p of P.parts) {
-    const m = new THREE.Mesh(p.geo, p.mat);
-    if (p.pos) m.position.set(p.pos[0], p.pos[1], p.pos[2]);
-    if (p.rot) m.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
-    if (p.scale) m.scale.set(p.scale[0], p.scale[1], p.scale[2]);
-    g.add(m);
-  }
+  const g = _shotMesh(P);
   if (P.wake || P.wakeDark) {                                              // a soft streak behind it, along the way it came (wakeDark: pure black, normal blending: it blots the world out instead of lighting it)
     const wl = P.wakeLen || 9, dk = !!P.wakeDark, w = _projCache('skinshot-wake|' + (dk ? 'dark' : P.wake) + '|' + R.toFixed(3) + '|' + wl, () => ({ geo: new THREE.CylinderGeometry(R * (dk ? 1.1 : 0.8), R * 0.08, R * wl, 8, 1, true), mat: dk ? new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }) : _glow(P.wake) }));
     const m = new THREE.Mesh(w.geo, w.mat); m.position.y = -R * (0.5 + wl / 2); g.add(m);
   }
-  if (P.spin) g._spin = P.spin;
-  g._alignToDir = true;
   return g;
 }
 // 💥 The bursts: colours for the fireball, the white core, the smoke and the bits that fly, and what a bit is. The ring is the flat shockwave on the floor.
@@ -35966,9 +35248,8 @@ const HIT_STYLES = {
   card:  { chars: '♠♥♣♦', glow: '#ff2020', fill: '#ff8a8a', hit: 0xffd0d0, miss: 0xff6a78, screen: 'rgba(255,40,50,0.16)', num: '#ff4a56', numShadow: '0 0 8px #ff1010, 0 0 2px #3a0000, -1px -1px 0 #1a0000, 1px 1px 0 #1a0000', scramble: '♠♥♣♦A' },
 };
 const _hackGlyphs = {};
-function _hackGlyph(ch, style = 'hack') {
-  const key = style + ch; if (_hackGlyphs[key]) return _hackGlyphs[key];
-  const S = HIT_STYLES[style] || HIT_STYLES.hack;
+function _hackGlyph(ch, S) {
+  const key = S.glow + S.fill + ch; if (_hackGlyphs[key]) return _hackGlyphs[key];
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   x.font = 'bold 54px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = S.glow; x.shadowBlur = 10; x.fillStyle = S.fill; x.fillText(ch, 32, 36); x.fillText(ch, 32, 36);
   return _hackGlyphs[key] = new THREE.CanvasTexture(c);
@@ -35983,22 +35264,37 @@ function _coinTexture() {                                                       
   x.font = 'bold 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#8a5200'; x.fillText('$', 33, 35);
   return _coinTex = new THREE.CanvasTexture(c);
 }
-function _coinBurst(pos, n, spread, up, life, size) {                                   // coins that pop out, flip as they fall (a sprite cannot turn, so its width shuts and opens), and fade
+// Pictures that fly out of a hit, fall, and fade: coins (they flip: the width shuts and opens), ice (it turns), the letters of a skin (they change as they fly).
+// One list, moved with the match. up, sized and lasts are [at least, and up to so much more]; `slows` is what the air takes a second, `solid` the share of its life before it fades.
+const SPRAYS = {
+  coins: { picture: () => _coinTexture(), up: [.7, .8], sized: [.75, .5], lasts: [.8, .5], falls: 10, slows: .9, solid: .7, flips: true },
+  ice: { picture: () => _iceTexture(), up: [.5, .9], sized: [.6, .9], lasts: [.7, .6], falls: 11, slows: .6, solid: .65, turns: 14, wide: .55 },
+  letters: { picture: S => _hackGlyph(S.chars[Math.floor(Math.random() * S.chars.length)], S), up: [.4, 1], sized: [.7, .6], lasts: [.7, .6], falls: 1.2, slows: 2.4, solid: .55, changes: true },
+};
+const _sprays = [], _some = ([least, more]) => least + Math.random() * more;
+function _sprayOut(kind, pos, n, spread, up, life, size, style) {
+  if (window.PVP_BATTLE_SIM?.lowEffects) return;
+  const K = SPRAYS[kind];
   for (let i = 0; i < n; i++) {
-    const mat = new THREE.SpriteMaterial({ map: _coinTexture(), transparent: true, depthWrite: false });
-    const sp = new THREE.Sprite(mat), sc = size * (0.75 + Math.random() * 0.5); sp.scale.set(sc, sc, 1); sp.position.copy(pos); scene.add(sp);
-    const vel = new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.7 + Math.random() * 0.8), (Math.random() - 0.5) * spread), born = performance.now(), ttl = life * (0.8 + Math.random() * 0.5), ph = Math.random() * 6.28, rate = 14 + Math.random() * 10;
-    const tick = () => {
-      const t = (performance.now() - born) / ttl;
-      if (t >= 1) { scene.remove(sp); mat.dispose(); return; }
-      sp.position.addScaledVector(vel, 0.016); vel.y -= 0.16; vel.x *= 0.985; vel.z *= 0.985;
-      sp.scale.x = sc * Math.max(0.08, Math.abs(Math.cos(ph + t * rate)));
-      mat.opacity = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.picture(style), transparent: true, depthWrite: false, rotation: K.turns ? Math.random() * 6.28 : 0 })), tall = size * _some(K.sized), wide = tall * (K.wide || 1);
+    sp.scale.set(wide, tall, 1); sp.position.copy(pos); scene.add(sp);
+    _sprays.push({ K, sp, wide, style, age: 0, life: life / 1000 * _some(K.lasts), v: new THREE.Vector3((Math.random() - .5) * spread, up * _some(K.up), (Math.random() - .5) * spread), turn: (Math.random() - .5) * (K.turns || 0), beat: 14 + Math.random() * 10, next: 0 });
+  }
+  while (_sprays.length > 220) _dropSpray(_sprays.shift());
+}
+function _dropSpray(p) { scene.remove(p.sp); p.sp.material.dispose(); }
+function _updateSprays(dt) {
+  for (let i = _sprays.length - 1; i >= 0; i--) {
+    const p = _sprays[i], { K, sp, v } = p, t = (p.age += dt) / p.life;
+    if (t >= 1) { _dropSpray(p); _sprays.splice(i, 1); continue; }
+    v.multiplyScalar(Math.exp(-K.slows * dt)); v.y -= K.falls * dt; sp.position.addScaledVector(v, dt); sp.material.rotation += p.turn * dt;
+    if (K.flips) sp.scale.x = p.wide * Math.max(.08, Math.abs(Math.cos(t * p.beat)));
+    if (K.changes && p.age > p.next) { p.next = p.age + .066; sp.material.map = K.picture(p.style); }
+    sp.material.opacity = t < K.solid ? 1 : (1 - t) / (1 - K.solid);
   }
 }
+function _coinBurst(pos, ...how) { _sprayOut('coins', pos, ...how); }
+function _iceBurst(pos, ...how) { _sprayOut('ice', pos, ...how); }
 let _iceTex = null;
 function _iceTexture() {                                                                 // a cut ice shard (a long diamond with a bright facet), face on
   if (_iceTex) return _iceTex;
@@ -36008,21 +35304,6 @@ function _iceTexture() {                                                        
   x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(255,255,255,0.95)'; x.lineWidth = 2; x.stroke();
   x.beginPath(); x.moveTo(32, 2); x.lineTo(32, 62); x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 1; x.stroke();
   return _iceTex = new THREE.CanvasTexture(c);
-}
-function _iceBurst(pos, n, spread, up, life, size) {                                      // ice shards: they fly out, turn as they fall (a sprite turns by its material rotation), and fade
-  for (let i = 0; i < n; i++) {
-    const mat = new THREE.SpriteMaterial({ map: _iceTexture(), transparent: true, depthWrite: false, rotation: Math.random() * 6.28 });
-    const sp = new THREE.Sprite(mat), sc = size * (0.6 + Math.random() * 0.9); sp.scale.set(sc * 0.55, sc, 1); sp.position.copy(pos); scene.add(sp);
-    const vel = new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.5 + Math.random() * 0.9), (Math.random() - 0.5) * spread), born = performance.now(), ttl = life * (0.7 + Math.random() * 0.6), spin = (Math.random() - 0.5) * 14;
-    const tick = () => {
-      const t = (performance.now() - born) / ttl;
-      if (t >= 1) { scene.remove(sp); mat.dispose(); return; }
-      sp.position.addScaledVector(vel, 0.016); vel.y -= 0.18; vel.x *= 0.99; vel.z *= 0.99; mat.rotation += spin * 0.016;
-      mat.opacity = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
 }
 let _frostEl = null, _frostTex = null, _frostTimer = 0;
 function _frostTexture() {                                                              // frost grown in from the edges of a screen: a white-blue vignette and ferns of ice along the rim
@@ -36064,57 +35345,22 @@ function _hackDigits(pos, n, spread, up, life, size, style = 'hack') {
   if (S.coins) return _coinBurst(pos, n, spread, up, life, size);
   if (S.void) return;
   if (S.shards) return _iceBurst(pos, n, spread, up, life, size);
-  const pick = () => S.chars[Math.floor(Math.random() * S.chars.length)];
-  for (let i = 0; i < n; i++) {
-    const mat = new THREE.SpriteMaterial({ map: _hackGlyph(pick(), style), transparent: true, depthWrite: false, color: 0xffffff });
-    const sp = new THREE.Sprite(mat), sc = size * (0.7 + Math.random() * 0.6); sp.scale.set(sc, sc, 1); sp.position.copy(pos); scene.add(sp);
-    const vel = new THREE.Vector3((Math.random() - 0.5) * spread, up * (0.4 + Math.random()), (Math.random() - 0.5) * spread), born = performance.now(), ttl = life * (0.7 + Math.random() * 0.6);
-    let swap = 0;
-    const tick = () => {
-      const t = (performance.now() - born) / ttl;
-      if (t >= 1) { scene.remove(sp); mat.dispose(); return; }
-      sp.position.addScaledVector(vel, 0.016); vel.multiplyScalar(0.96); vel.y -= 0.02;
-      if (++swap % 4 === 0) mat.map = _hackGlyph(pick(), style);
-      mat.opacity = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
+  _sprayOut('letters', pos, n, spread, up, life, size, S);
 }
 let _hackFxAt = 0; const _hackFxPos = new THREE.Vector3();
 // 🕳️ A hit by the Oblivion Railgun: a black ball that closes in on itself at the point of impact, a white ring that is drawn in after it, and specks pulled into the middle.
 function _voidHit(pos, onTarget) {
-  const R = onTarget ? 0.30 : 0.14, born = performance.now(), life = onTarget ? 300 : 200;
-  const ballMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.96, depthWrite: false });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 14, 10), ballMat); ball.position.copy(pos); scene.add(ball);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xeef4ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 1.4, R * 0.07, 6, 28), ringMat); ring.position.copy(pos); ring.rotation.set(Math.random() * 3, Math.random() * 3, 0); scene.add(ring);
-  const specks = [];
-  for (let i = 0; i < (onTarget ? 9 : 4); i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.022, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
-    const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(R * (2.2 + Math.random() * 1.6));
-    m.position.copy(pos).add(d); scene.add(m); specks.push({ m, from: d });
-  }
-  const tick = () => {
-    const t = (performance.now() - born) / life;
-    if (t >= 1) { scene.remove(ball, ring); ball.geometry.dispose(); ballMat.dispose(); ring.geometry.dispose(); ringMat.dispose(); for (const k of specks) { scene.remove(k.m); k.m.geometry.dispose(); k.m.material.dispose(); } return; }
-    ball.scale.setScalar(Math.max(0.02, 1.15 - t * 1.1)); ballMat.opacity = 0.96 * (1 - t * t);
-    ring.scale.setScalar(Math.max(0.05, 1.8 - t * 1.75)); ringMat.opacity = 0.9 * (1 - t);
-    for (const k of specks) k.m.position.copy(pos).addScaledVector(k.from, 1 - t * t);
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  const R = onTarget ? .30 : .14, life = onTarget ? .3 : .2, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, 0)), way = new THREE.Vector3();
+  PVP_SPECKS.add('puff', { at: pos, size: R * 1.5, color: 0x000000, life, grow: .06, hold: .6 }); PVP_SPECKS.add('puff', { at: pos, size: R, color: 0x000000, life, grow: .06, hold: .6 });
+  PVP_SPECKS.add('ring', { at: pos, turn, size: R * 2.5, color: 0xeef4ff, alpha: .9, life, grow: .04, glow: true });
+  for (let i = 0; i < (onTarget ? 9 : 4); i++) { way.randomDirection().multiplyScalar(R * (2.2 + Math.random() * 1.6)); PVP_SPECKS.add('chip', { at: pos.clone().add(way), v: way.clone().multiplyScalar(-1 / life), size: .03, life, hold: .9 }); }
 }
 function skinHitFX(kind, pos, onTarget) {
   const S = HIT_STYLES[kind];
   if (!S || !pos) return;
   if (onTarget) { const t = performance.now(); if (t - _hackFxAt < 60 && _hackFxPos.distanceToSquared(pos) < 0.25) return; _hackFxAt = t; _hackFxPos.copy(pos); }   // a hit reaches here from the round and from the damage number: one burst
   if (S.void) { _voidHit(pos, onTarget); if (onTarget) { try { flashScreen(S.screen, 130); } catch (e) {} } return; }
-  const peak = onTarget ? 0.95 : 0.55, mat = new THREE.MeshBasicMaterial({ color: onTarget ? S.hit : S.miss, transparent: true, opacity: peak, blending: THREE.AdditiveBlending, depthWrite: false });
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(onTarget ? 0.30 : 0.13, 10, 8), mat); flash.position.copy(pos); scene.add(flash);
-  const born = performance.now(), life = onTarget ? 190 : 120;
-  const tick = () => { const t = (performance.now() - born) / life; if (t >= 1) { scene.remove(flash); flash.geometry.dispose(); mat.dispose(); return; } flash.scale.setScalar(0.6 + t * 1.8); mat.opacity = peak * (1 - t); requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
+  PVP_SPECKS.add('puff', { at: pos, size: onTarget ? .22 : .1, color: onTarget ? S.hit : S.miss, alpha: onTarget ? .95 : .55, life: onTarget ? .19 : .12, grow: 4, glow: true });
   if (onTarget) { try { flashScreen(S.screen, 110); } catch (e) {} }
   if (S.coins) _coinBurst(pos, onTarget ? 9 : 4, onTarget ? 3.4 : 2.2, onTarget ? 3.0 : 1.8, onTarget ? 760 : 520, onTarget ? 0.2 : 0.14);
   else if (S.shards) _iceBurst(pos, onTarget ? 14 : 6, onTarget ? 3.6 : 2.2, onTarget ? 2.4 : 1.4, onTarget ? 720 : 480, onTarget ? 0.2 : 0.14);
@@ -36184,7 +35430,7 @@ function _hackFlicker(el, real, style = 'hack') {                // real: a stri
   step();
 }
 function makeBulletMesh(color, size, weaponId, own, lookArg) {
-  if (weaponId === 'spear_throw') return _buildSpearShot();
+  if (weaponId === 'spear_throw') return _shotLook('spear');
   const r = size || 0.04;
   const weapon = (typeof WEAPONS !== 'undefined') ? WEAPONS.find(w => w.id === weaponId) : null;
   // A model skin can say what its rounds look like. Only for bullets YOU fire:
@@ -36195,75 +35441,13 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   if (look && look.shot) return _skinShotMesh(look.shot, r);               // a skin with a round of its own (SKIN_SHOT)
   if (look && look.rainbow) color = new THREE.Color().setHSL(Math.floor(((performance.now() / 1000) * 0.6 % 1) * 24) / 24, 1, 0.55).getHex();
   const kind = (look && look.projectile) || projectileKind(weaponId, weapon);
-  switch (kind) {
-    case 'apex_dark_matter': {
-      const g=new THREE.Group();g._apexTrail=true;return g;
-    }
-    case 'solid': {
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 6),
-        new THREE.MeshBasicMaterial({ color: color || 0xffee44 }));
-      ball._alignToDir = false;
-      return ball;
-    }
-    case 'rocket':  return _buildRocket(color, r);
-    case 'grenade': return _buildGrenade(color, r);
-    case 'bolt':    return _buildBolt(weaponId === 'harpoon_gun' && !look ? 0xf5801a : color, r);   // the harpoon's arrows have the orange vanes of the ones on the rack
-    case 'energy':  return _buildEnergy(color, r);
-    case 'energy_beam': return _buildEnergyBeam(color, r);
-    case 'gravity_sphere': return _buildGravitySphere(color, r);
-    case 'thorn': return _buildThorn(color, r);
-    case 'wave': return _buildWaveShot(color, r);
-    case 'toy_brick': {                                   // 🧱 Brick Blaster: a little brick, tumbling
-      const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)] }), s = Math.max(r, 0.06);
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(s * 1.2, s * 0.8, s * 2), mat));
-      for (const z of [-0.5, 0.5]) { const stud = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.32, s * 0.32, s * 0.3, 8), mat); stud.position.set(0, s * 0.5, z * s); g.add(stud); }
-      g._spin = new THREE.Vector3(7, 5, 3); return g;
-    }
-    case 'popcorn': {                                     // 🍿 Carnival: a popped kernel
-      const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xfff1bb }), s = Math.max(r, 0.05);
-      for (const [x, y, z] of [[0, 0, 0], [0.7, 0.4, 0], [-0.6, 0.2, 0.3], [0.1, -0.5, -0.4], [-0.2, 0.6, -0.2]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(s * 0.75, 6, 5), mat); m.position.set(x * s, y * s, z * s); g.add(m); }
-      g._spin = new THREE.Vector3(9, 7, 5); return g;
-    }
-    case 'fireball': {                                    // 🐉 Dragonling: a spat flame
-      const g = new THREE.Group(), s = Math.max(r, 0.07);
-      for (const [rad, color, op, y] of [[0.8, 0xfff0a0, 1, 0], [1.35, 0xff8a1a, 0.7, -0.5], [1.0, 0xe83a12, 0.5, -1.9]]) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(s * rad, 8, 7), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); m.position.y = y * s; m.scale.y = 1.5; g.add(m);
-      }
-      g._alignToDir = true; return g;
-    }
-    case 'corkscrew': return _buildCorkscrewShot(color, r);
-    case 'mosquito': return _buildMosquitoShot(color, r);
-    case 'beam':    return _buildBeamShot(color, r);
-    case 'icebeam': return _buildBeamShot(color || 0xbdf3ff, Math.max(r, 0.075));
-    case 'ball_lightning': return _buildBallLightning(color, r);
-    case 'spark':   return _buildSpark(color, r);
-    case 'flame':   return _buildFlame(color, r);
-    case 'ice':     return _buildIce(color, r);
-    case 'blob':    return _buildBlob(color, r);
-    case 'bubble_shot': return _buildBubbleShot(color, r);
-    case 'water_balloon': return _buildWaterBalloonShot(color, r);
-    case 'fart_cloud': return _buildFartCloud(color, r);
-    case 'paintball': return _buildPaintball(color, r);
-    case 'stone':   return _buildStone(color, r);
-    case 'pellet':  return _buildPellet(color, r);
-    case 'knife':     return _buildKnife(color, r);
-    case 'blood_dagger': return _buildBloodDagger(color, r);
-    case 'legend_arrow': return _buildLegendArrow(color, r);
-    case 'axe':       return _buildAxe(color, r);
-    case 'boomerang': return _buildBoomerang(color, r);
-    case 'cone':      return _buildCone(color, r);
-    case 'pie':       return _buildPie(color, r);
-    case 'dash':    return _buildDash(color, r);
-    case 'hellfire':return _buildHellfire(color, r);
-    case 'slug':    return _buildSlug(color, r);
-    case 'flare':   return _buildFlare(color, r);
-    case 'nail':    return _buildNail(color, r);
-    case 'drone':   return _buildDrone(color, r);
-    case 'shock':   return _buildShock(color, r);
-    case 'void':    return _buildVoid(color, r);
-    case 'phase':   return _buildPhase(color, r);
-    case 'donut':   return _buildDonutShot(color, r);
-  }
+  if (kind === 'apex_dark_matter') { const g = new THREE.Group(); g._apexTrail = true; return g; }
+  if (kind === 'wave') return _buildWaveShot(color, r);
+  if (kind === 'legend_arrow') return _buildLegendArrow(color, r);
+  if (kind === 'icebeam') return _shotLook('beam', color || 0xbdf3ff, Math.max(r, 0.075));
+  if (kind === 'toy_brick') color = [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)];
+  if (kind === 'bolt' && weaponId === 'harpoon_gun' && !look) color = 0xf5801a;                       // the harpoon's arrows have the orange vanes of the ones on the rack
+  if (SHOT_LOOKS[kind]) return _shotLook(kind, color, r);
   // 'bullet' — a metal round: the cartridge itself, trailing its afterburn (see _bulletFor).
   const tint = color || 0xff8a1e;
   const rifle = /\bAR\b|Rifle|Sniper|Marksman|LMG|\bMG\b|Gatling|Anti-Material|Chain Gun|Mounted|Battle|Heavy/i.test((weapon && weapon.type) || '');
@@ -53233,7 +52417,7 @@ function spawnLocalBullet(origin, dir, id, isOwn, speed, color, size, weaponId, 
   if(skinLook?.blackout)window.PVP_BLACKOUT?.projectile(mesh,weaponId);
   // A metal round's drawing can be switched off or thinned out (combat-visuals.js); the round itself still flies and hits exactly the same.
   if (window.PVP_COMBAT_FX && !skinLook?.shot && projectileKind(weaponId) === 'bullet' && !window.PVP_COMBAT_FX.tracerVisible(weaponId, isOwn, opts.botId || opts.ownerId)) mesh.visible = false;
-  if (weaponId === 'spear_throw' && (opts.trident || opts.skinId === 'spear_trident')) { mesh = _buildTridentShot(); opts = Object.assign({}, opts, { trident: true }); }   // the Trident skin: a trident in flight, not a spear
+  if (weaponId === 'spear_throw' && (opts.trident || opts.skinId === 'spear_trident')) { mesh = _shotLook('trident'); opts = Object.assign({}, opts, { trident: true }); }   // the Trident skin: a trident in flight, not a spear
   mesh.position.copy(origin);
   const flightDir = dir.clone();
   if (flightDir.lengthSq() < 0.000001) flightDir.set(0, 0, -1);
@@ -56344,7 +55528,7 @@ function _queueEcho(origin, dir, id, isOwn, speed, color, size, weaponId, opts, 
 function updateBullets(dt) {
   const now = Date.now();
   _updateTrails(now); _updateGravFx(now); _updateThorns(now); _updateRifts(now); _hwachaTick();
-  _updateDonutPuffs(dt);
+  _updateSprays(dt);
   _updateApexTrails(dt);
   _updateLegendEmbers(dt);
   interceptConeRockets(dt);
