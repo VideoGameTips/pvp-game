@@ -18,6 +18,15 @@
   <script src="older-safari.js"></script>   <!-- what older iPads lack -->
   <script src="which-game.js"></script>   <!-- /pvp/, /hill/, /zombies/ or /party/: one page, four games -->
   <script src="sushi-site.js"></script>   <!-- the bar of sushigamelab.com, there only -->
+  <script>   // Whoever reads Chinese waits for these three before anything can be shown (i18n.js): on their way at once, before the files of the game. (Do not put the game's
+    // files behind them with fetchpriority: Chrome then takes ten at a time, and on the real line everything was there after 10 seconds instead of 4.)
+    (() => {
+      let mine = window.PVP_SITE_LANG; try { mine ||= localStorage.getItem('pvp_lang'); } catch (e) {}
+      if (!/(^|,)zh/i.test(mine || navigator.languages)) return;
+      const version = document.querySelector('script[src*="sushi-site"]').src.split('?')[1];
+      for (const file of ['i18n-words.js', 'i18n-names.js', 'i18n-texts.js']) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'script', href: file + (version ? '?' + version : '') }));
+    })();
+  </script>
   <link rel="stylesheet" href="start-screen.css?v=3" />
   <link rel="stylesheet" href="match-mvp.css?v=2" />
   <link rel="stylesheet" href="stealth-showroom.css?v=a6b8e6ce6c15" />
@@ -992,65 +1001,64 @@
     });
   </script>
 
-  <!-- The game itself. fetchpriority="low": the first screen and its words come first, which on a slow line shows PLAY more than twice as early. -->
-  <script src="three.min.js" fetchpriority="low"></script>
-  <script src="socket.io.min.js" fetchpriority="low"></script>
+  <script src="three.min.js"></script>
+  <script src="socket.io.min.js"></script>
   <script>if (typeof THREE === 'undefined' || typeof io === 'undefined') trouble('The game did not load all the way. Load the page again.', true);</script>
-  <script src="frame.js" fetchpriority="low"></script>   <!-- the table of what is done every frame -->
-  <script src="walls-near.js" fetchpriority="low"></script>   <!-- the walls near a place or a line, so that nobody looks at all of them -->
-  <script src="game-sets.js" fetchpriority="low"></script>   <!-- the modes, their groups, what PLAY starts, the ready kits; makes the mode cards -->
-  <script src="shop-catalog.js?v=37860d43dc30" fetchpriority="low"></script>
-  <script src="weapon-finish.js?v=39f750e0a4ec" fetchpriority="low"></script>
-  <script src="stealth-showroom.js?v=c602f701ccb1" fetchpriority="low"></script>
-  <script src="player-record.js?v=d4d03c911b26" fetchpriority="low"></script>
-  <script src="lobby-case.js?v=wrap-box-1" fetchpriority="low"></script>
-  <script src="draw-less.js" fetchpriority="low"></script>   <!-- many shapes joined into one, before anything is built -->
-  <script src="mode-rules.js" fetchpriority="low"></script>   <!-- what each mode does at the moments of a match; the small modes; your own death -->
-  <script src="party-modes.js" fetchpriority="low"></script>
-  <script src="deployables.js" fetchpriority="low"></script>
-  <script src="line-cut.js" fetchpriority="low"></script>
-  <script src="death-screen.js" fetchpriority="low"></script>
-  <script src="arms.js" fetchpriority="low"></script>   <!-- your own two arms: hands, sleeves, the free hand -->
-  <script src="specks.js" fetchpriority="low"></script>   <!-- sparks, dust and bullet marks -->
-  <script src="voxel-core.js" fetchpriority="low"></script>   <!-- the map maker's shapes (shared with map-maker.html) -->
-  <script src="cast-art.js" fetchpriority="low"></script>   <!-- the cast and the zombies, drawn -->
-  <script src="people.js" fetchpriority="low"></script>   <!-- a body: one shape, ten joints, and the line that says whose side it is on -->
-  <script src="people-moves.js" fetchpriority="low"></script>   <!-- how it walks, holds a weapon, falls into a slide -->
-  <script src="combat-visuals.js?v=1" fetchpriority="low"></script>
+  <script src="frame.js"></script>   <!-- the table of what is done every frame -->
+  <script src="walls-near.js"></script>   <!-- the walls near a place or a line, so that nobody looks at all of them -->
+  <script src="game-sets.js"></script>   <!-- the modes, their groups, what PLAY starts, the ready kits; makes the mode cards -->
+  <script src="shop-catalog.js?v=37860d43dc30"></script>
+  <script src="weapon-finish.js?v=39f750e0a4ec"></script>
+  <script src="stealth-showroom.js?v=c602f701ccb1"></script>
+  <script src="player-record.js?v=d4d03c911b26"></script>
+  <script src="lobby-case.js?v=wrap-box-1"></script>
+  <script src="draw-less.js"></script>   <!-- many shapes joined into one, before anything is built -->
+  <script src="mode-rules.js"></script>   <!-- what each mode does at the moments of a match; the small modes; your own death -->
+  <script src="party-modes.js"></script>
+  <script src="deployables.js"></script>
+  <script src="line-cut.js"></script>
+  <script src="death-screen.js"></script>
+  <script src="arms.js"></script>   <!-- your own two arms: hands, sleeves, the free hand -->
+  <script src="specks.js"></script>   <!-- sparks, dust and bullet marks -->
+  <script src="voxel-core.js"></script>   <!-- the map maker's shapes (shared with map-maker.html) -->
+  <script src="cast-art.js"></script>   <!-- the cast and the zombies, drawn -->
+  <script src="people.js"></script>   <!-- a body: one shape, ten joints, and the line that says whose side it is on -->
+  <script src="people-moves.js"></script>   <!-- how it walks, holds a weapon, falls into a slide -->
+  <script src="combat-visuals.js?v=1"></script>
   <link rel="stylesheet" href="damage-symbols.css?v=1" />
-  <script src="damage-symbols.js?v=1" fetchpriority="low"></script>
+  <script src="damage-symbols.js?v=1"></script>
   <link rel="stylesheet" href="blackout-collection.css?v=1" />
-  <script src="blackout-collection.js?v=1" fetchpriority="low"></script>
-  <script src="collection-wraps.js?v=prestige-1" fetchpriority="low"></script>
-  <script src="wrap-box.js?v=1" fetchpriority="low"></script>
+  <script src="blackout-collection.js?v=1"></script>
+  <script src="collection-wraps.js?v=prestige-1"></script>
+  <script src="wrap-box.js?v=1"></script>
   <link rel="stylesheet" href="lobby-menu.css?v=2" />
-  <script src="lobby-menu.js?v=2" fetchpriority="low"></script>
-  <script src="match-mvp.js?v=1" fetchpriority="low"></script>
-  <script src="packs.js" fetchpriority="low"></script>   <!-- what is fetched when somebody needs it -->
-  <script src="map-loader.js" fetchpriority="low"></script>   <!-- maps are built when somebody goes there -->
-  <script src="looks.js" fetchpriority="low"></script>   <!-- weapons and skins: how they look comes after the first screen -->
-  <script src="gun-parts.js" fetchpriority="low"></script>   <!-- the parts guns are drawn with -->
-  <script src="sound-recipes.js" fetchpriority="low"></script>   <!-- what every sound is made of, and how loud it is meant to be -->
-  <script src="sound.js" fetchpriority="low"></script>   <!-- the desk they all go through: volumes, left and right, near and far -->
-  <script src="game.js?v=ce9d8408b835" fetchpriority="low"></script>
-  <script src="bot-squad.js" fetchpriority="low"></script>  <!-- who the bots are: names, clothes, places, the start of a match -->
-  <script src="bot-ways.js" fetchpriority="low"></script>   <!-- where bots walk: round walls, up stairs, behind cover, to look for somebody -->
-  <script src="bot-brain.js" fetchpriority="low"></script>   <!-- how they think, aim and shoot -->
-  <script src="map-list.js" fetchpriority="low"></script>   <!-- every map: its card, its pool and the files it is drawn by (fetched when somebody goes there) -->
+  <script src="lobby-menu.js?v=2"></script>
+  <script src="match-mvp.js?v=1"></script>
+  <script src="packs.js"></script>   <!-- what is fetched when somebody needs it -->
+  <script src="map-loader.js"></script>   <!-- maps are built when somebody goes there -->
+  <script src="looks.js"></script>   <!-- weapons and skins: how they look comes after the first screen -->
+  <script src="gun-parts.js"></script>   <!-- the parts guns are drawn with -->
+  <script src="sound-recipes.js"></script>   <!-- what every sound is made of, and how loud it is meant to be -->
+  <script src="sound.js"></script>   <!-- the desk they all go through: volumes, left and right, near and far -->
+  <script src="game.js?v=ce9d8408b835"></script>
+  <script src="bot-squad.js"></script>  <!-- who the bots are: names, clothes, places, the start of a match -->
+  <script src="bot-ways.js"></script>   <!-- where bots walk: round walls, up stairs, behind cover, to look for somebody -->
+  <script src="bot-brain.js"></script>   <!-- how they think, aim and shoot -->
+  <script src="map-list.js"></script>   <!-- every map: its card, its pool and the files it is drawn by (fetched when somebody goes there) -->
   <!-- The windows of the game: how they are built is windows.js, how they look is windows.css. -->
-  <script src="shop.js" fetchpriority="low"></script>
-  <script src="loadout-hub.js" fetchpriority="low"></script>
-  <script src="settings-windows.js" fetchpriority="low"></script>
-  <script src="lobby-windows.js" fetchpriority="low"></script>
-  <script src="skins-windows.js" fetchpriority="low"></script>
-  <script src="voxel-maps.js" fetchpriority="low"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->
-<script src="nexus-lobby.js" fetchpriority="low"></script>   <!-- The Nexus: the three-floor home lobby -->
-  <script src="finisher-catalog.js" fetchpriority="low"></script>   <!-- the two finisher packs (server.js reads this file too) -->
-  <script src="finisher-shop.js" fetchpriority="low"></script>   <!-- their place in the picker and their cards in the shop -->
-  <script src="chat.js" fetchpriority="low"></script>
-  <script src="rank-core.js" fetchpriority="low"></script>
-  <script src="ranked.js?v=rank-badges-2" fetchpriority="low"></script>   <!-- ranked 1v1 / 2v2: the badges, the ladder panel, the result report -->
-  <script src="easy-start.js" fetchpriority="low"></script>   <!-- PLAY starts a match at once; the first matches, the hints, wheel and right button -->
-  <script src="windows.js" fetchpriority="low"></script>   <!-- Esc closes the window on top (last of those that listen for keys) -->
+  <script src="shop.js"></script>
+  <script src="loadout-hub.js"></script>
+  <script src="settings-windows.js"></script>
+  <script src="lobby-windows.js"></script>
+  <script src="skins-windows.js"></script>
+  <script src="voxel-maps.js"></script>   <!-- maps saved in the map maker: picker cards, MORE link, ?vxplay= test launch -->
+<script src="nexus-lobby.js"></script>   <!-- The Nexus: the three-floor home lobby -->
+  <script src="finisher-catalog.js"></script>   <!-- the two finisher packs (server.js reads this file too) -->
+  <script src="finisher-shop.js"></script>   <!-- their place in the picker and their cards in the shop -->
+  <script src="chat.js"></script>
+  <script src="rank-core.js"></script>
+  <script src="ranked.js?v=rank-badges-2"></script>   <!-- ranked 1v1 / 2v2: the badges, the ladder panel, the result report -->
+  <script src="easy-start.js"></script>   <!-- PLAY starts a match at once; the first matches, the hints, wheel and right button -->
+  <script src="windows.js"></script>   <!-- Esc closes the window on top (last of those that listen for keys) -->
 </body>
 </html>

@@ -38,6 +38,9 @@ const post = (p, body) => fetch(URL + p, { method: 'POST', headers: { 'content-t
   for (const [, file, v] of files) is(/immutable/.test(await kept(file + v)), `${file} is asked about each time`);
   for (const where of ['', 'index.html', 'game.js', 'game.js?v=tomorrow', 'three.min.js', 'three.min.js?v=1', 'match.css?v=1']) is(await kept(where) === 'no-cache', `/${where} would be kept: ${await kept(where)}`);
   is(/max-age=14400/.test(await kept('start-arena.webp')), 'pictures are asked about each time');
+  // Whoever reads Chinese waits for these before anything can be shown: asked for at the top of the page, and nothing is put in a queue (index.html says why).
+  const words = /const WORDS = \[([^\]]*)\]/.exec(read('i18n.js'))[1].match(/[\w-]+\.js/g); is(words.length > 2 && words.every(w => page.includes(`'${w}'`)), 'the Chinese words are not asked for first: ' + words);
+  is(!/fetchpriority="low"/.test(page), 'files are put behind the others again');
 
   // Wins are counted for each game and each browser; an older page that knows nothing of the four games takes nothing away.
   const me = { username: 'FourGames', password: 'a-fine-password-1' }; is((await post('/auth/register', me)).status === 200, 'no account for the test');
