@@ -51,17 +51,21 @@
   const deco = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; if (!mat.transparent) m.userData.mapStatic = true; G.add(m); return m; };   // (static ones are baked into a few draw calls)
   const trim = (x, y, z, w, h, d, color, lit) => deco(new THREE.BoxGeometry(w, h, d), lit ? bright(color) : flat(color), x, y, z);
   const panel = (w, h, x, y, z, yaw, draw, px = 128) => {            // a flat sign facing `yaw`
-    const m = deco(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvas(Math.round(w * px), Math.round(h * px), draw), transparent: true }), x, y, z);
+    const m = deco(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: sign(Math.round(w * px), Math.round(h * px), draw), transparent: true }), x, y, z);
     m.rotation.y = yaw; m.userData.mapGlow = true; return m;
   };
+  // The signs are painted in the player's language, and again when it changes.
+  const say = text => window.I18N ? I18N.t(text) : text, signs = [];
+  const sign = (w, h, draw) => { const map = canvas(w, h, draw); signs.push([map, draw]); return map; };
+  document.addEventListener('langchange', () => { for (const [map, draw] of signs) { const c = map.image; c.getContext('2d').clearRect(0, 0, c.width, c.height); draw(c.getContext('2d'), c.width, c.height); map.needsUpdate = true; } });
   const board = (title, sub, icon, color) => (g, w, h) => {
     g.fillStyle = 'rgba(10,16,34,.94)'; g.fillRect(0, 0, w, h); g.strokeStyle = color; g.lineWidth = h * .05; g.strokeRect(h * .03, h * .03, w - h * .06, h - h * .06);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${h * .3}px Arial`; if (icon) g.fillText(icon, w / 2, h * .25);
-    g.fillStyle = '#ffffff'; g.font = `900 ${h * (icon ? .23 : .36)}px "Arial Black", Arial`; g.fillText(title, w / 2, h * (icon ? .57 : sub ? .42 : .52), w * .9);
-    if (sub) { g.fillStyle = '#b8c6e6'; g.font = `${h * .12}px Arial`; g.fillText(sub, w / 2, h * (icon ? .82 : .74), w * .9); }
+    g.fillStyle = '#ffffff'; g.font = `900 ${h * (icon ? .23 : .36)}px "Arial Black", Arial`; g.fillText(say(title), w / 2, h * (icon ? .57 : sub ? .42 : .52), w * .9);
+    if (sub) { g.fillStyle = '#b8c6e6'; g.font = `${h * .12}px Arial`; g.fillText(say(sub), w / 2, h * (icon ? .82 : .74), w * .9); }
   };
   const label = (text, color, x, y, z, size = 2.6) => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvas(384, 96, g => { g.font = 'bold 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 12; g.fillStyle = color; g.fillText(text, 192, 50, 370); }), transparent: true }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sign(384, 96, g => { g.font = 'bold 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 12; g.fillStyle = color; g.fillText(say(text), 192, 50, 370); }), transparent: true }));
     sprite.scale.set(size, size / 4, 1); sprite.position.set(x, y, z); G.add(sprite); return sprite;
   };
 
@@ -224,7 +228,7 @@
     trim(x, 2 * H + top + .015, z, half * 2 - .25, .03, half * 2 - .25, color, true);
     if (top > .5) trim(x, 2 * H + (top - .3) / 2, z, .22, top - .3, .22, 0x2a1f4a);
   });
-  label('START', '#8affb8', COURSE[0][0], 2 * H + 2, COURSE[0][1], 2); label('FINISH', '#ffe27a', COURSE[8][0], 2 * H + 5.6, COURSE[8][1], 2);
+  label('START LINE', '#8affb8', COURSE[0][0], 2 * H + 2, COURSE[0][1], 2); label('FINISH LINE', '#ffe27a', COURSE[8][0], 2 * H + 5.6, COURSE[8][1], 2);
   panel(7, 1.6, 0, 2 * H + 5.4, -19.52, 0, board('PARKOUR', 'step on START · reach FINISH · beat your time', '', '#c58aff'), 96);
 
   // B1 · the training complex
@@ -245,7 +249,7 @@
   const drawMeter = now => {
     while (damage.length && now - damage[0][0] > 3000) damage.shift();
     const c = meter.material.map.image, g = c.getContext('2d'), sum = damage.reduce((n, d) => n + d[1], 0), last = damage.length ? damage[damage.length - 1][1] : 0;
-    g.clearRect(0, 0, c.width, c.height); board('DPS  ' + Math.round(sum / 3), 'last hit ' + Math.round(last) + '  ·  last 3 s ' + Math.round(sum), '', FIND)(g, c.width, c.height);
+    g.clearRect(0, 0, c.width, c.height); board('DPS  ' + Math.round(sum / 3), 'last hit ' + Math.round(last) + ' · last 3 s ' + Math.round(sum), '', FIND)(g, c.width, c.height);
     meter.material.map.needsUpdate = true;
   };
   drawMeter(0);
@@ -300,7 +304,7 @@
     for (const id of ids) {
       const card = document.createElement('figure'); card.style.cssText = 'margin:0';
       const img = document.createElement('img'); img.src = 'map-previews/' + id + '.jpg'; img.alt = ''; img.style.cssText = 'width:100%;border-radius:6px;display:block'; img.onerror = () => { img.style.visibility = 'hidden'; };
-      const words = MAP_DESCS[id] || id.replace(/_/g, ' '), cut = words.indexOf(':');
+      const words = say(MAP_DESCS[id] || id.replace(/_/g, ' ')), cut = words.search(/[:：]/);
       const name = document.createElement('b'); name.textContent = cut > 0 ? words.slice(0, cut) : words;
       const about = document.createElement('small'); about.style.display = 'block'; about.textContent = cut > 0 ? words.slice(cut + 1).trim() : '';
       card.append(img, name, about); host.appendChild(card);

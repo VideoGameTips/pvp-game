@@ -1287,6 +1287,23 @@
     '😂 Fists are free. They have always been free. They will always be free.': '😂 拳头免费。一直免费。永远免费。',
     // ── p02 ──
     'Building the map…': '正在搭地图…',
+    // the lobby: signs, what you can walk up to, its panels
+    'B1 · TRAINING COMPLEX': '地下一层 · 训练区', '1F · CENTRAL HUB': '一层 · 大厅', '2F · SKY DECK': '二层 · 天台', 'MAIN ENTRANCE': '正门', 'ELEVATOR': '电梯', 'Elevator': '电梯', 'Take the elevator': '坐电梯', 'You are on {floor}.': '你在{floor}。',
+    'ARMORY': '军械库', 'weapons · skins · style': '武器 · 皮肤 · 打扮', 'Open the armory': '打开军械库', 'MAP GALLERY': '地图馆', 'Map Gallery': '地图馆', 'every map in play': '现在能玩的地图', 'Browse the map gallery': '看看地图', 'bundles · skins · donuts': '礼包 · 皮肤 · 甜甜圈', 'Browse the shop': '逛商店',
+    'MISSIONS': '任务', 'Missions': '任务', 'campaigns · bosses · arcade': '战役 · 首领 · 街机', 'Choose a mission': '选一个任务', 'Story and challenge modes.': '剧情和挑战模式。', 'Boss Fight': '首领战', 'Last Stand': '最后防线', 'D-Day': '登陆日', 'Arcade…': '街机模式…',
+    'LOADOUT': '装备', 'pick your kit': '挑你的装备', 'Change your loadout': '换装备', 'RANKINGS': '战绩', 'wins · kills · streaks': '胜场 · 击倒 · 连胜', 'See your record': '看你的战绩',
+    '▶ PLAY': '▶ 开始', '1v1 to 10v10 · ranked · private': '1v1 到 10v10 · 排位 · 好友房', 'PLAY: choose a mode': '开始：选模式', 'practise any gun': '每把枪都能试', 'Enter the shooting range': '进靶场', 'BLUE': '蓝队', 'RED': '红队',
+    'TROPHY ROOM': '奖杯室', 'your best moments': '你的高光时刻', 'Visit the trophy room': '看看奖杯室', 'SPECTATE LOUNGE': '观战室', 'Spectate Lounge': '观战室', 'watch a battle': '看一场对战', 'Sit down in the spectate lounge': '去观战室坐坐',
+    'Watching other players live is not built yet. You can stage an AI battle and watch that.': '还不能看别的玩家对战。你可以摆一场机器人对战来看。', 'ACHIEVEMENTS': '成就', 'progress and weapon records': '进度和武器记录', 'Check your achievements': '看你的成就',
+    'SOCIAL LOUNGE': '休息室', 'Social Lounge': '休息室', 'chat · emotes': '聊天 · 动作', 'Hang out in the social lounge': '去休息室玩', 'Dance: Take the L': '跳个舞', 'START LINE': '起点', 'FINISH LINE': '终点', 'PARKOUR': '跑酷', 'step on START · reach FINISH · beat your time': '踩上起点 · 跑到终点 · 刷新你的时间', 'Your best time!': '你的最好成绩！', 'Best {n} s': '最好成绩 {n} 秒',
+    'TRAINING ARENA': '训练场', 'AIM RANGE': '瞄准练习', 'moving targets': '会动的靶子', 'Start the aim trainer': '开始瞄准练习', 'DPS TEST': '伤害测试', 'shoot the dummies': '打假人', 'DPS test: shoot the two dummies': '伤害测试：打这两个假人', 'DPS {n}': '每秒伤害 {n}', 'last hit {n}': '上一枪 {n}', 'last 3 s {n}': '3 秒内 {n}',
+    'MOVEMENT COURSE': '身法练习', 'jumps and slides': '跳跃和滑铲', 'Run the movement course': '开始身法练习', 'UTILITY TEST': '道具测试', 'grenades · gadgets': '手雷 · 道具', 'Test utility in the shooting range': '去靶场试道具', 'PARKOUR TRAINING': '冲刺练习', 'wave dash practice': '练连续冲刺', 'Start parkour training': '开始冲刺练习',
+    'CUSTOM TESTING': '自定义对战', 'build your own fight': '摆一场自己的对战', 'Set up a custom test': '摆一场对战', 'Talk to The Admin': '和管理员说话',
+    // map descriptions
+    'Gridlocked: smooth hexagon pillars over a black void. A round centre platform with a raised cap, sloped bridges out to the corner clusters, and a long platform at each end. A fall is instant death.': 'Gridlocked：黑色深渊上的六角柱。中间是圆台，斜桥通向四角，两头各有一条长台。掉下去就出局。',
+    'Volcano Island: one great volcano in a sea of lava that slowly rises. King of the Hill only.': 'Volcano Island：岩浆海里的一座大火山，岩浆会慢慢涨上来。只在「山丘之王」里。',
+    'Island War: big mountain islands in a deep sea, with two bases, airstrips, planes, hovercraft and submarines. King of the Hill only.': 'Island War：深海里的几座大岛，有两个基地、跑道、飞机、气垫船和潜艇。只在「山丘之王」里。',
+    'Hill Country: a second Vastlands of low hills scattered at random. Jeeps, tanks and bikes, two helicopters, no planes. King of the Hill only.': 'Hill Country：起伏的矮山丘，有吉普车、坦克、摩托和两架直升机，没有飞机。只在「山丘之王」里。',
     'MAP MAKER': '地图编辑器', 'BACK TO GAME': '回到游戏', 'TEST YOUR MAP': '试玩你的地图', 'free-for-all against bots · click to start': '和机器人混战，点一下开始',
     'MAP NOT FOUND': '找不到地图', 'That map is not saved in this browser': '这个浏览器里没有这张地图', 'COULD NOT START': '开始不了', 'Something in this map does not work': '这张地图有地方坏了',
     'COULD NOT LOAD': '没加载出来', 'Check the connection and try again': '看看网络，再试一次',
