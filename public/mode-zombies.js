@@ -386,25 +386,11 @@ function zombieStoryCleanup() {
   if (Z) Z.storyLock = false;
   for (const b of gameBots.slice()) if (b.squad) dropBot(b);
 }
-<<<<<<< HEAD
-// Where a zombie on this floor should head to reach (tx, tz): null when nothing is in between, nor the hole in the floor (go straight), or a cell a few steps along the route.
+// Where a zombie on this floor should head to reach (tx, tz): null when nothing is in between, nor the hole in the floor (go straight), or a cell some steps along the route.
 function towerNavPoint(bot, tx, tz) {
   const g = towerGrid(bot.floor || 0); if (!g) return null;
   const nowMs = performance.now();
-  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = navStraight(g, bot.x, bot.z, tx, tz) && hasLineOfSight(bot.x, bot.z, tx, tz, (bot.y || 0) + 0.5); }
-=======
-// Is there room for a body all the way from here to there? (Seeing you is not enough: you are seen across the hole, and past the corner of a box.)
-function towerStraight(g, x, z, tx, tz, near = 0) {
-  const d = Math.hypot(tx - x, tz - z);
-  for (let s = 0.5; s < d - near; s += 0.5) if (g.blocked[navCell(g, x + (tx - x) * s / d, z + (tz - z) * s / d)]) return false;
-  return true;
-}
-// Where a zombie on this floor should head to reach (tx, tz): null when it can go straight, or a cell some steps along the route.
-function towerNavPoint(bot, tx, tz) {
-  const g = towerGrid(bot.floor || 0); if (!g) return null;
-  const nowMs = performance.now();
-  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = towerStraight(g, bot.x, bot.z, tx, tz, 1.2); }
->>>>>>> claude/review-1224-r3
+  if (nowMs >= (bot._losAt || 0)) { bot._losAt = nowMs + 200 + Math.random() * 120; bot._los = navStraight(g, bot.x, bot.z, tx, tz, 1.2); }      // (seeing you is not enough: you are seen across the hole, and past the corner of a box)
   if (bot._los) return null;
   const goal = navFree(g, navCell(g, tx, tz), 4), here = navCell(g, bot.x, bot.z);      // (free: you may stand against a wall, or at the edge of the hole)
   if (goal < 0 || here < 0) return null;
@@ -422,10 +408,7 @@ function towerNavPoint(bot, tx, tz) {
     if (best === cur) break;
     const at = navSpot(g, best);
     if (step && !navStraight(g, bot.x, bot.z, at.x, at.z, 0)) break;                  // (not round a corner: it would be cut)
-    cur = best;
-    const at = navSpot(g, cur);
-    if (step && !towerStraight(g, bot.x, bot.z, at.x, at.z)) break;
-    spot = at;
+    cur = best; spot = at;
   }
   return spot;
 }
