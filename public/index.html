@@ -177,14 +177,6 @@
     }
     @keyframes reloadPulse { 50% { box-shadow: 0 0 0 7px rgba(255,154,60,0.55); border-color: #ffb46b; } }
 
-    #death-screen {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(180,0,0,0.4); display: none; align-items: center; justify-content: center;
-      flex-direction: column; font-size: clamp(28px, 10vw, 48px); font-weight: bold; color: #fff;
-      text-shadow: 0 0 20px #f00; padding: 0 16px; box-sizing: border-box; text-align: center;
-    }
-    #death-screen p { font-size: 18px; margin-top: 12px; color: #ccc; font-weight: normal; }
-
     /* Full-screen overlays below use `safe center`: centred when they fit, start at the top and
        scroll when they don't (a phone in landscape with its browser bars is ~300px tall). */
     /* The first screen (#overlay) has a file of its own: start-screen.css */
@@ -758,6 +750,7 @@
   <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
   <link rel="stylesheet" href="battle-simulator.css">
   <link rel="stylesheet" href="screens.css">   <!-- choosing a mode, the ready kits, the hints of the first matches -->
+  <link rel="stylesheet" href="match.css">
   <link rel="stylesheet" href="windows.css">   <!-- the least size of a word and of a button in every window -->
 </head>
 <body class="login-open">
@@ -946,10 +939,8 @@
       </table>
     </div>
 
-    <div id="death-screen">
-      YOU DIED
-      <p id="death-msg">Respawning in 3s...</p>
-    </div>
+    <div id="death-screen"></div>
+    <div id="down-card" role="status" data-no-i18n hidden><b></b><span></span><p id="death-msg"></p></div>
 
     <!-- Match HUD top bar -->
     <div id="match-hud">
@@ -1148,6 +1139,9 @@
   <script src="player-record.js?v=d4d03c911b26"></script>
   <script src="lobby-case.js?v=wrap-box-1"></script>
   <script src="draw-less.js"></script>   <!-- many shapes joined into one, before anything is built -->
+  <script src="mode-rules.js"></script>   <!-- what each mode does at the moments of a match; the small modes; your own death -->
+  <script src="party-modes.js"></script>
+  <script src="death-screen.js"></script>
   <script src="specks.js"></script>   <!-- sparks, dust and bullet marks -->
   <script src="map-shapes.js"></script>
   <script src="voxel-core.js"></script>   <!-- the map maker's shapes (shared with map-maker.html) -->

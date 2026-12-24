@@ -42652,12 +42652,6 @@ function loadoutReady() {
     selectedMeleeIdx >= 0 && selectedSupportIdx >= 0;
 }
 
-// Where you come back after a fall in a hold-the-line mode, and how long it takes: D-Day's bunker, or Last Stand's farmhouse.
-function holdRespawn() {
-  if (match?.type === 'laststand') return { x: LS_PLAYER[0], z: LS_PLAYER[1], fx: 0, fz: -30, ms: LS_RESPAWN_MS };
-  return { x: DDAY_BUNKER_XS[0], z: DDAY_BUNKER_Z, fx: DDAY_BUNKER_XS[0], fz: 0, ms: 3000 };
-}
-function holdMode() { return match?.type === 'dday' || match?.type === 'laststand'; }
 function resetRangeAmmo() {
   WEAPONS.forEach((weapon, idx) => {
     const w = applyUpgrades(weapon);
@@ -43552,8 +43546,7 @@ function startKillerView(killerId, weaponId) {
   window.PVP_KILLER_VIEW = true;                                   // the ragdoll's falling-head camera gives way to this one
   for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // my own gun and its lights ride on the camera
   const ui = killerViewUI();
-  const name = snap.p.name || 'an enemy', wname = weaponDisplayName(weaponId || snap.p.weaponId);
-  ui.textContent = '👁 WATCHING ' + String(name).toUpperCase() + (wname ? ' · ' + wname : '');
+  ui.textContent = I18N.t('Through the eyes of {who}', { who: snap.p.isBot ? I18N.t(snap.p.name) : snap.p.name });
   ui.style.display = 'block';
 }
 function stopKillerView() {
@@ -43570,7 +43563,6 @@ function stopKillerView() {
   if (K.savedPos) camera.position.copy(K.savedPos);
   if (K.savedQuat) camera.quaternion.copy(K.savedQuat);
   camera.fov = targetFOV || 75; camera.updateProjectionMatrix();
-  if (isDead && !isLoadoutOpen()) { const ds = document.getElementById('death-screen'); if (ds && match?.type !== 'elim') ds.style.display = 'flex'; }
   for (const fn of _afterKillcam.splice(0)) { try { fn(); } catch (e) { console.warn('[killer view] held job', e); } }   // what the death held back: loadout, waiting screen, spectating
   for (const job of [..._pendingDeathJobs]) { try { job(); } catch (e) { console.warn('[killer view] death job', e); } }
 }
@@ -43762,11 +43754,6 @@ function stopKillcam() {
   if (KILLCAM.savedCamPos) camera.position.copy(KILLCAM.savedCamPos);
   if (KILLCAM.savedCamQuat) camera.quaternion.copy(KILLCAM.savedCamQuat);
   camera.fov = targetFOV || 75; camera.updateProjectionMatrix();   // the replay zoomed
-  // Show the actual death screen (if still dead) — unless the loadout already replaced it
-  if (isDead && !isLoadoutOpen()) {
-    const ds = document.getElementById('death-screen');
-    if (ds && match?.type !== 'elim') ds.style.display = 'flex';
-  }
   for (const fn of _afterKillcam.splice(0)) fn();   // what the killcam held back: loadout, waiting screen, spectating
   for (const job of [..._pendingDeathJobs]) job();  // and what was still counting down (afterDeath)
 }
@@ -56929,7 +56916,7 @@ function confirmKill(id, name) {
   matchNoteKill((_killInfo[id] && _killInfo[id].weapon) || heldItemId());          // (the match analysis)
   _killChainCount = now - _killChainAt <= KILL_CHAIN_MS ? _killChainCount + 1 : 1;
   _killChainAt = now;
-  const round = match?.roundActive && match._aceRound;
+  const round = match?.roundActive ? match._aceRound : null;
   const ace = round?.remaining.delete(id) && round.remaining.size === 0 && round.total >= 2;
   showHitmarker('kill');
   feelKillPulse();
@@ -58699,9 +58686,7 @@ function clientRespawnBot(botId) {
   if (!bot || !bot.dead) return;
   if (bot.campaignActor) return;
   if (bot.zombie) { zombieRemove(bot); return; }   // the wave director makes new ones
-  // Only respawn in modes where bots should respawn (not elim - that handles rounds separately)
-  if (match?.type === 'elim') return;
-  if (match?.type === 'br') return;   // (King of the Hill brings back only those with lives left: onEntityDied)
+  if (modeRules().botBack?.(bot) === false) return;      // (the mode brings its bots back itself, or not at all)
   const teamBots = gameBots.filter(b => b.team === bot.team);
   const idx = teamBots.indexOf(bot);
   const sp = botSideSpawn(idx, teamBots.length, bot.team);
@@ -62580,8 +62565,8 @@ function getLiveAllies() {
   return allies;
 }
 function watchEliminationRound() {
-  if(!isDead||(match?.type!=='elim'&&!match?.jugg)||match.over)return;
-  for(const id of ['waiting-screen','death-screen'])document.getElementById(id).style.display='none';
+  if(!isDead||!match||match.over||!modeRules().back?.()?.nextRound)return;
+  document.getElementById('waiting-screen').style.display='none';
   spectatorDeathAt ??= performance.now();
   if(!match.roundActive || performance.now()-spectatorDeathAt<3000)return;
   enterSpectator();releasePointer();
@@ -62610,7 +62595,7 @@ function spectatorCycle(dir) {
 }
 function updateSpectatorCamera(dt) {
   if (!isDead) { exitSpectator(); return; }
-  if (!spectatorState && (match?.type==='elim' || match?.jugg) && !match.over) watchEliminationRound();
+  if (!spectatorState) watchEliminationRound();
   if (window.PVP_RAGDOLL?.controlling) return;
   if (!spectatorState) return;
   const allies = getLiveAllies();
@@ -62832,69 +62817,6 @@ function tellServerIDied(killerId, meta = {}) {
     headshot: !!meta.headshot,
   });
 }
-function scheduleLocalOutOfBoundsRecovery() {
-  const ds = document.getElementById('death-screen');
-  const dm = document.getElementById('death-msg');
-  if (match?.jugg) { if (ds) ds.style.display = 'none'; watchEliminationRound(); return; }   // a fall is a death like any other: wait for the round to end
-  if (match?.cfg?.squad) { if (ds) ds.style.display = 'none'; return; }
-  if (match?.type === 'br') {
-    const livesLeft = match.lives?.[myId] || 0;   // (onEntityDied has already taken this death off)
-    if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft} lives left` : 'You\'re out of lives — spectating';
-    if (livesLeft <= 0) afterDeath(1500, () => { if (ds) ds.style.display = 'none'; enterSpectator(); });
-    else setTimeout(() => { if (ds) ds.style.display = 'none'; }, 3800);
-    return;
-  }
-  if (match?.type === 'arcade') {
-    if (dm) dm.textContent = 'Respawning in 2.5s...';
-    setTimeout(() => { if (ds) ds.style.display = 'none'; }, 2400);
-    return;
-  }
-  if (match?.type === 'boss') { if (dm) dm.textContent = 'The Warden wins...'; return; }
-  if (holdMode()) {
-    const H = holdRespawn();
-    if (match.type === 'laststand' && !lsAlliesUp()) { if (dm) dm.textContent = 'Your team is down...'; return; }
-    if (dm) dm.textContent = `Respawning in ${H.ms / 1000}s...`;
-    afterDeath(H.ms, () => {
-      if (!match || match.over || !isDead) return;
-      if (ds) ds.style.display = 'none';
-      isDead = false;
-      const me = players[myId];
-      if (me) { me.hp = matchMaxHp(); me.dead = false; }
-      updateHealthHUD(matchMaxHp());
-      resetCombatResources();
-      camera.position.set(H.x, 1.65, H.z);
-      faceToward(H.fx, H.fz);
-      socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-      grantSpawnShield(3000);
-      requestPointerLockSafe();
-    });
-    return;
-  }
-  if (match?.cfg?.autoRespawn) {
-    if (dm) dm.textContent = 'Respawning...';
-    afterDeath(1600, () => {
-      if (!match || match.over || !isDead) return;
-      if (ds) ds.style.display = 'none';
-      isDead = false;
-      const me = players[myId];
-      if (me) { me.hp = matchMaxHp(); me.dead = false; }
-      updateHealthHUD(matchMaxHp());
-      resetCombatResources();
-      if (match.cfg.fixedKit === 'm4_tower') applyM4TowerKit();
-      const sp = placePlayerAtTeamSpawn(localPlayerTeam(), 28, 40);
-      socket.emit('readyRespawn', { x: sp.x, z: sp.z, mode: currentModeId() });
-      grantSpawnShield(1800);
-      requestPointerLockSafe();
-    });
-    return;
-  }
-  if (match?.type === 'elim') {
-    watchEliminationRound();
-    return;
-  }
-  if (dm) dm.textContent = 'Select your loadout...';
-  afterDeath(1500, () => { if (ds) ds.style.display = 'none'; showLoadoutScreen('death'); });
-}
 function killLocalOutOfBounds(killerId = null) {
   if (isDead || match?.type === 'range' || adminMapBuilderOpen) return false;
   const meta = killerId
@@ -62909,15 +62831,10 @@ function killLocalOutOfBounds(killerId = null) {
   abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
   tellServerIDied(killerId, meta);
   playSoundEvent('air_launch', { volume: 1.0, minGap: 80 });
-  if (MAP_VOID[activeMapName] && !killerId) showAnnouncement('YOU FELL', 'Off the edge of the map', '#aaccff', 1600);
-  else showAnnouncement('RING OUT', 'You left the arena', '#aaccff', 1600);
   const scope = document.getElementById('scope-overlay');
   if (scope) scope.style.display = 'none';
-  const ds = document.getElementById('death-screen');
-  if (ds) ds.style.display = 'flex';
   onEntityDied(myId, killerId || null);
-  scheduleLocalOutOfBoundsRecovery();
-  if (killerId) startKillcam(killerId, 'air_blaster');
+  afterMyDeath(killerId, 'air_blaster');
   return true;
 }
 // A bot killed by the map itself (lightning, lasers, lava, falling debris): same
@@ -62954,26 +62871,6 @@ function killBotOutOfBounds(bot, killerId = null) {
   return true;
 }
 // Returns true when the hit landed — only then is the server told (botHitsMe, #22).
-// Modes that bring you straight back (the Towers): the same respawn from every way of dying. Being shot by a bot
-// went down the loadout-screen branch instead -- and a fixed-kit mode has no loadout to pick, so you never came back.
-function scheduleAutoRespawnLocal() {
-  const ds = document.getElementById('death-screen'), dm = document.getElementById('death-msg');
-  if (dm) dm.textContent = 'Respawning...';
-  afterDeath(1600, () => {
-    if (!match || match.over || !isDead) return;
-    if (ds) ds.style.display = 'none';
-    isDead = false;
-    const me = players[myId];
-    if (me) { me.hp = matchMaxHp(); me.dead = false; }
-    updateHealthHUD(matchMaxHp());
-    resetCombatResources();
-    if (match.cfg.fixedKit === 'm4_tower') applyM4TowerKit();
-    const sp = placePlayerAtTeamSpawn(localPlayerTeam(), 28, 40);
-    socket.emit('readyRespawn', { x: sp.x, z: sp.z, mode: currentModeId() });
-    grantSpawnShield(1800);
-    requestPointerLockSafe();
-  });
-}
 function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage = false, selfInflicted = false) {
   // While you are protected nothing lands: no damage, and none of the slow, root or fire that rides on it.
   if (!isDead && isShielded() && !reflectedDamage && !holdingReflectKatana()) return;
@@ -63026,13 +62923,8 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
     updateHealthHUD(0);
     isDead = true;
     tellServerIDied(botId, { weapon: weaponId });
-    showAnnouncement('FROZEN', 'You turned to ice', '#99eeff', 1800);
-    const ds = document.getElementById('death-screen');
-    if (ds) ds.style.display = 'flex';
     onEntityDied(myId, botId || null);
-    if(match?.type==='elim')watchEliminationRound();
-    if(match?.type==='br')scheduleLocalOutOfBoundsRecovery();
-    if (match?.cfg?.autoRespawn) scheduleAutoRespawnLocal();
+    afterMyDeath(botId, weaponId);
     return true;
   }
   const piercesDefense = weaponPiercesDefenses(weaponId);
@@ -63073,9 +62965,6 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
     abilityBuff = null; meleeAbilityBuff = null; pendingFanFire = null;
     const scope = document.getElementById('scope-overlay');
     if (scope) scope.style.display = 'none';
-    const ds = document.getElementById('death-screen');
-    const killerName = (botId && players[botId]?.name) || 'Enemy';
-    showAnnouncement('YOU DIED', selfInflicted ? 'Your grenade exploded in your hand' : `Killed by ${killerName}`, '#ff4444', 1800);
     // Speech bubble: killer bot taunts
     if (botId) {
       const killerBot = gameBots.find(b => b.id === botId);
@@ -63091,60 +62980,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
     }
     // Notify match logic (round end / kill tracking)
     onEntityDied(myId, botId || null);
-    // The death replay is archived; this compatibility call is a no-op.
-    startKillcam(botId, weaponId);
-    if (match && (match.type === 'elim' || match.jugg) && !match.over) {
-      if (ds) ds.style.display = 'none';
-      const dmEl = document.getElementById('death-msg');
-      if (dmEl) dmEl.textContent = 'Waiting for round to end...';
-      watchEliminationRound();
-    } else if (match && match.type === 'arcade') {
-      // Arcade: brief death screen, scheduleArcadeRespawn handles the actual respawn
-      if (ds) {
-        ds.style.display = 'flex';
-        const dm = document.getElementById('death-msg');
-        if (dm) dm.textContent = 'Respawning in 2.5s...';
-      }
-      setTimeout(() => { if (ds) ds.style.display = 'none'; }, 2400);
-    } else if (match && match.cfg?.squad) {
-      if (ds) ds.style.display = 'none';   // squad-mode.js shows the countdown and a squadmate's view
-    } else if (match && match.type === 'br') {
-      // BR: respawn handled by onEntityDied. Show brief death screen.
-      const livesLeft = match.lives[myId] || 0;   // (onEntityDied has already taken this death off)
-      if (ds) {
-        ds.style.display = 'flex';
-        const dm = document.getElementById('death-msg');
-        if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft} lives left` : 'You\'re out of lives — spectating';
-      }
-      if (livesLeft <= 0) {
-        // Out of lives — go into spectator mode for the rest of the match
-        afterDeath(1500, () => { if (ds) ds.style.display = 'none'; enterSpectator(); });
-      } else {
-        // Hide death screen when respawn fires (handled in onEntityDied)
-        setTimeout(() => { if (ds) ds.style.display = 'none'; }, 3800);
-      }
-    } else if (match && match.type === 'boss') {
-      if (ds) { ds.style.display = 'flex'; const dm = document.getElementById('death-msg'); if (dm) dm.textContent = 'The Warden wins...'; }
-    } else if (match && holdMode()) {
-      const H = holdRespawn();
-      if (ds) { ds.style.display = 'flex'; const dm = document.getElementById('death-msg'); if (dm) dm.textContent = (match.type === 'laststand' && !lsAlliesUp()) ? 'Your team is down...' : `Respawning in ${H.ms / 1000}s...`; }
-      if (!(match.type === 'laststand' && !lsAlliesUp())) afterDeath(H.ms, () => {
-        if (!isDead) return;
-        if (ds) ds.style.display = 'none';
-        isDead = false;
-        me.hp = 300; updateHealthHUD(300);
-        camera.position.set(H.x, 1.65, H.z); faceToward(H.fx, H.fz);
-        grantSpawnShield(3000);
-        requestPointerLockSafe();
-      });
-    } else if (match?.cfg?.autoRespawn) {
-      if (ds) ds.style.display = 'flex';
-      scheduleAutoRespawnLocal();
-    } else {
-      if (ds) { ds.style.display = 'flex'; const dm = document.getElementById('death-msg'); if (dm) dm.textContent = 'Select your loadout...'; }
-      afterDeath(1500, () => { if (ds) ds.style.display='none'; showLoadoutScreen('death'); });
-    }
-    if (KILLCAM.active && ds) ds.style.display = 'none';   // the killcam first; stopKillcam brings it back
+    afterMyDeath(botId, weaponId);
   }
   return true;
 }
@@ -63368,24 +63204,11 @@ function scheduleElimRestart(winner) {
   const delay=match?.cfg.allies===0 && match?.cfg.enemies===1 ? 6000 : 2600;
   setTimeout(()=>{if(match===owner && matchEpoch===epoch && !match.over)restartElimRound(winner);},delay);
 }
-// …and a guest playing it out: the same banners and timings checkElimRound uses, from our side.
+// …and a guest playing it out, from our side.
 function mpApplyRound(e) {
   match.roundActive = false;
   match.roundWins = relPair(e.wins);
-  updateMatchHUD(); updateRoundScoreDisplay();
-  const w = e.winner ? relTeam(e.winner) : null;
-  const win = w === 'ally', col = win ? '#4cff4c' : '#ff5555';
-  if (!w) {
-    showAnnouncement('DRAW', e.timeoutSub || 'Round replayed', '#aaaaaa', 2500);
-    scheduleElimRestart(null);
-  } else if (e.final) {
-    showAnnouncement(win ? 'YOUR TEAM WINS!' : 'ENEMY WINS!', e.timeoutSub || `${match.roundWins.ally} – ${match.roundWins.enemy}`, col, 3000);
-    const m = match;   // the host's 'end' normally beats this — and PLAY AGAIN may have started another match by then
-    setTimeout(() => { if (match === m && !m.over) endMatch(w); }, 4000);
-  } else {
-    showAnnouncement(win ? 'ROUND WIN!' : 'ROUND LOST', e.timeoutSub || `Score ${match.roundWins.ally} – ${match.roundWins.enemy}`, col, 2500);
-    scheduleElimRestart(w);
-  }
+  elimRoundShow(e.winner ? relTeam(e.winner) : null, e.timeoutSub, 4000);      // (at the end the host's word normally beats this)
 }
 socket.on('matchEvent', ({ from, evt } = {}) => {
   if (!mpGuest() || !mpTeamMatch() || !evt || from !== pvpMatch.hostId || match.over) return;
@@ -63860,72 +63683,6 @@ socket.on('playerDied', data => {
     // Clear lingering buffs so bots resume normal AI
     abilityBuff=null; meleeAbilityBuff=null; pendingFanFire=null;
     document.getElementById('scope-overlay').style.display='none';
-    // Death replay is archived; proceed straight to live viewing or respawn.
-    startKillcam(data.killerId, data.weapon || resolveBot(data.killerId)?.weaponId);   // no-op if the local death started it (#42)
-    const ds = document.getElementById('death-screen');
-    if (!KILLCAM.active) ds.style.display='flex';
-    if (match && (match.type === 'elim' || match.jugg) && !match.over) {
-      // No respawn in elimination — wait for round to end
-      document.getElementById('death-msg').textContent = 'Waiting for round to end...';
-      ds.style.display = 'none';
-      watchEliminationRound();
-    } else if (match && match.tiebreaker) {
-      document.getElementById('death-msg').textContent = 'Tiebreaker — eliminated!';
-      // endMatch called via onEntityDied
-    } else if (match && match.type === 'arcade') {
-      document.getElementById('death-msg').textContent = 'Respawning in 2.5s...';
-      setTimeout(() => { ds.style.display = 'none'; }, 2400);
-    } else if (match && match.type === 'range') {
-      // Range mode: instant respawn (player shouldn't die here, but just in case)
-      ds.style.display = 'none';
-      isDead = false;
-      camera.position.set(0, 1.65, 38);
-      faceToward(0, 0);   // down the range, at the targets
-      socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-      requestPointerLockSafe();
-    } else if (match && match.type === 'boss') {
-      document.getElementById('death-msg').textContent = 'The Warden wins...';
-    } else if (match && match.type === 'br') {
-      // King of the Hill: onEntityDied (below) takes the life and brings you back. Never the loadout screen
-      if (match.cfg.squad) ds.style.display = 'none';
-      else {
-        const left = Math.max(0, (match.lives?.[myId] || 0) - 1);
-        document.getElementById('death-msg').textContent = left > 0 ? `Respawning in 4s · ${left} lives left` : 'You\'re out of lives — spectating';
-        if (left <= 0) afterDeath(1500, () => { ds.style.display = 'none'; enterSpectator(); });
-        else setTimeout(() => { ds.style.display = 'none'; }, 3800);
-      }
-    } else if (match && holdMode()) {
-      // D-Day / Last Stand: back at the bunker (or the farmhouse) after a few seconds, same weapons
-      const H = holdRespawn();
-      document.getElementById('death-msg').textContent = (match.type === 'laststand' && !lsAlliesUp()) ? 'Your team is down...' : `Respawning in ${H.ms / 1000}s...`;
-      if (!(match.type === 'laststand' && !lsAlliesUp())) afterDeath(H.ms, () => {   // (nobody left to stand with you: the match is ending)
-        if (!match || match.over || !isDead) return;
-        ds.style.display = 'none';
-        isDead = false;
-        camera.position.set(H.x, 1.65, H.z); // back to the bunker slit / the farmhouse
-        faceToward(H.fx, H.fz);   // toward the enemies
-        socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-        grantSpawnShield(3000);
-        requestPointerLockSafe();
-      });
-    } else if (match?.cfg?.autoRespawn) {
-      document.getElementById('death-msg').textContent = 'Respawning...';
-      afterDeath(1600, () => {
-        if (!match || match.over || !isDead) return;
-        ds.style.display = 'none';
-        isDead = false;
-        if (players[myId]) { players[myId].hp = matchMaxHp(); players[myId].dead = false; }
-        updateHealthHUD(matchMaxHp());
-        if (match.cfg.fixedKit === 'm4_tower') applyM4TowerKit();
-        const sp = placePlayerAtTeamSpawn(localPlayerTeam(), 28, 40);
-        socket.emit('readyRespawn', { x: sp.x, z: sp.z, mode: currentModeId() });
-        grantSpawnShield(1800);
-        requestPointerLockSafe();
-      });
-    } else if (!match || match.cfg?.type !== 'elim') {
-      document.getElementById('death-msg').textContent = 'Select your loadout...';
-      afterDeath(1500, () => { ds.style.display='none'; showLoadoutScreen('death'); });
-    }
   }
   if (remoteMeshes[data.targetId]) {
     if (data.killerId === myId && data.targetId !== myId) triggerFinisher(data.targetId, data.weapon || currentEquippedId(),myId,data.skin);
@@ -63942,27 +63699,25 @@ socket.on('playerDied', data => {
     if (confirmKill(data.targetId, botName)) showAnnouncement('ELIMINATED', botName, '#ff4444', 1400);
   }
   onEntityDied(data.targetId, data.killerId);
+  if (data.targetId === myId && !echoOfMine) afterMyDeath(data.killerId, data.weapon || resolveBot(data.killerId)?.weaponId);
 });
 socket.on('playerRespawned', p => {
   p = fromWire(p);
   _radLocal.delete(p.id);
   const exposure=_radVisual.get(p.id);if(exposure)exposure.until=0;
   if (p.autoRespawn && match?.type === 'campaign' && resolveBot(p.id)?.campaignActor) return;
-  // Elim modes (1v1, 2v2, 3v3): bots stay dead until the round ends. Ignore server auto-respawns.
-  if (p.autoRespawn && p.isBot && (match?.type === 'br' || match?.type === 'elim' || match?.jugg || match?.type === 'laststand' || match?.type === 'boss')) return;   // (Last Stand: the fallen come back when the wave is over)
+  if (p.autoRespawn && p.isBot && modeRules().botBack?.(resolveBot(p.id) || p) === false) return;   // (this mode brings its bots back itself, or not at all)
   if (players[p.id]?.dead) _killConfirms.delete(p.id);
   players[p.id]=p;
   if (p.id===myId) {
-    isDead = false;
     updateHealthHUD(p.hp || 300);
+    // You are back already (comeBack): this is only the server's word for it. It used to pull you back to the spot, some steps later.
+    if (p.clientSpawn && !isDead && performance.now() - cameBackAt < 3000) return;
+    isDead = false; hideDeathCard();
     resetCombatResources();
-    if (match && holdMode()) {
-      // D-Day / Last Stand: position already set by the respawn timer, just refresh HP
-      if (p.forcedReset) camera.position.set(p.x, eyeOnLand(p.x, p.z), p.z);
-    } else {
+    {
       // Always teleport to the player's team side — never trust server's center-ish spawn.
-      if (p.clientSpawn && match?.type === 'br') { /* you are already where brSpawnSpot put you, on the ground */ }
-      else if (p.forcedReset || p.clientSpawn) {
+      if (p.forcedReset || p.clientSpawn) {
         if (inLobby && window.PVP_NEXUS) { const home = window.PVP_NEXUS.spawn; camera.position.set(home.x, home.y, home.z); }   // (the lobby's way in is upstairs; the server only knows the ground)
         else camera.position.set(p.x, eyeOnLand(p.x, p.z), p.z);
         faceToward(0, 0);
@@ -66367,142 +66122,6 @@ function updateMeleeSwing(dt) {
 
 // ── Match system ───────────────────────────────────────────────────────────
 // ── 🎮 Arcade mode helpers ──────────────────────────────────────────────
-// Gun Game tier ladder (weak → strong → knife at the top to "win"). Player advances on each kill.
-const GUN_GAME_TIERS = [
-  'pistol', 'cycler', 'machine_pistol', 'sg8', 'mp40',
-  'ak20', 'sg8', 'srx', 'rpd', 'paintball',
-  'burst', 'flamethrower', 'vector', 'crossbow', 'lever',
-  'minigun', 'railgun', 'boombow', 'sg8', 'hand_cannon',
-  'knife', // final tier — kill with knife to win
-];
-const SPEEDRUN_KILL_GOAL = 20;
-
-// Called from startMatchRound once bots exist — handles each mode's start state
-function setupArcadeStart(subtype) {
-  if (!match) return;
-  switch (subtype) {
-    case 'gungame': {
-      // Everyone (player + bots) starts at tier 0
-      const startWeapon = GUN_GAME_TIERS[0];
-      for (const b of gameBots) {
-        match.gunTier[b.id] = 0;
-        b.weaponId = startWeapon; // force all bots to the starter weapon
-        b.team = 'enemy';         // FFA: every bot is hostile
-        if (players[b.id]) players[b.id].weaponId = startWeapon;
-      }
-      match.gunTier[myId] = 0;
-      forcePlayerWeapon(startWeapon);
-      showAnnouncement('🔫 GUN GAME', `Climb ${GUN_GAME_TIERS.length} weapon tiers · knife wins!`, '#ff44ff', 3000);
-      return;
-    }
-    case 'oitc': {
-      // One in the Chamber: force pistol everywhere, every shot 1-hit kill.
-      // Player gets 1 bullet; bots' fire is just their normal pistol cadence.
-      forcePlayerWeapon('pistol');
-      const idx = WEAPONS.findIndex(w => w.id === 'pistol');
-      if (idx >= 0) weaponAmmo[idx] = { ammo: 1, reserve: 0 };
-      // Force every bot to pistol too — and FFA them
-      for (const b of gameBots) {
-        b.weaponId = 'pistol';
-        b.team = 'enemy';
-        if (players[b.id]) players[b.id].weaponId = 'pistol';
-      }
-      // Override pistol damage to 999 while in this match — restored when match ends
-      const pw = WEAPONS.find(w => w.id === 'pistol');
-      if (pw) {
-        match._oitcOrigDmg = pw.damage;
-        pw.damage = 999;
-        if (currentWeapon && currentWeapon.id === 'pistol') currentWeapon.damage = 999;
-      }
-      updateAmmoHUD();
-      showAnnouncement('🎯 ONE IN THE CHAMBER', '1 bullet · 1-shot kill · refill on kill', '#ffcc22', 3000);
-      return;
-    }
-    case 'jugg': {
-      juggStart();                       // (the round, the roles and the boss bar: see JUGGERNAUT below)
-      return;
-    }
-    case 'infect': {
-      // 1 random bot starts as the zombie (uses knife) — others must survive
-      const startZombie = gameBots[Math.floor(Math.random() * gameBots.length)];
-      if (startZombie) {
-        match.infectedIds[startZombie.id] = true;
-        startZombie.weaponId = 'knife'; // melee-only zombie
-        startZombie.team = 'enemy';     // they hunt the player
-      }
-      showAnnouncement('🧟 INFECTION', 'Zombies infect on hit · last human wins!', '#44ff44', 3000);
-      return;
-    }
-    case 'sniper': {
-      forcePlayerWeapon('srx');
-      // Force bots to SR-X too
-      for (const b of gameBots) b.weaponId = 'srx';
-      showAnnouncement('🔭 SNIPER ONLY', 'SR-X only · long-range chess match', '#aaeeff', 3000);
-      return;
-    }
-    case 'piefight': {
-      // 🥧 Everyone wields the Cream Pie and nothing else. Pure dessert warfare.
-      forcePlayerWeapon('cream_pie', 'secondary');
-      for (const b of gameBots) {
-        b.weaponId = 'cream_pie';
-        b.team = 'enemy'; // FFA — everyone's fair game
-        if (players[b.id]) players[b.id].weaponId = 'cream_pie';
-      }
-      showAnnouncement('🥧 PIE FIGHT', 'Cream pies only · splat everyone · most pies wins!', '#ffcc66', 3000);
-      return;
-    }
-    case 'zombie': {
-      zombieStart();
-      return;
-    }
-    case 'dice': {
-      match.dice = { goal: DICE_GOAL, round: 0, score: { me: 0, bot: 0 }, phase: 'idle', kit: rngNewKit() };
-      for (const b of gameBots) b.team = 'enemy';
-      showAnnouncement('🎲 DICE DUEL', `You carry a dice: roll it in the fight for weapons (you can hold two) · rolling is free · first to ${DICE_GOAL}`, '#ffffff', 3000);
-      diceStartRound();
-      return;
-    }
-    case 'roulette': {
-      for (const b of gameBots) b.team = 'enemy';   // FFA — everyone is fair game
-      match.rouletteNext = Date.now() + ROULETTE_MS;
-      match.roulette = { kit: rngNewKit(), id: null };
-      showAnnouncement('🔄 WEAPON ROULETTE', `Everyone is dealt something new every ${ROULETTE_MS / 1000} s · bots get guns, you might get anything · most kills wins`, '#66ddff', 3000);
-      rouletteShuffle();
-      return;
-    }
-    case 'rumble': {
-      // 💥 Everyone has the RPG-7. The splash is the whole mode: ride your own blast.
-      forcePlayerWeapon('rpg');
-      for (const b of gameBots) {
-        b.weaponId = 'rpg'; b.primaryId = b.secondaryId = 'rpg'; b.team = 'enemy';
-        if (players[b.id]) players[b.id].weaponId = 'rpg';
-      }
-      showAnnouncement('💥 ROCKET RUMBLE', 'RPG-7 only · rocket-jump · most kills wins', '#ff7733', 3000);
-      return;
-    }
-    case 'speedrun': {
-      match.speedrunStart = 0;
-      match.speedrunKills = 0;
-      showAnnouncement('⏱️ SPEEDRUN', `Kill ${SPEEDRUN_KILL_GOAL} bots as fast as possible!`, '#ff8844', 3000);
-      // Personal best display
-      const pb = parseFloat(localStorage.getItem('pvp_speedrun_pb') || '0');
-      if (pb > 0) showAnnouncement('🏅 YOUR PB', `${pb.toFixed(1)}s`, '#ffcc44', 2200);
-      return;
-    }
-  }
-}
-
-function initArcadeMode(subtype) {
-  if (!match) return;
-  if (subtype === 'zombie') zombieDarken(true);   // the whole map goes dark the moment the match exists, countdown included
-  // Gun Game: everyone starts at tier 0
-  if (subtype === 'gungame') {
-    match.gunTier[myId] = 0;
-    // bots will get gun tiers after they spawn
-  }
-  // Juggernaut: match.jugg is made with the match; the first round is dealt by setupArcadeStart
-  // Infection: 1 random infected (set in startMatchRound after bots spawn)
-}
 
 // Override a player's primary weapon (used by sniper-only, gun-game, etc.)
 function forcePlayerWeapon(weaponId, slot = 'primary') {
@@ -66625,6 +66244,18 @@ function diceBotWantsReroll(own, opp, used) {
   return v + wobble < need;
 }
 
+MODE_RULES.dice = {
+  back: () => ({ text: 'A new round is about to start' }),
+  start() {
+    match.dice = { goal: DICE_GOAL, round: 0, score: { me: 0, bot: 0 }, phase: 'idle', kit: rngNewKit() };
+    for (const b of gameBots) b.team = 'enemy';
+    diceStartRound();
+  },
+  kill: (id, killer) => diceOnKill(id, killer),
+  clean: () => diceCleanup(),
+  bar() { const s = match.dice?.score || { me: 0, bot: 0 }; return [`YOU ${s.me} – ${s.bot} BOT`, modeName(), `FIRST TO ${DICE_GOAL}`]; },
+  score: () => `YOU ${match.dice.score.me} – ${match.dice.score.bot} BOT`,
+};
 function diceEnsureUi() {
   if (document.getElementById('dice-hud')) return;
   const st = document.createElement('style');
@@ -66898,7 +66529,7 @@ function diceNextRound() {
   // Everyone back on their feet, then a fresh round (diceStartRound resets health and takes the guns away).
   if (isDead) {
     isDead = false;
-    const dsc = document.getElementById('death-screen'); if (dsc) dsc.style.display = 'none';
+    hideDeathCard();
     const ws = document.getElementById('waiting-screen'); if (ws) ws.style.display = 'none';
   }
   placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
@@ -66932,6 +66563,18 @@ window.addEventListener('keydown', e => {
   diceRollMe();
 }, true);
 
+MODE_RULES.roulette = { ...PARTY,
+  start() {
+    for (const b of gameBots) b.team = 'enemy';
+    match.roulette = { kit: rngNewKit(), id: null };
+    match.rouletteNext = Date.now() + ROULETTE_MS;
+    showAnnouncement('WEAPON ROULETTE', `Something new for everyone every ${ROULETTE_MS / 1000} s · most kills wins`, '#66ddff', 3000);
+    rouletteShuffle();
+  },
+  clean: () => rngRestore(match.roulette),
+  tick() { if (match.roundActive && !isDead && Date.now() >= match.rouletteNext) { match.rouletteNext = Date.now() + ROULETTE_MS; rouletteShuffle(); } },
+  bar: () => [`KILLS: ${match.ffaKills[myId] || 0}`, `NEW GUNS IN ${Math.max(0, Math.ceil(((match.rouletteNext || Date.now() + ROULETTE_MS) - Date.now()) / 1000))}s`, matchClock()],
+};
 // 🔄 Roulette: everyone is dealt a random item, again every ROULETTE_MS. The bots get a gun from the pool (a bot can only
 // fight with one); you get a gun 70% of the time, a melee 15% and a utility 15%, from the same pool as the dice, gimmicks
 // included, into the same two-slot kit (it replaces the item you are not holding).
@@ -66958,46 +66601,6 @@ function rouletteShuffle() {
   playSoundEvent('hitmarker', { volume: 0.9, minGap: 0, tier: 'blue' });
 }
 
-// Advance a player's or bot's gun tier (called on any kill in Gun Game)
-function gunGameAdvance(killerId) {
-  if (match?.arcade !== 'gungame') return;
-  const cur = match.gunTier[killerId] || 0;
-  const next = cur + 1;
-  match.gunTier[killerId] = next;
-  if (killerId === myId) {
-    if (next >= GUN_GAME_TIERS.length) {
-      // Won! Last tier (knife) kill → victory
-      endMatch('ally', `🏆 GUN GAME WIN · You climbed the ladder!`);
-      return;
-    }
-    const newWeapon = GUN_GAME_TIERS[next];
-    if (newWeapon === 'knife') {
-      // Final tier — give them the knife as melee
-      const knifeIdx = MELEE_ITEMS.findIndex(m => m.id === 'knife');
-      if (knifeIdx >= 0) selectedMeleeIdx = knifeIdx;
-      activeSlot = 'melee';
-      showAnnouncement('⚔️ FINAL TIER', 'Get a knife kill to win!', '#ff44ff', 2500);
-    } else {
-      forcePlayerWeapon(newWeapon);
-      showAnnouncement(`TIER ${next + 1}/${GUN_GAME_TIERS.length}`, newWeapon.toUpperCase(), '#ff44ff', 1800);
-    }
-  } else {
-    // Bot got a kill — advance their weapon too so they keep up
-    const bot = gameBots.find(b => b.id === killerId);
-    if (bot) {
-      if (next >= GUN_GAME_TIERS.length) {
-        endMatch('enemy', `💀 ${players[killerId]?.name || 'A bot'} climbed the ladder first!`);
-        return;
-      }
-      const newWeapon = GUN_GAME_TIERS[next];
-      bot.weaponId = newWeapon;
-      if (players[bot.id]) players[bot.id].weaponId = newWeapon;
-      // Show a small notice so the player can see who's catching up
-      if (next >= 15) showAnnouncement('⚠️ THREAT', `${players[killerId]?.name || 'A bot'} reached tier ${next + 1}!`, '#ff8844', 1400);
-    }
-  }
-}
-
 function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
@@ -67020,18 +66623,14 @@ function initMatch() {
     timeLeft: cfg.timeLimit || 0,
     // King-of-the-Hill / BR: per-entity lives
     lives: {},                             // entityId → lives remaining
-    // 🎮 Arcade mode state
-    arcade: cfg.subtype || null,           // gungame | oitc | jugg | infect | sniper | speedrun
-    gunTier: {},                           // entityId → gun tier index (Gun Game)
-    juggernautId: null,                    // (the old crown-passing Juggernaut; now match.jugg)
-    jugg: cfg.subtype === 'jugg' ? { id: null, round: 0, wins: { hunters: 0, jugg: 0 }, bag: [], phase: 'wait', left: 0 } : null,   // 🛡️ the round state
-    infectedIds: {},                       // entityId → true (Infection: who's a zombie)
-    speedrunStart: 0,                      // timestamp first kill (Speedrun)
-    speedrunKills: 0,                      // (Speedrun)
+    arcade: cfg.subtype || null,           // which of the small modes (party-modes.js)
+    gunTier: {},                           // entityId → step of the ladder (Gun Game)
+    infectedIds: {},                       // entityId → true (Infection)
+    speedrunStart: 0, speedrunKills: 0,
     // Common
     active: false,
     over: false,
-    tiebreaker: false,
+    tiebreaker: null,                      // null: none, false: announced, true: the next death decides
     // This match's own tally for the end screen (myKills runs for the whole session)
     killsAtStart: myKills,
     deaths: 0,
@@ -67039,20 +66638,8 @@ function initMatch() {
     stats: newMatchStats(),                // shots, hits, headshots, damage, kills, per weapon
   };
   window.PVP_SUSHI?.matchStart(match);
-  // Init lives for BR mode
-  if (cfg.type === 'br') {
-    const livesEach = cfg.livesPerPlayer || 3;
-    match.lives[myId] = livesEach;
-    // Bot lives initialized after they spawn (in startMatchRound)
-  }
-  // 🎮 Init for arcade modes
-  if (cfg.type === 'arcade') initArcadeMode(cfg.subtype);
-  if (cfg.type === 'frontlines') initFrontlines();
-  if (cfg.type === 'laststand')  initLastStand();
-  if (cfg.type === 'boss')       initBoss();
-  if (cfg.type === 'dday')       initDDay();
-  if (cfg.type === 'range')      initRange();
-  if (cfg.type === 'wave_dash')  resetWaveDash();
+  _barSaid = {};
+  modeRules().init?.();
 }
 
 // ── Pre-round 5-second countdown, then fires callback ─────────────────────
@@ -67064,7 +66651,7 @@ function isLoadoutOpen() {
 
 function liveLoadoutOpen() { return loadoutMode==='live' && isLoadoutOpen(); }
 function liveLoadoutAllowed() {
-  return inLiveMatch() && !fixedKitModeActive() && ['elim','ffa','race'].includes(match.type);
+  return inLiveMatch() && !fixedKitModeActive() && !!modeRules().liveLoadout;
 }
 function openLiveLoadout() {
   if(!liveLoadoutAllowed()||isDead||isLoadoutOpen()||anyDialogOpen()||commsMenuOpen||KILLCAM.active||THEATER.active||pilotedVehicle)return false;
@@ -67087,7 +66674,7 @@ let countdownGeneration = 0;
 // 🧊 Between putting everyone on their spawns and the countdown showing there is a short wait. Nobody moves in it either: the round counts as counting
 // down from now, and anything that was carrying you (a blast, a slide, a jump, a grapple) ends where you spawned.
 function holdForRoundStart() {
-  if (!match || match.over || match.type === 'campaign' || match.type === 'backrooms') return;
+  if (!match || match.over || modeRules().own) return;
   countdownActive = true;
   slamState = null; playerYVel = 0; _extVel.x = 0; _extVel.z = 0; _grappleRide = null;
   window._slideUntil = 0; window._blastCarry = false;
@@ -67139,8 +66726,7 @@ function runCountdown(seconds, onDone) {
 }
 
 function startMatchRound() {
-  if (!match) return;
-  if (match.type === 'campaign' || match.type === 'backrooms') return;
+  if (!match || modeRules().own) return;
   const owner=match,epoch=matchEpoch;
   // Show countdown, then actually start
   const doStart = () => {
@@ -67154,8 +66740,7 @@ function startMatchRound() {
     if (isDead) {
       exitSpectator();
       document.getElementById('waiting-screen').style.display='none';
-      document.getElementById('death-screen').style.display='none';
-      isDead = false;
+      isDead = false; hideDeathCard();
       placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
       socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
       if(!liveLoadoutOpen())requestPointerLockSafe();
@@ -67163,66 +66748,10 @@ function startMatchRound() {
     socket.emit('mapStructureSync',{mapName:activeMapName,round:match.round || 1});
     match.roundActive = true;
     match.active = true;
+    match.viewClearUntil = performance.now() + 3000;
     if(liveLoadoutAllowed())expireSpawnShield();
     else grantSpawnShield(3000);
-    if (match.type === 'elim') {
-      match.aliveAllies  = new Set(gameBots.filter(b => b.team === 'ally'  && !b.dead).map(b => b.id));
-      match.aliveEnemies = new Set(gameBots.filter(b => b.team === 'enemy' && !b.dead).map(b => b.id));
-      match.playerAlive  = !isDead;
-      // 🧑‍🤝‍🧑 Track REMOTE HUMAN opponents too — they aren't in gameBots.
-      // An opponent on my team → aliveAllies; otherwise → aliveEnemies.
-      if (pvpMatch && pvpMatch.opponents) {
-        for (const opp of pvpMatch.opponents) {
-          if (!opp.socketId) continue;
-          if (opp.team === pvpMatch.team) match.aliveAllies.add(opp.socketId);
-          else                            match.aliveEnemies.add(opp.socketId);
-        }
-      }
-      // A guest simulates no bots — the host's live in `players` here (#48)
-      if (mpGuest()) for (const [pid, p] of Object.entries(players)) {
-        if (p && p.isBot && !p.dead) (p.team === 'ally' ? match.aliveAllies : match.aliveEnemies).add(pid);
-      }
-      resetKillChain();
-      _killfeedChains.clear();
-      match._aceRound = { remaining: new Set(match.aliveEnemies), total: match.aliveEnemies.size };
-      // Start the 60-second per-round timer
-      match.roundTimeLeft = match.cfg.roundTimeLimit || 0;
-      const subTxt = `First to ${match.cfg.winsNeeded} round wins`;
-      showAnnouncement(`ROUND ${match.round}`, subTxt, '#ffffff', 2800);
-    } else if (match.type === 'race') {
-      if (match.cfg.forcedMap === 'base_raid') {
-        showAnnouncement('BASE RAID', `Storm the compound · clear ${match.cfg.killGoal} guards`, '#55ffaa', 3200);
-      } else {
-        showAnnouncement('MATCH START', `First to ${match.cfg.killGoal} kills · ${formatMatchTime(match.cfg.timeLimit)}`, '#ffffff', 2800);
-      }
-    } else if (match.type === 'frontlines') {
-      showAnnouncement('FRONTLINES', 'Push the battle line to their base!', '#4cff4c', 2800);
-    } else if (match.type === 'dday') {
-      showAnnouncement('D-DAY', 'Defend the hill! Enemies incoming!', '#ff9944', 2800);
-      setTimeout(() => startDDayPhase('grenades'), 3000);
-    } else if (match.type === 'boss') {
-      startBossFight();
-    } else if (match.type === 'laststand') {
-      // laststand waves are managed by initLastStand / startNextWave
-    } else if (match.type === 'range') {
-      showAnnouncement(match.cfg.rangeTitle || 'SHOOTING RANGE', match.cfg.rangeSub || 'Hit the targets · No enemies!', '#44ddff', 2800);
-      grantSpawnShield(0);
-    } else if (match.type === 'obby') {
-      showAnnouncement('OBBY', '10 stages · double jump · lasers · floor kills', '#88ff99', 2800);
-      grantSpawnShield(0);
-    } else if (match.type === 'wave_dash') {
-      startWaveDash();
-      grantSpawnShield(0);
-    } else if (match.type === 'br') {
-      // Init bot lives now that bots exist
-      const livesEach = match.cfg.livesPerPlayer || 3;
-      for (const bot of gameBots) match.lives[bot.id] = livesEach;
-      showAnnouncement('👑 KING OF THE HILL', `${gameBots.length + 1} players · 3 lives each · last alive wins`, '#ffaa44', 3200);
-    } else if (match.type === 'arcade') {
-      setupArcadeStart(match.arcade);
-    } else {
-      showAnnouncement('MATCH START', `Most kills in ${formatMatchTime(match.cfg.timeLimit)}`, '#ffffff', 2800);
-    }
+    modeRules().start?.();
     updateMatchHUD();
     // 💡 The fun fact used to land 3 s into the fight, across the middle of the screen,
     // where nobody has time to read it. It now shows on the screens where you are
@@ -67294,285 +66823,17 @@ function clearFeed() {
   feed.innerHTML = '';
 }
 
+let _barSaid = {};      // what stands there: written (and translated) only when it changes
 function updateMatchHUD() {
   syncLiveLoadoutButton();
   if (!match) return;
-  if (match.type === 'campaign' || match.type === 'backrooms') { document.getElementById('match-hud').style.display = 'none'; return; }
-  const hud = document.getElementById('match-hud');
-  hud.style.display = 'flex';
-  const L = document.getElementById('match-left');
-  const C = document.getElementById('match-center');
-  const R = document.getElementById('match-right');
-  if (match.type === 'elim') {
-    const w = match.cfg.winsNeeded;
-    L.textContent = `YOUR TEAM  ${match.roundWins.ally}/${w}`;
-    // Show round number + round timer countdown (when active)
-    const t = match.roundTimeLeft;
-    if (match.roundActive && t != null && t > 0) {
-      C.textContent = `R${match.round}  ·  ${formatMatchTime(matchTimeUnlimited() ? Infinity : t)}`;
-      // Tint red in the last 10 seconds
-      C.style.color = !matchTimeUnlimited() && t < 10 ? '#ff5555' : '';
-    } else {
-      C.textContent = `R${match.round}`;
-      C.style.color = '';
-    }
-    R.textContent = `${match.roundWins.enemy}/${w}  ENEMY`;
-  } else if (match.type === 'race') {
-    const g = match.cfg.killGoal;
-    L.textContent = `ALLY  ${match.teamKills.ally}/${g}`;
-    C.textContent = formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft);
-    R.textContent = `${match.teamKills.enemy}/${g}  ENEMY`;
-  } else if (match.type === 'frontlines') {
-    L.textContent = 'ALLY ◀';
-    if (frontlineState) {
-      const pct = Math.round((frontlineState.z + 38) / 76 * 100);
-      const allyBlocks  = Math.round((100 - pct) / 20);
-      const enemyBlocks = Math.round(pct / 20);
-      C.textContent = `${'█'.repeat(allyBlocks)}${'░'.repeat(5-allyBlocks)}|${'░'.repeat(5-enemyBlocks)}${'█'.repeat(enemyBlocks)}`;
-    } else { C.textContent = '░░░░░|░░░░░'; }
-    R.textContent = '▶ ENEMY';
-  } else if (match.type === 'dday') {
-    const dd = ddayState;
-    L.textContent = dd ? `WAVE ${dd.wavesSent}/3` : '---';
-    C.textContent = dd ? `${dd.enemiesAlive} ENEMIES` : '---';
-    R.textContent = dd ? (dd.phase === 'complete' ? 'CLEAR!' : dd.phase.toUpperCase()) : '---';
-  } else if (match.type === 'boss') {
-    const B = match.boss, me = players[myId];
-    L.textContent = B ? `PHASE ${B.phase}/3` : '---';
-    C.textContent = B ? `${B.def.icon} ${B.def.name} ${Math.max(0, Math.ceil(B.bot.hp / B.bot.maxHp * 100))}%` : '---';
-    R.textContent = `HP ${me ? Math.max(0, Math.ceil(me.hp)) : 0}`;
-  } else if (match.type === 'laststand') {
-    const ls = lastStandState;
-    const left = ls ? gameBots.filter(b => b.zombie && !b.dead).length + (ls.toSpawn || 0) : 0;
-    const team = gameBots.filter(b => !b.zombie && b.team === 'ally');
-    L.textContent = ls ? `WAVE ${ls.wave}` : '---';
-    C.textContent = ls && ls.phase === 'fight' ? `🧟 ${left} LEFT` : ls ? `NEXT WAVE ${Math.max(0, Math.ceil((ls.nextWaveAt - Date.now()) / 1000))}s` : '---';
-    R.textContent = ls ? `TEAM ${team.filter(b => !b.dead).length + (isDead ? 0 : 1)}/${team.length + 1}` : '---';
-  } else if (match.type === 'range') {
-    L.textContent = `SHOTS ${rangeStats.shots}`;
-    C.textContent = match.cfg.rangeTitle || 'SHOOTING RANGE';
-    R.textContent = `ACC ${rangeStats.shots > 0 ? Math.round(rangeStats.hits / rangeStats.shots * 100) : 0}%`;
-  } else if (match.type === 'obby') {
-    L.textContent = `STAGE ${obbyStageIndex + 1}/${OBBY_STAGES.length || 10}`;
-    C.textContent = 'OBBY';
-    R.textContent = OBBY_STAGES[obbyStageIndex]?.name?.replace(/^\d+\/\d+\s+/, '') || 'FLOOR KILLS';
-  } else if (match.type === 'wave_dash') {
-    const score = match.waveScore || 0;
-    L.textContent = `SCORE ${score}`;
-    C.textContent = 'WAVE DASH';
-    R.textContent = `BEST ${Math.max(waveDash.best, score)}`;
-  } else if (match.type === 'br') {
-    const myLives = match.lives[myId] ?? 0;
-    const alive = Object.values(match.lives).filter(v => v > 0).length;
-    L.textContent = `❤️ ${myLives}/${match.cfg.livesPerPlayer || 3} LIVES`;
-    C.textContent = `👑 KING OF THE HILL`;
-    R.textContent = `${alive} PLAYERS ALIVE`;
-  } else if (match.type === 'arcade') {
-    const sub = match.arcade;
-    if (sub === 'gungame') {
-      const t = match.gunTier[myId] || 0;
-      L.textContent = `TIER ${t + 1}/${GUN_GAME_TIERS.length}`;
-      C.textContent = `🔫 GUN GAME`;
-      R.textContent = GUN_GAME_TIERS[t]?.toUpperCase() || '';
-    } else if (sub === 'speedrun') {
-      const elapsed = match.speedrunStart ? (Date.now() - match.speedrunStart) / 1000 : 0;
-      L.textContent = `KILLS ${match.speedrunKills}/${SPEEDRUN_KILL_GOAL}`;
-      C.textContent = `⏱️ ${elapsed.toFixed(1)}s`;
-      R.textContent = `PB ${localStorage.getItem('pvp_speedrun_pb') || '—'}s`;
-    } else if (sub === 'jugg') {
-      const J = match.jugg, w = match.cfg.winsNeeded;
-      L.textContent = `HUNTERS ${J ? J.wins.hunters : 0}/${w}`;
-      C.textContent = J && J.phase === 'fight' ? `🛡️ ROUND ${J.round} · ${formatMatchTime(matchTimeUnlimited() ? Infinity : J.left)}` : `🛡️ JUGGERNAUT`;
-      R.textContent = `${J ? J.wins.jugg : 0}/${w} JUGGERNAUT`;
-    } else if (sub === 'infect') {
-      const zCount = Object.keys(match.infectedIds).length;
-      L.textContent = `🧟 ${zCount} INFECTED`;
-      C.textContent = `INFECTION`;
-      R.textContent = match.infectedIds[myId] ? 'YOU ARE ZOMBIE' : 'YOU ARE HUMAN';
-    } else if (sub === 'zombie') {
-      const Z = match.zombie || { wave: 0, kills: 0 }, T = Z.tower;
-      if (T) {
-        const left = gameBots.filter(b => b.zombie && !b.dead).length;
-        L.textContent = Z.phase === 'story' ? 'THE RAID' : T.floor === 0 ? 'LOBBY' : T.floor === TOWER_FLOORS - 1 ? 'ROOF' : `FLOOR ${T.floor}/${TOWER_FLOORS - 2}`;
-        C.textContent = Z.phase === 'story' ? '🧟 ZOMBIE TOWER' : Z.phase === 'outro' ? '📻 CALLING IT IN' : Z.phase === 'horde' ? (T.radioDropped ? '📻 TAKE THE RADIO' : `🧟 HORDE ${T.hordeLeft + left}`) : `🧟 ${left + ((T.packs[T.floor] && T.packs[T.floor].toSpawn) || 0)} LEFT`;
-        R.textContent = Z.phase === 'horde' ? `GET OUT · KILLS ${Z.kills}` : `KILLS ${Z.kills}`;
-      } else {
-      L.textContent = Z.phase === 'story' ? 'THE RAID' : Z.wave ? `WAVE ${Z.wave}` : 'GET READY';
-      C.textContent = Z.phase === 'story' ? '🧟 ZOMBIE SURVIVAL' : `🧟 ${gameBots.filter(b => b.zombie && !b.dead).length + (Z.toSpawn || 0)} LEFT`;
-      const longMap = Math.max(getMapBoundsRect().halfX, getMapBoundsRect().halfZ) > 300;
-      R.textContent = `KILLS ${Z.kills}` + (longMap && Z.phase !== 'story' ? ` · ${Math.max(0, Math.round(getMapBoundsRect().halfZ - 62 - camera.position.z))} m` : '');
-      }
-    } else if (sub === 'dice') {
-      const d = match.dice || { score: { me: 0, bot: 0 }, goal: DICE_GOAL };
-      L.textContent = `YOU ${d.score.me} – ${d.score.bot} BOT`;
-      C.textContent = `🎲 DICE DUEL`;
-      R.textContent = `FIRST TO ${d.goal}`;
-    } else if (sub === 'roulette') {
-      const left = Math.max(0, Math.ceil(((match.rouletteNext || 0) - Date.now()) / 1000));
-      L.textContent = `KILLS: ${match.ffaKills[myId] || 0}`;
-      C.textContent = `🔄 NEW GUNS IN ${left}s`;
-      R.textContent = formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft);
-    } else if (sub === 'oitc') {
-      const idx = WEAPONS.findIndex(w => w.id === 'pistol');
-      const ammo = idx >= 0 ? weaponAmmo[idx]?.ammo : 0;
-      L.textContent = `BULLETS: ${ammo}`;
-      C.textContent = `🎯 ONE IN THE CHAMBER`;
-      R.textContent = `KILLS: ${match.ffaKills[myId] || 0}`;
-    } else {
-      L.textContent = `KILLS: ${match.ffaKills[myId] || 0}`;
-      C.textContent = `🎮 ARCADE`;
-      R.textContent = formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft);
-    }
-  } else {
-    const pk = match.ffaKills[myId] || 0;
-    const topBot = Object.entries(match.ffaKills).filter(([k]) => k !== myId).sort(([,a],[,b]) => b-a)[0];
-    L.textContent = `YOU: ${pk} kills`;
-    C.textContent = formatMatchTime(matchTimeUnlimited() ? Infinity : match.timeLeft);
-    R.textContent = topBot ? `TOP BOT: ${topBot[1]}` : '';
-  }
-}
-
-// 🎮 Handle a kill in an arcade mode
-function handleArcadeKill(targetId, killerId) {
-  if (!match) return;
-  const sub = match.arcade;
-  // Gun Game: each kill upgrades the killer's weapon tier
-  if (sub === 'gungame') {
-    if (killerId) gunGameAdvance(killerId);
-    // Also: auto-respawn the dead player/bot after 3s with their current tier
-    if (targetId === myId) scheduleArcadeRespawn();
-    else scheduleBotArcadeRespawn(targetId);
-    return;
-  }
-  // One in the Chamber: killer gets 1 bullet back, victim respawns
-  if (sub === 'oitc') {
-    if (killerId === myId) {
-      const idx = WEAPONS.findIndex(w => w.id === 'pistol');
-      if (idx >= 0) { weaponAmmo[idx] = { ammo: 1, reserve: 0 }; updateAmmoHUD(); }
-    }
-    // Score = ffaKills
-    match.ffaKills[killerId] = (match.ffaKills[killerId] || 0) + 1;
-    if (targetId === myId) scheduleArcadeRespawn();
-    else scheduleBotArcadeRespawn(targetId);
-    updateMatchHUD();
-    return;
-  }
-  // Juggernaut: a death inside a round settles the round, or does not; nobody respawns until the next one
-  if (sub === 'jugg') { juggOnKill(targetId, killerId); return; }
-  // Infection: if a zombie kills someone, that someone becomes a zombie
-  if (sub === 'infect') {
-    const killerIsZombie = match.infectedIds[killerId];
-    if (killerIsZombie && targetId !== myId) {
-      // Bot becomes zombie
-      match.infectedIds[targetId] = true;
-      const bot = resolveBot(targetId);
-      if (bot) { bot.weaponId = 'knife'; bot.team = 'enemy'; }
-      showAnnouncement('🧟 INFECTED', `${players[targetId]?.name || 'Someone'} turned!`, '#44ff44', 1600);
-    } else if (killerIsZombie && targetId === myId) {
-      // Player turned — they lose
-      endMatch('enemy', '🧟 INFECTED — You\'re a zombie now');
-      return;
-    }
-    // Check win condition: all bots infected = humans lost; no zombies left = humans won
-    const livingBots = gameBots.filter(b => !b.dead);
-    const allInfected = livingBots.every(b => match.infectedIds[b.id]);
-    const noZombies = livingBots.every(b => !match.infectedIds[b.id]);
-    if (allInfected && !isDead) {
-      endMatch('enemy', '🧟 LAST HUMAN STANDING... not quite');
-    } else if (noZombies) {
-      endMatch('ally', '🏆 ZOMBIES ELIMINATED');
-    }
-    if (targetId === myId) scheduleArcadeRespawn();
-    else scheduleBotArcadeRespawn(targetId);
-    return;
-  }
-  // Zombie Survival: you die and it is over; a zombie dies and it may drop something, then it is cleared away
-  if (sub === 'zombie') { zombieOnKill(targetId, killerId); return; }
-  // Dice duel: the one still standing took the round
-  if (sub === 'dice') { diceOnKill(targetId, killerId); return; }
-  // Sniper Only, Pie Fight, Roulette, Rocket Rumble: standard FFA kill counting + respawn.
-  // (Pie Fight had no branch at all: its kills were never counted and a dead player was never
-  // brought back.)
-  if (sub === 'sniper' || sub === 'piefight' || sub === 'roulette' || sub === 'rumble') {
-    match.ffaKills[killerId] = (match.ffaKills[killerId] || 0) + 1;
-    if (targetId === myId) scheduleArcadeRespawn();
-    else scheduleBotArcadeRespawn(targetId);
-    updateMatchHUD();
-    return;
-  }
-  // Speedrun: count player kills, time tracked, end at goal
-  if (sub === 'speedrun') {
-    if (killerId === myId) {
-      if (!match.speedrunStart) match.speedrunStart = Date.now();
-      match.speedrunKills++;
-      if (match.speedrunKills >= SPEEDRUN_KILL_GOAL) {
-        const elapsedSec = (Date.now() - match.speedrunStart) / 1000;
-        const pb = parseFloat(localStorage.getItem('pvp_speedrun_pb') || '0');
-        let pbMsg = '';
-        if (pb === 0 || elapsedSec < pb) {
-          localStorage.setItem('pvp_speedrun_pb', elapsedSec.toFixed(2));
-          pbMsg = '🏅 NEW PERSONAL BEST!';
-        } else {
-          pbMsg = `PB: ${pb.toFixed(1)}s (this: ${elapsedSec.toFixed(1)}s)`;
-        }
-        endMatch('ally', `⏱️ SPEEDRUN COMPLETE · ${elapsedSec.toFixed(2)}s\n${pbMsg}`);
-        return;
-      }
-    }
-    if (targetId === myId) {
-      // Speedrun fail
-      endMatch('enemy', `💀 SPEEDRUN FAILED · ${match.speedrunKills}/${SPEEDRUN_KILL_GOAL}`);
-      return;
-    }
-    if (targetId !== myId) scheduleBotArcadeRespawn(targetId);
-    updateMatchHUD();
-    return;
-  }
-}
-
-// Respawn the player after a brief delay (arcade modes are usually instant-respawn)
-function scheduleArcadeRespawn() {
-  setTimeout(() => {
-    if (!match || match.over || !isDead) return;
-    isDead = false;
-    const me = players[myId];
-    if (me) { me.hp = (match.juggernautId === myId) ? 1000 : 300; updateHealthHUD(me.hp); }
-    placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
-    grantSpawnShield(2000);
-    document.getElementById('death-screen').style.display = 'none';
-    document.getElementById('waiting-screen').style.display = 'none';
-    socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-    requestPointerLockSafe();
-  }, 2500);
-}
-function scheduleBotArcadeRespawn(botId) {
-  const bot = resolveBot(botId);
-  if (!bot) return;
-  setTimeout(() => {
-    if (!bot || match?.over) return;
-    const ang = Math.random() * Math.PI * 2;
-    const r = 30 + Math.random() * 15;
-    bot.x = Math.cos(ang) * r; bot.z = Math.sin(ang) * r;
-    bot.hp = (match.juggernautId === botId) ? 1000 : 300;
-    bot.dead = false; bot.prevHp = bot.hp; bot.stuckTimer = 0;
-    if (players[bot.id]) { players[bot.id].hp = bot.hp; players[bot.id].dead = false; }
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { botId: bot.id, x: bot.x, z: bot.z });
-  }, 2500);
-}
-
-function checkBrWin() {
-  if (!match || match.type !== 'br' || match.over) return;
-  // Count entities with lives > 0
-  let alive = 0;
-  let lastAliveId = null;
-  for (const [id, lives] of Object.entries(match.lives)) {
-    if (lives > 0) { alive++; lastAliveId = id; }
-  }
-  if (alive <= 1) {
-    if (lastAliveId === myId) endMatch('ally', '👑 LAST ONE STANDING!');
-    else endMatch('enemy', '💀 BETTER LUCK NEXT TIME');
-  }
+  const words = modeRules().bar?.();
+  document.getElementById('match-hud').style.display = words ? 'flex' : 'none';
+  if (!words) return;
+  ['match-left', 'match-center', 'match-right'].forEach((id, i) => {
+    if (_barSaid[id] !== words[i]) document.getElementById(id).textContent = _barSaid[id] = words[i];
+  });
+  if (_barSaid.color !== (words[3] || '')) document.getElementById('match-center').style.color = _barSaid.color = words[3] || '';
 }
 
 // 📰 Live kill feed (top right): "killer [weapon icon] [head] victim", newest on
@@ -68110,11 +67371,6 @@ function pushKillfeed(targetId, killerId) {
     .pol-mk b { font-size:25px;line-height:1.12;font-weight:900;text-shadow:0 2px 3px #000;overflow-wrap:anywhere; }
     .pol-mk small { color:#f0f1f5;font-size:11px;line-height:1.2;margin-top:3px; }
     @keyframes polMk { 0% { opacity:0;transform:translate(-50%,7px) scale(.94); } 9%,78% { opacity:1;transform:translateX(-50%); } 100% { opacity:0;transform:translate(-50%,-9px); } }
-    .pol-recap { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); z-index: 9400; pointer-events: none; text-align: center; font-family: 'Courier New', monospace; min-width: 260px; max-width: 90vw; padding: 10px 18px; background: rgba(12,6,8,0.78); border: 1px solid #7a2a2a; border-left: 4px solid #ff5a5a; border-radius: 4px; animation: polRecap 4.6s ease-out forwards; }
-    .pol-recap small { display: block; font-size: 13px; letter-spacing: 1px; color: #ff9a9a; }
-    .pol-recap b { display: block; font-size: 17px; letter-spacing: 2px; color: #fff; margin: 3px 0; }
-    .pol-recap span { display: block; font-size: 13px; letter-spacing: 0; color: #ffd0c8; }
-    @keyframes polRecap { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); } 8% { opacity: 1; transform: translateX(-50%); } 88% { opacity: 1; } 100% { opacity: 0; } }
     #countdown-number.cd-go { color: #7dff9a; text-shadow: 0 0 70px #7dff9a, 2px 2px 0 #000; animation: cdGo 0.7s ease-out forwards; }
     @keyframes cdGo { 0% { transform: scale(0.5); opacity: 0; } 25% { transform: scale(1.3); opacity: 1; } 55% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
     #ammo.low #ammo-count { animation: polAmmo 0.55s ease-out 1; display: inline-block; }
@@ -68126,7 +67382,7 @@ function pushKillfeed(targetId, killerId) {
       div[id$="-panel"] button:active:not(:disabled), #mode-screen button:active:not(:disabled), #shop-screen button:active:not(:disabled), #match-over-screen button:active:not(:disabled), #loadout-screen button:active:not(:disabled) { filter: brightness(0.9); }
       .skin-card { transition: filter 0.12s ease; } .skin-card:hover { filter: brightness(1.14); }
     }
-    @media (prefers-reduced-motion: reduce) { .pol-mk { animation:none; } .pol-recap, #countdown-number.cd-go, #ammo.low #ammo-count { animation-duration: 0.01s; } div[id$="-panel"] button { transition: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .pol-mk { animation:none; } #countdown-number.cd-go, #ammo.low #ammo-count { animation-duration: 0.01s; } div[id$="-panel"] button { transition: none; } }`;
   document.head.appendChild(s);
 })();
 const _pol = { mkEl: null, mkTimer: 0, rp: null };
@@ -68161,26 +67417,6 @@ function showKillBanner(count, ace, teamSize) {
   document.body.appendChild(el); _pol.mkEl = el;
   _pol.mkTimer = setTimeout(clearKillBanner, 2200);
 }
-// 💀 last hit: what finished you (the killer, the weapon, a headshot, how far away, and any tags the kill feed gave it)
-function polishMyDeath(killerId) {
-  resetKillChain();
-  const info = _killInfo[myId]; if (!info) return;
-  const hazard = info.cause === 'hazard' || !killerId;
-  let who = killerId && killerId !== myId ? ((players[killerId] && players[killerId].name) || (resolveBot(killerId) && resolveBot(killerId).name) || 'Enemy') : null;
-  const head = hazard ? I18N.t(info.label || 'ELIMINATED') : killerId === myId ? I18N.t('YOUR OWN DOING') : I18N.t('ELIMINATED BY {who}', { who });
-  const parts = [];
-  if (info.weapon) { try { parts.push(weaponDisplayName(info.weapon)); } catch (e) {} } else if (info.label && !hazard) parts.push(info.label);
-  if (info.head) parts.push(I18N.t('HEADSHOT'));
-  if (killerId && killerId !== myId) {
-    const km = remoteMeshes[killerId], b = resolveBot(killerId), kx = km ? km.position.x : b && b.x, kz = km ? km.position.z : b && b.z;
-    if (Number.isFinite(kx) && Number.isFinite(kz)) parts.push(Math.round(Math.hypot(camera.position.x - kx, camera.position.z - kz)) + ' m');
-  }
-  for (const tg of (info.tags || []).slice(0, 3)) { const s = String(tg).toUpperCase(); if (s && !parts.includes(I18N.t(s)) && s !== 'HEADSHOT') parts.push(I18N.t(s)); }
-  const old = document.querySelector('.pol-recap'); if (old) old.remove();
-  const el = document.createElement('div'); el.className = 'pol-recap'; el.setAttribute('data-no-i18n', '');
-  el.innerHTML = '<small></small><b></b><span></span>'; el.firstChild.textContent = I18N.t('LAST HIT'); el.querySelector('b').textContent = head; el.querySelector('span').textContent = parts.join(' · ');
-  document.body.appendChild(el); setTimeout(() => el.remove(), 4700);
-}
 // ⏱ reload progress: a thin bar under the crosshair for every reload; it turns green for the last tenth. (A weapon with an active-reload marker shows that instead.)
 function updateReloadProgress() {
   const st = _reloadSt, ar = document.getElementById('active-reload');
@@ -68211,7 +67447,7 @@ function onEntityDied(targetId, killerId) {
   if (targetId===myId) resetFragWindup();
   ragdollDeath(targetId);
   if (!match || match.over) return;
-  if (mpMatch() || match.type === 'br') {
+  if (mpMatch() || match.lives[targetId] != null) {
     // (King of the Hill too: a death played out here is echoed back by the server, and counted twice it cost two lives)
     // With other real players a death can reach us twice — played out here, then the
     // server's echo of it (#48). Once is a death; twice would be two kills.
@@ -68221,12 +67457,12 @@ function onEntityDied(targetId, killerId) {
   }
   pushKillfeed(targetId, killerId);
   feelNoteKill(targetId, killerId);
-  if (match.type === 'campaign') { window.PVP_UNDERWORLD?.death(targetId); return; }
+  if (modeRules().own) { modeRules().kill?.(targetId, killerId); return; }
   if (killerId === myId && targetId !== myId) {
     confirmKill(targetId, players[targetId]?.name || resolveBot(targetId)?.name);
     contractsOnKill(targetId);
   }
-  if (targetId === myId) { contractsOnDeath(); try { polishMyDeath(killerId); } catch (e) {} }
+  if (targetId === myId) contractsOnDeath();
   if (killerId && killerId !== targetId) matchScore[killerId] = (matchScore[killerId] || 0) + 1;
   if (targetId) matchDeaths[targetId] = (matchDeaths[targetId] || 0) + 1;
   if (match.tiebreaker) {
@@ -68235,157 +67471,7 @@ function onEntityDied(targetId, killerId) {
     else endMatch('ally', 'TIEBREAKER — You survived!');
     return;
   }
-  // ── 🎮 ARCADE MODES ──────────────────────────────────────────────────
-  if (match.type === 'arcade') {
-    handleArcadeKill(targetId, killerId);
-    return;
-  }
-  // ── 👑 KING OF THE HILL / BR mode ──────────────────────────────────────
-  if (match.type === 'br') {
-    if (match.cfg.squad) return;   // squads: public/squad-mode.js does the respawns, wipes and the win
-    // Decrement lives
-    const remaining = Math.max(0, (match.lives[targetId] || 0) - 1);
-    match.lives[targetId] = remaining;
-    // Show life update for player
-    if (targetId === myId) {
-      if (remaining > 0) {
-        showAnnouncement('💔 LIFE LOST', `${remaining}/${match.cfg.livesPerPlayer || 3} lives remaining`, '#ffaa44', 2000);
-        // Auto-respawn after 4s at random map position
-        setTimeout(() => {
-          if (!match || match.over || !isDead) return;
-          const at = brSpawnSpot();
-          isDead = false;
-          const me = players[myId];
-          if (me) { me.hp = 300; updateHealthHUD(300); }
-          camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
-          faceToward(0, 0);
-          grantSpawnShield(3000);
-          document.getElementById('death-screen').style.display = 'none';
-          document.getElementById('waiting-screen').style.display = 'none';
-          socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-          requestPointerLockSafe();
-        }, 4000);
-      } else {
-        showAnnouncement('💀 ELIMINATED', 'You\'re out of lives', '#ff2222', 3000);
-      }
-    } else {
-      // Bot died — respawn if it has lives left
-      const bot = resolveBot(targetId);
-      if (bot && remaining > 0) {
-        setTimeout(() => {
-          if (!bot || match?.over) return;
-          const at = brSpawnSpot();
-          bot.x = at.x; bot.z = at.z; bot.y = at.y;
-          bot.hp = 300; bot.dead = false; bot.prevHp = 300; bot.stuckTimer = 0;
-          if (players[bot.id]) { players[bot.id].hp = 300; players[bot.id].dead = false; }
-          syncBotMesh(bot, { visible: true, resetPose: true });
-          socket.emit('forceRespawnBot', { botId: bot.id, x: bot.x, z: bot.z });
-        }, 4000);
-      }
-    }
-    updateMatchHUD();   // (the "players alive" count)
-    checkBrWin();
-    return;
-  }
-  if (match.type === 'elim') {
-    if (targetId === myId) match.playerAlive = false;
-    else {
-      const b = gameBots.find(g => g.id === targetId);
-      if (b) {
-        if (b.team === 'ally')  match.aliveAllies.delete(targetId);
-        else                    match.aliveEnemies.delete(targetId);
-      } else {
-        // Remote HUMAN opponent died — remove from whichever set holds them
-        match.aliveAllies.delete(targetId);
-        match.aliveEnemies.delete(targetId);
-      }
-    }
-    checkElimRound();
-  } else if (match.type === 'race') {
-    if (mpGuest()) return;   // the host keeps the team score and sends it (#48)
-    // Credit kill to killer's team
-    if (killerId === myId) {
-      match.teamKills.ally++;
-    } else {
-      const kb = gameBots.find(g => g.id === killerId);
-      if (kb) { if (kb.team === 'ally') match.teamKills.ally++; else match.teamKills.enemy++; }
-      else if (players[killerId] && !players[killerId].isBot) {   // another real player (#48)
-        if (players[killerId].team === 'ally') match.teamKills.ally++; else match.teamKills.enemy++;
-      }
-    }
-    if (mpHost()) mpSend({ t: 'score', kills: absPair(match.teamKills) });
-    checkRaceWin();
-    updateMatchHUD();
-  } else if (match.type === 'frontlines') {
-    onFrontlinesKill(targetId, killerId);
-  } else if (match.type === 'boss') {
-    onBossKill(killerId, targetId);
-  } else if (match.type === 'laststand') {
-    onLastStandKill(killerId, targetId);
-  } else if (match.type === 'dday') {
-    onDDayKill(targetId, killerId);
-  } else if (match.type === 'range') {
-    if (targetId !== myId) {
-      RANGE_SESSION.kills++;
-      updateRangeHUD();
-      updateMatchHUD();
-      const rt = rangeTargets.find(r => r.id === targetId);
-      if (rt) {
-        rt.respawnAt = Date.now() + 2000;
-        const bot = resolveBot(targetId);
-        if (bot) bot.dead = true;
-        if (players[targetId]) players[targetId].dead = true;
-        const mesh = remoteMeshes[targetId];
-        if (mesh) mesh.rotation.x = Math.PI / 2; // tip target over
-      }
-    }
-    return; // never call endMatch in range mode
-  } else { // ffa
-    if (killerId === myId) match.ffaKills[myId] = (match.ffaKills[myId] || 0) + 1;
-    else {
-      const kb = gameBots.find(g => g.id === killerId);
-      if (kb) match.ffaKills[kb.id] = (match.ffaKills[kb.id] || 0) + 1;
-    }
-    updateMatchHUD();
-  }
-}
-
-function checkElimRound() {
-  if (!match || !match.roundActive) return;
-  const allyAlive  = match.playerAlive || match.aliveAllies.size  > 0;
-  const enemyAlive = match.aliveEnemies.size > 0;
-  if (allyAlive && enemyAlive) return; // round still ongoing
-  if (mpGuest()) return;   // with other real players the host calls rounds (#48)
-  match.roundActive = false;
-  if (!allyAlive && !enemyAlive) {
-    mpSendRound(null);
-    showAnnouncement('DRAW', 'Round replayed', '#aaaaaa', 2500);
-    scheduleElimRestart(null);
-  } else if (!enemyAlive) {
-    match.roundWins.ally++;
-    mpSendRound('ally');
-    updateMatchHUD();
-    updateRoundScoreDisplay();
-    if (match.roundWins.ally >= match.cfg.winsNeeded) {
-      showAnnouncement('YOUR TEAM WINS!', `${match.roundWins.ally} – ${match.roundWins.enemy}`, '#4cff4c', 3000);
-      setTimeout(() => endMatch('ally'), 3100);
-    } else {
-      showAnnouncement('ROUND WIN!', `Score ${match.roundWins.ally} – ${match.roundWins.enemy}`, '#4cff4c', 2500);
-      scheduleElimRestart('ally');
-    }
-  } else {
-    match.roundWins.enemy++;
-    mpSendRound('enemy');
-    updateMatchHUD();
-    updateRoundScoreDisplay();
-    if (match.roundWins.enemy >= match.cfg.winsNeeded) {
-      showAnnouncement('ENEMY WINS!', `${match.roundWins.ally} – ${match.roundWins.enemy}`, '#ff5555', 3000);
-      setTimeout(() => endMatch('enemy'), 3100);
-    } else {
-      showAnnouncement('ROUND LOST', `Score ${match.roundWins.ally} – ${match.roundWins.enemy}`, '#ff5555', 2500);
-      scheduleElimRestart('enemy');
-    }
-  }
+  modeRules().kill?.(targetId, killerId);
 }
 
 // ── Frontlines mode ───────────────────────────────────────────────────────
@@ -68402,6 +67488,21 @@ const FL_SECTORS = [
 const FL_WIN  = -36;  // ally wins when frontlineZ <= this
 const FL_LOSE =  36;  // enemy wins when frontlineZ >= this
 const FL_PUSH =  2.5; // units per kill
+const flBotSpot = bot => { const side = gameBots.filter(b => b.team === bot.team); return botSideSpawn(side.indexOf(bot), Math.max(side.length, 3), bot.team); };
+MODE_RULES.frontlines = {
+  teamMvp: true,
+  botBack: () => false,
+  back: () => ({ ms: 3000, place: teamSpawn(24, 38), shield: 3000 }),
+  init: () => initFrontlines(),
+  start() { showAnnouncement('FRONTLINES', 'Push the battle line to their base!', '#4cff4c', 2800); },
+  kill: (id, killer) => onFrontlinesKill(id, killer),
+  clean() { document.getElementById('frontline-hud').style.display = 'none'; },
+  bar() {
+    const them = Math.round((frontlineState.z + 38) / 76 * 5), cells = n => '█'.repeat(n) + '░'.repeat(5 - n);
+    return ['ALLY ◀', cells(5 - them) + '|' + [...cells(them)].reverse().join(''), '▶ ENEMY'];
+  },
+  score: () => `Your kills: ${Math.max(0, myKills - match.killsAtStart)}`,
+};
 
 function initFrontlines() {
   frontlineState = { z: 0 };
@@ -68437,66 +67538,19 @@ function updateFrontlineHUD() {
   });
 }
 
-function onFrontlinesKill(targetId, killerId) {
-  if (!frontlineState || !match) return;
-  const killerBot = gameBots.find(b => b.id === killerId);
-  const targetBot = resolveBot(targetId);
-  const killerIsAlly = killerId === myId || (killerBot && killerBot.team === 'ally');
-
-  if (killerIsAlly) frontlineState.z = Math.max(-38, frontlineState.z - FL_PUSH);
-  else              frontlineState.z = Math.min( 38, frontlineState.z + FL_PUSH);
-
-  updateMatchHUD();
-  updateFrontlineHUD();
-
-  // Win/lose check
-  if (frontlineState.z <= FL_WIN) {
-    showAnnouncement('BASE CAPTURED!', 'Your team pushed to the enemy base!', '#4cff4c', 3000);
-    setTimeout(() => endMatch('ally', 'FRONTLINE REACHED ENEMY BASE'), 3100);
-    return;
-  }
-  if (frontlineState.z >= FL_LOSE) {
-    showAnnouncement('BASE LOST!', 'Enemy pushed through to your base!', '#ff5555', 3000);
-    setTimeout(() => endMatch('enemy', 'FRONTLINE REACHED YOUR BASE'), 3100);
-    return;
-  }
-
-  // Auto-respawn dead bots after 3 s
-  if (targetBot) {
-    setTimeout(() => {
-      if (!match || match.over || !targetBot.dead) return;
-      const idx = gameBots.filter(b => b.team === targetBot.team).indexOf(targetBot);
-      const total = gameBots.filter(b => b.team === targetBot.team).length;
-      // Re-roll a fresh randomized spawn so respawning bots don't conga-line
-      // back onto the exact slot they died at.
-      const sp = botSideSpawn(idx, Math.max(total, 3), targetBot.team);
-      targetBot.dead = false; targetBot.hp = 300; targetBot.prevHp = 300; targetBot.stuckTimer = 0;
-      targetBot.weaponId = targetBot.spawnWeaponId || targetBot.weaponId;
-      targetBot.x = sp.x; targetBot.z = sp.z;
-      if (players[targetBot.id]) {
-        players[targetBot.id].hp = 300;
-        players[targetBot.id].dead = false;
-        players[targetBot.id].weaponId = targetBot.weaponId;
-      }
-      syncBotMesh(targetBot, { visible: true, resetPose: true });
-      socket.emit('forceRespawnBot', { id: targetBot.id, x: targetBot.x, z: targetBot.z, weaponId: targetBot.weaponId });
-    }, 3000);
-  }
-
-  // Player auto-respawns in frontlines
-  if (targetId === myId) {
-    setTimeout(() => {
-      if (!match || match.over || !isDead) return;
-      isDead = false;
-      placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
-      socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-      grantSpawnShield(3000);
-      requestPointerLockSafe();
-    }, 3000);
-  }
+function onFrontlinesKill(targetId) {
+  const F = frontlineState; if (!F || F.done) return;
+  // The line moves against the side of whoever fell (a fall off the map too).
+  const ours = targetId === myId || (resolveBot(targetId) || players[targetId])?.team === 'ally';
+  F.z = Math.max(-38, Math.min(38, F.z + (ours ? FL_PUSH : -FL_PUSH)));
+  updateMatchHUD(); updateFrontlineHUD();
+  F.done = F.z <= FL_WIN ? 'ally' : F.z >= FL_LOSE ? 'enemy' : null;
+  if (F.done === 'ally') showAnnouncement('BASE CAPTURED!', 'Your team pushed to the enemy base!', '#4cff4c', 3000);
+  else if (F.done) showAnnouncement('BASE LOST!', 'Enemy pushed through to your base!', '#ff5555', 3000);
+  if (F.done) inMatch(3100, () => endMatch(F.done, F.done === 'ally' ? 'FRONTLINE REACHED ENEMY BASE' : 'FRONTLINE REACHED YOUR BASE'));
+  else if (targetId !== myId) botUpIn(3000, targetId, flBotSpot);
 }
 
-// ── Last Stand stubs (not yet implemented) ─────────────────────────────────
 // ═════════════════════════════════════════════════════════════════════
 // 🤖 BOSS FIGHT: THE WARDEN. One against one: you, and a giant stationary robot that is every weapon at once. It cannot move, so the fight is
 // about where YOU stand: a minigun arm (a long stream you can strafe), a missile pod (arcing salvos that land where you were), a mortar (red
@@ -68604,7 +67658,20 @@ function bossBarUi() {
   U.fill.style.width = pct; U.ghost.style.width = pct;
   U.num.textContent = Math.ceil(hp).toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US'); U.num.style.textAlign = 'center';
 }
-function initBoss() { match.boss = null; }
+MODE_RULES.boss = {
+  botBack: () => false,
+  back: () => ({ text: 'The boss still stands' }),
+  start: () => startBossFight(),
+  kill: (id, killer) => onBossKill(killer, id),
+  tick(dt) { if (match.roundActive) updateBoss(dt); },
+  clean: () => bossCleanup(),
+  bar() {
+    const B = match.boss;
+    return B ? [`PHASE ${B.phase}/3`, `${B.def.name} ${bossLeft(B)}%`, `HP ${Math.max(0, Math.ceil(players[myId]?.hp || 0))}`] : ['', bossDef().name, ''];
+  },
+  score: () => match.boss ? `${match.boss.def.name}: ${bossLeft(match.boss)}% left  ·  Phase ${match.boss.phase}/3` : '',
+};
+const bossLeft = B => Math.max(0, Math.ceil(B.bot.hp / B.bot.maxHp * 100));
 function startBossFight() {
   const D = bossDef(), hp = D.hp, id = `boss_${D.id}_${Date.now()}`;
   const pData = { id, name: D.name, isBot: true, team: 'enemy', weaponId: null, ownerId: myId, skin: 'default', x: BOSS.pos[0], y: 1, z: BOSS.pos[1], rotY: 0, rotX: 0, hp, maxHp: hp, dead: false, kills: 0, deaths: 0 };
@@ -68624,16 +67691,19 @@ function startBossFight() {
   showAnnouncement(D.name, D.intro, D.color, 3200);
   bossBarUi();
 }
+// Everything it has in the air and on the floor.
+function bossPutAway(B) {
+  B.def.cleanup?.(B);
+  const beam = B.beam;
+  for (const o of [...B.proj, ...B.marks, ...B.waves, ...B.pools, ...(beam ? [beam] : [])]) scene.remove(o.mesh);
+  for (const m of beam ? [beam.core, ...(beam.extra || [])] : []) if (m) scene.remove(m);
+  for (const list of [B.proj, B.marks, B.waves, B.pools]) list.length = 0;
+  B.beam = null;
+}
 function bossCleanup() {
   const B = match && match.boss; if (!B) return;
-  B.def.cleanup?.(B);
-  for (const q of B.proj) scene.remove(q.mesh);
-  for (const m of B.marks) scene.remove(m.mesh);
-  for (const w of B.waves) scene.remove(w.mesh);
-  for (const w of B.pools) scene.remove(w.mesh);
-  if (B.beam) { scene.remove(B.beam.mesh); if (B.beam.core) scene.remove(B.beam.core); for (const x of (B.beam.extra || [])) scene.remove(x); }
-  B.proj.length = 0; B.marks.length = 0; B.waves.length = 0; B.pools.length = 0; B.beam = null;
-  try { juggBossUi().root.style.display = 'none'; } catch (e) {}
+  bossPutAway(B);
+  juggBossUi().root.style.display = 'none';
   zombieRemove(B.bot);
   match.boss = null;
 }
@@ -69027,27 +68097,21 @@ function updateBoss(dt) {
   updateMatchHUD();
 }
 function onBossKill(killerId, targetId) {
-  const B = match && match.boss; if (!B) return;
-  if (targetId === myId) {                                                                     // you fell: it wins
-    B.def.cleanup?.(B);
-    B.done = true; const m = match;
-    showAnnouncement('DEFEAT', `${B.def.name} stands`, '#ff4444', 2600);
-    setTimeout(() => { if (match === m && !m.over) endMatch('enemy', `${B.def.icon} ${B.def.name} stands · it was down to ${Math.max(0, Math.round(B.bot.hp / B.bot.maxHp * 100))}%`); }, 1800);
+  const B = match && match.boss; if (!B || B.done) return;
+  const { def } = B, won = targetId === B.bot.id;
+  if (!won && targetId !== myId) return;
+  B.done = true;
+  if (!won) {
+    def.cleanup?.(B);
+    showAnnouncement('DEFEAT', `${def.name} stands`, '#ff4444', 2600);
+    inMatch(1800, () => endMatch('enemy', `${def.name} stands · it was down to ${bossLeft(B)}%`));
     return;
   }
-  if (targetId === B.bot.id) {                                                                 // it falls
-    B.def.cleanup?.(B);
-    B.done = true; const m = match, at = _bossWorld(B.mesh);
-    for (const q of B.proj) scene.remove(q.mesh); B.proj.length = 0;
-    for (const k of B.marks) scene.remove(k.mesh); B.marks.length = 0;
-    for (const w of B.waves) scene.remove(w.mesh); B.waves.length = 0;
-    for (const w of B.pools) scene.remove(w.mesh); B.pools.length = 0;
-    if (B.beam) { scene.remove(B.beam.mesh); if (B.beam.core) scene.remove(B.beam.core); for (const x of (B.beam.extra || [])) scene.remove(x); B.beam = null; }
-    showAnnouncement('VICTORY', B.def.win, '#4cff4c', 3200);
-    for (let i = 0; i < 9; i++) setTimeout(() => { if (match !== m) return; spawnExplosion(new THREE.Vector3(at.x + (Math.random() - 0.5) * 8, 2 + Math.random() * 9, at.z + (Math.random() - 0.5) * 6)); }, i * 260);
-    const secs = Math.round((Date.now() - B.started) / 1000);
-    setTimeout(() => { if (match === m && !m.over) endMatch('ally', `${B.def.icon} ${B.def.win} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`); }, 3400);
-  }
+  const at = _bossWorld(B.mesh), secs = Math.round((Date.now() - B.started) / 1000);
+  bossPutAway(B);
+  showAnnouncement('VICTORY', def.win, '#4cff4c', 3200);
+  for (let i = 0; i < 9; i++) inMatch(i * 260, () => spawnExplosion(new THREE.Vector3(at.x + (Math.random() - 0.5) * 8, 2 + Math.random() * 9, at.z + (Math.random() - 0.5) * 6)));
+  inMatch(3400, () => endMatch('ally', `${def.win} · ${formatMatchTime(secs)}`));
 }
 
 // ═════════════════════════════════════════════════════════════════════
@@ -69059,6 +68123,20 @@ function onBossKill(killerId, targetId) {
 // ═════════════════════════════════════════════════════════════════════
 const LS_PLAYER = [0, 0], LS_ALLIES = [[-6, -3], [6, -3], [0, 5]];
 const LS_FIRST_MS = 5000, LS_BREAK_MS = 7000, LS_CAP = 30, LS_HEAL = 60, LS_RESPAWN_MS = 6000, LS_MAX_MS = 75000;
+MODE_RULES.laststand = {
+  botBack: () => false,      // (the fallen come back when the wave is over)
+  back: () => lsAlliesUp() ? { ms: LS_RESPAWN_MS, place() { camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30); }, shield: 3000 } : { text: 'Your whole team is down' },
+  init: () => initLastStand(),
+  kill: (id, killer) => onLastStandKill(killer, id),
+  tick(dt) { if (match.roundActive) updateLastStand(dt); },
+  clean: () => lsCleanup(),
+  bar() {
+    const L = lastStandState, team = gameBots.filter(b => !b.zombie && b.team === 'ally'), next = Math.max(0, Math.ceil((L.nextWaveAt - Date.now()) / 1000));
+    return [L.wave ? `WAVE ${L.wave}` : modeName(), L.phase === 'fight' ? `${zombiesUp() + L.toSpawn} LEFT` : L.started ? `NEXT WAVE ${next}s` : 'GET READY', `TEAM ${team.filter(b => !b.dead).length + (isDead ? 0 : 1)}/${team.length + 1}`];
+  },
+  score: () => `Waves survived: ${Math.max(0, lastStandState.wave - 1)}  ·  Zombies killed: ${lastStandState.kills}  ·  Best: wave ${lastStandState.best}`,
+};
+const zombiesUp = () => gameBots.reduce((n, b) => n + (b.zombie && !b.dead ? 1 : 0), 0);
 function lsWaveSize(w) { return Math.round(zombieWaveSize(w) * 1.5); }       // four of you: more of them
 function initLastStand() {
   let best = 0; try { best = parseInt(localStorage.getItem('pvp_laststand_best') || '0', 10) || 0; } catch (e) {}
@@ -69066,16 +68144,15 @@ function initLastStand() {
   match.zombie = { wave: 0, kills: 0, n: 0, tower: null, storyLock: false };   // (zombieSpawn counts its zombies on this)
 }
 function lsAlliesUp() { return gameBots.some(b => !b.zombie && b.team === 'ally' && !b.dead); }
-function lsCleanup() { for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b); lastStandState = null; }
+function lsCleanup() { for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b); }      // (the state stays: the rankings read the wave from it after the match)
 function lsWipeCheck() {
   const L = lastStandState;
   if (!L || !match || match.over || L.wiped || !isDead || lsAlliesUp()) return;
   L.wiped = true;
-  setTimeout(() => {
-    if (!match || match.over) return;
+  inMatch(900, () => {
     showAnnouncement('OVERRUN', `Your team is down · wave ${L.wave}`, '#ff2222', 3000);
-    setTimeout(() => { if (match && !match.over) endMatch('enemy', `🧟 OVERRUN on wave ${L.wave} · ${L.kills} zombies killed`); }, 1600);
-  }, 900);
+    inMatch(1600, () => endMatch('enemy', `OVERRUN on wave ${L.wave} · ${L.kills} zombies killed`));
+  });
 }
 function onLastStandKill(killerId, targetId) {
   const L = lastStandState; if (!L || !match) return;
@@ -69083,7 +68160,7 @@ function onLastStandKill(killerId, targetId) {
   if (bot && bot.zombie) {
     L.kills++; match.zombie.kills = L.kills;
     if (killerId === myId) match.ffaKills[myId] = (match.ffaKills[myId] || 0) + 1;
-    setTimeout(() => zombieRemove(bot), 2600);                  // the body lies there a moment
+    inMatch(2600, () => zombieRemove(bot));                  // the body lies there a moment
     updateMatchHUD();
     return;
   }
@@ -69119,7 +68196,7 @@ function updateLastStand(dt) {
     showAnnouncement('LAST STAND', 'Hold the farmhouse · your team is with you', '#ff9944', 2800);
   }
   lsWipeCheck();
-  const alive = gameBots.filter(b => b.zombie && !b.dead).length;
+  const alive = zombiesUp();
   if (L.phase === 'break') {
     if (now >= L.nextWaveAt) {
       L.wave++; L.phase = 'fight'; L.toSpawn = lsWaveSize(L.wave); L.waveStartedAt = now; L.nextSpawnAt = now; match.zombie.wave = L.wave;
@@ -69158,27 +68235,31 @@ const DDAY_SPAWN_Z   = -70;      // the attackers' start (inside the north spawn
 const DDAY_SPREAD    = 96;       // how wide they line up
 const DDAY_WAVES     = [12, 12, 26];
 
+MODE_RULES.dday = {
+  teamMvp: true,
+  botBack: bot => bot.team === 'ally',      // the gunners come back, the troops they stop do not
+  back: () => ({ ms: 3000, place() { camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); }, shield: 3000 }),
+  init: () => initDDay(),
+  start() { showAnnouncement('D-DAY', 'Defend the hill! Enemies incoming!', '#ff9944', 2800); inMatch(3000, () => startDDayPhase('grenades')); },
+  kill: (id, killer) => onDDayKill(id, killer),
+  tick(dt) { if (ddayGrenades.length) updateDDayGrenades(dt); },
+  clean() {
+    for (const g of ddayGrenades) scene.remove(g.mesh);
+    ddayGrenades.length = 0;
+    document.getElementById('dday-hud').style.display = 'none';
+  },
+  bar() {
+    const D = ddayState, left = ddayTroopsUp(), coming = DDAY_WAVES.slice(D.wavesSent).reduce((a, n) => a + n, 0);
+    return [`WAVE ${D.wavesSent}/3`, D.wavesSent ? `${left} ENEMIES` : 'GET READY', coming ? `${coming} MORE COMING` : left ? 'LAST WAVE' : 'CLEAR!'];
+  },
+  score: () => `Waves survived: ${ddayState.wavesSent}/3  ·  Enemies killed: ${ddayState.totalKills}`,
+};
+const ddayTroopsUp = () => gameBots.reduce((n, b) => n + (b.team === 'enemy' && !b.dead ? 1 : 0), 0);
 function initDDay() {
-  ddayState = {
-    phase: 'prep',
-    wavesSent: 0,
-    enemiesAlive: 0,
-    totalKills: 0,
-    wave2Timer: null,
-    wave3Timer: null,
-  };
-  // Switch to battlefield map
+  ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0 };
   activateMap('battlefield');
-  // Mark ally bots as stationary turrets and give them MG42
-  for (const bot of gameBots) {
-    if (bot.team === 'ally') {
-      bot.state = 'turret';
-      bot.weaponId = 'mg42';
-    }
-  }
-  // Show the D-Day HUD
-  const hud = document.getElementById('dday-hud');
-  if (hud) hud.style.display = 'flex';
+  for (const bot of gameBots) if (bot.team === 'ally') { bot.state = 'turret'; bot.weaponId = 'mg42'; }
+  document.getElementById('dday-hud').style.display = 'flex';
   updateMatchHUD();
 }
 
@@ -69188,17 +68269,17 @@ function startDDayPhase(phase) {
   if (phase === 'grenades') {
     spawnDDayGrenadeRain();
     showAnnouncement('INCOMING FIRE!', 'Grenade barrage — take cover!', '#ff4444', 3000);
-    setTimeout(() => startDDayPhase('wave1'), 5000);
+    inMatch(5000, () => startDDayPhase('wave1'));
   } else if (phase === 'wave1') {
     ddayState.wavesSent = 1;
     showAnnouncement('WAVE 1', `${DDAY_WAVES[0]} troops charging the hill!`, '#ff9944', 2800);
     spawnDDayWave(DDAY_WAVES[0], 1);
-    ddayState.wave2Timer = setTimeout(() => startDDayPhase('wave2'), 10000);
+    inMatch(10000, () => startDDayPhase('wave2'));
   } else if (phase === 'wave2') {
     ddayState.wavesSent = 2;
     showAnnouncement('WAVE 2', `${DDAY_WAVES[1]} more troops incoming!`, '#ff7722', 2800);
     spawnDDayWave(DDAY_WAVES[1], 2);
-    ddayState.wave3Timer = setTimeout(() => startDDayPhase('wave3'), 30000);
+    inMatch(30000, () => startDDayPhase('wave3'));
   } else if (phase === 'wave3') {
     ddayState.wavesSent = 3;
     showAnnouncement('FINAL WAVE', `${DDAY_WAVES[2]} troops — HOLD THE LINE!`, '#ff2222', 3000);
@@ -69242,43 +68323,21 @@ function spawnDDayWave(count, waveNum) {
     // skin was missing here while pData has one, so other clients rendered
     // Troopers as Recruits — now visibly so, with seeded hair and a kit (#50).
     botList.push({ id, name: pData.name, team: 'enemy', weaponId, spawnX: xPos, spawnZ: zPos, skin: pData.skin });
-    ddayState.enemiesAlive++;
   }
   socket.emit('spawnBots', botList);
 }
 
-function onDDayKill(targetId, killerId) {
-  if (!ddayState || !match) return;
-  const targetBot = resolveBot(targetId);
-  if (targetBot && targetBot.team === 'enemy') {
-    ddayState.enemiesAlive = Math.max(0, ddayState.enemiesAlive - 1);
-    ddayState.totalKills = (ddayState.totalKills || 0) + 1;
-    updateMatchHUD();
-    // Win check: all 3 waves sent AND no enemies alive
-    if (ddayState.wavesSent >= 3 && ddayState.enemiesAlive === 0 && ddayState.phase === 'final') {
-      ddayState.phase = 'complete';
-      setTimeout(() => {
-        if (!match.over) {
-          showAnnouncement('VICTORY!', 'The hill is defended! Operation successful!', '#4cff4c', 3000);
-          setTimeout(() => endMatch('ally', 'All enemy waves repelled'), 3200);
-        }
-      }, 1500);
-    }
-  }
-  if (targetId === myId) {
-    // Player died — D-Day doesn't auto-respawn; show loadout like normal
-    // endMatch is NOT triggered just by player death — allies can still hold
-  }
-  // Lose: all ally turret bots wiped out (player can respawn but bunkers are empty)
-  const allyBotsAlive = gameBots.some(b => b.team === 'ally' && !b.dead);
-  if (!allyBotsAlive && !match.over) {
-    setTimeout(() => {
-      if (!match.over) {
-        showAnnouncement('BUNKERS LOST', 'All gunners eliminated!', '#ff2222', 3000);
-        setTimeout(() => endMatch('enemy', 'All defenders eliminated'), 3100);
-      }
-    }, 1500);
-  }
+function onDDayKill(targetId) {
+  const D = ddayState; if (!D || D.phase === 'done') return;
+  if (resolveBot(targetId)?.team === 'enemy') { D.totalKills++; updateMatchHUD(); }
+  const held = D.phase === 'final' && !ddayTroopsUp(), lost = !gameBots.some(b => b.team === 'ally' && !b.dead);
+  if (!held && !lost) return;
+  D.phase = 'done';
+  inMatch(1500, () => {
+    if (held) showAnnouncement('VICTORY!', 'The hill is defended! Operation successful!', '#4cff4c', 3000);
+    else showAnnouncement('BUNKERS LOST', 'All gunners eliminated!', '#ff2222', 3000);
+    inMatch(3100, () => endMatch(held ? 'ally' : 'enemy', held ? 'All enemy waves repelled' : 'All defenders eliminated'));
+  });
 }
 
 function spawnDDayGrenadeRain() {
@@ -69300,44 +68359,13 @@ function spawnDDayGrenadeRain() {
 
 function updateDDayGrenades(dt) {
   for (let i = ddayGrenades.length - 1; i >= 0; i--) {
-    const g = ddayGrenades[i];
+    const g = ddayGrenades[i], at = g.mesh.position;
     if (g.delay > 0) { g.delay -= dt; continue; }
-    g.mesh.position.y += g.vy * dt;
-    if (g.mesh.position.y <= 0.08) {
-      // Grenade landed — flash effect
-      const lx = g.mesh.position.x, lz = g.mesh.position.z;
-      scene.remove(g.mesh);
-      ddayGrenades.splice(i, 1);
-      // Visual explosion ring
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.1, 0.5, 12),
-        new THREE.MeshBasicMaterial({ color: 0xff6600, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(lx, 0.05, lz);
-      scene.add(ring);
-      let rt = 0;
-      function ringTick() {
-        rt += 0.04;
-        ring.scale.setScalar(1 + rt * 6);
-        ring.material.opacity = Math.max(0, 0.85 - rt * 2.2);
-        if (rt < 0.4) requestAnimationFrame(ringTick);
-        else scene.remove(ring);
-      }
-      requestAnimationFrame(ringTick);
-    }
+    at.y += g.vy * dt;
+    if (at.y > 0.08) continue;
+    scene.remove(g.mesh); ddayGrenades.splice(i, 1);
+    spawnAbilityAOEFX(at.clone().setY(0.1), 1.6, 0xff6600);
   }
-}
-
-function updateDDay(dt) {
-  if (!ddayState || !match || match.over) return;
-  if (ddayGrenades.length) updateDDayGrenades(dt);
-}
-
-function updateRoundScoreDisplay() {
-  if (!match) return;
-  const el = document.getElementById('round-score-display');
-  if (el) el.textContent = `${match.roundWins.ally} – ${match.roundWins.enemy}`;
 }
 
 function restartElimRound(lastWinner) {
@@ -69372,155 +68400,41 @@ function restartElimRound(lastWinner) {
     syncBotMesh(bot, { visible: true, resetPose: true });
     socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, weaponId: bot.weaponId });
   }
-  setTimeout(() => startMatchRound(), 1200);
-}
-
-function checkRaceWin() {
-  if (!match || match.type !== 'race') return;
-  if (mpGuest()) return;   // the host calls the end (#48)
-  if (match.teamKills.ally  >= match.cfg.killGoal) endMatch('ally',  'KILL GOAL REACHED');
-  else if (match.teamKills.enemy >= match.cfg.killGoal) endMatch('enemy', 'KILL GOAL REACHED');
+  inMatch(1200, startMatchRound);
 }
 
 function updateMatchTimer(dt) {
+  if (match && !match.over && (countdownActive || performance.now() < match.viewClearUntil)) keepViewClear(dt);
   if (!match || !match.active || match.over) return;
-  if (match.type === 'campaign' || match.type === 'backrooms') return;
-  if (match.arcade === 'roulette' && match.roundActive && !isDead && Date.now() >= (match.rouletteNext || Infinity)) {
-    match.rouletteNext = Date.now() + ROULETTE_MS;
-    rouletteShuffle();
+  const rules = modeRules();
+  if (rules.own) return;
+  rules.tick?.(dt);
+  if (!match || match.over) return;
+  if (match.cfg.timeLimit && !matchTimeUnlimited()) {
+    match.timeLeft = Math.max(0, match.timeLeft - dt);
+    if (!match.timeLeft && !(mpGuest() && mpTeamMatch())) { rules.timeUp?.(); if (!match || match.over) return; }      // (with teams of real players the host's clock decides)
   }
-  if (match.arcade === 'zombie' && match.roundActive) updateZombieMode(dt);
-  if (match.type === 'boss') { if (match.roundActive) updateBoss(dt); return; }
-  if (match.type === 'laststand') { if (match.roundActive) updateLastStand(dt); return; }
-  if (match.jugg) { updateJugg(dt); return; }
-  if (matchTimeUnlimited()) { updateMatchHUD(); return; }
-  // ── Elim mode: per-round 60-second timer ─────────────────────────────────
-  if (match.type === 'elim') {
-    if (!match.roundActive) return;
-    if (match.roundTimeLeft == null || match.roundTimeLeft <= 0) return;
-    match.roundTimeLeft -= dt;
-    if (match.roundTimeLeft <= 0) {
-      match.roundTimeLeft = 0;
-      resolveElimRoundByHP();
-    }
-    updateMatchHUD();
-    return;
-  }
-  if (!match.cfg.timeLimit) return; // frontlines / dday / laststand have no timer
-  match.timeLeft -= dt;
-  if (match.timeLeft <= 0) { match.timeLeft = 0; onTimeUp(); }
-  // Update HUD timer every second is enough — but we call it every frame for smooth display
   updateMatchHUD();
 }
 
-// When the elim round timer hits 0: team with highest combined HP wins.
-function resolveElimRoundByHP() {
-  if (matchTimeUnlimited()) return;
-  if (!match || !match.roundActive) return;
-  if (mpGuest()) return;   // the host calls the timeout (#48)
-  // Sum HP per side (player counts as ally team if alive)
-  let allyHP = 0, enemyHP = 0;
-  if (!isDead) allyHP += (players[myId]?.hp ?? 0);
-  for (const bot of gameBots) {
-    if (bot.dead) continue;
-    if (bot.team === 'ally') allyHP += bot.hp;
-    else if (bot.team === 'enemy') enemyHP += bot.hp;
-  }
-  // …and the other real players, on their side (#48)
-  if (mpMatch()) for (const [pid, p] of Object.entries(players)) {
-    if (pid === myId || !p || p.isBot || p.dead) continue;
-    if (p.team === 'ally') allyHP += p.hp || 0; else if (p.team === 'enemy') enemyHP += p.hp || 0;
-  }
-  match.roundActive = false;
-  if (allyHP > enemyHP) {
-    match.roundWins.ally++;
-    mpSendRound('ally', `TIMEOUT · HP ${Math.round(allyHP)} vs ${Math.round(enemyHP)}`);
-    updateMatchHUD(); updateRoundScoreDisplay();
-    if (match.roundWins.ally >= match.cfg.winsNeeded) {
-      showAnnouncement('YOUR TEAM WINS!', `TIMEOUT · HP ${Math.round(allyHP)} vs ${Math.round(enemyHP)}`, '#4cff4c', 3000);
-      setTimeout(() => endMatch('ally'), 3100);
-    } else {
-      showAnnouncement('ROUND WIN!', `TIMEOUT · HP ${Math.round(allyHP)} vs ${Math.round(enemyHP)}`, '#4cff4c', 2500);
-      scheduleElimRestart('ally');
-    }
-  } else if (enemyHP > allyHP) {
-    match.roundWins.enemy++;
-    mpSendRound('enemy', `TIMEOUT · HP ${Math.round(enemyHP)} vs ${Math.round(allyHP)}`);
-    updateMatchHUD(); updateRoundScoreDisplay();
-    if (match.roundWins.enemy >= match.cfg.winsNeeded) {
-      showAnnouncement('ENEMY WINS!', `TIMEOUT · HP ${Math.round(enemyHP)} vs ${Math.round(allyHP)}`, '#ff5555', 3000);
-      setTimeout(() => endMatch('enemy'), 3100);
-    } else {
-      showAnnouncement('ROUND LOST', `TIMEOUT · HP ${Math.round(enemyHP)} vs ${Math.round(allyHP)}`, '#ff5555', 2500);
-      scheduleElimRestart('enemy');
-    }
-  } else {
-    // Exact tie → replay
-    mpSendRound(null, `TIMEOUT · Both at ${Math.round(allyHP)} HP`);
-    showAnnouncement('DRAW', `TIMEOUT · Both at ${Math.round(allyHP)} HP`, '#aaaaaa', 2500);
-    scheduleElimRestart(null);
-  }
-}
-
-function onTimeUp() {
-  if (matchTimeUnlimited()) return;
-  if (!match || match.over) return;
-  if (mpGuest() && mpTeamMatch()) return;   // the host's clock decides (#48)
-  if (match.type === 'race') {
-    const a = match.teamKills.ally, e = match.teamKills.enemy;
-    if (a > e)        endMatch('ally',  'TIME UP · Most kills wins');
-    else if (e > a)   endMatch('enemy', 'TIME UP · Most kills wins');
-    // The tiebreaker is you against the top enemy bot — no shape for teams of real players (#48)
-    else if (mpMatch()) endMatch(null, 'TIME UP · a draw');
-    else              startTiebreaker();
-  } else { // ffa
-    const pk = match.ffaKills[myId] || 0;
-    const topBot = gameBots.reduce((best, b) => {
-      const k = match.ffaKills[b.id] || 0;
-      return (!best || k > (match.ffaKills[best.id] || 0)) ? b : best;
-    }, null);
-    const bk = topBot ? (match.ffaKills[topBot.id] || 0) : 0;
-    if (pk > bk)      endMatch('ally',  'TIME UP · You had the most kills!');
-    else if (bk > pk) endMatch('enemy', 'TIME UP · Bot had more kills');
-    else              startTiebreaker();
-  }
-}
-
 function startTiebreaker() {
-  if (!match || match.over) return;
+  if (match.tiebreaker != null) return;
+  match.tiebreaker = false;
   showAnnouncement('⚔️ TIEBREAKER', 'No respawn · whoever dies first loses', '#ffd700', 3200);
-  setTimeout(() => {
-    if (!match || match.over) return;
+  inMatch(3300, () => {
+    // You against the best of them, both on full health; the others leave the field.
+    const score = b => match.ffaKills[b.id] || match.gunTier[b.id] || matchScore[b.id] || 0;
+    const rival = gameBots.filter(b => b.team === 'enemy').sort((a, b) => score(b) - score(a))[0];
     match.tiebreaker = true;
-    match.active = true;
-    // Kill all bots except the one with most kills on enemy side
-    const topEnemy = [...gameBots]
-      .filter(b => b.team === 'enemy')
-      .sort((a, b) => (match.ffaKills[b.id] || match.teamKills?.enemy || 0)
-                    - (match.ffaKills[a.id] || match.teamKills?.ally  || 0))[0]
-      || gameBots.find(b => b.team === 'enemy');
-    for (const bot of gameBots) {
-      if (bot === topEnemy) continue;
-      bot.dead = true;
-      const mesh = remoteMeshes[bot.id];
-      if (mesh) mesh.visible = false;
-    }
-    // Ensure player is alive
-    if (isDead) {
-      isDead = false;
-      document.getElementById('waiting-screen').style.display = 'none';
-      document.getElementById('death-screen').style.display   = 'none';
-      placePlayerAtTeamSpawn(localPlayerTeam(), 24, 38);
-      socket.emit('readyRespawn', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-      requestPointerLockSafe();
-    }
-    if (topEnemy) { topEnemy.dead = false; const m = remoteMeshes[topEnemy.id]; if (m) m.visible = true; }
-  }, 3300);
+    for (const bot of gameBots) if (bot !== rival) { bot.dead = true; if (remoteMeshes[bot.id]) remoteMeshes[bot.id].visible = false; }
+    if (isDead) comeBack({ place: teamSpawn(24, 38) });
+    if (rival) botUp(rival, rival.dead ? botSideSpawn(0, 1, 'enemy') : rival);
+  });
 }
 
 function winningTeamMvp(winner, hostMvp) {
   const showcase = window.PVP_MATCH_MVP;
-  if (!showcase || !winner || match.forfeit || !['elim','race','frontlines','dday'].includes(match.type)) return null;
+  if (!showcase || !winner || match.forfeit || !modeRules().teamMvp) return null;
   if (hostMvp !== undefined) return showcase.snapshot(hostMvp);
   const roster = new Map();
   for (const [id, p] of Object.entries(players)) {
@@ -69541,6 +68455,7 @@ function winningTeamMvp(winner, hostMvp) {
 function endMatch(winner, reason, hostMvp) {
   if (!match || match.over) return;
   const mvp = winningTeamMvp(winner, hostMvp);
+  const rules = modeRules(), scoreText = rules.score?.() || '';
   match.over   = true;
   match.active = false;
   discardLiveLoadout();
@@ -69556,19 +68471,7 @@ function endMatch(winner, reason, hostMvp) {
   // finished player stayed parked in a dead private match until they closed the
   // tab — invisible to the lobby, and still occupying a match nobody was in.
   socket.emit('leaveMatch');
-  // Restore OITC pistol damage override (if any)
-  if (match._oitcOrigDmg != null) {
-    const pw = WEAPONS.find(w => w.id === 'pistol');
-    if (pw) pw.damage = match._oitcOrigDmg;
-    if (currentWeapon && currentWeapon.id === 'pistol') currentWeapon.damage = match._oitcOrigDmg;
-  }
-  if (match.type === 'wave_dash') stopWaveDash();
-  if (match.dice) diceCleanup();
-  if (match.arcade === 'zombie') zombieCleanup();
-  if (match.type === 'laststand') lsCleanup();
-  if (match.type === 'boss') bossCleanup();
-  if (match.jugg) juggCleanup();
-  rngRestore(match.roulette);
+  cleanMatch();
   const isWin  = winner === 'ally';
   try { matchAnalysisOnEnd(winner); } catch (e) { console.warn('[analysis]', e); }
   releasePointer(); // PLAY AGAIN / CHANGE MODE / BACK TO LOBBY need the cursor
@@ -69584,34 +68487,6 @@ function endMatch(winner, reason, hostMvp) {
   title.textContent = winner == null ? 'MATCH OVER' : isWin ? 'VICTORY' : 'DEFEAT';
   title.classList.toggle('good', isWin);
   document.getElementById('match-over-sub').textContent = reason || '';
-  let scoreText = '';
-  if (match.type === 'elim') {
-    scoreText = `Rounds  ${match.roundWins.ally} – ${match.roundWins.enemy}`;
-  } else if (match.type === 'race') {
-    scoreText = match.cfg.forcedMap === 'base_raid'
-      ? `Raid progress  Guards cleared ${match.teamKills.ally}/${match.cfg.killGoal}  ·  Team losses ${match.teamKills.enemy}`
-      : `Kills  Your Team ${match.teamKills.ally}  ·  Enemy ${match.teamKills.enemy}  (goal ${match.cfg.killGoal})`;
-  } else if (match.type === 'boss') {
-    scoreText = match.boss ? `${match.boss.def.name}: ${Math.max(0, Math.ceil(match.boss.bot.hp / match.boss.bot.maxHp * 100))}% left  ·  Phase ${match.boss.phase}/3` : '';
-  } else if (match.type === 'laststand') {
-    const ls = lastStandState;
-    scoreText = ls ? `Waves survived: ${Math.max(0, ls.wave - 1)}  ·  Zombies killed: ${ls.kills}  ·  Best: wave ${ls.best}` : '';
-  } else if (match.type === 'dday') {
-    const dd = ddayState;
-    scoreText = dd ? `Waves survived: ${dd.wavesSent}/3  ·  Enemies killed: ${dd.totalKills || 0}` : '';
-  } else if (match.jugg) {
-    scoreText = `Rounds  Hunters ${match.jugg.wins.hunters} – ${match.jugg.wins.jugg} Juggernaut`;
-  } else if (match.arcade === 'zombie' && match.zombie) {
-    scoreText = match.zombie.tower
-      ? `Highest floor: ${match.zombie.tower.topFloor === 0 ? 'the lobby' : match.zombie.tower.topFloor === TOWER_FLOORS - 1 ? 'the roof' : match.zombie.tower.topFloor}${match.zombie.tower.radioDropped ? '  ·  The radio: found' : ''}  ·  Zombies killed: ${match.zombie.kills}  ·  Best: floor ${Math.max(0, match.zombie.best - 1)}`
-      : `Waves survived: ${Math.max(0, match.zombie.wave - 1)}  ·  Zombies killed: ${match.zombie.kills}  ·  Best: wave ${match.zombie.best}`;
-  } else if (match.type === 'wave_dash') {
-    scoreText = `Wave Dash score: ${match.waveScore || 0}  ·  Best: ${match.waveBest || waveDash.best || 0}`;
-  } else {
-    const pk = match.ffaKills[myId] || 0;
-    const topBotKills = Math.max(0, ...gameBots.map(b => match.ffaKills[b.id] || 0));
-    scoreText = `Your kills: ${pk}  ·  Top bot: ${topBotKills}`;
-  }
   document.getElementById('match-over-score').textContent = scoreText;
   document.getElementById('match-over-stats').textContent =
     mvp?.id === myId ? '' : `${mvp ? 'Your stats: ' : ''}Kills ${Math.max(0, myKills - match.killsAtStart)}  ·  Deaths ${match.deaths}`;
@@ -69620,7 +68495,7 @@ function endMatch(winner, reason, hostMvp) {
   document.getElementById('play-again-sub').textContent = modeId
     ? modeCardLabel(modeId) + (SELF_KIT_MODES.includes(modeId) ? '' : ' · same loadout')
     : '';
-  document.getElementById('death-screen').style.display   = 'none';
+  hideDeathCard();
   document.getElementById('waiting-screen').style.display = 'none';
   { const freezeMs = feelFinalFreeze(), owner = match;                         // the match's last elimination holds the picture for a beat before the results
     if (freezeMs) { el.style.display = 'none'; setTimeout(() => { if (match === owner && match.over) { el.style.display = 'flex'; feelVictoryConfetti(isWin); } }, freezeMs); }
@@ -69652,9 +68527,9 @@ function endMatch(winner, reason, hostMvp) {
   }
   // Trials are one-match only — clear them so they re-cost next time.
   trialingThisMatch.clear();
-  if(!match.forfeit && ['elim','race','ffa','arcade','br','frontlines','laststand','dday'].includes(match.type))noteLobbyStory('finished');
+  if (!match.forfeit && !rules.practice) noteLobbyStory('finished');
   // (the replay that used to play here is gone: the results screen is already up.) What it cleared on the way: queued respawn / loadout jobs, any death view, spectating.
-  if (!match.forfeit && ['elim','race','ffa','arcade','br','frontlines','laststand','dday'].includes(match.type)) {
+  if (!match.forfeit && !rules.practice) {
     matchEpoch++; cancelAutoRespawn(); _pendingDeathJobs.clear(); _afterKillcam.length = 0;
     stopKillcam(); try { stopKillerView(); } catch (e) {} exitSpectator(); resetPlayerView(); stopSocialView();
   }
@@ -69857,7 +68732,7 @@ function matchTopBot() {
 // Friendly weapon name for the memory blurb (falls back to the id).
 function weaponDisplayName(id) {
   const w = WEAPONS.find(ww => ww.id === id) || MELEE_ITEMS.find(mm => mm.id === id);
-  return (w && w.name) || window.PVP_VEHICLES?.weaponName(id) || id || 'something';
+  return (w && w.name) || _itemName(hitBy(id)) || window.PVP_VEHICLES?.weaponName(id) || 'something';
 }
 
 // The map the match about to start is played on. A random one is drawn once: startOnMap asks first, spawnGameBots plays it.
@@ -70195,6 +69070,20 @@ function spawnGameBots() {
 // You are always the 'ally' team in the code; the hunters are your team when the juggernaut is a bot, and the enemy when it
 // is you. The match type stays 'arcade' so the lobby, the server and the rest of the arcade plumbing are untouched.
 // ══════════════════════════════════════════════════════════════════════════
+MODE_RULES.jugg = {
+  botBack: () => false,
+  back: () => ({ nextRound: true }),
+  init() { match.jugg = { id: null, round: 0, wins: { hunters: 0, jugg: 0 }, bag: [], phase: 'wait', left: 0 }; },
+  start: () => juggStartRound(),
+  kill: (id, killer) => juggOnKill(id, killer),
+  tick: dt => updateJugg(dt),
+  clean: () => juggCleanup(),
+  bar() {
+    const J = match.jugg, goal = match.cfg.winsNeeded;
+    return [`HUNTERS ${J.wins.hunters}/${goal}`, J.phase === 'fight' ? `ROUND ${J.round} · ${formatMatchTime(matchTimeUnlimited() ? Infinity : J.left)}` : modeName(), `${J.wins.jugg}/${goal} JUGGERNAUT`];
+  },
+  score: () => `Rounds  Hunters ${match.jugg.wins.hunters} – ${match.jugg.wins.jugg} Juggernaut`,
+};
 let _juggUi = null;
 function juggBossUi() {
   if (_juggUi) return _juggUi;
@@ -70262,10 +69151,6 @@ function juggPick() {
     J.bag = ids;
   }
   return J.bag.pop();
-}
-function juggStart() {                          // the first round: the countdown has run
-  const J = match.jugg; if (!J) return;
-  juggStartRound();
 }
 function juggStartRound() {
   const J = match.jugg, cfg = match.cfg; if (!J || match.over) return;
@@ -70371,6 +69256,28 @@ function zombieWaveSize(w) { return 5 + Math.floor(w * 2.2); }
 function zombieHpFor(w) { return Math.min(420, 55 + w * 13); }
 function zombieSpeedFor(w) { return Math.min(6.0, 2.9 + w * 0.2) * (0.9 + Math.random() * 0.2); }
 const zombiePickups = [];
+const towerFloorName = fl => fl === 0 ? 'LOBBY' : fl === TOWER_FLOORS - 1 ? 'ROOF' : `FLOOR ${fl}/${TOWER_FLOORS - 2}`;
+MODE_RULES.zombie = {
+  botBack: () => false,
+  back: () => ({ text: 'The zombies got you' }),
+  init: () => zombieDarken(true),      // dark from the first moment, countdown included
+  start: () => zombieStart(),
+  kill: (id, killer) => zombieOnKill(id, killer),
+  tick(dt) { if (match.roundActive) updateZombieMode(dt); },
+  clean: () => zombieCleanup(),
+  bar() {
+    const Z = match.zombie, T = Z?.tower, kills = `KILLS ${Z?.kills || 0}`;
+    if (!Z || Z.phase === 'story') return ['', modeName(), ''];
+    if (!T) return [Z.wave ? `WAVE ${Z.wave}` : 'GET READY', `${zombiesUp() + (Z.toSpawn || 0)} LEFT`, kills];
+    const here = zombiesUp() + (T.packs[T.floor]?.toSpawn || 0);
+    return [towerFloorName(T.floor), Z.phase === 'outro' ? 'CALLING FOR HELP' : Z.phase === 'horde' ? (T.radioDropped ? 'TAKE THE RADIO' : `${T.hordeLeft + zombiesUp()} LEFT`) : here ? `${here} LEFT` : 'CLIMB THE LADDER', kills];
+  },
+  score() {
+    const Z = match.zombie, T = Z?.tower;
+    return !Z ? '' : T ? `Highest floor: ${T.topFloor === 0 ? 'the lobby' : T.topFloor === TOWER_FLOORS - 1 ? 'the roof' : T.topFloor}  ·  Zombies killed: ${Z.kills}`
+      : `Waves survived: ${Math.max(0, Z.wave - 1)}  ·  Zombies killed: ${Z.kills}  ·  Best: wave ${Z.best}`;
+  },
+};
 // The whole map goes dark: a night with a thin moon, and a small headlamp of your own for what is right in front of you.
 let _zombieLights = null, _zombieLamp = null, _zombiePool = null;
 // A tunnel kilometres long cannot have a real light for every lamp, so four are moved along with you: each frame they hang on
@@ -70498,32 +69405,24 @@ function zombieSpawn(o = {}) {
 // 📻 THE STORY. Zombie Survival does not start with zombies. You start with a squad, walking into the place you were sent to
 // raid; a few seconds in the floor caves in, the screen goes black, and when the radio crackles on you are the one talking:
 // the squad is lying dead around you, something is wrong with this place, and you are the only one left. Then the lights
-// come back and the first wave comes. It can be skipped (Enter or Space, or the SKIP button on a phone).
+// come back and the first wave comes. 
 // ══════════════════════════════════════════════════════════════════════════
 const ZOMBIE_SQUAD = [
   { name: 'Reyes', weapon: 'ak20' }, { name: 'Okafor', weapon: 'mp40' }, { name: 'Brandt', weapon: 'sg8' }, { name: 'Kim', weapon: 'p90' },
 ];
+// Under 25 seconds from the first word to your feet, and a click (or Enter, Space, a tap) ends it at any moment.
 const ZOMBIE_APPROACH_LINES = [      // [ms into the walk-in, who, what]
-  [900,  'REYES',  'This is the place. Stay tight, eyes up, everybody.'],
-  [4600, 'OKAFOR', 'The plans say the main hall is dead ahead. It looks... empty.'],
-  [8200, 'BRANDT', 'Too quiet. I do not like how quiet it is.'],
-  [11300, 'KIM',   'Hold on. Do you feel that? The floor is...'],
+  [500,  'Reyes',  'This is the place. Stay close, everybody.'],
+  [3200, 'Brandt', 'Nobody here. It is too quiet.'],
+  [5900, 'Kim',    'Wait. Is the floor shaking?'],
 ];
 const ZOMBIE_RADIO_LINES = [         // [how long it stays up in ms, what you say]
-  [3400, '...krrrk... Command, do you copy? ...Command?'],
-  [2800, 'Nothing. Only static.'],
-  [3900, 'Okay. Okay. Think. I will keep recording, in case somebody finds this.'],
-  [4200, 'This is it. This is the place we were sent to raid.'],
-  [4200, 'It looked empty. Quiet. We should have known right then.'],
-  [4600, 'The floor just went. All of it, at once. One second we were moving, the next: black.'],
-  [4400, 'I woke up on the concrete. The others were all around me. Not moving.'],
-  [4000, 'Reyes. Okafor. Brandt. Kim. ...Nobody is answering.'],
-  [5400, 'Something is horribly wrong with this place. I cannot tell what. But I can hear it down here, in the dark. Moving.'],
-  [5000, 'I cannot give up. If I am the only one left, then I am the one who walks out of here.'],
-  [3400, 'No weapon. Just my hands. ...That will have to do.'],
-  [2600, 'Here they come.'],
+  [2700, 'Hello? ...Nobody answers.'],
+  [2900, 'The floor broke, and my team is down.'],
+  [2800, 'Something is moving in the dark.'],
+  [3000, 'The radio only works on the roof. I have to climb.'],
 ];
-const ZOMBIE_STORY_WALK_MS = 15000, ZOMBIE_STORY_FALL_MS = 1500, ZOMBIE_STORY_WAKE_MS = 2600;
+const ZOMBIE_STORY_WALK_MS = 8500, ZOMBIE_STORY_RUMBLE_MS = 2600, ZOMBIE_STORY_FALL_MS = 1300, ZOMBIE_STORY_WAKE_MS = 1800;
 let _storyUi = null, _storyNoiseBuf = null;
 function storyAudio(o) {                       // a burst of filtered noise: static, a rumble, a crack, a thud
   const ctx = getAudioCtx(); if (!ctx) return;
@@ -70545,67 +69444,45 @@ function storyAudio(o) {                       // a burst of filtered noise: sta
 }
 function storyUi() {
   if (_storyUi) return _storyUi;
-  const root = document.createElement('div');
-  root.id = 'story-overlay'; root.setAttribute('data-no-i18n', '');
-  root.style.cssText = 'position:fixed;inset:0;z-index:9800;pointer-events:none;display:none;font-family:"Courier New",monospace';
-  const dark = document.createElement('div');
-  dark.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0';
-  const noise = document.createElement('canvas'); noise.width = 96; noise.height = 54;
-  noise.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:0;mix-blend-mode:screen';
-  // The radio: a panel across the top with a face on it and the words beside it. The face is yours when you are the one
-  // talking, and the squad member's when one of them is.
-  const comm = document.createElement('div');
-  comm.style.cssText = 'position:absolute;left:50%;top:3.5%;transform:translateX(-50%);width:min(780px,92vw);box-sizing:border-box;display:flex;gap:14px;align-items:stretch;padding:10px 14px 10px 10px;background:rgba(5,16,9,.88);border:2px solid #3f8a4e;border-radius:6px;box-shadow:0 0 22px rgba(80,255,120,.18),inset 0 0 30px rgba(0,0,0,.6);opacity:0;transition:opacity .2s';
-  const faceBox = document.createElement('div');
-  faceBox.style.cssText = 'position:relative;flex:none;width:72px;height:72px;border:2px solid #5fbf70;background:#0a140c;overflow:hidden';
-  const face = document.createElement('canvas'); face.width = 64; face.height = 64;
-  face.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;filter:saturate(.7) contrast(1.1) brightness(.95)';
-  const faceNoise = document.createElement('canvas'); faceNoise.width = 24; faceNoise.height = 24;
-  faceNoise.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:0;mix-blend-mode:screen';
-  faceBox.appendChild(face); faceBox.appendChild(faceNoise);
-  const col = document.createElement('div');
-  col.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center';
-  const who = document.createElement('div');
-  who.style.cssText = 'font:700 11px "Courier New",monospace;letter-spacing:3px;color:#ffcc66;margin-bottom:5px';
-  const text = document.createElement('div');
-  text.style.cssText = 'color:#b8ffb8;font-size:clamp(14px,2.1vw,21px);line-height:1.4;letter-spacing:.5px;text-shadow:0 0 8px rgba(120,255,140,.45);min-height:2.8em;white-space:pre-wrap';
-  col.appendChild(who); col.appendChild(text);
-  comm.appendChild(faceBox); comm.appendChild(col);
-  const skip = document.createElement('button');
-  skip.textContent = 'SKIP ▶  (Enter)';
-  skip.style.cssText = 'position:absolute;right:18px;bottom:18px;pointer-events:auto;background:rgba(0,0,0,.55);color:#9fdc9f;border:1px solid #4a7a4a;padding:8px 14px;font:700 12px "Courier New",monospace;letter-spacing:2px;cursor:pointer;border-radius:3px';
-  const onSkip = e => { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} zombieStorySkip(); };
-  skip.addEventListener('click', onSkip); skip.addEventListener('touchstart', onSkip, { passive: false });
-  for (const el of [dark, noise, comm, skip]) root.appendChild(el);
-  document.body.appendChild(root);
-  _storyUi = { root, dark, noise, comm, face, faceNoise, who, text, skip };
+  const el = (tag, cls, into, size) => { const e = document.createElement(tag); e.className = cls; if (size) [e.width, e.height] = size; into.appendChild(e); return e; };
+  const root = el('div', '', document.body);
+  root.id = 'story-overlay'; root.hidden = true; root.setAttribute('data-no-i18n', '');
+  const dark = el('div', 'dark', root), noise = el('canvas', 'snow', root, [96, 54]);
+  // The radio: a panel across the top with the face of whoever is talking, and the words beside it.
+  const comm = el('div', 'radio', root), frame = el('div', 'face', comm), words = el('div', '', comm);
+  _storyUi = { root, dark, noise, comm, face: el('canvas', '', frame, [64, 64]), faceNoise: el('canvas', 'snow', frame, [24, 24]), who: el('b', '', words), text: el('p', '', words), skip: el('small', '', root) };
+  // A click skips it wherever it lands. On a phone it has to be a tap: a thumb on the stick is walking.
+  let down = 0;
+  addEventListener('mousedown', () => zombieStorySkip(), true);
+  addEventListener('touchstart', () => { down = performance.now(); }, { capture: true, passive: true });
+  addEventListener('touchend', () => { if (performance.now() - down < 220) zombieStorySkip(); }, { capture: true, passive: true });
   return _storyUi;
 }
-// Draw somebody's face (the front of their head texture, 16 x 16 texels) into the panel. YOUR face is your own skin's.
-function storyDrawFace(U, who) {
-  const c = U.face.getContext && U.face.getContext('2d'); if (!c) return;
-  let art = null;
-  if (who === 'YOU') { try { art = PIXEL_SKINS[resolveSkinId(mySkin)] || PIXEL_SKINS[mySkin]; } catch (e) {} }
-  art = art || PIXEL_SKINS.default;
-  c.imageSmoothingEnabled = false;
-  c.fillStyle = '#16301b'; c.fillRect(0, 0, 64, 64);
-  try { art.head.front((col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x * 4, y * 4, w * 4, h * 4); }); } catch (e) {}
+function storyScreen(on) {      // up and empty, or away
+  const U = storyUi();
+  U.root.hidden = !on;
+  U.dark.style.transition = '';
+  for (const el of [U.dark, U.noise, U.comm]) el.style.opacity = '0';
+  U.text.textContent = ''; U.shownWho = null;
+  return U;
 }
-// A line comes over the radio: the face and the name go up with a crackle, and the words come after.
-function storyComm(who, label, visible) {
-  const U = storyUi(); if (!U) return;
-  if (U.shownWho !== who) { U.shownWho = who; storyDrawFace(U, who); }
-  U.who.textContent = label;
-  U.comm.style.opacity = visible ? '1' : '0';
-}
-function storyShowSub(who, text, ms) {
-  const U = storyUi(); if (!U) return;
-  storyComm(who === 'YOU' ? 'YOU' : who, who === 'YOU' ? 'YOU · RADIO LOG' : who + ' · SQUAD RADIO', true);
-  U.text.textContent = text;
-  const S = match && match.zombie && match.zombie.story; if (S) S.subUntil = S.t + ms;
+// A line comes over the radio. The face is the front of the speaker's head (16 x 16 texels); yours is your own skin's.
+function storySay(who, text) {
+  const U = storyUi();
+  if (U.shownWho !== who) {
+    U.shownWho = who;
+    U.who.textContent = I18N.t(who);
+    const c = U.face.getContext('2d'), art = (who === 'You' && (PIXEL_SKINS[resolveSkinId(mySkin)] || PIXEL_SKINS[mySkin])) || PIXEL_SKINS.default;
+    if (c) {
+      c.fillStyle = '#16301b'; c.fillRect(0, 0, 64, 64);
+      try { art.head.front((col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x * 4, y * 4, w * 4, h * 4); }); } catch (e) {}
+    }
+  }
+  U.text.textContent = I18N.t(text);
+  U.comm.style.opacity = '1';
 }
 function storyNoiseFrame(U, strength, faceStrength) {
-  for (const [cv, w, h, st] of [[U.noise, 96, 54, strength], [U.faceNoise, 24, 24, faceStrength == null ? 0 : faceStrength]]) {
+  for (const [cv, w, h, st] of [[U.noise, 96, 54, strength], [U.faceNoise, 24, 24, faceStrength]]) {
     const c = cv.getContext && cv.getContext('2d'); if (!c || !c.createImageData) continue;
     const img = c.createImageData(w, h), d = img.data;
     for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = v * 0.6; d[i + 1] = v; d[i + 2] = v * 0.7; d[i + 3] = 255; }
@@ -70648,10 +69525,8 @@ function zombieSquadThink(bot, dt) {
 function zombieStoryStart() {
   const Z = match.zombie;
   for (let i = 0; i < ZOMBIE_SQUAD.length; i++) zombieSpawnSquad(i);
-  Z.story = { phase: 'approach', t: 0, t0: 0, line: 0, props: [], at: null, subUntil: 0, lineAt: 0, nextCrackle: 0, keyPrev: true, fallV: 0, rumble: false, skipped: false };
-  const U = storyUi(); U.root.style.display = 'block'; U.dark.style.opacity = '0'; U.noise.style.opacity = '0'; U.comm.style.opacity = '0'; U.text.textContent = ''; U.shownWho = null;
-  U.skip.style.display = '';
-  showAnnouncement('🧟 ZOMBIE TOWER', 'A squad, a raid, and something wrong with the place', '#66dd66', 2600);
+  Z.story = { phase: 'approach', t: 0, t0: 0, line: 0, props: [], at: null, lineAt: 0, nextCrackle: 0, keyPrev: true, fallV: 0, rumble: false };
+  storyScreen(true).skip.textContent = I18N.t(isTouchUI() ? 'Tap to skip' : 'Click to skip');
 }
 // The nearest spot to (x, z) with nothing solid on it, searched outward.
 function zombieFreeSpot(x, z) {
@@ -70695,39 +69570,43 @@ function zombieStoryEnterBlack() {
   zombieStoryBodies();
   camera.position.set((S.at || camera.position).x, PLAYER_EYE_HEIGHT, (S.at || camera.position).z);
   window._crouchEye = PLAYER_EYE_HEIGHT; slamState = null; playerYVel = 0; _extVel.x = 0; _extVel.z = 0;
-  U.dark.style.opacity = '1'; U.comm.style.opacity = '0';
+  U.dark.style.opacity = '1'; U.comm.style.opacity = '0'; U.text.textContent = '';
   storyAudio({ ms: 700, freq: 60, type: 'lowpass', gain: 0.7, attack: 0.01, release: 0.4 });          // the landing
-  U.text.textContent = '';
 }
 function zombieStoryFinish() {
-  const Z = match.zombie, S = Z.story, U = storyUi();
+  const Z = match.zombie;
   Z.storyLock = false; Z.story = null; Z.phase = Z.tower ? 'climb' : 'break'; Z.nextWaveAt = Date.now() + 2800;
   if (Z.tower) { Z.tower.floor = 0; Z.tower.packs = {}; }
-  U.root.style.display = 'none'; U.dark.style.opacity = '0'; U.noise.style.opacity = '0'; U.comm.style.opacity = '0'; U.text.textContent = '';
+  storyScreen(false);
   const me = players[myId]; if (me && me.hp > 0 && me.hp < 300) { socket.emit('healSelf', { amount: 300 - me.hp }); me.hp = 300; updateHealthHUD(300); }
-  showAnnouncement(Z.tower ? 'CLIMB' : 'SURVIVE', Z.tower ? 'Twenty-four floors to the roof · a ladder on each · fists only, the dead drop the rest (F takes a weapon)' : 'Fists only. The dead drop the rest.', '#ff6666', 3200);
+  if (Z.tower) showAnnouncement('GET TO THE ROOF', 'Clear a floor and its ladder opens', '#ff6666', 3200);
+  else showAnnouncement('SURVIVE', 'Fists only. The dead drop the rest.', '#ff6666', 3200);
 }
 function zombieStorySkip() {
-  const Z = match && match.zombie, S = Z && Z.story; if (!S || S.phase === 'wake') return;
-  if (S.phase === 'approach' || S.phase === 'fall') { if (!S.at) S.at = { x: camera.position.x, z: camera.position.z }; zombieStoryEnterBlack(); }
-  S.phase = 'wake'; S.t0 = S.t; S.skipped = true;
-  const U = storyUi(); U.text.textContent = ''; U.noise.style.opacity = '0'; U.comm.style.opacity = '0';
+  const S = match?.zombie?.story; if (!S || S.phase === 'wake' || match.over) return;
+  if (S.phase !== 'black') { S.at ||= { x: camera.position.x, z: camera.position.z }; zombieStoryEnterBlack(); }
+  zombieStoryWake();
+}
+function zombieStoryWake() {
+  const S = match.zombie.story, U = storyUi();
+  S.phase = 'wake'; S.t0 = S.t;
+  U.skip.textContent = ''; U.comm.style.opacity = '0'; U.noise.style.opacity = '0';
+  U.dark.style.transition = `opacity ${ZOMBIE_STORY_WAKE_MS}ms`; U.dark.style.opacity = '0';
 }
 function updateZombieStory(dt) {
   const Z = match.zombie, S = Z && Z.story; if (!S) { if (Z) { Z.phase = 'break'; Z.nextWaveAt = Date.now() + 1000; } return; }
-  const U = storyUi(), ms = dt * 1000;
-  S.t += ms;
+  const U = storyUi();
+  S.t += dt * 1000;
   if (keys['Enter'] || keys['Space']) { if (!S.keyPrev) { S.keyPrev = true; zombieStorySkip(); return; } } else S.keyPrev = false;
-  if (S.subUntil && S.t > S.subUntil) { S.subUntil = 0; U.comm.style.opacity = '0'; }
   if (S.phase === 'approach') {
     const next = ZOMBIE_APPROACH_LINES[S.line];
-    if (next && S.t >= next[0]) { storyShowSub(next[1], next[2], 3300); S.line++; playSoundEvent('hitmarker', { volume: 0.35, minGap: 0, tier: 'white' }); }
-    if (S.t >= ZOMBIE_STORY_WALK_MS - 3300 && !S.rumble) {                      // the ground starts to shake
+    if (next && S.t >= next[0]) { storySay(next[1], next[2]); S.line++; playSoundEvent('hitmarker', { volume: 0.35, minGap: 0, tier: 'white' }); }
+    if (S.t >= ZOMBIE_STORY_WALK_MS - ZOMBIE_STORY_RUMBLE_MS && !S.rumble) {                      // the ground starts to shake
       S.rumble = true; S.at = { x: camera.position.x, z: camera.position.z };
-      storyAudio({ ms: 3600, freq: 85, type: 'lowpass', gain: 0.55, attack: 1.2, release: 0.5 });
+      storyAudio({ ms: 2900, freq: 85, type: 'lowpass', gain: 0.55, attack: 1.2, release: 0.5 });
     }
     if (S.rumble) {
-      const k = Math.min(1, (S.t - (ZOMBIE_STORY_WALK_MS - 3300)) / 3300);
+      const k = Math.min(1, (S.t - (ZOMBIE_STORY_WALK_MS - ZOMBIE_STORY_RUMBLE_MS)) / ZOMBIE_STORY_RUMBLE_MS);
       _slamShakeT = 0.6; _slamShakeAmp = 0.006 + 0.02 * k;
       if (Math.random() < dt * (2 + k * 8)) {                                    // cracks run out from under your feet
         const len = 1.5 + Math.random() * 3 * (0.5 + k), ang = Math.random() * Math.PI * 2;
@@ -70751,30 +69630,22 @@ function updateZombieStory(dt) {
   }
   if (S.phase === 'black') {
     const ln = ZOMBIE_RADIO_LINES[S.line];
-    if (!ln) { S.phase = 'wake'; S.t0 = S.t; return; }
+    if (!ln) { zombieStoryWake(); return; }
     const lt = S.t - S.lineAt;
-    if (S.lastLine !== S.line) {                                                 // a new line: static first (the face is up, snowy, and the words are not)
-      S.lastLine = S.line; storyComm('YOU', 'YOU · RADIO LOG', true); U.text.textContent = '';
-      storyAudio({ ms: 700, freq: 2300, q: 0.6, gain: 0.22, crackle: 0.5, release: 0.15 });
+    if (S.lastLine !== S.line) {                                                 // a new line: a crackle and snow, and then the words
+      S.lastLine = S.line; storySay('You', ln[1]);
+      storyAudio({ ms: 500, freq: 2300, q: 0.6, gain: 0.22, crackle: 0.5, release: 0.15 });
     }
-    const shown = Math.max(0, Math.min(ln[1].length, Math.floor((lt - 700) / 32)));   // ...and then the words come through
-    U.text.textContent = ln[1].slice(0, shown);
-    storyNoiseFrame(U, lt < 700 ? 0.26 : 0.05 + Math.random() * 0.05, lt < 700 ? 0.8 : lt < 900 ? 0.3 : (Math.random() < 0.06 ? 0.5 : 0));   // snow on the screen and over the face while it crackles
+    storyNoiseFrame(U, lt < 350 ? 0.2 : 0.05 + Math.random() * 0.05, lt < 350 ? 0.8 : (Math.random() < 0.06 ? 0.5 : 0));   // snow on the screen and over the face while it crackles
     if (S.t >= S.nextCrackle) { S.nextCrackle = S.t + 900 + Math.random() * 1700; storyAudio({ ms: 120 + Math.random() * 260, freq: 1500 + Math.random() * 1800, q: 0.7, gain: 0.1 + Math.random() * 0.1, crackle: 0.6, release: 0.05 }); }
-    if (lt >= ln[0] + 500) { S.line++; S.lineAt = S.t; }
+    if (lt >= ln[0]) { S.line++; S.lineAt = S.t; }
     return;
   }
-  if (S.phase === 'wake') {
-    const w = (S.t - S.t0) / ZOMBIE_STORY_WAKE_MS;
-    U.dark.style.transition = 'opacity 2.2s'; U.dark.style.opacity = String(Math.max(0, 1 - w * 1.05));
-    U.noise.style.opacity = String(Math.max(0, 0.06 * (1 - w)));
-    if (w > 0.35) U.comm.style.opacity = '0';
-    if (w >= 1) { U.dark.style.transition = ''; zombieStoryFinish(); }
-  }
+  if (S.phase === 'wake' && S.t - S.t0 >= ZOMBIE_STORY_WAKE_MS) zombieStoryFinish();
 }
 function zombieStoryCleanup() {
   const Z = match && match.zombie;
-  if (_storyUi) { _storyUi.root.style.display = 'none'; _storyUi.dark.style.opacity = '0'; _storyUi.text.textContent = ''; _storyUi.comm.style.opacity = '0'; }
+  if (_storyUi) storyScreen(false);
   if (Z && Z.story) { for (const p of Z.story.props) scene.remove(p); Z.story = null; }
   if (Z) Z.storyLock = false;
   for (const b of gameBots.slice()) if (b.squad) zombieRemove(b);
@@ -70883,7 +69754,7 @@ function updateZombieMode(dt) {
   if (Z.phase === 'story') { updateZombieStory(dt); return; }
   if (Z.phase === 'outro') { updateZombieOutro(dt); return; }
   if (isDead) return;
-  if (Z.tower) { updateZombieTower(dt, now); updateMatchHUD(); return; }
+  if (Z.tower) { updateZombieTower(dt, now); towerGoal(); return; }
   if (Math.max(getMapBoundsRect().halfX, getMapBoundsRect().halfZ) > 300) {                  // the ones you have left far behind are let go
     for (const b of gameBots.slice()) if (b.zombie && !b.dead && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > 170) zombieRemove(b);
   }
@@ -70892,7 +69763,7 @@ function updateZombieMode(dt) {
     if (now >= Z.nextWaveAt) {
       Z.wave++; Z.phase = 'fight'; Z.toSpawn = zombieWaveSize(Z.wave); Z.waveStartedAt = now; Z.nextSpawnAt = now;
       if (Z.wave > Z.best) { Z.best = Z.wave; try { localStorage.setItem('pvp_zombie_best', String(Z.best)); } catch (e) {} }
-      showAnnouncement(`🧟 WAVE ${Z.wave}`, `${Z.toSpawn} zombies · ${Math.round(zombieHpFor(Z.wave))} HP each`, '#66dd66', 2200);
+      showAnnouncement(`WAVE ${Z.wave}`, `${Z.toSpawn} zombies · ${Math.round(zombieHpFor(Z.wave))} HP each`, '#66dd66', 2200);
       playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'orange' });
     }
     return;
@@ -70919,9 +69790,10 @@ function updateZombieMode(dt) {
 // the dead you left behind are put back in it. Kill the very last one and a radio drops from it: take it (F) and call for the way out.
 // ══════════════════════════════════════════════════════════════════════════
 const TOWER_HORDE = 130, TOWER_HORDE_CAP = 34;
+const TOWER_EASY = [2, 2, 3];                                                 // the first floors are for finding your feet: a few at a time, slower and softer
 function towerPackSize(fl) { return 3 + Math.floor(fl * 0.85); }              // 3 in the lobby, 22 on the 23rd floor
-function towerCap(fl) { return 8 + Math.floor(fl / 3); }                     // alive at once on a floor (8 to 15)
-function towerStats(fl) { const w = 1 + fl * 0.4; return { hp: zombieHpFor(w), speed: zombieSpeedFor(w) }; }
+function towerCap(fl) { return TOWER_EASY[fl] || 8 + Math.floor(fl / 3); }   // alive at once on a floor (up to 15)
+function towerStats(fl) { const w = 1 + fl * 0.4; return TOWER_EASY[fl] ? { hp: 45 + fl * 8, speed: 2.3 + fl * 0.25 } : { hp: zombieHpFor(w), speed: zombieSpeedFor(w) }; }
 function towerHere(fl) { return gameBots.filter(b => b.zombie && !b.dead && b.floor === fl); }
 function towerEnterFloor(fl) {
   const Z = match.zombie, T = Z.tower, before = T.floor;
@@ -70932,7 +69804,7 @@ function towerEnterFloor(fl) {
   if (T.topFloor + 1 > Z.best) { Z.best = T.topFloor + 1; try { localStorage.setItem(Z.bestKey, String(Z.best)); } catch (e) {} }
   if (fl !== before) {
     const tag = fl === 0 ? 'THE LOBBY' : fl === TOWER_FLOORS - 1 ? 'THE ROOF' : `FLOOR ${fl}`;
-    showAnnouncement('🏢 ' + tag, Z.phase === 'horde' ? 'Keep going down' : (fl > before ? 'Find the ladder up' : ''), '#aaccff', 1200);
+    showAnnouncement(tag, Z.phase === 'horde' ? 'Keep going down' : '', '#aaccff', 1200);
   }
 }
 // The hatches: while the climb is on, a floor's ladder is shut (a hatch over the hole, a red light round it, and the ladder will not take hold of you)
@@ -70952,19 +69824,19 @@ function towerLadderBlocked() {
   const now = performance.now(); if (now - (towerLadderBlocked._t || 0) < 2200) return; towerLadderBlocked._t = now;
   const Z = match && match.zombie, T = Z && Z.tower; if (!T) return;
   const left = towerHere(T.floor).length + ((T.packs[T.floor] && T.packs[T.floor].toSpawn) || 0);
-  showAnnouncement('🔒 THE HATCH IS SHUT', left ? `Clear the floor first · ${left} of the dead left` : 'Clear the floor first', '#ff7766', 1800);
+  showAnnouncement('THE LADDER IS SHUT', left ? `Beat the zombies here first · ${left} LEFT` : 'Beat the zombies here first', '#ff7766', 1800);
   playSoundEvent('hitmarker', { volume: 0.5, minGap: 0, tier: 'white' });
 }
 function towerFloorCleared() {
   const T = match.zombie.tower, me = players[myId];
   if (me && me.hp > 0) { const to = Math.min(matchMaxHp(), me.hp + ZOMBIE_HEAL); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to); }
-  showAnnouncement(T.floor === 0 ? 'LOBBY CLEAR' : `FLOOR ${T.floor} CLEAR`, `+${ZOMBIE_HEAL} HP · the hatch is open: the ladder is in the ${towerP(T.floor)[0] < 0 ? 'north-west' : 'south-east'} corner`, '#aaffaa', 2200);
+  showAnnouncement(T.floor === 0 ? 'LOBBY CLEAR' : `FLOOR ${T.floor} CLEAR`, `+${ZOMBIE_HEAL} HP · the ladder is open`, '#aaffaa', 2200);
   playSoundEvent('hitmarker', { volume: 0.8, minGap: 0, tier: 'blue' });
 }
 function towerStartHorde() {
   const Z = match.zombie, T = Z.tower;
   T.hordeStarted = true; Z.phase = 'horde'; T.hordeLeft = TOWER_HORDE; T.hordeNext = Date.now() + 2600;
-  showAnnouncement('🧟 THE HORDE', `${TOWER_HORDE} of them · GET OUT, all the way back down · kill them all and the last one drops a radio`, '#ff5555', 3600);
+  showAnnouncement('THE HORDE', `${TOWER_HORDE} zombies! Run back down · the last one drops the radio`, '#ff5555', 3600);
   playSoundEvent('hitmarker', { volume: 1, minGap: 0, tier: 'orange' });
   flashScreen('rgba(255,40,40,0.25)', 500);
 }
@@ -71009,18 +69881,19 @@ function towerAfterKill(bot) {
   if (gameBots.some(b => b.zombie && !b.dead && b !== bot)) return;
   T.radioDropped = true;
   zombieDropPickup('radio', bot.x, bot.z, null, null, bot.floorY || 0);
-  showAnnouncement('📻 THE RADIO', 'The last one dropped a radio · take it (F)', '#7affb0', 3200);
+  showAnnouncement('THE RADIO', 'The last one dropped it: take it', '#7affb0', 3200);
 }
 const ZOMBIE_OUTRO = [   // [ms, who, what]
-  [0,    'YOU',     'Command, do you copy? ...Command, this is the last one standing.'],
-  [4200, 'COMMAND', 'We copy you. We have your position. Extraction is on its way. Hold tight.'],
-  [8600, 'YOU',     'Reyes. Okafor. Brandt. Kim. I got out. I will tell them what you did here.'],
+  [0,    'You',     'Hello, Command? I made it out.'],
+  [3200, 'Command', 'We see you! The helicopter is on its way.'],
+  [6400, 'You',     'Reyes, Okafor, Brandt, Kim: this one is for you.'],
 ];
+const ZOMBIE_OUTRO_MS = 9600;
 function zombieMissionComplete() {
   const Z = match.zombie; if (!Z || Z.phase === 'outro') return;
   Z.phase = 'outro'; Z.outro = { t: 0, line: 0 }; Z.storyLock = true;
   for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b);
-  const U = storyUi(); U.root.style.display = 'block'; U.dark.style.opacity = '0'; U.noise.style.opacity = '0'; U.skip.style.display = 'none'; U.comm.style.opacity = '0'; U.shownWho = null; U.text.textContent = '';
+  storyScreen(true).skip.textContent = '';
   playSoundEvent('hitmarker', { volume: 0.9, minGap: 0, tier: 'blue' });
 }
 function updateZombieOutro(dt) {
@@ -71028,9 +69901,12 @@ function updateZombieOutro(dt) {
   O.t += dt * 1000;
   while (O.line < ZOMBIE_OUTRO.length && O.t >= ZOMBIE_OUTRO[O.line][0]) {
     const [, who, text] = ZOMBIE_OUTRO[O.line++];
-    storyShowSub(who, text, 3800); storyAudio({ ms: 500, freq: 2300, q: 0.6, gain: 0.2, crackle: 0.5, release: 0.1 });
+    storySay(who, text); storyAudio({ ms: 500, freq: 2300, q: 0.6, gain: 0.2, crackle: 0.5, release: 0.1 });
   }
-  if (O.t >= 13200 && !match.over) { Z.outro = null; (() => { try { if (currentUser && !currentUser.isAdmin) socket.emit('zombieTowerWin'); } catch (e) {} })(); endMatch('ally', `🧟 MISSION COMPLETE · you made it out of the tower · ${Z.kills} zombies killed`); }
+  if (O.t < ZOMBIE_OUTRO_MS || match.over) return;
+  Z.outro = null;
+  if (currentUser && !currentUser.isAdmin) socket.emit('zombieTowerWin');
+  endMatch('ally', 'You made it out of the tower!');
 }
 function zombieHoldsAmmoUser() {
   const kit = rngKit(); if (!kit) return false;
@@ -71039,25 +69915,25 @@ function zombieHoldsAmmoUser() {
 function zombieOnKill(targetId, killerId) {
   const Z = match.zombie;
   if (targetId === myId) {                                   // you are the one who fell
-    endMatch('enemy', Z.tower ? `🧟 THE DEAD GOT YOU · ${Z.tower.floor === 0 ? 'in the lobby' : Z.tower.floor === TOWER_FLOORS - 1 ? 'on the roof' : 'on floor ' + Z.tower.floor} · ${Z.kills} zombies killed` : `🧟 THE DEAD GOT YOU · wave ${Z.wave} · ${Z.kills} zombies killed`);
+    endMatch('enemy', 'The zombies got you');
     return;
   }
   const bot = gameBots.find(b => b.id === targetId);
   if (!bot || !bot.zombie) return;
   if (killerId === myId) { Z.kills++; match.ffaKills[myId] = Z.kills; zombieRollDrop(bot); }
   if (Z.tower) towerAfterKill(bot);
-  setTimeout(() => zombieRemove(bot), 2600);                  // the body lies there a moment
+  inMatch(2600, () => zombieRemove(bot));                  // the body lies there a moment
   updateMatchHUD();
 }
 // Per zombie: a small chance for a new weapon (it grows with every zombie that gave nothing), a smaller one for ammo.
 function zombieRollDrop(bot) {
   const Z = match.zombie;
-  const wChance = Math.min(ZOMBIE_DROP_MAX, ZOMBIE_DROP_WEAPON + ZOMBIE_DROP_PITY * Z.sinceDrop);
+  const kit = rngKit(), haveGun = kit?.slots.some(id => diceInfo(id)?.kind === 'gun'), lying = zombiePickups.some(p => p.kind === 'weapon');
+  // In the tower the first one down always leaves you a gun, and so does the next while you have none.
+  const wChance = Z.tower && !haveGun && !lying ? 1 : Math.min(ZOMBIE_DROP_MAX, ZOMBIE_DROP_WEAPON + ZOMBIE_DROP_PITY * Z.sinceDrop);
   const r = Math.random();
   if (r < wChance) {
     Z.sinceDrop = 0;
-    const kit = rngKit();
-    const haveGun = kit && kit.slots.some(id => { const i = diceInfo(id); return i && i.kind === 'gun'; });
     const roll = zombieDropRoll(kit && kit.slots[1], !haveGun);   // (with no gun yet, the first thing you are given is one)
     zombieDropPickup('weapon', bot.x, bot.z, roll.weaponId, roll.tier, bot.floorY || 0);
   } else {
@@ -71068,7 +69944,7 @@ function zombieRollDrop(bot) {
 function zombieLabelSprite(text, color) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
   const c = cv.getContext('2d');
-  c.font = 'bold 30px Arial'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(text, 128, 42); c.fillStyle = color; c.fillText(text, 128, 42);
+  c.font = 'bold 30px Arial, "PingFang SC", "Microsoft YaHei", sans-serif'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(text, 128, 42); c.fillStyle = color; c.fillText(text, 128, 42);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
   sp.scale.set(2.2, 0.55, 1); sp.position.y = 0.85;
   return sp;
@@ -71080,7 +69956,7 @@ function zombieDropPickup(kind, x, z, id, tier, fromY = 0) {
   g.add(box);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.35, depthWrite: false }));
   beam.position.y = 3; g.add(beam);
-  g.add(zombieLabelSprite(kind === 'ammo' ? 'AMMO' : kind === 'radio' ? 'RADIO' : `${diceName(id)} · ${tier}`, color));
+  g.add(zombieLabelSprite(I18N.t(kind === 'ammo' ? 'AMMO' : kind === 'radio' ? 'RADIO' : diceName(id)), color));
   const gy = botGroundYAt(x, z, fromY + 0.1, 1.05, 2.2);
   g.position.set(x, gy, z);
   scene.add(g);
@@ -71101,21 +69977,45 @@ function zombieCleanup() {
   zombieDarken(false);
   zombieClearPickups();
   for (const b of gameBots.slice()) if (b.zombie) zombieRemove(b);
+  if (_towerGoal) _towerGoal.hidden = true;
 }
 // The one you could take right now (F), or null. Set every frame by updateZombiePickups; drawn as a prompt under the crosshair.
 let _zombieNear = null, _zombiePromptEl = null;
 function zombiePrompt(pk) {
-  if (!_zombiePromptEl) {
-    const el = document.createElement('div'); el.id = 'zombie-prompt'; el.setAttribute('data-no-i18n', '');
-    el.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:70;display:none;padding:7px 16px;border-radius:6px;background:rgba(0,0,0,.72);border:2px solid #fff;font:700 15px "Courier New",monospace;letter-spacing:2px;color:#fff;pointer-events:none;text-shadow:0 1px 2px #000';
-    document.body.appendChild(el); _zombiePromptEl = el;
-  }
-  const el = _zombiePromptEl;
-  if (!pk) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
-  const col = pk.kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[pk.tier] || '#ffffff'), name = pk.kind === 'radio' ? 'THE RADIO' : `${diceName(pk.id)} · ${pk.tier}`;
-  const txt = (isTouchUI() ? 'TAP TAKE' : '[F] TAKE') + '  ' + name;
-  if (el.textContent !== txt) { el.textContent = txt; el.style.borderColor = col; el.style.color = col; }
-  if (el.style.display !== 'block') el.style.display = 'block';
+  const el = _zombiePromptEl ||= towerLine('zombie-prompt', document.body);
+  el.hidden = !pk;
+  if (!pk) return;
+  const text = I18N.t(isTouchUI() ? 'Take {name}' : 'Press F: {name}', { name: I18N.t(pk.kind === 'radio' ? 'RADIO' : diceName(pk.id)) });
+  if (el.textContent !== text) { el.textContent = text; el.style.color = pk.kind === 'radio' ? '#7affb0' : (DICE_TIER_COLOR[pk.tier] || '#ffffff'); }
+}
+function towerLine(id, into) {
+  const el = document.createElement('div');
+  el.id = id; el.hidden = true; el.setAttribute('data-no-i18n', '');
+  into.appendChild(el);
+  return el;
+}
+// What to do now, in one line under the bar, with an arrow to where it is.
+let _towerGoal = null, _towerGoalAt = 0;
+function towerGoal() {
+  const Z = match.zombie, T = Z.tower, now = performance.now();
+  _towerGoal ||= towerLine('tower-goal', document.getElementById('hud'));
+  if (now - _towerGoalAt < 150) return;
+  _towerGoalAt = now;
+  const holds = rngKit()?.slots.some(id => diceInfo(id)?.kind === 'gun'), gun = !holds && zombiePickups.find(p => p.kind === 'weapon'), radio = zombiePickups.find(p => p.kind === 'radio');
+  const ladder = fl => { const l = MAP_TOWER.floors[fl]?.ladder; return l && mapLadderPose(l); };
+  let say = '', to = null;
+  if (radio) { say = 'Take the radio'; to = radio; }
+  else if (gun) { say = isTouchUI() ? 'A weapon! Walk there and tap it' : 'A weapon! Walk there and press F'; to = gun; }
+  else if (Z.phase === 'horde') { say = T.floor ? 'Run! Down the ladder' : 'Beat them all: the last one drops a radio'; to = T.floor && ladder(T.floor - 1); }
+  else if (T.packs[T.floor]?.cleared) { say = 'The ladder is open: climb up'; to = ladder(T.floor); }
+  else if (!holds) say = 'Punch the zombies: they drop weapons';
+  _towerGoal.hidden = !say || isDead;
+  if (!say) return;
+  _towerGoal.textContent = I18N.t(say);
+  if (!to) return;
+  const dx = to.x - camera.position.x, dz = to.z - camera.position.z, arrow = document.createElement('i');
+  arrow.textContent = '⬆'; arrow.style.transform = `rotate(${euler.y - Math.atan2(-dx, -dz)}rad)`;
+  _towerGoal.append(arrow, ` ${Math.round(Math.hypot(dx, dz))} m`);
 }
 function zombieTakeNearby() {
   const pk = _zombieNear; if (!pk || isDead) return false;
@@ -71159,8 +70059,8 @@ function zombieTake(pk) {
   // What you were holding is gone: it does not drop on the floor, it just disappears (a puff where it left your hands).
   const old = kit.slots[1];
   if (old) spawnAbilityAOEFX(camera.position.clone().setY(Math.max(0.15, camera.position.y - 1.4)), 1.0, DICE_TIER_COLOR[kit.tiers[1]] ? parseInt(DICE_TIER_COLOR[kit.tiers[1]].slice(1), 16) : 0xffffff);
-  const k = rngRollIn(pk.id, kit, pk.tier, 1);
-  showAnnouncement(`${pk.tier} · ${diceName(pk.id)}${DICE_KIND_TAG[k] || ''}`, old ? `new weapon · ${diceName(old)} is gone` : 'new weapon', DICE_TIER_COLOR[pk.tier] || '#fff', 1600);
+  rngRollIn(pk.id, kit, pk.tier, 1);
+  showAnnouncement(diceName(pk.id), 'New weapon', DICE_TIER_COLOR[pk.tier] || '#fff', 1600);
   diceSound(pk.tier);
 }
 
@@ -73836,7 +72736,6 @@ function loop() {
   safeLoopStep('grenade-preview', updateGrenadePreview);
   updateBlinkPearls(dt);
   updateSatchels(dt);
-  updateDDay(dt);
   updateGrenadeWindup(dt);
   updateUseAnim(dt);
   updateItemInspect();
@@ -74907,12 +73806,7 @@ function teardownMatchWorld() {
   exitSpectator();
   gameStarted = false;
   inLobby = false;
-  if (match && match.dice) diceCleanup();
-  if (match && match.arcade === 'zombie') zombieCleanup();
-  if (match && match.type === 'laststand') lsCleanup();
-  if (match && match.type === 'boss') bossCleanup();
-  if (match && match.jugg) juggCleanup();
-  if (match && match.roulette) rngRestore(match.roulette);
+  cleanMatch();
   match = null;
   pvpMatch = null; // else the next non-lobby mode spawns the previous lobby's bot counts
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}

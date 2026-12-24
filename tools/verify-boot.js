@@ -111,6 +111,7 @@ const PAGE = require('./page-files')(), run = file => vm.runInThisContext(fs.rea
 const NOT_HERE = new Set(['sushi-site.js', 'i18n.js', 'sushi-login.js', 'three.min.js', 'socket.io.min.js', 'shop-catalog.js', 'damage-symbols.js', 'underworld-data.js', 'underworld.js', 'weapon-finish.js',
   'stealth-series.js', 'stealth-showroom.js', 'loadout-hub.js', 'player-record.js', 'lobby-case.js', 'voxel-core.js', 'combat-visuals.js', 'nightmare-ai.js', 'wrap-box.js', 'lobby-menu.js']);
 try {
+  globalThis.I18N = { lang: 'en', t: (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)) };      // (English, nothing to look up)
   for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
   vm.runInThisContext(src, { filename: 'public/game.js' });
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
@@ -4321,7 +4322,7 @@ if (ok && process.argv.includes('--jugg')) {
       }
       // the scores shown
       { match.over = false; const cache = {}; document.getElementById = id => cache[id] || (cache[id] = saved.doc(id));
-        try { updateMatchHUD(); const L = cache['match-left'].textContent, R = cache['match-right'].textContent;
+        try { _barSaid = {}; updateMatchHUD(); const L = cache['match-left'].textContent, R = cache['match-right'].textContent;
           if (!/HUNTERS 4[/]4/.test(L) || !/0[/]4 JUGGERNAUT/.test(R)) issues.push('the strip should show the round score, shows ' + L + ' | ' + R); } finally { document.getElementById = saved.doc; } }
       // cleaning up gives you your own size back
       startAs(myId); juggCleanup();
@@ -4370,7 +4371,7 @@ if (ok && process.argv.includes('--zombietower')) {
       activateMap('zombie_tower'); players[myId] = { id: myId, hp: 300, team: 'ally', dead: false };
       selectedModeConfig = GAME_MODE_CONFIGS.zombies;
       initMatch(); match.roundActive = true; match.active = true;
-      setupArcadeStart('zombie');
+      modeRules().start();
       const Z = match.zombie, Tw = Z.tower, kit = rngKit();
       if (!Tw) { issues.push('the zombie match on the tower map should have a tower mission'); return issues; }
       if (Z.phase !== 'story') issues.push('it should still open with the story, got ' + Z.phase);
@@ -4449,7 +4450,7 @@ if (ok && process.argv.includes('--zombietower')) {
       let alive = gameBots.filter(b => b.zombie && !b.dead);
       if (alive.length < 20 || alive.length > TOWER_HORDE_CAP) issues.push('the horde should be a crowd within its cap: ' + alive.length);
       if (alive.length + Tw.hordeLeft !== TOWER_HORDE) issues.push('every one of the horde is somewhere: ' + alive.length + ' + ' + Tw.hordeLeft + ' should be ' + TOWER_HORDE);
-      if (!/HORDE/.test((() => { const cache = {}; const keep = document.getElementById; document.getElementById = id => cache[id] || (cache[id] = keep(id)); try { updateMatchHUD(); return cache['match-center'].textContent; } finally { document.getElementById = keep; } })())) issues.push('the strip should name the horde');
+      if (!/\\d+ LEFT/.test((() => { _barSaid = {}; const cache = {}; const keep = document.getElementById; document.getElementById = id => cache[id] || (cache[id] = keep(id)); try { updateMatchHUD(); return cache['match-center'].textContent; } finally { document.getElementById = keep; } })())) issues.push('the strip should count the horde');
       const total = alive.length + Tw.hordeLeft;
       on(TOWER_FLOORS - 2, towerP(23)[0] - 1, towerP(23)[1] - 1); step(8);
       if (Tw.floor !== TOWER_FLOORS - 2) issues.push('stepping down through the hole should make the next floor yours: ' + Tw.floor);
@@ -4474,16 +4475,16 @@ if (ok && process.argv.includes('--zombietower')) {
         zombieTakeNearby();
         if (Z.phase !== 'outro') issues.push('taking the radio should start the outro: ' + Z.phase);
         for (let i = 0; i < 400 && !ended; i++) { T += 50; updateZombieMode(0.05); }
-        if (!ended || ended.w !== 'ally' || !/MISSION COMPLETE/.test(ended.why || '')) issues.push('the outro should end in a win: ' + JSON.stringify(ended));
+        if (!ended || ended.w !== 'ally' || !/out of the tower/.test(ended.why || '')) issues.push('the outro should end in a win: ' + JSON.stringify(ended));
       }
       // ── dying ends it, and with where you got to
       ended = null; match.over = false; Z.phase = 'climb'; Tw.floor = 7; zombieOnKill(myId, 'zzz');
-      if (!ended || ended.w !== 'enemy' || !/floor 7/.test(ended.why || '')) issues.push('dying should end it, naming the floor: ' + JSON.stringify(ended));
+      if (!ended || ended.w !== 'enemy' || !/zombies got you/.test(ended.why || '') || !/Highest floor: /.test(modeRules().score())) issues.push('dying should end it, and the result names the floor: ' + JSON.stringify(ended));
       zombieSpawn({ floor: 7, floorY: towerFloorTop(7), at: { x: 0, z: 0, y: towerFloorTop(7) } }); zombieDropPickup('weapon', 3, 3, 'ak20', 'B', 0); zombieCleanup();
       if (gameBots.some(b => b.zombie) || zombiePickups.length) issues.push('zombies and pickups should be cleared at the end');
       Tw.packs = {}; Z.phase = 'climb'; towerSyncLocks(); if (!MAP_LADDERS.zombie_tower[0].locked) issues.push('(setup) a fresh climb shuts the hatches');
       zombieCleanup(); if (MAP_LADDERS.zombie_tower.some(L => L.locked) || MAP_TOWER.floors.some(F => F.hatch && F.hatch.visible)) issues.push('the hatches should all be open again when the match is over');
-      if (_zombiePromptEl && _zombiePromptEl.style.display !== 'none') issues.push('the prompt should be gone');
+      if (_zombiePromptEl && !_zombiePromptEl.hidden) issues.push('the prompt should be gone');
     } finally {
       Math.random = saved.rnd; endMatch = saved.end; zombieClearPickups(); Date.now = saved.now; botHitsMe = saved.bhm; myId = saved.id; inLobby = saved.lobby;
       for (const b of gameBots.slice()) if (b.zombie || b.squad) zombieRemove(b);
@@ -4821,14 +4822,15 @@ if (ok && process.argv.includes('--zombie')) {
       const lightBefore = { amb: mapAmbient.intensity, sun: sun.intensity, bg: scene.background.getHex() };
       initMatch(); match.roundActive = true; match.active = true;
       if (!(mapAmbient.intensity <= 0.1 && sun.intensity <= 0.2 && scene.background.getHex() < 0x101018)) issues.push('the map should be dark: ambient ' + mapAmbient.intensity + ' sun ' + sun.intensity + ' sky ' + scene.background.getHex().toString(16));
-      setupArcadeStart('zombie');
+      modeRules().start();
       const Z = match.zombie, kit = rngKit();
       // the story comes first: a squad walks with you, then the floor goes, black, a radio, bodies around you, then the waves
       if (Z.phase !== 'story' || !Z.story || Z.story.phase !== 'approach') issues.push('the match should open with the story, got ' + Z.phase);
       const squad = gameBots.filter(b => b.squad);
       if (squad.length !== 4 || squad.some(b => b.team !== 'ally' || b.dead || !remoteMeshes[b.id])) issues.push('four living squad mates should walk in with you: ' + squad.length);
-      if (ZOMBIE_APPROACH_LINES.length < 3 || ZOMBIE_RADIO_LINES.length < 8) issues.push('the story has too few lines');
-      if (!ZOMBIE_RADIO_LINES.some(l => /place we were sent to raid/.test(l[1])) || !ZOMBIE_RADIO_LINES.some(l => /horribly wrong/.test(l[1])) || !ZOMBIE_RADIO_LINES.some(l => /cannot give up/.test(l[1]))) issues.push('the radio monologue lost its key lines');
+      const storyMs = ZOMBIE_STORY_WALK_MS + ZOMBIE_STORY_FALL_MS + ZOMBIE_STORY_WAKE_MS + ZOMBIE_RADIO_LINES.reduce((ms, l) => ms + l[0], 0);
+      if (storyMs > 25000) issues.push('the story must be over in 25 s, it takes ' + storyMs / 1000);
+      for (const l of [...ZOMBIE_APPROACH_LINES.map(l => l[2]), ...ZOMBIE_RADIO_LINES.map(l => l[1])]) if (l.length > 60) issues.push('too long to read in time: ' + l);
       // they follow you
       camera.position.set(0, 1.65, 0); for (let i = 0; i < 90; i++) updateBotAI(1 / 30);
       if (squad.some(b => Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > 6)) issues.push('the squad should keep up with you: ' + squad.map(b => Math.hypot(b.x, b.z).toFixed(1)));
