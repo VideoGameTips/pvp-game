@@ -39213,7 +39213,7 @@ function assistAvailable(key) {
 const assistOn = key => !!ASSIST[key] && assistAvailable(key);
 
 let GAMEPLAY_SETTINGS = {
-  showFPS: true,
+  showFPS: false,
   autoReload: false,
   hyperrealistic: false,
   adsMode: 'toggle',
@@ -39238,9 +39238,9 @@ try {
   // default is now off, and once, everybody who had it on from before is set to off (turn it on again in the settings).
   if (!saved || !saved.skinsHiddenByDefault) { GAMEPLAY_SETTINGS.customSkins = false; GAMEPLAY_SETTINGS.skinsHiddenByDefault = true; try { localStorage.setItem('pvp_gameplay_settings', JSON.stringify(GAMEPLAY_SETTINGS)); } catch (e) {} }
   // A phone has the least screen to spare, so the FPS readout starts off there — until
-  // someone turns it on in ⚙ (#29). Desktop keeps it on as before.
+  // someone turns it on in ⚙ (#29). So for whoever is new; on a computer it stays on for those who played before.
   if (!saved || saved.showFPS === undefined) {
-    GAMEPLAY_SETTINGS.showFPS = !(navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+    GAMEPLAY_SETTINGS.showFPS = !!saved && !(navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
   }
   // …and reloads by itself: with a thumb on FIRE, reaching for ↻ costs the fight (#34).
   if (!saved || saved.autoReload === undefined) {
