@@ -232,10 +232,11 @@
     .mf-s { margin-left: 6px; color: var(--w-dim); }
     @keyframes mfIn { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-    #spectator-hud { display: none; position: fixed; left: 50%; bottom: 20px; z-index: 90; transform: translateX(-50%); box-sizing: border-box; max-width: calc(100vw - 24px); padding: 10px 14px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
+    #spectator-hud { display: none; position: fixed; left: 50%; bottom: 20px; z-index: 90; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); color: #fff; font: var(--w-font); text-align: center; pointer-events: none; }
     #spectator-info { display: block; margin-bottom: 8px; overflow-wrap: anywhere; }
-    #spectator-hud button { min-height: 44px; padding: 6px 14px; pointer-events: auto; }
+    #spectator-hud button { flex: none; min-height: 44px; padding: 6px 14px; white-space: nowrap; font-size: 15px; pointer-events: auto; }
     #spectator-actions { display: flex; gap: 6px; justify-content: center; }
+    body:has(#spectator-hud[style*=block]) :is(#weapon-selector, #ammo, #ammo-hint, #health-bar, #mobile-controls > *) { visibility: hidden; }      /* (the dead have no weapons) */
 
     /* ── Pre-match countdown overlay ── */
     #countdown-overlay {
@@ -610,7 +611,7 @@
       padding: 2px 5px !important; opacity: 0.7;
     }
     #floating-settings-btn { position: fixed; top: 14px; right: 14px; z-index: 90; }
-    body:not(.touch-ui) #kills { top: 25px; right: 130px; }
+    body:not(.touch-ui) #kills { top: 25px; right: 162px; }
     body:not(.touch-ui) #weapon-selector { bottom: 26px; gap: 8px; }
     body:not(.touch-ui) .ws-slot {
       position: relative; min-width: 96px; padding: 9px 14px 9px 42px; border-radius: 8px; text-align: left;
@@ -660,8 +661,8 @@
   <link rel="stylesheet" href="loadout-hub.css?v=touch-layout-3" />
   <link rel="stylesheet" href="battle-simulator.css">
   <link rel="stylesheet" href="screens.css">   <!-- choosing a mode, the ready kits, the hints of the first matches -->
-  <link rel="stylesheet" href="windows.css">   <!-- the least size of a word and of a button in every window -->
   <link rel="stylesheet" href="vehicle-hud.css">
+  <link rel="stylesheet" href="windows.css">   <!-- the least size of a word and of a button in every window -->
 </head>
 <body class="login-open">
   <script src="icons.js"></script>   <!-- the line icons: PVP_ICON(name), <i data-ico="name"></i> -->
@@ -895,6 +896,8 @@
       <button id="spectator-prev" class="btn" aria-label="Previous player" title="Previous player"><i data-ico="back"></i></button>
       <button id="change-loadout-btn" class="btn">Change Loadout</button>
       <button id="spectator-next" class="btn" aria-label="Next player" title="Next player"><i data-ico="play"></i></button>
+      <button id="spectator-again" class="btn main" hidden>PLAY AGAIN</button>
+      <button id="spectator-leave" class="btn" hidden>LEAVE</button>
     </div>
   </div>
 

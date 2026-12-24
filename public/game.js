@@ -67594,8 +67594,9 @@ function getLiveAllies() {
     if(id===myId||ids.has(id)||!mesh.visible||players[id]?.dead||localEntityTeam(id)!==localEntityTeam(myId))continue;
     allies.push({id,x:mesh.position.x,y:mesh.position.y,z:mesh.position.z,rotY:mesh.rotation.y});
   }
-  return allies;
+  return allies.length || match?.type !== 'br' ? allies : gameBots.filter(b => !b.dead);      // (King of the Hill: nobody is on your side, so whoever still stands)
 }
+const outOfLives = () => match?.type === 'br' && !(match.lives[myId] > 0);
 function watchEliminationRound() {
   if(!isDead||(match?.type!=='elim'&&!match?.jugg)||match.over)return;
   for(const id of ['waiting-screen','death-screen'])document.getElementById(id).style.display='none';
@@ -67607,6 +67608,7 @@ function enterSpectator() {
   if (window.PVP_RAGDOLL?.controlling) return;
   spectatorState ||= { idx: 0, lastSwitch: 0 };
   hideHeldModels();
+  if (outOfLives()) releasePointer();          // for PLAY AGAIN and LEAVE
   showSpectatorHUD();
   updateSpectatorHUD();
 }
@@ -67628,6 +67630,7 @@ function spectatorCycle(dir) {
 function updateSpectatorCamera(dt) {
   if (!isDead) { exitSpectator(); return; }
   if (!spectatorState && (match?.type==='elim' || match?.jugg) && !match.over) watchEliminationRound();
+  if (!spectatorState && outOfLives() && !match.over && !_pendingDeathJobs.size && !KILLCAM.active && !KILLER_VIEW.active) enterSpectator();      // (your body may have rolled down a hill until now)
   if (window.PVP_RAGDOLL?.controlling) return;
   if (!spectatorState) return;
   const allies = getLiveAllies();
@@ -67655,11 +67658,13 @@ function updateSpectatorHUD() {
   if (!hud || !spectatorState) return;
   const allies = getLiveAllies();
   const info=document.getElementById('spectator-info');
-  if (allies.length === 0) { if(info)info.textContent='Waiting for next round';return; }
+  const out = outOfLives(), say = text => { if (info && info._says !== text) info.textContent = info._says = text; };
+  for (const id of ['spectator-again', 'spectator-leave']) document.getElementById(id).hidden = !out;
+  if (allies.length === 0) { say('Waiting for next round'); return; }
   spectatorState.idx%=allies.length;
   const ally = allies[spectatorState.idx];
   const name = players[ally.id]?.name || 'Ally';
-  if(info)info.textContent=`Watching ${name} · ${spectatorState.idx+1}/${allies.length}`;
+  say(out ? `You are out · ${allies.length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
 }
 
 // Client-side bot damage to player (applies immediately; server also processes for auth)
@@ -67856,7 +67861,7 @@ function scheduleLocalOutOfBoundsRecovery() {
   if (match?.cfg?.squad) { if (ds) ds.style.display = 'none'; return; }
   if (match?.type === 'br') {
     const livesLeft = match.lives?.[myId] || 0;   // (onEntityDied has already taken this death off)
-    if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft} lives left` : 'You\'re out of lives — spectating';
+    if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft === 1 ? '1 life' : livesLeft + ' lives'} left` : 'You\'re out of lives — spectating';
     if (livesLeft <= 0) afterDeath(1500, () => { if (ds) ds.style.display = 'none'; enterSpectator(); });
     else setTimeout(() => { if (ds) ds.style.display = 'none'; }, 3800);
     return;
@@ -68131,7 +68136,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
       if (ds) {
         ds.style.display = 'flex';
         const dm = document.getElementById('death-msg');
-        if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft} lives left` : 'You\'re out of lives — spectating';
+        if (dm) dm.textContent = livesLeft > 0 ? `Respawning in 4s · ${livesLeft === 1 ? '1 life' : livesLeft + ' lives'} left` : 'You\'re out of lives — spectating';
       }
       if (livesLeft <= 0) {
         // Out of lives — go into spectator mode for the rest of the match
@@ -68907,7 +68912,7 @@ socket.on('playerDied', data => {
       if (match.cfg.squad) ds.style.display = 'none';
       else {
         const left = Math.max(0, (match.lives?.[myId] || 0) - 1);
-        document.getElementById('death-msg').textContent = left > 0 ? `Respawning in 4s · ${left} lives left` : 'You\'re out of lives — spectating';
+        document.getElementById('death-msg').textContent = left > 0 ? `Respawning in 4s · ${left === 1 ? '1 life' : left + ' lives'} left` : 'You\'re out of lives — spectating';
         if (left <= 0) afterDeath(1500, () => { ds.style.display = 'none'; enterSpectator(); });
         else setTimeout(() => { ds.style.display = 'none'; }, 3800);
       }
@@ -80966,6 +80971,8 @@ document.getElementById('loadout-ready-btn').addEventListener('touchstart', e =>
 const _changeBtn = document.getElementById('change-loadout-btn');
 document.getElementById('spectator-prev')?.addEventListener('click',()=>spectatorCycle(-1));
 document.getElementById('spectator-next')?.addEventListener('click',()=>spectatorCycle(1));
+bindTap(document.getElementById('spectator-again'), () => { if (match && !match.over) socket.emit('leaveMatch'); rematchSameMode(); });
+bindTap(document.getElementById('spectator-leave'), () => leaveMatch('menu'));
 if (_changeBtn) {
   const openLoadoutFromWaiting = () => {
     document.getElementById('waiting-screen').style.display = 'none';
