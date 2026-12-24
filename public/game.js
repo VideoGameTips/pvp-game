@@ -15357,9 +15357,7 @@ function addBeltAndCover(g, o) {
 }
 
 function buildChainGun() {
-  // ⛓️ Chain Gun: four barrels on a driven cluster, visibly turned by an actual
-  // chain loop around a sprocket on the side — not a motor housing like the
-  // GAU-19/M134 it borrows its general shape from.
+  // ⛓️ Four barrels on a cluster, turned by a real chain round a sprocket on the side.
   const { g, steel, blued, bright, poly, inner } = gunKit();
   gpBox(g, poly, 0.082, 0.078, 0.180, 0, 0.006, 0.055);             // receiver
   gpBox(g, inner, 0.083, 0.009, 0.160, 0, 0.042, 0.055);
@@ -15404,24 +15402,15 @@ function buildChainGun() {
   });
   gpBox(g, steel, 0.072, 0.011, 0.015, 0, 0.009, 0.190);
   gpBox(g, bright, 0.006, 0.015, 0.006, 0, -0.009, 0.182, 0.2);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 7),
-    gpGlow(0xffbb55));
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 7), gpGlow(0xffbb55));
   addBeltAndCover(g, { topY: 0.047, trayZ: 0.055, coverW: 0.060, coverLen: 0.100, beltZ: 0.095, drop: 0.140, side: 1 });
   flash.visible = false; flash.position.set(0, 0.006, -0.290); g.add(flash);
   g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
-
-
-
-
-
-
 function buildBoomstick() {
-  // 🔫 Boomstick: the full-length double barrel the Sawed-Off used to be, held
-  // together with a leather wrist cuff and a wrap of tape over a cracked
-  // forend. Over-under barrels this time, so the two read differently.
+  // 🔫 An old full-length over-under, held together with a leather cuff and tape over a cracked forend.
   const { g, steel, blued, bright, wood, inner } = gunKit();
   const leather = gpPaint(0x5a3a24, 26, 0x7a5a3e);
   const tape    = gpPaint(0x2e2f31, 18, 0x4c4e52);
@@ -15454,16 +15443,8 @@ function buildBoomstick() {
   return gpDone(g, { muzzle: [0.014, -0.330], kick: 0.040, held: HELD_PISTOL });
 }
 
-
-
-
-
-
-
 function buildSignalPistol() {
-  // 🎆 Very pistol: brass break-open flare gun with the huge 26.5 mm bore, a
-  // hinged barrel, big spur hammer, and a wooden grip. Deliberately antique
-  // next to the Flare's modern pocket launcher.
+  // 🎆 An antique brass flare gun that breaks open, with a huge bore.
   const { g, steel, bright, inner, wood } = gunKit();
   const brass = gpPaint(0x9a7a34, 130, 0xe0c98a);
   // Barrel breaks on the hinge pin below it; the frame stays where it is.
@@ -15491,7 +15472,6 @@ function buildSignalPistol() {
   return gpDone(g, { muzzle: [0.026, -0.150], kick: 0.020, flash: gpFlashBall(0xff5522, 0.034), held: HELD_PISTOL });
 }
 
-
 function weaponMachineDisplay(parent,w,h,x,y,z,ink='#ff766b',panel=true) {
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
   const ctx=canvas.getContext('2d'),texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
@@ -15517,11 +15497,8 @@ function weaponMachineDisplay(parent,w,h,x,y,z,ink='#ff766b',panel=true) {
   }};
 }
 
-
 function buildFlechette() {
-  // 🔫 Flechette rifle: fires dart bundles, so it is built round a wide flat
-  // magazine of them. Slotted heat shroud, side-charging upper, and a stack of
-  // visible steel darts in the exposed feed window.
+  // 🔫 Fires bundles of darts: a wide flat magazine with the darts to be seen in its window.
   const { g, steel, blued, bright, poly, grip, inner } = gunKit();
   gpBox(g, poly, 0.040, 0.052, 0.190, 0, 0.014, 0.040);
   gpBox(g, inner, 0.041, 0.006, 0.170, 0, 0.038, 0.040);
@@ -15556,14 +15533,8 @@ function buildFlechette() {
   return gpDone(g, { muzzle: [0.010, -0.352], kick: 0.010 });
 }
 
-
-
-
-
 function buildPlasmaCarbine() {
-  // 🔫 Plasma carbine: a glowing containment cell you can see the plasma
-  // sloshing in, three focusing rings down a vented barrel shroud, and cooling
-  // fins that any gun boiling hydrogen would actually need.
+  // 🔫 A glowing cell of plasma in a cage, three focusing rings and cooling fins.
   const { g, steel, bright, inner, grip, poly } = gunKit();
   const shell = gpPaint(0x33414e, 104, 0xa8bccc);
   const glow  = gpGlow(0x46e8c8);
@@ -15605,10 +15576,7 @@ function buildPlasmaCarbine() {
 }
 
 function buildArcRifle() {
-  // ⚡ Arc rifle: a Tesla gun. Two horn electrodes at the muzzle with an arc
-  // climbing between them, a wound transformer coil where the barrel should
-  // be, ceramic standoff insulators, and a bank of vacuum tubes glowing along
-  // the top.
+  // ⚡ A Tesla gun: a wound coil for a barrel, two horns with an arc between them, vacuum tubes on top.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell   = gpPaint(0x39424c, 100, 0xa6b4c2);
   const copper  = gpPaint(0xa9622c, 140, 0xf0b077);
@@ -15652,9 +15620,7 @@ function buildArcRifle() {
 }
 
 function buildCoilgun() {
-  // 🔫 Coilgun: six accelerator coils spaced down a rail, each with its own
-  // capacitor can and a heavy bus bar linking them, a charge indicator that
-  // steps up the length of the weapon, and a stack of steel slugs in the well.
+  // 🔫 Six coils along a rail, each with its capacitor, and lights that step up toward the muzzle.
   const { g, steel, bright, inner, grip, poly } = gunKit();
   const copper = gpPaint(0xa9622c, 140, 0xf0b077);
   const glow   = gpGlow(0xffb14a);
@@ -15692,9 +15658,7 @@ function buildCoilgun() {
 }
 
 function buildBurstCannon() {
-  // 🔫 Burst cannon: three barrels in a triangle firing together, a heavy
-  // recoil spring visible over the receiver, a squat drum of linked rounds and
-  // a shoulder brace to survive the volley.
+  // 🔫 Three barrels in a triangle that fire together, the recoil spring over the receiver, a squat drum.
   const { g, steel, blued, bright, poly, grip, inner } = gunKit();
   gpBox(g, poly, 0.062, 0.064, 0.190, 0, 0.010, 0.060);
   gpBox(g, inner, 0.063, 0.008, 0.170, 0, 0.042, 0.060);
@@ -15731,10 +15695,7 @@ function buildBurstCannon() {
 }
 
 function buildSmartSMG() {
-  // 🔫 Smart SMG: the gun is mostly sensor. A wide tracking head over the
-  // barrel with three lenses and a lit status bar, a small screen angled back
-  // at the shooter, a cable loom running down into the receiver, and a
-  // conventional SMG hiding underneath all of it.
+  // 🔫 Mostly sensor: a wide head with three lenses, a small screen turned to the shooter, and a plain SMG under it.
   const { g, steel, blued, bright, poly, grip, inner } = gunKit();
   const glow  = gpGlow(0x59ffb0);
   const glass = gpPaint(0x1b3a48, 170, 0xbfe8ff);
@@ -15774,9 +15735,7 @@ function buildSmartSMG() {
 }
 
 function buildArcTorrent() {
-  // ⚡ Arc torrent: a continuous-discharge weapon. A big horizontal capacitor
-  // drum for a body, four ceramic standoffs carrying an open conductor rail,
-  // and a splayed four-prong emitter with arcs webbing between the tips.
+  // ⚡ A big capacitor drum for a body, an open rail on ceramic feet, four prongs with arcs between the tips.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell   = gpPaint(0x3a4450, 100, 0xa6b8c8);
   const copper  = gpPaint(0xa9622c, 140, 0xf0b077);
@@ -15822,12 +15781,8 @@ function buildArcTorrent() {
   return gpDone(g, { muzzle: [0.030, -0.336], kick: 0.008, flash: gpFlashBall(0xd0f0ff, 0.034) });
 }
 
-
-
 function buildStickerBlaster() {
-  // 🏷️ Sticker blaster: a toy. Bright plastic shell with a visible roll of
-  // sticker sheets on a spindle, a rubber feed roller with a hand crank, a
-  // wide flat muzzle slot, and a stack of loose stickers on the side.
+  // 🏷️ A toy: a roll of stickers on a spindle, a feed roller with a crank, a wide flat mouth.
   const { g, steel, bright, inner } = gunKit();
   const shellA = gpPaint(0x2f8ad0, 106, 0xbfe0f6);
   const shellB = gpPaint(0xf0c22a, 106, 0xfff0b4);
@@ -15870,11 +15825,8 @@ function buildStickerBlaster() {
   return gpDone(g, { muzzle: [0.014, -0.180], kick: 0.006, flash: gpFlashBall(0xffe066, 0.020) });
 }
 
-
 function buildFireworkLauncher() {
-  // 🎆 Firework launcher: seven cardboard mortar tubes taped into a bundle,
-  // each with a coloured cap and a fuse, mounted on a plank with a handle
-  // screwed to it. Two tubes are already spent and scorched.
+  // 🎆 Seven cardboard tubes taped into a bundle on a plank, two of them already burnt out.
   const { g, steel, bright, inner } = gunKit();
   const card  = gpPaint(0xa4623a, 24, 0xc8926a);
   const spent = gpPaint(0x3a2a22, 16, 0x5c4438);
@@ -15916,10 +15868,7 @@ function buildFireworkLauncher() {
 }
 
 function buildSwitchbladeGun() {
-  // 🔪 Switchblade gun: a compact pistol with a spring blade folded along the
-  // underside of the barrel. The hinge, the release button, the coil spring
-  // and the locking notch are all there, so it reads as a knife that could
-  // actually flick out rather than a blade glued on.
+  // 🔪 A small pistol with a spring blade folded under the barrel: hinge, button, spring and notch are all there.
   const { g, steel, blued, bright, grip, inner } = gunKit();
   const edge = gpPaint(0xd0d6de, 170, 0xffffff);
   gpBox(g, blued, 0.032, 0.042, 0.150, 0, 0.022, -0.030);           // slide
@@ -15950,9 +15899,7 @@ function buildSwitchbladeGun() {
 }
 
 function buildShockwaveLauncher() {
-  // 💨 Shockwave launcher: a concussion gun. Three concentric pressure rings
-  // stacked in a wide bell, a bank of four compressed-air bottles across the
-  // body, a burst disc with its gauge, and heavy rubber recoil bushings.
+  // 💨 Three pressure rings in a wide bell, four bottles of compressed air, a burst disc with its gauge.
   const { g, steel, bright, inner, grip, poly } = gunKit();
   const shell = gpPaint(0x46505c, 96, 0xb0c0d0);
   const rub   = gpPaint(0x24262a, 30, 0x50545c);
@@ -15983,11 +15930,8 @@ function buildShockwaveLauncher() {
   return gpDone(g, { muzzle: [0.010, -0.248], kick: 0.034, flash: gpFlashBall(0xdfe8f2, 0.040) });
 }
 
-
 function buildStormCannon() {
-  // ⛈️ Storm cannon: a weather gun. A glass vortex chamber with cloud swirling
-  // in it, four intake scoops feeding the chamber, condenser coils wrapped
-  // round the barrel, and drip rails where the condensation runs off.
+  // ⛈️ A glass chamber with a cloud turning in it, four scoops that feed it, coils round the barrel.
   const { g, steel, bright, inner, grip, poly } = gunKit();
   const shell = gpPaint(0x384654, 100, 0xa8bccc);
   const glass = gpPaint(0x9fc4dc, 170, 0xffffff, { transparent: true, opacity: 0.48 });
@@ -16031,10 +15975,7 @@ function buildStormCannon() {
 }
 
 function buildPrismLauncher() {
-  // 🔺 Prism launcher: a beam is split, bent and recombined before it leaves.
-  // Three cut prisms in an open optical bench, two mirrors on adjustable
-  // mounts, the beam path drawn between them in coloured segments, and a
-  // shielded lamp housing at the back.
+  // 🔺 Three prisms on an open bench, two mirrors, and the coloured beam drawn between them.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x3e4048, 112, 0xbcc4d0);
   const glassM= gpPaint(0xdfe8f4, 190, 0xffffff, { transparent: true, opacity: 0.52 });
@@ -16073,12 +16014,8 @@ function buildPrismLauncher() {
   return gpDone(g, { muzzle: [0.012, -0.296], kick: 0.010, flash: gpFlashBall(0xffffff, 0.026) });
 }
 
-
 function buildAirburstProjector() {
-  // 💥 Airburst projector: a smart grenade launcher. A laser rangefinder head
-  // with its window and emitter, a fuze-programming collar the round passes
-  // through with a range readout beside it, and a five-round clip of programmed
-  // grenades with visible fuze rings.
+  // 💥 A smart grenade launcher: a rangefinder head, a collar that sets the fuze, a clip of five.
   const { g, steel, bright, inner, grip, poly } = gunKit();
   const shell = gpPaint(0x3c443c, 88, 0x9eb09e);
   const glass = gpPaint(0x1e3a2c, 180, 0xbfe8d0);
@@ -16125,9 +16062,7 @@ function buildAirburstProjector() {
 }
 
 function buildGlassmaker() {
-  // 🔥 Glassmaker: fuses sand into glass. A hopper of sand on top with the
-  // grains visible, a spiral auger feeding it forward, a glowing crucible
-  // where it melts, and a nozzle with a drip of set glass hanging off it.
+  // 🔥 A hopper of sand, an auger, a glowing crucible, and a drip of set glass at the nozzle.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x4c4438, 88, 0xbdac94);
   const sand  = gpPaint(0xd6c08a, 30, 0xf0e4c0);
@@ -16170,10 +16105,7 @@ function buildGlassmaker() {
 }
 
 function buildSeismicHammer() {
-  // 🔨 Seismic hammer: a percussion tool. A heavy ram in an open slot so you
-  // can see it sitting back, four accumulator springs round the barrel, a
-  // hardened ground plate at the nose already chipped, and shock mounts on
-  // both grips.
+  // 🔨 A heavy ram in an open slot, four springs round the barrel, a chipped plate at the nose.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0xb08a24, 78, 0xe8cd84);
   const dark  = gpPaint(0x33363c, 60, 0x767c86);
@@ -16216,9 +16148,7 @@ function buildSeismicHammer() {
 }
 
 function buildPainterBeam() {
-  // 🎯 Painter beam: a laser designator, not a gun. A boxed optic with a big
-  // objective and a rubber eyecup, a coded emitter under it, a keypad with
-  // designator codes, a folding tripod adaptor, and a battery brick.
+  // 🎯 A laser marker, not a gun: a boxed optic with a big lens, a keypad, a battery brick.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x40483e, 84, 0xa2b0a0);
   const glass = gpPaint(0x2a3a30, 180, 0xc8e8d8);
@@ -16257,9 +16187,7 @@ function buildPainterBeam() {
 }
 
 function buildPortalLauncher() {
-  // 🌀 Portal launcher: two aperture rings at the muzzle, one orange and one
-  // blue, each with its own charge cell and indicator, a shared focusing
-  // barrel between them, and a selector wheel showing which end you are firing.
+  // 🌀 Two rings at the muzzle, one orange and one blue, each with its own cell, and a wheel that chooses.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell  = gpPaint(0x424852, 116, 0xc0cad6);
   const orange = gpGlow(0xff9a2a);
@@ -16293,9 +16221,7 @@ function buildPortalLauncher() {
 }
 
 function buildGravityPaint() {
-  // 🎨 Gravity paint: a sprayer. A pressurised paint canister with a sight
-  // strip showing the level, a stirring paddle you can see through it, a fan
-  // nozzle with a set drip, and colour-coded selector tips on a rack.
+  // 🎨 A sprayer: a paint can with a level strip and a paddle inside, a fan nozzle, a rack of tips.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x4a4658, 96, 0xb8b0cc);
   const can   = gpPaint(0xd8d4e0, 130, 0xffffff, { transparent: true, opacity: 0.58 });
@@ -16333,9 +16259,7 @@ function buildGravityPaint() {
 }
 
 function buildTrafficController() {
-  // 🚦 Traffic controller: municipal hardware turned into a weapon. A working
-  // three-lamp signal head with hoods and a visor, a hi-vis chevron body, a
-  // pole clamp, and a spare cone-shaped emitter under the barrel.
+  // 🚦 A traffic light made into a weapon: three lamps with hoods, a striped body, a cone under the barrel.
   const { g, steel, bright, inner, grip } = gunKit();
   const muni  = gpPaint(0x2e4a3a, 70, 0x8ab098);
   const hiviz = gpPaint(0xe8a41c, 92, 0xffdc8a);
@@ -16371,11 +16295,8 @@ function buildTrafficController() {
   return gpDone(g, { muzzle: [0.006, -0.146], kick: 0.010, flash: gpFlashBall(0xffd06a, 0.022) });
 }
 
-
 function buildLancer() {
-  // 🪚 Lancer: an assault rifle with a chainsaw bayonet under the barrel. The
-  // saw has a real bar, a sprocket at the root, and individual cutting teeth
-  // round the chain, plus a starter grip and a fuel cap on the housing.
+  // 🪚 An assault rifle with a chainsaw under the barrel.
   const { g, steel, blued, bright, poly, grip, inner } = gunKit();
   const edge = gpPaint(0xd0d6de, 170, 0xffffff);
   gpBox(g, poly, 0.042, 0.056, 0.200, 0, 0.020, 0.040);             // receiver
@@ -16420,9 +16341,7 @@ function buildLancer() {
 }
 
 function buildPinballLauncher() {
-  // 🎱 Pinball launcher: an actual plunger mechanism. A chrome shaft through a
-  // coil spring against a stop, a red ball knob to pull, a curved shooter lane
-  // with a rail, a scoring bumper with a lit skirt and a flipper for a trigger.
+  // 🎱 A plunger with a red knob in a coil spring, a curved lane, a lit bumper, a flipper for a trigger.
   const { g, steel, bright, inner, grip } = gunKit();
   const cab   = gpPaint(0x1e3a6a, 108, 0xa8c4ee);
   const red   = gpPaint(0xd8322a, 120, 0xffb0a8);
@@ -16460,11 +16379,8 @@ function buildPinballLauncher() {
   return gpDone(g, { muzzle: [0.014, -0.186], kick: 0.020, flash: gpFlashBall(0xffe07a, 0.024) });
 }
 
-
 function buildFrostBlaster() {
-  // ❄️ Frost blaster: the pistol version of the Freeze Gun. A small cryo
-  // cartridge in the grip well with frost creeping up it, twin condenser
-  // barrels, a bleed valve venting vapour, and ice on the muzzle ring only.
+  // ❄️ The Freeze Gun as a pistol: a small cold cartridge, two barrels, ice on the muzzle ring only.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x34505c, 100, 0xa8c8d6);
   const cryo  = gpPaint(0x8fd8ea, 150, 0xffffff, { transparent: true, opacity: 0.62 });
@@ -16502,9 +16418,7 @@ function buildFrostBlaster() {
 }
 
 function buildPulseNeedle() {
-  // 💉 Pulse needle: a slim sidearm that fires charged flechettes. A magazine
-  // of needles is visible edge-on through a slot, three accelerator rings run
-  // down an open frame, and a charge meter climbs the spine.
+  // 💉 A slim pistol that fires needles: they show through a slot, with three rings down an open frame.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x3a4450, 120, 0xc0ccd8);
   const glow  = gpGlow(0x7ad8ff);
@@ -16538,9 +16452,7 @@ function buildPulseNeedle() {
 }
 
 function buildEventHorizon() {
-  // 🕳️ Event Horizon: a caged singularity. Two counter-rotating containment
-  // rings, a black core with a lensing shell round it, four field claws
-  // holding it in place, and a spine of stabiliser cells down the body.
+  // 🕳️ A black hole in a cage: two rings turning against each other, four claws, a row of cells.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x2c2f3c, 124, 0xa8a4c8);
   const voidM = gpPaint(0x0e0b16, 190, 0x8a6cd0);
@@ -16579,9 +16491,7 @@ function buildEventHorizon() {
 }
 
 function buildStormCore() {
-  // ⚡ Storm Core: a caged plasma ball. An open sphere cage of six meridian
-  // ribs with the core burning inside, four Jacob's-ladder electrodes climbing
-  // the barrel, and a heat exchanger with real fins behind the receiver.
+  // ⚡ A plasma ball in a cage of six ribs, electrodes up the barrel, fins behind.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x334252, 110, 0xaec4d8);
   const core  = gpGlow(0x6ad4ff);
@@ -16616,9 +16526,7 @@ function buildStormCore() {
 }
 
 function buildAbsZero() {
-  // 🧊 Absolute Zero: a cryostat. A vacuum-jacketed dewar with a mirrored
-  // inner wall, three cold heads stepping down the barrel in stages, frost
-  // heaviest at the coldest stage, and a vacuum gauge on the jacket.
+  // 🧊 A mirrored flask with three cold heads down the barrel: the frost is thickest at the coldest.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x33474f, 104, 0xa8c4cc);
   const mirror= gpPaint(0xc8dce4, 190, 0xffffff);
@@ -16653,10 +16561,7 @@ function buildAbsZero() {
 }
 
 function buildSolarLance() {
-  // ☀️ Solar Lance: a beam weapon fed by light. A parabolic collector dish
-  // folded back over the receiver, a gold-foiled concentrator cone, a long
-  // quartz lance rod with focusing collars, and radiator vanes to dump the
-  // heat that much sunlight would make.
+  // ☀️ A collector dish folded over the receiver, a gold cone, a long quartz rod, vanes for the heat.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x4c4636, 108, 0xd0c090);
   const gold  = gpPaint(0xd8a828, 170, 0xfff0b0);
@@ -16694,9 +16599,7 @@ function buildSolarLance() {
 }
 
 function buildQuantumRepeater() {
-  // 🔁 Quantum Repeater: two entangled emitters that fire in lockstep. A pair
-  // of matched barrels linked by a phase bridge with a wave pattern down it,
-  // a coherence dial, and a stack of paired cartridges in a split magazine.
+  // 🔁 Two matched barrels with a bridge between them, a dial, cartridges in pairs.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x36444e, 118, 0xb4c6d4);
   const glowA = gpGlow(0x5ce0c8);
@@ -16738,10 +16641,7 @@ function buildQuantumRepeater() {
 }
 
 function buildMagnetar() {
-  // 🧲 Magnetar: a magnetic weapon that looks it. Two horseshoe pole pieces
-  // facing each other across an air gap, heavy field windings on both legs,
-  // iron filings standing up along the flux path, and a keeper bar you can see
-  // has been pulled off its rest.
+  // 🧲 Two horseshoe magnets facing each other, wound with copper, iron filings standing up between them.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x3c4048, 112, 0xb8c0cc);
   const red   = gpPaint(0xb43428, 96, 0xf0a094);
@@ -16786,9 +16686,7 @@ function buildMagnetar() {
 }
 
 function buildNebulaMortar() {
-  // 🌌 Nebula Mortar: lobs a cloud. A wide-mouthed bell with a swirling
-  // nebula charge visible in the chamber, a three-round cylinder of glass
-  // shells behind it, a curved elevation arm, and a gas manifold underneath.
+  // 🌌 A wide bell with a cloud turning in it, three glass shells behind, a curved arm.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x38304c, 106, 0xb0a4d0);
   const neb   = gpPaint(0x8a4ce0, 90, 0xe0c0ff, { transparent: true, opacity: 0.68 });
@@ -16836,10 +16734,7 @@ function buildNebulaMortar() {
 }
 
 function buildPrismEngine() {
-  // 🔷 Prism Engine: the Prism Launcher's big brother — a sealed engine rather
-  // than an open bench. A rotating dispersion drum with six coloured facets, a
-  // hexagonal output aperture, cooling manifolds down both flanks, and a lit
-  // spectrum bar reading out which band is loaded.
+  // 🔷 The Prism Launcher's big brother: a drum of six colours that turns, a six-sided mouth, a lit bar.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x3a3e4a, 126, 0xc4ccd8);
   const glassM= gpPaint(0xe0e8f4, 190, 0xffffff, { transparent: true, opacity: 0.50 });
@@ -16882,10 +16777,7 @@ function buildPrismEngine() {
 }
 
 function buildVoidHarvester() {
-  // 🕯️ Void Harvester: it takes something and stores it. A collection funnel
-  // at the front with inward-curving vanes, three filling reservoir jars along
-  // the top, a sample carousel with sealed vials, and a drain line back into
-  // the receiver.
+  // 🕯️ A funnel with curved vanes, three jars that fill, a carousel of vials.
   const { g, steel, bright, inner, grip } = gunKit();
   const shell = gpPaint(0x2e3038, 110, 0xa4a8b8);
   const jar   = gpPaint(0xb8c0d0, 180, 0xffffff, { transparent: true, opacity: 0.44 });
@@ -17051,9 +16943,7 @@ function buildAK20Default() {
 
 function buildAK20(stockDetail = false) {
   const g = new THREE.Group();
-  // 🔫 AK-20, black furniture. Keep the AK silhouette, but make every attachment
-  // visibly socket into a larger part: magwell sleeve, stock hinge, handguard
-  // collars, and real sights instead of tiny blocks floating on the spine.
+  // 🔫 The first AK-20, black furniture. Its skins are drawn on it.
   const steel   = gpFinish(0x3a424b,.4,.78,'steel');
   const blued   = gpFinish(0x343e48,.29,.88,'steel');
   const bright  = gpFinish(0x8d959d,.18,.93,'steel');
@@ -17186,8 +17076,7 @@ function buildAK20(stockDetail = false) {
 }
 
 function buildFishingRod() {
-  // 🎣 Lever rifle -> fishing rod. The lever becomes the reel handle, the barrel
-  // becomes a tapering rod with line guides, and there is a float on the line.
+  // 🎣 The lever is the reel handle, the barrel a tapering rod with line guides and a float.
   const { g, inner, bright, steel } = gunKit();
   const cork = gpPaint(0xc8a165, 18, 0x8a7050);
   const rod  = gpPaint(0x23282e, 110, 0x9aa8b8);
@@ -17222,8 +17111,7 @@ function buildFishingRod() {
 }
 
 function buildNukeLauncher() {
-  // ☢️ RPG -> Nuke Launcher. An olive tube with hazard bands and the radiation trefoil on both sides, and the warhead is a mushroom cloud: a glowing
-  // orange cap on a stalk, ringed with ash, nose forward.
+  // ☢️ An olive tube with hazard bands, and a warhead shaped like a mushroom cloud, nose forward.
   const { g, inner, bright } = gunKit();
   const tube   = gpPaint(0x4f5e2c, 60, 0x9aa878);
   const yellow = gpPaint(0xf2c418, 80, 0xfff0a0);
@@ -17257,8 +17145,7 @@ function buildNukeLauncher() {
 }
 
 function buildHackerGrenadeLauncher() {
-  // 🟩 Grenade Launcher -> Hacker Launcher. The stock launcher turned to the void and outlined in green (_hackerize), like the Hacker Pistol and AK: a screen of running 1s and 0s on the
-  // receiver that flashes when it fires, circuit traces, a lit line round the drum and a green front sight.
+  // 🟩 The stock launcher in the void, outlined in green: a screen of 1s and 0s that flashes when it fires.
   const kit = _hackKit(), g = _hackerize(buildGrenadeLauncher(), kit);
   const { mesh: screen, draw } = _hackScreen(0.112, 0.028, 28, 4, { px: 256 });
   screen.position.set(-0.0252, 0.012, 0.088); screen.rotation.y = -Math.PI / 2; g.add(screen);
@@ -17288,11 +17175,8 @@ function _skFinish(g, fz, fy, kick) {
 }
 
 function buildMoneyGun() {
-  // 💵 Machine pistol -> money gun. Red body with a gold dollar sign down each
-  // side, a clear hopper on top with a stack of bills in it under a hinged gold
-  // lid, and two rubber flywheels at the front with a bill poking out between
-  // them. Reload: the lid flips up, the old stack goes, a fresh wad goes in, the
-  // lid shuts. Its flash is red and so are its shots (SKIN_SHOT).
+  // 💵 Red, with a gold dollar sign down each side, a clear hopper of bills on top and two rubber wheels at the front.
+  // Reload: the lid flips up, the old stack goes, a fresh wad goes in, the lid shuts.
   const { g, inner, bright } = gunKit();
   const red  = gpPaint(0xc8202a, 130, 0xffb0b0);
   const dkred  = gpPaint(0x7a1219, 90, 0xe06a72);
@@ -17357,8 +17241,6 @@ function buildMoneyGun() {
   g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
   g.position.set(0.12, -0.1, -0.25); return g;
 }
-
-
 
 // ═══ 🎖️ REALISTIC MILITARY RIFLES, take two ═══════════════════════════════════
 // The first twelve realistic skins (AK-47 ... M2) were built from flat Phong boxes. These five are built the way the Stealth series is: finishes by role (polymer, parkerized steel,
@@ -17566,11 +17448,8 @@ function buildG11() {
   return g;
 }
 
-
 function buildSCARH() {
-  // 🔫 Burst Rifle -> FN SCAR-H. Flat dark earth from muzzle to butt: a monolithic upper with the rail
-  // running its whole length, a free-float handguard with M-LOK slots, a slotted flash hider and the
-  // adjustable stock, with a magnified optic on the rail.
+  // 🔫 The burst rifle as a SCAR-H: sand colour from muzzle to butt, one long rail, slots in the handguard, a scope.
   const g = new THREE.Group(), M = _milMats();
   gpContouredPart(g, M.fde, [[0.150,-0.026],[0.150,0.042],[0.060,0.054],[-0.160,0.054],[-0.190,0.040],[-0.190,-0.014],[-0.040,-0.018],[0.060,-0.026]], 0.046, 0, 0.006);
   gpBox(g, M.steel, 0.036, 0.007, 0.520, 0, 0.0575, -0.040);            // the rail
@@ -17664,8 +17543,7 @@ function _hackTrace(host, kit, x, pts) {                                        
 function _hackFlash(flash, color = 0x55ff88) { if (flash) flash.traverse(o => { if (o.material) { o.material = o.material.clone(); if (o.material.color) o.material.color.setHex(color); } }); }
 
 function buildHackerPistol() {
-  // 🟩 Pistol -> Hacker Pistol. Matte black, every edge outlined in green (the outlines are real line segments on the boxes' edges), a screen on the slide that
-  // runs random 1s and 0s and flashes bright when it fires, circuit traces down the side, green tritium dots on the sights, and the slide runs back on every shot.
+  // 🟩 Matte black with green edges, a screen of 1s and 0s on the slide that flashes when it fires; the slide runs back.
   const g = new THREE.Group();
   const kit = _hackKit(), { black, green, dim, faint, edge, edgeDim, outline } = kit, dark = black, inner = black;
   const slide = new THREE.Group(); g.add(slide);
@@ -17700,8 +17578,7 @@ function buildHackerPistol() {
 }
 
 function buildElectronPistol() {
-  // ⚡ Pistol -> Electron, reworked off a photo of a long-barrelled hand cannon: a slab slide, a long faceted barrel with a notched rail on top
-  // and a squared-off muzzle. Recoloured midnight blue and cobalt, with the long groove down each side carrying a live current. No lettering.
+  // ⚡ A long hand cannon off a photo, in midnight blue, with a live current in the groove down each side.
   const kit = lpKit(), { g, M, plate, box, rod, grip } = kit, bits = lpBits(g, M);
   const night = lpSteel(0x1d2350, 0.34, 0.75), cobalt = lpSteel(0x2f56c8, 0.30, 0.80), deep = lpSteel(0x14183a, 0.42, 0.6);
   const volt = gpGlow(0x5ff0ff), amber = gpGlow(0xffd23c);
@@ -17755,14 +17632,8 @@ function buildElectronPistol() {
 function _gunReload(g) { return g._reloadStart && g._reloadDur && !g._inspectMode ? (Date.now() - g._reloadStart) / g._reloadDur : -1; }
 
 function buildShatterpoint() {
-  // 💠 Revolver -> Shatterpoint. A compact revolver that is not one object: fifteen separate pieces of dark metal hovering a finger-width apart, held in
-  // shape by blue energy (a line from every piece to the core in the frame). The cylinder is its own floating piece and turns all the time.
-  //   idle   the pieces hover in formation, drifting a little, the cylinder spinning
-  //   aim    they pull in until the gun is nearly solid, and the cylinder locks to a chamber
-  //   fire   the barrel jumps forward, the cylinder clicks round one chamber, and every other piece is thrown out and drawn back
-  //   reload the cylinder floats out of the frame, six cartridges circle it, then they all slide home together and it comes back
-  //   inspect it comes apart into a little sculpture orbiting your hand, then snaps together
-  //   a kill (look.hit 'shatter') bursts the victim in a blue shockwave of glass
+  // 💠 A revolver in fifteen pieces that hover a finger apart, held by blue lines from a core. The cylinder always turns.
+  // Aiming pulls it nearly solid; a shot throws the pieces out; a reload circles six cartridges round the cylinder; a look turns it into a sculpture.
   const g = new THREE.Group();
   const metal = gpPaint(0x20262e, 260, 0xbfd8ff, { emissive: 0x05070c });
   const plate = gpPaint(0x343c48, 300, 0xdcecff, { emissive: 0x070a10 });
@@ -17896,13 +17767,8 @@ function playShatterFinisher(targetId) {                                        
 }
 
 function buildOverclockedPistol() {
-  // ⚡ Machine Pistol -> Overclocked. Polished silver with black panels, and a glowing cyan reactor standing up out of the frame in a glass tube ringed with coils.
-  // A tachometer on the side climbs as it fires. Six wedge-cut silver armour plates float round the body with small gaps (brushed grooves, no outlines). Fifteen
-  // separate components in all: the inspect takes every one of them apart.
-  //   fire     the plates shuttle back and forth with every burst, the reactor flares and the tachometer needle jumps
-  //   aim      the plates close up into a sleek armoured pistol with one narrow glowing seam
-  //   reload   the plates unfold, the magazine floats out, turns over 180 degrees and snaps back in, and the plates close again
-  //   inspect  it breaks into its fifteen parts, which turn round once together, and it reassembles
+  // ⚡ Polished silver, a glowing reactor in a glass tube, a tachometer that climbs as it fires, six plates that float round it.
+  // Shots shuttle the plates; aiming closes them; a reload turns the magazine over; a look takes all fifteen pieces apart.
   const g = new THREE.Group();
   const silver = gpPaint(0xd9dee5, 700, 0xffffff, { emissive: 0x141a20 });
   const dark = gpPaint(0x15171b, 140, 0x7a8794);
@@ -18003,13 +17869,8 @@ function buildOverclockedPistol() {
 }
 
 function buildIronJudge() {
-  // 🏭 Hand Cannon -> The Iron Judge. An industrial cannon squeezed into one hand: black, gunmetal and molten orange. The barrel is four separate steel blocks held
-  // together by a bar of glowing orange energy running through them.
-  //   idle     the four segments float slightly apart and the core shows in the gaps
-  //   aim      they slide forward and lock into one enormous barrel
-  //   fire     the barrel splits open for a blink, an orange shockwave goes out, and the segments slam shut
-  //   reload   all five cartridges lift up over the gun and then drop into their chambers one after another
-  //   inspect  the handgun unfolds into a little artillery piece -- barrel raised, trail legs, wheels -- and folds back
+  // 🏭 The barrel is four steel blocks round a bar of orange energy.
+  // Aiming locks them together; a shot splits them for a blink; five cartridges drop in one by one; a look unfolds a small artillery piece.
   const g = new THREE.Group();
   const black = gpPaint(0x0d0e10, 120, 0x8a8f96);
   const steel = gpPaint(0x4a5058, 160, 0xc8d0d8);
@@ -18114,13 +17975,8 @@ function buildIronJudge() {
 }
 
 function buildBroadside() {
-  // 🏴‍☠️ Hand Cannon -> Broadside. A pirate warship in one hand: a chunky bronze naval cannon for a barrel, dark wooden hull panels with gold trim, a little mast with a
-  // red-and-black flag, four hinged cannon ports (two a side) with a tiny gun behind each, and a ship's wheel behind the trigger guard.
-  //   idle     the flag waves and the whole ship rocks, as if it floated
-  //   aim      the four port covers flip open and the little guns slide out; the mast lowers out of your sight line
-  //   fire     the main gun puffs smoke, the four little guns recoil with it and the ship rocks backward
-  //   reload   a cannonball rolls down a little ramp into the barrel; the port covers close with a row of clicks
-  //   inspect  FULL BROADSIDE: the mast rises, the hull unfolds, and the four guns fire in turn -- BOOM BOOM BOOM BOOM -- before everything folds back
+  // 🏴‍☠️ A pirate ship in one hand: a bronze cannon, a wooden hull, a mast with a flag, four ports with little guns, a ship's wheel.
+  // Aiming opens the ports and lowers the mast; a reload rolls a ball into the barrel; a look fires all four guns in turn.
   const g = new THREE.Group();
   const wood = gpPaint(0x4a2c17, 40, 0x6a4a2a);
   const dark = gpPaint(0x2a190d, 30, 0x3a2a1a);
@@ -18249,12 +18105,8 @@ function buildBroadside() {
 }
 
 function buildDeadlock() {
-  // ☠️ Vector -> DEADLOCK. A classified corporate SMG with its own cooling department: two armoured heat-exchanger housings above and below the barrel that slide outward as
-  // you hold the trigger, showing six glowing heat sinks, with steam venting from the sides. Same compact silhouette, grip, magazine and stock as the Vector.
-  //   equip    LOCKDOWN RELEASE: the receiver covers slide back, the housings part a little and the screen flashes DEADLOCK // READY
-  //   fire     THERMAL OVERLOAD: the longer you hold the trigger the further the housings extend, the hotter the sinks glow, with a pulse every few shots and steam when it is hot
-  //   reload   PURGE CYCLE: the magazine drops, both housings open right out on six red-hot sinks, steam blasts sideways, the new magazine locks in, the sinks dim and the housings slam shut
-  //   inspect  EMERGENCY SHUTDOWN: it turns on its side, an alarm sounds, the housings spring open and the barrel goes orange; four clamps clank shut round it, a steam cloud, the barrel cools, they let go and it gives a shake
+  // ☠️ The Vector with two armoured housings over six heat sinks. They slide out as you hold the trigger.
+  // fire: hotter and wider, steam when it is hot · reload: both housings open, steam, new magazine, shut · look: an alarm, four clamps, a cloud, cold again
   const g = new THREE.Group();
   const rig = new THREE.Group(); g.add(rig);
   const blk = gpPaint(0x15161a, 50, 0x4a4e58, { flatShading: true });
@@ -18403,15 +18255,9 @@ function buildDeadlock() {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
-
 function buildPhantomCircuit() {
-  // ⚡👻 Mauser C96 -> PHANTOM CIRCUIT. The broomhandle silhouette is all still there, but the upper receiver is wrapped in interlocking graphite plates and six narrow armour strips ring the
-  // barrel, with a cyan cloaking core underneath. Transparency and sliding plates only: it is never actually invisible.
-  //   equip    PHASE SHIFT: the six strips slide into place along the barrel, one after another, clicking home
-  //   idle     a digital distortion runs along the barrel every few seconds
-  //   fire     a cyan pulse runs backward along the strips
-  //   reload   the strips separate, showing the glowing inner frame, then close as the magazine goes in
-  //   inspect  NOW YOU SEE ME: held sideways, the strips part, a cyan scan runs grip to muzzle, the gun vanishes to a faint outline, and it comes back grip first: CLICK-CLICK-CLICK-CLACK. PHANTOM CIRCUIT // ONLINE
+  // 👻 The Mauser in graphite plates, six strips round the barrel over a cyan core.
+  // fire: a pulse runs back along the strips · reload: they part · look: it fades to an outline and comes back from the grip (never invisible in play)
   const g = new THREE.Group();
   const rig = new THREE.Group(); g.add(rig);
   const gr = gpFinish(0x2a2d33, 0.42, 0.60, 'steel'), dk = gpFinish(0x15171b, 0.50, 0.55, 'steel'), grip = gpFinish(0x1b1d21, 0.60, 0.25, 'steel');
@@ -18549,7 +18395,6 @@ function buildPhantomCircuit() {
   g.position.set(0.1, -0.1, -0.22); return g;
 }
 
-
 // 🔥 A brief golden phoenix on an elimination: it rises out of the victim and fades in under a second. Small, thin and see-through, so it never hides the fight.
 // Shown to everyone who can see the kill, when the killer's AK-20 wears PHOENIX REIGN.
 let _phoenixTex = null;
@@ -18582,12 +18427,8 @@ function phoenixKillFlare(targetId, killerId) {
 }
 
 function buildDoubleTrouble() {
-  // 💥 Sawed-Off -> Double Trouble. A short, chunky double-barrel built out of rectangles and ridges: matte black, brushed steel and bright orange. Two massive barrel
-  // housings float a little apart from the central frame, with four armour plates standing off them. Fourteen separate pieces.
-  //   aim      both housings slide inward and lock together, and the four plates push outward to show the orange joints under them
-  //   fire     the housings are thrown backward hard, the plates fly out and snap back -- every shot looks like it is about to come apart
-  //   reload   the barrels separate completely, two oversized shells float into their chambers, and the front assembly snaps shut
-  //   inspect  it comes apart into its fourteen pieces, which turn round an invisible axis, and it reassembles with a heavy clunk
+  // 💥 Two massive barrel housings float apart from the frame, with four plates off them: fourteen pieces.
+  // Aiming locks the housings; a shot throws them back; a reload floats two shells in; a look takes it apart.
   const g = new THREE.Group();
   const black = gpPaint(0x0e0f11, 22, 0x30343a);
   const steel = gpPaint(0x9aa2ab, 70, 0xdfe6ee);
@@ -18682,8 +18523,7 @@ function buildDoubleTrouble() {
 }
 
 function spawnOrbitalBeam(pos) {
-  // 🛰️ Orbital Strike: where the grenade lands, a vertical orange beam from the sky for 0.2 s and a holographic targeting circle on the ground. All for show; the damage is the
-  // Grenade Launcher's own.
+  // 🛰️ Where the grenade lands: a beam from the sky for 0.2 s and a targeting circle. Only for show; the damage is the launcher's own.
   const epoch = matchEpoch, t0 = performance.now();
   const add = gpLight(0xff7a1a, 0.9, { side: THREE.DoubleSide });
   const white = gpLight(0xfff0d0, 1, { side: THREE.DoubleSide });
@@ -18707,13 +18547,8 @@ function spawnOrbitalBeam(pos) {
 }
 
 function buildOrbitalStrikeLauncher() {
-  // 🛰️ Grenade Launcher -> Orbital Strike. A chunky white-and-black launcher dressed as a little military satellite: two blue solar-panel wings, an orange reactor, a
-  // targeting dish, a rotating grenade cylinder, and four stabiliser legs and a holographic globe that only come out for the inspect.
-  //   idle     the wings are folded flat against the gun
-  //   aim      the wings unfold and the dish rises over the barrel
-  //   fire     the reactor flashes, the dish kicks back, a glowing grenade leaves; where it lands, an orange beam drops from the sky for 0.2 s over a holographic target ring
-  //   reload   the wings fold in while the grenade cylinder turns and locks
-  //   inspect  four stabiliser arms extend and a wireframe globe turns above the gun
+  // 🛰️ A little satellite: two solar wings, an orange reactor, a dish, a turning grenade cylinder.
+  // Aiming unfolds the wings and the dish; a reload folds them in; a look puts out four legs and a wireframe globe.
   const g = new THREE.Group();
   const white = gpPaint(0xe9edf0, 240, 0xffffff);
   const black = gpPaint(0x14161a, 120, 0x8a94a0);
@@ -18797,14 +18632,8 @@ function buildOrbitalStrikeLauncher() {
 }
 
 function buildRedlineMinigun() {
-  // 🔴 Minigun -> Redline. A bulky, angular black frame with six dark-metal barrels and sharp crimson light strips. Six black armour plates cover most of the barrels at rest.
-  //   idle      the plates cover the barrels and the red strips pulse slowly
-  //   aim/fire  the plates slide back and spread out, showing the barrels and a glowing red reactor between them
-  //   spin-up   a red light runs down each barrel in turn, quicker as the motor winds up
-  //   firing    red holographic rings turn round the cluster and the reactor pulses with each burst
-  //   stop      the rings collapse inward, the barrels slow and the plates close
-  //   reload    the reactor powers down, the ammunition door opens, and red lights come back up as it restarts
-  //   SYSTEM OVERLOAD  after 100 shots in a row the plates light up with red circuitry, the reactor flashes and red arcs jump between the barrels (looks only: no damage change)
+  // 🔴 Six barrels under black plates with crimson strips.
+  // Aiming or firing opens the plates; holograms turn round the cluster while it fires; after 100 shots in a row red arcs jump between the barrels (looks only).
   const { g, poly, bright } = gunKit();
   const black = gpPaint(0x0b0b0e, 90, 0x6a727c);
   const metal = gpPaint(0x2b2f36, 320, 0xdde4ee);
@@ -19089,8 +18918,7 @@ function spawnEclipseFlash(pos) {                                               
 }
 
 function buildHackerAK() {
-  // 🟩 AK-20 -> Hacker AK. The stock rifle's own shape with every part turned to the void and outlined in green (_hackerize), and the hacker's fittings on it: a screen of running
-  // 1s and 0s down the receiver that flashes bright when it fires, circuit traces on the handguard, a lit line down the magazine, edge lights along the top cover, a green front sight.
+  // 🟩 The AK in the void, outlined in green: a screen of 1s and 0s that flashes when it fires, lit lines, a green front sight.
   const kit = _hackKit(), g = _hackerize(buildAK20(), kit);
   const { mesh: screen, draw } = _hackScreen(0.120, 0.032, 34, 6, { px: 256 });
   screen.position.set(-0.0262, 0.018, -0.040); screen.rotation.y = -Math.PI / 2; g.add(screen);
@@ -19105,8 +18933,7 @@ function buildHackerAK() {
 }
 
 function buildHackerGrenade() {
-  // 🟩 Frag grenade -> Hacker Grenade. The stock grenade turned to the void (a black ball wired in green rings and meridians, the spoon outlined, the pull ring and the pin lit), with a band of
-  // running 1s and 0s round its middle and a green lamp on the fuse.
+  // 🟩 The frag grenade in the void: green rings, a band of 1s and 0s round its middle, a lamp on the fuse.
   const kit = _hackKit(), g = _hackerize(buildFragGrenade(), kit);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32; const cx = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter; tex.wrapS = THREE.RepeatWrapping;
   const draw = () => { cx.fillStyle = '#000'; cx.fillRect(0, 0, 256, 32); cx.font = 'bold 22px monospace'; cx.fillStyle = '#2dff6a'; let t = ''; for (let i = 0; i < 22; i++) t += Math.random() < 0.5 ? '0' : '1'; cx.fillText(t, 2, 24); tex.needsUpdate = true; };
@@ -19152,9 +18979,7 @@ function _mistTexture() {                                                       
   return _mistTex = new THREE.CanvasTexture(c);
 }
 function buildFrostPistol() {
-  // ❄️ Pistol -> Frost Pistol (EPIC). The default pistol frozen solid: the same shape in pale ice and deep glacier blue, with a
-  // burst of crystal spikes frozen round the muzzle and cold vapour curling off the top.
-  // Drawn, its pieces hang round your hand and fuse. It is all look: the same pistol.
+  // ❄️ The pistol frozen solid: ice crystals round the muzzle, cold vapour off the top. Drawn, its pieces hang round your hand and fuse.
   const g = buildPistolDefault();
   const paint = (color, glow, rough = .22, metal = .45) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; m.emissive.setHex(glow); return m; };
   const frosted = paint(0xdff6ff, 0x1d4a60), glacier = paint(0x6fc4ee, 0x0c3a5c), deepBlue = paint(0x255c9e, 0x06182e), navy = paint(0x102a4c, 0x040c18, .6, .1);
@@ -19231,8 +19056,7 @@ function _glintTexture() {                                                      
 }
 
 function buildMidasRevolver() {
-  // 👑 Revolver -> Midas Revolver (EPIC). The stock wheelgun turned solid gold: polished on the frame and barrel, antique where the walnut was, the chambers left dark so the cylinder still reads. A ruby
-  // set in each grip beside a coin stamped with a $, a little crown for a front sight, and glints that wink along it. It is all look: the same revolver, the same six chambers turning.
+  // 👑 The revolver in solid gold: a ruby and a coin in each grip, a crown for a front sight, glints that wink.
   const g = buildRevolver(), flash = g._flash;
   const gold = new THREE.MeshPhongMaterial({ color: 0xffd24a, emissive: 0x4a3100, shininess: 190, specular: 0xfff6c8 }), antique = new THREE.MeshPhongMaterial({ color: 0xc08a20, emissive: 0x2e1c00, shininess: 100, specular: 0xf0cc70 });
   const dark = gpPaint(0x2a1a04, 40, 0x6a4a10), ruby = new THREE.MeshPhongMaterial({ color: 0xd0102a, emissive: 0x6a0010, shininess: 240, specular: 0xffb8b8 });
@@ -19263,9 +19087,8 @@ function buildMidasRevolver() {
 }
 
 function buildErrorAK() {
-  // 💀 AK-20 -> X!@&!@ (MYTHIC). An error object that happens to be a rifle: the stock AK in the void with RED outlines, the big flat parts wearing a red-and-black missing-texture checker that crawls and
-  // flips, a screen of corrupted glyphs that says its own name, shards of the model that did not load drifting round it and jumping, and a checkered NULL cube hanging under the barrel, turning.
-  // The edge lines flash white now and then, and everything snaps in on a shot.
+  // 💀 The AK as an error: red outlines, a missing-texture checker that crawls and flips, a screen that says its own name,
+  // shards that did not load, a NULL cube turning under the barrel. Everything snaps in on a shot.
   const kit = _hackKit({ main: 0xff2a3d, dim: 0xa3141f, faint: 0x5c0b12 }), g = _hackerize(buildAK20(), kit);
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d');
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { cx.fillStyle = (x + y) % 2 ? '#ff1a2e' : '#0a0000'; cx.fillRect(x * 8, y * 8, 8, 8); }
@@ -19360,8 +19183,7 @@ function buildEmoticonAK() {
 // its own part.
 
 function buildPixelSniper() {
-  // 👾 SR-X -> 8-bit. A sprite, one voxel per pixel, drawn from the grid below.
-  // When it is drawn the pixels pop in one at a time, in no order at all.
+  // 👾 A sprite, one voxel a pixel. When it is drawn the pixels pop in one at a time, in no order at all.
   const SPRITE = [
     '........bbbbbbbbb...........',
     '.......bggggggggcb..........',
@@ -19381,10 +19203,8 @@ function buildPixelSniper() {
 // Shared by every 8-bit skin (the SR-X's too): a grid of characters becomes a grid of small solids,
 // each with a rounded cross-section, so the gun has a body and not just a silhouette.
 function buildPixelGunModel(SPRITE, COL, opts = {}) {
-  // Each sprite cell is a little solid, not a flat tile: a bar of the sprite is a thick rounded section (six
-  // half-voxels across in the middle, stepped in at the top and bottom edge), and a lone row such as a barrel is
-  // a round rod (an octagon in section, two voxels across). One mesh per cell, so the entrance can still pop the
-  // pixels in one at a time and the hands still measure the gun cell by cell.
+  // A bar of the sprite is a thick rounded section; a lone row, such as a barrel, is a round rod. One mesh a cell, so the pixels can
+  // pop in one at a time and the hands can measure the gun.
   const g = new THREE.Group();
   const emissive = new Set(opts.emissive || []);
   const mats = {};
@@ -19428,9 +19248,7 @@ function buildPixelGunModel(SPRITE, COL, opts = {}) {
 }
 
 function buildPixelAK20() {
-  // 👾 AK-20 -> 8-bit. Same pixel-sprite technique as the SR-X's 8-Bit skin:
-  // a rear sight block, a long wood-and-black receiver bar, then a curved
-  // banana magazine drawn a pixel-step at a time down to the floorplate.
+  // 👾 A rear sight, a wood-and-black bar, a curved magazine a pixel-step at a time.
   const SPRITE = [
     '..........bbbbb.............',
     '..........bkkkb.............',
@@ -19448,9 +19266,7 @@ function buildPixelAK20() {
 }
 
 function buildPixelSG8() {
-  // 👾 SG-8 -> 8-bit. A double-thick barrel bar (shotguns read wider than
-  // rifles), two loaded shells glowing red through the receiver, and a wide
-  // wood stock base.
+  // 👾 A barrel two rows thick, two red shells in the receiver, a wide wooden stock.
   const SPRITE = [
     '..............bbbbb.........',
     '..............bkkkb.........',
@@ -19468,9 +19284,7 @@ function buildPixelSG8() {
 }
 
 function buildPixelRevolver() {
-  // 👾 Revolver -> 8-bit. Shorter than the rifles — a revolver is a shorter
-  // gun — with a nickel cylinder bulge up top and a brass accent set into
-  // the grip where the cap gun skin puts its caps.
+  // 👾 Shorter than the rifles, with a nickel bulge for the cylinder and brass in the grip.
   const SPRITE = [
     '.......bbbbb.................',
     '......bgggggb.................',
@@ -19488,9 +19302,7 @@ function buildPixelRevolver() {
 }
 
 function buildPixelVector() {
-  // 👾 Vector SMG -> 8-bit. A boxy receiver over a straight magazine, with a
-  // green-cyan strip down the middle of the mag standing in for rounds
-  // visible through the translucent window the real skin has.
+  // 👾 A boxy receiver over a straight magazine with a cyan strip for the rounds.
   const SPRITE = [
     '.........bbbbb...............',
     '.........bgggb...............',
@@ -19507,10 +19319,8 @@ function buildPixelVector() {
   return buildPixelGunModel(SPRITE, COL, { emissive: ['c'], flashZ: -0.365, kickZ: 0.012 });
 }
 
-
 function buildOutlawShorty() {
-  // 🤠 Shorty -> sawn-off lever action, the kind that gets spun. Brass receiver,
-  // a big loop lever, and when it is drawn it spin-cocks round that loop.
+  // 🤠 A sawn-off lever action with a big loop: when it is drawn it spin-cocks round that loop.
   const { g, inner, bright } = gunKit();
   const blued = gpPaint(0x2a2e36, 150, 0xa0a8b8);
   const brass = gpPaint(0xc8a040, 190, 0xfff0b0);
@@ -19536,7 +19346,6 @@ function buildOutlawShorty() {
   g._spinPivot = new THREE.Vector3(0, -0.050, 0.032);                  // the loop
   g.position.set(0.12, -0.1, -0.25); return g;
 }
-
 
 // ── 🔥 FFA Legend ───────────────────────────────────────────────────────────
 // The FFA Legend skins are the real weapon, cursed. Same model underneath, so
@@ -19747,9 +19556,8 @@ function buildLegendVector() { return _legendize(buildVectorSMG(), { top: 4, sid
 function buildLegendKnife()  { return _legendize(buildKnife(),  { top: 4, side: 0, fires: 2, from: 0.45, to: 0.92, muzzle: false, scale: 0.7, fireScale: 0.7 }); }
 function buildLegendKatana() {
   const g = _legendize(buildKatana(), { top: 6, side: 0, fires: 3, from: 0.35, to: 0.95, muzzle: false, scale: 0.8, fireScale: 0.8 });
-  // 🛡️ Guard: while the Deflect is up, three glowing katanas are summoned from the blade and
-  // hang in front of you as a fan, floating, until it ends. They live on the camera (the
-  // viewmodel's own parent), not on the sword, so the sword's guard pose does not drag them.
+  // 🛡️ While the Deflect is up, three glowing katanas hang in front of you as a fan. They live on the camera, not on the sword,
+  // so the guard pose does not drag them.
   const blades = [], shield = new THREE.Group();
   shield.visible = false; shield.position.set(0, -0.02, -0.62);
   const dark = gpPaint(0x0c0709, 170, 0x9a2a2a);
@@ -19903,7 +19711,6 @@ function _buildLegendArrow(tint, r) {
   g._bloodTrail = { tint: 0xff1a12, r: Math.min(r, 0.05) * 0.8 };
   return g;
 }
-
 
 // ═══ Seven things that are not really guns ═══════════════════════════════════
 // Each has its own model, its own report, and its own reload.
@@ -21083,10 +20890,7 @@ function buildFractureCrossbow() {
 }
 
 function buildBlueprintAK() {
-  // 📐 AK-20 -> Blueprint AK. The real AK, as its own technical drawing: every
-  // part a pale blue fill with bright edges, a dimension line along the top.
-  // Drawn, a scan line runs down it and it materialises behind the line;
-  // held, it flickers like a hologram and a faint scan line roams it.
+  // 📐 The AK as its own drawing: pale blue with bright edges and a dimension line. A scan line draws it, and roams it when it is held.
   const g = buildAK20();
   const flash = g._flash;
   const inFlash = o => { for (let p = o; p; p = p.parent) if (p === flash) return true; return false; };
@@ -21118,10 +20922,8 @@ function buildBlueprintAK() {
   return g;
 }
 
-
 function buildGlitchVector() {
-  // 👾 Vector -> GLITCH.EXE. A gun that looks like it failed to render: black, its small parts in magenta and cyan, loose pixels hanging off it,
-  // and parts that keep flickering and jumping out of place while you hold it.
+  // 👾 A gun that failed to render: black, magenta and cyan, loose pixels, parts that jump out of place.
   const g = buildVectorSMG();
   const flash = g._flash;
   const inFlash = o => { for (let p = o; p; p = p.parent) if (p === flash) return true; return false; };
@@ -22048,9 +21850,8 @@ function playAnglerFinisher(targetId, killerId) {
 const smoothstep01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
 function buildWidowmaker() {
-  // 🕷️ Crossbow -> WIDOWMAKER. A mechanical spider that is also a crossbow: eight jointed legs folded along its sides. Aim and the front four unfold into the bow
-  // arms while the rear four spread; a shot snaps the front legs in and they reset; a reload sends a little spider crawling along the rail with the next bolt; inspect
-  // stands it on its legs and walks it across the view.
+  // 🕷️ A mechanical spider that is a crossbow: eight jointed legs folded along its sides. Aiming unfolds the front four into the bow;
+  // a reload sends a little spider along the rail with the next bolt; a look walks it across the view.
   const g = new THREE.Group();
   const blk = gpPaint(0x0e0e12, 150, 0x7a4a4a);
   const dark = gpPaint(0x1c1c22, 80, 0x555555);
@@ -22180,12 +21981,9 @@ function buildWidowmaker() {
   g.position.set(0.12, -0.1, -0.25); return g;
 }
 
-
 function buildGravitysEnd() {
-  // 🪐 Bow -> GRAVITY'S END. A bow that bends space instead of a string: two angular crescent arms of black metal float apart round a tiny black hole that sits just above your hand,
-  // violet rings orbiting it, a glowing tether running back from it. Aim and the arms swing round to face you as one great ring; a shot stretches the hole back along the tether, collapses
-  // it to a point and flashes while the arms are flung outward, and gravity pulls them in again. Inspect: the arms come off and orbit the hole as a disk, the hole swallows the whole bow,
-  // a white flash, BOOM, and every part is thrown back out into place. Nothing here touches the arrow's flight or its damage.
+  // 🪐 Two black crescents round a tiny black hole over your hand, violet rings, a glowing tether for a string.
+  // Aiming makes one great ring of them; a shot stretches the hole back and flings the arms out; a look lets the hole swallow the bow. The arrow itself is the stock one.
   const g = new THREE.Group();
   const metal = gpPaint(0x0c0c12, 150, 0x6a4aa0, { flatShading: true });
   const edge = gpPaint(0x2a1c44, 90, 0x9a7ad0, { flatShading: true });
@@ -22678,8 +22476,7 @@ function buildDonutClassicGun(kind = 'rifle', flavor = 'strawberry') {
 }
 function buildDonutAK20() { return buildDonutClassicGun('rifle', 'blueberry'); }
 function buildDonutRPG() {
-  // 🍩 Rocket Cruller: the default RPG-7, recoloured as a bakery: a raspberry tube with cream bands, a mint warhead, chocolate
-  // grips, and the heat sleeve turned into golden cruller dough covered in sprinkles.
+  // 🍩 The RPG-7 from a bakery: raspberry tube, mint warhead, chocolate grips, a sleeve of cruller dough with sprinkles.
   const g = buildRPGDefault();
   const paint = (color, rough = .34, metal = .30) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; return m; };
   const frost = paint(0xf0559c), cream = paint(0xffe3c4), choc = paint(0x5a3220, .55, .05), cocoa = paint(0x2c180e, .65, .05),
@@ -22717,8 +22514,7 @@ function buildDonutSRX() { return buildDonutClassicGun('sniper', 'mint'); }
 function buildDonutVector() { return buildDonutClassicGun('smg', 'cosmic'); }
 function buildDonutGrenadeLauncher() { return buildDonutClassicGun('launcher', 'lemon'); }
 function buildDonutMinigun() {
-  // 🍩 Sprinkle Spinner: the default rotary, recoloured as a bakery: raspberry frosting, cream trim, mint barrels, chocolate grips,
-  // a box of dough underneath, and sprinkles on the frosted housing.
+  // 🍩 The rotary from a bakery: raspberry frosting, mint barrels, a box of dough underneath, sprinkles.
   const g = buildMinigunDefault(), barrels = g._barrelCluster, box = new THREE.Box3(), mid = new THREE.Vector3();
   const paint = (color, rough = .34, metal = .30) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; return m; };
   const frost = paint(0xf0559c), cream = paint(0xffe3c4), choc = paint(0x5a3220, .55, .05), cocoa = paint(0x2c180e, .65, .05),
@@ -22743,8 +22539,7 @@ function buildDonutMinigun() {
   return g;
 }
 function buildDonutMP40() {
-  // 🍩 Creamline MP40: the default MP-40, recoloured as a bakery: raspberry tube and stock, mint barrel, cream trim, vanilla grip
-  // panels with icing stripes, chocolate frame and sprinkles along the tube.
+  // 🍩 The MP-40 from a bakery: raspberry tube and stock, mint barrel, vanilla grip panels, sprinkles.
   const g = buildMP40Default();
   const paint = (color, rough = .34, metal = .30) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; return m; };
   const frost = paint(0xf0559c), cream = paint(0xffe3c4), choc = paint(0x5a3220, .55, .05), vanilla = paint(0xfff0dc, .50, .05),
@@ -22896,8 +22691,7 @@ function buildSG8Default() {
 }
 
 function buildSG8() {
-  // 🔫 Pump shotgun: tube magazine under the barrel, ribbed forend on twin action
-  // bars, bead front sight, shell carrier and loading port.
+  // 🔫 The first SG-8: a tube magazine, a ribbed forend on two action bars, a shell carrier. Its skins are drawn on it.
   const { g, steel, blued, bright, wood, inner, poly } = gunKit();
   gpBox(g, steel, 0.040, 0.052, 0.170, 0, 0.008, 0.030);               // receiver
   gpBox(g, inner, 0.041, 0.008, 0.150, 0, 0.032, 0.030);               // top flat
@@ -23085,7 +22879,6 @@ function buildIronMaiden() {
   g.position.set(.12,-.10,-.25);return g;
 }
 
-
 // SR-X sniper
 // 🔭 SR-X, the default model: a low-poly bolt-action sniper off Andy's two photos. An olive-green thumbhole stock with a black cheek rest and a
 // stacked rubber butt pad, a black receiver with a spiral-cut silver bolt, a ball-ended bolt handle, a long plain black barrel, and a big black scope
@@ -23197,12 +22990,7 @@ function buildSRXDefault() {
 }
 
 function buildSRX(stockDetail = false) {
-  // 🔫 SVD-pattern marksman rifle. Rebuilt for one continuous silhouette instead
-  // of a scatter of separate islands: the stock and its grip are ONE wood plate
-  // (a target stock's "grip" is just its own wrist, not a bolted-on AK handle),
-  // the bipod is a visible two-leg V hung off a yoke at the handguard, and the
-  // top-mounted scope reads as one clean assembly instead of an offset side
-  // mount. Muzzle rings + a gold barrel band echo the AK family's accents.
+  // 🔫 The first SR-X, after the SVD: stock and grip are one wooden plate, a bipod, a scope on top. Its skins are drawn on it.
   const { g, steel, blued, bright, wood, inner, poly } = gunKit();
   const gold = gpPaint(0xd6a53c, 150, 0xffe9b0);
   const glass = gpPaint(0x6ad4e6, 200, 0xffffff, { emissive: 0x1a4a52, emissiveIntensity: 0.5 });
@@ -23426,7 +23214,6 @@ function buildGuillotineAxe() {
   g._calm();g.position.set(.10,-.12,-.20);return g;
 }
 
-
 function buildIronCentipede() {
   const g=new THREE.Group(),iron=gpFinish(0x252b31,.48,.73,'steel');
   const edge=gpFinish(0x6b7780,.35,.72,'steel'),red=gpFinish(0x7a1e29,.45,.60,'steel');
@@ -23594,7 +23381,6 @@ function buildIronCentipede() {
   g._calm();g._greebled=true;g._handDetailed=true;g._blended=true;g.userData.realismDetailed=true;
   g.position.set(.12,-.10,-.28);return g;
 }
-
 
 // 🔫 MP-40, low-poly: a long eight-sided receiver, a ribbed magazine ahead of the grip, a side cocking knob and a wire-frame stock.
 function buildMP40Default() {
