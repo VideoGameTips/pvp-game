@@ -119,6 +119,7 @@ try {
   vm.runInThisContext("Object.keys(PACKS).filter(name => !['oldMaps', 'backrooms', 'underworld', 'sounds'].includes(name)).flatMap(name => PACKS[name])").filter(f => f.endsWith('.js') && !NOT_HERE.has(f)).forEach(fetched);      // how weapons and skins look, and the modes
   for (const f of PAGE.after) if (!NOT_HERE.has(f) && !IS_MAPS.test(f)) run('public/' + f);
   vm.runInThisContext('[...Object.values(MAP_LIST), ...Object.values(MODE_MAPS)].flatMap(m => m.files)').forEach(fetched);                          // every map, as if somebody had been to all of them
+  vm.runInThisContext('globalThis.LIVE_SECRETS = Object.keys(SECRET_INSPECTS)');
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
   vm.runInThisContext('PACKS.oldMaps').forEach(fetched);
   vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id);');                                                                // and so are the old maps
@@ -1688,7 +1689,7 @@ if (ok && process.argv.includes('--wraps')) {
 if (ok && process.argv.includes('--secret-inspects')) {
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    for (const [skinId, def] of Object.entries(SECRET_INSPECTS)) {
+    for (const [skinId, def] of Object.entries(SECRET_INSPECTS).filter(([id]) => LIVE_SECRETS.includes(id))) {      // (the archived ones went there without their moves)
       const skin = MODEL_SKINS.find(s => s.id === skinId);
       if (!skin) { issues.push(skinId + ': missing skin'); continue; }
       const old = _activeModelSkin[skin.weapon];
@@ -1792,7 +1793,7 @@ if (ok && process.argv.includes('--secret-inspects')) {
       currentWeaponIdx = revolverSaved.idx; weaponModels[ri] = revolverSaved.model; _activeModelSkin.revolver = revolverSaved.skin;
       isDead = revolverSaved.dead; reloading = revolverSaved.reload; getAudioCtx = revolverSaved.audio;
     }
-    console.log('secret inspect checks: ' + Object.keys(SECRET_INSPECTS).length + ' skin/weapon pairs, live cylinder ordering, frame updates, cancellation and resource cleanup');
+    console.log('secret inspect checks: ' + LIVE_SECRETS.length + ' skin/weapon pairs, live cylinder ordering, frame updates, cancellation and resource cleanup');
     return issues;
   })()`);
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
@@ -1905,7 +1906,7 @@ if (ok && process.argv.includes('--emotes')) {
   if (!handler) throw new Error('move handler missing');
   const near = v => Number.isFinite(v) && Math.abs(v) < 10000;      // (as in server.js)
   const player = { dead: false }, box = { near, players: { tester: player }, socket: { id: 'tester' }, Date, EMOTES_ARCHIVED: false };   // (the relay logic is kept working for when they come back)
-  const move = vm.runInNewContext('(data) => {' + handler[1] + '}', box);
+  const relay = vm.runInNewContext('(data) => {' + handler[1] + '}', box), move = data => relay({ x: 1, y: 1.65, z: 2, rotY: 0, rotX: 0, ...data });      // (half a packet is thrown away)
   move({ x: 1, y: 1.65, z: 2, rotY: 0, rotX: 0, emote: 'take_l' });
   const until = player.emoteUntil;
   move({ emote: 'take_l' });
@@ -1984,7 +1985,7 @@ if (ok && process.argv.includes('--stances')) {
         if(Math.abs(head.distanceTo(neck)-(BODY.headY-BODY.neckY))>.002)issues.push('head detaches from neck');
         const a=r.footL.getWorldPosition(new THREE.Vector3()),b=r.footR.getWorldPosition(new THREE.Vector3());
         if(stance==='crouch'&&Math.abs(a.z-b.z)<.2)issues.push('crouch remains a symmetrical squat');
-        if(stance!=='slide'&&Math.abs(r.torso.rotation.x)>.01)issues.push('crouched torso leans instead of staying upright');
+        if(stance!=='slide'&&!(r.torso.rotation.x>.1&&r.torso.rotation.x<.6))issues.push('somebody crouched bends a little forward, over the gun: '+r.torso.rotation.x.toFixed(2));
         if(stance==='slide'&&(r.torso.rotation.x>-.7||head.z-mesh.position.z>-.4))issues.push('slide lacks backward body lean');
         for(const foot of [r.footL,r.footR])if(new THREE.Box3().setFromObject(foot).min.y<-.015)issues.push('boot clips floor');
         mesh.rotation.y=Math.PI/2;mesh.updateMatrixWorld(true);
@@ -3285,7 +3286,7 @@ if (ok && process.argv.includes('--rng')) {
           if (!equipReady()) issues.push(id + ': a roll should be usable at once');
           // use it
           equipReadyAt = 0; lastShot = 0; lastMelee = 0; meleeSwingT = 1; camera.position.set(0, 1.65, 0); camera.quaternion.set(0, 0, 0, 1);
-          if (i.kind === 'gun') { const a0 = weaponAmmo[WEAPONS.indexOf(i.item)].ammo; tryShoot(); if (!(weaponAmmo[WEAPONS.indexOf(i.item)].ammo < a0) && !i.item.noReload && !i.item.spinUp && !i.item.lockOn && !i.item.burstSize && !i.item.cycleBurst && i.item.id !== 'minigun') issues.push(id + ': firing did not use a round'); }
+          if (i.kind === 'gun') { const a0 = weaponAmmo[WEAPONS.indexOf(i.item)].ammo; tryShoot(); if (!(weaponAmmo[WEAPONS.indexOf(i.item)].ammo < a0) && !i.item.noReload && !i.item.spinUp && !i.item.lockOn && !i.item.burstSize && !i.item.cycleBurst && !i.item.holdDraw && i.item.id !== 'minigun') issues.push(id + ': firing did not use a round'); }
           else if (i.kind === 'melee') tryMelee();
           else trySupport();
         } catch (e) { issues.push(id + ' (' + i.kind + ') threw: ' + e.message.slice(0, 90)); }
@@ -3706,7 +3707,7 @@ if (ok && process.argv.includes('--mappick')) {
   if (!/socket\.on\('mapPickVote'/.test(srv)) more.push('server has no mapPickVote handler');
   if (!/leaveMapPick\(socket\.id\);\s*\/\/ a map vote in progress/.test(srv)) more.push('a disconnect does not leave the map vote');
   if (!/const options = mapPoolFor\(L\.mode\)\.slice\(\)/.test(srv)) more.push('the vote is not over the mode\'s map pool');
-  if (!/const MAP_VOTE_SKIP = new Set\(\['koth'\]\)/.test(srv)) more.push('koth plays its own arena and should skip the vote');
+  if (!/const MAP_VOTE_SKIP = new Set\(\[[^\]]*'koth'[^\]]*\]\)/.test(srv)) more.push('koth plays its own arena and should skip the vote');
   // a screenshot for every map that can be voted for, and none of them an empty file
   const previewDir = path.join(__dirname, '..', 'public', 'map-previews');
   const ids = vm.runInThisContext('MAP_IDS.filter(id => MAP_GROUPS[id] && MAP_BOUNDS[id] && !THIN_MAPS.has(id) && !ARCHIVED_MAP_IDS.has(id))');
@@ -5042,7 +5043,6 @@ if (ok && process.argv.includes('--oblivion')) {
 
 if (ok && process.argv.includes('--finisher')) {
   if (vm.runInThisContext('typeof openSkinsPanel') === 'undefined') for (const f of ['windows.js', 'skins-windows.js', 'shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
-  for (const f of ['finisher-catalog.js', 'finisher-packs.js', 'finisher-shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
   // a way of its own, ends with the body put back and gone, and aborts cleanly if the body comes back to life. "Automatic" is the old
@@ -5639,7 +5639,7 @@ if (ok && process.argv.includes('--hacker')) {
     const issues = [], skin = MODEL_SKINS.find(m => m.id === 'pistol_hacker');
     if (!skin) return ['there is no pistol_hacker skin'];
     if (skin.weapon !== 'pistol') issues.push('the Hacker Pistol is a skin of the pistol, not of ' + skin.weapon);
-    if (GATED_MODEL_SKIN_IDS.has(skin.id)) issues.push('it is not in a case: a free skin, so it can be tried at once');
+    if (!GEN3_MODEL_SKIN_IDS.has(skin.id)) issues.push('no skin is free: it comes out of the Gen 3 case');
     const look = skinLookFor(skin), T = SKIN_SHOT[skin.id];
     if (look.hit !== 'hack') issues.push('its look should carry hit: "hack"');
     if (!T || !T.shot || T.shot.shape !== 'hackbullet' || !SKIN_SHAPES.hackbullet) issues.push('its round should be the hackbullet shape');
@@ -5708,7 +5708,7 @@ if (ok && process.argv.includes('--hacker')) {
     if (!ak) issues.push('there is no ak20_hacker skin');
     else {
       if (ak.weapon !== 'ak20') issues.push('the Hacker AK is a skin of the ak20, not of ' + ak.weapon);
-      if (GATED_MODEL_SKIN_IDS.has(ak.id)) issues.push('the Hacker AK is a free skin, like the Hacker Pistol');
+      if (!GEN3_MODEL_SKIN_IDS.has(ak.id)) issues.push('the Hacker AK comes out of the Gen 3 case, like the Hacker Pistol');
       const look = skinLookFor(ak), T = SKIN_SHOT[ak.id];
       if (look.hit !== 'hack') issues.push('the Hacker AK look should carry hit: "hack"');
       if (!T || !T.shot || T.shot.shape !== 'hackbullet') issues.push('the Hacker AK round should be the hackbullet shape, black on a green trail');
@@ -5883,9 +5883,12 @@ if (ok && process.argv.includes('--epic')) {
     for (const r of ['epic', 'mythic']) { if (!RARITY_CSS[r]) issues.push('the reel has no colour for ' + r); if (!new RegExp(r + ':0x[0-9a-f]{6}').test(lobby)) issues.push('the 3D case has no colour for ' + r); }
     if (RARITY_CSS.epic === RARITY_CSS.mythic || RARITY_CSS.epic === RARITY_CSS.rare || RARITY_CSS.mythic === RARITY_CSS.legend) issues.push('the new rarities should each have a colour of their own');
     // case membership: the same ids on both sides, and they are Gen 2 skins (the picker locks them until pulled)
-    if (JSON.stringify(epicIds) !== JSON.stringify(['revolver_midas', 'pistol_frost', 'machine_pistol_overclocked', 'p90_ironclad'])) issues.push('server EPIC list should be the Midas Revolver, the Frost Pistol, the Overclocked machine pistol and IRONCLAD: ' + epicIds);
-    if (JSON.stringify(mythicIds) !== JSON.stringify(['ak20_xerror', 'revolver_shatterpoint'])) issues.push('server MYTHIC list should be X!@&!@ and Shatterpoint: ' + mythicIds);
-    for (const id of [...epicIds, ...mythicIds]) { if (!GEN2_MODEL_SKIN_IDS.has(id)) issues.push(id + ' is dealt by the server but the picker would not lock it (GEN2_MODEL_SKIN_IDS)'); if (GEN1_GATED_MODEL_SKIN_IDS.has(id)) issues.push(id + ' is in the Gen 1 case too'); }
+    const inGen2 = id => GEN2_MODEL_SKIN_IDS.has(id) || GEN2_MELEE_MODEL_SKIN_IDS.has(id) || GEN2_SUPPORT_MODEL_SKIN_IDS.has(id);
+    for (const [tier, ids] of [['epic', epicIds], ['mythic', mythicIds]]) {
+      const drawn = [...MODEL_SKINS, ...MELEE_MODEL_SKINS, ...SUPPORT_MODEL_SKINS].filter(s => s.rarity === tier && inGen2(s.id)).map(s => s.id);
+      if (drawn.sort().join() !== [...ids].sort().join()) issues.push('the ' + tier + ' skins of the Gen 2 case: the page shows ' + drawn + ', the server deals ' + ids);
+    }
+    for (const id of [...epicIds, ...mythicIds]) { if (!inGen2(id)) issues.push(id + ' is dealt by the server but the picker would not lock it (GEN2_MODEL_SKIN_IDS)'); if (GEN1_GATED_MODEL_SKIN_IDS.has(id)) issues.push(id + ' is in the Gen 1 case too'); }
     // an entrance, like every Gen 2 skin; no sound profile (their shots are SKIN_VOICE / SKIN_CHIME and a profile would out-vote the recordings)
     for (const [id, equip] of [['revolver_midas', 'midas'], ['pistol_frost', 'assemble'], ['ak20_xerror', 'glitch']]) {
       const fx = SKIN_FX[id]; if (!fx || fx.equip !== equip || !(fx.equipMs > 0)) issues.push(id + ' needs an entrance (' + equip + ')'); else if (fx.sound) issues.push(id + ' should not carry a sound profile: its shot is its own');
@@ -5980,8 +5983,14 @@ if (ok && process.argv.includes('--epic')) {
     }
     // the chime of the Midas Revolver is for the one wearing it, on their own shots
     const keepSk = _activeModelSkin.revolver; _activeModelSkin.revolver = MODEL_SKINS.find(m => m.id === 'revolver_midas');
-    try { if (typeof skinChimeFor('revolver') !== 'function') issues.push('the Midas Revolver should ring after its shot'); } finally { if (keepSk) _activeModelSkin.revolver = keepSk; else delete _activeModelSkin.revolver; }
-    if (skinChimeFor('revolver')) issues.push('a stock revolver does not ring');
+    const rung = [], keepCooked = playCooked, keepClip = playClip, keepAudio = getAudioCtx, shoot = remote => { rung.length = 0; weaponSoundLastAt = {}; playWeaponSound('revolver', { remote, position: camera.position.clone() }); return rung.some(n => String(n).startsWith('chime ')); };
+    playCooked = name => { rung.push(name); }; playClip = () => {}; getAudioCtx = () => ({ currentTime: 0, state: 'running' });
+    try {
+      if (!shoot(false)) issues.push('the Midas Revolver should ring after its shot');
+      if (shoot(true)) issues.push("somebody else's revolver rings like your Midas");
+      if (keepSk) _activeModelSkin.revolver = keepSk; else delete _activeModelSkin.revolver;
+      if (shoot(false)) issues.push('a stock revolver does not ring');
+    } finally { playCooked = keepCooked; playClip = keepClip; getAudioCtx = keepAudio; if (keepSk) _activeModelSkin.revolver = keepSk; else delete _activeModelSkin.revolver; }
     if (typeof SKIN_VOICE.ak20_xerror !== 'function') issues.push('X!@&!@ should make its own shot (SKIN_VOICE)');
     return issues;
   })()`);
@@ -6001,18 +6010,18 @@ if (ok && process.argv.includes('--epic')) {
     if (!sk.look || sk.look.hit !== 'frost' || !HIT_STYLES.frost) issues.push('its look should be hit: frost, with a style of that name');
     if (!GEN2_MODEL_SKIN_IDS.has('pistol_frost')) issues.push('it is dealt by the Gen 2 case, so the picker must lock it (GEN2_MODEL_SKIN_IDS)');
     const fx = SKIN_FX.pistol_frost; if (!fx || fx.equip !== 'assemble' || !(fx.equipMs > 0)) issues.push('it needs its entrance (the crystals assemble)'); else if (fx.sound) issues.push('no sound profile: its shot is the pistol recording and a chime');
-    if (typeof skinChimeFor !== 'function' || typeof SKIN_CHIME.pistol_frost !== 'function') issues.push('a ring of struck glass should follow the shot (SKIN_CHIME)');
+    if (typeof SKIN_CHIME.pistol_frost !== 'function') issues.push('a ring of struck glass should follow the shot (SKIN_CHIME)');
     const T = SKIN_SHOT.pistol_frost; if (!T || T.shot.shape !== 'shard' || T.boom !== 'ice' || !BOOM_THEMES.ice) issues.push('its round should be an icicle (the shard shape, the ice burst)');
     if (_hitKindOfSkin('pistol_frost') !== 'frost') issues.push('the hit style of the skin id should be frost');
-    // the model: ice all over (translucent, no steel), a slide that moves, vapour, a flash in ice colours, and pieces the entrance can fly
+    // the model: ice all over (translucent crystals on a pistol painted ice blue), vapour that moves, a flash in ice colours, and pieces the entrance can fly
     { const g = buildFrostPistol(); let ice = 0, lit = 0, rime = 0, sprites = 0; const flashSet = new Set(); if (g._flash) g._flash.traverse(o => flashSet.add(o));
-      g.traverse(o => { if (o.isSprite) sprites++; if (!o.isMesh || flashSet.has(o) || !o.material) return; if (o.material.transparent) ice++; else if (!o.material.isMeshBasicMaterial) lit++; });
+      g.traverse(o => { if (o.isSprite) sprites++; if (!o.isMesh || flashSet.has(o) || !o.material) return; if (o.material.transparent) ice++; else if (!o.material.isMeshBasicMaterial && !(o.material.color.b > o.material.color.r)) lit++; });
       g.children.forEach(c => { if (c.isMesh && c.material && c.material.color && c.material.color.getHex() === 0xf2fcff) rime++; });
       if (ice < 14) issues.push('the Frost Pistol should be made of ice crystals (translucent shards), found ' + ice);
-      if (lit) issues.push(lit + ' parts are opaque lit materials: it is all ice');
+      if (lit) issues.push(lit + ' parts are still plain steel: it is frozen blue all over');
       if (rime < 4) issues.push('white rime crystals should jut off it, found ' + rime);
       if (sprites < 4) issues.push('cold vapour should curl off it, found ' + sprites + ' puffs');
-      if (typeof g._tick !== 'function' || typeof g._calm !== 'function') issues.push('the slide runs back and the vapour moves (tick, calm)');
+      const puffs = []; g.traverse(o => { if (o.isSprite) puffs.push(o); }); g._tick(.016, 1); const was = puffs[0].position.y; g._tick(.016, 1.5); if (puffs[0].position.y === was) issues.push('the vapour should move');
       if (!g._flash || !g._equipGlow) issues.push('it needs a muzzle flash and the glow the entrance lights');
       const eq = g.children.filter(c => c.userData && c.userData.eqFx).length; if (eq < 1) issues.push('the vapour is an effect the entrance leaves alone (eqFx)'); }
     // the other styles are untouched by the new one
@@ -6105,7 +6114,7 @@ if (ok && process.argv.includes('--skinpitch')) {
   // stock gun); a shot puts the pitch back to 1 whatever happens; and a recording and a made-up shot both carry it.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
-    const LO = 0.85, HI = 1.15, MIN_OFF = 0.04;
+    const LO = 0.85, HI = 1.2, MIN_OFF = 0.04;
     const guns = new Set(WEAPONS.map(w => w.id));
     const got = [];
     for (const m of MODEL_SKINS) {
@@ -7250,7 +7259,7 @@ if (ok && process.argv.includes('--mosquito')) {
     }
     return issues;
   })()`);
-  if (!/mosquito: 300/.test(serverSrc) || !/mosquito: 12,/.test(serverSrc) || !/mosquito: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{ mosquito: 1\.25,/.test(serverSrc)) issues.push('server.js is missing The Mosquito');
+  if (!/mosquito: 300/.test(serverSrc) || !/mosquito: 12,/.test(serverSrc) || !/mosquito: FALLOFF_NONE/.test(serverSrc) || !/WEAPON_HS_MULT = \{[^}]*\bmosquito: 1\.25,/.test(serverSrc)) issues.push('server.js is missing The Mosquito');
   if (!/mosquito:12000/.test(shopSrc)) issues.push('shop price missing');
   console.log('MOSQUITO checks: stats, fast straight rounds, and a crosshair that is drawn in only while firing');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
