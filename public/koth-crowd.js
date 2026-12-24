@@ -74,7 +74,7 @@ function tube(shape, soft) {
     sh.fragmentShader = passed + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a *= vFade' + (soft ? ' * pow(abs(dot(normalize(vN), normalize(vV))), 2.0);' : ';'));   // (as in _energyGlow)
   };
   mat.customProgramCacheKey = () => 'crowd-trail' + soft;
-  const mesh = new THREE.InstancedMesh(geo, mat, _TRAIL_MAX + 1); mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.userData.fade = fade; scene.add(mesh);
+  const mesh = new THREE.InstancedMesh(geo, mat, _TRAIL_MAX + 1); mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.userData.fade = fade; mesh.setColorAt(0, C); scene.add(mesh);      // (its colours from the start: they make another program of it)
   return mesh;
 }
 function shotsInOne(view) {
