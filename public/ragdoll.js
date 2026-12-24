@@ -136,10 +136,18 @@
     if(entry.id===myId&&(isOutOfBoundsXZ(x,z)||!floorExistsAt(x,z)))killLocalOutOfBounds();
     else if(bot&&isBotOutOfBoundsXZ(x,z))killBotOutOfBounds(bot);
   }
+  // The hills are no walls the physics knows: whatever part would sink into them stays on top, and slides less.
+  function onTheLand(){
+    const land=MAP_TERRAIN[activeMapName];if(!land)return;
+    for(const entry of active)for(const {body:b} of entry.parts){
+      const p=b.position,v=b.velocity,y=land(p.x,p.z)+.1;if(p.y>=y||p.y<y-2.5)continue;
+      p.y=y;v.y=Math.max(v.y,22/60);v.x*=.86;v.z*=.86;b.angularVelocity.scale(.86,b.angularVelocity);
+    }
+  }
   function tick(dt){
     if(!physics||!active.length||window.PVP_UNDERWORLD?.paused||window.PVP_BACKROOMS?.paused)return;
     if(++ticks%15===0){const colliders=new Set(wallColliders);for(const [box,body] of statics)if(!body._terrain&&!colliders.has(box)){physics.removeBody(body);statics.delete(box);}}      // (walls that are gone, four times a second)
-    accumulator+=Math.min(.05,dt);let steps=0;while(accumulator>=1/60&&steps++<3){physics.step(1/60);accumulator-=1/60;}
+    accumulator+=Math.min(.05,dt);let steps=0;while(accumulator>=1/60&&steps++<3){physics.step(1/60);onTheLand();accumulator-=1/60;}
     const q=new THREE.Quaternion(),p=new THREE.Vector3(),offset=new THREE.Vector3(),parentQ=new THREE.Quaternion();
     for(const entry of [...active]){
       entry.age+=dt;
@@ -170,7 +178,15 @@
   }
   function viewCamera(){
     const entry=localCameraEntry();if(!entry)return null;
-    const head=entry.byName.head,b=head.body,q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);
+    const head=entry.byName.head,b=head.body;
+    if(entry.dead&&entry.age>.35){                                     // down: look at yourself from a few steps off, not into the ground
+      const at=entry.byName.torso.body.position,target=new THREE.Vector3(at.x,at.y+.45,at.z),from=turn=>new THREE.Vector3(Math.sin(euler.y+turn)*3.2,1.9,Math.cos(euler.y+turn)*3.2);
+      if(!entry.backFrom){entry.backFrom=followCamera.position.clone();let best=0;for(const turn of [0,.8,-.8,1.6,-1.6,2.4,-2.4,3.1]){const room=roomBehind(target,from(turn));if(room>best+.3){best=room;entry.turn=turn;}}}      // (from the side where there is room)
+      const offset=from(entry.turn||0),goal=target.clone().add(offset.setLength(roomBehind(target,offset)));
+      followCamera.position.copy(entry.backFrom).lerp(goal,THREE.MathUtils.smoothstep(entry.age,.35,.9));followCamera.lookAt(target);head.node.scale.setScalar(1);
+      return followCamera;
+    }
+    const q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);
     followCamera.position.set(b.position.x,b.position.y,b.position.z).add(new THREE.Vector3(0,.02,BODY.headHalfD+.035).applyQuaternion(q));
     followCamera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),euler.x));
     head.node.scale.setScalar(.001);followCamera.aspect=camera.aspect;followCamera.fov=camera.fov;followCamera.updateProjectionMatrix();return followCamera;
@@ -178,7 +194,7 @@
   function localCameraEntry(){
     if(window.PVP_KILLER_VIEW)return null;                           // watching whoever killed you: no falling-head camera
     const entry=active.find(e=>e.id===myId);if(!entry)return null;
-    if(entry.dead && entry.age>=3 && match?.type==='elim' && match.roundActive && !match.over && getLiveAllies().length)return null;
+    if(entry.dead && entry.age>=2.8 && (match?.type==='elim' && match.roundActive || match?.cfg?.squad) && !match.over && getLiveAllies().length)return null;
     return entry;
   }
   function knockdown(id){
