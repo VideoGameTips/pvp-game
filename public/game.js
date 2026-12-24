@@ -78754,7 +78754,7 @@ function loop() {
   safeLoopStep('lobby-tag', syncLobbyTag);
   safeLoopStep('edge-warning', syncEdgeWarning);             // "LOBBY 13 · CHILL ZONE · NO DAMAGE" (#35)
   safeLoopStep('admin-cheats', () => updateAdminCheats(dt));// admin cheat tick (fly, kill aura, etc.)
-  safeLoopStep('admin-map-preview', updateAdminMapPreview); // green ghost where PLACE IN FRONT will drop
+  safeLoopStep('admin-map-preview', () => updateAdminMapPreview()); // green ghost where PLACE IN FRONT will drop
   safeLoopStep('phasevision', () => updatePhaseVision(dt));
   safeLoopStep('uav', () => updateUAV(dt));        // Predator UAV overlay tick
   safeLoopStep('wrap-anim', () => updateWrapScroll(dt));      // the wraps that keep moving
@@ -79023,7 +79023,6 @@ function cancelAutoRespawn() {
 //           { mode, team, opponents: [{socketId, team}], isHost }
 let pvpMatch = null;
 
-// ── 🏛️ Staging-lobby state ───────────────────────────────────────────────
 // ── 💡 Fun facts shown in lobby + at match start ─────────────────────
 // Short, true, and useful in the next match. (Chinese: i18n.js)
 const FUN_FACTS = [
@@ -79346,44 +79345,6 @@ const adminSettings = Object.assign({}, ADMIN_DEFAULTS);
 try { const sv = JSON.parse(localStorage.getItem('pvp_admin_settings') || 'null'); if (sv) for (const k in ADMIN_DEFAULTS) if (Number.isFinite(sv[k])) adminSettings[k] = sv[k]; } catch (e) {}
 function saveAdminSettings() { try { localStorage.setItem('pvp_admin_settings', JSON.stringify(adminSettings)); } catch (e) {} }
 function adminFlyActive() { return !!(adminCheats.fly && currentUser?.isAdmin && !isDead); }
-const ADMIN_CHEAT_COMMANDS = {
-  fly: 'fly',
-  flight: 'fly',
-  god: 'godMode',
-  godmode: 'godMode',
-  ammo: 'infiniteAmmo',
-  infammo: 'infiniteAmmo',
-  infiniteammo: 'infiniteAmmo',
-  untime: 'unlimitedTime',
-  unlimitedtime: 'unlimitedTime',
-  infinitetime: 'unlimitedTime',
-  notimer: 'unlimitedTime',
-  aura: 'killAura',
-  killaura: 'killAura',
-  aim: 'aimbot',
-  aimbot: 'aimbot',
-  speed: 'speed',
-  fast: 'speed',
-  freeze: 'freezeBots',
-  freezebots: 'freezeBots',
-  explosive: 'explosive',
-  boom: 'explosive',
-  octo: 'octoMode',
-  octomode: 'octoMode',
-};
-const ADMIN_CHEAT_LABELS = {
-  fly: 'Fly mode',
-  killAura: 'Kill aura',
-  infiniteAmmo: 'Infinite ammo',
-  unlimitedTime: 'Unlimited time',
-  godMode: 'God mode',
-  aimbot: 'Aimbot',
-  speed: 'Speed boost',
-  freezeBots: 'Freeze bots',
-  explosive: 'Explosive bullets',
-  octoMode: 'Octo mode',
-};
-const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;heli ;hwacha ;nuke ;heal ;refill ;win ;builder ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
 let serverUnlimitedMatchTime = false;
 function adminInfiniteAmmoActive() { return !!(currentUser?.isAdmin && adminCheats.infiniteAmmo && match?.type !== 'range'); }
 function matchTimeUnlimited() { return serverUnlimitedMatchTime || !!(currentUser?.isAdmin && adminCheats.unlimitedTime); }
@@ -79394,82 +79355,13 @@ socket.on('matchTimeSetting', data => {
   serverUnlimitedMatchTime = !!data?.unlimited;
   if (gameStarted && match) updateMatchHUD();
 });
-function parseAdminToggleArg(arg) {
-  if (/^(on|1|true|yes|enable|enabled)$/i.test(arg || '')) return true;
-  if (/^(off|0|false|no|disable|disabled)$/i.test(arg || '')) return false;
-  return null;
-}
-function setAdminCheat(key, next, source) {
-  if (!Object.prototype.hasOwnProperty.call(adminCheats, key)) return false;
-  adminCheats[key] = !!next;
-  if (key === 'infiniteAmmo' || key === 'unlimitedTime') {
-    syncAdminTestSettings();
-    if (gameStarted && loadoutReady()) { updateAmmoHUD(); if (match) updateMatchHUD(); }
-  }
-  if (key === 'octoMode' && adminCheats.octoMode) octoEnable();
-  const label = ADMIN_CHEAT_LABELS[key] || key;
-  showAnnouncement(
-    adminCheats[key] ? `⚡ ${label} ON` : `${label} OFF`,
-    source || '',
-    adminCheats[key] ? '#ff4444' : '#888888',
-    1000
-  );
-  if (adminPanelOpen) openAdminPanel(); // refresh checkbox states
-  return true;
-}
-function handleAdminChatCommand(raw) {
-  const text = String(raw || '').trim();
-  if (!text.startsWith(';')) return false;
-  const parts = text.slice(1).trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const cmd = parts[0] || 'help';
-  const arg = parts[1] || '';
-  if (!currentUser?.isAdmin) {
-    pushChatLine('Admin: semicolon commands are admin-only.', '#ff7777');
-    showAnnouncement('ADMIN ONLY', 'Semicolon commands need admin access', '#ff6666', 1200);
-    return true;
-  }
-  if (cmd === 'help' || cmd === '?' || cmd === 'commands') {
-    pushChatLine(`Admin commands: ${ADMIN_COMMAND_HELP}`, '#ff8888');
-    pushChatLine('Tip: add on/off, like ;aimbot off or ;fly on.', '#ffaaaa');
-    return true;
-  }
-  const NUM_CMDS = { flyspeed: 'flyUp', flyup: 'flyUp', flyforward: 'flyForward', speedmult: 'speed', hp: 'hp', health: 'hp', ring: 'ring' };
-  if (NUM_CMDS[cmd]) {
-    const k = NUM_CMDS[cmd], v = parseFloat(arg);
-    if (setAdminSetting(k, v)) showAnnouncement('⚡ ' + k, adminSettingText(k), '#ff4444', 1000);
-    else pushChatLine(`Usage: ;${cmd} <number>  (now ${adminSettingText(k)})`, '#ffaaaa');
-    return true;
-  }
-  const cheatKey = ADMIN_CHEAT_COMMANDS[cmd];
-  if (cheatKey) {
-    const parsed = parseAdminToggleArg(arg);
-    const next = parsed == null ? !adminCheats[cheatKey] : parsed;
-    setAdminCheat(cheatKey, next, `V chat ;${cmd}`);
-    return true;
-  }
-  const actions = {
-    panel: () => toggleAdminPanel(),
-    admin: () => toggleAdminPanel(),
-    heli: () => adminAction('heli'),            // the panel's CALL HELICOPTER button, for keyboards with no F2 (again to get out)
-    helicopter: () => adminAction('heli'),
-    nuke: () => adminAction('nuke'),
-    hwacha: () => summonHwacha(),
-    heal: () => adminAction('heal'),
-    refill: () => adminAction('ammo'),
-    reload: () => adminAction('ammo'),
-    win: () => adminAction('endRound'),
-    endround: () => adminAction('endRound'),
-    builder: () => adminAction('mapBuilder'),
-    mapbuilder: () => adminAction('mapBuilder'),
-  };
-  if (actions[cmd]) {
-    actions[cmd]();
-    return true;
-  }
-  pushChatLine(`Admin: unknown command ;${cmd}. Try ;help.`, '#ff8888');
-  return true;
-}
 
+// The account as the server sends it.
+function userFrom(r, password) {
+  return { username: r.username, password, unlocks: r.unlocks || [], purchased: r.purchased || [], credits: r.credits ?? 0, fragments: r.fragments ?? 0, chests: r.chests || { common: 0, rare: 0 }, upgrades: r.upgrades || {}, 
+    skinCases: r.skinCases || [], skinCasePacks: r.skinCasePacks || {}, skinInventory: r.skinInventory || [], freeSpinAvailable: !!r.freeSpinAvailable, 
+    adminPassExpiresAt: r.adminPassExpiresAt || 0, ffaDamage: r.ffaDamage || 0, ffaWins: r.ffaWins || 0, ffaLegend: !!r.ffaLegend, isAdmin: !!r.isAdmin };
+}
 // On page load: try to auto-login with stored credentials. Deferred a tick: called inline it ran
 // before `const AUTH_BASE` below was initialised, so authRequest threw (twice — its catch reads
 // AUTH_BASE too), the rejection was swallowed and returning players never got signed in early.
@@ -79485,16 +79377,13 @@ setTimeout(function tryAutoLogin() {
       // Silently try to log in — populate currentUser if successful
       authRequest('/auth/login', saved).then(r => {
         if (r && r.ok && !currentUser) {   // (somebody quicker, or a Sushi ID, may be in already)
-          currentUser = { username: r.username, password: saved.password, unlocks: r.unlocks || [], purchased: r.purchased || [], credits: r.credits ?? 0, fragments: r.fragments ?? 0, chests: r.chests || { common: 0, rare: 0 }, upgrades: r.upgrades || {}, skinCases: r.skinCases || [], skinCasePacks: r.skinCasePacks || {}, skinInventory: r.skinInventory || [], freeSpinAvailable: !!r.freeSpinAvailable, adminPassExpiresAt: r.adminPassExpiresAt || 0, ffaDamage: r.ffaDamage || 0, ffaWins: r.ffaWins || 0, ffaLegend: !!r.ffaLegend, isAdmin: !!r.isAdmin };
+          currentUser = userFrom(r, saved.password);
           applyProgress(currentUser, r);
           refreshLegendSkins();
           const wb = document.getElementById('welcome-back');
           if (wb) {
-            wb.textContent = r.isAdmin
-              ? `🔓 ADMIN · ${r.username}`
-              : saved.guest
-                ? `Welcome back, ${r.username}`
-                : `Welcome back, ${r.username} · ${(r.unlocks||[]).length} admin items unlocked`;
+            const extra = (r.unlocks || []).length;
+            wb.textContent = r.isAdmin ? `ADMIN · ${r.username}` : `Welcome back, ${r.username}` + (extra && !saved.guest ? ` · ${extra} admin items unlocked` : '');
             wb.style.color = r.isAdmin ? '#ff4444' : '#88ccff';
             wb.style.display = 'block';
           }
@@ -79644,14 +79533,14 @@ async function login() {
   finishLogin(g.result, g.creds);
 }
 function finishLogin(result, creds) {
-  currentUser = { username: result.username, password: creds.password, unlocks: result.unlocks || [], purchased: result.purchased || [], credits: result.credits ?? 0, fragments: result.fragments ?? 0, chests: result.chests || { common: 0, rare: 0 }, upgrades: result.upgrades || {}, skinCases: result.skinCases || [], skinCasePacks: result.skinCasePacks || {}, skinInventory: result.skinInventory || [], freeSpinAvailable: !!result.freeSpinAvailable, adminPassExpiresAt: result.adminPassExpiresAt || 0, ffaDamage: result.ffaDamage || 0, ffaWins: result.ffaWins || 0, ffaLegend: !!result.ffaLegend, isAdmin: !!result.isAdmin, guest: !!creds.guest, sushi: !!creds.sushi };
+  currentUser = Object.assign(userFrom(result, creds.password), { guest: !!creds.guest, sushi: !!creds.sushi });
   applyProgress(currentUser, result);
   refreshLegendSkins();
   // A Sushi ID leaves nothing behind here: signed out on the site means signed out in the game.
   if (!creds.sushi) try { localStorage.setItem('pvp_user', JSON.stringify({ username: result.username, password: creds.password, ...(creds.guest ? { guest: true } : {}) })); } catch (e) {}
   if (result.weakPassword && !creds.guest) nudgeWeakPassword();
   collectPaidDonuts();                       // came back from Stripe? pick up the donuts
-  setAuthStatus(result.isAdmin ? `🔓 ADMIN ACCESS GRANTED · ${result.username}` : `Logged in as ${result.username}`, result.isAdmin ? '#ff4444' : '#88ff88');
+  setAuthStatus(result.isAdmin ? `ADMIN ACCESS GRANTED · ${result.username}` : `Logged in as ${result.username}`, result.isAdmin ? '#ff4444' : '#88ff88');
 
   const name = result.username;
   players[myId] && (players[myId].name = name);
@@ -79690,14 +79579,14 @@ document.getElementById('login-toggle').addEventListener('click', () => setLogin
 // 💬 CUSTOM CHAT (press V) — sends a plain chat line and lets nearby ally bots
 //    toss back short squad replies after the cheeky filter.
 // ════════════════════════════════════════════════════════════════════════════
-//   • virus-y / code-y input → "I'm a stupid idiot"
+//   • virus-y / code-y input → "I love donuts"
 //   • swearing             → "what just happened?"
 //   • mean / toxic         → "you're so good"
 //   • anything else        → sent as typed
 function filterVChat(raw) {
   const t = (raw || '').trim();
   if (!t) return null;
-  if (/[<>{}]|<\/|script|onerror|onload|javascript:|eval\(|function\s*\(|https?:\/\/|drop\s+table|select\s+\*|\brm\s+-rf\b|\.exe\b|powershell|\bsudo\b|\bimport\b|\bcmd\b/i.test(t)) return "I'm a stupid idiot";
+  if (/[<>{}]|<\/|script|onerror|onload|javascript:|eval\(|function\s*\(|https?:\/\/|drop\s+table|select\s+\*|\brm\s+-rf\b|\.exe\b|powershell|\bsudo\b|\bimport\b|\bcmd\b/i.test(t)) return "I love donuts";
   if (/\b(f+u+c+k+\w*|f\*+c?k|sh[i1!]t+|b[i1!]tch|assh[o0]le|bastard|d[i1]ck|cunt|cock|crap|d[a@]mn|piss|slut|whore|wtf|stfu|fck|fk|n[i1]gg\w*|f[a@]g\w*|retard\w*)\b/i.test(t)) return "what just happened?";
   // 💸 Protect the paying customers: P2W slander becomes praise.
   if (/\b(p2w|p\s*2\s*w|pay\s*(2|to)\s*win|no\s*skill|skill\s*less|zero\s*skill)\b/i.test(t)) return "amazing weapon";
@@ -79769,7 +79658,6 @@ function eggBlackout() {
   setTimeout(() => { o.textContent = '😕'; }, 1500);
   setTimeout(() => { o.style.opacity = '0'; }, 2700);
   setTimeout(() => o.remove(), 3400);
-  try { const c = getAudioCtx && getAudioCtx(); if (c) { const g = c.createGain(); g.connect(c.destination); g.gain.value = 0.0001; } } catch (e) {}
 }
 // A shower of a single emoji drifting down the screen, then fading.
 function eggEmojiRain(emoji, count = 40, durMs = 4200) {
@@ -80025,17 +79913,14 @@ function showDuelWait(name, ms) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'duel-wait';
-    el.style.cssText = 'position:fixed;top:118px;left:50%;transform:translateX(-50%);z-index:9500;display:flex;align-items:center;gap:12px;'   // below the controls hint
-      + 'max-width:calc(100vw - 24px);padding:8px 10px 8px 16px;background:rgba(22,18,26,0.94);border:2px solid #ffcc55;border-radius:10px;'
-      + 'color:#fff;font-family:inherit;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,0.6);';
-    el.innerHTML = '<span class="dw-text" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>'
-      + '<button type="button" class="dw-cancel" style="background:#241a1a;color:#ffaaaa;border:1px solid #ff6666;border-radius:6px;min-height:36px;padding:4px 12px;font-family:inherit;cursor:pointer;">CANCEL</button>';
+    el.className = 'hud-say';
+    el.innerHTML = '<span class="dw-text"></span><button type="button" class="btn dw-cancel">CANCEL</button>';
     bindTap(el.querySelector('.dw-cancel'), () => socket.emit('duelCancel'));
     document.body.appendChild(el);
   }
   const end = performance.now() + ms;
   const text = el.querySelector('.dw-text');
-  const tick = () => { text.textContent = `⚔️ Waiting for ${name} · ${Math.max(0, Math.ceil((end - performance.now()) / 1000))}s`; };
+  const tick = () => { text.textContent = `Waiting for ${name} · ${Math.max(0, Math.ceil((end - performance.now()) / 1000))}s`; };
   tick();
   clearInterval(el._t); el._t = setInterval(tick, 500);
   el.style.display = 'flex';
@@ -80059,7 +79944,7 @@ socket.on('duelInvited', async ({ inviteId, fromName, expiresIn }) => {
   const control = {};
   duelIn = { inviteId, control };
   const timer = setTimeout(() => { if (control.close) control.close(false); }, expiresIn || 20000);
-  const yes = await uiDialog({ message: `⚔️ ${fromName || 'Player'} challenges you to a 1V1`, okText: 'ACCEPT', cancelText: 'DECLINE', control });
+  const yes = await uiDialog({ message: `${fromName || 'Player'} challenges you to a 1V1`, okText: 'ACCEPT', cancelText: 'DECLINE', control });
   clearTimeout(timer);
   if (!duelIn || duelIn.inviteId !== inviteId) return;    // withdrawn while it was open
   duelIn = null;
@@ -80167,8 +80052,7 @@ const _perf = { el: null, txt: null, cv: null, ft: new Float32Array(120), n: 0, 
 function _perfEl() {
   if (_perf.el) return _perf.el;
   const el = document.createElement('div'); el.id = 'perf-overlay'; el.setAttribute('data-no-i18n', '');
-  el.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:95;padding:6px 8px;background:rgba(6,14,12,0.72);border:1px solid #2a6b57;border-radius:4px;font:700 11px/1.35 "Courier New",monospace;color:#bfeede;pointer-events:none;user-select:none;';
-  el.innerHTML = '<div class="pf-t"></div><canvas class="pf-g" width="120" height="30" style="display:block;margin-top:3px;"></canvas>';
+  el.innerHTML = '<div class="pf-t"></div><canvas class="pf-g" width="120" height="30"></canvas>';
   document.body.appendChild(el);
   _perf.el = el; _perf.txt = el.querySelector('.pf-t'); _perf.cv = el.querySelector('.pf-g');
   return el;
@@ -80199,9 +80083,9 @@ function updatePerfOverlay(now) {
   const jit = _perf.pings.length > 2 ? Math.round(Math.max(..._perf.pings) - Math.min(..._perf.pings)) : 0;
   const netOk = !supported || ((_perf.ping == null || _perf.ping < 120) && loss < 5 && jit < 60);
   const pingTxt = !supported ? 'n/a' : _perf.ping == null ? '...' : Math.round(_perf.ping) + ' ms';
-  const col = ok => ok ? '#7dffb0' : '#ff8a7a';
-  _perf.txt.innerHTML = Math.round(1000 / Math.max(1, avg)) + ' FPS · ' + avg.toFixed(1) + ' ms · PING ' + pingTxt + (supported ? ' · LOSS ' + loss + '% · JITTER ' + jit + ' ms' : '')
-    + '<br><span style="color:' + col(pcOk) + '">YOUR DEVICE: ' + (pcOk ? 'OK' : 'SLOW (lower the settings)') + '</span> · <span style="color:' + col(netOk) + '">NETWORK: ' + (netOk ? 'OK' : 'POOR (not your settings)') + '</span>';
+  const say = (label, ok, bad) => `<span style="color:${ok ? '#7dffb0' : '#ff8a7a'}">${I18N.t(label)} ${I18N.t(ok ? 'OK' : bad)}</span>`;
+  _perf.txt.innerHTML = Math.round(1000 / Math.max(1, avg)) + ' FPS · ' + avg.toFixed(1) + ' ms · ' + I18N.t('PING') + ' ' + pingTxt + (supported ? ' · ' + I18N.t('PACKET LOSS') + ' ' + loss + '% · ' + I18N.t('JITTER') + ' ' + jit + ' ms' : '')
+    + '<br>' + say('YOUR DEVICE:', pcOk, 'SLOW (lower the settings)') + ' · ' + say('NETWORK:', netOk, 'POOR (not your settings)');
   const cv = _perf.cv, g = cv.getContext('2d'); g.clearRect(0, 0, 120, 30);
   g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 30 - 30 * 16.7 / 50, 120, 1);   // the 60 fps line
   for (let i = 0; i < k; i++) { const v = _perf.ft[(_perf.n - k + i + 120) % 120]; g.fillStyle = v < 20 ? '#4fe3a0' : v < 34 ? '#ffd24a' : '#ff6a5a'; g.fillRect(i, 30 - Math.min(30, 30 * v / 50), 1, Math.min(30, 30 * v / 50)); }
@@ -80252,12 +80136,6 @@ function importSettingsCode(code) {
 }
 applyDisplaySettings();
 
-
-// ═══ 🎯 AIM LAB ═══════════════════════════════════════════════════════════════════════════════════════════
-// A calibration room that needs no match: it takes the mouse the way the game does (movement x 0.002 x your sensitivity, at your field of view), so what feels right
-// here feels right there. Three drills (FLICK: one target at a time; MOVING: targets strafing across; TRACKING: keep the crosshair on a target that never stops),
-// real numbers for each (accuracy, time to hit, time on target), and a table that compares your runs by sensitivity so the setting is picked from results, not a guess.
-// Nothing in a drill touches your account, ranked points or the match you may have open behind it.
 
 function showFloatingSettingsButton(show) {
   let btn = document.getElementById('floating-settings-btn');
@@ -80668,7 +80546,6 @@ async function buySkinCase(caseId = 'gen1_basic') {
   updateUserInfoBar();
   return true;
 }
-async function buySkinCaseGen1() { return buySkinCase('gen1_basic'); }
 
 let skinCaseRequestPending = false;
 async function openSkinCase(caseId = 'gen1_basic') {
@@ -80700,7 +80577,6 @@ async function openSkinCase(caseId = 'gen1_basic') {
   return true;
   } finally { skinCaseRequestPending = false; }
 }
-async function openSkinCaseGen1() { return openSkinCase('gen1_basic'); }
 
 function showSkinCaseOpening(skinId, duplicate, caseId = 'gen1_basic') {        // the case in The Nexus opens (lobby-case.js); anywhere else a line says what was in it
   if (inLobby) PVP_LOBBY_CASE.show(skinId, duplicate, caseId);
@@ -80754,11 +80630,6 @@ const ADMIN_PASS_COST = 30000;
 function getWeaponUpgrades(weaponId) {
   return currentUser?.upgrades?.[weaponId] || { damage: 0, mag: 0, reload: 0 };
 }
-function totalUpgradeLevels(weaponId) {
-  const u = getWeaponUpgrades(weaponId);
-  return (u.damage || 0) + (u.mag || 0) + (u.reload || 0);
-}
-
 // Apply weapon upgrades to a base weapon definition for the current user.
 // Returns a shallow-cloned object with scaled damage/mag/reloadTime.
 function applyUpgrades(w) {
@@ -80773,6 +80644,37 @@ function applyUpgrades(w) {
   return clone;
 }
 
+// The modes that begin without the loadout screen, and what puts their kit in your hands.
+const START_AT_ONCE = {
+  dday() {                                                     // an MG42 and an AK20 that never run out
+    selectedPrimaryIdx = findWeaponIdx('mg42'); selectedSecondaryIdx = findWeaponIdx('ak20');
+    selectedMeleeIdx = 0; selectedSupportIdx = 0;
+    weaponAmmo[selectedPrimaryIdx] = { ammo: 5000, reserve: 0 };
+    weaponAmmo[selectedSecondaryIdx] = { ammo: 30, reserve: 999999 };
+    holdPrimary();
+  },
+  range() { keepOrDefaultKit(); resetRangeAmmo(); holdPrimary(); },      // each weapon's normal ammo
+  aim_trainer() { START_AT_ONCE.range(); },
+  obby() { obbyStageIndex = 0; applyObbyKit(); },
+  wave_dash() { keepOrDefaultKit(); holdPrimary(false); },
+  lobby13() {                                                  // no enemies, no scoring: ammo that never runs out, and the kit you picked
+    keepOrDefaultKit();
+    weaponAmmo.forEach((_, idx) => { weaponAmmo[idx] = { ammo: 999999, reserve: 999999 }; });
+    holdPrimary();
+  },
+  m4_tower: () => applyM4TowerKit(), m4_tower_big: () => applyM4TowerKit(), m4_tower_super: () => applyM4TowerKit(),
+};
+function keepOrDefaultKit() {                                  // a kit that was picked stays; never invent one with two primaries (indices 0 and 1)
+  if (!loadoutReady()) ({ p: selectedPrimaryIdx, s: selectedSecondaryIdx, m: selectedMeleeIdx, u: selectedSupportIdx } = defaultLoadoutIdx());
+}
+function holdPrimary(show = true) {
+  activeSlot = 'primary';
+  hideHeldModels();
+  currentWeaponIdx = selectedPrimaryIdx;
+  currentWeapon = WEAPONS[selectedPrimaryIdx];
+  if (show && weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
+  updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
+}
 function selectMode(modeId) {
   applyJumpTuning(modeId === 'obby');   // the obstacle course keeps its original, longer jump
   if (modeId === 'battle_simulator' && window.PVP_BATTLE_SIM) { window.PVP_BATTLE_SIM.open(); return; }
@@ -80782,103 +80684,17 @@ function selectMode(modeId) {
   selectedModeConfig = GAME_MODE_CONFIGS[modeId] || GAME_MODE_CONFIGS['ffa5'];
   sanitizeLoadoutSlots();       // (D-Day sets its own forced kit below)
   document.getElementById('mode-screen').style.display = 'none';
-  if (modeId === 'dday') {
-    // D-Day: skip loadout, force MG42 + infinite AK20
-    const mg42Idx = WEAPONS.findIndex(w => w.id === 'mg42');
-    const ak20Idx = WEAPONS.findIndex(w => w.id === 'ak20');
-    selectedPrimaryIdx   = mg42Idx >= 0 ? mg42Idx : 0;
-    selectedSecondaryIdx = ak20Idx >= 0 ? ak20Idx : 1;
-    selectedMeleeIdx     = 0;
-    selectedSupportIdx   = 0;
-    weaponAmmo[selectedPrimaryIdx]   = { ammo: 5000, reserve: 0 };
-    weaponAmmo[selectedSecondaryIdx] = { ammo: 30,   reserve: 999999 };
-    activeSlot = 'primary';
-    hideHeldModels();
-    currentWeaponIdx = selectedPrimaryIdx;
-    currentWeapon    = WEAPONS[selectedPrimaryIdx];
-    if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
-    updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
+  const kit = START_AT_ONCE[modeId];
+  if (kit) {
+    kit();
     gameStarted = true;
     spawnGameBots();
-    requestPointerLockSafe();
+    if (modeId === 'wave_dash') releasePointer(); else requestPointerLockSafe();
     startLoop();
-    showFloatingSettingsButton(true);
-  } else if (modeId === 'range' || modeId === 'aim_trainer') {
-    // Shooting range / aim trainer: keep the kit and use each weapon's normal ammo limits.
-    if (!loadoutReady()) {          // keep a kit that was picked; never invent one with two primaries (indices 0 and 1)
-      const d = defaultLoadoutIdx();
-      selectedPrimaryIdx = d.p; selectedSecondaryIdx = d.s; selectedMeleeIdx = d.m; selectedSupportIdx = d.u;
-    }
-    resetRangeAmmo();
-    activeSlot = 'primary';
-    hideHeldModels();
-    currentWeaponIdx = selectedPrimaryIdx;
-    currentWeapon    = WEAPONS[selectedPrimaryIdx];
-    if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
-    updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
-    gameStarted = true;
-    spawnGameBots();
-    requestPointerLockSafe();
-    startLoop();
-    showFloatingSettingsButton(true);
-  } else if (modeId === 'obby') {
-    obbyStageIndex = 0;
-    applyObbyKit();
-    gameStarted = true;
-    spawnGameBots();
-    requestPointerLockSafe();
-    startLoop();
-    showFloatingSettingsButton(true);
-  } else if (modeId === 'wave_dash') {
-    if (!loadoutReady()) {          // keep a kit that was picked; never invent one with two primaries (indices 0 and 1)
-      const d = defaultLoadoutIdx();
-      selectedPrimaryIdx = d.p; selectedSecondaryIdx = d.s; selectedMeleeIdx = d.m; selectedSupportIdx = d.u;
-    }
-    activeSlot = 'primary';
-    hideHeldModels();
-    currentWeaponIdx = selectedPrimaryIdx;
-    currentWeapon    = WEAPONS[selectedPrimaryIdx];
-    updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
-    gameStarted = true;
-    spawnGameBots();
-    releasePointer();
-    startLoop();
-    showFloatingSettingsButton(true);
-  } else if (modeId === 'lobby13') {
-    // 🛋️ Lobby 13: skip loadout, give a full kit with infinite ammo so people
-    // can mess around / duel freely. No enemies, no scoring. Keep a picked kit
-    // when returning from loadout/trashcan so lobby duels use what you chose.
-    if (!loadoutReady()) {
-      const d = defaultLoadoutIdx();
-      selectedPrimaryIdx   = d.p;
-      selectedSecondaryIdx = d.s;
-      selectedMeleeIdx     = d.m;
-      selectedSupportIdx   = d.u;
-    }
-    weaponAmmo.forEach((_, idx) => { weaponAmmo[idx] = { ammo: 999999, reserve: 999999 }; });
-    activeSlot = 'primary';
-    hideHeldModels();
-    currentWeaponIdx = selectedPrimaryIdx;
-    currentWeapon    = WEAPONS[selectedPrimaryIdx];
-    if (weaponModels[selectedPrimaryIdx]) weaponModels[selectedPrimaryIdx].visible = true;
-    updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
-    gameStarted = true;
-    spawnGameBots();
-    requestPointerLockSafe();
-    startLoop();
-    showLobbyModesButton(true); // 🎮 floating button back to the mode menu
-    showFloatingSettingsButton(true);
-  } else if (modeId === 'm4_tower' || modeId === 'm4_tower_big' || modeId === 'm4_tower_super') {
-    applyM4TowerKit();
-    gameStarted = true;
-    spawnGameBots();
-    requestPointerLockSafe();
-    startLoop();
-    showFloatingSettingsButton(true);
-  } else {
-    showFloatingSettingsButton(true);
-    showLoadoutScreen('death');
+    if (modeId === 'lobby13') showLobbyModesButton(true);
   }
+  showFloatingSettingsButton(true);
+  if (!kit) showLoadoutScreen('death');
 }
 document.getElementById('play-btn').addEventListener('click', startGame);
 document.getElementById('play-btn').addEventListener('touchstart', e => { e.preventDefault(); startGame(); }, { passive: false });
@@ -81040,457 +80856,9 @@ function updateUserInfoBar() {
 let adminPanelOpen = false;
 let adminMapBuilderDoc = null;
 let adminMapBuilderOpen = false;
-let adminMapPreview = null;
-let adminMapPreviewKey = '';
-
-function escapeHTML(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-}
-
-function adminBuilderCurrentBox() {
-  const panel = document.getElementById('admin-map-builder');
-  const num = id => Number(panel?.querySelector(`#${id}`)?.value) || 0;
-  const color = String(panel?.querySelector('#amb-color')?.value || '#888888').replace('#', '');
-  const fwd = _meleeForwardXZ ? _meleeForwardXZ() : new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
-  const px = camera.position.x + fwd.x * 3.0;
-  const pz = camera.position.z + fwd.z * 3.0;
-  return {
-    shape: panel?.querySelector('#amb-shape')?.value || 'box',
-    x: Math.round(px * 2) / 2,
-    y: Math.max(0.05, num('amb-h') / 2),
-    z: Math.round(pz * 2) / 2,
-    w: Math.max(0.1, num('amb-w') || 2),
-    h: Math.max(0.1, num('amb-h') || 1),
-    d: Math.max(0.1, num('amb-d') || 2),
-    color: parseInt(color, 16) || 0x888888,
-    rotY: (num('amb-rot') || 0) * Math.PI / 180,
-    collide: !!panel?.querySelector('#amb-collide')?.checked,
-    opacity: Math.max(0.1, Math.min(1, num('amb-opacity') || 1)),
-  };
-}
-
-function makeAdminPreviewMesh(shape, w, h, d) {
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0x35ff65,
-    transparent: true,
-    opacity: 0.26,
-    wireframe: true,
-    depthWrite: false,
-  });
-  let mesh;
-  if (shape === 'sphere') {
-    const s = Math.max(w, h, d);
-    mesh = new THREE.Mesh(new THREE.SphereGeometry(s / 2, 18, 12), mat);
-    mesh.scale.set(w / s, h / s, d / s);
-  } else if (shape === 'cylinder') {
-    mesh = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 24), mat);
-    mesh.scale.z = d / Math.max(0.1, w);
-  } else {
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  }
-  mesh.renderOrder = 900;
-  mesh.name = 'admin_place_preview';
-  return mesh;
-}
-
-function updateAdminMapPreview() {
-  if (!adminMapBuilderOpen || !currentUser?.isAdmin || !adminMapBuilderDoc) {
-    if (adminMapPreview) adminMapPreview.visible = false;
-    return;
-  }
-  const spec = adminBuilderCurrentBox();
-  const key = `${spec.shape}:${spec.w}:${spec.h}:${spec.d}`;
-  if (!adminMapPreview || key !== adminMapPreviewKey) {
-    if (adminMapPreview) scene.remove(adminMapPreview);
-    adminMapPreview = makeAdminPreviewMesh(spec.shape, spec.w, spec.h, spec.d);
-    adminMapPreviewKey = key;
-    scene.add(adminMapPreview);
-  }
-  adminMapPreview.visible = true;
-  adminMapPreview.position.set(spec.x, spec.y, spec.z);
-  adminMapPreview.rotation.set(0, spec.rotY, 0);
-  const mat = adminMapPreview.material;
-  if (mat) {
-    mat.color.setHex(0x35ff65);
-    mat.opacity = spec.collide ? 0.32 : 0.18;
-  }
-}
-
-function adminBuilderMapOptions() {
-  const skip = new Set(['range']);
-  const names = [...new Set([...Object.keys(MAP_GROUPS), ...ARCHIVED_MAP_IDS])].filter(id => !id.startsWith(ADMIN_CUSTOM_MAP_PREFIX) && !skip.has(id) && !isArchivedLobbyMap(id)).sort();
-  return ['empty', ...names].map(id => `<option value="${id}">${id === 'empty' ? 'EMPTY MAP' : mapCardLabel(id).toUpperCase()}</option>`).join('');
-}
-
-function enterAdminMapBuildMode(mapId) {
-  if (!currentUser?.isAdmin || !MAP_GROUPS[mapId]) return;
-  gameStarted = true;
-  isDead = false;
-  match = null;
-  selectedModeConfig = { type: 'builder', allies: 0, enemies: 0 };
-  selectedMap = pickedMap = mapId;
-  activateMap(mapId);
-  const sky = MAP_GROUPS[mapId]?._skyColor;
-  if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
-  camera.position.set(0, getGroundEyeY ? getGroundEyeY() : 1.65, 14);
-  euler.set(0, Math.PI, 0);
-  camera.quaternion.setFromEuler(euler);
-  wallColliders.length = 0;
-  if (MAP_COLLIDERS[mapId]) wallColliders.push(...MAP_COLLIDERS[mapId]);
-  for (const id of ['mode-screen', 'shop-screen', 'loadout-screen', 'waiting-screen', 'death-screen', 'match-over-screen', 'login-screen', 'overlay']) {
-    const el = document.getElementById(id);
-    if (el) el.style.display = 'none';
-  }
-  const hud = document.getElementById('match-hud');
-  if (hud) hud.style.display = 'none';
-  const cross = document.getElementById('crosshair');
-  if (cross) cross.style.display = 'block';
-  updateAmmoHUD();
-  updateAbilityHUD();
-  releasePointer();
-}
-
-
-function openAdminMapBuilder() {
-  if (!currentUser?.isAdmin) return;
-  adminMapBuilderDoc = adminCustomMaps[adminCustomMaps.length - 1] || defaultAdminMapDoc();
-  const doc = upsertAdminCustomMap(adminMapBuilderDoc);
-  enterAdminMapBuildMode(doc.id);
-  renderAdminMapBuilder();
-}
-
-function closeAdminMapBuilder() {
-  const panel = document.getElementById('admin-map-builder');
-  if (panel) panel.style.display = 'none';
-  adminMapBuilderOpen = false;
-  if (adminMapPreview) adminMapPreview.visible = false;
-}
-
-async function adminMapBuilderAction(action) {
-  if (!currentUser?.isAdmin || !adminMapBuilderDoc) return;
-  const panel = document.getElementById('admin-map-builder');
-  if (panel?.querySelector('#amb-name')) adminMapBuilderDoc.name = panel.querySelector('#amb-name').value || adminMapBuilderDoc.name;
-  if (action === 'close') { closeAdminMapBuilder(); return; }
-  if (action === 'newMap') {
-    adminMapBuilderDoc = upsertAdminCustomMap(defaultAdminMapDoc(panel?.querySelector('#amb-name')?.value || 'Admin Build'));
-    enterAdminMapBuildMode(adminMapBuilderDoc.id);
-    renderAdminMapBuilder();
-    return;
-  }
-  if (action === 'duplicate') {
-    adminMapBuilderDoc = upsertAdminCustomMap({ ...adminMapBuilderDoc, id: `${ADMIN_CUSTOM_MAP_PREFIX}${Date.now().toString(36)}`, name: `${adminMapBuilderDoc.name} Copy`, boxes: adminMapBuilderDoc.boxes.map(b => ({ ...b })) });
-    enterAdminMapBuildMode(adminMapBuilderDoc.id);
-    renderAdminMapBuilder();
-    return;
-  }
-  if (action === 'loadBase') {
-    const base = panel?.querySelector('#amb-base')?.value || 'empty';
-    try { await needMap(base); } catch (e) { alert('Could not load the map. Check your connection and try again.'); return; }
-    adminMapBuilderDoc.baseMap = base;
-    if (base !== 'empty' && MAP_GROUPS[base]) {
-      adminMapBuilderDoc.skyColor = MAP_GROUPS[base]._skyColor ?? adminMapBuilderDoc.skyColor;
-      adminMapBuilderDoc.outerWalls = false;
-    }
-    adminMapBuilderDoc = upsertAdminCustomMap(adminMapBuilderDoc);
-    enterAdminMapBuildMode(adminMapBuilderDoc.id);
-    renderAdminMapBuilder();
-    showAnnouncement('MAP LOADED', base === 'empty' ? 'Empty build map' : mapCardLabel(base), '#88ccff', 1200);
-    return;
-  }
-  if (action === 'place') {
-    const keepPos = camera.position.clone(), keepQuat = camera.quaternion.clone();
-    adminMapBuilderDoc.boxes.push(adminBuilderCurrentBox());
-    upsertAdminCustomMap(adminMapBuilderDoc);
-    if (activeMapName === adminMapBuilderDoc.id) activateMap(adminMapBuilderDoc.id);
-    camera.position.copy(keepPos); camera.quaternion.copy(keepQuat);
-    if (MAP_GROUPS[adminMapBuilderDoc.id]?._skyColor != null && scene.background?.setHex) scene.background.setHex(MAP_GROUPS[adminMapBuilderDoc.id]._skyColor);
-    renderAdminMapBuilder();
-    return;
-  }
-  if (action === 'undo') {
-    const keepPos = camera.position.clone(), keepQuat = camera.quaternion.clone();
-    adminMapBuilderDoc.boxes.pop();
-    upsertAdminCustomMap(adminMapBuilderDoc);
-    if (activeMapName === adminMapBuilderDoc.id) activateMap(adminMapBuilderDoc.id);
-    camera.position.copy(keepPos); camera.quaternion.copy(keepQuat);
-    renderAdminMapBuilder();
-    return;
-  }
-  if (action === 'save') {
-    upsertAdminCustomMap(adminMapBuilderDoc);
-    const ta = document.getElementById('amb-json');
-    if (ta) ta.value = JSON.stringify(adminMapBuilderDoc, null, 2);
-    showAnnouncement('MAP SAVED', adminMapBuilderDoc.name, '#88ff88', 1200);
-    return;
-  }
-  if (action === 'test') {
-    const doc = upsertAdminCustomMap(adminMapBuilderDoc);
-    enterAdminMapBuildMode(doc.id);
-    showAnnouncement('TESTING MAP', doc.name, '#88ccff', 1200);
-    return;
-  }
-  if (action === 'export') {
-    const data = JSON.stringify(safeAdminMapDoc(adminMapBuilderDoc), null, 2);
-    try { await navigator.clipboard.writeText(data); showAnnouncement('MAP DATA COPIED', '', '#ffdd88', 1200); }
-    catch (e) { const ta = document.getElementById('amb-json'); if (ta) ta.value = data; }
-    return;
-  }
-  if (action === 'import') {
-    try {
-      const ta = document.getElementById('amb-json');
-      adminMapBuilderDoc = upsertAdminCustomMap(JSON.parse(ta?.value || '{}'));
-      renderAdminMapBuilder();
-      showAnnouncement('MAP IMPORTED', adminMapBuilderDoc.name, '#88ff88', 1200);
-    } catch (e) {
-      showAnnouncement('IMPORT FAILED', 'JSON did not parse', '#ff7777', 1200);
-    }
-  }
-}
-
-document.addEventListener('keydown', e => {
-  if (!adminMapBuilderOpen || !currentUser?.isAdmin) return;
-  const tag = document.activeElement?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  if (e.code === 'KeyP') { e.preventDefault(); adminMapBuilderAction('place'); }
-  if (e.code === 'KeyO') { e.preventDefault(); adminMapBuilderAction('undo'); }
-});
-
-function toggleAdminPanel() {
-  if (!currentUser?.isAdmin) return;
-  if (adminPanelOpen) { closeAdminPanel(); return; }
-  openAdminPanel();
-}
-function closeAdminPanel() {
-  const panel = document.getElementById('admin-panel');
-  if (panel) panel.style.display = 'none';
-  adminPanelOpen = false;
-}
-function adminAction(act) {
-  if (!currentUser?.isAdmin) return;
-  switch (act) {
-    case 'pixelizer': openSkinPixelizer(); break;
-    case 'heli': closeAdminPanel(); callGunship(); requestPointerLockSafe(); break;
-    case 'wrapQueue': openWrapQueue(); break;
-    case 'nuke': {
-      // Kill all bots instantly via emitHit with insane damage
-      for (const bot of gameBots) {
-        if (bot.dead) continue;
-        const mesh = remoteMeshes[bot.id];
-        const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-        emitHit(bot.id, `admin_nuke_${Date.now()}_${bot.id}`, 'tac_nuke', hp);
-      }
-      flashScreen('rgba(255,80,0,0.5)', 800);
-      showAnnouncement('💀 EVERYBODY DIES', 'Admin nuke deployed', '#ff2200', 2200);
-      break;
-    }
-    case 'heal': {
-      const me = players[myId];
-      if (me) { me.hp = Math.max(300, adminSettings.hp); updateHealthHUD(me.hp); }
-      isDead = false;
-      flashScreen('rgba(68,255,68,0.3)', 500);
-      showAnnouncement('❤️ FULL HEAL', '', '#44ff44', 1200);
-      break;
-    }
-    case 'ammo': {
-      weaponAmmo.forEach((_, idx) => {
-        const w = WEAPONS[idx];
-        if (w) weaponAmmo[idx] = { ammo: w.mag, reserve: w.reserve === 0 ? 99999 : w.reserve };
-      });
-      supportUses.forEach((_, i) => { supportUses[i] = SUPPORT_ITEMS[i]?.uses || 1; });
-      updateAmmoHUD();
-      showAnnouncement('📦 AMMO REFILLED', '', '#88aaff', 1000);
-      break;
-    }
-    case 'endRound': {
-      // Same as nuke but only kills enemies (preserves allies for round-win)
-      for (const bot of gameBots) {
-        if (bot.dead || bot.team !== 'enemy') continue;
-        const mesh = remoteMeshes[bot.id];
-        const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-        emitHit(bot.id, `admin_kill_${Date.now()}_${bot.id}`, 'tac_nuke', hp);
-      }
-      showAnnouncement('🏁 ROUND WON', 'All enemies eliminated', '#ffcc44', 1500);
-      break;
-    }
-    case 'mapBuilder': {
-      openAdminMapBuilder();
-      break;
-    }
-  }
-}
-// ── ⚡ How strong each admin hack is (the sliders), the aimbot ring, explosive bullets and Octo mode ──
-const ADMIN_LIMITS = { flyUp: [1, 100], flyForward: [0.5, 30], speed: [1, 30], hp: [0, 10000], ring: [5, 60] };
-function adminSettingText(key) {
-  const v = adminSettings[key];
-  if (key === 'hp') return v > 0 ? v + ' HP' : 'mode default';
-  if (key === 'flyUp') return v + ' m/s';
-  if (key === 'ring') return v + '% of the screen';
-  return v + '×';
-}
-function setAdminSetting(key, val) {
-  const lim = ADMIN_LIMITS[key];
-  if (!lim || !Number.isFinite(val)) return false;
-  adminSettings[key] = Math.max(lim[0], Math.min(lim[1], val));
-  saveAdminSettings();
-  if (key === 'hp') adminApplyHealth();
-  return true;
-}
-function adminApplyHealth() {                                                  // the health slider: you have exactly that much now (0 puts it back to the mode's own)
-  const me = players[myId];
-  if (!me || isDead || !currentUser?.isAdmin) return;
-  me.hp = adminSettings.hp > 0 ? adminSettings.hp : Math.min(me.hp || 0, matchMaxHp());
-  updateHealthHUD(me.hp);
-}
-// The red ring: a shot fired anywhere inside it, with an enemy inside it too, goes to that enemy.
-function adminEnemies() {
-  const out = [], botIds = new Set(gameBots.map(b => b.id));
-  for (const bot of gameBots) {
-    if (bot.dead || bot.team === 'ally') continue;
-    const mesh = remoteMeshes[bot.id];
-    out.push({ id: bot.id, feet: mesh ? mesh.position.clone() : new THREE.Vector3(bot.x, 0, bot.z) });
-  }
-  for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-    if (pid === myId || botIds.has(pid) || !mesh.visible || players[pid]?.dead) continue;
-    let ff = false; try { ff = friendlyFireBlocked(pid, myId); } catch (e) {}
-    if (!ff) out.push({ id: pid, feet: mesh.position.clone() });
-  }
-  return out;
-}
-const _admP = new THREE.Vector3();
-function adminScreenPoint(p) {
-  _admP.copy(p).project(camera);
-  if (!(_admP.z < 1) || !(_admP.z > -1)) return null;                          // behind you
-  return { x: (_admP.x * 0.5 + 0.5) * (window.innerWidth || 1920), y: (-_admP.y * 0.5 + 0.5) * (window.innerHeight || 1080) };
-}
-function adminRingRadius() { return adminSettings.ring / 100 * (window.innerHeight || 1080); }
-function adminAimbotTarget() {
-  const cx = (window.innerWidth || 1920) / 2, cy = (window.innerHeight || 1080) / 2, R = adminRingRadius();
-  let best = null, bestD = Infinity;
-  for (const e of adminEnemies()) {
-    const chest = e.feet.clone(); chest.y += 1.15;
-    const s = adminScreenPoint(chest);
-    if (!s) continue;
-    const d = Math.hypot(s.x - cx, s.y - cy);
-    if (d <= R && d < bestD) { bestD = d; best = { id: e.id, pos: chest }; }
-  }
-  return best;
-}
-let _admCv = null, _admCx = null, _admShown = false;
-function updateAdminAimOverlay() {
-  const on = !!(adminCheats.aimbot && currentUser?.isAdmin && gameStarted && !isDead);
-  if (!on) { if (_admCv && _admShown) { _admCv.style.display = 'none'; _admShown = false; } return; }
-  if (!_admCv) {
-    _admCv = document.createElement('canvas'); _admCv.id = 'admin-aim';
-    _admCv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:40;';
-    document.body.appendChild(_admCv); _admCx = _admCv.getContext('2d');
-  }
-  const W = window.innerWidth || 1920, H = window.innerHeight || 1080;
-  if (_admCv.width !== W || _admCv.height !== H) { _admCv.width = W; _admCv.height = H; }
-  _admCv.style.display = 'block'; _admShown = true;
-  const c = _admCx, cx = W / 2, cy = H / 2, R = adminRingRadius();
-  c.clearRect(0, 0, W, H);
-  c.save(); c.shadowColor = '#ff0000'; c.shadowBlur = 18; c.lineWidth = 4; c.strokeStyle = 'rgba(255,40,40,0.95)'; c.fillStyle = 'rgba(255,0,0,0.05)';
-  c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore();
-  const lock = adminAimbotTarget();
-  let n = 0;
-  for (const e of adminEnemies()) {
-    if (++n > 60) break;
-    const head = e.feet.clone(); head.y += 1.9;
-    const a = adminScreenPoint(e.feet), b = adminScreenPoint(head);
-    if (!a || !b) continue;
-    const h = a.y - b.y, w = h * 0.46, x = (a.x + b.x) / 2 - w / 2;
-    if (!(h > 4)) continue;
-    const inside = lock && lock.id === e.id, near = Math.hypot((a.x + b.x) / 2 - cx, (a.y + b.y) / 2 - cy) <= R;
-    c.save();
-    c.strokeStyle = inside ? '#ff1c1c' : near ? 'rgba(255,70,70,0.85)' : 'rgba(255,60,60,0.45)';
-    c.lineWidth = inside ? 3.5 : 1.5; c.shadowColor = '#ff0000'; c.shadowBlur = inside ? 14 : 4;
-    c.strokeRect(x, b.y, w, h);
-    if (inside) {                                                              // corner ticks and a line from your crosshair: this one is locked
-      const t = Math.min(w, h) * 0.25;
-      c.lineWidth = 5;
-      for (const [px, py, dx, dy] of [[x, b.y, 1, 1], [x + w, b.y, -1, 1], [x, b.y + h, 1, -1], [x + w, b.y + h, -1, -1]]) {
-        c.beginPath(); c.moveTo(px + dx * t, py); c.lineTo(px, py); c.lineTo(px, py + dy * t); c.stroke();
-      }
-      c.lineWidth = 1.5; c.beginPath(); c.moveTo(cx, cy); c.lineTo((a.x + b.x) / 2, (a.y + b.y) / 2); c.stroke();
-    }
-    c.restore();
-  }
-}
 // 💥 Explosive bullets: every round I fire bursts like a rocket where it lands
 function adminExplosiveShot(b) { return !!(b && b.isOwn && adminCheats.explosive && currentUser?.isAdmin); }
 function adminBoomId(b) { return EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId))) ? b.weaponId : 'rpg'; }
-// 🐙 Octo mode: every gun, melee weapon and utility in the game is in your hands, one key away
-function octoRefill() {
-  weaponAmmo.forEach((_, idx) => { const w = WEAPONS[idx]; if (w) weaponAmmo[idx] = { ammo: w.mag, reserve: w.reserve === 0 ? 99999 : w.reserve }; });
-  supportUses.forEach((_, i) => { supportUses[i] = SUPPORT_ITEMS[i]?.uses || 1; });
-}
-function octoEnable() {
-  octoRefill();
-  if (gameStarted && loadoutReady()) updateAmmoHUD();
-  showAnnouncement('🐙 OCTO MODE', '[ ] every gun · - = every melee · Shift+[ ] every utility', '#ffaa33', 2600);
-}
-function octoStep(slot, dir) {
-  if (!(adminCheats.octoMode && currentUser?.isAdmin) || isDead || !gameStarted) return false;
-  const n = slot === 'melee' ? MELEE_ITEMS.length : slot === 'support' ? SUPPORT_ITEMS.length : WEAPONS.length;
-  if (!n) return false;
-  let i = slot === 'melee' ? (selectedMeleeIdx ?? -1) : slot === 'support' ? (selectedSupportIdx ?? -1)
-        : ((activeSlot === 'primary' || activeSlot === 'secondary') ? currentWeaponIdx : (selectedPrimaryIdx ?? 0));
-  for (let tries = 0; tries < n; tries++) {
-    i = (i + dir + n) % n;
-    if (slot === 'melee' ? meleeModels[i] : slot === 'support' ? supportModels[i] : weaponModels[i]) break;
-  }
-  if (slot === 'melee') { selectedMeleeIdx = i; activeSlot = 'melee'; }
-  else if (slot === 'support') { selectedSupportIdx = i; supportUses[i] = SUPPORT_ITEMS[i]?.uses || 1; activeSlot = 'support'; }
-  else { const w = WEAPONS[i]; weaponAmmo[i] = { ammo: w.mag, reserve: w.reserve === 0 ? 99999 : w.reserve }; selectedPrimaryIdx = i; activeSlot = 'primary'; }
-  equipActiveSlot();
-  const item = slot === 'melee' ? MELEE_ITEMS[i] : slot === 'support' ? SUPPORT_ITEMS[i] : WEAPONS[i];
-  showAnnouncement(`🐙 ${i + 1} / ${n}`, item?.name || item?.id || '', '#ffaa33', 700);
-  return true;
-}
-document.addEventListener('keydown', e => {
-  if (!adminCheats.octoMode || !currentUser?.isAdmin) return;
-  const tag = document.activeElement?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  const dir = (e.code === 'BracketRight' || e.code === 'Equal') ? 1 : (e.code === 'BracketLeft' || e.code === 'Minus') ? -1 : 0;
-  if (!dir) return;
-  const slot = (e.code === 'Equal' || e.code === 'Minus') ? 'melee' : e.shiftKey ? 'support' : 'primary';
-  if (octoStep(slot, dir)) e.preventDefault();
-});
-
-// Per-frame: apply active admin cheats
-function updateAdminCheats(dt) {
-  if (!currentUser?.isAdmin) return;
-  // Fly mode: spacebar = up, ctrl = down, no gravity
-  if (adminFlyActive()) {
-    const flySpeed = adminSettings.flyUp * dt;
-    if (keys['Space']) camera.position.y += flySpeed;
-    if (keys['ControlLeft'] || keys['ControlRight'] || keys['ShiftLeft']) camera.position.y -= flySpeed;
-    camera.position.y = Math.max(0.5, Math.min(MAP_TERRAIN[activeMapName] ? 2500 : 400, camera.position.y));   // (mountain country goes past 400 m)
-    // No gravity at all while flying (updateMovement leaves the air alone too)
-    slamState = null; playerYVel = 0; airTime = 0;
-  }
-  // Kill aura: every 200ms, damage all enemies within 8m
-  if (adminCheats.killAura && !isDead) {
-    if (!window._lastAuraTick || Date.now() - window._lastAuraTick > 200) {
-      window._lastAuraTick = Date.now();
-      for (const bot of gameBots) {
-        if (bot.dead || bot.team !== 'enemy') continue;
-        const d = Math.hypot(bot.x - camera.position.x, bot.z - camera.position.z);
-        if (d < 8) {
-          const mesh = remoteMeshes[bot.id];
-          const hp = mesh ? mesh.position.clone().setY(1.0) : new THREE.Vector3(bot.x, 1, bot.z);
-          emitHit(bot.id, `aura_${myId}_${Date.now()}_${bot.id}`, 'tac_nuke', hp); // tac_nuke = 500 dmg, one-shots
-        }
-      }
-    }
-  }
-  // Freeze bots: just stop their AI from running (handled via flag check in updateBotAI)
-  // Aimbot: handled in tryShoot
-  // Infinite ammo: handled in tryShoot
-  // Speed: handled in updateMovement
-  // God mode: handled in applyBotDamageToPlayer
-  updateAdminAimOverlay();                                  // the red ring and the outlines
-}
 // Mode / difficulty / map cards are click-only on purpose. The mode screen only shows with
 // gameStarted === false, when a tap still produces a click; a touchstart handler here fired
 // on touch-DOWN and cancelled scrolling, so on a phone a swipe that began on a card launched
@@ -81681,24 +81049,18 @@ document.addEventListener('touchmove', e => {
   }
 }, { passive: false });
 
-document.addEventListener('touchend', e => {
-  for (let i = 0; i < e.changedTouches.length; i++) {
-    const t = e.changedTouches[i];
+function endStickOrLook(e) {
+  for (const t of e.changedTouches) {
     if (t.identifier === joyTouchId) {
-      joyTouchId = null; joyActive = false; joyDir = { x:0, y:0 };
+      joyTouchId = null; joyActive = false; joyDir = { x: 0, y: 0 };
       joystickBase.style.display = 'none';
       joystickThumb.style.left = '50%'; joystickThumb.style.top = '50%';
     }
     if (t.identifier === lookTouchId) { lookTouchId = null; lastLookPos = null; }
   }
-});
-document.addEventListener('touchcancel', e => {
-  for (let i = 0; i < e.changedTouches.length; i++) {
-    const t = e.changedTouches[i];
-    if (t.identifier === joyTouchId)  { joyTouchId = null; joyActive = false; joyDir = {x:0,y:0}; joystickBase.style.display='none'; }
-    if (t.identifier === lookTouchId) { lookTouchId = null; lastLookPos = null; }
-  }
-});
+}
+document.addEventListener('touchend', endStickOrLook);
+document.addEventListener('touchcancel', endStickOrLook);
 
 // ── Buttons ────────────────────────────────────────────────────────────────
 const btnFire = document.getElementById('btn-fire');

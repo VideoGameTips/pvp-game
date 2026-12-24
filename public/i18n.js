@@ -35,6 +35,7 @@
     'FREE CAM (Tab: orbit view)': '自由视角（Tab：绕着看）', 'ORBIT VIEW (Tab: free cam)': '绕着看（Tab：自由视角）', 'Click the view to lock the camera · Esc to let go': '点一下画面就能转视角 · Esc 松开', '{n} collision boxes': '{n} 个碰撞块', '{n} collision boxes (a lot: the game may slow down)': '{n} 个碰撞块（太多了，游戏可能会变慢）',
     'STORM PIER': '风暴码头', 'LASER VAULT': '激光金库', 'Jump the red beams. Duck the cyan ones.': '红光跳过去，青光蹲下去。', 'LAVA RISING': '岩浆上涨', 'Get off the floor — stand on the rock!': '别待在地上，站到石头上！', 'Rotate formation / {n} degrees': '转动队形 / {n}°', 'Your password is weak. {why} Change it now?': '你的密码太简单了。{why}现在改吗？', 'It is an easy one to guess.': '别人很容易猜到。',
     'Contract complete: {name} wrap unlocked': '合约完成：得到涂装 {name}', 'Get ready: {n} s on the dummy': '准备：打假人 {n} 秒', 'DPS TEST': '每秒伤害测试', 'Skin unlocked: {name}': '新皮肤：{name}', 'Could not start the test: {why}': '没能开始试玩：{why}', 'Leave this match and test {name} in the shooting range?': '离开这一局，去靶场试 {name} 吗？', '{n} finishes equipped.': '装上了 {n} 件。',
+    'PING': '延迟', 'PACKET LOSS': '丢包', 'JITTER': '波动', 'YOUR DEVICE:': '你的设备：', 'NETWORK:': '网络：', 'ADMIN ACCESS GRANTED · {name}': '管理员已登录 · {name}', 'ADMIN · {name}': '管理员 · {name}', 'I love donuts': '我爱甜甜圈',
     // said during a match and in the smaller modes
     'Combos are archived': '连招现在收起来了', 'for now: every melee has its regular ability': '每把近战用的都是平常的技能', 'Finish the move first': '先把这一招打完', 'then switch combo / default mode': '再换模式', 'COMBO MODE': '连招模式',
     'DEFAULT MODE': '普通模式', 'E is each melee\'s regular ability': '按 E 是每把近战平常的技能', 'RESPAWN': '重新来', 'OBBY COMPLETE': '跑酷完成', 'Looping back to Stage 1': '回到第 1 关',
@@ -1329,7 +1330,7 @@
     'Nobody has played a ranked match yet.': '还没有人打过排位赛。', 'Legend: the top of the ladder': '传奇：最高的段位',
     '{w} wins · {l} losses · {d} draws · best {rest}': '{w} 胜 · {l} 负 · {d} 平 · 最高 {rest}',
     'RANKED MATCH': '排位赛', 'Win to climb the ladder': '赢了就能升段位', 'Opponents: {rest}': '对手：{rest}', '🏆 Ranked: {rest}': '🏆 排位赛：{rest}',
-    'WIN': '赢', 'LOSS': '输', 'WIN (forfeit)': '对方走了，算你赢', 'LOSS (forfeit)': '中途离开，算输', 'repeat opponent: reduced': '又是同样的对手：加分变少',
+    'WIN': '赢', 'WIN (forfeit)': '对方走了，算你赢', 'LOSS (forfeit)': '中途离开，算输', 'repeat opponent: reduced': '又是同样的对手：加分变少',
     'The two sides disagreed about who won, so nothing changes.': '两边说的输赢不一样，这局不算。', 'One side never reported the result, so nothing changes.': '有一边没有报结果，这局不算。',
 
     // ── Comms wheel (translated where shown; what's sent stays English for the bots) ─────
