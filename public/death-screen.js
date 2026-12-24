@@ -54,3 +54,10 @@ function hideDeathCard() {
   if (card) card.hidden = true;
   document.getElementById('death-screen').style.display = 'none';
 }
+// Down, watching, or the match is over: your hands, your gun and your buttons are off the screen (body.at-rest, match.css). Asked once a frame.
+let _atRest = false;
+function atRest() {
+  const rest = gameStarted && !!(isDead || spectatorState || match?.over);
+  if (rest !== _atRest) document.body.classList.toggle('at-rest', _atRest = rest);
+  return rest;
+}

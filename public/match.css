@@ -17,6 +17,9 @@
 @media (max-height: 440px) { #down-card { top: 16%; padding: 8px 18px; } #down-card span, #death-msg { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #down-card { animation: none; } }
 
+/* You are down, you watch, or the match is over: nothing of what your hands do is on the screen (atRest, death-screen.js; the gun goes with it). */
+body.at-rest :is(#crosshair, #scope-overlay, #ammo, #ammo-hint, #reload-flash, #frag-fuse, #health-bar, #weapon-selector, #ability-hud, #spawn-shield, #match-loadout-btn, #easy-hud, #mobile-controls, #mobile-controls > *) { visibility: hidden; }
+
 /* Frontlines: your ground is green, theirs is red, and the white line between them is what you push. */
 #frontline-hud { display: none; position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: min(340px, 60vw); height: 14px; box-sizing: border-box; border: 2px solid rgba(12, 14, 22, .8); border-radius: 8px; pointer-events: none; z-index: 49;
   background: linear-gradient(90deg, #2fae5a calc(var(--ours) - 2px), #fff 0 calc(var(--ours) + 2px), #c93a3a 0); }

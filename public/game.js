@@ -38296,11 +38296,10 @@ function currentEquippedId() {
   return null;
 }
 
-// 👁 KILLER VIEW. The moment you die to somebody, your view becomes theirs: through their eyes, with the gun they are holding in their hands (their skin and
-// their wrap on it), doing whatever they do. If they play in third person you see them from behind, in second person from in front (their view mode is sent by
+// 👁 KILLER VIEW. The moment you die to somebody, your view becomes theirs: through their eyes, doing whatever they do (without a gun in the picture). If they play in third person you see them from behind, in second person from in front (their view mode is sent by
 // the 'setView' event). It ends when you respawn, when they die, or after a few seconds, and what the death held back (the loadout, the waiting screen) comes
 // up then. The death replay (KILLCAM) is archived; this is what takes its place.
-const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, gun: null, gunKey: '', kick: 0, hidden: new Set(), hid: null, pitch: 0, savedPos: null, savedQuat: null };
+const KILLER_VIEW = { active: false, id: null, mode: 'first', until: 0, hidden: new Set(), hid: null, pitch: 0, savedPos: null, savedQuat: null };
 const KILLER_VIEW_MS = 7000;
 // The gun in somebody else's first-person hands: the weapon's own model (their skin if they wear one) at viewmodel size, with their wrap painted on it.
 function makeKillerViewGun(weaponId, skinId, wrapId) {
@@ -38342,7 +38341,7 @@ function startKillerView(killerId, weaponId) {
   const snap = _killerSnapshot(killerId);
   if (!snap || players[killerId]?.dead) return;
   const K = KILLER_VIEW;
-  K.active = true; K.id = killerId; K.until = performance.now() + KILLER_VIEW_MS; K.gun = null; K.gunKey = ''; K.kick = 0; K.pitch = snap.pitch;
+  K.active = true; K.id = killerId; K.until = performance.now() + KILLER_VIEW_MS; K.pitch = snap.pitch;
   K.savedPos = camera.position.clone(); K.savedQuat = camera.quaternion.clone();
   K.mode = snap.p.view === 'third' || snap.p.view === 'second' ? snap.p.view : 'first';
   K.hidden = new Set();
@@ -38353,7 +38352,6 @@ function stopKillerView() {
   const K = KILLER_VIEW;
   if (!K.active) return;
   K.active = false; window.PVP_KILLER_VIEW = false;
-  _disposeViewGun(K.gun); K.gun = null; K.gunKey = '';
   for (const c of K.hidden) c.visible = true;
   K.hidden = new Set();
   const m = remoteMeshes[K.id];
@@ -38374,23 +38372,14 @@ function updateKillerView(dt) {
   const view = snap.p.view === 'third' || snap.p.view === 'second' ? snap.p.view : 'first';
   K.mode = view;
   K.pitch += (snap.pitch - K.pitch) * Math.min(1, dt * 18);
-  for (const c of camera.children) if (c.visible && !c.isLight && c !== K.gun) { c.visible = false; K.hidden.add(c); }   // whatever the game turned back on
+  for (const c of camera.children) if (c.visible && !c.isLight) { c.visible = false; K.hidden.add(c); }   // whatever the game turned back on
   const f = new THREE.Vector3(-Math.sin(snap.yaw), 0, -Math.cos(snap.yaw));
   if (view === 'first') {
     if (!K.hid) K.hid = true;
     snap.mesh.visible = false;                                       // their body stays out of their own eyes
     camera.position.set(snap.x, snap.y, snap.z);
     camera.rotation.set(K.pitch, snap.yaw, 0, 'YXZ');
-    // the gun in their hands, rebuilt whenever they change weapon, skin or wrap
-    const key = [snap.p.weaponId || '', snap.p.weaponSkin || '', snap.p.wrap || ''].join('|');
-    if (key !== K.gunKey) {
-      K.gunKey = key; _disposeViewGun(K.gun); K.gun = null;
-      try { K.gun = snap.p.weaponId ? makeKillerViewGun(snap.p.weaponId, snap.p.weaponSkin || null, snap.p.wrap || null) : null; } catch (e) { K.gun = null; console.warn('[killer view] gun', e); }
-      if (K.gun) camera.add(K.gun);
-    }
-    if (K.gun) { K.kick = Math.max(0, K.kick - dt * 6); K.gun.visible = true; K.gun.position.z = -0.25 + 0.035 * K.kick; K.gun.rotation.x = 0.05 * K.kick; }
   } else {
-    if (K.gun) { _disposeViewGun(K.gun); K.gun = null; K.gunKey = ''; }
     snap.mesh.visible = true;                                        // third person: there they are, with the gun, the skin and the wrap on them
     if (view === 'third') {
       camera.position.set(snap.x - f.x * 3.0, snap.y + 0.45, snap.z - f.z * 3.0);
@@ -38485,7 +38474,7 @@ function updateKillcam(now) {
 // vignette that closes in, a heartbeat and a REC badge make it feel like a replay; SPACE, ENTER or a click skips it.
 // Everybody else is hidden while it plays: they are somewhere else now, and the clip is about the two of you.
 // Settings: Settings -> Hitmarker -> KILLCAM (replay / live view / off). The numbers are in KILLREPLAY_LOOK.
-const KILLREPLAY_DEFAULT = { mode: 'live' };                         // 'live' (you watch your killer through their eyes, their gun in view: the default) | 'replay' | 'off'
+const KILLREPLAY_DEFAULT = { mode: 'live' };                         // 'live' (you watch your killer through their eyes: the default) | 'replay' | 'off'
 let KILLREPLAY_SETTINGS = { ...KILLREPLAY_DEFAULT };
 try { const m = (JSON.parse(localStorage.getItem('pvp_killreplay') || '{}') || {}).mode; if (['replay', 'live', 'off'].includes(m)) KILLREPLAY_SETTINGS.mode = m; } catch (e) {}
 function saveKillReplaySettings() { try { localStorage.setItem('pvp_killreplay', JSON.stringify(KILLREPLAY_SETTINGS)); } catch (e) {} }
@@ -55638,7 +55627,7 @@ function feelVictoryConfetti(won) {
 }
 
 // 10. Final-kill freeze-frame: the picture stops for a beat on the elimination that ended the match, with bars and the names. (Not a replay: just a held frame.)
-let _feelLastKill = null, _feelFreezeUntil = 0;
+let _feelLastKill = null, _feelFreezeUntil = 0, _feelFreezeDrawn = false;
 function feelNoteKill(targetId, killerId) {
   const nm = id => id ? (players[id]?.name || resolveBot(id)?.name || null) : null;
   _feelLastKill = { t: performance.now(), targetId, killerId, tn: nm(targetId), kn: nm(killerId) };
@@ -55649,7 +55638,7 @@ function feelFinalFreeze() {                         // returns how long the pic
     if (!k || !match || match.forfeit || !['elim', 'race', 'ffa', 'br', 'frontlines'].includes(match.type)) return 0;
     if (performance.now() - k.t > 900 || !k.killerId || k.killerId === k.targetId || !k.tn) return 0;
     _feelLastKill = null; feel2Css();
-    const MS = 1250; _feelFreezeUntil = performance.now() + MS;
+    const MS = 1250; _feelFreezeUntil = performance.now() + MS; _feelFreezeDrawn = false;
     const mk = (cls, extra) => { const e = document.createElement('div'); e.className = cls; if (extra) e.style.cssText = extra; document.body.appendChild(e); return e; };
     const top = mk('ff-bar', 'top:0'), bot = mk('ff-bar', 'bottom:0'), vig = mk('ff-vig');
     const cap = mk('ff-cap'); cap.innerHTML = `<div class="a">FINAL ELIMINATION</div><div class="b"></div>`; cap.lastChild.textContent = `${k.kn || 'Someone'}  ▸  ${k.tn}`;
@@ -56533,7 +56522,6 @@ socket.on('bulletFired', b => {
   if(b.weapon==='fission_disc'){window.PVP_FISSION_DISC?.receive(b);return;}
   if (b.ownerId && b.ownerId !== myId) KILLREPLAY.firedAt[b.ownerId] = performance.now();   // (the replay shows their shots)
   if (b.ownerId===myId) return;
-  if (KILLER_VIEW.active && b.ownerId === KILLER_VIEW.id) KILLER_VIEW.kick = 1;
   if (theirItem(b)) return;
   const w = projectileWeaponSpec(b.weapon) || WEAPONS[0];
   const origin = new THREE.Vector3(b.x,b.y,b.z);
@@ -65308,7 +65296,8 @@ function loop() {
   safeLoopStep('flashbang-blind',updateFlashBlind);
   const dt = Math.min((now-lastTime)/1000, 0.05);
   lastTime = now;
-  if (_feelFreezeUntil && now < _feelFreezeUntil) return;                    // the final-kill freeze-frame: the last picture simply stays
+  const resting = atRest();
+  if (_feelFreezeUntil && now < _feelFreezeUntil) { if (_feelFreezeDrawn) return; _feelFreezeDrawn = true; }      // the final-kill freeze-frame: one more picture, without your gun, and that stays
   if (_freeHand && (window.PVP_BATTLE_SIM?.active || window.PVP_BACKROOMS?.active)) _freeHand.g.visible = false;   // (those two skip the viewmodel updates below)
   if (window.PVP_BATTLE_SIM?.active) { safeLoopStep('battle-simulator', () => window.PVP_BATTLE_SIM.frame(dt)); return; }
   safeLoopStep('ragdoll', () => window.PVP_RAGDOLL?.tick(dt));
@@ -65543,7 +65532,7 @@ function loop() {
   safeLoopStep('lobby-case', () => { if (window.PVP_LOBBY_CASE?.tick(dt)) viewCamera = camera; });
   safeLoopStep('stealth-laser', () => window.PVE_STEALTH?.update(weaponModels[currentWeaponIdx], viewCamera === camera && !SOCIAL_VIEW.mode && !THEATER.active));
   if (!THEATER.active) {
-    const hidden = viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light)) : [];
+    const hidden = resting || viewCamera !== camera || pilotedVehicle?.type === 'gunship' || pilotedVehicle?.vv ? camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && o !== KILLREPLAY.gun) : [];
     hidden.forEach(o => { o.visible = false; });
     if (viewCamera === camera) { try { hidden.push(...(window.PVP_LOBBY_MENU?.beforeRender() || [])); } catch (e) { console.warn('[lobby fists]', e); } }
     try { window.PVP_SWAP_PORTALS?.renderViews(viewCamera); } catch (e) {}    // what shows through the Swap Gun's portals
@@ -67372,7 +67361,6 @@ for (const id of ['name-input', 'pass-input']) {
     e.preventDefault();
     document.getElementById('play-btn').click();
   });
-bindTap(document.getElementById('down-change'), changeGearFirst);
 }
 // click + touchstart. Mid-match the document touchstart handler preventDefault()s every
 // touch, which swallows the synthesized click — an onclick-only button is dead on phones.
@@ -67384,6 +67372,7 @@ function bindTap(el, fn) {
 }
 bindTap(document.getElementById('play-again-btn'), rematchSameMode);
 bindTap(document.getElementById('change-mode-btn'), openModeMenu);
+bindTap(document.getElementById('down-change'), changeGearFirst);
 bindTap(document.getElementById('back-lobby-btn'), () => { teardownMatchWorld(); selectMode('lobby13'); });
 const _ecBtn = document.getElementById('enter-code-btn');
 if (_ecBtn) {
