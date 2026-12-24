@@ -92,6 +92,7 @@ function gunGameStep(id) {
 
 // ── Infection: one of them is a zombie with a knife; whoever it gets is one too. Beat them all or outlast the clock ──────
 MODE_RULES.infect = { ...PARTY,
+  botSpot: () => ffaPickSpawn(),         // all over the map: in one heap the first bite was over in a second
   start() {
     const first = gameBots[Math.floor(Math.random() * gameBots.length)];
     if (first) infect(first);
@@ -110,6 +111,7 @@ MODE_RULES.infect = { ...PARTY,
     partyBotBack(id);
     updateMatchHUD();
   },
+  botGoal: bot => match.infectedIds[bot.id] ? null : botKeepsAway(bot, b => match.infectedIds[b.id]),
   timeUp: () => endMatch('ally', 'TIME UP · They never got you'),
   score: () => `${Object.keys(match.infectedIds).length} INFECTED`,
   bar: () => [`${Object.keys(match.infectedIds).length} INFECTED`, modeName(), matchClock()],

@@ -70,7 +70,7 @@ function spawnDDayWave(count, waveNum) {
   for (let i = 0; i < count; i++) {
     const x = (i / Math.max(count - 1, 1) - 0.5) * DDAY_SPREAD + (Math.random() - 0.5) * 3, z = DDAY_SPAWN_Z - Math.random() * 4;
     troop.push(newBot({ id: `dday_w${waveNum}_${i}_${now}`, name: `Trooper ${waveNum}-${i + 1}`, skin: TROOPER_LOOKS[(i + waveNum) % TROOPER_LOOKS.length], team: 'enemy', weaponId: randomPrimaryId(),
-      x, z, state: 'dday_attacker', marchTo: DDAY_BUNKER_Z - 8, lastShot: now + Math.random() * 1500, tell: false }));
+      x, z, marchTo: DDAY_BUNKER_Z - 8, lastShot: now + Math.random() * 1500, tell: false }));
   }
   tellOfBots(troop);
 }

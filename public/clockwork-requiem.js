@@ -181,9 +181,7 @@ function clockworkFinisherMove(mesh, id, c, killerId) {
   group.position.set(mesh.position.x + away.x * 1.0, mesh.position.y + 1.25, mesh.position.z + away.z * 1.0);
   group.lookAt(group.position.x + away.x, group.position.y, group.position.z + away.z);
   scene.add(group);
-  let gone = false;
-  const cleanup = () => { if (gone) return; gone = true; scene.remove(group); face.geometry.dispose(); face.material.dispose(); minute.geometry.dispose(); hour.geometry.dispose(); handMat.dispose(); };
-  setTimeout(cleanup, 2600);
+  const cleanup = () => { scene.remove(group); face.geometry.dispose(); face.material.dispose(); minute.geometry.dispose(); hour.geometry.dispose(); handMat.dispose(); };
   let burst = false;
   _finisherDrive(mesh, id, 1700, (t, dt, st) => {
     const op = t < 0.12 ? t / 0.12 : t < 0.75 ? 1 : Math.max(0, 1 - (t - 0.75) / 0.25);
@@ -199,7 +197,7 @@ function clockworkFinisherMove(mesh, id, c, killerId) {
       _finisherBurst(at, 0xffd479, 40, [0xffd479, 0xfff2c9, 0xd8c9a8, 0x6a4a14]); _spawnFinisherRing(st.p.clone(), 0xffd479, 2.4);
       playSoundEvent('hitmarker', { position: at, volume: 0.9, minGap: 40 });
     }
-  }, st => { cleanup(); });
+  }, null, cleanup);
 }
 function playClockFinisher(targetId, killerId) {
   const mesh = remoteMeshes[targetId];

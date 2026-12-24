@@ -4978,7 +4978,7 @@ if (ok && process.argv.includes('--oblivion')) {
     Object.defineProperty(performance, 'now', { value: () => clock, configurable: true, writable: true });
     requestAnimationFrame = cb => { rafQ.push(cb); return rafQ.length; };
     setTimeout = (fn, ms) => { timers.push([clock + (ms || 0), fn]); return timers.length; };
-    const pump = ms => { const end = clock + ms; while (clock < end) { clock += 16; const q = rafQ; rafQ = []; q.forEach(f => f()); const due = timers.filter(t => t[0] <= clock); timers = timers.filter(t => t[0] > clock); due.forEach(t => t[1]()); } };
+    const pump = ms => { const end = clock + ms; while (clock < end) { clock += 16; const q = rafQ; rafQ = []; q.forEach(f => f()); updateFinishers(.016); const due = timers.filter(t => t[0] <= clock); timers = timers.filter(t => t[0] > clock); due.forEach(t => t[1]()); } };
     let ragdolls = 0; window.PVP_RAGDOLL = { death: () => { ragdolls++; return true; }, reset() {}, blast() {}, tick() {}, clear() {}, hit: () => null };
     const keepLook = _modelSkinLook.railgun;
     const make = key => { const m = makePlayerMesh('Dummy', true, 'enemy', 'default', {}); m.position.set(10, 0, 10); m.visible = true; scene.add(m); remoteMeshes[key] = m; players[key] = { name: 'V', dead: true }; return m; };
@@ -5048,7 +5048,7 @@ if (ok && process.argv.includes('--finisher')) {
     Object.defineProperty(performance, 'now', { value: () => clock, configurable: true, writable: true });
     requestAnimationFrame = cb => { rafQ.push(cb); return rafQ.length; };
     setTimeout = (fn, ms) => { timers.push([clock + (ms || 0), fn]); return timers.length; };
-    const pump = ms => { const end = clock + ms; while (clock < end) { clock += 16; const q = rafQ; rafQ = []; q.forEach(f => f()); const due = timers.filter(t => t[0] <= clock); timers = timers.filter(t => t[0] > clock); due.forEach(t => t[1]()); } };
+    const pump = ms => { const end = clock + ms; while (clock < end) { clock += 16; const q = rafQ; rafQ = []; q.forEach(f => f()); updateFinishers(.016); const due = timers.filter(t => t[0] <= clock); timers = timers.filter(t => t[0] > clock); due.forEach(t => t[1]()); } };
     let ragdollCalls = 0;
     window.PVP_RAGDOLL = { death: () => { ragdollCalls++; return true; }, reset() {}, blast() {}, tick() {}, clear() {}, hit: () => null };
     const make = key => { const m = makePlayerMesh('Dummy', true, 'enemy', 'default', {}); m.position.set(10, 0, 10); m.rotation.y = 0.7; m.visible = true; scene.add(m); remoteMeshes[key] = m; players[key] = { id: key, name: 'D', isBot: true, dead: true, team: 'enemy' }; return m; };

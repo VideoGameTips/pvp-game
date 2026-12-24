@@ -28148,19 +28148,25 @@ function _finisherEnd(mesh, st, hide, id) {
   mesh._finisher = null;
   if (hide && (!players[id] || players[id].dead !== false)) mesh.visible = false;        // still dead: now it can go
 }
-// Runs `step(t 0..1, dt, start)` on the body for `ms`, then puts it back and hides it; `done` runs at the very end (a burst).
-function _finisherDrive(mesh, id, ms, step, done) {
-  const st = { p: mesh.position.clone(), r: mesh.rotation.clone(), s: mesh.scale.clone(), order: mesh.rotation.order };
-  const token = mesh._finisher, born = performance.now(); let last = born;
-  const tick = () => {
-    if (mesh._finisher !== token) return;
-    const now = performance.now(), t = Math.min(1, (now - born) / ms), dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (players[id] && players[id].dead === false) { _finisherEnd(mesh, st, false, id); return; }   // it came back to life: put it right
-    step(t, dt, st);
-    if (t < 1) requestAnimationFrame(tick);
-    else { try { if (done) done(st); } finally { _finisherEnd(mesh, st, true, id); } }
-  };
-  requestAnimationFrame(tick);
+// Runs `step(t 0..1, dt, start)` on the body for `ms`, then puts it back and hides it. `done` is for a move that was seen to its end (a burst);
+// `away` for whatever a move put in the scene: it is called once, however the move ends (its end, the body alive again, another move that takes over).
+const _finishing = new Map();          // body -> the move that has it
+function _finisherDrive(mesh, id, ms, step, done, away) {
+  _finishing.get(mesh)?.away?.();
+  _finishing.set(mesh, { id, ms, step, done, away, token: mesh._finisher, born: performance.now(), st: { p: mesh.position.clone(), r: mesh.rotation.clone(), s: mesh.scale.clone(), order: mesh.rotation.order } });
+}
+function updateFinishers(dt) {
+  const now = performance.now();
+  for (const [mesh, move] of _finishing) {
+    const t = Math.min(1, (now - move.born) / move.ms), alive = players[move.id]?.dead === false, mine = mesh._finisher === move.token;
+    let over = !mine || alive || t >= 1;
+    try { if (mine && !alive) { move.step(t, dt, move.st); if (over) move.done?.(move.st); } }
+    catch (e) { over = true; console.warn('[finisher]', e); }
+    if (!over) continue;
+    _finishing.delete(mesh);
+    if (mine) _finisherEnd(mesh, move.st, !alive, move.id);
+    move.away?.();
+  }
 }
 function _finisherBurst(pos, color, n = 18, colors = null) {
   for (let i = 0; i < n; i++) _spawnFinisherSpark(pos, colors ? colors[i % colors.length] : color, { size: 0.06, vel: new THREE.Vector3((Math.random() - 0.5) * 8, 2 + Math.random() * 6, (Math.random() - 0.5) * 8), life: 560 + Math.random() * 400 });
@@ -29752,7 +29758,7 @@ function botSightEye(bot) {
   return new THREE.Vector3(bot.x, (bot.y || 0) + 1.65, bot.z);
 }
 function botWeaponOrigin(bot) {
-  return new THREE.Vector3(bot.x - Math.sin(bot.rotY || 0) * .4, (bot.y || 0) + 1.35, bot.z - Math.cos(bot.rotY || 0) * .4);
+  return new THREE.Vector3(bot.x - Math.sin(bot.rotY || 0) * .4, (bot.y || 0) + (bot.state === 'turret' ? 1.6 : 1.35), bot.z - Math.cos(bot.rotY || 0) * .4);
 }
 function sampleTargetSight(eye, target, debugId, now) {
   const points = sightTargetPoints(target), clear = points.map(p => sightRayClear(eye, p));
@@ -36986,6 +36992,7 @@ eachFrame('specks', dt => PVP_SPECKS.tick(dt));
 // the others
 eachFrame('bot-ai', dt => updateBotAI(dt));
 eachFrame('remote-interp', updateRemoteInterp);
+eachFrame('finishers', updateFinishers);                  // bodies that somebody's finisher is playing with
 eachFrame('characters', dt => animateCharacters(dt));          // (finisher-packs.js adds to it)
 eachFrame('team-arrows', updateTeamArrows);
 eachFrame('king-crown', updateKingCrown);

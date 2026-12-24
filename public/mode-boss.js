@@ -153,7 +153,7 @@ const _bossBulletGeo = new THREE.SphereGeometry(0.13, 8, 6), _bossBulletMat = ne
 function _bossSegHitsWall(a, b) {
   const d = b.clone().sub(a), len = d.length(); if (len < 1e-4) return false;
   const ray = new THREE.Ray(a, d.multiplyScalar(1 / len)), hit = new THREE.Vector3();
-  for (const box of wallColliders) { if (ray.intersectBox(box, hit) && hit.distanceTo(a) <= len) return true; }
+  for (const box of wallsAlong(a.x, a.z, b.x, b.z)) if (ray.intersectBox(box, hit) && hit.distanceTo(a) <= len) return true;
   return false;
 }
 function _bossBoom(pos, radius, dmg, weapon) {
@@ -495,9 +495,7 @@ function bossPhaseUp(B, phase) {
   try { B.def.onPhase(B, phase); } catch (e) {}
   const me = players[myId];
   if (me && !isDead) {
-    if (B.def.healOnPhase !== false) {
-      const to = Math.min(matchMaxHp(), me.hp + 100); socket.emit('healSelf', { amount: to - me.hp }); me.hp = to; updateHealthHUD(to);
-    }
+    if (B.def.healOnPhase !== false) healMe(100);
     try { if (B.def.refillAmmo) B.def.refillAmmo(); else resetCombatResources(); } catch (e) {}
   }
   B.nextAt = Date.now() + 2200; B.atk = null; B.nextShield = Date.now() + 3500;
