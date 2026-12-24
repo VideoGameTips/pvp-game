@@ -41,7 +41,7 @@ function keepViewClear(dt) {
   for (const b of gameBots) {
     if (b.dead || b.team !== 'ally' || b.squad || Math.abs((b.y || 0) - feet) > 2) continue;
     const dx = b.x - me.x, dz = b.z - me.z, ahead = dx * fx + dz * fz, side = dx * -fz + dz * fx;
-    if (ahead < -.8 || ahead > 4.5 || Math.abs(side) > 2.4) continue;
+    if (ahead < -.8 || ahead > 4.5 || Math.abs(side) > 3.2) continue;
     const step = 8 * dt, way = side < 0 ? -1 : 1;
     for (const to of [way, -way]) {      // (the other way round when there is a wall)
       const [x, z] = resolvePosCollisions(b.x - fz * to * step, b.z + fx * to * step, b.y || 0);
