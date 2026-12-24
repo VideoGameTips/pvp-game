@@ -310,7 +310,7 @@
   function breathBar(show) {
     if (!meter) {
       meter = document.createElement('div');
-      meter.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:82;pointer-events:none;text-align:center;font:bold 13px "Courier New",monospace;color:#e6f7ff;text-shadow:0 1px 3px #000;display:none';
+      meter.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:82;pointer-events:none;text-align:center;font:bold 13px var(--w-face);color:#e6f7ff;text-shadow:0 1px 3px #000;display:none';
       meter.innerHTML = '<div></div><div style="width:220px;height:10px;margin-top:3px;border:2px solid #bfe9ff;border-radius:6px;overflow:hidden;background:rgba(0,20,40,.55)"><div style="height:100%"></div></div>';
       document.body.appendChild(meter);
     }

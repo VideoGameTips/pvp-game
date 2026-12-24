@@ -1059,7 +1059,7 @@ function lockMarker() {
   if (!at) { if (el) el.style.display = 'none'; return; }
   if (!el) {
     el = document.createElement('div'); el.id = 'vh-lock';
-    el.style.cssText = 'position:fixed;width:40px;height:40px;margin:-22px 0 0 -22px;border:2px solid #ff4438;box-shadow:0 0 6px #ff4438;z-index:79;pointer-events:none;font:bold 11px "Courier New",monospace;color:#ff6a5e;text-align:center';
+    el.style.cssText = 'position:fixed;width:40px;height:40px;margin:-22px 0 0 -22px;border:2px solid #ff4438;box-shadow:0 0 6px #ff4438;z-index:79;pointer-events:none;font:bold 11px var(--w-face);color:#ff6a5e;text-align:center';
     el.innerHTML = '<span style="position:absolute;left:0;right:0;top:100%">LOCK</span>';
     document.body.appendChild(el);
   }

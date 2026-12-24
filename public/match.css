@@ -14,7 +14,7 @@
 #down-change kbd { margin-left: 6px; padding: 1px 7px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 5px; font: inherit; font-size: 14px; }
 .touch-ui #down-change kbd { display: none; }
 @keyframes downCard { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
-@media (max-height: 440px) { #down-card { top: 16%; padding: 8px 18px; } #down-card span, #death-msg { font-size: 14px; } }
+@media (max-height: 440px) { #down-card { top: 16%; padding: 8px 18px; max-width: 46vw; } #down-card b { font-size: 22px; } #down-card span, #death-msg { font-size: 14px; } }      /* (beside the kill list, not under it) */
 @media (prefers-reduced-motion: reduce) { #down-card { animation: none; } }
 
 /* You are down, you watch, or the match is over: nothing of what your hands do is on the screen (atRest, death-screen.js; the gun goes with it). */

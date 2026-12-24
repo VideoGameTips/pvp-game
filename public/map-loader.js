@@ -191,7 +191,7 @@ function settleFaces(id) {
 function coverPage(name, line, picture) {
   const cover = document.createElement('div');
   cover.id = 'map-cover'; cover.setAttribute('role', 'status');
-  cover.style.cssText = 'position:fixed;inset:0;z-index:320000;background:#05090f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font-family:"Courier New",monospace;';
+  cover.style.cssText = 'position:fixed;inset:0;z-index:320000;background:#05090f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font-family:var(--w-face);';
   cover.innerHTML = `${picture ? `<img alt="" src="${picture}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35;filter:blur(3px);">` : ''}
     <b style="position:relative;font-size:clamp(24px,6vw,42px);letter-spacing:4px;"></b>
     <span style="position:relative;font-size:18px;"></span>

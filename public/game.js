@@ -13804,12 +13804,12 @@ function _replayUI() {
     vignette: mk('position:fixed;inset:0;z-index:8999;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 38%,rgba(0,0,0,0.85) 100%);'),
     flash: mk('position:fixed;inset:0;z-index:9001;pointer-events:none;opacity:0;background:#ff2418;mix-blend-mode:screen;'),
     fade: mk('position:fixed;inset:0;z-index:9002;pointer-events:none;opacity:0;background:#000;'),
-    rec: mk('position:fixed;left:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#ff4a4a;font:700 15px "Courier New",monospace;letter-spacing:3px;text-shadow:0 1px 3px #000;', ''),
-    tag: mk('position:fixed;right:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#e8f0ff;font:700 12px "Courier New",monospace;letter-spacing:3px;text-shadow:0 1px 3px #000;text-align:right;', ''),
+    rec: mk('position:fixed;left:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#ff4a4a;font:700 15px var(--w-face);letter-spacing:3px;text-shadow:0 1px 3px #000;', ''),
+    tag: mk('position:fixed;right:3.5%;top:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#e8f0ff;font:700 12px var(--w-face);letter-spacing:3px;text-shadow:0 1px 3px #000;text-align:right;', ''),
     banner: mk('position:fixed;left:0;right:0;bottom:' + (L.barsPct + 5) + '%;z-index:9003;pointer-events:none;text-align:center;opacity:0;transform:translateY(14px);transition:opacity .25s,transform .25s;color:#fff;font:900 34px "Arial Black",Arial,sans-serif;letter-spacing:5px;text-shadow:0 2px 6px #000,0 0 22px rgba(255,60,40,.75);'),
   };
-  ui.sub = document.createElement('div'); ui.sub.style.cssText = 'font:700 15px "Courier New",monospace;letter-spacing:4px;margin-top:8px;color:#ffd9c0;'; ui.title = document.createElement('div'); ui.banner.appendChild(ui.title); ui.banner.appendChild(ui.sub);
-  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px "Courier New",monospace;letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', 'SPACE · SKIP');
+  ui.sub = document.createElement('div'); ui.sub.style.cssText = 'font:700 15px var(--w-face);letter-spacing:4px;margin-top:8px;color:#ffd9c0;'; ui.title = document.createElement('div'); ui.banner.appendChild(ui.title); ui.banner.appendChild(ui.sub);
+  ui.skip = mk('position:fixed;right:3.5%;bottom:' + (L.barsPct + 2.5) + '%;z-index:9003;pointer-events:none;color:#cfd8e8;font:700 11px var(--w-face);letter-spacing:3px;opacity:.75;text-shadow:0 1px 3px #000;', 'SPACE · SKIP');
   return ui;
 }
 function startKillReplay(killerId, weaponId) {
@@ -16312,7 +16312,7 @@ function _missileCamHud(j) {
   if (!MISSILE_CAM.active) { if (el) el.style.display = 'none'; return; }
   if (!el) {
     el = MISSILE_CAM.hudEl = document.createElement('div'); el.id = 'missile-cam-hud';
-    el.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:8990;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,0,0,0.62) 100%);font:700 13px "Courier New",monospace;letter-spacing:2px;color:#ffaa33;text-shadow:0 0 6px #000;';
+    el.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:8990;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,0,0,0.62) 100%);font:700 13px var(--w-face);letter-spacing:2px;color:#ffaa33;text-shadow:0 0 6px #000;';
     el.innerHTML = '<div class="mc-top" style="position:absolute;top:18px;left:0;right:0;text-align:center"></div>'
       + '<div style="position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #ffaa33;border-radius:50%;box-shadow:0 0 8px #ffaa33"></div>'
       + '<div style="position:absolute;bottom:26px;left:0;right:0;text-align:center;color:#ffd9a0">MOUSE steer · W faster · S slower · J back</div>';
@@ -17260,7 +17260,7 @@ fpsCounter.style.cssText = [
   'border-radius:4px',
   'background:rgba(0,0,0,0.45)',
   'color:#8dff9a',
-  'font:700 13px/1.1 monospace',
+  'font:700 13px/1.1 var(--w-face)',
   'text-shadow:0 1px 2px #000',
   'pointer-events:none',
   'user-select:none'
@@ -23705,7 +23705,7 @@ function gunshipHud(v) {
   if (!el) {
     el = document.createElement('div'); el.id = 'gunship-hud';
     el.style.cssText = 'position:fixed;bottom:130px;left:50%;transform:translateX(-50%);z-index:80;pointer-events:none;white-space:nowrap;'
-      + 'color:#ffcc66;font-family:"Courier New",monospace;font-size:18px;font-weight:bold;letter-spacing:2px;'
+      + 'color:#ffcc66;font-family:var(--w-face);font-size:18px;font-weight:bold;letter-spacing:2px;'
       + 'background:rgba(0,0,0,0.6);padding:6px 16px;border:2px solid #ffcc66;border-radius:6px;';
     document.body.appendChild(el);
   }
@@ -24199,7 +24199,7 @@ function updateSwitchbladeHUD() {
     hud = document.createElement('div');
     hud.id = 'switchblade-hud';
     hud.style.cssText = 'position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:80;' // under the overlays (#27)
-      + 'background:rgba(0,0,0,0.6);border:2px solid #cc66ff;color:#fff;font-family:monospace;'
+      + 'background:rgba(0,0,0,0.6);border:2px solid #cc66ff;color:#fff;font-family:var(--w-face);'
       + 'padding:8px 14px;border-radius:6px;text-align:center;pointer-events:none;font-size:13px;';
     document.body.appendChild(hud);
   }
@@ -24797,7 +24797,7 @@ function updateRadiation(){
   let hud=document.getElementById('radiation-status');
   const mine=_radVisual.get(myId);
   if(mine&&!hud){hud=document.createElement('div');hud.id='radiation-status';
-    hud.style.cssText='position:fixed;left:50%;bottom:128px;transform:translateX(-50%);color:#ccf882;font:600 13px monospace;text-shadow:0 1px 3px #000;pointer-events:none;z-index:100';
+    hud.style.cssText='position:fixed;left:50%;bottom:128px;transform:translateX(-50%);color:#ccf882;font:600 13px var(--w-face);text-shadow:0 1px 3px #000;pointer-events:none;z-index:100';
     document.body.appendChild(hud);}
   if(hud){hud.hidden=!mine;if(mine)hud.textContent='RADIATION '+mine.stacks+'/3 · '+mine.stacks*window.PVP_RADIATION.dps+' HP/s';}
 }
@@ -25258,7 +25258,7 @@ function feelRankPromotion(u) {
     feel2Css();
     const old = document.getElementById('rank-promo'); if (old) old.remove();
     const root = document.createElement('div'); root.id = 'rank-promo';
-    root.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at center,rgba(12,14,24,.985),rgba(0,0,0,.995));color:#fff;font-family:"Courier New",monospace;cursor:pointer;';
+    root.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at center,rgba(12,14,24,.985),rgba(0,0,0,.995));color:#fff;font-family:var(--w-face);cursor:pointer;';
     const stage = document.createElement('div'); stage.style.cssText = 'position:relative;width:min(240px,60vw);height:min(240px,60vw);';
     root.appendChild(stage);
     const SIZE = 240, N = 8, shards = [];

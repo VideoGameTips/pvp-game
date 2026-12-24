@@ -348,7 +348,7 @@ function spawnGameBots() {
     document.getElementById('match-hud').style.display = 'none';
     updateLobbyServices();
     for (const b of bots) if (b._lobbyVisitor) nameOverHead(b);
-    setTimeout(() => { if (inLobby) showAnnouncement('THE NEXUS', 'Elevators on both sides · Training downstairs · Sky Deck upstairs', '#55c8ff', 3200); }, 600);
+    setTimeout(() => { if (inLobby) showAnnouncement('Elevators on both sides', 'Training downstairs · Sky Deck upstairs', '#55c8ff', 3200); }, 600);
     grantSpawnShield(0);
     return;
   }

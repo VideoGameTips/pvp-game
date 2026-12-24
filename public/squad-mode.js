@@ -103,7 +103,7 @@ window.PVP_SQUAD = (() => {
       if (!text) return;
       hud = document.createElement('div');
       hud.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;pointer-events:none;'
-        + 'font:bold 20px monospace;color:#fff;text-align:center;white-space:pre;text-shadow:0 2px 6px #000;';
+        + 'font:bold 20px var(--w-face);color:#fff;text-align:center;white-space:pre;text-shadow:0 2px 6px #000;';
       document.body.appendChild(hud);
     }
     hud.textContent = text;

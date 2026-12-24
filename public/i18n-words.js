@@ -81,7 +81,7 @@ I18N.add({
   'NOT YOURS YET. TAP ONE TO LOOK AT IT.': '还不是你的。点一个看看。', 'LEAVE MATCH': '离开比赛', 'Unavailable: {list}': '用不了：{list}', 'Deleted {name}.': '删掉了：{name}', 'Saved {name}.': '存好了：{name}', 'Free starter': '一开始就有', 'Restricted unlock': '特别解锁',
   // shop.js
   'BACK': '返回', 'PACKS': '套装', 'CHESTS': '宝箱', 'WHEEL': '转盘', 'UPGRADES': '升级', 'ABILITIES': '技能', 'UTILITY': '道具', 'GET DONUTS': '买甜甜圈', 'OWNED': '已有', 'BUY': '买', 'TRY IT FOR ONE MATCH': '试一局', 'WITH FRAGMENTS': '用碎片换',
-  'Magazine': '弹匣', 'Damage': '伤害', 'Fire': '开火', 'keeps firing': '按住连发', 'one shot a click': '点一下打一发', 'Reach': '够到', 'Heals': '回血', 'Comes back after': '多久回来', 'Uses': '能用几次', 'Reload time': '换弹时间', '{n} m': '{n} 米', '{n} s': '{n} 秒',
+  'Magazine': '弹匣', 'Damage': '伤害', 'Fire': '开火', 'keeps firing': '按住连发', 'one shot a click': '点一下打一发', 'Reach': '够到', 'Heals': '回血', 'Comes back after': '多久回来', 'Uses': '能用几次', 'Reload time': '换弹时间', '{n} m': '{n} 米', '{n} s': '{n} 秒', '{n} min': '{n} 分钟', '{h} h {m} min': '{h} 小时 {m} 分',
   'This one is yours. Choose it on the loadout screen.': '这个已经是你的了，去「选择装备」里换上。', 'This one is not for sale.': '这个不卖。', 'You need {n} more donuts. Every match gives you some.': '还差 {n} 个甜甜圈，每打一局都会给。',
   '{n} donuts less than one by one': '比一件一件买省 {n} 个甜甜圈', 'ALL OF IT IS YOURS': '整套都是你的了',
   'A weapon can own several abilities and carries one of them. In a match, press the ability key to use it.': '一把武器可以有好几个技能，每次带一个。打的时候按技能键使用。', 'IN USE': '正在用', 'USE THIS ONE': '换成这个',

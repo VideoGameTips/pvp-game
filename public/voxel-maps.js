@@ -93,7 +93,7 @@
     makerWrap = document.createElement('div');
     makerWrap.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#14181d;';
     const fr = document.createElement('iframe'); fr.src = 'map-maker.html'; fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;'; fr.allow = 'clipboard-write';
-    const x = document.createElement('button'); x.textContent = 'BACK TO GAME'; x.style.cssText = 'position:absolute;top:8px;right:10px;z-index:2;background:#2a1717;color:#ffb3b3;border:1px solid #8a3a3a;border-radius:4px;padding:6px 12px;font:12px "Courier New",monospace;letter-spacing:1px;cursor:pointer;';
+    const x = document.createElement('button'); x.textContent = 'BACK TO GAME'; x.style.cssText = 'position:absolute;top:8px;right:10px;z-index:2;background:#2a1717;color:#ffb3b3;border:1px solid #8a3a3a;border-radius:4px;padding:6px 12px;font:12px var(--w-face);letter-spacing:1px;cursor:pointer;';
     x.onclick = closeMaker; makerWrap.append(fr, x); document.body.appendChild(makerWrap);
     makerWrap._frame = fr;
   }
@@ -117,7 +117,7 @@
   const want = new URLSearchParams(location.search).get('vxplay');
   if (want) {
     const bar = document.createElement('div');
-    bar.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(6,16,15,.9);color:#7fe6dc;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;font:16px "Courier New",monospace;letter-spacing:3px;text-align:center;cursor:pointer;';
+    bar.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(6,16,15,.9);color:#7fe6dc;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;font:16px var(--w-face);letter-spacing:3px;text-align:center;cursor:pointer;';
     bar.innerHTML = '<div style="font-size:26px;">TEST YOUR MAP</div><div style="font-size:13px;opacity:.8;">free-for-all against bots · click to start</div>';
     bar.addEventListener('click', () => { bar.remove(); tryToPlay(want); });
     document.body.appendChild(bar);
