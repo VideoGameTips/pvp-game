@@ -29,7 +29,7 @@ const el = () => new Proxy({
   querySelector: () => el(), querySelectorAll: () => [], getContext: () => ctx2d(),
   focus: noop, blur: noop, click: noop, play: () => Promise.resolve(), pause: noop,
   getBoundingClientRect: () => ({ x:0, y:0, width: 1920, height: 1080, top:0, left:0, right:1920, bottom:1080 }),
-  requestPointerLock: noop, width: 1920, height: 1080,
+  requestPointerLock: noop, animate: () => ({ cancel: noop }), width: 1920, height: 1080,
   toDataURL: () => 'data:image/png;base64,test',
 }, { get: (t, k) => (k in t ? t[k] : (typeof k === 'string' && k.startsWith('on') ? null : undefined)),
      set: (t, k, v) => { t[k] = v; return true; } });
@@ -87,6 +87,7 @@ G.addEventListener = noop; G.removeEventListener = noop; G.dispatchEvent = noop;
 G.scrollTo = noop; G.open = () => el(); G.close = noop; G.focus = noop; G.blur = noop;
 G.window = G;
 G.THREE = THREE;
+G.I18N = { lang: 'en', t: (s, vars) => s == null ? s : String(s).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)), exact: s => s, translate: noop, setLang: noop };
 // A headless WebGL context is not worth stubbing faithfully; the renderer is
 // not what we are testing.
 THREE.WebGLRenderer = function () {
@@ -120,6 +121,7 @@ try {
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'pixel-textures.js'), 'utf8'), { filename: 'public/pixel-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'arena-character-textures.js'), 'utf8'), { filename: 'public/arena-character-textures.js' });
   if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'map-shapes.js'), 'utf8'), { filename: 'public/map-shapes.js' });   // (map outlines)
+  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'sparks.js'), 'utf8'), { filename: 'public/sparks.js' });
   for (const file of ['flame-rules.js','flame-effects.js','blackout-collection.js','fission-disc.js','radiation.js','chronos-engine.js', 'arsenal-remodels.js', 'collection-wraps.js', 'impossible-round4.js', 'impossible-round5.js', 'clockwork-requiem.js', 'hungry-garden.js', 'impossible-skins.js', 'match-mvp.js']) {
     if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
   }
@@ -4131,8 +4133,10 @@ if (ok && process.argv.includes('--uppercut')) {
       if (!(_extVel.z < -1)) issues.push('no hop forward into the punch (extVel.z ' + _extVel.z + ')');
       if (hits.length !== 1 || hits[0].pid !== 'upA' || hits[0].wid !== 'fists_uppercut' || hits[0].dmg !== 50) issues.push('a target 1.8 m ahead should take one 50-damage uppercut, got ' + JSON.stringify(hits));
       // behind / too far / ally / below the floor: no hit, still a hop
+      const noId = myId; myId = 'upMe'; players.upMe = { hp: 300, team: 'ally' }; match = { type: 'race' };      // a mode with sides, and somebody to be: in a free-for-all nobody is on yours
       clear(); put('upA', 0, 1.8); put('upB', 0, -5); put('upC', 1, -1.5, 'ally');
       fire();
+      match = null; delete players.upMe; myId = noId;
       if (hits.length) issues.push('behind, far away and allies must not be hit: ' + JSON.stringify(hits));
       if (!(slamState && slamState.vel >= 8)) issues.push('with nobody to hit it should still launch you');
       // the cooldown
@@ -6385,15 +6389,19 @@ if (ok && process.argv.includes('--useanim')) {
     }
     return issues;
   })()`);
-  {
-    // the melee abilities hand over to their animations (instead of the generic swing / a scale pulse)
-    const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'game.js'), 'utf8');
-    const ab = src.slice(src.indexOf('function activateMeleeAbility()'), src.indexOf('function activateMeleeAbility()') + 14000);
-    for (const [type, kind] of [['melee_eat', 'eat'], ['melee_throw', 'throw'], ['melee_instakill', 'stab']]) {
-      const i = ab.indexOf("ab.type === '" + type + "'"), j = ab.indexOf('else if (ab.type ===', i + 10);
-      if (i < 0 || !ab.slice(i, j < 0 ? undefined : j).includes("startUseAnim('melee', item, '" + kind + "')")) issues.push(type + ' should start the ' + kind + ' animation');
-    }
-  }
+  // the melee abilities hand over to their animations (instead of the generic swing / a scale pulse): use each one and see
+  issues.push(...vm.runInThisContext(`(() => {
+    const bad = [], keep = { start: startUseAnim, thrown: axeThrown, spears: spearsLeft, buff: meleeAbilityBuff }; let began = '';
+    startUseAnim = (slot, item, kind) => { began = slot + ' ' + kind; return 0; };
+    try {
+      for (const [type, kind] of [['melee_eat', 'eat'], ['melee_throw', 'throw'], ['melee_instakill', 'stab']]) {
+        const item = MELEE_ITEMS.find(m => m.ability?.type === type && m.id !== 'knife'); began = ''; axeThrown = false; spearsLeft = 5;
+        if (item) MELEE_ABILITIES[type](item, item.ability, Date.now());
+        if (began !== 'melee ' + kind) bad.push(type + ' should start the ' + kind + ' animation, got "' + began + '"');
+      }
+    } finally { startUseAnim = keep.start; axeThrown = keep.thrown; spearsLeft = keep.spears; meleeAbilityBuff = keep.buff; }
+    return bad;
+  })()`));
   console.log('use animation checks: every track is well formed; every switched-on kind moves its item and puts it back; the medkit and its three skins (tablet, laptop, pizza box) open a lid; using a medkit runs the animation for the heal and puts everything back; the melee abilities start theirs');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
