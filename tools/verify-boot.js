@@ -105,28 +105,16 @@ console.warn = (...args) => {
   if (/^\[(bespoke|theme|gimmick|look|upgrade)\]/.test(String(args[0]))) mapWarnings.push(args.map(String).join(' '));
   originalWarn(...args);
 };
+const PAGE = require('./page-files')(), run = file => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { filename: file });
+// Scripts that want a real page (a login box, buttons, a socket): the checks do without them. (three, the shop's list and the symbols are there already.)
+const NOT_HERE = new Set(['sushi-site.js', 'i18n.js', 'sushi-login.js', 'three.min.js', 'socket.io.min.js', 'shop-catalog.js', 'damage-symbols.js', 'underworld-data.js', 'underworld.js', 'weapon-finish.js',
+  'stealth-series.js', 'stealth-showroom.js', 'loadout-hub.js', 'player-record.js', 'lobby-case.js', 'voxel-core.js', 'combat-visuals.js', 'nightmare-ai.js', 'wrap-box.js', 'lobby-menu.js']);
 try {
-  vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'equipment-models.js'), 'utf8'),
-                      { filename: 'public/equipment-models.js' });
-} catch (e) {
-  ok = false;
-  console.log('BOOT FAILED in equipment-models.js\n   ' + e.name + ': ' + e.message);
-}
-try {
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'vesper-textures.js'), 'utf8'), { filename: 'public/vesper-textures.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'nova-textures.js'), 'utf8'), { filename: 'public/nova-textures.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'ember-textures.js'), 'utf8'), { filename: 'public/ember-textures.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'raven-textures.js'), 'utf8'), { filename: 'public/raven-textures.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'pixel-textures.js'), 'utf8'), { filename: 'public/pixel-textures.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'arena-character-textures.js'), 'utf8'), { filename: 'public/arena-character-textures.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'map-shapes.js'), 'utf8'), { filename: 'public/map-shapes.js' });   // (map outlines)
-  for (const file of ['flame-rules.js','flame-effects.js','blackout-collection.js','fission-disc.js','radiation.js','chronos-engine.js', 'arsenal-remodels.js', 'collection-wraps.js', 'impossible-round4.js', 'impossible-round5.js', 'clockwork-requiem.js', 'hungry-garden.js', 'impossible-skins.js', 'match-mvp.js']) {
-    if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8'), { filename: 'public/' + file });
-  }
-  if (ok) for (const f of ['map-loader.js', 'map-kit.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
-  if (ok) vm.runInThisContext(src, { filename: 'public/game.js' });
-  if (ok) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'archive', 'old-skins.js'), 'utf8'), { filename: 'archive/old-skins.js' });   // the archived skins are still checked
-  if (ok) { for (const f of ['volcano-map.js', 'old-map-dressing.js', 'old-maps.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f }); vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id); drawEveryMap();'); }   // and so are the old maps
+  for (const f of PAGE.before) if (!NOT_HERE.has(f)) run('public/' + f);
+  vm.runInThisContext(src, { filename: 'public/game.js' });
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'archive')).filter(f => /^old-.*\.js$/.test(f)).sort()) run('archive/' + f);      // what is archived is still checked,
+  for (const f of ['volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js']) run('public/' + f);
+  vm.runInThisContext('for (const id of [...ARCHIVED_MAP_IDS]) buildOldMap(id); drawEveryMap();');                                                                // and so are the old maps
 } catch (e) {
   ok = false;
   const stack = (e.stack || '').split('\n');
@@ -151,11 +139,8 @@ function primeBotSight() {
 function loadPageMaps() {
   if (global._pageMapsLoaded) return;
   global._pageMapsLoaded = true;
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  const files = [...html.slice(html.indexOf('src="game.js')).matchAll(/<script src="([^"?]+\.js)/g)].map(m => m[1])
-    .filter(f => /(-maps?|map-decor|grid-pack|hex-pillars|nexus-lobby)\.js$/.test(f));
-  for (const f of files) if (!(f === 'core-maps.js' && vm.runInThisContext('!!MAP_GROUPS.foundry_core')))
-    vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
+  for (const f of PAGE.after.filter(f => /(-maps?|map-decor|grid-pack|hex-pillars|nexus-lobby)\.js$/.test(f)))
+    if (!(f === 'core-maps.js' && vm.runInThisContext('!!MAP_GROUPS.foundry_core'))) run('public/' + f);
   vm.runInThisContext('drawEveryMap()');                 // (in the game a map is only built when somebody goes there)
 }
 
@@ -2833,7 +2818,7 @@ if (ok && process.argv.includes('--thirdperson')) {
     for (const id of ['ak20', 'minigun', 'pistol', 'sg8', 'srx', 'bat', 'frag', 'knife']) {
       let g = null;
       try { g = makeRealWorldGun(id); } catch (e) { issues.push(id + ' threw: ' + e.message); continue; }
-      if (!g) { issues.push(id + ': no real model (would fall back to the stand-in)'); continue; }
+      if (!g) { issues.push(id + ': no model'); continue; }
       let meshes = 0, hand = false, len = 0;
       const box = new THREE.Box3(); g.updateMatrixWorld(true); box.setFromObject(g);
       g.traverse(o => { if (o.isMesh) { meshes++; for (let p = o; p; p = p.parent) if (p.userData && p.userData.vmHand) hand = true; } });
@@ -2850,14 +2835,16 @@ if (ok && process.argv.includes('--thirdperson')) {
     players.tp_owner = { id: 'tp_owner', wrap: 'gold' };
     try {
       armRemoteMesh(mesh, 'ak20');
-      if (!mesh._gun || !mesh._gun.userData.realGun) issues.push('the body did not get the real gun');
-      if (mesh._gun && mesh._gun._wrapKey !== 'gold') issues.push('the owner\\'s wrap was not put on the gun');
+      if (!mesh._gun) issues.push('the body did not get the gun');
+      if (mesh._gunWrap !== 'gold') issues.push('the owner\\'s wrap was not put on the gun');
+      let draws = 0; mesh._gun.traverse(o => { if (o.isMesh) draws++; });
+      if (draws > 12) issues.push('a gun in somebody\\'s hands is ' + draws + ' draws: its parts were not joined');
       const geo = [];
       mesh._gun.traverse(o => { if (o.isMesh) geo.push(o.geometry); });
       armRemoteMesh(mesh, 'pistol');                          // a swap throws the old prop away
       if (geo.some(g => g.attributes === undefined)) issues.push('shared geometry was disposed');
-      players.tp_owner.wrap = null; dressRemoteGun(mesh);
-      if (mesh._gun._wrapKey !== 'default') issues.push('taking the wrap off did not reach the gun');
+      players.tp_owner.wrap = null; armRemoteMesh(mesh, 'pistol');
+      if (mesh._gunWrap !== 'default') issues.push('taking the wrap off did not reach the gun');
     } finally { delete players.tp_owner; }
     // MY wrap is on MY viewmodel; a body that wears nothing must not inherit it (it used to: the prop was cloned
     // from the dressed viewmodel's materials, so every bot held the local player's wrap). Compare what a plain body
@@ -3460,7 +3447,7 @@ if (ok && process.argv.includes('--flare')) {
 if (ok && process.argv.includes('--heldskin')) {
   const rep = vm.runInThisContext(`(() => {
     const issues = [], r = { total: 0, shown: 0, same: [], failed: [] };
-    const sig = g => { const a = []; g.traverse(o => { if (o.isMesh) a.push(o.geometry.uuid); }); return a.join(','); };
+    const sig = g => { const a = []; g.traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position.array; a.push(p.length + ':' + p.reduce((n, v, i) => n + v * (i % 7 + 1), 0).toFixed(4)); } }); return a.join(','); };   // (every build is a new shape, so it is the points that tell)
     const check = (list, key) => {
       for (const s of list) {
         const base = s[key]; r.total++;
@@ -3860,9 +3847,6 @@ if (ok && process.argv.includes('--remote-grips')) {
       if(body._gun!==before||body._gun.parent!==body._rig.gripR)issues.push(item.id+': duplicate or detached attachment');
       disposeBody(body);
     }
-    const fallback=makeBotWeaponProp('ak20');
-    if(!fallback.userData.gripCentered)issues.push('fallback rifle still uses receiver origin');
-    disposeBody(fallback);
     return issues;
   })()`);
   if(issues.length){ok=false;console.log(issues.join('\n'));}
@@ -4518,7 +4502,7 @@ if (ok && process.argv.includes('--sample')) {
   // Recorded shots: a weapon in WEAPON_SAMPLES plays its own recording (real files, shipped in the itch bundle) once it is loaded, through a path of its own; before that, or if the
   // file never comes, the made-up shot plays exactly as before; guns without one are not touched; no skin changes it; weapons sharing a file fetch it once.
   const tbl = JSON.parse(vm.runInThisContext('JSON.stringify({ files: SAMPLE_FILES, samples: WEAPON_SAMPLES, skins: SKIN_SAMPLES, events: EVENT_SAMPLES })'));
-  const itch = fs.readFileSync(path.join(__dirname, 'build-itch.sh'), 'utf8'), filesLine = (itch.match(/^FILES=\(([^)]*)\)/m) || [])[1] || '';
+  const itch = fs.readFileSync(path.join(__dirname, 'build-itch.sh'), 'utf8');
   const LENGTH = { itemThrow: 0.53, stealth: 3.0, vector: 3.0, thump: 3.0, ring: 3.0, blast: 4.0, lightning: 3.0, isolated: 3.0, heavy: 4.0, rocket: 8.0, quick1: 0.5, quick2: 0.5, dry1: 3.0, dry4: 3.0, sharp1: 3.0, sharp3: 3.0, single: 3.0, heavy3: 3.0, isolatedB: 3.0, ak1: 3.0, ak2: 3.0, ak4: 3.0, laser1: 1.0, laser2: 1.0, laser4: 1.0, smgV3: 1.0, snappy2: 2.0, smgA1: 3.0, smgA3: 3.0, smgA4: 3.0, boomRoll: 8.0, boomTwin: 8.0, boomCrack: 8.0 };       // seconds in each file as it was made
   const more = [], cuts = [...Object.entries(tbl.samples), ...Object.entries(tbl.skins).map(([k, c]) => ['skin ' + k, c]), ...Object.entries(tbl.events).flatMap(([n, E]) => E.clips.map((c, i) => ['event ' + n + ' #' + (i + 1), c]))];
   Object.assign(LENGTH, { bodyshot: 0.24, headshot: 3.0, elimination: 1.104, cryo: 0.5, cryoFreeze: 2.0, retroRail: 3.0, retroEnergy: 3.0, retroContinuum: 3.0, radPulse: 0.48, thornCast: 2.0, gunslinger: 3.0, twinBurst: 2.0, harpoon: 1.0, mmg: 0.48 });
@@ -4535,7 +4519,7 @@ if (ok && process.argv.includes('--sample')) {
   catch (e) { more.push(String(e.stderr || e.message).trim().split('\n')[0]); }
   if (!/<script src="sound-data\.js"><\/script>/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'))) more.push('index.html should load sound-data.js (<script src="sound-data.js">)');
   if (!/const VERSIONED = \[[^\]]*'sound-data\.js'/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'))) more.push('sound-data.js should be in VERSIONED in server.js (Cloudflare caches .js: a changed sound needs a new URL)');
-  if (!filesLine.split(/\s+/).includes('sound-data.js')) more.push('the itch bundle should carry sound-data.js (FILES in tools/build-itch.sh)');
+  if (!PAGE.all.includes('sound-data.js')) more.push('the itch bundle should carry sound-data.js (tools/page-files.js)');
   if (!/embed-sounds\.js"? --check/.test(itch)) more.push('tools/build-itch.sh should refuse a stale sound-data.js (embed-sounds.js --check)');
   const soundWin = {}; try { new Function('window', fs.readFileSync(SD, 'utf8'))(soundWin); } catch (e) { more.push('public/sound-data.js does not run: ' + e.message); }
   for (const u of Object.keys(tbl.files).map(k => tbl.files[k])) { try { soundFiles[u] = fs.readFileSync(path.join(__dirname, '..', 'public', u)); } catch (e) {} }
