@@ -692,7 +692,6 @@ function thinkBot(bot, dt, now, live, sim) {
 }
 let _botsLookedOver = 0;
 function updateBotAI(dt, sim = null) {
-  resolveBotHitsInFlight();
   if (_sightDebugOn) drawSightDebug(sim?.now ?? Date.now());
   if (!gameBots.length || match?.type === 'range' || (adminCheats.freezeBots && currentUser?.isAdmin)) return;      // (the range moves its own targets)
   const now = sim?.now ?? Date.now(), live = !match || match.roundActive;

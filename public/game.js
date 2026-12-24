@@ -2335,8 +2335,6 @@ let lastPlayerPos = new THREE.Vector3();    // For computing player velocity (bo
 let playerVelocity = new THREE.Vector3();   // Smoothed
 // EXPERT: track recent player positions to predict trajectory (last 8 samples)
 const playerPosHistory = [];                // [{x, z, t}, …]
-// EXPERT: telepathic team comms — last known player sighting (shared across all expert bots on a team)
-const teamSightings = { ally: null, enemy: null }; // each: { x, z, t }
 // EXPERT: precomputed weapon DPS lookup
 const WEAPON_DPS_CACHE = (() => {
   const out = {};
@@ -5543,9 +5541,6 @@ camera.updateMatrixWorld = function (force) {
   const all = this.children; this.children = all.filter(o => o.visible);
   try { THREE.PerspectiveCamera.prototype.updateMatrixWorld.call(this, force); } finally { this.children = all; }
 };
-
-// ── Weapon view models ─────────────────────────────────────────────────────
-const sMat  = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
 
 // ── 💥 Muzzle blast ────────────────────────────────────────────────────────
 // Brief, violently bright, throws light on what is in front of you, and leaves smoke behind. One pooled light and a ring of puffs, so a minigun allocates nothing.
@@ -22569,11 +22564,6 @@ function botCandidateSight(bot, target) {
   if (!state.samples.has(id)) state.samples.set(id, sampleTargetSight(botSightEye(bot), target, 'bot:' + bot.id + ':' + id, state.at));
   return state.samples.get(id);
 }
-function botTargetDistance(bot, target, limit = Infinity) {
-  const distance = Math.hypot(target.x - bot.x, target.z - bot.z);
-  if (distance >= limit) return Infinity;
-  return botCandidateSight(bot, target)?.visible ? distance : Infinity;
-}
 function botPerceivedTarget(bot) {
   const now = window.PVP_BATTLE_SIM?.active ? window.PVP_BATTLE_SIM.now : Date.now(), epoch = sightEpoch();
   let s = bot._vision;
@@ -25498,91 +25488,6 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['predator_uav', 0], ['care_package', 0], ['tac_nuke', 500],
   // New melees
 ]);
-// 🛹 Does a bot's shot actually connect with the player's hitbox this frame?
-// Models the bot firing from gun height toward a "standing center-mass" aim
-// point (with skill/distance vertical spread), then tests that point against
-// the player's crouch-adjusted hit spheres — mirrors the player→entity hitbox
-// in updateBullets. Result: crouching/sliding (which lowers the spheres) makes
-// the bot's shot sail overhead, so duck-and-slide actually dodges bot fire.
-function botShotHitsPlayer(bot, dist) {
-  const SC = playerBodyScale;                      // 🛡️ the juggernaut is twice the size, and so is everything he can be hit on
-  const curEye = window._crouchEye || PLAYER_EYE_HEIGHT;
-  const feetY  = camera.position.y - curEye;
-  const crouch = Math.max(0, Math.min(1, (PLAYER_EYE_HEIGHT - curEye) / (PLAYER_EYE_HEIGHT - 0.70 * SC)));
-  // Crouch-adjusted sphere centers (match the remote-mesh hitbox offsets)
-  const headY = feetY + SC * (1.65 - crouch * 0.75); // 1.65 → 0.90 above feet
-  const bodyY = feetY + SC * (1.0  - crouch * 0.45); // 1.00 → 0.55 above feet
-  const headR = 0.28 * SC, bodyR = 0.65 * SC;
-  // Bot aims for STANDING chest height (it doesn't perfectly track your duck),
-  // with vertical spread that grows with range and shrinks with aim skill.
-  const skill   = bot.aimSkill || 1;
-  const aimBase = feetY + 1.25 * SC;
-  const vSpread = (0.30 + dist * 0.018) * (1.6 - Math.min(1.2, skill));
-  const aimY    = aimBase + (Math.random() * 2 - 1) * vSpread;
-  // ── Horizontal. This did not exist at all ────────────────────────────────
-  // The test was vertical ONLY: it compared an aim height against your head and
-  // body heights and stopped there. Moving sideways could not miss a shot no
-  // matter how fast you crossed the bot's line of fire, so the only dodge in the
-  // game was ducking. Worse, the bot's TRACER is aimed with a proper movement
-  // lead (see the aimX/aimZ lead further down), so the bullet you watched sail
-  // wide still took health off you.
-  const hSpread = (0.20 + dist * 0.015) * (1.6 - Math.min(1.2, skill));
-  // Only movement ACROSS the bot's line of fire should help. Running straight
-  // at it or straight away changes nothing about how hard you are to hit.
-  const toX = (bot.x ?? camera.position.x) - camera.position.x;
-  const toZ = (bot.z ?? camera.position.z) - camera.position.z;
-  const toLen = Math.hypot(toX, toZ) || 1;
-  const crossSpeed = Math.abs((playerVelocity.x * toZ - playerVelocity.z * toX) / toLen);
-  // The bot leads you, but imperfectly, and the longer the bullet is in the air
-  // the more its error costs. A sharp bot barely misses; a poor one trails badly.
-  const flight = dist / 120;
-  // Capped, and a RANGE rather than a fixed miss: a bot that mostly leads you
-  // correctly should still land some of them. Erring by exactly this much every
-  // time made bots harmless past 30 m against anyone moving at all.
-  const leadErr = Math.min(0.85, crossSpeed * flight * (1.6 - Math.min(1.2, skill)));
-  const aimOffH = (Math.random() * 2 - 1) * hSpread + (Math.random() * 2 - 1) * leadErr;
-  // You are a good deal narrower than you are tall.
-  const headRH = 0.24 * SC, bodyRH = 0.42 * SC;
-  const offH = Math.abs(aimOffH);
-  const inHead = offH < headRH && Math.abs(aimY - headY) < headR;
-  const inBody = !inHead && offH < bodyRH && Math.abs(aimY - bodyY) < bodyR;
-  _lastBotShotHead = inHead;
-  return { hit: inHead || inBody, headshot: inHead };
-}
-
-// ⏱️ Bot fire is hitscan: the shot was resolved the instant the trigger was
-// pulled, while the tracer was still crossing the map. At 30 m that is a quarter
-// second of you losing health before the bullet visibly reaches you. Hold the
-// hit for the tracer's flight time so damage lands when the bullet arrives.
-//
-// The delay is not just cosmetic — it is a real window. Shields, parry and
-// death are re-checked at IMPACT (inside applyBotDamageToPlayer), so raising a
-// shield or killing the bot mid-flight now saves you, exactly as it looks.
-const _botHitsInFlight = [];
-function scheduleBotHitOnPlayer(botId, weaponId, dist, speed) {
-  const flightMs = (Math.max(0, dist) / Math.max(20, speed || 120)) * 1000;
-  // Point blank — no perceptible flight, don't add input lag to a knife-range hit.
-  if (flightMs < 20) {
-    botHitsMe(botId, weaponId, _lastBotShotHead);
-    return;
-  }
-  _botHitsInFlight.push({ botId, weaponId, head: _lastBotShotHead,
-                          at: performance.now() + Math.min(900, flightMs) });
-}
-function resolveBotHitsInFlight() {
-  if (!_botHitsInFlight.length) return;
-  const now = performance.now();
-  for (let i = _botHitsInFlight.length - 1; i >= 0; i--) {
-    const h = _botHitsInFlight[i];
-    if (now < h.at) continue;
-    _botHitsInFlight.splice(i, 1);
-    // Stale — the tab was backgrounded, or bots were despawned mid-flight.
-    // A bullet fired more than a second late is nobody's bullet.
-    if (now - h.at > 1500) continue;
-    botHitsMe(h.botId, h.weaponId, h.head);
-  }
-}
-
 // A bot's hit on the local player. The server subtracts HP on botHitMe knowing nothing of the spawn
 // shield, a riot shield, a parry, Lobby 13 or the range, so it only hears of hits that land here —
 // it used to hear of every one, and killed shielded players showing full health (#22).
@@ -28965,7 +28870,6 @@ function noteKillInfo(targetId, killerId, weaponId, head, extra = {}) {
   try { if (weaponId === 'ak20' && killerId) phoenixKillFlare(targetId, killerId); } catch (e) {}      // PHOENIX REIGN's flare
 }
 let _botHitHead = false;        // did the bot's shot being resolved right now take our head?
-let _lastBotShotHead = false;   // set by botShotHitsPlayer, picked up when the hit is scheduled
 
 // 🖼️ Weapon icons. The game has no per-weapon art (just four generic slot
 // glyphs), so the icon is the weapon itself: its real viewmodel, drawn once side
