@@ -87,6 +87,18 @@ function gpOct(g, mat, r1, r2, h, x, y, z, rx = Math.PI / 2, rz = 0) {
   m.castShadow = true; return m;
 }
 
+// A length of square stock along the barrel with its corners cut off, solid or hollow: outline and hole are [half width, bottom, top, how much is cut], `z` is its front end.
+function gpTube8(g, mat, outline, hole, z, length) {
+  const round = (path, [w, y0, y1, cut]) => {
+    [[-w + cut, y1], [w - cut, y1], [w, y1 - cut], [w, y0 + cut], [w - cut, y0], [-w + cut, y0], [-w, y0 + cut], [-w, y1 - cut]].forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+    path.closePath(); return path;
+  };
+  const shape = round(new THREE.Shape(), outline);
+  if (hole) shape.holes.push(round(new THREE.Path(), hole));
+  const m = gpMesh(g, new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false }), mat, 0, 0, z);
+  m.castShadow = true; return m;
+}
+
 // ── Outlines pushed out across the width of the gun ─────────────────────────
 // The edges are chamfered, which is what stops a plate from looking like a paper cut-out.
 function gpPlate(g, mat, pts, width, x = 0) {
