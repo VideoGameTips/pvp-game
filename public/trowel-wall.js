@@ -206,7 +206,7 @@ function build() {
   const f = frame(at, yaw);
   let mask = 0;
   if (f) PLAN.forEach((p, n) => { if (!occupied(f, p)) mask |= 1 << n; });
-  if (!mask || !raise(myId, at, yaw, mask, ++seq)) { showAnnouncement('🧱 NO ROOM', 'Look at open ground', '#ff8866', 1200); return false; }
+  if (!mask || !raise(myId, at, yaw, mask, ++seq)) { showAnnouncement('NO ROOM', 'Look at open ground', '#ff8866', 1200); return false; }
   socket.emit('trowelWall', { x: at.x, z: at.z, eye: at.eye, yaw, mask, seq });
   return true;
 }

@@ -1308,6 +1308,7 @@ I18N.add({
   'Getting your weapons ready…': '正在拿武器…',
   // ── p10 ── what is fetched before a match, vehicles
   'GETTING READY': '准备中', 'Fetching what this match needs…': '正在拿这一局要用的东西…', 'It did not come. Check the connection.': '没下载下来，看看网络。', 'TRY AGAIN': '再试一次',
+  'locked': '没解锁', 'The shop did not answer. Try again.': '商店没回应，再试一次。', 'NO ROOM': '没有空位',
   'SOMEBODY ELSE GOT IT': '被别人先开走了', 'They were in first': '对方先上的车',
   'FIRST MATCHES': '新手局', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
 });

@@ -50846,6 +50846,7 @@ function teardownMatchWorld() {
   { const mb=document.getElementById('match-loadout-btn'); if(mb)mb.hidden=true; }
   window.PVP_BATTLE_SIM?.stop();
   window.PVP_RAGDOLL?.clear();
+  window.NM?.clear();
   window.PVP_BACKROOMS?.stop();
   window.PVP_UNDERWORLD?.stop();
   clearCombatFeedback();

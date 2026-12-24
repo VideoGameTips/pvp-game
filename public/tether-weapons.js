@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const remotes=new Map(), up=new THREE.Vector3(0,1,0);
+  const remotes=new Map(), up=new THREE.Vector3(0,1,0), line=new THREE.Line3(), closest=new THREE.Vector3(), foot=new THREE.Vector3();
   const ropeGeometry=new THREE.CylinderGeometry(.014,.014,1,6);
   const ropeMaterial=new THREE.MeshBasicMaterial({color:0xd8ba72});
   const recallSpeed=105;
@@ -187,11 +187,11 @@
       }
       draw(own,start);
       if(own.phase==='latched'&&start.distanceToSquared(own.point)>.04){
-        const line=new THREE.Line3(start,own.point),closest=new THREE.Vector3();
+        line.set(start,own.point);
         for(const [id,m] of Object.entries(remoteMeshes)){
           const p=players[id];
           if(!m.visible||!p||p.dead||p.isDummy||id===own.target||own.tripped.has(id)||friendlyFireBlocked(id)||resolveBot(id)?.boss)continue;
-          const foot=m.position.clone().add(new THREE.Vector3(0,.65,0));line.closestPointToPoint(foot,true,closest);
+          foot.copy(m.position);foot.y+=.65;line.closestPointToPoint(foot,true,closest);
           if(closest.distanceToSquared(foot)>.65**2||!hasLineOfSight(start.x,start.z,closest.x,closest.z,start.y,closest.y))continue;
           own.tripped.add(id);
           if(socket.connected)socket.emit('harpoonTrip',{id:own.id,targetId:id});
