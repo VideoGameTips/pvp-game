@@ -22143,7 +22143,7 @@ function buildDonutClassicGun(kind = 'rifle', flavor = 'strawberry') {
     pistol:  { body:[0.048,0.052,0.150,0,0.018,-0.060], barrel:[0.010,0.100,-0.165], stock:false, mag:false, ring:[0.028,0.009,0,0.020,-0.050], orbit:[0.060,-0.035], flash:-0.225 },
     shotgun: { body:[0.056,0.070,0.260,0,0.012,-0.060], barrel:[0.014,0.220,-0.250], stock:true,  mag:false, ring:[0.040,0.012,0,0.019,-0.065], orbit:[0.080,-0.060], flash:-0.370 },
     sniper:  { body:[0.048,0.068,0.360,0,0.016,-0.050], barrel:[0.008,0.320,-0.350], stock:true,  mag:true,  ring:[0.036,0.010,0,0.020,-0.070], orbit:[0.082,-0.080], flash:-0.525 },
-    launcher:{ body:[0.086,0.086,0.360,0,0.016,-0.100], barrel:[0.034,0.500,-0.125], stock:false, mag:false, ring:[0.050,0.014,0,0.016,-0.100], orbit:[0.090,-0.100], flash:-0.400 },
+    launcher:{ body:[0.086,0.086,0.360,0,0.016,-0.100], barrel:[0.034,0.200,-0.280], stock:false, mag:false, ring:[0.050,0.014,0,0.016,-0.100], orbit:[0.090,-0.100], flash:-0.400 },
     heavy:   { body:[0.076,0.090,0.340,0,0.016,-0.070], barrel:[0.016,0.300,-0.330], stock:true,  mag:true,  ring:[0.044,0.013,0,0.020,-0.075], orbit:[0.090,-0.075], flash:-0.500 },
   }[kind] || {};
   const [ow,oh,bd,bx,by,bz] = cfg.body;
