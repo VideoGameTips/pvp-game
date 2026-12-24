@@ -43,12 +43,8 @@
     for(let i=0;i<3;i++){const a=i*Math.PI*2/3;rod(yaw,steel,[-.57,.35,.24],[-.57,.35+Math.cos(a)*.18,.24+Math.sin(a)*.18],.012);}
     cyl(yaw,dark,.025,.025,.13,-.65,.53,.24,'x');box(yaw,steel,.08,.31,.08,-.39,.64,.15);cyl(yaw,dark,.07,.07,.2,-.39,.8,.15,'z');
     const muzzle=new THREE.Object3D();muzzle.position.z=-3.1;slide.add(muzzle);
-    const flash=part(muzzle,new THREE.ConeGeometry(.22,.65,7),new THREE.MeshBasicMaterial({color:0xffdf91,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}),0,0,-.25);flash.rotation.x=-Math.PI/2;flash.castShadow=flash.receiveShadow=false;flash.visible=false;
-    let kick=0,flashTime=0;
-    function aim(traverse,elevation){yaw.rotation.y=THREE.MathUtils.clamp(traverse,-.61,.61);pitch.rotation.x=THREE.MathUtils.clamp(elevation,.087,1.135);}
-    function fire(){kick=.35;flashTime=.1;}
-    function update(dt){kick*=Math.exp(-dt*7);slide.position.z=kick;flashTime=Math.max(0,flashTime-dt);flash.visible=flashTime>0;}
-    aim(0,Math.PI/6);return {root,yaw,pitch,slide,muzzle,flash,aim,fire,update};
+    pitch.rotation.x=Math.PI/6;
+    return {root,yaw,pitch,slide,muzzle};
   }
   window.PVP_ARTILLERY={build};
 })();

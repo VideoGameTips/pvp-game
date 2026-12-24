@@ -106,28 +106,33 @@ function addAircraft(kind, def) {
 CLIENT_WEAPON_DAMAGE[RAM] = 100;
 
 // ── meshes ─────────────────────────────────────────────────────────────
-// The prop models are made of hundreds of little parts; glue the still ones together by material (draw-less.js) so ten of them stay cheap.
+// The models are made of hundreds of little parts. Whatever never moves by itself is glued to the nearest thing that does (what `refs`
+// names) or to the hull, one piece per kind of paint, so ten vehicles stay cheap. Plain colours that shine about alike (rubber, seats, dark
+// metal) go in one piece together and keep their colours in its points; what can be repainted or has a picture stays apart.
+const isPlain = m => m.type === 'MeshStandardMaterial' && !m.map && !m.userData.paint && !m.transparent && !m.vertexColors && !(m.emissive.getHex() && m.emissiveIntensity);
+const paintOf = (m, shadow, order) => (isPlain(m) ? ['plain', m.metalness > .5, m.side, m.flatShading, shadow, order] : [m.type, m.color?.getHex(), m.roughness, m.metalness, m.map?.uuid, m.opacity, m.side, m.blending, m.vertexColors, m.flatShading, m.emissive?.getHex(), m.emissiveIntensity, !!m.userData.paint, shadow, order]).join();
 function compact(root, refs) {
-  const keep = new Set(), parents = [];
-  const note = (o, depth) => { if (!o || depth > 3) return; if (o.isObject3D) keep.add(o); else if (typeof o === 'object') for (const v of Object.values(o)) note(v, depth + 1); };
+  const moves = new Set([root]), piles = new Map();
+  const note = (o, depth) => { if (!o || depth > 3) return; if (o.isObject3D) moves.add(o); else if (typeof o === 'object') for (const v of Object.values(o)) note(v, depth + 1); };
   note(refs, 0);
-  root.traverse(o => parents.push(o));
-  for (const parent of parents) {
-    const by = new Map();
-    for (const m of parent.children) {
-      if (!m.isMesh || m.isInstancedMesh || m.children.length || keep.has(m) || Array.isArray(m.material) || Object.keys(m.userData).length || !m.visible) continue;
-      const key = m.material.uuid + (m.castShadow ? 's' : '') + m.renderOrder;
-      (by.get(key) || by.set(key, []).get(key)).push(m);
-    }
-    for (const list of by.values()) {
-      if (list.length < 2) continue;
-      const [{ material, castShadow, renderOrder }] = list;
-      for (const m of list) m.updateMatrix();
-      const merged = new THREE.Mesh(PVP_DRAW.join(list.map(m => ({ geometry: m.geometry, matrix: m.matrix })), { uv: true, color: !!material.vertexColors }), material);
-      Object.assign(merged, { castShadow, receiveShadow: true, renderOrder });
-      for (const m of list) { parent.remove(m); m.geometry.dispose(); }
-      parent.add(merged);
-    }
+  root.updateMatrixWorld(true);
+  (function sort(o, holder) {
+    if (!o.visible && o !== root) return;                                    // (hidden for now: it may be wanted later)
+    if (moves.has(o)) holder = o;
+    for (const c of [...o.children]) sort(c, holder);
+    if (!o.isMesh || o.isInstancedMesh || o.children.length || moves.has(o) || Array.isArray(o.material) || Object.keys(o.userData).length) return;
+    const key = holder.uuid + paintOf(o.material, o.castShadow, o.renderOrder), pile = piles.get(key) || piles.set(key, { holder, list: [] }).get(key);
+    pile.list.push(o);
+  })(root, root);
+  for (const { holder, list } of piles.values()) {
+    if (list.length < 2) continue;
+    const { castShadow, renderOrder } = list[0], home = holder.matrixWorld.clone().invert(), plain = isPlain(list[0].material);
+    let { material } = list[0];
+    if (plain) { material = material.clone(); material.color.set(0xffffff); material.vertexColors = true; }
+    const one = new THREE.Mesh(PVP_DRAW.join(list.map(m => ({ geometry: m.geometry, matrix: home.clone().multiply(m.matrixWorld), tint: plain ? m.material.color : null })), { uv: !!material.map, color: !!material.vertexColors }), material);
+    Object.assign(one, { castShadow, receiveShadow: true, renderOrder });
+    for (const m of list) { m.removeFromParent(); m.geometry.dispose(); }
+    holder.add(one);
   }
 }
 const M = {};
@@ -432,7 +437,7 @@ function makeMesh(kind) {
   let made;
   const custom = KINDS[kind].build;
   if (custom) made = custom();
-  else if (kind === 'cannon') { const art = PVP_ARTILLERY.build(); made = { group: art.root, refs: { art, yaw: art.yaw, pitch: art.pitch, slide: art.slide, muzzles: [art.muzzle], flash: art.flash } }; }
+  else if (kind === 'cannon') { const { root, yaw, pitch, slide, muzzle } = PVP_ARTILLERY.build(); made = { group: root, refs: { yaw, pitch, slide, muzzles: [muzzle] } }; }
   else if (kind === 'bike' || kind === 'snow') made = buildSmall(kind);
   else if (kind === 'hatch') made = buildPandaCar();
   else if (kind === 'a10' || kind === 'osprey') made = PVP_AIRCRAFT_MODELS.build(kind);
@@ -440,9 +445,8 @@ function makeMesh(kind) {
   const g = new THREE.Group(), refs = made.refs;
   g.add(made.group); g.rotation.order = 'YXZ';
   if (kind === 'jeep') made.group.scale.setScalar(JEEP_SIZE);
-  if (kind === 'jeep') refs.top.visible = false;
-  if (kind === 'heli') { refs.hoist.visible = false; for (const b of refs.blades) b.children.forEach(c => { if (c.isGroup) c.rotation.z = -.09; }); }
-  if (kind === 'jet') { for (const b of refs.bombs) (b.g || b).visible = false; for (const f of refs.flames) f.outer.visible = f.inner.visible = false; }
+  if (kind === 'heli') for (const b of refs.blades) b.children.forEach(c => { if (c.isGroup) c.rotation.z = -.09; });
+  for (const f of refs.flames || []) f.outer.visible = f.inner.visible = false;
   compact(made.group, refs);
   return { g, refs };
 }
@@ -1138,7 +1142,7 @@ function shoot(v, slot) {
   spawnLocalBullet(origin, dir, `local_${myId}_veh_${Date.now()}_${n}`, true, def.speed, def.color, def.size, gun.id);
   if (HOMES[gun.id]) { const b = localBullets.at(-1), at = lockTarget(eyeOf(v), look()); if (b && at) chasing.push({ b, at, turn: HOMES[gun.id] }); }
   if (!inLobby) socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: gun.id });
-  if (def.big) { muzzleFlash(origin, 1.1); v.refs.art?.fire(); }
+  if (def.big) { muzzleFlash(origin, 1.1); }
   else if (n % 2 === 0) muzzleFlash(origin, .075);
   if (def.ms > 80 || n % 3 === 0) playWeaponSound(def.sound);
 }
@@ -1473,7 +1477,6 @@ function drive(v, dt) {
   if (v.mount) { aimMount(v, dt); v.g.updateMatrixWorld(true); firstEye(); }
   if (v.turret && trig[0]) v.turret.spin.rotation.z += 30 * dt;
   if (v.refs.radar) v.refs.radar.rotation.y += dt * 2.4;
-  if (v.refs.art) v.refs.art.update(dt);
   if (v.kind === 'gunheli') {
     v.refs.turret.rotation.y = clamp(wrap(euler.y - v.yaw), -1.9, 1.9);
     v.refs.turret.rotation.x = clamp(euler.x - v.pitch, -1, .3);
