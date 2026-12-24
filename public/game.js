@@ -35199,24 +35199,10 @@ socket.on('chatLine', data => {
   showPlayerSpeech(data.id, `${data.emoji || '💬'} ${I18N.exact(data.text)}`, data.color || '#fff');
 });
 socket.on('playerJoined', p => {
-  if (p.id === myId) return;            // (the server's word that you came in: 'init' said more)
+  if (p.id === myId || p.ownerId === myId) return;            // (the server's word that you came in: 'init' said more; or that your bots did, some of which may be gone again)
   p = fromWire(p);
   players[p.id] = p;
-  // Skip mesh creation for bots we already spawned locally (avoid duplicates)
   if (!remoteMeshes[p.id]) spawnRemotePlayer(p);
-  // If it's our bot and not yet in gameBots (edge-case fallback), add it
-  if (p.isBot && p.ownerId === myId && !gameBots.find(b => b.id === p.id)) {
-    gameBots.push({
-      id: p.id, team: p.team, weaponId: p.weaponId,
-      x: p.x, z: p.z, rotY: 0, hp: p.hp || 300,
-      dead: false, state: 'chase',
-      wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0,
-      lastShot: 0, strafeDir: 1, strafeFlipTimer: 0, tacTimer: 0,
-      prevHp: p.hp || 300, coverPt: null,
-    });
-    const mesh = remoteMeshes[p.id];
-    if (mesh) mesh.position.set(p.x, 0, p.z);
-  }
 });
 socket.on('playerLeft',   id => {
   delete players[id];
@@ -39306,6 +39292,7 @@ function bossBarUi() {
   U.num.textContent = Math.ceil(hp).toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US'); U.num.style.textAlign = 'center';
 }
 MODE_RULES.boss = {
+  enter() { camera.position.set(BOSS.player[0], 1.65, BOSS.player[1]); faceToward(BOSS.pos[0], BOSS.pos[1]); },      // the far end, facing it
   botBack: () => false,
   back: () => ({ text: 'The boss still stands' }),
   start: () => startBossFight(),
@@ -39772,7 +39759,9 @@ const LS_PLAYER = [0, 0], LS_ALLIES = [[-6, -3], [6, -3], [0, 5]];
 const LS_FIRST_MS = 5000, LS_BREAK_MS = 7000, LS_CAP = 30, LS_HEAL = 60, LS_RESPAWN_MS = 6000, LS_MAX_MS = 75000;
 MODE_RULES.laststand = {
   botBack: () => false,      // (the fallen come back when the wave is over)
-  back: () => lsAlliesUp() ? { ms: LS_RESPAWN_MS, place() { camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30); }, shield: 3000 } : { text: 'Your whole team is down' },
+  back: () => lsAlliesUp() ? { ms: LS_RESPAWN_MS, place: MODE_RULES.laststand.enter, shield: 3000 } : { text: 'Your whole team is down' },
+  enter() { camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30); },      // in the farmhouse
+  botSpot(i, team) { const [x, z] = LS_ALLIES[i % LS_ALLIES.length]; return team === 'ally' && { x, z }; },
   init: () => initLastStand(),
   kill: (id, killer) => onLastStandKill(killer, id),
   tick(dt) { if (match.roundActive) updateLastStand(dt); },
@@ -39885,7 +39874,10 @@ const DDAY_WAVES     = [12, 12, 26];
 MODE_RULES.dday = {
   teamMvp: true,
   botBack: bot => bot.team === 'ally',      // the gunners come back, the troops they stop do not
-  back: () => ({ ms: 3000, place() { camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); }, shield: 3000 }),
+  back: () => ({ ms: 3000, place: MODE_RULES.dday.enter, shield: 3000 }),
+  map: 'battlefield',
+  enter() { camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); },      // the first bunker is yours,
+  botSpot: (i, team) => team === 'ally' && { x: DDAY_BUNKER_XS[i + 1] || 0, z: DDAY_BUNKER_Z },                          // the others are theirs
   init: () => initDDay(),
   start() { showAnnouncement('D-DAY', 'Defend the hill! Enemies incoming!', '#ff9944', 2800); inMatch(3000, () => startDDayPhase('grenades')); },
   kill: (id, killer) => onDDayKill(id, killer),
@@ -39903,7 +39895,6 @@ MODE_RULES.dday = {
 const ddayTroopsUp = () => gameBots.reduce((n, b) => n + (b.team === 'enemy' && !b.dead ? 1 : 0), 0);
 function initDDay() {
   ddayState = { phase: 'prep', wavesSent: 0, totalKills: 0 };
-  activateMap('battlefield');
   for (const bot of gameBots) if (bot.team === 'ally') { bot.state = 'turret'; bot.weaponId = 'mg42'; }
   updateMatchHUD();
 }
@@ -40012,41 +40003,6 @@ function updateDDayGrenades(dt) {
     scene.remove(g.mesh); ddayGrenades.splice(i, 1);
     spawnAbilityAOEFX(at.clone().setY(0.1), 1.6, 0xff6600);
   }
-}
-
-function restartElimRound(lastWinner) {
-  if (!match || match.over) return;   // the match can end while this waits (an opponent left, #46)
-  if (lastWinner !== null) match.round++;
-  clearRadiation();
-  resetMapStructures(activeMapName);
-  resetPlayerForRound();
-  holdForRoundStart();
-  grantSpawnShield(3000);
-  requestPointerLockSafe();
-  // Respawn all bots back to their team edges with full health and fresh weapons
-  const allyCount   = gameBots.filter(b => b.team === 'ally').length;
-  const enemyCount  = gameBots.filter(b => b.team === 'enemy').length;
-  const allyIdx     = { i: 0 }, enemyIdx = { i: 0 };
-  for (const bot of gameBots) {
-    const isAlly = bot.team === 'ally';
-    const count  = isAlly ? allyCount : enemyCount;
-    const idx    = isAlly ? allyIdx.i++ : enemyIdx.i++;
-    const sp     = botSideSpawn(idx, count, bot.team);
-    bot.dead = false; bot.hp = 300; bot.prevHp = 300; bot.stuckTimer = 0;
-    bot.state = bot.team === 'ally' ? 'chase' : 'chase';
-    bot.weaponId = bot.spawnWeaponId || bot.weaponId;
-    bot.lastShot = Date.now() + Math.random() * 1500;
-    if (players[bot.id]) {
-      players[bot.id].hp = 300;
-      players[bot.id].dead = false;
-      players[bot.id].weaponId = bot.weaponId;
-    }
-    bot.x = sp.x; bot.z = sp.z;
-    bot.wanderAngle = Math.random() * Math.PI * 2;
-    syncBotMesh(bot, { visible: true, resetPose: true });
-    socket.emit('forceRespawnBot', { id: bot.id, x: bot.x, z: bot.z, weaponId: bot.weaponId });
-  }
-  inMatch(1200, startMatchRound);
 }
 
 function updateMatchTimer(dt) {
@@ -40178,526 +40134,6 @@ function endMatch(winner, reason, hostMvp) {
     matchEpoch++; cancelAutoRespawn(); _pendingDeathJobs.clear(); _afterKillcam.length = 0;
     stopKillcam(); try { stopKillerView(); } catch (e) {} exitSpectator(); resetPlayerView(); stopSocialView();
   }
-}
-
-// ── Bot AI ─────────────────────────────────────────────────────────────────
-// 👑 King of the Hill: a hundred fighters, so nobody has a side. Each spawn tries thirty open spots anywhere in the
-// valley and takes the one farthest from everybody already standing. Open means: no trunk, rock or wall within four metres, nothing overhead.
-let _brTaken = [];
-const TREE_CROWN = 4.8;                                               // metres round the trunk of a tree of size 1 (public/tree-prop.js)
-// the trees and rocks of a map that nobody bumps into, so they are not among the wallColliders: [x, z, how far they reach]
-function looseThings(land, b) {
-  return (land?.trees || []).map(t => [t[0], t[2], t[3] * TREE_CROWN]).concat((land?.rocks || []).filter(t => t[3][1] > 0.6).map(t => [t[0], t[2], Math.max(t[3][0], t[3][2])]))
-    .filter(([x, z]) => Math.abs(x) < b.halfX + 60 && Math.abs(z) < b.halfZ + 60);
-}
-function brSpawnSpot() {
-  const b = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), land = MAP_TERRAIN[activeMapName];
-  const now = Date.now(); _brTaken = _brTaken.filter(t => now - t.at < 8000);
-  const others = _brTaken.concat(gameBots.filter(o => !o.dead));
-  if (!isDead && match?.type === 'br') others.push(camera.position);
-  let best = null, far = -1;
-  const loose = land ? land.loose ||= looseThings(land, b) : [];
-  for (let tries = 0, found = 0; tries < 600 && found < 30; tries++) {
-    const room = tries < 400 ? 4 : 0.8;                               // (a map with hardly any open ground)
-    const x = (Math.random() * 2 - 1) * (b.halfX - 12), z = (Math.random() * 2 - 1) * (b.halfZ - 12), y = land ? land(x, z) : 0;
-    if (!floorExistsAt(x, z) || land?.unsafe?.(x, z) || wallColliders.some(c => x > c.min.x - room && x < c.max.x + room && z > c.min.z - room && z < c.max.z + room && c.max.y > y + 0.6 && c.min.y < y + 12)) continue;
-    if (loose.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 2)) continue;
-    found++;
-    let near = Infinity;
-    for (const o of others) near = Math.min(near, Math.hypot(x - o.x, z - o.z));
-    if (near > far) { far = near; best = { x, z, y }; }
-  }
-  best = best || { x: 0, z: 0, y: land ? land(0, 0) : 0 };
-  _brTaken.push({ x: best.x, z: best.z, at: now });
-  return best;
-}
-// You stand on such a spot and look where there is most open ground (the sea does not count); of several such ways, the one nearest to the middle of the map.
-function standInTheOpen(at) {
-  camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z);
-  const land = MAP_TERRAIN[activeMapName] || (() => 0), eye = camera.position.y, WAYS = 24, REACH = 60, turn = i => i / WAYS * Math.PI * 2;
-  const loose = (land.loose || []).filter(([x, z, r]) => Math.hypot(x - at.x, z - at.z) < REACH + r);
-  const walls = wallColliders.filter(c => c.max.y > eye && c.min.y < eye && c.max.x > at.x - REACH && c.min.x < at.x + REACH && c.max.z > at.z - REACH && c.min.z < at.z + REACH);
-  const open = Array.from({ length: WAYS }, (_, i) => {
-    for (let d = 2; d < REACH; d += 2) {
-      const x = at.x + Math.sin(turn(i)) * d, z = at.z + Math.cos(turn(i)) * d;
-      if (land(x, z) > eye || land.unsafe?.(x, z) || loose.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r) || walls.some(c => x > c.min.x && x < c.max.x && z > c.min.z && z < c.max.z)) return d;
-    }
-    return REACH;
-  });
-  const middle = Math.atan2(-at.x, -at.z), side = (i, k) => open[(i + k + WAYS) % WAYS];
-  const good = i => side(i, 0) + side(i, 1) + side(i, -1) + (side(i, 2) + side(i, -2)) / 2 + 20 * Math.cos(turn(i) - middle);
-  const best = open.map((_, i) => i).sort((a, b) => good(b) - good(a))[0];
-  faceToward(at.x + Math.sin(turn(best)), at.z + Math.cos(turn(best)));
-}
-function botSideSpawn(idx, count, team) {
-  if(selectedModeConfig?.type==='lobby')return lobbySpawnPoint(idx);
-  if (selectedModeConfig?.type === 'br') return brSpawnSpot();
-  if (ffaMode()) { const s = ffaPickSpawn(); if (s) return s; }                      // free for all: everybody scatters (see ffaPickSpawn)
-  // Last Stand: the teammates stand in the farmhouse with you
-  if (selectedModeConfig && selectedModeConfig.type === 'laststand' && team === 'ally') {
-    const sp = LS_ALLIES[idx % LS_ALLIES.length];
-    return { x: sp[0], z: sp[1] };
-  }
-  { const S = MAP_SPAWNS[activeMapName]; if (S) {   // a hand-built map names where each side starts
-    const r = absTeam(team) === 'ally' ? S.ally : S.enemy, f = count <= 1 ? Math.random() : idx / (count - 1);
-    return { x: r.x0 + (r.x1 - r.x0) * (0.1 + 0.8 * f) + (Math.random() - 0.5) * 2, z: r.z0 + Math.random() * (r.z1 - r.z0) }; } }
-  if (selectedModeConfig && selectedModeConfig.forcedMap === 'base_raid') {
-    if (absTeam(team) === 'ally') {
-      const xs = [-16, -8, 8, 16, 0, -22, 22];
-      return { x: xs[idx % xs.length] + (Math.random() - 0.5) * 3, z: 50 + Math.random() * 10 };
-    }
-    const guardPosts = [
-      [-32,-34], [-18,-34], [0,-34], [18,-34], [32,-34],
-      [-34,-12], [34,-12], [-33,18], [33,18],
-      [-20,10], [20,10], [-14,28], [14,28],
-      [-8,-20], [8,-20], [0,-8], [0,22], [-36,35], [36,35],
-    ];
-    const p = guardPosts[idx % guardPosts.length];
-    return { x: p[0] + (Math.random() - 0.5) * 4, z: p[1] + (Math.random() - 0.5) * 4 };
-  }
-  // D-Day ally bots: place in bunkers 1, 2, 3 (player is in bunker 0)
-  if (selectedModeConfig && selectedModeConfig.type === 'dday' && team === 'ally') {
-    const bunkerXs = DDAY_BUNKER_XS.slice(1); // bunkers 1, 2, 3
-    return { x: bunkerXs[idx] || 0, z: DDAY_BUNKER_Z }; // near slit, inside bunker
-  }
-  // Allies at z≈+32 (behind player); enemies at z≈-20 (close enough to navigate quickly)
-  const isAlly = absTeam(team) === 'ally';   // sides are absolute: my side spawns where my team does (#48)
-  // Use a wider spread floor so 1v1 / 1v2 don't stack everyone on x=0
-  const spread = Math.min(36, Math.max(14, count * 4));
-  const baseX  = count <= 1
-    ? (Math.random() - 0.5) * spread * 2          // lone bot: fully random across the spread
-    : ((idx / (count - 1)) - 0.5) * 2 * spread;
-  const xJit   = (Math.random() - 0.5) * 6;
-  const zJit   = (Math.random() - 0.5) * 6;
-  return { x: baseX + xJit, z: (isAlly ? 32 : -20) + zJit };
-}
-
-// 🎭 Per-character teammate PLAY STYLES. When you draft a comic-cast character via
-// the Character Chat, their ally bot fights in their signature style. Every
-// character shares the SAME default stat block (hp/speed/aim from
-// DEFAULT_TEAMMATE_PLAYSTYLE) — they are balanced, NOT stronger/weaker. The only
-// difference is PLAY STYLE: preferred weapons (primary/secondary/melee) + behavior
-// (personality ∈ aggressor|camper|sniper|tactician). Add only those fields here;
-// stats are inherited from the default so no character is objectively OP.
-const TEAMMATE_PLAYSTYLES = {
-  // — Main heroes —
-  kingchaos:   { primary:'minigun',     personality:'aggressor', style:'Chaotic spray-and-pray' },
-  luckylarry:  { primary:'auto_revolver',     personality:'tactician', style:'Accidental clutch' },
-  grandmaster: { primary:'srx',               personality:'sniper',    style:'Calculated picks' },
-  mirage:      { primary:'smart_smg', melee:'katana', personality:'aggressor', style:'Fast hit-and-run' },
-  // — Fan favorites —
-  bot47:       { primary:'arc_rifle',         personality:'tactician', style:'Cold precision' },
-  rager:       { primary:'sg8',      personality:'aggressor', style:'Reckless rusher' },
-  duckguy:     { primary:'potato_cannon',     personality:'aggressor', style:'Quacks & chaos' },
-  combatmedic: { primary:'glassmaker', secondary:'pistol', personality:'tactician', style:'Support' },
-  // — Girls squad —
-  sharpshooter:{ primary:'railgun',           personality:'sniper',    style:'One-shot sniper' },
-  ladymayhem:  { primary:'firework_launcher', personality:'aggressor', style:'Explosive comedian' },
-  jinx:        { primary:'pinball_launcher',  personality:'tactician', style:'Unpredictable bounce' },
-  pandora:     { primary:'grenade_launcher',  personality:'aggressor', style:'Press every button' },
-  wildfire:    { primary:'sg8',personality:'aggressor', style:'Burn it down' },
-  anarchy:     { primary:'storm_cannon',      personality:'aggressor', style:'Burn the meta' },
-  // — Specialists —
-  professional:{ primary:'srx',               personality:'sniper',    style:'Executes, never plays' },
-  afkguy:      { primary:'smart_smg',         personality:'camper',    style:'AFK but somehow cracked' },
-  ragebaiter:  { primary:'sawed_off',         personality:'camper',    style:'Says no, holds angle' },
-  noskill:     { primary:'minigun',           personality:'aggressor', style:'More bullets = more skill' },
-  pyromaniac:  { primary:'flamethrower',      personality:'aggressor', style:'MORE FIRE' },
-  engineer:    { primary:'foam_cannon',       personality:'tactician', style:'Fix it or break it' },
-  // — Bots —
-  bot604:      { primary:'arc_rifle',         personality:'sniper',    style:'Probability engine' },
-  juicebox:    { primary:'glassmaker', secondary:'pistol', personality:'tactician', style:'Hydration support' },
-  // — Weird department —
-  ghost:       { primary:'glassmaker', melee:'knife', personality:'tactician', style:'Silent flanker' },
-  nucleardave: { primary:'mortar_rifle',      personality:'aggressor', style:'Watch this' },
-  lorekeeper:  { primary:'freeze_gun',      personality:'camper',    style:'Prophesied control' },
-  tankturtle:  { primary:'rpd',       personality:'camper',    style:'Slow but unstoppable' },
-  casualbob:   { primary:'ak20',              personality:'tactician', style:'Just here for fun' },
-  goat:        { primary:'lever', melee:'katana', personality:'aggressor', style:'Actual GOAT' },
-  mrsuspicious:{ primary:'auto_revolver',     personality:'sniper',    style:'Definitely-not-aimbot' },
-  thesweat:    { primary:'ak20',              personality:'aggressor', style:'Tryhard sweat' },
-  // — Miscellaneous —
-  janitor:     { primary:'foam_cannon', melee:'bat', personality:'tactician', style:'Cleans up messes' },
-  timekeeper:  { primary:'railgun',           personality:'sniper',    style:'Never-miss timing' },
-  wildcard:    { primary:'portal_launcher',   personality:'aggressor', style:'Total chaos' },
-  panicpanda:  { primary:'sg8',      personality:'aggressor', style:'Panic-clutch sprint' },
-  dramaqueen:  { primary:'firework_launcher', personality:'aggressor', style:'Dramatic flair' },
-  shadow:      { primary:'glassmaker', melee:'knife', personality:'tactician', style:'Menacing lurker' },
-  pixelboy:    { primary:'smart_smg',         personality:'aggressor', style:'Retro tryhard' },
-};
-// Shared default stat block — every drafted teammate uses these numbers; only the
-// play-style fields above differ. (aim 0..1; speedMult scales movement; hp = health.)
-const DEFAULT_TEAMMATE_PLAYSTYLE = { personality:'tactician', speedMult:1.0, aim:0.7, hp:300, style:'Balanced' };
-
-// 🎭 Which skin each drafted comic-cast character wears. Marquee AIs get a unique
-// signature skin (cc_*); the rest map to a fitting stock skin. Keeps every teammate
-// visually distinct and recognizable as their character.
-const TEAMMATE_SKINS = {
-  kingchaos:'cc_kingchaos', luckylarry:'cc_lucky', grandmaster:'cc_grandmaster', mirage:'cc_mirage',
-  bot47:'cc_bot', bot604:'cc_bot604', rager:'cc_rager', duckguy:'cc_duck',
-  combatmedic:'cc_medic', juicebox:'cc_juicebox', sharpshooter:'cc_sharpshooter', ladymayhem:'cc_ladymayhem',
-  jinx:'cc_jinx', pandora:'cc_pandora', wildfire:'cc_wildfire', anarchy:'cc_anarchy',
-  professional:'cc_professional', afkguy:'cc_afk', ragebaiter:'cc_ragebaiter', noskill:'cc_noskill',
-  pyromaniac:'cc_pyro', engineer:'cc_engineer', ghost:'cc_ghost', nucleardave:'cc_nucleardave',
-  lorekeeper:'cc_lorekeeper', tankturtle:'cc_turtle', casualbob:'cc_casual', goat:'cc_goat',
-  mrsuspicious:'cc_suspicious', thesweat:'cc_sweat', janitor:'cc_janitor', timekeeper:'cc_timekeeper',
-  wildcard:'cc_wildcard', panicpanda:'cc_panic', dramaqueen:'cc_drama', shadow:'shadow', pixelboy:'cc_pixel',
-};
-const DRAWN_LOOKS = Object.keys(SHEET_CHARACTER_ART).filter(id => PIXEL_SKINS[id]);      // Nova, Ember, Raven and the rest: for whoever has no name of the cast
-
-
-// ── 🧠 Character match-memory ───────────────────────────────────────────────
-// After a real match, each comic-cast bot (one with a `charId`) remembers how the
-// fight went: what they killed YOU with, what YOU killed THEM with, and whether
-// their team won. chat.js reads `localStorage['pvp_char_memory']` so the character
-// can bring it up when you talk to them ("still salty you railgunned me last game").
-const CHAR_MEMORY_KEY = 'pvp_char_memory';
-function loadCharMemory() {
-  try { return JSON.parse(localStorage.getItem(CHAR_MEMORY_KEY) || '{}') || {}; } catch (e) { return {}; }
-}
-function recordCharMemory(charId, patch) {
-  if (!charId) return;
-  try {
-    const m = loadCharMemory();
-    m[charId] = { ...(m[charId] || {}), ...patch, ts: Date.now() };
-    localStorage.setItem(CHAR_MEMORY_KEY, JSON.stringify(m));
-  } catch (e) {}
-}
-// ── ⚔️ Rivalries (#31) ───────────────────────────────────────────────────────
-// Who you traded kills with this match, and who did best in it — the end screen
-// turns both into "刚才交过手 / 本局最强" rows you can challenge in one tap.
-let matchRivals = {};   // charId → { charId, name, youKilled, killedYou }
-let matchScore  = {};   // entityId → kills this match (every mode; ffaKills only counts FFA)
-let matchDeaths = {};   // entityId → deaths this match
-function resetMatchRivals() { matchRivals = {}; matchScore = {}; matchDeaths = {}; KILLCAM.buf.length = 0; }
-function noteRival(bot, field) {
-  if (!bot || !bot.charId) return;
-  const r = matchRivals[bot.charId]
-    || (matchRivals[bot.charId] = { charId: bot.charId, name: players[bot.id]?.name || bot.charId, youKilled: 0, killedYou: 0 });
-  r.name = players[bot.id]?.name || r.name;
-  r[field]++;
-}
-// Best of the match, whichever side they were on.
-function matchTopBot() {
-  let best = null;
-  for (const b of gameBots) {
-    if (!b.charId || !(matchScore[b.id] > 0)) continue;
-    if (!best || matchScore[b.id] > matchScore[best.id]) best = b;
-  }
-  return best;
-}
-
-// Friendly weapon name for the memory blurb (falls back to the id).
-function weaponDisplayName(id) {
-  const w = WEAPONS.find(ww => ww.id === id) || MELEE_ITEMS.find(mm => mm.id === id);
-  return (w && w.name) || _itemName(hitBy(id)) || window.PVP_VEHICLES?.weaponName(id) || 'something';
-}
-
-// The map the match about to start is played on. A random one is drawn once: startOnMap asks first, spawnGameBots plays it.
-// (Mirrors server.js: a pick that the mode does not deal counts as random.)
-let _drawnMap = null;
-function mapOfMatch() {
-  const { type, brMap, forcedMap } = selectedModeConfig;
-  if (type === 'br') return brMap || 'vastlands';
-  if (type === 'lobby') return 'lobby13';
-  if (forcedMap && MAP_GROUPS[forcedMap]) return forcedMap;
-  if (type === 'dday') return 'battlefield';
-  if (type === 'range') return 'range';
-  if (_drawnMap) return _drawnMap;
-  const picked = effectivePickedMap(currentModeId(), selectedMap);
-  return _drawnMap = picked === 'auto' || !MAP_GROUPS[picked] ? randomMapForMode(currentModeId()) : picked;
-}
-// Begins a match that waits for nobody else: its map is built first, behind a screen if that takes a moment.
-function startOnMap(begin) { _drawnMap = null; withMatchPacks(() => withMap(mapOfMatch(), begin)); }
-
-function spawnGameBots() {
-  if (!selectedModeConfig) return;
-  resetMatchRivals();          // this match's kill exchanges start empty (#31)
-  matchMvpRank = null;
-  clearFeed();                 // and the lobby's messages don't follow you into it (#29)
-  // 🌐 Enter a private match BEFORE spawning bots — server will isolate this player's bots
-  // from other players who aren't in the same match. Lobby 13 is the exception: one room
-  // for everybody in it, so real players can find each other there (#46).
-  const matchId = selectedModeConfig.type === 'lobby' ? 'hub'
-    : (pvpMatch && pvpMatch.mode)
-    ? `pvp-${[myId, ...(pvpMatch.opponents || []).map(o => o.socketId)].sort().join('-')}` // shared ID for PvP-paired players
-    : `match-${myId}-${Date.now()}`;
-  // see opponentLeft — and the server keeps only the first 64 characters of a match id
-  // (enterMatch), which three or more players' ids run past; compare what it will send back
-  if (pvpMatch) pvpMatch.room = matchId.slice(0, 64);
-  socket.emit('enterMatch', { matchId, mode: currentModeId() });   // the mode counts toward FFA Legend
-
-  // ── Clean up bots/meshes/bubbles from any previous mode session ──────────
-  // 🧹 Tell the server too. It creates a player entry per bot on spawnBots and
-  // only ever reclaimed them on leaveMatch/disconnect, so every round left its
-  // bots behind server-side for the rest of the session — bodies the client had
-  // stopped simulating, which is how they end up frozen and undamageable.
-  if (gameBots.length && socket && socket.connected) {
-    socket.emit('despawnBots', gameBots.map(b => b.id));
-  }
-  for (const bot of gameBots) {
-    removeBody(bot.id);
-    if (bot._bubble) { bot._bubble.remove(); bot._bubble = null; }
-    delete players[bot.id];
-  }
-  gameBots.length = 0;
-  zombieClearPickups();
-  rangeTargets = [];
-  const rangeHud = document.getElementById('range-hud');
-  if (rangeHud && selectedModeConfig.type !== 'range') rangeHud.style.display = 'none';
-  // Reset destructibles (heal back all glass/lights/reactors)
-  for (const d of mapDestructibles) {
-    d.hp = d.maxHp;
-    if (d.mesh) d.mesh.visible = true;
-    if (d.colliderRef && !wallColliders.includes(d.colliderRef) && d.mapName === activeMapName) {
-      // collider will be re-added when activateMap runs below
-    }
-  }
-  if (pilotedVehicle) exitVehicle();
-  // ──────────────────────────────────────────────────────────────────────────
-
-  // ── The map (D-Day and the range put up their own, further down) ──
-  const mapId = mapOfMatch(); _drawnMap = null;
-  if (selectedModeConfig.type !== 'dday' && selectedModeConfig.type !== 'range') {
-    activateMap(mapId);
-    if (selectedModeConfig.type === 'obby') setObbyStage(obbyStageIndex, false);
-    const sky = MAP_GROUPS[mapId]?._skyColor;
-    if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
-  }
-
-  let { allies, enemies } = selectedModeConfig;
-  // ── 🏛️ Lobby-driven bot counts: server already computed how many bots to fill ─
-  if (pvpMatch && (pvpMatch.allyBotsToSpawn != null || pvpMatch.enemyBotsToSpawn != null)) {
-    if (!pvpMatch.isHost) {
-      // Guest: don't spawn any bots, host will broadcast them via networking
-      allies = 0; enemies = 0;
-    } else {
-      // Host spawns exactly what the server told us to
-      allies = pvpMatch.allyBotsToSpawn || 0;
-      enemies = pvpMatch.enemyBotsToSpawn || 0;
-      // If the player is on the enemy team, swap allies↔enemies in our local model
-      // (the existing code treats the player as 'ally' team by convention)
-      if (pvpMatch.team === 'enemy') {
-        const tmp = allies; allies = enemies; enemies = tmp;
-      }
-    }
-  }
-  const now = Date.now();
-  const botList = [];
-  _ffaTaken = [];                                                                   // a fresh free-for-all: nobody is placed yet
-
-  // Move the player to their team side before the round begins
-  if (selectedModeConfig && selectedModeConfig.type === 'boss') {
-    camera.position.set(BOSS.player[0], 1.65, BOSS.player[1]); faceToward(BOSS.pos[0], BOSS.pos[1]);   // Boss fight: the far end, facing it
-  } else if (selectedModeConfig && selectedModeConfig.type === 'laststand') {
-    camera.position.set(LS_PLAYER[0], 1.65, LS_PLAYER[1]); faceToward(0, -30);   // Last Stand: in the farmhouse
-  } else if (selectedModeConfig && selectedModeConfig.type === 'dday') {
-    camera.position.set(DDAY_BUNKER_XS[0], 1.65, DDAY_BUNKER_Z); faceToward(DDAY_BUNKER_XS[0], 0); // D-Day: inside bunker 0, facing enemies
-  } else if (selectedModeConfig && selectedModeConfig.type === 'range') {
-    camera.position.set(0, 1.65, 38); faceToward(0, 0); // Shooting range: down the range at the targets
-  } else if (selectedModeConfig && selectedModeConfig.type === 'obby') {
-    resetObbyPlayer(false);
-  } else if (selectedModeConfig && selectedModeConfig.type === 'lobby') {
-    { const home = window.PVP_NEXUS?.spawn || { x: 0, y: 1.65, z: 18 }; camera.position.set(home.x, home.y, home.z); faceToward(0, -31); }   // arrive at the main entrance
-  } else if (selectedModeConfig && selectedModeConfig.type === 'br') {
-    // BR: somewhere out in the valley, on its own
-    _brTaken = [];
-    standInTheOpen(brSpawnSpot());
-  } else {
-    placePlayerAtTeamSpawn();
-  }
-  socket.emit('resetSelf', { x: camera.position.x, z: camera.position.z, mode: currentModeId() });
-  if (selectedModeConfig.playerHp && players[myId]) {
-    players[myId].hp = selectedModeConfig.playerHp;
-    players[myId].dead = false;
-    updateHealthHUD(selectedModeConfig.playerHp);
-  }
-
-  // 🎭 Drafted comic-cast rosters: you can pick MULTIPLE teammates AND MULTIPLE
-  // opponents in Character Chat. They fill the first slots of their team (ally
-  // slots for teammates, enemy slots for opponents).
-  const readDraft = (winKey, lsKey, legacyLsKey) => {
-    let arr = window[winKey];
-    if (!Array.isArray(arr)) {
-      try { arr = JSON.parse(localStorage.getItem(lsKey) || '[]'); } catch (e) { arr = []; }
-    }
-    if (!Array.isArray(arr)) arr = [];
-    // backward-compat: promote a single legacy id if no array is stored
-    if (!arr.length && legacyLsKey) {
-      const single = window.PVP_TEAMMATE || (() => { try { return localStorage.getItem(legacyLsKey); } catch (e) { return null; } })();
-      if (single) arr = [single];
-    }
-    return arr.filter(Boolean);
-  };
-  let   draftedAllies  = readDraft('PVP_TEAMMATES', 'pvp_teammates', 'pvp_teammate');
-  const draftedEnemies = readDraft('PVP_OPPONENTS', 'pvp_opponents', null);
-
-  // 🛋️ Lobby 13: the ENTIRE chat cast hangs out as chill ally NPCs (no draft needed).
-  // They become ally-team bots so they never attack you — with no enemies present
-  // they just wander/idle around the lounge while you organize 1v1s in the duel pit.
-  if (selectedModeConfig.type === 'lobby') {
-    draftedAllies = LOBBY_CAST ? Object.keys(window.CHAT_CAST || {}) : [];
-    allies  = draftedAllies.length + LOBBY_VISITOR_NAMES.length;
-    enemies = 0;
-  }
-
-  // ⚔️ Ordinary matches used to field "Enemy 1" and "Ally 2", so nobody in them had a
-  // name worth challenging afterwards. Any slot you did not draft now borrows an
-  // identity from the Lobby 13 cast — name, emoji and skin only. The playstyle block
-  // (aim, personality, signature loadout) stays with drafted characters, so bot
-  // difficulty is exactly what the difficulty setting says it is (#31).
-  const castPool = (selectedModeConfig.type === 'lobby' || !window.CHAT_CAST) ? []
-    : Object.keys(window.CHAT_CAST)
-        .filter(id => !draftedAllies.includes(id) && !draftedEnemies.includes(id))
-        .sort(() => Math.random() - 0.5);
-
-  const looks = []; let lap = 0;                             // the drawn characters nobody wears yet
-  const makeBot = (idx, team) => {
-    const isAlly   = team === 'ally';
-    const count    = isAlly ? allies : enemies;
-    const sp       = botSideSpawn(idx, count, team);
-    const sx = sp.x, sz = sp.z;
-    const id       = `bot_${team}_${now}_${idx}`;
-    // 💬 Drafted-character hook: the first ally slots become your drafted TEAMMATES
-    // and the first enemy slots become your drafted OPPONENTS (name + emoji + skin
-    // + playstyle), set via Character Chat. Each fills one slot, in order.
-    let name = isAlly ? `Ally ${idx+1}` : `Enemy ${idx+1}`;
-    let _teammateChar = null;
-    let _playstyle = null;
-    const _draftList = isAlly ? draftedAllies : draftedEnemies;
-    const drafted = idx < _draftList.length;
-    const lobbyPick=window.PVP_LOBBY_DRAFT?.[team]?.[idx];
-    const tmId = lobbyPick ? (lobbyPick.charId || null) : drafted ? _draftList[idx] : (castPool.pop() || null);
-    const visitorIndex=selectedModeConfig.type==='lobby'?idx-draftedAllies.length:-1;
-    const isLobbyVisitor=visitorIndex>=0;
-    {
-      const tmChar = tmId && window.CHAT_CAST && window.CHAT_CAST[tmId];
-      if (tmChar) {
-        name = tmChar.name; _teammateChar = tmChar;
-        // Every character shares the same DEFAULT stat block (hp/speed/aim); their
-        // entry only overrides PLAY STYLE (personality + signature loadout + label) —
-        // and only when you actually drafted them (#31).
-        if (drafted) _playstyle = { ...DEFAULT_TEAMMATE_PLAYSTYLE, ...(TEAMMATE_PLAYSTYLES[tmId] || {}) };
-      }
-    }
-    if(isLobbyVisitor)name=LOBBY_VISITOR_NAMES[visitorIndex];
-    else if(lobbyPick?.isVisitor)name=lobbyPick.name;
-    // 🆕 Full bot loadout — only public, normal picks. Drafted character
-    // signatures are sanitized too, so archived/admin toys never leak into bots.
-    // 🎭 Drafted teammate uses their signature loadout; everyone else rolls random.
-    const fixedM4Tower = selectedModeConfig.fixedKit === 'm4_tower';
-    const _nmLoad = selectedDifficulty === 'nightmare' && !fixedM4Tower && !_playstyle;       // 😈 a Nightmare bot's own kit: Crossbow, Revolver, Scythe
-    let weaponId = chooseBotPrimaryId(_playstyle?.primary);
-    if (fixedM4Tower) weaponId = 'm4a1_arena';
-    const _nmKit = _nmLoad && window.NM ? NM.kit() : null;                                   // 😈 nightmare-ai.js: the strongest legal guns, a Katana and a Frag (it used to be the Crossbow every time)
-    if (_nmLoad) weaponId = _nmKit ? _nmKit.primary : 'crossbow';
-    const botSecondaryId = fixedM4Tower ? null : _nmLoad ? (_nmKit ? _nmKit.secondary : 'revolver') : chooseBotSecondaryId(_playstyle?.secondary);
-    const botMeleeId     = fixedM4Tower ? null : _nmLoad ? (_nmKit ? _nmKit.melee : 'scythe') : chooseBotMeleeId(_playstyle?.melee);
-    const botUtilityId   = fixedM4Tower ? 'frag' : _nmKit ? _nmKit.utility : chooseBotSupportId(_playstyle?.utility);
-
-    // ── Create locally RIGHT NOW (no network round-trip needed) ──────────
-    // Everybody comes as themselves: a name of the cast in its own clothes, the rest as one of the drawn characters, nobody twice.
-    let botSkin;
-    if (_teammateChar && TEAMMATE_SKINS[tmId]) botSkin = TEAMMATE_SKINS[tmId];
-    else { if (!looks.length) { looks.push(...DRAWN_LOOKS); lap++; } botSkin = looks.splice(Math.random() * looks.length | 0, 1)[0]; if (selectedModeConfig.type !== 'lobby' && !lobbyPick) name = SKINS.find(s => s.id === botSkin).name + (lap > 1 ? ' ' + lap : ''); }
-    const startHp = selectedModeConfig.botHp || (_playstyle && _playstyle.hp) || 300;
-    const pData = { id, name, isBot: true, team, weaponId, ownerId: myId, skin: botSkin,
-                    x: sx, y: 1, z: sz, rotY: 0, rotX: 0,
-                    hp: startHp, maxHp: startHp, dead: false, kills: 0, deaths: 0 };
-    players[id] = pData;
-    spawnRemotePlayer(pData);                    // adds mesh to scene immediately
-    remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
-    // ── Attach weapon prop to bot mesh ────────────────────────────────────
-    const mesh = remoteMeshes[id];
-    if (mesh) {
-      armRemoteMesh(mesh, weaponId);
-    }
-
-    // Per-bot difficulty rolls
-    const w = WEAPONS.find(ww => ww.id === weaponId) || WEAPONS[0];
-    const diff = selectedDifficulty;
-    const tune = botTuning(diff);
-    let aimSkill   = tune.aimMin + Math.random() * tune.aimRand;
-    const reactionMs = tune.reactMin + Math.random() * tune.reactRand;
-    // Personality: weapon-matched mostly (70% hard / 80% expert), with off-roll variance for unpredictability
-    let personality = rollPersonality(weaponId, aiDifficulty(diff));
-    // 🎭 Drafted teammate overrides: signature aim + personality (clamped, never below rolled)
-    if (_playstyle) {
-      if (_playstyle.aim != null) aimSkill = Math.max(aimSkill, _playstyle.aim);
-      if (_playstyle.personality) personality = _playstyle.personality;
-    }
-    const botDPS = WEAPON_DPS_CACHE[weaponId] || 150;
-    gameBots.push({ id, team, weaponId, spawnWeaponId: weaponId, x: sx, z: sz, rotY: 0, hp: startHp, maxHp: startHp,
-                    // 🎭 Teammate playstyle flavor + which drafted character (if any) this bot is
-                    speedMult: (_playstyle && _playstyle.speedMult) || 1, playstyle: _playstyle, charId: tmId || null, skin: botSkin,
-                    // Every lobby regular can join a pad, including a full 10v10 roster.
-                    _lobbyVisitor: isLobbyVisitor,
-                    _wantsDuel: selectedModeConfig.type === 'lobby',
-                    // 🆕 Full loadout — bot will switch between these based on engagement range
-                    primaryId: weaponId, secondaryId: botSecondaryId,
-                    meleeId: botMeleeId, utilityId: botUtilityId,
-                    activeSlot: 'primary',          // 'primary' | 'secondary' | 'melee'
-                    nextUtilityAt: Date.now() + 6000 + Math.random() * 6000,
-                    utilityUsesLeft: 2,
-                    dead: false, state: 'chase',
-                    wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0,
-                    lastShot: Date.now() + Math.random() * tune.initialShotDelay, stuckTimer: 0,
-                    strafeDir: Math.random() < 0.5 ? 1 : -1,
-                    strafeFlipTimer: 0, tacTimer: 0, prevHp: 300, coverPt: null,
-                    // Difficulty fields
-                    difficulty: aiDifficulty(diff), nightmare: diff === 'nightmare', aimSkill, reactionMs, personality, dps: botDPS, tune,
-                    botAmmo: w.mag || 30, botMag: w.mag || 30, botReserve: (w.reserve === 0 ? 99999 : w.reserve) || 90,
-                    reloadUntil: 0,
-                    firstSeenAt: 0, lastSeenPos: null, lastSeenAt: 0,
-                    nextAbilityAt: Date.now() + 5000 + Math.random() * 8000,
-                    meleeChargeAbandonDist: 18,
-                    // EXPERT fields
-                    hitAndRunUntil: 0,        // timestamp: bot is in hit-and-run reposition
-                    hitAndRunTarget: null,    // {x, z} — destination for hit-and-run
-                    nextRunCheck: 0,          // throttle hit-and-run decisions
-                    currentTargetId: null,
-                    // Lazy-weapon fields
-                    y: selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, yVel: 0,   // vertical position + velocity (for air grenades)
-                    frostSlow: 100,           // 100 = full speed, 0 = frozen → instakill
-                    onLandMine: null });      // tracks which mine was triggering (prevents double-hit)
-
-    // Tell server so hit-detection events work and other players see bots
-    botList.push({ id, name, team: absTeam(team), weaponId, spawnX: sx, spawnZ: sz, hp: startHp, skin: botSkin });   // #48
-  };
-
-  for (let i = 0; i < allies;   i++) makeBot(i, 'ally');
-  for (let i = 0; i < enemies;  i++) makeBot(i, 'enemy');
-
-  // Lobby 13's cast stays on this client (#46): the hub is shared now, and every player
-  // sending their 37 would fill it with N×37 bodies. It's no-damage, so nobody else needs them.
-  if (selectedModeConfig.type !== 'lobby') for (let i = 0; i < botList.length; i += 60) socket.emit('spawnBots', botList.slice(i, i + 60));   // (the server takes 64 at a time)
-
-  // 🛋️ Lobby 13 is NOT a match — skip the entire match system (no initMatch /
-  // startMatchRound, no `match` object, no scoring/rounds/win logic). It's a
-  // standalone social hub; the cast just wanders and you organize your own duels.
-  if (selectedModeConfig.type === 'lobby') {
-    match = null;
-    inLobby = true;
-    const hud = document.getElementById('match-hud'); if (hud) hud.style.display = 'none';
-    updateLobbyServices();
-    for(const b of gameBots)if(b._lobbyVisitor){
-      const body=remoteMeshes[b.id];if(!body)continue;
-      const cv=document.createElement('canvas');cv.width=512;cv.height=96;
-      const ctx=cv.getContext('2d');ctx.textAlign='center';ctx.font='bold 32px Arial';ctx.fillStyle='#f2fffa';ctx.fillText(players[b.id].name,256,37);
-      ctx.font='20px Arial';ctx.fillStyle='#82c9b5';ctx.fillText(I18N.t('NPC VISITOR'),256,72);
-      const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:true}));
-      tag.scale.set(3,.56,1);tag.position.y=2.4;body.add(tag);
-    }
-    setTimeout(() => { try { showAnnouncement('THE NEXUS', 'Elevators on both sides · Training downstairs · Sky Deck upstairs', '#55c8ff', 3200); } catch (e) {} }, 600);
-    grantSpawnShield(0);
-    return;
-  }
-
-  inLobby = false;
-  initMatch();
-  const spawnedMatch=match;
-  holdForRoundStart();
-  setTimeout(() => {if(match===spawnedMatch)startMatchRound();}, 400 + (allies + enemies) * 40);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -41771,8 +41207,6 @@ function initRange() {
   rangeTargets = [];
   rangeStats = { shots: 0, hits: 0 };
   rangeSessionReset(); RANGE_DPS.state = 'idle';
-  activateMap('range');
-  scene.background.setHex(rangeMapGroup._skyColor);
   spawnRangeTargets();
   updateRangeHUD();
   const hud = document.getElementById('range-hud');
