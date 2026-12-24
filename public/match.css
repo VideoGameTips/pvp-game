@@ -43,3 +43,6 @@ body:has(#story-overlay:not([hidden])) :is(#spawn-shield, #match-hud) { visibili
 #zombie-prompt { position: fixed; left: 50%; bottom: 24%; transform: translateX(-50%); z-index: 70; padding: 8px 18px; border-radius: 9px; background: rgba(0, 0, 0, .72); border: 2px solid currentColor; font-size: 18px; font-weight: 700; pointer-events: none; }
 body.touch-ui #tower-goal { top: 118px; font-size: 15px; }
 @media (max-height: 440px) { body.touch-ui #tower-goal { top: 62px; } #story-overlay .face { width: 48px; height: 48px; } }
+
+/* the replay of how you were beaten: its own words stand where the kill list is */
+body.replaying :is(#killfeed, #msg-feed, #kills) { visibility: hidden; }

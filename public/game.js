@@ -23211,6 +23211,7 @@ function startKillReplay(killerId, weaponId) {
   window.PVP_KILLER_VIEW = true;                                                    // the ragdoll's falling-head camera gives way to this one
   document.body.classList.add('killcam-on');
   for (const id of ['death-screen', 'waiting-screen']) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+  document.body.classList.add('replaying');      // the lists are away while it runs (match.css)
   R.hiddenKids = camera.children.filter(c => c.visible && !c.isLight); for (const c of R.hiddenKids) c.visible = false;   // my own gun rides on the camera
   R.hiddenBodies = []; for (const id in remoteMeshes) { const m = remoteMeshes[id]; if (m && m.visible) { R.hiddenBodies.push(m); m.visible = false; } }
   R.ghost = makeKillcamActor(currentUser?.username || 'You', 'ally', mySkin, myHair); scene.add(R.ghost);
@@ -23238,6 +23239,7 @@ function endKillReplay() {
   if (R.ui) { for (const k of Object.keys(R.ui)) { const e = R.ui[k]; if (e && e.parentNode) e.parentNode.removeChild(e); } R.ui = null; }
   if (R.ghost) { scene.remove(R.ghost); try { disposeBody(R.ghost); } catch (e) {} R.ghost = null; }
   _disposeViewGun(R.gun); R.gun = null;
+  document.body.classList.remove('replaying');
   for (const c of R.hiddenKids) c.visible = true; R.hiddenKids = [];
   for (const m of R.hiddenBodies) { const id = Object.keys(remoteMeshes).find(k => remoteMeshes[k] === m); if (!id || players[id]?.dead !== true) m.visible = true; } R.hiddenBodies = [];
   for (const t of R.tracers) { if (t.mesh.parent) t.mesh.parent.remove(t.mesh); t.mesh.material.dispose(); } R.tracers.length = 0;
