@@ -1287,6 +1287,7 @@
     '😂 Fists are free. They have always been free. They will always be free.': '😂 拳头免费。一直免费。永远免费。',
     // ── p02 ──
     'Building the map…': '正在搭地图…',
+    '{n} fighters · every one for themselves': '{n} 个人 · 各打各的',
     // the lobby: signs, what you can walk up to, its panels
     'B1 · TRAINING COMPLEX': '地下一层 · 训练区', '1F · CENTRAL HUB': '一层 · 大厅', '2F · SKY DECK': '二层 · 天台', 'MAIN ENTRANCE': '正门', 'ELEVATOR': '电梯', 'Elevator': '电梯', 'Take the elevator': '坐电梯', 'You are on {floor}.': '你在{floor}。',
     'ARMORY': '军械库', 'weapons · skins · style': '武器 · 皮肤 · 打扮', 'Open the armory': '打开军械库', 'MAP GALLERY': '地图馆', 'Map Gallery': '地图馆', 'every map in play': '现在能玩的地图', 'Browse the map gallery': '看看地图', 'bundles · skins · donuts': '礼包 · 皮肤 · 甜甜圈', 'Browse the shop': '逛商店',
