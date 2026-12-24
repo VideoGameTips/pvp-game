@@ -3994,8 +3994,9 @@ if (ok && process.argv.includes('--match-finale')) {
     check(winningTeamMvp(null) === null, 'Draws have no winning team');
     match.forfeit = true;
     check(winningTeamMvp('ally') === null, 'Forfeits should not reveal an MVP');
+    matchRivals = { 'finale-enemy': { me: 1, them: 2 } };
     resetMatchRivals();
-    check(!Object.keys(matchScore).length && !Object.keys(matchDeaths).length, 'New matches must clear MVP stats');
+    check(![matchScore, matchDeaths, matchRivals].some(t => Object.keys(t).length), 'New matches must clear MVP stats and who beat whom');
     gameBots.pop(); delete players['finale-mate']; pvpMatch = null;
     match.forfeit = false;
     match.type = 'wave_dash';
@@ -5115,7 +5116,7 @@ if (ok && process.argv.includes('--finisher')) {
   if (locked[0] !== null || locked[1] === 'fp2_gold') out.issues.push('a finisher from a pack you do not own must not be equipped or play: ' + locked.join(' '));
   const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const m = serverSrc.match(/const FINISHER_IDS = new Set\(\[([^\]]*)\]\)/);
-  const serverIds = (m ? m[1].split(',').map(x => x.trim().replace(/^'|'$/g, '')).filter(Boolean) : []).concat(require(path.join(__dirname, '..', 'public', 'finisher-catalog.js')).ids);   // (the packs come from the shared list)
+  const serverIds = (m ? m[1].split(',').map(x => x.trim().replace(/^'|'$/g, '')).filter(Boolean) : []).concat(!/for \(const id of FINISHER_PACKS\.ids\) FINISHER_IDS\.add\(id\)/.test(serverSrc) ? [] : require(path.join(__dirname, '..', 'public', 'finisher-catalog.js')).ids);   // (the packs come from the shared list)
   if (!m || serverIds.slice().sort().join() !== out.ids.slice().sort().join()) out.issues.push('the server\'s FINISHER_IDS must match the client\'s FINISHERS: ' + serverIds.join(' '));
   console.log('finisher checks: ' + out.ids.length + ' finishers take the body from the ragdoll, move it their own way and put it back; Automatic is the ragdoll; other players\' choices play for their kills; server list matches');
   if (out.issues.length) { ok = false; console.log(out.issues.slice(0, 24).join('\n')); }
