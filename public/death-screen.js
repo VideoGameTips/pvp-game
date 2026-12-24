@@ -1,7 +1,7 @@
 // After your own death: who got you, with what, and when you are back. One card for every mode and every way to die (afterMyDeath, mode-rules.js).
 let deathCardClock = 0;
 // Ids that are not a thing of the game themselves: a move with one ('axe_chop'), its splash, its fire. What the player held is what counts.
-const HIT_BY = { axe: 'combat_axe', pan: 'frying_pan', shield: 'riot_shield', bee: 'bee_jar', sticker: 'sticker_blaster', rotten: 'potato_cannon', acid: 'acid_grenade', gatecrasher_beam: 'gatecrasher', flame: 'flamethrower', caustic: 'glassmaker' };
+const HIT_BY = { axe: 'combat_axe', pan: 'frying_pan', shield: 'riot_shield', bee: 'bee_jar', sticker: 'sticker_blaster', rotten: 'potato_cannon', acid: 'acid_grenade', gatecrasher_beam: 'gatecrasher', flame: 'flamethrower', caustic: 'dart_gun' };
 function hitBy(id) {      // → the id of the weapon, melee or item, or null
   for (let s = String(id || ''); s; s = s.slice(0, Math.max(0, s.lastIndexOf('_')))) {
     const real = HIT_BY[s] || s;

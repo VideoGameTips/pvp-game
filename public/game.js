@@ -23284,7 +23284,7 @@ function updateBullets(dt) {
                 const damage = Math.round(getClientWeaponDamage(b.weaponId) * (b.preciseHeadshot && wasHead ? headshotMultFor(b.weaponId) : 1) * projectileWallDamageScale(b,bestT));
                 reflectDamageToShooter(b.botId, b.weaponId, b.id, damage);
               } else if (piercesDefense || _mp !== 'parry') {
-                applyDotToPlayer(b.weaponId);
+                applyDotToPlayer(b.weaponId, b.botId);
                 // wasHead is known here, but bot damage is not scaled by
                 // location yet, so it is deliberately not passed as if it were.
                 botHitsMe(b.botId, b.weaponId, !!b.preciseHeadshot && wasHead, projectileWallDamageScale(b, bestT) < 1);
@@ -24617,13 +24617,13 @@ function reconcileEnvironmentHealth(data, currentHp) {
   const hp = Math.max(0,data.hp-pending);
   return data.healthEvent === 'heal' ? hp : Math.min(currentHp,hp);
 }
-function damagePlayerDOT(amount, deathWeapon) {
+function damagePlayerDOT(amount, deathWeapon, by = null) {      // by: whose fire or poison it is
   const me = players[myId];
   if (!me || isDead || isShielded() || isRiotShieldBlocking() || match?.type === 'range') return;
   applyEnvironmentDamage(amount, deathWeapon || 'firework_launcher');
   updateHealthHUD(me.hp);
   flashHitIndicator();
-  if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(deathWeapon || 'firework_launcher', null);
+  if (me.hp <= 0 && !isDead) applyBotDamageToPlayer(deathWeapon || 'firework_launcher', by && by !== myId && !friendlyFireBlocked(myId, by) ? by : null);
 }
 function updateBurnZones(dt) {
   const now = Date.now();
@@ -24666,8 +24666,8 @@ function updateBurnZones(dt) {
     const tickWeapon = z.tickWeapon || (z.molotov ? 'molotov_burn' : 'firework_launcher');
     if (pInside) {
       const wet = now < playerWetUntil && !z.acid;             // wet: a third of the heat, and nothing to catch
-      if (!z.theirs) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon);      // (whoever threw it deals the hits: theirs arrive as theirs)
-      if (z.molotov && !wet) playerFireUntil = now + (z.igniteDur || 10000); // catch fire
+      if (!z.theirs) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon, z.ownerId);      // (whoever threw it deals the hits: theirs arrive as theirs)
+      if (z.molotov && !wet) { playerFireUntil = now + (z.igniteDur || 10000); playerFireBy = z.ownerId; } // catch fire
     }
     if (z.theirs) continue;
     for (const foe of foesNear(z, z.radius, z.ownerId || myId)) {
@@ -24681,7 +24681,7 @@ function updateBurnZones(dt) {
   // doesn't double-dip with the heavy inside tick).
   if (now - _lastFireTick >= 1000) {
     _lastFireTick = now;
-    if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'molotov_fire');
+    if (!playerInMolotov && playerFireUntil > now) damagePlayerDOT(5, 'molotov_fire', playerFireBy);
     for (const bot of gameBots) {
       if (bot.dead || !(bot._fireUntil > now) || burnZones.some(z => z.molotov && Math.hypot(bot.x - z.x, bot.z - z.z) < z.radius)) continue;
       strikeById(bot.id, 'molotov_fire', { periodic: true });
@@ -24694,7 +24694,7 @@ function updateBurnZones(dt) {
 // adding a second burn, so holding the trigger on one person is no better than
 // tagging them once and moving on.
 const _dotTargets = {};        // botId/pid -> { until, dps, weaponId }
-let _playerDot = null;         // the same, for you
+let playerFireBy = null, _playerDot = null;         // the same, for you
 
 function applyDotOnHit(weaponId, targetPid) {
   if(weaponId==='flamethrower')return;
@@ -24707,14 +24707,14 @@ function applyDotOnHit(weaponId, targetPid) {
   _dotTargets[targetPid] = { until: Math.max(until, cur ? cur.until : 0),
                              dps: d.dps, weaponId: weaponId==='hellfire'?'hellfire_burn':w.burnOnHit ? 'flame_burn' : 'caustic_burn' };
 }
-function applyDotToPlayer(weaponId) {
+function applyDotToPlayer(weaponId, by) {
   if(weaponId==='flamethrower')return;
   const w = WEAPONS.find(x => x.id === weaponId);
   const d = w && (w.burnOnHit || w.poisonOnHit);
   if (!d) return;
   if (w.burnOnHit && Date.now() < playerWetUntil) return;       // wet: fire does not take
   const until = Date.now() + d.dur;
-  _playerDot = { until: Math.max(until, _playerDot ? _playerDot.until : 0), dps: d.dps,
+  _playerDot = { by, until: Math.max(until, _playerDot ? _playerDot.until : 0), dps: d.dps,
                  weaponId: w.burnOnHit ? 'flame_burn' : 'caustic_burn' };
 }
 let _lastDotTick = 0;
@@ -24732,7 +24732,7 @@ function updateDots() {
   }
   if (_playerDot) {
     if (_playerDot.until <= now) _playerDot = null;
-    else if (typeof damagePlayerDOT === 'function') damagePlayerDOT(_playerDot.dps, _playerDot.weaponId);
+    else if (typeof damagePlayerDOT === 'function') damagePlayerDOT(_playerDot.dps, _playerDot.weaponId, _playerDot.by);
   }
 }
 
@@ -25568,10 +25568,10 @@ function botHitsMe(botId, weaponId, head, wallPenetrated = false, reflectedDamag
 // else ever hears of it (the host's round would never end).
 let _localDeathAt = 0;
 function tellServerIDied(killerId, meta = {}) {
+  _localDeathAt = performance.now();      // (against bots too: the server's word for the same death used to come after ours, without a name on it)
   // (King of the Hill against bots too: left out, the server's copy of your health drained on from life to life, and then it
   // "killed" you while you were up)
   if (!mpMatch() && !(match?.type === 'br' && !match.cfg.squad)) return;
-  _localDeathAt = performance.now();
   socket.emit('iDied', {
     killerId: killerId || null,
     weapon: meta.weapon || null,
@@ -25648,7 +25648,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
     if(!window.PVP_FLAMES?.contact(myId))return false;
     damageOverride=10;_botHitHead=false;
   }
-  if (!isDead && !reflectedDamage && holdingReflectKatana() && botId && projectileWeaponSpec(weaponId) && !EXPLOSIVE_KINDS.has(projectileKind(weaponId))) {
+  if (!isDead && !reflectedDamage && players[myId]?.hp > 0 && holdingReflectKatana() && botId && projectileWeaponSpec(weaponId) && !EXPLOSIVE_KINDS.has(projectileKind(weaponId))) {
     const damage=damageOverride??Math.round(getClientWeaponDamage(weaponId)*(_botHitHead?headshotMultFor(weaponId):1));
     triggerDeflectImpact(_fallbackDeflectWorldPos());reflectDamageToShooter(botId,weaponId,null,damage);return;
   }
@@ -29090,7 +29090,7 @@ function _renderWeaponIcon(model,options={}) {
   return cv.toDataURL('image/png');
 }
 // Damage-over-time ids that are not items of their own borrow their gun's icon.
-const _KILLFEED_ICON_ALIAS = { rad_pulse_dot:'rad_pulse', flame_burn: 'flamethrower', caustic_burn: 'glassmaker', flame: 'flamethrower', gatecrasher_beam: 'gatecrasher', cyroclasm_laser: 'cyroclasm' };
+const _KILLFEED_ICON_ALIAS = { rad_pulse_dot:'rad_pulse', flame_burn: 'flamethrower', caustic_burn: 'dart_gun', flame: 'flamethrower', gatecrasher_beam: 'gatecrasher', cyroclasm_laser: 'cyroclasm' };
 // A small head with a red target on it: this kill was a headshot.
 const _HEAD_ICON = 'data:image/svg+xml;utf8,' + encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 23c0-5 3.5-7.5 8-7.5s8 2.500 8 7.500z' fill='#7d838c'/>" +
