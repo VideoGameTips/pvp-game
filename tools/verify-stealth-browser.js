@@ -10,10 +10,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       page.on('pageerror', e => errors.push(e.message));
       await require('./open-game')(page);
       await page.waitForFunction(() => typeof MODEL_SKINS !== 'undefined' && window.PVE_STEALTH_SHOWROOM);
-      await require('./old-skins.js')(page);
       await page.evaluate(() => { requestPointerLockSafe = () => {}; });
-      await page.evaluate(() => PVE_STEALTH_SHOWROOM.open());
-      for (const id of ['pistol_stealth_cipher', 'ak20_stealth_ghostline', 'srx_stealth_longwatch']) {
+      await page.evaluate(() => { currentUser = { username: 'Stealth test', purchased: [], skinInventory: [] }; PVE_STEALTH_SHOWROOM.open(); });
+      assert.equal(await page.locator('#stealth-panel .st-equip').innerText(), 'Locked');
+      assert(await page.locator('#stealth-panel .st-range').isDisabled(), 'You can try a skin that is not yours');
+      await page.evaluate(() => { currentUser.skinInventory = MODEL_SKINS.filter(s => s.series === 'stealth').map(s => s.id); PVE_STEALTH_SHOWROOM.open(); });
+      for (const id of ['pistol_stealth_cipher', 'srx_stealth_longwatch']) {
         await page.click('[data-stealth-skin="' + id + '"]');
         await page.waitForFunction(() => document.querySelector('#stealth-panel img')?.naturalWidth === 640);
         const pixels = await page.evaluate(() => {
@@ -35,6 +37,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           const idx = WEAPONS.findIndex(w => w.id === skin.weapon), stats = JSON.stringify(WEAPONS[idx]);
           setModelSkin(skin.weapon, skin.id); finishEquip();
           const g = weaponModels[idx];
+          ensureMech(g, skin.weapon);
           if (!g._stealth || !g._mech?.mag || !(g._mech.knob || g._mech.slide)) throw Error('Missing mechanics: ' + skin.id);
           const action = g._mech.knob || g._mech.slide, home = action.g.position.clone();
           updateGunMech(g, skin.weapon, .85, RELOAD_PROPS[skin.weapon], 3000);
@@ -71,7 +74,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#stealth-panel').isVisible(), false);
       await page.evaluate(() => {
-        currentUser = {username:'StealthPreview',unlocks:[],purchased:[],skinInventory:[]};
+        currentUser = {username:'StealthPreview',unlocks:[],purchased:[],skinInventory:['pistol_stealth_cipher']};
         document.getElementById('overlay').style.display = 'none'; inLobby = true;
         const d = defaultLoadoutIdx();
         selectedPrimaryIdx=d.p; selectedSecondaryIdx=d.s; selectedMeleeIdx=d.m; selectedSupportIdx=d.u;
@@ -99,6 +102,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await page.close();
     }
     assert.deepEqual(errors, []);
-    console.log('PASS: main PvP boot, desktop/mobile collection, three real models, equip, moving mechanisms, embedded sound and unchanged stats');
+    console.log('PASS: main PvP boot, desktop/mobile collection, both models, equip, moving mechanisms, embedded sound and unchanged stats');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

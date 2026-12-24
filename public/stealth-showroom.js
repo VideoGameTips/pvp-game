@@ -23,10 +23,13 @@
       <label class="st-rotation">Rotation<input aria-label="Weapon rotation" type="range" min="-180" max="180" value="${Math.round(yaw*180/Math.PI)}"></label></div>
       <div class="win-foot"><button type="button" class="btn main st-equip"></button><button type="button" class="btn st-range">Try in Range</button></div>`,{wide:true});
     const image=panel.querySelector('img'),slider=panel.querySelector('input'),button=panel.querySelector('.st-equip');
+    const locked=isCaseSkinLocked(skin);
     const paint=()=>{
       const model=preview(skin),src=_renderWeaponIcon(model,{large:true,yaw});if(src)image.src=src;
-      const on=equippedModelSkins[skin.weapon]===skin.id;
-      panel.querySelector('.st-state').textContent=on?'Equipped':'Available';button.textContent=on?'Equipped':'Equip';button.disabled=on;
+      const on=!locked&&equippedModelSkins[skin.weapon]===skin.id;
+      panel.querySelector('.st-state').textContent=locked?_caseHint(skin.id):on?'Equipped':'Available';
+      button.textContent=locked?'Locked':on?'Equipped':'Equip';button.disabled=locked||on;
+      panel.querySelector('.st-range').disabled=locked;
     };
     let queued=false,drag=null;
     const queue=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(panel.style.display!=='none'&&selected===skin.id)paint();});};
@@ -50,10 +53,12 @@
       const idx=WEAPONS.findIndex(w=>w.id===skin.weapon);
       if(WEAPONS[idx].slot==='secondary')selectedSecondaryIdx=idx;else selectedPrimaryIdx=idx;
       selectMode('range');
-      const run=++ticket;let tries=0;
+      const run=++ticket;let tries=0,there=false;
       const ready=()=>{
-        if(run!==ticket||selectedModeConfig!==GAME_MODE_CONFIGS.range)return;
-        if(match?.roundActive&&!countdownActive){activeSlot=WEAPONS[idx].slot||'primary';equipActiveSlot();return;}
+        const range=selectedModeConfig===GAME_MODE_CONFIGS.range;
+        if(run!==ticket||(there&&!range))return;
+        there=range;                                                   // (its map may still be on its way)
+        if(there&&match?.roundActive&&!countdownActive){activeSlot=WEAPONS[idx].slot||'primary';equipActiveSlot();return;}
         if(++tries<60)setTimeout(ready,200);
       };ready();
     };
