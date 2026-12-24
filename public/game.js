@@ -74592,6 +74592,7 @@ function endMatch(winner, reason, hostMvp) {
   // 🌐 Hand our match back to the server. Nothing used to send this, so a
   // finished player stayed parked in a dead private match until they closed the
   // tab — invisible to the lobby, and still occupying a match nobody was in.
+  if (!match.forfeit) window.PVP_RANKED?.report(winner === 'ally', winner == null);
   socket.emit('leaveMatch');
   // Restore OITC pistol damage override (if any)
   if (match._oitcOrigDmg != null) {
