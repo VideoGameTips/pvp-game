@@ -67436,21 +67436,6 @@ function botSideSpawn(idx, count, team) {
     const bunkerXs = DDAY_BUNKER_XS.slice(1); // bunkers 1, 2, 3
     return { x: bunkerXs[idx] || 0, z: DDAY_BUNKER_Z }; // near slit, inside bunker
   }
-  // 🛋️ Lobby 13: scatter the cast around the lounge (avoid the duel pit at x≈-22).
-  if (selectedModeConfig && selectedModeConfig.type === 'lobby') {
-    const ang = (idx / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.6;
-    const r = 6 + Math.random() * 18;
-    let x = Math.cos(ang) * r;
-    const z = Math.sin(ang) * r;
-    if (x < -14) x = -14 + Math.random() * 6; // keep them out of the duel pit
-    return { x, z };
-  }
-  // BR mode: scatter bots randomly around the perimeter of the big map
-  if (selectedModeConfig && selectedModeConfig.type === 'br') {
-    const ang = (idx / count) * Math.PI * 2 + Math.random() * 0.5;
-    const r = 90 + Math.random() * 20;
-    return { x: Math.cos(ang) * r, z: Math.sin(ang) * r };
-  }
   // Allies at z≈+32 (behind player); enemies at z≈-20 (close enough to navigate quickly)
   const isAlly = absTeam(team) === 'ally';   // sides are absolute: my side spawns where my team does (#48)
   // Use a wider spread floor so 1v1 / 1v2 don't stack everyone on x=0
