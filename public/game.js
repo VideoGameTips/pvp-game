@@ -11279,6 +11279,14 @@ function cyclePlayerView() {
   PLAYER_VIEW.mode = modes[(modes.indexOf(PLAYER_VIEW.mode) + 1) % modes.length];
   showAnnouncement(PLAYER_VIEW.mode.toUpperCase() + ' PERSON', '', '#a8d9ff', 1000);
 }
+// How far a camera can stand from the target in that direction before a wall or the ground is in its way (m).
+function roomBehind(target, offset) {
+  const way = offset.clone().normalize(), ray = new THREE.Ray(target, way), at = new THREE.Vector3(), land = MAP_TERRAIN[activeMapName] || (() => MAP_VOID[activeMapName] ? -1e9 : 0);
+  let distance = offset.length();
+  for (const box of wallColliders) if (ray.intersectBox(box, at)) distance = Math.min(distance, Math.max(.15, at.distanceTo(target) - .25));
+  for (let d = .4; d < distance; d += .4) if (target.y + way.y * d < land(target.x + way.x * d, target.z + way.z * d) + .3) return Math.max(.15, d - .4);
+  return distance;
+}
 function updatePlayerView(dt) {
   if (PLAYER_VIEW.actor) PLAYER_VIEW.actor.visible = false;
   if (pilotedVehicle?.vv) return window.PVP_VEHICLES.viewCamera();
@@ -11314,12 +11322,7 @@ function updatePlayerView(dt) {
   const offset = PLAYER_VIEW.mode === 'third'
     ? forward.clone().multiplyScalar(-3.6).add(new THREE.Vector3(Math.cos(euler.y) * .65, .9, -Math.sin(euler.y) * .65))
     : new THREE.Vector3(-Math.sin(euler.y) * 4, 1.1, -Math.cos(euler.y) * 4);
-  const ray = new THREE.Ray(target, offset.clone().normalize());
-  let distance = offset.length();
-  for (const box of wallColliders) {
-    const hit = ray.intersectBox(box, new THREE.Vector3());
-    if (hit) distance = Math.min(distance, Math.max(.15, hit.distanceTo(target) - .25));
-  }
+  const distance = roomBehind(target, offset);
   if (distance < .75) { actor.visible = false; return camera; }
   c.position.copy(target).add(offset.setLength(distance));
   if (PLAYER_VIEW.mode === 'second') c.lookAt(target);
@@ -25364,7 +25367,7 @@ function enterSpectator() {
   if (window.PVP_RAGDOLL?.controlling) return;
   spectatorState ||= { idx: 0, lastSwitch: 0 };
   hideHeldModels();
-  if (outOfLives()) releasePointer();          // for PLAY AGAIN and LEAVE
+  if (outOfLives() || match?.cfg.squad) releasePointer();          // for its buttons
   showSpectatorHUD();
   updateSpectatorHUD();
 }
@@ -25394,8 +25397,10 @@ function updateSpectatorCamera(dt) {
   // Clamp idx in case allies died
   if (spectatorState.idx >= allies.length) spectatorState.idx = 0;
   const ally = allies[spectatorState.idx];
-  camera.position.set(ally.x, (ally.y || 0) + 1.65, ally.z);
-  camera.rotation.set(players[ally.id]?.rotX || 0, ally.rotY - Math.PI, 0, 'YXZ');
+  // Over their shoulder; through their eyes only where there is no room behind them.
+  const eye = new THREE.Vector3(ally.x, (ally.y || 0) + 1.65, ally.z), yaw = (remoteMeshes[ally.id]?.rotation.y || 0) - Math.PI, back = new THREE.Vector3(Math.sin(yaw) * 3.4, .7, Math.cos(yaw) * 3.4), room = roomBehind(eye, back);
+  const near = room < .9, goal = near ? eye : eye.clone().add(back.setLength(room)), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(near ? players[ally.id]?.rotX || 0 : -.12, yaw, 0, 'YXZ')), soft = camera.position.distanceTo(goal) < 6 ? Math.min(1, dt * 9) : 1;
+  camera.position.lerp(goal, soft); camera.quaternion.slerp(turn, soft);
 }
 function showSpectatorHUD() {
   let hud = document.getElementById('spectator-hud');
@@ -25419,8 +25424,8 @@ function updateSpectatorHUD() {
   if (allies.length === 0) { say(out ? 'You are out' : 'Waiting for next round'); return; }
   spectatorState.idx%=allies.length;
   const ally = allies[spectatorState.idx];
-  const name = players[ally.id]?.name || 'Ally';
-  say(out ? `You are out · ${allies.length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
+  const name = players[ally.id]?.name || 'Ally', wait = modeRules().back?.()?.say?.();
+  say(wait ? `${wait} · Watching ${name}` : out ? `You are out · ${allies.length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
 }
 
 // Client-side bot damage to player (applies immediately; server also processes for auth)
@@ -28674,7 +28679,7 @@ function startMatchRound() {
 // pickups, abilities, care packages, kills, tips — is a feed line only (#29).
 // Matched on the English text, which is what callers pass before i18n translates it.
 // '💀 ELIMINATED' is you being knocked out of the match. (A kill YOU made has the kill list, the marker and the sound: no line.)
-const MOMENT_RE = /^(JUGGERNAUT|SQUAD KING|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|GET READY|GO!)/;      // (a match that begins has its own big GO! already)
+const MOMENT_RE = /^(JUGGERNAUT|ROUND |VICTORY|DEFEAT|YOUR TEAM WINS|ENEMY WINS|YOU DIED|💀 ELIMINATED|⚔️ DUEL|TIEBREAKER|WAVE |FINAL WAVE|GET READY|GO!)/;      // (a match that begins has its own big GO! already)
 const plainWords = s => String(s ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s+/u, '');     // no picture of an emoji in front
 function showAnnouncement(text, sub, color, duration) {
   const big = MOMENT_RE.test(String(text || '')); text = plainWords(text);

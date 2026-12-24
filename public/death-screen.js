@@ -27,8 +27,8 @@ function showDeathCard(killerId, way) {
   } else if (info.weapon && window.PVP_VEHICLES?.weaponName(info.weapon)) facts.push(T(window.PVP_VEHICLES.weaponName(info.weapon)));
   if (info.cause === 'hazard' && info.label) facts.push(T(info.label));
   if (info.head) facts.push(T('Headshot'));
-  const at = other && remoteMeshes[killerId]?.position;
-  if (at) facts.push(Math.round(Math.hypot(camera.position.x - at.x, camera.position.z - at.z)) + ' m');
+  const at = other && remoteMeshes[killerId]?.position, me = KILLER_VIEW.active ? KILLER_VIEW.savedPos : camera.position;      // (the camera may be theirs already)
+  if (at) facts.push(Math.round(Math.hypot(me.x - at.x, me.z - at.z)) + ' m');
   for (const tag of (info.tags || []).slice(0, 2)) if (!/^(FELL|HEADSHOT)$/i.test(tag)) facts.push(T(tag));
   line.append(facts.join(' · '));
   // The third: what happens next.
@@ -37,7 +37,7 @@ function showDeathCard(killerId, way) {
     const t = performance.now() - t0;
     if (!isDead || !match || match.over || isLoadoutOpen() || (!stays && t > 4500)) { hideDeathCard(); return; }
     next.textContent = way.ms ? T('Back in {n} s', { n: Math.max(1, Math.ceil((way.ms - t) / 1000)) }) + (way.lives ? ' · ' + (way.lives === 1 ? T('1 life left') : T('{n} lives left', { n: way.lives })) : '')
-      : way.pick ? T('Back soon. You can change your gear') : way.text ? T(way.text) : way.nextRound ? T('You are back next round') : way.watch ? T('No lives left. See who wins') : '';
+      : way.say ? way.say() : way.pick ? T('Back soon. You can change your gear') : way.text ? T(way.text) : way.nextRound ? T('You are back next round') : way.watch ? T('No lives left. See who wins') : '';
     // Grey behind it, but not over somebody else's eyes.
     dim.style.display = stays && !KILLCAM.active && !KILLER_VIEW.active ? 'block' : 'none';
   };

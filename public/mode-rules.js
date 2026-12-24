@@ -274,14 +274,14 @@ MODE_RULES.ffa = {
 MODE_RULES.br = {
   enter() { standInTheOpen(brSpawnSpot()); },
   botBack: () => false,
-  back: () => match.cfg.squad ? null : match.lives[myId] > 0
+  back: () => match.cfg.squad ? { say: PVP_SQUAD.wait, watch: 3000 } : match.lives[myId] > 0
     ? { ms: 4000, lives: match.lives[myId], shield: 3000, place: MODE_RULES.br.enter }
     : { watch: 3000 },
   init() { match.lives[myId] = match.cfg.livesPerPlayer || 3; },
   start() {
     const lives = match.cfg.livesPerPlayer || 3;
     for (const b of gameBots) match.lives[b.id] = lives;
-    showAnnouncement('KING OF THE HILL', `${gameBots.length + 1} players · ${lives} lives each · last alive wins`, '#ffaa44', 3200);
+    if (!match.cfg.squad) showAnnouncement('KING OF THE HILL', `${gameBots.length + 1} players · ${lives} lives each · last alive wins`, '#ffaa44', 3200);
   },
   kill(id) {
     if (match.cfg.squad) return;
