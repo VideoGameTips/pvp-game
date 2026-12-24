@@ -52436,7 +52436,7 @@ function playChosenFinisher(targetId, id, killerId) {
 function previewFinisher(id) {
   if (!gameStarted) return false;
   const key = 'finisher_preview';
-  dropBody(key);
+  removeBody(key);
   const fwd = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
   const x = camera.position.x + fwd.x * 5.5, z = camera.position.z + fwd.z * 5.5;
   const y = typeof botGroundYAt === 'function' ? botGroundYAt(x, z, camera.position.y - 1.65, 1.2, 4) : camera.position.y - 1.65;
@@ -56767,7 +56767,7 @@ socket.on('playerJoined', p => {
 });
 socket.on('playerLeft',   id => {
   delete players[id];
-  dropBody(id);
+  removeBody(id);
   opponentLeft(id);
 });
 // A real opponent who leaves an elimination match — quits, closes the tab, drops — used to
@@ -56884,7 +56884,7 @@ socket.on('matchRoster', ({ matchId, players: roster, mvpRank }) => {
   for (const b of gameBots) localOnly.add(b.id);
   for (const pid of Object.keys(remoteMeshes)) {
     if (pid === myId || roster[pid] || localOnly.has(pid)) continue;
-    dropBody(pid);
+    removeBody(pid);
     delete players[pid];
   }
   // And pick up anyone already in the match we just walked into.
@@ -57399,7 +57399,7 @@ function armableWeaponOf(p) {
 // Everything a discarded body owns. scene.remove() only unlinks it: the
 // geometries and materials stay on the GPU until the page is closed, and a
 // character is about 35 meshes.
-function dropBody(id) {                           // somebody is gone: out of the scene, and out of the graphics memory
+function removeBody(id) {                           // somebody is gone: out of the scene, and out of the graphics memory
   const m = remoteMeshes[id]; if (!m) return;
   scene.remove(m); disposeBody(m); delete remoteMeshes[id];
 }
@@ -61961,7 +61961,7 @@ function spawnGameBots() {
     socket.emit('despawnBots', gameBots.map(b => b.id));
   }
   for (const bot of gameBots) {
-    dropBody(bot.id);
+    removeBody(bot.id);
     if (bot._bubble) { bot._bubble.remove(); bot._bubble = null; }
     delete players[bot.id];
   }
@@ -62831,7 +62831,7 @@ function zombieStoryCleanup() {
 function zombieRemove(bot) {
   if (!bot) return;
   const i = gameBots.indexOf(bot); if (i >= 0) gameBots.splice(i, 1);
-  dropBody(bot.id);
+  removeBody(bot.id);
   delete players[bot.id];
   if (socket && socket.connected) socket.emit('despawnBots', [bot.id]);
 }
@@ -64034,14 +64034,14 @@ function reconcileBotEntities() {
     const p = players[pid];
     if (!p) {
       botDiag('stale-body', pid + ' has no player entry; removing the body');
-      dropBody(pid);
+      removeBody(pid);
       continue;
     }
     // Someone else's bot is legitimately un-simulated here — the host drives it
     // and we just receive positions. Only OUR OWN orphans are a fault.
     if (p.isBot && p.ownerId === myId) {
       botDiag('unsimulated-bot', pid + ' is our bot but missing from gameBots; removing and despawning');
-      dropBody(pid);
+      removeBody(pid);
       delete players[pid];
       if (socket && socket.connected) socket.emit('despawnBots', [pid]);
     }
@@ -66866,7 +66866,7 @@ function teardownMatchWorld() {
   pvpMatch = null; // else the next non-lobby mode spawns the previous lobby's bot counts
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   for (const bot of gameBots) {
-    dropBody(bot.id);
+    removeBody(bot.id);
     if (bot._bubble) { bot._bubble.remove(); bot._bubble = null; }
     delete players[bot.id];
   }
