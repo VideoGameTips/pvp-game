@@ -47445,11 +47445,17 @@ function updateEquipAnim() {
   _equipStep(e, t);
 }
 
+// A turn about an axis, or a tip by three angles, for this moment only (four of them go round and round).
+const _eqTurns = Array.from({ length: 4 }, () => new THREE.Quaternion()), _eqEuler = new THREE.Euler();
+let _eqTurnAt = 0;
+const _eqTurn = (axis, angle) => _eqTurns[_eqTurnAt++ & 3].setFromAxisAngle(axis, angle);
+const _eqTip = (x, y, z) => _eqTurns[_eqTurnAt++ & 3].setFromEuler(_eqEuler.set(x, y, z));
 function _equipStep(e, t) {
   const now = performance.now() / 1000;
   for (const p of e.ps) {
     const { c, h } = p;
     c.visible = true;
+    c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);      // where it rests; each way of arriving says what is different on the way
     switch (e.type) {
       case 'tenpiece': {
         // One piece at a time: nothing until its turn, then it flies in tumbling, speeding up, and slams home. Every landing
@@ -47459,11 +47465,11 @@ function _equipStep(e, t) {
         const k = _eqClamp(u), away = 1 - k * k;
         const from = _eqV.fromArray(T.from[i]);
         const mid = e.ten[i].c;
-        const turn = new THREE.Quaternion().setFromAxisAngle(_eqAxis.fromArray(T.axis[i]).normalize(), away * 2.6);
-        c.position.copy(h.p).sub(mid);
+        const turn = _eqTurn(_eqAxis.fromArray(T.axis[i]).normalize(), away * 2.6);
+        c.position.sub(mid);
         if (i === 9) c.position.multiplyScalar(1 + away * 2.2);          // the sprinkles close in from a cloud
         c.position.applyQuaternion(turn).add(mid).addScaledVector(from, away);
-        c.quaternion.copy(turn).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(turn).multiply(h.q);
         for (let j = i + (u >= 1 ? 1 : 0); j < T.from.length; j++) {
           const since = t - (T.first + j * T.gap + T.flight);
           if (since > 0 && since < 0.07) c.position.addScaledVector(_eqAxis.fromArray(T.from[j]).normalize(), -0.012 * Math.sin(Math.PI * since / 0.07));
@@ -47474,12 +47480,11 @@ function _equipStep(e, t) {
         const check = Math.sin(Math.PI * _eqClamp((t - .18) / .64));
         const a = DEFAULT_EQUIP_POSES[e.profile] || DEFAULT_EQUIP_POSES.rack;
         const compact = e.melee || e.support ? .35 : 1;
-        const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-          (-.42 * back + a[0] * check) * compact, (.18 * back + a[1] * check) * compact, (.25 * back + a[2] * check) * compact));
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(rot).add(e.ctr);
+        const rot = _eqTip((-.42 * back + a[0] * check) * compact, (.18 * back + a[1] * check) * compact, (.25 * back + a[2] * check) * compact);
+        c.position.sub(e.ctr).applyQuaternion(rot).add(e.ctr);
         c.position.y -= .20 * back * compact;
         c.position.z += .10 * back * compact + (e.profile === 'pump' ? .045 * check : 0);
-        c.quaternion.copy(rot).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(rot).multiply(h.q);
         if (e.action && e.action.g === c) {
           const pull = Math.sin(Math.PI * _eqClamp((t - .20) / .50));
           c.position.add(new THREE.Vector3(0, 0, .038 * pull).applyQuaternion(rot));
@@ -47497,14 +47502,12 @@ function _equipStep(e, t) {
         const L = Math.max(0.05, e.box.max.z - e.box.min.z);
         const k = _eqEase(_eqClamp(t));
         const back = 1 - k;
-        const rot = new THREE.Quaternion().setFromEuler(
-          new THREE.Euler(-0.85 * back, 0.45 * back, 0.60 * back));
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(rot).add(e.ctr);
+        const rot = _eqTip(-0.85 * back, 0.45 * back, 0.60 * back);
+        c.position.sub(e.ctr).applyQuaternion(rot).add(e.ctr);
         c.position.x += 0.34 * L * back;
         c.position.y -= 1.15 * L * back;
         c.position.z += 0.20 * L * back;
         c.quaternion.copy(rot).multiply(h.q);
-        c.scale.copy(h.s);
         break; }
       case 'assemble': {
         // Drift, then fuse: every shard hangs in space around where the weapon
@@ -47513,9 +47516,9 @@ function _equipStep(e, t) {
         far.y += Math.sin(now * 3 + p.phase) * 0.008;
         const k = _eqEase(_eqClamp((t - 0.30 - p.delay * 0.35) / 0.35));
         c.position.copy(far).lerp(h.p, k);
-        const drift = new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * (now * 1.6 + p.phase));
+        const drift = _eqTurn(p.spin, (1 - k) * (now * 1.6 + p.phase));
         c.quaternion.copy(p.rq).multiply(drift).slerp(h.q, k);
-        c.scale.copy(h.s).multiplyScalar(0.55 + 0.45 * k);
+        c.scale.multiplyScalar(0.55 + 0.45 * k);
         break; }
       case 'donutbuild': {
         // The Glazer / Ring King. Beat 1: the plain pieces slam in from every
@@ -47531,23 +47534,23 @@ function _equipStep(e, t) {
           const k = _eqEase(_eqClamp((t - D.ringStart) / D.ringLen));
           const pop = _eqBack(_eqClamp((t - D.ringPop) / 0.10));
           const seat = 1 + 0.16 * Math.sin(_eqClamp((t - 0.80) / 0.14) * Math.PI);   // a little thump as it lands
-          const spin = new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * Math.PI * 2 * 2.5);
-          const wob = new THREE.Quaternion().setFromAxisAngle(_EQ_X, Math.sin(k * Math.PI * 3) * (1 - k) * 0.7);
+          const spin = _eqTurn(_EQ_Z, (1 - k) * Math.PI * 2 * 2.5);
+          const wob = _eqTurn(_EQ_X, Math.sin(k * Math.PI * 3) * (1 - k) * 0.7);
           c.quaternion.copy(tiltQ).multiply(wob).multiply(spin).multiply(h.q);
-          c.scale.copy(h.s).multiplyScalar(Math.max(0.001, pop) * seat);
+          c.scale.multiplyScalar(Math.max(0.001, pop) * seat);
         } else {
           const k = _eqClamp((t - p.t0) / D.coreLen);
           const since = t - p.land;
           // Tumbling hard the whole way in, and only snapping true at the hit.
-          const drift = new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * (7 + p.phase));
+          const drift = _eqTurn(p.spin, (1 - k) * (7 + p.phase));
           c.quaternion.copy(p.rq).multiply(drift).slerp(tiltQ.clone().multiply(h.q), k * k);
           // A squash on impact: swells past size and snaps back.
-          c.scale.copy(h.s).multiplyScalar((0.55 + 0.45 * k) * (since >= 0 ? 1 + 0.35 * Math.exp(-since / 0.045) : 1));
+          c.scale.multiplyScalar((0.55 + 0.45 * k) * (since >= 0 ? 1 + 0.35 * Math.exp(-since / 0.045) : 1));
         }
         break; }
       case 'donutfold': {
         const k = _eqEase(_eqClamp((t - p.foldStart) / .48));
-        const rotation = new THREE.Quaternion().setFromAxisAngle(p.foldAxis, p.foldAngle * (1-k));
+        const rotation = _eqTurn(p.foldAxis, p.foldAngle * (1-k));
         c.position.copy(p.packedPosition).lerp(h.p,k);
         c.quaternion.copy(rotation).multiply(h.q);
         c.scale.copy(p.packedScale).lerp(new THREE.Vector3(1,1,1),k).multiply(h.s);
@@ -47556,42 +47559,36 @@ function _equipStep(e, t) {
       case 'unfold': {
         // Folded flat, then opened out a panel at a time, back to front.
         const k = _eqEase(_eqClamp((t - p.delay * 0.6) / 0.4));
-        c.position.copy(h.p);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, (1 - k) * Math.PI * 0.5));
+        c.quaternion.multiply(_eqTurn(_EQ_X, (1 - k) * Math.PI * 0.5));
         c.scale.set(h.s.x, h.s.y * Math.max(0.02, k), h.s.z);
         break; }
       case 'build': {
         // Dropped in from above and stacked, bottom first, each one bouncing.
         const k = _eqClamp((t - p.delay * 0.7) / 0.3);
         c.visible = k > 0;
-        c.position.copy(h.p);
         c.position.y += (1 - _eqBounce(k)) * 0.22;
-        c.quaternion.copy(h.q); c.scale.copy(h.s);
         break; }
       case 'pixelate': {
         // Pixels popping in, in no order at all.
         const k = _eqClamp((t - p.delay * 0.75) / 0.2);
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, _eqBack(k)));
+        c.scale.multiplyScalar(Math.max(0.001, _eqBack(k)));
         break; }
       case 'warp': {
         // Out of a portal: collapsed into the ring's centre, then unfolding
         // outward with a twist while the ring spins down behind it.
         const k = _eqEase(_eqClamp((t - 0.15 - p.delay * 0.2) / 0.55));
         c.position.copy(e.ctr).lerp(h.p, k);
-        c.quaternion.copy(h.q).premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * 3.0));
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.quaternion.premultiply(_eqTurn(_EQ_Z, (1 - k) * 3.0));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'flip': {
         // Tossed up out of the hand, two turns end over end, and caught. Two
         // whole turns so it lands the right way round.
         const k = _eqOut(t), arc = Math.sin(Math.PI * t);
-        c.position.copy(h.p);
         c.position.y += arc * 0.11;
         c.position.z -= arc * 0.03;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, -k * Math.PI * 4));
-        c.scale.copy(h.s);
+        c.quaternion.multiply(_eqTurn(_EQ_X, -k * Math.PI * 4));
         break; }
       case 'balisong': {
         if (c === e.model._pivot) {
@@ -47603,11 +47600,9 @@ function _equipStep(e, t) {
           const roll  = Math.sin(t * Math.PI * 3.0) * 0.95 * env;
           const yaw   = Math.sin(t * Math.PI * 2.0 + 0.6) * 0.55 * env;
           const pitch = Math.sin(t * Math.PI * 4.0) * 0.40 * env;
-          c.position.copy(h.p);
           c.position.x += Math.sin(t * Math.PI * 3.0) * 0.022 * env;
           c.position.y += Math.abs(Math.sin(t * Math.PI * 3.0)) * 0.028 * env;
-          c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll)));
-          c.scale.copy(h.s);
+          c.quaternion.multiply(_eqTip(pitch, yaw, roll));
           break;
         }
         // The two handles flip round the blade on their pins, the second
@@ -47616,16 +47611,13 @@ function _equipStep(e, t) {
         const lag = p.i ? 0.14 : 0;
         const k = _eqOut(_eqClamp((t - lag) / (1 - lag)));
         const ang = (1 - k) * Math.PI + k * Math.PI * 4 * (p.i ? -1 : 1);
-        c.position.copy(h.p);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, ang));
-        c.scale.copy(h.s);
+        c.quaternion.multiply(_eqTurn(_EQ_X, ang));
         break; }
       case 'ignite': {
         // The blade runs out of the hilt, overshoots a hair, settles, and
         // then hums -- a flicker in its width.
         const k = _eqClamp(t / 0.55);
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
         c.scale.set(h.s.x * (t > 0.55 ? 1 + Math.sin(now * 90) * 0.05 : 1), h.s.y,
                     h.s.z * Math.max(0.01, _eqBack(k)));
         break; }
@@ -47633,8 +47625,8 @@ function _equipStep(e, t) {
         // FFA Legend AK: it rises out of an eruption of fire, back to front,
         // each piece overshooting a hair as it arrives.
         const k = _eqBack(_eqClamp((t - p.delay * 0.45) / 0.45));
-        c.position.copy(h.p); c.position.y -= (1 - k) * 0.28;
-        c.quaternion.copy(p.rq).slerp(h.q, _eqClamp(k)); c.scale.copy(h.s);
+        c.position.y -= (1 - k) * 0.28;
+        c.quaternion.copy(p.rq).slerp(h.q, _eqClamp(k));
         break; }
       case 'cube': {
         // FFA Legend Pistol: packed inside a black cube until its faces fold
@@ -47643,15 +47635,14 @@ function _equipStep(e, t) {
         c.visible = t > 0.38;
         c.position.copy(e.ctr).lerp(h.p, k);
         c.quaternion.copy(p.rq).slerp(h.q, k);
-        c.scale.copy(h.s).multiplyScalar(0.05 + 0.95 * k);
+        c.scale.multiplyScalar(0.05 + 0.95 * k);
         break; }
       case 'forge': {
         // FFA Legend SG8: forged. It is all there from the start, red hot,
         // jumping under three hammer blows, and cools to black.
         let jolt = 0;
         for (const tb of [0.2, 0.4, 0.6]) jolt += Math.exp(-Math.pow((t - tb) / 0.025, 2));
-        c.position.copy(h.p); c.position.y -= jolt * 0.010;
-        c.quaternion.copy(h.q); c.scale.copy(h.s);
+        c.position.y -= jolt * 0.010;
         break; }
       case 'meteor': {
         // FFA Legend SR-X: the pieces rain down from far out in front,
@@ -47660,8 +47651,7 @@ function _equipStep(e, t) {
         c.visible = k > 0;
         const from = h.p.clone().add(new THREE.Vector3((p.dir.x) * 0.05, 0.45, -0.35));
         c.position.copy(from).lerp(h.p, k * k);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * 5));
-        c.scale.copy(h.s);
+        c.quaternion.multiply(_eqTurn(p.spin, (1 - k) * 5));
         break; }
       case 'vortex': {
         // FFA Legend Vector: a fiery vortex -- every piece spirals in round the
@@ -47669,33 +47659,32 @@ function _equipStep(e, t) {
         const k = _eqEase(_eqClamp((t - p.delay * 0.35) / 0.6));
         const r = (1 - k) * 0.18, a = (1 - k) * Math.PI * 4 + p.phase;
         c.position.set(h.p.x + Math.cos(a) * r, h.p.y + Math.sin(a) * r, h.p.z + (1 - k) * 0.05);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * 6));
-        c.scale.copy(h.s).multiplyScalar(0.4 + 0.6 * k);
+        c.quaternion.multiply(_eqTurn(_EQ_Z, (1 - k) * 6));
+        c.scale.multiplyScalar(0.4 + 0.6 * k);
         break; }
       case 'hellflip': {
         // FFA Legend Knife: thrown up and drilled round three times about its
         // own length, then back into the hand.
-        const q = new THREE.Quaternion().setFromAxisAngle(_EQ_Z, _eqOut(t) * Math.PI * 6);
+        const q = _eqTurn(_EQ_Z, _eqOut(t) * Math.PI * 6);
         const arc = Math.sin(Math.PI * _eqClamp(t / 0.9));   // lands at 90%, so the end never snaps
-        q.premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, arc * 0.5));
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(q).add(e.ctr);
+        q.premultiply(_eqTurn(_EQ_X, arc * 0.5));
+        c.position.sub(e.ctr).applyQuaternion(q).add(e.ctr);
         c.position.y += arc * 0.12;
-        c.quaternion.copy(q).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(q).multiply(h.q);
         break; }
       case 'bowform': {
         // FFA Legend Bow: it starts as the riser alone, one dark piece. Two strings fold out of
         // it, then the wings snap open and settle into the limbs, and the arrow lights last.
         const role = c.userData.bowRole, sd = c.userData.bowSide || 1;
-        c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);
         if (role === 'string') {
           const k = _eqEase(_eqClamp((t - 0.18) / 0.26));
           c.visible = k > 0.001;
-          c.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, -sd * (1 - k) * 1.5));
+          c.quaternion.multiply(_eqTurn(_EQ_X, -sd * (1 - k) * 1.5));
           c.scale.multiplyScalar(Math.max(0.001, k));
         } else if (role === 'limb') {
           const k = _eqBack(_eqClamp((t - 0.44) / 0.30));
           c.visible = k > 0.001;
-          c.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, sd * (1 - k) * 1.7));
+          c.quaternion.multiply(_eqTurn(_EQ_Z, sd * (1 - k) * 1.7));
           c.scale.multiplyScalar(Math.max(0.001, 0.15 + 0.85 * Math.max(0, k)));
         } else if (role === 'arrow') {
           const k = _eqEase(_eqClamp((t - 0.78) / 0.16));
@@ -47708,9 +47697,9 @@ function _equipStep(e, t) {
         // coming together from a little way off and turning into place.
         const k = _eqEase(_eqClamp((t - 0.16 - p.delay * 0.44) / 0.26));
         c.visible = k > 0.001;
-        c.position.copy(h.p).addScaledVector(p.dir, (1 - k) * 0.05);
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * 1.2));
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.position.addScaledVector(p.dir, (1 - k) * 0.05);
+        c.quaternion.multiply(_eqTurn(p.spin, (1 - k) * 1.2));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'foldout': {
         // FFA Legend SG8: every piece starts laid out flat on a glowing sheet (side-on, three
@@ -47725,7 +47714,7 @@ function _equipStep(e, t) {
         c.position.copy(flat).lerp(h.p, k);
         c.position.z += Math.sin(Math.PI * k) * 0.07;
         c.quaternion.slerpQuaternions(R.clone().multiply(h.q), h.q, k);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, appear));
+        c.scale.multiplyScalar(Math.max(0.001, appear));
         break; }
       case 'leafstorm': {
         // FFA Legend Katana: there is no blade while the black leaf-tornado builds. It forms
@@ -47733,23 +47722,22 @@ function _equipStep(e, t) {
         const k = _eqEase(_eqClamp((t - 0.24 - p.delay * 0.36) / 0.24));
         c.visible = k > 0.001;
         c.position.set(e.ctr.x, e.ctr.y, h.p.z).lerp(h.p, k);
-        c.quaternion.copy(h.q).premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, (1 - k) * 4));
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.quaternion.premultiply(_eqTurn(_EQ_Z, (1 - k) * 4));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'unsheathe': {
         // FFA Legend Katana: drawn from a black scabbard; the blade itself
         // does not move -- the scabbard is what leaves.
-        c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);
         break; }
       case 'slam': {
         // FFA Legend Bat: dropped from above, tipped back, and slammed down --
         // a small bounce, and a ring of fire running out from the impact.
         const fall = _eqClamp(t / 0.55);
         const y = t < 0.55 ? (1 - fall * fall) * 0.30 : Math.exp(-(t - 0.55) * 14) * Math.abs(Math.sin((t - 0.55) * 30)) * 0.03;
-        const q = new THREE.Quaternion().setFromAxisAngle(_EQ_X, t < 0.55 ? (1 - fall) * 0.9 : 0);
-        c.position.copy(h.p).sub(e.ctr).applyQuaternion(q).add(e.ctr);
+        const q = _eqTurn(_EQ_X, t < 0.55 ? (1 - fall) * 0.9 : 0);
+        c.position.sub(e.ctr).applyQuaternion(q).add(e.ctr);
         c.position.y += y;
-        c.quaternion.copy(q).multiply(h.q); c.scale.copy(h.s);
+        c.quaternion.copy(q).multiply(h.q);
         break; }
       case 'blackhole': {
         // Singularity Knife: pulled out of a black hole -- every piece stretched
@@ -47757,7 +47745,7 @@ function _equipStep(e, t) {
         const k = _eqEase(_eqClamp((t - 0.2 - p.delay * 0.25) / 0.38)), st = 1 - k, sc = Math.max(0.001, k);
         c.visible = t > 0.18;
         c.position.copy(e.ctr).lerp(h.p, k);
-        c.quaternion.copy(h.q).premultiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, st * 6));
+        c.quaternion.premultiply(_eqTurn(_EQ_Z, st * 6));
         c.scale.set(h.s.x * sc * (1 - 0.6 * st), h.s.y * sc * (1 - 0.6 * st), h.s.z * sc * (1 + 2.5 * st));
         break; }
       case 'petals': {
@@ -47765,16 +47753,14 @@ function _equipStep(e, t) {
         // from the hilt to the tip.
         const k = _eqBack(_eqClamp((t - 0.25 - p.delay * 0.45) / 0.3));
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, k));
+        c.scale.multiplyScalar(Math.max(0.001, k));
         break; }
       case 'strike': {
         // Thunder Spear: nothing, then the bolt, then the spear is simply there,
         // a hair too big for an instant.
         const k = _eqClamp((t - 0.25) / 0.12);
         c.visible = t >= 0.25;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(1 + (1 - k) * 0.15);
+        c.scale.multiplyScalar(1 + (1 - k) * 0.15);
         break; }
       case 'scan': {
         // Blueprint AK: a scan line runs down it from the back, and each piece
@@ -47783,7 +47769,6 @@ function _equipStep(e, t) {
         const scanZ = e.box.max.z - span * _eqClamp((t - 0.1) / 0.75);
         const since = (h.p.z - scanZ) / span;
         c.visible = since >= 0 && (since > 0.08 || Math.sin(now * 90 + p.phase) > 0);
-        c.position.copy(h.p); c.quaternion.copy(h.q);
         c.scale.set(h.s.x, h.s.y * Math.max(0.001, _eqClamp(since * 12)), h.s.z);
         break; }
       case 'glitch': {
@@ -47792,46 +47777,41 @@ function _equipStep(e, t) {
         const step = Math.floor(t * 16), amt = t < 0.8 ? 1 - t / 0.8 : 0;
         const hsh = x => { const v = Math.sin(x * 12.9898 + p.phase * 78.233) * 43758.5453; return v - Math.floor(v); };
         c.visible = amt === 0 || hsh(step + 7) > 0.3;
-        c.position.copy(h.p);
         c.position.x += (hsh(step) - 0.5) * 0.08 * amt;
         c.position.y += (hsh(step + 1) - 0.5) * 0.08 * amt;
         c.position.z += (hsh(step + 2) - 0.5) * 0.10 * amt;
-        c.quaternion.copy(h.q);
         c.scale.set(h.s.x, h.s.y * (1 + (hsh(step + 3) - 0.5) * 0.8 * amt), h.s.z);
         break; }
       case 'fill': {
         // Fishbowl Carbine: the tank and its fittings pop in, then the water
         // rises in it from the bottom up.
-        c.position.copy(h.p); c.quaternion.copy(h.q);
         if (c === e.model._water) {
           const k = _eqEase(_eqClamp((t - 0.3) / 0.5));
           c.visible = k > 0;
           c.scale.set(h.s.x, h.s.y * Math.max(0.001, k), h.s.z);
         } else {
-          c.scale.copy(h.s).multiplyScalar(Math.max(0.001, _eqBack(_eqClamp((t - p.delay * 0.2) / 0.3))));
+          c.scale.multiplyScalar(Math.max(0.001, _eqBack(_eqClamp((t - p.delay * 0.2) / 0.3))));
         }
         break; }
       case 'midas': {
         // Midas Revolver: every piece drops in from above as a bar of gold, back to front, tipped forward, and lands with a bounce.
         const k = _eqClamp((t - p.delay * 0.55) / 0.22), fall = 1 - k * k, bounce = k >= 1 ? Math.exp(-(t - p.delay * 0.55 - 0.22) * 18) * Math.abs(Math.sin((t - p.delay * 0.55 - 0.22) * 34)) * 0.012 : 0;
         c.visible = k > 0;
-        c.position.copy(h.p); c.position.y += fall * 0.10 + bounce;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_X, fall * 0.8));
-        c.scale.copy(h.s).multiplyScalar(0.85 + 0.15 * k);
+        c.position.y += fall * 0.10 + bounce;
+        c.quaternion.multiply(_eqTurn(_EQ_X, fall * 0.8));
+        c.scale.multiplyScalar(0.85 + 0.15 * k);
         break; }
       case 'windup': {
         // Clockwork Coilgun: each piece clicks into place in turn, back to
         // front, turned a quarter too far and snapping round.
         const k = _eqClamp((t - p.delay * 0.7) / 0.12), snap = 1 - k;
         c.visible = k > 0;
-        c.position.copy(h.p); c.position.y += snap * 0.02;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(_EQ_Z, snap * Math.PI / 2));
-        c.scale.copy(h.s);
+        c.position.y += snap * 0.02;
+        c.quaternion.multiply(_eqTurn(_EQ_Z, snap * Math.PI / 2));
         break; }
       case 'neon': {
         // Neon SMG: the body is simply there; the tubes warm up one at a
         // time, stuttering the way a neon sign does.
-        c.position.copy(h.p); c.quaternion.copy(h.q); c.scale.copy(h.s);
         if (c.userData.neon) {
           const t0 = 0.15 + p.delay * 0.6;
           c.visible = t > t0 + 0.12 || (t > t0 && Math.sin(now * 70 + p.phase * 10) > 0.2);
@@ -47842,16 +47822,13 @@ function _equipStep(e, t) {
         // then the launcher, filling in behind its own constellation.
         const k = _eqEase(_eqClamp((t - 0.55 - p.delay * 0.15) / 0.3));
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, 0.6 + 0.4 * k));
+        c.scale.multiplyScalar(Math.max(0.001, 0.6 + 0.4 * k));
         break; }
       case 'haunt': {
         // Phantom Cannon: fading up out of nothing, wavering as it comes.
         const w = (1 - t) * 0.02;
-        c.position.copy(h.p);
         c.position.x += Math.sin(now * 14 + p.phase) * w;
         c.position.y += Math.sin(now * 11 + p.phase * 2) * w;
-        c.quaternion.copy(h.q); c.scale.copy(h.s);
         break; }
       case 'inflate': {
         // Balloon Sword: blown up hilt to tip, each twist stretching a little
@@ -47859,8 +47836,7 @@ function _equipStep(e, t) {
         const k = _eqClamp((t - p.delay * 0.6) / 0.35);
         const el = k <= 0 ? 0 : k >= 1 ? 1 : Math.pow(2, -8 * k) * Math.sin((k * 10 - 0.75) * 2.094) + 1;
         c.visible = k > 0;
-        c.position.copy(h.p); c.quaternion.copy(h.q);
-        c.scale.copy(h.s).multiplyScalar(Math.max(0.001, 0.15 + 0.85 * el));
+        c.scale.multiplyScalar(Math.max(0.001, 0.15 + 0.85 * el));
         break; }
       case 'prism': {
         // Rainbow AK: every piece comes out of the prism along its own colour's
@@ -47870,8 +47846,8 @@ function _equipStep(e, t) {
         c.visible = k > 0;
         c.position.copy(e.prismPos).lerp(h.p, k);
         c.position.y += Math.sin(Math.PI * k) * 0.03;
-        c.quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(p.spin, (1 - k) * 4));
-        c.scale.copy(h.s).multiplyScalar(0.3 + 0.7 * k);
+        c.quaternion.multiply(_eqTurn(p.spin, (1 - k) * 4));
+        c.scale.multiplyScalar(0.3 + 0.7 * k);
         const landed = k >= 1 ? _eqClamp((t - (0.50 + p.band * 0.055)) / 0.15) : 0;
         const burst = t > 0.84 ? 1 - _eqClamp((t - 0.84) / 0.16) : 0;   // the whole gun flashes at the end
         c.traverse(o => { const m = o.isMesh && o.material; if (m && m.userData && m.userData.rb)
@@ -47881,10 +47857,9 @@ function _equipStep(e, t) {
         // A spin-cock or a gunslinger's twirl: the gun turns about the point
         // the finger holds -- the lever loop, the trigger guard -- while the
         // hands stay exactly where they are.
-        const q = new THREE.Quaternion().setFromAxisAngle(_EQ_X, -_eqOut(t) * Math.PI * 2 * e.turns);
-        c.position.copy(h.p).sub(e.pivot).applyQuaternion(q).add(e.pivot);
+        const q = _eqTurn(_EQ_X, -_eqOut(t) * Math.PI * 2 * e.turns);
+        c.position.sub(e.pivot).applyQuaternion(q).add(e.pivot);
         c.quaternion.copy(q).multiply(h.q);
-        c.scale.copy(h.s);
         break; }
     }
   }
