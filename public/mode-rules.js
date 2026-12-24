@@ -27,7 +27,7 @@ function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) 
 const rngKit = () => match?.dice?.kit || match?.roulette?.kit || null;
 const emptyHands = () => { const kit = rngKit(); return !!kit && !kit.slots[kit.hand]; };      // the dice have not given you anything yet
 const rulesOf = cfg => MODE_RULES[cfg?.subtype || cfg?.type] || NO_RULES;      // (before there is a match)
-function modeName() { return PVP_SETS.label(currentModeId()); }
+function modeName() { return match?.cfg.label || PVP_SETS.label(currentModeId()); }      // (label: what friends chose in their room)
 
 // A timer that belongs to this match: once it is over, left or played again, nothing happens.
 function inMatch(ms, fn) {

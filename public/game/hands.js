@@ -1215,7 +1215,7 @@ function ffaPickSpawn() {
   return sp;
 }
 function teamSideSpawn(team = 'ally', spread = 36, depth = 38) {
-  if (ffaMode()) { const s = ffaPickSpawn(); if (s) return { x: s.x, z: s.z, yaw: Math.atan2(s.x, s.z) }; }
+  if (ffaMode()) { const s = window.PVP_FRIENDS?.spot() || ffaPickSpawn(); if (s) return { x: s.x, z: s.z, yaw: Math.atan2(s.x, s.z) }; }
   { const S = MAP_SPAWNS[activeMapName]; if (S) { const r = team === 'enemy' ? S.enemy : S.ally; const x = r.x0 + Math.random() * (r.x1 - r.x0), z = r.z0 + Math.random() * (r.z1 - r.z0); return { x, z, yaw: Math.atan2(x, z) }; } }
   if (selectedModeConfig && selectedModeConfig.type === 'race' && selectedModeConfig.forcedMap === 'base_raid') {
     const x = (Math.random() - 0.5) * 16;

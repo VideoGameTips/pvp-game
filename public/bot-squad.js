@@ -352,9 +352,11 @@ function spawnGameBots() {
     grantSpawnShield(0);
     return;
   }
-  tellOfBots(bots); makeBotGuns();
+  const armed = !!rules.holds;           // (the mode gives them their weapons, in initMatch: whoever hears of them hears of those)
+  if (!armed) { tellOfBots(bots); makeBotGuns(); }
   inLobby = false;
   initMatch();
+  if (armed) { tellOfBots(bots); makeBotGuns(); }
   arrivals.forEach((words, i) => inMatch(1200 + i * 700, () => showAnnouncement(...words)));
   holdForRoundStart();
   inMatch(Math.min(1200, 400 + bots.length * 40), startMatchRound);

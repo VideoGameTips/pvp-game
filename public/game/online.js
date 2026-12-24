@@ -788,9 +788,10 @@ function mpMatch() { return !!(pvpMatch && pvpMatch.opponents && pvpMatch.oppone
 function mpHost()  { return mpMatch() && !!pvpMatch.isHost; }
 function mpGuest() { return mpMatch() && !pvpMatch.isHost; }
 function mpSend(evt) { if (mpHost()) socket.emit('matchEvent', evt); }
-// The host's word covers elimination rounds and the team kill race — 1v1 through 10v10. FFA,
-// KOTH and the arcade modes are still decided on each client, as they always were.
-function mpTeamMatch() { return mpMatch() && !!match && (match.type === 'elim' || match.type === 'race'); }
+// The host's word covers elimination rounds and the team kill race — 1v1 through 10v10 — and whatever
+// friends play in a room of their own (friends.js). Among strangers FFA, KOTH and the arcade modes are
+// still decided on each client, as they always were.
+function mpTeamMatch() { return mpMatch() && !!match && (match.type === 'elim' || match.type === 'race' || !!match.cfg.friends); }
 
 // Position sync — the server relays every player's position ~30 times a second, and we play it back
 // as an INTERPOLATED timeline. This used to nudge the mesh 35% of the way to the newest position

@@ -19,6 +19,11 @@ const PLAYS = {
   duel: { mode: '1v1', from: 2, to: 2, team: two, bots: () => [0, 0] },
   team: { mode: '5v5', from: 2, to: 5, team: () => 'ally', bots: n => [5 - n, 5] },
   sides: { mode: '5v5', from: 2, to: 10, team: two, bots: n => [5 - Math.ceil(n / 2), 5 - Math.floor(n / 2)] },
+  // everybody for themselves: each a side of their own, and bots until there are enough of them
+  ffa: { mode: 'ffa5', from: 2, to: 10, team: each, bots: upTo(8) },
+  pies: { mode: 'piefight', from: 2, to: 10, team: each, bots: upTo(8) },
+  rockets: { mode: 'rocket_rumble', from: 2, to: 8, team: each, bots: upTo(6) },
+  snipers: { mode: 'sniper_only', from: 2, to: 10, team: each, bots: upTo(6) },
 };
 
 module.exports = function friendRooms({ io, players, start, isIdle, addressOf, triesOf, countTry }) {

@@ -48,7 +48,7 @@ function botFoes(bot) {
     if (!match.infectedIds[bot.id]) return [];
     return add(o => !match.infectedIds[o.id]);
   }
-  if (match?.type === 'ffa' || match?.type === 'arcade') return add(() => true);
+  if (match?.type === 'ffa' || match?.type === 'arcade') { for (const h of remoteHumanTargets()) foes.push({ x: h.x, z: h.z, isPlayer: false, humanRef: h }); return add(() => true); }
   if (bot.team !== 'enemy') foes.length = 0;
   for (const h of remoteHumanTargets()) if (h.team === otherSide(bot)) foes.push({ x: h.x, z: h.z, isPlayer: false, humanRef: h });
   return add(o => o.team === otherSide(bot));

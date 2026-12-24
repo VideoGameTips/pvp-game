@@ -8,6 +8,7 @@
     'SEND THE LINK': '把链接发给朋友', 'COPY THE LINK': '复制链接', 'Copied. Send it to your friends!': '复制好了，发给朋友吧！', 'Copy this link:': '复制这个链接：', 'Come and play with me!': '来和我一起玩！',
     'Waiting for friends…': '等朋友来…', 'Play a match while you wait': '先打一局，边打边等', 'HOST': '房主', 'YOU': '你', 'in a match': '正在打', 'Send away': '请出去',
     'WHAT DO YOU PLAY?': '玩什么？', 'ONE AGAINST ONE': '一对一', 'Just the two of you': '就你们两个打', 'ONE TEAM': '一队', 'All of you together against 5 bots': '你们一队，打 5 个机器人',
+    'EVERYONE FOR THEMSELVES': '混战', 'The most kills wins': '各打各的，打倒最多的赢', 'You': '你', 'PLACE {n}': '第 {n} 名', 'TIME UP · {name} had the most kills': '时间到 · {name} 打倒的最多',
     'TWO TEAMS': '分两队', 'Friends against friends. Bots fill up the teams': '朋友打朋友，人不够机器人补',
     'Only for two': '两个人才能玩', 'For {n} people at most': '最多 {n} 个人',
     'START': '开始', 'Waiting for {name} to start': '等 {name} 点开始', 'LEAVE THE ROOM': '离开房间', 'BACK TO THE ROOM': '回房间', 'The host starts the next one': '等房主开下一局',
@@ -23,7 +24,12 @@
     duel: ['ONE AGAINST ONE', 'Just the two of you', 'duel', 2, 2],
     team: ['ONE TEAM', 'All of you together against 5 bots', 'team', 2, 5],
     sides: ['TWO TEAMS', 'Friends against friends. Bots fill up the teams', 'flag', 2, 10],
+    ffa: ['EVERYONE FOR THEMSELVES', 'The most kills wins', 'ffa', 2, 10],
+    pies: ['PIE FIGHT', 'Nothing but cream pies', 'pie', 2, 10],
+    rockets: ['ROCKET RUMBLE', 'Rockets only. Fly on your own blast', 'rocket', 2, 8],
+    snipers: ['SNIPER ONLY', 'Everyone has the same sniper rifle', 'scope', 2, 10],
   };
+  const FIRST = { party: ['pies', 'rockets', 'snipers', 'ffa'], hill: ['ffa', 'sides'] }[window.PVP_GAME] || [], ORDER = [...new Set([...FIRST, ...Object.keys(PLAYS)])];      // (what this game is about comes first)
   const WHY = { gone: 'This room is gone. Open a new one', full: 'This room is full', out: 'The host sent you away', often: 'Too many tries. Wait a few minutes',
     few: 'Wait until a friend is here', many: 'Too many people for this one', host: 'Only the host can do that', soon: 'It is only just beginning', line: 'No connection. Try again' };
   const NEWS = { came: '{name} is here', went: '{name} left', cut: '{name} lost the connection', out: '{name} was sent away', host: '{gone} left. {name} is the host now' };
@@ -55,7 +61,7 @@
   function say(words, vars) { says = words ? T(words, vars) : ''; const line = $('fr-say'); if (line) line.textContent = says; }
   const sayWhy = why => say(WHY[why] || WHY.line);
   async function make() {
-    const r = await ask('roomMake', { play: 'duel' });
+    const r = await ask('roomMake', { play: ORDER[0] });
     if (r.why) sayWhy(r.why);
     draw();
   }
@@ -112,7 +118,7 @@
         <button type="button" class="btn ${alone ? 'main' : ''} wide" data-do="send">${icon('link')}<span>${share ? 'SEND THE LINK' : 'COPY THE LINK'}</span></button>
         <p class="win-note">Whoever opens the link is in. Nobody has to sign up.</p>
         <ul class="fr-people">${room.people.map(person).join('')}${alone ? '<li class="fr-empty">Waiting for friends…</li>' : ''}</ul></section>
-      <section><h3>WHAT DO YOU PLAY?</h3><div class="fr-plays">${Object.keys(PLAYS).map(card).join('')}</div></section></div>
+      <section><h3>WHAT DO YOU PLAY?</h3><div class="fr-plays">${ORDER.map(card).join('')}</div></section></div>
       <p class="win-say" id="fr-say" data-no-i18n></p>
       <footer class="win-foot">${alone ? `<button type="button" class="btn" data-do="wait">${icon('robot')}<span>Play a match while you wait</span></button>`
         : hosting() ? `<button type="button" class="btn main" data-do="start" ${no ? 'disabled' : ''}>${icon('play')}<span>START</span></button>`
@@ -152,7 +158,9 @@
     if (match || gameStarted || inLobby) teardownMatchWorld();
     closeOtherDialogs(); chip();
     for (const id of ['overlay', 'mode-screen', 'loadout-screen', 'shop-screen']) { const el = $(id); if (el) el.style.display = 'none'; }
-    selectedModeConfig = { ...GAME_MODE_CONFIGS[data.mode], of: data.mode, forcedMap: data.mapId, friends: data.play };
+    const base = GAME_MODE_CONFIGS[data.mode], solo = base.type === 'ffa' || base.arcade;
+    selectedModeConfig = { ...base, of: data.mode, friends: data.play, label: PLAYS[data.play][0], ...(solo && { subtype: 'friends' }) };
+    if (solo) SOLO.of = base.subtype || base.type;
     applyJumpTuning(false);
     pvpMatch = matchFrom(data);
     selectedMap = data.mapId;
@@ -172,6 +180,53 @@
       socket.emit('roomReady');
     });
   }
+  // Everybody for themselves, among friends: the host counts for all of them and says so. (Against bots alone, and among strangers, every page counts for itself.)
+  // The rules are those of the mode, with another way to keep the score.
+  const standings = () => Object.entries(match.ffaKills).sort((a, b) => b[1] - a[1] || (matchDeaths[a[0]] || 0) - (matchDeaths[b[0]] || 0));
+  const nameOf = id => id === myId ? T('You') : players[id]?.name || '?';
+  const SOLO = {
+    of: 'ffa',
+    kill(id, killer) {
+      const { ffaKills } = match, had = ffaKills[killer] || 0;
+      MODE_RULES[SOLO.of].kill(id, killer);
+      if (killer && killer !== id && (ffaKills[killer] || 0) === had) countKill(id, killer);      // (somebody else's kill)
+      mpSend({ t: 'solo', kills: ffaKills });
+      updateMatchHUD();
+    },
+    timeUp() {                                            // (the guests wait for the host's word)
+      const [first, second] = standings(), best = first && (!second || second[1] < first[1] || (matchDeaths[second[0]] || 0) > (matchDeaths[first[0]] || 0)) ? first[0] : null;
+      mpSend({ t: 'solo', kills: match.ffaKills, deaths: matchDeaths, best });
+      soloOver(best);
+    },
+    bar() { const other = standings().find(([id]) => id !== myId); return [T('YOU: {n} kills', { n: match.ffaKills[myId] || 0 }), matchClock(), other ? `${nameOf(other[0])}: ${other[1]}` : modeName()]; },
+    title(won) { const at = standings().findIndex(([id]) => id === myId); return won || at < 1 ? '' : `PLACE ${at + 1}`; },
+    score: () => standings().slice(0, 3).map(([id, n], i) => `${i + 1}. ${nameOf(id)} ${n}`).join(' · '),
+  };
+  MODE_RULES.friends = new Proxy(SOLO, { get: (own, key) => key in own ? own[key] : MODE_RULES[own.of][key] });
+  function soloOver(best) { endMatch(best === myId ? 'ally' : best ? 'enemy' : null, best === myId ? 'TIME UP · You had the most kills!' : best ? T('TIME UP · {name} had the most kills', { name: nameOf(best) }) : 'TIME UP · a draw'); }
+  socket.on('matchEvent', ({ from, evt } = {}) => {
+    if (evt?.t !== 'solo' || !mpGuest() || !mpTeamMatch() || from !== pvpMatch.hostId || match.over || !evt.kills || typeof evt.kills !== 'object') return;
+    match.ffaKills = { ...evt.kills };
+    if ('best' in evt) { matchDeaths = { ...evt.deaths }; soloOver(evt.best); } else updateMatchHUD();
+  });
+  // Where they begin: round the middle, each on a side of their own. (Everybody works it out alone, and comes to the same places.) Later the place that is
+  // farthest from everybody, but only on a map too small for the usual way (ffaPickSpawn), which would put all of them on one line.
+  function spot() {
+    const { halfX, halfZ } = MAP_BOT_BOUNDS[activeMapName] || getMapBoundsRect(), free = ffaCandidates(), tight = free.length < 6;
+    if (!pvpMatch?.matchId || match && !tight) return null;
+    const round = (i, n, taken = []) => {
+      const a = i / n * Math.PI * 2 + .6, x = Math.cos(a) * halfX * .75, z = Math.sin(a) * halfZ * .75, far = c => Math.hypot(c.x - x, c.z - z);
+      if (tight) { const [rx, rz] = resolvePosCollisions(x, z, 0); return { x: rx, z: rz }; }
+      return free.filter(c => !taken.some(t => Math.hypot(c.x - t.x, c.z - t.z) < 5)).reduce((best, c) => far(c) < far(best) ? c : best);
+    };
+    if (match) {
+      const others = Object.entries(remoteMeshes).filter(([id, m]) => id !== myId && m.visible && !players[id]?.dead).map(([, m]) => m.position), room = p => Math.min(99, ...others.map(o => Math.hypot(o.x - p.x, o.z - p.z)));
+      return Array.from({ length: 8 }, (_, i) => round(i, 8)).reduce((best, p) => room(p) > room(best) ? p : best);
+    }
+    const all = [myId, ...pvpMatch.opponents.map(o => o.socketId)].sort(), at = []; for (const i of all.keys()) at.push(round(i, all.length, at));
+    for (const p of at) _ffaTaken.push({ ...p, at: Date.now() });      // (the bots begin somewhere else)
+    return at[all.indexOf(myId)];
+  }
   const ofRoom = () => !!match?.cfg.friends && !!room;
   // The end of a match of the room: the host starts the next one with the big button, everybody else goes back and waits there.
   function over() {
@@ -185,5 +240,5 @@
     return true;
   }
   function show() { if (match || gameStarted || inLobby) teardownMatchWorld(); openModeMenu(); }
-  window.PVP_FRIENDS = { enter, begin, over, again, shown: () => { if (room) draw(); }, get code() { return room?.code; } };
+  window.PVP_FRIENDS = { enter, begin, over, again, spot, shown: () => { if (room) draw(); }, get code() { return room?.code; } };
 })();

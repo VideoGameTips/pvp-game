@@ -215,7 +215,7 @@ function showMatchIntroCard() {
         (localEntityTeam(id) === localEntityTeam(myId) ? mine : theirs).push(p.name);
       }
       const list = a => a.length ? a.slice(0, 5).join(' · ') + (a.length > 5 ? ` · +${a.length - 5}` : '') : '—';
-      const modeId = currentModeId(), mode = match.cfg?.quick ? window.PVP_EASY.label(match.cfg) : modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
+      const modeId = currentModeId(), mode = match.cfg?.quick ? window.PVP_EASY.label(match.cfg) : match.cfg?.label || (modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase());
       const el = document.createElement('div'); el.className = 'intro-card';
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
