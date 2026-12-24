@@ -39878,6 +39878,7 @@ function feel2Css() {
   .intro-teams { display: flex; justify-content: center; gap: 14px; font-size: 14px; } .intro-side { flex: 1; min-width: 0; } .intro-side b { display: block; }
   .intro-side.me b { color: var(--w-good); } .intro-side.them b { color: var(--w-bad); } .intro-vs { align-self: center; font-size: 17px; font-weight: 800; }
   body:has(.intro-card) :is(#msg-feed, #match-announce, #frontline-hud) { visibility: hidden; }      /* they say the same, on the same place */
+  body.touch-ui:has(.intro-card) #weapon-selector { visibility: hidden; }
   body.touch-ui .intro-card { top: 96px; } @media (orientation: landscape) { body.touch-ui .intro-card { top: 44px; padding: 5px 14px 7px; } body.touch-ui .intro-map { display: inline; font-size: 20px; } body.touch-ui .intro-mode { display: inline; margin-right: 10px; } }
   .ff-bar { position: fixed; left: 0; width: 100%; background: #000; z-index: 120; pointer-events: none; height: 0; }
   .ff-cap { position: fixed; left: 0; width: 100%; bottom: 17%; z-index: 121; pointer-events: none; text-align: center; color: #fff; font-family: var(--w-face); }
@@ -40005,7 +40006,7 @@ function showMatchIntroCard() {
         (localEntityTeam(id) === localEntityTeam(myId) ? mine : theirs).push(p.name);
       }
       const list = a => a.length ? a.slice(0, 5).join(' · ') + (a.length > 5 ? ` · +${a.length - 5}` : '') : '—';
-      const modeId = currentModeId(), mode = modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
+      const modeId = currentModeId(), mode = match.cfg?.quick ? window.PVP_EASY.label(match.cfg) : modeId ? modeCardLabel(modeId) : String(match.type).toUpperCase();
       const el = document.createElement('div'); el.className = 'intro-card';
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const teams = match.type === 'ffa' || (match.type === 'br' && !match.cfg?.squad)
@@ -44592,7 +44593,7 @@ function pushKillfeed(targetId, killerId) {
     #ammo.low #ammo-count { animation: polAmmo 0.55s ease-out 1; display: inline-block; }
     @keyframes polAmmo { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
     @media (max-width:600px), (max-height:440px) { .pol-mk { top:17%; } .pol-mk b { font-size:19px; } .pol-mk-caption { min-height:45px; } }
-    @media (max-width:600px) and (orientation:portrait) { body.touch-ui .pol-mk { top:224px; } }      /* under the kills and the messages */
+    @media (orientation:portrait) { body.touch-ui .pol-mk { top:212px; } }      /* (under the kills and the messages) */
     @media (hover: hover) {
       div[id$="-panel"] button, #mode-screen button, #shop-screen button, #match-over-screen button, #death-screen button, #loadout-screen button, #login-screen button, #waiting-screen button { transition: filter 0.12s ease, box-shadow 0.12s ease; }
       div[id$="-panel"] button:hover:not(:disabled), #mode-screen button:hover:not(:disabled), #shop-screen button:hover:not(:disabled), #match-over-screen button:hover:not(:disabled), #death-screen button:hover:not(:disabled), #loadout-screen button:hover:not(:disabled), #login-screen button:hover:not(:disabled), #waiting-screen button:hover:not(:disabled) { filter: brightness(1.2); box-shadow: 0 0 0 1px rgba(136,255,204,0.5), 0 0 12px rgba(136,255,204,0.22); }
@@ -46116,18 +46117,6 @@ function spawnGameBots() {
     players[id] = pData;
     spawnRemotePlayer(pData);                    // adds mesh to scene immediately
     remoteMeshes[id].position.set(sx, selectedModeConfig.type === 'lobby' ? window.PVP_NEXUS?.floor || 0 : sp.y || 0, sz);   // make sure position is exact (lobby visitors stand on its first floor)
-    if (_teammateChar) {
-      const _tc = _teammateChar;
-      const _ps = _playstyle || DEFAULT_TEAMMATE_PLAYSTYLE;
-      const _sub = isAlly ? (_ps.style || 'Your teammate') : `Enemy · ${_ps.style || ''}`.trim();
-      const _col = isAlly ? (_tc.color || '#88ddaa') : '#ff6677';
-      const _tag = isAlly ? 'JOINED' : 'INCOMING';
-      // Skip the staggered per-bot announcement in The Nexus — 37 of them would spam the screen.
-      if (selectedModeConfig.type !== 'lobby' && selectedModeConfig.type !== 'br') {
-        setTimeout(() => { try { showAnnouncement(`${_tc.name} ${_tag}`, _sub, _col, 2400); } catch (e) {} }, 1200 + idx * 700);
-      }
-    }
-
     // ── Attach weapon prop to bot mesh ────────────────────────────────────
     const mesh = remoteMeshes[id];
     if (mesh) {
@@ -47343,7 +47332,7 @@ function matchSampleHealth() {
 function matchSummary(winner) {
   const S = match.stats, secs = Math.max(1, Math.round((Date.now() - (match.startedAt || Date.now())) / 1000));
   const top = Object.entries(S.byWeapon).sort((a, b) => b[1].damage - a[1].damage || b[1].shots - a[1].shots).slice(0, 6).map(([id, w]) => [id, w.shots, w.hits, w.heads, Math.round(w.damage), w.kills]);
-  return { t: Date.now(), mode: (typeof currentModeId === 'function' && currentModeId()) || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
+  return { t: Date.now(), mode: match.cfg?.starter ? 'first matches' : (typeof currentModeId === 'function' && currentModeId()) || match.type, map: activeMapName, secs, win: winner === 'ally' ? 1 : winner == null ? null : 0,
     shots: S.shots, hits: S.hits, heads: S.heads, damage: Math.round(S.damage), taken: Math.round(S.taken), kills: Math.max(S.kills, Math.max(0, myKills - (match.killsAtStart || 0))), deaths: match.deaths || 0,
     sens: Number(GAMEPLAY_SETTINGS.lookSens) || 1, fov: Math.round(typeof baseFOV === 'function' ? baseFOV() : 75), top };
 }

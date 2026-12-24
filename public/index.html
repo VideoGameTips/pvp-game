@@ -522,7 +522,7 @@
     }
     /* Ammo sits with the gun, right above ↻ — where the eye and the thumb already are. Up in the
        corner under the weapon icons it was, in the playtester's words, basically invisible. */
-    body.touch-ui #ammo              { top: auto; bottom: calc(190px * var(--tbs, 1)); right: 18px; }
+    body.touch-ui #ammo              { top: auto; bottom: calc(190px * var(--tbs, 1)); right: 12px; padding: 4px 9px 5px; border-radius: 10px; background: rgba(16, 11, 10, .62); }      /* (dark behind it: the gun is right there) */
     body.touch-ui #ammo-gun          { font-size: 13px; }
     body.touch-ui #ammo-count        { font-size: 26px; letter-spacing: 1px; line-height: 1; }
     body.touch-ui #ammo-reserve      { font-size: 13px; }
@@ -533,7 +533,7 @@
     body.touch-ui #msg-feed          { left: 8px; top: 164px; width: min(240px, calc(100vw - 72px)); gap: 3px; }
     body.touch-ui .mf                { font-size: 13px; line-height: 1.3; padding: 2px 7px; }
     body.touch-ui :is(#msg-feed > :nth-child(n+3), #killfeed > :nth-child(n+3)) { display: none; }
-    body.lobby-unarmed.touch-ui #msg-feed { top: 96px; }
+    body.lobby-unarmed.touch-ui #msg-feed { top: 96px; } @media (orientation: portrait) { body.lobby-unarmed.touch-ui #msg-feed { top: 186px; } }      /* (under the level box) */
     body.touch-ui #match-announce    { top: 236px; } body.touch-ui #frontline-hud { top: 94px; left: calc(50% - 8px); }
     body.touch-ui:has(#frontline-hud[style*=block]) #killfeed { top: 138px; } body.touch-ui:has(#frontline-hud[style*=block]) #msg-feed { top: 204px; }
     /* Narrow phones (Galaxy S9+ class, 320px): the same layout, one size down. */
