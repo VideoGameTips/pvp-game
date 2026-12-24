@@ -1,0 +1,25 @@
+/* What is on the screen while you drive or fly (vehicles.js): the machine's box, the line "Press F" beside one, and on a phone its buttons. */
+body.vh-driving :is(#ammo, #ammo-hint, #weapon-selector, #btn-ads, #btn-reload-mobile) { visibility: hidden; }        /* (hidden, not gone: two buttons of the machine stand in their places) */
+
+.vh-box {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 80; box-sizing: border-box; padding: 8px 16px; max-width: calc(100vw - 24px);
+  font: 600 14px/1.55 var(--w-face); color: #fff; text-align: center; background: var(--h-bg); border: 1px solid var(--h-line); border-radius: 10px; pointer-events: none;
+}
+.vh-box i { font-style: normal; color: #9fd0ff; }
+.vh-box b { font-variant-numeric: tabular-nums; }
+.vh-dim { opacity: .75; font-size: 13px; }
+.vh-bar { display: inline-block; width: 150px; height: 8px; margin: 0 6px; border-radius: 4px; overflow: hidden; vertical-align: middle; background: rgba(255, 255, 255, .18); }
+.vh-bar span { display: block; height: 100%; }
+#vh-hud { left: auto; right: 16px; bottom: 20px; transform: none; text-align: right; }
+
+/* Phones: two short lines between the thumbs */
+body.touch-ui #vh-hud { left: 12px; right: 12px; bottom: 236px; padding: 5px 10px; font-size: 13px; line-height: 1.45; text-align: center; }
+body.touch-ui .vh-bar { width: 90px; }
+@media (orientation: landscape) { body.touch-ui #vh-hud { left: 148px; right: 280px; bottom: max(8px, env(safe-area-inset-bottom)); } }
+.vh-btn {
+  position: fixed; z-index: 81; display: flex; align-items: center; justify-content: center; padding: 4px; touch-action: none; user-select: none; -webkit-user-select: none;
+  font: 700 13px/1.15 var(--w-face); color: #fff; background: rgba(20, 24, 32, .5); border: 2px solid rgba(255, 255, 255, .55); border-radius: 50%;
+}
+.vh-btn:active { background: rgba(20, 24, 32, .85); }
+.vh-btn.wide { top: 100px; right: 12px; min-width: 64px; min-height: 46px; padding: 4px 14px; border-radius: 10px; }
+@media (orientation: landscape) { .vh-btn.wide { top: 62px; } }

@@ -56357,8 +56357,9 @@ function getLiveAllies() {
     if(id===myId||ids.has(id)||!mesh.visible||players[id]?.dead||localEntityTeam(id)!==localEntityTeam(myId))continue;
     allies.push({id,x:mesh.position.x,y:mesh.position.y,z:mesh.position.z,rotY:mesh.rotation.y});
   }
-  return allies;
+  return allies.length || match?.type !== 'br' ? allies : gameBots.filter(b => !b.dead);      // (King of the Hill: nobody is on your side, so whoever still stands)
 }
+const outOfLives = () => match?.type === 'br' && !(match.lives[myId] > 0);
 function watchEliminationRound() {
   if(!isDead||!match||match.over||!modeRules().back?.()?.nextRound)return;
   document.getElementById('waiting-screen').style.display='none';
@@ -56370,6 +56371,7 @@ function enterSpectator() {
   if (window.PVP_RAGDOLL?.controlling) return;
   spectatorState ||= { idx: 0, lastSwitch: 0 };
   hideHeldModels();
+  if (outOfLives()) releasePointer();          // for PLAY AGAIN and LEAVE
   showSpectatorHUD();
   updateSpectatorHUD();
 }
@@ -56391,6 +56393,7 @@ function spectatorCycle(dir) {
 function updateSpectatorCamera(dt) {
   if (!isDead) { exitSpectator(); return; }
   if (!spectatorState) watchEliminationRound();
+  if (!spectatorState && outOfLives() && !match.over && !_pendingDeathJobs.size && !KILLCAM.active && !KILLER_VIEW.active) enterSpectator();      // (your body may have rolled down a hill until now)
   if (window.PVP_RAGDOLL?.controlling) return;
   if (!spectatorState) return;
   const allies = getLiveAllies();
@@ -56418,11 +56421,13 @@ function updateSpectatorHUD() {
   if (!hud || !spectatorState) return;
   const allies = getLiveAllies();
   const info=document.getElementById('spectator-info');
-  if (allies.length === 0) { if(info)info.textContent='Waiting for next round';return; }
+  const out = outOfLives(), say = text => { if (info && info._says !== text) info.textContent = info._says = text; };
+  for (const id of ['spectator-again', 'spectator-leave']) document.getElementById(id).hidden = !out;
+  if (allies.length === 0) { say('Waiting for next round'); return; }
   spectatorState.idx%=allies.length;
   const ally = allies[spectatorState.idx];
   const name = players[ally.id]?.name || 'Ally';
-  if(info)info.textContent=`Watching ${name} · ${spectatorState.idx+1}/${allies.length}`;
+  say(out ? `You are out · ${allies.length} still in it · Watching ${name}` : `Watching ${name} · ${spectatorState.idx+1}/${allies.length}`);
 }
 
 // Client-side bot damage to player (applies immediately; server also processes for auth)
@@ -60665,7 +60670,7 @@ function ensureKillfeedStyles() {
     @media (max-width:700px){#killfeed{right:8px;top:76px}.kf-row{gap:5px;padding:5px 7px}.kf-name{max-width:86px}.kf-icon{width:48px;height:22px}}
     /* On a phone the weapon icons and ammo live down the top-right, so the feed goes on the left, under the Loadout button. */
     body.touch-ui #killfeed{left:max(8px,env(safe-area-inset-left));right:auto;top:96px;align-items:flex-start;gap:4px;transform:scale(.88);transform-origin:0 0}
-    body.touch-ui .kf-row{justify-content:flex-start;gap:5px;padding:4px 7px;min-height:28px;max-width:min(330px,calc(100vw - 60px))}
+    body.touch-ui .kf-row{justify-content:flex-start;gap:5px;padding:4px 7px;min-height:28px;max-width:min(330px,calc(100vw - 60px))} body.touch-ui .kf-logo{width:20px;height:20px;flex-basis:20px}
     body.touch-ui .kf-name{max-width:84px}
     body.touch-ui .kf-icon{width:46px;height:20px}
     @media (orientation:landscape){body.touch-ui #killfeed{top:56px}}
@@ -61877,9 +61882,7 @@ function endMatch(winner, reason, hostMvp) {
     else { el.style.display = 'flex'; setTimeout(() => feelVictoryConfetti(isWin), 250); } }
 
   // ── 🍩 Award shop donuts ─────────────────────────────────────────────
-  const playerKills = (match.ffaKills?.[myId])
-    ?? (players[myId]?.kills)
-    ?? 0;
+  const playerKills = match.ffaKills?.[myId] ?? matchScore[myId] ?? 0;      // (this match's; players[myId].kills is everything since you came in)
   if (!match.forfeit) awardMatchCredits(playerKills, isWin, winner == null);   // see opponentLeft
   // 🧠 Match-memory: every comic-cast bot remembers whether THEIR team won, and
   // whether they were on your side or against you. (Ally bots win when you win.)
@@ -68222,6 +68225,8 @@ document.getElementById('loadout-ready-btn').addEventListener('touchstart', e =>
 const _changeBtn = document.getElementById('change-loadout-btn');
 document.getElementById('spectator-prev')?.addEventListener('click',()=>spectatorCycle(-1));
 document.getElementById('spectator-next')?.addEventListener('click',()=>spectatorCycle(1));
+bindTap(document.getElementById('spectator-again'), () => { if (match && !match.over) socket.emit('leaveMatch'); rematchSameMode(); });
+bindTap(document.getElementById('spectator-leave'), () => leaveMatch('menu'));
 if (_changeBtn) {
   const openLoadoutFromWaiting = () => {
     document.getElementById('waiting-screen').style.display = 'none';
