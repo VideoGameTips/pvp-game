@@ -37502,6 +37502,8 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   const splashId = weaponId + '_splash';
   const damageRemotes = opts.damageRemotes !== false;
   const damagePlayer = !!opts.damagePlayer;
+  // Not through a wall, as with grenades: the chest or the head has to be in the open.
+  const reaches = (x, chest, z) => openLine(pos.x, pos.y, pos.z, x, chest, z) || openLine(pos.x, pos.y, pos.z, x, chest + .6, z);
   if (damageRemotes) for (const dest of mapDestructibles) {
     if (dest.mapName !== activeMapName || dest.hp <= 0 || (!dest.structureKind && dest.type !== 'explosive_barrel')) continue;
     const target = dest.colliderRef ? dest.colliderRef.clampPoint(pos,new THREE.Vector3()) : dest.mesh.position.clone().add(new THREE.Vector3(0,.8,0));
@@ -37525,13 +37527,13 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
         continue;
       }
       target.y += 1.0;
-      if (pos.distanceTo(target) <= radius) {
+      if (pos.distanceTo(target) <= radius && reaches(target.x, target.y, target.z)) {
         emitHit(pid, `rocket_${myId}_${Date.now()}_${pid}`, splashId, target);
         spawnHitParticle(target);
       }
     }
   }
-  if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius) {
+  if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius && reaches(camera.position.x, camera.position.y - .6, camera.position.z)) {
     if(opts.bossOwner)botHitsMe(opts.bossOwner,splashId,false);
     else applyBotDamageToPlayer(splashId, null);
   }
@@ -38122,7 +38124,7 @@ function updateBullets(dt) {
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
           spawnHitParticle(wallHitPt);
           if (b._booms) {
-            rocketExplode(wallHitPt, b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
+            rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
           } else {
             spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
           }
@@ -38240,7 +38242,7 @@ function updateBullets(dt) {
         // projectile kind rather than two hardcoded ids, so every launcher in
         // the roster explodes instead of only the two rockets.
         if (b._booms || adminExplosiveShot(b)) {
-          rocketExplode(wallHitPt, adminBoomId(b), null, { damagePlayer: false, skinLook: b.skinLook });
+          rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), adminBoomId(b), null, { damagePlayer: false, skinLook: b.skinLook });      // (off the wall: this side of it is what it reaches)
           removeBullet(); continue;
         }
         // Bouncing weapons (prism, pulse disc, pinball): reflect off wall and speed up
