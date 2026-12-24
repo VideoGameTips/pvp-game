@@ -251,7 +251,7 @@
   function tick(dt) {
     if (match?.roundActive && !match.over && match.cfg.cup) {
       const left = Math.ceil(match.timeLeft);
-      if (left <= SECONDS - 2) $('cup-card')?.remove();
+      if (left <= SECONDS - 3) $('cup-card')?.remove();
       if (left !== cup.said && left <= 5 && left > 0) playSoundEvent('radar_ping', { volume: .45, pitch: 1 + (5 - left) * .08 });
       cup.said = left;
     }

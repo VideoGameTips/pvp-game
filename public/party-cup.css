@@ -29,8 +29,9 @@ body:has(#cup-table, #cup-podium) :is(#match-hud, #hud, #mobile-controls, #msg-f
 
 #cup-podium { position: fixed; inset: 0; z-index: 112; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box;
   padding: max(18px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); color: #fff; font: var(--w-font); text-align: center; }
-#cup-podium header { animation: cup-in .5s .2s both cubic-bezier(.3, 1.5, .5, 1); }
-#cup-podium h2 { margin: 0; font-size: clamp(30px, 6vw, 56px); line-height: 1.1; font-weight: 900; text-shadow: 0 3px 14px rgba(30, 8, 50, .7); }
+#cup-podium header { box-sizing: border-box; width: 100%; padding: 0 110px;      /* (the settings button stands in the corner) */
+  animation: cup-in .5s .2s both cubic-bezier(.3, 1.5, .5, 1); }
+#cup-podium h2 { margin: 0; font-size: clamp(30px, 6vw, 56px); line-height: 1.1; font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; text-shadow: 0 3px 14px rgba(30, 8, 50, .7); }
 #cup-podium p { margin: 6px 0 0; font-size: 20px; font-weight: 700; text-shadow: 0 2px 8px rgba(30, 8, 50, .8); }
 #cup-podium footer { display: grid; justify-items: center; gap: 10px; width: min(760px, 100%); }
 #cup-podium ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -40,6 +41,7 @@ body:has(#cup-table, #cup-podium) :is(#match-hud, #hud, #mobile-controls, #msg-f
 #cup-reward span { display: inline-flex; align-items: center; gap: 6px; }
 .cup-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .cup-go .btn { min-width: 160px; }
+@media (max-width: 700px) { #cup-podium header { padding: 0 54px; } #cup-podium h2 { font-size: 27px; } }
 @media (max-height: 480px) {
   #cup-card { top: 40px; padding: 6px 20px; gap: 0; }
   #cup-table { gap: 5px; } #cup-table h2 { font-size: 20px; } #cup-table h2 .ico { width: 22px; height: 22px; } #cup-table p { font-size: 15px; }
