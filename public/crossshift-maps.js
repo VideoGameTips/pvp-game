@@ -100,16 +100,8 @@
       }),
       // an upper floor of any shape: a slab you can walk under. Drawn once where it is told, with strips to stand on
       deck: (pts, base = DECK - 0.5, y = DECK, skin = 'deck') => {
-        const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y - base, bevelEnabled: false });
-        geo.rotateX(-Math.PI / 2); geo.translate(0, base, 0);
-        const m = new THREE.Mesh(geo, CONCEPT_WHITE); m.userData.mapStatic = true; group.add(m); tag(m, skin);
-        const zs = pts.map(q => q[1]), z0 = Math.min(...zs), z1 = Math.max(...zs), rows = Math.max(1, Math.ceil((z1 - z0) / 0.55));
-        for (let r = 0; r < rows; r++) {
-          const a = z0 + (z1 - z0) * r / rows, b = z0 + (z1 - z0) * (r + 1) / rows, mid = (a + b) / 2, cut = [];
-          pts.forEach(([x, z], i) => { const [u, v] = pts[(i + 1) % pts.length]; if ((z > mid) !== (v > mid)) cut.push(x + (u - x) * (mid - z) / (v - z)); });
-          cut.sort((i, j) => i - j);
-          for (let i = 0; i + 1 < cut.length; i += 2) if (cut[i + 1] - cut[i] > 0.05) hide(K.one((cut[i] + cut[i + 1]) / 2, mid, cut[i + 1] - cut[i], b - a, y, base));
-        }
+        const m = floorSlab(pts, [], base, y); group.add(m); tag(m, skin);
+        floorStrips(pts, 0.55, (x, z, w, d) => hide(K.one(x, z, w, d, y, base)));
       },
       // a rectangle of upper floor
       slab: (x0, x1, z0, z1, y = DECK, skin = 'walk', thick = 0.4) => solid(x0, x1, z0, z1, y, y - thick, skin),

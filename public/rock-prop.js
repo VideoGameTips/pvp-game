@@ -3,7 +3,6 @@
 // it to any size. Used by Vastlands (public/vast-maps.js).
 (() => {
   'use strict';
-  const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const hash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const smooth = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
   const noise = (x, y, z) => {                                                                             // -1..1
@@ -58,15 +57,17 @@
   let MAT = null;
   function material() {
     if (MAT) return MAT;
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = seeded(61);
+    const map = paintedTexture(256, 256, paint, 1);
+    return (MAT = new THREE.MeshLambertMaterial({ map, vertexColors: true }));
+  }
+  function paint(g) {
+    const r = seeded(61);
     g.fillStyle = '#dcdad6'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 4200; i++) { g.fillStyle = ['rgba(0,0,0,.16)', 'rgba(255,255,255,.4)', 'rgba(90,70,40,.14)', 'rgba(0,0,0,.08)'][Math.floor(r() * 4)]; g.fillRect(r() * 256, r() * 256, 1 + r() * 3.5, 1 + r() * 2.5); }
     for (let i = 0; i < 16; i++) {                                                                         // hairline cracks
       let x = r() * 256, y = r() * 256, a = r() * 6.28; g.strokeStyle = 'rgba(30,26,22,.32)'; g.lineWidth = 0.8 + r(); g.beginPath(); g.moveTo(x, y);
       for (let k = 0; k < 9; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * 8; y += Math.sin(a) * 8; g.lineTo(x, y); } g.stroke();
     }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-    return (MAT = new THREE.MeshLambertMaterial({ map: t, vertexColors: true }));
   }
 
   window.PVP_ROCK = { make, material, KINDS: Object.keys(KINDS) };

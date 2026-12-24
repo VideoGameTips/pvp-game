@@ -19,7 +19,7 @@
   G._skyColor = 0x16213c; G.userData.lobbyFootprint = EDGE;
 
   // ── surfaces ──
-  const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const canvas = paintedTexture;
   const tiles = (base, line, bold) => { const t = canvas(256, 256, g => {
     g.fillStyle = base; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 1500; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)'; g.fillRect((i * 83) % 256, (i * 151 + (i >> 5)) % 256, 2, 2); }
@@ -194,26 +194,21 @@
   }
   // the duel pads, along the north wall
   LOBBY_DUEL_PADS.length = 0;
-  for (const [modeId, perTeam, cx] of [['1v1', 1, -9.4], ['2v2', 2, 0], ['3v3', 3, 9.4]]) {
-    const z = -14.2, blue = { x: cx - 2.1, z }, red = { x: cx + 2.1, z }, radius = 1.8, name = modeId.toUpperCase();
-    for (const [pad, color, who] of [[blue, 0x3a8cff, 'BLUE'], [red, 0xff4a55, 'RED']]) {
-      const disc = deco(new THREE.CircleGeometry(radius, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .32, depthWrite: false }), pad.x, H + .03, pad.z); disc.rotation.x = -Math.PI / 2; disc.userData.mapGlow = true;
-      const ring = deco(new THREE.TorusGeometry(radius, .07, 8, 40), bright(color), pad.x, H + .07, pad.z); ring.rotation.x = Math.PI / 2;
-      label(who, who === 'BLUE' ? '#9cc4ff' : '#ffa4aa', pad.x, H + 1.9, pad.z, 1.5);
+  const duelPads = (modeId, perTeam, z, blueX, redX, radius, big = false) => {
+    const name = modeId.toUpperCase(), blue = { x: blueX, z }, red = { x: redX, z };
+    for (const [pad, color, ink, who] of [[blue, 0x3a8cff, '#9cc4ff', 'BLUE'], [red, 0xff4a55, '#ffa4aa', 'RED']]) {
+      const disc = deco(new THREE.CircleGeometry(radius, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: big ? .26 : .32, depthWrite: false }), pad.x, H + .03, z); disc.rotation.x = -Math.PI / 2; disc.userData.mapGlow = true;
+      const ring = deco(new THREE.TorusGeometry(radius, .075, 8, 44), bright(color), pad.x, H + .07, z); ring.rotation.x = Math.PI / 2;
+      if (big) label(name + ' · ' + who, ink, pad.x, H + 2.4, z, 2.8); else label(who, ink, pad.x, H + 1.9, z, 1.5);
     }
-    label(name, '#ffffff', cx, H + 3.1, z, 3);
     LOBBY_DUEL_PADS.push({ modeId, label: name, perTeam, radius, blue, red });
-  }
+  };
+  [['1v1', -9.4], ['2v2', 0], ['3v3', 9.4]].forEach(([modeId, x], i) => {
+    duelPads(modeId, i + 1, -14.2, x - 2.1, x + 2.1, 1.8);
+    label(modeId.toUpperCase(), '#ffffff', x, H + 3.1, -14.2, 3);
+  });
   // the big teams have their pads either side of the fountain: blue on the west, red on the east
-  for (const [modeId, perTeam, z] of [['5v5', 5, 10], ['10v10', 10, -8.8]]) {
-    const blue = { x: -9, z }, red = { x: 9, z }, radius = 2.7, name = modeId.toUpperCase();
-    for (const [pad, color, who] of [[blue, 0x3a8cff, 'BLUE'], [red, 0xff4a55, 'RED']]) {
-      const disc = deco(new THREE.CircleGeometry(radius, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .26, depthWrite: false }), pad.x, H + .03, pad.z); disc.rotation.x = -Math.PI / 2; disc.userData.mapGlow = true;
-      const ring = deco(new THREE.TorusGeometry(radius, .08, 8, 48), bright(color), pad.x, H + .07, pad.z); ring.rotation.x = Math.PI / 2;
-      label(name + ' · ' + who, who === 'BLUE' ? '#9cc4ff' : '#ffa4aa', pad.x, H + 2.4, pad.z, 2.8);
-    }
-    LOBBY_DUEL_PADS.push({ modeId, label: name, perTeam, radius, blue, red });
-  }
+  for (const [modeId, perTeam, z] of [['5v5', 5, 10], ['10v10', 10, -8.8]]) duelPads(modeId, perTeam, z, -9, 9, 2.7, true);
 
   // 2F · the sky deck
   station(2, -15, -9, 'TROPHY ROOM', 'your best moments', '🏆', '#ffc02a', 'Visit the trophy room', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });

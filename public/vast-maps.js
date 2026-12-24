@@ -8,14 +8,11 @@
   const BIGX = 560, BIGZ = 640;                          // where the map ends (it was 4000 x 4400: far too much country to find anybody in)
 
   // ── surfaces, drawn once, 4 m to a tile ──
-  function surface(base, specks, seed, seam = 0, seamInk = 'rgba(0,0,0,.2)') {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = seeded(seed);
-    g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-    for (const [n, ink, big] of specks) for (let i = 0; i < n; i++) { g.fillStyle = ink[Math.floor(r() * ink.length)]; g.fillRect(r() * 256, r() * 256, 1 + r() * big, 1 + r() * big * 0.7); }
-    if (seam) { g.strokeStyle = seamInk; g.lineWidth = 3; for (let k = 0; k <= 256; k += seam) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); } }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
+  const surface = (base, specks, seed, seam = 0, seamInk = 'rgba(0,0,0,.2)') => paintedTexture(256, 256, g => {
+    const r = seeded(seed); g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+    for (const [n, inks, big] of specks) paintSpecks(g, r, 256, n, inks, big);
+    if (seam) paintSeams(g, seam, seamInk);
+  }, 1);
   const lit = tex => new THREE.MeshLambertMaterial({ map: tex });
   const flat = color => new THREE.MeshLambertMaterial({ color });
   let M = null;

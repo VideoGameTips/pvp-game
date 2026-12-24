@@ -79,45 +79,21 @@
 
   let seaTex = null, said = false, air = AIR, choke = 0, ferryIn = 6, wet = false, dryLook = null, tint = null, meter = null;
 
-  function canvasTexture(repeat, paint) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    paint(c.getContext('2d'));
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
   // pale grain: it only speckles the colours underneath
-  const sandTexture = () => canvasTexture(1, g => {
+  const sandTexture = () => paintedTexture(256, 256, g => {
     const r = seeded(31); g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, 256, 256);
-    for (const [n, ink, size] of [[2600, ['#ffffff', '#bdbdbd', '#cccccc'], 4], [220, ['#999999', '#adadad'], 8]]) for (let i = 0; i < n; i++) { g.fillStyle = ink[Math.floor(r() * ink.length)]; g.fillRect(r() * 256, r() * 256, 1 + r() * size, 1 + r() * size * .7); }
-  });
-  const waveTexture = () => canvasTexture(420, g => {
+    paintSpecks(g, r, 256, 2600, ['#ffffff', '#bdbdbd', '#cccccc'], 4); paintSpecks(g, r, 256, 220, ['#999999', '#adadad'], 8);
+  }, 1);
+  const waveTexture = () => paintedTexture(256, 256, g => {
     const r = seeded(8); g.fillStyle = '#2387bb'; g.fillRect(0, 0, 256, 256); g.lineCap = 'round';
     for (const [n, ink, w] of [[60, '#1f7cae', 8], [55, '#35a0c8', 4], [16, '#cbeef7', 2]]) {
       g.strokeStyle = ink; g.lineWidth = w;
       for (let i = 0; i < n; i++) { const x = r() * 256, y = r() * 256, len = 10 + r() * 24; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { g.beginPath(); g.moveTo(x + dx, y + dy); g.quadraticCurveTo(x + dx + len / 2, y + dy - 5, x + dx + len, y + dy); g.stroke(); } }
     }
-  });
+  }, 420);
 
-  function drawLand(group) {
-    const CELL = 10, X = HX - 80, Z = HZ - 80, nx = X * 2 / CELL + 1, nz = Z * 2 / CELL + 1, r = seeded(5), c = new THREE.Color(), d = new THREE.Color();
-    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), ys = new Float32Array(nx * nz), idx = [];
-    const bands = [[0, 0x2f4f52], [WATER - 4, 0x9c9470], [WATER, 0xd6c189], [WATER + 1.4, 0xe6d298], [WATER + 4, 0x6f9446], [WATER + 25, 0x46762f], [WATER + 45, 0x6c7a45], [WATER + 62, 0x8a8578], [WATER + 92, 0xc9c6bd], [WATER + 110, 0xeef2f4]];
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, x = -X + i * CELL, z = -Z + j * CELL, y = height(x, z);
-      ys[k] = y; pos.set([x, y + .012, z], k * 3); uv.set([x / 9, z / 9], k * 2);
-      let b = 0; while (b < bands.length - 2 && y > bands[b + 1][0]) b++;
-      c.setHex(bands[b][1]).lerp(d.setHex(bands[b + 1][1]), Math.max(0, Math.min(1, (y - bands[b][0]) / (bands[b + 1][0] - bands[b][0]))));
-      c.multiplyScalar(1.05 + r() * .16);
-      col.set([c.r, c.g, c.b], k * 3);
-    }
-    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
-      const a = j * nx + i, b = a + 1, e = a + nx;
-      if (ys[a] || ys[b] || ys[e] || ys[e + 1]) idx.push(a, e, b, b, e, e + 1);        // (bare sea bed is drawn by one big plane)
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: sandTexture() })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
-  }
+  const drawLand = group => terrainMesh(group, { X: HX - 80, Z: HZ - 80, cell: 10, height, bright: 1.05, uneven: .16, map: sandTexture(), bare: true,
+    bands: [[0, 0x2f4f52], [WATER - 4, 0x9c9470], [WATER, 0xd6c189], [WATER + 1.4, 0xe6d298], [WATER + 4, 0x6f9446], [WATER + 25, 0x46762f], [WATER + 45, 0x6c7a45], [WATER + 62, 0x8a8578], [WATER + 92, 0xc9c6bd], [WATER + 110, 0xeef2f4]] });
 
   // where everything with wheels, wings or a gun waits, for the north end; the south gets the same turned round
   const PI = Math.PI;
@@ -154,7 +130,7 @@
     outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [900, 5500], fx: [], snd: { wind: .12 },
     desc: 'Island War: big mountain islands in a deep sea, with two bases, airstrips, planes, hovercraft and submarines. King of the Hill only.',
     light: () => { mapAmbient.intensity = .6; mapSkyFill.intensity = .65; mapSkyFill.color.setHex(0xe4f4ff); mapSkyFill.groundColor.setHex(0x9a8a60); sun.intensity = 1.55; sun.color.setHex(0xfff2d0); },
-    skin: g => { for (const o of g.children) if (o.isMesh && !o.userData.themeDecor && !o.isInstancedMesh) o.visible = false; },
+    skin: onlyScenery,
     draw: K => {
       const group = MAP_GROUPS[ID], r = seeded(1944);
       const L = { concrete: [], roof: [], wood: [], sand: [], stone: [], metal: [], red: [], tar: [], stripe: [], rock: [], trunk: [], frond: [], thatch: [], pine: [] };
@@ -164,9 +140,7 @@
       MAP_TERRAIN[ID].deep = (x, z) => height(x, z) < DEEP;                    // (bots on foot do not walk in: botFooting)
       // something solid standing on the ground: from just under the lowest ground it covers to `up` above the highest
       const solid = (kind, x, z, w, d, up, turn = 0) => {
-        const hs = [height(x, z), height(x - w / 2, z - d / 2), height(x + w / 2, z - d / 2), height(x - w / 2, z + d / 2), height(x + w / 2, z + d / 2)];
-        const base = Math.min(...hs) - .3, top = Math.max(...hs) + up;
-        K.one(x, z, w, d, top, base, turn);
+        const { base, top } = onLand(K, height, x, z, w, d, up, turn);
         if (kind) L[kind].push([x, (top + base) / 2, z, w, top - base, d, turn]);
       };
       const slab = (kind, x, z, w, d, top, base, turn = 0) => { K.one(x, z, w, d, top, base, turn); L[kind].push([x, (top + base) / 2, z, w, top - base, d, turn]); };

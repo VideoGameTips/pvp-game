@@ -3,7 +3,10 @@
 //   seeded(n)              random numbers that come out the same for every player
 //   inPoly(p, x, z)        is a point inside an outline
 //   softStep(a, b, v)      from 0 to 1, softly
+//   paintedTexture         a picture painted with code
 //   worldWrap, retile      a pattern laid on a mesh in world metres
+//   floorSlab, floorStrips a floor of any outline: what is seen of it, and what is stood on
+//   terrainMesh, onLand    hills drawn from a height(x, z), and something solid standing on them
 //   drawCrowd(...)         many copies of one shape in one draw
 //   gridRamp(...)          a ramp of the engine, with the white grid laid on it in metres
 //   openWall(...)          a wall with a doorway in the middle
@@ -22,6 +25,25 @@ function inPoly(p, x, z) {
     if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) inside = !inside;
   }
   return inside;
+}
+
+// A picture painted with code: paint(g, w, h). repeat: how often it is laid side by side (a number, or [across, up]); without it, once.
+function paintedTexture(w, h, paint, repeat = 0) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  paint(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...(repeat.length ? repeat : [repeat, repeat])); }
+  return t;
+}
+// n random specks of up to `big` pixels, in inks picked by chance
+function paintSpecks(g, rnd, size, n, inks, big) {
+  for (let i = 0; i < n; i++) { g.fillStyle = inks[Math.floor(rnd() * inks.length)]; g.fillRect(rnd() * size, rnd() * size, 1 + rnd() * big, 1 + rnd() * big * 0.7); }
+}
+// lines every `gap` pixels both ways: the seams of paving
+function paintSeams(g, gap, ink) {
+  g.strokeStyle = ink; g.lineWidth = 3;
+  for (let k = 0; k <= 256; k += gap) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); }
 }
 
 // addRamp, with one tile of the grid every 4 m of slope whatever its size
@@ -71,6 +93,65 @@ function retile(m) {
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * d[f][0] / 4, uv.getY(i) * d[f][1] / 4); }
   m.geometry = geo;
 }
+
+// a flat slab of any outline (and holes in it) from `base` to `top`, the grid laid on it in world metres
+function floorSlab(outline, holes, base, top) {
+  const path = (Kind, pts) => new Kind(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const shape = path(THREE.Shape, outline);
+  for (const h of holes) shape.holes.push(path(THREE.Path, h));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: top - base, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2); geo.translate(0, base, 0);
+  const { position: p, normal: n, uv } = geo.attributes;
+  for (let k = 0; k < p.count; k++) { if (Math.abs(n.getY(k)) > 0.5) uv.setXY(k, p.getX(k) / 4, p.getZ(k) / 4); else uv.setXY(k, (p.getX(k) + p.getZ(k)) / 4, p.getY(k) / 4); }
+  const mesh = new THREE.Mesh(geo, CONCEPT_WHITE); mesh.userData.mapStatic = true;
+  return mesh;
+}
+// thin strips across the same outline, `step` deep: strip(x, z, width, depth) lays each
+function floorStrips(outline, step, strip) {
+  const zs = outline.map(q => q[1]), z0 = Math.min(...zs), z1 = Math.max(...zs), rows = Math.max(1, Math.ceil((z1 - z0) / step));
+  for (let r = 0; r < rows; r++) {
+    const a = z0 + (z1 - z0) * r / rows, b = z0 + (z1 - z0) * (r + 1) / rows, mid = (a + b) / 2, cut = [];
+    outline.forEach(([x, z], i) => { const [u, v] = outline[(i + 1) % outline.length]; if ((z > mid) !== (v > mid)) cut.push(x + (u - x) * (mid - z) / (v - z)); });
+    cut.sort((i, j) => i - j);
+    for (let i = 0; i + 1 < cut.length; i += 2) if (cut[i + 1] - cut[i] > 0.05) strip((cut[i] + cut[i + 1]) / 2, mid, cut[i + 1] - cut[i], b - a);
+  }
+}
+
+// ── open country ──
+// The land between -X..X and -Z..Z, a corner every `cell` metres, coloured by height: bands [[from height, colour] ...], each corner made
+// `bright` + chance * `uneven` times as bright. map: a pale pattern over it, 9 m to a tile. paint(c, x, z): a last word on the colour.
+// bare: squares lying flat at 0 are left out (a sea bed, drawn as one big plane).
+function terrainMesh(group, { X, Z, cell, height, bands, bright, uneven, map, paint, bare }) {
+  const nx = Math.round(X * 2 / cell) + 1, nz = Math.round(Z * 2 / cell) + 1, pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
+  const ys = new Float32Array(nx * nz), idx = [], rnd = seeded(5), c = new THREE.Color(), next = new THREE.Color();
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = i * cell - X, z = j * cell - Z, y = height(x, z);
+    ys[k] = y; pos.set([x, y + 0.012, z], k * 3); uv.set([x / 9, z / 9], k * 2);
+    let b = 0; while (b < bands.length - 2 && y > bands[b + 1][0]) b++;
+    c.setHex(bands[b][1]).lerp(next.setHex(bands[b + 1][1]), Math.max(0, Math.min(1, (y - bands[b][0]) / (bands[b + 1][0] - bands[b][0]))));
+    if (paint) paint(c, x, z);
+    c.multiplyScalar(bright + rnd() * uneven);
+    col.set([c.r, c.g, c.b], k * 3);
+  }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, e = a + nx;
+    if (!bare || ys[a] || ys[b] || ys[e] || ys[e + 1]) idx.push(a, e, b, b, e, e + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (map) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: map || null })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
+}
+// something solid standing on the land: from just under the lowest ground it covers to `up` above the highest. Returns { base, top }
+function onLand(K, height, x, z, w, d, up, turn = 0) {
+  const hs = [height(x, z), height(x - w / 2, z - d / 2), height(x + w / 2, z - d / 2), height(x - w / 2, z + d / 2), height(x + w / 2, z + d / 2)];
+  const base = Math.min(...hs) - 0.3, top = Math.max(...hs) + up;
+  K.one(x, z, w, d, top, base, turn);
+  return { base, top };
+}
+// (for such a map: only the land and what stands on it is seen, not the kit's own floor, walls and blocks)
+const onlyScenery = g => { for (const o of g.children) if (o.isMesh && !o.userData.themeDecor && !o.isInstancedMesh) o.visible = false; };
 
 // many copies of one shape, drawn in one go: list of [x, y, z, sx, sy, sz, turn, tilt]
 function drawCrowd(group, geo, material, list) {
@@ -219,13 +300,8 @@ function* layOutSheet(id, spec) {
   const hx = Math.max(...floors.flatMap(s => s.out.map(p => Math.abs(p[0])))), hz = Math.max(...floors.flatMap(s => s.out.map(p => Math.abs(p[1]))));
   setMapBounds(id, hx * 2, hz * 2);
   floors.forEach((s, i) => {
-    const shape = new THREE.Shape(s.out.map(([x, z]) => new THREE.Vector2(x, -z)));
-    for (const h of s.holes) shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.2, bevelEnabled: false });
-    geo.rotateX(-Math.PI / 2); geo.translate(0, -1.2 - i * 0.0006, 0);                       // (a hair apart, so pieces that overlap do not shimmer)
-    const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;     // the grid laid in world metres
-    for (let k = 0; k < p.count; k++) { if (Math.abs(n.getY(k)) > 0.5) uv.setXY(k, p.getX(k) / 4, p.getZ(k) / 4); else uv.setXY(k, (p.getX(k) + p.getZ(k)) / 4, p.getY(k) / 4); }
-    const m = new THREE.Mesh(geo, CONCEPT_WHITE); m.userData.mapStatic = true; m.userData.floor = true; m.receiveShadow = true; group.add(m);
+    const m = floorSlab(s.out, s.holes, -1.2 - i * 0.0006, -i * 0.0006);                    // (a hair apart, so pieces that overlap do not shimmer)
+    m.userData.floor = true; m.receiveShadow = true; group.add(m);
   });
   const standing = (x, z) => floors.some(s => inPoly(s.out, x, z) && !s.holes.some(h => inPoly(h, x, z)));
   MAP_VOID[id] = { halfX: hx, halfZ: hz, killY: -9, far: 14, inside: standing };

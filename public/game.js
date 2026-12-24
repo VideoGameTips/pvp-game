@@ -11090,17 +11090,7 @@ const MUSIC_TRACKS = {
     if (b === 7) ev.push(_mE(4, 12, 'riser', null, 0.3));                   // the loop leans back into the first chord
     return ev;
   } },
-  heaven: { bpm: 66, bars: 8, mix: { choir: 1.9, drone: 1.4, pluck: 1.25, bell: 1.25, drums: 0.9 }, send: { choir: 0.85, pluck: 0.6, bell: 0.9 }, bar(b) {
-    const R = 50, P = [0, 4, 5, 3, 0, 2, 5, 4], c = P[b], ch = _mChord(R, 'lydian', c, 0), top = _mNote(R, 'lydian', c, 1), ev = [];
-    ev.push(_mE(0, 16, 'choir', ch.concat([top]), 0.8)); ev.push(_mE(0, 16, 'drone', [_mNote(R, 'lydian', c, -2)], 0.7));
-    const arp = [ch[0] + 12, ch[1] + 12, ch[2] + 12, top + 12, ch[2] + 12, ch[1] + 12, ch[0] + 12, ch[1] + 12];
-    for (let k = 0; k < 8; k++) ev.push(_mE(k * 2, 2.6, 'pluck', [arp[k]], 0.45));
-    if (b % 2 === 0) { ev.push(_mE(0, 8, 'bell', [_mNote(R, 'lydian', c, 2)], 0.5)); ev.push(_mE(8, 8, 'bell', [_mNote(R, 'lydian', c + 2, 2)], 0.45)); }
-    else ev.push(_mE(4, 8, 'bell', [_mNote(R, 'lydian', c + 4, 2), _mNote(R, 'lydian', c + 6, 2)], 0.35));
-    if (b === 0 || b === 4) ev.push(_mE(0, 1, 'tim', null, 0.55));
-    if (b === 7) ev.push(_mE(6, 10, 'riser', null, 0.4));
-    return ev;
-  } },
+
   industry: { bpm: 104, bars: 8, mix: { pad: 0.6, bass: 1, stab: 0.7, drums: 1 }, send: { pad: 0.3, stab: 0.12 }, bar(b) {
     const R = 40, P = [0, 0, 1, 0, 0, 0, 4, 1], c = P[b], root = _mNote(R, 'phrygian', c, 0), ch = _mChord(R, 'phrygian', c, 1), ev = [];
     ev.push(_mE(0, 16, 'pad', _mChord(R, 'phrygian', c, 0), 0.5));
@@ -11178,17 +11168,7 @@ const MUSIC_TRACKS = {
     ev.push(_mE(0, 1, 'hiss', null, 0.5)); ev.push(_mE(8, 1, 'hiss', null, 0.35));
     return ev;
   } },
-  sleigh: { bpm: 118, bars: 8, mix: { pad: 0.7, bass: 1.0, pluck: 1.1, bell: 1.6, drums: 0.9 }, send: { pad: 0.4, pluck: 0.3, bell: 0.7 }, bar(b) {                      // a holiday: sleigh bells, an oom-pah, a bright tune
-    const R = 57, P = [0, 0, 3, 0, 0, 5, 3, 4], c = P[b], ch = _mChord(R, 'major', c, 0), root = _mNote(R, 'major', c, -1), ev = [];
-    ev.push(_mE(0, 16, 'pad', ch, 0.4));
-    for (let s = 0; s < 16; s += 2) ev.push(_mE(s, 1, 'hat', null, s % 4 === 0 ? 0.3 : 0.22));                          // the bells on the harness
-    for (const s of [0, 8]) ev.push(Object.assign(_mE(s, 3, 'bass', [root], 0.7), { w: 'triangle' }));
-    for (const s of [4, 12]) ev.push(_mE(s, 2, 'pluck', [ch[0] + 12, ch[1] + 12, ch[2] + 12], 0.3));
-    const T = [[0, 4], [2, 4], [4, 5], [6, 4], [8, 7], [10, 5], [12, 4], [14, 2]], U = [[0, 5], [2, 4], [4, 2], [6, 4], [8, 5], [10, 4], [12, 2], [14, 0]];
-    for (const [s, deg] of (b % 2 ? U : T)) ev.push(_mE(s, 2, 'bell', [_mNote(R, 'major', deg + (c ? 0 : 0), 1)], 0.5));
-    for (const s of [0, 8]) ev.push(_mE(s, 1, 'kick', null, 0.45));
-    return ev;
-  } },
+
   dread: { bpm: 52, bars: 8, mix: { drone: 1.5, choir: 0.7, bell: 0.9, drums: 0.9, pad: 0.8 }, send: { drone: 0.4, choir: 0.9, bell: 1.0, pad: 0.6 }, bar(b) {                // somewhere you should not be: a low drone, a heartbeat, a note that does not belong
     const R = 38, ev = [];
     ev.push(_mE(0, 16, 'drone', [R, R + 7], 0.8)); ev.push(_mE(0, 16, 'pad', [R + 12, R + 13, R + 19], 0.35));
@@ -11221,15 +11201,7 @@ const MUSIC_TRACKS = {
     if (b % 2 === 0) ev.push(_mE(0, 8, 'bell', [_mNote(R, 'major', c + 4, 2)], 0.3));
     return ev;
   } },
-  lounge: { bpm: 76, bars: 8, mix: { pad: 0.9, bass: 0.9, bell: 1.0, pluck: 0.7, drums: 0.6 }, send: { pad: 0.5, bell: 0.7, pluck: 0.4 }, bar(b) {                                // a hotel bar: seventh chords, a walking bass, a vibraphone
-    const R = 48, P = [1, 4, 0, 5, 1, 4, 0, 3], c = P[b], ch = _mChord(R, 'major', c, 0), sev = _mNote(R, 'major', c + 6, 0), ev = [];
-    ev.push(_mE(0, 16, 'pad', ch.concat([sev]), 0.55));
-    const W = [0, 4, 7, 4]; for (let k = 0; k < 4; k++) ev.push(Object.assign(_mE(k * 4, 3.4, 'bass', [_mNote(R, 'major', c, -1) + W[(k + b) % 4] * (k % 2 ? 1 : 0)], 0.6), { w: 'triangle', cut: 500 }));
-    const V = [[2, 6], [5, 8], [8, 7], [11, 9], [14, 6]]; for (const [s, deg] of V) if ((s + b) % 3 !== 1) ev.push(_mE(s, 5, 'bell', [_mNote(R, 'major', c + deg - 6, 1)], 0.42));
-    for (const s of [4, 12]) ev.push(_mE(s, 1, 'hat', null, 0.3)); for (const s of [2, 6, 10, 14]) ev.push(_mE(s, 1, 'hat', null, 0.14));
-    for (const s of [0, 10]) ev.push(_mE(s, 1, 'kick', null, 0.4));
-    return ev;
-  } },
+
   storm: { bpm: 128, bars: 8, mix: { pad: 0.6, choir: 0.8, bass: 0.8, stab: 0.65, drums: 0.8, pluck: 0.6 }, send: { choir: 0.6, stab: 0.2, pluck: 0.4, pad: 0.4 }, bar(b) {      // weather coming in: a driving bass, thunder in the drums, a choir over it
     const R = 41, P = [0, 0, 5, 3, 0, 0, 6, 4], c = P[b], root = _mNote(R, 'minor', c, 0), ev = [];
     ev.push(_mE(0, 16, 'choir', _mChord(R, 'minor', c, 1), 0.55)); ev.push(_mE(0, 16, 'pad', _mChord(R, 'minor', c, 0), 0.4));
