@@ -1,0 +1,23 @@
+// The words of the Party Cup (party-cup.js), fetched with it.
+I18N.add({
+  'GAME {n} OF {all}': '第 {n} 个，一共 {all} 个',
+  'Throw pies. Knock down the most!': '扔派砸人，打倒最多的赢！',
+  'A new gun every 20 seconds. Knock down the most!': '每 20 秒换一把枪，打倒最多的赢！',
+  'Rockets only. Blow up the most!': '只有火箭，炸倒最多的赢！',
+  'One sniper rifle each. Hit the most!': '每人一把狙击枪，打倒最多的赢！',
+  'One bullet, one hit. Missed? Use the knife!': '一发子弹，打中就倒。没打中？用刀！',
+  'Every hit that counts gives you the next gun. Get the furthest!': '打倒一个，换下一把枪。走得最远的赢！',
+  'TIME!': '时间到！',
+  'Next: {game}': '下一个：{game}',
+  'Next: the winners': '接下来：领奖！',
+  'GO ON': '继续',
+  'LEAVE': '不玩了',
+  'YOU WIN THE CUP!': '你赢了派对杯！',
+  '{name} WINS THE CUP': '{name} 赢了派对杯',
+  'You came {place} of 6 · {n} points': '你是第 {place} 名，一共 {n} 分',
+  '{n} points': '{n} 分',
+  'ANOTHER CUP': '再来一杯',
+  'BACK TO THE LOBBY': '回大厅',
+  'CUP TABLE': '积分表',
+  'CUP RESULT': '派对杯结果',
+});

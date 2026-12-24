@@ -16,12 +16,6 @@
     oitc: 'One bullet, one hit. Missed? Use the knife!',
     gungame: 'Every hit that counts gives you the next gun. Get the furthest!',
   };
-  I18N.add?.({
-    'GAME {n} OF {all}': '第 {n} 个，一共 {all} 个', 'Throw pies. Knock down the most!': '扔派砸人，打倒最多的赢！', 'A new gun every 20 seconds. Knock down the most!': '每 20 秒换一把枪，打倒最多的赢！',
-    'Rockets only. Blow up the most!': '只有火箭，炸倒最多的赢！', 'One sniper rifle each. Hit the most!': '每人一把狙击枪，打倒最多的赢！', 'One bullet, one hit. Missed? Use the knife!': '一发子弹，打中就倒。没打中？用刀！',
-    'Every hit that counts gives you the next gun. Get the furthest!': '打倒一个，换下一把枪。走得最远的赢！', 'TIME!': '时间到！', 'Next: {game}': '下一个：{game}', 'Next: the winners': '接下来：领奖！', 'GO ON': '继续', 'LEAVE': '不玩了',
-    'YOU WIN THE CUP!': '你赢了派对杯！', '{name} WINS THE CUP': '{name} 赢了派对杯', 'You came {place} of 6 · {n} points': '你是第 {place} 名，一共 {n} 分', '{n} points': '{n} 分', 'ANOTHER CUP': '再来一杯', 'BACK TO THE LOBBY': '回大厅', 'CUP TABLE': '积分表', 'CUP RESULT': '派对杯结果',
-  });
   const $ = id => document.getElementById(id), t = (s, o) => I18N.t(s, o);
   let cup = null, turning = false, stage = null;
 
@@ -192,7 +186,7 @@
     stage = { S, eye, bodies, seconds: 0,
       tick(dt) {
         const s = stage.seconds += dt, wide = innerWidth / innerHeight, back = Math.max(9.2, 3.1 / (.364 * wide) + .7);      // (all three blocks, also on a phone that stands)
-        eye.aspect = wide; eye.position.set(Math.sin(s * .28) * 1.1, 2.7, back + Math.max(0, 1 - s) * 3); eye.lookAt(0, wide < .8 ? 1.5 : innerHeight < 480 ? 1.05 : 1.3, 0); eye.updateProjectionMatrix();
+        eye.aspect = wide; eye.position.set(Math.sin(s * .28) * 1.1, 2.7, back + Math.max(0, 1 - s) * 3); eye.lookAt(0, wide < .8 ? 1.5 : innerHeight < 480 ? 1.05 : 1.45, 0); eye.updateProjectionMatrix();
         rays.rotation.z = s * .12;
         bodies.forEach((body, i) => {
           restoreEmotePose(body); animateCharacterMesh(body, dt);

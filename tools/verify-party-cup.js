@@ -5,7 +5,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', 'public', file),
 const bad = [], is = (ok, what) => { if (!ok) bad.push(what); };
 
 const page = { MUSIC_TRACKS: {}, I18N: { t: s => s, add: table => { page.words = table; } }, shuffled: list => [...list].sort(() => Math.random() - .5), document: { getElementById: () => null }, console };
-page.window = page; vm.createContext(page); vm.runInContext(read('party-cup.js'), page);
+page.window = page; vm.createContext(page); vm.runInContext(read('party-cup-zh.js'), page); vm.runInContext(read('party-cup.js'), page);
 const { countGame, table, deal } = page.PVP_CUP;
 
 // one game
