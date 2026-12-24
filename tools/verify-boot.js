@@ -108,6 +108,7 @@ console.warn = (...args) => {
 try {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'equipment-models.js'), 'utf8'),
                       { filename: 'public/equipment-models.js' });
+  for (const f of ['icons.js', 'game-sets.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
 } catch (e) {
   ok = false;
   console.log('BOOT FAILED in equipment-models.js\n   ' + e.name + ': ' + e.message);
