@@ -22054,7 +22054,7 @@ function syncLobbyStats(on) {
 let _edgeWarnEl = null;
 function syncEdgeWarning() {
   let near = false;
-  if (MAP_BOT_BOUNDS[activeMapName] && gameStarted && !inLobby && !isDead && !match?.zombie?.story) {
+  if (MAP_BOT_BOUNDS[activeMapName] && activeMapName !== ZOMBIE_TOWER_MAP && gameStarted && !inLobby && !isDead && !match?.zombie?.story) {
     const b = MAP_BOUNDS[activeMapName];
     near = Math.min(b.halfX - Math.abs(camera.position.x), b.halfZ - Math.abs(camera.position.z)) < 7;
   }
