@@ -128,6 +128,7 @@
     s.beam.material.opacity=Math.sin(reveal*Math.PI)*.15+reveal*.04;s.light.intensity=reveal*2;
     if(t>=3.25&&!s.revealed){s.revealed=true;s.result.style.visibility='visible';s.skip.remove();s.result.querySelector('button')?.focus();sound('kill',.7);}
     camera.position.copy(s.position);camera.lookAt(s.target);camera.fov=innerWidth/innerHeight<.65?80:62;camera.updateProjectionMatrix();
+    for(const m of Object.values(remoteMeshes))if(m.visible&&m.position.distanceTo(s.root.position)<6)s.held.push([m,true]);      // (visitors who walk through the picture)
     for(const[o]of s.held)o.visible=false;
     if(PLAYER_VIEW.actor)PLAYER_VIEW.actor.visible=false;
     return true;
