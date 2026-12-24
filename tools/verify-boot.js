@@ -5085,7 +5085,7 @@ if (ok && process.argv.includes('--oblivion')) {
 
 if (ok && process.argv.includes('--finisher')) {
   if (vm.runInThisContext('typeof openSkinsPanel') === 'undefined') for (const f of ['windows.js', 'skins-windows.js', 'shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
-  for (const f of ['finisher-catalog.js', 'finisher-packs.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
+  for (const f of ['finisher-catalog.js', 'finisher-packs.js', 'finisher-shop.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { filename: 'public/' + f });
   vm.runInThisContext("var __keepUser = currentUser; currentUser = { username: 'tester', isAdmin: true };");      // (pack finishers play only for an owner)
   // Selectable finishers: each one takes the body away from the ragdoll (the ragdoll never starts while one owns it), moves the body in
   // a way of its own, ends with the body put back and gone, and aborts cleanly if the body comes back to life. "Automatic" is the old

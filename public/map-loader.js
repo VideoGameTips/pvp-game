@@ -129,7 +129,15 @@ function coverPage(name, line, picture) {
     <i style="position:relative;display:block;width:min(320px,70vw);height:8px;border-radius:4px;background:#ffffff2e;overflow:hidden;"><u style="display:block;height:100%;width:0;background:#ffaa44;transition:width .15s;"></u></i>`;
   cover.querySelector('b').textContent = name; cover.querySelector('span').textContent = line;
   document.body.append(cover);
-  return { fill: at => { cover.querySelector('u').style.width = Math.round(at * 100) + '%'; }, close: () => cover.remove() };
+  const words = cover.querySelector('span'), bar = cover.querySelector('i');
+  return { fill: at => { cover.querySelector('u').style.width = Math.round(at * 100) + '%'; }, close: () => cover.remove(),
+    ask(question, choices) {                                          // choices: [label, what it does], the likely one first. Returns what a press does, for whoever answers in the player's place.
+      const row = document.createElement('div'); row.style.cssText = 'position:relative;display:flex;gap:12px;';
+      const answer = go => { if (!row.isConnected) return; row.remove(); words.textContent = line; bar.style.display = 'block'; go(); };
+      choices.forEach(([label, go], i) => { const b = document.createElement('button'); b.className = i ? 'btn' : 'btn main'; b.textContent = label; bindTap(b, () => answer(go)); row.append(b); });
+      words.textContent = question; bar.style.display = 'none'; cover.append(row); releasePointer(); row.firstChild.focus();
+      return answer;
+    } };
 }
 // The first pictures of a map take longest, everything in them is new to the graphics card: the cover stays until three came quickly.
 function closeWhenSmooth(cover) {

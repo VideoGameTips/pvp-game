@@ -1746,6 +1746,9 @@ const GAME_MODE_CONFIGS = {
   'koth_volcano': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'volcano_isle' },   // rising lava (public/volcano-isle.js)
   'koth_islands': { type: 'br',       allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'island_war' },   // islands, planes, bases (public/island-war.js)
   'koth_hills':   { type: 'br',         allies: 0, enemies: 99, livesPerPlayer: 3, mapSize: 440, brMap: 'hill_country' },   // Vastlands 2 (public/hill-country.js)
+  // the same in squads: public/squad-mode.js (a pack) deals them out and brings you back while a mate lives
+  'squad3':     { type: 'br', squad: 3, squads: 33, allies: 2, enemies: 96, mapSize: 440 },
+  'squad4':     { type: 'br', squad: 4, squads: 25, allies: 3, enemies: 96, mapSize: 440 },
   // 🎮 ARCADE MODES — fast & gimmicky FFA variants
   'gungame':    { type: 'arcade', subtype: 'gungame',  allies: 0, enemies: 7, timeLimit: 300, arcade: true },
   'oitc':       { type: 'arcade', subtype: 'oitc',     allies: 0, enemies: 5, timeLimit: 240, arcade: true }, // One in the Chamber
@@ -17438,6 +17441,7 @@ function wrapInHand(mesh) {
 // Everybody holds the weapon's own model, hands removed, at world size, its hundred parts joined into two or three (draw-less.js).
 // The model somebody else holds: the thing itself, or their skin of it. Bare fists are no model.
 function modelSeen(weaponId, skinId) {
+  fetchForWeapon(weaponId);                                   // (a harpoon in somebody's hands will soon be a harpoon in the air)
   const at = heldItemOf(weaponId); if (!at) return null;
   const K = HELD[at.kind], skin = skinId && K.skins.find(s => s.id === skinId && s[K.of] === weaponId);
   return (skin && skinModel(at.kind, skin)) || (weaponId === 'fists' ? null : K.stock[at.i]);
@@ -22107,6 +22111,7 @@ function broadcastHeldWeapon() {
   const key = id + '|' + (skin || '');
   if (key === _sentWeaponId) return;
   _sentWeaponId = key;
+  fetchForWeapon(id);                             // (packs.js)
   try { socket.emit('setWeapon', { weaponId: id, skin }); } catch (e) {}
 }
 
@@ -25186,7 +25191,8 @@ const MELEE_ABILITIES = {
     playSoundEvent('melee_heavy', { volume: 0.9, pitch: 1.35, minGap: 0 });
   },
   melee_wall(item) {                                       // 🧱 Trowel: no room for a wall means nothing spent
-    if (!window.PVP_TROWEL?.build()) return false;
+    if (!window.PVP_TROWEL) { fetchedOrSaid('trowel'); return false; }
+    if (!window.PVP_TROWEL.build()) return false;
     playAbilitySwing(item);
   },
   melee_meteor(item, ab, now) {                            // 🌠 Meteor Hammer: nothing to hook means nothing spent
@@ -26950,7 +26956,7 @@ function tryShoot() {
   if (SOCIAL_VIEW.mode) return;
   if (MISSILE_CAM.active) return;                                                // your hands are on the missile
   if ((!pointerLocked && !gameStarted) || isDead) return;
-  if (currentWeapon?.id==='fission_disc') {window.PVP_FISSION_DISC?.fire();return;}
+  if (currentWeapon?.id==='fission_disc') { withPack('disc', () => window.PVP_FISSION_DISC.fire()); return; }
   if (currentWeapon?.id==='harpoon_gun' && window.PVP_TETHER_WEAPONS?.full) { dryFire();return; }
   weaponReadyUntil = performance.now()+220;
   if (reloading) {
@@ -36114,7 +36120,7 @@ function _playSkinFinisher(kind, targetId, killerId = null) {
 function playChosenFinisher(targetId, id, killerId) {
   const mesh = remoteMeshes[targetId];
   const fin = FINISHERS.find(f => f.id === id);
-  if (!mesh || !mesh.visible || !fin) return false;
+  if (!mesh || !mesh.visible || !fin || (fin.extra && !FINISHER_MOVES[id])) return false;      // (a pack's moves come with the skins)
   if (mesh._finisher && performance.now() < mesh._finisher.until) return true;           // already being finished
   const color = fin.color || 0xffffff, pos = mesh.position.clone().add(new THREE.Vector3(0, 1.05, 0));
   mesh._finisher = { id, until: performance.now() + 4200 };                               // owns the body: the ragdoll keeps off it
@@ -36140,6 +36146,7 @@ function playChosenFinisher(targetId, id, killerId) {
 // A dummy in front of you, finished the way you picked, so you can see it (🎭 SKINS → FINISHER → PREVIEW).
 function previewFinisher(id) {
   if (!gameStarted) return false;
+  if (!havePack('skins')) { whenLooks('skins', () => previewFinisher(id)); return true; }
   const key = 'finisher_preview';
   removeBody(key);
   const fwd = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
@@ -38742,7 +38749,7 @@ function updateSwitchbladeHUD() {
 function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
   const ringGeo = new THREE.RingGeometry(radius * 0.85, radius, 24);
   const ringMat = new THREE.MeshBasicMaterial({ color: opts.color || 0xff5522, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
-  const ring = opts.acid ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
+  const ring = opts.acid || !window.PVP_FLAMES ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
   if(!opts.acid){ringGeo.dispose();ringMat.dispose();}
   ring.rotation.x = -Math.PI / 2;
   const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, y = floor > -1000 ? floor : pos.y;      // it lies on the floor it fell on, upstairs too
@@ -45663,7 +45670,7 @@ function mapOfMatch() {
   return _drawnMap = picked === 'auto' || !MAP_GROUPS[picked] ? randomMapForMode(currentModeId()) : picked;
 }
 // Begins a match that waits for nobody else: its map is built first, behind a screen if that takes a moment.
-function startOnMap(begin) { _drawnMap = null; withMap(mapOfMatch(), begin); }
+function startOnMap(begin) { _drawnMap = null; withMatchPacks(() => withMap(mapOfMatch(), begin)); }
 
 function spawnGameBots() {
   if (!selectedModeConfig) return;
@@ -51731,6 +51738,7 @@ document.addEventListener('keydown', e => {
 });
 function selectDifficulty(diff) {
   selectedDifficulty = diff;
+  if (diff === 'nightmare') needPack('nightmare').catch(() => {});      // (asked for again when the match begins; without it they fight like Expert ones)
   document.querySelectorAll('.diff-card').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.diff === diff)));
   document.getElementById('diff-pick-value').textContent = diff.toUpperCase();
 }

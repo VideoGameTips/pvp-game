@@ -5,9 +5,6 @@
 // It is King of the Hill (type 'br') with squads on top. game.js asks this file who is in whose squad (bot targets)
 // and leaves deaths to it. Solo against bots. Loads after game.js.
 window.PVP_SQUAD = (() => {
-  for (const [id, size, squads] of [['squad3', 3, 33], ['squad4', 4, 25]]) {
-    GAME_MODE_CONFIGS[id] = { type: 'br', squad: size, squads, allies: size - 1, enemies: size * squads - size, mapSize: 440 };
-  }
   const STEP = 10, MOST = 60;   // seconds
 
   let owner = null, of = new Map(), deaths = new Map(), due = new Map(), spots = new Map(), diedAt = 0, hud = null, announced = false;

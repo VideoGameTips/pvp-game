@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   try{
     const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.PVP_TEST_URL||'http://localhost:3001/');
-    await page.waitForFunction(()=>myId&&typeof reflectBotShotAtPlayer==='function'&&typeof BOSS_DEFS!=='undefined'&&BOSS_DEFS.arsenal);
+    await page.waitForFunction(()=>myId&&typeof reflectBotShotAtPlayer==='function'&&typeof BOSS_DEFS!=='undefined'&&gunsReady());await page.evaluate(()=>needPack('arsenalBoss'));
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
       const check=(ok,msg)=>{if(!ok)throw Error(msg);},events=[],emit=socket.emit,shield=isShielded,walls=wallColliders.splice(0);
