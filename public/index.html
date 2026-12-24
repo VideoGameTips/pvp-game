@@ -313,7 +313,7 @@
     }
 
     /* All buttons sit above everything */
-    #btn-fire, #btn-ads, #btn-reload-mobile, #btn-prev-weapon, #btn-next-weapon {
+    #btn-fire, #btn-ads, #btn-reload-mobile {
       position: absolute; pointer-events: all; z-index: 60;
       display: flex; align-items: center; justify-content: center;
       user-select: none; -webkit-user-select: none; touch-action: none;
@@ -323,29 +323,23 @@
     #btn-fire {
       right:22px; bottom:60px; width:82px; height:82px; border-radius:50%;
       background: rgba(220,50,50,0.8); border: 3px solid rgba(255,90,90,0.9);
-      font-size:12px; letter-spacing:1px;
+      font-size:14px;
     }
     #btn-fire.pressed { background: rgba(255,80,80,0.95); transform: scale(0.92); }
 
     #btn-ads {
       right:120px; bottom:75px; width:58px; height:58px; border-radius:50%;
       background: rgba(255,200,0,0.7); border: 2px solid rgba(255,230,60,0.9);
-      font-size:11px;
+      font-size:14px;
     }
     #btn-ads.active-ads { background: rgba(255,220,0,0.95); }
 
     #btn-reload-mobile {
       right:28px; bottom:160px; width:52px; height:52px; border-radius:50%;
       background: rgba(60,140,255,0.7); border: 2px solid rgba(100,180,255,0.9);
-      font-size:11px;
+      font-size:14px;
     }
 
-    #btn-prev-weapon, #btn-next-weapon {
-      bottom:168px; width:46px; height:46px; border-radius:8px;
-      background: rgba(0,0,0,0.55); border: 1px solid #666; font-size:22px;
-    }
-    #btn-prev-weapon { right:188px; }
-    #btn-next-weapon { right:136px; }
 
     #reload-flash {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -368,7 +362,7 @@
       position: absolute; pointer-events: all; z-index: 60;
       display: none; align-items: center; justify-content: center;
       user-select: none; -webkit-user-select: none; touch-action: none;
-      font-weight: bold; color: #fff; font-size: 11px; letter-spacing: 1px;
+      font-weight: bold; color: #fff; font-size: 14px;
       right: 200px; bottom: 60px; width: 60px; height: 60px; border-radius: 50%;
       background: rgba(60,180,60,0.8); border: 2px solid rgba(100,220,100,0.9);
     }
@@ -376,7 +370,7 @@
       position: absolute; pointer-events: all; z-index: 60;
       display: none; align-items: center; justify-content: center;
       user-select: none; -webkit-user-select: none; touch-action: none;
-      font-weight: bold; color: #fff; font-size: 11px; letter-spacing: 1px;
+      font-weight: bold; color: #fff; font-size: 14px;
       width: 60px; height: 60px; border-radius: 50%;
     }
     #btn-slide  { left: 200px; bottom: 60px;  background: rgba(100,170,255,0.7); border: 2px solid rgba(150,210,255,0.9); }
@@ -455,7 +449,7 @@
     body.touch-ui #btn-ads           { right: 126px; bottom: 92px;  width: 66px; height: 66px; background: rgba(20,24,32,0.36); border-color: rgba(255,255,255,0.55); }
     body.touch-ui #btn-ads.active-ads { background: rgba(255,210,0,0.55); }
     body.touch-ui #btn-reload-mobile { right: 24px;  bottom: 124px; width: 58px; height: 58px; background: rgba(20,24,32,0.36); border-color: rgba(255,255,255,0.55); }
-    body.touch-ui #btn-interact      { right: 206px; bottom: 168px; width: 62px; height: 62px; font-size: 11px; background: rgba(40,160,70,0.5); border-color: rgba(120,240,150,0.9); }
+    body.touch-ui #btn-interact      { right: 206px; bottom: 168px; width: 62px; height: 62px; font-size: 14px; background: rgba(40,160,70,0.5); border-color: rgba(120,240,150,0.9); }
     body.touch-ui #btn-ability       { position: absolute; right: 210px; bottom: 100px; width: 58px; height: 58px; border-radius: 50%;
                                        background: rgba(120,70,220,0.45); border: 2px solid rgba(190,150,255,0.9); pointer-events: all;
                                        display: none; align-items: center; justify-content: center; touch-action: none; }
@@ -477,7 +471,6 @@
     body.touch-ui #btn-crouch        { left: 14px;   bottom: 118px; width: 62px; height: 62px; background: rgba(170,140,80,0.4); border-color: rgba(220,180,120,0.8); }
     /* CROUCH is a toggle on a phone (⚙ → 🎮 CONTROLS can make it hold again): lit while you are down. */
     body.touch-ui #btn-crouch.latched { background: rgba(220,180,120,0.8); border-color: #fff; }
-    body.touch-ui #btn-prev-weapon, body.touch-ui #btn-next-weapon { display: none !important; } /* the slot icons switch weapons now */
     body.touch-ui #ability-hud       { display: none !important; }  /* [E] is a keyboard hint; touch has the button (#30) */
     body.touch-ui #fps-counter       { display: none; }             /* ⚙ → 显示 FPS brings it back */
     body.show-fps #fps-counter       { display: block; }
@@ -547,7 +540,7 @@
     body.touch-ui .mf                { font-size: 13px; line-height: 1.3; padding: 2px 7px; }
     body.touch-ui :is(#msg-feed > :nth-child(n+3), #killfeed > :nth-child(n+3)) { display: none; }
     body.lobby-unarmed.touch-ui #msg-feed { top: 96px; }
-    body.touch-ui #match-announce    { top: 236px; } body.touch-ui #frontline-hud { top: 94px; }
+    body.touch-ui #match-announce    { top: 236px; } body.touch-ui #frontline-hud { top: 94px; left: calc(50% - 8px); }
     body.touch-ui:has(#frontline-hud[style*=flex]) #killfeed { top: 138px; } body.touch-ui:has(#frontline-hud[style*=flex]) #msg-feed { top: 204px; }
     /* Narrow phones (Galaxy S9+ class, 320px): the same layout, one size down. */
     @media (max-width: 350px) {
@@ -575,7 +568,7 @@
 
       body.touch-ui #msg-feed        { top: 124px; }
       body.touch-ui #spawn-shield    { bottom: 80px; left: 146px; }   /* beside the health bar: the feed owns the upper left */
-      body.touch-ui #match-announce  { top: 46px; } body.touch-ui #frontline-hud { top: 46px; } body.touch-ui:has(#frontline-hud[style*=flex]) #killfeed { top: 56px; } body.touch-ui:has(#frontline-hud[style*=flex]) #msg-feed { top: 124px; }
+      body.touch-ui #match-announce  { top: 46px; } body.touch-ui #frontline-hud { top: 46px; left: 50%; } body.touch-ui:has(#frontline-hud[style*=flex]) #killfeed { top: 56px; } body.touch-ui:has(#frontline-hud[style*=flex]) #msg-feed { top: 124px; }
       body.touch-ui #lobby-prompt    { bottom: 70px; }
     }
 
@@ -588,7 +581,6 @@
     body.tc-editing #mobile-controls .tc > div.tc-grab { outline-color: #ffd866; background-color: rgba(255,216,102,0.4); }
     body.tc-editing #mobile-controls .tc { opacity: 1; }
     body.tc-editing #btn-interact, body.tc-editing #btn-ability, body.tc-editing #btn-dice { display: flex !important; }
-    body.tc-editing #btn-prev-weapon, body.tc-editing #btn-next-weapon { display: none !important; }
     #tc-edit-bar {
       position: fixed; top: 8px; left: 8px; z-index: 9100;
       display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-start;
@@ -958,8 +950,6 @@
       <div id="btn-slide">SLIDE</div>
       <div id="btn-ads">ADS</div>
       <div id="btn-reload-mobile">R</div>
-      <div id="btn-prev-weapon">&#8249;</div>
-      <div id="btn-next-weapon">&#8250;</div>
       <div id="btn-interact">SWAP</div>
       <!-- Dice Duel only (body.dice-on): roll the dice -->
       <div id="btn-dice">DICE</div>

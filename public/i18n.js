@@ -1001,7 +1001,7 @@
     'BUNKERS LOST': '碉堡失守', 'All gunners eliminated!': '机枪手全部阵亡！',
     '🔫 GUN GAME': '🔫 枪王之路', 'Climb {n} weapon tiers · knife wins!': '一路升 {n} 级武器 · 用刀收尾获胜！',
     '1 bullet · 1-shot kill · refill on kill': '1 颗子弹 · 一枪毙命 · 击杀补子弹',
-    '🛡️ YOU ARE JUGGERNAUT': '🛡️ 你是重装战士', '1000 HP · GAU-19 · kill them all': '1000 生命 · GAU-19 · 全部干掉',
+    '🛡️ YOU ARE JUGGERNAUT': '🛡️ 你是重装战士', '1000 HP · GAU-19 · kill them all': '1000 生命 · GAU-19 · 全部打倒',
     '{name} is the juggernaut!': '{name} 是重装战士！',
     '🛡️ NEW JUGGERNAUT': '🛡️ 新的重装战士', '{name} took the crown': '{name} 夺走了王冠',
     // the Juggernaut rounds: one juggernaut (a bot, or you) against ten hunters
