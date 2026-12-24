@@ -46566,7 +46566,7 @@ function zombieSpawn(o = {}) {
 // come back and the first wave comes. 
 // ══════════════════════════════════════════════════════════════════════════
 const ZOMBIE_SQUAD = [
-  { name: 'Reyes', weapon: 'ak20', skin: 'cc_sharpshooter' }, { name: 'Okafor', weapon: 'mp40', skin: 'cc_engineer' }, { name: 'Brandt', weapon: 'sg8', skin: 'swat' }, { name: 'Kim', weapon: 'p90', skin: 'cc_medic' },
+  { name: 'Reyes', weapon: 'ak20', skin: 'cc_sharpshooter' }, { name: 'Okafor', weapon: 'mp40', skin: 'cc_engineer' }, { name: 'Brandt', weapon: 'sg8', skin: 'recruit' }, { name: 'Kim', weapon: 'p90', skin: 'cc_medic' },
 ];
 // Under 25 seconds from the first word to your feet, and a click (or Enter, Space, a tap) ends it at any moment.
 const ZOMBIE_APPROACH_LINES = [      // [ms into the walk-in, who, what]
