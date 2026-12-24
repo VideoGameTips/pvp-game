@@ -1,6 +1,6 @@
 // 🎬 First-person animations off Andy's sheets: the AK-20's reload and inspect, the SG-8's shell-by-shell reload and inspect. Cosmetic only: no weapon stat is touched,
 // the camera never moves, and every time below is a fraction of whatever the gun's own reload takes.
-// Loaded AFTER game.js: it swaps these entries in its tables. Skins that bring a reload or an inspect of their own captured the old tracks when they were built, so they keep theirs.
+// Fetched right after reloads.js: it swaps these entries in its tables. Skins that bring a reload or an inspect of their own captured the old tracks when they were built, so they keep theirs.
 //
 // Pose channels (game.js _reloadPose): px py pz the gun (right, up, toward you) · rx ry rz its pitch (muzzle up), yaw (muzzle left), roll · hx hy hz hr the free hand · az the charging handle / pump.
 (function () {

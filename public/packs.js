@@ -10,8 +10,8 @@
 //
 // A file fetched later shares the page's global names like any other, so what stays in the page may only name them inside a function that runs
 // after the pack is here. tools/page-files.js reads PACKS: the itch bundle and the checks know every file from it.
-// What a hand needs in any match: the utilities, the guns, and what shooting them does to people and to the ground.
-const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'looks-guns.js', 'radiation.js', 'flame-rules.js', 'flame-effects.js',
+// What a hand needs in any match: the utilities, the guns and how they are loaded, and what shooting them does to people and to the ground.
+const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'reloads.js', 'sheet-anims.js', 'looks-guns.js', 'radiation.js', 'flame-rules.js', 'flame-effects.js',
   'field-utility-rules.js', 'field-utilities.js', 'ragdoll.js'];
 const PACKS = {
   guns: IN_HAND,                                                                                                               // looks.js: right after the first screen

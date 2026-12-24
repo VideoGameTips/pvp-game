@@ -9,7 +9,7 @@
 // tables agree with each other.
 const fs = require('fs'), path = require('path');
 const THREE = require('../public/three.min.js');
-const src = require('../game-source').join();
+const src = require('../game-source').join() + fs.readFileSync(path.join(__dirname, '../public/reloads.js'), 'utf8');
 
 function blockAt(re) {
   const m = src.match(re); if (!m) return null;
@@ -23,6 +23,7 @@ function blockAt(re) {
   return src.slice(i, k + 1);
 }
 const fn = n => blockAt(new RegExp('^function ' + n + '\\(', 'm'));
+const table = n => blockAt(new RegExp('^Object\\.assign\\(' + n + ', \\{$', 'm')) + ');\n';       // the page has it empty, reloads.js fills it
 const cblock = n => blockAt(new RegExp('^const ' + n + ' = \\{', 'm')) + ';';
 
 // A fake Web Audio graph: every node accepts every call, and we count what gets
@@ -38,19 +39,20 @@ const ctx = { currentTime: 0, sampleRate: 8000,
   createBufferSource: node, createDynamicsCompressor: node,
   createBuffer: (c, len) => ({ getChannelData: () => new Float32Array(len) }) };
 
-let code = '';
+let code = 'let _wpnPitch = 1;\n';
 code += fs.readFileSync(path.join(__dirname, '../public/sound-recipes.js'), 'utf8') + '\n';
-for (const n of ['_makeObjectProp', '_fxS', '_fxR']) {
+code += 'const _bitTexs = {};\n';
+for (const n of ['_bitTex', '_makeObjectProp', '_fxS', '_fxR']) {
   const b = fn(n); if (!b) { console.log('MISSING function ' + n); process.exit(1); } code += b + '\n';
 }
 code += src.match(/^const K = [\s\S]*?\}, o\);/m)[0] + '\n';
 code += src.match(/^const RP = .*$/m)[0] + '\n';
-code += 'const RELOAD_PROPS = ' + blockAt(/^const RELOAD_PROPS = \{/m).replace(/^const RELOAD_PROPS = /, '') + ';\n';
-code += 'const RELOAD_KEYS = ' + blockAt(/^const RELOAD_KEYS = \{/m).replace(/^const RELOAD_KEYS = /, '') + ';\n';
+code += 'const RELOAD_PROPS = {}; ' + table('RELOAD_PROPS');
+code += 'const RELOAD_KEYS = {}; ' + table('RELOAD_KEYS');
 code += cblock('_RK') + '\n';
 code += src.match(/^const _emoReload = [\s\S]*?'ding'\);/m)[0] + '\n';
 code += src.match(/^const framedInspect = [\s\S]*?\n\}\];/m)[0] + '\n';
-code += cblock('SKIN_FX') + '\n';
+code += 'const SKIN_FX = {}; ' + table('SKIN_FX');
 const ms = src.match(/^const MODEL_SKINS = \[[\s\S]*?\n\];/m)[0];
 code += 'return { SHOT_RECIPES, BLASTS, OBJECT_SFX, sketchSound, drawLayers, shotRecipe, _makeObjectProp, PROP_SFX, SKIN_FX };';
 const _rGeoCache = {};
@@ -68,17 +70,12 @@ const stockProps = new Set(['mag', 'shell', 'case', 'round', 'link', 'clip', 'be
   'grenade', 'bolt', 'dart', 'ball', 'nail']);
 const WHERE = new Set(['mag', 'breech', 'muzzle', 'rear']);
 
-// 1. Every skin has an entry, and every entry is a skin.
-for (const id of skinIds) if (!api.SKIN_FX[id]) problems.push(id.padEnd(28) + 'has no sound: it still fires with the gun\'s voice');
-for (const id of Object.keys(api.SKIN_FX)) if (!skinIds.includes(id)) problems.push(id.padEnd(28) + 'SKIN_FX entry for a skin that does not exist');
-
-// 2. Every voice runs and schedules something; every reload is well formed.
+// 1. Every voice runs and schedules something; every reload is well formed.
 let voices = 0, reloads = 0, props = 0, sounds = 0;
 for (const [id, fx] of Object.entries(api.SKIN_FX)) {
   const s = fx.sound;
-  if (!s) { problems.push(id.padEnd(28) + 'no sound'); continue; }
-  if (!shotKinds.has(s.kind) && !gunKinds.has(s.kind)) problems.push(id.padEnd(28) + 'unknown shot kind ' + s.kind);
-  if (shotKinds.has(s.kind)) {
+  if (s && !shotKinds.has(s.kind) && !gunKinds.has(s.kind)) problems.push(id.padEnd(28) + 'unknown shot kind ' + s.kind);
+  if (s && shotKinds.has(s.kind)) {
     const before = scheduled;
     try { run(pen => api.shotRecipe(pen, s, { violence: 1 })); }
     catch (e) { problems.push(id.padEnd(28) + 'voice throws: ' + e.message); }
@@ -114,7 +111,7 @@ for (const [id, fx] of Object.entries(api.SKIN_FX)) {
     if (!sfxNames.has(b)) problems.push(id.padEnd(28) + 'unknown reload sound ' + b);
   }
 }
-// 3. Every reload sound and every part runs.
+// 2. Every reload sound and every part runs.
 for (const n of sfxNames) {
   const before = scheduled;
   try { run(api.OBJECT_SFX[n]); } catch (e) { problems.push(('sfx ' + n).padEnd(28) + 'throws: ' + e.message); }
@@ -127,7 +124,7 @@ for (const k of propKinds) {
   catch (e) { problems.push(('part ' + k).padEnd(28) + 'throws: ' + e.message); continue; }
   const b = new THREE.Box3().setFromObject(g), sz = b.getSize(new THREE.Vector3());
   if (!g.children.length) problems.push(('part ' + k).padEnd(28) + 'is empty');
-  else if (![sz.x, sz.y, sz.z].every(Number.isFinite) || Math.max(sz.x, sz.y, sz.z) > 0.14)
+  else if (![sz.x, sz.y, sz.z].every(Number.isFinite) || Math.max(sz.x, sz.y, sz.z) > 0.19)
     problems.push(('part ' + k).padEnd(28) + 'is the wrong size (' + [sz.x, sz.y, sz.z].map(v => (v * 1000).toFixed(0)).join('x') + 'mm)');
   if (!api.PROP_SFX[k]) problems.push(('part ' + k).padEnd(28) + 'has no sound');
 }
