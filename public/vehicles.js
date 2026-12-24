@@ -1862,8 +1862,8 @@ function shotBot(v, amount, weaponId) {
 }
 function botKills(victim, killer, weaponId) {
   if (victim.dead) return;
-  victim.hp = 0; victim.dead = true;
-  socket.emit('hitBot', { botId: victim.id, weapon: weaponId, bulletId: `bv_${Date.now()}_${victim.id}`, killerId: killer.id, headshot: true, instakill: true, fatal: match?.type === 'br' });
+  victim.hp = 0;
+  botFellsBot(victim, killer, weaponId, `bv_${Date.now()}_${victim.id}`);
 }
 function botHurts(victim, killer, weaponId, amount) {
   if (victim.dead) return;
