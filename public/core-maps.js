@@ -3,125 +3,7 @@
 // the kit adds the other. x runs across, z from spawn to spawn; the main deck is the ground (y 0), overpasses and catwalks are 4.5 m up.
 (() => {
   'use strict';
-  if (typeof registerMap !== 'function' || typeof CONCEPT_WHITE === 'undefined' || typeof MAP_VOID === 'undefined' || typeof addRamp !== 'function') return;
-  const DIRS = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] };
-  const inPoly = (p, x, z) => { let inside = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) inside = !inside; } return inside; };
-
-  // ── floor shapes: an outline and its holes (game x z) ──
-  const poly = (out, holes = []) => ({ out, holes });
-  const rect = (x0, x1, z0, z1) => poly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
-  const strip = (ax, az, bx, bz, w) => { const l = Math.hypot(bx - ax, bz - az), ox = -(bz - az) / l * w / 2, oz = (bx - ax) / l * w / 2; return poly([[ax + ox, az + oz], [bx + ox, bz + oz], [bx - ox, bz - oz], [ax - ox, az - oz]]); };
-  const circle = (r, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [+(Math.cos(a) * r).toFixed(3), +(Math.sin(a) * r).toFixed(3)]; });
-  const turnShape = s => poly(s.out.map(([x, z]) => [-x, -z]), s.holes.map(h => h.map(([x, z]) => [-x, -z])));
-
-  function map(id, spec) {
-    registerMap(id);
-    const group = MAP_GROUPS[id];
-    // the floor: `half` shapes are laid and turned, `mid` shapes are already symmetric
-    const floors = spec.outline ? [poly(spec.outline)] : (spec.mid || []).slice();         // a walled ground (outline), or shapes over a drop
-    for (const s of spec.half || []) floors.push(s, turnShape(s));
-    const hx = Math.max(...floors.flatMap(s => s.out.map(p => Math.abs(p[0])))), hz = Math.max(...floors.flatMap(s => s.out.map(p => Math.abs(p[1]))));
-    setMapBounds(id, hx * 2, hz * 2);
-    floors.forEach((s, i) => {
-      const shape = new THREE.Shape(s.out.map(([x, z]) => new THREE.Vector2(x, -z)));
-      for (const h of s.holes) shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.2, bevelEnabled: false });
-      geo.rotateX(-Math.PI / 2); geo.translate(0, -1.2 - i * 0.0006, 0);                       // (a hair apart, so pieces that overlap do not shimmer)
-      const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;     // the grid laid in world metres
-      for (let k = 0; k < p.count; k++) { if (Math.abs(n.getY(k)) > 0.5) uv.setXY(k, p.getX(k) / 4, p.getZ(k) / 4); else uv.setXY(k, (p.getX(k) + p.getZ(k)) / 4, p.getY(k) / 4); }
-      const m = new THREE.Mesh(geo, CONCEPT_WHITE); m.userData.mapStatic = true; m.userData.floor = true; m.receiveShadow = true; group.add(m);
-    });
-    const standing = (x, z) => floors.some(s => inPoly(s.out, x, z) && !s.holes.some(h => inPoly(h, x, z)));
-    MAP_VOID[id] = { halfX: hx, halfZ: hz, killY: -9, far: 14, inside: standing };
-
-    const pois = (MAP_POIS[id] = []);
-    const raw = (x, z, w, d, top, base = 0, angle = 0) => addMapBox(id, x, (top + base) / 2, z, w, top - base, d, 0xffffff, angle);
-    const look = (x, z, w, d, top, base = 0, angle = 0, tilt = 0) => {                           // scenery only: no collider
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, top - base, d), CONCEPT_WHITE);
-      m.position.set(x, (top + base) / 2, z); m.rotation.set(0, angle, tilt); m.userData.mapStatic = true; group.add(m); return m;
-    };
-    const pair = (x, z, fn) => { fn(x, z, 1); if (Math.abs(x) > 1e-6 || Math.abs(z) > 1e-6) fn(-x, -z, -1); };
-    const slope = (px, pz, ux, uz, rise, run, width) => {
-      const next = group.children.length;
-      addRamp(id, px, pz, ux, uz, { run, rise, width, landing: 0, color: 0xffffff });
-      const mesh = group.children[next], { position, normal, uv } = mesh.geometry.attributes;
-      for (let i = 0; i < position.count; i++) {
-        const a = position.getX(i), y = position.getY(i), c = position.getZ(i);
-        if (Math.abs(normal.getZ(i)) > 0.5) uv.setXY(i, a / 4, y / 4);
-        else if (Math.abs(normal.getX(i)) > 0.95) uv.setXY(i, c / 4, y / 4);
-        else uv.setXY(i, a * Math.hypot(1, normal.getY(i) > 0 ? rise / run : 0) / 4, c / 4);
-      }
-      mesh.material.dispose(); mesh.material = CONCEPT_WHITE;
-    };
-    const flight = (px, pz, dx, dz, y0, y1, run, width) => { const n = Math.round((y1 - y0) / 0.25);
-      for (let i = 0; i < n; i++) { const at = (i + 0.5) * run / n; raw(px + dx * at, pz + dz * at, dx ? run / n : width, dz ? run / n : width, y0 + (i + 1) * 0.25, y0); } };
-    const K = {
-      b: (x, z, w, d, top, base = 0, angle = 0) => pair(x, z, (px, pz) => raw(px, pz, w, d, top, base, angle)),
-      one: raw,
-      deck: (x, z, w, d, y) => K.b(x, z, w, d, y, y - 0.5),
-      look: (x, z, w, d, top, base = 0, angle = 0, tilt = 0) => pair(x, z, (px, pz, s) => look(px, pz, w, d, top, base, angle, tilt * s)),
-      lookOne: look,
-      // a ramp whose foot is at x z, climbing toward N / S / E / W -- and its twin
-      ramp: (x, z, dir, rise, run, width) => pair(x, z, (px, pz, s) => slope(px, pz, DIRS[dir][0] * s, DIRS[dir][1] * s, rise, run, width)),
-      // one ramp on its own (a map that is not the same from both ends)
-      slope: (x, z, dir, rise, run, width) => slope(x, z, DIRS[dir][0], DIRS[dir][1], rise, run, width),
-      // a block building you walk through: doors on the sides named, a flat roof at h
-      room: (x, z, w, d, { h = 4.5, doors = 'NSEW' } = {}) => pair(x, z, (px, pz, s) => {
-        const t = 0.8, top = h - 0.5, door = 3.0;
-        for (const [side, [ox, oz]] of Object.entries(DIRS)) {
-          const cx = px + ox * s * w / 2, cz = pz + oz * s * d / 2, along = ox ? 'z' : 'x', len = ox ? d - t : w + t;
-          const piece = (off, long, y1, y0 = 0) => raw(cx + (along === 'x' ? off : 0), cz + (along === 'z' ? off : 0), along === 'x' ? long : t, along === 'z' ? long : t, y1, y0);
-          if (!doors.includes(side) || len < door + 1) { piece(0, len, top); continue; }
-          const wing = (len - door) / 2;
-          for (const k of [-1, 1]) piece(k * (door + wing) / 2, wing, top);
-          if (top > 3.1) piece(0, door, top, 3);
-        }
-        raw(px, pz, w + t, d + t, h, h - 0.5);
-      }),
-      // a flat ring of floor at height y round the middle, in n straight pieces
-      loft: (r, width, y, n) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; raw(Math.cos(a) * r, Math.sin(a) * r, 2 * Math.PI * (r + width / 2) / n * 1.02, width, y, y - 0.4, -a - Math.PI / 2); } },
-      // a low lip along both edges of a straight bridge (to see the edge by: not cover, nothing to bump into)
-      lips: (ax, az, bx, bz, w) => { const l = Math.hypot(bx - ax, bz - az), ang = -Math.atan2(bz - az, bx - ax), ox = -(bz - az) / l * (w / 2 - 0.14), oz = (bx - ax) / l * (w / 2 - 0.14);
-        for (const s of [-1, 1]) K.look((ax + bx) / 2 + ox * s, (az + bz) / 2 + oz * s, l, 0.24, 0.2, 0, ang); },
-      // the legs a platform stands on, down into the dark
-      leg: (x, z, w, d = w) => K.look(x, z, w, d, -1.2, -34),
-      // stairs that start up on something: from height y0 to y1 over `run` metres, climbing toward dir -- and their twin
-      steps: (x, z, dir, y0, y1, run, width) => pair(x, z, (px, pz, s) => flight(px, pz, DIRS[dir][0] * s, DIRS[dir][1] * s, y0, y1, run, width)),
-      flight: (x, z, dir, y0, y1, run, width) => flight(x, z, DIRS[dir][0], DIRS[dir][1], y0, y1, run, width),
-      // battlements along a straight run at height y (looks only: they sit on a wall)
-      merlons: (x0, z0, x1, z1, y, deep = 1.2) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 2.6)), ang = -Math.atan2(z1 - z0, x1 - x0);
-        for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; look(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 1.3, deep, y + 1, y, ang); } },
-      // paint: a flat patch or a flag in a colour of its own (not turned to the other side, and left out of the white grid)
-      paint: (x, y, z, w, h, d, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); m.userData.themeDecor = true; group.add(m); return m; },
-      flag: (x, z, y, color) => { K.paint(x, y + 2.2, z, 0.18, 4.4, 0.18, 0xd8dde6); K.paint(x + 1.1, y + 3.7, z, 2.1, 1.3, 0.08, color); },
-      poi: (label, x, z, y = 0) => pair(x, z, (px, pz, s) => pois.push([label + (s < 0 ? ' (far side)' : ''), px, pz, y])),
-      mark: (label, x, z, y = 0) => pois.push([label, x, z, y]),
-    };
-    spec.draw(K);
-    if (spec.outline) spec.outline.forEach(([x, z], i) => {                                      // the wall round a walled ground
-      const [u, v] = spec.outline[(i + 1) % spec.outline.length], len = Math.hypot(u - x, v - z);
-      raw((x + u) / 2, (z + v) / 2, len + 0.75, 1.2, spec.wall || 9, 0, Math.atan2(z - v, u - x));
-      if (spec.battlements) K.merlons(x, z, u, v, spec.wall || 9);
-    });
-    // the pads at each end, and a screen in front of each so nobody is shot from the other one
-    const sw = spec.spawn, padZ = hz - 2.6;
-    MAP_SPAWNS[id] = { ally: { x0: -sw, x1: sw, z0: padZ - 0.7, z1: padZ + 0.7 }, enemy: { x0: -sw, x1: sw, z0: -padZ - 0.7, z1: -padZ + 0.7 } };
-    if (spec.screenW) K.b(0, spec.screenZ, spec.screenW, 1.2, 5.8);                              // (a layout with something solid in front of its pads needs no extra screen)
-
-    if (spec.skin) spec.skin(group); else _gridDress(id, CONCEPT_WHITE);                        // (a map with a look of its own dresses itself: public/story-maps.js)
-    for (const m of group.children) if (m.isMesh && m.visible) m.castShadow = m.receiveShadow = true;
-    group._gridConcept = true;
-    group._skyColor = spec.sky;
-    group._duelLook = { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' };
-    group.userData.gridPack = { name: spec.name, pool: spec.big ? '5v5 10v10' : '1v1 2v2 3v3 5v5', levels: 3 };
-    MAP_DESCS[id] = spec.desc;
-    NEW_MAP_IDS.push(id); MAP_IDS.push(id); GRID_MAP_IDS.push(id);                              // the regular rotation: 1v1 to 5v5 (server.js lists the same ids)
-    if (spec.big) { BIG_NEW_MAP_IDS.push(id); FIVE_NEW_MAP_IDS.push(id); }                       // a large map is 10v10's and 5v5's only
-    if (spec.light) group.userData.relight = spec.light;
-    _ap(id, Object.assign({ fog: spec.fog || [260, 1400], zen: spec.zen, gusty: 0.02, snd: spec.snd || {} }, spec.fx ? { fx: spec.fx } : {}));
-    if (typeof MUSIC_FOR_MAP !== 'undefined') MUSIC_FOR_MAP[id] = spec.music;
-    const label = mapCardLabel; mapCardLabel = m => m === id ? spec.name.toUpperCase() : label(m);
-  }
+  const { poly, rect, strip, circle } = SHEET, map = sheetMap;
 
   // ═══════════════ FOUNDRY: a reactor in the middle, a ring round it over the drop, four approaches, and catwalks round the outside ═══════════════
   map('foundry_core', {
@@ -365,7 +247,5 @@
       K.poi('Gate passage', 25, 0); K.poi('Base', 0, 44); K.poi('Block house', 13.4, 44.4);
     },
   });
-  window.PVP_CORE_KIT = { map, poly, rect, circle, DIRS };                                         // (public/story-maps.js builds on the same kit)
-  // (the 3v3 pack has a small Skydock of its own: say which is which on the cards)
-  const label = mapCardLabel; mapCardLabel = m => m === 'v3_skydock' ? 'SKYDOCK 3V3' : label(m);
+  MAP_NAMES.v3_skydock = 'SKYDOCK 3V3';                                                       // (the 3v3 pack has a small Skydock of its own: say which is which on the cards)
 })();

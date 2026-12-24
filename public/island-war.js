@@ -3,16 +3,12 @@
 // you sink, you can swim up (Space), and under it you run out of air. Cross by plane, helicopter, hovercraft or submarine.
 (() => {
   'use strict';
-  if (!window.PVP_CORE_KIT) return;
-  const { map } = window.PVP_CORE_KIT;
   const ID = 'island_war', HX = 2100, HZ = 2200;        // the edge of the map
   const SEED = 20;                                       // which random scatter of islands this is (the same for everybody, every match)
   const WATER = 24, FLAT = WATER + 2.5, SHELF = 80;      // the sea's surface (its bed is at 0), the flat ground, how far a shore runs out under water
   const DEEP = WATER - 1.3, AIR = 10;                    // ground lower than this and you are swimming; seconds of breath
   const DIRS = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 
-  const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  const ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // ── the islands. An island is a flat part (half width rx, half depth rz) and/or round masses of land, each with its mountains.
   // x, z in PLAN are only where the things on it were drawn (see `from`); where it really stands is drawn by lot ──
@@ -63,10 +59,10 @@
       for (const m of s.masses) {
         const mx = dx - m.dx, mz = dz - m.dz, far = Math.hypot(mx, mz);
         if (far > m.r * 1.12 + SHELF) continue;
-        const a = Math.atan2(mz, mx), d = far + m.r * (.05 * Math.sin(3 * a + m.r + i) + .03 * Math.sin(7 * a + 2 * i)) * ease(m.r * .45, m.r * .85, far);   // (no island is round)
+        const a = Math.atan2(mz, mx), d = far + m.r * (.05 * Math.sin(3 * a + m.r + i) + .03 * Math.sin(7 * a + 2 * i)) * softStep(m.r * .45, m.r * .85, far);   // (no island is round)
         let h = 0;
         if (d < m.r) {
-          h = WATER + .6 + 3.4 * ease(m.r, m.r - 45, d);
+          h = WATER + .6 + 3.4 * softStep(m.r, m.r - 45, d);
           for (const p of m.peaks) {
             const t = Math.hypot(mx - p.dx, mz - p.dz) / p.rad;
             if (t >= 1) continue;
@@ -123,13 +119,6 @@
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: sandTexture() })); mesh.userData.themeDecor = true; mesh.receiveShadow = true; group.add(mesh);
   }
 
-  // many copies of one shape, drawn in one go: list of [x, y, z, sx, sy, sz, turn, tilt]
-  function crowd(group, geo, colour, list) {
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: colour, flatShading: true }), list.length), o = new THREE.Object3D();
-    list.forEach(([x, y, z, sx, sy, sz, ry = 0, rz = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, rz); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
-    mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-  }
-
   // where everything with wheels, wings or a gun waits, for the north end; the south gets the same turned round
   const PI = Math.PI;
   const BASE = [
@@ -160,7 +149,7 @@
     }
   });
 
-  map(ID, {
+  sheetMap(ID, {
     name: 'Island War', big: true, spawn: 12, sky: 0x93d2f4, zen: 0x3d86d6, music: 'tropic', wall: 1200,
     outline: [[-HX, HZ], [HX, HZ], [HX, -HZ], [-HX, -HZ]], fog: [900, 5500], fx: [], snd: { wind: .12 },
     desc: 'Island War: big mountain islands in a deep sea, with two bases, airstrips, planes, hovercraft and submarines. King of the Hill only.',
@@ -319,11 +308,11 @@
       }
 
       const cube = new THREE.BoxGeometry(1, 1, 1);
-      for (const [kind, colour] of Object.entries({ concrete: 0xaeb0a6, roof: 0x5f6b62, wood: 0x8a6239, sand: 0xc3ad7c, stone: 0xa79d8a, metal: 0x78838c, red: 0xa8503c, tar: 0x4a4d52, stripe: 0xe8e4d0, frond: 0x3f9038 })) if (L[kind].length) crowd(group, cube, colour, L[kind]);
-      crowd(group, new THREE.DodecahedronGeometry(1), 0x8b8782, L.rock);
-      crowd(group, new THREE.CylinderGeometry(.2, .34, 1, 7), 0x7a5a38, L.trunk);
-      crowd(group, new THREE.ConeGeometry(1, 1, 4), 0xc9a24a, L.thatch);
-      crowd(group, new THREE.ConeGeometry(1, 1, 7), 0x2f6b34, L.pine);
+      for (const [kind, colour] of Object.entries({ concrete: 0xaeb0a6, roof: 0x5f6b62, wood: 0x8a6239, sand: 0xc3ad7c, stone: 0xa79d8a, metal: 0x78838c, red: 0xa8503c, tar: 0x4a4d52, stripe: 0xe8e4d0, frond: 0x3f9038 })) drawCrowd(group, cube, flatLook(colour), L[kind]);
+      drawCrowd(group, new THREE.DodecahedronGeometry(1), flatLook(0x8b8782), L.rock);
+      drawCrowd(group, new THREE.CylinderGeometry(.2, .34, 1, 7), flatLook(0x7a5a38), L.trunk);
+      drawCrowd(group, new THREE.ConeGeometry(1, 1, 4), flatLook(0xc9a24a), L.thatch);
+      drawCrowd(group, new THREE.ConeGeometry(1, 1, 7), flatLook(0x2f6b34), L.pine);
       drawLand(group);
       const bed = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), new THREE.MeshLambertMaterial({ color: 0x2f4f52 }));
       bed.rotation.x = -PI / 2; bed.position.y = -.02; bed.userData.themeDecor = true; group.add(bed);
@@ -332,11 +321,12 @@
       sea.rotation.x = -PI / 2; sea.position.y = WATER; sea.userData.themeDecor = true; group.add(sea);
       for (const col of MAP_COLLIDERS[ID]) col.tall = true;                       // up a hill a floor is still a floor
     },
+    then: (K, g) => {
+      g.userData.viewFar = 8000; g.userData.viewNear = .12; g.userData.vast = true;
+      g.userData.vehiclePads = kinds => PADS.filter(p => kinds[p[0]]).map(([kind, x, z, yaw]) => [kind, x, z, yaw]);   // (public/vehicles.js)
+      MAP_BOT_BOUNDS[ID] = { halfX: 1850, halfZ: 1950 };
+    },
   });
-  const g = MAP_GROUPS[ID];
-  g.userData.viewFar = 8000; g.userData.viewNear = .12; g.userData.vast = true;
-  g.userData.vehiclePads = kinds => PADS.filter(p => kinds[p[0]]).map(([kind, x, z, yaw]) => [kind, x, z, yaw]);   // (public/vehicles.js)
-  MAP_BOT_BOUNDS[ID] = { halfX: 1850, halfZ: 1950 };
 
   // ── the sea: swimming, breath, what it looks like under there, and keeping the bots in the fight ──
   const swimming = () => {

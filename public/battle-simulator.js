@@ -206,7 +206,7 @@
   // (most of its maps are old ones: the first of them has to be downloaded, and the one asked for last is the one that is shown)
   function loadMap(){
     const id=state.map;deploymentHistory.length=0;
-    if(!MAP_GROUPS[id]){status('Loading the map…');needMap(id).then(()=>{if(state.active&&state.map===id)loadMap();},()=>{if(!state.active||state.map!==id)return;alert('Could not load the map. Check your connection and try again.');state.map=NEW_MAP_IDS[0];loadMap();refresh();});return;}
+    if(!mapIsReady(id)){status('Loading the map…');needMap(id).then(()=>{if(state.active&&state.map===id)loadMap();},()=>{if(!state.active||state.map!==id)return;alert('Could not load the map. Check your connection and try again.');state.map=NEW_MAP_IDS[0];loadMap();refresh();});return;}
     activateMap(id);scene.fog=null;if(MAP_GROUPS[state.map]._skyColor!=null)scene.background.setHex(MAP_GROUPS[state.map]._skyColor);rebuild();frameMap();}
   function valid(point){
     const b=getMapBoundsRect();if(Math.abs(point.x)>b.halfX-.8||Math.abs(point.z)>b.halfZ-.8)return false;

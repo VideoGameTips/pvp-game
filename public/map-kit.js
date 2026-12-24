@@ -1,0 +1,298 @@
+// 🧰 THE BUILDING TOOLS the map files share. Everything here only runs while a map is being built (see map-loader.js).
+//
+//   seeded(n)              random numbers that come out the same for every player
+//   inPoly(p, x, z)        is a point inside an outline
+//   softStep(a, b, v)      from 0 to 1, softly
+//   worldWrap, retile      a pattern laid on a mesh in world metres
+//   drawCrowd(...)         many copies of one shape in one draw
+//   gridRamp(...)          a ramp of the engine, with the white grid laid on it in metres
+//   openWall(...)          a wall with a doorway in the middle
+//   studMap(...)           a white blockout on the stud grid (v5-maps.js, legion-map.js)
+//   layoutTools(id)        blocks, decks, ramps, stairs, rooms ... each with its twin on the other side of the map
+//   sheetMap(id, spec)     a whole map from one of Andy's sheets: floor, drop, walls, pads, screens, dressing
+
+function seeded(n) {
+  let s = n;
+  return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function inPoly(p, x, z) {
+  let inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [a, b] = p[i], [c, d] = p[j];
+    if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) inside = !inside;
+  }
+  return inside;
+}
+
+// addRamp, with one tile of the grid every 4 m of slope whatever its size
+function gridRamp(id, x, z, ux, uz, run, rise, width, material = CONCEPT_WHITE) {
+  const group = MAP_GROUPS[id], first = group.children.length;
+  addRamp(id, x, z, ux, uz, { run, rise, width, landing: 0, color: 0xffffff });
+  const mesh = group.children[first], { position, normal, uv } = mesh.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const px = position.getX(i), py = position.getY(i), pz = position.getZ(i);
+    if (Math.abs(normal.getZ(i)) > 0.5) uv.setXY(i, px / 4, py / 4);
+    else if (Math.abs(normal.getX(i)) > 0.95) uv.setXY(i, pz / 4, py / 4);
+    else uv.setXY(i, px * Math.hypot(1, normal.getY(i) > 0 ? rise / run : 0) / 4, pz / 4);
+  }
+  mesh.material.dispose(); mesh.material = material;
+  return mesh;
+}
+
+// A wall `span` long along 'x' or 'z' round (x, z), with an opening `gap` wide and `headroom` high in its middle. Returns the opening.
+function openWall(block, x, z, span, axis, { gap, thick, base = 0, top, headroom }) {
+  const wing = (span - gap) / 2, alongX = axis === 'x';
+  for (const side of [-1, 1]) {
+    const off = side * (gap + wing) / 2;
+    block(x + (alongX ? off : 0), z + (alongX ? 0 : off), alongX ? wing : thick, alongX ? thick : wing, top, base);
+  }
+  block(x, z, alongX ? gap : thick, alongX ? thick : gap, top, base + headroom);
+  return { x, z, axis, y: base, width: gap, height: headroom };
+}
+
+// 0 below a, 1 above b, and a soft curve between
+function softStep(a, b, v) { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+// the pattern laid in world metres, 4 m to a tile, on every face, however the part was made
+function worldWrap(mesh) {
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(), p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector3();
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    a.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); b.fromBufferAttribute(p, i + 1).applyMatrix4(mesh.matrixWorld); c.fromBufferAttribute(p, i + 2).applyMatrix4(mesh.matrixWorld);
+    n.subVectors(b, a).cross(u.subVectors(c, a)); const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
+    [a, b, c].forEach((v, k) => { uv[(i + k) * 2] = (y >= x && y >= z ? v.x : x >= z ? v.z : v.x) / 4; uv[(i + k) * 2 + 1] = (y >= x && y >= z ? v.z : v.y) / 4; });
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.clearGroups(); mesh.geometry = g;
+}
+// the same for a plain box that keeps its corners: quicker, and it may be turned
+function retile(m) {
+  const gp = m.geometry && m.geometry.type === 'BoxGeometry' && m.geometry.parameters; if (!gp) return;
+  const geo = m.geometry.clone(), uv = geo.attributes.uv, d = [[gp.depth, gp.height], [gp.depth, gp.height], [gp.width, gp.depth], [gp.width, gp.depth], [gp.width, gp.height], [gp.width, gp.height]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * d[f][0] / 4, uv.getY(i) * d[f][1] / 4); }
+  m.geometry = geo;
+}
+
+// many copies of one shape, drawn in one go: list of [x, y, z, sx, sy, sz, turn, tilt]
+function drawCrowd(group, geo, material, list) {
+  if (!list.length) return;
+  const mesh = new THREE.InstancedMesh(geo, material, list.length), o = new THREE.Object3D();
+  list.forEach(([x, y, z, sx, sy, sz, ry = 0, rz = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, rz); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
+  mesh.userData.themeDecor = true; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+}
+const flatLook = color => new THREE.MeshLambertMaterial({ color, flatShading: true });
+
+// The big 10v10 blockouts are drawn on a stud grid: S metres to a stud across, Y metres to a stud up.
+const STUD = 0.75, STUD_UP = 0.375;
+// wide, deep: in studs. draw({ group, block, ramp, wall }) works in metres: block(x, z, width, depth, top, base), ramp(x, z, ux, uz, run, rise, width),
+// wall(x, z, span, axis, base, top, headroom, gap) with a doorway in the middle.
+function studMap(id, wide, deep, about, draw) {
+  addMap(id, Object.assign({ sky: 0xc4d6e5, grid: 'concept' }, about), () => {
+    setMapBounds(id, wide * STUD, deep * STUD);
+    const group = MAP_GROUPS[id];
+    // Per-pixel lighting keeps large ground batches free of vertex-lit dark bands.
+    const material = new THREE.MeshPhongMaterial({ color: 0xffffff, map: CONCEPT_WHITE.map.clone(), specular: 0x000000, shininess: 0 });
+    material.map.userData.mapSurface = true;
+    const block = (x, z, w, d, top, base = 0) => addMapBox(id, x, (top + base) / 2, z, w, top - base, d, 0xffffff);
+    const ramp = (...at) => { gridRamp(id, ...at, material).userData.mapStatic = true; };
+    const wall = (x, z, span, axis, base, top, headroom, gap) => openWall(block, x, z, span, axis, { gap, thick: STUD, base, top, headroom });
+    // one floor all over, and nothing to fall into
+    const flatGround = () => {
+      const hx = wide * STUD / 2, hz = deep * STUD / 2;
+      block(0, 0, hx * 2, hz * 2, 0, -0.25);
+      MAP_VOID[id] = { halfX: hx, halfZ: hz, rects: [{ x0: -hx, x1: hx, z0: -hz, z1: hz }], killY: -9, far: 12 };
+    };
+    draw({ group, block, ramp, wall, flatGround });
+    _gridDress(id, material);
+    group.traverse(m => { if (m.isMesh && m.visible) m.castShadow = m.receiveShadow = true; });
+  });
+}
+
+const COMPASS = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] };
+// ── floor shapes: an outline and its holes (game x z) ──
+const SHEET = (() => {
+  const poly = (out, holes = []) => ({ out, holes });
+  const rect = (x0, x1, z0, z1) => poly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+  const strip = (ax, az, bx, bz, w) => { const l = Math.hypot(bx - ax, bz - az), ox = -(bz - az) / l * w / 2, oz = (bx - ax) / l * w / 2; return poly([[ax + ox, az + oz], [bx + ox, bz + oz], [bx - ox, bz - oz], [ax - ox, az - oz]]); };
+  const circle = (r, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [+(Math.cos(a) * r).toFixed(3), +(Math.sin(a) * r).toFixed(3)]; });
+  const turnShape = s => poly(s.out.map(([x, z]) => [-x, -z]), s.holes.map(h => h.map(([x, z]) => [-x, -z])));
+  return { poly, rect, strip, circle, turnShape };
+})();
+
+// ── the tools a layout is drawn with ──
+// x runs across, z from spawn to spawn. Nearly every map is point-symmetric (turn it half a circle and it is the same), so a layout
+// draws one side and the kit adds the other. `door`: how wide the doorways of a room are.
+function layoutTools(id, door = 3) {
+  const group = MAP_GROUPS[id];
+  const pois = (MAP_POIS[id] = []);
+  const raw = (x, z, w, d, top, base = 0, angle = 0) => addMapBox(id, x, (top + base) / 2, z, w, top - base, d, 0xffffff, angle);
+  const look = (x, z, w, d, top, base = 0, angle = 0, tilt = 0) => {                           // scenery only: no collider
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, top - base, d), CONCEPT_WHITE);
+    m.position.set(x, (top + base) / 2, z); m.rotation.set(0, angle, tilt); m.userData.mapStatic = true; group.add(m); return m;
+  };
+  const pair = (x, z, fn) => { fn(x, z, 1); if (Math.abs(x) > 1e-6 || Math.abs(z) > 1e-6) fn(-x, -z, -1); };
+  const slope = (px, pz, ux, uz, rise, run, width) => gridRamp(id, px, pz, ux, uz, run, rise, width);
+  const flight = (px, pz, dx, dz, y0, y1, run, width) => { const n = Math.round((y1 - y0) / 0.25);
+    for (let i = 0; i < n; i++) { const at = (i + 0.5) * run / n; raw(px + dx * at, pz + dz * at, dx ? run / n : width, dz ? run / n : width, y0 + (i + 1) * 0.25, y0); } };
+  const K = {
+    // a block from `base` to `top`, w across and d long; `angle` turns it -- and its twin
+    b: (x, z, w, d, top, base = 0, angle = 0) => pair(x, z, (px, pz) => raw(px, pz, w, d, top, base, angle)),
+    one: raw,                                                  // (only one: at the middle, or on a map that is not the same from both ends)
+    deck: (x, z, w, d, y) => K.b(x, z, w, d, y, y - 0.5),      // a floor at height y with room to walk under
+    post: (x, z, y) => K.b(x, z, 0.8, 0.8, y - 0.5),
+    look: (x, z, w, d, top, base = 0, angle = 0, tilt = 0) => pair(x, z, (px, pz, s) => look(px, pz, w, d, top, base, angle, tilt * s)),
+    lookOne: look,
+    // a ramp whose foot is at x z, climbing toward N / S / E / W -- and its twin
+    ramp: (x, z, dir, rise, run, width) => pair(x, z, (px, pz, s) => slope(px, pz, COMPASS[dir][0] * s, COMPASS[dir][1] * s, rise, run, width)),
+    // one ramp on its own (a map that is not the same from both ends)
+    slope: (x, z, dir, rise, run, width) => slope(x, z, COMPASS[dir][0], COMPASS[dir][1], rise, run, width),
+    // a building you walk through: doors on the sides named, a flat roof at h you can stand on (if there is a way up)
+    room: (x, z, w, d, { h = 4.5, doors = 'NSEW', roof = true } = {}) => pair(x, z, (px, pz, s) => {
+      const t = 0.8, top = roof ? h - 0.5 : h;
+      for (const [side, [ox, oz]] of Object.entries(COMPASS)) {
+        const cx = px + ox * s * w / 2, cz = pz + oz * s * d / 2, along = ox ? 'z' : 'x', len = ox ? d - t : w + t;
+        const piece = (off, long, y1, y0 = 0) => raw(cx + (along === 'x' ? off : 0), cz + (along === 'z' ? off : 0), along === 'x' ? long : t, along === 'z' ? long : t, y1, y0);
+        if (!doors.includes(side) || len < door + 1) { piece(0, len, top); continue; }
+        const wing = (len - door) / 2;
+        for (const k of [-1, 1]) piece(k * (door + wing) / 2, wing, top);
+        if (top > 3.1) piece(0, door, top, 3);
+      }
+      if (roof) raw(px, pz, w + t, d + t, h, h - 0.5);
+    }),
+    // a wall along 'x' or 'z', optionally with a doorway in its middle
+    wall: (x, z, len, axis, h, door = 0) => {
+      if (!door) return K.b(x, z, axis === 'x' ? len : 0.9, axis === 'x' ? 0.9 : len, h);
+      const wing = (len - door) / 2, off = (door + wing) / 2;
+      for (const s of [-1, 1]) K.b(x + (axis === 'x' ? s * off : 0), z + (axis === 'z' ? s * off : 0), axis === 'x' ? wing : 0.9, axis === 'z' ? wing : 0.9, h);
+      if (h > 3.1) K.b(x, z, axis === 'x' ? door : 0.9, axis === 'z' ? door : 0.9, h, 3);
+    },
+    arch: (x, z, axis, span, h) => pair(x, z, (px, pz) => {
+      for (const s of [-1, 1]) raw(px + (axis === 'x' ? s * span / 2 : 0), pz + (axis === 'z' ? s * span / 2 : 0), 1.4, 1.4, h);
+      raw(px, pz, axis === 'x' ? span + 1.4 : 1.2, axis === 'z' ? span + 1.4 : 1.2, h, h - 1);
+    }),
+    // a round column, near enough: a square with a bar each way
+    round: (x, z, r, h, base = 0) => { K.b(x, z, r * 1.45, r * 1.45, h, base); K.b(x, z, r * 2, r * 0.8, h, base); K.b(x, z, r * 0.8, r * 2, h, base); },
+    // a broken circle of wall round the middle: n pieces, the ones numbered in `gaps` left out (give both of a pair)
+    ring: (r, h, n, gaps = [], thick = 0.9, base = 0) => {
+      for (let i = 0; i < n; i++) {
+        if (gaps.includes(i)) continue;
+        const a = i / n * Math.PI * 2;
+        raw(Math.cos(a) * r, Math.sin(a) * r, 2 * Math.PI * r / n * 1.04, thick, h, base, -a - Math.PI / 2);
+      }
+    },
+    // a flat ring of floor at height y round the middle, in n straight pieces
+    loft: (r, width, y, n) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; raw(Math.cos(a) * r, Math.sin(a) * r, 2 * Math.PI * (r + width / 2) / n * 1.02, width, y, y - 0.4, -a - Math.PI / 2); } },
+    // a low lip along both edges of a straight bridge (to see the edge by: not cover, nothing to bump into)
+    lips: (ax, az, bx, bz, w) => { const l = Math.hypot(bx - ax, bz - az), ang = -Math.atan2(bz - az, bx - ax), ox = -(bz - az) / l * (w / 2 - 0.14), oz = (bx - ax) / l * (w / 2 - 0.14);
+      for (const s of [-1, 1]) K.look((ax + bx) / 2 + ox * s, (az + bz) / 2 + oz * s, l, 0.24, 0.2, 0, ang); },
+    // the legs a platform stands on, down into the dark
+    leg: (x, z, w, d = w) => K.look(x, z, w, d, -1.2, -34),
+    // stairs that start up on something: from height y0 to y1 over `run` metres, climbing toward dir -- and their twin
+    steps: (x, z, dir, y0, y1, run, width) => pair(x, z, (px, pz, s) => flight(px, pz, COMPASS[dir][0] * s, COMPASS[dir][1] * s, y0, y1, run, width)),
+    flight: (x, z, dir, y0, y1, run, width) => flight(x, z, COMPASS[dir][0], COMPASS[dir][1], y0, y1, run, width),
+    // battlements along a straight run at height y (looks only: they sit on a wall)
+    merlons: (x0, z0, x1, z1, y, deep = 1.2) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 2.6)), ang = -Math.atan2(z1 - z0, x1 - x0);
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; look(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 1.3, deep, y + 1, y, ang); } },
+    // paint: a flat patch or a flag in a colour of its own (not turned to the other side, and left out of the white grid)
+    paint: (x, y, z, w, h, d, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); m.userData.themeDecor = true; group.add(m); return m; },
+    flag: (x, z, y, color) => { K.paint(x, y + 2.2, z, 0.18, 4.4, 0.18, 0xd8dde6); K.paint(x + 1.1, y + 3.7, z, 2.1, 1.3, 0.08, color); },
+    poi: (label, x, z, y = 0) => pair(x, z, (px, pz, s) => pois.push([label + (s < 0 ? ' (far side)' : ''), px, pz, y])),
+    mark: (label, x, z, y = 0) => pois.push([label, x, z, y]),
+  };
+  return K;
+}
+
+// spec: name, desc, sky, zen, music, fog, fx, snd, look; big (10v10 and 5v5 only); outline (a walled ground) or mid + half (shapes over a drop);
+// wall (height), battlements, spawn (half width of the pads), screenZ + screenW; light() sets the lamps, skin(group) dresses it instead of the
+// white grid; draw(K) puts everything on it; then(K) is for what has to come after the pads and the dressing; last() after everything else,
+// even the baking of the boxes (map-loader.js).
+function sheetMap(id, spec) {
+  const air = { fog: spec.fog || [260, 1400], zen: spec.zen, gusty: 0.02, snd: spec.snd || {} };
+  if (spec.fx) air.fx = spec.fx;
+  addMap(id, { name: spec.name, desc: spec.desc, sky: spec.sky, music: spec.music, air, grid: 'concept', pools: spec.big ? [BIG_NEW_MAP_IDS, FIVE_NEW_MAP_IDS] : [] }, () => layOutSheet(id, spec));
+  if (spec.last) MAP_PLANS[id].last = spec.last;
+}
+function* layOutSheet(id, spec) {
+  const group = MAP_GROUPS[id], { poly, turnShape } = SHEET;
+  // the floor: `half` shapes are laid and turned, `mid` shapes are already symmetric
+  const floors = spec.outline ? [poly(spec.outline)] : (spec.mid || []).slice();         // a walled ground (outline), or shapes over a drop
+  for (const s of spec.half || []) floors.push(s, turnShape(s));
+  const hx = Math.max(...floors.flatMap(s => s.out.map(p => Math.abs(p[0])))), hz = Math.max(...floors.flatMap(s => s.out.map(p => Math.abs(p[1]))));
+  setMapBounds(id, hx * 2, hz * 2);
+  floors.forEach((s, i) => {
+    const shape = new THREE.Shape(s.out.map(([x, z]) => new THREE.Vector2(x, -z)));
+    for (const h of s.holes) shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.2, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2); geo.translate(0, -1.2 - i * 0.0006, 0);                       // (a hair apart, so pieces that overlap do not shimmer)
+    const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;     // the grid laid in world metres
+    for (let k = 0; k < p.count; k++) { if (Math.abs(n.getY(k)) > 0.5) uv.setXY(k, p.getX(k) / 4, p.getZ(k) / 4); else uv.setXY(k, (p.getX(k) + p.getZ(k)) / 4, p.getY(k) / 4); }
+    const m = new THREE.Mesh(geo, CONCEPT_WHITE); m.userData.mapStatic = true; m.userData.floor = true; m.receiveShadow = true; group.add(m);
+  });
+  const standing = (x, z) => floors.some(s => inPoly(s.out, x, z) && !s.holes.some(h => inPoly(h, x, z)));
+  MAP_VOID[id] = { halfX: hx, halfZ: hz, killY: -9, far: 14, inside: standing };
+
+  const K = layoutTools(id);
+  const more = spec.draw(K);                                                                   // (a large map draws itself in parts)
+  if (more?.next) yield* more;
+  if (spec.outline) spec.outline.forEach(([x, z], i) => {                                      // the wall round a walled ground
+    const [u, v] = spec.outline[(i + 1) % spec.outline.length], len = Math.hypot(u - x, v - z);
+    K.one((x + u) / 2, (z + v) / 2, len + 0.75, 1.2, spec.wall || 9, 0, Math.atan2(z - v, u - x));
+    if (spec.battlements) K.merlons(x, z, u, v, spec.wall || 9);
+  });
+  // the pads at each end, and a screen in front of each so nobody is shot from the other one
+  const sw = spec.spawn, padZ = hz - 2.6;
+  MAP_SPAWNS[id] = { ally: { x0: -sw, x1: sw, z0: padZ - 0.7, z1: padZ + 0.7 }, enemy: { x0: -sw, x1: sw, z0: -padZ - 0.7, z1: -padZ + 0.7 } };
+  if (spec.screenW) K.b(0, spec.screenZ, spec.screenW, 1.2, 5.8);                              // (a layout with something solid in front of its pads needs no extra screen)
+
+  if (spec.skin) spec.skin(group); else _gridDress(id, CONCEPT_WHITE);                        // (a map with a look of its own dresses itself: public/story-maps.js)
+  for (const m of group.children) if (m.isMesh && m.visible) m.castShadow = m.receiveShadow = true;
+  if (spec.light) group.userData.relight = spec.light;
+  if (spec.then) spec.then(K, group);
+}
+
+// ── faces that fight ──
+// Two things run into each other with a side in the same plane (two walls at a corner, a deck on a post): both draw it, and it flickers.
+// The smaller of the two draws that side 5 mm further in (3 cm out in the scenery, which is only seen from afar). What you bump into
+// and stand on does not change.
+function settleFaces(id) {
+  const NEAR = 0.0015, things = [], v = new THREE.Vector3(), one = new THREE.Vector3(), axes = ['x', 'y', 'z'];
+  MAP_GROUPS[id].updateMatrixWorld(true);
+  MAP_GROUPS[id].traverse(mesh => {
+    const p = mesh.geometry?.attributes.position;
+    if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.visible || p.count > 3000 || p.isInterleavedBufferAttribute) return;
+    if ([].concat(mesh.material).some(m => m.transparent || m.polygonOffset || !m.depthWrite)) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    things.push({ mesh, box: new THREE.Box3().setFromObject(mesh, true), moved: [0, 0, 0, 0, 0, 0] });
+  });
+  things.sort((a, b) => a.box.min.x - b.box.min.x);
+  const meets = (a, b, axis) => a.box.min[axis] < b.box.max[axis] - NEAR && b.box.min[axis] < a.box.max[axis] - NEAR;
+  const face = (a, k) => { const [u, w] = axes.filter((_, i) => i !== k); return (a.box.max[u] - a.box.min[u]) * (a.box.max[w] - a.box.min[w]); };
+  const beside = axes.flatMap(() => [new Map(), new Map()]);                          // for each of the six sides: thing -> those it shares the plane with
+  const link = (map, a, b) => (map.get(a) || map.set(a, []).get(a)).push(b);
+  for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length && things[j].box.min.x < things[i].box.max.x - NEAR; j++) {
+    const a = things[i], b = things[j];
+    if (!meets(a, b, 'y') || !meets(a, b, 'z')) continue;
+    for (let side = 0; side < 6; side++) {
+      const end = side & 1 ? 'max' : 'min', axis = axes[side >> 1];
+      if (Math.abs(a.box[end][axis] - b.box[end][axis]) < NEAR) { link(beside[side], a, b); link(beside[side], b, a); }
+    }
+  }
+  beside.forEach((map, side) => {                                                    // the largest stays where it is; each of the others takes the first free step in
+    const placed = new Set();
+    for (const a of [...map.keys()].sort((p, q) => face(q, side >> 1) - face(p, side >> 1))) {
+      const taken = map.get(a).filter(b => placed.has(b)).map(b => b.moved[side]);
+      while (taken.includes(a.moved[side])) a.moved[side]++;
+      placed.add(a);
+    }
+  });
+  const edge = MAP_BOT_BOUNDS[id] || MAP_BOUNDS[id];
+  for (const { mesh, box, moved } of things) {
+    if (!moved.some(Boolean)) continue;
+    const IN = Math.max(box.max.x - edge.halfX, -box.min.x - edge.halfX, box.max.z - edge.halfZ, -box.min.z - edge.halfZ) > 3 ? 0.03 : 0.005;
+    const p = (mesh.geometry = mesh.geometry.clone()).attributes.position, back = mesh.matrixWorld.clone().invert();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); one.copy(v);
+      moved.forEach((n, side) => { const axis = axes[side >> 1], end = side & 1 ? 'max' : 'min'; if (n && Math.abs(v[axis] - box[end][axis]) < NEAR) one[axis] += (side & 1 ? -IN : IN) * n; });
+      if (!one.equals(v)) { one.applyMatrix4(back); p.setXYZ(i, one.x, one.y, one.z); }
+    }
+  }
+}

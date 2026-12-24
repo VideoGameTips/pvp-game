@@ -8,13 +8,9 @@
 // (one jump ramp on each side).
 (() => {
   'use strict';
-  const KIT = window.PVP_CORE_KIT;
-  if (!KIT || typeof registerRamp !== 'function') return;
-  const { map, poly } = KIT;
+  const { poly } = SHEET;
   const DECK = 3, SKY = 14;
   const BLUE = 0x3a7cff, RED = 0xff4452, PURPLE = 0xb46cff, YELLOW = 0xf2b52c, ORANGE = 0xff9a2e, PINK = 0xffb4c4;
-
-  const inPoly = (p, x, z) => { let inside = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) inside = !inside; } return inside; };
 
   // ── surfaces ── one canvas per kind, 4 m to a tile
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (g) draw(g, w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
@@ -61,18 +57,6 @@
     walk: lit(tiles('#86819f', '#5c5782', 'rgba(255,220,120,.32)', 64), 0x221650, 0.25),
     jump: lit(tiles('#e3ad3c', '#b07f1c', 'rgba(255,255,255,.4)', 128), 0x8a5a00, 0.35),
   }));
-
-  // uv in world metres, so a long wall and a short one carry the same blocks
-  const worldWrap = mesh => {
-    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(), p = g.attributes.position, uv = new Float32Array(p.count * 2);
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector3();
-    for (let i = 0; i + 2 < p.count; i += 3) {
-      a.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); b.fromBufferAttribute(p, i + 1).applyMatrix4(mesh.matrixWorld); c.fromBufferAttribute(p, i + 2).applyMatrix4(mesh.matrixWorld);
-      n.subVectors(b, a).cross(u.subVectors(c, a)); const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
-      [a, b, c].forEach((v, k) => { uv[(i + k) * 2] = (y >= x && y >= z ? v.x : x >= z ? v.z : v.x) / 4; uv[(i + k) * 2 + 1] = (y >= x && y >= z ? v.z : v.y) / 4; });
-    }
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.clearGroups(); mesh.geometry = g;
-  };
 
   // ── the building tools of one map ──
   function tools(id, K) {
@@ -154,7 +138,7 @@
         registerRamp(id, { x0, z0, ux, uz, run, rise: y, halfW: width / 2 });
         const slope = Math.atan2(y, run), long = Math.hypot(run, y);
         for (const e of [1, -1]) {
-          const ox = -uz * e * (width / 2 - 0.09), oz = ux * e * (width / 2 - 0.09);
+          const ox = -uz * e * (width / 2 - 0.084), oz = ux * e * (width / 2 - 0.084);          // (its side stands 6 mm out from the slope's)
           const curb = paint(x0 + ux * run / 2 + ox, y / 2 + 0.07, z0 + uz * run / 2 + oz, long, 0.14, 0.18, YELLOW); curb.rotation.set(0, ang, slope, 'YZX');
         }
         return { x0, z0, ux, uz, run, rise: y, halfW: width / 2, slope, ang };
@@ -239,7 +223,7 @@
     const right = [[half, wallZ + deep], ...q];                                      // up the +x side, back to front
     const floor = [...right.map(([x, z]) => [x, z]), ...right.slice().reverse().filter(p => p[1] > 0).map(([x, z]) => [x, -z]),
       ...right.map(([x, z]) => [-x, -z]), ...right.slice().reverse().filter(p => p[1] > 0).map(([x, z]) => [-x, z])];
-    map(id, {
+    sheetMap(id, {
       name: spec.name, desc: spec.desc, mid: [poly(floor)], spawn: half - 1.2, sky: 0x9ccbf6, zen: 0x3f78d6, music: spec.music, light: spec.light || light, skin: dress,
       draw: K => {
         const T = tools(id, K);
@@ -249,8 +233,8 @@
         T.gate(wallZ, half, deep, spec.height + 0.8, 'RED SPAWN', -1, spec.banner);
         spec.draw(T);
       },
+      then: () => { MAP_VOID[id].inside = (x, z) => inPoly(floor, x, z); },
     });
-    MAP_VOID[id].inside = (x, z) => inPoly(floor, x, z);
   }
 
   // an eight-sided platform: half-width a, half-depth b, corners cut by c

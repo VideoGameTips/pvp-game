@@ -3,11 +3,9 @@
 // (rubble crumbs, cracks, rebar, wheels, neon, rings, stars) is not, and nothing that looks like cover is without one.
 (() => {
   'use strict';
-  if (!window.PVP_CORE_KIT) return;
-  const { map, poly, rect, circle } = window.PVP_CORE_KIT;
+  const { poly, rect, circle } = SHEET, map = sheetMap;
 
   // ── surfaces, drawn once, 4 m to a tile ──
-  const seeded = n => { let s = n; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   function surface(base, { speck = 0, cracks = 0, crack = 'rgba(30,32,40,.55)', seam = 0, seamInk = 'rgba(0,0,0,.18)', seed = 7 } = {}) {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = seeded(seed);
     g.fillStyle = base; g.fillRect(0, 0, 256, 256);
@@ -21,13 +19,6 @@
   const lit = map => new THREE.MeshLambertMaterial({ map });
   const flat = color => new THREE.MeshLambertMaterial({ color });
   const glow = color => new THREE.MeshBasicMaterial({ color });
-  // a box's grid laid in world metres, whatever its size
-  function retile(m) {
-    const gp = m.geometry && m.geometry.type === 'BoxGeometry' && m.geometry.parameters; if (!gp) return;
-    const geo = m.geometry.clone(), uv = geo.attributes.uv, d = [[gp.depth, gp.height], [gp.depth, gp.height], [gp.width, gp.depth], [gp.width, gp.depth], [gp.width, gp.height], [gp.width, gp.height]];
-    for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * d[f][0] / 4, uv.getY(i) * d[f][1] / 4); }
-    m.geometry = geo;
-  }
   const dress = (group, base, floor) => {                       // everything that has not been given a colour of its own gets the map's stone; the ground its own
     for (const m of group.children) {
       if (!m.isMesh || !m.visible || m.userData.themeDecor) continue;

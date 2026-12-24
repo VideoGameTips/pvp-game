@@ -7,75 +7,72 @@
   if (typeof registerMap !== 'function') return;
   const ID = 'trench_network', H = 4.5, EDGE = 0.35;      // H: the walls, and the ceiling that sits on them; EDGE: the chamfer on every rim
   const W = TD.w, D = TD.d;
-  registerMap(ID); setMapBounds(ID, W, D);
-  const G = MAP_GROUPS[ID];
-  const tex = (floor, fine, bold, repX, repY) => { const t = _duelGridTexture(floor, fine, bold); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repX, repY); return t; };
-  const add = mesh => { G.add(mesh); return mesh; };
+  addMap(ID, { sky: 0xa9d6f8, grid: 'map', cell: 0.75, desc: 'Trench Network: 10v10 through winding roofed trenches, from spawn to spawn.' }, () => {
+    setMapBounds(ID, W, D);
+    const G = MAP_GROUPS[ID];
+    const tex = (floor, fine, bold, repX, repY) => { const t = _duelGridTexture(floor, fine, bold); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repX, repY); return t; };
+    const add = mesh => { G.add(mesh); return mesh; };
 
-  // the trench floor
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex('#a3abb7', '#8f98a6', '#7a8494', W / 4, D / 4) }));
-  ground.rotation.x = -Math.PI / 2; add(ground);
+    // the trench floor
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex('#a3abb7', '#8f98a6', '#7a8494', W / 4, D / 4) }));
+    ground.rotation.x = -Math.PI / 2; add(ground);
 
-  // the raised ground: each outline pushed up, with a chamfered rim. (A shape is drawn in x / -z and then laid flat.)
-  const topMat = new THREE.MeshLambertMaterial({ map: tex('#f4f6fa', '#d4dbe5', '#b9c5d4', 0.25, 0.25) });
-  const sideMat = new THREE.MeshLambertMaterial({ map: tex('#d3d9e2', '#bcc5d2', '#a6b2c3', 0.25, 0.25) });
-  const path = (T, pts) => { const p = new T(); pts.forEach(([x, z], i) => (i ? p.lineTo(x, -z) : p.moveTo(x, -z))); p.closePath(); return p; };
-  for (const s of TD.shapes) {
-    const shape = path(THREE.Shape, s.o); shape.holes = s.h.map(h => path(THREE.Path, h));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: H - EDGE, bevelEnabled: true, bevelThickness: EDGE, bevelSize: EDGE, bevelOffset: -EDGE, bevelSegments: 1 });
-    geo.rotateX(-Math.PI / 2);
-    const m = add(new THREE.Mesh(geo, [topMat, sideMat])); m.receiveShadow = true;
-  }
-  const solid = (x0, y0, z0, x1, y1, z1) => MAP_COLLIDERS[ID].push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
-  for (const [x0, z0, x1, z1] of TD.boxes) solid(x0, 0, z0, x1, H, z1);
+    // the raised ground: each outline pushed up, with a chamfered rim. (A shape is drawn in x / -z and then laid flat.)
+    const topMat = new THREE.MeshLambertMaterial({ map: tex('#f4f6fa', '#d4dbe5', '#b9c5d4', 0.25, 0.25) });
+    const sideMat = new THREE.MeshLambertMaterial({ map: tex('#d3d9e2', '#bcc5d2', '#a6b2c3', 0.25, 0.25) });
+    const path = (T, pts) => { const p = new T(); pts.forEach(([x, z], i) => (i ? p.lineTo(x, -z) : p.moveTo(x, -z))); p.closePath(); return p; };
+    for (const s of TD.shapes) {
+      const shape = path(THREE.Shape, s.o); shape.holes = s.h.map(h => path(THREE.Path, h));
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: H - EDGE, bevelEnabled: true, bevelThickness: EDGE, bevelSize: EDGE, bevelOffset: -EDGE, bevelSegments: 1 });
+      geo.rotateX(-Math.PI / 2);
+      const m = add(new THREE.Mesh(geo, [topMat, sideMat])); m.receiveShadow = true;
+    }
+    const solid = (x0, y0, z0, x1, y1, z1) => MAP_COLLIDERS[ID].push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
+    for (const [x0, z0, x1, z1] of TD.boxes) solid(x0, 0, z0, x1, H, z1);
 
-  // 🧱 the ceiling: the trenches are tunnels. It sits right on the walls, so there is no top to get to, with any weapon or jump. One slab over the
-  // whole board for collision; the lamps hang only where there is trench under them.
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex('#c9d0da', '#b4bdca', '#98a4b5', W / 4, D / 4), emissive: 0x30363f }));
-  ceiling.rotation.x = Math.PI / 2; ceiling.position.y = H; add(ceiling);
-  solid(-W / 2, H, -D / 2, W / 2, H + 1, D / 2);
-  const lampGeo = new THREE.BoxGeometry(1.1, 0.06, 1.1), lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
-  for (let x = -W / 2 + 2; x < W / 2; x += 4) for (let z = -D / 2 + 3; z < D / 2; z += 7) {
-    if (TD.boxes.some(([x0, z0, x1, z1]) => x > x0 - 0.8 && x < x1 + 0.8 && z > z0 - 0.8 && z < z1 + 0.8)) continue;
-    const lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.set(x, H - 0.03, z); add(lamp);
-  }
+    // 🧱 the ceiling: the trenches are tunnels. It sits right on the walls, so there is no top to get to, with any weapon or jump. One slab over the
+    // whole board for collision; the lamps hang only where there is trench under them.
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: tex('#c9d0da', '#b4bdca', '#98a4b5', W / 4, D / 4), emissive: 0x30363f }));
+    ceiling.rotation.x = Math.PI / 2; ceiling.position.y = H; add(ceiling);
+    solid(-W / 2, H, -D / 2, W / 2, H + 1, D / 2);
+    const lampGeo = new THREE.BoxGeometry(1.1, 0.06, 1.1), lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+    for (let x = -W / 2 + 2; x < W / 2; x += 4) for (let z = -D / 2 + 3; z < D / 2; z += 7) {
+      if (TD.boxes.some(([x0, z0, x1, z1]) => x > x0 - 0.8 && x < x1 + 0.8 && z > z0 - 0.8 && z < z1 + 0.8)) continue;
+      const lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.set(x, H - 0.03, z); add(lamp);
+    }
 
-  // the edge of the board: a wall nobody gets over
-  for (const [x, z, w, d] of [[0, -D / 2 - 0.5, W + 2, 1], [0, D / 2 + 0.5, W + 2, 1], [-W / 2 - 0.5, 0, 1, D], [W / 2 + 0.5, 0, 1, D]]) addMapBox(ID, x, H / 2, z, w, H, d, 0xc7ced9);
+    // the edge of the board: a wall nobody gets over
+    for (const [x, z, w, d] of [[0, -D / 2 - 0.5, W + 2, 1], [0, D / 2 + 0.5, W + 2, 1], [-W / 2 - 0.5, 0, 1, D], [W / 2 + 0.5, 0, 1, D]]) addMapBox(ID, x, H / 2, z, w, H, d, 0xc7ced9);
 
-  // the plank crossings: braces across the tunnel just under the ceiling. `along` is the way the planks are laid.
-  const deckMat = new THREE.MeshLambertMaterial({ color: 0xf7f8fb }), gapMat = new THREE.MeshLambertMaterial({ color: 0x97a1b0 });
-  const crossing = ([x0, z0, x1, z1], alongX) => {
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-    addMapBox(ID, cx, H - 0.11, cz, w, 0.22, d, 0xf7f8fb).material = deckMat;
-    const n = Math.floor((alongX ? w : d) / 0.7);
-    for (let i = 1; i < n; i++) {                                                   // the gaps between the planks, on top and underneath
-      const off = -(alongX ? w : d) / 2 + i * (alongX ? w : d) / n;
-      for (const y of [H + 0.005, H - 0.225]) {
-        const line = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.08 : w, 0.012, alongX ? d : 0.08), gapMat);
-        line.position.set(cx + (alongX ? off : 0), y, cz + (alongX ? 0 : off)); add(line);
+    // the plank crossings: braces across the tunnel just under the ceiling. `along` is the way the planks are laid.
+    const deckMat = new THREE.MeshLambertMaterial({ color: 0xf7f8fb }), gapMat = new THREE.MeshLambertMaterial({ color: 0x97a1b0 });
+    const crossing = ([x0, z0, x1, z1], alongX) => {
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+      addMapBox(ID, cx, H - 0.11, cz, w, 0.22, d, 0xf7f8fb).material = deckMat;
+      const n = Math.floor((alongX ? w : d) / 0.7);
+      for (let i = 1; i < n; i++) {                                                   // the gaps between the planks, on top and underneath
+        const off = -(alongX ? w : d) / 2 + i * (alongX ? w : d) / n;
+        for (const y of [H + 0.005, H - 0.225]) {
+          const line = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.08 : w, 0.012, alongX ? d : 0.08), gapMat);
+          line.position.set(cx + (alongX ? off : 0), y, cz + (alongX ? 0 : off)); add(line);
+        }
       }
-    }
-    for (const s of [-1, 1]) {                                                      // a beam down each side
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(alongX ? w : 0.16, 0.2, alongX ? 0.16 : d), gapMat);
-      beam.position.set(cx + (alongX ? 0 : s * (w / 2 - 0.08)), H + 0.08, cz + (alongX ? s * (d / 2 - 0.08) : 0)); add(beam);
-    }
-  };
-  for (const b of TD.bridges) crossing(b, true);
-  for (const g of TD.gates) crossing(g, false);
+      for (const s of [-1, 1]) {                                                      // a beam down each side
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(alongX ? w : 0.16, 0.2, alongX ? 0.16 : d), gapMat);
+        beam.position.set(cx + (alongX ? 0 : s * (w / 2 - 0.08)), H + 0.08, cz + (alongX ? s * (d / 2 - 0.08) : 0)); add(beam);
+      }
+    };
+    for (const b of TD.bridges) crossing(b, true);
+    for (const g of TD.gates) crossing(g, false);
 
-  // the two spawn yards
-  const spawn = {};
-  for (const [team, color] of [['ally', 0x2f86ff], ['enemy', 0xee3340]]) {
-    const [x0, z0, x1, z1] = TD.spawns[team];
-    spawn[team] = { x0, x1, z0, z1 };
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.03, 3.6), new THREE.MeshBasicMaterial({ color }));
-    pad.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); add(pad);
-  }
-  MAP_SPAWNS[ID] = spawn;
-
-  G._skyColor = 0xa9d6f8; G._gridMap = true; G._navCell = 0.75;
-  MAP_DESCS[ID] = 'Trench Network: 10v10 through winding roofed trenches, from spawn to spawn.';
-  NEW_MAP_IDS.push(ID); MAP_IDS.push(ID); GRID_MAP_IDS.push(ID);
-  _ap(ID, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });
+    // the two spawn yards
+    const spawn = {};
+    for (const [team, color] of [['ally', 0x2f86ff], ['enemy', 0xee3340]]) {
+      const [x0, z0, x1, z1] = TD.spawns[team];
+      spawn[team] = { x0, x1, z0, z1 };
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.03, 3.6), new THREE.MeshBasicMaterial({ color }));
+      pad.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); add(pad);
+    }
+    MAP_SPAWNS[ID] = spawn;
+  });
 })();

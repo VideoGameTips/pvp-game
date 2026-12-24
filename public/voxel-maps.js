@@ -5,9 +5,15 @@
   const V = window.PVP_VOXEL;
   if (!V || typeof registerMap !== 'function') return;
 
-  function buildInto(doc) {
+  // on the list, to be built when somebody plays it (the one you are standing on is left alone: playMap makes it anew)
+  function list(doc) {
+    if (doc.id === activeMapName) return;
+    registerMap(doc.id);
+    MAP_GROUPS[doc.id]._customLabel = doc.name;
+    remakeMap(doc.id, () => build(doc));
+  }
+  function build(doc) {
     const id = doc.id, W = doc.nx * doc.cs, D = doc.nz * doc.cs;
-    if (!MAP_GROUPS[id]) registerMap(id); else clearMapGroup(id);
     setMapBounds(id, W, D);
     const grp = MAP_GROUPS[id];
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ color: doc.ground }));
@@ -26,19 +32,19 @@
     };
     const hx = Math.min(8, W / 2 - 3);
     MAP_SPAWNS[id] = { ally: rect('a') || { x0: -hx, x1: hx, z0: D / 2 - 7, z1: D / 2 - 3 }, enemy: rect('b') || { x0: -hx, x1: hx, z0: -D / 2 + 3, z1: -D / 2 + 7 } };
-    grp._skyColor = doc.sky; grp._customLabel = doc.name;
-    return doc;
+    grp._skyColor = doc.sky;
   }
 
   function loadAll() {
-    for (const doc of V.loadAll()) { try { buildInto(doc); } catch (e) { console.warn('[map maker] could not build', doc.name, e); } }
+    for (const doc of V.loadAll()) { try { list(doc); } catch (e) { console.warn('[map maker] could not list', doc.name, e); } }
   }
 
   // PLAY / TEST: a free-for-all against bots on the map. It starts locally (no lobby, no other players) through the game's own spawn code, so bots, weapons and movement are the real thing.
   function playMap(id) {
     const doc = V.loadAll().find(m => m.id === id);
     if (!doc) { alert('That map is not saved in this browser.'); return; }
-    buildInto(doc);
+    if (activeMapName === id) activateMap('lobby13');
+    list(doc);
     selectedModeConfig = GAME_MODE_CONFIGS['ffa5'];
     selectedMap = pickedMap = id; pvpMatch = null;
     try { sanitizeLoadoutSlots(); } catch (e) {}
@@ -71,7 +77,7 @@
   }
 
   loadAll(); addLink();
-  window.PVP_VOXEL_GAME = { loadAll, buildInto, playMap, openMaker };
+  window.PVP_VOXEL_GAME = { loadAll, playMap, openMaker };
 
   // ?vxplay=<id>: the editor's PLAY button. The game wants a click before it can capture the mouse, so: one click anywhere, then you are on your map.
   const want = new URLSearchParams(location.search).get('vxplay');

@@ -7068,12 +7068,13 @@ function rampUnderPlayer() {
 }
 // Per-map gimmicks — { damageZones, jumpPads, iceZones, oilZones, lowGravZones } (each is array of {x,z,r})
 const MAP_GIMMICKS = {};
-let activeMapName = 'blank';
+let activeMapName = 'fresh_grid';
 let activeMapGimmicks = { damageZones: [], jumpPads: [], iceZones: [], oilZones: [], lowGravZones: [] };
 const ARCHIVED_LOBBY_MAPS = new Set(['lobby13']);
 function isArchivedLobbyMap(name) { return ARCHIVED_LOBBY_MAPS.has(String(name || '')); }
 
 function registerMap(name) {
+  if (MAP_GROUPS[name]) return;                 // (on the list already, and now it is being built: see map-loader.js)
   const group = new THREE.Group();
   scene.add(group);
   group.visible = false;
@@ -7115,11 +7116,12 @@ const obbyMapColliders        = MAP_COLLIDERS.obby;
 // 🗺️ The maps from before the remake (ARCHIVED_MAP_IDS) are in old-maps.js, which is not part of the page: only the story campaign, the Battle
 // Simulator, an old replay and the admin's map builder still ask for one. needMap(id).then(() => activateMap(id)): it is fetched the first time.
 let _oldMaps = null;
-function needMap(id) {
+function listMap(id) {                           // on the list, without building it
   if (MAP_GROUPS[id] || !ARCHIVED_MAP_IDS.has(id)) return Promise.resolve();
   _oldMaps ||= loadScript('volcano-map.js').then(() => loadScript('old-maps.js')).catch(e => { _oldMaps = null; throw e; });
   return _oldMaps.then(() => buildOldMap(id));
 }
+const needMap = id => listMap(id).then(() => buildMapSlowly(id));
 // (with the version of this page behind it, so that a new game.js never meets an old file out of the browser's cache)
 function loadScript(file) {
   return new Promise((done, fail) => {
@@ -7131,8 +7133,7 @@ function loadScript(file) {
 
 function activateMap(name) {
   if (!MAP_GROUPS[name] && typeof buildOldMap === 'function') buildOldMap(name);
-  if (typeof _upgradeMap === 'function') _upgradeMap(name);   // the first time a map is played: see "WHEN THE UPGRADES RUN"
-  if (typeof addMapWear === 'function' && !MAP_THEMES[name]) { try { addMapWear(name); } catch (e) { console.warn('[wear]', name, e); } }   // (a themed map is worn inside its upgrade; these have no theme to upgrade)
+  finishMap(name);                              // built and dressed, all of it (map-loader.js)
   // ⚡ DETACH the other maps, do not merely hide them (#73). three.js skips an
   // invisible subtree when it builds the render list, but updateMatrixWorld
   // recurses unconditionally and renderer.render calls it once a frame — so
@@ -7156,13 +7157,6 @@ function activateMap(name) {
     if (on) { if (!g.parent) scene.add(g); }
     else if (g.parent) g.parent.remove(g);
   }
-  if (typeof dressThemeMap === 'function') { try { dressThemeMap(name); } catch (e) { console.warn('[theme]', name, e); } }
-  try { if (window.PVP_SHAPES) PVP_SHAPES.apply(name); } catch (e) { console.warn('[shape]', name, e); }      // (again: the dressing may have put something outside the outline)
-  try { buildMapGlow(name); } catch (e) { console.warn('[glow]', name, e); }      // once per map, after its dressing
-  // Then bake this map's static boxes into one draw call per material (#66).
-  // After the dressing, because the dressing is what reads the per-box tags;
-  // before atmoActivate, so the weather and ambience it adds stay separate.
-  if (typeof mergeMapOnActivate === 'function') mergeMapOnActivate(name);
   // The haze takes the colour of the sky it hangs under, so a dark map is not wrapped in pale blue.
   if (scene.fog && scene.fog.color && MAP_GROUPS[name] && MAP_GROUPS[name]._skyColor != null) scene.fog.color.setHex(MAP_GROUPS[name]._skyColor);
   if (typeof atmoActivate === 'function') { try { atmoActivate(name); } catch (e) { console.warn('[atmo]', name, e); } }
@@ -7180,6 +7174,7 @@ function activateMap(name) {
   resetMapStructures(name);
   activeMapGimmicks = MAP_GIMMICKS[name] || { damageZones: [], jumpPads: [], iceZones: [], oilZones: [], lowGravZones: [] };
   if (typeof MAP_MECH !== 'undefined' && MAP_MECH && MAP_MECH[name]) MAP_MECH[name].reset();
+  takeDownOldMaps(name);
 }
 
 
@@ -7739,7 +7734,7 @@ function buildM4TowerMap() {
   addMapBox(m, 0, 0.06, 0, 13, 0.04, 13, 0x24282b, 0, 0.9);
   MAP_GROUPS[m]._skyColor = 0x070809;
 }
-buildM4TowerMap();
+planOwnMap('m4_tower', buildM4TowerMap);
 
 // 🏢 Two taller M4 Tower variants -- Big Tower adds a 3rd story, Super Tower a
 // 4th, each on a slightly bigger footprint, generalized out of the original
@@ -7825,8 +7820,8 @@ function buildM4TowerStoryMap(name, stories, scale) {
   addMapBox(m, 0, 0.06, 0, 13 * scale, 0.04, 13 * scale, 0x24282b, 0, 0.9);
   MAP_GROUPS[m]._skyColor = 0x070809;
 }
-buildM4TowerStoryMap('m4_tower_big', 3, 1.15);
-buildM4TowerStoryMap('m4_tower_super', 4, 1.30);
+planOwnMap('m4_tower_big', () => buildM4TowerStoryMap('m4_tower_big', 3, 1.15));
+planOwnMap('m4_tower_super', () => buildM4TowerStoryMap('m4_tower_super', 4, 1.30));
 
 // ──────────────────────────────────────────────────────────────────────────
 // BASE RAID — PvE compound assault. Player and allies start outside the south
@@ -7881,7 +7876,7 @@ function buildBaseRaidMap() {
   MAP_GROUPS[m].add(beacon);
   MAP_GROUPS[m]._skyColor = 0x5c6670;
 }
-buildBaseRaidMap();
+planOwnMap('base_raid', buildBaseRaidMap);
 
 const ADMIN_CUSTOM_MAP_PREFIX = 'admin_map_';
 const ADMIN_CUSTOM_MAP_STORE = 'pvpArena.adminCustomMaps.v1';
@@ -7961,11 +7956,19 @@ function addAdminMapShape(mapName, b) {
   return mesh;
 }
 
-function buildAdminCustomMap(docLike) {
-  const doc = safeAdminMapDoc(docLike);
-  if (!MAP_GROUPS[doc.id]) registerMap(doc.id);
+// On the list (again): the shapes are put up when somebody goes there, or at once if you are standing on it.
+function planAdminCustomMap(docLike) {
+  const doc = safeAdminMapDoc(docLike), here = activeMapName === doc.id;
+  registerMap(doc.id);
+  MAP_GROUPS[doc.id]._customLabel = doc.name;
+  remakeMap(doc.id, () => buildAdminCustomMap(doc), () => { flatShadeMap(MAP_GROUPS[doc.id]); weatherMapGroup(MAP_GROUPS[doc.id]); });
+  if (here) finishMap(doc.id);
+  return doc;
+}
+function buildAdminCustomMap(doc) {
   clearMapGroup(doc.id);
   if (doc.baseMap && doc.baseMap !== 'empty' && MAP_GROUPS[doc.baseMap]) {
+    finishMap(doc.baseMap);
     for (const child of MAP_GROUPS[doc.baseMap].children) MAP_GROUPS[doc.id].add(child.clone(true));
     MAP_COLLIDERS[doc.id].push(...(MAP_COLLIDERS[doc.baseMap] || []).map(c => c.clone()));
     MAP_GIMMICKS[doc.id] = JSON.parse(JSON.stringify(MAP_GIMMICKS[doc.baseMap] || { damageZones: [], jumpPads: [], iceZones: [], oilZones: [], lowGravZones: [] }));
@@ -7976,8 +7979,6 @@ function buildAdminCustomMap(docLike) {
   }
   for (const b of doc.boxes) addAdminMapShape(doc.id, b);
   if (doc.baseMap === 'empty' || !MAP_GROUPS[doc.id]._skyColor) MAP_GROUPS[doc.id]._skyColor = doc.skyColor;
-  MAP_GROUPS[doc.id]._customLabel = doc.name;
-  return doc;
 }
 
 function loadAdminCustomMaps() {
@@ -7988,8 +7989,7 @@ function loadAdminCustomMaps() {
     adminCustomMaps = [];
   }
   for (const doc of adminCustomMaps) {
-    if (MAP_GROUPS[doc.baseMap] || !ARCHIVED_MAP_IDS.has(doc.baseMap)) { buildAdminCustomMap(doc); continue; }
-    needMap(doc.baseMap).then(() => { buildAdminCustomMap(doc); flatShadeMap(MAP_GROUPS[doc.id]); weatherMapGroup(MAP_GROUPS[doc.id]); }).catch(e => console.warn('[admin map]', doc.name, e));
+    listMap(doc.baseMap).then(() => planAdminCustomMap(doc)).catch(e => console.warn('[admin map]', doc.name, e));
   }
 }
 
@@ -7998,7 +7998,7 @@ function saveAdminCustomMaps() {
 }
 
 function upsertAdminCustomMap(docLike) {
-  const doc = buildAdminCustomMap(docLike);
+  const doc = planAdminCustomMap(docLike);
   const i = adminCustomMaps.findIndex(m => m.id === doc.id);
   if (i >= 0) adminCustomMaps[i] = doc;
   else adminCustomMaps.push(doc);
@@ -8014,6 +8014,7 @@ let obbyLastResetAt = 0;
 let obbyGraceUntil = 0;
 
 function buildObbyMap() {
+  OBBY_STAGES.length = 0;                       // (it may have been built before)
   setMapBounds('obby', 96, 112);
   const mats = {
     white: new THREE.MeshLambertMaterial({ color: 0xf8f8f8 }),
@@ -9808,9 +9809,9 @@ function _mechHurtBot(bot, dmg, hazardId) {
 // 17. KING OF THE HILL / BR ARENA — massive map with vehicles + helicopters
 // ──────────────────────────────────────────────────────────────────────────
 
-buildBattlefieldMap();
-buildRangeMap();
-buildObbyMap();
+planOwnMap('battlefield', buildBattlefieldMap);
+planOwnMap('range', buildRangeMap);
+planOwnMap('obby', buildObbyMap);
 // buildLobby13Map();   (the old Lobby 13, kept: the home lobby is now The Nexus, built by public/nexus-lobby.js)
 loadAdminCustomMaps();
 
@@ -10066,7 +10067,8 @@ function _thBox(buf, host, lx, ly, lz, sx, sy, sz, hex) {
   const r = ((hex >> 16) & 255) / 255, g = ((hex >> 8) & 255) / 255, bl = (hex & 255) / 255;
   const hx = host.position.x, hy = host.position.y, hz = host.position.z;
   const tx = (x, z) => x * cs + z * sn, tz = (x, z) => -x * sn + z * cs;
-  buf.boxes++;
+  const over = 0.008 + (buf.boxes++ % 4) * 0.004;              // a trim lies flush with what it is on: a few millimetres larger, so that the two do not flicker
+  sx += over; sy += over; sz += over;
   for (const [nrm, quad] of _TH_FACES) {
     const nx = tx(nrm[0], nrm[2]), nz = tz(nrm[0], nrm[2]), ny = nrm[1];
     const V = quad.map(([cx, cy, cz]) => {
@@ -11310,7 +11312,7 @@ function buildZombieTower() {
   G.userData.identityRefined = true;
   G._skyColor = 0x020309;
 }
-_BESPOKE.zombie_tower = buildZombieTower;
+_BESPOKE.zombie_tower = buildZombieTower; planOwnMap('zombie_tower');
 // ⭕ BOSS ARENA: a plain round pit, 62 m across the middle to the wall, with the Warden standing at the exact centre. Six pillars to hide behind,
 // six low blocks further out, rings painted on the floor. Like the Zombie Tower it is not in MAP_IDS: only the Boss Fight is ever dealt it.
 registerMap('boss_arena');
@@ -11328,7 +11330,7 @@ function buildBossArenaLayout() {
   K.box(0, 0, 0, 7, 2.6, 7, 0x1c2027);                                                                     // under the boss: solid, so you cannot walk through it (low, so nothing it fires starts inside it)
   G._skyColor = 0x07080c;
 }
-_BESPOKE.boss_arena = buildBossArenaLayout;
+_BESPOKE.boss_arena = buildBossArenaLayout; planOwnMap('boss_arena');
 // What the dead route over: one grid per floor (1 m cells), made when a floor is first needed. A cell is shut where a thing of that floor
 // stands (and a body's width round it), round the hole, and along the walls.
 const _towerGrids = {};
@@ -12324,7 +12326,6 @@ const _OS_KITS = {
     return { foot: { u: 0, v: -14 }, pois: [{ u: 0, v: 0, y: 8.4 }, { u: 8, v: 4, y: 3 }, { u: -7, v: 0, y: 3 }] };
   },
 };
-function initMapThemes() { for (const name of Object.keys(MAP_THEMES)) themeMap(name); }
 function themeMap(name) {
   if (!MAP_GROUPS[name] || !MAP_THEMES[name]) return;
   try { if (_BESPOKE[name]) _BESPOKE[name](); } catch (e) { console.warn('[bespoke]', name, e); }
@@ -12338,7 +12339,6 @@ function themeMap(name) {
   }
   try { raiseThemedMapBoundaries(name); addThemedCombatStores(name); refineMapIdentity(name); protectThemedMapSpawns(name); themeHollowBuildings(name); themePlaceBuildings(name); themeRecolorMap(name); themePlaceProps(name); if (name === 'volcano') buildVolcanoScenery(); buildMapScenery(name); } catch (e) { console.warn('[theme]', name, e); }
 }
-initMapThemes();
 
 // ⬜ The WHITE GRID maps. Every lobby map from before them is archived (see ARCHIVED_MAP_IDS): the only modes that still deal the old maps are
 // 5v5 and 10v10. These four are plain rooms: white walls and a white floor, a grid on every surface, nothing outside but a clear blue sky.
@@ -12377,7 +12377,7 @@ function _gbRampUp(name, x0, z0, ux, uz, w, y0, rise, run, color) {
 }
 
 // White-grid concepts: every visible piece is either floor, cover, a ramp, or a supported deck.
-const CONCEPT_WHITE = new THREE.MeshLambertMaterial({ map: _duelGridTexture('#ffffff', '#d0d0d0', '#ababab') });
+const CONCEPT_WHITE = new THREE.MeshLambertMaterial({ map: _duelGridTexture('#ffffff', '#d0d0d0', '#ababab'), flatShading: true });
 const CONCEPT_METAL = new THREE.MeshStandardMaterial({ map: CONCEPT_WHITE.map, color:0xa4b9ca, metalness:.43, roughness:.43 });
 const CONCEPT_ENTRY_WIDTH = 3.6, CONCEPT_ENTRY_HEIGHT = 3.2;
 // X coordinates at the positive-Z end; mirror them unless the cover calls for different exits.
@@ -12532,8 +12532,8 @@ function buildBlueprintMap(name, W, D, o, layout) {
 // ── 6. TITAN CARRIER · 144 x 80 · a finite ship on the open sea ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // 🆕 FRESH GRID: the blank arena every normal mode plays while the maps are being remade.
-buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [], macro: [], macroRamps: [] });
-_gridDress('fresh_grid');
+registerMap('fresh_grid');
+planOwnMap('fresh_grid', () => { buildDuelMap('fresh_grid', { w: 100, d: 140, spawnZ: 66, ...GRID_LOOK, cover: [], ramps: [], macro: [], macroRamps: [] }); _gridDress('fresh_grid'); });
 
 // Forge: the sheet specifies a 32 x 32 grid and a stepped, four-lobed footprint,
 // not per-block coordinates. Contiguous blocks are combined into static meshes.
@@ -12577,7 +12577,7 @@ function buildForgeMap() {
     ['East ring',9.5,0,4],['North approach',0,-10,0],['South approach',0,10,0]];
   MAP_GROUPS.forge.userData.forge={grid:1,outline,upperY:4,underpass:3.5};
 }
-buildForgeMap();
+registerMap('forge'); planOwnMap('forge', buildForgeMap);
 
 // Alleys: 40 x 28 sheet, rotated so the long axis uses the existing team spawns.
 function buildAlleysMap() {
@@ -12625,7 +12625,7 @@ function buildAlleysMap() {
     ['North bridge',0,-8,4],['South bridge',0,8,4]];
   MAP_GROUPS.alleys.userData.alleys={grid:1,outline,doors,upperY:4,underpass:3.5};
 }
-buildAlleysMap();
+registerMap('alleys'); planOwnMap('alleys', buildAlleysMap);
 
 // Citadel: the 48 x 40 sheet, with the long axis aligned to the team spawns.
 function buildCitadelMap() {
@@ -12681,7 +12681,7 @@ function buildCitadelMap() {
     ['East battlement',11,0,5],['North approach',0,-17,0],['South approach',0,17,0]];
   MAP_GROUPS.citadel.userData.citadel={grid:1,outline,doors,upperY:5,underpass:4.5};
 }
-buildCitadelMap();
+registerMap('citadel'); planOwnMap('citadel', buildCitadelMap);
 
 // Rail Yard: a 56 x 32 grid with three track lanes and raised loading routes.
 function buildRailYardMap() {
@@ -12718,7 +12718,7 @@ function buildRailYardMap() {
     ['East loading platform',9.5,0,4.5],['West track lane',-6.75,0,0],['East track lane',6.75,0,0]];
   MAP_GROUPS.rail_yard.userData.railYard={grid:1,outline,upperY:4.5,underpass:4,crossings:[-10,0,10]};
 }
-buildRailYardMap();
+registerMap('rail_yard'); planOwnMap('rail_yard', buildRailYardMap);
 
 for (const id of GRID_MAP_IDS) _ap(id, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });   // a clear blue sky: no clouds, no weather, no sun disc
 
@@ -12726,7 +12726,6 @@ for (const id of GRID_MAP_IDS) _ap(id, { fog: [260, 1400], zen: 0x2a78dc, gusty:
 // used to run first (addLowPolyArenaWalls / addLowPolyArenaCover over every map
 // without a _BESPOKE layout) sat behind a flag that has been `true` since it was
 // introduced, so none of it ever ran -- gone with its two colour tables in #69.
-function applyFlatShadingToMaps() { Object.values(MAP_GROUPS).forEach(flatShadeMap); }
 function flatShadeMap(group) {
   group.traverse(o => {
     if (!o.isMesh) return;
@@ -12745,7 +12744,6 @@ function flatShadeMap(group) {
     });
   });
 }
-applyFlatShadingToMaps();
 
 // ══════════════════════════════════════════════════════════════════════════
 // MAP SURFACES: shared deterministic textures, metre-scaled UVs and material-specific sheen.
@@ -12864,9 +12862,6 @@ function weatherMapGroup(group) {
     }
     o.material = weathered;
   });
-}
-function weatherAllMaps() {
-  Object.values(MAP_GROUPS).forEach(g => { try { weatherMapGroup(g); } catch (e) {} });
 }
 // ═══ 🥚 EASTER EGGS ═══════════════════════════════════════════════════════════════════════════════════════════════
 // Things to find, as dressing on finished maps (nothing here moves a spawn or a route; skipped where it does not fit;
@@ -14949,10 +14944,8 @@ function buildMapGlow(name) {
   }
 }
 
-weatherAllMaps();
 camera.add(_vmKey); camera.add(_vmFill);
 scene.add(camera);   // lights parented to the camera only render if it is in the scene
-activateMap('fresh_grid');
 
 // ── Weapon view models ─────────────────────────────────────────────────────
 const sMat  = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
@@ -75196,6 +75189,23 @@ function weaponDisplayName(id) {
   return (w && w.name) || window.PVP_VEHICLES?.weaponName(id) || id || 'something';
 }
 
+// The map the match about to start is played on. A random one is drawn once: startOnMap asks first, spawnGameBots plays it.
+// (Mirrors server.js: a pick that the mode does not deal counts as random.)
+let _drawnMap = null;
+function mapOfMatch() {
+  const { type, brMap, forcedMap } = selectedModeConfig;
+  if (type === 'br') return brMap || 'vastlands';
+  if (type === 'lobby') return 'lobby13';
+  if (forcedMap && MAP_GROUPS[forcedMap]) return forcedMap;
+  if (type === 'dday') return 'battlefield';
+  if (type === 'range') return 'range';
+  if (_drawnMap) return _drawnMap;
+  const picked = effectivePickedMap(currentModeId(), selectedMap);
+  return _drawnMap = picked === 'auto' || !MAP_GROUPS[picked] ? randomMapForMode(currentModeId()) : picked;
+}
+// Begins a match that waits for nobody else: its map is built first, behind a screen if that takes a moment.
+function startOnMap(begin) { _drawnMap = null; withMap(mapOfMatch(), begin); }
+
 function spawnGameBots() {
   if (!selectedModeConfig) return;
   resetMatchRivals();          // this match's kill exchanges start empty (#31)
@@ -75242,32 +75252,12 @@ function spawnGameBots() {
   if (pilotedVehicle) exitVehicle();
   // ──────────────────────────────────────────────────────────────────────────
 
-  // ── Pick & activate map (skip D-Day and Range — they use their own maps) ──
-  if (selectedModeConfig.type === 'br') {
-    // King of the Hill: Vastlands, or the map the mode names
-    const brMap = selectedModeConfig.brMap || 'vastlands';
-    activateMap(brMap);
-    const sky = MAP_GROUPS[brMap]?._skyColor;
-    if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
-  } else if (selectedModeConfig.type === 'lobby') {
-    // 🛋️ Lobby 13: the chill social hub
-    activateMap('lobby13');
-    if (MAP_GROUPS.lobby13?._skyColor != null && scene.background?.setHex) scene.background.setHex(MAP_GROUPS.lobby13._skyColor);
-  } else if (selectedModeConfig.forcedMap && MAP_GROUPS[selectedModeConfig.forcedMap]) {
-    activateMap(selectedModeConfig.forcedMap);
+  // ── The map (D-Day and the range put up their own, further down) ──
+  const mapId = mapOfMatch(); _drawnMap = null;
+  if (selectedModeConfig.type !== 'dday' && selectedModeConfig.type !== 'range') {
+    activateMap(mapId);
     if (selectedModeConfig.type === 'obby') setObbyStage(obbyStageIndex, false);
-    const sky = MAP_GROUPS[selectedModeConfig.forcedMap]?._skyColor;
-    if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
-  } else if (selectedModeConfig.type !== 'dday' && selectedModeConfig.type !== 'range') {
-    // Mirrors server.js MAP_IDS / THIN_MAPS (CLAUDE.md #4): a specific pick
-    // activates any map, and the random draw skips whatever is in THIN_MAPS —
-    // which is empty now that the five flat ones have been rebuilt (#66).
-    // 1v1 plays the duel maps; everything else the rest (a duel map you picked for 1v1 is 'auto' anywhere else).
-    const picked = effectivePickedMap(currentModeId(), selectedMap);
-    const chosen = (picked === 'auto' || !MAP_GROUPS[picked]) ? randomMapForMode(currentModeId()) : picked;   // 2v2: a duel arena about one time in three
-    activateMap(chosen);
-    // Update sky color if the map specifies one
-    const sky = MAP_GROUPS[chosen]?._skyColor;
+    const sky = MAP_GROUPS[mapId]?._skyColor;
     if (sky != null && scene.background?.setHex) scene.background.setHex(sky);
   }
 
@@ -80592,6 +80582,48 @@ function mapPictureFeel(grid) {
     exposure: dN ? dSum / dN / 12 : 1, platform: Math.min(1, high / (n * 0.05)),
   };
 }
+// The same numbers for the maps in the vote, written down so that a card can be shown before its map is built
+// (cover, tall, lanes, exposure, platform). tools/verify-boot.js works them out again and says when a line is out of date.
+const MAP_FEELS = {
+  fresh_grid: [0, 0, 1, 1, 0],
+  forge: [0.484, 0.484, 0.281, 0.174, 1],
+  alleys: [0.471, 0.457, 0.346, 0.233, 0.571],
+  citadel: [0.441, 0.424, 0.31, 0.17, 0.896],
+  rail_yard: [0.415, 0.415, 0.301, 0.222, 0.937],
+  gridlocked: [0.373, 0.065, 0.779, 0.346, 0],
+  foundry_core: [0.152, 0.136, 0.472, 0.583, 0.189],
+  sky_dockyard: [0.153, 0.12, 0.647, 0.41, 0.261],
+  alpha: [0.211, 0.165, 0.45, 0.249, 1],
+  ascend: [0.478, 0.462, 0.232, 0.261, 0.869],
+  siege: [0.392, 0.351, 0.447, 0.246, 0.794],
+  octagon: [0.463, 0.431, 0.375, 0.327, 0.238],
+  octagon_fort: [0.592, 0.48, 0.383, 0.159, 0],
+  crossshift_v2: [0.493, 0.422, 0.183, 0.162, 0.455],
+  crossshift_s2: [0.531, 0.473, 0.173, 0.15, 0.698],
+  super_flank: [0.479, 0.455, 0.204, 0.183, 0.646],
+  big_alpha: [0.183, 0.149, 0.396, 0.309, 1],
+  aftermath: [0.284, 0.233, 0.406, 0.313, 0.565],
+  infinity: [0.073, 0.057, 0.638, 0.67, 0.207],
+  trench_network: [1, 1, 0, 1, 0],
+  highland_ridge: [0.331, 0.323, 0.206, 0.293, 1],
+  scrapyard: [0.551, 0.515, 0.154, 0.189, 0.896],
+  colosseum: [0.526, 0.514, 0.325, 0.479, 0.413],
+  nexus: [0.476, 0.443, 0.191, 0.263, 1],
+  downtown: [0.376, 0.372, 0.215, 0.422, 1],
+  warfield: [0.69, 0.689, 0.156, 0.199, 0.496],
+  fortress: [0.193, 0.189, 0.393, 0.793, 0.467],
+  legion: [0.301, 0.294, 0.421, 0.572, 0.711],
+  dockyard: [0.191, 0.179, 0.536, 0.44, 0.155],
+  summit: [0.156, 0.149, 0.501, 0.568, 0.303],
+  ruins: [0.106, 0.099, 0.409, 0.512, 0.731],
+  wasteland: [0.161, 0.154, 0.348, 0.516, 0.119],
+};
+function mapFeel(id) {
+  const known = MAP_FEELS[id];
+  if (known) { const [cover, tall, lanes, exposure, platform] = known; return { cover, tall, lanes, exposure, platform }; }
+  const plan = MAP_PLANS[id], grid = !plan || plan.ready || plan.drawn ? mapPictureGrid(id) : null;   // (an old map, or one made in the map maker)
+  return grid ? mapPictureFeel(grid) : null;
+}
 // Four tastes a bot can have, as weights on the features above.
 const MAP_BOT_TASTES = {
   rusher:  { text: 'likes to fight close, in the tangle',   w: { cover: 1.4, exposure: -1.2, lanes: -2.5 } },   // (the duel maps are twice the size now and every one has long lanes: a rusher wants the one with the shortest)
@@ -80603,7 +80635,7 @@ const MAP_BOT_TASTES = {
 // none on hard. Returns the choice and the reason it would give.
 function botPickMap(options, tasteId, difficulty = 'medium', rng = Math.random) {
   const taste = MAP_BOT_TASTES[tasteId] || MAP_BOT_TASTES.rusher;
-  const feels = options.map(id => { const g = mapPictureGrid(id); return g ? mapPictureFeel(g) : null; });
+  const feels = options.map(mapFeel);
   const keys = ['cover', 'tall', 'lanes', 'exposure', 'platform'];
   const range = {};
   for (const k of keys) {
@@ -80664,7 +80696,7 @@ function mapPickCard(id, { flip = false, blurb = true } = {}) {
   const card = document.createElement('div');
   card.dataset.mpMap = id;
   card.style.cssText = 'border:2px solid #4a5a70;border-radius:8px;padding:6px;background:#0e1622;cursor:pointer;text-align:center;box-sizing:border-box;';
-  const grid = blurb ? mapPictureGrid(id) : null, feel = grid ? mapPictureFeel(grid) : null;
+  const feel = blurb ? mapFeel(id) : null;
   card.innerHTML = `
     <div class="mp-pic" style="width:100%;aspect-ratio:8/5;background:#05080e;border:1px solid #000;overflow:hidden;">
       <img alt="" loading="lazy" draggable="false" src="${MAP_PREVIEW_DIR}${id}.jpg" style="width:100%;height:100%;object-fit:cover;display:block;">
@@ -80673,11 +80705,10 @@ function mapPickCard(id, { flip = false, blurb = true } = {}) {
     ${feel ? `<div style="font-size:10px;color:#8fa6b8;margin-top:2px;">${escHtml(mapPictureBlurb(feel))}</div>` : ''}
     <div class="mp-tags" style="min-height:14px;font-size:10px;margin-top:3px;letter-spacing:1px;"></div>`;
   card.querySelector('img').addEventListener('error', e => {
-    const g = mapPictureGrid(id); if (!g) return;
     const c = document.createElement('canvas'); c.width = 144; c.height = 224;
     c.style.cssText = 'height:100%;width:auto;margin:0 auto;display:block;image-rendering:pixelated;';
-    drawMapPicture(c, g, { flip });
     e.target.replaceWith(c);
+    needMap(id).then(() => { const g = mapPictureGrid(id); if (g) drawMapPicture(c, g, { flip }); });
   }, { once: true });
   return card;
 }
@@ -80690,7 +80721,7 @@ function showMapPick(d) {
   hideMapPick();
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   hideStagingLobby();
-  const options = (d.options || []).filter(id => MAP_BOUNDS[id]);
+  const options = (d.options || []).filter(id => MAP_GROUPS[id]);
   if (!options.length) return;
   const others = d.others || (d.vs ? [d.vs.name] : []);
   const vsBot = d.vsBot !== undefined ? !!d.vsBot : !d.vs;
@@ -80764,6 +80795,7 @@ socket.on('mapPickLocked', () => {
 socket.on('mapPickResult', d => {
   const mp = _mapPick; if (!mp) return;
   mp.result = d;
+  needMap(d.mapId);                              // built while the result is on show
   if (mp.timer) { clearInterval(mp.timer); mp.timer = null; }
   mp.el.querySelectorAll('.mp-tags').forEach(t => { t.textContent = ''; });
   for (const pk of d.picks || []) _mapPickTag(pk.mapId, pk.bot ? '🤖 BOT' : `✔ ${pk.name}`, pk.bot ? '#ffcc66' : '#9fe8b0');
@@ -80781,7 +80813,7 @@ function modeUsesMapChoice(cfg) {
 }
 function pickMapSolo(modeId, done) {
   hideMapPick();
-  const options = mapPoolForMode(modeId).filter(id => MAP_BOUNDS[id]);
+  const options = mapPoolForMode(modeId).filter(id => MAP_GROUPS[id]);
   const el = document.createElement('div');
   el.id = 'map-pick'; el.setAttribute('data-no-i18n', '');
   el.style.cssText = 'position:fixed;inset:0;z-index:9700;background:rgba(5,9,16,0.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;box-sizing:border-box;font-family:"Courier New",monospace;overflow:auto;';
@@ -80940,8 +80972,8 @@ function confirmLoadout() {
     }
     // Non-lobby modes (frontlines, dday, laststand, range, etc.): spawn bots immediately
     const startSolo = () => { gameStarted = true; spawnGameBots(); requestPointerLockSafe(); startLoop(); };
-    if (modeUsesMapChoice(selectedModeConfig) && mapPoolForMode(modeId).length > 1) pickMapSolo(modeId, startSolo);   // nobody to vote with: you pick alone
-    else startSolo();
+    if (modeUsesMapChoice(selectedModeConfig) && mapPoolForMode(modeId).length > 1) pickMapSolo(modeId, () => startOnMap(startSolo));   // nobody to vote with: you pick alone
+    else startOnMap(startSolo);
   } else if (loadoutMode === 'swap' || loadoutMode === 'waiting') {
     // Mid-game swap via trashcan — player is still alive, no respawn needed
     requestPointerLockSafe();
@@ -83167,6 +83199,8 @@ function applyUpgrades(w) {
 }
 
 function selectMode(modeId) {
+  const cfg = GAME_MODE_CONFIGS[modeId], itsMap = modeId === 'dday' ? 'battlefield' : cfg?.type === 'range' ? 'range' : modeId === 'obby' || cfg?.fixedKit === 'm4_tower' ? cfg.forcedMap : null;
+  if (itsMap && !mapIsReady(itsMap)) { withMap(itsMap, () => selectMode(modeId)); return; }      // (these begin at once, without a loadout)
   applyJumpTuning(modeId === 'obby');   // the obstacle course keeps its original, longer jump
   if (modeId === 'battle_simulator' && window.PVP_BATTLE_SIM) { window.PVP_BATTLE_SIM.open(); return; }
   if (ARCHIVED_MODES.has(modeId)) { try { showAnnouncement('ARCHIVED', 'That mode has been retired · here is FFA instead', '#ffcc66', 2600); } catch (e) {} modeId = 'ffa5'; }

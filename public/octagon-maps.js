@@ -10,12 +10,8 @@
 // left and right ends: game x = sz + the map's shift, game z = sx.
 (() => {
   'use strict';
-  const KIT = window.PVP_CORE_KIT;
-  if (!KIT || typeof registerRamp !== 'function') return;
-  const { map, poly } = KIT;
+  const { poly } = SHEET;
   const DECK = 3, SLAB = 0.5, SKY = 14;                       // the upper floor; how thick it is where you walk under it; the height of the unseen fence
-
-  const inPoly = (p, x, z) => { let inside = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) inside = !inside; } return inside; };
 
   // the drawing tools, in the picture's frame
   function tools(id, K, shift) {
@@ -129,7 +125,7 @@
     const shift = -(spec.front + spec.back) / 2;
     const whole = spec.ring.concat(spec.ring.slice(1, -1).reverse().map(([x, z]) => [-x, z]));
     const floor = whole.map(([sx, sz]) => [sz + shift, sx]);
-    map(id, {
+    sheetMap(id, {
       name: spec.name, desc: spec.desc, mid: [poly(floor)], spawn: 3, sky: 0x0d1128, zen: 0x090c22, music: spec.music,
       draw: K => {
         const S = tools(id, K, shift);
@@ -138,12 +134,12 @@
         S.fence(spec.ring);
         spec.draw(S);
       },
+      then: () => {                                                                          // the teams start in the halls under the two side decks
+        const [x0, x1, z0, z1] = spec.pad;                                                   // in the picture's frame, left side
+        MAP_SPAWNS[id] = { ally: { x0: z0 + shift, x1: z1 + shift, z0: -x1, z1: -x0 }, enemy: { x0: z0 + shift, x1: z1 + shift, z0: x0, z1: x1 } };
+        MAP_VOID[id].inside = (x, z) => inPoly(floor, x, z);                                 // the floor is the arena, not the apron round it
+      },
     });
-    // the teams start in the halls under the two side decks
-    const [x0, x1, z0, z1] = spec.pad;                                                       // in the picture's frame, left side
-    MAP_SPAWNS[id] = { ally: { x0: z0 + shift, x1: z1 + shift, z0: -x1, z1: -x0 }, enemy: { x0: z0 + shift, x1: z1 + shift, z0: x0, z1: x1 } };
-    // the floor is the arena, not the apron round it
-    MAP_VOID[id].inside = (x, z) => inPoly(floor, x, z);
   }
 
   // ═══════════════ OCTAGON: the plain one ═══════════════

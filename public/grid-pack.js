@@ -1,11 +1,8 @@
-// GRID PACK: six map concepts, with their shared blockout kit.
+// GRID PACK: DOCKYARD, SUMMIT, RUINS and WASTELAND, four white grid maps for 10v10.
 // Every map is point-symmetric: a layout draws one side and the kit turns it half a circle for the other. x runs across, z from
 // spawn to spawn. The sheets' rule holds: the longer the sightlines, the less cover.
 (() => {
   'use strict';
-  if (typeof buildWhiteConcept !== 'function') return;
-  const LABELS = {}, FIVE_V = [], TEN_V = [];
-  const DIRS = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] };
 
   // ── outlines (corner lists, x z) ──
   // a rectangle w x l with its corners cut off, and bumps ("tabs", [along, out]) in the middle of the sides ('ew') and ends ('ns')
@@ -25,17 +22,17 @@
     return [[-a, hz], [a, hz], [a, b + c], [a + c, b], [hx, b], [hx, -b], [a + c, -b], [a, -b - c], [a, -hz], [-a, -hz], [-a, -b - c], [-a - c, -b], [-hx, -b], [-hx, b], [-a - c, b], [-a, b + c]];
   };
   const turned = half => half.concat(half.map(([x, z]) => [-x, -z]));   // half an outline, and the same turned round
-  const inPoly = (p, x, z) => { let inside = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) inside = !inside; } return inside; };
-
   // ── one map ──
   // spec: name, w, l (or outline), spawn (half width), floors (rectangles [x0,x1,z0,z1] instead of a solid floor: the rest is a drop),
   // wall (height), screen (distance of the spawn screen in front of the pads), desc, zh, draw(kit)
-  function map(id, pool, spec) {
-    registerMap(id);
+  function map(id, spec) {
+    addMap(id, { name: spec.name, desc: spec.desc, sky: 0xc4d6e5, grid: 'concept', pools: [BIG_NEW_MAP_IDS] }, () => layOut(id, spec));
+  }
+  function layOut(id, spec) {
     const group = MAP_GROUPS[id], outline = spec.outline;
     const hx = Math.max(...outline.map(p => Math.abs(p[0]))), hz = Math.max(...outline.map(p => Math.abs(p[1])));
     setMapBounds(id, hx * 2, hz * 2);
-    const raw = (x, z, w, d, top, base = 0, angle = 0) => addMapBox(id, x, (top + base) / 2, z, w, top - base, d, 0xffffff, angle);
+    const K = layoutTools(id, 3.4), raw = K.one;
     const flat = geo => {                                       // a floor piece, its grid laid in world metres
       const p = geo.attributes.position, uv = geo.attributes.uv;
       for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 4, p.getZ(i) / 4);
@@ -60,71 +57,6 @@
       if (len > 0.05) raw((x + u) / 2, (z + v) / 2, len + 0.75, 1.2, spec.wall || 9, floors ? -1.2 : 0, Math.atan2(z - v, u - x));
     });
 
-    const pois = (MAP_POIS[id] = []);
-    const pair = (x, z, fn) => { fn(x, z, 1); if (Math.abs(x) > 1e-6 || Math.abs(z) > 1e-6) fn(-x, -z, -1); };
-    const K = {
-      // a block from `base` to `top`, w across and d long; `angle` turns it
-      b: (x, z, w, d, top, base = 0, angle = 0) => pair(x, z, (px, pz) => raw(px, pz, w, d, top, base, angle)),
-      one: raw,                                                  // (only for what is already symmetric, at the middle)
-      deck: (x, z, w, d, y) => K.b(x, z, w, d, y, y - 0.5),      // a floor at height y with room to walk under
-      post: (x, z, y) => K.b(x, z, 0.8, 0.8, y - 0.5),
-      // a ramp whose foot is at x z, climbing toward N / S / E / W
-      ramp: (x, z, dir, rise, run, width) => pair(x, z, (px, pz, s) => {
-        const next = group.children.length;
-        addRamp(id, px, pz, DIRS[dir][0] * s, DIRS[dir][1] * s, { run, rise, width, landing: 0, color: 0xffffff });
-        const mesh = group.children[next], { position, normal, uv } = mesh.geometry.attributes;
-        for (let i = 0; i < position.count; i++) {
-          const a = position.getX(i), y = position.getY(i), c = position.getZ(i);
-          if (Math.abs(normal.getZ(i)) > 0.5) uv.setXY(i, a / 4, y / 4);
-          else if (Math.abs(normal.getX(i)) > 0.95) uv.setXY(i, c / 4, y / 4);
-          else uv.setXY(i, a * Math.hypot(1, normal.getY(i) > 0 ? rise / run : 0) / 4, c / 4);
-        }
-        mesh.material.dispose(); mesh.material = CONCEPT_WHITE;
-      }),
-      // stairs that start up on something: from height y0 to y1 over `run` metres
-      steps: (x, z, dir, y0, y1, run, width) => pair(x, z, (px, pz, s) => {
-        const [dx, dz] = DIRS[dir], n = Math.round((y1 - y0) / 0.25);
-        for (let i = 0; i < n; i++) {
-          const at = (i + 0.5) * run / n;
-          raw(px + dx * s * at, pz + dz * s * at, dx ? run / n : width, dz ? run / n : width, y0 + (i + 1) * 0.25, y0);
-        }
-      }),
-      // a wall along 'x' or 'z', optionally with a doorway in its middle
-      wall: (x, z, len, axis, h, door = 0) => {
-        if (!door) return K.b(x, z, axis === 'x' ? len : 0.9, axis === 'x' ? 0.9 : len, h);
-        const wing = (len - door) / 2, off = (door + wing) / 2;
-        for (const s of [-1, 1]) K.b(x + (axis === 'x' ? s * off : 0), z + (axis === 'z' ? s * off : 0), axis === 'x' ? wing : 0.9, axis === 'z' ? wing : 0.9, h);
-        if (h > 3.1) K.b(x, z, axis === 'x' ? door : 0.9, axis === 'z' ? door : 0.9, h, 3);
-      },
-      // a building you walk through: doors on the sides named, a flat roof at h you can stand on (if there is a way up)
-      room: (x, z, w, d, { h = 4, doors = 'NSEW', roof = true } = {}) => pair(x, z, (px, pz, s) => {
-        const t = 0.8, top = roof ? h - 0.5 : h, door = 3.4;
-        for (const [side, [ox, oz]] of Object.entries(DIRS)) {
-          const cx = px + ox * s * w / 2, cz = pz + oz * s * d / 2, along = ox ? 'z' : 'x', len = ox ? d - t : w + t;
-          const piece = (off, long, y1, y0 = 0) => raw(cx + (along === 'x' ? off : 0), cz + (along === 'z' ? off : 0), along === 'x' ? long : t, along === 'z' ? long : t, y1, y0);
-          if (!doors.includes(side) || len < door + 1) { piece(0, len, top); continue; }
-          const wing = (len - door) / 2;
-          for (const k of [-1, 1]) piece(k * (door + wing) / 2, wing, top);
-          if (top > 3.1) piece(0, door, top, 3);
-        }
-        if (roof) raw(px, pz, w + t, d + t, h, h - 0.5);
-      }),
-      arch: (x, z, axis, span, h) => pair(x, z, (px, pz) => {
-        for (const s of [-1, 1]) raw(px + (axis === 'x' ? s * span / 2 : 0), pz + (axis === 'z' ? s * span / 2 : 0), 1.4, 1.4, h);
-        raw(px, pz, axis === 'x' ? span + 1.4 : 1.2, axis === 'z' ? span + 1.4 : 1.2, h, h - 1);
-      }),
-      // a round column, near enough: a square with a bar each way
-      round: (x, z, r, h, base = 0) => { K.b(x, z, r * 1.45, r * 1.45, h, base); K.b(x, z, r * 2, r * 0.8, h, base); K.b(x, z, r * 0.8, r * 2, h, base); },
-      // a broken circle of wall round the middle: n pieces, the ones numbered in `gaps` left out (give both of a pair)
-      ring: (r, h, n, gaps = [], thick = 0.9, base = 0) => {
-        for (let i = 0; i < n; i++) {
-          if (gaps.includes(i)) continue;
-          const a = i / n * Math.PI * 2;
-          raw(Math.cos(a) * r, Math.sin(a) * r, 2 * Math.PI * r / n * 1.04, thick, h, base, -a - Math.PI / 2);
-        }
-      },
-      poi: (label, x, z, y = 0) => pair(x, z, (px, pz, s) => pois.push([label + (s < 0 ? ' (far side)' : ''), px, pz, y])),
-    };
     spec.draw(K);
 
     // the pads at each end, and a screen in front of each so nobody is shot from the other one
@@ -134,19 +66,10 @@
 
     _gridDress(id, CONCEPT_WHITE);
     for (const m of group.children) if (m.isMesh && m.visible) m.castShadow = m.receiveShadow = true;
-    group._gridConcept = true;
-    group._skyColor = 0xc4d6e5;
-    group._duelLook = { floor: '#ffffff', fine: '#dedede', bold: '#9e9e9e', low: '#d6d6d6', tall: '#b4b4b4', accent: '#c2c2c2', wall: '#aaaaaa' };
-    group.userData.gridPack = { name: spec.name, pool, levels: spec.levels || 1 };
-    LABELS[id] = spec.name.toUpperCase();
-    MAP_DESCS[id] = spec.desc;
-    NEW_MAP_IDS.push(id); MAP_IDS.push(id); GRID_MAP_IDS.push(id);
-    _ap(id, { fog: [260, 1400], zen: 0x2a78dc, gusty: 0.04, snd: {} });
-    for (const p of pool.split(' ')) ({ '5v5': FIVE_V, '10v10': TEN_V })[p].push(id);
   }
 
-  // ═════════════════════════════════════════════ THE SIX CONCEPTS ═════════════════════════════════════════════
-  map('dockyard', '10v10', { name: 'Dockyard', outline: box(100, 150, 6, { ew: [56, 5] }), spawn: 12, screen: 11, levels: 2,
+  // ═════════════════════════════════════════════ THE FOUR MAPS ═════════════════════════════════════════════
+  map('dockyard', { name: 'Dockyard', outline: box(100, 150, 6, { ew: [56, 5] }), spawn: 12, screen: 11,
     desc: 'Dockyard: a three-lane industrial harbor with walk-through warehouses, container yards and a central crane.',
     draw: K => {
       for (const x of [19, -19]) { K.room(x, 38, 16, 22, { h: 5, doors: 'NSEW' }); K.b(x, 38, 1.4, 8, 3); }   // three blocks along, two across
@@ -159,7 +82,7 @@
       K.b(-40, 62, 7, 3, 1.4); K.b(-12, 23, 3, 3, 1.4);
       K.poi('Crane', 0, 0); K.poi('Warehouse roof', 19, 38, 5); K.poi('Outer lane', 44, 20); K.poi('Containers', 22, 8, 3);
     } });
-  map('summit', '10v10', { name: 'Summit', outline: box(100, 148, 10), spawn: 12, screen: 12, levels: 3,
+  map('summit', { name: 'Summit', outline: box(100, 148, 10), spawn: 12, screen: 12,
     floors: [[-44, 44, 40, 74], [-22, 22, -17, 17], [-5, 5, 17, 40], [30, 46, -40, 40], [22, 30, -4, 4]],
     desc: 'Summit: a mountain research base on cliffs: an indoor facility in the middle, bridges, ledges and a long drop.',
     draw: K => {
@@ -174,7 +97,7 @@
       K.b(0, 28, 2.4, 2.4, 1.4); K.b(6, 47, 5, 2, 2.6); K.b(-8, 44, 3, 3, 1.4); K.b(43, 30, 3, 3, 2.6); K.b(34, -30, 4, 2, 1.4); K.b(14, 12.5, 2, 2, 1.4);
       K.poi('Facility', 0, -7.5); K.poi('Facility roof', -10, 0, 5); K.poi('Dome', 0, 0, 8.5); K.poi('East ledge', 38, -28); K.poi('Lookout', 38, 0, 4.5);
     } });
-  map('ruins', '10v10', { name: 'Ruins', outline: cross(96, 138, 60, 52, 8), spawn: 12, screen: 11, levels: 2,
+  map('ruins', { name: 'Ruins', outline: cross(96, 138, 60, 52, 8), spawn: 12, screen: 11,
     desc: 'Ruins: an open jungle temple: a raised sanctuary in a ringed court, broken arches and wide flanking wings.',
     draw: K => {
       K.one(0, 0, 18, 14, 2.5); K.ramp(0, 13, 'S', 2.5, 6, 7); K.ramp(15, 0, 'W', 2.5, 6, 6);
@@ -186,7 +109,7 @@
       K.b(-8, 30, 5, 2, 1.4); K.b(10, 31, 2, 2, 3); K.b(42, -14, 3, 3, 1.4); K.b(-41, 21, 3, 4, 2.6); K.b(0, 47, 6, 1.6, 1.4); K.b(-5, 59, 2, 2, 5); K.b(33, 6, 3, 2, 1.4); K.b(22, 60, 4, 3, 2.6);
       K.poi('Sanctuary', 5, -3, 2.5); K.poi('Court', 0, 19); K.poi('East wing', 42, 4); K.poi('West gallery', -37, 0, 4);
     } });
-  map('wasteland', '10v10', { name: 'Wasteland', spawn: 14, screen: 12, levels: 2, wall: 10,
+  map('wasteland', { name: 'Wasteland', spawn: 14, screen: 12, wall: 10,
     outline: turned([[62, -20], [66, 6], [56, 22], [64, 44], [50, 58], [48, 76], [30, 86], [22, 92], [-22, 92], [-34, 80], [-54, 72], [-50, 52], [-66, 36], [-58, 14]]),
     desc: 'Wasteland: a large desert outpost with long sightlines: a great rock arch, shanty outposts and natural cover.',
     draw: K => {
@@ -202,10 +125,4 @@
       K.poi('Under the arch', 0, 7); K.poi('Tower deck', 26, -6, 6); K.poi('Outpost roof', 36, 28, 4.5); K.poi('East flats', 52, -10);
     } });
 
-  // ── names, rotation ──
-  const baseLabel = mapCardLabel;
-  mapCardLabel = id => LABELS[id] || baseLabel(id);
-  BIG_NEW_MAP_IDS.push(...TEN_V);
-  FIVE_NEW_MAP_IDS.push(...FIVE_V);
-  window.PVP_GRID_PACK = { three: [], five: FIVE_NEW_MAP_IDS, ten: TEN_V, labels: LABELS };
 })();

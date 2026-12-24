@@ -1285,6 +1285,8 @@
     '😂 If you punch the wall, the wall punches back. Not really.': '😂 你打墙，墙会打回来。开玩笑的。',
     '😂 Tac Nuke is balanced because it costs 250 of your fragile feelings.': '😂 战术核弹很平衡，因为它要花掉你 250 点脆弱的感情。',
     '😂 Fists are free. They have always been free. They will always be free.': '😂 拳头免费。一直免费。永远免费。',
+    // ── p02 ──
+    'Building the map…': '正在搭地图…',
   };
 
   // ── engine ───────────────────────────────────────────────────────────────
