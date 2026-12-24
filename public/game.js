@@ -36556,7 +36556,8 @@ function endMatch(winner, reason, hostMvp) {
   if (rewardRow) rewardRow.style.display = 'none';  // until this match's award lands
   window.PVP_MATCH_MVP?.render(el, mvp, { won: isWin, rankNames: window.PVP_RANK?.RANKS, badge: window.PVP_RANKED?.badge,
     weaponName: _itemName, weaponIcon: id => weaponIconURL(id, mvp?.id === myId) });
-  if (rules.noFight) document.querySelector('#match-over-more .fun-fact')?.remove(); else showFunFact('match-over-more');
+  document.getElementById('match-over-more').style.display = rules.noFight ? 'none' : '';      // (the best player, the rivals, a tip on fighting)
+  if (!rules.noFight) showFunFact('match-over-more');
   renderMatchRivals();
   const title  = document.getElementById('match-over-title');
   title.textContent = winner == null ? 'MATCH OVER' : isWin ? 'VICTORY' : 'DEFEAT';
